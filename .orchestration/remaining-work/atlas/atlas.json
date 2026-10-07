@@ -2952,8 +2952,33 @@
       "title": "Build benchmark-ready local harness on synthetic/generated fixtures only; no real benchmark or winner claim",
       "parent_id": "H2-D2",
       "weight": 3,
-      "state": "READY",
-      "candidate_generation": null,
+      "state": "VERIFIED",
+      "candidate_generation": {
+        "sha": "766a04213d95b1aba22dd09146471bbf30801635",
+        "tree": "1e46eb8996a8b38d1ee99e0137efe5bc2903bbab",
+        "prompt_core_version": "h3-d05-core-v1.0.1",
+        "overlay_version": "h3-d05-after-owner-authorized-d04-omission-successor-v1.0.0-20261007",
+        "contract_fingerprints": {
+          "gate1_synthetic_candidate": "2db80cdc666ef28e00e078db53d107b00a2bd41c",
+          "vip_fvs_retrieval_adapter": "348bf9979e5c2e0a77e338e7cb5ff84910db2ad6",
+          "canonical_contracts": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b",
+          "gate1_benchmark_spec": "0ee6fee4851a8087f63aba12f626b513c5563915",
+          "gate1_synthetic_plan": "6910b3c74278255b533f74ebc0af413e44ea63e5",
+          "execution_bootstrap_handoff": "ce96d0cead988a48fa3b3387fac029309f8baf62"
+        },
+        "parent_sha": "e5880a85e070d52eb63ba0eaf2a74b867c576726",
+        "candidate_branch": "refs/heads/execution/h3-d05-d04-successor-20261007",
+        "remote_fetch_back_sha": "766a04213d95b1aba22dd09146471bbf30801635",
+        "independent_feature_review": "APPROVE_NO_BLOCKING_FINDINGS",
+        "adversarial_review": "NO_BLOCKING_FINDINGS",
+        "verification": {
+          "gate1_unit_and_integration": "120 passed",
+          "retrieval_and_query_modality": "11 passed",
+          "compileall": "PASS",
+          "diff_check": "PASS",
+          "workspace_verifier": "FAILED_WITH_BASELINE_FINDINGS; secret scan PASS_NO_MATCHES"
+        }
+      },
       "dependencies": [
         {
           "node_id": "H3-D02",
@@ -3007,7 +3032,7 @@
       "prompt_core_ref": ".orchestration/remaining-work/prompts/H3-D05/v1.0.1/core.md",
       "prompt_core_sha256": "4e9428b31f108edbcc2ebdbd9da276d8978f66266d9499cd7327405f82523bbd",
       "overlay_ref": ".orchestration/remaining-work/prompts/H3-D05/overlay-after-d04-omission-successor-20261007.json",
-      "verification_ref": ".orchestration/remaining-work/runs/portfolio-controller/area-d-d04-successor-acceptance-20261007.json#H3-D05_READY",
+      "verification_ref": ".orchestration/remaining-work/runs/portfolio-controller/area-d-current-scope-complete-20261007.json#d05_candidate",
       "problem_ids": [],
       "unlocks": [
         "H3-G01",

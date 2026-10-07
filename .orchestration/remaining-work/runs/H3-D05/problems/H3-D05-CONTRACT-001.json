@@ -2,7 +2,7 @@
   "schema_version": "remaining-work-problem.v1",
   "problem_id": "H3-D05-CONTRACT-001",
   "task_id": "H3-D05",
-  "status": "RESOLVED_BY_OWNER_AUTHORIZED_D04_SUCCESSOR",
+  "status": "RESOLVED_BY_PORTFOLIO_ACCEPTED_D04_SUCCESSOR",
   "severity": "CONTRACT_CONTRADICTION",
   "classification": "D03_D04_OMISSION_STATUS_INCOMPATIBILITY",
   "summary": "H3-D05 requires a valid partial/omission generated case with explicit omission accounting and a D04-verified artifact closure. D03 rank_arm distinguishes an absent vector with no failure evidence as OMITTED, while D04 verify._independent_rankings classifies every null candidate vector as FAILED and requires exact equality with recomputed rankings. The frozen D05 requirements cannot both be met by the current predecessor contracts.",
@@ -10,7 +10,7 @@
     "dependency_candidates": {
       "H3-D02": "05283ba6aee71834c2fdcadfa677549ccbdf8f8c",
       "H3-D03": "40f468214d2c939ab11ead5d9c9d142bd63b2cca",
-      "H3-D04": "568095a1ad3caad120abeacbdd8cf0492f1f9b35"
+      "H3-D04": "af893c9d6c076e6d16ec7bf844ec415d55a04e4e"
     },
     "source_locations": {
       "D03_rank": "src/gate1/ranking.py::_candidate_failure_status (returns OMITTED unless failure_reason/provider failure/per_item_errors; lines 39-46)",
@@ -54,6 +54,10 @@
     "schema_changed": false,
     "d05_core_changed": false,
     "contract_semantics": "FAILED != OMITTED",
-    "next_action": "Rebuild/rederive D05 under unchanged v1.0.1 frozen core using successor overlay."
+    "next_action": "Rebuild/rederive D05 under unchanged v1.0.1 frozen core using successor overlay.",
+    "d05_candidate_sha": "766a04213d95b1aba22dd09146471bbf30801635",
+    "d05_candidate_tree": "1e46eb8996a8b38d1ee99e0137efe5bc2903bbab",
+    "area_d_handoff_ref": ".orchestration/remaining-work/runs/portfolio-controller/area-d-current-scope-complete-20261007.json",
+    "resolution_evidence": "Corrected D04 preserves D03 OMITTED semantics; exact D05 candidate includes D04-verified OMITTED partial coverage and passed independent review and exact verification."
   }
 }

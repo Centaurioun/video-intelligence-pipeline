@@ -1,0 +1,138 @@
+{
+  "schema_version": "portfolio-area-handoff-consumption.v2",
+  "goal_id": "REMAINING_WORK_PORTFOLIO_CONTROLLER_CONTINUOUS_COMPLETION",
+  "authority_base_sha": "00034c0ccd3a5d67ec1b8d7852aa34c3405212a3",
+  "canonical_main_sha": "1bdf57b423ae84034184b8c4d2c441616c78301f",
+  "handoffs": {
+    "area_a": {
+      "ref": ".orchestration/remaining-work/runs/portfolio-controller/area-a-watch-20261007.json",
+      "candidate": "H3-A03 db7b5c665e985727913f991621b105f5ac5a615e BUILD_GREEN accepted as hard build dependency",
+      "current_disposition": "Current remote area-A controller 65529884 reports WAITING_SOURCE_INTEGRITY_RECONCILIATION but observed older Portfolio authority e530d666. Current Portfolio Atlas already has exact A04 23662520 and A05 bf7e68e VERIFIED under the owner-authorized predecessor-lineage exception; do not reopen or duplicate those candidates. Refresh Area-A state against the newly published Portfolio head."
+    },
+    "area_c": {
+      "ref": ".orchestration/remaining-work/runs/portfolio-controller/area-c-watch-20261007.json",
+      "prior_finding": "B05 READY without authoritative candidate and C05 blocked",
+      "disposition": "SUPERSEDED_BY_CURRENT_ATLAS: H3-B05 and H3-C05 are VERIFIED; C05 candidate 8058309f465d87cb2b468e830cdb711a20ad59b4 is exact remote execution head.",
+      "current_disposition": "Latest Area-C watch at 1dc3a16cd90892af67508a645332d0a78f6abc26 predates the D04 successor acceptance; C05 remains VERIFIED and no C-specific repair was requested. Its convergence status remains NOT_DECLARED."
+    },
+    "area_d": {
+      "ref": ".orchestration/remaining-work/runs/portfolio-controller/area-d-current-scope-complete-20261007.json",
+      "controller_head": "b931e56f3e196851d0cfcbb6732dfd2a06429dac",
+      "execution_candidate": "766a04213d95b1aba22dd09146471bbf30801635",
+      "candidate_tree": "1e46eb8996a8b38d1ee99e0137efe5bc2903bbab",
+      "status": "AREA_D_CURRENT_SCOPE_COMPLETE",
+      "disposition": "H3-D04 successor and H3-D05 verified; explicit omission accepted; exact review/tests and remote fetch-back match.",
+      "problems_resolved": [
+        "H3-D05-CONTRACT-001",
+        "H3-D05-ORACLE-001"
+      ]
+    },
+    "area_g": {
+      "ref": ".orchestration/remaining-work/runs/portfolio-controller/area-g-watch-20261007.json",
+      "prior_findings": [
+        "B05/F03 readiness incomplete",
+        "D05 dependent on D02",
+        "G01 awaits six root terminal identities"
+      ],
+      "disposition": "RECONCILED: A07, B05, C05, E05, and F03 are VERIFIED; D05 is the sole unresolved G01/G03 hard dependency.",
+      "current_disposition": "Current remote area-G controller d1164cb predates D05 terminal acceptance and records WAITING_EXTERNAL_DEPENDENCY on D05 plus A07. After publishing this reconciliation, Area-G must refresh; D05 is now VERIFIED, A07 remains owner-gated."
+    }
+  },
+  "explicit_objective_audit": {
+    "H3-B04_verification_debt": {
+      "status": "CLOSED_VERIFIED_PASS",
+      "candidate": "73959e08ce962d9d21d294b29a703afc69e54009",
+      "remote_branch": "execution/h3-b04-batch-003-20261003",
+      "remote_head": "148028d16dc2a09fb50d2bfc1ab5f7a49a02d655",
+      "candidate_is_ancestor": true,
+      "focused_tests": "13 passed",
+      "receipt": ".orchestration/remaining-work/runs/H3-B04/fresh-verification-contract-delta-003/verification.json",
+      "problems": [
+        "H3-B04-CD-001 CLOSED",
+        "H3-B04-CD-002 RESOLVED"
+      ]
+    },
+    "H3-B05_selective_adoption": {
+      "status": "CANONICAL_ADOPTION_VERIFIED",
+      "candidate": "7daf80e7acac7ef33ff5958dde753415992e578f",
+      "merge": "1bdf57b423ae84034184b8c4d2c441616c78301f",
+      "tree_equals_candidate": true,
+      "candidate_to_main_diff_empty": true,
+      "focused_tests": "49 passed",
+      "pr": "https://github.com/Centaurioun/video-intelligence-pipeline/pull/55",
+      "receipt": ".orchestration/remaining-work/runs/H3-B05/canonical-adoption-20261007.json"
+    },
+    "H3-F03_authority_reconciliation": {
+      "status": "VERIFIED",
+      "candidate": "c9973e1e59217c0b51d52d58422d8908219e2a77",
+      "remote_ref_head": "bb2e05840ad7c2d89a3c61f7b2ea8730bbed6283",
+      "candidate_is_ancestor": true,
+      "focused_tests": "39; Gate-2 99; recovery/index selections 85",
+      "disposition": "BR-7",
+      "authority_limits": "mechanism adoption/eligibility, production eligibility, and Gate promotion false; memory/materialization metrics NOT_OBSERVED",
+      "receipt": ".orchestration/remaining-work/runs/H3-F03/fresh-authority-reconciliation-20261007.json"
+    },
+    "H3-D04_successor_and_D05_reentry": {
+      "status": "D04_VERIFIED_D05_READY",
+      "candidate": "af893c9d6c076e6d16ec7bf844ec415d55a04e4e",
+      "tree": "4be952aca290fe0ea03c2500a42da6ebecaf3c50",
+      "owner_decision_sha256": "6713c387f38891ee5661cf669dc0521a260863a5d0d6eb7d20a66370c12f81a8",
+      "d05_overlay": ".orchestration/remaining-work/prompts/H3-D05/overlay-after-d04-omission-successor-20261007.json",
+      "receipt": ".orchestration/remaining-work/runs/portfolio-controller/area-d-d04-successor-acceptance-20261007.json"
+    }
+  },
+  "current_frontier": {
+    "ready_h3_ids": [],
+    "area_a_status": "WAITING_SOURCE_INTEGRITY_RECONCILIATION; portfolio launch-base reconciliation requested for H3-A04",
+    "owner_boundary_problem_ids": [
+      "H3-A06-PREDECESSOR-COMPAT-001",
+      "H3-A07-PREDECESSOR-COMPAT-001"
+    ],
+    "g01_blocker": "H3-A07 remains owner-gated; Area-G must refresh D05 VERIFIED identity before any convergence launch.",
+    "g03_blocker": "H3-G02 and qualifying A07 remain outstanding; D05 is now verified.",
+    "canonical_main_mutated_this_reconciliation": false
+  },
+  "conclusion": "D05 VERIFIED from exact Area-D candidate. Current Portfolio Atlas already accepts A04/A05 and B05/C05 etc; Area-A controller snapshot is stale (older observed authority) and requires refresh, while A06/A07 authorization boundary remains. Area-G must refresh its D05 dependency view. No current-scope H3 is mechanically READY until those dependency conditions are met. No canonical-main mutation or Gate promotion.",
+  "turn_boundary_sync": {
+    "origin_main": "1bdf57b423ae84034184b8c4d2c441616c78301f",
+    "local_main_ref": "refs/heads/main",
+    "local_main_sha": "3db8266985a900b0a8af562631b6c25f58ea8d0c",
+    "local_main_behind_by": 2,
+    "advance_commits": [
+      "7daf80e7acac7ef33ff5958dde753415992e578f",
+      "1bdf57b423ae84034184b8c4d2c441616c78301f"
+    ],
+    "checked_out_worktrees": [
+      {
+        "path": "/private/tmp/workspace-verifier-canonical-20261003",
+        "staged_tracked_changes": 258,
+        "staged_deletions": 208,
+        "staged_modifications": 50
+      },
+      {
+        "path": "/Users/yusuf/.codex/worktrees/pre-dispatch-sync-20261003/video-intelligence-pipeline",
+        "staged_tracked_changes": 280,
+        "staged_deletions": 229,
+        "staged_modifications": 51
+      }
+    ],
+    "local_main_fast_forward": "NOT_SAFE_WITHOUT_DISTURBING_PREEXISTING_STAGED_STATE; no stash/reset/update-ref performed",
+    "authoritative_origin_main_used_for_reconciliation": true,
+    "controller_branch_head": "8258bb30a0917a69a9225af80a4c9e93fe721fb3",
+    "origin_controller_branch_head": "8258bb30a0917a69a9225af80a4c9e93fe721fb3"
+  },
+  "area_a_owner_exception_receipt_ref": ".orchestration/remaining-work/runs/portfolio-controller/area-a-owner-exception-reconciliation-20261007.json",
+  "supersedes_ref": ".orchestration/remaining-work/runs/portfolio-controller/area-handoff-consumption-20261007.json",
+  "area_d_successor_acceptance_ref": ".orchestration/remaining-work/runs/portfolio-controller/area-d-d04-successor-acceptance-20261007.json",
+  "area_d_acceptance_ref": ".orchestration/remaining-work/runs/portfolio-controller/area-d05-acceptance-20261007.json",
+  "area_d_handoff_ref": ".orchestration/remaining-work/runs/portfolio-controller/area-d-current-scope-complete-20261007.json",
+  "refs_observed_after_fresh_fetch": {
+    "origin/controller/remaining-work/authoritative": "00034c0ccd3a5d67ec1b8d7852aa34c3405212a3",
+    "origin/controller/area/A": "655298844628cff36eb9cf8abb07fc80dfe31966",
+    "origin/controller/area/C": "4e6c3142969fb81cd1828c8504610854663473de",
+    "origin/controller/area/D": "b931e56f3e196851d0cfcbb6732dfd2a06429dac",
+    "origin/controller/area/G": "d1164cb9dbce3d9494ae4a2296b298fa476e2f60",
+    "origin/main": "1bdf57b423ae84034184b8c4d2c441616c78301f",
+    "origin/execution/h3-d05-d04-successor-20261007": "766a04213d95b1aba22dd09146471bbf30801635"
+  }
+}

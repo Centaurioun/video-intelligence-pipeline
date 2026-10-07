@@ -1,0 +1,54 @@
+{
+  "schema_version": "portfolio-area-d05-acceptance.v1",
+  "goal_id": "REMAINING_WORK_PORTFOLIO_CONTROLLER_CONTINUOUS_COMPLETION",
+  "portfolio_authority_base": "00034c0ccd3a5d67ec1b8d7852aa34c3405212a3",
+  "area_d_controller_head": "b931e56f3e196851d0cfcbb6732dfd2a06429dac",
+  "area_d_handoff_ref": ".orchestration/remaining-work/runs/portfolio-controller/area-d-current-scope-complete-20261007.json",
+  "canonical_main": "1bdf57b423ae84034184b8c4d2c441616c78301f",
+  "candidate": {
+    "sha": "766a04213d95b1aba22dd09146471bbf30801635",
+    "tree": "1e46eb8996a8b38d1ee99e0137efe5bc2903bbab",
+    "branch": "refs/heads/execution/h3-d05-d04-successor-20261007",
+    "remote_fetch_back_sha": "766a04213d95b1aba22dd09146471bbf30801635",
+    "parent_sha": "e5880a85e070d52eb63ba0eaf2a74b867c576726",
+    "dependencies": {
+      "H3-D02": "05283ba6aee71834c2fdcadfa677549ccbdf8f8c",
+      "H3-D03": "40f468214d2c939ab11ead5d9c9d142bd63b2cca",
+      "H3-D04": "af893c9d6c076e6d16ec7bf844ec415d55a04e4e"
+    },
+    "frozen_core_sha256": "4e9428b31f108edbcc2ebdbd9da276d8978f66266d9499cd7327405f82523bbd",
+    "overlay_sha256": "c7ad74f0f3fc90b9b0acc87eda577eec6b0b4c126756b39ad4e7567831ec9f8a",
+    "contract_fingerprints": "MATCH current Atlas; packet preflight PASS",
+    "review": "APPROVE_NO_BLOCKING_FINDINGS",
+    "adversarial_review": "NO_BLOCKING_FINDINGS",
+    "verification": {
+      "gate1_unit_and_integration": "120 passed",
+      "retrieval_and_query_modality": "11 passed",
+      "compileall": "PASS",
+      "diff_check": "PASS",
+      "workspace_verifier": "FAILED_WITH_BASELINE_FINDINGS; secret scan PASS_NO_MATCHES"
+    },
+    "partial_omission_fixture": "Explicit valid partial_coverage case with null vector, provider_status SUCCESS, empty per_item_errors, failure_reason null, omission count 1 and D04 OMITTED row with null score/rank/tie_key."
+  },
+  "problem_dispositions": {
+    "H3-D05-CONTRACT-001": "RESOLVED_BY_PORTFOLIO_ACCEPTED_D04_SUCCESSOR",
+    "H3-D05-ORACLE-001": "RESOLVED_BY_FIXTURE_ORACLES_AND_EXACT_REVIEWED_CANDIDATE"
+  },
+  "limits": {
+    "winner_claim": false,
+    "real_gate1_benchmark": false,
+    "provider_calls": false,
+    "model_download_or_change": false,
+    "protected_archive_media": false,
+    "gate_promotion": false,
+    "canonical_main_mutated": false
+  },
+  "atlas_state": "VERIFIED",
+  "next_frontier": "Reconcile Area-A H3-A04 authorized predecessor-lineage launch base; A06/A07 remain owner-gated.",
+  "evidence_refs": {
+    "area_d_handoff": ".orchestration/remaining-work/runs/portfolio-controller/area-d-current-scope-complete-20261007.json",
+    "area_d_candidate_disposition": ".orchestration/remaining-work/runs/portfolio-controller/area-d-candidate-disposition-20261007.json",
+    "execution_launch_reconciliation": ".orchestration/remaining-work/runs/H3-D05/launch-reconciliation-20261007.json on origin/execution/h3-d05-d04-successor-20261007",
+    "oracle_problem": ".orchestration/remaining-work/runs/H3-D05/problems/H3-D05-ORACLE-001.json"
+  }
+}
