@@ -1,0 +1,35 @@
+{
+  "schema_version": "h3-g01-exact-verification.v1",
+  "run_id": "H3-G01-20261008-GEN-016",
+  "lane_id": "G01-016-EXACT-VERIFICATION",
+  "task": "H3-G01",
+  "observed_at_utc": "2026-10-07T23:20:38Z",
+  "write_mode": "READ_ONLY",
+  "base_sha": "531c3122a0ebe6e495be11c509d5bb2e1c2a0320",
+  "candidate_sha": "4cc0e15abca8656a6880f4cf3913e9223d430b08",
+  "candidate_tree": "ffe2369dfa9b128c4bd8efcfb8801c16b4365272",
+  "authority_sha": "60ab5b42616d1460d1ee25066bd57c74a2233062",
+  "area_e_ref_sha": "0d24ffba0d939c9ab7ee0187b9e29e5fdb49dcd7",
+  "frozen_core": "h3-g01-core-v1.0.0",
+  "frozen_core_sha256": "42c7f2eddc4735a66d9cd61320b822abb9be3f18e709375c20e9875eaaf4fa61",
+  "disposition": "VERIFIED_PASS",
+  "failed_checks": [],
+  "checks": [
+    "Candidate tree resolves to ffe2369dfa9b128c4bd8efcfb8801c16b4365272 and candidate parent resolves to exact base 531c3122a0ebe6e495be11c509d5bb2e1c2a0320.",
+    "Exact base-to-candidate diff is 17 paths; every path is within .orchestration/remaining-work/convergence/H3-G01-20261007/generation-016/; git diff --check exits 0.",
+    "All required Gen016 JSON artifacts parse.",
+    "Raw SHA256 bindings match: matrix 98c97d9c1a471d8e8d890f8820af15b73d258372863305e75120f88e38283209; overlay 1c61540e424ab8e8c65641fb6a419ff8ee45492f9d6a81ce2bd2ac1203f87cb0; resolution 0d0b77b30907ed81436dc9cb09722d030dcdfde44d9980b5f7e4806f1b8fab38; D05 raw closure 9065d2f3090fd205e0816e5b1fa980e7943ffb1e56e8402dadd270e493029bf6 (separate semantic closure digest a65d15e2eee3c55bea55aff9bedecf092a8d697f38193f92a1e17deaba39e5a8); authority snapshot f100f7ae1f75977556afeccbee892c74682cdfc4d38b330ba657a0fa019a1821; core 42c7f2eddc4735a66d9cd61320b822abb9be3f18e709375c20e9875eaaf4fa61.",
+    "All six root identities and VERIFIED states match Atlas at exact authority 60ab5b42616d1460d1ee25066bd57c74a2233062; all root open-problem lists are empty.",
+    "B05 terminal identity correctly uses accepted canonical-adoption candidate 7daf80e7acac7ef33ff5958dde753415992e578f; 2737b349 execution SHA is provenance only.",
+    "Matrix records 15 pair rows, zero overlapping changed paths, and 19-path union.",
+    "A05-to-A06 has three exact transition paths; A06-to-A07 has two; four additional in-domain A07 import prerequisites and stop boundary are bound; nine path authorization is minimum, not total candidate diff.",
+    "D05 closure binds 34 exact paths; E05 binds current v1.0.1 accepted candidate/review/verification; F02/F03 binds six predecessor and eight F03 paths with zero src/vip_fvs delta.",
+    "Gen015 review/verification failures remain historical; Gen016 review and verification bind same exact candidate/tree/base/authority.",
+    "G02 is parked; G03 locked; no product behavior tests run or claimed; canonical main unchanged."
+  ],
+  "test_execution": "No product behavior tests run or claimed; H3-G01 is control-plane only.",
+  "verification_handoff": "Completed read-only child /root/g016_exact_verification; GPT-6 Luna Medium; Reality Checker; exact base, candidate, tree, authority, and Area-E ref supplied.",
+  "limitations": [
+    "G02 remains parked until Portfolio consumes Gen016 and fresh isolated G02 preflight completes under current authority. G03 remains locked."
+  ]
+}

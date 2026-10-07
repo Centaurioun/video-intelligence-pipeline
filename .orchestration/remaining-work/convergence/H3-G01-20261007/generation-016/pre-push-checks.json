@@ -1,0 +1,30 @@
+{
+  "schema_version": "h3-g01-pre-push-checks.v1",
+  "run_id": "H3-G01-20261008-GEN-016",
+  "candidate_sha": "4cc0e15abca8656a6880f4cf3913e9223d430b08",
+  "candidate_tree": "ffe2369dfa9b128c4bd8efcfb8801c16b4365272",
+  "base_sha": "531c3122a0ebe6e495be11c509d5bb2e1c2a0320",
+  "authority_sha": "60ab5b42616d1460d1ee25066bd57c74a2233062",
+  "checks": {
+    "git_diff_check": "PASS",
+    "json_parse": "PASS all 21 generation-016 JSON files present after receipts",
+    "scoped_gitleaks": "PASS_NO_LEAKS on generation-016 directory and both controller state files",
+    "workspace_verifier": {
+      "command": "bash scripts/verify-workspace.sh",
+      "exit_code": 1,
+      "findings": [
+        "branch is controller/area/G, not main",
+        "reference-pack source/map integrity check failed",
+        "prototype .env.local absent or not ignored",
+        "four pre-existing unauthorized src/vip_fvs files: multi_source_index.py, multi_source_lifecycle.py, multi_source_recovery.py, semantic_index.py"
+      ],
+      "classification": "INHERITED_CHECKOUT_BASELINE; same four categories and source paths were recorded before this Gen016 receipt; no Gen016 path changes src, tests, or schemas."
+    },
+    "canonical_main": "UNCHANGED; origin/main 1bdf57b423ae84034184b8c4d2c441616c78301f",
+    "target_g02_source_authority": "NOT_YET_OBSERVED_ON_GEN2_CANDIDATE; must be evaluated by unchanged verifier after clean G02 candidate exists; no G02 acceptance claimed."
+  },
+  "limitations": [
+    "No product test suite was run because this is a G01 control-plane refresh.",
+    "Workspace verifier result is a nonzero baseline failure and is recorded literally; no verifier logic or baseline files changed."
+  ]
+}
