@@ -1,0 +1,53 @@
+{
+  "schema_version": "area-d-controller-state.v1",
+  "goal_id": "AREA_D_AUTONOMOUS_D02_D05_COMPLETION",
+  "status": "WAITING_EXTERNAL_DEPENDENCY",
+  "controller_branch": "refs/heads/controller/area/D",
+  "controller_base_sha": "3db8266985a900b0a8af562631b6c25f58ea8d0c",
+  "authoritative_ref": "refs/heads/controller/remaining-work/authoritative",
+  "observed_authority_sha": "5b8ca01fd4161242ff656bfb5a7c616ba546eea3",
+  "observed_at": "2026-10-07",
+  "pre_push_checks": {
+    "workspace_verifier": "FAILED_WITH_RECORDED_BASELINE_ISSUES",
+    "workspace_verifier_findings": [
+      "Verifier requires the local branch name to be main.",
+      "Legacy source authorization check flags four source paths already present in the main baseline.",
+      "Reference-pack source/map integrity check failed.",
+      "Prototype .env.local is absent in the isolated checkout."
+    ],
+    "staged_secret_scan": "PASS_NO_HIGH_CONFIDENCE_MATCHES",
+    "git_diff_check": "PASS"
+  },
+  "d02": {
+    "state": "PLANNED",
+    "prompt_core_ref": ".orchestration/remaining-work/prompts/H3-D02/v1.0.1/core.md",
+    "prompt_core_sha256": "cc4a963c8c57eb88429be78eaa4b418fd8747682feebde305d62e6e4d3b3baf0",
+    "hard_dependency": "H3-C05",
+    "dispatch_authorized": false,
+    "reason": "Current authority records H3-C05 as PLANNED, H3-D02 as PLANNED, and does not establish release of shared CLI writer ownership."
+  },
+  "d03": {
+    "state": "VERIFIED",
+    "candidate_sha": "40f468214d2c939ab11ead5d9c9d142bd63b2cca",
+    "fresh_compatibility_check": "PENDING_AFTER_D02"
+  },
+  "d04": {
+    "state": "VERIFIED",
+    "candidate_sha": "568095a1ad3caad120abeacbdd8cf0492f1f9b35",
+    "fresh_compatibility_check": "PENDING_AFTER_D02"
+  },
+  "d05": {
+    "state": "PLANNED",
+    "dispatch_authorized": false
+  },
+  "constraints": {
+    "canonical_main_mutation": false,
+    "real_gate1_benchmark": false,
+    "winner_claim": false,
+    "provider_or_model_expansion": false,
+    "model_download": false,
+    "protected_or_archive_media": false,
+    "gate_promotion": false
+  },
+  "next_action": "Periodically fetch refs/heads/controller/remaining-work/authoritative and re-evaluate C05 acceptance, D02 READY state, CLI ownership release, and consumed-contract fingerprints."
+}
