@@ -1,10 +1,10 @@
 {
   "schema_version": "h3-g02-current-authority-blocker-reconciliation.v1",
   "run_id": "H3-G02-20261007",
-  "authority_sha": "45c4f21bd15404024158f123466d40bb336dbf90",
+  "authority_sha": "0227f89ee37923d9ef057e8b4a01a46ffacdf2f7",
   "authority_reconciliation_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/authority-reconciliation-002.json",
-  "authority_reconciliation_sha256": "3754d03e11a825e4a4ef935886bb11b54d234614d662f57253a621625eb1558e",
-  "status": "BLOCKED_CURRENT_G01_PLANNED",
+  "authority_reconciliation_sha256": "c40fe8771312afd82133a6aa33eba8adebc27a2e20fed8f472ff27b246cbf892",
+  "status": "BLOCKED_CURRENT_A07_CANDIDATE_ABSENT",
   "current_g01_ready": false,
   "current_a07_verified": false,
   "d05_cli_lineage": "RETAINED_MECHANICAL_ORDER_ONLY_C05_TO_D02_TO_D05",
@@ -18,7 +18,17 @@
   "upstream_owner_boundary": {
     "problem_id": "H3-A06-LAUNCH-PREFLIGHT-001",
     "ref": ".orchestration/remaining-work/runs/portfolio-controller/H3-A06-LAUNCH-PREFLIGHT-001.json",
-    "status": "SUPERSEDED_BY_CURRENT_AUTHORITY_READY_STATE_AND_OWNER_AUTHORIZED_LINEAGE_OVERLAY",
-    "candidate_sha": "e81afeff19362c2e39a6b39d991f5843988910bd"
+    "status": "SUPERSEDED_BY_CURRENT_VERIFIED_A06_ACCEPTANCE",
+    "accepted_candidate_sha": "e81afeff19362c2e39a6b39d991f5843988910bd"
+  },
+  "a07_current_state": {
+    "state": "READY",
+    "candidate_sha": null,
+    "candidate_tree": null,
+    "overlay_ref": ".orchestration/remaining-work/prompts/H3-A07/overlay-owner-authorized-a06-refresh-20261007.json",
+    "base_sha": "e81afeff19362c2e39a6b39d991f5843988910bd",
+    "authorized_problem_ids": [
+      "H3-A07-PREDECESSOR-COMPAT-001"
+    ]
   }
 }

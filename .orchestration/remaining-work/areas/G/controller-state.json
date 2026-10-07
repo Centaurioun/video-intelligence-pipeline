@@ -11,11 +11,11 @@
   },
   "status": "WAITING_EXTERNAL_DEPENDENCY",
   "watch_ref": "refs/heads/controller/remaining-work/authoritative",
-  "watch_sha": "45c4f21bd15404024158f123466d40bb336dbf90",
+  "watch_sha": "0227f89ee37923d9ef057e8b4a01a46ffacdf2f7",
   "watch_sha_remote_verified": true,
   "watch_automation_id": "area-g-dependency-watcher",
   "watch_interval": "every_5_minutes",
-  "last_observed_at_utc": "2026-10-07T10:58:00Z",
+  "last_observed_at_utc": "2026-10-07T11:08:00Z",
   "required_terminal_roots": [
     "H3-A07",
     "H3-B05",
@@ -26,11 +26,16 @@
   ],
   "observed_roots": {
     "H3-A07": {
-      "state": "PLANNED",
+      "state": "READY",
       "candidate_sha": null,
       "candidate_tree": null,
       "verification_ref": null,
-      "feature_review": "NOT_OBSERVED_CURRENT"
+      "feature_review": "NOT_OBSERVED_CURRENT",
+      "overlay_ref": ".orchestration/remaining-work/prompts/H3-A07/overlay-owner-authorized-a06-refresh-20261007.json",
+      "base_sha": "e81afeff19362c2e39a6b39d991f5843988910bd",
+      "authorized_problem_ids": [
+        "H3-A07-PREDECESSOR-COMPAT-001"
+      ]
     },
     "H3-B05": {
       "state": "VERIFIED",
@@ -81,8 +86,8 @@
     }
   },
   "gate_result": "WAITING_CURRENT_A07_VERIFIED",
-  "gate_reason": "Current authority 45c4f21bd15404024158f123466d40bb336dbf90 marks H3-A06 candidate e81afeff19362c2e39a6b39d991f5843988910bd READY and removes H3-A06-LAUNCH-PREFLIGHT-001 from active problem_ids; the exact owner-authorized A05 lineage exception is now bound in the current overlay. H3-A07 remains PLANNED without a current candidate, so G01 remains blocked.",
-  "next_action": "Wait for fresh exact H3-A07 qualification and current VERIFIED candidate; then rebuild G01 from the current exact root vector and authority.",
+  "gate_reason": "Current authority 0227f89ee37923d9ef057e8b4a01a46ffacdf2f7 verifies H3-A06 candidate e81afeff19362c2e39a6b39d991f5843988910bd on its exact owner-authorized A05 lineage and marks H3-A07 READY on that exact A06 base. H3-A07 has no candidate SHA/tree yet; G01 remains blocked pending its immutable current candidate and verification.",
+  "next_action": "Wait for current immutable H3-A07 candidate identity and verification; then confirm all six required roots and rebuild G01 against current authority.",
   "g01_frozen_core": ".orchestration/remaining-work/prompts/H3-G01/core.md",
   "g01_frozen_core_version": "h3-g01-core-v1.0.0",
   "excluded_scope": {
@@ -125,7 +130,7 @@
   "portfolio_handoff_consumption_ref": ".orchestration/remaining-work/runs/portfolio-controller/area-handoff-consumption-20261007-r6.json",
   "observed_upstream_a_chain": {
     "H3-A06": {
-      "state": "READY",
+      "state": "VERIFIED",
       "candidate_sha": "e81afeff19362c2e39a6b39d991f5843988910bd",
       "candidate_tree": "8653cc1487ff4cccf296018f1bba03388e56f879",
       "overlay_ref": ".orchestration/remaining-work/prompts/H3-A06/overlay-owner-authorized-a05-reconciliation-20261007.json",
@@ -140,9 +145,9 @@
       "authorized_problem_ids": [
         "H3-A06-PREDECESSOR-COMPAT-001"
       ],
-      "execution_branch_head": "888a57c206ced52962b046da073f3f222b3b5ad2",
-      "review": "PASS_CURRENT_BOUND_NO_MATERIAL_FINDINGS",
-      "verification": "294 passed; exact candidate tree; current-bound",
+      "execution_branch_head": "1e92efff1d6388de67f7e34c72e7cab66b003bf6",
+      "review": "ACCEPT_CURRENT_BOUND",
+      "verification": "294 passed; exact candidate tree",
       "preflight": "FAIL_BASE_NOT_ANCESTOR_OF_CURRENT_MAIN",
       "blocking_problem_ids": [
         "H3-A06-LAUNCH-PREFLIGHT-001"
@@ -172,7 +177,11 @@
         "canonical_main_integration": false,
         "gate_promotion": false
       },
-      "historical_preflight_problem_ref": ".orchestration/remaining-work/runs/portfolio-controller/H3-A06-LAUNCH-PREFLIGHT-001.json"
+      "historical_preflight_problem_ref": ".orchestration/remaining-work/runs/portfolio-controller/H3-A06-LAUNCH-PREFLIGHT-001.json",
+      "candidate_branch": "refs/heads/execution/h3-a06-owner-refresh-20261007",
+      "verification_ref": ".orchestration/remaining-work/runs/portfolio-controller/area-a06-owner-refresh-acceptance-20261007.json",
+      "acceptance_ref": ".orchestration/remaining-work/runs/portfolio-controller/area-a06-owner-refresh-acceptance-20261007.json",
+      "acceptance_sha256": "93e76366b2858c7796ecd693458c0d7234e474d52919155588cf521e16950ad7"
     },
     "H3-A07": {
       "state": "VERIFIED",
@@ -292,10 +301,10 @@
   "g01_matrix_sha256": "f8bfe82206fa3833496c5cba6039b9edb221cc3da807f4ea59928effeb0f1af2",
   "g01_resolution_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/resolution-plan.json",
   "g02_launch": {
-    "status": "BLOCKED_CURRENT_G01_PLANNED",
+    "status": "BLOCKED_CURRENT_A07_CANDIDATE_ABSENT",
     "base_sha": "1bdf57b423ae84034184b8c4d2c441616c78301f",
     "base_ref": "refs/remotes/origin/main",
-    "authority_sha": "45c4f21bd15404024158f123466d40bb336dbf90",
+    "authority_sha": "0227f89ee37923d9ef057e8b4a01a46ffacdf2f7",
     "matrix_sha256": "f8bfe82206fa3833496c5cba6039b9edb221cc3da807f4ea59928effeb0f1af2",
     "overlay_ref": null,
     "blocked_root": "H3-E05 exact feature review is REVISE for out-of-scope change; new in-scope candidate or scope authority required",
@@ -319,9 +328,9 @@
     ],
     "lineage_gate": "Retain C05 -> D02 -> D05 exact CLI dependency finding for next G01 generation; no G02 execution until current G01 is VERIFIED.",
     "overlay_sha256": "c0d5ac0b99ca9c440fce4f22a78fabe6a8c7c30b118bb921a0952b05371a9d54",
-    "blocker_record_sha256": "8f2e0de791f2b85a4cd41e1f0634237910022b99822c6d20e796f3acda16207f",
+    "blocker_record_sha256": "5a82d95e33e28101d4bfb1b7f5734da84beb6fb5e87d6b413197ee3d4dafcb9d",
     "current_authority_reconciliation_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/authority-reconciliation-002.json",
-    "current_authority_reconciliation_sha256": "3754d03e11a825e4a4ef935886bb11b54d234614d662f57253a621625eb1558e",
+    "current_authority_reconciliation_sha256": "c40fe8771312afd82133a6aa33eba8adebc27a2e20fed8f472ff27b246cbf892",
     "historical_matrix_sha256": "f8bfe82206fa3833496c5cba6039b9edb221cc3da807f4ea59928effeb0f1af2",
     "matrix_current_for_g02": false,
     "historical_overlay_ref": ".orchestration/remaining-work/convergence/H3-G02-20261007/launch-overlay-successor-001.json"
@@ -342,10 +351,10 @@
   },
   "current_authority_reconciliation": {
     "ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/authority-reconciliation-002.json",
-    "sha256": "3754d03e11a825e4a4ef935886bb11b54d234614d662f57253a621625eb1558e",
-    "authority_sha": "45c4f21bd15404024158f123466d40bb336dbf90",
+    "sha256": "c40fe8771312afd82133a6aa33eba8adebc27a2e20fed8f472ff27b246cbf892",
+    "authority_sha": "0227f89ee37923d9ef057e8b4a01a46ffacdf2f7",
     "g02_blocker_ref": ".orchestration/remaining-work/convergence/H3-G02-20261007/authority-blocker-reconciliation-002.json",
-    "g02_blocker_sha256": "8f2e0de791f2b85a4cd41e1f0634237910022b99822c6d20e796f3acda16207f",
+    "g02_blocker_sha256": "5a82d95e33e28101d4bfb1b7f5734da84beb6fb5e87d6b413197ee3d4dafcb9d",
     "matrix_current_for_g02": false,
     "current_a07_state": "PLANNED",
     "current_d05_state": "VERIFIED"
