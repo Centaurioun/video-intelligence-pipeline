@@ -1,0 +1,34 @@
+{
+  "schema_version": "portfolio-independent-authority-review.v1",
+  "review_id": "AREA-E05-V1.0.1-CONSUMPTION-REVIEW-20261007-001",
+  "run_lane_id": "PORTFOLIO-E05-REQUAL-20261007/REVIEW-01",
+  "model": "gpt-6-luna",
+  "reasoning": "medium",
+  "reviewer_mode": "INDEPENDENT_READ_ONLY",
+  "base_sha": "0de4e7771d9a0e6138dc0a9823c881ba161e8481",
+  "candidate_sha": "6db5cf20493681341327a517f98791b33872b060",
+  "candidate_tree": "564918cfbd410723276bf2480180d3c9320c1f92",
+  "result": "APPROVE",
+  "review_scope": [
+    "Atlas E05 accepted/requalified core binding",
+    "prompt index state/version/digest",
+    "exact authorized test path",
+    "candidate and original-build provenance",
+    "G01/G02/G03 dependency derivation",
+    "three-path candidate diff"
+  ],
+  "finding_resolved": {
+    "initial_candidate": "77ad0e186b0429632542335a87412d03047b089b",
+    "finding": "Receipt incorrectly labeled H3-G03 LOCKED while Atlas state was PLANNED.",
+    "corrected_candidate": "6db5cf20493681341327a517f98791b33872b060",
+    "resolution": "Receipt now records H3-G03 PLANNED and NOT_READY_HARD_DEPENDENCY_H3-G02_PARKED."
+  },
+  "review_summary": "All exact E05 v1.0.1 candidate/tree/core evidence is consistent; original v1.0.0 build provenance is preserved; prompt index/Atlas verified states align; H3-G01 READY and H3-G02 PARKED agree with current Atlas.",
+  "changed_paths_from_base": [
+    ".orchestration/remaining-work/atlas/atlas.json",
+    ".orchestration/remaining-work/prompts/index.json",
+    ".orchestration/remaining-work/runs/portfolio-controller/verifications/area-e05-v101-portfolio-consumption-20261007.json"
+  ],
+  "no_blocking_findings": true,
+  "write_mode": "READ_ONLY"
+}

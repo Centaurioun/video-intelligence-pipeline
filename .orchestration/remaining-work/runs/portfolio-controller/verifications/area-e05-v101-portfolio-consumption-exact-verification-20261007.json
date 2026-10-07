@@ -1,0 +1,31 @@
+{
+  "schema_version": "portfolio-exact-authority-verification.v1",
+  "verification_id": "AREA-E05-V1.0.1-CONSUMPTION-EXACT-VERIFY-20261007-001",
+  "run_lane_id": "PORTFOLIO-E05-REQUAL-20261007/VERIFY-01",
+  "model": "gpt-6-luna",
+  "reasoning": "medium",
+  "verifier_mode": "INDEPENDENT_READ_ONLY",
+  "base_sha": "0de4e7771d9a0e6138dc0a9823c881ba161e8481",
+  "candidate_sha": "6db5cf20493681341327a517f98791b33872b060",
+  "candidate_tree": "564918cfbd410723276bf2480180d3c9320c1f92",
+  "result": "VERIFIED_PASS",
+  "checks": {
+    "fetch_origin_prune": "PASS",
+    "commit_parent_matches_base": "PASS",
+    "cumulative_commit_count_from_base": 2,
+    "exact_changed_paths": [
+      ".orchestration/remaining-work/atlas/atlas.json",
+      ".orchestration/remaining-work/prompts/index.json",
+      ".orchestration/remaining-work/runs/portfolio-controller/verifications/area-e05-v101-portfolio-consumption-20261007.json"
+    ],
+    "all_json_artifacts_parse": "PASS",
+    "area_e_candidate_tree_and_core_binding": "PASS",
+    "sole_authorized_additional_path": "tests/vip_fvs/unit/test_real_preview_receipt.py",
+    "original_build_v1_0_0_and_requalification_v1_0_1_provenance": "PASS",
+    "H3_G03_receipt_matches_atlas": "PASS_PLANNED_NOT_READY_H3_G02_PARKED",
+    "atlas_verifier": "PASS_PYTHONPATH_SRC_VERIFY_REMAINING_WORK_ATLAS_REQUIRE_PROMPT_METADATA",
+    "git_diff_check": "PASS",
+    "high_confidence_secret_scan_of_new_receipt": "PASS_NO_LEAKS"
+  },
+  "write_mode": "READ_ONLY"
+}
