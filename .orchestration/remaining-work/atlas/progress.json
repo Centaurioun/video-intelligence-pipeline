@@ -4,10 +4,12 @@
   "baseline_total_weight": 100,
   "build_green_weight": 86,
   "verified_weight": 86,
-  "ready_weight": 0,
-  "planned_or_blocked_weight": 14,
-  "ready_h3_ids": [],
+  "ready_weight": 3,
+  "planned_or_blocked_weight": 11,
+  "ready_h3_ids": [
+    "H3-D05"
+  ],
   "build_progress_percent": 86,
   "verification_progress_percent": 86,
-  "note": "As of 2026-10-07: H3-A03 VERIFIED at db7b5c66 (148 projection tests; exact review NO_FINDINGS). H3-A05 VERIFIED at bf7e68e8 (135 focused tests; exact review NO_FINDINGS; exact verification VERIFIED; TDD RED NOT_OBSERVED); its isolated execution branch is durably pushed and fetch-back verified at 6239615d. H3-A06 is PARKED under H3-A06-PREDECESSOR-COMPAT-001 after A06 seal/adversarial tests produced 23 failures and 11 passes against A05. H3-A07 is PARKED under H3-A07-PREDECESSOR-COMPAT-001 because it retains old A06 blobs and is not descended from A05. Owner authority is required for an A06 successor implementation; then requalify A07. H3-D05 remains DIRTY_BY_CONTRACT_DELTA under H3-D05-CONTRACT-001 (D03 OMITTED vs D04 FAILED). Canonical main remains 1bdf57b4; no Area-A canonical-main integration or Gate promotion occurred."
+  "note": "As of 2026-10-07: H3-A03 VERIFIED at db7b5c66 and H3-A05 VERIFIED at bf7e68e8 on authorized isolated predecessor lineage; H3-B04 verification debt closed (fresh 13-test rerun), H3-B05 exact selective adoption verified at origin/main 1bdf57b4, and H3-F03 authority reconciliation VERIFIED. Owner selected scoped D04 correction preserving OMITTED; successor af893c9 VERIFIED_PASS with exact review and verification, schema unchanged, D05 core v1.0.1 unchanged. H3-D05 is READY on overlay-after-d04-omission-successor-20261007 with a fresh execution branch; prior exploratory D05 work remains diagnostic only. H3-A06/A07 remain parked pending A06 implementation authority. Canonical main remains 1bdf57b4; no new canonical-main integration or Gate promotion."
 }

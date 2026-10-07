@@ -1,0 +1,72 @@
+{
+  "schema_version": "portfolio-d04-successor-acceptance.v1",
+  "goal_id": "REMAINING_WORK_PORTFOLIO_CONTROLLER_CONTINUOUS_COMPLETION",
+  "authority_base_head": "bafd2ec108e5cde085b0c96e93d602decf2ff361",
+  "canonical_main_observed": "1bdf57b423ae84034184b8c4d2c441616c78301f",
+  "owner_decision": {
+    "decision": "AUTHORIZE_SCOPED_H3_D04_VERIFIER_CORRECTION_PRESERVING_OMITTED",
+    "attachment_path": "/Users/yusuf/.codex/attachments/949729c1-2407-47e9-a8a3-4579f1de03bd/Pasted text.txt",
+    "sha256": "6713c387f38891ee5661cf669dc0521a260863a5d0d6eb7d20a66370c12f81a8",
+    "selected_option": "A"
+  },
+  "h3_d04": {
+    "prior_candidate_sha": "568095a1ad3caad120abeacbdd8cf0492f1f9b35",
+    "candidate_sha": "af893c9d6c076e6d16ec7bf844ec415d55a04e4e",
+    "candidate_tree": "4be952aca290fe0ea03c2500a42da6ebecaf3c50",
+    "candidate_parent_sha": "45fd43e3e77bf8a40364f3a297aa9b2ef4abfab0",
+    "repair_branch": "repair/h3-d04-preserve-omitted-20261007",
+    "fetch_back_sha": "af893c9d6c076e6d16ec7bf844ec415d55a04e4e",
+    "changed_paths": [
+      "src/gate1/verify.py",
+      "tests/gate1/unit/test_artifacts_verifier.py"
+    ],
+    "frozen_core_ref": ".orchestration/remaining-work/prompts/H3-D04/core.md",
+    "frozen_core_version": "h3-d04-core-v1.0.0",
+    "frozen_core_sha256": "f3aca5097b0fef0ca7192383d603b29751f584a20e988ca06ee62f292e3dfced",
+    "consumed_contracts_match_current_registry": true,
+    "tdd_red": "2 failed, 29 passed; exact defect shown before edit",
+    "focused_tests": "31 passed",
+    "full_gate1_unit": "74 passed",
+    "d03_regressions": "63 passed",
+    "compatibility_probe": "D03-generated true OMITTED rows accepted by corrected independent D04 verifier",
+    "feature_review": "APPROVE_NO_BLOCKING_FINDINGS",
+    "verification": "VERIFIED_PASS",
+    "schema_changed": false,
+    "d05_core_changed": false,
+    "contract_semantics": "FAILED != OMITTED",
+    "area_handoff_ref": ".orchestration/remaining-work/runs/H3-D04/omitted-correction-20261007/area-d-handoff.json",
+    "area_repair_receipt_ref": ".orchestration/remaining-work/runs/H3-D04/omitted-correction-20261007/repair-receipt.json"
+  },
+  "h3_d05": {
+    "status": "READY",
+    "frozen_core_ref": ".orchestration/remaining-work/prompts/H3-D05/v1.0.1/core.md",
+    "frozen_core_version": "h3-d05-core-v1.0.1",
+    "frozen_core_sha256": "4e9428b31f108edbcc2ebdbd9da276d8978f66266d9499cd7327405f82523bbd",
+    "overlay_ref": ".orchestration/remaining-work/prompts/H3-D05/overlay-after-d04-omission-successor-20261007.json",
+    "dependency_heads": {
+      "H3-D02": "05283ba6aee71834c2fdcadfa677549ccbdf8f8c",
+      "H3-D03": "40f468214d2c939ab11ead5d9c9d142bd63b2cca",
+      "H3-D04": "af893c9d6c076e6d16ec7bf844ec415d55a04e4e"
+    },
+    "consumed_contracts_match_current_registry": true,
+    "prior_exploratory_candidate_accepted": false,
+    "prior_exploratory_work_preserved_diagnostic_only": true,
+    "new_execution_branch": "execution/h3-d05-d04-successor-20261007"
+  },
+  "other_frontier": {
+    "h3_a06": "PARKED_OWNER_AUTHORIZATION_REQUIRED",
+    "h3_a07": "PARKED_UPSTREAM_A06_INCOMPATIBILITY",
+    "h3_g01": "PLANNED_AWAITING_A07_AND_D05_TERMINAL_CANDIDATES",
+    "h3_g03": "PLANNED_AWAITING_G02_A07_AND_D05"
+  },
+  "canonical_main_integration": false,
+  "gate_promotion": false,
+  "next_action": "Existing Area-D controller to observe this authority update and continue the same Area-D Goal with fresh D05 execution on successor overlay.",
+  "pre_push_checks": {
+    "atlas_verifier": "PASS (PYTHONPATH=src python3 scripts/verify-remaining-work-atlas.py --require-prompt-metadata)",
+    "git_diff_check": "PASS",
+    "workspace_verifier": "FAILED_WITH_BASELINE_FINDINGS: non-main branch, reference-pack source/map integrity, missing prototype .env.local, and four pre-existing vip_fvs source-authorization findings",
+    "gitleaks": "2 historical generic-api-key findings in unrelated docs; zero findings in this reconciliation changed-file set",
+    "d05_packet_preflight": "Deferred until candidate overlays are committed, because the preflight requires overlay_ref to exist in HEAD."
+  }
+}

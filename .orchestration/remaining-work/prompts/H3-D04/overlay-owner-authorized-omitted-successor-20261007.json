@@ -1,0 +1,63 @@
+{
+  "schema_version": "remaining-work-launch-overlay.v1",
+  "task_id": "H3-D04",
+  "version": "h3-d04-owner-authorized-omitted-successor-v1.0.0-20261007",
+  "base_sha": "45fd43e3e77bf8a40364f3a297aa9b2ef4abfab0",
+  "branch": "repair/h3-d04-preserve-omitted-20261007",
+  "worktree": null,
+  "candidate_sha": "af893c9d6c076e6d16ec7bf844ec415d55a04e4e",
+  "candidate_tree": "4be952aca290fe0ea03c2500a42da6ebecaf3c50",
+  "prompt_core_ref": ".orchestration/remaining-work/prompts/H3-D04/core.md",
+  "prompt_core_version": "h3-d04-core-v1.0.0",
+  "prompt_core_sha256": "f3aca5097b0fef0ca7192383d603b29751f584a20e988ca06ee62f292e3dfced",
+  "dependency_heads": {
+    "H3-D01": "8e5690ab2b28251d4db3e4782c7fcf4173ba4ab6",
+    "H3-D03": "40f468214d2c939ab11ead5d9c9d142bd63b2cca"
+  },
+  "consumed_contract_fingerprints": {
+    "gate1_synthetic_candidate": "2db80cdc666ef28e00e078db53d107b00a2bd41c",
+    "canonical_contracts": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b",
+    "gate1_benchmark_spec": "0ee6fee4851a8087f63aba12f626b513c5563915",
+    "gate1_synthetic_plan": "6910b3c74278255b533f74ebc0af413e44ea63e5",
+    "execution_bootstrap_handoff": "ce96d0cead988a48fa3b3387fac029309f8baf62"
+  },
+  "open_problem_ids": [],
+  "contract_deltas": [],
+  "resource_class": "LIGHTWEIGHT_CPU_TEST",
+  "executor_mode": "PARALLEL_PORTFOLIO",
+  "resolved_model_identity": "gpt-6-luna | reasoning=medium | family=LUNA",
+  "resource_leases": {
+    "LIGHTWEIGHT_CPU_TEST": 16,
+    "HEAVY_CPU": 2,
+    "FFMPEG_HEAVY": 2,
+    "MODEL_MPS": 2,
+    "MIXED_HEAVY": 1,
+    "ENV_ADMIN": 1
+  },
+  "reconciled_at_head": "bafd2ec108e5cde085b0c96e93d602decf2ff361",
+  "owner_decision": {
+    "decision": "AUTHORIZE_SCOPED_H3_D04_VERIFIER_CORRECTION_PRESERVING_OMITTED",
+    "path": "/Users/yusuf/.codex/attachments/949729c1-2407-47e9-a8a3-4579f1de03bd/Pasted text.txt",
+    "sha256": "6713c387f38891ee5661cf669dc0521a260863a5d0d6eb7d20a66370c12f81a8"
+  },
+  "candidate_evidence": {
+    "area_d_handoff_ref": ".orchestration/remaining-work/runs/H3-D04/omitted-correction-20261007/area-d-handoff.json",
+    "repair_receipt_ref": ".orchestration/remaining-work/runs/H3-D04/omitted-correction-20261007/repair-receipt.json",
+    "exact_verification": "VERIFIED_PASS",
+    "exact_feature_review": "APPROVE_NO_BLOCKING_FINDINGS",
+    "schema_changed": false,
+    "d05_core_changed": false,
+    "contract_semantics": "FAILED != OMITTED",
+    "changed_paths": [
+      "src/gate1/verify.py",
+      "tests/gate1/unit/test_artifacts_verifier.py"
+    ]
+  },
+  "contract_fingerprints": {
+    "gate1_synthetic_candidate": "2db80cdc666ef28e00e078db53d107b00a2bd41c",
+    "canonical_contracts": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b",
+    "gate1_benchmark_spec": "0ee6fee4851a8087f63aba12f626b513c5563915",
+    "gate1_synthetic_plan": "6910b3c74278255b533f74ebc0af413e44ea63e5",
+    "execution_bootstrap_handoff": "ce96d0cead988a48fa3b3387fac029309f8baf62"
+  }
+}

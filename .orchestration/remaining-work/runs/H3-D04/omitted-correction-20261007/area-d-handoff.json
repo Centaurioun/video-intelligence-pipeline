@@ -1,0 +1,68 @@
+{
+  "schema_version": "area-to-portfolio-handoff.v1",
+  "goal_id": "AREA_D_AUTONOMOUS_D02_D05_COMPLETION",
+  "area": "D",
+  "status": "D04_SUCCESSOR_ACCEPTED_LOCALLY_PORTFOLIO_RECONCILIATION_REQUIRED",
+  "controller_ref": "refs/heads/controller/area/D",
+  "observed_authority": {
+    "ref": "refs/heads/controller/remaining-work/authoritative",
+    "sha": "1c5fd16e406c2117959dbd35b4de5749ead3f8fa"
+  },
+  "owner_decision": "SCOPED_D04_VERIFIER_CORRECTION_PRESERVING_OMITTED",
+  "problem": "H3-D05-CONTRACT-001",
+  "root_cause": "D04_INDEPENDENT_RECOMPUTATION_CONFLATED_OMISSION_WITH_FAILURE",
+  "d02_candidate": "05283ba6aee71834c2fdcadfa677549ccbdf8f8c",
+  "d03_candidate": "40f468214d2c939ab11ead5d9c9d142bd63b2cca",
+  "old_d04_candidate": "568095a1ad3caad120abeacbdd8cf0492f1f9b35",
+  "new_d04_candidate": {
+    "sha": "af893c9d6c076e6d16ec7bf844ec415d55a04e4e",
+    "tree": "4be952aca290fe0ea03c2500a42da6ebecaf3c50",
+    "base_sha": "45fd43e3e77bf8a40364f3a297aa9b2ef4abfab0",
+    "remote_ref": "refs/heads/repair/h3-d04-preserve-omitted-20261007",
+    "fetch_back_sha": "af893c9d6c076e6d16ec7bf844ec415d55a04e4e"
+  },
+  "schema_changed": false,
+  "d05_core_changed": false,
+  "contract_semantics": "FAILED != OMITTED",
+  "verification": {
+    "tdd_red": "2 failed, 29 passed, exact defect demonstrated before production edit.",
+    "d04_focused": "31 passed at exact successor candidate.",
+    "d04_full_gate1_unit": "74 passed at exact successor candidate.",
+    "d03_full_gate1_unit": "63 passed at exact D03 candidate; includes D01 contract validator, D03 ranking/evaluation, schemas.",
+    "compatibility_probe": "D03 rank_arm produced two OMITTED rows; corrected D04 verify_artifact_set accepted synthetic artifact closure.",
+    "feature_review": "APPROVE / NO_BLOCKING_FINDINGS at exact candidate SHA/tree.",
+    "scoped_secret_scan": "PASS",
+    "diff_check_and_pycompile": "PASS",
+    "workspace_verifier": "FAILED_WITH_BASELINE_FINDINGS; details in H3-D04 repair receipt.",
+    "status": "VERIFIED_PASS"
+  },
+  "portfolio_disposition_needed": "Record the successor D04 candidate as current VERIFIED after contract/authority reconciliation, then make unchanged H3-D05 v1.0.1 executable. Area-D will rebind D05 to exact D02/D03/successor-D04 candidates and continue the same Goal.",
+  "d05_status": "Not executed or accepted. The exploratory unpushed/uncommitted worktree remains preserved and non-authoritative.",
+  "constraints": {
+    "canonical_main_mutated": false,
+    "global_atlas_mutated_by_area_d": false,
+    "real_gate1_benchmark": false,
+    "winner_selection": false,
+    "provider_or_cloud_calls": false,
+    "model_download_or_change": false,
+    "protected_archive_media": false,
+    "gate_promotion": false
+  },
+  "review": {
+    "status": "APPROVE_NO_BLOCKING_FINDINGS",
+    "candidate_sha": "af893c9d6c076e6d16ec7bf844ec415d55a04e4e",
+    "candidate_tree": "4be952aca290fe0ea03c2500a42da6ebecaf3c50"
+  },
+  "controller_workspace_verifier": {
+    "result": "FAILED_WITH_BASELINE_FINDINGS",
+    "findings": [
+      "local branch is not main",
+      "reference-pack source/map integrity check failed",
+      "prototype .env.local is absent or not ignored",
+      "pre-existing source-authorization findings for src/vip_fvs/multi_source_index.py, src/vip_fvs/multi_source_lifecycle.py, src/vip_fvs/multi_source_recovery.py, src/vip_fvs/semantic_index.py"
+    ],
+    "high_confidence_secret_scan": "PASS_NO_TRACKED_FILE_MATCHES"
+  },
+  "owner_decision_observed_authority_sha": "8258bb30a0917a69a9225af80a4c9e93fe721fb3",
+  "current_authority_problem_status": "OPEN_OWNER_AUTHORITY_REQUIRED; newer authority commit only records unrelated Area-A fetch-back and leaves the D05 Problem unchanged."
+}

@@ -1,0 +1,69 @@
+{
+  "schema_version": "h3-d04-successor-repair-receipt.v1",
+  "goal_id": "AREA_D_AUTONOMOUS_D02_D05_COMPLETION",
+  "lane_id": "H3-D04-OMITTED-CORRECTION-20261007",
+  "status": "BUILD_GREEN_REVIEW_APPROVED_VERIFICATION_PASS_PENDING_PORTFOLIO_ACCEPTANCE",
+  "owner_decision": "SCOPED_D04_VERIFIER_CORRECTION_PRESERVING_OMITTED",
+  "problem_id": "H3-D05-CONTRACT-001",
+  "root_cause": "D04_INDEPENDENT_RECOMPUTATION_CONFLATED_OMISSION_WITH_FAILURE",
+  "old_d04_candidate": "568095a1ad3caad120abeacbdd8cf0492f1f9b35",
+  "candidate": {
+    "sha": "af893c9d6c076e6d16ec7bf844ec415d55a04e4e",
+    "tree": "4be952aca290fe0ea03c2500a42da6ebecaf3c50",
+    "base_sha": "45fd43e3e77bf8a40364f3a297aa9b2ef4abfab0",
+    "branch": "repair/h3-d04-preserve-omitted-20261007",
+    "remote_ref": "refs/heads/repair/h3-d04-preserve-omitted-20261007",
+    "remote_fetch_back_sha": "af893c9d6c076e6d16ec7bf844ec415d55a04e4e",
+    "changed_paths": [
+      "src/gate1/verify.py",
+      "tests/gate1/unit/test_artifacts_verifier.py"
+    ]
+  },
+  "semantics": {
+    "null_vector_status": "FAILED iff truthy payload.failure_reason OR envelope.provider_status in [FAILED, PARTIAL] OR non-empty envelope.per_item_errors; otherwise OMITTED",
+    "null_vector_score_rank_tie_key": "all null; no rank or score fabricated",
+    "non_null_scoring_order_rank_and_tie_behavior": "preserved",
+    "d03_rank_arm_imported_or_called": false,
+    "schema_changed": false,
+    "d05_core_changed": false,
+    "contract_semantics": "FAILED != OMITTED"
+  },
+  "tdd": {
+    "red_command": "PYTHONPATH=src:. /Users/yusuf/.codex/worktrees/h3-e01-batch-001-20261003/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/gate1/unit/test_artifacts_verifier.py",
+    "red_result": "2 failed, 29 passed; omission expected OMITTED but current verifier returned FAILED; forged FAILED for omission was accepted.",
+    "green_focused_result": "31 passed against exact candidate SHA af893c9d6c076e6d16ec7bf844ec415d55a04e4e.",
+    "d04_gate1_unit_suite": "74 passed against exact candidate SHA.",
+    "d03_candidate_sha": "40f468214d2c939ab11ead5d9c9d142bd63b2cca",
+    "d03_gate1_unit_suite": "63 passed against exact D03 candidate; includes ranking, evaluation, contract-validator, and schema tests.",
+    "d03_to_d04_compatibility_probe": "D03 rank_arm generated two true OMITTED rows (UNSUPPORTED provider, no failure evidence); D04 verify_artifact_set accepted the corresponding synthetic artifact closure against exact D04 candidate.",
+    "additional_checks": [
+      "git diff --check PASS",
+      "python -m py_compile src/gate1/verify.py PASS",
+      "scoped high-confidence secret scan PASS"
+    ],
+    "workspace_verifier": "FAILED_WITH_BASELINE_FINDINGS",
+    "workspace_verifier_findings": [
+      "local branch is not main",
+      "reference-pack source/map integrity check failed",
+      "prototype .env.local is absent or not ignored",
+      "existing Gate-1 source paths outside verifier authorization list: src/gate1/canonical_json.py, src/gate1/contracts/__init__.py, src/gate1/contracts/types.py, src/gate1/contracts/validator.py"
+    ]
+  },
+  "independent_feature_review": {
+    "status": "APPROVE_NO_BLOCKING_FINDINGS",
+    "reviewed_candidate_sha": "af893c9d6c076e6d16ec7bf844ec415d55a04e4e",
+    "reviewed_candidate_tree": "4be952aca290fe0ea03c2500a42da6ebecaf3c50",
+    "findings": []
+  },
+  "authority_boundary": {
+    "global_atlas_mutated_by_area_d": false,
+    "canonical_main_mutated": false,
+    "current_main_local_sha": "3db8266985a900b0a8af562631b6c25f58ea8d0c",
+    "current_main_remote_sha": "1bdf57b423ae84034184b8c4d2c441616c78301f",
+    "portfolio_acceptance_pending": true,
+    "last_observed_authority_sha": "8258bb30a0917a69a9225af80a4c9e93fe721fb3",
+    "d05_core_changed": false,
+    "d05_candidate_accepted": false
+  },
+  "exact_verification": "VERIFIED_PASS"
+}

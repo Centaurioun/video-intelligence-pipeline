@@ -1,0 +1,88 @@
+{
+  "schema_version": "remaining-work-launch-overlay.v1",
+  "task_id": "H3-D05",
+  "version": "h3-d05-after-owner-authorized-d04-omission-successor-v1.0.0-20261007",
+  "base_sha": "1bdf57b423ae84034184b8c4d2c441616c78301f",
+  "branch": "execution/h3-d05-d04-successor-20261007",
+  "worktree": null,
+  "candidate_sha": null,
+  "candidate_tree": null,
+  "prompt_core_ref": ".orchestration/remaining-work/prompts/H3-D05/v1.0.1/core.md",
+  "prompt_core_version": "h3-d05-core-v1.0.1",
+  "prompt_core_sha256": "4e9428b31f108edbcc2ebdbd9da276d8978f66266d9499cd7327405f82523bbd",
+  "dependency_heads": {
+    "H3-D02": "05283ba6aee71834c2fdcadfa677549ccbdf8f8c",
+    "H3-D03": "40f468214d2c939ab11ead5d9c9d142bd63b2cca",
+    "H3-D04": "af893c9d6c076e6d16ec7bf844ec415d55a04e4e"
+  },
+  "open_problem_ids": [],
+  "reconciled_at_head": "bafd2ec108e5cde085b0c96e93d602decf2ff361",
+  "resolved_model_identity": "gpt-6-luna | reasoning=medium | family=LUNA",
+  "resource_class": "LIGHTWEIGHT_CPU_TEST",
+  "executor_mode": "PARALLEL_PORTFOLIO",
+  "resource_leases": {
+    "ENV_ADMIN": 1,
+    "FFMPEG_HEAVY": 2,
+    "HEAVY_CPU": 2,
+    "LIGHTWEIGHT_CPU_TEST": 16,
+    "MIXED_HEAVY": 1,
+    "MODEL_MPS": 2
+  },
+  "write_mode": "WRITE",
+  "contract_deltas": [],
+  "consumed_contract_fingerprints": {
+    "gate1_synthetic_candidate": "2db80cdc666ef28e00e078db53d107b00a2bd41c",
+    "vip_fvs_retrieval_adapter": "348bf9979e5c2e0a77e338e7cb5ff84910db2ad6",
+    "canonical_contracts": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b",
+    "gate1_benchmark_spec": "0ee6fee4851a8087f63aba12f626b513c5563915",
+    "gate1_synthetic_plan": "6910b3c74278255b533f74ebc0af413e44ea63e5",
+    "execution_bootstrap_handoff": "ce96d0cead988a48fa3b3387fac029309f8baf62"
+  },
+  "materialized_dependency_commits": {
+    "H3-D02": "05283ba6aee71834c2fdcadfa677549ccbdf8f8c",
+    "H3-D03": "40f468214d2c939ab11ead5d9c9d142bd63b2cca",
+    "H3-D04": "af893c9d6c076e6d16ec7bf844ec415d55a04e4e"
+  },
+  "materialized_dependencies": {
+    "H3-D02": {
+      "candidate_sha": "05283ba6aee71834c2fdcadfa677549ccbdf8f8c",
+      "tree": "d43cb7383adc0644c3cede7703c7c3479d2a9a7e",
+      "contracts": {
+        "vip_fvs_query_modality": "7db721771a0cadfa0961ef6ce1f6386c17604878",
+        "vip_fvs_retrieval_adapter_query_envelope": "0f0268d83da4ff6c06c45ad54d85070071d6e155",
+        "vip_fvs_cli_query_modality": "ba08ba9668a7c4183f58eaefa44f896c7621a4fc"
+      }
+    },
+    "H3-D03": {
+      "candidate_sha": "40f468214d2c939ab11ead5d9c9d142bd63b2cca",
+      "tree": "212a8efaf87ce28bf8401914b968b5a0f9c1ce92",
+      "contracts": {
+        "gate1_ranking": "",
+        "gate1_evaluation": ""
+      }
+    },
+    "H3-D04": {
+      "candidate_sha": "af893c9d6c076e6d16ec7bf844ec415d55a04e4e",
+      "tree": "4be952aca290fe0ea03c2500a42da6ebecaf3c50",
+      "contracts": {
+        "gate1_artifacts": "",
+        "gate1_verify": ""
+      },
+      "review_ref": ".orchestration/remaining-work/runs/H3-D04/omitted-correction-20261007/repair-receipt.json#independent_feature_review",
+      "verification_ref": ".orchestration/remaining-work/runs/H3-D04/omitted-correction-20261007/repair-receipt.json#VERIFIED_PASS"
+    }
+  },
+  "resolved_contract_problem": {
+    "problem_id": "H3-D05-CONTRACT-001",
+    "resolution": "D04 successor independently preserves D03 OMITTED semantics; no schema or D05 core change.",
+    "owner_decision_sha256": "6713c387f38891ee5661cf669dc0521a260863a5d0d6eb7d20a66370c12f81a8",
+    "d04_candidate_sha": "af893c9d6c076e6d16ec7bf844ec415d55a04e4e",
+    "d04_candidate_tree": "4be952aca290fe0ea03c2500a42da6ebecaf3c50"
+  },
+  "prior_exploratory_work": {
+    "branch": "execution/h3-d05-integration-20261007",
+    "head": "245cd4b9bc840f16fd3679d1a57fc19768471ed4",
+    "disposition": "PRESERVED_DIAGNOSTIC_ONLY_NOT_ACCEPTED",
+    "worktree": "/Users/yusuf/.codex/worktrees/h3-d05-integration-20261007/video-intelligence-pipeline"
+  }
+}

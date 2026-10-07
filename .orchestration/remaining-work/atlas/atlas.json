@@ -2883,17 +2883,20 @@
       "weight": 2,
       "state": "VERIFIED",
       "candidate_generation": {
-        "sha": "568095a1ad3caad120abeacbdd8cf0492f1f9b35",
-        "tree": "373a2f35acebb61b4fd8c202af80cd9e100a6b1f",
+        "sha": "af893c9d6c076e6d16ec7bf844ec415d55a04e4e",
+        "tree": "4be952aca290fe0ea03c2500a42da6ebecaf3c50",
         "prompt_core_version": "h3-d04-core-v1.0.0",
-        "overlay_version": "h3-d04-overlay-v1.0.0",
+        "overlay_version": "h3-d04-owner-authorized-omitted-successor-v1.0.0-20261007",
         "contract_fingerprints": {
           "gate1_synthetic_candidate": "2db80cdc666ef28e00e078db53d107b00a2bd41c",
           "canonical_contracts": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b",
           "gate1_benchmark_spec": "0ee6fee4851a8087f63aba12f626b513c5563915",
           "gate1_synthetic_plan": "6910b3c74278255b533f74ebc0af413e44ea63e5",
           "execution_bootstrap_handoff": "ce96d0cead988a48fa3b3387fac029309f8baf62"
-        }
+        },
+        "parent_sha": "45fd43e3e77bf8a40364f3a297aa9b2ef4abfab0",
+        "successor_of": "568095a1ad3caad120abeacbdd8cf0492f1f9b35",
+        "owner_authorized_successor": true
       },
       "dependencies": [
         {
@@ -2936,8 +2939,8 @@
       "executor_mode": "PARALLEL_PORTFOLIO",
       "prompt_core_ref": ".orchestration/remaining-work/prompts/H3-D04/core.md",
       "prompt_core_sha256": "f3aca5097b0fef0ca7192383d603b29751f584a20e988ca06ee62f292e3dfced",
-      "overlay_ref": ".orchestration/remaining-work/prompts/H3-D04/overlay.json",
-      "verification_ref": ".orchestration/remaining-work/reconciliation/batch-002-reconciliation-20261003.json#H3-D04",
+      "overlay_ref": ".orchestration/remaining-work/prompts/H3-D04/overlay-owner-authorized-omitted-successor-20261007.json",
+      "verification_ref": ".orchestration/remaining-work/runs/H3-D04/omitted-correction-20261007/repair-receipt.json#VERIFIED_PASS",
       "problem_ids": [],
       "unlocks": [
         "H3-D05"
@@ -2949,7 +2952,7 @@
       "title": "Build benchmark-ready local harness on synthetic/generated fixtures only; no real benchmark or winner claim",
       "parent_id": "H2-D2",
       "weight": 3,
-      "state": "DIRTY_BY_CONTRACT_DELTA",
+      "state": "READY",
       "candidate_generation": null,
       "dependencies": [
         {
@@ -3003,11 +3006,9 @@
       "executor_mode": "PARALLEL_PORTFOLIO",
       "prompt_core_ref": ".orchestration/remaining-work/prompts/H3-D05/v1.0.1/core.md",
       "prompt_core_sha256": "4e9428b31f108edbcc2ebdbd9da276d8978f66266d9499cd7327405f82523bbd",
-      "overlay_ref": ".orchestration/remaining-work/prompts/H3-D05/overlay.json",
-      "verification_ref": ".orchestration/remaining-work/runs/H3-D05/problems/H3-D05-CONTRACT-001.json",
-      "problem_ids": [
-        "H3-D05-CONTRACT-001"
-      ],
+      "overlay_ref": ".orchestration/remaining-work/prompts/H3-D05/overlay-after-d04-omission-successor-20261007.json",
+      "verification_ref": ".orchestration/remaining-work/runs/portfolio-controller/area-d-d04-successor-acceptance-20261007.json#H3-D05_READY",
+      "problem_ids": [],
       "unlocks": [
         "H3-G01",
         "H3-G03"

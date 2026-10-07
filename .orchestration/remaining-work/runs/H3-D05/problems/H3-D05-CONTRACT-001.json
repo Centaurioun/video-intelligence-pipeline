@@ -2,7 +2,7 @@
   "schema_version": "remaining-work-problem.v1",
   "problem_id": "H3-D05-CONTRACT-001",
   "task_id": "H3-D05",
-  "status": "OPEN_OWNER_AUTHORITY_REQUIRED",
+  "status": "RESOLVED_BY_OWNER_AUTHORIZED_D04_SUCCESSOR",
   "severity": "CONTRACT_CONTRADICTION",
   "classification": "D03_D04_OMISSION_STATUS_INCOMPATIBILITY",
   "summary": "H3-D05 requires a valid partial/omission generated case with explicit omission accounting and a D04-verified artifact closure. D03 rank_arm distinguishes an absent vector with no failure evidence as OMITTED, while D04 verify._independent_rankings classifies every null candidate vector as FAILED and requires exact equality with recomputed rankings. The frozen D05 requirements cannot both be met by the current predecessor contracts.",
@@ -44,5 +44,16 @@
     "H3-G03"
   ],
   "bounded_next_action": "Owner must authorize either (A) a separately scoped D04 verifier/schema correction that preserves OMITTED distinctly and a successor D05 launch after exact reconciliation, or (B) a versioned D05 core change accepting the D04 FAILED representation while retaining explicit omission provenance. Until then stop H3-D05 implementation and keep descendants parked.",
-  "owner_action_required": true
+  "owner_action_required": false,
+  "resolution": {
+    "owner_decision": "AUTHORIZE_SCOPED_H3_D04_VERIFIER_CORRECTION_PRESERVING_OMITTED",
+    "owner_authorization_ref": "/Users/yusuf/.codex/attachments/949729c1-2407-47e9-a8a3-4579f1de03bd/Pasted text.txt",
+    "owner_authorization_sha256": "6713c387f38891ee5661cf669dc0521a260863a5d0d6eb7d20a66370c12f81a8",
+    "d04_candidate_sha": "af893c9d6c076e6d16ec7bf844ec415d55a04e4e",
+    "d04_candidate_tree": "4be952aca290fe0ea03c2500a42da6ebecaf3c50",
+    "schema_changed": false,
+    "d05_core_changed": false,
+    "contract_semantics": "FAILED != OMITTED",
+    "next_action": "Rebuild/rederive D05 under unchanged v1.0.1 frozen core using successor overlay."
+  }
 }
