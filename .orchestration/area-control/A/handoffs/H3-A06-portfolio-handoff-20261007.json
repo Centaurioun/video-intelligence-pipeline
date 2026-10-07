@@ -1,0 +1,48 @@
+{
+  "task": "H3-A06",
+  "status": "BUILD_GREEN_HANDOFF_PUBLISHED_WAITING_PORTFOLIO_ACCEPTANCE",
+  "authority_head": "a107220b64927359a2e71b29657ee10e579c8dd0",
+  "candidate": {
+    "sha": "e81afeff19362c2e39a6b39d991f5843988910bd",
+    "tree": "8653cc1487ff4cccf296018f1bba03388e56f879",
+    "base_sha": "bf7e68e856cc64ddc5ca86be8172331320f77e74",
+    "base_tree": "5653314ba59daa818394f78cc17248478fdf9e5b"
+  },
+  "execution_branch": {
+    "ref": "refs/heads/execution/h3-a06-owner-refresh-20261007",
+    "candidate_sha": "e81afeff19362c2e39a6b39d991f5843988910bd",
+    "durable_head": "e5af7642f35d3e93bcbaf820cdb4f2b18865641b",
+    "remote_fetch_back_verified": true
+  },
+  "changed_paths": [
+    "tests/gate0/unit/evidence_dag_interface_manifest.py",
+    "tests/gate0/unit/test_evidence_boundary.py",
+    "tests/gate0/unit/test_evidence_seal.py"
+  ],
+  "focused_tests": {
+    "candidate_tree_suite": "294 passed in 131.04s",
+    "task9_independent": "140 boundary passed; 4 slot-poison/order/concurrency passed; 2 seal API/slot-access passed",
+    "task10_independent": "8 passed",
+    "s9_inventory_mutation_oracle": "deliberately wrong filename failed; restored exact manifest passed"
+  },
+  "feature_review": "PASS; independent Luna Medium review; S9 inventory pairs derive from pinned spec blob and fail on changed/missing/extra/reordered rows",
+  "frozen_core_sha256": "4d716726a0861332d0bc21b24b36692a0a48d8d1e8adf22df28abfb3ae9277e9",
+  "contract_deltas": [],
+  "consumed_contract_fingerprints_unchanged": true,
+  "problems": [
+    {
+      "id": "H3-A06-PREDECESSOR-COMPAT-001",
+      "disposition": "Fresh successor compatibility evidence supplied; retain ID until Portfolio acceptance/disposition. Packet/workspace preflight reports FAIL_OPEN_PROBLEM_PRESENT because the problem ID remains in the authoritative Atlas. The exact owner authorization permits this new successor to remediate that problem."
+    }
+  ],
+  "preflight": {
+    "core_contract_dependency_and_implementation_authority_checks": "MATCH",
+    "status": "FAIL_OPEN_PROBLEM_PRESENT",
+    "global_atlas_mutation": false
+  },
+  "durable_verification": ".orchestration/remaining-work/runs/H3-A06/verification-owner-refresh-20261007.json",
+  "unlocks": [
+    "H3-A07 only after Portfolio records this exact candidate accepted and makes A07 executable"
+  ],
+  "push_status": "execution branch pushed and fetch-back verified"
+}
