@@ -2217,7 +2217,9 @@
           "vip_fvs_preview_verifier": "da5145cc94ccc7186978151113680b210d1a0e67",
           "vip_fvs_preview_qc": "9b42e82439318fbbe1a0372eba8d1793d33a5442",
           "vip_fvs_preview_receipt": "846a5a9c065e50bf7a823bc795d3f180c260c260"
-        }
+        },
+        "requalified_core_version": "h3-e05-core-v1.0.1",
+        "requalified_core_sha256": "591b9cd82aa6944d4d7661e6f8a8e5893e1c6f969a9a928a615d6bf197963ba4"
       },
       "dependencies": [
         {
