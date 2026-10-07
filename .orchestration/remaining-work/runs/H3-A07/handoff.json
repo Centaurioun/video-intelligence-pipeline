@@ -3,7 +3,7 @@
   "direction": "AREA_A_TO_PORTFOLIO",
   "goal_id": "AREA_A_CONTINUOUS_SUCCESSOR_CHAIN_COMPLETION",
   "task_id": "H3-A07",
-  "disposition": "HANDOFF_PENDING_REMOTE_DURABILITY",
+  "disposition": "AREA_A_CURRENT_SCOPE_COMPLETE",
   "launch_authority_head": "0227f89ee37923d9ef057e8b4a01a46ffacdf2f7",
   "launch_overlay_sha256": "70c0387ab906b9ce109ac3dca7cb7d1ecffcace5ba639ca294304338d7988d7d",
   "frozen_core_sha256": "999d100bcb7f79e9f4f3d1335944cfe3ffad8f2b59bf9cfc1f65334560699ce7",
@@ -45,5 +45,10 @@
   "canonical_main_integration": false,
   "gate_promotion": false,
   "portfolio_atlas_mutation": false,
-  "remote_fetch_back": "pending"
+  "remote_fetch_back": {
+    "status": "PASS_CANDIDATE_AND_VERIFICATION_RECEIPTS_FETCHED_BACK",
+    "branch": "execution/h3-a07-a06-owner-refresh-20261007",
+    "verified_remote_head_before_terminal_receipt": "9a8e9c8b450706464a6b6cfa6d7cf05f5fd8be10",
+    "candidate_sha_reachable": true
+  }
 }
