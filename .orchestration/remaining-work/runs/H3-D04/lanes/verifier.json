@@ -1,0 +1,49 @@
+{
+  "task": "H3-D04 BUILD",
+  "lane_id": "H3-D04-VERIFIER",
+  "branch": "agent/h3-d04/verifier",
+  "base_sha": "40a6609e2d0a7c6f53bbd4db9b8d08b1a0c4bb5d",
+  "status": "BUILD_GREEN",
+  "changed_paths": [
+    "src/gate1/verify.py",
+    "scripts/verify-gate1.py",
+    "tests/gate1/unit/test_artifacts_verifier.py",
+    ".orchestration/remaining-work/runs/H3-D04/lanes/verifier.json"
+  ],
+  "public_interfaces_changed": [
+    "gate1.verify.verify_artifact_set(candidate, mode='SYNTHETIC', schema_root=None)",
+    "gate1.verify.verify_path(path, mode='SYNTHETIC')",
+    "gate1.verify.verify_schemas(schema_root)",
+    "gate1.verify.verify_synthetic_only(repo_root)",
+    "scripts/verify-gate1.py [artifact_root] [--mode SYNTHETIC|REAL] [--schemas]"
+  ],
+  "contract_deltas": [
+    "Current D01 BenchmarkEnvelope request_ref, judgment_version_refs, resource_observations, validity_ref, and outcome_ref are required and checked; envelope-owned payload partition remains exact.",
+    "Current D01 candidate_production_inputs are typed query/candidate/representation declarations and are cross-checked against retained embeddings; no untyped ranking_input_artifacts declaration is accepted.",
+    "H0 categorical REAL refusal is evaluated before artifact/schema/history inspection; no historical Gate-0 terminal SHA or maturity eligibility logic was copied.",
+    "Synthetic reports are required to remain NOT_RUN with null primary value, empty arm_values, and a no-outcome conclusion. H3-D03 core requests numerical per-arm Hit@k/delta plus a neutral conclusion; exact D03 report-semantics reconciliation remains open because D03 implementation is absent at this base."
+  ],
+  "d03_cross_reconciliation": {
+    "state": "OPEN_INTERFACE_CHECK",
+    "implementation_present_at_base": false,
+    "production_imports": [],
+    "independent_mechanism": "arm-local cosine over retained normalized vectors; stable UTF-8 candidate-id tie break; FAILED rows retain null score/rank; coverage is recomputed from stored ranking rows",
+    "unresolved": "H3-D03 evaluation requires per-arm Hit@k and delta, while H3-D04 core forbids generated evidence outcome claims. Current verifier withholds metrics and enforces NOT_RUN/no-outcome report semantics pending parent reconciliation."
+  },
+  "tdd": {
+    "red": "Added categorical REAL refusal test first; focused run failed behaviorally because the temporary stub returned 'artifact verification is not implemented' instead of matching REAL refusal.",
+    "green": "Final focused D04 + D01 regression set passed: 53 passed."
+  },
+  "tests": {
+    "command": "PYTHONPATH=src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/gate1/unit/test_artifacts_verifier.py tests/gate1/unit/test_contract_validator.py tests/gate1/unit/test_schemas.py tests/gate1/unit/test_canonical_json.py",
+    "observed": "53 passed in 0.05s"
+  },
+  "schema_cli": {
+    "command": "PYTHONPATH=src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python scripts/verify-gate1.py --schemas",
+    "observed": "PASS"
+  },
+  "diff_check": "git diff --check PASS",
+  "open_problem_ids": ["H3-D04-D03-REPORT-SEMANTICS-RECONCILIATION"],
+  "blocker": null,
+  "durable_state_path": ".orchestration/remaining-work/runs/H3-D04/lanes/verifier.json"
+}

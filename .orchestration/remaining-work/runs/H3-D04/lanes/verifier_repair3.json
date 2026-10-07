@@ -1,0 +1,28 @@
+{
+  "task": "H3-D04",
+  "lane": "verifier_repair3",
+  "base_sha": "9019c3eae5c261ed4d838ae56045045b6be7fc42",
+  "implementation_head": "11bc6fb688cce31714dab29530b322fedec46ee9",
+  "status": "BUILD_GREEN",
+  "changed_paths": [
+    "src/gate1/verify.py",
+    "tests/gate1/unit/test_artifacts_verifier.py"
+  ],
+  "contract_deltas": [
+    "Fail-closed validation now enforces every keyword present in registered schemas: maximum, oneOf, anyOf, date-time format, minProperties, and nested declared property constraints; unknown keywords/formats fail closed.",
+    "Synthetic INVALID_PROTOCOL is accepted only when the manifest is explicitly marked and D01 comparability alone fails on changed-axis equality; all other D01 checks are rerun with a valid differing axis. Report recomputation retains arm values and coverage but emits INVALID_PROTOCOL with null primary value and no-outcome conclusion."
+  ],
+  "tdd": {
+    "red": "Before implementation, focused regressions failed for ignored max_failure_rate, rejected INVALID_PROTOCOL, and forged invalid-protocol outcome handling.",
+    "green": "Focused suite passed after implementation."
+  },
+  "focused_tests": {
+    "command": "PYTHONPATH=src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/gate1/unit/test_artifacts_verifier.py tests/gate1/unit/test_canonical_json.py tests/gate1/unit/test_contract_validator.py tests/gate1/unit/test_schemas.py",
+    "result": "67 passed",
+    "schema_cli": "PYTHONPATH=src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python scripts/verify-gate1.py --schemas: PASS",
+    "synthetic_only_scan": "verify_synthetic_only('.'): PASS",
+    "diff_check": "PASS"
+  },
+  "open_problems": [],
+  "blocker": null
+}

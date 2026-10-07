@@ -1,0 +1,29 @@
+{
+  "task": "H3-D04 bounded REPAIR",
+  "lane_id": "H3-D04-ARTIFACT-IO-REPAIR-01",
+  "branch": "agent/h3-d04/artifact-io-repair1",
+  "base_sha": "380fa6c448fd127de0eba7abe0a06c0c6a78867a",
+  "head_sha": "17bf183792679a4359e9a02b7bfd1e4b7328f912",
+  "status": "BUILD_GREEN",
+  "changed_paths": [
+    "src/gate1/artifacts.py",
+    "tests/gate1/unit/test_artifacts_verifier.py"
+  ],
+  "repair": "Preserve request_ref, judgment_version_refs, resource_observations, validity_ref, and outcome_ref in current D01 BenchmarkEnvelope serialization and deserialization.",
+  "tdd": {
+    "red": {
+      "command": "PYTHONPATH=src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/gate1/unit/test_artifacts_verifier.py -k current_d01_envelope_fields",
+      "result": "1 failed, 5 deselected; KeyError: 'request_ref' in the new round-trip test against the pre-fix implementation."
+    },
+    "green": {
+      "command": "PYTHONPATH=src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/gate1/unit/test_artifacts_verifier.py tests/gate1/unit/test_canonical_json.py tests/gate1/unit/test_contract_validator.py tests/gate1/unit/test_schemas.py",
+      "result": "49 passed"
+    }
+  },
+  "diff_check": "git diff --check passed",
+  "shared_surface_deltas": [],
+  "problems": [],
+  "durable_handoff": ".orchestration/remaining-work/runs/H3-D04/lanes/artifact_io_repair1.json",
+  "push_status": "NOT_PUSHED; root integrator owns disposition/integration",
+  "root_integrator_note": "Initial relative .venv-gate0 path was absent from the lane worktree; the required RED was captured using the existing root checkout environment via its absolute executable path."
+}
