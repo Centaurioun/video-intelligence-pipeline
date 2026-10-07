@@ -1,0 +1,44 @@
+{
+  "schema_version": "area-controller-state.v1",
+  "goal_id": "AREA_A_CONTINUOUS_SUCCESSOR_CHAIN_COMPLETION",
+  "area": "A",
+  "status": "WAITING_EXTERNAL_DEPENDENCY",
+  "controller_ref": "refs/heads/controller/area/A",
+  "controller_base_sha": "5b8ca01fd4161242ff656bfb5a7c616ba546eea3",
+  "portfolio_authority_ref": "origin/controller/remaining-work/authoritative",
+  "portfolio_authority_sha_observed": "5b8ca01fd4161242ff656bfb5a7c616ba546eea3",
+  "canonical_main_observation": {
+    "local_sha": "3db8266985a900b0a8af562631b6c25f58ea8d0c",
+    "origin_sha": "3db8266985a900b0a8af562631b6c25f58ea8d0c",
+    "disposition": "EQUAL_OBSERVATIONAL_ONLY"
+  },
+  "execution_branch": {
+    "ref": "refs/heads/execution/area-a-continuous-successor-chain-20261007",
+    "head_sha": "d9f66303ac57f2c19697aac116aa4a857e7e3cbc",
+    "remote_fetch_back_sha": "d9f66303ac57f2c19697aac116aa4a857e7e3cbc",
+    "candidate_sha": "db7b5c665e985727913f991621b105f5ac5a615e",
+    "candidate_tree": "6cc7e58511fd1b05c2f46c8cdf6cb9eb7c2deede"
+  },
+  "frontier": {
+    "H3-A03": {
+      "state": "BUILD_GREEN_HANDOFF_PUBLISHED",
+      "handoff_ref": ".orchestration/area-control/A/receipts/H3-A03-handoff.json"
+    },
+    "H3-A04": {
+      "state": "PLANNED_WAITING_PORTFOLIO_DEPENDENCY_RECONCILIATION",
+      "hard_dependency": "H3-A03"
+    },
+    "H3-A05": {
+      "state": "PLANNED",
+      "hard_dependency": "H3-A04"
+    },
+    "H3-A06": {
+      "state": "HISTORICALLY_VERIFIED_REQUALIFICATION_PENDING_AFTER_A05"
+    },
+    "H3-A07": {
+      "state": "HISTORICALLY_VERIFIED_REQUALIFICATION_PENDING_AFTER_A05"
+    }
+  },
+  "global_atlas_mutation": "NONE_PORTFOLIO_CONTROLLER_OWNED",
+  "next_action": "Refresh authoritative ref until H3-A03 dependency reconciliation makes H3-A04 executable; then launch H3-A04 without owner return."
+}
