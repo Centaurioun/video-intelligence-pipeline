@@ -1,0 +1,69 @@
+{
+  "schema_version": "rw-b05-launch-packet-review.v1",
+  "lane_id": "RW-H3-B05-LAUNCH-REVIEW-20261007",
+  "base_sha": "5b8ca01fd4161242ff656bfb5a7c616ba546eea3",
+  "base_tree": "3544ed12f87f88c5f0732aabf13b9db9514b6717",
+  "candidate_sha": "5b8ca01fd4161242ff656bfb5a7c616ba546eea3",
+  "candidate_tree": "3544ed12f87f88c5f0732aabf13b9db9514b6717",
+  "branch": "review/h3-b05-launch-packet-20261007",
+  "disposition": "APPROVE",
+  "findings": [],
+  "evidence": {
+    "current_refs": {
+      "origin_main": "3db8266985a900b0a8af562631b6c25f58ea8d0c",
+      "origin_remaining_work_authoritative": "2b75644dad59caea5f6c9f10a30e4aa1d5ddea33",
+      "origin_baux_controller": "55f8aa08c1d6e8b591e3ff74224e22690608f292",
+      "origin_baux_package": "b4f4367806c63016dfd8256190807ce5df4c8096",
+      "origin_portfolio_authority": "fadd9685f7e492ca7245d2f46947389f4b438232"
+    },
+    "source_authority": {
+      "handoff_ref": "origin/execution/execution-portfolio-20260924-v1/bootstrap:.orchestration/portfolios/execution-portfolio-20260924-v1/handoffs/b05-v2-source-authority-expansion-20261007.json",
+      "candidate_sha": "2d3eee599941f965f88dbfe1506ddc65f26c8302",
+      "candidate_tree": "338bfe0c29e1b4f961f60732767bee80d4764ba1",
+      "independent_review": "APPROVE",
+      "exact_verification": "VERIFIED_PASS",
+      "authorized_exact_paths": 8,
+      "unauthorized_count": 0,
+      "unlisted_probe": "UNAUTHORIZED",
+      "verification_binds_baux_candidate": "b4f4367806c63016dfd8256190807ce5df4c8096 / 631974f93de19f7abf3bf70d0ea1d0a01208ecb4"
+    },
+    "baux_handoff": {
+      "controller_head": "55f8aa08c1d6e8b591e3ff74224e22690608f292",
+      "handoff_status": "READY_FOR_REMAINING_WORK_H3_B05_HANDOFF",
+      "package_ref": "origin/baux/b05-v2-implementation-001",
+      "package_sha": "b4f4367806c63016dfd8256190807ce5df4c8096",
+      "package_tree": "631974f93de19f7abf3bf70d0ea1d0a01208ecb4",
+      "fetch_back_exact": true,
+      "review": "APPROVE",
+      "assigned_tests": "112 passed",
+      "candidate_224": "NOT_RUN",
+      "T4_T5": "NOT_EXECUTED"
+    },
+    "frozen_core_and_overlay": {
+      "core_sha256_actual": "2e7f7cd2562118169875aa11563b1026f96deee5e30f73d871de501f4a890a63",
+      "core_sha256_atlas_json_prompt_index": "MATCH",
+      "overlay_sha256_actual": "ff8631254e00596e84dfec913b2e166f8d2c32e54c5090bcf6a94d298bf66da5",
+      "consumed_contract_fingerprints": "MATCH_ATLAS_AND_CURRENT_REGISTRY",
+      "contract_deltas": [],
+      "open_problem_ids": []
+    },
+    "atlas_and_scope": {
+      "H3_B04": "VERIFY_READY",
+      "H3_B04_candidate_sha": "73959e08ce962d9d21d294b29a703afc69e54009",
+      "H3_B04_hard_build_dependency_satisfied": true,
+      "H3_B05": "READY; launched=false",
+      "H3_C05": "PLANNED; locked=true",
+      "cli_py_exclusive_to_B05": true,
+      "baux_candidate_product_merge": false,
+      "canonical_main_mutation": false,
+      "F03_execution_started": false
+    },
+    "authority_and_main_reconciliation": {
+      "current_authority_sha_used": "2b75644dad59caea5f6c9f10a30e4aa1d5ddea33",
+      "proposal_old_authority_sha_reused": false,
+      "origin_main_equals_overlay_reconciled_main": true,
+      "authority_ref_observation": "B-AUX receipt records old expected 2c236fe18b07dba26e3f61e568e53bf5cd12b4df superseded by current 2b75644dad59caea5f6c9f10a30e4aa1d5ddea33; the newer ref is used in the Remaining-Work reconciliation."
+    }
+  },
+  "memo_commit_sha": "RECORDED_IN_LANE_HANDOFF_AFTER_COMMIT"
+}
