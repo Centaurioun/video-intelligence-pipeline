@@ -84,11 +84,11 @@ def _hit(path: Path, digest: str, *, query="harbor", rank=1, pts=9000):
     )
 
 
-def _retrieve(manifest, engine, index_root, runtime=None):
+def _retrieve(manifest, engine, index_root, runtime=None, query="harbor"):
     from vip_fvs.multi_source_retrieval import retrieve_multi_source
     runtime = runtime or _runtime()
     return retrieve_multi_source(
-        manifest, index_root=index_root, query="harbor", runtime=runtime,
+        manifest, index_root=index_root, query=query, runtime=runtime,
         semantic_space=runtime.semantic_space, engine=engine, top_k=5,
     )
 
@@ -202,3 +202,14 @@ def test_repeated_queries_preserve_generation_space_identity_and_do_not_mutate_i
     assert len(engine.query_calls) == 2
     assert engine.index_calls == []
     assert before == after
+
+
+def test_duplicate_query_text_is_deduplicated_and_engine_hit_order_is_preserved(tmp_path):
+    path = tmp_path / "source.mp4"
+    manifest = _manifest(_entry(path, "rev-a", "a" * 64, "content-a"))
+    hits = (_hit(path, "a" * 64, rank=1), _hit(path, "a" * 64, rank=2, pts=18000))
+    engine = CountingEngine(hits)
+    result = _retrieve(manifest, engine, tmp_path / "index", query=["harbor", "harbor"])
+    assert engine.query_calls[0][2] == ("harbor",)
+    assert [candidate.rank for candidate in result.candidates] == [1, 2]
+    assert [candidate.source_sample_pts for candidate in result.candidates] == [9000, 18000]

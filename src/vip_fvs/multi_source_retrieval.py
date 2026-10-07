@@ -90,9 +90,13 @@ def retrieve_multi_source(
     checked = _checked_product_inputs(runtime, semantic_space)
     if isinstance(top_k, bool) or not isinstance(top_k, int) or top_k < 1:
         raise ValueError("INVALID_TOP_K")
-    texts = [query] if isinstance(query, str) else list(query)
-    if not texts or any(not isinstance(text, str) or not text.strip() for text in texts):
+    requested_texts = [query] if isinstance(query, str) else list(query)
+    if not requested_texts or any(not isinstance(text, str) or not text.strip() for text in requested_texts):
         raise ValueError("NO_QUERIES")
+    # The engine returns a mapping keyed by query text, so repeated identical
+    # queries would collapse there. Deduplicate in first-seen order so the
+    # public result has stable, non-duplicated candidates.
+    texts = list(dict.fromkeys(requested_texts))
     spec = _generation_spec(engine, semantic_space)
     raw_results = engine.query(Path(index_root), spec, texts, checked.text_embedder, top_k=top_k)
     if not isinstance(raw_results, dict) or set(raw_results) != set(texts):
@@ -102,6 +106,8 @@ def retrieve_multi_source(
         hits = raw_results[text]
         if not isinstance(hits, (tuple, list)):
             raise ValueError("QUERY_RESULT_SHAPE_INVALID")
+        # Preserve the query engine's deterministic score/SHA/rational-PTS/
+        # row-id order and its exact top-k boundary; C05 does not re-rank hits.
         for hit in hits:
             if _field(hit, "query") != text:
                 raise ValueError("QUERY_HIT_TEXT_MISMATCH")
