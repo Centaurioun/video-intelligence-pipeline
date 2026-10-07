@@ -2746,9 +2746,9 @@
         "review_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-013/fresh-review.json",
         "terminal_receipt_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-013/terminal-receipt.json"
       },
-      "refresh_required_after_authority_sha": "c5084214e82a17da074e8679c8673a18ceb8088e",
       "refresh_required_reason": "Owner decisions are now recorded in the successor authority; Area-G must refresh the G01 matrix and verification against that exact head before G02.",
-      "previous_verified_generation_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/portfolio-accepted-gen014/terminal-receipt.json"
+      "previous_verified_generation_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/portfolio-accepted-gen014/terminal-receipt.json",
+      "refresh_required_after_owner_decision_application_sha256": "4491be6ececf00ce0ed21de65145f0c996d0228066c4eb216ddb50015a17d287"
     },
     {
       "id": "H3-G02",
@@ -2798,14 +2798,16 @@
       "owner_decision_ref": ".orchestration/remaining-work/runs/portfolio-controller/owner-decisions-h3-g02-convergence-20261007.json",
       "owner_decision_sha256": "ca5b4e420ade1692d0a74d8789242b13a36ebfd3b28c70dee0654e7fc5b6eb6b",
       "owner_decision_application_ref": ".orchestration/remaining-work/runs/portfolio-controller/owner-decision-application-20261008.json",
-      "owner_decision_application_sha256": "294966124ef13c25871416d0de72ab033b39df6911bbdb029612977350e742a7",
+      "owner_decision_application_sha256": "4491be6ececf00ce0ed21de65145f0c996d0228066c4eb216ddb50015a17d287",
       "owner_boundary_ref": null,
-      "owner_boundary_sha256": "db8fe57fe708b7eb7e99e84d6f888467e64f7d6dcaffba6785ca1505a5d4df20",
+      "owner_boundary_sha256": null,
       "owner_authorization_ref": ".orchestration/remaining-work/runs/portfolio-controller/owner-authorization-g02-a06-support-closure-v4-20261008.json",
       "owner_authorization_sha256": "9fdbd22e7d9233364f9d82c7000af38b93455c578b8820fc47077a47d12d86ea",
       "f03_isolated_stage_proof_ref": ".orchestration/remaining-work/runs/portfolio-controller/area-g-f03-stage-proof-consumption-20261007.json",
       "f03_isolated_stage_proof_sha256": "00a003fba485de9dcffb0cdf2bd3bcf52c310b9e1a8e873058219e54c6ceccb7",
-      "owner_boundary_status": "CLEARED_BY_CURRENT_OWNER_AUTHORITY_FOR_EXACT_A06_PREDECESSOR_CLOSURE_WITHIN_FROZEN_CORES"
+      "owner_boundary_status": "CLEARED_BY_CURRENT_OWNER_AUTHORITY_FOR_EXACT_A06_PREDECESSOR_CLOSURE_WITHIN_FROZEN_CORES",
+      "previous_owner_boundary_ref": ".orchestration/remaining-work/runs/portfolio-controller/owner-boundary-a07-imports-20261007.json",
+      "previous_owner_boundary_sha256": "db8fe57fe708b7eb7e99e84d6f888467e64f7d6dcaffba6785ca1505a5d4df20"
     },
     {
       "id": "H3-G03",
@@ -2869,7 +2871,7 @@
       "problem_ids": [],
       "unlocks": [],
       "dependency_derivation_ref": ".orchestration/remaining-work/runs/portfolio-controller/owner-decision-application-20261008.json",
-      "dependency_derivation_sha256": "294966124ef13c25871416d0de72ab033b39df6911bbdb029612977350e742a7",
+      "dependency_derivation_sha256": "4491be6ececf00ce0ed21de65145f0c996d0228066c4eb216ddb50015a17d287",
       "readiness_disposition": "PLANNED; HARD_BUILD_DEPENDENCY H3-G02 is PARKED pending refreshed G01 and G02 verification; six root HARD_VERIFY_DEPENDENCIES are VERIFIED."
     },
     {

@@ -1,0 +1,40 @@
+{
+  "schema_version": "portfolio-authority-review.v1",
+  "review_id": "OWNER-DECISIONS-AUTHORITY-REVIEW-20261008-001",
+  "candidate": {
+    "sha": "4a7a0d1b4aa059aa6c55141bf5d7f8d2b56b70c3",
+    "tree": "933254fd794eaa6e430d5570bea7a1e7fffce40c",
+    "parent": "c5084214e82a17da074e8679c8673a18ceb8088e"
+  },
+  "disposition": "REQUEST_CHANGES",
+  "findings": [
+    {
+      "severity": "CONSISTENCY",
+      "path": ".orchestration/remaining-work/atlas/atlas.json",
+      "location": "H3-G02.owner_boundary_ref / owner_boundary_sha256",
+      "finding": "The current boundary reference is null, but its digest remains db8fe57fe708b7eb7e99e84d6f888467e64f7d6dcaffba6785ca1505a5d4df20. The application says the prior boundary is superseded/cleared; leaving an unpaired digest makes the Atlas authority tuple ambiguous.",
+      "requested_resolution": "Set owner_boundary_sha256 to null when clearing the ref, or retain the historical ref and explicitly mark it superseded by the current owner application. Keep controller-state historical provenance clearly distinct from the current Atlas boundary pointer."
+    }
+  ],
+  "checks": {
+    "candidate_identity_matches_requested_sha_tree_parent": true,
+    "changed_paths_reviewed": [
+      ".orchestration/remaining-work/atlas/atlas.json",
+      ".orchestration/remaining-work/atlas/progress.json",
+      ".orchestration/remaining-work/controller-state.json",
+      ".orchestration/remaining-work/runs/H3-G02/problems/H3-G02-A07-BASE-001.json",
+      ".orchestration/remaining-work/runs/H3-G02/problems/H3-G02-A07-BASE-002.json",
+      ".orchestration/remaining-work/runs/portfolio-controller/owner-decision-application-20261008.json"
+    ],
+    "owner_decision_application_sha256": "294966124ef13c25871416d0de72ab033b39df6911bbdb029612977350e742a7",
+    "atlas_and_controller_bind_application_digest": true,
+    "e05_v1_0_1_candidate_and_core_binding": "MATCH: exact candidate e52b91d38a9f9c6651a4203eccbe59b03d908905/tree 890816e1cd1913fed7f745bf798957c7873d816f; frozen core h3-e05-core-v1.0.1 SHA256 591b9cd82aa6944d4d7661e6f8a8e5893e1c6f969a9a928a615d6bf197963ba4; only added write path tests/vip_fvs/unit/test_real_preview_receipt.py; consumed fingerprints match Atlas/core.",
+    "accepted_a05_a06_a07_lineage_and_frozen_core_boundary": "MATCH: exact SHAs/trees bind to accepted lineage and v4 authorization; closure is limited to nine exact A06 predecessor support blobs then accepted A07 delta, within A06/A07 Frozen Core domains, with stop-if-out-of-domain requirement.",
+    "sourceauth_exact_branch_path_and_no_other_src": "MATCH: execution/h3-g02-integration-gen2-20261007; src/vip_fvs/multi_source_retrieval.py only; other_new_src_paths_authorized=0; cited review and verification confirm exact authorization and no unrelated src authorization.",
+    "f02_f03_closure_and_preserved_claims": "MATCH: six exact F02 prerequisite paths plus eight F03 delta paths; no whole-tree import, no src/vip_fvs change, exact 14-path proof; BR-7 retained, mechanism/production eligibility and adoption false, gate promotion false, peak memory and latency NOT_OBSERVED; final G02 parity remains pending.",
+    "frontier_and_ownership": "MATCH: G01 DIRTY_BY_CONTRACT_DELTA with refresh required; G02 PARKED pending Area-G refresh/preflight and execution; G03 PLANNED due unsatisfied G02 HARD_BUILD dependency despite six verified HARD_VERIFY dependencies; Portfolio performs no product integration.",
+    "prohibitions": "MATCH: no canonical-main mutation, Gate promotion, provider/cloud/model/download/protected-media work, or product execution authorized.",
+    "tests": "Not run; none required for this read-only authority review."
+  },
+  "scope_limit": "Reviewed the requested authority semantics, listed changed paths, exact referenced owner/application/core/proof artifacts, and related Atlas frontier entries. Did not execute product code or validate runtime behavior."
+}

@@ -80,9 +80,11 @@
       "problem_id": "H3-G02-A07-BASE-002",
       "status": "AUTHORIZED_EXACT_A06_PREDECESSOR_CLOSURE_PENDING_AREA_G",
       "owner_action_required": false,
-      "disposition": "Prior import hard stop is superseded as an owner boundary by current explicit direction to represent the exact accepted A06 predecessor closure before A07 under the existing Frozen Cores. Area-G must still prove every imported blob against the exact accepted lineage and stop if a required path exceeds those frozen write domains.",
+      "disposition": "The prior collection hard stop is cleared as an owner boundary. The current owner explicitly directs Area-G to represent the exact accepted A06 predecessor closure before the accepted A07 delta under existing Frozen Cores. The v4 nine-blob support list is preserved as the previously validated minimum; it is not an upper bound on exact A06/A07 in-domain predecessor imports. Any additional path must equal the blob from accepted A06/A07 lineage and remain within the existing Frozen Core write domain; otherwise stop at a new owner boundary.",
       "historical_hard_stop_ref": ".orchestration/remaining-work/convergence/H3-G02-20261007/generation-010/a07-closure-hard-stop.json",
-      "execution_owner": "Area-G"
+      "execution_owner": "Area-G",
+      "historical_owner_boundary_ref": ".orchestration/remaining-work/runs/portfolio-controller/owner-boundary-a07-imports-20261007.json",
+      "historical_owner_boundary_sha256": "db8fe57fe708b7eb7e99e84d6f888467e64f7d6dcaffba6785ca1505a5d4df20"
     }
   ],
   "frontier_derivation": {
