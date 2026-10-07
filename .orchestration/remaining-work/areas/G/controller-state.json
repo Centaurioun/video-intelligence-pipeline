@@ -114,18 +114,18 @@
     "verified_ref": "refs/heads/controller/area/G"
   },
   "g01_current_generation": {
-    "run_id": "H3-G01-20261007-GEN-011",
+    "run_id": "H3-G01-20261007-GEN-012",
     "status": "IN_PROGRESS_READ_ONLY_AUTHORITY_REFRESH",
-    "base_sha": "844db3437c27dda6f3529642ea9655eba3050e9b",
-    "authority_sha": "0de4e7771d9a0e6138dc0a9823c881ba161e8481",
-    "launch_overlay_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-011/launch-overlay.json",
-    "authority_snapshot_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-011/authority-snapshot.json",
-    "dispatch_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-011/dispatch.json",
+    "base_sha": "90f842af10f3ded164e7d4054a26dd8fea2b5797",
+    "authority_sha": "5925aea2a796211af32563b8a834e9ff8be16afc",
+    "launch_overlay_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-012/launch-overlay.json",
+    "authority_snapshot_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-012/authority-snapshot.json",
+    "dispatch_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/dispatch.json",
     "fresh_review": "PENDING",
     "exact_verification": "PENDING",
     "g02_product_mutation_authorized": false,
     "g03_unlocked": false,
-    "resume_gate": "Refresh G01 against authority 0de4e77 and complete same-candidate review/verification. Then G02 may perform only exact eight-blob authorized closure and other exact frozen authorizations.",
+    "resume_gate": "Complete Gen012 read-only lanes, fresh matrix, exact same-candidate review/verification against authority 5925aea2. Only then refresh G02; G02 remains parked pending exact closure/parity and final source-authority verification.",
     "candidate_sha": null,
     "candidate_tree": null,
     "matrix_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-010/convergence-matrix.json",
@@ -263,10 +263,10 @@
   },
   "g03_unlocked": false,
   "gate_reason": "Current authority 8c1ce31... records the owner-authorized exact A06 predecessor closure trial. Gen007 binds all current root identities and exact scope. G02 may test only the authorized A06/A07 closure; seven additional transitive imports remain outside the path set and trigger a stop if still required.",
-  "gate_result": "G01_GEN011_READ_ONLY_REFRESH; G02_PARKED; G03_LOCKED",
+  "gate_result": "G01_GEN012_READ_ONLY_REFRESH; G02_PARKED; G03_LOCKED",
   "goal_id": "AREA_G_AUTONOMOUS_FINAL_CONVERGENCE_G01_G03",
   "last_observed_at_utc": "2026-10-07T20:08:56.602587Z",
-  "next_action": "Complete six concurrent read-only lanes on authority 0de4e77; rebuild/rebind matrix and resolution, then require fresh review and exact verification before G02 work.",
+  "next_action": "Complete Gen012 six concurrent read-only lanes and rebind G01 matrix/resolution to authority 5925aea2; obtain same-candidate fresh review and exact verification.",
   "observed_roots": {
     "H3-A07": {
       "candidate_sha": "a7f57f08d8b3755a81751627a9566088633129f3",
@@ -587,5 +587,9 @@
     "review": "APPROVE_WITH_LIMITATIONS",
     "verification": "FAILED_AUTHORITY_REF_ADVANCED_TO_0DE4E777",
     "disposition": "Superseded before current-authority verification; no G02 mutation."
+  },
+  "g01_gen011_historical_disposition": {
+    "authority_sha": "0de4e7771d9a0e6138dc0a9823c881ba161e8481",
+    "disposition": "Superseded as current authority after Portfolio successor 5925aea2; root and closure lane observations remain historical only; no G02 mutation."
   }
 }
