@@ -1,0 +1,16 @@
+{
+  "authority_sha": "5925aea2a796211af32563b8a834e9ff8be16afc",
+  "checks_after_correction": [
+    "six root candidate SHA/tree pairs match current authority Atlas",
+    "E05 v1.0.1 requalification review and verification bind same candidate/tree/core",
+    "eight exact A07 support blobs owner-authorized; no whole-tree import",
+    "F03 proof is isolated 14-path parity only",
+    "G02 parked with three open Problems",
+    "G03 locked until Portfolio G02 VERIFIED and G03 READY"
+  ],
+  "counterexample": "Initial Gen012 launch overlay contained inconsistent authority identities: nested authority.sha=5925aea2 while top-level authority_sha=0de4e777. Corrected overlay now binds both to 5925 and preserves the superseded 0de4 origin in explicit previous_generation/provenance fields.",
+  "disposition": "The initial overlay inconsistency is a correctable control-plane defect, not a G02 product authorization. It must be fixed and all matrix digests recomputed before review/verification.",
+  "lane_id": "G01-GEN012-ADVERSARIAL-CRITIC",
+  "run_id": "H3-G01-20261007-GEN-012",
+  "status": "COUNTEREXAMPLE_FOUND_RECONCILED"
+}

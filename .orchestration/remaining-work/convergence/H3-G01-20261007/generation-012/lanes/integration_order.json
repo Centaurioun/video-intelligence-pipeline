@@ -1,0 +1,34 @@
+{
+  "authority_sha": "5925aea2a796211af32563b8a834e9ff8be16afc",
+  "disposition": "Sequence is bounded planning only, not mutation authority.",
+  "gates": [
+    "G01 fresh same-candidate review and exact verification before G02 product mutation",
+    "A07 exact closure trial; stop on any further unauthorized import",
+    "F03 exact final G02 parity over authorized 14-path union; no whole-tree import",
+    "Preserve B05 coordinator and D02 modality CLI lineage",
+    "E05 recheck target blob; no-op if already identical",
+    "Rerun unchanged source-authority verifier on final G02 candidate",
+    "No G03 until Portfolio records G02 VERIFIED and G03 READY"
+  ],
+  "lane_id": "G01-GEN012-INTEGRATION-ORDER",
+  "run_id": "H3-G01-20261007-GEN-012",
+  "sequence": [
+    "A07_EXACT_EIGHT_SUPPORT_BLOBS",
+    "A05_TO_A06_EXACT_THREE_PATH_DELTA",
+    "A06_TO_A07_EXACT_TWO_PATH_DELTA",
+    "B05_EXACT_ACCEPTED_DELTA",
+    "C05_EXACT_ACCEPTED_DELTA",
+    "D02_INTERMEDIATE_EXACT_DELTA",
+    "D05_EXACT_ACCEPTED_DELTA_PRESERVE_D02_CLI",
+    "E05_V1_0_1_EXACT_DELTA_OR_VERIFIED_ALREADY_PRESENT_NOOP",
+    "F02_EXACT_SIX_PREREQUISITE_BLOBS",
+    "F03_EXACT_EIGHT_AUTHORIZED_PATHS"
+  ],
+  "source_authority": {
+    "exact_path": "src/vip_fvs/multi_source_retrieval.py",
+    "other_new_src_paths_authorized": 0,
+    "status": "AUTHORIZED_CURRENT on owner-published admin candidate; final G02 candidate rerun required",
+    "verifier_changed": false
+  },
+  "status": "READY_WITH_G02_PREFLIGHT_GATES"
+}

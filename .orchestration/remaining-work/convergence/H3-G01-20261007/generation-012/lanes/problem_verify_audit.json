@@ -1,0 +1,29 @@
+{
+  "authority_sha": "5925aea2a796211af32563b8a834e9ff8be16afc",
+  "disposition": "Keep all three G02 Problems open for G02; do not drop historical BASE-002 until closure trial and explicit resolution are recorded.",
+  "lane_id": "G01-GEN012-PROBLEM-VERIFY-AUDIT",
+  "results": {
+    "A07_support_authorization_ref": ".orchestration/remaining-work/runs/portfolio-controller/owner-authorization-g02-a06-support-closure-v3-20261007.json",
+    "A07_support_authorization_sha256": "daee6da057b39359b8ccbd79aa5d572192358f3f77cc75076842a2f4028584a3",
+    "A07_support_blob_count": 8,
+    "BASE_002_disposition": "REMAINS_OPEN_PENDING_AREA_G_EXACT_CLOSURE_TRIAL_AND_PROBLEM_RECONCILIATION",
+    "F03_isolated_proof_does_not_establish_final_G02_parity": true,
+    "G01_analysis_ready": true,
+    "G02_mutation_ready": false,
+    "G02_status": "PARKED",
+    "G03_status": "PLANNED_LOCKED",
+    "G03_unlocked": false,
+    "fresh_G01_candidate_review_and_exact_verification": "PENDING",
+    "open_G02_problems": [
+      "H3-G02-A07-BASE-001",
+      "H3-G02-A07-BASE-002",
+      "H3-G02-F03-BASE-001"
+    ],
+    "owner_authorization_whole_tree_import": false,
+    "six_roots": "VERIFIED",
+    "six_roots_open_problems": [],
+    "sourceauth_final_candidate_rerun_required": true
+  },
+  "run_id": "H3-G01-20261007-GEN-012",
+  "status": "ANALYSIS_COMPLETE"
+}

@@ -1,0 +1,24 @@
+{
+  "authority_sha": "5925aea2a796211af32563b8a834e9ff8be16afc",
+  "base_sha": "3e2168594687070503ed17ae7353476f59b7f5a0",
+  "disposition": "No root path overlap; preserve selective deltas, do not infer whole-tree composition safety.",
+  "lane_id": "G01-GEN012-PATH-OVERLAP",
+  "method": "git diff-tree parent/candidate paths; exact rev-parse path blobs; cat-file blob existence",
+  "results": {
+    "A05_A06_A07_shared_transition_path": "tests/gate0/unit/test_evidence_seal.py",
+    "A05_to_A06_changed_path_count": 3,
+    "A06_to_A07_changed_path_count": 2,
+    "A07_delta_matches_A06_to_A07_exactly": true,
+    "all_six_roots_verified_no_open_root_problems": true,
+    "authorized_support_blob_count": 8,
+    "authorized_support_blob_matches_across_A05_A06_A07": 24,
+    "root_changed_path_blob_oid_collisions": 0,
+    "root_changed_path_union_count": 19,
+    "root_pair_intersections": 0,
+    "shared_transition_blob_differs": true,
+    "six_root_pair_count": 15,
+    "support_paths_intersect_root_changed_paths": false
+  },
+  "run_id": "H3-G01-20261007-GEN-012",
+  "status": "ANALYSIS_COMPLETE"
+}

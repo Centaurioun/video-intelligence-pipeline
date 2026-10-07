@@ -1,0 +1,24 @@
+{
+  "authority_sha": "5925aea2a796211af32563b8a834e9ff8be16afc",
+  "disposition": "Recompute G01 against 5925; no E05 product contract invalidation observed; do not use earlier authority receipts as current G01 matrix.",
+  "lane_id": "G01-GEN012-CONTRACT-DELTA",
+  "predecessor_authority_sha": "0de4e7771d9a0e6138dc0a9823c881ba161e8481",
+  "results": {
+    "E05_candidate": "e52b91d38a9f9c6651a4203eccbe59b03d908905",
+    "E05_contract_fingerprints_changed": false,
+    "E05_portfolio_consumption_review_ref": ".orchestration/remaining-work/runs/portfolio-controller/reviews/area-e05-v101-portfolio-consumption-review-20261007.json",
+    "E05_portfolio_consumption_verification_ref": ".orchestration/remaining-work/runs/portfolio-controller/verifications/area-e05-v101-portfolio-consumption-exact-verification-20261007.json",
+    "E05_requalification_core": "h3-e05-core-v1.0.1",
+    "E05_requalification_core_sha256": "591b9cd82aa6944d4d7661e6f8a8e5893e1c6f969a9a928a615d6bf197963ba4",
+    "E05_review": "APPROVE / NO_BLOCKING_FINDINGS",
+    "E05_tree": "890816e1cd1913fed7f745bf798957c7873d816f",
+    "E05_verification": "VERIFIED_PASS",
+    "G02": "PARKED",
+    "G03": "PLANNED_LOCKED",
+    "authority_delta_class": "PROVENANCE_AND_READINESS_METADATA_ONLY",
+    "current_G01_authority": "5925aea2a796211af32563b8a834e9ff8be16afc",
+    "previous_0de4_bound_G01_outputs_current": false
+  },
+  "run_id": "H3-G01-20261007-GEN-012",
+  "status": "ANALYSIS_COMPLETE"
+}

@@ -7,9 +7,9 @@
   },
   "checkpoint_checks": {
     "canonical_main_mutated": false,
-    "git_diff_check": "PASS: Gen006 controller state and exact review/verification/terminal artifacts; git diff --check clean.",
-    "matrix_structural_validation": "PASS Gen006: current authority/root vector and refreshed G02 base; exact matrix and launch-overlay hashes independently checked; same candidate/tree has fresh APPROVE and VERIFIED_PASS",
-    "workspace_verifier": "FAILED_WITH_4_PREEXISTING_BASELINE_CATEGORIES; local branch not main, reference-pack source/map integrity, prototype .env.local absent/ignored, and four pre-existing unauthorized src/vip_fvs paths (multi_source_index.py, multi_source_lifecycle.py, multi_source_recovery.py, semantic_index.py); no new product paths added by this proof.",
+    "git_diff_check": "PASS: Gen012 refreshed control-plane artifacts and controller state.",
+    "matrix_structural_validation": "PASS: authority 5925aea2; six current root identities; 15 pair checks/19-path union; corrected authority binding; eight exact support blobs; hash bindings verified.",
+    "workspace_verifier": "FAILED_WITH_5_PREEXISTING_BASELINE_CATEGORIES: non-main branch; reference-pack source/map integrity; prototype .env.local absent/not ignored; four existing unauthorized src/vip_fvs paths. No product paths changed in Gen012.",
     "execution_branch_sync": "PASS: controller/area/G HEAD 5a8ef830445c4de238f220ae722386745ef94c63 equals remote before state update.",
     "high_confidence_secret_scan": "PASS_NO_LEAKS for f03-isolated-stage-proof-001.json and controller-state.json; gitleaks dir; scoped scans.",
     "g01_review": "APPROVE_WITH_LIMITATIONS on exact a48b573450411201beea9524548b77f4f1cd2e67 / 6e4bbadc9aac48ebaf86d0398b695706d11c5334; G02 preflight only",
@@ -32,7 +32,9 @@
     "g01_gen008_terminal_receipt": "VERIFIED_CONTROL_PLANE_REFRESH; G02_PARKED_OWNER_BOUNDARY; G03_LOCKED.",
     "g02_owner_boundary": "Portfolio authority cb398e65 PARKED G02 and enumerates exact A07 constants/seal blobs; Area-G handoff records stop. No product changes or canonical main mutation.",
     "f03_isolated_stage_proof": "PASS exact owner-authorized six F02 prerequisite + eight F03 delta blob parity across 14 paths; no src/vip_fvs delta; G02 unchanged; G03 locked.",
-    "g01_gen009_preflight": "PASS: current authority e832704a; six Atlas roots VERIFIED with immutable heads; exact two A05 support blobs and consumed F03 proof bound; no product mutation."
+    "g01_gen009_preflight": "PASS: current authority e832704a; six Atlas roots VERIFIED with immutable heads; exact two A05 support blobs and consumed F03 proof bound; no product mutation.",
+    "scoped_secret_scan": "PASS_NO_LEAKS for Gen012 artifacts and controller-state.json; gitleaks detect --no-git scoped scans.",
+    "g01_gen012_lanes": "6/6 independent read-only lanes complete; no G02 product readiness claim; G02 remains parked with three Problems; G03 locked."
   },
   "child_model_policy": {
     "concrete_model": "gpt-6-luna",
@@ -115,24 +117,24 @@
   },
   "g01_current_generation": {
     "run_id": "H3-G01-20261007-GEN-012",
-    "status": "IN_PROGRESS_READ_ONLY_AUTHORITY_REFRESH",
-    "base_sha": "90f842af10f3ded164e7d4054a26dd8fea2b5797",
+    "status": "MATRIX_REFRESHED_REVIEW_AND_EXACT_VERIFICATION_PENDING",
+    "base_sha": "3e2168594687070503ed17ae7353476f59b7f5a0",
     "authority_sha": "5925aea2a796211af32563b8a834e9ff8be16afc",
     "launch_overlay_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-012/launch-overlay.json",
     "authority_snapshot_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-012/authority-snapshot.json",
-    "dispatch_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/dispatch.json",
+    "dispatch_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-012/dispatch.json",
     "fresh_review": "PENDING",
     "exact_verification": "PENDING",
     "g02_product_mutation_authorized": false,
     "g03_unlocked": false,
-    "resume_gate": "Complete Gen012 read-only lanes, fresh matrix, exact same-candidate review/verification against authority 5925aea2. Only then refresh G02; G02 remains parked pending exact closure/parity and final source-authority verification.",
+    "resume_gate": "Initial authority field mismatch corrected; six concurrent read-only lanes complete. Commit the refreshed matrix and resolution, then obtain same-candidate fresh review and exact verification against current authority before refreshing G02.",
     "candidate_sha": null,
     "candidate_tree": null,
-    "matrix_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-010/convergence-matrix.json",
-    "matrix_sha256": "126e54c16fc993bc4c02e97c0e45fe875665e5dda60ac59a19f8f8a7ddb44f7d",
-    "refresh_evidence_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-010/refresh-evidence.json",
-    "resolution_plan_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-010/resolution-plan.json",
-    "resolution_plan_sha256": "92c597f3f261b3d2580707bbd74cc22c8443e8a037b0ec350bc6b5d7ade45fad"
+    "matrix_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-012/convergence-matrix.json",
+    "matrix_sha256": "234012a9d3b0f1520e76a5519c9309787b3b479c7b32964901dabbc3c1e349fc",
+    "refresh_evidence_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-012/refresh-evidence.json",
+    "resolution_plan_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-012/resolution-plan.json",
+    "resolution_plan_sha256": "b024411d56656face4a347208ff84c9185156236214fc4991b47bed5eb7047c5"
   },
   "g01_frozen_core": ".orchestration/remaining-work/prompts/H3-G01/core.md",
   "g01_frozen_core_version": "h3-g01-core-v1.0.0",
@@ -265,8 +267,8 @@
   "gate_reason": "Current authority 8c1ce31... records the owner-authorized exact A06 predecessor closure trial. Gen007 binds all current root identities and exact scope. G02 may test only the authorized A06/A07 closure; seven additional transitive imports remain outside the path set and trigger a stop if still required.",
   "gate_result": "G01_GEN012_READ_ONLY_REFRESH; G02_PARKED; G03_LOCKED",
   "goal_id": "AREA_G_AUTONOMOUS_FINAL_CONVERGENCE_G01_G03",
-  "last_observed_at_utc": "2026-10-07T20:08:56.602587Z",
-  "next_action": "Complete Gen012 six concurrent read-only lanes and rebind G01 matrix/resolution to authority 5925aea2; obtain same-candidate fresh review and exact verification.",
+  "last_observed_at_utc": "2026-10-07T21:00:00Z",
+  "next_action": "Commit current-authority Gen012 matrix; obtain fresh same-candidate review and exact verification. No G02 product mutation before both pass.",
   "observed_roots": {
     "H3-A07": {
       "candidate_sha": "a7f57f08d8b3755a81751627a9566088633129f3",
@@ -429,7 +431,7 @@
     "H3-F03"
   ],
   "schema_version": 1,
-  "status": "G01_GEN009_READ_ONLY_LANES_IN_PROGRESS; G02_PARKED; G03_LOCKED",
+  "status": "G01_GEN012_MATRIX_REFRESHED; REVIEW_AND_EXACT_VERIFICATION_PENDING; G02_PARKED; G03_LOCKED",
   "watch_automation_id": "area-g-dependency-watcher",
   "watch_health": {
     "action": "Existing watcher remains live; no restart required.",

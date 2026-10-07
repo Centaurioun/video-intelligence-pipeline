@@ -141,7 +141,13 @@
     "sha": "5925aea2a796211af32563b8a834e9ff8be16afc",
     "tree": "0491997364da291004906ea6a9a82b9e1de61773"
   },
-  "authority_sha": "0de4e7771d9a0e6138dc0a9823c881ba161e8481",
+  "authority_binding_correction": {
+    "corrected_top_level_and_nested_sha": "5925aea2a796211af32563b8a834e9ff8be16afc",
+    "correction_status": "CORRECTED_BEFORE_MATRIX_REVIEW_AND_EXACT_VERIFICATION",
+    "initial_top_level_sha": "0de4e7771d9a0e6138dc0a9823c881ba161e8481",
+    "issue": "Initial launch overlay top-level authority_sha disagreed with nested authority.sha."
+  },
+  "authority_sha": "5925aea2a796211af32563b8a834e9ff8be16afc",
   "base_sha": "90f842af10f3ded164e7d4054a26dd8fea2b5797",
   "branch": "refs/heads/controller/area/G",
   "consumed_contract_fingerprints": {
@@ -332,6 +338,7 @@
   "run_id": "H3-G01-20261007-GEN-012",
   "schema_version": "h3-g01-launch-overlay.v1",
   "status": "CURRENT_AUTHORITY_REFRESH_READ_ONLY_ANALYSIS",
+  "superseded_initial_overlay_authority_sha": "0de4e7771d9a0e6138dc0a9823c881ba161e8481",
   "worktree": "/private/tmp/area-controller-g-20261007",
   "write_domain": [
     ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-012/"

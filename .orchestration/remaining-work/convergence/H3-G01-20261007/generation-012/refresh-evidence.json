@@ -1,0 +1,31 @@
+{
+  "A07_support_authorization_sha256": "daee6da057b39359b8ccbd79aa5d572192358f3f77cc75076842a2f4028584a3",
+  "A07_support_path_count": 8,
+  "E05_v1_0_1_current": true,
+  "G02": "PARKED; current matrix review/verification and bounded closure/parity remain pending",
+  "G03": "LOCKED until Portfolio G02 VERIFIED and G03 READY",
+  "atlas_blob_oid": "5a89c1ffe8ce48dfbbcc99d72f4c9ac39f762c75",
+  "atlas_ref": ".orchestration/remaining-work/atlas/atlas.json",
+  "atlas_sha256": "b8bc65b1ea7cbcae2b3175b7d1623867ec632e883f07cfa50857f1bab37668cc",
+  "authority_sha": "5925aea2a796211af32563b8a834e9ff8be16afc",
+  "authority_snapshot_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-012/authority-snapshot.json",
+  "authority_snapshot_sha256": "2088ac916f485747d8cfa75c868e92f9a6da7b6a6fd294b800a29b0a6e15eeed",
+  "authority_tree": "0491997364da291004906ea6a9a82b9e1de61773",
+  "frozen_core_sha256": "42c7f2eddc4735a66d9cd61320b822abb9be3f18e709375c20e9875eaaf4fa61",
+  "initial_secret_scan_note": "The exact source-authority admin commit SHA is bound in the matrix. A scoped scanner pattern falsely flagged the same Git object ID in this summary; the duplicate field was removed, with no credential present.",
+  "launch_overlay_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-012/launch-overlay.json",
+  "launch_overlay_sha256": "5fc6d304acd141681fde887c6e3bb1a0106cbfa78fc4f90727ce76fd44b35bbc",
+  "matrix_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-012/convergence-matrix.json",
+  "matrix_sha256": "234012a9d3b0f1520e76a5519c9309787b3b479c7b32964901dabbc3c1e349fc",
+  "resolution_plan_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-012/resolution-plan.json",
+  "resolution_plan_sha256": "b024411d56656face4a347208ff84c9185156236214fc4991b47bed5eb7047c5",
+  "run_id": "H3-G01-20261007-GEN-012",
+  "schema_version": "h3-g01-authority-refresh.v1",
+  "six_roots_verified": true,
+  "sourceauth_final_G02_candidate_rerun_required": true,
+  "status": "GEN012_CURRENT_AUTHORITY_REBOUND; SIX_ROOTS_VERIFIED; G02_PARKED; G03_LOCKED",
+  "superseded_prior_authorities": [
+    "0de4e7771d9a0e6138dc0a9823c881ba161e8481",
+    "c97ea074965cf26fa25748e7115568a679d10431"
+  ]
+}
