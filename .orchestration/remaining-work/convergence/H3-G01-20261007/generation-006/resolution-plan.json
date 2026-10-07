@@ -6,8 +6,8 @@
   "authority_sha": "e969d430284422a322778888c64d36ad40aa17ca",
   "matrix_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-006/convergence-matrix.json",
   "matrix_sha256": "ef9f048cca82daf5ebbcb1974f2120431ee401dc19c7c32609fdac40dd483fc6",
-  "launch_overlay_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-005/launch-overlay.json",
-  "launch_overlay_sha256": "19c0cbd9aea40ecd60d4a0855e4bcef6bb11c0bbcebd2d4f6d26b61a57e5d66c",
+  "launch_overlay_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-006/launch-overlay.json",
+  "launch_overlay_sha256": "95a4ab1e7357d29f2fc546e88a6c7e4b94a620052dbbc7e1072e1197ba0d7c9e",
   "canonical_main_mutated": false,
   "status": "BLOCKED_A07_MINIMAL_DEPENDENCY_CLOSURE_AUTHORITY",
   "six_root_order": [
