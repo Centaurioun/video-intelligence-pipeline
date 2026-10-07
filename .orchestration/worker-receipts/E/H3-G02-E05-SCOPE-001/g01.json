@@ -1,0 +1,62 @@
+{
+  "schema_version": "peer-authority-scope-review-v1",
+  "task_id": "H3-G02-E05-SCOPE-001",
+  "status": "COMPLETE",
+  "disposition": "OWNER_SCOPE_AMENDMENT_REQUIRED",
+  "authority_snapshot": {
+    "main_sha": "1bdf57b423ae84034184b8c4d2c441616c78301f",
+    "area_coordination_sha": "9ddeb19128aad086558172e3da61025955778b7e",
+    "frozen_core_version": "h3-e05-core-v1.0.0",
+    "frozen_core_json_blob": "80a93ca5b2a57f9e2897bf4de1a115bec81956af",
+    "frozen_core_json_sha256": "e2b6037eee5854ddbff086c933ac897f363e2a9cfe3780e260456fbcf2eabbdc",
+    "frozen_core_markdown_blob": "6c77aa7408032ce8f541744ccdb8d434e399c938",
+    "frozen_core_markdown_sha256": "ab7bedbb7b5803a0e51692d8bb0040100a73ecb18395e832de361c52a7ec2d29",
+    "atlas_blob": "7d34202557005824408bfa52c633bead8097ff6d"
+  },
+  "candidate_evidence": {
+    "sha": "e52b91d38a9f9c6651a4203eccbe59b03d908905",
+    "tree": "890816e1cd1913fed7f745bf798957c7873d816f",
+    "base_sha": "c54bffa73d5975fcd641bb7b67b9a3bd742c298c",
+    "changed_paths": ["tests/vip_fvs/unit/test_real_preview_receipt.py"],
+    "diff": "Only the two PASS fixture JSON payloads gain attempt_id=attempt:a; production source is byte-identical to base per candidate freeze and acceptance receipts."
+  },
+  "generation_scoped_authorization": {
+    "receipt": ".orchestration/area-control/E/receipts/H3-E05-G14-authorization-adoption-20261006.json",
+    "blob": "77508cc808389eb643a708fad533d4da61e04a28",
+    "generation": "G14",
+    "exclusive_product_test_write_domain": ["tests/vip_fvs/unit/test_real_preview_receipt.py"],
+    "maximum_generations": 1,
+    "shared_atlas_mutation_prohibited": true,
+    "finding": "This authorization permitted exactly the G14 test-only extension. It neither amends durable H3-E05 Frozen Core/Atlas authority nor authorizes a successor generation."
+  },
+  "g14_disposition_evidence": {
+    "overlay": ".orchestration/area-control/E/proposals/H3-E05-integrated-repair-overlay-20261007-g09.json",
+    "overlay_blob": "cd8f75a4be5264b2b7b9bed9cd494c08c1f8f6f3",
+    "candidate_freeze": ".orchestration/area-control/E/receipts/H3-E05-G14-candidate-freeze-20261006.json",
+    "candidate_freeze_blob": "5ef3ecb6f8bdebe7fd83935505b1a22a9fe87e3a",
+    "acceptance": ".orchestration/area-control/E/receipts/H3-E05-G14-acceptance-20261006-G01.json",
+    "acceptance_blob": "0e1032a180faa036d10def5df2f83cca5c106f5d",
+    "atlas_state_at_main": "H3-E05 VERIFIED on e52b91d; its write_domain remains the Frozen Core list and excludes the changed test path."
+  },
+  "scope_assessment": {
+    "successor_with_unchanged_core_possible": false,
+    "reason": "The unchanged Frozen Core write_domain excludes tests/vip_fvs/unit/test_real_preview_receipt.py. The observed fixture repair changes only that test path. The remaining in-domain run-receipt path cannot change this test, and changing receipt implementation to accept PASS artifacts without matching attempt IDs would weaken the required same-attempt fail-closed behavior. No in-domain route was evidenced that resolves the observed fixture failures while preserving production behavior and the exact suite contract.",
+    "minimum_owner_amendment": {
+      "add_exact_path_to_h3_e05_write_domain": "tests/vip_fvs/unit/test_real_preview_receipt.py",
+      "authority_surfaces_to_reconcile": [
+        ".orchestration/remaining-work/prompts/H3-E05/core.json",
+        ".orchestration/remaining-work/prompts/H3-E05/core.md",
+        ".orchestration/remaining-work/atlas/atlas.json"
+      ],
+      "condition": "Owner-authorized new Frozen Core version/hash and matching Atlas write_domain before dispatching a successor writer. Do not treat G14's one-generation exception as this amendment."
+    }
+  },
+  "writes": [".orchestration/worker-receipts/E/H3-G02-E05-SCOPE-001/g01.json"],
+  "prohibitions_observed": [
+    "No product, test, schema, Atlas, or controller edits",
+    "No canonical-main mutation",
+    "No new product writer or generation",
+    "No provider/cloud, protected/archive media, model changes/downloads, render/export, Gate promotion, destructive Git, or force push"
+  ],
+  "push_status": "PENDING"
+}
