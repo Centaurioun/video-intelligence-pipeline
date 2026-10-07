@@ -1,0 +1,67 @@
+{
+  "schema_version": "remaining-work-lane-handoff.v1",
+  "portfolio_id": "Remaining-Work Atlas H3",
+  "goal_id": "REMAINING_WORK_AUTHORITY_BOOTSTRAP_P0A_AND_B05_PREPARATION",
+  "lane_id": "RW-H3-B05-PRODUCT-TESTS-RED-20261007",
+  "task": "Add contract-driven product integration tests for separate local index/query orchestration.",
+  "status": "TEST_RED_OBSERVED",
+  "base_sha": "b96f0965fb6b0193b3032ee43b59b0c9c78d09c5",
+  "changed_paths": [
+    "tests/vip_fvs/integration/test_product_index_query.py",
+    ".orchestration/remaining-work/runs/H3-B05/lanes/product-tests-red-20261007.json"
+  ],
+  "test_attempts": [
+    {
+      "command": "PYTHONPATH=experiments:src:. .venv-gate0/bin/python -m pytest -q tests/vip_fvs/integration/test_product_index_query.py",
+      "result": "NOT_RUN",
+      "exit_code": 127,
+      "output": "zsh:1: no such file or directory: .venv-gate0/bin/python"
+    },
+    {
+      "command": "python -m pytest --version",
+      "result": "NOT_RUN",
+      "exit_code": 127,
+      "output": "zsh:1: command not found: python"
+    },
+    {
+      "command": "python3 -m pytest --version",
+      "result": "NOT_RUN",
+      "exit_code": 1,
+      "output": "/opt/homebrew/opt/python@3.14/bin/python3.14: No module named pytest"
+    },
+    {
+      "command": "PYTHONPATH=experiments:src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/vip_fvs/integration/test_product_index_query.py",
+      "result": "EXPECTED_BEHAVIORAL_API_RED",
+      "exit_code": 1,
+      "output": "2 failed in 0.13s; both failures are API assertions reporting coordinator must expose index_local_source. Parent confirmed this run used the unchanged unimplemented source base.",
+      "execution_provenance": "Parent reused the existing shared project environment without mutation; no package install or environment change."
+    },
+    {
+      "command": "/opt/homebrew/bin/python3 -m py_compile tests/vip_fvs/integration/test_product_index_query.py",
+      "result": "PASS",
+      "exit_code": 0
+    },
+    {
+      "command": "git diff --check",
+      "result": "PASS",
+      "exit_code": 0
+    }
+  ],
+  "contract_coverage": [
+    "separate index_local_source and query_local_index operations",
+    "injected SemanticIndexEngine and checked runtime",
+    "indexing does not query; repeated query does not re-index, decode, or image-embed",
+    "query accepts no source path and uses text embedding only",
+    "stable generation, semantic-space, hit ranking, source digest, and measured PTS provenance",
+    "deterministic JSON-compatible summaries"
+  ],
+  "contract_ambiguities": [
+    "Frozen Core specifies operation names and inputs conceptually but does not freeze Python positional/keyword signatures or summary key names. Tests currently express a proposed contract: index_local_source(source, index_root, runtime=..., engine=...) and query_local_index(index_root, query, runtime=..., engine=..., top_k=...)."
+  ],
+  "contract_deltas": [],
+  "problems": [],
+  "candidate_generation": null,
+  "durable_handoff": "This memo records the parent-observed behavioral/API RED on the unchanged implementation base. The initial local interpreter lookup failed, then the parent recovered the existing shared project environment without mutation and collected the tests successfully.",
+  "unlocks": [],
+  "push_status": "NOT_PUSHED"
+}
