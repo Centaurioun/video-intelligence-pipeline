@@ -1,7 +1,7 @@
 {
   "task": "H3-A06",
-  "status": "STALE_IN_FLIGHT_OWNER_BOUNDARY_REQUIRED",
-  "authority_head": "72525e3eadf80e8713a95c5c6a2d2643787703de",
+  "status": "BUILD_GREEN_HANDOFF_PUBLISHED_WAITING_PORTFOLIO_ACCEPTANCE",
+  "authority_head": "45c4f21bd15404024158f123466d40bb336dbf90",
   "candidate": {
     "sha": "e81afeff19362c2e39a6b39d991f5843988910bd",
     "tree": "8653cc1487ff4cccf296018f1bba03388e56f879",
@@ -11,7 +11,7 @@
   "execution_branch": {
     "ref": "refs/heads/execution/h3-a06-owner-refresh-20261007",
     "candidate_sha": "e81afeff19362c2e39a6b39d991f5843988910bd",
-    "durable_head": "888a57c206ced52962b046da073f3f222b3b5ad2",
+    "durable_head": "1e92efff1d6388de67f7e34c72e7cab66b003bf6",
     "remote_fetch_back_verified": true
   },
   "changed_paths": [
@@ -32,27 +32,27 @@
   "problems": [
     {
       "id": "H3-A06-LAUNCH-PREFLIGHT-001",
-      "status": "OWNER_BOUNDARY_REQUIRED",
-      "summary": "Exact owner-authorized A06 candidate on accepted A05 lineage passes current-bound review and verification, but the generic launch preflight rejects the non-ancestor base.",
-      "evidence_ref": ".orchestration/remaining-work/runs/portfolio-controller/H3-A06-LAUNCH-PREFLIGHT-001.json",
-      "owner_action_required": true,
-      "area_disposition": "No code or test work pending; preserve exact candidate and await Portfolio/owner resolution."
+      "status": "RESOLVED_FOR_LAUNCH",
+      "disposition": "Portfolio added the exact owner_authorized_a06_lineage exception; packet and workspace preflights now PASS. Candidate remains pending acceptance."
     }
   ],
   "preflight": {
-    "status": "FAIL_BASE_NOT_ANCESTOR_OF_CURRENT_MAIN",
-    "portfolio_disposition": "OWNER_BOUNDARY_REQUIRED",
-    "owner_action_required": true,
-    "canonical_main_integration": false,
+    "packet": "PASS",
+    "workspace": "PASS",
+    "base_to_main_relevant_delta": "OWNER_AUTHORIZED_PREDECESSOR_LINEAGE_EXCEPTION",
+    "contract_fingerprints": "MATCH",
+    "core_hash": "MATCH",
+    "dependencies": "MATCH",
+    "implementation_authority": "MATCH",
     "global_atlas_mutation": false
   },
   "durable_verification": ".orchestration/remaining-work/runs/H3-A06/verification-owner-refresh-20261007.json",
   "unlocks": [
-    "H3-A07 remains blocked until Portfolio/owner resolves H3-A06-LAUNCH-PREFLIGHT-001, accepts the exact A06 candidate, and makes A07 executable."
+    "H3-A07 after Portfolio acceptance and fresh executable overlay"
   ],
   "push_status": "execution branch pushed and fetch-back verified",
-  "current_authority_overlay_sha256": "9ebae83f10edde97f06cd9e870fbe900c90d85cfd31acdef95cb1fd301522eef",
-  "current_bound_verification": "294 passed in 133.95s; exact candidate checkout e81afeff19362c2e39a6b39d991f5843988910bd",
-  "current_bound_feature_review": "PASS; no material findings",
+  "current_authority_overlay_sha256": "a6eea5e972dcc7f23cc1fd4ac15dd53957971ffe29fc51d7580c50037795b6a8",
+  "current_bound_verification": "PASS; 294 passed in 133.95s at exact candidate e81afeff19362c2e39a6b39d991f5843988910bd/tree 8653cc1487ff4cccf296018f1bba03388e56f879",
+  "current_bound_feature_review": "PASS; candidate unchanged; owner lineage exception, receipt digest, base/tree and all five fingerprints match.",
   "global_atlas_mutation": false
 }

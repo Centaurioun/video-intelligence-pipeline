@@ -22,24 +22,25 @@
       "frozen_core_sha256": "4d716726a0861332d0bc21b24b36692a0a48d8d1e8adf22df28abfb3ae9277e9",
       "launch_overlay": ".orchestration/area-control/A/launch-overlays/H3-A06-owner-authorized-refresh-20261007.json",
       "owner_authorization": "AUTHORIZE_AREA_A_A06_A07_PREDECESSOR_RECONCILIATION",
-      "state": "STALE_IN_FLIGHT_OWNER_BOUNDARY_REQUIRED",
+      "state": "BUILD_GREEN_CURRENT_AUTHORITY_PREFLIGHT_PASS_WAITING_PORTFOLIO_ACCEPTANCE",
       "candidate_sha": "e81afeff19362c2e39a6b39d991f5843988910bd",
       "candidate_tree": "8653cc1487ff4cccf296018f1bba03388e56f879",
-      "execution_branch_head": "888a57c206ced52962b046da073f3f222b3b5ad2",
-      "review": "PASS; exact candidate review against authority 8033e65d070e029df746408cf3740b1b0f87722c and overlay SHA256 9ebae83f10edde97f06cd9e870fbe900c90d85cfd31acdef95cb1fd301522eef",
+      "execution_branch_head": "1e92efff1d6388de67f7e34c72e7cab66b003bf6",
+      "review": "PASS; exact candidate unchanged, current overlay binding confirmed by independent Luna Medium reviewer.",
       "focused_tests": "current-bound exact candidate: 294 passed in 133.95s",
-      "preflight": "Core/dependencies/contracts/implementation authority/problem disposition MATCH; generic preflight FAIL_BASE_NOT_ANCESTOR_OF_CURRENT_MAIN; explicit owner authorization binds exact accepted A05 and prohibits main integration.",
+      "preflight": "PASS packet and workspace; exact owner_authorized_a06_lineage matches accepted A05 base/tree and five contract fingerprints; canonical main integration false.",
       "problem_ids": [
         "H3-A06-PREDECESSOR-COMPAT-001"
       ],
       "durable_handoff": ".orchestration/area-control/A/handoffs/H3-A06-portfolio-handoff-20261007.json",
       "portfolio_problem_id": "H3-A06-LAUNCH-PREFLIGHT-001",
-      "portfolio_problem_status": "OWNER_BOUNDARY_REQUIRED",
-      "no_further_product_work": "Portfolio requested preserve current evidence and await owner/preflight resolution."
+      "portfolio_problem_status": "RESOLVED_FOR_LAUNCH_BY_EXACT_LINEAGE_EXCEPTION",
+      "no_further_product_work": "Portfolio requested preserve current evidence and await owner/preflight resolution.",
+      "candidate_unchanged": true
     },
     "H3-A07": {
       "historical_candidate": "92dc9ebb08c584a9e1c02b6a8185cc9f91b88204",
-      "state": "WAITING_FOR_H3_A06_LAUNCH_PREFLIGHT_OWNER_RESOLUTION"
+      "state": "WAITING_FOR_PORTFOLIO_A06_ACCEPTANCE_AND_FRESH_REQUALIFICATION"
     }
   },
   "downstream_assessments": [
@@ -54,7 +55,7 @@
   ],
   "execution_branch": {
     "base_sha": "bf7e68e856cc64ddc5ca86be8172331320f77e74",
-    "head_sha": "888a57c206ced52962b046da073f3f222b3b5ad2",
+    "head_sha": "1e92efff1d6388de67f7e34c72e7cab66b003bf6",
     "ref": "refs/heads/execution/h3-a06-owner-refresh-20261007",
     "working_tree": "clean",
     "worktree": "/private/tmp/h3-a06-owner-refresh-20261007",
@@ -109,11 +110,11 @@
     "local_main_sha": "3db8266985a900b0a8af562631b6c25f58ea8d0c",
     "origin_main_sha": "1bdf57b423ae84034184b8c4d2c441616c78301f"
   },
-  "next_action": "Preserve the exact verified A06 candidate and wait for Portfolio/owner resolution of H3-A06-LAUNCH-PREFLIGHT-001. Resume only after fresh authority authorizes a preflight-compatible exact lineage.",
+  "next_action": "Await Portfolio acceptance of exact A06 candidate and fresh A07 executable overlay; then requalify historical A07 against this A06 candidate.",
   "portfolio_authority_ref": "origin/controller/remaining-work/authoritative",
-  "portfolio_authority_sha_observed": "72525e3eadf80e8713a95c5c6a2d2643787703de",
+  "portfolio_authority_sha_observed": "45c4f21bd15404024158f123466d40bb336dbf90",
   "schema_version": "area-controller-state.v1",
-  "status": "WAITING_OWNER_BOUNDARY_H3_A06_LAUNCH_PREFLIGHT",
+  "status": "A06_PREFLIGHT_PASS_WAITING_PORTFOLIO_ACCEPTANCE",
   "terminal_evidence": {
     "candidate_sha": "b18fdb0b58c462d88f02ba3970309eb933f6cd14",
     "candidate_tree": "d61170a249b2d65662098740d720c2d34bbd1b1b",
