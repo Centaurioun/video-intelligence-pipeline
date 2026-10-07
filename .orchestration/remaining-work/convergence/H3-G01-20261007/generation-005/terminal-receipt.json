@@ -1,0 +1,40 @@
+{
+  "task": "H3-G01",
+  "status": "VERIFIED",
+  "candidate_generation": "H3-G01-20261007-GEN-005",
+  "base_sha": "5e79b5f808915f189c0a75612643cdaa8c8fbabb",
+  "head_sha": "a48b573450411201beea9524548b77f4f1cd2e67",
+  "candidate_tree": "6e4bbadc9aac48ebaf86d0398b695706d11c5334",
+  "authority_sha": "e969d430284422a322778888c64d36ad40aa17ca",
+  "changed_paths": [
+    ".orchestration/remaining-work/areas/G/controller-state.json",
+    ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-005/convergence-matrix.json",
+    ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-005/launch-overlay.json",
+    ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-005/resolution-plan.json",
+    ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-005/source-manifest.json",
+    ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-005/analysis-handoff.json"
+  ],
+  "matrix_sha256": "1b6cfa67731b6859d90f83469e13737474d60042ccd8756a2f25785a3db68fb1",
+  "focused_tests": "No product tests run; exact artifact/evidence verification VERIFIED_PASS. git diff --check PASS; gitleaks PASS_NO_LEAKS; workspace verifier FAILED with four recorded pre-existing baseline categories.",
+  "fresh_review": {
+    "status": "APPROVE_WITH_LIMITATIONS",
+    "ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-005/fresh-review.json",
+    "candidate_sha": "a48b573450411201beea9524548b77f4f1cd2e67",
+    "candidate_tree": "6e4bbadc9aac48ebaf86d0398b695706d11c5334"
+  },
+  "exact_verification": {
+    "status": "VERIFIED_PASS",
+    "ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-005/exact-verification.json",
+    "candidate_sha": "a48b573450411201beea9524548b77f4f1cd2e67",
+    "candidate_tree": "6e4bbadc9aac48ebaf86d0398b695706d11c5334"
+  },
+  "contract_deltas": "B05-to-C05 producer/consumer transition and C05-to-D02-to-D05 order preserved; F02 six-path prerequisite closure precedes F03 eight-path delta; no product mutation in G01.",
+  "problems": [
+    "H3-G02-A07-BASE-001 remains open pending exact A05-to-A06 three-path then A06-to-A07 two-path target-branch parity.",
+    "H3-G02-F03-BASE-001 remains open pending six exact F02 prerequisite blobs and eight authorized F03 paths on target branch.",
+    "H3-G02-SOURCEAUTH-001 authorization is resolved; candidate-specific unchanged-verifier check remains pending."
+  ],
+  "durable_handoff": "generation-005/convergence-matrix.json, resolution-plan.json, analysis-handoff.json, six read-only lane results, fresh-review.json, exact-verification.json, and controller-state.json.",
+  "unlocks": "G02 gen2 preflight only on freshly fetched origin/main and exact authorized execution branch. G02 product mutation remains blocked until A07/F03 closures and sourceauth candidate check pass. G03 remains locked.",
+  "push_status": "PENDING_CONTROLLER_CHECKPOINT"
+}

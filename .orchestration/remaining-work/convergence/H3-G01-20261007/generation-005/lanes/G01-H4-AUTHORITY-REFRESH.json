@@ -1,0 +1,28 @@
+{
+  "schema_version": "h3-g01-gen005-read-only-lane.v1",
+  "run_id": "H3-G01-20261007-GEN-005",
+  "lane_id": "G01-H4-AUTHORITY-REFRESH",
+  "status": "CURRENT_AUTHORITY_REBOUND",
+  "model": "gpt-6-luna",
+  "reasoning": "medium",
+  "read_only": true,
+  "findings": "Fresh refs bind Portfolio authority e969d430. Current Atlas marks all six root identities VERIFIED; the current r2 readiness derivation authorizes Area G to refresh G01. E05 is accepted under v1.0.1 with same-candidate review APPROVE and exact verification VERIFIED_PASS. Sourceauth admin scope is exact for the named G02 branch; its candidate-specific check remains pending until that branch candidate exists.",
+  "evidence": {
+    "authority_sha": "e969d430284422a322778888c64d36ad40aa17ca",
+    "atlas_blob_oid": "5f98d024a8807faaad33da99dac2cc216bd803e6",
+    "atlas_sha256": "934ef9f370d5ad5b8470ef7e5e623f97a64e2ac75e6e7b06ea1a0009d4bff71e",
+    "readiness_derivation_ref": ".orchestration/remaining-work/runs/portfolio-controller/g01-readiness-derivation-20261007-r2.json",
+    "E05_acceptance_ref": ".orchestration/remaining-work/runs/H3-E05/requalification-v1.0.1/area-e-acceptance.json",
+    "E05_review_ref": ".orchestration/remaining-work/runs/H3-E05/requalification-v1.0.1/review.json",
+    "E05_verification_ref": ".orchestration/remaining-work/runs/H3-E05/requalification-v1.0.1/verification.json",
+    "sourceauth_problem_ref": ".orchestration/remaining-work/runs/H3-G02/problems/H3-G02-SOURCEAUTH-001.json",
+    "sourceauth_branch": "execution/h3-g02-integration-gen2-20261007",
+    "sourceauth_exact_path": "src/vip_fvs/multi_source_retrieval.py",
+    "unrelated_paths_authorized": 0,
+    "branch_specific_check": "PENDING_G02_GEN2_CANDIDATE",
+    "g02_open_problems": [
+      "H3-G02-A07-BASE-001",
+      "H3-G02-F03-BASE-001"
+    ]
+  }
+}

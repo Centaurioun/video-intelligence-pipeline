@@ -1,0 +1,112 @@
+{
+  "schema_version": "h3-g01-gen005-read-only-lane.v1",
+  "run_id": "H3-G01-20261007-GEN-005",
+  "lane_id": "G01-H4-INTEGRATION-ORDER",
+  "status": "READY_WITH_G02_CLOSURE_GATES",
+  "model": "gpt-6-luna",
+  "reasoning": "medium",
+  "read_only": true,
+  "findings": "Use the six-root list for dependency identity, and the executable sequence A07, B05, C05, D02 intermediate, D05, E05, F02 prerequisite closure, F03. D02 is not a seventh terminal root. F02 exact prerequisite blobs precede the eight-path F03 delta. This remains G02 preflight only; A07/F03 target parity and sourceauth candidate check are pending.",
+  "evidence": {
+    "order": [
+      "H3-A07",
+      "H3-B05",
+      "H3-C05",
+      "H3-D05",
+      "H3-E05",
+      "H3-F03"
+    ],
+    "F02": {
+      "sha": "83bfb1732e18d58688a008fae27785c9f6c6e4ee",
+      "tree": "a4bcb06e8b7885da045d525ff25c14529007c7d0",
+      "prerequisite_paths": [
+        "src/gate2/workload.py",
+        "src/gate2/faults.py",
+        "src/gate2/recovery.py",
+        "tests/gate2/unit/test_workload.py",
+        "tests/gate2/unit/test_faults.py",
+        "tests/gate2/integration/test_recovery_apparatus.py"
+      ],
+      "prerequisite_blobs": {
+        "src/gate2/workload.py": "dcba4d5163f36a118a2095b198b4310b17f9899a",
+        "src/gate2/faults.py": "77927bf1e243dce448585b4823db5c5aa672026e",
+        "src/gate2/recovery.py": "a13fedb5776f08371fcf653157fccd27d130279d",
+        "tests/gate2/unit/test_workload.py": "f1c4273976f15035090af5f44dcfc7fd6ae5ee13",
+        "tests/gate2/unit/test_faults.py": "1dbe31b580c084c999e5bd22989bfc04f714fa72",
+        "tests/gate2/integration/test_recovery_apparatus.py": "98f4b5c4aa30db3e3f5ebaeecceaa7abd00bdeba"
+      },
+      "same_blobs_in_F03": true
+    },
+    "F03": {
+      "sha": "c9973e1e59217c0b51d52d58422d8908219e2a77",
+      "tree": "99676eb6187809ce28ae7829b19246e52288caec",
+      "authorized_delta_paths": [
+        "src/gate2/decision.py",
+        "src/gate2/verify.py",
+        "src/gate2/cli.py",
+        "schemas/gate2/disposition.json",
+        "tests/gate2/unit/test_decision.py",
+        "tests/gate2/unit/test_verify.py",
+        "tests/gate2/integration/test_cli.py",
+        "tests/gate2/integration/test_scale_restart_decision.py"
+      ],
+      "authorized_delta_blobs": {
+        "src/gate2/decision.py": "83e2260d5c00f504169d6e377be6a842ad36af5a",
+        "src/gate2/verify.py": "9fa4a0ef05c5495ed2b2a16fbfc1362a3e5e8e35",
+        "src/gate2/cli.py": "4e79a1b7ba662bd0eaa90b3cb602b6b6fdc06593",
+        "schemas/gate2/disposition.json": "b0d8781755d5e6b3ab9cd52852f44a9defcd51f4",
+        "tests/gate2/unit/test_decision.py": "51821a193ccf70691595ce324b55bd849d6ce1fc",
+        "tests/gate2/unit/test_verify.py": "13d1496f341771e4280906dfedd966d8d52b96eb",
+        "tests/gate2/integration/test_cli.py": "18e4141f47e7bc5d9de37a147e3fd05dc68f0045",
+        "tests/gate2/integration/test_scale_restart_decision.py": "81e7490a9b6b4450a196bd8b43bcfb70fa183b6b"
+      },
+      "whole_tree_import": false,
+      "additional_candidate_metadata_paths_excluded": true
+    },
+    "A07": {
+      "A05": "bf7e68e856cc64ddc5ca86be8172331320f77e74",
+      "A06": "e81afeff19362c2e39a6b39d991f5843988910bd",
+      "A07": "a7f57f08d8b3755a81751627a9566088633129f3",
+      "A05_to_A06_exact_paths": [
+        "tests/gate0/unit/evidence_dag_interface_manifest.py",
+        "tests/gate0/unit/test_evidence_boundary.py",
+        "tests/gate0/unit/test_evidence_seal.py"
+      ],
+      "A06_to_A07_exact_paths": [
+        "tests/gate0/unit/test_evidence_projection.py",
+        "tests/gate0/unit/test_evidence_seal.py"
+      ],
+      "whole_tree_import": false
+    },
+    "g02_blockers": [
+      "H3-G02-A07-BASE-001",
+      "H3-G02-F03-BASE-001"
+    ],
+    "sourceauth_candidate_check": "PENDING_G02_GEN2_CANDIDATE",
+    "branch": "execution/h3-g02-integration-gen2-20261007",
+    "six_root_order": [
+      "H3-A07",
+      "H3-B05",
+      "H3-C05",
+      "H3-D05",
+      "H3-E05",
+      "H3-F03"
+    ],
+    "integration_sequence": [
+      "H3-A07",
+      "H3-B05",
+      "H3-C05",
+      "H3-D02-INTERMEDIATE",
+      "H3-D05",
+      "H3-E05",
+      "H3-F02-PREREQUISITE-CLOSURE",
+      "H3-F03"
+    ],
+    "D02_intermediate": {
+      "sha": "05283ba6aee71834c2fdcadfa677549ccbdf8f8c",
+      "tree": "d43cb7383adc0644c3cede7703c7c3479d2a9a7e",
+      "terminal_root": false,
+      "position": "after C05 and before D05"
+    }
+  }
+}

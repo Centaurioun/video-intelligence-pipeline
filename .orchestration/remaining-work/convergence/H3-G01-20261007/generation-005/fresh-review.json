@@ -1,0 +1,22 @@
+{
+  "schema_version": "h3-g01-gen005-review-verification-receipt.v1",
+  "run_id": "H3-G01-20261007-GEN-005",
+  "candidate_sha": "a48b573450411201beea9524548b77f4f1cd2e67",
+  "candidate_tree": "6e4bbadc9aac48ebaf86d0398b695706d11c5334",
+  "authority_sha": "e969d430284422a322778888c64d36ad40aa17ca",
+  "matrix_sha256": "1b6cfa67731b6859d90f83469e13737474d60042ccd8756a2f25785a3db68fb1",
+  "lane_id": "G01-GEN005-FEATURE-REVIEW-002",
+  "model": "gpt-6-luna",
+  "reasoning": "medium",
+  "write_mode": "READ_ONLY_NO_MUTATION",
+  "status": "APPROVE_WITH_LIMITATIONS",
+  "scope": "Candidate content coherent; G02 preflight only, not G02 mutation readiness.",
+  "findings": [
+    "Six root SHA/tree identities match the current authority and are marked VERIFIED.",
+    "Executable order separates six terminal roots from D02 and F02 intermediate closure steps; D02 is between C05 and D05; six F02 prerequisite paths precede eight F03 authorized paths.",
+    "A07 predecessor closure, F03 closure, and exact-branch source authorization remain pending target-candidate checks.",
+    "G03 remains locked on G02 HARD_BUILD dependency."
+  ],
+  "tests_run": false,
+  "mutation_performed": false
+}

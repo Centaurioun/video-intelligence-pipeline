@@ -1,0 +1,57 @@
+{
+  "schema_version": "h3-g02-gen2-preflight-disposition.v1",
+  "run_id": "H3-G02-20261007-GEN2",
+  "base_sha": "1bdf57b423ae84034184b8c4d2c441616c78301f",
+  "authority_sha": "e969d430284422a322778888c64d36ad40aa17ca",
+  "g01_candidate_sha": "a48b573450411201beea9524548b77f4f1cd2e67",
+  "g01_candidate_tree": "6e4bbadc9aac48ebaf86d0398b695706d11c5334",
+  "g01_matrix_sha256": "1b6cfa67731b6859d90f83469e13737474d60042ccd8756a2f25785a3db68fb1",
+  "g01_status": "VERIFIED; APPROVE_WITH_LIMITATIONS; G02 PREFLIGHT ONLY",
+  "owner_decision_ref": ".orchestration/remaining-work/runs/portfolio-controller/owner-decisions-h3-g02-convergence-20261007.json",
+  "owner_decision_sha256": "ca5b4e420ade1692d0a74d8789242b13a36ebfd3b28c70dee0654e7fc5b6eb6b",
+  "read_only_lanes": [
+    {
+      "lane_id": "H3-G02-GEN2-PREFLIGHT-A07-001",
+      "model": "gpt-6-luna",
+      "reasoning": "medium",
+      "status": "PASS_EXACT_A05_A06_A07_PATH_SET_RECONCILED; TARGET_PARITY_AND_REGRESSION_PENDING",
+      "finding": "A05 base candidate adds the evidence-seal implementation and initial tests; exact direct A05->A06 closure changes evidence_dag_interface_manifest.py, test_evidence_boundary.py, and test_evidence_seal.py; A06->A07 changes test_evidence_projection.py and test_evidence_seal.py. Materialize only the union of five final A07 paths in the selective manifest, with fresh-main parity and targeted regressions; do not merge candidate trees."
+    },
+    {
+      "lane_id": "H3-G02-GEN2-PREFLIGHT-BCD-001",
+      "model": "gpt-6-luna",
+      "reasoning": "medium",
+      "status": "PASS_SELECTIVE_PATHS_IDENTIFIED",
+      "finding": "B05 three paths already match main; C05 exact retrieval/CLI product and tests; D02 exact query-modality/CLI extension; D02->D05 direct product delta empty, exclude D05 old CLI blob and broad lineage."
+    },
+    {
+      "lane_id": "H3-G02-GEN2-PREFLIGHT-E05-001",
+      "model": "gpt-6-luna",
+      "reasoning": "medium",
+      "status": "ALREADY_PRESENT_ON_BASE",
+      "finding": "Only changed path test_real_preview_receipt.py blob f4413e7d... already equals current main; recheck source-manifest refs and record no-op."
+    },
+    {
+      "lane_id": "H3-G02-GEN2-PREFLIGHT-F03-001",
+      "model": "gpt-6-luna",
+      "reasoning": "medium",
+      "status": "PARTIAL_PASS_FINAL_STAGED_UNION_CHECK_REQUIRED",
+      "finding": "Six F02 prerequisites and eight F03 paths exact; five F03 control/measurement paths excluded; B05 blobs on current base; final staged-union parity still required."
+    },
+    {
+      "lane_id": "H3-G02-GEN2-PREFLIGHT-SOURCEAUTH-001",
+      "model": "gpt-6-luna",
+      "reasoning": "medium",
+      "status": "ADMIN_AUTHORIZED_CANDIDATE_PROOF_PENDING",
+      "finding": "Owner-authorized exact path and same-root packet are sound; unchanged verifier resolves fixed admin ref, currently stale in the shared local admin worktree; use isolated clone/ref namespace for exact candidate check."
+    }
+  ],
+  "open_problems": [
+    "H3-G02-A07-BASE-001",
+    "H3-G02-F03-BASE-001",
+    "H3-G02-SOURCEAUTH-001-CANDIDATE-CHECK"
+  ],
+  "g02_product_mutation_started": false,
+  "canonical_main_mutated": false,
+  "disposition": "PREFLIGHT_COMPLETE; AUTHORIZE_ONLY_EXACT_CANDIDATE_PATH_MATERIALIZATION_AND_REQUIRED_CLOSURE_CHECKS; NO_WHOLE_TREE_IMPORTS"
+}

@@ -1,0 +1,141 @@
+{
+  "schema_version": "remaining-work-launch-overlay.v1",
+  "version": "g02-launch-overlay-20261007-gen2-v1.0.0",
+  "task_id": "H3-G02",
+  "run_id": "H3-G02-20261007-GEN2",
+  "goal_id": "goal-h3-g02-integration-gen2-20261007",
+  "root_id": "root-h3-g02-integration-gen2-20261007",
+  "branch": "refs/heads/execution/h3-g02-integration-gen2-20261007",
+  "worktree": "/private/tmp/area-g02-integration-gen2-20261007",
+  "base_ref": "refs/remotes/origin/main",
+  "base_sha": "1bdf57b423ae84034184b8c4d2c441616c78301f",
+  "authority_ref": "refs/remotes/origin/controller/remaining-work/authoritative",
+  "authority_sha": "e969d430284422a322778888c64d36ad40aa17ca",
+  "frozen_core_ref": ".orchestration/remaining-work/prompts/H3-G02/core.md",
+  "frozen_core_version": "h3-g02-core-v1.0.1",
+  "frozen_core_sha256": "fbd90ff50a02e3f5cc4d82385502823293164676514c07837cc8d4e58bf62783",
+  "g01_candidate": {
+    "generation": "H3-G01-20261007-GEN-005",
+    "commit": "a48b573450411201beea9524548b77f4f1cd2e67",
+    "tree": "6e4bbadc9aac48ebaf86d0398b695706d11c5334",
+    "matrix_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-005/convergence-matrix.json",
+    "matrix_sha256": "1b6cfa67731b6859d90f83469e13737474d60042ccd8756a2f25785a3db68fb1",
+    "resolution_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-005/resolution-plan.json",
+    "resolution_sha256": "97a11c400bf03ce748cc955310bbcc171ccc4db4abe56c5ed611878fe89d5cfe",
+    "review_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-005/fresh-review.json",
+    "review": "APPROVE_WITH_LIMITATIONS; G02 preflight only",
+    "verification_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-005/exact-verification.json",
+    "verification": "VERIFIED_PASS"
+  },
+  "root_candidate_vector": [
+    {
+      "id": "H3-A07",
+      "sha": "a7f57f08d8b3755a81751627a9566088633129f3",
+      "tree": "b2f32c8908ed57be92494b9603168817269bca61",
+      "status": "VERIFIED"
+    },
+    {
+      "id": "H3-B05",
+      "sha": "7daf80e7acac7ef33ff5958dde753415992e578f",
+      "tree": "bbd4bd4373c1d0ed72da39f8a9cc0c4cf986c941",
+      "status": "VERIFIED"
+    },
+    {
+      "id": "H3-C05",
+      "sha": "8058309f465d87cb2b468e830cdb711a20ad59b4",
+      "tree": "3c44fb9e5d87229bc365543cd0329b5ab070ae3a",
+      "status": "VERIFIED"
+    },
+    {
+      "id": "H3-D05",
+      "sha": "766a04213d95b1aba22dd09146471bbf30801635",
+      "tree": "1e46eb8996a8b38d1ee99e0137efe5bc2903bbab",
+      "status": "VERIFIED"
+    },
+    {
+      "id": "H3-E05",
+      "sha": "e52b91d38a9f9c6651a4203eccbe59b03d908905",
+      "tree": "890816e1cd1913fed7f745bf798957c7873d816f",
+      "status": "VERIFIED"
+    },
+    {
+      "id": "H3-F03",
+      "sha": "c9973e1e59217c0b51d52d58422d8908219e2a77",
+      "tree": "99676eb6187809ce28ae7829b19246e52288caec",
+      "status": "VERIFIED"
+    }
+  ],
+  "intermediate_candidate_vector": [
+    {
+      "id": "H3-A06",
+      "sha": "e81afeff19362c2e39a6b39d991f5843988910bd",
+      "tree": "8653cc1487ff4cccf296018f1bba03388e56f879",
+      "use": "exact three-path predecessor closure before A07"
+    },
+    {
+      "id": "H3-D02",
+      "sha": "05283ba6aee71834c2fdcadfa677549ccbdf8f8c",
+      "tree": "d43cb7383adc0644c3cede7703c7c3479d2a9a7e",
+      "use": "exact C05 descendant CLI extension before D05; not a terminal root"
+    },
+    {
+      "id": "H3-F02",
+      "sha": "83bfb1732e18d58688a008fae27785c9f6c6e4ee",
+      "tree": "a4bcb06e8b7885da045d525ff25c14529007c7d0",
+      "use": "six exact prerequisite paths before F03; not a terminal root"
+    }
+  ],
+  "integration_order": [
+    "H3-A06-EXACT-3-PATH-CLOSURE",
+    "H3-A07-EXACT-2-PATH-DELTA",
+    "H3-B05",
+    "H3-C05",
+    "H3-D02-CLI-EXTENSION",
+    "H3-D05-EXACT-RECONCILIATION-DELTA",
+    "H3-E05-V1.0.1-EXACT-DELTA",
+    "H3-F02-EXACT-6-PATH-CLOSURE",
+    "H3-F03-EXACT-8-PATH-DELTA"
+  ],
+  "owner_authorization_ref": ".orchestration/remaining-work/runs/portfolio-controller/owner-decisions-h3-g02-convergence-20261007.json",
+  "owner_authorization_sha256": "ca5b4e420ade1692d0a74d8789242b13a36ebfd3b28c70dee0654e7fc5b6eb6b",
+  "sourceauth": {
+    "admin_candidate_sha": "8bd7db6c03e0f65e8c6bae9386a673f0022d2431",
+    "admin_candidate_tree": "24be4efaf5f39d5a1b9bcf7c77c601c767892ae3",
+    "exact_new_source_path": "src/vip_fvs/multi_source_retrieval.py",
+    "unmodified_verifier": "scripts/verify-workspace.sh embedded SOURCE-AUTH resolver",
+    "required_target_classification": "AUTHORIZED_CURRENT",
+    "other_new_source_paths_authorized": 0,
+    "candidate_check": "PENDING_EXACT_G02_CANDIDATE_WITH_CURRENT_ADMIN_REF_AND_SAME_ROOT_PACKET"
+  },
+  "open_problems": [
+    "H3-G02-A07-BASE-001",
+    "H3-G02-F03-BASE-001",
+    "H3-G02-SOURCEAUTH-001-CANDIDATE-CHECK"
+  ],
+  "authority_gates": {
+    "A07": "OWNER_AUTHORIZED_EXACT_A05_TO_A06_3_PATH_AND_A06_TO_A07_2_PATH_CLOSURE_PENDING_TARGET_PARITY",
+    "F03": "OWNER_AUTHORIZED_EXACT_F02_6_PATH_AND_F03_8_PATH_CLOSURE_PENDING_TARGET_PARITY_ZERO_VIP_FVS",
+    "E05": "CURRENT_ACCEPTED_V1.0.1_SAME_CANDIDATE_REVIEW_AND_VERIFICATION; RECHECK_BEFORE_INTEGRATION",
+    "SOURCEAUTH": "ADMIN_AUTHORIZATION_CURRENT; CANDIDATE_SPECIFIC_UNMODIFIED_VERIFIER_CHECK_PENDING"
+  },
+  "resource_leases": {
+    "integration_writers": 1,
+    "mode": "SERIAL_TIGHT_COUPLING",
+    "parallel_regression_lanes": "adaptive, read-only or isolated test outputs only"
+  },
+  "allowed_integration_mode": "exact audited path/blob materialization only; never cherry-pick or import whole candidate trees",
+  "canonical_main_mutated": false,
+  "product_mutation_status": "NOT_STARTED; SELECTIVE_PATH_MANIFEST_READY_FOR_FINAL_INPUT_RECHECK",
+  "integration_dispositions": {
+    "H3-A07": "AUTHORIZED_EXACT_PATH_MATERIALIZATION_PENDING_TARGET_PARITY_AND_FRESH_BASE_REGRESSION; A05_TO_A06_AND_A06_TO_A07_DELTA_PATHS_ONLY",
+    "H3-B05": "ALREADY_PRESENT_ON_BASE; CLI/coordinator/product-test blobs exact",
+    "H3-C05": "AUTHORIZED_EXACT_B05_TO_C05_PRODUCT_AND_TEST_DELTA; INCLUDES_SOLE_SOURCEAUTH_PATH",
+    "H3-D02": "AUTHORIZED_EXACT_C05_TO_D02_CLI_EXTENSION_AND_QUERY_MODALITY_DELTA",
+    "H3-D05": "No additional product path delta after D02; retain D02 CLI blob and run C05/D02/D05 regressions; exclude D05 whole tree, stale CLI replacement, and out-of-scope metadata",
+    "H3-E05": "ALREADY_PRESENT_ON_BASE; exact candidate blob matches; no reapply",
+    "H3-F02": "AUTHORIZED_EXACT_SIX_PATH_PREREQUISITE_CLOSURE",
+    "H3-F03": "AUTHORIZED_EXACT_EIGHT_PATH_DELTA_ONLY; EXCLUDE_FIVE_CONTROL_MEASUREMENT_PATHS; ZERO_VIP_FVS"
+  },
+  "selective_delta_manifest_ref": ".orchestration/remaining-work/convergence/H3-G02-20261007/gen2-selective-delta-manifest.json",
+  "selective_delta_manifest_sha256": "dfeb2d5ed2e63e229349f286e9d1502d156428deebbb7766b7386e0485d01152"
+}

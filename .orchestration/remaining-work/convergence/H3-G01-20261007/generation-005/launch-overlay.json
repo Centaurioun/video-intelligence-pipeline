@@ -1,0 +1,163 @@
+{
+  "schema_version": "remaining-work-launch-overlay.v1",
+  "version": "g01-launch-overlay-20261007-v5.0.0",
+  "run_id": "H3-G01-20261007-GEN-005",
+  "task_id": "H3-G01",
+  "goal_id": "AREA_G_AUTONOMOUS_FINAL_CONVERGENCE_G01_G03",
+  "base_ref": "refs/heads/controller/area/G",
+  "base_sha": "5e79b5f808915f189c0a75612643cdaa8c8fbabb",
+  "amendment_base_sha": "0561d127f6c786ad04b7ec457e95a8bc7420743d",
+  "worktree": "/private/tmp/area-controller-g-20261007",
+  "authority": {
+    "ref": "refs/remotes/origin/controller/remaining-work/authoritative",
+    "sha": "e969d430284422a322778888c64d36ad40aa17ca",
+    "atlas_blob_oid": "5f98d024a8807faaad33da99dac2cc216bd803e6",
+    "atlas_sha256": "934ef9f370d5ad5b8470ef7e5e623f97a64e2ac75e6e7b06ea1a0009d4bff71e"
+  },
+  "readiness_derivation_ref": ".orchestration/remaining-work/runs/portfolio-controller/g01-readiness-derivation-20261007-r2.json",
+  "readiness_derivation_sha": "b5be0f6ad2b37a8b0068cb2dfeea1c73457dbe3a",
+  "frozen_core": {
+    "ref": ".orchestration/remaining-work/prompts/H3-G01/core.md",
+    "version": "h3-g01-core-v1.0.0",
+    "sha256": "42c7f2eddc4735a66d9cd61320b822abb9be3f18e709375c20e9875eaaf4fa61"
+  },
+  "root_vector": [
+    {
+      "id": "H3-A07",
+      "state": "VERIFIED",
+      "sha": "a7f57f08d8b3755a81751627a9566088633129f3",
+      "tree": "b2f32c8908ed57be92494b9603168817269bca61",
+      "parent": "e81afeff19362c2e39a6b39d991f5843988910bd",
+      "changed_paths": [
+        "tests/gate0/unit/test_evidence_projection.py",
+        "tests/gate0/unit/test_evidence_seal.py"
+      ],
+      "review_state": "PASS_NO_FINDINGS",
+      "review_ref": ".orchestration/remaining-work/runs/portfolio-controller/area-a07-acceptance-g01-readiness-20261007.json",
+      "verification_state": "PASS; exact candidate tree summarized in acceptance",
+      "verification_ref": ".orchestration/remaining-work/runs/portfolio-controller/area-a07-acceptance-g01-readiness-20261007.json",
+      "additional_receipts": {},
+      "authority_atlas_ref": "e969d430284422a322778888c64d36ad40aa17ca:.orchestration/remaining-work/atlas/atlas.json#H3-A07"
+    },
+    {
+      "id": "H3-B05",
+      "state": "VERIFIED",
+      "sha": "7daf80e7acac7ef33ff5958dde753415992e578f",
+      "tree": "bbd4bd4373c1d0ed72da39f8a9cc0c4cf986c941",
+      "parent": "3db8266985a900b0a8af562631b6c25f58ea8d0c",
+      "changed_paths": [
+        "src/vip_fvs/cli.py",
+        "src/vip_fvs/coordinator.py",
+        "tests/vip_fvs/integration/test_product_index_query.py"
+      ],
+      "review_state": "APPROVE",
+      "review_ref": ".orchestration/remaining-work/runs/H3-B05/canonical-adoption-review-20261007.json",
+      "verification_state": "VERIFIED_PASS",
+      "verification_ref": ".orchestration/remaining-work/runs/H3-B05/canonical-adoption-20261007.json#VERIFIED",
+      "additional_receipts": {},
+      "authority_atlas_ref": "e969d430284422a322778888c64d36ad40aa17ca:.orchestration/remaining-work/atlas/atlas.json#H3-B05"
+    },
+    {
+      "id": "H3-C05",
+      "state": "VERIFIED",
+      "sha": "8058309f465d87cb2b468e830cdb711a20ad59b4",
+      "tree": "3c44fb9e5d87229bc365543cd0329b5ab070ae3a",
+      "parent": "39ea826396834da12067c8878a618fd271f87a84",
+      "changed_paths": [
+        "src/vip_fvs/multi_source_retrieval.py",
+        "tests/vip_fvs/integration/test_multi_source_retrieval.py"
+      ],
+      "review_state": "APPROVE_WITH_NONBLOCKING_SUGGESTION",
+      "review_ref": ".orchestration/remaining-work/runs/H3-C05/reviews/final-feature-review-20261007.json",
+      "verification_state": "VERIFIED_PASS",
+      "verification_ref": ".orchestration/remaining-work/runs/H3-C05/fresh-verification-20261007/verification.json",
+      "additional_receipts": {},
+      "authority_atlas_ref": "e969d430284422a322778888c64d36ad40aa17ca:.orchestration/remaining-work/atlas/atlas.json#H3-C05"
+    },
+    {
+      "id": "H3-D05",
+      "state": "VERIFIED",
+      "sha": "766a04213d95b1aba22dd09146471bbf30801635",
+      "tree": "1e46eb8996a8b38d1ee99e0137efe5bc2903bbab",
+      "parent": "e5880a85e070d52eb63ba0eaf2a74b867c576726",
+      "changed_paths": [
+        ".orchestration/remaining-work/runs/H3-D05/launch-reconciliation-20261007.json",
+        ".orchestration/remaining-work/runs/H3-D05/problems/H3-D05-ORACLE-001.json"
+      ],
+      "review_state": "APPROVE_NO_BLOCKING_FINDINGS; adversarial NO_BLOCKING_FINDINGS",
+      "review_ref": ".orchestration/remaining-work/runs/portfolio-controller/area-d05-acceptance-20261007.json",
+      "verification_state": "VERIFIED; exact tree/provenance reconciliation",
+      "verification_ref": ".orchestration/remaining-work/runs/portfolio-controller/area-d05-acceptance-20261007.json#fresh_reconciliation",
+      "additional_receipts": {},
+      "authority_atlas_ref": "e969d430284422a322778888c64d36ad40aa17ca:.orchestration/remaining-work/atlas/atlas.json#H3-D05"
+    },
+    {
+      "id": "H3-E05",
+      "state": "VERIFIED",
+      "sha": "e52b91d38a9f9c6651a4203eccbe59b03d908905",
+      "tree": "890816e1cd1913fed7f745bf798957c7873d816f",
+      "parent": "c54bffa73d5975fcd641bb7b67b9a3bd742c298c",
+      "changed_paths": [
+        "tests/vip_fvs/unit/test_real_preview_receipt.py"
+      ],
+      "review_state": "APPROVE / NO_BLOCKING_FINDINGS under h3-e05-core-v1.0.1",
+      "review_ref": ".orchestration/remaining-work/runs/H3-E05/requalification-v1.0.1/review.json",
+      "verification_state": "VERIFIED_PASS under h3-e05-core-v1.0.1",
+      "verification_ref": ".orchestration/remaining-work/runs/H3-E05/requalification-v1.0.1/verification.json",
+      "additional_receipts": {
+        "acceptance_ref": ".orchestration/remaining-work/runs/H3-E05/requalification-v1.0.1/area-e-acceptance.json",
+        "handoff_ref": ".orchestration/remaining-work/runs/H3-E05/requalification-v1.0.1/area-e-handoff.json"
+      },
+      "authority_atlas_ref": "e969d430284422a322778888c64d36ad40aa17ca:.orchestration/remaining-work/atlas/atlas.json#H3-E05"
+    },
+    {
+      "id": "H3-F03",
+      "state": "VERIFIED",
+      "sha": "c9973e1e59217c0b51d52d58422d8908219e2a77",
+      "tree": "99676eb6187809ce28ae7829b19246e52288caec",
+      "parent": "c5615f8a1a94f1de9b9d48fe22c39e7db5ebccca",
+      "changed_paths": [
+        ".orchestration/remaining-work/runs/H3-F03/candidate-c5615f8a/final-review/review.json",
+        ".orchestration/remaining-work/runs/H3-F03/candidate-c5615f8a/final-verification/verification.json",
+        ".orchestration/remaining-work/runs/H3-F03/measurement/metrics-001/decision-contract.json",
+        ".orchestration/remaining-work/runs/H3-F03/measurement/metrics-001/evidence-envelope.json",
+        ".orchestration/remaining-work/runs/H3-F03/measurement/metrics-001/prepare_disposition.py",
+        "src/gate2/cli.py",
+        "src/gate2/verify.py",
+        "tests/gate2/integration/test_cli.py",
+        "tests/gate2/unit/test_verify.py"
+      ],
+      "review_state": "APPROVE",
+      "review_ref": ".orchestration/remaining-work/runs/H3-F03/fresh-authority-reconciliation-20261007.json",
+      "verification_state": "VERIFIED_PASS",
+      "verification_ref": ".orchestration/remaining-work/runs/H3-F03/fresh-authority-reconciliation-20261007.json#VERIFIED",
+      "additional_receipts": {},
+      "authority_atlas_ref": "e969d430284422a322778888c64d36ad40aa17ca:.orchestration/remaining-work/atlas/atlas.json#H3-F03"
+    }
+  ],
+  "g02_authority_gates": {
+    "A07_predecessor_closure": "AUTHORIZED; exact A05→A06 then A06→A07 deltas and blob parity required on target branch",
+    "E05_v1_0_1": "ACCEPTED; same candidate SHA/tree with APPROVE and VERIFIED_PASS",
+    "F03_F02_closure": "OWNER_AUTHORIZED; exact six F02 prerequisite blobs plus exact eight F03 product/test/schema paths; no whole-tree imports",
+    "C05_sourceauth": "AUTHORIZED_FOR_EXACT_G02_BRANCH; runtime branch-specific candidate check pending",
+    "remaining_g02_problems": [
+      "H3-G02-A07-BASE-001",
+      "H3-G02-F03-BASE-001"
+    ]
+  },
+  "scope_limits": {
+    "no_canonical_main_mutation": true,
+    "no_product_mutation": true,
+    "no_gate_promotion": true,
+    "no_protected_archive_execution": true,
+    "no_provider_or_cloud": true
+  },
+  "analysis_lanes": [
+    ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-005/lanes/G01-H4-PATH-OVERLAP.json",
+    ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-005/lanes/G01-H4-CONTRACT-DELTA.json",
+    ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-005/lanes/G01-H4-PROBLEM-VERIFY-AUDIT.json",
+    ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-005/lanes/G01-H4-INTEGRATION-ORDER.json",
+    ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-005/lanes/G01-H4-PREDECESSOR-CLOSURE.json",
+    ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-005/lanes/G01-H4-AUTHORITY-REFRESH.json"
+  ]
+}

@@ -1,0 +1,148 @@
+{
+  "schema_version": "h3-g01-source-manifest.v1",
+  "run_id": "H3-G01-20261007-GEN-005",
+  "base_sha": "5e79b5f808915f189c0a75612643cdaa8c8fbabb",
+  "amendment_base_sha": "0561d127f6c786ad04b7ec457e95a8bc7420743d",
+  "authority_sha": "e969d430284422a322778888c64d36ad40aa17ca",
+  "authority_atlas_blob_oid": "5f98d024a8807faaad33da99dac2cc216bd803e6",
+  "authority_atlas_sha256": "934ef9f370d5ad5b8470ef7e5e623f97a64e2ac75e6e7b06ea1a0009d4bff71e",
+  "frozen_core_sha256": "42c7f2eddc4735a66d9cd61320b822abb9be3f18e709375c20e9875eaaf4fa61",
+  "root_vector": {
+    "H3-A07": {
+      "sha": "a7f57f08d8b3755a81751627a9566088633129f3",
+      "tree": "b2f32c8908ed57be92494b9603168817269bca61"
+    },
+    "H3-B05": {
+      "sha": "7daf80e7acac7ef33ff5958dde753415992e578f",
+      "tree": "bbd4bd4373c1d0ed72da39f8a9cc0c4cf986c941"
+    },
+    "H3-C05": {
+      "sha": "8058309f465d87cb2b468e830cdb711a20ad59b4",
+      "tree": "3c44fb9e5d87229bc365543cd0329b5ab070ae3a"
+    },
+    "H3-D05": {
+      "sha": "766a04213d95b1aba22dd09146471bbf30801635",
+      "tree": "1e46eb8996a8b38d1ee99e0137efe5bc2903bbab"
+    },
+    "H3-E05": {
+      "sha": "e52b91d38a9f9c6651a4203eccbe59b03d908905",
+      "tree": "890816e1cd1913fed7f745bf798957c7873d816f"
+    },
+    "H3-F03": {
+      "sha": "c9973e1e59217c0b51d52d58422d8908219e2a77",
+      "tree": "99676eb6187809ce28ae7829b19246e52288caec"
+    }
+  },
+  "evidence_blobs": {
+    ".orchestration/remaining-work/atlas/atlas.json": {
+      "blob_oid": "5f98d024a8807faaad33da99dac2cc216bd803e6",
+      "sha256": "934ef9f370d5ad5b8470ef7e5e623f97a64e2ac75e6e7b06ea1a0009d4bff71e"
+    },
+    ".orchestration/remaining-work/runs/portfolio-controller/g01-readiness-derivation-20261007-r2.json": {
+      "blob_oid": "b5be0f6ad2b37a8b0068cb2dfeea1c73457dbe3a",
+      "sha256": "1c24ccbaa665ac2a126cb94c15568a0a03dc9ba8e3af93f42ba0b42cc6951a0f"
+    },
+    ".orchestration/remaining-work/runs/portfolio-controller/owner-decisions-h3-g02-convergence-20261007.json": {
+      "blob_oid": "39ad33808b32b821c2e4f46b595b2112176cc20d",
+      "sha256": "ca5b4e420ade1692d0a74d8789242b13a36ebfd3b28c70dee0654e7fc5b6eb6b"
+    },
+    ".orchestration/remaining-work/runs/portfolio-controller/owner-authorization-a06-a07-predecessor-reconciliation-20261007.json": {
+      "blob_oid": "eec26fc89666ece75b34568189246edd164a96fd",
+      "sha256": "091926f7539dad820f961efa0a1d25b1c0aaa14acfc1ec60bab00459d243458c"
+    },
+    ".orchestration/remaining-work/runs/portfolio-controller/area-a07-acceptance-g01-readiness-20261007.json": {
+      "blob_oid": "9a88c27edc32227a7b1e8a3ffae52c1aa9c8a811",
+      "sha256": "a4bf4d058cc19267d56a19fec676e9551c101280075081cdd7447f5b80f307de"
+    },
+    ".orchestration/remaining-work/runs/H3-A07/verification.json": {
+      "blob_oid": "cba369da075725809b2d408a1ec707939c8ba417",
+      "sha256": "8044eb756db18161ab02f2ff4035fd9b9760e30b3bffd40bba34db9278dab3ac"
+    },
+    ".orchestration/remaining-work/runs/H3-A07/compatibility-requalification-current-a06.json": {
+      "blob_oid": "c490eb36be57a2997002571c5d73150d31be8c86",
+      "sha256": "09ffaba923a32c29b13270d638e8d31531bf2bdb044c8f1b05e9cf62fa0f9000"
+    },
+    ".orchestration/remaining-work/runs/H3-B05/canonical-adoption-review-20261007.json": {
+      "blob_oid": "99875b3f7fe01835e0551c3c00f2c6005d4c32ed",
+      "sha256": "e4971b1074be57d606b2b6ddb0f5278d72ced87284edcf8404173be5b2aff802"
+    },
+    ".orchestration/remaining-work/runs/H3-B05/canonical-adoption-20261007.json": {
+      "blob_oid": "8258bd991b8aac04325243e51c73d9098f25b87c",
+      "sha256": "1b8b64e601150a9d79a3dcd485f873a4c09314d7461b48016f326b77e51b8527"
+    },
+    ".orchestration/remaining-work/runs/H3-C05/reviews/final-feature-review-20261007.json": {
+      "blob_oid": "4c2b50d38612bfe9675223661da95375d905a7a0",
+      "sha256": "24d6baadeb212eec152fb4a2ead5c65663ccbfc958675806ae53d184b6cb312a"
+    },
+    ".orchestration/remaining-work/runs/H3-C05/fresh-verification-20261007/verification.json": {
+      "blob_oid": "30bee56a8455690aad7ddef21244a920e98757ef",
+      "sha256": "606e24b1a97febdb2751d864bcf55b872bd0a3f84344938759c5520bf16730b6"
+    },
+    ".orchestration/remaining-work/runs/portfolio-controller/area-d05-acceptance-20261007.json": {
+      "blob_oid": "6f55af8738b8ed0079192ff4824832c96c23ee56",
+      "sha256": "ea05fcd32fb772c85c4e6fc3648f4aec8f0b4711d81b31003dff0ce56d5db634"
+    },
+    ".orchestration/remaining-work/runs/H3-E05/requalification-v1.0.1/area-e-acceptance.json": {
+      "blob_oid": "e670fe688db2d00ba7a9edfa5a31f5be11f9a3fd",
+      "sha256": "4f95d876b1f5eccca3b9d74a422e1b8173a3a85d77c30763ab4c9ea47a4a1dc7"
+    },
+    ".orchestration/remaining-work/runs/H3-E05/requalification-v1.0.1/area-e-handoff.json": {
+      "blob_oid": "ad3a35d86e690775d18e7e07ad0f58eb10a290ee",
+      "sha256": "a2d9cbf967083c75d03e5c62b2f9aafd8bf8fc5c8ab377604d9d3e510fa93915"
+    },
+    ".orchestration/remaining-work/runs/H3-E05/requalification-v1.0.1/review.json": {
+      "blob_oid": "168f9cc7a1b19a1d87b0c147e6cb88632cee8cb4",
+      "sha256": "a619e3f44541bcc9d05723ee515bccf2c8fa2cc31453c0052b288551a478db6e"
+    },
+    ".orchestration/remaining-work/runs/H3-E05/requalification-v1.0.1/verification.json": {
+      "blob_oid": "ac31599c137fd5b53180a56d4fa578369c08eea1",
+      "sha256": "4df0ffc5d6a302a6457e8badb426bbe23b79d253e77c80b65ca4d92ceacc11ea"
+    },
+    ".orchestration/remaining-work/runs/H3-F03/fresh-authority-reconciliation-20261007.json": {
+      "blob_oid": "3c54f0ebb111ae29084b0c2e6892f4de4710f00e",
+      "sha256": "f683580cdeac3cf87bb85002936fbbdd492308b89e46a2f58cdda40fbe6acd38"
+    },
+    ".orchestration/remaining-work/runs/H3-G02/problems/H3-G02-A07-BASE-001.json": {
+      "blob_oid": "a2fc58c158b1d19f9c401b11980abb419aa2ee87",
+      "sha256": "44935cca5de119d60b15a58f9a6e40601773ab0c9a5d0e1ee17c61c422415fb0"
+    },
+    ".orchestration/remaining-work/runs/H3-G02/problems/H3-G02-F03-BASE-001.json": {
+      "blob_oid": "2c69f18cea074e8ce4f5fced45d1e8bf445e706c",
+      "sha256": "0f7c0c523fa7475bea311d638d861b7abfe70f4fb2d24a7c5ffbdd3fe1c30d22"
+    },
+    ".orchestration/remaining-work/runs/H3-G02/problems/H3-G02-E05-SCOPE-001.json": {
+      "blob_oid": "d0776f9f08a7506210f366cd35d0dba698420ff6",
+      "sha256": "d43a5daf304a85358085a3262ea446a281d2ca47d04e9ab95194c6934e38145f"
+    },
+    ".orchestration/remaining-work/runs/H3-G02/problems/H3-G02-SOURCEAUTH-001.json": {
+      "blob_oid": "7d49f675a14220c1a70a9075fb9290df9816daaa",
+      "sha256": "a336b15f246560fbf71797c3021f55b80f161528c573e5c47a9349f8610cdc3c"
+    }
+  },
+  "source_refs": {
+    "readiness_derivation": ".orchestration/remaining-work/runs/portfolio-controller/g01-readiness-derivation-20261007-r2.json",
+    "owner_decisions": ".orchestration/remaining-work/runs/portfolio-controller/owner-decisions-h3-g02-convergence-20261007.json",
+    "E05_acceptance": ".orchestration/remaining-work/runs/H3-E05/requalification-v1.0.1/area-e-acceptance.json",
+    "E05_review": ".orchestration/remaining-work/runs/H3-E05/requalification-v1.0.1/review.json",
+    "E05_verification": ".orchestration/remaining-work/runs/H3-E05/requalification-v1.0.1/verification.json",
+    "C05_sourceauth_problem": ".orchestration/remaining-work/runs/H3-G02/problems/H3-G02-SOURCEAUTH-001.json",
+    "A07_problem": ".orchestration/remaining-work/runs/H3-G02/problems/H3-G02-A07-BASE-001.json",
+    "F03_problem": ".orchestration/remaining-work/runs/H3-G02/problems/H3-G02-F03-BASE-001.json"
+  },
+  "lane_refs": [
+    ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-005/lanes/G01-H4-PATH-OVERLAP.json",
+    ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-005/lanes/G01-H4-CONTRACT-DELTA.json",
+    ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-005/lanes/G01-H4-PROBLEM-VERIFY-AUDIT.json",
+    ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-005/lanes/G01-H4-INTEGRATION-ORDER.json",
+    ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-005/lanes/G01-H4-PREDECESSOR-CLOSURE.json",
+    ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-005/lanes/G01-H4-AUTHORITY-REFRESH.json"
+  ],
+  "checks": {
+    "root_sha_tree_verified": true,
+    "all_15_changed_path_intersections_empty": true,
+    "A05_A06_A07_path_deltas_recomputed": true,
+    "F02_six_prerequisite_blobs_equal_F03": true,
+    "B05_C05_D02_D05_ancestry_verified": true,
+    "D02_intermediate_and_F02_before_F03_explicit_in_order": true
+  }
+}
