@@ -39,7 +39,9 @@
     "product_sha": "e52b91d38a9f9c6651a4203eccbe59b03d908905",
     "product_tree": "890816e1cd1913fed7f745bf798957c7873d816f",
     "parent_sha": "c54bffa73d5975fcd641bb7b67b9a3bd742c298c",
-    "changed_paths": ["tests/vip_fvs/unit/test_real_preview_receipt.py"],
+    "changed_paths": [
+      "tests/vip_fvs/unit/test_real_preview_receipt.py"
+    ],
     "path_delta": "PASS; exact packet-authorized path",
     "fixture_corrections": {
       "count": 2,
@@ -75,8 +77,9 @@
   },
   "contract_deltas": [],
   "open_problems": [],
-  "push_status": "RECEIPT_PENDING_COMMIT_AND_NON_FORCE_PUSH",
+  "push_status": "NON_FORCE_PUSHED; verification branch published at origin after fresh fetch and confirmed absent remote ref",
   "durable_handoff": {
-    "receipt_path": ".orchestration/worker-receipts/E/H3-E05-V101-EXACT-VERIFICATION-20261007-G01/g01.json"
+    "receipt_path": ".orchestration/worker-receipts/E/H3-E05-V101-EXACT-VERIFICATION-20261007-G01/g01.json",
+    "verification_branch": "verification/h3-e05-v101-candidate-20261007-g01"
   }
 }
