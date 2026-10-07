@@ -1,0 +1,112 @@
+{
+  "schema_version": "h3-g02-f03-base-disposition.v1",
+  "task": "H3-G02-F03-BASE-001",
+  "status": "BLOCKED_OWNER_SCOPE_AUTHORITY_REQUIRED",
+  "disposition": "EXACT_DELTA_IDENTIFIED_SUCCESSOR_NOT_AUTHORIZED_ON_CURRENT_BASE",
+  "authority": {
+    "g02_core": "h3-g02-core-v1.0.1",
+    "g01_matrix_sha256": "b74afa0d82aee1ebb94d16dc3b6d4b4ed13d0bfe2abb9c521cf370f9fd7459f7",
+    "g01_resolution_plan": ".orchestration/remaining-work/convergence/H3-G02-20261007/input/H3-G01-20261007/resolution-plan.json",
+    "g01_resolution_plan_status": "BUILD_GREEN_WITH_PREFLIGHT_GATES",
+    "f03_row_action": "Before F03, audit its exact parent-to-candidate diff, then apply only that delta and confirm the integrated B05 CLI/coordinator blobs remain unchanged.",
+    "f03_pair_edge": "VERIFY_BLOCKED; only audited exact c5615f8a..c9973e1e delta; do not merge/materialize full F03 tree"
+  },
+  "base": {
+    "g02_launch_base_sha": "1bdf57b423ae84034184b8c4d2c441616c78301f",
+    "g02_launch_base_tree": "bbd4bd4373c1d0ed72da39f8a9cc0c4cf986c941",
+    "g02_partial_head_sha": "c4e6dd7868dd6a1720e7540bd51e18d8bc9d7452",
+    "g02_partial_tree": "629bbf9d6f1f086971a45c1c04202a866dc5cb50",
+    "g02_preflight_commit": "b0a951a7df16894fd5e45dbd98299f40beb493bd",
+    "f02_hard_dependency_sha": "83bfb1732e18d58688a008fae27785c9f6c6e4ee",
+    "f02_hard_dependency_tree": "a4bcb06e8b7885da045d525ff25c14529007c7d0",
+    "f02_candidate_is_ancestor_of_g02_base": false,
+    "f02_candidate_is_ancestor_of_g02_partial_head": false
+  },
+  "f03_candidate": {
+    "accepted_sha": "c9973e1e59217c0b51d52d58422d8908219e2a77",
+    "accepted_tree": "99676eb6187809ce28ae7829b19246e52288caec",
+    "review": "APPROVE",
+    "verification": "VERIFIED_PASS",
+    "exact_delta_parent_sha": "c5615f8a1a94f1de9b9d48fe22c39e7db5ebccca",
+    "exact_delta_parent_tree": "4e4dfe32312d284bcd292dc802f4b72a59dbf405",
+    "exact_delta_parent_is_ancestor_of_g02_base": false,
+    "accepted_candidate_is_ancestor_of_g02_base": false,
+    "accepted_receipt_head": "bb2e05840ad7c2d89a3c61f7b2ea8730bbed6283"
+  },
+  "exact_permitted_candidate_delta": {
+    "range": "c5615f8a1a94f1de9b9d48fe22c39e7db5ebccca..c9973e1e59217c0b51d52d58422d8908219e2a77",
+    "patch_sha256": "4b0d1a0d99dbed5feb51537ea47b38ae1ca0992a6592e3e075557fd588f732d4",
+    "paths": [
+      ".orchestration/remaining-work/runs/H3-F03/candidate-c5615f8a/final-review/review.json",
+      ".orchestration/remaining-work/runs/H3-F03/candidate-c5615f8a/final-verification/verification.json",
+      ".orchestration/remaining-work/runs/H3-F03/measurement/metrics-001/decision-contract.json",
+      ".orchestration/remaining-work/runs/H3-F03/measurement/metrics-001/evidence-envelope.json",
+      ".orchestration/remaining-work/runs/H3-F03/measurement/metrics-001/prepare_disposition.py",
+      "src/gate2/cli.py",
+      "src/gate2/verify.py",
+      "tests/gate2/integration/test_cli.py",
+      "tests/gate2/unit/test_verify.py"
+    ],
+    "modified_paths_absent_at_g02_base": [
+      ".orchestration/remaining-work/runs/H3-F03/measurement/metrics-001/decision-contract.json",
+      ".orchestration/remaining-work/runs/H3-F03/measurement/metrics-001/evidence-envelope.json",
+      ".orchestration/remaining-work/runs/H3-F03/measurement/metrics-001/prepare_disposition.py",
+      "src/gate2/cli.py",
+      "src/gate2/verify.py",
+      "tests/gate2/integration/test_cli.py",
+      "tests/gate2/unit/test_verify.py"
+    ],
+    "read_only_apply_check": {
+      "command": "git -C /private/tmp/h3-g02-f03-disposition-base-20261007 apply --check /private/tmp/h3-f03-c5615-c9973e1e.patch",
+      "result": "FAIL_EXPECTED",
+      "exit_code": 1,
+      "reason": "All seven modified paths are absent at the exact G02 base; the two added review/verification records are independently in the F03 run domain. No files were applied or modified."
+    },
+    "whole_tree_guard": {
+      "g02_base_vip_cli_blob": "6e5bcb6295416c1e8975a7f275807e16480f39d8",
+      "g02_base_vip_coordinator_blob": "18ce7f476a6d3e2ce8565645f57724b291a19ac5",
+      "f03_candidate_vip_cli_blob": "821bcd239baa60d5feae77bf55db2aa8489a07c3",
+      "f03_candidate_vip_coordinator_blob": "a4ed02c92cb03aa4e56ab600e34f4f1cb4fc416e",
+      "full_tree_import_would_regress_b05": true
+    }
+  },
+  "f03_negative_claims_to_preserve": {
+    "disposition": "BR-7",
+    "mechanism_eligible": false,
+    "mechanism_adopted": false,
+    "production_eligible": false,
+    "gate_promotion": false,
+    "peak_memory": "NOT_OBSERVED",
+    "materialization_latency": "NOT_OBSERVED",
+    "scope": "synthetic/generated"
+  },
+  "decision": {
+    "existing_g01_delta_is_the_only_currently_permitted_f03_change": true,
+    "bounded_f03_successor_on_g02_base_allowed_now": false,
+    "reason": "G01 licenses only the exact c5615f8a..c9973e1e parent-to-candidate delta. That patch is not applicable to G02 BASE because its modified paths do not exist there. H3-F03 also has a HARD_BUILD_DEPENDENCY on exact F02 candidate 83bfb..., which is not in the G02 base ancestry. Building or materializing predecessor files on this base, or changing the F03 dependency/base binding, exceeds current G01/F03 authority.",
+    "canonical_main_mutated": false,
+    "product_paths_modified": false
+  },
+  "owner_boundary_request": {
+    "owner": "H3-F03 / H3-F02 dependency authority",
+    "problem_id": "H3-G02-F03-BASE-001",
+    "request": [
+      "Choose and authorize one dependency model: (a) provide a G02 integration base containing the exact F02 candidate SHA/tree, or (b) authorize a new bounded F03 successor based on G02 partial head c4e6dd7868dd6a1720e7540bd51e18d8bc9d7452 while retaining the accepted F02 candidate as immutable input evidence.",
+      "If option (b) is authorized, explicitly permit materializing the seven listed F03 in-domain paths absent from G02 base and define the exact source/base and allowed delta; do not import the complete F03 tree.",
+      "Bind the successor's exact SHA/tree to a new G01 matrix row or approved matrix amendment and require fresh F03 review/verification.",
+      "Require the successor disposition to retain BR-7, all false mechanism/production/promotion flags, and NOT_OBSERVED peak_memory/materialization_latency; preserve B05 blobs 6e5bcb6295416c1e8975a7f275807e16480f39d8 and 18ce7f476a6d3e2ce8565645f57724b291a19ac5."
+    ],
+    "no_reply_or_approval_assumed": true
+  },
+  "evidence_refs": [
+    "origin/main@1bdf57b423ae84034184b8c4d2c441616c78301f",
+    "origin/controller/remaining-work/authoritative@65742f7fe4e58f779f11eda39e8905d55dcc7e5a",
+    ".orchestration/remaining-work/convergence/H3-G02-20261007/preflight-disposition.json@b0a951a7df16894fd5e45dbd98299f40beb493bd",
+    ".orchestration/remaining-work/convergence/H3-G02-20261007/lanes/G02-H4-ROOT-DELTA-PREFLIGHT.json@b0a951a7df16894fd5e45dbd98299f40beb493bd",
+    ".orchestration/remaining-work/convergence/H3-G02-20261007/input/H3-G01-20261007/resolution-plan.json@b0a951a7df16894fd5e45dbd98299f40beb493bd",
+    ".orchestration/remaining-work/prompts/H3-G02/core.md@1bdf57b423ae84034184b8c4d2c441616c78301f",
+    ".orchestration/remaining-work/prompts/H3-F03/core.md@1bdf57b423ae84034184b8c4d2c441616c78301f",
+    "H3-F03:c9973e1e59217c0b51d52d58422d8908219e2a77/.orchestration/remaining-work/runs/H3-F03/measurement/metrics-001/disposition.json",
+    "G01_MATRIX_SHA256=b74afa0d82aee1ebb94d16dc3b6d4b4ed13d0bfe2abb9c521cf370f9fd7459f7"
+  ]
+}

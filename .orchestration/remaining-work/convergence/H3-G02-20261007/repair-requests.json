@@ -24,7 +24,7 @@
     {
       "owner": "H3-F03 / H3-F02 dependency authority",
       "problem_id": "H3-G02-F03-BASE-001",
-      "requested_repair": "Bind the exact prerequisite base generation and allowed paths, or issue a successor F03 candidate on the integrated base preserving B05/C05 contract blobs."
+      "requested_repair": "See H3-G02-F03-BASE-001-disposition.json. Decide whether to supply a base containing exact F02 83bfb1732e18d58688a008fae27785c9f6c6e4ee/tree a4bcb06e8b7885da045d525ff25c14529007c7d0, or explicitly authorize a new F03 successor based on G02 partial head c4e6dd7868dd6a1720e7540bd51e18d8bc9d7452, including materialization authority for the seven absent in-domain files, new candidate SHA/tree, and G01 matrix rebinding. Preserve BR-7 and all required negative claims; no full-tree import."
     },
     {
       "owner": "Portfolio source-authorization authority / H3-C05",
