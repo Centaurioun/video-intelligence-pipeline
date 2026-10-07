@@ -1,0 +1,115 @@
+{
+  "atlas_blob_oid": "48d0dd4c51fd9a5dd168c5dc400107c0f77a4394",
+  "atlas_sha256": "3f6024e67d53a2c0a36bbfa11383b40e2b7020e59527e3af69ea8f575bf5fb81",
+  "authority_confirmed_root_states": {
+    "H3-A07": {
+      "problem_ids": [],
+      "state": "VERIFIED"
+    },
+    "H3-B05": {
+      "problem_ids": [],
+      "state": "VERIFIED"
+    },
+    "H3-C05": {
+      "problem_ids": [],
+      "state": "VERIFIED"
+    },
+    "H3-D05": {
+      "problem_ids": [],
+      "state": "VERIFIED"
+    },
+    "H3-E05": {
+      "problem_ids": [],
+      "state": "VERIFIED"
+    },
+    "H3-F03": {
+      "problem_ids": [],
+      "state": "VERIFIED"
+    }
+  },
+  "authority_ref": "refs/remotes/origin/controller/remaining-work/authoritative",
+  "authority_sha": "e74423adbca227291f25ae1f912c22952e6d14ed",
+  "base_sha": "bf38646e4fa434eda1aaf4990903eaeb06904deb",
+  "canonical_main_mutated": false,
+  "carried_forward_analyses": [
+    {
+      "generation": "GEN-003",
+      "lane": "G01-H4-PATH-OVERLAP",
+      "ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-003/lanes/path_overlap.json"
+    },
+    {
+      "generation": "GEN-003",
+      "lane": "G01-H4-CONTRACT-DELTA",
+      "ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-003/lanes/contract_delta.json"
+    },
+    {
+      "generation": "GEN-003",
+      "lane": "G01-H4-CANDIDATE-PROVENANCE",
+      "ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-003/lanes/candidate_provenance.json"
+    },
+    {
+      "generation": "GEN-003",
+      "lane": "G01-H4-PROBLEM-AUDIT",
+      "ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-003/lanes/problem_audit.json"
+    },
+    {
+      "generation": "GEN-003",
+      "lane": "G01-H4-VERIFY-DEBT",
+      "ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-003/lanes/verification_debt.json"
+    },
+    {
+      "generation": "GEN-003",
+      "lane": "G01-H4-INTEGRATION-ORDER",
+      "ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-003/lanes/integration_order.json"
+    },
+    {
+      "generation": "GEN-003",
+      "lane": "G01-H4-ADVERSARIAL-CRITIC",
+      "ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-003/lanes/adversarial_critic.json"
+    }
+  ],
+  "carry_forward_basis": "The c96146->e74423 authority diff is limited to A07 receipt materialization and its acceptance references. It does not change the six candidate identities/trees/parents, Atlas contract fingerprints, path deltas, other Problem records, or E05 controller-branch REVISE evidence. A07 receipt gap is closed; A07 Problem nested accepted_a06 SHA remains stale historical metadata but current compatibility receipt and accepted successor bind e81...",
+  "changed_authority_paths": [
+    ".orchestration/remaining-work/runs/H3-A07/compatibility-requalification-current-a06.json",
+    ".orchestration/remaining-work/runs/H3-A07/verification.json",
+    ".orchestration/remaining-work/runs/portfolio-controller/area-a07-acceptance-g01-readiness-20261007.json"
+  ],
+  "newly_available_a07_receipts": {
+    "acceptance_ref": ".orchestration/remaining-work/runs/portfolio-controller/area-a07-acceptance-g01-readiness-20261007.json",
+    "acceptance_sha256": "a4bf4d058cc19267d56a19fec676e9551c101280075081cdd7447f5b80f307de",
+    "compatibility_requalification": ".orchestration/remaining-work/runs/H3-A07/compatibility-requalification-current-a06.json",
+    "compatibility_sha256": "09ffaba923a32c29b13270d638e8d31531bf2bdb044c8f1b05e9cf62fa0f9000",
+    "verification": ".orchestration/remaining-work/runs/H3-A07/verification.json",
+    "verification_sha256": "8044eb756db18161ab02f2ff4035fd9b9760e30b3bffd40bba34db9278dab3ac"
+  },
+  "run_id": "H3-G01-20261007-GEN-004",
+  "schema_version": "h3-g01-authority-rebind.v1",
+  "status": "AUTHORITY_REBOUND_ROOT_VECTOR_UNCHANGED",
+  "supersedes": "H3-G01-20261007-GEN-003",
+  "unchanged_root_vector": {
+    "H3-A07": [
+      "a7f57f08d8b3755a81751627a9566088633129f3",
+      "b2f32c8908ed57be92494b9603168817269bca61"
+    ],
+    "H3-B05": [
+      "7daf80e7acac7ef33ff5958dde753415992e578f",
+      "bbd4bd4373c1d0ed72da39f8a9cc0c4cf986c941"
+    ],
+    "H3-C05": [
+      "8058309f465d87cb2b468e830cdb711a20ad59b4",
+      "3c44fb9e5d87229bc365543cd0329b5ab070ae3a"
+    ],
+    "H3-D05": [
+      "766a04213d95b1aba22dd09146471bbf30801635",
+      "1e46eb8996a8b38d1ee99e0137efe5bc2903bbab"
+    ],
+    "H3-E05": [
+      "e52b91d38a9f9c6651a4203eccbe59b03d908905",
+      "890816e1cd1913fed7f745bf798957c7873d816f"
+    ],
+    "H3-F03": [
+      "c9973e1e59217c0b51d52d58422d8908219e2a77",
+      "99676eb6187809ce28ae7829b19246e52288caec"
+    ]
+  }
+}

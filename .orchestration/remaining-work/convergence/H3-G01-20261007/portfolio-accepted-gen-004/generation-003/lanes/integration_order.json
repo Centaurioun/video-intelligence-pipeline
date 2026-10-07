@@ -1,0 +1,40 @@
+{
+  "authority_ref": "refs/remotes/origin/controller/remaining-work/authoritative",
+  "authority_sha": "c96146b878693174ffdfa22dc95b006f53d43fc9",
+  "base_sha": "bf38646e4fa434eda1aaf4990903eaeb06904deb",
+  "canonical_main_mutated": false,
+  "current_branch_evidence": [
+    ".orchestration/remaining-work/convergence/H3-G02-20261007/authority-blocker-reconciliation-003.json",
+    ".orchestration/remaining-work/convergence/H3-G02-20261007/repair-requests.json",
+    ".orchestration/remaining-work/convergence/H3-G02-20261007/lanes/G02-H4-ROOT-DELTA-PREFLIGHT.json"
+  ],
+  "g02_gates": [
+    "G01 must be checkpointed/accepted against current authority before G02 launch.",
+    "Fresh exact G02 base sync and preflight required; old partial candidate c4e6dd... and old matrix cannot be treated as current proof.",
+    "Resolve G02-A07-BASE-001, G02-E05-SCOPE-001, G02-F03-BASE-001, G02-SOURCEAUTH-001 before full six-root integration.",
+    "Do not modify source authorization policy in G02; reconcile exact allowed path and ledger through authorized process.",
+    "G03 remains locked until G02 succeeds and all HARD_VERIFY reviews are accepted."
+  ],
+  "model": "gpt-6-luna",
+  "order_constraints": [
+    "H3-A07 can be independent only after exact A06 base / source-auth reconciliation; current A07 exact parent is e81...",
+    "H3-B05 before H3-C05; C05 consumes exact coordinator 18ce7f... and CLI 6e5bcb...",
+    "H3-C05 before H3-D02 operational CLI commit 307688fe..., then H3-D05; apply only audited descendant delta and re-run focused CLI family.",
+    "Do not integrate H3-E05 current SHA while current branch review says REVISE; require compliant candidate or authorized scope amendment and fresh exact review.",
+    "Apply H3-F03 exact parent c5615f8a... to candidate delta only after base/source authorization reconciliation; preserve B05 CLI/coordinator blobs.",
+    "Reconcile D05 receipt-base/parent relation before any materialization; never apply whole candidate trees."
+  ],
+  "proposed_order": [
+    "H3-A07",
+    "H3-B05",
+    "H3-C05",
+    "H3-D05",
+    "H3-E05",
+    "H3-F03"
+  ],
+  "reasoning": "medium",
+  "run_id": "H3-G01-20261007-GEN-003",
+  "schema_version": "h3-g01-integration-order-lane.v2",
+  "status": "G02_BLOCKED_PENDING_G01_AND_PREFLIGHT_GATES",
+  "write_mode": "READ_ONLY_NO_MUTATION"
+}

@@ -1,0 +1,20 @@
+{
+  "schema_version": "remaining-work-problem.v1",
+  "problem_id": "H3-G02-SOURCEAUTH-001",
+  "task_id": "H3-G02",
+  "status": "ROUTED_TO_AREA_OWNER",
+  "severity": "SOURCE_AUTHORIZATION_UNRESOLVED",
+  "classification": "G02_CURRENT_AUTHORITY_PREFLIGHT_GATE",
+  "summary": "Current source authorization audit flags src/vip_fvs/multi_source_retrieval.py after accepted C05; G02 Frozen Core forbids changing authorization rules.",
+  "evidence": {
+    "area_g_controller_head": "38290b39320fc28fc0706de427301414c380c2d1",
+    "source_record": ".orchestration/remaining-work/convergence/H3-G01-20261007/portfolio-accepted-gen-004/g02/authority-blocker-reconciliation-005.json",
+    "source_authority": "e74423adbca227291f25ae1f912c22952e6d14ed"
+  },
+  "affected_descendants": [
+    "H3-G02",
+    "H3-G03"
+  ],
+  "bounded_next_action": "Area-C to confirm the exact path is authorized or provide a bounded witness under existing authority; do not change authorization rules.",
+  "owner_action_required": false
+}

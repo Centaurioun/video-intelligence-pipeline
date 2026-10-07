@@ -1,0 +1,104 @@
+{
+  "schema_version": "portfolio-copied-area-g-evidence.v1",
+  "area_g_controller_head": "38290b39320fc28fc0706de427301414c380c2d1",
+  "artifacts": [
+    {
+      "source_ref": "refs/heads/controller/area/G@38290b39320fc28fc0706de427301414c380c2d1:.orchestration/remaining-work/convergence/H3-G01-20261007/convergence-matrix.json",
+      "portfolio_path": ".orchestration/remaining-work/convergence/H3-G01-20261007/portfolio-accepted-gen-004/convergence-matrix.json",
+      "source_blob_oid": "b5811c5cb7c70297a52fb03d8cead57183237bea",
+      "sha256": "113c8e60d18ff71d3883c58ecd7e9ba7358802e59322cef468445c02015d191b",
+      "byte_identical": true
+    },
+    {
+      "source_ref": "refs/heads/controller/area/G@38290b39320fc28fc0706de427301414c380c2d1:.orchestration/remaining-work/convergence/H3-G01-20261007/resolution-plan.json",
+      "portfolio_path": ".orchestration/remaining-work/convergence/H3-G01-20261007/portfolio-accepted-gen-004/resolution-plan.json",
+      "source_blob_oid": "c7e52c53d7a68b648b4e0b1a7f6c554114665a73",
+      "sha256": "9fe498bf24c78de2b43d470f90b3bbba07197a90c158a0541121bb98d64acab9",
+      "byte_identical": true
+    },
+    {
+      "source_ref": "refs/heads/controller/area/G@38290b39320fc28fc0706de427301414c380c2d1:.orchestration/remaining-work/convergence/H3-G01-20261007/terminal-receipt.json",
+      "portfolio_path": ".orchestration/remaining-work/convergence/H3-G01-20261007/portfolio-accepted-gen-004/terminal-receipt.json",
+      "source_blob_oid": "807f436c1db00bea1ddef9e38c3d9a23ac663130",
+      "sha256": "b0d13400c30968fd7c6a7db54161528a8456887763913f601fb5421af5e0d48b",
+      "byte_identical": true
+    },
+    {
+      "source_ref": "refs/heads/controller/area/G@38290b39320fc28fc0706de427301414c380c2d1:.orchestration/remaining-work/convergence/H3-G01-20261007/authority-reconciliation-005.json",
+      "portfolio_path": ".orchestration/remaining-work/convergence/H3-G01-20261007/portfolio-accepted-gen-004/authority-reconciliation-005.json",
+      "source_blob_oid": "a6423f324e6af80022bf0c09e638b28ddaed6158",
+      "sha256": "0a9af2b38f068570947e56c979654c2cc5248fb428e70c64ce924388d69657cb",
+      "byte_identical": true
+    },
+    {
+      "source_ref": "refs/heads/controller/area/G@38290b39320fc28fc0706de427301414c380c2d1:.orchestration/remaining-work/convergence/H3-G01-20261007/generation-004/launch-overlay.json",
+      "portfolio_path": ".orchestration/remaining-work/convergence/H3-G01-20261007/portfolio-accepted-gen-004/generation-004/launch-overlay.json",
+      "source_blob_oid": "25077f0736d15ddbdaea5b39ece17fd08f3bbbd3",
+      "sha256": "52640e0129edcb77fd3c2ce0fa1296c0dfea2b915941a8d12f95cca40f95780e",
+      "byte_identical": true
+    },
+    {
+      "source_ref": "refs/heads/controller/area/G@38290b39320fc28fc0706de427301414c380c2d1:.orchestration/remaining-work/convergence/H3-G01-20261007/generation-004/authority-rebind.json",
+      "portfolio_path": ".orchestration/remaining-work/convergence/H3-G01-20261007/portfolio-accepted-gen-004/generation-004/authority-rebind.json",
+      "source_blob_oid": "c202c2a40a3b8ea3ba2d46eed8f0244a1d29f547",
+      "sha256": "1fb983d823d19156e1af1957bf0e4ba786ea970fa297d7d32dad25b2283a4dc9",
+      "byte_identical": true
+    },
+    {
+      "source_ref": "refs/heads/controller/area/G@38290b39320fc28fc0706de427301414c380c2d1:.orchestration/remaining-work/convergence/H3-G02-20261007/authority-blocker-reconciliation-005.json",
+      "portfolio_path": ".orchestration/remaining-work/convergence/H3-G01-20261007/portfolio-accepted-gen-004/g02/authority-blocker-reconciliation-005.json",
+      "source_blob_oid": "0f4931d9fd2a956eb627041c70c9e4c525354318",
+      "sha256": "d620e90132dfcb70a32c665df993cc064f348bd15d386c20984d803899de5854",
+      "byte_identical": true
+    },
+    {
+      "source_ref": "refs/heads/controller/area/G@38290b39320fc28fc0706de427301414c380c2d1:.orchestration/remaining-work/convergence/H3-G01-20261007/generation-003/lanes/path_overlap.json",
+      "portfolio_path": ".orchestration/remaining-work/convergence/H3-G01-20261007/portfolio-accepted-gen-004/generation-003/lanes/path_overlap.json",
+      "source_blob_oid": "e0dcc2cb0f35012c3a76a64c72e378ad1b7f9f04",
+      "sha256": "df9487de81bee27de987ccb1d1a164aa28d6eca0d572c83ed2d8a23bd30db44e",
+      "byte_identical": true
+    },
+    {
+      "source_ref": "refs/heads/controller/area/G@38290b39320fc28fc0706de427301414c380c2d1:.orchestration/remaining-work/convergence/H3-G01-20261007/generation-003/lanes/contract_delta.json",
+      "portfolio_path": ".orchestration/remaining-work/convergence/H3-G01-20261007/portfolio-accepted-gen-004/generation-003/lanes/contract_delta.json",
+      "source_blob_oid": "9229cb60092073b1b471a3a39e101dcdfce3e475",
+      "sha256": "cd77d799776fd7c2dbff6575a1e880786ddf700aecf00d73261de7c6b10b7fd7",
+      "byte_identical": true
+    },
+    {
+      "source_ref": "refs/heads/controller/area/G@38290b39320fc28fc0706de427301414c380c2d1:.orchestration/remaining-work/convergence/H3-G01-20261007/generation-003/lanes/candidate_provenance.json",
+      "portfolio_path": ".orchestration/remaining-work/convergence/H3-G01-20261007/portfolio-accepted-gen-004/generation-003/lanes/candidate_provenance.json",
+      "source_blob_oid": "e50891d4eec797ae5d198d5726040f98c5744b3d",
+      "sha256": "c5b1658b6105e789507fd75d88ac66b2afcb839a369594fa8e7b981cbe7fd0e7",
+      "byte_identical": true
+    },
+    {
+      "source_ref": "refs/heads/controller/area/G@38290b39320fc28fc0706de427301414c380c2d1:.orchestration/remaining-work/convergence/H3-G01-20261007/generation-003/lanes/problem_audit.json",
+      "portfolio_path": ".orchestration/remaining-work/convergence/H3-G01-20261007/portfolio-accepted-gen-004/generation-003/lanes/problem_audit.json",
+      "source_blob_oid": "60396ea852885b6c82880a79e1ad0022de64ba25",
+      "sha256": "4c9aa55298e841f9863cbb2385173fb7afedff401fb3341b64f5ae01b91856ad",
+      "byte_identical": true
+    },
+    {
+      "source_ref": "refs/heads/controller/area/G@38290b39320fc28fc0706de427301414c380c2d1:.orchestration/remaining-work/convergence/H3-G01-20261007/generation-003/lanes/verification_debt.json",
+      "portfolio_path": ".orchestration/remaining-work/convergence/H3-G01-20261007/portfolio-accepted-gen-004/generation-003/lanes/verification_debt.json",
+      "source_blob_oid": "618b3addf5d72ee71e5b998b29684e502ab9bca2",
+      "sha256": "dd63201c8c634b5542c23d46db4a8db3b2912a30f4dd4500c54fc38f972ebbcb",
+      "byte_identical": true
+    },
+    {
+      "source_ref": "refs/heads/controller/area/G@38290b39320fc28fc0706de427301414c380c2d1:.orchestration/remaining-work/convergence/H3-G01-20261007/generation-003/lanes/integration_order.json",
+      "portfolio_path": ".orchestration/remaining-work/convergence/H3-G01-20261007/portfolio-accepted-gen-004/generation-003/lanes/integration_order.json",
+      "source_blob_oid": "733b58a4550411dd74433e2dfa6a24c214a618ba",
+      "sha256": "0c33b825e4307ace67087943dd10334fcc45b6a57461e5f67d2cf70eabbe0127",
+      "byte_identical": true
+    },
+    {
+      "source_ref": "refs/heads/controller/area/G@38290b39320fc28fc0706de427301414c380c2d1:.orchestration/remaining-work/convergence/H3-G01-20261007/generation-003/lanes/adversarial_critic.json",
+      "portfolio_path": ".orchestration/remaining-work/convergence/H3-G01-20261007/portfolio-accepted-gen-004/generation-003/lanes/adversarial_critic.json",
+      "source_blob_oid": "c420ee62466692a87e1fb0a24bc49a376e8e874a",
+      "sha256": "31151e45d469d24f74a49c6344f7cb359f4324b77a6fa69b2bd93b1f9e568319",
+      "byte_identical": true
+    }
+  ]
+}

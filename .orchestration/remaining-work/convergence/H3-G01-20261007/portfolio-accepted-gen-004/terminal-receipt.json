@@ -1,0 +1,31 @@
+{
+  "authority_sha": "e74423adbca227291f25ae1f912c22952e6d14ed",
+  "base_sha": "bf38646e4fa434eda1aaf4990903eaeb06904deb",
+  "candidate_generation": "H3-G01-20261007-GEN-004",
+  "canonical_main_mutated": false,
+  "changed_paths": [
+    ".orchestration/remaining-work/areas/G/controller-state.json",
+    ".orchestration/remaining-work/convergence/H3-G01-20261007/convergence-matrix.json",
+    ".orchestration/remaining-work/convergence/H3-G01-20261007/resolution-plan.json",
+    ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-004/launch-overlay.json",
+    ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-004/authority-rebind.json",
+    ".orchestration/remaining-work/convergence/H3-G01-20261007/authority-reconciliation-005.json",
+    ".orchestration/remaining-work/convergence/H3-G02-20261007/authority-blocker-reconciliation-005.json"
+  ],
+  "contract_deltas": "B05->C05 resolved producer transition; C05->D02->D05 ordered CLI dependency; no changed root delta identities at e744 authority.",
+  "controller_checkpoint_sha": "c92fe16ec44e8bcba75b4856a4af14e03e7b82e8",
+  "controller_remote_ref": "refs/remotes/origin/controller/area/G",
+  "controller_remote_sha": "c92fe16ec44e8bcba75b4856a4af14e03e7b82e8",
+  "durable_handoff": "convergence-matrix.json; resolution-plan.json; generation-003 exact lane memos; generation-004 authority rebind; authority-reconciliation-005; G02 blocker reconciliation-005.",
+  "focused_tests": "Not run; G01 is control-plane analysis. Exact root identities rechecked, matrix structural validation and JSON parse pass, git diff --check pass. Workspace verifier baseline result recorded in controller state; high-confidence tracked-secret scan passed.",
+  "g01_artifact_commit_sha": "b5d234cbe3d5a085b44f656b6a53228e1dc45cc7",
+  "g01_artifact_tree": "435fb006d0ba2e21f5cb0350b2f61d0bb1b360de",
+  "head_sha": "b5d234cbe3d5a085b44f656b6a53228e1dc45cc7",
+  "matrix_sha256": "113c8e60d18ff71d3883c58ecd7e9ba7358802e59322cef468445c02015d191b",
+  "problems": "No open root Problems; A07 current verification/compatibility receipts present under e744. Stale nested accepted_a06 field remains in resolved historical Problem. G02 blockers: A07 base/sourceauth, E05 scope/review, F03 base/sourceauth.",
+  "push_status": "PUSHED_FAST_FORWARD_VERIFIED",
+  "resolution_sha256": "9fe498bf24c78de2b43d470f90b3bbba07197a90c158a0541121bb98d64acab9",
+  "status": "VERIFIED",
+  "task": "H3-G01",
+  "unlocks": "G01 verified under authority e744. G02 remains blocked pending named authority/root repairs. G03 remains locked."
+}

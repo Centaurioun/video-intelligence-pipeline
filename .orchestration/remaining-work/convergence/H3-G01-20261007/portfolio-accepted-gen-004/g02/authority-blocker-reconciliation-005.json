@@ -1,0 +1,30 @@
+{
+  "a07_source_base_gate": "Current A07 parent is accepted A06 e81..., not ancestor of G02 origin/main base 1bdf...; exact prerequisite delta/rebased successor required.",
+  "additional_open_gates": [
+    "H3-G02-A07-BASE-001",
+    "H3-G02-E05-SCOPE-001",
+    "H3-G02-F03-BASE-001",
+    "H3-G02-SOURCEAUTH-001"
+  ],
+  "authority_reconciliation_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/authority-reconciliation-005.json",
+  "authority_reconciliation_sha256": "0a9af2b38f068570947e56c979654c2cc5248fb428e70c64ce924388d69657cb",
+  "authority_sha": "e74423adbca227291f25ae1f912c22952e6d14ed",
+  "canonical_main_mutated": false,
+  "current_a07_verified": true,
+  "current_g01_candidate_generation": "H3-G01-20261007-GEN-004",
+  "current_g01_ready": true,
+  "e05_exact_review_current_controller_branch": "REVISE exact E05 candidate/tree; sole changed test path is outside frozen E05 exclusive write domain. Must exclude pending in-scope successor or explicit scope authority plus fresh review.",
+  "f03_base_gate": "F03 candidate parent c561...; merge-base with G02 origin/main base is 3db826...; exact delta/base authority required; preserve B05 coordinator/CLI blobs.",
+  "g01_candidate_sha": "b5d234cbe3d5a085b44f656b6a53228e1dc45cc7",
+  "g01_candidate_tree": "435fb006d0ba2e21f5cb0350b2f61d0bb1b360de",
+  "g01_matrix_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/convergence-matrix.json",
+  "g01_matrix_sha256": "113c8e60d18ff71d3883c58ecd7e9ba7358802e59322cef468445c02015d191b",
+  "g01_resolution_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/resolution-plan.json",
+  "g01_resolution_sha256": "9fe498bf24c78de2b43d470f90b3bbba07197a90c158a0541121bb98d64acab9",
+  "g01_run_id": "H3-G01-20261007-GEN-004",
+  "g03_unlocked": false,
+  "run_id": "H3-G02-20261007",
+  "schema_version": "h3-g02-current-authority-blocker-reconciliation.v1",
+  "source_authority_gate": "Current workspace verifier reports src/vip_fvs/multi_source_retrieval.py unauthorized after C05; G02 must not edit source authorization rules.",
+  "status": "BLOCKED_NAMED_PREFLIGHT_REPAIR_GATES"
+}

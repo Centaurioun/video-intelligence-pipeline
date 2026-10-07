@@ -1,0 +1,29 @@
+{
+  "schema_version": "portfolio-g01-current-authority-acceptance.v1",
+  "goal_id": "REMAINING_WORK_PORTFOLIO_CONTROLLER_CONTINUOUS_COMPLETION",
+  "accepted_area_controller_ref": "refs/heads/controller/area/G",
+  "accepted_area_controller_head": "38290b39320fc28fc0706de427301414c380c2d1",
+  "candidate": {
+    "run_id": "H3-G01-20261007-GEN-004",
+    "sha": "b5d234cbe3d5a085b44f656b6a53228e1dc45cc7",
+    "tree": "435fb006d0ba2e21f5cb0350b2f61d0bb1b360de",
+    "matrix_sha256": "113c8e60d18ff71d3883c58ecd7e9ba7358802e59322cef468445c02015d191b",
+    "resolution_sha256": "9fe498bf24c78de2b43d470f90b3bbba07197a90c158a0541121bb98d64acab9"
+  },
+  "authority_sha": "e74423adbca227291f25ae1f912c22952e6d14ed",
+  "g01_status": "VERIFIED",
+  "all_six_root_candidates_match_current_authority": true,
+  "g02_status": "PLANNED",
+  "g02_problem_ids": [
+    "H3-G02-A07-BASE-001",
+    "H3-G02-E05-SCOPE-001",
+    "H3-G02-F03-BASE-001",
+    "H3-G02-SOURCEAUTH-001"
+  ],
+  "g03_status": "PLANNED",
+  "g03_reason": "H3-G02 is the hard build dependency and remains gated by four routed current-authority Problems.",
+  "canonical_main_mutated": false,
+  "product_code_canonicalized": false,
+  "source_manifest_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/portfolio-accepted-gen-004/source-manifest.json",
+  "copied_artifacts_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/portfolio-accepted-gen-004/"
+}

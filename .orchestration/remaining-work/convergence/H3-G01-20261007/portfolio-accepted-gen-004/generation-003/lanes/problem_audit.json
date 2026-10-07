@@ -1,0 +1,54 @@
+{
+  "authority_ref": "refs/remotes/origin/controller/remaining-work/authoritative",
+  "authority_sha": "c96146b878693174ffdfa22dc95b006f53d43fc9",
+  "base_sha": "bf38646e4fa434eda1aaf4990903eaeb06904deb",
+  "downstream_g02_gates": [
+    "H3-G02-A07-BASE-001",
+    "H3-G02-E05-SCOPE-001",
+    "H3-G02-F03-BASE-001",
+    "H3-G02-SOURCEAUTH-001"
+  ],
+  "evidence": [
+    ".orchestration/remaining-work/runs/H3-A07/problems/H3-A07-PREDECESSOR-COMPAT-001.json",
+    ".orchestration/remaining-work/runs/H3-B05/problems/H3-B05-CD-002.json",
+    ".orchestration/remaining-work/runs/H3-C05/problems/H3-C05-CD-001.json",
+    ".orchestration/remaining-work/runs/H3-D05/problems/H3-D05-CONTRACT-001.json",
+    ".orchestration/remaining-work/runs/H3-D05/problems/H3-D05-ORACLE-001.json"
+  ],
+  "model": "gpt-6-luna",
+  "open_root_problem_ids": [],
+  "reasoning": "medium",
+  "resolved_historical_problems": [
+    {
+      "id": "H3-A07-PREDECESSOR-COMPAT-001",
+      "owner_action_required": false,
+      "status": "RESOLVED_BY_AUTHORIZED_SUCCESSOR_REQUALIFICATION",
+      "successor_sha": "a7f57f08d8b3755a81751627a9566088633129f3"
+    },
+    {
+      "id": "H3-B05-CD-002",
+      "owner_action_required": false,
+      "status": "CLOSED"
+    },
+    {
+      "id": "H3-C05-CD-001",
+      "owner_action_required": false,
+      "status": "RESOLVED"
+    },
+    {
+      "id": "H3-D05-CONTRACT-001",
+      "owner_action_required": false,
+      "status": "RESOLVED_BY_PORTFOLIO_ACCEPTED_D04_SUCCESSOR"
+    },
+    {
+      "id": "H3-D05-ORACLE-001",
+      "owner_action_required": false,
+      "status": "RESOLVED_BY_PORTFOLIO_VERIFIED_CANDIDATE"
+    }
+  ],
+  "run_id": "H3-G01-20261007-GEN-003",
+  "schema_version": "h3-g01-problem-audit-lane.v1",
+  "stale_record_ambiguity": "A07 Problem nested accepted_a06.sha=a459... conflicts with its own evidence.accepted_a06_sha=e81... and current A07 parent=e81...; current authority reconciliation resolves successor; preserve nested value as historical artifact defect.",
+  "status": "NO_OPEN_ROOT_PROBLEMS; DOWNSTREAM_G02_GATES_REMAIN",
+  "write_mode": "READ_ONLY_NO_MUTATION"
+}

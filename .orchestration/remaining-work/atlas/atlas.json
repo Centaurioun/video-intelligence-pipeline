@@ -2576,8 +2576,24 @@
       "title": "Analyze actual completed-root overlap and contract deltas; produce convergence/resolution matrix",
       "parent_id": "H2-G1",
       "weight": 2,
-      "state": "READY",
-      "candidate_generation": null,
+      "state": "VERIFIED",
+      "candidate_generation": {
+        "sha": "b5d234cbe3d5a085b44f656b6a53228e1dc45cc7",
+        "tree": "435fb006d0ba2e21f5cb0350b2f61d0bb1b360de",
+        "prompt_core_version": "h3-g01-core-v1.0.0",
+        "overlay_version": "H3-G01-20261007-GEN-004",
+        "contract_fingerprints": {
+          "canonical_contracts": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b",
+          "execution_portfolio_design": "ab92ab94584978e4c5d71450724b5b932ac80188",
+          "atlas_design": "164b8ebaa19beac8301be2f56fe2b66858722644"
+        },
+        "artifact_commit_sha": "b5d234cbe3d5a085b44f656b6a53228e1dc45cc7",
+        "artifact_commit_tree": "435fb006d0ba2e21f5cb0350b2f61d0bb1b360de",
+        "area_controller_branch": "refs/heads/controller/area/G",
+        "area_controller_head": "38290b39320fc28fc0706de427301414c380c2d1",
+        "authority_sha": "e74423adbca227291f25ae1f912c22952e6d14ed",
+        "run_id": "H3-G01-20261007-GEN-004"
+      },
       "dependencies": [
         {
           "node_id": "H3-A07",
@@ -2626,8 +2642,8 @@
       "executor_mode": "PARALLEL_PORTFOLIO",
       "prompt_core_ref": ".orchestration/remaining-work/prompts/H3-G01/core.md",
       "prompt_core_sha256": "42c7f2eddc4735a66d9cd61320b822abb9be3f18e709375c20e9875eaaf4fa61",
-      "overlay_ref": null,
-      "verification_ref": null,
+      "overlay_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/portfolio-accepted-gen-004/generation-004/launch-overlay.json",
+      "verification_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/portfolio-accepted-gen-004/terminal-receipt.json",
       "problem_ids": [],
       "unlocks": [
         "H3-G02"
@@ -2670,7 +2686,12 @@
       "prompt_core_sha256": "fbd90ff50a02e3f5cc4d82385502823293164676514c07837cc8d4e58bf62783",
       "overlay_ref": null,
       "verification_ref": null,
-      "problem_ids": [],
+      "problem_ids": [
+        "H3-G02-A07-BASE-001",
+        "H3-G02-E05-SCOPE-001",
+        "H3-G02-F03-BASE-001",
+        "H3-G02-SOURCEAUTH-001"
+      ],
       "unlocks": [
         "H3-G03"
       ]

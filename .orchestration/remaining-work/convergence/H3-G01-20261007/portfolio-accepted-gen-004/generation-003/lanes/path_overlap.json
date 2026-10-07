@@ -1,0 +1,276 @@
+{
+  "authority_ref": "refs/remotes/origin/controller/remaining-work/authoritative",
+  "authority_sha": "c96146b878693174ffdfa22dc95b006f53d43fc9",
+  "base_sha": "bf38646e4fa434eda1aaf4990903eaeb06904deb",
+  "limitations": [
+    "No candidate is descended from the current controller base; this lane is not a merge simulation.",
+    "Disjoint commit delta paths alone do not prove semantic compatibility."
+  ],
+  "method": "For each exact single-parent commit, diff-tree --name-only parent..commit; calculate all 15 intersections; run pairwise merge-base --is-ancestor.",
+  "model": "gpt-6-luna",
+  "pairwise_interactions": [
+    {
+      "changed_path_intersection": [],
+      "classification": "NO_OVERLAP",
+      "evidence": [
+        "a7f57f08d8b3755a81751627a9566088633129f3",
+        "7daf80e7acac7ef33ff5958dde753415992e578f",
+        "parent-to-commit diff-tree path sets",
+        "merge-base --is-ancestor"
+      ],
+      "pair": [
+        "H3-A07",
+        "H3-B05"
+      ],
+      "relationship": "DIVERGENT"
+    },
+    {
+      "changed_path_intersection": [],
+      "classification": "NO_OVERLAP",
+      "evidence": [
+        "a7f57f08d8b3755a81751627a9566088633129f3",
+        "8058309f465d87cb2b468e830cdb711a20ad59b4",
+        "parent-to-commit diff-tree path sets",
+        "merge-base --is-ancestor"
+      ],
+      "pair": [
+        "H3-A07",
+        "H3-C05"
+      ],
+      "relationship": "DIVERGENT"
+    },
+    {
+      "changed_path_intersection": [],
+      "classification": "NO_OVERLAP",
+      "evidence": [
+        "a7f57f08d8b3755a81751627a9566088633129f3",
+        "766a04213d95b1aba22dd09146471bbf30801635",
+        "parent-to-commit diff-tree path sets",
+        "merge-base --is-ancestor"
+      ],
+      "pair": [
+        "H3-A07",
+        "H3-D05"
+      ],
+      "relationship": "DIVERGENT"
+    },
+    {
+      "changed_path_intersection": [],
+      "classification": "NO_OVERLAP",
+      "evidence": [
+        "a7f57f08d8b3755a81751627a9566088633129f3",
+        "e52b91d38a9f9c6651a4203eccbe59b03d908905",
+        "parent-to-commit diff-tree path sets",
+        "merge-base --is-ancestor"
+      ],
+      "pair": [
+        "H3-A07",
+        "H3-E05"
+      ],
+      "relationship": "DIVERGENT"
+    },
+    {
+      "changed_path_intersection": [],
+      "classification": "NO_OVERLAP",
+      "evidence": [
+        "a7f57f08d8b3755a81751627a9566088633129f3",
+        "c9973e1e59217c0b51d52d58422d8908219e2a77",
+        "parent-to-commit diff-tree path sets",
+        "merge-base --is-ancestor"
+      ],
+      "pair": [
+        "H3-A07",
+        "H3-F03"
+      ],
+      "relationship": "DIVERGENT"
+    },
+    {
+      "changed_path_intersection": [],
+      "classification": "MECHANICAL_ORDER_ONLY",
+      "evidence": [
+        "7daf80e7acac7ef33ff5958dde753415992e578f",
+        "8058309f465d87cb2b468e830cdb711a20ad59b4",
+        "parent-to-commit diff-tree path sets",
+        "merge-base --is-ancestor"
+      ],
+      "pair": [
+        "H3-B05",
+        "H3-C05"
+      ],
+      "relationship": "A_ANCESTOR_B"
+    },
+    {
+      "changed_path_intersection": [],
+      "classification": "MECHANICAL_ORDER_ONLY",
+      "evidence": [
+        "7daf80e7acac7ef33ff5958dde753415992e578f",
+        "766a04213d95b1aba22dd09146471bbf30801635",
+        "parent-to-commit diff-tree path sets",
+        "merge-base --is-ancestor"
+      ],
+      "pair": [
+        "H3-B05",
+        "H3-D05"
+      ],
+      "relationship": "A_ANCESTOR_B"
+    },
+    {
+      "changed_path_intersection": [],
+      "classification": "NO_OVERLAP",
+      "evidence": [
+        "7daf80e7acac7ef33ff5958dde753415992e578f",
+        "e52b91d38a9f9c6651a4203eccbe59b03d908905",
+        "parent-to-commit diff-tree path sets",
+        "merge-base --is-ancestor"
+      ],
+      "pair": [
+        "H3-B05",
+        "H3-E05"
+      ],
+      "relationship": "DIVERGENT"
+    },
+    {
+      "changed_path_intersection": [],
+      "classification": "NO_OVERLAP",
+      "evidence": [
+        "7daf80e7acac7ef33ff5958dde753415992e578f",
+        "c9973e1e59217c0b51d52d58422d8908219e2a77",
+        "parent-to-commit diff-tree path sets",
+        "merge-base --is-ancestor"
+      ],
+      "pair": [
+        "H3-B05",
+        "H3-F03"
+      ],
+      "relationship": "DIVERGENT"
+    },
+    {
+      "changed_path_intersection": [],
+      "classification": "MECHANICAL_ORDER_ONLY",
+      "evidence": [
+        "8058309f465d87cb2b468e830cdb711a20ad59b4",
+        "766a04213d95b1aba22dd09146471bbf30801635",
+        "parent-to-commit diff-tree path sets",
+        "merge-base --is-ancestor"
+      ],
+      "pair": [
+        "H3-C05",
+        "H3-D05"
+      ],
+      "relationship": "A_ANCESTOR_B"
+    },
+    {
+      "changed_path_intersection": [],
+      "classification": "NO_OVERLAP",
+      "evidence": [
+        "8058309f465d87cb2b468e830cdb711a20ad59b4",
+        "e52b91d38a9f9c6651a4203eccbe59b03d908905",
+        "parent-to-commit diff-tree path sets",
+        "merge-base --is-ancestor"
+      ],
+      "pair": [
+        "H3-C05",
+        "H3-E05"
+      ],
+      "relationship": "DIVERGENT"
+    },
+    {
+      "changed_path_intersection": [],
+      "classification": "NO_OVERLAP",
+      "evidence": [
+        "8058309f465d87cb2b468e830cdb711a20ad59b4",
+        "c9973e1e59217c0b51d52d58422d8908219e2a77",
+        "parent-to-commit diff-tree path sets",
+        "merge-base --is-ancestor"
+      ],
+      "pair": [
+        "H3-C05",
+        "H3-F03"
+      ],
+      "relationship": "DIVERGENT"
+    },
+    {
+      "changed_path_intersection": [],
+      "classification": "NO_OVERLAP",
+      "evidence": [
+        "766a04213d95b1aba22dd09146471bbf30801635",
+        "e52b91d38a9f9c6651a4203eccbe59b03d908905",
+        "parent-to-commit diff-tree path sets",
+        "merge-base --is-ancestor"
+      ],
+      "pair": [
+        "H3-D05",
+        "H3-E05"
+      ],
+      "relationship": "DIVERGENT"
+    },
+    {
+      "changed_path_intersection": [],
+      "classification": "NO_OVERLAP",
+      "evidence": [
+        "766a04213d95b1aba22dd09146471bbf30801635",
+        "c9973e1e59217c0b51d52d58422d8908219e2a77",
+        "parent-to-commit diff-tree path sets",
+        "merge-base --is-ancestor"
+      ],
+      "pair": [
+        "H3-D05",
+        "H3-F03"
+      ],
+      "relationship": "DIVERGENT"
+    },
+    {
+      "changed_path_intersection": [],
+      "classification": "NO_OVERLAP",
+      "evidence": [
+        "e52b91d38a9f9c6651a4203eccbe59b03d908905",
+        "c9973e1e59217c0b51d52d58422d8908219e2a77",
+        "parent-to-commit diff-tree path sets",
+        "merge-base --is-ancestor"
+      ],
+      "pair": [
+        "H3-E05",
+        "H3-F03"
+      ],
+      "relationship": "DIVERGENT"
+    }
+  ],
+  "reasoning": "medium",
+  "root_changed_paths": {
+    "H3-A07": [
+      "tests/gate0/unit/test_evidence_projection.py",
+      "tests/gate0/unit/test_evidence_seal.py"
+    ],
+    "H3-B05": [
+      "src/vip_fvs/cli.py",
+      "src/vip_fvs/coordinator.py",
+      "tests/vip_fvs/integration/test_product_index_query.py"
+    ],
+    "H3-C05": [
+      "src/vip_fvs/multi_source_retrieval.py",
+      "tests/vip_fvs/integration/test_multi_source_retrieval.py"
+    ],
+    "H3-D05": [
+      ".orchestration/remaining-work/runs/H3-D05/launch-reconciliation-20261007.json",
+      ".orchestration/remaining-work/runs/H3-D05/problems/H3-D05-ORACLE-001.json"
+    ],
+    "H3-E05": [
+      "tests/vip_fvs/unit/test_real_preview_receipt.py"
+    ],
+    "H3-F03": [
+      ".orchestration/remaining-work/runs/H3-F03/candidate-c5615f8a/final-review/review.json",
+      ".orchestration/remaining-work/runs/H3-F03/candidate-c5615f8a/final-verification/verification.json",
+      ".orchestration/remaining-work/runs/H3-F03/measurement/metrics-001/decision-contract.json",
+      ".orchestration/remaining-work/runs/H3-F03/measurement/metrics-001/evidence-envelope.json",
+      ".orchestration/remaining-work/runs/H3-F03/measurement/metrics-001/prepare_disposition.py",
+      "src/gate2/cli.py",
+      "src/gate2/verify.py",
+      "tests/gate2/integration/test_cli.py",
+      "tests/gate2/unit/test_verify.py"
+    ]
+  },
+  "run_id": "H3-G01-20261007-GEN-003",
+  "schema_version": "h3-g01-path-overlap-lane.v2",
+  "status": "COMPLETE",
+  "write_mode": "READ_ONLY_NO_MUTATION"
+}

@@ -1,0 +1,30 @@
+{
+  "authority_ref": "refs/remotes/origin/controller/remaining-work/authoritative",
+  "authority_sha": "c96146b878693174ffdfa22dc95b006f53d43fc9",
+  "base_sha": "bf38646e4fa434eda1aaf4990903eaeb06904deb",
+  "canonical_main_mutated": false,
+  "evidence": [
+    "git show --format=%H%n%T%n%P --name-status <candidate>",
+    "git merge-base --is-ancestor",
+    "current authoritative Atlas and receipts",
+    "current controller G02 review/blocker artifacts"
+  ],
+  "findings": {
+    "candidate_delta_path_intersections": "0 across all 15 pairs from each exact candidate parent",
+    "contract_lineage": "B05->C05->D02->D05 exact consumed/produced fingerprints; D05 own commit delta does not author D02 CLI code.",
+    "gates": "Current authority Atlas has G01 READY; G02/G03 PLANNED. G02 successor overlay remains stale authority/vector and is not current proof.",
+    "limitations": [
+      "Not a merge simulation; full-tree materialization is unsafe/unsupported without target-base delta reconciliation.",
+      "A07 current acceptance receipt binds identity and summarizes checks, but standalone verification.json is absent from authority.",
+      "A07 Problem has stale nested A06 identity a459...; current A06 and A07 parent are e81...",
+      "E05 exact REVISE review is current controller-branch evidence, absent from current authority tree.",
+      "F03 parent c561... diverges from current G02 base; do not materialize whole F03 tree."
+    ]
+  },
+  "lane_id": "G01-H4-ADVERSARIAL-CRITIC",
+  "model": "gpt-6-luna",
+  "reasoning": "medium",
+  "run_id": "H3-G01-20261007-GEN-003",
+  "schema_version": "h3-g01-adversarial-critic-lane.v1",
+  "status": "PASS_WITH_LIMITATIONS"
+}

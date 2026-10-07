@@ -1,0 +1,20 @@
+{
+  "schema_version": "remaining-work-problem.v1",
+  "problem_id": "H3-G02-A07-BASE-001",
+  "task_id": "H3-G02",
+  "status": "ROUTED_TO_AREA_OWNER",
+  "severity": "STALE_PREDECESSOR_LINEAGE",
+  "classification": "G02_CURRENT_AUTHORITY_PREFLIGHT_GATE",
+  "summary": "Accepted A07 parent e81afeff is not an ancestor of G02 main-derived base; exact predecessor delta/rebased successor required. Owner authorization defers stale-base integration to G01/G02 convergence; G02 must remain inside its Frozen Core.",
+  "evidence": {
+    "area_g_controller_head": "38290b39320fc28fc0706de427301414c380c2d1",
+    "source_record": ".orchestration/remaining-work/convergence/H3-G01-20261007/portfolio-accepted-gen-004/g02/authority-blocker-reconciliation-005.json",
+    "source_authority": "e74423adbca227291f25ae1f912c22952e6d14ed"
+  },
+  "affected_descendants": [
+    "H3-G02",
+    "H3-G03"
+  ],
+  "bounded_next_action": "Area-G must determine whether exact isolated predecessor delta is covered; escalate only if an A-owned bounded artifact is needed.",
+  "owner_action_required": false
+}
