@@ -1,0 +1,130 @@
+{
+  "schema_version": "area-portfolio-handoff.v1",
+  "handoff_id": "C-H3-C05-PORTFOLIO-HANDOFF-20261007-0002",
+  "area": "C",
+  "task_id": "H3-C05",
+  "created_at": "2026-10-07T04:42:39Z",
+  "controller_generation": "c-main-20261005-2323z",
+  "controller_ref": "refs/heads/controller/area/C",
+  "controller_head_at_reconciliation": "6bdf8878405103f278e6aa5a86fcd774f3ac3ea7",
+  "authority": {
+    "remaining_work_ref": "refs/heads/controller/remaining-work/authoritative",
+    "remaining_work_sha": "8258bb30a0917a69a9225af80a4c9e93fe721fb3",
+    "atlas_blob": "3a74f1c647085081100f8e665647b46ca3ef970b",
+    "canonical_main_ref": "refs/heads/main",
+    "canonical_main_sha": "1bdf57b423ae84034184b8c4d2c441616c78301f",
+    "runtime_package_ref": "refs/heads/implementation/area-controller-v1-rollout-20261005",
+    "runtime_package_sha": "68315403d288f124892f03b6552fef7f1dd3f54e"
+  },
+  "predecessor_state": {
+    "C03": {
+      "status": "ACCEPTED_AND_CANONICALLY_ADOPTED",
+      "evidence_ref": ".orchestration/remaining-work/runs/H3-C03/canonical-adoption-evidence-20261006.json#exact_verification"
+    },
+    "C04": {
+      "status": "VERIFIED",
+      "candidate_sha": "5d482a1016b97d663c57ad31d8bac21c19c8c799",
+      "candidate_tree": "07d6fbb8480240147b4a71a894d2f28d83ab5399",
+      "authority_ref": ".orchestration/remaining-work/atlas/atlas.json#H3-C04"
+    },
+    "B05": {
+      "status": "VERIFIED_AND_CANONICALLY_ADOPTED",
+      "candidate_sha": "7daf80e7acac7ef33ff5958dde753415992e578f",
+      "merge_commit": "1bdf57b423ae84034184b8c4d2c441616c78301f",
+      "evidence_ref": ".orchestration/remaining-work/runs/H3-B05/canonical-adoption-20261007.json",
+      "cli_writer_ownership": "RELEASED_AFTER_CANONICAL_MERGE"
+    }
+  },
+  "candidate": {
+    "status": "ACCEPTED_FOR_AREA_C_PORTFOLIO_HANDOFF",
+    "sha": "8058309f465d87cb2b468e830cdb711a20ad59b4",
+    "tree": "3c44fb9e5d87229bc365543cd0329b5ab070ae3a",
+    "base_sha": "1bdf57b423ae84034184b8c4d2c441616c78301f",
+    "base_tree": "bbd4bd4373c1d0ed72da39f8a9cc0c4cf986c941",
+    "branch": "execution/h3-c05-integration-20261007",
+    "frozen_core": {
+      "version": "h3-c05-core-v1.0.4",
+      "ref": ".orchestration/remaining-work/prompts/H3-C05/v1.0.4/core.md",
+      "sha256": "a701040d734435478e72cd1ca14092b3cec1d98cc914805ecc3b5a4a51ce67c3"
+    },
+    "overlay_ref": ".orchestration/remaining-work/prompts/H3-C05/overlay-contract-delta-004.json",
+    "changed_paths": [
+      "src/vip_fvs/cli.py",
+      "src/vip_fvs/multi_source_retrieval.py",
+      "tests/vip_fvs/integration/test_multi_source_retrieval.py"
+    ],
+    "temporal_semantics": "Semantic/model timestamps remain candidate evidence only; PTS/timebase is a source-sample locator, never an exact edit boundary. Candidates remain MATCHED and binding_eligible=false."
+  },
+  "dependencies_and_contracts": {
+    "consumed": {
+      "vip_fvs_retrieval_adapter": "348bf9979e5c2e0a77e338e7cb5ff84910db2ad6",
+      "vip_fvs_coordinator": "18ce7f476a6d3e2ce8565645f57724b291a19ac5",
+      "canonical_contracts": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b",
+      "vip_fvs_semantic_index": "e81fd15ee243b59b02bace14131c9d6b39b66701",
+      "locator_source_observation_semantics_v1": "8dcbaaff709457652c9bc46ccf627f3854ae4f66",
+      "vip_fvs_cli": "6e5bcb6295416c1e8975a7f275807e16480f39d8"
+    },
+    "produced": {
+      "vip_fvs_cli_multi_source_query": "25af12177acb56f7a1cc6e431726003038b29fa4",
+      "vip_fvs_multi_source_retrieval": "0e0487815de35efb4050bde6577c6db324148c2e"
+    },
+    "fingerprint_disposition": "Current Atlas fingerprints match the exact candidate-base blobs and produced-code blobs. The latest authority commit 8258bb3 advances controller/progress metadata; its H3-C05 Atlas material is unchanged from the authority snapshot bound by the peer receipts."
+  },
+  "independent_review": {
+    "disposition": "APPROVE",
+    "worker_mode": "PEER_THREAD",
+    "requested_model": "gpt-6-luna",
+    "requested_reasoning": "medium",
+    "observed_model_identity": "NOT_OBSERVED",
+    "receipt_ref": "refs/heads/review/h3-c05-areaC-20261007-0002@1e856443ee0e8f0d9cf82ee10f938fd90a77fa4c:.orchestration/worker-receipts/C/H3-C05-AREA-C-INDEPENDENT-REVIEW/areaC-20261007-0002.json",
+    "nonblocking_suggestion": "Consider labeling timestamp_human as sample-locator display metadata; reviewer adjudicated this nonblocking under the frozen temporal contract."
+  },
+  "exact_verification": {
+    "verdict": "VERIFIED_PASS",
+    "worker_mode": "PEER_THREAD",
+    "requested_model": "gpt-6-luna",
+    "requested_reasoning": "medium",
+    "observed_model": "NOT_OBSERVED",
+    "receipt_ref": "refs/heads/verify/h3-c05-areaC-20261007-0002@965cc90799be3c1153b28ff5e3c287dc76557938:.orchestration/worker-receipts/C/H3-C05-AREA-C-EXACT-VERIFICATION/areaC-20261007-0002.json",
+    "authoritative_verification_ref": ".orchestration/remaining-work/runs/H3-C05/fresh-verification-20261007/verification.json",
+    "focused_tests": {
+      "command": "PYTHONPATH=experiments:src:. .venv-c05-tests/bin/python -m pytest -q tests/vip_fvs/integration/test_multi_source_retrieval.py",
+      "result": "11 passed"
+    },
+    "regression_tests": {
+      "command": "PYTHONPATH=experiments:src:. .venv-c05-tests/bin/python -m pytest -q tests/vip_fvs/integration/test_product_index_query.py tests/vip_fvs/unit/test_retrieval_adapter.py tests/vip_fvs/unit/test_local_semantic.py tests/vip_fvs/unit/test_semantic_index.py",
+      "result": "38 passed"
+    },
+    "additional_regressions": {
+      "command": "PYTHONPATH=experiments:src:. .venv-c05-tests/bin/python -m pytest -q tests/vip_fvs/integration/test_multi_source_indexing.py tests/vip_fvs/integration/test_multi_source_recovery.py tests/vip_fvs/integration/test_multi_source_lifecycle.py",
+      "result": "30 passed"
+    },
+    "other_checks": {
+      "py_compile": "PASS",
+      "candidate_diff_check": "PASS",
+      "scoped_high_confidence_secret_scan": "PASS"
+    }
+  },
+  "open_problems": [
+    {
+      "id": "C05-WORKSPACE-VERIFIER-CONTEXT-FINDINGS",
+      "status": "RECORDED_NONBLOCKING_CONTEXT_FINDINGS",
+      "summary": "scripts/verify-workspace.sh reported that this coordination checkout is not main, reference-pack source/map integrity input is unavailable, and its broad secret pattern matched existing task-packet path strings (false positives). The scoped scan of the new handoff and event found no matches; candidate-specific tests, contract fingerprints, diff check, py_compile, and scoped candidate secret scan passed. No verifier or map changes were made."
+    }
+  ],
+  "downstream_implications": {
+    "H3-D02": "Current Portfolio authority already marks D02 VERIFIED at 05283ba6aee71834c2fdcadfa677549ccbdf8f8c. Area C did not dispatch or modify D02.",
+    "canonical_adoption": "Not performed by Area C. Portfolio Controller retains serialized Remaining-Work Atlas/controller adoption authority.",
+    "convergence": "Area C remains available for bounded convergence repair requests until Portfolio/G declares convergence-clean."
+  },
+  "requested_portfolio_action": "Use this exact candidate, receipts, tests, contracts, and open-context finding for serialized adoption/convergence reconciliation; do not treat the Area-C handoff as a mutation of shared authority.",
+  "area_disposition": "MAXIMALLY_ADVANCED_WITH_DEFERRED_SEAMS",
+  "goal_status": "RUNNING",
+  "protected_boundaries_preserved": [
+    "No canonical-main mutation.",
+    "No Remaining-Work Atlas/controller mutation.",
+    "No Task-6 work or receipt rewrite.",
+    "No D02 dispatch.",
+    "No product-code change by the Area-C controller."
+  ]
+}
