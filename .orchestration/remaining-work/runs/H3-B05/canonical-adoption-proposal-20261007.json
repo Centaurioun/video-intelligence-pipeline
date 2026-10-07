@@ -1,0 +1,54 @@
+{
+  "schema_version": "h3-b05-canonical-adoption-proposal.v1",
+  "proposal_id": "H3-B05-CANONICAL-ADOPTION-20261007-001",
+  "status": "READY_FOR_OWNER_H3_B05_CANONICAL_ADOPTION_DECISION",
+  "created_at": "2026-10-07T05:22:30+03:00",
+  "accepted_execution_candidate": {
+    "sha": "2737b3499780dc66ced3cf8b06da53b63aa556b0",
+    "tree": "b772ded2d66ea71a5a2c1e3f3f23c1645975ec7b",
+    "base_sha": "74773c74974ca606975ab606e27ce4ccbbead411",
+    "base_tree": "13492ccb3fee1bb6f2c30de456df3d42a1e37c1c",
+    "branch": "execution/h3-b05-current-handoff-20261007"
+  },
+  "acceptance_receipts": {
+    "review": {
+      "result": "APPROVE",
+      "ref": ".orchestration/remaining-work/runs/H3-B05/review-generation-5/feature-review.json"
+    },
+    "exact_verification": {
+      "result": "VERIFIED_PASS",
+      "ref": ".orchestration/remaining-work/runs/H3-B05/verification/candidate-generation-6/verification.json"
+    },
+    "focused_tests": "49 passed"
+  },
+  "canonical_target": {
+    "ref": "refs/heads/main",
+    "observed_sha": "3db8266985a900b0a8af562631b6c25f58ea8d0c",
+    "observed_tree": "f55fc99950f4eaf79491c185057787dfae392faa",
+    "changed_by_this_goal": false
+  },
+  "adoption_materialization": {
+    "format": "filtered binary patch from observed canonical main to accepted candidate",
+    "patch_ref": ".orchestration/remaining-work/runs/H3-B05/canonical-adoption/H3-B05-product-patch.patch",
+    "patch_sha256": "b2bba5825f1a47403212b2c1b517579d65bc0082166c505b0526642f8cd17fbf",
+    "included_paths": [
+      "src/vip_fvs/cli.py",
+      "src/vip_fvs/coordinator.py",
+      "tests/vip_fvs/integration/test_product_index_query.py"
+    ],
+    "excluded_controller_and_atlas_state": true,
+    "patch_apply_check": "PASS",
+    "materialized_product_tree": "bbd4bd4373c1d0ed72da39f8a9cc0c4cf986c941",
+    "accepted_candidate_path_blob_parity": "PASS",
+    "patch_bytes": 38331
+  },
+  "owner_decision_required_before": "Applying or merging this adoption patch to canonical main, updating canonical Atlas/controller state, or authorizing H3-C05 execution.",
+  "proposed_outcome": "Adopt only the three listed product/test paths after owner approval; preserve controller/F02 authority evidence on its existing authority ref.",
+  "canonical_main_mutation_performed": false,
+  "contract_deltas": [],
+  "owner_choices": [
+    "ACCEPT_ADOPTION_PROPOSAL",
+    "DEFER",
+    "REJECT"
+  ]
+}

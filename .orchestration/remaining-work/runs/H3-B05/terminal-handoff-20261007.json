@@ -1,0 +1,62 @@
+{
+  "schema_version": "remaining-work-h3-b05-terminal-handoff.v1",
+  "goal_id": "REMAINING_WORK_AUTHORITY_BOOTSTRAP_P0A_AND_B05_PREPARATION",
+  "terminal_state": "READY_FOR_OWNER_H3_B05_CANONICAL_ADOPTION_DECISION",
+  "created_at": "2026-10-07T05:22:30+03:00",
+  "accepted_candidate": {
+    "sha": "2737b3499780dc66ced3cf8b06da53b63aa556b0",
+    "tree": "b772ded2d66ea71a5a2c1e3f3f23c1645975ec7b",
+    "base_sha": "74773c74974ca606975ab606e27ce4ccbbead411",
+    "base_tree": "13492ccb3fee1bb6f2c30de456df3d42a1e37c1c",
+    "branch": "execution/h3-b05-current-handoff-20261007"
+  },
+  "candidate_review": {
+    "result": "APPROVE",
+    "ref": ".orchestration/remaining-work/runs/H3-B05/review-generation-5/feature-review.json"
+  },
+  "candidate_exact_verification": {
+    "result": "VERIFIED_PASS",
+    "ref": ".orchestration/remaining-work/runs/H3-B05/verification/candidate-generation-6/verification.json"
+  },
+  "focused_tests": "49 passed",
+  "source_authority_witness": {
+    "portfolio_ref": "refs/heads/execution/execution-portfolio-20260924-v1/bootstrap",
+    "portfolio_head": "fadd9685f7e492ca7245d2f46947389f4b438232",
+    "accepted_expansion_candidate": "2d3eee599941f965f88dbfe1506ddc65f26c8302",
+    "authorized_exact_path_count": 8,
+    "unauthorized_path_count": 0,
+    "independent_review": "APPROVE",
+    "exact_verification": "VERIFIED_PASS"
+  },
+  "baux_durable_handoff": {
+    "controller_ref": "refs/heads/controller/area/B-AUX",
+    "controller_head": "55f8aa08c1d6e8b591e3ff74224e22690608f292",
+    "handoff_receipt": ".orchestration/area-control/B-AUX/receipts/b05-v2-remote-durable-handoff-20261007.json",
+    "terminal_success": "READY_FOR_REMAINING_WORK_H3_B05_HANDOFF",
+    "candidate_sha": "b4f4367806c63016dfd8256190807ce5df4c8096",
+    "candidate_tree": "631974f93de19f7abf3bf70d0ea1d0a01208ecb4"
+  },
+  "authority_observation": {
+    "remaining_work_ref": "refs/heads/controller/remaining-work/authoritative",
+    "sha": "5b8ca01fd4161242ff656bfb5a7c616ba546eea3",
+    "tree": "3544ed12f87f88c5f0732aabf13b9db9514b6717"
+  },
+  "canonical_main": {
+    "ref": "refs/heads/main",
+    "sha": "3db8266985a900b0a8af562631b6c25f58ea8d0c",
+    "tree": "f55fc99950f4eaf79491c185057787dfae392faa",
+    "unchanged": true
+  },
+  "next_owner_action": "Decide whether to apply the exact filtered B05 product patch to canonical main.",
+  "area_c_response": ".orchestration/remaining-work/runs/H3-B05/area-c-c05-requalification-response-20261007.json",
+  "c05_state": "PLANNED_LOCKED; read-only requalification response is available; no product launch or execution.",
+  "f03_state": "READY_BY_DEPENDENCY_DERIVATION; not executed.",
+  "prohibited_mutations_performed": {
+    "canonical_main": false,
+    "remaining_work_authority": false,
+    "portfolio_source_authority": false,
+    "area_c_controller": false,
+    "c05_product": false,
+    "f03_product": false
+  }
+}

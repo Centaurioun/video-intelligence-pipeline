@@ -1,0 +1,31 @@
+{
+  "schema_version": "h3-b05-candidate-disposition.v1",
+  "goal_id": "REMAINING_WORK_AUTHORITY_BOOTSTRAP_P0A_AND_B05_PREPARATION",
+  "status": "ACCEPTED",
+  "candidate": {
+    "sha": "2737b3499780dc66ced3cf8b06da53b63aa556b0",
+    "tree": "b772ded2d66ea71a5a2c1e3f3f23c1645975ec7b",
+    "base_sha": "74773c74974ca606975ab606e27ce4ccbbead411",
+    "base_tree": "13492ccb3fee1bb6f2c30de456df3d42a1e37c1c",
+    "branch": "execution/h3-b05-current-handoff-20261007"
+  },
+  "independent_gates": {
+    "review": {
+      "result": "APPROVE",
+      "receipt": ".orchestration/remaining-work/runs/H3-B05/review-generation-5/feature-review.json"
+    },
+    "exact_verification": {
+      "result": "VERIFIED_PASS",
+      "receipt": ".orchestration/remaining-work/runs/H3-B05/verification/candidate-generation-6/verification.json"
+    }
+  },
+  "focused_tests": "49 passed",
+  "contract_deltas": [],
+  "canonical_main_mutation": false,
+  "baux_product_source_merged": false,
+  "atlas_authority_promotion": false,
+  "c05_unlocked_or_executed": false,
+  "f03_executed": false,
+  "disposition_effect": "Accepts the exact H3-B05 execution product candidate and receipts only; it does not mark canonical Remaining-Work Atlas H3-B05 VERIFIED or update canonical main.",
+  "post_disposition_product_code_changes": "NONE"
+}

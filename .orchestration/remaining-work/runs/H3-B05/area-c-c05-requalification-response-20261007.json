@@ -1,0 +1,44 @@
+{
+  "schema_version": "remaining-work-area-c-b05-response.v1",
+  "response_id": "RESP-20261007-RW-B05-0001",
+  "request_context": "C05_B05_DEPENDENCY_REQUALIFICATION",
+  "status": "READY_FOR_C05_READ_ONLY_REQUALIFICATION",
+  "created_at": "2026-10-07T05:22:30+03:00",
+  "source_execution_branch": "refs/heads/execution/h3-b05-current-handoff-20261007",
+  "accepted_h3_b05_candidate": {
+    "sha": "2737b3499780dc66ced3cf8b06da53b63aa556b0",
+    "tree": "b772ded2d66ea71a5a2c1e3f3f23c1645975ec7b",
+    "base_sha": "74773c74974ca606975ab606e27ce4ccbbead411",
+    "base_tree": "13492ccb3fee1bb6f2c30de456df3d42a1e37c1c",
+    "branch": "execution/h3-b05-current-handoff-20261007"
+  },
+  "review_receipt": {
+    "result": "APPROVE",
+    "ref": ".orchestration/remaining-work/runs/H3-B05/review-generation-5/feature-review.json"
+  },
+  "verification_receipt": {
+    "result": "VERIFIED_PASS",
+    "ref": ".orchestration/remaining-work/runs/H3-B05/verification/candidate-generation-6/verification.json"
+  },
+  "c04_dependency_at_canonical_main": {
+    "state": "VERIFIED",
+    "candidate_sha": "5d482a1016b97d663c57ad31d8bac21c19c8c799",
+    "candidate_tree": "07d6fbb8480240147b4a71a894d2f28d83ab5399"
+  },
+  "current_remaining_work_authority": {
+    "ref": "refs/heads/controller/remaining-work/authoritative",
+    "sha": "5b8ca01fd4161242ff656bfb5a7c616ba546eea3",
+    "tree": "3544ed12f87f88c5f0732aabf13b9db9514b6717",
+    "h3_b05": "READY",
+    "h3_c05": "PLANNED"
+  },
+  "area_c_action": "C05 may begin read-only requalification against the exact accepted H3-B05 candidate and current C04 evidence, refresh consumed contracts and serialize future cli.py ownership.",
+  "execution_boundary": {
+    "h3_c05_state_remains": "PLANNED_LOCKED",
+    "c05_product_dispatch_authorized": false,
+    "c05_product_execution_authorized": false,
+    "canonical_owner_adoption_decision_pending": true,
+    "do_not_mark_c05_ready": true
+  },
+  "canonical_main_sha_unchanged": "3db8266985a900b0a8af562631b6c25f58ea8d0c"
+}
