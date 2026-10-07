@@ -1,0 +1,87 @@
+{
+  "schema_version": "area-worker-terminal-receipt.v1",
+  "task_packet_id": "H3-C05-EXECUTION-AREA-C-20261007",
+  "worker_generation": "areaC-20261007-0001",
+  "task_id": "H3-C05",
+  "worker_mode": "PEER_THREAD",
+  "requested_model": "gpt-6-luna",
+  "requested_reasoning": "medium",
+  "observed_model_identity": "NOT_EXPOSED",
+  "terminal_status": "DONE",
+  "candidate": {
+    "sha": "9fb89f29d02eb54060baf031504f10ffe9495372",
+    "tree": "0f65ab999a5096a09e998008722a41f1247d8fb4",
+    "branch": "execution/h3-c05-current-main-20261007",
+    "base_sha": "1bdf57b423ae84034184b8c4d2c441616c78301f",
+    "base_tree": "bbd4bd4373c1d0ed72da39f8a9cc0c4cf986c941",
+    "remote_tip_verified": "9fb89f29d02eb54060baf031504f10ffe9495372"
+  },
+  "TASK": "H3-C05",
+  "STATUS": "DONE",
+  "BASE_SHA": "1bdf57b423ae84034184b8c4d2c441616c78301f",
+  "HEAD_SHA": "9fb89f29d02eb54060baf031504f10ffe9495372",
+  "HEAD_TREE": "0f65ab999a5096a09e998008722a41f1247d8fb4",
+  "CHANGED_PATHS": [
+    ".orchestration/remaining-work/runs/H3-C05/areaC-20261007-0001/execution.json",
+    "src/vip_fvs/cli.py",
+    "src/vip_fvs/multi_source_retrieval.py",
+    "tests/vip_fvs/integration/test_multi_source_retrieval.py"
+  ],
+  "FOCUSED_TESTS": {
+    "preimplementation_red": "PASS: 8 behavioral failures after test collection; missing multi_source_retrieval and query-multi CLI support",
+    "focused_suite": {
+      "result": "PASS",
+      "command": "PYTHONPATH=experiments:src:. .venv-c05/bin/python -m pytest -q tests/vip_fvs/integration/test_multi_source_retrieval.py",
+      "observed": "8 passed"
+    },
+    "required_b05_and_unit_regressions": {
+      "result": "PASS",
+      "command": "PYTHONPATH=experiments:src:. .venv-c05/bin/python -m pytest -q tests/vip_fvs/integration/test_product_index_query.py tests/vip_fvs/unit/test_retrieval_adapter.py tests/vip_fvs/unit/test_local_semantic.py",
+      "observed": "34 passed"
+    },
+    "multi_source_regressions": {
+      "result": "PASS",
+      "command": "PYTHONPATH=experiments:src:. .venv-c05/bin/python -m pytest -q tests/vip_fvs/integration/test_multi_source_indexing.py tests/vip_fvs/integration/test_multi_source_recovery.py tests/vip_fvs/integration/test_multi_source_lifecycle.py",
+      "observed": "30 passed"
+    },
+    "combined_candidate_suite": {
+      "result": "PASS",
+      "command": "PYTHONPATH=experiments:src:. .venv-c05/bin/python -m pytest -q tests/vip_fvs/integration/test_multi_source_retrieval.py tests/vip_fvs/integration/test_product_index_query.py tests/vip_fvs/unit/test_retrieval_adapter.py tests/vip_fvs/unit/test_local_semantic.py tests/vip_fvs/integration/test_multi_source_indexing.py tests/vip_fvs/integration/test_multi_source_recovery.py tests/vip_fvs/integration/test_multi_source_lifecycle.py",
+      "observed": "72 passed"
+    },
+    "py_compile": "PASS for source, CLI, and focused test files",
+    "git_diff_check": "PASS"
+  },
+  "CANDIDATE_GENERATION": "areaC-20261007-0001",
+  "CONTRACT_DELTAS": [],
+  "PROBLEMS": [
+    {
+      "id": "INHERITED-WORKSPACE-VERIFIER-BASELINE",
+      "severity": "NON_BLOCKING_FOR_SCOPED_CANDIDATE",
+      "details": "scripts/verify-workspace.sh exited 1 because the executor branch is not main, reference-pack source/map integrity failed, prototype .env.local was absent, and pre-existing vip_fvs source paths including the authorized new module are rejected by the historical source authority map. The verifier's high-confidence tracked-file secret scan passed. No verifier, map, unrelated source, or environment file was changed."
+    }
+  ],
+  "DURABLE_HANDOFF": ".orchestration/worker-receipts/C/H3-C05-EXECUTION/areaC-20261007-0001.json",
+  "UNLOCKS": ["H3-C05 feature-level verification"],
+  "PUSH_STATUS": {
+    "candidate_commit": "PASS_NON_FORCE_FAST_FORWARD",
+    "candidate_remote_tip_verified": "9fb89f29d02eb54060baf031504f10ffe9495372",
+    "gitleaks": "PASS: 1 commit scanned, no leaks found",
+    "terminal_receipt_commit": "will be pushed non-force on the same execution branch"
+  },
+  "AUTHORITY": {
+    "core_version": "h3-c05-core-v1.0.4",
+    "core_sha256": "a701040d734435478e72cd1ca14092b3cec1d98cc914805ecc3b5a4a51ce67c3",
+    "overlay_version": "h3-c05-overlay-contract-delta-004-v1.0.0",
+    "overlay_ref": ".orchestration/remaining-work/prompts/H3-C05/overlay-contract-delta-004.json",
+    "launch_requalification_authority_sha": "4fb65f5ed2c6276d40a57b927dc6bf0c4112f2d9",
+    "recovered_from_commit": "d60f9f54f0eb60f6078a85d98bb3cf9f0b937db2"
+  },
+  "ENVIRONMENT_ENABLE": {
+    "environment": ".venv-c05",
+    "python": "CPython 3.14.7",
+    "install_command": "uv pip install --python .venv-c05/bin/python -r requirements/gate0.lock numpy; uv pip install --python .venv-c05/bin/python Pillow",
+    "resolved_packages": ["pytest==8.3.3", "numpy==2.5.3", "pillow==12.3.0"],
+    "network_use": "public package registry for routine test prerequisites only"
+  }
+}
