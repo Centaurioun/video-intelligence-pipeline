@@ -15,7 +15,7 @@
   "watch_sha_remote_verified": true,
   "watch_automation_id": "area-g-dependency-watcher",
   "watch_interval": "every_5_minutes",
-  "last_observed_at_utc": "2026-10-07T06:24:20Z",
+  "last_observed_at_utc": "2026-10-07T08:33:35Z",
   "required_terminal_roots": [
     "H3-A07",
     "H3-B05",
@@ -131,5 +131,13 @@
       "owner_authorization_ref": ".orchestration/remaining-work/runs/portfolio-controller/owner-authorization-a06-a07-predecessor-reconciliation-20261007.json",
       "owner_authorization_sha256": "091926f7539dad820f961efa0a1d25b1c0aaa14acfc1ec60bab00459d243458c"
     }
+  },
+  "watch_health": {
+    "status": "RECOVERED",
+    "transient_fetch_failures_utc": "2026-10-07T07:27:23Z through 2026-10-07T07:57:40Z",
+    "failure": "SSH agent signing/connection failures during watcher fetches",
+    "last_successful_watcher_poll_utc": "2026-10-07T08:33:06Z",
+    "fresh_manual_fetch": "PASS",
+    "action": "Existing watcher remains live; no restart required."
   }
 }
