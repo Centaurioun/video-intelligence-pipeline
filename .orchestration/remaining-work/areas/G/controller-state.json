@@ -13,7 +13,12 @@
     "execution_branch_sync": "PASS local HEAD equals origin/controller/area/G at 0f3d011dcbbfee78254a7d11350eae41f438be49 before state checkpoint",
     "high_confidence_secret_scan": "PASS_NO_LEAKS for Gen005 directory; gitleaks detect --no-git",
     "g01_review": "APPROVE_WITH_LIMITATIONS on exact a48b573450411201beea9524548b77f4f1cd2e67 / 6e4bbadc9aac48ebaf86d0398b695706d11c5334; G02 preflight only",
-    "g01_exact_verification": "VERIFIED_PASS on exact a48b573450411201beea9524548b77f4f1cd2e67 / 6e4bbadc9aac48ebaf86d0398b695706d11c5334; no tests run"
+    "g01_exact_verification": "VERIFIED_PASS on exact a48b573450411201beea9524548b77f4f1cd2e67 / 6e4bbadc9aac48ebaf86d0398b695706d11c5334; no tests run",
+    "g01_terminal_receipt": "H3-G01 Gen005 verified at exact a48b573450411201beea9524548b77f4f1cd2e67/tree 6e4bbadc9aac48ebaf86d0398b695706d11c5334; fresh review APPROVE_WITH_LIMITATIONS; exact verification VERIFIED_PASS.",
+    "g02_base": "Fresh origin/main SHA 1bdf57b423ae84034184b8c4d2c441616c78301f; exact branch execution/h3-g02-integration-gen2-20261007 created cleanly.",
+    "g02_preflight": "Five independent read-only GPT-6 Luna Medium lanes completed; exact path/blob manifest is in G02 convergence area. No product paths mutated yet.",
+    "g02_workspace_verifier": "Not yet run on gen2 product candidate; prior controller baseline failed four pre-existing categories.",
+    "g02_secret_scan": "Not yet run on G02 candidate; no secret data introduced."
   },
   "child_model_policy": {
     "concrete_model": "gpt-6-luna",
@@ -237,11 +242,11 @@
   "g01_resolution_sha256": "97a11c400bf03ce748cc955310bbcc171ccc4db4abe56c5ed611878fe89d5cfe",
   "g01_terminal_status": "GEN005_VERIFIED; APPROVE_WITH_LIMITATIONS; G02_PREFLIGHT_ONLY",
   "g02_launch": {
-    "status": "BLOCKED_ON_G01_GEN005_ACCEPTANCE_AND_TWO_OPEN_CLOSURES",
+    "status": "GEN2_BRANCH_CREATED_FROM_FRESH_ORIGIN_MAIN; PREFLIGHT_COMPLETE; SELECTIVE_PATH_BUILD_IN_PROGRESS",
     "authority_sha": "e969d430284422a322778888c64d36ad40aa17ca",
     "matrix_sha256": "1b6cfa67731b6859d90f83469e13737474d60042ccd8756a2f25785a3db68fb1",
     "target_branch": "execution/h3-g02-integration-gen2-20261007",
-    "new_generation_created": false,
+    "new_generation_created": true,
     "product_mutation_started": false,
     "open_problems": [
       "H3-G02-A07-BASE-001",
@@ -253,14 +258,18 @@
     ],
     "sourceauth_candidate_check": "PENDING_G02_GEN2_CANDIDATE",
     "g03_unlocked": false,
-    "canonical_main_mutated": false
+    "canonical_main_mutated": false,
+    "base_sha": "1bdf57b423ae84034184b8c4d2c441616c78301f",
+    "preflight_disposition_ref": ".orchestration/remaining-work/convergence/H3-G02-20261007/gen2-preflight-disposition.json",
+    "selective_delta_manifest_ref": ".orchestration/remaining-work/convergence/H3-G02-20261007/gen2-selective-delta-manifest.json",
+    "selective_delta_manifest_sha256": "dfeb2d5ed2e63e229349f286e9d1502d156428deebbb7766b7386e0485d01152"
   },
   "g03_unlocked": false,
   "gate_reason": "Current Portfolio authority e969d430 verifies all six roots and E05 v1.0.1. Gen005 candidate a48b5734 received fresh independent APPROVE_WITH_LIMITATIONS review and exact VERIFIED_PASS. G02 is authorized for preflight only; A07 and F03 selective closures remain open and must be resolved and revalidated before product mutation.",
   "gate_result": "G01_GEN005_VERIFIED_G02_PREFLIGHT_ONLY; G02_CLOSURES_OPEN",
   "goal_id": "AREA_G_AUTONOMOUS_FINAL_CONVERGENCE_G01_G03",
-  "last_observed_at_utc": "2026-10-07T18:34:50Z",
-  "next_action": "Proceed with G02 gen2 preflight from freshly fetched origin/main on the exact authorized branch. Resolve A07/F03 selective closure gates, then verify branch-specific source authorization before product mutation; G03 stays locked until G02 is VERIFIED.",
+  "last_observed_at_utc": "2026-10-07T18:37:00Z",
+  "next_action": "Materialize only owner-authorized exact A07/C05/D02/F02/F03 path blobs on execution/h3-g02-integration-gen2-20261007, record current-main parity gates, run sourceauth in isolated repo with current fixed admin ref, then execute independent regression families.",
   "observed_roots": {
     "H3-A07": {
       "candidate_sha": "a7f57f08d8b3755a81751627a9566088633129f3",
@@ -423,16 +432,16 @@
     "H3-F03"
   ],
   "schema_version": 1,
-  "status": "G01_GEN005_VERIFIED_G02_PREFLIGHT_ONLY",
+  "status": "G02_GEN2_PREFLIGHT_COMPLETE_SELECTIVE_PATH_BUILD_IN_PROGRESS",
   "watch_automation_id": "area-g-dependency-watcher",
   "watch_health": {
     "action": "Existing watcher remains live; no restart required.",
     "failure": null,
-    "fresh_manual_fetch": "PASS authority=e969d430284422a322778888c64d36ad40aa17ca; area-E=0d24ffba0d939c9ab7ee0187b9e29e5fdb49dcd7; area-C=40d4e7c7530bdd8e5c9604a9512d213334b36d4c",
+    "fresh_manual_fetch": "PASS authority=e969d430284422a322778888c64d36ad40aa17ca; area-E=0d24ffba0d939c9ab7ee0187b9e29e5fdb49dcd7; area-C=40d4e7c7530bdd8e5c9604a9512d213334b36d4c; origin/main=1bdf57b423ae84034184b8c4d2c441616c78301f",
     "last_successful_watcher_poll_utc": "2026-10-07T08:33:06Z",
     "status": "CURRENT_AUTHORITY_FETCHED",
     "transient_fetch_failures_utc": "2026-10-07T07:27:23Z through 2026-10-07T07:57:40Z",
-    "last_manual_fetch_utc": "2026-10-07T18:34:04Z",
+    "last_manual_fetch_utc": "2026-10-07T18:37:00Z",
     "latest_recovery_utc": "2026-10-07T16:52:20Z"
   },
   "watch_interval": "every_5_minutes",
@@ -453,9 +462,9 @@
     "copy_status": "BYTE_IDENTICAL_CONFIRMED_BY_PORTFOLIO_MANIFEST"
   },
   "g02_gen2_preflight": {
-    "observed_at_utc": "2026-10-07T18:26:19Z",
-    "status": "G01_GEN005_VERIFIED; A07_F03_CLOSURES_PENDING; G02_MUTATION_NOT_YET_AUTHORIZED",
-    "new_generation_created": false,
+    "observed_at_utc": "2026-10-07T18:37:00Z",
+    "status": "GEN2_BRANCH_CREATED_FROM_FRESH_MAIN; READ_ONLY_PREFLIGHT_COMPLETE; PRODUCT_PATH_MATERIALIZATION_PENDING",
+    "new_generation_created": true,
     "g02_product_mutation_started": false,
     "canonical_main_mutated": false,
     "current_authority_sha": "e969d430284422a322778888c64d36ad40aa17ca",
@@ -482,11 +491,12 @@
       "H3-G02-F03-BASE-001"
     ],
     "authority_gates": {
-      "E05": "RESOLVED_ACCEPTED_V1.0.1",
-      "SOURCEAUTH": "RESOLVED_ADMIN_AUTHORIZATION_CANDIDATE_CHECK_PENDING",
-      "A07": "OWNER_AUTHORIZED_CLOSURE_PENDING_AREA_G",
-      "F03": "OWNER_AUTHORIZED_CLOSURE_PENDING_AREA_G"
+      "E05": "RESOLVED_EXACT_BLOB_ALREADY_PRESENT_ON_MAIN; RECHECK_PATH_PARITY",
+      "SOURCEAUTH": "ADMIN_AUTHORIZATION_CURRENT; EXACT_CANDIDATE_CHECK_PENDING",
+      "A07": "EXACT_PATH_MANIFEST_PREPARED; TARGET_PARITY_PENDING",
+      "F03": "EXACT_PATH_MANIFEST_PREPARED; TARGET_PARITY_PENDING"
     },
-    "next_action": "Complete independent review and exact verification of Gen005. Then prepare G02 gen2 only on a fresh exact canonical-main base; close A07/F03 by the authorized exact predecessor paths and verify sourceauth on the G02 candidate."
+    "next_action": "Complete independent review and exact verification of Gen005. Then prepare G02 gen2 only on a fresh exact canonical-main base; close A07/F03 by the authorized exact predecessor paths and verify sourceauth on the G02 candidate.",
+    "base_sha": "1bdf57b423ae84034184b8c4d2c441616c78301f"
   }
 }
