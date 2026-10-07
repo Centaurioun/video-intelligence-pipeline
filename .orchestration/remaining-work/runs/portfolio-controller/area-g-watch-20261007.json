@@ -1,0 +1,119 @@
+{
+  "schema_version": "remaining-work-area-g-watch-audit.v1",
+  "portfolio_id": "REMAINING_WORK_EXECUTION_ATLAS_V1",
+  "goal_id": "REMAINING_WORK_PORTFOLIO_CONTROLLER_CONTINUOUS_COMPLETION",
+  "lane_id": "PORTFOLIO-AREA-G-WATCH-20261007",
+  "authority_base_sha": "5b8ca01fd4161242ff656bfb5a7c616ba546eea3",
+  "synchronized_refs": {
+    "origin_main": "3db8266985a900b0a8af562631b6c25f58ea8d0c",
+    "origin_controller_remaining_work_authoritative": "5b8ca01fd4161242ff656bfb5a7c616ba546eea3",
+    "origin_controller_area_g": "448ef2db53e429bf6990c885631dcf0ac5c173d6"
+  },
+  "area_g_controller": {
+    "state_ref": ".orchestration/remaining-work/areas/G/controller-state.json",
+    "controller_base_sha": "3db8266985a900b0a8af562631b6c25f58ea8d0c",
+    "status": "WAITING_EXTERNAL_DEPENDENCY",
+    "last_observed_at_utc": "2026-10-07T03:19:18Z",
+    "watch_sha": "5b8ca01fd4161242ff656bfb5a7c616ba546eea3",
+    "gate_result": "NOT_READY",
+    "watcher_snapshot_stale_vs_authority": false
+  },
+  "root_dependencies": {
+    "H3-A07": {
+      "atlas_state": "VERIFIED",
+      "candidate_sha": "92dc9ebb08c584a9e1c02b6a8185cc9f91b88204",
+      "contract_deltas": []
+    },
+    "H3-B05": {
+      "atlas_state": "READY",
+      "candidate_sha": null,
+      "blocker": "No terminal candidate identity; B-AUX handoff is reconciled and a launch overlay exists, but same-candidate review and exact verification gates remain pending.",
+      "handoff_ref": ".orchestration/remaining-work/runs/H3-B05/handoff-reconciliation-20261007.json",
+      "contract_deltas": []
+    },
+    "H3-C05": {
+      "atlas_state": "PLANNED",
+      "candidate_sha": null,
+      "blocker": "Locked on H3-B05 HARD_BUILD_DEPENDENCY.",
+      "contract_deltas": []
+    },
+    "H3-D05": {
+      "atlas_state": "PLANNED",
+      "candidate_sha": null,
+      "blocker": "H3-D02 is PLANNED and depends on locked H3-C05; D03 and D04 are VERIFIED.",
+      "contract_deltas": []
+    },
+    "H3-E05": {
+      "atlas_state": "VERIFIED",
+      "candidate_sha": "e52b91d38a9f9c6651a4203eccbe59b03d908905",
+      "contract_deltas": []
+    },
+    "H3-F03": {
+      "atlas_state": "READY",
+      "candidate_sha": null,
+      "blocker": "No terminal candidate identity; F02 durable handoff is READY_FOR_F03_INTAKE and F03 has not executed.",
+      "handoff_ref": ".orchestration/remaining-work/runs/H3-F02/durable-f03-handoff.json",
+      "contract_deltas": []
+    }
+  },
+  "convergence_disposition": {
+    "h3_g01": "NOT_READY",
+    "reason": "Four of six required roots lack immutable terminal candidate identities: B05, C05, D05, F03.",
+    "newly_ready_frontier": [
+      "H3-B05",
+      "H3-F03"
+    ],
+    "verify_frontier": [
+      "H3-B04"
+    ],
+    "repair_frontier": [],
+    "routing": [
+      {
+        "node": "H3-B05",
+        "route": "BUILD",
+        "condition": "Use current handoff overlay, then feature-review and exact-verify the same candidate; only then can C05 unlock."
+      },
+      {
+        "node": "H3-F03",
+        "route": "BUILD",
+        "condition": "Intake exact accepted F02 candidate and handoff; remain within explicitly authorized local-first scope."
+      },
+      {
+        "node": "H3-C05",
+        "route": "PARKED_DEPENDENCY",
+        "condition": "Unlock only after B05 reaches VERIFIED with immutable candidate identity."
+      },
+      {
+        "node": "H3-D02_then_H3-D05",
+        "route": "PARKED_DEPENDENCY",
+        "condition": "D02 remains gated by C05; D05 requires D02, D03, and D04."
+      },
+      {
+        "node": "H3-G01",
+        "route": "WAIT",
+        "condition": "Re-read authoritative Atlas and exact receipts after all six roots have terminal candidate identities."
+      }
+    ],
+    "hard_owner_boundary": "No genuine owner escalation identified. Protected/archive execution, provider activity, production render/export, Gate promotion, and canonical-main integration remain unauthorized or outside this watch; ordinary local BUILD/VERIFY routing stays within Atlas authority."
+  },
+  "evidence_refs": [
+    ".orchestration/remaining-work/areas/G/controller-state.json",
+    ".orchestration/remaining-work/atlas/atlas.json",
+    ".orchestration/remaining-work/runs/H3-B05/handoff-reconciliation-20261007.json",
+    ".orchestration/remaining-work/runs/H3-F02/durable-f03-handoff.json",
+    ".orchestration/remaining-work/atlas/progress.json",
+    "docs/agent-runs/run-20261007-p0a-current-main-successor/historical-evidence/a07-exact-verification.json",
+    ".orchestration/worker-receipts/E/H3-E05-G14-EXACT-VERIFICATION-20261006/g14.json",
+    ".orchestration/remaining-work/runs/H3-F02/review-generation-2/review.json",
+    ".orchestration/remaining-work/runs/H3-F02/verification/candidate-generation-2/verification.json"
+  ],
+  "limits": "Read-only audit of fetched durable state; no product/runtime execution, external/provider work, or Atlas mutation performed.",
+  "handoff": {
+    "base_sha": "5b8ca01fd4161242ff656bfb5a7c616ba546eea3",
+    "branch": "verification/portfolio-area-g-watch-20261007",
+    "changed_paths": [
+      ".orchestration/remaining-work/runs/portfolio-controller/area-g-watch-20261007.json"
+    ],
+    "commit_sha": null
+  }
+}

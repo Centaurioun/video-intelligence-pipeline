@@ -1,0 +1,28 @@
+{
+  "schema_version": "remaining-work-contract-transition.v1",
+  "status": "ACCEPTED",
+  "contract_id": "persistent_index_search",
+  "previous_fingerprint": "f44443703acd5fa2be30b99460bd4dfaf8e2c9d2",
+  "result_fingerprint": "c6159ddd1ddecd79948c7a8d858b52bf2e505c87",
+  "producer_task_id": "H3-B03",
+  "producer_candidate": {
+    "sha": "b73416b731b5332d780c56692ee5f42911d1fae8",
+    "tree": "7ba284887657461793c249de16a263838d295d0c"
+  },
+  "source_path": "experiments/persistent_local_index/search.py",
+  "source_blob": "c6159ddd1ddecd79948c7a8d858b52bf2e505c87",
+  "candidate_blob_matches": true,
+  "canonical_main": {
+    "sha": "3db8266985a900b0a8af562631b6c25f58ea8d0c",
+    "source_blob": "c6159ddd1ddecd79948c7a8d858b52bf2e505c87"
+  },
+  "verification_ref": ".orchestration/remaining-work/reconciliation/batch-002-reconciliation-20261003.json#H3-B03",
+  "verification_summary": {
+    "focused_tests": "47 passed",
+    "complete_suite": "195 passed, 10 skipped",
+    "review": "ACCEPT",
+    "contract_deltas": []
+  },
+  "historical_nonpromotion_ref": ".orchestration/remaining-work/runs/H3-C03/dependency-closure-reconciliation-20261006.json#historical_registry_dispositions.persistent_index_search",
+  "historical_nonpromotion_interpretation": "C03 recorded materialization without promotion while B03 producer authority was not reconciled; the now-VERIFIED exact B03 producer candidate authorizes this transition."
+}

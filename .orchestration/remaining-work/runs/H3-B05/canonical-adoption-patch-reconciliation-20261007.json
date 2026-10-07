@@ -1,0 +1,34 @@
+{
+  "schema_version": "h3-b05-selective-adoption-patch-reconciliation.v1",
+  "status": "REPAIRED_FROM_ACCEPTED_BLOBS",
+  "canonical_base": {
+    "sha": "3db8266985a900b0a8af562631b6c25f58ea8d0c",
+    "tree": "f55fc99950f4eaf79491c185057787dfae392faa"
+  },
+  "accepted_candidate": {
+    "sha": "2737b3499780dc66ced3cf8b06da53b63aa556b0",
+    "tree": "b772ded2d66ea71a5a2c1e3f3f23c1645975ec7b"
+  },
+  "original_patch": {
+    "ref": ".orchestration/remaining-work/runs/H3-B05/canonical-adoption/H3-B05-product-patch.patch",
+    "sha256": "b2bba5825f1a47403212b2c1b517579d65bc0082166c505b0526642f8cd17fbf",
+    "fresh_apply_check": "FAIL: zero-context hunk could not match coordinator.py at the exact unchanged main base"
+  },
+  "replacement_patch": {
+    "sha256": "fc98f62eb7f4068a51278996f909a64860a66cb9105130ae6f6486c24f827387",
+    "derivation": "full-index filtered git diff from exact canonical base to accepted candidate over only the three authorized paths",
+    "apply_check": "PASS"
+  },
+  "selective_candidate": {
+    "sha": "7daf80e7acac7ef33ff5958dde753415992e578f",
+    "tree": "bbd4bd4373c1d0ed72da39f8a9cc0c4cf986c941",
+    "changed_paths": [
+      "src/vip_fvs/cli.py",
+      "src/vip_fvs/coordinator.py",
+      "tests/vip_fvs/integration/test_product_index_query.py"
+    ],
+    "all_blobs_match_accepted_candidate": true,
+    "product_tree_matches_proposal": "bbd4bd4373c1d0ed72da39f8a9cc0c4cf986c941"
+  },
+  "scope_note": "No controller, Atlas, run, or other orchestration artifact is part of the product candidate or its PR."
+}

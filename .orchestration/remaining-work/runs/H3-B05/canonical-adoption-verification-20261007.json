@@ -1,0 +1,88 @@
+{
+  "portfolio_id": "REMAINING_WORK_EXECUTION_ATLAS_V1",
+  "goal_id": "REMAINING_WORK_PORTFOLIO_CONTROLLER_CONTINUOUS_COMPLETION",
+  "lane_id": "H3-B05-CANONICAL-ADOPTION-VERIFY-20261007",
+  "verifier_root": "/root",
+  "candidate": {
+    "commit": "7daf80e7acac7ef33ff5958dde753415992e578f",
+    "tree": "bbd4bd4373c1d0ed72da39f8a9cc0c4cf986c941",
+    "first_parent": "3db8266985a900b0a8af562631b6c25f58ea8d0c",
+    "expected_first_parent": "3db8266985a900b0a8af562631b6c25f58ea8d0c",
+    "branch": "verification/h3-b05-adoption-20261007",
+    "base_sha": "7daf80e7acac7ef33ff5958dde753415992e578f"
+  },
+  "base": {
+    "commit": "3db8266985a900b0a8af562631b6c25f58ea8d0c",
+    "tree": "f55fc99950f4eaf79491c185057787dfae392faa",
+    "observed_tree": "f55fc99950f4eaf79491c185057787dfae392faa"
+  },
+  "changed_paths": [
+    "src/vip_fvs/cli.py",
+    "src/vip_fvs/coordinator.py",
+    "tests/vip_fvs/integration/test_product_index_query.py"
+  ],
+  "path_check": {
+    "command": "git diff --name-status 3db8266985a900b0a8af562631b6c25f58ea8d0c 7daf80e7acac7ef33ff5958dde753415992e578f",
+    "result": "PASS",
+    "observed": "M src/vip_fvs/cli.py; M src/vip_fvs/coordinator.py; A tests/vip_fvs/integration/test_product_index_query.py"
+  },
+  "blob_parity": {
+    "reference_commit": "2737b3499780dc66ced3cf8b06da53b63aa556b0",
+    "result": "PASS",
+    "paths": {
+      "src/vip_fvs/cli.py": "6e5bcb6295416c1e8975a7f275807e16480f39d8",
+      "src/vip_fvs/coordinator.py": "18ce7f476a6d3e2ce8565645f57724b291a19ac5",
+      "tests/vip_fvs/integration/test_product_index_query.py": "d96c60a99a34b4fc0bd0902cd056d568a3b6ab10"
+    }
+  },
+  "checks": [
+    {
+      "name": "diff_check",
+      "command": "git diff --check 3db8266985a900b0a8af562631b6c25f58ea8d0c 7daf80e7acac7ef33ff5958dde753415992e578f",
+      "result": "PASS"
+    },
+    {
+      "name": "focused_tests",
+      "command": "PYTHONPATH=src:experiments /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest -q tests/vip_fvs/unit/test_coordinator.py tests/vip_fvs/integration/test_cli_acceptance.py tests/vip_fvs/integration/test_product_index_query.py tests/vip_fvs/adversarial/test_v4_pre_runtime_authorization.py tests/vip_fvs/integration/test_local_semantic_synthetic.py",
+      "result": "PASS",
+      "summary": "49 passed in 0.54s"
+    },
+    {
+      "name": "compileall",
+      "command": "python3 -m compileall -q src/vip_fvs tests/vip_fvs",
+      "result": "PASS",
+      "exit_code": 0
+    },
+    {
+      "name": "high_confidence_secret_scan",
+      "command": "git grep -IlE -e 'AIza[0-9A-Za-z_-]{20,}' -e 'AKIA[0-9A-Z]{16}' -e 'ASIA[0-9A-Z]{16}' -e 'gh[pousr]_[A-Za-z0-9_]{20,}' -e 'github_pat_[A-Za-z0-9_]{20,}' -e 'sk-[A-Za-z0-9_-]{20,}' -e 'tlk_[A-Za-z0-9_-]{20,}' -e 'xox[baprs]-[A-Za-z0-9-]{20,}' -e '-----BEGIN( [A-Z]+)? PRIVATE KEY-----' 7daf80e7acac7ef33ff5958dde753415992e578f --",
+      "result": "PASS",
+      "summary": "No tracked candidate-tree matches"
+    },
+    {
+      "name": "initial_test_invocation",
+      "command": "python -m pytest -q <focused suite>",
+      "result": "ENVIRONMENT_RETRY",
+      "summary": "python was not found on PATH"
+    },
+    {
+      "name": "default_python_test_invocation",
+      "command": "python3 -m pytest -q <focused suite>",
+      "result": "ENVIRONMENT_RETRY",
+      "summary": "No module named pytest"
+    },
+    {
+      "name": "repository_venv_initial_test_invocation",
+      "command": "/Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest -q <focused suite>",
+      "result": "ENVIRONMENT_RETRY",
+      "summary": "Initial collection omitted project import roots; ModuleNotFoundError for vip_fvs and gate0"
+    },
+    {
+      "name": "repository_verifier_secret_scan_equivalent",
+      "command": "Candidate-tree tracked-file scan using credential patterns from scripts/verify-workspace.sh",
+      "result": "PASS",
+      "summary": "No matches"
+    }
+  ],
+  "verdict": "VERIFIED_PASS"
+}

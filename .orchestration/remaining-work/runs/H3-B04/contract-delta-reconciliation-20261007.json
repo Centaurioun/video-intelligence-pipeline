@@ -1,0 +1,54 @@
+{
+  "schema_version": "remaining-work-contract-delta-reconciliation.v1",
+  "status": "CONTRACT_RECONCILED_REVERIFICATION_PENDING",
+  "problem_id": "H3-B04-CD-002",
+  "producer_transition_ref": ".orchestration/remaining-work/runs/H3-B03/contract-transition-20261007.json",
+  "contract": {
+    "id": "persistent_index_search",
+    "old_fingerprint": "f44443703acd5fa2be30b99460bd4dfaf8e2c9d2",
+    "new_fingerprint": "c6159ddd1ddecd79948c7a8d858b52bf2e505c87",
+    "kind": "GIT_BLOB",
+    "source": "experiments/persistent_local_index/search.py@b73416b731b5332d780c56692ee5f42911d1fae8"
+  },
+  "candidate_lineage": {
+    "producer_sha": "b73416b731b5332d780c56692ee5f42911d1fae8",
+    "producer_tree": "7ba284887657461793c249de16a263838d295d0c",
+    "b04_sha": "73959e08ce962d9d21d294b29a703afc69e54009",
+    "b04_tree": "aeed9823c3adc66f8ce6c5d2b2f4bfc0fe4b04df",
+    "b04_search_blob": "c6159ddd1ddecd79948c7a8d858b52bf2e505c87",
+    "main_sha": "3db8266985a900b0a8af562631b6c25f58ea8d0c",
+    "main_search_blob": "c6159ddd1ddecd79948c7a8d858b52bf2e505c87"
+  },
+  "preserved_history": {
+    "old_core": ".orchestration/remaining-work/prompts/H3-B04/core.md",
+    "old_core_version": "h3-b04-core-v1.0.0",
+    "old_registry_fingerprint": "f44443703acd5fa2be30b99460bd4dfaf8e2c9d2",
+    "c03_nonpromotion_record": ".orchestration/remaining-work/runs/H3-C03/dependency-closure-reconciliation-20261006.json"
+  },
+  "new_core": {
+    "ref": ".orchestration/remaining-work/prompts/H3-B04/v1.0.1/core.md",
+    "metadata_ref": ".orchestration/remaining-work/prompts/H3-B04/v1.0.1/core.json",
+    "version": "h3-b04-core-v1.0.1",
+    "sha256": "e30f84039cb96a98fccf0a56230ff5a38fdc40274fdedab76bcec6879e917901",
+    "scope_delta": "only persistent_index_search consumed fingerprint"
+  },
+  "new_overlay": {
+    "ref": ".orchestration/remaining-work/prompts/H3-B04/overlay-contract-delta-003.json",
+    "version": "h3-b04-overlay-contract-delta-003-v1.0.0"
+  },
+  "exact_candidate_unchanged": true,
+  "product_code_rebuild": false,
+  "consumer_impact": {
+    "H3-B04": "DIRTY_BY_CONTRACT_DELTA pending exact re-verification",
+    "H3-B05": "temporarily DIRTY_BY_CONTRACT_DELTA because its hard build dependency H3-B04 is reconciling; its consumed contracts and accepted product blobs are unchanged"
+  },
+  "six_cycle_audit": {
+    "cycle_1_authority_traceability": "B03 is VERIFIED at exact candidate/tree; its historical consumed fingerprint remains preserved; current contract output is bound to the candidate blob and canonical main blob.",
+    "cycle_2_implementation_correctness": "B03 changes bounded metadata expansion for exact top-k when metadata is absent/inactive; the stable search API and rank/provenance fields remain unchanged.",
+    "cycle_3_verification": "B03 exact receipt reports 47 focused and 195 passed/10 skipped; B04 fresh exact run at same candidate passed 13 before being blocked solely on old registry fingerprint; new verifier will bind c615.",
+    "cycle_4_architecture_integration": "Only the persistent_index_search contract record and dependent B04 frozen-core input change; no new product seam or service is introduced.",
+    "cycle_5_repository_operations": "Historical C03 nonpromotion record, B03/B04 v1.0.0 core, and the B04 product candidate remain immutable; new files are versioned authority artifacts.",
+    "cycle_6_next_frontier": "Reverify B04 exact candidate; if VERIFIED, restore B05 READY and proceed with only the authorized selective canonical adoption."
+  },
+  "next_condition": "fresh exact B04 verification receipt bound to 73959e08ce962d9d21d294b29a703afc69e54009 and a clean current Atlas verifier"
+}

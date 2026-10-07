@@ -82,9 +82,9 @@
     },
     {
       "id": "persistent_index_search",
-      "fingerprint": "f44443703acd5fa2be30b99460bd4dfaf8e2c9d2",
+      "fingerprint": "c6159ddd1ddecd79948c7a8d858b52bf2e505c87",
       "kind": "GIT_BLOB",
-      "source": "experiments/persistent_local_index/search.py@main"
+      "source": "experiments/persistent_local_index/search.py@b73416b731b5332d780c56692ee5f42911d1fae8"
     },
     {
       "id": "persistent_index_storage",

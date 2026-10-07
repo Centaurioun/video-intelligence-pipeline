@@ -1,0 +1,61 @@
+{
+  "schema_version": "portfolio-area-watch-audit.v1",
+  "portfolio_id": "REMAINING_WORK_EXECUTION_ATLAS_V1",
+  "goal_id": "REMAINING_WORK_PORTFOLIO_CONTROLLER_CONTINUOUS_COMPLETION",
+  "lane_id": "PORTFOLIO-AREA-A-WATCH-20261007",
+  "base_sha": "5b8ca01fd4161242ff656bfb5a7c616ba546eea3",
+  "refs_observed_after_fetch": {
+    "origin/main": "3db8266985a900b0a8af562631b6c25f58ea8d0c",
+    "origin/execution/area-a-continuous-successor-chain-20261007": "d9f66303ac57f2c19697aac116aa4a857e7e3cbc",
+    "origin/controller/area/A": "e224bfd1df391692ba074be5a3d757ae7d1edfc2"
+  },
+  "candidate": {
+    "task_id": "H3-A03",
+    "base_sha": "49b62f27fa70f499fac3cab3c3c9dded1054bd2a",
+    "sha": "db7b5c665e985727913f991621b105f5ac5a615e",
+    "tree": "6cc7e58511fd1b05c2f46c8cdf6cb9eb7c2deede",
+    "parent_matches_base": true,
+    "candidate_ancestor_of_execution_head": true,
+    "changed_paths_match_receipt": true,
+    "changed_paths": [
+      "src/gate0/feasibility/macos_stage_b_evidence_projection.py",
+      "tests/gate0/unit/evidence_dag_fixtures.py",
+      "tests/gate0/unit/test_evidence_projection.py"
+    ],
+    "changed_paths_within_write_domain": true
+  },
+  "evidence": {
+    "controller_handoff": ".orchestration/area-control/A/receipts/H3-A03-handoff.json@e224bfd1df391692ba074be5a3d757ae7d1edfc2",
+    "build_handoff": ".orchestration/remaining-work/runs/H3-A03/handoff.json@d9f66303ac57f2c19697aac116aa4a857e7e3cbc",
+    "build_evidence": ".orchestration/remaining-work/runs/H3-A03/build-evidence.json@d9f66303ac57f2c19697aac116aa4a857e7e3cbc",
+    "feature_review": ".orchestration/remaining-work/runs/H3-A03/reviews/VERIFY-H3-A03-FEATURE-01.json@d9f66303ac57f2c19697aac116aa4a857e7e3cbc",
+    "exact_verification": {
+      "candidate_sha": "db7b5c665e985727913f991621b105f5ac5a615e",
+      "command": "PYTHONPATH=.:src /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/pytest -q tests/gate0/unit/test_evidence_projection.py",
+      "result": "148 passed in 105.63s",
+      "source": ".orchestration/remaining-work/runs/H3-A03/build-evidence.json@d9f66303ac57f2c19697aac116aa4a857e7e3cbc"
+    },
+    "feature_review_status": "NO_FINDINGS",
+    "review_candidate_sha": "db7b5c66e5e985727913f991621b105f5ac5a615e",
+    "review_candidate_tree": "6cc7e58511fd1b05c2f46c8cdf6cb9eb7c2deede",
+    "review_runtime_limitation": "Review lane did not run tests; exact-candidate runtime result is recorded in build-evidence.",
+    "consumed_contract_fingerprints_match_atlas": true,
+    "contract_deltas": [],
+    "problem_ids": [],
+    "atlas_owner_receipt_state": "A03 BUILD_GREEN_HANDOFF_PUBLISHED; A04 PLANNED_WAITING_PORTFOLIO_DEPENDENCY_RECONCILIATION"
+  },
+  "disposition": {
+    "H3-A03": "BUILD_GREEN_ACCEPTED_AS_HARD_BUILD_DEPENDENCY",
+    "H3-A04": "READY",
+    "basis": "Exact candidate lineage, path scope, candidate-bound 148-test result, matching candidate/tree feature review with NO_FINDINGS, unchanged consumed contracts, and no open problems. A03 is build-green; this receipt does not label it VERIFIED.",
+    "global_atlas_mutated": false
+  },
+  "audit_limitations": [
+    "Candidate commit itself contains product code/tests only; durable handoff, review, and verification receipts are on its execution successor commit.",
+    "The audit reads current authoritative Atlas at origin/main; the Area-A controller state records the dependency as awaiting external Portfolio Controller reconciliation."
+  ],
+  "audit_status": "PASS_FOR_DEPENDENCY_RECONCILIATION",
+  "receipt_changed_paths": [
+    ".orchestration/remaining-work/runs/portfolio-controller/area-a-watch-20261007.json"
+  ]
+}

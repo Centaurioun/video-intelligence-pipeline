@@ -16,7 +16,7 @@
     "persistent_index_terminal": "3a799fdc1c928a7b04a8f55c05ad098a80878bcd",
     "persistent_index_attempt4": "279c585d62becee5d369077c063d634fe54524a5",
     "persistent_index_indexer": "875122c70f9b35bd6fae2a68d734f602bb7aeb84",
-    "persistent_index_search": "f44443703acd5fa2be30b99460bd4dfaf8e2c9d2",
+    "persistent_index_search": "c6159ddd1ddecd79948c7a8d858b52bf2e505c87",
     "persistent_index_storage": "c95c180dc44abc59590249880d3162cc8aab7b56",
     "vip_fvs_local_semantic": "a00fd25861358a022f1fcfc97eae434f5bd62bc8",
     "vip_fvs_retrieval_adapter": "348bf9979e5c2e0a77e338e7cb5ff84910db2ad6",
@@ -832,7 +832,7 @@
     {
       "id": "H3-A05",
       "level": "H3",
-      "title": "Complete Tasks 7\u20138 seal/capability binding and compatibility surface",
+      "title": "Complete Tasks 7–8 seal/capability binding and compatibility surface",
       "parent_id": "H2-A3",
       "weight": 3,
       "state": "PLANNED",
@@ -890,7 +890,7 @@
     {
       "id": "H3-A06",
       "level": "H3",
-      "title": "Complete Tasks 9\u201310 privacy/seal-consumption and adversarial closure",
+      "title": "Complete Tasks 9–10 privacy/seal-consumption and adversarial closure",
       "parent_id": "H2-A3",
       "weight": 3,
       "state": "VERIFIED",
@@ -960,7 +960,7 @@
     {
       "id": "H3-A07",
       "level": "H3",
-      "title": "Complete Tasks 11\u201312 terminal reference arms, retention, serializers, and reproducibility package",
+      "title": "Complete Tasks 11–12 terminal reference arms, retention, serializers, and reproducibility package",
       "parent_id": "H2-A3",
       "weight": 3,
       "state": "VERIFIED",
@@ -1191,7 +1191,12 @@
           "fingerprint": "c95c180dc44abc59590249880d3162cc8aab7b56"
         }
       ],
-      "produced_contracts": [],
+      "produced_contracts": [
+        {
+          "id": "persistent_index_search",
+          "fingerprint": "c6159ddd1ddecd79948c7a8d858b52bf2e505c87"
+        }
+      ],
       "write_domain": [
         "experiments/persistent_local_index/search.py",
         "experiments/persistent_local_index/tests/test_search.py",
@@ -1215,18 +1220,18 @@
       "title": "Decouple FVS retrieval/local-semantic adapters from experiment-shaped coupling through a stable product seam",
       "parent_id": "H2-B2",
       "weight": 3,
-      "state": "VERIFY_READY",
+      "state": "DIRTY_BY_CONTRACT_DELTA",
       "candidate_generation": {
         "sha": "73959e08ce962d9d21d294b29a703afc69e54009",
         "tree": "aeed9823c3adc66f8ce6c5d2b2f4bfc0fe4b04df",
-        "prompt_core_version": "h3-b04-core-v1.0.0",
-        "overlay_version": "h3-b04-overlay-v1.0.0",
+        "prompt_core_version": "h3-b04-core-v1.0.1",
+        "overlay_version": "h3-b04-overlay-contract-delta-003-v1.0.0",
         "contract_fingerprints": {
           "vip_fvs_local_semantic": "851b18616d0b2e338e8221728bcfa5b423462156",
           "vip_fvs_retrieval_adapter": "473948ce43ecc41f1b5e68a0208f58b217457fd0",
           "persistent_index_attempt4": "279c585d62becee5d369077c063d634fe54524a5",
           "persistent_index_model_space": "6d1ec3ff52076e4c3d85c18f1fa4cc81550d7384",
-          "persistent_index_search": "f44443703acd5fa2be30b99460bd4dfaf8e2c9d2"
+          "persistent_index_search": "c6159ddd1ddecd79948c7a8d858b52bf2e505c87"
         }
       },
       "dependencies": [
@@ -1258,7 +1263,7 @@
         },
         {
           "id": "persistent_index_search",
-          "fingerprint": "f44443703acd5fa2be30b99460bd4dfaf8e2c9d2"
+          "fingerprint": "c6159ddd1ddecd79948c7a8d858b52bf2e505c87"
         }
       ],
       "produced_contracts": [
@@ -1286,11 +1291,13 @@
       ],
       "resource_class": "LIGHTWEIGHT_CPU_TEST",
       "executor_mode": "PARALLEL_PORTFOLIO",
-      "prompt_core_ref": ".orchestration/remaining-work/prompts/H3-B04/core.md",
-      "prompt_core_sha256": "7e6cd14d017776d6f8f871db12f7befb3144e280420312705656c529a73e7cec",
-      "overlay_ref": ".orchestration/remaining-work/prompts/H3-B04/overlay-authority-reconciliation-002.json",
+      "prompt_core_ref": ".orchestration/remaining-work/prompts/H3-B04/v1.0.1/core.md",
+      "prompt_core_sha256": "e30f84039cb96a98fccf0a56230ff5a38fdc40274fdedab76bcec6879e917901",
+      "overlay_ref": ".orchestration/remaining-work/prompts/H3-B04/overlay-contract-delta-003.json",
       "verification_ref": null,
-      "problem_ids": [],
+      "problem_ids": [
+        "H3-B04-CD-002"
+      ],
       "unlocks": [
         "H3-B05",
         "H3-C02"
@@ -1302,7 +1309,7 @@
       "title": "Complete product-facing local index/query orchestration without assuming daemon or remote service infrastructure",
       "parent_id": "H2-B2",
       "weight": 3,
-      "state": "READY",
+      "state": "DIRTY_BY_CONTRACT_DELTA",
       "candidate_generation": null,
       "dependencies": [
         {
@@ -1345,7 +1352,9 @@
       "prompt_core_sha256": "2e7f7cd2562118169875aa11563b1026f96deee5e30f73d871de501f4a890a63",
       "overlay_ref": ".orchestration/remaining-work/prompts/H3-B05/overlay-current-handoff-20261007.json",
       "verification_ref": null,
-      "problem_ids": [],
+      "problem_ids": [
+        "H3-B04-CD-002"
+      ],
       "unlocks": [
         "H3-C05",
         "H3-G01",
