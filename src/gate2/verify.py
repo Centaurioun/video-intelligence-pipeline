@@ -3,7 +3,9 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 from collections import Counter
+from pathlib import Path
 from typing import Any, Mapping
 
 _EVIDENCE_CLASSES = {
@@ -21,7 +23,7 @@ def canonical_digest(value: Any) -> str:
     return hashlib.sha256(encoded).hexdigest()
 
 
-def verify_evidence(evidence: Mapping[str, Any], expected_contract: Mapping[str, Any]) -> dict[str, Any]:
+def verify_evidence(evidence: Mapping[str, Any], expected_contract: Mapping[str, Any], *, carrier_root: str | Path | None = None) -> dict[str, Any]:
     """Validate identity, carriers and decision binding; any defect rejects the envelope."""
     errors: list[str] = []
     if not isinstance(evidence, Mapping) or not isinstance(expected_contract, Mapping):
@@ -74,6 +76,7 @@ def verify_evidence(evidence: Mapping[str, Any], expected_contract: Mapping[str,
         observations = []
     counts: Counter[str] = Counter()
     repetitions_seen: dict[str, set[int]] = {}
+    root = Path(carrier_root).resolve() if carrier_root is not None else None
     for item in observations:
         if not isinstance(item, Mapping):
             errors.append("observation must be an object")
@@ -111,14 +114,44 @@ def verify_evidence(evidence: Mapping[str, Any], expected_contract: Mapping[str,
             carrier_hash = item.get("carrier_sha256")
             if not isinstance(item.get("carrier_path"), str) or not isinstance(carrier_hash, str) or len(carrier_hash) != 64 or any(c not in "0123456789abcdef" for c in carrier_hash):
                 errors.append(f"measured carrier provenance missing for {metric}")
-        elif "value" in item or item.get("carrier_path") is not None or item.get("carrier_sha256") is not None:
+            elif root is None:
+                errors.append(f"carrier root required for measured carrier {metric}")
+            else:
+                rel = Path(item["carrier_path"])
+                candidate_path = (root / rel).resolve()
+                if rel.is_absolute() or not candidate_path.is_relative_to(root):
+                    errors.append(f"carrier path escapes evidence root for {metric}")
+                else:
+                    try:
+                        raw = candidate_path.read_bytes()
+                        if hashlib.sha256(raw).hexdigest() != carrier_hash:
+                            errors.append(f"carrier content hash mismatch for {metric}")
+                        else:
+                            carrier = json.loads(raw)
+                            records = carrier if isinstance(carrier, list) else carrier.get("observations") if isinstance(carrier, Mapping) else None
+                            if not isinstance(records, list):
+                                errors.append(f"carrier has no observation records for {metric}")
+                            else:
+                                rep = item.get("repetition")
+                                matches = [row for row in records if isinstance(row, Mapping) and row.get("repetition") == rep]
+                                if len(matches) != 1:
+                                    errors.append(f"carrier repetition missing or ambiguous for {metric}")
+                                else:
+                                    row = matches[0]
+                                    if row.get("unit") != item.get("unit") or row.get("value") != item.get("value"):
+                                        errors.append(f"carrier observation mismatch for {metric}")
+                            if isinstance(carrier, Mapping) and carrier.get("metric_id", metric) != metric:
+                                errors.append(f"carrier metric identity mismatch for {metric}")
+                    except (OSError, UnicodeDecodeError, json.JSONDecodeError, ValueError):
+                        errors.append(f"carrier unavailable or invalid JSON for {metric}")
+        elif item.get("value") is not None or item.get("carrier_path") is not None or item.get("carrier_sha256") is not None:
             errors.append(f"NOT_OBSERVED carrier contains measured value/provenance for {metric}")
         value = item.get("value")
-        if item.get("status") == "MEASURED" and (isinstance(value, bool) or not isinstance(value, (int, float))):
+        if item.get("status") == "MEASURED" and (isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value)):
             errors.append(f"missing numeric carrier for {metric}")
         if isinstance(item.get("repetition"), bool) or not isinstance(item.get("repetition"), int):
             errors.append(f"invalid repetition index for {metric}")
-        elif not isinstance(definition.get("repetitions"), int) or item["repetition"] < 0 or item["repetition"] >= definition["repetitions"]:
+        elif not isinstance(definition.get("repetitions"), int) or item["repetition"] < 1 or item["repetition"] > definition["repetitions"]:
             errors.append(f"repetition index outside contract for {metric}")
         else:
             seen = repetitions_seen.setdefault(metric, set())
