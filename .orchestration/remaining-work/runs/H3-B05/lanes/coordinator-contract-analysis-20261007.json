@@ -1,0 +1,42 @@
+{
+  "schema_version": "h3-b05-coordinator-contract-analysis.v1",
+  "lane_id": "RW-H3-B05-COORDINATOR-CONTRACT-ANALYSIS-20261007",
+  "base_sha": "b96f0965fb6b0193b3032ee43b59b0c9c78d09c5",
+  "status": "ANALYSIS_COMPLETE",
+  "scope": "read-only source and test analysis; no runtime/media/model/network activity",
+  "findings": {
+    "frozen_core": ".orchestration/remaining-work/prompts/H3-B05/v1.0.1/core.md; requires independent index_local_source and query_local_index over SemanticIndexEngine with explicit checked runtime/semantic-space; query must be source-path-free/read-only; index must avoid downstream editorial/render/QC; concise deterministic JSON",
+    "b04_seam": "src/vip_fvs/semantic_index.py exports SemanticIndexEngine.build_generation_spec(space), index_source(path, root, spec, image_embedder), query(root, spec, texts, text_embedder, top_k); SearchHit and IndexSummary are stable result types. Current retrieval_adapter.retrieve still couples build/index/query and defaults engine internally. B04 candidate 73959e08 adds provenance assertions only; handoff marks B04 VERIFY_READY, HARD_BUILD_DEPENDENCY satisfied.",
+    "runtime": "src/vip_fvs/local_semantic.py CheckedLocalSemanticRuntime bundles callable image/text embedders, SemanticSpace, fake marker, runtime_identity. Prefer explicit runtime plus explicit semantic_space argument at coordinator boundary; validate checked runtime and identity coherence; pass engine explicitly with no default implicit fake/model runtime.",
+    "authority": "Existing real run authorizes before source existence/runtime construction through pilot authorization and checks source path+digest, model root/revision/weights, index/output roots. New index-local real mode must authorize exact source/index/model/space before opening runtime or decoding/indexing; query-local must not demand or open source path and should validate explicit local runtime/space against the existing generation identity before embedding. Existing pilot envelope includes output-root and full run-stage scope; its fit for index-only and query-only is an open contract question. Do not weaken or reuse it as authorization without checking operation scope; no source access on query.",
+    "provenance_determinism": "Return sorted-key compact JSON with operation, generation_id, space_id, fake/runtime identity, counts (indexed/skipped/reused/failed) for index; query texts in caller order and deterministic hit order with query/rank/score/row_id/source digest/path/PTS/timebase/timestamp/thumbnail status. Preserve SearchHit temporal domains as semantic retrieval locators, not edit boundaries. Avoid timestamps, random IDs, exception reprs, unstable absolute-path rewriting, and float reformatting beyond standard JSON serialization. Bind invocation/source identity where available without fabricating evidence.",
+    "tests": [
+      "Inject spy engine/runtime/space; assert index calls build_generation_spec then index_source only, supplies exact source/root/spec/image embedder, serializes stable summary counts and IDs, and never queries or invokes later stages.",
+      "Index-local rejects absent/untyped runtime, missing embedding callable/space, semantic-space mismatch, and real-mode authorization failure before model factory/decode/index calls; no fake fallback unless explicit fake mode.",
+      "Query-local takes no source argument/CLI source flag; existing-generation query delegates build spec + query only, embeds text only, never calls index_source/decode/image embedder, and repeated calls preserve generation/space/hit provenance/order.",
+      "Fail closed on missing generation or incompatible semantic space; verify no index mutation after query by snapshot/digest of generation artifacts.",
+      "CLI parser/dispatch tests cover required arguments, explicit fake flag, missing real inputs, deterministic compact JSON, plus existing run/prepare-real/resume-real/preview-real dispatch regression. Frozen integration target tests/vip_fvs/integration/test_product_index_query.py is absent at this base and must be added in its exclusive write domain."
+    ],
+    "open_assumptions": [
+      "Whether runtime and semantic_space are both separate required parameters or runtime plus a checked equality assertion is intended; core wording favors explicit separate parameters.",
+      "Exact operation-scoped authorization envelope for real index-local/query-local is unspecified by the inspected core; do not infer owner permission from checked runtime alone.",
+      "B04 commit inspected is the VERIFY_READY candidate, while current worktree source appears to contain its protocol seam; launch overlay uses prior main as base. Reconcile exact accepted B04 implementation before coding.",
+      "No named invocation/attempt identifier is mandated for standalone operations; use deterministic caller-supplied value or omit rather than inventing one."
+    ],
+    "evidence_paths": [
+      ".orchestration/remaining-work/prompts/H3-B05/v1.0.1/core.md",
+      ".orchestration/remaining-work/runs/H3-B05/handoff-reconciliation-20261007.json",
+      ".orchestration/remaining-work/prompts/H3-B05/overlay-current-handoff-20261007.json",
+      "src/vip_fvs/semantic_index.py",
+      "src/vip_fvs/local_semantic.py",
+      "src/vip_fvs/retrieval_adapter.py",
+      "src/vip_fvs/coordinator.py",
+      "src/vip_fvs/cli.py",
+      "src/vip_fvs/pilot_authorization.py",
+      "tests/vip_fvs/unit/test_semantic_index.py",
+      "tests/vip_fvs/unit/test_retrieval_adapter.py",
+      "tests/vip_fvs/unit/test_coordinator.py",
+      "tests/vip_fvs/adversarial/test_v4_pre_runtime_authorization.py"
+    ]
+  }
+}
