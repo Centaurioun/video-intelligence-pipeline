@@ -11,11 +11,11 @@
   },
   "status": "WAITING_EXTERNAL_DEPENDENCY",
   "watch_ref": "refs/heads/controller/remaining-work/authoritative",
-  "watch_sha": "8258bb30a0917a69a9225af80a4c9e93fe721fb3",
+  "watch_sha": "dd1088c3d5a26ffa56191b6e343e4e9239722961",
   "watch_sha_remote_verified": true,
   "watch_automation_id": "area-g-dependency-watcher",
   "watch_interval": "every_5_minutes",
-  "last_observed_at_utc": "2026-10-07T04:38:30Z",
+  "last_observed_at_utc": "2026-10-07T04:50:53Z",
   "required_terminal_roots": [
     "H3-A07",
     "H3-B05",
@@ -63,7 +63,7 @@
     }
   },
   "gate_result": "NOT_READY",
-  "gate_reason": "Current authority 8258bb30 and Portfolio handoff consumption confirm H3-D05 is the sole unresolved G01/G03 hard dependency. H3-D05 remains DIRTY_BY_CONTRACT_DELTA under H3-D05-CONTRACT-001 with owner_action_required=true and no candidate. No G01/G02/G03 item is READY.",
+  "gate_reason": "Authority dd1088c3 is a newer Area-A reconciliation and does not change Area-G readiness. H3-D05 remains DIRTY_BY_CONTRACT_DELTA under H3-D05-CONTRACT-001 with owner_action_required=true and no candidate; it is still the sole unresolved G01/G03 hard dependency.",
   "next_action": "Continue low-cost periodic fetches and re-read exact root receipts. Await owner-authorized versioned resolution of H3-D05-CONTRACT-001 and a fresh terminal D05 candidate; launch G01 only when all six roots satisfy current dependency semantics with immutable identities.",
   "g01_frozen_core": ".orchestration/remaining-work/prompts/H3-G01/core.md",
   "g01_frozen_core_version": "h3-g01-core-v1.0.0",
