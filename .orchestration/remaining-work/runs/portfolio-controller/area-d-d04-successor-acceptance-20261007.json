@@ -67,6 +67,13 @@
     "git_diff_check": "PASS",
     "workspace_verifier": "FAILED_WITH_BASELINE_FINDINGS: non-main branch, reference-pack source/map integrity, missing prototype .env.local, and four pre-existing vip_fvs source-authorization findings",
     "gitleaks": "2 historical generic-api-key findings in unrelated docs; zero findings in this reconciliation changed-file set",
-    "d05_packet_preflight": "Deferred until candidate overlays are committed, because the preflight requires overlay_ref to exist in HEAD."
+    "d05_packet_preflight": {
+      "command": "PYTHONPATH=src python3 scripts/preflight-remaining-work-launch.py packet --root . --task-id H3-D05 --overlay .orchestration/remaining-work/prompts/H3-D05/overlay-after-d04-omission-successor-20261007.json",
+      "result": "PASS",
+      "verified_against_controller_commit": "e866e64a3cd02b25392071f3c2ff3a9b1fc1ab1b",
+      "base_sha": "1bdf57b423ae84034184b8c4d2c441616c78301f",
+      "dependency_and_contract_checks": "MATCH",
+      "workspace_action": "CREATE_ISOLATED_WORKTREE"
+    }
   }
 }
