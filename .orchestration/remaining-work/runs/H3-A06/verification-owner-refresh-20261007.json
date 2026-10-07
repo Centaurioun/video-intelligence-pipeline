@@ -1,8 +1,8 @@
 {
   "schema_version": "area-a06-verification-receipt.v1",
   "task_id": "H3-A06",
-  "status": "BUILD_GREEN_OWNER_AUTHORIZED_PROBLEM_REMEDIATION",
-  "authority_head": "a107220b64927359a2e71b29657ee10e579c8dd0",
+  "status": "BUILD_GREEN_CURRENT_AUTHORITY_VERIFIED",
+  "authority_head": "8033e65d070e029df746408cf3740b1b0f87722c",
   "atlas_state": "READY",
   "candidate": {
     "sha": "e81afeff19362c2e39a6b39d991f5843988910bd",
@@ -43,21 +43,25 @@
   "feature_review": {
     "disposition": "PASS",
     "reviewer": "independent Luna Medium Code Reviewer",
-    "finding_resolved": "S9 ordered member key/filename pairs derive from pinned spec blob d3d7a4611e375317e651049bceb345fe0d879744; wrong, missing, extra, or reordered pairs fail"
+    "authority_head": "8033e65d070e029df746408cf3740b1b0f87722c",
+    "authority_overlay_sha256": "9ebae83f10edde97f06cd9e870fbe900c90d85cfd31acdef95cb1fd301522eef",
+    "candidate_sha": "e81afeff19362c2e39a6b39d991f5843988910bd",
+    "finding": "No remaining material findings; S9 ordered key/filename pairs derive from pinned successor spec blob d3d7a4611e375317e651049bceb345fe0d879744."
   },
   "preflight": {
     "command": "PYTHONPATH=src python3 scripts/preflight-remaining-work-launch.py packet --root . --task-id H3-A06 --overlay .orchestration/remaining-work/prompts/H3-A06/overlay-owner-authorized-a05-reconciliation-20261007.json --worktree /private/tmp/h3-a06-owner-refresh-20261007",
-    "result": "FAIL_OPEN_PROBLEM_PRESENT",
+    "result": "FAIL_BASE_NOT_ANCESTOR_OF_CURRENT_MAIN",
     "checks": {
       "contract_fingerprints": "MATCH",
       "core_hash": "4d716726a0861332d0bc21b24b36692a0a48d8d1e8adf22df28abfb3ae9277e9",
       "dependencies": "MATCH",
       "implementation_authority": "MATCH",
       "implementation_authorization_sha256": "ce17ee6c3bc4952c48c308fbf6789a0a20bb329674e120c3b4e84c4aadecb6f6",
-      "lane": "BUILD"
+      "problems_and_deltas": "CLEAR_OR_LANE_APPROPRIATE",
+      "current_main_sha": "1bdf57b423ae84034184b8c4d2c441616c78301f"
     },
-    "problem": "H3-A06-PREDECESSOR-COMPAT-001",
-    "disposition": "The owner-authorized NEW_RECONCILED_SUCCESSOR is the bounded action to remediate this predecessor compatibility problem. Continue under the fresh owner receipt without changing Portfolio Atlas."
+    "problem": "base_not_ancestor_of_current_main",
+    "authorized_disposition": "The owner authorization explicitly binds the exact accepted A05 lineage, identifies H3-A06-PREDECESSOR-COMPAT-001 as AUTHORIZED_FOR_CURRENT_SUCCESSOR_LAUNCH, and prohibits canonical-main integration. Continue on that exact isolated lineage; preserve preflight failure and do not alter global Atlas."
   },
   "workspace_verifier": {
     "result": "FAIL with 4 failure(s)",
@@ -72,11 +76,24 @@
   "contract_deltas": [],
   "global_atlas_mutation": false,
   "canonical_main_integration": false,
-  "open_problem": "H3-A06-PREDECESSOR-COMPAT-001 is the authorized remediation target; close only after Portfolio acceptance/reconciliation.",
+  "open_problem": "H3-A06-PREDECESSOR-COMPAT-001 is authorized for this current successor launch; preserve its original record and seek Portfolio closure/disposition after candidate handoff.",
   "authority_overlay": {
     "path": ".orchestration/remaining-work/prompts/H3-A06/overlay-owner-authorized-a05-reconciliation-20261007.json",
-    "sha256": "ef6b8d35257f9e20d71138be735722796db504559d4104e9d008a6718937ef20",
-    "requested_operation_class": "IMPLEMENTATION_AND_TEST_EXECUTION"
+    "sha256": "9ebae83f10edde97f06cd9e870fbe900c90d85cfd31acdef95cb1fd301522eef",
+    "base_sha": "bf7e68e856cc64ddc5ca86be8172331320f77e74",
+    "base_tree": "5653314ba59daa818394f78cc17248478fdf9e5b",
+    "requested_operation_class": "IMPLEMENTATION_AND_TEST_EXECUTION",
+    "authorized_problem_ids": [
+      "H3-A06-PREDECESSOR-COMPAT-001"
+    ],
+    "open_problem_ids": []
   },
-  "workspace_preflight": "Same checks and FAIL_OPEN_PROBLEM_PRESENT; exact worktree and authority bindings match."
+  "workspace_preflight": "Same bindings pass; FAIL_BASE_NOT_ANCESTOR_OF_CURRENT_MAIN for the exact owner-authorized A05 lineage.",
+  "current_bound_verification": {
+    "candidate_sha": "e81afeff19362c2e39a6b39d991f5843988910bd",
+    "candidate_tree": "8653cc1487ff4cccf296018f1bba03388e56f879",
+    "checkout_head_matches_candidate": true,
+    "focused_command": "PYTHONPATH=.:src /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/pytest -q -ra tests/gate0/unit/test_evidence_boundary.py tests/gate0/unit/test_evidence_projection.py tests/gate0/unit/test_evidence_seal.py",
+    "result": "294 passed in 133.95s"
+  }
 }
