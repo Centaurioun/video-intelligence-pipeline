@@ -8,6 +8,16 @@
   },
   "controller_base_sha": "5b8ca01fd4161242ff656bfb5a7c616ba546eea3",
   "controller_ref": "refs/heads/controller/area/A",
+  "downstream_assessments": [
+    {
+      "a07_successor_warranted": false,
+      "disposition": "RESOLVED_AS_PRE_INTEGRATION_BASE_EXPECTATION",
+      "g02_dependency_delta_warranted_now": false,
+      "global_atlas_mutation": "NONE_PORTFOLIO_CONTROLLER_OWNS_GLOBAL_AUTHORITY",
+      "problem_id": "H3-G02-A07-BASE-001",
+      "receipt": ".orchestration/area-control/A/receipts/H3-G02-A07-BASE-001-disposition.json"
+    }
+  ],
   "execution_branch": {
     "candidate_sha": "b18fdb0b58c462d88f02ba3970309eb933f6cd14",
     "candidate_tree": "d61170a249b2d65662098740d720c2d34bbd1b1b",
@@ -63,7 +73,7 @@
   "goal_id": "AREA_A_CONTINUOUS_SUCCESSOR_CHAIN_COMPLETION",
   "next_action": "Portfolio Controller consumes the published H3-A07 handoff and updates global Atlas; Area-A has no unresolved current-scope work.",
   "portfolio_authority_ref": "origin/controller/remaining-work/authoritative",
-  "portfolio_authority_sha_observed": "589b4655a99b12820d400522ce755e00af2cca58",
+  "portfolio_authority_sha_observed": "65742f7fe4e58f779f11eda39e8905d55dcc7e5a",
   "schema_version": "area-controller-state.v1",
   "status": "AREA_A_CURRENT_SCOPE_COMPLETE",
   "terminal_evidence": {

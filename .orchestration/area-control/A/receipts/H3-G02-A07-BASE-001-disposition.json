@@ -1,0 +1,61 @@
+{
+  "authority_head": "65742f7fe4e58f779f11eda39e8905d55dcc7e5a",
+  "canonical_main_sha": "1bdf57b423ae84034184b8c4d2c441616c78301f",
+  "contract_evidence": {
+    "H3-A07_consumed_fingerprints_unchanged": true,
+    "H3-G02_consumed_contracts": [
+      "canonical_contracts",
+      "resource_policy_v5"
+    ],
+    "contract_delta_required": false
+  },
+  "dependency_chain": [
+    "H3-A06 HARD_BUILD_DEPENDENCY of H3-A07",
+    "H3-A07 HARD_BUILD_DEPENDENCY of H3-G01",
+    "H3-G01 HARD_BUILD_DEPENDENCY of H3-G02"
+  ],
+  "disposition": {
+    "a07_successor_warranted": false,
+    "direct_g02_a06_dependency_delta_warranted_now": false,
+    "future_reopen_condition": "If the exact A07 candidate is named in the accepted G01 matrix and correctly integrated by G02 onto its launch-overlay BASE, yet this path remains absent, create a new bounded G01/G02 convergence Problem against the exact matrix and integration SHA; do not revise A07 without a newly demonstrated A07-scope defect.",
+    "global_atlas_mutation": "NONE; Portfolio Controller remains exclusive writer.",
+    "owner_boundary": "NONE for this pre-integration observation. A dependency or Frozen Core change is outside Area-A authorization and would require Portfolio/owner reconciliation only if a post-integration matrix defect is demonstrated.",
+    "reason": "The current H3-G02 Atlas node is PLANNED with no launch overlay, so origin/main is only a pre-integration diagnostic base. The frozen H3-G02 core requires a launch-overlay BASE, then integration of exactly the six root heads named by G01. G01 has a HARD_BUILD_DEPENDENCY on H3-A07; A07 in turn has a HARD_BUILD_DEPENDENCY on A06. Thus the A06 prerequisite is already transitive, and the constants file is present with identical blob identity in accepted A06 and A07 candidates. A base-only collection failure before G01-authorized candidate integration is expected and does not establish an A07 defect."
+  },
+  "evidence_source": "Current Portfolio Atlas and frozen H3-G01/H3-G02 cores; exact Git path/blob queries recorded for main, A06, and A07.",
+  "goal_id": "AREA_A_CONTINUOUS_SUCCESSOR_CHAIN_COMPLETION",
+  "observations": {
+    "constants_blob_in_a06": "ae684e98223c5de3c13da3f8aa9d47659af546f7",
+    "constants_blob_in_a07": "ae684e98223c5de3c13da3f8aa9d47659af546f7",
+    "constants_path": "src/gate0/feasibility/macos_stage_b_evidence_constants.py",
+    "constants_present_in_origin_main": false,
+    "h3_a06_candidate_sha": "a459657051bbd5fb5290be25ee82c44a5ab142f8",
+    "h3_a06_state": "VERIFIED",
+    "h3_a07_candidate_sha": "b18fdb0b58c462d88f02ba3970309eb933f6cd14",
+    "h3_a07_state": "VERIFIED",
+    "h3_g01_core_sha256": "42c7f2eddc4735a66d9cd61320b822abb9be3f18e709375c20e9875eaaf4fa61",
+    "h3_g01_hard_build_dependencies": [
+      "H3-A07",
+      "H3-B05",
+      "H3-C05",
+      "H3-D05",
+      "H3-E05",
+      "H3-F03"
+    ],
+    "h3_g01_state": "READY",
+    "h3_g02_dependency": [
+      {
+        "kind": "HARD_BUILD_DEPENDENCY",
+        "node_id": "H3-G01"
+      }
+    ],
+    "h3_g02_frozen_core": "h3-g02-core-v1.0.1",
+    "h3_g02_frozen_core_sha256": "fbd90ff50a02e3f5cc4d82385502823293164676514c07837cc8d4e58bf62783",
+    "h3_g02_overlay_ref": null,
+    "h3_g02_state": "PLANNED"
+  },
+  "problem_id": "H3-G02-A07-BASE-001",
+  "schema_version": "area-downstream-problem-disposition.v1",
+  "severity": "PRE_INTEGRATION_TEST_BASE_MISSING_ROOT_ARTIFACT",
+  "status": "RESOLVED_AS_PRE_INTEGRATION_BASE_EXPECTATION"
+}
