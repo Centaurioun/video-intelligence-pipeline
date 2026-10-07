@@ -66,11 +66,14 @@ def require_index_local_authorization(
     index_root: Path, output_root: Path,
 ) -> None:
     """Validate source binding and any optional lifecycle fields before indexing."""
+    revoked = getattr(authorization, "revoked", None)
+    if type(revoked) is not bool:
+        raise ValueError("PILOT_AUTHORIZATION_REVOCATION_FLAG_INVALID")
     require_pilot_authorization(
         authorization, source_path=source_path, model_contract=model_contract,
         index_root=index_root, output_root=output_root,
     )
-    if getattr(authorization, "revoked", False) is True:
+    if revoked:
         raise ValueError("PILOT_AUTHORIZATION_REVOKED")
     expires_at = getattr(authorization, "expires_at", None)
     if expires_at is not None:

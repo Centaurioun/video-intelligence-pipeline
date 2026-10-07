@@ -1,0 +1,26 @@
+{
+  "run_id": "RW-H3-B05-REPAIR-G2-20261007",
+  "lane_id": "H3-B05-REPAIR-G2",
+  "status": "BUILD_GREEN",
+  "branch": "codex/h3-b05-revoked-type-repair-g2-20261007",
+  "base_sha": "ddd0e287e80a73f8325475b7ae99d66a1033fbb7",
+  "base_tree": "31bf0ebb5510f8fe6c3ef056e98c4471d012a673",
+  "changed_paths": [
+    "src/vip_fvs/coordinator.py",
+    "tests/vip_fvs/integration/test_product_index_query.py",
+    ".orchestration/remaining-work/runs/H3-B05/lanes/revoked-type-repair-20261007.json"
+  ],
+  "implementation": "require_index_local_authorization now requires revoked to have exact bool type and rejects malformed values with PILOT_AUTHORIZATION_REVOCATION_FLAG_INVALID before source-use validation can proceed; this helper is called by both CLI pre-runtime validation and coordinator pre-engine validation.",
+  "red": {
+    "command": "PYTHONPATH=experiments:src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/vip_fvs/integration/test_product_index_query.py -k 'rejects_revoked_or_invalid_expiry or rejects_revoked_or_expired_before_runtime'",
+    "result": "before implementation: all three malformed values (1, 'false', None) bypassed in both coordinator and CLI paths; 6 failed, 6 passed"
+  },
+  "green": {
+    "command": "PYTHONPATH=experiments:src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/vip_fvs/integration/test_product_index_query.py tests/vip_fvs/integration/test_cli_acceptance.py",
+    "result": "22 passed; malformed values rejected before engine use and before _real_runtime"
+  },
+  "diff_check": "git diff --check passed",
+  "open_problem_ids": [],
+  "blocker": null,
+  "push": "not performed"
+}

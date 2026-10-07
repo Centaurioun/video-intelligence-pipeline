@@ -244,6 +244,9 @@ def test_existing_cli_commands_remain_parseable() -> None:
 
 @pytest.mark.parametrize("changes", [
     {"revoked": True},
+    {"revoked": 1},
+    {"revoked": "false"},
+    {"revoked": None},
     {"expires_at": "2000-01-01T00:00:00+00:00"},
     {"expires_at": "not-a-time"},
     {"expires_at": "2999-01-01T00:00:00"},
@@ -314,6 +317,9 @@ def test_index_local_accepts_valid_extended_and_legacy_authorization(tmp_path: P
 
 @pytest.mark.parametrize("changes", [
     {"revoked": True},
+    {"revoked": 1},
+    {"revoked": "false"},
+    {"revoked": None},
     {"expires_at": "2000-01-01T00:00:00+00:00"},
 ])
 def test_index_local_cli_rejects_revoked_or_expired_before_runtime(
@@ -350,5 +356,5 @@ def test_index_local_cli_rejects_revoked_or_expired_before_runtime(
         model_identity="fixture-model", model_revision="r1", weights_sha256="4" * 64,
         device="cpu", fake_embedder=False,
     )
-    with pytest.raises(ValueError, match="INDEX_LOCAL_AUTHORIZATION_INVALID:PILOT_AUTHORIZATION_(REVOKED|EXPIRED)"):
+    with pytest.raises(ValueError, match="INDEX_LOCAL_AUTHORIZATION_INVALID:PILOT_AUTHORIZATION_(REVOKED|EXPIRED|REVOCATION_FLAG_INVALID)"):
         cli._product_runtime(args, index_operation=True)
