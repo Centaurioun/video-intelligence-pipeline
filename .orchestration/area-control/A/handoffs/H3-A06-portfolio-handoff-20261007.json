@@ -1,7 +1,7 @@
 {
   "task": "H3-A06",
-  "status": "BUILD_GREEN_HANDOFF_PUBLISHED_WAITING_PORTFOLIO_ACCEPTANCE",
-  "authority_head": "8033e65d070e029df746408cf3740b1b0f87722c",
+  "status": "STALE_IN_FLIGHT_OWNER_BOUNDARY_REQUIRED",
+  "authority_head": "72525e3eadf80e8713a95c5c6a2d2643787703de",
   "candidate": {
     "sha": "e81afeff19362c2e39a6b39d991f5843988910bd",
     "tree": "8653cc1487ff4cccf296018f1bba03388e56f879",
@@ -31,18 +31,24 @@
   "consumed_contract_fingerprints_unchanged": true,
   "problems": [
     {
-      "id": "H3-A06-PREDECESSOR-COMPAT-001",
-      "disposition": "Fresh successor compatibility evidence supplied; retain ID until Portfolio acceptance/disposition. Packet/workspace preflight reports FAIL_OPEN_PROBLEM_PRESENT because the problem ID remains in the authoritative Atlas. The exact owner authorization permits this new successor to remediate that problem."
+      "id": "H3-A06-LAUNCH-PREFLIGHT-001",
+      "status": "OWNER_BOUNDARY_REQUIRED",
+      "summary": "Exact owner-authorized A06 candidate on accepted A05 lineage passes current-bound review and verification, but the generic launch preflight rejects the non-ancestor base.",
+      "evidence_ref": ".orchestration/remaining-work/runs/portfolio-controller/H3-A06-LAUNCH-PREFLIGHT-001.json",
+      "owner_action_required": true,
+      "area_disposition": "No code or test work pending; preserve exact candidate and await Portfolio/owner resolution."
     }
   ],
   "preflight": {
-    "core_contract_dependency_implementation_authority_and_problem_disposition": "MATCH",
     "status": "FAIL_BASE_NOT_ANCESTOR_OF_CURRENT_MAIN",
-    "authorized_basis": "Portfolio owner authorization names exact accepted A05 lineage and forbids canonical-main integration; preserve this generic preflight result without mutating Atlas."
+    "portfolio_disposition": "OWNER_BOUNDARY_REQUIRED",
+    "owner_action_required": true,
+    "canonical_main_integration": false,
+    "global_atlas_mutation": false
   },
   "durable_verification": ".orchestration/remaining-work/runs/H3-A06/verification-owner-refresh-20261007.json",
   "unlocks": [
-    "H3-A07 only after Portfolio records this exact candidate accepted and makes A07 executable"
+    "H3-A07 remains blocked until Portfolio/owner resolves H3-A06-LAUNCH-PREFLIGHT-001, accepts the exact A06 candidate, and makes A07 executable."
   ],
   "push_status": "execution branch pushed and fetch-back verified",
   "current_authority_overlay_sha256": "9ebae83f10edde97f06cd9e870fbe900c90d85cfd31acdef95cb1fd301522eef",
