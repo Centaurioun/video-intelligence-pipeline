@@ -1,0 +1,20 @@
+{
+  "schema_version": "remaining-work-problem.v1",
+  "problem_id": "H3-A05-SOURCE-001",
+  "task_id": "H3-A05",
+  "status": "OPEN_SOURCE_INTEGRITY_RECONCILIATION_REQUIRED",
+  "severity": "SOURCE_INTEGRITY",
+  "summary": "The exact accepted H3-A04 predecessor tree lacks two files in the Frozen Core read scope. The H3-A05 owner exception allows launch only with source-integrity completeness and no unplanned shared-surface delta.",
+  "evidence": {
+    "base_sha": "23662520feb16043ef912532fcca2cd462c23d69",
+    "base_tree": "ae06de28070fad0002523893eedbe652f1f6f9cf",
+    "missing_read_scope_paths": [
+      "src/gate0/feasibility/macos_stage_b_evidence_seal.py",
+      "tests/gate0/unit/test_evidence_seal.py"
+    ],
+    "packet_preflight": "FAIL base_not_ancestor_of_current_main because required source paths are absent at the authorized predecessor base",
+    "owner_authorization_id": "AUTHORIZE_AREA_A_SUCCESSOR_PREDECESSOR_LINEAGE_EXECUTION"
+  },
+  "bounded_next_action": "Reconcile the missing Frozen Core read-scope paths under exact A04 predecessor lineage or obtain a narrowly bounded owner decision; do not launch from current main or silently materialize files.",
+  "owner_action_required": true
+}

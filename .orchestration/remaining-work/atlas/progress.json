@@ -4,12 +4,10 @@
   "baseline_total_weight": 100,
   "build_green_weight": 82.0,
   "verified_weight": 85.0,
-  "ready_weight": 3.0,
-  "planned_or_blocked_weight": 12.0,
-  "ready_h3_ids": [
-    "H3-A05"
-  ],
+  "ready_weight": 0.0,
+  "planned_or_blocked_weight": 15.0,
+  "ready_h3_ids": [],
   "build_progress_percent": 85.0,
   "verification_progress_percent": 85.0,
-  "note": "Current verified frontier as of 2026-10-07: H3-B04 VERIFIED_PASS at 73959e08 (13 focused tests; CD-001 closed and CD-002 resolved); H3-B05 candidate 7daf80e7 selectively adopted by PR #55 as 1bdf57b4 with exact tree parity and 49 focused tests; H3-F03 VERIFIED at c9973e1e with BR-7, production/model eligibility and Gate promotion false, metrics NOT_OBSERVED. H3-C05 VERIFIED at 8058309f, H3-D02 VERIFIED at 05283ba6 (83 focused tests), H3-D03 VERIFIED at 40f46821, H3-D04 VERIFIED at 568095a1. Area-controller handoffs A/C/D/G reconciled in runs/portfolio-controller/area-handoff-consumption-20261007.json. H3-A04 is VERIFIED at 23662520 against its owner-authorized isolated predecessor lineage; H3-A05 is READY on exact A04 SHA/tree under the same exception. H3-A04-AUTH-001 and H3-A04-SOURCE-001 are resolved; H3-D05 is DIRTY_BY_CONTRACT_DELTA under H3-D05-CONTRACT-001 because D03 OMITTED and D04 FAILED semantics conflict for null vectors. G01/G03 await D05. Canonical main remains 1bdf57b4; no Area-A main mutation or Gate promotion occurred."
+  "note": "Current verified frontier as of 2026-10-07: H3-B04 VERIFIED_PASS at 73959e08 (13 focused tests; CD-001 closed and CD-002 resolved); H3-B05 candidate 7daf80e7 selectively adopted by PR #55 as 1bdf57b4 with exact tree parity and 49 focused tests; H3-F03 VERIFIED at c9973e1e with BR-7, production/model eligibility and Gate promotion false, metrics NOT_OBSERVED. H3-C05 VERIFIED at 8058309f, H3-D02 VERIFIED at 05283ba6 (83 focused tests), H3-D03 VERIFIED at 40f46821, H3-D04 VERIFIED at 568095a1. Area-controller handoffs A/C/D/G reconciled in runs/portfolio-controller/area-handoff-consumption-20261007.json. H3-A04 is VERIFIED at 23662520 against its owner-authorized isolated predecessor lineage; H3-A05 is PARKED under H3-A05-SOURCE-001 because its exact A04 predecessor lacks two frozen read-scope files. H3-A04-AUTH-001 and H3-A04-SOURCE-001 are resolved; H3-D05 is DIRTY_BY_CONTRACT_DELTA under H3-D05-CONTRACT-001 because D03 OMITTED and D04 FAILED semantics conflict for null vectors. G01/G03 await D05. Canonical main remains 1bdf57b4; no Area-A main mutation or Gate promotion occurred."
 }

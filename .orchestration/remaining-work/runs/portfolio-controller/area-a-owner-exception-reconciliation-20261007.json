@@ -2,10 +2,10 @@
   "schema_version": "portfolio-owner-exception-reconciliation.v1",
   "goal_id": "REMAINING_WORK_PORTFOLIO_CONTROLLER_CONTINUOUS_COMPLETION",
   "authorization_id": "AUTHORIZE_AREA_A_SUCCESSOR_PREDECESSOR_LINEAGE_EXECUTION",
-  "status": "H3-A04_READY_CANDIDATE_VERIFIED",
+  "status": "H3-A04_VERIFIED_A05_PARKED_SOURCE_INTEGRITY",
   "current_canonical_main": "1bdf57b423ae84034184b8c4d2c441616c78301f",
   "old_authority_head": "8258bb30a0917a69a9225af80a4c9e93fe721fb3",
-  "new_authority_head": "successor authority commit introducing this reconciliation; controller branch publication receipt binds the exact fetch-back SHA",
+  "new_authority_head": "f329a23171c112c1bd771b6355975f9e4af2c039 (A04 owner-authorized overlay publication; A05 source blocker follow-up is committed separately)",
   "area_a_controller_head": "655298844628cff36eb9cf8abb07fc80dfe31966",
   "a03_candidate": {
     "sha": "db7b5c665e985727913f991621b105f5ac5a615e",
@@ -43,11 +43,16 @@
       "tests/gate0/unit/test_evidence_boundary.py"
     ]
   },
-  "a04_status": "READY",
+  "a04_status": "VERIFIED",
   "a05_forward_authority": {
-    "status": "READY",
+    "status": "PARKED_SOURCE_INTEGRITY",
     "base_sha": "23662520feb16043ef912532fcca2cd462c23d69",
     "predecessor_tree": "ae06de28070fad0002523893eedbe652f1f6f9cf",
-    "overlay_ref": ".orchestration/remaining-work/prompts/H3-A05/overlay-owner-authorized-predecessor-lineage-20261007.json"
+    "overlay_ref": ".orchestration/remaining-work/prompts/H3-A05/overlay-owner-authorized-predecessor-lineage-20261007.json",
+    "problem_id": "H3-A05-SOURCE-001",
+    "missing_read_scope_paths": [
+      "src/gate0/feasibility/macos_stage_b_evidence_seal.py",
+      "tests/gate0/unit/test_evidence_seal.py"
+    ]
   }
 }
