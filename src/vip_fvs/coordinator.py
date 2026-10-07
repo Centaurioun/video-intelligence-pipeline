@@ -2,6 +2,7 @@
 from __future__ import annotations
 from dataclasses import asdict, dataclass, is_dataclass
 import hashlib, json, subprocess, sys
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable, Mapping, Protocol, Sequence
 
@@ -60,6 +61,29 @@ def _record(value: Any) -> Any:
     return value
 
 
+def _require_current_pilot_authorization(
+    authorization: Any, *, source_path: Path, model_contract: Any,
+    index_root: Path, output_root: Path,
+) -> None:
+    """Validate source binding and any optional lifecycle fields before indexing."""
+    require_pilot_authorization(
+        authorization, source_path=source_path, model_contract=model_contract,
+        index_root=index_root, output_root=output_root,
+    )
+    if getattr(authorization, "revoked", False) is True:
+        raise ValueError("PILOT_AUTHORIZATION_REVOKED")
+    expires_at = getattr(authorization, "expires_at", None)
+    if expires_at is not None:
+        try:
+            expiry = datetime.fromisoformat(expires_at)
+        except (TypeError, ValueError) as exc:
+            raise ValueError("PILOT_AUTHORIZATION_EXPIRY_INVALID") from exc
+        if expiry.tzinfo is None or expiry.utcoffset() is None:
+            raise ValueError("PILOT_AUTHORIZATION_EXPIRY_MUST_BE_TIMEZONE_AWARE")
+        if expiry <= datetime.now(timezone.utc):
+            raise ValueError("PILOT_AUTHORIZATION_EXPIRED")
+
+
 def index_local_source(
     source: str | Path,
     index_root: str | Path,
@@ -83,7 +107,7 @@ def index_local_source(
             pilot_authorization = load_pilot_authorization(Path(pilot_authorization))
         if model_contract is None or output_root is None:
             raise ValueError("REAL_MEDIA_AUTHORIZATION_CONTEXT_REQUIRED")
-        require_pilot_authorization(
+        _require_current_pilot_authorization(
             pilot_authorization,
             source_path=source_path,
             model_contract=model_contract,

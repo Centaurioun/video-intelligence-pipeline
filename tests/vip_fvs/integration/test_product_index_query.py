@@ -241,3 +241,72 @@ def test_existing_cli_commands_remain_parseable() -> None:
     assert parser.parse_args(["preview-real", "--plan", "p", "--authorization", "a", "--source", "s",
                               "--output-root", "o", "--ffprobe", "probe", "--ffmpeg", "ffmpeg",
                               "--run-id", "r", "--attempt-id", "a"]).command == "preview-real"
+
+@pytest.mark.parametrize("changes", [
+    {"revoked": True},
+    {"expires_at": "2000-01-01T00:00:00+00:00"},
+    {"expires_at": "not-a-time"},
+    {"expires_at": "2999-01-01T00:00:00"},
+])
+def test_index_local_rejects_revoked_or_invalid_expiry_before_engine_use(tmp_path: Path, changes) -> None:
+    from types import SimpleNamespace
+    from vip_fvs.local_semantic import checked_runtime
+    from vip_fvs.pilot_authorization import PilotAuthorization
+    import hashlib
+    import vip_fvs.coordinator as coordinator
+
+    source = tmp_path / "source.mp4"
+    source.write_bytes(b"synthetic authorization fixture")
+    index_root, output_root, model_root, runtime_root = (
+        tmp_path / name for name in ("index", "output", "model", "runtime")
+    )
+    runtime = checked_runtime(image_embedder=lambda paths: np.ones((len(paths), 2), dtype=np.float32),
+                              text_embedder=lambda texts: np.ones((len(texts), 2), dtype=np.float32),
+                              semantic_space=_space(), fake=False)
+    contract = SimpleNamespace(model_root=model_root, model_revision="r1", weights_sha256="4" * 64)
+    fields = dict(source_path=source, source_sha256=hashlib.sha256(source.read_bytes()).hexdigest(),
+                  purpose="synthetic test", model_root=model_root, model_revision="r1",
+                  weights_sha256="4" * 64, runtime_root=runtime_root, index_root=index_root,
+                  output_root=output_root, allowed_stages=("decode", "embed", "index"))
+    fields.update(changes)
+    authorization = PilotAuthorization(**fields)
+    engine = CountingEngine()
+    with pytest.raises(ValueError):
+        coordinator.index_local_source(source, index_root, runtime=runtime,
+                                       semantic_space=runtime.semantic_space, engine=engine,
+                                       pilot_authorization=authorization, model_contract=contract,
+                                       output_root=output_root)
+    assert engine.index_calls == []
+
+
+@pytest.mark.parametrize("extended", [False, True])
+def test_index_local_accepts_valid_extended_and_legacy_authorization(tmp_path: Path, extended: bool) -> None:
+    from types import SimpleNamespace
+    from datetime import datetime, timedelta, timezone
+    from vip_fvs.local_semantic import checked_runtime
+    from vip_fvs.pilot_authorization import PilotAuthorization
+    import hashlib
+    import vip_fvs.coordinator as coordinator
+
+    source = tmp_path / "source.mp4"
+    source.write_bytes(b"synthetic authorization fixture")
+    index_root, output_root, model_root, runtime_root = (
+        tmp_path / name for name in ("index", "output", "model", "runtime")
+    )
+    runtime = checked_runtime(image_embedder=lambda paths: np.ones((len(paths), 2), dtype=np.float32),
+                              text_embedder=lambda texts: np.ones((len(texts), 2), dtype=np.float32),
+                              semantic_space=_space(), fake=False)
+    contract = SimpleNamespace(model_root=model_root, model_revision="r1", weights_sha256="4" * 64)
+    fields = dict(source_path=source, source_sha256=hashlib.sha256(source.read_bytes()).hexdigest(),
+                  purpose="synthetic test", model_root=model_root, model_revision="r1",
+                  weights_sha256="4" * 64, runtime_root=runtime_root, index_root=index_root,
+                  output_root=output_root, allowed_stages=("decode", "embed", "index"))
+    if extended:
+        fields.update(expires_at=(datetime.now(timezone.utc) + timedelta(hours=1)).isoformat(), revoked=False)
+    engine = CountingEngine()
+    result = coordinator.index_local_source(
+        source, index_root, runtime=runtime, semantic_space=runtime.semantic_space, engine=engine,
+        pilot_authorization=PilotAuthorization(**fields), model_contract=contract, output_root=output_root,
+    )
+    assert result["indexed"] == 1
+    assert len(engine.index_calls) == 1
