@@ -71,7 +71,7 @@
     "core_ref": ".orchestration/remaining-work/prompts/H3-D05/v1.0.1/core.md",
     "core_sha256": "4e9428b31f108edbcc2ebdb9d9da276d8978f66266d9499cd7327405f82523bbd",
     "overlay_ref": ".orchestration/remaining-work/prompts/H3-D05/overlay-after-d04-omission-successor-20261007.json",
-    "overlay_sha256": "d3f33a8e3fa1a174a7c529e75e8fac74d68385390d40a05b9e9b8a3fbad1c5ae",
+    "overlay_sha256": "c7ad74f0f3fc90b9b0acc87eda577eec6b0b4c126756b39ad4e7567831ec9f8a",
     "overlay_reconciled_at": "00034c0ccd3a5d67ec1b8d7852aa34c3405212a3",
     "packet_preflight": "PASS; base/current origin/main 1bdf57b423ae84034184b8c4d2c441616c78301f; dependency and contract fingerprints MATCH; no open problems; BUILD lane.",
     "workspace_preflight": "PASS; dependency materialization verified for exact D02/D03/D04 candidate SHAs.",
