@@ -44,10 +44,10 @@
   "turn_boundary_sync": {
     "origin_main": "1bdf57b423ae84034184b8c4d2c441616c78301f",
     "local_main": "3db8266985a900b0a8af562631b6c25f58ea8d0c",
-    "local_main_sync": "BLOCKED_PRESERVE_PREEXISTING_DIRTY_INTEGRATION_WORKTREE_AND_LINKED_WORKTREES",
-    "active_controller_branch": "bafd2ec108e5cde085b0c96e93d602decf2ff361",
-    "active_controller_remote": "bafd2ec108e5cde085b0c96e93d602decf2ff361",
-    "sync_evidence_ref": ".orchestration/remaining-work/runs/portfolio-controller/turn-boundary-sync-20261007.json"
+    "local_main_sync": "BLOCKED_PRESERVE_LINKED_WORKTREE_CHECKOUTS",
+    "active_controller_branch": "eb801bd6114acde662b39123d14f369ce7aa4934",
+    "active_controller_remote": "eb801bd6114acde662b39123d14f369ce7aa4934",
+    "sync_evidence_ref": ".orchestration/remaining-work/runs/portfolio-controller/turn-boundary-sync-20261008.json"
   },
   "owner_decision_ref": ".orchestration/remaining-work/runs/portfolio-controller/owner-decisions-h3-g02-convergence-20261007.json",
   "source_authority_admin_base": "fadd9685f7e492ca7245d2f46947389f4b438232",
@@ -71,7 +71,7 @@
   "last_area_d05_handoff_reconciliation_status": "VERIFIED_EXACT_CANDIDATE_TREE_AND_PROVENANCE",
   "watch_observation": {
     "observed_at_utc": "2026-10-07T22:40:07Z",
-    "portfolio_authority": "c5084214e82a17da074e8679c8673a18ceb8088e",
+    "portfolio_authority": "eb801bd6114acde662b39123d14f369ce7aa4934",
     "area_g_controller": "f7ee0964cd2a19167d810b643902bc9473ac13c4",
     "g02_execution": "424496b90187d87360a0ae43b428501f2737a1ed",
     "canonical_main": "1bdf57b423ae84034184b8c4d2c441616c78301f",
@@ -92,5 +92,10 @@
   "last_area_g_g01_gen014_candidate": "73a96eb8d5349e50c1a4e3b98886e8738372eab2",
   "last_area_g_g01_terminal_receipt_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-014/terminal-receipt.json",
   "owner_boundary_status": "CLEARED_BY_CURRENT_OWNER_AUTHORITY_FOR_EXACT_A06_PREDECESSOR_CLOSURE_WITHIN_FROZEN_CORES",
-  "area_g_refresh_required_owner_application_sha256": "4491be6ececf00ce0ed21de65145f0c996d0228066c4eb216ddb50015a17d287"
+  "area_g_refresh_required_owner_application_sha256": "4491be6ececf00ce0ed21de65145f0c996d0228066c4eb216ddb50015a17d287",
+  "authority_publication_ref": ".orchestration/remaining-work/runs/portfolio-controller/owner-decisions-authority-publication-20261008.json",
+  "authority_publication_candidate_sha": "42d922c0344fe424757c796f8f24342d760fc4cd",
+  "authority_publication_published_head": "eb801bd6114acde662b39123d14f369ce7aa4934",
+  "authority_publication_fetchback_exact": true,
+  "last_authority_publication_sha256": "426883d030b8af31eecf73743e7d6f0c477f9cf5b5ebe83b0c392c0d28e4f517"
 }

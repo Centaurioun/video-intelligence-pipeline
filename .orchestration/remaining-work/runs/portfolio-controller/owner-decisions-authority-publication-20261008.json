@@ -1,0 +1,50 @@
+{
+  "schema_version": "portfolio-authority-publication.v2",
+  "record_id": "OWNER-DECISIONS-AUTHORITY-PUBLICATION-20261008-001",
+  "goal_id": "REMAINING_WORK_PORTFOLIO_CONTROLLER_CONTINUOUS_COMPLETION",
+  "recorded_at_utc": "2026-10-07T22:47:20Z",
+  "portfolio_authority": {
+    "branch": "controller/remaining-work/authoritative",
+    "base_sha": "c5084214e82a17da074e8679c8673a18ceb8088e",
+    "candidate_sha": "42d922c0344fe424757c796f8f24342d760fc4cd",
+    "candidate_tree": "d21e764151229906434ff8036398b4b732258384",
+    "review_ref": ".orchestration/remaining-work/runs/portfolio-controller/reviews/owner-decisions-authority-review-20261008-v2.json",
+    "review": "APPROVE",
+    "verification_ref": ".orchestration/remaining-work/runs/portfolio-controller/verifications/owner-decisions-authority-exact-verification-20261008.json",
+    "verification": "VERIFIED_PASS",
+    "published_head": "eb801bd6114acde662b39123d14f369ce7aa4934",
+    "published_tree": "5de0a9afbf799381c47794539c3ec9c72171c00c",
+    "published_by": "non-force fast-forward",
+    "fresh_fetch_before_push_base": "c5084214e82a17da074e8679c8673a18ceb8088e",
+    "fetchback_ref": "refs/remotes/origin/controller/remaining-work/authoritative",
+    "fetchback_sha": "eb801bd6114acde662b39123d14f369ce7aa4934",
+    "fetchback_tree": "5de0a9afbf799381c47794539c3ec9c72171c00c",
+    "fetchback_exact_sha_tree": true
+  },
+  "owner_decision": {
+    "ref": ".orchestration/remaining-work/runs/portfolio-controller/owner-decisions-h3-g02-convergence-20261007.json",
+    "sha256": "ca5b4e420ade1692d0a74d8789242b13a36ebfd3b28c70dee0654e7fc5b6eb6b",
+    "application_ref": ".orchestration/remaining-work/runs/portfolio-controller/owner-decision-application-20261008.json",
+    "application_sha256": "4491be6ececf00ce0ed21de65145f0c996d0228066c4eb216ddb50015a17d287"
+  },
+  "pre_push_checks": {
+    "atlas_verifier": "PASS",
+    "git_diff_check": "PASS",
+    "candidate_scope_high_confidence_secret_scan": "PASS_NO_LEAKS",
+    "workspace_verifier": "FAIL_ON_PREEXISTING_CHECKS",
+    "workspace_verifier_failure_categories": [
+      "local branch is not main; controller worktree is intentionally on controller/remaining-work/authoritative and canonical main is checked out in two other linked worktrees",
+      "reference-pack source/map integrity",
+      "prototype .env.local absent or not ignored",
+      "four inherited unauthorized src/vip_fvs source paths: multi_source_index.py, multi_source_lifecycle.py, multi_source_recovery.py, semantic_index.py"
+    ],
+    "workspace_verifier_product_state_changed_by_this_authority_update": false
+  },
+  "canonical_main": {
+    "observed_sha": "1bdf57b423ae84034184b8c4d2c441616c78301f",
+    "mutated": false
+  },
+  "product_integration_or_gate_promotion": false,
+  "turn_boundary_sync_ref": ".orchestration/remaining-work/runs/portfolio-controller/turn-boundary-sync-20261008.json",
+  "turn_boundary_sync_sha256": "c24562e03d98d61a5f035417a7a0588711f106930b509801206bc0fd01afe65e"
+}

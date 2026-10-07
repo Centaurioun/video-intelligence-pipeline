@@ -1,0 +1,32 @@
+{
+  "schema_version": "portfolio-turn-boundary-sync.v1",
+  "record_id": "PORTFOLIO-TURN-BOUNDARY-SYNC-20261008-001",
+  "observed_at_utc": "2026-10-07T22:47:20Z",
+  "canonical_main": {
+    "origin_main": "1bdf57b423ae84034184b8c4d2c441616c78301f",
+    "local_main": "3db8266985a900b0a8af562631b6c25f58ea8d0c",
+    "ancestry": "local main is an ancestor of origin/main; origin is two commits ahead",
+    "sync": "BLOCKED_PRESERVE_LINKED_WORKTREE_CHECKOUTS",
+    "evidence": [
+      "/Users/yusuf/.codex/worktrees/pre-dispatch-sync-20261003/video-intelligence-pipeline checks out refs/heads/main",
+      "/private/tmp/workspace-verifier-canonical-20261003 checks out refs/heads/main"
+    ],
+    "mutation_performed": false
+  },
+  "portfolio_authority": {
+    "ref": "refs/heads/controller/remaining-work/authoritative",
+    "local_head_before_receipt_update": "eb801bd6114acde662b39123d14f369ce7aa4934",
+    "remote_head_before_receipt_update": "eb801bd6114acde662b39123d14f369ce7aa4934",
+    "tree": "5de0a9afbf799381c47794539c3ec9c72171c00c",
+    "sync": "EXACT_FETCHBACK_VERIFIED"
+  },
+  "area_controllers": {
+    "A": "322d3294ba02cc1567eba191917de8729158f836",
+    "D": "b931e56f3e196851d0cfcbb6732dfd2a06429dac",
+    "E": "0d24ffba0d939c9ab7ee0187b9e29e5fdb49dcd7",
+    "G": "f7ee0964cd2a19167d810b643902bc9473ac13c4"
+  },
+  "g02_execution": "424496b90187d87360a0ae43b428501f2737a1ed",
+  "source_authority_admin": "8bd7db6c03e0f65e8c6bae9386a673f0022d2431",
+  "canonical_main_mutated": false
+}
