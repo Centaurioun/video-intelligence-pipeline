@@ -33,7 +33,7 @@ from gate1.contracts.types import (
 from gate1.contracts.validator import validate_comparison
 from gate1.evaluation import evaluate_comparison
 from gate1.ranking import rank_arm
-from gate1.verify import verify_artifact_set
+from gate1.verify import verify_artifact_set, verify_path
 from tests.gate1.fixtures.generated_cases import CASE_IDS, all_cases, get_case
 
 
@@ -283,6 +283,7 @@ def run_generated_case(case_id: str, output_root: Path) -> Path:
     verify_artifact_set(candidate, mode="SYNTHETIC")
     destination = Path(output_root)
     write_artifact_root(destination, candidate)
+    verify_path(destination, mode="SYNTHETIC")
     return destination
 
 
