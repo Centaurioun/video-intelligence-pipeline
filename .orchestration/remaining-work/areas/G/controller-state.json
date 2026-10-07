@@ -10,7 +10,7 @@
     "git_diff_check": "PASS: Gen006 controller state and exact review/verification/terminal artifacts; git diff --check clean.",
     "matrix_structural_validation": "PASS Gen006: current authority/root vector and refreshed G02 base; exact matrix and launch-overlay hashes independently checked; same candidate/tree has fresh APPROVE and VERIFIED_PASS",
     "workspace_verifier": "FAILED_WITH_4_PREEXISTING_BASELINE_CATEGORIES on controller branch: local branch not main; reference-pack source/map integrity; prototype .env.local absent/ignored; four pre-existing unauthorized src paths (multi_source_index.py, multi_source_lifecycle.py, multi_source_recovery.py, semantic_index.py). No high-confidence tracked secret matches.",
-    "execution_branch_sync": "PASS: non-force push completed for controller/area/G at 2eccbc1aac78d052a864af90f99c4eedec28eedf; post-push local/remote equality confirmed.",
+    "execution_branch_sync": "PASS: controller/area/G HEAD 5a8ef830445c4de238f220ae722386745ef94c63 equals remote before state update.",
     "high_confidence_secret_scan": "PASS_NO_LEAKS for new Gen006 review, verification, and terminal receipt artifacts; gitleaks detect --no-git",
     "g01_review": "APPROVE_WITH_LIMITATIONS on exact a48b573450411201beea9524548b77f4f1cd2e67 / 6e4bbadc9aac48ebaf86d0398b695706d11c5334; G02 preflight only",
     "g01_exact_verification": "VERIFIED_PASS on exact a48b573450411201beea9524548b77f4f1cd2e67 / 6e4bbadc9aac48ebaf86d0398b695706d11c5334; no tests run",
@@ -18,13 +18,15 @@
     "g02_base": "Fresh origin/main SHA 1bdf57b423ae84034184b8c4d2c441616c78301f; exact branch execution/h3-g02-integration-gen2-20261007 created cleanly.",
     "g02_preflight": "Five independent read-only GPT-6 Luna Medium lanes completed; exact path/blob manifest is in G02 convergence area. No product paths mutated yet.",
     "g02_workspace_verifier": "Not yet run on gen2 product candidate; prior controller baseline failed four pre-existing categories.",
-    "g02_secret_scan": "Not yet run on G02 candidate; no secret data introduced.",
+    "g02_secret_scan": "PASS_NO_LEAKS for G02 Gen007 control-plane artifacts; gitleaks detect --no-git.",
     "g01_gen006_review": "APPROVE exact candidate 0d873402958e966eda105427493f5b08a4cc5e03/tree 17a72c888de2a14bcd66f08f951a14054858bb08",
     "g01_gen006_exact_verification": "VERIFIED_PASS same exact candidate/tree; matrix/overlay hashes verified",
-    "g02_a07_focused_collection": "FAILED_EXIT_2_MISSING_MODULES; diagnostics only; no behavioral failure claim; temporary files removed",
-    "g02_product_mutation": "NOT_STARTED; product worktree clean at preflight head",
+    "g02_a07_focused_collection": "FAILED_EXIT_2_COLLECTION_ERRORS: exact authorized closure still misses macos_stage_b_evidence_constants and macos_stage_b_evidence_seal; diagnostic only, no behavioral result; temporary trial files removed.",
+    "g02_product_mutation": "AUTHORIZED_A07_CLOSURE_TRIAL_PERFORMED_AND_REMOVED; no integrated product candidate/commit; stop for exact additional path/blob authority.",
     "g01_gen007_review": "APPROVE exact 36c68d68d0620a47743041329006028e0e02c933/tree 6c00325ea4989968ab16cd7923f9d412b237800b",
-    "g01_gen007_exact_verification": "VERIFIED_PASS same exact candidate/tree; raw artifact hashes, roots, authority, scope, and no product diff checked"
+    "g01_gen007_exact_verification": "VERIFIED_PASS same exact candidate/tree; raw artifact hashes, roots, authority, scope, and no product diff checked",
+    "g02_execution_branch_sync": "PASS: exact branch execution/h3-g02-integration-gen2-20261007 local HEAD equals origin execution branch at 2188c5afb57b2caef86f8ac2caae1bda7fd99c06; blocker artifacts durable; no product candidate.",
+    "g02_json_and_diff_check": "PASS all G02 Gen007 JSON parses and git diff --check clean."
   },
   "child_model_policy": {
     "concrete_model": "gpt-6-luna",
@@ -54,6 +56,7 @@
     "open_G02_problems": [
       "H3-G02-A07-BASE-001",
       "H3-G02-A07-BASE-002",
+      "H3-G02-A07-BASE-003",
       "H3-G02-F03-BASE-001"
     ],
     "resolved_G02_problems": [
@@ -244,8 +247,8 @@
   "gate_reason": "Current authority 8c1ce31... records the owner-authorized exact A06 predecessor closure trial. Gen007 binds all current root identities and exact scope. G02 may test only the authorized A06/A07 closure; seven additional transitive imports remain outside the path set and trigger a stop if still required.",
   "gate_result": "G01_GEN007_VERIFIED; G02_CLOSURE_TRIAL_ONLY; G03_LOCKED",
   "goal_id": "AREA_G_AUTONOMOUS_FINAL_CONVERGENCE_G01_G03",
-  "last_observed_at_utc": "2026-10-07T19:00:00Z",
-  "next_action": "On fresh G02 gen2 branch, materialize only the exact authorized A06 predecessor closure followed by the A07 delta; prove affected blobs against accepted lineage and run focused Gate-0 collection. Stop if collection requires any of the seven excluded paths.",
+  "last_observed_at_utc": "2026-10-07T19:35:00Z",
+  "next_action": "Await owner/Portfolio authority enumerating the minimum additional A07 dependency paths/blobs required for collection, or a compatible accepted A07 successor; keep G03 locked and do not widen the G02 closure.",
   "observed_roots": {
     "H3-A07": {
       "candidate_sha": "a7f57f08d8b3755a81751627a9566088633129f3",
@@ -373,7 +376,7 @@
       "resolved_problem_ref": ".orchestration/remaining-work/runs/H3-A07/problems/H3-A07-PREDECESSOR-COMPAT-001.json",
       "state": "VERIFIED",
       "parent_sha": "e81afeff19362c2e39a6b39d991f5843988910bd",
-      "predecessor_closure": "A05→A06 three-file delta, then A06→A07 two-file delta; target branch parity pending"
+      "predecessor_closure": "A05\u2192A06 three-file delta, then A06\u2192A07 two-file delta; target branch parity pending"
     }
   },
   "observed_upstream_d_chain": {
@@ -408,16 +411,16 @@
     "H3-F03"
   ],
   "schema_version": 1,
-  "status": "G02_A07_EXACT_PREDECESSOR_CLOSURE_TRIAL; G03_LOCKED",
+  "status": "G02_BLOCKED_A07_EXACT_CLOSURE_NEEDS_ADDITIONAL_PATH_AUTHORITY; G03_LOCKED",
   "watch_automation_id": "area-g-dependency-watcher",
   "watch_health": {
     "action": "Existing watcher remains live; no restart required.",
     "failure": null,
-    "fresh_manual_fetch": "PASS authority=8c1ce31dd341334ea673bf0c7fabd43cf2f5ff36; Area-E=0d24ffba0d939c9ab7ee0187b9e29e5fdb49dcd7; Area-C=40d4e7c7530bdd8e5c9604a9512d213334b36d4c; origin/main=1bdf57b423ae84034184b8c4d2c441616c78301f",
+    "fresh_manual_fetch": "PASS authority=8c1ce31dd341334ea673bf0c7fabd43cf2f5ff36; Area-E=0d24ffba0d939c9ab7ee0187b9e29e5fdb49dcd7; Area-C=40d4e7c7530bdd8e5c9604a9512d213334b36d4c; origin/main=1bdf57b423ae84034184b8c4d2c441616c78301f; G02 execution branch=2188c5afb57b2caef86f8ac2caae1bda7fd99c06",
     "last_successful_watcher_poll_utc": "2026-10-07T08:33:06Z",
     "status": "CURRENT_AUTHORITY_FETCHED",
     "transient_fetch_failures_utc": "2026-10-07T07:27:23Z through 2026-10-07T07:57:40Z",
-    "last_manual_fetch_utc": "2026-10-07T19:25:00Z",
+    "last_manual_fetch_utc": "2026-10-07T19:35:00Z",
     "latest_recovery_utc": "2026-10-07T16:52:20Z"
   },
   "watch_interval": "every_5_minutes",
@@ -439,12 +442,12 @@
   },
   "g02_gen2_preflight": {
     "observed_at_utc": "2026-10-07T19:00:00Z",
-    "status": "GEN2_FRESH_MAIN_PREFLIGHT; GEN007_VERIFIED; A07_EXACT_CLOSURE_TRIAL_AUTHORIZED; FULL_MUTATION_NOT_READY",
+    "status": "GEN2_G01GEN007_BOUND; AUTHORIZED_A07_EXACT_CLOSURE_TRIAL_BLOCKED_ON_UNAUTHORIZED_IMPORTS",
     "new_generation_created": true,
     "worktree": "/private/tmp/area-g02-integration-gen2-20261007",
     "branch": "execution/h3-g02-integration-gen2-20261007",
     "base_sha": "1bdf57b423ae84034184b8c4d2c441616c78301f",
-    "head_sha": "11db713be1763a3ddfd59d02f2087f016c77de7f",
+    "head_sha": "2188c5afb57b2caef86f8ac2caae1bda7fd99c06",
     "working_tree_product_paths": [],
     "canonical_main_mutated": false,
     "g02_product_mutation_started": false,
@@ -461,6 +464,7 @@
     "open_problems": [
       "H3-G02-A07-BASE-001",
       "H3-G02-A07-BASE-002",
+      "H3-G02-A07-BASE-003",
       "H3-G02-F03-BASE-001"
     ],
     "authority_gates": {
@@ -475,7 +479,23 @@
       "b75e69e10c8353ee9618e4f82f97f901be9ddbac",
       "11db713be1763a3ddfd59d02f2087f016c77de7f"
     ],
-    "authorized_next_action": "Apply only audited A06 predecessor closure then A07 exact delta; run focused collection; stop if additional imports remain required."
+    "authorized_next_action": "STOP. Exact A05->A06 three-path plus A06->A07 two-path closure failed focused collection because constants and seal implementation imports remain outside the exact authorized closure. Request exact path/blob authority or use compatible accepted successor; no widening.",
+    "product_mutation_started": false,
+    "a07_closure_trial": {
+      "artifact_ref": ".orchestration/remaining-work/convergence/H3-G02-20261007/generation-007/a07-predecessor-closure-trial-gen007.json",
+      "terminal_receipt_ref": ".orchestration/remaining-work/convergence/H3-G02-20261007/generation-007/terminal-receipt.json",
+      "status": "BLOCKED_COLLECTION_MISSING_UNAUTHORIZED_IMPORTS",
+      "focused_collection_exit_code": 2,
+      "missing_imports": [
+        "gate0.feasibility.macos_stage_b_evidence_constants",
+        "gate0.feasibility.macos_stage_b_evidence_seal"
+      ],
+      "trial_files_removed": true,
+      "product_candidate_commit_created": false
+    },
+    "g03_unlocked": false,
+    "execution_branch_head": "2188c5afb57b2caef86f8ac2caae1bda7fd99c06",
+    "execution_remote_head": "2188c5afb57b2caef86f8ac2caae1bda7fd99c06"
   },
   "g01_terminal_receipt": "H3-G01 Gen006 verified at exact 0d873402958e966eda105427493f5b08a4cc5e03/tree 17a72c888de2a14bcd66f08f951a14054858bb08; fresh review APPROVE; exact verification VERIFIED_PASS; G02 preflight only and blocked on A07 dependency authority."
 }
