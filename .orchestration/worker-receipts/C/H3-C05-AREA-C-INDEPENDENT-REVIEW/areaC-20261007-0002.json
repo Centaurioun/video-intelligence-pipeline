@@ -1,0 +1,81 @@
+{
+  "schema_version": "area-worker-terminal-receipt.v1",
+  "task_packet_id": "H3-C05-AREA-C-INDEPENDENT-REVIEW-20261007-0002",
+  "worker_generation": "areaC-20261007-0002-review",
+  "task_id": "H3-C05",
+  "worker_mode": "PEER_THREAD",
+  "requested_model": "gpt-6-luna",
+  "requested_reasoning": "medium",
+  "observed_model_identity": "NOT_OBSERVED",
+  "observed_reasoning": "NOT_OBSERVED",
+  "terminal_status": "DONE",
+  "disposition": "APPROVE",
+  "candidate": {
+    "sha": "8058309f465d87cb2b468e830cdb711a20ad59b4",
+    "tree": "3c44fb9e5d87229bc365543cd0329b5ab070ae3a",
+    "branch": "execution/h3-c05-integration-20261007",
+    "base_sha": "1bdf57b423ae84034184b8c4d2c441616c78301f",
+    "base_tree": "bbd4bd4373c1d0ed72da39f8a9cc0c4cf986c941",
+    "review_branch": "review/h3-c05-areaC-20261007-0002"
+  },
+  "candidate_changed_paths": [
+    "src/vip_fvs/cli.py",
+    "src/vip_fvs/multi_source_retrieval.py",
+    "tests/vip_fvs/integration/test_multi_source_retrieval.py"
+  ],
+  "write_scope": {
+    "only_written_path": ".orchestration/worker-receipts/C/H3-C05-AREA-C-INDEPENDENT-REVIEW/areaC-20261007-0002.json",
+    "candidate_or_other_product_paths_modified": false
+  },
+  "review": {
+    "disposition": "APPROVE",
+    "severity_ranked_findings": [],
+    "nonblocking_suggestions": [
+      {
+        "priority": "LOW",
+        "location": "src/vip_fvs/multi_source_retrieval.py:MultiSourceRetrievalCandidate.timestamp_human",
+        "summary": "Consider labeling timestamp_human in serialized output as sample-locator display metadata.",
+        "adjudication": "NONBLOCKING under frozen H3-C05 core v1.0.4: the field is emitted alongside one source_sample_pts and its rational timebase; each candidate is MATCHED and binding_eligible=false. The record adds no interval, cut boundary, MEASURED semantic claim, or editorial decision."
+      }
+    ],
+    "checks": [
+      {
+        "name": "task_packet_and_candidate_identity",
+        "result": "PASS",
+        "evidence": "Packet read from refs/heads/controller/area/C. Review branch HEAD is exact candidate SHA 8058309f465d87cb2b468e830cdb711a20ad59b4 with tree 3c44fb9e5d87229bc365543cd0329b5ab070ae3a."
+      },
+      {
+        "name": "candidate_diff_scope",
+        "result": "PASS",
+        "evidence": "Exact diff from base 1bdf57b423ae84034184b8c4d2c441616c78301f changes only src/vip_fvs/cli.py, src/vip_fvs/multi_source_retrieval.py, and tests/vip_fvs/integration/test_multi_source_retrieval.py, matching the packet expected paths."
+      },
+      {
+        "name": "frozen_contract_and_dependency_evidence",
+        "result": "PASS",
+        "evidence": "H3-C05 core v1.0.4 SHA-256 and overlay delta-004 were read from the authoritative ref. Overlay dependency heads match H3-B05 7daf80e7acac7ef33ff5958dde753415992e578f and H3-C04 5d482a1016b97d663c57ad31d8bac21c19c8c799; Atlas marks both VERIFIED. Fresh verification evidence binds consumed fingerprints to candidate-base blobs and reports produced contract fingerprints matching candidate blobs."
+      },
+      {
+        "name": "manifest_binding_read_only_cli_and_temporal_contract",
+        "result": "PASS",
+        "evidence": "Code inspection confirms path spelling plus digest binds a hit to exactly one manifest entry; ambiguous/absent matches fail closed. query-multi uses the engine query seam and does not index or touch source media. Results retain MATCHED/nonbinding fields and one PTS/timebase locator, with no interval/cut/editorial field."
+      },
+      {
+        "name": "prior_verification_evidence",
+        "result": "PASS_AS_RECORDED_IN_AUTHORITY_EVIDENCE",
+        "evidence": "The authoritative exact-candidate verification record reports 11 focused tests and 38 regressions passed, py_compile and diff check passed. These are cited prior verification results, not tests run in this independent review lane."
+      },
+      {
+        "name": "timestamp_human_clarity_adjudication",
+        "result": "NONBLOCKING",
+        "evidence": "The low-priority suggestion to label timestamp_human as sample-locator display metadata improves standalone JSON clarity, but the frozen semantic constraints are satisfied by the candidate's singular source_sample_pts/timebase and explicit MATCHED/binding_eligible=false fields; no temporal authority is promoted."
+      }
+    ],
+    "review_lane_tests_run": [],
+    "contract_deltas": [],
+    "problems": []
+  },
+  "push_proof": {
+    "required": "Commit the receipt and non-force push this predetermined task branch; verify remote ref after push.",
+    "candidate_commit_was_not_modified": true
+  }
+}
