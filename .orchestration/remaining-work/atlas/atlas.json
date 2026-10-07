@@ -2204,7 +2204,7 @@
       "title": "Close technical/editorial QC, verifier, and digest-bound receipt flow across the generalized local-first pipeline",
       "parent_id": "H2-E2",
       "weight": 3,
-      "state": "VERIFY_READY",
+      "state": "VERIFIED",
       "candidate_generation": {
         "sha": "e52b91d38a9f9c6651a4203eccbe59b03d908905",
         "tree": "890816e1cd1913fed7f745bf798957c7873d816f",
@@ -2282,7 +2282,7 @@
       "prompt_core_ref": ".orchestration/remaining-work/prompts/H3-E05/v1.0.1/core.md",
       "prompt_core_sha256": "591b9cd82aa6944d4d7661e6f8a8e5893e1c6f969a9a928a615d6bf197963ba4",
       "overlay_ref": null,
-      "verification_ref": null,
+      "verification_ref": ".orchestration/remaining-work/runs/H3-E05/requalification-v1.0.1/verification.json",
       "problem_ids": [],
       "unlocks": [
         "H3-F02",
@@ -2291,14 +2291,22 @@
       ],
       "previous_verification_ref": ".orchestration/worker-receipts/E/H3-E05-G14-EXACT-VERIFICATION-20261006/g14.json",
       "requalification": {
-        "required": true,
+        "required": false,
         "candidate_sha": "e52b91d38a9f9c6651a4203eccbe59b03d908905",
         "candidate_tree": "890816e1cd1913fed7f745bf798957c7873d816f",
         "candidate_original_core_version": "h3-e05-core-v1.0.0",
         "current_core_version": "h3-e05-core-v1.0.1",
         "owner_decision_ref": ".orchestration/remaining-work/runs/portfolio-controller/owner-decisions-h3-g02-convergence-20261007.json",
         "owner_decision_sha256": "ca5b4e420ade1692d0a74d8789242b13a36ebfd3b28c70dee0654e7fc5b6eb6b",
-        "execution_owner": "Area-E"
+        "execution_owner": "Area-E",
+        "disposition": "ACCEPTED_VERIFIED_REQUALIFIED_UNDER_V1.0.1",
+        "core_version": "h3-e05-core-v1.0.1",
+        "core_markdown_sha256": "591b9cd82aa6944d4d7661e6f8a8e5893e1c6f969a9a928a615d6bf197963ba4",
+        "review_ref": ".orchestration/remaining-work/runs/H3-E05/requalification-v1.0.1/review.json",
+        "acceptance_ref": ".orchestration/remaining-work/runs/H3-E05/requalification-v1.0.1/area-e-acceptance.json",
+        "handoff_ref": ".orchestration/remaining-work/runs/H3-E05/requalification-v1.0.1/area-e-handoff.json",
+        "accepted_candidate_sha": "e52b91d38a9f9c6651a4203eccbe59b03d908905",
+        "accepted_candidate_tree": "890816e1cd1913fed7f745bf798957c7873d816f"
       }
     },
     {
@@ -2700,7 +2708,6 @@
       "verification_ref": null,
       "problem_ids": [
         "H3-G02-A07-BASE-001",
-        "H3-G02-E05-SCOPE-001",
         "H3-G02-F03-BASE-001"
       ],
       "unlocks": [

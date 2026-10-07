@@ -1,0 +1,45 @@
+{
+  "schema_version": "portfolio-area-handoff-verification.v1",
+  "verification_id": "AREA-E05-V1.0.1-REQUALIFICATION-RECONCILIATION-20261007-001",
+  "portfolio_authority_parent": "9f483d99a6676ef497efa7d4fe81a6bd9bf40524",
+  "area_e_controller_head": "0d24ffba0d939c9ab7ee0187b9e29e5fdb49dcd7",
+  "area_e_handoff": ".orchestration/remaining-work/runs/H3-E05/requalification-v1.0.1/area-e-handoff.json",
+  "candidate": {
+    "sha": "e52b91d38a9f9c6651a4203eccbe59b03d908905",
+    "tree": "890816e1cd1913fed7f745bf798957c7873d816f",
+    "core_version": "h3-e05-core-v1.0.1",
+    "core_markdown_sha256": "591b9cd82aa6944d4d7661e6f8a8e5893e1c6f969a9a928a615d6bf197963ba4"
+  },
+  "fresh_independent_gates": {
+    "review": {
+      "branch": "review/h3-e05-v101-candidate-20261007-g01",
+      "head": "688d168737e878fa76498cd5e66515412ea4501e",
+      "result": "APPROVE",
+      "receipt": ".orchestration/remaining-work/runs/H3-E05/requalification-v1.0.1/review.json"
+    },
+    "exact_verification": {
+      "branch": "verification/h3-e05-v101-candidate-20261007-g01",
+      "head": "02d4f6fd720f0477072fe2195bebaa9e6c80880c",
+      "result": "VERIFIED_PASS",
+      "receipt": ".orchestration/remaining-work/runs/H3-E05/requalification-v1.0.1/verification.json"
+    }
+  },
+  "independent_reconciliation_checks": {
+    "review_and_verification_bind_same_candidate_tree_and_core": "PASS",
+    "authorized_changed_path_only": "tests/vip_fvs/unit/test_real_preview_receipt.py",
+    "production_receipt_blob_identity_to_candidate_base": "PASS",
+    "atlas_dependency_vector": "6 of 6 hard dependencies VERIFIED with exact candidate and tree identities",
+    "atlas_verifier": "PASS",
+    "git_diff_check": "PASS",
+    "high_confidence_secret_scan_of_changed_and_new_artifacts": "PASS_NO_LEAKS",
+    "workspace_verifier": "FAIL_PREEXISTING_FINDINGS_RECORDED; no workspace baseline changes made"
+  },
+  "disposition": {
+    "H3-E05": "VERIFIED",
+    "H3-G02-E05-SCOPE-001": "RESOLVED",
+    "H3-G01_successor_refresh": "READY_FOR_AREA_G_SUCCESSOR_G01_REFRESH",
+    "Portfolio_executed_G01_G02_G03": false,
+    "canonical_main_mutation": false,
+    "gate_promotion": false
+  }
+}

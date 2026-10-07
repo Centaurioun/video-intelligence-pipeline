@@ -2,10 +2,10 @@
   "schema_version": "remaining-work-problem.v1",
   "problem_id": "H3-G02-E05-SCOPE-001",
   "task_id": "H3-G02",
-  "status": "AUTHORIZED_E05_REQUALIFICATION_PENDING_AREA_E",
+  "status": "RESOLVED",
   "severity": "WRITE_DOMAIN_MISMATCH",
   "classification": "G02_CURRENT_AUTHORITY_PREFLIGHT_GATE",
-  "summary": "Exact E05 candidate review is REVISE because the sole changed test path is outside E05 Frozen Core/write domain.",
+  "summary": "Resolved by same-candidate H3-E05 v1.0.1 fresh independent review and exact verification.",
   "evidence": {
     "area_g_controller_head": "38290b39320fc28fc0706de427301414c380c2d1",
     "source_record": ".orchestration/remaining-work/convergence/H3-G01-20261007/portfolio-accepted-gen-004/g02/authority-blocker-reconciliation-005.json",
@@ -15,9 +15,22 @@
     "H3-G02",
     "H3-G03"
   ],
-  "bounded_next_action": "Area-E to freshly review and exactly verify the unchanged accepted candidate under authorized H3-E05 core v1.0.1; close this Problem only after both fresh receipts bind the exact candidate and core digest.",
+  "bounded_next_action": "None; resolution evidence is durable in the Area-E handoff and Portfolio requalification receipt set.",
   "owner_action_required": false,
   "owner_decision_ref": ".orchestration/remaining-work/runs/portfolio-controller/owner-decisions-h3-g02-convergence-20261007.json",
   "owner_decision_sha256": "ca5b4e420ade1692d0a74d8789242b13a36ebfd3b28c70dee0654e7fc5b6eb6b",
-  "last_authority_reconciliation": "OWNER_DECISIONS-H3-G02-CONVERGENCE-20261007-001"
+  "last_authority_reconciliation": "OWNER_DECISIONS-H3-G02-CONVERGENCE-20261007-001",
+  "resolution": {
+    "area_e_controller_head": "0d24ffba0d939c9ab7ee0187b9e29e5fdb49dcd7",
+    "area_e_handoff": ".orchestration/remaining-work/runs/H3-E05/requalification-v1.0.1/area-e-handoff.json",
+    "area_e_acceptance": ".orchestration/remaining-work/runs/H3-E05/requalification-v1.0.1/area-e-acceptance.json",
+    "review_ref": ".orchestration/remaining-work/runs/H3-E05/requalification-v1.0.1/review.json",
+    "verification_ref": ".orchestration/remaining-work/runs/H3-E05/requalification-v1.0.1/verification.json",
+    "candidate_sha": "e52b91d38a9f9c6651a4203eccbe59b03d908905",
+    "candidate_tree": "890816e1cd1913fed7f745bf798957c7873d816f",
+    "core_version": "h3-e05-core-v1.0.1",
+    "core_markdown_sha256": "591b9cd82aa6944d4d7661e6f8a8e5893e1c6f969a9a928a615d6bf197963ba4",
+    "review": "APPROVE",
+    "verification": "VERIFIED_PASS"
+  }
 }

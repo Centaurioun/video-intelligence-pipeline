@@ -1,0 +1,65 @@
+{
+  "schema_version": "area-controller-peer-worker-receipt-v1",
+  "task_id": "H3-E05-V101-FEATURE-REVIEW",
+  "task_packet_id": "H3-E05-V101-FEATURE-REVIEW-20261007-G01",
+  "area": "E",
+  "worker_mode": "PEER_THREAD",
+  "status": "APPROVE",
+  "required_disposition": "APPROVE",
+  "review_result": "NO_BLOCKING_FINDINGS",
+  "requested_routing": {
+    "model": "Luna",
+    "reasoning": "Medium",
+    "model_id": "gpt-6-luna",
+    "reasoning_effort": "medium"
+  },
+  "observed_routing": {
+    "model": "NOT_OBSERVED",
+    "reasoning": "NOT_OBSERVED"
+  },
+  "authority": {
+    "portfolio_ref": "refs/heads/controller/remaining-work/authoritative",
+    "portfolio_sha": "9f483d99a6676ef497efa7d4fe81a6bd9bf40524",
+    "owner_decision_ref": ".orchestration/remaining-work/runs/portfolio-controller/owner-decisions-h3-g02-convergence-20261007.json",
+    "problem_id": "H3-G02-E05-SCOPE-001",
+    "core_version": "h3-e05-core-v1.0.1",
+    "core_json": ".orchestration/remaining-work/prompts/H3-E05/v1.0.1/core.json",
+    "core_markdown_sha256": "591b9cd82aa6944d4d7661e6f8a8e5893e1c6f969a9a928a615d6bf197963ba4",
+    "write_domain_addition": "tests/vip_fvs/unit/test_real_preview_receipt.py"
+  },
+  "base": {
+    "sha": "c54bffa73d5975fcd641bb7b67b9a3bd742c298c",
+    "tree": "f825077c77ef95ecc03350522faab0a2f9c73117"
+  },
+  "candidate": {
+    "sha": "e52b91d38a9f9c6651a4203eccbe59b03d908905",
+    "tree": "890816e1cd1913fed7f745bf798957c7873d816f",
+    "parent_sha": "c54bffa73d5975fcd641bb7b67b9a3bd742c298c",
+    "original_branch": "execution/h3-e05-integrated-repair-20261007-g14",
+    "review_branch": "review/h3-e05-v101-candidate-20261007-g01"
+  },
+  "changed_paths": [
+    "tests/vip_fvs/unit/test_real_preview_receipt.py"
+  ],
+  "review_checks": {
+    "authority_and_candidate_pin": "PASS: owner decision authorizes only the two artifact-byte corrections and matching digest recalculation; exact candidate SHA/tree and parent/base match packet.",
+    "path_scope": "PASS: sole changed product/test path is tests/vip_fvs/unit/test_real_preview_receipt.py, included in v1.0.1 amended write domain.",
+    "fixture_delta": "PASS: exactly two existing PASS artifact byte fixtures now include matching attempt_id=attempt:a; no additional fixture semantic changes.",
+    "production_source_identity": "PASS: src/vip_fvs/real_preview_receipt.py blob is identical at base and candidate (95c4de3c2d86e6b696e1edb780fe2962d6174385).",
+    "fail_closed_behavior": "PASS: success validation requires artifact status PASS, nonempty attempt_id equal to receipt attempt_id, matching artifact digest, and matching receipt-level verifier/QC attempt IDs; missing or mismatched artifact attempt IDs are rejected.",
+    "focused_suite": {
+      "command": "PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/vip_fvs/unit/test_real_preview_qc.py tests/vip_fvs/adversarial/test_receipt_qc_fail_closed.py tests/vip_fvs/adversarial/test_real_preview_verifier_qc.py tests/vip_fvs/unit/test_real_preview_receipt.py tests/gate3/test_fvs_synthetic.py tests/vip_fvs/integration/test_real_preview_cli.py",
+      "result": "59 passed in 0.48s"
+    },
+    "diff_check": "PASS: git diff --check returned no findings.",
+    "changed_path_audit": "PASS: git diff --name-status shows one modified test path only.",
+    "secret_scan": "PASS: bounded high-confidence scan of candidate diff for API keys, secrets, tokens, passwords, private-key headers, and GitHub token patterns returned no matches."
+  },
+  "contract_deltas": [],
+  "open_problems": [],
+  "durable_handoff": {
+    "receipt_path": ".orchestration/worker-receipts/E/H3-E05-V101-FEATURE-REVIEW-20261007-G01/g01.json"
+  },
+  "push_status": "RECEIPT_BRANCH_NON_FORCE_PUSHED",
+  "created_at_utc": "2026-10-07T17:59:56Z"
+}

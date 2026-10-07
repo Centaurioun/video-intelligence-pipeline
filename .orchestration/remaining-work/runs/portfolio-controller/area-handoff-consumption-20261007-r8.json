@@ -1,0 +1,27 @@
+{
+  "schema_version": "portfolio-area-handoff-consumption.v3",
+  "record_id": "AREA-E05-V1.0.1-REQUALIFICATION-CONSUMPTION-20261007-001",
+  "authority_base": "9f483d99a6676ef497efa7d4fe81a6bd9bf40524",
+  "canonical_main": "1bdf57b423ae84034184b8c4d2c441616c78301f",
+  "area_e_controller_head": "0d24ffba0d939c9ab7ee0187b9e29e5fdb49dcd7",
+  "handoff": ".orchestration/remaining-work/runs/H3-E05/requalification-v1.0.1/area-e-handoff.json",
+  "source_manifest": ".orchestration/remaining-work/runs/H3-E05/requalification-v1.0.1/source-manifest.json",
+  "candidate": {
+    "sha": "e52b91d38a9f9c6651a4203eccbe59b03d908905",
+    "tree": "890816e1cd1913fed7f745bf798957c7873d816f",
+    "state": "VERIFIED",
+    "core_version": "h3-e05-core-v1.0.1"
+  },
+  "fresh_gates": {
+    "review": "APPROVE",
+    "verification": "VERIFIED_PASS"
+  },
+  "resolved_problem": "H3-G02-E05-SCOPE-001",
+  "mechanical_G01_readiness": ".orchestration/remaining-work/runs/portfolio-controller/g01-readiness-derivation-20261007-r2.json",
+  "H3_G01": "READY_FOR_AREA_G_SUCCESSOR_G01_REFRESH",
+  "G02": "PLANNED; A07 and F03 closure gates remain with Area G",
+  "G03": "PLANNED; Area G owns",
+  "portfolio_executed_G01_G02_G03": false,
+  "canonical_main_mutation": false,
+  "gate_promotion": false
+}

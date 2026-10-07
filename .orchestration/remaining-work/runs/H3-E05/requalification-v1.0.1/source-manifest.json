@@ -1,0 +1,47 @@
+{
+  "schema_version": "portfolio-area-e05-v1.0.1-requalification-consumption.v1",
+  "source_controller_ref": "refs/heads/controller/area/E",
+  "source_controller_head": "0d24ffba0d939c9ab7ee0187b9e29e5fdb49dcd7",
+  "candidate_sha": "e52b91d38a9f9c6651a4203eccbe59b03d908905",
+  "candidate_tree": "890816e1cd1913fed7f745bf798957c7873d816f",
+  "portfolio_authority_head": "9f483d99a6676ef497efa7d4fe81a6bd9bf40524",
+  "core_version": "h3-e05-core-v1.0.1",
+  "core_markdown_sha256": "591b9cd82aa6944d4d7661e6f8a8e5893e1c6f969a9a928a615d6bf197963ba4",
+  "copied_artifacts": {
+    "acceptance": {
+      "source_ref": "origin/controller/area/E",
+      "source_head": "0d24ffba0d939c9ab7ee0187b9e29e5fdb49dcd7",
+      "source_path": ".orchestration/area-control/E/receipts/H3-E05-v1.0.1-requalification-acceptance-20261007-G01.json",
+      "source_blob_oid": "e670fe688db2d00ba7a9edfa5a31f5be11f9a3fd",
+      "sha256": "4f95d876b1f5eccca3b9d74a422e1b8173a3a85d77c30763ab4c9ea47a4a1dc7",
+      "destination_path": ".orchestration/remaining-work/runs/H3-E05/requalification-v1.0.1/area-e-acceptance.json"
+    },
+    "handoff": {
+      "source_ref": "origin/controller/area/E",
+      "source_head": "0d24ffba0d939c9ab7ee0187b9e29e5fdb49dcd7",
+      "source_path": ".orchestration/area-control/E/outbox/HANDOFF-20261007-E-G02-E05-SCOPE-001-RESOLVED-G01.json",
+      "source_blob_oid": "ad3a35d86e690775d18e7e07ad0f58eb10a290ee",
+      "sha256": "a2d9cbf967083c75d03e5c62b2f9aafd8bf8fc5c8ab377604d9d3e510fa93915",
+      "destination_path": ".orchestration/remaining-work/runs/H3-E05/requalification-v1.0.1/area-e-handoff.json"
+    },
+    "review": {
+      "source_ref": "origin/review/h3-e05-v101-candidate-20261007-g01",
+      "source_head": "688d168737e878fa76498cd5e66515412ea4501e",
+      "source_path": ".orchestration/worker-receipts/E/H3-E05-V101-FEATURE-REVIEW-20261007-G01/g01.json",
+      "source_blob_oid": "168f9cc7a1b19a1d87b0c147e6cb88632cee8cb4",
+      "sha256": "a619e3f44541bcc9d05723ee515bccf2c8fa2cc31453c0052b288551a478db6e",
+      "destination_path": ".orchestration/remaining-work/runs/H3-E05/requalification-v1.0.1/review.json"
+    },
+    "verification": {
+      "source_ref": "origin/verification/h3-e05-v101-candidate-20261007-g01",
+      "source_head": "02d4f6fd720f0477072fe2195bebaa9e6c80880c",
+      "source_path": ".orchestration/worker-receipts/E/H3-E05-V101-EXACT-VERIFICATION-20261007-G01/g01.json",
+      "source_blob_oid": "ac31599c137fd5b53180a56d4fa578369c08eea1",
+      "sha256": "4df0ffc5d6a302a6457e8badb426bbe23b79d253e77c80b65ca4d92ceacc11ea",
+      "destination_path": ".orchestration/remaining-work/runs/H3-E05/requalification-v1.0.1/verification.json"
+    }
+  },
+  "disposition": "ACCEPTED_VERIFIED_REQUALIFIED_UNDER_V1.0.1",
+  "canonical_main_mutation": false,
+  "gate_promotion": false
+}

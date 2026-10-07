@@ -1,0 +1,41 @@
+{
+  "schema_version": "area-message-v1",
+  "message_id": "HANDOFF-20261007-E-G02-E05-SCOPE-001-RESOLVED-G01",
+  "from_area": "E",
+  "to_area": "G",
+  "recipient": "Portfolio/G serialized shared-authority controller",
+  "type": "PROBLEM_HANDOFF",
+  "created_from_controller_ref": "refs/heads/controller/area/E",
+  "created_from_controller_sha": "9304f7e5d2ba5e222773da5b3458a3873577036b",
+  "created_at": "2026-10-07T18:04:40Z",
+  "blocking": false,
+  "subject": "H3-G02-E05-SCOPE-001 resolved by H3-E05 v1.0.1 exact requalification",
+  "problem_id": "H3-G02-E05-SCOPE-001",
+  "disposition": "RESOLVED",
+  "handoff_summary": {
+    "review": "APPROVE / NO_BLOCKING_FINDINGS",
+    "verification": "VERIFIED_PASS",
+    "core_version": "h3-e05-core-v1.0.1",
+    "core_markdown_sha256": "591b9cd82aa6944d4d7661e6f8a8e5893e1c6f969a9a928a615d6bf197963ba4",
+    "candidate_sha": "e52b91d38a9f9c6651a4203eccbe59b03d908905",
+    "candidate_tree": "890816e1cd1913fed7f745bf798957c7873d816f",
+    "canonical_main_mutation": false,
+    "shared_atlas_mutation": false,
+    "production_export_authority": false
+  },
+  "evidence_refs": [
+    "controller/remaining-work/authoritative@9f483d99a6676ef497efa7d4fe81a6bd9bf40524:.orchestration/remaining-work/runs/portfolio-controller/owner-decisions-h3-g02-convergence-20261007.json",
+    "controller/remaining-work/authoritative@9f483d99a6676ef497efa7d4fe81a6bd9bf40524:.orchestration/remaining-work/prompts/H3-E05/v1.0.1/core.json",
+    "controller/remaining-work/authoritative@9f483d99a6676ef497efa7d4fe81a6bd9bf40524:.orchestration/remaining-work/atlas/atlas.json#H3-E05",
+    "execution/h3-e05-integrated-repair-20261007-g14@e52b91d38a9f9c6651a4203eccbe59b03d908905:tests/vip_fvs/unit/test_real_preview_receipt.py",
+    "review/h3-e05-v101-candidate-20261007-g01@688d168737e878fa76498cd5e66515412ea4501e:.orchestration/worker-receipts/E/H3-E05-V101-FEATURE-REVIEW-20261007-G01/g01.json",
+    "verification/h3-e05-v101-candidate-20261007-g01@02d4f6fd720f0477072fe2195bebaa9e6c80880c:.orchestration/worker-receipts/E/H3-E05-V101-EXACT-VERIFICATION-20261007-G01/g01.json",
+    "controller/area/E@9304f7e5d2ba5e222773da5b3458a3873577036b:.orchestration/area-control/E/receipts/H3-E05-v1.0.1-requalification-acceptance-20261007-G01.json"
+  ],
+  "requested_outcome": "Record H3-G02-E05-SCOPE-001 as RESOLVED from the exact v1.0.1 requalification evidence and perform any serialized shared Atlas VERIFIED-state reconciliation and downstream READY recalculation under Portfolio/G authority. Candidate identity is unchanged; this event grants no production/export authority.",
+  "forbidden_scope": [
+    "Area E does not mutate Portfolio authority, canonical main, or another area's coordination ref.",
+    "No protected/archive media, provider/cloud calls, model changes/downloads, production render/export, or Gate promotion.",
+    "Do not replace or rewrite historical G12/G14/G02 receipts."
+  ]
+}
