@@ -1,0 +1,97 @@
+{
+  "schema_version": "area-convergence-watch-reconciliation.v1",
+  "reconciliation_id": "C-H3-C05-CONVERGENCE-WATCH-20261007-0020",
+  "area": "C",
+  "observed_at_utc": "2026-10-07T11:01:24Z",
+  "coordination_ref": "refs/heads/controller/area/C",
+  "authority": {
+    "main": {
+      "ref": "refs/heads/main",
+      "sha": "1bdf57b423ae84034184b8c4d2c441616c78301f"
+    },
+    "remaining_work": {
+      "ref": "refs/heads/controller/remaining-work/authoritative",
+      "sha": "45c4f21bd15404024158f123466d40bb336dbf90"
+    },
+    "area_c_prior_checkpoint": {
+      "ref": "refs/heads/controller/area/C",
+      "sha": "c1dd7e5a894d564b7b24fc84569149c3656b98cc"
+    },
+    "area_g": {
+      "ref": "refs/heads/controller/area/G",
+      "sha": "e5bfadd8fdf02a76e46052ffbdaed280dbbc675c"
+    }
+  },
+  "portfolio_authority": {
+    "H3-A06": {
+      "state": "READY",
+      "candidate_sha": "e81afeff19362c2e39a6b39d991f5843988910bd",
+      "candidate_tree": "8653cc1487ff4cccf296018f1bba03388e56f879",
+      "overlay_ref": ".orchestration/remaining-work/prompts/H3-A06/overlay-owner-authorized-a05-reconciliation-20261007.json",
+      "owner_authorization_id": "AUTHORIZE_AREA_A_A06_A07_PREDECESSOR_RECONCILIATION",
+      "authorized_base_sha": "bf7e68e856cc64ddc5ca86be8172331320f77e74",
+      "launch_preflight_problem_id_removed_from_current_atlas": true,
+      "canonical_main_integration": false,
+      "candidate_branch": "execution/h3-a06-owner-refresh-20261007"
+    },
+    "H3-A07": {
+      "state": "PLANNED",
+      "candidate_sha": null,
+      "problem_id": "H3-A07-PREDECESSOR-COMPAT-001",
+      "problem_status": "AUTHORIZED_FRESH_REQUALIFICATION_READY",
+      "bounded_next_action": "Area A freshly requalifies historical A07 against exact accepted A06; if incompatible, create a bounded successor under existing authorization.",
+      "owner_action_required": false
+    },
+    "H3-B05": {
+      "state": "VERIFIED",
+      "candidate_sha": "7daf80e7acac7ef33ff5958dde753415992e578f",
+      "cli_writer_ownership": "RELEASED_AFTER_CANONICAL_MERGE"
+    },
+    "H3-C04": {
+      "state": "VERIFIED",
+      "candidate_sha": "5d482a1016b97d663c57ad31d8bac21c19c8c799"
+    },
+    "H3-C05": {
+      "state": "VERIFIED",
+      "candidate_sha": "8058309f465d87cb2b468e830cdb711a20ad59b4",
+      "tree": "3c44fb9e5d87229bc365543cd0329b5ab070ae3a"
+    },
+    "H3-D02": {
+      "state": "VERIFIED",
+      "candidate_sha": "05283ba6aee71834c2fdcadfa677549ccbdf8f8c",
+      "tree": "d43cb7383adc0644c3cede7703c7c3479d2a9a7e",
+      "owner": "Area D; no C dispatch"
+    }
+  },
+  "portfolio_g_convergence": {
+    "area_c_convergence_clean": "NOT_DECLARED",
+    "area_g_controller_head": "e5bfadd8fdf02a76e46052ffbdaed280dbbc675c",
+    "area_g_watch_sha": "45c4f21bd15404024158f123466d40bb336dbf90",
+    "area_g_watch_status": "WAITING_EXTERNAL_DEPENDENCY; reconciled current authority 45c4f21b",
+    "last_gate_result": "OWNER_BOUNDARY_REQUIRED_A06_LAUNCH_PREFLIGHT under prior authority 72525e3e; current authority now reports H3-A06 READY",
+    "H3-G01": "PLANNED",
+    "H3-G02": "PLANNED",
+    "H3-G03": "PLANNED",
+    "active_watcher": "area-g-dependency-watcher; ACTIVE; five-minute heartbeat",
+    "c_owned_sourceauth_seam": "SEAM-C-SEAM-H3G02-SOURCEAUTH-001 remains open for future G02 re-entry",
+    "gate_reason": "H3-A06 is READY under exact owner-authorized lineage. H3-A07 remains PLANNED without a current candidate; G01 waits for fresh exact A07 qualification and verification.",
+    "gate_result": "WAITING_CURRENT_A07_VERIFIED"
+  },
+  "disposition": {
+    "area_status": "WAITING_EXTERNAL_DEPENDENCY",
+    "open_owner_boundary_ids": [],
+    "c05_additional_work_dispatched": false,
+    "d02_dispatched_by_area_c": false,
+    "product_code_work": false,
+    "canonical_main_mutated": false,
+    "global_remaining_work_authority_mutated": false,
+    "historical_receipts_modified": false,
+    "next_action": "Remain available for a durable C-owned convergence repair request or Portfolio/G convergence-clean declaration. G has reconciled authority 45c4f21b and is waiting for fresh exact A07 qualification; no C-owned work is available."
+  },
+  "pre_push_checks": {
+    "workspace_verifier": "FAILED_WITH_EXISTING_CONTEXT_FINDINGS: local branch is not main; reference-pack source/map integrity INPUT_NOT_AVAILABLE; broad high-confidence scan matched historical C ledger/state paths.",
+    "staged_secret_audit": "gitleaks protect --staged --no-banner: PASS, no leaks found.",
+    "staged_diff_check": "PASS",
+    "scope": "Only this C operational reconciliation record and C state.json are staged; three pre-existing untracked C packet files remain untouched."
+  }
+}
