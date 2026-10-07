@@ -1,0 +1,68 @@
+{
+  "schema_version": "h3-b05-feature-review.v1",
+  "run_id": "H3-B05-review-generation-4-20261007",
+  "lane_id": "H3-B05-REVIEW-G4",
+  "status": "COMPLETE",
+  "verdict": "APPROVE",
+  "base_sha": "74773c74974ca606975ab606e27ce4ccbbead411",
+  "candidate_sha": "fa7018d479aad00bf9a9132c56efae3b38dd195c",
+  "candidate_tree": "e45c4aa2d264c29acd4a1f39be9dede3f0c4d8a5",
+  "candidate_parent_sha": "c66089bd02c30c44303af27655cd297b22ebf5a6",
+  "worktree": "/private/tmp/h3-b05-review-g4-20261007",
+  "branch": "review/h3-b05-generation-4-20261007",
+  "write_mode": "UNIQUE_REVIEW_RECEIPT_ONLY",
+  "changed_paths": [
+    ".orchestration/remaining-work/runs/H3-B05/lanes/auth-expiry-repair-20261007.json",
+    ".orchestration/remaining-work/runs/H3-B05/lanes/cli-implementation-20261007.json",
+    ".orchestration/remaining-work/runs/H3-B05/lanes/coordinator-implementation-20261007.json",
+    ".orchestration/remaining-work/runs/H3-B05/lanes/loader-type-repair-20261007.json",
+    ".orchestration/remaining-work/runs/H3-B05/lanes/revoked-type-repair-20261007.json",
+    ".orchestration/remaining-work/runs/H3-B05/review-generation-1/feature-review.json",
+    ".orchestration/remaining-work/runs/H3-B05/review-generation-2/feature-review.json",
+    ".orchestration/remaining-work/runs/H3-B05/review-generation-3/feature-review.json",
+    ".orchestration/remaining-work/runs/H3-B05/verification/candidate-generation-1/verification.json",
+    ".orchestration/remaining-work/runs/H3-B05/verification/candidate-generation-2/verification.json",
+    ".orchestration/remaining-work/runs/H3-B05/verification/candidate-generation-3/verification.json",
+    ".orchestration/remaining-work/runs/H3-B05/verification/candidate-generation-4/verification.json",
+    "src/vip_fvs/cli.py",
+    "src/vip_fvs/coordinator.py",
+    "src/vip_fvs/pilot_authorization.py",
+    "tests/vip_fvs/integration/test_product_index_query.py"
+  ],
+  "findings": [],
+  "review_checks": {
+    "prior_finding_B05-FR-G01-001": "CLOSED: require_index_local_authorization rejects revoked=true and validates expiry before _real_runtime; coordinator repeats the lifecycle validation immediately before engine.index_source.",
+    "prior_finding_B05-FR-G02-001": "CLOSED: exact bool type validation rejects integer/string/null revoked values at coordinator authorization validation; CLI invokes it before runtime construction.",
+    "prior_finding_B05-FR-G03-001": "CLOSED: load_pilot_authorization validates the raw extended-schema revoked field with type(value) is bool before constructing PilotAuthorization and no longer coerces it. Digest-correct raw JSON null and zero regressions exercise the actual loader.",
+    "raw_loader_to_cli_runtime_gate": "PASS: null and zero revoked values are rejected by the actual loader before _real_runtime; regression tests assert the runtime is not opened.",
+    "raw_loader_to_coordinator_engine_gate": "PASS: null and zero revoked values are rejected by the actual loader before engine.index_source; regression tests assert no index call occurs.",
+    "expired_revoked_naive_malformed_lifecycle": "PASS: tests cover revoked authorization, expired timestamps, malformed timestamps, naive timestamps, and non-boolean revoked values; lifecycle helper is applied before runtime and again before indexing.",
+    "valid_legacy_and_extended_paths": "PASS: focused suite retains success coverage for valid legacy and extended source authorization through the coordinator; the stricter raw loader check applies only to the extended schema requiring revoked.",
+    "separate_index_and_query_apis": "PASS: index-local calls index_source; query-local accepts no source path and calls query only.",
+    "checked_runtime_and_identity": "PASS by inspection: checked runtime and exact semantic-space equality plus generation identity are required before engine calls.",
+    "explicit_fake_mode_no_fallback": "PASS by inspection: synthetic fake mode is explicit; ambiguous fake/real inputs are rejected and real mode does not fall back to fake.",
+    "candidate_scope_and_contracts": "PASS: product edits are limited to cli.py, coordinator.py, pilot_authorization.py, and the focused integration test; all other changed paths are H3-B05 lane/review/verification receipts. No contract or Atlas file delta observed.",
+    "synthetic_only_and_forbidden_side_effects": "PASS: review and focused tests used code inspection and synthetic fixtures/injected components; no real model, archive/media workload, provider request, T4/T5, or Gate promotion was run.",
+    "main_authority_C05_F03": "NOT_TOUCHED by this review lane."
+  },
+  "verification": [
+    {
+      "command": "PYTHONPATH=experiments:src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/vip_fvs/unit/test_coordinator.py tests/vip_fvs/integration/test_cli_acceptance.py tests/vip_fvs/integration/test_product_index_query.py tests/vip_fvs/adversarial/test_v4_pre_runtime_authorization.py tests/vip_fvs/integration/test_local_semantic_synthetic.py",
+      "result": "PASS: 48 passed in 0.60s"
+    },
+    {
+      "command": "git diff --check 74773c74974ca606975ab606e27ce4ccbbead411 fa7018d479aad00bf9a9132c56efae3b38dd195c",
+      "result": "PASS"
+    },
+    {
+      "command": "git show -s --format='%H %T %P' for frozen base and candidate",
+      "result": "PASS: base 74773c74974ca606975ab606e27ce4ccbbead411 tree 13492ccb3fee1bb6f2c30de456df3d42a1e37c1c; candidate fa7018d479aad00bf9a9132c56efae3b38dd195c tree e45c4aa2d264c29acd4a1f39be9dede3f0c4d8a5 parent c66089bd02c30c44303af27655cd297b22ebf5a6."
+    }
+  ],
+  "declined_to_judge": [
+    "Real Gate-2 workload outcome, M4 readiness, Gate promotion, archive-scale readiness, model/provider performance, and production readiness; these remain outside the synthetic H3-B05 candidate review."
+  ],
+  "contract_deltas": [],
+  "problems": [],
+  "push_status": "NOT_PUSHED"
+}
