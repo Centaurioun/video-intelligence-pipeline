@@ -2695,7 +2695,7 @@
       "title": "Assemble reconciled integration candidate and run cross-system regression on an isolated integration branch",
       "parent_id": "H2-G1",
       "weight": 2,
-      "state": "PLANNED",
+      "state": "PARKED",
       "candidate_generation": null,
       "dependencies": [
         {
@@ -2728,8 +2728,8 @@
       "verification_ref": null,
       "problem_ids": [
         "H3-G02-A07-BASE-001",
-        "H3-G02-F03-BASE-001",
-        "H3-G02-A07-BASE-002"
+        "H3-G02-A07-BASE-002",
+        "H3-G02-F03-BASE-001"
       ],
       "unlocks": [
         "H3-G03"
@@ -2737,7 +2737,9 @@
       "owner_decision_ref": ".orchestration/remaining-work/runs/portfolio-controller/owner-decisions-h3-g02-convergence-20261007.json",
       "owner_decision_sha256": "ca5b4e420ade1692d0a74d8789242b13a36ebfd3b28c70dee0654e7fc5b6eb6b",
       "owner_decision_application_ref": ".orchestration/remaining-work/runs/portfolio-controller/owner-decision-application-20261007.json",
-      "owner_decision_application_sha256": "c1e2f490bfb814e96a9586d2759e16a0943e8cb4137a8dd2e1c032325c6a435a"
+      "owner_decision_application_sha256": "cfc3314fe68da64bdff1421071d8e2ad23038e311f0be0bbfb693c0aa5e7e3b5",
+      "owner_boundary_ref": ".orchestration/remaining-work/runs/portfolio-controller/owner-boundary-a07-imports-20261007.json",
+      "owner_boundary_sha256": "db8fe57fe708b7eb7e99e84d6f888467e64f7d6dcaffba6785ca1505a5d4df20"
     },
     {
       "id": "H3-G03",

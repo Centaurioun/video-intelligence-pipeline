@@ -15,7 +15,7 @@
     ".orchestration/remaining-work/runs/H3-G02/problems/H3-G02-A07-BASE-002.json"
   ],
   "known_local_lineage_ref": ".orchestration/remaining-work/bootstrap/known-local-lineage-20261003.json",
-  "next_chunk": "CONSUME_AREA_G_G01_REFRESH_AND_G02_G03_DURABLE_HANDOFFS",
+  "next_chunk": "AWAIT_OWNER_BOUNDARY_H3_G02_A07_EXACT_IMPORT_BLOBS",
   "toc_ref": ".orchestration/remaining-work/atlas/TABLE_OF_CONTENTS.md",
   "contract_registry_ref": ".orchestration/remaining-work/atlas/contract-registry.json",
   "authority_backlog_ref": ".orchestration/remaining-work/atlas/authority-backlog.json",
@@ -33,7 +33,7 @@
   "prompts_dispatched": true,
   "pre_dispatch_readiness_ref": ".orchestration/remaining-work/verification/pre-dispatch-hardening-readiness-20261003.json",
   "launch_base_sha": "1bdf57b423ae84034184b8c4d2c441616c78301f",
-  "phase9_status": "H3_E05_VERIFIED_V1_0_1; H3_G01_REFRESH_REQUIRED_FROM_OWNER_DECISIONS; G02_AUTHORIZED_CLOSURES_PENDING_AREA_G; G03_LOCKED",
+  "phase9_status": "H3_G01_GEN007_VERIFIED_G02_PREFLIGHT; G02_BLOCKED_EXACT_A07_DEPENDENCY_IMPORT_AUTHORITY; G03_LOCKED",
   "last_dispatched_pack_ref": ".orchestration/remaining-work/launch-packs/batch-008/manifest.json",
   "current_launch_pack_dispatched": true,
   "last_reconciliation_ref": ".orchestration/remaining-work/runs/portfolio-controller/area-handoff-consumption-20261007-r9.json",
@@ -54,5 +54,7 @@
   "handoff_reconciliation_verification_ref": ".orchestration/remaining-work/runs/portfolio-controller/verifications/area-g-g01-gen006-consumption-20261007.json",
   "owner_action_required_ref": ".orchestration/remaining-work/runs/H3-G02/problems/H3-G02-A07-BASE-002.json",
   "owner_decision_application_ref": ".orchestration/remaining-work/runs/portfolio-controller/owner-decision-application-20261007.json",
-  "owner_decision_application_sha256": "cfc3314fe68da64bdff1421071d8e2ad23038e311f0be0bbfb693c0aa5e7e3b5"
+  "owner_decision_application_sha256": "cfc3314fe68da64bdff1421071d8e2ad23038e311f0be0bbfb693c0aa5e7e3b5",
+  "owner_boundary_ref": ".orchestration/remaining-work/runs/portfolio-controller/owner-boundary-a07-imports-20261007.json",
+  "owner_boundary_sha256": "db8fe57fe708b7eb7e99e84d6f888467e64f7d6dcaffba6785ca1505a5d4df20"
 }

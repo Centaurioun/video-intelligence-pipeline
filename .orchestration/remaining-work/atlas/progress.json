@@ -9,5 +9,5 @@
   "ready_h3_ids": [],
   "build_progress_percent": 92,
   "verification_progress_percent": 95,
-  "note": "Owner decisions for E05 scope, F03 exact F02 closure, and exact source-path expansion are recorded in Portfolio authority. H3-E05 same candidate e52b91d3/890816e1 is freshly APPROVE/VERIFIED_PASS under v1.0.1; E05 scope Problem resolved. Exact source-auth Problem resolved. Area-G owns G01 matrix refresh from current authority, exact A06-before-A07 and F02-before-F03 closure proofs, and G02 execution; G03 remains locked pending accepted G02 and hard verification dependencies. Portfolio performed no G02 product integration; canonical main and Gate state unchanged."
+  "note": "H3-E05 v1.0.1 and H3-G01 Gen007 are freshly verified. Area G executed the exact authorized A05->A06 and A06->A07 closure trial; collection exits 2 on missing constants and seal imports, with behavioral results NOT_OBSERVED and no product candidate. Exact missing A07 blob identities are recorded in the Portfolio owner-boundary packet. G02 remains blocked pending owner decision; G03 locked. Portfolio did no product integration; canonical main unchanged."
 }

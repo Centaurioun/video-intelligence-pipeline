@@ -2,7 +2,7 @@
   "schema_version": "remaining-work-problem.v1",
   "problem_id": "H3-G02-A07-BASE-002",
   "run_id": "H3-G01-20261007-GEN-006",
-  "status": "OPEN_AUTHORITY_BOUNDARY",
+  "status": "OWNER_ACTION_REQUIRED_EXACT_A07_DEPENDENCY_PATH_BLOBS",
   "severity": "BLOCKING_G02_A07_INTEGRATION",
   "summary": "Exact authorized A05->A06 three-path plus A06->A07 two-path deltas do not provide seven transitive imports required for focused test collection on fresh origin/main.",
   "evidence": {
@@ -93,5 +93,34 @@
     "Do not claim the collection failure is behavioral.",
     "Do not mutate canonical main."
   ],
-  "owner_action_required": true
+  "owner_action_required": true,
+  "area_g_latest_controller_head": "6e7c98b4f92aa2d7e3972cae6d649e3060560fdd",
+  "area_g_g01_generation": "H3-G01-20261007-GEN-007",
+  "area_g_g01_candidate": "36c68d68d0620a47743041329006028e0e02c933",
+  "area_g_g01_tree": "6c00325ea4989968ab16cd7923f9d412b237800b",
+  "a07_closure_trial": {
+    "branch": "execution/h3-g02-integration-gen2-20261007",
+    "head_before_trial": "11db713be1763a3ddfd59d02f2087f016c77de7f",
+    "failed_imports": [
+      "gate0.feasibility.macos_stage_b_evidence_constants",
+      "gate0.feasibility.macos_stage_b_evidence_seal"
+    ],
+    "collection_exit_code": 2,
+    "behavioral_tests": "NOT_OBSERVED",
+    "temporary_trial_paths_removed": true,
+    "product_candidate_created": false,
+    "exact_missing_blobs": [
+      {
+        "path": "src/gate0/feasibility/macos_stage_b_evidence_constants.py",
+        "blob_oid": "ae684e98223c5de3c13da3f8aa9d47659af546f7",
+        "accepted_a07_candidate": "a7f57f08d8b3755a81751627a9566088633129f3"
+      },
+      {
+        "path": "src/gate0/feasibility/macos_stage_b_evidence_seal.py",
+        "blob_oid": "be0f70fd6b4e4314451558c9774dbc0cc8d7fb07",
+        "accepted_a07_candidate": "a7f57f08d8b3755a81751627a9566088633129f3"
+      }
+    ]
+  },
+  "bounded_next_action": "Owner to authorize the exact minimal A07 predecessor dependency closure paths/blobs needed to collect the accepted A07 tests, or identify a compatible accepted successor. Area A reports no in-scope candidate repair because the accepted A07 candidate is valid on its exact A06 lineage; no product changes were made."
 }
