@@ -1,0 +1,71 @@
+{
+  "schema_version": "portfolio-owner-decision-application.v1",
+  "record_id": "OWNER-DECISIONS-H3-G02-APPLICATION-20261007-001",
+  "goal_id": "REMAINING_WORK_PORTFOLIO_CONTROLLER_CONTINUOUS_COMPLETION",
+  "recorded_at_utc": "2026-10-07T19:16:02Z",
+  "authority_base": "00fbf30fd161ebdcfb5c850d9c1ae2a363824914",
+  "owner_decision_ref": ".orchestration/remaining-work/runs/portfolio-controller/owner-decisions-h3-g02-convergence-20261007.json",
+  "owner_decision_sha256": "ca5b4e420ade1692d0a74d8789242b13a36ebfd3b28c70dee0654e7fc5b6eb6b",
+  "fresh_ref_observations": {
+    "canonical_main": "1bdf57b423ae84034184b8c4d2c441616c78301f",
+    "portfolio_authority_before_update": "00fbf30fd161ebdcfb5c850d9c1ae2a363824914",
+    "area_E_controller": "0d24ffba0d939c9ab7ee0187b9e29e5fdb49dcd7",
+    "area_G_controller": "64853c98c7bd776f8b962bc4b9a6237bac50c4a2",
+    "source_authority_admin_owner_time_observation": "fadd9685f7e492ca7245d2f46947389f4b438232",
+    "source_authority_admin_fresh_fetch": "8bd7db6c03e0f65e8c6bae9386a673f0022d2431",
+    "g01_candidate": "b5d234cbe3d5a085b44f656b6a53228e1dc45cc7",
+    "g01_tree": "435fb006d0ba2e21f5cb0350b2f61d0bb1b360de"
+  },
+  "owner_decision_dispositions": [
+    {
+      "problem_id": "H3-G02-E05-SCOPE-001",
+      "status": "RESOLVED",
+      "basis": "same accepted candidate freshly reviewed APPROVE and exactly verified VERIFIED_PASS under h3-e05-core-v1.0.1",
+      "candidate_sha": "e52b91d38a9f9c6651a4203eccbe59b03d908905",
+      "candidate_tree": "890816e1cd1913fed7f745bf798957c7873d816f",
+      "core_markdown_sha256": "591b9cd82aa6944d4d7661e6f8a8e5893e1c6f969a9a928a615d6bf197963ba4",
+      "review_receipt": ".orchestration/remaining-work/runs/H3-E05/requalification-v1.0.1/review.json",
+      "verification_receipt": ".orchestration/remaining-work/runs/H3-E05/requalification-v1.0.1/verification.json",
+      "acceptance_receipt": ".orchestration/remaining-work/runs/H3-E05/requalification-v1.0.1/area-e-acceptance.json",
+      "handoff_receipt": ".orchestration/remaining-work/runs/H3-E05/requalification-v1.0.1/area-e-handoff.json",
+      "evidence_sha256": {
+        "review": "a619e3f44541bcc9d05723ee515bccf2c8fa2cc31453c0052b288551a478db6e",
+        "verification": "4df0ffc5d6a302a6457e8badb426bbe23b79d253e77c80b65ca4d92ceacc11ea",
+        "acceptance": "4f95d876b1f5eccca3b9d74a422e1b8173a3a85d77c30763ab4c9ea47a4a1dc7",
+        "handoff": "a2d9cbf967083c75d03e5c62b2f9aafd8bf8fc5c8ab377604d9d3e510fa93915"
+      }
+    },
+    {
+      "problem_id": "H3-G02-F03-BASE-001",
+      "status": "AUTHORIZED_F02_PREDECESSOR_CLOSURE_PENDING_AREA_G",
+      "basis": "exact F02 prerequisite blobs and complete F02-to-F03 delta are authorized; Area G must construct isolated proof and G02 integration candidate"
+    },
+    {
+      "problem_id": "H3-G02-SOURCEAUTH-001",
+      "status": "RESOLVED_EXACT_ADMIN_ROOT_EXPANSION_FETCHBACK_VERIFIED",
+      "basis": "exact named-branch source path authorization and zero-unrelated-src-path result are recorded in owner decision and Portfolio reconciliation evidence",
+      "admin_candidate_sha": "8bd7db6c03e0f65e8c6bae9386a673f0022d2431",
+      "admin_candidate_tree": "24be4efaf5f39d5a1b9bcf7c77c601c767892ae3"
+    },
+    {
+      "problem_id": "H3-G02-A07-BASE-001",
+      "status": "AUTHORIZED_EXACT_A06_PREDECESSOR_CLOSURE_PENDING_AREA_G",
+      "new_owner_decision_required": false,
+      "basis": "represent exact A06 predecessor closure before accepted A07 delta under prior isolated predecessor-lineage authorization"
+    },
+    {
+      "problem_id": "H3-G02-A07-BASE-002",
+      "status": "AREA_G_RECONCILIATION_REQUIRED",
+      "basis": "Area G determines whether exact authorized predecessor closure resolves the separately recorded minimal-import collection blocker; Portfolio performs no G02 product work"
+    }
+  ],
+  "execution_ownership": {
+    "portfolio": "persist owner decisions, update global authority ledger, mechanically reconcile dependency status",
+    "area_E": "E05 fresh review and exact verification complete",
+    "area_G": "refresh G01 matrix from current owner authority; execute exact authorized G02 convergence and G03 only after dependencies pass"
+  },
+  "portfolio_product_integration_performed": false,
+  "canonical_main_mutation": false,
+  "gate_promotion": false,
+  "provider_cloud_model_download_protected_media": false
+}

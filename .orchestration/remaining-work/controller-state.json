@@ -15,7 +15,7 @@
     ".orchestration/remaining-work/runs/H3-G02/problems/H3-G02-A07-BASE-002.json"
   ],
   "known_local_lineage_ref": ".orchestration/remaining-work/bootstrap/known-local-lineage-20261003.json",
-  "next_chunk": "AWAIT_OWNER_AUTHORITY_FOR_A07_MINIMAL_DEPENDENCY_PATHS_OR_COMPATIBLE_SUCCESSOR",
+  "next_chunk": "CONSUME_AREA_G_G01_REFRESH_AND_G02_G03_DURABLE_HANDOFFS",
   "toc_ref": ".orchestration/remaining-work/atlas/TABLE_OF_CONTENTS.md",
   "contract_registry_ref": ".orchestration/remaining-work/atlas/contract-registry.json",
   "authority_backlog_ref": ".orchestration/remaining-work/atlas/authority-backlog.json",
@@ -33,7 +33,7 @@
   "prompts_dispatched": true,
   "pre_dispatch_readiness_ref": ".orchestration/remaining-work/verification/pre-dispatch-hardening-readiness-20261003.json",
   "launch_base_sha": "1bdf57b423ae84034184b8c4d2c441616c78301f",
-  "phase9_status": "H3_E05_VERIFIED_V1_0_1; H3_G01_GEN_006_VERIFIED_G02_PREFLIGHT_ONLY; G02_BLOCKED_A07_MINIMAL_DEPENDENCY_AUTHORITY; G03_LOCKED",
+  "phase9_status": "H3_E05_VERIFIED_V1_0_1; H3_G01_REFRESH_REQUIRED_FROM_OWNER_DECISIONS; G02_AUTHORIZED_CLOSURES_PENDING_AREA_G; G03_LOCKED",
   "last_dispatched_pack_ref": ".orchestration/remaining-work/launch-packs/batch-008/manifest.json",
   "current_launch_pack_dispatched": true,
   "last_reconciliation_ref": ".orchestration/remaining-work/runs/portfolio-controller/area-handoff-consumption-20261007-r9.json",
@@ -52,5 +52,7 @@
   "owner_decision_ref": ".orchestration/remaining-work/runs/portfolio-controller/owner-decisions-h3-g02-convergence-20261007.json",
   "source_authority_admin_base": "fadd9685f7e492ca7245d2f46947389f4b438232",
   "handoff_reconciliation_verification_ref": ".orchestration/remaining-work/runs/portfolio-controller/verifications/area-g-g01-gen006-consumption-20261007.json",
-  "owner_action_required_ref": ".orchestration/remaining-work/runs/H3-G02/problems/H3-G02-A07-BASE-002.json"
+  "owner_action_required_ref": ".orchestration/remaining-work/runs/H3-G02/problems/H3-G02-A07-BASE-002.json",
+  "owner_decision_application_ref": ".orchestration/remaining-work/runs/portfolio-controller/owner-decision-application-20261007.json",
+  "owner_decision_application_sha256": "c1e2f490bfb814e96a9586d2759e16a0943e8cb4137a8dd2e1c032325c6a435a"
 }

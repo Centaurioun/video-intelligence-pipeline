@@ -9,5 +9,5 @@
   "ready_h3_ids": [],
   "build_progress_percent": 92,
   "verification_progress_percent": 95,
-  "note": "H3-E05 e52b91d3/890816e1 VERIFIED under v1.0.1; all six root candidates remain VERIFIED. Area G refreshed H3-G01 Gen006 and it is independently reviewed APPROVE and exactly VERIFIED for G02 preflight only. G02 remains blocked at new Problem H3-G02-A07-BASE-002: exact authorized A05->A06 (3 paths) plus A06->A07 (2 paths) closure does not provide seven transitive imports required for focused test collection from current main; no extra paths are authorized. Area G made no G02 product candidate and G03 remains locked. Await exact owner authority for minimal path/blob closure or a compatible accepted A07 successor. Canonical main unchanged; no Gate promotion."
+  "note": "Owner decisions for E05 scope, F03 exact F02 closure, and exact source-path expansion are recorded in Portfolio authority. H3-E05 same candidate e52b91d3/890816e1 is freshly APPROVE/VERIFIED_PASS under v1.0.1; E05 scope Problem resolved. Exact source-auth Problem resolved. Area-G owns G01 matrix refresh from current authority, exact A06-before-A07 and F02-before-F03 closure proofs, and G02 execution; G03 remains locked pending accepted G02 and hard verification dependencies. Portfolio performed no G02 product integration; canonical main and Gate state unchanged."
 }
