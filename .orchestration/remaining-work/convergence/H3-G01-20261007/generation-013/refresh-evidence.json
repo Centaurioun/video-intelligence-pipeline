@@ -9,7 +9,7 @@
   "atlas_sha256": "b8bc65b1ea7cbcae2b3175b7d1623867ec632e883f07cfa50857f1bab37668cc",
   "authority_sha": "5925aea2a796211af32563b8a834e9ff8be16afc",
   "authority_snapshot_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-013/authority-snapshot.json",
-  "authority_snapshot_sha256": "f1657ecbf689f8c4412c7acd14cfbe1ce80fb8bb02ea24c8d0874cfe7653229b",
+  "authority_snapshot_sha256": "329157d2a9783f6efbaedb635b78aeded6732fe0c325783fb928870e6f5ba9d9",
   "authority_tree": "0491997364da291004906ea6a9a82b9e1de61773",
   "d05_effective_dependency_closure_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-013/d05-effective-dependency-closure.json",
   "d05_effective_dependency_closure_sha256": "85e65cc095b9212a15023633731b2ee93796e746ba963e2cf375b8afc52c1ea3",
