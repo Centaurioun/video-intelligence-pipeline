@@ -1225,3 +1225,38 @@ def test_capture_lifecycle_loss_and_cleanup_attempt_refuse(capture_registered, m
     record = boundary._REGISTRY[id(case["application"])]
     assert record[0] is case["application"] and record[3] == "transient-app"
     boundary._validate_registered_handle(case["application"], case["context"])
+
+
+def test_seal_n4b_builds_exact_additive_tree(n4a_lineage, monkeypatch):
+    boundary = _boundary()
+    from gate0.feasibility import macos_stage_b_evidence_seal as seal_mod
+    seen = []
+    def fake_process(s2, build_context, private_s2_file, env):
+        write_capture_bundle(build_context.sealed_destination.application_path)
+        return subprocess.CompletedProcess(("synthetic-build",), 0, b"", b"")
+    monkeypatch.setattr(boundary, "_run_stage_b_build_process", fake_process)
+    s8 = ModuleType("gate0.feasibility.macos_stage_b_evidence_s8")
+    s8._run_codesign_entitlements = lambda app: (seen.append(app), subprocess.CompletedProcess(("synthetic-codesign",), 0, b"synthetic signed bytes", b""))[1]
+    monkeypatch.setitem(sys.modules, "gate0.feasibility.macos_stage_b_evidence_s8", s8)
+    result = boundary.measure_and_handoff_n4a(n4a_lineage["anchored_s1"], n4a_lineage["s2"], n4a_lineage["build_context"])
+    sealed = seal_mod.seal_n4b(n4a_lineage["anchor"], result.n4b_handoff)
+    assert sealed.parent_s7_commit_sha == n4a_lineage["anchor"].commit_sha
+    assert len(sealed.projection_members) == 8
+    assert sealed.projection_members == tuple(f"S9/{name}" for name in (
+        "executable-code-region.bin", "Info.plist", "CodeResources", "superblob-index.bin",
+        "CodeDirectory", "Entitlements.blob", "DER-Entitlements.blob", "identity.json"))
+    assert seen == [result.transient_application]
+    from gate0.feasibility import macos_stage_b_evidence_git as seal_git
+    assert seal_git.commit_parent(sealed.commit_sha) == n4a_lineage["anchor"].commit_sha
+    expected = (
+        result.n4b_handoff.projection.executable_code_region_bytes,
+        result.n4b_handoff.projection.info_plist_bytes,
+        result.n4b_handoff.projection.code_resources_bytes,
+        result.n4b_handoff.projection.superblob_index_bytes,
+        result.n4b_handoff.projection.code_directory_bytes,
+        result.n4b_handoff.projection.entitlements_blob_bytes,
+        result.n4b_handoff.projection.der_entitlements_blob_bytes,
+        result.n4b_handoff.projection.canonical_identity_json_bytes,
+    )
+    for path, data in zip(sealed.projection_members, expected):
+        assert seal_git.read_blob_at(sealed.commit_sha, path) == data
