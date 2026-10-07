@@ -1,0 +1,41 @@
+{
+  "schema_version": 1,
+  "goal_id": "AREA_G_AUTONOMOUS_FINAL_CONVERGENCE_G01_G03",
+  "controller_branch": "refs/heads/controller/area/G",
+  "controller_base_sha": "3db8266985a900b0a8af562631b6c25f58ea8d0c",
+  "status": "WAITING_EXTERNAL_DEPENDENCY",
+  "watch_ref": "refs/heads/controller/remaining-work/authoritative",
+  "watch_sha": "5b8ca01fd4161242ff656bfb5a7c616ba546eea3",
+  "watch_sha_remote_verified": true,
+  "last_observed_at_utc": "2026-10-07T03:19:18Z",
+  "required_terminal_roots": [
+    "H3-A07",
+    "H3-B05",
+    "H3-C05",
+    "H3-D05",
+    "H3-E05",
+    "H3-F03"
+  ],
+  "observed_roots": {
+    "H3-A07": {"state": "VERIFIED", "candidate_sha": "92dc9ebb08c584a9e1c02b6a8185cc9f91b88204"},
+    "H3-B05": {"state": "READY", "candidate_sha": null},
+    "H3-C05": {"state": "PLANNED", "candidate_sha": null},
+    "H3-D05": {"state": "PLANNED", "candidate_sha": null},
+    "H3-E05": {"state": "VERIFIED", "candidate_sha": "e52b91d38a9f9c6651a4203eccbe59b03d908905"},
+    "H3-F03": {"state": "READY", "candidate_sha": null}
+  },
+  "gate_result": "NOT_READY",
+  "gate_reason": "The authoritative Atlas has no terminal candidate identity for B05, C05, D05, or F03. Historical branches and dirty working-tree evidence are excluded from readiness inference.",
+  "next_action": "Periodically fetch origin, re-read only the current authoritative ref and its exact root receipts, and launch H3-G01 only when all six required terminal roots satisfy the current dependency semantics with immutable candidate identities.",
+  "g01_frozen_core": ".orchestration/remaining-work/prompts/H3-G01/core.md",
+  "g01_frozen_core_version": "h3-g01-core-v1.0.0",
+  "excluded_scope": {
+    "protected_archive_execution": "NOT_AUTHORIZED/NOT_OBSERVED",
+    "real_gate_1_winner": "NOT_OBSERVED",
+    "real_gate_2_production_scale_m4": "NOT_OBSERVED",
+    "provider_cloud_activity": "NOT_AUTHORIZED",
+    "production_render_export": "NOT_AUTHORIZED",
+    "gate_promotion": "NOT_AUTHORIZED",
+    "canonical_main_integration": "NOT_AUTHORIZED"
+  }
+}
