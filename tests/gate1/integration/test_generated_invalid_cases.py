@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 
 from gate1.artifacts import load_artifact_root
-from gate1.verify import VerificationError, verify_artifact_set, verify_path
+from gate1.verify import VerificationError, verify_artifact_set
 from tests.gate1.fixtures.generated_cases import get_case
 
 
@@ -36,30 +36,29 @@ def _run_generated_case(case_id: str, output_root: Path) -> Path:
 
 
 @pytest.mark.parametrize("case_id", INVALID_CASES)
-def test_invalid_protocol_case_never_emits_a_positive_outcome(case_id: str, tmp_path: Path):
+def test_invalid_protocol_case_fails_before_creating_output(case_id: str, tmp_path: Path):
     case = get_case(case_id)
     assert case["expected"]["protocol_validity"] == "INVALID_PROTOCOL"
     assert case["expected"]["benchmark_status"] == "INVALID_PROTOCOL"
 
-    artifact_root = _run_generated_case(case_id, tmp_path / case_id)
-    artifacts = load_artifact_root(artifact_root)
-
-    verify_artifact_set(artifacts)
-    report = artifacts["benchmark_report.json"]
-    assert artifacts["run_manifest.json"]["status"] == "INVALID_PROTOCOL"
-    assert report["validity"] == "INVALID_PROTOCOL"
-    assert report["benchmark_status"] == "INVALID_PROTOCOL"
-    assert report["primary_value"] is None
-    assert report["arm_values"] == {}
-    assert report["failure_class"] is None
-    assert report["conclusion"] == "COMPARISON_INVALID_NO_OUTCOME_CLAIM"
+    output_root = tmp_path / case_id
+    with pytest.raises(ValueError):
+        _run_generated_case(case_id, output_root)
+    assert not output_root.exists()
 
 
 def test_frozen_protocol_mutation_is_rejected_by_artifact_verifier(tmp_path: Path):
     case = get_case("frozen_protocol_mutation")
     assert case["expected"]["mutation_rejected"] is True
 
-    artifact_root = _run_generated_case("frozen_protocol_mutation", tmp_path / "mutated")
-    assert artifact_root.is_dir()
+    artifact_root = _run_generated_case("positive_one_axis", tmp_path / "positive")
+    artifacts = load_artifact_root(artifact_root)
+    verify_artifact_set(artifacts)
+
+    mutated = {name: value for name, value in artifacts.items()}
+    mutated["comparison_contract.json"] = {
+        **artifacts["comparison_contract.json"],
+        "changed_axis": "provider_family",
+    }
     with pytest.raises(VerificationError, match="digest|frozen|mutat|comparison"):
-        verify_path(artifact_root)
+        verify_artifact_set(mutated)

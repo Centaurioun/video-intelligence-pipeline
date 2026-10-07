@@ -36,5 +36,22 @@
   "implementation_changes": [],
   "diff_check": "PASS",
   "problems": [],
-  "push_status": "NOT_APPLICABLE_PARENT_INTEGRATES"
+  "push_status": "NOT_APPLICABLE_PARENT_INTEGRATES",
+  "follow_up": {
+    "base_sha": "d9064285f0ba3c46c8f58021fb120d22a2cbddbe",
+    "intent": "Align tests with current integrated D04 verifier semantics: invalid declaration fixtures fail closed before output creation; mutation rejection is tested by mutating a valid positive artifact closure.",
+    "invalid_case_expectation": "run_generated_case raises ValueError for each invalid declaration fixture and the requested output_root remains absent; no artifact or outcome claim is expected.",
+    "mutation_expectation": "Generate and verify positive_one_axis closure, mutate a copy of comparison_contract.json changed_axis without refreshing frozen digests, and require verify_artifact_set to raise VerificationError.",
+    "focused_test": {
+      "command": "PYTHONPATH=src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/gate1/integration/test_generated_invalid_cases.py",
+      "exit_code": 1,
+      "result": "8 failed",
+      "failure_class": "EXPECTED_BEHAVIORAL_RED",
+      "evidence": "At exact follow-up base, every scenario reaches the assertion that gate1.harness is not implemented yet. Collection and fixture loading succeeded; failures are due to missing D05 harness, before the new rejection/output or verifier assertions can execute."
+    },
+    "changed_paths": [
+      "tests/gate1/integration/test_generated_invalid_cases.py",
+      ".orchestration/remaining-work/runs/H3-D05/lanes/invalid-tests.json"
+    ]
+  }
 }
