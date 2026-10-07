@@ -14,7 +14,7 @@
     },
     {
       "ref": "refs/heads/controller/remaining-work/authoritative",
-      "sha": "9fd03a337ccbc038292507c1bd948c926e84c513"
+      "sha": "05ced5e7b9b493a8a1bef80cbd6c7438548231ea"
     },
     {
       "ref": "refs/heads/implementation/area-controller-v1-rollout-20261005",
@@ -34,11 +34,11 @@
     },
     {
       "ref": "refs/heads/controller/area/C",
-      "sha": "40f5356c9ae45e39e2381a62c225e03a8a5dc679"
+      "sha": "878da8a771cf37ffd32461ffddd0e709832c9c21"
     },
     {
       "ref": "refs/heads/controller/area/G",
-      "sha": "4f49de3f62ffaf6fc701557bae9fac7695dad045"
+      "sha": "ac0be6a56cd7fe00d848f079887c4fc7e8520a79"
     }
   ],
   "active_tasks": [],
@@ -46,6 +46,7 @@
   "open_outbound_request_ids": [],
   "open_seam_ids": [],
   "latest_receipt_refs": [
+    ".orchestration/area-control/C/ledger/c05-portfolio-watch-refresh-20261007-0005.json",
     ".orchestration/area-control/C/ledger/c05-portfolio-watch-refresh-20261007-0004.json",
     ".orchestration/area-control/C/ledger/c05-portfolio-watch-refresh-20261007-0003.json",
     ".orchestration/area-control/C/outbox/REQ-20261007-C-G-0001.json",
@@ -423,7 +424,7 @@
     ".orchestration/area-control/C/ledger/c03-task4-A-acceptance-20261006.json",
     ".orchestration/area-control/C/ledger/c03-task5-activation-head-b-v1-packet.json"
   ],
-  "updated_at": "2026-10-07T07:55:17+03:00",
+  "updated_at": "2026-10-07T07:58:20+03:00",
   "authority_semantics": "OPERATIONAL_NON_AUTHORITATIVE",
   "runtime_package_ref": "refs/heads/implementation/area-controller-v1-rollout-20261005",
   "runtime_package_sha": "68315403d288f124892f03b6552fef7f1dd3f54e",
@@ -714,10 +715,10 @@
     },
     "controller_coordination_worktree": {
       "branch": "controller/area/C",
-      "local_sha": "40f5356c9ae45e39e2381a62c225e03a8a5dc679",
-      "origin_sha": "40f5356c9ae45e39e2381a62c225e03a8a5dc679",
+      "local_sha": "878da8a771cf37ffd32461ffddd0e709832c9c21",
+      "origin_sha": "878da8a771cf37ffd32461ffddd0e709832c9c21",
       "status": "SYNCED_AT_WATCH_CHECKPOINT",
-      "action": "Handoff commit was pushed and remotely verified before this additive Portfolio/G watch reconciliation."
+      "action": "Prior handoff and watch checkpoint are remotely durable; this snapshot records the latest Portfolio/G reconciliation before the next C-owned checkpoint."
     }
   },
   "current_goal_progress": {
@@ -726,7 +727,7 @@
     "C03": "ACCEPTED and canonically adopted; exact A/B identities preserved.",
     "C03_Task6": "ACCEPTED_FOR_C03_DISPATCH_READINESS_ONLY; product candidate fbd3ae9691441c1de832a8c923084d8127b5d52e remains GENERATED_NOT_DISPATCHED and unchanged; support candidate 51bb7ee554bc1906d4f23ea48491f68d16128046 accepted for test/tooling support only.",
     "C04": "VERIFIED and current-compatible: exact C04 product paths are present on current main; consumed fingerprints match current authority.",
-    "C05": "Current authority 9fd03a33 confirms H3-C05 VERIFIED at unchanged candidate 8058309f465d87cb2b468e830cdb711a20ad59b4/tree 3c44fb9e5d87229bc365543cd0329b5ab070ae3a; Portfolio records it as the exact remote execution head. G remains WAITING_EXTERNAL_DEPENDENCY on H3-D05-CONTRACT-001; Area-C convergence-clean is not declared.",
+    "C05": "Current authority 05ced5e7 confirms H3-C05 VERIFIED at unchanged candidate 8058309f465d87cb2b468e830cdb711a20ad59b4/tree 3c44fb9e5d87229bc365543cd0329b5ab070ae3a. Portfolio records the candidate as the exact remote execution head. G has refreshed to this authority and remains WAITING_EXTERNAL_DEPENDENCY on H3-D05-CONTRACT-001; Area-C convergence-clean is not declared.",
     "open_owner_boundary_ids": [],
     "superseded_task6_peer_reconciliation_ref": ".orchestration/area-control/C/ledger/c-task6-supersession-reconciliation-20261007.json",
     "current_dependency_recheck_ref": ".orchestration/area-control/C/ledger/c05-launch-requalification-20261007.json",
@@ -740,9 +741,9 @@
     "c05_milestone_notice_ref": ".orchestration/area-control/C/outbox/REQ-20261007-C-G-0001.json",
     "c05_review_receipt_ref": "refs/heads/review/h3-c05-areaC-20261007-0002@1e856443ee0e8f0d9cf82ee10f938fd90a77fa4c:.orchestration/worker-receipts/C/H3-C05-AREA-C-INDEPENDENT-REVIEW/areaC-20261007-0002.json",
     "c05_verification_receipt_ref": "refs/heads/verify/h3-c05-areaC-20261007-0002@965cc90799be3c1153b28ff5e3c287dc76557938:.orchestration/worker-receipts/C/H3-C05-AREA-C-EXACT-VERIFICATION/areaC-20261007-0002.json",
-    "c05_portfolio_watch_reconciliation_ref": ".orchestration/area-control/C/ledger/c05-portfolio-watch-refresh-20261007-0004.json",
+    "c05_portfolio_watch_reconciliation_ref": ".orchestration/area-control/C/ledger/c05-portfolio-watch-refresh-20261007-0005.json",
     "portfolio_handoff_current_disposition": "SUPERSEDED_BY_CURRENT_ATLAS; candidate 8058309f is exact remote execution head.",
-    "portfolio_g_convergence_status": "G WAITING_EXTERNAL_DEPENDENCY on H3-D05-CONTRACT-001; Area-C convergence-clean NOT_DECLARED"
+    "portfolio_g_convergence_status": "G watch ac0be6a5 observes authority 05ced5e7; WAITING_EXTERNAL_DEPENDENCY on H3-D05-CONTRACT-001; Area-C convergence-clean NOT_DECLARED"
   },
   "open_owner_boundary_ids": []
 }
