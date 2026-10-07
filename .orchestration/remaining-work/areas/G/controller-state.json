@@ -209,15 +209,14 @@
   "g01_resolution_sha256": "9fe498bf24c78de2b43d470f90b3bbba07197a90c158a0541121bb98d64acab9",
   "g01_terminal_status": "ACCEPTED_VERIFIED_BY_PORTFOLIO_AUTHORITY_0D2D",
   "g02_launch": {
-    "status": "BLOCKED_DURABLE_AUTHORITY_GATES",
-    "authority_sha": "0d2d3903562ee48dc85917529600e2c886fe66aa",
+    "status": "WAITING_AREA_E_E05_V1_0_1_REQUALIFICATION",
+    "authority_sha": "9f483d99a6676ef497efa7d4fe81a6bd9bf40524",
     "matrix_sha256": "113c8e60d18ff71d3883c58ecd7e9ba7358802e59322cef468445c02015d191b",
     "blocker_record": ".orchestration/remaining-work/convergence/H3-G01-20261007/portfolio-accepted-gen-004/g02/authority-blocker-reconciliation-005.json",
     "blocked_ids": [
       "H3-G02-A07-BASE-001",
       "H3-G02-E05-SCOPE-001",
-      "H3-G02-F03-BASE-001",
-      "H3-G02-SOURCEAUTH-001"
+      "H3-G02-F03-BASE-001"
     ],
     "base_ref": "refs/remotes/origin/main",
     "base_sha": "1bdf57b423ae84034184b8c4d2c441616c78301f",
@@ -235,14 +234,16 @@
       ".orchestration/remaining-work/runs/H3-G02/problems/H3-G02-F03-BASE-001.json",
       ".orchestration/remaining-work/runs/H3-G02/problems/H3-G02-SOURCEAUTH-001.json"
     ],
-    "portfolio_problem_status": "ROUTED_TO_AREA_OWNER"
+    "portfolio_problem_status": "ROUTED_TO_AREA_OWNER",
+    "matrix_current_for_g02": false,
+    "source_authority_problem": "RESOLVED_BY_PORTFOLIO_OWNER_EXPANSION; candidate-specific check pending"
   },
   "g03_unlocked": false,
   "gate_reason": "Portfolio authority 0d2d3903562ee48dc85917529600e2c886fe66aa accepts H3-G01 GEN-004 VERIFIED and records four routed G02 Problems. G02 remains PLANNED pending durable area-owner/authority dispositions; no integration launch until all four exact gates are dispositioned and revalidated.",
   "gate_result": "G01_VERIFIED_WITH_NAMED_G02_BLOCKERS",
   "goal_id": "AREA_G_AUTONOMOUS_FINAL_CONVERGENCE_G01_G03",
-  "last_observed_at_utc": "2026-10-07T17:12:27Z",
-  "next_action": "Wait for durable E05 v1.0.1 authority/review/verification and exact Portfolio source-authorization expansion; then refresh G01 matrix, obtain fresh review and exact verification, and only then create the isolated gen2 G02 candidate.",
+  "last_observed_at_utc": "2026-10-07T17:53:53Z",
+  "next_action": "Wait for Area-E to publish fresh review and exact verification of e52b91d38a9f9c6651a4203eccbe59b03d908905 under core v1.0.1. Then re-fetch and recompute the six-root vector, refresh G01, obtain fresh G01 review and exact verification, and create gen2 G02 only after all authority gates are durable.",
   "observed_roots": {
     "H3-A07": {
       "candidate_sha": "a7f57f08d8b3755a81751627a9566088633129f3",
@@ -392,7 +393,7 @@
     "H3-F03"
   ],
   "schema_version": 1,
-  "status": "G01_VERIFIED_G02_BLOCKED_DURABLE_AUTHORITY_GATES",
+  "status": "G01_ACCEPTED_G01_REFRESH_WAITING_AREA_E_REQUALIFICATION",
   "watch_automation_id": "area-g-dependency-watcher",
   "watch_health": {
     "action": "Existing watcher remains live; no restart required.",
@@ -406,10 +407,10 @@
   },
   "watch_interval": "every_5_minutes",
   "watch_ref": "refs/heads/controller/remaining-work/authoritative",
-  "watch_sha": "0d2d3903562ee48dc85917529600e2c886fe66aa",
+  "watch_sha": "9f483d99a6676ef497efa7d4fe81a6bd9bf40524",
   "watch_sha_remote_verified": true,
   "portfolio_acceptance": {
-    "authority_sha": "0d2d3903562ee48dc85917529600e2c886fe66aa",
+    "authority_sha": "9f483d99a6676ef497efa7d4fe81a6bd9bf40524",
     "g01_status": "VERIFIED",
     "g01_candidate_sha": "b5d234cbe3d5a085b44f656b6a53228e1dc45cc7",
     "g01_candidate_tree": "435fb006d0ba2e21f5cb0350b2f61d0bb1b360de",
@@ -422,12 +423,12 @@
     "copy_status": "BYTE_IDENTICAL_CONFIRMED_BY_PORTFOLIO_MANIFEST"
   },
   "g02_gen2_preflight": {
-    "observed_at_utc": "2026-10-07T17:12:27Z",
-    "status": "BLOCKED_DURABLE_AUTHORITY_GATES",
+    "observed_at_utc": "2026-10-07T17:53:53Z",
+    "status": "WAITING_AREA_E_E05_V1_0_1_REQUALIFICATION",
     "new_generation_created": false,
     "g02_product_mutation_started": false,
     "canonical_main_mutated": false,
-    "current_authority_sha": "0d2d3903562ee48dc85917529600e2c886fe66aa",
+    "current_authority_sha": "9f483d99a6676ef497efa7d4fe81a6bd9bf40524",
     "area_e_controller_sha": "ca3a43a3de301047b12bf355034087db93698223",
     "area_c_controller_sha": "40d4e7c7530bdd8e5c9604a9512d213334b36d4c",
     "g02_frozen_core": {
@@ -436,14 +437,16 @@
     },
     "g01_matrix_refresh": {
       "current_accepted_matrix_sha256": "113c8e60d18ff71d3883c58ecd7e9ba7358802e59322cef468445c02015d191b",
-      "refresh_status": "BLOCKED_E05_V1_0_1_AND_C05_SOURCE_AUTHORITY_WITNESS_MISSING",
-      "fresh_review_and_exact_verification_completed": false
+      "refresh_status": "NOT_READY_PER_CURRENT_PORTFOLIO_DERIVATION",
+      "fresh_review_and_exact_verification_completed": false,
+      "readiness_derivation_ref": ".orchestration/remaining-work/runs/portfolio-controller/g01-readiness-derivation-20261007.json",
+      "readiness_derivation_sha": "9f483d99a6676ef497efa7d4fe81a6bd9bf40524",
+      "blocking_dependency": "H3-E05 must become current VERIFIED after Area-E fresh review and exact verification under h3-e05-core-v1.0.1."
     },
     "problem_ids_still_open_in_fresh_portfolio_authority": [
       "H3-G02-A07-BASE-001",
       "H3-G02-E05-SCOPE-001",
-      "H3-G02-F03-BASE-001",
-      "H3-G02-SOURCEAUTH-001"
+      "H3-G02-F03-BASE-001"
     ],
     "read_only_lineage_audit": {
       "A07": {
@@ -496,44 +499,46 @@
     "authority_gates": {
       "E05": {
         "required_core": "h3-e05-core-v1.0.1",
-        "observed_core": "h3-e05-core-v1.0.0",
+        "authorized_core_sha256": "591b9cd82aa6944d4d7661e6f8a8e5893e1c6f969a9a928a615d6bf197963ba4",
         "candidate_sha": "e52b91d38a9f9c6651a4203eccbe59b03d908905",
-        "review_disposition": "OWNER_SCOPE_AMENDMENT_REQUIRED",
-        "verification": "VERIFIED_PASS historical candidate only; fresh v1.0.1 required by current request is absent",
-        "owner_action": ".orchestration/area-control/E/receipts/OWNER-ACTION-H3-G02-E05-SCOPE-001-20261007.json",
+        "candidate_tree": "890816e1cd1913fed7f745bf798957c7873d816f",
+        "current_atlas_state": "VERIFY_READY",
+        "candidate_recorded_core": "h3-e05-core-v1.0.0",
+        "fresh_v1_0_1_review": "PENDING_AREA_E",
+        "fresh_v1_0_1_exact_verification": "PENDING_AREA_E",
+        "owner_decision": "AUTHORIZED_H3_E05_V1_0_1_EXACT_TEST_SCOPE_AMENDMENT",
+        "owner_decision_ref": ".orchestration/remaining-work/runs/portfolio-controller/owner-decisions-h3-g02-convergence-20261007.json",
         "successor_writer_dispatched": false
       },
       "C05_source_authority": {
-        "area_c_status": "WAITING_EXTERNAL_DEPENDENCY",
+        "status": "PORTFOLIO_EXACT_PATH_EXPANSION_AUTHORIZED_AND_FETCHED_BACK",
         "source_path": "src/vip_fvs/multi_source_retrieval.py",
-        "current_verifier_state": "NOT_AUTHORIZED_CURRENT",
-        "required_disposition": "Portfolio owner exact-path expansion for execution/h3-g02-integration-gen2-20261007",
-        "disposition_observed_in_fresh_authority": false,
-        "existing_seam": ".orchestration/area-control/C/deferred-seams/SEAM-C-SEAM-H3G02-SOURCEAUTH-001.json"
+        "target_branch": "execution/h3-g02-integration-gen2-20261007",
+        "admin_candidate_sha": "8bd7db6c03e0f65e8c6bae9386a673f0022d2431",
+        "admin_candidate_tree": "24be4efaf5f39d5a1b9bcf7c77c601c767892ae3",
+        "other_new_src_paths_authorized": 0,
+        "verifier_changed": false,
+        "branch_specific_verifier_check": "PENDING_G02_GEN2_CANDIDATE"
       }
     },
-    "next_action": "Wait for durable E05 v1.0.1 authority/review/verification and exact Portfolio source-authorization expansion; then refresh G01 matrix, obtain fresh review and exact verification, and only then create the isolated gen2 G02 candidate.",
+    "next_action": "Wait for Area-E to publish fresh review and exact verification of e52b91d38a9f9c6651a4203eccbe59b03d908905 under core v1.0.1. Then re-fetch and recompute the six-root vector, refresh G01, obtain fresh G01 review and exact verification, and create gen2 G02 only after all authority gates are durable.",
     "source_authority_verification": {
       "command": "scripts/verify-workspace.sh",
       "exit_code": 1,
       "high_confidence_secret_scan": "PASS_NO_TRACKED_MATCHES",
-      "source_authority_snapshot": {
-        "current_root_identity": "NOT_OBSERVED",
-        "current_write_root": "NONE",
-        "unauthorized_count": 4,
-        "other_unauthorized_paths": [
-          "src/vip_fvs/multi_source_index.py",
-          "src/vip_fvs/multi_source_lifecycle.py",
-          "src/vip_fvs/multi_source_recovery.py",
-          "src/vip_fvs/semantic_index.py"
-        ]
-      },
-      "other_preexisting_failures": [
-        "local branch is not main",
-        "reference-pack source/map integrity check failed",
-        "prototype .env.local is absent or not ignored"
+      "target_branch": "controller/area/G preflight; gen2 target branch does not yet exist",
+      "current_root_identity": "NOT_OBSERVED",
+      "current_write_root": "NONE",
+      "unauthorized_source_path_count": 4,
+      "unrelated_unauthorized_paths": [
+        "src/vip_fvs/multi_source_index.py",
+        "src/vip_fvs/multi_source_lifecycle.py",
+        "src/vip_fvs/multi_source_recovery.py",
+        "src/vip_fvs/semantic_index.py"
       ],
-      "interpretation": "Preflight was run on controller/area/G, not a G02 integration candidate; it confirms source authorization remains unresolved and is not G02 verification."
-    }
+      "interpretation": "The Portfolio expansion is durable for the named gen2 root/branch; no branch-specific verifier result can exist until that candidate is created. Re-run the unmodified verifier on the exact gen2 candidate and confirm only the exact retrieval path changes classification."
+    },
+    "owner_decision_ref": ".orchestration/remaining-work/runs/portfolio-controller/owner-decisions-h3-g02-convergence-20261007.json",
+    "owner_decision_sha256": "ca5b4e420ade1692d0a74d8789242b13a36ebfd3b28c70dee0654e7fc5b6eb6b"
   }
 }
