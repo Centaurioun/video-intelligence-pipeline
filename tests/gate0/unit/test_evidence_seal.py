@@ -13,16 +13,7 @@ from gate0.feasibility.macos_stage_b_evidence_constants import (
 from tests.gate0.unit.evidence_dag_interface_manifest import INTERFACE_MANIFEST
 
 
-S9_INVENTORY = (
-    ("executable_code_region", "executable-code-region.bin"),
-    ("info_plist", "Info.plist"),
-    ("code_resources", "CodeResources"),
-    ("superblob_index", "superblob-index.bin"),
-    ("code_directory", "CodeDirectory"),
-    ("entitlements_blob", "Entitlements.blob"),
-    ("der_entitlements_blob", "DER-Entitlements.blob"),
-    ("identity", "identity.json"),
-)
+SUCCESSOR_SPEC_BLOB = "d3d7a4611e375317e651049bceb345fe0d879744"
 
 
 def _manifest_row(section, name):
@@ -71,8 +62,24 @@ def test_tasks12_13_14_16_s9_inventory_is_exact():
     result = _manifest_row("dataclasses", "SealResult")
     fields = {field["name"]: field["type"] for field in result["fields"]}
     assert fields["projection_members"] == "tuple[tuple[str, str], ...]"
-    # The manifest records the fixed member-to-filename mapping as a plan-owned contract.
-    assert INTERFACE_MANIFEST["successor_task10_compatibility"]["s9_inventory"] == S9_INVENTORY
+    repository = Path(__file__).resolve().parents[3]
+    successor_spec = subprocess.run(
+        ("git", "cat-file", "blob", SUCCESSOR_SPEC_BLOB),
+        cwd=repository, check=True, stdout=subprocess.PIPE, text=True,
+    ).stdout
+    section = successor_spec.split("## 3. Exact fixed member set\n", 1)[1].split(
+        "\nThe exact `source_member_mapping` values are:", 1,
+    )[0]
+    expected_inventory = tuple(
+        (columns[0].strip(" `"), columns[1].strip(" `"))
+        for line in section.splitlines()
+        if line.startswith("|")
+        and (columns := [column.strip() for column in line.strip("|").split("|")])
+        and len(columns) >= 3
+        and columns[0].strip(" `") not in {"#", "Manifest member key", "---"}
+        and not set(columns[0].strip(" `")) <= {"-", ":"}
+    )
+    assert INTERFACE_MANIFEST["successor_task10_compatibility"]["s9_inventory"] == expected_inventory
 
 
 def test_task15_has_no_successor_behavior_delta():
