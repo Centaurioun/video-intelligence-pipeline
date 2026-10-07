@@ -1,0 +1,106 @@
+{
+  "schema_version": "c-g-convergence-reconciliation.v1",
+  "reconciliation_id": "C-G-CONVERGENCE-RECHECK-20261007-0003",
+  "area": "C",
+  "coordination_ref": "refs/heads/controller/area/C",
+  "based_on_controller_sha": "db1cb5835f92b14b72e1e2e7f43fd4deac271f26",
+  "authority_snapshot": {
+    "canonical_main": "1bdf57b423ae84034184b8c4d2c441616c78301f",
+    "portfolio_authority": "68399d72f2bed884cc25b81267a0dd5e93267ad4",
+    "area_g_controller": "5277416a285bc45dafabb31ffc966617c0ce50da",
+    "portfolio_source_authorization_admin": "fadd9685f7e492ca7245d2f46947389f4b438232"
+  },
+  "portfolio_frontier": {
+    "area_handoff_consumption_ref": ".orchestration/remaining-work/runs/portfolio-controller/area-handoff-consumption-20261007-r7.json",
+    "area_handoff_consumption_blob_sha": "82716abbb6d42078aa6fb5aebc2b8bab76e4834a",
+    "a06_state": "READY",
+    "a06_authorized_base": "bf7e68e856cc64ddc5ca86be8172331320f77e74",
+    "a07_state": "PLANNED_WAITING_FOR_NEW_A06_AND_FRESH_REQUALIFICATION",
+    "g01_state": "PLANNED; first unsatisfied dependency H3-A07",
+    "g02_state": "PLANNED; hard-depends on G01",
+    "g03_state": "PLANNED; hard-depends on G02",
+    "c05_state": "VERIFIED",
+    "c05_candidate_sha": "8058309f465d87cb2b468e830cdb711a20ad59b4",
+    "c05_candidate_tree": "3c44fb9e5d87229bc365543cd0329b5ab070ae3a",
+    "canonical_main_integration": false,
+    "atlas_blob_sha": "0ebafd3b7813a7c055ca77fb09d183ac741cd87a",
+    "progress_blob_sha": "55ae5a1bb7a2d3cf253069417ad52d1ca52e4746"
+  },
+  "g_operational_state": {
+    "controller_head": "5277416a285bc45dafabb31ffc966617c0ce50da",
+    "controller_state_blob_sha": "d3455e932e0fcfd4e224723896c8a2296e90a943",
+    "controller_status": "WAITING_EXTERNAL_DEPENDENCY",
+    "controller_watch_sha": "68399d72f2bed884cc25b81267a0dd5e93267ad4",
+    "watch_matches_current_portfolio_authority": true,
+    "current_g01": "PLANNED; no candidate generation; requires current verified A07 then fresh current-authority G01",
+    "g01_authority_reconciliation_blob_sha": "d02bee0310180180cb148e8a16a76a1059183c10",
+    "g02_status": "BLOCKED_CURRENT_G01_PLANNED",
+    "g02_current_authority_blocker_record_blob_sha": "c1aef019760c3a81670ff0ea799152ccd0e671a2",
+    "g02_last_known_partial_sha": "c4e6dd7868dd6a1720e7540bd51e18d8bc9d7452",
+    "g02_last_known_partial_tree": "629bbf9d6f1f086971a45c1c04202a866dc5cb50",
+    "g02_current_blockers": [
+      "H3-G01-CURRENT-001",
+      "H3-G02-A07-BASE-001",
+      "H3-G02-E05-SCOPE-001",
+      "H3-G02-F03-BASE-001",
+      "H3-G02-SOURCEAUTH-001"
+    ],
+    "g03_unlocked": false,
+    "d05_lineage": "Retain mechanical C05 -> D02 -> D05 ordering; prior D05 conflict is historical-only and does not satisfy current A07/G01 prerequisite."
+  },
+  "source_authorization_seam": {
+    "seam_id": "SEAM-C-SEAM-H3G02-SOURCEAUTH-001",
+    "request_id": "REQ-20261007-C-SEAM-SOURCEAUTH-0001",
+    "status": "OPEN",
+    "admin_head": "fadd9685f7e492ca7245d2f46947389f4b438232",
+    "manifest_blob_sha": "01a06e4ea6231b32beb8ccc990f95379481556e0",
+    "normalization_record_blob_sha": "6112c13894ca03410931f15622aca2e08d0b53e2",
+    "root_multisource_packet_blob_sha": "8527196d47497f288907cfc94b83f34c171a05e",
+    "exact_c05_path": "src/vip_fvs/multi_source_retrieval.py",
+    "atlas_write_domain_includes_path": true,
+    "portfolio_root_packet_includes_path": false,
+    "owner_response_or_source_authority_disposition": "NOT_OBSERVED"
+  },
+  "c_disposition": "C05 remains accepted and is not reopened. The source-authorization seam remains an open gate for future G02 re-entry; current immediate frontier is A06 then A07 then G01. Continue WAITING_EXTERNAL_DEPENDENCY; do not edit G, Portfolio authority, or canonical main.",
+  "state_preserved": {
+    "area_status": "WAITING_EXTERNAL_DEPENDENCY",
+    "c03": "ACCEPTED and canonically adopted",
+    "c04": "VERIFIED and current-compatible",
+    "c05": "VERIFIED at exact accepted candidate 8058309f465d87cb2b468e830cdb711a20ad59b4",
+    "top_level_open_owner_boundary_ids": [],
+    "open_seam_ids": [
+      "SEAM-C-SEAM-H3G02-SOURCEAUTH-001"
+    ],
+    "product_code_work": false,
+    "canonical_main_mutated": false,
+    "global_remaining_work_authority_mutated": false
+  },
+  "evidence_refs": [
+    "refs/heads/controller/remaining-work/authoritative@68399d72f2bed884cc25b81267a0dd5e93267ad4:.orchestration/remaining-work/atlas/atlas.json#blob=0ebafd3b7813a7c055ca77fb09d183ac741cd87a",
+    "refs/heads/controller/remaining-work/authoritative@68399d72f2bed884cc25b81267a0dd5e93267ad4:.orchestration/remaining-work/runs/portfolio-controller/area-handoff-consumption-20261007-r7.json#blob=82716abbb6d42078aa6fb5aebc2b8bab76e4834a",
+    "refs/heads/controller/area/G@5277416a285bc45dafabb31ffc966617c0ce50da:.orchestration/remaining-work/areas/G/controller-state.json#blob=d3455e932e0fcfd4e224723896c8a2296e90a943",
+    "refs/heads/controller/area/G@5277416a285bc45dafabb31ffc966617c0ce50da:.orchestration/remaining-work/convergence/H3-G01-20261007/authority-reconciliation-002.json#blob=d02bee0310180180cb148e8a16a76a1059183c10",
+    "refs/heads/controller/area/G@5277416a285bc45dafabb31ffc966617c0ce50da:.orchestration/remaining-work/convergence/H3-G02-20261007/authority-blocker-reconciliation-002.json#blob=c1aef019760c3a81670ff0ea799152ccd0e671a2",
+    "refs/remotes/origin/execution/execution-portfolio-20260924-v1/bootstrap@fadd9685f7e492ca7245d2f46947389f4b438232:.orchestration/portfolios/execution-portfolio-20260924-v1/manifest.json#blob=01a06e4ea6231b32beb8ccc990f95379481556e0"
+  ],
+  "recorded_at": "2026-10-07T10:40:06Z",
+  "portfolio_authority_status": "Portfolio authority 68399d72 keeps C05 VERIFIED and places A06 READY, A07 PLANNED, G01/G02/G03 PLANNED. G controller 3bdcdc2b has now reconciled its watch to 68399d72 and is waiting for current A06/A07 qualification. Convergence-clean remains NOT_DECLARED.",
+  "pre_push_checks": {
+    "git_diff_check": "PASS",
+    "json_and_exact_current_ref_checks": "PASS at Portfolio 68399d72 and G 5277416a",
+    "staged_delta_secret_scan": "PASS; no high-confidence secret-pattern matches in added lines",
+    "workspace_verifier": {
+      "status": "FAIL_ON_BASELINE_C_WORKTREE_CHECKS",
+      "exit_code": 1,
+      "failures": [
+        "local branch is not main",
+        "reference-pack source/map integrity is INPUT_NOT_AVAILABLE",
+        "pre-existing false positives from task-packet paths in C ledger/state files"
+      ],
+      "source_authorization_on_c_coordination_checkout": "PASS unauthorized-count=0; current-write-root=NONE; does not verify G02",
+      "verifier_local_admin_commit": "6f954a59584ae994b33d60cb20c3c7ce5ddd10f6",
+      "remote_bootstrap_head": "fadd9685f7e492ca7245d2f46947389f4b438232"
+    },
+    "canonical_main_mutated": false
+  }
+}
