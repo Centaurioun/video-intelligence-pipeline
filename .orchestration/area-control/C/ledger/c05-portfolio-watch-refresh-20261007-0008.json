@@ -1,0 +1,48 @@
+{
+  "schema_version": "area-portfolio-watch-reconciliation.v1",
+  "reconciliation_id": "C-H3-C05-PORTFOLIO-WATCH-20261007-0008",
+  "area": "C",
+  "created_at": "2026-10-07T06:25:10Z",
+  "current_authority": {
+    "ref": "refs/heads/controller/remaining-work/authoritative",
+    "sha": "24f633604a14d80f4cd5e67e3d96b4bd101d9bc8",
+    "canonical_main_sha": "1bdf57b423ae84034184b8c4d2c441616c78301f"
+  },
+  "C05": {
+    "state": "VERIFIED",
+    "candidate_sha": "8058309f465d87cb2b468e830cdb711a20ad59b4",
+    "tree": "3c44fb9e5d87229bc365543cd0329b5ab070ae3a",
+    "candidate_identity_unchanged": true
+  },
+  "G_convergence_watch": {
+    "controller_ref": "refs/heads/controller/area/G",
+    "controller_sha": "d5b7e8b7e0827c54c8df32679ec12f1b9ddbef24",
+    "watch_ref": "refs/heads/controller/remaining-work/authoritative",
+    "watch_sha": "24f633604a14d80f4cd5e67e3d96b4bd101d9bc8",
+    "status": "WAITING_EXTERNAL_DEPENDENCY",
+    "last_observed_at_utc": "2026-10-07T06:24:20Z",
+    "H3_D05": {
+      "state": "VERIFIED",
+      "candidate_sha": "766a04213d95b1aba22dd09146471bbf30801635",
+      "tree": "1e46eb8996a8b38d1ee99e0137efe5bc2903bbab"
+    },
+    "H3_A06": {
+      "state": "READY",
+      "candidate_sha": null,
+      "owner_authorized_base": "bf7e68e856cc64ddc5ca86be8172331320f77e74"
+    },
+    "H3_A07": {
+      "state": "PARKED",
+      "problem_id": "H3-A07-PREDECESSOR-COMPAT-001"
+    },
+    "gate_result": "NOT_READY",
+    "gate_reason": "A06 implementation is owned by Area-A; A07 remains parked pending accepted A06 and fresh exact compatibility requalification.",
+    "area_c_convergence_clean": "NOT_DECLARED"
+  },
+  "area_status": "WAITING_EXTERNAL_DEPENDENCY",
+  "persistent_goal_status": "RUNNING",
+  "product_code_work": false,
+  "canonical_main_mutated": false,
+  "global_authority_mutated": false,
+  "next_action": "Remain available for C convergence repair requests; continue low-cost observation of Portfolio authority and G disposition."
+}
