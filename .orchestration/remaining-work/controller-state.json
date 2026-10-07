@@ -39,7 +39,7 @@
   "last_reconciliation_ref": ".orchestration/remaining-work/runs/portfolio-controller/area-g-g01-gen013-consumption-20261008.json",
   "frontier_readiness_ref": ".orchestration/remaining-work/runs/portfolio-controller/area-g-g01-gen013-consumption-20261008.json",
   "active_recovery_prompt_refs": [],
-  "reconciliation_verification_ref": ".orchestration/remaining-work/runs/H3-B04/fresh-verification-20261007/verification.json",
+  "reconciliation_verification_ref": ".orchestration/remaining-work/runs/portfolio-controller/verifications/area-g-g01-gen013-portfolio-acceptance-20261008.json",
   "current_launch_pack_state": "H3_G01_VERIFIED_GEN013; H3_G02_READY_OWNER_AUTHORIZED_FRESH_PREFLIGHT_REQUIRED; H3_G03_PLANNED_PENDING_G02_VERIFIED",
   "turn_boundary_sync": {
     "origin_main": "1bdf57b423ae84034184b8c4d2c441616c78301f",
@@ -60,6 +60,7 @@
   "last_area_e05_handoff_consumption_ref": ".orchestration/remaining-work/runs/portfolio-controller/verifications/area-e05-v101-portfolio-consumption-20261007.json",
   "last_area_e05_authority_candidate_review_ref": ".orchestration/remaining-work/runs/portfolio-controller/reviews/area-e05-v101-portfolio-consumption-review-20261007.json",
   "last_area_e05_authority_candidate_verification_ref": ".orchestration/remaining-work/runs/portfolio-controller/verifications/area-e05-v101-portfolio-consumption-exact-verification-20261007.json",
-  "area_g_refresh_required_authority_head": "PENDING_POST_CONSUMPTION_AUTHORITY_PUBLICATION",
-  "last_area_g_g01_gen013_consumption_sha256": "fe4b97310b7fbc62526788d896cb3ce169ab81dc73a11bfdf1fab066daba2cd7"
+  "area_g_refresh_required_authority_head": "5e85517fd4439d3459fd99f3fc01eff7f4e5d00b",
+  "last_area_g_g01_gen013_consumption_sha256": "fe4b97310b7fbc62526788d896cb3ce169ab81dc73a11bfdf1fab066daba2cd7",
+  "last_reconciliation_verification_sha256": "510941a7322270aaf984f9b6f775b6efd034c6ee88059608c044b5a8c6d1004e"
 }

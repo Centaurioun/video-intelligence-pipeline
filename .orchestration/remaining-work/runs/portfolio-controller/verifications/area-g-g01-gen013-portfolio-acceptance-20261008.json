@@ -1,0 +1,39 @@
+{
+  "area_g_source": {
+    "branch": "controller/area/G",
+    "g01_candidate": "a6c483c2d35b77ecf7591f8d761c8f3956ea7d3e",
+    "g01_tree": "8b5f32459627516b86294fcf632e14c6c3daad5e",
+    "head": "9e343727ef43a128b4cdb374708661745e8e0b91"
+  },
+  "candidate": {
+    "parent": "5925aea2a796211af32563b8a834e9ff8be16afc",
+    "sha": "5e85517fd4439d3459fd99f3fc01eff7f4e5d00b",
+    "tree": "25b8d8a7cf989fc2dc51ec83babf6119cb153cb9"
+  },
+  "checks": {
+    "all_17_gen013_artifact_blob_oids_equal_fetched_area_g_head": "PASS",
+    "atlas_state_derivation": "PASS_G01_VERIFIED_G02_READY_G03_PLANNED",
+    "atlas_verifier": "PASS_PYTHONPATH_SRC",
+    "canonical_main": "1bdf57b423ae84034184b8c4d2c441616c78301f_UNCHANGED",
+    "g02_exact_owner_problem_ids_retained_pending_area_g_application": [
+      "H3-G02-A07-BASE-001",
+      "H3-G02-A07-BASE-002",
+      "H3-G02-F03-BASE-001"
+    ],
+    "gen013_artifacts_json_parse": "PASS",
+    "git_diff_check": "PASS",
+    "high_confidence_secret_scan": "PASS_NO_LEAKS",
+    "product_paths_changed_by_portfolio": "false",
+    "same_g01_candidate_exact_verification": "VERIFIED_PASS",
+    "same_g01_candidate_review": "APPROVE",
+    "workspace_verifier": "FAIL_KNOWN_BASELINE_ONLY_NON_MAIN_REFERENCE_PACK_PROTOTYPE_ENV_AND_FOUR_PREEXISTING_UNAUTHORIZED_SRC_PATHS"
+  },
+  "limitations": [
+    "G02 READY authorizes the exact existing frozen convergence task under recorded owner decisions; Area-G must complete a fresh current-authority preflight and all path/blob/source-authority gates before product mutation.",
+    "G03 remains PLANNED until H3-G02 becomes VERIFIED."
+  ],
+  "schema_version": "portfolio-authority-acceptance-verification.v1",
+  "status": "VERIFIED_PASS",
+  "verification_id": "AREA-G-G01-GEN013-PORTFOLIO-ACCEPTANCE-20261008-001",
+  "verified_at": "2026-10-08"
+}
