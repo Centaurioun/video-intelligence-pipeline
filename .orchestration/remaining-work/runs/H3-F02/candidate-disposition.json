@@ -1,0 +1,13 @@
+{
+  "schema_version": "h3-f02-candidate-disposition.v1",
+  "goal_id": "H3_F02_SYNTHETIC_RECOVERY_APPARATUS_EXECUTION",
+  "status": "ACCEPTED",
+  "candidate_sha": "83bfb1732e18d58688a008fae27785c9f6c6e4ee",
+  "candidate_tree": "a4bcb06e8b7885da045d525ff25c14529007c7d0",
+  "base_sha": "3db8266985a900b0a8af562631b6c25f58ea8d0c",
+  "review_ref": ".orchestration/remaining-work/runs/H3-F02/review-generation-2/review.json",
+  "verification_ref": ".orchestration/remaining-work/runs/H3-F02/verification/candidate-generation-2/verification.json",
+  "focused_tests": "60 passed",
+  "known_workspace_verifier": "FAIL_WITH_RECORDED_BASELINE_AND_CONTEXTUAL_FINDINGS",
+  "post_disposition_code_changes": "NONE"
+}

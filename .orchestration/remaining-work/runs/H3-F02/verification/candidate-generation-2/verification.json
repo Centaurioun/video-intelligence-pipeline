@@ -1,0 +1,16 @@
+{
+  "lane_id": "F02-POSTFIX-EXACT-VERIFY",
+  "result": "VERIFIED_PASS",
+  "base_sha": "3db8266985a900b0a8af562631b6c25f58ea8d0c",
+  "candidate_sha": "83bfb1732e18d58688a008fae27785c9f6c6e4ee",
+  "candidate_tree": "a4bcb06e8b7885da045d525ff25c14529007c7d0",
+  "branch": "execution/h3-f02-synthetic-recovery-20261007",
+  "focused_command": "PYTHONPATH=experiments:src:. .venv-h4-faults/bin/python -m pytest -q tests/gate2/unit/test_faults.py tests/gate2/unit/test_workload.py tests/gate2/integration/test_recovery_apparatus.py",
+  "focused_result": "60 passed in 0.04s",
+  "py_compile": "PASS",
+  "diff_check": "PASS",
+  "scope_check": "PASS",
+  "scoped_high_confidence_secret_scan": "PASS_NO_MATCHES",
+  "fault_injector_nondeterminism_or_network_scan": "NO_MATCHES",
+  "worktree_after_check": "CLEAN"
+}

@@ -1,0 +1,100 @@
+{
+  "schema_version": "h3-f02-authority-reconciliation.v1",
+  "status": "AUTHORITY_RECONCILIATION_CANDIDATE",
+  "authority_base": {
+    "ref": "refs/heads/controller/remaining-work/authoritative",
+    "sha": "2c236fe18b07dba26e3f61e568e53bf5cd12b4df",
+    "tree": "82929257317d7327b5f60420b0c29364a8627dd7"
+  },
+  "execution_parent": {
+    "branch": "execution/remaining-work-authority-bootstrap-20261007-p0a-successor",
+    "sha": "a83f14b7c09a6dea6fb99560dbc5d17cbeab4e2b"
+  },
+  "canonical_main": {
+    "ref": "refs/heads/main",
+    "sha": "3db8266985a900b0a8af562631b6c25f58ea8d0c",
+    "tree": "f55fc99950f4eaf79491c185057787dfae392faa",
+    "unchanged_by_this_reconciliation": true
+  },
+  "f02": {
+    "accepted_candidate": {
+      "branch": "execution/h3-f02-synthetic-recovery-20261007",
+      "sha": "83bfb1732e18d58688a008fae27785c9f6c6e4ee",
+      "tree": "a4bcb06e8b7885da045d525ff25c14529007c7d0",
+      "base_sha": "3db8266985a900b0a8af562631b6c25f58ea8d0c"
+    },
+    "evidence_head": {
+      "sha": "0c21c2cecc5169cc40c6d23618e33dda1c7f8474",
+      "role": "DURABLE_DISPOSITION_AND_HANDOFF_EVIDENCE_ONLY_NOT_PRODUCT_CANDIDATE"
+    },
+    "disposition_ref": ".orchestration/remaining-work/runs/H3-F02/candidate-disposition.json",
+    "review_ref": ".orchestration/remaining-work/runs/H3-F02/review-generation-2/review.json",
+    "verification_ref": ".orchestration/remaining-work/runs/H3-F02/verification/candidate-generation-2/verification.json",
+    "handoff_ref": ".orchestration/remaining-work/runs/H3-F02/durable-f03-handoff.json",
+    "review": "APPROVE",
+    "verification": "VERIFIED_PASS",
+    "focused_tests": "60 passed",
+    "state": "VERIFIED",
+    "consumed_contract_delta_ids": [],
+    "consumed_contract_fingerprints": {
+      "gate2_synthetic_candidate": "88bff2e1be00bf3717a48c00a3529cabce3d16b5",
+      "persistent_index_attempt4": "279c585d62becee5d369077c063d634fe54524a5",
+      "real_source_fvs_reconciliation": "18f4817073e24a24661bdb8e8f49fb0c5fdf2d22",
+      "canonical_contracts": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b",
+      "resource_policy_v5": "4e6f887a5b1e6b9855736adfe63fc6ac93ea5da9",
+      "gate2_faults_candidate": "5fe858a9087e8c2a7bc8eb1cff4bb6590d06d2f1",
+      "gate2_workload_candidate": "07a009b09890f7bede1087874e9242e064d8aacb",
+      "gate2_model_candidate": "b3808a664c4e78a504d642c734277bbf833bdb3d",
+      "gate2_experiments_candidate": "0a4e1f57274ea1b7575ac6e0b96327fd1e515a9c"
+    },
+    "dependency_states": {
+      "H3-F01": "VERIFIED",
+      "H3-C04": "VERIFIED",
+      "H3-E05": "VERIFIED"
+    },
+    "evidence_boundary": {
+      "real_gate2_workload_outcome": "NOT_OBSERVED",
+      "m4_readiness": "NOT_OBSERVED",
+      "gate_promotion": "NOT_OBSERVED",
+      "archive_scale_readiness": "NOT_OBSERVED"
+    },
+    "f03_handoff_status": "READY_FOR_F03_INTAKE",
+    "f03_executed": false
+  },
+  "f03": {
+    "state": "READY",
+    "derivation": "All HARD_BUILD_DEPENDENCY nodes are VERIFIED after H3-F02 reconciliation. Derived mechanically from the Atlas dependency graph; no independent status override.",
+    "execution_started": false
+  },
+  "preservation": {
+    "b05": {
+      "state": "READY",
+      "candidate_generation": null,
+      "launch_authorized": false
+    },
+    "c05": {
+      "state": "PLANNED",
+      "candidate_generation": null,
+      "locked_by_dependencies": [
+        "H3-C04",
+        "H3-B05"
+      ]
+    },
+    "contract_registry_unchanged": true,
+    "product_code_materialized": false,
+    "canonical_main_mutated": false,
+    "portfolio_admin_source_authority_ref_mutated": false
+  },
+  "independent_gates_required": {
+    "review": "APPROVE",
+    "exact_verification": "VERIFIED_PASS",
+    "same_candidate_sha": null,
+    "same_candidate_tree": null
+  },
+  "evidence_sha256": {
+    ".orchestration/remaining-work/runs/H3-F02/candidate-disposition.json": "87da6f19b5a116f96b652c4b575a1a1417011707a3c34c5aa0479d0c61a5a9ae",
+    ".orchestration/remaining-work/runs/H3-F02/review-generation-2/review.json": "0ecfe939773e4b46447bde85ab2082d08083e73b76d50172be27e643e3681e1a",
+    ".orchestration/remaining-work/runs/H3-F02/verification/candidate-generation-2/verification.json": "850c818087fba86279edd8be81ffb9cdb7f80138e16824bc563c5133f2ad8fb3",
+    ".orchestration/remaining-work/runs/H3-F02/durable-f03-handoff.json": "0b984e3cafdc01b8f0be1a5928505299e3877a2a2957228a2c8aa5fb26e781db"
+  }
+}

@@ -2248,8 +2248,24 @@
       "title": "Build bounded synthetic/generated workload, fault, restart, and recovery apparatus against current index/FVS surfaces",
       "parent_id": "H2-F2",
       "weight": 2,
-      "state": "READY",
-      "candidate_generation": null,
+      "state": "VERIFIED",
+      "candidate_generation": {
+        "sha": "83bfb1732e18d58688a008fae27785c9f6c6e4ee",
+        "tree": "a4bcb06e8b7885da045d525ff25c14529007c7d0",
+        "prompt_core_version": "h3-f02-core-v1.0.0",
+        "overlay_version": "h3-f02-launch-overlay-v3",
+        "contract_fingerprints": {
+          "gate2_synthetic_candidate": "88bff2e1be00bf3717a48c00a3529cabce3d16b5",
+          "persistent_index_attempt4": "279c585d62becee5d369077c063d634fe54524a5",
+          "real_source_fvs_reconciliation": "18f4817073e24a24661bdb8e8f49fb0c5fdf2d22",
+          "canonical_contracts": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b",
+          "resource_policy_v5": "4e6f887a5b1e6b9855736adfe63fc6ac93ea5da9",
+          "gate2_faults_candidate": "5fe858a9087e8c2a7bc8eb1cff4bb6590d06d2f1",
+          "gate2_workload_candidate": "07a009b09890f7bede1087874e9242e064d8aacb",
+          "gate2_model_candidate": "b3808a664c4e78a504d642c734277bbf833bdb3d",
+          "gate2_experiments_candidate": "0a4e1f57274ea1b7575ac6e0b96327fd1e515a9c"
+        }
+      },
       "dependencies": [
         {
           "node_id": "H3-F01",
@@ -2317,7 +2333,7 @@
       "prompt_core_ref": ".orchestration/remaining-work/prompts/H3-F02/core.md",
       "prompt_core_sha256": "59079ef8cdab590c6c0aadb0e421688102fbf6a72b2cd5fa7e4d6c1ba87f8318",
       "overlay_ref": null,
-      "verification_ref": null,
+      "verification_ref": ".orchestration/remaining-work/runs/H3-F02/verification/candidate-generation-2/verification.json",
       "problem_ids": [],
       "unlocks": [
         "H3-F03"
@@ -2329,7 +2345,7 @@
       "title": "Produce bounded scale/restart/performance evidence and mechanism decision without preselecting ANN/queue/cache services",
       "parent_id": "H2-F2",
       "weight": 2,
-      "state": "PLANNED",
+      "state": "READY",
       "candidate_generation": null,
       "dependencies": [
         {

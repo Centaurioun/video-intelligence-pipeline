@@ -2,16 +2,16 @@
   "schema_version": "remaining-work-progress.v1",
   "frozen_at": "2026-10-07",
   "baseline_total_weight": 100,
-  "build_green_weight": 69.0,
-  "verified_weight": 66.0,
+  "build_green_weight": 71.0,
+  "verified_weight": 68.0,
   "ready_weight": 9.0,
-  "planned_or_blocked_weight": 22.0,
+  "planned_or_blocked_weight": 20.0,
   "ready_h3_ids": [
     "H3-A03",
     "H3-B05",
-    "H3-F02"
+    "H3-F03"
   ],
-  "build_progress_percent": 69.0,
-  "verification_progress_percent": 66.0,
-  "note": "Successor-root reconciliation from current canonical main 3db82669. H3-A06 and H3-A07 are carried as historically accepted and freshly contract-compatible on exact candidates; A07 failed FG02 predecessor evidence is preserved. H3-B05 old accepted generation is HISTORICAL_ACCEPTED_BUT_SUPERSEDED_FOR_CURRENT_B05_AUTHORITY; current Atlas READY status remains launch-gated pending accepted B-AUX v2 handoff. Current canonical H3-C03, H3-C04, and H3-E05 states and candidate provenance remain unchanged."
+  "build_progress_percent": 71.0,
+  "verification_progress_percent": 68.0,
+  "note": "Authority-state reconciliation from exact accepted H3-F02 candidate 83bfb1732e18d58688a008fae27785c9f6c6e4ee (synthetic/generated evidence only). H3-F01, H3-C04, and H3-E05 remain VERIFIED with consumed contracts unchanged. H3-F03 is READY by HARD_BUILD_DEPENDENCY derivation from H3-F02=VERIFIED. Real Gate-2 workload outcome, M4 readiness, Gate promotion, and archive-scale readiness remain NOT_OBSERVED. Current H3-B05 remains gated pending B-AUX v2 durable handoff; H3-C05 remains PLANNED and locked."
 }
