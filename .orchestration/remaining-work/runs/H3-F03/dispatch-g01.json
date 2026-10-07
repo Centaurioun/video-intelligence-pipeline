@@ -1,0 +1,96 @@
+{
+  "schema_version": "h3-f03-lane-dispatch.v1",
+  "goal_id": "H3_F03_SCALE_RESTART_MECHANISM_DISPOSITION_EXECUTION",
+  "generation": "dispatch-g01",
+  "status": "ACTIVE",
+  "base_sha": "c5cbe6cf27edd294ff50a19c43ec689711632bce",
+  "base_tree": "a6ce221efa51dfab243aaf77464c24defffda647",
+  "model": {
+    "family": "GPT-6 Luna",
+    "resolved": "gpt-6-luna",
+    "reasoning": "medium"
+  },
+  "launch_overlay": {
+    "version": "g02",
+    "review": "APPROVE",
+    "verification": "VERIFIED_PASS",
+    "candidate_sha": "c8d91f397922fda90aa3ce05306363e80fcd2c69",
+    "candidate_tree": "ca95bb7bbbfecbaf90259965fed0dfe08bd4a5c5",
+    "F01_sha": "cf8567cbbba321e79059b5e029e58c326dee9d01",
+    "F01_tree": "9d9b34accb355024b1936ebee08af5d7e158c36f",
+    "F02_sha": "83bfb1732e18d58688a008fae27785c9f6c6e4ee",
+    "F02_tree": "a4bcb06e8b7885da045d525ff25c14529007c7d0"
+  },
+  "resource_lease": {
+    "HEAVY_CPU": {
+      "policy_max_concurrent": 2,
+      "goal_allocated": 1,
+      "active_this_goal_at_dispatch": 0
+    }
+  },
+  "lanes": [
+    {
+      "lane_id": "H3-F03-H4-METRICS-001",
+      "agent": "f03_metrics",
+      "branch": "codex/h3-f03-metrics-20261007",
+      "worktree": "/private/tmp/h3-f03-metrics-20261007",
+      "write_paths": [
+        ".orchestration/remaining-work/runs/H3-F03/measurement/**",
+        "tests/gate2/integration/test_scale_restart_decision.py"
+      ],
+      "resource_class": "HEAVY_CPU",
+      "allocated_slots": 1
+    },
+    {
+      "lane_id": "H3-F03-H4-DECISION-001",
+      "agent": "f03_decision",
+      "branch": "codex/h3-f03-decision-20261007",
+      "worktree": "/private/tmp/h3-f03-decision-20261007",
+      "write_paths": [
+        "src/gate2/decision.py",
+        "tests/gate2/unit/test_decision.py"
+      ],
+      "resource_class": "LIGHTWEIGHT_CPU_TEST",
+      "allocated_slots": 1
+    },
+    {
+      "lane_id": "H3-F03-H4-VERIFIER-SCHEMA-001",
+      "agent": "f03_verifier",
+      "branch": "codex/h3-f03-verifier-20261007",
+      "worktree": "/private/tmp/h3-f03-verifier-20261007",
+      "write_paths": [
+        "src/gate2/verify.py",
+        "schemas/gate2/disposition.json",
+        "tests/gate2/unit/test_verify.py"
+      ],
+      "resource_class": "LIGHTWEIGHT_CPU_TEST",
+      "allocated_slots": 1
+    },
+    {
+      "lane_id": "H3-F03-H4-CLI-INTEGRATION-001",
+      "agent": "f03_cli",
+      "branch": "codex/h3-f03-cli-20261007",
+      "worktree": "/private/tmp/h3-f03-cli-20261007",
+      "write_paths": [
+        "src/gate2/cli.py",
+        "tests/gate2/integration/test_cli.py"
+      ],
+      "resource_class": "LIGHTWEIGHT_CPU_TEST",
+      "allocated_slots": 1
+    },
+    {
+      "lane_id": "H3-F03-H4-ADVERSARIAL-FALSIFIER-001",
+      "agent": "f03_falsifier",
+      "branch": "review/h3-f03-falsifier-20261007",
+      "worktree": "/private/tmp/h3-f03-falsifier-20261007",
+      "write_paths": [
+        ".orchestration/remaining-work/runs/H3-F03/falsifier-g01.json"
+      ],
+      "resource_class": "LIGHTWEIGHT_CPU_TEST",
+      "allocated_slots": 1,
+      "mode": "READ_ONLY_SOURCE"
+    }
+  ],
+  "synchronization_note": "Current caller checkout is a dirty unrelated integration branch behind origin by six; preserved. Local main has pre-existing dirty state and is nine commits behind origin/main, unsafe to fast-forward. Fresh origin/main is exact expected SHA/tree. Isolated H3-F03 root branch is based on exact accepted F02 plus launch overlay/gate receipts; canonical main unchanged.",
+  "prior_overlay_g01": "REJECTED_AND_VERIFIED_FAIL; corrected by g02 core digest and fresh authority reconciliation."
+}
