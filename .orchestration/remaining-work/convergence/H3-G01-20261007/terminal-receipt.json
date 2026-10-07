@@ -1,24 +1,36 @@
 {
   "base_sha": "ccf9788b8d6f31a3192b3c6b023541ab00cb7a1a",
-  "candidate_generation": "matrix binds exact six candidate SHA/tree pairs in current authority 65742f7fe4e58f779f11eda39e8905d55dcc7e5a",
+  "candidate_generation": "unchanged six exact roots at authority 65742f7fe4e58f779f11eda39e8905d55dcc7e5; corrected matrix digests bind controller checkpoint",
   "changed_paths": [
+    ".orchestration/remaining-work/areas/G/controller-state.json",
+    ".orchestration/remaining-work/convergence/H3-G01-20261007/G01-CORRECTION-001-independent-check.json",
+    ".orchestration/remaining-work/convergence/H3-G01-20261007/G01-CORRECTION-001.json",
     ".orchestration/remaining-work/convergence/H3-G01-20261007/convergence-matrix.json",
+    ".orchestration/remaining-work/convergence/H3-G01-20261007/lanes/",
     ".orchestration/remaining-work/convergence/H3-G01-20261007/resolution-plan.json",
-    ".orchestration/remaining-work/convergence/H3-G01-20261007/lanes/"
+    ".orchestration/remaining-work/convergence/H3-G01-20261007/terminal-receipt.json",
+    ".orchestration/remaining-work/convergence/H3-G02-20261007/blocker-recompute-001.json",
+    ".orchestration/remaining-work/convergence/H3-G02-20261007/launch-overlay-successor-001.json",
+    ".orchestration/remaining-work/convergence/H3-G02-20261007/preflight-disposition.json",
+    ".orchestration/remaining-work/convergence/H3-G02-20261007/repair-requests.json"
   ],
-  "contract_deltas": "B05 to C05 transition reconciled; no unresolved contract mismatch among supplied roots.",
-  "durable_handoff": "convergence-matrix.json; resolution-plan.json; five lane JSON memos",
-  "focused_tests": "Not run; control-plane artifacts validated by JSON parsing, digest binding, and diff check.",
+  "contract_deltas": "B05->C05 is resolved; C05->D02->D05 CLI lineage is an exact ordered dependency extension, not NO_OVERLAP or a D05-authored CLI change.",
+  "durable_handoff": "convergence-matrix.json; resolution-plan.json; five original read-only lane memos; G01-CORRECTION-001.json; G01-CORRECTION-001-independent-check.json",
+  "focused_tests": "Focused control-plane verification: immutable root-vector equality to G01 launch overlay; C05->D02->D05 Git ancestry and CLI blob assertions; JSON parse; git diff --check. Product tests remain G02 gates.",
   "head_sha": "eb8a632dcfb3230fabc301b948cd9e8a20b219d9",
   "problems": [
-    "E05 exact feature review NOT_OBSERVED; G02 integration gate.",
-    "F03 whole-tree stale-base hazard; only audited exact delta licensed with blob-preservation check.",
-    "A07 historical predecessor Problem artifact status remains stale, superseded by current exact acceptance."
+    "G02 remains blocked by A07 predecessor, E05 scope/review, F03 base, and source-authorization gates. D05 CLI concern is resolved as an ordered exact-delta constraint."
   ],
   "push_status": "controller checkpoint pending push",
   "status": "BUILD_GREEN",
   "task": "H3-G01",
   "unlocks": [
-    "H3-G02 with exact-base and listed preflight gates"
-  ]
+    "H3-G02 only after remaining explicit repair/preflight gates; H3-G03 remains LOCKED"
+  ],
+  "matrix_sha256": "f8bfe82206fa3833496c5cba6039b9edb221cc3da807f4ea59928effeb0f1af2",
+  "resolution_sha256": "868687e1631039918efa713ef240c6af1aef6e699461668d86453ab301bc03e1",
+  "correction_sha256": "1b28c0f00a17878946ce3c86df0dfa508bde62a206a993985b0d5a4b67ab8034",
+  "independent_check_sha256": "0e833e7801ec8717bd115f2eee116df9487d75180cb7cb88bd23895180e0d9b2",
+  "g02_blocker_recompute_sha256": "807cb2370baebf8d2ec12e7ce85e60c0c794634490f28d210084521df4905923",
+  "g02_overlay_successor_sha256": "c0d5ac0b99ca9c440fce4f22a78fabe6a8c7c30b118bb921a0952b05371a9d54"
 }

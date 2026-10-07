@@ -1,0 +1,84 @@
+{
+  "schema_version": "h3-g01-correction-independent-check.v1",
+  "correction_id": "G01-CORRECTION-001",
+  "status": "PASS_WITH_G02_EXECUTION_GATE",
+  "authority_sha": "65742f7fe4e58f779f11eda39e8905d55dcc7e5a",
+  "checks": [
+    {
+      "check": "C05 is ancestor of exact D02 candidate",
+      "expected": true,
+      "observed": true,
+      "result": "PASS"
+    },
+    {
+      "check": "D02 is ancestor of exact D05 candidate",
+      "expected": true,
+      "observed": true,
+      "result": "PASS"
+    },
+    {
+      "check": "C05 CLI blob",
+      "expected": "25af12177acb56f7a1cc6e431726003038b29fa4",
+      "observed": "25af12177acb56f7a1cc6e431726003038b29fa4",
+      "result": "PASS"
+    },
+    {
+      "check": "D02 CLI blob",
+      "expected": "ba08ba9668a7c4183f58eaefa44f896c7621a4fc",
+      "observed": "ba08ba9668a7c4183f58eaefa44f896c7621a4fc",
+      "result": "PASS"
+    },
+    {
+      "check": "D05 CLI blob equals D02 CLI blob",
+      "expected": true,
+      "observed": true,
+      "result": "PASS"
+    },
+    {
+      "check": "D05 parent CLI blob equals D05 CLI blob",
+      "expected": true,
+      "observed": true,
+      "result": "PASS"
+    },
+    {
+      "check": "D02 frozen write domain includes CLI",
+      "expected": true,
+      "observed": true,
+      "result": "PASS"
+    },
+    {
+      "check": "D05 frozen write domain excludes CLI",
+      "expected": true,
+      "observed": true,
+      "result": "PASS"
+    },
+    {
+      "check": "D05 final commit changes CLI",
+      "expected": false,
+      "observed": false,
+      "result": "PASS"
+    },
+    {
+      "check": "corrected matrix classifies C05 x D05 as MECHANICAL_ORDER_ONLY",
+      "expected": "MECHANICAL_ORDER_ONLY",
+      "observed": "MECHANICAL_ORDER_ONLY",
+      "result": "PASS"
+    },
+    {
+      "check": "corrected matrix root identities exactly equal frozen launch overlay",
+      "expected": true,
+      "observed": true,
+      "result": "PASS"
+    }
+  ],
+  "disposition_check": "C05 x D05 is ordered dependency lineage, not NO_OVERLAP and not a D05 CLI regression. G02 must still verify patch applicability and run cross-root CLI regression on its exact staged candidate; this audit does not accept G02 integration.",
+  "evidence_commands": [
+    "git merge-base --is-ancestor C05 D02",
+    "git merge-base --is-ancestor D02 D05",
+    "git rev-parse <candidate>:src/vip_fvs/cli.py",
+    "git diff-tree D05-parent D05 -- src/vip_fvs/cli.py"
+  ],
+  "matrix_path": ".orchestration/remaining-work/convergence/H3-G01-20261007/convergence-matrix.json",
+  "matrix_sha256": "f8bfe82206fa3833496c5cba6039b9edb221cc3da807f4ea59928effeb0f1af2",
+  "resolution_sha256": "868687e1631039918efa713ef240c6af1aef6e699461668d86453ab301bc03e1"
+}

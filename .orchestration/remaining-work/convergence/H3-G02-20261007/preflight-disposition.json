@@ -1,13 +1,12 @@
 {
   "additional_blockers": [
-    "G01 matrix missed an actual D05 candidate-tree CLI regression relative to current B05/C05 generation.",
     "C05 focused tests pass, but current source-authorization verifier classifies src/vip_fvs/multi_source_retrieval.py outside authorized source paths.",
     "A07 focused tests cannot collect because required A06 predecessor module is missing from G02 base."
   ],
   "authority_sha": "65742f7fe4e58f779f11eda39e8905d55dcc7e5a",
   "base_sha": "1bdf57b423ae84034184b8c4d2c441616c78301f",
   "candidate_accepted": false,
-  "g01_matrix_sha256": "b74afa0d82aee1ebb94d16dc3b6d4b4ed13d0bfe2abb9c521cf370f9fd7459f7",
+  "g01_matrix_sha256": "f8bfe82206fa3833496c5cba6039b9edb221cc3da807f4ea59928effeb0f1af2",
   "g03_unlocked": false,
   "integrated_roots": [
     "H3-A07 exact two test file blobs",
@@ -30,7 +29,11 @@
       "attempt": "A no-commit three-way merge was inspected and safely aborted; staged result would replace C05 CLI with D05 blob ba08...",
       "current_cli_blob": "25af12177acb56f7a1cc6e431726003038b29fa4",
       "current_head": "H3-C05 exact integration",
-      "disposition": "BLOCKED; no repair outside owning root scope."
+      "disposition": "RESOLVED_AS_ROOT_REPAIR_REQUEST; ordered dependency-lineage gate remains. Apply exact C05-to-D05 descendant delta after C05, do not materialize the D05 whole tree, and run C05/D02/D05 CLI regressions.",
+      "D02_candidate": "05283ba6aee71834c2fdcadfa677549ccbdf8f8c",
+      "D05_candidate": "766a04213d95b1aba22dd09146471bbf30801635",
+      "D02_cli_blob": "ba08ba9668a7c4183f58eaefa44f896c7621a4fc",
+      "lineage": "C05 is ancestor of D02; D02 is ancestor of D05; D05 parent and candidate have identical CLI blob."
     },
     "E05_SCOPE": {
       "candidate": "e52b91d38a9f9c6651a4203eccbe59b03d908905",
@@ -53,7 +56,7 @@
     "G02-H4-ROOT-DELTA-PREFLIGHT": "PREFLIGHT_BLOCKED",
     "G02-H4-TEST-FAMILY-PREFLIGHT": "PREFLIGHT_COMPLETE_WITH_MATRIX_UNAVAILABLE"
   },
-  "next_action": "Preserve the partial branch and request owner/root repair through durable records. Re-fetch current authority on next watcher cycle; do not launch G03 or claim G02 BUILD_GREEN.",
+  "next_action": "Keep G03 locked. Resolve A07, E05, F03, and source-authorization blockers; when those gates clear, stage the exact C05-to-D05 dependency-lineage delta and verify CLI behavior on the exact G02 candidate.",
   "not_integrated_roots": [
     "H3-D05",
     "H3-E05",
@@ -87,5 +90,7 @@
     "high_confidence_secret_scan": "PASS_NO_TRACKED_FILE_MATCHES",
     "new_finding": "src/vip_fvs/multi_source_retrieval.py is reported outside authorized source paths after C05 integration; unauthorized count rose from 4 to 5.",
     "status": "FAILED_WITH_BASELINE_AND_NEW_SOURCE_AUTH_FINDING"
-  }
+  },
+  "g01_correction_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/G01-CORRECTION-001.json",
+  "g01_independent_check_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/G01-CORRECTION-001-independent-check.json"
 }

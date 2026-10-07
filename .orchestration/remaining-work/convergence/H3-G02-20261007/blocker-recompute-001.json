@@ -1,0 +1,43 @@
+{
+  "schema_version": "h3-g02-blocker-recompute.v1",
+  "run_id": "H3-G02-20261007",
+  "authority_sha": "65742f7fe4e58f779f11eda39e8905d55dcc7e5a",
+  "g01_matrix_sha256": "f8bfe82206fa3833496c5cba6039b9edb221cc3da807f4ea59928effeb0f1af2",
+  "g01_resolution_sha256": "868687e1631039918efa713ef240c6af1aef6e699461668d86453ab301bc03e1",
+  "g01_correction_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/G01-CORRECTION-001.json",
+  "status": "G02_BLOCKED_REPAIR_REQUIRED",
+  "g03_unlocked": false,
+  "resolved": [
+    {
+      "problem_id": "H3-G02-D05-CONTRACT-001",
+      "resolution": "D05 candidate CLI blob is inherited unchanged from exact D02 dependency, a descendant of C05; use ordered C05-to-D05 dependency delta and focused tests. No D05 root repair remains."
+    }
+  ],
+  "open_blockers": [
+    {
+      "problem_id": "H3-G02-A07-BASE-001",
+      "owner": "H3-A06 / H3-A07 integration authority",
+      "reason": "Exact A06 predecessor dependency content remains absent from G02 base; required candidate application/requalification is unresolved."
+    },
+    {
+      "problem_id": "H3-G02-E05-SCOPE-001",
+      "owner": "H3-E05",
+      "reason": "Exact E05 review is REVISE because candidate changed path is outside frozen write domain; needs in-scope candidate or exact scope authority and fresh review."
+    },
+    {
+      "problem_id": "H3-G02-F03-BASE-001",
+      "owner": "H3-F03 / H3-F02 dependency authority",
+      "reason": "Exact F03 receipt-base/commit-parent dependency and permitted delta remain unreconciled; full tree remains prohibited."
+    },
+    {
+      "problem_id": "H3-G02-SOURCEAUTH-001",
+      "owner": "Portfolio source-authorization authority / H3-C05",
+      "reason": "C05 source path authorization/verifier mismatch is unresolved; no G02 rule modification allowed."
+    }
+  ],
+  "resolved_integration_constraint": {
+    "problem_id": "H3-G02-D05-CONTRACT-001",
+    "required_when_resuming": "Use G02 overlay successor v1.0.1; revalidate exact candidates, stage C05->D05 descendant delta, and run focused cross-root CLI tests before accepting."
+  },
+  "canonical_main_mutated": false
+}

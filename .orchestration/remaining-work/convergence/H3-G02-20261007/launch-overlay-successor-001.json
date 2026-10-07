@@ -1,0 +1,73 @@
+{
+  "allowed_integration_mode": "apply audited exact parent/base-to-candidate deltas only; never wholesale materialize candidate trees",
+  "authority_ref": "refs/remotes/origin/controller/remaining-work/authoritative",
+  "authority_sha": "65742f7fe4e58f779f11eda39e8905d55dcc7e5a",
+  "base_fresh_fetch_verified_at": "2026-10-07T09:55:13Z",
+  "base_ref": "refs/remotes/origin/main",
+  "base_sha": "1bdf57b423ae84034184b8c4d2c441616c78301f",
+  "blocked_nodes": {
+    "H3-E05": "Exact feature review for bound SHA/tree is REVISE: only changed test path is outside frozen H3-E05 write domain; require in-scope candidate or explicit current scope authority before integration."
+  },
+  "branch": "refs/heads/execution/h3-g02-integration-20261007",
+  "canonical_main_mutated": false,
+  "frozen_core_ref": ".orchestration/remaining-work/prompts/H3-G02/core.md",
+  "frozen_core_sha256": "fbd90ff50a02e3f5cc4d82385502823293164676514c07837cc8d4e58bf62783",
+  "frozen_core_version": "h3-g02-core-v1.0.1",
+  "g01_matrix_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/convergence-matrix.json",
+  "g01_matrix_sha256": "f8bfe82206fa3833496c5cba6039b9edb221cc3da807f4ea59928effeb0f1af2",
+  "g01_resolution_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/resolution-plan.json",
+  "g01_resolution_sha256": "868687e1631039918efa713ef240c6af1aef6e699461668d86453ab301bc03e1",
+  "required_gates": [
+    "revalidate current authority and all exact root receipts before mutation",
+    "resolve exact per-root delta base and ancestry against isolated G02 base",
+    "E05 exact feature review required before E05 integration",
+    "F03 delta must preserve B05 coordinator/CLI blobs",
+    "cross-system regression against exact integrated candidate",
+    "do not touch canonical main",
+    "For H3-D05, exact C05->D05 descendant delta contains the D02 CLI extension; preserve order and assert C05/D02/D05 CLI behavior. Never materialize the D05 tree."
+  ],
+  "resource_leases": {
+    "integration_writers": 1,
+    "mode": "SERIAL_TIGHT_COUPLING",
+    "parallel_read_only_lanes": "adaptive independent capacity; no product writes"
+  },
+  "root_candidate_vector": [
+    {
+      "id": "H3-A07",
+      "sha": "b18fdb0b58c462d88f02ba3970309eb933f6cd14",
+      "tree": "d61170a249b2d65662098740d720c2d34bbd1b1b"
+    },
+    {
+      "id": "H3-B05",
+      "sha": "7daf80e7acac7ef33ff5958dde753415992e578f",
+      "tree": "bbd4bd4373c1d0ed72da39f8a9cc0c4cf986c941"
+    },
+    {
+      "id": "H3-C05",
+      "sha": "8058309f465d87cb2b468e830cdb711a20ad59b4",
+      "tree": "3c44fb9e5d87229bc365543cd0329b5ab070ae3a"
+    },
+    {
+      "id": "H3-D05",
+      "sha": "766a04213d95b1aba22dd09146471bbf30801635",
+      "tree": "1e46eb8996a8b38d1ee99e0137efe5bc2903bbab"
+    },
+    {
+      "id": "H3-E05",
+      "sha": "e52b91d38a9f9c6651a4203eccbe59b03d908905",
+      "tree": "890816e1cd1913fed7f745bf798957c7873d816f"
+    },
+    {
+      "id": "H3-F03",
+      "sha": "c9973e1e59217c0b51d52d58422d8908219e2a77",
+      "tree": "99676eb6187809ce28ae7829b19246e52288caec"
+    }
+  ],
+  "schema_version": "remaining-work-launch-overlay.v1",
+  "synchronization_note": "origin/main is the fresh exact G02 base; local main has a known non-destructive synchronization blocker and remains untouched.",
+  "task_id": "H3-G02",
+  "version": "g02-launch-overlay-20261007-v1.0.1",
+  "worktree": "/private/tmp/h3g02-integration-20261007",
+  "supersedes_overlay_ref": ".orchestration/remaining-work/convergence/H3-G02-20261007/launch-overlay.json",
+  "lineage_reconciliation_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/G01-CORRECTION-001.json"
+}

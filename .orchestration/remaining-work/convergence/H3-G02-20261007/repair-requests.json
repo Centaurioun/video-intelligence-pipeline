@@ -1,6 +1,6 @@
 {
   "canonical_main_mutated": false,
-  "g01_matrix_sha256": "b74afa0d82aee1ebb94d16dc3b6d4b4ed13d0bfe2abb9c521cf370f9fd7459f7",
+  "g01_matrix_sha256": "f8bfe82206fa3833496c5cba6039b9edb221cc3da807f4ea59928effeb0f1af2",
   "g02_candidate_branch": "execution/h3-g02-integration-20261007",
   "g02_partial_candidate_head": "c4e6dd7868dd6a1720e7540bd51e18d8bc9d7452",
   "g02_partial_candidate_tree": "629bbf9d6f1f086971a45c1c04202a866dc5cb50",
@@ -10,11 +10,6 @@
       "owner": "H3-A06 / H3-A07 integration authority",
       "problem_id": "H3-G02-A07-BASE-001",
       "requested_repair": "Provide the exact authorized A06 prerequisite delta and include it in the G02 dependency vector, or a successor A07 candidate based on an integrated exact predecessor."
-    },
-    {
-      "owner": "H3-D05",
-      "problem_id": "H3-G02-D05-CONTRACT-001",
-      "requested_repair": "Reconcile D05 candidate against current exact B05/C05 CLI contracts and produce a new reviewed candidate confined to authorized paths."
     },
     {
       "owner": "H3-E05",
@@ -34,5 +29,13 @@
   ],
   "run_id": "H3-G02-20261007",
   "schema_version": "h3-g02-repair-requests.v1",
-  "status": "WAITING_OWNER_OR_ROOT_AUTHORITY_REPAIR"
+  "status": "WAITING_OWNER_OR_ROOT_AUTHORITY_REPAIR",
+  "resolved_requests": [
+    {
+      "owner": "H3-D05",
+      "problem_id": "H3-G02-D05-CONTRACT-001",
+      "disposition": "RESOLVED_BY_G01-CORRECTION-001 exact C05->D02->D05 lineage. No D05 root repair requested; G02 retains an ordered-delta and CLI-test gate."
+    }
+  ],
+  "last_recomputed_from": ".orchestration/remaining-work/convergence/H3-G01-20261007/G01-CORRECTION-001.json"
 }

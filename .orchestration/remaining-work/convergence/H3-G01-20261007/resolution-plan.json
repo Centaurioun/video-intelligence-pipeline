@@ -3,7 +3,7 @@
     "Apply only exact root candidate parent-to-candidate deltas onto the isolated G02 base; do not replace the working tree with a candidate tree.",
     "B05 precedes C05; verify exact coordinator/CLI blobs before C05.",
     "Before F03, audit its exact parent-to-candidate diff, then apply only that delta and confirm the integrated B05 CLI/coordinator blobs remain unchanged.",
-    "Apply D05 exact control-plane delta after confirming the candidate and materialized build base ancestry recorded by the receipt.",
+    "Apply the exact C05-to-D05 dependency-lineage delta only after C05 is staged; it contains exact D02/D03/D04 hard-dependency outputs and D05 work. Preserve the D02-owned CLI extension as a descendant of C05; do not materialize the full D05 tree.",
     "Do not integrate E05 until a feature-level review is bound to its exact SHA/tree."
   ],
   "canonical_main_mutated": false,
@@ -54,6 +54,35 @@
   "stop_conditions": [
     "Any changed candidate SHA/tree, missing or contradictory receipt, non-identical shared-interface conflict, or contract fingerprint mismatch.",
     "F03 application alters B05 coordinator or CLI blobs or imports unrelated stale tree content.",
-    "E05 review remains missing/rejected/stale at point of integration."
+    "E05 review remains missing/rejected/stale at point of integration.",
+    "C05-to-D05 dependency ancestry, exact D02/D03/D04 identities, CLI blob lineage, or C05/D02 CLI regression results differ from G01-CORRECTION-001; stop without whole-tree materialization."
+  ],
+  "dependency_lineage_gates": [
+    {
+      "path": "src/vip_fvs/cli.py",
+      "ordered_candidates": [
+        {
+          "id": "H3-C05",
+          "sha": "8058309f465d87cb2b468e830cdb711a20ad59b4",
+          "blob": "25af12177acb56f7a1cc6e431726003038b29fa4"
+        },
+        {
+          "id": "H3-D02",
+          "sha": "05283ba6aee71834c2fdcadfa677549ccbdf8f8c",
+          "blob": "ba08ba9668a7c4183f58eaefa44f896c7621a4fc"
+        },
+        {
+          "id": "H3-D05",
+          "sha": "766a04213d95b1aba22dd09146471bbf30801635",
+          "blob": "ba08ba9668a7c4183f58eaefa44f896c7621a4fc"
+        }
+      ],
+      "other_hard_dependencies": {
+        "H3-D03": "40f468214d2c939ab11ead5d9c9d142bd63b2cca",
+        "H3-D04": "af893c9d6c076e6d16ec7bf844ec415d55a04e4e"
+      },
+      "disposition": "The CLI path is D02-owned and inherited by D05. C05 -> D02 -> D05 ancestry is exact. Integrate only the C05-to-D05 descendant delta after C05 is in the isolated target; require C05 multi-source and D02 modality CLI regression tests before accepting the D05 chain.",
+      "evidence": "G01-CORRECTION-001.json; current-authority D05 acceptance receipt dependency vector; exact commit/tree ancestry and blob queries."
+    }
   ]
 }

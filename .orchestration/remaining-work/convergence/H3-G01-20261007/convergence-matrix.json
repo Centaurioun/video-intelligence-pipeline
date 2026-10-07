@@ -110,18 +110,19 @@
       "relationship": "No unresolved shared changed path or contract edge observed in exact lane analysis."
     },
     {
-      "allowed_action": "Apply B05 first, verify both consumed blobs, then apply C05 exact delta.",
+      "allowed_action": "Apply/verify B05, then exact C05; later apply the exact C05-to-D05 dependency-lineage delta and recheck the C05 CLI contract.",
       "classification": "MECHANICAL_ORDER_ONLY",
       "evidence": [
         "contract-delta lane: G01-H4-CONTRACT-DELTA.json",
         "path-overlap lane: G01-H4-PATH-OVERLAP.json",
-        "critic lane: G01-H4-ADVERSARIAL-CRITIC.json"
+        "critic lane: G01-H4-ADVERSARIAL-CRITIC.json",
+        "H3-D02 v1.0.1 depends on H3-C05 and owns src/vip_fvs/cli.py; exact C05->D02->D05 ancestry is recorded in G01-CORRECTION-001.json."
       ],
       "pair": [
         "H3-B05",
         "H3-C05"
       ],
-      "relationship": "Resolved producer-consumer contract edge. B05 must precede C05; exact C05 v1.0.4 consumes B05 output blobs."
+      "relationship": "B05 produces exact CLI/coordinator blobs consumed by C05; C05 precedes its downstream H3-D02 CLI extension and the D05 candidate chain."
     },
     {
       "classification": "NO_OVERLAP",
@@ -164,17 +165,22 @@
       "relationship": "F03 full tree is stale relative to B05 on src/vip_fvs/cli.py and src/vip_fvs/coordinator.py; exact F03 commit delta does not include these paths."
     },
     {
-      "classification": "NO_OVERLAP",
+      "classification": "MECHANICAL_ORDER_ONLY",
       "evidence": [
-        "path-overlap lane G01-H4-PATH-OVERLAP.json",
-        "contract-delta lane G01-H4-CONTRACT-DELTA.json",
-        "critic lane pairwise audit"
+        "git merge-base --is-ancestor C05 D02: true",
+        "git merge-base --is-ancestor D02 D05: true",
+        "git rev-parse C05:src/vip_fvs/cli.py = 25af12177acb56f7a1cc6e431726003038b29fa4; D02 and D05 = ba08ba9668a7c4183f58eaefa44f896c7621a4fc",
+        "git diff e5880a85e070d52eb63ba0eaf2a74b867c576726 766a04213d95b1aba22dd09146471bbf30801635: no src/vip_fvs/cli.py change",
+        "H3-D02 core v1.0.1 owns src/vip_fvs/cli.py and requires C05; H3-D05 frozen core excludes that path from its exclusive write domain",
+        ".orchestration/remaining-work/runs/portfolio-controller/area-d05-acceptance-20261007.json#candidate.dependencies at authority 65742f7fe4e58f779f11eda39e8905d55dcc7e5"
       ],
       "pair": [
         "H3-C05",
         "H3-D05"
       ],
-      "relationship": "No unresolved shared changed path or contract edge observed in exact lane analysis."
+      "relationship": "The candidate trees differ on the CLI, but exact ancestry proves a sequential dependency extension, not a stale D05 overwrite: C05 is an ancestor of D02 candidate 05283ba6..., which is an ancestor of D05 candidate 766a0421.... The CLI transitions from C05 blob 25af1217... to D02/D05 blob ba08ba96.... D05 final commit e5880a85..766a0421 changes only D05 reconciliation/problem artifacts; it does not author the CLI change. D02 owns src/vip_fvs/cli.py and has a HARD_BUILD_DEPENDENCY on C05; D05 depends on exact D02/D03/D04 heads.",
+      "path": "src/vip_fvs/cli.py",
+      "allowed_action": "After exact C05 state is present in the isolated G02 tree, apply the audited C05-to-D05 descendant delta (including exact D02/D03/D04 dependency generation and D05 work) as a patch-level integration. Attribute the CLI change to D02, not D05; do not replace the tree with D05. Verify C05 query-multi behavior with D02 text/image-reference/video-reference fail-closed semantics and D05 generated CLI/test suite. Stop if target content or dependency identities differ."
     },
     {
       "classification": "NO_OVERLAP",
@@ -293,7 +299,8 @@
     {
       "id": "H3-D05",
       "notes": [
-        "Materialized build base 12c5e2e05cd3a02c707de4dd67ab4d31421eaa29 is an ancestor of the candidate; immediate-parent difference is explained by intervening build commits. Exact candidate/receipt verified."
+        "Materialized build base 12c5e2e05cd3a02c707de4dd67ab4d31421eaa29 is an ancestor of the candidate; immediate-parent difference is explained by intervening build commits. Exact candidate/receipt verified.",
+        "Candidate tree CLI blob ba08ba96... is inherited unchanged from exact H3-D02 predecessor 05283ba6...; C05 candidate 8058309f... is its ancestor. This is a sequential C05->D02 CLI extension. D05 final receipt commit does not modify src/vip_fvs/cli.py; do not attribute the blob to D05 or materialize the full tree."
       ],
       "review": "APPROVE_NO_BLOCKING_FINDINGS",
       "sha": "766a04213d95b1aba22dd09146471bbf30801635",
@@ -325,7 +332,30 @@
   "schema_version": "h3-g01-convergence-matrix.v1",
   "status": "BUILD_GREEN",
   "unlocks": {
-    "H3-G02": "READY_TO_START_WITH_EXPLICIT_PREFLIGHT_GATES",
+    "H3-G02": "BLOCKED_PENDING_A07_E05_F03_SOURCEAUTH_GATES; D05/C05/D02 CLI lineage is resolved as an ordered, exact-delta integration constraint",
     "H3-G03": "LOCKED_UNTIL_H3-G02_AND_ALL_HARD_VERIFY_ROOTS"
-  }
+  },
+  "dependency_lineage_dispositions": [
+    {
+      "path": "src/vip_fvs/cli.py",
+      "sequence": [
+        "H3-B05",
+        "H3-C05",
+        "H3-D02",
+        "H3-D05"
+      ],
+      "candidate_identities": {
+        "H3-C05": "8058309f465d87cb2b468e830cdb711a20ad59b4",
+        "H3-D02": "05283ba6aee71834c2fdcadfa677549ccbdf8f8c",
+        "H3-D05": "766a04213d95b1aba22dd09146471bbf30801635"
+      },
+      "blob_transition": {
+        "H3-C05": "25af12177acb56f7a1cc6e431726003038b29fa4",
+        "H3-D02": "ba08ba9668a7c4183f58eaefa44f896c7621a4fc",
+        "H3-D05": "ba08ba9668a7c4183f58eaefa44f896c7621a4fc"
+      },
+      "disposition": "ORDERED_DEPENDENCY_EXTENSION; D02 owns the later CLI delta and hard-depends on C05; D05 carries D02 unchanged.",
+      "integration_rule": "Apply the exact C05-to-D05 descendant delta onto a G02 state that already contains C05; never replace the full candidate tree. Revalidate exact identities and run C05 plus D02 CLI regressions."
+    }
+  ]
 }

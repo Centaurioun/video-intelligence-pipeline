@@ -1,0 +1,62 @@
+{
+  "schema_version": "h3-g01-correction.v1",
+  "run_id": "H3-G01-20261007",
+  "correction_id": "G01-CORRECTION-001",
+  "authority": {
+    "ref": "refs/remotes/origin/controller/remaining-work/authoritative",
+    "sha": "65742f7fe4e58f779f11eda39e8905d55dcc7e5a"
+  },
+  "frozen_core": {
+    "ref": ".orchestration/remaining-work/prompts/H3-G01/core.md",
+    "version": "h3-g01-core-v1.0.0",
+    "sha256": "42c7f2eddc4735a66d9cd61320b822abb9be3f18e709375c20e9875eaaf4fa61"
+  },
+  "root_candidate_vector_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/convergence-matrix.json#root_candidates",
+  "root_candidate_vector_unchanged": true,
+  "finding": "The original C05 x D05 NO_OVERLAP row hid a cumulative-tree CLI path transition. Exact ancestry establishes a permitted ordered dependency extension, not a D05-authored regression.",
+  "lineage": {
+    "H3-C05": {
+      "sha": "8058309f465d87cb2b468e830cdb711a20ad59b4",
+      "tree": "3c44fb9e5d87229bc365543cd0329b5ab070ae3a"
+    },
+    "H3-D02": {
+      "sha": "05283ba6aee71834c2fdcadfa677549ccbdf8f8c",
+      "tree": "d43cb7383adc0644c3cede7703c7c3479d2a9a7e"
+    },
+    "H3-D05": {
+      "sha": "766a04213d95b1aba22dd09146471bbf30801635",
+      "tree": "1e46eb8996a8b38d1ee99e0137efe5bc2903bbab",
+      "parent": "e5880a85e070d52eb63ba0eaf2a74b867c576726"
+    },
+    "C05_is_ancestor_of_D02": true,
+    "D02_is_ancestor_of_D05": true
+  },
+  "cli_blobs": {
+    "C05": "25af12177acb56f7a1cc6e431726003038b29fa4",
+    "D02": "ba08ba9668a7c4183f58eaefa44f896c7621a4fc",
+    "D05": "ba08ba9668a7c4183f58eaefa44f896c7621a4fc",
+    "D05_parent": "ba08ba9668a7c4183f58eaefa44f896c7621a4fc"
+  },
+  "scope_attribution": {
+    "D02_core_write_domain_includes_cli": true,
+    "D05_core_exclusive_write_domain_includes_cli": false,
+    "source": "H3-D02 core v1.0.1; H3-D05 core v1.0.0"
+  },
+  "disposition": "MECHANICAL_ORDER_ONLY: B05 -> C05 -> D02 -> D05. The D02 CLI extension is applied as a descendant delta after C05, not discarded and not attributed to D05. G02 must apply the exact C05-to-D05 dependency-lineage delta to its isolated target and run relevant C05/D02/D05 focused tests.",
+  "g02_blocker_impact": {
+    "H3-G02-D05-CONTRACT-001": "RESOLVED_AS_ROOT_REPAIR_REQUEST by exact lineage reconciliation; retain an ordered-delta and focused-test integration gate.",
+    "remaining_blockers": [
+      "H3-G02-A07-BASE-001",
+      "H3-G02-E05-SCOPE-001",
+      "H3-G02-F03-BASE-001",
+      "H3-G02-SOURCEAUTH-001"
+    ],
+    "H3-G03": "LOCKED",
+    "blocker_recompute_ref": ".orchestration/remaining-work/convergence/H3-G02-20261007/blocker-recompute-001.json",
+    "successor_overlay_ref": ".orchestration/remaining-work/convergence/H3-G02-20261007/launch-overlay-successor-001.json"
+  },
+  "canonical_main_mutated": false,
+  "matrix_sha256": "f8bfe82206fa3833496c5cba6039b9edb221cc3da807f4ea59928effeb0f1af2",
+  "resolution_sha256": "868687e1631039918efa713ef240c6af1aef6e699461668d86453ab301bc03e1",
+  "independent_check_sha256": "0e833e7801ec8717bd115f2eee116df9487d75180cb7cb88bd23895180e0d9b2"
+}
