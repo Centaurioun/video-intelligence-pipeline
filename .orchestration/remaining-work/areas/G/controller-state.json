@@ -7,6 +7,8 @@
   "watch_ref": "refs/heads/controller/remaining-work/authoritative",
   "watch_sha": "5b8ca01fd4161242ff656bfb5a7c616ba546eea3",
   "watch_sha_remote_verified": true,
+  "watch_automation_id": "area-g-dependency-watcher",
+  "watch_interval": "hourly",
   "last_observed_at_utc": "2026-10-07T03:19:18Z",
   "required_terminal_roots": [
     "H3-A07",
