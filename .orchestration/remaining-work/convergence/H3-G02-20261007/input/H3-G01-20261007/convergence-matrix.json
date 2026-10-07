@@ -1,0 +1,331 @@
+{
+  "authority": {
+    "ref": "refs/remotes/origin/controller/remaining-work/authoritative",
+    "sha": "65742f7fe4e58f779f11eda39e8905d55dcc7e5a"
+  },
+  "base_sha": "ccf9788b8d6f31a3192b3c6b023541ab00cb7a1a",
+  "canonical_main_mutated": false,
+  "consumed_contracts": {
+    "atlas_design": "164b8ebaa19beac8301be2f56fe2b66858722644",
+    "canonical_contracts": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b",
+    "execution_portfolio_design": "ab92ab94584978e4c5d71450724b5b932ac80188"
+  },
+  "contract_deltas": [
+    {
+      "classification": "CONTRACT_RECONCILIATION_REQUIRED",
+      "consumers": [
+        "H3-C05"
+      ],
+      "detail": "B05 changed coordinator/CLI; C05 v1.0.4 binds exact outputs and fresh verification reports MATCH. This is a resolved generation transition and required order edge.",
+      "producer": "H3-B05",
+      "state": "RESOLVED"
+    }
+  ],
+  "frozen_core": {
+    "ref": ".orchestration/remaining-work/prompts/H3-G01/core.md",
+    "sha256": "42c7f2eddc4735a66d9cd61320b822abb9be3f18e709375c20e9875eaaf4fa61",
+    "version": "h3-g01-core-v1.0.0"
+  },
+  "g02_preflight_gates": [
+    "Synchronize and record the exact isolated G02 base; do not mutate canonical main.",
+    "Revalidate all six candidate SHA/tree/receipts against current authority before mutation.",
+    "Acquire exact H3-E05 feature review for candidate e52b91d38a9f9c6651a4203eccbe59b03d908905/tree 890816e1cd1913fed7f745bf798957c7873d816f before integrating E05; otherwise keep E05 out and mark G02 blocked for full six-root completion.",
+    "Apply candidates as audited deltas onto the integration base, not wholesale candidate trees; B05 is already represented by its canonical adoption tree if exact base equals 1bdf57b423ae84034184b8c4d2c441616c78301f.",
+    "For F03, use exact parent c5615f8a1a94f1de9b9d48fe22c39e7db5ebccca to candidate c9973e1e59217c0b51d52d58422d8908219e2a77 delta only. Confirm B05 CLI/coordinator blobs remain 6e5bcb6295416c1e8975a7f275807e16480f39d8 and 18ce7f476a6d3e2ce8565645f57724b291a19ac5.",
+    "If any non-identical shared interface conflict, changed candidate generation, receipt mismatch, or blob regression is found, stop and route bounded repair to owning root; no cross-root architecture patch.",
+    "Preserve A07 historical predecessor Problem as superseded status debt; it does not block current exact candidate per acceptance receipt."
+  ],
+  "goal_id": "AREA_G_AUTONOMOUS_FINAL_CONVERGENCE_G01_G03",
+  "lane_memos": [
+    "lanes/G01-H4-PATH-OVERLAP.json",
+    "lanes/G01-H4-CONTRACT-DELTA.json",
+    "lanes/G01-H4-PROBLEM-VERIFY-AUDIT.json",
+    "lanes/G01-H4-INTEGRATION-ORDER.json",
+    "lanes/G01-H4-ADVERSARIAL-CRITIC.json"
+  ],
+  "pairwise_interactions": [
+    {
+      "classification": "NO_OVERLAP",
+      "evidence": [
+        "path-overlap lane G01-H4-PATH-OVERLAP.json",
+        "contract-delta lane G01-H4-CONTRACT-DELTA.json",
+        "critic lane pairwise audit"
+      ],
+      "pair": [
+        "H3-A07",
+        "H3-B05"
+      ],
+      "relationship": "No unresolved shared changed path or contract edge observed in exact lane analysis."
+    },
+    {
+      "classification": "NO_OVERLAP",
+      "evidence": [
+        "path-overlap lane G01-H4-PATH-OVERLAP.json",
+        "contract-delta lane G01-H4-CONTRACT-DELTA.json",
+        "critic lane pairwise audit"
+      ],
+      "pair": [
+        "H3-A07",
+        "H3-C05"
+      ],
+      "relationship": "No unresolved shared changed path or contract edge observed in exact lane analysis."
+    },
+    {
+      "classification": "NO_OVERLAP",
+      "evidence": [
+        "path-overlap lane G01-H4-PATH-OVERLAP.json",
+        "contract-delta lane G01-H4-CONTRACT-DELTA.json",
+        "critic lane pairwise audit"
+      ],
+      "pair": [
+        "H3-A07",
+        "H3-D05"
+      ],
+      "relationship": "No unresolved shared changed path or contract edge observed in exact lane analysis."
+    },
+    {
+      "classification": "NO_OVERLAP",
+      "evidence": [
+        "path-overlap lane G01-H4-PATH-OVERLAP.json",
+        "contract-delta lane G01-H4-CONTRACT-DELTA.json",
+        "critic lane pairwise audit"
+      ],
+      "pair": [
+        "H3-A07",
+        "H3-E05"
+      ],
+      "relationship": "No unresolved shared changed path or contract edge observed in exact lane analysis."
+    },
+    {
+      "classification": "NO_OVERLAP",
+      "evidence": [
+        "path-overlap lane G01-H4-PATH-OVERLAP.json",
+        "contract-delta lane G01-H4-CONTRACT-DELTA.json",
+        "critic lane pairwise audit"
+      ],
+      "pair": [
+        "H3-A07",
+        "H3-F03"
+      ],
+      "relationship": "No unresolved shared changed path or contract edge observed in exact lane analysis."
+    },
+    {
+      "allowed_action": "Apply B05 first, verify both consumed blobs, then apply C05 exact delta.",
+      "classification": "MECHANICAL_ORDER_ONLY",
+      "evidence": [
+        "contract-delta lane: G01-H4-CONTRACT-DELTA.json",
+        "path-overlap lane: G01-H4-PATH-OVERLAP.json",
+        "critic lane: G01-H4-ADVERSARIAL-CRITIC.json"
+      ],
+      "pair": [
+        "H3-B05",
+        "H3-C05"
+      ],
+      "relationship": "Resolved producer-consumer contract edge. B05 must precede C05; exact C05 v1.0.4 consumes B05 output blobs."
+    },
+    {
+      "classification": "NO_OVERLAP",
+      "evidence": [
+        "path-overlap lane G01-H4-PATH-OVERLAP.json",
+        "contract-delta lane G01-H4-CONTRACT-DELTA.json",
+        "critic lane pairwise audit"
+      ],
+      "pair": [
+        "H3-B05",
+        "H3-D05"
+      ],
+      "relationship": "No unresolved shared changed path or contract edge observed in exact lane analysis."
+    },
+    {
+      "classification": "NO_OVERLAP",
+      "evidence": [
+        "path-overlap lane G01-H4-PATH-OVERLAP.json",
+        "contract-delta lane G01-H4-CONTRACT-DELTA.json",
+        "critic lane pairwise audit"
+      ],
+      "pair": [
+        "H3-B05",
+        "H3-E05"
+      ],
+      "relationship": "No unresolved shared changed path or contract edge observed in exact lane analysis."
+    },
+    {
+      "allowed_action": "Only apply audited exact F03 parent-to-candidate delta on the integrated tree; assert B05 blobs remain unchanged and run current cross-system regression. Never merge/materialize F03 tree wholesale.",
+      "classification": "VERIFY_BLOCKED",
+      "evidence": [
+        "critic lane G01-CRITIC-001",
+        "integration-order lane exact F03 changed paths",
+        "F03 receipt and candidate tree refs in authoritative 65742f7fe4e58f779f11eda39e8905d55dcc7e5a"
+      ],
+      "pair": [
+        "H3-B05",
+        "H3-F03"
+      ],
+      "relationship": "F03 full tree is stale relative to B05 on src/vip_fvs/cli.py and src/vip_fvs/coordinator.py; exact F03 commit delta does not include these paths."
+    },
+    {
+      "classification": "NO_OVERLAP",
+      "evidence": [
+        "path-overlap lane G01-H4-PATH-OVERLAP.json",
+        "contract-delta lane G01-H4-CONTRACT-DELTA.json",
+        "critic lane pairwise audit"
+      ],
+      "pair": [
+        "H3-C05",
+        "H3-D05"
+      ],
+      "relationship": "No unresolved shared changed path or contract edge observed in exact lane analysis."
+    },
+    {
+      "classification": "NO_OVERLAP",
+      "evidence": [
+        "path-overlap lane G01-H4-PATH-OVERLAP.json",
+        "contract-delta lane G01-H4-CONTRACT-DELTA.json",
+        "critic lane pairwise audit"
+      ],
+      "pair": [
+        "H3-C05",
+        "H3-E05"
+      ],
+      "relationship": "No unresolved shared changed path or contract edge observed in exact lane analysis."
+    },
+    {
+      "classification": "NO_OVERLAP",
+      "evidence": [
+        "path-overlap lane G01-H4-PATH-OVERLAP.json",
+        "contract-delta lane G01-H4-CONTRACT-DELTA.json",
+        "critic lane pairwise audit"
+      ],
+      "pair": [
+        "H3-C05",
+        "H3-F03"
+      ],
+      "relationship": "No unresolved shared changed path or contract edge observed in exact lane analysis."
+    },
+    {
+      "classification": "NO_OVERLAP",
+      "evidence": [
+        "path-overlap lane G01-H4-PATH-OVERLAP.json",
+        "contract-delta lane G01-H4-CONTRACT-DELTA.json",
+        "critic lane pairwise audit"
+      ],
+      "pair": [
+        "H3-D05",
+        "H3-E05"
+      ],
+      "relationship": "No unresolved shared changed path or contract edge observed in exact lane analysis."
+    },
+    {
+      "classification": "NO_OVERLAP",
+      "evidence": [
+        "path-overlap lane G01-H4-PATH-OVERLAP.json",
+        "contract-delta lane G01-H4-CONTRACT-DELTA.json",
+        "critic lane pairwise audit"
+      ],
+      "pair": [
+        "H3-D05",
+        "H3-F03"
+      ],
+      "relationship": "No unresolved shared changed path or contract edge observed in exact lane analysis."
+    },
+    {
+      "classification": "NO_OVERLAP",
+      "evidence": [
+        "path-overlap lane G01-H4-PATH-OVERLAP.json",
+        "contract-delta lane G01-H4-CONTRACT-DELTA.json",
+        "critic lane pairwise audit"
+      ],
+      "pair": [
+        "H3-E05",
+        "H3-F03"
+      ],
+      "relationship": "No unresolved shared changed path or contract edge observed in exact lane analysis."
+    }
+  ],
+  "problems": {
+    "historical_or_status_debt": [
+      "H3-A07-PREDECESSOR-COMPAT-001 old artifact remains AUTHORIZED_FRESH_REQUALIFICATION_READY although newer acceptance supersedes it."
+    ],
+    "open_current_problems": []
+  },
+  "proposed_order": [
+    "H3-A07",
+    "H3-B05",
+    "H3-C05",
+    "H3-D05",
+    "H3-E05",
+    "H3-F03"
+  ],
+  "review_debt": {
+    "H3-E05": "NOT_OBSERVED; blocks integration under G03 HARD_VERIFY until exact review evidence found/obtained."
+  },
+  "root_candidates": [
+    {
+      "id": "H3-A07",
+      "notes": [
+        "Current A06-successor candidate is accepted exact; superseded predecessor incompatibility is historical, with old Problem artifact not explicitly rewritten CLOSED."
+      ],
+      "review": "ACCEPT",
+      "sha": "b18fdb0b58c462d88f02ba3970309eb933f6cd14",
+      "state": "VERIFIED",
+      "tree": "d61170a249b2d65662098740d720c2d34bbd1b1b"
+    },
+    {
+      "id": "H3-B05",
+      "notes": [
+        "Candidate tree equals recorded canonical B05 adoption tree at 1bdf57b423ae84034184b8c4d2c441616c78301f. Produces coordinator 18ce7f476a6d3e2ce8565645f57724b291a19ac5 and CLI 6e5bcb6295416c1e8975a7f275807e16480f39d8."
+      ],
+      "review": "APPROVE",
+      "sha": "7daf80e7acac7ef33ff5958dde753415992e578f",
+      "state": "VERIFIED",
+      "tree": "bbd4bd4373c1d0ed72da39f8a9cc0c4cf986c941"
+    },
+    {
+      "id": "H3-C05",
+      "notes": [
+        "Consumes exact B05 coordinator/CLI outputs; prior stale v1.0.3 repaired by v1.0.4."
+      ],
+      "review": "APPROVE_WITH_NONBLOCKING_SUGGESTION",
+      "sha": "8058309f465d87cb2b468e830cdb711a20ad59b4",
+      "state": "VERIFIED",
+      "tree": "3c44fb9e5d87229bc365543cd0329b5ab070ae3a"
+    },
+    {
+      "id": "H3-D05",
+      "notes": [
+        "Materialized build base 12c5e2e05cd3a02c707de4dd67ab4d31421eaa29 is an ancestor of the candidate; immediate-parent difference is explained by intervening build commits. Exact candidate/receipt verified."
+      ],
+      "review": "APPROVE_NO_BLOCKING_FINDINGS",
+      "sha": "766a04213d95b1aba22dd09146471bbf30801635",
+      "state": "VERIFIED",
+      "tree": "1e46eb8996a8b38d1ee99e0137efe5bc2903bbab"
+    },
+    {
+      "id": "H3-E05",
+      "notes": [
+        "Exact verification is bound and fetch-back contains candidate, but exact feature-level review is not observed. G02 may not integrate this root until the review is found or obtained and bound to this SHA/tree."
+      ],
+      "review": "NOT_OBSERVED",
+      "sha": "e52b91d38a9f9c6651a4203eccbe59b03d908905",
+      "state": "VERIFIED",
+      "tree": "890816e1cd1913fed7f745bf798957c7873d816f"
+    },
+    {
+      "id": "H3-F03",
+      "notes": [
+        "Receipt binds exact candidate; receipt base bb2e05840ad7c2d89a3c61f7b2ea8730bbed6283 is a descendant of candidate, not its parent. Use actual candidate parent c5615f8a1a94f1de9b9d48fe22c39e7db5ebccca for delta audit. Full candidate tree carries old VIP-FVS CLI/coordinator blobs; do not materialize/merge the whole tree. Apply only exact candidate commit delta, confirm neither blob regresses from B05, then verify."
+      ],
+      "review": "APPROVE",
+      "sha": "c9973e1e59217c0b51d52d58422d8908219e2a77",
+      "state": "VERIFIED",
+      "tree": "99676eb6187809ce28ae7829b19246e52288caec"
+    }
+  ],
+  "run_id": "H3-G01-20261007",
+  "schema_version": "h3-g01-convergence-matrix.v1",
+  "status": "BUILD_GREEN",
+  "unlocks": {
+    "H3-G02": "READY_TO_START_WITH_EXPLICIT_PREFLIGHT_GATES",
+    "H3-G03": "LOCKED_UNTIL_H3-G02_AND_ALL_HARD_VERIFY_ROOTS"
+  }
+}

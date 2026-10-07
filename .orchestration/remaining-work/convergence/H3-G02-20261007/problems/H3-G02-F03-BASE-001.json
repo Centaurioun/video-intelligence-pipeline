@@ -1,0 +1,8 @@
+{
+  "evidence": "Candidate parent c5615f8a1a94f1de9b9d48fe22c39e7db5ebccca is absent from G02 base and carries predecessor Gate-2 state outside the exact F03 delta. Full-tree integration can regress B05/C05 blobs.",
+  "owner": "H3-F03 / H3-F02 dependency authority",
+  "problem_id": "H3-G02-F03-BASE-001",
+  "requested_repair": "Bind the exact prerequisite base generation and allowed paths, or issue a successor F03 candidate on the integrated base preserving B05/C05 contract blobs.",
+  "root_candidate": "c9973e1e59217c0b51d52d58422d8908219e2a77",
+  "severity": "BLOCKING"
+}

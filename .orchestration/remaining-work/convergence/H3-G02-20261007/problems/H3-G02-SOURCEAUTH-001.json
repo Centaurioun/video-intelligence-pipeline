@@ -1,0 +1,8 @@
+{
+  "evidence": "Current workspace verifier reports src/vip_fvs/multi_source_retrieval.py outside authorized source paths after integration. Baseline already had four unauthorized paths; count is now five. High-confidence secret scan passes.",
+  "owner": "Portfolio source-authorization authority / H3-C05",
+  "problem_id": "H3-G02-SOURCEAUTH-001",
+  "requested_repair": "Reconcile this exact authorized Atlas path with the source-authorization ledger/verifier before G02 BUILD_GREEN; do not modify authorization rules in G02.",
+  "root_candidate": "8058309f465d87cb2b468e830cdb711a20ad59b4",
+  "severity": "BLOCKING_FOR_G02_VERIFICATION"
+}

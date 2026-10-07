@@ -1,0 +1,31 @@
+{
+  "candidate_head": "c4e6dd7868dd6a1720e7540bd51e18d8bc9d7452",
+  "candidate_tree": "629bbf9d6f1f086971a45c1c04202a866dc5cb50",
+  "focused_tests": [
+    {
+      "command": "PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/vip_fvs/integration/test_multi_source_retrieval.py tests/vip_fvs/integration/test_product_index_query.py tests/vip_fvs/integration/test_cli_acceptance.py",
+      "result": "38 passed in 0.60s",
+      "status": "PASS"
+    },
+    {
+      "command": "PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/gate0/unit/test_evidence_boundary.py tests/gate0/unit/test_evidence_projection.py",
+      "result": "2 ModuleNotFoundError gate0.feasibility; required exact A06 predecessor module absent from G02 base. This is missing repository source, not behavioral RED.",
+      "status": "BLOCKED_DURING_COLLECTION"
+    }
+  ],
+  "git_diff_check": "PASS for current partial integration commits; G02 run artifacts awaiting checkpoint",
+  "run_id": "H3-G02-20261007",
+  "schema_version": "h3-g02-partial-verification.v1",
+  "workspace_verifier": {
+    "baseline_categories": [
+      "local branch is not main",
+      "reference-pack source/map integrity check failed",
+      "prototype .env.local is absent or not ignored",
+      "pre-existing source authorization findings"
+    ],
+    "command": "bash scripts/verify-workspace.sh",
+    "high_confidence_secret_scan": "PASS_NO_TRACKED_FILE_MATCHES",
+    "new_finding": "src/vip_fvs/multi_source_retrieval.py is reported outside authorized source paths after C05 integration; unauthorized count rose from 4 to 5.",
+    "status": "FAILED_WITH_BASELINE_AND_NEW_SOURCE_AUTH_FINDING"
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "evidence": "G02 A07 focused tests cannot collect: src/gate0/feasibility/macos_stage_b_evidence_constants.py is absent from base 1bdf57b but present in exact A06 predecessor tree a459657051bbd5fb5290be25ee82c44a5ab142f8.",
+  "owner": "H3-A06 / H3-A07 integration authority",
+  "problem_id": "H3-G02-A07-BASE-001",
+  "requested_repair": "Provide the exact authorized A06 prerequisite delta and include it in the G02 dependency vector, or a successor A07 candidate based on an integrated exact predecessor.",
+  "root_candidate": "b18fdb0b58c462d88f02ba3970309eb933f6cd14",
+  "severity": "BLOCKING"
+}

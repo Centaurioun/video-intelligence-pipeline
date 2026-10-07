@@ -1,0 +1,59 @@
+{
+  "allowed_actions": [
+    "Apply only exact root candidate parent-to-candidate deltas onto the isolated G02 base; do not replace the working tree with a candidate tree.",
+    "B05 precedes C05; verify exact coordinator/CLI blobs before C05.",
+    "Before F03, audit its exact parent-to-candidate diff, then apply only that delta and confirm the integrated B05 CLI/coordinator blobs remain unchanged.",
+    "Apply D05 exact control-plane delta after confirming the candidate and materialized build base ancestry recorded by the receipt.",
+    "Do not integrate E05 until a feature-level review is bound to its exact SHA/tree."
+  ],
+  "canonical_main_mutated": false,
+  "matrix_ref": "convergence-matrix.json",
+  "order": [
+    "H3-A07",
+    "H3-B05",
+    "H3-C05",
+    "H3-D05",
+    "H3-E05",
+    "H3-F03"
+  ],
+  "root_vector": [
+    {
+      "id": "H3-A07",
+      "sha": "b18fdb0b58c462d88f02ba3970309eb933f6cd14",
+      "tree": "d61170a249b2d65662098740d720c2d34bbd1b1b"
+    },
+    {
+      "id": "H3-B05",
+      "sha": "7daf80e7acac7ef33ff5958dde753415992e578f",
+      "tree": "bbd4bd4373c1d0ed72da39f8a9cc0c4cf986c941"
+    },
+    {
+      "id": "H3-C05",
+      "sha": "8058309f465d87cb2b468e830cdb711a20ad59b4",
+      "tree": "3c44fb9e5d87229bc365543cd0329b5ab070ae3a"
+    },
+    {
+      "id": "H3-D05",
+      "sha": "766a04213d95b1aba22dd09146471bbf30801635",
+      "tree": "1e46eb8996a8b38d1ee99e0137efe5bc2903bbab"
+    },
+    {
+      "id": "H3-E05",
+      "sha": "e52b91d38a9f9c6651a4203eccbe59b03d908905",
+      "tree": "890816e1cd1913fed7f745bf798957c7873d816f"
+    },
+    {
+      "id": "H3-F03",
+      "sha": "c9973e1e59217c0b51d52d58422d8908219e2a77",
+      "tree": "99676eb6187809ce28ae7829b19246e52288caec"
+    }
+  ],
+  "run_id": "H3-G01-20261007",
+  "schema_version": "h3-g01-resolution-plan.v1",
+  "status": "BUILD_GREEN_WITH_PREFLIGHT_GATES",
+  "stop_conditions": [
+    "Any changed candidate SHA/tree, missing or contradictory receipt, non-identical shared-interface conflict, or contract fingerprint mismatch.",
+    "F03 application alters B05 coordinator or CLI blobs or imports unrelated stale tree content.",
+    "E05 review remains missing/rejected/stale at point of integration."
+  ]
+}

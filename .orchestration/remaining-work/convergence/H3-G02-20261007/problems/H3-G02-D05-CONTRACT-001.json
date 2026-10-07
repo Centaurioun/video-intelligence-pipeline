@@ -1,0 +1,8 @@
+{
+  "evidence": "D05 candidate differs from G02 base on src/vip_fvs/cli.py with blob ba08ba9668a7c4183f58eaefa44f896c7621a4fc, outside D05 frozen write domain. Applying D05 after C05 would replace C05 CLI blob 25af12177acb56f7a1cc6e431726003038b29fa4. No-commit merge inspection was aborted; no D05 files integrated.",
+  "owner": "H3-D05",
+  "problem_id": "H3-G02-D05-CONTRACT-001",
+  "requested_repair": "Reconcile D05 candidate against current exact B05/C05 CLI contracts and produce a new reviewed candidate confined to authorized paths.",
+  "root_candidate": "766a04213d95b1aba22dd09146471bbf30801635",
+  "severity": "BLOCKING"
+}

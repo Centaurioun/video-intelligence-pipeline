@@ -1,0 +1,8 @@
+{
+  "evidence": "Exact feature review is REVISE because tests/vip_fvs/unit/test_real_preview_receipt.py is outside H3-E05 frozen write domain.",
+  "owner": "H3-E05",
+  "problem_id": "H3-G02-E05-SCOPE-001",
+  "requested_repair": "Provide a new in-scope candidate or explicit scope amendment, then bind fresh exact review/verification.",
+  "root_candidate": "e52b91d38a9f9c6651a4203eccbe59b03d908905",
+  "severity": "BLOCKING"
+}

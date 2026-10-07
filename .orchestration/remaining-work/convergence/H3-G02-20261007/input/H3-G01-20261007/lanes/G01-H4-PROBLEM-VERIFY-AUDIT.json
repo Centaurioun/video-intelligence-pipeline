@@ -1,0 +1,84 @@
+{
+  "schema_version": "g01-problem-verify-audit.v1",
+  "portfolio_id": "REMAINING_WORK_EXECUTION_ATLAS_V1",
+  "goal_id": "AREA_G_AUTONOMOUS_FINAL_CONVERGENCE_G01_G03",
+  "run_id": "H3-G01-20261007",
+  "lane_id": "G01-H4-PROBLEM-VERIFY-AUDIT",
+  "base_sha": "ccf9788b8d6f31a3192b3c6b023541ab00cb7a1a",
+  "authority": {
+    "ref": "refs/remotes/origin/controller/remaining-work/authoritative",
+    "sha": "65742f7fe4e58f779f11eda39e8905d55dcc7e5a",
+    "atlas_ref": ".orchestration/remaining-work/atlas/atlas.json",
+    "local_cached_fetchback_refs_observed": true,
+    "network_fetch_performed": false
+  },
+  "roots": [
+    {
+      "id": "H3-A07",
+      "candidate": {"sha": "b18fdb0b58c462d88f02ba3970309eb933f6cd14", "tree": "d61170a249b2d65662098740d720c2d34bbd1b1b", "fetchback_ref": "refs/remotes/origin/execution/h3-a07-a06-successor-20261007", "fetchback_head": "413697819207c2203b877fda1d32f251c203a620", "candidate_present": true},
+      "receipt": ".orchestration/remaining-work/runs/portfolio-controller/area-a07-acceptance-20261007.json",
+      "receipt_binding": "EXACT_SHA_TREE; fetch-back verified; terminal candidate explicitly named",
+      "verification": "298 focused + 2 interface-manifest + 1535 broad Gate-0 tests; diff/secret scan pass; workspace verifier inherited baseline failures",
+      "review": "ACCEPT at exact candidate per acceptance receipt; standalone review artifact not present at authority path, receipt points to candidate-side feature-review.json",
+      "problems": [{"id": "H3-A07-PREDECESSOR-COMPAT-001", "state": "historical incompatibility superseded for current generation", "evidence": ".orchestration/remaining-work/runs/H3-A07/problems/H3-A07-PREDECESSOR-COMPAT-001.json; .orchestration/remaining-work/runs/portfolio-controller/area-a07-acceptance-20261007.json", "detail": "Old candidate 92dc9ebb08c584a9e1c02b6a8185cc9f91b88204 was incompatible; accepted A06-successor candidate is a new generation. Acceptance says current candidate has no open Problems."}],
+      "debt": "Historical problem artifact still carries AUTHORIZED_FRESH_REQUALIFICATION_READY; supersession is evidenced by newer acceptance, but no explicit closure mutation is recorded in that old artifact."
+    },
+    {
+      "id": "H3-B05",
+      "candidate": {"sha": "7daf80e7acac7ef33ff5958dde753415992e578f", "tree": "bbd4bd4373c1d0ed72da39f8a9cc0c4cf986c941", "canonical_merge": "1bdf57b423ae84034184b8c4d2c441616c78301f", "candidate_tree_equals_main_tree": true},
+      "receipt": ".orchestration/remaining-work/runs/H3-B05/canonical-adoption-20261007.json",
+      "receipt_binding": "EXACT_SHA_TREE; candidate selectively adopted; candidate tree equals main tree",
+      "verification": "49 focused tests, exact verification VERIFIED_PASS; diff check pass",
+      "review": "APPROVE in canonical-adoption-review-20261007.json",
+      "problems": [{"id": "H3-B05-CD-002", "state": "CLOSED", "evidence": ".orchestration/remaining-work/runs/H3-B05/problems/H3-B05-CD-002.json", "detail": "Authorized producer transition; affected consumer C05 consumes exact output."}],
+      "debt": "Canonical adoption is already recorded as complete; do not treat this root as an unmerged execution candidate. Workspace verifier reports pre-existing global findings."
+    },
+    {
+      "id": "H3-C05",
+      "candidate": {"sha": "8058309f465d87cb2b468e830cdb711a20ad59b4", "tree": "3c44fb9e5d87229bc365543cd0329b5ab070ae3a", "fetchback_ref": "refs/remotes/origin/execution/h3-c05-integration-20261007", "fetchback_head": "8058309f465d87cb2b468e830cdb711a20ad59b4", "candidate_present": true},
+      "receipt": ".orchestration/remaining-work/runs/H3-C05/fresh-verification-20261007/verification.json",
+      "receipt_binding": "EXACT_SHA_TREE; content unchanged; candidate ref fetch-back exact",
+      "verification": "11 focused + 38 regression tests; py_compile/diff/secret scan pass; fresh verifier VERIFIED_PASS",
+      "review": "APPROVE_WITH_NONBLOCKING_SUGGESTION at exact SHA/tree in .orchestration/remaining-work/runs/H3-C05/reviews/final-feature-review-20261007.json; temporal critic suggestion also nonblocking",
+      "problems": [],
+      "debt": "Nonblocking clarity suggestion: timestamp_human should be labeled locator-display metadata. Workspace verifier has four global baseline findings."
+    },
+    {
+      "id": "H3-D05",
+      "candidate": {"sha": "766a04213d95b1aba22dd09146471bbf30801635", "tree": "1e46eb8996a8b38d1ee99e0137efe5bc2903bbab", "fetchback_ref": "refs/remotes/origin/execution/h3-d05-d04-successor-20261007", "fetchback_head": "766a04213d95b1aba22dd09146471bbf30801635", "candidate_present": true},
+      "receipt": ".orchestration/remaining-work/runs/portfolio-controller/area-d05-acceptance-20261007.json",
+      "receipt_binding": "EXACT_SHA_TREE; remote fetch-back exact",
+      "verification": "120 Gate-1 unit/integration + 11 retrieval/modality; compileall and diff pass; workspace verifier baseline findings, secret scan pass",
+      "review": "APPROVE_NO_BLOCKING_FINDINGS plus adversarial NO_BLOCKING_FINDINGS at exact candidate per acceptance receipt",
+      "problems": [{"id": "H3-D05-CONTRACT-001", "state": "RESOLVED_BY_PORTFOLIO_ACCEPTED_D04_SUCCESSOR", "evidence": ".orchestration/remaining-work/runs/portfolio-controller/area-d05-acceptance-20261007.json"}, {"id": "H3-D05-ORACLE-001", "state": "RESOLVED_BY_FIXTURE_ORACLES_AND_EXACT_REVIEWED_CANDIDATE", "evidence": ".orchestration/remaining-work/runs/portfolio-controller/area-d05-acceptance-20261007.json"}],
+      "debt": "None specific to root candidate; inherited workspace-verifier findings remain recorded."
+    },
+    {
+      "id": "H3-E05",
+      "candidate": {"sha": "e52b91d38a9f9c6651a4203eccbe59b03d908905", "tree": "890816e1cd1913fed7f745bf798957c7873d816f", "fetchback_ref": "refs/remotes/origin/execution/h3-e05-integrated-repair-20261007-g14", "fetchback_head": "1d2f70513765fe72ed8cc521485cae9ef5a2ba76", "candidate_is_ancestor_of_fetchback": true},
+      "receipt": ".orchestration/worker-receipts/E/H3-E05-G14-EXACT-VERIFICATION-20261006/g14.json",
+      "receipt_binding": "EXACT_SHA_TREE; verification candidate matches; terminal fetch-back contains candidate as ancestor",
+      "verification": "59 passed; diff check pass; exact byte/digest binding checks documented",
+      "review": "NOT_OBSERVED for feature-level review of this exact root candidate in the authoritative snapshot or candidate tree",
+      "problems": [],
+      "debt": "Feature-review state is unobserved. G01 may analyze overlap, but any G02 integration requiring H3-G03 HARD_VERIFY must remain blocked pending exact feature review."
+    },
+    {
+      "id": "H3-F03",
+      "candidate": {"sha": "c9973e1e59217c0b51d52d58422d8908219e2a77", "tree": "99676eb6187809ce28ae7829b19246e52288caec", "fetchback_ref": "refs/remotes/origin/codex/h3-f03-execution-20261007", "candidate_present": true},
+      "receipt": ".orchestration/remaining-work/runs/H3-F03/fresh-authority-reconciliation-20261007.json#VERIFIED",
+      "receipt_binding": "EXACT_SHA_TREE; reconciliation records exact review and verification candidate identities; candidate is present on cached origin codex ref",
+      "verification": "39 focused + 99 Gate-2 + 85 selected recovery/index tests; VERIFIED_PASS",
+      "review": "APPROVE at exact SHA/tree per .orchestration/remaining-work/runs/H3-F03/candidate-c9973e1e/final-review/review.json",
+      "problems": [],
+      "debt": "No blocking receipt mismatch observed; fresh-authority reconciliation records no blockers."
+    }
+  ],
+  "audit_conclusion": {
+    "receipt_candidate_mismatches": [],
+    "current_open_problems_in_receipt_evidence": [],
+    "historical_or_resolved_problem_debt": ["H3-A07-PREDECESSOR-COMPAT-001 historical status not explicitly closed in old artifact", "H3-B05-CD-002 closed", "H3-D05-CONTRACT-001 and H3-D05-ORACLE-001 resolved"],
+    "unobserved_or_stale_evidence": ["H3-E05 exact feature review not observed", "A07 old compatibility Problem artifact status was not rewritten to CLOSED/SUPERSEDED"],
+    "disposition": "ANALYSIS_ALLOWED_WITH_REVIEW_DEBT; do not authorize H3-E05 integration where H3-G03 HARD_VERIFY applies until exact feature review evidence is supplied. Candidate SHA/tree bindings checked against Atlas receipts and locally cached origin refs; no tests/network run."
+  }
+}

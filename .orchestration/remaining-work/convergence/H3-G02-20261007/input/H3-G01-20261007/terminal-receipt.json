@@ -1,0 +1,24 @@
+{
+  "base_sha": "ccf9788b8d6f31a3192b3c6b023541ab00cb7a1a",
+  "candidate_generation": "matrix binds exact six candidate SHA/tree pairs in current authority 65742f7fe4e58f779f11eda39e8905d55dcc7e5a",
+  "changed_paths": [
+    ".orchestration/remaining-work/convergence/H3-G01-20261007/convergence-matrix.json",
+    ".orchestration/remaining-work/convergence/H3-G01-20261007/resolution-plan.json",
+    ".orchestration/remaining-work/convergence/H3-G01-20261007/lanes/"
+  ],
+  "contract_deltas": "B05 to C05 transition reconciled; no unresolved contract mismatch among supplied roots.",
+  "durable_handoff": "convergence-matrix.json; resolution-plan.json; five lane JSON memos",
+  "focused_tests": "Not run; control-plane artifacts validated by JSON parsing, digest binding, and diff check.",
+  "head_sha": "eb8a632dcfb3230fabc301b948cd9e8a20b219d9",
+  "problems": [
+    "E05 exact feature review NOT_OBSERVED; G02 integration gate.",
+    "F03 whole-tree stale-base hazard; only audited exact delta licensed with blob-preservation check.",
+    "A07 historical predecessor Problem artifact status remains stale, superseded by current exact acceptance."
+  ],
+  "push_status": "controller checkpoint pending push",
+  "status": "BUILD_GREEN",
+  "task": "H3-G01",
+  "unlocks": [
+    "H3-G02 with exact-base and listed preflight gates"
+  ]
+}

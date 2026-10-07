@@ -1,0 +1,29 @@
+{
+  "base_sha": "1bdf57b423ae84034184b8c4d2c441616c78301f",
+  "candidate_generation": "Partial only; exact root vector not fully integrated; A07 and C05 partial candidate deltas present, B05 already in base. D05/E05/F03 not integrated.",
+  "changed_paths": [
+    "tests/gate0/unit/test_evidence_boundary.py",
+    "tests/gate0/unit/test_evidence_projection.py",
+    "src/vip_fvs/cli.py",
+    "src/vip_fvs/multi_source_retrieval.py",
+    "tests/vip_fvs/integration/test_multi_source_retrieval.py"
+  ],
+  "contract_deltas": [
+    "D05 candidate carries CLI blob ba08... conflicting with C05 current blob 25af...; G01 matrix omitted this."
+  ],
+  "durable_handoff": ".orchestration/remaining-work/convergence/H3-G02-20261007/repair-requests.json",
+  "focused_tests": "C05/combined CLI: 38 passed; A07: 2 collection errors due missing exact A06 predecessor source. Workspace verifier failed with baseline findings plus C05 source-authorization finding; secret scan passed.",
+  "partial_head_sha": "c4e6dd7868dd6a1720e7540bd51e18d8bc9d7452",
+  "partial_tree_sha": "629bbf9d6f1f086971a45c1c04202a866dc5cb50",
+  "problems": [
+    "H3-G02-A07-BASE-001",
+    "H3-G02-D05-CONTRACT-001",
+    "H3-G02-E05-SCOPE-001",
+    "H3-G02-F03-BASE-001",
+    "H3-G02-SOURCEAUTH-001"
+  ],
+  "push_status": "not pushed; dedicated G02 branch retained locally. Controller state will be checkpointed on controller/area/G only.",
+  "status": "BLOCKED",
+  "task": "H3-G02",
+  "unlocks": []
+}
