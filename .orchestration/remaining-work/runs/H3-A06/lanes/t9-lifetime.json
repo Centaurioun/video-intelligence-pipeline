@@ -1,0 +1,66 @@
+{
+  "task": "H3-A06 Task-9 lifetime oracle",
+  "base_sha": "bf7e68e856cc64ddc5ca86be8172331320f77e74",
+  "base_tree": "5653314ba59daa818394f78cc17248478fdf9e5b",
+  "status": "READ_ONLY_FINDINGS_COMPLETE",
+  "scope": "registered referent exactness; copied/value-equal/dead/stale handoff refusal without consuming original; one-shot lifecycle",
+  "governing_contract": {
+    "successor_spec_blob": "d3d7a4611e375317e651049bceb345fe0d879744",
+    "successor_plan_blob": "5770a349b2b052e201d9c49b78092cb41bb38d39",
+    "spec_section": "§6 one shared atomic capability claim",
+    "plan_section": "Task 9, plan lines 195-208; lifetime case list requires copies, reconstructed equal values, dead/stale/unrelated handoffs and no ID fallback",
+    "accepted_a05_boundary": "src/gate0/feasibility/macos_stage_b_evidence_boundary.py::_bind_n4a_handoff and _claim_n4a_lifecycle (lines 267-340) implement weakref referent identity and atomic one-shot claim"
+  },
+  "coverage": [
+    {
+      "case": "registration stores weak reference to exact live handoff and lifecycle token",
+      "evidence": "tests/gate0/unit/test_evidence_boundary.py::test_handoff_registration_uses_exact_weakref_and_lifecycle_token (506-517)",
+      "result": "covered"
+    },
+    {
+      "case": "shallow copy refuses; original remains claimable",
+      "evidence": "tests/gate0/unit/test_evidence_boundary.py::test_registered_handoff_copy_does_not_claim_capability (520-530)",
+      "result": "covered"
+    },
+    {
+      "case": "reconstructed value-equal handoff refuses; original remains claimable",
+      "evidence": "tests/gate0/unit/test_evidence_boundary.py::test_registered_value_equal_handoff_refuses_without_consuming_original (533-545)",
+      "result": "covered"
+    },
+    {
+      "case": "dead weak referent plus reconstructed handoff refuses; capability remains usable by legacy consumer",
+      "evidence": "tests/gate0/unit/test_evidence_boundary.py::test_dead_registered_handoff_refuses_without_consuming_capability (548-564)",
+      "result": "covered"
+    },
+    {
+      "case": "prior-generation handoff refuses against new capability; correct new handoff remains claimable",
+      "evidence": "tests/gate0/unit/test_evidence_boundary.py::test_stale_generation_handoff_refuses_without_consuming_new_capability (567-584)",
+      "result": "covered"
+    },
+    {
+      "case": "unrelated value-equal handoff refuses; original remains claimable",
+      "evidence": "tests/gate0/unit/test_evidence_boundary.py::test_unrelated_value_equal_handoff_refuses_without_consuming_original (587-602)",
+      "result": "covered"
+    },
+    {
+      "case": "acceptance structurally requires registered_ref() is handoff",
+      "evidence": "tests/gate0/unit/test_evidence_boundary.py::test_handoff_acceptance_is_registered_referent_identity (605-614); implementation check at source lines 329-339",
+      "result": "covered; no numeric-id reuse assumption"
+    },
+    {
+      "case": "shared one-shot claim; legacy-first blocks N4B, N4B-first blocks legacy; barrier race allows one success",
+      "evidence": "tests/gate0/unit/test_evidence_boundary.py::test_shared_lifecycle_helper_allows_exactly_one_direct_claim (617-647), ::test_concurrent_direct_lifecycle_claims_allow_at_most_one (649-686); production transition at source lines 309-340",
+      "result": "covered at helper level"
+    }
+  ],
+  "gaps": [
+    "The named Task-9 end-to-end replay/lifetime tests from the successor plan are not present under their planned names. Existing lifetime cases exercise _bind_n4a_handoff/_claim_n4a_lifecycle directly, not repeated public seal_n4b/legacy consumer calls as full flow.",
+    "No lifetime-specific Task-9 oracle was found for slot poisoning or asserting N4B's serialized primitive bytes remain sourced from handoff.measured_primitive. The helper-level N4B claim test poisons _take_compatibility_primitive and proves it is not called, but does not assert end-to-end serialized bytes."
+  ],
+  "focused_test": {
+    "command": "PYTHONPATH=.:src /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/pytest -q tests/gate0/unit/test_evidence_boundary.py -k 'handoff_registration_uses_exact_weakref or registered_handoff_copy or registered_value_equal_handoff or dead_registered_handoff or stale_generation_handoff or unrelated_value_equal_handoff or handoff_acceptance_is_registered_referent_identity or shared_lifecycle_helper or concurrent_direct_lifecycle_claims'",
+    "result": "9 passed, 124 deselected"
+  },
+  "open_defect_ids": [],
+  "product_or_test_changes": false
+}
