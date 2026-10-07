@@ -2,23 +2,32 @@
   "schema_version": "remaining-work-problem.v1",
   "problem_id": "H3-A07-PREDECESSOR-COMPAT-001",
   "task_id": "H3-A07",
-  "status": "AUTHORIZED_FRESH_REQUALIFICATION_READY",
+  "status": "RESOLVED_BY_AUTHORIZED_SUCCESSOR_REQUALIFICATION",
   "severity": "STALE_PREDECESSOR_LINEAGE",
   "classification": "A07_DOES_NOT_CONTAIN_ACCEPTED_A05_BLOBS",
-  "summary": "The historical H3-A07 candidate descends from the old A06 candidate and retains different boundary/seal source and test blobs from accepted H3-A05. A07 compatibility cannot be established until a reconciled A06 candidate exists.",
+  "summary": "The historical H3-A07 candidate was freshly confirmed incompatible with accepted H3-A06. Under explicit owner authorization, Area-A created and verified a bounded test-only successor from the exact accepted A06 lineage; no stale candidate was reused.",
   "evidence": {
     "a05_candidate_sha": "bf7e68e856cc64ddc5ca86be8172331320f77e74",
     "a06_historical_candidate_sha": "1d53b3ece46c93bb02dac64298087b55febd30cb",
     "a07_historical_candidate_sha": "92dc9ebb08c584a9e1c02b6a8185cc9f91b88204",
     "compatibility_receipt": ".orchestration/remaining-work/runs/H3-A07/compatibility-requalification-20261007.json",
-    "a05_is_ancestor_of_a07": false
+    "a05_is_ancestor_of_a07": false,
+    "historical_candidate_requalification": ".orchestration/remaining-work/runs/H3-A07/compatibility-requalification-current-a06.json",
+    "historical_candidate_verdict": "INCOMPATIBLE",
+    "accepted_a06_sha": "e81afeff19362c2e39a6b39d991f5843988910bd",
+    "accepted_a06_tree": "8653cc1487ff4cccf296018f1bba03388e56f879",
+    "successor_candidate_sha": "a7f57f08d8b3755a81751627a9566088633129f3",
+    "successor_candidate_tree": "b2f32c8908ed57be92494b9603168817269bca61",
+    "successor_parent": "e81afeff19362c2e39a6b39d991f5843988910bd",
+    "successor_verification": ".orchestration/remaining-work/runs/H3-A07/verification.json",
+    "successor_verdict": "VERIFIED; focused 298, interface 2, broad Gate-0 unit 1535 passed; independent review PASS; no contract deltas or product changes"
   },
   "affected_descendants": [
     "H3-A07",
     "H3-G01",
     "H3-G03"
   ],
-  "bounded_next_action": "Area-A must first freshly requalify historical A07 against exact accepted A06 using non-mutating exact evidence. Preserve historical A07 only if fully compatible; otherwise create a new bounded successor solely within the unchanged Frozen Core/write domain and existing owner authorization.",
+  "bounded_next_action": "RESOLVED: historical candidate preserved as incompatible evidence; current test-only successor accepted VERIFIED in Portfolio Atlas.",
   "owner_action_required": false,
   "authorization_ref": {
     "path": ".orchestration/remaining-work/runs/portfolio-controller/owner-authorization-a06-a07-predecessor-reconciliation-20261007.json",
