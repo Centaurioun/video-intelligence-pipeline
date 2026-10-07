@@ -15,6 +15,8 @@
   "d05_cli_lineage": "C05 -> D02 operational commit 307688fe -> D05; apply exact descendant delta only after C05",
   "e05_exact_review_current_branch": "REVISE; out-of-scope changed test path; no integration until compliant successor or scope authority plus fresh review",
   "f03_base": "candidate parent c5615f8a...; G02 target base must be freshly determined; exact delta only, preserve B05 blobs",
+  "g01_candidate_sha": "ee794eb7b1371aebd0a2a21e94fc2e51dc2ce9c6",
+  "g01_candidate_tree": "334e4b71cbb7fba39a16e9aa99509a6a812c9741",
   "g01_matrix_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/convergence-matrix.json",
   "g01_matrix_sha256": "0ebc38b263e1ed51e6d9be4e00c77661418e07dbcb693ce90c2867075382e674",
   "g01_resolution_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/resolution-plan.json",

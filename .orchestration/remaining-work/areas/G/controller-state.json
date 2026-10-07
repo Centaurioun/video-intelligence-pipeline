@@ -38,7 +38,7 @@
   },
   "g01_authority_reconciliation_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/authority-reconciliation-004.json",
   "g01_authority_reconciliation_sha256": "bcc873f0979f0c5d042a1e97109f06a5a7e71e071167938575e8dfa17cbef4e7",
-  "g01_candidate_sha": "eb8a632dcfb3230fabc301b948cd9e8a20b219d9",
+  "g01_candidate_sha": "ee794eb7b1371aebd0a2a21e94fc2e51dc2ce9c6",
   "g01_correction": {
     "authority_sha": "65742f7fe4e58f779f11eda39e8905d55dcc7e5a",
     "checkpoint_remote_verified": true,
@@ -163,7 +163,9 @@
     },
     "run_id": "H3-G01-20261007-GEN-003",
     "status": "VERIFIED",
-    "supersedes": "H3-G01-20261007-GEN-002"
+    "supersedes": "H3-G01-20261007-GEN-002",
+    "artifact_commit_sha": "ee794eb7b1371aebd0a2a21e94fc2e51dc2ce9c6",
+    "remote_checkpointed": false
   },
   "g01_frozen_core": ".orchestration/remaining-work/prompts/H3-G01/core.md",
   "g01_frozen_core_version": "h3-g01-core-v1.0.0",
@@ -283,7 +285,9 @@
     "matrix_sha256": "0ebc38b263e1ed51e6d9be4e00c77661418e07dbcb693ce90c2867075382e674",
     "overlay_ref": null,
     "status": "BLOCKED_NAMED_PREFLIGHT_REPAIR_GATES",
-    "blocker_record_sha256": "2af9dd246dbfeb07841e611317887df7c58e36ffaa803dc145d11d6e3646f02c"
+    "blocker_record_sha256": "2af9dd246dbfeb07841e611317887df7c58e36ffaa803dc145d11d6e3646f02c",
+    "g01_candidate_sha": "ee794eb7b1371aebd0a2a21e94fc2e51dc2ce9c6",
+    "g01_matrix_sha256": "0ebc38b263e1ed51e6d9be4e00c77661418e07dbcb693ce90c2867075382e674"
   },
   "g03_unlocked": false,
   "gate_reason": "Current authority c96146b878693174ffdfa22dc95b006f53d43fc9 confirms all six exact roots VERIFIED and H3-G01 READY; A07 predecessor-compatibility Problem is formally RESOLVED by the accepted exact successor a7f57f08d8b3755a81751627a9566088633129f3.",
@@ -453,5 +457,6 @@
   "watch_interval": "every_5_minutes",
   "watch_ref": "refs/heads/controller/remaining-work/authoritative",
   "watch_sha": "c96146b878693174ffdfa22dc95b006f53d43fc9",
-  "watch_sha_remote_verified": true
+  "watch_sha_remote_verified": true,
+  "g01_candidate_tree": "334e4b71cbb7fba39a16e9aa99509a6a812c9741"
 }
