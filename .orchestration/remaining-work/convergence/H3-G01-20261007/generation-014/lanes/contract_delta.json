@@ -1,0 +1,10 @@
+{
+  "authority_sha": "93c5b8342fa5c2fb7e5fbdc5150175426ba49474",
+  "evidence": [
+    ".orchestration/remaining-work/runs/portfolio-controller/owner-authorization-g02-a06-support-closure-v4-20261008.json",
+    ".orchestration/remaining-work/runs/portfolio-controller/area-g02-a07-exact-closure-extension-20261008.json"
+  ],
+  "finding": "Only authorization and evidence change from v3/eight to v4/nine exact A06 support blobs; no consumed product contract fingerprint or architecture change. Gen013 is dirty by exact authorization delta.",
+  "lane": "G014_CONTRACT_DELTA",
+  "status": "PASS_READ_ONLY"
+}

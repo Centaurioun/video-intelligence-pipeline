@@ -1,0 +1,46 @@
+{
+  "authority_sha": "93c5b8342fa5c2fb7e5fbdc5150175426ba49474",
+  "base_sha": "a022dfce97045c40e96e48c0d1ae315caef4a130",
+  "execution_model_policy": {
+    "family": "LUNA",
+    "model": "gpt-6-luna",
+    "reasoning": "medium"
+  },
+  "lanes": [
+    {
+      "lane": "path_overlap",
+      "result_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-014/lanes/path_overlap.json",
+      "write_mode": "READ_ONLY"
+    },
+    {
+      "lane": "contract_delta",
+      "result_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-014/lanes/contract_delta.json",
+      "write_mode": "READ_ONLY"
+    },
+    {
+      "lane": "identity_provenance",
+      "result_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-014/lanes/identity_provenance.json",
+      "write_mode": "READ_ONLY"
+    },
+    {
+      "lane": "problem_debt",
+      "result_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-014/lanes/problem_debt.json",
+      "write_mode": "READ_ONLY"
+    },
+    {
+      "lane": "integration_order",
+      "result_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-014/lanes/integration_order.json",
+      "write_mode": "READ_ONLY"
+    },
+    {
+      "lane": "exact_verification_scope",
+      "result_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-014/lanes/exact_verification_scope.json",
+      "write_mode": "READ_ONLY"
+    }
+  ],
+  "matrix_writer": "primary_controller",
+  "mode": "PARALLEL_READ_ONLY_ANALYSIS; SINGLE_MATRIX_WRITER",
+  "run_id": "H3-G01-20261008-GEN-014",
+  "schema_version": "h3-g01-dispatch.v1",
+  "status": "SIX_LANES_COMPLETE; MATRIX_DRAFTED_BY_PRIMARY_CONTROLLER"
+}

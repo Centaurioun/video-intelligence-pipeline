@@ -1,0 +1,53 @@
+{
+  "authority_sha": "93c5b8342fa5c2fb7e5fbdc5150175426ba49474",
+  "authorization_sha256": "9fdbd22e7d9233364f9d82c7000af38b93455c578b8820fc47077a47d12d86ea",
+  "finding": "The v4 authorization and extension are hash-bound; all nine support blobs are exact across A05/A06/A07 and absent from canonical main. The existing G02 hard-stop head already contains eight exact support blobs and A05/A06 predecessor transitions, but lacks the newly authorized anchor. No product behavior result is claimed and no G02/G03 gate is cleared.",
+  "g02_head": "b935eda67f2eebd39965c4f77f8cdbe3d3a7610e",
+  "g02_head_observation": {
+    "eight_prior_support_blobs_present": true,
+    "head": "b935eda67f2eebd39965c4f77f8cdbe3d3a7610e",
+    "new_anchor_blob_present": false,
+    "no_later_root_integration": true
+  },
+  "lane": "G014_EXACT_SCOPE_RECHECK",
+  "status": "PASS_READ_ONLY",
+  "support_absence_basis": "canonical main 1bdf57b423ae84034184b8c4d2c441616c78301f, as encoded by owner v4 authorization; do not conflate this base with the advanced G02 execution branch.",
+  "support_paths": [
+    {
+      "blob_oid": "23b05f57d7454ae4ee7236160ec38d5855c0bab4",
+      "path": "src/gate0/feasibility/__init__.py"
+    },
+    {
+      "blob_oid": "5e479ab5b3ebfed33562284db246181f6d483810",
+      "path": "src/gate0/feasibility/macos_stage_b_evidence_anchor.py"
+    },
+    {
+      "blob_oid": "6d1346d08cfd7c4ca48a8301b4c41d1b5049371f",
+      "path": "src/gate0/feasibility/macos_stage_b_evidence_authority.py"
+    },
+    {
+      "blob_oid": "ae684e98223c5de3c13da3f8aa9d47659af546f7",
+      "path": "src/gate0/feasibility/macos_stage_b_evidence_constants.py"
+    },
+    {
+      "blob_oid": "e1a41cb56ba26d21c50addb77b675179c70a9b6a",
+      "path": "src/gate0/feasibility/macos_stage_b_evidence_git.py"
+    },
+    {
+      "blob_oid": "e73e7a47db786d10586a8b91b6cd024c2a0d0a3e",
+      "path": "src/gate0/feasibility/macos_stage_b_evidence_macho.py"
+    },
+    {
+      "blob_oid": "be0f70fd6b4e4314451558c9774dbc0cc8d7fb07",
+      "path": "src/gate0/feasibility/macos_stage_b_evidence_seal.py"
+    },
+    {
+      "blob_oid": "dd5666c369acafdef9ffd18280e80be0bd88b4b5",
+      "path": "tests/gate0/unit/evidence_dag_fixtures.py"
+    },
+    {
+      "blob_oid": "def3ea0608d323c01b488c22f5659450ee707ef6",
+      "path": "tests/gate0/unit/evidence_dag_oracle_manifest.py"
+    }
+  ]
+}

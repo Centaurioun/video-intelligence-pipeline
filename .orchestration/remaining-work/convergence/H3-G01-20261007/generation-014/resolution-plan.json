@@ -1,0 +1,47 @@
+{
+  "D05_effective_dependency_closure_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-014/d05-effective-dependency-closure.json",
+  "D05_effective_dependency_closure_sha256": "85e65cc095b9212a15023633731b2ee93796e746ba963e2cf375b8afc52c1ea3",
+  "G02_mutation_authorized": false,
+  "G03_unlocked": false,
+  "amendment_base_sha": "e5ad17e564e0f4329f58acb25c842ff6062a5af5",
+  "authority_sha": "93c5b8342fa5c2fb7e5fbdc5150175426ba49474",
+  "canonical_main_mutation": false,
+  "gate_promotion": false,
+  "launch_overlay_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-014/launch-overlay.json",
+  "launch_overlay_sha256": "73177950e41594eb02900357341b68cc12105d3de61ec781aefe7ed018e194a5",
+  "matrix_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-014/convergence-matrix.json",
+  "matrix_sha256": "521e75ea76e4889a372eae74c4ebe81cbee57bb6ea93051b81971f7c7ef457a5",
+  "open_problems": [
+    "H3-G02-A07-BASE-001",
+    "H3-G02-A07-BASE-002",
+    "H3-G02-F03-BASE-001"
+  ],
+  "proposed_order": [
+    "H3-A07_EXACT_NINE_SUPPORT_BLOBS",
+    "H3-A05_TO_A06_EXACT_THREE_PATH_DELTA",
+    "H3-A06_TO_A07_EXACT_TWO_PATH_DELTA",
+    "H3-B05",
+    "H3-C05",
+    "H3-D02_INTERMEDIATE",
+    "H3-D05",
+    "H3-E05_V1.0.1_EXACT_ACCEPTED_DELTA_OR_VERIFIED_ALREADY_PRESENT_NOOP",
+    "H3-F02_EXACT_SIX_PREREQUISITE_BLOBS",
+    "H3-F03_EXACT_EIGHT_AUTHORIZED_PATHS"
+  ],
+  "required_preintegration_gates": [
+    "fresh current Gen014 same-candidate review APPROVE with no blocking findings",
+    "fresh exact verification VERIFIED_PASS for that same candidate SHA/tree",
+    "fresh G02 overlay binds current authority, Gen014 matrix digest, six roots, and exact existing gen2 branch/base",
+    "D05 exact 34-path accepted dependency closure only; preserve D02 C05\u2192intermediate\u2192accepted ordering and stop on any out-of-scope path",
+    "A07 exact nine support blobs then exact A05\u2192A06 three and A06\u2192A07 two deltas; prove blob parity and focused collection; stop on any additional dependency",
+    "B05\u2192C05\u2192D02\u2192D05 exact deltas; preserve B05 coordinator/CLI and D02 modality CLI",
+    "E05 v1.0.1 accepted exact delta or verified already-present no-op",
+    "F02 six exact prerequisite blobs then F03 eight paths; exact target parity across union and zero src/vip_fvs F03 changes",
+    "unchanged source-authority verifier on final G02 candidate: exact C05 path AUTHORIZED_CURRENT and zero unrelated new source paths",
+    "no G03 until Portfolio records G02 VERIFIED and G03 READY"
+  ],
+  "run_id": "H3-G01-20261008-GEN-014",
+  "schema_version": "h3-g01-resolution-plan.v1",
+  "scope": "G01 control-plane only. G02 product work remains parked until Gen014 receives fresh same-candidate review and exact verification, then a fresh G02 overlay/preflight. No canonical-main mutation, gate promotion, provider/cloud/model download, protected media, or G03.",
+  "status": "DRAFT_FOR_FRESH_REVIEW_AND_EXACT_VERIFICATION; G02_PARKED; G03_LOCKED"
+}
