@@ -7,18 +7,22 @@
   },
   "checkpoint_checks": {
     "canonical_main_mutated": false,
-    "git_diff_check": "PASS: git diff --cached --check clean for Gen005 matrix/state artifacts",
-    "matrix_structural_validation": "PASS Gen005: exact current authority/root vector; root SHA/tree and path deltas recomputed; 15 unique pair rows/no changed-path intersections; source blob OID+SHA256 manifest checked",
+    "git_diff_check": "PASS: Gen006 controller artifacts and state; verified before checkpoint",
+    "matrix_structural_validation": "PASS Gen006: current authority/root vector and refreshed G02 base; exact matrix and launch-overlay hashes independently checked; same candidate/tree has fresh APPROVE and VERIFIED_PASS",
     "workspace_verifier": "FAILED_WITH_4_PREEXISTING_BASELINE_CATEGORIES on controller branch: local branch not main; reference-pack source/map integrity; prototype .env.local absent/ignored; four pre-existing unauthorized src paths (multi_source_index.py, multi_source_lifecycle.py, multi_source_recovery.py, semantic_index.py). No high-confidence tracked secret matches.",
-    "execution_branch_sync": "PASS local HEAD equals origin/controller/area/G at 0f3d011dcbbfee78254a7d11350eae41f438be49 before state checkpoint",
-    "high_confidence_secret_scan": "PASS_NO_LEAKS for Gen005 directory; gitleaks detect --no-git",
+    "execution_branch_sync": "Pending final fetch and non-force push of controller/area/G checkpoint",
+    "high_confidence_secret_scan": "PASS_NO_LEAKS for new Gen006 review, verification, and terminal receipt artifacts; gitleaks detect --no-git",
     "g01_review": "APPROVE_WITH_LIMITATIONS on exact a48b573450411201beea9524548b77f4f1cd2e67 / 6e4bbadc9aac48ebaf86d0398b695706d11c5334; G02 preflight only",
     "g01_exact_verification": "VERIFIED_PASS on exact a48b573450411201beea9524548b77f4f1cd2e67 / 6e4bbadc9aac48ebaf86d0398b695706d11c5334; no tests run",
     "g01_terminal_receipt": "H3-G01 Gen005 verified at exact a48b573450411201beea9524548b77f4f1cd2e67/tree 6e4bbadc9aac48ebaf86d0398b695706d11c5334; fresh review APPROVE_WITH_LIMITATIONS; exact verification VERIFIED_PASS.",
     "g02_base": "Fresh origin/main SHA 1bdf57b423ae84034184b8c4d2c441616c78301f; exact branch execution/h3-g02-integration-gen2-20261007 created cleanly.",
     "g02_preflight": "Five independent read-only GPT-6 Luna Medium lanes completed; exact path/blob manifest is in G02 convergence area. No product paths mutated yet.",
     "g02_workspace_verifier": "Not yet run on gen2 product candidate; prior controller baseline failed four pre-existing categories.",
-    "g02_secret_scan": "Not yet run on G02 candidate; no secret data introduced."
+    "g02_secret_scan": "Not yet run on G02 candidate; no secret data introduced.",
+    "g01_gen006_review": "APPROVE exact candidate 0d873402958e966eda105427493f5b08a4cc5e03/tree 17a72c888de2a14bcd66f08f951a14054858bb08",
+    "g01_gen006_exact_verification": "VERIFIED_PASS same exact candidate/tree; matrix/overlay hashes verified",
+    "g02_a07_focused_collection": "FAILED_EXIT_2_MISSING_MODULES; diagnostics only; no behavioral failure claim; temporary files removed",
+    "g02_product_mutation": "NOT_STARTED; product worktree clean at preflight head"
   },
   "child_model_policy": {
     "concrete_model": "gpt-6-luna",
@@ -34,26 +38,27 @@
     "atlas_sha256": "934ef9f370d5ad5b8470ef7e5e623f97a64e2ac75e6e7b06ea1a0009d4bff71e",
     "readiness_derivation_ref": ".orchestration/remaining-work/runs/portfolio-controller/g01-readiness-derivation-20261007-r2.json",
     "readiness_derivation_sha": "b5be0f6ad2b37a8b0068cb2dfeea1c73457dbe3a",
-    "g01_matrix_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-005/convergence-matrix.json",
-    "g01_matrix_sha256": "1b6cfa67731b6859d90f83469e13737474d60042ccd8756a2f25785a3db68fb1",
-    "g01_launch_overlay_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-005/launch-overlay.json",
+    "g01_matrix_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-006/convergence-matrix.json",
+    "g01_matrix_sha256": "ef9f048cca82daf5ebbcb1974f2120431ee401dc19c7c32609fdac40dd483fc6",
+    "g01_launch_overlay_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-006/launch-overlay.json",
     "g01_launch_overlay_sha256": "19c0cbd9aea40ecd60d4a0855e4bcef6bb11c0bbcebd2d4f6d26b61a57e5d66c",
-    "g01_resolution_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-005/resolution-plan.json",
-    "g01_resolution_sha256": "97a11c400bf03ce748cc955310bbcc171ccc4db4abe56c5ed611878fe89d5cfe",
-    "source_manifest_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-005/source-manifest.json",
-    "source_manifest_sha256": "1fe4d0378382c36733ecb7278bea9b5857584302a39e52f316b834ffdf89cc53",
-    "analysis_handoff_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-005/analysis-handoff.json",
-    "analysis_handoff_sha256": "b6d49d27b3a6256c18d3fa7878d467aa986e31feebe18e936af1eadf383136cc",
+    "g01_resolution_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-006/resolution-plan.json",
+    "g01_resolution_sha256": "def670fa014cc38c72a23bbf6a252d3ab785b40e0093c269d1a23977e9ccc9c5",
+    "source_manifest_ref": null,
+    "source_manifest_sha256": null,
+    "analysis_handoff_ref": null,
+    "analysis_handoff_sha256": null,
     "E05_v1_0_1": "ACCEPTED_SAME_CANDIDATE_REVIEW_APPROVE_VERIFICATION_VERIFIED_PASS",
     "open_G02_problems": [
       "H3-G02-A07-BASE-001",
+      "H3-G02-A07-BASE-002",
       "H3-G02-F03-BASE-001"
     ],
     "resolved_G02_problems": [
       "H3-G02-E05-SCOPE-001",
       "H3-G02-SOURCEAUTH-001"
     ],
-    "matrix_current_for_g02": false,
+    "matrix_current_for_g02": true,
     "g02_mutation_ready": false,
     "g03_unlocked": false
   },
@@ -84,60 +89,26 @@
     "verified_ref": "refs/heads/controller/area/G"
   },
   "g01_current_generation": {
-    "run_id": "H3-G01-20261007-GEN-005",
-    "status": "VERIFIED_G02_PREFLIGHT_ONLY",
-    "base_sha": "5e79b5f808915f189c0a75612643cdaa8c8fbabb",
+    "run_id": "H3-G01-20261007-GEN-006",
+    "status": "VERIFIED_G02_PREFLIGHT_ONLY_BLOCKED_A07_SCOPE_AUTHORITY",
+    "base_sha": "fe8836466f19e5087e4d8092e2500e56e74acb5b",
     "authority_sha": "e969d430284422a322778888c64d36ad40aa17ca",
-    "overlay_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-005/launch-overlay.json",
-    "overlay_sha256": "19c0cbd9aea40ecd60d4a0855e4bcef6bb11c0bbcebd2d4f6d26b61a57e5d66c",
-    "matrix_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-005/convergence-matrix.json",
-    "matrix_sha256": "1b6cfa67731b6859d90f83469e13737474d60042ccd8756a2f25785a3db68fb1",
-    "resolution_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-005/resolution-plan.json",
-    "resolution_sha256": "97a11c400bf03ce748cc955310bbcc171ccc4db4abe56c5ed611878fe89d5cfe",
-    "source_manifest_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-005/source-manifest.json",
-    "source_manifest_sha256": "1fe4d0378382c36733ecb7278bea9b5857584302a39e52f316b834ffdf89cc53",
-    "analysis_handoff_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-005/analysis-handoff.json",
-    "analysis_handoff_sha256": "b6d49d27b3a6256c18d3fa7878d467aa986e31feebe18e936af1eadf383136cc",
-    "root_candidate_vector": {
-      "H3-A07": {
-        "sha": "a7f57f08d8b3755a81751627a9566088633129f3",
-        "tree": "b2f32c8908ed57be92494b9603168817269bca61"
-      },
-      "H3-B05": {
-        "sha": "7daf80e7acac7ef33ff5958dde753415992e578f",
-        "tree": "bbd4bd4373c1d0ed72da39f8a9cc0c4cf986c941"
-      },
-      "H3-C05": {
-        "sha": "8058309f465d87cb2b468e830cdb711a20ad59b4",
-        "tree": "3c44fb9e5d87229bc365543cd0329b5ab070ae3a"
-      },
-      "H3-D05": {
-        "sha": "766a04213d95b1aba22dd09146471bbf30801635",
-        "tree": "1e46eb8996a8b38d1ee99e0137efe5bc2903bbab"
-      },
-      "H3-E05": {
-        "sha": "e52b91d38a9f9c6651a4203eccbe59b03d908905",
-        "tree": "890816e1cd1913fed7f745bf798957c7873d816f"
-      },
-      "H3-F03": {
-        "sha": "c9973e1e59217c0b51d52d58422d8908219e2a77",
-        "tree": "99676eb6187809ce28ae7829b19246e52288caec"
-      }
-    },
-    "artifact_commit_sha": "a48b573450411201beea9524548b77f4f1cd2e67",
-    "artifact_tree": "6e4bbadc9aac48ebaf86d0398b695706d11c5334",
-    "fresh_review": "APPROVE_WITH_LIMITATIONS",
+    "g02_base_sha": "1bdf57b423ae84034184b8c4d2c441616c78301f",
+    "matrix_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-006/convergence-matrix.json",
+    "matrix_sha256": "ef9f048cca82daf5ebbcb1974f2120431ee401dc19c7c32609fdac40dd483fc6",
+    "overlay_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-006/launch-overlay.json",
+    "overlay_sha256": "95a4ab1e7357d29f2fc546e88a6c7e4b94a620052dbbc7e1072e1197ba0d7c9e",
+    "resolution_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-006/resolution-plan.json",
+    "candidate_sha": "0d873402958e966eda105427493f5b08a4cc5e03",
+    "candidate_tree": "17a72c888de2a14bcd66f08f951a14054858bb08",
+    "fresh_review": "APPROVE",
+    "fresh_review_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-006/fresh-review.json",
     "exact_verification": "VERIFIED_PASS",
+    "exact_verification_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-006/exact-verification.json",
+    "terminal_receipt_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-006/terminal-receipt.json",
     "model": "gpt-6-luna",
     "reasoning": "medium",
-    "prior_revision": {
-      "candidate_sha": "0561d127f6c786ad04b7ec457e95a8bc7420743d",
-      "candidate_tree": "ce05256aca776a8c120cd2f58bdbf6ade3ae94fe",
-      "review": "REVISE",
-      "finding": "Machine-readable executable order omitted D02 intermediate and F02 closure before F03; amended in candidate a48b5734."
-    },
-    "fresh_review_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-005/fresh-review.json",
-    "exact_verification_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-005/exact-verification.json"
+    "resolution_sha256": "def670fa014cc38c72a23bbf6a252d3ab785b40e0093c269d1a23977e9ccc9c5"
   },
   "g01_frozen_core": ".orchestration/remaining-work/prompts/H3-G01/core.md",
   "g01_frozen_core_version": "h3-g01-core-v1.0.0",
@@ -236,40 +207,42 @@
     "overlay_version": "g01-launch-overlay-20261007-v1.0.0",
     "status": "COMPLETED_BUILD_GREEN"
   },
-  "g01_matrix_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-005/convergence-matrix.json",
-  "g01_matrix_sha256": "1b6cfa67731b6859d90f83469e13737474d60042ccd8756a2f25785a3db68fb1",
-  "g01_resolution_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-005/resolution-plan.json",
-  "g01_resolution_sha256": "97a11c400bf03ce748cc955310bbcc171ccc4db4abe56c5ed611878fe89d5cfe",
-  "g01_terminal_status": "GEN005_VERIFIED; APPROVE_WITH_LIMITATIONS; G02_PREFLIGHT_ONLY",
+  "g01_matrix_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-006/convergence-matrix.json",
+  "g01_matrix_sha256": "ef9f048cca82daf5ebbcb1974f2120431ee401dc19c7c32609fdac40dd483fc6",
+  "g01_resolution_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-006/resolution-plan.json",
+  "g01_resolution_sha256": "def670fa014cc38c72a23bbf6a252d3ab785b40e0093c269d1a23977e9ccc9c5",
+  "g01_terminal_status": "GEN006_VERIFIED; APPROVE; G02_PREFLIGHT_ONLY; BLOCKED_A07_SCOPE_AUTHORITY",
   "g02_launch": {
-    "status": "GEN2_BRANCH_CREATED_FROM_FRESH_ORIGIN_MAIN; PREFLIGHT_COMPLETE; SELECTIVE_PATH_BUILD_IN_PROGRESS",
+    "status": "GEN2_FRESH_MAIN_PREFLIGHT_ONLY; PRODUCT_MUTATION_STOPPED_ON_A07_AUTHORITY_BOUNDARY",
     "authority_sha": "e969d430284422a322778888c64d36ad40aa17ca",
-    "matrix_sha256": "1b6cfa67731b6859d90f83469e13737474d60042ccd8756a2f25785a3db68fb1",
+    "matrix_sha256": "ef9f048cca82daf5ebbcb1974f2120431ee401dc19c7c32609fdac40dd483fc6",
     "target_branch": "execution/h3-g02-integration-gen2-20261007",
     "new_generation_created": true,
     "product_mutation_started": false,
     "open_problems": [
       "H3-G02-A07-BASE-001",
+      "H3-G02-A07-BASE-002",
       "H3-G02-F03-BASE-001"
     ],
     "resolved_problems": [
       "H3-G02-E05-SCOPE-001",
       "H3-G02-SOURCEAUTH-001"
     ],
-    "sourceauth_candidate_check": "PENDING_G02_GEN2_CANDIDATE",
+    "sourceauth_candidate_check": "NOT_RUN_FINAL_CANDIDATE_DOES_NOT_EXIST",
     "g03_unlocked": false,
     "canonical_main_mutated": false,
     "base_sha": "1bdf57b423ae84034184b8c4d2c441616c78301f",
     "preflight_disposition_ref": ".orchestration/remaining-work/convergence/H3-G02-20261007/gen2-preflight-disposition.json",
     "selective_delta_manifest_ref": ".orchestration/remaining-work/convergence/H3-G02-20261007/gen2-selective-delta-manifest.json",
-    "selective_delta_manifest_sha256": "dfeb2d5ed2e63e229349f286e9d1502d156428deebbb7766b7386e0485d01152"
+    "selective_delta_manifest_sha256": "dfeb2d5ed2e63e229349f286e9d1502d156428deebbb7766b7386e0485d01152",
+    "g01_generation": "H3-G01-20261007-GEN-006"
   },
   "g03_unlocked": false,
-  "gate_reason": "Current Portfolio authority e969d430 verifies all six roots and E05 v1.0.1. Gen005 candidate a48b5734 received fresh independent APPROVE_WITH_LIMITATIONS review and exact VERIFIED_PASS. G02 is authorized for preflight only; A07 and F03 selective closures remain open and must be resolved and revalidated before product mutation.",
-  "gate_result": "G01_GEN005_VERIFIED_G02_PREFLIGHT_ONLY; G02_CLOSURES_OPEN",
+  "gate_reason": "G01 Gen006 is freshly reviewed and exactly verified for G02 preflight. G02 product integration is stopped because A07’s exact 3+2 authorized predecessor closure is insufficient to collect tests on fresh main: seven required transitive paths lie outside that closure and lack exact current path/blob authority. G03 remains locked.",
+  "gate_result": "G01_GEN006_VERIFIED_G02_PREFLIGHT_ONLY; G02_BLOCKED_A07_MINIMAL_DEPENDENCY_AUTHORITY; G03_LOCKED",
   "goal_id": "AREA_G_AUTONOMOUS_FINAL_CONVERGENCE_G01_G03",
-  "last_observed_at_utc": "2026-10-07T18:37:00Z",
-  "next_action": "Materialize only owner-authorized exact A07/C05/D02/F02/F03 path blobs on execution/h3-g02-integration-gen2-20261007, record current-main parity gates, run sourceauth in isolated repo with current fixed admin ref, then execute independent regression families.",
+  "last_observed_at_utc": "2026-10-07T19:00:00Z",
+  "next_action": "Await exact current authorization enumerating the minimal A07 dependency paths and blob identities, or a compatible accepted A07 successor. Then refresh G01 authority/root evidence and review/verify before any G02 product mutation.",
   "observed_roots": {
     "H3-A07": {
       "candidate_sha": "a7f57f08d8b3755a81751627a9566088633129f3",
@@ -397,7 +370,7 @@
       "resolved_problem_ref": ".orchestration/remaining-work/runs/H3-A07/problems/H3-A07-PREDECESSOR-COMPAT-001.json",
       "state": "VERIFIED",
       "parent_sha": "e81afeff19362c2e39a6b39d991f5843988910bd",
-      "predecessor_closure": "A05\u2192A06 three-file delta, then A06\u2192A07 two-file delta; target branch parity pending"
+      "predecessor_closure": "A05→A06 three-file delta, then A06→A07 two-file delta; target branch parity pending"
     }
   },
   "observed_upstream_d_chain": {
@@ -432,16 +405,16 @@
     "H3-F03"
   ],
   "schema_version": 1,
-  "status": "G02_GEN2_PREFLIGHT_COMPLETE_SELECTIVE_PATH_BUILD_IN_PROGRESS",
+  "status": "G02_BLOCKED_A07_MINIMAL_DEPENDENCY_AUTHORITY; G03_LOCKED",
   "watch_automation_id": "area-g-dependency-watcher",
   "watch_health": {
     "action": "Existing watcher remains live; no restart required.",
     "failure": null,
-    "fresh_manual_fetch": "PASS authority=e969d430284422a322778888c64d36ad40aa17ca; area-E=0d24ffba0d939c9ab7ee0187b9e29e5fdb49dcd7; area-C=40d4e7c7530bdd8e5c9604a9512d213334b36d4c; origin/main=1bdf57b423ae84034184b8c4d2c441616c78301f",
+    "fresh_manual_fetch": "PASS authority=e969d430284422a322778888c64d36ad40aa17ca; Area-E=0d24ffba0d939c9ab7ee0187b9e29e5fdb49dcd7; Area-C=40d4e7c7530bdd8e5c9604a9512d213334b36d4c; origin/main=1bdf57b423ae84034184b8c4d2c441616c78301f",
     "last_successful_watcher_poll_utc": "2026-10-07T08:33:06Z",
     "status": "CURRENT_AUTHORITY_FETCHED",
     "transient_fetch_failures_utc": "2026-10-07T07:27:23Z through 2026-10-07T07:57:40Z",
-    "last_manual_fetch_utc": "2026-10-07T18:37:00Z",
+    "last_manual_fetch_utc": "2026-10-07T19:00:00Z",
     "latest_recovery_utc": "2026-10-07T16:52:20Z"
   },
   "watch_interval": "every_5_minutes",
@@ -462,41 +435,43 @@
     "copy_status": "BYTE_IDENTICAL_CONFIRMED_BY_PORTFOLIO_MANIFEST"
   },
   "g02_gen2_preflight": {
-    "observed_at_utc": "2026-10-07T18:37:00Z",
-    "status": "GEN2_BRANCH_CREATED_FROM_FRESH_MAIN; READ_ONLY_PREFLIGHT_COMPLETE; PRODUCT_PATH_MATERIALIZATION_PENDING",
+    "observed_at_utc": "2026-10-07T19:00:00Z",
+    "status": "GEN2_FRESH_MAIN_PREFLIGHT_ONLY; PRODUCT_MUTATION_STOPPED_ON_A07_AUTHORITY_BOUNDARY",
     "new_generation_created": true,
-    "g02_product_mutation_started": false,
+    "worktree": "/private/tmp/area-g02-integration-gen2-20261007",
+    "branch": "execution/h3-g02-integration-gen2-20261007",
+    "base_sha": "1bdf57b423ae84034184b8c4d2c441616c78301f",
+    "head_sha": "11db713be1763a3ddfd59d02f2087f016c77de7f",
+    "working_tree_product_paths": [],
     "canonical_main_mutated": false,
-    "current_authority_sha": "e969d430284422a322778888c64d36ad40aa17ca",
-    "area_e_controller_sha": "5e79b5f808915f189c0a75612643cdaa8c8fbabb",
-    "area_e_controller_sha_observed": "0d24ffba0d939c9ab7ee0187b9e29e5fdb49dcd7",
-    "area_c_controller_sha_observed": "40d4e7c7530bdd8e5c9604a9512d213334b36d4c",
-    "g02_frozen_core": {
-      "version": "h3-g02-core-v1.0.1",
-      "sha256": "fbd90ff50a02e3f5cc4d82385502823293164676514c07837cc8d4e58bf62783"
+    "g02_product_mutation_started": false,
+    "diagnostic_attempt": {
+      "exact_a07_delta_files_temporarily_materialized_untracked": true,
+      "focused_test_command": "PYTHONPATH=src /private/tmp/c03-task4-task5-gate0-venv/bin/pytest -q tests/gate0/unit/test_evidence_boundary.py tests/gate0/unit/test_evidence_seal.py tests/gate0/unit/test_evidence_projection.py",
+      "result": "EXIT_2_COLLECTION_ERRORS_MISSING_MODULES",
+      "exact_paths_removed_after_diagnostic": true,
+      "candidate_commit_created": false
     },
-    "g01_matrix_refresh": {
-      "run_id": "H3-G01-20261007-GEN-005",
-      "matrix_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-005/convergence-matrix.json",
-      "matrix_sha256": "1b6cfa67731b6859d90f83469e13737474d60042ccd8756a2f25785a3db68fb1",
-      "fresh_review_and_exact_verification_completed": true,
-      "status": "VERIFIED_G02_PREFLIGHT_ONLY",
-      "review": "APPROVE_WITH_LIMITATIONS",
-      "exact_verification": "VERIFIED_PASS",
-      "review_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-005/fresh-review.json",
-      "verification_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-005/exact-verification.json"
-    },
-    "problem_ids_still_open": [
+    "matrix_generation": "H3-G01-20261007-GEN-006",
+    "matrix_sha256": "ef9f048cca82daf5ebbcb1974f2120431ee401dc19c7c32609fdac40dd483fc6",
+    "authority_sha": "e969d430284422a322778888c64d36ad40aa17ca",
+    "open_problems": [
       "H3-G02-A07-BASE-001",
+      "H3-G02-A07-BASE-002",
       "H3-G02-F03-BASE-001"
     ],
     "authority_gates": {
-      "E05": "RESOLVED_EXACT_BLOB_ALREADY_PRESENT_ON_MAIN; RECHECK_PATH_PARITY",
-      "SOURCEAUTH": "ADMIN_AUTHORIZATION_CURRENT; EXACT_CANDIDATE_CHECK_PENDING",
-      "A07": "EXACT_PATH_MANIFEST_PREPARED; TARGET_PARITY_PENDING",
-      "F03": "EXACT_PATH_MANIFEST_PREPARED; TARGET_PARITY_PENDING"
+      "A07": "BLOCKED_SEVEN_TRANSITIVE_PATHS_OUTSIDE_EXACT_AUTHORIZED_3_PLUS_2_CLOSURE",
+      "E05": "RESOLVED_SAME_CANDIDATE_V1_0_1; exact path already present on main",
+      "SOURCEAUTH": "RESOLVED_EXACT_ONE_PATH; final G02 candidate rerun required",
+      "F03": "OWNER_AUTHORIZED_SELECTIVE_CLOSURE; target parity pending"
     },
-    "next_action": "Complete independent review and exact verification of Gen005. Then prepare G02 gen2 only on a fresh exact canonical-main base; close A07/F03 by the authorized exact predecessor paths and verify sourceauth on the G02 candidate.",
-    "base_sha": "1bdf57b423ae84034184b8c4d2c441616c78301f"
-  }
+    "next_action": "Stop G02 product integration pending owner/authority record enumerating minimal A07 dependencies or a compatible accepted successor; do not continue on this branch until this boundary is resolved.",
+    "product_commit_count": 0,
+    "execution_commits": [
+      "b75e69e10c8353ee9618e4f82f97f901be9ddbac",
+      "11db713be1763a3ddfd59d02f2087f016c77de7f"
+    ]
+  },
+  "g01_terminal_receipt": "H3-G01 Gen006 verified at exact 0d873402958e966eda105427493f5b08a4cc5e03/tree 17a72c888de2a14bcd66f08f951a14054858bb08; fresh review APPROVE; exact verification VERIFIED_PASS; G02 preflight only and blocked on A07 dependency authority."
 }
