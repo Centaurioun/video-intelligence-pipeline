@@ -1,6 +1,6 @@
 {
   "area": "A",
-  "authority_snapshot_reported_by_owner": "67c15a90a656c8b2470737c0096f248be82e2936",
+  "authority_snapshot_reported_by_owner": "0227f89ee37923d9ef057e8b4a01a46ffacdf2f7",
   "canonical_main_observation": {
     "disposition": "origin/main remains 1bdf57b423ae84034184b8c4d2c441616c78301f; preserve dirty canonical-main worktrees without fast-forward.",
     "local_main_ref_sha": "3db8266985a900b0a8af562631b6c25f58ea8d0c",
@@ -10,8 +10,14 @@
   "controller_ref": "refs/heads/controller/area/A",
   "current_frontier": {
     "H3-A06": {
+      "accepted_candidate_sha": "e81afeff19362c2e39a6b39d991f5843988910bd",
+      "accepted_candidate_tree": "8653cc1487ff4cccf296018f1bba03388e56f879",
+      "authority_sha": "0227f89ee37923d9ef057e8b4a01a46ffacdf2f7",
       "base_sha": "bf7e68e856cc64ddc5ca86be8172331320f77e74",
       "base_tree": "5653314ba59daa818394f78cc17248478fdf9e5b",
+      "candidate_sha": "e81afeff19362c2e39a6b39d991f5843988910bd",
+      "candidate_tree": "8653cc1487ff4cccf296018f1bba03388e56f879",
+      "candidate_unchanged": true,
       "consumed_contract_fingerprints": {
         "canonical_contracts": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b",
         "gate0_projection_successor_plan": "5770a349b2b052e201d9c49b78092cb41bb38d39",
@@ -19,28 +25,38 @@
         "gate0_rev18_plan_v7": "aad90adfedd616eee25b8302ce4f937130462bd6",
         "gate0_task4_successor_amendment": "bb2a6ccb28ce6a09f3e6aa2481f20faa54d63d96"
       },
+      "durable_handoff": ".orchestration/area-control/A/handoffs/H3-A06-portfolio-handoff-20261007.json",
+      "execution_branch_head": "1e92efff1d6388de67f7e34c72e7cab66b003bf6",
+      "focused_tests": "current-bound exact candidate: 294 passed in 133.95s",
       "frozen_core_sha256": "4d716726a0861332d0bc21b24b36692a0a48d8d1e8adf22df28abfb3ae9277e9",
       "launch_overlay": ".orchestration/area-control/A/launch-overlays/H3-A06-owner-authorized-refresh-20261007.json",
-      "owner_authorization": "AUTHORIZE_AREA_A_A06_A07_PREDECESSOR_RECONCILIATION",
-      "state": "BUILD_GREEN_CURRENT_AUTHORITY_PREFLIGHT_PASS_WAITING_PORTFOLIO_ACCEPTANCE",
-      "candidate_sha": "e81afeff19362c2e39a6b39d991f5843988910bd",
-      "candidate_tree": "8653cc1487ff4cccf296018f1bba03388e56f879",
-      "execution_branch_head": "1e92efff1d6388de67f7e34c72e7cab66b003bf6",
-      "review": "PASS; exact candidate unchanged, current overlay binding confirmed by independent Luna Medium reviewer.",
-      "focused_tests": "current-bound exact candidate: 294 passed in 133.95s",
-      "preflight": "PASS packet and workspace; exact owner_authorized_a06_lineage matches accepted A05 base/tree and five contract fingerprints; canonical main integration false.",
-      "problem_ids": [
-        "H3-A06-PREDECESSOR-COMPAT-001"
-      ],
-      "durable_handoff": ".orchestration/area-control/A/handoffs/H3-A06-portfolio-handoff-20261007.json",
-      "portfolio_problem_id": "H3-A06-LAUNCH-PREFLIGHT-001",
-      "portfolio_problem_status": "RESOLVED_FOR_LAUNCH_BY_EXACT_LINEAGE_EXCEPTION",
       "no_further_product_work": "Portfolio requested preserve current evidence and await owner/preflight resolution.",
-      "candidate_unchanged": true
+      "owner_authorization": "AUTHORIZE_AREA_A_A06_A07_PREDECESSOR_RECONCILIATION",
+      "portfolio_problem_id": "H3-A06-LAUNCH-PREFLIGHT-001",
+      "portfolio_problem_status": "CLOSED_BY_PORTFOLIO_ACCEPTANCE",
+      "preflight": "PASS packet and workspace; exact owner_authorized_a06_lineage matches accepted A05 base/tree and five contract fingerprints; canonical main integration false.",
+      "problem_ids": [],
+      "review": "PASS; exact candidate unchanged, current overlay binding confirmed by independent Luna Medium reviewer.",
+      "state": "PORTFOLIO_ACCEPTED_CURRENT"
     },
     "H3-A07": {
+      "authority_sha": "0227f89ee37923d9ef057e8b4a01a46ffacdf2f7",
+      "base_sha": "e81afeff19362c2e39a6b39d991f5843988910bd",
+      "base_tree": "8653cc1487ff4cccf296018f1bba03388e56f879",
+      "candidate_sha": "a7f57f08d8b3755a81751627a9566088633129f3",
+      "candidate_tree": "b2f32c8908ed57be92494b9603168817269bca61",
+      "compatibility_receipt": ".orchestration/remaining-work/runs/H3-A07/compatibility-requalification-current-a06.json",
+      "durable_handoff": ".orchestration/area-control/A/handoffs/H3-A07-portfolio-handoff-20261007.json",
+      "execution_branch_head": "cc9f508c83409c66b9bf17070c9fdb7458dde244",
+      "execution_branch_ref": "refs/heads/execution/h3-a07-a06-owner-refresh-20261007",
+      "focused_tests": "298 boundary/projection/seal; 2 interface-manifest; broad Gate-0 unit 1535 passed",
       "historical_candidate": "92dc9ebb08c584a9e1c02b6a8185cc9f91b88204",
-      "state": "WAITING_FOR_PORTFOLIO_A06_ACCEPTANCE_AND_FRESH_REQUALIFICATION"
+      "historical_candidate_requalification": "INCOMPATIBLE; stale predecessor product blobs and non-descendant lineage",
+      "problems": [],
+      "remote_fetch_back_verified": true,
+      "review": "PASS; independent Code Reviewer lane a07_review_final; exact candidate unchanged",
+      "state": "AREA_A_CURRENT_SCOPE_COMPLETE",
+      "verification": ".orchestration/remaining-work/runs/H3-A07/verification.json"
     }
   },
   "downstream_assessments": [
@@ -54,12 +70,11 @@
     }
   ],
   "execution_branch": {
-    "base_sha": "bf7e68e856cc64ddc5ca86be8172331320f77e74",
-    "head_sha": "1e92efff1d6388de67f7e34c72e7cab66b003bf6",
-    "ref": "refs/heads/execution/h3-a06-owner-refresh-20261007",
-    "working_tree": "clean",
-    "worktree": "/private/tmp/h3-a06-owner-refresh-20261007",
-    "remote_fetch_back_verified": true
+    "base_sha": "e81afeff19362c2e39a6b39d991f5843988910bd",
+    "head_sha": "cc9f508c83409c66b9bf17070c9fdb7458dde244",
+    "ref": "refs/heads/execution/h3-a07-a06-owner-refresh-20261007",
+    "remote_fetch_back_verified": true,
+    "working_tree": "clean_at_final_remote_head"
   },
   "frontier": {
     "H3-A03": {
@@ -79,28 +94,27 @@
       "state": "VERIFIED_CURRENT"
     },
     "H3-A06": {
-      "authority_sha": "24f633604a14d80f4cd5e67e3d96b4bd101d9bc8",
-      "candidate_sha": "a459657051bbd5fb5290be25ee82c44a5ab142f8",
-      "candidate_tree": "32ae7aaf5c64415ca628ce664a09e4a9f3bc8525",
-      "execution_branch_head": "f4d81e5fe57a53e072ccbc2d4e3c2de6fc52b21a",
+      "authority_sha": "0227f89ee37923d9ef057e8b4a01a46ffacdf2f7",
+      "candidate_sha": "e81afeff19362c2e39a6b39d991f5843988910bd",
+      "candidate_tree": "8653cc1487ff4cccf296018f1bba03388e56f879",
+      "execution_branch_head": "1e92efff1d6388de67f7e34c72e7cab66b003bf6",
       "focused_tests": "294 passed in 132.91s",
       "historical_candidate_rejected": "1d53b3ece46c93bb02dac64298087b55febd30cb",
       "problems": [],
-      "review": "ACCEPT; lanes/feature-review-generation-3.json",
-      "state": "BUILD_GREEN_HANDOFF_PUBLISHED_WAITING_PORTFOLIO_ACCEPTANCE"
+      "review": "ACCEPT; exact current candidate",
+      "state": "PORTFOLIO_ACCEPTED_CURRENT"
     },
     "H3-A07": {
-      "authority_sha": "589b4655a99b12820d400522ce755e00af2cca58",
-      "base_sha": "a459657051bbd5fb5290be25ee82c44a5ab142f8",
-      "candidate_sha": "b18fdb0b58c462d88f02ba3970309eb933f6cd14",
-      "candidate_tree": "d61170a249b2d65662098740d720c2d34bbd1b1b",
-      "durable_handoff": ".orchestration/remaining-work/runs/H3-A07/portfolio-handoff.json",
-      "execution_branch_head": "413697819207c2203b877fda1d32f251c203a620",
-      "focused_tests": "298 passed; interface manifest 2 passed; broad Gate-0 unit 1535 passed",
+      "authority_sha": "0227f89ee37923d9ef057e8b4a01a46ffacdf2f7",
+      "base_sha": "e81afeff19362c2e39a6b39d991f5843988910bd",
+      "candidate_sha": "a7f57f08d8b3755a81751627a9566088633129f3",
+      "candidate_tree": "b2f32c8908ed57be92494b9603168817269bca61",
+      "execution_branch_head": "cc9f508c83409c66b9bf17070c9fdb7458dde244",
+      "focused_tests": "298 focused; interface 2 passed; broad Gate-0 unit 1535 passed",
       "historical_candidate_incompatible": "92dc9ebb08c584a9e1c02b6a8185cc9f91b88204",
       "problems": [],
-      "review": "ACCEPT; .orchestration/remaining-work/runs/H3-A07/feature-review.json",
-      "state": "BUILD_GREEN_HANDOFF_PUBLISHED_WAITING_PORTFOLIO_ACCEPTANCE"
+      "review": "PASS; independent Code Reviewer lane a07_review_final",
+      "state": "AREA_A_CURRENT_SCOPE_COMPLETE"
     }
   },
   "global_atlas_mutation": "NONE_PORTFOLIO_CONTROLLER_OWNS_GLOBAL_AUTHORITY",
@@ -110,20 +124,25 @@
     "local_main_sha": "3db8266985a900b0a8af562631b6c25f58ea8d0c",
     "origin_main_sha": "1bdf57b423ae84034184b8c4d2c441616c78301f"
   },
-  "next_action": "Await Portfolio acceptance of exact A06 candidate and fresh A07 executable overlay; then requalify historical A07 against this A06 candidate.",
+  "next_action": "Area-A current-scope execution is complete; Portfolio Controller may consume the durable H3-A07 handoff. No global Atlas mutation was made.",
   "portfolio_authority_ref": "origin/controller/remaining-work/authoritative",
-  "portfolio_authority_sha_observed": "45c4f21bd15404024158f123466d40bb336dbf90",
+  "portfolio_authority_sha_observed": "0227f89ee37923d9ef057e8b4a01a46ffacdf2f7",
   "schema_version": "area-controller-state.v1",
-  "status": "A06_PREFLIGHT_PASS_WAITING_PORTFOLIO_ACCEPTANCE",
+  "status": "AREA_A_CURRENT_SCOPE_COMPLETE",
   "terminal_evidence": {
-    "candidate_sha": "b18fdb0b58c462d88f02ba3970309eb933f6cd14",
-    "candidate_tree": "d61170a249b2d65662098740d720c2d34bbd1b1b",
-    "feature_review": "ACCEPT",
+    "accepted_predecessor": "e81afeff19362c2e39a6b39d991f5843988910bd",
+    "candidate_parent": "e81afeff19362c2e39a6b39d991f5843988910bd",
+    "candidate_sha": "a7f57f08d8b3755a81751627a9566088633129f3",
+    "candidate_tree": "b2f32c8908ed57be92494b9603168817269bca61",
+    "compatibility_receipt": ".orchestration/remaining-work/runs/H3-A07/compatibility-requalification-current-a06.json",
+    "feature_review": "PASS; no findings",
     "focused_and_broad_gate0_unit": "298 focused; 2 interface; 1535 broad passed",
-    "portfolio_handoff": ".orchestration/remaining-work/runs/H3-A07/portfolio-handoff.json",
-    "remote_execution_branch_head": "413697819207c2203b877fda1d32f251c203a620",
+    "global_atlas_mutation": false,
+    "portfolio_handoff": ".orchestration/area-control/A/handoffs/H3-A07-portfolio-handoff-20261007.json",
+    "remote_execution_branch_head": "cc9f508c83409c66b9bf17070c9fdb7458dde244",
     "remote_fetch_back_verified": true,
     "task": "H3-A07",
-    "unresolved_area_problems": []
+    "unresolved_area_problems": [],
+    "verification_receipt": ".orchestration/remaining-work/runs/H3-A07/verification.json"
   }
 }
