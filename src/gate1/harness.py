@@ -142,6 +142,9 @@ def _valid_declarations(case: dict[str, Any], case_id: str) -> tuple[
     }
     validate_comparison(contract, descriptors, policies, manifest)
 
+    # The declaration is valid and the generated run proceeds to execution.
+    # This is a protocol-validity status, independent of PASS/FAIL outcome.
+    manifest["status"] = "VALID"
     manifest["contract_digest"] = contract_digest(contract)
     manifest["descriptor_digest"] = descriptor_digest(descriptors)
     manifest["policy_digest"] = policy_digest(policies)
