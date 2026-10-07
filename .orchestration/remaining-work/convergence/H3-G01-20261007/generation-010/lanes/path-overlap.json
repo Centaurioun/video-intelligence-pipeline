@@ -1,0 +1,17 @@
+{
+  "authority_sha": "c97ea074965cf26fa25748e7115568a679d10431",
+  "base_sha": "31dae81f0aafc22309a61b88e8aa7c8ef8ef157f",
+  "evidence": "Computed exact git diff-tree path sets and git rev-parse blob ids using /private/tmp/area-controller-g-20261007 and explicit immutable commits.",
+  "findings": {
+    "A05_to_A06_path_count": 3,
+    "A06_to_A07_path_count": 2,
+    "authorized_support_path_overlap_with_six_roots": 0,
+    "predecessor_plus_support_unique_paths": 11,
+    "predecessor_unique_paths": 4,
+    "seven_authorized_blobs_match_A05_A06_A07": true,
+    "six_root_changed_path_union_count": 19,
+    "six_root_pairwise_changed_path_intersections": 0
+  },
+  "lane_id": "G01-GEN010-PATH-OVERLAP",
+  "status": "PASS"
+}

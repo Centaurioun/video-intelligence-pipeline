@@ -1,0 +1,13 @@
+{
+  "authority_sha": "c97ea074965cf26fa25748e7115568a679d10431",
+  "base_sha": "31dae81f0aafc22309a61b88e8aa7c8ef8ef157f",
+  "f03_proof": "Isolated exact 14-path F02/F03 parity PASS; no runtime tests, no G02 candidate, final target parity pending.",
+  "lane_id": "G01-GEN010-PREDECESSOR-CLOSURE",
+  "seven_authorized_blob_parity": "PASS across exact A05/A06/A07 candidates; all absent from G02 base 2188c5afb57b2caef86f8ac2caae1bda7fd99c06",
+  "status": "SEVEN_BLOB_PARITY_PASS_WITH_UNRESOLVED_SEAL_IMPORT",
+  "unresolved_import": {
+    "blob_oid": "be0f70fd6b4e4314451558c9774dbc0cc8d7fb07",
+    "path": "src/gate0/feasibility/macos_stage_b_evidence_seal.py",
+    "status": "absent from seven-path authorization and G02 base; prior A07 collection trial records it missing; stop if required after exact authorized trial"
+  }
+}

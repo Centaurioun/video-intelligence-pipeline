@@ -1,0 +1,15 @@
+{
+  "authority_sha": "c97ea074965cf26fa25748e7115568a679d10431",
+  "base_sha": "31dae81f0aafc22309a61b88e8aa7c8ef8ef157f",
+  "g02_open_problems": [
+    "H3-G02-A07-BASE-001",
+    "H3-G02-A07-BASE-002",
+    "H3-G02-F03-BASE-001"
+  ],
+  "g03": "PLANNED_LOCKED until G02 VERIFIED and Portfolio marks G03 READY",
+  "lane_id": "G01-GEN010-PROBLEM-VERIFY-AUDIT",
+  "owner_authorization_sha256": "222694d3469e508c3309be19029bead3168e7be02cdb07c2c8eae06de55ab80d",
+  "owner_authorized_support_blob_count": 7,
+  "six_roots": "All six exact SHA/tree pairs resolve; all are VERIFIED with no root Problems.",
+  "status": "PASS_ROOTS_G02_OPEN"
+}

@@ -115,7 +115,7 @@
   },
   "g01_current_generation": {
     "run_id": "H3-G01-20261007-GEN-010",
-    "status": "IN_PROGRESS_READ_ONLY_AUTHORITY_REFRESH",
+    "status": "INDEPENDENT_REVIEW_AND_EXACT_VERIFICATION_PENDING",
     "base_sha": "b611a3826b1069d4dcf8fe15ac4173d0547be343",
     "authority_sha": "c97ea074965cf26fa25748e7115568a679d10431",
     "launch_overlay_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-010/launch-overlay.json",
@@ -125,7 +125,14 @@
     "exact_verification": "PENDING",
     "g02_product_mutation_authorized": false,
     "g03_unlocked": false,
-    "resume_gate": "Fresh Gen010 candidate, review, exact verification on authority c97 before G02 actions."
+    "resume_gate": "No G02 work before same-candidate Gen010 review and exact verification. Then only exact authorized closure actions; stop if the unauthorized seal.py import remains required.",
+    "candidate_sha": null,
+    "candidate_tree": null,
+    "matrix_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-010/convergence-matrix.json",
+    "matrix_sha256": "126e54c16fc993bc4c02e97c0e45fe875665e5dda60ac59a19f8f8a7ddb44f7d",
+    "refresh_evidence_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-010/refresh-evidence.json",
+    "resolution_plan_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-010/resolution-plan.json",
+    "resolution_plan_sha256": "92c597f3f261b3d2580707bbd74cc22c8443e8a037b0ec350bc6b5d7ade45fad"
   },
   "g01_frozen_core": ".orchestration/remaining-work/prompts/H3-G01/core.md",
   "g01_frozen_core_version": "h3-g01-core-v1.0.0",
@@ -256,10 +263,10 @@
   },
   "g03_unlocked": false,
   "gate_reason": "Current authority 8c1ce31... records the owner-authorized exact A06 predecessor closure trial. Gen007 binds all current root identities and exact scope. G02 may test only the authorized A06/A07 closure; seven additional transitive imports remain outside the path set and trigger a stop if still required.",
-  "gate_result": "G01_GEN007_VERIFIED; G02_CLOSURE_TRIAL_ONLY; G03_LOCKED",
+  "gate_result": "G01_GEN010_REFRESH_PENDING_REVIEW_VERIFY; G02_PARKED; G03_LOCKED",
   "goal_id": "AREA_G_AUTONOMOUS_FINAL_CONVERGENCE_G01_G03",
   "last_observed_at_utc": "2026-10-07T20:08:56.602587Z",
-  "next_action": "Complete Gen010 independent read-only lanes, refresh the G01 convergence matrix for the seven-path A07 support authorization, obtain same-candidate fresh review and exact verification, then refresh G02 before any closure action.",
+  "next_action": "Commit Gen010 matrix/plan/refresh and lane evidence; obtain exact same-candidate independent review and verification; then refresh G02 overlay and perform only owner-authorized closure actions.",
   "observed_roots": {
     "H3-A07": {
       "candidate_sha": "a7f57f08d8b3755a81751627a9566088633129f3",

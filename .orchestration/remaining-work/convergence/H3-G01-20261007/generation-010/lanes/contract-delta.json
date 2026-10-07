@@ -1,0 +1,18 @@
+{
+  "authority_sha": "c97ea074965cf26fa25748e7115568a679d10431",
+  "base_sha": "31dae81f0aafc22309a61b88e8aa7c8ef8ef157f",
+  "blockers": [
+    "A07 predecessor closure target test collection remains pending",
+    "F03 isolated proof does not establish final G02 target parity",
+    "final G02 source-authority verifier rerun remains pending"
+  ],
+  "findings": {
+    "product_contract_delta": false,
+    "required_rebind": "Gen010 binds c97 Atlas and seven-blob A07 support authorization",
+    "root_candidate_generations_changed": false,
+    "root_contract_fingerprints_changed": false,
+    "superseded_evidence": "Gen009 matrix/resolution/refresh/review/verification bind e832704a and are superseded for c97 authority"
+  },
+  "lane_id": "G01-GEN010-CONTRACT-DELTA",
+  "status": "PASS_WITH_AUTHORITY_REFRESH"
+}

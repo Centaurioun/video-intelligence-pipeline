@@ -1,0 +1,25 @@
+{
+  "authority_sha": "c97ea074965cf26fa25748e7115568a679d10431",
+  "base_sha": "31dae81f0aafc22309a61b88e8aa7c8ef8ef157f",
+  "constraints": [
+    "Do not infer A07 collection succeeds: seven-path authorization omits seal.py although prior trial records that import missing; test then stop if extra path required.",
+    "Do not import whole candidate trees.",
+    "Preserve B05 CLI/coordinator; D02 is intermediate, not a seventh root.",
+    "F03 isolated 14-path proof is not final G02 parity; no src/vip_fvs paths from F03.",
+    "No G03 until Portfolio G02 VERIFIED and G03 READY."
+  ],
+  "lane_id": "G01-GEN010-INTEGRATION-ORDER",
+  "sequence": [
+    "A07 exact seven support-blob predecessor closure trial only after G01 same-candidate review and verification",
+    "A05-to-A06 exact three paths",
+    "A06-to-A07 exact two paths",
+    "B05",
+    "C05",
+    "D02 intermediate",
+    "D05",
+    "E05 v1.0.1 exact delta or verified already-present no-op",
+    "F02 exact six prerequisite blobs",
+    "F03 exact eight authorized product/test/schema paths"
+  ],
+  "status": "ORDER_RETAINED_WITH_A07_GATE"
+}

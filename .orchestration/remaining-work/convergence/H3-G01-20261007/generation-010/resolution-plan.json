@@ -1,0 +1,50 @@
+{
+  "G02_mutation_authorized": false,
+  "G03_unlocked": false,
+  "allowed_actions": [
+    "apply only explicitly enumerated exact blobs/paths on isolated G02 generation branch",
+    "preserve current B05 CLI/coordinator blobs through C05/D02/D05",
+    "stop on additional dependency paths outside authorization",
+    "run focused collection and verify target blob parity",
+    "run final unchanged source-authority verifier and cross-system verification on final G02 candidate"
+  ],
+  "amendment_base_sha": "31dae81f0aafc22309a61b88e8aa7c8ef8ef157f",
+  "authority_sha": "c97ea074965cf26fa25748e7115568a679d10431",
+  "base_sha": "b611a3826b1069d4dcf8fe15ac4173d0547be343",
+  "canonical_main_mutation": false,
+  "gate_promotion": false,
+  "launch_overlay_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-010/launch-overlay.json",
+  "launch_overlay_sha256": "05bc4c3c8dc9757903ffb3a87aa8770992ce7ed39e809a24d3fe5a716da54deb",
+  "matrix_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-010/convergence-matrix.json",
+  "matrix_sha256": "126e54c16fc993bc4c02e97c0e45fe875665e5dda60ac59a19f8f8a7ddb44f7d",
+  "open_problems": [
+    "H3-G02-A07-BASE-001",
+    "H3-G02-A07-BASE-002",
+    "H3-G02-F03-BASE-001"
+  ],
+  "proposed_order": [
+    "A07 exact seven support blobs (authorized closure trial only)",
+    "A05-to-A06 exact three paths",
+    "A06-to-A07 exact two paths",
+    "B05",
+    "C05",
+    "D02 intermediate",
+    "D05",
+    "E05 v1.0.1 exact accepted delta or verified already-present no-op",
+    "F02 exact six prerequisite blobs",
+    "F03 exact eight authorized product/test/schema paths"
+  ],
+  "required_preintegration_gates": [
+    "fresh Gen010 review APPROVE for exact same G01 candidate/tree",
+    "fresh Gen010 exact verification VERIFIED_PASS for exact same G01 candidate/tree",
+    "fresh G02 launch overlay binds current authority, matrix digest, six root heads, current execution branch/base",
+    "A07 exact seven authorized support closure only, then exact test collection; stop if seal.py or other unauthorized import remains",
+    "F03 exact target parity over authorized 14-path union, with no src/vip_fvs changes",
+    "final unchanged source-authority verifier rerun on final G02 candidate",
+    "no G03 until Portfolio records G02 VERIFIED and G03 READY"
+  ],
+  "run_id": "H3-G01-20261007-GEN-010",
+  "schema_version": "h3-g01-resolution-plan.v1",
+  "scope": "G01 control-plane only; after fresh same-candidate review and exact verification, G02 may execute only exact seven authorized support blobs and the exact listed predecessor/root deltas. Rerun A07 collection and stop on the unauthorized seal.py gap; complete other closures only within exact authorizations. No canonical-main mutation.",
+  "status": "DRAFT_FOR_REVIEW_AND_EXACT_VERIFICATION; G02_PARKED; G03_LOCKED"
+}
