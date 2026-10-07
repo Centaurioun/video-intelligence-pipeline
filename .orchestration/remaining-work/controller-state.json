@@ -45,9 +45,9 @@
     "origin_main": "1bdf57b423ae84034184b8c4d2c441616c78301f",
     "local_main": "3db8266985a900b0a8af562631b6c25f58ea8d0c",
     "local_main_sync": "BLOCKED_PRESERVE_LINKED_WORKTREE_CHECKOUTS",
-    "active_controller_branch": "eb801bd6114acde662b39123d14f369ce7aa4934",
-    "active_controller_remote": "eb801bd6114acde662b39123d14f369ce7aa4934",
-    "sync_evidence_ref": ".orchestration/remaining-work/runs/portfolio-controller/turn-boundary-sync-20261008.json"
+    "active_controller_branch": "8923558337a2e4f79f945d6a959eaf0b5b09cc77",
+    "active_controller_remote": "8923558337a2e4f79f945d6a959eaf0b5b09cc77",
+    "sync_evidence_ref": ".orchestration/remaining-work/runs/portfolio-controller/turn-boundary-sync-gen016-20261008.json"
   },
   "owner_decision_ref": ".orchestration/remaining-work/runs/portfolio-controller/owner-decisions-h3-g02-convergence-20261007.json",
   "source_authority_admin_base": "fadd9685f7e492ca7245d2f46947389f4b438232",
@@ -71,13 +71,13 @@
   "last_area_d05_handoff_reconciliation_status": "VERIFIED_EXACT_CANDIDATE_TREE_AND_PROVENANCE",
   "watch_observation": {
     "observed_at_utc": "2026-10-07T23:20:38Z",
-    "portfolio_authority": "60ab5b42616d1460d1ee25066bd57c74a2233062",
+    "portfolio_authority": "8923558337a2e4f79f945d6a959eaf0b5b09cc77",
     "area_g_controller": "8e0e5065952bf0d3e7905cdd9d1a9bcd485828ea",
     "g02_execution": "424496b90187d87360a0ae43b428501f2737a1ed",
     "canonical_main": "1bdf57b423ae84034184b8c4d2c441616c78301f",
     "area_e_controller": "0d24ffba0d939c9ab7ee0187b9e29e5fdb49dcd7",
     "area_g_handoff": ".orchestration/remaining-work/convergence/H3-G01-20261007/portfolio-accepted-gen016/portfolio-handoff.json",
-    "next_condition": "Area-G may run fresh authority-bound G02 preflight on the explicitly owner-named target branch. G02 remains parked until preflight gates and exact closure checks pass; G03 remains planned until G02 VERIFIED.",
+    "next_condition": "Area-G performs fresh G02 preflight under current authority; G02 remains parked until exact preflight and closure gates pass.",
     "dependency_derivation": {
       "H3-G01": "VERIFIED",
       "H3-G02": "PARKED_PENDING_AREA_G_PREFLIGHT",
@@ -91,7 +91,7 @@
   "last_area_g_g01_terminal_receipt_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/portfolio-accepted-gen016/terminal-receipt.json",
   "owner_boundary_status": "CLEARED_BY_CURRENT_OWNER_AUTHORITY_FOR_EXACT_A06_PREDECESSOR_CLOSURE_WITHIN_FROZEN_CORES",
   "area_g_refresh_required_owner_application_sha256": "4491be6ececf00ce0ed21de65145f0c996d0228066c4eb216ddb50015a17d287",
-  "authority_publication_ref": ".orchestration/remaining-work/runs/portfolio-controller/owner-decisions-authority-publication-20261008.json",
+  "authority_publication_ref": ".orchestration/remaining-work/runs/portfolio-controller/area-g-gen016-portfolio-publication-20261008.json",
   "authority_publication_candidate_sha": "42d922c0344fe424757c796f8f24342d760fc4cd",
   "authority_publication_published_head": "eb801bd6114acde662b39123d14f369ce7aa4934",
   "authority_publication_fetchback_exact": true,
@@ -103,5 +103,6 @@
   "last_area_g_g01_gen016_consumption_ref": ".orchestration/remaining-work/runs/portfolio-controller/area-g-g01-gen016-consumption-20261008.json",
   "last_area_g_g01_gen016_consumption_sha256": "c6cb690de6332b4961317fe888e5220ba7b1e0d45012f36b16c12791acb02dcb",
   "last_area_g_g01_gen016_candidate": "4cc0e15abca8656a6880f4cf3913e9223d430b08",
-  "last_area_g_g01_gen015_intake_sha256": "cff76068df716016fe75fecb3e77566de9fe15175dbae5a4e47cb9fb0dc24a4f"
+  "last_area_g_g01_gen015_intake_sha256": "cff76068df716016fe75fecb3e77566de9fe15175dbae5a4e47cb9fb0dc24a4f",
+  "authority_publication_sha256": "f84000825f80df8cc4456670a0a11a76fd6680a97a990ca455fe6279c4da5190"
 }

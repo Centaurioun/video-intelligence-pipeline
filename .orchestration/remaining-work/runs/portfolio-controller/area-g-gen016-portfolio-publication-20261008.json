@@ -1,0 +1,41 @@
+{
+  "schema_version": "portfolio-area-g-gen016-publication.v1",
+  "record_id": "PORTFOLIO-AREA-G01-GEN016-PUBLICATION-20261008-001",
+  "goal_id": "REMAINING_WORK_PORTFOLIO_CONTROLLER_CONTINUOUS_COMPLETION",
+  "portfolio_ref": "refs/heads/controller/remaining-work/authoritative",
+  "portfolio_checkpoint_head": "8923558337a2e4f79f945d6a959eaf0b5b09cc77",
+  "portfolio_tree": "f3eeabf1a67726836449fa4919f686d23bebb854",
+  "previous_head": "60ab5b42616d1460d1ee25066bd57c74a2233062",
+  "publication": "NON_FORCE_FAST_FORWARD_PUSH; exact fetchback SHA/tree verified",
+  "area_G_controller_head": "8e0e5065952bf0d3e7905cdd9d1a9bcd485828ea",
+  "source_candidate": "4cc0e15abca8656a6880f4cf3913e9223d430b08",
+  "source_candidate_tree": "ffe2369dfa9b128c4bd8efcfb8801c16b4365272",
+  "source_authority": "60ab5b42616d1460d1ee25066bd57c74a2233062",
+  "Area_E_controller_head": "0d24ffba0d939c9ab7ee0187b9e29e5fdb49dcd7",
+  "G02_execution_branch": "execution/h3-g02-integration-gen2-20261007",
+  "G02_execution_head": "424496b90187d87360a0ae43b428501f2737a1ed",
+  "canonical_main": {
+    "origin_main": "1bdf57b423ae84034184b8c4d2c441616c78301f",
+    "mutated": false
+  },
+  "Atlas_verifier": "PASS",
+  "scoped_secret_scan": "PASS_NO_LEAKS",
+  "workspace_verifier": {
+    "exit_code": 1,
+    "inherited_failure_categories": [
+      "local branch is not main",
+      "reference-pack source/map integrity",
+      "prototype .env.local absent or not ignored",
+      "four inherited unauthorized src/vip_fvs files"
+    ],
+    "product_state_changed_by_Portfolio_acceptance": false
+  },
+  "frontier": {
+    "H3-G01": "VERIFIED Gen016 exact candidate/tree",
+    "H3-G02": "PARKED; Area-G may perform fresh authority-bound preflight on owner-named existing branch, preserve ancestry, no reset/overwrite/force-push; existing diagnostic content is not accepted product input",
+    "H3-G03": "PLANNED/LOCKED until G02 VERIFIED"
+  },
+  "Gen015": "preserved as rejected scope-base mismatch evidence",
+  "Portfolio_G02_product_integration": false,
+  "Gate_promotion": false
+}
