@@ -1,0 +1,120 @@
+{
+  "schema_version": "area-worker-terminal-receipt.v1",
+  "task_packet_id": "H3-C05-AREA-C-EXACT-VERIFICATION-20261007-0002",
+  "worker_generation": "areaC-20261007-0002-verify",
+  "task_id": "H3-C05",
+  "worker_mode": "PEER_THREAD",
+  "requested_model": "gpt-6-luna",
+  "requested_reasoning": "medium",
+  "observed_model": "NOT_OBSERVED",
+  "observed_reasoning": "NOT_OBSERVED",
+  "terminal_status": "DONE",
+  "verification_verdict": "VERIFIED_PASS",
+  "candidate": {
+    "sha": "8058309f465d87cb2b468e830cdb711a20ad59b4",
+    "tree": "3c44fb9e5d87229bc365543cd0329b5ab070ae3a",
+    "branch": "execution/h3-c05-integration-20261007",
+    "task_branch": "verify/h3-c05-areaC-20261007-0002",
+    "base_sha": "1bdf57b423ae84034184b8c4d2c441616c78301f",
+    "base_tree": "NOT_REQUIRED_BY_PACKET"
+  },
+  "write_scope": {
+    "only_written_path": ".orchestration/worker-receipts/C/H3-C05-AREA-C-EXACT-VERIFICATION/areaC-20261007-0002.json",
+    "candidate_or_other_product_paths_modified": false,
+    "candidate_head_initially_matched": true,
+    "candidate_head_sha_before_receipt": "8058309f465d87cb2b468e830cdb711a20ad59b4",
+    "candidate_tree_before_receipt": "3c44fb9e5d87229bc365543cd0329b5ab070ae3a"
+  },
+  "candidate_changed_paths": [
+    "src/vip_fvs/cli.py",
+    "src/vip_fvs/multi_source_retrieval.py",
+    "tests/vip_fvs/integration/test_multi_source_retrieval.py"
+  ],
+  "contract_fingerprints": {
+    "current_authority_ref": "refs/heads/controller/remaining-work/authoritative",
+    "current_authority_sha": "b1ef6b71fa5efc8fa748d5557e747fa1f1b66005",
+    "consumed": {
+      "vip_fvs_retrieval_adapter": "348bf9979e5c2e0a77e338e7cb5ff84910db2ad6",
+      "vip_fvs_coordinator": "18ce7f476a6d3e2ce8565645f57724b291a19ac5",
+      "canonical_contracts": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b",
+      "vip_fvs_semantic_index": "e81fd15ee243b59b02bace14131c9d6b39b66701",
+      "locator_source_observation_semantics_v1": "8dcbaaff709457652c9bc46ccf627f3854ae4f66",
+      "vip_fvs_cli": "6e5bcb6295416c1e8975a7f275807e16480f39d8"
+    },
+    "produced": {
+      "vip_fvs_cli_multi_source_query": "25af12177acb56f7a1cc6e431726003038b29fa4",
+      "vip_fvs_multi_source_retrieval": "0e0487815de35efb4050bde6577c6db324148c2e"
+    },
+    "result": "PASS: all consumed and produced fingerprints match the current authority atlas; produced CLI and multi-source retrieval fingerprints equal git blob hashes of candidate src/vip_fvs/cli.py and src/vip_fvs/multi_source_retrieval.py."
+  },
+  "checks": [
+    {
+      "name": "exact_candidate_identity_and_changed_paths",
+      "result": "PASS",
+      "evidence": "Initial branch HEAD and tree equal the packet-pinned candidate SHA/tree. Candidate diff against original base 1bdf57b423ae84034184b8c4d2c441616c78301f contains exactly src/vip_fvs/cli.py, src/vip_fvs/multi_source_retrieval.py, and tests/vip_fvs/integration/test_multi_source_retrieval.py. Clean initial working tree."
+    },
+    {
+      "name": "focused_multi_source_retrieval",
+      "result": "PASS",
+      "command": "PYTHONPATH=experiments:src:. /Users/yusuf/.codex/worktrees/h3-c05-tests-20261007/.venv-c05-tests/bin/python -m pytest -q tests/vip_fvs/integration/test_multi_source_retrieval.py",
+      "observed": "11 passed in 0.20s"
+    },
+    {
+      "name": "b05_retrieval_and_local_semantic_regressions",
+      "result": "PASS",
+      "command": "PYTHONPATH=experiments:src:. /Users/yusuf/.codex/worktrees/h3-c05-tests-20261007/.venv-c05-tests/bin/python -m pytest -q tests/vip_fvs/integration/test_product_index_query.py tests/vip_fvs/unit/test_retrieval_adapter.py tests/vip_fvs/unit/test_local_semantic.py tests/vip_fvs/unit/test_semantic_index.py",
+      "observed": "38 passed in 0.21s"
+    },
+    {
+      "name": "multi_source_indexing_recovery_lifecycle_regressions",
+      "result": "PASS",
+      "command": "PYTHONPATH=experiments:src:. /Users/yusuf/.codex/worktrees/h3-c05-tests-20261007/.venv-c05-tests/bin/python -m pytest -q tests/vip_fvs/integration/test_multi_source_indexing.py tests/vip_fvs/integration/test_multi_source_recovery.py tests/vip_fvs/integration/test_multi_source_lifecycle.py",
+      "observed": "30 passed in 0.28s"
+    },
+    {
+      "name": "py_compile",
+      "result": "PASS",
+      "command": "/Users/yusuf/.codex/worktrees/h3-c05-tests-20261007/.venv-c05-tests/bin/python -m py_compile src/vip_fvs/multi_source_retrieval.py src/vip_fvs/cli.py tests/vip_fvs/integration/test_multi_source_retrieval.py"
+    },
+    {
+      "name": "git_diff_check_candidate_range",
+      "result": "PASS",
+      "command": "git diff --check 1bdf57b423ae84034184b8c4d2c441616c78301f..8058309f465d87cb2b468e830cdb711a20ad59b4",
+      "observed": "No whitespace errors."
+    },
+    {
+      "name": "scoped_high_confidence_secret_scan",
+      "result": "PASS",
+      "command": "git diff --name-only -z 1bdf57b423ae84034184b8c4d2c441616c78301f..8058309f465d87cb2b468e830cdb711a20ad59b4 | xargs -0 rg -n -I -e 'AIza[0-9A-Za-z_-]{20,}' -e 'AKIA[0-9A-Z]{16}' -e 'ASIA[0-9A-Z]{16}' -e 'gh[pousr]_[A-Za-z0-9_]{20,}' -e 'github_pat_[A-Za-z0-9_]{20,}' -e 'sk-[A-Za-z0-9_-]{20,}' -e 'tlk_[A-Za-z0-9_-]{20,}' -e 'xox[baprs]-[A-Za-z0-9-]{20,}' -e '-----BEGIN( [A-Z]+)? PRIVATE KEY-----'",
+      "observed": "No scoped high-confidence secret matches."
+    },
+    {
+      "name": "workspace_verifier",
+      "result": "FAIL_WITH_CONTEXT_FINDINGS",
+      "command": "scripts/verify-workspace.sh",
+      "exit_code": 1,
+      "observed": "High-confidence tracked-file secret scan passes. Failures: local branch is not main; reference-pack source/map integrity check failed; prototype .env.local is absent or not ignored; source-authorization map rejects candidate files src/vip_fvs/multi_source_retrieval.py and pre-existing src/vip_fvs/multi_source_index.py, src/vip_fvs/multi_source_lifecycle.py, src/vip_fvs/multi_source_recovery.py, src/vip_fvs/semantic_index.py. No verifier or map files changed."
+    }
+  ],
+  "contract_deltas": [],
+  "problems": [
+    {
+      "id": "C05-WORKSPACE-VERIFIER-CONTEXT-FINDINGS",
+      "class": "WORKSPACE_VERIFIER_CONTEXT_AND_SOURCE_AUTHORITY_MAP",
+      "disposition": "RECORDED_NO_SCOPE_EXPANSION",
+      "details": [
+        "All exact requested regression tests, py_compile, candidate diff check, scoped secret scan, and current-authority contract fingerprint checks passed.",
+        "The workspace verifier is not green on this verification branch and reports branch-context, reference-pack, local prototype environment, and source-authority map findings. The verifier and source maps were left untouched.",
+        "Task verification verdict remains VERIFIED_PASS for the pinned candidate checks; workspace verifier findings are explicitly recorded."
+      ]
+    }
+  ],
+  "push_proof": {
+    "branch": "verify/h3-c05-areaC-20261007-0002",
+    "candidate_commit_was_not_modified": true,
+    "required": "Commit only this terminal receipt and non-force push the assigned task branch.",
+    "remote_branch_tip_before_receipt": "ABSENT",
+    "receipt_commit": "PENDING",
+    "result": "PENDING"
+  }
+}
