@@ -1,0 +1,108 @@
+{
+  "G03": "LOCKED",
+  "authority_sha": "c5084214e82a17da074e8679c8673a18ceb8088e",
+  "authority_tree": "ba3f5c9117634d552baeed05be522ae32a43a711",
+  "base_tree": "bbd4bd4373c1d0ed72da39f8a9cc0c4cf986c941",
+  "branch": "execution/h3-g02-integration-gen2-20261007",
+  "branch_head_before_overlay": "b935eda67f2eebd39965c4f77f8cdbe3d3a7610e",
+  "branch_tree_before_overlay": "b7f2f8414faa2f0fce10ffbea573198e333e1da7",
+  "canonical_main_mutated": false,
+  "checks": {
+    "A07_ordered_transitions_match_exact_A05_A06_A07_lineage": true,
+    "A07_v4_nine_blob_authorization_and_eight_present_one_missing": true,
+    "D02_intermediate_ordered_blob_edges_bound": true,
+    "D05_34_path_effective_closure_bound": true,
+    "E05_v1_0_1_same_candidate_review_and_verification_with_fresh_Area_E": true,
+    "F02_F03_exact_14_path_closure_and_zero_vip_fvs_delta": true,
+    "G01_Gen014_consumed_exact_candidate_review_and_verification": true,
+    "G02_worktree_clean": true,
+    "fresh_authority_and_tree": true,
+    "origin_main_and_exact_G02_remote_head": true,
+    "scope_and_canonical_main_invariants": true,
+    "six_exact_root_trees_exist_and_verified": true,
+    "six_root_vector_matches_Atlas_and_matrix": true,
+    "sourceauth_unmodified_verifier_probe_authorized_current_only_target_class_delta": true,
+    "three_G02_problems_retained_G03_locked": true
+  },
+  "frozen_core": {
+    "sha256": "fbd90ff50a02e3f5cc4d82385502823293164676514c07837cc8d4e58bf62783",
+    "version": "h3-g02-core-v1.0.1"
+  },
+  "g01_candidate_sha": "73a96eb8d5349e50c1a4e3b98886e8738372eab2",
+  "g01_candidate_tree": "00b45d35a63650d61239d3ff15b439ef4b8407c3",
+  "g01_matrix_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/portfolio-accepted-gen014/convergence-matrix.json",
+  "g01_matrix_sha256": "521e75ea76e4889a372eae74c4ebe81cbee57bb6ea93051b81971f7c7ef457a5",
+  "gate_promotion": false,
+  "hard_stops": [
+    "any extra A07 dependency path",
+    "any unlisted root path",
+    "any F03 src/vip_fvs delta",
+    "final-candidate sourceauth fails target or grants unrelated paths",
+    "any root/authority/head/tree mismatch",
+    "unmodeled semantic/shared-contract delta"
+  ],
+  "manifest_ref": ".orchestration/remaining-work/convergence/H3-G02-20261007/generation-010/selective-delta-manifest.json",
+  "manifest_sha256": "af38b6935d8058b98487813fce17a2760f905fedb0f95b21dfdab997e71cce14",
+  "open_problems_retained": [
+    "H3-G02-A07-BASE-001",
+    "H3-G02-A07-BASE-002",
+    "H3-G02-F03-BASE-001"
+  ],
+  "origin_main_sha": "1bdf57b423ae84034184b8c4d2c441616c78301f",
+  "overlay_ref": ".orchestration/remaining-work/convergence/H3-G02-20261007/generation-010/launch-overlay.json",
+  "overlay_sha256": "9285c28aa29375cd90ca6c041903cd7a95286bd3b851817c6bd977b2bc2f76e4",
+  "pre_push_verification": {
+    "git_diff_check": "PASS",
+    "scoped_secret_scan": {
+      "command": "gitleaks dir --redact --no-banner .orchestration/remaining-work/convergence/H3-G02-20261007/generation-010",
+      "result": "PASS_NO_LEAKS"
+    },
+    "workspace_verifier": {
+      "C05_path_note": "sourceauth-witness.json independently confirms only multi_source_retrieval.py changes to AUTHORIZED_CURRENT and no unrelated path classification changes",
+      "command": "scripts/verify-workspace.sh on disposable clone of exact G02 head with fetched admin ref",
+      "current_A07_authorization_note": "macos_stage_b_evidence_seal.py is one of the exact nine owner-authorized A07 support blobs; three vip_fvs paths remain unrelated preexisting denied paths",
+      "exit_code": 1,
+      "findings": [
+        "execution branch is not main (expected for isolated G02)",
+        "reference-pack source/map integrity",
+        "prototype .env.local absent/not ignored",
+        "source-authority reports four existing paths: src/gate0/feasibility/macos_stage_b_evidence_seal.py, src/vip_fvs/multi_source_index.py, src/vip_fvs/multi_source_lifecycle.py, src/vip_fvs/multi_source_recovery.py"
+      ],
+      "result": "FAILED_WITH_PREEXISTING_BASELINE_FINDINGS"
+    }
+  },
+  "product_mutation_may_begin_after_preflight_checkpoint": true,
+  "product_mutation_started": false,
+  "recorded_at_utc": "2026-10-07T22:33:49.247789Z",
+  "root_vector": {
+    "H3-A07": {
+      "sha": "a7f57f08d8b3755a81751627a9566088633129f3",
+      "tree": "b2f32c8908ed57be92494b9603168817269bca61"
+    },
+    "H3-B05": {
+      "sha": "7daf80e7acac7ef33ff5958dde753415992e578f",
+      "tree": "bbd4bd4373c1d0ed72da39f8a9cc0c4cf986c941"
+    },
+    "H3-C05": {
+      "sha": "8058309f465d87cb2b468e830cdb711a20ad59b4",
+      "tree": "3c44fb9e5d87229bc365543cd0329b5ab070ae3a"
+    },
+    "H3-D05": {
+      "sha": "766a04213d95b1aba22dd09146471bbf30801635",
+      "tree": "1e46eb8996a8b38d1ee99e0137efe5bc2903bbab"
+    },
+    "H3-E05": {
+      "sha": "e52b91d38a9f9c6651a4203eccbe59b03d908905",
+      "tree": "890816e1cd1913fed7f745bf798957c7873d816f"
+    },
+    "H3-F03": {
+      "sha": "c9973e1e59217c0b51d52d58422d8908219e2a77",
+      "tree": "99676eb6187809ce28ae7829b19246e52288caec"
+    }
+  },
+  "run_id": "H3-G02-20261008-GEN2-GEN010",
+  "schema_version": "h3-g02-preflight.v2",
+  "sourceauth_witness_ref": ".orchestration/remaining-work/convergence/H3-G02-20261007/generation-010/sourceauth-witness.json",
+  "sourceauth_witness_sha256": "baca01a780207225ec120562cdfcec67e0f0acfe3a275cb58d700faf3f99699c",
+  "status": "PREFLIGHT_READY_FOR_SERIAL_INTEGRATION_WITH_HARD_STOP_GATES"
+}
