@@ -2,15 +2,15 @@
   "schema_version": "area-controller-state.v1",
   "goal_id": "AREA_A_CONTINUOUS_SUCCESSOR_CHAIN_COMPLETION",
   "area": "A",
-  "status": "WAITING_OWNER_AUTHORITY",
+  "status": "WAITING_SOURCE_INTEGRITY_RECONCILIATION",
   "controller_ref": "refs/heads/controller/area/A",
   "controller_base_sha": "5b8ca01fd4161242ff656bfb5a7c616ba546eea3",
   "portfolio_authority_ref": "origin/controller/remaining-work/authoritative",
-  "portfolio_authority_sha_observed": "cdc4896e3ef9c765383d7b024006cdb31af65fb8",
+  "portfolio_authority_sha_observed": "e530d666f4058557d607412f5adbd56ee19c4c95",
   "canonical_main_observation": {
-    "local_sha": "3db8266985a900b0a8af562631b6c25f58ea8d0c",
+    "local_main_ref_sha": "3db8266985a900b0a8af562631b6c25f58ea8d0c",
     "origin_sha": "1bdf57b423ae84034184b8c4d2c441616c78301f",
-    "disposition": "LOCAL_MAIN_DIRTY_AND_BEHIND; preserved, no fast-forward"
+    "disposition": "local main ref is an ancestor of origin/main; no fast-forward performed during this boundary turn. Root checkout remains on a different dirty integration branch, preserved."
   },
   "execution_branch": {
     "ref": "refs/heads/execution/area-a-continuous-successor-chain-20261007",
@@ -25,14 +25,16 @@
       "handoff_ref": ".orchestration/area-control/A/receipts/H3-A03-handoff.json"
     },
     "H3-A04": {
-      "state": "PARKED_OWNER_AUTHORITY_REQUIRED",
+      "state": "BLOCKED_NEW_SOURCE_INTEGRITY_PREREQUISITES",
       "candidate_sha": "23662520feb16043ef912532fcca2cd462c23d69",
       "candidate_tree": "ae06de28070fad0002523893eedbe652f1f6f9cf",
       "portfolio_problem_id": "H3-A04-AUTH-001",
+      "source_integrity_problem_id": "H3-A04-SOURCE-001",
+      "approved_launch_base": "e665f4534df4602c8d7218bfd15b6cdfd6f26212",
       "handoff_ref": ".orchestration/area-control/A/receipts/H3-A04-handoff.json"
     },
     "H3-A05": {
-      "state": "PLANNED_BLOCKED_BY_H3-A04_OWNER_AUTHORITY",
+      "state": "PLANNED_BLOCKED_BY_H3-A04_SOURCE_INTEGRITY",
       "hard_dependency": "H3-A04"
     },
     "H3-A06": {
@@ -43,5 +45,6 @@
     }
   },
   "global_atlas_mutation": "NONE_PORTFOLIO_CONTROLLER_OWNS_GLOBAL_AUTHORITY",
-  "next_action": "Await explicit owner authorization for the H3-A04 launch-base exception or canonical-main integration alternative recorded in H3-A04-AUTH-001; then reconcile the fresh overlay and resume H3-A04/A05."
+  "next_action": "Portfolio Controller to publish a coherent A04 launch base containing authorized predecessor source prerequisites plus the exact accepted A03 blobs, or owner to explicitly widen the authorized materialization/reapplication scope; then fresh reconcile.",
+  "authority_snapshot_reported_by_owner": "67c15a90a656c8b2470737c0096f248be82e2936"
 }

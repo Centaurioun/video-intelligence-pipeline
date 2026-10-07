@@ -1,0 +1,76 @@
+{
+  "schema_version": "area-controller-source-integrity-blocker.v1",
+  "goal_id": "AREA_A_CONTINUOUS_SUCCESSOR_CHAIN_COMPLETION",
+  "task_id": "H3-A04",
+  "problem_id": "H3-A04-SOURCE-001",
+  "status": "OPEN_OWNER_OR_PORTFOLIO_RECONCILIATION_REQUIRED",
+  "fresh_fetch": {
+    "origin_main": "1bdf57b423ae84034184b8c4d2c441616c78301f",
+    "portfolio_authority_ref": "refs/heads/controller/remaining-work/authoritative",
+    "portfolio_authority_tip": "e530d666a13961d57ab388fba0b5ed0c3a55c4a1",
+    "owner_reported_snapshot": "67c15a90a656c8b2470737c0096f248be82e2936",
+    "snapshot_relation": "owner-reported 67c15a9 is ancestor of fetched authority tip; subsequent authority commits supersede its A04 READY state"
+  },
+  "portfolio_state_at_fetched_tip": {
+    "H3_A03": "BUILD_GREEN",
+    "H3_A03_candidate": "db7b5c665e985727913f991621b105f5ac5a615e",
+    "H3_A03_tree": "6cc7e58511fd1b05c2f46c8cdf6cb9eb7c2deede",
+    "H3_A04": "PARKED",
+    "H3_A04_problem": "H3-A04-AUTH-001",
+    "H3_A05": "PLANNED"
+  },
+  "authorization": {
+    "owner_decision": "APPROVE_MATERIALIZED_LAUNCH_BASE_EXCEPTION",
+    "approved_base": "e665f4534df4602c8d7218bfd15b6cdfd6f26212",
+    "canonical_A03_integration": false,
+    "scope": "H3-A04/A05 continuation under existing approved Area-A successor architecture"
+  },
+  "a03_materialized_blob_parity": {
+    "src/gate0/feasibility/macos_stage_b_evidence_projection.py": {
+      "blob": "a4c00ba984d0950a0686a6fbcc0bd8ef28598ce2",
+      "equal_to_accepted_A03": true
+    },
+    "tests/gate0/unit/evidence_dag_fixtures.py": {
+      "blob": "dd5666c369acafdef9ffd18280e80be0bd88b4b5",
+      "equal_to_accepted_A03": true
+    },
+    "tests/gate0/unit/test_evidence_projection.py": {
+      "blob": "6a10f80b23b8d5db6df50b541d982a1f29d3bcef",
+      "equal_to_accepted_A03": true
+    }
+  },
+  "consumed_contract_fingerprints": {
+    "canonical_contracts": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b",
+    "gate0_task4_successor_amendment": "bb2a6ccb28ce6a09f3e6aa2481f20faa54d63d96",
+    "gate0_projection_successor_spec": "d3d7a4611e375317e651049bceb345fe0d879744",
+    "gate0_projection_successor_plan": "5770a349b2b052e201d9c49b78092cb41bb38d39"
+  },
+  "source_delta": {
+    "base": "e665f4534df4602c8d7218bfd15b6cdfd6f26212",
+    "comparison_candidate": "db7b5c665e985727913f991621b105f5ac5a615e",
+    "deleted_paths_under_src_gate0_feasibility_and_tests_gate0_unit": 73,
+    "missing_frozen_core_read_scope_paths": [
+      "src/gate0/feasibility/macos_stage_b_evidence_boundary.py",
+      "src/gate0/feasibility/macos_stage_b_evidence_constants.py",
+      "tests/gate0/unit/evidence_dag_interface_manifest.py",
+      "tests/gate0/unit/test_evidence_boundary.py"
+    ],
+    "consequence": "Frozen A04 implementation/test preconditions cannot be requalified on the approved base; exact focused suite is absent. Old A04 candidate is historical only and is not reused."
+  },
+  "next_action": "Portfolio Controller to materialize a coherent launch base with approved A02/Gate-0 prerequisite paths and exact accepted A03 blobs, or owner to explicitly widen authority for the required source restoration/reapplication.",
+  "global_atlas_mutation": "NONE",
+  "product_changes": "NONE",
+  "controller_receipt_verification": {
+    "git_diff_check": "PASS",
+    "workspace_verifier": {
+      "exit_code": 1,
+      "observed_preexisting_failures": [
+        "active branch is not main (controller/area/A; appropriate isolated controller ref)",
+        "reference-pack source/map integrity check failed",
+        "prototype .env.local absent or not ignored",
+        "source authorization checker reports four unauthorized preexisting src/vip_fvs paths"
+      ]
+    },
+    "high_confidence_secret_scan": "PASS; no tracked-file matches"
+  }
+}
