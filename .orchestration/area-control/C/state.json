@@ -5,7 +5,7 @@
   "writer_ownership": "CLAIMED",
   "writer_claimed_at": "2026-10-05T23:23:09+03:00",
   "coordination_ref": "refs/heads/controller/area/C",
-  "area_status": "RUNNING",
+  "area_status": "WAITING_EXTERNAL_DEPENDENCY",
   "goal_ref": ".orchestration/area-control/goals/C-GOAL.md",
   "last_reconciled_authority_refs": [
     {
@@ -62,6 +62,7 @@
     "SEAM-C-SEAM-H3B05-C05-002"
   ],
   "latest_receipt_refs": [
+    ".orchestration/area-control/C/ledger/c-final-state-metadata-cleanup-20261007.json",
     ".orchestration/area-control/C/ledger/c05-h4-readonly-audit-summary-20261007.json",
     ".orchestration/area-control/C/ledger/c05-peer-dispatch-20261007.json",
     ".orchestration/area-control/C/ledger/c05-execution-task-packet-20261007.json",
@@ -428,7 +429,7 @@
     ".orchestration/area-control/C/ledger/c03-task4-A-acceptance-20261006.json",
     ".orchestration/area-control/C/ledger/c03-task5-activation-head-b-v1-packet.json"
   ],
-  "updated_at": "2026-10-07T07:04:54+03:00",
+  "updated_at": "2026-10-07T07:15:29+03:00",
   "authority_semantics": "OPERATIONAL_NON_AUTHORITATIVE",
   "runtime_package_ref": "refs/heads/implementation/area-controller-v1-rollout-20261005",
   "runtime_package_sha": "68315403d288f124892f03b6552fef7f1dd3f54e",
