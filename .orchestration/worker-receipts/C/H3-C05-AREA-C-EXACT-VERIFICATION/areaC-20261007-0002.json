@@ -114,7 +114,8 @@
     "candidate_commit_was_not_modified": true,
     "required": "Commit only this terminal receipt and non-force push the assigned task branch.",
     "remote_branch_tip_before_receipt": "ABSENT",
-    "receipt_commit": "PENDING",
-    "result": "PENDING"
+    "receipt_commit": "8e8a621821838e6c34844b145450dfdccdc20a4d",
+    "command": "git push --set-upstream origin verify/h3-c05-areaC-20261007-0002",
+    "result": "PASS: receipt commit 8e8a621821838e6c34844b145450dfdccdc20a4d pushed without force; git ls-remote confirmed refs/heads/verify/h3-c05-areaC-20261007-0002 at 8e8a621821838e6c34844b145450dfdccdc20a4d."
   }
 }
