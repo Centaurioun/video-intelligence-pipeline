@@ -1171,11 +1171,50 @@ def test_identity_json_literal_fixture_bytes_and_sha256():
     assert not CANONICAL_IDENTITY_JSON_FIXTURE.endswith(b"\n")
 
 
+def test_projection_fixture_does_not_supply_expected_values_to_verifier(capture_registered):
+    # Fixed hashes and lengths are independent oracles for the frozen synthetic
+    # vector. Poison the fixture's own expected map so it cannot drive the check.
+    independent_source_oracle = {
+        "executable_code_region_bytes": (512, "114ffbeaef8a50f402bdb9a8dc9a18497e82adc5c072701666890cc9f027419a"),
+        "info_plist_bytes": (57, "4b902f1c8327204f4973a0e2b62cae9534846d3b9f76bdcc508e83964301100c"),
+        "code_resources_bytes": (86, "dde7dbcf98756467af0a8a1482922a1fcd750022064fff9f4551d150bd6cbe53"),
+        "superblob_index_bytes": (52, "a4374711157c7b2af66b3e9d8f6e931c7b0d17f2c5e7f34ee3b4e70d6aa47aef"),
+        "code_directory_bytes": (310, "373327ac0c65f4d75918b5edb17325d70fd548af83adb93ee422b3a894d6de45"),
+        "entitlements_blob_bytes": (65, "d87923ce17ec6f107d8ac9683ecdffe2bf722bff75a236ed99546f4c6178be86"),
+        "der_entitlements_blob_bytes": (10, "5ee70472dc60a1de31b1fb41a2bc18eb7fa3ef99fe43e714e2ad8bb3dbf2b0bc"),
+    }
+    independent_digest_oracle = {
+        "requirements_blob_sha256": "08dd17999a02956f1f91fd6bad0024b5cc314dd2f22174d6e00d71a2b9bbd2bf",
+        "cms_signature_blob_sha256": "7b37a9312103a8a1f0c61ada45e14cadf2b44d8fadfab387fa2e4605c03487f4",
+    }
+    capture_registered["expected"].clear()
+    _, source, _, projected = _task5_projection(capture_registered)
+    for name, (octets, digest) in independent_source_oracle.items():
+        value = getattr(projected, name)
+        assert value is getattr(source, name)
+        assert len(value) == octets
+        assert hashlib.sha256(value).hexdigest() == digest
+    for name, digest in independent_digest_oracle.items():
+        assert getattr(projected, name) == digest
+
+
 def test_identity_json_repeat_serialization_is_identical(capture_registered):
     _, source, primitive, first = _task5_projection(capture_registered)
     projection = _projection_module()
     second = projection.project_signed_image(source, primitive)
     assert second.canonical_identity_json_bytes == first.canonical_identity_json_bytes
+
+
+def test_manifest_expected_bytes_are_independent_literal():
+    projection = _projection_module()
+    serializer = getattr(projection, "_serialize_canonical_identity_json", None)
+    assert callable(serializer), "Task-5 closed canonical serializer is absent"
+    independent_literal = CANONICAL_IDENTITY_JSON_FIXTURE
+    assert len(independent_literal) == 2110
+    assert hashlib.sha256(independent_literal).hexdigest() == (
+        "44391c8f9e0bde48dd2a5738526428f993056e7bf1a3a211f2f9def8b78ec310"
+    )
+    assert serializer(json.loads(independent_literal)) == independent_literal
 
 
 def test_identity_json_rejects_missing_extra_duplicate_and_wrong_type_fields():
@@ -1198,6 +1237,26 @@ def test_identity_json_rejects_missing_extra_duplicate_and_wrong_type_fields():
                     wrong_code_slot_count):
         with pytest.raises(EvidenceDagError):
             serializer(invalid)
+
+
+def test_missing_member_cannot_be_hidden_by_empty_fixture_default():
+    projection = _projection_module()
+    serializer = getattr(projection, "_serialize_canonical_identity_json", None)
+    assert callable(serializer), "Task-5 closed canonical serializer is absent"
+    independent_literal_document = json.loads(CANONICAL_IDENTITY_JSON_FIXTURE)
+    malformed_documents = []
+    missing = copy.deepcopy(independent_literal_document)
+    del missing["members"]["identity"]
+    malformed_documents.append(missing)
+    empty = copy.deepcopy(independent_literal_document)
+    empty["members"]["identity"] = ""
+    malformed_documents.append(empty)
+    null_value = copy.deepcopy(independent_literal_document)
+    null_value["members"]["identity"] = None
+    malformed_documents.append(null_value)
+    for malformed in malformed_documents:
+        with pytest.raises(EvidenceDagError):
+            serializer(malformed)
 
 
 def test_identity_json_contains_primitive_exactly_once(capture_registered):

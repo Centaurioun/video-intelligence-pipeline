@@ -5,10 +5,13 @@ from pathlib import Path
 import subprocess
 from typing import get_type_hints
 
+import pytest
+
 from gate0.feasibility import macos_stage_b_evidence_seal as seal
 from gate0.feasibility import macos_stage_b_evidence_constants as contracts
 from gate0.feasibility.macos_stage_b_evidence_constants import (
     N4AProductionResult, N4ATransientApplication, ReferenceClass, RetentionMode,
+    N4ASealCapability, N4ASealHandoff, EvidenceDagError,
 )
 from tests.gate0.unit.evidence_dag_interface_manifest import INTERFACE_MANIFEST
 
@@ -23,6 +26,13 @@ def _manifest_row(section, name):
 def test_seal_api_accepts_only_s7_and_handoff():
     signature = inspect.signature(seal.seal_n4b)
     assert tuple(signature.parameters) == ("s7", "handoff")
+
+
+def test_old_frozen_seal_signature_cannot_accept_new_handoff_contract():
+    assert get_type_hints(seal.seal_n4b)["handoff"] is N4ASealHandoff
+    legacy_capability = N4ASealCapability("c" * 64, object(), object(), object())
+    with pytest.raises(EvidenceDagError, match="exact S7 and handoff types"):
+        seal.seal_n4b(None, legacy_capability)
 
 
 def test_sealer_has_no_compatibility_primitive_slot_access():
