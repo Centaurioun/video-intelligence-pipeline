@@ -10,7 +10,7 @@
     "git_diff_check": "PASS",
     "matrix_structural_validation": "PASS (6 exact roots, 15 pair rows unique, parent delta paths recomputed, all intersections empty, exact base/authority rechecked)",
     "workspace_verifier": "FAILED_WITH_4_EXISTING_BASELINE_CATEGORIES (non-main worktree, reference-pack integrity, prototype .env.local, four source authorization paths); high-confidence tracked-secret scan PASS; latest log /tmp/area-g-workspace-verifier-e744.log",
-    "execution_branch_sync": "PASS local HEAD equals origin/controller/area/G at c92fe16ec44e8bcba75b4856a4af14e03e7b82e8; current-authority rebind included"
+    "execution_branch_sync": "PASS local HEAD equals origin/controller/area/G at 38290b39320fc28fc0706de427301414c380c2d1"
   },
   "child_model_policy": {
     "concrete_model": "gpt-6-luna",
@@ -21,12 +21,12 @@
   "controller_branch": "refs/heads/controller/area/G",
   "controller_worktree": "/private/tmp/area-controller-g-20261007",
   "current_authority_reconciliation": {
-    "authority_sha": "c96146b878693174ffdfa22dc95b006f53d43fc9",
-    "g02_blocker_ref": ".orchestration/remaining-work/convergence/H3-G02-20261007/authority-blocker-reconciliation-003.json",
-    "g02_blocker_sha256": "b700cb647c06c2d8c4e786838e81702baa74940373aedec44f3a5a6f90773322",
+    "authority_sha": "e74423adbca227291f25ae1f912c22952e6d14ed",
+    "ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/authority-reconciliation-005.json",
+    "sha256": "0a9af2b38f068570947e56c979654c2cc5248fb428e70c64ce924388d69657cb",
     "matrix_current_for_g02": false,
-    "ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/authority-reconciliation-003.json",
-    "sha256": "5b71ab21db042056f494b629dba33bd37cab3d9d786847bdf8e13cd12f09bfe1"
+    "g02_blocker_ref": ".orchestration/remaining-work/convergence/H3-G02-20261007/authority-blocker-reconciliation-005.json",
+    "g02_blocker_sha256": "bb637791c24d3ee1505d97e5d7a227ec30d27e2dddcbb4fe3eda619b5768bbed"
   },
   "excluded_scope": {
     "canonical_main_integration": "NOT_AUTHORIZED",
@@ -221,14 +221,16 @@
     "canonical_main_mutated": false,
     "blocker_record_sha256": "bb637791c24d3ee1505d97e5d7a227ec30d27e2dddcbb4fe3eda619b5768bbed",
     "g01_candidate_sha": "b5d234cbe3d5a085b44f656b6a53228e1dc45cc7",
-    "g01_candidate_tree": "435fb006d0ba2e21f5cb0350b2f61d0bb1b360de"
+    "g01_candidate_tree": "435fb006d0ba2e21f5cb0350b2f61d0bb1b360de",
+    "repair_requests_ref": ".orchestration/remaining-work/convergence/H3-G02-20261007/repair-requests-002.json",
+    "repair_requests_sha256": "f74c3385cad57498b39fc03341ca96a65440bf841cf38676bc1dc797fb04bf93"
   },
   "g03_unlocked": false,
-  "gate_reason": "Current authority c96146b878693174ffdfa22dc95b006f53d43fc9 confirms all six exact roots VERIFIED and H3-G01 READY; A07 predecessor-compatibility Problem is formally RESOLVED by the accepted exact successor a7f57f08d8b3755a81751627a9566088633129f3.",
+  "gate_reason": "Current authority e74423adbca227291f25ae1f912c22952e6d14ed confirms all six exact roots VERIFIED and H3-G01 READY. G02 remains blocked by four exact preflight gates recorded under the current G01 matrix 113c8e60d18ff71d3883c58ecd7e9ba7358802e59322cef468445c02015d191b; no product integration is authorized until those gates clear.",
   "gate_result": "G01_VERIFIED_WITH_NAMED_G02_BLOCKERS",
   "goal_id": "AREA_G_AUTONOMOUS_FINAL_CONVERGENCE_G01_G03",
-  "last_observed_at_utc": "2026-10-07T12:01:19Z",
-  "next_action": "Dispatch and complete six current read-only G01 lanes, then assemble and verify generation-002 convergence matrix and resolution plan.",
+  "last_observed_at_utc": "2026-10-07T12:05:58Z",
+  "next_action": "WAIT_FOR_ROOT_OR_PORTFOLIO_AUTHORITY_REPAIR; poll current authoritative ref and revalidate all six exact candidate identities before any G02 launch.",
   "observed_roots": {
     "H3-A07": {
       "candidate_sha": "a7f57f08d8b3755a81751627a9566088633129f3",
@@ -386,10 +388,11 @@
     "fresh_manual_fetch": "PASS",
     "last_successful_watcher_poll_utc": "2026-10-07T08:33:06Z",
     "status": "RECOVERED",
-    "transient_fetch_failures_utc": "2026-10-07T07:27:23Z through 2026-10-07T07:57:40Z"
+    "transient_fetch_failures_utc": "2026-10-07T07:27:23Z through 2026-10-07T07:57:40Z",
+    "last_manual_fetch_utc": "2026-10-07T12:05:58Z"
   },
   "watch_interval": "every_5_minutes",
   "watch_ref": "refs/heads/controller/remaining-work/authoritative",
-  "watch_sha": "c96146b878693174ffdfa22dc95b006f53d43fc9",
+  "watch_sha": "e74423adbca227291f25ae1f912c22952e6d14ed",
   "watch_sha_remote_verified": true
 }

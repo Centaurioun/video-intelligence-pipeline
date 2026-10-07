@@ -1,0 +1,37 @@
+{
+  "schema_version": "h3-g02-repair-requests.v1",
+  "run_id": "H3-G02-20261007",
+  "status": "WAITING_ROOT_OR_PORTFOLIO_AUTHORITY_REPAIR",
+  "authority_sha": "e74423adbca227291f25ae1f912c22952e6d14ed",
+  "g01_run_id": "H3-G01-20261007-GEN-004",
+  "g01_candidate_sha": "b5d234cbe3d5a085b44f656b6a53228e1dc45cc7",
+  "g01_candidate_tree": "435fb006d0ba2e21f5cb0350b2f61d0bb1b360de",
+  "g01_matrix_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/convergence-matrix.json",
+  "g01_matrix_sha256": "113c8e60d18ff71d3883c58ecd7e9ba7358802e59322cef468445c02015d191b",
+  "blocker_reconciliation_ref": ".orchestration/remaining-work/convergence/H3-G02-20261007/authority-blocker-reconciliation-005.json",
+  "blocker_reconciliation_sha256": "bb637791c24d3ee1505d97e5d7a227ec30d27e2dddcbb4fe3eda619b5768bbed",
+  "canonical_main_mutated": false,
+  "g03_unlocked": false,
+  "requests": [
+    {
+      "problem_id": "H3-G02-A07-BASE-001",
+      "owner": "H3-A06 / H3-A07 integration authority",
+      "requested_repair": "Supply an exact authorized A06 prerequisite delta included in the G02 dependency vector, or a successor A07 candidate based on an integrated exact predecessor; bind fresh verification to the resulting immutable candidate."
+    },
+    {
+      "problem_id": "H3-G02-E05-SCOPE-001",
+      "owner": "H3-E05",
+      "requested_repair": "Supply an in-scope E05 successor candidate or explicit current scope authority covering the changed test path, then bind fresh exact feature review and verification."
+    },
+    {
+      "problem_id": "H3-G02-F03-BASE-001",
+      "owner": "H3-F03 / H3-F02 dependency authority",
+      "requested_repair": "Bind the exact prerequisite base generation and allowed paths, or supply an F03 successor on the integrated base preserving the B05 coordinator/CLI blobs; bind fresh verification."
+    },
+    {
+      "problem_id": "H3-G02-SOURCEAUTH-001",
+      "owner": "Portfolio source-authorization authority / H3-C05",
+      "requested_repair": "Reconcile src/vip_fvs/multi_source_retrieval.py with the authoritative source-authorization ledger and verifier. G02 will not modify authorization rules."
+    }
+  ]
+}
