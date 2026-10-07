@@ -2,22 +2,31 @@
   "schema_version": "remaining-work-problem.v1",
   "problem_id": "H3-G02-F03-BASE-001",
   "task_id": "H3-G02",
-  "status": "AUTHORIZED_F02_CLOSURE_PENDING_AREA_G",
+  "status": "AUTHORIZED_ISOLATED_CLOSURE_PROOF_PASS_PENDING_G02_APPLICATION",
   "severity": "STALE_PREDECESSOR_LINEAGE",
   "classification": "G02_CURRENT_AUTHORITY_PREFLIGHT_GATE",
-  "summary": "F03 candidate parent differs from G02 main-derived base; exact delta/base authority needed while preserving B05 coordinator/CLI blobs.",
+  "summary": "The exact owner-authorized F02 predecessor closure plus complete F02-to-F03 product/test/schema delta passed isolated 14-path blob parity. G02 application remains unperformed and must preserve the same parity and negative claims.",
   "evidence": {
-    "area_g_controller_head": "38290b39320fc28fc0706de427301414c380c2d1",
+    "area_g_controller_head": "03622473f4de0bc189405afe6008f3456ac82ffd",
     "source_record": ".orchestration/remaining-work/convergence/H3-G01-20261007/portfolio-accepted-gen-004/g02/authority-blocker-reconciliation-005.json",
-    "source_authority": "e74423adbca227291f25ae1f912c22952e6d14ed"
+    "source_authority": "e74423adbca227291f25ae1f912c22952e6d14ed",
+    "proof_ref": ".orchestration/remaining-work/convergence/H3-G02-20261007/f03-isolated-stage-proof-001.json",
+    "proof_sha256": "00a003fba485de9dcffb0cdf2bd3bcf52c310b9e1a8e873058219e54c6ceccb7",
+    "exact_union_path_count": 14,
+    "all_exact_blob_parity": "PASS",
+    "src_vip_fvs_delta_paths": [],
+    "G02_branch_unchanged": "2188c5afb57b2caef86f8ac2caae1bda7fd99c06",
+    "product_candidate_created": false
   },
   "affected_descendants": [
     "H3-G02",
     "H3-G03"
   ],
-  "bounded_next_action": "Area-G to materialize the six exact accepted F02 prerequisite blobs, derive and apply the full F02-to-F03 delta over the eight authorized F03 product/test/schema paths, and record exact blob parity plus preserved BR-7 and negative-claim values; no broader tree imports or src/vip_fvs changes.",
+  "bounded_next_action": "Area G refreshes G01 against the current Portfolio authority with fresh review and exact verification; after that gate, it may apply the exact authorized F02/F03 closure in G02 and must prove final 14-path parity and preserved claims.",
   "owner_action_required": false,
   "owner_decision_ref": ".orchestration/remaining-work/runs/portfolio-controller/owner-decisions-h3-g02-convergence-20261007.json",
   "owner_decision_sha256": "ca5b4e420ade1692d0a74d8789242b13a36ebfd3b28c70dee0654e7fc5b6eb6b",
-  "last_authority_reconciliation": "OWNER_DECISIONS-H3-G02-CONVERGENCE-20261007-001"
+  "last_authority_reconciliation": "OWNER_DECISIONS-H3-G02-CONVERGENCE-20261007-001; F03_ISOLATED_STAGE_PROOF_CONSUMED",
+  "proof_consumption_ref": ".orchestration/remaining-work/runs/portfolio-controller/area-g-f03-stage-proof-consumption-20261007.json",
+  "proof_consumption_sha256": "df60a065d006ce0730be8cd8486f4c2bd6f161af8af277ec53e92e5a367b7a46"
 }

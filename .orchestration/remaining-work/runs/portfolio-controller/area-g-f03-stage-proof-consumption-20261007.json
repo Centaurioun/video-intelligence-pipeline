@@ -1,0 +1,38 @@
+{
+  "schema_version": "portfolio-area-g-proof-consumption.v1",
+  "goal_id": "REMAINING_WORK_PORTFOLIO_CONTROLLER_CONTINUOUS_COMPLETION",
+  "authority_base": "65221214a05d59f112bca1454e557321cb588239",
+  "area_g_controller_ref": "refs/heads/controller/area/G",
+  "area_g_controller_head": "03622473f4de0bc189405afe6008f3456ac82ffd",
+  "area_g_controller_tree": "890af0a8e8a4243958185ab64ff063c447aa5e36",
+  "proof_ref": ".orchestration/remaining-work/convergence/H3-G02-20261007/f03-isolated-stage-proof-001.json",
+  "proof_sha256": "00a003fba485de9dcffb0cdf2bd3bcf52c310b9e1a8e873058219e54c6ceccb7",
+  "proof_status": "ISOLATED_F02_F03_STAGE_PROOF_PASS_G02_STILL_PARKED",
+  "authorization_ref": "H3-G02-F03-BASE-001",
+  "accepted_f02": {
+    "sha": "83bfb1732e18d58688a008fae27785c9f6c6e4ee",
+    "tree": "a4bcb06e8b7885da045d525ff25c14529007c7d0"
+  },
+  "accepted_f03": {
+    "sha": "c9973e1e59217c0b51d52d58422d8908219e2a77",
+    "tree": "99676eb6187809ce28ae7829b19246e52288caec"
+  },
+  "exact_path_count": 14,
+  "exact_path_parity": "PASS_ALL_14_PATHS",
+  "src_vip_fvs_delta_paths": [],
+  "preserved_claims": {
+    "BR-7": true,
+    "all_mechanisms_adopted_false": true,
+    "gate_promotion": false,
+    "materialization_latency": "NOT_OBSERVED",
+    "mechanism_adopted": false,
+    "mechanism_eligible": false,
+    "peak_memory": "NOT_OBSERVED",
+    "production_eligible": false
+  },
+  "g02_branch_unchanged": "2188c5afb57b2caef86f8ac2caae1bda7fd99c06",
+  "g02_product_mutation": false,
+  "g03_status": "LOCKED",
+  "canonical_main_mutated": false,
+  "disposition": "F02_F03_ISOLATED_PREDECESSOR_CLOSURE_PROVEN; FINAL_G02_APPLICATION_AND_PARITY_NOT_YET_OBSERVED"
+}

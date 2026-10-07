@@ -11,5 +11,5 @@
   ],
   "build_progress_percent": 92,
   "verification_progress_percent": 95,
-  "note": "Owner authorized the exact two accepted-A05 support blobs needed for A07 test collection as part of the A06 predecessor closure. H3-G01 refresh is READY and Area-G owned; G02 remains parked pending fresh G01 review/verification and Area-G closure proof; G03 remains locked. D05 is VERIFIED on its exact accepted candidate/tree. No Portfolio product integration, canonical-main mutation, or Gate promotion."
+  "note": "Area G completed and Portfolio consumed an isolated F02-to-F03 predecessor-closure proof: exact parity across all 14 authorized product/test/schema paths, no src/vip_fvs delta, BR-7 and negative claims retained. H3-G01 is READY for a fresh Area-G review/verification against current authority; G02 remains parked pending that gate and final integration proof; G03 remains locked. No Portfolio product integration or canonical-main mutation."
 }
