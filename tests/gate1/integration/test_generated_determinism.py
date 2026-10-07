@@ -21,11 +21,13 @@ def _artifact_identity(root: Path) -> tuple[tuple[str, str], ...]:
 
 def _scientific_outcome(root: Path) -> dict:
     report = json.loads((root / "benchmark_report.json").read_text())
-    # These claims are deliberately protocol-status assertions, never benchmark claims.
+    receipt = json.loads((root / "synthetic_receipt.json").read_text())
     return {
-        key: report[key]
-        for key in ("status", "benchmark_status", "winner", "gate_promotion")
-        if key in report
+        "benchmark_status": report["benchmark_status"],
+        "conclusion": report["conclusion"],
+        "real_benchmark_executed": receipt["real_benchmark_executed"],
+        "winner_observed": receipt["winner_observed"],
+        "gate_promotion": receipt["gate_promotion"],
     }
 
 
@@ -39,9 +41,12 @@ def test_repeated_generated_positive_case_has_identical_identity_and_outcome(tmp
     assert first.is_dir() and second.is_dir()
     assert _artifact_identity(first) == _artifact_identity(second)
     assert _scientific_outcome(first) == _scientific_outcome(second)
-    assert _scientific_outcome(first).get("status") in {"PROTOCOL_READINESS", "GENERATED_ONLY"}
-    assert _scientific_outcome(first).get("winner") in (None, "")
-    assert _scientific_outcome(first).get("gate_promotion") in (None, False, "NONE")
+    outcome = _scientific_outcome(first)
+    assert outcome["benchmark_status"] == "PASS"
+    assert outcome["conclusion"] == "SYNTHETIC_ONLY_NO_REAL_WINNER_OR_PROMOTION_CLAIM"
+    assert outcome["real_benchmark_executed"] is False
+    assert outcome["winner_observed"] is False
+    assert outcome["gate_promotion"] is False
 
 
 def test_generated_run_fails_if_network_or_process_execution_is_attempted(tmp_path, monkeypatch):

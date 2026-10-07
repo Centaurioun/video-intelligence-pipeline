@@ -10,9 +10,9 @@
   ],
   "status": "TDD_RED_EXPECTED",
   "command": "PYTHONPATH=src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/gate1/integration/test_generated_determinism.py",
-  "result": "2 failed: ModuleNotFoundError: No module named gate1.harness; expected because harness has not been implemented. No collection/environment failure.",
+  "result": "After schema-aligned assertions: 2 failed at import with ModuleNotFoundError: No module named gate1.harness; expected because harness is not implemented. No collection/environment failure.",
   "tests": [
-    "Repeated generated positive case compares exact digests of every emitted file and scientific status/winner/promotion fields; no volatile normalization is permitted.",
+    "Repeated generated positive case compares exact SHA256 digests of every emitted file and benchmark_report benchmark_status/conclusion plus synthetic_receipt no-real-benchmark/no-winner/no-promotion flags.",
     "Network socket and subprocess entry points are patched to fail during generated execution."
   ],
   "contract_deltas": [],
