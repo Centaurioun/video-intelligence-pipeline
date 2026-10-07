@@ -2,11 +2,11 @@
   "schema_version": "area-to-portfolio-handoff.v1",
   "goal_id": "AREA_D_AUTONOMOUS_D02_D05_COMPLETION",
   "area": "D",
-  "status": "D04_SUCCESSOR_ACCEPTED_LOCALLY_PORTFOLIO_RECONCILIATION_REQUIRED",
+  "status": "D05_BUILD_IN_PROGRESS",
   "controller_ref": "refs/heads/controller/area/D",
   "observed_authority": {
     "ref": "refs/heads/controller/remaining-work/authoritative",
-    "sha": "1c5fd16e406c2117959dbd35b4de5749ead3f8fa"
+    "sha": "00034c0ccd3a5d67ec1b8d7852aa34c3405212a3"
   },
   "owner_decision": "SCOPED_D04_VERIFIER_CORRECTION_PRESERVING_OMITTED",
   "problem": "H3-D05-CONTRACT-001",
@@ -36,7 +36,7 @@
     "workspace_verifier": "FAILED_WITH_BASELINE_FINDINGS; details in H3-D04 repair receipt.",
     "status": "VERIFIED_PASS"
   },
-  "portfolio_disposition_needed": "Record the successor D04 candidate as current VERIFIED after contract/authority reconciliation, then make unchanged H3-D05 v1.0.1 executable. Area-D will rebind D05 to exact D02/D03/successor-D04 candidates and continue the same Goal.",
+  "portfolio_disposition_needed": "None for launch; Portfolio authority has recorded D04 successor VERIFIED and D05 READY. Portfolio remains global Atlas authority writer; Area-D will only publish candidate evidence and handoff.",
   "d05_status": "Not executed or accepted. The exploratory unpushed/uncommitted worktree remains preserved and non-authoritative.",
   "constraints": {
     "canonical_main_mutated": false,
@@ -64,5 +64,44 @@
     "high_confidence_secret_scan": "PASS_NO_TRACKED_FILE_MATCHES"
   },
   "owner_decision_observed_authority_sha": "8258bb30a0917a69a9225af80a4c9e93fe721fb3",
-  "current_authority_problem_status": "OPEN_OWNER_AUTHORITY_REQUIRED; newer authority commit only records unrelated Area-A fetch-back and leaves the D05 Problem unchanged."
+  "current_authority_problem_status": "OPEN_OWNER_AUTHORITY_REQUIRED; newer authority commit only records unrelated Area-A fetch-back and leaves the D05 Problem unchanged.",
+  "d05_launch": {
+    "state": "READY_FOR_BUILD; FRESH_RECONCILIATION_PASS",
+    "authority_sha": "00034c0ccd3a5d67ec1b8d7852aa34c3405212a3",
+    "core_ref": ".orchestration/remaining-work/prompts/H3-D05/v1.0.1/core.md",
+    "core_sha256": "4e9428b31f108edbcc2ebdb9d9da276d8978f66266d9499cd7327405f82523bbd",
+    "overlay_ref": ".orchestration/remaining-work/prompts/H3-D05/overlay-after-d04-omission-successor-20261007.json",
+    "overlay_sha256": "d3f33a8e3fa1a174a7c529e75e8fac74d68385390d40a05b9e9b8a3fbad1c5ae",
+    "overlay_reconciled_at": "00034c0ccd3a5d67ec1b8d7852aa34c3405212a3",
+    "packet_preflight": "PASS; base/current origin/main 1bdf57b423ae84034184b8c4d2c441616c78301f; dependency and contract fingerprints MATCH; no open problems; BUILD lane.",
+    "workspace_preflight": "PASS; dependency materialization verified for exact D02/D03/D04 candidate SHAs.",
+    "dependencies": {
+      "H3-D02": {
+        "sha": "05283ba6aee71834c2fdcadfa677549ccbdf8f8c",
+        "tree": "d43cb7383adc0644c3cede7703c7c3479d2a9a7e"
+      },
+      "H3-D03": {
+        "sha": "40f468214d2c939ab11ead5d9c9d142bd63b2cca",
+        "tree": "212a8efaf87ce28bf8401914b968b5a0f9c1ce92"
+      },
+      "H3-D04": {
+        "sha": "af893c9d6c076e6d16ec7bf844ec415d55a04e4e",
+        "tree": "4be952aca290fe0ea03c2500a42da6ebecaf3c50"
+      }
+    },
+    "worktree": "/Users/yusuf/.codex/worktrees/h3-d05-successor/video-intelligence-pipeline",
+    "execution_branch": "execution/h3-d05-d04-successor-20261007",
+    "materialized_build_base_sha": "12c5e2e05cd3a02c707de4dd67ab4d31421eaa29",
+    "materialized_build_base_tree": "b96106e458f11b1ac9631ee5c672c698ec7ab7eb",
+    "predecessor_materialization_commit": "245cd4b9bc840f16fd3679d1a57fc19768471ed4",
+    "prior_exploratory_worktree": "/Users/yusuf/.codex/worktrees/h3-d05-integration-20261007/video-intelligence-pipeline",
+    "prior_exploratory_disposition": "Preserved diagnostic only; untracked product files were not copied into the fresh build worktree.",
+    "candidate_sha": null,
+    "winner_claim": false,
+    "real_gate1_benchmark": false,
+    "provider_calls": false,
+    "model_download_or_change": false,
+    "protected_archive_media": false,
+    "gate_promotion": false
+  }
 }
