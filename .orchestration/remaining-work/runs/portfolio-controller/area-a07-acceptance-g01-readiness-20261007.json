@@ -84,5 +84,21 @@
   "reason_g03": "HARD_BUILD_DEPENDENCY H3-G02 remains PLANNED; all current-scope hard verify dependencies are now VERIFIED.",
   "product_code_canonicalized": false,
   "canonical_main_integration": false,
-  "gate_promotion": false
+  "gate_promotion": false,
+  "copied_area_a_evidence": [
+    {
+      "authority_path": ".orchestration/remaining-work/runs/H3-A07/verification.json",
+      "source_ref": "refs/remotes/origin/execution/h3-a07-a06-owner-refresh-20261007:.orchestration/remaining-work/runs/H3-A07/verification.json",
+      "source_blob_oid": "cba369da075725809b2d408a1ec707939c8ba417",
+      "sha256": "8044eb756db18161ab02f2ff4035fd9b9760e30b3bffd40bba34db9278dab3ac",
+      "byte_identical": true
+    },
+    {
+      "authority_path": ".orchestration/remaining-work/runs/H3-A07/compatibility-requalification-current-a06.json",
+      "source_ref": "refs/remotes/origin/execution/h3-a07-a06-owner-refresh-20261007:.orchestration/remaining-work/runs/H3-A07/compatibility-requalification-current-a06.json",
+      "source_blob_oid": "c490eb36be57a2997002571c5d73150d31be8c86",
+      "sha256": "09ffaba923a32c29b13270d638e8d31531bf2bdb044c8f1b05e9cf62fa0f9000",
+      "byte_identical": true
+    }
+  ]
 }
