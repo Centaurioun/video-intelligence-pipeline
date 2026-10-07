@@ -1,0 +1,56 @@
+{
+  "schema_version": "h3-g01-exact-verification.v1",
+  "run_id": "H3-G01-20261007-GEN-007",
+  "disposition": "VERIFIED_PASS",
+  "candidate_sha": "36c68d68d0620a47743041329006028e0e02c933",
+  "candidate_tree": "6c00325ea4989968ab16cd7923f9d412b237800b",
+  "authority_sha": "8c1ce31dd341334ea673bf0c7fabd43cf2f5ff36",
+  "main_sha": "1bdf57b423ae84034184b8c4d2c441616c78301f",
+  "artifact_sha256": {
+    "convergence-matrix.json": "d9e54b4cd1e554975d3fd18b3d6e343129d428614fa373c3b4bc2418fcc61d95",
+    "launch-overlay.json": "255005fbac62f6d610e7665574b1360bccaf9283e8bbc83b83bab4f73b2b6192",
+    "resolution-plan.json": "43f46f2e7a35d163d85739af32febbb9af133611180da3724f6e5410c5c7849b",
+    "refresh-evidence.json": "1229d319095f159394d71bb746bf4fa42ea28ad6192a5f2748abc7037d1e92be"
+  },
+  "root_vector": {
+    "H3-A07": {
+      "sha": "a7f57f08d8b3755a81751627a9566088633129f3",
+      "tree": "b2f32c8908ed57be92494b9603168817269bca61"
+    },
+    "H3-B05": {
+      "sha": "7daf80e7acac7ef33ff5958dde753415992e578f",
+      "tree": "bbd4bd4373c1d0ed72da39f8a9cc0c4cf986c941"
+    },
+    "H3-C05": {
+      "sha": "8058309f465d87cb2b468e830cdb711a20ad59b4",
+      "tree": "3c44fb9e5d87229bc365543cd0329b5ab070ae3a"
+    },
+    "H3-D05": {
+      "sha": "766a04213d95b1aba22dd09146471bbf30801635",
+      "tree": "1e46eb8996a8b38d1ee99e0137efe5bc2903bbab"
+    },
+    "H3-E05": {
+      "sha": "e52b91d38a9f9c6651a4203eccbe59b03d908905",
+      "tree": "890816e1cd1913fed7f745bf798957c7873d816f"
+    },
+    "H3-F03": {
+      "sha": "c9973e1e59217c0b51d52d58422d8908219e2a77",
+      "tree": "99676eb6187809ce28ae7829b19246e52288caec"
+    }
+  },
+  "checks": {
+    "four_json_artifacts_parse": true,
+    "matrix_and_overlay_hashes_match_resolution_plan_raw_bytes": true,
+    "six_root_sha_tree_objects_match": true,
+    "owner_decision_and_application_blob_and_hash_bindings_match": true,
+    "separate_h3_g02_node_stale_digest_explicit": true,
+    "a05_a06_a07_path_lists_match_exact_git_diffs": true,
+    "sourceauth_exact_branch_root_goal_path_bound": true,
+    "f02_six_and_f03_eight_paths_and_blobs_bound": true,
+    "guardrails_zero_src_vip_fvs_and_no_whole_tree": true,
+    "candidate_product_paths_changed": false,
+    "git_diff_check": "PASS"
+  },
+  "tests_run": false,
+  "notes": "Artifact verification only; G01 is control-plane only. G02 exact A07 closure collection is an authorized next check; no product integration readiness claimed."
+}

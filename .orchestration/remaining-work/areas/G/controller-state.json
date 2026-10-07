@@ -22,7 +22,9 @@
     "g01_gen006_review": "APPROVE exact candidate 0d873402958e966eda105427493f5b08a4cc5e03/tree 17a72c888de2a14bcd66f08f951a14054858bb08",
     "g01_gen006_exact_verification": "VERIFIED_PASS same exact candidate/tree; matrix/overlay hashes verified",
     "g02_a07_focused_collection": "FAILED_EXIT_2_MISSING_MODULES; diagnostics only; no behavioral failure claim; temporary files removed",
-    "g02_product_mutation": "NOT_STARTED; product worktree clean at preflight head"
+    "g02_product_mutation": "NOT_STARTED; product worktree clean at preflight head",
+    "g01_gen007_review": "APPROVE exact 36c68d68d0620a47743041329006028e0e02c933/tree 6c00325ea4989968ab16cd7923f9d412b237800b",
+    "g01_gen007_exact_verification": "VERIFIED_PASS same exact candidate/tree; raw artifact hashes, roots, authority, scope, and no product diff checked"
   },
   "child_model_policy": {
     "concrete_model": "gpt-6-luna",
@@ -33,17 +35,17 @@
   "controller_branch": "refs/heads/controller/area/G",
   "controller_worktree": "/private/tmp/area-controller-g-20261007",
   "current_authority_reconciliation": {
-    "authority_sha": "e969d430284422a322778888c64d36ad40aa17ca",
+    "authority_sha": "8c1ce31dd341334ea673bf0c7fabd43cf2f5ff36",
     "atlas_blob_oid": "5f98d024a8807faaad33da99dac2cc216bd803e6",
     "atlas_sha256": "934ef9f370d5ad5b8470ef7e5e623f97a64e2ac75e6e7b06ea1a0009d4bff71e",
     "readiness_derivation_ref": ".orchestration/remaining-work/runs/portfolio-controller/g01-readiness-derivation-20261007-r2.json",
     "readiness_derivation_sha": "b5be0f6ad2b37a8b0068cb2dfeea1c73457dbe3a",
-    "g01_matrix_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-006/convergence-matrix.json",
-    "g01_matrix_sha256": "ef9f048cca82daf5ebbcb1974f2120431ee401dc19c7c32609fdac40dd483fc6",
-    "g01_launch_overlay_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-006/launch-overlay.json",
-    "g01_launch_overlay_sha256": "19c0cbd9aea40ecd60d4a0855e4bcef6bb11c0bbcebd2d4f6d26b61a57e5d66c",
-    "g01_resolution_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-006/resolution-plan.json",
-    "g01_resolution_sha256": "def670fa014cc38c72a23bbf6a252d3ab785b40e0093c269d1a23977e9ccc9c5",
+    "g01_matrix_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-007/convergence-matrix.json",
+    "g01_matrix_sha256": "d9e54b4cd1e554975d3fd18b3d6e343129d428614fa373c3b4bc2418fcc61d95",
+    "g01_launch_overlay_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-007/launch-overlay.json",
+    "g01_launch_overlay_sha256": "255005fbac62f6d610e7665574b1360bccaf9283e8bbc83b83bab4f73b2b6192",
+    "g01_resolution_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-007/resolution-plan.json",
+    "g01_resolution_sha256": "43f46f2e7a35d163d85739af32febbb9af133611180da3724f6e5410c5c7849b",
     "source_manifest_ref": null,
     "source_manifest_sha256": null,
     "analysis_handoff_ref": null,
@@ -60,7 +62,8 @@
     ],
     "matrix_current_for_g02": true,
     "g02_mutation_ready": false,
-    "g03_unlocked": false
+    "g03_unlocked": false,
+    "owner_decision_application_sha256": "cfc3314fe68da64bdff1421071d8e2ad23038e311f0be0bbfb693c0aa5e7e3b5"
   },
   "excluded_scope": {
     "canonical_main_integration": "NOT_AUTHORIZED",
@@ -89,26 +92,26 @@
     "verified_ref": "refs/heads/controller/area/G"
   },
   "g01_current_generation": {
-    "run_id": "H3-G01-20261007-GEN-006",
-    "status": "VERIFIED_G02_PREFLIGHT_ONLY_BLOCKED_A07_SCOPE_AUTHORITY",
-    "base_sha": "fe8836466f19e5087e4d8092e2500e56e74acb5b",
-    "authority_sha": "e969d430284422a322778888c64d36ad40aa17ca",
+    "run_id": "H3-G01-20261007-GEN-007",
+    "status": "VERIFIED_G02_PREFLIGHT_AND_A07_EXACT_CLOSURE_TRIAL_ONLY",
+    "base_sha": "64853c98c7bd776f8b962bc4b9a6237bac50c4a2",
+    "authority_sha": "8c1ce31dd341334ea673bf0c7fabd43cf2f5ff36",
     "g02_base_sha": "1bdf57b423ae84034184b8c4d2c441616c78301f",
-    "matrix_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-006/convergence-matrix.json",
-    "matrix_sha256": "ef9f048cca82daf5ebbcb1974f2120431ee401dc19c7c32609fdac40dd483fc6",
-    "overlay_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-006/launch-overlay.json",
-    "overlay_sha256": "95a4ab1e7357d29f2fc546e88a6c7e4b94a620052dbbc7e1072e1197ba0d7c9e",
-    "resolution_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-006/resolution-plan.json",
-    "candidate_sha": "0d873402958e966eda105427493f5b08a4cc5e03",
-    "candidate_tree": "17a72c888de2a14bcd66f08f951a14054858bb08",
+    "matrix_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-007/convergence-matrix.json",
+    "matrix_sha256": "d9e54b4cd1e554975d3fd18b3d6e343129d428614fa373c3b4bc2418fcc61d95",
+    "overlay_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-007/launch-overlay.json",
+    "overlay_sha256": "255005fbac62f6d610e7665574b1360bccaf9283e8bbc83b83bab4f73b2b6192",
+    "resolution_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-007/resolution-plan.json",
+    "resolution_sha256": "43f46f2e7a35d163d85739af32febbb9af133611180da3724f6e5410c5c7849b",
+    "candidate_sha": "36c68d68d0620a47743041329006028e0e02c933",
+    "candidate_tree": "6c00325ea4989968ab16cd7923f9d412b237800b",
     "fresh_review": "APPROVE",
-    "fresh_review_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-006/fresh-review.json",
+    "fresh_review_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-007/fresh-review.json",
     "exact_verification": "VERIFIED_PASS",
-    "exact_verification_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-006/exact-verification.json",
-    "terminal_receipt_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-006/terminal-receipt.json",
+    "exact_verification_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-007/exact-verification.json",
+    "terminal_receipt_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-007/terminal-receipt.json",
     "model": "gpt-6-luna",
-    "reasoning": "medium",
-    "resolution_sha256": "def670fa014cc38c72a23bbf6a252d3ab785b40e0093c269d1a23977e9ccc9c5"
+    "reasoning": "medium"
   },
   "g01_frozen_core": ".orchestration/remaining-work/prompts/H3-G01/core.md",
   "g01_frozen_core_version": "h3-g01-core-v1.0.0",
@@ -207,11 +210,11 @@
     "overlay_version": "g01-launch-overlay-20261007-v1.0.0",
     "status": "COMPLETED_BUILD_GREEN"
   },
-  "g01_matrix_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-006/convergence-matrix.json",
-  "g01_matrix_sha256": "ef9f048cca82daf5ebbcb1974f2120431ee401dc19c7c32609fdac40dd483fc6",
-  "g01_resolution_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-006/resolution-plan.json",
-  "g01_resolution_sha256": "def670fa014cc38c72a23bbf6a252d3ab785b40e0093c269d1a23977e9ccc9c5",
-  "g01_terminal_status": "GEN006_VERIFIED; APPROVE; G02_PREFLIGHT_ONLY; BLOCKED_A07_SCOPE_AUTHORITY",
+  "g01_matrix_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-007/convergence-matrix.json",
+  "g01_matrix_sha256": "d9e54b4cd1e554975d3fd18b3d6e343129d428614fa373c3b4bc2418fcc61d95",
+  "g01_resolution_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-007/resolution-plan.json",
+  "g01_resolution_sha256": "43f46f2e7a35d163d85739af32febbb9af133611180da3724f6e5410c5c7849b",
+  "g01_terminal_status": "GEN007_VERIFIED; G02_PREFLIGHT_AND_A07_EXACT_CLOSURE_TRIAL_ONLY; G03_LOCKED",
   "g02_launch": {
     "status": "GEN2_FRESH_MAIN_PREFLIGHT_ONLY; PRODUCT_MUTATION_STOPPED_ON_A07_AUTHORITY_BOUNDARY",
     "authority_sha": "e969d430284422a322778888c64d36ad40aa17ca",
@@ -238,11 +241,11 @@
     "g01_generation": "H3-G01-20261007-GEN-006"
   },
   "g03_unlocked": false,
-  "gate_reason": "G01 Gen006 is freshly reviewed and exactly verified for G02 preflight. G02 product integration is stopped because A07’s exact 3+2 authorized predecessor closure is insufficient to collect tests on fresh main: seven required transitive paths lie outside that closure and lack exact current path/blob authority. G03 remains locked.",
-  "gate_result": "G01_GEN006_VERIFIED_G02_PREFLIGHT_ONLY; G02_BLOCKED_A07_MINIMAL_DEPENDENCY_AUTHORITY; G03_LOCKED",
+  "gate_reason": "Current authority 8c1ce31... records the owner-authorized exact A06 predecessor closure trial. Gen007 binds all current root identities and exact scope. G02 may test only the authorized A06/A07 closure; seven additional transitive imports remain outside the path set and trigger a stop if still required.",
+  "gate_result": "G01_GEN007_VERIFIED; G02_CLOSURE_TRIAL_ONLY; G03_LOCKED",
   "goal_id": "AREA_G_AUTONOMOUS_FINAL_CONVERGENCE_G01_G03",
   "last_observed_at_utc": "2026-10-07T19:00:00Z",
-  "next_action": "Await exact current authorization enumerating the minimal A07 dependency paths and blob identities, or a compatible accepted A07 successor. Then refresh G01 authority/root evidence and review/verify before any G02 product mutation.",
+  "next_action": "On fresh G02 gen2 branch, materialize only the exact authorized A06 predecessor closure followed by the A07 delta; prove affected blobs against accepted lineage and run focused Gate-0 collection. Stop if collection requires any of the seven excluded paths.",
   "observed_roots": {
     "H3-A07": {
       "candidate_sha": "a7f57f08d8b3755a81751627a9566088633129f3",
@@ -405,21 +408,21 @@
     "H3-F03"
   ],
   "schema_version": 1,
-  "status": "G02_BLOCKED_A07_MINIMAL_DEPENDENCY_AUTHORITY; G03_LOCKED",
+  "status": "G02_A07_EXACT_PREDECESSOR_CLOSURE_TRIAL; G03_LOCKED",
   "watch_automation_id": "area-g-dependency-watcher",
   "watch_health": {
     "action": "Existing watcher remains live; no restart required.",
     "failure": null,
-    "fresh_manual_fetch": "PASS authority=e969d430284422a322778888c64d36ad40aa17ca; Area-E=0d24ffba0d939c9ab7ee0187b9e29e5fdb49dcd7; Area-C=40d4e7c7530bdd8e5c9604a9512d213334b36d4c; origin/main=1bdf57b423ae84034184b8c4d2c441616c78301f",
+    "fresh_manual_fetch": "PASS authority=8c1ce31dd341334ea673bf0c7fabd43cf2f5ff36; Area-E=0d24ffba0d939c9ab7ee0187b9e29e5fdb49dcd7; Area-C=40d4e7c7530bdd8e5c9604a9512d213334b36d4c; origin/main=1bdf57b423ae84034184b8c4d2c441616c78301f",
     "last_successful_watcher_poll_utc": "2026-10-07T08:33:06Z",
     "status": "CURRENT_AUTHORITY_FETCHED",
     "transient_fetch_failures_utc": "2026-10-07T07:27:23Z through 2026-10-07T07:57:40Z",
-    "last_manual_fetch_utc": "2026-10-07T19:00:00Z",
+    "last_manual_fetch_utc": "2026-10-07T19:25:00Z",
     "latest_recovery_utc": "2026-10-07T16:52:20Z"
   },
   "watch_interval": "every_5_minutes",
   "watch_ref": "refs/heads/controller/remaining-work/authoritative",
-  "watch_sha": "e969d430284422a322778888c64d36ad40aa17ca",
+  "watch_sha": "8c1ce31dd341334ea673bf0c7fabd43cf2f5ff36",
   "watch_sha_remote_verified": true,
   "portfolio_acceptance": {
     "authority_sha": "9f483d99a6676ef497efa7d4fe81a6bd9bf40524",
@@ -436,7 +439,7 @@
   },
   "g02_gen2_preflight": {
     "observed_at_utc": "2026-10-07T19:00:00Z",
-    "status": "GEN2_FRESH_MAIN_PREFLIGHT_ONLY; PRODUCT_MUTATION_STOPPED_ON_A07_AUTHORITY_BOUNDARY",
+    "status": "GEN2_FRESH_MAIN_PREFLIGHT; GEN007_VERIFIED; A07_EXACT_CLOSURE_TRIAL_AUTHORIZED; FULL_MUTATION_NOT_READY",
     "new_generation_created": true,
     "worktree": "/private/tmp/area-g02-integration-gen2-20261007",
     "branch": "execution/h3-g02-integration-gen2-20261007",
@@ -452,9 +455,9 @@
       "exact_paths_removed_after_diagnostic": true,
       "candidate_commit_created": false
     },
-    "matrix_generation": "H3-G01-20261007-GEN-006",
-    "matrix_sha256": "ef9f048cca82daf5ebbcb1974f2120431ee401dc19c7c32609fdac40dd483fc6",
-    "authority_sha": "e969d430284422a322778888c64d36ad40aa17ca",
+    "matrix_generation": "H3-G01-20261007-GEN-007",
+    "matrix_sha256": "d9e54b4cd1e554975d3fd18b3d6e343129d428614fa373c3b4bc2418fcc61d95",
+    "authority_sha": "8c1ce31dd341334ea673bf0c7fabd43cf2f5ff36",
     "open_problems": [
       "H3-G02-A07-BASE-001",
       "H3-G02-A07-BASE-002",
@@ -471,7 +474,8 @@
     "execution_commits": [
       "b75e69e10c8353ee9618e4f82f97f901be9ddbac",
       "11db713be1763a3ddfd59d02f2087f016c77de7f"
-    ]
+    ],
+    "authorized_next_action": "Apply only audited A06 predecessor closure then A07 exact delta; run focused collection; stop if additional imports remain required."
   },
   "g01_terminal_receipt": "H3-G01 Gen006 verified at exact 0d873402958e966eda105427493f5b08a4cc5e03/tree 17a72c888de2a14bcd66f08f951a14054858bb08; fresh review APPROVE; exact verification VERIFIED_PASS; G02 preflight only and blocked on A07 dependency authority."
 }

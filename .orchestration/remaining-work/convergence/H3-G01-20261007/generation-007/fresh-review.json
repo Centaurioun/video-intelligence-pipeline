@@ -1,0 +1,22 @@
+{
+  "schema_version": "h3-g01-independent-feature-review.v1",
+  "run_id": "H3-G01-20261007-GEN-007",
+  "disposition": "APPROVE",
+  "candidate_sha": "36c68d68d0620a47743041329006028e0e02c933",
+  "candidate_tree": "6c00325ea4989968ab16cd7923f9d412b237800b",
+  "authority_sha": "8c1ce31dd341334ea673bf0c7fabd43cf2f5ff36",
+  "reviewed_scope": [
+    "convergence-matrix.json",
+    "launch-overlay.json",
+    "resolution-plan.json",
+    "refresh-evidence.json"
+  ],
+  "findings": [],
+  "limitations": [
+    "H3-G02 node owner-application digest remains stale at c1e2... while top-level Atlas/application binding is current cfc...; records distinguish these precisely.",
+    "G02 A07 closure is a bounded trial only; seven transitive imports remain excluded unless exact authorized closure resolves them.",
+    "F03 final target parity and sourceauth final-candidate rerun remain pending."
+  ],
+  "reviewer_model": "gpt-6-luna",
+  "reasoning": "medium"
+}

@@ -1,0 +1,30 @@
+{
+  "schema_version": "h3-g01-terminal-receipt.v1",
+  "run_id": "H3-G01-20261007-GEN-007",
+  "status": "VERIFIED_G02_PREFLIGHT_AND_A07_EXACT_CLOSURE_TRIAL_ONLY",
+  "candidate_sha": "36c68d68d0620a47743041329006028e0e02c933",
+  "candidate_tree": "6c00325ea4989968ab16cd7923f9d412b237800b",
+  "main_base_sha": "1bdf57b423ae84034184b8c4d2c441616c78301f",
+  "authority_sha": "8c1ce31dd341334ea673bf0c7fabd43cf2f5ff36",
+  "matrix_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-007/convergence-matrix.json",
+  "matrix_sha256": "d9e54b4cd1e554975d3fd18b3d6e343129d428614fa373c3b4bc2418fcc61d95",
+  "launch_overlay_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-007/launch-overlay.json",
+  "launch_overlay_sha256": "255005fbac62f6d610e7665574b1360bccaf9283e8bbc83b83bab4f73b2b6192",
+  "resolution_plan_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-007/resolution-plan.json",
+  "resolution_plan_sha256": "43f46f2e7a35d163d85739af32febbb9af133611180da3724f6e5410c5c7849b",
+  "fresh_review_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-007/fresh-review.json",
+  "fresh_review": "APPROVE",
+  "exact_verification_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-007/exact-verification.json",
+  "exact_verification": "VERIFIED_PASS",
+  "g02_branch": "execution/h3-g02-integration-gen2-20261007",
+  "g02_preflight_head": "11db713be1763a3ddfd59d02f2087f016c77de7f",
+  "allowed_next_action": "On exact G02 branch, perform authorized A06 predecessor closure followed by A07 delta only, prove blobs, run focused A07 collection; stop if additional imports remain absent.",
+  "open_problems": [
+    "H3-G02-A07-BASE-001",
+    "H3-G02-A07-BASE-002",
+    "H3-G02-F03-BASE-001"
+  ],
+  "g03": "LOCKED",
+  "canonical_main_mutated": false,
+  "product_integration_claimed": false
+}
