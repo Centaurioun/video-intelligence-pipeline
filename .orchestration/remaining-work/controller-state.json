@@ -11,10 +11,11 @@
   "progress_summary_ref": ".orchestration/remaining-work/atlas/progress.json",
   "open_problem_refs": [
     ".orchestration/remaining-work/runs/H3-G02/problems/H3-G02-A07-BASE-001.json",
-    ".orchestration/remaining-work/runs/H3-G02/problems/H3-G02-F03-BASE-001.json"
+    ".orchestration/remaining-work/runs/H3-G02/problems/H3-G02-F03-BASE-001.json",
+    ".orchestration/remaining-work/runs/H3-G02/problems/H3-G02-A07-BASE-002.json"
   ],
   "known_local_lineage_ref": ".orchestration/remaining-work/bootstrap/known-local-lineage-20261003.json",
-  "next_chunk": "ROUTE_G01_SUCCESSOR_REFRESH_TO_AREA_G_AND_CONSUME_G_HANDOFFS",
+  "next_chunk": "AWAIT_OWNER_AUTHORITY_FOR_A07_MINIMAL_DEPENDENCY_PATHS_OR_COMPATIBLE_SUCCESSOR",
   "toc_ref": ".orchestration/remaining-work/atlas/TABLE_OF_CONTENTS.md",
   "contract_registry_ref": ".orchestration/remaining-work/atlas/contract-registry.json",
   "authority_backlog_ref": ".orchestration/remaining-work/atlas/authority-backlog.json",
@@ -32,14 +33,14 @@
   "prompts_dispatched": true,
   "pre_dispatch_readiness_ref": ".orchestration/remaining-work/verification/pre-dispatch-hardening-readiness-20261003.json",
   "launch_base_sha": "1bdf57b423ae84034184b8c4d2c441616c78301f",
-  "phase9_status": "H3_E05_VERIFIED_V1_0_1; H3_G01_SUCCESSOR_REFRESH_READY_FOR_AREA_G; G02_A07_AND_F03_CLOSURE_GATES_PENDING; G03_LOCKED",
+  "phase9_status": "H3_E05_VERIFIED_V1_0_1; H3_G01_GEN_006_VERIFIED_G02_PREFLIGHT_ONLY; G02_BLOCKED_A07_MINIMAL_DEPENDENCY_AUTHORITY; G03_LOCKED",
   "last_dispatched_pack_ref": ".orchestration/remaining-work/launch-packs/batch-008/manifest.json",
   "current_launch_pack_dispatched": true,
-  "last_reconciliation_ref": ".orchestration/remaining-work/runs/portfolio-controller/area-handoff-consumption-20261007-r8.json",
-  "frontier_readiness_ref": ".orchestration/remaining-work/runs/portfolio-controller/g01-readiness-derivation-20261007-r2.json",
+  "last_reconciliation_ref": ".orchestration/remaining-work/runs/portfolio-controller/area-handoff-consumption-20261007-r9.json",
+  "frontier_readiness_ref": ".orchestration/remaining-work/runs/portfolio-controller/area-handoff-consumption-20261007-r9.json",
   "active_recovery_prompt_refs": [],
   "reconciliation_verification_ref": ".orchestration/remaining-work/runs/H3-B04/fresh-verification-20261007/verification.json",
-  "current_launch_pack_state": "H3_E05_VERIFIED_V1_0_1; H3_G01_SUCCESSOR_REFRESH_READY_FOR_AREA_G; G02_A07_AND_F03_CLOSURE_GATES_PENDING; G03_LOCKED",
+  "current_launch_pack_state": "H3_E05_VERIFIED_V1_0_1; H3_G01_GEN_006_VERIFIED_G02_PREFLIGHT_ONLY; G02_BLOCKED_A07_MINIMAL_DEPENDENCY_AUTHORITY; G03_LOCKED",
   "turn_boundary_sync": {
     "origin_main": "1bdf57b423ae84034184b8c4d2c441616c78301f",
     "local_main": "3db8266985a900b0a8af562631b6c25f58ea8d0c",
@@ -50,5 +51,6 @@
   },
   "owner_decision_ref": ".orchestration/remaining-work/runs/portfolio-controller/owner-decisions-h3-g02-convergence-20261007.json",
   "source_authority_admin_base": "fadd9685f7e492ca7245d2f46947389f4b438232",
-  "handoff_reconciliation_verification_ref": ".orchestration/remaining-work/runs/portfolio-controller/verifications/area-e05-v101-requalification-reconciliation-20261007.json"
+  "handoff_reconciliation_verification_ref": ".orchestration/remaining-work/runs/portfolio-controller/verifications/area-g-g01-gen006-consumption-20261007.json",
+  "owner_action_required_ref": ".orchestration/remaining-work/runs/H3-G02/problems/H3-G02-A07-BASE-002.json"
 }

@@ -1,0 +1,37 @@
+{
+  "schema_version": "portfolio-area-handoff-consumption.v4",
+  "record_id": "AREA-G-G01-GEN006-AND-A07-BOUNDARY-CONSUMPTION-20261007-001",
+  "authority_base": "e969d430284422a322778888c64d36ad40aa17ca",
+  "canonical_main": "1bdf57b423ae84034184b8c4d2c441616c78301f",
+  "area_g_controller_head": "64853c98c7bd776f8b962bc4b9a6237bac50c4a2",
+  "g01_candidate": {
+    "sha": "0d873402958e966eda105427493f5b08a4cc5e03",
+    "tree": "17a72c888de2a14bcd66f08f951a14054858bb08",
+    "matrix_sha256": "ef9f048cca82daf5ebbcb1974f2120431ee401dc19c7c32609fdac40dd483fc6",
+    "status": "VERIFIED_G02_PREFLIGHT_ONLY_BLOCKED_A07_SCOPE_AUTHORITY",
+    "review": "APPROVE",
+    "exact_verification": "VERIFIED_PASS",
+    "source_manifest": ".orchestration/remaining-work/runs/H3-G01/generation-006/source-manifest.json"
+  },
+  "g02_preflight": {
+    "product_candidate_created": false,
+    "product_mutation": false,
+    "problem_ids": [
+      "H3-G02-A07-BASE-001",
+      "H3-G02-A07-BASE-002",
+      "H3-G02-F03-BASE-001"
+    ],
+    "new_owner_boundary": "Seven transitive paths required for A07 test collection are absent from fresh main and outside the exact 3+2 authorized predecessor deltas."
+  },
+  "owner_action_required": {
+    "options": [
+      "Authorize an exact minimal A07 dependency path and blob closure with scope basis.",
+      "Provide a compatible accepted A07 successor whose frozen authority covers the required minimal closure."
+    ],
+    "do_not_authorize_by_inference": true
+  },
+  "g03": "LOCKED",
+  "portfolio_executed_g01_g03": false,
+  "canonical_main_mutation": false,
+  "gate_promotion": false
+}

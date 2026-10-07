@@ -1,0 +1,59 @@
+{
+  "schema_version": "portfolio-area-g01-generation-consumption.v1",
+  "source_ref": "refs/heads/controller/area/G",
+  "source_head": "64853c98c7bd776f8b962bc4b9a6237bac50c4a2",
+  "candidate_sha": "0d873402958e966eda105427493f5b08a4cc5e03",
+  "candidate_tree": "17a72c888de2a14bcd66f08f951a14054858bb08",
+  "authority_sha": "e969d430284422a322778888c64d36ad40aa17ca",
+  "artifacts": {
+    "matrix": {
+      "source_path": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-006/convergence-matrix.json",
+      "source_blob_oid": "addfaccb0b611dde6c2c0b39b2b1ad2b2af551c3",
+      "sha256": "ef9f048cca82daf5ebbcb1974f2120431ee401dc19c7c32609fdac40dd483fc6",
+      "portfolio_path": ".orchestration/remaining-work/runs/H3-G01/generation-006/matrix.json"
+    },
+    "overlay": {
+      "source_path": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-006/launch-overlay.json",
+      "source_blob_oid": "d8349ed21f309b69f8697a9bddab34fa02469473",
+      "sha256": "95a4ab1e7357d29f2fc546e88a6c7e4b94a620052dbbc7e1072e1197ba0d7c9e",
+      "portfolio_path": ".orchestration/remaining-work/runs/H3-G01/generation-006/launch-overlay.json"
+    },
+    "resolution": {
+      "source_path": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-006/resolution-plan.json",
+      "source_blob_oid": "fb1521b9f006c59c9dd8a1167b34df8bd4650248",
+      "sha256": "def670fa014cc38c72a23bbf6a252d3ab785b40e0093c269d1a23977e9ccc9c5",
+      "portfolio_path": ".orchestration/remaining-work/runs/H3-G01/generation-006/resolution-plan.json"
+    },
+    "refresh_evidence": {
+      "source_path": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-006/refresh-evidence.json",
+      "source_blob_oid": "d2ca08dd8480d8a63e023f4d07762954ad0ff73d",
+      "sha256": "04f1cc9c83f4f311cfa5c2c4833e2e96507b066039a09c7697622cd46ee5dfba",
+      "portfolio_path": ".orchestration/remaining-work/runs/H3-G01/generation-006/refresh-evidence.json"
+    },
+    "review": {
+      "source_path": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-006/fresh-review.json",
+      "source_blob_oid": "9b3d7326a6bb42ae7dfe87e90d0ba1c244b7fab2",
+      "sha256": "3fb957e0e553017b1c48cc5210d8b12aff225691dcd8154eb04c5a4618d7620a",
+      "portfolio_path": ".orchestration/remaining-work/runs/H3-G01/generation-006/fresh-review.json"
+    },
+    "verification": {
+      "source_path": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-006/exact-verification.json",
+      "source_blob_oid": "1ad7dc5ca0fef6f2f0a62cbf6257b500f838ce62",
+      "sha256": "8797630b4142edbd2aeb57d41f4179175e72b32bbee0ee9a32c990cdf780a7c6",
+      "portfolio_path": ".orchestration/remaining-work/runs/H3-G01/generation-006/exact-verification.json"
+    },
+    "terminal": {
+      "source_path": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-006/terminal-receipt.json",
+      "source_blob_oid": "50255e56b921e5e4b6a5271a17f5fcc0e52e1a7e",
+      "sha256": "d0922fe9e7f1a1285284bcc608cf1fea31c4c7f2e4205e5b8065919f1871ecce",
+      "portfolio_path": ".orchestration/remaining-work/runs/H3-G01/generation-006/terminal-receipt.json"
+    },
+    "problem": {
+      "source_path": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-006/problems/H3-G02-A07-BASE-002.json",
+      "source_blob_oid": "4797c958f8ce03d7d89f3fd875f559820050fdc0",
+      "sha256": "b851fae577240d585f8b07981146352c5b04e645dc658c343bc33420fb469910",
+      "portfolio_path": ".orchestration/remaining-work/runs/H3-G01/generation-006/H3-G02-A07-BASE-002.json"
+    }
+  },
+  "disposition": "VERIFIED_G02_PREFLIGHT_ONLY_BLOCKED_A07_SCOPE_AUTHORITY"
+}

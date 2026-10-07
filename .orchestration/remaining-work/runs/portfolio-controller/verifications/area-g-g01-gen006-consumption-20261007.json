@@ -1,0 +1,41 @@
+{
+  "schema_version": "portfolio-area-handoff-verification.v1",
+  "verification_id": "AREA-G-G01-GEN006-CONSUMPTION-20261007-001",
+  "portfolio_authority_parent": "e969d430284422a322778888c64d36ad40aa17ca",
+  "area_g_controller_head": "64853c98c7bd776f8b962bc4b9a6237bac50c4a2",
+  "g01_candidate": {
+    "sha": "0d873402958e966eda105427493f5b08a4cc5e03",
+    "tree": "17a72c888de2a14bcd66f08f951a14054858bb08",
+    "run_id": "H3-G01-20261007-GEN-006",
+    "authority_sha": "e969d430284422a322778888c64d36ad40aa17ca",
+    "matrix_sha256": "ef9f048cca82daf5ebbcb1974f2120431ee401dc19c7c32609fdac40dd483fc6",
+    "review": "APPROVE",
+    "exact_verification": "VERIFIED_PASS",
+    "scope": "G02 preflight only"
+  },
+  "new_problem": {
+    "id": "H3-G02-A07-BASE-002",
+    "status": "OPEN_AUTHORITY_BOUNDARY",
+    "required_paths": [
+      "src/gate0/feasibility/__init__.py",
+      "src/gate0/feasibility/macos_stage_b_evidence_authority.py",
+      "src/gate0/feasibility/macos_stage_b_evidence_constants.py",
+      "src/gate0/feasibility/macos_stage_b_evidence_git.py",
+      "src/gate0/feasibility/macos_stage_b_evidence_macho.py",
+      "tests/gate0/unit/evidence_dag_fixtures.py",
+      "tests/gate0/unit/evidence_dag_oracle_manifest.py"
+    ],
+    "authority_granted": false,
+    "product_candidate_created": false
+  },
+  "independent_reconciliation_checks": {
+    "candidate_commit_and_tree_resolve": "PASS",
+    "review_and_verification_bind_same_candidate_tree_and_matrix_digest": "PASS",
+    "terminal_receipt_open_problems_match_new_A07_boundary": "PASS",
+    "exact_predecessor_closure_audit_is_three_plus_two_paths": "PASS",
+    "new_paths_remain_unauthorized": "PASS",
+    "canonical_main_mutation": false,
+    "gate_promotion": false
+  },
+  "disposition": "G01_VERIFIED_G02_PREFLIGHT_ONLY; G02_BLOCKED_PENDING_NEW_OWNER_BOUNDARY; G03_LOCKED"
+}

@@ -1,0 +1,50 @@
+{
+  "schema_version": "remaining-work-problem.v1",
+  "problem_id": "H3-G02-A07-BASE-002",
+  "run_id": "H3-G01-20261007-GEN-006",
+  "status": "OPEN_AUTHORITY_BOUNDARY",
+  "severity": "BLOCKING_G02_A07_INTEGRATION",
+  "summary": "Exact authorized A05->A06 three-path plus A06->A07 two-path deltas do not provide seven transitive imports required for focused test collection on fresh origin/main.",
+  "evidence": {
+    "base_sha": "1bdf57b423ae84034184b8c4d2c441616c78301f",
+    "a05_sha": "bf7e68e856cc64ddc5ca86be8172331320f77e74",
+    "a06_sha": "e81afeff19362c2e39a6b39d991f5843988910bd",
+    "a07_sha": "a7f57f08d8b3755a81751627a9566088633129f3",
+    "allowed_a05_a06_paths": [
+      "tests/gate0/unit/evidence_dag_interface_manifest.py",
+      "tests/gate0/unit/test_evidence_boundary.py",
+      "tests/gate0/unit/test_evidence_seal.py"
+    ],
+    "allowed_a06_a07_paths": [
+      "tests/gate0/unit/test_evidence_projection.py",
+      "tests/gate0/unit/test_evidence_seal.py"
+    ],
+    "additional_paths": [
+      "src/gate0/feasibility/__init__.py",
+      "src/gate0/feasibility/macos_stage_b_evidence_authority.py",
+      "src/gate0/feasibility/macos_stage_b_evidence_constants.py",
+      "src/gate0/feasibility/macos_stage_b_evidence_git.py",
+      "src/gate0/feasibility/macos_stage_b_evidence_macho.py",
+      "tests/gate0/unit/evidence_dag_fixtures.py",
+      "tests/gate0/unit/evidence_dag_oracle_manifest.py"
+    ],
+    "focused_test_result": "COLLECTION_FAILED_MISSING_MODULES",
+    "area_g_controller_head": "64853c98c7bd776f8b962bc4b9a6237bac50c4a2",
+    "g01_candidate_sha": "0d873402958e966eda105427493f5b08a4cc5e03",
+    "g01_candidate_tree": "17a72c888de2a14bcd66f08f951a14054858bb08",
+    "g01_matrix_sha256": "ef9f048cca82daf5ebbcb1974f2120431ee401dc19c7c32609fdac40dd483fc6",
+    "source_artifact_ref": ".orchestration/remaining-work/runs/H3-G01/generation-006/H3-G02-A07-BASE-002.json",
+    "source_manifest_ref": ".orchestration/remaining-work/runs/H3-G01/generation-006/source-manifest.json"
+  },
+  "bounded_resolution_options": [
+    "Owner/authority publishes an exact minimal dependency closure path+blob list and scope basis; then re-run collection and A07 focused/regression tests.",
+    "Owning Area-A provides a fresh compatible A07 successor whose frozen scope/authority makes the minimal closure executable on the current base."
+  ],
+  "prohibitions": [
+    "Do not import whole A05/A06/A07 trees.",
+    "Do not add any of the seven paths without exact current authority.",
+    "Do not claim the collection failure is behavioral.",
+    "Do not mutate canonical main."
+  ],
+  "owner_action_required": true
+}
