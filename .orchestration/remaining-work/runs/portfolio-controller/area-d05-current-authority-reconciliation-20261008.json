@@ -1,0 +1,53 @@
+{
+  "schema_version": "portfolio-area-handoff-reconciliation.v1",
+  "goal_id": "REMAINING_WORK_PORTFOLIO_CONTROLLER_CONTINUOUS_COMPLETION",
+  "area": "D",
+  "validated_controller_ref": "refs/heads/controller/area/D",
+  "validated_controller_head": "b931e56f3e196851d0cfcbb6732dfd2a06429dac",
+  "validated_handoff_ref": ".orchestration/remaining-work/runs/AREA-D-AUTONOMOUS-D02-D05-COMPLETION/area-d-to-portfolio-handoff.json",
+  "validated_handoff_status": "AREA_D_CURRENT_SCOPE_COMPLETE",
+  "portfolio_authority_head": "282df7142da9b23cb024b92f8c0db5037140f2b1",
+  "candidate": {
+    "sha": "766a04213d95b1aba22dd09146471bbf30801635",
+    "tree": "1e46eb8996a8b38d1ee99e0137efe5bc2903bbab",
+    "execution_ref": "refs/heads/execution/h3-d05-d04-successor-20261007",
+    "fresh_remote_ref_sha": "766a04213d95b1aba22dd09146471bbf30801635",
+    "dependencies": {
+      "H3-D02": {
+        "sha": "05283ba6aee71834c2fdcadfa677549ccbdf8f8c",
+        "tree": "d43cb7383adc0644c3cede7703c7c3479d2a9a7e"
+      },
+      "H3-D03": {
+        "sha": "40f468214d2c939ab11ead5d9c9d142bd63b2cca",
+        "tree": "212a8efaf87ce28bf8401914b968b5a0f9c1ce92"
+      },
+      "H3-D04": {
+        "sha": "af893c9d6c076e6d16ec7bf844ec415d55a04e4e",
+        "tree": "4be952aca290fe0ea03c2500a42da6ebecaf3c50"
+      }
+    }
+  },
+  "verification_provenance": {
+    "gate1_unit_and_integration": "120 passed",
+    "retrieval_and_query_modality": "11 passed",
+    "compileall": "PASS",
+    "diff_check": "PASS",
+    "workspace_verifier": "FAILED_WITH_BASELINE_FINDINGS; secret scan PASS_NO_MATCHES"
+  },
+  "review_provenance": {
+    "independent_reviews": 2,
+    "disposition": "NO_BLOCKING_FINDINGS"
+  },
+  "current_contract_fingerprints_match_atlas": true,
+  "partial_omission_semantics": "FAILED != OMITTED; explicit D04 OMITTED row preserved",
+  "portfolio_disposition": "H3-D05 remains VERIFIED; exact candidate/tree and provenance freshly bind",
+  "limits": {
+    "real_benchmark": false,
+    "winner": false,
+    "provider_or_cloud": false,
+    "model_download_or_change": false,
+    "protected_archive_media": false,
+    "gate_promotion": false,
+    "canonical_main_mutated": false
+  }
+}
