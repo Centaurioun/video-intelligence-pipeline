@@ -25,10 +25,10 @@
       "state": "BUILD_GREEN_HANDOFF_PUBLISHED_WAITING_PORTFOLIO_ACCEPTANCE",
       "candidate_sha": "e81afeff19362c2e39a6b39d991f5843988910bd",
       "candidate_tree": "8653cc1487ff4cccf296018f1bba03388e56f879",
-      "execution_branch_head": "e5af7642f35d3e93bcbaf820cdb4f2b18865641b",
-      "review": "PASS; fresh Luna Medium review of spec-derived S9 member mapping",
-      "focused_tests": "294 passed in 131.04s; Task9 140 + hooks 4 + seal hooks 2; Task10 8 passed",
-      "preflight": "Core/dependencies/contracts/implementation authority MATCH; FAIL_OPEN_PROBLEM_PRESENT for the owner-authorized predecessor compatibility target",
+      "execution_branch_head": "888a57c206ced52962b046da073f3f222b3b5ad2",
+      "review": "PASS; exact candidate review against authority 8033e65d070e029df746408cf3740b1b0f87722c and overlay SHA256 9ebae83f10edde97f06cd9e870fbe900c90d85cfd31acdef95cb1fd301522eef",
+      "focused_tests": "current-bound exact candidate: 294 passed in 133.95s",
+      "preflight": "Core/dependencies/contracts/implementation authority/problem disposition MATCH; generic preflight FAIL_BASE_NOT_ANCESTOR_OF_CURRENT_MAIN; explicit owner authorization binds exact accepted A05 and prohibits main integration.",
       "problem_ids": [
         "H3-A06-PREDECESSOR-COMPAT-001"
       ],
@@ -51,7 +51,7 @@
   ],
   "execution_branch": {
     "base_sha": "bf7e68e856cc64ddc5ca86be8172331320f77e74",
-    "head_sha": "e5af7642f35d3e93bcbaf820cdb4f2b18865641b",
+    "head_sha": "888a57c206ced52962b046da073f3f222b3b5ad2",
     "ref": "refs/heads/execution/h3-a06-owner-refresh-20261007",
     "working_tree": "clean",
     "worktree": "/private/tmp/h3-a06-owner-refresh-20261007",
@@ -106,9 +106,9 @@
     "local_main_sha": "3db8266985a900b0a8af562631b6c25f58ea8d0c",
     "origin_main_sha": "1bdf57b423ae84034184b8c4d2c441616c78301f"
   },
-  "next_action": "Await Portfolio acceptance/disposition of the exact fresh A06 candidate; then freshly fetch authority and requalify A07 before any A07 execution.",
+  "next_action": "Await Portfolio acceptance/disposition of the exact current-bound A06 candidate; then freshly fetch authority and requalify A07 before any A07 execution.",
   "portfolio_authority_ref": "origin/controller/remaining-work/authoritative",
-  "portfolio_authority_sha_observed": "a107220b64927359a2e71b29657ee10e579c8dd0",
+  "portfolio_authority_sha_observed": "8033e65d070e029df746408cf3740b1b0f87722c",
   "schema_version": "area-controller-state.v1",
   "status": "A06_BUILD_GREEN_HANDOFF_PUBLISHED_WAITING_PORTFOLIO_ACCEPTANCE",
   "terminal_evidence": {

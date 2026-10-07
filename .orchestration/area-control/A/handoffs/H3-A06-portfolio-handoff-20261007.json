@@ -1,7 +1,7 @@
 {
   "task": "H3-A06",
   "status": "BUILD_GREEN_HANDOFF_PUBLISHED_WAITING_PORTFOLIO_ACCEPTANCE",
-  "authority_head": "a107220b64927359a2e71b29657ee10e579c8dd0",
+  "authority_head": "8033e65d070e029df746408cf3740b1b0f87722c",
   "candidate": {
     "sha": "e81afeff19362c2e39a6b39d991f5843988910bd",
     "tree": "8653cc1487ff4cccf296018f1bba03388e56f879",
@@ -11,7 +11,7 @@
   "execution_branch": {
     "ref": "refs/heads/execution/h3-a06-owner-refresh-20261007",
     "candidate_sha": "e81afeff19362c2e39a6b39d991f5843988910bd",
-    "durable_head": "e5af7642f35d3e93bcbaf820cdb4f2b18865641b",
+    "durable_head": "888a57c206ced52962b046da073f3f222b3b5ad2",
     "remote_fetch_back_verified": true
   },
   "changed_paths": [
@@ -36,13 +36,17 @@
     }
   ],
   "preflight": {
-    "core_contract_dependency_and_implementation_authority_checks": "MATCH",
-    "status": "FAIL_OPEN_PROBLEM_PRESENT",
-    "global_atlas_mutation": false
+    "core_contract_dependency_implementation_authority_and_problem_disposition": "MATCH",
+    "status": "FAIL_BASE_NOT_ANCESTOR_OF_CURRENT_MAIN",
+    "authorized_basis": "Portfolio owner authorization names exact accepted A05 lineage and forbids canonical-main integration; preserve this generic preflight result without mutating Atlas."
   },
   "durable_verification": ".orchestration/remaining-work/runs/H3-A06/verification-owner-refresh-20261007.json",
   "unlocks": [
     "H3-A07 only after Portfolio records this exact candidate accepted and makes A07 executable"
   ],
-  "push_status": "execution branch pushed and fetch-back verified"
+  "push_status": "execution branch pushed and fetch-back verified",
+  "current_authority_overlay_sha256": "9ebae83f10edde97f06cd9e870fbe900c90d85cfd31acdef95cb1fd301522eef",
+  "current_bound_verification": "294 passed in 133.95s; exact candidate checkout e81afeff19362c2e39a6b39d991f5843988910bd",
+  "current_bound_feature_review": "PASS; no material findings",
+  "global_atlas_mutation": false
 }

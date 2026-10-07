@@ -38,7 +38,7 @@
     "h3_a06": "READY",
     "h3_a07": "PLANNED"
   },
-  "portfolio_authority_head": "a107220b64927359a2e71b29657ee10e579c8dd0",
+  "portfolio_authority_head": "8033e65d070e029df746408cf3740b1b0f87722c",
   "prompt_core_ref": ".orchestration/remaining-work/prompts/H3-A06/core.md",
   "prompt_core_sha256": "4d716726a0861332d0bc21b24b36692a0a48d8d1e8adf22df28abfb3ae9277e9",
   "prompt_core_version": "h3-a06-core-v1.0.0",
@@ -61,7 +61,13 @@
   "requested_operation_class": "IMPLEMENTATION_AND_TEST_EXECUTION",
   "owner_authority_overlay": {
     "path": ".orchestration/remaining-work/prompts/H3-A06/overlay-owner-authorized-a05-reconciliation-20261007.json",
-    "sha256": "ef6b8d35257f9e20d71138be735722796db504559d4104e9d008a6718937ef20",
-    "requested_operation_class": "IMPLEMENTATION_AND_TEST_EXECUTION"
-  }
+    "sha256": "9ebae83f10edde97f06cd9e870fbe900c90d85cfd31acdef95cb1fd301522eef",
+    "requested_operation_class": "IMPLEMENTATION_AND_TEST_EXECUTION",
+    "authorized_problem_ids": [
+      "H3-A06-PREDECESSOR-COMPAT-001"
+    ],
+    "open_problem_ids": []
+  },
+  "preflight_disposition": "FAIL_BASE_NOT_ANCESTOR_OF_CURRENT_MAIN; required frozen-core, dependency, contract, implementation authority, and problem/delta checks match; explicit owner authorization requires exact accepted A05 isolated lineage and prohibits main integration.",
+  "review_disposition": "PASS current-bound against candidate e81afeff19362c2e39a6b39d991f5843988910bd and authority overlay SHA256 9ebae83f10edde97f06cd9e870fbe900c90d85cfd31acdef95cb1fd301522eef"
 }
