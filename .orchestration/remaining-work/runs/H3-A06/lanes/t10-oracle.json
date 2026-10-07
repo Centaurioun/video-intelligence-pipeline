@@ -1,0 +1,55 @@
+{
+  "schema_version": "h3-a06-t10-oracle.v1",
+  "goal_id": "AREA_A_CONTINUOUS_SUCCESSOR_CHAIN_COMPLETION",
+  "lane_id": "H3-A06-T10-INVENTORY-ORACLE-20261007",
+  "task": "H3-A06 Task 10 read-only inventory oracle",
+  "status": "COMPATIBILITY_ASSERTIONS_MISSING_OR_UNVERIFIABLE",
+  "base_sha": "bf7e68e856cc64ddc5ca86be8172331320f77e74",
+  "base_tree": "5653314ba59daa818394f78cc17248478fdf9e5b",
+  "expected": {
+    "task10_subject": "exact N4A transient application remains the N5 subject; no S9/handoff retargeting",
+    "task11": {
+      "P19": "preserved four reference classes/arms and existing semantics",
+      "P20": "preserved closed two-mode retention semantics",
+      "measurement_only_keys": ["requirements_blob_sha256", "cms_signature_blob_sha256"]
+    },
+    "tasks12_13_14_16_s9_members": [
+      ["executable_code_region", "executable-code-region.bin"],
+      ["info_plist", "Info.plist"],
+      ["code_resources", "CodeResources"],
+      ["superblob_index", "superblob-index.bin"],
+      ["code_directory", "CodeDirectory"],
+      ["entitlements_blob", "Entitlements.blob"],
+      ["der_entitlements_blob", "DER-Entitlements.blob"],
+      ["identity", "identity.json"]
+    ],
+    "task15": "no behavior or authority change"
+  },
+  "governing_refs": {
+    "frozen_task10_plan": "git blob 5770a349b2b052e201d9c49b78092cb41bb38d39 lines 213-226",
+    "frozen_member_set": "git blob d3d7a4611e375317e651049bceb345fe0d879744 lines 19-38",
+    "frozen_downstream_boundary": "git blob d3d7a4611e375317e651049bceb345fe0d879744 lines 226-230",
+    "prior_p19_p20": "git blob aad90adfedd616eee25b8302ce4f937130462bd6 lines 6610-6617, 25393-25448",
+    "task10_frozen_core": ".orchestration/remaining-work/prompts/H3-A06/core.json lines 75-77"
+  },
+  "observed": {
+    "interface_manifest": {
+      "path": "tests/gate0/unit/evidence_dag_interface_manifest.py",
+      "lines": "1068-1120",
+      "finding": "SignedImageProjection lists seven retained byte fields and both digest fields, but does not pin the fixed eight S9 member key/name inventory or P19/P20 semantics.",
+      "other_lines": "1123-1180 has source_application typed N4ATransientApplication; 1229-1231 has only generic projection_members tuple type."
+    },
+    "seal_tests": {
+      "path": "tests/gate0/unit/test_evidence_seal.py",
+      "lines": "1-16",
+      "finding": "Only two Task-7/8 tests exist; none of the four frozen Task-10 named inventory assertions are present."
+    }
+  },
+  "delta": [
+    "Missing four named assertions: transient-app subject; P19/P20 plus exact two digest-only keys; exact eight fixed S9 members; Task15 unchanged.",
+    "Manifest structure offers adjacent evidence for transient application and digest field names, but there is no direct downstream compatibility oracle and exact member inventory is unpinned.",
+    "No product or test files modified; no tests run (read-only oracle assignment)."
+  ],
+  "test_command_if_run": "PYTHONPATH=.:src .venv-gate0/bin/pytest -q tests/gate0/unit/test_evidence_seal.py -k 'downstream_task10 or task11_p19 or s9_inventory or task15_has_no'",
+  "durable_memo": ".orchestration/remaining-work/runs/H3-A06/lanes/t10-oracle.json"
+}
