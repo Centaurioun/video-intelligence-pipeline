@@ -11,11 +11,11 @@
   },
   "status": "WAITING_EXTERNAL_DEPENDENCY",
   "watch_ref": "refs/heads/controller/remaining-work/authoritative",
-  "watch_sha": "4fb65f5ed2c6276d40a57b927dc6bf0c4112f2d9",
+  "watch_sha": "0c5c81b18b88cf949690c43ee6a33269199d0b30",
   "watch_sha_remote_verified": true,
   "watch_automation_id": "area-g-dependency-watcher",
   "watch_interval": "every_5_minutes",
-  "last_observed_at_utc": "2026-10-07T04:00:26Z",
+  "last_observed_at_utc": "2026-10-07T04:10:37Z",
   "required_terminal_roots": [
     "H3-A07",
     "H3-B05",
@@ -35,13 +35,15 @@
       "execution_candidate_sha": "2737b3499780dc66ced3cf8b06da53b63aa556b0"
     },
     "H3-C05": {
-      "state": "READY",
-      "candidate_sha": null,
-      "prompt_core_ref": ".orchestration/remaining-work/prompts/H3-C05/v1.0.4/core.md",
-      "prompt_core_sha256": "a701040d734435478e72cd1ca14092b3cec1d98cc914805ecc3b5a4a51ce67c3",
-      "dispatch_status": "DISPATCHED",
-      "dispatch_ref": ".orchestration/remaining-work/runs/H3-C05/parallel-dispatch-20261007.json",
-      "dispatch_base_sha": "1bdf57b423ae84034184b8c4d2c441616c78301f"
+      "state": "VERIFIED",
+      "candidate_sha": "8058309f465d87cb2b468e830cdb711a20ad59b4",
+      "candidate_tree": "3c44fb9e5d87229bc365543cd0329b5ab070ae3a",
+      "execution_candidate_sha": "8058309f465d87cb2b468e830cdb711a20ad59b4",
+      "verification_ref": ".orchestration/remaining-work/runs/H3-C05/fresh-verification-20261007/verification.json",
+      "feature_review_ref": ".orchestration/remaining-work/runs/H3-C05/reviews/final-feature-review-20261007.json",
+      "temporal_review_ref": ".orchestration/remaining-work/runs/H3-C05/reviews/temporal-evidence-critic-20261007.json",
+      "feature_review": "APPROVE_WITH_NONBLOCKING_SUGGESTION",
+      "temporal_review": "APPROVE_WITH_SUGGESTION"
     },
     "H3-D05": {
       "state": "PLANNED",
@@ -57,7 +59,7 @@
     }
   },
   "gate_result": "NOT_READY",
-  "gate_reason": "The current authoritative Atlas has H3-C05 dispatched under refreshed core v1.0.4 but still without a terminal candidate identity, and H3-D05 remains PLANNED without one. H3-A07, H3-B05, H3-E05, and H3-F03 are VERIFIED with exact current candidate identities. Historical branches and dirty working-tree evidence are excluded from readiness inference.",
+  "gate_reason": "H3-A07, H3-B05, H3-C05, H3-E05, and H3-F03 are VERIFIED with current candidate identities and evidence. H3-D05 remains PLANNED without a candidate identity, so H3-G01 HARD_BUILD dependencies are incomplete. Historical branches and dirty working-tree evidence are excluded from readiness inference.",
   "next_action": "Continue periodic fetches of the authoritative ref and re-read exact root receipts. Launch H3-G01 only after all six required roots satisfy current dependency semantics with immutable candidate identities.",
   "g01_frozen_core": ".orchestration/remaining-work/prompts/H3-G01/core.md",
   "g01_frozen_core_version": "h3-g01-core-v1.0.0",
