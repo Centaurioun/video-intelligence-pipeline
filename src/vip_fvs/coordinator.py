@@ -1,12 +1,13 @@
 """Fail-closed orchestration for the local functional vertical slice."""
 from __future__ import annotations
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass, is_dataclass
 import hashlib, json, subprocess, sys
 from pathlib import Path
-from typing import Any, Callable, Mapping, Protocol
+from typing import Any, Callable, Mapping, Protocol, Sequence
 
 from . import local_semantic
 from .pilot_authorization import load_pilot_authorization, require_pilot_authorization
+from .semantic_index import SemanticIndexEngine, SemanticSpace
 
 class CoordinatorNotConfigured(RuntimeError):
     """Invocation before integration services are installed."""
@@ -22,6 +23,114 @@ class CoordinatorConfig:
 
 Stage = Callable[[dict[str, Any]], Mapping[str, Any]]
 STAGE_ORDER = ("inventory", "retrieval", "refinement", "editorial", "render", "verification", "qc")
+
+
+def _checked_product_inputs(runtime: Any, semantic_space: Any) -> local_semantic.CheckedLocalSemanticRuntime:
+    if not isinstance(runtime, local_semantic.CheckedLocalSemanticRuntime):
+        raise ValueError("CHECKED_RUNTIME_REQUIRED")
+    if not isinstance(semantic_space, SemanticSpace):
+        raise ValueError("SEMANTIC_SPACE_REQUIRED")
+    if semantic_space != runtime.semantic_space:
+        raise ValueError("SEMANTIC_SPACE_RUNTIME_MISMATCH")
+    return runtime
+
+
+def _generation_spec(engine: SemanticIndexEngine, space: SemanticSpace) -> Any:
+    spec = engine.build_generation_spec(space)
+    if getattr(spec, "space", None) != space:
+        raise ValueError("GENERATION_SEMANTIC_SPACE_MISMATCH")
+    if not getattr(spec, "generation_id", None) or not getattr(spec, "space_id", None):
+        raise ValueError("GENERATION_IDENTITY_REQUIRED")
+    return spec
+
+
+def _runtime_provenance(runtime: local_semantic.CheckedLocalSemanticRuntime) -> dict[str, Any]:
+    return {"fake": runtime.fake, "runtime_identity": runtime.runtime_identity}
+
+
+def _record(value: Any) -> Any:
+    if is_dataclass(value):
+        return asdict(value)
+    if isinstance(value, Mapping):
+        return {str(key): _record(item) for key, item in value.items()}
+    if isinstance(value, (tuple, list)):
+        return [_record(item) for item in value]
+    if isinstance(value, Path):
+        return str(value)
+    return value
+
+
+def index_local_source(
+    source: str | Path,
+    index_root: str | Path,
+    *,
+    runtime: local_semantic.CheckedLocalSemanticRuntime,
+    semantic_space: SemanticSpace,
+    engine: SemanticIndexEngine,
+    pilot_authorization: Any = None,
+    model_contract: Any = None,
+    output_root: str | Path | None = None,
+) -> dict[str, Any]:
+    """Index one local source through the checked, single-source engine seam.
+
+    Real indexing is gated by the existing source-bound pilot authorization
+    contract. Fake runtimes are explicit synthetic/test executions.
+    """
+    checked = _checked_product_inputs(runtime, semantic_space)
+    source_path, root = Path(source), Path(index_root)
+    if not checked.fake:
+        if isinstance(pilot_authorization, (str, Path)):
+            pilot_authorization = load_pilot_authorization(Path(pilot_authorization))
+        if model_contract is None or output_root is None:
+            raise ValueError("REAL_MEDIA_AUTHORIZATION_CONTEXT_REQUIRED")
+        require_pilot_authorization(
+            pilot_authorization,
+            source_path=source_path,
+            model_contract=model_contract,
+            index_root=root,
+            output_root=Path(output_root),
+        )
+    spec = _generation_spec(engine, semantic_space)
+    result = engine.index_source(source_path, root, spec, checked.image_embedder)
+    return {
+        "operation": "index-local",
+        "generation_id": spec.generation_id,
+        "space_id": spec.space_id,
+        "indexed": int(result.indexed),
+        "skipped": int(result.skipped),
+        "reused": int(result.reused),
+        "failed": int(result.failed),
+        "runtime": _runtime_provenance(checked),
+    }
+
+
+def query_local_index(
+    index_root: str | Path,
+    query: str | Sequence[str],
+    *,
+    runtime: local_semantic.CheckedLocalSemanticRuntime,
+    semantic_space: SemanticSpace,
+    engine: SemanticIndexEngine,
+    top_k: int = 5,
+) -> dict[str, Any]:
+    """Query an existing local generation without accepting a source path."""
+    checked = _checked_product_inputs(runtime, semantic_space)
+    if top_k < 1:
+        raise ValueError("INVALID_TOP_K")
+    texts = [str(query)] if isinstance(query, str) else [str(item) for item in query]
+    if not texts or any(not text.strip() for text in texts):
+        raise ValueError("NO_QUERIES")
+    spec = _generation_spec(engine, semantic_space)
+    results = engine.query(Path(index_root), spec, texts, checked.text_embedder, top_k=top_k)
+    hits = [_record(hit) for text in texts for hit in results[text]]
+    return {
+        "operation": "query-local",
+        "generation_id": spec.generation_id,
+        "space_id": spec.space_id,
+        "query_count": len(texts),
+        "hits": hits,
+        "runtime": _runtime_provenance(checked),
+    }
 
 def _write_json(path: Path, value: Any) -> str:
     path.parent.mkdir(parents=True, exist_ok=True)

@@ -1,0 +1,43 @@
+{
+  "schema_version": "remaining-work-lane-handoff.v1",
+  "portfolio_id": "Remaining-Work Atlas H3",
+  "goal_id": "REMAINING_WORK_AUTHORITY_BOOTSTRAP_P0A_AND_B05_PREPARATION",
+  "lane_id": "RW-H3-B05-COORDINATOR-IMPL-20261007",
+  "task_id": "H3-B05",
+  "status": "BUILD_GREEN",
+  "base_sha": "74773c74974ca606975ab606e27ce4ccbbead411",
+  "base_tree": "13492ccb3fee1bb6f2c30de456df3d42a1e37c1c",
+  "scope": "Implement the coordinator single-source local index/query APIs only; no CLI or test edits.",
+  "changed_paths": [
+    "src/vip_fvs/coordinator.py",
+    ".orchestration/remaining-work/runs/H3-B05/lanes/coordinator-implementation-20261007.json"
+  ],
+  "implementation": {
+    "index_local_source": "Requires an explicit CheckedLocalSemanticRuntime, exact matching SemanticSpace, and injected SemanticIndexEngine. Fake runtime is explicit synthetic/test provenance. Real runtime requires pilot_authorization, model_contract, and output_root; the existing source-bound require_pilot_authorization validates source identity/digest and operation roots before generation construction or engine indexing. Calls index_source only.",
+    "query_local_index": "Has no source-path parameter; requires explicit checked runtime and exact matching SemanticSpace; calls build_generation_spec and query only, passing the text embedder. Query authority follows the H3-B05 frozen source-free contract: explicit caller-selected local index_root/query plus checked already-local runtime and exact semantic-space identity. No claim of source authorization is made.",
+    "summaries": "Return JSON-friendly deterministic mappings with operation, generation_id, space_id, counts or ordered serialized hits, and fake/runtime identity provenance. No wall-clock or generated IDs are added."
+  },
+  "contract_deltas": [],
+  "problems": [],
+  "test_attempts": [
+    {
+      "command": "PYTHONPATH=experiments:src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/vip_fvs/integration/test_product_index_query.py -k 'not cli'",
+      "result": "PASS",
+      "summary": "3 passed, 3 deselected; coordinator separate-operation, deterministic-summary, and semantic-space mismatch checks pass."
+    },
+    {
+      "command": "PYTHONPATH=experiments:src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/vip_fvs/integration/test_product_index_query.py",
+      "result": "PARTIAL_CLI_DEPENDENCY_RED",
+      "summary": "4 passed, 2 failed. All coordinator API cases passed; the remaining failures are CLI parser/dispatch because index-local is not yet implemented in src/vip_fvs/cli.py, owned by the separate CLI lane."
+    },
+    {
+      "command": "git diff --check",
+      "result": "PASS"
+    }
+  ],
+  "verification_boundary": "No real source or model execution was performed. Real index calls without the existing source-bound authorization context fail closed. Query's bounded source-free caller-selection authority is the interpretation confirmed by the root controller for this H3 task.",
+  "candidate_generation": null,
+  "durable_handoff": "This lane memo plus the coordinator commit; parent must integrate against the exact recorded candidate commit and re-run cross-lane product tests.",
+  "unlocks": [],
+  "push_status": "NOT_PUSHED"
+}
