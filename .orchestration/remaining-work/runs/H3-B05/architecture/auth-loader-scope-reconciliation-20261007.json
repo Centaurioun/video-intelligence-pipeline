@@ -1,0 +1,48 @@
+{
+  "schema_version": "h3-b05-architecture-reconciliation.v1",
+  "run_id": "H3-B05-AUTH-ARCH-RECON-20261007",
+  "lane_id": "H3-B05-AUTH-ARCH-RECON",
+  "status": "COMPLETE",
+  "base_sha": "4549a9d57baaf1b1cd423007b1d9caac5db4c0a1",
+  "base_tree": "d1c73f293be91d88910025b76b8e0c6f8cb0985a",
+  "write_mode": "UNIQUE_MEMO_ONLY",
+  "candidate_assessed": {
+    "sha": "4549a9d57baaf1b1cd423007b1d9caac5db4c0a1",
+    "tree": "d1c73f293be91d88910025b76b8e0c6f8cb0985a",
+    "candidate_product_diff_from_74773_includes": [
+      "src/vip_fvs/cli.py",
+      "src/vip_fvs/coordinator.py",
+      "tests/vip_fvs/integration/test_product_index_query.py"
+    ],
+    "src/vip_fvs/pilot_authorization.py": "unchanged from frozen base 74773c74974ca606975ab606e27ce4ccbbead411"
+  },
+  "verdict": "NEEDS_WORK",
+  "design_assessed": "Coordinator-owned load_index_local_authorization(path) parses the raw extended authorization JSON, requires revoked to be an exact bool before delegating to the existing load_pilot_authorization(path), and is called before CLI runtime construction and before coordinator engine use.",
+  "evidence": {
+    "loader_coercion": "src/vip_fvs/pilot_authorization.py:158 applies bool(raw.get('revoked', False)); therefore null and zero become False before the current object-level exact-bool check can detect them.",
+    "call_sites": [
+      "src/vip_fvs/cli.py::_product_runtime currently invokes load_pilot_authorization then require_index_local_authorization before _real_runtime.",
+      "src/vip_fvs/coordinator.py::index_local_source currently invokes load_pilot_authorization for path inputs before require_index_local_authorization and engine.index_source."
+    ],
+    "regressions": "tests/vip_fvs/integration/test_product_index_query.py contains digest-correct extended JSON fixtures and tests for revoked=null and revoked=0 at both CLI-before-runtime and coordinator-before-engine boundaries; expected result is PILOT_AUTHORIZATION_REVOKED_FLAG_INVALID and no runtime/engine call.",
+    "shared_loader_scope": "pilot_authorization.py is frozen and unchanged; placing strict raw validation only in the index-local coordinator boundary can preserve behavior of other pilot authorization consumers. The strict rule should apply only to the extended schema, where revoked is required; legacy base-schema behavior should remain unchanged."
+  },
+  "assessment": {
+    "contract_fingerprint": "No shared contract, Atlas, or policy file is required to change; the proposed helper and its tests fit the assigned cli.py, coordinator.py, and focused test paths. The implementation must not modify pilot_authorization.py.",
+    "global_pilot_authorization_semantics": "Can be preserved if validation is index-local and limited to the extended schema. Do not globally alter load_pilot_authorization or unrelated prepare/resume/preview consumers.",
+    "fail_closed": "Not established by a separate raw pre-read followed by load_pilot_authorization(path): the path is opened twice, so concurrent replacement can cause the strict check and constructed authorization object to derive from different bytes. That weakens the stated fail-closed guarantee for the authorization file lifecycle.",
+    "required_resolution": "Use one immutable byte snapshot for both strict raw-field validation and construction through the existing shared loader semantics, or demonstrate an equivalent race-free handoff. Keep the snapshot boundary index-local and do not change the shared loader module. Add a regression that simulates path replacement between prevalidation and delegated loading and proves rejection/no runtime/no engine use."
+  },
+  "required_tests": [
+    "Actual digest-correct extended JSON revoked values false and true retain expected behavior; null, zero, integer one, and string 'false' fail before runtime and before engine use.",
+    "Extended-schema expiry checks remain fail-closed for expired, malformed, and timezone-naive values; valid future expiry passes.",
+    "Legacy base-schema authorization behavior remains unchanged.",
+    "Path replacement between strict validation and construction cannot result in accepting an authorization whose raw revocation field was not the value validated.",
+    "CLI rejection precedes _real_runtime; coordinator rejection precedes engine.index_source."
+  ],
+  "changed_paths": [
+    ".orchestration/remaining-work/runs/H3-B05/architecture/auth-loader-scope-reconciliation-20261007.json"
+  ],
+  "push_status": "NOT_PUSHED",
+  "product_changes": "NONE"
+}
