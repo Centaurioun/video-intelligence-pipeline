@@ -27,7 +27,9 @@
     "remote_sha": "1bdf57b423ae84034184b8c4d2c441616c78301f"
   },
   "active_frontier": {
-    "VERIFY": [],
+    "VERIFY": [
+      "H3-C05 temporal-evidence critic"
+    ],
     "ADOPTION": [
       "H3-B05 exact selective candidate merged and verified through PR #55"
     ],
@@ -35,7 +37,9 @@
       "H3-A03 BUILD_GREEN; H3-F03 VERIFIED; H3-B04 VERIFIED; B05/C05 contract delta reconciled"
     ],
     "BUILD": [
-      "H3-C05 READY, launch preflight PASS at main 1bdf57b; H3-A04 PARKED by owner authority boundary"
+      "H3-C05 module",
+      "H3-C05 tests",
+      "H3-C05 CLI"
     ]
   },
   "waiting_frontier": [
@@ -90,7 +94,7 @@
     "H3-A04-AUTH-001"
   ],
   "owner_action_required": true,
-  "next_condition": "dispatch H3-C05; continue independent work while H3-A04 awaits exact canonical main integration authority or approved launch-base exception",
+  "next_condition": "receive each lane handoff, verify exact base/ownership, integrate only disjoint approved commits, run combined focused suite and code review",
   "execution_frontier": {
     "shared_materialization_branch": "execution/remaining-work-ready-frontier-20261007",
     "shared_materialization_head": "e665f4534df4602c8d7218bfd15b6cdfd6f26212",
@@ -98,5 +102,6 @@
     "launch_pack_ref": ".orchestration/remaining-work/launch-packs/batch-007/manifest.json",
     "launch_pack_preflight": "PASS"
   },
-  "durable_state_ref": ".orchestration/remaining-work/runs/portfolio-controller/frontier-materialization-20261007.json"
+  "durable_state_ref": ".orchestration/remaining-work/runs/portfolio-controller/frontier-materialization-20261007.json",
+  "dispatch_receipt_ref": ".orchestration/remaining-work/runs/H3-C05/parallel-dispatch-20261007.json"
 }

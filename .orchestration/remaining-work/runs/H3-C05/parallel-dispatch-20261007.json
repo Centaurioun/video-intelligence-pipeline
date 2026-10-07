@@ -1,0 +1,55 @@
+{
+  "schema_version": "remaining-work-parallel-dispatch.v1",
+  "goal_id": "REMAINING_WORK_PORTFOLIO_CONTROLLER_CONTINUOUS_COMPLETION",
+  "task_id": "H3-C05",
+  "status": "DISPATCHED",
+  "candidate_base_sha": "1bdf57b423ae84034184b8c4d2c441616c78301f",
+  "candidate_base_tree": "bbd4bd4373c1d0ed72da39f8a9cc0c4cf986c941",
+  "controller_authority_sha": "3e58e7a25fc8fc18f4903e6848e41c72102a4cc3",
+  "launch_pack_ref": ".orchestration/remaining-work/launch-packs/batch-007/manifest.json",
+  "launch_preflight": "PASS",
+  "model": "gpt-6-luna",
+  "reasoning": "medium",
+  "lanes": [
+    {
+      "lane_id": "H3-C05-MODULE-20261007",
+      "branch": "execution/h3-c05-module-20261007",
+      "worktree": "/Users/yusuf/.codex/worktrees/h3-c05-module-20261007",
+      "write_paths": [
+        "src/vip_fvs/multi_source_retrieval.py"
+      ],
+      "mode": "CANDIDATE_WRITE"
+    },
+    {
+      "lane_id": "H3-C05-TESTS-20261007",
+      "branch": "execution/h3-c05-tests-20261007",
+      "worktree": "/Users/yusuf/.codex/worktrees/h3-c05-tests-20261007",
+      "write_paths": [
+        "tests/vip_fvs/integration/test_multi_source_retrieval.py"
+      ],
+      "mode": "CANDIDATE_WRITE"
+    },
+    {
+      "lane_id": "H3-C05-CLI-20261007",
+      "branch": "execution/h3-c05-cli-20261007",
+      "worktree": "/Users/yusuf/.codex/worktrees/h3-c05-cli-20261007",
+      "write_paths": [
+        "src/vip_fvs/cli.py"
+      ],
+      "mode": "CANDIDATE_WRITE"
+    },
+    {
+      "lane_id": "H3-C05-TEMPORAL-CRITIC-20261007",
+      "branch": "verification/h3-c05-temporal-critic-20261007",
+      "worktree": "/Users/yusuf/.codex/worktrees/h3-c05-temporal-critic-20261007",
+      "write_paths": [
+        ".orchestration/remaining-work/runs/H3-C05/reviews/temporal-evidence-critic-20261007.json"
+      ],
+      "mode": "READ_ONLY_REVIEW"
+    }
+  ],
+  "shared_paths_disjoint": true,
+  "heavy_resource_use": false,
+  "canonical_main_mutation": false,
+  "execution_branch_push_required_after_integration": true
+}
