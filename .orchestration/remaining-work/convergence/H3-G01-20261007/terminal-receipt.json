@@ -13,6 +13,9 @@
     ".orchestration/remaining-work/convergence/H3-G02-20261007/authority-blocker-reconciliation-004.json"
   ],
   "contract_deltas": "B05->C05 producer transition resolved; C05->D02->D05 ordered CLI dependency; exact identities/fingerprints in matrix.",
+  "controller_checkpoint_sha": "c2027f33aee80f395b23bc607f17c9183116feef",
+  "controller_remote_ref": "refs/remotes/origin/controller/area/G",
+  "controller_remote_sha": "c2027f33aee80f395b23bc607f17c9183116feef",
   "durable_handoff": ".orchestration/remaining-work/convergence/H3-G01-20261007/convergence-matrix.json; .orchestration/remaining-work/convergence/H3-G01-20261007/resolution-plan.json; generation-003 lane memos; authority-reconciliation-004.json; H3-G02 authority-blocker-reconciliation-004.json",
   "focused_tests": "Not run (control-plane analysis); static matrix validation and all G01 JSON parsing passed; git diff --check passed. Workspace verifier failed with 4 baseline categories; high-confidence tracked-secret scan passed.",
   "g01_artifact_commit_sha": "ee794eb71f936bba9eaaf3d6a464c8d384cd22ba",
@@ -20,7 +23,7 @@
   "head_sha": "ee794eb71f936bba9eaaf3d6a464c8d384cd22ba",
   "matrix_sha256": "0ebc38b263e1ed51e6d9be4e00c77661418e07dbcb693ce90c2867075382e674",
   "problems": "No open root Problems. Downstream G02 blockers remain: A07 base/sourceauth; E05 scope/review REVISE on current controller branch; F03 base/sourceauth. A07 standalone verification receipt absent and historical Problem nested A06 identity stale.",
-  "push_status": "PENDING_FAST_FORWARD_PUSH",
+  "push_status": "PUSHED_FAST_FORWARD_VERIFIED",
   "resolution_sha256": "ff602ceca7e4858625295f714ed3b1666cef51f4cb3ba67cd8e4d66b38db45a7",
   "status": "VERIFIED",
   "task": "H3-G01",
