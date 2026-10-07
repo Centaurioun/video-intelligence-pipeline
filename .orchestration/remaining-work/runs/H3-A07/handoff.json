@@ -31,6 +31,7 @@
     "feature_review": "PASS, no findings",
     "git_diff_check": "PASS",
     "high_confidence_secret_scan": "PASS",
+    "false_green_mutation_probe": "PASS; all four deliberately weakened behaviors were killed by their named test",
     "candidate_path_audit": "PASS; only two allowed test files changed",
     "product_changes": "none"
   },
@@ -46,9 +47,9 @@
   "gate_promotion": false,
   "portfolio_atlas_mutation": false,
   "remote_fetch_back": {
-    "status": "PASS_CANDIDATE_AND_VERIFICATION_RECEIPTS_FETCHED_BACK",
+    "status": "PASS_CANDIDATE_AND_INITIAL_VERIFICATION_RECEIPTS_FETCHED_BACK",
     "branch": "execution/h3-a07-a06-owner-refresh-20261007",
-    "verified_remote_head_before_terminal_receipt": "9a8e9c8b450706464a6b6cfa6d7cf05f5fd8be10",
+    "verified_remote_head_before_mutation_probe_evidence": "cc9f508c83409c66b9bf17070c9fdb7458dde244",
     "candidate_sha_reachable": true
   }
 }

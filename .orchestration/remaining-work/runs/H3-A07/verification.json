@@ -44,6 +44,20 @@
       "exact_candidate_sha": "a7f57f08d8b3755a81751627a9566088633129f3"
     }
   ],
+  "false_green_mutation_probe": {
+    "plugin": ".orchestration/remaining-work/runs/H3-A07/task11/mutation_probe_plugin.py",
+    "plugin_sha256": "ea4cb5af31cc7c621cab2162150b28ae87e7d1a59e29000209abe356c61e1c09",
+    "command": "PYTHONPATH=.:src:.orchestration/remaining-work/runs/H3-A07/task11 /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/pytest -q -p mutation_probe_plugin --tb=short tests/gate0/unit/test_evidence_boundary.py tests/gate0/unit/test_evidence_projection.py tests/gate0/unit/test_evidence_seal.py -k 'old_frozen_seal_signature or fixture_does_not_supply_expected or expected_bytes_are_independent or missing_member_cannot'",
+    "disposition": "PASS_MUTATION_CHALLENGE",
+    "mutants": {
+      "old seal signature accepts legacy capability": "killed by assertion that legacy capability raises EvidenceDagError",
+      "projection emits incorrect retained source bytes": "killed by independent source-object and fixed digest/length oracle",
+      "canonical serializer returns weakened empty bytes": "killed by fixed literal/length/hash oracle",
+      "canonical serializer silently defaults missing/empty/null member": "killed because each malformed input must raise EvidenceDagError"
+    },
+    "observed": "4 expected assertion failures; no collection or environment errors",
+    "candidate_mutated": false
+  },
   "feature_review": {
     "reviewer": "independent Code Reviewer lane a07_review_final",
     "candidate_sha": "a7f57f08d8b3755a81751627a9566088633129f3",
