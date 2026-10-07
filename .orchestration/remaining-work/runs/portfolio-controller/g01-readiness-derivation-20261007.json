@@ -1,0 +1,29 @@
+{
+  "schema_version": "portfolio-dependency-readiness-derivation.v1",
+  "derivation_id": "H3-G01-READINESS-AFTER-OWNER-DECISIONS-20261007-001",
+  "derived_from_authority_head": "7e6476dc5a1c68867056bea15f55bd72a5b99069",
+  "canonical_main": "1bdf57b423ae84034184b8c4d2c441616c78301f",
+  "target": "H3-G01 successor matrix refresh readiness",
+  "current_prior_generation": {
+    "state": "VERIFIED",
+    "candidate_sha": "b5d234cbe3d5a085b44f656b6a53228e1dc45cc7",
+    "candidate_tree": "435fb006d0ba2e21f5cb0350b2f61d0bb1b360de",
+    "note": "This is the prior accepted matrix; this derivation does not refresh or execute G01."
+  },
+  "hard_dependency_vector": [
+    {"id":"H3-A07","state":"VERIFIED","candidate_sha":"a7f57f08d8b3755a81751627a9566088633129f3","tree":"b2f32c8908ed57be92494b9603168817269bca61"},
+    {"id":"H3-B05","state":"VERIFIED","candidate_sha":"7daf80e7acac7ef33ff5958dde753415992e578f","tree":"bbd4bd4373c1d0ed72da39f8a9cc0c4cf986c941"},
+    {"id":"H3-C05","state":"VERIFIED","candidate_sha":"8058309f465d87cb2b468e830cdb711a20ad59b4","tree":"3c44fb9e5d87229bc365543cd0329b5ab070ae3a"},
+    {"id":"H3-D05","state":"VERIFIED","candidate_sha":"766a04213d95b1aba22dd09146471bbf30801635","tree":"1e46eb8996a8b38d1ee99e0137efe5bc2903bbab"},
+    {"id":"H3-E05","state":"VERIFY_READY","candidate_sha":"e52b91d38a9f9c6651a4203eccbe59b03d908905","tree":"890816e1cd1913fed7f745bf798957c7873d816f","atlas_core":"h3-e05-core-v1.0.0","required_core":"h3-e05-core-v1.0.1"},
+    {"id":"H3-F03","state":"VERIFIED","candidate_sha":"c9973e1e59217c0b51d52d58422d8908219e2a77","tree":"99676eb6187809ce28ae7829b19246e52288caec"}
+  ],
+  "readiness": "NOT_READY_FOR_SUCCESSOR_G01_REFRESH",
+  "blocking_dependency": "H3-E05 requires Area-E fresh review and exact verification under h3-e05-core-v1.0.1; candidate remains VERIFY_READY and Atlas generation still binds v1.0.0.",
+  "next_owner_actions": {
+    "area_e": "Freshly review and exactly verify unchanged candidate e52b91d38a9f9c6651a4203eccbe59b03d908905 under authorized v1.0.1 core.",
+    "area_g": "After E05 becomes current VERIFIED, recompute all six G01 dependencies, refresh G01 matrix, and obtain fresh review/exact verification; Area-G owns execution."
+  },
+  "g01_executed_by_portfolio": false,
+  "g02_product_integration_executed_by_portfolio": false
+}
