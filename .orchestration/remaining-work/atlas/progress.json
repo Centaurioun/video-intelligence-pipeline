@@ -9,5 +9,5 @@
   "ready_h3_ids": [],
   "build_progress_percent": 92,
   "verification_progress_percent": 92,
-  "note": "H3-D05 VERIFIED at 766a0421/1e46eb89. H3-A06 freshly accepted VERIFIED at e81afeff/8653cc14 on exact accepted A05 lineage after current-overlay packet/workspace preflights PASS, 294 focused tests PASS, exact current-bound review PASS, unchanged five consumed fingerprints, diff-check and secret scan PASS. H3-A07 is READY for fresh exact non-mutating compatibility requalification against e81afeff under conditional owner authorization; G01 stays PLANNED until A07 current VERIFIED. Area-G owns G01-G03."
+  "note": "H3-D05 VERIFIED at 766a0421/1e46eb89. H3-A06 VERIFIED at e81afeff/8653cc14. H3-A07 freshly requalified: historical candidate incompatible; bounded test-only successor a7f57f08/b2f32c89 accepted VERIFIED after 298 focused, 2 interface, 1535 broad tests, independent review PASS, diff check and secret scan PASS. All six H3-G01 hard dependencies are current VERIFIED; H3-G01 mechanically READY and owned by Area-G. H3-G02 and H3-G03 remain PLANNED; G03 awaits G02 despite all hard verify dependencies being VERIFIED."
 }

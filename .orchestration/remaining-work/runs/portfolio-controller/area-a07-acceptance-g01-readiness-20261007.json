@@ -1,0 +1,88 @@
+{
+  "schema_version": "portfolio-g01-readiness-recompute.v1",
+  "goal_id": "REMAINING_WORK_PORTFOLIO_CONTROLLER_CONTINUOUS_COMPLETION",
+  "authority_base": "0227f89ee37923d9ef057e8b4a01a46ffacdf2f7",
+  "area_a_handoff_head": "7149b3a44f1c6f2938a069c9daab95f56a86ab5e",
+  "area_a_execution_head": "cc9f508c83409c66b9bf17070c9fdb7458dde244",
+  "candidate": {
+    "sha": "a7f57f08d8b3755a81751627a9566088633129f3",
+    "tree": "b2f32c8908ed57be92494b9603168817269bca61",
+    "parent": "e81afeff19362c2e39a6b39d991f5843988910bd"
+  },
+  "historical_candidate_requalification": {
+    "candidate_sha": "92dc9ebb08c584a9e1c02b6a8185cc9f91b88204",
+    "verdict": "INCOMPATIBLE",
+    "receipt": ".orchestration/remaining-work/runs/H3-A07/compatibility-requalification-current-a06.json"
+  },
+  "verification": {
+    "receipt": ".orchestration/remaining-work/runs/H3-A07/verification.json",
+    "focused": "298 passed",
+    "interface_manifest": "2 passed",
+    "broad_gate0_unit": "1535 passed, 0 failures/errors/skips/xfails",
+    "feature_review": "PASS; no findings",
+    "diff_check": "PASS",
+    "high_confidence_secret_scan": "PASS"
+  },
+  "contracts_unchanged": [
+    "canonical_contracts",
+    "gate0_rev18_plan_v7",
+    "gate0_projection_successor_spec",
+    "gate0_projection_successor_plan",
+    "gate0_task4_successor_amendment"
+  ],
+  "g01_dependency_vector": [
+    {
+      "task_id": "H3-A07",
+      "state": "VERIFIED",
+      "candidate_sha": "a7f57f08d8b3755a81751627a9566088633129f3",
+      "candidate_tree": "b2f32c8908ed57be92494b9603168817269bca61",
+      "verification_ref": ".orchestration/remaining-work/runs/H3-A07/verification.json"
+    },
+    {
+      "task_id": "H3-B05",
+      "state": "VERIFIED",
+      "candidate_sha": "7daf80e7acac7ef33ff5958dde753415992e578f",
+      "candidate_tree": "bbd4bd4373c1d0ed72da39f8a9cc0c4cf986c941",
+      "verification_ref": ".orchestration/remaining-work/runs/H3-B05/canonical-adoption-20261007.json#VERIFIED"
+    },
+    {
+      "task_id": "H3-C05",
+      "state": "VERIFIED",
+      "candidate_sha": "8058309f465d87cb2b468e830cdb711a20ad59b4",
+      "candidate_tree": "3c44fb9e5d87229bc365543cd0329b5ab070ae3a",
+      "verification_ref": ".orchestration/remaining-work/runs/H3-C05/fresh-verification-20261007/verification.json"
+    },
+    {
+      "task_id": "H3-D05",
+      "state": "VERIFIED",
+      "candidate_sha": "766a04213d95b1aba22dd09146471bbf30801635",
+      "candidate_tree": "1e46eb8996a8b38d1ee99e0137efe5bc2903bbab",
+      "verification_ref": ".orchestration/remaining-work/runs/portfolio-controller/area-d05-acceptance-20261007.json#fresh_reconciliation"
+    },
+    {
+      "task_id": "H3-E05",
+      "state": "VERIFIED",
+      "candidate_sha": "e52b91d38a9f9c6651a4203eccbe59b03d908905",
+      "candidate_tree": "890816e1cd1913fed7f745bf798957c7873d816f",
+      "verification_ref": ".orchestration/worker-receipts/E/H3-E05-G14-EXACT-VERIFICATION-20261006/g14.json"
+    },
+    {
+      "task_id": "H3-F03",
+      "state": "VERIFIED",
+      "candidate_sha": "c9973e1e59217c0b51d52d58422d8908219e2a77",
+      "candidate_tree": "99676eb6187809ce28ae7829b19246e52288caec",
+      "verification_ref": ".orchestration/remaining-work/runs/H3-F03/fresh-authority-reconciliation-20261007.json#VERIFIED"
+    }
+  ],
+  "mechanical_disposition": {
+    "H3-A07": "VERIFIED",
+    "H3-G01": "READY",
+    "H3-G02": "PLANNED",
+    "H3-G03": "PLANNED"
+  },
+  "reason_g02": "H3-G01 has not yet produced its current convergence result; its additional E05-scope, F03-base and source-authorization gates remain recorded by Area-G.",
+  "reason_g03": "HARD_BUILD_DEPENDENCY H3-G02 remains PLANNED; all current-scope hard verify dependencies are now VERIFIED.",
+  "product_code_canonicalized": false,
+  "canonical_main_integration": false,
+  "gate_promotion": false
+}
