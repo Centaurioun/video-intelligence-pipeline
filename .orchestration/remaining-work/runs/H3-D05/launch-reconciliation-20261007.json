@@ -1,0 +1,20 @@
+{
+  "schema_version": "h3-d05-launch-reconciliation.v1",
+  "task_id": "H3-D05",
+  "goal_id": "AREA_D_AUTONOMOUS_D02_D05_COMPLETION",
+  "authority_ref": "refs/heads/controller/remaining-work/authoritative",
+  "authority_sha": "00034c0ccd3a5d67ec1b8d7852aa34c3405212a3",
+  "owner_decision": "SCOPED_D04_VERIFIER_CORRECTION_PRESERVING_OMITTED",
+  "d02_sha": "05283ba6aee71834c2fdcadfa677549ccbdf8f8c",
+  "d03_sha": "40f468214d2c939ab11ead5d9c9d142bd63b2cca",
+  "d04_sha": "af893c9d6c076e6d16ec7bf844ec415d55a04e4e",
+  "d04_verification": "VERIFIED_PASS",
+  "d04_review": "APPROVE_NO_BLOCKING_FINDINGS",
+  "d05_core_sha256": "4e9428b31f108edbcc2ebdb9d9da276d8978f66266d9499cd7327405f82523bbd",
+  "d05_overlay_sha256": "c7ad74f0f3fc90b9b0acc87eda577eec6b0b4c126756b39ad4e7567831ec9f8a",
+  "consumed_contract_deltas": [],
+  "preflight": "PASS",
+  "partial_omission_fixture": "partial_coverage contains a null candidate vector with provider_status SUCCESS, empty per_item_errors, failure_reason null, omission count 1, and D04 OMITTED ranking with null score/rank/tie_key.",
+  "candidate_sha_before_receipt_update": "e5880a85e070d52eb63ba0eaf2a74b867c576726",
+  "candidate_tree_before_receipt_update": "78e5a1e2a61cac516633e2df2b71a7e3dcb911aa"
+}

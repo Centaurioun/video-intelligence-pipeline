@@ -2,7 +2,7 @@
   "schema_version": "remaining-work-problem.v1",
   "problem_id": "H3-D05-ORACLE-001",
   "task_id": "H3-D05",
-  "status": "REPAIR_IN_PROGRESS",
+  "status": "REMEDIATION_COMPLETE_PENDING_REVIEW",
   "root_cause": "FIXTURE_EXPECTED_ORACLES_NOT_ASSERTED_AND_REPORT_CONCLUSIONS_MISMATCH",
   "first_observed_candidate": {
     "sha": "7cca72e76501eb867c254b4acc77b4743821999b",
@@ -24,5 +24,10 @@
   },
   "frozen_core_changed": false,
   "d05_product_code_changed_by_review": false,
-  "open_owner_decision": false
+  "open_owner_decision": false,
+  "resolution": {
+    "candidate_sha": "e5880a85e070d52eb63ba0eaf2a74b867c576726",
+    "candidate_tree": "78e5a1e2a61cac516633e2df2b71a7e3dcb911aa",
+    "evidence": "Independent static ranking and exact benchmark-report oracles are asserted for all valid cases; focused valid-case suite passed 10 tests after fixture-oracle integration."
+  }
 }
