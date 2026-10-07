@@ -108,7 +108,7 @@
     "d05_effective_dependency_closure_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-014/d05-effective-dependency-closure.json",
     "d05_effective_dependency_closure_sha256": "85e65cc095b9212a15023633731b2ee93796e746ba963e2cf375b8afc52c1ea3",
     "matrix_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-014/convergence-matrix.json",
-    "matrix_sha256": "e5f2cadc560d63998182f5d43067bf03b2894e8b8fc2881bbffa5ecb32571cea"
+    "matrix_sha256": "521e75ea76e4889a372eae74c4ebe81cbee57bb6ea93051b81971f7c7ef457a5"
   },
   "G02_branch_head": "b935eda67f2eebd39965c4f77f8cdbe3d3a7610e",
   "G02_status": "PARKED_PENDING_GEN014_GATES_AND_FRESH_PREFLIGHT",
