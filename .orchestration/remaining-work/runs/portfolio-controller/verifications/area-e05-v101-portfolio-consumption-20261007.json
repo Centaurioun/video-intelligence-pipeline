@@ -1,6 +1,6 @@
 {
   "schema_version": "portfolio-area-e05-requalification-consumption.v1",
-  "receipt_id": "PORTFOLIO-AREA-E05-V1.0.1-REQUALIFICATION-CONSUMPTION-20261007-001",
+  "receipt_id": "PORTFOLIO-AREA-E05-V1.0.1-REQUALIFICATION-CONSUMPTION-20261007-002",
   "goal_id": "REMAINING_WORK_PORTFOLIO_CONTROLLER_CONTINUOUS_COMPLETION",
   "authority_parent": "0de4e7771d9a0e6138dc0a9823c881ba161e8481",
   "area_e_controller_head": "0d24ffba0d939c9ab7ee0187b9e29e5fdb49dcd7",
@@ -36,7 +36,8 @@
     "H3-G01": "READY",
     "basis": "all six hard dependencies are VERIFIED at current candidate/tree identities, including H3-D05 and H3-A07",
     "H3-G02": "PARKED pending Area-G refresh and bounded integration",
-    "H3-G03": "LOCKED behind H3-G02"
+    "H3-G03": "PLANNED",
+    "H3-G03_readiness": "NOT_READY_HARD_DEPENDENCY_H3-G02_PARKED"
   },
   "limits": {
     "g02_product_integration_by_portfolio": false,
