@@ -5,7 +5,7 @@
   "amendment_base_sha": "fe8836466f19e5087e4d8092e2500e56e74acb5b",
   "authority_sha": "e969d430284422a322778888c64d36ad40aa17ca",
   "matrix_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-006/convergence-matrix.json",
-  "matrix_sha256": "ce0f8578e05f47af4834985959d83c0e03a9ed3d0bcaa42d8dd5415dc1b5e8d6",
+  "matrix_sha256": "713cbe77f27a08929caa54f83632023427414ddd05e1541546df802d2a8d8c20",
   "launch_overlay_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-005/launch-overlay.json",
   "launch_overlay_sha256": "19c0cbd9aea40ecd60d4a0855e4bcef6bb11c0bbcebd2d4f6d26b61a57e5d66c",
   "canonical_main_mutated": false,
