@@ -34,7 +34,7 @@
     },
     {
       "ref": "refs/heads/controller/area/C",
-      "sha": "24e1f542571ccf5fb92a9808178364248847bc48"
+      "sha": "3658ad9b2d74d10c8d154a1dfa97f9589c597caa"
     },
     {
       "ref": "refs/heads/controller/area/G",
@@ -54,7 +54,7 @@
     },
     {
       "ref": "refs/heads/execution/execution-portfolio-20260924-v1/bootstrap",
-      "sha": "6f954a59584ae994b33d60cb20c3c7ce5ddd10f6"
+      "sha": "fadd9685f7e492ca7245d2f46947389f4b438232"
     }
   ],
   "active_tasks": [],
@@ -66,6 +66,7 @@
     "SEAM-C-SEAM-H3G02-SOURCEAUTH-001"
   ],
   "latest_receipt_refs": [
+    ".orchestration/area-control/C/ledger/c-g02-sourceauth-seam-recheck-20261007-0002.json",
     ".orchestration/area-control/C/ledger/c-g02-sourceauth-seam-reconciliation-20261007.json",
     ".orchestration/area-control/C/outbox/REQ-20261007-C-SEAM-SOURCEAUTH-0001.json",
     ".orchestration/area-control/C/deferred-seams/SEAM-C-SEAM-H3G02-SOURCEAUTH-001.json",
@@ -459,7 +460,7 @@
     ".orchestration/area-control/C/ledger/c03-task4-A-acceptance-20261006.json",
     ".orchestration/area-control/C/ledger/c03-task5-activation-head-b-v1-packet.json"
   ],
-  "updated_at": "2026-10-07T10:14:02Z",
+  "updated_at": "2026-10-07T10:28:12Z",
   "authority_semantics": "OPERATIONAL_NON_AUTHORITATIVE",
   "runtime_package_ref": "refs/heads/implementation/area-controller-v1-rollout-20261005",
   "runtime_package_sha": "68315403d288f124892f03b6552fef7f1dd3f54e",
@@ -750,10 +751,10 @@
     },
     "controller_coordination_worktree": {
       "branch": "controller/area/C",
-      "local_sha": "24e1f542571ccf5fb92a9808178364248847bc48",
-      "origin_sha": "24e1f542571ccf5fb92a9808178364248847bc48",
-      "status": "SYNCED_BEFORE_C_OWNED_SEAM_CHECKPOINT",
-      "action": "Fresh fetch confirmed exact C coordination head before this additive C-owned source-authorization seam checkpoint."
+      "local_sha": "3658ad9b2d74d10c8d154a1dfa97f9589c597caa",
+      "origin_sha": "3658ad9b2d74d10c8d154a1dfa97f9589c597caa",
+      "status": "SYNCED_BEFORE_C_SOURCEAUTH_RECHECK_CHECKPOINT",
+      "action": "Fresh fetch confirmed the C coordination head and the portfolio bootstrap moved to fadd9685; this additive record found the governing source-authorization blobs unchanged."
     }
   },
   "current_goal_progress": {
@@ -778,12 +779,16 @@
     "c05_verification_receipt_ref": "refs/heads/verify/h3-c05-areaC-20261007-0002@965cc90799be3c1153b28ff5e3c287dc76557938:.orchestration/worker-receipts/C/H3-C05-AREA-C-EXACT-VERIFICATION/areaC-20261007-0002.json",
     "c05_portfolio_watch_reconciliation_ref": ".orchestration/area-control/C/ledger/c05-portfolio-watch-refresh-20261007-0009.json",
     "portfolio_handoff_current_disposition": "Portfolio authority 65742f7fe4e58f779f11eda39e8905d55dcc7e5a records H3-C05 VERIFIED at exact candidate 8058309f; the preserved Area-C handoff remains the detailed evidence source.",
-    "portfolio_g_convergence_status": "G02 is BLOCKED by durable repair request H3-G02-SOURCEAUTH-001: accepted H3-C05 path src/vip_fvs/multi_source_retrieval.py is in the current Atlas task write_domain but absent from the current portfolio source-authorization root packet consumed by scripts/verify-workspace.sh. Area-C has deferred this authority overlap to SEAM/serialized Portfolio source-authorization ownership. Convergence-clean remains NOT_DECLARED.",
+    "portfolio_g_convergence_status": "Fresh remote bootstrap is fadd9685; manifest, normalization-record, and root-multisource packet blobs remain 01a06e4e, 6112c138, and 8527196d. The C worktree verifier resolves local bootstrap 6f954a (stale) and reports unauthorized-count=0 only on the C coordination checkout; this does not verify G02. G02 remains BLOCKED on H3-G02-SOURCEAUTH-001 and convergence-clean remains NOT_DECLARED.",
     "a06_monitoring_reconciliation_ref": ".orchestration/area-control/C/ledger/c05-g-convergence-watch-refresh-20261007-0017.json",
-    "portfolio_g_convergence_status_ref": ".orchestration/area-control/C/ledger/c-g02-sourceauth-seam-reconciliation-20261007.json",
+    "portfolio_g_convergence_status_ref": ".orchestration/area-control/C/ledger/c-g02-sourceauth-seam-recheck-20261007-0002.json",
     "source_authorization_seam_id": "SEAM-C-SEAM-H3G02-SOURCEAUTH-001",
     "source_authorization_seam_request_ref": ".orchestration/area-control/C/outbox/REQ-20261007-C-SEAM-SOURCEAUTH-0001.json",
-    "source_authorization_seam_reconciliation_ref": ".orchestration/area-control/C/ledger/c-g02-sourceauth-seam-reconciliation-20261007.json"
+    "source_authorization_seam_reconciliation_ref": ".orchestration/area-control/C/ledger/c-g02-sourceauth-seam-reconciliation-20261007.json",
+    "source_authorization_admin_head": "fadd9685f7e492ca7245d2f46947389f4b438232",
+    "source_authorization_manifest_blob": "01a06e4ea6231b32beb8ccc990f95379481556e0",
+    "source_authorization_normalization_record_blob": "6112c13894ca03410931f15622aca2e08d0b53e2",
+    "source_authorization_recheck_ref": ".orchestration/area-control/C/ledger/c-g02-sourceauth-seam-recheck-20261007-0002.json"
   },
   "open_owner_boundary_ids": []
 }
