@@ -1,0 +1,34 @@
+{
+  "AUTHORITY_HEAD": "589b4655a99b12820d400522ce755e00af2cca58",
+  "BASE_SHA": "a459657051bbd5fb5290be25ee82c44a5ab142f8",
+  "CANDIDATE_GENERATION": "A07-A06-SUCCESSOR-GEN1",
+  "CHANGED_PATHS": [
+    "tests/gate0/unit/test_evidence_boundary.py",
+    "tests/gate0/unit/test_evidence_projection.py"
+  ],
+  "CONTRACT_DELTAS": [],
+  "DURABLE_HANDOFF": ".orchestration/remaining-work/runs/H3-A07/portfolio-handoff.json",
+  "FEATURE_REVIEW": {
+    "disposition": "ACCEPT",
+    "receipt": ".orchestration/remaining-work/runs/H3-A07/feature-review.json"
+  },
+  "FOCUSED_TESTS": {
+    "boundary_projection_seal": "298 passed",
+    "broad_gate0_unit": "1535 passed",
+    "interface_manifest": "2 passed"
+  },
+  "HEAD_SHA": "b18fdb0b58c462d88f02ba3970309eb933f6cd14",
+  "PROBLEMS": [],
+  "PUSH_STATUS": "FETCHBACK_VERIFIED",
+  "REMOTE_EXECUTION_REF": "refs/heads/execution/h3-a07-a06-successor-20261007",
+  "REMOTE_FETCHBACK_SHA": "b18fdb0b58c462d88f02ba3970309eb933f6cd14",
+  "REMOTE_FETCHBACK_TREE": "d61170a249b2d65662098740d720c2d34bbd1b1b",
+  "STATUS": "BUILD_GREEN",
+  "TASK": "H3-A07",
+  "TREE": "d61170a249b2d65662098740d720c2d34bbd1b1b",
+  "UNLOCKS": [
+    "H3-G01",
+    "H3-G03"
+  ],
+  "schema_version": "area-h3-handoff.v1"
+}

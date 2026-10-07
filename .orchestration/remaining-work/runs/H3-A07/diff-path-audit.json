@@ -1,0 +1,13 @@
+{
+  "BASE_SHA": "a459657051bbd5fb5290be25ee82c44a5ab142f8",
+  "CANDIDATE_SHA": "b18fdb0b58c462d88f02ba3970309eb933f6cd14",
+  "CHANGED_PATHS": [
+    "tests/gate0/unit/test_evidence_boundary.py",
+    "tests/gate0/unit/test_evidence_projection.py"
+  ],
+  "DIFF_CHECK": "PASS",
+  "PRODUCT_OR_VERIFIER_DELTA": false,
+  "SCOPED_SECRET_SCAN": "PASS; scripts/verify-workspace.sh reported no high-confidence tracked-file matches",
+  "WRITE_DOMAIN_RESULT": "PASS",
+  "schema_version": "h3-diff-path-audit.v1"
+}
