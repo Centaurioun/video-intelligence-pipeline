@@ -1,0 +1,57 @@
+{
+  "schema_version": "h3-c05-execution-record.v1",
+  "task_id": "H3-C05",
+  "worker_generation": "areaC-20261007-0001",
+  "requested_model": "gpt-6-luna",
+  "requested_reasoning": "medium",
+  "base_sha": "1bdf57b423ae84034184b8c4d2c441616c78301f",
+  "base_tree": "bbd4bd4373c1d0ed72da39f8a9cc0c4cf986c941",
+  "candidate_branch": "execution/h3-c05-current-main-20261007",
+  "candidate_worktree": "/Users/yusuf/.codex/worktrees/h3-c05-areac-20261007/video-intelligence-pipeline",
+  "authority": {
+    "core_version": "h3-c05-core-v1.0.4",
+    "core_sha256": "a701040d734435478e72cd1ca14092b3cec1d98cc914805ecc3b5a4a51ce67c3",
+    "overlay_version": "h3-c05-overlay-contract-delta-004-v1.0.0",
+    "overlay_ref": ".orchestration/remaining-work/prompts/H3-C05/overlay-contract-delta-004.json",
+    "launch_requalification_authority_sha": "4fb65f5ed2c6276d40a57b927dc6bf0c4112f2d9",
+    "overlay_recovered_from_commit": "d60f9f54f0eb60f6078a85d98bb3cf9f0b937db2"
+  },
+  "environment_enable": {
+    "initial_command": "PYTHONPATH=experiments:src:. .venv-gate0/bin/python -m pytest -q tests/vip_fvs/integration/test_multi_source_retrieval.py",
+    "initial_result": "NOT_RUN: .venv-gate0/bin/python absent",
+    "goal_local_environment": ".venv-c05",
+    "python": "CPython 3.14.7",
+    "install_command": "uv pip install --python .venv-c05/bin/python -r requirements/gate0.lock numpy; uv pip install --python .venv-c05/bin/python Pillow",
+    "resolved_packages": ["pytest==8.3.3", "numpy==2.5.3", "pillow==12.3.0"],
+    "network_use": "public package registry for routine test prerequisites only",
+    "collection_recovery": "Initial collection identified missing Pillow; installed Pillow in task-local environment and reran tests."
+  },
+  "tdd": {
+    "red": {
+      "command": "PYTHONPATH=experiments:src:. .venv-c05/bin/python -m pytest -q tests/vip_fvs/integration/test_multi_source_retrieval.py",
+      "observed": "8 failed: missing vip_fvs.multi_source_retrieval and query-multi CLI choice; collection succeeded."
+    },
+    "green": {
+      "command": "PYTHONPATH=experiments:src:. .venv-c05/bin/python -m pytest -q tests/vip_fvs/integration/test_multi_source_retrieval.py",
+      "observed": "8 passed after implementation."
+    }
+  },
+  "required_regressions": {
+    "command": "PYTHONPATH=experiments:src:. .venv-c05/bin/python -m pytest -q tests/vip_fvs/integration/test_product_index_query.py tests/vip_fvs/unit/test_retrieval_adapter.py tests/vip_fvs/unit/test_local_semantic.py",
+    "observed": "34 passed"
+  },
+  "combined_regression": {
+    "command": "PYTHONPATH=experiments:src:. .venv-c05/bin/python -m pytest -q tests/vip_fvs/integration/test_multi_source_retrieval.py tests/vip_fvs/integration/test_product_index_query.py tests/vip_fvs/unit/test_retrieval_adapter.py tests/vip_fvs/unit/test_local_semantic.py tests/vip_fvs/integration/test_multi_source_indexing.py tests/vip_fvs/integration/test_multi_source_recovery.py tests/vip_fvs/integration/test_multi_source_lifecycle.py",
+    "observed": "72 passed"
+  },
+  "scope": {
+    "product_paths": [
+      "src/vip_fvs/multi_source_retrieval.py",
+      "src/vip_fvs/cli.py",
+      "tests/vip_fvs/integration/test_multi_source_retrieval.py"
+    ],
+    "service_hook": "NOT_NEEDED",
+    "contract_deltas": [],
+    "problems": []
+  }
+}
