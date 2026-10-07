@@ -1,0 +1,49 @@
+{
+  "schema_version": "area-controller-peer-task-v1",
+  "task_packet_id": "H3-G02-E05-SCOPE-001",
+  "task_id": "H3-G02-E05-SCOPE-001",
+  "area": "E",
+  "worker_mode": "PEER_THREAD",
+  "requested_routing": {"model": "gpt-6-luna", "reasoning": "medium"},
+  "authority_snapshot": {
+    "project_main_ref": "refs/heads/main",
+    "project_main_sha": "1bdf57b423ae84034184b8c4d2c441616c78301f",
+    "area_coordination_ref": "refs/heads/controller/area/E",
+    "area_coordination_sha": "87b43ff32c019b4bf592f31326e7db2907b3b36e",
+    "frozen_core_version": "h3-e05-core-v1.0.0",
+    "frozen_core_sha256": "ab7bedbb7b5803a0e51692d8bb0040100a73ecb18395e832de361c52a7ec2d29",
+    "launch_overlay": ".orchestration/area-control/E/proposals/H3-E05-integrated-repair-overlay-20261007-g09.json",
+    "launch_overlay_sha256": "bb6f5ee6ea5a837fc3538e7d1d898d6e8ec8fd06fc8c21c93ad5dcc36e10a5c5"
+  },
+  "candidate": {
+    "sha": "e52b91d38a9f9c6651a4203eccbe59b03d908905",
+    "tree": "890816e1cd1913fed7f745bf798957c7873d816f",
+    "branch": "execution/h3-e05-integrated-repair-20261007-g14",
+    "changed_product_path": "tests/vip_fvs/unit/test_real_preview_receipt.py"
+  },
+  "owner_authorization": ".orchestration/area-control/E/receipts/H3-E05-G14-authorization-adoption-20261006.json",
+  "review_question": "Under current H3-E05 authority and G14's explicit one-generation, test-only path extension, is an in-domain successor possible after Portfolio G02 review says e52b91d is outside the Frozen Core write domain? If not, identify the exact authority amendment needed. Do not alter shared authority or widen scope.",
+  "write_domain": [".orchestration/worker-receipts/E/H3-G02-E05-SCOPE-001/g01.json"],
+  "read_scope": [
+    "origin/main at exact authority snapshot above, especially H3-E05 Atlas node and Frozen Core",
+    "origin/controller/area/E at exact coordination snapshot above",
+    "G14 owner authorization, task packet, candidate freeze, acceptance, independent review and verification receipts",
+    "G12 exact-base RED receipt and G14 test diff"
+  ],
+  "required_analysis": [
+    "compare exact changed product path against Frozen Core and launch overlay write domains",
+    "classify G14 explicit owner authorization and whether it amended durable project/shared authority",
+    "assess whether any path within the unchanged Frozen Core domain can satisfy the two recorded failing tests without weakening production behavior or violating the exact suite",
+    "if impossible, state the minimum exact write-domain amendment required before another writer or acceptance",
+    "do not propose or implement an additional product-path change"
+  ],
+  "prohibitions": [
+    "no source/test/schema/Atlas/controller edits",
+    "no canonical-main mutation",
+    "no new product writer or generation",
+    "no protected/archive media, provider/cloud calls, model changes/downloads, production render/export, Gate promotion, force push, or destructive Git"
+  ],
+  "terminal_receipt_path": ".orchestration/worker-receipts/E/H3-G02-E05-SCOPE-001/g01.json",
+  "expected_disposition": "IN_DOMAIN_SUCCESSOR_POSSIBLE or OWNER_SCOPE_AMENDMENT_REQUIRED",
+  "created_at_utc": "2026-10-07T10:14:16Z"
+}
