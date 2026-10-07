@@ -1,0 +1,39 @@
+{
+  "task_id": "H3-D03",
+  "status": "BUILD_GREEN",
+  "implementation_candidate_sha": "11723b7805b93851ae06ae04eaca7cc06a758a80",
+  "base_sha": "d52009c312f1f57a7701d22758cc6e6c8f4aeb3a",
+  "exact_dependency": {
+    "task_id": "H3-D01",
+    "sha": "8e5690ab2b28251d4db3e4782c7fcf4173ba4ab6",
+    "is_ancestor": true
+  },
+  "feature_review": {
+    "base_sha": "85f5eff982abffba30eddca79697eaaab8c13142",
+    "reviewed_candidate_sha": "2cdab25db229dbdfd43779665da7129ce665534a",
+    "finding": "Important: absent-from-both-arms frozen queries were dropped from macro denominator",
+    "finding_disposition": "FIXED_WITH_TDD",
+    "fix_sha": "11723b7805b93851ae06ae04eaca7cc06a758a80"
+  },
+  "focused_tests": {
+    "command": "PYTHONPATH=src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/gate1/unit/test_ranking.py tests/gate1/unit/test_evaluation.py tests/gate1/unit/test_contract_validator.py tests/gate1/unit/test_schemas.py",
+    "result": "53 passed",
+    "git_diff_check": "PASS"
+  },
+  "workspace_verifier": {
+    "command": "bash scripts/verify-workspace.sh",
+    "exit_code": 1,
+    "high_confidence_secret_scan": "PASS: no tracked-file matches",
+    "failures": [
+      "local branch is not main (expected execution branch context)",
+      "reference-pack source/map integrity check failed",
+      "prototype .env.local is absent or not ignored",
+      "four H3-D01 inherited src/gate1 canonical_json/contracts paths classified UNAUTHORIZED by source-auth verifier"
+    ],
+    "disposition": "PUSH_WITHHELD"
+  },
+  "contract_deltas": [],
+  "open_task_problems": [],
+  "canonical_main_mutated": false,
+  "execution_branch_push_status": "NOT_PUSHED: workspace verifier exit 1"
+}

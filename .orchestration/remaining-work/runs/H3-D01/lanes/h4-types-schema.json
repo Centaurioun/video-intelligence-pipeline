@@ -1,0 +1,56 @@
+{
+  "task": "H3-D01",
+  "lane": "H4-TYPES-SCHEMA",
+  "status": "BUILD_GREEN",
+  "base_sha": "ee376e50936be6859b4b08dbbf57dbd8642f36fd",
+  "candidate_head_sha": "70780de798cc0c7b8473c6c2883a44b81af26bf1",
+  "changed_paths": [
+    "schemas/gate1/benchmark_report.json",
+    "schemas/gate1/capability_descriptor.json",
+    "schemas/gate1/comparison_contract.json",
+    "schemas/gate1/embedding_result.json",
+    "schemas/gate1/failure_ledger.json",
+    "schemas/gate1/judgment.json",
+    "schemas/gate1/policy_decision.json",
+    "schemas/gate1/ranked_candidate.json",
+    "schemas/gate1/registry.json",
+    "schemas/gate1/run_manifest.json",
+    "schemas/gate1/synthetic_receipt.json",
+    "src/gate1/__init__.py",
+    "src/gate1/contracts/__init__.py",
+    "src/gate1/contracts/types.py",
+    "tests/gate1/unit/test_schemas.py"
+  ],
+  "focused_tests": [
+    {
+      "command": "PYTHONPATH=src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/gate1/unit/test_schemas.py",
+      "result": "PASS: 5 passed"
+    },
+    {
+      "command": "python3 -m compileall -q src/gate1",
+      "result": "PASS"
+    },
+    {
+      "command": "git diff --check",
+      "result": "PASS"
+    }
+  ],
+  "tdd": {
+    "schema_red": "Observed: four focused tests failed because the assigned schema files were absent.",
+    "type_assertion_red": "NOT_OBSERVED chronologically; public type assertions were added after the types were implemented.",
+    "environment_note": "The assigned .venv-gate0 path was absent in this worktree; reran with the existing root project environment. No install or network activity."
+  },
+  "candidate_generation": 1,
+  "contract_deltas": [],
+  "shared_surface_deltas": [
+    "Added Gate-1-local public dataclasses and schemas only; canonical contracts were not changed.",
+    "Benchmark envelope carries request, policy, model/backend, config, coverage, error, judgment-version, resource, validity, and outcome references separately from embedding payload.",
+    "Capability descriptor preserves canonical space_id and has no representation or rival compatibility identity field."
+  ],
+  "problems": [],
+  "blocker_state": "NONE",
+  "durable_handoff": ".orchestration/remaining-work/runs/H3-D01/lanes/h4-types-schema.json",
+  "unlocks": [],
+  "push_status": "NOT_PUSHED",
+  "disposition_suggestion": "ACCEPT_BUILD_CANDIDATE_AFTER_PARENT_STALE_BASE_AND_OWNERSHIP_CHECK"
+}
