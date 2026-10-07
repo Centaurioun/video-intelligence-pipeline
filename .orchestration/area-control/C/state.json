@@ -14,7 +14,7 @@
     },
     {
       "ref": "refs/heads/controller/remaining-work/authoritative",
-      "sha": "68399d72f2bed884cc25b81267a0dd5e93267ad4"
+      "sha": "8033e65d070e029df746408cf3740b1b0f87722c"
     },
     {
       "ref": "refs/heads/implementation/area-controller-v1-rollout-20261005",
@@ -34,11 +34,11 @@
     },
     {
       "ref": "refs/heads/controller/area/C",
-      "sha": "db1cb5835f92b14b72e1e2e7f43fd4deac271f26"
+      "sha": "0f98bc01b9ce03bab540baeeb9739778edc02279"
     },
     {
       "ref": "refs/heads/controller/area/G",
-      "sha": "5277416a285bc45dafabb31ffc966617c0ce50da"
+      "sha": "e7b34097fd5fb280c2809f80ee93e56ea8c3f44c"
     },
     {
       "ref": "refs/heads/controller/area/A",
@@ -55,6 +55,10 @@
     {
       "ref": "refs/heads/execution/execution-portfolio-20260924-v1/bootstrap",
       "sha": "fadd9685f7e492ca7245d2f46947389f4b438232"
+    },
+    {
+      "ref": "refs/heads/execution/h3-d02-integration-20261007",
+      "sha": "05283ba6aee71834c2fdcadfa677549ccbdf8f8c"
     }
   ],
   "active_tasks": [],
@@ -66,6 +70,7 @@
     "SEAM-C-SEAM-H3G02-SOURCEAUTH-001"
   ],
   "latest_receipt_refs": [
+    ".orchestration/area-control/C/ledger/c05-g-convergence-watch-refresh-20261007-0018.json",
     ".orchestration/area-control/C/ledger/c-g-convergence-recheck-20261007-0003.json",
     ".orchestration/area-control/C/ledger/c-g02-sourceauth-seam-recheck-20261007-0002.json",
     ".orchestration/area-control/C/ledger/c-g02-sourceauth-seam-reconciliation-20261007.json",
@@ -764,10 +769,10 @@
     "C03": "ACCEPTED and canonically adopted; exact A/B identities preserved.",
     "C03_Task6": "ACCEPTED_FOR_C03_DISPATCH_READINESS_ONLY; product candidate fbd3ae9691441c1de832a8c923084d8127b5d52e remains GENERATED_NOT_DISPATCHED and unchanged; support candidate 51bb7ee554bc1906d4f23ea48491f68d16128046 accepted for test/tooling support only.",
     "C04": "VERIFIED and current-compatible: exact C04 product paths are present on current main; consumed fingerprints match current authority.",
-    "C05": "VERIFIED in current authority 65742f7fe4e58f779f11eda39e8905d55dcc7e5a at unchanged candidate 8058309f465d87cb2b468e830cdb711a20ad59b4/tree 3c44fb9e5d87229bc365543cd0329b5ab070ae3a; exact review/verification and Portfolio handoff are recorded. B05 CLI ownership release is confirmed.",
+    "C05": "VERIFIED in current Portfolio authority 8033e65d070e029df746408cf3740b1b0f87722c at unchanged candidate 8058309f465d87cb2b468e830cdb711a20ad59b4/tree 3c44fb9e5d87229bc365543cd0329b5ab070ae3a; B05 is VERIFIED and CLI producer ownership is released; current C05 consumed contracts match authority. No further C05 work is dispatched.",
     "open_owner_boundary_ids": [],
     "superseded_task6_peer_reconciliation_ref": ".orchestration/area-control/C/ledger/c-task6-supersession-reconciliation-20261007.json",
-    "current_dependency_recheck_ref": ".orchestration/area-control/C/ledger/c05-g-convergence-watch-refresh-20261007-0017.json",
+    "current_dependency_recheck_ref": ".orchestration/area-control/C/ledger/c05-g-convergence-watch-refresh-20261007-0018.json",
     "c05_task_packet_ref": ".orchestration/area-control/C/ledger/c05-execution-task-packet-20261007.json",
     "c05_dispatch_branch": "execution/h3-c05-current-main-20261007",
     "c05_dispatch_ref": ".orchestration/area-control/C/ledger/c05-peer-dispatch-20261007.json",
@@ -780,9 +785,9 @@
     "c05_verification_receipt_ref": "refs/heads/verify/h3-c05-areaC-20261007-0002@965cc90799be3c1153b28ff5e3c287dc76557938:.orchestration/worker-receipts/C/H3-C05-AREA-C-EXACT-VERIFICATION/areaC-20261007-0002.json",
     "c05_portfolio_watch_reconciliation_ref": ".orchestration/area-control/C/ledger/c05-portfolio-watch-refresh-20261007-0009.json",
     "portfolio_handoff_current_disposition": "Portfolio authority 65742f7fe4e58f779f11eda39e8905d55dcc7e5a records H3-C05 VERIFIED at exact candidate 8058309f; the preserved Area-C handoff remains the detailed evidence source.",
-    "portfolio_g_convergence_status": "Fresh Portfolio authority 68399d72 keeps C05 VERIFIED and places A06 READY, A07 PLANNED, and G01/G02/G03 PLANNED. G controller 3bdcdc2b has reconciled its watch to 68399d72 and is waiting for current A06/A07 qualification. The C source-authorization seam remains a gate for future G02 re-entry; Portfolio/G convergence-clean is NOT_DECLARED.",
+    "portfolio_g_convergence_status": "Current Portfolio authority 8033e65d marks C04, B05, C05, and D02 VERIFIED. Area G controller e7b34097 is WAITING_CURRENT_A07_VERIFIED; A07 is PLANNED and G01-G03 remain PLANNED. Portfolio/G has NOT_DECLARED Area-C convergence-clean. C remains parked; source-authorization seam SEAM-C-SEAM-H3G02-SOURCEAUTH-001 remains a gate for future G02 re-entry.",
     "a06_monitoring_reconciliation_ref": ".orchestration/area-control/C/ledger/c05-g-convergence-watch-refresh-20261007-0017.json",
-    "portfolio_g_convergence_status_ref": ".orchestration/area-control/C/ledger/c-g-convergence-recheck-20261007-0003.json",
+    "portfolio_g_convergence_status_ref": ".orchestration/area-control/C/ledger/c05-g-convergence-watch-refresh-20261007-0018.json",
     "source_authorization_seam_id": "SEAM-C-SEAM-H3G02-SOURCEAUTH-001",
     "source_authorization_seam_request_ref": ".orchestration/area-control/C/outbox/REQ-20261007-C-SEAM-SOURCEAUTH-0001.json",
     "source_authorization_seam_reconciliation_ref": ".orchestration/area-control/C/ledger/c-g02-sourceauth-seam-reconciliation-20261007.json",
@@ -799,13 +804,14 @@
       "H3-G02-F03-BASE-001",
       "H3-G02-SOURCEAUTH-001"
     ],
-    "portfolio_current_authority_head": "68399d72f2bed884cc25b81267a0dd5e93267ad4",
+    "portfolio_current_authority_head": "8033e65d070e029df746408cf3740b1b0f87722c",
     "portfolio_current_a06_state": "READY",
     "portfolio_current_a07_state": "PLANNED_WAITING_FOR_NEW_A06_AND_FRESH_REQUALIFICATION",
-    "g_controller_head": "5277416a285bc45dafabb31ffc966617c0ce50da",
-    "g_controller_watch_head": "68399d72f2bed884cc25b81267a0dd5e93267ad4",
+    "g_controller_head": "e7b34097fd5fb280c2809f80ee93e56ea8c3f44c",
+    "g_controller_watch_head": "8033e65d070e029df746408cf3740b1b0f87722c",
     "g01_authority_reconciliation_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/authority-reconciliation-002.json",
-    "g02_authority_blocker_reconciliation_ref": ".orchestration/remaining-work/convergence/H3-G02-20261007/authority-blocker-reconciliation-002.json"
+    "g02_authority_blocker_reconciliation_ref": ".orchestration/remaining-work/convergence/H3-G02-20261007/authority-blocker-reconciliation-002.json",
+    "D02_downstream_implication": "H3-D02 is VERIFIED in current Portfolio authority at 05283ba6aee71834c2fdcadfa677549ccbdf8f8c/d43cb7383adc0644c3cede7703c7c3479d2a9a7e; Area C does not own or dispatch D02."
   },
   "open_owner_boundary_ids": []
 }

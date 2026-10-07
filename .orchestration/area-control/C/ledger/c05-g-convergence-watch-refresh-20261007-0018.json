@@ -1,0 +1,80 @@
+{
+  "schema_version": "area-convergence-watch-reconciliation.v1",
+  "reconciliation_id": "C-H3-C05-CONVERGENCE-WATCH-20261007-0018",
+  "area": "C",
+  "observed_at_utc": "2026-10-07T10:49:57Z",
+  "coordination_ref": "refs/heads/controller/area/C",
+  "authority": {
+    "main": {
+      "ref": "refs/heads/main",
+      "sha": "1bdf57b423ae84034184b8c4d2c441616c78301f"
+    },
+    "remaining_work": {
+      "ref": "refs/heads/controller/remaining-work/authoritative",
+      "sha": "8033e65d070e029df746408cf3740b1b0f87722c"
+    },
+    "area_c_prior_checkpoint": {
+      "ref": "refs/heads/controller/area/C",
+      "sha": "0f98bc01b9ce03bab540baeeb9739778edc02279"
+    },
+    "area_g": {
+      "ref": "refs/heads/controller/area/G",
+      "sha": "e7b34097fd5fb280c2809f80ee93e56ea8c3f44c"
+    }
+  },
+  "portfolio_authority": {
+    "H3-B05": {
+      "state": "VERIFIED",
+      "candidate_sha": "7daf80e7acac7ef33ff5958dde753415992e578f",
+      "execution_candidate_sha": "2737b3499780dc66ced3cf8b06da53b63aa556b0",
+      "tree": "bbd4bd4373c1d0ed72da39f8a9cc0c4cf986c941",
+      "cli_writer_ownership": "RELEASED_AFTER_CANONICAL_MERGE (directly recorded in the B05 canonical-adoption receipt)",
+      "canonical_adoption_ref": ".orchestration/remaining-work/runs/H3-B05/canonical-adoption-20261007.json"
+    },
+    "H3-C04": {
+      "state": "VERIFIED",
+      "candidate_sha": "5d482a1016b97d663c57ad31d8bac21c19c8c799",
+      "tree": "07d6fbb8480240147b4a71a894d2f28d83ab5399"
+    },
+    "H3-C05": {
+      "state": "VERIFIED",
+      "candidate_sha": "8058309f465d87cb2b468e830cdb711a20ad59b4",
+      "tree": "3c44fb9e5d87229bc365543cd0329b5ab070ae3a",
+      "verification_ref": ".orchestration/remaining-work/runs/H3-C05/fresh-verification-20261007/verification.json",
+      "feature_review_ref": ".orchestration/remaining-work/runs/H3-C05/reviews/final-feature-review-20261007.json"
+    },
+    "H3-D02": {
+      "state": "VERIFIED",
+      "candidate_sha": "05283ba6aee71834c2fdcadfa677549ccbdf8f8c",
+      "tree": "d43cb7383adc0644c3cede7703c7c3479d2a9a7e",
+      "owner": "Area D; no C dispatch"
+    }
+  },
+  "portfolio_g_convergence": {
+    "area_c_convergence_clean": "NOT_DECLARED",
+    "area_g_status": "WAITING_EXTERNAL_DEPENDENCY",
+    "current_gate": "WAITING_CURRENT_A07_VERIFIED",
+    "H3-A07": "PLANNED; no current candidate",
+    "H3-G01": "PLANNED",
+    "H3-G02": "PLANNED; blocked pending current G01 and listed authority gates",
+    "H3-G03": "PLANNED",
+    "area_g_watch_sha": "8033e65d070e029df746408cf3740b1b0f87722c",
+    "c_owned_sourceauth_seam": "SEAM-C-SEAM-H3G02-SOURCEAUTH-001 remains open for any future G02 re-entry"
+  },
+  "disposition": {
+    "area_status": "WAITING_EXTERNAL_DEPENDENCY",
+    "c05_additional_work_dispatched": false,
+    "d02_dispatched_by_area_c": false,
+    "product_code_work": false,
+    "canonical_main_mutated": false,
+    "global_remaining_work_authority_mutated": false,
+    "historical_receipts_modified": false,
+    "next_action": "Remain available for a durable C-owned convergence repair request or Portfolio/G convergence-clean declaration; otherwise continue low-cost authority watching."
+  },
+  "pre_push_checks": {
+    "workspace_verifier": "FAILED_WITH_EXISTING_CONTEXT_FINDINGS: local branch is not main; reference-pack source/map integrity INPUT_NOT_AVAILABLE; broad high-confidence scan matched existing historical Area-C task-packet/state paths.",
+    "staged_secret_audit": "gitleaks protect --staged --no-banner: PASS, no leaks found.",
+    "staged_diff_check": "PASS",
+    "scope": "Only this C operational reconciliation record and C state.json are staged; three pre-existing untracked C packet files remain untouched."
+  }
+}
