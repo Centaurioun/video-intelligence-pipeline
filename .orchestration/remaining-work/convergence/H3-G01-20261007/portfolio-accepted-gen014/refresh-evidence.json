@@ -1,0 +1,31 @@
+{
+  "A07_support_authorization_ref": ".orchestration/remaining-work/runs/portfolio-controller/owner-authorization-g02-a06-support-closure-v4-20261008.json",
+  "A07_support_authorization_sha256": "9fdbd22e7d9233364f9d82c7000af38b93455c578b8820fc47077a47d12d86ea",
+  "A07_support_path_count": 9,
+  "D05_effective_dependency_closure_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-014/d05-effective-dependency-closure.json",
+  "D05_effective_dependency_closure_sha256": "85e65cc095b9212a15023633731b2ee93796e746ba963e2cf375b8afc52c1ea3",
+  "E05_v1_0_1_current": true,
+  "G02": "PARKED_PENDING_GEN014_SAME_CANDIDATE_GATES_AND_FRESH_PREFLIGHT",
+  "G03": "LOCKED_UNTIL_PORTFOLIO_G02_VERIFIED_AND_G03_READY",
+  "atlas_blob_oid": "ec66b549a8778fd92081a6cfc0b298c94cf009c5",
+  "atlas_ref": ".orchestration/remaining-work/atlas/atlas.json",
+  "atlas_sha256": "7dad6aaa0d72b1f5eaa557cd6746457b32743a729504a3745d542acff08078bc",
+  "authority_sha": "93c5b8342fa5c2fb7e5fbdc5150175426ba49474",
+  "authority_snapshot_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-014/authority-snapshot.json",
+  "authority_snapshot_sha256": "070d413c9e9bf7fd4a276fc13a68c04e1739da88887ebde0f5dbe86d0325747c",
+  "authority_tree": "7ea3ceb60a4e75f129f0042bc659402dd93d4db4",
+  "d05_effective_dependency_closure_sha256": "85e65cc095b9212a15023633731b2ee93796e746ba963e2cf375b8afc52c1ea3",
+  "launch_overlay_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-014/launch-overlay.json",
+  "launch_overlay_sha256": "7aedd7ddc067f9ba9ddf744cce144553aab5bbea4ec70a8de91a585a7efc97f2",
+  "matrix_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-014/convergence-matrix.json",
+  "matrix_sha256": "521e75ea76e4889a372eae74c4ebe81cbee57bb6ea93051b81971f7c7ef457a5",
+  "resolution_plan_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-014/resolution-plan.json",
+  "resolution_plan_sha256": "87aebb1dd7fcac09d05b9c8205d74cbab13942bc5786d265d1616d83d6ef948e",
+  "run_id": "H3-G01-20261008-GEN-014",
+  "schema_version": "h3-g01-authority-refresh.v1",
+  "six_roots_verified": true,
+  "status": "GEN014_DRAFT_RECONCILED; REVIEW_AND_EXACT_VERIFICATION_PENDING",
+  "supersedes": [
+    "H3-G01-20261008-GEN-013"
+  ]
+}

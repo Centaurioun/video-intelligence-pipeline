@@ -1,0 +1,10 @@
+{
+  "authority_sha": "93c5b8342fa5c2fb7e5fbdc5150175426ba49474",
+  "evidence": [
+    "current root SHAs and trees in matrix",
+    "owner authorization .orchestration/remaining-work/runs/portfolio-controller/owner-authorization-g02-a06-support-closure-v4-20261008.json"
+  ],
+  "finding": "Six terminal root deltas have 19 unique paths and zero pairwise overlap; predecessor support closure is nine exact paths; no overlap with six root deltas.",
+  "lane": "G014_PATH_OVERLAP",
+  "status": "PASS_READ_ONLY"
+}

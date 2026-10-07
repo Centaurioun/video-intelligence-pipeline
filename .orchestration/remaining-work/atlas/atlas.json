@@ -2598,8 +2598,35 @@
       "title": "Analyze actual completed-root overlap and contract deltas; produce convergence/resolution matrix",
       "parent_id": "H2-G1",
       "weight": 2,
-      "state": "DIRTY_BY_CONTRACT_DELTA",
-      "candidate_generation": null,
+      "state": "VERIFIED",
+      "candidate_generation": {
+        "sha": "73a96eb8d5349e50c1a4e3b98886e8738372eab2",
+        "tree": "00b45d35a63650d61239d3ff15b439ef4b8407c3",
+        "prompt_core_version": "h3-g01-core-v1.0.0",
+        "overlay_version": "g01-launch-overlay-20261008-gen014",
+        "contract_fingerprints": {
+          "canonical_contracts": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b",
+          "execution_portfolio_design": "ab92ab94584978e4c5d71450724b5b932ac80188",
+          "atlas_design": "164b8ebaa19beac8301be2f56fe2b66858722644"
+        },
+        "execution_candidate_sha": "73a96eb8d5349e50c1a4e3b98886e8738372eab2",
+        "area_controller_branch": "refs/heads/controller/area/G",
+        "area_controller_head": "8b472814e34bfcf82507f35a665a0d5af99720d7",
+        "authority_sha": "93c5b8342fa5c2fb7e5fbdc5150175426ba49474",
+        "run_id": "H3-G01-20261008-GEN-014",
+        "matrix_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/portfolio-accepted-gen014/convergence-matrix.json",
+        "matrix_sha256": "521e75ea76e4889a372eae74c4ebe81cbee57bb6ea93051b81971f7c7ef457a5",
+        "overlay_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/portfolio-accepted-gen014/launch-overlay.json",
+        "launch_overlay_sha256": "7aedd7ddc067f9ba9ddf744cce144553aab5bbea4ec70a8de91a585a7efc97f2",
+        "resolution_plan_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/portfolio-accepted-gen014/resolution-plan.json",
+        "resolution_plan_sha256": "87aebb1dd7fcac09d05b9c8205d74cbab13942bc5786d265d1616d83d6ef948e",
+        "review": "APPROVE",
+        "review_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/portfolio-accepted-gen014/fresh-review.json",
+        "verification": "VERIFIED_PASS",
+        "verification_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/portfolio-accepted-gen014/exact-verification.json",
+        "terminal_receipt_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/portfolio-accepted-gen014/terminal-receipt.json",
+        "portfolio_consumption_ref": ".orchestration/remaining-work/runs/portfolio-controller/area-g-g01-gen014-consumption-20261008.json"
+      },
       "dependencies": [
         {
           "node_id": "H3-A07",
@@ -2648,38 +2675,22 @@
       "executor_mode": "PARALLEL_PORTFOLIO",
       "prompt_core_ref": ".orchestration/remaining-work/prompts/H3-G01/core.md",
       "prompt_core_sha256": "42c7f2eddc4735a66d9cd61320b822abb9be3f18e709375c20e9875eaaf4fa61",
-      "overlay_ref": null,
-      "verification_ref": null,
-      "problem_ids": [
-        "H3-G01-A07-AUTHORIZATION-DELTA-001"
-      ],
+      "overlay_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/portfolio-accepted-gen014/launch-overlay.json",
+      "verification_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/portfolio-accepted-gen014/exact-verification.json",
+      "problem_ids": [],
       "unlocks": [
         "H3-G02"
       ],
       "previous_accepted_generation": {
-        "sha": "0d873402958e966eda105427493f5b08a4cc5e03",
-        "tree": "17a72c888de2a14bcd66f08f951a14054858bb08",
-        "prompt_core_version": "h3-g01-core-v1.0.0",
-        "overlay_version": "g01-launch-overlay-20261007-v5.0.0",
-        "artifact_commit_sha": "0d873402958e966eda105427493f5b08a4cc5e03",
-        "artifact_commit_tree": "17a72c888de2a14bcd66f08f951a14054858bb08",
-        "area_controller_branch": "refs/heads/controller/area/G",
-        "area_controller_head": "64853c98c7bd776f8b962bc4b9a6237bac50c4a2",
-        "authority_sha": "e969d430284422a322778888c64d36ad40aa17ca",
-        "run_id": "H3-G01-20261007-GEN-006",
-        "matrix_sha256": "ef9f048cca82daf5ebbcb1974f2120431ee401dc19c7c32609fdac40dd483fc6",
-        "launch_overlay_sha256": "95a4ab1e7357d29f2fc546e88a6c7e4b94a620052dbbc7e1072e1197ba0d7c9e",
-        "disposition": "VERIFIED_G02_PREFLIGHT_ONLY_BLOCKED_A07_SCOPE_AUTHORITY",
-        "contract_fingerprints": {
-          "canonical_contracts": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b",
-          "execution_portfolio_design": "ab92ab94584978e4c5d71450724b5b932ac80188",
-          "atlas_design": "164b8ebaa19beac8301be2f56fe2b66858722644"
-        }
+        "sha": "6398fb2a5b80a62e077c8f524d63b057ce998cc6",
+        "tree": "92a0b97532203bac934660c85c9824be9024439c",
+        "run_id": "H3-G01-20261007-GEN-008",
+        "disposition": "VERIFIED_CONTROL_PLANE_REFRESH; G02_PARKED_OWNER_BOUNDARY; G03_LOCKED"
       },
-      "review_ref": null,
-      "terminal_receipt_ref": null,
-      "portfolio_consumption_ref": ".orchestration/remaining-work/runs/portfolio-controller/area-g-gen008-consumption-20261007.json",
-      "portfolio_consumption_sha256": "f45270784a03ca1a21a22231336e2a078f05c09adbc33df5f8a22a504c74ab3a",
+      "review_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/portfolio-accepted-gen014/fresh-review.json",
+      "terminal_receipt_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/portfolio-accepted-gen014/terminal-receipt.json",
+      "portfolio_consumption_ref": ".orchestration/remaining-work/runs/portfolio-controller/area-g-g01-gen014-consumption-20261008.json",
+      "portfolio_consumption_sha256": "2af79518c723a6c8405921e7891efbfe6d7adcf2767fe1a1ce9829b526b4579b",
       "previous_accepted_candidate_generation": {
         "sha": "6398fb2a5b80a62e077c8f524d63b057ce998cc6",
         "tree": "92a0b97532203bac934660c85c9824be9024439c",
@@ -2701,7 +2712,7 @@
           "atlas_design": "164b8ebaa19beac8301be2f56fe2b66858722644"
         }
       },
-      "owner_authorization_ref": ".orchestration/remaining-work/runs/portfolio-controller/owner-authorization-g02-a06-support-closure-v3-20261007.json",
+      "owner_authorization_ref": ".orchestration/remaining-work/runs/portfolio-controller/owner-authorization-g02-a06-support-closure-v4-20261008.json",
       "stale_candidate_generation": {
         "candidate_generation": {
           "sha": "a6c483c2d35b77ecf7591f8d761c8f3956ea7d3e",

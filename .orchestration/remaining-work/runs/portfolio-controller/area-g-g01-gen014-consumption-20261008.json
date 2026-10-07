@@ -1,0 +1,96 @@
+{
+  "schema_version": "portfolio-area-g01-consumption.v1",
+  "goal_id": "REMAINING_WORK_PORTFOLIO_CONTROLLER_CONTINUOUS_COMPLETION",
+  "area_controller_ref": "refs/heads/controller/area/G",
+  "area_controller_head": "8b472814e34bfcf82507f35a665a0d5af99720d7",
+  "portfolio_authority_head": "93c5b8342fa5c2fb7e5fbdc5150175426ba49474",
+  "canonical_main": "1bdf57b423ae84034184b8c4d2c441616c78301f",
+  "generation": "H3-G01-20261008-GEN-014",
+  "candidate": {
+    "sha": "73a96eb8d5349e50c1a4e3b98886e8738372eab2",
+    "tree": "00b45d35a63650d61239d3ff15b439ef4b8407c3",
+    "area_controller_candidate_parent": "43e279848e26849adccb11bb0eeb31bc744556ac"
+  },
+  "artifacts": {
+    "convergence-matrix": {
+      "ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-014/convergence-matrix.json",
+      "sha256": "521e75ea76e4889a372eae74c4ebe81cbee57bb6ea93051b81971f7c7ef457a5",
+      "portfolio_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/portfolio-accepted-gen014/convergence-matrix.json"
+    },
+    "launch-overlay": {
+      "ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-014/launch-overlay.json",
+      "sha256": "7aedd7ddc067f9ba9ddf744cce144553aab5bbea4ec70a8de91a585a7efc97f2",
+      "portfolio_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/portfolio-accepted-gen014/launch-overlay.json"
+    },
+    "resolution-plan": {
+      "ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-014/resolution-plan.json",
+      "sha256": "87aebb1dd7fcac09d05b9c8205d74cbab13942bc5786d265d1616d83d6ef948e",
+      "portfolio_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/portfolio-accepted-gen014/resolution-plan.json"
+    },
+    "authority-snapshot": {
+      "ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-014/authority-snapshot.json",
+      "sha256": "070d413c9e9bf7fd4a276fc13a68c04e1739da88887ebde0f5dbe86d0325747c",
+      "portfolio_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/portfolio-accepted-gen014/authority-snapshot.json"
+    },
+    "exact-verification": {
+      "ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-014/exact-verification.json",
+      "sha256": "d3d89288adc22088b37a7f37bb7deafec99c7fc72b0a7cf0dbd996dbfe16a1f2",
+      "portfolio_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/portfolio-accepted-gen014/exact-verification.json"
+    },
+    "fresh-review": {
+      "ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-014/fresh-review.json",
+      "sha256": "d818158e51765bd0037b3eea270444a2a1ea09956ba21bfc69517eb4752bc992",
+      "portfolio_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/portfolio-accepted-gen014/fresh-review.json"
+    },
+    "terminal-receipt": {
+      "ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-014/terminal-receipt.json",
+      "sha256": "2cbcba570404dacb60f3dc0c17cad9359399b0fc07d5c9a75cc1a4ac0736b1c8",
+      "portfolio_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/portfolio-accepted-gen014/terminal-receipt.json"
+    },
+    "d05-effective-dependency-closure": {
+      "ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-014/d05-effective-dependency-closure.json",
+      "sha256": "85e65cc095b9212a15023633731b2ee93796e746ba963e2cf375b8afc52c1ea3",
+      "portfolio_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/portfolio-accepted-gen014/d05-effective-dependency-closure.json"
+    }
+  },
+  "independent_review": "APPROVE",
+  "exact_verification": "VERIFIED_PASS",
+  "checks": {
+    "candidate_tree_and_ancestry": true,
+    "authority_tree_atlas_blob_and_digest": true,
+    "six_root_vector_matches_current_atlas": true,
+    "nine_exact_A07_support_blobs_bound_to_v4": true,
+    "A07_support_parity_and_main_absence": true,
+    "D05_exact_effective_path_count": 34,
+    "union_paths": 19,
+    "pairwise_intersections": 15,
+    "G02_three_problems_retained_and_parked": true,
+    "G03_locked": true,
+    "candidate_scope_control_plane_only": true
+  },
+  "portfolio_disposition": "H3-G01 VERIFIED at exact Gen014 candidate/tree; close stale G01 authorization-delta Problem. G02 remains PARKED for Area-G fresh preflight; G03 remains PLANNED.",
+  "prohibitions_preserved": {
+    "canonical_main_mutated": false,
+    "G02_product_mutation_authorized": false,
+    "gate_promotion": false
+  },
+  "portfolio_acceptance_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/portfolio-accepted-gen014",
+  "area_artifact_copy_map": {
+    ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-014/authority-snapshot.json": ".orchestration/remaining-work/convergence/H3-G01-20261007/portfolio-accepted-gen014/authority-snapshot.json",
+    ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-014/convergence-matrix.json": ".orchestration/remaining-work/convergence/H3-G01-20261007/portfolio-accepted-gen014/convergence-matrix.json",
+    ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-014/d05-effective-dependency-closure.json": ".orchestration/remaining-work/convergence/H3-G01-20261007/portfolio-accepted-gen014/d05-effective-dependency-closure.json",
+    ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-014/dispatch.json": ".orchestration/remaining-work/convergence/H3-G01-20261007/portfolio-accepted-gen014/dispatch.json",
+    ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-014/exact-verification.json": ".orchestration/remaining-work/convergence/H3-G01-20261007/portfolio-accepted-gen014/exact-verification.json",
+    ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-014/fresh-review.json": ".orchestration/remaining-work/convergence/H3-G01-20261007/portfolio-accepted-gen014/fresh-review.json",
+    ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-014/lanes/contract_delta.json": ".orchestration/remaining-work/convergence/H3-G01-20261007/portfolio-accepted-gen014/lanes/contract_delta.json",
+    ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-014/lanes/exact_verification_scope.json": ".orchestration/remaining-work/convergence/H3-G01-20261007/portfolio-accepted-gen014/lanes/exact_verification_scope.json",
+    ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-014/lanes/identity_provenance.json": ".orchestration/remaining-work/convergence/H3-G01-20261007/portfolio-accepted-gen014/lanes/identity_provenance.json",
+    ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-014/lanes/integration_order.json": ".orchestration/remaining-work/convergence/H3-G01-20261007/portfolio-accepted-gen014/lanes/integration_order.json",
+    ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-014/lanes/path_overlap.json": ".orchestration/remaining-work/convergence/H3-G01-20261007/portfolio-accepted-gen014/lanes/path_overlap.json",
+    ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-014/lanes/problem_debt.json": ".orchestration/remaining-work/convergence/H3-G01-20261007/portfolio-accepted-gen014/lanes/problem_debt.json",
+    ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-014/launch-overlay.json": ".orchestration/remaining-work/convergence/H3-G01-20261007/portfolio-accepted-gen014/launch-overlay.json",
+    ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-014/refresh-evidence.json": ".orchestration/remaining-work/convergence/H3-G01-20261007/portfolio-accepted-gen014/refresh-evidence.json",
+    ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-014/resolution-plan.json": ".orchestration/remaining-work/convergence/H3-G01-20261007/portfolio-accepted-gen014/resolution-plan.json",
+    ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-014/terminal-receipt.json": ".orchestration/remaining-work/convergence/H3-G01-20261007/portfolio-accepted-gen014/terminal-receipt.json"
+  }
+}

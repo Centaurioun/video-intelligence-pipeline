@@ -1,0 +1,18 @@
+{
+  "authority_sha": "93c5b8342fa5c2fb7e5fbdc5150175426ba49474",
+  "finding": "Order remains nine A07 support blobs, A05\u2192A06 three paths, A06\u2192A07 two paths, then B05\u2192C05\u2192D02 intermediate\u2192D05, E05 v1.0.1 exact/no-op, F02 six exact prerequisite blobs then F03 eight paths. Stop on any new dependency or scope delta.",
+  "lane": "G014_INTEGRATION_ORDER",
+  "ordered_steps": [
+    "H3-A07_EXACT_NINE_SUPPORT_BLOBS",
+    "H3-A05_TO_A06_EXACT_THREE_PATH_DELTA",
+    "H3-A06_TO_A07_EXACT_TWO_PATH_DELTA",
+    "H3-B05",
+    "H3-C05",
+    "H3-D02_INTERMEDIATE",
+    "H3-D05",
+    "H3-E05_V1.0.1_EXACT_ACCEPTED_DELTA_OR_VERIFIED_ALREADY_PRESENT_NOOP",
+    "H3-F02_EXACT_SIX_PREREQUISITE_BLOBS",
+    "H3-F03_EXACT_EIGHT_AUTHORIZED_PATHS"
+  ],
+  "status": "PASS_READ_ONLY"
+}

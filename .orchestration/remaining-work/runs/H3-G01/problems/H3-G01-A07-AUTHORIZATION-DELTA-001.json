@@ -17,7 +17,14 @@
   "problem_id": "H3-G01-A07-AUTHORIZATION-DELTA-001",
   "schema_version": "remaining-work-problem.v1",
   "severity": "CONVERGENCE_AUTHORITY_INPUT_CHANGED",
-  "status": "DIRTY_BY_OWNER_AUTHORIZATION_DELTA",
+  "status": "RESOLVED_BY_VERIFIED_GEN014",
   "summary": "G01 Gen013 snapshot binds the prior eight-path A07 support authorization. Portfolio has recorded a ninth exact accepted predecessor blob under the current owner decision; G01 must refresh and reverify against the new exact closure.",
-  "task_id": "H3-G01"
+  "task_id": "H3-G01",
+  "resolution": {
+    "candidate_sha": "73a96eb8d5349e50c1a4e3b98886e8738372eab2",
+    "candidate_tree": "00b45d35a63650d61239d3ff15b439ef4b8407c3",
+    "area_controller_head": "8b472814e34bfcf82507f35a665a0d5af99720d7",
+    "authority_sha": "93c5b8342fa5c2fb7e5fbdc5150175426ba49474",
+    "reason": "Fresh G01 matrix, review, and exact verification bind the current nine-path owner authorization closure."
+  }
 }

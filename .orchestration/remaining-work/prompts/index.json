@@ -353,7 +353,7 @@
       "sha256": "42c7f2eddc4735a66d9cd61320b822abb9be3f18e709375c20e9875eaaf4fa61",
       "core_ref": ".orchestration/remaining-work/prompts/H3-G01/core.md",
       "metadata_ref": ".orchestration/remaining-work/prompts/H3-G01/core.json",
-      "atlas_state": "DIRTY_BY_CONTRACT_DELTA",
+      "atlas_state": "VERIFIED",
       "executor_mode": "PARALLEL_PORTFOLIO",
       "resource_class": "LIGHTWEIGHT_CPU_TEST"
     },

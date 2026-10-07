@@ -15,7 +15,7 @@
     ".orchestration/remaining-work/runs/H3-G02/problems/H3-G02-A07-BASE-002.json"
   ],
   "known_local_lineage_ref": ".orchestration/remaining-work/bootstrap/known-local-lineage-20261003.json",
-  "next_chunk": "AREA_G_REFRESH_G01_AFTER_OWNER_AUTHORIZED_A07_SUPPORT_CLOSURE",
+  "next_chunk": "AREA_G_FRESH_G02_PREFLIGHT_AFTER_G01_GEN014_CONSUMPTION",
   "toc_ref": ".orchestration/remaining-work/atlas/TABLE_OF_CONTENTS.md",
   "contract_registry_ref": ".orchestration/remaining-work/atlas/contract-registry.json",
   "authority_backlog_ref": ".orchestration/remaining-work/atlas/authority-backlog.json",
@@ -33,13 +33,13 @@
   "prompts_dispatched": true,
   "pre_dispatch_readiness_ref": ".orchestration/remaining-work/verification/pre-dispatch-hardening-readiness-20261003.json",
   "launch_base_sha": "1bdf57b423ae84034184b8c4d2c441616c78301f",
-  "phase9_status": "WAITING_AREA_G_REFRESH_AFTER_AUTHORITY_682C6AA2; H3_D05_VERIFIED; G01_DIRTY; G02_PARKED; G03_PLANNED",
+  "phase9_status": "H3_G01_VERIFIED_GEN014; H3_G02_PARKED_PENDING_FRESH_PREFLIGHT; H3_G03_PLANNED_LOCKED_PENDING_G02_VERIFIED",
   "last_dispatched_pack_ref": ".orchestration/remaining-work/launch-packs/batch-008/manifest.json",
   "current_launch_pack_dispatched": true,
-  "last_reconciliation_ref": ".orchestration/remaining-work/runs/portfolio-controller/area-d05-current-authority-reconciliation-20261008.json",
-  "frontier_readiness_ref": ".orchestration/remaining-work/runs/portfolio-controller/area-g02-a07-closure-authority-verification-005.json",
+  "last_reconciliation_ref": ".orchestration/remaining-work/runs/portfolio-controller/area-g-g01-gen014-consumption-20261008.json",
+  "frontier_readiness_ref": ".orchestration/remaining-work/runs/portfolio-controller/area-g-g01-gen014-consumption-20261008.json",
   "active_recovery_prompt_refs": [],
-  "reconciliation_verification_ref": ".orchestration/remaining-work/runs/portfolio-controller/verifications/area-g02-a07-closure-authority-verification-005.json",
+  "reconciliation_verification_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-014/exact-verification.json",
   "current_launch_pack_state": "H3_G01_DIRTY_A07_EXACT_CLOSURE_DELTA; H3_G02_PARKED_UNTIL_G01_GEN014_REFRESH_AND_G02_PREFLIGHT; H3_G03_PLANNED_PENDING_G02_VERIFIED",
   "turn_boundary_sync": {
     "origin_main": "1bdf57b423ae84034184b8c4d2c441616c78301f",
@@ -84,5 +84,9 @@
       "H3-G03": "PLANNED"
     },
     "resolved_blocker": "H3-G02-A07-UNAUTHORIZED-TRANSITIVE-CLOSURE-001 resolved by exact v4 authority extension; no new contract/architecture change observed"
-  }
+  },
+  "last_area_g_g01_gen014_consumption_ref": ".orchestration/remaining-work/runs/portfolio-controller/area-g-g01-gen014-consumption-20261008.json",
+  "last_area_g_g01_gen014_consumption_sha256": "2af79518c723a6c8405921e7891efbfe6d7adcf2767fe1a1ce9829b526b4579b",
+  "last_area_g_g01_gen014_candidate": "73a96eb8d5349e50c1a4e3b98886e8738372eab2",
+  "last_area_g_g01_terminal_receipt_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-014/terminal-receipt.json"
 }
