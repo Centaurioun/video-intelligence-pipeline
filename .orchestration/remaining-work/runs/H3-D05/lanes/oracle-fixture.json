@@ -1,0 +1,22 @@
+{
+  "lane_id": "H3-D05-ORACLE-FIXTURE-20261007",
+  "task": "Add explicit independent expected ranked-candidate and benchmark-report projections for the five valid synthetic generated cases",
+  "status": "ORACLE_FIXTURE_COMPLETE",
+  "model": "gpt-6-luna",
+  "reasoning": "medium",
+  "base_sha": "7cca72e76501eb867c254b4acc77b4743821999b",
+  "base_tree": "25f427808bf14d54cdb99b710074e74754ce11a1",
+  "changed_paths": [
+    "tests/gate1/fixtures/generated_cases.py",
+    ".orchestration/remaining-work/runs/H3-D05/lanes/oracle-fixture.json"
+  ],
+  "behavior": "Static score/rank/tie_key/coverage_status maps and exact report projections cover positive, tied outcomes, partial coverage, quality failure, and resource failure. Existing valid-case conclusion oracles now match the frozen D04 synthetic-only report conclusion. Inputs and invalid-case declarations were not changed.",
+  "verification": {
+    "fixture_json_deepcopy": "PASS: all 13 cases serialize with allow_nan=False; all five valid report projections agree with their explicit rank-map selected counts; deep-copy isolation verified",
+    "py_compile": "PASS",
+    "git_diff_check": "PASS"
+  },
+  "commit": null,
+  "head_sha": null,
+  "head_tree": null
+}

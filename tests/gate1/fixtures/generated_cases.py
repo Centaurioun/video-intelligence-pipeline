@@ -124,6 +124,39 @@ def _baseline(case_id: str) -> dict[str, Any]:
     }
 
 
+def _expected_ranked_candidates(*, partial: bool = False,
+                                arms_match: bool = False) -> dict[str, dict[str, dict[str, Any]]]:
+    """Static expected ranking projection, independent of harness execution."""
+    arm_a = {
+        "candidate-1": {"score": 0.0, "rank": 2, "tie_key": [-0.0, "candidate-1"], "coverage_status": "SELECTED"},
+        "candidate-2": {"score": 1.0, "rank": 1, "tie_key": [-1.0, "candidate-2"], "coverage_status": "SELECTED"},
+    }
+    arm_b = deepcopy(arm_a) if arms_match else {
+        "candidate-1": {"score": 1.0, "rank": 1, "tie_key": [-1.0, "candidate-1"], "coverage_status": "SELECTED"},
+        "candidate-2": {"score": 0.0, "rank": 2, "tie_key": [-0.0, "candidate-2"], "coverage_status": "SELECTED"},
+    }
+    if partial:
+        arm_b["candidate-2"] = {"score": None, "rank": None, "tie_key": None, "coverage_status": "OMITTED"}
+    return {"arm_a": arm_a, "arm_b": arm_b}
+
+
+def _expected_benchmark_report(case_id: str, *, status: str, primary_value: float,
+                               arm_values: dict[str, float], coverage: dict[str, int],
+                               failure_class: str | None) -> dict[str, Any]:
+    """Frozen report projection from fixture declarations and judgments."""
+    return {
+        "comparison_id": f"cmp_{case_id}",
+        "validity": "VALID",
+        "benchmark_status": status,
+        "primary_metric_id": "macro_hit_at_1",
+        "primary_value": primary_value,
+        "arm_values": deepcopy(arm_values),
+        "coverage": deepcopy(coverage),
+        "failure_class": failure_class,
+        "conclusion": "SYNTHETIC_ONLY_NO_REAL_WINNER_OR_PROMOTION_CLAIM",
+    }
+
+
 def _build_cases() -> dict[str, dict[str, Any]]:
     cases = {case_id: _baseline(case_id) for case_id in CASE_IDS}
 
@@ -131,7 +164,7 @@ def _build_cases() -> dict[str, dict[str, Any]]:
     case["production"]["vectors"]["arm_b"] = deepcopy(case["production"]["vectors"]["arm_a"])
     case["expected"].update(benchmark_status="FAIL", failure_class="QUALITY", primary_value=0.0,
                             arm_values={"arm_a": 0.0, "arm_b": 0.0},
-                            conclusion="SYNTHETIC_DELTA_BELOW_CONFIGURED_THRESHOLD")
+                            conclusion="SYNTHETIC_ONLY_NO_REAL_WINNER_OR_PROMOTION_CLAIM")
 
     # One valid omitted candidate; no provider failure state or item error is invented.
     case = cases["partial_coverage"]
@@ -141,7 +174,7 @@ def _build_cases() -> dict[str, dict[str, Any]]:
                                        "absence_reason": "FIXTURE_OMISSION", "provider_status": "SUCCESS",
                                        "per_item_errors": [], "failure_reason": None}]
     case["expected"].update(benchmark_status="FAIL", failure_class="COVERAGE_INCOMPLETE",
-                            conclusion="SYNTHETIC_VALID_NEGATIVE_EVIDENCE",
+                            conclusion="SYNTHETIC_ONLY_NO_REAL_WINNER_OR_PROMOTION_CLAIM",
                             coverage={"arm_a::SELECTED": 2, "arm_a::FAILED": 0, "arm_a::OMITTED": 0,
                                       "arm_a::QUARANTINED": 0, "arm_b::SELECTED": 1,
                                       "arm_b::FAILED": 0, "arm_b::OMITTED": 1,
@@ -154,13 +187,38 @@ def _build_cases() -> dict[str, dict[str, Any]]:
     case["production"]["vectors"]["arm_b"] = deepcopy(case["production"]["vectors"]["arm_a"])
     case["expected"].update(benchmark_status="FAIL", failure_class="QUALITY", primary_value=0.0,
                             arm_values={"arm_a": 0.0, "arm_b": 0.0},
-                            conclusion="SYNTHETIC_DELTA_BELOW_CONFIGURED_THRESHOLD")
+                            conclusion="SYNTHETIC_ONLY_NO_REAL_WINNER_OR_PROMOTION_CLAIM")
 
     case = cases["resource_failure"]
     case["synthetic_fault"] = "RESOURCE_OPERABILITY"
     case["failures"] = [{"event_type": "RESOURCE_OPERABILITY", "reason": "synthetic resource fault"}]
     case["expected"].update(benchmark_status="FAIL", failure_class="RESOURCE_OPERABILITY",
-                            conclusion="SYNTHETIC_VALID_NEGATIVE_EVIDENCE")
+                            conclusion="SYNTHETIC_ONLY_NO_REAL_WINNER_OR_PROMOTION_CLAIM")
+
+    # Explicit oracles cover every valid executable case. Their contents are
+    # fixed from these synthetic declarations, never sampled from harness output.
+    report_oracles = {
+        "positive_one_axis": ("PASS", 1.0, {"arm_a": 0.0, "arm_b": 1.0}, {"arm_a": 2, "arm_b": 2}, None),
+        "tie_no_superiority": ("FAIL", 0.0, {"arm_a": 0.0, "arm_b": 0.0}, {"arm_a": 2, "arm_b": 2}, "QUALITY"),
+        "partial_coverage": ("FAIL", 1.0, {"arm_a": 0.0, "arm_b": 1.0}, {"arm_a": 2, "arm_b": 1}, "COVERAGE_INCOMPLETE"),
+        "quality_failure": ("FAIL", 0.0, {"arm_a": 0.0, "arm_b": 0.0}, {"arm_a": 2, "arm_b": 2}, "QUALITY"),
+        "resource_failure": ("FAIL", 1.0, {"arm_a": 0.0, "arm_b": 1.0}, {"arm_a": 2, "arm_b": 2}, "RESOURCE_OPERABILITY"),
+    }
+    for case_id, (status, value, arm_values, selected_counts, failure_class) in report_oracles.items():
+        expected = cases[case_id]["expected"]
+        expected["conclusion"] = "SYNTHETIC_ONLY_NO_REAL_WINNER_OR_PROMOTION_CLAIM"
+        expected["ranked_candidates"] = _expected_ranked_candidates(
+            partial=case_id == "partial_coverage",
+            arms_match=case_id in {"tie_no_superiority", "quality_failure"},
+        )
+        expected["benchmark_report"] = _expected_benchmark_report(
+            case_id,
+            status=status,
+            primary_value=value,
+            arm_values=arm_values,
+            coverage=selected_counts,
+            failure_class=failure_class,
+        )
 
     case = cases["invalid_multi_axis"]
     case["descriptors"][1]["provider_family"] = "other_fake"
