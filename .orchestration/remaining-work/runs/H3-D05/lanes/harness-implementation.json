@@ -1,0 +1,54 @@
+{
+  "schema_version": "h3-d05-lane-receipt.v1",
+  "task": "H3-D05 generated-only harness implementation",
+  "lane_id": "H3-D05-HARNESS-IMPLEMENTATION-20261007",
+  "status": "BUILD_GREEN",
+  "launch_base_sha": "896149fe630de435b3e6b1a1c3b1a5cc53a0e603",
+  "resulting_lane_base_sha": "4f29c3722a3cc583e276602331f237687c8fed02",
+  "implementation_head_sha": "cfbd6b8f111270aef17b71229f20b3c25682a841",
+  "implementation_tree": "1a2e367c251fee7b39bb492a80ab67266a8842b4",
+  "base_sha": "4f29c3722a3cc583e276602331f237687c8fed02",
+  "head_sha": "cfbd6b8f111270aef17b71229f20b3c25682a841",
+  "model": "gpt-6-luna",
+  "reasoning": "medium",
+  "write_mode": "exclusive",
+  "changed_paths": [
+    "src/gate1/harness.py",
+    ".orchestration/remaining-work/runs/H3-D05/lanes/harness-implementation.json"
+  ],
+  "tdd": {
+    "red_command": "PYTHONPATH=src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/gate1/integration/test_generated_valid_cases.py tests/gate1/integration/test_generated_invalid_cases.py",
+    "red_exit_code": 1,
+    "red_summary": "18 failed; all reached the missing gate1.harness behavior on launch base 896149fe630de435b3e6b1a1c3b1a5cc53a0e603. Pytest collection and configured interpreter succeeded.",
+    "green_command": "PYTHONPATH=src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/gate1/integration/test_generated_valid_cases.py tests/gate1/integration/test_generated_invalid_cases.py",
+    "green_exit_code": 0,
+    "green_summary": "18 passed after the exact fixture-only commit 01584a07ade65d0c3459593c42671a28117f0b29 was cherry-picked into the lane."
+  },
+  "verification": {
+    "focused_valid_invalid_determinism_command": "PYTHONPATH=src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/gate1/integration/test_generated_valid_cases.py tests/gate1/integration/test_generated_invalid_cases.py tests/gate1/integration/test_generated_determinism.py",
+    "focused_valid_invalid_determinism_result": "20 passed",
+    "gate1_unit_and_harness_integration_command": "PYTHONPATH=src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/gate1/unit tests/gate1/integration/test_generated_valid_cases.py tests/gate1/integration/test_generated_invalid_cases.py tests/gate1/integration/test_generated_determinism.py",
+    "gate1_unit_and_harness_integration_result": "114 passed",
+    "compileall": "PASS",
+    "synthetic_only_static_scan": "PASS",
+    "generated_fixture_writer_smoke": "PASS; 13 case JSON files and one readiness.json in a temporary directory",
+    "diff_check": "PASS",
+    "full_gate1_integration_observation": "20 passed and 6 expected CLI-lane failures because gate1.cli was not present in this isolated harness lane at verification time. CLI implementation is separately owned."
+  },
+  "contract_deltas": [],
+  "problems": [],
+  "implementation_summary": [
+    "run_generated_case builds synthetic vectors only, validates D01 declarations before outcome judgments, ranks each arm with D03, evaluates with D03, creates the exact D04 ten-file artifact closure, and verifies before writing.",
+    "Invalid declaration catalog entries fail closed with ValueError before output creation; frozen_protocol_mutation is tested by mutating a verified artifact copy.",
+    "OMITTED candidate vectors retain null score, rank, and tie_key and are required to trigger a valid coverage failure in the partial case.",
+    "Synthetic receipt fixes real benchmark, provider, network, protected media, model change, winner, and promotion claims to their safe values."
+  ],
+  "candidate_generation": {
+    "candidate_sha": "cfbd6b8f111270aef17b71229f20b3c25682a841",
+    "tree": "1a2e367c251fee7b39bb492a80ab67266a8842b4",
+    "generation": 1
+  },
+  "durable_handoff": "Harness implementation commit cfbd6b8f111270aef17b71229f20b3c25682a841; receipt is committed in the following lane metadata commit.",
+  "unlocks": "D05 CLI integration and exact combined verification on the root-owned execution branch.",
+  "push_status": "NOT_PUSHED_CHILD_LANE_PARENT_OWNS_MILESTONE_CHECKPOINT"
+}
