@@ -14,7 +14,7 @@
     },
     {
       "ref": "refs/heads/controller/remaining-work/authoritative",
-      "sha": "bafd2ec108e5cde085b0c96e93d602decf2ff361"
+      "sha": "00034c0ccd3a5d67ec1b8d7852aa34c3405212a3"
     },
     {
       "ref": "refs/heads/implementation/area-controller-v1-rollout-20261005",
@@ -38,7 +38,7 @@
     },
     {
       "ref": "refs/heads/controller/area/G",
-      "sha": "60011b46512604873669795d9c745eed3aa38d9e"
+      "sha": "d1164cb9dbce3d9494ae4a2296b298fa476e2f60"
     }
   ],
   "active_tasks": [],
@@ -730,7 +730,7 @@
     "C05": "Current authority 05ced5e7 confirms H3-C05 VERIFIED at unchanged candidate 8058309f465d87cb2b468e830cdb711a20ad59b4/tree 3c44fb9e5d87229bc365543cd0329b5ab070ae3a. Portfolio records the candidate as the exact remote execution head. G has refreshed to this authority and remains WAITING_EXTERNAL_DEPENDENCY on H3-D05-CONTRACT-001; Area-C convergence-clean is not declared.",
     "open_owner_boundary_ids": [],
     "superseded_task6_peer_reconciliation_ref": ".orchestration/area-control/C/ledger/c-task6-supersession-reconciliation-20261007.json",
-    "current_dependency_recheck_ref": ".orchestration/area-control/C/ledger/c05-g-convergence-watch-refresh-20261007-0007.json",
+    "current_dependency_recheck_ref": ".orchestration/area-control/C/ledger/c05-g-convergence-watch-refresh-20261007-0008.json",
     "c05_task_packet_ref": ".orchestration/area-control/C/ledger/c05-execution-task-packet-20261007.json",
     "c05_dispatch_branch": "execution/h3-c05-current-main-20261007",
     "c05_dispatch_ref": ".orchestration/area-control/C/ledger/c05-peer-dispatch-20261007.json",
@@ -743,7 +743,7 @@
     "c05_verification_receipt_ref": "refs/heads/verify/h3-c05-areaC-20261007-0002@965cc90799be3c1153b28ff5e3c287dc76557938:.orchestration/worker-receipts/C/H3-C05-AREA-C-EXACT-VERIFICATION/areaC-20261007-0002.json",
     "c05_portfolio_watch_reconciliation_ref": ".orchestration/area-control/C/ledger/c05-portfolio-watch-refresh-20261007-0005.json",
     "portfolio_handoff_current_disposition": "SUPERSEDED_BY_CURRENT_ATLAS; candidate 8058309f is exact remote execution head.",
-    "portfolio_g_convergence_status": "G controller 60011b46 reconciled authority bafd2ec1 at 2026-10-07T05:20:16Z; WAITING_EXTERNAL_DEPENDENCY on H3-A07-PREDECESSOR-COMPAT-001 and H3-D05-CONTRACT-001; C05 remains VERIFIED at 8058309f/3c44fb9e; Area-C convergence-clean NOT_DECLARED."
+    "portfolio_g_convergence_status": "G controller d1164cb9 reconciled authority 00034c0c at 2026-10-07T05:31:10Z; WAITING_EXTERNAL_DEPENDENCY: H3-A07 PARKED under H3-A07-PREDECESSOR-COMPAT-001; H3-D05 READY on the owner-authorized D04 successor but has no candidate; C05 remains VERIFIED at 8058309f/3c44fb9e; Area-C convergence-clean NOT_DECLARED."
   },
   "open_owner_boundary_ids": []
 }

@@ -1,0 +1,39 @@
+{
+  "schema_version": "c-portfolio-watch-reconciliation.v1",
+  "reconciliation_id": "C-PORTFOLIO-G-CONVERGENCE-WATCH-20261007-0008",
+  "recorded_at_utc": "2026-10-07T05:32:00Z",
+  "coordination_ref": "refs/heads/controller/area/C",
+  "coordination_head_before": "4fd320c5736d488fd9e0c5fbda8678e2425fcfeb",
+  "authority_ref": "refs/heads/controller/remaining-work/authoritative",
+  "authority_sha": "00034c0ccd3a5d67ec1b8d7852aa34c3405212a3",
+  "area_g_ref": "refs/heads/controller/area/G",
+  "area_g_sha": "d1164cb9dbce3d9494ae4a2296b298fa476e2f60",
+  "area_g_observed_at_utc": "2026-10-07T05:31:10Z",
+  "area_g_status": "WAITING_EXTERNAL_DEPENDENCY",
+  "area_g_unresolved_roots": {
+    "H3-A07": {
+      "state": "PARKED",
+      "problem_id": "H3-A07-PREDECESSOR-COMPAT-001",
+      "required_action": "Owner-authorized A06 reconciliation followed by A07 requalification."
+    },
+    "H3-D05": {
+      "state": "READY",
+      "candidate_sha": null,
+      "dependency_successor": "af893c9d",
+      "note": "D05 has no candidate yet."
+    }
+  },
+  "area_c_state": {
+    "C03": "ACCEPTED",
+    "C04": "VERIFIED",
+    "C05": "VERIFIED"
+  },
+  "c05_candidate_sha": "8058309f465d87cb2b468e830cdb711a20ad59b4",
+  "c05_candidate_tree": "3c44fb9e5d87229bc365543cd0329b5ab070ae3a",
+  "area_c_convergence_clean": "NOT_DECLARED",
+  "area_status": "WAITING_EXTERNAL_DEPENDENCY",
+  "product_code_work": false,
+  "canonical_main_mutated": false,
+  "shared_remaining_work_authority_mutated": false,
+  "next_action": "Remain parked and continue low-cost authority/G checkpoint checks; do not start D02 or product work absent a bounded C convergence repair request."
+}
