@@ -1,0 +1,79 @@
+{
+  "schema_version": "h3-launch-overlay-review.v1",
+  "goal_id": "H3_F03_SCALE_RESTART_MECHANISM_DISPOSITION_EXECUTION",
+  "lane_id": "H3-F03-LAUNCH-OVERLAY-REVIEW-G02",
+  "candidate": {
+    "sha": "c8d91f397922fda90aa3ce05306363e80fcd2c69",
+    "tree": "ca95bb7bbbfecbaf90259965fed0dfe08bd4a5c5",
+    "branch": "review/h3-f03-overlay-g02",
+    "worktree": "/private/tmp/h3-f03-overlay-review-20261007-g02",
+    "working_tree_before_memo": "CLEAN"
+  },
+  "overlay": ".orchestration/remaining-work/runs/H3-F03/launch-overlay-g02.json",
+  "disposition": "APPROVE",
+  "verification": "NOT_RUN_SEPARATELY",
+  "execution_condition": "Keep F01 and F02 as separate immutable candidate inputs/worktrees. Run each bounded measurement arm against its applicable exact candidate, record source SHA/tree on each evidence manifest, and join evidence only in the authorized F03 decision layer. Do not merge candidate trees. Product execution remains gated on separate exact-overlay verification VERIFIED_PASS.",
+  "checks": {
+    "fresh_authority": {
+      "result": "PASS",
+      "expected_g01_head": "2b75644dad59caea5f6c9f10a30e4aa1d5ddea33",
+      "observed_g02_head": "5b8ca01fd4161242ff656bfb5a7c616ba546eea3",
+      "tree": "3544ed12f87f88c5f0732aabf13b9db9514b6717",
+      "advance": "Atlas plus H3-B05 current-handoff records and F02 authority gates; F03 consumed contracts unchanged; F03 remains READY and F02 VERIFIED."
+    },
+    "frozen_core": {
+      "result": "PASS",
+      "version": "h3-f03-core-v1.0.0",
+      "expected_sha256": "426dffec0606b65f50dd73e1d90aa9c98cb90e68233db05ee45d6d7e2166e037",
+      "observed_sha256": "426dffec0606b65f50dd73e1d90aa9c98cb90e68233db05ee45d6d7e2166e037"
+    },
+    "F01_F02_candidate_binding": {
+      "result": "PASS_WITH_SEPARATE_INPUTS",
+      "F01": {
+        "state": "VERIFIED",
+        "sha": "cf8567cbbba321e79059b5e029e58c326dee9d01",
+        "tree": "9d9b34accb355024b1936ebee08af5d7e158c36f"
+      },
+      "F02": {
+        "state": "VERIFIED",
+        "sha": "83bfb1732e18d58688a008fae27785c9f6c6e4ee",
+        "tree": "a4bcb06e8b7885da045d525ff25c14529007c7d0",
+        "kind": "HARD_BUILD_DEPENDENCY"
+      },
+      "detail": "F01 is not an ancestor of F02 and its measure/preregistration files are absent in F02. This is consistent with the frozen core because the overlay pins both exact heads separately and requires exact current dependency heads; use separate worktrees and source-bound evidence manifests, without merging candidates."
+    },
+    "historical_88bff_refs": {
+      "result": "PASS",
+      "commit": "88bff2e1be00bf3717a48c00a3529cabce3d16b5",
+      "detail": "All six historical Gate-2 source/schema blob fingerprints match at this exact commit. They are labeled historical/read-only references; current main/F01/F02 do not contain those legacy files, while fresh F03 implementation remains within the exclusive write domain."
+    },
+    "other_consumed_fingerprints": {
+      "result": "PASS",
+      "detail": "Canonical contracts c0b665d70b311dd98b7ff9f4f564b2d5750ed17b, reconciliation 063ae16e9ae6122bd5a460e80a4b167aa0d60a4e, Attempt-4 279c585d62becee5d369077c063d634fe54524a5, and resource policy v5 4e6f887a5b1e6b9855736adfe63fc6ac93ea5da9 match exact source blobs."
+    },
+    "resource_policy_and_lease": {
+      "result": "PASS",
+      "policy_blob": "4e6f887a5b1e6b9855736adfe63fc6ac93ea5da9",
+      "lease": "HEAVY_CPU 1/2 allocated, 0 active; bounded workloads required"
+    },
+    "canonical_main_observation": {
+      "result": "PASS_WITH_LOCAL_LIMITATION",
+      "remote_main_sha": "3db8266985a900b0a8af562631b6c25f58ea8d0c",
+      "remote_main_tree": "f55fc99950f4eaf79491c185057787dfae392faa",
+      "local_observation": "Overlay records local SHA edde2579e8eb3ccd8954685b267e379afd6a159f as 9 commits behind, dirty and unsafe to fast-forward; preserve as sync blocker. No dedicated canonical-main worktree was available for independent dirty-state observation in this review lane."
+    },
+    "open_problem": {
+      "result": "PASS_DISCLOSED",
+      "id": "C04-E01-E02-BOUNDARY-COMPAT-001",
+      "blob": "eed710e230f3d78e7119b48f8631f169b3b5c6ef",
+      "detail": "Exact record exists in authority and F02 trees; F02 disposition identifies it as disclosed and nonblocking for the exact candidate, with use limited to the verified C04 restart API if called."
+    },
+    "resource_and_scope_guardrails": {
+      "result": "PASS",
+      "detail": "GPT-6 Luna/Medium bound; synthetic/generated-only; production_eligible=false, gate_promotion=false, mechanism_adopted=false."
+    }
+  },
+  "contract_deltas": [],
+  "blockers": [],
+  "product_execution_started": false
+}
