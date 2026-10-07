@@ -1,0 +1,26 @@
+{
+  "portfolio": "H3-B03",
+  "goal": "H3-B03 batch-002-20261003",
+  "lane_id": "H3-B03-exact-search",
+  "base_sha": "bfd9a956aa9558729dc967e6951ad875570162cc",
+  "status": "COMPLETE",
+  "changed_paths": [
+    "experiments/persistent_local_index/tests/test_search.py",
+    ".orchestration/remaining-work/runs/H3-B03/lanes/exact-search.json"
+  ],
+  "coverage_added": [
+    "indexed/reference equivalence for all-active and mixed activity",
+    "inactive exact-query row excluded from fetch and results",
+    "boundary-tie expansion and deterministic reference order",
+    "Top-K bounded metadata fetch absent boundary ties",
+    "invalid Top-K, query-shape, and activity-mask-shape inputs"
+  ],
+  "verification": {
+    "command": "PYTHONPATH=experiments:src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest experiments/persistent_local_index/tests/test_search.py -q",
+    "result": "28 passed",
+    "red": "NOT_OBSERVED: added tests passed against baseline implementation; initial fixture assertion was corrected because its intended tie scores were unequal"
+  },
+  "shared_surface_deltas": [],
+  "problem_ids": [],
+  "blockers": []
+}
