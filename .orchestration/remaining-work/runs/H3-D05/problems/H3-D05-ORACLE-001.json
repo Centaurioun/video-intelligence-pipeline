@@ -1,0 +1,28 @@
+{
+  "schema_version": "remaining-work-problem.v1",
+  "problem_id": "H3-D05-ORACLE-001",
+  "task_id": "H3-D05",
+  "status": "REPAIR_IN_PROGRESS",
+  "root_cause": "FIXTURE_EXPECTED_ORACLES_NOT_ASSERTED_AND_REPORT_CONCLUSIONS_MISMATCH",
+  "first_observed_candidate": {
+    "sha": "7cca72e76501eb867c254b4acc77b4743821999b",
+    "tree": "25f427808bf14d54cdb99b710074e74754ce11a1"
+  },
+  "evidence": {
+    "independent_review": "NEEDS_WORK",
+    "finding": "Frozen Core requires independent expected rankings and reports. Fixture expected values were not compared to outputs; several expected conclusions disagreed with the D04 report projection.",
+    "focused_tests": "26 integration tests passed on reviewed candidate; review identified missing oracle assertions rather than an observed runtime defect.",
+    "manual_probe": "Outcome values matched for status, primary value, and arm values; conclusion fields differed for tie, partial coverage, quality, and resource cases."
+  },
+  "remediation": {
+    "generation": 1,
+    "scope": [
+      "tests/gate1/fixtures/generated_cases.py",
+      "tests/gate1/integration/test_generated_valid_cases.py"
+    ],
+    "plan": "Add independent static ranked-candidate and exact benchmark-report expectations, align expected conclusions to the verifier's report projection, and assert exact equality for every valid case."
+  },
+  "frozen_core_changed": false,
+  "d05_product_code_changed_by_review": false,
+  "open_owner_decision": false
+}
