@@ -711,18 +711,18 @@
   "status": "G02_PARKED_ON_UNAUTHORIZED_A07_TRANSITIVE_DEPENDENCY; G03_LOCKED",
   "watch_automation_id": "area-g-dependency-watcher",
   "watch_health": {
-    "action": "Existing watcher remains live; no restart required.",
+    "action": "Wait for exact owner authorization/current accepted A07 closure for the additional anchor dependency; do not continue G02 product integration; keep G03 locked.",
     "failure": null,
-    "fresh_manual_fetch": "PASS authority=cb398e65e7cc065cf3577007797575fa23526e13; authority tree=10dcafff9d5c5fdd6f985bd28149c7259417b8c0; origin/main=1bdf57b423ae84034184b8c4d2c441616c78301f; G02 execution branch=2188c5afb57b2caef86f8ac2caae1bda7fd99c06",
-    "last_manual_fetch_utc": "2026-10-07T19:40:00Z",
+    "fresh_manual_fetch": "PASS authority=c534936938522865e591c934cadb00e475790ebd; authority tree=9752d8cf374a0cc0002d6902864296a1dcb784aa; area-E=0d24ffba0d939c9ab7ee0187b9e29e5fdb49dcd7; origin/main=1bdf57b423ae84034184b8c4d2c441616c78301f; G02 execution branch=b935eda67f2eebd39965c4f77f8cdbe3d3a7610e",
+    "last_manual_fetch_utc": "2026-10-07T21:55:32Z",
     "last_successful_watcher_poll_utc": "2026-10-07T08:33:06Z",
     "latest_recovery_utc": "2026-10-07T16:52:20Z",
-    "status": "CURRENT_AUTHORITY_FETCHED",
+    "status": "CURRENT_AUTHORITY_FETCHED_G02_HARD_STOP_RECORDED",
     "transient_fetch_failures_utc": "2026-10-07T07:27:23Z through 2026-10-07T07:57:40Z"
   },
   "watch_interval": "every_5_minutes",
   "watch_ref": "refs/heads/controller/remaining-work/authoritative",
-  "watch_sha": "8c1ce31dd341334ea673bf0c7fabd43cf2f5ff36",
+  "watch_sha": "c534936938522865e591c934cadb00e475790ebd",
   "watch_sha_remote_verified": true,
   "g02_gen009": {
     "run_id": "H3-G02-20261008-GEN2-GEN009",
