@@ -1,7 +1,7 @@
 {
-  "PUSH_STATUS": "PENDING_CONTROLLER_CHECKPOINT",
-  "REVIEW": "PENDING",
-  "VERIFICATION": "PENDING",
+  "PUSH_STATUS": "PUSHED_ON_CONTROLLER_AREA_G_E3FD0BCE",
+  "REVIEW": "APPROVE",
+  "VERIFICATION": "VERIFIED_PASS",
   "authority_sha": "5925aea2a796211af32563b8a834e9ff8be16afc",
   "base_sha": "e5ad17e564e0f4329f58acb25c842ff6062a5af5",
   "candidate_generation": "H3-G01-20261008-GEN-013",
@@ -9,10 +9,11 @@
   "candidate_tree": "8b5f32459627516b86294fcf632e14c6c3daad5e",
   "canonical_main_mutated": false,
   "changed_paths": [
+    ".orchestration/remaining-work/areas/G/controller-state.json",
     ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-013/"
   ],
   "durable_handoff": ".orchestration/remaining-work/areas/G/controller-state.json",
-  "focused_tests": "No behavioral tests run. Gen012 JSON parse, hash bindings, frozen-core binding, six root identities, path/overlap arithmetic, exact eight support-blob lineage and base absence, and git diff --check verified. Workspace verifier retains five pre-existing baseline categories.",
+  "focused_tests": "No behavioral/product tests in G01. Verified Gen013 JSON parse; exact linked artifact hashes; six root SHA/tree identities; D05 34-path closure blob membership; ordered C05\u2192D02 intermediate\u2192accepted D02 transitions; state alias reconciliation; git diff --check. Workspace verifier reported four pre-existing check categories on non-main controller branch. Scoped gitleaks scans of Gen013 and controller-state passed.",
   "g02_product_integration_in_g01": false,
   "gate_promotion": false,
   "matrix_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-013/convergence-matrix.json",
@@ -22,7 +23,7 @@
     "H3-G02-A07-BASE-002",
     "H3-G02-F03-BASE-001"
   ],
-  "push_status": "PENDING_CONTROLLER_CHECKPOINT",
+  "push_status": "PUSHED_ON_CONTROLLER_AREA_G_E3FD0BCE",
   "review": "APPROVE",
   "review_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-013/fresh-review.json",
   "run_id": "H3-G01-20261008-GEN-013",
