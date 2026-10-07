@@ -1,0 +1,43 @@
+{
+  "schema_version": "h3-b05-canonical-adoption.v1",
+  "portfolio_id": "REMAINING_WORK_EXECUTION_ATLAS_V1",
+  "goal_id": "REMAINING_WORK_PORTFOLIO_CONTROLLER_CONTINUOUS_COMPLETION",
+  "task_id": "H3-B05",
+  "status": "CANONICAL_ADOPTION_VERIFIED",
+  "pull_request": "https://github.com/Centaurioun/video-intelligence-pipeline/pull/55",
+  "merge_method": "MERGE_COMMIT",
+  "base_sha": "3db8266985a900b0a8af562631b6c25f58ea8d0c",
+  "candidate_sha": "7daf80e7acac7ef33ff5958dde753415992e578f",
+  "candidate_tree": "bbd4bd4373c1d0ed72da39f8a9cc0c4cf986c941",
+  "merge_commit": "1bdf57b423ae84034184b8c4d2c441616c78301f",
+  "merge_parents": [
+    "3db8266985a900b0a8af562631b6c25f58ea8d0c",
+    "7daf80e7acac7ef33ff5958dde753415992e578f"
+  ],
+  "main_after_merge": "1bdf57b423ae84034184b8c4d2c441616c78301f",
+  "main_tree": "bbd4bd4373c1d0ed72da39f8a9cc0c4cf986c941",
+  "candidate_tree_equals_main_tree": true,
+  "candidate_to_main_diff_empty": true,
+  "changed_paths": [
+    "src/vip_fvs/cli.py",
+    "src/vip_fvs/coordinator.py",
+    "tests/vip_fvs/integration/test_product_index_query.py"
+  ],
+  "feature_review_ref": ".orchestration/remaining-work/runs/H3-B05/canonical-adoption-review-20261007.json",
+  "feature_review": "APPROVE",
+  "exact_verification_ref": ".orchestration/remaining-work/runs/H3-B05/canonical-adoption-verification-20261007.json",
+  "exact_verification": "VERIFIED_PASS",
+  "focused_tests": "49 passed",
+  "diff_check": "PASS",
+  "workspace_verifier": "FAILED_PREEXISTING_CHECKS: expected branch main; reference-pack source/map integrity; missing prototype .env.local; four Gate0 source-authorization paths. Candidate-focused secret scan passed.",
+  "cli_writer_ownership": "RELEASED_AFTER_CANONICAL_MERGE",
+  "downstream_unlocks": [
+    "H3-C05"
+  ],
+  "execution_candidate_provenance": {
+    "candidate_sha": "2737b3499780dc66ced3cf8b06da53b63aa556b0",
+    "tree": "b772ded2d66ea71a5a2c1e3f3f23c1645975ec7b",
+    "execution_ref": "execution/h3-b05-current-handoff-20261007"
+  },
+  "owner_action_required": false
+}
