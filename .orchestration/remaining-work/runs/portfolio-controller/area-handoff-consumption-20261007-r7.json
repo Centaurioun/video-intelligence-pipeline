@@ -1,0 +1,61 @@
+{
+  "schema_version": "portfolio-area-handoff-consumption.v1",
+  "recorded_at": "2026-10-07",
+  "authority_base": "65742f7fe4e58f779f11eda39e8905d55dcc7e5a",
+  "canonical_main": "1bdf57b423ae84034184b8c4d2c441616c78301f",
+  "area_d": {
+    "controller_head": "b931e56f3e196851d0cfcbb6732dfd2a06429dac",
+    "handoff_ref": ".orchestration/remaining-work/runs/AREA-D-AUTONOMOUS-D02-D05-COMPLETION/area-d-to-portfolio-handoff.json",
+    "candidate": "766a04213d95b1aba22dd09146471bbf30801635",
+    "tree": "1e46eb8996a8b38d1ee99e0137efe5bc2903bbab",
+    "execution_ref_fetch_back": "766a04213d95b1aba22dd09146471bbf30801635",
+    "state": "VERIFIED"
+  },
+  "area_a_authorization": {
+    "authorization_id": "AUTHORIZE_AREA_A_A06_A07_PREDECESSOR_RECONCILIATION",
+    "receipt": ".orchestration/remaining-work/runs/portfolio-controller/owner-authorization-a06-a07-predecessor-reconciliation-20261007.json",
+    "a06_overlay": ".orchestration/remaining-work/prompts/H3-A06/overlay-owner-authorized-a05-reconciliation-20261007.json",
+    "accepted_a05": "bf7e68e856cc64ddc5ca86be8172331320f77e74",
+    "accepted_a05_tree": "5653314ba59daa818394f78cc17248478fdf9e5b",
+    "a06_state": "READY",
+    "a07_state": "PLANNED_WAITING_FOR_NEW_A06_AND_FRESH_REQUALIFICATION"
+  },
+  "mechanical_dependency_recomputation": {
+    "source": ".orchestration/remaining-work/atlas/atlas.json",
+    "H3-G01": {
+      "state": "PLANNED",
+      "hard_build_dependencies": {
+        "H3-A07": "PLANNED",
+        "H3-B05": "VERIFIED",
+        "H3-C05": "VERIFIED",
+        "H3-D05": "VERIFIED",
+        "H3-E05": "VERIFIED",
+        "H3-F03": "VERIFIED"
+      },
+      "first_unsatisfied_dependency": "H3-A07 pending newly reconciled A06 and fresh A07 qualification"
+    },
+    "H3-G02": {
+      "state": "PLANNED",
+      "hard_build_dependency": {
+        "H3-G01": "PLANNED"
+      }
+    },
+    "H3-G03": {
+      "state": "PLANNED",
+      "hard_build_dependency": {
+        "H3-G02": "PLANNED"
+      },
+      "hard_verify_dependencies": {
+        "H3-A07": "PLANNED",
+        "H3-B05": "VERIFIED",
+        "H3-C05": "VERIFIED",
+        "H3-D05": "VERIFIED",
+        "H3-E05": "VERIFIED",
+        "H3-F03": "VERIFIED"
+      }
+    },
+    "portfolio_does_not_execute_g01_g03": true
+  },
+  "canonical_main_integration": false,
+  "gate_promotion": false
+}

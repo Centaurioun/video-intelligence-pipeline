@@ -4,12 +4,12 @@
   "baseline_total_weight": 100,
   "build_green_weight": 95,
   "verified_weight": 95,
-  "ready_weight": 2,
-  "planned_or_blocked_weight": 3,
+  "ready_weight": 3,
+  "planned_or_blocked_weight": 4,
   "ready_h3_ids": [
-    "H3-G01"
+    "H3-A06"
   ],
-  "build_progress_percent": 95,
-  "verification_progress_percent": 95,
-  "note": "H3-A07 VERIFIED at b18fdb0b/d61170a2 on exact accepted A06 a4596570/32ae7aaf. Fresh Area-A handoff and candidate refs fetched; five consumed fingerprints unchanged; feature review ACCEPT with no findings; 1,535 Gate-0 unit tests plus 298 focused and 2 interface checks passed; diff-path and secret scan PASS; no contract deltas or open Problems. H3-D05 VERIFIED at 766a0421/1e46eb89. Mechanical dependency derivation makes H3-G01 the sole READY node; Area-G owns G01-G03, Portfolio does not execute them. G03 remains PLANNED pending G02. No canonical-main integration or Gate promotion. Area handoff reconciliation r6: .orchestration/remaining-work/runs/portfolio-controller/area-handoff-consumption-20261007-r6.json."
+  "build_progress_percent": 92,
+  "verification_progress_percent": 92,
+  "note": "H3-D05 freshly revalidated VERIFIED at 766a0421/1e46eb89 with current Area-D handoff, exact fetch-back, predecessor vector, two independent reviews, 120 Gate-1 unit+integration tests, 11 retrieval/query-modality regressions, compileall, diff-check and high-confidence secret scan PASS; FAILED != OMITTED fixture semantics preserved. Owner authorization AUTHORIZE_AREA_A_A06_A07_PREDECESSOR_RECONCILIATION is recorded and exact A06 launch overlay is published on accepted A05 bf7e68e8/5653314b with unchanged core/contracts. H3-A06 is READY for Area-A; A07 waits for new A06 and fresh requalification; G01 stays PLANNED until A07 becomes current VERIFIED. Area-G owns G01-G03; Portfolio does not execute them."
 }

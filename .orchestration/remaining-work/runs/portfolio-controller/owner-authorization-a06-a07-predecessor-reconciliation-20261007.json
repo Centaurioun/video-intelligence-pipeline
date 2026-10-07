@@ -53,5 +53,9 @@
     "Gate promotion"
   ],
   "portfolio_authority_head_at_recording": "79965646fa3328a216f2290b26580372fe5e65be",
-  "recorded_on": "2026-10-07"
+  "recorded_on": "2026-10-07",
+  "portfolio_authority_head_at_current_reconciliation": "65742f7fe4e58f779f11eda39e8905d55dcc7e5a",
+  "current_launch_overlay_ref": ".orchestration/remaining-work/prompts/H3-A06/overlay-owner-authorized-a05-reconciliation-20261007.json",
+  "current_launch_overlay_sha256": "a39bdbba8a51fa0ce7d7f33b056c42bde05b9619a3ec51bdb3953f53843f3c33",
+  "current_disposition": "A06_NEW_SUCCESSOR_AUTHORIZED; A07_FRESH_REQUALIFICATION_AFTER_A06; no architecture, contract, provider/model, Stage-B, main, or Gate changes."
 }

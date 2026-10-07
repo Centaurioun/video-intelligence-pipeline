@@ -54,8 +54,10 @@
   "fresh_reconciliation": {
     "validated_area_d_controller_head": "b931e56f3e196851d0cfcbb6732dfd2a06429dac",
     "validated_handoff_ref": ".orchestration/remaining-work/runs/AREA-D-AUTONOMOUS-D02-D05-COMPLETION/area-d-to-portfolio-handoff.json",
+    "validated_handoff_status": "AREA_D_CURRENT_SCOPE_COMPLETE",
     "validated_candidate_sha": "766a04213d95b1aba22dd09146471bbf30801635",
     "validated_candidate_tree": "1e46eb8996a8b38d1ee99e0137efe5bc2903bbab",
+    "execution_ref": "refs/heads/execution/h3-d05-d04-successor-20261007",
     "execution_ref_fetch_back_sha": "766a04213d95b1aba22dd09146471bbf30801635",
     "predecessor_vector": {
       "H3-D02": "05283ba6aee71834c2fdcadfa677549ccbdf8f8c",
@@ -70,6 +72,8 @@
       "git_diff_check": "PASS",
       "high_confidence_secret_scan": "PASS"
     },
-    "validation_authority_base": "79965646fa3328a216f2290b26580372fe5e65be"
+    "semantic_guard": "FAILED != OMITTED; explicit D04 OMITTED row retained in valid partial-coverage fixture",
+    "current_authority_base": "65742f7fe4e58f779f11eda39e8905d55dcc7e5a",
+    "decision": "VERIFIED_EXACT_CANDIDATE_TREE_AND_PROVENANCE"
   }
 }

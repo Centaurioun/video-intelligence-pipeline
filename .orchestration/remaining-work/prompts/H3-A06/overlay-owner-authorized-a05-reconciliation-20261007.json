@@ -1,0 +1,77 @@
+{
+  "schema_version": "remaining-work-launch-overlay.v1",
+  "task_id": "H3-A06",
+  "version": "h3-a06-owner-authorized-a05-reconciliation-20261007-v1.0.0",
+  "base_sha": "bf7e68e856cc64ddc5ca86be8172331320f77e74",
+  "base_tree": "5653314ba59daa818394f78cc17248478fdf9e5b",
+  "branch": "execution/h3-a06-a05-reconciled-20261007",
+  "worktree": null,
+  "candidate_sha": null,
+  "candidate_tree": null,
+  "prompt_core_ref": ".orchestration/remaining-work/prompts/H3-A06/core.md",
+  "prompt_core_version": "h3-a06-core-v1.0.0",
+  "prompt_core_sha256": "4d716726a0861332d0bc21b24b36692a0a48d8d1e8adf22df28abfb3ae9277e9",
+  "dependency_heads": {
+    "H3-A05": "bf7e68e856cc64ddc5ca86be8172331320f77e74"
+  },
+  "contract_fingerprints": {
+    "canonical_contracts": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b",
+    "gate0_rev18_plan_v7": "aad90adfedd616eee25b8302ce4f937130462bd6",
+    "gate0_projection_successor_spec": "d3d7a4611e375317e651049bceb345fe0d879744",
+    "gate0_projection_successor_plan": "5770a349b2b052e201d9c49b78092cb41bb38d39",
+    "gate0_task4_successor_amendment": "bb2a6ccb28ce6a09f3e6aa2481f20faa54d63d96"
+  },
+  "open_problem_ids": [
+    "H3-A06-PREDECESSOR-COMPAT-001"
+  ],
+  "contract_deltas": [],
+  "reconciled_at_head": "65742f7fe4e58f779f11eda39e8905d55dcc7e5a",
+  "resolved_model_identity": "gpt-6-luna | reasoning=medium | family=LUNA",
+  "resource_class": "LIGHTWEIGHT_CPU_TEST",
+  "executor_mode": "PARALLEL_PORTFOLIO",
+  "resource_leases": {
+    "LIGHTWEIGHT_CPU_TEST": 16,
+    "HEAVY_CPU": 2,
+    "FFMPEG_HEAVY": 2,
+    "MIXED_HEAVY": 1,
+    "MODEL_MPS": 2,
+    "ENV_ADMIN": 1
+  },
+  "implementation_authorization_ref": {
+    "path": "docs/agent-runs/run-20261003-gate0-successor-authority-v1/owner-implementation-authorization.json",
+    "sha256": "ce17ee6c3bc4952c48c308fbf6789a0a20bb329674e120c3b4e84c4aadecb6f6"
+  },
+  "owner_authorization": {
+    "authorization_id": "AUTHORIZE_AREA_A_A06_A07_PREDECESSOR_RECONCILIATION",
+    "owner_authorization_receipt": ".orchestration/remaining-work/runs/portfolio-controller/owner-authorization-a06-a07-predecessor-reconciliation-20261007.json",
+    "operation": "NEW_RECONCILED_SUCCESSOR_ON_EXACT_ACCEPTED_A05_LINEAGE",
+    "accepted_a05_sha": "bf7e68e856cc64ddc5ca86be8172331320f77e74",
+    "accepted_a05_tree": "5653314ba59daa818394f78cc17248478fdf9e5b",
+    "frozen_core_unchanged": true,
+    "consumed_contract_fingerprints_unchanged": true,
+    "test_support_first": true,
+    "product_edit_rule": "Only genuine defect; smallest TDD-backed correction on owning Area-A surface",
+    "prohibited": [
+      "new architecture",
+      "contract fingerprint changes",
+      "provider/cloud/model work",
+      "live Stage-B",
+      "canonical-main integration",
+      "Gate promotion"
+    ]
+  },
+  "first_action": "Create a new reconciled candidate from this exact accepted A05 lineage under the unchanged H3-A06 Frozen Core/write domain. Do not reuse the historical incompatible A06 candidate. Perform test/support-first work; any product edit must be a genuine defect with the smallest TDD-backed correction.",
+  "materialized_dependencies": {
+    "H3-A05": {
+      "accepted_candidate_sha": "bf7e68e856cc64ddc5ca86be8172331320f77e74",
+      "accepted_candidate_tree": "5653314ba59daa818394f78cc17248478fdf9e5b",
+      "canonical_main_integration": false
+    }
+  },
+  "change_limits": {
+    "architecture_change": false,
+    "contract_fingerprint_widening": false,
+    "canonical_main_integration": false,
+    "gate_promotion": false
+  }
+}
