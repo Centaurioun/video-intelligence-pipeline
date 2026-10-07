@@ -9,13 +9,13 @@
     "concrete_model": "gpt-6-luna",
     "reasoning": "medium"
   },
-  "status": "G01_BUILD_GREEN_G02_PREFLIGHT",
+  "status": "G02_BLOCKED_REPAIR_REQUIRED",
   "watch_ref": "refs/heads/controller/remaining-work/authoritative",
   "watch_sha": "65742f7fe4e58f779f11eda39e8905d55dcc7e5a",
   "watch_sha_remote_verified": true,
   "watch_automation_id": "area-g-dependency-watcher",
   "watch_interval": "every_5_minutes",
-  "last_observed_at_utc": "2026-10-07T09:55:13Z",
+  "last_observed_at_utc": "2026-10-07T10:06:54Z",
   "required_terminal_roots": [
     "H3-A07",
     "H3-B05",
@@ -84,7 +84,7 @@
   },
   "gate_result": "READY_FOR_G01_DISPATCH",
   "gate_reason": "Current authority 65742f7fe4e58f779f11eda39e8905d55dcc7e5a records all six H3-G01 HARD_BUILD dependencies VERIFIED with exact immutable candidate SHAs/trees; the current portfolio handoff r6 mechanically recomputes G01 READY. Exact candidate/receipt references are frozen in the G01 Launch Overlay.",
-  "next_action": "Start isolated G02 from freshly synchronized origin/main after dispatching read-only preflight lanes; obtain exact E05 feature review before its integration; apply root deltas only and preserve B05 contract blobs.",
+  "next_action": "Keep polling authoritative ref; resume only when exact root repairs, base/dependency evidence, or explicit scope authority are recorded. Recompute G01/G02 impacted contracts and candidate identities before any new G02 mutation. Do not launch G03 while G02 is blocked.",
   "g01_frozen_core": ".orchestration/remaining-work/prompts/H3-G01/core.md",
   "g01_frozen_core_version": "h3-g01-core-v1.0.0",
   "excluded_scope": {
@@ -251,14 +251,27 @@
   "g01_matrix_sha256": "b74afa0d82aee1ebb94d16dc3b6d4b4ed13d0bfe2abb9c521cf370f9fd7459f7",
   "g01_resolution_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/resolution-plan.json",
   "g02_launch": {
-    "status": "PREFLIGHT_READY",
+    "status": "BLOCKED",
     "base_sha": "1bdf57b423ae84034184b8c4d2c441616c78301f",
     "base_ref": "refs/remotes/origin/main",
     "authority_sha": "65742f7fe4e58f779f11eda39e8905d55dcc7e5a",
     "matrix_sha256": "b74afa0d82aee1ebb94d16dc3b6d4b4ed13d0bfe2abb9c521cf370f9fd7459f7",
     "overlay_ref": ".orchestration/remaining-work/convergence/H3-G02-20261007/launch-overlay.json",
     "blocked_root": "H3-E05 exact feature review unobserved; dispatch/obtain review before integrating E05",
-    "canonical_main_mutated": false
+    "canonical_main_mutated": false,
+    "partial_candidate_sha": "c4e6dd7868dd6a1720e7540bd51e18d8bc9d7452",
+    "partial_candidate_tree": "629bbf9d6f1f086971a45c1c04202a866dc5cb50",
+    "durable_branch": "refs/heads/execution/h3-g02-integration-20261007",
+    "local_status_commit": "b0a951a7df16894fd5e45dbd98299f40beb493bd",
+    "blocker_record": ".orchestration/remaining-work/convergence/H3-G02-20261007/repair-requests.json",
+    "g03_unlocked": false,
+    "blocker_ids": [
+      "H3-G02-A07-BASE-001",
+      "H3-G02-D05-CONTRACT-001",
+      "H3-G02-E05-SCOPE-001",
+      "H3-G02-F03-BASE-001",
+      "H3-G02-SOURCEAUTH-001"
+    ]
   },
   "g01_candidate_sha": "eb8a632dcfb3230fabc301b948cd9e8a20b219d9"
 }

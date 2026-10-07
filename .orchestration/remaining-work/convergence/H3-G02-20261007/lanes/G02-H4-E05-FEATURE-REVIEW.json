@@ -1,0 +1,48 @@
+{
+  "lane_id": "G02-H4-E05-FEATURE-REVIEW",
+  "portfolio_id": "REMAINING_WORK_EXECUTION_ATLAS_V1",
+  "goal_id": "AREA_G_AUTONOMOUS_FINAL_CONVERGENCE_G01_G03",
+  "task_id": "H3-G02",
+  "reviewed_candidate": {
+    "task_id": "H3-E05",
+    "head_sha": "e52b91d38a9f9c6651a4203eccbe59b03d908905",
+    "tree_sha": "890816e1cd1913fed7f745bf798957c7873d816f",
+    "declared_diff_base_sha": "c54bffa73d5975fcd641bb7b67b9a3bd742c298c",
+    "review_lane_base_sha": "1bdf57b423ae84034184b8c4d2c441616c78301f",
+    "verification_receipt": ".orchestration/worker-receipts/E/H3-E05-G14-EXACT-VERIFICATION-20261006/g14.json"
+  },
+  "status": "REVISE",
+  "review_scope": {
+    "type": "read_only_feature_review",
+    "inspected": [
+      "candidate diff from c54bffa73d5975fcd641bb7b67b9a3bd742c298c",
+      "H3-E05 frozen core and exclusive write domain",
+      "H3-E05 G14 exact-verification receipt",
+      "src/vip_fvs/real_preview_receipt.py success-artifact validation on the candidate"
+    ],
+    "tests_run": false,
+    "verification_receipt_test_evidence_reviewed": "59 passed in 1.07s; receipt reports git diff --check passed. This review did not rerun or independently verify those commands."
+  },
+  "findings": [
+    {
+      "id": "G02-E05-REVIEW-001",
+      "severity": "BLOCKER",
+      "category": "frozen_task_write_domain",
+      "path": "tests/vip_fvs/unit/test_real_preview_receipt.py",
+      "summary": "Candidate modifies a test path outside H3-E05's frozen exclusive write domain.",
+      "evidence": "The candidate's only changed path is tests/vip_fvs/unit/test_real_preview_receipt.py. H3-E05 core.json and core.md list tests/vip_fvs/adversarial/test_receipt_qc_fail_closed.py and tests/vip_fvs/unit/test_real_preview_qc.py, but not this path.",
+      "impact": "The fixture correction is technically consistent with RealPreviewReceipt.create, which reads the successful verifier and technical-QC artifacts and requires each embedded attempt_id to match the receipt attempt. The exact candidate nevertheless exceeds its frozen path authority, so it cannot be accepted against the supplied contract without an authorized scope correction or a candidate that stays within the declared write domain.",
+      "suggestion": "Route the needed regression through an authorized write-domain amendment or relocate the covered assertion to an authorized test path, then submit a new exact candidate for review."
+    }
+  ],
+  "nonblocking_observations": [
+    "The two changed fixture byte strings now encode status=PASS and attempt_id=attempt:a, satisfying the receipt validator's successful-artifact status/attempt binding.",
+    "No production source changed in this candidate; the G14 receipt reports byte identity for src/vip_fvs/real_preview_receipt.py."
+  ],
+  "durable_paths": [
+    ".orchestration/remaining-work/convergence/H3-G02-20261007/lanes/G02-H4-E05-FEATURE-REVIEW.json",
+    ".orchestration/worker-receipts/E/H3-E05-G14-EXACT-VERIFICATION-20261006/g14.json",
+    ".orchestration/remaining-work/prompts/H3-E05/core.json",
+    ".orchestration/remaining-work/prompts/H3-E05/core.md"
+  ]
+}

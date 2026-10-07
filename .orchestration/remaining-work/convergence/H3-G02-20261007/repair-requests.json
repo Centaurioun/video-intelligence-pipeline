@@ -1,0 +1,38 @@
+{
+  "canonical_main_mutated": false,
+  "g01_matrix_sha256": "b74afa0d82aee1ebb94d16dc3b6d4b4ed13d0bfe2abb9c521cf370f9fd7459f7",
+  "g02_candidate_branch": "execution/h3-g02-integration-20261007",
+  "g02_partial_candidate_head": "c4e6dd7868dd6a1720e7540bd51e18d8bc9d7452",
+  "g02_partial_candidate_tree": "629bbf9d6f1f086971a45c1c04202a866dc5cb50",
+  "g03_unlocked": false,
+  "requests": [
+    {
+      "owner": "H3-A06 / H3-A07 integration authority",
+      "problem_id": "H3-G02-A07-BASE-001",
+      "requested_repair": "Provide the exact authorized A06 prerequisite delta and include it in the G02 dependency vector, or a successor A07 candidate based on an integrated exact predecessor."
+    },
+    {
+      "owner": "H3-D05",
+      "problem_id": "H3-G02-D05-CONTRACT-001",
+      "requested_repair": "Reconcile D05 candidate against current exact B05/C05 CLI contracts and produce a new reviewed candidate confined to authorized paths."
+    },
+    {
+      "owner": "H3-E05",
+      "problem_id": "H3-G02-E05-SCOPE-001",
+      "requested_repair": "Provide a new in-scope candidate or explicit scope amendment, then bind fresh exact review/verification."
+    },
+    {
+      "owner": "H3-F03 / H3-F02 dependency authority",
+      "problem_id": "H3-G02-F03-BASE-001",
+      "requested_repair": "Bind the exact prerequisite base generation and allowed paths, or issue a successor F03 candidate on the integrated base preserving B05/C05 contract blobs."
+    },
+    {
+      "owner": "Portfolio source-authorization authority / H3-C05",
+      "problem_id": "H3-G02-SOURCEAUTH-001",
+      "requested_repair": "Reconcile this exact authorized Atlas path with the source-authorization ledger/verifier before G02 BUILD_GREEN; do not modify authorization rules in G02."
+    }
+  ],
+  "run_id": "H3-G02-20261007",
+  "schema_version": "h3-g02-repair-requests.v1",
+  "status": "WAITING_OWNER_OR_ROOT_AUTHORITY_REPAIR"
+}

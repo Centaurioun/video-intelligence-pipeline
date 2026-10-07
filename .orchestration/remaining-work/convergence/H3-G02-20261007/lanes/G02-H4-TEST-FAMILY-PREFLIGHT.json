@@ -1,0 +1,95 @@
+{
+  "schema_version": "h3-g02-test-family-preflight.v1",
+  "lane_id": "G02-H4-TEST-FAMILY-PREFLIGHT",
+  "task_id": "H3-G02",
+  "status": "PREFLIGHT_COMPLETE_WITH_MATRIX_UNAVAILABLE",
+  "base_sha": "1bdf57b423ae84034184b8c4d2c441616c78301f",
+  "head_sha": "1bdf57b423ae84034184b8c4d2c441616c78301f",
+  "authority_sha": "65742f7fe4e58f779f11eda39e8905d55dcc7e5a",
+  "g01_matrix_digest": "b74afa0d82aee1ebb94d16dc3b6d4b4ed13d0bfe2abb9c521cf370f9fd7459f7",
+  "execution": "READ_ONLY_PREFLIGHT_NO_TESTS_EXECUTED",
+  "families": [
+    {
+      "root": "H3-A07",
+      "surface": "Gate-0 evidence boundary and projection / terminal reference-arm retention",
+      "atlas_write_paths": ["src/gate0/feasibility/", "tests/gate0/unit/", "scripts/verify-gate0.py"],
+      "candidate_test_paths": ["tests/gate0/unit/", "tests/gate0/integration/test_verifier_semantic_closure.py", "tests/gate0/integration/test_inventory_policy.py", "tests/gate0/integration/test_verifier.py"],
+      "commands": ["python3 -m pytest tests/gate0/unit", "python3 -m pytest tests/gate0/integration/test_verifier_semantic_closure.py tests/gate0/integration/test_inventory_policy.py tests/gate0/integration/test_verifier.py", "python3 scripts/verify-gate0.py"],
+      "resource_class": "LIGHTWEIGHT_CPU_TEST",
+      "overlap": "Disjoint from other product write domains by Atlas; run independently. Include adjacent Gate-0 verifier/semantic-closure checks because evidence projection and retention affect emitted evidence and reproducibility.",
+      "evidence_refs": [".orchestration/remaining-work/atlas/atlas.json#H3-A07", ".orchestration/remaining-work/prompts/H3-G02/core.json#focused_tests"]
+    },
+    {
+      "root": "H3-B05",
+      "surface": "VIP-FVS local index/query CLI and coordinator",
+      "atlas_write_paths": ["src/vip_fvs/cli.py", "src/vip_fvs/coordinator.py", "tests/vip_fvs/integration/test_product_index_query.py"],
+      "candidate_test_paths": ["tests/vip_fvs/integration/test_product_index_query.py", "tests/vip_fvs/integration/test_cli_acceptance.py", "tests/vip_fvs/unit/test_coordinator.py", "tests/vip_fvs/unit/test_semantic_index.py"],
+      "commands": ["python3 -m pytest tests/vip_fvs/integration/test_product_index_query.py tests/vip_fvs/integration/test_cli_acceptance.py", "python3 -m pytest tests/vip_fvs/unit/test_coordinator.py tests/vip_fvs/unit/test_semantic_index.py"],
+      "resource_class": "LIGHTWEIGHT_CPU_TEST",
+      "overlap": "CLI path overlaps H3-C05; serialize tests that mutate shared fixtures/state and run as one combined CLI family if matrix confirms shared behavior. Coordinator/index unit tests are otherwise separable.",
+      "evidence_refs": [".orchestration/remaining-work/atlas/atlas.json#H3-B05", "tests/vip_fvs/integration/test_product_index_query.py", "tests/vip_fvs/unit/test_coordinator.py"]
+    },
+    {
+      "root": "H3-C05",
+      "surface": "VIP-FVS multi-source natural-language retrieval and provenance-rich non-binding candidates",
+      "atlas_write_paths": ["src/vip_fvs/multi_source_retrieval.py", "src/vip_fvs/real_source_service.py", "src/vip_fvs/cli.py", "tests/vip_fvs/integration/test_multi_source_retrieval.py"],
+      "candidate_test_paths": ["tests/vip_fvs/integration/test_multi_source_retrieval.py", "tests/vip_fvs/integration/test_multi_source_indexing.py", "tests/vip_fvs/integration/test_multi_source_recovery.py", "tests/vip_fvs/unit/test_retrieval_adapter.py", "tests/vip_fvs/adversarial/test_provenance_authority.py", "tests/vip_fvs/adversarial/test_temporal_authority.py"],
+      "commands": ["python3 -m pytest tests/vip_fvs/integration/test_multi_source_retrieval.py tests/vip_fvs/integration/test_multi_source_indexing.py tests/vip_fvs/integration/test_multi_source_recovery.py", "python3 -m pytest tests/vip_fvs/unit/test_retrieval_adapter.py tests/vip_fvs/adversarial/test_provenance_authority.py tests/vip_fvs/adversarial/test_temporal_authority.py"],
+      "resource_class": "LIGHTWEIGHT_CPU_TEST",
+      "overlap": "Shares src/vip_fvs/cli.py with B05; jointly run CLI integration coverage after both are integrated. Retrieval/index/recovery checks are disjoint and can run independently using generated fixtures.",
+      "evidence_refs": [".orchestration/remaining-work/atlas/atlas.json#H3-C05", "tests/vip_fvs/integration/test_multi_source_indexing.py", "tests/vip_fvs/adversarial/test_provenance_authority.py"]
+    },
+    {
+      "root": "H3-D05",
+      "surface": "Gate-1 generated harness and synthetic fixtures",
+      "atlas_write_paths": ["src/gate1/cli.py", "src/gate1/harness.py", "tests/gate1/fixtures/", "tests/gate1/integration/"],
+      "candidate_test_paths": ["tests/gate1/"],
+      "commands": ["python3 -m pytest tests/gate1"],
+      "resource_class": "LIGHTWEIGHT_CPU_TEST",
+      "overlap": "Atlas allocates a distinct Gate-1 tree. Generated-fixture scope only; run independently. If full test suite invokes expensive media transforms, confirm fixture-generation paths and resource lease before scheduling those specific tests.",
+      "evidence_refs": [".orchestration/remaining-work/atlas/atlas.json#H3-D05", ".orchestration/remaining-work/prompts/H3-G02/core.json#prohibited_scope"]
+    },
+    {
+      "root": "H3-E05",
+      "surface": "Preview QC, verifier, digest-bound receipt",
+      "atlas_write_paths": ["src/gate3/qc.py", "src/gate3/verify.py", "src/gate3/receipt.py", "src/vip_fvs/real_preview_verifier.py", "src/vip_fvs/real_preview_qc.py", "src/vip_fvs/real_preview_receipt.py", "tests/vip_fvs/adversarial/test_receipt_qc_fail_closed.py", "tests/vip_fvs/unit/test_real_preview_qc.py"],
+      "candidate_test_paths": ["tests/vip_fvs/adversarial/test_receipt_qc_fail_closed.py", "tests/vip_fvs/adversarial/test_real_preview_verifier_qc.py", "tests/vip_fvs/unit/test_real_preview_qc.py", "tests/vip_fvs/unit/test_real_preview_receipt.py", "tests/vip_fvs/unit/test_real_receipt.py"],
+      "commands": ["python3 -m pytest tests/vip_fvs/adversarial/test_receipt_qc_fail_closed.py tests/vip_fvs/adversarial/test_real_preview_verifier_qc.py", "python3 -m pytest tests/vip_fvs/unit/test_real_preview_qc.py tests/vip_fvs/unit/test_real_preview_receipt.py tests/vip_fvs/unit/test_real_receipt.py"],
+      "resource_class": "LIGHTWEIGHT_CPU_TEST",
+      "overlap": "Separate receipt/QC surface; run independently with synthetic/non-protected fixtures. No production render/export scope is implied.",
+      "evidence_refs": [".orchestration/remaining-work/atlas/atlas.json#H3-E05", "tests/vip_fvs/adversarial/test_receipt_qc_fail_closed.py"]
+    },
+    {
+      "root": "H3-F03",
+      "surface": "Gate-2 CLI/verifier, scale/restart decision and index recovery",
+      "atlas_write_paths": ["src/gate2/decision.py", "src/gate2/verify.py", "src/gate2/cli.py", "schemas/gate2/disposition.json", "tests/gate2/unit/test_decision.py", "tests/gate2/unit/test_verify.py", "tests/gate2/integration/test_cli.py", "tests/gate2/integration/test_scale_restart_decision.py"],
+      "candidate_test_paths": ["tests/gate2/unit/test_decision.py", "tests/gate2/unit/test_verify.py", "tests/gate2/integration/test_cli.py", "tests/gate2/integration/test_scale_restart_decision.py", "tests/gate2/integration/test_recovery_apparatus.py"],
+      "commands": ["python3 -m pytest tests/gate2/unit/test_decision.py tests/gate2/unit/test_verify.py", "python3 -m pytest tests/gate2/integration/test_cli.py tests/gate2/integration/test_scale_restart_decision.py tests/gate2/integration/test_recovery_apparatus.py"],
+      "resource_class": "LIGHTWEIGHT_CPU_TEST",
+      "overlap": "Gate-2 folders are separate from other Atlas roots. Scale/restart tests may be heavier than unit checks; schedule integration family under HEAVY_CPU only if runtime/resource policy evidence classifies actual workload as heavy. Synthetic fixtures only.",
+      "evidence_refs": [".orchestration/remaining-work/atlas/atlas.json#H3-F03", "docs/portfolio/portfolio-v1/resource-policy-v5.yaml#resource_leases"]
+    }
+  ],
+  "cross_system_regression": {
+    "commands": ["python3 -m pytest tests/scripts/test_verify_workspace_source_authorization.py tests/scripts/test_remaining_work_contracts.py tests/scripts/test_verify_remaining_work_atlas.py", "python3 -m pytest tests/vip_fvs/adversarial/test_provenance_authority.py tests/vip_fvs/adversarial/test_temporal_authority.py tests/vip_fvs/adversarial/test_real_cli_isolation.py tests/vip_fvs/adversarial/test_receipt_qc_fail_closed.py", "git diff --check"],
+    "purpose": "Workspace/source-authorization and Atlas checks plus evidence/provenance/temporal/local-CLI/QC invariants across integrated surfaces. Add exact matrix-prescribed suites and changed-path regressions after candidate integration.",
+    "resource_class": "LIGHTWEIGHT_CPU_TEST",
+    "evidence_refs": [".orchestration/remaining-work/prompts/H3-G02/core.json#focused_tests", "tests/scripts/test_verify_workspace_source_authorization.py", "tests/vip_fvs/adversarial/test_real_cli_isolation.py"]
+  },
+  "limitations": [
+    "The specified G01 matrix digest is recorded, but the matrix/resolution artifact and its root candidate receipts are absent from this base worktree. Test mapping is provisional and based on the committed Atlas path ownership plus existing repository tests; reconcile against exact G01 matrix/root heads before execution.",
+    "Gate-1 and Gate-2 candidate test paths are named by Atlas but are not present in this base checkout; their pytest commands are intended for the integrated candidate containing those roots.",
+    "No tests were run, in accordance with the preflight task. No product files were modified."
+  ],
+  "evidence_refs": [
+    ".orchestration/remaining-work/prompts/H3-G02/core.json",
+    ".orchestration/remaining-work/prompts/H3-G01/core.json",
+    ".orchestration/remaining-work/CONTROLLER_START_HERE.md",
+    ".orchestration/remaining-work/controller-state.json",
+    ".orchestration/remaining-work/atlas/atlas.json",
+    "docs/portfolio/portfolio-v1/resource-policy-v5.yaml",
+    "tests/gate0/",
+    "tests/vip_fvs/",
+    "tests/scripts/"
+  ]
+}
