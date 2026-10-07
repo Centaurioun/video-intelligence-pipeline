@@ -2913,7 +2913,7 @@
       "title": "Build benchmark-ready local harness on synthetic/generated fixtures only; no real benchmark or winner claim",
       "parent_id": "H2-D2",
       "weight": 3,
-      "state": "READY",
+      "state": "DIRTY_BY_CONTRACT_DELTA",
       "candidate_generation": null,
       "dependencies": [
         {
@@ -2968,8 +2968,10 @@
       "prompt_core_ref": ".orchestration/remaining-work/prompts/H3-D05/v1.0.1/core.md",
       "prompt_core_sha256": "4e9428b31f108edbcc2ebdbd9da276d8978f66266d9499cd7327405f82523bbd",
       "overlay_ref": ".orchestration/remaining-work/prompts/H3-D05/overlay.json",
-      "verification_ref": null,
-      "problem_ids": [],
+      "verification_ref": ".orchestration/remaining-work/runs/H3-D05/problems/H3-D05-CONTRACT-001.json",
+      "problem_ids": [
+        "H3-D05-CONTRACT-001"
+      ],
       "unlocks": [
         "H3-G01",
         "H3-G03"

@@ -1,0 +1,48 @@
+{
+  "schema_version": "remaining-work-problem.v1",
+  "problem_id": "H3-D05-CONTRACT-001",
+  "task_id": "H3-D05",
+  "status": "OPEN_OWNER_AUTHORITY_REQUIRED",
+  "severity": "CONTRACT_CONTRADICTION",
+  "classification": "D03_D04_OMISSION_STATUS_INCOMPATIBILITY",
+  "summary": "H3-D05 requires a valid partial/omission generated case with explicit omission accounting and a D04-verified artifact closure. D03 rank_arm distinguishes an absent vector with no failure evidence as OMITTED, while D04 verify._independent_rankings classifies every null candidate vector as FAILED and requires exact equality with recomputed rankings. The frozen D05 requirements cannot both be met by the current predecessor contracts.",
+  "evidence": {
+    "dependency_candidates": {
+      "H3-D02": "05283ba6aee71834c2fdcadfa677549ccbdf8f8c",
+      "H3-D03": "40f468214d2c939ab11ead5d9c9d142bd63b2cca",
+      "H3-D04": "568095a1ad3caad120abeacbdd8cf0492f1f9b35"
+    },
+    "source_locations": {
+      "D03_rank": "src/gate1/ranking.py::_candidate_failure_status (returns OMITTED unless failure_reason/provider failure/per_item_errors; lines 39-46)",
+      "D04_verifier": "src/gate1/verify.py::_independent_rankings (null vector becomes FAILED; lines 360-366)",
+      "schema": "schemas/gate1/ranked_candidate.json permits both OMITTED and FAILED"
+    },
+    "frozen_requirement": "H3-D05 core v1.0.1 requires a partial/omission case, explicit omission accounting, and verifier acceptance; it requires DIRTY_BY_CONTRACT_DELTA for material predecessor mismatch rather than hidden compatibility shims.",
+    "focused_suite": {
+      "command": "PYTHONPATH=src:. /Users/yusuf/.codex/worktrees/h3-e01-batch-001-20261003/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/gate1/integration",
+      "result": "14 failed, 4 passed in 0.13s",
+      "classification": "The decisive remaining product incompatibility is the partial case: D03 OMITTED is rejected by D04 because it expects FAILED. Other failures include test fixture/API assertion defects and are not treated as contract evidence."
+    },
+    "candidate_state": {
+      "worktree": "/Users/yusuf/.codex/worktrees/h3-d05-integration-20261007/video-intelligence-pipeline",
+      "branch": "execution/h3-d05-integration-20261007",
+      "head": "245cd4b9bc840f16fd3679d1a57fc19768471ed4",
+      "uncommitted_paths": [
+        "src/gate1/harness.py",
+        "src/gate1/cli.py",
+        "tests/gate1/fixtures/generated_cases.py",
+        "tests/gate1/integration/test_generated_valid_cases.py",
+        "tests/gate1/integration/test_generated_invalid_cases.py",
+        "tests/gate1/integration/test_generated_determinism_and_side_effects.py"
+      ],
+      "disposition": "Exploratory only; not BUILD_GREEN, not pushed, not eligible for integration."
+    }
+  },
+  "affected_descendants": [
+    "H3-D05",
+    "H3-G01",
+    "H3-G03"
+  ],
+  "bounded_next_action": "Owner must authorize either (A) a separately scoped D04 verifier/schema correction that preserves OMITTED distinctly and a successor D05 launch after exact reconciliation, or (B) a versioned D05 core change accepting the D04 FAILED representation while retaining explicit omission provenance. Until then stop H3-D05 implementation and keep descendants parked.",
+  "owner_action_required": true
+}

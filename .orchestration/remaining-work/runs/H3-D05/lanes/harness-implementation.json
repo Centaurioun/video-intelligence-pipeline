@@ -1,0 +1,36 @@
+{
+  "portfolio_id": "REMAINING_WORK_EXECUTION_ATLAS_V1",
+  "goal_id": "REMAINING_WORK_PORTFOLIO_CONTROLLER_CONTINUOUS_COMPLETION",
+  "lane_id": "H3-D05-HARNESS-IMPLEMENTATION-20261007",
+  "base_sha": "245cd4b9bc840f16fd3679d1a57fc19768471ed4",
+  "head_sha": "245cd4b9bc840f16fd3679d1a57fc19768471ed4",
+  "status": "BLOCKED_ON_PARTIAL_CASE_CONTRACT_RECONCILIATION",
+  "changed_paths": ["src/gate1/harness.py"],
+  "candidate_generation": "working-tree-only",
+  "api": [
+    "build_generated_case(case_id) -> ten-artifact mapping",
+    "run_generated_case(case_id, output_dir, seed=0) -> GeneratedRunResult",
+    "run_generated(output_dir, seed=0, case_id=positive_one_axis)"
+  ],
+  "focused_checks": [
+    {"command": "PYTHONPATH=src:. python3 -m pytest -q tests/gate1/integration", "result": "UNAVAILABLE: .venv-gate0/bin/python absent"},
+    {"command": "python3 -m pytest -q tests/gate1/integration", "result": "UNAVAILABLE: pytest not installed in python3 runtime"},
+    {"command": "PYTHONPATH=src:. python3 generated case loop", "result": "PASS for positive, tie, partial, quality, resource, and all eight invalid catalog cases; serialized statuses verified by verify_artifact_set"},
+    {"command": "positive deterministic rebuild + run_generated_case temporary output", "result": "PASS: identical mappings; exact ten files; PASS report; phase-order result true"},
+    {"command": "python3 -m compileall -q src/gate1/harness.py", "result": "PASS"},
+    {"command": "git diff --check", "result": "PASS"}
+  ],
+  "contract_delta": null,
+  "open_problem": {
+    "id": "H3-D05-HARNESS-PARTIAL-001",
+    "summary": "D03 rank_arm represents a null vector with SUCCESS/no errors as OMITTED, while D04 _independent_rankings derives FAILED for the same artifact. D04 then rejects the ranking rows. The valid-case integration oracle expects OMITTED. Root was notified; no D04 edits authorized in this lane.",
+    "also_observed": "D04 serialized report uses arm selected counts and fixed protocol-only conclusion; D03 evaluation uses coverage-state counts and metric-specific conclusion. The harness serializes D04 projection so artifact verification succeeds, as directed by root.",
+    "pytest_environment": "The named .venv-gate0 runtime is absent in this worktree; system python3 has no pytest module."
+  },
+  "provider_calls": 0,
+  "network_egress_bytes": 0,
+  "model_download_or_change": false,
+  "protected_media_used": false,
+  "source_mutation": false,
+  "push_status": "NOT_APPLICABLE_CHILD_LANE_ROOT_OWNS_INTEGRATION"
+}

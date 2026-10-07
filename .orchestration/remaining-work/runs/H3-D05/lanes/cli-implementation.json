@@ -1,0 +1,29 @@
+{
+  "schema_version": "h3-d05-lane-handoff.v1",
+  "portfolio_id": "REMAINING_WORK_EXECUTION_ATLAS_V1",
+  "goal_id": "REMAINING_WORK_PORTFOLIO_CONTROLLER_CONTINUOUS_COMPLETION",
+  "lane_id": "H3-D05-CLI-IMPLEMENTATION-20261007",
+  "task": "Implement the local-only synthetic Gate-1 command line interface.",
+  "status": "IMPLEMENTED",
+  "base_sha": "245cd4b9bc840f16fd3679d1a57fc19768471ed4",
+  "head_sha": "245cd4b9bc840f16fd3679d1a57fc19768471ed4",
+  "changed_paths": [
+    "src/gate1/cli.py",
+    ".orchestration/remaining-work/runs/H3-D05/lanes/cli-implementation.json"
+  ],
+  "public_api": "gate1.cli.main(argv=None) with generate-fixtures, run-generated, and verify-generated commands.",
+  "verification": {
+    "py_compile": "PASS: python3 -m py_compile src/gate1/cli.py",
+    "diff_check": "PASS: git diff --check",
+    "real_refusal_smoke": "PASS: explicit --mode REAL raises SystemExit with REAL execution refused before output creation.",
+    "generated_run_smoke": "PASS: positive_one_axis wrote generated artifacts using gate1.harness.",
+    "generated_verify_smoke": "PASS: verify-generated accepted the generated artifact root.",
+    "fixture_listing_smoke": "PASS: generate-fixtures --json lists all 13 checked-in fixture IDs.",
+    "pytest": "NOT_RUN: ambient python3 has no pytest; .venv-gate0 is absent from this worktree."
+  },
+  "contract_deltas": [],
+  "open_problems": [],
+  "candidate_generation": null,
+  "durable_handoff": ".orchestration/remaining-work/runs/H3-D05/lanes/cli-implementation.json",
+  "push_status": "NOT_AUTHORIZED"
+}

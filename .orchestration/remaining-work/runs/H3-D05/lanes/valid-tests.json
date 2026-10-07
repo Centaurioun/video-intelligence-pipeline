@@ -1,0 +1,74 @@
+{
+  "schema_version": "h3-d05-lane-handoff.v1",
+  "portfolio_id": "REMAINING_WORK_EXECUTION_ATLAS_V1",
+  "goal_id": "REMAINING_WORK_PORTFOLIO_CONTROLLER_CONTINUOUS_COMPLETION",
+  "lane_id": "H3-D05-VALID-INTEGRATION-TESTS-20261007",
+  "task": "Author integration tests for deterministic generated valid Gate-1 cases.",
+  "status": "RED_FOUND_IMPLEMENTATION_DEFECT",
+  "base_sha": "245cd4b9bc840f16fd3679d1a57fc19768471ed4",
+  "head_sha": "245cd4b9bc840f16fd3679d1a57fc19768471ed4",
+  "changed_paths": [
+    "tests/gate1/integration/test_generated_valid_cases.py",
+    ".orchestration/remaining-work/runs/H3-D05/lanes/valid-tests.json"
+  ],
+  "public_harness_api": "gate1.harness.run_generated_case(case_id, output_dir) -> result with artifact_root (Path) and report (BenchmarkReport or dict)",
+  "case_ids": [
+    "positive_one_axis",
+    "tie_no_superiority",
+    "partial_coverage",
+    "quality_failure",
+    "resource_failure"
+  ],
+  "test_entrypoint": "PYTHONPATH=src:. .venv-gate0/bin/python -m pytest -q tests/gate1/integration/test_generated_valid_cases.py",
+  "focused_test_attempts": [
+    {
+      "command": "PYTHONPATH=src:. .venv-gate0/bin/python -m pytest -q tests/gate1/integration/test_generated_valid_cases.py",
+      "result": "NOT_RUN",
+      "error": "zsh:1: no such file or directory: .venv-gate0/bin/python",
+      "classification": "environment prerequisite missing; not behavioral RED"
+    },
+    {
+      "command": "python3 -m pytest -q tests/gate1/integration/test_generated_valid_cases.py",
+      "result": "NOT_RUN",
+      "error": "/opt/homebrew/opt/python@3.14/bin/python3.14: No module named pytest",
+      "classification": "pytest unavailable in ambient interpreter; not behavioral RED"
+    },
+    {
+      "command": "PYTHONPATH=src:. /Users/yusuf/.codex/worktrees/h3-e01-batch-001-20261003/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/gate1/integration/test_generated_valid_cases.py",
+      "result": "FAILED",
+      "summary": "5 tests collected; 4 passed and the partial-coverage test failed because the emitted ranked row has status FAILED rather than the independent expected OMITTED.",
+      "classification": "behavioral failure in generated omission classification; harness module now exists"
+    }
+  ],
+  "independent_oracles": {
+    "positive_one_axis": "VALID/PASS; arm-a=0.5; arm-b=1.0; delta=0.5; declared changed axis differs across two synthetic descriptors",
+    "tie_no_superiority": "VALID/FAIL; both arms=0.5; delta=0; QUALITY",
+    "partial_coverage": "VALID and explicit arm-a OMITTED count=1 with null rank/score",
+    "quality_failure": "VALID/FAIL; delta=0; QUALITY; failure ledger event NONE",
+    "resource_failure": "VALID/FAIL; RESOURCE_OPERABILITY; valid negative evidence conclusion"
+  },
+  "judgment_order_check": "Assert rankings_complete_before_judgments on result or synthetic receipt when exposed; this optional signal does not gate core assertions.",
+  "contract_deltas": [],
+  "problems": [
+    {
+      "id": "H3-D05-VALID-TEST-ENV-001",
+      "state": "RESOLVED_BY_REUSING_ROOT_GATE0_ENV",
+      "description": "Focused pytest ran using the existing Gate0 venv identified by root."
+    },
+    {
+      "id": "H3-D05-VALID-TEST-HARNESS-API-001",
+      "state": "RESOLVED",
+      "description": "Harness now implements the agreed run_generated_case(case_id, output_dir) API."
+    },
+    {
+      "id": "H3-D05-VALID-OMISSION-STATUS-001",
+      "state": "OPEN",
+      "description": "The partial_coverage fixture's absent arm-a candidate is emitted as FAILED in ranked_candidates.jsonl, while the independent valid-case oracle requires explicit OMITTED coverage with null rank and score. Current focused result is 4 passed, 1 failed."
+    }
+  ],
+  "candidate_generation": null,
+  "durable_handoff": ".orchestration/remaining-work/runs/H3-D05/lanes/valid-tests.json",
+  "unlocks": [],
+  "push_status": "NOT_AUTHORIZED",
+  "implementation_changes": false
+}

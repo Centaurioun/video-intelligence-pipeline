@@ -1,0 +1,44 @@
+{
+  "schema_version": "remaining-work-lane-handoff.v1",
+  "portfolio_id": "REMAINING_WORK_EXECUTION_ATLAS_V1",
+  "goal_id": "REMAINING_WORK_PORTFOLIO_CONTROLLER_CONTINUOUS_COMPLETION",
+  "lane_id": "H3-D05-INVALID-INTEGRATION-TESTS-20261007",
+  "task": "Author generated invalid-case Gate-1 integration tests for declaration rejection and artifact-verifier behavior.",
+  "status": "TESTS_AUTHORED_HARNESS_API_PENDING",
+  "base_sha": "245cd4b9bc840f16fd3679d1a57fc19768471ed4",
+  "head_sha": "245cd4b9bc840f16fd3679d1a57fc19768471ed4",
+  "changed_paths": [
+    "tests/gate1/integration/test_generated_invalid_cases.py",
+    ".orchestration/remaining-work/runs/H3-D05/lanes/invalid-tests.json"
+  ],
+  "test_entrypoint": "PYTHONPATH=src:. .venv-gate0/bin/python -m pytest -q tests/gate1/integration/test_generated_invalid_cases.py",
+  "verification": {
+    "required_command": {
+      "exit_code": 127,
+      "result": "NOT_RUN",
+      "error": ".venv-gate0/bin/python: no such file or directory"
+    },
+    "fallback_command": {
+      "command": "python3 -m pytest -q tests/gate1/integration/test_generated_invalid_cases.py",
+      "exit_code": 1,
+      "result": "NOT_RUN",
+      "error": "No module named pytest"
+    },
+    "focused_retry": {
+      "command": "PYTHONPATH=src:. /Users/yusuf/.codex/worktrees/h3-e01-batch-001-20261003/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/gate1/integration/test_generated_invalid_cases.py",
+      "exit_code": 1,
+      "result": "COLLECTED_BUT_ALL_TESTS_FAILED_AT_DEFERRED_HARNESS_IMPORT",
+      "summary": "10 tests collected; all failed when test bodies imported gate1.harness, which is not implemented in this base tree"
+    },
+    "behavioral_red": "NOT_OBSERVED",
+    "notes": "The harness import is deferred so pytest collects the integration tests. Failures are caused by the absent gate1.harness module, not behavioral rejection assertions; do not count as behavioral RED. Tests can be rerun when the harness candidate is available."
+  },
+  "public_api_assumption": "gate1.harness.build_generated_case(case_id) returns the full artifact mapping. Required case ids: invalid_multi_axis, invalid_pinned_control, source_overlap, label_leakage_declaration, incompatible_space, policy_ineligible, fabricated_backend, frozen_protocol_mutation, positive_one_axis. Declaration validator inputs are mapping keys comparison_contract, capability_descriptors, policy_decisions, run_manifest.",
+  "contract_deltas": [],
+  "open_problems": [
+    "H3-D05 harness implementation must expose the agreed build_generated_case API and full artifact mapping.",
+    "Focused pytest verification awaits root-owned environment/prerequisite continuity."
+  ],
+  "durable_handoff": ".orchestration/remaining-work/runs/H3-D05/lanes/invalid-tests.json",
+  "push_status": "NOT_AUTHORIZED"
+}

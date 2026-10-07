@@ -1,0 +1,62 @@
+{
+  "schema_version": "h3-d05-lane-handoff.v1",
+  "portfolio_id": "REMAINING_WORK_EXECUTION_ATLAS_V1",
+  "goal_id": "REMAINING_WORK_PORTFOLIO_CONTROLLER_CONTINUOUS_COMPLETION",
+  "lane_id": "H3-D05-FIXTURE-CATALOG-20261007",
+  "task": "Create independent deterministic generated Gate-1 fixture inputs and expected oracles.",
+  "status": "CATALOG_AUTHORED",
+  "base_sha": "245cd4b9bc840f16fd3679d1a57fc19768471ed4",
+  "head_sha": "245cd4b9bc840f16fd3679d1a57fc19768471ed4",
+  "changed_paths": [
+    "tests/gate1/fixtures/generated_cases.py",
+    ".orchestration/remaining-work/runs/H3-D05/lanes/fixture-catalog.json"
+  ],
+  "public_api": "tests/gate1/fixtures/generated_cases.py:fixture_input(case_id) -> deep-copied JSON-safe mapping",
+  "input_keys": [
+    "comparison_contract",
+    "capability_descriptors",
+    "policy_decisions",
+    "run_manifest",
+    "vectors",
+    "judgments",
+    "expected"
+  ],
+  "case_ids": [
+    "positive_one_axis",
+    "tie_no_superiority",
+    "partial_coverage",
+    "quality_failure",
+    "resource_failure",
+    "invalid_multi_axis",
+    "invalid_pinned_control",
+    "source_overlap",
+    "label_leakage_declaration",
+    "incompatible_space",
+    "policy_ineligible",
+    "fabricated_backend",
+    "frozen_protocol_mutation"
+  ],
+  "oracle_independence": "Expected validity, status, metric, coverage, and failure class are stored separately from candidate input artifacts.",
+  "verification": {
+    "commands": [
+      "python3 -m py_compile tests/gate1/fixtures/generated_cases.py",
+      "python3 dynamic-import smoke check: 13 case IDs, exact top-level keys, deep-copy behavior, validator accepts valid declarations and rejects all invalid declarations",
+      "python3 -m json.tool .orchestration/remaining-work/runs/H3-D05/lanes/fixture-catalog.json",
+      "git diff --check"
+    ],
+    "result": "PASS_AFTER_TIE_ORACLE_REPAIR",
+    "oracle_values": {
+      "positive_one_axis": {"arm-a": 0.5, "arm-b": 1.0},
+      "tie_no_superiority": {"arm-a": 0.5, "arm-b": 0.5},
+      "quality_failure": {"arm-a": 0.0, "arm-b": 0.0}
+    },
+    "pytest": "NOT_RUN_BY_TASK_SCOPE"
+  },
+  "integration_note": "src/gate1 is a regular package; load fixture module by path or add tests/gate1 to import search path instead of importing it as gate1.fixtures.generated_cases.",
+  "contract_deltas": [],
+  "problems": [],
+  "candidate_generation": null,
+  "durable_handoff": ".orchestration/remaining-work/runs/H3-D05/lanes/fixture-catalog.json",
+  "unlocks": [],
+  "push_status": "NOT_AUTHORIZED"
+}

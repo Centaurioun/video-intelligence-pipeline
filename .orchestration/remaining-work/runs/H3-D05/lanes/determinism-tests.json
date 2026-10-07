@@ -1,0 +1,54 @@
+{
+  "schema_version": "h3-d05-lane-handoff.v1",
+  "portfolio_id": "REMAINING_WORK_EXECUTION_ATLAS_V1",
+  "goal_id": "REMAINING_WORK_PORTFOLIO_CONTROLLER_CONTINUOUS_COMPLETION",
+  "lane_id": "H3-D05-DETERMINISM-SIDE-EFFECT-TESTS-20261007",
+  "task": "Author generated-run determinism, no-side-effect sentinel, and REAL-mode refusal integration tests.",
+  "status": "BEHAVIORAL_RED",
+  "base_sha": "245cd4b9bc840f16fd3679d1a57fc19768471ed4",
+  "head_sha": "245cd4b9bc840f16fd3679d1a57fc19768471ed4",
+  "changed_paths": [
+    "tests/gate1/integration/test_generated_determinism_and_side_effects.py",
+    ".orchestration/remaining-work/runs/H3-D05/lanes/determinism-tests.json"
+  ],
+  "public_harness_api": "gate1.harness.run_generated_case(case_id, output_dir, seed=1729) -> result with artifact_root/path and report; run_generated(output_dir, *, seed=0, case_id='positive_one_axis') is the wrapper alias; gate1.cli.main(argv) rejects explicit REAL mode before writing.",
+  "test_entrypoint": "PYTHONPATH=src:. .venv-gate0/bin/python -m pytest -q tests/gate1/integration/test_generated_determinism_and_side_effects.py",
+  "verification": {
+    "required_command": {
+      "exit_code": 127,
+      "result": "NOT_RUN",
+      "error": "zsh:1: no such file or directory: .venv-gate0/bin/python"
+    },
+    "fallback_command": {
+      "command": "python3 -m pytest -q tests/gate1/integration/test_generated_determinism_and_side_effects.py",
+      "exit_code": 1,
+      "result": "NOT_RUN",
+      "error": "/opt/homebrew/opt/python@3.14/bin/python3.14: No module named pytest"
+    },
+    "syntax_check": "python3 -m py_compile passed",
+    "diff_check": "git diff --check passed",
+    "focused_command": {
+      "command": "PYTHONPATH=src:. /Users/yusuf/.codex/worktrees/h3-e01-batch-001-20261003/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/gate1/integration/test_generated_determinism_and_side_effects.py",
+      "exit_code": 1,
+      "result": "3 failed in 0.04s",
+      "summary": "3 tests collected; test-body calls fail because gate1.harness.run_generated_case and gate1.cli.main do not exist on the exact base source.",
+      "classification": "behavioral preimplementation RED; intended public APIs absent"
+    },
+    "behavioral_red": "OBSERVED",
+    "notes": "The exact assigned source tree lacks src/gate1/harness.py and src/gate1/cli.py; failures occur in test bodies after successful collection."
+  },
+  "oracles": {
+    "determinism": "Two same-seed positive generated runs have identical canonical ten-artifact payloads after excluding only local root and attempt timestamp metadata; frozen_protocol_digest, run_id, and report agree.",
+    "side_effects": "Fail fast on socket/network, urllib provider request, subprocess/ffmpeg/download, protected media open, or source tree mutation; receipt records SYNTHETIC mode and zero provider/network/download/protected-media/real-benchmark activity.",
+    "real_mode": "CLI explicit REAL request fails before output directory creation."
+  },
+  "contract_deltas": [],
+  "open_problems": [
+    "D05 implementation must expose the confirmed run_generated_case API and CLI REAL-mode refusal path."
+  ],
+  "candidate_generation": null,
+  "durable_handoff": ".orchestration/remaining-work/runs/H3-D05/lanes/determinism-tests.json",
+  "unlocks": [],
+  "push_status": "NOT_AUTHORIZED",
+  "implementation_changes": false
+}
