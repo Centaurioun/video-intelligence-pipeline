@@ -39,7 +39,12 @@
         "tests/gate2/integration/test_scale_restart_decision.py"
       ],
       "resource_class": "HEAVY_CPU",
-      "allocated_slots": 1
+      "allocated_slots": 1,
+      "status": "INTEGRATED",
+      "child_head": "06033fee3756dc156ea3b51e7b4bfd12aa3f9add",
+      "integrated_head": "6bc9bb2d3f6db93cf0aeaa6e718cd52307f1fe1b",
+      "test_disposition": "3 passed; root rerun observed",
+      "terminal_state_ref": ".orchestration/remaining-work/runs/H3-F03/lanes/H3-F03-H4-METRICS-001.json"
     },
     {
       "lane_id": "H3-F03-H4-DECISION-001",

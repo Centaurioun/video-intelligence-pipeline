@@ -1,0 +1,57 @@
+{
+  "schema_version": "h3-f03-lane-handoff.v1",
+  "goal_id": "H3_F03_SCALE_RESTART_MECHANISM_DISPOSITION_EXECUTION",
+  "lane_id": "H3-F03-H4-METRICS-001",
+  "status": "INTEGRATED",
+  "model": {
+    "resolved": "gpt-6-luna",
+    "reasoning": "medium"
+  },
+  "branch": "codex/h3-f03-metrics-20261007",
+  "worktree": "/private/tmp/h3-f03-metrics-20261007",
+  "base_sha": "c5cbe6cf27edd294ff50a19c43ec689711632bce",
+  "child_head": "06033fee3756dc156ea3b51e7b4bfd12aa3f9add",
+  "child_tree": "eece05be772c5c2be42c613a4115abb088ae5c40",
+  "integrated_head": "6bc9bb2d3f6db93cf0aeaa6e718cd52307f1fe1b",
+  "changed_paths": [
+    "tests/gate2/integration/test_scale_restart_decision.py",
+    ".orchestration/remaining-work/runs/H3-F03/measurement/metrics-001/"
+  ],
+  "focused_tests": {
+    "command": "PYTHONPATH=experiments:src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/gate2/integration/test_scale_restart_decision.py",
+    "result": "3 passed in 0.01s",
+    "chronological_red": "3 assertion failures because pre-implementation measurement receipt was absent; then GREEN after artifact creation"
+  },
+  "measurements": {
+    "freeze_digest": "1b71fb3137946cee64b811bc8761e5e3819c167bcc0e0164c1a58d930c1397c1",
+    "scope": "synthetic_generated_only",
+    "workload": "4 jobs x 3 stages x 64 bytes, concurrency 1, 2 repetitions",
+    "fault": "after_side_effect_before_completion once per repetition",
+    "measured": [
+      "fixture_generation_wall_time",
+      "restart_recovery_wall_time",
+      "idempotent_duplicate_applications"
+    ],
+    "not_observed": [
+      "peak_memory",
+      "materialization_latency"
+    ],
+    "attempt4_values_used_as_current_evidence": false,
+    "mechanism_adopted": false,
+    "production_eligible": false,
+    "gate_promotion": false
+  },
+  "resource_lease": {
+    "class": "HEAVY_CPU",
+    "slots_used": 1,
+    "concurrent_heavy_workloads": 1
+  },
+  "prerequisite_recovery": {
+    "missing_goal_local_venv": true,
+    "reused_interpreter": "/Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python",
+    "install_performed": false
+  },
+  "contract_deltas": [],
+  "problem_ids": [],
+  "state_path": ".orchestration/remaining-work/runs/H3-F03/measurement/metrics-001/measurement.json"
+}
