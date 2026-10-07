@@ -80,5 +80,6 @@
   "problems": [],
   "canonical_main_integration": false,
   "gate_promotion": false,
-  "validation_authority_head": "24f633604a14d80f4cd5e67e3d96b4bd101d9bc8"
+  "validation_authority_head": "24f633604a14d80f4cd5e67e3d96b4bd101d9bc8",
+  "status": "BUILD_GREEN_HANDOFF_PUBLISHED"
 }

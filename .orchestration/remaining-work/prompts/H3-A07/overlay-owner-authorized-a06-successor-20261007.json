@@ -60,7 +60,7 @@
     },
     "accepted_a06_handoff_receipt": {
       "path": ".orchestration/remaining-work/runs/portfolio-controller/area-a06-acceptance-20261007.json",
-      "sha256": "5c91601563e8ea841182eaa357c77272315fcf01cc4c1f85241b79fb1b9a2c45"
+      "sha256": "046c227c632a074b264122ba35d569f4ab176991d8ef25e46b07ae8209006972"
     },
     "canonical_main_integration": false,
     "gate_promotion": false
