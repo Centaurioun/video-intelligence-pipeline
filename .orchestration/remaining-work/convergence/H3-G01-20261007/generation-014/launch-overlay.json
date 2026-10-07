@@ -216,7 +216,6 @@
     "no provider/cloud/model download/protected media"
   ],
   "resolution_plan_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-014/resolution-plan.json",
-  "resolution_plan_sha256": "6d6a0bea0099bc1c41b8e45bcde68a8f3867f5f091234401ec2d552856df2c9a",
   "resource_class": "LIGHTWEIGHT_CPU_TEST",
   "root_vector": {
     "H3-A07": {

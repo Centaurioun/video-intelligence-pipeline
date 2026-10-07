@@ -8,7 +8,7 @@
   "canonical_main_mutation": false,
   "gate_promotion": false,
   "launch_overlay_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-014/launch-overlay.json",
-  "launch_overlay_sha256": "669f23ed6620d7b2f734a3ca4fec2f6b500352c2e2bf25efc4eef1cc53f57ec9",
+  "launch_overlay_sha256": "fd592d8305fa3a4835d5b3bd4408b70d385669a1bcb7c63436e94e45fec418f4",
   "matrix_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-014/convergence-matrix.json",
   "matrix_sha256": "521e75ea76e4889a372eae74c4ebe81cbee57bb6ea93051b81971f7c7ef457a5",
   "open_problems": [
