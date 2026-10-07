@@ -1,0 +1,72 @@
+{
+  "schema_version": "c-shared-seam-reconciliation.v1",
+  "reconciliation_id": "C-G02-SOURCEAUTH-SEAM-20261007-0001",
+  "area": "C",
+  "coordination_ref": "refs/heads/controller/area/C",
+  "based_on_controller_sha": "24e1f542571ccf5fb92a9808178364248847bc48",
+  "authority_snapshot": {
+    "canonical_main": "1bdf57b423ae84034184b8c4d2c441616c78301f",
+    "portfolio_authority": "65742f7fe4e58f779f11eda39e8905d55dcc7e5a",
+    "portfolio_source_authorization_admin": "6f954a59584ae994b33d60cb20c3c7ce5ddd10f6",
+    "area_g_controller": "d6de41a8e2e27e30ee93a481cf7050bc6f38d9f7",
+    "area_c_controller_before_reconciliation": "24e1f542571ccf5fb92a9808178364248847bc48"
+  },
+  "finding": {
+    "problem_id": "H3-G02-SOURCEAUTH-001",
+    "exact_path": "src/vip_fvs/multi_source_retrieval.py",
+    "accepted_c05_candidate_sha": "8058309f465d87cb2b468e830cdb711a20ad59b4",
+    "accepted_c05_candidate_tree": "3c44fb9e5d87229bc365543cd0329b5ab070ae3a",
+    "c05_atlas_write_domain_includes_path": true,
+    "current_portfolio_root_packet_includes_path": false,
+    "current_portfolio_packet_sha": "8527196d47497f288907cfc94b83f34c171a05e5",
+    "current_portfolio_packet_exclusive_paths": [
+      "src/vip_fvs/source_adapter.py",
+      "src/vip_fvs/coordinator.py",
+      "src/vip_fvs/cli.py",
+      "tests/vip_fvs/"
+    ],
+    "current_verifier": "origin/main scripts/verify-workspace.sh resolves source authorization from execution/execution-portfolio-20260924-v1/bootstrap and the current root packet; it does not consult the H3-C05 Atlas task write_domain.",
+    "g02_status": "BLOCKED",
+    "g02_candidate_sha": "c4e6dd7868dd6a1720e7540bd51e18d8bc9d7452",
+    "g02_candidate_tree": "629bbf9d6f1f086971a45c1c04202a866dc5cb50",
+    "c05_status": "VERIFIED; unchanged and not reopened"
+  },
+  "disposition": "DEFERRED_TO_SEAM",
+  "request_id": "REQ-20261007-C-SEAM-SOURCEAUTH-0001",
+  "seam_id": "SEAM-C-SEAM-H3G02-SOURCEAUTH-001",
+  "authority_boundary": "Area C has no authority to edit the Portfolio source-authorization manifest, Remaining-Work Atlas/controller authority, canonical main, or workspace verifier. Resolve through the SEAM controller and serialized Portfolio source-authorization owner.",
+  "state_preserved": {
+    "area_status": "WAITING_EXTERNAL_DEPENDENCY",
+    "c03": "ACCEPTED and canonically adopted",
+    "c04": "VERIFIED and current-compatible",
+    "c05": "VERIFIED at accepted candidate 8058309f465d87cb2b468e830cdb711a20ad59b4",
+    "top_level_open_owner_boundary_ids": [],
+    "product_code_work": false,
+    "canonical_main_mutated": false,
+    "global_remaining_work_authority_mutated": false
+  },
+  "evidence_refs": [
+    "refs/heads/controller/remaining-work/authoritative@65742f7fe4e58f779f11eda39e8905d55dcc7e5a:.orchestration/remaining-work/atlas/atlas.json#H3-C05",
+    "refs/heads/controller/area/G@d6de41a8e2e27e30ee93a481cf7050bc6f38d9f7:.orchestration/remaining-work/convergence/H3-G02-20261007/repair-requests.json#H3-G02-SOURCEAUTH-001",
+    "execution/execution-portfolio-20260924-v1/bootstrap@6f954a59584ae994b33d60cb20c3c7ce5ddd10f6:.orchestration/portfolios/execution-portfolio-20260924-v1/manifest.json#root-multisource-operational-path",
+    "origin/main@1bdf57b423ae84034184b8c4d2c441616c78301f:scripts/verify-workspace.sh#source-authorization-boundary"
+  ],
+  "recorded_at": "2026-10-07T10:14:02Z",
+  "pre_push_checks": {
+    "git_diff_check": "PASS; no whitespace errors",
+    "workspace_verifier": {
+      "status": "FAIL_ON_EXISTING_WORKSPACE_CHECKS",
+      "exit_code": 1,
+      "failures": [
+        "local branch is not main (expected for controller coordination ref)",
+        "reference-pack source/map integrity status is INPUT_NOT_AVAILABLE",
+        "high-confidence scan reports five pre-existing matches in C ledger/state files"
+      ],
+      "source_authorization_on_c_coordination_checkout": "PASS; unauthorized-count=0, current-write-root=NONE; this is not the G02 candidate check and does not resolve H3-G02-SOURCEAUTH-001"
+    },
+    "high_confidence_secret_scan_on_new_c_artifacts": "PASS; no matches for repository verifier patterns in the three new JSON artifacts",
+    "json_parsing_and_area_message_contract": "PASS",
+    "product_code_changes": 0,
+    "high_confidence_secret_scan_on_staged_delta": "PASS; added lines in the four staged C-owned files have no matches. Whole-file cached scan reports an existing false positive in state.json because task-packet paths match the sk- pattern; the identical baseline match was reported by verify-workspace.sh before this delta."
+  }
+}

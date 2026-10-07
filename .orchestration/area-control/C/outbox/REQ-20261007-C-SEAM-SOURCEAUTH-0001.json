@@ -1,0 +1,31 @@
+{
+  "schema_version": "area-message-v1",
+  "message_id": "REQ-20261007-C-SEAM-SOURCEAUTH-0001",
+  "from_area": "C",
+  "to_area": "SEAM",
+  "type": "SHARED_SEAM",
+  "created_from_controller_ref": "refs/heads/controller/area/C",
+  "created_from_controller_sha": "24e1f542571ccf5fb92a9808178364248847bc48",
+  "created_at": "2026-10-07T10:14:02Z",
+  "blocking": true,
+  "subject": "Resolve source-authorization authority for the accepted H3-C05 retrieval module during G02 integration",
+  "evidence_refs": [
+    "refs/heads/controller/remaining-work/authoritative@65742f7fe4e58f779f11eda39e8905d55dcc7e5a:.orchestration/remaining-work/atlas/atlas.json#H3-C05.write_domain",
+    "refs/heads/controller/remaining-work/authoritative@65742f7fe4e58f779f11eda39e8905d55dcc7e5a:.orchestration/remaining-work/atlas/atlas.json#H3-C05.candidate_generation",
+    "refs/heads/controller/area/G@d6de41a8e2e27e30ee93a481cf7050bc6f38d9f7:.orchestration/remaining-work/convergence/H3-G02-20261007/repair-requests.json#H3-G02-SOURCEAUTH-001",
+    "refs/heads/controller/area/G@d6de41a8e2e27e30ee93a481cf7050bc6f38d9f7:.orchestration/remaining-work/convergence/H3-G02-20261007/terminal-receipt.json",
+    "refs/heads/controller/area/G@d6de41a8e2e27e30ee93a481cf7050bc6f38d9f7:.orchestration/remaining-work/convergence/H3-G02-20261007/terminal-receipt.json#partial_head_sha=c4e6dd7868dd6a1720e7540bd51e18d8bc9d7452",
+    "execution/execution-portfolio-20260924-v1/bootstrap@6f954a59584ae994b33d60cb20c3c7ce5ddd10f6:.orchestration/portfolios/execution-portfolio-20260924-v1/manifest.json#root-multisource-operational-path.exclusive_write_paths_or_domains",
+    "execution/execution-portfolio-20260924-v1/bootstrap@6f954a59584ae994b33d60cb20c3c7ce5ddd10f6:.orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20260924-multisource-path/task-packet.json#blob=8527196d47497f288907cfc94b83f34c171a05e",
+    "origin/main@1bdf57b423ae84034184b8c4d2c441616c78301f:scripts/verify-workspace.sh#source-authorization-boundary",
+    "refs/heads/execution/h3-c05-integration-20261007@8058309f465d87cb2b468e830cdb711a20ad59b4:src/vip_fvs/multi_source_retrieval.py#blob=0e0487815de35efb4050bde6577c6db324148c2e"
+  ],
+  "requested_outcome": "Determine whether the exact H3-C05 Atlas authorization and accepted candidate are sufficient authority for src/vip_fvs/multi_source_retrieval.py to be present in the G02 integration candidate under the current portfolio source-authorization verifier. If they are not sufficient, route the exact finding to the serialized Portfolio source-authorization owner for an explicit additive disposition or verifier-authority reconciliation. Preserve fail-closed behavior until that disposition is durable, then require the source-authorization check against the exact G02 candidate. This request does not reopen C05 or change its accepted identity.",
+  "forbidden_scope": [
+    "Do not modify canonical main, the Remaining-Work Atlas, the portfolio source-authorization manifest, or scripts/verify-workspace.sh from Area C.",
+    "Do not change the accepted H3-C05 candidate 8058309f465d87cb2b468e830cdb711a20ad59b4 or its receipts.",
+    "Do not add a wildcard or generic source-authorization bypass.",
+    "Do not rewrite G02 terminal or repair-request evidence.",
+    "Do not edit another area's coordination ref or merge another area's product branch."
+  ]
+}

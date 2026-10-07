@@ -1,0 +1,74 @@
+{
+  "schema_version": "deferred-seam-v1",
+  "seam_id": "SEAM-C-SEAM-H3G02-SOURCEAUTH-001",
+  "affected_areas": [
+    "C",
+    "G",
+    "SEAM"
+  ],
+  "conflict_dimensions": [
+    "AUTHORITY_OVERLAP"
+  ],
+  "paths": [
+    "src/vip_fvs/multi_source_retrieval.py",
+    "scripts/verify-workspace.sh",
+    ".orchestration/portfolios/execution-portfolio-20260924-v1/manifest.json"
+  ],
+  "contracts": [
+    "H3-C05 accepted Atlas write domain and produced vip_fvs_multi_source_retrieval contract",
+    "Portfolio root source-authorization ledger and exact current-write-root verifier"
+  ],
+  "authority_surfaces": [
+    "refs/heads/controller/remaining-work/authoritative@65742f7fe4e58f779f11eda39e8905d55dcc7e5a H3-C05 Atlas state and write_domain",
+    "execution/execution-portfolio-20260924-v1/bootstrap@6f954a59584ae994b33d60cb20c3c7ce5ddd10f6 root-multisource-operational-path slot and packet",
+    "origin/main@1bdf57b423ae84034184b8c4d2c441616c78301f source-authorization verifier",
+    "refs/heads/controller/area/G@d6de41a8e2e27e30ee93a481cf7050bc6f38d9f7 G02 repair request and terminal receipt"
+  ],
+  "candidate_refs": [
+    {
+      "ref": "refs/heads/execution/h3-c05-integration-20261007",
+      "sha": "8058309f465d87cb2b468e830cdb711a20ad59b4",
+      "tree": "3c44fb9e5d87229bc365543cd0329b5ab070ae3a"
+    },
+    {
+      "ref": "execution/h3-g02-integration-20261007",
+      "sha": "c4e6dd7868dd6a1720e7540bd51e18d8bc9d7452",
+      "tree": "629bbf9d6f1f086971a45c1c04202a866dc5cb50",
+      "status": "partial local candidate cited by G terminal evidence; not pushed"
+    }
+  ],
+  "evidence_refs": [
+    "refs/heads/controller/area/C@24e1f542571ccf5fb92a9808178364248847bc48:.orchestration/area-control/C/state.json#H3-C05=VERIFIED,area_status=WAITING_EXTERNAL_DEPENDENCY",
+    "refs/heads/controller/remaining-work/authoritative@65742f7fe4e58f779f11eda39e8905d55dcc7e5a:.orchestration/remaining-work/atlas/atlas.json#H3-C05.write_domain includes src/vip_fvs/multi_source_retrieval.py",
+    "refs/heads/controller/remaining-work/authoritative@65742f7fe4e58f779f11eda39e8905d55dcc7e5a:.orchestration/remaining-work/atlas/atlas.json#H3-C05 produced contract fingerprint 0e0487815de35efb4050bde6577c6db324148c2e",
+    "refs/heads/controller/area/G@d6de41a8e2e27e30ee93a481cf7050bc6f38d9f7:.orchestration/remaining-work/convergence/H3-G02-20261007/repair-requests.json#H3-G02-SOURCEAUTH-001",
+    "refs/heads/controller/area/G@d6de41a8e2e27e30ee93a481cf7050bc6f38d9f7:.orchestration/remaining-work/convergence/H3-G02-20261007/terminal-receipt.json#status=BLOCKED",
+    "execution/execution-portfolio-20260924-v1/bootstrap@6f954a59584ae994b33d60cb20c3c7ce5ddd10f6:.orchestration/portfolios/execution-portfolio-20260924-v1/manifest.json#root-multisource-operational-path.exclusive_write_paths_or_domains excludes src/vip_fvs/multi_source_retrieval.py",
+    "execution/execution-portfolio-20260924-v1/bootstrap@6f954a59584ae994b33d60cb20c3c7ce5ddd10f6:.orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20260924-multisource-path/task-packet.json#blob=8527196d47497f288907cfc94b83f34c171a05e",
+    "origin/main@1bdf57b423ae84034184b8c4d2c441616c78301f:scripts/verify-workspace.sh#source-authorization-boundary"
+  ],
+  "blocking_scope": [
+    "G02 cannot claim BUILD_GREEN/convergence-clean while the exact C05 module is outside the current source-authorization verifier's derived authorized path set."
+  ],
+  "independent_work_allowed": [
+    "C05 remains accepted and canonically adopted; no C product work is reopened.",
+    "C retains WAITING_EXTERNAL_DEPENDENCY while SEAM/Portfolio authority resolves the source-authorization question."
+  ],
+  "required_tests": [
+    "After authority disposition, run scripts/verify-workspace.sh or its exact source-authorization check against the exact G02 integration candidate and preserve the complete output."
+  ],
+  "requalification_requirements": [
+    "Re-fetch Portfolio source-authorization authority, C05 Atlas authority, G02 candidate, and G controller state before closing the seam.",
+    "Do not infer authorization from historical file presence or an unrelated root packet.",
+    "Require an explicit serialized Portfolio authority disposition if the current verifier model does not recognize the accepted C05 task authority."
+  ],
+  "forbidden_scope": [
+    "No Area-C edits to canonical main, Remaining-Work Atlas/controller authority, portfolio source-authorization authority, or workspace verifier.",
+    "No product-code modification or C05 reacceptance task.",
+    "No generic ignore-mismatch switch, wildcard authorization, or verifier bypass.",
+    "No edits to G coordination state or G02 terminal evidence."
+  ],
+  "seam_controller_recommendation": "Treat this as an authority-model reconciliation. Determine whether an accepted H3-C05 Atlas write-domain grant is sufficient for presence in a later G02 composed integration candidate. If the portfolio source-authorization model is the controlling gate, have its serialized owner issue an additive exact-path disposition or amend the authorization model under proper authority; keep the current check fail-closed until then.",
+  "created_at": "2026-10-07T10:14:02Z",
+  "request_ref": ".orchestration/area-control/C/outbox/REQ-20261007-C-SEAM-SOURCEAUTH-0001.json"
+}
