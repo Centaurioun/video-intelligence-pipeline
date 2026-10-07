@@ -1,0 +1,34 @@
+{
+  "affected_descendants": [
+    "H3-G02",
+    "H3-G03"
+  ],
+  "classification": "G02_CURRENT_AUTHORITY_PREFLIGHT_GATE",
+  "evidence": {
+    "a06_core_sha256": "4d716726a0861332d0bc21b24b36692a0a48d8d1e8adf22df28abfb3ae9277e9",
+    "a06_core_version": "h3-a06-core-v1.0.0",
+    "a07_core_sha256": "999d100bcb7f79e9f4f3d1335944cfe3ffad8f2b59bf9cfc1f65334560699ce7",
+    "a07_core_version": "h3-a07-core-v1.0.0",
+    "area_g_controller_head": "a022dfce97045c40e96e48c0d1ae315caef4a130",
+    "blob_oid": "5e479ab5b3ebfed33562284db246181f6d483810",
+    "candidate_shas": [
+      "bf7e68e856cc64ddc5ca86be8172331320f77e74",
+      "e81afeff19362c2e39a6b39d991f5843988910bd",
+      "a7f57f08d8b3755a81751627a9566088633129f3"
+    ],
+    "g02_execution_branch_head": "b935eda67f2eebd39965c4f77f8cdbe3d3a7610e",
+    "hard_stop_ref": ".orchestration/remaining-work/runs/portfolio-controller/area-g02-gen009-a07-closure-hard-stop-20261008.json",
+    "owner_authorization_ref": ".orchestration/remaining-work/runs/portfolio-controller/owner-authorization-g02-a06-support-closure-v4-20261008.json",
+    "owner_authorization_sha256": "9fdbd22e7d9233364f9d82c7000af38b93455c578b8820fc47077a47d12d86ea",
+    "path": "src/gate0/feasibility/macos_stage_b_evidence_anchor.py"
+  },
+  "owner_action_required": false,
+  "problem_id": "H3-G02-A07-UNAUTHORIZED-TRANSITIVE-CLOSURE-001",
+  "remaining_work": "Area-G refreshes G01 and G02, applies only exact authorized closure, and demonstrates focused test collection and parity.",
+  "resolution": "No new owner boundary: exact blob is already in accepted predecessor candidates and inside frozen existing write domains; no contract or architecture change.",
+  "schema_version": "remaining-work-problem.v1",
+  "severity": "UNAUTHORIZED_TRANSITIVE_DEPENDENCY",
+  "status": "RESOLVED_BY_PORTFOLIO_EXACT_PREDECESSOR_CLOSURE_V4",
+  "summary": "The exact macos_stage_b_evidence_anchor.py blob is identical in accepted A05/A06/A07 candidates and within current A06/A07 Frozen Core write domains. Current owner decision authorizes exact A06 predecessor closure; Portfolio published a bounded exact blob extension. G01 and G02 preflight refresh and A07 test collection remain pending.",
+  "task_id": "H3-G02"
+}

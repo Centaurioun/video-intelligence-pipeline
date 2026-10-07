@@ -353,7 +353,7 @@
       "sha256": "42c7f2eddc4735a66d9cd61320b822abb9be3f18e709375c20e9875eaaf4fa61",
       "core_ref": ".orchestration/remaining-work/prompts/H3-G01/core.md",
       "metadata_ref": ".orchestration/remaining-work/prompts/H3-G01/core.json",
-      "atlas_state": "VERIFIED",
+      "atlas_state": "DIRTY_BY_CONTRACT_DELTA",
       "executor_mode": "PARALLEL_PORTFOLIO",
       "resource_class": "LIGHTWEIGHT_CPU_TEST"
     },
@@ -364,7 +364,7 @@
       "sha256": "fbd90ff50a02e3f5cc4d82385502823293164676514c07837cc8d4e58bf62783",
       "core_ref": ".orchestration/remaining-work/prompts/H3-G02/core.md",
       "metadata_ref": ".orchestration/remaining-work/prompts/H3-G02/core.json",
-      "atlas_state": "READY",
+      "atlas_state": "PARKED",
       "executor_mode": "SERIAL_TIGHT_COUPLING",
       "resource_class": "HEAVY_CPU"
     },

@@ -1,0 +1,117 @@
+{
+  "accepted_lineage": {
+    "a05": {
+      "sha": "bf7e68e856cc64ddc5ca86be8172331320f77e74",
+      "tree": "5653314ba59daa818394f78cc17248478fdf9e5b"
+    },
+    "a06": {
+      "sha": "e81afeff19362c2e39a6b39d991f5843988910bd",
+      "tree": "8653cc1487ff4cccf296018f1bba03388e56f879"
+    },
+    "a07": {
+      "sha": "a7f57f08d8b3755a81751627a9566088633129f3",
+      "tree": "b2f32c8908ed57be92494b9603168817269bca61"
+    }
+  },
+  "authority_base": "c534936938522865e591c934cadb00e475790ebd",
+  "authorization": "Exact A06 predecessor closure before applying accepted A07 delta, as stated in the owner decision dated 2026-10-07",
+  "blob_validation": {
+    "a05_a06_a07_exact_blob_parity": true,
+    "all_eight_absent_from_g02_base": true,
+    "all_nine_absent_from_g02_base": true,
+    "all_seven_absent_from_g02_base": true,
+    "current_g02_execution_head_before_refresh": "b935eda67f2eebd39965c4f77f8cdbe3d3a7610e",
+    "current_g02_execution_head_lacks_new_anchor_blob": true,
+    "exact_candidate_refs_checked": [
+      "bf7e68e856cc64ddc5ca86be8172331320f77e74",
+      "e81afeff19362c2e39a6b39d991f5843988910bd",
+      "a7f57f08d8b3755a81751627a9566088633129f3",
+      "1bdf57b423ae84034184b8c4d2c441616c78301f",
+      "b935eda67f2eebd39965c4f77f8cdbe3d3a7610e"
+    ],
+    "g02_base": "1bdf57b423ae84034184b8c4d2c441616c78301f",
+    "newly_observed_exact_predecessor_blob": {
+      "blob_oid": "5e479ab5b3ebfed33562284db246181f6d483810",
+      "path": "src/gate0/feasibility/macos_stage_b_evidence_anchor.py",
+      "present_in": [
+        "bf7e68e856cc64ddc5ca86be8172331320f77e74",
+        "e81afeff19362c2e39a6b39d991f5843988910bd",
+        "a7f57f08d8b3755a81751627a9566088633129f3"
+      ],
+      "present_on_current_main": false,
+      "present_on_g02_execution_head": false
+    },
+    "scope_basis": "The current owner instruction authorizes exact A06 predecessor closure before the accepted A07 delta and says no new decision is required absent a materially different contract/architecture issue. The newly observed path is the same exact blob across accepted A05/A06/A07 candidates and lies inside the existing A06/A07 Frozen Core write domains. This is an exact dependency representation update; no code, contract fingerprint, or architecture change."
+  },
+  "canonical_main": "1bdf57b423ae84034184b8c4d2c441616c78301f",
+  "exact_minimal_predecessor_support_closure": [
+    {
+      "blob_oid": "23b05f57d7454ae4ee7236160ec38d5855c0bab4",
+      "path": "src/gate0/feasibility/__init__.py"
+    },
+    {
+      "blob_oid": "5e479ab5b3ebfed33562284db246181f6d483810",
+      "path": "src/gate0/feasibility/macos_stage_b_evidence_anchor.py"
+    },
+    {
+      "blob_oid": "6d1346d08cfd7c4ca48a8301b4c41d1b5049371f",
+      "path": "src/gate0/feasibility/macos_stage_b_evidence_authority.py"
+    },
+    {
+      "blob_oid": "ae684e98223c5de3c13da3f8aa9d47659af546f7",
+      "path": "src/gate0/feasibility/macos_stage_b_evidence_constants.py"
+    },
+    {
+      "blob_oid": "e1a41cb56ba26d21c50addb77b675179c70a9b6a",
+      "path": "src/gate0/feasibility/macos_stage_b_evidence_git.py"
+    },
+    {
+      "blob_oid": "e73e7a47db786d10586a8b91b6cd024c2a0d0a3e",
+      "path": "src/gate0/feasibility/macos_stage_b_evidence_macho.py"
+    },
+    {
+      "blob_oid": "be0f70fd6b4e4314451558c9774dbc0cc8d7fb07",
+      "path": "src/gate0/feasibility/macos_stage_b_evidence_seal.py"
+    },
+    {
+      "blob_oid": "dd5666c369acafdef9ffd18280e80be0bd88b4b5",
+      "path": "tests/gate0/unit/evidence_dag_fixtures.py"
+    },
+    {
+      "blob_oid": "def3ea0608d323c01b488c22f5659450ee707ef6",
+      "path": "tests/gate0/unit/evidence_dag_oracle_manifest.py"
+    }
+  ],
+  "goal_id": "REMAINING_WORK_PORTFOLIO_CONTROLLER_CONTINUOUS_COMPLETION",
+  "limits": {
+    "canonical_main_integration": false,
+    "exact_support_paths_authorized": 9,
+    "external_provider_model_or_protected_media_work": false,
+    "gate_promotion": false,
+    "product_integration_by_portfolio": false,
+    "whole_tree_import": false
+  },
+  "portfolio_disposition": "EXACT_NINE_BLOB_A06_PREDECESSOR_CLOSURE_RECORDED_UNDER_CURRENT_OWNER_DECISION; Area-G refreshes G01 and G02 preflight; no product integration by Portfolio.",
+  "record_id": "OWNER-AUTH-G02-A06-SUPPORT-CLOSURE-20261008-004",
+  "required_area_g_sequence": [
+    "Area-G refreshes G01 against the current authority and exact nine-blob A06 predecessor closure; independently review and exactly verify the refreshed G01 candidate.",
+    "Area-G refreshes G02 overlay/manifest/preflight against the resulting current authority, current G01 matrix, and exact current execution branch.",
+    "Materialize only the nine exact A06 predecessor-support blobs in dependency order, then apply only the accepted A07 delta; rerun focused collection and named tests.",
+    "Stop if another required path falls outside the exact accepted A05/A06/A07 lineage and existing Frozen Core write domains; no whole-tree import; preserve G02/G03 constraints."
+  ],
+  "schema_version": "portfolio-owner-authorization-application.v4",
+  "supersedes": ".orchestration/remaining-work/runs/portfolio-controller/owner-authorization-g02-a06-support-closure-v3-20261007.json",
+  "supplemental_extension": {
+    "architecture_change": false,
+    "blob_oid": "5e479ab5b3ebfed33562284db246181f6d483810",
+    "contract_fingerprint_widening": false,
+    "existing_frozen_core_write_domains": [
+      "H3-A06: src/gate0/feasibility/",
+      "H3-A07: src/gate0/feasibility/"
+    ],
+    "new_product_candidate": false,
+    "owner_decision_basis": "2026-10-08 current user instruction: represent exact A06 predecessor closure before A07 delta; no new owner decision absent material contract/architecture issue.",
+    "path": "src/gate0/feasibility/macos_stage_b_evidence_anchor.py",
+    "reason": "Newly observed transitive test-collection import in Area-G Gen009 exact A07 closure trial."
+  }
+}

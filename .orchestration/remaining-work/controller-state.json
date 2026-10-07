@@ -33,14 +33,14 @@
   "prompts_dispatched": true,
   "pre_dispatch_readiness_ref": ".orchestration/remaining-work/verification/pre-dispatch-hardening-readiness-20261003.json",
   "launch_base_sha": "1bdf57b423ae84034184b8c4d2c441616c78301f",
-  "phase9_status": "H3_G01_VERIFIED_GEN013; H3_G02_READY_OWNER_AUTHORIZED_FRESH_PREFLIGHT_REQUIRED; H3_G03_PLANNED_PENDING_G02_VERIFIED",
+  "phase9_status": "H3_G01_DIRTY_A07_EXACT_CLOSURE_DELTA; H3_G02_PARKED_UNTIL_G01_GEN014_REFRESH_AND_G02_PREFLIGHT; H3_G03_PLANNED_PENDING_G02_VERIFIED",
   "last_dispatched_pack_ref": ".orchestration/remaining-work/launch-packs/batch-008/manifest.json",
   "current_launch_pack_dispatched": true,
-  "last_reconciliation_ref": ".orchestration/remaining-work/runs/portfolio-controller/area-g-g01-gen013-consumption-20261008.json",
-  "frontier_readiness_ref": ".orchestration/remaining-work/runs/portfolio-controller/area-g-g01-gen013-consumption-20261008.json",
+  "last_reconciliation_ref": ".orchestration/remaining-work/runs/portfolio-controller/area-g02-a07-exact-closure-extension-20261008.json",
+  "frontier_readiness_ref": ".orchestration/remaining-work/runs/portfolio-controller/area-g02-a07-exact-closure-extension-20261008.json",
   "active_recovery_prompt_refs": [],
   "reconciliation_verification_ref": ".orchestration/remaining-work/runs/portfolio-controller/verifications/area-g-g01-gen013-portfolio-acceptance-20261008.json",
-  "current_launch_pack_state": "H3_G01_VERIFIED_GEN013; H3_G02_READY_OWNER_AUTHORIZED_FRESH_PREFLIGHT_REQUIRED; H3_G03_PLANNED_PENDING_G02_VERIFIED",
+  "current_launch_pack_state": "H3_G01_DIRTY_A07_EXACT_CLOSURE_DELTA; H3_G02_PARKED_UNTIL_G01_GEN014_REFRESH_AND_G02_PREFLIGHT; H3_G03_PLANNED_PENDING_G02_VERIFIED",
   "turn_boundary_sync": {
     "origin_main": "1bdf57b423ae84034184b8c4d2c441616c78301f",
     "local_main": "3db8266985a900b0a8af562631b6c25f58ea8d0c",
@@ -60,7 +60,9 @@
   "last_area_e05_handoff_consumption_ref": ".orchestration/remaining-work/runs/portfolio-controller/verifications/area-e05-v101-portfolio-consumption-20261007.json",
   "last_area_e05_authority_candidate_review_ref": ".orchestration/remaining-work/runs/portfolio-controller/reviews/area-e05-v101-portfolio-consumption-review-20261007.json",
   "last_area_e05_authority_candidate_verification_ref": ".orchestration/remaining-work/runs/portfolio-controller/verifications/area-e05-v101-portfolio-consumption-exact-verification-20261007.json",
-  "area_g_refresh_required_authority_head": "5e85517fd4439d3459fd99f3fc01eff7f4e5d00b",
+  "area_g_refresh_required_authority_head": "PENDING_EXACT_CLOSURE_AUTHORITY_PUBLICATION",
   "last_area_g_g01_gen013_consumption_sha256": "fe4b97310b7fbc62526788d896cb3ce169ab81dc73a11bfdf1fab066daba2cd7",
-  "last_reconciliation_verification_sha256": "510941a7322270aaf984f9b6f775b6efd034c6ee88059608c044b5a8c6d1004e"
+  "last_reconciliation_verification_sha256": "510941a7322270aaf984f9b6f775b6efd034c6ee88059608c044b5a8c6d1004e",
+  "last_owner_authorization_g02_a07_v4_sha256": "9fdbd22e7d9233364f9d82c7000af38b93455c578b8820fc47077a47d12d86ea",
+  "last_a07_closure_extension_receipt_sha256": "29244ec17409df5bf148c5972ad25d3d8257d79c84d217b3967adb3900a6f725"
 }

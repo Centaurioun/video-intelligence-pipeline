@@ -1,0 +1,53 @@
+{
+  "schema_version": "h3-g02-serial-integration-stop.v1",
+  "run_id": "H3-G02-20261008-GEN2-GEN009-A07-STOP-001",
+  "status": "PARKED_NEEDS_EXACT_OWNER_AUTHORIZATION_FOR_ADDITIONAL_A07_CLOSURE_PATH",
+  "base_sha": "1bdf57b423ae84034184b8c4d2c441616c78301f",
+  "authority_sha": "c534936938522865e591c934cadb00e475790ebd",
+  "g01_candidate_sha": "a6c483c2d35b77ecf7591f8d761c8f3956ea7d3e",
+  "g01_candidate_tree": "8b5f32459627516b86294fcf632e14c6c3daad5e",
+  "g01_matrix_sha256": "e5f2cadc560d63998182f5d43067bf03b2894e8b8fc2881bbffa5ecb32571cea",
+  "preflight_commit": "49d2a7e91d850fc08109ffa666e6abc63f530697",
+  "product_mutation": {
+    "authorized_a07_support_blobs_materialized": 8,
+    "ordered_a05_to_a06_paths": 3,
+    "ordered_a06_to_a07_paths": 2,
+    "changed_path_count": 12,
+    "changed_paths": [
+      "src/gate0/feasibility/__init__.py",
+      "src/gate0/feasibility/macos_stage_b_evidence_authority.py",
+      "src/gate0/feasibility/macos_stage_b_evidence_constants.py",
+      "src/gate0/feasibility/macos_stage_b_evidence_git.py",
+      "src/gate0/feasibility/macos_stage_b_evidence_macho.py",
+      "src/gate0/feasibility/macos_stage_b_evidence_seal.py",
+      "tests/gate0/unit/evidence_dag_fixtures.py",
+      "tests/gate0/unit/evidence_dag_interface_manifest.py",
+      "tests/gate0/unit/evidence_dag_oracle_manifest.py",
+      "tests/gate0/unit/test_evidence_boundary.py",
+      "tests/gate0/unit/test_evidence_projection.py",
+      "tests/gate0/unit/test_evidence_seal.py"
+    ],
+    "all_changed_paths_are_in_exact_a07_closure": true,
+    "no_whole_tree_import": true,
+    "unapproved_anchor_path_materialized": false
+  },
+  "focused_test": {
+    "command": "PYTHONPATH=src /private/tmp/c03-task4-task5-gate0-venv/bin/pytest -q tests/gate0/unit/test_evidence_boundary.py tests/gate0/unit/test_evidence_seal.py tests/gate0/unit/test_evidence_projection.py",
+    "exit_code": 2,
+    "result": "COLLECTION_FAILED",
+    "diagnostic": "test_evidence_boundary.py and test_evidence_seal.py require gate0.feasibility.macos_stage_b_evidence_anchor; test_evidence_projection.py also raised ModuleNotFoundError for tests.gate0.unit.evidence_dag_fixtures under this invocation.",
+    "additional_required_path": "src/gate0/feasibility/macos_stage_b_evidence_anchor.py",
+    "candidate_blob": "5e479ab5b3ebfed33562284db246181f6d483810",
+    "fresh_main_state": "ABSENT",
+    "authorized_support_manifest_state": "NOT_LISTED; exact 8 support paths only; a07_missing_transitive_paths is empty",
+    "authorization": "NOT_OBSERVED_FOR_THIS_PATH"
+  },
+  "hard_stop": "Frozen task and owner authorization require stopping when any additional path is needed beyond the exact closure. Do not materialize anchor.py, do not widen scope, and do not continue B05/C05/D02/D05/E05/F02/F03 integration on this serial candidate until exact authority and current preflight are refreshed.",
+  "open_problem_ids": [
+    "H3-G02-A07-BASE-001",
+    "H3-G02-A07-BASE-002",
+    "H3-G02-A07-UNAUTHORIZED-TRANSITIVE-CLOSURE-001"
+  ],
+  "g03": "LOCKED",
+  "canonical_main_mutated": false
+}

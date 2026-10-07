@@ -2,9 +2,9 @@
   "schema_version": "remaining-work-problem.v1",
   "problem_id": "H3-G02-A07-BASE-002",
   "run_id": "H3-G01-20261007-GEN-006",
-  "status": "AUTHORIZED_EXACT_A06_PREDECESSOR_CLOSURE_PENDING_AREA_G",
+  "status": "AUTHORIZED_EXACT_A06_PREDECESSOR_CLOSURE_V4_PENDING_AREA_G",
   "severity": "BLOCKING_G02_A07_INTEGRATION",
-  "summary": "Owner authorization covers the evidence-backed eight-path exact accepted A05/A06 predecessor closure required for A07 focused-test collection, including the seal module observed missing during collection. No behavioral result was observed; Area G must refresh G01 against latest authority before G02.",
+  "summary": "Current owner decision covers exact A06 predecessor closure. Area-G Gen009 exposed one additional exact accepted predecessor blob needed for focused collection; Portfolio recorded the same A05/A06/A07 blob under existing Frozen Cores. Area-G must refresh G01 and G02 preflight, then rerun collection; no behavior result yet.",
   "evidence": {
     "base_sha": "1bdf57b423ae84034184b8c4d2c441616c78301f",
     "a05_sha": "bf7e68e856cc64ddc5ca86be8172331320f77e74",
@@ -98,7 +98,25 @@
         "path": "src/gate0/feasibility/macos_stage_b_evidence_seal.py",
         "blob_oid": "be0f70fd6b4e4314451558c9774dbc0cc8d7fb07"
       }
-    ]
+    ],
+    "newly_observed_transitive_import": {
+      "path": "src/gate0/feasibility/macos_stage_b_evidence_anchor.py",
+      "blob_oid": "5e479ab5b3ebfed33562284db246181f6d483810",
+      "present_in_accepted_candidates": [
+        "bf7e68e856cc64ddc5ca86be8172331320f77e74",
+        "e81afeff19362c2e39a6b39d991f5843988910bd",
+        "a7f57f08d8b3755a81751627a9566088633129f3"
+      ],
+      "present_on_current_main": false,
+      "present_on_g02_execution_head": false,
+      "collection_exit_code": 2,
+      "behavioral_result": "NOT_OBSERVED",
+      "hard_stop_ref": ".orchestration/remaining-work/runs/portfolio-controller/area-g02-gen009-a07-closure-hard-stop-20261008.json",
+      "g02_execution_head": "b935eda67f2eebd39965c4f77f8cdbe3d3a7610e"
+    },
+    "current_owner_authorization_ref": ".orchestration/remaining-work/runs/portfolio-controller/owner-authorization-g02-a06-support-closure-v4-20261008.json",
+    "current_owner_authorization_sha256": "9fdbd22e7d9233364f9d82c7000af38b93455c578b8820fc47077a47d12d86ea",
+    "authorized_predecessor_support_path_count": 9
   },
   "bounded_resolution_options": [
     "Authorize these exact paths/blobs as minimal A07 predecessor runtime closure under an explicit scope basis, then Area G re-runs collection and A07 focused/regression tests.",
@@ -139,12 +157,16 @@
       }
     ]
   },
-  "bounded_next_action": "Area G refreshes and independently verifies G01 against this exact authorization, then materializes only the eight listed blobs before the accepted A07 delta and records collection/test evidence; no whole-tree import or Portfolio product integration.",
-  "owner_authorization_ref": ".orchestration/remaining-work/runs/portfolio-controller/owner-authorization-g02-a06-support-closure-v3-20261007.json",
+  "bounded_next_action": "Area-G refreshes G01 and G02 preflight against this current authorization, materializes only the nine exact accepted A06 predecessor support blobs before the accepted A07 delta, then reruns collection and named regressions. Stop at any further path outside existing A06/A07 Frozen Cores.",
+  "owner_authorization_ref": ".orchestration/remaining-work/runs/portfolio-controller/owner-authorization-g02-a06-support-closure-v4-20261008.json",
   "owner_authorization_scope": [
     {
       "path": "src/gate0/feasibility/__init__.py",
       "blob_oid": "23b05f57d7454ae4ee7236160ec38d5855c0bab4"
+    },
+    {
+      "path": "src/gate0/feasibility/macos_stage_b_evidence_anchor.py",
+      "blob_oid": "5e479ab5b3ebfed33562284db246181f6d483810"
     },
     {
       "path": "src/gate0/feasibility/macos_stage_b_evidence_authority.py",
@@ -163,16 +185,16 @@
       "blob_oid": "e73e7a47db786d10586a8b91b6cd024c2a0d0a3e"
     },
     {
+      "path": "src/gate0/feasibility/macos_stage_b_evidence_seal.py",
+      "blob_oid": "be0f70fd6b4e4314451558c9774dbc0cc8d7fb07"
+    },
+    {
       "path": "tests/gate0/unit/evidence_dag_fixtures.py",
       "blob_oid": "dd5666c369acafdef9ffd18280e80be0bd88b4b5"
     },
     {
       "path": "tests/gate0/unit/evidence_dag_oracle_manifest.py",
       "blob_oid": "def3ea0608d323c01b488c22f5659450ee707ef6"
-    },
-    {
-      "path": "src/gate0/feasibility/macos_stage_b_evidence_seal.py",
-      "blob_oid": "be0f70fd6b4e4314451558c9774dbc0cc8d7fb07"
     }
   ],
   "resolution": {
@@ -181,5 +203,5 @@
     "scope_count": 8,
     "remaining_area_g_work": "Refresh and verify G01 at current authority, then test collection with all eight exact support blobs plus the accepted A07 delta under Area-G authority."
   },
-  "owner_authorization_sha256": "daee6da057b39359b8ccbd79aa5d572192358f3f77cc75076842a2f4028584a3"
+  "owner_authorization_sha256": "9fdbd22e7d9233364f9d82c7000af38b93455c578b8820fc47077a47d12d86ea"
 }
