@@ -1,0 +1,85 @@
+{
+  "schema_version": "c-current-dependency-recheck.v1",
+  "area": "C",
+  "reconciliation_id": "C05-B05-AUTHORITY-WAIT-20261007-R1",
+  "recorded_at": "2026-10-07T06:22:23+03:00",
+  "authority_refs": [
+    {
+      "ref": "refs/heads/controller/area/C",
+      "sha": "701a1d1283d9f86ce35e018e10ca88c48c45a481"
+    },
+    {
+      "ref": "refs/heads/main",
+      "sha": "3db8266985a900b0a8af562631b6c25f58ea8d0c"
+    },
+    {
+      "ref": "refs/heads/controller/remaining-work/authoritative",
+      "sha": "5b8ca01fd4161242ff656bfb5a7c616ba546eea3"
+    },
+    {
+      "ref": "refs/heads/controller/area/B-AUX",
+      "sha": "55f8aa08c1d6e8b591e3ff74224e22690608f292"
+    },
+    {
+      "ref": "refs/heads/execution/h3-b05-current-handoff-20261007",
+      "sha": "7ea331c149183613fec92bb68555a665187ba65a"
+    },
+    {
+      "ref": "refs/heads/review/h3-b05-launch-packet-20261007",
+      "sha": "9c2667060f5c17afc99167879d87d272e7485e51"
+    },
+    {
+      "ref": "refs/heads/verify/h3-b05-launch-packet-20261007",
+      "sha": "e4a7bc21aee01813fde555024e32bf06fa5c5a1c"
+    },
+    {
+      "ref": "refs/heads/execution/execution-portfolio-20260924-v1/bootstrap",
+      "sha": "fadd9685f7e492ca7245d2f46947389f4b438232"
+    }
+  ],
+  "verified_status": {
+    "canonical_main": "3db8266985a900b0a8af562631b6c25f58ea8d0c",
+    "H3_C04": {
+      "state": "VERIFIED",
+      "candidate_sha": "5d482a1016b97d663c57ad31d8bac21c19c8c799",
+      "tree": "07d6fbb8480240147b4a71a894d2f28d83ab5399"
+    },
+    "H3_B05_authoritative_atlas": {
+      "state": "READY",
+      "candidate_generation": null,
+      "verification_ref": null
+    },
+    "H3_B05_execution_candidate": {
+      "state": "ACCEPTED_EXECUTION_CANDIDATE_ONLY",
+      "candidate_sha": "2737b3499780dc66ced3cf8b06da53b63aa556b0",
+      "tree": "b772ded2d66ea71a5a2c1e3f3f23c1645975ec7b",
+      "review": "APPROVE",
+      "exact_verification": "VERIFIED_PASS",
+      "focused_tests": "49 passed",
+      "receipt_path": ".orchestration/remaining-work/runs/H3-B05/candidate-disposition.json"
+    },
+    "H3_B05_canonical_adoption": {
+      "status": "READY_FOR_OWNER_H3_B05_CANONICAL_ADOPTION_DECISION",
+      "owner_decision_required": true
+    },
+    "H3_C05_authoritative_atlas": {
+      "state": "PLANNED",
+      "candidate_generation": null,
+      "verification_ref": null,
+      "mechanically_ready": false
+    },
+    "shared_cli_path": {
+      "path": "src/vip_fvs/cli.py",
+      "released_by_B05": false,
+      "release_condition": "Canonical H3-B05 acceptance and explicit serial ownership release."
+    }
+  },
+  "disposition": {
+    "area_status": "WAITING_EXTERNAL_DEPENDENCY",
+    "C05_product_work_started": false,
+    "canonical_main_mutated": false,
+    "remaining_work_authority_mutated": false,
+    "C05_start_permitted": false,
+    "next_action": "Continue direct low-cost observation of refs/heads/controller/remaining-work/authoritative; begin C05 only after current authoritative H3-B05 acceptance/VERIFIED, mechanical C05 readiness, released CLI ownership, and fresh matching consumed-contract fingerprints."
+  }
+}
