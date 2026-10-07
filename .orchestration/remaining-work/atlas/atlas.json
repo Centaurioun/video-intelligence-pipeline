@@ -937,7 +937,7 @@
       "title": "Complete Tasks 9\u201310 privacy/seal-consumption and adversarial closure",
       "parent_id": "H2-A3",
       "weight": 3,
-      "state": "STALE_IN_FLIGHT",
+      "state": "READY",
       "candidate_generation": {
         "sha": "e81afeff19362c2e39a6b39d991f5843988910bd",
         "tree": "8653cc1487ff4cccf296018f1bba03388e56f879",
@@ -997,10 +997,8 @@
       "prompt_core_ref": ".orchestration/remaining-work/prompts/H3-A06/core.md",
       "prompt_core_sha256": "4d716726a0861332d0bc21b24b36692a0a48d8d1e8adf22df28abfb3ae9277e9",
       "overlay_ref": ".orchestration/remaining-work/prompts/H3-A06/overlay-owner-authorized-a05-reconciliation-20261007.json",
-      "verification_ref": ".orchestration/remaining-work/runs/portfolio-controller/H3-A06-LAUNCH-PREFLIGHT-001.json",
-      "problem_ids": [
-        "H3-A06-LAUNCH-PREFLIGHT-001"
-      ],
+      "verification_ref": null,
+      "problem_ids": [],
       "unlocks": [
         "H3-A07"
       ],
