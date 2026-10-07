@@ -6,18 +6,18 @@
   "controller_ref": "refs/heads/controller/area/A",
   "controller_base_sha": "5b8ca01fd4161242ff656bfb5a7c616ba546eea3",
   "portfolio_authority_ref": "origin/controller/remaining-work/authoritative",
-  "portfolio_authority_sha_observed": "5b8ca01fd4161242ff656bfb5a7c616ba546eea3",
+  "portfolio_authority_sha_observed": "d60f9f54f0eb60f6078a85d98bb3cf9f0b937db2",
   "canonical_main_observation": {
     "local_sha": "3db8266985a900b0a8af562631b6c25f58ea8d0c",
-    "origin_sha": "3db8266985a900b0a8af562631b6c25f58ea8d0c",
-    "disposition": "EQUAL_OBSERVATIONAL_ONLY"
+    "origin_sha": "1bdf57b423ae84034184b8c4d2c441616c78301f",
+    "disposition": "LOCAL_MAIN_DIRTY_AND_BEHIND; preserved, no fast-forward"
   },
   "execution_branch": {
     "ref": "refs/heads/execution/area-a-continuous-successor-chain-20261007",
-    "head_sha": "d9f66303ac57f2c19697aac116aa4a857e7e3cbc",
-    "remote_fetch_back_sha": "d9f66303ac57f2c19697aac116aa4a857e7e3cbc",
-    "candidate_sha": "db7b5c665e985727913f991621b105f5ac5a615e",
-    "candidate_tree": "6cc7e58511fd1b05c2f46c8cdf6cb9eb7c2deede"
+    "head_sha": "f8b2d16afe98e5960bdddba8e737c2b60f271e4e",
+    "remote_fetch_back_sha": "f8b2d16afe98e5960bdddba8e737c2b60f271e4e",
+    "candidate_sha": "23662520feb16043ef912532fcca2cd462c23d69",
+    "candidate_tree": "ae06de28070fad0002523893eedbe652f1f6f9cf"
   },
   "frontier": {
     "H3-A03": {
@@ -25,11 +25,14 @@
       "handoff_ref": ".orchestration/area-control/A/receipts/H3-A03-handoff.json"
     },
     "H3-A04": {
-      "state": "PLANNED_WAITING_PORTFOLIO_DEPENDENCY_RECONCILIATION",
-      "hard_dependency": "H3-A03"
+      "state": "BUILD_GREEN_HANDOFF_PUBLISHED",
+      "candidate_sha": "23662520feb16043ef912532fcca2cd462c23d69",
+      "candidate_tree": "ae06de28070fad0002523893eedbe652f1f6f9cf",
+      "handoff_ref": ".orchestration/area-control/A/receipts/H3-A04-handoff.json",
+      "feature_review": "APPROVED_NO_FINDINGS"
     },
     "H3-A05": {
-      "state": "PLANNED",
+      "state": "PLANNED_WAITING_PORTFOLIO_DEPENDENCY_RECONCILIATION",
       "hard_dependency": "H3-A04"
     },
     "H3-A06": {
@@ -39,6 +42,6 @@
       "state": "HISTORICALLY_VERIFIED_REQUALIFICATION_PENDING_AFTER_A05"
     }
   },
-  "global_atlas_mutation": "NONE_PORTFOLIO_CONTROLLER_OWNED",
-  "next_action": "Refresh authoritative ref until H3-A03 dependency reconciliation makes H3-A04 executable; then launch H3-A04 without owner return."
+  "global_atlas_mutation": "NONE_PORTFOLIO_CONTROLLER_OWNS_GLOBAL_AUTHORITY",
+  "next_action": "Refresh the authoritative ref until H3-A04 dependency reconciliation makes H3-A05 executable; then launch H3-A05 without owner return."
 }
