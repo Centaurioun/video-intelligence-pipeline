@@ -1,0 +1,55 @@
+{
+  "task": "H3-A06-T9-CONTEXT-INVOCATION-ORACLE-20261007",
+  "base_sha": "bf7e68e856cc64ddc5ca86be8172331320f77e74",
+  "mode": "read_only_oracle",
+  "governing": {
+    "frozen_core": ".orchestration/remaining-work/prompts/H3-A06/core.md",
+    "successor_spec_blob": "d3d7a4611e375317e651049bceb345fe0d879744",
+    "successor_plan_blob": "5770a349b2b052e201d9c49b78092cb41bb38d39",
+    "successor_filesystem_spec_and_plan_absent": true
+  },
+  "coverage": [
+    {
+      "attack": "application context identity at source capture",
+      "status": "covered_at_task3_capture_api",
+      "evidence": "tests/gate0/unit/test_evidence_projection.py:523-552 test_capture_impostor_refuses_without_consuming_origin parameter cross_context and other_invocation; boundary.py:61-69 and :137-148 exact registration/context/lifecycle checks"
+    },
+    {
+      "attack": "cross-context application/projection pair at N4B complete seal boundary",
+      "status": "gap_in_requested_e2e_form",
+      "evidence": "No corresponding test in test_evidence_seal.py; test_capture_impostor_refuses_without_consuming_origin only exercises capture API. seal_n4b resolves context from handoff.source_application at macos_stage_b_evidence_seal.py:63-79. Need a constructed full N4A handoff/context splice, assert refusal before consumption and valid original remains claimable."
+    },
+    {
+      "attack": "handoff originating from another N4A invocation in same context",
+      "status": "partial_proxy_only",
+      "evidence": "test_evidence_boundary.py:567-584 tests stale generation using old handoff with new capability; :649-685 race same capability; :688-739 proves one invocation aliases. No distinct same-context N4A invocation handoff splice test observed. Plan explicitly names test_handoff_from_other_n4a_invocation_refuses."
+    },
+    {
+      "attack": "legacy consume then seal / seal then legacy",
+      "status": "partial_one_direction_helper_only",
+      "evidence": "test_evidence_boundary.py:617-647 proves legacy then direct helper seal rejects and seal claim then direct helper legacy rejects. It does not call seal_n4b end-to-end for the seal-first direction."
+    },
+    {
+      "attack": "exact handoff identity, copies, dead ref, value-equal and stale generation",
+      "status": "covered_at_lifecycle_helper",
+      "evidence": "test_evidence_boundary.py:506-614 plus _claim_n4a_lifecycle at macos_stage_b_evidence_boundary.py:298-343; weakref referent identity enforced without id fallback."
+    }
+  ],
+  "implementation_observations": [
+    "_CaptureBinding stores exact app, VerifiedRepositoryContext, generation and invocation_token in macos_stage_b_evidence_boundary.py:42-55; capture rejects wrong exact binding and tokens at :137-148.",
+    "_bind_n4a_handoff binds exact primitive/capability/source app and their registered common context at macos_stage_b_evidence_boundary.py:270-296.",
+    "measure_and_handoff_n4a uses one invocation application for capture, projection, handoff at macos_stage_b_evidence_boundary.py:575-607.",
+    "seal_n4b derives repository context from source application's _CAPTURE_BINDINGS and claims supplied handoff at macos_stage_b_evidence_seal.py:63-79."
+  ],
+  "open_questions": [
+    "Frozen Core references spec and plan by blob fingerprint, but their named docs paths are absent in this checkout. Git objects are available and were read directly; no filesystem successor copies were available.",
+    "No H3-A05 run directory exists in this worktree. Current code/tests show the accepted implementation surface but no A05 acceptance receipt was inspected here."
+  ],
+  "commands": [
+    "rg scoped searches over successor spec/plan sources, implementation, and three focused test files",
+    "git show d3d7a4611e375317e651049bceb345fe0d879744",
+    "git show 5770a349b2b052e201d9c49b78092cb41bb38d39"
+  ],
+  "tests_run": false,
+  "disposition": "Coverage gap is test-surface coverage, not a confirmed product defect. Preserve test-only scope; add named end-to-end context splice, distinct invocation splice, and actual seal/legacy ordering falsifiers if the other lane has not already added them."
+}
