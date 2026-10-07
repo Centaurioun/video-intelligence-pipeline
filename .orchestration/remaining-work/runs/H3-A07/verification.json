@@ -59,14 +59,13 @@
     "candidate_mutated": false
   },
   "latest_authority_reconciliation": {
-    "authority_sha": "36ef04f3c6c91b832b0e4330c57218a06852f936",
+    "authority_sha": "c96146b878693174ffdfa22dc95b006f53d43fc9",
     "portfolio_atlas_h3_a07_state": "VERIFIED",
     "portfolio_atlas_h3_a07_problem_ids": [],
-    "portfolio_controller_open_problem_refs": [
-      ".orchestration/remaining-work/runs/H3-A07/problems/H3-A07-PREDECESSOR-COMPAT-001.json"
-    ],
-    "referenced_problem_status": "AUTHORIZED_FRESH_REQUALIFICATION_READY",
-    "disposition": "AUTHORITY_CONTRADICTION_REQUIRES_PORTFOLIO_RECONCILIATION",
+    "portfolio_controller_open_problem_refs": [],
+    "referenced_problem_status": "RESOLVED_BY_AUTHORIZED_SUCCESSOR_REQUALIFICATION",
+    "problem_resolution_ref": ".orchestration/remaining-work/runs/H3-A07/problems/H3-A07-PREDECESSOR-COMPAT-001.json",
+    "disposition": "RESOLVED_BY_PORTFOLIO_CONTROLLER",
     "global_atlas_or_problem_mutation": false
   },
   "feature_review": {
