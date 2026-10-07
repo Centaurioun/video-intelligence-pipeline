@@ -1,0 +1,36 @@
+{
+  "task": "H3-D05 CLI implementation lane",
+  "status": "BUILD_GREEN_WITH_HARNESS_INTEGRATION_PENDING",
+  "lane": "lane/h3-d05-cli-impl-20261007",
+  "base_sha": "896149fe630de435b3e6b1a1c3b1a5cc53a0e603",
+  "head_sha": "596419aff1ab7d0d6f2818ed22690af4c96ff38a",
+  "changed_paths": [
+    "src/gate1/cli.py",
+    ".orchestration/remaining-work/runs/H3-D05/lanes/cli-implementation.json"
+  ],
+  "tdd": {
+    "preimplementation_red": {
+      "command": "PYTHONPATH=src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/gate1/integration/test_generated_cli.py",
+      "result": "6 failed",
+      "cause": "No module named gate1.cli",
+      "note": "The first collection attempt without PYTHONPATH failed to import gate1 and was an environment invocation issue, not counted as behavioral RED."
+    },
+    "postimplementation_focused": {
+      "command": "PYTHONPATH=src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/gate1/integration/test_generated_cli.py",
+      "result": "1 passed, 5 failed",
+      "cause": "REAL refusal case passes; remaining cases are blocked because the independently owned gate1.harness implementation is not present in this lane checkout."
+    }
+  },
+  "verified": [
+    "python -m gate1.cli --help includes all required readiness limitations",
+    "REAL mode refuses before case-id validation and does not create output path",
+    "python -m py_compile src/gate1/cli.py",
+    "git diff --check"
+  ],
+  "implementation": "Added explicit generate-fixtures, run-generated, and verify-generated commands. Harness imports are lazy and use the requested APIs. REAL execution is refused before case-id/output validation. Errors and help carry protocol readiness, no real benchmark, no winner, and no gate promotion claims.",
+  "contract_deltas": [],
+  "problems": [
+    "Focused end-to-end GREEN awaits merge of the separately owned harness lane; CLI delegates to its frozen write_generated_fixtures and run_generated_case APIs."
+  ],
+  "handoff": "Parent should integrate this CLI file after verifying lane commit/base, then run the CLI integration suite with the harness candidate merged."
+}
