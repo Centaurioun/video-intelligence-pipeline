@@ -11,11 +11,11 @@
   },
   "status": "WAITING_EXTERNAL_DEPENDENCY",
   "watch_ref": "refs/heads/controller/remaining-work/authoritative",
-  "watch_sha": "67c15a90a656c8b2470737c0096f248be82e2936",
+  "watch_sha": "2a8ad50e5f0f980eec9268d9137cfb1e17e8c77d",
   "watch_sha_remote_verified": true,
   "watch_automation_id": "area-g-dependency-watcher",
   "watch_interval": "every_5_minutes",
-  "last_observed_at_utc": "2026-10-07T03:45:36Z",
+  "last_observed_at_utc": "2026-10-07T03:51:14Z",
   "required_terminal_roots": [
     "H3-A07",
     "H3-B05",
@@ -30,12 +30,11 @@
       "candidate_sha": "92dc9ebb08c584a9e1c02b6a8185cc9f91b88204"
     },
     "H3-B05": {
-      "state": "DIRTY_BY_CONTRACT_DELTA",
-      "candidate_sha": null,
-      "problem_id": "H3-B04-CD-002"
+      "state": "VERIFIED",
+      "candidate_sha": "7daf80e7acac7ef33ff5958dde753415992e578f"
     },
     "H3-C05": {
-      "state": "PLANNED",
+      "state": "READY",
       "candidate_sha": null
     },
     "H3-D05": {
@@ -52,7 +51,7 @@
     }
   },
   "gate_result": "NOT_READY",
-  "gate_reason": "The current authoritative Atlas has H3-B05 DIRTY_BY_CONTRACT_DELTA (Problem H3-B04-CD-002), and H3-C05/H3-D05 remain PLANNED without immutable candidate identities. H3-F03 is now VERIFIED with candidate c9973e1e59217c0b51d52d58422d8908219e2a77. Historical branches and dirty working-tree evidence are excluded from readiness inference.",
+  "gate_reason": "The current authoritative Atlas has H3-C05 READY without an immutable candidate identity and H3-D05 PLANNED without one. H3-A07, H3-B05, H3-E05, and H3-F03 are VERIFIED with exact current candidate identities. Historical branches and dirty working-tree evidence are excluded from readiness inference.",
   "next_action": "Continue periodic fetches of the authoritative ref and re-read exact root receipts. Launch H3-G01 only after all six required roots satisfy current dependency semantics with immutable candidate identities.",
   "g01_frozen_core": ".orchestration/remaining-work/prompts/H3-G01/core.md",
   "g01_frozen_core_version": "h3-g01-core-v1.0.0",
@@ -64,5 +63,11 @@
     "production_render_export": "NOT_AUTHORIZED",
     "gate_promotion": "NOT_AUTHORIZED",
     "canonical_main_integration": "NOT_AUTHORIZED"
+  },
+  "canonical_main_observation": {
+    "local_sha": "3db8266985a900b0a8af562631b6c25f58ea8d0c",
+    "origin_sha": "1bdf57b423ae84034184b8c4d2c441616c78301f",
+    "local_sync_status": "UNSAFE_TO_ADVANCE",
+    "reason": "refs/heads/main is checked out in two worktrees with pre-existing staged deletion sets; preserved under the non-destructive sync protocol."
   }
 }
