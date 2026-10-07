@@ -2,7 +2,7 @@
   "schema_version": "area-a06-verification-receipt.v1",
   "task_id": "H3-A06",
   "status": "BUILD_GREEN_CURRENT_AUTHORITY_VERIFIED",
-  "authority_head": "8033e65d070e029df746408cf3740b1b0f87722c",
+  "authority_head": "45c4f21bd15404024158f123466d40bb336dbf90",
   "atlas_state": "READY",
   "candidate": {
     "sha": "e81afeff19362c2e39a6b39d991f5843988910bd",
@@ -49,19 +49,28 @@
     "finding": "No remaining material findings; S9 ordered key/filename pairs derive from pinned successor spec blob d3d7a4611e375317e651049bceb345fe0d879744."
   },
   "preflight": {
-    "command": "PYTHONPATH=src python3 scripts/preflight-remaining-work-launch.py packet --root . --task-id H3-A06 --overlay .orchestration/remaining-work/prompts/H3-A06/overlay-owner-authorized-a05-reconciliation-20261007.json --worktree /private/tmp/h3-a06-owner-refresh-20261007",
-    "result": "FAIL_BASE_NOT_ANCESTOR_OF_CURRENT_MAIN",
-    "checks": {
-      "contract_fingerprints": "MATCH",
-      "core_hash": "4d716726a0861332d0bc21b24b36692a0a48d8d1e8adf22df28abfb3ae9277e9",
-      "dependencies": "MATCH",
-      "implementation_authority": "MATCH",
-      "implementation_authorization_sha256": "ce17ee6c3bc4952c48c308fbf6789a0a20bb329674e120c3b4e84c4aadecb6f6",
-      "problems_and_deltas": "CLEAR_OR_LANE_APPROPRIATE",
-      "current_main_sha": "1bdf57b423ae84034184b8c4d2c441616c78301f"
+    "packet": {
+      "status": "PASS",
+      "result": {
+        "lane": "BUILD",
+        "base_sha": "bf7e68e856cc64ddc5ca86be8172331320f77e74",
+        "current_main_sha": "1bdf57b423ae84034184b8c4d2c441616c78301f",
+        "base_to_main_relevant_delta": "OWNER_AUTHORIZED_PREDECESSOR_LINEAGE_EXCEPTION",
+        "contract_fingerprints": "MATCH",
+        "core_hash": "4d716726a0861332d0bc21b24b36692a0a48d8d1e8adf22df28abfb3ae9277e9",
+        "dependencies": "MATCH",
+        "implementation_authority": "MATCH",
+        "problems_and_deltas": "CLEAR_OR_LANE_APPROPRIATE",
+        "resource_lease": 16
+      }
     },
-    "problem": "base_not_ancestor_of_current_main",
-    "authorized_disposition": "The owner authorization explicitly binds the exact accepted A05 lineage, identifies H3-A06-PREDECESSOR-COMPAT-001 as AUTHORIZED_FOR_CURRENT_SUCCESSOR_LAUNCH, and prohibits canonical-main integration. Continue on that exact isolated lineage; preserve preflight failure and do not alter global Atlas."
+    "workspace": {
+      "status": "PASS",
+      "head_sha": "888a57c206ced52962b046da073f3f222b3b5ad2",
+      "dependency_materialization": {
+        "H3-A05": "bf7e68e856cc64ddc5ca86be8172331320f77e74"
+      }
+    }
   },
   "workspace_verifier": {
     "result": "FAIL with 4 failure(s)",
@@ -76,13 +85,21 @@
   "contract_deltas": [],
   "global_atlas_mutation": false,
   "canonical_main_integration": false,
-  "open_problem": "H3-A06-PREDECESSOR-COMPAT-001 is authorized for this current successor launch; preserve its original record and seek Portfolio closure/disposition after candidate handoff.",
+  "open_problem": "H3-A06-PREDECESSOR-COMPAT-001 is listed as authorized for this successor launch and no longer blocks launch preflight; preserve the original compatibility record until Portfolio acceptance/disposition.",
   "authority_overlay": {
     "path": ".orchestration/remaining-work/prompts/H3-A06/overlay-owner-authorized-a05-reconciliation-20261007.json",
-    "sha256": "9ebae83f10edde97f06cd9e870fbe900c90d85cfd31acdef95cb1fd301522eef",
+    "sha256": "a6eea5e972dcc7f23cc1fd4ac15dd53957971ffe29fc51d7580c50037795b6a8",
     "base_sha": "bf7e68e856cc64ddc5ca86be8172331320f77e74",
     "base_tree": "5653314ba59daa818394f78cc17248478fdf9e5b",
     "requested_operation_class": "IMPLEMENTATION_AND_TEST_EXECUTION",
+    "owner_authorized_a06_lineage": {
+      "authorization_id": "AUTHORIZE_AREA_A_A06_A07_PREDECESSOR_RECONCILIATION",
+      "base_sha": "bf7e68e856cc64ddc5ca86be8172331320f77e74",
+      "predecessor_tree": "5653314ba59daa818394f78cc17248478fdf9e5b",
+      "owner_authorization_receipt_sha256": "091926f7539dad820f961efa0a1d25b1c0aaa14acfc1ec60bab00459d243458c",
+      "consumed_contract_fingerprints_unchanged": true,
+      "canonical_main_integration": false
+    },
     "authorized_problem_ids": [
       "H3-A06-PREDECESSOR-COMPAT-001"
     ],
@@ -95,5 +112,24 @@
     "checkout_head_matches_candidate": true,
     "focused_command": "PYTHONPATH=.:src /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/pytest -q -ra tests/gate0/unit/test_evidence_boundary.py tests/gate0/unit/test_evidence_projection.py tests/gate0/unit/test_evidence_seal.py",
     "result": "294 passed in 133.95s"
-  }
+  },
+  "preflight_history": [
+    {
+      "command": "PYTHONPATH=src python3 scripts/preflight-remaining-work-launch.py packet --root . --task-id H3-A06 --overlay .orchestration/remaining-work/prompts/H3-A06/overlay-owner-authorized-a05-reconciliation-20261007.json --worktree /private/tmp/h3-a06-owner-refresh-20261007",
+      "result": "FAIL_BASE_NOT_ANCESTOR_OF_CURRENT_MAIN",
+      "checks": {
+        "contract_fingerprints": "MATCH",
+        "core_hash": "4d716726a0861332d0bc21b24b36692a0a48d8d1e8adf22df28abfb3ae9277e9",
+        "dependencies": "MATCH",
+        "implementation_authority": "MATCH",
+        "implementation_authorization_sha256": "ce17ee6c3bc4952c48c308fbf6789a0a20bb329674e120c3b4e84c4aadecb6f6",
+        "problems_and_deltas": "CLEAR_OR_LANE_APPROPRIATE",
+        "current_main_sha": "1bdf57b423ae84034184b8c4d2c441616c78301f"
+      },
+      "problem": "base_not_ancestor_of_current_main",
+      "authorized_disposition": "The owner authorization explicitly binds the exact accepted A05 lineage, identifies H3-A06-PREDECESSOR-COMPAT-001 as AUTHORIZED_FOR_CURRENT_SUCCESSOR_LAUNCH, and prohibits canonical-main integration. Continue on that exact isolated lineage; preserve preflight failure and do not alter global Atlas."
+    }
+  ],
+  "portfolio_authority_action": "The predecessor compatibility record is preserved and marked AUTHORIZED_FOR_CURRENT_SUCCESSOR_LAUNCH; exact A06 launch-lineage exception is now present.",
+  "candidate_unchanged_since_current_bound_verification": true
 }
