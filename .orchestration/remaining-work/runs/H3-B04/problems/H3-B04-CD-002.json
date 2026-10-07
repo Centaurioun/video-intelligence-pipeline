@@ -2,7 +2,7 @@
   "schema_version": "remaining-work-problem.v1",
   "problem_id": "H3-B04-CD-002",
   "task_id": "H3-B04",
-  "status": "OPEN_PENDING_EXACT_REVERIFICATION",
+  "status": "RESOLVED",
   "severity": "CONTRACT_DELTA",
   "summary": "The accepted H3-B03 candidate changes persistent_index_search from f44443703acd5fa2be30b99460bd4dfaf8e2c9d2 to c6159ddd1ddecd79948c7a8d858b52bf2e505c87; H3-B04 must consume the accepted current output under a versioned core and be reverified.",
   "evidence": {
@@ -17,5 +17,12 @@
     "prior_fresh_verification_ref": ".orchestration/remaining-work/runs/H3-B04/fresh-verification-20261007/verification.json"
   },
   "bounded_resolution": "Version only the directly dependent H3-B04 consumed fingerprint, preserve core v1.0.0 and candidate SHA/tree, then rerun the frozen focused suite and Atlas verifier. No product code rebuild unless fresh verification finds a code defect.",
-  "owner_action_required": false
+  "owner_action_required": false,
+  "resolution": {
+    "verification_ref": ".orchestration/remaining-work/runs/H3-B04/fresh-verification-contract-delta-003/verification.json",
+    "candidate_sha": "73959e08ce962d9d21d294b29a703afc69e54009",
+    "core_version": "h3-b04-core-v1.0.1",
+    "overlay_version": "h3-b04-overlay-contract-delta-003-v1.0.0",
+    "resolved_without_product_rebuild": true
+  }
 }

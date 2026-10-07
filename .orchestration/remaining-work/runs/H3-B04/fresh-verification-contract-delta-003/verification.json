@@ -1,0 +1,69 @@
+{
+  "schema_version": "remaining-work-fresh-verification.v1",
+  "portfolio_id": "REMAINING_WORK_EXECUTION_ATLAS_V1",
+  "goal_id": "REMAINING_WORK_PORTFOLIO_CONTROLLER_CONTINUOUS_COMPLETION",
+  "lane_id": "H3-B04-FRESH-VERIFY-20261007",
+  "task_id": "H3-B04",
+  "status": "VERIFIED_PASS",
+  "verdict": "VERIFIED_PASS",
+  "candidate_generation": {
+    "sha": "73959e08ce962d9d21d294b29a703afc69e54009",
+    "tree": "aeed9823c3adc66f8ce6c5d2b2f4bfc0fe4b04df",
+    "candidate_content_unchanged": true
+  },
+  "base_sha": "73959e08ce962d9d21d294b29a703afc69e54009",
+  "prior_receipt_head": "ad3fada788f8ae54ad5a392543f059a46543c62d",
+  "verification_authority_commit": "af86ae01bcb5c1641e0d9baf7d931476966cc78f",
+  "frozen_core": {
+    "ref": ".orchestration/remaining-work/prompts/H3-B04/v1.0.1/core.md",
+    "version": "h3-b04-core-v1.0.1",
+    "sha256": "e30f84039cb96a98fccf0a56230ff5a38fdc40274fdedab76bcec6879e917901"
+  },
+  "launch_overlay_ref": ".orchestration/remaining-work/prompts/H3-B04/overlay-contract-delta-003.json",
+  "contract_reconciliation": {
+    "ref": ".orchestration/remaining-work/runs/H3-B04/contract-delta-reconciliation-20261007.json",
+    "problem_id": "H3-B04-CD-002",
+    "status": "RECONCILED",
+    "persistent_index_search": {
+      "previous_fingerprint": "f44443703acd5fa2be30b99460bd4dfaf8e2c9d2",
+      "current_fingerprint": "c6159ddd1ddecd79948c7a8d858b52bf2e505c87",
+      "producer_candidate_sha": "b73416b731b5332d780c56692ee5f42911d1fae8",
+      "producer_candidate_tree": "7ba284887657461793c249de16a263838d295d0c",
+      "candidate_blob_verified": true
+    }
+  },
+  "consumed_contracts": [
+    {"id": "vip_fvs_local_semantic", "fingerprint": "851b18616d0b2e338e8221728bcfa5b423462156", "status": "MATCH"},
+    {"id": "vip_fvs_retrieval_adapter", "fingerprint": "473948ce43ecc41f1b5e68a0208f58b217457fd0", "status": "MATCH"},
+    {"id": "persistent_index_attempt4", "fingerprint": "279c585d62becee5d369077c063d634fe54524a5", "status": "MATCH"},
+    {"id": "persistent_index_model_space", "fingerprint": "6d1ec3ff52076e4c3d85c18f1fa4cc81550d7384", "status": "MATCH"},
+    {"id": "persistent_index_search", "fingerprint": "c6159ddd1ddecd79948c7a8d858b52bf2e505c87", "status": "MATCH"}
+  ],
+  "produced_contracts": [
+    {"id": "vip_fvs_local_semantic", "fingerprint": "a00fd25861358a022f1fcfc97eae434f5bd62bc8", "candidate_blob_match": true},
+    {"id": "vip_fvs_retrieval_adapter", "fingerprint": "348bf9979e5c2e0a77e338e7cb5ff84910db2ad6", "candidate_blob_match": true},
+    {"id": "vip_fvs_semantic_index", "fingerprint": "e81fd15ee243b59b02bace14131c9d6b39b66701", "candidate_blob_match": true}
+  ],
+  "focused_tests": {
+    "command": "PYTHONPATH=experiments:src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/vip_fvs/unit/test_retrieval_adapter.py tests/vip_fvs/unit/test_local_semantic.py tests/vip_fvs/unit/test_semantic_index.py",
+    "result": "PASS: 13 passed in 0.09s",
+    "candidate_sha": "73959e08ce962d9d21d294b29a703afc69e54009"
+  },
+  "checks": [
+    {"command": "/Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m compileall -q src/vip_fvs experiments/persistent_local_index", "result": "PASS"},
+    {"command": "git diff --check 73959e08ce962d9d21d294b29a703afc69e54009^ 73959e08ce962d9d21d294b29a703afc69e54009", "result": "PASS"},
+    {"command": "targeted rg import assertion over semantic_index.py, local_semantic.py, retrieval_adapter.py", "result": "PASS: engine implementation imports occur only in semantic_index.py among the seam modules"},
+    {"command": "PYTHONPATH=<authority-worktree>/src:<authority-worktree> <python> <authority-worktree>/scripts/verify-remaining-work-atlas.py --root <authority-worktree> --require-prompt-metadata", "result": "PASS: ATLAS-VERIFY status=PASS at authority commit af86ae01bcb5c1641e0d9baf7d931476966cc78f"}
+  ],
+  "atlas_launch_pack_check": {
+    "command": "scripts/verify-remaining-work-atlas.py --launch-pack launch-packs/batch-003/manifest.json --require-prompt-metadata at authority commit af86ae01bcb5c1641e0d9baf7d931476966cc78f",
+    "result": "NOT_PASS: launch-pack validation reports H3-A02 is VERIFIED rather than READY, and H3-B04 is DIRTY_BY_CONTRACT_DELTA with stale core/overlay refs and no batch-003 overlay. Atlas-only verification passed; this batch launch manifest is not a valid current launch pack for the reconciled packet."
+  },
+  "candidate_product_paths_match_authorized_write_domain": true,
+  "contract_deltas": ["persistent_index_search old f44443703acd5fa2be30b99460bd4dfaf8e2c9d2 -> reconciled c6159ddd1ddecd79948c7a8d858b52bf2e505c87; core v1.0.1 binds new value"],
+  "problems": [],
+  "blockers": [],
+  "durable_handoff": ".orchestration/remaining-work/runs/H3-B04/fresh-verification-contract-delta-003/verification.json",
+  "unlocks": ["H3-B04 candidate is eligible to be recorded VERIFIED by the controller; downstream readiness changes require Atlas reconciliation"],
+  "push_status": "NOT_PUSHED"
+}

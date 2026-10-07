@@ -1232,7 +1232,7 @@
       "title": "Decouple FVS retrieval/local-semantic adapters from experiment-shaped coupling through a stable product seam",
       "parent_id": "H2-B2",
       "weight": 3,
-      "state": "DIRTY_BY_CONTRACT_DELTA",
+      "state": "VERIFIED",
       "candidate_generation": {
         "sha": "73959e08ce962d9d21d294b29a703afc69e54009",
         "tree": "aeed9823c3adc66f8ce6c5d2b2f4bfc0fe4b04df",
@@ -1306,10 +1306,8 @@
       "prompt_core_ref": ".orchestration/remaining-work/prompts/H3-B04/v1.0.1/core.md",
       "prompt_core_sha256": "e30f84039cb96a98fccf0a56230ff5a38fdc40274fdedab76bcec6879e917901",
       "overlay_ref": ".orchestration/remaining-work/prompts/H3-B04/overlay-contract-delta-003.json",
-      "verification_ref": null,
-      "problem_ids": [
-        "H3-B04-CD-002"
-      ],
+      "verification_ref": ".orchestration/remaining-work/runs/H3-B04/fresh-verification-contract-delta-003/verification.json",
+      "problem_ids": [],
       "unlocks": [
         "H3-B05",
         "H3-C02"
@@ -1321,7 +1319,7 @@
       "title": "Complete product-facing local index/query orchestration without assuming daemon or remote service infrastructure",
       "parent_id": "H2-B2",
       "weight": 3,
-      "state": "DIRTY_BY_CONTRACT_DELTA",
+      "state": "READY",
       "candidate_generation": null,
       "dependencies": [
         {
@@ -1364,9 +1362,7 @@
       "prompt_core_sha256": "2e7f7cd2562118169875aa11563b1026f96deee5e30f73d871de501f4a890a63",
       "overlay_ref": ".orchestration/remaining-work/prompts/H3-B05/overlay-current-handoff-20261007.json",
       "verification_ref": null,
-      "problem_ids": [
-        "H3-B04-CD-002"
-      ],
+      "problem_ids": [],
       "unlocks": [
         "H3-C05",
         "H3-G01",
