@@ -1,0 +1,30 @@
+{
+  "schema_version": "h3-g01-exact-verification.v1",
+  "run_id": "H3-G01-20261007-GEN-009",
+  "candidate_sha": "8aca634b7729c23de86471af4125e80e562ec2d4",
+  "candidate_tree": "205a6a2debcfb2242a63e28a8d7e6a736066ae48",
+  "authority_ref": "refs/heads/controller/remaining-work/authoritative",
+  "authority_sha": "e832704a445696cb5f4efd5f229633f22c43f419",
+  "status": "VERIFIED_PASS",
+  "checks": {
+    "all_Gen009_JSON_parse": "PASS",
+    "matrix_overlay_resolution_refresh_atlas_owner_receipt_digests": "PASS",
+    "six_root_commit_tree_parent_changed_paths": "PASS",
+    "pairwise_records": 15,
+    "computed_unique_changed_path_union": 19,
+    "shared_root_changed_paths": 0,
+    "A05_A06_A07_exact_path_closure": "PASS",
+    "F02_F03_exact_6_plus_8_closure": "PASS",
+    "E05_v1_0_1_candidate_review_verification": "PASS",
+    "C05_source_authority_exact_path_scope": "PASS",
+    "G02_parked_G03_locked": "PASS",
+    "G01_changed_product_paths": 0,
+    "git_diff_check": "PASS"
+  },
+  "matrix_sha256": "36c82f3b0dc86f052d11f9e294581016d5197655f733861f9d1b0b0a25b0dfe4",
+  "launch_overlay_sha256": "52d3ada325f096c409946adc680b8b07fcca2a19e08f390eb3b64ca868dd6edf",
+  "resolution_plan_sha256": "0b4467cc3b420431f2398ca1c2c72748e8b1e6fae5a79f706b6f30f9168e4db2",
+  "refresh_evidence_sha256": "fdb1ac67f1eda6c761a411403e4e02c12ff6940ac81e3a90cc89cf7eb59984e8",
+  "no_behavioral_tests_run": true,
+  "no_files_changed_by_verifier": true
+}

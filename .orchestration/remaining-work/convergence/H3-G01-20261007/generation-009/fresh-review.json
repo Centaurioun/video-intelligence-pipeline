@@ -1,0 +1,23 @@
+{
+  "schema_version": "h3-g01-independent-review.v1",
+  "run_id": "H3-G01-20261007-GEN-009",
+  "candidate_sha": "8aca634b7729c23de86471af4125e80e562ec2d4",
+  "candidate_tree": "205a6a2debcfb2242a63e28a8d7e6a736066ae48",
+  "authority_sha": "e832704a445696cb5f4efd5f229633f22c43f419",
+  "review_lane": "GPT-6 Luna Medium independent read-only feature review",
+  "disposition": "APPROVE_WITH_LIMITATIONS",
+  "blockers": [],
+  "summary": "Six current VERIFIED root identities, 15 pairwise path comparisons and 19 unique changed paths were checked. Exact predecessor closures, B05\u2192C05\u2192D02\u2192D05 order, E05 v1.0.1 same-candidate evidence, C05 one-path source authorization, F03 14-path proof limits, G02 Problems, G03 lock, and matrix/overlay/resolution digest bindings are consistent.",
+  "limitations": [
+    "G02 target parity remains pending.",
+    "Final G02 candidate source-authority rerun remains required.",
+    "The review approves only the Gen009 control-plane candidate and does not authorize canonical-main changes, Gate promotion, provider/cloud, or protected-media work."
+  ],
+  "verified_bindings": {
+    "matrix_sha256": "36c82f3b0dc86f052d11f9e294581016d5197655f733861f9d1b0b0a25b0dfe4",
+    "launch_overlay_sha256": "52d3ada325f096c409946adc680b8b07fcca2a19e08f390eb3b64ca868dd6edf",
+    "resolution_plan_sha256": "0b4467cc3b420431f2398ca1c2c72748e8b1e6fae5a79f706b6f30f9168e4db2"
+  },
+  "no_tests_run": true,
+  "files_changed_by_reviewer": false
+}

@@ -1,0 +1,37 @@
+{
+  "schema_version": "h3-g01-terminal-receipt.v1",
+  "task": "H3-G01",
+  "run_id": "H3-G01-20261007-GEN-009",
+  "status": "VERIFIED",
+  "base_sha": "03622473f4de0bc189405afe6008f3456ac82ffd",
+  "candidate_sha": "8aca634b7729c23de86471af4125e80e562ec2d4",
+  "candidate_tree": "205a6a2debcfb2242a63e28a8d7e6a736066ae48",
+  "authority_sha": "e832704a445696cb5f4efd5f229633f22c43f419",
+  "changed_paths": [
+    ".orchestration/remaining-work/areas/G/controller-state.json",
+    ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-009/"
+  ],
+  "focused_tests": "No behavioral tests run; all Gen009 JSON parsed; matrix/digest structural verification PASS; git diff --check PASS; workspace verifier failed only four documented pre-existing baseline categories; scoped Gitleaks PASS_NO_LEAKS.",
+  "candidate_generation": "H3-G01-20261007-GEN-009",
+  "matrix_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-009/convergence-matrix.json",
+  "matrix_sha256": "36c82f3b0dc86f052d11f9e294581016d5197655f733861f9d1b0b0a25b0dfe4",
+  "review_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-009/fresh-review.json",
+  "review": "APPROVE_WITH_LIMITATIONS",
+  "verification_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-009/exact-verification.json",
+  "verification": "VERIFIED_PASS",
+  "problems": [
+    "H3-G02-A07-BASE-001",
+    "H3-G02-A07-BASE-002",
+    "H3-G02-F03-BASE-001"
+  ],
+  "durable_handoff": ".orchestration/remaining-work/areas/G/controller-state.json",
+  "unlocks": "G02 may refresh its exact launch overlay and perform only current owner-authorized closure steps under frozen G02 core; G02 remains blocked on exact target parity, any still-missing unauthorized A07 imports, final source-authority rerun, full verification and same-candidate review/verification. G03 remains locked until Portfolio records G02 VERIFIED and G03 READY.",
+  "canonical_main_mutated": false,
+  "g02_product_integration_in_g01": false,
+  "gate_promotion": false,
+  "push_status": "PENDING_CONTROLLER_CHECKPOINT",
+  "HEAD_SHA": "8aca634b7729c23de86471af4125e80e562ec2d4",
+  "REVIEW": "APPROVE_WITH_LIMITATIONS",
+  "VERIFICATION": "VERIFIED_PASS",
+  "PUSH_STATUS": "GEN009_CANDIDATE_AND_TERMINAL_EVIDENCE_NON_FORCE_PUSHED_ON_CONTROLLER_AREA_G"
+}
