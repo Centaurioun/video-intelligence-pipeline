@@ -1,0 +1,26 @@
+{
+  "schema_version": "portfolio-area-handoff-consumption.v1",
+  "recorded_at": "2026-10-07",
+  "authority_base": "79965646fa3328a216f2290b26580372fe5e65be",
+  "area_d": {
+    "controller_head": "b931e56f3e196851d0cfcbb6732dfd2a06429dac",
+    "handoff": ".orchestration/remaining-work/runs/AREA-D-AUTONOMOUS-D02-D05-COMPLETION/area-d-to-portfolio-handoff.json",
+    "H3-D05": "VERIFIED",
+    "candidate_sha": "766a04213d95b1aba22dd09146471bbf30801635",
+    "candidate_tree": "1e46eb8996a8b38d1ee99e0137efe5bc2903bbab",
+    "receipt": ".orchestration/remaining-work/runs/portfolio-controller/area-d05-acceptance-20261007.json"
+  },
+  "area_a": {
+    "authorization_id": "AUTHORIZE_AREA_A_A06_A07_PREDECESSOR_RECONCILIATION",
+    "receipt": ".orchestration/remaining-work/runs/portfolio-controller/owner-authorization-a06-a07-predecessor-reconciliation-20261007.json",
+    "receipt_sha256": "091926f7539dad820f961efa0a1d25b1c0aaa14acfc1ec60bab00459d243458c",
+    "H3-A06": "READY",
+    "H3-A07": "PARKED_UNTIL_A06_ACCEPTED",
+    "implementation_owner": "Area-A Main Controller"
+  },
+  "G01_G03_dependency_derivation": {
+    "H3-G01": "PLANNED; BLOCKED by H3-A07; D05 satisfied",
+    "H3-G03": "PLANNED; HARD_VERIFY dependency H3-A07 unsatisfied; D05 satisfied",
+    "portfolio_does_not_execute_G01_G03": true
+  }
+}

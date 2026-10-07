@@ -937,20 +937,8 @@
       "title": "Complete Tasks 9\u201310 privacy/seal-consumption and adversarial closure",
       "parent_id": "H2-A3",
       "weight": 3,
-      "state": "PARKED",
-      "candidate_generation": {
-        "sha": "1d53b3ece46c93bb02dac64298087b55febd30cb",
-        "tree": "97bc06a01be08896499f748ff127d23e7c57e073",
-        "prompt_core_version": "h3-a06-core-v1.0.0",
-        "overlay_version": "h3-a06-overlay-after-a05-verified-v1.0.0-20261005",
-        "contract_fingerprints": {
-          "canonical_contracts": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b",
-          "gate0_rev18_plan_v7": "aad90adfedd616eee25b8302ce4f937130462bd6",
-          "gate0_projection_successor_spec": "d3d7a4611e375317e651049bceb345fe0d879744",
-          "gate0_projection_successor_plan": "5770a349b2b052e201d9c49b78092cb41bb38d39",
-          "gate0_task4_successor_amendment": "bb2a6ccb28ce6a09f3e6aa2481f20faa54d63d96"
-        }
-      },
+      "state": "READY",
+      "candidate_generation": null,
       "dependencies": [
         {
           "node_id": "H3-A05",
@@ -989,11 +977,9 @@
       "executor_mode": "PARALLEL_PORTFOLIO",
       "prompt_core_ref": ".orchestration/remaining-work/prompts/H3-A06/core.md",
       "prompt_core_sha256": "4d716726a0861332d0bc21b24b36692a0a48d8d1e8adf22df28abfb3ae9277e9",
-      "overlay_ref": null,
-      "verification_ref": "docs/agent-runs/run-20261007-p0a-current-main-successor/historical-evidence/a06-exact-verification.json",
-      "problem_ids": [
-        "H3-A06-PREDECESSOR-COMPAT-001"
-      ],
+      "overlay_ref": ".orchestration/remaining-work/prompts/H3-A06/overlay-owner-authorized-a05-successor-20261007.json",
+      "verification_ref": null,
+      "problem_ids": [],
       "unlocks": [
         "H3-A07"
       ],
@@ -1002,7 +988,11 @@
         "path": "docs/agent-runs/run-20261003-gate0-successor-authority-v1/owner-implementation-authorization.json",
         "sha256": "ce17ee6c3bc4952c48c308fbf6789a0a20bb329674e120c3b4e84c4aadecb6f6"
       },
-      "compatibility_requalification_ref": ".orchestration/remaining-work/runs/H3-A06/compatibility-requalification-20261007.json"
+      "compatibility_requalification_ref": ".orchestration/remaining-work/runs/H3-A06/compatibility-requalification-20261007.json",
+      "owner_authorization_ref": {
+        "path": ".orchestration/remaining-work/runs/portfolio-controller/owner-authorization-a06-a07-predecessor-reconciliation-20261007.json",
+        "sha256": "091926f7539dad820f961efa0a1d25b1c0aaa14acfc1ec60bab00459d243458c"
+      }
     },
     {
       "id": "H3-A07",
@@ -1078,7 +1068,11 @@
         "path": "docs/agent-runs/run-20261003-gate0-successor-authority-v1/owner-implementation-authorization.json",
         "sha256": "ce17ee6c3bc4952c48c308fbf6789a0a20bb329674e120c3b4e84c4aadecb6f6"
       },
-      "compatibility_requalification_ref": ".orchestration/remaining-work/runs/H3-A07/compatibility-requalification-20261007.json"
+      "compatibility_requalification_ref": ".orchestration/remaining-work/runs/H3-A07/compatibility-requalification-20261007.json",
+      "owner_authorization_ref": {
+        "path": ".orchestration/remaining-work/runs/portfolio-controller/owner-authorization-a06-a07-predecessor-reconciliation-20261007.json",
+        "sha256": "091926f7539dad820f961efa0a1d25b1c0aaa14acfc1ec60bab00459d243458c"
+      }
     },
     {
       "id": "H3-B01",

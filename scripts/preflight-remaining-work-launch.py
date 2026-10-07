@@ -4,6 +4,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import re
 import subprocess
 from pathlib import Path
 
@@ -147,6 +148,68 @@ def _authorized_area_a_predecessor_lineage_exception(
         and ancestry.returncode == 0
         and present
     )
+
+
+def _authorized_area_a_a06_lineage_exception(
+    root: Path, task_id: str, base_sha: str, dependency_heads: dict,
+    overlay: dict, expected_tree: str, consumed_contract_fingerprints: dict,
+) -> bool:
+    """Honor the owner's exact A06 successor launch on accepted A05 lineage."""
+    exception = overlay.get("owner_authorized_a06_lineage")
+    expected_contracts = {
+        "canonical_contracts": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b",
+        "gate0_rev18_plan_v7": "aad90adfedd616eee25b8302ce4f937130462bd6",
+        "gate0_projection_successor_spec": "d3d7a4611e375317e651049bceb345fe0d879744",
+        "gate0_projection_successor_plan": "5770a349b2b052e201d9c49b78092cb41bb38d39",
+        "gate0_task4_successor_amendment": "bb2a6ccb28ce6a09f3e6aa2481f20faa54d63d96",
+    }
+    a05 = "bf7e68e856cc64ddc5ca86be8172331320f77e74"
+    a05_tree = "5653314ba59daa818394f78cc17248478fdf9e5b"
+    if not isinstance(exception, dict) or task_id != "H3-A06":
+        return False
+    if (
+        exception.get("authorization_id") != "AUTHORIZE_AREA_A_A06_A07_PREDECESSOR_RECONCILIATION"
+        or exception.get("task_scope") != ["H3-A06", "H3-A07_CONDITIONAL"]
+        or exception.get("base_sha") != a05
+        or exception.get("predecessor_sha") != a05
+        or exception.get("predecessor_tree") != a05_tree
+        or exception.get("canonical_main_integration") is not False
+        or exception.get("gate_promotion") is not False
+        or exception.get("consumed_contract_fingerprints") != expected_contracts
+        or consumed_contract_fingerprints != expected_contracts
+        or base_sha != a05
+        or dependency_heads != {"H3-A05": a05}
+        or expected_tree != a05_tree
+    ):
+        return False
+    authorization_ref = exception.get("owner_authorization_receipt")
+    if not isinstance(authorization_ref, dict):
+        return False
+    rel = authorization_ref.get("path")
+    digest = authorization_ref.get("sha256")
+    if (
+        not isinstance(rel, str) or not rel or Path(rel).is_absolute()
+        or ".." in Path(rel).parts or Path(rel).as_posix() != rel
+        or not isinstance(digest, str) or re.fullmatch(r"[0-9a-f]{64}", digest) is None
+    ):
+        return False
+    receipt_path = root / rel
+    try:
+        receipt_raw = receipt_path.read_bytes()
+        receipt = json.loads(receipt_raw)
+    except (OSError, json.JSONDecodeError):
+        return False
+    if (
+        hashlib.sha256(receipt_raw).hexdigest() != digest
+        or receipt.get("authorization_id") != "AUTHORIZE_AREA_A_A06_A07_PREDECESSOR_RECONCILIATION"
+        or receipt.get("owner_authorized") is not True
+        or (receipt.get("accepted_h3_a05") or {}).get("sha") != a05
+        or (receipt.get("accepted_h3_a05") or {}).get("tree") != a05_tree
+    ):
+        return False
+    tree = _git(root, "show", "-s", "--format=%T", a05, check=False)
+    ancestry = _git(root, "merge-base", "--is-ancestor", a05, base_sha, check=False)
+    return tree.returncode == 0 and tree.stdout.strip() == a05_tree and ancestry.returncode == 0
 
 
 def _resolve_current_main(root: Path) -> tuple[str, str]:
@@ -501,6 +564,17 @@ def packet_preflight(
         predecessor_lineage_exception = _authorized_area_a_predecessor_lineage_exception(
             root, task_id, base_sha, dependency_heads, overlay,
         )
+        if not predecessor_lineage_exception:
+            consumed = {
+                item.get("id"): item.get("fingerprint")
+                for item in node.get("consumed_contracts") or []
+                if isinstance(item, dict)
+            }
+            predecessor_lineage_exception = _authorized_area_a_a06_lineage_exception(
+                root, task_id, base_sha, dependency_heads, overlay,
+                (overlay.get("owner_authorized_a06_lineage") or {}).get("predecessor_tree"),
+                consumed,
+            )
     if has_materialized_metadata:
         materialized_error = validate_materialized_base(
             root, task_id, node, overlay,

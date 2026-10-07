@@ -50,5 +50,26 @@
     "area_d_candidate_disposition": ".orchestration/remaining-work/runs/portfolio-controller/area-d-candidate-disposition-20261007.json",
     "execution_launch_reconciliation": ".orchestration/remaining-work/runs/H3-D05/launch-reconciliation-20261007.json on origin/execution/h3-d05-d04-successor-20261007",
     "oracle_problem": ".orchestration/remaining-work/runs/H3-D05/problems/H3-D05-ORACLE-001.json"
+  },
+  "fresh_reconciliation": {
+    "validated_area_d_controller_head": "b931e56f3e196851d0cfcbb6732dfd2a06429dac",
+    "validated_handoff_ref": ".orchestration/remaining-work/runs/AREA-D-AUTONOMOUS-D02-D05-COMPLETION/area-d-to-portfolio-handoff.json",
+    "validated_candidate_sha": "766a04213d95b1aba22dd09146471bbf30801635",
+    "validated_candidate_tree": "1e46eb8996a8b38d1ee99e0137efe5bc2903bbab",
+    "execution_ref_fetch_back_sha": "766a04213d95b1aba22dd09146471bbf30801635",
+    "predecessor_vector": {
+      "H3-D02": "05283ba6aee71834c2fdcadfa677549ccbdf8f8c",
+      "H3-D03": "40f468214d2c939ab11ead5d9c9d142bd63b2cca",
+      "H3-D04": "af893c9d6c076e6d16ec7bf844ec415d55a04e4e"
+    },
+    "review_and_verification": {
+      "independent_reviews": "two; no blocking findings",
+      "gate1_unit_and_integration": "120 passed",
+      "retrieval_query_modality": "11 passed",
+      "compileall": "PASS",
+      "git_diff_check": "PASS",
+      "high_confidence_secret_scan": "PASS"
+    },
+    "validation_authority_base": "79965646fa3328a216f2290b26580372fe5e65be"
   }
 }

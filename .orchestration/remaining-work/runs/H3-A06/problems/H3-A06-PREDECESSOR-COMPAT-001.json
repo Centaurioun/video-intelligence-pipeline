@@ -2,7 +2,7 @@
   "schema_version": "remaining-work-problem.v1",
   "problem_id": "H3-A06-PREDECESSOR-COMPAT-001",
   "task_id": "H3-A06",
-  "status": "OPEN_OWNER_AUTHORITY_REQUIRED",
+  "status": "AUTHORIZED_REMEDIATION_READY",
   "severity": "PREDECESSOR_INCOMPATIBILITY",
   "classification": "A05_A06_API_AND_BLOB_DIVERGENCE",
   "summary": "The previously verified H3-A06 candidate is incompatible with accepted H3-A05 candidate bf7e68e856cc64ddc5ca86be8172331320f77e74. The exact A06 seal/adversarial tests run against A05 produced 23 failures and 11 passes; the candidate has a materially different seal API and missing Task-10 manifest surface.",
@@ -19,6 +19,10 @@
     "H3-A06",
     "H3-A07"
   ],
-  "bounded_next_action": "Owner authorization is required to create a reconciled H3-A06 candidate on the accepted A05 lineage, with exact write scope and unchanged contract boundary, followed by fresh A06/A07 verification. Existing authority permits compatibility requalification only.",
-  "owner_action_required": true
+  "bounded_next_action": "Area-A launches a new H3-A06 successor from exact accepted A05 under unchanged Frozen Core/fingerprints; then freshly requalifies A07.",
+  "owner_action_required": false,
+  "authorization_ref": {
+    "path": ".orchestration/remaining-work/runs/portfolio-controller/owner-authorization-a06-a07-predecessor-reconciliation-20261007.json",
+    "sha256": "091926f7539dad820f961efa0a1d25b1c0aaa14acfc1ec60bab00459d243458c"
+  }
 }

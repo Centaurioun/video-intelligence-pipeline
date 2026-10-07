@@ -602,6 +602,66 @@ def test_area_a_lineage_exception_requires_exact_authorized_a04_binding(tmp_path
     )
 
 
+def test_area_a_a06_owner_authorized_lineage_is_exact_and_scoped(tmp_path, monkeypatch):
+    import hashlib
+
+    m = load_mod()
+    a05 = "bf7e68e856cc64ddc5ca86be8172331320f77e74"
+    tree = "5653314ba59daa818394f78cc17248478fdf9e5b"
+    contracts = {
+        "canonical_contracts": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b",
+        "gate0_rev18_plan_v7": "aad90adfedd616eee25b8302ce4f937130462bd6",
+        "gate0_projection_successor_spec": "d3d7a4611e375317e651049bceb345fe0d879744",
+        "gate0_projection_successor_plan": "5770a349b2b052e201d9c49b78092cb41bb38d39",
+        "gate0_task4_successor_amendment": "bb2a6ccb28ce6a09f3e6aa2481f20faa54d63d96",
+    }
+
+    def fake_git(root, *args, check=True):
+        if args[:3] == ("show", "-s", "--format=%T"):
+            return subprocess.CompletedProcess(args, 0, tree + "\n", "")
+        if args[:2] == ("merge-base", "--is-ancestor"):
+            return subprocess.CompletedProcess(args, 0, "", "")
+        raise AssertionError(args)
+
+    monkeypatch.setattr(m, "_git", fake_git)
+    receipt_path = tmp_path / "owner-auth.json"
+    receipt = {"authorization_id": "AUTHORIZE_AREA_A_A06_A07_PREDECESSOR_RECONCILIATION",
+               "owner_authorized": True,
+               "accepted_h3_a05": {"sha": a05, "tree": tree}}
+    raw_receipt = json.dumps(receipt).encode()
+    receipt_path.write_bytes(raw_receipt)
+    overlay = {"owner_authorized_a06_lineage": {
+        "authorization_id": "AUTHORIZE_AREA_A_A06_A07_PREDECESSOR_RECONCILIATION",
+        "task_scope": ["H3-A06", "H3-A07_CONDITIONAL"],
+        "base_sha": a05,
+        "predecessor_sha": a05,
+        "predecessor_tree": tree,
+        "consumed_contract_fingerprints": contracts,
+        "owner_authorization_receipt": {"path": "owner-auth.json", "sha256": hashlib.sha256(raw_receipt).hexdigest()},
+        "canonical_main_integration": False,
+        "gate_promotion": False,
+    }}
+    assert m._authorized_area_a_a06_lineage_exception(
+        tmp_path, "H3-A06", a05, {"H3-A05": a05}, overlay, tree, contracts,
+    )
+    assert not m._authorized_area_a_a06_lineage_exception(
+        tmp_path, "H3-A07", a05, {"H3-A05": a05}, overlay, tree, contracts,
+    )
+    assert not m._authorized_area_a_a06_lineage_exception(
+        tmp_path, "H3-A06", "f" * 40, {"H3-A05": a05}, overlay, tree, contracts,
+    )
+    assert not m._authorized_area_a_a06_lineage_exception(
+        tmp_path, "H3-A06", a05, {"H3-A05": "e" * 40}, overlay, tree, contracts,
+    )
+    assert not m._authorized_area_a_a06_lineage_exception(
+        tmp_path, "H3-A06", a05, {"H3-A05": a05}, overlay, tree, {**contracts, "canonical_contracts": "f" * 40},
+    )
+    receipt_path.write_text("{}")
+    assert not m._authorized_area_a_a06_lineage_exception(
+        tmp_path, "H3-A06", a05, {"H3-A05": a05}, overlay, tree, contracts,
+    )
+
+
 def test_packet_preflight_rejects_dependency_head_mismatch_as_stale(tmp_path):
     m = load_mod()
     repo, overlay, base = make_packet_repo(tmp_path)

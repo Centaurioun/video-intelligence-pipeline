@@ -1,0 +1,57 @@
+{
+  "schema_version": "portfolio-owner-authorization-receipt.v1",
+  "authorization_id": "AUTHORIZE_AREA_A_A06_A07_PREDECESSOR_RECONCILIATION",
+  "owner_authorized": true,
+  "authorized_scope": {
+    "H3-A06": {
+      "operation": "NEW_RECONCILED_SUCCESSOR",
+      "base_sha": "bf7e68e856cc64ddc5ca86be8172331320f77e74",
+      "base_tree": "5653314ba59daa818394f78cc17248478fdf9e5b",
+      "frozen_core_ref": ".orchestration/remaining-work/prompts/H3-A06/core.md",
+      "frozen_core_sha256": "4d716726a0861332d0bc21b24b36692a0a48d8d1e8adf22df28abfb3ae9277e9",
+      "consumed_contract_fingerprints_unchanged": true,
+      "write_domain": [
+        "src/gate0/feasibility/",
+        "tests/gate0/unit/",
+        ".orchestration/remaining-work/runs/H3-A06/"
+      ],
+      "test_support_first": true,
+      "product_edits_only_for_genuine_defect_and_minimal_tdd_correction": true
+    },
+    "H3-A07": {
+      "operation": "FRESH_REQUALIFICATION_AFTER_A06",
+      "conditional_successor_authorized_within_existing_frozen_core_and_write_domain": true,
+      "canonical_main_integration": false,
+      "gate_promotion": false
+    }
+  },
+  "accepted_h3_a05": {
+    "sha": "bf7e68e856cc64ddc5ca86be8172331320f77e74",
+    "tree": "5653314ba59daa818394f78cc17248478fdf9e5b"
+  },
+  "historical_candidates_not_accepted_by_this_authorization": {
+    "H3-A06": "1d53b3ece46c93bb02dac64298087b55febd30cb",
+    "H3-A07": "92dc9ebb08c584a9e1c02b6a8185cc9f91b88204"
+  },
+  "a06_compatibility_evidence": {
+    "result": "23 failed, 11 passed",
+    "meaning": "historical A06 candidate incompatible with accepted A05; do not reuse as current"
+  },
+  "consumed_contract_fingerprints": {
+    "canonical_contracts": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b",
+    "gate0_rev18_plan_v7": "aad90adfedd616eee25b8302ce4f937130462bd6",
+    "gate0_projection_successor_spec": "d3d7a4611e375317e651049bceb345fe0d879744",
+    "gate0_projection_successor_plan": "5770a349b2b052e201d9c49b78092cb41bb38d39",
+    "gate0_task4_successor_amendment": "bb2a6ccb28ce6a09f3e6aa2481f20faa54d63d96"
+  },
+  "prohibited": [
+    "new architecture",
+    "contract fingerprint changes",
+    "provider/cloud/model work",
+    "live Stage-B",
+    "canonical-main integration",
+    "Gate promotion"
+  ],
+  "portfolio_authority_head_at_recording": "79965646fa3328a216f2290b26580372fe5e65be",
+  "recorded_on": "2026-10-07"
+}

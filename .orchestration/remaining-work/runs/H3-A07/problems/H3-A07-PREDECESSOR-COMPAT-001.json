@@ -18,6 +18,10 @@
     "H3-G01",
     "H3-G03"
   ],
-  "bounded_next_action": "Wait for owner-authorized H3-A06 reconciliation, then requalify H3-A07 against that exact candidate; no A07 code mutation is authorized in this disposition.",
-  "owner_action_required": true
+  "bounded_next_action": "Wait for the authorized A06 successor; fresh exact A07 compatibility check follows before any A07 launch.",
+  "owner_action_required": false,
+  "authorization_ref": {
+    "path": ".orchestration/remaining-work/runs/portfolio-controller/owner-authorization-a06-a07-predecessor-reconciliation-20261007.json",
+    "sha256": "091926f7539dad820f961efa0a1d25b1c0aaa14acfc1ec60bab00459d243458c"
+  }
 }

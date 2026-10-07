@@ -4,10 +4,12 @@
   "baseline_total_weight": 100,
   "build_green_weight": 89,
   "verified_weight": 89,
-  "ready_weight": 0,
-  "planned_or_blocked_weight": 11,
-  "ready_h3_ids": [],
+  "ready_weight": 3,
+  "planned_or_blocked_weight": 8,
+  "ready_h3_ids": [
+    "H3-A06"
+  ],
   "build_progress_percent": 89,
   "verification_progress_percent": 89,
-  "note": "As of 2026-10-07: H3-A03 VERIFIED at db7b5c66 and H3-A05 VERIFIED at bf7e68e8 on authorized isolated predecessor lineage; H3-B04 verification debt closed (fresh 13-test rerun), H3-B05 exact selective adoption verified at origin/main 1bdf57b4, and H3-F03 authority reconciliation VERIFIED. Owner selected scoped D04 correction preserving OMITTED; successor af893c9 VERIFIED_PASS with exact review and verification, schema unchanged, D05 core v1.0.1 unchanged. H3-D05 is READY on overlay-after-d04-omission-successor-20261007 with a fresh execution branch; prior exploratory D05 work remains diagnostic only. H3-A06/A07 remain parked pending A06 implementation authority. Canonical main remains 1bdf57b4; no new canonical-main integration or Gate promotion. H3-D05 is now VERIFIED at 766a0421 (tree 1e46eb89) after the final reviewed oracle repair; D02/D03/D04 exact dependencies and the explicit OMITTED case were requalified. Area-A A04 launch-base reconciliation and A06/A07 owner authorization remain open; canonical main unchanged."
+  "note": "H3-D05 freshly reconciled VERIFIED from Area-D handoff at exact remotely durable candidate/tree 766a0421/1e46eb89; exact D02/D03/corrected D04 vector and review/test evidence retained. Owner authorized new H3-A06 successor from accepted A05 bf7e68e8/5653314b under unchanged Frozen Core/fingerprints and existing write domain; A06 is the sole READY node for Area-A to launch. A07 remains parked pending accepted A06 and fresh exact compatibility. G01 remains PLANNED until A07 and other hard build dependencies are VERIFIED; G03 remains PLANNED pending A07 verification and G02. No canonical-main integration, Gate promotion, provider/model work, live Stage-B or protected media."
 }
