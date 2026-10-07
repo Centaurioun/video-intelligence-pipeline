@@ -2,8 +2,8 @@
   "schema_version": "remaining-work-launch-overlay.v1",
   "task_id": "H3-A04",
   "version": "h3-a04-overlay-post-a03-build-green-v1.0.0",
-  "base_sha": "db7b5c665e985727913f991621b105f5ac5a615e",
-  "branch": "execution/h3-a04-current-a03-20261007",
+  "base_sha": "e665f4534df4602c8d7218bfd15b6cdfd6f26212",
+  "branch": "execution/h3-a04-from-ready-frontier-20261007",
   "worktree": null,
   "candidate_sha": null,
   "candidate_tree": null,
@@ -11,11 +11,7 @@
   "prompt_core_version": "h3-a04-core-v1.0.0",
   "prompt_core_sha256": "39c408208c547b03c2b997310c573e748a2bf285b3fc24aa473d99b5eadf5eca",
   "dependency_heads": {
-    "H3-A03": {
-      "candidate_sha": "db7b5c665e985727913f991621b105f5ac5a615e",
-      "tree": "6cc7e58511fd1b05c2f46c8cdf6cb9eb7c2deede",
-      "disposition": "BUILD_GREEN_ACCEPTED_AS_HARD_BUILD_DEPENDENCY"
-    }
+    "H3-A03": "db7b5c665e985727913f991621b105f5ac5a615e"
   },
   "contract_fingerprints": {
     "canonical_contracts": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b",
@@ -24,7 +20,7 @@
     "gate0_projection_successor_plan": "5770a349b2b052e201d9c49b78092cb41bb38d39"
   },
   "open_problem_ids": [],
-  "reconciled_at_head": "67c15a90a656c8b2470737c0096f248be82e2936",
+  "reconciled_at_head": "d60f9f54f0eb60f6078a85d98bb3cf9f0b937db2",
   "resolved_model_identity": "gpt-6-luna | reasoning=medium | family=LUNA",
   "resource_class": "LIGHTWEIGHT_CPU_TEST",
   "executor_mode": "PARALLEL_PORTFOLIO",
@@ -35,5 +31,22 @@
     "MIXED_HEAVY": 1,
     "MODEL_MPS": 2,
     "ENV_ADMIN": 1
-  }
+  },
+  "materialized_dependencies": {
+    "H3-A03": {
+      "accepted_candidate_sha": "db7b5c665e985727913f991621b105f5ac5a615e",
+      "materialization_commit": "6dfa83d2",
+      "paths": {
+        "src/gate0/feasibility/macos_stage_b_evidence_projection.py": "a4c00ba984d0950a0686a6fbcc0bd8ef28598ce2",
+        "tests/gate0/unit/evidence_dag_fixtures.py": "dd5666c369acafdef9ffd18280e80be0bd88b4b5",
+        "tests/gate0/unit/test_evidence_projection.py": "6a10f80b23b8d5db6df50b541d982a1f29d3bcef"
+      },
+      "all_candidate_blobs_equal_execution_base": true
+    }
+  },
+  "implementation_authorization_ref": {
+    "path": "docs/agent-runs/run-20261003-gate0-successor-authority-v1/owner-implementation-authorization.json",
+    "sha256": "ce17ee6c3bc4952c48c308fbf6789a0a20bb329674e120c3b4e84c4aadecb6f6"
+  },
+  "requested_operation_class": "IMPLEMENTATION_AND_TEST_EXECUTION"
 }

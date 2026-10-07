@@ -1,0 +1,36 @@
+{
+  "schema_version": "remaining-work-frontier-materialization.v1",
+  "goal_id": "REMAINING_WORK_PORTFOLIO_CONTROLLER_CONTINUOUS_COMPLETION",
+  "execution_branch": "execution/remaining-work-ready-frontier-20261007",
+  "execution_base_sha": "e665f4534df4602c8d7218bfd15b6cdfd6f26212",
+  "tree": "1487c12dbd3d8decf8777124535d5fc1c360a220",
+  "parents": [
+    "6dfa83d2a5e132bad321c65c4ea07866bb26fe3e"
+  ],
+  "materials": {
+    "H3-A03": {
+      "candidate_sha": "db7b5c665e985727913f991621b105f5ac5a615e",
+      "materialization_commit": "6dfa83d2",
+      "exact_product_paths_present": true
+    },
+    "H3-B05": {
+      "candidate_sha": "7daf80e7acac7ef33ff5958dde753415992e578f",
+      "pr_merge_commit": "1bdf57b423ae84034184b8c4d2c441616c78301f",
+      "exact_product_paths_present": true
+    },
+    "H3-C04": {
+      "candidate_sha": "5d482a1016b97d663c57ad31d8bac21c19c8c799",
+      "exact_product_paths_present": true
+    }
+  },
+  "purpose": "Attempted common dependency snapshot for concurrent A04/C05 launch. Not used as C05 base because packet requires base to be an ancestor of current main; A04 remains parked by its authority problem.",
+  "preflight": {
+    "H3-C05": "PASS at canonical main 1bdf57b",
+    "H3-A04": "FAIL base_not_ancestor_of_current_main when run against the current main rule"
+  },
+  "push_status": "EXECUTION_BRANCH_PUSHED_NOT_CANONICAL_MAIN",
+  "materialization_commits": {
+    "H3-A03": "6dfa83d2a5e132bad321c65c4ea07866bb26fe3e",
+    "H3-B05": "e665f4534df4602c8d7218bfd15b6cdfd6f26212"
+  }
+}

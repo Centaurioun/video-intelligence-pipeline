@@ -791,7 +791,7 @@
       "title": "Implement Task-6 verifier-controlled same-flow association and N4A handoff wiring",
       "parent_id": "H2-A2",
       "weight": 4,
-      "state": "READY",
+      "state": "PARKED",
       "candidate_generation": null,
       "dependencies": [
         {
@@ -831,7 +831,9 @@
       "prompt_core_sha256": "39c408208c547b03c2b997310c573e748a2bf285b3fc24aa473d99b5eadf5eca",
       "overlay_ref": ".orchestration/remaining-work/prompts/H3-A04/overlay-post-a03-build-green-20261007.json",
       "verification_ref": null,
-      "problem_ids": [],
+      "problem_ids": [
+        "H3-A04-AUTH-001"
+      ],
       "unlocks": [
         "H3-A05"
       ],

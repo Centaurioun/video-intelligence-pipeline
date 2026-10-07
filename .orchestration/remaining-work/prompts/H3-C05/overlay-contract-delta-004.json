@@ -11,42 +11,9 @@
   "prompt_core_version": "h3-c05-core-v1.0.4",
   "prompt_core_sha256": "a701040d734435478e72cd1ca14092b3cec1d98cc914805ecc3b5a4a51ce67c3",
   "dependency_heads": {
-    "H3-B05": {
-      "candidate_sha": "7daf80e7acac7ef33ff5958dde753415992e578f",
-      "tree": "bbd4bd4373c1d0ed72da39f8a9cc0c4cf986c941",
-      "main_merge_commit": "1bdf57b423ae84034184b8c4d2c441616c78301f"
-    },
-    "H3-C04": {
-      "candidate_sha": "5d482a1016b97d663c57ad31d8bac21c19c8c799",
-      "tree": "07d6fbb8480240147b4a71a894d2f28d83ab5399",
-      "main_materialization": {
-        "main_commit": "1bdf57b423ae84034184b8c4d2c441616c78301f",
-        "changed_paths": {
-          "src/vip_fvs/multi_source_recovery.py": "355c3c6386484bcc74de0ccfaae9f8c4fa132fc8",
-          "src/vip_fvs/real_source_service.py": "bfacd059456145b33a93825b724a877dda853ff1",
-          "tests/vip_fvs/integration/test_multi_source_recovery.py": "68c57302f5a53ecde92374a557201d72b14f6ebb"
-        },
-        "all_candidate_blobs_equal_main_blobs": true
-      }
-    }
+    "H3-B05": "7daf80e7acac7ef33ff5958dde753415992e578f",
+    "H3-C04": "5d482a1016b97d663c57ad31d8bac21c19c8c799"
   },
-  "contract_deltas": [
-    {
-      "contract_id": "vip_fvs_coordinator",
-      "previous_fingerprint": "7af1f96758ea11b9ec358c2e5b1ef4d431c3ef8c",
-      "current_fingerprint": "18ce7f476a6d3e2ce8565645f57724b291a19ac5",
-      "producer_task_id": "H3-B05",
-      "producer_candidate_sha": "7daf80e7acac7ef33ff5958dde753415992e578f"
-    },
-    {
-      "contract_id": "vip_fvs_cli",
-      "previous_fingerprint": "835d9c9bd8569d7efe9fc0943f5bfc6cf6d986cc",
-      "current_fingerprint": "6e5bcb6295416c1e8975a7f275807e16480f39d8",
-      "producer_task_id": "H3-B05",
-      "producer_candidate_sha": "7daf80e7acac7ef33ff5958dde753415992e578f",
-      "prior_c05_consumption": "NOT_LISTED_IN_H3-C05-CORE-v1.0.3"
-    }
-  ],
   "consumed_contract_fingerprints": {
     "vip_fvs_retrieval_adapter": "348bf9979e5c2e0a77e338e7cb5ff84910db2ad6",
     "vip_fvs_coordinator": "18ce7f476a6d3e2ce8565645f57724b291a19ac5",
@@ -56,7 +23,7 @@
     "vip_fvs_cli": "6e5bcb6295416c1e8975a7f275807e16480f39d8"
   },
   "open_problem_ids": [],
-  "reconciled_at_head": "1bdf57b423ae84034184b8c4d2c441616c78301f",
+  "reconciled_at_head": "d60f9f54f0eb60f6078a85d98bb3cf9f0b937db2",
   "resolved_model_identity": "gpt-6-luna | reasoning=medium | family=LUNA",
   "resource_class": "LIGHTWEIGHT_CPU_TEST",
   "executor_mode": "PARALLEL_PORTFOLIO",
@@ -75,5 +42,44 @@
     "tests/vip_fvs/integration/test_multi_source_retrieval.py": "H3-C05",
     "src/vip_fvs/real_source_service.py": "H3-C05 only if the frozen task proves a thin service hook necessary"
   },
-  "shared_coordinator": "READ_ONLY_AFTER_H3-B05_MERGE"
+  "shared_coordinator": "READ_ONLY_AFTER_H3-B05_MERGE",
+  "materialized_dependency_commits": {
+    "H3-A03": "6dfa83d2",
+    "H3-B05": "e665f4534df4602c8d7218bfd15b6cdfd6f26212",
+    "H3-C04": "d60f9f54f0eb60f6078a85d98bb3cf9f0b937db2"
+  },
+  "materialized_dependencies": {
+    "H3-B05": {
+      "candidate_sha": "7daf80e7acac7ef33ff5958dde753415992e578f",
+      "tree": "bbd4bd4373c1d0ed72da39f8a9cc0c4cf986c941",
+      "main_merge_commit": "1bdf57b423ae84034184b8c4d2c441616c78301f"
+    },
+    "H3-C04": {
+      "candidate_sha": "5d482a1016b97d663c57ad31d8bac21c19c8c799",
+      "paths": {
+        "src/vip_fvs/multi_source_recovery.py": "355c3c6386484bcc74de0ccfaae9f8c4fa132fc8",
+        "src/vip_fvs/real_source_service.py": "bfacd059456145b33a93825b724a877dda853ff1",
+        "tests/vip_fvs/integration/test_multi_source_recovery.py": "68c57302f5a53ecde92374a557201d72b14f6ebb"
+      },
+      "all_candidate_blobs_equal_main": true
+    }
+  },
+  "resolved_contract_deltas": [
+    {
+      "contract_id": "vip_fvs_coordinator",
+      "previous_fingerprint": "7af1f96758ea11b9ec358c2e5b1ef4d431c3ef8c",
+      "current_fingerprint": "18ce7f476a6d3e2ce8565645f57724b291a19ac5",
+      "producer_task_id": "H3-B05",
+      "producer_candidate_sha": "7daf80e7acac7ef33ff5958dde753415992e578f"
+    },
+    {
+      "contract_id": "vip_fvs_cli",
+      "previous_fingerprint": "835d9c9bd8569d7efe9fc0943f5bfc6cf6d986cc",
+      "current_fingerprint": "6e5bcb6295416c1e8975a7f275807e16480f39d8",
+      "producer_task_id": "H3-B05",
+      "producer_candidate_sha": "7daf80e7acac7ef33ff5958dde753415992e578f",
+      "prior_c05_consumption": "NOT_LISTED_IN_H3-C05-CORE-v1.0.3"
+    }
+  ],
+  "contract_deltas": []
 }

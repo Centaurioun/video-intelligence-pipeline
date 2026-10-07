@@ -54,7 +54,7 @@
       "sha256": "39c408208c547b03c2b997310c573e748a2bf285b3fc24aa473d99b5eadf5eca",
       "core_ref": ".orchestration/remaining-work/prompts/H3-A04/core.md",
       "metadata_ref": ".orchestration/remaining-work/prompts/H3-A04/core.json",
-      "atlas_state": "READY",
+      "atlas_state": "PARKED",
       "executor_mode": "PARALLEL_PORTFOLIO",
       "resource_class": "LIGHTWEIGHT_CPU_TEST",
       "overlay_ref": ".orchestration/remaining-work/prompts/H3-A04/overlay-post-a03-build-green-20261007.json"

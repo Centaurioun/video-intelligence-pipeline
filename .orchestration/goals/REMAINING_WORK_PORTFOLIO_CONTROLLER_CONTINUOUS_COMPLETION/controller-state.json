@@ -23,19 +23,19 @@
     "exclusive_writer": "/root"
   },
   "current_canonical_main_observation": {
-    "local_sha": "3db8266985a900b0a8af562631b6c25f58ea8d0c",
-    "remote_sha": "3db8266985a900b0a8af562631b6c25f58ea8d0c"
+    "local_sha": "1bdf57b423ae84034184b8c4d2c441616c78301f",
+    "remote_sha": "1bdf57b423ae84034184b8c4d2c441616c78301f"
   },
   "active_frontier": {
-    "VERIFY": [
-      "H3-B04 fresh exact verification after contract transition"
-    ],
+    "VERIFY": [],
     "ADOPTION": [
-      "H3-B05 exact candidate 7daf80e7acac7ef33ff5958dde753415992e578f: review APPROVE; exact verification VERIFIED_PASS; transport pending B04 authority reconciliation"
+      "H3-B05 exact selective candidate merged and verified through PR #55"
     ],
     "AUTHORITY": [
-      "H3-F03 exact evidence verified; Atlas reconciliation pending",
-      "H3-C04 handoff audit reports accepted exact candidate; root disposition pending"
+      "H3-A03 BUILD_GREEN; H3-F03 VERIFIED; H3-B04 VERIFIED; B05/C05 contract delta reconciled"
+    ],
+    "BUILD": [
+      "H3-C05 READY, launch preflight PASS at main 1bdf57b; H3-A04 PARKED by owner authority boundary"
     ]
   },
   "waiting_frontier": [
@@ -55,7 +55,7 @@
     "H3-B04": {
       "sha": "73959e08ce962d9d21d294b29a703afc69e54009",
       "tree": "aeed9823c3adc66f8ce6c5d2b2f4bfc0fe4b04df",
-      "status": "DIRTY_BY_CONTRACT_DELTA_PENDING_VERIFICATION"
+      "status": "VERIFIED"
     },
     "H3-B05-execution": {
       "sha": "2737b3499780dc66ced3cf8b06da53b63aa556b0",
@@ -69,18 +69,34 @@
       "base": "3db8266985a900b0a8af562631b6c25f58ea8d0c",
       "review": "APPROVE",
       "verification": "VERIFIED_PASS",
-      "pr_status": "NOT_OPENED"
+      "pr_status": "MERGED"
     },
     "H3-F03": {
       "sha": "c9973e1e59217c0b51d52d58422d8908219e2a77",
       "tree": "99676eb6187809ce28ae7829b19246e52288caec",
       "evidence_head": "bb2e05840ad7c2d89a3c61f7b2ea8730bbed6283",
       "status": "VERIFIED"
+    },
+    "H3-C05-contract": {
+      "core": "h3-c05-core-v1.0.4",
+      "base_sha": "1bdf57b423ae84034184b8c4d2c441616c78301f"
+    },
+    "H3-A04": {
+      "status": "PARKED_OWNER_AUTHORITY_REQUIRED",
+      "problem_id": "H3-A04-AUTH-001"
     }
   },
   "open_problems": [
-    "H3-B04-CD-002"
+    "H3-A04-AUTH-001"
   ],
-  "owner_action_required": false,
-  "next_condition": "fresh exact H3-B04 verification receipt on core v1.0.1; then reconcile F03/B05 and consume area A/C/D/G receipts before canonical PR transport"
+  "owner_action_required": true,
+  "next_condition": "dispatch H3-C05; continue independent work while H3-A04 awaits exact canonical main integration authority or approved launch-base exception",
+  "execution_frontier": {
+    "shared_materialization_branch": "execution/remaining-work-ready-frontier-20261007",
+    "shared_materialization_head": "e665f4534df4602c8d7218bfd15b6cdfd6f26212",
+    "current_c05_launch_base": "1bdf57b423ae84034184b8c4d2c441616c78301f",
+    "launch_pack_ref": ".orchestration/remaining-work/launch-packs/batch-007/manifest.json",
+    "launch_pack_preflight": "PASS"
+  },
+  "durable_state_ref": ".orchestration/remaining-work/runs/portfolio-controller/frontier-materialization-20261007.json"
 }

@@ -1,0 +1,21 @@
+{
+  "schema_version": "remaining-work-problem.v1",
+  "problem_id": "H3-A04-AUTH-001",
+  "task_id": "H3-A04",
+  "status": "OPEN_OWNER_AUTHORITY_REQUIRED",
+  "severity": "AUTHORITY_BOUNDARY",
+  "summary": "H3-A04 depends on accepted H3-A03 candidate db7b5c66, but the candidate is not an ancestor of current canonical main. The current fail-closed launch preflight rejects a candidate-based launch because base_not_ancestor_of_current_main.",
+  "evidence": {
+    "candidate_preflight": {
+      "candidate_sha": "db7b5c665e985727913f991621b105f5ac5a615e",
+      "recommended_state": "STALE_IN_FLIGHT",
+      "problem": "base_not_ancestor_of_current_main"
+    },
+    "implementation_authority_ref": ".orchestration/remaining-work/atlas/atlas.json#H3-A04.implementation_authorization_ref",
+    "canonical_main_sha": "1bdf57b423ae84034184b8c4d2c441616c78301f",
+    "isolated_materialization_branch": "execution/remaining-work-ready-frontier-20261007",
+    "materialized_candidate_base": "e665f4534df4602c8d7218bfd15b6cdfd6f26212"
+  },
+  "bounded_next_action": "Owner must explicitly authorize canonical main integration of the exact H3-A03 candidate, or provide an approved launch-base exception for H3-A04. Do not dispatch H3-A04 until then.",
+  "owner_action_required": true
+}
