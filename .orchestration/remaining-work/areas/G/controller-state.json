@@ -28,6 +28,7 @@
     "g02_a07_focused_collection": "FAILED_EXIT_2_COLLECTION_ERRORS: exact authorized closure still misses macos_stage_b_evidence_constants and macos_stage_b_evidence_seal; diagnostic only, no behavioral result; temporary trial files removed.",
     "g02_base": "Fresh origin/main SHA 1bdf57b423ae84034184b8c4d2c441616c78301f; exact branch execution/h3-g02-integration-gen2-20261007 created cleanly.",
     "g02_execution_branch_sync": "PASS: exact branch execution/h3-g02-integration-gen2-20261007 local HEAD equals origin execution branch at 2188c5afb57b2caef86f8ac2caae1bda7fd99c06; blocker artifacts durable; no product candidate.",
+    "g02_gen008_status": "Explicitly historical/stale, superseded by Gen013; no product mutation occurred.",
     "g02_json_and_diff_check": "PASS all G02 Gen007 JSON parses and git diff --check clean.",
     "g02_owner_boundary": "Portfolio authority cb398e65 PARKED G02 and enumerates exact A07 constants/seal blobs; Area-G handoff records stop. No product changes or canonical main mutation.",
     "g02_preflight": "Five independent read-only GPT-6 Luna Medium lanes completed; exact path/blob manifest is in G02 convergence area. No product paths mutated yet.",
@@ -347,7 +348,8 @@
     "secret_scan": "PASS_NO_LEAKS",
     "selective_manifest_ref": ".orchestration/remaining-work/convergence/H3-G02-20261007/generation-008/selective-delta-manifest.json",
     "selective_manifest_sha256": "24ce1ce62ea4e29c163ff252d07e06469180fdc2ae218a7ff56fc8e39a77c18b",
-    "status": "PREFLIGHT_READY; PRODUCT_INTEGRATION_NOT_YET_STARTED",
+    "staleness_reason": "Gen008 predates Gen013 D05 accepted 34-path dependency closure; do not use this preflight for product mutation.",
+    "status": "HISTORICAL_PREFLIGHT_READY_AT_GEN012_MATRIX; STALE_SUPERSEDED_BY_GEN013_D05_CLOSURE; PRODUCT_INTEGRATION_NOT_STARTED",
     "workspace_verifier": "4 pre-existing check categories; no G02 product paths yet",
     "worktree": "/private/tmp/area-g02-integration-gen2-20261007"
   },
