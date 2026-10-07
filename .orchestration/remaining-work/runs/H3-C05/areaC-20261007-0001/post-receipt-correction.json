@@ -1,0 +1,25 @@
+{
+  "schema_version": "h3-c05-candidate-correction.v1",
+  "task_id": "H3-C05",
+  "worker_generation": "areaC-20261007-0001",
+  "trigger": "Read-only H4 audit summary at origin/controller/area/C:d01058c3 flagged deterministic handling for duplicate identical query text and emphasized preserving the query engine's exact rank/tie order.",
+  "original_terminal_receipt": ".orchestration/worker-receipts/C/H3-C05-EXECUTION/areaC-20261007-0001.json",
+  "original_receipt_mutated": false,
+  "correction": {
+    "candidate_commit": "77a0639d595df0ef7f3736571425bcfb0728bd0c",
+    "candidate_tree": "6b313408707a8e197c1d884af7ecf89d1ab4489b",
+    "paths": [
+      "src/vip_fvs/multi_source_retrieval.py",
+      "tests/vip_fvs/integration/test_multi_source_retrieval.py"
+    ],
+    "behavior": "Identical query strings are deduplicated in first-seen order before calling the keyed engine API; per-query hit order is preserved without re-ranking, retaining engine score/SHA/rational-PTS/row-id and top-k ordering."
+  },
+  "verification": {
+    "command": "PYTHONPATH=experiments:src:. .venv-c05/bin/python -m pytest -q tests/vip_fvs/integration/test_multi_source_retrieval.py tests/vip_fvs/integration/test_product_index_query.py tests/vip_fvs/unit/test_retrieval_adapter.py tests/vip_fvs/unit/test_local_semantic.py tests/vip_fvs/integration/test_multi_source_indexing.py tests/vip_fvs/integration/test_multi_source_recovery.py tests/vip_fvs/integration/test_multi_source_lifecycle.py",
+    "observed": "73 passed",
+    "py_compile": "PASS",
+    "git_diff_check": "PASS"
+  },
+  "contract_deltas": [],
+  "problems": []
+}
