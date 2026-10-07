@@ -123,6 +123,17 @@ def _parser() -> argparse.ArgumentParser:
     query_local.add_argument("--model-revision", default=None)
     query_local.add_argument("--weights-sha256", default=None)
     query_local.add_argument("--device", default="cpu", choices=["cpu", "mps"])
+    query_multi = subparsers.add_parser("query-multi", help="query an existing multi-source generation")
+    query_multi.add_argument("--manifest", required=True, help="persisted multi-source manifest JSON")
+    query_multi.add_argument("--query", required=True, help="natural-language query")
+    query_multi.add_argument("--index-root", required=True, help="existing local semantic index root")
+    query_multi.add_argument("--top-k", type=_positive_int, default=5)
+    query_multi.add_argument("--fake-embedder", action="store_true", help="use deterministic test embeddings")
+    query_multi.add_argument("--model-root", default=None)
+    query_multi.add_argument("--model-identity", default=None)
+    query_multi.add_argument("--model-revision", default=None)
+    query_multi.add_argument("--weights-sha256", default=None)
+    query_multi.add_argument("--device", default="cpu", choices=["cpu", "mps"])
     prepare = subparsers.add_parser("prepare-real", help="prepare one explicitly local REAL source")
     prepare.add_argument("--source", required=True)
     prepare.add_argument("--query", required=True)
@@ -354,7 +365,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             result = _preview_real(args)
             print(json.dumps(result, sort_keys=True, separators=(",", ":")))
             return 0 if result.get("status") == "PASS" else 1
-        if args.command in {"index-local", "query-local"}:
+        if args.command in {"index-local", "query-local", "query-multi"}:
             from . import coordinator
             from .semantic_index import PersistentLocalSemanticIndexEngine
             index_operation = args.command == "index-local"
@@ -379,12 +390,25 @@ def main(argv: Sequence[str] | None = None) -> int:
                 result = coordinator.index_local_source(
                     Path(args.source), Path(args.index_root), **kwargs,
                 )
-            else:
+            elif args.command == "query-local":
                 result = coordinator.query_local_index(
                     Path(args.index_root), args.query, runtime=runtime,
                     semantic_space=runtime.semantic_space, engine=engine,
                     top_k=args.top_k,
                 )
+            else:
+                from dataclasses import asdict
+
+                from .multi_source_retrieval import retrieve_multi_source
+                from .source_adapter import load_multi_source_manifest
+
+                manifest = load_multi_source_manifest(Path(args.manifest))
+                result = asdict(retrieve_multi_source(
+                    Path(args.index_root), manifest, args.query,
+                    runtime=runtime, semantic_space=runtime.semantic_space,
+                    engine=engine, top_k=args.top_k,
+                ))
+                result["operation"] = "query-multi"
             summary = dict(result)
             summary["runtime_mode"] = "fake" if runtime.fake else "real"
             print(json.dumps(summary, sort_keys=True, separators=(",", ":")))
