@@ -1,0 +1,50 @@
+{
+  "schema_version": "remaining-work-lane-handoff.v1",
+  "portfolio_id": "Remaining-Work Atlas H3",
+  "goal_id": "REMAINING_WORK_AUTHORITY_BOOTSTRAP_P0A_AND_B05_PREPARATION",
+  "lane_id": "RW-H3-B05-CLI-IMPL-20261007",
+  "task": "Implement the product-facing index-local and query-local CLI routes.",
+  "status": "BUILD_GREEN",
+  "base_sha": "74773c74974ca606975ab606e27ce4ccbbead411",
+  "base_tree": "13492ccb3fee1bb6f2c30de456df3d42a1e37c1c",
+  "candidate_generation": {
+    "commit": "0f3ae8e0d0b556c60710123af8a08f56aa73e1ca",
+    "tree": "c22feea9303f1fb6587b617a237c987485d562ea"
+  },
+  "changed_paths": [
+    "src/vip_fvs/cli.py",
+    ".orchestration/remaining-work/runs/H3-B05/lanes/cli-implementation-20261007.json"
+  ],
+  "focused_tests": [
+    {
+      "command": "PYTHONPATH=experiments:src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/vip_fvs/integration/test_product_index_query.py::test_index_local_and_query_local_cli_parser_contract tests/vip_fvs/integration/test_product_index_query.py::test_product_cli_fake_dispatch_and_fail_closed_real_mode tests/vip_fvs/integration/test_product_index_query.py::test_existing_cli_commands_remain_parseable",
+      "result": "PASS",
+      "summary": "3 passed"
+    },
+    {
+      "command": "PYTHONPATH=experiments:src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m compileall -q src/vip_fvs",
+      "result": "PASS"
+    },
+    {
+      "command": "git diff --check",
+      "result": "PASS"
+    }
+  ],
+  "full_product_test_at_lane_head": {
+    "command": "PYTHONPATH=experiments:src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/vip_fvs/integration/test_product_index_query.py",
+    "result": "3_FAILED_3_PASSED",
+    "unrelated_to_owned_cli_paths": "The three failures require coordinator.index_local_source/query_local_index, which are not present at this lane's assigned base and are owned by the coordinator lane. The parser, dispatch, fail-closed real-input, fake mode and legacy parser checks pass. Root will rerun after merging coordinator work."
+  },
+  "implementation": {
+    "commands": ["index-local", "query-local"],
+    "runtime_modes": "Fake runtime is created only after explicit --fake-embedder; fake plus real-mode fields is rejected. Real mode requires explicit local model/runtime identity inputs. No fake fallback is selected.",
+    "index_authorization": "Index-local loads and validates the existing source-bound pilot authorization against source path/digest, model contract, index root and explicit authorization-bound output root before constructing the local runtime. It passes the loaded authorization/model contract/output root to the coordinator for pre-use revalidation.",
+    "query_authority": "Query-local has no source argument and uses explicit caller selection of local index root/query plus checked local runtime and semantic space. Coordinator performs generation/space matching. No source authorization claim or new authorization schema is introduced.",
+    "dispatch": "Each new command dispatches once to its separate coordinator API with runtime, explicit semantic_space, and PersistentLocalSemanticIndexEngine. New success summaries are one compact sorted JSON line and indicate fake/real runtime mode."
+  },
+  "contract_deltas": [],
+  "problems": [],
+  "durable_handoff": "CLI implementation is commit 0f3ae8e0d0b556c60710123af8a08f56aa73e1ca at tree c22feea9303f1fb6587b617a237c987485d562ea. Final lane receipt commit will contain this memo. Candidate has not been pushed; root owns integration and full post-merge verification.",
+  "unlocks": [],
+  "push_status": "NOT_PUSHED"
+}
