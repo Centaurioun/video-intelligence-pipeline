@@ -1,0 +1,66 @@
+{
+  "schema_version": "h3-b05-feature-review.v1",
+  "run_id": "H3-B05-review-generation-1-20261007",
+  "lane_id": "RW-H3-B05-FEATURE-REVIEW-20261007-G01",
+  "status": "COMPLETE",
+  "verdict": "NEEDS_WORK",
+  "base_sha": "74773c74974ca606975ab606e27ce4ccbbead411",
+  "candidate_sha": "092c7c12dd66b8944ee5b5435a47be12b35bd4d2",
+  "candidate_tree": "b35e97e0cae0835578f2f065fd9a1829ae84961e2",
+  "candidate_parent_sha": "465e484557a0a9fc7b1465c58293ea185ab301e6",
+  "worktree": "/private/tmp/review-b05-feature-g01",
+  "branch": "review/h3-b05-feature-g01-20261007",
+  "write_mode": "UNIQUE_REVIEW_RECEIPT_ONLY",
+  "changed_paths": [
+    ".orchestration/remaining-work/runs/H3-B05/lanes/cli-implementation-20261007.json",
+    ".orchestration/remaining-work/runs/H3-B05/lanes/coordinator-implementation-20261007.json",
+    "src/vip_fvs/cli.py",
+    "src/vip_fvs/coordinator.py"
+  ],
+  "findings": [
+    {
+      "id": "B05-FR-G01-001",
+      "priority": "BLOCKER",
+      "title": "Revoked or expired extended source authorization is accepted for real index-local",
+      "evidence": [
+        "src/vip_fvs/cli.py:214-219 loads the owner artifact and calls require_pilot_authorization before _real_runtime at line 223.",
+        "src/vip_fvs/coordinator.py:82-92 repeats the same require_pilot_authorization check before engine.index_source.",
+        "src/vip_fvs/pilot_authorization.py:121-160 loads the extended authorization fields revoked, expires_at, model_identity and semantic_space_id, but require_pilot_authorization at lines 186-218 checks source digest/path, model root/revision/weights and index/output roots without checking revoked or expires_at.",
+        "src/vip_fvs/pilot_authorization.py:228-288 contains stronger prepare authorization validation for revocation, expiry and extended identity, but the new index-local path does not invoke it.",
+        "tests/vip_fvs/integration/test_product_index_query.py covers omitted real-mode inputs but does not exercise revoked/expired authorization before runtime construction."
+      ],
+      "why": "An extended owner authorization with revoked=true or an expired expires_at still passes the pre-runtime gate, so index-local can open the local model and proceed to index source bytes using authority the owner has withdrawn or allowed to expire. Repeating the weaker check in the coordinator does not close this gap.",
+      "suggestion": "Use an operation-appropriate validator that rejects revoked and expired extended authorization before _real_runtime and revalidates before engine.index_source. Add injected-runtime/engine regressions proving those cases fail before either is invoked. Preserve the source-free query contract."
+    }
+  ],
+  "review_checks": {
+    "separate_coordinator_index_and_query_apis": "PASS: index_local_source invokes engine.index_source only; query_local_index has no source parameter and invokes engine.query only.",
+    "checked_runtime_and_semantic_space_identity": "PASS: both APIs require CheckedLocalSemanticRuntime and exact SemanticSpace equality; generation spec identity is checked before use.",
+    "query_source_free_and_read_only": "PASS: no source path accepted, no indexing/decode/image-embed call in query API; repeated fake-engine queries reuse the generation.",
+    "real_index_authorization_before_runtime_media": "FAIL: source path/digest and model/root scope are checked before runtime, but extended revocation/expiry state is not enforced.",
+    "explicit_fake_mode": "PASS: --fake-embedder is opt-in, ambiguous fake+real arguments are rejected, no fake fallback on real path.",
+    "deterministic_provenance_rich_summaries": "PASS: coordinator returns generation/space identity, counts or ordered serialized hits, and runtime provenance; CLI emits sorted compact JSON.",
+    "legacy_cli_and_downstream_stage_isolation": "PASS by diff inspection and parser regression: legacy subcommands remain present; new commands do not route through run_vertical_slice or its editorial/render/QC stages.",
+    "B04_semantic_index_compatibility": "PASS: uses the existing SemanticIndexEngine build_generation_spec/index_source/query seam.",
+    "changed_path_scope": "PASS: 4 paths, all within the frozen core exclusive write domain.",
+    "model_media_provider_activity": "NONE: review and fake-engine tests performed no model load, source-media execution, provider request, or network activity.",
+    "source_authority_handoff_review": "Reviewed origin/controller/area/B-AUX source-authority and remote-durable-handoff receipts; they bind the separate B-AUX package and leave canonical H3-B05 launch gates to the remaining-work controller.",
+    "independent_launch_gate_context": "Reviewed origin/execution/h3-b05-current-handoff-20261007 handoff reconciliation; it requires review and exact verification on the same candidate and says H3-B05 launch is not yet authorized."
+  },
+  "verification": [
+    {
+      "command": "PYTHONPATH=experiments:src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/vip_fvs/unit/test_coordinator.py tests/vip_fvs/integration/test_cli_acceptance.py tests/vip_fvs/integration/test_product_index_query.py",
+      "result": "PASS: 12 passed in 0.65s"
+    },
+    {
+      "command": "git diff --check 74773c74974ca606975ab606e27ce4ccbbead411 092c7c12dd66b8944ee5b5435a47be12b35bd4d2",
+      "result": "PASS"
+    }
+  ],
+  "declined_to_judge": [
+    "Production, archive-scale, provider, benchmark-winner, or Gate-promotion readiness outside this frozen H3-B05 candidate."
+  ],
+  "contract_deltas": [],
+  "problems": ["B05-FR-G01-001"],
+  "push_status": "NOT_PUSHED"
+}
