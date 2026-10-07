@@ -1,0 +1,14 @@
+{
+  "failed_generation": {
+    "disposition": "PARKED_AFTER_FEATURE_REVIEW",
+    "head_sha": "946903d54f6b6a227793099f9ea2c00d060e5304",
+    "lane": "H3-D04-VERIFIER"
+  },
+  "next_action": "TDD repair once; verify no outcome fields can be forged and resource-failure refs are resolved.",
+  "problem_id": "H3-D04-P02",
+  "resolution": "Independent verifier now recomputes from retained rankings and judgments and resolves resource-failure references; focused regressions pass.",
+  "resolution_head": "730d8dfcadc3689e5f81b80b65e2ea0a6bb6c5f3",
+  "review_evidence": "H3-D04-FEATURE-REVIEW identified this root cause; exact review is bound to base 32d7ca3d60f850375d52fda689d7e4ba40e6fd1d and head 946903d54f6b6a227793099f9ea2c00d060e5304.",
+  "status": "RESOLVED",
+  "task_id": "H3-D04"
+}

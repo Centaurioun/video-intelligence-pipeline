@@ -1,0 +1,22 @@
+{
+  "base_sha": "32d7ca3d60f850375d52fda689d7e4ba40e6fd1d",
+  "findings": [
+    {
+      "file": "src/gate1/verify.py",
+      "issue": "undefined env_ids in failure ledger verification for RESOURCE_OPERABILITY",
+      "line": 329,
+      "severity": "CRITICAL"
+    },
+    {
+      "file": "src/gate1/verify.py",
+      "issue": "report recomputation ignores judgments and does not derive evaluation outcome",
+      "line": 263,
+      "severity": "CRITICAL"
+    }
+  ],
+  "head_sha": "946903d54f6b6a227793099f9ea2c00d060e5304",
+  "lane_id": "H3-D04-FEATURE-REVIEW",
+  "status": "NO_FIXES_REQUIRED",
+  "verdict": "NO",
+  "verification": "review git diff --check passed; focused pytest unavailable in detached reviewer checkout because .venv-gate0 absent and python3 lacked pytest"
+}

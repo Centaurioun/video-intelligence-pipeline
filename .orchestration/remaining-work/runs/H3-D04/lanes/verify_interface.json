@@ -1,0 +1,38 @@
+{
+  "task": "H3-D04",
+  "lane_id": "H3-D04-VERIFY-INTERFACE",
+  "status": "READ_ONLY_FINDINGS",
+  "base_sha": "32d7ca3d60f850375d52fda689d7e4ba40e6fd1d",
+  "observed_workspace_head": "aaea88de0e8ae7abb0c803026898868cc1381b2b",
+  "changed_paths": [
+    ".orchestration/remaining-work/runs/H3-D04/lanes/verify_interface.json"
+  ],
+  "findings": {
+    "historical_recomputation": "At 2db80cdc, verify.py::_verify_recomputation rebuilds grouped arm/query rankings using rank_arm, compares canonical ranked_candidates.jsonl exactly, then calls evaluate_comparison from contract+recomputed rankings+judgments and compares the full report payload. Historical tests mutate arm_values, primary_value, conclusion, status, rank ordering, score, and coverage and expect rejection.",
+    "firewalls_and_failures": "Historical verifier validates exact artifact closure, schemas, digests/references, envelope-owned payload fields, synthetic-only constraints, failure-ledger/report consistency, and explicit receipt claims. D01 validator current source adds exact development/evaluation source partitions, recursive label-semantics rejection from candidate-production fields/inputs, disallows ranking_input_artifacts as untyped declaration, and refuses REAL unconditionally under H0.",
+    "synthetic_boundary": "Generated receipt must assert no real benchmark, provider calls, network egress, protected media, model change, winner, or Gate promotion; provider/runtime/backend observations remain NOT_OBSERVED. No report may imply real provider claims or promotion.",
+    "historical_REAL_behavior_not_portable": "Historical _verify_receipt allowed REAL when a Gate-0 terminal SHA was present and was not the continuation base. This conflicts with D01's unconditional REAL refusal and current H0 authority. Port only explicit refusal; do not use old coordinator, maturity, eligibility, terminal-SHA, or continuation-base checks as authorization.",
+    "interface_deltas": "Historical ten-file closure is useful proven minimum and matches schemas/gate1/registry.json at base. D01 types include envelope fields request_ref, judgment_version_refs, resource_observations, validity_ref, outcome_ref absent from historical envelope serializer. D01 validator consumes candidate_production_inputs and provenance and explicitly rejects historical ranking_input_artifacts declaration; adapt frozen identity declarations to current typed inputs. Historical verifier calls rank_arm/evaluate_comparison; these are D03 outputs and absent at observed workspace head.",
+    "D03_dependency": "The launch prompt states H3-D03 READY with no candidate; observed base tree has only D03 core prompt, no ranking.py/evaluation.py or D03 dispatch/receipt. Verifier should bind to the eventual accepted D03 public APIs rank_arm and evaluate_comparison; reconcile exact signatures/row behavior before implementation. If unavailable at launch, mark dependency/interface blocked rather than inventing shims.",
+    "prompt_path": "Requested launch-pack path .orchestration/remaining-work/launch-packs/batch-002/prompts/06-H3-D04.md is absent at the supplied base; equivalent frozen core exists at .orchestration/remaining-work/prompts/H3-D04/core.md. No launch overlay was present in the supplied base."
+  },
+  "source_refs": [
+    "AGENTS.md",
+    ".orchestration/remaining-work/prompts/H3-D04/core.md",
+    ".orchestration/remaining-work/prompts/H3-D03/core.md",
+    ".orchestration/remaining-work/runs/H3-D01/lanes/h4-validator.json",
+    "src/gate1/contracts/types.py@32d7ca3d60f850375d52fda689d7e4ba40e6fd1d",
+    "src/gate1/contracts/validator.py@32d7ca3d60f850375d52fda689d7e4ba40e6fd1d",
+    "schemas/gate1/registry.json@32d7ca3d60f850375d52fda689d7e4ba40e6fd1d",
+    "src/gate1/artifacts.py@2db80cdc666ef28e00e078db53d107b00a2bd41c",
+    "src/gate1/verify.py@2db80cdc666ef28e00e078db53d107b00a2bd41c",
+    "tests/gate1/unit/test_artifact_verifier.py@2db80cdc666ef28e00e078db53d107b00a2bd41c"
+  ],
+  "problems": [
+    "Requested launch-pack prompt path is absent; used frozen core prompt present at supplied base.",
+    "D03 ranking/evaluation implementation is not present at supplied base; signatures must be reconciled when candidate becomes available.",
+    "Observed shared workspace HEAD differs from supplied exact base; investigation used exact base commit objects for current contract evidence and historical reference commit for verifier candidate."
+  ],
+  "tests": "NOT_RUN_READ_ONLY",
+  "push_status": "NOT_APPLICABLE"
+}

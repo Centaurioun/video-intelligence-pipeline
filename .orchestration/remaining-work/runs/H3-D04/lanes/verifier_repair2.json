@@ -1,0 +1,27 @@
+{
+  "task": "H3-D04 bounded REPAIR generation 2",
+  "lane_id": "H3-D04-VERIFIER-REPAIR-02",
+  "branch": "agent/h3-d04/verifier-repair2",
+  "base_sha": "4a5cedd0f920e3c7297177d3881295bf410821ab",
+  "head_sha": "7fb5f5d7a35c37089cc772e1e15e5716e597c9d4",
+  "status": "BUILD_GREEN",
+  "changed_paths": [
+    "src/gate1/verify.py",
+    "tests/gate1/unit/test_artifacts_verifier.py"
+  ],
+  "repair": "Resolve each envelope input_refs value to the retained representation declaration for the same arm and space; reconcile expected, consumed, omitted, and failed coverage counts against its single retained vector.",
+  "tdd": {
+    "red": {
+      "command": "PYTHONPATH=src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/gate1/unit/test_artifacts_verifier.py -k 'input_refs or consumed_coverage'",
+      "result": "5 failed, 1 passed, 15 deselected; dangling/misbound input refs and inconsistent coverage were accepted before implementation."
+    },
+    "green": {
+      "command": "PYTHONPATH=src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/gate1/unit/test_artifacts_verifier.py tests/gate1/unit/test_canonical_json.py tests/gate1/unit/test_contract_validator.py tests/gate1/unit/test_schemas.py",
+      "result": "64 passed"
+    }
+  },
+  "diff_check": "git diff --check passed",
+  "problems": [],
+  "durable_handoff": ".orchestration/remaining-work/runs/H3-D04/lanes/verifier_repair2.json",
+  "push_status": "NOT_PUSHED; root integrator owns disposition/integration"
+}

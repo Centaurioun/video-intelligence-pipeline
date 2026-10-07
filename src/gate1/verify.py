@@ -362,7 +362,13 @@ def _independent_rankings(c: Mapping[str, Any]) -> list[dict[str, Any]]:
                 base = dict(record_id=f"rank-{arm}-{qid}-{cid}", arm_id=arm, query_id=qid,
                             candidate_id=cid, representation_id=p["representation_id"], space_id=p["space_id"])
                 if cv is None:
-                    failed.append({**base, "score": None, "rank": None, "tie_key": None, "coverage_status": "FAILED"})
+                    failure_evidence = (
+                        bool(p.get("failure_reason"))
+                        or crow["envelope"].get("provider_status") in {"FAILED", "PARTIAL"}
+                        or bool(crow["envelope"].get("per_item_errors"))
+                    )
+                    failed.append({**base, "score": None, "rank": None, "tie_key": None,
+                                   "coverage_status": "FAILED" if failure_evidence else "OMITTED"})
                 else:
                     _need(len(qv) == len(cv), "query and candidate vector dimensions differ")
                     score = sum(float(a)*float(b) for a,b in zip(qv,cv))

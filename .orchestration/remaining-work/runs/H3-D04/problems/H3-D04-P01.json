@@ -1,0 +1,34 @@
+{
+  "attempts": [
+    {
+      "disposition": "PARKED",
+      "generation": 0,
+      "head_sha": "380fa6c448fd127de0eba7abe0a06c0c6a78867a",
+      "lane": "H3-D04-ARTIFACT-IO",
+      "reason": "Parent mechanical ownership/contract inspection found current D01 envelope fields are dropped; focused tests did not cover round-trip."
+    }
+  ],
+  "evidence": {
+    "artifact_candidate_head": "380fa6c448fd127de0eba7abe0a06c0c6a78867a",
+    "current_contract_head": "8e5690ab2b28251d4db3e4782c7fcf4173ba4ab6",
+    "observation": "src/gate1/artifacts.py envelope serializer/deserializer omit fields required by current D01 BenchmarkEnvelope/schema.",
+    "required_fields": [
+      "request_ref",
+      "judgment_version_refs",
+      "resource_observations",
+      "validity_ref",
+      "outcome_ref"
+    ]
+  },
+  "next_action": "TDD repair round-trip current D01 envelope fields, then rerun focused artifact/verifier regressions.",
+  "problem_id": "H3-D04-P01",
+  "resolution": {
+    "implementation_head": "17bf183792679a4359e9a02b7bfd1e4b7328f912",
+    "lane": "H3-D04-ARTIFACT-IO-REPAIR-01",
+    "tests": "49 focused Gate-1 tests passed after meaningful RED on pre-fix implementation"
+  },
+  "root_cause_family": "D01-envelope-serializer-contract-mismatch",
+  "severity": "HIGH",
+  "status": "RESOLVED",
+  "task_id": "H3-D04"
+}
