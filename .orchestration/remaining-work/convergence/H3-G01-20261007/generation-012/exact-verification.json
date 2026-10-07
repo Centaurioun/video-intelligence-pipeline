@@ -1,0 +1,29 @@
+{
+  "schema_version": "h3-g01-exact-verification.v1",
+  "run_id": "H3-G01-20261007-GEN-012",
+  "candidate_sha": "e8bd134496dca8c692e7ed740c12c82318831b96",
+  "candidate_tree": "dda38b8f7dbf9b5583880f720a1d94ad4cd6340c",
+  "authority_ref": "refs/heads/controller/remaining-work/authoritative",
+  "authority_sha": "5925aea2a796211af32563b8a834e9ff8be16afc",
+  "status": "VERIFIED_PASS",
+  "checks": {
+    "all_Gen012_JSON_parse": "PASS",
+    "matrix_overlay_resolution_refresh_authority_snapshot_sha_bindings": "PASS",
+    "frozen_G01_core_hash": "PASS",
+    "six_root_commit_tree_and_VERIFIED_states": "PASS",
+    "pairwise_root_pairs": 15,
+    "computed_unique_root_changed_path_union": 19,
+    "shared_root_changed_paths": 0,
+    "A07_eight_support_blobs_match_A05_A06_A07_and_absent_from_G02_base": "PASS_PARENT_RECHECK",
+    "F02_F03_exact_6_plus_8_bounded_proof": "PASS_RECORDED_ISOLATED_PARITY_ONLY",
+    "E05_v1_0_1_evidence": "PASS",
+    "source_authority_scope_one_exact_path_final_candidate_rerun_required": "PASS",
+    "G02_parked_G03_locked": "PASS",
+    "candidate_changed_paths_control_plane_only": "PASS",
+    "git_diff_check": "PASS"
+  },
+  "owner_authorization_ref": ".orchestration/remaining-work/runs/portfolio-controller/owner-authorization-g02-a06-support-closure-v3-20261007.json",
+  "owner_authorization_sha256": "daee6da057b39359b8ccbd79aa5d572192358f3f77cc75076842a2f4028584a3",
+  "no_behavioral_tests_run": true,
+  "no_files_changed_by_verifier": true
+}

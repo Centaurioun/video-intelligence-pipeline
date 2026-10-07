@@ -1,0 +1,26 @@
+{
+  "schema_version": "h3-g01-independent-review.v1",
+  "run_id": "H3-G01-20261007-GEN-012",
+  "candidate_sha": "e8bd134496dca8c692e7ed740c12c82318831b96",
+  "candidate_tree": "dda38b8f7dbf9b5583880f720a1d94ad4cd6340c",
+  "authority_sha": "5925aea2a796211af32563b8a834e9ff8be16afc",
+  "review_lane": "GPT-6 Luna Medium independent read-only feature review",
+  "disposition": "APPROVE_WITH_LIMITATIONS",
+  "blockers": [],
+  "summary": "The Gen012 current-authority matrix, overlay, authority snapshot, resolution plan, and refresh bindings are consistent. Six root candidate/tree pairs, E05 v1.0.1 evidence, exact eight-blob A07 authorization, F02/F03 bounded proof, source-authority scope, and G02/G03 gates were checked. The corrected overlay binds active authority fields to 5925aea2; older authority SHAs remain provenance only.",
+  "limitations": [
+    "This is a G01 control-plane disposition only; it does not establish G02 integration readiness.",
+    "Final G02 target parity and final-candidate source-authority rerun remain required.",
+    "G02 remains parked behind exact closure/parity, verification, and same-candidate review/verification. G03 remains locked until Portfolio records G02 VERIFIED and G03 READY.",
+    "The review lane could not load the owner authorization path from the candidate checkout. The controller independently read that exact file from authority 5925 and verified all eight blob OIDs in A05/A06/A07 and absence from G02 base 2188c5a; see exact-verification checks."
+  ],
+  "verified_bindings": {
+    "matrix_sha256": "234012a9d3b0f1520e76a5519c9309787b3b479c7b32964901dabbc3c1e349fc",
+    "launch_overlay_sha256": "5fc6d304acd141681fde887c6e3bb1a0106cbfa78fc4f90727ce76fd44b35bbc",
+    "resolution_plan_sha256": "b024411d56656face4a347208ff84c9185156236214fc4991b47bed5eb7047c5",
+    "refresh_evidence_sha256": "17fdce5594101a19dd77d2d6a684309ccb85265bd69aeddd23e987ed2bd7cb66",
+    "authority_snapshot_sha256": "2088ac916f485747d8cfa75c868e92f9a6da7b6a6fd294b800a29b0a6e15eeed"
+  },
+  "no_tests_run": true,
+  "files_changed_by_reviewer": false
+}

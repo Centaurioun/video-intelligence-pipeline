@@ -1,0 +1,36 @@
+{
+  "schema_version": "h3-g01-terminal-receipt.v1",
+  "task": "H3-G01",
+  "run_id": "H3-G01-20261007-GEN-012",
+  "status": "VERIFIED",
+  "base_sha": "3e2168594687070503ed17ae7353476f59b7f5a0",
+  "candidate_sha": "e8bd134496dca8c692e7ed740c12c82318831b96",
+  "candidate_tree": "dda38b8f7dbf9b5583880f720a1d94ad4cd6340c",
+  "authority_sha": "5925aea2a796211af32563b8a834e9ff8be16afc",
+  "changed_paths": [
+    ".orchestration/remaining-work/areas/G/controller-state.json",
+    ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-012/"
+  ],
+  "focused_tests": "No behavioral tests run. Gen012 JSON parse, hash bindings, frozen-core binding, six root identities, path/overlap arithmetic, exact eight support-blob lineage and base absence, and git diff --check verified. Workspace verifier retains five pre-existing baseline categories.",
+  "candidate_generation": "H3-G01-20261007-GEN-012",
+  "matrix_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-012/convergence-matrix.json",
+  "matrix_sha256": "234012a9d3b0f1520e76a5519c9309787b3b479c7b32964901dabbc3c1e349fc",
+  "review_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-012/fresh-review.json",
+  "review": "APPROVE_WITH_LIMITATIONS",
+  "verification_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-012/exact-verification.json",
+  "verification": "VERIFIED_PASS",
+  "problems": [
+    "H3-G02-A07-BASE-001",
+    "H3-G02-A07-BASE-002",
+    "H3-G02-F03-BASE-001"
+  ],
+  "durable_handoff": ".orchestration/remaining-work/areas/G/controller-state.json",
+  "unlocks": "G02 may refresh its exact overlay and proceed only under the frozen core, current authority, fresh current-main base, exact selective integration order, and all remaining verification gates. The G01 review and verification do not themselves authorize G02 product mutation. G03 remains locked until Portfolio records G02 VERIFIED and G03 READY.",
+  "canonical_main_mutated": false,
+  "g02_product_integration_in_g01": false,
+  "gate_promotion": false,
+  "push_status": "PENDING_CONTROLLER_CHECKPOINT",
+  "REVIEW": "APPROVE_WITH_LIMITATIONS",
+  "VERIFICATION": "VERIFIED_PASS",
+  "PUSH_STATUS": "PENDING_CONTROLLER_CHECKPOINT"
+}
