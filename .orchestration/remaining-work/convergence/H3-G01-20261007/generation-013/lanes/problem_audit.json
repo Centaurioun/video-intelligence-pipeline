@@ -1,0 +1,13 @@
+{
+  "authority_sha": "5925aea2a796211af32563b8a834e9ff8be16afc",
+  "base_sha": "e5ad17e564e0f4329f58acb25c842ff6062a5af5",
+  "findings": "No open root Problems. G02 retains A07-BASE-001, A07-BASE-002, F03-BASE-001. G02 Gen008 preflight stale because it omits D05 closure; G03 locked.",
+  "lane_id": "G01-GEN013-PROBLEM-AUDIT",
+  "model": "gpt-6-luna",
+  "reasoning": "medium",
+  "run_id": "H3-G01-20261008-GEN-013",
+  "schema_version": "h3-g01-analysis-lane.v1",
+  "scope": "No product mutation; G02 remains parked pending same-candidate gates.",
+  "status": "PASS_WITH_G02_PROBLEMS_RETAINED",
+  "write_mode": "READ_ONLY_NO_MUTATION"
+}

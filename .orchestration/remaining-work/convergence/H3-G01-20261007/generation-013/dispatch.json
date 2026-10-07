@@ -1,0 +1,62 @@
+{
+  "authority_sha": "5925aea2a796211af32563b8a834e9ff8be16afc",
+  "base_sha": "e5ad17e564e0f4329f58acb25c842ff6062a5af5",
+  "branch": "refs/heads/controller/area/G",
+  "lanes": [
+    {
+      "durable_state_path": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-013/lanes/path_overlap.json",
+      "lane_id": "G01-GEN013-PATH-OVERLAP",
+      "purpose": "Independent read-only audit of Gen013 exact matrix/closure claims; no writes.",
+      "read_scope": "Exact authority 5925aea2a796211af32563b8a834e9ff8be16afc, Gen013 matrix/overlay/plan, immutable six roots, D05 closure acceptance and frozen cores.",
+      "write_domain": "NONE"
+    },
+    {
+      "durable_state_path": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-013/lanes/contract_delta.json",
+      "lane_id": "G01-GEN013-CONTRACT-DELTA",
+      "purpose": "Independent read-only audit of Gen013 exact matrix/closure claims; no writes.",
+      "read_scope": "Exact authority 5925aea2a796211af32563b8a834e9ff8be16afc, Gen013 matrix/overlay/plan, immutable six roots, D05 closure acceptance and frozen cores.",
+      "write_domain": "NONE"
+    },
+    {
+      "durable_state_path": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-013/lanes/provenance_audit.json",
+      "lane_id": "G01-GEN013-PROVENANCE-AUDIT",
+      "purpose": "Independent read-only audit of Gen013 exact matrix/closure claims; no writes.",
+      "read_scope": "Exact authority 5925aea2a796211af32563b8a834e9ff8be16afc, Gen013 matrix/overlay/plan, immutable six roots, D05 closure acceptance and frozen cores.",
+      "write_domain": "NONE"
+    },
+    {
+      "durable_state_path": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-013/lanes/problem_audit.json",
+      "lane_id": "G01-GEN013-PROBLEM-AUDIT",
+      "purpose": "Independent read-only audit of Gen013 exact matrix/closure claims; no writes.",
+      "read_scope": "Exact authority 5925aea2a796211af32563b8a834e9ff8be16afc, Gen013 matrix/overlay/plan, immutable six roots, D05 closure acceptance and frozen cores.",
+      "write_domain": "NONE"
+    },
+    {
+      "durable_state_path": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-013/lanes/verify_debt.json",
+      "lane_id": "G01-GEN013-VERIFY-DEBT",
+      "purpose": "Independent read-only audit of Gen013 exact matrix/closure claims; no writes.",
+      "read_scope": "Exact authority 5925aea2a796211af32563b8a834e9ff8be16afc, Gen013 matrix/overlay/plan, immutable six roots, D05 closure acceptance and frozen cores.",
+      "write_domain": "NONE"
+    },
+    {
+      "durable_state_path": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-013/lanes/integration_order.json",
+      "lane_id": "G01-GEN013-INTEGRATION-ORDER",
+      "purpose": "Independent read-only audit of Gen013 exact matrix/closure claims; no writes.",
+      "read_scope": "Exact authority 5925aea2a796211af32563b8a834e9ff8be16afc, Gen013 matrix/overlay/plan, immutable six roots, D05 closure acceptance and frozen cores.",
+      "write_domain": "NONE"
+    },
+    {
+      "durable_state_path": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-013/lanes/adversarial_critic.json",
+      "lane_id": "G01-GEN013-ADVERSARIAL-CRITIC",
+      "purpose": "Independent read-only audit of Gen013 exact matrix/closure claims; no writes.",
+      "read_scope": "Exact authority 5925aea2a796211af32563b8a834e9ff8be16afc, Gen013 matrix/overlay/plan, immutable six roots, D05 closure acceptance and frozen cores.",
+      "write_domain": "NONE"
+    }
+  ],
+  "model": "gpt-6-luna",
+  "reasoning": "medium",
+  "run_id": "H3-G01-20261008-GEN-013",
+  "schema_version": "h3-g01-readonly-dispatch.v1",
+  "worktree": "/private/tmp/area-controller-g-20261007",
+  "write_mode": "READ_ONLY_NO_MUTATION; parent persists unique memos after handoff"
+}

@@ -1,0 +1,13 @@
+{
+  "authority_sha": "5925aea2a796211af32563b8a834e9ff8be16afc",
+  "base_sha": "e5ad17e564e0f4329f58acb25c842ff6062a5af5",
+  "findings": "No falsifier found for 34-path closure or sequential CLI ordering. Fresh independent review/verification and final candidate parity still required; lane opinion is not authorization.",
+  "lane_id": "G01-GEN013-ADVERSARIAL-CRITIC",
+  "model": "gpt-6-luna",
+  "reasoning": "medium",
+  "run_id": "H3-G01-20261008-GEN-013",
+  "schema_version": "h3-g01-analysis-lane.v1",
+  "scope": "No product mutation; G02 remains parked pending same-candidate gates.",
+  "status": "NO_COUNTEREXAMPLE_TO_SCOPED_CLOSURE",
+  "write_mode": "READ_ONLY_NO_MUTATION"
+}

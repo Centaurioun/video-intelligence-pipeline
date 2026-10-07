@@ -1,0 +1,35 @@
+{
+  "PUSH_STATUS": "PENDING_REVIEW_AND_VERIFICATION",
+  "REVIEW": "PENDING",
+  "VERIFICATION": "PENDING",
+  "authority_sha": "5925aea2a796211af32563b8a834e9ff8be16afc",
+  "base_sha": "e5ad17e564e0f4329f58acb25c842ff6062a5af5",
+  "candidate_generation": "H3-G01-20261008-GEN-013",
+  "candidate_sha": null,
+  "candidate_tree": null,
+  "canonical_main_mutated": false,
+  "changed_paths": [
+    ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-013/"
+  ],
+  "durable_handoff": ".orchestration/remaining-work/areas/G/controller-state.json",
+  "focused_tests": "No behavioral tests run. Gen012 JSON parse, hash bindings, frozen-core binding, six root identities, path/overlap arithmetic, exact eight support-blob lineage and base absence, and git diff --check verified. Workspace verifier retains five pre-existing baseline categories.",
+  "g02_product_integration_in_g01": false,
+  "gate_promotion": false,
+  "matrix_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-013/convergence-matrix.json",
+  "matrix_sha256": "e5f2cadc560d63998182f5d43067bf03b2894e8b8fc2881bbffa5ecb32571cea",
+  "problems": [
+    "H3-G02-A07-BASE-001",
+    "H3-G02-A07-BASE-002",
+    "H3-G02-F03-BASE-001"
+  ],
+  "push_status": "PENDING_REVIEW_AND_VERIFICATION",
+  "review": "PENDING",
+  "review_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-013/fresh-review.json",
+  "run_id": "H3-G01-20261008-GEN-013",
+  "schema_version": "h3-g01-terminal-receipt.v1",
+  "status": "VERIFYING",
+  "task": "H3-G01",
+  "unlocks": "G02 remains parked until same-candidate review and exact-verification pass; then build a fresh G02 overlay/preflight. G03 remains locked.",
+  "verification": "PENDING",
+  "verification_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-013/exact-verification.json"
+}
