@@ -1,0 +1,75 @@
+{
+  "schema_version": "remaining-work-h3-b05-launch-exact-verification.v1",
+  "goal": "REMAINING_WORK_AUTHORITY_BOOTSTRAP_P0A_AND_B05_PREPARATION",
+  "lane_id": "RW-H3-B05-LAUNCH-EXACT-VERIFY-20261007",
+  "status": "VERIFIED_PASS",
+  "candidate": {
+    "sha": "5b8ca01fd4161242ff656bfb5a7c616ba546eea3",
+    "tree": "3544ed12f87f88c5f0732aabf13b9db9514b6717",
+    "branch": "verify/h3-b05-launch-packet-20261007",
+    "fresh_fetch_performed": true
+  },
+  "current_remote_refs": {
+    "refs/heads/main": "3db8266985a900b0a8af562631b6c25f58ea8d0c",
+    "refs/heads/controller/remaining-work/authoritative": "2b75644dad59caea5f6c9f10a30e4aa1d5ddea33",
+    "refs/heads/execution/execution-portfolio-20260924-v1/bootstrap": "fadd9685f7e492ca7245d2f46947389f4b438232",
+    "refs/heads/controller/area/B-AUX": "55f8aa08c1d6e8b591e3ff74224e22690608f292",
+    "refs/heads/baux/b05-v2-implementation-001": "b4f4367806c63016dfd8256190807ce5df4c8096"
+  },
+  "checks": {
+    "atlas_verifier": {
+      "command": "PYTHONPATH=src:. scripts/verify-remaining-work-atlas.py --require-prompt-metadata",
+      "result": "PASS"
+    },
+    "packet_preflight": {
+      "command": "PYTHONPATH=src:. python3 scripts/preflight-remaining-work-launch.py packet --task-id H3-B05 --overlay .orchestration/remaining-work/prompts/H3-B05/overlay-current-handoff-20261007.json",
+      "result": "PASS",
+      "reported": {
+        "base_sha": "3db8266985a900b0a8af562631b6c25f58ea8d0c",
+        "core_sha256": "2e7f7cd2562118169875aa11563b1026f96deee5e30f73d871de501f4a890a63",
+        "contract_fingerprints": "MATCH",
+        "dependencies": "MATCH",
+        "problems_and_deltas": "CLEAR_OR_LANE_APPROPRIATE",
+        "resource_lease": 16
+      }
+    },
+    "baux_handoff_receipts": {
+      "result": "PASS",
+      "handoff_receipt": ".orchestration/area-control/B-AUX/receipts/b05-v2-remote-durable-handoff-20261007.json",
+      "source_authority_receipt": ".orchestration/area-control/B-AUX/receipts/b05-v2-source-authority-verification-20261007.json",
+      "candidate_sha": "b4f4367806c63016dfd8256190807ce5df4c8096",
+      "candidate_tree": "631974f93de19f7abf3bf70d0ea1d0a01208ecb4",
+      "source_authority": "8 exact paths AUTHORIZED_CURRENT; unauthorized-count=0",
+      "independent_review": "APPROVE",
+      "independent_exact_verification": "VERIFIED_PASS",
+      "assigned_tests": "112 passed",
+      "candidate_224": "NOT_RUN",
+      "T4_T5": "NOT_EXECUTED"
+    },
+    "dependency_H3-B04": {
+      "result": "PASS",
+      "candidate_sha": "73959e08ce962d9d21d294b29a703afc69e54009",
+      "candidate_tree": "aeed9823c3adc66f8ce6c5d2b2f4bfc0fe4b04df",
+      "binding": "matches H3-B05 overlay and authoritative H3-B04 receipt"
+    },
+    "state_and_scope_boundaries": {
+      "result": "PASS",
+      "H3-B05": "READY; candidate_generation null; no launch authorization recorded",
+      "H3-C05": "PLANNED; candidate_generation null; remains dependency-locked",
+      "H3-F03": "READY; candidate_generation null; no F03 execution evidence in the checked authority state",
+      "canonical_main_mutation": false,
+      "B05_or_C05_state_promotion": false,
+      "Baux_candidate_product_merge": false,
+      "contract_fingerprint_change": false,
+      "execution_branch_base": "3db8266985a900b0a8af562631b6c25f58ea8d0c"
+    }
+  },
+  "disposition": "Exact launch packet and referenced evidence are internally coherent and pass the assigned launch checks. This memo does not launch H3-B05 or authorize later gates.",
+  "evidence_refs": [
+    ".orchestration/remaining-work/prompts/H3-B05/v1.0.1/core.md",
+    ".orchestration/remaining-work/prompts/H3-B05/overlay-current-handoff-20261007.json",
+    ".orchestration/remaining-work/runs/H3-B05/handoff-reconciliation-20261007.json",
+    ".orchestration/remaining-work/runs/H3-B04/receipt.json",
+    ".orchestration/remaining-work/atlas/atlas.json"
+  ]
+}
