@@ -207,11 +207,11 @@ def _product_runtime(args: Any, *, index_operation: bool) -> Any:
     )
     if index_operation:
         # Validate the source-use envelope before opening the model runtime.
-        from .pilot_authorization import (PilotAuthorizationError,
-                                          load_pilot_authorization)
-        from .coordinator import require_index_local_authorization
+        from .pilot_authorization import PilotAuthorizationError
+        from .coordinator import (load_index_local_authorization,
+                                  require_index_local_authorization)
         try:
-            owner_authorization = load_pilot_authorization(Path(authorization))
+            owner_authorization = load_index_local_authorization(Path(authorization))
             require_index_local_authorization(
                 owner_authorization, source_path=Path(args.source),
                 model_contract=model_contract, index_root=Path(args.index_root),

@@ -346,7 +346,7 @@ def test_index_local_cli_rejects_revoked_or_expired_before_runtime(
     authorization_fields.update(changes)
     authorization = PilotAuthorization(**authorization_fields)
     monkeypatch.setattr(
-        "vip_fvs.pilot_authorization.load_pilot_authorization",
+        "vip_fvs.coordinator.load_index_local_authorization",
         lambda _path: authorization,
     )
     monkeypatch.setattr(cli, "_real_runtime", lambda _args: pytest.fail("runtime opened before lifecycle validation"))
@@ -435,3 +435,33 @@ def test_json_loader_rejects_falsey_non_boolean_revocation_before_coordinator_en
             output_root=tmp_path / "output",
         )
     assert engine.index_calls == []
+
+
+def test_index_local_loader_uses_pinned_authorization_when_path_is_replaced(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from vip_fvs import coordinator
+    from vip_fvs.pilot_authorization import load_pilot_authorization as shared_loader
+
+    source_a = tmp_path / "source-a.mp4"
+    source_b = tmp_path / "source-b.mp4"
+    source_a.write_bytes(b"authorization A")
+    source_b.write_bytes(b"authorization B")
+    auth_path = tmp_path / "owner.json"
+    replacement = tmp_path / "replacement.json"
+    _write_extended_authorization(auth_path, source_a, revoked=False)
+    _write_extended_authorization(replacement, source_b, revoked=False)
+    received_paths = []
+
+    def replace_then_load(pinned_path):
+        received_paths.append(Path(pinned_path))
+        auth_path.unlink()
+        replacement.rename(auth_path)
+        return shared_loader(pinned_path)
+
+    monkeypatch.setattr(coordinator, "load_pilot_authorization", replace_then_load)
+    loaded = coordinator.load_index_local_authorization(auth_path)
+
+    assert loaded.source_path == source_a.resolve()
+    assert len(received_paths) == 1
+    assert str(received_paths[0]).startswith("/dev/fd/")

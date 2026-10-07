@@ -1,13 +1,13 @@
 """Fail-closed orchestration for the local functional vertical slice."""
 from __future__ import annotations
 from dataclasses import asdict, dataclass, is_dataclass
-import hashlib, json, subprocess, sys
+import hashlib, json, os, stat, subprocess, sys
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable, Mapping, Protocol, Sequence
 
 from . import local_semantic
-from .pilot_authorization import load_pilot_authorization, require_pilot_authorization
+from .pilot_authorization import PilotAuthorizationError, load_pilot_authorization, require_pilot_authorization
 from .semantic_index import SemanticIndexEngine, SemanticSpace
 
 class CoordinatorNotConfigured(RuntimeError):
@@ -24,6 +24,34 @@ class CoordinatorConfig:
 
 Stage = Callable[[dict[str, Any]], Mapping[str, Any]]
 STAGE_ORDER = ("inventory", "retrieval", "refinement", "editorial", "render", "verification", "qc")
+
+
+def load_index_local_authorization(path: str | Path) -> Any:
+    """Load index-local authorization from one pinned file identity.
+
+    Inspect the raw optional lifecycle flag before the shared loader's legacy
+    coercion, then pass that same open file through /dev/fd to the shared loader.
+    """
+    descriptor = os.open(Path(path), os.O_RDONLY)
+    try:
+        if not stat.S_ISREG(os.fstat(descriptor).st_mode):
+            raise PilotAuthorizationError("REAL_MEDIA_AUTHORIZATION_REQUIRED")
+        chunks: list[bytes] = []
+        while True:
+            chunk = os.read(descriptor, 65536)
+            if not chunk:
+                break
+            chunks.append(chunk)
+        try:
+            raw = json.loads(b"".join(chunks).decode("utf-8"))
+        except (UnicodeError, json.JSONDecodeError) as exc:
+            raise PilotAuthorizationError("PILOT_AUTHORIZATION_UNREADABLE") from exc
+        if isinstance(raw, Mapping) and "revoked" in raw and type(raw["revoked"]) is not bool:
+            raise PilotAuthorizationError("PILOT_AUTHORIZATION_REVOKED_FLAG_INVALID")
+        os.lseek(descriptor, 0, os.SEEK_SET)
+        return load_pilot_authorization(Path(f"/dev/fd/{descriptor}"))
+    finally:
+        os.close(descriptor)
 
 
 def _checked_product_inputs(runtime: Any, semantic_space: Any) -> local_semantic.CheckedLocalSemanticRuntime:
@@ -107,7 +135,7 @@ def index_local_source(
     source_path, root = Path(source), Path(index_root)
     if not checked.fake:
         if isinstance(pilot_authorization, (str, Path)):
-            pilot_authorization = load_pilot_authorization(Path(pilot_authorization))
+            pilot_authorization = load_index_local_authorization(pilot_authorization)
         if model_contract is None or output_root is None:
             raise ValueError("REAL_MEDIA_AUTHORIZATION_CONTEXT_REQUIRED")
         require_index_local_authorization(

@@ -1,0 +1,27 @@
+{
+  "run_id": "H3-B05-REPAIR-G04",
+  "lane": "fd-snapshot-repair-20261007",
+  "base_sha": "4549a9d57baaf1b1cd423007b1d9caac5db4c0a1",
+  "base_tree": "d1c73f293be91d88910025b76b8e0c6f8cb0985a",
+  "problem_id": "B05-FR-G04-001",
+  "disposition": "FIXED",
+  "summary": "Index-local authorization is read once through a coordinator-owned pinned descriptor. Raw optional revoked values must be exact JSON booleans, and the shared loader consumes that same file identity through /dev/fd. CLI validation still precedes runtime creation; coordinator validation still precedes engine use.",
+  "red": "Before the repair, the loader-driven null and numeric-zero CLI/coordinator regressions failed (4 failed) because the shared loader coerced falsey values to false. The replacement-race regression was added with the repair and verifies the pinned descriptor is used after pathname replacement.",
+  "green": "All loader-driven invalid-flag regressions and the pathname replacement regression passed (5 passed); full product-index and CLI-acceptance integration files passed 27 tests.",
+  "verification": [
+    "PYTHONPATH=src:experiments /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/vip_fvs/integration/test_product_index_query.py -k 'falsey_non_boolean' (4 failed before repair)",
+    "PYTHONPATH=src:experiments /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/vip_fvs/integration/test_product_index_query.py -k 'falsey_non_boolean or pinned_authorization' (5 passed)",
+    "PYTHONPATH=src:experiments /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/vip_fvs/integration/test_product_index_query.py tests/vip_fvs/integration/test_cli_acceptance.py (27 passed)",
+    "git diff --check (passed)"
+  ],
+  "changed_paths": [
+    "src/vip_fvs/cli.py",
+    "src/vip_fvs/coordinator.py",
+    "tests/vip_fvs/integration/test_product_index_query.py",
+    ".orchestration/remaining-work/runs/H3-B05/lanes/fd-snapshot-repair-20261007.json"
+  ],
+  "canonical_main_modified": false,
+  "portfolio_authority_modified": false,
+  "remaining_work_authority_modified": false,
+  "push_performed": false
+}
