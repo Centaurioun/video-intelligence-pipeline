@@ -1,0 +1,76 @@
+{
+  "schema_version": "area-to-portfolio-handoff.v1",
+  "goal_id": "AREA_D_AUTONOMOUS_D02_D05_COMPLETION",
+  "area": "D",
+  "status": "BLOCKED_OWNER_AUTHORITY_REQUIRED",
+  "controller_ref": "refs/heads/controller/area/D",
+  "observed_authority": {
+    "ref": "refs/heads/controller/remaining-work/authoritative",
+    "sha": "b1ef6b71fa5efc8fa748d5557e747fa1f1b66005"
+  },
+  "dependency_disposition": {
+    "h3_c05": {
+      "state": "VERIFIED",
+      "candidate_sha": "8058309f465d87cb2b468e830cdb711a20ad59b4"
+    },
+    "h3_d02": {
+      "state": "VERIFIED_AND_ACCEPTED",
+      "candidate_sha": "05283ba6aee71834c2fdcadfa677549ccbdf8f8c"
+    },
+    "h3_d03": {
+      "state": "VERIFIED_PRESERVED",
+      "candidate_sha": "40f468214d2c939ab11ead5d9c9d142bd63b2cca"
+    },
+    "h3_d04": {
+      "state": "VERIFIED_PRESERVED",
+      "candidate_sha": "568095a1ad3caad120abeacbdd8cf0492f1f9b35"
+    },
+    "fresh_d03_d04_reconciliation": {
+      "result": "Candidate commits/trees and consumed-contract fingerprints matched the D05 materialized overlay and registry at the reconciliation snapshot.",
+      "semantic_qualification": "Current authority subsequently established a meaning-level incompatibility in omission status; D03/D04 remain historically VERIFIED, but D05 dependency semantics are not jointly satisfied."
+    }
+  },
+  "d05": {
+    "frozen_core": ".orchestration/remaining-work/prompts/H3-D05/v1.0.1/core.md",
+    "frozen_core_sha256": "4e9428b31f108edbcc2ebdb9d9da276d8978f66266d9499cd7327405f82523bbd",
+    "status": "DIRTY_BY_CONTRACT_DELTA",
+    "accepted_candidate": null,
+    "exploratory_only": {
+      "worktree": "/Users/yusuf/.codex/worktrees/h3-d05-integration-20261007/video-intelligence-pipeline",
+      "branch": "execution/h3-d05-integration-20261007",
+      "head": "245cd4b9bc840f16fd3679d1a57fc19768471ed4",
+      "uncommitted_paths": [
+        "src/gate1/harness.py",
+        "src/gate1/cli.py",
+        "tests/gate1/fixtures/generated_cases.py",
+        "tests/gate1/integration/test_generated_valid_cases.py",
+        "tests/gate1/integration/test_generated_invalid_cases.py",
+        "tests/gate1/integration/test_generated_determinism_and_side_effects.py"
+      ],
+      "disposition": "Preserved exploratory only; not BUILD_GREEN, not pushed, not eligible for integration."
+    }
+  },
+  "blocking_problem": {
+    "problem_id": "H3-D05-CONTRACT-001",
+    "status": "OPEN_OWNER_AUTHORITY_REQUIRED",
+    "classification": "D03_D04_OMISSION_STATUS_INCOMPATIBILITY",
+    "evidence": "D03 ranking treats absent vector with no failure evidence as OMITTED. D04 independent verifier classifies null candidate vector as FAILED and requires exact recomputed ranking equality. D05 v1.0.1 requires a valid partial/omission generated case, explicit omission accounting, and D04 verifier acceptance; material predecessor mismatch must remain DIRTY rather than being hidden by a shim.",
+    "owner_choices": [
+      "A: Authorize a separately scoped D04 verifier/schema correction that preserves OMITTED distinctly, followed by exact reconciliation and a successor D05 launch.",
+      "B: Authorize a versioned D05 core change accepting D04 FAILED representation while retaining explicit omission provenance."
+    ],
+    "until_authorized": "Stop D05 implementation and keep H3-G01 and H3-G03 parked."
+  },
+  "verification_and_durability": {
+    "workspace_verifier": "Known baseline failure: requires local branch main; flags four existing Gate-0 source paths; reference-pack source/map integrity fails; prototype .env.local absent in isolated checkout.",
+    "secret_scan": "PASS_NO_HIGH_CONFIDENCE_MATCHES",
+    "canonical_main": {
+      "local_sha": "3db8266985a900b0a8af562631b6c25f58ea8d0c",
+      "origin_sha": "1bdf57b423ae84034184b8c4d2c441616c78301f",
+      "mutated": false
+    },
+    "global_atlas": "Not modified.",
+    "d05_exploratory_branch": "Not pushed or integrated."
+  },
+  "resume_condition": "Portfolio/owner records explicit authority for A or B; controller then reconciles current exact authority and contracts before continuing."
+}
