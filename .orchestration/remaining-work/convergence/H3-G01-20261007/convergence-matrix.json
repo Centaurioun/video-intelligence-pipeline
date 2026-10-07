@@ -3,8 +3,12 @@
     "atlas_blob_oid": "48d0dd4c51fd9a5dd168c5dc400107c0f77a4394",
     "atlas_sha256": "3f6024e67d53a2c0a36bbfa11383b40e2b7020e59527e3af69ea8f575bf5fb81",
     "ref": "refs/remotes/origin/controller/remaining-work/authoritative",
-    "sha": "c96146b878693174ffdfa22dc95b006f53d43fc9"
+    "sha": "e74423adbca227291f25ae1f912c22952e6d14ed"
   },
+  "authority_rebind_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-004/authority-rebind.json",
+  "authority_rebind_sha256": "1fb983d823d19156e1af1957bf0e4ba786ea970fa297d7d32dad25b2283a4dc9",
+  "authority_reconciliation_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/authority-reconciliation-005.json",
+  "authority_reconciliation_sha256": "40b64733949eee82f1d1d953e1123e92c12e30fbede62202e537e4168af3b1eb",
   "base_sha": "bf38646e4fa434eda1aaf4990903eaeb06904deb",
   "canonical_main_mutated": false,
   "consumed_contracts": {
@@ -90,13 +94,15 @@
   ],
   "goal_id": "AREA_G_AUTONOMOUS_FINAL_CONVERGENCE_G01_G03",
   "lane_memos": [
+    ".orchestration/remaining-work/convergence/H3-G01-20261007/authority-reconciliation-005.json",
     ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-003/lanes/adversarial_critic.json",
     ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-003/lanes/candidate_provenance.json",
     ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-003/lanes/contract_delta.json",
     ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-003/lanes/integration_order.json",
     ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-003/lanes/path_overlap.json",
     ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-003/lanes/problem_audit.json",
-    ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-003/lanes/verification_debt.json"
+    ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-003/lanes/verification_debt.json",
+    ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-004/authority-rebind.json"
   ],
   "pairwise_interactions": [
     {
@@ -295,11 +301,11 @@
       "relationship": "DIVERGENT"
     }
   ],
+  "prior_authority_sha": "c96146b878693174ffdfa22dc95b006f53d43fc9",
   "problems": {
     "open_root_problem_ids": [],
     "record_ambiguities": [
-      "A07 Problem record nested accepted_a06 SHA a459... is stale vs current A06 e81... and A07 parent e81...",
-      "A07 standalone verification.json missing from current authority; acceptance receipt summarizes result."
+      "A07 Problem record nested accepted_a06 SHA a459... is stale; current A06 e81... is confirmed by exact compatibility-requalification-current-a06.json and A07 verification receipt."
     ],
     "resolved_historical_problem_ids": [
       "H3-A07-PREDECESSOR-COMPAT-001",
@@ -344,7 +350,7 @@
       ],
       "id": "H3-A07",
       "notes": [
-        "standalone verification receipt absent; current readiness acceptance binds exact identity and summarizes checks"
+        "Previously missing standalone verification and current-A06 compatibility receipts are now present in authority e74423ad and byte-pinned by the readiness acceptance. Historical Problem still has a stale nested A06 identity, but current A07 parent and compatibility receipt bind e81..."
       ],
       "parent": "e81afeff19362c2e39a6b39d991f5843988910bd",
       "review": "PASS_NO_FINDINGS",
@@ -352,7 +358,7 @@
       "sha": "a7f57f08d8b3755a81751627a9566088633129f3",
       "state": "VERIFIED",
       "tree": "b2f32c8908ed57be92494b9603168817269bca61",
-      "verification_ref": ".orchestration/remaining-work/runs/portfolio-controller/area-a07-acceptance-g01-readiness-20261007.json"
+      "verification_ref": ".orchestration/remaining-work/runs/H3-A07/verification.json"
     },
     {
       "changed_paths": [
@@ -439,9 +445,9 @@
       "verification_ref": ".orchestration/remaining-work/runs/H3-F03/fresh-authority-reconciliation-20261007.json#VERIFIED"
     }
   ],
-  "run_id": "H3-G01-20261007-GEN-003",
+  "run_id": "H3-G01-20261007-GEN-004",
   "schema_version": "h3-g01-convergence-matrix.v1",
-  "status": "VERIFIED_WITH_DOWNSTREAM_G02_BLOCKERS",
+  "status": "VERIFIED_WITH_CURRENT_AUTHORITY_AND_DOWNSTREAM_G02_BLOCKERS",
   "unlocks": [
     "H3-G01 convergence artifact set complete; G02 still blocked pending exact base/preflight and named blockers. G03 remains locked."
   ]

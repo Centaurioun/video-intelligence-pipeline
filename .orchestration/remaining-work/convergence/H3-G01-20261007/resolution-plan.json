@@ -8,6 +8,10 @@
     "Do not integrate current E05 candidate unless exact review is approved and write-domain scope is compliant or explicitly amended.",
     "Do not mutate canonical main."
   ],
+  "authority_rebind_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-004/authority-rebind.json",
+  "authority_reconciliation_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/authority-reconciliation-005.json",
+  "authority_reconciliation_sha256": "40b64733949eee82f1d1d953e1123e92c12e30fbede62202e537e4168af3b1eb",
+  "authority_sha": "e74423adbca227291f25ae1f912c22952e6d14ed",
   "canonical_main_mutated": false,
   "dependency_lineage_gates": [
     {
@@ -50,7 +54,12 @@
     "H3-G02-SOURCEAUTH-001"
   ],
   "g03_unlocked": false,
+  "limitations": [
+    "A07 Problem contains stale nested accepted_a06 SHA a459..., but its current evidence/top-level fields, standalone compatibility receipt, and A07 parent bind current A06 e81...; preserve the nested field as a historical-record inconsistency.",
+    "G02 remains blocked by exact A07 base/sourceauth, E05 scope/review, and F03 base/sourceauth gates."
+  ],
   "matrix_ref": "convergence-matrix.json",
+  "matrix_sha256": "113c8e60d18ff71d3883c58ecd7e9ba7358802e59322cef468445c02015d191b",
   "order": [
     "H3-A07",
     "H3-B05",
@@ -97,7 +106,7 @@
       "tree": "99676eb6187809ce28ae7829b19246e52288caec"
     }
   ],
-  "run_id": "H3-G01-20261007-GEN-003",
+  "run_id": "H3-G01-20261007-GEN-004",
   "schema_version": "h3-g01-resolution-plan.v1",
   "status": "READY_FOR_G02_PREFLIGHT_ONLY; NOT_READY_FOR_G02_MUTATION",
   "stop_conditions": [
@@ -106,5 +115,13 @@
     "E05 exact review remains REVISE or outside scope.",
     "F03 source/base lineage not authorized and exact.",
     "G02 base is not fresh/current or blockers remain."
-  ]
+  ],
+  "verification_refs": {
+    "H3-A07": ".orchestration/remaining-work/runs/H3-A07/verification.json",
+    "H3-B05": ".orchestration/remaining-work/runs/H3-B05/canonical-adoption-20261007.json#VERIFIED",
+    "H3-C05": ".orchestration/remaining-work/runs/H3-C05/fresh-verification-20261007/verification.json",
+    "H3-D05": ".orchestration/remaining-work/runs/portfolio-controller/area-d05-acceptance-20261007.json#fresh_reconciliation",
+    "H3-E05": ".orchestration/worker-receipts/E/H3-E05-G14-EXACT-VERIFICATION-20261006/g14.json",
+    "H3-F03": ".orchestration/remaining-work/runs/H3-F03/fresh-authority-reconciliation-20261007.json#VERIFIED"
+  }
 }

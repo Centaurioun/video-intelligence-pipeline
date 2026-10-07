@@ -1,0 +1,223 @@
+{
+  "authority": {
+    "atlas_blob_oid": "48d0dd4c51fd9a5dd168c5dc400107c0f77a4394",
+    "atlas_sha256": "3f6024e67d53a2c0a36bbfa11383b40e2b7020e59527e3af69ea8f575bf5fb81",
+    "ref": "refs/remotes/origin/controller/remaining-work/authoritative",
+    "sha": "e74423adbca227291f25ae1f912c22952e6d14ed"
+  },
+  "authority_rebind_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-004/authority-rebind.json",
+  "authority_rebind_sha256": "1fb983d823d19156e1af1957bf0e4ba786ea970fa297d7d32dad25b2283a4dc9",
+  "base_ref": "refs/heads/controller/area/G",
+  "base_sha": "bf38646e4fa434eda1aaf4990903eaeb06904deb",
+  "carried_forward_lane_generation": "H3-G01-20261007-GEN-003",
+  "dependency_heads": {
+    "H3-A07": {
+      "contract_fingerprints": {
+        "canonical_contracts": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b",
+        "gate0_projection_successor_plan": "5770a349b2b052e201d9c49b78092cb41bb38d39",
+        "gate0_projection_successor_spec": "d3d7a4611e375317e651049bceb345fe0d879744",
+        "gate0_rev18_plan_v7": "aad90adfedd616eee25b8302ce4f937130462bd6",
+        "gate0_task4_successor_amendment": "bb2a6ccb28ce6a09f3e6aa2481f20faa54d63d96"
+      },
+      "feature_review_state": {
+        "disposition": "PASS_NO_FINDINGS",
+        "receipt": ".orchestration/remaining-work/runs/portfolio-controller/area-a07-acceptance-g01-readiness-20261007.json"
+      },
+      "open_problem_ids": [],
+      "parents": [
+        "e81afeff19362c2e39a6b39d991f5843988910bd"
+      ],
+      "produced_contracts": [],
+      "sha": "a7f57f08d8b3755a81751627a9566088633129f3",
+      "state": "VERIFIED",
+      "terminal_evidence_refs": [
+        ".orchestration/remaining-work/runs/portfolio-controller/area-a07-acceptance-g01-readiness-20261007.json",
+        ".orchestration/remaining-work/runs/H3-A07/verification.json"
+      ],
+      "tree": "b2f32c8908ed57be92494b9603168817269bca61",
+      "verification_ref": ".orchestration/remaining-work/runs/H3-A07/verification.json"
+    },
+    "H3-B05": {
+      "contract_fingerprints": {
+        "resource_policy_v5": "4e6f887a5b1e6b9855736adfe63fc6ac93ea5da9",
+        "vip_fvs_cli": "821bcd239baa60d5feae77bf55db2aa8489a07c3",
+        "vip_fvs_coordinator": "a4ed02c92cb03aa4e56ab600e34f4f1cb4fc416e",
+        "vip_fvs_retrieval_adapter": "348bf9979e5c2e0a77e338e7cb5ff84910db2ad6",
+        "vip_fvs_semantic_index": "e81fd15ee243b59b02bace14131c9d6b39b66701"
+      },
+      "feature_review_state": {
+        "disposition": "REVIEW_STATUS_TO_AUDIT"
+      },
+      "open_problem_ids": [],
+      "parents": [
+        "3db8266985a900b0a8af562631b6c25f58ea8d0c"
+      ],
+      "produced_contracts": [
+        {
+          "fingerprint": "18ce7f476a6d3e2ce8565645f57724b291a19ac5",
+          "id": "vip_fvs_coordinator"
+        },
+        {
+          "fingerprint": "6e5bcb6295416c1e8975a7f275807e16480f39d8",
+          "id": "vip_fvs_cli"
+        }
+      ],
+      "sha": "7daf80e7acac7ef33ff5958dde753415992e578f",
+      "state": "VERIFIED",
+      "terminal_evidence_refs": [
+        ".orchestration/remaining-work/runs/H3-B05/canonical-adoption-20261007.json#VERIFIED"
+      ],
+      "tree": "bbd4bd4373c1d0ed72da39f8a9cc0c4cf986c941",
+      "verification_ref": ".orchestration/remaining-work/runs/H3-B05/canonical-adoption-20261007.json#VERIFIED"
+    },
+    "H3-C05": {
+      "contract_fingerprints": {
+        "canonical_contracts": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b",
+        "locator_source_observation_semantics_v1": "8dcbaaff709457652c9bc46ccf627f3854ae4f66",
+        "vip_fvs_cli": "6e5bcb6295416c1e8975a7f275807e16480f39d8",
+        "vip_fvs_cli_multi_source_query": "25af12177acb56f7a1cc6e431726003038b29fa4",
+        "vip_fvs_coordinator": "18ce7f476a6d3e2ce8565645f57724b291a19ac5",
+        "vip_fvs_multi_source_retrieval": "0e0487815de35efb4050bde6577c6db324148c2e",
+        "vip_fvs_retrieval_adapter": "348bf9979e5c2e0a77e338e7cb5ff84910db2ad6",
+        "vip_fvs_semantic_index": "e81fd15ee243b59b02bace14131c9d6b39b66701"
+      },
+      "feature_review_state": {
+        "disposition": "REVIEW_STATUS_TO_AUDIT"
+      },
+      "open_problem_ids": [],
+      "parents": [
+        "39ea826396834da12067c8878a618fd271f87a84"
+      ],
+      "produced_contracts": [
+        {
+          "fingerprint": "25af12177acb56f7a1cc6e431726003038b29fa4",
+          "id": "vip_fvs_cli_multi_source_query"
+        },
+        {
+          "fingerprint": "0e0487815de35efb4050bde6577c6db324148c2e",
+          "id": "vip_fvs_multi_source_retrieval"
+        }
+      ],
+      "sha": "8058309f465d87cb2b468e830cdb711a20ad59b4",
+      "state": "VERIFIED",
+      "terminal_evidence_refs": [
+        ".orchestration/remaining-work/runs/H3-C05/fresh-verification-20261007/verification.json"
+      ],
+      "tree": "3c44fb9e5d87229bc365543cd0329b5ab070ae3a",
+      "verification_ref": ".orchestration/remaining-work/runs/H3-C05/fresh-verification-20261007/verification.json"
+    },
+    "H3-D05": {
+      "contract_fingerprints": {
+        "canonical_contracts": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b",
+        "execution_bootstrap_handoff": "ce96d0cead988a48fa3b3387fac029309f8baf62",
+        "gate1_benchmark_spec": "0ee6fee4851a8087f63aba12f626b513c5563915",
+        "gate1_synthetic_candidate": "2db80cdc666ef28e00e078db53d107b00a2bd41c",
+        "gate1_synthetic_plan": "6910b3c74278255b533f74ebc0af413e44ea63e5",
+        "vip_fvs_retrieval_adapter": "348bf9979e5c2e0a77e338e7cb5ff84910db2ad6"
+      },
+      "feature_review_state": {
+        "disposition": "APPROVE_NO_BLOCKING_FINDINGS"
+      },
+      "open_problem_ids": [],
+      "parents": [
+        "e5880a85e070d52eb63ba0eaf2a74b867c576726"
+      ],
+      "produced_contracts": [],
+      "sha": "766a04213d95b1aba22dd09146471bbf30801635",
+      "state": "VERIFIED",
+      "terminal_evidence_refs": [
+        ".orchestration/remaining-work/runs/portfolio-controller/area-d05-acceptance-20261007.json#fresh_reconciliation"
+      ],
+      "tree": "1e46eb8996a8b38d1ee99e0137efe5bc2903bbab",
+      "verification_ref": ".orchestration/remaining-work/runs/portfolio-controller/area-d05-acceptance-20261007.json#fresh_reconciliation"
+    },
+    "H3-E05": {
+      "contract_fingerprints": {
+        "gate3_qc": "e9161a659625dea00fb2b2cb5d269c2cc56de5af",
+        "gate3_reconciliation": "a2e524da259598a8252185df41ea94e023947f80",
+        "real_source_fvs_reconciliation": "18f4817073e24a24661bdb8e8f49fb0c5fdf2d22",
+        "vip_fvs_preview_qc": "9b42e82439318fbbe1a0372eba8d1793d33a5442",
+        "vip_fvs_preview_receipt": "846a5a9c065e50bf7a823bc795d3f180c260c260",
+        "vip_fvs_preview_verifier": "da5145cc94ccc7186978151113680b210d1a0e67"
+      },
+      "feature_review_state": {
+        "audit_required": true,
+        "disposition": "NOT_OBSERVED_IN_CURRENT_ATLAS"
+      },
+      "open_problem_ids": [],
+      "parents": [
+        "c54bffa73d5975fcd641bb7b67b9a3bd742c298c"
+      ],
+      "produced_contracts": [
+        {
+          "fingerprint": "693d65be313d7c5e7552a13e17ce136c3344fc90",
+          "id": "vip_fvs_preview_verifier"
+        },
+        {
+          "fingerprint": "ac71d7aafe4c60af50ab163514a5eec22eace2be",
+          "id": "vip_fvs_preview_qc"
+        },
+        {
+          "fingerprint": "95c4de3c2d86e6b696e1edb780fe2962d6174385",
+          "id": "vip_fvs_preview_receipt"
+        }
+      ],
+      "sha": "e52b91d38a9f9c6651a4203eccbe59b03d908905",
+      "state": "VERIFIED",
+      "terminal_evidence_refs": [
+        ".orchestration/worker-receipts/E/H3-E05-G14-EXACT-VERIFICATION-20261006/g14.json"
+      ],
+      "tree": "890816e1cd1913fed7f745bf798957c7873d816f",
+      "verification_ref": ".orchestration/worker-receipts/E/H3-E05-G14-EXACT-VERIFICATION-20261006/g14.json"
+    },
+    "H3-F03": {
+      "contract_fingerprints": {
+        "canonical_contracts": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b",
+        "gate2_cli_candidate": "ce1004bca5a5912dc08abc29f2ea4609fda58d87",
+        "gate2_decision_candidate": "061d8b9bf2c32c3d7ba68cb7e70c6c99478a045e",
+        "gate2_discrimination_candidate": "c78ad0b63693d73d22ed4faacf0858a8cfdc03d3",
+        "gate2_disposition_schema_candidate": "c2052f28b8bd6e9e12eae0903269cc095d264e9e",
+        "gate2_experiments_candidate": "0a4e1f57274ea1b7575ac6e0b96327fd1e515a9c",
+        "gate2_reconciliation": "063ae16e9ae6122bd5a460e80a4b167aa0d60a4e",
+        "gate2_synthetic_candidate": "88bff2e1be00bf3717a48c00a3529cabce3d16b5",
+        "gate2_verify_candidate": "a692e5036a8d5c75251b1c2416bbafda5ead2368",
+        "persistent_index_attempt4": "279c585d62becee5d369077c063d634fe54524a5",
+        "resource_policy_v5": "4e6f887a5b1e6b9855736adfe63fc6ac93ea5da9"
+      },
+      "feature_review_state": {
+        "disposition": "REVIEW_STATUS_TO_AUDIT"
+      },
+      "open_problem_ids": [],
+      "parents": [
+        "c5615f8a1a94f1de9b9d48fe22c39e7db5ebccca"
+      ],
+      "produced_contracts": [],
+      "sha": "c9973e1e59217c0b51d52d58422d8908219e2a77",
+      "state": "VERIFIED",
+      "terminal_evidence_refs": [
+        ".orchestration/remaining-work/runs/H3-F03/fresh-authority-reconciliation-20261007.json#VERIFIED"
+      ],
+      "tree": "99676eb6187809ce28ae7829b19246e52288caec",
+      "verification_ref": ".orchestration/remaining-work/runs/H3-F03/fresh-authority-reconciliation-20261007.json#VERIFIED"
+    }
+  },
+  "frozen_core": {
+    "ref": ".orchestration/remaining-work/prompts/H3-G01/core.md",
+    "sha256": "42c7f2eddc4735a66d9cd61320b822abb9be3f18e709375c20e9875eaaf4fa61",
+    "version": "h3-g01-core-v1.0.0"
+  },
+  "lane_status": "PRIOR_READ_ONLY_LANES_REBOUND_AFTER_VECTOR_AND_DELTA_IDENTITY_RECHECK",
+  "prior_generation": "H3-G01-20261007-GEN-003",
+  "run_id": "H3-G01-20261007-GEN-004",
+  "schema_version": "remaining-work-launch-overlay.v1",
+  "scope_limits": {
+    "no_canonical_main_mutation": true,
+    "no_gate_promotion": true,
+    "no_product_mutation": true,
+    "no_protected_archive_execution": true,
+    "no_provider_or_cloud": true
+  },
+  "task_id": "H3-G01",
+  "version": "g01-launch-overlay-20261007-v4.0.0",
+  "worktree": "/private/tmp/area-controller-g-20261007"
+}
