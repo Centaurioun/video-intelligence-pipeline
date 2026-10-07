@@ -41,18 +41,19 @@
   "authorization_flags": {
     "exact_source_paths_authorized": true,
     "wildcard_source_grants_authorized": false,
-    "product_implementation_authorized_in_this_goal": false,
     "candidate_224_identity_or_admission_authorized": false,
     "t4_execution_authorized": false,
     "t5_execution_or_dispatch_authorized": false,
     "canonical_main_integration_authorized": false,
     "remaining_work_atlas_mutation_authorized": false,
     "gate_promotion_authorized": false,
-    "force_push_authorized": false
+    "force_push_authorized": false,
+    "source_write_authority_granted_on_exact_branch": true,
+    "product_implementation_performed_in_this_goal": false
   },
   "baux_owner_decision_identity": "B-AUX-B05-VERSIONED-AUTHORITY-PACKAGE-20261006",
   "task_packet_schema": "execution-root-task-packet.v1",
-  "task_packet_blob": "485af869e85f0933960977db567ec90c3d4f3ae7",
+  "task_packet_blob": "8028d85a8bb4255f320c5e851a44b181cb41e424",
   "authority_boundary": "This grant is exact-path bounded. It authorizes only the eight listed source files on the exact root branch after fixed-ref resolution. No src/** or package wildcard is granted.",
   "roots": [
     {
@@ -63,7 +64,7 @@
       "candidate_sha": "b4f4367806c63016dfd8256190807ce5df4c8096",
       "candidate_tree": "631974f93de19f7abf3bf70d0ea1d0a01208ecb4",
       "task_packet_path": ".orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20261007-b05-v2-identity-support/task-packet.json",
-      "task_packet_blob": "485af869e85f0933960977db567ec90c3d4f3ae7",
+      "task_packet_blob": "8028d85a8bb4255f320c5e851a44b181cb41e424",
       "product_paths": [
         "src/b05_identity_v2/__init__.py",
         "src/b05_identity_v2/canonical.py",
