@@ -1,0 +1,32 @@
+{
+  "schema_version": "h3-f03-feature-review.v1",
+  "task": "H3-F03_SCALE_RESTART_MECHANISM_DISPOSITION_EXECUTION",
+  "candidate_sha": "c9973e1e59217c0b51d52d58422d8908219e2a77",
+  "candidate_tree": "99676eb6187809ce28ae7829b19246e52288caec",
+  "disposition": "APPROVE",
+  "summary": "Reviewed exact candidate and its frozen inputs. The verifier binds preregistration bytes by SHA-256 and derives metric definitions, repetitions, bounds, and optional deficit classes from parsed preregistration data; envelope candidate identity must match pinned F02; observations bind to pinned dependency heads and raw carrier bytes; the CLI verifies before disposition and actual generated evidence yields BR-7 because required carriers are NOT_OBSERVED. Adoption, production, and gate promotion remain false.",
+  "findings": [],
+  "non_blocking_observations": [
+    {
+      "severity": "LOW",
+      "path": "src/gate2/verify.py",
+      "line": 12,
+      "finding": "Path is imported twice. Cosmetic only; no behavioral impact."
+    }
+  ],
+  "verification": {
+    "focused_command": "PYTHONPATH=experiments:src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/gate2",
+    "focused_result": "99 passed",
+    "actual_measurement_cli": "PYTHONPATH=experiments:src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m gate2.cli decide --input .orchestration/remaining-work/runs/H3-F03/measurement/metrics-001/evidence-envelope.json --contract .orchestration/remaining-work/runs/H3-F03/measurement/metrics-001/decision-contract.json",
+    "actual_measurement_result": "exit 0; BR-7; synthetic/generated; production_eligible=false; gate_promotion=false; mechanism_adopted=false; all mechanism adopted flags false"
+  },
+  "scope_checked": [
+    "exact frozen core digest in G02 launch overlay",
+    "launch-overlay G02 exact verification receipt",
+    "envelope candidate and pinned F02 consistency",
+    "dependency provenance and raw-carrier content hashes",
+    "preregistration digest and derived definitions including repetitions, bounds, and optional classes",
+    "schema safety flags and per-mechanism adoption=false",
+    "actual measurement evidence through CLI disposition"
+  ]
+}
