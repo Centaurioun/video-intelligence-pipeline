@@ -1,0 +1,92 @@
+{
+  "schema_version": "h3-b05-exact-verification.v1",
+  "run_lane_id": "H3-B05-EXACT-VERIFY-G5",
+  "generation": 5,
+  "candidate": {
+    "ref": "origin/execution/h3-b05-current-handoff-20261007",
+    "sha": "fa7018d479aad00bf9a9132c56efae3b38dd195c",
+    "tree": "e45c4aa2d264c29acd4a1f39be9dede3f0c4d8a5",
+    "base_sha": "74773c74974ca606975ab606e27ce4ccbbead411",
+    "base_tree": "13492ccb3fee1bb6f2c30de456df3d42a1e37c1c",
+    "candidate_parent_sha": "9041a6d49b7480a54dfdf4adeb54e6159c97f031",
+    "verification_worktree": "/private/tmp/h3-b05-exact-verify-g5",
+    "preflight_worktree": "/private/tmp/h3-b05-current-handoff-20261007"
+  },
+  "verdict": "VERIFIED_FAIL_NEEDS_WORK",
+  "checks": {
+    "exact_candidate_identity": {
+      "status": "PASS",
+      "output": "Fresh-fetched execution ref matched the assigned candidate SHA/tree; candidate is descendant of exact base."
+    },
+    "focused_tests": {
+      "status": "PASS",
+      "command": "PYTHONPATH=experiments:src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/vip_fvs/unit/test_coordinator.py tests/vip_fvs/integration/test_cli_acceptance.py tests/vip_fvs/integration/test_product_index_query.py tests/vip_fvs/adversarial/test_v4_pre_runtime_authorization.py tests/vip_fvs/integration/test_local_semantic_synthetic.py",
+      "output": "48 passed in 0.70s"
+    },
+    "compileall": {
+      "status": "PASS",
+      "command": "python3 -m compileall -q src/vip_fvs"
+    },
+    "diff_check": {
+      "status": "PASS",
+      "command": "git diff --check 74773c74974ca606975ab606e27ce4ccbbead411 fa7018d479aad00bf9a9132c56efae3b38dd195c"
+    },
+    "atlas_verifier": {
+      "status": "PASS",
+      "command": "PYTHONPATH=src:. python3 scripts/verify-remaining-work-atlas.py --require-prompt-metadata",
+      "output": "ATLAS-VERIFY status=PASS"
+    },
+    "b05_launch_preflight": {
+      "status": "PASS",
+      "command": "PYTHONPATH=src:experiments:scripts python3 scripts/preflight-remaining-work-launch.py workspace --root /private/tmp/p0a-f02-authority-reconciliation-20261007 --task-id H3-B05 --overlay .orchestration/remaining-work/prompts/H3-B05/overlay-current-handoff-20261007.json --worktree /private/tmp/h3-b05-current-handoff-20261007",
+      "output": "status=PASS; base_sha=3db8266985a900b0a8af562631b6c25f58ea8d0c; head_sha=fa7018d479aad00bf9a9132c56efae3b38dd195c; branch=execution/h3-b05-current-handoff-20261007; dependency_materialization H3-B04=73959e08ce962d9d21d294b29a703afc69e54009; problems=[]"
+    },
+    "authorized_write_domain": {
+      "status": "FAIL",
+      "evidence": "Frozen H3-B05 core Exclusive write domain and Atlas write_domain authorize src/vip_fvs/cli.py, src/vip_fvs/coordinator.py, tests/vip_fvs/integration/test_product_index_query.py, and H3-B05 run receipts. Candidate also modifies src/vip_fvs/pilot_authorization.py. It is outside both recorded write-domain lists. Exact candidate diff confirms this source-path delta."
+    },
+    "contract_fingerprints": {
+      "status": "PASS",
+      "evidence": "Atlas contract registry and H3-B05 consumed_contract fingerprints are unchanged from the frozen candidate base; no in-candidate contract/Atlas edits."
+    },
+    "baux_product_source_merge": {
+      "status": "PASS",
+      "evidence": "No B-AUX product source paths occur in candidate diff."
+    }
+  },
+  "state_and_boundary_checks": {
+    "fresh_fetched_canonical_main": {
+      "sha": "3db8266985a900b0a8af562631b6c25f58ea8d0c",
+      "status": "UNCHANGED"
+    },
+    "atlas_states": {
+      "H3-B05": "READY",
+      "H3-C05": "PLANNED_LOCKED",
+      "H3-F03": "READY_DEPENDENCY_DERIVED_NOT_EXECUTED"
+    },
+    "cli_exclusive_ownership": "PASS: H3-B05 overlay identifies src/vip_fvs/cli.py as exclusive to this task at this execution point.",
+    "c05": "LOCKED: Atlas remains PLANNED with candidate_generation null; no C05 launch/promotion is evidenced.",
+    "f03": "NOT_EXECUTED: .orchestration/remaining-work/runs/H3-F02/durable-f03-handoff.json records f03_executed=false; no F03 implementation paths are in candidate diff.",
+    "f02_evidence_boundary": "F02 apparatus remains synthetic/generated; this verifier does not promote real Gate-2 workload, M4 readiness, Gate promotion, or archive-scale readiness.",
+    "candidate_changed_paths": [
+      ".orchestration/remaining-work/runs/H3-B05/lanes/auth-expiry-repair-20261007.json",
+      ".orchestration/remaining-work/runs/H3-B05/lanes/cli-implementation-20261007.json",
+      ".orchestration/remaining-work/runs/H3-B05/lanes/coordinator-implementation-20261007.json",
+      ".orchestration/remaining-work/runs/H3-B05/lanes/loader-type-repair-20261007.json",
+      ".orchestration/remaining-work/runs/H3-B05/lanes/revoked-type-repair-20261007.json",
+      ".orchestration/remaining-work/runs/H3-B05/review-generation-1/feature-review.json",
+      ".orchestration/remaining-work/runs/H3-B05/review-generation-2/feature-review.json",
+      ".orchestration/remaining-work/runs/H3-B05/review-generation-3/feature-review.json",
+      ".orchestration/remaining-work/runs/H3-B05/verification/candidate-generation-1/verification.json",
+      ".orchestration/remaining-work/runs/H3-B05/verification/candidate-generation-2/verification.json",
+      ".orchestration/remaining-work/runs/H3-B05/verification/candidate-generation-3/verification.json",
+      ".orchestration/remaining-work/runs/H3-B05/verification/candidate-generation-4/verification.json",
+      "src/vip_fvs/cli.py",
+      "src/vip_fvs/coordinator.py",
+      "src/vip_fvs/pilot_authorization.py",
+      "tests/vip_fvs/integration/test_product_index_query.py"
+    ],
+    "memo_only_change": true
+  },
+  "push_status": "NOT_PUSHED"
+}
