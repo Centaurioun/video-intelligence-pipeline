@@ -1,6 +1,8 @@
 """Task-7/8 checks for explicit-handoff N4B sealing."""
 import ast
 import inspect
+from pathlib import Path
+import subprocess
 from typing import get_type_hints
 
 from gate0.feasibility import macos_stage_b_evidence_seal as seal
@@ -74,6 +76,12 @@ def test_tasks12_13_14_16_s9_inventory_is_exact():
 
 
 def test_task15_has_no_successor_behavior_delta():
+    repository = Path(__file__).resolve().parents[3]
+    successor_spec = subprocess.run(
+        ("git", "cat-file", "blob", "d3d7a4611e375317e651049bceb345fe0d879744"),
+        cwd=repository, check=True, stdout=subprocess.PIPE,
+    ).stdout
+    assert b"Task 15 has no behavior or authority change." in successor_spec
     contract = INTERFACE_MANIFEST["successor_task10_compatibility"]
     assert contract["changed_downstream_tasks"] == (10, 11, 12, 13, 14, 16)
     assert 15 not in contract["changed_downstream_tasks"]

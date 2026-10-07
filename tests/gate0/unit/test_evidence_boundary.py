@@ -1304,3 +1304,118 @@ def test_seal_n4b_builds_exact_additive_tree(n4a_lineage, monkeypatch):
     )
     for path, data in zip(sealed.projection_members, expected):
         assert seal_git.read_blob_at(sealed.commit_sha, path) == data
+
+
+def _produce_registered_n4a_handoff(n4a_lineage, monkeypatch):
+    boundary = _boundary()
+    from gate0.feasibility import macos_stage_b_evidence_seal as seal_mod
+
+    def fake_process(s2, build_context, private_s2_file, env):
+        write_capture_bundle(build_context.sealed_destination.application_path)
+        return subprocess.CompletedProcess(("synthetic-build",), 0, b"", b"")
+
+    monkeypatch.setattr(boundary, "_run_stage_b_build_process", fake_process)
+    s8 = ModuleType("gate0.feasibility.macos_stage_b_evidence_s8")
+    s8._run_codesign_entitlements = lambda app: subprocess.CompletedProcess(
+        ("synthetic-codesign",), 0, b"synthetic signed bytes", b"",
+    )
+    monkeypatch.setitem(sys.modules, "gate0.feasibility.macos_stage_b_evidence_s8", s8)
+    result = boundary.measure_and_handoff_n4a(
+        n4a_lineage["anchored_s1"], n4a_lineage["s2"], n4a_lineage["build_context"],
+    )
+    return boundary, seal_mod, result
+
+
+def test_slot_poisoning_does_not_change_n4b_primitive_bytes(n4a_lineage, monkeypatch):
+    boundary, seal_mod, result = _produce_registered_n4a_handoff(n4a_lineage, monkeypatch)
+
+    def poisoned(_record):
+        raise AssertionError("N4B consulted the legacy compatibility primitive slot")
+
+    monkeypatch.setattr(boundary, "_take_compatibility_primitive", poisoned)
+    sealed = seal_mod.seal_n4b(n4a_lineage["anchor"], result.n4b_handoff)
+    from gate0.feasibility import macos_stage_b_evidence_git as seal_git
+    identity_bytes = seal_git.read_blob_at(sealed.commit_sha, "S9/identity.json")
+    assert identity_bytes == result.n4b_handoff.projection.canonical_identity_json_bytes
+    identity = json.loads(identity_bytes)
+    primitive = result.n4b_handoff.measured_primitive
+    assert identity["n4a_boundary_primitive"] == {
+        "format": primitive.format,
+        "renderer_input_sha256": primitive.renderer_input_sha256,
+        "renderer_input_octets": primitive.renderer_input_octets,
+        "signer_entitlements_sha256": primitive.signer_entitlements_sha256,
+        "signer_entitlements_octets": primitive.signer_entitlements_octets,
+    }
+
+
+def test_cross_context_application_projection_pair_refuses(n4a_lineage, monkeypatch):
+    _, seal_mod, result = _produce_registered_n4a_handoff(n4a_lineage, monkeypatch)
+    foreign_application = replace(
+        result.transient_application, _repository_context_token=object(),
+    )
+    foreign_pair = replace(result.n4b_handoff, source_application=foreign_application)
+    with pytest.raises(EvidenceDagError):
+        seal_mod.seal_n4b(n4a_lineage["anchor"], foreign_pair)
+    sealed = seal_mod.seal_n4b(n4a_lineage["anchor"], result.n4b_handoff)
+    assert sealed.parent_s7_commit_sha == n4a_lineage["anchor"].commit_sha
+
+
+@pytest.mark.parametrize("first_consumer", ("legacy", "seal"))
+def test_legacy_then_seal_and_seal_then_legacy_each_allow_one(
+    n4a_lineage, monkeypatch, first_consumer,
+):
+    boundary, seal_mod, result = _produce_registered_n4a_handoff(n4a_lineage, monkeypatch)
+    if first_consumer == "legacy":
+        assert boundary._consume_n4a_primitive(
+            result.seal_capability, n4a_lineage["context"],
+        ) is result.primitive
+        git_calls = []
+        original_git_input = seal_mod._git_input
+        def record_git_input(argv, input_bytes=None):
+            git_calls.append(argv)
+            return original_git_input(argv, input_bytes)
+        monkeypatch.setattr(seal_mod, "_git_input", record_git_input)
+        with pytest.raises(EvidenceDagError):
+            seal_mod.seal_n4b(n4a_lineage["anchor"], result.n4b_handoff)
+        assert git_calls == []
+    else:
+        seal_mod.seal_n4b(n4a_lineage["anchor"], result.n4b_handoff)
+        with pytest.raises(EvidenceDagError):
+            boundary._consume_n4a_primitive(
+                result.seal_capability, n4a_lineage["context"],
+            )
+
+
+def test_concurrent_claim_race_allows_at_most_one_public_consumer(n4a_lineage, monkeypatch):
+    boundary, seal_mod, result = _produce_registered_n4a_handoff(n4a_lineage, monkeypatch)
+    barrier = threading.Barrier(3)
+    outcomes = []
+    outcome_lock = threading.Lock()
+
+    def consume(kind):
+        barrier.wait()
+        try:
+            value = (seal_mod.seal_n4b(n4a_lineage["anchor"], result.n4b_handoff)
+                     if kind == "seal" else boundary._consume_n4a_primitive(
+                         result.seal_capability, n4a_lineage["context"],
+                     ))
+        except EvidenceDagError:
+            success, value = False, None
+        else:
+            success = True
+        with outcome_lock:
+            outcomes.append((kind, success, value))
+
+    workers = [threading.Thread(target=consume, args=(kind,)) for kind in ("legacy", "seal")]
+    for worker in workers:
+        worker.start()
+    barrier.wait()
+    for worker in workers:
+        worker.join(timeout=15)
+        assert not worker.is_alive()
+    winners = [row for row in outcomes if row[1]]
+    assert len(winners) == 1
+    if winners[0][0] == "legacy":
+        assert winners[0][2] is result.primitive
+    else:
+        assert winners[0][2].parent_s7_commit_sha == n4a_lineage["anchor"].commit_sha
