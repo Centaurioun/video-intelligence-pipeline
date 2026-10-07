@@ -1,0 +1,11 @@
+{
+  "schema_version": "remaining-work-feature-review.v1",
+  "task_id": "H3-A04",
+  "status": "APPROVED_NO_FINDINGS",
+  "base_sha": "d9f66303ac57f2c19697aac116aa4a857e7e3cbc",
+  "candidate_sha": "23662520feb16043ef912532fcca2cd462c23d69",
+  "candidate_tree": "ae06de28070fad0002523893eedbe652f1f6f9cf",
+  "review_scope": "H3-A04 exact candidate diff against its durable execution parent",
+  "findings": [],
+  "verification_note": "Reviewer inspected the exact candidate diff and ran git diff --check; reviewer did not run tests. Parent independently ran the focused suite against this exact candidate."
+}

@@ -1,0 +1,55 @@
+{
+  "schema_version": "remaining-work-launch-delta-reconciliation.v1",
+  "goal_id": "AREA_A_CONTINUOUS_SUCCESSOR_CHAIN_COMPLETION",
+  "task_id": "H3-A04",
+  "status": "RECONCILED_AND_EXECUTED",
+  "authoritative_ref": "origin/controller/remaining-work/authoritative",
+  "authoritative_sha": "d60f9f54f0eb60f6078a85d98bb3cf9f0b937db2",
+  "requested_authority_observation": "67c15a90a656c8b2470737c0096f248be82e2936",
+  "canonical_main_observation": {
+    "local_sha": "3db8266985a900b0a8af562631b6c25f58ea8d0c",
+    "origin_sha": "1bdf57b423ae84034184b8c4d2c441616c78301f",
+    "disposition": "LOCAL_MAIN_DIRTY_AND_BEHIND; preserve dirty state, do not fast-forward"
+  },
+  "frozen_core": {
+    "path": ".orchestration/remaining-work/prompts/H3-A04/core.md",
+    "version": "h3-a04-core-v1.0.0",
+    "sha256": "39c408208c547b03c2b997310c573e748a2bf285b3fc24aa473d99b5eadf5eca"
+  },
+  "launch_overlay": {
+    "path": ".orchestration/remaining-work/prompts/H3-A04/overlay-post-a03-build-green-20261007.json",
+    "version": "h3-a04-overlay-post-a03-build-green-v1.0.0",
+    "reconciled_at_head": "67c15a90a656c8b2470737c0096f248be82e2936",
+    "disposition_at_fetched_authority": "UNCHANGED_AND_READY"
+  },
+  "dependency": {
+    "task_id": "H3-A03",
+    "state": "BUILD_GREEN",
+    "candidate_sha": "db7b5c665e985727913f991621b105f5ac5a615e",
+    "tree": "6cc7e58511fd1b05c2f46c8cdf6cb9eb7c2deede",
+    "durable_handoff_head": "d9f66303ac57f2c19697aac116aa4a857e7e3cbc",
+    "receipt": ".orchestration/remaining-work/runs/H3-A03/handoff.json",
+    "disposition": "BUILD_GREEN_ACCEPTED_AS_HARD_BUILD_DEPENDENCY"
+  },
+  "resolved_launch": {
+    "frozen_base_sha": "db7b5c665e985727913f991621b105f5ac5a615e",
+    "frozen_base_tree": "6cc7e58511fd1b05c2f46c8cdf6cb9eb7c2deede",
+    "build_lane_branch": "execution/h3-a04-current-a03-20261007",
+    "build_lane_candidate_sha": "d9cc80cb4893d862256883a31136ae5aa776a630",
+    "durable_execution_branch": "execution/area-a-continuous-successor-chain-20261007",
+    "durable_execution_parent_sha": "d9f66303ac57f2c19697aac116aa4a857e7e3cbc",
+    "candidate_sha": "23662520feb16043ef912532fcca2cd462c23d69",
+    "candidate_tree": "ae06de28070fad0002523893eedbe652f1f6f9cf",
+    "resolved_model_identity": "gpt-6-luna | reasoning=medium | family=LUNA",
+    "resource_class": "LIGHTWEIGHT_CPU_TEST"
+  },
+  "consumed_contract_fingerprints": {
+    "canonical_contracts": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b",
+    "gate0_task4_successor_amendment": "bb2a6ccb28ce6a09f3e6aa2481f20faa54d63d96",
+    "gate0_projection_successor_spec": "d3d7a4611e375317e651049bceb345fe0d879744",
+    "gate0_projection_successor_plan": "5770a349b2b052e201d9c49b78092cb41bb38d39"
+  },
+  "contract_deltas": [],
+  "open_problem_ids": [],
+  "atlas_mutation": "NONE_PORTFOLIO_CONTROLLER_OWNS_GLOBAL_AUTHORITY"
+}

@@ -1,0 +1,27 @@
+{
+  "schema_version": "remaining-work-execution-handoff.v1",
+  "TASK": "H3-A04",
+  "STATUS": "BUILD_GREEN",
+  "BASE_SHA": "d9f66303ac57f2c19697aac116aa4a857e7e3cbc",
+  "FROZEN_CORE_BASE_SHA": "db7b5c665e985727913f991621b105f5ac5a615e",
+  "HEAD_SHA": "23662520feb16043ef912532fcca2cd462c23d69",
+  "CHANGED_PATHS": [
+    "src/gate0/feasibility/macos_stage_b_evidence_boundary.py",
+    "src/gate0/feasibility/macos_stage_b_evidence_constants.py",
+    "tests/gate0/unit/evidence_dag_interface_manifest.py",
+    "tests/gate0/unit/test_evidence_boundary.py"
+  ],
+  "FOCUSED_TESTS": "280 passed across test_evidence_boundary.py and test_evidence_projection.py on exact candidate",
+  "CANDIDATE_GENERATION": {"sha":"23662520feb16043ef912532fcca2cd462c23d69","tree":"ae06de28070fad0002523893eedbe652f1f6f9cf"},
+  "CONTRACT_DELTAS": [],
+  "PROBLEMS": [],
+  "DURABLE_HANDOFF": [
+    ".orchestration/remaining-work/runs/H3-A04/launch-delta-reconciliation.json",
+    ".orchestration/remaining-work/runs/H3-A04/lanes/lanes.json",
+    ".orchestration/remaining-work/runs/H3-A04/build-evidence.json",
+    ".orchestration/remaining-work/runs/H3-A04/reviews/VERIFY-H3-A04-FEATURE-01.json",
+    ".orchestration/remaining-work/runs/H3-A04/handoff.json"
+  ],
+  "UNLOCKS": ["H3-A05 after Portfolio Controller dependency reconciliation"],
+  "PUSH_STATUS": "PENDING_CHECKPOINT"
+}

@@ -1,0 +1,50 @@
+{
+  "schema_version": "remaining-work-build-evidence.v1",
+  "task_id": "H3-A04",
+  "status": "BUILD_GREEN",
+  "base_sha": "d9f66303ac57f2c19697aac116aa4a857e7e3cbc",
+  "frozen_base_sha": "db7b5c665e985727913f991621b105f5ac5a615e",
+  "candidate_generation": {
+    "sha": "23662520feb16043ef912532fcca2cd462c23d69",
+    "tree": "ae06de28070fad0002523893eedbe652f1f6f9cf"
+  },
+  "changed_paths": [
+    "src/gate0/feasibility/macos_stage_b_evidence_boundary.py",
+    "src/gate0/feasibility/macos_stage_b_evidence_constants.py",
+    "tests/gate0/unit/evidence_dag_interface_manifest.py",
+    "tests/gate0/unit/test_evidence_boundary.py"
+  ],
+  "focused_tests": [
+    {
+      "command": "PYTHONPATH=.:src .venv-gate0/bin/pytest -q tests/gate0/unit/test_evidence_boundary.py -k 'n4a_result_legacy_fields_and_additive_handoff_are_exact or successor_interface_manifest_matches_frozen_spec or n4a_boundary_returns_exact_primitive_capability_application_aliases or n4a_measurement_leaf_runs_once_and_same_object_enters_handoff or n4a_boundary_has_no_second_primitive_constructor_or_measurement_path'",
+      "result": "5 passed, 127 deselected"
+    },
+    {
+      "command": "PYTHONPATH=.:src .venv-gate0/bin/pytest -q tests/gate0/unit/test_evidence_boundary.py tests/gate0/unit/test_evidence_projection.py",
+      "result": "280 passed in 116.72s on exact candidate 23662520feb16043ef912532fcca2cd462c23d69"
+    },
+    {
+      "command": "git diff --check",
+      "result": "PASS"
+    }
+  ],
+  "tdd_evidence": {
+    "red": "New five-field shape test failed as expected on the four-field baseline with missing n4b_handoff and Any-typed legacy fields.",
+    "green": "New interface, single-call same-object handoff, alias, and single-constructor tests passed on the candidate."
+  },
+  "contract_deltas": [],
+  "problems": [],
+  "feature_review": ".orchestration/remaining-work/runs/H3-A04/reviews/VERIFY-H3-A04-FEATURE-01.json",
+  "workspace_verifier": {
+    "command": "scripts/verify-workspace.sh",
+    "exit_code": 1,
+    "secret_scan": "PASS: high-confidence secret scan has no tracked-file matches",
+    "non_task_findings": [
+      "local branch is not main (this is the authorized execution branch)",
+      "reference-pack source/map integrity check failed",
+      "prototype .env.local is absent or not ignored",
+      "mainline verifier flags Gate-0 source paths including this authorized H3-A04 path as outside its old authorized-path list"
+    ],
+    "disposition": "Recorded; no task-scope failure identified by the verifier output."
+  }
+}
