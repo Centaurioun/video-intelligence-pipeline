@@ -1,6 +1,6 @@
 {
   "lane_id": "H3-D05-ORACLE-TESTS-20261007",
-  "status": "RED_AWAITING_FIXTURE_ORACLE",
+  "status": "GREEN",
   "base_sha": "7cca72e76501eb867c254b4acc77b4743821999b",
   "base_tree": "25f427808bf14d54cdb99b710074e74754ce11a1",
   "model": "gpt-6-luna",
@@ -16,5 +16,10 @@
     "environment": "Existing /private/tmp/h3-frontier-a05-e02-venv Python 3.12 environment with pytest; no environment changes made."
   },
   "contract": "Exact benchmark_report equality and nested arm_id -> candidate_id -> {score, rank, tie_key, coverage_status} equality for generated rows.",
-  "open_dependency": "Fixture lane must add independent expected['benchmark_report'] and expected['ranked_candidates'] values; rerun this test after integration."
+  "open_dependency": null,
+  "fixture_oracle_commit": "a54d1d2f7e8deeab7bd9c5886f30d02842045be7",
+  "verification": {
+    "command": "PYTHONPATH=src:. /private/tmp/h3-frontier-a05-e02-venv/bin/python -m pytest -q tests/gate1/integration/test_generated_valid_cases.py",
+    "result": "10 passed in 0.14s"
+  }
 }
