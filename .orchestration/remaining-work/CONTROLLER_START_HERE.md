@@ -20,6 +20,19 @@ If `stage=ATLAS_NOT_INSTANTIATED`, the next work is the Table-of-Contents/Atlas 
 
 Once the Atlas exists, dispatch only nodes that are actually `READY` under the DAG, ownership, authority, and resource leases.
 
+## Controller wake and handoff rule
+
+Use `docs/architecture/EVENT_DRIVEN_PORTFOLIO_ORCHESTRATION_PROTOCOL.md`.
+
+**Messages wake; Git proves.**
+
+- Do not create recurring five-minute or cron-like Git-ref watchers as the normal dependency mechanism.
+- Portfolio should directly resume/spawn the responsible controller when a durable handoff makes work executable and the runtime supports addressable controller messaging.
+- The receiving controller fresh-fetches the authority/handoff before mutation.
+- `WAITING_EXTERNAL_DEPENDENCY` keeps the Goal logically open without requiring a polling scheduler.
+- Stale `watch_automation_id` / `watch_interval` metadata is historical unless a current runtime watcher is independently observed.
+- Return to the owner for a runtime-addressability limitation only when no direct controller wake path exists; do not silently substitute polling.
+
 ## Partial prompt-library resume rule
 
 If `prompt_library_state` begins with `PARTIAL_`, read `.orchestration/remaining-work/prompts/index.json` before generating any prompt core. Frozen chapters listed there are already versioned and hash-bound; do not regenerate them unless a real consumed-contract delta makes them DIRTY.
