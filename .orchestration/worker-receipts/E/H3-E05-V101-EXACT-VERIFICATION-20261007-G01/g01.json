@@ -1,0 +1,82 @@
+{
+  "schema_version": "area-controller-peer-worker-receipt-v1",
+  "task_id": "H3-E05-V101-EXACT-VERIFICATION",
+  "task_packet_id": "H3-E05-V101-EXACT-VERIFICATION-20261007-G01",
+  "area": "E",
+  "worker_mode": "PEER_THREAD",
+  "status": "VERIFIED_PASS",
+  "requested_routing": {
+    "model": "Luna",
+    "reasoning": "Medium",
+    "model_id": "gpt-6-luna",
+    "reasoning_effort": "medium"
+  },
+  "observed_routing": {
+    "model": "NOT_OBSERVED",
+    "reasoning": "NOT_OBSERVED"
+  },
+  "packet": {
+    "commit": "8fbee2d4d0809502b3ecf5ee0c31cd305d2d387e",
+    "path": ".orchestration/area-control/E/tasks/H3-E05-V101-EXACT-VERIFICATION-20261007-G01.json"
+  },
+  "authority": {
+    "portfolio_ref": "refs/heads/controller/remaining-work/authoritative",
+    "portfolio_sha": "9f483d99a6676ef497efa7d4fe81a6bd9bf40524",
+    "core_markdown_sha256_expected": "591b9cd82aa6944d4d7661e6f8a8e5893e1c6f969a9a928a615d6bf197963ba4",
+    "core_markdown_sha256_observed": "591b9cd82aa6944d4d7661e6f8a8e5893e1c6f969a9a928a615d6bf197963ba4",
+    "atlas_node": ".orchestration/remaining-work/atlas/atlas.json#H3-E05",
+    "atlas_node_requalification": "candidate e52b91d38a9f9c6651a4203eccbe59b03d908905/tree 890816e1cd1913fed7f745bf798957c7873d816f; current core v1.0.1; execution owner Area-E",
+    "owner_decision_sha256_expected": "ca5b4e420ade1692d0a74d8789242b13a36ebfd3b28c70dee0654e7fc5b6eb6b",
+    "owner_decision_sha256_observed": "ca5b4e420ade1692d0a74d8789242b13a36ebfd3b28c70dee0654e7fc5b6eb6b",
+    "authorized_additional_path": "tests/vip_fvs/unit/test_real_preview_receipt.py"
+  },
+  "base": {
+    "sha": "c54bffa73d5975fcd641bb7b67b9a3bd742c298c",
+    "tree": "f825077c77ef95ecc03350522faab0a2f9c73117"
+  },
+  "candidate": {
+    "branch": "execution/h3-e05-integrated-repair-20261007-g14",
+    "product_sha": "e52b91d38a9f9c6651a4203eccbe59b03d908905",
+    "product_tree": "890816e1cd1913fed7f745bf798957c7873d816f",
+    "parent_sha": "c54bffa73d5975fcd641bb7b67b9a3bd742c298c",
+    "changed_paths": ["tests/vip_fvs/unit/test_real_preview_receipt.py"],
+    "path_delta": "PASS; exact packet-authorized path",
+    "fixture_corrections": {
+      "count": 2,
+      "actual_json": "{\"status\":\"PASS\",\"attempt_id\":\"attempt:a\"}\n",
+      "sha256_each": "51d372da3664fcb77eba57674a8859af2475e71799248794a07d8e6828f85c68",
+      "digest_source": "sha256 recalculated from the actual referenced file bytes in each fixture",
+      "result": "PASS; both artifact payloads bind attempt:a and their byte-derived digests"
+    },
+    "production_byte_identity": {
+      "path": "src/vip_fvs/real_preview_receipt.py",
+      "command": "git diff --quiet c54bffa73d5975fcd641bb7b67b9a3bd742c298c e52b91d38a9f9c6651a4203eccbe59b03d908905 -- src/vip_fvs/real_preview_receipt.py",
+      "result": "PASS; exit 0, byte-identical to base"
+    },
+    "fail_closed_behavior": {
+      "missing_artifact_attempt_id": "PASS; tests/vip_fvs/adversarial/test_receipt_qc_fail_closed.py::test_succeeded_receipt_rejects_missing_artifact_attempt_id checks both verifier and technical_qc artifact payloads are rejected",
+      "mismatched_attempt_id": "PASS; tests/vip_fvs/unit/test_real_preview_receipt.py::test_succeeded_receipt_requires_pass_attempt_agreement_and_artifact_digests checks mismatched verifier attempt rejection; production code checks both verifier and technical_qc attempt identities and artifact payload identities"
+    }
+  },
+  "focused_tests": {
+    "command": "PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/vip_fvs/unit/test_real_preview_qc.py tests/vip_fvs/adversarial/test_receipt_qc_fail_closed.py tests/vip_fvs/adversarial/test_real_preview_verifier_qc.py tests/vip_fvs/unit/test_real_preview_receipt.py tests/gate3/test_fvs_synthetic.py tests/vip_fvs/integration/test_real_preview_cli.py",
+    "passed": 59,
+    "failed": 0,
+    "output": "59 passed in 0.45s"
+  },
+  "diff_check": {
+    "command": "git diff --check c54bffa73d5975fcd641bb7b67b9a3bd742c298c e52b91d38a9f9c6651a4203eccbe59b03d908905",
+    "result": "PASS; exit 0"
+  },
+  "secret_scan": {
+    "scope": "candidate changed path tests/vip_fvs/unit/test_real_preview_receipt.py",
+    "command": "git show e52b91d38a9f9c6651a4203eccbe59b03d908905:tests/vip_fvs/unit/test_real_preview_receipt.py | gitleaks detect --pipe --redact",
+    "result": "PASS; no leaks found; scanned ~10527 bytes (10.53 KB)"
+  },
+  "contract_deltas": [],
+  "open_problems": [],
+  "push_status": "RECEIPT_PENDING_COMMIT_AND_NON_FORCE_PUSH",
+  "durable_handoff": {
+    "receipt_path": ".orchestration/worker-receipts/E/H3-E05-V101-EXACT-VERIFICATION-20261007-G01/g01.json"
+  }
+}
