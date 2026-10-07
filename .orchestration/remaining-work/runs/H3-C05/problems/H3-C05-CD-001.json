@@ -1,0 +1,30 @@
+{
+  "schema_version": "remaining-work-problem.v1",
+  "problem_id": "H3-C05-CD-001",
+  "task_id": "H3-C05",
+  "status": "RESOLVED",
+  "severity": "CONTRACT_DELTA",
+  "summary": "Canonical H3-B05 adoption changed the coordinator and CLI blobs consumed or extended by H3-C05; frozen C05 v1.0.3 contract inputs did not match exact current main.",
+  "evidence": {
+    "producer_task_id": "H3-B05",
+    "producer_candidate_sha": "7daf80e7acac7ef33ff5958dde753415992e578f",
+    "producer_merge_commit": "1bdf57b423ae84034184b8c4d2c441616c78301f",
+    "coordinator_fingerprint": "18ce7f476a6d3e2ce8565645f57724b291a19ac5",
+    "cli_fingerprint": "6e5bcb6295416c1e8975a7f275807e16480f39d8",
+    "core_v1_0_3_sha256": "d9444931fe54abda8827b1a7b470d70d38ce214a5217fba46af28dc53ef3f511",
+    "core_v1_0_4_sha256": "a701040d734435478e72cd1ca14092b3cec1d98cc914805ecc3b5a4a51ce67c3",
+    "b05_contract_transition_ref": ".orchestration/remaining-work/runs/H3-B05/contract-transition-reconciliation-20261007.json",
+    "c04_candidate_main_materialization": {
+      "candidate_sha": "5d482a1016b97d663c57ad31d8bac21c19c8c799",
+      "paths": {
+        "src/vip_fvs/multi_source_recovery.py": "355c3c6386484bcc74de0ccfaae9f8c4fa132fc8",
+        "src/vip_fvs/real_source_service.py": "bfacd059456145b33a93825b724a877dda853ff1",
+        "tests/vip_fvs/integration/test_multi_source_recovery.py": "68c57302f5a53ecde92374a557201d72b14f6ebb"
+      },
+      "main_commit": "1bdf57b423ae84034184b8c4d2c441616c78301f",
+      "all_blobs_match": true
+    }
+  },
+  "resolution": "Version C05 core to v1.0.4 with the exact current coordinator and CLI blobs, then bind B05 and C04 outputs to the current main base through overlay contract-delta-004.",
+  "owner_action_required": false
+}

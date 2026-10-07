@@ -39,5 +39,22 @@
     "tree": "b772ded2d66ea71a5a2c1e3f3f23c1645975ec7b",
     "execution_ref": "execution/h3-b05-current-handoff-20261007"
   },
-  "owner_action_required": false
+  "owner_action_required": false,
+  "produced_contracts": [
+    {
+      "id": "vip_fvs_coordinator",
+      "fingerprint": "18ce7f476a6d3e2ce8565645f57724b291a19ac5",
+      "candidate_blob": "18ce7f476a6d3e2ce8565645f57724b291a19ac5"
+    },
+    {
+      "id": "vip_fvs_cli",
+      "fingerprint": "6e5bcb6295416c1e8975a7f275807e16480f39d8",
+      "candidate_blob": "6e5bcb6295416c1e8975a7f275807e16480f39d8"
+    }
+  ],
+  "downstream_contract_delta_refs": [
+    ".orchestration/remaining-work/runs/H3-C05/problems/H3-C05-CD-001.json"
+  ],
+  "contract_transition_ref": ".orchestration/remaining-work/runs/H3-B05/contract-transition-reconciliation-20261007.json",
+  "contract_problem_ref": ".orchestration/remaining-work/runs/H3-B05/problems/H3-B05-CD-002.json"
 }

@@ -106,9 +106,9 @@
     },
     {
       "id": "vip_fvs_coordinator",
-      "fingerprint": "a4ed02c92cb03aa4e56ab600e34f4f1cb4fc416e",
+      "fingerprint": "18ce7f476a6d3e2ce8565645f57724b291a19ac5",
       "kind": "GIT_BLOB",
-      "source": "src/vip_fvs/coordinator.py@main"
+      "source": "src/vip_fvs/coordinator.py@7daf80e7acac7ef33ff5958dde753415992e578f"
     },
     {
       "id": "vip_fvs_real_source_service",
@@ -196,9 +196,9 @@
     },
     {
       "id": "vip_fvs_cli",
-      "fingerprint": "821bcd239baa60d5feae77bf55db2aa8489a07c3",
+      "fingerprint": "6e5bcb6295416c1e8975a7f275807e16480f39d8",
       "kind": "GIT_BLOB",
-      "source": "src/vip_fvs/cli.py@main"
+      "source": "src/vip_fvs/cli.py@7daf80e7acac7ef33ff5958dde753415992e578f"
     },
     {
       "id": "vip_fvs_source_adapter",
