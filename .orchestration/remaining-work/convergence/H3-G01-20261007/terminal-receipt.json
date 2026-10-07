@@ -21,7 +21,7 @@
   "problems": [
     "G02 remains blocked by A07 predecessor, E05 scope/review, F03 base, and source-authorization gates. D05 CLI concern is resolved as an ordered exact-delta constraint."
   ],
-  "push_status": "controller checkpoint pending push",
+  "push_status": "PUSHED controller/area/G correction checkpoint 4ea08b6c39fb0774baeace93e013f7ee3e3ee7fb; fast-forward verified",
   "status": "BUILD_GREEN",
   "task": "H3-G01",
   "unlocks": [

@@ -288,6 +288,9 @@
     "independent_check_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/G01-CORRECTION-001-independent-check.json",
     "independent_check_sha256": "0e833e7801ec8717bd115f2eee116df9487d75180cb7cb88bd23895180e0d9b2",
     "authority_sha": "65742f7fe4e58f779f11eda39e8905d55dcc7e5a",
-    "root_candidate_vector_unchanged": true
+    "root_candidate_vector_unchanged": true,
+    "controller_checkpoint_sha": "4ea08b6c39fb0774baeace93e013f7ee3e3ee7fb",
+    "checkpoint_remote_verified": true,
+    "verified_ref": "refs/heads/controller/area/G"
   }
 }
