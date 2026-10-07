@@ -585,14 +585,19 @@ def measure_and_handoff_n4a(
         signer_entitlements = signed_observation.stdout
         s1 = anchor_mod._extract_registered_anchored_s1(anchored_s1, build_context.repository_context)
         primitive = N4ABoundaryPrimitive(
-            "N4A_BOUNDARY_V1", hashlib.sha256(s1.data).hexdigest(), len(s1.data),
+            "N4A_BOUNDARY_PRIMITIVE_V1", hashlib.sha256(s1.data).hexdigest(), len(s1.data),
             hashlib.sha256(signer_entitlements).hexdigest(), len(signer_entitlements),
         )
         capability = N4ASealCapability(build_context.generation_identity,
             build_context.repository_context._registration_token, object(), object())
-        result = N4AProductionResult(primitive, capability, application, produced_s2)
         _register(capability, build_context.repository_context, build_context.generation_identity,
                   "seal-capability", primitive=primitive, lifecycle_token=capability._lifecycle_token)
+        from gate0.feasibility import macos_stage_b_evidence_projection as projection
+        captured_source = projection.capture_signed_image_projection_source(application)
+        signed_projection = projection.project_signed_image(captured_source, primitive)
+        handoff = N4ASealHandoff(primitive, capability, signed_projection, application)
+        _bind_n4a_handoff(capability, handoff)
+        result = N4AProductionResult(primitive, capability, application, produced_s2, handoff)
         with _REGISTRY_LOCK:
             for consumed in (build_context.repository_context, anchored_s1):
                 record = _REGISTRY[id(consumed)]

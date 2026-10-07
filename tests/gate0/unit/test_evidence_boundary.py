@@ -23,6 +23,7 @@ import pytest
 
 from gate0.feasibility.macos_stage_b_evidence_constants import (
     AnchoredS1Handle, CodeDirectoryIdentity, FrozenArtifact, N4ABoundaryPrimitive,
+    N4AProductionResult,
     N4ASealCapability, N4ASealHandoff, N4ATransientApplication,
     OracleInspectionMechanism, SignedImageProjection, VerifiedRepositoryContext,
     VerifierOwnedBuildContext, VerifierOwnedSealedDestination,
@@ -229,6 +230,18 @@ def test_n4a_retained_primitive_exactly_five_fields():
     assert N4ABoundaryPrimitive.__dataclass_params__.frozen
 
 
+def test_n4a_result_legacy_fields_and_additive_handoff_are_exact():
+    assert tuple((field.name, get_type_hints(N4AProductionResult)[field.name])
+                 for field in fields(N4AProductionResult)) == (
+        ("primitive", N4ABoundaryPrimitive),
+        ("seal_capability", N4ASealCapability),
+        ("transient_application", N4ATransientApplication),
+        ("renderer_output_s2", FrozenArtifact),
+        ("n4b_handoff", N4ASealHandoff),
+    )
+    assert N4AProductionResult.__dataclass_params__.frozen is True
+
+
 def test_successor_projection_and_handoff_dataclass_fields_are_exact():
     expected = {
         "CodeDirectoryIdentity": (
@@ -303,7 +316,7 @@ def test_successor_projection_and_handoff_dataclass_fields_are_exact():
         assert value_type.__dataclass_params__.frozen is True
 
 
-def test_successor_shared_type_manifest_matches_frozen_spec():
+def test_successor_interface_manifest_matches_frozen_spec():
     expected = {
         "CodeDirectoryIdentity": {
             "module": "macos_stage_b_evidence_constants",
@@ -355,6 +368,18 @@ def test_successor_shared_type_manifest_matches_frozen_spec():
                 {"name": "special_slot_state", "type": "tuple[tuple[int, bytes], ...]"},
                 {"name": "code_directory_identity", "type": "CodeDirectoryIdentity"},
                 {"name": "_capture_registration", "type": "object"},
+            ],
+            "frozen": True,
+        },
+        "N4AProductionResult": {
+            "module": "macos_stage_b_evidence_constants",
+            "name": "N4AProductionResult",
+            "fields": [
+                {"name": "primitive", "type": "N4ABoundaryPrimitive"},
+                {"name": "seal_capability", "type": "N4ASealCapability"},
+                {"name": "transient_application", "type": "N4ATransientApplication"},
+                {"name": "renderer_output_s2", "type": "FrozenArtifact"},
+                {"name": "n4b_handoff", "type": "N4ASealHandoff"},
             ],
             "frozen": True,
         },
@@ -660,23 +685,30 @@ def test_concurrent_direct_lifecycle_claims_allow_at_most_one():
         assert successful[0][2] is None
 
 
-def test_same_s1_renderer_s2_signer_object_chain(n4a_lineage, monkeypatch):
+def test_n4a_measurement_leaf_runs_once_and_same_object_enters_handoff(n4a_lineage, monkeypatch):
     boundary = _boundary()
     seen_s1, seen_s2 = [], []
+    measurement_calls = []
     real_render = snapshot_mod.render_s2_from_s1
     def render(s1):
         seen_s1.append(s1)
         return real_render(s1)
+    real_invoke = boundary.invoke_stage_b_build_app
     def invoke(s2, build_context):
         seen_s2.append(s2)
-        return N4ATransientApplication(build_context.generation_identity,
-            build_context.sealed_destination.application_path,
-            build_context.repository_context._registration_token, object(), object())
+        return real_invoke(s2, build_context)
+    def fake_process(s2, build_context, private_s2_file, env):
+        write_capture_bundle(build_context.sealed_destination.application_path)
+        return subprocess.CompletedProcess(("synthetic-build",), 0, b"", b"")
     monkeypatch.setattr(snapshot_mod, "render_s2_from_s1", render)
     monkeypatch.setattr(boundary, "invoke_stage_b_build_app", invoke)
+    monkeypatch.setattr(boundary, "_run_stage_b_build_process", fake_process)
     s8 = ModuleType("gate0.feasibility.macos_stage_b_evidence_s8")
     signed_bytes = b"synthetic codesign entitlement observation"
-    s8._run_codesign_entitlements = lambda application: subprocess.CompletedProcess(("synthetic-codesign",), 0, signed_bytes, b"")
+    def measure(application):
+        measurement_calls.append(application)
+        return subprocess.CompletedProcess(("synthetic-codesign",), 0, signed_bytes, b"")
+    s8._run_codesign_entitlements = measure
     monkeypatch.setitem(sys.modules, "gate0.feasibility.macos_stage_b_evidence_s8", s8)
     result = boundary.measure_and_handoff_n4a(n4a_lineage["anchored_s1"], n4a_lineage["s2"],
                                                n4a_lineage["build_context"])
@@ -688,6 +720,11 @@ def test_same_s1_renderer_s2_signer_object_chain(n4a_lineage, monkeypatch):
         "signer_entitlements_sha256", "signer_entitlements_octets")
     assert result.primitive.signer_entitlements_sha256 == hashlib.sha256(signed_bytes).hexdigest()
     assert result.primitive.signer_entitlements_octets == len(signed_bytes)
+    assert measurement_calls == [result.transient_application]
+    assert result.n4b_handoff.measured_primitive is result.primitive
+    assert result.n4b_handoff.capability is result.seal_capability
+    assert result.n4b_handoff.source_application is result.transient_application
+    assert result.n4b_handoff.projection.canonical_identity_json_bytes
     capability = result.seal_capability
     for forged in (copy.copy(capability), copy.deepcopy(capability),
                    replace(capability, _lifecycle_token=object())):
@@ -700,6 +737,24 @@ def test_same_s1_renderer_s2_signer_object_chain(n4a_lineage, monkeypatch):
     assert measured is result.primitive
     with pytest.raises(EvidenceDagError, match="already consumed"):
         boundary._consume_n4a_primitive(result.seal_capability, n4a_lineage["context"])
+
+
+def test_n4a_boundary_has_no_second_primitive_constructor_or_measurement_path():
+    boundary = _boundary()
+    tree = ast.parse(inspect.getsource(boundary))
+    constructors = [node for node in ast.walk(tree)
+                    if isinstance(node, ast.Call)
+                    and isinstance(node.func, ast.Name)
+                    and node.func.id == "N4ABoundaryPrimitive"]
+    assert len(constructors) == 1
+    assert constructors[0].lineno > 570
+
+
+def test_n4a_boundary_returns_exact_primitive_capability_application_aliases():
+    boundary = _boundary()
+    result_type = get_type_hints(N4AProductionResult)
+    assert result_type["n4b_handoff"] is N4ASealHandoff
+    assert tuple(field.name for field in fields(N4AProductionResult))[-1] == "n4b_handoff"
 
 
 def test_build_environment_starts_empty_and_has_exact_seven_values(n4a_lineage, monkeypatch):
@@ -767,7 +822,7 @@ def test_destination_absent_before_build_and_same_after_checkpoint(n4a_lineage, 
     calls = []
     def fake_process(s2, context, private_s2_file, env):
         calls.append((s2, context))
-        context.sealed_destination.application_path.mkdir()
+        write_capture_bundle(context.sealed_destination.application_path)
         return subprocess.CompletedProcess(("synthetic",), 0, b"", b"")
     monkeypatch.setattr(boundary, "_run_stage_b_build_process", fake_process)
     s8 = ModuleType("gate0.feasibility.macos_stage_b_evidence_s8")

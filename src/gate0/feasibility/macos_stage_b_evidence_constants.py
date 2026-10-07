@@ -100,7 +100,6 @@ VerifierOwnedSigningIdentity = make_dataclass('VerifierOwnedSigningIdentity', [(
 N4ASealCapability = make_dataclass('N4ASealCapability', [('_generation_identity', Any), ('_repository_context_token', Any), ('_lifecycle_token', Any), ('_registration_token', Any)], frozen=True)
 N4ATransientApplication = make_dataclass('N4ATransientApplication', [('_generation_identity', Any), ('_subject_path', Any), ('_repository_context_token', Any), ('_lifecycle_token', Any), ('_registration_token', Any)], frozen=True)
 VerifierOwnedBuildContext = make_dataclass('VerifierOwnedBuildContext', [('repository_context', Any), ('sealed_destination', Any), ('signing_identity', Any), ('generation_identity', Any), ('_registration_token', Any)], frozen=True)
-N4AProductionResult = make_dataclass('N4AProductionResult', [('primitive', Any), ('seal_capability', Any), ('transient_application', Any), ('renderer_output_s2', Any)], frozen=True)
 
 @dataclass(frozen=True)
 class CodeDirectoryIdentity:
@@ -149,6 +148,14 @@ class N4ASealHandoff:
     capability: N4ASealCapability
     projection: SignedImageProjection
     source_application: N4ATransientApplication
+
+@dataclass(frozen=True)
+class N4AProductionResult:
+    primitive: N4ABoundaryPrimitive
+    seal_capability: N4ASealCapability
+    transient_application: N4ATransientApplication
+    renderer_output_s2: FrozenArtifact
+    n4b_handoff: N4ASealHandoff
 
 SealResult = make_dataclass('SealResult', [('commit_sha', Any), ('tree_sha', Any), ('parent_s7_commit_sha', Any), ('projection_members', Any), ('identity_json_sha256', Any)], frozen=True)
 ParsedEntitlementPolicy = make_dataclass('ParsedEntitlementPolicy', [('app_sandbox', Any), ('read_only_paths', Any), ('read_write_paths', Any), ('keys', Any)], frozen=True)
