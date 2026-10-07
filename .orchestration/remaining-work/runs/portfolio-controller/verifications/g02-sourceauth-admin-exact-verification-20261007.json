@@ -1,0 +1,52 @@
+{
+  "schema_version": "portfolio-owner-authority-verification.v1",
+  "receipt_id": "G02-SOURCEAUTH-ADMIN-EXACT-VERIFICATION-20261007",
+  "status": "VERIFIED_PASS_WITH_UNRELATED_LEGACY_TEST_LIMITATION",
+  "candidate": {
+    "sha": "8bd7db6c03e0f65e8c6bae9386a673f0022d2431",
+    "tree": "24be4efaf5f39d5a1b9bcf7c77c601c767892ae3",
+    "parent": "fadd9685f7e492ca7245d2f46947389f4b438232"
+  },
+  "proof_context": {
+    "isolated_clone": true,
+    "execution_branch": "execution/h3-g02-integration-gen2-20261007",
+    "execution_start_head": "c4e6dd7868dd6a1720e7540bd51e18d8bc9d7452",
+    "fixed_admin_ref": "execution/execution-portfolio-20260924-v1/bootstrap",
+    "resolver_source": "scripts/verify-workspace.sh at exact execution start head",
+    "admin_ref_published": false,
+    "verifier_changed": false,
+    "product_changed": false
+  },
+  "exact_result": {
+    "target_path": "src/vip_fvs/multi_source_retrieval.py",
+    "base_admin_class": "UNAUTHORIZED",
+    "candidate_admin_class": "AUTHORIZED_CURRENT",
+    "enumerated_src_paths": 93,
+    "same_path_set_before_after": true,
+    "classification_delta_count": 1,
+    "other_new_src_paths_authorized": 0,
+    "unrelated_existing_unauthorized": [
+      "src/vip_fvs/multi_source_index.py",
+      "src/vip_fvs/multi_source_lifecycle.py",
+      "src/vip_fvs/multi_source_recovery.py"
+    ]
+  },
+  "verification": {
+    "candidate_structure_review": "APPROVE",
+    "focused_source_authorization_suite": "66 passed, 1 deselected",
+    "targeted_expansion_checks": "3 passed",
+    "diff_check": "PASS",
+    "json_schema_and_blob_pointers": "PASS",
+    "legacy_test_limitation": {
+      "test": "test_real_amendment_records_match_manifest_identity",
+      "stale_expected_ordinals": [1, 2],
+      "current_observed_ordinals": [1, 2, 3, 4],
+      "scope": "unrelated inherited assertion; preceding manifest/record identity checks pass"
+    }
+  },
+  "publication": {
+    "non_force_fast_forward_required": true,
+    "fresh_fetch_before_push_required": true,
+    "fetch_back_exact_sha_tree_required": true
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "schema_version": "portfolio-authority-review.v1",
+  "review_id": "OWNER-DECISIONS-AUTHORITY-REVIEW-004",
+  "candidate": {
+    "commit": "b7d11e3d6b0172867374aa65f77c810b65bc9d7a",
+    "tree": "03715697dd6f659830a5e8850bb6a2d66f25a5f4",
+    "parent": "ddcea4de0229bbabd74ecfafa86a1cd3c5ecae81"
+  },
+  "disposition": "APPROVE",
+  "scope": "Re-review of the A07 next-action ordering correction against the previously identified requirement that A06 predecessor closure precede the A07 delta.",
+  "findings": [],
+  "evidence": [
+    "The only candidate change updates H3-G02-A07-BASE-001.bounded_next_action.",
+    "The next action explicitly directs Area-G to first materialize the exact accepted A06 predecessor closure, then derive and apply only the accepted A07 delta under its frozen write domain.",
+    "The owner-decision record binds exact A05, A06, and A07 candidate/tree identities and states that Area-G represents exact A06 closure before A07 delta under the prior isolated-lineage authorization.",
+    "git diff --check passed for the candidate change."
+  ],
+  "reviewer": "Code Reviewer",
+  "reviewed_at": "2026-10-07",
+  "limitations": [
+    "This receipt reviews only the final Portfolio authority candidate and the A07 ordering correction; it does not review Area-G product integration or G02 execution."
+  ]
+}

@@ -1,0 +1,31 @@
+{
+  "schema_version": "portfolio-owner-authority-verification.v1",
+  "receipt_id": "OWNER-DECISIONS-AUTHORITY-VERIFICATION-004",
+  "status": "VERIFIED_PASS",
+  "candidate": {
+    "sha": "b7d11e3d6b0172867374aa65f77c810b65bc9d7a",
+    "tree": "03715697dd6f659830a5e8850bb6a2d66f25a5f4"
+  },
+  "verification": {
+    "atlas_verifier": "PASS: PYTHONPATH=src:. python3 scripts/verify-remaining-work-atlas.py",
+    "diff_check": "PASS: git diff --check HEAD^ HEAD",
+    "exact_assertions": "PASS: owner decision, E05 core scope/fingerprints, F02/F03 paths and claims, source authorization path/branch, A05/A06/A07 lineage and G01 binding, and all four Problem next-actions",
+    "a07_order": "PASS: H3-G02-A07-BASE-001 requires exact A06 predecessor closure before accepted A07 delta"
+  },
+  "checks": {
+    "e05_v1_0_1_single_added_test_path_and_six_consumed_contracts": true,
+    "f02_prerequisite_paths": 6,
+    "f03_delta_paths": 8,
+    "f03_claims_preserved_including_false_and_not_observed_values": true,
+    "f03_has_no_src_vip_fvs_paths": true,
+    "sourceauth_exact_branch_and_path_with_zero_other_src_authorizations": true,
+    "a05_a06_a07_exact_lineage": true,
+    "g01_binds_a07": true,
+    "four_problem_next_actions_present": true,
+    "a06_closure_precedes_a07_delta": true
+  },
+  "limitations": [
+    "Initial verifier invocation without PYTHONPATH failed to import gate0; the configured invocation with PYTHONPATH=src:. passed.",
+    "Verification covers Portfolio authority artifacts; it does not execute Area-G product integration or the source-authority admin publication."
+  ]
+}
