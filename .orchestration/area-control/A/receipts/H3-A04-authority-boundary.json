@@ -1,0 +1,18 @@
+{
+  "schema_version": "area-controller-authority-boundary.v1",
+  "goal_id": "AREA_A_CONTINUOUS_SUCCESSOR_CHAIN_COMPLETION",
+  "task_id": "H3-A04",
+  "portfolio_authority_sha": "cdc4896e3ef9c765383d7b024006cdb31af65fb8",
+  "portfolio_state": "PARKED",
+  "problem_id": "H3-A04-AUTH-001",
+  "severity": "AUTHORITY_BOUNDARY",
+  "summary": "Portfolio preflight now rejects the A03 candidate base because it is not an ancestor of current canonical main. The exact A04 candidate is preserved and remains unadjudicated.",
+  "candidate": {
+    "sha": "23662520feb16043ef912532fcca2cd462c23d69",
+    "tree": "ae06de28070fad0002523893eedbe652f1f6f9cf"
+  },
+  "canonical_main_sha": "1bdf57b423ae84034184b8c4d2c441616c78301f",
+  "portfolio_bounded_next_action": "Owner must explicitly authorize canonical main integration of exact A03 candidate or provide an approved launch-base exception for H3-A04. Do not dispatch H3-A04 until then.",
+  "area_a_disposition": "No global Atlas mutation; no candidate rewrite or rebase without authorization. Existing BUILD_GREEN evidence and pushed handoff preserved.",
+  "downstream": "H3-A05 remains PLANNED and cannot start until A04 is accepted."
+}

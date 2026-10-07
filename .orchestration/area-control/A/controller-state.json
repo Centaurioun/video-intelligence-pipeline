@@ -2,11 +2,11 @@
   "schema_version": "area-controller-state.v1",
   "goal_id": "AREA_A_CONTINUOUS_SUCCESSOR_CHAIN_COMPLETION",
   "area": "A",
-  "status": "WAITING_EXTERNAL_DEPENDENCY",
+  "status": "WAITING_OWNER_AUTHORITY",
   "controller_ref": "refs/heads/controller/area/A",
   "controller_base_sha": "5b8ca01fd4161242ff656bfb5a7c616ba546eea3",
   "portfolio_authority_ref": "origin/controller/remaining-work/authoritative",
-  "portfolio_authority_sha_observed": "d60f9f54f0eb60f6078a85d98bb3cf9f0b937db2",
+  "portfolio_authority_sha_observed": "cdc4896e3ef9c765383d7b024006cdb31af65fb8",
   "canonical_main_observation": {
     "local_sha": "3db8266985a900b0a8af562631b6c25f58ea8d0c",
     "origin_sha": "1bdf57b423ae84034184b8c4d2c441616c78301f",
@@ -25,14 +25,14 @@
       "handoff_ref": ".orchestration/area-control/A/receipts/H3-A03-handoff.json"
     },
     "H3-A04": {
-      "state": "BUILD_GREEN_HANDOFF_PUBLISHED",
+      "state": "PARKED_OWNER_AUTHORITY_REQUIRED",
       "candidate_sha": "23662520feb16043ef912532fcca2cd462c23d69",
       "candidate_tree": "ae06de28070fad0002523893eedbe652f1f6f9cf",
-      "handoff_ref": ".orchestration/area-control/A/receipts/H3-A04-handoff.json",
-      "feature_review": "APPROVED_NO_FINDINGS"
+      "portfolio_problem_id": "H3-A04-AUTH-001",
+      "handoff_ref": ".orchestration/area-control/A/receipts/H3-A04-handoff.json"
     },
     "H3-A05": {
-      "state": "PLANNED_WAITING_PORTFOLIO_DEPENDENCY_RECONCILIATION",
+      "state": "PLANNED_BLOCKED_BY_H3-A04_OWNER_AUTHORITY",
       "hard_dependency": "H3-A04"
     },
     "H3-A06": {
@@ -43,5 +43,5 @@
     }
   },
   "global_atlas_mutation": "NONE_PORTFOLIO_CONTROLLER_OWNS_GLOBAL_AUTHORITY",
-  "next_action": "Refresh the authoritative ref until H3-A04 dependency reconciliation makes H3-A05 executable; then launch H3-A05 without owner return."
+  "next_action": "Await explicit owner authorization for the H3-A04 launch-base exception or canonical-main integration alternative recorded in H3-A04-AUTH-001; then reconcile the fresh overlay and resume H3-A04/A05."
 }
