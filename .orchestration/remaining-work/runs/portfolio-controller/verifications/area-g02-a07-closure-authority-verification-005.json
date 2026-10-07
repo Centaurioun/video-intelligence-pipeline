@@ -1,0 +1,29 @@
+{
+  "schema_version": "portfolio-owner-authority-verification.v1",
+  "receipt_id": "G02-A07-CLOSURE-AUTHORITY-VERIFICATION-005",
+  "status": "VERIFIED_PASS",
+  "candidate": {
+    "sha": "26451abc3b1c2c3752a9fddcdb4380f468399bb1",
+    "tree": "136dc2aee38e86be5f73661820bee189d532f00b"
+  },
+  "verification": {
+    "exact_commit_contents": "PASS: independently checked candidate commit, exact parent/tree, closure blobs, authority digest bindings and DAG state",
+    "atlas_verifier": "PASS: previously run on candidate working tree by primary controller (recorded before receipt)",
+    "diff_check": "PASS: candidate diff contains only authorized control/evidence paths; no product/test/schema or fingerprint delta"
+  },
+  "checks": {
+    "nine_support_blobs_match_accepted_A05_A06_A07": true,
+    "all_nine_absent_from_canonical_main": true,
+    "transitive_anchor_in_A06_A07_frozen_write_domains": true,
+    "v4_closure_sha256": "9fdbd22e7d9233364f9d82c7000af38b93455c578b8820fc47077a47d12d86ea",
+    "extension_sha256": "29244ec17409df5bf148c5972ad25d3d8257d79c84d217b3967adb3900a6f725",
+    "no_product_test_schema_changes": true,
+    "G01": "DIRTY_BY_CONTRACT_DELTA",
+    "G02": "PARKED",
+    "G03": "PLANNED",
+    "collection_behavioral_result": "NOT_OBSERVED"
+  },
+  "limitations": [
+    "Independent verifier inspected exact commit contents and bindings but did not run Atlas verifier due pre-existing dirty/untracked state; primary controller had previously run Atlas verifier against the candidate content."
+  ]
+}
