@@ -1,0 +1,68 @@
+{
+  "schema_version": "remaining-work-lane-handoff.v1",
+  "portfolio_id": "Remaining-Work Atlas H3",
+  "goal_id": "REMAINING_WORK_AUTHORITY_BOOTSTRAP_P0A_AND_B05_PREPARATION",
+  "lane_id": "RW-H3-B05-AUTHORITY-AUDIT-20261007",
+  "task_id": "H3-B05",
+  "status": "READ_ONLY_AUTHORITY_AUDIT_COMPLETE",
+  "base_sha": "b96f0965fb6b0193b3032ee43b59b0c9c78d09c5",
+  "base_tree": "f059445ff66423e6b3f58909edfa34ca59cb0b3a",
+  "scope": "Read-only inspection of CLI, coordinator, local semantic runtime, pilot authorization, semantic-index seam and frozen H3-B05 core. No source/test changes and no provider/model/media activity.",
+  "authority_invariants_for_candidate": [
+    {
+      "id": "AUTH-1",
+      "check": "Dispatch index-local and query-local as separate operations. Neither may route through run_vertical_slice or STAGE_ORDER (inventory, retrieval, refinement, editorial, render, verification, qc); index-local invokes only source indexing and query-local only generation query.",
+      "evidence": [".orchestration/remaining-work/prompts/H3-B05/v1.0.1/core.md:22-25", "src/vip_fvs/coordinator.py:28-36", "src/vip_fvs/coordinator.py:371-410"]
+    },
+    {
+      "id": "AUTH-2",
+      "check": "Index-local real mode must require explicit already-local checked runtime/model identity and exact current source-use authorization before opening model/runtime or reading/decoding source bytes. Bind authorization to exact source path and current SHA-256, model root/revision/weights/semantic-space, and intended index/output scope as applicable; reject revoked, expired, non-local, mismatched or missing authority. A manifest/path argument alone must never confer use permission.",
+      "evidence": ["src/vip_fvs/cli.py:246-305", "src/vip_fvs/coordinator.py:371-402", "src/vip_fvs/pilot_authorization.py:186-218", "src/vip_fvs/pilot_authorization.py:221-288", "src/vip_fvs/multi_source_index.py:81-110"]
+    },
+    {
+      "id": "AUTH-3",
+      "check": "Query-local requires explicit checked local runtime and semantic-space compatible with the requested existing generation, but must not require, accept as an implied dependency, open, stat, or hash a source path. Its authorization decision must be scoped to local read/query of that generation/index and must not be inferred from an indexing manifest or source authorization. Fail closed if no suitable authority exists; do not weaken query semantics to reuse source-bound pilot auth.",
+      "evidence": [".orchestration/remaining-work/prompts/H3-B05/v1.0.1/core.md:24-25", "src/vip_fvs/pilot_authorization.py:66-68", "src/vip_fvs/pilot_authorization.py:121-150", "src/vip_fvs/retrieval_adapter.py:105-121"]
+    },
+    {
+      "id": "AUTH-4",
+      "check": "Real mode has no implicit fake fallback. Fake/test mode must be an explicit CLI choice; runtime factory output must be a CheckedLocalSemanticRuntime with fake=false for real mode, and both image/text embedding functions plus semantic space must be present. No provider fallback, model download, model-family substitution, or implicit discovery.",
+      "evidence": [".orchestration/remaining-work/prompts/H3-B05/v1.0.1/core.md:22-25", "src/vip_fvs/cli.py:246-305", "src/vip_fvs/local_semantic.py:73-107", "src/vip_fvs/local_semantic.py:206-233"]
+    },
+    {
+      "id": "AUTH-5",
+      "check": "Query opens only the existing generation through SemanticIndexEngine.query, does not call index_source, source decoding or image embedding; confirm tests with source path absent/nonexistent and spies for forbidden calls. Indexing must not call query or downstream refinement/editorial/render/QC. Preserve generation/space identity and deterministic compact JSON summaries.",
+      "evidence": [".orchestration/remaining-work/prompts/H3-B05/v1.0.1/core.md:24-25", ".orchestration/remaining-work/prompts/H3-B05/v1.0.1/core.md:95-99", "src/vip_fvs/semantic_index.py:20-60"]
+    },
+    {
+      "id": "AUTH-6",
+      "check": "Preserve all existing run, prepare-real, resume-real and preview-real parser/dispatch and authorization behavior; reject missing required real-mode inputs before runtime/model construction. Keep source media immutable and outputs local.",
+      "evidence": [".orchestration/remaining-work/prompts/H3-B05/v1.0.1/core.md:22-23", "src/vip_fvs/cli.py:86-139", "src/vip_fvs/cli.py:160-225", "src/vip_fvs/cli.py:246-305"]
+    }
+  ],
+  "baseline_risks": [
+    {
+      "severity": "HIGH",
+      "finding": "There is no evident source-free, generation-scoped authorization API in the inspected baseline. PilotAuthorization is explicitly for one source file; its construction requires source_path.is_file(), and require_pilot_authorization hashes and matches that source. Reusing it for query-local conflicts with frozen no-source-path semantics; bypassing it without a separate explicit query authority would create a fail-open gap.",
+      "evidence": ["src/vip_fvs/pilot_authorization.py:66-68", "src/vip_fvs/pilot_authorization.py:92-119", "src/vip_fvs/pilot_authorization.py:186-218"],
+      "candidate_action": "Make query-local's authority contract explicit in the candidate and tests. It may rely on explicit local runtime/semantic-space inputs required by H3, but must not imply source authorization. If additional authorization is required by current policy, introduce/reuse a source-free generation-scoped check within authorized files and fail closed; do not broaden scope silently."
+    },
+    {
+      "severity": "MEDIUM",
+      "finding": "Current CLI run accepts --fake-embedder as an opt-in flag but its parser default is false while direct coordinator API defaults fake_embedder=True. New command defaults must be inspected independently: no implicit fake/test fallback is permitted by B05.",
+      "evidence": ["src/vip_fvs/cli.py:90-100", "src/vip_fvs/coordinator.py:371-374", ".orchestration/remaining-work/prompts/H3-B05/v1.0.1/core.md:22-25"],
+      "candidate_action": "Require explicit fake/test mode on both new CLI commands and test absent flag, missing model/runtime fields, and missing authorization fail closed before engine/source access."
+    }
+  ],
+  "checks_to_apply": [
+    "CLI parser/dispatch: missing required real inputs fail before runtime factory/model open; explicit fake mode is the only fake path; old command behavior remains covered.",
+    "Coordinator spies: authorization rejection happens before source read/engine index call; query does not touch any source path and calls engine.query only.",
+    "Authorization adversarial matrix: missing, malformed, revoked, expired, non-local, path mismatch, source digest mismatch, model/weights/semantic-space mismatch, index-root/generation mismatch.",
+    "Stage isolation: index does not enter query/refinement/editorial/render/QC; query does not index/decode/embed images.",
+    "Output: stable sorted compact JSON contains generation/space identity, counts or hits, provenance; no false claim of exact edit timing or gate completion."
+  ],
+  "contract_deltas": [],
+  "problems": ["B05-AUTH-001: no source-free generation-scoped query authorization seam is evident in inspected baseline; candidate must resolve conservatively without reusing source-bound auth or bypassing authority."],
+  "changed_paths": [".orchestration/remaining-work/runs/H3-B05/lanes/authority-audit-20261007.json"],
+  "verification": "Read-only baseline inspection; JSON handoff parsed and commit/tree identity to be recorded after memo commit. No tests run because task is an authority audit, not candidate verification."
+}
