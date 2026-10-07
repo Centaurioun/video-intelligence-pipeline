@@ -135,11 +135,13 @@ def _build_cases() -> dict[str, dict[str, Any]]:
 
     # One valid omitted candidate; no provider failure state or item error is invented.
     case = cases["partial_coverage"]
+    case["comparison"]["primary_metric"]["require_complete_coverage"] = True
     case["production"]["vectors"]["arm_b"].pop("candidate-2")
     case["production"]["omitted"] = [{"arm_id": "arm_b", "candidate_id": "candidate-2",
                                        "absence_reason": "FIXTURE_OMISSION", "provider_status": "SUCCESS",
                                        "per_item_errors": [], "failure_reason": None}]
-    case["expected"].update(benchmark_status="PASS", failure_class=None,
+    case["expected"].update(benchmark_status="FAIL", failure_class="COVERAGE_INCOMPLETE",
+                            conclusion="SYNTHETIC_VALID_NEGATIVE_EVIDENCE",
                             coverage={"arm_a::SELECTED": 2, "arm_a::FAILED": 0, "arm_a::OMITTED": 0,
                                       "arm_a::QUARANTINED": 0, "arm_b::SELECTED": 1,
                                       "arm_b::FAILED": 0, "arm_b::OMITTED": 1,
