@@ -1,0 +1,40 @@
+{
+  "task": "H3-D05",
+  "lane_id": "H3-D05-INVALID-TESTS-20261007",
+  "status": "TDD_RED",
+  "base_sha": "63ae4e02eb369666ff1b94f46828244250e51482",
+  "model": "gpt-6-luna",
+  "reasoning": "medium",
+  "write_scope": [
+    "tests/gate1/integration/test_generated_invalid_cases.py",
+    ".orchestration/remaining-work/runs/H3-D05/lanes/invalid-tests.json"
+  ],
+  "changed_paths": [
+    "tests/gate1/integration/test_generated_invalid_cases.py",
+    ".orchestration/remaining-work/runs/H3-D05/lanes/invalid-tests.json"
+  ],
+  "focused_test": {
+    "command": "PYTHONPATH=src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/gate1/integration/test_generated_invalid_cases.py",
+    "exit_code": 1,
+    "result": "8 failed",
+    "failure_class": "EXPECTED_BEHAVIORAL_RED",
+    "evidence": "All eight parametrized scenarios reached the assertion that gate1.harness is not implemented yet. Fixture imports and pytest collection succeeded; this is the capability-under-test missing at the exact base, not an environment or collection failure."
+  },
+  "coverage": {
+    "invalid_protocol_cases": [
+      "invalid_multi_axis",
+      "invalid_pinned_control",
+      "source_overlap",
+      "label_leakage_declaration",
+      "incompatible_space",
+      "policy_ineligible",
+      "fabricated_backend"
+    ],
+    "frozen_protocol_mutation": "Requires verify_path to reject the mutated generated artifact closure.",
+    "invalid_outcome_oracle": "Require INVALID_PROTOCOL manifest/report, null primary value, empty arm values, null failure class, and COMPARISON_INVALID_NO_OUTCOME_CLAIM; independently call verify_artifact_set."
+  },
+  "implementation_changes": [],
+  "diff_check": "PASS",
+  "problems": [],
+  "push_status": "NOT_APPLICABLE_PARENT_INTEGRATES"
+}
