@@ -5,7 +5,7 @@
   "writer_ownership": "CLAIMED",
   "writer_claimed_at": "2026-10-05T23:23:09+03:00",
   "coordination_ref": "refs/heads/controller/area/C",
-  "area_status": "MAXIMALLY_ADVANCED_WITH_DEFERRED_SEAMS",
+  "area_status": "WAITING_EXTERNAL_DEPENDENCY",
   "goal_ref": ".orchestration/area-control/goals/C-GOAL.md",
   "last_reconciled_authority_refs": [
     {

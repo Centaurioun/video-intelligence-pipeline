@@ -1,0 +1,23 @@
+{
+  "schema_version": "c-state-metadata-reconciliation.v1",
+  "area": "C",
+  "reconciliation_id": "C-FINAL-STATE-METADATA-CLEANUP-R2-20261007",
+  "coordination_ref": "refs/heads/controller/area/C",
+  "based_on_head": "65ac45720a27564751754229fd93d1f9537bc4e0",
+  "metadata_reconciliation": {
+    "area_status": {
+      "previous_value": "MAXIMALLY_ADVANCED_WITH_DEFERRED_SEAMS",
+      "value": "WAITING_EXTERNAL_DEPENDENCY",
+      "reason": "C03 is accepted/adopted, C04 is verified, and C05 remains locked only on current H3-D05 acceptance and shared CLI serial-ownership release."
+    },
+    "top_level_open_owner_boundary_ids": {
+      "value": [],
+      "disposition": "Confirmed consistent with current_goal_progress.open_owner_boundary_ids; no owner boundary remains open."
+    }
+  },
+  "historical_owner_boundary_receipts_modified": false,
+  "historical_task6_evidence_modified": false,
+  "product_code_work": false,
+  "canonical_main_mutated": false,
+  "parked": true
+}
