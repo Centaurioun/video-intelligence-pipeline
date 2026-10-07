@@ -9,5 +9,5 @@
   "ready_h3_ids": [],
   "build_progress_percent": 97,
   "verification_progress_percent": 97,
-  "note": "H3-G01 Gen016 is Portfolio-consumed and VERIFIED at exact candidate/tree with 17-path convergence-only scope. Gen015 is retained as rejected scope history. H3-G02 remains PARKED pending Area-G fresh authority-bound preflight and exact closures. H3-G03 remains PLANNED because G02 is not VERIFIED; all six G03 root HARD_VERIFY dependencies are VERIFIED."
+  "note": "H3-G01 Gen016 remains VERIFIED. Area-G Gen011 G02 evidence preflight was reviewed and exactly verified, but product integration is hard-stopped: the owner-named gen2 branch contains prior A07 product ancestry and cannot satisfy the required fresh origin/main base without branch rewrite. H3-G02 remains PARKED pending owner authorization for a new exact branch and its matching source-authority witness; H3-G03 remains PLANNED/LOCKED."
 }

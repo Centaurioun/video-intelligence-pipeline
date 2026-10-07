@@ -1,0 +1,29 @@
+{
+  "schema_version": "portfolio-area-hard-stop-reconciliation.v1",
+  "record_id": "PORTFOLIO-G02-FRESH-BASE-HARD-STOP-20261008-001",
+  "goal_id": "REMAINING_WORK_PORTFOLIO_CONTROLLER_CONTINUOUS_COMPLETION",
+  "authority_base_sha": "5c73947f50d3fac1c26b9d86bc255a640589afaf",
+  "area_g_controller_ref": "refs/heads/controller/area/G",
+  "area_g_controller_sha": "4faa957b33469d048f5018f245b3ecd8e23c3ed8",
+  "canonical_main_sha": "1bdf57b423ae84034184b8c4d2c441616c78301f",
+  "g02_target_branch": "refs/heads/execution/h3-g02-integration-gen2-20261007",
+  "g02_target_head": "b90ca3e42e44042886a9fbca31963ad76aed4e22",
+  "g02_preflight_ref": ".orchestration/remaining-work/convergence/H3-G02-20261007/generation-011/preflight.json",
+  "g02_preflight_candidate_sha": "b90ca3e42e44042886a9fbca31963ad76aed4e22",
+  "g02_preflight_disposition": "EVIDENCE_REVIEWED_AND_VERIFIED; PRODUCT_INTEGRATION_HARD_STOP",
+  "basis": "The owner-named target branch contains prior A07 product integration ancestry. The current G01 Gen016 resolution plan requires a fresh G02 integration base from current origin/main. Reset, overwrite, and force-push are prohibited; appending product work to the existing branch would not satisfy the fresh-base requirement.",
+  "product_mutation_started": false,
+  "g03_state": "LOCKED",
+  "g02_state": "PARKED",
+  "owner_action_required": {
+    "authorize_one_new_exact_G02_execution_branch_name_rooted_at_current_origin_main": true,
+    "authorize_matching_exact_source_authority_witness_for": "src/vip_fvs/multi_source_retrieval.py",
+    "preserve_existing_branch": "execution/h3-g02-integration-gen2-20261007",
+    "do_not_expand_any_other_src_path": true
+  },
+  "source_owner_decisions_already_recorded": ".orchestration/remaining-work/runs/portfolio-controller/owner-decisions-h3-g02-convergence-20261007.json",
+  "canonical_main_mutated": false,
+  "product_code_changed": false,
+  "pre_push_checks_ref": ".orchestration/remaining-work/runs/portfolio-controller/g02-fresh-base-hard-stop-pre-push-checks-20261008.json",
+  "pre_push_checks_sha256": "3a2263187f07578279b31020b2fe376318382ab933a6774650acd9f79870ed2e"
+}

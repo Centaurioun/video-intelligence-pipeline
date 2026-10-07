@@ -1,0 +1,26 @@
+{
+  "schema_version": "portfolio-pre-push-checks.v1",
+  "record_id": "PORTFOLIO-G02-HARD-STOP-PRE-PUSH-20261008-001",
+  "candidate_paths": [
+    ".orchestration/remaining-work/atlas/atlas.json",
+    ".orchestration/remaining-work/atlas/progress.json",
+    ".orchestration/remaining-work/controller-state.json",
+    ".orchestration/remaining-work/runs/portfolio-controller/g02-fresh-base-hard-stop-reconciliation-20261008.json"
+  ],
+  "json_parse": "PASS all four candidate JSON files",
+  "atlas_verifier": "PASS: PYTHONPATH=src python3 scripts/verify-remaining-work-atlas.py --root . --require-prompt-metadata",
+  "git_diff_check": "PASS",
+  "candidate_secret_scan": "PASS_NO_LEAKS: gitleaks dir on new Portfolio hard-stop receipt",
+  "workspace_verifier": {
+    "result": "EXIT_1_INHERITED_BASELINE_FINDINGS",
+    "findings": [
+      "local branch is not main",
+      "reference-pack source/map integrity check failed",
+      "prototype .env.local is absent or not ignored",
+      "pre-existing unauthorized source files: src/vip_fvs/multi_source_index.py, src/vip_fvs/multi_source_lifecycle.py, src/vip_fvs/multi_source_recovery.py, src/vip_fvs/semantic_index.py"
+    ],
+    "new_findings_from_candidate": "NONE_OBSERVED"
+  },
+  "product_paths_changed": false,
+  "canonical_main_mutated": false
+}
