@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import hashlib
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -61,6 +62,16 @@ def _fixtures(tmp_path: Path, *, extra_evidence: dict | None = None) -> tuple[Pa
     }
     if extra_evidence:
         evidence.update(extra_evidence)
+    carrier = tmp_path / "measurement" / "recovery.raw.json"
+    carrier.parent.mkdir(parents=True)
+    carrier.write_text(json.dumps([
+        {"metric_id": "restart_recovery_wall_time", "repetition": repetition,
+         "value": value, "unit": "milliseconds"}
+        for repetition, value in ((1, 10), (2, 11))
+    ]), encoding="utf-8")
+    carrier_digest = hashlib.sha256(carrier.read_bytes()).hexdigest()
+    for row in evidence["observations"]:
+        row["carrier_sha256"] = carrier_digest
     evidence_path, contract_path = tmp_path / "evidence.json", tmp_path / "contract.json"
     evidence_path.write_text(json.dumps(evidence), encoding="utf-8")
     contract_path.write_text(json.dumps(contract), encoding="utf-8")
@@ -83,11 +94,12 @@ def test_decide_is_deterministic_and_emits_fixed_safety_flags(
     def decision(**_kwargs):
         return SimpleNamespace(to_dict=lambda: {
             "disposition": "BR-1", "disposition_digest": "f" * 64,
-            "mechanisms": [{"mechanism": "cache", "adoption": False}],
+            "mechanisms": [{"mechanism": "cache", "adoption": False,
+                            "eligible_for_later_evaluation": False}],
         })
 
     monkeypatch.setattr(cli, "decide", decision)
-    monkeypatch.setattr(cli, "verify_evidence", lambda *_args: {"verified": True, "errors": []})
+    monkeypatch.setattr(cli, "verify_evidence", lambda *_args, **_kwargs: {"verified": True, "errors": []})
     argv = ["decide", "--input", str(evidence_path), "--contract", str(contract_path)]
     assert cli.main(argv) == 0
     first = json.loads(capsys.readouterr().out)
@@ -95,7 +107,9 @@ def test_decide_is_deterministic_and_emits_fixed_safety_flags(
     second = json.loads(capsys.readouterr().out)
     assert first == second
     assert {key: first[key] for key in SAFETY} == SAFETY
-    assert all(row["adoption"] is False for row in first["mechanisms"])
+    assert first["scope"] == "synthetic/generated"
+    assert first["mechanisms"] == [{"name": "cache", "eligible_later": False, "adopted": False}]
+    assert all(row["adopted"] is False for row in first["mechanisms"])
 
 
 def test_decision_request_cannot_supply_mechanism_field(
@@ -106,14 +120,31 @@ def test_decision_request_cannot_supply_mechanism_field(
     assert "unknown evidence fields" in capsys.readouterr().err
 
 
+def test_decide_fails_before_decision_when_raw_carrier_digest_changes(
+    capsys: pytest.CaptureFixture[str], tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    evidence_path, contract_path = _fixtures(tmp_path)
+    raw_carrier = tmp_path / "measurement" / "recovery.raw.json"
+    raw_carrier.write_text("[]", encoding="utf-8")
+    monkeypatch.setattr(cli, "decide", lambda **_kwargs: pytest.fail("unverified data reached decision"))
+
+    result = cli.main(["decide", "--input", str(evidence_path), "--contract", str(contract_path)])
+
+    assert result == 2
+    output = json.loads(capsys.readouterr().out)
+    assert output["verified"] is False
+    assert any("carrier content hash mismatch" in error for error in output["errors"])
+
+
 def test_verify_cli_calls_bound_verifier_and_keeps_safety_flags(
     capsys: pytest.CaptureFixture[str], tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     evidence_path, contract_path = _fixtures(tmp_path)
     seen: list[tuple[dict, dict]] = []
 
-    def verify(evidence: dict, contract: dict) -> dict:
+    def verify(evidence: dict, contract: dict, *, carrier_root: Path) -> dict:
         seen.append((evidence, contract))
+        assert carrier_root == evidence_path.parent
         return {"verified": True, "errors": [], "production_eligible": False,
                 "gate_promotion": False, "mechanism_adopted": False}
 

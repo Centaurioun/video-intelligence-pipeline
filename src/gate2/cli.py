@@ -68,11 +68,22 @@ def cmd_decide(args: argparse.Namespace) -> int:
         if not isinstance(row, dict) or row.get("metric_id") not in by_metric:
             raise ValueError("observation references an undeclared metric")
         by_metric[row["metric_id"]].append(row)
+    # The verifier binds caller input to files beneath the evidence directory.
+    verification = verify_evidence(evidence, contract, carrier_root=Path(args.input).resolve().parent)
+    if not verification.get("verified"):
+        _write_json({"verified": False, "errors": verification.get("errors", []), **SAFETY})
+        return 2
+    # Decision evaluation consumes verifier-bound rows. The decision engine
+    # uses its explicit H3-prefixed dependency vocabulary; the envelope keeps
+    # the launch contract's F01/F02 identifiers.
+    for rows_for_metric in by_metric.values():
+        for row in rows_for_metric:
+            row["dependency_id"] = "H3-F02"
     decision = decide(
         bounds=bounds,
         observations=by_metric,
         classification=classes,
-        dependency_heads=contract["dependency_heads"],
+        dependency_heads={f"H3-{key}": value for key, value in contract["dependency_heads"].items()},
         freeze_digest=contract["freeze_digest"],
         workload_digest=contract["workload_digest"],
         config_digest=contract["config_digest"],
@@ -82,14 +93,18 @@ def cmd_decide(args: argparse.Namespace) -> int:
     ).to_dict()
     # Publish a disposition only when the verifier binds the exact evidence,
     # frozen contract, and digest produced by that disposition.
-    verification = verify_evidence(evidence, contract)
     if decision.get("disposition_digest") != contract.get("decision_digest"):
         verification["verified"] = False
         verification.setdefault("errors", []).append("decision digest mismatch")
     if not verification.get("verified"):
         _write_json({"verified": False, "errors": verification.get("errors", []), **SAFETY})
         return 2
-    result = {**decision, **SAFETY}
+    result = {**decision, **SAFETY, "scope": "synthetic/generated"}
+    result["mechanisms"] = [
+        {"name": row["mechanism"], "eligible_later": row["eligible_for_later_evaluation"],
+         "adopted": False}
+        for row in result.get("mechanisms", [])
+    ]
     _write_json(result)
     return 0
 
@@ -97,7 +112,7 @@ def cmd_decide(args: argparse.Namespace) -> int:
 def cmd_verify(args: argparse.Namespace) -> int:
     evidence = _read_json(args.input)
     contract = _read_json(args.contract)
-    result = verify_evidence(evidence, contract)
+    result = verify_evidence(evidence, contract, carrier_root=Path(args.input).resolve().parent)
     result.update(SAFETY)
     _write_json(result)
     return 0 if result.get("verified") is True else 2
