@@ -1,0 +1,89 @@
+{
+  "schema_version": "remaining-work-h3-dispatch.v1",
+  "goal_id": "AREA_A_CONTINUOUS_SUCCESSOR_CHAIN_COMPLETION",
+  "task_id": "H3-A06",
+  "status": "BUILD_IN_PROGRESS",
+  "portfolio_authority_ref": "refs/remotes/origin/controller/remaining-work/authoritative",
+  "portfolio_authority_sha": "24f633604a14d80f4cd5e67e3d96b4bd101d9bc8",
+  "launch_overlay_ref": ".orchestration/remaining-work/prompts/H3-A06/overlay-owner-authorized-a05-successor-20261007.json",
+  "launch_overlay_sha256": "004f75e782c42b5b39f5fe43ea578b5900164f52c75d7d2642b7fabba204c21e",
+  "frozen_core_sha256": "4d716726a0861332d0bc21b24b36692a0a48d8d1e8adf22df28abfb3ae9277e9",
+  "base_sha": "bf7e68e856cc64ddc5ca86be8172331320f77e74",
+  "base_tree": "5653314ba59daa818394f78cc17248478fdf9e5b",
+  "execution_branch": "execution/h3-a06-a05-successor-20261007",
+  "execution_worktree": "/private/tmp/h3-a06-a05-successor-20261007",
+  "resolved_model_identity": "gpt-6-luna | reasoning=medium | family=LUNA",
+  "consumed_contract_fingerprints": {
+    "canonical_contracts": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b",
+    "gate0_rev18_plan_v7": "aad90adfedd616eee25b8302ce4f937130462bd6",
+    "gate0_projection_successor_spec": "d3d7a4611e375317e651049bceb345fe0d879744",
+    "gate0_projection_successor_plan": "5770a349b2b052e201d9c49b78092cb41bb38d39",
+    "gate0_task4_successor_amendment": "bb2a6ccb28ce6a09f3e6aa2481f20faa54d63d96"
+  },
+  "authority_preflight": {
+    "status": "PASS",
+    "recommended_state": null,
+    "current_main_sha": "1bdf57b423ae84034184b8c4d2c441616c78301f",
+    "current_main_relevant_delta": "OWNER_AUTHORIZED_PREDECESSOR_LINEAGE_EXCEPTION",
+    "atlas_verifier": "PASS",
+    "preflight_tests": "35 passed in 17.77s"
+  },
+  "main_sync_blocker": "Canonical main refs are behind origin/main and both checked-out main worktrees contain unrelated dirty state; preserved without fast-forward. Active prior Area-A execution branch f8b2d16afe98e5960bdddba8e737c2b60f271e4e is clean and fetch-equal; new A06 execution branch is on exact accepted A05 base.",
+  "parallel_h4_lanes": [
+    {
+      "lane_id": "H3-A06-T9-TESTS-20261007",
+      "branch": "agent/area-a/h3-a06-t9-tests",
+      "base_sha": "bf7e68e856cc64ddc5ca86be8172331320f77e74",
+      "write_paths": [
+        "tests/gate0/unit/test_h3_a06_task9_adversarial.py",
+        ".orchestration/remaining-work/runs/H3-A06/lanes/t9-tests.json"
+      ]
+    },
+    {
+      "lane_id": "H3-A06-T10-INTERFACE-INVENTORY-20261007",
+      "branch": "agent/area-a/h3-a06-t10-tests",
+      "base_sha": "bf7e68e856cc64ddc5ca86be8172331320f77e74",
+      "write_paths": [
+        "tests/gate0/unit/evidence_dag_interface_manifest.py",
+        "tests/gate0/unit/test_h3_a06_task10_interface_inventory.py",
+        ".orchestration/remaining-work/runs/H3-A06/lanes/t10-tests.json"
+      ]
+    },
+    {
+      "lane_id": "H3-A06-T9-LIFETIME-ORACLE-20261007",
+      "branch": "agent/area-a/h3-a06-t9-lifetime",
+      "base_sha": "bf7e68e856cc64ddc5ca86be8172331320f77e74",
+      "write_paths": [
+        ".orchestration/remaining-work/runs/H3-A06/lanes/t9-lifetime.json"
+      ]
+    },
+    {
+      "lane_id": "H3-A06-T9-CONTEXT-INVOCATION-ORACLE-20261007",
+      "branch": "agent/area-a/h3-a06-t9-context",
+      "base_sha": "bf7e68e856cc64ddc5ca86be8172331320f77e74",
+      "write_paths": [
+        ".orchestration/remaining-work/runs/H3-A06/lanes/t9-context.json"
+      ]
+    },
+    {
+      "lane_id": "H3-A06-T9-CONCURRENCY-ORACLE-20261007",
+      "branch": "agent/area-a/h3-a06-t9-concurrency",
+      "base_sha": "bf7e68e856cc64ddc5ca86be8172331320f77e74",
+      "write_paths": [
+        ".orchestration/remaining-work/runs/H3-A06/lanes/t9-concurrency.json"
+      ]
+    },
+    {
+      "lane_id": "H3-A06-T10-INVENTORY-ORACLE-20261007",
+      "branch": "agent/area-a/h3-a06-t10-oracle",
+      "base_sha": "bf7e68e856cc64ddc5ca86be8172331320f77e74",
+      "write_paths": [
+        ".orchestration/remaining-work/runs/H3-A06/lanes/t10-oracle.json"
+      ]
+    }
+  ],
+  "product_policy": "Test/support-first. Do not edit product code absent a genuine Frozen Core defect shown by a meaningful failing test; any such repair needs smallest TDD correction on owning Area-A path and systematic-debugging.",
+  "review_policy": "Queue independent feature review after exact candidate is frozen; exact verification binds the same immutable SHA/tree.",
+  "canonical_main_integration": false,
+  "global_atlas_mutation": "NONE_PORTFOLIO_CONTROLLER_OWNS_GLOBAL_AUTHORITY"
+}
