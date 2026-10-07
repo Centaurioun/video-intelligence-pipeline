@@ -358,3 +358,80 @@ def test_index_local_cli_rejects_revoked_or_expired_before_runtime(
     )
     with pytest.raises(ValueError, match="INDEX_LOCAL_AUTHORIZATION_INVALID:PILOT_AUTHORIZATION_(REVOKED|EXPIRED|REVOCATION_FLAG_INVALID)"):
         cli._product_runtime(args, index_operation=True)
+
+
+def _write_extended_authorization(path: Path, source: Path, *, revoked) -> None:
+    """Write a digest-correct envelope so tests exercise the production JSON loader."""
+    import hashlib
+    from vip_fvs.pilot_authorization import _FIELDS, _PREPARE_FIELDS
+
+    record = {
+        "source_path": str(source.resolve()),
+        "source_sha256": hashlib.sha256(source.read_bytes()).hexdigest(),
+        "purpose": "synthetic test", "model_root": str((path.parent / "model").resolve()),
+        "model_revision": "r1", "weights_sha256": "4" * 64,
+        "runtime_root": str((path.parent / "runtime").resolve()),
+        "index_root": str((path.parent / "index").resolve()),
+        "output_root": str((path.parent / "output").resolve()),
+        "allowed_stages": ["decode", "embed", "index"],
+        "authorization_id": "fixture-auth", "source_revision_id": "fixture-revision",
+        "query_digest": "1" * 64, "semantic_space_id": "fixture-space", "model_identity": "fixture-model",
+        "index_digest": "2" * 64, "local_only": True,
+        "expires_at": "2999-01-01T00:00:00+00:00", "revoked": revoked,
+        "selected_stream_index": 0, "policy_digest": "3" * 64, "scope_digest": "5" * 64,
+    }
+    assert set(record) | {"record_digest"} == _FIELDS | _PREPARE_FIELDS
+    body = json.dumps(record, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+    record["record_digest"] = hashlib.sha256(body.encode()).hexdigest()
+    path.write_text(json.dumps(record), encoding="utf-8")
+
+
+@pytest.mark.parametrize("revoked", [None, 0])
+def test_json_loader_rejects_falsey_non_boolean_revocation_before_cli_runtime(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, revoked,
+) -> None:
+    from types import SimpleNamespace
+    from vip_fvs import cli
+
+    source = tmp_path / "source.mp4"
+    source.write_bytes(b"synthetic authorization fixture")
+    auth_path = tmp_path / "owner.json"
+    _write_extended_authorization(auth_path, source, revoked=revoked)
+    monkeypatch.setattr(cli, "_real_runtime", lambda _args: pytest.fail("runtime opened before loader validation"))
+    args = SimpleNamespace(
+        source=str(source), index_root=str(tmp_path / "index"), output_root=str(tmp_path / "output"),
+        pilot_authorization=str(auth_path), model_root=str(tmp_path / "model"),
+        model_identity="fixture-model", model_revision="r1", weights_sha256="4" * 64,
+        device="cpu", fake_embedder=False,
+    )
+    with pytest.raises(ValueError, match="INDEX_LOCAL_AUTHORIZATION_INVALID:PILOT_AUTHORIZATION_REVOKED_FLAG_INVALID"):
+        cli._product_runtime(args, index_operation=True)
+
+
+@pytest.mark.parametrize("revoked", [None, 0])
+def test_json_loader_rejects_falsey_non_boolean_revocation_before_coordinator_engine(
+    tmp_path: Path, revoked,
+) -> None:
+    from types import SimpleNamespace
+    from vip_fvs.local_semantic import checked_runtime
+    import vip_fvs.coordinator as coordinator
+
+    source = tmp_path / "source.mp4"
+    source.write_bytes(b"synthetic authorization fixture")
+    auth_path = tmp_path / "owner.json"
+    _write_extended_authorization(auth_path, source, revoked=revoked)
+    runtime = checked_runtime(
+        image_embedder=lambda paths: np.ones((len(paths), 2), dtype=np.float32),
+        text_embedder=lambda texts: np.ones((len(texts), 2), dtype=np.float32),
+        semantic_space=_space(), fake=False,
+    )
+    engine = CountingEngine()
+    with pytest.raises(ValueError, match="PILOT_AUTHORIZATION_REVOKED_FLAG_INVALID"):
+        coordinator.index_local_source(
+            source, tmp_path / "index", runtime=runtime, semantic_space=runtime.semantic_space,
+            engine=engine, pilot_authorization=auth_path,
+            model_contract=SimpleNamespace(model_root=tmp_path / "model", model_revision="r1",
+                                           weights_sha256="4" * 64),
+            output_root=tmp_path / "output",
+        )
+    assert engine.index_calls == []

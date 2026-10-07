@@ -132,6 +132,8 @@ def load_pilot_authorization(path: Path) -> PilotAuthorization:
     if not isinstance(raw, Mapping) or set(raw) not in (_FIELDS, _FIELDS | _PREPARE_FIELDS):
         raise _fail("PILOT_AUTHORIZATION_SCHEMA_INVALID")
     if extended:
+        if type(raw.get("revoked")) is not bool:
+            raise _fail("PILOT_AUTHORIZATION_REVOKED_FLAG_INVALID")
         supplied = raw.get("record_digest")
         body = dict(raw); body.pop("record_digest", None)
         expected = hashlib.sha256(json.dumps(body, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode()).hexdigest()
@@ -155,7 +157,7 @@ def load_pilot_authorization(path: Path) -> PilotAuthorization:
         model_identity=raw.get("model_identity"),
         query_digest=raw.get("query_digest"), semantic_space_id=raw.get("semantic_space_id"),
         index_digest=raw.get("index_digest"), local_only=raw.get("local_only"),
-        expires_at=raw.get("expires_at"), revoked=bool(raw.get("revoked", False)),
+        expires_at=raw.get("expires_at"), revoked=raw.get("revoked", False),
         selected_stream_index=raw.get("selected_stream_index"), record_digest=raw.get("record_digest"),
         policy_digest=raw.get("policy_digest"), scope_digest=raw.get("scope_digest"),
     )

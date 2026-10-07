@@ -1,0 +1,25 @@
+{
+  "run_id": "H3-B05-REPAIR-G3",
+  "lane": "loader-type-repair-20261007",
+  "base_sha": "9041a6d49b7480a54dfdf4adeb54e6159c97f031",
+  "base_tree": "c3934777e892d85cc11693fe531a9e80c4a9f8e8",
+  "problem_id": "B05-FR-G03-001",
+  "disposition": "FIXED",
+  "summary": "The extended authorization JSON loader now requires revoked to be an exact JSON boolean before dataclass construction and no longer coerces its value. Loader-driven CLI and coordinator regressions cover null and numeric zero.",
+  "red": "Before the loader fix, the four new null/zero CLI and coordinator regressions failed because both values were coerced to false and validation proceeded.",
+  "green": "After the fix, the four targeted regressions passed; the complete product-index and CLI-acceptance integration files passed 26 tests.",
+  "verification": [
+    "PYTHONPATH=experiments:src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/vip_fvs/integration/test_product_index_query.py -k 'falsey_non_boolean_revocation' (4 passed)",
+    "PYTHONPATH=experiments:src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/vip_fvs/integration/test_product_index_query.py tests/vip_fvs/integration/test_cli_acceptance.py (26 passed)",
+    "git diff --check (passed)"
+  ],
+  "changed_paths": [
+    "src/vip_fvs/pilot_authorization.py",
+    "tests/vip_fvs/integration/test_product_index_query.py",
+    ".orchestration/remaining-work/runs/H3-B05/lanes/loader-type-repair-20261007.json"
+  ],
+  "canonical_main_modified": false,
+  "portfolio_authority_modified": false,
+  "remaining_work_authority_modified": false,
+  "push_performed": false
+}
