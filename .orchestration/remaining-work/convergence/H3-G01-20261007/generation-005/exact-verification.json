@@ -1,0 +1,29 @@
+{
+  "schema_version": "h3-g01-gen005-review-verification-receipt.v1",
+  "run_id": "H3-G01-20261007-GEN-005",
+  "candidate_sha": "a48b573450411201beea9524548b77f4f1cd2e67",
+  "candidate_tree": "6e4bbadc9aac48ebaf86d0398b695706d11c5334",
+  "authority_sha": "e969d430284422a322778888c64d36ad40aa17ca",
+  "matrix_sha256": "1b6cfa67731b6859d90f83469e13737474d60042ccd8756a2f25785a3db68fb1",
+  "lane_id": "G01-GEN005-EXACT-VERIFICATION-002",
+  "model": "gpt-6-luna",
+  "reasoning": "medium",
+  "write_mode": "READ_ONLY_NO_MUTATION",
+  "status": "VERIFIED_PASS",
+  "checks": [
+    "JSON parse and candidate commit/tree/remote ancestry",
+    "matrix, overlay, resolution, and source-manifest SHA256 identities",
+    "21 source evidence blob OIDs and SHA256 digests",
+    "six exact root SHA/tree identities and parent delta paths",
+    "15 unique pair rows and zero path intersections",
+    "A05-to-A06 and A06-to-A07 exact path deltas",
+    "F02 six prerequisite blob parity and F03 eight authorized paths",
+    "B05-to-C05-to-D02-to-D05 ancestry and executable sequence"
+  ],
+  "tests_run": false,
+  "mutation_performed": false,
+  "limitations": [
+    "This was artifact/evidence verification only; no product tests were run.",
+    "G02 mutation remains gated on A07/F03 selective closures and exact branch source authorization."
+  ]
+}
