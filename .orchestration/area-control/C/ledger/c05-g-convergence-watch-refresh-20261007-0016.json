@@ -1,0 +1,62 @@
+{
+  "schema_version": "area-convergence-watch-reconciliation.v1",
+  "reconciliation_id": "C-H3-C05-CONVERGENCE-WATCH-20261007-0016",
+  "area": "C",
+  "observed_at_utc": "2026-10-07T09:46:14Z",
+  "coordination_ref": "refs/heads/controller/area/C",
+  "authority": {
+    "main": {
+      "ref": "refs/heads/main",
+      "sha": "1bdf57b423ae84034184b8c4d2c441616c78301f"
+    },
+    "remaining_work": {
+      "ref": "refs/heads/controller/remaining-work/authoritative",
+      "sha": "65742f7fe4e58f779f11eda39e8905d55dcc7e5a"
+    },
+    "area_c_prior_checkpoint": {
+      "ref": "refs/heads/controller/area/C",
+      "sha": "0b7edf16e804fd070dc77711294b2694dfad2cb2"
+    },
+    "area_g": {
+      "ref": "refs/heads/controller/area/G",
+      "sha": "7eee57eb4aeb12ccfb05f9dcc210b8283c00f1b5"
+    }
+  },
+  "portfolio_authority": {
+    "H3-A07": {
+      "state": "VERIFIED",
+      "candidate_sha": "b18fdb0b58c462d88f02ba3970309eb933f6cd14",
+      "tree": "d61170a249b2d65662098740d720c2d34bbd1b1b"
+    },
+    "H3-B05": {
+      "state": "VERIFIED",
+      "candidate_sha": "7daf80e7acac7ef33ff5958dde753415992e578f",
+      "cli_writer_ownership": "RELEASED_AFTER_CANONICAL_MERGE"
+    },
+    "H3-C04": {
+      "state": "VERIFIED",
+      "candidate_sha": "5d482a1016b97d663c57ad31d8bac21c19c8c799"
+    },
+    "H3-C05": {
+      "state": "VERIFIED",
+      "candidate_sha": "8058309f465d87cb2b468e830cdb711a20ad59b4",
+      "tree": "3c44fb9e5d87229bc365543cd0329b5ab070ae3a"
+    }
+  },
+  "g_convergence": {
+    "controller_sha": "7eee57eb4aeb12ccfb05f9dcc210b8283c00f1b5",
+    "watch_authority_sha": "65742f7fe4e58f779f11eda39e8905d55dcc7e5a",
+    "last_observed_at_utc": "2026-10-07T09:42:24Z",
+    "gate_result": "READY_FOR_G01_DISPATCH",
+    "gate_reason": "All six H3-G01 hard dependencies are VERIFIED with exact candidate SHAs/trees; Portfolio handoff r6 recomputes G01 READY.",
+    "next_action": "Dispatch five independent read-only G01 H4 analyses and aggregate their evidence before writing the canonical convergence matrix/resolution plan.",
+    "area_c_convergence_clean": "NOT_DECLARED"
+  },
+  "area_status": "WAITING_EXTERNAL_DEPENDENCY",
+  "product_code_work": false,
+  "d02_dispatched_by_area_c": false,
+  "canonical_main_mutated": false,
+  "global_remaining_work_authority_mutated": false,
+  "historical_receipts_modified": false,
+  "next_action": "Remain parked while G performs G01 convergence analysis; reconcile its durable result before any further C action."
+}
