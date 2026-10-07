@@ -5,8 +5,17 @@
   "controller_branch": "refs/heads/controller/area/D",
   "controller_base_sha": "3db8266985a900b0a8af562631b6c25f58ea8d0c",
   "authoritative_ref": "refs/heads/controller/remaining-work/authoritative",
-  "observed_authority_sha": "5b8ca01fd4161242ff656bfb5a7c616ba546eea3",
+  "observed_authority_sha": "67c15a90a656c8b2470737c0096f248be82e2936",
   "observed_at": "2026-10-07",
+  "latest_authority_reconciliation": {
+    "authority_commit": "67c15a90a656c8b2470737c0096f248be82e2936",
+    "changed_context": "H3-B03/H3-B04 contract reconciliation; H3-B04 and dependent H3-B05 remain DIRTY_BY_CONTRACT_DELTA pending exact B04 verification.",
+    "h3_c05": "PLANNED; H3-C04 is VERIFIED but hard dependency H3-B05 remains DIRTY_BY_CONTRACT_DELTA.",
+    "h3_d02": "PLANNED; hard dependency H3-C05 not accepted; shared src/vip_fvs/cli.py ownership release is not established.",
+    "d02_frozen_core_current": true,
+    "d02_consumed_contracts_match_registry": true,
+    "d03_d04_candidate_contracts_match_current_registry": true
+  },
   "pre_push_checks": {
     "workspace_verifier": "FAILED_WITH_RECORDED_BASELINE_ISSUES",
     "workspace_verifier_findings": [
