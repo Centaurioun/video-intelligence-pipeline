@@ -1,0 +1,42 @@
+{
+  "schema_version": "h3-g02-gen006-read-only-preflight-lanes.v1",
+  "run_id": "H3-G02-20261008-GEN-006",
+  "authority_sha": "8a7ea6e3d7245466b558812b66bd6cd06b72e24c",
+  "candidate_sha": "14b1419b8fdd1f1d57cc430051b5dd6d0cfda117",
+  "product_mutation_started": false,
+  "lanes": [
+    {
+      "lane_id": "G02-GEN006-ROOT-IDENTITY",
+      "mode": "READ_ONLY",
+      "result": "PASS",
+      "checks": [
+        "current Portfolio authority exactly 8a7ea6e3d7245466b558812b66bd6cd06b72e24c",
+        "existing G02 Gen3 branch exactly 14b1419 / tree 5f677ee",
+        "product worktree clean; canonical main unchanged"
+      ]
+    },
+    {
+      "lane_id": "G02-GEN006-OWNER-SCOPE",
+      "mode": "READ_ONLY",
+      "result": "PASS",
+      "checks": [
+        "owner direct instruction grants bounded test-only TDD repair",
+        "five named tests files lie within frozen tests/ domain",
+        "no source/schema/verifier/core/fingerprint/branch/main/G03 authority"
+      ]
+    },
+    {
+      "lane_id": "G02-GEN006-FAILURE-HYPOTHESIS",
+      "mode": "READ_ONLY",
+      "result": "PRELIMINARY_MATCH",
+      "checks": [
+        "current tests show bare payload() in review-bundle persistence and semantic identity fixture path",
+        "real prepare tests fake adapter refinement records",
+        "refinement-adapter parser fake omits stream_index",
+        "await focused RED confirmation after fetchback"
+      ]
+    }
+  ],
+  "overall": "READ_ONLY_PREFLIGHT_PASS_PENDING_CONTROLLER_FETCHBACK",
+  "next": "No product mutation before controller checkpoint and fetchback."
+}

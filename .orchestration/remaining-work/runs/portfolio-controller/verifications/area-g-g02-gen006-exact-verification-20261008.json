@@ -1,0 +1,81 @@
+{
+  "schema_version": "portfolio-area-g02-gen006-exact-verification.v1",
+  "record_id": "PORTFOLIO-G02-GEN006-EXACT-VERIFICATION-20261008-001",
+  "goal_id": "REMAINING_WORK_PORTFOLIO_CONTROLLER_CONTINUOUS_COMPLETION",
+  "run_id": "H3-G02-20261008-GEN-006",
+  "portfolio_authority_sha": "8a7ea6e3d7245466b558812b66bd6cd06b72e24c",
+  "area_G_head": "a1dcf027bea8374904df47d7ade35f1ad4e08bf8",
+  "candidate": {
+    "ref": "refs/heads/execution/h3-g02-integration-gen3-20261008",
+    "sha": "e956722a0fc2109eb4651ce728e919e691162511",
+    "tree": "2996b4cca1164ba7b145145dbfe0b908a1010f82",
+    "parent": "14b1419b8fdd1f1d57cc430051b5dd6d0cfda117",
+    "fetchback_match": true,
+    "changed_paths_exact": [
+      "tests/vip_fvs/adversarial/test_real_prepare_plan_authority_v3.py",
+      "tests/vip_fvs/adversarial/test_v5_semantic_identity.py",
+      "tests/vip_fvs/integration/test_real_source_prepare.py",
+      "tests/vip_fvs/integration/test_review_bundle_persistence.py",
+      "tests/vip_fvs/unit/test_refinement_adapter.py"
+    ]
+  },
+  "canonical_main_sha": "1bdf57b423ae84034184b8c4d2c441616c78301f",
+  "area_G_artifacts": {
+    "exact-verification.json": "77632975b804f596c15f448964b2abf72588d2c294dab11ae59524af78e08330",
+    "feature-review.json": "4352dedcd07b85c8a79e94d262c624d19f5d39d92b9366927716c1f75645edb8",
+    "launch-overlay.json": "437a856ec833f65fbaed963343b951a8f5aa3af7b21e542cd6f546427d1dc750",
+    "portfolio-handoff.json": "1e71499a56a38d72c47565d9d1c7026bb7ccdb6c703f74ad062654545a3ca91f",
+    "pre-push-checks.json": "55ceff32f684ec8212a2bc7a9a9d621ad65f3219414920fe2a0f6133780b98b3",
+    "preflight-lanes.json": "9e3b7944d8da18291efbc639f94b87233c7acc6e4caa6ad75572e9dc626d8d81",
+    "preflight.json": "ba5174fb8d97c43aed8407e86bfa122cbfc0f1a8849ba4841ebf735586653f77",
+    "red-evidence.json": "eddbba51131feb2122d79b149a0e6820dfe67433f03311f23edc4a2ad677ef67",
+    "test-evidence.json": "51907e3dea51463dd233b5b8b52fd137dccfcfe04338bcc5c5d9b8f3c06bb2d1"
+  },
+  "checks": {
+    "tdd_red_green": "PASS_13_RED_TO_13_GREEN",
+    "changed_paths": "PASS_EXACTLY_FIVE_TEST_FILES",
+    "vip_fvs": "PASS_594",
+    "gate0": "PASS_477",
+    "gate1": "PASS_120",
+    "gate2": "PASS_99",
+    "focused_five_test_files": "PASS_20",
+    "independent_feature_review": "AREA_G_APPROVE; PORTFOLIO_REVIEW_PENDING",
+    "area_G_exact_verification": "VERIFIED_PASS",
+    "source_authority": "EXIT_1; current retrieval path AUTHORIZED_CURRENT; exactly three inherited unauthorized paths retained open/not PASS",
+    "resolved_problem_ids": [
+      "H3-G02-A07-BASE-001",
+      "H3-G02-A07-BASE-002",
+      "H3-G02-F03-BASE-001",
+      "H3-G02-VIP-FVS-BASELINE-001"
+    ],
+    "open_problem_ids": [
+      "H3-G02-SOURCEAUTH-INHERITED-001"
+    ],
+    "G02_state": "BUILD_GREEN_ONLY_NOT_VERIFIED",
+    "G03": "LOCKED",
+    "canonical_main_mutated": false,
+    "product_source_changed": false
+  },
+  "disposition": "VERIFIED_PASS_FOR_PORTFOLIO_BUILD_GREEN_CONSUMPTION_ONLY; G02 is not VERIFIED; G03 remains LOCKED.",
+  "limitations": [
+    "The unchanged source-authority verifier exits 1 with exactly three inherited unauthorized paths.",
+    "Area-G feature review and exact verification apply to BUILD_GREEN scope only."
+  ],
+  "consumption_content_identity": "d2584ae21af6e8d6a5eef3e94874841c89753fb9ed29bef8d4d46dbfb4c53f55",
+  "portfolio_review_ref": "runs/portfolio-controller/reviews/area-g-g02-gen006-independent-review-20261008.json",
+  "portfolio_review_content_identity": "0e7ac527a4a42939b14b06ea5db1f612961168bb3e0a07c9244a7a78cdf1a0fd",
+  "portfolio_review_disposition": "APPROVE_NO_FINDINGS",
+  "portfolio_workspace_verifier": {
+    "exit_status": 1,
+    "workspace_branch": "controller/remaining-work/authoritative",
+    "canonical_main_observed": "1bdf57b423ae84034184b8c4d2c441616c78301f",
+    "failures": [
+      "local branch is not main",
+      "reference-pack source/map integrity check failed",
+      "prototype .env.local absent or not ignored",
+      "workspace-context sourceauth reports four paths, including semantic_index.py; this is the Portfolio controller checkout, distinct from the exact G02 candidate verifier which reports the three inherited paths"
+    ],
+    "interpretation": "baseline/controller-workspace findings; candidate-bound Area-G exact verification remains the authoritative G02 sourceauth observation"
+  },
+  "portfolio_staged_secret_audit": "PASS_NO_LEAKS"
+}

@@ -1,0 +1,38 @@
+{
+  "schema_version": "portfolio-g02-gen006-problem-disposition.v1",
+  "record_id": "PORTFOLIO-G02-GEN006-PROBLEM-DISPOSITION-20261008-001",
+  "candidate_sha": "e956722a0fc2109eb4651ce728e919e691162511",
+  "candidate_tree": "2996b4cca1164ba7b145145dbfe0b908a1010f82",
+  "resolved_problem_ids": [
+    "H3-G02-A07-BASE-001",
+    "H3-G02-A07-BASE-002",
+    "H3-G02-F03-BASE-001",
+    "H3-G02-VIP-FVS-BASELINE-001"
+  ],
+  "resolution_evidence": {
+    "H3-G02-VIP-FVS-BASELINE-001": {
+      "status": "RESOLVED_TEST_FIXTURE_CONTRACT_DRIFT",
+      "red": "13 failed on exact Gen005 base before edits",
+      "green": "13 passed after fixture corrections",
+      "changed_paths": [
+        "tests/vip_fvs/adversarial/test_real_prepare_plan_authority_v3.py",
+        "tests/vip_fvs/adversarial/test_v5_semantic_identity.py",
+        "tests/vip_fvs/integration/test_real_source_prepare.py",
+        "tests/vip_fvs/integration/test_review_bundle_persistence.py",
+        "tests/vip_fvs/unit/test_refinement_adapter.py"
+      ],
+      "full_vip_fvs": "594 passed",
+      "assertions": "retained; no production code changed",
+      "review_ref": ".orchestration/remaining-work/convergence/H3-G02-20261008/generation-006/feature-review.json",
+      "verification_ref": ".orchestration/remaining-work/convergence/H3-G02-20261008/generation-006/exact-verification.json"
+    },
+    "prior_closures": "A07 19/19 exact; F02/F03 path parity and five immutable carriers remain unchanged from Gen005; original Problem artifacts preserved."
+  },
+  "open_problem_ids": [
+    "H3-G02-SOURCEAUTH-INHERITED-001"
+  ],
+  "open_problem_disposition": "Three inherited source paths remain unauthorized under current owner authorization; do not modify, newly authorize, or treat as PASS.",
+  "g02_disposition": "BUILD_GREEN_ONLY; source-authority verifier exits 1 on exactly three inherited unauthorized paths; G02 NOT VERIFIED.",
+  "g03": "LOCKED",
+  "canonical_main_mutated": false
+}

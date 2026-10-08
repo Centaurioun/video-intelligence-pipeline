@@ -1,0 +1,30 @@
+{
+  "schema_version": "h3-g02-gen006-focused-red.v1",
+  "run_id": "H3-G02-20261008-GEN-006",
+  "status": "RED_CONFIRMED_ON_EXACT_FETCHBACK_CANDIDATE",
+  "candidate_sha": "14b1419b8fdd1f1d57cc430051b5dd6d0cfda117",
+  "candidate_tree": "5f677ee5734d8416033de8e20780d830dfbc60e5",
+  "portfolio_authority_sha": "8a7ea6e3d7245466b558812b66bd6cd06b72e24c",
+  "command": "PYTHONPATH=src:experiments:.:/tmp/g02-gen005-deps /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/vip_fvs/adversarial/test_real_prepare_plan_authority_v3.py::test_prepare_calls_refinement_adapter_and_persists_full_record tests/vip_fvs/adversarial/test_v5_semantic_identity.py::test_preprocessing_identity_changes_review_bundle_dependency_identity tests/vip_fvs/integration/test_real_source_prepare.py::test_prepare_real_source_seals_awaiting_editorial_bundle_without_synthetic_probe tests/vip_fvs/integration/test_review_bundle_persistence.py tests/vip_fvs/unit/test_refinement_adapter.py::test_semantic_hit_stays_non_binding_and_preserves_integer_pts tests/vip_fvs/unit/test_refinement_adapter.py::test_nonuniform_pts_are_used_verbatim_never_nominal_fps",
+  "result": "13 failed in 0.18s",
+  "failure_classes": [
+    {
+      "count": 11,
+      "cause": "review bundle / prepare fixtures do not carry current valid E01 byte-authoritative persisted refinement; ReviewBundle rejects E01 revalidation"
+    },
+    {
+      "count": 2,
+      "cause": "refinement adapter fake parser result omits stream_index, so current request-aware stream validation correctly refuses the fake measurement"
+    }
+  ],
+  "allowed_write_paths": [
+    "tests/vip_fvs/adversarial/test_real_prepare_plan_authority_v3.py",
+    "tests/vip_fvs/adversarial/test_v5_semantic_identity.py",
+    "tests/vip_fvs/integration/test_real_source_prepare.py",
+    "tests/vip_fvs/integration/test_review_bundle_persistence.py",
+    "tests/vip_fvs/unit/test_refinement_adapter.py"
+  ],
+  "source_or_verifier_changes": "NONE",
+  "interpretation": "Fixture-drift RED only; preserve all behavioral and negative assertions; no product source mutation.",
+  "recorded_at_utc": "2026-10-08T05:22:30Z"
+}

@@ -1,0 +1,28 @@
+{
+  "schema_version": "h3-g02-gen006-pre-push-checks.v1",
+  "run_id": "H3-G02-20261008-GEN-006",
+  "controller_branch": "controller/area/G",
+  "base_controller_head": "ff86c07cc997b3285ce3c7ba54ff4c82cbee45df",
+  "candidate_and_portfolio_refs_bound_by_preflight": true,
+  "checks": {
+    "launch_overlay_json": "PASS",
+    "preflight_json": "PASS",
+    "preflight_lanes_json": "PASS",
+    "git_diff_check": "PASS",
+    "staged_gitleaks": "PASS_NO_FINDINGS",
+    "workspace_verifier": {
+      "exit_code": 1,
+      "status": "FAIL_WITH_INHERITED_CONTROLLER_WORKSPACE_BASELINES",
+      "failures": [
+        "local branch is not main",
+        "reference-pack source/map integrity check failed",
+        "prototype .env.local absent or not ignored",
+        "four source-auth denials from controller worktree local stale admin ref 6f954a; current authority uses b9a65df and exact current-candidate verifier is separate"
+      ]
+    },
+    "product_tests": "NOT_RUN_PENDING_GEN006_FETCHBACK",
+    "product_mutation": "NOT_STARTED",
+    "canonical_main_mutated": false
+  },
+  "disposition": "Pre-push workspace verifier exit 1 is recorded with inherited local baselines; no product source/test changes exist yet. Gen006 overlay/preflight must be committed to existing controller branch and fetched back before any test or test edit."
+}

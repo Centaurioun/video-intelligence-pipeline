@@ -1,0 +1,117 @@
+{
+  "schema_version": "h3-g02-gen006-tests-only-launch-overlay.v1",
+  "run_id": "H3-G02-20261008-GEN-006",
+  "generation": 6,
+  "status": "PREFLIGHT_PENDING_CONTROLLER_CHECKPOINT_AND_FETCHBACK; PRODUCT_MUTATION_NOT_STARTED",
+  "goal_id": "H3-G02",
+  "executor_mode": "SERIAL_TIGHT_COUPLING",
+  "portfolio_authority": {
+    "ref": "refs/heads/controller/remaining-work/authoritative",
+    "sha": "8a7ea6e3d7245466b558812b66bd6cd06b72e24c"
+  },
+  "canonical_main": {
+    "ref": "refs/heads/main",
+    "sha": "1bdf57b423ae84034184b8c4d2c441616c78301f",
+    "mutated": false
+  },
+  "candidate": {
+    "ref": "refs/heads/execution/h3-g02-integration-gen3-20261008",
+    "sha": "14b1419b8fdd1f1d57cc430051b5dd6d0cfda117",
+    "tree": "5f677ee5734d8416033de8e20780d830dfbc60e5",
+    "remote_match": true,
+    "existing_product_worktree": "/Users/yusuf/.codex/worktrees/h3-g02-integration-gen3-20261008/video-intelligence-pipeline",
+    "worktree_clean": true,
+    "new_branch_created": false
+  },
+  "accepted_g01": {
+    "candidate_sha": "2d87309148557e164a8005512815f28a59fa0363",
+    "matrix_sha256": "32506cc4bc08ec0c73678f7cf335359c4061760e9e44ec0d277fe56ccb7720e3"
+  },
+  "frozen_core": {
+    "version": "h3-g02-core-v1.0.1",
+    "ref": ".orchestration/remaining-work/prompts/H3-G02/core.md",
+    "sha256": "fbd90ff50a02e3f5cc4d82385502823293164676514c07837cc8d4e58bf62783",
+    "unchanged": true,
+    "consumed_contract_fingerprints": {
+      "canonical_contracts": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b",
+      "resource_policy_v5": "4e6f887a5b1e6b9855736adfe63fc6ac93ea5da9"
+    }
+  },
+  "problem_state": {
+    "open": [
+      "H3-G02-SOURCEAUTH-INHERITED-001",
+      "H3-G02-VIP-FVS-BASELINE-001"
+    ],
+    "g02": "BUILD_GREEN_ONLY; NOT_VERIFIED",
+    "g03": "LOCKED"
+  },
+  "owner_authorization": {
+    "source": "Direct owner instruction in this continuation task, 2026-10-08",
+    "operation": "TESTS_ONLY_TDD_REPAIR_ON_EXISTING_GEN3_BRANCH",
+    "allowed_scope": [
+      "tests/vip_fvs/adversarial/test_real_prepare_plan_authority_v3.py",
+      "tests/vip_fvs/adversarial/test_v5_semantic_identity.py",
+      "tests/vip_fvs/integration/test_real_source_prepare.py",
+      "tests/vip_fvs/integration/test_review_bundle_persistence.py",
+      "tests/vip_fvs/unit/test_refinement_adapter.py"
+    ],
+    "bounds": [
+      "preserve behavioral assertions and refusal checks",
+      "make synthetic fixtures valid under current Gate-3/E01 contract",
+      "no product source",
+      "no production behavior",
+      "no verifier or schema change",
+      "no Frozen Core change",
+      "no source-authority path additions",
+      "no new branch",
+      "no consumed-fingerprint change",
+      "preserve the three inherited unauthorized paths as open/not PASS",
+      "keep G03 locked"
+    ]
+  },
+  "root_cause_hypothesis_from_owner": "Two test-fixture contract drifts: (1) review-bundle/prepare fixtures supply bare synthetic refinement records that fail current E01 is_binding_eligible byte-authority revalidation; (2) two refinement-adapter parser fakes omit stream_index.",
+  "planned_test_paths": [
+    "tests/vip_fvs/adversarial/test_real_prepare_plan_authority_v3.py",
+    "tests/vip_fvs/adversarial/test_v5_semantic_identity.py",
+    "tests/vip_fvs/integration/test_real_source_prepare.py",
+    "tests/vip_fvs/integration/test_review_bundle_persistence.py",
+    "tests/vip_fvs/unit/test_refinement_adapter.py"
+  ],
+  "test_red_plan": [
+    "focused E01-backed ReviewBundle and prepare fixture regressions on exact candidate 14b1419 before test-only edits",
+    "two refinement-adapter tests with parser output lacking required stream_index",
+    "full vip_fvs retrieval/preview regression to reproduce the 13 baseline failures"
+  ],
+  "write_domain": {
+    "frozen_core": [
+      "src/",
+      "tests/",
+      "schemas/",
+      ".orchestration/remaining-work/convergence/"
+    ],
+    "this_generation": [
+      ".orchestration/remaining-work/convergence/H3-G02-20261008/generation-006/"
+    ],
+    "product_mutation_after_preflight_fetchback_only": [
+      "tests/vip_fvs/adversarial/test_real_prepare_plan_authority_v3.py",
+      "tests/vip_fvs/adversarial/test_v5_semantic_identity.py",
+      "tests/vip_fvs/integration/test_real_source_prepare.py",
+      "tests/vip_fvs/integration/test_review_bundle_persistence.py",
+      "tests/vip_fvs/unit/test_refinement_adapter.py"
+    ]
+  },
+  "prohibitions": [
+    "modify src/",
+    "change production behavior",
+    "modify schemas/",
+    "change verifier or Frozen Core",
+    "expand sourceauth paths",
+    "create or switch to a new branch",
+    "change consumed contract fingerprints",
+    "canonical main integration",
+    "unlock G03"
+  ],
+  "product_mutation_started": false,
+  "product_tests_run_this_generation": false,
+  "canonical_main_mutated": false
+}

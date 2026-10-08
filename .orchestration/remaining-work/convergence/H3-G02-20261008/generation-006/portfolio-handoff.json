@@ -1,0 +1,45 @@
+{
+  "schema_version": "h3-g02-gen006-to-portfolio-handoff.v1",
+  "run_id": "H3-G02-20261008-GEN-006",
+  "status": "READY_FOR_PORTFOLIO_CONSUMPTION_AND_DISPOSITION",
+  "candidate": {
+    "branch": "refs/heads/execution/h3-g02-integration-gen3-20261008",
+    "sha": "e956722a0fc2109eb4651ce728e919e691162511",
+    "tree": "2996b4cca1164ba7b145145dbfe0b908a1010f82",
+    "parent_sha": "14b1419b8fdd1f1d57cc430051b5dd6d0cfda117",
+    "remote_fetchback_confirmed": true
+  },
+  "portfolio_authority_sha": "8a7ea6e3d7245466b558812b66bd6cd06b72e24c",
+  "origin_main_sha": "1bdf57b423ae84034184b8c4d2c441616c78301f",
+  "frozen_core": {
+    "version": "h3-g02-core-v1.0.1",
+    "sha256": "fbd90ff50a02e3f5cc4d82385502823293164676514c07837cc8d4e58bf62783"
+  },
+  "changed_paths": [
+    "tests/vip_fvs/adversarial/test_real_prepare_plan_authority_v3.py",
+    "tests/vip_fvs/adversarial/test_v5_semantic_identity.py",
+    "tests/vip_fvs/integration/test_real_source_prepare.py",
+    "tests/vip_fvs/integration/test_review_bundle_persistence.py",
+    "tests/vip_fvs/unit/test_refinement_adapter.py"
+  ],
+  "review_ref": "feature-review.json",
+  "review_status": "APPROVE",
+  "verification_ref": "exact-verification.json",
+  "verification_status": "VERIFIED_PASS",
+  "test_evidence_ref": "test-evidence.json",
+  "test_evidence_sha256": "51907e3dea51463dd233b5b8b52fd137dccfcfe04338bcc5c5d9b8f3c06bb2d1",
+  "problems": {
+    "H3-G02-VIP-FVS-BASELINE-001": {
+      "candidate_observation": "Full tests/vip_fvs now pass 594/594 after authorized fixture-only TDD correction; request Portfolio disposition/closure against exact candidate."
+    },
+    "H3-G02-SOURCEAUTH-INHERITED-001": {
+      "status": "OPEN_INHERITED",
+      "observation": "Unmodified verifier with current admin classifies requested retrieval path AUTHORIZED_CURRENT; preserves exactly three inherited unauthorized paths; no unrelated grants; verifier exit 1."
+    }
+  },
+  "workspace_verifier": "EXIT_1_WITH_BASELINE_FINDINGS; detailed current-admin sourceauth result in exact-verification.json",
+  "decision_requested": "Consume the exact BUILD_GREEN candidate, independently confirm evidence and update G02 disposition. Do not infer G02 VERIFIED or unlock G03 from this handoff alone.",
+  "g03": "LOCKED_PENDING_PORTFOLIO_G02_VERIFIED_AND_G03_READY",
+  "forbidden_actions": "No canonical main mutation, no Gate promotion, no provider/cloud/model download, no production export, no protected/archive execution.",
+  "authority_boundary": "Area G publishes this handoff only; Portfolio remains disposition authority."
+}

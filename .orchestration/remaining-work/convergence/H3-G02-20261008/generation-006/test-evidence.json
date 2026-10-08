@@ -1,0 +1,68 @@
+{
+  "schema_version": "h3-g02-gen006-test-evidence.v1",
+  "run_id": "H3-G02-20261008-GEN-006",
+  "status": "BUILD_GREEN_REVIEWED_AND_EXACT_VERIFIED",
+  "candidate": {
+    "branch": "execution/h3-g02-integration-gen3-20261008",
+    "sha": "e956722a0fc2109eb4651ce728e919e691162511",
+    "tree": "2996b4cca1164ba7b145145dbfe0b908a1010f82"
+  },
+  "base": {
+    "sha": "14b1419b8fdd1f1d57cc430051b5dd6d0cfda117",
+    "tree": "5f677ee5734d8416033de8e20780d830dfbc60e5"
+  },
+  "authority_sha": "8a7ea6e3d7245466b558812b66bd6cd06b72e24c",
+  "changed_paths": [
+    "tests/vip_fvs/adversarial/test_real_prepare_plan_authority_v3.py",
+    "tests/vip_fvs/adversarial/test_v5_semantic_identity.py",
+    "tests/vip_fvs/integration/test_real_source_prepare.py",
+    "tests/vip_fvs/integration/test_review_bundle_persistence.py",
+    "tests/vip_fvs/unit/test_refinement_adapter.py"
+  ],
+  "focused_red": "13 failed in 0.18s on exact base before product mutation; see red-evidence.json",
+  "focused_green": "13 passed in 0.10s",
+  "suite_results": {
+    "tests/vip_fvs": "594 passed in 3.80s",
+    "tests/gate0": "477 passed in 127.02s",
+    "tests/gate1": "120 passed in 0.56s",
+    "tests/gate2": "99 passed in 0.10s"
+  },
+  "compileall": "PASS on all five changed test modules",
+  "git_diff_check": "PASS",
+  "gitleaks": "PASS; exact commit range HEAD^..HEAD scanned, no leaks found",
+  "unchanged_source_authority_verifier": {
+    "status": "EXIT_1_WITH_INHERITED_BASELINE_FINDINGS",
+    "current_admin_ref": "b9a65df18b2eec64e482eeefc3aabcbff65a4926",
+    "candidate_sha": "e956722a0fc2109eb4651ce728e919e691162511",
+    "requested_path": "src/vip_fvs/multi_source_retrieval.py",
+    "requested_path_class": "AUTHORIZED_CURRENT",
+    "unauthorized_count": 3,
+    "unauthorized_paths": [
+      "src/vip_fvs/multi_source_index.py",
+      "src/vip_fvs/multi_source_lifecycle.py",
+      "src/vip_fvs/multi_source_recovery.py"
+    ],
+    "new_unrelated_authority": "NONE_OBSERVED",
+    "workspace_verifier_log_sha256": "edf82b04e54aacdfbcf3ed5a11bf954f7621166666ca090ee94174d5be19ed61",
+    "note": "Verifier rules and all src/ paths are unchanged. Full workspace verifier also flags branch/root mismatch, reference-pack source/map integrity, and prototype .env baseline. These are recorded separately from the sourceauth result."
+  },
+  "workspace_verifier": "EXIT_1; current-admin isolated checkout; target path AUTHORIZED_CURRENT; three inherited unauthorized src paths; branch/origin/reference-pack/prototype environment baseline findings; no sourceauth verifier or product source changes",
+  "independent_feature_review": "APPROVE_NO_BLOCKING_FINDINGS; exact candidate e956722a0fc2109eb4651ce728e919e691162511 / tree 2996b4cca1164ba7b145145dbfe0b908a1010f82",
+  "independent_exact_verification": {
+    "status": "VERIFIED_PASS",
+    "candidate_sha": "e956722a0fc2109eb4651ce728e919e691162511",
+    "candidate_tree": "2996b4cca1164ba7b145145dbfe0b908a1010f82",
+    "parent_sha": "14b1419b8fdd1f1d57cc430051b5dd6d0cfda117",
+    "changed_paths": "exactly the five authorized test files",
+    "diff_check": "PASS",
+    "focused_all_five_test_files": "20 passed",
+    "tests_vip_fvs": "594 passed",
+    "tests_gate0": "477 passed",
+    "tests_gate1": "120 passed",
+    "tests_gate2": "99 passed",
+    "reviewer": "GPT-6 Luna Medium independent read-only exact verification lane"
+  },
+  "scope": "Five tests only. No src/, schema, verifier, frozen core, contract, or branch changes.",
+  "recorded_at_utc": "2026-10-08T05:22:30Z",
+  "controller_recorded_at_utc": "2026-10-08T05:30:00Z"
+}

@@ -9,5 +9,5 @@
   "ready_h3_ids": [],
   "build_progress_percent": 99,
   "verification_progress_percent": 97,
-  "note": "Area-G H3-G02 Gen005 exact candidate 14b1419b8fdd1f1d57cc430051b5dd6d0cfda117/tree 5f677ee5734d8416033de8e20780d830dfbc60e5 is BUILD_GREEN scope only; Portfolio exact consumption/independent review is in progress. Portfolio exact parity resolved the A07-BASE-001, A07-BASE-002 and F03-BASE-001 closure Problems: A07 19/19, F02/F03 14/14, five authorized F03 metric carriers, and required focused test outcomes verified. G02 is NOT VERIFIED because the unchanged sourceauth verifier retains three unauthorized inherited paths and vip_fvs has 13 failures reproduced on fresh origin/main (candidate 18 additional passes, no new failures). These baseline issues remain open. G03 remains LOCKED."
+  "note": "H3-G02 Gen006 BUILD_GREEN on exact test-only candidate e956722a; all scoped suites pass. H3-G02-SOURCEAUTH-INHERITED-001 remains open for exactly three unauthorized inherited paths; G02 NOT VERIFIED and G03 LOCKED."
 }

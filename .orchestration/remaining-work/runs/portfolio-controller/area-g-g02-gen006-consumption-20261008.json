@@ -1,0 +1,103 @@
+{
+  "schema_version": "portfolio-area-g02-gen006-consumption.v1",
+  "record_id": "PORTFOLIO-G02-GEN006-CONSUMPTION-20261008-001",
+  "goal_id": "REMAINING_WORK_PORTFOLIO_CONTROLLER_CONTINUOUS_COMPLETION",
+  "run_id": "H3-G02-20261008-GEN-006",
+  "disposition": "ACCEPT_EXACT_TESTS_ONLY_BUILD_GREEN_CANDIDATE; RESOLVE_VIP_FVS_BASELINE_PROBLEM; KEEP_SOURCEAUTH_PROBLEM_OPEN; NOT_G02_VERIFIED; KEEP_G03_LOCKED.",
+  "portfolio_authority_sha": "8a7ea6e3d7245466b558812b66bd6cd06b72e24c",
+  "area_G_ref": "refs/heads/controller/area/G",
+  "area_G_head": "a1dcf027bea8374904df47d7ade35f1ad4e08bf8",
+  "candidate_ref": "refs/heads/execution/h3-g02-integration-gen3-20261008",
+  "candidate_sha": "e956722a0fc2109eb4651ce728e919e691162511",
+  "candidate_tree": "2996b4cca1164ba7b145145dbfe0b908a1010f82",
+  "candidate_parent": "14b1419b8fdd1f1d57cc430051b5dd6d0cfda117",
+  "candidate_fetchback_match": true,
+  "canonical_main_sha": "1bdf57b423ae84034184b8c4d2c441616c78301f",
+  "previous_G02_candidate": "14b1419b8fdd1f1d57cc430051b5dd6d0cfda117",
+  "changed_paths": [
+    "tests/vip_fvs/adversarial/test_real_prepare_plan_authority_v3.py",
+    "tests/vip_fvs/adversarial/test_v5_semantic_identity.py",
+    "tests/vip_fvs/integration/test_real_source_prepare.py",
+    "tests/vip_fvs/integration/test_review_bundle_persistence.py",
+    "tests/vip_fvs/unit/test_refinement_adapter.py"
+  ],
+  "area_G_artifacts": {
+    "exact-verification.json": {
+      "ref": ".orchestration/remaining-work/convergence/H3-G02-20261008/generation-006/exact-verification.json",
+      "sha256": "77632975b804f596c15f448964b2abf72588d2c294dab11ae59524af78e08330"
+    },
+    "feature-review.json": {
+      "ref": ".orchestration/remaining-work/convergence/H3-G02-20261008/generation-006/feature-review.json",
+      "sha256": "4352dedcd07b85c8a79e94d262c624d19f5d39d92b9366927716c1f75645edb8"
+    },
+    "launch-overlay.json": {
+      "ref": ".orchestration/remaining-work/convergence/H3-G02-20261008/generation-006/launch-overlay.json",
+      "sha256": "437a856ec833f65fbaed963343b951a8f5aa3af7b21e542cd6f546427d1dc750"
+    },
+    "portfolio-handoff.json": {
+      "ref": ".orchestration/remaining-work/convergence/H3-G02-20261008/generation-006/portfolio-handoff.json",
+      "sha256": "1e71499a56a38d72c47565d9d1c7026bb7ccdb6c703f74ad062654545a3ca91f"
+    },
+    "pre-push-checks.json": {
+      "ref": ".orchestration/remaining-work/convergence/H3-G02-20261008/generation-006/pre-push-checks.json",
+      "sha256": "55ceff32f684ec8212a2bc7a9a9d621ad65f3219414920fe2a0f6133780b98b3"
+    },
+    "preflight-lanes.json": {
+      "ref": ".orchestration/remaining-work/convergence/H3-G02-20261008/generation-006/preflight-lanes.json",
+      "sha256": "9e3b7944d8da18291efbc639f94b87233c7acc6e4caa6ad75572e9dc626d8d81"
+    },
+    "preflight.json": {
+      "ref": ".orchestration/remaining-work/convergence/H3-G02-20261008/generation-006/preflight.json",
+      "sha256": "ba5174fb8d97c43aed8407e86bfa122cbfc0f1a8849ba4841ebf735586653f77"
+    },
+    "red-evidence.json": {
+      "ref": ".orchestration/remaining-work/convergence/H3-G02-20261008/generation-006/red-evidence.json",
+      "sha256": "eddbba51131feb2122d79b149a0e6820dfe67433f03311f23edc4a2ad677ef67"
+    },
+    "test-evidence.json": {
+      "ref": ".orchestration/remaining-work/convergence/H3-G02-20261008/generation-006/test-evidence.json",
+      "sha256": "51907e3dea51463dd233b5b8b52fd137dccfcfe04338bcc5c5d9b8f3c06bb2d1"
+    }
+  },
+  "tdd": {
+    "red": "13 failed on exact base before edits",
+    "green": "13 passed after edits",
+    "fixture_only": true,
+    "assertions_weakened": false
+  },
+  "test_results": {
+    "focused_five_test_files": "20 passed",
+    "tests/vip_fvs": "594 passed",
+    "tests/gate0": "477 passed",
+    "tests/gate1": "120 passed",
+    "tests/gate2": "99 passed"
+  },
+  "source_authority": {
+    "verifier_unchanged": true,
+    "current_admin_sha": "b9a65df18b2eec64e482eeefc3aabcbff65a4926",
+    "requested_path": "src/vip_fvs/multi_source_retrieval.py",
+    "requested_path_class": "AUTHORIZED_CURRENT",
+    "inherited_unauthorized_paths": [
+      "src/vip_fvs/multi_source_index.py",
+      "src/vip_fvs/multi_source_lifecycle.py",
+      "src/vip_fvs/multi_source_recovery.py"
+    ],
+    "exit_status": "1_INHERITED_FINDINGS",
+    "disposition": "OPEN_NOT_PASS"
+  },
+  "resolved_problem_ids": [
+    "H3-G02-A07-BASE-001",
+    "H3-G02-A07-BASE-002",
+    "H3-G02-F03-BASE-001",
+    "H3-G02-VIP-FVS-BASELINE-001"
+  ],
+  "open_problem_ids": [
+    "H3-G02-SOURCEAUTH-INHERITED-001"
+  ],
+  "G02_state": "BUILD_GREEN_ONLY_NOT_VERIFIED",
+  "G03": "LOCKED",
+  "canonical_main_mutated": false,
+  "product_source_changed": false,
+  "frozen_core_changed": false,
+  "consumed_contracts_changed": false
+}

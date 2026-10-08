@@ -1,0 +1,55 @@
+{
+  "schema_version": "h3-g02-gen006-independent-exact-verification.v1",
+  "run_id": "H3-G02-20261008-GEN-006",
+  "verifier_lane": "g02_gen006_exact_verify",
+  "model": "GPT-6 Luna Medium",
+  "mode": "READ_ONLY",
+  "status": "VERIFIED_PASS",
+  "candidate_sha": "e956722a0fc2109eb4651ce728e919e691162511",
+  "candidate_tree": "2996b4cca1164ba7b145145dbfe0b908a1010f82",
+  "candidate_parent": "14b1419b8fdd1f1d57cc430051b5dd6d0cfda117",
+  "remote_fetchback": true,
+  "changed_paths": [
+    "tests/vip_fvs/adversarial/test_real_prepare_plan_authority_v3.py",
+    "tests/vip_fvs/adversarial/test_v5_semantic_identity.py",
+    "tests/vip_fvs/integration/test_real_source_prepare.py",
+    "tests/vip_fvs/integration/test_review_bundle_persistence.py",
+    "tests/vip_fvs/unit/test_refinement_adapter.py"
+  ],
+  "diff_check": "PASS",
+  "compileall": "PASS",
+  "tests": {
+    "focused_five_files": "20 passed",
+    "vip_fvs": "594 passed",
+    "gate0": "477 passed",
+    "gate1": "120 passed",
+    "gate2": "99 passed"
+  },
+  "local_scoped_secret_audit": "PASS_NO_LEAKS exact commit range HEAD^..HEAD",
+  "sourceauth": {
+    "verifier": "unchanged scripts/verify-workspace.sh embedded source authorization verifier",
+    "admin_sha": "b9a65df18b2eec64e482eeefc3aabcbff65a4926",
+    "candidate_sha": "e956722a0fc2109eb4651ce728e919e691162511",
+    "requested_path": "src/vip_fvs/multi_source_retrieval.py",
+    "requested_class": "AUTHORIZED_CURRENT",
+    "unauthorized_count": 3,
+    "inherited_paths": [
+      "src/vip_fvs/multi_source_index.py",
+      "src/vip_fvs/multi_source_lifecycle.py",
+      "src/vip_fvs/multi_source_recovery.py"
+    ],
+    "new_unrelated_authority": "NONE_OBSERVED",
+    "exit_status": "1_INHERITED_FINDINGS"
+  },
+  "workspace_verifier": {
+    "exit_status": 1,
+    "baseline_failures": [
+      "branch not main",
+      "isolated clone remote-origin differs from repository target",
+      "reference-pack source/map integrity",
+      "prototype .env.local absent/not ignored"
+    ],
+    "sourceauth_result": "target AUTHORIZED_CURRENT; three inherited unauthorized paths"
+  },
+  "interpretation": "BUILD_GREEN exact candidate only; this verification does not establish Portfolio acceptance, G02 VERIFIED, or G03 readiness."
+}

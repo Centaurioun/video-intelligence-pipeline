@@ -2852,37 +2852,43 @@
       "weight": 2,
       "state": "BUILD_GREEN",
       "candidate_generation": {
-        "sha": "14b1419b8fdd1f1d57cc430051b5dd6d0cfda117",
-        "tree": "5f677ee5734d8416033de8e20780d830dfbc60e5",
-        "run_id": "H3-G02-20261008-GEN-005-FINAL",
-        "prompt_core_version": "h3-g02-core-v1.0.1",
-        "overlay_version": "generation-005",
         "contract_fingerprints": {
           "canonical_contracts": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b",
           "resource_policy_v5": "4e6f887a5b1e6b9855736adfe63fc6ac93ea5da9"
         },
-        "area_controller_branch": "refs/heads/controller/area/G",
-        "area_controller_head": "ff86c07cc997b3285ce3c7ba54ff4c82cbee45df",
-        "authority_sha": "f0cfb5b18c379dd41da9d64d8e9d5108347ee1f5",
         "matrix_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-023/convergence-matrix.json",
         "matrix_sha256": "32506cc4bc08ec0c73678f7cf335359c4061760e9e44ec0d277fe56ccb7720e3",
-        "overlay_ref": ".orchestration/remaining-work/convergence/H3-G02-20261008/generation-005/launch-overlay.json",
-        "launch_overlay_sha256": "0ba1c2f04779576938a6eb88f944a0446b7d046b7829d9e189a373ae3dc6cb6c",
-        "review_ref": ".orchestration/remaining-work/runs/portfolio-controller/reviews/area-g-g02-gen005-independent-review-20261008.json",
+        "sha": "e956722a0fc2109eb4651ce728e919e691162511",
+        "tree": "2996b4cca1164ba7b145145dbfe0b908a1010f82",
+        "run_id": "H3-G02-20261008-GEN-006",
+        "prompt_core_version": "h3-g02-core-v1.0.1",
+        "overlay_version": "generation-006-tests-only",
+        "area_controller_branch": "refs/heads/controller/area/G",
+        "area_controller_head": "a1dcf027bea8374904df47d7ade35f1ad4e08bf8",
+        "authority_sha": "8a7ea6e3d7245466b558812b66bd6cd06b72e24c",
+        "overlay_ref": ".orchestration/remaining-work/convergence/H3-G02-20261008/generation-006/launch-overlay.json",
+        "launch_overlay_sha256": "437a856ec833f65fbaed963343b951a8f5aa3af7b21e542cd6f546427d1dc750",
+        "review_ref": "runs/portfolio-controller/reviews/area-g-g02-gen006-independent-review-20261008.json",
         "review": "APPROVE",
-        "verification_ref": ".orchestration/remaining-work/runs/portfolio-controller/verifications/area-g-g02-gen005-exact-verification-20261008.json",
+        "verification_ref": "runs/portfolio-controller/verifications/area-g-g02-gen006-exact-verification-20261008.json",
         "verification": "VERIFIED_PASS_BUILD_GREEN_SCOPE_ONLY",
-        "portfolio_consumption_ref": ".orchestration/remaining-work/runs/portfolio-controller/area-g-g02-gen005-consumption-20261008.json",
-        "area_G_handoff_ref": "refs/heads/controller/area/G@4fe60fad64d1b789c3a860df7609a86319d7ea65:.orchestration/remaining-work/convergence/H3-G02-20261008/generation-005/portfolio-handoff.json",
-        "area_G_handoff_sha256": "0fe5b567ee4e8c8820499539b35d4061af7dbb8a13850e316cacf4549057aba5",
-        "disposition": "BUILD_GREEN_ONLY; Portfolio resolved A07 and F03 closure Problems with exact evidence and approved the exact five-carrier/nine-path owner reconciliation. Fresh Area-G F02/F03 rerun passed 99; unchanged source-authority verifier still leaves three inherited paths unauthorized/open. VIP-FVS baseline failure Problem remains open; G02 NOT VERIFIED; G03 LOCKED.",
-        "problem_disposition_ref": ".orchestration/remaining-work/runs/portfolio-controller/area-g-g02-gen005-problem-disposition-20261008.json",
-        "portfolio_consumption_sha256": "b49277a7e536c7abdbe4bbc7632eb0d33dbf737ed50dc9ef039acdd22f6e4917",
-        "portfolio_verification_content_identity": "dd9e9710761fd5a46851053e0f192666837aaaf4cd0319f67882d53545bf2d2d",
-        "portfolio_review_content_identity": "7276e225feb59082d2db664fbd5ce9477a105eef33c7f810dc044abf54f4cd8b",
-        "latest_owner_authorization_reconciliation_ref": ".orchestration/remaining-work/convergence/H3-G02-20261008/generation-005/owner-auth-continuation-rerun.json",
-        "latest_owner_authorization_reconciliation_sha256": "91c428d715900718762ff322a5b25719778cf6815bc9932a43805809d95fc772",
-        "latest_sourceauth_verifier_log_sha256": "0184675e10b5d935fca308a14c4394f2366782a81f41fdbb7295fe7f6cfdd578"
+        "portfolio_consumption_ref": "runs/portfolio-controller/area-g-g02-gen006-consumption-20261008.json",
+        "problem_disposition_ref": "runs/portfolio-controller/area-g-g02-gen006-problem-disposition-20261008.json",
+        "resolved_problem_ids": [
+          "H3-G02-A07-BASE-001",
+          "H3-G02-A07-BASE-002",
+          "H3-G02-F03-BASE-001",
+          "H3-G02-VIP-FVS-BASELINE-001"
+        ],
+        "open_problem_ids": [
+          "H3-G02-SOURCEAUTH-INHERITED-001"
+        ],
+        "area_G_handoff_ref": ".orchestration/remaining-work/convergence/H3-G02-20261008/generation-006/portfolio-handoff.json",
+        "area_G_handoff_sha256": "1e71499a56a38d72c47565d9d1c7026bb7ccdb6c703f74ad062654545a3ca91f",
+        "disposition": "BUILD_GREEN_ONLY; fixture-only TDD repair resolved VIP-FVS-BASELINE-001 with 594/594 tests passing. Three inherited source-authority denials remain open/not PASS; G02 NOT VERIFIED; G03 LOCKED.",
+        "portfolio_consumption_sha256": "d2584ae21af6e8d6a5eef3e94874841c89753fb9ed29bef8d4d46dbfb4c53f55",
+        "portfolio_verification_content_identity": "988bf677e06768498d5fda9ee2e1a2a2d993d172ce7d8f733f6eb1fb3b3b8910",
+        "portfolio_review_content_identity": "0e7ac527a4a42939b14b06ea5db1f612961168bb3e0a07c9244a7a78cdf1a0fd"
       },
       "dependencies": [
         {
@@ -2911,11 +2917,10 @@
       "executor_mode": "SERIAL_TIGHT_COUPLING",
       "prompt_core_ref": ".orchestration/remaining-work/prompts/H3-G02/core.md",
       "prompt_core_sha256": "fbd90ff50a02e3f5cc4d82385502823293164676514c07837cc8d4e58bf62783",
-      "overlay_ref": ".orchestration/remaining-work/convergence/H3-G02-20261008/generation-005/launch-overlay.json",
-      "verification_ref": "runs/portfolio-controller/verifications/area-g-g02-gen005-exact-verification-20261008.json",
+      "overlay_ref": ".orchestration/remaining-work/convergence/H3-G02-20261008/generation-006/launch-overlay.json",
+      "verification_ref": "runs/portfolio-controller/verifications/area-g-g02-gen006-exact-verification-20261008.json",
       "problem_ids": [
-        "H3-G02-SOURCEAUTH-INHERITED-001",
-        "H3-G02-VIP-FVS-BASELINE-001"
+        "H3-G02-SOURCEAUTH-INHERITED-001"
       ],
       "unlocks": [
         "H3-G03"
@@ -2975,7 +2980,7 @@
       "g01_dependency_consumption_sha256": "f74ddbba8788b843ff04526a9c1df1fbd30916a00732ee0f8be1bd9ecdc82d18",
       "inherited_sourceauth_problem_ref": ".orchestration/remaining-work/runs/H3-G02/problems/H3-G02-SOURCEAUTH-INHERITED-001.json",
       "inherited_sourceauth_problem_status": "OPEN_INHERITED_UNAUTHORIZED_BASELINE_RETAINED",
-      "review_ref": "runs/portfolio-controller/reviews/area-g-g02-gen005-independent-review-20261008.json",
+      "review_ref": "runs/portfolio-controller/reviews/area-g-g02-gen006-independent-review-20261008.json",
       "portfolio_consumption_ref": ".orchestration/remaining-work/runs/portfolio-controller/area-g-g02-gen005-consumption-20261008.json",
       "problem_disposition_ref": ".orchestration/remaining-work/runs/portfolio-controller/area-g-g02-gen005-problem-disposition-20261008.json",
       "resolved_problem_ids": [
