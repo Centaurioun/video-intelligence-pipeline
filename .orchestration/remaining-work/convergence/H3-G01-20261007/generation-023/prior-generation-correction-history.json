@@ -1,0 +1,34 @@
+{
+  "schema_version": "h3-g01-prior-generation-correction-history.v1",
+  "run_id": "H3-G01-20261008-GEN-023",
+  "prior_candidates": [
+    {
+      "generation": "GEN021",
+      "candidate_sha": "27a9279e4890e9701016ab8a49c0ac0398076c96",
+      "tree": "75638e885be221c5774d13066d8eb622cfb5b709",
+      "review": "BLOCK",
+      "findings": [
+        "launch-overlay write_domain pointed at generation-020",
+        "matrix G02_status and g02_status conflicted"
+      ]
+    },
+    {
+      "generation": "GEN022",
+      "candidate_sha": "c821b28f1886e1e988aa6867602ca71c1d0b4c48",
+      "tree": "4306251c3d36665048b45d28904c0e86a0fb82e6",
+      "review": "BLOCK",
+      "findings": [
+        "five current artifact run_id values remained H3-G01-20261008-GEN-021 while generation was 22",
+        "verification workspace at controller branch used stale local sourceauth admin 6f954... and is not the exact G02 target context"
+      ]
+    }
+  ],
+  "bounded_gen023_repairs": [
+    "Set all five current artifact run_id values to H3-G01-20261008-GEN-023 and generation=23.",
+    "Record the unchanged verifier output from an isolated checkout of the exact G02 d6 candidate with sourceauth admin b9; preserve three inherited unauthorized paths and prove the requested retrieval path is AUTHORIZED_CURRENT.",
+    "Add a precommit equality assertion for run_id/generation/path, then recalculate all bound SHA256 values."
+  ],
+  "product_mutation": "NONE",
+  "canonical_main_mutated": false,
+  "recorded_at_utc": "2026-10-08"
+}
