@@ -1,7 +1,7 @@
 {
   "schema_version": "h3-g02-gen006-exact-preflight.v1",
   "run_id": "H3-G02-20261008-GEN-006",
-  "status": "PREFLIGHT_PASS_PENDING_CONTROLLER_CHECKPOINT_AND_FETCHBACK",
+  "status": "PREFLIGHT_PASS_FETCHBACK_CONFIRMED_PRODUCT_TESTS_NOT_RUN",
   "mode": "FROZEN_CORE_EXISTING_BRANCH_TESTS_ONLY_TDD",
   "launch_overlay_ref": "launch-overlay.json",
   "launch_overlay_sha256": "437a856ec833f65fbaed963343b951a8f5aa3af7b21e542cd6f546427d1dc750",
@@ -44,9 +44,17 @@
     "g03_locked": true
   },
   "mutation_gate": "Do not run Gen006 RED or edit product tests until this record and overlay are committed to existing controller/area/G and confirmed by fetchback.",
-  "next": "After fetchback, reproduce focused RED, implement only authorized fixture changes, then focused GREEN plus full vip_fvs and required G02 tests/verifier; obtain independent review and exact verification.",
+  "next": "Focused RED on exact 14b candidate; only then edit the five authorized test files.",
   "artifact_bindings": {
     "launch_overlay_sha256": "437a856ec833f65fbaed963343b951a8f5aa3af7b21e542cd6f546427d1dc750",
     "preflight_lanes_sha256": "9e3b7944d8da18291efbc639f94b87233c7acc6e4caa6ad75572e9dc626d8d81"
+  },
+  "controller_fetchback": {
+    "ref": "refs/heads/controller/area/G",
+    "sha": "4517591757367683642dd9fd0c56fcd0e419dbc5",
+    "remote_match": true,
+    "authority_sha": "8a7ea6e3d7245466b558812b66bd6cd06b72e24c",
+    "g02_candidate_sha": "14b1419b8fdd1f1d57cc430051b5dd6d0cfda117",
+    "product_mutation_started": false
   }
 }
