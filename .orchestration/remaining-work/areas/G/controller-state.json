@@ -1,5 +1,5 @@
 {
-  "active_area_g_status": "G01_GEN023_PORTFOLIO_ACCEPTED; G02_GEN005_BUILD_GREEN_REVIEWED_FINAL_CANDIDATE_PENDING_PORTFOLIO_DISPOSITION; G03_LOCKED",
+  "active_area_g_status": "G01_ACCEPTED; G02_BUILD_GREEN_ONLY_WITH_TWO_OPEN_PROBLEMS; G03_LOCKED",
   "active_g01_gen017": {
     "authority_sha": "8b97b325c25973eaec92e52bafb20fe0c9839127",
     "base_sha": "4faa957b33469d048f5018f245b3ecd8e23c3ed8",
@@ -724,7 +724,7 @@
     "target_branch": "execution/h3-g02-integration-gen2-20261007"
   },
   "g02_resume_gate": "Gen005 exact read-only preflight passes against authority f0 and exact G02 Gen3 d6/tree. Product mutation/tests remain blocked until the controller checkpoint containing Gen005 artifacts is pushed non-force and confirmed by fresh fetchback.",
-  "g02_status": "GEN005_BUILD_GREEN_REVIEWED; FOUR_PROBLEMS_OPEN; PORTFOLIO_DISPOSITION_PENDING; NOT_VERIFIED",
+  "g02_status": "BUILD_GREEN_ONLY; TWO_OPEN_PROBLEMS; G02_NOT_VERIFIED",
   "g03_status": "LOCKED_PENDING_G02_VERIFIED_AND_PORTFOLIO_READY",
   "g03_unlocked": false,
   "gate_reason": "G01 Gen020 passed fresh independent review and exact verification on the same immutable candidate SHA/tree, but current Portfolio authority has not yet consumed/dispositioned this exact matrix generation. G02 product mutation remains unauthorized until that disposition and a fresh exact Gen3 overlay/preflight; G03 remains locked.",
@@ -777,7 +777,7 @@
     "target_tree": "66401c8fc7bc3ae3abd16524f747314d589af89e"
   },
   "last_observed_at_utc": "2026-10-08T05:10:00Z",
-  "next_action": "Commit and fetch back the exact candidate and handoff on controller/area/G; Portfolio must consume exact final candidate, review, verification, sourceauth finding, and open Problems. G03 remains locked.",
+  "next_action": "Continue only as existing authority directs: preserve three inherited unauthorized source paths and VIP-FVS baseline failure as open/not PASS; await authorized disposition or repair. G03 remains locked.",
   "next_chunk": "WAIT_FOR_PORTFOLIO_CONSUMPTION_OF_G01_GEN023; THEN_EXISTING_G02_GEN3_GEN005_PREFLIGHT; G03_LOCKED",
   "observed_roots": {
     "H3-A07": {
@@ -970,7 +970,7 @@
     "H3-F03"
   ],
   "schema_version": 1,
-  "status": "ACTIVE_G02_GEN005_BUILD_GREEN_REVIEWED_PENDING_PORTFOLIO_DISPOSITION; G03_LOCKED",
+  "status": "ACTIVE_G02_BUILD_GREEN_ONLY; TWO_PROBLEMS_OPEN; G03_LOCKED",
   "watch_automation_id": "area-g-dependency-watcher",
   "watch_health": {
     "action": "Commit the exact Gen005 preflight package and synchronized controller-state to controller/area/G, push non-force, and confirm fresh fetchback. Only then resume the already-authorized G02 Gen3 product candidate and run the specified A07 tests.",
@@ -983,7 +983,7 @@
   },
   "watch_interval": "every_5_minutes",
   "watch_ref": "refs/heads/controller/remaining-work/authoritative",
-  "watch_sha": "f0cfb5b18c379dd41da9d64d8e9d5108347ee1f5",
+  "watch_sha": "db68cbb7b8b253c37e1212b59d6c0d3b02c1ad0b",
   "watch_sha_remote_verified": true,
   "g02_gen003": {
     "run_id": "H3-G02-20261008-GEN-003",
@@ -1095,7 +1095,7 @@
     "candidate_head": "14b1419b8fdd1f1d57cc430051b5dd6d0cfda117",
     "candidate_tree": "5f677ee5734d8416033de8e20780d830dfbc60e5",
     "candidate_base_product_head": "281a8c899406ab796d3143a2d32f3fba5835084f",
-    "portfolio_authority_sha": "f0cfb5b18c379dd41da9d64d8e9d5108347ee1f5",
+    "portfolio_authority_sha": "db68cbb7b8b253c37e1212b59d6c0d3b02c1ad0b",
     "overlay_ref": ".orchestration/remaining-work/convergence/H3-G02-20261008/generation-005/launch-overlay.json",
     "overlay_sha256": "0ba1c2f04779576938a6eb88f944a0446b7d046b7829d9e189a373ae3dc6cb6c",
     "preflight_ref": ".orchestration/remaining-work/convergence/H3-G02-20261008/generation-005/preflight.json",
@@ -1104,12 +1104,10 @@
     "preflight_lanes_sha256": "27eca4e0451ffefc02dbfa89b7a06202a0b1faa9ddb4d7e11b8c288e7d61e92f",
     "sourceauth_observation_ref": ".orchestration/remaining-work/convergence/H3-G02-20261008/generation-005/sourceauth-verifier-observation.json",
     "sourceauth_observation_sha256": "738f30852b79b20473429c70b9d15b0124d79ba5bbcb414ff95500775a01c7c5",
-    "status": "FINAL_CANDIDATE_DURABLE_LOCAL_REVIEW_PASS_PENDING_CONTROLLER_CHECKPOINT_FETCHBACK_AND_PORTFOLIO_DISPOSITION; G02_NOT_VERIFIED; G03_LOCKED",
+    "status": "PORTFOLIO_BUILD_GREEN_ONLY; EXACT_OWNER_AUTH_RECONCILED; TWO_PROBLEMS_OPEN; G02_NOT_VERIFIED; G03_LOCKED",
     "open_problem_ids": [
-      "H3-G02-A07-BASE-001",
-      "H3-G02-A07-BASE-002",
-      "H3-G02-F03-BASE-001",
-      "H3-G02-SOURCEAUTH-INHERITED-001"
+      "H3-G02-SOURCEAUTH-INHERITED-001",
+      "H3-G02-VIP-FVS-BASELINE-001"
     ],
     "a07_exact_closure": "PASS_19_PATH_BLOB_MODE_PARITY",
     "d05_exact_closure": "PASS_34_PATH_PARITY",
@@ -1142,6 +1140,14 @@
     "gitleaks": "PASS_NO_FINDINGS_SRC_AND_F03_CARRIERS",
     "feature_review": "APPROVE_EXACT_FINAL_CANDIDATE",
     "exact_verification_review": "VERIFIED_PASS_BUILD_GREEN_SCOPE_ONLY",
-    "controller_workspace_verifier": "EXIT_1_STALE_LOCAL_ADMIN_6f954a; FOUR_UNAUTHORIZED_SNAPSHOT_PATHS; CURRENT_FINAL_CANDIDATE_CLASSIFICATION_IS_SEPARATELY_RECORDED_FROM_ISOLATED_B9_RUN"
+    "controller_workspace_verifier": "EXIT_1_STALE_LOCAL_ADMIN_6f954a; FOUR_UNAUTHORIZED_SNAPSHOT_PATHS; CURRENT_FINAL_CANDIDATE_CLASSIFICATION_IS_SEPARATELY_RECORDED_FROM_ISOLATED_B9_RUN",
+    "portfolio_candidate_disposition": "BUILD_GREEN_ONLY; A07_AND_F03_CLOSURES_RESOLVED; SOURCEAUTH_INHERITED_AND_VIP_FVS_BASELINE_OPEN",
+    "owner_auth_continuation_ref": ".orchestration/remaining-work/convergence/H3-G02-20261008/generation-005/owner-auth-continuation-rerun.json",
+    "owner_auth_continuation_status": "EXACT_FIVE_CARRIERS_AND_NINE_HISTORICAL_PATHS_VERIFIED; 99_GATE2_TESTS_PASS; CURRENT_SOURCEAUTH_VERIFIER_EXIT_1_WITH_THREE_INHERITED_DENIALS",
+    "owner_auth_continuation_log_ref": ".orchestration/remaining-work/convergence/H3-G02-20261008/generation-005/sourceauth-verifier-rerun.log",
+    "latest_owner_authorization_rerun": "PASS_EXACT_5_CARRIERS; PASS_9_HISTORICAL_PRESENCE_CITATIONS; F02_F03_TESTS_99_PASS; SOURCEAUTH_VERIFIER_3_INHERITED_DENIALS_OPEN; NO_PRODUCT_MUTATION",
+    "tests_latest": "tests/gate2: 99 passed in 0.08s on exact 14b1419",
+    "sourceauth_latest": "unchanged verifier exit 1; retrieval AUTHORIZED_CURRENT; exactly three inherited paths UNAUTHORIZED_NOT_PASS; nine historical paths present",
+    "historical_presence_latest": "all nine exact accepted-root path/blob/mode records and positive core write-domain citations match both accepted root and G02 candidate; ordinal-5 amendment current-write effect false"
   }
 }
