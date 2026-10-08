@@ -858,7 +858,7 @@
     {
       "id": "H3-A05",
       "level": "H3",
-      "title": "Complete Tasks 7–8 seal/capability binding and compatibility surface",
+      "title": "Complete Tasks 7\u20138 seal/capability binding and compatibility surface",
       "parent_id": "H2-A3",
       "weight": 3,
       "state": "VERIFIED",
@@ -934,7 +934,7 @@
     {
       "id": "H3-A06",
       "level": "H3",
-      "title": "Complete Tasks 9–10 privacy/seal-consumption and adversarial closure",
+      "title": "Complete Tasks 9\u201310 privacy/seal-consumption and adversarial closure",
       "parent_id": "H2-A3",
       "weight": 3,
       "state": "VERIFIED",
@@ -1015,7 +1015,7 @@
     {
       "id": "H3-A07",
       "level": "H3",
-      "title": "Complete Tasks 11–12 terminal reference arms, retention, serializers, and reproducibility package",
+      "title": "Complete Tasks 11\u201312 terminal reference arms, retention, serializers, and reproducibility package",
       "parent_id": "H2-A3",
       "weight": 3,
       "state": "VERIFIED",
@@ -2854,10 +2854,10 @@
       "owner_authorization_sha256": "9fdbd22e7d9233364f9d82c7000af38b93455c578b8820fc47077a47d12d86ea",
       "f03_isolated_stage_proof_ref": ".orchestration/remaining-work/runs/portfolio-controller/area-g-f03-stage-proof-consumption-20261007.json",
       "f03_isolated_stage_proof_sha256": "00a003fba485de9dcffb0cdf2bd3bcf52c310b9e1a8e873058219e54c6ceccb7",
-      "owner_boundary_status": "CLEARED_FOR_EXACT_GEN3_BRANCH_AND_ONE_PATH_SOURCEAUTH_WITNESS; AREA_G_G01_REFRESH_REQUIRED",
+      "owner_boundary_status": "CLEARED_FOR_EXACT_SCRIPT_STAGE_B_BUILD_APP_SUPPORT_PATH_BLOB_AND_MODE; G01_GEN018_RECONCILIATION_REVIEW_AND_EXACT_VERIFICATION_REQUIRED",
       "previous_owner_boundary_ref": ".orchestration/remaining-work/runs/portfolio-controller/owner-boundary-a07-imports-20261007.json",
       "previous_owner_boundary_sha256": "db8fe57fe708b7eb7e99e84d6f888467e64f7d6dcaffba6785ca1505a5d4df20",
-      "readiness_disposition": "PARKED_AT_VERIFIED_OWNER_BOUNDARY_H3-G02-A07-BASE-003; exact A05 predecessor dependency scripts/stage-b-build-app.sh is absent from fresh main and outside the authorized 18-path closure. Await owner authority or owning-root repair.",
+      "readiness_disposition": "PARKED_PENDING_AREA_G_G01_GEN018_EXACT_SUPPORT_CLOSURE_RECONCILIATION_REVIEW_AND_VERIFICATION; owner authorized only scripts/stage-b-build-app.sh blob 09060add4a3ae609ae4e9b95c14c83f558346263 mode 100755 on execution/h3-g02-integration-gen3-20261008.",
       "g01_dependency_consumption_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-017/portfolio-handoff.json",
       "g01_dependency_candidate_sha": "0091548e5bad20dc7f6b480a4f6df0368b95ac7f",
       "g01_dependency_candidate_tree": "ad2d212ae95c94cb57d7721e49333b77a2dc0b74",
@@ -2890,7 +2890,10 @@
           "H3-E05",
           "H3-F03"
         ]
-      }
+      },
+      "a07_base003_owner_authorization_ref": ".orchestration/remaining-work/runs/portfolio-controller/owner-authorization-g02-a07-base003-20261008.json",
+      "a07_base003_owner_authorization_sha256": "fd1e6e9e0ee18d09ec0b5b4a9cfb3f37c4679740df97b2976da0104723271eb4",
+      "g02_gen002_problem_disposition": "OWNER_AUTHORIZATION_RECEIVED; do not resume product materialization until exact G01 refresh is accepted and fresh G02 overlay/preflight passes."
     },
     {
       "id": "H3-G03",

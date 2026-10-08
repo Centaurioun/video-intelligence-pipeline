@@ -1,0 +1,67 @@
+{
+  "schema_version": "portfolio-g02-a07-base003-owner-authorization.v1",
+  "record_id": "OWNER-G02-A07-BASE-003-SINGLE-PATH-SUPPORT-20261008-001",
+  "goal_id": "REMAINING_WORK_PORTFOLIO_CONTROLLER_CONTINUOUS_COMPLETION",
+  "source": "Direct owner steering in Portfolio Controller task on 2026-10-08",
+  "authorization_id": "AUTHORIZE_OPTION_1_EXACT_A05_PREDECESSOR_SUPPORT_CLOSURE",
+  "observed_refs": {
+    "portfolio_authority": "69544793187a5cfaad86f4dbf6acf7028262d113",
+    "area_g": "beb8045513145569cfeb8fc0744369585c0f44fb",
+    "canonical_main": "1bdf57b423ae84034184b8c4d2c441616c78301f",
+    "g02_execution_branch": "187e7a8e67bff576d374ad19e4a68f0f69d88048",
+    "g02_execution_tree": "224c7c0eeeb16ab445478372ec93d7a63a888308"
+  },
+  "authorized_scope": {
+    "branch": "execution/h3-g02-integration-gen3-20261008",
+    "path": "scripts/stage-b-build-app.sh",
+    "blob": "09060add4a3ae609ae4e9b95c14c83f558346263",
+    "mode": "100755",
+    "provenance": {
+      "H3-A05": {
+        "sha": "bf7e68e856cc64ddc5ca86be8172331320f77e74",
+        "tree": "5653314ba59daa818394f78cc17248478fdf9e5b"
+      },
+      "H3-A06": {
+        "sha": "e81afeff19362c2e39a6b39d991f5843988910bd",
+        "tree": "8653cc1487ff4cccf296018f1bba03388e56f879"
+      },
+      "H3-A07": {
+        "sha": "a7f57f08d8b3755a81751627a9566088633129f3",
+        "tree": "b2f32c8908ed57be92494b9603168817269bca61"
+      }
+    },
+    "purpose": "G02 dependency-closure support only; one exact accepted predecessor blob/mode",
+    "do_not_change": [
+      "accepted A07 candidate",
+      "H3-A07 Frozen Core",
+      "consumed contracts",
+      "tests",
+      "any unrelated path"
+    ]
+  },
+  "required_sequence": [
+    "Fresh-fetch Portfolio, Area-G, canonical main, and G02; verify identities and branch synchronization.",
+    "Publish this decision through Portfolio authority.",
+    "Reconcile G01 Gen017 dependency matrix and launch overlay to enumerate only this support path; preserve historical receipts.",
+    "Obtain independent fresh review and exact verification bound to the new G01 reconciliation candidate.",
+    "Resume the existing Area-G controller and materialize only this exact blob/mode into the existing G02 branch while preserving history.",
+    "Verify exact path/blob/mode parity with accepted A05/A06/A07.",
+    "Rerun the failing test and full focused A07 suite; record actual results.",
+    "Only after A07 prerequisite verification passes, continue B05,C05,D02,D05,E05-v1.0.1,F02,F03 sequence.",
+    "Require full relevant regression, unchanged source-authority verification, independent feature review, and exact verification before G02 VERIFIED.",
+    "Keep G03 locked until Portfolio mechanically establishes G02 VERIFIED and G03 READY."
+  ],
+  "restrictions": {
+    "execute_stage_b_script": false,
+    "authorize_actual_stage_b_build_or_signing": false,
+    "import_entire_predecessor_tree": false,
+    "create_new_g02_branch": false,
+    "canonical_main_mutation": false,
+    "gate_promotion": false,
+    "protected_media": false,
+    "model_downloads": false,
+    "provider_cloud": false,
+    "production_export": false
+  },
+  "disposition": "AUTHORIZED_EXACT_PATH; G02 remains parked until G01 reconciliation is reviewed/verified and Area-G publishes a fresh exact overlay."
+}
