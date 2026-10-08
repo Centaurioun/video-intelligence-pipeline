@@ -32,6 +32,10 @@ For full source-auth implementation authority do not infer current grants from a
 | `archive/history/branch-preservation-v1` with `.orchestration/maintenance/branch-hygiene-cleanup-v1/preservation-recovery.json` | **HISTORICAL RECOVERY** | Older branch names, HEADs, preservation root and recovery map; do not treat it as coverage of newly created 2026-10 branches |
 | `controller/remaining-work/authoritative`, `controller/area/G`, `execution/execution-portfolio-20260924-v1/bootstrap` | **LIVE TERMINAL EVIDENCE / TRUST ROOTS** | Terminal Atlas, exact G03 review/verification and historical source-authority amendments; retain actual reachable refs until independently migrated |
 
+## 2026-10-09 branch-history consolidation
+
+The owner-reviewable per-ref history, source status, current worktree assessment, and retirement gates are summarized in [`09_2026-10-09_BRANCH_HISTORY_CONSOLIDATION.md`](09_2026-10-09_BRANCH_HISTORY_CONSOLIDATION.md). Its 70 candidates remain live pending the documented gates and separate owner deletion authority.
+
 ## Future recovery index obligations
 
 Before retiring *any* branch, record its exact name/head/tree, complete set of branch-unique plans/rejected rationales/results, present decision status (accepted/proposed/rejected/deferred), successor evidence or reconsideration condition, permanent reachable archive ref, fresh-clone/bundle restore test, and presence/absence of uncommitted local state.
