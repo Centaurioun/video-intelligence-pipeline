@@ -1,5 +1,5 @@
 {
-  "active_area_g_status": "G01_GEN023_PORTFOLIO_ACCEPTED; G02_GEN005_PREFLIGHT_PASS_PENDING_CONTROLLER_CHECKPOINT_AND_FETCHBACK; G03_LOCKED",
+  "active_area_g_status": "G01_GEN023_PORTFOLIO_ACCEPTED; G02_GEN005_BUILD_GREEN_REVIEWED_FINAL_CANDIDATE_PENDING_PORTFOLIO_DISPOSITION; G03_LOCKED",
   "active_g01_gen017": {
     "authority_sha": "8b97b325c25973eaec92e52bafb20fe0c9839127",
     "base_sha": "4faa957b33469d048f5018f245b3ecd8e23c3ed8",
@@ -124,7 +124,8 @@
       "product_tests": "96 passed, 3 failed due to missing F03 measurement artifact; G02 remains blocked",
       "sourceauth": "requested target path AUTHORIZED_CURRENT; composite accepted-root run has nine newly unrecognized source paths; verifier unchanged",
       "canonical_main_mutated": false
-    }
+    },
+    "g02_gen005_workspace_verifier": "EXIT_1; local sourceauth admin ref stale at 6f954a, baseline workspace failures and four paths. Do not conflate with isolated current-admin b9 candidate observation."
   },
   "child_model_policy": {
     "concrete_model": "gpt-6-luna",
@@ -723,8 +724,8 @@
     "target_branch": "execution/h3-g02-integration-gen2-20261007"
   },
   "g02_resume_gate": "Gen005 exact read-only preflight passes against authority f0 and exact G02 Gen3 d6/tree. Product mutation/tests remain blocked until the controller checkpoint containing Gen005 artifacts is pushed non-force and confirmed by fresh fetchback.",
-  "g02_status": "PREFLIGHT_PASS_PENDING_CONTROLLER_CHECKPOINT_AND_FETCHBACK; NO_PRODUCT_MUTATION_OR_TESTS_BEFORE_FETCHBACK; G03_LOCKED",
-  "g03_status": "LOCKED_UNTIL_G02_VERIFIED_AND_PORTFOLIO_G03_READY",
+  "g02_status": "GEN005_BUILD_GREEN_REVIEWED; FOUR_PROBLEMS_OPEN; PORTFOLIO_DISPOSITION_PENDING; NOT_VERIFIED",
+  "g03_status": "LOCKED_PENDING_G02_VERIFIED_AND_PORTFOLIO_READY",
   "g03_unlocked": false,
   "gate_reason": "G01 Gen020 passed fresh independent review and exact verification on the same immutable candidate SHA/tree, but current Portfolio authority has not yet consumed/dispositioned this exact matrix generation. G02 product mutation remains unauthorized until that disposition and a fresh exact Gen3 overlay/preflight; G03 remains locked.",
   "gate_result": "READY_FOR_PORTFOLIO_DISPOSITION; WAITING_EXTERNAL_DEPENDENCY; G02_PARKED; G03_LOCKED",
@@ -776,7 +777,7 @@
     "target_tree": "66401c8fc7bc3ae3abd16524f747314d589af89e"
   },
   "last_observed_at_utc": "2026-10-08T05:10:00Z",
-  "next_action": "Gen005 exact preflight committed and fetchback-confirmed; A07 isolated and focused regressions pass on unchanged Gen3 candidate. Fresh-fetch Portfolio and root refs, then continue authorized Gen3 G02 serial integration. G03 remains locked.",
+  "next_action": "Commit and fetch back the exact candidate and handoff on controller/area/G; Portfolio must consume exact final candidate, review, verification, sourceauth finding, and open Problems. G03 remains locked.",
   "next_chunk": "WAIT_FOR_PORTFOLIO_CONSUMPTION_OF_G01_GEN023; THEN_EXISTING_G02_GEN3_GEN005_PREFLIGHT; G03_LOCKED",
   "observed_roots": {
     "H3-A07": {
@@ -969,7 +970,7 @@
     "H3-F03"
   ],
   "schema_version": 1,
-  "status": "ACTIVE_G02_GEN005_PREFLIGHT_PASS_PENDING_CONTROLLER_CHECKPOINT_AND_FETCHBACK",
+  "status": "ACTIVE_G02_GEN005_BUILD_GREEN_REVIEWED_PENDING_PORTFOLIO_DISPOSITION; G03_LOCKED",
   "watch_automation_id": "area-g-dependency-watcher",
   "watch_health": {
     "action": "Commit the exact Gen005 preflight package and synchronized controller-state to controller/area/G, push non-force, and confirm fresh fetchback. Only then resume the already-authorized G02 Gen3 product candidate and run the specified A07 tests.",
@@ -1091,8 +1092,8 @@
   "g02_gen005": {
     "run_id": "H3-G02-20261008-GEN-005",
     "candidate_ref": "refs/heads/execution/h3-g02-integration-gen3-20261008",
-    "candidate_head": "d6bccdc0769251709a334a96b788c2ca8d9bb510",
-    "candidate_tree": "7604f8655899b2cfff2b37dea23aae96529d4e66",
+    "candidate_head": "14b1419b8fdd1f1d57cc430051b5dd6d0cfda117",
+    "candidate_tree": "5f677ee5734d8416033de8e20780d830dfbc60e5",
     "candidate_base_product_head": "281a8c899406ab796d3143a2d32f3fba5835084f",
     "portfolio_authority_sha": "f0cfb5b18c379dd41da9d64d8e9d5108347ee1f5",
     "overlay_ref": ".orchestration/remaining-work/convergence/H3-G02-20261008/generation-005/launch-overlay.json",
@@ -1103,7 +1104,7 @@
     "preflight_lanes_sha256": "27eca4e0451ffefc02dbfa89b7a06202a0b1faa9ddb4d7e11b8c288e7d61e92f",
     "sourceauth_observation_ref": ".orchestration/remaining-work/convergence/H3-G02-20261008/generation-005/sourceauth-verifier-observation.json",
     "sourceauth_observation_sha256": "738f30852b79b20473429c70b9d15b0124d79ba5bbcb414ff95500775a01c7c5",
-    "status": "PREFLIGHT_PASS_FETCHBACK_CONFIRMED; A07_FOCUSED_REGRESSIONS_PASS; PRODUCT_CANDIDATE_UNCHANGED",
+    "status": "FINAL_CANDIDATE_DURABLE_LOCAL_REVIEW_PASS_PENDING_CONTROLLER_CHECKPOINT_FETCHBACK_AND_PORTFOLIO_DISPOSITION; G02_NOT_VERIFIED; G03_LOCKED",
     "open_problem_ids": [
       "H3-G02-A07-BASE-001",
       "H3-G02-A07-BASE-002",
@@ -1114,7 +1115,7 @@
     "d05_exact_closure": "PASS_34_PATH_PARITY",
     "f02_f03_exact_closure": "PASS_14_PATH_PARITY; ZERO_F03_SRC_VIP_FVS_DELTA",
     "carrier_exception": "PASS_EXACT_FIVE_AUTHORIZED_BLOBS_ABSENT_FROM_D6",
-    "sourceauth": "CURRENT_RETRIEVAL_PATH_AUTHORIZED_CURRENT; 9_HISTORICAL; 3_INHERITED_UNAUTHORIZED_OPEN; ZERO_UNRELATED_GRANTS",
+    "sourceauth": "CURRENT_RETRIEVAL_PATH_AUTHORIZED; THREE_INHERITED_UNAUTHORIZED_PATHS_REMAIN_OPEN; UNMODIFIED_VERIFIER BASELINE DOCUMENTED",
     "verifier_overall": "FAIL_WITH_INHERITED_BASELINE_FINDINGS; NOT_G02_VERIFIED",
     "product_mutation_started": false,
     "product_tests_run": true,
@@ -1125,8 +1126,22 @@
     "controller_checkpoint_remote_sha": "145fc4766b90dbb7464cf2d02d779e78edbaaf43",
     "preflight_fetchback": "PASS_EXACT_CONTROLLER_HEAD_AND_REMOTE_MATCH",
     "a07_regression_ref": ".orchestration/remaining-work/convergence/H3-G02-20261008/generation-005/a07-focused-regression.json",
-    "a07_isolated_test": "PASS_1",
-    "a07_focused_suite": "PASS_298; ONE_EXISTING_COLLECTION_WARNING",
-    "next_action": "Fresh-fetch current Portfolio authority and all six roots. Continue the existing Gen3 G02 branch serially under frozen core; preserve the two A07 Problems until exact closure evidence is integrated and verified. G03 remains locked."
+    "a07_isolated_test": "PASS_1_ON_FINAL_CANDIDATE",
+    "a07_focused_suite": "PASS_298_ON_FINAL_CANDIDATE; ONE_EXISTING_COLLECTION_WARNING",
+    "next_action": "After exact verification reviewer reassesses durable final-verification receipt, create bounded G02-to-Portfolio handoff and checkpoint controller branch. Do not mark G02 verified or unlock G03: four Problems remain open, including three inherited sourceauth denials and baseline vip_fvs failures; Portfolio disposition is required.",
+    "candidate_parent": "d6bccdc0769251709a334a96b788c2ca8d9bb510",
+    "candidate_checkpoint_status": "PUSHED_NONFORCE_FETCHBACK_CONFIRMED; EXACT_FIVE_AUTHORIZED_F03_CARRIERS_ADDED; PRODUCT_SOURCE_TEST_SCHEMA_UNCHANGED",
+    "candidate_remote_head": "14b1419b8fdd1f1d57cc430051b5dd6d0cfda117",
+    "candidate_remote_tree": "5f677ee5734d8416033de8e20780d830dfbc60e5",
+    "final_verification_ref": ".orchestration/remaining-work/convergence/H3-G02-20261008/generation-005/final-verification.json",
+    "final_verification_status": "DURABLE; EXACT_VERIFICATION_REVIEW_PENDING",
+    "gate1_suite": "PASS_120_ON_FINAL_CANDIDATE",
+    "gate2_suite": "PASS_99_ON_FINAL_CANDIDATE",
+    "vip_fvs_suite": "581_PASS_13_FAIL; ALL_13_REPRODUCED_ON_FRESH_ORIGIN_MAIN; CANDIDATE_ADDS_18_PASS_NO_NEW_FAILURES",
+    "compileall": "PASS",
+    "gitleaks": "PASS_NO_FINDINGS_SRC_AND_F03_CARRIERS",
+    "feature_review": "APPROVE_EXACT_FINAL_CANDIDATE",
+    "exact_verification_review": "VERIFIED_PASS_BUILD_GREEN_SCOPE_ONLY",
+    "controller_workspace_verifier": "EXIT_1_STALE_LOCAL_ADMIN_6f954a; FOUR_UNAUTHORIZED_SNAPSHOT_PATHS; CURRENT_FINAL_CANDIDATE_CLASSIFICATION_IS_SEPARATELY_RECORDED_FROM_ISOLATED_B9_RUN"
   }
 }
