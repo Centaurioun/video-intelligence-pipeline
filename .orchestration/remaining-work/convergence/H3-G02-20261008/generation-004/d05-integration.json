@@ -1,0 +1,258 @@
+{
+  "schema_version": "h3-g02-d05-closure-and-regression.v1",
+  "run_id": "H3-G02-20261008-GEN-004-D05",
+  "candidate_sha": "5f0cf24e308283cf43567d5ae3719e544458ebb9",
+  "candidate_tree": "4e77766238dc237a4981a41299e2685654fcafe6",
+  "branch": "execution/h3-g02-integration-gen3-20261008",
+  "g01_candidate_sha": "8a8b2bc2d7e244d9a958f172b5acb73e3a016258",
+  "g01_matrix_sha256": "2a959f4071e254b268a32a1c59cae1305f6353909873666585a453d6071e58d9",
+  "d05_closure_sha256": "d2ae8efb94214b5cbef94741bf2fa889f0c51becdb49ba6be7608b13a18c938b",
+  "d05_exact_path_count": 34,
+  "paths": [
+    {
+      "path": "schemas/gate1/benchmark_report.json",
+      "blob_oid": "f9c019e9fb31fdebaa9f5d91d8436fcf983697b7",
+      "mode": "100644",
+      "source_commit": "8e5690ab2b28251d4db3e4782c7fcf4173ba4ab6",
+      "target": "EXACT"
+    },
+    {
+      "path": "schemas/gate1/capability_descriptor.json",
+      "blob_oid": "b44405f41f73926cbbf5341d3a0b17d5eb411e55",
+      "mode": "100644",
+      "source_commit": "8e5690ab2b28251d4db3e4782c7fcf4173ba4ab6",
+      "target": "EXACT"
+    },
+    {
+      "path": "schemas/gate1/comparison_contract.json",
+      "blob_oid": "57bd4c2512f00578c2f8cf0c113e27b85b42d469",
+      "mode": "100644",
+      "source_commit": "8e5690ab2b28251d4db3e4782c7fcf4173ba4ab6",
+      "target": "EXACT"
+    },
+    {
+      "path": "schemas/gate1/embedding_result.json",
+      "blob_oid": "223564d80485c74970bb2d6c46d6c8e61ec137ce",
+      "mode": "100644",
+      "source_commit": "8e5690ab2b28251d4db3e4782c7fcf4173ba4ab6",
+      "target": "EXACT"
+    },
+    {
+      "path": "schemas/gate1/failure_ledger.json",
+      "blob_oid": "aa1e113bfea3157482d58af53332a1b384defce2",
+      "mode": "100644",
+      "source_commit": "8e5690ab2b28251d4db3e4782c7fcf4173ba4ab6",
+      "target": "EXACT"
+    },
+    {
+      "path": "schemas/gate1/judgment.json",
+      "blob_oid": "836f6116f7f775ccef881ea7fe414183eae469cd",
+      "mode": "100644",
+      "source_commit": "8e5690ab2b28251d4db3e4782c7fcf4173ba4ab6",
+      "target": "EXACT"
+    },
+    {
+      "path": "schemas/gate1/policy_decision.json",
+      "blob_oid": "cc6e73e5f9d97f2a02e3fe6105d9688cda1afb03",
+      "mode": "100644",
+      "source_commit": "8e5690ab2b28251d4db3e4782c7fcf4173ba4ab6",
+      "target": "EXACT"
+    },
+    {
+      "path": "schemas/gate1/ranked_candidate.json",
+      "blob_oid": "48ed24c808aab2f22be333751fa557c809a04d8a",
+      "mode": "100644",
+      "source_commit": "8e5690ab2b28251d4db3e4782c7fcf4173ba4ab6",
+      "target": "EXACT"
+    },
+    {
+      "path": "schemas/gate1/registry.json",
+      "blob_oid": "a4fbbe4e82ac6df19df42ed2a7f24ef40b8f1136",
+      "mode": "100644",
+      "source_commit": "8e5690ab2b28251d4db3e4782c7fcf4173ba4ab6",
+      "target": "EXACT"
+    },
+    {
+      "path": "schemas/gate1/run_manifest.json",
+      "blob_oid": "665e43fcf9132f179e8b48f3d3590fb2ed77f961",
+      "mode": "100644",
+      "source_commit": "8e5690ab2b28251d4db3e4782c7fcf4173ba4ab6",
+      "target": "EXACT"
+    },
+    {
+      "path": "schemas/gate1/synthetic_receipt.json",
+      "blob_oid": "8fceb799c12c0d686d4984770a5d8bf083d111c9",
+      "mode": "100644",
+      "source_commit": "8e5690ab2b28251d4db3e4782c7fcf4173ba4ab6",
+      "target": "EXACT"
+    },
+    {
+      "path": "scripts/verify-gate1.py",
+      "blob_oid": "1678ac2aadc777703a6b215203bc9cdf1807d959",
+      "mode": "100644",
+      "source_commit": "568095a1ad3caad120abeacbdd8cf0492f1f9b35",
+      "target": "EXACT"
+    },
+    {
+      "path": "src/gate1/__init__.py",
+      "blob_oid": "ee7e7bb339e0a3abb780b407090bc5c375b6523c",
+      "mode": "100644",
+      "source_commit": "8e5690ab2b28251d4db3e4782c7fcf4173ba4ab6",
+      "target": "EXACT"
+    },
+    {
+      "path": "src/gate1/artifacts.py",
+      "blob_oid": "31b858f4096c33fc54374b098b71aebe93909cfa",
+      "mode": "100644",
+      "source_commit": "568095a1ad3caad120abeacbdd8cf0492f1f9b35",
+      "target": "EXACT"
+    },
+    {
+      "path": "src/gate1/canonical_json.py",
+      "blob_oid": "2f91262e40c2ca0b5d94493e06fae147c96b78d9",
+      "mode": "100644",
+      "source_commit": "8e5690ab2b28251d4db3e4782c7fcf4173ba4ab6",
+      "target": "EXACT"
+    },
+    {
+      "path": "src/gate1/cli.py",
+      "blob_oid": "25919a2382ceb58bba23401005371ace21966846",
+      "mode": "100644",
+      "source_commit": "766a04213d95b1aba22dd09146471bbf30801635",
+      "target": "EXACT"
+    },
+    {
+      "path": "src/gate1/contracts/__init__.py",
+      "blob_oid": "5aabbeb944eceb59aa77738352644618b9ba4be4",
+      "mode": "100644",
+      "source_commit": "8e5690ab2b28251d4db3e4782c7fcf4173ba4ab6",
+      "target": "EXACT"
+    },
+    {
+      "path": "src/gate1/contracts/types.py",
+      "blob_oid": "a49ef91279b31f99457080f0ce4eb420a9b06b05",
+      "mode": "100644",
+      "source_commit": "8e5690ab2b28251d4db3e4782c7fcf4173ba4ab6",
+      "target": "EXACT"
+    },
+    {
+      "path": "src/gate1/contracts/validator.py",
+      "blob_oid": "14967e4385b3911e0f389ba95d6b2e57dc0574ce",
+      "mode": "100644",
+      "source_commit": "8e5690ab2b28251d4db3e4782c7fcf4173ba4ab6",
+      "target": "EXACT"
+    },
+    {
+      "path": "src/gate1/evaluation.py",
+      "blob_oid": "6649d5d5e61a5eb99a4ee4b45ae9aa5f249a7c79",
+      "mode": "100644",
+      "source_commit": "40f468214d2c939ab11ead5d9c9d142bd63b2cca",
+      "target": "EXACT"
+    },
+    {
+      "path": "src/gate1/harness.py",
+      "blob_oid": "188ee3e04e4e8b4774cd58fea42f4aa4af33e2f2",
+      "mode": "100644",
+      "source_commit": "766a04213d95b1aba22dd09146471bbf30801635",
+      "target": "EXACT"
+    },
+    {
+      "path": "src/gate1/ranking.py",
+      "blob_oid": "469c2eaf9fddecc58bc133f0d7e0f3ccc154eccd",
+      "mode": "100644",
+      "source_commit": "40f468214d2c939ab11ead5d9c9d142bd63b2cca",
+      "target": "EXACT"
+    },
+    {
+      "path": "src/gate1/verify.py",
+      "blob_oid": "dec46157487dfa1627b1cc34295dcc090acfd2fc",
+      "mode": "100644",
+      "source_commit": "af893c9d6c076e6d16ec7bf844ec415d55a04e4e",
+      "target": "EXACT"
+    },
+    {
+      "path": "tests/gate1/fixtures/generated_cases.py",
+      "blob_oid": "8220305a5cec45e41da0385449f62262218e31da",
+      "mode": "100644",
+      "source_commit": "766a04213d95b1aba22dd09146471bbf30801635",
+      "target": "EXACT"
+    },
+    {
+      "path": "tests/gate1/integration/test_generated_cli.py",
+      "blob_oid": "a096dcc9309a41f4fed25e81fbae6d6def97f2fc",
+      "mode": "100644",
+      "source_commit": "766a04213d95b1aba22dd09146471bbf30801635",
+      "target": "EXACT"
+    },
+    {
+      "path": "tests/gate1/integration/test_generated_determinism.py",
+      "blob_oid": "9ff74c107ab343ded9b24b3fb2de25be3292bb7b",
+      "mode": "100644",
+      "source_commit": "766a04213d95b1aba22dd09146471bbf30801635",
+      "target": "EXACT"
+    },
+    {
+      "path": "tests/gate1/integration/test_generated_invalid_cases.py",
+      "blob_oid": "73598f291df8cbedbfdaa1819b2b395f67a341b4",
+      "mode": "100644",
+      "source_commit": "766a04213d95b1aba22dd09146471bbf30801635",
+      "target": "EXACT"
+    },
+    {
+      "path": "tests/gate1/integration/test_generated_valid_cases.py",
+      "blob_oid": "5eaac516469b42a72ad6ce1fb0fd48ac71fdf836",
+      "mode": "100644",
+      "source_commit": "766a04213d95b1aba22dd09146471bbf30801635",
+      "target": "EXACT"
+    },
+    {
+      "path": "tests/gate1/unit/test_artifacts_verifier.py",
+      "blob_oid": "8a7a28cec936b511e7c9e9e4e1ae27b376421b9f",
+      "mode": "100644",
+      "source_commit": "af893c9d6c076e6d16ec7bf844ec415d55a04e4e",
+      "target": "EXACT"
+    },
+    {
+      "path": "tests/gate1/unit/test_canonical_json.py",
+      "blob_oid": "e2ab111bb403ab199379aff6d70f72544d03cb63",
+      "mode": "100644",
+      "source_commit": "8e5690ab2b28251d4db3e4782c7fcf4173ba4ab6",
+      "target": "EXACT"
+    },
+    {
+      "path": "tests/gate1/unit/test_contract_validator.py",
+      "blob_oid": "d45dc0378b364293e601bbdd0b2fa5bb3c0f3c48",
+      "mode": "100644",
+      "source_commit": "8e5690ab2b28251d4db3e4782c7fcf4173ba4ab6",
+      "target": "EXACT"
+    },
+    {
+      "path": "tests/gate1/unit/test_evaluation.py",
+      "blob_oid": "db5a2ae4a9c3b1091e9a099994234698e84b3bf0",
+      "mode": "100644",
+      "source_commit": "40f468214d2c939ab11ead5d9c9d142bd63b2cca",
+      "target": "EXACT"
+    },
+    {
+      "path": "tests/gate1/unit/test_ranking.py",
+      "blob_oid": "e111d3f8aab3fe791243f36232345ab6c09fc81e",
+      "mode": "100644",
+      "source_commit": "40f468214d2c939ab11ead5d9c9d142bd63b2cca",
+      "target": "EXACT"
+    },
+    {
+      "path": "tests/gate1/unit/test_schemas.py",
+      "blob_oid": "5ade6d895f3ca04c64b90964a92e6205838a176c",
+      "mode": "100644",
+      "source_commit": "8e5690ab2b28251d4db3e4782c7fcf4173ba4ab6",
+      "target": "EXACT"
+    }
+  ],
+  "tests": {
+    "command": "PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/gate1/integration/test_generated_cli.py tests/gate1/integration/test_generated_determinism.py tests/gate1/integration/test_generated_invalid_cases.py tests/gate1/integration/test_generated_valid_cases.py tests/gate1/unit/test_artifacts_verifier.py",
+    "exit_code": 0,
+    "result": "57 passed in 0.47s",
+    "fixture_scope": "synthetic/generated only; no protected/archive media or production/Gate promotion"
+  },
+  "canonical_main_mutated": false
+}

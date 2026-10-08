@@ -34,7 +34,7 @@
     "isolated_failure_result": "1 failed in 0.15s",
     "command": "PYTHONPATH=experiments:src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/vip_fvs/integration/test_multi_source_retrieval.py"
   },
-  "impact": "C05 accepted verification does not reproduce on the exact G02 serial integration candidate. The matrix path/contract closure does not represent the required CLI surface.",
+  "impact": "The pre-D02 intermediate candidate lacks the C05-declared CLI command; this was expected at that sequence point and resolved by the already-authorized D02 intermediate.",
   "required_action": "Route to H3-C05 and H3-G01/Portfolio for exact candidate, CLI contract, changed-path closure, and dependency-matrix reconciliation; require fresh review and exact verification before resuming C05 integration.",
   "prohibited_response": "Do not invent a G02 CLI patch, modify C05 tests to mask the mismatch, or continue serial descendants until the exact immutable dependency evidence is corrected.",
   "product_mutation_after_failure": false,
@@ -43,5 +43,5 @@
   "resolution_ref": ".orchestration/remaining-work/convergence/H3-G02-20261008/generation-004/c05-d02-regression.json",
   "resolved_candidate_sha": "28e8da2eca3f94e913c88f8df3b4e3d868ec855a",
   "resolution": "Fresh authority and frozen G02 order bind D02 candidate 05283ba6..., which depends on C05 CLI contract 25af..., then updates CLI to exact query-modality blob ba08...; C05 tests pass after this required step.",
-  "required_action_completed": "Integrated only the four exact H3-D02 candidate paths in its frozen write domain and verified post-D02 regression results."
+  "required_action_completed": "Integrated exact D02 candidate and verified C05 test plus combined regressions."
 }
