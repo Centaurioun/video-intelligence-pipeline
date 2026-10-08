@@ -1168,7 +1168,7 @@
     "overlay_sha256": "437a856ec833f65fbaed963343b951a8f5aa3af7b21e542cd6f546427d1dc750",
     "preflight_ref": ".orchestration/remaining-work/convergence/H3-G02-20261008/generation-006/preflight.json",
     "preflight_lanes_ref": ".orchestration/remaining-work/convergence/H3-G02-20261008/generation-006/preflight-lanes.json",
-    "status": "BUILD_GREEN_PUSHED_FETCHBACK_CONFIRMED_PORTFOLIO_DISPOSITION_PENDING",
+    "status": "WAITING_EXTERNAL_DEPENDENCY_PORTFOLIO_CONSUMPTION_AND_DISPOSITION",
     "open_problems": [
       "H3-G02-SOURCEAUTH-INHERITED-001",
       "H3-G02-VIP-FVS-BASELINE-001 pending Portfolio disposition after 594/594 suite result"
@@ -1211,6 +1211,13 @@
     "controller_review_ref": ".orchestration/remaining-work/convergence/H3-G02-20261008/generation-006/feature-review.json",
     "exact_verification_ref": ".orchestration/remaining-work/convergence/H3-G02-20261008/generation-006/exact-verification.json",
     "portfolio_handoff_ref": ".orchestration/remaining-work/convergence/H3-G02-20261008/generation-006/portfolio-handoff.json",
-    "portfolio_handoff_status": "READY_FOR_PORTFOLIO_CONSUMPTION_AND_DISPOSITION"
+    "portfolio_handoff_status": "READY_FOR_PORTFOLIO_CONSUMPTION_AND_DISPOSITION",
+    "wait_reason": "Portfolio authority 8a7ea6e still names G02 candidate 14b1419 and does not yet record e956722 VERIFIED or G03 READY. Gen006 handoff is durably published on controller/area/G.",
+    "resume_condition": "Fresh-fetch authoritative Portfolio and continue only when it records this exact G02 SHA/tree VERIFIED and derives G03 READY; then follow frozen G03 core.",
+    "canonical_main_mutated": false,
+    "final_fetch_main_sha": "1bdf57b423ae84034184b8c4d2c441616c78301f",
+    "final_fetch_controller_sha": "fe8ac68400cf20542802ee51bc980854209ff661",
+    "final_fetch_g02_sha": "e956722a0fc2109eb4651ce728e919e691162511",
+    "final_fetch_authority_sha": "8a7ea6e3d7245466b558812b66bd6cd06b72e24c"
   }
 }
