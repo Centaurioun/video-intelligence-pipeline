@@ -1,5 +1,7 @@
 # Video Intelligence Pipeline — Current State & Handoff
 
+> **NEWEST CONTINUITY HANDOFF (2026-10-08, after PR #60):** read [`09_FRESH_CHAT_HANDOFF_2026-10-08_POST_PRESERVATION.md`](09_FRESH_CHAT_HANDOFF_2026-10-08_POST_PRESERVATION.md) before using older branch-hygiene or `Batch-002` next-action text below. PR #60 is now MERGED at `32bdc44f93d5f48dc233e884a5f7ed653e14a7a1`; the version-3 archive root is `0dce7a2a4c5b429fac94ebba0088b85e99c6296c`. Branch deletion has NOT been performed. The new handoff explicitly distinguishes 677/678-ref evidence snapshots and stale canonical Atlas state. It is navigation, not fresh deletion or production authority.
+
 > **2026-10-08 fresh-session/current authority:** Canonical product adoption is COMPLETE through protected PR #57 (merge `e752c2fc45b533a0c679a32459225d37165a7722`), and preservation audit PR #58 merged at `f4e40c2cba18f85e6f283113e8d7d48c4205dff8`. The historical execution-active notes below are superseded where inconsistent. Read section 0C, then `docs/project/07_2026-10-08_CANONICAL_ADOPTION_AND_DECISION_RECOVERY.md`; terminal authority lives at `controller/remaining-work/authoritative@a81104f47667a7f9ee1f47a86e1bfe711bfa2dd4`. No branch cleanup or broader Gate promotion has occurred.
 
 ## 0C. 2026-10-08 — Canonical Product Adoption, Verified Terminal Scope, Historical Retention
