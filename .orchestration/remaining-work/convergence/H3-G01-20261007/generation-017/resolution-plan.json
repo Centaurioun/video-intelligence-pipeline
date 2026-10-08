@@ -1,6 +1,6 @@
 {
   "D05_effective_dependency_closure_ref": "d05-effective-dependency-closure.json",
-  "D05_effective_dependency_closure_sha256": "a65d15e2eee3c55bea55aff9bedecf092a8d697f38193f92a1e17deaba39e5a8",
+  "D05_effective_dependency_closure_sha256": "d2ae8efb94214b5cbef94741bf2fa889f0c51becdb49ba6be7608b13a18c938b",
   "G02_mutation_authorized": false,
   "G03_unlocked": false,
   "allowed_actions": [
