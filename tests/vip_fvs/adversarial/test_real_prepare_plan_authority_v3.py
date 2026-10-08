@@ -7,7 +7,6 @@ from types import SimpleNamespace
 
 import numpy as np
 import pytest
-import gate3.authority as _gate3_authority
 from persistent_local_index.model_space import semantic_space_id
 
 from vip_fvs.real_source_probe import RealSourceProbeBinding
@@ -47,7 +46,11 @@ def test_prepare_rejects_opaque_authorization_before_probe(tmp_path: Path, monke
 
 
 def test_prepare_calls_refinement_adapter_and_persists_full_record(tmp_path: Path, monkeypatch):
-    source = tmp_path / "generated.mp4"; source.write_bytes(b"fixture")
+    from gate3.fixturegen import build_mp4
+    from vip_fvs.refinement_adapter import refine_retrieval_candidate
+
+    source = tmp_path / "generated.mp4"
+    source.write_bytes(build_mp4(media_timescale=1000, sample_deltas=(40, 40, 40)))
     runtime = _runtime(); index = tmp_path / "index"; run = tmp_path / "run"
     digest = hashlib.sha256(source.read_bytes()).hexdigest()
     probe = RealSourceProbeBinding(source, "rev", digest, source.stat().st_size, 0, 1, 1000,
@@ -58,18 +61,16 @@ def test_prepare_calls_refinement_adapter_and_persists_full_record(tmp_path: Pat
     monkeypatch.setattr("vip_fvs.real_source_service.probe_real_source", lambda *a, **k: probe)
     monkeypatch.setattr("vip_fvs.real_source_service.retrieve_local_semantic", lambda *a, **k: SimpleNamespace(space_id=semantic_space_id(runtime.semantic_space), generation_id="generation-v3", hits=(SimpleNamespace(source_sha256=digest, source_path=str(source), rank=1, score=.9, pts=40, timebase_num=1, timebase_den=1000),)))
     calls = []
-    measured = {"refinement_id": "ref-v3", "source_revision_id": "rev", "stream_index": 0,
-                "source_content_digest": digest, "start_ticks": 40, "end_ticks": 80, "time_base": {"num": 1, "den": 1000},
-                "produced_by_gate3_refinement_attempt": True, "byte_authority": {"container_path": str(source)},
-                "evidence_class": "MEASURED"}
-    # Bind the digest to this record's own Gate-3 evidence projection.
-    measured["evidence_digest"] = _gate3_authority.evidence_digest(
-        _gate3_authority.RECORD_KIND_REFINEMENT, measured,
-    )
     def adapter(*args, **kwargs):
-        calls.append(kwargs); return SimpleNamespace(measured_refinement=measured, binding_eligible=True)
+        calls.append(kwargs)
+        return refine_retrieval_candidate(*args, **kwargs)
     request = RealSourceRequest(source, "target", _auth(source, index, "target", "rev", runtime), runtime, index, tmp_path / "out", run, "rev", "attempt", refinement_adapter=adapter)
     result = prepare_real_source(request)
     assert calls and calls[0]["requested_pts"] == (40, 80)
-    assert result.bundle.payload["refinement"]["evidence_artifact_ref"].endswith("ref-v3.json")
-    assert Path(result.bundle.payload["refinement"]["evidence_artifact_ref"]).is_file()
+    artifact = Path(result.bundle.payload["refinement"]["evidence_artifact_ref"])
+    assert artifact.is_file()
+    import json
+    from gate3.refinement import is_binding_eligible
+
+    persisted = json.loads(artifact.read_text())
+    assert is_binding_eligible(persisted)

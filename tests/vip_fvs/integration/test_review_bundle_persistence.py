@@ -8,14 +8,14 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 import pytest
 
-from tests.vip_fvs.unit.test_review_bundle import payload
+from tests.vip_fvs.unit.test_review_bundle import payload_with_e01_artifact
 from vip_fvs.review_bundle import (ReviewBundle, _dependency_projection,
                                    _sha, load_review_bundle, record_digest,
                                    save_review_bundle)
 
 
 def test_atomic_save_and_fresh_process_readback_preserve_digest_and_status(tmp_path: Path):
-    bundle = ReviewBundle.create(payload(), run_id="run-1", bundle_id="bundle-1", created_at="2026-09-21T12:00:00Z")
+    bundle = ReviewBundle.create(payload_with_e01_artifact(tmp_path), run_id="run-1", bundle_id="bundle-1", created_at="2026-09-21T12:00:00Z")
     path = save_review_bundle(bundle, tmp_path / "review-bundle.json")
     loaded = load_review_bundle(path)
     assert loaded.record_digest == bundle.record_digest
@@ -27,7 +27,7 @@ def test_atomic_save_and_fresh_process_readback_preserve_digest_and_status(tmp_p
 
 
 def test_load_rejects_tampered_record_digest(tmp_path: Path):
-    bundle = ReviewBundle.create(payload(), run_id="run-1", bundle_id="bundle-1", created_at="2026-09-21T12:00:00Z")
+    bundle = ReviewBundle.create(payload_with_e01_artifact(tmp_path), run_id="run-1", bundle_id="bundle-1", created_at="2026-09-21T12:00:00Z")
     path = save_review_bundle(bundle, tmp_path / "review-bundle.json")
     record = json.loads(path.read_text())
     record["payload"]["query"]["text"] = "tampered"
@@ -44,8 +44,8 @@ def test_load_rejects_tampered_record_digest(tmp_path: Path):
     lambda p: p["source"].update(timebase={"num": 1, "den": 0}),
     lambda p: p["candidate"].update(semantic_interval={"start": 1, "end": 2}),
 ])
-def test_from_record_rejects_schema_invalid_payload_even_with_self_consistent_digests(mutate):
-    bundle = ReviewBundle.create(payload(), run_id="run-1", bundle_id="bundle-1", created_at="2026-09-21T12:00:00Z")
+def test_from_record_rejects_schema_invalid_payload_even_with_self_consistent_digests(tmp_path: Path, mutate):
+    bundle = ReviewBundle.create(payload_with_e01_artifact(tmp_path), run_id="run-1", bundle_id="bundle-1", created_at="2026-09-21T12:00:00Z")
     record = bundle.to_record()
     mutate(record["payload"])
     record["payload"]["dependency_digest"] = _sha(_dependency_projection(record["payload"]))
@@ -57,7 +57,7 @@ def test_from_record_rejects_schema_invalid_payload_even_with_self_consistent_di
 def test_concurrent_different_publishers_cannot_clobber_first_sealed_bundle(tmp_path: Path):
     path = tmp_path / "review-bundle.json"
     bundles = [
-        ReviewBundle.create(payload(), run_id="run-1", bundle_id=f"bundle-{i}", created_at="2026-09-21T12:00:00Z")
+        ReviewBundle.create(payload_with_e01_artifact(tmp_path / f"publisher-{i}"), run_id="run-1", bundle_id=f"bundle-{i}", created_at="2026-09-21T12:00:00Z")
         for i in (1, 2)
     ]
     with ThreadPoolExecutor(max_workers=2) as pool:
