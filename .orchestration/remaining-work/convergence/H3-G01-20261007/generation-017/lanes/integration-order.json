@@ -1,0 +1,63 @@
+{
+  "authority_sha": "8b97b325c25973eaec92e52bafb20fe0c9839127",
+  "disposition": "PASS",
+  "fresh_main_sha": "1bdf57b423ae84034184b8c4d2c441616c78301f",
+  "fresh_main_tree": "bbd4bd4373c1d0ed72da39f8a9cc0c4cf986c941",
+  "g02_start_gate": "WAIT_FOR_G01_PORTFOLIO_ACCEPTANCE_THEN_RECOMPUTE_EXACT_FRESH_GEN3_OVERLAY_AND_PREFLIGHT",
+  "g02_target": {
+    "base_sha": "1bdf57b423ae84034184b8c4d2c441616c78301f",
+    "base_tree": "bbd4bd4373c1d0ed72da39f8a9cc0c4cf986c941",
+    "branch": "execution/h3-g02-integration-gen3-20261008",
+    "create_after": "G01_PORTFOLIO_ACCEPTANCE_AND_FRESH_GEN3_OVERLAY_PREFLIGHT",
+    "goal_id": "goal-h3-g02-integration-gen3-20261008",
+    "prior_gen2_head": "b90ca3e42e44042886a9fbca31963ad76aed4e22",
+    "prior_gen2_use": "DIAGNOSTIC_HISTORICAL_ONLY",
+    "remote_branch_unoccupied": true,
+    "root_id": "root-h3-g02-integration-gen3-20261008"
+  },
+  "gen2_preserved_diagnostic_only": true,
+  "lane_id": "G017-INTEGRATION-ORDER",
+  "remote_target_unoccupied": true,
+  "root_vector": {
+    "H3-A07": {
+      "sha": "a7f57f08d8b3755a81751627a9566088633129f3",
+      "tree": "b2f32c8908ed57be92494b9603168817269bca61"
+    },
+    "H3-B05": {
+      "sha": "7daf80e7acac7ef33ff5958dde753415992e578f",
+      "tree": "bbd4bd4373c1d0ed72da39f8a9cc0c4cf986c941"
+    },
+    "H3-C05": {
+      "sha": "8058309f465d87cb2b468e830cdb711a20ad59b4",
+      "tree": "3c44fb9e5d87229bc365543cd0329b5ab070ae3a"
+    },
+    "H3-D05": {
+      "sha": "766a04213d95b1aba22dd09146471bbf30801635",
+      "tree": "1e46eb8996a8b38d1ee99e0137efe5bc2903bbab"
+    },
+    "H3-E05": {
+      "sha": "e52b91d38a9f9c6651a4203eccbe59b03d908905",
+      "tree": "890816e1cd1913fed7f745bf798957c7873d816f"
+    },
+    "H3-F03": {
+      "sha": "c9973e1e59217c0b51d52d58422d8908219e2a77",
+      "tree": "99676eb6187809ce28ae7829b19246e52288caec"
+    }
+  },
+  "run_id": "H3-G01-20261008-GEN-017",
+  "sequence": [
+    "H3-A07_EXACT_NINE_SUPPORT_BLOBS_MINIMUM",
+    "H3-A05_TO_A06_EXACT_THREE_PATH_DELTA",
+    "H3-A07_EXACT_FIVE_ADDITIONAL_IN_DOMAIN_IMPORT_DEPENDENCIES",
+    "H3-A06_TO_A07_EXACT_TWO_PATH_DELTA",
+    "H3-B05",
+    "H3-C05",
+    "H3-D02_INTERMEDIATE",
+    "H3-D05_EXACT_34_PATH_CLOSURE",
+    "H3-E05_V1.0.1_EXACT_ACCEPTED_DELTA_OR_VERIFIED_ALREADY_PRESENT_NOOP",
+    "H3-F02_EXACT_SIX_PREREQUISITE_BLOBS",
+    "H3-F03_EXACT_EIGHT_AUTHORIZED_PATHS"
+  ],
+  "tests_run": false,
+  "write_mode": "READ_ONLY"
+}

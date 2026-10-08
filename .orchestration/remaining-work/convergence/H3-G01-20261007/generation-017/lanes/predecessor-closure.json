@@ -1,0 +1,44 @@
+{
+  "a07_exact_lineage_parity": "PASS: nine owner-v4 support blobs exact A05/A06/A07; five import dependencies exact A06/A07; A05\u2192A06 transition blobs exact; A06\u2192A07 transition blobs exact in A07 and changed from A06; all 18 absent on main",
+  "a07_fresh_main_conflicts": 0,
+  "a07_fresh_main_exact_present": 0,
+  "a07_fresh_main_missing_exact": 18,
+  "a07_receipt_ref": ".orchestration/remaining-work/runs/portfolio-controller/h3-g02-a07-gen3-fresh-main-closure-reconciliation-20261008.json",
+  "a07_receipt_sha256": "ae939570356b15cdd7b16fa4d2a30b917516a205af239321c83a94d39d79a6ec",
+  "a07_unique_paths": 18,
+  "authority_sha": "8b97b325c25973eaec92e52bafb20fe0c9839127",
+  "d05_effective_path_count": 34,
+  "disposition": "PASS_AFTER_PARENT_RECOMPUTATION",
+  "f02_prerequisite_and_f03_delta_path_count": 14,
+  "f03_src_vip_fvs_delta_paths": 0,
+  "lane_id": "G017-PREDECESSOR-CLOSURE",
+  "root_vector": {
+    "H3-A07": {
+      "sha": "a7f57f08d8b3755a81751627a9566088633129f3",
+      "tree": "b2f32c8908ed57be92494b9603168817269bca61"
+    },
+    "H3-B05": {
+      "sha": "7daf80e7acac7ef33ff5958dde753415992e578f",
+      "tree": "bbd4bd4373c1d0ed72da39f8a9cc0c4cf986c941"
+    },
+    "H3-C05": {
+      "sha": "8058309f465d87cb2b468e830cdb711a20ad59b4",
+      "tree": "3c44fb9e5d87229bc365543cd0329b5ab070ae3a"
+    },
+    "H3-D05": {
+      "sha": "766a04213d95b1aba22dd09146471bbf30801635",
+      "tree": "1e46eb8996a8b38d1ee99e0137efe5bc2903bbab"
+    },
+    "H3-E05": {
+      "sha": "e52b91d38a9f9c6651a4203eccbe59b03d908905",
+      "tree": "890816e1cd1913fed7f745bf798957c7873d816f"
+    },
+    "H3-F03": {
+      "sha": "c9973e1e59217c0b51d52d58422d8908219e2a77",
+      "tree": "99676eb6187809ce28ae7829b19246e52288caec"
+    }
+  },
+  "run_id": "H3-G01-20261008-GEN-017",
+  "tests_run": false,
+  "write_mode": "READ_ONLY"
+}

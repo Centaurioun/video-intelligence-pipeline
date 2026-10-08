@@ -1,0 +1,115 @@
+{
+  "authority_sha": "8b97b325c25973eaec92e52bafb20fe0c9839127",
+  "base_sha": "4faa957b33469d048f5018f245b3ecd8e23c3ed8",
+  "children": [
+    {
+      "agent": "/root/g017_path_overlap",
+      "base_sha": "4faa957b33469d048f5018f245b3ecd8e23c3ed8",
+      "disposition": "COMPLETE",
+      "lane_id": "G017-PATH-OVERLAP",
+      "model": "gpt-6-luna",
+      "read_scope": "six exact root parent/candidate path sets and current authority",
+      "reasoning": "medium",
+      "write_mode": "READ_ONLY"
+    },
+    {
+      "agent": "/root/g017_contract_delta",
+      "base_sha": "4faa957b33469d048f5018f245b3ecd8e23c3ed8",
+      "disposition": "COMPLETE",
+      "lane_id": "G017-CONTRACT-DELTA",
+      "model": "gpt-6-luna",
+      "read_scope": "current consumed contracts, roots, owner/sourceauth records",
+      "reasoning": "medium",
+      "write_mode": "READ_ONLY"
+    },
+    {
+      "agent": "/root/g017_predecessor_closure",
+      "base_sha": "4faa957b33469d048f5018f245b3ecd8e23c3ed8",
+      "disposition": "COMPLETE; parent recomputed final exact set",
+      "lane_id": "G017-PREDECESSOR-CLOSURE",
+      "model": "gpt-6-luna",
+      "read_scope": "current A07/A06/main tree evidence and G02 closure",
+      "reasoning": "medium",
+      "write_mode": "READ_ONLY"
+    },
+    {
+      "agent": "/root/g017_problem_audit",
+      "base_sha": "4faa957b33469d048f5018f245b3ecd8e23c3ed8",
+      "disposition": "COMPLETE",
+      "lane_id": "G017-PROBLEM-AUDIT",
+      "model": "gpt-6-luna",
+      "read_scope": "six current root verification and problem receipts plus portfolio reconciliation",
+      "reasoning": "medium",
+      "write_mode": "READ_ONLY"
+    },
+    {
+      "agent": "/root/g017_integration_order",
+      "base_sha": "4faa957b33469d048f5018f245b3ecd8e23c3ed8",
+      "disposition": "COMPLETE",
+      "lane_id": "G017-INTEGRATION-ORDER",
+      "model": "gpt-6-luna",
+      "read_scope": "current exact root identities, fresh main, owner gen3/sourceauth authority",
+      "reasoning": "medium",
+      "write_mode": "READ_ONLY"
+    },
+    {
+      "agent": "/root/g017_adversarial",
+      "base_sha": "4faa957b33469d048f5018f245b3ecd8e23c3ed8",
+      "disposition": "COMPLETE",
+      "lane_id": "G017-ADVERSARIAL",
+      "model": "gpt-6-luna",
+      "read_scope": "current owner decisions and G01/G02/G03 gates",
+      "reasoning": "medium",
+      "write_mode": "READ_ONLY"
+    }
+  ],
+  "execution_model_policy": {
+    "effective_model": "NOT_OBSERVED",
+    "family": "LUNA",
+    "requested_model": "gpt-6-luna",
+    "requested_reasoning": "medium"
+  },
+  "lanes": [
+    {
+      "evidence": "lanes/path-overlap.json",
+      "lane_id": "G017-PATH-OVERLAP",
+      "mode": "READ_ONLY",
+      "result": "PASS"
+    },
+    {
+      "evidence": "lanes/contract-delta.json",
+      "lane_id": "G017-CONTRACT-DELTA",
+      "mode": "READ_ONLY",
+      "result": "PASS"
+    },
+    {
+      "evidence": "lanes/predecessor-closure.json",
+      "lane_id": "G017-PREDECESSOR-CLOSURE",
+      "mode": "READ_ONLY",
+      "result": "PASS_AFTER_PARENT_RECOMPUTATION"
+    },
+    {
+      "evidence": "lanes/problem-audit.json",
+      "lane_id": "G017-PROBLEM-AUDIT",
+      "mode": "READ_ONLY",
+      "result": "PASS"
+    },
+    {
+      "evidence": "lanes/integration-order.json",
+      "lane_id": "G017-INTEGRATION-ORDER",
+      "mode": "READ_ONLY",
+      "result": "PASS"
+    },
+    {
+      "evidence": "lanes/adversarial.json",
+      "lane_id": "G017-ADVERSARIAL",
+      "mode": "READ_ONLY",
+      "result": "PASS_WITH_HARD_GATES_RETAINED"
+    }
+  ],
+  "matrix_writer": "primary_controller",
+  "mode": "PARALLEL_READ_ONLY_ANALYSIS; SINGLE_MATRIX_WRITER",
+  "run_id": "H3-G01-20261008-GEN-017",
+  "schema_version": "h3-g01-dispatch.v1",
+  "status": "SIX_INDEPENDENT_READ_ONLY_LANES_COMPLETE; CANDIDATE_ARTIFACTS_PENDING_REVIEW_AND_VERIFICATION"
+}
