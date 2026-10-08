@@ -1,0 +1,65 @@
+{
+  "schema_version": "h3-g02-final-verification-disposition.v1",
+  "run_id": "H3-G02-20261008-GEN-004",
+  "candidate_sha": "281a8c899406ab796d3143a2d32f3fba5835084f",
+  "candidate_tree": "df834f67fc7ee62705761659b6e06d2261c951ad",
+  "status": "BLOCKED_PENDING_OWNER_AUTHORITY_RECONCILIATION",
+  "tests": [
+    {
+      "family": "A07 Gate-0 focused",
+      "candidate_sha": "281a8c899406ab796d3143a2d32f3fba5835084f",
+      "exit_code": 0,
+      "result": "isolated 1 passed; full 298 passed, 1 warning"
+    },
+    {
+      "family": "B05/C05/D02 product index/query, multi-source retrieval and modality CLI",
+      "candidate_sha": "281a8c899406ab796d3143a2d32f3fba5835084f",
+      "exit_code": 0,
+      "result": "50 passed"
+    },
+    {
+      "family": "D05 Gate-1 generated harness",
+      "candidate_sha": "281a8c899406ab796d3143a2d32f3fba5835084f",
+      "exit_code": 0,
+      "result": "57 passed"
+    },
+    {
+      "family": "E05 preview receipt/QC/verifier",
+      "candidate_sha": "281a8c899406ab796d3143a2d32f3fba5835084f",
+      "exit_code": 0,
+      "result": "53 passed"
+    },
+    {
+      "family": "F02/F03 Gate-2 recovery/disposition",
+      "candidate_sha": "281a8c899406ab796d3143a2d32f3fba5835084f",
+      "exit_code": 1,
+      "result": "96 passed, 3 failed; all three fail before assertions due missing accepted F03 measurement receipt"
+    }
+  ],
+  "source_authority": {
+    "unmodified_verifier": true,
+    "fresh_admin_head": "21513b7c7fb3c4ef2586742a89e225cc7ea6ba0d",
+    "requested_path": "src/vip_fvs/multi_source_retrieval.py",
+    "requested_path_classification": "AUTHORIZED_CURRENT",
+    "unrelated_new_grants": 0,
+    "preexisting_unrecognized": 3,
+    "new_unrecognized_on_composite_candidate": 9,
+    "problem_ref": "problems/H3-G02-SOURCEAUTH-COMPOSITE-001.json"
+  },
+  "static_and_integrity": {
+    "git_diff_check": "PASS",
+    "ast_parse": "PASS 7 files",
+    "scoped_high_confidence_secret_scan": "Not run on changed-path scope; full-repository Gitleaks reported two inherited generic-api-key matches in historical docs outside this branch diff; workspace verifier tracked-file secret check PASS",
+    "workspace_verifier": "FAIL with three inherited categories and source-authority composite findings recorded in Problem; requested path itself AUTHORIZED_CURRENT",
+    "src_vip_fvs_delta_in_f03_commit": 0,
+    "canonical_main_mutated": false,
+    "gate_promotion": false,
+    "provider_cloud_model_download_protected_media_production_export": false
+  },
+  "problem_refs": [
+    "H3-G02-F03-METRIC-CARRIER-001.json",
+    "H3-G02-SOURCEAUTH-COMPOSITE-001.json"
+  ],
+  "g03": "LOCKED",
+  "resume_condition": "Fresh Portfolio authority resolves both the F03 artifact closure and composite accepted-root source authorization without verifier edits or unrelated G02 grants; then issue a new exact G02 preflight before any resumed mutation."
+}
