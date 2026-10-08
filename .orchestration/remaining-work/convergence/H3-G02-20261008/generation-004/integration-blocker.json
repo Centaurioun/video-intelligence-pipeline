@@ -1,0 +1,25 @@
+{
+  "schema_version": "h3-g02-integration-blocker-receipt.v1",
+  "run_id": "H3-G02-20261008-GEN-004",
+  "candidate_sha": "dbcf22909ce4aec8509f910c3d9f490ba7fb4796",
+  "candidate_tree": "9ee242b1d0cf607eea7a0a87609781cddddc9f82",
+  "root": "H3-C05",
+  "status": "BLOCKED_DIRTY_BY_CONTRACT_DELTA",
+  "problem_id": "H3-G02-C05-B05-CLI-001",
+  "tests": [
+    {
+      "command": "PYTHONPATH=experiments:src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/vip_fvs/integration/test_multi_source_retrieval.py",
+      "exit_code": 1,
+      "result": "10 passed, 1 failed",
+      "failure": "tests/vip_fvs/integration/test_multi_source_retrieval.py::test_query_multi_cli_requires_manifest_not_source_path_and_emits_deterministic_json"
+    },
+    {
+      "command": "PYTHONPATH=experiments:src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/vip_fvs/integration/test_multi_source_retrieval.py::test_query_multi_cli_requires_manifest_not_source_path_and_emits_deterministic_json",
+      "exit_code": 1,
+      "result": "1 failed in 0.15s",
+      "failure": "argparse invalid choice query-multi"
+    }
+  ],
+  "canonical_main_mutated": false,
+  "g03": "LOCKED"
+}
