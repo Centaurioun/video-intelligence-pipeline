@@ -1,5 +1,5 @@
 {
-  "active_area_g_status": "G01_GEN020_ACCEPTED_PORTFOLIO_VERIFIED; G02_BLOCKED_PENDING_PORTFOLIO_AND_SOURCEAUTH_OWNER_RECONCILIATION; G03_LOCKED",
+  "active_area_g_status": "G01_GEN023_VERIFIED_PASS_APPROVE_PENDING_PORTFOLIO_DISPOSITION; G02_PARKED_PENDING_FRESH_GEN005_PREFLIGHT_AND_PORTFOLIO_DISPOSITION; G03_LOCKED",
   "active_g01_gen017": {
     "authority_sha": "8b97b325c25973eaec92e52bafb20fe0c9839127",
     "base_sha": "4faa957b33469d048f5018f245b3ecd8e23c3ed8",
@@ -29,10 +29,10 @@
   },
   "canonical_main_observation": {
     "canonical_main_mutated": false,
-    "local_sha": "3db8266985a900b0a8af562631b6c25f58ea8d0c",
+    "local_sha": "1bdf57b423ae84034184b8c4d2c441616c78301f",
     "origin_sha": "1bdf57b423ae84034184b8c4d2c441616c78301f",
     "relationship": "LOCAL_BEHIND_ORIGIN_BY_2_COMMITS; PRESERVE_DIRTY_ORIGINAL_CHECKOUT",
-    "reason": "Fresh comparison: main...origin/main is 0 2. The original primary checkout is dirty, so do not fast-forward or rewrite it. origin/main remains observational.",
+    "reason": "Fresh fetch in isolated controller: original user checkout is dirty; canonical main remains observational and unchanged.",
     "sync_status": "PRESERVE_DIRTY_ORIGINAL_CHECKOUT; DO_NOT_FAST_FORWARD_OR_PUSH"
   },
   "checkpoint_checks": {
@@ -135,27 +135,27 @@
   "controller_branch": "refs/heads/controller/area/G",
   "controller_worktree": "/private/tmp/area-controller-g-20261007",
   "current_authority_reconciliation": {
+    "authority_sha": "e3eae2a7b2525a456b3a7009fbbb8a2126cf344d",
     "area_e_current_ref": "0d24ffba0d939c9ab7ee0187b9e29e5fdb49dcd7",
-    "authority_sha": "414fe7f27c5e881c302c74209f72eff8cd2e8dfb",
     "g01_current_generation": {
-      "candidate_sha": "8a8b2bc2d7e244d9a958f172b5acb73e3a016258",
-      "candidate_tree": "1957b6e47a10e70cd5ee04eaebb2a1e30a8f5889",
-      "consumed_by_current_authority": false,
-      "exact_verification": "VERIFIED_PASS",
-      "matrix_sha256": "2a959f4071e254b268a32a1c59cae1305f6353909873666585a453d6071e58d9",
-      "portfolio_consumption_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-020/portfolio-handoff.json",
+      "run_id": "H3-G01-20261008-GEN-023",
+      "candidate_sha": "2d87309148557e164a8005512815f28a59fa0363",
+      "candidate_tree": "0f2edf78334166c34fb3778adbf8acd549bba941",
+      "matrix_sha256": "32506cc4bc08ec0c73678f7cf335359c4061760e9e44ec0d277fe56ccb7720e3",
       "review": "APPROVE",
-      "run_id": "H3-G01-20261008-GEN-020",
+      "exact_verification": "VERIFIED_PASS",
+      "consumed_by_current_authority": false,
       "status": "WAITING_FOR_PORTFOLIO_DISPOSITION"
     },
-    "g02_state": "PARKED_ON_EXISTING_GEN3_HEAD_187e7a8e; WAITING_FOR_GEN020_PORTFOLIO_DISPOSITION_AND_FRESH_OVERLAY",
+    "g02_state": "PARKED_ON_EXISTING_GEN3_HEAD_D6_WITH_PRODUCT_CANDIDATE_281A; WAITING_FOR_GEN005_PREFLIGHT_AND_PORTFOLIO_DISPOSITION",
     "g03_state": "LOCKED_UNTIL_G02_VERIFIED_AND_PORTFOLIO_G03_READY"
   },
   "current_portfolio_disposition": {
-    "authority_sha": "414fe7f27c5e881c302c74209f72eff8cd2e8dfb",
-    "candidate_sha": "8a8b2bc2d7e244d9a958f172b5acb73e3a016258",
-    "handoff_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-020/portfolio-handoff.json",
-    "handoff_sha256": "9cf7d44ed6982246567bd0e2f1bab101910e549c937de1b7f445b03010522617",
+    "authority_sha": "e3eae2a7b2525a456b3a7009fbbb8a2126cf344d",
+    "candidate_sha": "2d87309148557e164a8005512815f28a59fa0363",
+    "candidate_tree": "0f2edf78334166c34fb3778adbf8acd549bba941",
+    "handoff_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-023/portfolio-handoff.json",
+    "handoff_sha256": "bee66f15ae6891ed5dc8f6f99b244f658218bbfe54f6e084a4160ae5061f1ff8",
     "status": "PENDING_PORTFOLIO_CONSUMPTION_AND_DISPOSITION"
   },
   "current_turn_sync": {
@@ -217,35 +217,30 @@
     "verified_ref": "refs/heads/controller/area/G"
   },
   "g01_current_generation": {
+    "run_id": "H3-G01-20261008-GEN-023",
+    "candidate_sha": "2d87309148557e164a8005512815f28a59fa0363",
+    "candidate_tree": "0f2edf78334166c34fb3778adbf8acd549bba941",
+    "candidate_parent_sha": "c821b28f1886e1e988aa6867602ca71c1d0b4c48",
+    "authority_sha": "e3eae2a7b2525a456b3a7009fbbb8a2126cf344d",
     "area_e_ref_sha": "0d24ffba0d939c9ab7ee0187b9e29e5fdb49dcd7",
-    "authority_sha": "414fe7f27c5e881c302c74209f72eff8cd2e8dfb",
-    "candidate_parent_sha": "03c30bef57619eca50f64e6793b2e2e75a1c5d26",
-    "candidate_sha": "8a8b2bc2d7e244d9a958f172b5acb73e3a016258",
-    "candidate_tree": "1957b6e47a10e70cd5ee04eaebb2a1e30a8f5889",
-    "candidate_validation_sha256": "7183ca7a66c1c0fe4d736e977e6382447cab7a37cdb83cd85d7c7c31e9c318c9",
-    "canonical_main_mutated": false,
     "canonical_main_sha": "1bdf57b423ae84034184b8c4d2c441616c78301f",
+    "matrix_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-023/convergence-matrix.json",
+    "matrix_sha256": "32506cc4bc08ec0c73678f7cf335359c4061760e9e44ec0d277fe56ccb7720e3",
+    "overlay_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-023/launch-overlay.json",
+    "overlay_sha256": "f713dbd75b1e1f944954cdd65f4e4d3efb020ae1d12b435654d05451596c728b",
+    "review_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-023/fresh-review.json",
+    "review": "APPROVE",
+    "verification_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-023/exact-verification.json",
     "exact_verification": "VERIFIED_PASS",
-    "exact_verification_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-020/exact-verification.json",
-    "exact_verification_sha256": "97e6c6ad108c79f9eb56250834b4f16f445ea9867efb62886c202ed058f7df32",
-    "fresh_review": "APPROVE",
-    "fresh_review_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-020/fresh-review.json",
-    "fresh_review_sha256": "0ef17f6b7d2e7c1dbbad670fb8099c6407a809949a22ff82620fc2244048edee",
-    "g02_existing_branch_head": "187e7a8e67bff576d374ad19e4a68f0f69d88048",
-    "g02_existing_branch_tree": "224c7c0eeeb16ab445478372ec93d7a63a888308",
-    "g02_product_mutation_authorized": false,
-    "g03_unlocked": false,
-    "launch_overlay_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-020/launch-overlay.json",
-    "launch_overlay_sha256": "972ba92a4722b8da198f50da54d461928a5458bb5100d1e6cc1f4bb2d89f8d05",
-    "matrix_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-020/convergence-matrix.json",
-    "matrix_sha256": "2a959f4071e254b268a32a1c59cae1305f6353909873666585a453d6071e58d9",
-    "portfolio_handoff_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-020/portfolio-handoff.json",
-    "portfolio_handoff_sha256": "9cf7d44ed6982246567bd0e2f1bab101910e549c937de1b7f445b03010522617",
-    "product_tests": "NOT_RUN",
-    "resolution_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-020/resolution-plan.json",
-    "resolution_sha256": "5955c3b3a5b709d3e827453fc7a5712a477f5bd93d117d05a1d43b4271435274",
-    "run_id": "H3-G01-20261008-GEN-020",
-    "status": "VERIFIED_CONTROL_PLANE_DRAFT; WAITING_FOR_PORTFOLIO_DISPOSITION; G02_PARKED; G03_LOCKED"
+    "portfolio_handoff_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-023/portfolio-handoff.json",
+    "portfolio_disposition": "PENDING_EXTERNAL_CONSUMPTION",
+    "g02_ref": "refs/heads/execution/h3-g02-integration-gen3-20261008",
+    "g02_head": "d6bccdc0769251709a334a96b788c2ca8d9bb510",
+    "g02_tree": "7604f8655899b2cfff2b37dea23aae96529d4e66",
+    "g02_product_candidate": "281a8c899406ab796d3143a2d32f3fba5835084f",
+    "g02_status": "PARKED_PENDING_PORTFOLIO_DISPOSITION_AND_FRESH_GEN005_PREFLIGHT",
+    "g03_status": "LOCKED",
+    "canonical_main_mutated": false
   },
   "g01_current_generation_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-020",
   "g01_frozen_core": ".orchestration/remaining-work/prompts/H3-G01/core.md",
@@ -492,7 +487,7 @@
   "g01_resolution_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-020/resolution-plan.json",
   "g01_resolution_sha256": "5955c3b3a5b709d3e827453fc7a5712a477f5bd93d117d05a1d43b4271435274",
   "g01_terminal_receipt": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-015/terminal-receipt.json",
-  "g01_terminal_status": "VERIFIED_CONTROL_PLANE_DRAFT; WAITING_FOR_PORTFOLIO_DISPOSITION; G02_PARKED; G03_LOCKED",
+  "g01_terminal_status": "VERIFIED_CONTROL_PLANE_CANDIDATE; WAITING_FOR_PORTFOLIO_DISPOSITION; G02_PARKED; G03_LOCKED",
   "g02_current_generation": {
     "base_sha": "1bdf57b423ae84034184b8c4d2c441616c78301f",
     "base_tree": "bbd4bd4373c1d0ed72da39f8a9cc0c4cf986c941",
@@ -780,9 +775,9 @@
     "target_ref": "refs/heads/execution/h3-g02-integration-gen2-20261007",
     "target_tree": "66401c8fc7bc3ae3abd16524f747314d589af89e"
   },
-  "last_observed_at_utc": "2026-10-08T02:19:22Z",
-  "next_action": "Every five minutes fresh-fetch Portfolio authority, controller/area/E, canonical main and the existing G02 Gen3 ref. If Portfolio disposition accepts this exact Gen020 SHA/tree and the fresh exact G02 overlay/preflight is ready, continue on the existing branch/worktree; otherwise remain parked and record the durable external disposition.",
-  "next_chunk": "ON_EXISTING_G02_GEN3_TARGET_MATERIALIZE_ONLY_OWNER_AUTHORIZED_STAGE_B_SCRIPT_BLOB_MODE_WITHOUT_EXECUTION; RUN_EXACT_A07_FOCUSED_AND_RELEVANT_GATE0_REGRESSIONS; ONLY_ON_PASS_CONTINUE_B05_C05_D02_D05_E05_V1.0.1_F02_F03_SERIAL_ORDER; KEEP_G03_LOCKED",
+  "last_observed_at_utc": "2026-10-08T07:20:00Z",
+  "next_action": "Fresh-fetch Portfolio authority, Area-E, canonical main, and exact G02 gen3 branch at next watcher turn. Until Portfolio consumes and dispositions Gen023, remain parked; after acceptance, create/review/verify/push/fetchback G02 Gen005 overlay/preflight before materializing authorized F03 evidence carriers. Never mutate Portfolio authority or canonical main.",
+  "next_chunk": "WAIT_FOR_PORTFOLIO_CONSUMPTION_OF_G01_GEN023; THEN_EXISTING_G02_GEN3_GEN005_PREFLIGHT; G03_LOCKED",
   "observed_roots": {
     "H3-A07": {
       "candidate_sha": "a7f57f08d8b3755a81751627a9566088633129f3",
@@ -948,7 +943,7 @@
     "terminal_receipt_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/portfolio-accepted-gen-004/terminal-receipt.json",
     "terminal_receipt_sha256": "b0d13400c30968fd7c6a7db54161528a8456887763913f601fb5421af5e0d48b"
   },
-  "portfolio_handoff_consumption_ref": ".orchestration/remaining-work/runs/portfolio-controller/area-handoff-consumption-20261007-r6.json",
+  "portfolio_handoff_consumption_ref": null,
   "precheckpoint_validation": {
     "git_diff_check": "PASS",
     "json_parse": "PASS all Gen009 JSON",
@@ -988,7 +983,7 @@
   },
   "watch_interval": "every_5_minutes",
   "watch_ref": "refs/heads/controller/remaining-work/authoritative",
-  "watch_sha": "414fe7f27c5e881c302c74209f72eff8cd2e8dfb",
+  "watch_sha": "e3eae2a7b2525a456b3a7009fbbb8a2126cf344d",
   "watch_sha_remote_verified": true,
   "g02_gen003": {
     "run_id": "H3-G02-20261008-GEN-003",

@@ -1,0 +1,75 @@
+{
+  "schema_version": "h3-g01-pre-push-checks.v1",
+  "run_id": "H3-G01-20261008-GEN-023",
+  "candidate": {
+    "sha": "2d87309148557e164a8005512815f28a59fa0363",
+    "tree": "0f2edf78334166c34fb3778adbf8acd549bba941"
+  },
+  "checks": {
+    "json_parse": "PASS",
+    "git_diff_check": "PASS",
+    "scoped_gitleaks": "PASS_WITH_TWO_CONFIRMED_IMMUTABLE_SOURCEAUTH_SHA_FALSE_POSITIVES",
+    "workspace_verifier": "NOT_APPLICABLE_TO_CONTROLLER_BRANCH; exact G02 verifier observation preserved separately",
+    "scoped_staged_gitleaks": "PASS_NO_LEAKS_ON_NEW_G01_HANDOFF_AND_STATE_FILES"
+  },
+  "gitleaks": {
+    "command": "gitleaks dir .orchestration/remaining-work/convergence/H3-G01-20261007/generation-023 --no-banner --redact --report-format json",
+    "exit_code": 1,
+    "findings": [
+      {
+        "RuleID": "generic-api-key",
+        "Description": "Detected a Generic API Key, potentially exposing access to various services and sensitive operations.",
+        "StartLine": 10,
+        "EndLine": 10,
+        "StartColumn": 5,
+        "EndColumn": 69,
+        "Match": "sourceauth_admin_sha\": \"REDACTED\"",
+        "Secret": "REDACTED",
+        "File": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-023/refresh-evidence.json",
+        "SymlinkFile": "",
+        "Commit": "",
+        "Entropy": 3.627567,
+        "Author": "",
+        "Email": "",
+        "Date": "",
+        "Message": "",
+        "Tags": [],
+        "Fingerprint": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-023/refresh-evidence.json:generic-api-key:10"
+      },
+      {
+        "RuleID": "generic-api-key",
+        "Description": "Detected a Generic API Key, potentially exposing access to various services and sensitive operations.",
+        "StartLine": 470,
+        "EndLine": 470,
+        "StartColumn": 7,
+        "EndColumn": 71,
+        "Match": "sourceauth_admin_sha\": \"REDACTED\"",
+        "Secret": "REDACTED",
+        "File": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-023/launch-overlay.json",
+        "SymlinkFile": "",
+        "Commit": "",
+        "Entropy": 3.627567,
+        "Author": "",
+        "Email": "",
+        "Date": "",
+        "Message": "",
+        "Tags": [],
+        "Fingerprint": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-023/launch-overlay.json:generic-api-key:470"
+      }
+    ],
+    "disposition": "Both generic-api-key matches are the immutable sourceauth admin commit SHA b9a65df... in provenance fields; neither is a credential.",
+    "staged_command": "gitleaks git --staged --no-banner --redact --report-format json",
+    "staged_exit_code": 0,
+    "staged_findings": []
+  },
+  "execution_branch_before_push": {
+    "branch": "controller/area/G",
+    "head": "2d87309148557e164a8005512815f28a59fa0363",
+    "origin_head_before_refresh": "2d87309148557e164a8005512815f28a59fa0363"
+  },
+  "canonical_main": {
+    "sha": "1bdf57b423ae84034184b8c4d2c441616c78301f",
+    "mutated": false
+  },
+  "product_tests": "NOT_RUN"
+}
