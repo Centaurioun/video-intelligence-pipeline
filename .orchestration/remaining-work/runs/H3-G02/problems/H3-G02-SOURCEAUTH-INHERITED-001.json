@@ -1,0 +1,32 @@
+{
+  "schema_version": "remaining-work-problem.v1",
+  "problem_id": "H3-G02-SOURCEAUTH-INHERITED-001",
+  "task_id": "H3-G02",
+  "status": "OPEN_INHERITED_UNAUTHORIZED_BASELINE_RETAINED",
+  "severity": "SOURCE_AUTHORIZATION_UNRESOLVED",
+  "classification": "INHERITED_CANONICAL_BASELINE_FAILURE",
+  "summary": "The unchanged workspace verifier still classifies three inherited source paths as unauthorized on the exact G02 candidate. The owner-authorized ordinal-5 amendment explicitly excludes these paths; they remain visible and are not treated as PASS.",
+  "evidence": {
+    "g02_branch": "refs/heads/execution/h3-g02-integration-gen3-20261008",
+    "g02_head": "d6bccdc0769251709a334a96b788c2ca8d9bb510",
+    "g02_tree": "7604f8655899b2cfff2b37dea23aae96529d4e66",
+    "sourceauth_admin_ref": "refs/heads/execution/execution-portfolio-20260924-v1/bootstrap",
+    "observation_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-023/g02-sourceauth-verifier-observation.json",
+    "unauthorized_paths": [
+      "src/vip_fvs/multi_source_index.py",
+      "src/vip_fvs/multi_source_lifecycle.py",
+      "src/vip_fvs/multi_source_recovery.py"
+    ],
+    "unauthorized_count": 3,
+    "verifier_modified": false,
+    "scope": "historical inherited baseline; no repair authorization"
+  },
+  "affected_descendants": [
+    "H3-G02",
+    "H3-G03"
+  ],
+  "bounded_next_action": "Area-G may continue authorized G02 tests and integrations. Preserve this unchanged-verifier finding as a failure; do not modify or authorize any of the three paths. If it blocks final G02 acceptance, return for a specific owner boundary.",
+  "owner_action_required": false,
+  "owner_decision_ref": ".orchestration/remaining-work/runs/portfolio-controller/owner-authorization-g02-f03-carriers-and-historical-source-presence-20261008.json",
+  "resolution": null
+}

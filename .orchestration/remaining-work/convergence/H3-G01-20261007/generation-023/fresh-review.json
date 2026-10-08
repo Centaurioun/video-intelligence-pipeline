@@ -1,0 +1,17 @@
+{
+  "schema_version": "h3-g01-independent-review.v1",
+  "run_id": "H3-G01-20261008-GEN-023",
+  "generation": 23,
+  "candidate": {
+    "sha": "2d87309148557e164a8005512815f28a59fa0363",
+    "tree": "0f2edf78334166c34fb3778adbf8acd549bba941",
+    "parent": "c821b28f1886e1e988aa6867602ca71c1d0b4c48"
+  },
+  "authority_sha": "e3eae2a7b2525a456b3a7009fbbb8a2126cf344d",
+  "reviewer_lane": "g023_independent_review",
+  "model_policy": "GPT-6 Luna Medium",
+  "disposition": "APPROVE",
+  "findings": [],
+  "clarification": "The exact G02 control-receipt head d6bccdc... and tested product candidate 281a8c... are distinguished in the matrix and existing G02 final-verification disposition. The missing structured product_candidate object is informational and nonblocking.",
+  "scope": "Independent read-only review of exact Gen023 control-plane candidate; no product tests or edits."
+}

@@ -1,0 +1,42 @@
+{
+  "schema_version": "h3-g01-candidate-validation.v1",
+  "run_id": "H3-G01-20261008-GEN-023",
+  "generation": 23,
+  "candidate": {
+    "sha": "2d87309148557e164a8005512815f28a59fa0363",
+    "tree": "0f2edf78334166c34fb3778adbf8acd549bba941",
+    "parent": "c821b28f1886e1e988aa6867602ca71c1d0b4c48",
+    "branch": "controller/area/G",
+    "remote_ref": "refs/heads/controller/area/G"
+  },
+  "inputs": {
+    "portfolio_authority_sha": "e3eae2a7b2525a456b3a7009fbbb8a2126cf344d",
+    "area_e_sha": "0d24ffba0d939c9ab7ee0187b9e29e5fdb49dcd7",
+    "canonical_main_sha": "1bdf57b423ae84034184b8c4d2c441616c78301f",
+    "g02_ref": "refs/heads/execution/h3-g02-integration-gen3-20261008",
+    "g02_head": "d6bccdc0769251709a334a96b788c2ca8d9bb510",
+    "g02_tree": "7604f8655899b2cfff2b37dea23aae96529d4e66"
+  },
+  "frozen_core": {
+    "version": "h3-g01-core-v1.0.0",
+    "sha256": "42c7f2eddc4735a66d9cd61320b822abb9be3f18e709375c20e9875eaaf4fa61"
+  },
+  "disposition": "VALID_CONTROL_PLANE_CANDIDATE_PENDING_PORTFOLIO_DISPOSITION",
+  "artifact_sha256": {
+    "authority-snapshot.json": "c98437bd5808b3c6ab68d340a0c6c504d0eb8518e1937fce2215c3e2754cc162",
+    "convergence-matrix.json": "32506cc4bc08ec0c73678f7cf335359c4061760e9e44ec0d277fe56ccb7720e3",
+    "launch-overlay.json": "f713dbd75b1e1f944954cdd65f4e4d3efb020ae1d12b435654d05451596c728b",
+    "resolution-plan.json": "932eb635e2f2824628b45188d6db31c0ad4326e7680a00edfd71a4ecb198e855",
+    "refresh-evidence.json": "98932b0152066a79e34f1f0829977b59e170c3f56a399504bf4fc1f2fecc3492",
+    "g02-sourceauth-verifier-observation.json": "5eb7b335ce1423248f30d77be9cd739fd3007b371db5206e1b62091997575c2e",
+    "prior-generation-correction-history.json": "2bf9b2f375ec0f7979fcc4d4c9f5e5ce362b1ae708221d8c77cacbb26d94315e"
+  },
+  "review_ref": "fresh-review.json",
+  "verification_ref": "exact-verification.json",
+  "scope": {
+    "changed_product_paths": 0,
+    "g02_product_mutation_authorized": false,
+    "g03": "LOCKED"
+  },
+  "canonical_main_mutated": false
+}

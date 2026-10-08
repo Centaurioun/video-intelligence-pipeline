@@ -1,0 +1,49 @@
+{
+  "schema_version": "h3-g02-sourceauth-unmodified-verifier-observation.v1",
+  "observation_id": "H3-G02-SOURCEAUTH-ORDINAL5-EXACT-CANDIDATE-OBSERVATION-20261008",
+  "run_id": "H3-G01-20261008-GEN-023",
+  "workspace": "/tmp/g02-final-sourceauth-verify-20261008",
+  "workspace_role": "ISOLATED_READ_ONLY_VERIFIER_CHECKOUT",
+  "workspace_branch": "execution/h3-g02-integration-gen3-20261008",
+  "candidate": {
+    "sha": "d6bccdc0769251709a334a96b788c2ca8d9bb510",
+    "tree": "7604f8655899b2cfff2b37dea23aae96529d4e66"
+  },
+  "sourceauth_admin": {
+    "ref": "refs/heads/execution/execution-portfolio-20260924-v1/bootstrap",
+    "sha": "b9a65df18b2eec64e482eeefc3aabcbff65a4926",
+    "tree": "d5ffc04476fe66a26f9b98c22d54855a1837752e"
+  },
+  "command": "scripts/verify-workspace.sh",
+  "verifier_modified": false,
+  "exit_code": 1,
+  "workspace_verifier_disposition": "FAIL_WITH_INHERITED_BASELINE_FINDINGS",
+  "non_sourceauth_baseline_failures": [
+    "local branch is not main",
+    "reference-pack source/map integrity",
+    "prototype .env.local absent/not ignored"
+  ],
+  "sourceauth": {
+    "current_root_identity": "RESOLVED:root-h3-g02-integration-gen3-20261008",
+    "current_write_root": "root-h3-g02-integration-gen3-20261008",
+    "requested_current_path": {
+      "path": "src/vip_fvs/multi_source_retrieval.py",
+      "classification": "AUTHORIZED_CURRENT"
+    },
+    "historical_only_path_count": 9,
+    "historical_only_paths": "AUTHORIZED_HISTORICAL; no current-write expansion",
+    "inherited_unauthorized_paths": [
+      "src/vip_fvs/multi_source_index.py",
+      "src/vip_fvs/multi_source_lifecycle.py",
+      "src/vip_fvs/multi_source_recovery.py"
+    ],
+    "unauthorized_count": 3,
+    "newly_granted_unrelated_paths": 0,
+    "remote_freshness": "NOT_OBSERVED_BY_UNMODIFIED_VERIFIER"
+  },
+  "integrity": {
+    "product_candidate_unchanged": true,
+    "canonical_main_mutated": false
+  },
+  "observed_at_utc": "2026-10-08"
+}

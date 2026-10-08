@@ -1,0 +1,70 @@
+{
+  "schema_version": "portfolio-area-g01-gen023-exact-verification.v1",
+  "record_id": "PORTFOLIO-G01-GEN023-EXACT-VERIFICATION-20261008-001",
+  "goal_id": "REMAINING_WORK_PORTFOLIO_CONTROLLER_CONTINUOUS_COMPLETION",
+  "run_id": "H3-G01-20261008-GEN-023",
+  "portfolio_authority_base_sha": "e3eae2a7b2525a456b3a7009fbbb8a2126cf344d",
+  "area_G_head": "c43b8cc985b6d551abdce7dd518e97be78ca237d",
+  "candidate_sha": "2d87309148557e164a8005512815f28a59fa0363",
+  "candidate_tree": "0f2edf78334166c34fb3778adbf8acd549bba941",
+  "canonical_main_sha": "1bdf57b423ae84034184b8c4d2c441616c78301f",
+  "consumption_ref": ".orchestration/remaining-work/runs/portfolio-controller/area-g-g01-gen023-consumption-20261008.json",
+  "consumption_sha256": "e134e0fe2ac0ea9d2be254d7e80bed7f79e103d137443bf8c6c248c1e95d3d72",
+  "inherited_problem_ref": ".orchestration/remaining-work/runs/H3-G02/problems/H3-G02-SOURCEAUTH-INHERITED-001.json",
+  "matrix_sha256": "32506cc4bc08ec0c73678f7cf335359c4061760e9e44ec0d277fe56ccb7720e3",
+  "overlay_sha256": "f713dbd75b1e1f944954cdd65f4e4d3efb020ae1d12b435654d05451596c728b",
+  "area_g_review": "APPROVE",
+  "area_g_verification": "VERIFIED_PASS",
+  "sourceauth_inherited_unauthorized_count": 3,
+  "checks": {
+    "area_G_candidate_exact_sha_tree_and_fetched_ancestry": "PASS",
+    "area_G_gen023_review_and_verification": "PASS_APPROVE_AND_VERIFIED_PASS",
+    "all_12_gen023_artifacts_exact_fetchback_copy": "PASS",
+    "portfolio_authority_head_at_consumption": "PASS_e3eae2a7b2525a456b3a7009fbbb8a2126cf344d",
+    "canonical_main_observed_not_mutated": "PASS_1bdf57b423ae84034184b8c4d2c441616c78301f",
+    "six_verified_root_sha_tree_vector": "PASS",
+    "consumed_contract_fingerprints_unchanged": "PASS",
+    "g02_branch_head_tree_exact": "PASS_d6bccdc0769251709a334a96b788c2ca8d9bb510_7604f8655899b2cfff2b37dea23aae96529d4e66",
+    "sourceauth_current_retrieval_path": "PASS_AUTHORIZED_CURRENT",
+    "sourceauth_historical_presence_paths": "PASS_9_AUTHORIZED_HISTORICAL_NO_WRITE_EXPANSION",
+    "sourceauth_inherited_unauthorized_paths": "PRESERVED_3_NOT_PASS",
+    "F03_exact_five_owner_authorized_carrier_bindings": "PASS_OWNER_AUTHORITY_PRESERVED_NO_REGENERATION",
+    "G02_state": "PASS_PARKED_PENDING_GEN005_FRESH_OVERLAY_PREFLIGHT",
+    "G03_state": "PASS_LOCKED",
+    "no_product_mutation_by_Portfolio": "PASS",
+    "Atlas deterministic verifier": "PASS",
+    "git_diff_check": "PASS",
+    "inherited_problem_record_and_digest_binding": "PASS"
+  },
+  "disposition": "VERIFIED_PASS_PORTFOLIO_CONTROL_PLANE_CONSUMPTION; independent Portfolio review is recorded separately. G02 remains parked; G03 locked.",
+  "limitations": [
+    "No G02 product tests or G02 verification are claimed.",
+    "The unchanged workspace verifier reported three inherited unauthorized source paths and other baseline findings; the denials remain explicit and unmodified.",
+    "Area-G Gen005 fresh G02 overlay/preflight is required before G02 resumes."
+  ],
+  "portfolio_review_ref": ".orchestration/remaining-work/runs/portfolio-controller/reviews/area-g-g01-gen023-independent-review-20261008.json",
+  "portfolio_review_sha256": "3029dc351089f3d0ed3b4b6fb67eb4b15c6fc3730be273c5f011e3b9f8ebca6b",
+  "portfolio_review": "APPROVE",
+  "changed_file_secret_scan": {
+    "result": "NO_SECRET_FOUND; two immutable Area-G JSON artifacts produced generic-api-key false positives on the exact admin Git commit SHA b9a65df18b2eec64e482eeefc3aabcbff65a4926",
+    "clean_changed_files": "all changed paths other than the two findings scanned with no leaks",
+    "false_positive_findings": [
+      {
+        "path": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-023/launch-overlay.json",
+        "line": 470,
+        "rule": "generic-api-key",
+        "classified_value": "sourceauth_admin_sha exact Git commit ID b9a65df18b2eec64e482eeefc3aabcbff65a4926",
+        "immutability": "byte-identical to fetched Area-G artifact"
+      },
+      {
+        "path": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-023/refresh-evidence.json",
+        "line": 10,
+        "rule": "generic-api-key",
+        "classified_value": "sourceauth_admin_sha exact Git commit ID b9a65df18b2eec64e482eeefc3aabcbff65a4926",
+        "immutability": "byte-identical to fetched Area-G artifact"
+      }
+    ]
+  },
+  "inherited_problem_digest": "810a80bd38db2f62b0b93bf2f93440c0756b2ef9d8221bf4c26bf420cc2dd045",
+  "inherited_problem_content_identity": "810a80bd38db2f62b0b93bf2f93440c0756b2ef9d8221bf4c26bf420cc2dd045"
+}

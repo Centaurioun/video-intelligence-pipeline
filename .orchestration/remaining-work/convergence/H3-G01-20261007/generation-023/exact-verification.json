@@ -1,0 +1,46 @@
+{
+  "schema_version": "h3-g01-exact-verification.v1",
+  "run_id": "H3-G01-20261008-GEN-023",
+  "generation": 23,
+  "candidate": {
+    "sha": "2d87309148557e164a8005512815f28a59fa0363",
+    "tree": "0f2edf78334166c34fb3778adbf8acd549bba941",
+    "parent": "c821b28f1886e1e988aa6867602ca71c1d0b4c48",
+    "remote_ref": "refs/heads/controller/area/G"
+  },
+  "authority_sha": "e3eae2a7b2525a456b3a7009fbbb8a2126cf344d",
+  "area_e_sha": "0d24ffba0d939c9ab7ee0187b9e29e5fdb49dcd7",
+  "verifier_lane": "g023_exact_verification",
+  "model_policy": "GPT-6 Luna Medium",
+  "disposition": "VERIFIED_PASS",
+  "checks": {
+    "five_primary_run_ids": "PASS",
+    "numeric_generation_fields": "PASS_23",
+    "matrix_g02_status_field_parity": "PASS",
+    "g03_locked": "PASS",
+    "g02_d6_head_tree_binding": "PASS",
+    "tested_product_candidate_281a_vs_control_receipt_head_d6_distinction": "PASS",
+    "sourceauth_admin_b9_and_current_path_classification": "PASS",
+    "six_current_root_sha_tree_vector": "PASS",
+    "control_plane_only_no_src_or_tests_changes": "PASS",
+    "raw_artifact_sha256_bindings": "PASS",
+    "json_parse": "PASS",
+    "git_diff_check": "PASS"
+  },
+  "sourceauth_observation": {
+    "requested_path": "AUTHORIZED_CURRENT",
+    "historical_only_paths": 9,
+    "inherited_unauthorized_paths": 3,
+    "unrelated_new_grants": 0,
+    "verifier": "scripts/verify-workspace.sh unchanged",
+    "exit_code": 1,
+    "non_sourceauth_baseline_failures": [
+      "local branch is not main",
+      "reference-pack source/map integrity",
+      "prototype .env.local absent/not ignored"
+    ],
+    "remote_freshness": "NOT_OBSERVED_BY_UNMODIFIED_VERIFIER"
+  },
+  "tests": "NOT_RUN; no product tests claimed",
+  "notes": "Older G02 preflight counts are retained as historical under their prior admin snapshot. This exact observation is bound to sourceauth admin b9a65df and the exact G02 d6 candidate; only this scoped classification is current."
+}
