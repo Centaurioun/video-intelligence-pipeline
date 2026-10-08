@@ -41,8 +41,8 @@
   },
   "amends": {
     "amended_record_path": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/source-presence-and-g-test-ownership-normalization-20260925-v1.json",
-    "amended_record_blob_sha": "6112c13894ca03410931f15622aca2e08d0b53e2",
-    "previous_amended_record_blob_sha": "166667bb224b46a7f97c51304bb1723424b896dd",
+    "amended_record_blob_sha": "4f8e205e592b86f0a368f6a9d714f17d51614f94",
+    "previous_amended_record_blob_sha": "6112c13894ca03410931f15622aca2e08d0b53e2",
     "previous_amended_record_introduced_at_commit": "5e638ae816293a49891810af8d49246c92a95545",
     "advance_commit": "SEE_THE_ADMIN_COMMIT_CARRYING_THIS_RECORD",
     "amendment_type": "ADDITIVE_POST_BASELINE_SOURCE_PRESENCE_EXTENSION",
@@ -55,7 +55,19 @@
     "previous_amended_record_blob_remains_valid": true,
     "supersedes_amended_record": false,
     "history_rewritten": false,
-    "why_amendment_instead_of_rewrite": "The v1 normalization base record was already remotely durable at commit 5e638ae816293a49891810af8d49246c92a95545. The embedded SOURCE-AUTH resolver derives historical source presence from the base record itself and does not apply amendment bodies to it, so the fix must append exact accepted post-baseline source-presence entries to a new version of that base record at the SAME repository path, while Git history preserves the previous blob. This additive amendment documents the transition and cites the previous blob; it rewrites no history and deletes nothing."
+    "why_amendment_instead_of_rewrite": "The v1 normalization base record was already remotely durable at commit 5e638ae816293a49891810af8d49246c92a95545. The embedded SOURCE-AUTH resolver derives historical source presence from the base record itself and does not apply amendment bodies to it, so the fix must append exact accepted post-baseline source-presence entries to a new version of that base record at the SAME repository path, while Git history preserves the previous blob. This additive amendment documents the transition and cites the previous blob; it rewrites no history and deletes nothing.",
+    "amended_record_blob_advance_history": [
+      {
+        "advanced_on": "2026-10-08",
+        "advanced_by_amendment_ordinal": 5,
+        "previous_amended_record_blob_sha": "6112c13894ca03410931f15622aca2e08d0b53e2",
+        "new_amended_record_blob_sha": "4f8e205e592b86f0a368f6a9d714f17d51614f94",
+        "reason": "link-only reconciliation required by ordinal-5 base-record advance; substantive scope unchanged",
+        "authority_content_changed": false,
+        "scope_changed": false,
+        "allocations_changed": false
+      }
+    ]
   },
   "historical_presence_added": {
     "extent": "EXACTLY_SIX_PATHS_IN_TWO_GROUPS_ONE_ROOT_J_PLUS_FIVE_ROOT_L",
@@ -293,5 +305,12 @@
     "reason": "link-only reconciliation required by base-record advance",
     "authoritative_content_changed": false
   },
-  "amends_record_blob_sha": "4f8e205e592b86f0a368f6a9d714f17d51614f94"
+  "amends_record_blob_sha": "4f8e205e592b86f0a368f6a9d714f17d51614f94",
+  "base_link_reconciliation_20261008": {
+    "ordinal": 5,
+    "new_base_blob_sha": "4f8e205e592b86f0a368f6a9d714f17d51614f94",
+    "authority_content_changed": false,
+    "scope_changed": false,
+    "link_only": true
+  }
 }

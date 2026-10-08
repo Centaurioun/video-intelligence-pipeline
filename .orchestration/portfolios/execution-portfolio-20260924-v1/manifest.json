@@ -5163,7 +5163,7 @@
   "authority_normalization_amendments_20260925": [
     {
       "record_path": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/root-g-test-path-scope-amendment-20260925-v1.json",
-      "record_blob_sha": "404ddde1f440a5119cb99b3961129afa2d6cd6ea",
+      "record_blob_sha": "6d6a8fe25f039e99420d8993e35a5638ce0ed57d",
       "record_schema_version": "portfolio-authority-normalization-amendment.v1",
       "record_type": "OWNER_AUTHORIZED_AUTHORITY_NORMALIZATION_AMENDMENT",
       "record_id": "root-g-test-path-scope-amendment-20260925-v1",
@@ -5250,11 +5250,12 @@
       "amends_record_blob_sha_repoint_reason": "link-only reconciliation required by the base-record advance; authoritative content, scope, allocations and prohibitions are unchanged",
       "amends_record_blob_sha_repoint_authoritative_content_changed": false,
       "amends_record_blob_sha_reconciliation_from": "2a37896d316099bafe2c74ea1f92ec9289e7df5b",
-      "amends_record_blob_sha_reconciliation_authoritative_content_changed": false
+      "amends_record_blob_sha_reconciliation_authoritative_content_changed": false,
+      "record_blob_sha_reconciliation_authoritative_content_changed": false
     },
     {
       "record_path": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/root-h-test-path-allocation-20260925-v1.json",
-      "record_blob_sha": "d4bade5f7c8cdfac37144b6b4106d7f405ec9f42",
+      "record_blob_sha": "8f83cc48438d348db659888abd66a048f460c2e7",
       "record_schema_version": "portfolio-authority-normalization-amendment.v1",
       "record_type": "OWNER_AUTHORIZED_AUTHORITY_NORMALIZATION_AMENDMENT",
       "record_id": "root-h-test-path-allocation-20260925-v1",
@@ -5337,11 +5338,12 @@
       "amends_record_blob_sha_repoint_reason": "link-only reconciliation required by the base-record advance; authoritative content, scope, allocations and prohibitions are unchanged",
       "amends_record_blob_sha_repoint_authoritative_content_changed": false,
       "amends_record_blob_sha_reconciliation_from": "bacd0770e521d97d95547397bba9a4647032069f",
-      "amends_record_blob_sha_reconciliation_authoritative_content_changed": false
+      "amends_record_blob_sha_reconciliation_authoritative_content_changed": false,
+      "record_blob_sha_reconciliation_authoritative_content_changed": false
     },
     {
       "record_path": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/root-o-post-baseline-source-presence-amendment-20260926-v1.json",
-      "record_blob_sha": "a60a0a3fd0f4039a148a94989cc0bcebad87fe2a",
+      "record_blob_sha": "eb7effb92c593e4f6c370eb1252c180815e6aedc",
       "record_schema_version": "portfolio-authority-normalization-amendment.v1",
       "record_type": "OWNER_AUTHORIZED_AUTHORITY_NORMALIZATION_AMENDMENT",
       "record_id": "root-o-post-baseline-source-presence-amendment-20260926-v1",
@@ -5439,7 +5441,8 @@
         "force push"
       ],
       "amends_record_blob_sha_reconciliation_from": "fbb91adcf9e90de42736fcde91a3ce7e749dcaad",
-      "amends_record_blob_sha_reconciliation_authoritative_content_changed": false
+      "amends_record_blob_sha_reconciliation_authoritative_content_changed": false,
+      "record_blob_sha_reconciliation_authoritative_content_changed": false
     },
     {
       "record_path": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/accepted-source-historical-presence-amendment-20261003-v1.json",
@@ -5708,6 +5711,7 @@
       }
     ],
     "historical_blobs_preserved": true,
-    "authoritative_content_changed": false
+    "authoritative_content_changed": false,
+    "ordinal1_to_3_internal_base_links_updated": true
   }
 }
