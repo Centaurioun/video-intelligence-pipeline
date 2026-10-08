@@ -1,5 +1,5 @@
 {
-  "active_area_g_status": "G01_GEN020_ACCEPTED_PORTFOLIO_VERIFIED; G02_BLOCKED_DIRTY_BY_C05_B05_CLI_CONTRACT_DELTA; G03_LOCKED",
+  "active_area_g_status": "G01_GEN020_ACCEPTED_PORTFOLIO_VERIFIED; G02_SERIAL_INTEGRATION_IN_PROGRESS_THROUGH_D02; G03_LOCKED",
   "active_g01_gen017": {
     "authority_sha": "8b97b325c25973eaec92e52bafb20fe0c9839127",
     "base_sha": "4faa957b33469d048f5018f245b3ecd8e23c3ed8",
@@ -970,9 +970,9 @@
   "status": "WAITING_EXTERNAL_DEPENDENCY",
   "watch_automation_id": "area-g-dependency-watcher",
   "watch_health": {
-    "action": "Stopped G02 after C05 accepted suite exposed an unrepresented B05/C05 CLI contract delta; durable Problem/receipt pushed to the existing execution branch. Await fresh immutable G01/C05 correction before resuming.",
+    "action": "The apparent C05/B05 CLI mismatch was resolved by the G01-authorized, exact H3-D02 intermediate after C05. The C05, combined D02/C05, and B05 regressions pass. Continue with D05 exact 34-path closure.",
     "fresh_manual_fetch": "PASS current Portfolio authority=677e580973ba36b31b08d82af5bd0f74ac5b3885; Area-E=0d24ffba0d939c9ab7ee0187b9e29e5fdb49dcd7; origin/main=1bdf57b423ae84034184b8c4d2c441616c78301f; local main=3db8266985a900b0a8af562631b6c25f58ea8d0c (behind by 2; preserve dirty checkout); controller/area/G local=remote=a43c6063fe90b277967d8f51059db7b9d9fbb3e8; G02 existing target=187e7a8e67bff576d374ad19e4a68f0f69d88048/tree 224c7c0eeeb16ab445478372ec93d7a63a888308.",
-    "owner_boundary_status": "HARD_BOUNDARY: H3-G02-C05-B05-CLI-001 OPEN. C05 accepted regression requires query-multi, absent from accepted B05 CLI and omitted by Gen020 changed-path/dependency matrix. G03 remains locked. No owner message sent.",
+    "owner_boundary_status": "No active contract blocker. H3-G02-C05-B05-CLI-001 is resolved by the explicitly ordered H3-D02 candidate; G03 remains locked pending G02 verification and Portfolio readiness.",
     "status": "PREFLIGHT_FETCHBACK_CONFIRMED; G02_SERIAL_INTEGRATION_AUTHORIZED; G03_LOCKED"
   },
   "watch_interval": "every_5_minutes",
@@ -1016,14 +1016,13 @@
     "open_problem_ids": [
       "H3-G02-A07-BASE-001",
       "H3-G02-A07-BASE-002",
-      "H3-G02-F03-BASE-001",
-      "H3-G02-C05-B05-CLI-001"
+      "H3-G02-F03-BASE-001"
     ],
     "lane_status": "PREFLIGHT_PASS_FETCHBACK_CONFIRMED",
-    "product_mutation_authorized": false,
+    "product_mutation_authorized": true,
     "product_tests_run": true,
     "canonical_main_mutated": false,
-    "status": "BLOCKED_DIRTY_BY_CONTRACT_DELTA; STOPPED_AT_H3-C05_B05_CLI_SURFACE",
+    "status": "PREFLIGHT_PASS_FETCHBACK_CONFIRMED; A07_B05_C05_D02_INTEGRATED_VERIFIED; D05_NEXT",
     "preflight_ref": ".orchestration/remaining-work/convergence/H3-G02-20261008/generation-004/preflight.json",
     "preflight_sha256": "a04955d37cdea7448d801b05bdaec73c516bca3e5aeb34638bd772c73a4e1c5e",
     "preflight_lanes_ref": ".orchestration/remaining-work/convergence/H3-G02-20261008/generation-004/preflight-lanes.json",
@@ -1044,14 +1043,14 @@
       "canonical_main_relationship": "LOCAL_BEHIND_ORIGIN_BY_2; preserve dirty original checkout",
       "controller_execution_branch": "HEAD_EQUALS_ORIGIN_CONTROLLER_AREA_G_AFTER_FRESH_FETCH"
     },
-    "last_integrated_head": "cdb8114e85ba55294d9ed171edc85320bd7f43ac",
-    "last_integrated_tree": "792c0e7da4df3d5ff32377d3d74970fec29b9221",
-    "last_integrated_remote_head": "cdb8114e85ba55294d9ed171edc85320bd7f43ac",
+    "last_integrated_head": "98a386517af0764974d6a0e79c81542ca89721e6",
+    "last_integrated_tree": "f16d8b4c122cfa86e8491493ad0990d4d95b3efb",
+    "last_integrated_remote_head": "98a386517af0764974d6a0e79c81542ca89721e6",
     "a07_problem_disposition": "H3-G02-A07-BASE-003_CLOSED_ON_EXACT_OWNER_AUTHORIZED_SCRIPT_AND_PASSING_ISOLATED_AND_FULL_FOCUSED_REGRESSION",
     "a07_test_evidence_ref": ".orchestration/remaining-work/convergence/H3-G02-20261008/generation-004/a07-focused-regression.json",
     "a07_manifest_ref": ".orchestration/remaining-work/convergence/H3-G02-20261008/generation-004/a07-integration-manifest.json",
     "a07_test_results": "isolated 1 passed in 0.08s; full 298 passed, 1 warning in 139.74s",
-    "next_step": "STOP; route exact CLI surface/matrix mismatch to H3-C05 and G01/Portfolio. Do not patch or continue D02/D05/E05/F02/F03 until fresh immutable authority resolves it.",
+    "next_step": "Integrate exact Gen020-bound D05 34-path closure in the frozen order.",
     "b05_disposition": "VERIFIED_ALREADY_PRESENT_EXACT_NOOP",
     "b05_receipt_ref": ".orchestration/remaining-work/convergence/H3-G02-20261008/generation-004/b05-integration.json",
     "new_problem_id": "H3-G02-C05-B05-CLI-001",
@@ -1060,6 +1059,16 @@
     "blocker_candidate": "cdb8114e85ba55294d9ed171edc85320bd7f43ac",
     "blocker_tree": "792c0e7da4df3d5ff32377d3d74970fec29b9221",
     "blocker_test_result": "C05 focused suite 10 passed, 1 failed; isolated missing query-multi CLI test 1 failed.",
-    "g03": "LOCKED"
+    "g03": "LOCKED",
+    "resolved_problem_ids": [
+      "H3-G02-A07-BASE-003",
+      "H3-G02-C05-B05-CLI-001"
+    ],
+    "resolved_problem_ref": ".orchestration/remaining-work/convergence/H3-G02-20261008/generation-004/problems/H3-G02-C05-B05-CLI-001.json",
+    "resolved_problem_disposition": "RESOLVED_BY_AUTHORIZED_ORDERED_D02_INTERMEDIATE",
+    "d02_candidate": "05283ba6aee71834c2fdcadfa677549ccbdf8f8c",
+    "d02_receipt_ref": ".orchestration/remaining-work/convergence/H3-G02-20261008/generation-004/d02-integration.json",
+    "c05_d02_regression_ref": ".orchestration/remaining-work/convergence/H3-G02-20261008/generation-004/c05-d02-regression.json",
+    "c05_tests_after_d02": "11 passed; combined D02/C05 suite 85 passed; B05 suite 49 passed"
   }
 }
