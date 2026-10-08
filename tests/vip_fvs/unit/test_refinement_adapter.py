@@ -13,6 +13,7 @@ def _fake_gate3(monkeypatch, *, binding=True):
     container = types.ModuleType("gate3.container")
     container.parse_iso_bmff_timing = lambda path, selected_stream_index=None: {
         "media_timescale": 1000, "pts_ticks": (0, 779, 2048, 3072),
+        "stream_index": selected_stream_index,
     }
     ingress = types.ModuleType("gate3.ingress")
     ingress.validate_candidate = lambda raw, **kwargs: {
@@ -23,6 +24,8 @@ def _fake_gate3(monkeypatch, *, binding=True):
     class PtsTable:
         def __init__(self, time_base, ticks):
             self.time_base, self.ticks = time_base, ticks
+        def is_boundary_member(self, tick):
+            return tick in self.ticks
     pts.PtsTable = PtsTable
     rational = types.ModuleType("gate3.rational")
     class TimeBase:

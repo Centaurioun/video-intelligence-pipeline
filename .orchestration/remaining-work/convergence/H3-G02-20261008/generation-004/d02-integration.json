@@ -1,0 +1,50 @@
+{
+  "schema_version": "h3-g02-ordered-intermediate-integration.v1",
+  "run_id": "H3-G02-20261008-GEN-004-D02",
+  "root": "H3-D02",
+  "disposition": "INTEGRATED_EXACT_VERIFIED_D02_CANDIDATE_DELTA",
+  "candidate_sha": "05283ba6aee71834c2fdcadfa677549ccbdf8f8c",
+  "candidate_tree": "d43cb7383adc0644c3cede7703c7c3479d2a9a7e",
+  "branch": "execution/h3-g02-integration-gen3-20261008",
+  "target_before_sha": "cdb8114e85ba55294d9ed171edc85320bd7f43ac",
+  "integrated_head": "28e8da2eca3f94e913c88f8df3b4e3d868ec855a",
+  "integrated_tree": "68318292386d60a8d70c79279e80a944d95249e2",
+  "dependency": {
+    "H3-C05": "8058309f465d87cb2b468e830cdb711a20ad59b4",
+    "H3-C05_cli_contract": "25af12177acb56f7a1cc6e431726003038b29fa4"
+  },
+  "exact_paths": [
+    {
+      "path": "src/vip_fvs/cli.py",
+      "before_blob": "6e5bcb6295416c1e8975a7f275807e16480f39d8",
+      "accepted_D02_blob": "ba08ba9668a7c4183f58eaefa44f896c7621a4fc",
+      "integrated_blob": "ba08ba9668a7c4183f58eaefa44f896c7621a4fc",
+      "disposition": "EXACT_ACCEPTED_D02_PATH"
+    },
+    {
+      "path": "src/vip_fvs/query_modality.py",
+      "before_blob": null,
+      "accepted_D02_blob": "7db721771a0cadfa0961ef6ce1f6386c17604878",
+      "integrated_blob": "7db721771a0cadfa0961ef6ce1f6386c17604878",
+      "disposition": "EXACT_ACCEPTED_D02_PATH"
+    },
+    {
+      "path": "src/vip_fvs/retrieval_adapter.py",
+      "before_blob": "348bf9979e5c2e0a77e338e7cb5ff84910db2ad6",
+      "accepted_D02_blob": "0f0268d83da4ff6c06c45ad54d85070071d6e155",
+      "integrated_blob": "0f0268d83da4ff6c06c45ad54d85070071d6e155",
+      "disposition": "EXACT_ACCEPTED_D02_PATH"
+    },
+    {
+      "path": "tests/vip_fvs/unit/test_query_modality.py",
+      "before_blob": null,
+      "accepted_D02_blob": "0346400e9b05c63424b738eafe72df47db062f2c",
+      "integrated_blob": "0346400e9b05c63424b738eafe72df47db062f2c",
+      "disposition": "EXACT_ACCEPTED_D02_PATH"
+    }
+  ],
+  "authority_ref": "refs/heads/controller/remaining-work/authoritative",
+  "authority_sha": "677e580973ba36b31b08d82af5bd0f74ac5b3885",
+  "frozen_sequence_step": "H3-D02_INTERMEDIATE after H3-C05 and before H3-D05",
+  "canonical_main_mutated": false
+}

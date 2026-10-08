@@ -1,0 +1,53 @@
+{
+  "schema_version": "h3-g02-bounded-verification-problem.v1",
+  "run_id": "H3-G02-20261008-GEN-004",
+  "problem_id": "H3-G02-F03-METRIC-CARRIER-001",
+  "family": "F03_ACCEPTED_INTEGRATION_TEST_REQUIRES_EXCLUDED_MEASUREMENT_ARTIFACTS",
+  "state": "OPEN_HARD_BLOCKER_OWNER_SCOPE_DECISION",
+  "owner_root": "H3-F03_AND_PORTFOLIO_AUTHORITY",
+  "observed_candidate": {
+    "branch": "execution/h3-g02-integration-gen3-20261008",
+    "sha": "281a8c899406ab796d3143a2d32f3fba5835084f",
+    "tree": "df834f67fc7ee62705761659b6e06d2261c951ad"
+  },
+  "evidence": {
+    "focused_command": "PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/gate2/unit/test_workload.py tests/gate2/unit/test_faults.py tests/gate2/integration/test_recovery_apparatus.py tests/gate2/unit/test_decision.py tests/gate2/unit/test_verify.py tests/gate2/integration/test_cli.py tests/gate2/integration/test_scale_restart_decision.py",
+    "exit_code": 1,
+    "result": "96 passed, 3 failed",
+    "all_failures_same_cause": true,
+    "failure": "tests/gate2/integration/test_scale_restart_decision.py: three tests raise FileNotFoundError before assertions because the accepted F03 measurement receipt is absent from the exact G02 candidate.",
+    "missing_path": ".orchestration/remaining-work/runs/H3-F03/measurement/metrics-001/measurement.json",
+    "accepted_f03_candidate": "c9973e1e59217c0b51d52d58422d8908219e2a77",
+    "accepted_f03_tree": "99676eb6187809ce28ae7829b19246e52288caec",
+    "accepted_receipt_blob": "67d76bdbff95c3f785bf16e08e8b32884fcd8b90",
+    "related_preregistration_blob": "7ce55f4f2affcaf9b2378fa026de3e8ecfb6e4ea",
+    "f03_generation_tree_artifacts": [
+      ".orchestration/remaining-work/runs/H3-F03/measurement/metrics-001/decision-contract.json",
+      ".orchestration/remaining-work/runs/H3-F03/measurement/metrics-001/disposition.json",
+      ".orchestration/remaining-work/runs/H3-F03/measurement/metrics-001/evidence-envelope.json",
+      ".orchestration/remaining-work/runs/H3-F03/measurement/metrics-001/execute_measurements.py",
+      ".orchestration/remaining-work/runs/H3-F03/measurement/metrics-001/fixture_generation_wall_time.raw.json",
+      ".orchestration/remaining-work/runs/H3-F03/measurement/metrics-001/freeze.sha256",
+      ".orchestration/remaining-work/runs/H3-F03/measurement/metrics-001/idempotent_duplicate_applications.raw.json",
+      ".orchestration/remaining-work/runs/H3-F03/measurement/metrics-001/measurement.json",
+      ".orchestration/remaining-work/runs/H3-F03/measurement/metrics-001/prepare_disposition.py",
+      ".orchestration/remaining-work/runs/H3-F03/measurement/metrics-001/preregistration.json",
+      ".orchestration/remaining-work/runs/H3-F03/measurement/metrics-001/restart_recovery_wall_time.raw.json"
+    ],
+    "g02_authorized_f03_delta": "Only the eight exact product/test/schema paths in the frozen overlay were applied; the overlay sets additional_candidate_metadata_paths_excluded=true and the 14-path F02/F03 closure contains no run artifact paths.",
+    "required_receipt_invariants": [
+      "BR-7",
+      "mechanism_eligible=false",
+      "mechanism_adopted=false",
+      "production_eligible=false",
+      "gate_promotion=false",
+      "peak_memory=NOT_OBSERVED",
+      "materialization_latency=NOT_OBSERVED"
+    ],
+    "workaround_status": "No artifact copied and no test altered; such changes would exceed the current exact closure/write authority."
+  },
+  "impact": "G02 cannot claim the required F03 recovery/disposition verification on this candidate while the accepted test file references measurement evidence excluded from the authorized G02 closure.",
+  "required_action": "Portfolio/F03 authority owner must explicitly authorize the minimal required evidence-path closure or requalify the accepted test contract/candidate and publish a fresh reviewed and exactly verified closure. Resume only after a fresh G02 overlay/preflight.",
+  "canonical_main_mutated": false,
+  "g03": "LOCKED"
+}

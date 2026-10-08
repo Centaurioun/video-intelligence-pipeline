@@ -1,0 +1,54 @@
+{
+  "schema_version": "h3-g02-bounded-verification-problem.v1",
+  "run_id": "H3-G02-20261008-GEN-004",
+  "problem_id": "H3-G02-SOURCEAUTH-COMPOSITE-001",
+  "family": "ACCEPTED_ROOT_SOURCE_PATHS_NOT_RECOGNIZED_BY_UNMODIFIED_COMPOSITE_SOURCE_AUTH_VERIFIER",
+  "state": "OPEN_HARD_BLOCKER_AUTHORITY_RECONCILIATION",
+  "owner_root": "PORTFOLIO_SOURCE_AUTHORITY_AND_ACCEPTED_ROOT_OWNERS",
+  "observed_candidate": {
+    "branch": "execution/h3-g02-integration-gen3-20261008",
+    "sha": "281a8c899406ab796d3143a2d32f3fba5835084f",
+    "tree": "df834f67fc7ee62705761659b6e06d2261c951ad"
+  },
+  "evidence": {
+    "unmodified_verifier": "scripts/verify-workspace.sh; no verifier changes",
+    "verification_repository": "isolated shared clone with fresh fetched authority branch and exact G02 candidate checked out",
+    "portfolio_admin_head": "21513b7c7fb3c4ef2586742a89e225cc7ea6ba0d",
+    "current_root_identity": "root-h3-g02-integration-gen3-20261008",
+    "requested_owner_expansion_path": "src/vip_fvs/multi_source_retrieval.py",
+    "requested_path_classification": "AUTHORIZED_CURRENT",
+    "requested_path_check": "PASS",
+    "unrelated_new_owner_grants": "0",
+    "sourceauth_unauthorized_count_on_current_origin_main": "3",
+    "sourceauth_unauthorized_count_on_exact_g02_candidate": "12",
+    "new_unrecognized_paths": [
+      "src/gate0/feasibility/macos_stage_b_evidence_seal.py",
+      "src/gate1/canonical_json.py",
+      "src/gate1/cli.py",
+      "src/gate1/contracts/__init__.py",
+      "src/gate1/contracts/types.py",
+      "src/gate1/contracts/validator.py",
+      "src/gate1/harness.py",
+      "src/gate2/cli.py",
+      "src/vip_fvs/query_modality.py"
+    ],
+    "inherited_unrecognized_paths": [
+      "src/vip_fvs/multi_source_index.py",
+      "src/vip_fvs/multi_source_lifecycle.py",
+      "src/vip_fvs/multi_source_recovery.py"
+    ],
+    "workspace_verifier_exit_code": 1,
+    "workspace_verifier_inherited_categories": [
+      "local branch is not main",
+      "reference-pack source/map integrity",
+      "prototype .env.local absent or not ignored"
+    ],
+    "workspace_verifier_source_auth_category": "FAILED: 12 unauthorized source paths; nine are newly present relative to origin/main baseline.",
+    "root_candidate_authority": "The nine paths belong to exact accepted root deltas listed in G01 Gen020; the current G02 owner expansion grants only multi_source_retrieval.py and the unmodified verifier does not recognize composite accepted-root scope."
+  },
+  "impact": "The final-candidate source-authority requirement is not met: the requested path is current-authorized, but nine other source paths from accepted integrated roots newly fail the unmodified verifier relative to origin/main.",
+  "required_action": "Portfolio/source-authority owner must reconcile how exact accepted-root source scopes are represented for a composite G02 candidate without modifying verifier rules or broadening the G02 owner-expansion beyond its exact single path. Rerun the unmodified verifier after an authorized reconciliation.",
+  "prohibited_response": "Do not modify scripts/verify-workspace.sh and do not add unrelated paths to the G02 owner expansion.",
+  "canonical_main_mutated": false,
+  "g03": "LOCKED"
+}

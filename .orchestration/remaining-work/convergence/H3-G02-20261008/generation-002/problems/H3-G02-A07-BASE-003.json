@@ -1,0 +1,36 @@
+{
+  "canonical_main_mutated": false,
+  "evidence": {
+    "accepted_A05_blob": "09060add4a3ae609ae4e9b95c14c83f558346263",
+    "accepted_A06_blob": "09060add4a3ae609ae4e9b95c14c83f558346263",
+    "accepted_A07_blob": "09060add4a3ae609ae4e9b95c14c83f558346263",
+    "current_G01_closure": "18 exact paths; does not enumerate this path",
+    "current_owner_scope": "A07 exact closure only; additional dependency is a new owner boundary",
+    "fresh_main_state": "ABSENT",
+    "post_checkpoint_reproduction": {
+      "command": "PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/gate0/unit/test_evidence_seal.py::test_task15_has_no_successor_behavior_delta",
+      "failure": "scripts/stage-b-build-app.sh absent at candidate HEAD but present in accepted A05 with exact blob 09060add4a3ae609ae4e9b95c14c83f558346263",
+      "result": "1 failed in 0.05s on the exact committed partial candidate above"
+    },
+    "required_path": "scripts/stage-b-build-app.sh",
+    "result": "297 passed, 1 failed after corrected PYTHONPATH",
+    "test": "tests/gate0/unit/test_evidence_seal.py::test_task15_has_no_successor_behavior_delta"
+  },
+  "family": "A07_PREDECESSOR_CLOSURE_INCOMPLETE_ON_FRESH_MAIN",
+  "gate_promotion": false,
+  "impact": "The exact A07 focused regressions cannot pass on the authorized fresh-main closure without an additional path or a separately authorized test/contract repair.",
+  "observed_on": {
+    "base_sha": "1bdf57b423ae84034184b8c4d2c441616c78301f",
+    "branch": "execution/h3-g02-integration-gen3-20261008",
+    "branch_head_before_checkpoint": "1bdf57b423ae84034184b8c4d2c441616c78301f",
+    "partial_candidate_sha": "3598c8e4f20ea53db6597402d3c2c8dd1dfeaa12",
+    "partial_candidate_tree": "c093983baed9d5fc4bad07f43ea25116451bb774",
+    "worktree_product_changes_uncommitted_at_observation": false
+  },
+  "problem_id": "H3-G02-A07-BASE-003",
+  "prohibited_response": "Do not add the path, alter the test, or change verifier rules under current authorization.",
+  "required_next_action": "Route to H3-G01/Portfolio for an exact closure reconciliation and required independent review/verification; if the additional path is confirmed necessary, obtain or publish exact owner authority before materializing it.",
+  "root": "H3-A07",
+  "schema_version": "h3-g02-bounded-problem.v1",
+  "state": "OPEN_BLOCKS_G02_INTEGRATION"
+}

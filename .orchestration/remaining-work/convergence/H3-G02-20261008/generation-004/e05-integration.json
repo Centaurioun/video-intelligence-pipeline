@@ -1,0 +1,26 @@
+{
+  "schema_version": "h3-g02-root-integration-receipt.v1",
+  "run_id": "H3-G02-20261008-GEN-004-E05",
+  "root": "H3-E05_V1.0.1",
+  "candidate_sha": "e52b91d38a9f9c6651a4203eccbe59b03d908905",
+  "candidate_tree": "890816e1cd1913fed7f745bf798957c7873d816f",
+  "target_before_sha": "831f1d7f4b7d96a506d3e326fc39f50c5215beaf",
+  "target_before_tree": "0d432c003a3072b6d878bcbf0222291506b6c3e5",
+  "disposition": "VERIFIED_ALREADY_PRESENT_EXACT_NOOP",
+  "paths": [
+    {
+      "path": "tests/vip_fvs/unit/test_real_preview_receipt.py",
+      "accepted_blob": "f4413e7dd152970233e3b0dc0d75b947f016bdf6",
+      "target_blob": "f4413e7dd152970233e3b0dc0d75b947f016bdf6",
+      "mode": "100644",
+      "result": "EXACT"
+    }
+  ],
+  "target_tests": {
+    "command": "PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/vip_fvs/unit/test_real_preview_receipt.py tests/vip_fvs/unit/test_real_preview_qc.py tests/vip_fvs/adversarial/test_receipt_qc_fail_closed.py tests/vip_fvs/adversarial/test_real_preview_verifier_qc.py",
+    "exit_code": 0,
+    "result": "53 passed in 0.12s"
+  },
+  "candidate_requalification": "VERIFIED_PASS under h3-e05-core-v1.0.1; current Area-E authority 0d24ffba0d939c9ab7ee0187b9e29e5fdb49dcd7",
+  "canonical_main_mutated": false
+}

@@ -14,6 +14,13 @@ from typing import Any, Callable, Sequence
 
 import numpy as np
 
+from .query_modality import (
+    CapabilityLevel,
+    ModalityAvailability,
+    QueryEnvelope,
+    QueryModality,
+)
+
 from vip_fvs.semantic_index import (
     PersistentLocalSemanticIndexEngine,
     SearchHit,
@@ -35,6 +42,25 @@ class RetrievalResult:
     hits: tuple[SearchHit, ...]
     invocation_ref: str
     fake_embedder_used: bool
+
+
+class UnsupportedModalityError(ValueError):
+    """A declared query modality is not executable by this retrieval path."""
+
+
+def _query_texts(query: str | Sequence[str] | QueryEnvelope) -> list[str]:
+    """Validate an envelope before any runtime, index, or embedder operation."""
+    if isinstance(query, QueryEnvelope):
+        if query.modality is not QueryModality.TEXT:
+            raise UnsupportedModalityError("UNSUPPORTED_QUERY_MODALITY")
+        if (query.capability is not CapabilityLevel.EXECUTABLE
+                or query.availability is not ModalityAvailability.AVAILABLE):
+            raise UnsupportedModalityError("QUERY_MODALITY_NOT_EXECUTABLE")
+        text = query.text
+        if not isinstance(text, str) or not text.strip():
+            raise ValueError("NO_QUERIES")
+        return [text]
+    return [str(query)] if isinstance(query, str) else [str(item) for item in query]
 
 
 def _binding_value(binding: Any, name: str) -> Any:
@@ -121,7 +147,7 @@ class _DefaultFvsSemanticIndexEngine(PersistentLocalSemanticIndexEngine):
 
 def retrieve(
     source_binding: Any,
-    query: str | Sequence[str],
+    query: str | Sequence[str] | QueryEnvelope,
     index_root: Path,
     *,
     top_k: int = 5,
@@ -138,6 +164,9 @@ def retrieve(
     to Task 1's final dataclass.  Its ``source_path`` is the authorized input;
     its digest is provenance owned by the binding and is not recomputed here.
     """
+    # Refuse unsupported modalities before building a generation, consulting
+    # source bindings, embedding, or touching the persistent index.
+    texts = _query_texts(query)
     if top_k < 1:
         raise ValueError("INVALID_TOP_K")
     # An explicit semantic runtime is authoritative even if a compatibility
@@ -163,7 +192,6 @@ def retrieve(
     spec = selected_engine.build_generation_spec(semantic_space)
     source_path = Path(_binding_value(source_binding, "source_path"))
     selected_engine.index_source(source_path, Path(index_root), spec, image_embedder)
-    texts = [str(query)] if isinstance(query, str) else [str(item) for item in query]
     raw = selected_engine.query(Path(index_root), spec, texts, text_embedder, top_k=top_k)
     hits = tuple(hit for text in texts for hit in raw[text])
     # SearchHit is copied only to attach the actual query key; all raw ranking,
@@ -179,6 +207,7 @@ def retrieve(
 
 __all__ = [
     "RetrievalResult",
+    "UnsupportedModalityError",
     "fake_image_embedder",
     "fake_text_embedder",
     "fake_semantic_space",

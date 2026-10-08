@@ -1,0 +1,252 @@
+{
+  "a07_entry_count_before_overlap": 19,
+  "a07_final_A07_tree_parity": "PASS",
+  "a07_final_blob_map": {
+    "src/gate0/feasibility/__init__.py": {
+      "blob_oid": "23b05f57d7454ae4ee7236160ec38d5855c0bab4",
+      "mode": "100644"
+    },
+    "src/gate0/feasibility/macos_stage_b_evidence_anchor.py": {
+      "blob_oid": "5e479ab5b3ebfed33562284db246181f6d483810",
+      "mode": "100644"
+    },
+    "src/gate0/feasibility/macos_stage_b_evidence_authority.py": {
+      "blob_oid": "6d1346d08cfd7c4ca48a8301b4c41d1b5049371f",
+      "mode": "100644"
+    },
+    "src/gate0/feasibility/macos_stage_b_evidence_boundary.py": {
+      "blob_oid": "309fa7436d61ff3c48bbc532280ccf2577bb82ce",
+      "mode": "100644"
+    },
+    "src/gate0/feasibility/macos_stage_b_evidence_constants.py": {
+      "blob_oid": "ae684e98223c5de3c13da3f8aa9d47659af546f7",
+      "mode": "100644"
+    },
+    "src/gate0/feasibility/macos_stage_b_evidence_git.py": {
+      "blob_oid": "e1a41cb56ba26d21c50addb77b675179c70a9b6a",
+      "mode": "100644"
+    },
+    "src/gate0/feasibility/macos_stage_b_evidence_macho.py": {
+      "blob_oid": "e73e7a47db786d10586a8b91b6cd024c2a0d0a3e",
+      "mode": "100644"
+    },
+    "src/gate0/feasibility/macos_stage_b_evidence_projection.py": {
+      "blob_oid": "a4c00ba984d0950a0686a6fbcc0bd8ef28598ce2",
+      "mode": "100644"
+    },
+    "src/gate0/feasibility/macos_stage_b_evidence_runtime.py": {
+      "blob_oid": "9e54edbb75f54a31310cb4903ece80057097b3c8",
+      "mode": "100644"
+    },
+    "src/gate0/feasibility/macos_stage_b_evidence_seal.py": {
+      "blob_oid": "be0f70fd6b4e4314451558c9774dbc0cc8d7fb07",
+      "mode": "100644"
+    },
+    "src/gate0/feasibility/macos_stage_b_evidence_snapshot.py": {
+      "blob_oid": "2c7c9925d9a7a61f964b15cca86ba20d084d8ae8",
+      "mode": "100644"
+    },
+    "src/gate0/feasibility/macos_stage_b_v3_schema.py": {
+      "blob_oid": "fc4c9d7f460ea7695e5ac93aa4ca9ea5d7373906",
+      "mode": "100644"
+    },
+    "tests/gate0/unit/evidence_dag_fixtures.py": {
+      "blob_oid": "dd5666c369acafdef9ffd18280e80be0bd88b4b5",
+      "mode": "100644"
+    },
+    "tests/gate0/unit/evidence_dag_interface_manifest.py": {
+      "blob_oid": "00feb4740b6d21e49b4340bf4b4b3443a9e2020c",
+      "mode": "100644"
+    },
+    "tests/gate0/unit/evidence_dag_oracle_manifest.py": {
+      "blob_oid": "def3ea0608d323c01b488c22f5659450ee707ef6",
+      "mode": "100644"
+    },
+    "tests/gate0/unit/test_evidence_boundary.py": {
+      "blob_oid": "38be4e4e35f3071002d2b6109c74a471a7e668ea",
+      "mode": "100644"
+    },
+    "tests/gate0/unit/test_evidence_projection.py": {
+      "blob_oid": "b6fd06d73d8ef9984d105402793598a7b160e052",
+      "mode": "100644"
+    },
+    "tests/gate0/unit/test_evidence_seal.py": {
+      "blob_oid": "e79a4c126bcd27c793ec5f65d5e57885034c829a",
+      "mode": "100644"
+    }
+  },
+  "a07_materialization_status": "MATERIALIZED_EXACT_ORDERED_BLOBS; 18 UNIQUE PATHS; ONE AUDITED OVERLAP",
+  "a07_steps": [
+    {
+      "entries": [
+        {
+          "blob_oid": "23b05f57d7454ae4ee7236160ec38d5855c0bab4",
+          "mode": "100644",
+          "path": "src/gate0/feasibility/__init__.py",
+          "source_sha": "a7f57f08d8b3755a81751627a9566088633129f3",
+          "step": "A07_EXACT_NINE_OWNER_V4_SUPPORT_BLOBS"
+        },
+        {
+          "blob_oid": "5e479ab5b3ebfed33562284db246181f6d483810",
+          "mode": "100644",
+          "path": "src/gate0/feasibility/macos_stage_b_evidence_anchor.py",
+          "source_sha": "a7f57f08d8b3755a81751627a9566088633129f3",
+          "step": "A07_EXACT_NINE_OWNER_V4_SUPPORT_BLOBS"
+        },
+        {
+          "blob_oid": "6d1346d08cfd7c4ca48a8301b4c41d1b5049371f",
+          "mode": "100644",
+          "path": "src/gate0/feasibility/macos_stage_b_evidence_authority.py",
+          "source_sha": "a7f57f08d8b3755a81751627a9566088633129f3",
+          "step": "A07_EXACT_NINE_OWNER_V4_SUPPORT_BLOBS"
+        },
+        {
+          "blob_oid": "ae684e98223c5de3c13da3f8aa9d47659af546f7",
+          "mode": "100644",
+          "path": "src/gate0/feasibility/macos_stage_b_evidence_constants.py",
+          "source_sha": "a7f57f08d8b3755a81751627a9566088633129f3",
+          "step": "A07_EXACT_NINE_OWNER_V4_SUPPORT_BLOBS"
+        },
+        {
+          "blob_oid": "e1a41cb56ba26d21c50addb77b675179c70a9b6a",
+          "mode": "100644",
+          "path": "src/gate0/feasibility/macos_stage_b_evidence_git.py",
+          "source_sha": "a7f57f08d8b3755a81751627a9566088633129f3",
+          "step": "A07_EXACT_NINE_OWNER_V4_SUPPORT_BLOBS"
+        },
+        {
+          "blob_oid": "e73e7a47db786d10586a8b91b6cd024c2a0d0a3e",
+          "mode": "100644",
+          "path": "src/gate0/feasibility/macos_stage_b_evidence_macho.py",
+          "source_sha": "a7f57f08d8b3755a81751627a9566088633129f3",
+          "step": "A07_EXACT_NINE_OWNER_V4_SUPPORT_BLOBS"
+        },
+        {
+          "blob_oid": "be0f70fd6b4e4314451558c9774dbc0cc8d7fb07",
+          "mode": "100644",
+          "path": "src/gate0/feasibility/macos_stage_b_evidence_seal.py",
+          "source_sha": "a7f57f08d8b3755a81751627a9566088633129f3",
+          "step": "A07_EXACT_NINE_OWNER_V4_SUPPORT_BLOBS"
+        },
+        {
+          "blob_oid": "dd5666c369acafdef9ffd18280e80be0bd88b4b5",
+          "mode": "100644",
+          "path": "tests/gate0/unit/evidence_dag_fixtures.py",
+          "source_sha": "a7f57f08d8b3755a81751627a9566088633129f3",
+          "step": "A07_EXACT_NINE_OWNER_V4_SUPPORT_BLOBS"
+        },
+        {
+          "blob_oid": "def3ea0608d323c01b488c22f5659450ee707ef6",
+          "mode": "100644",
+          "path": "tests/gate0/unit/evidence_dag_oracle_manifest.py",
+          "source_sha": "a7f57f08d8b3755a81751627a9566088633129f3",
+          "step": "A07_EXACT_NINE_OWNER_V4_SUPPORT_BLOBS"
+        }
+      ],
+      "step": "A07_EXACT_NINE_OWNER_V4_SUPPORT_BLOBS"
+    },
+    {
+      "entries": [
+        {
+          "blob_oid": "00feb4740b6d21e49b4340bf4b4b3443a9e2020c",
+          "mode": "100644",
+          "path": "tests/gate0/unit/evidence_dag_interface_manifest.py",
+          "source_sha": "e81afeff19362c2e39a6b39d991f5843988910bd",
+          "step": "A05_TO_A06_EXACT_THREE_PATH_DELTA"
+        },
+        {
+          "blob_oid": "38be4e4e35f3071002d2b6109c74a471a7e668ea",
+          "mode": "100644",
+          "path": "tests/gate0/unit/test_evidence_boundary.py",
+          "source_sha": "e81afeff19362c2e39a6b39d991f5843988910bd",
+          "step": "A05_TO_A06_EXACT_THREE_PATH_DELTA"
+        },
+        {
+          "blob_oid": "7ccc6fe77a64c4f4573de5b947f86ed3a031acb8",
+          "mode": "100644",
+          "path": "tests/gate0/unit/test_evidence_seal.py",
+          "source_sha": "e81afeff19362c2e39a6b39d991f5843988910bd",
+          "step": "A05_TO_A06_EXACT_THREE_PATH_DELTA"
+        }
+      ],
+      "step": "A05_TO_A06_EXACT_THREE_PATH_DELTA"
+    },
+    {
+      "entries": [
+        {
+          "blob_oid": "309fa7436d61ff3c48bbc532280ccf2577bb82ce",
+          "mode": "100644",
+          "path": "src/gate0/feasibility/macos_stage_b_evidence_boundary.py",
+          "source_sha": "a7f57f08d8b3755a81751627a9566088633129f3",
+          "step": "A07_EXACT_FIVE_ADDITIONAL_IN_DOMAIN_IMPORT_DEPENDENCIES"
+        },
+        {
+          "blob_oid": "a4c00ba984d0950a0686a6fbcc0bd8ef28598ce2",
+          "mode": "100644",
+          "path": "src/gate0/feasibility/macos_stage_b_evidence_projection.py",
+          "source_sha": "a7f57f08d8b3755a81751627a9566088633129f3",
+          "step": "A07_EXACT_FIVE_ADDITIONAL_IN_DOMAIN_IMPORT_DEPENDENCIES"
+        },
+        {
+          "blob_oid": "9e54edbb75f54a31310cb4903ece80057097b3c8",
+          "mode": "100644",
+          "path": "src/gate0/feasibility/macos_stage_b_evidence_runtime.py",
+          "source_sha": "a7f57f08d8b3755a81751627a9566088633129f3",
+          "step": "A07_EXACT_FIVE_ADDITIONAL_IN_DOMAIN_IMPORT_DEPENDENCIES"
+        },
+        {
+          "blob_oid": "2c7c9925d9a7a61f964b15cca86ba20d084d8ae8",
+          "mode": "100644",
+          "path": "src/gate0/feasibility/macos_stage_b_evidence_snapshot.py",
+          "source_sha": "a7f57f08d8b3755a81751627a9566088633129f3",
+          "step": "A07_EXACT_FIVE_ADDITIONAL_IN_DOMAIN_IMPORT_DEPENDENCIES"
+        },
+        {
+          "blob_oid": "fc4c9d7f460ea7695e5ac93aa4ca9ea5d7373906",
+          "mode": "100644",
+          "path": "src/gate0/feasibility/macos_stage_b_v3_schema.py",
+          "source_sha": "a7f57f08d8b3755a81751627a9566088633129f3",
+          "step": "A07_EXACT_FIVE_ADDITIONAL_IN_DOMAIN_IMPORT_DEPENDENCIES"
+        }
+      ],
+      "step": "A07_EXACT_FIVE_ADDITIONAL_IN_DOMAIN_IMPORT_DEPENDENCIES"
+    },
+    {
+      "entries": [
+        {
+          "blob_oid": "b6fd06d73d8ef9984d105402793598a7b160e052",
+          "mode": "100644",
+          "path": "tests/gate0/unit/test_evidence_projection.py",
+          "source_sha": "a7f57f08d8b3755a81751627a9566088633129f3",
+          "step": "A06_TO_A07_EXACT_TWO_PATH_DELTA"
+        },
+        {
+          "blob_oid": "e79a4c126bcd27c793ec5f65d5e57885034c829a",
+          "mode": "100644",
+          "path": "tests/gate0/unit/test_evidence_seal.py",
+          "source_sha": "a7f57f08d8b3755a81751627a9566088633129f3",
+          "step": "A06_TO_A07_EXACT_TWO_PATH_DELTA"
+        }
+      ],
+      "step": "A06_TO_A07_EXACT_TWO_PATH_DELTA"
+    }
+  ],
+  "a07_test_result": {
+    "command": "PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/gate0/unit/evidence_dag_interface_manifest.py tests/gate0/unit/test_evidence_boundary.py tests/gate0/unit/test_evidence_projection.py tests/gate0/unit/test_evidence_seal.py",
+    "corrected_attempt": "FAILED: 297 passed, 1 failed, 1 warning in 120.12s",
+    "failing_test": "tests/gate0/unit/test_evidence_seal.py::test_task15_has_no_successor_behavior_delta",
+    "failure_detail": "The test requires scripts/stage-b-build-app.sh to exist at HEAD and match accepted A05; this file exists with blob 09060add4a3ae609ae4e9b95c14c83f558346263 in accepted A05/A06/A07 and is absent from fresh main. It is outside the G01-authorized 18-path closure.",
+    "first_attempt": "FAILED_DURING_COLLECTION: missing PYTHONPATH; no tests executed",
+    "no_behavioral_repair_applied": true,
+    "post_checkpoint_reproduction": "1 failed in 0.05s on partial candidate 3598c8e4f20ea53db6597402d3c2c8dd1dfeaa12"
+  },
+  "a07_unique_path_count": 18,
+  "base_sha": "1bdf57b423ae84034184b8c4d2c441616c78301f",
+  "blocking_problem_id": "H3-G02-A07-BASE-003",
+  "matrix_sha256": "71a344ba4afa21c974ca75b7740fab80e1e3379deb1667285e0e4a3ddd8f9b8b",
+  "partial_candidate_sha": "3598c8e4f20ea53db6597402d3c2c8dd1dfeaa12",
+  "partial_candidate_tree": "c093983baed9d5fc4bad07f43ea25116451bb774",
+  "product_mutation_started": true,
+  "run_id": "H3-G02-20261008-GEN-002",
+  "schema_version": "h3-g02-selective-integration-manifest.v1"
+}

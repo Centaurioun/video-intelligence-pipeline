@@ -113,20 +113,20 @@ def test_post_runtime_owner_check_requires_canonical_semantic_space_id(tmp_path:
     require_prepare_authorization(**common, semantic_space_id=semantic_space_id(space))
 
 
-def test_preprocessing_identity_changes_review_bundle_dependency_identity():
-    from tests.vip_fvs.unit.test_review_bundle import payload
+def test_preprocessing_identity_changes_review_bundle_dependency_identity(tmp_path: Path):
+    from tests.vip_fvs.unit.test_review_bundle import payload_with_e01_artifact
 
     space_a = _runtime_space()
     space_b = replace(space_a, processor_digest="1" * 64)
     generation_a = build_generation_spec(space_a)
     generation_b = build_generation_spec(space_b)
 
-    payload_a = payload()
+    payload_a = payload_with_e01_artifact(tmp_path / "space-a")
     payload_a["generation"].update(
         semantic_space_id=generation_a.space_id,
         generation_id=generation_a.generation_id,
     )
-    payload_b = payload()
+    payload_b = payload_with_e01_artifact(tmp_path / "space-b")
     payload_b["generation"].update(
         semantic_space_id=generation_b.space_id,
         generation_id=generation_b.generation_id,
