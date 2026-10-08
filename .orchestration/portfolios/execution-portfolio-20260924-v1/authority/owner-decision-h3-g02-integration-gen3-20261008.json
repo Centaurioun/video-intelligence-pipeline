@@ -1,0 +1,37 @@
+{
+  "schema_version": "portfolio-owner-source-authority-decision.v1",
+  "record_id": "OWNER-AUTH-H3-G02-GEN3-SOURCEAUTH-20261008-001",
+  "decision": "AUTHORIZE_EXACT_G02_GEN3_BRANCH_AND_SINGLE_SOURCE_PATH_WITNESS",
+  "goal_id": "goal-h3-g02-integration-gen3-20261008",
+  "root_id": "root-h3-g02-integration-gen3-20261008",
+  "branch": "execution/h3-g02-integration-gen3-20261008",
+  "root_base_sha": "1bdf57b423ae84034184b8c4d2c441616c78301f",
+  "root_base_tree": "bbd4bd4373c1d0ed72da39f8a9cc0c4cf986c941",
+  "fresh_preconditions": {
+    "origin_main_sha": "1bdf57b423ae84034184b8c4d2c441616c78301f",
+    "origin_main_unchanged_at_branch_creation": true,
+    "proposed_remote_branch_unoccupied": true,
+    "proposed_local_branch_unoccupied": true,
+    "branch_created_without_force_or_non_fast_forward": true,
+    "isolated_worktree": "/Users/yusuf/.codex/worktrees/h3-g02-integration-gen3-20261008/video-intelligence-pipeline"
+  },
+  "authorized_exact_src_paths": [
+    "src/vip_fvs/multi_source_retrieval.py"
+  ],
+  "other_new_src_paths_authorized": 0,
+  "scope": "Source-authority witness only for accepted H3-C05 path; no product implementation or verifier change.",
+  "prohibitions": [
+    "no other src paths",
+    "no wildcard",
+    "no verifier changes",
+    "no consumed-contract change",
+    "no canonical-main integration",
+    "no Gate promotion",
+    "no provider/cloud/model download",
+    "no protected/archive media",
+    "no production render/export",
+    "no force push",
+    "no destructive Git"
+  ],
+  "authorized_by_owner_on": "2026-10-08"
+}

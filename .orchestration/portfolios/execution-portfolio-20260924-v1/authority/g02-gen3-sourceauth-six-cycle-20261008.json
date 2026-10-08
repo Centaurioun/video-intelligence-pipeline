@@ -1,0 +1,45 @@
+{
+  "schema_version": "portfolio-source-authority-six-cycle-refinement.v1",
+  "record_id": "G02-GEN3-SOURCEAUTH-SIX-CYCLE-20261008-001",
+  "owner_decision_ref": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/owner-decision-h3-g02-integration-gen3-20261008.json",
+  "candidate_admin_base": "8bd7db6c03e0f65e8c6bae9386a673f0022d2431",
+  "cycles": [
+    {
+      "cycle": 1,
+      "lens": "Owner authority and scope",
+      "result": "PASS",
+      "finding": "Owner authorized branch execution/h3-g02-integration-gen3-20261008 from origin/main 1bdf57b423ae84034184b8c4d2c441616c78301f and exactly one source path."
+    },
+    {
+      "cycle": 2,
+      "lens": "Git lineage and collision preconditions",
+      "result": "PASS",
+      "finding": "Fresh origin/main matched the exact SHA; remote/local gen3 names were unoccupied; worktree creation used a fresh branch at that SHA without rewrite."
+    },
+    {
+      "cycle": 3,
+      "lens": "Root, goal, branch, packet, and expansion identity",
+      "result": "PASS",
+      "finding": "Unique gen3 root/goal/branch tuple is identical across owner record, expansion record, task packet, and manifest slot."
+    },
+    {
+      "cycle": 4,
+      "lens": "Positive source-path witness",
+      "result": "PENDING_EXACT_VERIFICATION",
+      "finding": "Only src/vip_fvs/multi_source_retrieval.py is admitted, bound to accepted C05 SHA/tree/blob."
+    },
+    {
+      "cycle": 5,
+      "lens": "Negative scope and prohibited actions",
+      "result": "PENDING_EXACT_VERIFICATION",
+      "finding": "Verifier unchanged; no wildcard or other source path; product mutation, main integration, Gate promotion, provider/cloud/model and protected-media work remain prohibited."
+    },
+    {
+      "cycle": 6,
+      "lens": "Publication, fetch-back, and controller handoff",
+      "result": "PENDING",
+      "finding": "Requires independent review, exact verifier on branch identity, non-force publication/fetch-back, G01 Gen016 matrix rebind/refresh if invalidated, and fresh Area-G overlay."
+    }
+  ],
+  "scope": "Control-plane source-authority witness only; no product code or verifier semantics."
+}
