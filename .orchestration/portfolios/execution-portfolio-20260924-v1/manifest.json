@@ -5474,7 +5474,7 @@
     },
     {
       "record_path": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/accepted-source-historical-presence-amendment-20261008-ordinal6-v1.json",
-      "record_blob_sha": "77b067693d8af8c930d508167d993b62d2acf145",
+      "record_blob_sha": "a28193a70c674d19628a2c15ec4e0aa7610f0ab4",
       "record_schema_version": "portfolio-authority-normalization-amendment.v1",
       "record_type": "OWNER_AUTHORIZED_AUTHORITY_NORMALIZATION_AMENDMENT",
       "record_id": "accepted-source-historical-presence-amendment-20261008-ordinal6-v1",
