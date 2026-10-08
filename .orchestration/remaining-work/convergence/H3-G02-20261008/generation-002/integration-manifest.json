@@ -237,12 +237,15 @@
     "failing_test": "tests/gate0/unit/test_evidence_seal.py::test_task15_has_no_successor_behavior_delta",
     "failure_detail": "The test requires scripts/stage-b-build-app.sh to exist at HEAD and match accepted A05; this file exists with blob 09060add4a3ae609ae4e9b95c14c83f558346263 in accepted A05/A06/A07 and is absent from fresh main. It is outside the G01-authorized 18-path closure.",
     "first_attempt": "FAILED_DURING_COLLECTION: missing PYTHONPATH; no tests executed",
-    "no_behavioral_repair_applied": true
+    "no_behavioral_repair_applied": true,
+    "post_checkpoint_reproduction": "1 failed in 0.05s on partial candidate 3598c8e4f20ea53db6597402d3c2c8dd1dfeaa12"
   },
   "a07_unique_path_count": 18,
   "base_sha": "1bdf57b423ae84034184b8c4d2c441616c78301f",
   "blocking_problem_id": "H3-G02-A07-BASE-003",
   "matrix_sha256": "71a344ba4afa21c974ca75b7740fab80e1e3379deb1667285e0e4a3ddd8f9b8b",
+  "partial_candidate_sha": "3598c8e4f20ea53db6597402d3c2c8dd1dfeaa12",
+  "partial_candidate_tree": "c093983baed9d5fc4bad07f43ea25116451bb774",
   "product_mutation_started": true,
   "run_id": "H3-G02-20261008-GEN-002",
   "schema_version": "h3-g02-selective-integration-manifest.v1"
