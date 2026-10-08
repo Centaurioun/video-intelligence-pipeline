@@ -1,5 +1,5 @@
 {
-  "active_area_g_status": "G01_GEN020_ACCEPTED_PORTFOLIO_VERIFIED; G02_GEN003_PREFLIGHT_PASS_READY_FOR_SERIAL_INTEGRATION; G02_PRODUCT_MUTATION_NOT_STARTED; G03_LOCKED",
+  "active_area_g_status": "G01_GEN020_ACCEPTED_PORTFOLIO_VERIFIED; G02_GEN003_PREFLIGHT_FETCHBACK_CONFIRMED; G02_SERIAL_INTEGRATION_AUTHORIZED; G03_LOCKED",
   "active_g01_gen017": {
     "authority_sha": "8b97b325c25973eaec92e52bafb20fe0c9839127",
     "base_sha": "4faa957b33469d048f5018f245b3ecd8e23c3ed8",
@@ -115,7 +115,8 @@
     "g02_gen003_preflight_lanes_sha256": "d09876e22032e624ceb1ab805ec0a958971d524abd713b63ae6efb81ec2279f0",
     "g02_gen003_pre_push_checks_ref": ".orchestration/remaining-work/convergence/H3-G02-20261008/generation-003/pre-push-checks.json",
     "g02_gen003_pre_push_checks_sha256": "1b55524bdc6603817a40616358f7f58b8d481b803cce26e4e448982619cbb3ad",
-    "g02_gen003_final_pre_push_fetch": "PASS controller branch remains at 34b92aed; Portfolio 677e5809; Area-E 0d24ffba; origin/main 1bdf57b4; G02 target remote 187e7a8e."
+    "g02_gen003_final_pre_push_fetch": "PASS controller branch remains at 34b92aed; Portfolio 677e5809; Area-E 0d24ffba; origin/main 1bdf57b4; G02 target remote 187e7a8e.",
+    "g02_gen003_fetchback": "PASS exact preflight commit 36c20fd94031514b1bbbcd47e8d9f3bebc6ee3aa on origin/controller/area/G; raw preflight SHA256 0f0b33ca5887be3adaff1dc12c329ebc3555cbdb397ce17f9f2afa9f54d12773."
   },
   "child_model_policy": {
     "concrete_model": "gpt-6-luna",
@@ -489,7 +490,7 @@
     "base_tree": "bbd4bd4373c1d0ed72da39f8a9cc0c4cf986c941",
     "branch": "execution/h3-g02-integration-gen3-20261008",
     "canonical_main_mutated": false,
-    "controller_checkpoint": "GEN003_PREFLIGHT_DRAFTED; AWAITING_CONTROLLER_COMMIT_FETCHBACK",
+    "controller_checkpoint": "GEN003_PREFLIGHT_PASS_FETCHBACK_CONFIRMED; RESUME EXISTING GEN3 TARGET ONLY",
     "execution_branch_local_remote_in_sync": true,
     "execution_branch_push": "PUSHED_NONFORCE_AND_FETCHBACK_CONFIRMED",
     "g01_current_candidate_sha": "8a8b2bc2d7e244d9a958f172b5acb73e3a016258",
@@ -718,8 +719,8 @@
     "status": "PARKED_OWNER_BRANCH_REF_COLLISION_AND_PORTFOLIO_CONSUMPTION_PENDING",
     "target_branch": "execution/h3-g02-integration-gen2-20261007"
   },
-  "g02_resume_gate": "Gen003 preflight commit/fetchback required before product mutation; then resume only existing Gen3 branch/worktree at 187e7a8e67bff576d374ad19e4a68f0f69d88048/tree 224c7c0eeeb16ab445478372ec93d7a63a888308.",
-  "g02_status": "PREFLIGHT_PASS_READY_FOR_SERIAL_INTEGRATION_ON_EXACT_EXISTING_GEN3_TARGET",
+  "g02_resume_gate": "PASS: Gen003 preflight commit 36c20fd94031514b1bbbcd47e8d9f3bebc6ee3aa fetched back at origin/controller/area/G; product mutation may resume only on existing target branch/worktree at 187e7a8e67bff576d374ad19e4a68f0f69d88048/tree 224c7c0eeeb16ab445478372ec93d7a63a888308.",
+  "g02_status": "PREFLIGHT_PASS_FETCHBACK_CONFIRMED; RESUME_EXISTING_GEN3_TARGET; FOUR_PROBLEMS_OPEN_UNTIL_REQUIRED_TESTS_PASS",
   "g03_status": "LOCKED_UNTIL_G02_VERIFIED_AND_PORTFOLIO_G03_READY",
   "g03_unlocked": false,
   "gate_reason": "G01 Gen020 passed fresh independent review and exact verification on the same immutable candidate SHA/tree, but current Portfolio authority has not yet consumed/dispositioned this exact matrix generation. G02 product mutation remains unauthorized until that disposition and a fresh exact Gen3 overlay/preflight; G03 remains locked.",
@@ -771,9 +772,9 @@
     "target_ref": "refs/heads/execution/h3-g02-integration-gen2-20261007",
     "target_tree": "66401c8fc7bc3ae3abd16524f747314d589af89e"
   },
-  "last_observed_at_utc": "2026-10-08T02:16:31Z",
+  "last_observed_at_utc": "2026-10-08T02:19:22Z",
   "next_action": "Every five minutes fresh-fetch Portfolio authority, controller/area/E, canonical main and the existing G02 Gen3 ref. If Portfolio disposition accepts this exact Gen020 SHA/tree and the fresh exact G02 overlay/preflight is ready, continue on the existing branch/worktree; otherwise remain parked and record the durable external disposition.",
-  "next_chunk": "PUBLISH_AND_FETCHBACK_GEN003_PREFLIGHT; THEN_RESUME_EXISTING_G02_GEN3_TARGET; MATERIALIZE_ONLY_AUTHORIZED_SCRIPT_BLOB_MODE_WITHOUT_EXECUTION; RERUN_A07_TESTS; KEEP_G03_LOCKED",
+  "next_chunk": "ON_EXISTING_G02_GEN3_TARGET_MATERIALIZE_ONLY_OWNER_AUTHORIZED_STAGE_B_SCRIPT_BLOB_MODE_WITHOUT_EXECUTION; RUN_EXACT_A07_FOCUSED_AND_RELEVANT_GATE0_REGRESSIONS; ONLY_ON_PASS_CONTINUE_B05_C05_D02_D05_E05_V1.0.1_F02_F03_SERIAL_ORDER; KEEP_G03_LOCKED",
   "observed_roots": {
     "H3-A07": {
       "candidate_sha": "a7f57f08d8b3755a81751627a9566088633129f3",
@@ -969,10 +970,10 @@
   "status": "WAITING_EXTERNAL_DEPENDENCY",
   "watch_automation_id": "area-g-dependency-watcher",
   "watch_health": {
-    "action": "Publish and fetch back fresh Gen003 preflight on controller/area/G. Only then begin serial integration on the already-authorized existing Gen3 worktree; never create/reset/rewrite target or mutate canonical main.",
+    "action": "Resume serial integration on the existing Gen3 G02 worktree after Gen003 preflight commit/fetchback. First materialize only the owner-authorized script blob/mode without executing it, then rerun exact A07 focused regressions. No canonical-main mutation.",
     "fresh_manual_fetch": "PASS authority=677e580973ba36b31b08d82af5bd0f74ac5b3885; Area-E=0d24ffba0d939c9ab7ee0187b9e29e5fdb49dcd7; origin/main=1bdf57b423ae84034184b8c4d2c441616c78301f; G02 existing head/tree=187e7a8e67bff576d374ad19e4a68f0f69d88048/224c7c0eeeb16ab445478372ec93d7a63a888308; overlay_sha256=d1ac0656f0c62d75cf93aa443fe4ecff65aaa3da90105d7d5a5a009b3d747362.",
     "owner_boundary_status": "Portfolio accepted Gen020 and owner authorized Gen3 resume. Fresh Gen003 read-only preflight PASS; four current G02 Problems remain open, including A07-BASE-003 until exact authorized script and focused regression; mutation remains gated on controller artifact commit/fetchback. G03 remains locked.",
-    "status": "PREFLIGHT_PASS_PENDING_CONTROLLER_FETCHBACK; G03_LOCKED"
+    "status": "PREFLIGHT_FETCHBACK_CONFIRMED; G02_SERIAL_INTEGRATION_AUTHORIZED; G03_LOCKED"
   },
   "watch_interval": "every_5_minutes",
   "watch_ref": "refs/heads/controller/remaining-work/authoritative",
@@ -988,7 +989,7 @@
     "preflight_lanes_sha256": "d09876e22032e624ceb1ab805ec0a958971d524abd713b63ae6efb81ec2279f0",
     "pre_push_checks_ref": ".orchestration/remaining-work/convergence/H3-G02-20261008/generation-003/pre-push-checks.json",
     "pre_push_checks_sha256": "1b55524bdc6603817a40616358f7f58b8d481b803cce26e4e448982619cbb3ad",
-    "status": "PREFLIGHT_PASS_PENDING_CONTROLLER_FETCHBACK; PRODUCT_MUTATION_NOT_STARTED",
+    "status": "PREFLIGHT_PASS_FETCHBACK_CONFIRMED; PRODUCT_MUTATION_AUTHORIZED_ON_EXISTING_GEN3_TARGET",
     "existing_target_head": "187e7a8e67bff576d374ad19e4a68f0f69d88048",
     "existing_target_tree": "224c7c0eeeb16ab445478372ec93d7a63a888308",
     "open_problem_ids": [
@@ -998,6 +999,7 @@
       "H3-G02-F03-BASE-001"
     ],
     "g03": "LOCKED",
-    "canonical_main_mutated": false
+    "canonical_main_mutated": false,
+    "preflight_commit_sha": "36c20fd94031514b1bbbcd47e8d9f3bebc6ee3aa"
   }
 }
