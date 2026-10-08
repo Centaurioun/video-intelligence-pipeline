@@ -1,0 +1,22 @@
+{
+  "schema_version": "h3-g03-proposed-protected-main-pr-transport.v1",
+  "run_id": "H3-G03-20261008-GEN-001",
+  "state": "PROPOSED_NOT_CREATED",
+  "base_branch": "main",
+  "base_sha": "1bdf57b423ae84034184b8c4d2c441616c78301f",
+  "head_branch": "execution/h3-g02-integration-gen3-20261008",
+  "head_sha": "e956722a0fc2109eb4651ce728e919e691162511",
+  "head_tree": "2996b4cca1164ba7b145145dbfe0b908a1010f82",
+  "merge_base_sha": "1bdf57b423ae84034184b8c4d2c441616c78301f",
+  "changed_path_count": 97,
+  "diff_manifest_ref": ".orchestration/remaining-work/verification/H3-G03-20261008/generation-001/candidate-diff-manifest.json",
+  "review_requirement": "Owner decides whether to create/proceed with a protected-main PR after this handoff.",
+  "merge_authorized": false,
+  "canonical_main_mutated": false,
+  "excluded_authority": {
+    "gate_promotion": "NOT_AUTHORIZED",
+    "protected_archive": "NOT_AUTHORIZED/NOT_OBSERVED",
+    "provider_cloud_model": "NOT_AUTHORIZED/NOT_OBSERVED",
+    "production_export": "NOT_AUTHORIZED/NOT_OBSERVED"
+  }
+}

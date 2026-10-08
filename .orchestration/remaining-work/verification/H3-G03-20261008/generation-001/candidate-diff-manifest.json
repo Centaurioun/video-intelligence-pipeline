@@ -1,0 +1,403 @@
+{
+  "schema_version": "h3-g03-proposed-candidate-diff.v1",
+  "run_id": "H3-G03-20261008-GEN-001",
+  "base_sha": "1bdf57b423ae84034184b8c4d2c441616c78301f",
+  "merge_base_sha": "1bdf57b423ae84034184b8c4d2c441616c78301f",
+  "candidate_sha": "e956722a0fc2109eb4651ce728e919e691162511",
+  "candidate_tree": "2996b4cca1164ba7b145145dbfe0b908a1010f82",
+  "status": "PROPOSED_FOR_OWNER_REVIEW_ONLY",
+  "path_count": 97,
+  "path_statuses": [
+    {
+      "status": "A",
+      "path": ".orchestration/remaining-work/convergence/H3-G02-20261008/generation-002/integration-manifest.json"
+    },
+    {
+      "status": "A",
+      "path": ".orchestration/remaining-work/convergence/H3-G02-20261008/generation-002/problems/H3-G02-A07-BASE-003.json"
+    },
+    {
+      "status": "A",
+      "path": ".orchestration/remaining-work/convergence/H3-G02-20261008/generation-004/a07-focused-regression.json"
+    },
+    {
+      "status": "A",
+      "path": ".orchestration/remaining-work/convergence/H3-G02-20261008/generation-004/a07-integration-manifest.json"
+    },
+    {
+      "status": "A",
+      "path": ".orchestration/remaining-work/convergence/H3-G02-20261008/generation-004/b05-integration.json"
+    },
+    {
+      "status": "A",
+      "path": ".orchestration/remaining-work/convergence/H3-G02-20261008/generation-004/c05-d02-regression.json"
+    },
+    {
+      "status": "A",
+      "path": ".orchestration/remaining-work/convergence/H3-G02-20261008/generation-004/d02-integration.json"
+    },
+    {
+      "status": "A",
+      "path": ".orchestration/remaining-work/convergence/H3-G02-20261008/generation-004/d05-integration.json"
+    },
+    {
+      "status": "A",
+      "path": ".orchestration/remaining-work/convergence/H3-G02-20261008/generation-004/e05-integration.json"
+    },
+    {
+      "status": "A",
+      "path": ".orchestration/remaining-work/convergence/H3-G02-20261008/generation-004/final-verification-disposition.json"
+    },
+    {
+      "status": "A",
+      "path": ".orchestration/remaining-work/convergence/H3-G02-20261008/generation-004/integration-blocker.json"
+    },
+    {
+      "status": "A",
+      "path": ".orchestration/remaining-work/convergence/H3-G02-20261008/generation-004/problems/H3-G02-C05-B05-CLI-001.json"
+    },
+    {
+      "status": "A",
+      "path": ".orchestration/remaining-work/convergence/H3-G02-20261008/generation-004/problems/H3-G02-F03-METRIC-CARRIER-001.json"
+    },
+    {
+      "status": "A",
+      "path": ".orchestration/remaining-work/convergence/H3-G02-20261008/generation-004/problems/H3-G02-SOURCEAUTH-COMPOSITE-001.json"
+    },
+    {
+      "status": "A",
+      "path": ".orchestration/remaining-work/runs/H3-F03/measurement/metrics-001/fixture_generation_wall_time.raw.json"
+    },
+    {
+      "status": "A",
+      "path": ".orchestration/remaining-work/runs/H3-F03/measurement/metrics-001/idempotent_duplicate_applications.raw.json"
+    },
+    {
+      "status": "A",
+      "path": ".orchestration/remaining-work/runs/H3-F03/measurement/metrics-001/measurement.json"
+    },
+    {
+      "status": "A",
+      "path": ".orchestration/remaining-work/runs/H3-F03/measurement/metrics-001/preregistration.json"
+    },
+    {
+      "status": "A",
+      "path": ".orchestration/remaining-work/runs/H3-F03/measurement/metrics-001/restart_recovery_wall_time.raw.json"
+    },
+    {
+      "status": "A",
+      "path": "schemas/gate1/benchmark_report.json"
+    },
+    {
+      "status": "A",
+      "path": "schemas/gate1/capability_descriptor.json"
+    },
+    {
+      "status": "A",
+      "path": "schemas/gate1/comparison_contract.json"
+    },
+    {
+      "status": "A",
+      "path": "schemas/gate1/embedding_result.json"
+    },
+    {
+      "status": "A",
+      "path": "schemas/gate1/failure_ledger.json"
+    },
+    {
+      "status": "A",
+      "path": "schemas/gate1/judgment.json"
+    },
+    {
+      "status": "A",
+      "path": "schemas/gate1/policy_decision.json"
+    },
+    {
+      "status": "A",
+      "path": "schemas/gate1/ranked_candidate.json"
+    },
+    {
+      "status": "A",
+      "path": "schemas/gate1/registry.json"
+    },
+    {
+      "status": "A",
+      "path": "schemas/gate1/run_manifest.json"
+    },
+    {
+      "status": "A",
+      "path": "schemas/gate1/synthetic_receipt.json"
+    },
+    {
+      "status": "A",
+      "path": "schemas/gate2/disposition.json"
+    },
+    {
+      "status": "A",
+      "path": "scripts/stage-b-build-app.sh"
+    },
+    {
+      "status": "A",
+      "path": "scripts/verify-gate1.py"
+    },
+    {
+      "status": "A",
+      "path": "src/gate0/feasibility/__init__.py"
+    },
+    {
+      "status": "A",
+      "path": "src/gate0/feasibility/macos_stage_b_evidence_anchor.py"
+    },
+    {
+      "status": "A",
+      "path": "src/gate0/feasibility/macos_stage_b_evidence_authority.py"
+    },
+    {
+      "status": "A",
+      "path": "src/gate0/feasibility/macos_stage_b_evidence_boundary.py"
+    },
+    {
+      "status": "A",
+      "path": "src/gate0/feasibility/macos_stage_b_evidence_constants.py"
+    },
+    {
+      "status": "A",
+      "path": "src/gate0/feasibility/macos_stage_b_evidence_git.py"
+    },
+    {
+      "status": "A",
+      "path": "src/gate0/feasibility/macos_stage_b_evidence_macho.py"
+    },
+    {
+      "status": "A",
+      "path": "src/gate0/feasibility/macos_stage_b_evidence_projection.py"
+    },
+    {
+      "status": "A",
+      "path": "src/gate0/feasibility/macos_stage_b_evidence_runtime.py"
+    },
+    {
+      "status": "A",
+      "path": "src/gate0/feasibility/macos_stage_b_evidence_seal.py"
+    },
+    {
+      "status": "A",
+      "path": "src/gate0/feasibility/macos_stage_b_evidence_snapshot.py"
+    },
+    {
+      "status": "A",
+      "path": "src/gate0/feasibility/macos_stage_b_v3_schema.py"
+    },
+    {
+      "status": "A",
+      "path": "src/gate1/__init__.py"
+    },
+    {
+      "status": "A",
+      "path": "src/gate1/artifacts.py"
+    },
+    {
+      "status": "A",
+      "path": "src/gate1/canonical_json.py"
+    },
+    {
+      "status": "A",
+      "path": "src/gate1/cli.py"
+    },
+    {
+      "status": "A",
+      "path": "src/gate1/contracts/__init__.py"
+    },
+    {
+      "status": "A",
+      "path": "src/gate1/contracts/types.py"
+    },
+    {
+      "status": "A",
+      "path": "src/gate1/contracts/validator.py"
+    },
+    {
+      "status": "A",
+      "path": "src/gate1/evaluation.py"
+    },
+    {
+      "status": "A",
+      "path": "src/gate1/harness.py"
+    },
+    {
+      "status": "A",
+      "path": "src/gate1/ranking.py"
+    },
+    {
+      "status": "A",
+      "path": "src/gate1/verify.py"
+    },
+    {
+      "status": "A",
+      "path": "src/gate2/cli.py"
+    },
+    {
+      "status": "A",
+      "path": "src/gate2/decision.py"
+    },
+    {
+      "status": "A",
+      "path": "src/gate2/faults.py"
+    },
+    {
+      "status": "A",
+      "path": "src/gate2/recovery.py"
+    },
+    {
+      "status": "A",
+      "path": "src/gate2/verify.py"
+    },
+    {
+      "status": "A",
+      "path": "src/gate2/workload.py"
+    },
+    {
+      "status": "M",
+      "path": "src/vip_fvs/cli.py"
+    },
+    {
+      "status": "A",
+      "path": "src/vip_fvs/multi_source_retrieval.py"
+    },
+    {
+      "status": "A",
+      "path": "src/vip_fvs/query_modality.py"
+    },
+    {
+      "status": "M",
+      "path": "src/vip_fvs/retrieval_adapter.py"
+    },
+    {
+      "status": "A",
+      "path": "tests/gate0/unit/evidence_dag_fixtures.py"
+    },
+    {
+      "status": "A",
+      "path": "tests/gate0/unit/evidence_dag_interface_manifest.py"
+    },
+    {
+      "status": "A",
+      "path": "tests/gate0/unit/evidence_dag_oracle_manifest.py"
+    },
+    {
+      "status": "A",
+      "path": "tests/gate0/unit/test_evidence_boundary.py"
+    },
+    {
+      "status": "A",
+      "path": "tests/gate0/unit/test_evidence_projection.py"
+    },
+    {
+      "status": "A",
+      "path": "tests/gate0/unit/test_evidence_seal.py"
+    },
+    {
+      "status": "A",
+      "path": "tests/gate1/fixtures/generated_cases.py"
+    },
+    {
+      "status": "A",
+      "path": "tests/gate1/integration/test_generated_cli.py"
+    },
+    {
+      "status": "A",
+      "path": "tests/gate1/integration/test_generated_determinism.py"
+    },
+    {
+      "status": "A",
+      "path": "tests/gate1/integration/test_generated_invalid_cases.py"
+    },
+    {
+      "status": "A",
+      "path": "tests/gate1/integration/test_generated_valid_cases.py"
+    },
+    {
+      "status": "A",
+      "path": "tests/gate1/unit/test_artifacts_verifier.py"
+    },
+    {
+      "status": "A",
+      "path": "tests/gate1/unit/test_canonical_json.py"
+    },
+    {
+      "status": "A",
+      "path": "tests/gate1/unit/test_contract_validator.py"
+    },
+    {
+      "status": "A",
+      "path": "tests/gate1/unit/test_evaluation.py"
+    },
+    {
+      "status": "A",
+      "path": "tests/gate1/unit/test_ranking.py"
+    },
+    {
+      "status": "A",
+      "path": "tests/gate1/unit/test_schemas.py"
+    },
+    {
+      "status": "A",
+      "path": "tests/gate2/integration/test_cli.py"
+    },
+    {
+      "status": "A",
+      "path": "tests/gate2/integration/test_recovery_apparatus.py"
+    },
+    {
+      "status": "A",
+      "path": "tests/gate2/integration/test_scale_restart_decision.py"
+    },
+    {
+      "status": "A",
+      "path": "tests/gate2/unit/test_decision.py"
+    },
+    {
+      "status": "A",
+      "path": "tests/gate2/unit/test_faults.py"
+    },
+    {
+      "status": "A",
+      "path": "tests/gate2/unit/test_verify.py"
+    },
+    {
+      "status": "A",
+      "path": "tests/gate2/unit/test_workload.py"
+    },
+    {
+      "status": "M",
+      "path": "tests/vip_fvs/adversarial/test_real_prepare_plan_authority_v3.py"
+    },
+    {
+      "status": "M",
+      "path": "tests/vip_fvs/adversarial/test_v5_semantic_identity.py"
+    },
+    {
+      "status": "A",
+      "path": "tests/vip_fvs/integration/test_multi_source_retrieval.py"
+    },
+    {
+      "status": "M",
+      "path": "tests/vip_fvs/integration/test_real_source_prepare.py"
+    },
+    {
+      "status": "M",
+      "path": "tests/vip_fvs/integration/test_review_bundle_persistence.py"
+    },
+    {
+      "status": "A",
+      "path": "tests/vip_fvs/unit/test_query_modality.py"
+    },
+    {
+      "status": "M",
+      "path": "tests/vip_fvs/unit/test_refinement_adapter.py"
+    }
+  ],
+  "diffstat": " .../generation-002/integration-manifest.json       |  252 +\n .../problems/H3-G02-A07-BASE-003.json              |   36 +\n .../generation-004/a07-focused-regression.json     |   47 +\n .../generation-004/a07-integration-manifest.json   |  134 +\n .../generation-004/b05-integration.json            |   35 +\n .../generation-004/c05-d02-regression.json         |   34 +\n .../generation-004/d02-integration.json            |   50 +\n .../generation-004/d05-integration.json            |  258 +\n .../generation-004/e05-integration.json            |   26 +\n .../final-verification-disposition.json            |   65 +\n .../generation-004/integration-blocker.json        |   27 +\n .../problems/H3-G02-C05-B05-CLI-001.json           |   47 +\n .../problems/H3-G02-F03-METRIC-CARRIER-001.json    |   53 +\n .../problems/H3-G02-SOURCEAUTH-COMPOSITE-001.json  |   54 +\n .../fixture_generation_wall_time.raw.json          |    1 +\n .../idempotent_duplicate_applications.raw.json     |    1 +\n .../measurement/metrics-001/measurement.json       |  220 +\n .../measurement/metrics-001/preregistration.json   |    1 +\n .../restart_recovery_wall_time.raw.json            |    1 +\n schemas/gate1/benchmark_report.json                |   36 +\n schemas/gate1/capability_descriptor.json           |   40 +\n schemas/gate1/comparison_contract.json             |  105 +\n schemas/gate1/embedding_result.json                |  219 +\n schemas/gate1/failure_ledger.json                  |   49 +\n schemas/gate1/judgment.json                        |   18 +\n schemas/gate1/policy_decision.json                 |   15 +\n schemas/gate1/ranked_candidate.json                |   30 +\n schemas/gate1/registry.json                        |   39 +\n schemas/gate1/run_manifest.json                    |   89 +\n schemas/gate1/synthetic_receipt.json               |   36 +\n schemas/gate2/disposition.json                     |   19 +\n scripts/stage-b-build-app.sh                       |   23 +\n scripts/verify-gate1.py                            |   36 +\n src/gate0/feasibility/__init__.py                  |   21 +\n .../feasibility/macos_stage_b_evidence_anchor.py   |  255 +\n .../macos_stage_b_evidence_authority.py            |  159 +\n .../feasibility/macos_stage_b_evidence_boundary.py |  608 +++\n .../macos_stage_b_evidence_constants.py            |  813 +++\n .../feasibility/macos_stage_b_evidence_git.py      |  221 +\n .../feasibility/macos_stage_b_evidence_macho.py    |  587 +++\n .../macos_stage_b_evidence_projection.py           |  779 +++\n .../feasibility/macos_stage_b_evidence_runtime.py  |  531 ++\n .../feasibility/macos_stage_b_evidence_seal.py     |  124 +\n .../feasibility/macos_stage_b_evidence_snapshot.py |  478 ++\n src/gate0/feasibility/macos_stage_b_v3_schema.py   |  133 +\n src/gate1/__init__.py                              |    1 +\n src/gate1/artifacts.py                             |  535 ++\n src/gate1/canonical_json.py                        |   68 +\n src/gate1/cli.py                                   |   92 +\n src/gate1/contracts/__init__.py                    |   25 +\n src/gate1/contracts/types.py                       |  157 +\n src/gate1/contracts/validator.py                   |  259 +\n src/gate1/evaluation.py                            |  247 +\n src/gate1/harness.py                               |  323 ++\n src/gate1/ranking.py                               |  135 +\n src/gate1/verify.py                                |  527 ++\n src/gate2/cli.py                                   |  144 +\n src/gate2/decision.py                              |  286 ++\n src/gate2/faults.py                                |  131 +\n src/gate2/recovery.py                              |  192 +\n src/gate2/verify.py                                |  233 +\n src/gate2/workload.py                              |  148 +\n src/vip_fvs/cli.py                                 |   92 +-\n src/vip_fvs/multi_source_retrieval.py              |  164 +\n src/vip_fvs/query_modality.py                      |  209 +\n src/vip_fvs/retrieval_adapter.py                   |   33 +-\n tests/gate0/unit/evidence_dag_fixtures.py          | 1969 ++++++++\n .../gate0/unit/evidence_dag_interface_manifest.py  | 5164 ++++++++++++++++++++\n tests/gate0/unit/evidence_dag_oracle_manifest.py   |  716 +++\n tests/gate0/unit/test_evidence_boundary.py         | 1426 ++++++\n tests/gate0/unit/test_evidence_projection.py       | 1295 +++++\n tests/gate0/unit/test_evidence_seal.py             |  132 +\n tests/gate1/fixtures/generated_cases.py            |  291 ++\n tests/gate1/integration/test_generated_cli.py      |   90 +\n .../integration/test_generated_determinism.py      |   66 +\n .../integration/test_generated_invalid_cases.py    |   64 +\n .../integration/test_generated_valid_cases.py      |  121 +\n tests/gate1/unit/test_artifacts_verifier.py        |  459 ++\n tests/gate1/unit/test_canonical_json.py            |   52 +\n tests/gate1/unit/test_contract_validator.py        |  159 +\n tests/gate1/unit/test_evaluation.py                |  182 +\n tests/gate1/unit/test_ranking.py                   |  133 +\n tests/gate1/unit/test_schemas.py                   |  121 +\n tests/gate2/integration/test_cli.py                |  161 +\n tests/gate2/integration/test_recovery_apparatus.py |  234 +\n .../integration/test_scale_restart_decision.py     |   52 +\n tests/gate2/unit/test_decision.py                  |  149 +\n tests/gate2/unit/test_faults.py                    |   72 +\n tests/gate2/unit/test_verify.py                    |  181 +\n tests/gate2/unit/test_workload.py                  |   79 +\n .../test_real_prepare_plan_authority_v3.py         |   27 +-\n .../adversarial/test_v5_semantic_identity.py       |    8 +-\n .../integration/test_multi_source_retrieval.py     |  242 +\n .../integration/test_real_source_prepare.py        |   18 +-\n .../integration/test_review_bundle_persistence.py  |   12 +-\n tests/vip_fvs/unit/test_query_modality.py          |  163 +\n tests/vip_fvs/unit/test_refinement_adapter.py      |    3 +\n 97 files changed, 24603 insertions(+), 44 deletions(-)\n",
+  "g03_own_product_delta": [],
+  "canonical_main_mutated": false
+}

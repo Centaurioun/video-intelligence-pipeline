@@ -1,0 +1,12 @@
+{
+  "run_id": "H3-G03-20261008-GEN-001",
+  "candidate_sha": "e956722a0fc2109eb4651ce728e919e691162511",
+  "candidate_tree": "2996b4cca1164ba7b145145dbfe0b908a1010f82",
+  "authority_sha": "a7b7585da021892ba81827908896cf239e87ad55",
+  "recorded_at_utc": "2026-10-08T06:23:49.274566+00:00",
+  "lane_id": "G03-V07-atlas-integrity",
+  "status": "PASS",
+  "write_mode": "READ_ONLY_NO_REPOSITORY_WRITES",
+  "summary": "Current Atlas schema and Frozen Core metadata verifier passed against fresh authoritative snapshot. G02 VERIFIED/G03 READY, all six roots VERIFIED, empty Problems, exact G02 SHA/tree and frozen core match. Readiness derivation is historical-authority based but current Atlas independently preserves same exact state.",
+  "evidence": "ATLAS-VERIFY status PASS on authority a7b7585da021892ba81827908896cf239e87ad55; raw Atlas tree eba26db4cf58f368629559ad350ae915bbe6b6a6; G03 readiness derivation SHA256 a8b7b517690967ff66f1243aa1f5ff3238b3dc08888b241e35fcb03e758bd24b."
+}

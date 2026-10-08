@@ -1,0 +1,12 @@
+{
+  "run_id": "H3-G03-20261008-GEN-001",
+  "candidate_sha": "e956722a0fc2109eb4651ce728e919e691162511",
+  "candidate_tree": "2996b4cca1164ba7b145145dbfe0b908a1010f82",
+  "authority_sha": "a7b7585da021892ba81827908896cf239e87ad55",
+  "recorded_at_utc": "2026-10-08T06:23:49.274566+00:00",
+  "lane_id": "G03-V04-local-only-egress-model",
+  "status": "PASS_WITH_EXCLUDED_SCOPE_NOT_OBSERVED",
+  "write_mode": "READ_ONLY_NO_REPOSITORY_WRITES",
+  "summary": "Candidate adds tests only; uses generated fixtures/injected runtimes/mocked local retrieval. No cloud/provider/model request, download, protected/archive run, production export, Gate promotion or benchmark-winner claim. Excluded activity remains NOT_AUTHORIZED/NOT_OBSERVED.",
+  "evidence": "Exact five candidate test-file diff; G02 core/overlay/exact verification."
+}

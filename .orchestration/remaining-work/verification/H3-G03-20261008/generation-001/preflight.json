@@ -1,0 +1,189 @@
+{
+  "schema_version": "h3-g03-preflight.v1",
+  "run_id": "H3-G03-20261008-GEN-001",
+  "status": "PREFLIGHT_PASS_WITH_EXPLICIT_CANONICAL_MAIN_SYNC_BLOCKER; VERIFY_ONLY_LAUNCH_READY",
+  "captured_utc": "2026-10-08T06:12:12.252587+00:00",
+  "controller": {
+    "branch": "controller/area/G",
+    "head": "a1dcf027bea8374904df47d7ade35f1ad4e08bf8",
+    "remote_head": "a1dcf027bea8374904df47d7ade35f1ad4e08bf8",
+    "head_matches_remote": true,
+    "preserved_untracked_paths": [
+      "?? .orchestration/remaining-work/convergence/H3-G01-20261007/generation-021/candidate-validation.json",
+      "?? .orchestration/remaining-work/convergence/H3-G01-20261007/generation-021/pre-push-checks.json",
+      "?? .orchestration/remaining-work/convergence/H3-G02-20261008/generation-001/"
+    ]
+  },
+  "authority_sha": "a7b7585da021892ba81827908896cf239e87ad55",
+  "core_sha256": "da812bd7d354a0b323fde1e7446ea1742e396b195c2f8cf3b9e2f0e28740abfe",
+  "candidate_sha": "e956722a0fc2109eb4651ce728e919e691162511",
+  "candidate_tree": "2996b4cca1164ba7b145145dbfe0b908a1010f82",
+  "dependency_readiness": "READY_FOR_AREA_G_G03",
+  "root_vector": {
+    "H3-A07": {
+      "sha": "a7f57f08d8b3755a81751627a9566088633129f3",
+      "tree": "b2f32c8908ed57be92494b9603168817269bca61",
+      "state": "VERIFIED",
+      "review": "PASS_NO_FINDINGS",
+      "review_ref": ".orchestration/remaining-work/runs/portfolio-controller/area-a07-acceptance-g01-readiness-20261007.json",
+      "verification": "PASS_EXACT_CANDIDATE",
+      "verification_ref": ".orchestration/remaining-work/runs/H3-A07/verification.json"
+    },
+    "H3-B05": {
+      "sha": "7daf80e7acac7ef33ff5958dde753415992e578f",
+      "tree": "bbd4bd4373c1d0ed72da39f8a9cc0c4cf986c941",
+      "state": "VERIFIED",
+      "review": "APPROVE",
+      "review_ref": ".orchestration/remaining-work/runs/H3-B05/canonical-adoption-review-20261007.json",
+      "verification": "VERIFIED_PASS",
+      "verification_ref": ".orchestration/remaining-work/runs/H3-B05/canonical-adoption-20261007.json#VERIFIED"
+    },
+    "H3-C05": {
+      "sha": "8058309f465d87cb2b468e830cdb711a20ad59b4",
+      "tree": "3c44fb9e5d87229bc365543cd0329b5ab070ae3a",
+      "state": "VERIFIED",
+      "review": "APPROVE_WITH_NONBLOCKING_SUGGESTION",
+      "review_ref": ".orchestration/remaining-work/runs/H3-C05/reviews/final-feature-review-20261007.json",
+      "verification": "VERIFIED_PASS",
+      "verification_ref": ".orchestration/remaining-work/runs/H3-C05/fresh-verification-20261007/verification.json"
+    },
+    "H3-D05": {
+      "sha": "766a04213d95b1aba22dd09146471bbf30801635",
+      "tree": "1e46eb8996a8b38d1ee99e0137efe5bc2903bbab",
+      "state": "VERIFIED",
+      "review": "APPROVE_NO_BLOCKING_FINDINGS",
+      "review_ref": ".orchestration/remaining-work/runs/portfolio-controller/area-d05-acceptance-20261007.json#fresh_reconciliation",
+      "verification": "VERIFIED_EXACT_TREE_AND_TESTS",
+      "verification_ref": ".orchestration/remaining-work/runs/portfolio-controller/area-d05-acceptance-20261007.json#fresh_reconciliation"
+    },
+    "H3-E05": {
+      "sha": "e52b91d38a9f9c6651a4203eccbe59b03d908905",
+      "tree": "890816e1cd1913fed7f745bf798957c7873d816f",
+      "state": "VERIFIED",
+      "review": "APPROVE_NO_BLOCKING_FINDINGS",
+      "review_ref": ".orchestration/remaining-work/runs/H3-E05/requalification-v1.0.1/review.json",
+      "verification": "VERIFIED_PASS",
+      "verification_ref": ".orchestration/remaining-work/runs/H3-E05/requalification-v1.0.1/verification.json"
+    },
+    "H3-F03": {
+      "sha": "c9973e1e59217c0b51d52d58422d8908219e2a77",
+      "tree": "99676eb6187809ce28ae7829b19246e52288caec",
+      "state": "VERIFIED",
+      "review": "APPROVE",
+      "review_ref": ".orchestration/remaining-work/runs/H3-F03/fresh-authority-reconciliation-20261007.json",
+      "verification": "VERIFIED_PASS",
+      "verification_ref": ".orchestration/remaining-work/runs/H3-F03/fresh-authority-reconciliation-20261007.json#VERIFIED"
+    }
+  },
+  "checks": {
+    "G02_exact_commit_and_tree": "PASS",
+    "G02_current_authority_state": "VERIFIED",
+    "G03_current_authority_state": "READY",
+    "G01_matrix_exact_digest": "PASS_CONSUMED_BY_G02_VERIFIED_RECEIPT",
+    "six_roots_exact_and_verified": "PASS",
+    "G02_problems": "NONE_OPEN",
+    "contract_fingerprints": "MATCH_CURRENT_ATLAS",
+    "area_E": "FRESH_FETCH_COMPLETED; E05 EXACT ACCEPTED ROOT STILL VERIFIED",
+    "main_sync": "BLOCKED_NONDESTRUCTIVELY; local main behind origin/main by 2 and main is checked out in separate registered worktree; preserved",
+    "controller_branch_sync": "PASS_HEAD_EQUALS_ORIGIN"
+  },
+  "artifact_hashes": {
+    ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-023/convergence-matrix.json": {
+      "sha256": "32506cc4bc08ec0c73678f7cf335359c4061760e9e44ec0d277fe56ccb7720e3",
+      "bytes": 47494
+    },
+    ".orchestration/remaining-work/runs/portfolio-controller/g03-readiness-after-g02-verification-20261008-v2.json": {
+      "sha256": "a8b7b517690967ff66f1243aa1f5ff3238b3dc08888b241e35fcb03e758bd24b",
+      "bytes": 2969
+    },
+    ".orchestration/remaining-work/runs/portfolio-controller/verifications/area-g-g02-gen006-final-exact-verification-20261008.json": {
+      "sha256": "e70e657c0ace4782d2db219fb97ac20623107c8945e3a3916f2b954023129fce",
+      "bytes": 2332
+    },
+    ".orchestration/remaining-work/convergence/H3-G02-20261008/generation-006/feature-review.json": {
+      "sha256": "4352dedcd07b85c8a79e94d262c624d19f5d39d92b9366927716c1f75645edb8",
+      "bytes": 922
+    },
+    ".orchestration/remaining-work/convergence/H3-G02-20261008/generation-006/exact-verification.json": {
+      "sha256": "77632975b804f596c15f448964b2abf72588d2c294dab11ae59524af78e08330",
+      "bytes": 2246
+    },
+    ".orchestration/remaining-work/convergence/H3-G02-20261008/generation-006/test-evidence.json": {
+      "sha256": "51907e3dea51463dd233b5b8b52fd137dccfcfe04338bcc5c5d9b8f3c06bb2d1",
+      "bytes": 3570
+    },
+    "current_authoritative_atlas": {
+      "ref": ".orchestration/remaining-work/atlas/atlas.json",
+      "sha256": "ab5eb6887ac16c2bad8edcfb5be0395bcc871c5b21c8f60c2f33d78abe969c06",
+      "bytes": 147801
+    }
+  },
+  "launch_lanes": [
+    {
+      "lane_id": "G03-V01-contract-provenance",
+      "model": "gpt-6-luna",
+      "reasoning": "medium",
+      "write_mode": "read-only/no repository writes",
+      "concern": "G02 exact identity, G01 matrix consumption, core/contract fingerprints, root review/verification lineage and cross-system receipt integrity"
+    },
+    {
+      "lane_id": "G03-V02-temporal-authority",
+      "model": "gpt-6-luna",
+      "reasoning": "medium",
+      "write_mode": "read-only/no repository writes",
+      "concern": "semantic/model time vs source PTS/frame/timebase authority; no fabricated precision, nominal-FPS or VFR inference; exact claims in G02 receipts"
+    },
+    {
+      "lane_id": "G03-V03-source-auth-immutability",
+      "model": "gpt-6-luna",
+      "reasoning": "medium",
+      "write_mode": "read-only/no repository writes",
+      "concern": "current source authorization state/admin ref, unmodified verifier evidence, source/archive immutability and no unrelated grants"
+    },
+    {
+      "lane_id": "G03-V04-local-only-egress-model",
+      "model": "gpt-6-luna",
+      "reasoning": "medium",
+      "write_mode": "read-only/no repository writes",
+      "concern": "local-first/no-egress/model boundary and excluded provider/cloud/download claims against G02 exact receipts"
+    },
+    {
+      "lane_id": "G03-V05-index-recovery",
+      "model": "gpt-6-luna",
+      "reasoning": "medium",
+      "write_mode": "read-only/no repository writes",
+      "concern": "persistent index/query/retrieval and Gate-2 recovery/disposition semantics, exact cross-system test evidence"
+    },
+    {
+      "lane_id": "G03-V06-editorial-qc",
+      "model": "gpt-6-luna",
+      "reasoning": "medium",
+      "write_mode": "read-only/no repository writes",
+      "concern": "editorial evidence/QC, preview receipt, E05 v1.0.1 exact accepted dependency and current review/verification"
+    },
+    {
+      "lane_id": "G03-V07-atlas-integrity",
+      "model": "gpt-6-luna",
+      "reasoning": "medium",
+      "write_mode": "read-only/no repository writes",
+      "concern": "current authoritative Atlas states, six exact root vector, all reviews/problems, G02 VERIFIED and G03 READY derivation"
+    },
+    {
+      "lane_id": "G03-V08-falsifier",
+      "model": "gpt-6-luna",
+      "reasoning": "medium",
+      "write_mode": "read-only/no repository writes",
+      "concern": "actively try stale/swapped/reordered identities, missing reviews, unresolved Problems, stale contracts, and excluded-scope claim injection"
+    }
+  ],
+  "excluded_scope": "NOT_AUTHORIZED/NOT_OBSERVED; see overlay",
+  "freshness_confirmation": {
+    "fetched_at_utc": "2026-10-08T06:24:48.588796+00:00",
+    "authority_sha": "a7b7585da021892ba81827908896cf239e87ad55",
+    "authority_tree": "eba26db4cf58f368629559ad350ae915bbe6b6a6",
+    "g02_candidate_sha": "e956722a0fc2109eb4651ce728e919e691162511",
+    "origin_main_sha": "1bdf57b423ae84034184b8c4d2c441616c78301f",
+    "controller_area_g_remote_sha": "a1dcf027bea8374904df47d7ade35f1ad4e08bf8",
+    "sourceauth_admin_sha": "d766def9d22978328e8767ce7cc769956f41df15"
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "schema_version": "h3-g03-atlas-verification.v1",
+  "run_id": "H3-G03-20261008-GEN-001",
+  "candidate_sha": "e956722a0fc2109eb4651ce728e919e691162511",
+  "candidate_tree": "2996b4cca1164ba7b145145dbfe0b908a1010f82",
+  "authority_sha": "a7b7585da021892ba81827908896cf239e87ad55",
+  "recorded_at_utc": "2026-10-08T06:23:49.274566+00:00",
+  "status": "PASS_CURRENT_AUTHORITATIVE_ATLAS",
+  "command": "env PYTHONPATH=src /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python scripts/verify-remaining-work-atlas.py --require-prompt-metadata",
+  "root": "/private/tmp/h3-g03-current-authority",
+  "atlas_sha256": "ab5eb6887ac16c2bad8edcfb5be0395bcc871c5b21c8f60c2f33d78abe969c06",
+  "atlas_commit": "a7b7585da021892ba81827908896cf239e87ad55",
+  "result": "ATLAS-VERIFY status=PASS",
+  "exact_candidate_identity_check": {
+    "status": "PASS",
+    "sha": "e956722a0fc2109eb4651ce728e919e691162511",
+    "tree": "2996b4cca1164ba7b145145dbfe0b908a1010f82"
+  },
+  "diagnostic_attempt": {
+    "status": "CROSS_SNAPSHOT_BASELINE_FAILURE_SUPERSEDED",
+    "command": "scripts/verify-remaining-work-atlas.py --root G02 candidate worktree --atlas current authority atlas --require-prompt-metadata",
+    "result": "expected mismatches because exact G02 snapshot predates current control-plane overlays/prompts and references; no fixes or repository changes made; current authority snapshot verifier passes."
+  },
+  "atlas_tree": "eba26db4cf58f368629559ad350ae915bbe6b6a6",
+  "authority_tree": null,
+  "raw_authoritative_atlas_sha256": "ab5eb6887ac16c2bad8edcfb5be0395bcc871c5b21c8f60c2f33d78abe969c06"
+}

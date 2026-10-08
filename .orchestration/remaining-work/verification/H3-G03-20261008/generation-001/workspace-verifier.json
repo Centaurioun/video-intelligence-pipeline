@@ -1,0 +1,19 @@
+{
+  "schema_version": "h3-g03-workspace-verifier.v1",
+  "run_id": "H3-G03-20261008-GEN-001",
+  "candidate_sha": "e956722a0fc2109eb4651ce728e919e691162511",
+  "authority_sha": "a7b7585da021892ba81827908896cf239e87ad55",
+  "command": "bash scripts/verify-workspace.sh",
+  "exit_code": 1,
+  "status": "FAIL_WITH_INHERITED_BASELINE_FINDINGS",
+  "failure_categories": [
+    "local branch is not main",
+    "reference-pack source/map integrity",
+    "prototype .env.local absent or not ignored",
+    "sourceauth 4 unauthorized under stale local admin 6f954a59584ae994b33d60cb20c3c7ce5ddd10f6"
+  ],
+  "sourceauth_note": "The current Portfolio G02 exact verification instead binds fetched-back admin d766def9d22978328e8767ce7cc769956f41df15 and records current requested path AUTHORIZED_CURRENT with no unrelated new grant; retain the stale-local verifier failure as baseline, do not claim workspace verifier PASS.",
+  "log_sha256": "8d9cbbb89145c483fcd6795ef737fc139613cf2af86bcdf5f5fa79757ffb35fa",
+  "log_ref": "/private/tmp/h3-g03-workspace-verifier.log",
+  "g03_scope_disposition": "No verifier or source-path changes authorized under G03 VERIFY_ONLY."
+}

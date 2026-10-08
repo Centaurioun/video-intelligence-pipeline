@@ -1,0 +1,111 @@
+{
+  "schema_version": "h3-g03-pre-push-checks.v1",
+  "run_id": "H3-G03-20261008-GEN-001",
+  "checked_at_utc": "2026-10-08T06:25:01.923328+00:00",
+  "branch": "controller/area/G",
+  "pre_push_base": "a1dcf027bea8374904df47d7ade35f1ad4e08bf8",
+  "remote_before_push": "a1dcf027bea8374904df47d7ade35f1ad4e08bf8",
+  "checks": {
+    "controller_head_matches_remote_before_commit": "PASS",
+    "staged_paths_exclusive_G03_verification_domain": "PENDING_STAGE_CHECK",
+    "git_diff_check": "PASS",
+    "json_parse": "PASS",
+    "gitleaks_G03_artifact_directory": "PASS_WITH_THREE_CONFIRMED_IMMUTABLE_GIT_COMMIT_SHA_FALSE_POSITIVES",
+    "workspace_verifier": "FAIL_WITH_INHERITED_BASELINE_FINDINGS; exact categories recorded in workspace-verifier.json",
+    "current_authoritative_atlas_verifier": "PASS",
+    "exact_G02_candidate_regression_suites": "PASS_1290_TOTAL",
+    "candidate_changed_paths": "EXACTLY_FIVE_TEST_FILES; no source/schema/verifier/core changes",
+    "canonical_main_mutation": "NONE",
+    "canonical_main_sync": "BLOCKED_NONDESTRUCTIVELY_LOCAL_MAIN_TWO_COMMITS_BEHIND; separate registered main worktree preserved",
+    "gitleaks_false_positive_disposition": "PASS_WITH_THREE_CONFIRMED_IMMUTABLE_GIT_COMMIT_SHA_FALSE_POSITIVES; the only matches are repeated exact public sourceauth admin commit d766def9d22978328e8767ce7cc769956f41df15. git cat-file identifies it as a commit and refs/remotes/origin/execution/execution-portfolio-20260924-v1/bootstrap resolves to that exact object. No credential was observed."
+  },
+  "artifact_hashes": {
+    "atlas-verification.json": {
+      "sha256": "aeb3e868c2170f78de6c6410c982dfaff330e71c9feb6a65f745f2f61b69a66a",
+      "bytes": 1601
+    },
+    "candidate-diff-manifest.json": {
+      "sha256": "c92c66ed26294626efc8bfb8aa65bbe56a2b69d21a40f377ec788a99e1da8194",
+      "bytes": 16448
+    },
+    "final-verification.json": {
+      "sha256": "0dc1f9e81a83425256c0a56b8d218a70bba9be6f2f086fdf80b2ae60ac0c73e4",
+      "bytes": 13586
+    },
+    "lanes/G03-V01-contract-provenance.json": {
+      "sha256": "43975e750ef9cb0890701ced3e5a4fc094959d648bdfb576ba21ded53773ec79",
+      "bytes": 990
+    },
+    "lanes/G03-V02-temporal-authority.json": {
+      "sha256": "329e9793f26ef99c9d1ec2c78d1fed37d0b8a21d79655b0b08381bcb631c71c2",
+      "bytes": 933
+    },
+    "lanes/G03-V03-source-auth-immutability.json": {
+      "sha256": "298fcb1e0b51d0efa702b540c2a0014d5626813ec1ba9e2a434db5065eaedb0f",
+      "bytes": 1060
+    },
+    "lanes/G03-V04-local-only-egress-model.json": {
+      "sha256": "45c031c83810f56aba7bcfa4a712fff50137cb7d98d41c583abcc64f2a15a5e5",
+      "bytes": 822
+    },
+    "lanes/G03-V05-index-recovery.json": {
+      "sha256": "8d309ccf7d7820ac379adedd5d704ef2edabec68aa0794b47edcfb4f9f269f42",
+      "bytes": 823
+    },
+    "lanes/G03-V06-editorial-qc.json": {
+      "sha256": "508f54219276a740109343db66f45cc8c1976e0ae934c83cd256b28bbe4a7cb9",
+      "bytes": 966
+    },
+    "lanes/G03-V07-atlas-integrity.json": {
+      "sha256": "5b3909f9be791b2fa5a3e8aa473a687b0b9aa97a91adff0f75ec1cf98ac1efcf",
+      "bytes": 984
+    },
+    "lanes/G03-V08-falsifier.json": {
+      "sha256": "f5d8fc63ec76ae65c613b78d581f0b19e4aa2521ab244e56090d41aef44e1352",
+      "bytes": 915
+    },
+    "launch-overlay.json": {
+      "sha256": "12c8ff7fe4bac90580475f0ef64ffde53e81e752519fd2a4e4dc1df56d2a4d1a",
+      "bytes": 20253
+    },
+    "preflight.json": {
+      "sha256": "0be2f5217c9bbbc74e392c0ddaa1ab20d546772881a0bd6145f745810466094c",
+      "bytes": 9324
+    },
+    "proposed-pr-transport.json": {
+      "sha256": "18b98d572c410efe105c5b63ca83e2ef1eef925a214399e48afc45063f3fe3a4",
+      "bytes": 1048
+    },
+    "test-run.json": {
+      "sha256": "eae02b0d3038ef46034c576579d2dfad9e6c8442dd2ccc950a577ded1639d324",
+      "bytes": 2353
+    },
+    "workspace-verifier.json": {
+      "sha256": "47377d1ee6d0555268aeba77d54fae18580c9620dbe98c34eea7dca9366900aa",
+      "bytes": 1152
+    }
+  },
+  "unrelated_untracked_paths_preserved": [
+    ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-021/candidate-validation.json",
+    ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-021/pre-push-checks.json",
+    ".orchestration/remaining-work/convergence/H3-G02-20261008/generation-001/"
+  ],
+  "candidate_diff": {
+    "path_count": 97,
+    "base": "1bdf57b423ae84034184b8c4d2c441616c78301f",
+    "head": "e956722a0fc2109eb4651ce728e919e691162511",
+    "diff_manifest": ".orchestration/remaining-work/verification/H3-G03-20261008/generation-001/candidate-diff-manifest.json"
+  },
+  "gitleaks_scan": {
+    "command": "gitleaks dir .orchestration/remaining-work/verification/H3-G03-20261008/generation-001 --report-format=json --report-path=/private/tmp/h3-g03-final-gitleaks-rerun.json --no-banner --redact",
+    "report_sha256": "37a48bc8b2b34aa36a769136a7985611b3733fbe9bd6678f679d248cdffe9e57",
+    "match_count": 3,
+    "matched_rule": "generic-api-key",
+    "matched_fields": [
+      "preflight.json sourceauth_admin_sha",
+      "launch-overlay.json sourceauth_admin_sha",
+      "final-verification.json sourceauth_admin_sha"
+    ],
+    "disposition": "All three masked matches are the same public source-auth admin Git commit identity, confirmed by git cat-file -t=commit and exact equality to the fetched source-auth admin remote ref. This is a confirmed immutable Git SHA false positive, not a credential."
+  }
+}

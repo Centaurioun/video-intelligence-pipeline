@@ -1,0 +1,12 @@
+{
+  "run_id": "H3-G03-20261008-GEN-001",
+  "candidate_sha": "e956722a0fc2109eb4651ce728e919e691162511",
+  "candidate_tree": "2996b4cca1164ba7b145145dbfe0b908a1010f82",
+  "authority_sha": "a7b7585da021892ba81827908896cf239e87ad55",
+  "recorded_at_utc": "2026-10-08T06:23:49.274566+00:00",
+  "lane_id": "G03-V01-contract-provenance",
+  "status": "PASS",
+  "write_mode": "READ_ONLY_NO_REPOSITORY_WRITES",
+  "summary": "Verified exact candidate/tree, G01 matrix digest 32506cc4bc08ec0c73678f7cf335359c4061760e9e44ec0d277fe56ccb7720e3, current G02 review APPROVE and exact verification VERIFIED_PASS, current readiness derivation and all root identities. The G01 matrix current identity vector is retained, but its old G02 parked/G03 locked status is superseded by current Portfolio authority. No contract delta or unresolved blocking Problem found.",
+  "evidence": "G02 current authority record, G03 readiness derivation, G01 gen023 matrix, candidate commit/tree; SHA-bound current records."
+}

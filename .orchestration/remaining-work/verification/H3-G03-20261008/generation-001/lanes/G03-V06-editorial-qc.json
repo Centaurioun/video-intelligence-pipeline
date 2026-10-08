@@ -1,0 +1,12 @@
+{
+  "run_id": "H3-G03-20261008-GEN-001",
+  "candidate_sha": "e956722a0fc2109eb4651ce728e919e691162511",
+  "candidate_tree": "2996b4cca1164ba7b145145dbfe0b908a1010f82",
+  "authority_sha": "a7b7585da021892ba81827908896cf239e87ad55",
+  "recorded_at_utc": "2026-10-08T06:23:49.274566+00:00",
+  "lane_id": "G03-V06-editorial-qc",
+  "status": "PASS_WITH_REAL_PREVIEW_NOT_OBSERVED",
+  "write_mode": "READ_ONLY_NO_REPOSITORY_WRITES",
+  "summary": "E05 v1.0.1 accepted candidate e52b91d38a9f9c6651a4203eccbe59b03d908905/tree 890816e1cd1913fed7f745bf798957c7873d816f has APPROVE/NO_BLOCKING_FINDINGS and VERIFIED_PASS. E05 receipt fixture/production receipt blobs are exact in G02. Real visual/audio observation and production preview/QC remain NOT_OBSERVED.",
+  "evidence": "E05 v1.0.1 review SHA256 a619e3f44541bcc9d05723ee515bccf2c8fa2cc31453c0052b288551a478db6e; verification SHA256 4df0ffc5d6a302a6457e8badb426bbe23b79d253e77c80b65ca4d92ceacc11ea; G02 exact receipts."
+}

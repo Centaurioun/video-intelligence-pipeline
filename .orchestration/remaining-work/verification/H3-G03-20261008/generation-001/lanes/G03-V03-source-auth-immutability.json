@@ -1,0 +1,12 @@
+{
+  "run_id": "H3-G03-20261008-GEN-001",
+  "candidate_sha": "e956722a0fc2109eb4651ce728e919e691162511",
+  "candidate_tree": "2996b4cca1164ba7b145145dbfe0b908a1010f82",
+  "authority_sha": "a7b7585da021892ba81827908896cf239e87ad55",
+  "recorded_at_utc": "2026-10-08T06:23:49.274566+00:00",
+  "lane_id": "G03-V03-source-auth-immutability",
+  "status": "PASS",
+  "write_mode": "READ_ONLY_NO_REPOSITORY_WRITES",
+  "summary": "Current G02 exact candidate sourceauth receipt uses admin d766def9d22978328e8767ce7cc769956f41df15; requested retrieval path is AUTHORIZED_CURRENT, no unrelated grant. Three historical path findings are classified historical-only after ordinal-6 resolution; no source mutation/protected media execution. Preserve separate stale-local-admin full-workspace verifier failures as baseline, not PASS.",
+  "evidence": "G02 final exact verification SHA256 e70e657c0ace4782d2db219fb97ac20623107c8945e3a3916f2b954023129fce; sourceauth resolution SHA256 d50d3534ceae6b599fa0684c6405d56c733c60478850eb47ad22c751782670e9; current G02 Atlas record."
+}

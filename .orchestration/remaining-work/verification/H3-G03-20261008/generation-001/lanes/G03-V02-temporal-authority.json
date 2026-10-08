@@ -1,0 +1,12 @@
+{
+  "run_id": "H3-G03-20261008-GEN-001",
+  "candidate_sha": "e956722a0fc2109eb4651ce728e919e691162511",
+  "candidate_tree": "2996b4cca1164ba7b145145dbfe0b908a1010f82",
+  "authority_sha": "a7b7585da021892ba81827908896cf239e87ad55",
+  "recorded_at_utc": "2026-10-08T06:23:49.274566+00:00",
+  "lane_id": "G03-V02-temporal-authority",
+  "status": "PASS_WITH_NONBLOCKING_CLARITY_RISK",
+  "write_mode": "READ_ONLY_NO_REPOSITORY_WRITES",
+  "summary": "No semantic timestamp promoted to exact edit boundary; source-native integer PTS/timebase and VFR nonuniform-PTS guards remain. Preserve C05 timestamp_human rounded display as locator-only/nonbinding, without adjacent field qualifier, as nonblocking clarity risk. D05-specific temporal evidence is NOT_OBSERVED.",
+  "evidence": "C05 temporal critic and candidate retrieval/refinement modules; G02 tests test_nonuniform_pts_are_used_verbatim_never_nominal_fps; exact G02 test evidence."
+}

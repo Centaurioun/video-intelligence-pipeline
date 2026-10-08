@@ -1,0 +1,57 @@
+{
+  "run_id": "H3-G03-20261008-GEN-001",
+  "candidate_sha": "e956722a0fc2109eb4651ce728e919e691162511",
+  "candidate_tree": "2996b4cca1164ba7b145145dbfe0b908a1010f82",
+  "authority_sha": "a7b7585da021892ba81827908896cf239e87ad55",
+  "recorded_at_utc": "2026-10-08T06:23:49.274566+00:00",
+  "status": "PASS",
+  "environment": {
+    "python": "3.14.7",
+    "pytest": "8.3.3",
+    "environment": "existing project .venv; no mutation/install",
+    "pythonpath": "src:experiments:."
+  },
+  "command_template": "env PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest <suite> -q",
+  "candidate_worktree": "/private/tmp/h3-g03-g02candidate-20261008",
+  "suites": {
+    "tests/vip_fvs": "594 passed in 3.52s",
+    "tests/gate0": "477 passed in 126.65s",
+    "tests/gate1": "120 passed in 0.51s",
+    "tests/gate2": "99 passed in 0.08s"
+  },
+  "total_passed": 1290,
+  "compileall": "PASS on all five files changed by exact G02 candidate",
+  "diff_check": "PASS on exact candidate parent..candidate",
+  "changed_paths": [
+    "tests/vip_fvs/adversarial/test_real_prepare_plan_authority_v3.py",
+    "tests/vip_fvs/adversarial/test_v5_semantic_identity.py",
+    "tests/vip_fvs/integration/test_real_source_prepare.py",
+    "tests/vip_fvs/integration/test_review_bundle_persistence.py",
+    "tests/vip_fvs/unit/test_refinement_adapter.py"
+  ],
+  "product_path_changes_in_G03": "NONE",
+  "attempt_diagnostics": [
+    {
+      "status": "ENVIRONMENT_SETUP_FAILURE",
+      "command": "python3 -m pytest ...",
+      "result": "system Python 3.14 had no pytest"
+    },
+    {
+      "status": "COLLECTION_SETUP_FAILURE",
+      "result": "initial pytest lacked source-layout PYTHONPATH"
+    },
+    {
+      "status": "PREREQUISITE_MISMATCH",
+      "environment": "existing .venv-gate0 Python 3.11.9/pytest 8.3.3",
+      "result": "593 VIP tests passed; one collection failure because jsonschema absent from that env; no behavioral issue asserted"
+    },
+    {
+      "status": "INVOCATION_SHAPE_FAILURE",
+      "result": "combining suite roots caused duplicate test module basename import mismatch; reran suite roots separately"
+    },
+    {
+      "status": "PASS",
+      "result": "used existing project .venv with pytest/jsonschema present and expected src:experiments:. import path; all four suite runs passed"
+    }
+  ]
+}

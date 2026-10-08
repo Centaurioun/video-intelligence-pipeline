@@ -1,0 +1,12 @@
+{
+  "run_id": "H3-G03-20261008-GEN-001",
+  "candidate_sha": "e956722a0fc2109eb4651ce728e919e691162511",
+  "candidate_tree": "2996b4cca1164ba7b145145dbfe0b908a1010f82",
+  "authority_sha": "a7b7585da021892ba81827908896cf239e87ad55",
+  "recorded_at_utc": "2026-10-08T06:23:49.274566+00:00",
+  "lane_id": "G03-V05-index-recovery",
+  "status": "PASS_WITH_MODALITY_LIMIT",
+  "write_mode": "READ_ONLY_NO_REPOSITORY_WRITES",
+  "summary": "Fresh final suite passes 594 VIP FVS and 99 Gate-2 tests. Evidence covers manifest-bound index/retrieval, read-only queries, recovery/disposition, restart replay, fault fail-closed, and local CLI cases. Full audio/other-modality execution breadth is NOT_OBSERVED.",
+  "evidence": "Fresh G03 test-run receipt; G02 exact candidate test evidence; test IDs and source locations in lane notes."
+}
