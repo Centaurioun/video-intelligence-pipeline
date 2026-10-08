@@ -1,0 +1,23 @@
+{
+  "schema_version": "portfolio-area-g02-gen002-blocked-consumption-verification.v1",
+  "record_id": "PORTFOLIO-G02-GEN002-BLOCKED-EXACT-VERIFICATION-20261008-001",
+  "candidate_sha": "187e7a8e67bff576d374ad19e4a68f0f69d88048",
+  "candidate_tree": "224c7c0eeeb16ab445478372ec93d7a63a888308",
+  "area_G_head": "beb8045513145569cfeb8fc0744369585c0f44fb",
+  "portfolio_authority_base": "aec3c27fa838187d44342510584a99f72e16dd5a",
+  "canonical_main_sha": "1bdf57b423ae84034184b8c4d2c441616c78301f",
+  "checks": {
+    "fresh_refs_fetchback_exact": [
+      "PASS: origin/main=1bdf57b423ae84034184b8c4d2c441616c78301f",
+      "PASS: controller/area/G=beb8045513145569cfeb8fc0744369585c0f44fb",
+      "PASS: execution candidate=187e7a8e67bff576d374ad19e4a68f0f69d88048"
+    ],
+    "handoff_digest_and_candidate_tree": "PASS",
+    "problem_record_digest_and_open_status": "PASS",
+    "A07_dependency_tree_presence": "PASS: exact blob 09060add4a3ae609ae4e9b95c14c83f558346263 in accepted A05/A06/A07; absent from fresh main",
+    "authorized_closure_scope": "PASS: 18 unique paths; required path excluded",
+    "focused_test_failure": "PASS: 297 passed, 1 failed; failure reproduced after checkpoint",
+    "halt_boundary": "PASS: no later roots integrated; G03 remains locked; main unchanged"
+  },
+  "disposition": "VERIFIED_BLOCKED_AT_NEW_OWNER_BOUNDARY; candidate is partial and not accepted as current G02."
+}
