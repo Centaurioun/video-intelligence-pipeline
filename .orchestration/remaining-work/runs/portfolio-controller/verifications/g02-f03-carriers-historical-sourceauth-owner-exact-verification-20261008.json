@@ -1,0 +1,58 @@
+{
+  "schema_version": "portfolio-owner-authority-verification.v2",
+  "receipt_id": "G02-F03-CARRIERS-HISTORICAL-SOURCEAUTH-OWNER-EXACT-VERIFICATION-20261008-001",
+  "status": "VERIFIED_PASS_FOR_AUTHORIZATION_RECEIPT_SCOPE",
+  "candidate": {
+    "base": "d586fb996e6cc3d04c5d7c772d4146ae6df31fd7",
+    "sha": "3a4655b12f083b70ef616e9480162d9112fab58c",
+    "tree": "6e5206657d36b85980595bead3a01ec891fd1b8b",
+    "parent": "d586fb996e6cc3d04c5d7c772d4146ae6df31fd7"
+  },
+  "review_ref": ".orchestration/remaining-work/runs/portfolio-controller/reviews/g02-f03-carriers-historical-sourceauth-owner-review-20261008.json",
+  "review_disposition": "APPROVE",
+  "changed_path_scope": {
+    "expected": [
+      ".orchestration/remaining-work/runs/portfolio-controller/owner-authorization-g02-f03-carriers-and-historical-source-presence-20261008.json"
+    ],
+    "observed": [
+      ".orchestration/remaining-work/runs/portfolio-controller/owner-authorization-g02-f03-carriers-and-historical-source-presence-20261008.json"
+    ],
+    "result": "PASS"
+  },
+  "exact_verification": {
+    "authorization_json_parse": "PASS",
+    "candidate_parent_and_tree": "PASS",
+    "git_diff_check": "PASS",
+    "atlas_verifier": "PASS with PYTHONPATH=src:.",
+    "candidate_scope_gitleaks": "PASS_NO_LEAKS",
+    "F03_artifact_blobs_and_100644_modes": "PASS against c9973e1e59217c0b51d52d58422d8908219e2a77/tree 99676eb6187809ce28ae7829b19246e52288caec; all five absent from G02 base d6bccdc0769251709a334a96b788c2ca8d9bb510",
+    "historical_source_exact_candidate_blob_mode_tree_and_write_domain_checks": "PASS for all nine paths across H3-A07, H3-D01, H3-D02, H3-D05, and H3-F03",
+    "clean_remote_derived_G02_source_authority_baseline": {
+      "admin_commit": "21513b7c7fb3c4ef2586742a89e225cc7ea6ba0d",
+      "authorized_current_path": "src/vip_fvs/multi_source_retrieval.py",
+      "new_historical_paths_not_yet_registered": 9,
+      "inherited_unauthorized_count": 3,
+      "inherited_unauthorized_paths": [
+        "src/vip_fvs/multi_source_index.py",
+        "src/vip_fvs/multi_source_lifecycle.py",
+        "src/vip_fvs/multi_source_recovery.py"
+      ],
+      "inherited_paths_status": "UNAUTHORIZED_NOT_PASS"
+    },
+    "workspace_verifier": {
+      "status": "NOT_PASS_PREEXISTING_CONTROLLER_CHECKOUT",
+      "observed_admin_commit": "6f954a59584ae994b33d60cb20c3c7ce5ddd10f6",
+      "remote_admin_commit": "21513b7c7fb3c4ef2586742a89e225cc7ea6ba0d",
+      "failures": [
+        "controller worktree is not on main",
+        "pre-existing reference-pack source/map integrity",
+        "pre-existing prototype .env.local absent or not ignored",
+        "source-auth verifier in this shared checkout resolves the stale local admin branch and reports four paths: multi_source_index.py, multi_source_lifecycle.py, multi_source_recovery.py, and semantic_index.py"
+      ],
+      "inherited_findings_suppressed": false,
+      "clean_remote_derived_G02_source_auth_baseline_is_recorded_separately": true
+    },
+    "no_current_write_expansion_or_verifier_schema_change": "PASS"
+  },
+  "scope_limit": "This verifies the owner authorization receipt and exact evidence bindings only; it does not claim source-authority amendment publication, G02 integration, or G02 VERIFIED."
+}
