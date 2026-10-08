@@ -136,7 +136,7 @@ The expected lower bound is **16 live refs** after the 50 and 18 ready groups ar
 
 ## Deliverables and blockers
 
-- Historical index additions and current-state pointer updates are included in the documentation-only draft PR from `codex/branch-history-consolidation-20261009` (link added after creation).
+- Historical index additions and current-state pointer updates are included in [draft PR #63](https://github.com/Centaurioun/video-intelligence-pipeline/pull/63) from `codex/branch-history-consolidation-20261009`.
 - The external proposal manifest contains all 70 exact name/HEAD/tree values, direct-parent/ledger recovery witnesses, worktree evidence and retirement gates.
 - Current blockers are limited to the two local/upstream dependencies above, completion of PR review/merge for the 50 decision refs, and separate owner authorization for the eventual deletions.
 - No product code, source trust root, archive ref, Ruleset, open-PR head, pre-existing local branch, worktree registration, or dirty file was modified. This task created one new local documentation branch and worktree for the requested draft PR.
