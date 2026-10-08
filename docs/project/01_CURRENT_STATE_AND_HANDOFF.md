@@ -1,5 +1,30 @@
 # Video Intelligence Pipeline — Current State & Handoff
 
+> **2026-10-08 fresh-session/current authority:** Canonical product adoption is COMPLETE through protected PR #57 (merge `e752c2fc45b533a0c679a32459225d37165a7722`), and preservation audit PR #58 merged at `f4e40c2cba18f85e6f283113e8d7d48c4205dff8`. The historical execution-active notes below are superseded where inconsistent. Read section 0C, then `docs/project/07_2026-10-08_CANONICAL_ADOPTION_AND_DECISION_RECOVERY.md`; terminal authority lives at `controller/remaining-work/authoritative@a81104f47667a7f9ee1f47a86e1bfe711bfa2dd4`. No branch cleanup or broader Gate promotion has occurred.
+
+## 0C. 2026-10-08 — Canonical Product Adoption, Verified Terminal Scope, Historical Retention
+
+**Verified GitHub anchors:**
+
+- Protected `main` merged the **exact** G02 candidate `e956722a0fc2109eb4651ce728e919e691162511` (tree `2996b4cca1164ba7b145145dbfe0b908a1010f82`) through [PR #57](https://github.com/Centaurioun/video-intelligence-pipeline/pull/57) at commit `e752c2fc45b533a0c679a32459225d37165a7722`. Compared with that frozen candidate, the merged product tree has no changed paths.
+- [PR #58](https://github.com/Centaurioun/video-intelligence-pipeline/pull/58) committed a **non-destructive** inventory and a gated branch-preservation strategy; this inventory **does not yet prove Git-object recovery**.
+- `controller/remaining-work/authoritative@a81104f47667a7f9ee1f47a86e1bfe711bfa2dd4` is the verified terminal Portfolio control-plane. `controller/area/G@988b8790cc45ad1c1093f0d1ebbae15ab0716f38` contains G03 final evidence. Terminal G02 and G03 are both **VERIFIED for the currently authorized local-first scope**; no blocking current-scope Problems.
+- Terminal G03 receipt reports eight independent lanes with no blocking findings and 1,290 passing candidate regressions (VIP-FVS 594, Gate 0 477, Gate 1 120, Gate 2 99). No new GitHub PR-host CI/status was observed at integration; this is attributed evidence, not a new test run.
+- The source-authorization trust root is `execution/execution-portfolio-20260924-v1/bootstrap@d766def9d22978328e8767ce7cc769956f41df15`; unchanged verifier on the exact G02 with that fetched admin root produced **zero unauthorized source paths**. The full workspace verifier separately retained inherited checkout/reference-pack/prototype environment findings and must NOT be reported PASS.
+- **Control-plane synchronization is not yet complete on `main`:** the `main` Atlas is an earlier snapshot with H3 states that do not match terminal Portfolio authority, and its progress.json remains 63 build / 60 verified. Even the terminal Portfolio progress.json is stale (99/97) relative to its all-33-H3-VERIFIED Atlas. Do not silently change percentages; separately reconcile the Atlas, prompt/evidence references, and derived rollups with independent verification.
+
+**Current scope and safety:**
+
+- Source-native PTS/timebase is still required for exact temporal decisions; the C05 rounded `timestamp_human` value is display-only and has a nonblocking clarity risk.
+- Real-media audio/visual QC, broader modalities, protected/archive execution, provider/cloud/model downloads, production render/export, archive-scale reliability, benchmark winner and Gate promotion remain NOT_OBSERVED and/or NOT_AUTHORIZED as appropriate; no semantic/model timestamp has acquired frame-boundary authority.
+- Existing source media stays immutable. Technical or synthetic success is not a human editorial selection.
+- **No branch deletions** have occurred. Historical rejected-alternatives rationale is preserved on main at `docs/superpowers/specs/2026-09-23-execution-portfolio-rejected-alternatives.md`. The old preservation tag and ledger cover an earlier era only. The branch-head inventory, phased decision preservation, object-reachability/restore gate and deletion limits now live in `docs/audits/2026-10-08-branch-head-inventory.json` and `docs/audits/2026-10-08-main-adoption-and-branch-preservation-plan.md`.
+- The admin trust-root branch, terminal controller heads, active/open PR heads, uncommitted or worktree-checked-out branches and any not-yet-recovered unique history are **retained**, not subject to blanket deletion.
+
+**Next non-destructive frontier:** independent review/acceptance of this state reconciliation; separately verified terminal control-plane migration or precise canonical authority-pointer protocol; decision-history index and fresh object-reachable recovery archive with restore tests; then owner-reviewed, SHA-locked per-branch deletion proposals. No additional H3 product build work is READY under the completed authorized scope.
+
+**Detailed exact-evidence index:** `docs/project/07_2026-10-08_CANONICAL_ADOPTION_AND_DECISION_RECOVERY.md`. Read historical sections 0A/0B below for provenance, not as current dispatch instructions.
+
 > **Fresh-session continuity (execution-active):** after the standard bootstrap, read `docs/project/05_FRESH_SESSION_HANDOFF_2026-10-03_EXECUTION_ACTIVE_BATCH_002.md`. The older pre-dispatch status below is historical where it conflicts: Batch-001 has been dispatched/reconciled, Batch-002 is prepared but not yet dispatched, and the current controller state is authoritative.
 
 ## 0A. 2026-10-03 Remaining-Work Execution Atlas Current-State Override
