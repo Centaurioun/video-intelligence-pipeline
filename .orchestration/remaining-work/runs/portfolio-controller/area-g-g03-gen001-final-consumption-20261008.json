@@ -1,0 +1,139 @@
+{
+  "schema_version": "portfolio-g03-final-consumption.v1",
+  "record_id": "PORTFOLIO-G03-GEN001-FINAL-CONSUMPTION-20261008-001",
+  "goal_id": "REMAINING_WORK_PORTFOLIO_CONTROLLER_CONTINUOUS_COMPLETION",
+  "portfolio_authority_parent": "a7b7585da021892ba81827908896cf239e87ad55",
+  "area_g_controller_head": "988b8790cc45ad1c1093f0d1ebbae15ab0716f38",
+  "area_g_handoff_ref": "refs/heads/controller/area/G@988b8790cc45ad1c1093f0d1ebbae15ab0716f38:.orchestration/remaining-work/verification/H3-G03-20261008/generation-001/portfolio-handoff.json",
+  "area_g_handoff_sha256": "87ad8f68930ba33079a805d83380a02e7af832b5ae19a940ccf538961c3f6d9f",
+  "final_verification_ref": "refs/heads/controller/area/G@988b8790cc45ad1c1093f0d1ebbae15ab0716f38:.orchestration/remaining-work/verification/H3-G03-20261008/generation-001/final-verification.json",
+  "final_verification_sha256": "0dc1f9e81a83425256c0a56b8d218a70bba9be6f2f086fdf80b2ae60ac0c73e4",
+  "disposition": "VERIFIED",
+  "g03_disposition": "VERIFIED_FOR_CURRENT_AUTHORIZED_LOCAL_FIRST_SCOPE",
+  "candidate": {
+    "sha": "e956722a0fc2109eb4651ce728e919e691162511",
+    "tree": "2996b4cca1164ba7b145145dbfe0b908a1010f82",
+    "branch": "refs/remotes/origin/execution/h3-g02-integration-gen3-20261008"
+  },
+  "portfolio_authority_sha": "a7b7585da021892ba81827908896cf239e87ad55",
+  "frozen_core_sha256": "da812bd7d354a0b323fde1e7446ea1742e396b195c2f8cf3b9e2f0e28740abfe",
+  "g01_matrix_sha256": "32506cc4bc08ec0c73678f7cf335359c4061760e9e44ec0d277fe56ccb7720e3",
+  "verified_roots": {
+    "H3-A07": {
+      "sha": "a7f57f08d8b3755a81751627a9566088633129f3",
+      "tree": "b2f32c8908ed57be92494b9603168817269bca61",
+      "state": "VERIFIED",
+      "review": "PASS_NO_FINDINGS",
+      "review_ref": ".orchestration/remaining-work/runs/portfolio-controller/area-a07-acceptance-g01-readiness-20261007.json",
+      "verification": "PASS_EXACT_CANDIDATE",
+      "verification_ref": ".orchestration/remaining-work/runs/H3-A07/verification.json"
+    },
+    "H3-B05": {
+      "sha": "7daf80e7acac7ef33ff5958dde753415992e578f",
+      "tree": "bbd4bd4373c1d0ed72da39f8a9cc0c4cf986c941",
+      "state": "VERIFIED",
+      "review": "APPROVE",
+      "review_ref": ".orchestration/remaining-work/runs/H3-B05/canonical-adoption-review-20261007.json",
+      "verification": "VERIFIED_PASS",
+      "verification_ref": ".orchestration/remaining-work/runs/H3-B05/canonical-adoption-20261007.json#VERIFIED"
+    },
+    "H3-C05": {
+      "sha": "8058309f465d87cb2b468e830cdb711a20ad59b4",
+      "tree": "3c44fb9e5d87229bc365543cd0329b5ab070ae3a",
+      "state": "VERIFIED",
+      "review": "APPROVE_WITH_NONBLOCKING_SUGGESTION",
+      "review_ref": ".orchestration/remaining-work/runs/H3-C05/reviews/final-feature-review-20261007.json",
+      "verification": "VERIFIED_PASS",
+      "verification_ref": ".orchestration/remaining-work/runs/H3-C05/fresh-verification-20261007/verification.json"
+    },
+    "H3-D05": {
+      "sha": "766a04213d95b1aba22dd09146471bbf30801635",
+      "tree": "1e46eb8996a8b38d1ee99e0137efe5bc2903bbab",
+      "state": "VERIFIED",
+      "review": "APPROVE_NO_BLOCKING_FINDINGS",
+      "review_ref": ".orchestration/remaining-work/runs/portfolio-controller/area-d05-acceptance-20261007.json#fresh_reconciliation",
+      "verification": "VERIFIED_EXACT_TREE_AND_TESTS",
+      "verification_ref": ".orchestration/remaining-work/runs/portfolio-controller/area-d05-acceptance-20261007.json#fresh_reconciliation"
+    },
+    "H3-E05": {
+      "sha": "e52b91d38a9f9c6651a4203eccbe59b03d908905",
+      "tree": "890816e1cd1913fed7f745bf798957c7873d816f",
+      "state": "VERIFIED",
+      "review": "APPROVE_NO_BLOCKING_FINDINGS",
+      "review_ref": ".orchestration/remaining-work/runs/H3-E05/requalification-v1.0.1/review.json",
+      "verification": "VERIFIED_PASS",
+      "verification_ref": ".orchestration/remaining-work/runs/H3-E05/requalification-v1.0.1/verification.json"
+    },
+    "H3-F03": {
+      "sha": "c9973e1e59217c0b51d52d58422d8908219e2a77",
+      "tree": "99676eb6187809ce28ae7829b19246e52288caec",
+      "state": "VERIFIED",
+      "review": "APPROVE",
+      "review_ref": ".orchestration/remaining-work/runs/H3-F03/fresh-authority-reconciliation-20261007.json",
+      "verification": "VERIFIED_PASS",
+      "verification_ref": ".orchestration/remaining-work/runs/H3-F03/fresh-authority-reconciliation-20261007.json#VERIFIED"
+    }
+  },
+  "independent_lanes": {
+    "G03-V01-contract-provenance": "PASS",
+    "G03-V02-temporal-authority": "PASS_WITH_NONBLOCKING_CLARITY_RISK",
+    "G03-V03-source-auth-immutability": "PASS",
+    "G03-V04-local-only-egress-model": "PASS_WITH_EXCLUDED_SCOPE_NOT_OBSERVED",
+    "G03-V05-index-recovery": "PASS_WITH_MODALITY_LIMIT",
+    "G03-V06-editorial-qc": "PASS_WITH_REAL_PREVIEW_NOT_OBSERVED",
+    "G03-V07-atlas-integrity": "PASS",
+    "G03-V08-falsifier": "PASS_NO_COUNTEREXAMPLE"
+  },
+  "blocking_problems": [],
+  "nonblocking_caveats": [
+    "C05 timestamp_human rounded locator representation has nonblocking clarity risk; preserve display-only/nonbinding interpretation.",
+    "Audio/other modality execution, fresh real-media visual/audio preview/QC, provider/cloud/model activity, production export, archive/protected execution, Gate promotion, benchmark winner, Gate-2 real M4 remain NOT_OBSERVED/NOT_AUTHORIZED.",
+    "Local refs/heads/main remains two commits behind origin/main and is checked out in another registered worktree; no mutation attempted. origin/main and proposed target base are 1bdf57b423ae84034184b8c4d2c441616c78301f."
+  ],
+  "regression_suites": {
+    "tests/vip_fvs": "594 passed in 3.52s",
+    "tests/gate0": "477 passed in 126.65s",
+    "tests/gate1": "120 passed in 0.51s",
+    "tests/gate2": "99 passed in 0.08s"
+  },
+  "atlas_verification": "PASS_CURRENT_AUTHORITATIVE_ATLAS",
+  "g02_source_authority": {
+    "portfolio_receipt_ref": ".orchestration/remaining-work/runs/portfolio-controller/verifications/g02-sourceauth-ordinal6-exact-verification-20261008.json",
+    "portfolio_receipt_sha256": "00dc3178631ec20ec6cb4ab02460f970bf16c95ada6c7656aef0cfb751566ccd",
+    "status": "PASS_UNAUTHORIZED_COUNT_ZERO_ON_EXACT_G02_CANDIDATE"
+  },
+  "scope_outcomes": {
+    "product_paths_changed_by_g03": false,
+    "canonical_main_mutated": false,
+    "protected_main_pr_created": false,
+    "protected_main_merge_authorized": false,
+    "gate_promotion": false,
+    "provider_cloud_model_download": false,
+    "production_export": false
+  },
+  "proposed_transport": {
+    "base": "1bdf57b423ae84034184b8c4d2c441616c78301f",
+    "head": "e956722a0fc2109eb4651ce728e919e691162511",
+    "merge_base": "1bdf57b423ae84034184b8c4d2c441616c78301f",
+    "changed_path_count": 97,
+    "transport": "PROPOSED_PROTECTED_MAIN_PR_FOR_OWNER_REVIEW; NOT_CREATED; NOT_MERGED",
+    "diff_manifest_ref": ".orchestration/remaining-work/verification/H3-G03-20261008/generation-001/candidate-diff-manifest.json",
+    "proposed_pr_ref": ".orchestration/remaining-work/verification/H3-G03-20261008/generation-001/proposed-pr-transport.json",
+    "merge_base_sha": "1bdf57b423ae84034184b8c4d2c441616c78301f"
+  },
+  "owner_boundary": "Any protected-main PR/adoption requires a separate owner decision; no PR was created and no main mutation occurred.",
+  "portfolio_disposition": "VERIFIED_CURRENT_AUTHORIZED_LOCAL_FIRST_SCOPE_COMPLETE_PENDING_ANY_SEPARATE_CANONICAL_ADOPTION_DECISION",
+  "independent_portfolio_review": {
+    "ref": "runs/portfolio-controller/reviews/area-g-g03-gen001-portfolio-consumption-review-20261008.json",
+    "sha256": "0ec8cbd334819a7ce6bee3be3f6fab81a7bc70008aec274b5860d7398fa90795",
+    "disposition": "APPROVE"
+  },
+  "portfolio_exact_verification": {
+    "atlas_verifier": "PASS",
+    "candidate_root_lane_test_bindings": "PASS_EXACT",
+    "consumption_receipt_hash_pointer_check": "PASS",
+    "git_diff_check": "PASS",
+    "changed_file_secret_scan": "PASS",
+    "workspace_verifier": "FAIL_WITH_INHERITED_CHECKOUT_REFERENCE_ENVIRONMENT_AND_STALE_LOCAL_ADMIN_FINDINGS_RECORDED_IN_CONTROL_PLANE"
+  }
+}

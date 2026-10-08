@@ -3006,8 +3006,23 @@
       "title": "Close parallel verification/review debt and issue final current-scope local-first readiness receipt",
       "parent_id": "H2-G2",
       "weight": 1,
-      "state": "READY",
-      "candidate_generation": null,
+      "state": "VERIFIED",
+      "candidate_generation": {
+        "sha": "e956722a0fc2109eb4651ce728e919e691162511",
+        "tree": "2996b4cca1164ba7b145145dbfe0b908a1010f82",
+        "run_id": "H3-G03-20261008-GEN-001",
+        "prompt_core_version": "h3-g03-core-v1.0.1",
+        "overlay_version": "generation-001-area-g-verify-only",
+        "contract_fingerprints": {
+          "canonical_contracts": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b",
+          "atlas_design": "164b8ebaa19beac8301be2f56fe2b66858722644"
+        },
+        "verification_ref": "runs/portfolio-controller/area-g-g03-gen001-final-consumption-20261008.json",
+        "verification_sha256": "91a446a8e95831d2c2371e4c2b968f124af6c6652a89abcb41607e345ff249e3",
+        "area_g_controller_head": "988b8790cc45ad1c1093f0d1ebbae15ab0716f38",
+        "area_g_final_verification_sha256": "0dc1f9e81a83425256c0a56b8d218a70bba9be6f2f086fdf80b2ae60ac0c73e4",
+        "portfolio_review_sha256": "0ec8cbd334819a7ce6bee3be3f6fab81a7bc70008aec274b5860d7398fa90795"
+      },
       "dependencies": [
         {
           "node_id": "H3-G02",
@@ -3058,12 +3073,12 @@
       "prompt_core_ref": ".orchestration/remaining-work/prompts/H3-G03/core.md",
       "prompt_core_sha256": "da812bd7d354a0b323fde1e7446ea1742e396b195c2f8cf3b9e2f0e28740abfe",
       "overlay_ref": null,
-      "verification_ref": null,
+      "verification_ref": "runs/portfolio-controller/area-g-g03-gen001-final-consumption-20261008.json",
       "problem_ids": [],
       "unlocks": [],
       "dependency_derivation_ref": "runs/portfolio-controller/g03-readiness-after-g02-verification-20261008-v2.json",
       "dependency_derivation_sha256": "a8b7b517690967ff66f1243aa1f5ff3238b3dc08888b241e35fcb03e758bd24b",
-      "readiness_disposition": "READY_FOR_AREA_G_G03; H3-G02 VERIFIED and all declared G03 hard dependencies mechanically satisfied; Area-G owns execution."
+      "readiness_disposition": "VERIFIED_FOR_CURRENT_AUTHORIZED_LOCAL_FIRST_SCOPE; final Area-G verification and exact consumption receipt bind G02 e956722a / tree 2996b4cc; no blocking problems; canonical adoption remains outside authorization."
     },
     {
       "id": "H3-D02",
