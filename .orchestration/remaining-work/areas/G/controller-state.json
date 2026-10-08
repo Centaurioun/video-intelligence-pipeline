@@ -1,4 +1,22 @@
 {
+  "active_area_g_status": "G01_GEN017_REVIEWED_VERIFIED_PUSHED; WAITING_FOR_PORTFOLIO_CONSUMPTION",
+  "active_g01_gen017": {
+    "authority_sha": "8b97b325c25973eaec92e52bafb20fe0c9839127",
+    "base_sha": "4faa957b33469d048f5018f245b3ecd8e23c3ed8",
+    "candidate_sha": "0091548e5bad20dc7f6b480a4f6df0368b95ac7f",
+    "candidate_tree": "ad2d212ae95c94cb57d7721e49333b77a2dc0b74",
+    "canonical_main_mutated": false,
+    "canonical_main_sha": "1bdf57b423ae84034184b8c4d2c441616c78301f",
+    "controller_remote_sha_at_fetchback": "f62cff97a4fd0fbceafb4515153b422516f3642f",
+    "exact_verification": "VERIFIED_PASS",
+    "g02": "PARKED_PENDING_PORTFOLIO_CONSUMPTION_AND_FRESH_OVERLAY_PREFLIGHT",
+    "g03": "LOCKED_PENDING_G02_VERIFIED_AND_PORTFOLIO_READY",
+    "gen3_target_local_worktree": "PRESERVED_AT_EXACT_AUTHORIZED_MAIN_BASE",
+    "gen3_target_remote_ref": "ABSENT_AT_FETCHBACK",
+    "handoff_push_status": "PUSHED_NONFORCE_AND_FETCHBACK_CONFIRMED",
+    "handoff_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-017/portfolio-handoff.json",
+    "review": "APPROVE"
+  },
   "canonical_main_observation": {
     "canonical_main_mutated": false,
     "local_sha": "3db8266985a900b0a8af562631b6c25f58ea8d0c",
@@ -860,16 +878,16 @@
     "H3-F03"
   ],
   "schema_version": 1,
-  "status": "G01_GEN017_REVIEWED_VERIFIED_HANDOFF_PENDING_PORTFOLIO_CONSUMPTION; G02_PARKED; G03_LOCKED",
+  "status": "G01_GEN017_REVIEWED_VERIFIED_PUSHED_WAITING_PORTFOLIO_CONSUMPTION; G02_PARKED; G03_LOCKED",
   "watch_automation_id": "area-g-dependency-watcher",
   "watch_health": {
-    "action": "Publish durable review/verification/handoff records and await current authoritative Portfolio consumption. G02 parked; G03 locked.",
-    "fresh_manual_fetch": "PASS authority=8b97b325c25973eaec92e52bafb20fe0c9839127; origin/main=1bdf57b423ae84034184b8c4d2c441616c78301f; Gen3 remote ref absent; exact local isolated Gen3 worktree at authorized base preserved.",
-    "owner_boundary_status": "CURRENT_AUTHORITY_PERMITS_EXACT_IN_DOMAIN_A06_A07_CLOSURE; final candidate sourceauth rerun remains an integration acceptance gate.",
-    "status": "G01_GEN017_HANDOFF_CHECKPOINT_PENDING_PORTFOLIO_CONSUMPTION"
+    "action": "Wait for current authoritative Portfolio consumption of exact Gen017 handoff. Do not begin G02 until fresh authority/overlay/preflight permits; G03 remains locked.",
+    "fresh_manual_fetch": "PASS authority=8b97b325c25973eaec92e52bafb20fe0c9839127; controller_remote=f62cff97a4fd0fbceafb4515153b422516f3642f; origin/main=1bdf57b423ae84034184b8c4d2c441616c78301f; Gen3 remote ref absent; authorized local Gen3 worktree preserved at exact base.",
+    "owner_boundary_status": "Gen3 authorization exact; G01 Gen017 reviewed/verified and fetched back; wait for Portfolio consumption before G02.",
+    "status": "G01_GEN017_PUSHED_WAITING_PORTFOLIO_CONSUMPTION_G02_PARKED_G03_LOCKED"
   },
   "watch_interval": "every_5_minutes",
   "watch_ref": "refs/heads/controller/remaining-work/authoritative",
-  "watch_sha": "5c73947f50d3fac1c26b9d86bc255a640589afaf",
+  "watch_sha": "8b97b325c25973eaec92e52bafb20fe0c9839127",
   "watch_sha_remote_verified": true
 }
