@@ -1,0 +1,24 @@
+{
+  "schema_version": "h3-g01-review.v1",
+  "run_id": "H3-G01-20261008-GEN-020",
+  "candidate_sha": "8a8b2bc2d7e244d9a958f172b5acb73e3a016258",
+  "candidate_tree": "1957b6e47a10e70cd5ee04eaebb2a1e30a8f5889",
+  "base_sha": "03c30bef57619eca50f64e6793b2e2e75a1c5d26",
+  "authority_sha": "414fe7f27c5e881c302c74209f72eff8cd2e8dfb",
+  "status": "APPROVE",
+  "reviewer_lane": "g020_review",
+  "model": "gpt-6-luna",
+  "reasoning": "medium",
+  "write_mode": "READ_ONLY",
+  "reviewed_scope": [
+    "exact authority/tree/snapshot/base bindings",
+    "seven-file generation-020 write-domain scope",
+    "A07 five-import dependency reconciliation and exact support/counts",
+    "six-root vector",
+    "existing G02 Gen3 branch/head/tree resume-only binding",
+    "G02 parked and G03 locked",
+    "no product mutation/test claims"
+  ],
+  "findings": [],
+  "limitation": "Control-plane artifacts only; no product integration or product tests."
+}

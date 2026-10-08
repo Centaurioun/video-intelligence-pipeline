@@ -1,0 +1,63 @@
+{
+  "schema_version": "h3-g01-portfolio-handoff.v1",
+  "task": "H3-G01",
+  "run_id": "H3-G01-20261008-GEN-020",
+  "authority_sha": "414fe7f27c5e881c302c74209f72eff8cd2e8dfb",
+  "base_sha": "03c30bef57619eca50f64e6793b2e2e75a1c5d26",
+  "candidate_sha": "8a8b2bc2d7e244d9a958f172b5acb73e3a016258",
+  "candidate_tree": "1957b6e47a10e70cd5ee04eaebb2a1e30a8f5889",
+  "matrix_ref": "convergence-matrix.json",
+  "matrix_sha256": "2a959f4071e254b268a32a1c59cae1305f6353909873666585a453d6071e58d9",
+  "launch_overlay_ref": "launch-overlay.json",
+  "launch_overlay_sha256": "972ba92a4722b8da198f50da54d461928a5458bb5100d1e6cc1f4bb2d89f8d05",
+  "resolution_plan_ref": "resolution-plan.json",
+  "resolution_plan_sha256": "5955c3b3a5b709d3e827453fc7a5712a477f5bd93d117d05a1d43b4271435274",
+  "candidate_validation_ref": "candidate-validation.json",
+  "candidate_validation_sha256": "7183ca7a66c1c0fe4d736e977e6382447cab7a37cdb83cd85d7c7c31e9c318c9",
+  "review_ref": "fresh-review.json",
+  "review_sha256": "0ef17f6b7d2e7c1dbbad670fb8099c6407a809949a22ff82620fc2244048edee",
+  "review": "APPROVE",
+  "verification_ref": "exact-verification.json",
+  "verification_sha256": "97e6c6ad108c79f9eb56250834b4f16f445ea9867efb62886c202ed058f7df32",
+  "verification": "VERIFIED_PASS",
+  "root_vector": [
+    {
+      "id": "H3-A07",
+      "sha": "a7f57f08d8b3755a81751627a9566088633129f3",
+      "tree": "b2f32c8908ed57be92494b9603168817269bca61"
+    },
+    {
+      "id": "H3-B05",
+      "sha": "7daf80e7acac7ef33ff5958dde753415992e578f",
+      "tree": "bbd4bd4373c1d0ed72da39f8a9cc0c4cf986c941"
+    },
+    {
+      "id": "H3-C05",
+      "sha": "8058309f465d87cb2b468e830cdb711a20ad59b4",
+      "tree": "3c44fb9e5d87229bc365543cd0329b5ab070ae3a"
+    },
+    {
+      "id": "H3-D05",
+      "sha": "766a04213d95b1aba22dd09146471bbf30801635",
+      "tree": "1e46eb8996a8b38d1ee99e0137efe5bc2903bbab"
+    },
+    {
+      "id": "H3-E05",
+      "sha": "e52b91d38a9f9c6651a4203eccbe59b03d908905",
+      "tree": "890816e1cd1913fed7f745bf798957c7873d816f"
+    },
+    {
+      "id": "H3-F03",
+      "sha": "c9973e1e59217c0b51d52d58422d8908219e2a77",
+      "tree": "99676eb6187809ce28ae7829b19246e52288caec"
+    }
+  ],
+  "g02": "PARKED; only resume the existing Gen3 branch/worktree at head 187e7a8e67bff576d374ad19e4a68f0f69d88048 / tree 224c7c0eeeb16ab445478372ec93d7a63a888308 after current Portfolio disposition and fresh exact overlay/preflight.",
+  "g03": "LOCKED until G02 VERIFIED and Portfolio records G03 READY.",
+  "canonical_main_sha": "1bdf57b423ae84034184b8c4d2c441616c78301f",
+  "canonical_main_mutated": false,
+  "area_e_ref_sha": "0d24ffba0d939c9ab7ee0187b9e29e5fdb49dcd7",
+  "product_tests": "NOT_RUN",
+  "status": "READY_FOR_PORTFOLIO_DISPOSITION; G02_PARKED; G03_LOCKED",
+  "push_status": "CANDIDATE_PUSHED_NONFORCE_AND_FETCHBACK_CONFIRMED"
+}
