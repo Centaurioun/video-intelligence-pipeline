@@ -1,0 +1,110 @@
+{
+  "area_e": {
+    "accepted_candidate_sha": "e52b91d38a9f9c6651a4203eccbe59b03d908905",
+    "core": "h3-e05-core-v1.0.1",
+    "ref": "refs/heads/controller/area/E",
+    "review": "APPROVE / NO_BLOCKING_FINDINGS",
+    "sha": "0d24ffba0d939c9ab7ee0187b9e29e5fdb49dcd7",
+    "verification": "VERIFIED_PASS"
+  },
+  "canonical_main": {
+    "mutated": false,
+    "sha": "1bdf57b423ae84034184b8c4d2c441616c78301f"
+  },
+  "canonical_main_mutated": false,
+  "g01_gen017_acceptance": {
+    "candidate_sha": "0091548e5bad20dc7f6b480a4f6df0368b95ac7f",
+    "matrix_sha256": "71a344ba4afa21c974ca75b7740fab80e1e3379deb1667285e0e4a3ddd8f9b8b",
+    "portfolio_acceptance_ref": ".orchestration/remaining-work/runs/portfolio-controller/area-g-g01-gen017-consumption-20261008.json",
+    "tree": "ad2d212ae95c94cb57d7721e49333b77a2dc0b74"
+  },
+  "g02": {
+    "branch": "execution/h3-g02-integration-gen3-20261008",
+    "head": "d6bccdc0769251709a334a96b788c2ca8d9bb510",
+    "tree": "7604f8655899b2cfff2b37dea23aae96529d4e66",
+    "use": "EXISTING_BRANCH_EXACT_HEAD; current control-receipt checkpoint; product branch history preserved.",
+    "remote_branch_exists": true,
+    "worktree": "/Users/yusuf/.codex/worktrees/h3-g02-integration-gen3-20261008/video-intelligence-pipeline"
+  },
+  "owner_a07_dependency_authorization": {
+    "authorization_id": "AUTHORIZE_OPTION_1_EXACT_A05_PREDECESSOR_SUPPORT_CLOSURE",
+    "blob": "09060add4a3ae609ae4e9b95c14c83f558346263",
+    "mode": "100755",
+    "path": "scripts/stage-b-build-app.sh",
+    "record_id": "OWNER-G02-A07-BASE-003-SINGLE-PATH-SUPPORT-20261008-001",
+    "ref": ".orchestration/remaining-work/runs/portfolio-controller/owner-authorization-g02-a07-base003-20261008.json",
+    "sha256": "fd1e6e9e0ee18d09ec0b5b4a9cfb3f37c4679740df97b2976da0104723271eb4"
+  },
+  "portfolio_authority": {
+    "ref": "refs/heads/controller/remaining-work/authoritative",
+    "sha": "e3eae2a7b2525a456b3a7009fbbb8a2126cf344d",
+    "tree": "60c61ab9ed3a332b212ce46cbbd6fed07fca9ee9",
+    "atlas_ref": ".orchestration/remaining-work/atlas/atlas.json",
+    "atlas_blob_oid": "e8dc085543ad3339d88f07667b48f5b254a8671d",
+    "atlas_sha256": "418b6a1d61dc13a6aced12bfc92324c3b3294399ab3312ea4f2af1916524f2ad"
+  },
+  "run_id": "H3-G01-20261008-GEN-021",
+  "schema_version": "h3-g01-authority-snapshot.v1",
+  "owner_f03_carriers": {
+    "ref": {
+      "ref": ".orchestration/remaining-work/runs/portfolio-controller/owner-authorization-g02-f03-carriers-and-historical-source-presence-20261008.json",
+      "sha256": "45dba12eb9919d051fbd86f34b98e6abe3efcce8fd286400506fee61847cb57f"
+    },
+    "authorization_id": "AUTHORIZE_G02_EXACT_F03_EVIDENCE_CARRIERS_AND_HISTORICAL_SOURCE_PRESENCE_20261008",
+    "carrier_count": 5,
+    "scope": "Exact immutable blobs/mode only; no execution/regeneration or evidence reclassification; no full F03 run-directory import."
+  },
+  "sourceauth_ordinal5": {
+    "admin_ref": "refs/heads/execution/execution-portfolio-20260924-v1/bootstrap",
+    "admin_sha": "b9a65df18b2eec64e482eeefc3aabcbff65a4926",
+    "admin_tree": "d5ffc04476fe66a26f9b98c22d54855a1837752e",
+    "publication": {
+      "ref": ".orchestration/remaining-work/runs/portfolio-controller/g02-sourceauth-ordinal5-publication-20261008.json",
+      "sha256": "e3260d4e013b2707a739b9a6b94dfd36e14d54b3f48ce70dde90329b4cec6756"
+    },
+    "review": {
+      "ref": ".orchestration/remaining-work/runs/portfolio-controller/reviews/g02-sourceauth-ordinal5-independent-review-20261008.json",
+      "sha256": "4e09acb33e81fa5e7d8464033900a4ac8ea455cdf12a35516e1ab5e36d7c8ba1"
+    },
+    "verification": {
+      "ref": ".orchestration/remaining-work/runs/portfolio-controller/verifications/g02-sourceauth-ordinal5-exact-verification-20261008.json",
+      "sha256": "88dce33dcfc8d168e361be56bcfc11584237564731b94ed46a7c09770ec95766"
+    },
+    "current_write_expansion": false,
+    "inherited_unauthorized_count": 3
+  },
+  "portfolio_receipts": {
+    "portfolio_owner_f03": {
+      "ref": ".orchestration/remaining-work/runs/portfolio-controller/owner-authorization-g02-f03-carriers-and-historical-source-presence-20261008.json",
+      "sha256": "45dba12eb9919d051fbd86f34b98e6abe3efcce8fd286400506fee61847cb57f"
+    },
+    "portfolio_owner_f03_review": {
+      "ref": ".orchestration/remaining-work/runs/portfolio-controller/reviews/g02-f03-carriers-historical-sourceauth-owner-review-20261008.json",
+      "sha256": "724cf30a965574da2006d6163595f68e7ed1f26242be11434655a5a1a2d9c640"
+    },
+    "portfolio_owner_f03_verification": {
+      "ref": ".orchestration/remaining-work/runs/portfolio-controller/verifications/g02-f03-carriers-historical-sourceauth-owner-exact-verification-20261008.json",
+      "sha256": "f5b8bf8460777d3a54f0e3ed8e72b57888a9db824cebd6c512ebaf77932e3a53"
+    },
+    "sourceauth_ordinal5_publication": {
+      "ref": ".orchestration/remaining-work/runs/portfolio-controller/g02-sourceauth-ordinal5-publication-20261008.json",
+      "sha256": "e3260d4e013b2707a739b9a6b94dfd36e14d54b3f48ce70dde90329b4cec6756"
+    },
+    "sourceauth_ordinal5_review": {
+      "ref": ".orchestration/remaining-work/runs/portfolio-controller/reviews/g02-sourceauth-ordinal5-independent-review-20261008.json",
+      "sha256": "4e09acb33e81fa5e7d8464033900a4ac8ea455cdf12a35516e1ab5e36d7c8ba1"
+    },
+    "sourceauth_ordinal5_verification": {
+      "ref": ".orchestration/remaining-work/runs/portfolio-controller/verifications/g02-sourceauth-ordinal5-exact-verification-20261008.json",
+      "sha256": "88dce33dcfc8d168e361be56bcfc11584237564731b94ed46a7c09770ec95766"
+    },
+    "g02_g01_consumption": {
+      "ref": ".orchestration/remaining-work/runs/portfolio-controller/area-g-g01-gen020-consumption-20261008.json",
+      "sha256": "f74ddbba8788b843ff04526a9c1df1fbd30916a00732ee0f8be1bd9ecdc82d18"
+    },
+    "g02_gen3_reconciliation": {
+      "ref": ".orchestration/remaining-work/runs/portfolio-controller/g02-gen3-authority-reconciliation-20261008.json",
+      "sha256": "99fdaa4af7d79832054f58c72c5de364b619bfde0fc5b0012f692450eeb8472e"
+    }
+  }
+}
