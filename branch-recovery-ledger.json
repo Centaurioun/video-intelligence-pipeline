@@ -4061,6 +4061,7 @@
   "inventory_semantics": "fresh remote ls-remote snapshot; one name-to-head/tree row per refs/heads branch",
   "recovery_method": "reachability-only archival commit with each distinct branch HEAD as a direct parent; no branch contents merged into product history",
   "schema_version": "vip.branch-recovery-ledger.v1",
-  "snapshot_time_utc": "2026-10-08T00:00:00Z",
+  "snapshot_time_precision": "Exact inventory collection instant was not recorded; snapshot date is 2026-10-08.",
+  "snapshot_time_utc": null,
   "source": "git@github.com:Centaurioun/video-intelligence-pipeline.git"
 }
