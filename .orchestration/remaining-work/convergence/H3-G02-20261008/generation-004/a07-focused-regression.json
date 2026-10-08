@@ -1,0 +1,47 @@
+{
+  "schema_version": "h3-g02-focused-regression-receipt.v1",
+  "run_id": "H3-G02-20261008-GEN-004-A07",
+  "problem_id": "H3-G02-A07-BASE-003",
+  "disposition": "CLOSED_PASS_EXACT_OWNER_AUTHORIZED_CLOSURE_AND_FOCUSED_REGRESSIONS",
+  "candidate_sha": "4ad22a67d2d4862fccc6804fab201d4d9bb4f3c8",
+  "candidate_tree": "d57f0acd447f1699fc481acdb6f1d166a6f66242",
+  "branch": "execution/h3-g02-integration-gen3-20261008",
+  "authorized_added_path": {
+    "path": "scripts/stage-b-build-app.sh",
+    "blob_oid": "09060add4a3ae609ae4e9b95c14c83f558346263",
+    "mode": "100755",
+    "executed": false
+  },
+  "tests": [
+    {
+      "command": "PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/gate0/unit/test_evidence_seal.py::test_task15_has_no_successor_behavior_delta",
+      "exit_code": 0,
+      "result": "1 passed in 0.08s"
+    },
+    {
+      "command": "PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/gate0/unit/evidence_dag_interface_manifest.py tests/gate0/unit/test_evidence_boundary.py tests/gate0/unit/test_evidence_projection.py tests/gate0/unit/test_evidence_seal.py",
+      "exit_code": 0,
+      "result": "298 passed, 1 warning in 139.74s",
+      "warning": "PytestCollectionWarning: TestContractError has __init__ and cannot be collected from evidence_dag_interface_manifest.py."
+    }
+  ],
+  "prior_attempts": [
+    {
+      "candidate_sha": "187e7a8e67bff576d374ad19e4a68f0f69d88048",
+      "exit_code": 1,
+      "result": "297 passed, 1 failed because exact authorized blob was uncommitted and the regression reads HEAD:<path>; after commit, isolated regression and full suite passed."
+    },
+    {
+      "candidate_sha": null,
+      "exit_code": null,
+      "result": "Earlier run was interrupted by controller before completion and is excluded from evidence."
+    }
+  ],
+  "problems_remaining": [
+    "H3-G02-A07-BASE-001",
+    "H3-G02-A07-BASE-002",
+    "H3-G02-F03-BASE-001"
+  ],
+  "canonical_main_mutated": false,
+  "provider_or_protected_execution": false
+}
