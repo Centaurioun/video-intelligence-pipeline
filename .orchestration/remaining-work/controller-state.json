@@ -16,7 +16,7 @@
     ".orchestration/remaining-work/convergence/H3-G02-20261008/generation-002/problems/H3-G02-A07-BASE-003.json"
   ],
   "known_local_lineage_ref": ".orchestration/remaining-work/bootstrap/known-local-lineage-20261003.json",
-  "next_chunk": "AREA_G_RECONCILE_G01_GEN017_TO_GEN018_FOR_EXACT_A05_SUPPORT_PATH; INDEPENDENT_REVIEW_AND_EXACT_VERIFY_BEFORE_G02_RESUME; KEEP_G03_LOCKED",
+  "next_chunk": "AREA_G_PUBLISH_FRESH_G02_GEN3_OVERLAY_AND_EXACT_PREFLIGHT_AFTER_PORTFOLIO_ACCEPTED_G01_GEN020; THEN_RESUME_EXISTING_BRANCH_AND_MATERIALIZE_SINGLE_AUTHORIZED_A07_SUPPORT_PATH; RERUN_FAILING_AND_FULL_FOCUSED_A07_SUITE; KEEP_G03_LOCKED",
   "toc_ref": ".orchestration/remaining-work/atlas/TABLE_OF_CONTENTS.md",
   "contract_registry_ref": ".orchestration/remaining-work/atlas/contract-registry.json",
   "authority_backlog_ref": ".orchestration/remaining-work/atlas/authority-backlog.json",
@@ -120,5 +120,6 @@
   "last_area_g_g01_gen017_consumption_sha256": "9e2cff7fa62d1c1f5f985dbafc5dc3907d6076a0da0d435a86b57194eac98061",
   "last_area_g_g01_gen017_candidate": "0091548e5bad20dc7f6b480a4f6df0368b95ac7f",
   "last_owner_authorization_g02_a07_base003_ref": ".orchestration/remaining-work/runs/portfolio-controller/owner-authorization-g02-a07-base003-20261008.json",
-  "last_owner_authorization_g02_a07_base003_sha256": "fd1e6e9e0ee18d09ec0b5b4a9cfb3f37c4679740df97b2976da0104723271eb4"
+  "last_owner_authorization_g02_a07_base003_sha256": "fd1e6e9e0ee18d09ec0b5b4a9cfb3f37c4679740df97b2976da0104723271eb4",
+  "waiting_frontier": "H3-G02 waits only for Area-G fresh exact overlay/preflight after G01 Gen020 Portfolio acceptance; G03 locked."
 }

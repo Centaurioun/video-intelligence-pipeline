@@ -1,0 +1,103 @@
+{
+  "a07_closure": {
+    "blob": "09060add4a3ae609ae4e9b95c14c83f558346263",
+    "fresh_main_exact_present": 0,
+    "fresh_main_missing_exact": 19,
+    "historical_gen011_receipt_rewritten": false,
+    "mode": "100755",
+    "ordered_entries": 20,
+    "overlap_paths": [
+      "tests/gate0/unit/test_evidence_seal.py"
+    ],
+    "owner_authorized_support_path": "scripts/stage-b-build-app.sh",
+    "owner_receipt_ref": ".orchestration/remaining-work/runs/portfolio-controller/owner-authorization-g02-a07-base003-20261008.json",
+    "owner_receipt_sha256": "fd1e6e9e0ee18d09ec0b5b4a9cfb3f37c4679740df97b2976da0104723271eb4",
+    "support_entries": 10,
+    "unique_paths": 19,
+    "whole_tree_import": false
+  },
+  "area_G_handoff_ref": "refs/heads/controller/area/G@9152550f5a7bc1b04f872e0965ecc4e2ae1f435d:.orchestration/remaining-work/convergence/H3-G01-20261007/generation-020/portfolio-handoff.json",
+  "area_G_handoff_sha256": "9cf7d44ed6982246567bd0e2f1bab101910e549c937de1b7f445b03010522617",
+  "area_G_head": "9152550f5a7bc1b04f872e0965ecc4e2ae1f435d",
+  "area_G_ref": "refs/heads/controller/area/G",
+  "area_G_review_ref": "refs/heads/controller/area/G@9152550f5a7bc1b04f872e0965ecc4e2ae1f435d:.orchestration/remaining-work/convergence/H3-G01-20261007/generation-020/fresh-review.json",
+  "area_G_review_sha256": "0ef17f6b7d2e7c1dbbad670fb8099c6407a809949a22ff82620fc2244048edee",
+  "area_G_verification_ref": "refs/heads/controller/area/G@9152550f5a7bc1b04f872e0965ecc4e2ae1f435d:.orchestration/remaining-work/convergence/H3-G01-20261007/generation-020/exact-verification.json",
+  "area_G_verification_sha256": "97e6c6ad108c79f9eb56250834b4f16f445ea9867efb62886c202ed058f7df32",
+  "artifact_refs": {
+    "authority_snapshot": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-020/authority-snapshot.json",
+    "matrix": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-020/convergence-matrix.json",
+    "overlay": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-020/launch-overlay.json",
+    "resolution_plan": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-020/resolution-plan.json",
+    "review": ".orchestration/remaining-work/runs/portfolio-controller/reviews/area-g-g01-gen020-independent-review-20261008.json",
+    "verification": ".orchestration/remaining-work/runs/portfolio-controller/verifications/area-g-g01-gen020-exact-verification-20261008.json"
+  },
+  "artifact_sha256": {
+    "authority_snapshot": "aa3a0a630edfe9220b605e7d3c265ca5ea60e352e93078d06fa80ad6d9a62a3e",
+    "launch_overlay": "972ba92a4722b8da198f50da54d461928a5458bb5100d1e6cc1f4bb2d89f8d05",
+    "matrix": "2a959f4071e254b268a32a1c59cae1305f6353909873666585a453d6071e58d9",
+    "resolution_plan": "5955c3b3a5b709d3e827453fc7a5712a477f5bd93d117d05a1d43b4271435274",
+    "review": "4942a238a3acdec58c3bf3bd066a0cc038301227902d251eb7f396b7d72c63fb",
+    "verification": "9a5006a4b45e0c37a1685f4d3f5834edf07e10e05ca7f53d3c026c08f3e8483d"
+  },
+  "candidate_is_ancestor_of_fetched_area_G_head": true,
+  "candidate_sha": "8a8b2bc2d7e244d9a958f172b5acb73e3a016258",
+  "candidate_tree": "1957b6e47a10e70cd5ee04eaebb2a1e30a8f5889",
+  "canonical_main_mutated": false,
+  "canonical_main_sha": "1bdf57b423ae84034184b8c4d2c441616c78301f",
+  "disposition": "ACCEPT_H3_G01_GEN020_VERIFIED_CONTROL_PLANE; G02 remains parked until Area-G publishes and passes fresh exact overlay/preflight; G03 remains locked.",
+  "g02": {
+    "branch": "refs/heads/execution/h3-g02-integration-gen3-20261008",
+    "head": "187e7a8e67bff576d374ad19e4a68f0f69d88048",
+    "product_mutation_by_portfolio": false,
+    "resume_existing_branch_only": true,
+    "state": "PARKED_PENDING_FRESH_G02_OVERLAY_AND_PREFLIGHT",
+    "tree": "224c7c0eeeb16ab445478372ec93d7a63a888308"
+  },
+  "g03": "LOCKED_UNTIL_G02_VERIFIED_AND_MECHANICALLY_READY",
+  "goal_id": "REMAINING_WORK_PORTFOLIO_CONTROLLER_CONTINUOUS_COMPLETION",
+  "portfolio_authority_before_sha": "414fe7f27c5e881c302c74209f72eff8cd2e8dfb",
+  "portfolio_review": "APPROVE",
+  "portfolio_verification": "VERIFIED_PASS",
+  "record_id": "PORTFOLIO-G01-GEN020-CONSUMPTION-20261008-001",
+  "root_vector": [
+    {
+      "id": "H3-A07",
+      "sha": "a7f57f08d8b3755a81751627a9566088633129f3",
+      "state": "VERIFIED",
+      "tree": "b2f32c8908ed57be92494b9603168817269bca61"
+    },
+    {
+      "id": "H3-B05",
+      "sha": "7daf80e7acac7ef33ff5958dde753415992e578f",
+      "state": "VERIFIED",
+      "tree": "bbd4bd4373c1d0ed72da39f8a9cc0c4cf986c941"
+    },
+    {
+      "id": "H3-C05",
+      "sha": "8058309f465d87cb2b468e830cdb711a20ad59b4",
+      "state": "VERIFIED",
+      "tree": "3c44fb9e5d87229bc365543cd0329b5ab070ae3a"
+    },
+    {
+      "id": "H3-D05",
+      "sha": "766a04213d95b1aba22dd09146471bbf30801635",
+      "state": "VERIFIED",
+      "tree": "1e46eb8996a8b38d1ee99e0137efe5bc2903bbab"
+    },
+    {
+      "id": "H3-E05",
+      "sha": "e52b91d38a9f9c6651a4203eccbe59b03d908905",
+      "state": "VERIFIED",
+      "tree": "890816e1cd1913fed7f745bf798957c7873d816f"
+    },
+    {
+      "id": "H3-F03",
+      "sha": "c9973e1e59217c0b51d52d58422d8908219e2a77",
+      "state": "VERIFIED",
+      "tree": "99676eb6187809ce28ae7829b19246e52288caec"
+    }
+  ],
+  "run_id": "H3-G01-20261008-GEN-020",
+  "schema_version": "portfolio-area-g01-gen020-consumption.v1"
+}

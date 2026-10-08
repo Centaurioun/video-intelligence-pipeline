@@ -9,5 +9,5 @@
   "ready_h3_ids": [],
   "build_progress_percent": 97,
   "verification_progress_percent": 97,
-  "note": "H3-G01 Gen017 remains VERIFIED. Owner authorized exactly one additional G02 predecessor support path: scripts/stage-b-build-app.sh blob 09060add4a3ae609ae4e9b95c14c83f558346263 mode 100755 from accepted A05/A06/A07. H3-G02 remains PARKED pending Area-G G01 Gen018 matrix/overlay refresh, independent review, exact verification, and fresh G02 overlay/preflight. H3-G03 remains locked."
+  "note": "H3-G01 Gen020 is VERIFIED at exact candidate 8a8b2bc2d7e244d9a958f172b5acb73e3a016258/tree 1957b6e47a10e70cd5ee04eaebb2a1e30a8f5889 after independent review and exact verification. It enumerates exactly one additional A07 predecessor support path: scripts/stage-b-build-app.sh blob 09060add4a3ae609ae4e9b95c14c83f558346263 mode 100755, with 10 support entries, 20 ordered entries, 19 unique paths. H3-G02 remains PARKED pending Area-G fresh exact G02 overlay/preflight to resume the existing Gen3 branch; H3-G03 remains LOCKED."
 }
