@@ -160,10 +160,10 @@
   },
   "current_turn_sync": {
     "active_branch": "controller/area/G",
-    "active_candidate_sha": "c43b8cc985b6d551abdce7dd518e97be78ca237d",
-    "active_remote_candidate_sha": "c43b8cc985b6d551abdce7dd518e97be78ca237d",
-    "active_candidate_tree": "021defe1ff9b7d451e00ba04207d5e91265b3b62",
-    "active_relation": "Fresh controller checkpoint being prepared from exact fetched controller/area/G head; authorized change is Area-G preflight/control-plane only.",
+    "active_candidate_sha": "145fc4766b90dbb7464cf2d02d779e78edbaaf43",
+    "active_remote_candidate_sha": "145fc4766b90dbb7464cf2d02d779e78edbaaf43",
+    "active_candidate_tree": "d37a2a694c4fb11af2559d1fc4885cc0ce233a60",
+    "active_relation": "Gen005 exact control-plane package is committed and fetchback-confirmed on controller/area/G; only authorized controller artifacts changed.",
     "authority_ref": "refs/remotes/origin/controller/remaining-work/authoritative",
     "authority_sha": "f0cfb5b18c379dd41da9d64d8e9d5108347ee1f5",
     "area_e_ref": "refs/remotes/origin/controller/area/E",
@@ -775,8 +775,8 @@
     "target_ref": "refs/heads/execution/h3-g02-integration-gen2-20261007",
     "target_tree": "66401c8fc7bc3ae3abd16524f747314d589af89e"
   },
-  "last_observed_at_utc": "2026-10-08T04:42:06Z",
-  "next_action": "Commit only the exact Gen005 control-plane package and this current controller-state update to controller/area/G; push non-force and fresh-fetchback. Keep the G02 product worktree read-only until fetchback; then run the specified A07 focused test and suite before continuing G02 serial integration. G03 remains locked.",
+  "last_observed_at_utc": "2026-10-08T05:10:00Z",
+  "next_action": "Gen005 exact preflight committed and fetchback-confirmed; A07 isolated and focused regressions pass on unchanged Gen3 candidate. Fresh-fetch Portfolio and root refs, then continue authorized Gen3 G02 serial integration. G03 remains locked.",
   "next_chunk": "WAIT_FOR_PORTFOLIO_CONSUMPTION_OF_G01_GEN023; THEN_EXISTING_G02_GEN3_GEN005_PREFLIGHT; G03_LOCKED",
   "observed_roots": {
     "H3-A07": {
@@ -902,7 +902,7 @@
       "candidate_tree": "b2f32c8908ed57be92494b9603168817269bca61",
       "feature_review": "PASS_NO_FINDINGS",
       "parent_sha": "e81afeff19362c2e39a6b39d991f5843988910bd",
-      "predecessor_closure": "A05→A06 three-file delta, then A06→A07 two-file delta; target branch parity pending",
+      "predecessor_closure": "A05\u2192A06 three-file delta, then A06\u2192A07 two-file delta; target branch parity pending",
       "problems": [],
       "resolved_problem_ref": ".orchestration/remaining-work/runs/H3-A07/problems/H3-A07-PREDECESSOR-COMPAT-001.json",
       "state": "VERIFIED"
@@ -1103,7 +1103,7 @@
     "preflight_lanes_sha256": "27eca4e0451ffefc02dbfa89b7a06202a0b1faa9ddb4d7e11b8c288e7d61e92f",
     "sourceauth_observation_ref": ".orchestration/remaining-work/convergence/H3-G02-20261008/generation-005/sourceauth-verifier-observation.json",
     "sourceauth_observation_sha256": "738f30852b79b20473429c70b9d15b0124d79ba5bbcb414ff95500775a01c7c5",
-    "status": "PREFLIGHT_PASS_PENDING_CONTROLLER_COMMIT_AND_FETCHBACK",
+    "status": "PREFLIGHT_PASS_FETCHBACK_CONFIRMED; A07_FOCUSED_REGRESSIONS_PASS; PRODUCT_CANDIDATE_UNCHANGED",
     "open_problem_ids": [
       "H3-G02-A07-BASE-001",
       "H3-G02-A07-BASE-002",
@@ -1117,8 +1117,16 @@
     "sourceauth": "CURRENT_RETRIEVAL_PATH_AUTHORIZED_CURRENT; 9_HISTORICAL; 3_INHERITED_UNAUTHORIZED_OPEN; ZERO_UNRELATED_GRANTS",
     "verifier_overall": "FAIL_WITH_INHERITED_BASELINE_FINDINGS; NOT_G02_VERIFIED",
     "product_mutation_started": false,
-    "product_tests_run": false,
+    "product_tests_run": true,
     "g03": "LOCKED",
-    "canonical_main_mutated": false
+    "canonical_main_mutated": false,
+    "controller_checkpoint_sha": "145fc4766b90dbb7464cf2d02d779e78edbaaf43",
+    "controller_checkpoint_tree": "d37a2a694c4fb11af2559d1fc4885cc0ce233a60",
+    "controller_checkpoint_remote_sha": "145fc4766b90dbb7464cf2d02d779e78edbaaf43",
+    "preflight_fetchback": "PASS_EXACT_CONTROLLER_HEAD_AND_REMOTE_MATCH",
+    "a07_regression_ref": ".orchestration/remaining-work/convergence/H3-G02-20261008/generation-005/a07-focused-regression.json",
+    "a07_isolated_test": "PASS_1",
+    "a07_focused_suite": "PASS_298; ONE_EXISTING_COLLECTION_WARNING",
+    "next_action": "Fresh-fetch current Portfolio authority and all six roots. Continue the existing Gen3 G02 branch serially under frozen core; preserve the two A07 Problems until exact closure evidence is integrated and verified. G03 remains locked."
   }
 }
