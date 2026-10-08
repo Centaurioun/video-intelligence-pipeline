@@ -1,0 +1,52 @@
+{
+  "schema_version": "h3-g02-gen006-exact-preflight.v1",
+  "run_id": "H3-G02-20261008-GEN-006",
+  "status": "PREFLIGHT_PASS_PENDING_CONTROLLER_CHECKPOINT_AND_FETCHBACK",
+  "mode": "FROZEN_CORE_EXISTING_BRANCH_TESTS_ONLY_TDD",
+  "launch_overlay_ref": "launch-overlay.json",
+  "launch_overlay_sha256": "437a856ec833f65fbaed963343b951a8f5aa3af7b21e542cd6f546427d1dc750",
+  "refs": {
+    "authority_sha": "8a7ea6e3d7245466b558812b66bd6cd06b72e24c",
+    "candidate_sha": "14b1419b8fdd1f1d57cc430051b5dd6d0cfda117",
+    "candidate_tree": "5f677ee5734d8416033de8e20780d830dfbc60e5",
+    "candidate_remote_match": true,
+    "area_g_controller_head": "ff86c07cc997b3285ce3c7ba54ff4c82cbee45df",
+    "canonical_main_sha": "1bdf57b423ae84034184b8c4d2c441616c78301f"
+  },
+  "frozen_core": {
+    "version": "h3-g02-core-v1.0.1",
+    "ref": ".orchestration/remaining-work/prompts/H3-G02/core.md",
+    "sha256": "fbd90ff50a02e3f5cc4d82385502823293164676514c07837cc8d4e58bf62783",
+    "unchanged": true,
+    "consumed_contract_fingerprints": {
+      "canonical_contracts": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b",
+      "resource_policy_v5": "4e6f887a5b1e6b9855736adfe63fc6ac93ea5da9"
+    }
+  },
+  "owner_authorization_bound": true,
+  "authorization_scope_exact_paths": [
+    "tests/vip_fvs/adversarial/test_real_prepare_plan_authority_v3.py",
+    "tests/vip_fvs/adversarial/test_v5_semantic_identity.py",
+    "tests/vip_fvs/integration/test_real_source_prepare.py",
+    "tests/vip_fvs/integration/test_review_bundle_persistence.py",
+    "tests/vip_fvs/unit/test_refinement_adapter.py"
+  ],
+  "preflight_checks": {
+    "candidate_identity_exact": true,
+    "candidate_worktree_clean": true,
+    "portfolio_authority_fresh": true,
+    "two_open_problems_match_current_atlas": true,
+    "three_inherited_sourceauth_denials_preserved": true,
+    "tests_only_owner_authorization_captured": true,
+    "no_source_or_schema_or_verifier_or_core_changes": true,
+    "no_new_branch": true,
+    "no_main_mutation": true,
+    "g03_locked": true
+  },
+  "mutation_gate": "Do not run Gen006 RED or edit product tests until this record and overlay are committed to existing controller/area/G and confirmed by fetchback.",
+  "next": "After fetchback, reproduce focused RED, implement only authorized fixture changes, then focused GREEN plus full vip_fvs and required G02 tests/verifier; obtain independent review and exact verification.",
+  "artifact_bindings": {
+    "launch_overlay_sha256": "437a856ec833f65fbaed963343b951a8f5aa3af7b21e542cd6f546427d1dc750",
+    "preflight_lanes_sha256": "9e3b7944d8da18291efbc639f94b87233c7acc6e4caa6ad75572e9dc626d8d81"
+  }
+}

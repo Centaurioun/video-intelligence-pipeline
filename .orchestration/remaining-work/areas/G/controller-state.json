@@ -777,7 +777,7 @@
     "target_tree": "66401c8fc7bc3ae3abd16524f747314d589af89e"
   },
   "last_observed_at_utc": "2026-10-08T05:10:00Z",
-  "next_action": "Continue only as existing authority directs: preserve three inherited unauthorized source paths and VIP-FVS baseline failure as open/not PASS; await authorized disposition or repair. G03 remains locked.",
+  "next_action": "Commit/push Gen006 control records only, fetch back exact controller head, then run requested RED reproduction on the existing 14b G02 branch.",
   "next_chunk": "WAIT_FOR_PORTFOLIO_CONSUMPTION_OF_G01_GEN023; THEN_EXISTING_G02_GEN3_GEN005_PREFLIGHT; G03_LOCKED",
   "observed_roots": {
     "H3-A07": {
@@ -970,7 +970,7 @@
     "H3-F03"
   ],
   "schema_version": 1,
-  "status": "ACTIVE_G02_BUILD_GREEN_ONLY; TWO_PROBLEMS_OPEN; G03_LOCKED",
+  "status": "ACTIVE_G02_GEN006_PREFLIGHT_PASS_PENDING_CONTROLLER_FETCHBACK",
   "watch_automation_id": "area-g-dependency-watcher",
   "watch_health": {
     "action": "Commit the exact Gen005 preflight package and synchronized controller-state to controller/area/G, push non-force, and confirm fresh fetchback. Only then resume the already-authorized G02 Gen3 product candidate and run the specified A07 tests.",
@@ -1149,5 +1149,34 @@
     "tests_latest": "tests/gate2: 99 passed in 0.08s on exact 14b1419",
     "sourceauth_latest": "unchanged verifier exit 1; retrieval AUTHORIZED_CURRENT; exactly three inherited paths UNAUTHORIZED_NOT_PASS; nine historical paths present",
     "historical_presence_latest": "all nine exact accepted-root path/blob/mode records and positive core write-domain citations match both accepted root and G02 candidate; ordinal-5 amendment current-write effect false"
+  },
+  "g02_gen006": {
+    "run_id": "H3-G02-20261008-GEN-006",
+    "authority_sha": "8a7ea6e3d7245466b558812b66bd6cd06b72e24c",
+    "candidate_sha": "14b1419b8fdd1f1d57cc430051b5dd6d0cfda117",
+    "candidate_tree": "5f677ee5734d8416033de8e20780d830dfbc60e5",
+    "frozen_core_sha256": "fbd90ff50a02e3f5cc4d82385502823293164676514c07837cc8d4e58bf62783",
+    "owner_auth": "DIRECT_OWNER_TESTS_ONLY_TDD_ON_EXISTING_GEN3_BRANCH",
+    "write_paths": [
+      "tests/vip_fvs/adversarial/test_real_prepare_plan_authority_v3.py",
+      "tests/vip_fvs/adversarial/test_v5_semantic_identity.py",
+      "tests/vip_fvs/integration/test_real_source_prepare.py",
+      "tests/vip_fvs/integration/test_review_bundle_persistence.py",
+      "tests/vip_fvs/unit/test_refinement_adapter.py"
+    ],
+    "overlay_ref": ".orchestration/remaining-work/convergence/H3-G02-20261008/generation-006/launch-overlay.json",
+    "overlay_sha256": "437a856ec833f65fbaed963343b951a8f5aa3af7b21e542cd6f546427d1dc750",
+    "preflight_ref": ".orchestration/remaining-work/convergence/H3-G02-20261008/generation-006/preflight.json",
+    "preflight_lanes_ref": ".orchestration/remaining-work/convergence/H3-G02-20261008/generation-006/preflight-lanes.json",
+    "status": "PREFLIGHT_PENDING_CONTROLLER_COMMIT_AND_FETCHBACK; NO_PRODUCT_TESTS_OR_MUTATION",
+    "open_problems": [
+      "H3-G02-SOURCEAUTH-INHERITED-001",
+      "H3-G02-VIP-FVS-BASELINE-001"
+    ],
+    "g03": "LOCKED",
+    "pre_push_checks_ref": ".orchestration/remaining-work/convergence/H3-G02-20261008/generation-006/pre-push-checks.json",
+    "preflight_status": "PREFLIGHT_PASS_PENDING_CONTROLLER_COMMIT_FETCHBACK",
+    "product_tests_run": false,
+    "product_mutation_started": false
   }
 }
