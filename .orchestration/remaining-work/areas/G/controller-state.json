@@ -176,11 +176,11 @@
     "g02_existing_target_tree": "224c7c0eeeb16ab445478372ec93d7a63a888308",
     "g03": "LOCKED",
     "overlay_ref": ".orchestration/remaining-work/convergence/H3-G02-20261008/generation-003/launch-overlay.json",
-    "overlay_sha256": "3dea001e9a3425ad7c733af373dae4dac453d269d9e109643b1a1ddfaa091fac",
+    "overlay_sha256": "d1ac0656f0c62d75cf93aa443fe4ecff65aaa3da90105d7d5a5a009b3d747362",
     "portfolio_authority_sha": "677e580973ba36b31b08d82af5bd0f74ac5b3885",
     "product_mutation_in_gen003": false,
     "run_id": "H3-G02-20261008-GEN-003",
-    "status": "DRAFTED_PENDING_INDEPENDENT_READ_ONLY_AUDIT_AND_EXACT_PREFLIGHT"
+    "status": "GEN003_OVERLAY_PUBLISHED_FETCHED_BACK; INDEPENDENT_EXACT_PREFLIGHT_IN_PROGRESS"
   },
   "g01_authority_reconciliation_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/authority-reconciliation-005.json",
   "g01_authority_reconciliation_sha256": "0a9af2b38f068570947e56c979654c2cc5248fb428e70c64ce924388d69657cb",

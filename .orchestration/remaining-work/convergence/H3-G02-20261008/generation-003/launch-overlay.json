@@ -132,6 +132,15 @@
     "resource_policy_v5": "4e6f887a5b1e6b9855736adfe63fc6ac93ea5da9"
   },
   "d05_closure": {
+    "current_gen020_binding": {
+      "accepted_G01_candidate_sha": "8a8b2bc2d7e244d9a958f172b5acb73e3a016258",
+      "current_matrix_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-020/convergence-matrix.json",
+      "current_matrix_sha256": "2a959f4071e254b268a32a1c59cae1305f6353909873666585a453d6071e58d9",
+      "disposition": "GEN020_ACCEPTED_MATRIX_CARRIES_FORWARD_UNCHANGED_EXACT_34_PATH_CLOSURE; retain historical source-artifact ref and verify its raw digest and accepted D05 candidate binding.",
+      "matrix_section": "D05_effective_dependency_closure",
+      "source_closure_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-017/d05-effective-dependency-closure.json",
+      "source_closure_sha256": "d2ae8efb94214b5cbef94741bf2fa889f0c51becdb49ba6be7608b13a18c938b"
+    },
     "effective_path_count": 34,
     "ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-017/d05-effective-dependency-closure.json",
     "sha256": "d2ae8efb94214b5cbef94741bf2fa889f0c51becdb49ba6be7608b13a18c938b"
