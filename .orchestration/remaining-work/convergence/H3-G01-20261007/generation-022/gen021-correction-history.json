@@ -1,0 +1,31 @@
+{
+  "schema_version": "h3-g01-prior-generation-correction-record.v1",
+  "run_id": "H3-G01-20261008-GEN-022",
+  "prior_generation": "GEN021",
+  "prior_candidate_sha": "27a9279e4890e9701016ab8a49c0ac0398076c96",
+  "prior_candidate_tree": "75638e885be221c5774d13066d8eb622cfb5b709",
+  "independent_review_disposition": "BLOCK",
+  "findings": [
+    {
+      "id": "GEN021-G02-WRITE-DOMAIN",
+      "severity": "BLOCKING",
+      "file": "launch-overlay.json",
+      "detail": "The GEN021 run binds launch-overlay.json write_domain to generation-020 instead of its own generation-021 directory."
+    },
+    {
+      "id": "GEN021-G02-STATUS-CONFLICT",
+      "severity": "BLOCKING",
+      "file": "convergence-matrix.json",
+      "detail": "G02_status indicates readiness for fresh GEN005 overlay/preflight while g02_status remains parked pending GEN020; duplicated status fields conflict."
+    }
+  ],
+  "bounded_repairs_in_gen022": [
+    "Bind the launch overlay write_domain to generation-022.",
+    "Set both G02_status and g02_status to the same parked state pending Gen022 review, exact verification, and Portfolio disposition; G02 Gen005 preflight remains required.",
+    "Update current generation identifiers and all raw SHA256 cross-bindings; retain Gen020 as historical evidence where referenced."
+  ],
+  "prior_exact_verification": "PASS for committed Gen021 candidate bindings and six-root/authority/carrier parity; it does not supersede the independent review BLOCK.",
+  "product_mutation": "NONE",
+  "canonical_main_mutated": false,
+  "recorded_at_utc": "2026-10-08"
+}

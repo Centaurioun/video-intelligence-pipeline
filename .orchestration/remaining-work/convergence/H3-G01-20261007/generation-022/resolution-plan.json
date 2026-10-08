@@ -1,0 +1,129 @@
+{
+  "D05_effective_dependency_closure_ref": "d05-effective-dependency-closure.json",
+  "D05_effective_dependency_closure_sha256": "d2ae8efb94214b5cbef94741bf2fa889f0c51becdb49ba6be7608b13a18c938b",
+  "G02_mutation_authorized": false,
+  "G03_unlocked": false,
+  "allowed_actions": [
+    "Publish this Gen022 control-plane-only candidate for independent review and exact verification after current authority and exact-root recheck.",
+    "Refresh G02 Gen005 overlay/preflight against current authority e3eae2a7, exact Gen022 candidate and exact existing G02 head d6bccdc; no product mutation until that preflight is fresh, reviewed/verified as required, and fetched back.",
+    "After exact G02 preflight fetchback, materialize exactly the five accepted F03 carrier blobs authorized in the owner receipt; do not execute, regenerate, reclassify, or import other F03 artifacts.",
+    "Apply no current source writes for the nine historical-only paths. Preserve the three inherited unauthorized source paths and full verifier baseline findings.",
+    "G03 remains locked until G02 exact final verification and Portfolio derives G02 VERIFIED/G03 READY."
+  ],
+  "amendment_base_sha": "03c30bef57619eca50f64e6793b2e2e75a1c5d26",
+  "authority_sha": "e3eae2a7b2525a456b3a7009fbbb8a2126cf344d",
+  "canonical_main_mutation": false,
+  "g02_blockers": [
+    "H3-G02-A07-BASE-001",
+    "H3-G02-A07-BASE-002",
+    "H3-G02-F03-BASE-001"
+  ],
+  "gate_promotion": false,
+  "launch_overlay_ref": "launch-overlay.json",
+  "launch_overlay_sha256": "ae48f7f99c55f4a8af6a0aef369cb09a7258ab3015bb8b4fc62f96fc01096e40",
+  "limitations": [
+    "All six immutable accepted root SHA/tree identities are unchanged; Gen022 refreshes current authority and G02 branch/evidence bindings only.",
+    "F03 owner-authorized carriers are exactly five immutable blobs at mode 100644, separate from the 14 F02/F03 product/test path closure; no broad run-directory import.",
+    "The current G02 frozen core path set excludes the carrier path directory; Gen005 overlay records the explicit owner-authorized exact-file exception before any materialization.",
+    "Source-auth ordinal-5 records nine exact paths as historical-only with no current-write expansion; unchanged verifier has three inherited unauthorized findings and still fails at baseline.",
+    "No product tests run in G01; G02 tests remain required after carrier materialization.",
+    "Canonical main remains untouched; G03 remains locked."
+  ],
+  "matrix_ref": "convergence-matrix.json",
+  "matrix_sha256": "ceb904d1443b9fec17e632bae3f1a139808beceed5d4586f213d68181832c96d",
+  "open_problems": [
+    "H3-G02-A07-BASE-001",
+    "H3-G02-A07-BASE-002",
+    "H3-G02-F03-BASE-001"
+  ],
+  "proposed_order": [
+    "H3-A07_EXACT_TEN_AUTHORIZED_SUPPORT_BLOBS_MINIMUM",
+    "H3-A05_TO_A06_EXACT_THREE_PATH_DELTA",
+    "H3-A07_EXACT_FIVE_ADDITIONAL_IN_DOMAIN_IMPORT_DEPENDENCIES",
+    "H3-A06_TO_A07_EXACT_TWO_PATH_DELTA",
+    "H3-B05",
+    "H3-C05",
+    "H3-D02_INTERMEDIATE",
+    "H3-D05_EXACT_34_PATH_CLOSURE",
+    "H3-E05_V1.0.1_EXACT_ACCEPTED_DELTA_OR_VERIFIED_ALREADY_PRESENT_NOOP",
+    "H3-F02_EXACT_SIX_PREREQUISITE_BLOBS",
+    "H3-F03_EXACT_EIGHT_AUTHORIZED_PATHS"
+  ],
+  "required_preintegration_gates": [
+    "Fresh-fetch current Portfolio authority e3eae2a7, source-auth admin b9a65df, origin/main 1bdf57b, Area-G candidate, and exact existing G02 branch/head/tree d6bccdc/7604f8; preserve original dirty checkout.",
+    "Obtain independent review and exact verification of Gen022; do not treat accepted Gen020 review as current for changed authority bindings.",
+    "Refresh G02 overlay/preflight binding Gen022 authority, sourceauth admin, five carrier blob entries, exact exception, current target d6bccdc, matrix, contract fingerprints and three remaining G02 Problems; commit/push/fetchback controller preflight before product mutation.",
+    "Materialize the exact five immutable F03 carrier blobs only after preflight fetchback is confirmed; no execution, regeneration, reclassification, or full directory import.",
+    "Rerun A07 named failing test and focused suite, then exact F02/F03 focused suites and the combined G02 regression matrix on the exact G02 candidate.",
+    "Run unchanged scripts/verify-workspace.sh with current admin binding; retain three inherited unauthorized paths and report full verifier FAIL_WITH_BASELINE_FINDINGS without suppressing them.",
+    "Obtain fresh feature review and exact verification for final G02 candidate. Publish durable handoff; keep G03 locked until Portfolio mechanically derives G02 VERIFIED and G03 READY."
+  ],
+  "run_id": "H3-G01-20261008-GEN-021",
+  "schema_version": "h3-g01-resolution-plan.v1",
+  "scope": {
+    "canonical_main_integration": false,
+    "g01": "CONTROL_PLANE_ONLY",
+    "g02_base_sha": "1bdf57b423ae84034184b8c4d2c441616c78301f",
+    "g02_branch": "execution/h3-g02-integration-gen3-20261008",
+    "g02_goal_id": "goal-h3-g02-integration-gen3-20261008",
+    "g02_root_id": "root-h3-g02-integration-gen3-20261008",
+    "gate_promotion": false,
+    "product_tests_in_g01": false,
+    "protected_archive_execution": false,
+    "provider_or_cloud_activity": false
+  },
+  "status": "GEN022_DRAFT_FOR_FRESH_REVIEW_AND_EXACT_VERIFICATION; G02 PARKED_PENDING_PORTFOLIO_DISPOSITION; G03 LOCKED",
+  "F03_carriers": {
+    "owner_authorization": {
+      "ref": ".orchestration/remaining-work/runs/portfolio-controller/owner-authorization-g02-f03-carriers-and-historical-source-presence-20261008.json",
+      "sha256": "45dba12eb9919d051fbd86f34b98e6abe3efcce8fd286400506fee61847cb57f"
+    },
+    "owner_review": {
+      "ref": ".orchestration/remaining-work/runs/portfolio-controller/reviews/g02-f03-carriers-historical-sourceauth-owner-review-20261008.json",
+      "sha256": "724cf30a965574da2006d6163595f68e7ed1f26242be11434655a5a1a2d9c640"
+    },
+    "owner_verification": {
+      "ref": ".orchestration/remaining-work/runs/portfolio-controller/verifications/g02-f03-carriers-historical-sourceauth-owner-exact-verification-20261008.json",
+      "sha256": "f5b8bf8460777d3a54f0e3ed8e72b57888a9db824cebd6c512ebaf77932e3a53"
+    },
+    "entries": [
+      {
+        "path": ".orchestration/remaining-work/runs/H3-F03/measurement/metrics-001/measurement.json",
+        "blob": "67d76bdbff95c3f785bf16e08e8b32884fcd8b90"
+      },
+      {
+        "path": ".orchestration/remaining-work/runs/H3-F03/measurement/metrics-001/preregistration.json",
+        "blob": "7ce55f4f2affcaf9b2378fa026de3e8ecfb6e4ea"
+      },
+      {
+        "path": ".orchestration/remaining-work/runs/H3-F03/measurement/metrics-001/fixture_generation_wall_time.raw.json",
+        "blob": "910b21fef54a800fdd208a857cdd5894cd8a41d4"
+      },
+      {
+        "path": ".orchestration/remaining-work/runs/H3-F03/measurement/metrics-001/restart_recovery_wall_time.raw.json",
+        "blob": "7f91b2c302645d98c7900452720d2d02ce30e484"
+      },
+      {
+        "path": ".orchestration/remaining-work/runs/H3-F03/measurement/metrics-001/idempotent_duplicate_applications.raw.json",
+        "blob": "0c607ffc2afe940e68ff4771c3c129f1bc490935"
+      }
+    ],
+    "exception_scope": "these five immutable .orchestration evidence paths only; no current source write grant"
+  },
+  "sourceauth_reconciliation": {
+    "admin_sha": "b9a65df18b2eec64e482eeefc3aabcbff65a4926",
+    "review": {
+      "ref": ".orchestration/remaining-work/runs/portfolio-controller/reviews/g02-sourceauth-ordinal5-independent-review-20261008.json",
+      "sha256": "4e09acb33e81fa5e7d8464033900a4ac8ea455cdf12a35516e1ab5e36d7c8ba1"
+    },
+    "verification": {
+      "ref": ".orchestration/remaining-work/runs/portfolio-controller/verifications/g02-sourceauth-ordinal5-exact-verification-20261008.json",
+      "sha256": "88dce33dcfc8d168e361be56bcfc11584237564731b94ed46a7c09770ec95766"
+    },
+    "historical_paths": 9,
+    "current_write_expansion": false,
+    "remaining_inherited_unauthorized": 3,
+    "verifier_status": "FAIL_WITH_BASELINE_FINDINGS"
+  },
+  "generation": 22
+}
