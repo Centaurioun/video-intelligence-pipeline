@@ -1,0 +1,41 @@
+{
+  "schema_version": "h3-g02-sourceauth-verifier-observation.v1",
+  "run_id": "H3-G02-20261008-GEN-005",
+  "workspace": "/tmp/g02-final-sourceauth-verify-20261008",
+  "workspace_role": "ISOLATED_READ_ONLY_VERIFIER_CHECKOUT",
+  "candidate": {
+    "ref": "refs/heads/execution/h3-g02-integration-gen3-20261008",
+    "sha": "d6bccdc0769251709a334a96b788c2ca8d9bb510",
+    "tree": "7604f8655899b2cfff2b37dea23aae96529d4e66"
+  },
+  "sourceauth_admin": {
+    "ref": "refs/heads/execution/execution-portfolio-20260924-v1/bootstrap",
+    "sha": "b9a65df18b2eec64e482eeefc3aabcbff65a4926",
+    "tree": "d5ffc04476fe66a26f9b98c22d54855a1837752e"
+  },
+  "command": "/bin/bash scripts/verify-workspace.sh",
+  "verifier_modified": false,
+  "exit_code": 1,
+  "overall": "FAIL_WITH_INHERITED_BASELINE_FINDINGS; NOT_G02_VERIFIED",
+  "non_sourceauth_baseline_failures": [
+    "local branch is not main",
+    "reference-pack source/map integrity check failed",
+    "prototype .env.local is absent or not ignored"
+  ],
+  "sourceauth": {
+    "requested_path": "src/vip_fvs/multi_source_retrieval.py",
+    "classification": "AUTHORIZED_CURRENT",
+    "historical_only_paths": 9,
+    "inherited_unauthorized_paths": [
+      "src/vip_fvs/multi_source_index.py",
+      "src/vip_fvs/multi_source_lifecycle.py",
+      "src/vip_fvs/multi_source_recovery.py"
+    ],
+    "inherited_unauthorized_problem": "H3-G02-SOURCEAUTH-INHERITED-001",
+    "unauthorized_count": 3,
+    "unrelated_new_grants": 0
+  },
+  "main_lineage_integrity_failure": "The unchanged verifier\u2019s separate reference-pack source/map integrity check remains an inherited baseline finding; it is not sourceauth evidence and was not modified.",
+  "observed_at_utc": "2026-10-08",
+  "log_sha256": "5ff5aad9d1fc3dba0d502fec95555d096f975d236fa67c528986b793c3e16d68"
+}

@@ -1,0 +1,74 @@
+{
+  "schema_version": "h3-g02-gen005-independent-read-only-lanes.v1",
+  "run_id": "H3-G02-20261008-GEN-005",
+  "portfolio_authority_sha": "f0cfb5b18c379dd41da9d64d8e9d5108347ee1f5",
+  "g02_candidate": {
+    "ref": "refs/heads/execution/h3-g02-integration-gen3-20261008",
+    "sha": "d6bccdc0769251709a334a96b788c2ca8d9bb510",
+    "tree": "7604f8655899b2cfff2b37dea23aae96529d4e66"
+  },
+  "lanes": [
+    {
+      "lane_id": "G02-GEN005-ROOT-IDENTITY",
+      "child": "g005_root_identity",
+      "model": "GPT-6 Luna",
+      "reasoning": "medium",
+      "mode": "READ_ONLY",
+      "status": "PASS",
+      "evidence": [
+        "fresh origin fetch at f0cfb5b18c379dd41da9d64d8e9d5108347ee1f5",
+        "G01 Gen023 candidate/tree and matrix digest match consumed authority",
+        "six exact root SHA/tree vector matches Gen023 matrix and overlay",
+        "Area-E ref 0d24ffba0d939c9ab7ee0187b9e29e5fdb49dcd7",
+        "G02 d6/tree matches remote branch and clean existing worktree"
+      ]
+    },
+    {
+      "lane_id": "G02-GEN005-CLOSURES",
+      "child": "g005_closure_parity",
+      "model": "GPT-6 Luna",
+      "reasoning": "medium",
+      "mode": "READ_ONLY",
+      "status": "PASS",
+      "evidence": [
+        "A07: 19 unique accepted paths have exact blob/mode parity on A07 and d6",
+        "D05: all 34 paths from exact closure ref d2ae8efb94214b5cbef94741bf2fa889f0c51becdb49ba6be7608b13a18c938b match d6",
+        "F02/F03: all 14 accepted F03 paths match d6; six F02 prerequisite blobs match; F03 product delta has zero src/vip_fvs paths",
+        "five authorized carrier blobs match F03 mode 100644 and are absent from d6; no script executed"
+      ],
+      "correction_required": "Gen005 overlay stale A07 target and current-problem list were corrected before acceptance."
+    },
+    {
+      "lane_id": "G02-GEN005-SOURCEAUTH",
+      "child": "g02_sourceauth_audit",
+      "model": "GPT-6 Luna",
+      "reasoning": "medium",
+      "mode": "READ_ONLY",
+      "status": "PASS_SCOPED_CLASSIFICATION_ONLY",
+      "evidence": [
+        "fresh Portfolio f0 still publishes current admin b9 and exact d6/tree",
+        "Gen005 sourceauth observation raw log SHA256 matches verifier log: 5ff5aad9d1fc3dba0d502fec95555d096f975d236fa67c528986b793c3e16d68",
+        "unchanged verifier: requested retrieval path AUTHORIZED_CURRENT; nine historical-only; three inherited unauthorized; zero unrelated grants",
+        "verifier exit 1 with inherited baseline and sourceauth findings; this is not G02 verified"
+      ],
+      "open_problem": "H3-G02-SOURCEAUTH-INHERITED-001 remains OPEN; no denial is suppressed."
+    },
+    {
+      "lane_id": "G02-GEN005-ORDER-CONTRACT",
+      "child": "g005_order_problem_contract",
+      "model": "GPT-6 Luna",
+      "reasoning": "medium",
+      "mode": "READ_ONLY",
+      "status": "PASS",
+      "evidence": [
+        "current four Problems and deterministic serial order reconcile to f0 and Gen023",
+        "E05 v1.0.1 exact candidate/tree/core/review/verification match",
+        "F03 BR-7 and non-promotion/NOT_OBSERVED constraints preserved; exactly five carrier exception paths",
+        "G03 remains locked; G02 core write domain and prohibitions match"
+      ]
+    }
+  ],
+  "overall": "PASS_EXACT_READ_ONLY_PREFLIGHT_LANES; SOURCEAUTH_BASELINE_FINDINGS_RETAINED; NOT_G02_VERIFIED",
+  "product_mutation": "NOT_STARTED",
+  "product_tests": "NOT_RUN"
+}

@@ -1,0 +1,79 @@
+{
+  "schema_version": "h3-g02-gen005-exact-preflight.v1",
+  "run_id": "H3-G02-20261008-GEN-005",
+  "status": "PREFLIGHT_PASS_PENDING_CONTROLLER_COMMIT_AND_FETCHBACK",
+  "mode": "FROZEN_G02_SPECIFIC_EXACT_RECONCILIATION",
+  "generic_launch_preflight": "NOT_USED: current Atlas H3-G02 overlay_ref is null and node remains PARKED; generic packet preflight requires Atlas overlay_ref and launch-pack manifest binding, neither of which is part of this G02-specific preflight authority.",
+  "base": {
+    "canonical_main_sha": "1bdf57b423ae84034184b8c4d2c441616c78301f",
+    "canonical_main_mutated": false
+  },
+  "current_refs": {
+    "portfolio_authority_sha": "f0cfb5b18c379dd41da9d64d8e9d5108347ee1f5",
+    "portfolio_authority_tree": "af35ef0d20030abeeee53e125f47e8400c2f5302",
+    "area_g_sha": "c43b8cc985b6d551abdce7dd518e97be78ca237d",
+    "area_e_sha": "0d24ffba0d939c9ab7ee0187b9e29e5fdb49dcd7",
+    "g02_ref": "d6bccdc0769251709a334a96b788c2ca8d9bb510",
+    "g02_tree": "7604f8655899b2cfff2b37dea23aae96529d4e66",
+    "g02_worktree_clean": true,
+    "g01_gen023_sha": "2d87309148557e164a8005512815f28a59fa0363",
+    "g01_gen023_tree": "0f2edf78334166c34fb3778adbf8acd549bba941",
+    "g01_matrix_sha256": "32506cc4bc08ec0c73678f7cf335359c4061760e9e44ec0d277fe56ccb7720e3",
+    "sourceauth_admin_sha": "b9a65df18b2eec64e482eeefc3aabcbff65a4926",
+    "sourceauth_admin_tree": "d5ffc04476fe66a26f9b98c22d54855a1837752e"
+  },
+  "frozen_core": {
+    "version": "h3-g02-core-v1.0.1",
+    "ref": ".orchestration/remaining-work/prompts/H3-G02/core.md",
+    "sha256": "fbd90ff50a02e3f5cc4d82385502823293164676514c07837cc8d4e58bf62783",
+    "write_domain": [
+      "src/",
+      "tests/",
+      "schemas/",
+      ".orchestration/remaining-work/convergence/"
+    ],
+    "consumed_contracts": {
+      "canonical_contracts": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b",
+      "resource_policy_v5": "4e6f887a5b1e6b9855736adfe63fc6ac93ea5da9"
+    }
+  },
+  "problem_ids": [
+    "H3-G02-A07-BASE-001",
+    "H3-G02-A07-BASE-002",
+    "H3-G02-F03-BASE-001",
+    "H3-G02-SOURCEAUTH-INHERITED-001"
+  ],
+  "checks": {
+    "portfolio_gen023_consumed_and_accept_exact_candidate": true,
+    "g01_candidate_matrix_and_root_vector_exact": true,
+    "area_e_current_ref_matches": true,
+    "g02_existing_branch_and_tree_exact": true,
+    "g02_worktree_clean_exact_head_tree": true,
+    "a07_exact_closure_blob_mode_parity": true,
+    "b05_c05_d02_d05_e05_f02_f03_order_and_blob_parity": true,
+    "f03_owner_carrier_exception_exactly_five": true,
+    "sourceauth_exact_current_historical_inherited_classification": true,
+    "sourceauth_inherited_problem_kept_open": true,
+    "no_unrelated_source_grant": true,
+    "no_product_mutation": true,
+    "no_product_tests_before_preflight_fetchback": true,
+    "g03_locked": true
+  },
+  "read_only_lanes": {
+    "G02-GEN005-ROOT-IDENTITY": "PASS",
+    "G02-GEN005-CLOSURES": "PASS",
+    "G02-GEN005-SOURCEAUTH": "PASS_SCOPED_CLASSIFICATION_ONLY",
+    "G02-GEN005-ORDER-CONTRACT": "PASS"
+  },
+  "sourceauth_observation_ref": "sourceauth-verifier-observation.json",
+  "next_gate": "Preflight exact checks and four independent read-only lanes pass. Commit only this Gen005 control-plane overlay/preflight/lane/evidence files to controller/area/G, verify the pushed commit by fresh fetchback, then resume the already-authorized G02 product work on the existing d6 branch. Until fetchback, no G02 product mutation or product test.",
+  "artifact_bindings": {
+    "launch_overlay_ref": "launch-overlay.json",
+    "launch_overlay_sha256": "0ba1c2f04779576938a6eb88f944a0446b7d046b7829d9e189a373ae3dc6cb6c",
+    "sourceauth_observation_ref": "sourceauth-verifier-observation.json",
+    "sourceauth_observation_sha256": "738f30852b79b20473429c70b9d15b0124d79ba5bbcb414ff95500775a01c7c5",
+    "sourceauth_raw_verifier_log_sha256": "5ff5aad9d1fc3dba0d502fec95555d096f975d236fa67c528986b793c3e16d68",
+    "preflight_lanes_ref": "preflight-lanes.json",
+    "preflight_lanes_sha256": "27eca4e0451ffefc02dbfa89b7a06202a0b1faa9ddb4d7e11b8c288e7d61e92f"
+  }
+}
