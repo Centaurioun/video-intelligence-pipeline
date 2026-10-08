@@ -98,7 +98,6 @@
   },
   "gitleaks_scan": {
     "command": "gitleaks dir .orchestration/remaining-work/verification/H3-G03-20261008/generation-001 --report-format=json --report-path=/private/tmp/h3-g03-final-gitleaks-rerun.json --no-banner --redact",
-    "report_sha256": "37a48bc8b2b34aa36a769136a7985611b3733fbe9bd6678f679d248cdffe9e57",
     "match_count": 3,
     "matched_rule": "generic-api-key",
     "matched_fields": [
@@ -106,6 +105,7 @@
       "launch-overlay.json sourceauth_admin_sha",
       "final-verification.json sourceauth_admin_sha"
     ],
-    "disposition": "All three masked matches are the same public source-auth admin Git commit identity, confirmed by git cat-file -t=commit and exact equality to the fetched source-auth admin remote ref. This is a confirmed immutable Git SHA false positive, not a credential."
+    "disposition": "All three masked matches are the same public source-auth admin Git commit identity, confirmed by git cat-file -t=commit and exact equality to the fetched source-auth admin remote ref. This is a confirmed immutable Git SHA false positive, not a credential.",
+    "final_rescan_after_handoff_file": "PASS_WITH_THREE_CONFIRMED_IMMUTABLE_GIT_COMMIT_SHA_FALSE_POSITIVES; only the three sourceauth_admin_sha field matches already verified as the exact public fetched Git commit object; no additional match categories."
   }
 }

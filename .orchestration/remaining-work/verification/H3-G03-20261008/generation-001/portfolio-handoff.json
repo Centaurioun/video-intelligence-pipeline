@@ -1,0 +1,150 @@
+{
+  "schema_version": "h3-g03-portfolio-handoff.v1",
+  "run_id": "H3-G03-20261008-GEN-001",
+  "task_id": "H3-G03",
+  "status": "READY_FOR_OWNER_FINAL_CANONICAL_ADOPTION_DECISION",
+  "g03_disposition": "VERIFIED_FOR_CURRENT_AUTHORIZED_LOCAL_FIRST_SCOPE",
+  "candidate": {
+    "branch": "refs/heads/execution/h3-g02-integration-gen3-20261008",
+    "sha": "e956722a0fc2109eb4651ce728e919e691162511",
+    "tree": "2996b4cca1164ba7b145145dbfe0b908a1010f82",
+    "base_sha": "1bdf57b423ae84034184b8c4d2c441616c78301f",
+    "merge_base_sha": "1bdf57b423ae84034184b8c4d2c441616c78301f",
+    "changed_path_count_vs_base": 97
+  },
+  "frozen_core_sha256": "da812bd7d354a0b323fde1e7446ea1742e396b195c2f8cf3b9e2f0e28740abfe",
+  "authority": {
+    "ref": "refs/heads/controller/remaining-work/authoritative",
+    "sha": "a7b7585da021892ba81827908896cf239e87ad55",
+    "g02_state": "VERIFIED",
+    "g03_state_at_launch": "READY"
+  },
+  "g01_matrix_sha256": "32506cc4bc08ec0c73678f7cf335359c4061760e9e44ec0d277fe56ccb7720e3",
+  "root_vector": {
+    "H3-A07": {
+      "sha": "a7f57f08d8b3755a81751627a9566088633129f3",
+      "tree": "b2f32c8908ed57be92494b9603168817269bca61",
+      "state": "VERIFIED",
+      "review": "PASS_NO_FINDINGS",
+      "review_ref": ".orchestration/remaining-work/runs/portfolio-controller/area-a07-acceptance-g01-readiness-20261007.json",
+      "verification": "PASS_EXACT_CANDIDATE",
+      "verification_ref": ".orchestration/remaining-work/runs/H3-A07/verification.json"
+    },
+    "H3-B05": {
+      "sha": "7daf80e7acac7ef33ff5958dde753415992e578f",
+      "tree": "bbd4bd4373c1d0ed72da39f8a9cc0c4cf986c941",
+      "state": "VERIFIED",
+      "review": "APPROVE",
+      "review_ref": ".orchestration/remaining-work/runs/H3-B05/canonical-adoption-review-20261007.json",
+      "verification": "VERIFIED_PASS",
+      "verification_ref": ".orchestration/remaining-work/runs/H3-B05/canonical-adoption-20261007.json#VERIFIED"
+    },
+    "H3-C05": {
+      "sha": "8058309f465d87cb2b468e830cdb711a20ad59b4",
+      "tree": "3c44fb9e5d87229bc365543cd0329b5ab070ae3a",
+      "state": "VERIFIED",
+      "review": "APPROVE_WITH_NONBLOCKING_SUGGESTION",
+      "review_ref": ".orchestration/remaining-work/runs/H3-C05/reviews/final-feature-review-20261007.json",
+      "verification": "VERIFIED_PASS",
+      "verification_ref": ".orchestration/remaining-work/runs/H3-C05/fresh-verification-20261007/verification.json"
+    },
+    "H3-D05": {
+      "sha": "766a04213d95b1aba22dd09146471bbf30801635",
+      "tree": "1e46eb8996a8b38d1ee99e0137efe5bc2903bbab",
+      "state": "VERIFIED",
+      "review": "APPROVE_NO_BLOCKING_FINDINGS",
+      "review_ref": ".orchestration/remaining-work/runs/portfolio-controller/area-d05-acceptance-20261007.json#fresh_reconciliation",
+      "verification": "VERIFIED_EXACT_TREE_AND_TESTS",
+      "verification_ref": ".orchestration/remaining-work/runs/portfolio-controller/area-d05-acceptance-20261007.json#fresh_reconciliation"
+    },
+    "H3-E05": {
+      "sha": "e52b91d38a9f9c6651a4203eccbe59b03d908905",
+      "tree": "890816e1cd1913fed7f745bf798957c7873d816f",
+      "state": "VERIFIED",
+      "review": "APPROVE_NO_BLOCKING_FINDINGS",
+      "review_ref": ".orchestration/remaining-work/runs/H3-E05/requalification-v1.0.1/review.json",
+      "verification": "VERIFIED_PASS",
+      "verification_ref": ".orchestration/remaining-work/runs/H3-E05/requalification-v1.0.1/verification.json"
+    },
+    "H3-F03": {
+      "sha": "c9973e1e59217c0b51d52d58422d8908219e2a77",
+      "tree": "99676eb6187809ce28ae7829b19246e52288caec",
+      "state": "VERIFIED",
+      "review": "APPROVE",
+      "review_ref": ".orchestration/remaining-work/runs/H3-F03/fresh-authority-reconciliation-20261007.json",
+      "verification": "VERIFIED_PASS",
+      "verification_ref": ".orchestration/remaining-work/runs/H3-F03/fresh-authority-reconciliation-20261007.json#VERIFIED"
+    }
+  },
+  "evidence": {
+    "final_verification": {
+      "ref": ".orchestration/remaining-work/verification/H3-G03-20261008/generation-001/final-verification.json",
+      "sha256": "0dc1f9e81a83425256c0a56b8d218a70bba9be6f2f086fdf80b2ae60ac0c73e4"
+    },
+    "test_run": {
+      "ref": ".orchestration/remaining-work/verification/H3-G03-20261008/generation-001/test-run.json",
+      "sha256": "eae02b0d3038ef46034c576579d2dfad9e6c8442dd2ccc950a577ded1639d324"
+    },
+    "atlas_verification": {
+      "ref": ".orchestration/remaining-work/verification/H3-G03-20261008/generation-001/atlas-verification.json",
+      "sha256": "aeb3e868c2170f78de6c6410c982dfaff330e71c9feb6a65f745f2f61b69a66a"
+    },
+    "preflight": {
+      "ref": ".orchestration/remaining-work/verification/H3-G03-20261008/generation-001/preflight.json",
+      "sha256": "0be2f5217c9bbbc74e392c0ddaa1ab20d546772881a0bd6145f745810466094c"
+    },
+    "pre_push_checks": {
+      "ref": ".orchestration/remaining-work/verification/H3-G03-20261008/generation-001/pre-push-checks.json",
+      "sha256": "893e2c40cfef3922ed9b979edc7050c912bc5ef68caca2e786edbaa3f1a0c72f"
+    },
+    "workspace_verifier": {
+      "ref": ".orchestration/remaining-work/verification/H3-G03-20261008/generation-001/workspace-verifier.json",
+      "sha256": "47377d1ee6d0555268aeba77d54fae18580c9620dbe98c34eea7dca9366900aa"
+    },
+    "proposed_pr_transport": {
+      "ref": ".orchestration/remaining-work/verification/H3-G03-20261008/generation-001/proposed-pr-transport.json",
+      "sha256": "18b98d572c410efe105c5b63ca83e2ef1eef925a214399e48afc45063f3fe3a4"
+    },
+    "candidate_diff_manifest": {
+      "ref": ".orchestration/remaining-work/verification/H3-G03-20261008/generation-001/candidate-diff-manifest.json",
+      "sha256": "c92c66ed26294626efc8bfb8aa65bbe56a2b69d21a40f377ec788a99e1da8194"
+    }
+  },
+  "verification_summary": {
+    "suite_passes": {
+      "vip_fvs": 594,
+      "gate0": 477,
+      "gate1": 120,
+      "gate2": 99,
+      "total": 1290
+    },
+    "current_authoritative_atlas": "PASS",
+    "independent_lanes": "7 PASS; temporal PASS with nonblocking display-precision risk",
+    "blocking_problems": [],
+    "nonblocking_or_unobserved": [
+      "C05 rounded timestamp_human remains a locator display clarity risk.",
+      "Fresh real-media/visual/audio QC and broader audio modality evidence are NOT_OBSERVED.",
+      "Provider/cloud/model download, production export, protected/archive execution, Gate promotion, benchmark winner, and real Gate-2 M4 remain NOT_AUTHORIZED/NOT_OBSERVED as applicable.",
+      "Workspace verifier remains FAIL_WITH_INHERITED_BASELINE_FINDINGS; separate current exact G02 source-auth receipt is bound and verified.",
+      "Local main is two commits behind origin/main and checked out in another registered worktree; preserved without mutation."
+    ]
+  },
+  "proposed_transport": {
+    "status": "PREPARED_NOT_CREATED",
+    "transport": "protected-main PR for owner review",
+    "base_branch": "main",
+    "base_sha": "1bdf57b423ae84034184b8c4d2c441616c78301f",
+    "head_branch": "execution/h3-g02-integration-gen3-20261008",
+    "head_sha": "e956722a0fc2109eb4651ce728e919e691162511",
+    "merge_authorized": false,
+    "pr_created": false
+  },
+  "controller_durability": {
+    "branch": "controller/area/G",
+    "previous_checkpoint_sha": "bee81efb679e0a36d57a186571a9ad9fa1186853",
+    "previous_checkpoint_push": "NONFORCE_PUSH_AND_FETCHBACK_CONFIRMED",
+    "handoff_commit_status": "THIS_FILE_IS_INCLUDED_IN_THE_CURRENT_CONTROLLER_CHECKPOINT; final SHA reported after fetchback"
+  },
+  "canonical_main_mutated": false,
+  "next_action": "Owner decides whether to adopt the exact G02 candidate through a protected-main PR; Area G does not create or merge that PR."
+}
