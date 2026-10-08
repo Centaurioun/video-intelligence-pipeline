@@ -2663,7 +2663,7 @@
       "review_ref": null,
       "terminal_receipt_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/portfolio-accepted-gen016/terminal-receipt.json",
       "portfolio_consumption_ref": ".orchestration/remaining-work/runs/portfolio-controller/g02-gen3-authority-reconciliation-20261008.json",
-      "portfolio_consumption_sha256": "766cd230a3b542d9b234a4a4d0ee4ccb1afce3fd6efa866eb012f10410efdde5",
+      "portfolio_consumption_sha256": "99fdaa4af7d79832054f58c72c5de364b619bfde0fc5b0012f692450eeb8472e",
       "previous_accepted_candidate_generation": {
         "sha": "6398fb2a5b80a62e077c8f524d63b057ce998cc6",
         "tree": "92a0b97532203bac934660c85c9824be9024439c",
@@ -2813,12 +2813,12 @@
       "unlocks": [
         "H3-G03"
       ],
-      "owner_decision_ref": ".orchestration/remaining-work/runs/portfolio-controller/owner-decisions-h3-g02-convergence-20261007.json",
-      "owner_decision_sha256": "ca5b4e420ade1692d0a74d8789242b13a36ebfd3b28c70dee0654e7fc5b6eb6b",
+      "owner_decision_ref": ".orchestration/remaining-work/runs/portfolio-controller/owner-authorization-g02-gen3-20261008.json",
+      "owner_decision_sha256": "f05cf0b8b456ed97090eda1d45420015d0524b144dc02e214304e568b7682db7",
       "owner_decision_application_ref": ".orchestration/remaining-work/runs/portfolio-controller/owner-decision-application-20261008.json",
       "owner_decision_application_sha256": "4491be6ececf00ce0ed21de65145f0c996d0228066c4eb216ddb50015a17d287",
       "owner_boundary_ref": ".orchestration/remaining-work/runs/portfolio-controller/g02-gen3-authority-reconciliation-20261008.json",
-      "owner_boundary_sha256": "766cd230a3b542d9b234a4a4d0ee4ccb1afce3fd6efa866eb012f10410efdde5",
+      "owner_boundary_sha256": "99fdaa4af7d79832054f58c72c5de364b619bfde0fc5b0012f692450eeb8472e",
       "owner_authorization_ref": ".orchestration/remaining-work/runs/portfolio-controller/owner-authorization-g02-a06-support-closure-v4-20261008.json",
       "owner_authorization_sha256": "9fdbd22e7d9233364f9d82c7000af38b93455c578b8820fc47077a47d12d86ea",
       "f03_isolated_stage_proof_ref": ".orchestration/remaining-work/runs/portfolio-controller/area-g-f03-stage-proof-consumption-20261007.json",

@@ -1,0 +1,59 @@
+{
+  "schema_version": "portfolio-owner-authorization.v1",
+  "authorization_id": "AUTHORIZE_H3_G02_GEN3_FRESH_BASE_AND_EXACT_SOURCEAUTH_20261008",
+  "source": "Direct owner authorization in Portfolio Controller task on 2026-10-08",
+  "recorded_at": "2026-10-08",
+  "goal_id": "REMAINING_WORK_PORTFOLIO_CONTROLLER_CONTINUOUS_COMPLETION",
+  "execution_branch": "execution/h3-g02-integration-gen3-20261008",
+  "required_start_sha": "1bdf57b423ae84034184b8c4d2c441616c78301f",
+  "conditional_requirements": {
+    "origin_main_resolves_exactly_required_sha": true,
+    "branch_name_unoccupied_before_creation": true,
+    "creation_non_destructive_fast_forward_safe": true
+  },
+  "source_authority": {
+    "operation": "AUTHORIZE_EXACT_BRANCH_ROOT_GOAL_SPECIFIC_SOURCE_AUTHORITY_WITNESS",
+    "only_path": "src/vip_fvs/multi_source_retrieval.py",
+    "protocol": "existing source-authority administration with exclusive writer, independent review, exact verification, remote fetch-back",
+    "verifier_change": false,
+    "other_new_source_paths": false,
+    "contract_widening": false
+  },
+  "preserve": {
+    "existing_g02_execution_branches_and_history": true,
+    "historical_receipts_immutable": true,
+    "accepted_order": [
+      "A05",
+      "A06",
+      "A07",
+      "B05",
+      "C05",
+      "D02",
+      "D05",
+      "E05-v1.0.1",
+      "F02",
+      "F03"
+    ]
+  },
+  "limits": {
+    "canonical_main_integration": false,
+    "gate_promotion": false,
+    "protected_archive_execution": false,
+    "provider_cloud_use": false,
+    "model_download_or_change": false,
+    "live_stage_b": false,
+    "production_render_export": false,
+    "destructive_git": false
+  },
+  "required_reconciliation": {
+    "recompute_a07_closure_from_actual_trees": true,
+    "refresh_g01_for_new_branch_root_authority_binding": true,
+    "keep_g02_parked_until_g01_accepted_and_fresh_overlay": true,
+    "keep_g03_locked_until_g02_verified_and_portfolio_derives_ready": true
+  },
+  "derived_identities": {
+    "root_id": "root-h3-g02-integration-gen3-20261008",
+    "goal_instance_id": "goal-h3-g02-integration-gen3-20261008"
+  },
+  "direct_owner_decision_text": "Create the new isolated branch/worktree from the exact clean base if origin/main still resolves to 1bdf57b423ae84034184b8c4d2c441616c78301f, the proposed branch name is unoccupied, and creation is non-destructive. Authorize the corresponding exact branch/root/goal-specific source-authority witness for src/vip_fvs/multi_source_retrieval.py only under the existing source-authority administration protocol, with exclusive writer ownership, independent review, exact verification, and remote fetch-back. Preserve existing G02 branches and historical commits; do not change other source grants, verifier, or frozen product contract."
+}

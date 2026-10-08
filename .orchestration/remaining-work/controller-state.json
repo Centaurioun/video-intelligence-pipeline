@@ -49,14 +49,14 @@
     "active_controller_remote": "79d1e755e5a817d010cd838178725ad0e6bcae23",
     "sync_evidence_ref": ".orchestration/remaining-work/runs/portfolio-controller/g02-gen3-authority-reconciliation-20261008.json"
   },
-  "owner_decision_ref": ".orchestration/remaining-work/runs/portfolio-controller/owner-decisions-h3-g02-convergence-20261007.json",
+  "owner_decision_ref": ".orchestration/remaining-work/runs/portfolio-controller/owner-authorization-g02-gen3-20261008.json",
   "source_authority_admin_base": "21513b7c7fb3c4ef2586742a89e225cc7ea6ba0d",
   "handoff_reconciliation_verification_ref": ".orchestration/remaining-work/runs/portfolio-controller/verifications/area-g-g01-gen006-consumption-20261007.json",
   "owner_action_required_ref": null,
   "owner_decision_application_ref": ".orchestration/remaining-work/runs/portfolio-controller/owner-decision-application-20261008.json",
   "owner_decision_application_sha256": "4491be6ececf00ce0ed21de65145f0c996d0228066c4eb216ddb50015a17d287",
   "owner_boundary_ref": ".orchestration/remaining-work/runs/portfolio-controller/g02-gen3-authority-reconciliation-20261008.json",
-  "owner_boundary_sha256": "766cd230a3b542d9b234a4a4d0ee4ccb1afce3fd6efa866eb012f10410efdde5",
+  "owner_boundary_sha256": "99fdaa4af7d79832054f58c72c5de364b619bfde0fc5b0012f692450eeb8472e",
   "last_area_e05_handoff_consumption_ref": ".orchestration/remaining-work/runs/portfolio-controller/verifications/area-e05-v101-portfolio-consumption-20261007.json",
   "last_area_e05_authority_candidate_review_ref": ".orchestration/remaining-work/runs/portfolio-controller/reviews/area-e05-v101-portfolio-consumption-review-20261007.json",
   "last_area_e05_authority_candidate_verification_ref": ".orchestration/remaining-work/runs/portfolio-controller/verifications/area-e05-v101-portfolio-consumption-exact-verification-20261007.json",
@@ -114,5 +114,6 @@
   "last_gen3_source_authority_verification_sha256": "fe9205218d0919498ea85e025517859f747a34ffeee29e28809fcf518c0c588f",
   "last_a07_gen3_closure_reconciliation_ref": ".orchestration/remaining-work/runs/portfolio-controller/h3-g02-a07-gen3-fresh-main-closure-reconciliation-20261008.json",
   "last_a07_gen3_closure_reconciliation_sha256": "ae939570356b15cdd7b16fa4d2a30b917516a205af239321c83a94d39d79a6ec",
-  "last_gen3_authority_reconciliation_sha256": "766cd230a3b542d9b234a4a4d0ee4ccb1afce3fd6efa866eb012f10410efdde5"
+  "last_gen3_authority_reconciliation_sha256": "99fdaa4af7d79832054f58c72c5de364b619bfde0fc5b0012f692450eeb8472e",
+  "owner_decision_sha256": "f05cf0b8b456ed97090eda1d45420015d0524b144dc02e214304e568b7682db7"
 }

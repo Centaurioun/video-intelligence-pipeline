@@ -117,5 +117,7 @@
     "production_render_export": false,
     "destructive_git": false
   },
-  "disposition": "PUBLISH_AUTHORITY_SUCCESSOR; G02 execution remains with Area-G after G01 refresh."
+  "disposition": "PUBLISH_AUTHORITY_SUCCESSOR; G02 execution remains with Area-G after G01 refresh.",
+  "owner_authorization_ref": ".orchestration/remaining-work/runs/portfolio-controller/owner-authorization-g02-gen3-20261008.json",
+  "owner_authorization_sha256": "f05cf0b8b456ed97090eda1d45420015d0524b144dc02e214304e568b7682db7"
 }
