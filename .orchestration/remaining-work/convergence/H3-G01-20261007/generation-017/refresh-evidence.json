@@ -20,7 +20,7 @@
   "matrix_ref": "convergence-matrix.json",
   "matrix_sha256": "71a344ba4afa21c974ca75b7740fab80e1e3379deb1667285e0e4a3ddd8f9b8b",
   "resolution_plan_ref": "resolution-plan.json",
-  "resolution_plan_sha256": "2f27d27992e9b36fbc185b7779bcc9fd4c5b782541f694dc506d1d4654ef6e18",
+  "resolution_plan_sha256": "7bea0306b0ace992812df3a414c78387922dfcab3512e5779e6e60044c5d0d59",
   "run_id": "H3-G01-20261008-GEN-017",
   "schema_version": "h3-g01-refresh-evidence.v1",
   "six_roots_verified": true,
