@@ -20,7 +20,7 @@
   },
   "amends": {
     "amended_record_path": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/source-presence-and-g-test-ownership-normalization-20260925-v1.json",
-    "amended_record_blob_sha": "4f8e205e592b86f0a368f6a9d714f17d51614f94",
+    "amended_record_blob_sha": "3edb52c62f51df1ff2d18d98035bcff20961b07d",
     "previous_amended_record_blob_sha": "6112c13894ca03410931f15622aca2e08d0b53e2",
     "amendment_type": "ADDITIVE_EXACT_PATH_HISTORICAL_PRESENCE",
     "amended_record_advanced_at_same_path": true,
