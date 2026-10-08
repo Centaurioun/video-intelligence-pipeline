@@ -6,7 +6,7 @@
   "disposition": "ACCEPT_EXACT_G02_BUILD_GREEN_CANDIDATE_ONLY; NOT_G02_VERIFIED; KEEP_G03_LOCKED_PENDING_OWNER_BOUNDARY_OR_ADDITIONAL_VERIFICATION.",
   "portfolio_authority_sha": "f0cfb5b18c379dd41da9d64d8e9d5108347ee1f5",
   "area_G_ref": "refs/heads/controller/area/G",
-  "area_G_head": "4fe60fad64d1b789c3a860df7609a86319d7ea65",
+  "area_G_head": "ff86c07cc997b3285ce3c7ba54ff4c82cbee45df",
   "candidate_ref": "refs/heads/execution/h3-g02-integration-gen3-20261008",
   "candidate_sha": "14b1419b8fdd1f1d57cc430051b5dd6d0cfda117",
   "candidate_tree": "5f677ee5734d8416033de8e20780d830dfbc60e5",
@@ -157,5 +157,15 @@
     "H3-G02-A07-BASE-001",
     "H3-G02-A07-BASE-002",
     "H3-G02-F03-BASE-001"
-  ]
+  ],
+  "latest_owner_authorization_reconciliation": {
+    "ref": ".orchestration/remaining-work/convergence/H3-G02-20261008/generation-005/owner-auth-continuation-rerun.json",
+    "sha256": "91c428d715900718762ff322a5b25719778cf6815bc9932a43805809d95fc772",
+    "authorization": "five exact F03 carrier blobs and nine exact historical-presence paths",
+    "candidate_unchanged": "14b1419b8fdd1f1d57cc430051b5dd6d0cfda117",
+    "result": "PASS; exact blobs/modes/provenance and positive write-domain preimages; presence-only; no product mutation",
+    "gate2_f02_f03": "PASS_99",
+    "unchanged_source_authority_verifier": "EXIT_1; three inherited unauthorized source paths remain OPEN_NOT_PASS",
+    "canonical_main_mutated": false
+  }
 }

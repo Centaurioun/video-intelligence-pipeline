@@ -1,0 +1,195 @@
+PASS  present: README.md
+PASS  present: AGENTS.md
+PASS  present: .gitignore
+PASS  present: .env.example
+PASS  present: Video_Intelligence_Pipeline_Raporu_v1.0.md
+PASS  present: docs/INDEX.md
+PASS  present: docs/audits/ASTRA_ARCHITECTURE_REVIEW_BRIEF.md
+PASS  present: docs/audits/PRE_ASTRA_EVIDENCE_SYNTHESIS.md
+PASS  present: docs/audits/ASTRA_ARCHITECTURE_DECISION_PACKAGE.md
+PASS  present: docs/audits/ASTRA_SIX_CYCLE_LEDGER.md
+PASS  present: docs/audits/POST_ASTRA_SIX_CYCLE_REFINEMENT.md
+PASS  present: docs/architecture/ASTRA_DECISION_REGISTER.md
+PASS  present: docs/architecture/CANONICAL_CONTRACTS.md
+PASS  present: docs/architecture/GATE_0_EXPERIMENT_CONTRACT.md
+PASS  present: docs/implementation-spec-v1.1.md
+PASS  present: docs/audits/AUTHORITATIVE_REPORT_INTEGRITY.sha256
+PASS  present: docs/audits/SECRET_SCAN.md
+PASS  present: docs/audits/PHASE_0_REQUIREMENT_TRACEABILITY.md
+PASS  present: docs/audits/PHASE_0_SIX_CYCLE_LEDGER.md
+PASS  present: reference-pack/README.md
+PASS  present: reference-pack/manifest.yaml
+PASS  present: reference-pack/selection-manifest.json
+PASS  present: scripts/bootstrap-references.py
+PASS  present: scripts/build-reference-pack.py
+PASS  present: scripts/verify-workspace.sh
+PASS  present: src/README.md
+PASS  present: prototypes/google-video-analyzer/PHASE_0_RESEARCH_NOTE.md
+PASS  Phase-0.5 has all 12 first-wave evidence memos
+PASS  Phase-0.5 has all 6 cross-critiques
+PASS  architecture audit retains 4 persisted reviewer memos
+PASS  valid local Git repository
+FAIL  local branch is not main
+PASS  origin targets Centaurioun/video-intelligence-pipeline
+PASS  authoritative v1.0 report matches pre-bootstrap SHA-256
+PASS  implementation spec is a bounded Gate-0 draft and remains review-only
+PASS  workspace guidance reflects the approved assertion-level evidence taxonomy
+PASS  Gate-0 2 FPS schedule is internally consistent at 0.5-second intervals
+PASS  current DeepSeek model retirement and compatibility-route correction is reflected in architecture artifacts
+PASS  README points to Gate-0 specification drafting as the next planning step
+PASS  Gate-0 diagnostic thresholds are reversible across protocol versions and frozen per run
+PASS  manifest.yaml parses and records 15 references
+PASS  reference configuration JSON parses
+PASS  Python bootstrap and curation scripts compile
+PASS  reference bootstrap safely re-verifies all pinned sparse checkouts
+FAIL  reference-pack source/map integrity check failed
+PASS  external/ is ignored
+PASS  no external checkout is tracked
+PASS  all reference notes satisfy the 13-heading contract and copy-policy boundaries hold
+PASS  Google Video Analyzer has one canonical prototype location
+FAIL  prototype .env.local is absent or not ignored
+PASS  prototype model state and client-key issue are documented
+PASS  no tracked credential environment file is present
+PASS  high-confidence secret scan has no tracked-file matches
+FAIL  unexpected source file exists outside authorized paths: "src/vip_fvs/multi_source_index.py"
+FAIL  unexpected source file exists outside authorized paths: "src/vip_fvs/multi_source_lifecycle.py"
+FAIL  unexpected source file exists outside authorized paths: "src/vip_fvs/multi_source_recovery.py"
+SOURCE-AUTH admin-commit=b9a65df18b2eec64e482eeefc3aabcbff65a4926
+SOURCE-AUTH base-record=4f8e205e592b86f0a368f6a9d714f17d51614f94
+SOURCE-AUTH amendment1=6d6a8fe25f039e99420d8993e35a5638ce0ed57d
+SOURCE-AUTH amendment2=8f83cc48438d348db659888abd66a048f460c2e7
+SOURCE-AUTH amendment3=eb7effb92c593e4f6c370eb1252c180815e6aedc
+SOURCE-AUTH amendment4=b204afb4cec75dba96e8edcf66a6d7c2f2f6ba73
+SOURCE-AUTH amendment5=a41751f61d801e3ad4c910fe43b87ea01dff208a
+SOURCE-AUTH frozen-tree=581fea73d4fc772e2f3a11d5e450951cbe2793ed
+SOURCE-AUTH baseline-paths=88
+SOURCE-AUTH post-baseline-paths=61
+SOURCE-AUTH remote-freshness=NOT_OBSERVED
+SOURCE-AUTH current-root-identity=RESOLVED:root-h3-g02-integration-gen3-20261008
+SOURCE-AUTH current-write-root=root-h3-g02-integration-gen3-20261008
+SOURCE-AUTH path="src/README.md" class=AUTHORIZED_HISTORICAL
+SOURCE-AUTH path="src/gate0/adapters/__init__.py" class=AUTHORIZED_HISTORICAL
+SOURCE-AUTH path="src/gate0/adapters/decoder.py" class=AUTHORIZED_HISTORICAL
+SOURCE-AUTH path="src/gate0/adapters/embedding.py" class=AUTHORIZED_HISTORICAL
+SOURCE-AUTH path="src/gate0/adapters/siglip_local.py" class=AUTHORIZED_HISTORICAL
+SOURCE-AUTH path="src/gate0/arms/__init__.py" class=AUTHORIZED_HISTORICAL
+SOURCE-AUTH path="src/gate0/arms/metadata.py" class=AUTHORIZED_HISTORICAL
+SOURCE-AUTH path="src/gate0/arms/semantic.py" class=AUTHORIZED_HISTORICAL
+SOURCE-AUTH path="src/gate0/canonical_json.py" class=AUTHORIZED_HISTORICAL
+SOURCE-AUTH path="src/gate0/cli.py" class=AUTHORIZED_HISTORICAL
+SOURCE-AUTH path="src/gate0/config.py" class=AUTHORIZED_HISTORICAL
+SOURCE-AUTH path="src/gate0/contracts/types.py" class=AUTHORIZED_HISTORICAL
+SOURCE-AUTH path="src/gate0/contracts/validator.py" class=AUTHORIZED_HISTORICAL
+SOURCE-AUTH path="src/gate0/egress.py" class=AUTHORIZED_HISTORICAL
+SOURCE-AUTH path="src/gate0/evaluation.py" class=AUTHORIZED_HISTORICAL
+SOURCE-AUTH path="src/gate0/failure.py" class=AUTHORIZED_HISTORICAL
+SOURCE-AUTH path="src/gate0/feasibility/__init__.py" class=AUTHORIZED_HISTORICAL
+SOURCE-AUTH path="src/gate0/feasibility/macos_stage_b_evidence_anchor.py" class=AUTHORIZED_HISTORICAL
+SOURCE-AUTH path="src/gate0/feasibility/macos_stage_b_evidence_authority.py" class=AUTHORIZED_HISTORICAL
+SOURCE-AUTH path="src/gate0/feasibility/macos_stage_b_evidence_boundary.py" class=AUTHORIZED_HISTORICAL
+SOURCE-AUTH path="src/gate0/feasibility/macos_stage_b_evidence_constants.py" class=AUTHORIZED_HISTORICAL
+SOURCE-AUTH path="src/gate0/feasibility/macos_stage_b_evidence_git.py" class=AUTHORIZED_HISTORICAL
+SOURCE-AUTH path="src/gate0/feasibility/macos_stage_b_evidence_macho.py" class=AUTHORIZED_HISTORICAL
+SOURCE-AUTH path="src/gate0/feasibility/macos_stage_b_evidence_projection.py" class=AUTHORIZED_HISTORICAL
+SOURCE-AUTH path="src/gate0/feasibility/macos_stage_b_evidence_runtime.py" class=AUTHORIZED_HISTORICAL
+SOURCE-AUTH path="src/gate0/feasibility/macos_stage_b_evidence_seal.py" class=AUTHORIZED_HISTORICAL
+SOURCE-AUTH path="src/gate0/feasibility/macos_stage_b_evidence_snapshot.py" class=AUTHORIZED_HISTORICAL
+SOURCE-AUTH path="src/gate0/feasibility/macos_stage_b_v3_schema.py" class=AUTHORIZED_HISTORICAL
+SOURCE-AUTH path="src/gate0/identity.py" class=AUTHORIZED_HISTORICAL
+SOURCE-AUTH path="src/gate0/inventory.py" class=AUTHORIZED_HISTORICAL
+SOURCE-AUTH path="src/gate0/labels.py" class=AUTHORIZED_HISTORICAL
+SOURCE-AUTH path="src/gate0/launcher_attestation.py" class=AUTHORIZED_HISTORICAL
+SOURCE-AUTH path="src/gate0/policy.py" class=AUTHORIZED_HISTORICAL
+SOURCE-AUTH path="src/gate0/ranking.py" class=AUTHORIZED_HISTORICAL
+SOURCE-AUTH path="src/gate0/repeat.py" class=AUTHORIZED_HISTORICAL
+SOURCE-AUTH path="src/gate0/run_state.py" class=AUTHORIZED_HISTORICAL
+SOURCE-AUTH path="src/gate0/split.py" class=AUTHORIZED_HISTORICAL
+SOURCE-AUTH path="src/gate0/stages/__init__.py" class=AUTHORIZED_HISTORICAL
+SOURCE-AUTH path="src/gate0/stages/embed.py" class=AUTHORIZED_HISTORICAL
+SOURCE-AUTH path="src/gate0/stages/evaluate.py" class=AUTHORIZED_HISTORICAL
+SOURCE-AUTH path="src/gate0/stages/extract.py" class=AUTHORIZED_HISTORICAL
+SOURCE-AUTH path="src/gate0/stages/inventory.py" class=AUTHORIZED_HISTORICAL
+SOURCE-AUTH path="src/gate0/stages/lifecycle.py" class=AUTHORIZED_HISTORICAL
+SOURCE-AUTH path="src/gate0/stages/preflight.py" class=AUTHORIZED_HISTORICAL
+SOURCE-AUTH path="src/gate0/stages/prepare.py" class=AUTHORIZED_HISTORICAL
+SOURCE-AUTH path="src/gate0/stages/rank.py" class=AUTHORIZED_HISTORICAL
+SOURCE-AUTH path="src/gate0/stages/report.py" class=AUTHORIZED_HISTORICAL
+SOURCE-AUTH path="src/gate0/temporal.py" class=AUTHORIZED_HISTORICAL
+SOURCE-AUTH path="src/gate1/__init__.py" class=AUTHORIZED_HISTORICAL
+SOURCE-AUTH path="src/gate1/artifacts.py" class=AUTHORIZED_HISTORICAL
+SOURCE-AUTH path="src/gate1/canonical_json.py" class=AUTHORIZED_HISTORICAL
+SOURCE-AUTH path="src/gate1/cli.py" class=AUTHORIZED_HISTORICAL
+SOURCE-AUTH path="src/gate1/contracts/__init__.py" class=AUTHORIZED_HISTORICAL
+SOURCE-AUTH path="src/gate1/contracts/types.py" class=AUTHORIZED_HISTORICAL
+SOURCE-AUTH path="src/gate1/contracts/validator.py" class=AUTHORIZED_HISTORICAL
+SOURCE-AUTH path="src/gate1/evaluation.py" class=AUTHORIZED_HISTORICAL
+SOURCE-AUTH path="src/gate1/harness.py" class=AUTHORIZED_HISTORICAL
+SOURCE-AUTH path="src/gate1/ranking.py" class=AUTHORIZED_HISTORICAL
+SOURCE-AUTH path="src/gate1/verify.py" class=AUTHORIZED_HISTORICAL
+SOURCE-AUTH path="src/gate2/cli.py" class=AUTHORIZED_HISTORICAL
+SOURCE-AUTH path="src/gate2/decision.py" class=AUTHORIZED_HISTORICAL
+SOURCE-AUTH path="src/gate2/faults.py" class=AUTHORIZED_HISTORICAL
+SOURCE-AUTH path="src/gate2/recovery.py" class=AUTHORIZED_HISTORICAL
+SOURCE-AUTH path="src/gate2/verify.py" class=AUTHORIZED_HISTORICAL
+SOURCE-AUTH path="src/gate2/workload.py" class=AUTHORIZED_HISTORICAL
+SOURCE-AUTH path="src/gate3/AGENTS.md" class=AUTHORIZED_HISTORICAL
+SOURCE-AUTH path="src/gate3/__init__.py" class=AUTHORIZED_HISTORICAL
+SOURCE-AUTH path="src/gate3/attestation.py" class=AUTHORIZED_HISTORICAL
+SOURCE-AUTH path="src/gate3/authority.py" class=AUTHORIZED_HISTORICAL
+SOURCE-AUTH path="src/gate3/container.py" class=AUTHORIZED_HISTORICAL
+SOURCE-AUTH path="src/gate3/discriminating.py" class=AUTHORIZED_HISTORICAL
+SOURCE-AUTH path="src/gate3/editorial.py" class=AUTHORIZED_HISTORICAL
+SOURCE-AUTH path="src/gate3/evidence.py" class=AUTHORIZED_HISTORICAL
+SOURCE-AUTH path="src/gate3/fixturegen.py" class=AUTHORIZED_HISTORICAL
+SOURCE-AUTH path="src/gate3/functional_prototype.py" class=AUTHORIZED_HISTORICAL
+SOURCE-AUTH path="src/gate3/gate_guard.py" class=AUTHORIZED_HISTORICAL
+SOURCE-AUTH path="src/gate3/ingress.py" class=AUTHORIZED_HISTORICAL
+SOURCE-AUTH path="src/gate3/lease.py" class=AUTHORIZED_HISTORICAL
+SOURCE-AUTH path="src/gate3/mapping.py" class=AUTHORIZED_HISTORICAL
+SOURCE-AUTH path="src/gate3/ordinal.py" class=AUTHORIZED_HISTORICAL
+SOURCE-AUTH path="src/gate3/placement.py" class=AUTHORIZED_HISTORICAL
+SOURCE-AUTH path="src/gate3/plan.py" class=AUTHORIZED_HISTORICAL
+SOURCE-AUTH path="src/gate3/prerevision.py" class=AUTHORIZED_HISTORICAL
+SOURCE-AUTH path="src/gate3/presentation.py" class=AUTHORIZED_HISTORICAL
+SOURCE-AUTH path="src/gate3/pts.py" class=AUTHORIZED_HISTORICAL
+SOURCE-AUTH path="src/gate3/qc.py" class=AUTHORIZED_HISTORICAL
+SOURCE-AUTH path="src/gate3/rational.py" class=AUTHORIZED_HISTORICAL
+SOURCE-AUTH path="src/gate3/receipt.py" class=AUTHORIZED_HISTORICAL
+SOURCE-AUTH path="src/gate3/refinement.py" class=AUTHORIZED_HISTORICAL
+SOURCE-AUTH path="src/gate3/refinement_request.py" class=AUTHORIZED_HISTORICAL
+SOURCE-AUTH path="src/gate3/relations.py" class=AUTHORIZED_HISTORICAL
+SOURCE-AUTH path="src/gate3/render_adapter.py" class=AUTHORIZED_HISTORICAL
+SOURCE-AUTH path="src/gate3/runmanifest.py" class=AUTHORIZED_HISTORICAL
+SOURCE-AUTH path="src/gate3/schema_subset.py" class=AUTHORIZED_HISTORICAL
+SOURCE-AUTH path="src/gate3/temporal.py" class=AUTHORIZED_HISTORICAL
+SOURCE-AUTH path="src/gate3/timeline.py" class=AUTHORIZED_HISTORICAL
+SOURCE-AUTH path="src/gate3/verify.py" class=AUTHORIZED_HISTORICAL
+SOURCE-AUTH path="src/vip_fvs/__init__.py" class=AUTHORIZED_HISTORICAL
+SOURCE-AUTH path="src/vip_fvs/cli.py" class=AUTHORIZED_HISTORICAL
+SOURCE-AUTH path="src/vip_fvs/coordinator.py" class=AUTHORIZED_HISTORICAL
+SOURCE-AUTH path="src/vip_fvs/editorial_plan.py" class=AUTHORIZED_HISTORICAL
+SOURCE-AUTH path="src/vip_fvs/human_decision.py" class=AUTHORIZED_HISTORICAL
+SOURCE-AUTH path="src/vip_fvs/local_preview.py" class=AUTHORIZED_HISTORICAL
+SOURCE-AUTH path="src/vip_fvs/local_semantic.py" class=AUTHORIZED_HISTORICAL
+SOURCE-AUTH path="src/vip_fvs/multi_source_index.py" class=UNAUTHORIZED
+SOURCE-AUTH path="src/vip_fvs/multi_source_lifecycle.py" class=UNAUTHORIZED
+SOURCE-AUTH path="src/vip_fvs/multi_source_recovery.py" class=UNAUTHORIZED
+SOURCE-AUTH path="src/vip_fvs/multi_source_retrieval.py" class=AUTHORIZED_CURRENT
+SOURCE-AUTH path="src/vip_fvs/pilot_authorization.py" class=AUTHORIZED_HISTORICAL
+SOURCE-AUTH path="src/vip_fvs/pilot_report.py" class=AUTHORIZED_HISTORICAL
+SOURCE-AUTH path="src/vip_fvs/query_modality.py" class=AUTHORIZED_HISTORICAL
+SOURCE-AUTH path="src/vip_fvs/real_plan.py" class=AUTHORIZED_HISTORICAL
+SOURCE-AUTH path="src/vip_fvs/real_preview_qc.py" class=AUTHORIZED_HISTORICAL
+SOURCE-AUTH path="src/vip_fvs/real_preview_receipt.py" class=AUTHORIZED_HISTORICAL
+SOURCE-AUTH path="src/vip_fvs/real_preview_verifier.py" class=AUTHORIZED_HISTORICAL
+SOURCE-AUTH path="src/vip_fvs/real_receipt.py" class=AUTHORIZED_HISTORICAL
+SOURCE-AUTH path="src/vip_fvs/real_source_probe.py" class=AUTHORIZED_HISTORICAL
+SOURCE-AUTH path="src/vip_fvs/real_source_service.py" class=AUTHORIZED_HISTORICAL
+SOURCE-AUTH path="src/vip_fvs/refinement_adapter.py" class=AUTHORIZED_HISTORICAL
+SOURCE-AUTH path="src/vip_fvs/retrieval_adapter.py" class=AUTHORIZED_HISTORICAL
+SOURCE-AUTH path="src/vip_fvs/review_bundle.py" class=AUTHORIZED_HISTORICAL
+SOURCE-AUTH path="src/vip_fvs/semantic_index.py" class=AUTHORIZED_HISTORICAL
+SOURCE-AUTH path="src/vip_fvs/source_adapter.py" class=AUTHORIZED_HISTORICAL
+SOURCE-AUTH unauthorized-count=3
+PASS  GitHub repository visibility is private
+Verification failed with 4 failure(s).

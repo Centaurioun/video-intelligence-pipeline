@@ -1,0 +1,265 @@
+{
+  "schema_version": "h3-g02-gen005-owner-auth-continuation-rerun.v1",
+  "run_id": "H3-G02-20261008-GEN-005-OWNER-AUTH-CONTINUATION",
+  "observed_at_utc": "2026-10-08",
+  "authority": {
+    "ref": "refs/remotes/origin/controller/remaining-work/authoritative",
+    "sha": "db68cbb7b8b253c37e1212b59d6c0d3b02c1ad0b"
+  },
+  "candidate": {
+    "ref": "refs/heads/execution/h3-g02-integration-gen3-20261008",
+    "sha": "14b1419b8fdd1f1d57cc430051b5dd6d0cfda117",
+    "tree": "5f677ee5734d8416033de8e20780d830dfbc60e5",
+    "remote_match": true,
+    "product_worktree_clean": true
+  },
+  "owner_authorization": {
+    "ref": ".orchestration/remaining-work/runs/portfolio-controller/owner-authorization-g02-f03-carriers-and-historical-source-presence-20261008.json",
+    "sha256": "45dba12eb9919d051fbd86f34b98e6abe3efcce8fd286400506fee61847cb57f",
+    "carrier_operation": "MATERIALIZE_EXACT_ACCEPTED_BLOBS_ONLY",
+    "historical_presence_effect": "PROVENANCE_ONLY_HISTORICAL_PRESENCE",
+    "current_write_authority_changed": false,
+    "verifier_or_schema_change": false
+  },
+  "f03_carriers": {
+    "result": "PASS_EXACT_FIVE_BLOBS_AND_MODE_100644_ALREADY_PRESENT_NO_MUTATION",
+    "count": 5,
+    "items": [
+      {
+        "path": ".orchestration/remaining-work/runs/H3-F03/measurement/metrics-001/measurement.json",
+        "blob": "67d76bdbff95c3f785bf16e08e8b32884fcd8b90",
+        "mode": "100644",
+        "accepted_source_candidate": "c9973e1e59217c0b51d52d58422d8908219e2a77",
+        "source_and_G02_exact_match": true
+      },
+      {
+        "path": ".orchestration/remaining-work/runs/H3-F03/measurement/metrics-001/preregistration.json",
+        "blob": "7ce55f4f2affcaf9b2378fa026de3e8ecfb6e4ea",
+        "mode": "100644",
+        "accepted_source_candidate": "c9973e1e59217c0b51d52d58422d8908219e2a77",
+        "source_and_G02_exact_match": true
+      },
+      {
+        "path": ".orchestration/remaining-work/runs/H3-F03/measurement/metrics-001/fixture_generation_wall_time.raw.json",
+        "blob": "910b21fef54a800fdd208a857cdd5894cd8a41d4",
+        "mode": "100644",
+        "accepted_source_candidate": "c9973e1e59217c0b51d52d58422d8908219e2a77",
+        "source_and_G02_exact_match": true
+      },
+      {
+        "path": ".orchestration/remaining-work/runs/H3-F03/measurement/metrics-001/restart_recovery_wall_time.raw.json",
+        "blob": "7f91b2c302645d98c7900452720d2d02ce30e484",
+        "mode": "100644",
+        "accepted_source_candidate": "c9973e1e59217c0b51d52d58422d8908219e2a77",
+        "source_and_G02_exact_match": true
+      },
+      {
+        "path": ".orchestration/remaining-work/runs/H3-F03/measurement/metrics-001/idempotent_duplicate_applications.raw.json",
+        "blob": "0c607ffc2afe940e68ff4771c3c129f1bc490935",
+        "mode": "100644",
+        "accepted_source_candidate": "c9973e1e59217c0b51d52d58422d8908219e2a77",
+        "source_and_G02_exact_match": true
+      }
+    ]
+  },
+  "historical_source_presence": {
+    "result": "PASS_EXACT_NINE_PATHS_BLOBS_MODES_ROOTS_AND_POSITIVE_PATH_DOMAIN_PREIMAGES",
+    "owner_list_closed": true,
+    "amendment_ref": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/accepted-source-historical-presence-amendment-20261008-v1.json",
+    "amendment_blob": "a41751f61d801e3ad4c910fe43b87ea01dff208a",
+    "normalization_ref": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/source-presence-and-g-test-ownership-normalization-20260925-v1.json",
+    "normalization_blob": "4f8e205e592b86f0a368f6a9d714f17d51614f94",
+    "admin_ref": "refs/heads/execution/execution-portfolio-20260924-v1/bootstrap",
+    "admin_sha": "b9a65df18b2eec64e482eeefc3aabcbff65a4926",
+    "amendment_ordinal": 5,
+    "amendment_scope": "ONLY_THESE_NINE_EXACT_PATHS",
+    "current_write_authority_changed": false,
+    "items": [
+      {
+        "path": "src/gate0/feasibility/macos_stage_b_evidence_seal.py",
+        "blob": "be0f70fd6b4e4314451558c9774dbc0cc8d7fb07",
+        "mode": "100644",
+        "accepted_root": "H3-A07",
+        "accepted_candidate": "a7f57f08d8b3755a81751627a9566088633129f3",
+        "accepted_tree": "b2f32c8908ed57be92494b9603168817269bca61",
+        "positive_path_domain_preimage": {
+          "path": ".orchestration/remaining-work/prompts/H3-A07/core.json",
+          "blob": "b15ace9917a38c1ebfe511010067c7c63ea3e1a4",
+          "json_pointer": "/prompt_core/write_domain"
+        },
+        "candidate_and_citation_match": true
+      },
+      {
+        "path": "src/gate1/canonical_json.py",
+        "blob": "2f91262e40c2ca0b5d94493e06fae147c96b78d9",
+        "mode": "100644",
+        "accepted_root": "H3-D01",
+        "accepted_candidate": "8e5690ab2b28251d4db3e4782c7fcf4173ba4ab6",
+        "accepted_tree": "31d0e1021e3e583195fc7e93bdb2102a70005371",
+        "positive_path_domain_preimage": {
+          "path": ".orchestration/remaining-work/prompts/H3-D01/core.json",
+          "blob": "0e4881ea440762cfb9db1944ba9b0fed24aedeb9",
+          "json_pointer": "/prompt_core/write_domain"
+        },
+        "candidate_and_citation_match": true
+      },
+      {
+        "path": "src/gate1/contracts/__init__.py",
+        "blob": "5aabbeb944eceb59aa77738352644618b9ba4be4",
+        "mode": "100644",
+        "accepted_root": "H3-D01",
+        "accepted_candidate": "8e5690ab2b28251d4db3e4782c7fcf4173ba4ab6",
+        "accepted_tree": "31d0e1021e3e583195fc7e93bdb2102a70005371",
+        "positive_path_domain_preimage": {
+          "path": ".orchestration/remaining-work/prompts/H3-D01/core.json",
+          "blob": "0e4881ea440762cfb9db1944ba9b0fed24aedeb9",
+          "json_pointer": "/prompt_core/write_domain"
+        },
+        "candidate_and_citation_match": true
+      },
+      {
+        "path": "src/gate1/contracts/types.py",
+        "blob": "a49ef91279b31f99457080f0ce4eb420a9b06b05",
+        "mode": "100644",
+        "accepted_root": "H3-D01",
+        "accepted_candidate": "8e5690ab2b28251d4db3e4782c7fcf4173ba4ab6",
+        "accepted_tree": "31d0e1021e3e583195fc7e93bdb2102a70005371",
+        "positive_path_domain_preimage": {
+          "path": ".orchestration/remaining-work/prompts/H3-D01/core.json",
+          "blob": "0e4881ea440762cfb9db1944ba9b0fed24aedeb9",
+          "json_pointer": "/prompt_core/write_domain"
+        },
+        "candidate_and_citation_match": true
+      },
+      {
+        "path": "src/gate1/contracts/validator.py",
+        "blob": "14967e4385b3911e0f389ba95d6b2e57dc0574ce",
+        "mode": "100644",
+        "accepted_root": "H3-D01",
+        "accepted_candidate": "8e5690ab2b28251d4db3e4782c7fcf4173ba4ab6",
+        "accepted_tree": "31d0e1021e3e583195fc7e93bdb2102a70005371",
+        "positive_path_domain_preimage": {
+          "path": ".orchestration/remaining-work/prompts/H3-D01/core.json",
+          "blob": "0e4881ea440762cfb9db1944ba9b0fed24aedeb9",
+          "json_pointer": "/prompt_core/write_domain"
+        },
+        "candidate_and_citation_match": true
+      },
+      {
+        "path": "src/gate1/cli.py",
+        "blob": "25919a2382ceb58bba23401005371ace21966846",
+        "mode": "100644",
+        "accepted_root": "H3-D05",
+        "accepted_candidate": "766a04213d95b1aba22dd09146471bbf30801635",
+        "accepted_tree": "1e46eb8996a8b38d1ee99e0137efe5bc2903bbab",
+        "positive_path_domain_preimage": {
+          "path": ".orchestration/remaining-work/prompts/H3-D05/v1.0.1/core.json",
+          "blob": "adc45c8c03e560325b33a7e0eeb9096876932be0",
+          "json_pointer": "/prompt_core/write_domain"
+        },
+        "candidate_and_citation_match": true
+      },
+      {
+        "path": "src/gate1/harness.py",
+        "blob": "188ee3e04e4e8b4774cd58fea42f4aa4af33e2f2",
+        "mode": "100644",
+        "accepted_root": "H3-D05",
+        "accepted_candidate": "766a04213d95b1aba22dd09146471bbf30801635",
+        "accepted_tree": "1e46eb8996a8b38d1ee99e0137efe5bc2903bbab",
+        "positive_path_domain_preimage": {
+          "path": ".orchestration/remaining-work/prompts/H3-D05/v1.0.1/core.json",
+          "blob": "adc45c8c03e560325b33a7e0eeb9096876932be0",
+          "json_pointer": "/prompt_core/write_domain"
+        },
+        "candidate_and_citation_match": true
+      },
+      {
+        "path": "src/gate2/cli.py",
+        "blob": "4e79a1b7ba662bd0eaa90b3cb602b6b6fdc06593",
+        "mode": "100644",
+        "accepted_root": "H3-F03",
+        "accepted_candidate": "c9973e1e59217c0b51d52d58422d8908219e2a77",
+        "accepted_tree": "99676eb6187809ce28ae7829b19246e52288caec",
+        "positive_path_domain_preimage": {
+          "path": ".orchestration/remaining-work/prompts/H3-F03/core.json",
+          "blob": "4f6ca1aae605075f30f4bc882271d83584155782",
+          "json_pointer": "/prompt_core/write_domain"
+        },
+        "candidate_and_citation_match": true
+      },
+      {
+        "path": "src/vip_fvs/query_modality.py",
+        "blob": "7db721771a0cadfa0961ef6ce1f6386c17604878",
+        "mode": "100644",
+        "accepted_root": "H3-D02",
+        "accepted_candidate": "05283ba6aee71834c2fdcadfa677549ccbdf8f8c",
+        "accepted_tree": "d43cb7383adc0644c3cede7703c7c3479d2a9a7e",
+        "positive_path_domain_preimage": {
+          "path": ".orchestration/remaining-work/prompts/H3-D02/v1.0.1/core.json",
+          "blob": "e4e477e9eec02774e702c33b85df764b6dc09519",
+          "json_pointer": "/prompt_core/write_domain"
+        },
+        "candidate_and_citation_match": true
+      }
+    ]
+  },
+  "tests": [
+    {
+      "command": "PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/gate2",
+      "exit_code": 0,
+      "result": "99 passed in 0.08s",
+      "candidate_sha": "14b1419b8fdd1f1d57cc430051b5dd6d0cfda117"
+    }
+  ],
+  "unchanged_source_authority_verifier": {
+    "command": "bash scripts/verify-workspace.sh",
+    "candidate_sha": "14b1419b8fdd1f1d57cc430051b5dd6d0cfda117",
+    "admin_sha": "b9a65df18b2eec64e482eeefc3aabcbff65a4926",
+    "verifier_modified": false,
+    "exit_code": 1,
+    "overall": "FAIL_WITH_INHERITED_BASELINE_FINDINGS; NOT_G02_VERIFIED",
+    "current_authorized_path": {
+      "path": "src/vip_fvs/multi_source_retrieval.py",
+      "classification": "AUTHORIZED_CURRENT"
+    },
+    "historical_authorized_paths": 9,
+    "inherited_unauthorized_paths": [
+      "src/vip_fvs/multi_source_index.py",
+      "src/vip_fvs/multi_source_lifecycle.py",
+      "src/vip_fvs/multi_source_recovery.py"
+    ],
+    "inherited_paths_status": "UNAUTHORIZED_NOT_PASS; H3-G02-SOURCEAUTH-INHERITED-001 remains OPEN",
+    "additional_non_sourceauth_baseline_findings": [
+      "local branch is not main",
+      "reference-pack source/map integrity check failed",
+      "prototype .env.local absent or not ignored"
+    ],
+    "exact_log_sha256": "0184675e10b5d935fca308a14c4394f2366782a81f41fdbb7295fe7f6cfdd578",
+    "durable_log_ref": "sourceauth-verifier-rerun.log"
+  },
+  "portfolio_disposition": {
+    "state": "BUILD_GREEN",
+    "g02_verified": false,
+    "current_open_problem_ids": [
+      "H3-G02-SOURCEAUTH-INHERITED-001",
+      "H3-G02-VIP-FVS-BASELINE-001"
+    ],
+    "g03": "LOCKED",
+    "disposition_ref": ".orchestration/remaining-work/runs/portfolio-controller/area-g-g02-gen005-problem-disposition-20261008.json",
+    "consumption_ref": ".orchestration/remaining-work/runs/portfolio-controller/area-g-g02-gen005-consumption-20261008.json"
+  },
+  "scope": {
+    "product_mutation": false,
+    "new_branch_created": false,
+    "canonical_main_mutated": false,
+    "carrier_execution_or_regeneration": false,
+    "tests_modified": false,
+    "verifier_modified": false
+  },
+  "disposition": "EXACT_OWNER_AUTHORIZATION_RECONCILED; CARRIERS_AND_NINE_HISTORICAL_PRESENCE ITEMS PASS; F02_F03_TESTS PASS; THREE INHERITED SOURCEAUTH DENIALS REMAIN OPEN; VIP_FVS_BASELINE PROBLEM REMAINS OPEN; G02 NOT VERIFIED; G03 LOCKED",
+  "sourceauth_gitleaks_scan": {
+    "command": "gitleaks protect --staged --redact --verbose",
+    "result": "NINE GENERIC-API-KEY RULE FALSE POSITIVES IN VERIFIER LOG; NO CREDENTIALS",
+    "mechanical_disposition": "Eight flagged 40-hex values are required sourceauth admin commit, base/amendment blob IDs, and frozen tree; each resolves via git cat-file to its expected commit/blob/tree type. The ninth is the exact current G02 root identifier, cross-bound in authority Gen017/Gen020/Gen023 and not a credential. No masking, allowlist, or suppression added."
+  }
+}

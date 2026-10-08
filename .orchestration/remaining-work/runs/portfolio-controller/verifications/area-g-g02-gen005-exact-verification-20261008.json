@@ -4,7 +4,7 @@
   "goal_id": "REMAINING_WORK_PORTFOLIO_CONTROLLER_CONTINUOUS_COMPLETION",
   "run_id": "H3-G02-20261008-GEN-005-FINAL",
   "portfolio_authority_sha": "f0cfb5b18c379dd41da9d64d8e9d5108347ee1f5",
-  "area_G_head": "4fe60fad64d1b789c3a860df7609a86319d7ea65",
+  "area_G_head": "ff86c07cc997b3285ce3c7ba54ff4c82cbee45df",
   "candidate": {
     "ref": "refs/heads/execution/h3-g02-integration-gen3-20261008",
     "sha": "14b1419b8fdd1f1d57cc430051b5dd6d0cfda117",
@@ -15,7 +15,7 @@
   },
   "canonical_main_sha": "1bdf57b423ae84034184b8c4d2c441616c78301f",
   "consumption_ref": ".orchestration/remaining-work/runs/portfolio-controller/area-g-g02-gen005-consumption-20261008.json",
-  "consumption_content_identity": "d56b9770b27404048dee35554069e1d35962a2a2b5e3d608ea9cea88ecfdf702",
+  "consumption_content_identity": "b49277a7e536c7abdbe4bbc7632eb0d33dbf737ed50dc9ef039acdd22f6e4917",
   "problem_disposition_ref": ".orchestration/remaining-work/runs/portfolio-controller/area-g-g02-gen005-problem-disposition-20261008.json",
   "problem_disposition_content_identity": "49f35a36440d0046bb03b5f1531ca76590b7ec38f20ed080037794c197018589",
   "area_G_artifacts": {
@@ -52,7 +52,10 @@
     "G02_state": "BUILD_GREEN_ONLY_NOT_VERIFIED",
     "G03": "LOCKED",
     "canonical_main_mutated": "NO",
-    "product_mutation_by_Portfolio": "NO"
+    "product_mutation_by_Portfolio": "NO",
+    "fresh_owner_authorization_carrier_and_historical_presence_reconciliation": "PASS_EXACT_FIVE_CARRIERS_AND_NINE_HISTORICAL_PATHS",
+    "fresh_gate2_f02_f03_rerun": "PASS_99",
+    "fresh_unchanged_source_authority_verifier": "EXIT_1; THREE_INHERITED_UNAUTHORIZED_RETAINED_OPEN_NOT_PASS"
   },
   "disposition": "VERIFIED_PASS_FOR_PORTFOLIO_BUILD_GREEN_CONSUMPTION_ONLY; G02 is not VERIFIED; G03 remains LOCKED.",
   "limitations": [
@@ -67,6 +70,18 @@
     "exact_identity": "b9a65df18b2eec64e482eeefc3aabcbff65a4926; verified as Git commit with tree d5ffc04476fe66a26f9b98c22d54855a1837752e; not a credential"
   },
   "portfolio_review_ref": "runs/portfolio-controller/reviews/area-g-g02-gen005-independent-review-20261008.json",
-  "portfolio_review_content_identity": "f944500971fa86a46868c2581218072837740281d3129c6b0023ab0cd523da97",
-  "portfolio_review_disposition": "APPROVE_NO_FINDINGS; BUILD_GREEN_CONSUMPTION_ONLY"
+  "portfolio_review_content_identity": "7276e225feb59082d2db664fbd5ce9477a105eef33c7f810dc044abf54f4cd8b",
+  "portfolio_review_disposition": "APPROVE_NO_FINDINGS; EXACT_FRESH_AREA_G_CONTINUATION_RECEIPT_REVIEWED",
+  "latest_area_G_owner_authorization_rerun": {
+    "receipt_ref": ".orchestration/remaining-work/convergence/H3-G02-20261008/generation-005/owner-auth-continuation-rerun.json",
+    "receipt_sha256": "91c428d715900718762ff322a5b25719778cf6815bc9932a43805809d95fc772",
+    "verifier_log_ref": ".orchestration/remaining-work/convergence/H3-G02-20261008/generation-005/sourceauth-verifier-rerun.log",
+    "verifier_log_sha256": "0184675e10b5d935fca308a14c4394f2366782a81f41fdbb7295fe7f6cfdd578",
+    "candidate": "14b1419b8fdd1f1d57cc430051b5dd6d0cfda117",
+    "five_f03_carriers": "PASS_EXACT_BLOBS_AND_MODE_100644",
+    "nine_historical_paths": "PASS_EXACT_BLOBS_MODES_ROOT_PROVENANCE_AND_POSITIVE_PATH_DOMAIN_PREIMAGES",
+    "gate2_f02_f03": "PASS_99",
+    "source_authority": "EXIT_1; retrieval AUTHORIZED_CURRENT; nine historical paths retained; three inherited paths unauthorized and open/not PASS",
+    "candidate_mutated": false
+  }
 }

@@ -19,5 +19,7 @@
     "Portfolio Problem dispositions; G02 BUILD_GREEN only and G03 locked"
   ],
   "review_evidence": "Independently confirmed exact candidate/ref/tree/parent and Area-G artifact bindings; A07 closure 19/19, F02/F03 14/14, five F03 carriers exact blob/mode parity; test results retain all 13 baseline failures reproduced on fresh origin/main; three source-authority denials remain open/not PASS; Atlas disposition, consumption/disposition identities, verification scope, and G03 lock are accurate.",
-  "reviewed_portfolio_worktree": "/Users/yusuf/.codex/worktrees/remaining-work-controller-20261007/video-intelligence-pipeline"
+  "reviewed_portfolio_worktree": "/Users/yusuf/.codex/worktrees/remaining-work-controller-20261007/video-intelligence-pipeline",
+  "latest_reconciliation_review": "APPROVE_NO_FINDINGS",
+  "latest_reconciliation_evidence": "Exact copied receipt and verifier log match fetched Area-G ff86c07; refs resolve, hashes match; candidate unchanged 14b1419/tree 5f677ee; F03 carriers 5/5 exact blob/mode; historical paths 9/9 exact with positive write-domain preimages; Gate-2 99 passed; unchanged verifier exit 1 with exactly three inherited unauthorized paths retained open/not PASS."
 }
