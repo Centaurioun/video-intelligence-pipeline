@@ -2598,8 +2598,37 @@
       "title": "Analyze actual completed-root overlap and contract deltas; produce convergence/resolution matrix",
       "parent_id": "H2-G1",
       "weight": 2,
-      "state": "READY",
-      "candidate_generation": null,
+      "state": "VERIFIED",
+      "candidate_generation": {
+        "sha": "0091548e5bad20dc7f6b480a4f6df0368b95ac7f",
+        "tree": "ad2d212ae95c94cb57d7721e49333b77a2dc0b74",
+        "run_id": "H3-G01-20261008-GEN-017",
+        "prompt_core_version": "h3-g01-core-v1.0.0",
+        "overlay_version": "generation-17",
+        "contract_fingerprints": {
+          "canonical_contracts": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b",
+          "execution_portfolio_design": "ab92ab94584978e4c5d71450724b5b932ac80188",
+          "atlas_design": "164b8ebaa19beac8301be2f56fe2b66858722644"
+        },
+        "area_controller_branch": "refs/heads/controller/area/G",
+        "area_controller_head": "06924e7a1cbc823e3dfaa0b6367cdb9e58f143e9",
+        "authority_sha": "8b97b325c25973eaec92e52bafb20fe0c9839127",
+        "matrix_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-017/convergence-matrix.json",
+        "matrix_sha256": "71a344ba4afa21c974ca75b7740fab80e1e3379deb1667285e0e4a3ddd8f9b8b",
+        "overlay_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-017/launch-overlay.json",
+        "launch_overlay_sha256": "3bb120319e3165e5226ede1f901d4a2ef97fa47aa9cead54af0abf8806c25e51",
+        "resolution_plan_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-017/resolution-plan.json",
+        "resolution_plan_sha256": "7bea0306b0ace992812df3a414c78387922dfcab3512e5779e6e60044c5d0d59",
+        "review_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-017/fresh-review.json",
+        "review": "APPROVE",
+        "verification_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-017/exact-verification.json",
+        "verification": "VERIFIED_PASS",
+        "portfolio_consumption_ref": ".orchestration/remaining-work/runs/portfolio-controller/area-g-g01-gen017-consumption-20261008.json",
+        "portfolio_consumption_sha256": "9e2cff7fa62d1c1f5f985dbafc5dc3907d6076a0da0d435a86b57194eac98061",
+        "portfolio_verification_ref": ".orchestration/remaining-work/runs/portfolio-controller/verifications/area-g-g01-gen017-consumption-exact-verification-20261008.json",
+        "portfolio_verification_sha256": "98183376e03d10b024343443ceed714244189eda86f84598449eed74fd831a2f",
+        "disposition": "VERIFIED_CONTROL_PLANE; G02 PARKED pending fresh exact overlay/preflight; G03 LOCKED"
+      },
       "dependencies": [
         {
           "node_id": "H3-A07",
@@ -2648,8 +2677,8 @@
       "executor_mode": "PARALLEL_PORTFOLIO",
       "prompt_core_ref": ".orchestration/remaining-work/prompts/H3-G01/core.md",
       "prompt_core_sha256": "42c7f2eddc4735a66d9cd61320b822abb9be3f18e709375c20e9875eaaf4fa61",
-      "overlay_ref": null,
-      "verification_ref": null,
+      "overlay_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-017/launch-overlay.json",
+      "verification_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-017/exact-verification.json",
       "problem_ids": [],
       "unlocks": [
         "H3-G02"
@@ -2660,10 +2689,10 @@
         "run_id": "H3-G01-20261008-GEN-014",
         "disposition": "VERIFIED; superseded by owner-authority delta and refreshed Gen015"
       },
-      "review_ref": null,
+      "review_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-017/fresh-review.json",
       "terminal_receipt_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/portfolio-accepted-gen016/terminal-receipt.json",
-      "portfolio_consumption_ref": ".orchestration/remaining-work/runs/portfolio-controller/g02-gen3-authority-reconciliation-20261008.json",
-      "portfolio_consumption_sha256": "99fdaa4af7d79832054f58c72c5de364b619bfde0fc5b0012f692450eeb8472e",
+      "portfolio_consumption_ref": ".orchestration/remaining-work/runs/portfolio-controller/area-g-g01-gen017-consumption-20261008.json",
+      "portfolio_consumption_sha256": "9e2cff7fa62d1c1f5f985dbafc5dc3907d6076a0da0d435a86b57194eac98061",
       "previous_accepted_candidate_generation": {
         "sha": "6398fb2a5b80a62e077c8f524d63b057ce998cc6",
         "tree": "92a0b97532203bac934660c85c9824be9024439c",
@@ -2719,7 +2748,7 @@
         "review_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-013/fresh-review.json",
         "terminal_receipt_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-013/terminal-receipt.json"
       },
-      "refresh_required_reason": "CLEARED: Gen016 is a fresh convergence-only candidate against current owner-decision authority; exact review and verification passed.",
+      "refresh_required_reason": "CLEARED: Gen017 was independently reviewed and exactly verified against current authority, roots, and gen3 branch/root/sourceauth binding.",
       "previous_verified_generation_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/portfolio-accepted-gen016/terminal-receipt.json",
       "refresh_required_after_owner_decision_application_sha256": null,
       "historical_previous_accepted_generation": {
@@ -2766,7 +2795,8 @@
         "portfolio_consumption_sha256": "c6cb690de6332b4961317fe888e5220ba7b1e0d45012f36b16c12791acb02dcb",
         "portfolio_verification_ref": ".orchestration/remaining-work/runs/portfolio-controller/verifications/area-g-g01-gen016-consumption-exact-verification-20261008.json",
         "portfolio_verification_sha256": "32b0b8019a9b7b3d8bbb8433640f1c3bff58854d7a56b2361d9ecccac0f072a3"
-      }
+      },
+      "portfolio_verification_sha256": "98183376e03d10b024343443ceed714244189eda86f84598449eed74fd831a2f"
     },
     {
       "id": "H3-G02",
@@ -2826,10 +2856,10 @@
       "owner_boundary_status": "CLEARED_FOR_EXACT_GEN3_BRANCH_AND_ONE_PATH_SOURCEAUTH_WITNESS; AREA_G_G01_REFRESH_REQUIRED",
       "previous_owner_boundary_ref": ".orchestration/remaining-work/runs/portfolio-controller/owner-boundary-a07-imports-20261007.json",
       "previous_owner_boundary_sha256": "db8fe57fe708b7eb7e99e84d6f888467e64f7d6dcaffba6785ca1505a5d4df20",
-      "readiness_disposition": "PARKED_PENDING_AREA_G_G01_REFRESH_AND_FRESH_EXACT_G02_LAUNCH_OVERLAY. Product mutation not started. The previously occupied gen2 branch remains preserved. A07 count receipt reconciles 18 unique exact paths (0 present/18 missing on fresh main).",
-      "g01_dependency_consumption_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/portfolio-accepted-gen016/terminal-receipt.json",
-      "g01_dependency_candidate_sha": "4cc0e15abca8656a6880f4cf3913e9223d430b08",
-      "g01_dependency_candidate_tree": "ffe2369dfa9b128c4bd8efcfb8801c16b4365272",
+      "readiness_disposition": "PARKED_PENDING_AREA_G_FRESH_EXACT_G02_LAUNCH_OVERLAY_AND_PREFLIGHT. Product mutation not started; Gen017 accepted as current G01.",
+      "g01_dependency_consumption_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-017/portfolio-handoff.json",
+      "g01_dependency_candidate_sha": "0091548e5bad20dc7f6b480a4f6df0368b95ac7f",
+      "g01_dependency_candidate_tree": "ad2d212ae95c94cb57d7721e49333b77a2dc0b74",
       "g02_hard_stop_reconciliation_ref": ".orchestration/remaining-work/runs/portfolio-controller/g02-fresh-base-hard-stop-reconciliation-20261008.json",
       "g02_hard_stop_reconciliation_sha256": "5e346c5629ce812ef78ec54e9662e776c475ac52f4ec89348fd4e29854822ffb",
       "area_g_controller_head_at_hard_stop": "4faa957b33469d048f5018f245b3ecd8e23c3ed8",
@@ -2838,7 +2868,9 @@
       "source_authority_witness_sha256": "fe9205218d0919498ea85e025517859f747a34ffeee29e28809fcf518c0c588f",
       "gen3_target_branch": "refs/heads/execution/h3-g02-integration-gen3-20261008",
       "gen3_target_base_sha": "1bdf57b423ae84034184b8c4d2c441616c78301f",
-      "gen3_target_tree": "bbd4bd4373c1d0ed72da39f8a9cc0c4cf986c941"
+      "gen3_target_tree": "bbd4bd4373c1d0ed72da39f8a9cc0c4cf986c941",
+      "g01_dependency_portfolio_verification_ref": ".orchestration/remaining-work/runs/portfolio-controller/verifications/area-g-g01-gen017-consumption-exact-verification-20261008.json",
+      "g01_dependency_portfolio_verification_sha256": "98183376e03d10b024343443ceed714244189eda86f84598449eed74fd831a2f"
     },
     {
       "id": "H3-G03",
@@ -2903,7 +2935,7 @@
       "unlocks": [],
       "dependency_derivation_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/portfolio-accepted-gen016/terminal-receipt.json",
       "dependency_derivation_sha256": "c8c2399fb6b0afe5539933c7b8e2f4fc56c005e2a1194b6741898ed427350c63",
-      "readiness_disposition": "PLANNED_LOCKED_PENDING_G02_VERIFIED"
+      "readiness_disposition": "PLANNED_LOCKED_PENDING_G02_VERIFIED_AND_MECHANICALLY_DERIVED_READY"
     },
     {
       "id": "H3-D02",

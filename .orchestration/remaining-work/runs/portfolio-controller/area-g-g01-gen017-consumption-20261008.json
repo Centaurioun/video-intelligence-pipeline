@@ -1,0 +1,91 @@
+{
+  "schema_version": "portfolio-area-g01-gen017-consumption.v1",
+  "record_id": "PORTFOLIO-G01-GEN017-CONSUMPTION-20261008-001",
+  "goal_id": "REMAINING_WORK_PORTFOLIO_CONTROLLER_CONTINUOUS_COMPLETION",
+  "portfolio_authority_sha": "8b97b325c25973eaec92e52bafb20fe0c9839127",
+  "canonical_main_sha": "1bdf57b423ae84034184b8c4d2c441616c78301f",
+  "area_G_ref": "refs/heads/controller/area/G",
+  "area_G_head": "06924e7a1cbc823e3dfaa0b6367cdb9e58f143e9",
+  "run_id": "H3-G01-20261008-GEN-017",
+  "candidate_sha": "0091548e5bad20dc7f6b480a4f6df0368b95ac7f",
+  "candidate_tree": "ad2d212ae95c94cb57d7721e49333b77a2dc0b74",
+  "candidate_is_ancestor_of_fetched_area_G_head": true,
+  "artifact_refs": {
+    "matrix": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-017/convergence-matrix.json",
+    "overlay": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-017/launch-overlay.json",
+    "resolution_plan": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-017/resolution-plan.json",
+    "review": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-017/fresh-review.json",
+    "verification": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-017/exact-verification.json",
+    "handoff": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-017/portfolio-handoff.json"
+  },
+  "artifact_sha256": {
+    "matrix_sha256": "71a344ba4afa21c974ca75b7740fab80e1e3379deb1667285e0e4a3ddd8f9b8b",
+    "launch_overlay_sha256": "3bb120319e3165e5226ede1f901d4a2ef97fa47aa9cead54af0abf8806c25e51",
+    "resolution_plan_sha256": "7bea0306b0ace992812df3a414c78387922dfcab3512e5779e6e60044c5d0d59",
+    "review_sha256": "dc705be8fb5e6815bdff08ffb7be073ff38a33f019385c4574c9b63b5b7f6b8e",
+    "verification_sha256": "aac6346887cd07a9ffbfc9901b071514fd2fd987df8fdb7ecc7ad5e339b934a7"
+  },
+  "root_vector": [
+    {
+      "id": "H3-A07",
+      "sha": "a7f57f08d8b3755a81751627a9566088633129f3",
+      "tree": "b2f32c8908ed57be92494b9603168817269bca61",
+      "state": "VERIFIED",
+      "review_state": "PASS_NO_FINDINGS",
+      "verification_state": "PASS_EXACT_CANDIDATE"
+    },
+    {
+      "id": "H3-B05",
+      "sha": "7daf80e7acac7ef33ff5958dde753415992e578f",
+      "tree": "bbd4bd4373c1d0ed72da39f8a9cc0c4cf986c941",
+      "state": "VERIFIED",
+      "review_state": "APPROVE",
+      "verification_state": "VERIFIED_PASS"
+    },
+    {
+      "id": "H3-C05",
+      "sha": "8058309f465d87cb2b468e830cdb711a20ad59b4",
+      "tree": "3c44fb9e5d87229bc365543cd0329b5ab070ae3a",
+      "state": "VERIFIED",
+      "review_state": "APPROVE_WITH_NONBLOCKING_SUGGESTION",
+      "verification_state": "VERIFIED_PASS"
+    },
+    {
+      "id": "H3-D05",
+      "sha": "766a04213d95b1aba22dd09146471bbf30801635",
+      "tree": "1e46eb8996a8b38d1ee99e0137efe5bc2903bbab",
+      "state": "VERIFIED",
+      "review_state": "APPROVE_NO_BLOCKING_FINDINGS; adversarial NO_BLOCKING_FINDINGS",
+      "verification_state": "VERIFIED_EXACT_TREE_AND_TESTS"
+    },
+    {
+      "id": "H3-E05",
+      "sha": "e52b91d38a9f9c6651a4203eccbe59b03d908905",
+      "tree": "890816e1cd1913fed7f745bf798957c7873d816f",
+      "state": "VERIFIED",
+      "review_state": "APPROVE / NO_BLOCKING_FINDINGS under h3-e05-core-v1.0.1",
+      "verification_state": "VERIFIED_PASS under h3-e05-core-v1.0.1"
+    },
+    {
+      "id": "H3-F03",
+      "sha": "c9973e1e59217c0b51d52d58422d8908219e2a77",
+      "tree": "99676eb6187809ce28ae7829b19246e52288caec",
+      "state": "VERIFIED",
+      "review_state": "APPROVE",
+      "verification_state": "VERIFIED_PASS"
+    }
+  ],
+  "a07_closure": {
+    "receipt_ref": ".orchestration/remaining-work/runs/portfolio-controller/h3-g02-a07-gen3-fresh-main-closure-reconciliation-20261008.json",
+    "unique_paths": 18,
+    "fresh_main_exact_present": 0,
+    "fresh_main_missing": 18,
+    "old_gen2_anchor_exact_blob": "5e479ab5b3ebfed33562284db246181f6d483810",
+    "historical_receipt_rewritten": false
+  },
+  "g02_disposition": "PARKED_PENDING_AREA_G_FRESH_EXACT_G02_OVERLAY_AND_PREFLIGHT",
+  "g03_disposition": "LOCKED_UNTIL_G02_VERIFIED_AND_MECHANICALLY_READY",
+  "canonical_main_mutated": false,
+  "product_mutation_by_portfolio": false,
+  "disposition": "ACCEPT_G01_GEN017_VERIFIED_CONTROL_PLANE_CANDIDATE"
+}

@@ -1,0 +1,75 @@
+{
+  "D05_effective_dependency_closure_ref": "d05-effective-dependency-closure.json",
+  "D05_effective_dependency_closure_sha256": "d2ae8efb94214b5cbef94741bf2fa889f0c51becdb49ba6be7608b13a18c938b",
+  "G02_mutation_authorized": false,
+  "G03_unlocked": false,
+  "allowed_actions": [
+    "G01 may checkpoint this control-plane matrix only after current-authority recheck, deterministic validation, independent fresh review, and exact verification.",
+    "No G02 product mutation until Portfolio accepts the exact Gen017 candidate and a fresh exact Gen3 overlay/preflight is READY.",
+    "Create only execution/h3-g02-integration-gen3-20261008 from 1bdf57b423ae84034184b8c4d2c441616c78301f if rechecked unoccupied; preserve gen2 diagnostic history.",
+    "Use the exact selective order from proposed_order; never import whole candidate trees.",
+    "Do not mutate canonical main."
+  ],
+  "amendment_base_sha": "4faa957b33469d048f5018f245b3ecd8e23c3ed8",
+  "authority_sha": "8b97b325c25973eaec92e52bafb20fe0c9839127",
+  "canonical_main_mutation": false,
+  "g02_blockers": [
+    "H3-G02-A07-BASE-001",
+    "H3-G02-A07-BASE-002",
+    "H3-G02-F03-BASE-001"
+  ],
+  "gate_promotion": false,
+  "launch_overlay_ref": "launch-overlay.json",
+  "launch_overlay_sha256": "3bb120319e3165e5226ede1f901d4a2ef97fa47aa9cead54af0abf8806c25e51",
+  "limitations": [
+    "A07 exact 18-path closure requires candidate parity and focused regressions on Gen3 target.",
+    "G02 requires fresh exact Gen3 overlay/preflight after G01 Portfolio acceptance.",
+    "E05 v1.0.1 must be applied as exact delta or verified no-op.",
+    "F03 final closure requires exact six F02 prerequisite blobs plus eight authorized F03 paths and zero src/vip_fvs changes.",
+    "Final unchanged source-authority verifier rerun must bind the exact G02 candidate and published admin ref."
+  ],
+  "matrix_ref": "convergence-matrix.json",
+  "matrix_sha256": "71a344ba4afa21c974ca75b7740fab80e1e3379deb1667285e0e4a3ddd8f9b8b",
+  "open_problems": [
+    "H3-G02-A07-BASE-001",
+    "H3-G02-A07-BASE-002",
+    "H3-G02-F03-BASE-001"
+  ],
+  "proposed_order": [
+    "H3-A07_EXACT_NINE_SUPPORT_BLOBS_MINIMUM",
+    "H3-A05_TO_A06_EXACT_THREE_PATH_DELTA",
+    "H3-A07_EXACT_FIVE_ADDITIONAL_IN_DOMAIN_IMPORT_DEPENDENCIES",
+    "H3-A06_TO_A07_EXACT_TWO_PATH_DELTA",
+    "H3-B05",
+    "H3-C05",
+    "H3-D02_INTERMEDIATE",
+    "H3-D05_EXACT_34_PATH_CLOSURE",
+    "H3-E05_V1.0.1_EXACT_ACCEPTED_DELTA_OR_VERIFIED_ALREADY_PRESENT_NOOP",
+    "H3-F02_EXACT_SIX_PREREQUISITE_BLOBS",
+    "H3-F03_EXACT_EIGHT_AUTHORIZED_PATHS"
+  ],
+  "required_preintegration_gates": [
+    "Fresh origin/main and unoccupied gen3 branch recheck before branch creation.",
+    "Apply only the 18 exact A07 lineage closure paths in accepted order, assert blobs, run focused Gate-0 regressions.",
+    "Apply B05\u2192C05\u2192D02\u2192D05 in order; preserve B05 contracts and C05/D02 CLI endpoint; apply D05 exact 34-path closure only.",
+    "Apply E05 v1.0.1 exact delta or verify no-op.",
+    "Apply F02 exact six prerequisites, then F03 exact eight paths; preserve B05 blobs and zero src/vip_fvs delta.",
+    "Run full required G02 verification matrix, exact source-authority verifier, feature review and exact verification on one frozen candidate.",
+    "Publish durable handoff; wait for Portfolio G02 VERIFIED/G03 READY before G03."
+  ],
+  "run_id": "H3-G01-20261008-GEN-017",
+  "schema_version": "h3-g01-resolution-plan.v1",
+  "scope": {
+    "canonical_main_integration": false,
+    "g01": "CONTROL_PLANE_ONLY",
+    "g02_base_sha": "1bdf57b423ae84034184b8c4d2c441616c78301f",
+    "g02_branch": "execution/h3-g02-integration-gen3-20261008",
+    "g02_goal_id": "goal-h3-g02-integration-gen3-20261008",
+    "g02_root_id": "root-h3-g02-integration-gen3-20261008",
+    "gate_promotion": false,
+    "product_tests_in_g01": false,
+    "protected_archive_execution": false,
+    "provider_or_cloud_activity": false
+  },
+  "status": "GEN017_DRAFT; G02_PARKED; G03_LOCKED"
+}

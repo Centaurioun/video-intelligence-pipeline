@@ -1,0 +1,43 @@
+{
+  "authority_sha": "8b97b325c25973eaec92e52bafb20fe0c9839127",
+  "b05_to_c05_order_required": true,
+  "c05_to_d02_to_d05_cli_lineage_required": true,
+  "consumed_contract_fingerprints_unchanged": true,
+  "disposition": "PASS",
+  "evidence": [
+    ".orchestration/remaining-work/runs/portfolio-controller/owner-authorization-g02-gen3-20261008.json",
+    ".orchestration/remaining-work/runs/portfolio-controller/owner-decision-application-20261008.json",
+    "docs/architecture/CANONICAL_CONTRACTS.md#blob=c0b665d70b311dd98b7ff9f4f564b2d5750ed17b"
+  ],
+  "gen3_sourceauth_expansion_is_exact_branch_specific_authorization_not_contract_widening": true,
+  "lane_id": "G017-CONTRACT-DELTA",
+  "root_vector": {
+    "H3-A07": {
+      "sha": "a7f57f08d8b3755a81751627a9566088633129f3",
+      "tree": "b2f32c8908ed57be92494b9603168817269bca61"
+    },
+    "H3-B05": {
+      "sha": "7daf80e7acac7ef33ff5958dde753415992e578f",
+      "tree": "bbd4bd4373c1d0ed72da39f8a9cc0c4cf986c941"
+    },
+    "H3-C05": {
+      "sha": "8058309f465d87cb2b468e830cdb711a20ad59b4",
+      "tree": "3c44fb9e5d87229bc365543cd0329b5ab070ae3a"
+    },
+    "H3-D05": {
+      "sha": "766a04213d95b1aba22dd09146471bbf30801635",
+      "tree": "1e46eb8996a8b38d1ee99e0137efe5bc2903bbab"
+    },
+    "H3-E05": {
+      "sha": "e52b91d38a9f9c6651a4203eccbe59b03d908905",
+      "tree": "890816e1cd1913fed7f745bf798957c7873d816f"
+    },
+    "H3-F03": {
+      "sha": "c9973e1e59217c0b51d52d58422d8908219e2a77",
+      "tree": "99676eb6187809ce28ae7829b19246e52288caec"
+    }
+  },
+  "run_id": "H3-G01-20261008-GEN-017",
+  "tests_run": false,
+  "write_mode": "READ_ONLY"
+}

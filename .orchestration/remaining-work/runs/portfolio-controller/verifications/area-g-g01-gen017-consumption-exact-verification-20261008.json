@@ -1,0 +1,43 @@
+{
+  "schema_version": "portfolio-area-g01-gen017-consumption-verification.v1",
+  "record_id": "PORTFOLIO-G01-GEN017-EXACT-VERIFICATION-20261008-001",
+  "candidate_sha": "0091548e5bad20dc7f6b480a4f6df0368b95ac7f",
+  "candidate_tree": "ad2d212ae95c94cb57d7721e49333b77a2dc0b74",
+  "area_G_head": "06924e7a1cbc823e3dfaa0b6367cdb9e58f143e9",
+  "authority_sha": "8b97b325c25973eaec92e52bafb20fe0c9839127",
+  "canonical_main_sha": "1bdf57b423ae84034184b8c4d2c441616c78301f",
+  "review": "APPROVE",
+  "verification": "VERIFIED_PASS",
+  "checks": {
+    "handoff_exact_sha_tree_and_fetchback": "PASS",
+    "candidate_ancestor_of_fetched_area_G_head": "PASS",
+    "five_area_artifact_sha256_bindings": "PASS",
+    "review_verification_bind_same_candidate_tree": "PASS",
+    "six_root_vector_verified_current_no_open_problems": "PASS",
+    "matrix_overlay_resolution_digests": "PASS",
+    "sourceauth_gen3_exact_branch_root_goal_and_one_path": "PASS",
+    "a07_actual_tree_closure_receipt": "PASS",
+    "gen2_historical_anchor_receipt_preserved": "PASS",
+    "g02_still_parked_pending_fresh_overlay": "PASS",
+    "g03_still_locked": "PASS",
+    "canonical_main_unchanged": "PASS"
+  },
+  "limitations": [
+    "G01 is control-plane evidence; no G02 product tests or integration are claimed.",
+    "Area-G has not yet supplied a fresh G02 overlay/preflight.",
+    "General workspace verifier exits 1 on four inherited unauthorized source paths; source-authority check confirms no new target-path finding was introduced by this control-plane update."
+  ],
+  "disposition": "VERIFIED_PASS; accept Gen017 as current G01; G02 remains parked; G03 remains locked.",
+  "pre_push_checks": {
+    "atlas_verifier": "PASS",
+    "git_diff_check": "PASS",
+    "staged_high_confidence_secret_scan": "PASS_NO_MATCHES",
+    "workspace_verifier": {
+      "exit_code": 1,
+      "failure_categories": [
+        "four inherited unauthorized src/vip_fvs paths: multi_source_index.py, multi_source_lifecycle.py, multi_source_recovery.py, semantic_index.py"
+      ],
+      "classification": "inherited source-authority baseline; no product/source path changed in this Portfolio update"
+    }
+  }
+}

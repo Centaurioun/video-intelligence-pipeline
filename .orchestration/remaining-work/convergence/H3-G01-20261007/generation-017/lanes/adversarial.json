@@ -1,0 +1,49 @@
+{
+  "authority_reconciliation_ref": ".orchestration/remaining-work/runs/portfolio-controller/g02-gen3-authority-reconciliation-20261008.json",
+  "authority_sha": "8b97b325c25973eaec92e52bafb20fe0c9839127",
+  "disposition": "PASS_WITH_HARD_GATES_RETAINED",
+  "historical_artifacts_preserved": [
+    "G02 Gen2 diagnostic branch/head",
+    "Gen011 A07 receipt count discrepancy"
+  ],
+  "lane_id": "G017-ADVERSARIAL",
+  "owner_decision_ref": ".orchestration/remaining-work/runs/portfolio-controller/owner-authorization-g02-gen3-20261008.json",
+  "retained_gates": [
+    "No G02 product mutation before current Gen017 G01 candidate review and exact verification are accepted by Portfolio.",
+    "No G02 branch creation before fresh origin/main SHA and unoccupied target recheck.",
+    "Final G02 unchanged source-authority verifier must classify only the authorized target path as AUTHORIZED_CURRENT; unrelated source paths stay unchanged.",
+    "A07 applies only the 18 exact lineage paths; any additional or mismatched blob is a hard stop.",
+    "D05 34 exact paths; no whole-tree import.",
+    "F03 6 prerequisites then 8 authorized paths; preserve B05 blobs and zero src/vip_fvs changes.",
+    "Keep G03 locked until Portfolio verifies G02 and derives G03 READY."
+  ],
+  "root_vector": {
+    "H3-A07": {
+      "sha": "a7f57f08d8b3755a81751627a9566088633129f3",
+      "tree": "b2f32c8908ed57be92494b9603168817269bca61"
+    },
+    "H3-B05": {
+      "sha": "7daf80e7acac7ef33ff5958dde753415992e578f",
+      "tree": "bbd4bd4373c1d0ed72da39f8a9cc0c4cf986c941"
+    },
+    "H3-C05": {
+      "sha": "8058309f465d87cb2b468e830cdb711a20ad59b4",
+      "tree": "3c44fb9e5d87229bc365543cd0329b5ab070ae3a"
+    },
+    "H3-D05": {
+      "sha": "766a04213d95b1aba22dd09146471bbf30801635",
+      "tree": "1e46eb8996a8b38d1ee99e0137efe5bc2903bbab"
+    },
+    "H3-E05": {
+      "sha": "e52b91d38a9f9c6651a4203eccbe59b03d908905",
+      "tree": "890816e1cd1913fed7f745bf798957c7873d816f"
+    },
+    "H3-F03": {
+      "sha": "c9973e1e59217c0b51d52d58422d8908219e2a77",
+      "tree": "99676eb6187809ce28ae7829b19246e52288caec"
+    }
+  },
+  "run_id": "H3-G01-20261008-GEN-017",
+  "tests_run": false,
+  "write_mode": "READ_ONLY"
+}

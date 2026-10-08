@@ -3,13 +3,11 @@
   "frozen_at": "2026-10-08",
   "baseline_total_weight": 100,
   "build_green_weight": 97,
-  "verified_weight": 95,
-  "ready_weight": 2,
+  "verified_weight": 97,
+  "ready_weight": 0,
   "planned_or_blocked_weight": 3,
-  "ready_h3_ids": [
-    "H3-G01"
-  ],
+  "ready_h3_ids": [],
   "build_progress_percent": 97,
-  "verification_progress_percent": 95,
-  "note": "H3-D05 remains VERIFIED at exact fetched candidate/tree and predecessor vector. Gen011 A07 counts were recomputed from actual trees: 18 unique closure paths, zero exact paths present on fresh main, 18 to materialize; the old Gen2 count inconsistency is preserved historically. G02 gen3 branch is authorized at exact current main and its one-path source-authority witness is published/fetched back. H3-G01 Gen016 is stale for the new branch/root binding and is READY for Area-G refresh; G02 remains parked until refreshed G01 and a fresh exact launch overlay; G03 remains locked."
+  "verification_progress_percent": 97,
+  "note": "H3-G01 Gen017 is VERIFIED at exact candidate/tree with independent APPROVE and VERIFIED_PASS evidence bound to current authority and six verified roots. H3-G02 remains PARKED pending Area-G fresh exact Gen3 overlay/preflight; H3-G03 remains locked. D05 and A07 fresh-main closure receipts remain current; Gen011 historical A07 count inconsistency remains unrevised."
 }
