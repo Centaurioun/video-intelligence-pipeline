@@ -1,0 +1,72 @@
+{
+  "schema_version": "portfolio-area-g02-gen005-exact-verification.v1",
+  "record_id": "PORTFOLIO-G02-GEN005-EXACT-VERIFICATION-20261008-001",
+  "goal_id": "REMAINING_WORK_PORTFOLIO_CONTROLLER_CONTINUOUS_COMPLETION",
+  "run_id": "H3-G02-20261008-GEN-005-FINAL",
+  "portfolio_authority_sha": "f0cfb5b18c379dd41da9d64d8e9d5108347ee1f5",
+  "area_G_head": "4fe60fad64d1b789c3a860df7609a86319d7ea65",
+  "candidate": {
+    "ref": "refs/heads/execution/h3-g02-integration-gen3-20261008",
+    "sha": "14b1419b8fdd1f1d57cc430051b5dd6d0cfda117",
+    "tree": "5f677ee5734d8416033de8e20780d830dfbc60e5",
+    "parent": "d6bccdc0769251709a334a96b788c2ca8d9bb510",
+    "fetched_remote_match": true,
+    "worktree_clean": true
+  },
+  "canonical_main_sha": "1bdf57b423ae84034184b8c4d2c441616c78301f",
+  "consumption_ref": ".orchestration/remaining-work/runs/portfolio-controller/area-g-g02-gen005-consumption-20261008.json",
+  "consumption_content_identity": "d56b9770b27404048dee35554069e1d35962a2a2b5e3d608ea9cea88ecfdf702",
+  "problem_disposition_ref": ".orchestration/remaining-work/runs/portfolio-controller/area-g-g02-gen005-problem-disposition-20261008.json",
+  "problem_disposition_content_identity": "49f35a36440d0046bb03b5f1531ca76590b7ec38f20ed080037794c197018589",
+  "area_G_artifacts": {
+    "sourceauth-verifier-observation.json": "738f30852b79b20473429c70b9d15b0124d79ba5bbcb414ff95500775a01c7c5",
+    "portfolio-handoff.json": "0fe5b567ee4e8c8820499539b35d4061af7dbb8a13850e316cacf4549057aba5",
+    "final-verification.json": "9a466ea48949ee05d48e9bb5eb70d942d52643a2d525abd9b0291a306e47efcf",
+    "a07-focused-regression.json": "ced1b86c7d4850b31c326d197e4a94017612173d7357708d07d97b9c019a8292",
+    "launch-overlay.json": "0ba1c2f04779576938a6eb88f944a0446b7d046b7829d9e189a373ae3dc6cb6c",
+    "pre-push-checks.json": "a574483d0cfd7b81165d48a52fe21dba424b0558feec4aad84fd10ff32e74593",
+    "preflight.json": "d23cb18c7cdeb352c5c0cd9bf240554e07e8d2a9c9126a833ccbb6acfbb206db",
+    "preflight-lanes.json": "27eca4e0451ffefc02dbfa89b7a06202a0b1faa9ddb4d7e11b8c288e7d61e92f"
+  },
+  "checks": {
+    "candidate_exact_ref_sha_tree_parent_and_fetchback": "PASS",
+    "eight_area_G_Gen005_evidence_files_byte_identical_to_fetched_commit": "PASS",
+    "A07_exact_predecessor_closure": "PASS_19_OF_19_BLOB_MODE_PARITY",
+    "A07_isolated_regression": "PASS_1",
+    "A07_focused_regression": "PASS_298_ONE_EXISTING_COLLECTION_WARNING",
+    "F02_F03_exact_product_test_schema_paths": "PASS_14_OF_14",
+    "owner_authorized_F03_immutable_carriers": "PASS_5_OF_5_EXACT_BLOB_MODE_PARITY",
+    "gate1": "PASS_120",
+    "gate2_f02_f03": "PASS_99",
+    "vip_fvs_retrieval_preview": "INHERITED_FAILURE_13_SAME_TEST_IDS_FAIL_ON_FRESH_ORIGIN_MAIN; CANDIDATE_581_PASS_MAIN_563_PASS; 18_MORE_CANDIDATE_PASSES; NO_NEW_FAILURE_IDS",
+    "source_authority": "UNMODIFIED_VERIFIER_EXIT_1; CURRENT_PATH_AUTHORIZED_CURRENT; 9_HISTORICAL_ONLY; 3_INHERITED_UNAUTHORIZED_RETAINED_OPEN_NOT_PASS",
+    "resolved_problem_ids": [
+      "H3-G02-A07-BASE-001",
+      "H3-G02-A07-BASE-002",
+      "H3-G02-F03-BASE-001"
+    ],
+    "open_problem_ids": [
+      "H3-G02-SOURCEAUTH-INHERITED-001",
+      "H3-G02-VIP-FVS-BASELINE-001"
+    ],
+    "G02_state": "BUILD_GREEN_ONLY_NOT_VERIFIED",
+    "G03": "LOCKED",
+    "canonical_main_mutated": "NO",
+    "product_mutation_by_Portfolio": "NO"
+  },
+  "disposition": "VERIFIED_PASS_FOR_PORTFOLIO_BUILD_GREEN_CONSUMPTION_ONLY; G02 is not VERIFIED; G03 remains LOCKED.",
+  "limitations": [
+    "Source-authority verification has three inherited unauthorized paths and is not treated as PASS.",
+    "vip_fvs test family has 13 failures reproduced on fresh origin/main; full test family is not reported as passing.",
+    "Area-G’s feature review and exact verification apply to BUILD_GREEN scope only."
+  ],
+  "secret_scan": {
+    "result": "NO_SECRET_FOUND; one inherited generic-api-key false positive on exact sourceauth admin Git commit ID in an immutable Area-G verification artifact",
+    "finding_ref": ".orchestration/remaining-work/convergence/H3-G02-20261008/generation-005/final-verification.json",
+    "finding_field": "portfolio_bindings.verifier_sourceauth_admin_sha",
+    "exact_identity": "b9a65df18b2eec64e482eeefc3aabcbff65a4926; verified as Git commit with tree d5ffc04476fe66a26f9b98c22d54855a1837752e; not a credential"
+  },
+  "portfolio_review_ref": "runs/portfolio-controller/reviews/area-g-g02-gen005-independent-review-20261008.json",
+  "portfolio_review_content_identity": "f944500971fa86a46868c2581218072837740281d3129c6b0023ab0cd523da97",
+  "portfolio_review_disposition": "APPROVE_NO_FINDINGS; BUILD_GREEN_CONSUMPTION_ONLY"
+}

@@ -858,7 +858,7 @@
     {
       "id": "H3-A05",
       "level": "H3",
-      "title": "Complete Tasks 7\u20138 seal/capability binding and compatibility surface",
+      "title": "Complete Tasks 7–8 seal/capability binding and compatibility surface",
       "parent_id": "H2-A3",
       "weight": 3,
       "state": "VERIFIED",
@@ -934,7 +934,7 @@
     {
       "id": "H3-A06",
       "level": "H3",
-      "title": "Complete Tasks 9\u201310 privacy/seal-consumption and adversarial closure",
+      "title": "Complete Tasks 9–10 privacy/seal-consumption and adversarial closure",
       "parent_id": "H2-A3",
       "weight": 3,
       "state": "VERIFIED",
@@ -1015,7 +1015,7 @@
     {
       "id": "H3-A07",
       "level": "H3",
-      "title": "Complete Tasks 11\u201312 terminal reference arms, retention, serializers, and reproducibility package",
+      "title": "Complete Tasks 11–12 terminal reference arms, retention, serializers, and reproducibility package",
       "parent_id": "H2-A3",
       "weight": 3,
       "state": "VERIFIED",
@@ -2850,8 +2850,37 @@
       "title": "Assemble reconciled integration candidate and run cross-system regression on an isolated integration branch",
       "parent_id": "H2-G1",
       "weight": 2,
-      "state": "PARKED",
-      "candidate_generation": null,
+      "state": "BUILD_GREEN",
+      "candidate_generation": {
+        "sha": "14b1419b8fdd1f1d57cc430051b5dd6d0cfda117",
+        "tree": "5f677ee5734d8416033de8e20780d830dfbc60e5",
+        "run_id": "H3-G02-20261008-GEN-005-FINAL",
+        "prompt_core_version": "h3-g02-core-v1.0.1",
+        "overlay_version": "generation-005",
+        "contract_fingerprints": {
+          "canonical_contracts": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b",
+          "resource_policy_v5": "4e6f887a5b1e6b9855736adfe63fc6ac93ea5da9"
+        },
+        "area_controller_branch": "refs/heads/controller/area/G",
+        "area_controller_head": "4fe60fad64d1b789c3a860df7609a86319d7ea65",
+        "authority_sha": "f0cfb5b18c379dd41da9d64d8e9d5108347ee1f5",
+        "matrix_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-023/convergence-matrix.json",
+        "matrix_sha256": "32506cc4bc08ec0c73678f7cf335359c4061760e9e44ec0d277fe56ccb7720e3",
+        "overlay_ref": ".orchestration/remaining-work/convergence/H3-G02-20261008/generation-005/launch-overlay.json",
+        "launch_overlay_sha256": "0ba1c2f04779576938a6eb88f944a0446b7d046b7829d9e189a373ae3dc6cb6c",
+        "review_ref": ".orchestration/remaining-work/runs/portfolio-controller/reviews/area-g-g02-gen005-independent-review-20261008.json",
+        "review": "APPROVE",
+        "verification_ref": ".orchestration/remaining-work/runs/portfolio-controller/verifications/area-g-g02-gen005-exact-verification-20261008.json",
+        "verification": "VERIFIED_PASS_BUILD_GREEN_SCOPE_ONLY",
+        "portfolio_consumption_ref": ".orchestration/remaining-work/runs/portfolio-controller/area-g-g02-gen005-consumption-20261008.json",
+        "area_G_handoff_ref": "refs/heads/controller/area/G@4fe60fad64d1b789c3a860df7609a86319d7ea65:.orchestration/remaining-work/convergence/H3-G02-20261008/generation-005/portfolio-handoff.json",
+        "area_G_handoff_sha256": "0fe5b567ee4e8c8820499539b35d4061af7dbb8a13850e316cacf4549057aba5",
+        "disposition": "BUILD_GREEN_ONLY; Portfolio resolved A07-BASE-001, A07-BASE-002, and F03-BASE-001 with exact Gen005 evidence and independent approval. SOURCEAUTH-INHERITED-001 and VIP-FVS-BASELINE-001 remain open; G02 NOT VERIFIED; G03 LOCKED.",
+        "problem_disposition_ref": ".orchestration/remaining-work/runs/portfolio-controller/area-g-g02-gen005-problem-disposition-20261008.json",
+        "portfolio_consumption_sha256": "d56b9770b27404048dee35554069e1d35962a2a2b5e3d608ea9cea88ecfdf702",
+        "portfolio_verification_content_identity": "3a5deda59c25464237467b3b749e54a3bc221cade61ef560c30982fc32bc409e",
+        "portfolio_review_content_identity": "f944500971fa86a46868c2581218072837740281d3129c6b0023ab0cd523da97"
+      },
       "dependencies": [
         {
           "node_id": "H3-G01",
@@ -2879,13 +2908,11 @@
       "executor_mode": "SERIAL_TIGHT_COUPLING",
       "prompt_core_ref": ".orchestration/remaining-work/prompts/H3-G02/core.md",
       "prompt_core_sha256": "fbd90ff50a02e3f5cc4d82385502823293164676514c07837cc8d4e58bf62783",
-      "overlay_ref": null,
-      "verification_ref": null,
+      "overlay_ref": ".orchestration/remaining-work/convergence/H3-G02-20261008/generation-005/launch-overlay.json",
+      "verification_ref": "runs/portfolio-controller/verifications/area-g-g02-gen005-exact-verification-20261008.json",
       "problem_ids": [
-        "H3-G02-A07-BASE-001",
-        "H3-G02-A07-BASE-002",
-        "H3-G02-F03-BASE-001",
-        "H3-G02-SOURCEAUTH-INHERITED-001"
+        "H3-G02-SOURCEAUTH-INHERITED-001",
+        "H3-G02-VIP-FVS-BASELINE-001"
       ],
       "unlocks": [
         "H3-G03"
@@ -2903,7 +2930,7 @@
       "owner_boundary_status": "CURRENT_OWNER_AUTHORIZATIONS_RECONCILED; G02 FRESH GEN005 PREFLIGHT REQUIRED",
       "previous_owner_boundary_ref": ".orchestration/remaining-work/runs/portfolio-controller/owner-boundary-a07-imports-20261007.json",
       "previous_owner_boundary_sha256": "db8fe57fe708b7eb7e99e84d6f888467e64f7d6dcaffba6785ca1505a5d4df20",
-      "readiness_disposition": "PARKED_PENDING_AREA_G_GEN005_FRESH_OVERLAY_AND_EXACT_PREFLIGHT; G03 LOCKED.",
+      "readiness_disposition": "BUILD_GREEN_EXACT_CANDIDATE; 13 vip_fvs failures reproduced on origin/main; three inherited sourceauth denials remain unauthorized; G02 NOT VERIFIED; G03 LOCKED.",
       "g01_dependency_consumption_ref": ".orchestration/remaining-work/runs/portfolio-controller/area-g-g01-gen023-consumption-20261008.json",
       "g01_dependency_candidate_sha": "2d87309148557e164a8005512815f28a59fa0363",
       "g01_dependency_candidate_tree": "0f2edf78334166c34fb3778adbf8acd549bba941",
@@ -2944,7 +2971,20 @@
       "g01_dependency_portfolio_review_sha256": "4942a238a3acdec58c3bf3bd066a0cc038301227902d251eb7f396b7d72c63fb",
       "g01_dependency_consumption_sha256": "f74ddbba8788b843ff04526a9c1df1fbd30916a00732ee0f8be1bd9ecdc82d18",
       "inherited_sourceauth_problem_ref": ".orchestration/remaining-work/runs/H3-G02/problems/H3-G02-SOURCEAUTH-INHERITED-001.json",
-      "inherited_sourceauth_problem_status": "OPEN_INHERITED_UNAUTHORIZED_BASELINE_RETAINED"
+      "inherited_sourceauth_problem_status": "OPEN_INHERITED_UNAUTHORIZED_BASELINE_RETAINED",
+      "review_ref": "runs/portfolio-controller/reviews/area-g-g02-gen005-independent-review-20261008.json",
+      "portfolio_consumption_ref": ".orchestration/remaining-work/runs/portfolio-controller/area-g-g02-gen005-consumption-20261008.json",
+      "problem_disposition_ref": ".orchestration/remaining-work/runs/portfolio-controller/area-g-g02-gen005-problem-disposition-20261008.json",
+      "resolved_problem_ids": [
+        "H3-G02-A07-BASE-001",
+        "H3-G02-A07-BASE-002",
+        "H3-G02-F03-BASE-001"
+      ],
+      "portfolio_consumption_sha256": "d56b9770b27404048dee35554069e1d35962a2a2b5e3d608ea9cea88ecfdf702",
+      "verification": "VERIFIED_PASS_BUILD_GREEN_SCOPE_ONLY",
+      "review": "PENDING",
+      "portfolio_verification_content_identity": "e25015d9f2e3420938d16543743cb1166711ec56cc8052a42ecdd0cf21fb5539",
+      "portfolio_review_content_identity": "64cd91175e676430c2579a01682850650b96fb65f17e646e0d2d0ff93a5d8fa6"
     },
     {
       "id": "H3-G03",

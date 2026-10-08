@@ -1,0 +1,38 @@
+{
+  "schema_version": "h3-g02-gen005-pre-push-checks.v1",
+  "run_id": "H3-G02-20261008-GEN-005",
+  "scope": "controller-only Gen005 overlay, preflight, lane and evidence checkpoint",
+  "branch": "controller/area/G",
+  "checks": {
+    "staged_diff_check": "PASS",
+    "json_parse": "PASS for controller-state, launch-overlay, preflight-lanes, preflight, and sourceauth-verifier-observation",
+    "workspace_verifier": {
+      "status": "INHERITED_BASELINE_FAILURES; NOT_G02_VERIFIED",
+      "exit_code": 1,
+      "findings": [
+        "controller worktree is not on main",
+        "reference-pack source/map integrity check failed",
+        "prototype .env.local is absent or not ignored",
+        "three inherited unauthorized source paths remain; recorded in H3-G02-SOURCEAUTH-INHERITED-001"
+      ],
+      "verifier_modified": false
+    },
+    "staged_gitleaks": {
+      "status": "six generic-api-key detector matches manually verified as non-secret identifiers/digests",
+      "report": "/tmp/g005-staged-gitleaks.json",
+      "fingerprints": [
+        ".orchestration/remaining-work/areas/G/controller-state.json:generic-api-key:507",
+        ".orchestration/remaining-work/areas/G/controller-state.json:generic-api-key:515",
+        ".orchestration/remaining-work/areas/G/controller-state.json:generic-api-key:1105",
+        ".orchestration/remaining-work/convergence/H3-G02-20261008/generation-005/preflight.json:generic-api-key:22",
+        ".orchestration/remaining-work/convergence/H3-G02-20261008/generation-005/preflight.json:generic-api-key:23",
+        ".orchestration/remaining-work/convergence/H3-G02-20261008/generation-005/preflight.json:generic-api-key:74"
+      ],
+      "disposition": "the flagged values resolve to the recorded sourceauth administration commit/tree objects or the sourceauth observation content digest; no credentials were found in the redacted report or verification. Findings are documented, not suppressed."
+    },
+    "canonical_main": "observed unchanged; no canonical-main mutation",
+    "product_workspace": "read-only; no product mutation or product tests before controller checkpoint fetchback",
+    "g03": "LOCKED"
+  },
+  "next_action": "Stage this record, rerun staged secret scan, commit only the six Gen005 controller artifacts on controller/area/G, fetch and verify exact fetchback before any G02 product work."
+}

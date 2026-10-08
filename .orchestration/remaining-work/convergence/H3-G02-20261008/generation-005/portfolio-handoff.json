@@ -1,0 +1,45 @@
+{
+  "schema_version": "h3-g02-gen005-portfolio-handoff.v1",
+  "run_id": "H3-G02-20261008-GEN-005-FINAL",
+  "disposition_requested": "CONSUME_EXACT_G02_BUILD_GREEN_CANDIDATE_AND_DISPOSITION_OPEN_PROBLEMS; DO_NOT_MARK_G02_VERIFIED_UNLESS_PORTFOLIO_GATES_PASS; KEEP_G03_LOCKED",
+  "candidate": {
+    "ref": "refs/heads/execution/h3-g02-integration-gen3-20261008",
+    "sha": "14b1419b8fdd1f1d57cc430051b5dd6d0cfda117",
+    "tree": "5f677ee5734d8416033de8e20780d830dfbc60e5",
+    "parent": "d6bccdc0769251709a334a96b788c2ca8d9bb510",
+    "pushed_nonforce_and_fetchback_confirmed": true
+  },
+  "portfolio_authority_sha_at_evidence": "f0cfb5b18c379dd41da9d64d8e9d5108347ee1f5",
+  "g01_candidate_sha": "2d87309148557e164a8005512815f28a59fa0363",
+  "g01_matrix_sha256": "32506cc4bc08ec0c73678f7cf335359c4061760e9e44ec0d277fe56ccb7720e3",
+  "frozen_g02_core": {
+    "version": "h3-g02-core-v1.0.1",
+    "sha256": "fbd90ff50a02e3f5cc4d82385502823293164676514c07837cc8d4e58bf62783"
+  },
+  "evidence": {
+    "final_verification_ref": "final-verification.json",
+    "feature_review": "APPROVE_EXACT_CANDIDATE",
+    "exact_verification_review": "VERIFIED_PASS_BUILD_GREEN_SCOPE_ONLY",
+    "tested_candidate": "14b1419b8fdd1f1d57cc430051b5dd6d0cfda117",
+    "a07_isolated": "1 passed",
+    "a07_focused": "298 passed; one existing PytestCollectionWarning",
+    "gate1": "120 passed",
+    "gate2": "99 passed",
+    "vip_fvs": "581 passed, 13 failed; same 13 failures reproduced on fresh origin/main after restoring routine test dependency; candidate has 18 additional passes and no new failures",
+    "compileall": "PASS",
+    "git_diff_check": "PASS",
+    "scoped_gitleaks": "one generic-api-key rule false positive on exact sourceauth Git commit SHA; commit/tree mechanically verified, not a credential",
+    "sourceauth": "current retrieval path AUTHORIZED_CURRENT; three inherited paths remain unauthorized; unmodified verifier fails with inherited baseline findings",
+    "controller_checkout_workspace_verifier": "Exit 1; local sourceauth admin ref is stale at 6f954a and shows four unauthorized paths; it is not the current-admin final candidate observation. The isolated current-admin verifier pinned to b9 is the controlling current classification and is recorded in final-verification.json."
+  },
+  "open_problems": [
+    "H3-G02-A07-BASE-001",
+    "H3-G02-A07-BASE-002",
+    "H3-G02-F03-BASE-001",
+    "H3-G02-SOURCEAUTH-INHERITED-001"
+  ],
+  "g02_status": "BUILD_GREEN_EXACT_CANDIDATE; NOT_G02_VERIFIED; PORTFOLIO_DISPOSITION_REQUIRED",
+  "g03": "LOCKED_PENDING_G02_VERIFIED_AND_PORTFOLIO_READY",
+  "canonical_main_mutated": false,
+  "scope_note": "No Portfolio authority ref or canonical main was mutated. This Git-backed handoff requests owner/controller consumption and explicit Problem disposition; it does not grant or assert G02 verification or G03 readiness."
+}

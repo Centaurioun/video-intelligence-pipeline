@@ -1,0 +1,40 @@
+{
+  "schema_version": "remaining-work-problem.v1",
+  "problem_id": "H3-G02-VIP-FVS-BASELINE-001",
+  "task_id": "H3-G02",
+  "status": "INHERITED_BASELINE_FAILURES_REPRODUCED_ON_CANONICAL_MAIN",
+  "severity": "BASELINE_REGRESSION_GATE",
+  "classification": "CANDIDATE_AND_CANONICAL_MAIN_SAME_FAILING_TEST_IDS",
+  "summary": "The exact Gen005 candidate vip_fvs retrieval/preview run reports 581 passed and 13 failed; a fresh origin/main archive with the routine test dependency restored reports 563 passed and the same 13 failed. Candidate adds 18 passing tests and no new failing test IDs. This is recorded as an inherited baseline failure set, not PASS.",
+  "evidence": {
+    "candidate_ref": "refs/heads/execution/h3-g02-integration-gen3-20261008",
+    "candidate_sha": "14b1419b8fdd1f1d57cc430051b5dd6d0cfda117",
+    "candidate_tree": "5f677ee5734d8416033de8e20780d830dfbc60e5",
+    "verification_ref": ".orchestration/remaining-work/convergence/H3-G02-20261008/generation-005/final-verification.json",
+    "test_family": "vip_fvs retrieval/preview",
+    "candidate_result": "581 passed, 13 failed",
+    "fresh_origin_main_result": "563 passed, same 13 failed",
+    "additional_candidate_passes": 18,
+    "inherited_failure_test_ids": [
+      "tests/vip_fvs/adversarial/test_real_prepare_plan_authority_v3.py::test_prepare_calls_refinement_adapter_and_persists_full_record",
+      "tests/vip_fvs/adversarial/test_v5_semantic_identity.py::test_preprocessing_identity_changes_review_bundle_dependency_identity",
+      "tests/vip_fvs/integration/test_real_source_prepare.py::test_prepare_real_source_seals_awaiting_editorial_bundle_without_synthetic_probe",
+      "tests/vip_fvs/integration/test_review_bundle_persistence.py::test_atomic_save_and_fresh_process_readback_preserve_digest_and_status",
+      "tests/vip_fvs/integration/test_review_bundle_persistence.py::test_load_rejects_tampered_record_digest",
+      "tests/vip_fvs/integration/test_review_bundle_persistence.py::test_from_record_rejects_schema_invalid_payload_even_with_self_consistent_digests[<lambda>0]",
+      "tests/vip_fvs/integration/test_review_bundle_persistence.py::test_from_record_rejects_schema_invalid_payload_even_with_self_consistent_digests[<lambda>1]",
+      "tests/vip_fvs/integration/test_review_bundle_persistence.py::test_from_record_rejects_schema_invalid_payload_even_with_self_consistent_digests[<lambda>2]",
+      "tests/vip_fvs/integration/test_review_bundle_persistence.py::test_from_record_rejects_schema_invalid_payload_even_with_self_consistent_digests[<lambda>3]",
+      "tests/vip_fvs/integration/test_review_bundle_persistence.py::test_from_record_rejects_schema_invalid_payload_even_with_self_consistent_digests[<lambda>4]",
+      "tests/vip_fvs/integration/test_review_bundle_persistence.py::test_concurrent_different_publishers_cannot_clobber_first_sealed_bundle",
+      "tests/vip_fvs/unit/test_refinement_adapter.py::test_semantic_hit_stays_non_binding_and_preserves_integer_pts",
+      "tests/vip_fvs/unit/test_refinement_adapter.py::test_nonuniform_pts_are_used_verbatim_never_nominal_fps"
+    ]
+  },
+  "affected_descendants": [
+    "H3-G02",
+    "H3-G03"
+  ],
+  "bounded_next_action": "Do not label this run green at test-family level. Continue the authorized remaining work only if failures are outside the accepted G02 release gate; otherwise return for a narrow owner decision on baseline acceptance or repair scope. No test or product behavior was weakened.",
+  "owner_action_required": false
+}

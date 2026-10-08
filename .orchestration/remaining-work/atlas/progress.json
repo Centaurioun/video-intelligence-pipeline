@@ -2,12 +2,12 @@
   "schema_version": "remaining-work-progress.v1",
   "frozen_at": "2026-10-08",
   "baseline_total_weight": 100,
-  "build_green_weight": 97,
+  "build_green_weight": 99,
   "verified_weight": 97,
   "ready_weight": 0,
-  "planned_or_blocked_weight": 3,
+  "planned_or_blocked_weight": 1,
   "ready_h3_ids": [],
-  "build_progress_percent": 97,
+  "build_progress_percent": 99,
   "verification_progress_percent": 97,
-  "note": "H3-G01 Gen023 control-plane refresh consumed by Portfolio with independent review APPROVE and exact verification VERIFIED_PASS. Candidate 2d87309148557e164a8005512815f28a59fa0363/tree 0f2edf78334166c34fb3778adbf8acd549bba941 is bound to Area-G c43b8cc985b6d551abdce7dd518e97be78ca237d and authority e3eae2a7b2525a456b3a7009fbbb8a2126cf344d, with the six-root vector and frozen consumed-contract fingerprints verified. G02 remains PARKED at exact head d6bccdc0769251709a334a96b788c2ca8d9bb510 pending Area-G Gen005 fresh overlay/preflight; five F03 carriers and nine historical-only source paths remain bounded; three inherited source-authority denials remain in the open Problem and are not PASS. G03 remains LOCKED. No G02 product tests or product verification are claimed by this Portfolio disposition."
+  "note": "Area-G H3-G02 Gen005 exact candidate 14b1419b8fdd1f1d57cc430051b5dd6d0cfda117/tree 5f677ee5734d8416033de8e20780d830dfbc60e5 is BUILD_GREEN scope only; Portfolio exact consumption/independent review is in progress. Portfolio exact parity resolved the A07-BASE-001, A07-BASE-002 and F03-BASE-001 closure Problems: A07 19/19, F02/F03 14/14, five authorized F03 metric carriers, and required focused test outcomes verified. G02 is NOT VERIFIED because the unchanged sourceauth verifier retains three unauthorized inherited paths and vip_fvs has 13 failures reproduced on fresh origin/main (candidate 18 additional passes, no new failures). These baseline issues remain open. G03 remains LOCKED."
 }

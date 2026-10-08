@@ -1,0 +1,161 @@
+{
+  "schema_version": "portfolio-area-g02-gen005-consumption.v1",
+  "record_id": "PORTFOLIO-G02-GEN005-CONSUMPTION-20261008-001",
+  "goal_id": "REMAINING_WORK_PORTFOLIO_CONTROLLER_CONTINUOUS_COMPLETION",
+  "run_id": "H3-G02-20261008-GEN-005-FINAL",
+  "disposition": "ACCEPT_EXACT_G02_BUILD_GREEN_CANDIDATE_ONLY; NOT_G02_VERIFIED; KEEP_G03_LOCKED_PENDING_OWNER_BOUNDARY_OR_ADDITIONAL_VERIFICATION.",
+  "portfolio_authority_sha": "f0cfb5b18c379dd41da9d64d8e9d5108347ee1f5",
+  "area_G_ref": "refs/heads/controller/area/G",
+  "area_G_head": "4fe60fad64d1b789c3a860df7609a86319d7ea65",
+  "candidate_ref": "refs/heads/execution/h3-g02-integration-gen3-20261008",
+  "candidate_sha": "14b1419b8fdd1f1d57cc430051b5dd6d0cfda117",
+  "candidate_tree": "5f677ee5734d8416033de8e20780d830dfbc60e5",
+  "candidate_parent": "d6bccdc0769251709a334a96b788c2ca8d9bb510",
+  "candidate_fetched_remote_match": true,
+  "canonical_main_sha": "1bdf57b423ae84034184b8c4d2c441616c78301f",
+  "g01_candidate_sha": "2d87309148557e164a8005512815f28a59fa0363",
+  "g01_candidate_tree": "0f2edf78334166c34fb3778adbf8acd549bba941",
+  "g01_matrix_sha256": "32506cc4bc08ec0c73678f7cf335359c4061760e9e44ec0d277fe56ccb7720e3",
+  "frozen_core": "h3-g02-core-v1.0.1",
+  "area_g_artifacts": {
+    "a07-focused-regression.json": {
+      "ref": "refs/heads/controller/area/G@4fe60fad64d1b789c3a860df7609a86319d7ea65:.orchestration/remaining-work/convergence/H3-G02-20261008/generation-005/a07-focused-regression.json",
+      "sha256": "ced1b86c7d4850b31c326d197e4a94017612173d7357708d07d97b9c019a8292"
+    },
+    "final-verification.json": {
+      "ref": "refs/heads/controller/area/G@4fe60fad64d1b789c3a860df7609a86319d7ea65:.orchestration/remaining-work/convergence/H3-G02-20261008/generation-005/final-verification.json",
+      "sha256": "9a466ea48949ee05d48e9bb5eb70d942d52643a2d525abd9b0291a306e47efcf"
+    },
+    "launch-overlay.json": {
+      "ref": "refs/heads/controller/area/G@4fe60fad64d1b789c3a860df7609a86319d7ea65:.orchestration/remaining-work/convergence/H3-G02-20261008/generation-005/launch-overlay.json",
+      "sha256": "0ba1c2f04779576938a6eb88f944a0446b7d046b7829d9e189a373ae3dc6cb6c"
+    },
+    "portfolio-handoff.json": {
+      "ref": "refs/heads/controller/area/G@4fe60fad64d1b789c3a860df7609a86319d7ea65:.orchestration/remaining-work/convergence/H3-G02-20261008/generation-005/portfolio-handoff.json",
+      "sha256": "0fe5b567ee4e8c8820499539b35d4061af7dbb8a13850e316cacf4549057aba5"
+    },
+    "pre-push-checks.json": {
+      "ref": "refs/heads/controller/area/G@4fe60fad64d1b789c3a860df7609a86319d7ea65:.orchestration/remaining-work/convergence/H3-G02-20261008/generation-005/pre-push-checks.json",
+      "sha256": "a574483d0cfd7b81165d48a52fe21dba424b0558feec4aad84fd10ff32e74593"
+    },
+    "preflight-lanes.json": {
+      "ref": "refs/heads/controller/area/G@4fe60fad64d1b789c3a860df7609a86319d7ea65:.orchestration/remaining-work/convergence/H3-G02-20261008/generation-005/preflight-lanes.json",
+      "sha256": "27eca4e0451ffefc02dbfa89b7a06202a0b1faa9ddb4d7e11b8c288e7d61e92f"
+    },
+    "preflight.json": {
+      "ref": "refs/heads/controller/area/G@4fe60fad64d1b789c3a860df7609a86319d7ea65:.orchestration/remaining-work/convergence/H3-G02-20261008/generation-005/preflight.json",
+      "sha256": "d23cb18c7cdeb352c5c0cd9bf240554e07e8d2a9c9126a833ccbb6acfbb206db"
+    },
+    "sourceauth-verifier-observation.json": {
+      "ref": "refs/heads/controller/area/G@4fe60fad64d1b789c3a860df7609a86319d7ea65:.orchestration/remaining-work/convergence/H3-G02-20261008/generation-005/sourceauth-verifier-observation.json",
+      "sha256": "738f30852b79b20473429c70b9d15b0124d79ba5bbcb414ff95500775a01c7c5"
+    }
+  },
+  "five_f03_carriers_exact": true,
+  "five_f03_modes_100644": true,
+  "candidate_only_changed_paths": [
+    ".orchestration/remaining-work/runs/H3-F03/measurement/metrics-001/fixture_generation_wall_time.raw.json",
+    ".orchestration/remaining-work/runs/H3-F03/measurement/metrics-001/idempotent_duplicate_applications.raw.json",
+    ".orchestration/remaining-work/runs/H3-F03/measurement/metrics-001/measurement.json",
+    ".orchestration/remaining-work/runs/H3-F03/measurement/metrics-001/preregistration.json",
+    ".orchestration/remaining-work/runs/H3-F03/measurement/metrics-001/restart_recovery_wall_time.raw.json"
+  ],
+  "test_results": [
+    {
+      "family": "A07 isolated successor regression",
+      "exit_code": 0,
+      "result": "1 passed in 0.10s"
+    },
+    {
+      "family": "A07 focused evidence DAG/boundary/projection/seal regression",
+      "exit_code": 0,
+      "result": "298 passed, 1 existing PytestCollectionWarning in 117.84s"
+    },
+    {
+      "family": "Gate-1",
+      "exit_code": 0,
+      "result": "120 passed in 0.56s"
+    },
+    {
+      "family": "Gate-2 F02/F03",
+      "exit_code": 0,
+      "result": "99 passed in 0.11s"
+    },
+    {
+      "family": "vip_fvs retrieval/preview",
+      "exit_code": 1,
+      "result": "581 passed, 13 failed in 3.87s; the same 13 named tests fail on a fresh origin/main archive (563 passed, 13 failed) after restoring the missing test dependency; candidate adds 18 passing tests and no additional failures.",
+      "inherited_failure_test_ids": [
+        "tests/vip_fvs/adversarial/test_real_prepare_plan_authority_v3.py::test_prepare_calls_refinement_adapter_and_persists_full_record",
+        "tests/vip_fvs/adversarial/test_v5_semantic_identity.py::test_preprocessing_identity_changes_review_bundle_dependency_identity",
+        "tests/vip_fvs/integration/test_real_source_prepare.py::test_prepare_real_source_seals_awaiting_editorial_bundle_without_synthetic_probe",
+        "tests/vip_fvs/integration/test_review_bundle_persistence.py::test_atomic_save_and_fresh_process_readback_preserve_digest_and_status",
+        "tests/vip_fvs/integration/test_review_bundle_persistence.py::test_load_rejects_tampered_record_digest",
+        "tests/vip_fvs/integration/test_review_bundle_persistence.py::test_from_record_rejects_schema_invalid_payload_even_with_self_consistent_digests[<lambda>0]",
+        "tests/vip_fvs/integration/test_review_bundle_persistence.py::test_from_record_rejects_schema_invalid_payload_even_with_self_consistent_digests[<lambda>1]",
+        "tests/vip_fvs/integration/test_review_bundle_persistence.py::test_from_record_rejects_schema_invalid_payload_even_with_self_consistent_digests[<lambda>2]",
+        "tests/vip_fvs/integration/test_review_bundle_persistence.py::test_from_record_rejects_schema_invalid_payload_even_with_self_consistent_digests[<lambda>3]",
+        "tests/vip_fvs/integration/test_review_bundle_persistence.py::test_from_record_rejects_schema_invalid_payload_even_with_self_consistent_digests[<lambda>4]",
+        "tests/vip_fvs/integration/test_review_bundle_persistence.py::test_concurrent_different_publishers_cannot_clobber_first_sealed_bundle",
+        "tests/vip_fvs/unit/test_refinement_adapter.py::test_semantic_hit_stays_non_binding_and_preserves_integer_pts",
+        "tests/vip_fvs/unit/test_refinement_adapter.py::test_nonuniform_pts_are_used_verbatim_never_nominal_fps"
+      ]
+    }
+  ],
+  "sourceauth_observation": {
+    "unmodified_workspace_verifier": true,
+    "verifier_candidate_sha": "14b1419b8fdd1f1d57cc430051b5dd6d0cfda117",
+    "verifier_sourceauth_admin_sha": "b9a65df18b2eec64e482eeefc3aabcbff65a4926",
+    "current_path": "src/vip_fvs/multi_source_retrieval.py",
+    "current_path_classification": "AUTHORIZED_CURRENT",
+    "inherited_unauthorized_paths": [
+      "src/vip_fvs/multi_source_index.py",
+      "src/vip_fvs/multi_source_lifecycle.py",
+      "src/vip_fvs/multi_source_recovery.py"
+    ],
+    "inherited_unauthorized_count": 3,
+    "unrelated_new_grants": 0,
+    "workspace_verifier_exit_code": 1,
+    "workspace_verifier_baseline_categories": [
+      "local branch is not main",
+      "reference-pack source/map integrity",
+      "prototype .env.local absent or not ignored",
+      "isolated current-admin verifier: three inherited unauthorized source paths; controller-local stale-admin snapshot additionally shows semantic_index.py"
+    ],
+    "new_candidate_authorization_or_integrity_findings": 0,
+    "inherited_problem_id": "H3-G02-SOURCEAUTH-INHERITED-001",
+    "controller_worktree_verifier_snapshot": {
+      "exit_code": 1,
+      "local_admin_commit": "6f954a59584ae994b33d60cb20c3c7ce5ddd10f6",
+      "fresh_admin_commit_required_for_final_candidate": "b9a65df18b2eec64e482eeefc3aabcbff65a4926",
+      "finding": "This checkout resolves a stale local admin ref, so its four unauthorized source paths (the three inherited paths plus semantic_index.py) are not the current-admin final-candidate observation. Use the separately recorded isolated clone result pinned to b9 for current classification.",
+      "other_baseline_categories": [
+        "local branch is not main",
+        "reference-pack source/map integrity",
+        "prototype .env.local absent or not ignored"
+      ]
+    }
+  },
+  "area_G_review": {
+    "feature_review": "APPROVE",
+    "feature_review_scope": "exact candidate, five paths/blobs/modes, frozen scope boundaries",
+    "exact_verification_review": "VERIFIED_PASS_BUILD_GREEN_SCOPE_ONLY",
+    "exact_verification_review_note": "Independent read-only reassessment approved the exact candidate BUILD_GREEN evidence; explicitly not G02 VERIFIED. Four Problems remain open and G03 remains locked."
+  },
+  "open_problems": [
+    "H3-G02-SOURCEAUTH-INHERITED-001",
+    "H3-G02-VIP-FVS-BASELINE-001"
+  ],
+  "g02": "BUILD_GREEN; not VERIFIED",
+  "g03": "LOCKED",
+  "canonical_main_mutated": false,
+  "product_mutation_by_Portfolio": false,
+  "stage_b_executed": false,
+  "problem_disposition_ref": ".orchestration/remaining-work/runs/portfolio-controller/area-g-g02-gen005-problem-disposition-20261008.json",
+  "problem_disposition_identity": "49f35a36440d0046bb03b5f1531ca76590b7ec38f20ed080037794c197018589",
+  "resolved_problem_ids": [
+    "H3-G02-A07-BASE-001",
+    "H3-G02-A07-BASE-002",
+    "H3-G02-F03-BASE-001"
+  ]
+}

@@ -1,0 +1,42 @@
+{
+  "schema_version": "portfolio-g02-gen005-problem-disposition.v1",
+  "record_id": "PORTFOLIO-G02-GEN005-PROBLEM-DISPOSITION-20261008-001",
+  "candidate_sha": "14b1419b8fdd1f1d57cc430051b5dd6d0cfda117",
+  "candidate_tree": "5f677ee5734d8416033de8e20780d830dfbc60e5",
+  "resolved_problem_ids": [
+    "H3-G02-A07-BASE-001",
+    "H3-G02-A07-BASE-002",
+    "H3-G02-F03-BASE-001"
+  ],
+  "resolution_evidence": {
+    "A07_problems": {
+      "exact_closure_paths": 19,
+      "parity": "accepted A07 blob/mode parity mechanically recomputed on final candidate; PASS 19/19",
+      "isolated_successor_test": "1 passed",
+      "focused_suite": "298 passed, 1 existing collection warning",
+      "paths": [
+        ".orchestration/remaining-work/convergence/H3-G02-20261008/generation-005/launch-overlay.json",
+        ".orchestration/remaining-work/convergence/H3-G02-20261008/generation-005/a07-focused-regression.json"
+      ]
+    },
+    "F03_problem": {
+      "F02_F03_product_test_schema_paths": 14,
+      "parity": "accepted F03 exact blob parity mechanically recomputed on final candidate; PASS 14/14",
+      "owner_authorized_evidence_carriers": 5,
+      "carrier_parity": "exact accepted F03 blob and mode parity PASS 5/5",
+      "Gate2_F02_F03": "99 passed",
+      "paths": [
+        ".orchestration/remaining-work/convergence/H3-G02-20261008/generation-005/launch-overlay.json",
+        ".orchestration/remaining-work/convergence/H3-G02-20261008/generation-005/final-verification.json"
+      ]
+    },
+    "historical_records": "Original Problem JSON files and Area-G Gen005 handoff remain unchanged; this is the Portfolio disposition layer."
+  },
+  "open_problem_ids": [
+    "H3-G02-SOURCEAUTH-INHERITED-001",
+    "H3-G02-VIP-FVS-BASELINE-001"
+  ],
+  "g02_disposition": "BUILD_GREEN_ONLY; the inherited source-authority denial and exact vip_fvs baseline failure set remain open; G02 is not VERIFIED.",
+  "g03": "LOCKED",
+  "canonical_main_mutated": false
+}

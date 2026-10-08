@@ -1,0 +1,29 @@
+{
+  "schema_version": "h3-g02-gen005-a07-focused-regression.v1",
+  "run_id": "H3-G02-20261008-GEN-005-A07",
+  "candidate": {
+    "ref": "refs/heads/execution/h3-g02-integration-gen3-20261008",
+    "sha": "d6bccdc0769251709a334a96b788c2ca8d9bb510",
+    "tree": "7604f8655899b2cfff2b37dea23aae96529d4e66",
+    "fresh_remote_match": true,
+    "product_worktree_clean_before_and_after": true
+  },
+  "precondition": "Gen005 exact preflight was committed to controller/area/G and confirmed by fresh fetchback before tests started.",
+  "tests": [
+    {
+      "command": "PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/gate0/unit/test_evidence_seal.py::test_task15_has_no_successor_behavior_delta",
+      "exit_code": 0,
+      "result": "1 passed in 0.12s"
+    },
+    {
+      "command": "PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/gate0/unit/evidence_dag_interface_manifest.py tests/gate0/unit/test_evidence_boundary.py tests/gate0/unit/test_evidence_projection.py tests/gate0/unit/test_evidence_seal.py",
+      "exit_code": 0,
+      "result": "298 passed, 1 warning in 118.87s",
+      "warning": "PytestCollectionWarning: TestContractError has __init__ and cannot be collected from evidence_dag_interface_manifest.py."
+    }
+  ],
+  "product_mutation": false,
+  "canonical_main_mutated": false,
+  "provider_or_protected_execution": false,
+  "disposition": "A07 predecessor regression passes on exact existing Gen3 candidate; retain the two current A07 Problems until their own exact closure evidence is resolved."
+}

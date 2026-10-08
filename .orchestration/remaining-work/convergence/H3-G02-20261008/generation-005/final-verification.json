@@ -1,0 +1,163 @@
+{
+  "schema_version": "h3-g02-gen005-exact-final-verification.v1",
+  "run_id": "H3-G02-20261008-GEN-005-FINAL-VERIFY",
+  "candidate": {
+    "ref": "refs/heads/execution/h3-g02-integration-gen3-20261008",
+    "sha": "14b1419b8fdd1f1d57cc430051b5dd6d0cfda117",
+    "tree": "5f677ee5734d8416033de8e20780d830dfbc60e5",
+    "parent": "d6bccdc0769251709a334a96b788c2ca8d9bb510",
+    "fetched_remote_match": true,
+    "worktree_clean": true
+  },
+  "portfolio_bindings": {
+    "authority_ref": "refs/remotes/origin/controller/remaining-work/authoritative",
+    "authority_sha": "f0cfb5b18c379dd41da9d64d8e9d5108347ee1f5",
+    "accepted_g01_candidate": "2d87309148557e164a8005512815f28a59fa0363",
+    "g01_matrix_sha256": "32506cc4bc08ec0c73678f7cf335359c4061760e9e44ec0d277fe56ccb7720e3",
+    "root_vector": {
+      "H3-A07": "a7f57f08d8b3755a81751627a9566088633129f3",
+      "H3-B05": "7daf80e7acac7ef33ff5958dde753415992e578f",
+      "H3-C05": "8058309f465d87cb2b468e830cdb711a20ad59b4",
+      "H3-D05": "766a04213d95b1aba22dd09146471bbf30801635",
+      "H3-E05": "e52b91d38a9f9c6651a4203eccbe59b03d908905",
+      "H3-F03": "c9973e1e59217c0b51d52d58422d8908219e2a77"
+    },
+    "frozen_core": "h3-g02-core-v1.0.1",
+    "frozen_core_sha256": "fbd90ff50a02e3f5cc4d82385502823293164676514c07837cc8d4e58bf62783"
+  },
+  "candidate_delta": {
+    "base_candidate": "d6bccdc0769251709a334a96b788c2ca8d9bb510",
+    "changed_paths": [
+      ".orchestration/remaining-work/runs/H3-F03/measurement/metrics-001/fixture_generation_wall_time.raw.json",
+      ".orchestration/remaining-work/runs/H3-F03/measurement/metrics-001/idempotent_duplicate_applications.raw.json",
+      ".orchestration/remaining-work/runs/H3-F03/measurement/metrics-001/measurement.json",
+      ".orchestration/remaining-work/runs/H3-F03/measurement/metrics-001/preregistration.json",
+      ".orchestration/remaining-work/runs/H3-F03/measurement/metrics-001/restart_recovery_wall_time.raw.json"
+    ],
+    "all_five_blobs_match_current_accepted_f03": true,
+    "all_modes_100644": true,
+    "source_test_schema_paths_changed": [],
+    "execution_or_regeneration": false,
+    "whole_f03_run_import": false,
+    "g03_unlocked": false,
+    "canonical_main_mutated": false
+  },
+  "closure_verification": {
+    "A07": "PASS: 19/19 exact accepted closure path blob/mode identities already present on candidate; isolated test and focused suite pass.",
+    "D05": "PASS: 34/34 exact effective closure path blob/mode identities present.",
+    "F02_F03": "PASS: 14/14 product/test/schema paths exact; five authorized evidence carriers now exact on candidate; zero src/vip_fvs delta in F03 closure.",
+    "E05": "PASS: accepted v1.0.1 delta is exact already-present no-op on this candidate."
+  },
+  "tests": [
+    {
+      "family": "A07 isolated successor regression",
+      "exit_code": 0,
+      "result": "1 passed in 0.10s"
+    },
+    {
+      "family": "A07 focused evidence DAG/boundary/projection/seal regression",
+      "exit_code": 0,
+      "result": "298 passed, 1 existing PytestCollectionWarning in 117.84s"
+    },
+    {
+      "family": "Gate-1",
+      "exit_code": 0,
+      "result": "120 passed in 0.56s"
+    },
+    {
+      "family": "Gate-2 F02/F03",
+      "exit_code": 0,
+      "result": "99 passed in 0.11s"
+    },
+    {
+      "family": "vip_fvs retrieval/preview",
+      "exit_code": 1,
+      "result": "581 passed, 13 failed in 3.87s; the same 13 named tests fail on a fresh origin/main archive (563 passed, 13 failed) after restoring the missing test dependency; candidate adds 18 passing tests and no additional failures.",
+      "inherited_failure_test_ids": [
+        "tests/vip_fvs/adversarial/test_real_prepare_plan_authority_v3.py::test_prepare_calls_refinement_adapter_and_persists_full_record",
+        "tests/vip_fvs/adversarial/test_v5_semantic_identity.py::test_preprocessing_identity_changes_review_bundle_dependency_identity",
+        "tests/vip_fvs/integration/test_real_source_prepare.py::test_prepare_real_source_seals_awaiting_editorial_bundle_without_synthetic_probe",
+        "tests/vip_fvs/integration/test_review_bundle_persistence.py::test_atomic_save_and_fresh_process_readback_preserve_digest_and_status",
+        "tests/vip_fvs/integration/test_review_bundle_persistence.py::test_load_rejects_tampered_record_digest",
+        "tests/vip_fvs/integration/test_review_bundle_persistence.py::test_from_record_rejects_schema_invalid_payload_even_with_self_consistent_digests[<lambda>0]",
+        "tests/vip_fvs/integration/test_review_bundle_persistence.py::test_from_record_rejects_schema_invalid_payload_even_with_self_consistent_digests[<lambda>1]",
+        "tests/vip_fvs/integration/test_review_bundle_persistence.py::test_from_record_rejects_schema_invalid_payload_even_with_self_consistent_digests[<lambda>2]",
+        "tests/vip_fvs/integration/test_review_bundle_persistence.py::test_from_record_rejects_schema_invalid_payload_even_with_self_consistent_digests[<lambda>3]",
+        "tests/vip_fvs/integration/test_review_bundle_persistence.py::test_from_record_rejects_schema_invalid_payload_even_with_self_consistent_digests[<lambda>4]",
+        "tests/vip_fvs/integration/test_review_bundle_persistence.py::test_concurrent_different_publishers_cannot_clobber_first_sealed_bundle",
+        "tests/vip_fvs/unit/test_refinement_adapter.py::test_semantic_hit_stays_non_binding_and_preserves_integer_pts",
+        "tests/vip_fvs/unit/test_refinement_adapter.py::test_nonuniform_pts_are_used_verbatim_never_nominal_fps"
+      ]
+    }
+  ],
+  "routine_test_dependency": {
+    "package": "jsonschema==4.26.0",
+    "environment": "/tmp/g02-gen005-deps",
+    "package_manager": "pip 24.0",
+    "network_used": false,
+    "resolution": "wheel and metadata were available from pip cache; isolated target only; shared project environment unchanged"
+  },
+  "static_and_integrity_checks": {
+    "compileall_src_tests": "PASS",
+    "git_diff_check_main_to_candidate": "PASS",
+    "gitleaks_src": "PASS_NO_FINDINGS",
+    "gitleaks_f03_carriers": "PASS_NO_FINDINGS",
+    "scoped_gitleaks_staged": {
+      "result": "ONE_GENERIC_API_KEY_RULE_FALSE_POSITIVE; NO_SECRET",
+      "finding_file": ".orchestration/remaining-work/convergence/H3-G02-20261008/generation-005/final-verification.json",
+      "finding_field": "portfolio_bindings.verifier_sourceauth_admin_sha",
+      "finding_rule": "generic-api-key",
+      "mechanical_confirmation": "The captured value is the exact sourceauth admin Git commit b9a65df18b2eec64e482eeefc3aabcbff65a4926 (git cat-file type commit); its exact tree d5ffc04476fe66a26f9b98c22d54855a1837752e resolves as a tree. It is required immutable repository identity evidence, not a credential.",
+      "redacted_scan_output": true
+    }
+  },
+  "source_authority": {
+    "unmodified_workspace_verifier": true,
+    "verifier_candidate_sha": "14b1419b8fdd1f1d57cc430051b5dd6d0cfda117",
+    "verifier_sourceauth_admin_sha": "b9a65df18b2eec64e482eeefc3aabcbff65a4926",
+    "current_path": "src/vip_fvs/multi_source_retrieval.py",
+    "current_path_classification": "AUTHORIZED_CURRENT",
+    "inherited_unauthorized_paths": [
+      "src/vip_fvs/multi_source_index.py",
+      "src/vip_fvs/multi_source_lifecycle.py",
+      "src/vip_fvs/multi_source_recovery.py"
+    ],
+    "inherited_unauthorized_count": 3,
+    "unrelated_new_grants": 0,
+    "workspace_verifier_exit_code": 1,
+    "workspace_verifier_baseline_categories": [
+      "local branch is not main",
+      "reference-pack source/map integrity",
+      "prototype .env.local absent or not ignored",
+      "isolated current-admin verifier: three inherited unauthorized source paths; controller-local stale-admin snapshot additionally shows semantic_index.py"
+    ],
+    "new_candidate_authorization_or_integrity_findings": 0,
+    "inherited_problem_id": "H3-G02-SOURCEAUTH-INHERITED-001",
+    "controller_worktree_verifier_snapshot": {
+      "exit_code": 1,
+      "local_admin_commit": "6f954a59584ae994b33d60cb20c3c7ce5ddd10f6",
+      "fresh_admin_commit_required_for_final_candidate": "b9a65df18b2eec64e482eeefc3aabcbff65a4926",
+      "finding": "This checkout resolves a stale local admin ref, so its four unauthorized source paths (the three inherited paths plus semantic_index.py) are not the current-admin final-candidate observation. Use the separately recorded isolated clone result pinned to b9 for current classification.",
+      "other_baseline_categories": [
+        "local branch is not main",
+        "reference-pack source/map integrity",
+        "prototype .env.local absent or not ignored"
+      ]
+    }
+  },
+  "independent_review": {
+    "feature_review": "APPROVE",
+    "feature_review_scope": "exact candidate, five paths/blobs/modes, frozen scope boundaries",
+    "exact_verification_review": "VERIFIED_PASS_BUILD_GREEN_SCOPE_ONLY",
+    "exact_verification_review_note": "Independent read-only reassessment approved the exact candidate BUILD_GREEN evidence; explicitly not G02 VERIFIED. Four Problems remain open and G03 remains locked."
+  },
+  "open_problems": [
+    "H3-G02-A07-BASE-001",
+    "H3-G02-A07-BASE-002",
+    "H3-G02-F03-BASE-001",
+    "H3-G02-SOURCEAUTH-INHERITED-001"
+  ],
+  "disposition": "CANDIDATE_BUILD_GREEN_WITH_EXACTLY_REPRODUCED_INHERITED_VIP_FVS_FAILURES; DO_NOT_MARK_G02_VERIFIED_OR_UNLOCK_G03_UNTIL_PORTFOLIO_CONSUMES_THIS_EXACT_EVIDENCE_AND_OPEN_PROBLEMS_ARE_DISPOSITIONED",
+  "g03": "LOCKED",
+  "canonical_main_mutated": false
+}
