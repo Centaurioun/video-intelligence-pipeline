@@ -858,7 +858,7 @@
     {
       "id": "H3-A05",
       "level": "H3",
-      "title": "Complete Tasks 7\u20138 seal/capability binding and compatibility surface",
+      "title": "Complete Tasks 7–8 seal/capability binding and compatibility surface",
       "parent_id": "H2-A3",
       "weight": 3,
       "state": "VERIFIED",
@@ -934,7 +934,7 @@
     {
       "id": "H3-A06",
       "level": "H3",
-      "title": "Complete Tasks 9\u201310 privacy/seal-consumption and adversarial closure",
+      "title": "Complete Tasks 9–10 privacy/seal-consumption and adversarial closure",
       "parent_id": "H2-A3",
       "weight": 3,
       "state": "VERIFIED",
@@ -1015,7 +1015,7 @@
     {
       "id": "H3-A07",
       "level": "H3",
-      "title": "Complete Tasks 11\u201312 terminal reference arms, retention, serializers, and reproducibility package",
+      "title": "Complete Tasks 11–12 terminal reference arms, retention, serializers, and reproducibility package",
       "parent_id": "H2-A3",
       "weight": 3,
       "state": "VERIFIED",
@@ -2888,13 +2888,13 @@
         "portfolio_consumption_sha256": "d2584ae21af6e8d6a5eef3e94874841c89753fb9ed29bef8d4d46dbfb4c53f55",
         "portfolio_verification_content_identity": "988bf677e06768498d5fda9ee2e1a2a2d993d172ce7d8f733f6eb1fb3b3b8910",
         "portfolio_review_content_identity": "0e7ac527a4a42939b14b06ea5db1f612961168bb3e0a07c9244a7a78cdf1a0fd",
-        "sourceauth_admin_sha": "d766def9d22978328e8767ce7cc769956f41df15",
-        "sourceauth_admin_tree": "2c2de000f393eb29068bfca3d334ec190bf6eb01",
-        "sourceauth_verification_ref": "runs/portfolio-controller/verifications/g02-sourceauth-ordinal6-exact-verification-20261008.json",
-        "sourceauth_verification_sha256": "00dc3178631ec20ec6cb4ab02460f970bf16c95ada6c7656aef0cfb751566ccd",
         "portfolio_final_review_sha256": "db10588b65bc2777e6d840a36f76f632482d036c050cfbcc89986125dec8cc39",
         "portfolio_final_verification_sha256": "8935e042f55401b898d2a673320b5f41a9d7cdc240695e097fe4a9d997a6e7e4",
-        "problem_resolution_sha256": "d50d3534ceae6b599fa0684c6405d56c733c60478850eb47ad22c751782670e9"
+        "problem_resolution_sha256": "d50d3534ceae6b599fa0684c6405d56c733c60478850eb47ad22c751782670e9",
+        "admin_commit_observed": "d766def9d22978328e8767ce7cc769956f41df15",
+        "admin_tree_observed": "2c2de000f393eb29068bfca3d334ec190bf6eb01",
+        "historical_presence_verification_ref": "runs/portfolio-controller/verifications/g02-sourceauth-ordinal6-exact-verification-20261008.json",
+        "historical_presence_record_digest": "00dc3178631ec20ec6cb4ab02460f970bf16c95ada6c7656aef0cfb751566ccd"
       },
       "dependencies": [
         {
