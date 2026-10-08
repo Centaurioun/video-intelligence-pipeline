@@ -1,0 +1,34 @@
+{
+  "schema_version": "h3-g02-regression-batch.v1",
+  "run_id": "H3-G02-20261008-GEN-004-C05-D02",
+  "candidate_sha": "28e8da2eca3f94e913c88f8df3b4e3d868ec855a",
+  "candidate_tree": "68318292386d60a8d70c79279e80a944d95249e2",
+  "tests": [
+    {
+      "name": "C05 focused suite after D02",
+      "command": "PYTHONPATH=experiments:src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/vip_fvs/integration/test_multi_source_retrieval.py",
+      "exit_code": 0,
+      "result": "11 passed in 0.07s"
+    },
+    {
+      "name": "D02/C05 combined focused suite",
+      "command": "PYTHONPATH=experiments:src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/vip_fvs/unit/test_query_modality.py tests/vip_fvs/unit/test_retrieval_adapter.py tests/vip_fvs/integration/test_cli_acceptance.py tests/vip_fvs/integration/test_product_index_query.py tests/vip_fvs/integration/test_multi_source_retrieval.py tests/vip_fvs/integration/test_local_semantic_synthetic.py tests/vip_fvs/unit/test_local_semantic.py tests/vip_fvs/unit/test_semantic_index.py tests/vip_fvs/unit/test_source_adapter.py tests/vip_fvs/integration/test_multi_source_lifecycle.py",
+      "exit_code": 0,
+      "result": "85 passed in 0.70s"
+    },
+    {
+      "name": "B05 focused suite",
+      "command": "PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/vip_fvs/unit/test_coordinator.py tests/vip_fvs/integration/test_cli_acceptance.py tests/vip_fvs/integration/test_product_index_query.py tests/vip_fvs/adversarial/test_v4_pre_runtime_authorization.py tests/vip_fvs/integration/test_local_semantic_synthetic.py",
+      "exit_code": 0,
+      "result": "49 passed in 0.50s"
+    },
+    {
+      "name": "pre-D02 C05 intermediate check",
+      "command": "PYTHONPATH=experiments:src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/vip_fvs/integration/test_multi_source_retrieval.py",
+      "exit_code": 1,
+      "result": "10 passed, 1 failed because the explicitly ordered D02 intermediate CLI update had not yet been applied; superseded by passing post-D02 tests."
+    }
+  ],
+  "c05_b05_cli_problem": "RESOLVED_BY_EXACT_AUTHORIZED_D02_INTERMEDIATE; CLI now has query-multi; no G02 patch was authored",
+  "canonical_main_mutated": false
+}

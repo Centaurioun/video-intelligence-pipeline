@@ -3,7 +3,7 @@
   "run_id": "H3-G02-20261008-GEN-004",
   "problem_id": "H3-G02-C05-B05-CLI-001",
   "family": "C05_ACCEPTED_REGRESSION_REQUIRES_UNDECLARED_CLI_SURFACE",
-  "state": "OPEN_BLOCKS_C05_AND_ALL_SERIAL_DESCENDANTS",
+  "state": "RESOLVED_BY_AUTHORIZED_ORDERED_D02_INTERMEDIATE",
   "owner_root": "H3-C05",
   "observed_candidate": {
     "branch": "execution/h3-g02-integration-gen3-20261008",
@@ -39,5 +39,9 @@
   "prohibited_response": "Do not invent a G02 CLI patch, modify C05 tests to mask the mismatch, or continue serial descendants until the exact immutable dependency evidence is corrected.",
   "product_mutation_after_failure": false,
   "canonical_main_mutated": false,
-  "g03": "LOCKED"
+  "g03": "LOCKED",
+  "resolution_ref": ".orchestration/remaining-work/convergence/H3-G02-20261008/generation-004/c05-d02-regression.json",
+  "resolved_candidate_sha": "28e8da2eca3f94e913c88f8df3b4e3d868ec855a",
+  "resolution": "Fresh authority and frozen G02 order bind D02 candidate 05283ba6..., which depends on C05 CLI contract 25af..., then updates CLI to exact query-modality blob ba08...; C05 tests pass after this required step.",
+  "required_action_completed": "Integrated only the four exact H3-D02 candidate paths in its frozen write domain and verified post-D02 regression results."
 }
