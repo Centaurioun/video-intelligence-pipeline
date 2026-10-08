@@ -1,0 +1,112 @@
+{
+  "G01_matrix_sha256": "71a344ba4afa21c974ca75b7740fab80e1e3379deb1667285e0e4a3ddd8f9b8b",
+  "accepted_G01_candidate": "0091548e5bad20dc7f6b480a4f6df0368b95ac7f",
+  "allowed_mutation": "After this preflight is durably published and fetched back, only one serial integration writer on the exact Gen3 target branch may materialize the enumerated paths in the frozen sequence. Run required focused/regression tests before closing Problems. No canonical-main mutation, provider/cloud, protected media, Gate promotion, or verifier changes.",
+  "canonical_main_mutated": false,
+  "checks": {
+    "A07_conflicts": 0,
+    "A07_entry_count_before_overlap": 19,
+    "A07_exact_blobs": true,
+    "A07_fresh_base_present_paths": 0,
+    "A07_unique_exact_closure_paths": 18,
+    "D05_effective_paths": 34,
+    "D05_exact_blobs_and_scope": true,
+    "F02_F03_blob_parity": true,
+    "F02_F03_exact_path_count": 14,
+    "F02_prerequisites": 6,
+    "F03_authorized_delta": 8,
+    "G01_acceptance_exact": true,
+    "G02_problems_remain_open_until_regressions": [
+      "H3-G02-A07-BASE-001",
+      "H3-G02-A07-BASE-002",
+      "H3-G02-F03-BASE-001"
+    ],
+    "G03_locked": true,
+    "area_e_v1_0_1_current_ref_revalidated": true,
+    "canonical_main_exact": true,
+    "frozen_contract_fingerprints_unchanged": true,
+    "g02_gen3_target_ref_absent_at_fresh_ls_remote": true,
+    "owner_resume_authority_exact": true,
+    "owner_sourceauth_exact_branch_root_goal_one_path": true,
+    "remote_target_ref_absent_at_prefight": true,
+    "six_root_SHA_tree_vector_exact": true,
+    "sourceauth_final_integrated_candidate_rerun_required": true,
+    "src_vip_fvs_unrelated_delta": false,
+    "target_worktree_clean_at_base": true,
+    "whole_tree_import": false
+  },
+  "fresh_reconciliation": {
+    "accepted_g01_candidate_sha": "0091548e5bad20dc7f6b480a4f6df0368b95ac7f",
+    "accepted_g01_candidate_tree": "ad2d212ae95c94cb57d7721e49333b77a2dc0b74",
+    "accepted_g01_matrix_sha256": "71a344ba4afa21c974ca75b7740fab80e1e3379deb1667285e0e4a3ddd8f9b8b",
+    "area_e_candidate_sha": "e52b91d38a9f9c6651a4203eccbe59b03d908905",
+    "area_e_core": "h3-e05-core-v1.0.1",
+    "area_e_ref": "origin/controller/area/E",
+    "area_e_review": "APPROVE / NO_BLOCKING_FINDINGS",
+    "area_e_sha": "0d24ffba0d939c9ab7ee0187b9e29e5fdb49dcd7",
+    "area_e_verification": "VERIFIED_PASS",
+    "canonical_main_mutated": false,
+    "gen3_local_worktree_clean_at_exact_base": true,
+    "gen3_remote_ref_absent_at_preflight": true,
+    "owner_resume_receipt_fetched_from_current_authority": true,
+    "owner_resume_receipt_sha256": "57c6b3333dc7c6999fd44efc2968ded2062ee7f1796fa46a5a0f38fdf48b7009",
+    "portfolio_authority_sha": "aec3c27fa838187d44342510584a99f72e16dd5a"
+  },
+  "integration_order": [
+    "H3-A07_EXACT_NINE_SUPPORT_BLOBS_MINIMUM",
+    "H3-A05_TO_A06_EXACT_THREE_PATH_DELTA",
+    "H3-A07_EXACT_FIVE_ADDITIONAL_IN_DOMAIN_IMPORT_DEPENDENCIES",
+    "H3-A06_TO_A07_EXACT_TWO_PATH_DELTA",
+    "H3-B05",
+    "H3-C05",
+    "H3-D02_INTERMEDIATE",
+    "H3-D05_EXACT_34_PATH_CLOSURE",
+    "H3-E05_V1.0.1_EXACT_ACCEPTED_DELTA_OR_VERIFIED_ALREADY_PRESENT_NOOP",
+    "H3-F02_EXACT_SIX_PREREQUISITE_BLOBS",
+    "H3-F03_EXACT_EIGHT_AUTHORIZED_PATHS"
+  ],
+  "launch_overlay_ref": ".orchestration/remaining-work/convergence/H3-G02-20261008/generation-002/launch-overlay.json",
+  "launch_overlay_sha256": "bda354f1b2dc25854087df4448461ade84baec39bbd3956cd8820da306466750",
+  "owner_resume_authority": {
+    "authority_sha": "aec3c27fa838187d44342510584a99f72e16dd5a",
+    "direct_owner_action": "AUTHORIZE_RESUME_EXISTING_AREA_G_CONTROLLER_ON_G02_GEN3",
+    "ref": ".orchestration/remaining-work/runs/portfolio-controller/owner-g02-gen3-resume-direct-authority-20261008.json",
+    "sha256": "57c6b3333dc7c6999fd44efc2968ded2062ee7f1796fa46a5a0f38fdf48b7009"
+  },
+  "portfolio_authority_sha": "aec3c27fa838187d44342510584a99f72e16dd5a",
+  "pre_push_checks_ref": ".orchestration/remaining-work/convergence/H3-G02-20261008/generation-002/pre-push-checks.json",
+  "pre_push_workspace_verifier": "FAILED_WITH_FOUR_INHERITED_BASELINE_CATEGORIES; no new G02-specific finding observed",
+  "product_mutation_started": false,
+  "read_only_lanes": [
+    {
+      "lane_id": "G02-GEN001-ROOT-IDENTITY",
+      "model": "gpt-6-luna",
+      "reasoning": "medium",
+      "status": "PASS"
+    },
+    {
+      "lane_id": "G02-GEN001-CLOSURES",
+      "model": "gpt-6-luna",
+      "reasoning": "medium",
+      "status": "PASS"
+    },
+    {
+      "lane_id": "G02-GEN001-SOURCEAUTH",
+      "model": "gpt-6-luna",
+      "reasoning": "medium",
+      "status": "PASS_FOR_LAUNCH; FINAL_G02_CANDIDATE_RERUN_REQUIRED"
+    },
+    {
+      "lane_id": "G02-GEN001-ORDER-CONTRACT",
+      "model": "gpt-6-luna",
+      "reasoning": "medium",
+      "status": "PASS"
+    }
+  ],
+  "read_only_lanes_ref": ".orchestration/remaining-work/convergence/H3-G02-20261008/generation-002/preflight-lanes.json",
+  "run_id": "H3-G02-20261008-GEN-002",
+  "schema_version": "h3-g02-read-only-preflight.v1",
+  "status": "PREFLIGHT_PASS_READY_FOR_SERIAL_INTEGRATION_ON_EXACT_TARGET",
+  "target_base_sha": "1bdf57b423ae84034184b8c4d2c441616c78301f",
+  "target_base_tree": "bbd4bd4373c1d0ed72da39f8a9cc0c4cf986c941"
+}

@@ -1,0 +1,35 @@
+{
+  "all_lanes_read_only": true,
+  "children": [
+    {
+      "lane_id": "G02-GEN001-ROOT-IDENTITY",
+      "model": "gpt-6-luna",
+      "reasoning": "medium",
+      "result": "All six immutable root SHAs/trees, accepted G01 candidate/matrix, owner authorization, exact main base, clean target worktree, and absent Gen3 remote ref match current fetched evidence.",
+      "status": "PASS"
+    },
+    {
+      "lane_id": "G02-GEN001-CLOSURES",
+      "model": "gpt-6-luna",
+      "reasoning": "medium",
+      "result": "A07 predecessor closure is 18 unique exact blobs from 19 ordered entries with one shared path; D05 closure is 34 exact paths; F02/F03 closure is six prerequisites plus eight deltas with exact parity.",
+      "status": "PASS"
+    },
+    {
+      "lane_id": "G02-GEN001-SOURCEAUTH",
+      "model": "gpt-6-luna",
+      "reasoning": "medium",
+      "result": "Existing source-authority admin witness is scoped to exact Gen3 branch/root/goal and only src/vip_fvs/multi_source_retrieval.py; final integrated-candidate rerun remains mandatory.",
+      "status": "PASS_FOR_LAUNCH_FINAL_CANDIDATE_RERUN_REQUIRED"
+    },
+    {
+      "lane_id": "G02-GEN001-ORDER-CONTRACT",
+      "model": "gpt-6-luna",
+      "reasoning": "medium",
+      "result": "Frozen order and consumed contract/resource fingerprints match; no semantic contract delta; three G02 Problem IDs remain open until their regressions pass.",
+      "status": "PASS"
+    }
+  ],
+  "run_id": "H3-G02-20261008-GEN-002",
+  "schema_version": "h3-g02-read-only-preflight-lanes.v1"
+}

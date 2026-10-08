@@ -1,0 +1,25 @@
+{
+  "branch": "controller/area/G",
+  "checks": {
+    "canonical_main_mutated": false,
+    "git_diff_check": "PASS before staging; repeat after staging and commit",
+    "json_parse": "PASS for Gen002 overlay, preflight, and lane receipt",
+    "product_tests": "NOT_RUN; preflight only",
+    "scoped_gitleaks": "PASS_NO_LEAKS for Gen002 and controller state at initial scan; repeat after final artifacts",
+    "workspace_verifier": {
+      "categories": [
+        "execution branch is not main",
+        "reference-pack source/map integrity check",
+        "prototype .env.local absent or not ignored",
+        "four pre-existing unauthorized src/vip_fvs paths: multi_source_index.py, multi_source_lifecycle.py, multi_source_recovery.py, semantic_index.py"
+      ],
+      "command": "bash scripts/verify-workspace.sh",
+      "disposition": "FAILED_WITH_FOUR_INHERITED_BASELINE_CATEGORIES",
+      "exit_code": 1,
+      "new_g02_specific_finding": "none observed; product mutation not started"
+    }
+  },
+  "portfolio_authority_sha": "aec3c27fa838187d44342510584a99f72e16dd5a",
+  "run_id": "H3-G02-20261008-GEN-002",
+  "schema_version": "h3-g02-pre-push-checks.v1"
+}
