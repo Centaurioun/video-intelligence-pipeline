@@ -1,0 +1,34 @@
+{
+  "authority_sha": "414fe7f27c5e881c302c74209f72eff8cd2e8dfb",
+  "base_sha": "beb8045513145569cfeb8fc0744369585c0f44fb",
+  "checks": {
+    "A07_closure_unique_paths": 19,
+    "Area_E_v1_0_1_revalidated": true,
+    "G01_Gen017_acceptance_unchanged": true,
+    "G02_branch_head_fetched": true,
+    "G02_mutation_gated_until_independent_review_exact_verification_and_Portfolio_disposition": true,
+    "G03_locked": true,
+    "authorized_path_absent_from_fresh_main": true,
+    "authorized_path_exact_blob_mode_across_A05_A06_A07": true,
+    "canonical_main_mutated": false,
+    "one_overlap_path": "tests/gate0/unit/test_evidence_seal.py",
+    "ordered_entries_before_overlap": 20,
+    "owner_receipt_present_and_hash_exact": true,
+    "root_vector_unchanged": true,
+    "G02_existing_branch_head_tree_exact": true,
+    "G02_existing_worktree_head_exact": true,
+    "G02_branch_not_unoccupied": true
+  },
+  "g02_partial_head": "187e7a8e67bff576d374ad19e4a68f0f69d88048",
+  "g02_partial_tree": "224c7c0eeeb16ab445478372ec93d7a63a888308",
+  "owner_receipt_ref": ".orchestration/remaining-work/runs/portfolio-controller/owner-authorization-g02-a07-base003-20261008.json",
+  "owner_receipt_sha256": "fd1e6e9e0ee18d09ec0b5b4a9cfb3f37c4679740df97b2976da0104723271eb4",
+  "required_actions": [
+    "independent fresh review exact Gen019 candidate",
+    "independent exact verification exact Gen019 candidate",
+    "publish and fetch back controller handoff",
+    "wait for Portfolio disposition and fresh exact G02 overlay before resuming the existing Gen3 branch/worktree"
+  ],
+  "run_id": "H3-G01-20261008-GEN-019",
+  "schema_version": "h3-g01-gen019-refresh-evidence.v1"
+}

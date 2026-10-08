@@ -1,0 +1,31 @@
+{
+  "checks": {
+    "canonical_main_mutated": false,
+    "git_diff_check": "PASS",
+    "json_parse": "PASS all seven Gen019 JSON artifacts",
+    "product_tests": "NOT_RUN; G01 control-plane only",
+    "scoped_gitleaks": "PASS_NO_LEAKS on generation-019/",
+    "workspace_verifier": {
+      "command": "bash scripts/verify-workspace.sh",
+      "exit_code": 1,
+      "disposition": "FAILED_WITH_FOUR_INHERITED_BASELINE_CATEGORIES",
+      "categories": [
+        "controller branch is not main",
+        "reference-pack source/map integrity check",
+        "prototype .env.local absent or not ignored",
+        "four pre-existing unauthorized src/vip_fvs files: multi_source_index.py, multi_source_lifecycle.py, multi_source_recovery.py, semantic_index.py"
+      ],
+      "new_G019_source_or_authorization_finding": "none observed"
+    }
+  },
+  "run_id": "H3-G01-20261008-GEN-019",
+  "schema_version": "h3-g01-gen019-pre-push-checks.v1",
+  "artifact_scope": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-019/",
+  "candidate_base_sha": "2928eddbac999f4acdbe86f760f672cf2ade8bdc",
+  "bound_artifact_sha256": {
+    "convergence-matrix.json": "af4ba8eb556ec0a2f3634d158a8fcbdfd74757bcf067b7c4e4c41ac5614920a1",
+    "launch-overlay.json": "853afd5a6ed684cafa38a0c58c53903d6413fca98f30245f2f29e16b8626e452",
+    "resolution-plan.json": "39e48fd284654ba52ce6ce9847b89b021efc09c3c5ee37ec354014243d395f19",
+    "candidate-validation.json": "5bebfd1d13f1f433b1eae0dd22af8b1fbec85713a8564459db6b9f515f290366"
+  }
+}
