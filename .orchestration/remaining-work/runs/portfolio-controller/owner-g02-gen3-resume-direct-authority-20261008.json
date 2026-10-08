@@ -1,0 +1,43 @@
+{
+  "schema_version": "portfolio-owner-authority-successor.v1",
+  "record_id": "OWNER-G02-GEN3-RESUME-DIRECT-AUTHORITY-20261008-001",
+  "goal_id": "REMAINING_WORK_PORTFOLIO_CONTROLLER_CONTINUOUS_COMPLETION",
+  "source": "Direct owner steering in Portfolio Controller task on 2026-10-08",
+  "supersedes_for_current_G02_routing": [
+    "older task-local pasted instructions naming execution/h3-g02-integration-gen2-20261007",
+    "H3-G02 fresh-base hard stop before direct owner authorization of Gen3"
+  ],
+  "direct_owner_decision": {
+    "action": "AUTHORIZE_RESUME_EXISTING_AREA_G_CONTROLLER_ON_G02_GEN3",
+    "branch": "execution/h3-g02-integration-gen3-20261008",
+    "required_start_sha": "1bdf57b423ae84034184b8c4d2c441616c78301f",
+    "reuse_existing_isolated_worktree": true,
+    "preserve_all_existing_G02_execution_branches_and_history": true,
+    "do_not_request_another_branch_name": true,
+    "area_G_may_continue_after_fresh_exact_overlay_and_preflight": true
+  },
+  "basis": {
+    "owner_authorization_ref": ".orchestration/remaining-work/runs/portfolio-controller/owner-authorization-g02-gen3-20261008.json",
+    "owner_authorization_sha256": "f05cf0b8b456ed97090eda1d45420015d0524b144dc02e214304e568b7682db7",
+    "current_portfolio_authority_before_this_receipt": "89e00c76814ba5f02bb6ba12a322fa1bc6a3cdc3",
+    "current_area_g01_candidate": "0091548e5bad20dc7f6b480a4f6df0368b95ac7f",
+    "current_area_g01_tree": "ad2d212ae95c94cb57d7721e49333b77a2dc0b74",
+    "current_area_g01_disposition": "VERIFIED; independent review APPROVE; exact verification VERIFIED_PASS",
+    "gen3_branch_origin_ref": "origin/main",
+    "gen3_branch_origin_sha": "1bdf57b423ae84034184b8c4d2c441616c78301f",
+    "gen3_branch_origin_tree": "bbd4bd4373c1d0ed72da39f8a9cc0c4cf986c941",
+    "gen3_remote_ref_observed_unoccupied": true,
+    "gen3_local_worktree_observed_clean": true
+  },
+  "execution_gates": {
+    "fresh_exact_G02_overlay_and_preflight_required_before_product_mutation": true,
+    "G02_owner_scope_and_frozen_core_unchanged": true,
+    "G03_locked_until_G02_verified_and_portfolio_derives_ready": true,
+    "canonical_main_integration": false,
+    "gate_promotion": false,
+    "provider_cloud_or_model_download": false,
+    "protected_archive_execution": false,
+    "production_render_export": false,
+    "destructive_git": false
+  }
+}
