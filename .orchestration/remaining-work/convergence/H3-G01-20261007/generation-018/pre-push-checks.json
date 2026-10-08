@@ -1,0 +1,23 @@
+{
+  "checks": {
+    "canonical_main_mutated": false,
+    "git_diff_check": "PASS",
+    "json_parse": "PASS all five draft files plus owner snapshot",
+    "product_tests": "NOT_RUN; G01 control-plane only",
+    "scoped_gitleaks": "PASS_NO_LEAKS",
+    "workspace_verifier": {
+      "categories": [
+        "controller branch is not main",
+        "reference-pack source/map integrity check",
+        "prototype .env.local absent or not ignored",
+        "four pre-existing unauthorized src/vip_fvs files: multi_source_index.py, multi_source_lifecycle.py, multi_source_recovery.py, semantic_index.py"
+      ],
+      "command": "bash scripts/verify-workspace.sh",
+      "disposition": "FAILED_WITH_FOUR_INHERITED_BASELINE_CATEGORIES",
+      "exit_code": 1,
+      "new_G018_source_or_authorization_finding": "none observed"
+    }
+  },
+  "run_id": "H3-G01-20261008-GEN-018",
+  "schema_version": "h3-g01-gen018-pre-push-checks.v1"
+}
