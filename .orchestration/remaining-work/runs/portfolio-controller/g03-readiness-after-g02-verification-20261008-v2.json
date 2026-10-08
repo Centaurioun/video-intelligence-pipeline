@@ -1,0 +1,72 @@
+{
+  "schema_version": "portfolio-dependency-readiness-derivation.v1",
+  "derivation_id": "H3-G03-READINESS-AFTER-G02-GEN006-VERIFICATION-20261008-002",
+  "derived_from_authority_head": "ef80afd6291ace61cf255a40676771885322f6a4",
+  "canonical_main": "1bdf57b423ae84034184b8c4d2c441616c78301f",
+  "target": "H3-G03",
+  "readiness": "READY_FOR_AREA_G_G03",
+  "g02_owner_gate": {
+    "state": "VERIFIED",
+    "candidate_sha": "e956722a0fc2109eb4651ce728e919e691162511",
+    "tree": "2996b4cca1164ba7b145145dbfe0b908a1010f82",
+    "final_verification_ref": "runs/portfolio-controller/verifications/area-g-g02-gen006-final-exact-verification-20261008.json",
+    "final_verification_sha256": "e70e657c0ace4782d2db219fb97ac20623107c8945e3a3916f2b954023129fce",
+    "derived_portfolio_state": "VERIFIED"
+  },
+  "hard_dependency_vector": [
+    {
+      "id": "H3-G02",
+      "dependency_kind": "HARD_BUILD_DEPENDENCY",
+      "candidate_sha": "e956722a0fc2109eb4651ce728e919e691162511",
+      "tree": "2996b4cca1164ba7b145145dbfe0b908a1010f82",
+      "state_at_derivation": "VERIFIED"
+    },
+    {
+      "id": "H3-A07",
+      "dependency_kind": "HARD_VERIFY_DEPENDENCY",
+      "candidate_sha": "a7f57f08d8b3755a81751627a9566088633129f3",
+      "tree": "b2f32c8908ed57be92494b9603168817269bca61",
+      "state_at_derivation": "VERIFIED"
+    },
+    {
+      "id": "H3-B05",
+      "dependency_kind": "HARD_VERIFY_DEPENDENCY",
+      "candidate_sha": "7daf80e7acac7ef33ff5958dde753415992e578f",
+      "tree": "bbd4bd4373c1d0ed72da39f8a9cc0c4cf986c941",
+      "state_at_derivation": "VERIFIED"
+    },
+    {
+      "id": "H3-C05",
+      "dependency_kind": "HARD_VERIFY_DEPENDENCY",
+      "candidate_sha": "8058309f465d87cb2b468e830cdb711a20ad59b4",
+      "tree": "3c44fb9e5d87229bc365543cd0329b5ab070ae3a",
+      "state_at_derivation": "VERIFIED"
+    },
+    {
+      "id": "H3-D05",
+      "dependency_kind": "HARD_VERIFY_DEPENDENCY",
+      "candidate_sha": "766a04213d95b1aba22dd09146471bbf30801635",
+      "tree": "1e46eb8996a8b38d1ee99e0137efe5bc2903bbab",
+      "state_at_derivation": "VERIFIED"
+    },
+    {
+      "id": "H3-E05",
+      "dependency_kind": "HARD_VERIFY_DEPENDENCY",
+      "candidate_sha": "e52b91d38a9f9c6651a4203eccbe59b03d908905",
+      "tree": "890816e1cd1913fed7f745bf798957c7873d816f",
+      "state_at_derivation": "VERIFIED"
+    },
+    {
+      "id": "H3-F03",
+      "dependency_kind": "HARD_VERIFY_DEPENDENCY",
+      "candidate_sha": "c9973e1e59217c0b51d52d58422d8908219e2a77",
+      "tree": "99676eb6187809ce28ae7829b19246e52288caec",
+      "state_at_derivation": "VERIFIED"
+    }
+  ],
+  "mechanical_check": "All declared H3-G03 hard-build and hard-verify dependencies are satisfied; the owner-directed additional condition H3-G02 VERIFIED is also satisfied.",
+  "blocking_dependency": null,
+  "g03_execution_by_portfolio": false,
+  "g03_product_mutation_by_portfolio": false,
+  "next_owner": "Area-G controller may resume H3-G03 under its existing Frozen Core."
+}

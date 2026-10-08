@@ -1,0 +1,33 @@
+{
+  "schema_version": "portfolio-control-plane-exact-verification.v1",
+  "record_id": "PORTFOLIO-G03-READINESS-RECONCILIATION-EXACT-VERIFICATION-20261008-001",
+  "goal_id": "REMAINING_WORK_PORTFOLIO_CONTROLLER_CONTINUOUS_COMPLETION",
+  "reviewed_base_authority": "ef80afd6291ace61cf255a40676771885322f6a4",
+  "verified_control_plane_tree": "f6781bea7eb77c03a3254d0a6e65ec54efc5185c",
+  "g02_candidate": "e956722a0fc2109eb4651ce728e919e691162511",
+  "g02_tree": "2996b4cca1164ba7b145145dbfe0b908a1010f82",
+  "g02_final_verification_sha256": "e70e657c0ace4782d2db219fb97ac20623107c8945e3a3916f2b954023129fce",
+  "g03_readiness_ref": "runs/portfolio-controller/g03-readiness-after-g02-verification-20261008-v2.json",
+  "g03_readiness_sha256": "a8b7b517690967ff66f1243aa1f5ff3238b3dc08888b241e35fcb03e758bd24b",
+  "atlas_verifier": "PASS",
+  "git_diff_check": "PASS",
+  "changed_file_secret_scans": "PASS",
+  "source_authority_on_exact_g02_candidate": "PASS_UNAUTHORIZED_COUNT_ZERO",
+  "full_workspace_verifier": {
+    "exit_status": 1,
+    "failures": [
+      "local branch is not main",
+      "reference-pack source/map integrity check failed",
+      "prototype .env.local is absent or not ignored",
+      "source authorization reports four unauthorized source paths using stale local admin view"
+    ],
+    "unauthorized_paths": [
+      "src/vip_fvs/multi_source_index.py",
+      "src/vip_fvs/multi_source_lifecycle.py",
+      "src/vip_fvs/multi_source_recovery.py",
+      "src/vip_fvs/semantic_index.py"
+    ],
+    "note": "Preserved as separate controller-checkout evidence; exact G02 source-authority verification used fetched-back admin d766def9d22978328e8767ce7cc769956f41df15 and passed."
+  },
+  "disposition": "VERIFIED_PASS_G03_READINESS_CONTROL_PLANE_RECONCILIATION"
+}

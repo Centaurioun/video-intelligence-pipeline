@@ -122,8 +122,8 @@
   "last_g02_gen004_current_consumption_sha256": "c0d6c3f284584bdd76edf224d5739709a689164631a9395861b0265c3b5be7d3",
   "last_g02_final_verification_ref": ".orchestration/remaining-work/runs/portfolio-controller/verifications/area-g-g02-gen006-final-exact-verification-20261008.json",
   "last_g02_final_verification_sha256": "e70e657c0ace4782d2db219fb97ac20623107c8945e3a3916f2b954023129fce",
-  "last_g03_readiness_derivation_ref": ".orchestration/remaining-work/runs/portfolio-controller/g03-readiness-after-g02-verification-20261008.json",
-  "last_g03_readiness_derivation_sha256": "76a40220b12553d85c5a2353f475ab7c7a77c71cc7d25b726726d6cde7364210",
+  "last_g03_readiness_derivation_ref": "runs/portfolio-controller/g03-readiness-after-g02-verification-20261008-v2.json",
+  "last_g03_readiness_derivation_sha256": "a8b7b517690967ff66f1243aa1f5ff3238b3dc08888b241e35fcb03e758bd24b",
   "watch_observation_history": [
     {
       "observed_at_utc": "2026-10-07T23:20:38Z",

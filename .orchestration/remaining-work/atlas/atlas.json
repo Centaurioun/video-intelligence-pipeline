@@ -3061,8 +3061,8 @@
       "verification_ref": null,
       "problem_ids": [],
       "unlocks": [],
-      "dependency_derivation_ref": "runs/portfolio-controller/g03-readiness-after-g02-verification-20261008.json",
-      "dependency_derivation_sha256": "76a40220b12553d85c5a2353f475ab7c7a77c71cc7d25b726726d6cde7364210",
+      "dependency_derivation_ref": "runs/portfolio-controller/g03-readiness-after-g02-verification-20261008-v2.json",
+      "dependency_derivation_sha256": "a8b7b517690967ff66f1243aa1f5ff3238b3dc08888b241e35fcb03e758bd24b",
       "readiness_disposition": "READY_FOR_AREA_G_G03; H3-G02 VERIFIED and all declared G03 hard dependencies mechanically satisfied; Area-G owns execution."
     },
     {
