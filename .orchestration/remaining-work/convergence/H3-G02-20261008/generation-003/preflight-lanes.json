@@ -1,0 +1,35 @@
+{
+  "schema_version": "h3-g02-read-only-preflight-lanes.v1",
+  "run_id": "H3-G02-20261008-GEN-003",
+  "all_lanes_read_only": true,
+  "children": [
+    {
+      "lane_id": "G02-GEN003-ROOT-IDENTITY",
+      "model": "gpt-6-luna",
+      "reasoning": "medium",
+      "status": "PASS",
+      "evidence": "Current Portfolio authority 677e5809…, accepted Gen020 candidate and matrix, six exact root SHA/tree pairs, owner Gen3 resume authorization, and existing target branch/worktree head/tree match."
+    },
+    {
+      "lane_id": "G02-GEN003-CLOSURES",
+      "model": "gpt-6-luna",
+      "reasoning": "medium",
+      "status": "PASS",
+      "evidence": "A07 closure is 20 ordered/19 unique, target exact 18 with sole owner-authorized script absent; D05 34-path exact closure; F02/F03 six-plus-eight exact blob parity, no src/vip_fvs delta."
+    },
+    {
+      "lane_id": "G02-GEN003-SOURCEAUTH",
+      "model": "gpt-6-luna",
+      "reasoning": "medium",
+      "status": "PASS_FOR_LAUNCH_FINAL_CANDIDATE_RERUN_REQUIRED",
+      "evidence": "Owner authorization and Portfolio admin evidence bind exact Gen3 branch/root/goal to src/vip_fvs/multi_source_retrieval.py only; unchanged verifier; no unrelated new path grant. Final integrated candidate rerun remains mandatory."
+    },
+    {
+      "lane_id": "G02-GEN003-ORDER-CONTRACT",
+      "model": "gpt-6-luna",
+      "reasoning": "medium",
+      "status": "PASS",
+      "evidence": "Accepted Gen020 matrix/order, E05 v1.0.1 acceptance, G02 frozen core and consumed fingerprints match current refs; no material delta; three Problems open and G03 locked."
+    }
+  ]
+}

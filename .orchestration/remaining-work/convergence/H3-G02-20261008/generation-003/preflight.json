@@ -1,0 +1,214 @@
+{
+  "schema_version": "h3-g02-read-only-preflight.v1",
+  "run_id": "H3-G02-20261008-GEN-003",
+  "portfolio_authority_sha": "677e580973ba36b31b08d82af5bd0f74ac5b3885",
+  "portfolio_authority_tree": "8f72b95828509f55f0a4cae4589f63898e53dff2",
+  "accepted_G01_candidate": "8a8b2bc2d7e244d9a958f172b5acb73e3a016258",
+  "accepted_G01_candidate_tree": "1957b6e47a10e70cd5ee04eaebb2a1e30a8f5889",
+  "G01_matrix_sha256": "2a959f4071e254b268a32a1c59cae1305f6353909873666585a453d6071e58d9",
+  "launch_overlay_ref": ".orchestration/remaining-work/convergence/H3-G02-20261008/generation-003/launch-overlay.json",
+  "launch_overlay_sha256": "d1ac0656f0c62d75cf93aa443fe4ecff65aaa3da90105d7d5a5a009b3d747362",
+  "owner_resume_authority": {
+    "ref": ".orchestration/remaining-work/runs/portfolio-controller/owner-g02-gen3-resume-direct-authority-20261008.json",
+    "sha256": "57c6b3333dc7c6999fd44efc2968ded2062ee7f1796fa46a5a0f38fdf48b7009",
+    "authority_sha": "677e580973ba36b31b08d82af5bd0f74ac5b3885",
+    "direct_owner_action": "AUTHORIZE_RESUME_EXISTING_AREA_G_CONTROLLER_ON_G02_GEN3"
+  },
+  "target": {
+    "branch": "execution/h3-g02-integration-gen3-20261008",
+    "root_id": "root-h3-g02-integration-gen3-20261008",
+    "worktree": "/Users/yusuf/.codex/worktrees/h3-g02-integration-gen3-20261008/video-intelligence-pipeline",
+    "current_head": "187e7a8e67bff576d374ad19e4a68f0f69d88048",
+    "current_tree": "224c7c0eeeb16ab445478372ec93d7a63a888308",
+    "remote_head": "187e7a8e67bff576d374ad19e4a68f0f69d88048",
+    "canonical_base_sha": "1bdf57b423ae84034184b8c4d2c441616c78301f",
+    "canonical_base_tree": "bbd4bd4373c1d0ed72da39f8a9cc0c4cf986c941",
+    "resume_existing_clean_target_only": true
+  },
+  "roots": [
+    {
+      "id": "H3-A07",
+      "review_state": "PASS_NO_FINDINGS",
+      "sha": "a7f57f08d8b3755a81751627a9566088633129f3",
+      "state": "VERIFIED",
+      "tree": "b2f32c8908ed57be92494b9603168817269bca61",
+      "verification_state": "PASS_EXACT_CANDIDATE"
+    },
+    {
+      "id": "H3-B05",
+      "review_state": "APPROVE",
+      "sha": "7daf80e7acac7ef33ff5958dde753415992e578f",
+      "state": "VERIFIED",
+      "tree": "bbd4bd4373c1d0ed72da39f8a9cc0c4cf986c941",
+      "verification_state": "VERIFIED_PASS"
+    },
+    {
+      "id": "H3-C05",
+      "review_state": "APPROVE_WITH_NONBLOCKING_SUGGESTION",
+      "sha": "8058309f465d87cb2b468e830cdb711a20ad59b4",
+      "state": "VERIFIED",
+      "tree": "3c44fb9e5d87229bc365543cd0329b5ab070ae3a",
+      "verification_state": "VERIFIED_PASS"
+    },
+    {
+      "id": "H3-D05",
+      "review_state": "APPROVE_NO_BLOCKING_FINDINGS; adversarial NO_BLOCKING_FINDINGS",
+      "sha": "766a04213d95b1aba22dd09146471bbf30801635",
+      "state": "VERIFIED",
+      "tree": "1e46eb8996a8b38d1ee99e0137efe5bc2903bbab",
+      "verification_state": "VERIFIED_EXACT_TREE_AND_TESTS"
+    },
+    {
+      "id": "H3-E05",
+      "review_state": "APPROVE / NO_BLOCKING_FINDINGS under h3-e05-core-v1.0.1",
+      "sha": "e52b91d38a9f9c6651a4203eccbe59b03d908905",
+      "state": "VERIFIED",
+      "tree": "890816e1cd1913fed7f745bf798957c7873d816f",
+      "verification_state": "VERIFIED_PASS under h3-e05-core-v1.0.1"
+    },
+    {
+      "id": "H3-F03",
+      "review_state": "APPROVE",
+      "sha": "c9973e1e59217c0b51d52d58422d8908219e2a77",
+      "state": "VERIFIED",
+      "tree": "99676eb6187809ce28ae7829b19246e52288caec",
+      "verification_state": "VERIFIED_PASS"
+    }
+  ],
+  "frozen_core_sha256": "fbd90ff50a02e3f5cc4d82385502823293164676514c07837cc8d4e58bf62783",
+  "consumed_contract_fingerprints": {
+    "canonical_contracts": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b",
+    "resource_policy_v5": "4e6f887a5b1e6b9855736adfe63fc6ac93ea5da9"
+  },
+  "integration_order": [
+    "H3-A07_EXACT_TEN_SUPPORT_BLOBS_MINIMUM",
+    "H3-A05_TO_A06_EXACT_THREE_PATH_DELTA",
+    "H3-A07_EXACT_FIVE_ADDITIONAL_IN_DOMAIN_IMPORT_DEPENDENCIES",
+    "H3-A06_TO_A07_EXACT_TWO_PATH_DELTA",
+    "H3-B05",
+    "H3-C05",
+    "H3-D02_INTERMEDIATE",
+    "H3-D05_EXACT_34_PATH_CLOSURE",
+    "H3-E05_V1.0.1_EXACT_ACCEPTED_DELTA_OR_VERIFIED_ALREADY_PRESENT_NOOP",
+    "H3-F02_EXACT_SIX_PREREQUISITE_BLOBS",
+    "H3-F03_EXACT_EIGHT_AUTHORIZED_PATHS"
+  ],
+  "checks": {
+    "A07_ordered_entries": 20,
+    "A07_overlap_paths": [
+      "tests/gate0/unit/test_evidence_seal.py"
+    ],
+    "A07_unique_paths": 19,
+    "A07_target_exact_present_paths": 18,
+    "A07_target_missing_authorized_path": "scripts/stage-b-build-app.sh",
+    "A07_target_missing_blob": "09060add4a3ae609ae4e9b95c14c83f558346263",
+    "A07_target_missing_mode": "100755",
+    "A07_all_present_blobs_exact": true,
+    "A07_missing_blob_owner_authorized": true,
+    "A07_whole_tree_import": false,
+    "D05_exact_effective_path_count": 34,
+    "D05_all_source_blobs_exact": true,
+    "D05_target_conflicts": 0,
+    "F02_F03_exact_path_count": 14,
+    "F02_prerequisites": 6,
+    "F03_authorized_delta": 8,
+    "F02_F03_blob_parity": true,
+    "F03_src_vip_fvs_delta": 0,
+    "G01_gen020_acceptance_exact": false,
+    "G01_gen020_review": "APPROVE",
+    "G01_gen020_verification": "VERIFIED_PASS",
+    "six_root_sha_tree_vector_exact": true,
+    "area_e_v1_0_1_revalidated": true,
+    "owner_gen3_resume_authority_exact": true,
+    "source_authority_exact_one_path": true,
+    "source_authority_final_candidate_rerun_required": true,
+    "frozen_core_and_contract_fingerprints_unchanged": true,
+    "target_existing_branch_exact": true,
+    "target_worktree_clean_at_exact_head_tree": true,
+    "g03_locked": true,
+    "open_problems_preserved": [
+      "H3-G02-A07-BASE-001",
+      "H3-G02-A07-BASE-002",
+      "H3-G02-F03-BASE-001",
+      "H3-G02-A07-BASE-003"
+    ],
+    "product_mutation_started_in_gen003": false,
+    "product_tests_run": false,
+    "canonical_main_mutated": false,
+    "H3_G02_A07_BASE_003": "OPEN_PENDING_EXACT_OWNER_AUTHORIZED_SCRIPT_MATERIALIZATION_AND_FOCUSED_REGRESSION_PASS"
+  },
+  "fresh_reconciliation": {
+    "G01_consumption_sha256": "f74ddbba8788b843ff04526a9c1df1fbd30916a00732ee0f8be1bd9ecdc82d18",
+    "G01_review_sha256": "4942a238a3acdec58c3bf3bd066a0cc038301227902d251eb7f396b7d72c63fb",
+    "G01_verification_sha256": "9a5006a4b45e0c37a1685f4d3f5834edf07e10e05ca7f53d3c026c08f3e8483d",
+    "G01_matrix_sha256": "2a959f4071e254b268a32a1c59cae1305f6353909873666585a453d6071e58d9",
+    "G01_resolution_sha256": "5955c3b3a5b709d3e827453fc7a5712a477f5bd93d117d05a1d43b4271435274",
+    "D05_closure_sha256": "d2ae8efb94214b5cbef94741bf2fa889f0c51becdb49ba6be7608b13a18c938b",
+    "D05_closure_paths": 34,
+    "F02_F03_closure_sha256": "00a003fba485de9dcffb0cdf2bd3bcf52c310b9e1a8e873058219e54c6ceccb7",
+    "A07_closure_sha256": "ae939570356b15cdd7b16fa4d2a30b917516a205af239321c83a94d39d79a6ec",
+    "Area_E_ref_sha": "0d24ffba0d939c9ab7ee0187b9e29e5fdb49dcd7",
+    "Area_E_candidate_sha": "e52b91d38a9f9c6651a4203eccbe59b03d908905",
+    "sourceauth_admin_candidate": "21513b7c7fb3c4ef2586742a89e225cc7ea6ba0d",
+    "sourceauth_review_sha256": "cd37f8bfc0580f6e76aa243255124577fdbbd120d6f61e88b04271765e05953d",
+    "sourceauth_verification_sha256": "fe9205218d0919498ea85e025517859f747a34ffeee29e28809fcf518c0c588f",
+    "canonical_main_mutated": false,
+    "product_mutation_started": false
+  },
+  "read_only_lanes_ref": ".orchestration/remaining-work/convergence/H3-G02-20261008/generation-003/preflight-lanes.json",
+  "read_only_lanes_sha256": "d09876e22032e624ceb1ab805ec0a958971d524abd713b63ae6efb81ec2279f0",
+  "read_only_lanes": [
+    {
+      "lane_id": "G02-GEN003-ROOT-IDENTITY",
+      "model": "gpt-6-luna",
+      "reasoning": "medium",
+      "status": "PASS"
+    },
+    {
+      "lane_id": "G02-GEN003-CLOSURES",
+      "model": "gpt-6-luna",
+      "reasoning": "medium",
+      "status": "PASS"
+    },
+    {
+      "lane_id": "G02-GEN003-SOURCEAUTH",
+      "model": "gpt-6-luna",
+      "reasoning": "medium",
+      "status": "PASS_FOR_LAUNCH_FINAL_CANDIDATE_RERUN_REQUIRED"
+    },
+    {
+      "lane_id": "G02-GEN003-ORDER-CONTRACT",
+      "model": "gpt-6-luna",
+      "reasoning": "medium",
+      "status": "PASS"
+    }
+  ],
+  "preflight_only_product_tests_not_run": true,
+  "allowed_mutation": "After this preflight is committed on controller/area/G and fetched back, resume the exact existing Gen3 target with one serial integration writer and only the accepted Gen020 closure/deltas in the frozen order. Materialize only the missing owner-authorized scripts/stage-b-build-app.sh blob/mode; do not execute it. Keep all three Problems open until their exact regressions pass. No canonical-main mutation, provider/cloud/model downloads, protected/archive execution, Gate promotion, production export, or verifier changes.",
+  "pre_push_checks_ref": ".orchestration/remaining-work/convergence/H3-G02-20261008/generation-003/pre-push-checks.json",
+  "pre_push_workspace_verifier": "FAILED_WITH_FOUR_INHERITED_BASELINE_CATEGORIES; no new G02-specific authorization or integrity finding observed",
+  "status": "PREFLIGHT_PASS_READY_FOR_SERIAL_INTEGRATION_ON_EXACT_EXISTING_GEN3_TARGET",
+  "canonical_main_mutated": false,
+  "required_F03_invariants": {
+    "BR-7": {
+      "mechanism_eligible": false,
+      "mechanism_adopted": false,
+      "production_eligible": false,
+      "gate_promotion": false,
+      "peak_memory": "NOT_OBSERVED",
+      "materialization_latency": "NOT_OBSERVED"
+    },
+    "zero_src_vip_fvs_delta": true
+  },
+  "pre_push_secret_scan": "PASS_SCOPED_NO_CREDENTIALS; three generic-api-key detector matches are confirmed immutable Git commit/artifact SHA values at preflight.json lines 150-152",
+  "target_partial_problem": {
+    "problem_id": "H3-G02-A07-BASE-003",
+    "state": "OPEN_PENDING_FOCUSED_REGRESSION_PASS",
+    "prior_diagnostic": "Current target contains exact 18/19 unique accepted A07 closure paths; sole missing path was the Stage-B build script.",
+    "superseded_prohibition": "Historical prohibition predates current G01 Gen020 exact closure and current owner authorization; only the exact script blob/mode is now authorized.",
+    "current_authority_ref": ".orchestration/remaining-work/runs/portfolio-controller/owner-authorization-g02-a07-base003-20261008.json",
+    "current_authority_sha256": "fd1e6e9e0ee18d09ec0b5b4a9cfb3f37c4679740df97b2976da0104723271eb4",
+    "close_only_after": "Materialize exact blob/mode without executing; run exact previously failing A07 focused regression and relevant suite; close only with passing output bound to candidate."
+  },
+  "G01_matrix_freshness": "Current accepted Gen020 matrix is bound to same candidate SHA/tree by Portfolio consumption, independent review, and exact verification; no consumed contract/resource fingerprint delta exists, so no newer G01 matrix generation is required."
+}

@@ -1,0 +1,50 @@
+{
+  "schema_version": "h3-g02-pre-push-checks.v1",
+  "run_id": "H3-G02-20261008-GEN-003",
+  "branch": "controller/area/G",
+  "portfolio_authority_sha": "677e580973ba36b31b08d82af5bd0f74ac5b3885",
+  "launch_overlay_sha256": "d1ac0656f0c62d75cf93aa443fe4ecff65aaa3da90105d7d5a5a009b3d747362",
+  "preflight_sha256": "0f0b33ca5887be3adaff1dc12c329ebc3555cbdb397ce17f9f2afa9f54d12773",
+  "preflight_lanes_sha256": "d09876e22032e624ceb1ab805ec0a958971d524abd713b63ae6efb81ec2279f0",
+  "checks": {
+    "git_diff_check": "PASS before staging and after staging (git diff --cached --check)",
+    "json_parse": "PASS for Gen003 overlay, preflight, lanes, and controller state",
+    "product_tests": "NOT_RUN; this is control-plane preflight only",
+    "scoped_gitleaks": {
+      "disposition": "PASS_SCOPED_NO_CREDENTIALS_WITH_3_DOCUMENTED_SHA_FALSE_POSITIVES",
+      "command": "gitleaks detect --no-git --source .orchestration/remaining-work/convergence/H3-G02-20261008/generation-003 --redact",
+      "findings": 3,
+      "finding_details": "Three generic-api-key detector matches in preflight.json lines 152-154 correspond exactly to the immutable sourceauth admin commit SHA, review artifact SHA256, and verification artifact SHA256, all verified against current fetched Git refs/receipt bindings. No credential/token values. Separate controller-state scoped scan reports no findings."
+    },
+    "workspace_verifier": {
+      "command": "bash scripts/verify-workspace.sh",
+      "disposition": "FAILED_WITH_FOUR_INHERITED_BASELINE_CATEGORIES",
+      "exit_code": 1,
+      "categories": [
+        "execution branch is not main",
+        "reference-pack source/map integrity check failed",
+        "prototype .env.local is absent or not ignored",
+        "four inherited unauthorized src/vip_fvs paths: multi_source_index.py, multi_source_lifecycle.py, multi_source_recovery.py, semantic_index.py"
+      ],
+      "new_g02_specific_finding": "none observed; target source-authority exact grant remains subject to final integrated-candidate rerun"
+    },
+    "canonical_main_mutated": false
+  },
+  "target_head": "187e7a8e67bff576d374ad19e4a68f0f69d88048",
+  "target_tree": "224c7c0eeeb16ab445478372ec93d7a63a888308",
+  "status": "PASS_WITH_INHERITED_WORKSPACE_BASELINE; NO_NEW_G02_SPECIFIC_FINDING",
+  "open_problem_ids_preserved": [
+    "H3-G02-A07-BASE-001",
+    "H3-G02-A07-BASE-002",
+    "H3-G02-F03-BASE-001",
+    "H3-G02-A07-BASE-003"
+  ],
+  "fresh_pre_push_ref_check": {
+    "controller_head": "34b92aed195935c22e2b548bbe238917d189855f",
+    "controller_remote": "34b92aed195935c22e2b548bbe238917d189855f",
+    "portfolio_authority": "677e580973ba36b31b08d82af5bd0f74ac5b3885",
+    "area_e": "0d24ffba0d939c9ab7ee0187b9e29e5fdb49dcd7",
+    "origin_main": "1bdf57b423ae84034184b8c4d2c441616c78301f",
+    "g02_target_remote": "187e7a8e67bff576d374ad19e4a68f0f69d88048"
+  }
+}
