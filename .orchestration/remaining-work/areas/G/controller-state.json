@@ -1,5 +1,5 @@
 {
-  "active_area_g_status": "G01_GEN020_ACCEPTED_PORTFOLIO_VERIFIED; G02_GEN003_PREFLIGHT_FETCHBACK_CONFIRMED; G02_SERIAL_INTEGRATION_AUTHORIZED; G03_LOCKED",
+  "active_area_g_status": "G01_GEN020_ACCEPTED_PORTFOLIO_VERIFIED; G02_GEN004_PREFLIGHT_VERIFIED_PENDING_CONTROLLER_CHECKPOINT; G03_LOCKED",
   "active_g01_gen017": {
     "authority_sha": "8b97b325c25973eaec92e52bafb20fe0c9839127",
     "base_sha": "4faa957b33469d048f5018f245b3ecd8e23c3ed8",
@@ -20,7 +20,7 @@
   "active_g01_gen020": {
     "candidate_sha": "8a8b2bc2d7e244d9a958f172b5acb73e3a016258",
     "candidate_tree": "1957b6e47a10e70cd5ee04eaebb2a1e30a8f5889",
-    "g02": "FRESH_GEN003_PREFLIGHT_REQUIRED_BEFORE_NEXT_MUTATION",
+    "g02": "GEN004_CORRECTED_PREFLIGHT_PASS_PENDING_CONTROLLER_COMMIT_AND_FETCHBACK",
     "g03": "LOCKED",
     "portfolio_authority_sha": "677e580973ba36b31b08d82af5bd0f74ac5b3885",
     "portfolio_disposition": "ACCEPT_H3_G01_GEN020_VERIFIED_CONTROL_PLANE",
@@ -899,7 +899,7 @@
       "candidate_tree": "b2f32c8908ed57be92494b9603168817269bca61",
       "feature_review": "PASS_NO_FINDINGS",
       "parent_sha": "e81afeff19362c2e39a6b39d991f5843988910bd",
-      "predecessor_closure": "A05→A06 three-file delta, then A06→A07 two-file delta; target branch parity pending",
+      "predecessor_closure": "A05\u2192A06 three-file delta, then A06\u2192A07 two-file delta; target branch parity pending",
       "problems": [],
       "resolved_problem_ref": ".orchestration/remaining-work/runs/H3-A07/problems/H3-A07-PREDECESSOR-COMPAT-001.json",
       "state": "VERIFIED"
@@ -970,9 +970,9 @@
   "status": "WAITING_EXTERNAL_DEPENDENCY",
   "watch_automation_id": "area-g-dependency-watcher",
   "watch_health": {
-    "action": "Resume serial integration on the existing Gen3 G02 worktree after Gen003 preflight commit/fetchback. First materialize only the owner-authorized script blob/mode without executing it, then rerun exact A07 focused regressions. No canonical-main mutation.",
-    "fresh_manual_fetch": "PASS authority=677e580973ba36b31b08d82af5bd0f74ac5b3885; Area-E=0d24ffba0d939c9ab7ee0187b9e29e5fdb49dcd7; origin/main=1bdf57b423ae84034184b8c4d2c441616c78301f; G02 existing head/tree=187e7a8e67bff576d374ad19e4a68f0f69d88048/224c7c0eeeb16ab445478372ec93d7a63a888308; overlay_sha256=d1ac0656f0c62d75cf93aa443fe4ecff65aaa3da90105d7d5a5a009b3d747362.",
-    "owner_boundary_status": "Portfolio accepted Gen020 and owner authorized Gen3 resume. Fresh Gen003 read-only preflight PASS; four current G02 Problems remain open, including A07-BASE-003 until exact authorized script and focused regression; mutation remains gated on controller artifact commit/fetchback. G03 remains locked.",
+    "action": "Gen004 exact read-only preflight is complete and is awaiting scoped staged diff check, checkpoint commit, and fetchback; only then resume serial G02 integration on existing target.",
+    "fresh_manual_fetch": "PASS current Portfolio authority=677e580973ba36b31b08d82af5bd0f74ac5b3885; Area-E=0d24ffba0d939c9ab7ee0187b9e29e5fdb49dcd7; origin/main=1bdf57b423ae84034184b8c4d2c441616c78301f; local main=3db8266985a900b0a8af562631b6c25f58ea8d0c (behind by 2; preserve dirty checkout); controller/area/G local=remote=a43c6063fe90b277967d8f51059db7b9d9fbb3e8; G02 existing target=187e7a8e67bff576d374ad19e4a68f0f69d88048/tree 224c7c0eeeb16ab445478372ec93d7a63a888308.",
+    "owner_boundary_status": "Gen003 preflight invalidated; corrected Gen004 passes all four read-only lanes and carries all four Problems. Product mutation is still gated on controller commit and fresh fetchback.",
     "status": "PREFLIGHT_FETCHBACK_CONFIRMED; G02_SERIAL_INTEGRATION_AUTHORIZED; G03_LOCKED"
   },
   "watch_interval": "every_5_minutes",
@@ -989,7 +989,7 @@
     "preflight_lanes_sha256": "d09876e22032e624ceb1ab805ec0a958971d524abd713b63ae6efb81ec2279f0",
     "pre_push_checks_ref": ".orchestration/remaining-work/convergence/H3-G02-20261008/generation-003/pre-push-checks.json",
     "pre_push_checks_sha256": "1b55524bdc6603817a40616358f7f58b8d481b803cce26e4e448982619cbb3ad",
-    "status": "PREFLIGHT_PASS_FETCHBACK_CONFIRMED; PRODUCT_MUTATION_AUTHORIZED_ON_EXISTING_GEN3_TARGET",
+    "status": "INVALID_SUPERSEDED_FAIL_CLOSED_PREDICATE_AND_PROBLEM_COUNT_ERRORS; NO_PRODUCT_MUTATION",
     "existing_target_head": "187e7a8e67bff576d374ad19e4a68f0f69d88048",
     "existing_target_tree": "224c7c0eeeb16ab445478372ec93d7a63a888308",
     "open_problem_ids": [
@@ -1000,6 +1000,49 @@
     ],
     "g03": "LOCKED",
     "canonical_main_mutated": false,
-    "preflight_commit_sha": "36c20fd94031514b1bbbcd47e8d9f3bebc6ee3aa"
+    "preflight_commit_sha": "36c20fd94031514b1bbbcd47e8d9f3bebc6ee3aa",
+    "product_mutation_authorized_on_existing_target": false,
+    "test_run_status": "INTERRUPTED_BY_CONTROLLER; NO RESULT; NO TEST CLAIM",
+    "preflight_predicate_bug": "G01_gen020_acceptance_exact incorrectly used equality against a shorter prefix; actual accepted disposition has semicolon-delimited continuation, causing false boolean while status claimed pass.",
+    "problem_count_bug": "preflight listed four open IDs including H3-G02-A07-BASE-003 but preflight-lanes said three Problems open and marked order/contracts PASS."
+  },
+  "g02_gen004": {
+    "run_id": "H3-G02-20261008-GEN-004",
+    "overlay_ref": ".orchestration/remaining-work/convergence/H3-G02-20261008/generation-004/launch-overlay.json",
+    "overlay_sha256": "48c19a5f9fbcc526123c4d77b65574339a6e00938f19116a169833dac86f3f45",
+    "authority_sha": "677e580973ba36b31b08d82af5bd0f74ac5b3885",
+    "target_head": "187e7a8e67bff576d374ad19e4a68f0f69d88048",
+    "target_tree": "224c7c0eeeb16ab445478372ec93d7a63a888308",
+    "open_problem_ids": [
+      "H3-G02-A07-BASE-001",
+      "H3-G02-A07-BASE-002",
+      "H3-G02-F03-BASE-001",
+      "H3-G02-A07-BASE-003"
+    ],
+    "lane_status": "PENDING_REVALIDATION_AGAINST_CORRECTED_OVERLAY",
+    "product_mutation_authorized": false,
+    "product_tests_run": false,
+    "canonical_main_mutated": false,
+    "status": "PREFLIGHT_PASS_PENDING_CONTROLLER_COMMIT_AND_FETCHBACK",
+    "preflight_ref": ".orchestration/remaining-work/convergence/H3-G02-20261008/generation-004/preflight.json",
+    "preflight_sha256": "a04955d37cdea7448d801b05bdaec73c516bca3e5aeb34638bd772c73a4e1c5e",
+    "preflight_lanes_ref": ".orchestration/remaining-work/convergence/H3-G02-20261008/generation-004/preflight-lanes.json",
+    "preflight_lanes_sha256": "16f05b8e0560e56c6d2940b5c89531e55332a68eba0819c4ebf481a0ed6dd8f0",
+    "pre_push_checks_ref": ".orchestration/remaining-work/convergence/H3-G02-20261008/generation-004/pre-push-checks.json",
+    "pre_push_checks_sha256": "5b1fb8b3be189050d1daa7495e3c2cfe11cfc581d34eda767763cad33666bd8a",
+    "read_only_lanes": {
+      "identity": "PASS",
+      "closures": "PASS",
+      "sourceauth": "PASS_FOR_LAUNCH_FINAL_CANDIDATE_RERUN_REQUIRED",
+      "order_contract": "PASS"
+    },
+    "pre_push_checks": {
+      "json_parse": "PASS",
+      "scoped_gitleaks": "PASS_WITH_THREE_CONFIRMED_IMMUTABLE_GIT_SHA_FALSE_POSITIVES; controller state clear",
+      "git_diff_check": "PASS_STAGED_EXACT_AUTHORIZED_FILES",
+      "workspace_verifier": "FAILED_WITH_FOUR_INHERITED_BASELINE_CATEGORIES; zero G02-specific findings",
+      "canonical_main_relationship": "LOCAL_BEHIND_ORIGIN_BY_2; preserve dirty original checkout",
+      "controller_execution_branch": "HEAD_EQUALS_ORIGIN_CONTROLLER_AREA_G_AFTER_FRESH_FETCH"
+    }
   }
 }

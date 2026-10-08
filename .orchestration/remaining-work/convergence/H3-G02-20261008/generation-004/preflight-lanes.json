@@ -1,0 +1,41 @@
+{
+  "schema_version": "h3-g02-read-only-preflight-lanes.v1",
+  "run_id": "H3-G02-20261008-GEN-004",
+  "all_lanes_read_only": true,
+  "children": [
+    {
+      "lane_id": "G02-GEN004-ROOT-IDENTITY",
+      "model": "gpt-6-luna",
+      "reasoning": "medium",
+      "status": "PASS",
+      "evidence": "Corrected overlay digest verified; current Portfolio authority and accepted Gen020 candidate/tree/review/verification/matrix match; all six immutable root SHA/tree pairs match; exact owner resume receipt and existing clean target head/tree match."
+    },
+    {
+      "lane_id": "G02-GEN004-CLOSURES",
+      "model": "gpt-6-luna",
+      "reasoning": "medium",
+      "status": "PASS",
+      "evidence": "A07 closure 20 ordered/1 overlap/19 unique; exact 18 present and sole owner-authorized script missing; D05 exact 34 path closure; F02/F03 6+8 parity across 14 paths, no src/vip_fvs delta."
+    },
+    {
+      "lane_id": "G02-GEN004-SOURCEAUTH",
+      "model": "gpt-6-luna",
+      "reasoning": "medium",
+      "status": "PASS_FOR_LAUNCH_FINAL_CANDIDATE_RERUN_REQUIRED",
+      "evidence": "Exact one-path source admin candidate, review, and verification bind existing Gen3 target; final integrated-candidate rerun remains required."
+    },
+    {
+      "lane_id": "G02-GEN004-ORDER-CONTRACT",
+      "model": "gpt-6-luna",
+      "reasoning": "medium",
+      "status": "PASS",
+      "evidence": "Exact corrected four-Problem overlay, Gen020 root vector/matrix, G02 frozen core, consumed fingerprints, sequence, E05 v1.0.1, F03 invariants and G03 lock verified. Gen003 count and acceptance predicate errors marked superseded."
+    }
+  ],
+  "gen003_failure_disposition": {
+    "status": "INVALID_SUPERSEDED_FAIL_CLOSED",
+    "false_predicate": "G01_gen020_acceptance_exact used equality against a shorter disposition prefix; actual Portfolio disposition carries a semicolon-delimited continuation.",
+    "false_problem_count": "Gen003 preflight listed four open IDs, but lane summary incorrectly said three and passed the count.",
+    "product_test_run": "INTERRUPTED_BY_CONTROLLER; no result; no test claim; transient exact authorized script removed and target restored clean."
+  }
+}

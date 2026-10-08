@@ -1,0 +1,34 @@
+{
+  "schema_version": "h3-g02-pre-push-checks.v1",
+  "run_id": "H3-G02-20261008-GEN-004",
+  "controller_branch": "controller/area/G",
+  "controller_head_before_commit": "a43c6063fe90b277967d8f51059db7b9d9fbb3e8",
+  "portfolio_authority_sha": "677e580973ba36b31b08d82af5bd0f74ac5b3885",
+  "origin_main_sha": "1bdf57b423ae84034184b8c4d2c441616c78301f",
+  "local_main_sha": "3db8266985a900b0a8af562631b6c25f58ea8d0c",
+  "main_relationship": "LOCAL_BEHIND_ORIGIN_BY_2; PRESERVE_DIRTY_ORIGINAL_CHECKOUT",
+  "execution_branch_sync": "PASS_CONTROLLER_HEAD_EQUALS_ORIGIN_CONTROLLER_AREA_G_AFTER_FETCH",
+  "g02_target": "PASS_CLEAN_EXISTING_GEN3_HEAD_187e7a8e67bff576d374ad19e4a68f0f69d88048_TREE_224c7c0eeeb16ab445478372ec93d7a63a888308",
+  "json_parse": "PASS_GENERATION_004_JSON_ARTIFACTS",
+  "git_diff_check": "PASS_STAGED_EXACT_AUTHORIZED_FILES",
+  "scoped_gitleaks": {
+    "result": "PASS_NO_CREDENTIALS_AFTER_MANUAL_CLASSIFICATION",
+    "command": "gitleaks dir .orchestration/remaining-work/convergence/H3-G02-20261008/generation-004 --report-format json --report-path /tmp/g02-gen004-gitleaks.json --redact=100",
+    "reported_matches": 3,
+    "classification": "All three are immutable Git candidate/review/verification SHA identifiers in preflight.json lines 153-155; not credentials. Controller-state.json scan reported no leaks."
+  },
+  "workspace_verifier": {
+    "result": "FAILED_WITH_FOUR_INHERITED_BASELINE_CATEGORIES",
+    "exit_code": 1,
+    "categories": [
+      "local branch is not main",
+      "reference-pack source/map integrity check",
+      "prototype .env.local absent or not ignored",
+      "four inherited unauthorized src/vip_fvs paths"
+    ],
+    "new_g02_specific_findings": 0
+  },
+  "canonical_main_mutated": false,
+  "product_tests_run": false,
+  "product_mutation_authorized": "ONLY_AFTER_THIS_PREFLIGHT_AND_OVERLAY_ARE_COMMITTED_ON_CONTROLLER_AREA_G_AND_FETCHED_BACK"
+}
