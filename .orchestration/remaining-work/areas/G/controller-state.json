@@ -1153,8 +1153,8 @@
   "g02_gen006": {
     "run_id": "H3-G02-20261008-GEN-006",
     "authority_sha": "8a7ea6e3d7245466b558812b66bd6cd06b72e24c",
-    "candidate_sha": "14b1419b8fdd1f1d57cc430051b5dd6d0cfda117",
-    "candidate_tree": "5f677ee5734d8416033de8e20780d830dfbc60e5",
+    "candidate_sha": "e956722a0fc2109eb4651ce728e919e691162511",
+    "candidate_tree": "2996b4cca1164ba7b145145dbfe0b908a1010f82",
     "frozen_core_sha256": "fbd90ff50a02e3f5cc4d82385502823293164676514c07837cc8d4e58bf62783",
     "owner_auth": "DIRECT_OWNER_TESTS_ONLY_TDD_ON_EXISTING_GEN3_BRANCH",
     "write_paths": [
@@ -1168,7 +1168,7 @@
     "overlay_sha256": "437a856ec833f65fbaed963343b951a8f5aa3af7b21e542cd6f546427d1dc750",
     "preflight_ref": ".orchestration/remaining-work/convergence/H3-G02-20261008/generation-006/preflight.json",
     "preflight_lanes_ref": ".orchestration/remaining-work/convergence/H3-G02-20261008/generation-006/preflight-lanes.json",
-    "status": "RED_CONFIRMED_TEST_FIXTURE_DRIFT_REPAIR_IN_PROGRESS",
+    "status": "BUILD_GREEN_INDEPENDENT_EXACT_VERIFICATION_PENDING",
     "open_problems": [
       "H3-G02-SOURCEAUTH-INHERITED-001",
       "H3-G02-VIP-FVS-BASELINE-001"
@@ -1177,10 +1177,34 @@
     "pre_push_checks_ref": ".orchestration/remaining-work/convergence/H3-G02-20261008/generation-006/pre-push-checks.json",
     "preflight_status": "PREFLIGHT_PASS_FETCHBACK_CONFIRMED_PRODUCT_TESTS_NOT_RUN",
     "product_tests_run": true,
-    "product_mutation_started": false,
+    "product_mutation_started": true,
     "controller_preflight_fetchback_sha": "4517591757367683642dd9fd0c56fcd0e419dbc5",
     "red_evidence_ref": ".orchestration/remaining-work/convergence/H3-G02-20261008/generation-006/red-evidence.json",
     "red_result": "13_FAIL_EXPECTED_FIXTURE_DRIFT; no behavioral code failures inferred",
-    "next_action": "Apply only authorized tests-only fixture corrections; run focused GREEN then required suites; preserve two open Problems and keep G03 locked."
+    "next_action": "Wait for independent exact verification on same candidate; then record receipts, push fast-forward to existing Gen3 branch, fetchback, publish bounded Portfolio handoff; keep G03 locked pending Portfolio disposition.",
+    "candidate_parent_sha": "14b1419b8fdd1f1d57cc430051b5dd6d0cfda117",
+    "changed_paths": [
+      "tests/vip_fvs/adversarial/test_real_prepare_plan_authority_v3.py",
+      "tests/vip_fvs/adversarial/test_v5_semantic_identity.py",
+      "tests/vip_fvs/integration/test_real_source_prepare.py",
+      "tests/vip_fvs/integration/test_review_bundle_persistence.py",
+      "tests/vip_fvs/unit/test_refinement_adapter.py"
+    ],
+    "focused_red": "13 failed, exact expected fixture-drift failures on 14b1419 before mutation",
+    "focused_green": "13 passed",
+    "test_results": {
+      "vip_fvs": "594 passed",
+      "gate0": "477 passed",
+      "gate1": "120 passed",
+      "gate2": "99 passed",
+      "compileall": "PASS",
+      "git_diff_check": "PASS",
+      "gitleaks": "PASS_NO_FINDINGS"
+    },
+    "feature_review": "APPROVE_NO_BLOCKING_FINDINGS exact e956722a0fc2109eb4651ce728e919e691162511 / 2996b4cca1164ba7b145145dbfe0b908a1010f82",
+    "exact_verification": "PENDING_INDEPENDENT_LANE",
+    "sourceauth": "Unmodified verifier on isolated candidate + current admin b9a65df: requested retrieval path AUTHORIZED_CURRENT; exactly 3 inherited unauthorized src paths remain; no new unrelated grant; verifier exit 1 baseline recorded.",
+    "workspace_verifier": "EXIT_1 baseline; local-admin stale run produced 20 denials, isolated current-admin run produced expected target AUTHORIZED_CURRENT and 3 inherited denials; other baseline findings preserved.",
+    "test_evidence_ref": ".orchestration/remaining-work/convergence/H3-G02-20261008/generation-006/test-evidence.json"
   }
 }
