@@ -5035,7 +5035,7 @@
   "owner_authorization_ref_normalization_20260925": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/source-presence-and-g-test-ownership-normalization-20260925-v1.json",
   "authority_normalization_20260925": {
     "record_path": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/source-presence-and-g-test-ownership-normalization-20260925-v1.json",
-    "record_blob_sha": "6112c13894ca03410931f15622aca2e08d0b53e2",
+    "record_blob_sha": "4f8e205e592b86f0a368f6a9d714f17d51614f94",
     "record_schema_version": "portfolio-authority-normalization.v1",
     "record_type": "OWNER_AUTHORIZED_PORTFOLIO_AUTHORITY_NORMALIZATION",
     "status": "OWNER_AUTHORIZED",
@@ -5145,7 +5145,16 @@
         "verifier_semantics_changed": false,
         "history_rewritten": false
       }
-    ]
+    ],
+    "advance_history_20261008": {
+      "previous_record_blob_sha": "6112c13894ca03410931f15622aca2e08d0b53e2",
+      "new_record_blob_sha": "4f8e205e592b86f0a368f6a9d714f17d51614f94",
+      "advanced_by_amendment_ordinal": 5,
+      "amended_by_path": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/accepted-source-historical-presence-amendment-20261008-v1.json",
+      "history_rewritten": false,
+      "previous_record_remains_resolvable": true,
+      "verifier_semantics_changed": false
+    }
   },
   "owner_authorization_ref_normalization_amendments_20260925": [
     ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/root-g-test-path-scope-amendment-20260925-v1.json",
@@ -5154,7 +5163,7 @@
   "authority_normalization_amendments_20260925": [
     {
       "record_path": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/root-g-test-path-scope-amendment-20260925-v1.json",
-      "record_blob_sha": "2a37896d316099bafe2c74ea1f92ec9289e7df5b",
+      "record_blob_sha": "404ddde1f440a5119cb99b3961129afa2d6cd6ea",
       "record_schema_version": "portfolio-authority-normalization-amendment.v1",
       "record_type": "OWNER_AUTHORIZED_AUTHORITY_NORMALIZATION_AMENDMENT",
       "record_id": "root-g-test-path-scope-amendment-20260925-v1",
@@ -5163,7 +5172,7 @@
       "amendment_ordinal": 1,
       "relationship": "ADDITIVE_EXACT_PATH_SCOPE_EXTENSION",
       "amends_record_path": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/source-presence-and-g-test-ownership-normalization-20260925-v1.json",
-      "amends_record_blob_sha": "6112c13894ca03410931f15622aca2e08d0b53e2",
+      "amends_record_blob_sha": "4f8e205e592b86f0a368f6a9d714f17d51614f94",
       "amended_record_rewritten": false,
       "amended_record_deleted": false,
       "amended_record_preserved": true,
@@ -5239,11 +5248,13 @@
       "amends_record_blob_sha_repointed_on": "2026-09-26",
       "amends_record_blob_sha_repointed_by_amendment_ordinal": 3,
       "amends_record_blob_sha_repoint_reason": "link-only reconciliation required by the base-record advance; authoritative content, scope, allocations and prohibitions are unchanged",
-      "amends_record_blob_sha_repoint_authoritative_content_changed": false
+      "amends_record_blob_sha_repoint_authoritative_content_changed": false,
+      "amends_record_blob_sha_reconciliation_from": "2a37896d316099bafe2c74ea1f92ec9289e7df5b",
+      "amends_record_blob_sha_reconciliation_authoritative_content_changed": false
     },
     {
       "record_path": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/root-h-test-path-allocation-20260925-v1.json",
-      "record_blob_sha": "bacd0770e521d97d95547397bba9a4647032069f",
+      "record_blob_sha": "d4bade5f7c8cdfac37144b6b4106d7f405ec9f42",
       "record_schema_version": "portfolio-authority-normalization-amendment.v1",
       "record_type": "OWNER_AUTHORIZED_AUTHORITY_NORMALIZATION_AMENDMENT",
       "record_id": "root-h-test-path-allocation-20260925-v1",
@@ -5253,7 +5264,7 @@
       "amendment_kind": "EXACT_PATH_FUTURE_TEST_ALLOCATION",
       "relationship": "ADDITIVE_EXACT_PATH_ALLOCATION",
       "amends_record_path": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/source-presence-and-g-test-ownership-normalization-20260925-v1.json",
-      "amends_record_blob_sha": "6112c13894ca03410931f15622aca2e08d0b53e2",
+      "amends_record_blob_sha": "4f8e205e592b86f0a368f6a9d714f17d51614f94",
       "prior_records_rewritten": false,
       "history_rewritten": false,
       "authorization_source": "Explicit owner-supplied 'Admin Allocation for Root-H Exact Test Path' prompt delivered to the existing portfolio/bootstrap-admin authority-normalization session, 2026-09-25: additive exact-path allocation for that one future test file only.",
@@ -5324,11 +5335,13 @@
       "amends_record_blob_sha_repointed_on": "2026-09-26",
       "amends_record_blob_sha_repointed_by_amendment_ordinal": 3,
       "amends_record_blob_sha_repoint_reason": "link-only reconciliation required by the base-record advance; authoritative content, scope, allocations and prohibitions are unchanged",
-      "amends_record_blob_sha_repoint_authoritative_content_changed": false
+      "amends_record_blob_sha_repoint_authoritative_content_changed": false,
+      "amends_record_blob_sha_reconciliation_from": "bacd0770e521d97d95547397bba9a4647032069f",
+      "amends_record_blob_sha_reconciliation_authoritative_content_changed": false
     },
     {
       "record_path": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/root-o-post-baseline-source-presence-amendment-20260926-v1.json",
-      "record_blob_sha": "fbb91adcf9e90de42736fcde91a3ce7e749dcaad",
+      "record_blob_sha": "a60a0a3fd0f4039a148a94989cc0bcebad87fe2a",
       "record_schema_version": "portfolio-authority-normalization-amendment.v1",
       "record_type": "OWNER_AUTHORIZED_AUTHORITY_NORMALIZATION_AMENDMENT",
       "record_id": "root-o-post-baseline-source-presence-amendment-20260926-v1",
@@ -5339,7 +5352,7 @@
       "relationship": "ADDITIVE_HISTORICAL_SOURCE_PRESENCE_ONLY",
       "problem_id": "PROB-ROOT-O-002",
       "amends_record_path": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/source-presence-and-g-test-ownership-normalization-20260925-v1.json",
-      "amends_record_blob_sha": "6112c13894ca03410931f15622aca2e08d0b53e2",
+      "amends_record_blob_sha": "4f8e205e592b86f0a368f6a9d714f17d51614f94",
       "previous_amends_record_blob_sha": "166667bb224b46a7f97c51304bb1723424b896dd",
       "amends_record_blob_sha_repointed_on": "2026-09-26",
       "amends_record_blob_sha_repoint_reason": "this amendment's amended-record link names the ADVANCED base record; the previous blob is preserved separately in previous_amends_record_blob_sha",
@@ -5424,11 +5437,13 @@
         "merge to canonical main",
         "rewrite history",
         "force push"
-      ]
+      ],
+      "amends_record_blob_sha_reconciliation_from": "fbb91adcf9e90de42736fcde91a3ce7e749dcaad",
+      "amends_record_blob_sha_reconciliation_authoritative_content_changed": false
     },
     {
       "record_path": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/accepted-source-historical-presence-amendment-20261003-v1.json",
-      "record_blob_sha": "e84758de42732de21ef60352b5df2e8dc5d1e746",
+      "record_blob_sha": "b204afb4cec75dba96e8edcf66a6d7c2f2f6ba73",
       "record_schema_version": "portfolio-authority-normalization-amendment.v1",
       "record_type": "OWNER_AUTHORIZED_AUTHORITY_NORMALIZATION_AMENDMENT",
       "record_id": "accepted-source-historical-presence-amendment-20261003-v1",
@@ -5437,7 +5452,22 @@
       "amendment_ordinal": 4,
       "relationship": "ADDITIVE_EXACT_PATH_HISTORICAL_PRESENCE",
       "amends_record_path": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/source-presence-and-g-test-ownership-normalization-20260925-v1.json",
-      "amends_record_blob_sha": "6112c13894ca03410931f15622aca2e08d0b53e2"
+      "amends_record_blob_sha": "4f8e205e592b86f0a368f6a9d714f17d51614f94",
+      "amends_record_blob_sha_reconciliation_from": "e84758de42732de21ef60352b5df2e8dc5d1e746",
+      "amends_record_blob_sha_reconciliation_authoritative_content_changed": false
+    },
+    {
+      "record_path": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/accepted-source-historical-presence-amendment-20261008-v1.json",
+      "record_blob_sha": "a41751f61d801e3ad4c910fe43b87ea01dff208a",
+      "record_schema_version": "portfolio-authority-normalization-amendment.v1",
+      "record_type": "OWNER_AUTHORIZED_AUTHORITY_NORMALIZATION_AMENDMENT",
+      "record_id": "accepted-source-historical-presence-amendment-20261008-v1",
+      "status": "OWNER_AUTHORIZED",
+      "applied_on": "2026-10-08",
+      "amendment_ordinal": 5,
+      "relationship": "ADDITIVE_EXACT_PATH_HISTORICAL_PRESENCE",
+      "amends_record_path": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/source-presence-and-g-test-ownership-normalization-20260925-v1.json",
+      "amends_record_blob_sha": "4f8e205e592b86f0a368f6a9d714f17d51614f94"
     }
   ],
   "owner_authorization_ref_root_n_expansion_20260926": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/root-n-software-torrent-integrator-authorization-20260926-v1.json",
@@ -5646,5 +5676,38 @@
     "rewrites_previous_authority": false,
     "canonical_main_integration_authorized": false,
     "gate_promotion_authorized": false
+  },
+  "authority_normalization_advance_reconciliation_20261008": {
+    "amendment_ordinal": 5,
+    "previous_base_blob_sha": "6112c13894ca03410931f15622aca2e08d0b53e2",
+    "new_base_blob_sha": "4f8e205e592b86f0a368f6a9d714f17d51614f94",
+    "prior_amendment_link_updates": [
+      {
+        "path": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/root-g-test-path-scope-amendment-20260925-v1.json",
+        "old_blob_sha": "2a37896d316099bafe2c74ea1f92ec9289e7df5b",
+        "new_blob_sha": "404ddde1f440a5119cb99b3961129afa2d6cd6ea",
+        "authoritative_content_changed": false
+      },
+      {
+        "path": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/root-h-test-path-allocation-20260925-v1.json",
+        "old_blob_sha": "bacd0770e521d97d95547397bba9a4647032069f",
+        "new_blob_sha": "d4bade5f7c8cdfac37144b6b4106d7f405ec9f42",
+        "authoritative_content_changed": false
+      },
+      {
+        "path": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/root-o-post-baseline-source-presence-amendment-20260926-v1.json",
+        "old_blob_sha": "fbb91adcf9e90de42736fcde91a3ce7e749dcaad",
+        "new_blob_sha": "a60a0a3fd0f4039a148a94989cc0bcebad87fe2a",
+        "authoritative_content_changed": false
+      },
+      {
+        "path": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/accepted-source-historical-presence-amendment-20261003-v1.json",
+        "old_blob_sha": "e84758de42732de21ef60352b5df2e8dc5d1e746",
+        "new_blob_sha": "b204afb4cec75dba96e8edcf66a6d7c2f2f6ba73",
+        "authoritative_content_changed": false
+      }
+    ],
+    "historical_blobs_preserved": true,
+    "authoritative_content_changed": false
   }
 }

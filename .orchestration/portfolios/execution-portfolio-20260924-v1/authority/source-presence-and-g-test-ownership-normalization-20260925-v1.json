@@ -754,6 +754,266 @@
           "src/gate0/feasibility/macos_stage_b_evidence_projection.py",
           "src/gate0/feasibility/macos_stage_b_evidence_snapshot.py"
         ]
+      },
+      {
+        "source_id": "H3_A07_ACCEPTED_EXACT_SOURCE_HISTORICAL_PRESENCE_20261008",
+        "root_id": "H3-A07",
+        "goal_id": "H3-A07",
+        "activity_status_at_observation": "VERIFIED",
+        "historical_accepted_output_provenance_kept_separate_from_current_write_authority": true,
+        "observed_branches": [
+          {
+            "branch": "origin/controller/remaining-work/authoritative",
+            "observed_head_sha": "295ba24b9184243151e0c1e3d8861c199d292270"
+          }
+        ],
+        "observed_src_paths_beyond_baseline": [
+          "src/gate0/feasibility/macos_stage_b_evidence_seal.py"
+        ],
+        "recorded_write_domain_citation": {
+          "path": ".orchestration/remaining-work/prompts/H3-A07/core.json",
+          "blob_sha": "b15ace9917a38c1ebfe511010067c7c63ea3e1a4",
+          "json_pointer": "/prompt_core/write_domain",
+          "values_verbatim": [
+            "src/gate0/feasibility/",
+            "tests/gate0/unit/",
+            "scripts/verify-gate0.py",
+            ".orchestration/remaining-work/runs/H3-A07/"
+          ],
+          "role": "POSITIVE_RECORDED_FROZEN_WRITE_DOMAIN"
+        },
+        "accepted_lineage_evidence": {
+          "candidate_sha": "a7f57f08d8b3755a81751627a9566088633129f3",
+          "candidate_tree_sha": "b2f32c8908ed57be92494b9603168817269bca61",
+          "exact_path_blob_map": [
+            {
+              "path": "src/gate0/feasibility/macos_stage_b_evidence_seal.py",
+              "accepted_blob_sha": "be0f70fd6b4e4314451558c9774dbc0cc8d7fb07",
+              "candidate_tree_blob_match": true
+            }
+          ],
+          "candidate_and_tree_immutable_refs": true,
+          "atlas_status": "VERIFIED",
+          "atlas_authority_head": "295ba24b9184243151e0c1e3d8861c199d292270",
+          "owner_authorization_receipt_path": ".orchestration/remaining-work/runs/portfolio-controller/owner-authorization-g02-f03-carriers-and-historical-source-presence-20261008.json",
+          "owner_authorization_receipt_blob_sha": "f469653d0d5e5b4a0f2d6e85ea3be9c29a345643"
+        },
+        "historical_presence_does_not_grant_current_write_authority": true
+      },
+      {
+        "source_id": "H3_D01_ACCEPTED_EXACT_SOURCE_HISTORICAL_PRESENCE_20261008",
+        "root_id": "H3-D01",
+        "goal_id": "H3-D01",
+        "activity_status_at_observation": "VERIFIED",
+        "historical_accepted_output_provenance_kept_separate_from_current_write_authority": true,
+        "observed_branches": [
+          {
+            "branch": "origin/controller/remaining-work/authoritative",
+            "observed_head_sha": "295ba24b9184243151e0c1e3d8861c199d292270"
+          }
+        ],
+        "observed_src_paths_beyond_baseline": [
+          "src/gate1/canonical_json.py",
+          "src/gate1/contracts/__init__.py",
+          "src/gate1/contracts/types.py",
+          "src/gate1/contracts/validator.py"
+        ],
+        "recorded_write_domain_citation": {
+          "path": ".orchestration/remaining-work/prompts/H3-D01/core.json",
+          "blob_sha": "0e4881ea440762cfb9db1944ba9b0fed24aedeb9",
+          "json_pointer": "/prompt_core/write_domain",
+          "values_verbatim": [
+            "src/gate1/__init__.py",
+            "src/gate1/canonical_json.py",
+            "src/gate1/contracts/",
+            "schemas/gate1/",
+            "tests/gate1/unit/test_canonical_json.py",
+            "tests/gate1/unit/test_schemas.py",
+            "tests/gate1/unit/test_contract_validator.py",
+            ".orchestration/remaining-work/runs/H3-D01/"
+          ],
+          "role": "POSITIVE_RECORDED_FROZEN_WRITE_DOMAIN"
+        },
+        "accepted_lineage_evidence": {
+          "candidate_sha": "8e5690ab2b28251d4db3e4782c7fcf4173ba4ab6",
+          "candidate_tree_sha": "31d0e1021e3e583195fc7e93bdb2102a70005371",
+          "exact_path_blob_map": [
+            {
+              "path": "src/gate1/canonical_json.py",
+              "accepted_blob_sha": "2f91262e40c2ca0b5d94493e06fae147c96b78d9",
+              "candidate_tree_blob_match": true
+            },
+            {
+              "path": "src/gate1/contracts/__init__.py",
+              "accepted_blob_sha": "5aabbeb944eceb59aa77738352644618b9ba4be4",
+              "candidate_tree_blob_match": true
+            },
+            {
+              "path": "src/gate1/contracts/types.py",
+              "accepted_blob_sha": "a49ef91279b31f99457080f0ce4eb420a9b06b05",
+              "candidate_tree_blob_match": true
+            },
+            {
+              "path": "src/gate1/contracts/validator.py",
+              "accepted_blob_sha": "14967e4385b3911e0f389ba95d6b2e57dc0574ce",
+              "candidate_tree_blob_match": true
+            }
+          ],
+          "candidate_and_tree_immutable_refs": true,
+          "atlas_status": "VERIFIED",
+          "atlas_authority_head": "295ba24b9184243151e0c1e3d8861c199d292270",
+          "owner_authorization_receipt_path": ".orchestration/remaining-work/runs/portfolio-controller/owner-authorization-g02-f03-carriers-and-historical-source-presence-20261008.json",
+          "owner_authorization_receipt_blob_sha": "f469653d0d5e5b4a0f2d6e85ea3be9c29a345643"
+        },
+        "historical_presence_does_not_grant_current_write_authority": true
+      },
+      {
+        "source_id": "H3_D05_ACCEPTED_EXACT_SOURCE_HISTORICAL_PRESENCE_20261008",
+        "root_id": "H3-D05",
+        "goal_id": "H3-D05",
+        "activity_status_at_observation": "VERIFIED",
+        "historical_accepted_output_provenance_kept_separate_from_current_write_authority": true,
+        "observed_branches": [
+          {
+            "branch": "origin/controller/remaining-work/authoritative",
+            "observed_head_sha": "295ba24b9184243151e0c1e3d8861c199d292270"
+          }
+        ],
+        "observed_src_paths_beyond_baseline": [
+          "src/gate1/cli.py",
+          "src/gate1/harness.py"
+        ],
+        "recorded_write_domain_citation": {
+          "path": ".orchestration/remaining-work/prompts/H3-D05/v1.0.1/core.json",
+          "blob_sha": "adc45c8c03e560325b33a7e0eeb9096876932be0",
+          "json_pointer": "/prompt_core/write_domain",
+          "values_verbatim": [
+            "src/gate1/cli.py",
+            "src/gate1/harness.py",
+            "tests/gate1/fixtures/",
+            "tests/gate1/integration/",
+            ".orchestration/remaining-work/runs/H3-D05/"
+          ],
+          "role": "POSITIVE_RECORDED_FROZEN_WRITE_DOMAIN"
+        },
+        "accepted_lineage_evidence": {
+          "candidate_sha": "766a04213d95b1aba22dd09146471bbf30801635",
+          "candidate_tree_sha": "1e46eb8996a8b38d1ee99e0137efe5bc2903bbab",
+          "exact_path_blob_map": [
+            {
+              "path": "src/gate1/cli.py",
+              "accepted_blob_sha": "25919a2382ceb58bba23401005371ace21966846",
+              "candidate_tree_blob_match": true
+            },
+            {
+              "path": "src/gate1/harness.py",
+              "accepted_blob_sha": "188ee3e04e4e8b4774cd58fea42f4aa4af33e2f2",
+              "candidate_tree_blob_match": true
+            }
+          ],
+          "candidate_and_tree_immutable_refs": true,
+          "atlas_status": "VERIFIED",
+          "atlas_authority_head": "295ba24b9184243151e0c1e3d8861c199d292270",
+          "owner_authorization_receipt_path": ".orchestration/remaining-work/runs/portfolio-controller/owner-authorization-g02-f03-carriers-and-historical-source-presence-20261008.json",
+          "owner_authorization_receipt_blob_sha": "f469653d0d5e5b4a0f2d6e85ea3be9c29a345643"
+        },
+        "historical_presence_does_not_grant_current_write_authority": true
+      },
+      {
+        "source_id": "H3_F03_ACCEPTED_EXACT_SOURCE_HISTORICAL_PRESENCE_20261008",
+        "root_id": "H3-F03",
+        "goal_id": "H3-F03",
+        "activity_status_at_observation": "VERIFIED",
+        "historical_accepted_output_provenance_kept_separate_from_current_write_authority": true,
+        "observed_branches": [
+          {
+            "branch": "origin/controller/remaining-work/authoritative",
+            "observed_head_sha": "295ba24b9184243151e0c1e3d8861c199d292270"
+          }
+        ],
+        "observed_src_paths_beyond_baseline": [
+          "src/gate2/cli.py"
+        ],
+        "recorded_write_domain_citation": {
+          "path": ".orchestration/remaining-work/prompts/H3-F03/core.json",
+          "blob_sha": "4f6ca1aae605075f30f4bc882271d83584155782",
+          "json_pointer": "/prompt_core/write_domain",
+          "values_verbatim": [
+            "src/gate2/decision.py",
+            "src/gate2/verify.py",
+            "src/gate2/cli.py",
+            "schemas/gate2/disposition.json",
+            "tests/gate2/unit/test_decision.py",
+            "tests/gate2/unit/test_verify.py",
+            "tests/gate2/integration/test_cli.py",
+            "tests/gate2/integration/test_scale_restart_decision.py",
+            ".orchestration/remaining-work/runs/H3-F03/"
+          ],
+          "role": "POSITIVE_RECORDED_FROZEN_WRITE_DOMAIN"
+        },
+        "accepted_lineage_evidence": {
+          "candidate_sha": "c9973e1e59217c0b51d52d58422d8908219e2a77",
+          "candidate_tree_sha": "99676eb6187809ce28ae7829b19246e52288caec",
+          "exact_path_blob_map": [
+            {
+              "path": "src/gate2/cli.py",
+              "accepted_blob_sha": "4e79a1b7ba662bd0eaa90b3cb602b6b6fdc06593",
+              "candidate_tree_blob_match": true
+            }
+          ],
+          "candidate_and_tree_immutable_refs": true,
+          "atlas_status": "VERIFIED",
+          "atlas_authority_head": "295ba24b9184243151e0c1e3d8861c199d292270",
+          "owner_authorization_receipt_path": ".orchestration/remaining-work/runs/portfolio-controller/owner-authorization-g02-f03-carriers-and-historical-source-presence-20261008.json",
+          "owner_authorization_receipt_blob_sha": "f469653d0d5e5b4a0f2d6e85ea3be9c29a345643"
+        },
+        "historical_presence_does_not_grant_current_write_authority": true
+      },
+      {
+        "source_id": "H3_D02_ACCEPTED_EXACT_SOURCE_HISTORICAL_PRESENCE_20261008",
+        "root_id": "H3-D02",
+        "goal_id": "H3-D02",
+        "activity_status_at_observation": "VERIFIED",
+        "historical_accepted_output_provenance_kept_separate_from_current_write_authority": true,
+        "observed_branches": [
+          {
+            "branch": "origin/controller/remaining-work/authoritative",
+            "observed_head_sha": "295ba24b9184243151e0c1e3d8861c199d292270"
+          }
+        ],
+        "observed_src_paths_beyond_baseline": [
+          "src/vip_fvs/query_modality.py"
+        ],
+        "recorded_write_domain_citation": {
+          "path": ".orchestration/remaining-work/prompts/H3-D02/v1.0.1/core.json",
+          "blob_sha": "e4e477e9eec02774e702c33b85df764b6dc09519",
+          "json_pointer": "/prompt_core/write_domain",
+          "values_verbatim": [
+            "src/vip_fvs/retrieval_adapter.py",
+            "src/vip_fvs/query_modality.py",
+            "src/vip_fvs/cli.py",
+            "tests/vip_fvs/unit/test_query_modality.py",
+            ".orchestration/remaining-work/runs/H3-D02/"
+          ],
+          "role": "POSITIVE_RECORDED_FROZEN_WRITE_DOMAIN"
+        },
+        "accepted_lineage_evidence": {
+          "candidate_sha": "05283ba6aee71834c2fdcadfa677549ccbdf8f8c",
+          "candidate_tree_sha": "d43cb7383adc0644c3cede7703c7c3479d2a9a7e",
+          "exact_path_blob_map": [
+            {
+              "path": "src/vip_fvs/query_modality.py",
+              "accepted_blob_sha": "7db721771a0cadfa0961ef6ce1f6386c17604878",
+              "candidate_tree_blob_match": true
+            }
+          ],
+          "candidate_and_tree_immutable_refs": true,
+          "atlas_status": "VERIFIED",
+          "atlas_authority_head": "295ba24b9184243151e0c1e3d8861c199d292270",
+          "owner_authorization_receipt_path": ".orchestration/remaining-work/runs/portfolio-controller/owner-authorization-g02-f03-carriers-and-historical-source-presence-20261008.json",
+          "owner_authorization_receipt_blob_sha": "f469653d0d5e5b4a0f2d6e85ea3be9c29a345643"
+        },
+        "historical_presence_does_not_grant_current_write_authority": true
       }
     ],
     "roots_with_src_outputs_wholly_within_baseline": [
@@ -788,7 +1048,57 @@
         "additional_src_presence_authority_required": false,
         "note": "Root D's src output path set is exactly the frozen baseline path set. Its historical src presence therefore needs no separate source; this record does not extend Root D's recorded ownership or write domain."
       }
-    ]
+    ],
+    "exact_path_authorization_reconciliation_20261008": {
+      "amendment_ordinal": 5,
+      "relationship": "ADDITIVE_EXACT_PATH_HISTORICAL_PRESENCE",
+      "scope": "ONLY_THESE_NINE_EXACT_PATHS",
+      "exact_paths": [
+        {
+          "path": "src/gate0/feasibility/macos_stage_b_evidence_seal.py",
+          "accepted_blob_sha": "be0f70fd6b4e4314451558c9774dbc0cc8d7fb07"
+        },
+        {
+          "path": "src/gate1/canonical_json.py",
+          "accepted_blob_sha": "2f91262e40c2ca0b5d94493e06fae147c96b78d9"
+        },
+        {
+          "path": "src/gate1/contracts/__init__.py",
+          "accepted_blob_sha": "5aabbeb944eceb59aa77738352644618b9ba4be4"
+        },
+        {
+          "path": "src/gate1/contracts/types.py",
+          "accepted_blob_sha": "a49ef91279b31f99457080f0ce4eb420a9b06b05"
+        },
+        {
+          "path": "src/gate1/contracts/validator.py",
+          "accepted_blob_sha": "14967e4385b3911e0f389ba95d6b2e57dc0574ce"
+        },
+        {
+          "path": "src/gate1/cli.py",
+          "accepted_blob_sha": "25919a2382ceb58bba23401005371ace21966846"
+        },
+        {
+          "path": "src/gate1/harness.py",
+          "accepted_blob_sha": "188ee3e04e4e8b4774cd58fea42f4aa4af33e2f2"
+        },
+        {
+          "path": "src/gate2/cli.py",
+          "accepted_blob_sha": "4e79a1b7ba662bd0eaa90b3cb602b6b6fdc06593"
+        },
+        {
+          "path": "src/vip_fvs/query_modality.py",
+          "accepted_blob_sha": "7db721771a0cadfa0961ef6ce1f6386c17604878"
+        }
+      ],
+      "list_is_closed": true,
+      "wildcard_future_grant": false,
+      "historical_presence_only": true,
+      "owner_authorization_receipt_path": ".orchestration/remaining-work/runs/portfolio-controller/owner-authorization-g02-f03-carriers-and-historical-source-presence-20261008.json",
+      "owner_authorization_receipt_blob_sha": "f469653d0d5e5b4a0f2d6e85ea3be9c29a345643",
+      "current_write_authority_changed": false,
+      "verifier_or_schema_changed": false
+    }
   },
   "current_implementation_write_authority": {
     "rule": "CURRENT_WRITE_REQUIRES_POSITIVE_CURRENT_AUTHORIZATION_CHAIN",
@@ -1322,6 +1632,19 @@
       "canonical_main_changed": false,
       "verifier_semantics_changed": false,
       "history_rewritten": false
+    }
+  ],
+  "advance_history_20261008": [
+    {
+      "advanced_on": "2026-10-08",
+      "advanced_by_amendment_ordinal": 5,
+      "advanced_by_amendment_path": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/accepted-source-historical-presence-amendment-20261008-v1.json",
+      "previous_record_blob_sha": "6112c13894ca03410931f15622aca2e08d0b53e2",
+      "record_path_unchanged": true,
+      "previous_record_blob_remains_resolvable": true,
+      "history_rewritten": false,
+      "current_implementation_authority_changed": false,
+      "verifier_semantics_changed": false
     }
   ]
 }
