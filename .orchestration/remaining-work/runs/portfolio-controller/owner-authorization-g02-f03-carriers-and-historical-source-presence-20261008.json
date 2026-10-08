@@ -1,0 +1,93 @@
+{
+  "schema_version": "portfolio-owner-authorization.v1",
+  "authorization_id": "AUTHORIZE_G02_EXACT_F03_EVIDENCE_CARRIERS_AND_HISTORICAL_SOURCE_PRESENCE_20261008",
+  "source": "Direct owner steering in Portfolio Controller task on 2026-10-08",
+  "recorded_at": "2026-10-08",
+  "goal_id": "REMAINING_WORK_PORTFOLIO_CONTROLLER_CONTINUOUS_COMPLETION",
+  "observed_refs": {
+    "portfolio_authority_before_update": "d586fb996e6cc3d04c5d7c772d4146ae6df31fd7",
+    "canonical_main": "1bdf57b423ae84034184b8c4d2c441616c78301f",
+    "area_g_controller": "70312ff4db49b55ff3650ced6cf2eb386ddd4f26",
+    "g02_execution_branch": "d6bccdc0769251709a334a96b788c2ca8d9bb510",
+    "source_authority_admin_branch": "21513b7c7fb3c4ef2586742a89e225cc7ea6ba0d"
+  },
+  "authorized_scope": {
+    "H3_F03_evidence_carriers": {
+      "source_candidate": "c9973e1e59217c0b51d52d58422d8908219e2a77",
+      "source_tree": "99676eb6187809ce28ae7829b19246e52288caec",
+      "mode": "100644",
+      "paths": [
+        {"path": ".orchestration/remaining-work/runs/H3-F03/measurement/metrics-001/measurement.json", "blob": "67d76bdbff95c3f785bf16e08e8b32884fcd8b90"},
+        {"path": ".orchestration/remaining-work/runs/H3-F03/measurement/metrics-001/preregistration.json", "blob": "7ce55f4f2affcaf9b2378fa026de3e8ecfb6e4ea"},
+        {"path": ".orchestration/remaining-work/runs/H3-F03/measurement/metrics-001/fixture_generation_wall_time.raw.json", "blob": "910b21fef54a800fdd208a857cdd5894cd8a41d4"},
+        {"path": ".orchestration/remaining-work/runs/H3-F03/measurement/metrics-001/restart_recovery_wall_time.raw.json", "blob": "7f91b2c302645d98c7900452720d2d02ce30e484"},
+        {"path": ".orchestration/remaining-work/runs/H3-F03/measurement/metrics-001/idempotent_duplicate_applications.raw.json", "blob": "0c607ffc2afe940e68ff4771c3c129f1bc490935"}
+      ],
+      "purpose": "Exact immutable accepted-evidence carrier closure for the already accepted F03 integration tests",
+      "execution_or_regeneration_authorized": false,
+      "test_or_evidence_reclassification_authorized": false
+    },
+    "historical_source_presence": {
+      "effect": "PROVENANCE_ONLY_HISTORICAL_PRESENCE",
+      "grants_current_write_authority": false,
+      "wildcard_or_future_grant": false,
+      "paths": [
+        {"path": "src/gate0/feasibility/macos_stage_b_evidence_seal.py", "blob": "be0f70fd6b4e4314451558c9774dbc0cc8d7fb07", "mode": "100644", "accepted_root": "H3-A07", "candidate": "a7f57f08d8b3755a81751627a9566088633129f3", "tree": "b2f32c8908ed57be92494b9603168817269bca61"},
+        {"path": "src/gate1/canonical_json.py", "blob": "2f91262e40c2ca0b5d94493e06fae147c96b78d9", "mode": "100644", "accepted_root": "H3-D01", "candidate": "8e5690ab2b28251d4db3e4782c7fcf4173ba4ab6", "tree": "31d0e1021e3e583195fc7e93bdb2102a70005371"},
+        {"path": "src/gate1/contracts/__init__.py", "blob": "5aabbeb944eceb59aa77738352644618b9ba4be4", "mode": "100644", "accepted_root": "H3-D01", "candidate": "8e5690ab2b28251d4db3e4782c7fcf4173ba4ab6", "tree": "31d0e1021e3e583195fc7e93bdb2102a70005371"},
+        {"path": "src/gate1/contracts/types.py", "blob": "a49ef91279b31f99457080f0ce4eb420a9b06b05", "mode": "100644", "accepted_root": "H3-D01", "candidate": "8e5690ab2b28251d4db3e4782c7fcf4173ba4ab6", "tree": "31d0e1021e3e583195fc7e93bdb2102a70005371"},
+        {"path": "src/gate1/contracts/validator.py", "blob": "14967e4385b3911e0f389ba95d6b2e57dc0574ce", "mode": "100644", "accepted_root": "H3-D01", "candidate": "8e5690ab2b28251d4db3e4782c7fcf4173ba4ab6", "tree": "31d0e1021e3e583195fc7e93bdb2102a70005371"},
+        {"path": "src/gate1/cli.py", "blob": "25919a2382ceb58bba23401005371ace21966846", "mode": "100644", "accepted_root": "H3-D05", "candidate": "766a04213d95b1aba22dd09146471bbf30801635", "tree": "1e46eb8996a8b38d1ee99e0137efe5bc2903bbab"},
+        {"path": "src/gate1/harness.py", "blob": "188ee3e04e4e8b4774cd58fea42f4aa4af33e2f2", "mode": "100644", "accepted_root": "H3-D05", "candidate": "766a04213d95b1aba22dd09146471bbf30801635", "tree": "1e46eb8996a8b38d1ee99e0137efe5bc2903bbab"},
+        {"path": "src/gate2/cli.py", "blob": "4e79a1b7ba662bd0eaa90b3cb602b6b6fdc06593", "mode": "100644", "accepted_root": "H3-F03", "candidate": "c9973e1e59217c0b51d52d58422d8908219e2a77", "tree": "99676eb6187809ce28ae7829b19246e52288caec"},
+        {"path": "src/vip_fvs/query_modality.py", "blob": "7db721771a0cadfa0961ef6ce1f6386c17604878", "mode": "100644", "accepted_root": "H3-D02", "candidate": "05283ba6aee71834c2fdcadfa677549ccbdf8f8c", "tree": "d43cb7383adc0644c3cede7703c7c3479d2a9a7e"}
+      ],
+      "publication_requirements": [
+        "exact G02 blob and mode parity",
+        "exact accepted-root candidate and tree parity",
+        "resolvable positive recorded write-domain citation for each path",
+        "use the existing historical-presence normalization record and amendment protocol",
+        "independent review, exact verification, and remote fetch-back"
+      ],
+      "verifier_or_schema_change": false,
+      "G02_current_write_expansion": false
+    }
+  },
+  "preserved_evidence_semantics": {
+    "BR-7": true,
+    "mechanism_eligible": false,
+    "mechanism_adopted": false,
+    "production_eligible": false,
+    "gate_promotion": false,
+    "peak_memory": "NOT_OBSERVED",
+    "materialization_latency": "NOT_OBSERVED"
+  },
+  "inherited_source_authority_failures": {
+    "count_on_clean_remote-derived_G02_verifier_baseline": 3,
+    "paths": [
+      "src/vip_fvs/multi_source_index.py",
+      "src/vip_fvs/multi_source_lifecycle.py",
+      "src/vip_fvs/multi_source_recovery.py"
+    ],
+    "classification": "INHERITED_UNAUTHORIZED; NOT_AUTHORIZED_BY_THIS_DECISION; NOT_PASS"
+  },
+  "preserved": {
+    "existing_single_path_current_source_authorization": "src/vip_fvs/multi_source_retrieval.py",
+    "frozen_contracts_and_write_domains": true,
+    "historical_receipts_immutable": true,
+    "accepted_execution_order": ["A05", "A06", "A07", "B05", "C05", "D02", "D05", "E05-v1.0.1", "F02", "F03"],
+    "G03_locked_until_G02_VERIFIED_and_Portfolio_derives_READY": true
+  },
+  "prohibitions": {
+    "regenerate_or_execute_measurement_scripts": true,
+    "modify_tests": true,
+    "import_entire_F03_run_directory": true,
+    "repair_inherited_source_authority_failures": true,
+    "canonical_main_integration": true,
+    "gate_promotion": true,
+    "protected_or_archive_execution": true,
+    "provider_cloud_or_model_download": true,
+    "production_render_or_export": true,
+    "destructive_git": true
+  }
+}
