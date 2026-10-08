@@ -1,0 +1,81 @@
+{
+  "base_sha": "1bdf57b423ae84034184b8c4d2c441616c78301f",
+  "candidate_sha": "187e7a8e67bff576d374ad19e4a68f0f69d88048",
+  "candidate_tree": "224c7c0eeeb16ab445478372ec93d7a63a888308",
+  "canonical_main_mutated": false,
+  "canonical_main_sha": "1bdf57b423ae84034184b8c4d2c441616c78301f",
+  "disposition": "STOP_G02_SERIAL_INTEGRATION_AND_ROUTE_A07_CLOSURE_REPAIR_OR_AUTHORITY",
+  "execution_branch": "execution/h3-g02-integration-gen3-20261008",
+  "execution_branch_push": "PUSHED_NONFORCE_AND_FETCHBACK_CONFIRMED",
+  "g01_matrix_sha256": "71a344ba4afa21c974ca75b7740fab80e1e3379deb1667285e0e4a3ddd8f9b8b",
+  "g02_verification": "NOT_RUN; G02 blocked at A07 prerequisite closure",
+  "g03": "LOCKED",
+  "integration_completed": [
+    "A07 exact 18-path predecessor closure"
+  ],
+  "integration_manifest_ref": ".orchestration/remaining-work/convergence/H3-G02-20261008/generation-002/integration-manifest.json",
+  "integration_not_started": [
+    "B05",
+    "C05",
+    "D02",
+    "D05",
+    "E05-v1.0.1",
+    "F02",
+    "F03"
+  ],
+  "matrix_sha256": "71a344ba4afa21c974ca75b7740fab80e1e3379deb1667285e0e4a3ddd8f9b8b",
+  "open_problem_id": "H3-G02-A07-BASE-003",
+  "owner_resume_authority_ref": ".orchestration/remaining-work/runs/portfolio-controller/owner-g02-gen3-resume-direct-authority-20261008.json",
+  "owner_resume_authority_sha256": "57c6b3333dc7c6999fd44efc2968ded2062ee7f1796fa46a5a0f38fdf48b7009",
+  "portfolio_authority_sha": "aec3c27fa838187d44342510584a99f72e16dd5a",
+  "problem_ref": ".orchestration/remaining-work/convergence/H3-G02-20261008/generation-002/problems/H3-G02-A07-BASE-003.json",
+  "record_id": "H3-G02-GEN-002-A07-HARD-STOP-HANDOFF-20261008-001",
+  "required_portfolio_action": "Have H3-G01/Portfolio reconcile and independently review/verify the additional A05 prerequisite; obtain explicit exact path authority or route an owning-root repair before any further G02 product mutation.",
+  "root_vector": [
+    {
+      "id": "H3-A07",
+      "sha": "a7f57f08d8b3755a81751627a9566088633129f3",
+      "tree": "b2f32c8908ed57be92494b9603168817269bca61"
+    },
+    {
+      "id": "H3-B05",
+      "sha": "7daf80e7acac7ef33ff5958dde753415992e578f",
+      "tree": "bbd4bd4373c1d0ed72da39f8a9cc0c4cf986c941"
+    },
+    {
+      "id": "H3-C05",
+      "sha": "8058309f465d87cb2b468e830cdb711a20ad59b4",
+      "tree": "3c44fb9e5d87229bc365543cd0329b5ab070ae3a"
+    },
+    {
+      "id": "H3-D05",
+      "sha": "766a04213d95b1aba22dd09146471bbf30801635",
+      "tree": "1e46eb8996a8b38d1ee99e0137efe5bc2903bbab"
+    },
+    {
+      "id": "H3-E05",
+      "sha": "e52b91d38a9f9c6651a4203eccbe59b03d908905",
+      "tree": "890816e1cd1913fed7f745bf798957c7873d816f"
+    },
+    {
+      "id": "H3-F03",
+      "sha": "c9973e1e59217c0b51d52d58422d8908219e2a77",
+      "tree": "99676eb6187809ce28ae7829b19246e52288caec"
+    }
+  ],
+  "run_id": "H3-G02-20261008-GEN-002",
+  "schema_version": "h3-g02-portfolio-handoff.v1",
+  "source_authority_final_candidate_rerun": "NOT_RUN; no G02 candidate accepted",
+  "status": "BLOCKED",
+  "task": "H3-G02",
+  "tests": {
+    "A07_focused_command": "PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/gate0/unit/evidence_dag_interface_manifest.py tests/gate0/unit/test_evidence_boundary.py tests/gate0/unit/test_evidence_projection.py tests/gate0/unit/test_evidence_seal.py",
+    "accepted_A05_blob": "09060add4a3ae609ae4e9b95c14c83f558346263",
+    "failing_test": "tests/gate0/unit/test_evidence_seal.py::test_task15_has_no_successor_behavior_delta",
+    "fresh_main": "ABSENT",
+    "post_checkpoint_reproduction": "1 failed in 0.05s on candidate 187e7a8e67bff576d374ad19e4a68f0f69d88048",
+    "required_missing_path": "scripts/stage-b-build-app.sh",
+    "result": "297 passed, 1 failed, 1 warning in 120.12s",
+    "scope": "Path is not in current G01 18-path closure or G02 owner authorization; not materialized."
+  }
+}
