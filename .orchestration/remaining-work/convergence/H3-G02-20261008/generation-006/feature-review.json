@@ -1,0 +1,19 @@
+{
+  "schema_version": "h3-g02-gen006-independent-review.v1",
+  "run_id": "H3-G02-20261008-GEN-006",
+  "reviewer_lane": "g02_gen006_review",
+  "model": "GPT-6 Luna Medium",
+  "mode": "READ_ONLY",
+  "status": "APPROVE",
+  "candidate_sha": "e956722a0fc2109eb4651ce728e919e691162511",
+  "candidate_tree": "2996b4cca1164ba7b145145dbfe0b908a1010f82",
+  "changed_paths": [
+    "tests/vip_fvs/adversarial/test_real_prepare_plan_authority_v3.py",
+    "tests/vip_fvs/adversarial/test_v5_semantic_identity.py",
+    "tests/vip_fvs/integration/test_real_source_prepare.py",
+    "tests/vip_fvs/integration/test_review_bundle_persistence.py",
+    "tests/vip_fvs/unit/test_refinement_adapter.py"
+  ],
+  "findings": [],
+  "scope": "All five changes remain tests-only; fixtures use valid generated MP4s or existing E01 byte-bound refinement fixture; original behavioral and negative assertions retained. No material false-positive risk."
+}

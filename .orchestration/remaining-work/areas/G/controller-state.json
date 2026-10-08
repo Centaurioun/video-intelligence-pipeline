@@ -1168,12 +1168,12 @@
     "overlay_sha256": "437a856ec833f65fbaed963343b951a8f5aa3af7b21e542cd6f546427d1dc750",
     "preflight_ref": ".orchestration/remaining-work/convergence/H3-G02-20261008/generation-006/preflight.json",
     "preflight_lanes_ref": ".orchestration/remaining-work/convergence/H3-G02-20261008/generation-006/preflight-lanes.json",
-    "status": "BUILD_GREEN_REVIEWED_EXACT_VERIFIED_PENDING_REMOTE_CHECKPOINT_AND_PORTFOLIO_DISPOSITION",
+    "status": "BUILD_GREEN_PUSHED_FETCHBACK_CONFIRMED_PORTFOLIO_DISPOSITION_PENDING",
     "open_problems": [
       "H3-G02-SOURCEAUTH-INHERITED-001",
-      "H3-G02-VIP-FVS-BASELINE-001"
+      "H3-G02-VIP-FVS-BASELINE-001 pending Portfolio disposition after 594/594 suite result"
     ],
-    "g03": "LOCKED",
+    "g03": "LOCKED_PENDING_PORTFOLIO_G02_VERIFIED_AND_G03_READY",
     "pre_push_checks_ref": ".orchestration/remaining-work/convergence/H3-G02-20261008/generation-006/pre-push-checks.json",
     "preflight_status": "PREFLIGHT_PASS_FETCHBACK_CONFIRMED_PRODUCT_TESTS_NOT_RUN",
     "product_tests_run": true,
@@ -1181,7 +1181,7 @@
     "controller_preflight_fetchback_sha": "4517591757367683642dd9fd0c56fcd0e419dbc5",
     "red_evidence_ref": ".orchestration/remaining-work/convergence/H3-G02-20261008/generation-006/red-evidence.json",
     "red_result": "13_FAIL_EXPECTED_FIXTURE_DRIFT; no behavioral code failures inferred",
-    "next_action": "Push candidate nonforce to existing Gen3 branch after current ref check; fetchback and publish G02-to-Portfolio handoff. Do not mark G02 VERIFIED; two Problems remain and G03 stays locked pending Portfolio disposition.",
+    "next_action": "Fresh-fetch Portfolio. Continue to G03 only if current authority records this exact candidate VERIFIED and G03 READY; otherwise remain waiting on stated Portfolio disposition.",
     "candidate_parent_sha": "14b1419b8fdd1f1d57cc430051b5dd6d0cfda117",
     "changed_paths": [
       "tests/vip_fvs/adversarial/test_real_prepare_plan_authority_v3.py",
@@ -1205,6 +1205,12 @@
     "exact_verification": "VERIFIED_PASS exact candidate; 20 focused tests; suites vip_fvs 594, gate0 477, gate1 120, gate2 99",
     "sourceauth": "Unmodified verifier on isolated candidate + current admin b9a65df: requested retrieval path AUTHORIZED_CURRENT; exactly 3 inherited unauthorized src paths remain; no new unrelated grant; verifier exit 1 baseline recorded.",
     "workspace_verifier": "EXIT_1 baseline; local-admin stale run produced 20 denials, isolated current-admin run produced expected target AUTHORIZED_CURRENT and 3 inherited denials; other baseline findings preserved.",
-    "test_evidence_ref": ".orchestration/remaining-work/convergence/H3-G02-20261008/generation-006/test-evidence.json"
+    "test_evidence_ref": ".orchestration/remaining-work/convergence/H3-G02-20261008/generation-006/test-evidence.json",
+    "candidate_remote_sha": "e956722a0fc2109eb4651ce728e919e691162511",
+    "candidate_remote_tree": "2996b4cca1164ba7b145145dbfe0b908a1010f82",
+    "controller_review_ref": ".orchestration/remaining-work/convergence/H3-G02-20261008/generation-006/feature-review.json",
+    "exact_verification_ref": ".orchestration/remaining-work/convergence/H3-G02-20261008/generation-006/exact-verification.json",
+    "portfolio_handoff_ref": ".orchestration/remaining-work/convergence/H3-G02-20261008/generation-006/portfolio-handoff.json",
+    "portfolio_handoff_status": "READY_FOR_PORTFOLIO_CONSUMPTION_AND_DISPOSITION"
   }
 }
