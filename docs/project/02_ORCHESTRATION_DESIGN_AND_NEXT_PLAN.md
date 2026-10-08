@@ -1,5 +1,18 @@
 # Video Intelligence Pipeline — Orchestration Design & Next Plan
 
+> **2026-10-08 terminal-local-first current plan:** PR #57 has merged the exact verified G02 candidate into protected `main`; PR #58 has merged a branch audit inventory/plan, not a recovery archive. The historical batch-002 and execution-active "next" notes below are superseded. The active non-destructive work is terminal control-plane consistency, rationale-index preservation, and verified Git-object recovery for branch hygiene. See `docs/project/01_CURRENT_STATE_AND_HANDOFF.md#0c-2026-10-08--canonical-product-adoption-verified-terminal-scope-historical-retention` and `docs/project/07_2026-10-08_CANONICAL_ADOPTION_AND_DECISION_RECOVERY.md`.
+
+## 0C. 2026-10-08 Post-Adoption Next Sequence (no architecture/gate expansion)
+
+1. **DONE:** Exact G02 product candidate `e956722a0fc2109eb4651ce728e919e691162511` merged via [PR #57](https://github.com/Centaurioun/video-intelligence-pipeline/pull/57) as `main@e752c2fc45b533a0c679a32459225d37165a7722`. G03 final terminal evidence remains under `controller/area/G@988b8790cc45ad1c1093f0d1ebbae15ab0716f38`.
+2. **DONE — INVENTORY ONLY:** branch-head snapshot and audited sequence merged via [PR #58](https://github.com/Centaurioun/video-intelligence-pipeline/pull/58). This is not branch retirement or durable object reachability.
+3. **NEXT — INDEPENDENT RECONCILIATION:** preserve terminal authority references `controller/remaining-work/authoritative@a81104f47667a7f9ee1f47a86e1bfe711bfa2dd4`; determine minimal valid import/pointer mechanism for terminal Atlas, controller state and progress. Validate exact content/refs and no false success upgrades before canonicalizing them. Preserve the separate admin source-authority trust root.
+4. **NEXT — DECISION HISTORY:** index old accepted/rejected alternatives, main's canonical rationales, branch-unique design/handoff records, current open draft PRs and source citations. No stale proposal becomes active policy merely by preservation.
+5. **REQUIRED BEFORE RETIREMENT:** fresh remote/local HEAD and dirty-worktree audit; create durable ref-reachable preservation of unique branch histories, independently restore-test a fresh clone or verified bundle, and publish a SHA-locked deletion candidate ledger with reviewer decision.
+6. **LATER — OWNER REVIEW:** only after the above, perform limited reversible-by-restoration branch-retirement batches with per-ref checks and exact recovery receipts. No force push, reset, git clean, reflog expiration or object pruning.
+
+**Excluded:** protected/archive media execution, provider/cloud/models, production export, Gate promotion, and claiming real-media visual/audio/scale evidence beyond documented observation.
+
 > **Fresh-session resume note (execution-active):** read `docs/project/05_FRESH_SESSION_HANDOFF_2026-10-03_EXECUTION_ACTIVE_BATCH_002.md` after the standard bootstrap. Batch-001 is complete/reconciled; the current continuation target is Batch-002 plus the bounded E01/F01 durability-recovery lanes.
 
 ## 0A. 2026-10-03 Remaining-Work Atlas Next-Plan Override
