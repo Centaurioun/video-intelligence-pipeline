@@ -6,7 +6,7 @@
   "applied_on": "2026-10-08",
   "portfolio_id": "execution-portfolio-20260924-v1",
   "admin_branch": "execution/execution-portfolio-20260924-v1/bootstrap",
-  "admin_base_sha": "refs/remotes/origin/sourceauth-admin-ordinal6-fresh",
+  "admin_base_sha": "b9a65df18b2eec64e482eeefc3aabcbff65a4926",
   "amendment_ordinal": 6,
   "amendment_kind": "ADDITIVE_EXACT_PATH_HISTORICAL_PRESENCE",
   "relationship": "ADDITIVE_EXACT_PATH_HISTORICAL_PRESENCE",
