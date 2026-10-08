@@ -970,7 +970,7 @@
   "status": "WAITING_EXTERNAL_DEPENDENCY",
   "watch_automation_id": "area-g-dependency-watcher",
   "watch_health": {
-    "action": "G02 Gen004 preflight passed, committed/fetched back on controller/area/G; A07 exact authorized closure is committed/pushed and its focused regression passes. Continue serial integration with B05, preserving remaining Problems and G03 lock.",
+    "action": "A07 exact closure verified; B05 exact accepted paths are already present and recorded as a no-op. Continue with C05 exact delta, then combined B05/C05 regression coverage.",
     "fresh_manual_fetch": "PASS current Portfolio authority=677e580973ba36b31b08d82af5bd0f74ac5b3885; Area-E=0d24ffba0d939c9ab7ee0187b9e29e5fdb49dcd7; origin/main=1bdf57b423ae84034184b8c4d2c441616c78301f; local main=3db8266985a900b0a8af562631b6c25f58ea8d0c (behind by 2; preserve dirty checkout); controller/area/G local=remote=a43c6063fe90b277967d8f51059db7b9d9fbb3e8; G02 existing target=187e7a8e67bff576d374ad19e4a68f0f69d88048/tree 224c7c0eeeb16ab445478372ec93d7a63a888308.",
     "owner_boundary_status": "No owner boundary. A07-BASE-003 closed with candidate-bound exact regression evidence; remaining three Problems stay open until matching regressions pass.",
     "status": "PREFLIGHT_FETCHBACK_CONFIRMED; G02_SERIAL_INTEGRATION_AUTHORIZED; G03_LOCKED"
@@ -1043,13 +1043,15 @@
       "canonical_main_relationship": "LOCAL_BEHIND_ORIGIN_BY_2; preserve dirty original checkout",
       "controller_execution_branch": "HEAD_EQUALS_ORIGIN_CONTROLLER_AREA_G_AFTER_FRESH_FETCH"
     },
-    "last_integrated_head": "3c4f004b5dff2d276f274d914cdef51e1c57917b",
-    "last_integrated_tree": "82c1c2a35c8b7711e44ca2002d8901923c6f01e1",
-    "last_integrated_remote_head": "3c4f004b5dff2d276f274d914cdef51e1c57917b",
+    "last_integrated_head": "acf7f9d7b5e7a1f35e967d18af8191c4133eefb1",
+    "last_integrated_tree": "43c68ef214ae7d9f4ebb94cf0bf5096e61e72120",
+    "last_integrated_remote_head": "acf7f9d7b5e7a1f35e967d18af8191c4133eefb1",
     "a07_problem_disposition": "H3-G02-A07-BASE-003_CLOSED_ON_EXACT_OWNER_AUTHORIZED_SCRIPT_AND_PASSING_ISOLATED_AND_FULL_FOCUSED_REGRESSION",
     "a07_test_evidence_ref": ".orchestration/remaining-work/convergence/H3-G02-20261008/generation-004/a07-focused-regression.json",
     "a07_manifest_ref": ".orchestration/remaining-work/convergence/H3-G02-20261008/generation-004/a07-integration-manifest.json",
     "a07_test_results": "isolated 1 passed in 0.08s; full 298 passed, 1 warning in 139.74s",
-    "next_step": "H3-B05 exact accepted candidate paths, serially, under G02 core"
+    "next_step": "Integrate exact accepted C05 delta, then run combined B05/C05 regression families.",
+    "b05_disposition": "VERIFIED_ALREADY_PRESENT_EXACT_NOOP",
+    "b05_receipt_ref": ".orchestration/remaining-work/convergence/H3-G02-20261008/generation-004/b05-integration.json"
   }
 }
