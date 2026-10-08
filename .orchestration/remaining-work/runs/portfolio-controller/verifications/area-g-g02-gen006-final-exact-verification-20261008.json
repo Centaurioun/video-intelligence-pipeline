@@ -1,0 +1,45 @@
+{
+  "schema_version": "portfolio-g02-final-exact-verification.v1",
+  "record_id": "PORTFOLIO-G02-GEN006-FINAL-EXACT-VERIFICATION-20261008-001",
+  "goal_id": "REMAINING_WORK_PORTFOLIO_CONTROLLER_CONTINUOUS_COMPLETION",
+  "candidate_sha": "e956722a0fc2109eb4651ce728e919e691162511",
+  "candidate_tree": "2996b4cca1164ba7b145145dbfe0b908a1010f82",
+  "base_portfolio_authority_sha": "7886ac63b89721d028600db78c19339bd3f26e7e",
+  "area_g_head": "a1dcf027bea8374904df47d7ade35f1ad4e08bf8",
+  "canonical_main_sha": "1bdf57b423ae84034184b8c4d2c441616c78301f",
+  "admin_fetchback_sha": "d766def9d22978328e8767ce7cc769956f41df15",
+  "sourceauth_verification_ref": "runs/portfolio-controller/verifications/g02-sourceauth-ordinal6-exact-verification-20261008.json",
+  "sourceauth_verification_sha256": "00dc3178631ec20ec6cb4ab02460f970bf16c95ada6c7656aef0cfb751566ccd",
+  "independent_review_ref": "runs/portfolio-controller/reviews/area-g-g02-gen006-final-independent-review-20261008.json",
+  "independent_review_sha256": "db10588b65bc2777e6d840a36f76f632482d036c050cfbcc89986125dec8cc39",
+  "problem_resolution_ref": "runs/portfolio-controller/area-g-g02-gen006-sourceauth-problem-resolution-20261008.json",
+  "problem_resolution_sha256": "d50d3534ceae6b599fa0684c6405d56c733c60478850eb47ad22c751782670e9",
+  "checks": {
+    "focused_gen006_tests": "PASS_20",
+    "vip_fvs": "PASS_594",
+    "gate0": "PASS_477",
+    "gate1": "PASS_120",
+    "gate2": "PASS_99",
+    "compileall": "PASS",
+    "git_diff_check": "PASS",
+    "product_feature_review": "APPROVE_EXISTING_AND_FRESH_INDEPENDENT_REVIEW",
+    "source_authority": "PASS_UNAUTHORIZED_COUNT_ZERO",
+    "owner_authorized_historical_paths": "PASS_EXACT_THREE",
+    "current_retrieval_write_authority": "AUTHORIZED_CURRENT",
+    "contracts_and_product_source": "UNCHANGED",
+    "canonical_main": "UNCHANGED",
+    "problem_resolution": "RESOLVED_WITHOUT_MODIFYING_HISTORICAL_PROBLEM_RECEIPT"
+  },
+  "full_workspace_verifier": {
+    "exit_status": 1,
+    "failures": [
+      "local branch is not main",
+      "reference-pack source/map integrity check failed",
+      "prototype .env.local is absent or not ignored"
+    ],
+    "source_authority_failure": false
+  },
+  "disposition": "VERIFIED_PASS_EXACT_G02_CANDIDATE",
+  "g02_verified": true,
+  "g03_ready_derivation_pending": true
+}

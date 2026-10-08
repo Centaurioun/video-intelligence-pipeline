@@ -858,7 +858,7 @@
     {
       "id": "H3-A05",
       "level": "H3",
-      "title": "Complete Tasks 7–8 seal/capability binding and compatibility surface",
+      "title": "Complete Tasks 7\u20138 seal/capability binding and compatibility surface",
       "parent_id": "H2-A3",
       "weight": 3,
       "state": "VERIFIED",
@@ -934,7 +934,7 @@
     {
       "id": "H3-A06",
       "level": "H3",
-      "title": "Complete Tasks 9–10 privacy/seal-consumption and adversarial closure",
+      "title": "Complete Tasks 9\u201310 privacy/seal-consumption and adversarial closure",
       "parent_id": "H2-A3",
       "weight": 3,
       "state": "VERIFIED",
@@ -1015,7 +1015,7 @@
     {
       "id": "H3-A07",
       "level": "H3",
-      "title": "Complete Tasks 11–12 terminal reference arms, retention, serializers, and reproducibility package",
+      "title": "Complete Tasks 11\u201312 terminal reference arms, retention, serializers, and reproducibility package",
       "parent_id": "H2-A3",
       "weight": 3,
       "state": "VERIFIED",
@@ -2850,7 +2850,7 @@
       "title": "Assemble reconciled integration candidate and run cross-system regression on an isolated integration branch",
       "parent_id": "H2-G1",
       "weight": 2,
-      "state": "BUILD_GREEN",
+      "state": "VERIFIED",
       "candidate_generation": {
         "contract_fingerprints": {
           "canonical_contracts": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b",
@@ -2865,30 +2865,36 @@
         "overlay_version": "generation-006-tests-only",
         "area_controller_branch": "refs/heads/controller/area/G",
         "area_controller_head": "a1dcf027bea8374904df47d7ade35f1ad4e08bf8",
-        "authority_sha": "8a7ea6e3d7245466b558812b66bd6cd06b72e24c",
+        "authority_sha": "7886ac63b89721d028600db78c19339bd3f26e7e",
         "overlay_ref": ".orchestration/remaining-work/convergence/H3-G02-20261008/generation-006/launch-overlay.json",
         "launch_overlay_sha256": "437a856ec833f65fbaed963343b951a8f5aa3af7b21e542cd6f546427d1dc750",
-        "review_ref": "runs/portfolio-controller/reviews/area-g-g02-gen006-independent-review-20261008.json",
+        "review_ref": "runs/portfolio-controller/reviews/area-g-g02-gen006-final-independent-review-20261008.json",
         "review": "APPROVE",
-        "verification_ref": "runs/portfolio-controller/verifications/area-g-g02-gen006-exact-verification-20261008.json",
-        "verification": "VERIFIED_PASS_BUILD_GREEN_SCOPE_ONLY",
+        "verification_ref": "runs/portfolio-controller/verifications/area-g-g02-gen006-final-exact-verification-20261008.json",
+        "verification": "VERIFIED_PASS",
         "portfolio_consumption_ref": "runs/portfolio-controller/area-g-g02-gen006-consumption-20261008.json",
-        "problem_disposition_ref": "runs/portfolio-controller/area-g-g02-gen006-problem-disposition-20261008.json",
+        "problem_disposition_ref": "runs/portfolio-controller/area-g-g02-gen006-sourceauth-problem-resolution-20261008.json",
         "resolved_problem_ids": [
           "H3-G02-A07-BASE-001",
           "H3-G02-A07-BASE-002",
           "H3-G02-F03-BASE-001",
+          "H3-G02-SOURCEAUTH-INHERITED-001",
           "H3-G02-VIP-FVS-BASELINE-001"
         ],
-        "open_problem_ids": [
-          "H3-G02-SOURCEAUTH-INHERITED-001"
-        ],
+        "open_problem_ids": [],
         "area_G_handoff_ref": ".orchestration/remaining-work/convergence/H3-G02-20261008/generation-006/portfolio-handoff.json",
         "area_G_handoff_sha256": "1e71499a56a38d72c47565d9d1c7026bb7ccdb6c703f74ad062654545a3ca91f",
-        "disposition": "BUILD_GREEN_ONLY; fixture-only TDD repair resolved VIP-FVS-BASELINE-001 with 594/594 tests passing. Three inherited source-authority denials remain open/not PASS; G02 NOT VERIFIED; G03 LOCKED.",
+        "disposition": "VERIFIED exact candidate/tree; all Gen006 regression gates pass and unchanged source-authority verifier reports 0 unauthorized paths. Historical Problem resolved under ordinal 6; original failure receipt preserved.",
         "portfolio_consumption_sha256": "d2584ae21af6e8d6a5eef3e94874841c89753fb9ed29bef8d4d46dbfb4c53f55",
         "portfolio_verification_content_identity": "988bf677e06768498d5fda9ee2e1a2a2d993d172ce7d8f733f6eb1fb3b3b8910",
-        "portfolio_review_content_identity": "0e7ac527a4a42939b14b06ea5db1f612961168bb3e0a07c9244a7a78cdf1a0fd"
+        "portfolio_review_content_identity": "0e7ac527a4a42939b14b06ea5db1f612961168bb3e0a07c9244a7a78cdf1a0fd",
+        "sourceauth_admin_sha": "d766def9d22978328e8767ce7cc769956f41df15",
+        "sourceauth_admin_tree": "2c2de000f393eb29068bfca3d334ec190bf6eb01",
+        "sourceauth_verification_ref": "runs/portfolio-controller/verifications/g02-sourceauth-ordinal6-exact-verification-20261008.json",
+        "sourceauth_verification_sha256": "00dc3178631ec20ec6cb4ab02460f970bf16c95ada6c7656aef0cfb751566ccd",
+        "portfolio_final_review_sha256": "db10588b65bc2777e6d840a36f76f632482d036c050cfbcc89986125dec8cc39",
+        "portfolio_final_verification_sha256": "8935e042f55401b898d2a673320b5f41a9d7cdc240695e097fe4a9d997a6e7e4",
+        "problem_resolution_sha256": "d50d3534ceae6b599fa0684c6405d56c733c60478850eb47ad22c751782670e9"
       },
       "dependencies": [
         {
@@ -3000,7 +3006,7 @@
       "title": "Close parallel verification/review debt and issue final current-scope local-first readiness receipt",
       "parent_id": "H2-G2",
       "weight": 1,
-      "state": "PLANNED",
+      "state": "READY",
       "candidate_generation": null,
       "dependencies": [
         {
@@ -3055,9 +3061,9 @@
       "verification_ref": null,
       "problem_ids": [],
       "unlocks": [],
-      "dependency_derivation_ref": ".orchestration/remaining-work/runs/portfolio-controller/area-g-g01-gen023-consumption-20261008.json",
-      "dependency_derivation_sha256": "e134e0fe2ac0ea9d2be254d7e80bed7f79e103d137443bf8c6c248c1e95d3d72",
-      "readiness_disposition": "PLANNED_LOCKED_PENDING_G02_VERIFIED_AND_MECHANICALLY_DERIVED_READY"
+      "dependency_derivation_ref": "runs/portfolio-controller/g03-readiness-after-g02-verification-20261008.json",
+      "dependency_derivation_sha256": "76a40220b12553d85c5a2353f475ab7c7a77c71cc7d25b726726d6cde7364210",
+      "readiness_disposition": "READY_FOR_AREA_G_G03; H3-G02 VERIFIED and all declared G03 hard dependencies mechanically satisfied; Area-G owns execution."
     },
     {
       "id": "H3-D02",

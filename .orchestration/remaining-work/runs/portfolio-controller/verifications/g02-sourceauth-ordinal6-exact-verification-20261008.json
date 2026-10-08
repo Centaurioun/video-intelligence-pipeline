@@ -1,0 +1,81 @@
+{
+  "schema_version": "portfolio-g02-sourceauth-ordinal6-exact-verification.v1",
+  "record_id": "PORTFOLIO-G02-SOURCEAUTH-ORDINAL6-EXACT-VERIFICATION-20261008-001",
+  "goal_id": "REMAINING_WORK_PORTFOLIO_CONTROLLER_CONTINUOUS_COMPLETION",
+  "portfolio_authority_sha": "7886ac63b89721d028600db78c19339bd3f26e7e",
+  "area_g_head": "a1dcf027bea8374904df47d7ade35f1ad4e08bf8",
+  "canonical_main_sha": "1bdf57b423ae84034184b8c4d2c441616c78301f",
+  "g02_candidate": {
+    "ref": "refs/heads/execution/h3-g02-integration-gen3-20261008",
+    "sha": "e956722a0fc2109eb4651ce728e919e691162511",
+    "tree": "2996b4cca1164ba7b145145dbfe0b908a1010f82",
+    "fetchback_match": true
+  },
+  "admin_authority": {
+    "ref": "refs/heads/execution/execution-portfolio-20260924-v1/bootstrap",
+    "sha": "d766def9d22978328e8767ce7cc769956f41df15",
+    "tree": "2c2de000f393eb29068bfca3d334ec190bf6eb01",
+    "parent_base": "b9a65df18b2eec64e482eeefc3aabcbff65a4926",
+    "non_force_push": true,
+    "remote_fetchback_match": true
+  },
+  "owner_authorization": {
+    "path": ".orchestration/remaining-work/runs/portfolio-controller/owner-authorization-g02-sourceauth-historical-presence-20261008.json",
+    "blob_sha": "739289a5962bfe80f908fe255b07b02b50d2c973",
+    "scope": "ONLY_THREE_EXACT_HISTORICAL_PATHS"
+  },
+  "unchanged_verifier": {
+    "path": "scripts/verify-workspace.sh",
+    "blob_sha": "6d4206b36956a0e83ee67da50ad2e4b03f125450",
+    "command": "bash scripts/verify-workspace.sh",
+    "candidate_root_identity": "RESOLVED:root-h3-g02-integration-gen3-20261008",
+    "source_authority_admin_commit": "d766def9d22978328e8767ce7cc769956f41df15"
+  },
+  "source_authority": {
+    "unauthorized_count": 0,
+    "disposition": "PASS",
+    "current_write_root": "root-h3-g02-integration-gen3-20261008",
+    "historical_paths": [
+      {
+        "path": "src/vip_fvs/multi_source_index.py",
+        "blob": "53779f9b45fdf7034666a5d28c0fae996180e865",
+        "mode": "100644",
+        "class": "AUTHORIZED_HISTORICAL",
+        "root": "H3-C02"
+      },
+      {
+        "path": "src/vip_fvs/multi_source_lifecycle.py",
+        "blob": "1a23cb2fd3758b3b0c147bb3863c7fbe1d5bf5c1",
+        "mode": "100644",
+        "class": "AUTHORIZED_HISTORICAL",
+        "root": "H3-C03"
+      },
+      {
+        "path": "src/vip_fvs/multi_source_recovery.py",
+        "blob": "355c3c6386484bcc74de0ccfaae9f8c4fa132fc8",
+        "mode": "100644",
+        "class": "AUTHORIZED_HISTORICAL",
+        "root": "H3-C04"
+      }
+    ],
+    "existing_current_write_path": {
+      "path": "src/vip_fvs/multi_source_retrieval.py",
+      "class": "AUTHORIZED_CURRENT"
+    }
+  },
+  "full_workspace_verifier": {
+    "exit_status": 1,
+    "unrelated_failures": [
+      "local branch is not main",
+      "reference-pack source/map integrity check failed",
+      "prototype .env.local is absent or not ignored"
+    ],
+    "source_authority_failure": false,
+    "full_output_sha256": "181671ebecfc340fd9eaff760091cdf44b3b6dfa8a06f24c8698932abbe30e86",
+    "full_log_retained_local_only": "/tmp/g02-sourceauth-ordinal6-workspace-verifier.log"
+  },
+  "disposition": "VERIFIED_SOURCEAUTH_ORDINAL6_ON_EXACT_G02; G02_PRODUCT_STATE_REVIEW_PENDING",
+  "g02_verified": false,
+  "g03_ready": false,
+  "canonical_main_mutated": false
+}

@@ -1,0 +1,30 @@
+{
+  "schema_version": "portfolio-g02-final-independent-review.v1",
+  "record_id": "PORTFOLIO-G02-GEN006-FINAL-INDEPENDENT-REVIEW-20261008-001",
+  "goal_id": "REMAINING_WORK_PORTFOLIO_CONTROLLER_CONTINUOUS_COMPLETION",
+  "candidate_sha": "e956722a0fc2109eb4651ce728e919e691162511",
+  "candidate_tree": "2996b4cca1164ba7b145145dbfe0b908a1010f82",
+  "reviewer_identity": "/root/g02_verified_gate_review",
+  "reviewer_model": "gpt-6-luna",
+  "reviewer_reasoning": "medium",
+  "review": "APPROVE",
+  "findings": [],
+  "reviewed_refs": {
+    "portfolio_authority_base": "7886ac63b89721d028600db78c19339bd3f26e7e",
+    "area_g": "a1dcf027bea8374904df47d7ade35f1ad4e08bf8",
+    "canonical_main": "1bdf57b423ae84034184b8c4d2c441616c78301f",
+    "g02_execution": "e956722a0fc2109eb4651ce728e919e691162511",
+    "source_authority_admin_fetchback": "d766def9d22978328e8767ce7cc769956f41df15"
+  },
+  "verified_scope": [
+    "Gen006 focused/product regression results remain exactly bound to the unchanged candidate and tree",
+    "existing Area-G and Portfolio feature reviews APPROVE for the same exact candidate",
+    "unchanged verifier rerun in fresh isolated checkout against published admin fetch-back d766...",
+    "three inherited paths are AUTHORIZED_HISTORICAL; retrieval remains AUTHORIZED_CURRENT; unauthorized-count=0",
+    "original Problem and Gen006 receipts remain immutable historical evidence",
+    "three unrelated full workspace failures remain separately reported",
+    "no product source/tests/contracts or canonical main mutation"
+  ],
+  "independent_reproduction": "Fresh shared clone checked out the exact G02 execution branch; verifier local admin ref pointed to fetched-back d766...; sourceauth output independently reproduced PASS/0 unauthorized.",
+  "disposition": "APPROVE_G02_VERIFIED_EXACT_CANDIDATE"
+}
