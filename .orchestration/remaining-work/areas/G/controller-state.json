@@ -44,12 +44,12 @@
       "matrix_sha256": "71a344ba4afa21c974ca75b7740fab80e1e3379deb1667285e0e4a3ddd8f9b8b",
       "overlay_sha256": "3bb120319e3165e5226ede1f901d4a2ef97fa47aa9cead54af0abf8806c25e51",
       "pairwise_path_checks": 15,
-      "push_status": "PENDING independent review",
+      "push_status": "READY_FOR_NONFORCE_CONTROLLER_BRANCH_PUSH",
       "refresh_evidence_plan_binding": "PASS",
       "resolution_plan_sha256": "7bea0306b0ace992812df3a414c78387922dfcab3512e5779e6e60044c5d0d59",
       "run_id": "H3-G01-20261008-GEN-017",
       "same_candidate_exact_verification": "VERIFIED_PASS on exact 0091548e5bad20dc7f6b480a4f6df0368b95ac7f/ad2d212ae95c94cb57d7721e49333b77a2dc0b74; 14/14 JSON, scope 14/14 Gen017 control-plane, roots and bindings verified, 15 path+15 contract checks, union 19, G02 parked/G03 locked.",
-      "same_candidate_review": "PENDING",
+      "same_candidate_review": "APPROVE exact candidate 0091548e5bad20dc7f6b480a4f6df0368b95ac7f/tree ad2d212ae95c94cb57d7721e49333b77a2dc0b74; authority 8b97b325c25973eaec92e52bafb20fe0c9839127; no scoped blocker.",
       "scoped_gitleaks": "PASS_NO_LEAKS after final metadata repair",
       "workspace_verifier": "FAILED_WITH_4_PREEXISTING_BASELINE_CATEGORIES"
     },
@@ -859,13 +859,13 @@
     "H3-F03"
   ],
   "schema_version": 1,
-  "status": "G01_GEN017_VERIFIED_REVIEW_PENDING; G02_PARKED; G03_LOCKED",
+  "status": "G01_GEN017_VERIFIED_REVIEWED; PORTFOLIO_ACCEPTANCE_PENDING; G02_PARKED; G03_LOCKED",
   "watch_automation_id": "area-g-dependency-watcher",
   "watch_health": {
-    "action": "Await fresh same-candidate independent review and exact verification; G02 stays parked pending Portfolio acceptance and fresh Gen3 overlay; G03 stays locked.",
+    "action": "Checkpoint reviewed Gen017 controller-only evidence to controller/area/G and await Portfolio acceptance; G02 parked until acceptance plus fresh overlay; G03 locked.",
     "fresh_manual_fetch": "PASS authority=8b97b325c25973eaec92e52bafb20fe0c9839127; origin/main=1bdf57b423ae84034184b8c4d2c441616c78301f; Gen3 remote ref absent; exact local isolated Gen3 worktree at authorized base preserved.",
     "owner_boundary_status": "CURRENT_AUTHORITY_PERMITS_EXACT_IN_DOMAIN_A06_A07_CLOSURE; final candidate sourceauth rerun remains an integration acceptance gate.",
-    "status": "G01_GEN017_VERIFIED_REVIEW_PENDING"
+    "status": "G01_GEN017_VERIFIED_AND_REVIEWED_READY_TO_CHECKPOINT"
   },
   "watch_interval": "every_5_minutes",
   "watch_ref": "refs/heads/controller/remaining-work/authoritative",
