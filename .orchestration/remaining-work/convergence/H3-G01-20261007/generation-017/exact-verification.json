@@ -1,0 +1,30 @@
+{
+  "authority_sha": "8b97b325c25973eaec92e52bafb20fe0c9839127",
+  "base_sha": "4faa957b33469d048f5018f245b3ecd8e23c3ed8",
+  "candidate_sha": "0091548e5bad20dc7f6b480a4f6df0368b95ac7f",
+  "candidate_tree": "ad2d212ae95c94cb57d7721e49333b77a2dc0b74",
+  "checks": {
+    "a07_closure_support_authorization": "PASS",
+    "base_authority_bindings": "PASS",
+    "candidate_paths": "14/14 in generation-017 control-plane directory",
+    "changed_path_union": 19,
+    "dependency_contract_checks": "15/15",
+    "g02_parked_g03_locked": "PASS",
+    "json_files_parse": "14/14",
+    "matrix_overlay_resolution_d05_refresh_digests": "PASS",
+    "pairwise_path_checks": "15/15",
+    "root_commit_tree_identities": "6/6"
+  },
+  "gen3_target_observation": "Existing isolated local worktree at exact authorized base; remote target ref absent; no readiness implication.",
+  "limitations": [
+    "No product tests run; candidate is control-plane evidence only.",
+    "General workspace verifier is separately recorded as baseline failure."
+  ],
+  "model": "gpt-6-luna",
+  "reasoning": "medium",
+  "run_id": "H3-G01-20261008-GEN-017",
+  "schema_version": "h3-g01-exact-verification.v1",
+  "status": "VERIFIED_PASS",
+  "verifier_lane": "g017_verify",
+  "write_mode": "READ_ONLY"
+}

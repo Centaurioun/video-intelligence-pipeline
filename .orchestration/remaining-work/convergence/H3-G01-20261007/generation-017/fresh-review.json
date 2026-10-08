@@ -1,0 +1,24 @@
+{
+  "authority_sha": "8b97b325c25973eaec92e52bafb20fe0c9839127",
+  "base_sha": "4faa957b33469d048f5018f245b3ecd8e23c3ed8",
+  "candidate_sha": "0091548e5bad20dc7f6b480a4f6df0368b95ac7f",
+  "candidate_tree": "ad2d212ae95c94cb57d7721e49333b77a2dc0b74",
+  "findings": [],
+  "limitation": "Review covers exact candidate artifacts; no product integration or product tests.",
+  "model": "gpt-6-luna",
+  "reasoning": "medium",
+  "reviewed_scope": [
+    "six exact verified roots",
+    "authority and owner authorization",
+    "declared-parent path and contract overlaps",
+    "A07 closure",
+    "D05 effective closure",
+    "Gen3 target/sourceauth boundary",
+    "G02 parked and G03 locked"
+  ],
+  "reviewer_lane": "g017_review",
+  "run_id": "H3-G01-20261008-GEN-017",
+  "schema_version": "h3-g01-review.v1",
+  "status": "APPROVE",
+  "write_mode": "READ_ONLY"
+}
