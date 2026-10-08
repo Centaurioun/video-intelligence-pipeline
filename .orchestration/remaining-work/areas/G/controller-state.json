@@ -1168,7 +1168,7 @@
     "overlay_sha256": "437a856ec833f65fbaed963343b951a8f5aa3af7b21e542cd6f546427d1dc750",
     "preflight_ref": ".orchestration/remaining-work/convergence/H3-G02-20261008/generation-006/preflight.json",
     "preflight_lanes_ref": ".orchestration/remaining-work/convergence/H3-G02-20261008/generation-006/preflight-lanes.json",
-    "status": "PREFLIGHT_PENDING_CONTROLLER_COMMIT_AND_FETCHBACK; NO_PRODUCT_TESTS_OR_MUTATION",
+    "status": "RED_CONFIRMED_TEST_FIXTURE_DRIFT_REPAIR_IN_PROGRESS",
     "open_problems": [
       "H3-G02-SOURCEAUTH-INHERITED-001",
       "H3-G02-VIP-FVS-BASELINE-001"
@@ -1176,8 +1176,11 @@
     "g03": "LOCKED",
     "pre_push_checks_ref": ".orchestration/remaining-work/convergence/H3-G02-20261008/generation-006/pre-push-checks.json",
     "preflight_status": "PREFLIGHT_PASS_FETCHBACK_CONFIRMED_PRODUCT_TESTS_NOT_RUN",
-    "product_tests_run": false,
+    "product_tests_run": true,
     "product_mutation_started": false,
-    "controller_preflight_fetchback_sha": "4517591757367683642dd9fd0c56fcd0e419dbc5"
+    "controller_preflight_fetchback_sha": "4517591757367683642dd9fd0c56fcd0e419dbc5",
+    "red_evidence_ref": ".orchestration/remaining-work/convergence/H3-G02-20261008/generation-006/red-evidence.json",
+    "red_result": "13_FAIL_EXPECTED_FIXTURE_DRIFT; no behavioral code failures inferred",
+    "next_action": "Apply only authorized tests-only fixture corrections; run focused GREEN then required suites; preserve two open Problems and keep G03 locked."
   }
 }
