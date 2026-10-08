@@ -1,0 +1,121 @@
+{
+  "schema_version": "portfolio-g02-gen3-authority-reconciliation.v1",
+  "record_id": "PORTFOLIO-G02-GEN3-AUTHORITY-RECONCILIATION-20261008-001",
+  "goal_id": "REMAINING_WORK_PORTFOLIO_CONTROLLER_CONTINUOUS_COMPLETION",
+  "authority_base_sha": "79d1e755e5a817d010cd838178725ad0e6bcae23",
+  "canonical_main_sha": "1bdf57b423ae84034184b8c4d2c441616c78301f",
+  "canonical_main_tree": "bbd4bd4373c1d0ed72da39f8a9cc0c4cf986c941",
+  "area_g_controller_ref": "refs/heads/controller/area/G",
+  "area_g_controller_sha": "4faa957b33469d048f5018f245b3ecd8e23c3ed8",
+  "area_d_controller_ref": "refs/heads/controller/area/D",
+  "area_d_controller_sha": "b931e56f3e196851d0cfcbb6732dfd2a06429dac",
+  "area_d_handoff_ref": ".orchestration/remaining-work/runs/AREA-D-AUTONOMOUS-D02-D05-COMPLETION/area-d-to-portfolio-handoff.json",
+  "area_d_handoff_sha256": "75aba3816c418c6561faca7f955cee545d073b9ab15fd7ee5835b63a6f84c42a",
+  "h3_d05": {
+    "state": "VERIFIED",
+    "candidate_sha": "766a04213d95b1aba22dd09146471bbf30801635",
+    "candidate_tree": "1e46eb8996a8b38d1ee99e0137efe5bc2903bbab",
+    "execution_ref": "refs/heads/execution/h3-d05-d04-successor-20261007",
+    "fetchback_sha": "766a04213d95b1aba22dd09146471bbf30801635",
+    "dependencies": {
+      "H3-D02": "05283ba6aee71834c2fdcadfa677549ccbdf8f8c",
+      "H3-D03": "40f468214d2c939ab11ead5d9c9d142bd63b2cca",
+      "H3-D04": "af893c9d6c076e6d16ec7bf844ec415d55a04e4e"
+    },
+    "verification": {
+      "gate1_unit_integration_passed": 120,
+      "retrieval_query_modality_passed": 11,
+      "compileall": "PASS",
+      "diff_check": "PASS",
+      "secret_scan": "PASS",
+      "review": "APPROVE_NO_BLOCKING_FINDINGS",
+      "adversarial_review": "NO_BLOCKING_FINDINGS",
+      "workspace_verifier": "FAILED_WITH_BASELINE_FINDINGS"
+    }
+  },
+  "a07_gen3_closure": {
+    "receipt_ref": ".orchestration/remaining-work/runs/portfolio-controller/h3-g02-a07-gen3-fresh-main-closure-reconciliation-20261008.json",
+    "receipt_sha256": "ae939570356b15cdd7b16fa4d2a30b917516a205af239321c83a94d39d79a6ec",
+    "unique_paths": 18,
+    "fresh_main_exact_present": 0,
+    "fresh_main_missing_to_materialize": 18,
+    "fresh_main_conflicts": 0,
+    "old_gen2_exact_present": 13,
+    "old_gen2_missing": 5,
+    "old_gen2_conflicts": 0,
+    "anchor_path": "src/gate0/feasibility/macos_stage_b_evidence_anchor.py",
+    "anchor_blob": "5e479ab5b3ebfed33562284db246181f6d483810",
+    "anchor_old_gen2": "PRESENT_EXACT",
+    "anchor_fresh_main": "MISSING_EXACT",
+    "historical_gen011_rewritten": false
+  },
+  "gen3_branch": {
+    "ref": "refs/heads/execution/h3-g02-integration-gen3-20261008",
+    "head": "1bdf57b423ae84034184b8c4d2c441616c78301f",
+    "tree": "bbd4bd4373c1d0ed72da39f8a9cc0c4cf986c941",
+    "unpublished_remote_branch": true,
+    "root_id": "root-h3-g02-integration-gen3-20261008",
+    "goal_id": "goal-h3-g02-integration-gen3-20261008",
+    "product_mutation_started": false
+  },
+  "source_authority": {
+    "published_ref": "refs/heads/execution/execution-portfolio-20260924-v1/bootstrap",
+    "candidate_sha": "21513b7c7fb3c4ef2586742a89e225cc7ea6ba0d",
+    "candidate_tree": "aab4b3e0d009f2e841a7b741b320b709434a14ec",
+    "fetchback_exact": true,
+    "verification_ref": ".orchestration/remaining-work/runs/portfolio-controller/verifications/g02-gen3-source-authority-exact-verification-20261008.json",
+    "verification_sha256": "fe9205218d0919498ea85e025517859f747a34ffeee29e28809fcf518c0c588f",
+    "authorized_path": "src/vip_fvs/multi_source_retrieval.py",
+    "other_new_src_authorizations": 0,
+    "review_ref": ".orchestration/remaining-work/runs/portfolio-controller/reviews/g02-gen3-source-authority-review-20261008.json",
+    "review_sha256": "cd37f8bfc0580f6e76aa243255124577fdbbd120d6f61e88b04271765e05953d"
+  },
+  "g01_g03_derivation": {
+    "H3-G01": "READY_FOR_AREA_G_REFRESH",
+    "previous_gen016_candidate": "4cc0e15abca8656a6880f4cf3913e9223d430b08",
+    "previous_gen016_disposition": "stale for new G02 branch/root/source-auth binding; preserved as historical evidence",
+    "H3-G02": "PARKED_PENDING_G01_REFRESH_AND_FRESH_EXACT_LAUNCH_OVERLAY",
+    "H3-G03": "PLANNED_LOCKED_PENDING_G02_VERIFIED"
+  },
+  "six_cycle_refinement": [
+    {
+      "cycle": 1,
+      "question": "Does this authority resolve only the authorized fresh-base stop?",
+      "disposition": "PASS: exact main SHA and unique gen3 ref confirmed; gen2 preserved."
+    },
+    {
+      "cycle": 2,
+      "question": "Are candidate and source-authority bindings exact?",
+      "disposition": "PASS: C05 path/blob, admin root/goal/branch/base and fetched admin head bind exactly."
+    },
+    {
+      "cycle": 3,
+      "question": "Does the A07 discrepancy reconcile against real trees?",
+      "disposition": "PASS: 18 unique paths; 0 main present, 18 missing; historical anchor inconsistency retained without receipt rewrite."
+    },
+    {
+      "cycle": 4,
+      "question": "Does D05 remain current and verified?",
+      "disposition": "PASS: exact remote candidate/tree, accepted predecessor vector, reviews and test provenance rechecked."
+    },
+    {
+      "cycle": 5,
+      "question": "Is G01 still current under gen3 identity?",
+      "disposition": "NO: Gen016 branch/root binding is stale; Area-G must refresh G01. G02 remains parked."
+    },
+    {
+      "cycle": 6,
+      "question": "What is the safe next frontier?",
+      "disposition": "Area-G refreshes G01, independently reviews and exactly verifies, then launches G02 with fresh exact overlay. G03 remains locked."
+    }
+  ],
+  "limits": {
+    "canonical_main_mutated": false,
+    "gate_promotion": false,
+    "provider_cloud_model_download": false,
+    "protected_archive_execution": false,
+    "production_render_export": false,
+    "destructive_git": false
+  },
+  "disposition": "PUBLISH_AUTHORITY_SUCCESSOR; G02 execution remains with Area-G after G01 refresh."
+}

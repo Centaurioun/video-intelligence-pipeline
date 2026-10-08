@@ -3,11 +3,13 @@
   "frozen_at": "2026-10-08",
   "baseline_total_weight": 100,
   "build_green_weight": 97,
-  "verified_weight": 97,
-  "ready_weight": 0,
+  "verified_weight": 95,
+  "ready_weight": 2,
   "planned_or_blocked_weight": 3,
-  "ready_h3_ids": [],
+  "ready_h3_ids": [
+    "H3-G01"
+  ],
   "build_progress_percent": 97,
-  "verification_progress_percent": 97,
-  "note": "H3-G01 Gen016 remains VERIFIED. Area-G Gen011 G02 evidence preflight was reviewed and exactly verified, but product integration is hard-stopped: the owner-named gen2 branch contains prior A07 product ancestry and cannot satisfy the required fresh origin/main base without branch rewrite. H3-G02 remains PARKED pending owner authorization for a new exact branch and its matching source-authority witness; H3-G03 remains PLANNED/LOCKED."
+  "verification_progress_percent": 95,
+  "note": "H3-D05 remains VERIFIED at exact fetched candidate/tree and predecessor vector. Gen011 A07 counts were recomputed from actual trees: 18 unique closure paths, zero exact paths present on fresh main, 18 to materialize; the old Gen2 count inconsistency is preserved historically. G02 gen3 branch is authorized at exact current main and its one-path source-authority witness is published/fetched back. H3-G01 Gen016 is stale for the new branch/root binding and is READY for Area-G refresh; G02 remains parked until refreshed G01 and a fresh exact launch overlay; G03 remains locked."
 }

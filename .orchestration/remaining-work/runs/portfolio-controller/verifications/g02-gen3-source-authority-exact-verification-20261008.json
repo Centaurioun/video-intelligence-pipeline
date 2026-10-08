@@ -1,0 +1,80 @@
+{
+  "schema_version": "g02-gen3-source-authority-exact-verification.v1",
+  "candidate_sha": "21513b7c7fb3c4ef2586742a89e225cc7ea6ba0d",
+  "candidate_tree": "aab4b3e0d009f2e841a7b741b320b709434a14ec",
+  "base_sha": "8bd7db6c03e0f65e8c6bae9386a673f0022d2431",
+  "published_ref": "refs/heads/execution/execution-portfolio-20260924-v1/bootstrap",
+  "published_fetchback_sha": "21513b7c7fb3c4ef2586742a89e225cc7ea6ba0d",
+  "published_fetchback_tree": "aab4b3e0d009f2e841a7b741b320b709434a14ec",
+  "branch": "refs/heads/execution/h3-g02-integration-gen3-20261008",
+  "root_id": "root-h3-g02-integration-gen3-20261008",
+  "goal_id": "goal-h3-g02-integration-gen3-20261008",
+  "authorized_paths": [
+    "src/vip_fvs/multi_source_retrieval.py"
+  ],
+  "review": {
+    "disposition": "APPROVE",
+    "reviewer": "independent read-only review",
+    "exact_candidate_sha": "21513b7c7fb3c4ef2586742a89e225cc7ea6ba0d",
+    "exact_tree": "aab4b3e0d009f2e841a7b741b320b709434a14ec"
+  },
+  "resolver": {
+    "blob": "6d4206b36956a0e83ee67da50ad2e4b03f125450",
+    "sha256": "035c8e81781a26ae2f92d8291cfefa211887572246bbb00bf31d06380429b884",
+    "changed": false
+  },
+  "runtime_exact_check": {
+    "baseline_admin_head": "8bd7db6c03e0f65e8c6bae9386a673f0022d2431",
+    "candidate_admin_head": "21513b7c7fb3c4ef2586742a89e225cc7ea6ba0d",
+    "branch_identity": "execution/h3-g02-integration-gen3-20261008",
+    "staging_head": "1bdf57b423ae84034184b8c4d2c441616c78301f",
+    "staging_tree": "bbd4bd4373c1d0ed72da39f8a9cc0c4cf986c941",
+    "only_staged_source_path": "src/vip_fvs/multi_source_retrieval.py",
+    "exact_staged_blob": "0e0487815de35efb4050bde6577c6db324148c2e",
+    "classification_before": {
+      "historical": 89,
+      "unauthorized": 4,
+      "authorized_current": 0
+    },
+    "classification_after": {
+      "historical": 89,
+      "unauthorized": 3,
+      "authorized_current": 1
+    },
+    "target_classification": "AUTHORIZED_CURRENT",
+    "unrelated_new_authorized_paths": [],
+    "other_unauthorized_paths": [
+      "src/vip_fvs/multi_source_index.py",
+      "src/vip_fvs/multi_source_lifecycle.py",
+      "src/vip_fvs/multi_source_recovery.py"
+    ],
+    "resolver_exact_result": "PASS"
+  },
+  "full_workspace_verifier": {
+    "exit_code": 1,
+    "passes": 50,
+    "inherited_workspace_findings": [
+      "non-main checkout",
+      "isolated clone origin mismatch",
+      "reference-pack source/map integrity",
+      "prototype .env.local absent/not ignored"
+    ],
+    "remaining_unrelated_source_authority_findings": [
+      "src/vip_fvs/multi_source_index.py",
+      "src/vip_fvs/multi_source_lifecycle.py",
+      "src/vip_fvs/multi_source_recovery.py"
+    ],
+    "target_path_finding": "none"
+  },
+  "scope_assertion": {
+    "wildcard": false,
+    "other_src_path_authorized": false,
+    "verifier_changed": false,
+    "contract_widened": false,
+    "canonical_main_mutated": false,
+    "gate_promotion": false,
+    "provider_cloud_model_archive_activity": false
+  },
+  "review_ref": ".orchestration/remaining-work/runs/portfolio-controller/reviews/g02-gen3-source-authority-review-20261008.json",
+  "review_sha256": "cd37f8bfc0580f6e76aa243255124577fdbbd120d6f61e88b04271765e05953d"
+}

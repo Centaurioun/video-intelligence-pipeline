@@ -1,0 +1,270 @@
+{
+  "schema_version": "h3-g02-a07-fresh-main-closure-reconciliation.v1",
+  "record_id": "H3-G02-A07-GEN3-FRESH-MAIN-CLOSURE-20261008-001",
+  "authority_sha": "79d1e755e5a817d010cd838178725ad0e6bcae23",
+  "fresh_main_sha": "1bdf57b423ae84034184b8c4d2c441616c78301f",
+  "fresh_main_tree": "bbd4bd4373c1d0ed72da39f8a9cc0c4cf986c941",
+  "old_gen2_head": "b90ca3e42e44042886a9fbca31963ad76aed4e22",
+  "old_gen2_closure_record_ref": ".orchestration/remaining-work/convergence/H3-G02-20261007/generation-011/a07-exact-closure.json",
+  "old_gen2_closure_record_sha256": "fbf422c397b1387be2e0830e91dd04e23b4efc1375f7c1adc73b24a0e40bb1ae",
+  "accepted_roots": {
+    "A05": {
+      "sha": "bf7e68e856cc64ddc5ca86be8172331320f77e74",
+      "tree": "5653314ba59daa818394f78cc17248478fdf9e5b"
+    },
+    "A06": {
+      "sha": "e81afeff19362c2e39a6b39d991f5843988910bd",
+      "tree": "8653cc1487ff4cccf296018f1bba03388e56f879"
+    },
+    "A07": {
+      "sha": "a7f57f08d8b3755a81751627a9566088633129f3",
+      "tree": "b2f32c8908ed57be92494b9603168817269bca61"
+    }
+  },
+  "recomputed_counts": {
+    "unique_required_a07_closure_paths": 18,
+    "fresh_main_already_present_exact": 0,
+    "fresh_main_missing_exact_to_materialize": 18,
+    "fresh_main_blob_conflicts": 0,
+    "old_gen2_already_present_exact": 13,
+    "old_gen2_missing_exact": 5,
+    "old_gen2_blob_conflicts": 0
+  },
+  "historical_count_reconciliation": {
+    "recorded_owner_support_present_missing": {
+      "present": 8,
+      "missing": 1,
+      "total": 9
+    },
+    "recomputed_owner_support_on_old_gen2": {
+      "present": 9,
+      "missing": 0,
+      "total": 9
+    },
+    "recorded_total_after_closure": 19,
+    "recomputed_unique_total_after_closure": 18,
+    "finding": "The immutable Gen011 record simultaneously marks the anchor support path MISSING_EXACT and lists it as an exact blob in the 13-path old-head set. Actual old-head tree has 13 exact union paths plus 5 missing additional dependencies, for 18 unique paths; anchor is already exact at old head. The old six-materialization interpretation therefore overcounts by one. On new clean main, all 18 are absent and require exact materialization."
+  },
+  "path_evidence": [
+    {
+      "path": "src/gate0/feasibility/__init__.py",
+      "accepted_a07_blob": "23b05f57d7454ae4ee7236160ec38d5855c0bab4",
+      "fresh_main_blob": null,
+      "fresh_main_state": "MISSING_EXACT",
+      "old_gen2_blob": "23b05f57d7454ae4ee7236160ec38d5855c0bab4",
+      "old_gen2_state": "PRESENT_EXACT",
+      "source_categories": [
+        "owner_v4_support_paths",
+        "previous_g02_exact_paths"
+      ]
+    },
+    {
+      "path": "src/gate0/feasibility/macos_stage_b_evidence_anchor.py",
+      "accepted_a07_blob": "5e479ab5b3ebfed33562284db246181f6d483810",
+      "fresh_main_blob": null,
+      "fresh_main_state": "MISSING_EXACT",
+      "old_gen2_blob": "5e479ab5b3ebfed33562284db246181f6d483810",
+      "old_gen2_state": "PRESENT_EXACT",
+      "source_categories": [
+        "owner_v4_support_paths",
+        "previous_g02_exact_paths"
+      ]
+    },
+    {
+      "path": "src/gate0/feasibility/macos_stage_b_evidence_authority.py",
+      "accepted_a07_blob": "6d1346d08cfd7c4ca48a8301b4c41d1b5049371f",
+      "fresh_main_blob": null,
+      "fresh_main_state": "MISSING_EXACT",
+      "old_gen2_blob": "6d1346d08cfd7c4ca48a8301b4c41d1b5049371f",
+      "old_gen2_state": "PRESENT_EXACT",
+      "source_categories": [
+        "owner_v4_support_paths",
+        "previous_g02_exact_paths"
+      ]
+    },
+    {
+      "path": "src/gate0/feasibility/macos_stage_b_evidence_boundary.py",
+      "accepted_a07_blob": "309fa7436d61ff3c48bbc532280ccf2577bb82ce",
+      "fresh_main_blob": null,
+      "fresh_main_state": "MISSING_EXACT",
+      "old_gen2_blob": null,
+      "old_gen2_state": "MISSING_EXACT",
+      "source_categories": [
+        "additional_in_domain_dependencies"
+      ]
+    },
+    {
+      "path": "src/gate0/feasibility/macos_stage_b_evidence_constants.py",
+      "accepted_a07_blob": "ae684e98223c5de3c13da3f8aa9d47659af546f7",
+      "fresh_main_blob": null,
+      "fresh_main_state": "MISSING_EXACT",
+      "old_gen2_blob": "ae684e98223c5de3c13da3f8aa9d47659af546f7",
+      "old_gen2_state": "PRESENT_EXACT",
+      "source_categories": [
+        "owner_v4_support_paths",
+        "previous_g02_exact_paths"
+      ]
+    },
+    {
+      "path": "src/gate0/feasibility/macos_stage_b_evidence_git.py",
+      "accepted_a07_blob": "e1a41cb56ba26d21c50addb77b675179c70a9b6a",
+      "fresh_main_blob": null,
+      "fresh_main_state": "MISSING_EXACT",
+      "old_gen2_blob": "e1a41cb56ba26d21c50addb77b675179c70a9b6a",
+      "old_gen2_state": "PRESENT_EXACT",
+      "source_categories": [
+        "owner_v4_support_paths",
+        "previous_g02_exact_paths"
+      ]
+    },
+    {
+      "path": "src/gate0/feasibility/macos_stage_b_evidence_macho.py",
+      "accepted_a07_blob": "e73e7a47db786d10586a8b91b6cd024c2a0d0a3e",
+      "fresh_main_blob": null,
+      "fresh_main_state": "MISSING_EXACT",
+      "old_gen2_blob": "e73e7a47db786d10586a8b91b6cd024c2a0d0a3e",
+      "old_gen2_state": "PRESENT_EXACT",
+      "source_categories": [
+        "owner_v4_support_paths",
+        "previous_g02_exact_paths"
+      ]
+    },
+    {
+      "path": "src/gate0/feasibility/macos_stage_b_evidence_projection.py",
+      "accepted_a07_blob": "a4c00ba984d0950a0686a6fbcc0bd8ef28598ce2",
+      "fresh_main_blob": null,
+      "fresh_main_state": "MISSING_EXACT",
+      "old_gen2_blob": null,
+      "old_gen2_state": "MISSING_EXACT",
+      "source_categories": [
+        "additional_in_domain_dependencies"
+      ]
+    },
+    {
+      "path": "src/gate0/feasibility/macos_stage_b_evidence_runtime.py",
+      "accepted_a07_blob": "9e54edbb75f54a31310cb4903ece80057097b3c8",
+      "fresh_main_blob": null,
+      "fresh_main_state": "MISSING_EXACT",
+      "old_gen2_blob": null,
+      "old_gen2_state": "MISSING_EXACT",
+      "source_categories": [
+        "additional_in_domain_dependencies"
+      ]
+    },
+    {
+      "path": "src/gate0/feasibility/macos_stage_b_evidence_seal.py",
+      "accepted_a07_blob": "be0f70fd6b4e4314451558c9774dbc0cc8d7fb07",
+      "fresh_main_blob": null,
+      "fresh_main_state": "MISSING_EXACT",
+      "old_gen2_blob": "be0f70fd6b4e4314451558c9774dbc0cc8d7fb07",
+      "old_gen2_state": "PRESENT_EXACT",
+      "source_categories": [
+        "owner_v4_support_paths",
+        "previous_g02_exact_paths"
+      ]
+    },
+    {
+      "path": "src/gate0/feasibility/macos_stage_b_evidence_snapshot.py",
+      "accepted_a07_blob": "2c7c9925d9a7a61f964b15cca86ba20d084d8ae8",
+      "fresh_main_blob": null,
+      "fresh_main_state": "MISSING_EXACT",
+      "old_gen2_blob": null,
+      "old_gen2_state": "MISSING_EXACT",
+      "source_categories": [
+        "additional_in_domain_dependencies"
+      ]
+    },
+    {
+      "path": "src/gate0/feasibility/macos_stage_b_v3_schema.py",
+      "accepted_a07_blob": "fc4c9d7f460ea7695e5ac93aa4ca9ea5d7373906",
+      "fresh_main_blob": null,
+      "fresh_main_state": "MISSING_EXACT",
+      "old_gen2_blob": null,
+      "old_gen2_state": "MISSING_EXACT",
+      "source_categories": [
+        "additional_in_domain_dependencies"
+      ]
+    },
+    {
+      "path": "tests/gate0/unit/evidence_dag_fixtures.py",
+      "accepted_a07_blob": "dd5666c369acafdef9ffd18280e80be0bd88b4b5",
+      "fresh_main_blob": null,
+      "fresh_main_state": "MISSING_EXACT",
+      "old_gen2_blob": "dd5666c369acafdef9ffd18280e80be0bd88b4b5",
+      "old_gen2_state": "PRESENT_EXACT",
+      "source_categories": [
+        "owner_v4_support_paths",
+        "previous_g02_exact_paths"
+      ]
+    },
+    {
+      "path": "tests/gate0/unit/evidence_dag_interface_manifest.py",
+      "accepted_a07_blob": "00feb4740b6d21e49b4340bf4b4b3443a9e2020c",
+      "fresh_main_blob": null,
+      "fresh_main_state": "MISSING_EXACT",
+      "old_gen2_blob": "00feb4740b6d21e49b4340bf4b4b3443a9e2020c",
+      "old_gen2_state": "PRESENT_EXACT",
+      "source_categories": [
+        "ordered_a05_a06_a07_transition_paths",
+        "previous_g02_exact_paths"
+      ]
+    },
+    {
+      "path": "tests/gate0/unit/evidence_dag_oracle_manifest.py",
+      "accepted_a07_blob": "def3ea0608d323c01b488c22f5659450ee707ef6",
+      "fresh_main_blob": null,
+      "fresh_main_state": "MISSING_EXACT",
+      "old_gen2_blob": "def3ea0608d323c01b488c22f5659450ee707ef6",
+      "old_gen2_state": "PRESENT_EXACT",
+      "source_categories": [
+        "owner_v4_support_paths",
+        "previous_g02_exact_paths"
+      ]
+    },
+    {
+      "path": "tests/gate0/unit/test_evidence_boundary.py",
+      "accepted_a07_blob": "38be4e4e35f3071002d2b6109c74a471a7e668ea",
+      "fresh_main_blob": null,
+      "fresh_main_state": "MISSING_EXACT",
+      "old_gen2_blob": "38be4e4e35f3071002d2b6109c74a471a7e668ea",
+      "old_gen2_state": "PRESENT_EXACT",
+      "source_categories": [
+        "ordered_a05_a06_a07_transition_paths",
+        "previous_g02_exact_paths"
+      ]
+    },
+    {
+      "path": "tests/gate0/unit/test_evidence_projection.py",
+      "accepted_a07_blob": "b6fd06d73d8ef9984d105402793598a7b160e052",
+      "fresh_main_blob": null,
+      "fresh_main_state": "MISSING_EXACT",
+      "old_gen2_blob": "b6fd06d73d8ef9984d105402793598a7b160e052",
+      "old_gen2_state": "PRESENT_EXACT",
+      "source_categories": [
+        "ordered_a05_a06_a07_transition_paths",
+        "previous_g02_exact_paths"
+      ]
+    },
+    {
+      "path": "tests/gate0/unit/test_evidence_seal.py",
+      "accepted_a07_blob": "e79a4c126bcd27c793ec5f65d5e57885034c829a",
+      "fresh_main_blob": null,
+      "fresh_main_state": "MISSING_EXACT",
+      "old_gen2_blob": "e79a4c126bcd27c793ec5f65d5e57885034c829a",
+      "old_gen2_state": "PRESENT_EXACT",
+      "source_categories": [
+        "ordered_a05_a06_a07_transition_paths",
+        "previous_g02_exact_paths"
+      ]
+    }
+  ],
+  "product_mutation_started": false,
+  "historical_receipts_rewritten": false,
+  "gate_promotion": false,
+  "source_authority_sha": "21513b7c7fb3c4ef2586742a89e225cc7ea6ba0d",
+  "source_authority_tree": "aab4b3e0d009f2e841a7b741b320b709434a14ec",
+  "gen3_branch": "execution/h3-g02-integration-gen3-20261008",
+  "gen3_branch_base": "1bdf57b423ae84034184b8c4d2c441616c78301f",
+  "gen3_branch_tree": "bbd4bd4373c1d0ed72da39f8a9cc0c4cf986c941",
+  "fresh_portfolio_authority_head": "79d1e755e5a817d010cd838178725ad0e6bcae23"
+}

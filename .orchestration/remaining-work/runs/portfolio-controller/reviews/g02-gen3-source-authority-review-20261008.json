@@ -1,0 +1,19 @@
+{
+  "schema_version": "portfolio-independent-source-authority-review.v1",
+  "review_id": "G02-GEN3-SOURCEAUTH-REVIEW-20261008-001",
+  "candidate_sha": "21513b7c7fb3c4ef2586742a89e225cc7ea6ba0d",
+  "candidate_tree": "aab4b3e0d009f2e841a7b741b320b709434a14ec",
+  "disposition": "APPROVE",
+  "checks": {
+    "exact_five_control_plane_paths_only": true,
+    "no_product_or_verifier_changes": true,
+    "base_is_current_source_admin_head": "8bd7db6c03e0f65e8c6bae9386a673f0022d2431",
+    "branch_root_goal_base_bindings_match": true,
+    "authorized_source_path_only": "src/vip_fvs/multi_source_retrieval.py",
+    "C05_candidate_tree_blob_bind_exactly": true,
+    "packet_expansion_owner_manifest_digests_crossbind": true,
+    "manifest_preserves_all_19_existing_roots_then_appends_one": true,
+    "git_diff_check": "PASS"
+  },
+  "findings": []
+}
