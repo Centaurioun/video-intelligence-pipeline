@@ -1,0 +1,35 @@
+{
+  "schema_version": "h3-g02-root-integration-receipt.v1",
+  "run_id": "H3-G02-20261008-GEN-004-B05",
+  "root": "H3-B05",
+  "status": "VERIFIED_ALREADY_PRESENT_EXACT_NOOP",
+  "source_candidate_sha": "7daf80e7acac7ef33ff5958dde753415992e578f",
+  "source_candidate_tree": "bbd4bd4373c1d0ed72da39f8a9cc0c4cf986c941",
+  "target_before_sha": "3c4f004b5dff2d276f274d914cdef51e1c57917b",
+  "target_before_tree": "82c1c2a35c8b7711e44ca2002d8901923c6f01e1",
+  "paths": [
+    {
+      "path": "src/vip_fvs/cli.py",
+      "candidate_blob": "6e5bcb6295416c1e8975a7f275807e16480f39d8",
+      "target_blob": "6e5bcb6295416c1e8975a7f275807e16480f39d8",
+      "mode": "100644",
+      "disposition": "VERIFIED_ALREADY_PRESENT_EXACT_NOOP"
+    },
+    {
+      "path": "src/vip_fvs/coordinator.py",
+      "candidate_blob": "18ce7f476a6d3e2ce8565645f57724b291a19ac5",
+      "target_blob": "18ce7f476a6d3e2ce8565645f57724b291a19ac5",
+      "mode": "100644",
+      "disposition": "VERIFIED_ALREADY_PRESENT_EXACT_NOOP"
+    },
+    {
+      "path": "tests/vip_fvs/integration/test_product_index_query.py",
+      "candidate_blob": "d96c60a99a34b4fc0bd0902cd056d568a3b6ab10",
+      "target_blob": "d96c60a99a34b4fc0bd0902cd056d568a3b6ab10",
+      "mode": "100644",
+      "disposition": "VERIFIED_ALREADY_PRESENT_EXACT_NOOP"
+    }
+  ],
+  "B05_C05_combined_regressions": "PENDING_AFTER_SERIAL_C05_INTEGRATION",
+  "canonical_main_mutated": false
+}
