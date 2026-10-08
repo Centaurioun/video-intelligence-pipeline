@@ -1,0 +1,28 @@
+{
+  "G02_execution_head": "d6bccdc0769251709a334a96b788c2ca8d9bb510",
+  "G02_execution_ref": "refs/heads/execution/h3-g02-integration-gen3-20261008",
+  "G02_verification_state": "BLOCKED_PENDING_AREA_G_RECONCILIATION_AND_RETEST",
+  "G03_state": "LOCKED",
+  "amendment_blob": "a41751f61d801e3ad4c910fe43b87ea01dff208a",
+  "authorized_historical_path_count": 9,
+  "current_write_path_set_unchanged": true,
+  "disposition": "PUBLISH_SOURCEAUTH_ORDINAL5; Area-G refreshes G01/G02 overlay against current Portfolio and admin refs, then continues only under existing bounded authority.",
+  "goal_id": "REMAINING_WORK_PORTFOLIO_CONTROLLER_CONTINUOUS_COMPLETION",
+  "inherited_unauthorized_paths": [
+    "src/vip_fvs/multi_source_index.py",
+    "src/vip_fvs/multi_source_lifecycle.py",
+    "src/vip_fvs/multi_source_recovery.py"
+  ],
+  "normalization_blob": "4f8e205e592b86f0a368f6a9d714f17d51614f94",
+  "owner_authorization_blob": "f469653d0d5e5b4a0f2d6e85ea3be9c29a345643",
+  "owner_authorization_receipt": ".orchestration/remaining-work/runs/portfolio-controller/owner-authorization-g02-f03-carriers-and-historical-source-presence-20261008.json",
+  "record_id": "G02-SOURCEAUTH-ORDINAL5-PUBLICATION-20261008-001",
+  "review_ref": ".orchestration/remaining-work/runs/portfolio-controller/reviews/g02-sourceauth-ordinal5-independent-review-20261008.json",
+  "review_sha256": "4e09acb33e81fa5e7d8464033900a4ac8ea455cdf12a35516e1ab5e36d7c8ba1",
+  "schema_version": "portfolio-sourceauth-publication.v1",
+  "source_authority_admin_head": "b9a65df18b2eec64e482eeefc3aabcbff65a4926",
+  "source_authority_admin_ref": "refs/heads/execution/execution-portfolio-20260924-v1/bootstrap",
+  "source_authority_admin_tree": "d5ffc04476fe66a26f9b98c22d54855a1837752e",
+  "verification_ref": ".orchestration/remaining-work/runs/portfolio-controller/verifications/g02-sourceauth-ordinal5-exact-verification-20261008.json",
+  "verification_sha256": "88dce33dcfc8d168e361be56bcfc11584237564731b94ed46a7c09770ec95766"
+}

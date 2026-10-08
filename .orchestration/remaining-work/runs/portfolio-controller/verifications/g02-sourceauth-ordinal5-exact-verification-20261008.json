@@ -1,0 +1,66 @@
+{
+  "candidate_ref": "refs/heads/execution/execution-portfolio-20260924-v1/bootstrap",
+  "candidate_sha": "b9a65df18b2eec64e482eeefc3aabcbff65a4926",
+  "candidate_tree": "d5ffc04476fe66a26f9b98c22d54855a1837752e",
+  "canonical_main_changed": false,
+  "changed_files_diff_check": "PASS",
+  "changed_files_secret_scan": "PASS_NO_LEAKS",
+  "full_workspace_verifier": {
+    "additional_findings": [
+      "local branch is not main",
+      "reference-pack source/map integrity check failed",
+      "prototype .env.local is absent or not ignored",
+      "three inherited source paths remain unauthorized"
+    ],
+    "source_authorization_failures_suppressed": false,
+    "status": "FAIL_WITH_BASELINE_FINDINGS"
+  },
+  "g03": "LOCKED",
+  "gate_promotion": false,
+  "manifest_amendment_hashes": "PASS; ordinals 1 through 5 resolve exactly and every embedded/declared base link equals 4f8e205e592b86f0a368f6a9d714f17d51614f94",
+  "normalization": {
+    "blob": "4f8e205e592b86f0a368f6a9d714f17d51614f94",
+    "current_write_authority_unchanged": true,
+    "exact_paths_registered": 9,
+    "path": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/source-presence-and-g-test-ownership-normalization-20260925-v1.json",
+    "previous_blob": "6112c13894ca03410931f15622aca2e08d0b53e2",
+    "registered_path_list_closed": true
+  },
+  "ordinal5_amendment": {
+    "amendment_ordinal": 5,
+    "blob": "a41751f61d801e3ad4c910fe43b87ea01dff208a",
+    "owner_receipt_blob": "f469653d0d5e5b4a0f2d6e85ea3be9c29a345643",
+    "path": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/accepted-source-historical-presence-amendment-20261008-v1.json"
+  },
+  "product_files_changed_by_portfolio": false,
+  "published_fetchback": {
+    "method": "git fetch --prune origin; git rev-parse origin/execution/execution-portfolio-20260924-v1/bootstrap; git ls-remote --heads origin",
+    "remote_sha": "b9a65df18b2eec64e482eeefc3aabcbff65a4926",
+    "remote_tree": "d5ffc04476fe66a26f9b98c22d54855a1837752e",
+    "status": "PASS"
+  },
+  "record_id": "G02-SOURCEAUTH-ORDINAL5-EXACT-VERIFICATION-20261008-001",
+  "repository_wide_secret_scan": "3 pre-existing matches outside this amendment; no match in any changed file",
+  "schema_version": "portfolio-source-authority-exact-verification.v1",
+  "status": "VERIFIED_PASS",
+  "unchanged_g02_sourceauth_verifier": {
+    "G02_overall_status": "NOT_VERIFIED",
+    "base_blob": "4f8e205e592b86f0a368f6a9d714f17d51614f94",
+    "command": "bash scripts/verify-workspace.sh",
+    "current_authorized_paths": {
+      "src/vip_fvs/multi_source_retrieval.py": "AUTHORIZED_CURRENT"
+    },
+    "current_root_identity": "root-h3-g02-integration-gen3-20261008",
+    "inherited_unauthorized_paths": [
+      "src/vip_fvs/multi_source_index.py",
+      "src/vip_fvs/multi_source_lifecycle.py",
+      "src/vip_fvs/multi_source_recovery.py"
+    ],
+    "remote_freshness_reported_by_verifier": "NOT_OBSERVED",
+    "sourceauth_admin_commit_reported": "b9a65df18b2eec64e482eeefc3aabcbff65a4926",
+    "sourceauth_authorized_historical_paths": 9,
+    "unauthorized_count": 3,
+    "workspace_branch": "execution/h3-g02-integration-gen3-20261008",
+    "workspace_head": "d6bccdc0769251709a334a96b788c2ca8d9bb510"
+  }
+}

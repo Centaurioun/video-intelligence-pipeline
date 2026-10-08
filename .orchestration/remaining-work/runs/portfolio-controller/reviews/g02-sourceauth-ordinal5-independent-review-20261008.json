@@ -1,0 +1,33 @@
+{
+  "candidate": {
+    "amendment_blob": "a41751f61d801e3ad4c910fe43b87ea01dff208a",
+    "normalization_blob": "4f8e205e592b86f0a368f6a9d714f17d51614f94",
+    "ref": "refs/heads/execution/execution-portfolio-20260924-v1/bootstrap",
+    "sha": "b9a65df18b2eec64e482eeefc3aabcbff65a4926",
+    "tree": "d5ffc04476fe66a26f9b98c22d54855a1837752e"
+  },
+  "findings": [],
+  "owner_receipt_blob": "f469653d0d5e5b4a0f2d6e85ea3be9c29a345643",
+  "record_id": "G02-SOURCEAUTH-ORDINAL5-INDEPENDENT-REVIEW-20261008-001",
+  "review_status": "APPROVE",
+  "reviewed_properties": {
+    "current_write_expansion": false,
+    "five_accepted_candidate_trees_and_path_blobs_match": true,
+    "five_positive_write_domain_citations_resolve_and_contain_paths": true,
+    "historical_blobs_preserved": true,
+    "historical_presence_only": true,
+    "manifest_base_and_all_five_amendment_hashes_match": true,
+    "nine_exact_authorized_path_blob_pairs_match_owner_receipt": true,
+    "prior_amendment_substantive_scope_changed": false,
+    "resolver_schema_or_verifier_change": false,
+    "wildcard_or_directory_grant": false
+  },
+  "reviewer": {
+    "agent": "/root/sourceauth_ordinal5_review",
+    "mode": "read_only",
+    "model": "gpt-6-luna",
+    "reasoning_effort": "medium"
+  },
+  "schema_version": "portfolio-independent-authority-review.v1",
+  "sourceauth_admin_commit": "b9a65df18b2eec64e482eeefc3aabcbff65a4926"
+}
