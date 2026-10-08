@@ -1,0 +1,23 @@
+{
+  "schema_version": "portfolio-owner-authorization-exact-verification.v1",
+  "record_id": "PORTFOLIO-G02-SOURCEAUTH-HISTORICAL-PRESENCE-VERIFICATION-20261008-001",
+  "goal_id": "REMAINING_WORK_PORTFOLIO_CONTROLLER_CONTINUOUS_COMPLETION",
+  "candidate_sha": "3272bb5a725e761c6bbeac6c6717717917a1e563",
+  "candidate_tree": "bfb0ab5bc30e1d0123ed679a4b9d6d59bd4ef81d",
+  "base_sha": "06a348cd6d3ef46e905655692daf821ccf5ee715",
+  "checks": {
+    "git_diff_check": "PASS",
+    "remaining_work_atlas_verifier": "PASS",
+    "three_exact_accepted_root_candidate_tree_blob_mode_and_frozen_core_write_domain_bindings": "PASS",
+    "canonical_main_and_g02_blob_mode_parity": "PASS",
+    "independent_review": "APPROVE_NO_FINDINGS",
+    "changed_file_high_confidence_secret_scan": "PASS",
+    "controller_state": "G01_VERIFIED_GEN023; G02_BUILD_GREEN_GEN006_NOT_VERIFIED; G03_PLANNED_LOCKED; inherited Problem remains open",
+    "workspace_verifier_observation": "FAILURES_PRESERVED_AS_SEPARATE_PORTFOLIO_CHECKOUT_EVIDENCE"
+  },
+  "scope_disposition": "VERIFIED_PORTFOLIO_CONTROL_PLANE_RECEIPT_ONLY",
+  "g02_verified": false,
+  "g03_ready": false,
+  "source_authority_publication": "PENDING_ORDINAL6_ADMIN_AMENDMENT",
+  "canonical_main_mutated": false
+}

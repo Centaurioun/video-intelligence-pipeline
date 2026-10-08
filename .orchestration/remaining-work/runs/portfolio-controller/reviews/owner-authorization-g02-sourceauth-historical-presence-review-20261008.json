@@ -1,0 +1,22 @@
+{
+  "schema_version": "portfolio-owner-authorization-review.v1",
+  "record_id": "PORTFOLIO-G02-SOURCEAUTH-HISTORICAL-PRESENCE-REVIEW-20261008-001",
+  "goal_id": "REMAINING_WORK_PORTFOLIO_CONTROLLER_CONTINUOUS_COMPLETION",
+  "candidate_sha": "3272bb5a725e761c6bbeac6c6717717917a1e563",
+  "candidate_tree": "bfb0ab5bc30e1d0123ed679a4b9d6d59bd4ef81d",
+  "base_sha": "06a348cd6d3ef46e905655692daf821ccf5ee715",
+  "reviewer_identity": "/root/portfolio_auth_review_ordinal6",
+  "reviewer_model": "gpt-6-luna",
+  "reviewer_reasoning": "medium",
+  "review": "APPROVE",
+  "findings": [],
+  "scope": [
+    "exact C02/C03/C04 candidate, tree, blob and mode identities",
+    "exact positive Frozen Core write-domain citations",
+    "historical-presence-only semantics and unchanged current-write authority",
+    "controller state and distinct Portfolio workspace-verifier observation",
+    "changed paths limited to owner receipt, controller state and workspace observation"
+  ],
+  "disposition": "APPROVE_PORTFOLIO_OWNER_AUTHORIZATION_AND_STATE_RECONCILIATION",
+  "review_summary": "Reviewer independently confirmed all three accepted-root and Frozen Core identities, exact path membership in each positive write domain, preserved no-write semantics, G02 BUILD_GREEN-only state and G03 lock. Portfolio workspace findings remain distinct from exact G02 source-authority evidence."
+}
