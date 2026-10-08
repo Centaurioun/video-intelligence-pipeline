@@ -9,7 +9,6 @@
   "canonical_main_sha": "1bdf57b423ae84034184b8c4d2c441616c78301f",
   "admin_fetchback_sha": "d766def9d22978328e8767ce7cc769956f41df15",
   "sourceauth_verification_ref": "runs/portfolio-controller/verifications/g02-sourceauth-ordinal6-exact-verification-20261008.json",
-  "sourceauth_verification_sha256": "00dc3178631ec20ec6cb4ab02460f970bf16c95ada6c7656aef0cfb751566ccd",
   "independent_review_ref": "runs/portfolio-controller/reviews/area-g-g02-gen006-final-independent-review-20261008.json",
   "independent_review_sha256": "db10588b65bc2777e6d840a36f76f632482d036c050cfbcc89986125dec8cc39",
   "problem_resolution_ref": "runs/portfolio-controller/area-g-g02-gen006-sourceauth-problem-resolution-20261008.json",
@@ -41,5 +40,6 @@
   },
   "disposition": "VERIFIED_PASS_EXACT_G02_CANDIDATE",
   "g02_verified": true,
-  "g03_ready_derivation_pending": true
+  "g03_ready_derivation_pending": true,
+  "historical_presence_verification_digest": "00dc3178631ec20ec6cb4ab02460f970bf16c95ada6c7656aef0cfb751566ccd"
 }

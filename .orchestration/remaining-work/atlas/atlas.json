@@ -2626,12 +2626,13 @@
         "portfolio_consumption_ref": ".orchestration/remaining-work/runs/portfolio-controller/area-g-g01-gen023-consumption-20261008.json",
         "area_G_handoff_ref": "refs/heads/controller/area/G@c43b8cc985b6d551abdce7dd518e97be78ca237d:.orchestration/remaining-work/convergence/H3-G01-20261007/generation-023/portfolio-handoff.json",
         "area_G_handoff_sha256": "bee66f15ae6891ed5dc8f6f99b244f658218bbfe54f6e084a4160ae5061f1ff8",
-        "disposition": "VERIFIED_CONTROL_PLANE_GEN023; G02 remains parked pending fresh Gen005 overlay/preflight; G03 locked.",
+        "disposition": "VERIFIED_CONTROL_PLANE; current frontier: G02 VERIFIED, G03 READY for Area-G.",
         "portfolio_consumption_sha256": "e134e0fe2ac0ea9d2be254d7e80bed7f79e103d137443bf8c6c248c1e95d3d72",
         "portfolio_verification_ref": ".orchestration/remaining-work/runs/portfolio-controller/verifications/area-g-g01-gen023-exact-verification-20261008.json",
         "portfolio_review_ref": ".orchestration/remaining-work/runs/portfolio-controller/reviews/area-g-g01-gen023-independent-review-20261008.json",
         "portfolio_verification_sha256": "b0b62335bd94e3498d73936e747912e00863b08faf3fa2819b202794787d9dbc",
-        "portfolio_review_sha256": "3029dc351089f3d0ed3b4b6fb67eb4b15c6fc3730be273c5f011e3b9f8ebca6b"
+        "portfolio_review_sha256": "3029dc351089f3d0ed3b4b6fb67eb4b15c6fc3730be273c5f011e3b9f8ebca6b",
+        "readiness_disposition": "VERIFIED_GEN023_CURRENT_AUTHORITY_MATRIX_AND_OVERLAY; G02 is VERIFIED and G03 is READY for Area-G execution under its Frozen Core."
       },
       "dependencies": [
         {
@@ -2779,7 +2780,7 @@
         "tree": "05af969a3cbbef26de2fceb68e027838adf49d3b",
         "disposition": "REJECTED_FOR_SCOPE_BASE_MISMATCH; nine-path parent delta was incorrectly described as base-to-candidate; two paths outside frozen write domain"
       },
-      "readiness_disposition": "VERIFIED_GEN023_CURRENT_AUTHORITY_MATRIX_AND_OVERLAY; G02 remains PARKED pending Area-G Gen005 fresh exact overlay/preflight; G03 LOCKED.",
+      "readiness_disposition": "VERIFIED_GEN023_CURRENT_AUTHORITY_MATRIX_AND_OVERLAY; G02 is VERIFIED and G03 is READY for Area-G execution under its Frozen Core.",
       "stale_authority_candidate_generation": {
         "sha": "4cc0e15abca8656a6880f4cf3913e9223d430b08",
         "tree": "ffe2369dfa9b128c4bd8efcfb8801c16b4365272",
@@ -2886,10 +2887,10 @@
         "area_G_handoff_sha256": "1e71499a56a38d72c47565d9d1c7026bb7ccdb6c703f74ad062654545a3ca91f",
         "disposition": "VERIFIED exact candidate/tree; all Gen006 regression gates pass and unchanged source-authority verifier reports 0 unauthorized paths. Historical Problem resolved under ordinal 6; original failure receipt preserved.",
         "portfolio_consumption_sha256": "d2584ae21af6e8d6a5eef3e94874841c89753fb9ed29bef8d4d46dbfb4c53f55",
-        "portfolio_verification_content_identity": "988bf677e06768498d5fda9ee2e1a2a2d993d172ce7d8f733f6eb1fb3b3b8910",
-        "portfolio_review_content_identity": "0e7ac527a4a42939b14b06ea5db1f612961168bb3e0a07c9244a7a78cdf1a0fd",
+        "portfolio_verification_content_identity": "e70e657c0ace4782d2db219fb97ac20623107c8945e3a3916f2b954023129fce",
+        "portfolio_review_content_identity": "db10588b65bc2777e6d840a36f76f632482d036c050cfbcc89986125dec8cc39",
         "portfolio_final_review_sha256": "db10588b65bc2777e6d840a36f76f632482d036c050cfbcc89986125dec8cc39",
-        "portfolio_final_verification_sha256": "8935e042f55401b898d2a673320b5f41a9d7cdc240695e097fe4a9d997a6e7e4",
+        "portfolio_final_verification_sha256": "e70e657c0ace4782d2db219fb97ac20623107c8945e3a3916f2b954023129fce",
         "problem_resolution_sha256": "d50d3534ceae6b599fa0684c6405d56c733c60478850eb47ad22c751782670e9",
         "admin_commit_observed": "d766def9d22978328e8767ce7cc769956f41df15",
         "admin_tree_observed": "2c2de000f393eb29068bfca3d334ec190bf6eb01",
@@ -2924,10 +2925,8 @@
       "prompt_core_ref": ".orchestration/remaining-work/prompts/H3-G02/core.md",
       "prompt_core_sha256": "fbd90ff50a02e3f5cc4d82385502823293164676514c07837cc8d4e58bf62783",
       "overlay_ref": ".orchestration/remaining-work/convergence/H3-G02-20261008/generation-006/launch-overlay.json",
-      "verification_ref": "runs/portfolio-controller/verifications/area-g-g02-gen006-exact-verification-20261008.json",
-      "problem_ids": [
-        "H3-G02-SOURCEAUTH-INHERITED-001"
-      ],
+      "verification_ref": "runs/portfolio-controller/verifications/area-g-g02-gen006-final-exact-verification-20261008.json",
+      "problem_ids": [],
       "unlocks": [
         "H3-G03"
       ],
@@ -2944,7 +2943,7 @@
       "owner_boundary_status": "CURRENT_OWNER_AUTHORIZATIONS_RECONCILED; G02 FRESH GEN005 PREFLIGHT REQUIRED",
       "previous_owner_boundary_ref": ".orchestration/remaining-work/runs/portfolio-controller/owner-boundary-a07-imports-20261007.json",
       "previous_owner_boundary_sha256": "db8fe57fe708b7eb7e99e84d6f888467e64f7d6dcaffba6785ca1505a5d4df20",
-      "readiness_disposition": "BUILD_GREEN_EXACT_CANDIDATE; 13 vip_fvs failures reproduced on origin/main; three inherited sourceauth denials remain unauthorized; G02 NOT VERIFIED; G03 LOCKED.",
+      "readiness_disposition": "VERIFIED exact Gen006 candidate/tree; accepted current-write retrieval remains AUTHORIZED_CURRENT; the three historical inherited paths are authorized only for exact historical presence; no open G02 Problems; G03 dependency derivation is READY.",
       "g01_dependency_consumption_ref": ".orchestration/remaining-work/runs/portfolio-controller/area-g-g01-gen023-consumption-20261008.json",
       "g01_dependency_candidate_sha": "2d87309148557e164a8005512815f28a59fa0363",
       "g01_dependency_candidate_tree": "0f2edf78334166c34fb3778adbf8acd549bba941",
@@ -2985,20 +2984,21 @@
       "g01_dependency_portfolio_review_sha256": "4942a238a3acdec58c3bf3bd066a0cc038301227902d251eb7f396b7d72c63fb",
       "g01_dependency_consumption_sha256": "f74ddbba8788b843ff04526a9c1df1fbd30916a00732ee0f8be1bd9ecdc82d18",
       "inherited_sourceauth_problem_ref": ".orchestration/remaining-work/runs/H3-G02/problems/H3-G02-SOURCEAUTH-INHERITED-001.json",
-      "inherited_sourceauth_problem_status": "OPEN_INHERITED_UNAUTHORIZED_BASELINE_RETAINED",
-      "review_ref": "runs/portfolio-controller/reviews/area-g-g02-gen006-independent-review-20261008.json",
-      "portfolio_consumption_ref": ".orchestration/remaining-work/runs/portfolio-controller/area-g-g02-gen005-consumption-20261008.json",
-      "problem_disposition_ref": ".orchestration/remaining-work/runs/portfolio-controller/area-g-g02-gen005-problem-disposition-20261008.json",
+      "inherited_sourceauth_problem_status": "RESOLVED_EXACT_HISTORICAL_PRESENCE; unchanged verifier unauthorized-count=0",
+      "review_ref": "runs/portfolio-controller/reviews/area-g-g02-gen006-final-independent-review-20261008.json",
+      "portfolio_consumption_ref": "runs/portfolio-controller/area-g-g02-gen006-consumption-20261008.json",
+      "problem_disposition_ref": "runs/portfolio-controller/area-g-g02-gen006-sourceauth-problem-resolution-20261008.json",
       "resolved_problem_ids": [
         "H3-G02-A07-BASE-001",
         "H3-G02-A07-BASE-002",
-        "H3-G02-F03-BASE-001"
+        "H3-G02-F03-BASE-001",
+        "H3-G02-SOURCEAUTH-INHERITED-001"
       ],
-      "portfolio_consumption_sha256": "d56b9770b27404048dee35554069e1d35962a2a2b5e3d608ea9cea88ecfdf702",
-      "verification": "VERIFIED_PASS_BUILD_GREEN_SCOPE_ONLY",
-      "review": "PENDING",
-      "portfolio_verification_content_identity": "e25015d9f2e3420938d16543743cb1166711ec56cc8052a42ecdd0cf21fb5539",
-      "portfolio_review_content_identity": "64cd91175e676430c2579a01682850650b96fb65f17e646e0d2d0ff93a5d8fa6"
+      "portfolio_consumption_sha256": "d2584ae21af6e8d6a5eef3e94874841c89753fb9ed29bef8d4d46dbfb4c53f55",
+      "verification": "VERIFIED_PASS",
+      "review": "APPROVE",
+      "portfolio_verification_content_identity": "8935e042f55401b898d2a673320b5f41a9d7cdc240695e097fe4a9d997a6e7e4",
+      "portfolio_review_content_identity": "db10588b65bc2777e6d840a36f76f632482d036c050cfbcc89986125dec8cc39"
     },
     {
       "id": "H3-G03",
