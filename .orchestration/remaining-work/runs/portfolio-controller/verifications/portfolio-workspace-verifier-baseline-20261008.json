@@ -1,0 +1,33 @@
+{
+  "classification": "PORTFOLIO_CONTROLLER_WORKSPACE_BASELINE_NOT_EXACT_G02_VERIFICATION",
+  "command": "bash scripts/verify-workspace.sh",
+  "exit_status": 1,
+  "high_confidence_tracked_file_secret_scan": "PASS",
+  "interpretation": "Workspace-level observation only: this checkout is on the Portfolio controller branch and resolves local admin ref 6f954a59584ae994b33d60cb20c3c7ce5ddd10f6, not fresh remote admin b9a65df18b2eec64e482eeefc3aabcbff65a4926; root identity is NOT_OBSERVED. Do not conflate these results with exact G02 candidate verification.",
+  "output_sha256": "2579ed0f148d9226b7b58f484f1b6fbbd4bcf4b5246d4b81fd7b25986efc43b6",
+  "record_id": "PORTFOLIO-WORKSPACE-VERIFIER-BASELINE-20261008-001",
+  "reported_failures": [
+    "FAIL  local branch is not main",
+    "FAIL  reference-pack source/map integrity check failed",
+    "FAIL  prototype .env.local is absent or not ignored",
+    "FAIL  unexpected source file exists outside authorized paths: \"src/vip_fvs/multi_source_index.py\"",
+    "FAIL  unexpected source file exists outside authorized paths: \"src/vip_fvs/multi_source_lifecycle.py\"",
+    "FAIL  unexpected source file exists outside authorized paths: \"src/vip_fvs/multi_source_recovery.py\"",
+    "FAIL  unexpected source file exists outside authorized paths: \"src/vip_fvs/semantic_index.py\""
+  ],
+  "schema_version": "portfolio-workspace-verifier-observation.v1",
+  "source_authority_observations": {
+    "admin_commit_sha": "6f954a59584ae994b33d60cb20c3c7ce5ddd10f6",
+    "current_root_identity": "NOT_OBSERVED",
+    "current_write_root": "NONE",
+    "unauthorized_count": 4,
+    "unauthorized_paths": [
+      "src/vip_fvs/multi_source_index.py",
+      "src/vip_fvs/multi_source_lifecycle.py",
+      "src/vip_fvs/multi_source_recovery.py",
+      "src/vip_fvs/semantic_index.py"
+    ]
+  },
+  "workspace_branch": "controller/remaining-work/authoritative",
+  "workspace_head": "06a348cd6d3ef46e905655692daf821ccf5ee715"
+}
