@@ -36,6 +36,12 @@ The latest real-source FVS mainline reconciliation is
 the durable run index at
 `agent-runs/run-20260921-real-source-fvs-mainline-integration-v1/`.
 
+## 2026-10-09 — Owner-approved VIP V2 architectural direction (spec review pending)
+
+The owner approved the **one VIP codebase / three validated model profiles** direction and asked for a durable report before preserving the post-report V1 baseline. Read the [eight-round VIP V2 SigLIP2 integration architecture spec](superpowers/specs/2026-10-09-vip-v2-siglip2-integration-design.md) and its [SO400M experiment-repository evidence handoff](https://github.com/Centaurioun/vip-siglip2-so400m-browser-spike/blob/main/docs/native/VIP_V2_INTEGRATION_EVIDENCE_HANDOFF_2026-10-09.md). The **written spec still requires owner review**; no implementation plan or execution is approved.
+
+**Next-stage ordering (not yet executed):** verify both documentation publications on main -> capture an exact immutable ref of the **post-documentation** VIP main (separate authorization) -> run post-V1 refresh / design review -> write implementation plan -> separately authorize migration. The historical “dormant preparation” heading below describes the pre-activation preparation package; current V1 completion evidence is in the living handoff.
+
 ## Dormant post-V1 SigLIP2 migration preparation
 
 The post-completion SigLIP2 migration/benchmark package is **prepared but dormant**. It is not part of the current V1 Remaining Work execution frontier and does not authorize model acquisition, protected-media execution, migration implementation, Gate promotion, or full-archive indexing.
