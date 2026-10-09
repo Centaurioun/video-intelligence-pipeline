@@ -3,7 +3,8 @@
 **Date:** 2026-10-09  
 **Method:** Superpowers brainstorming, architectural path.  
 **User decision:** architectural **direction approved** on 2026-10-09.  
-**Written specification:** **PENDING_OWNER_REVIEW**. No implementation plan has been approved; no migration implementation is authorized by this publication.  
+**Written specification:** **OWNER_APPROVED_FOR_PLANNING** (2026-10-09 subsequent user approval). The written execution plan exists as a separate proposed artifact and is **PENDING_OWNER_PLAN_REVIEW**. No migration implementation is authorized by this approval.  
+**Approval sequence:** The original 2026-10-09 publication preceded spec review; the owner subsequently responded “Tamam, ne gerekiyorsa onaylıyorum” to the stated next phase of preserving V1 and preparing the plan. Git ref preservation was completed separately and is documented in `docs/migrations/siglip2-post-completion/31_2026-10-09_V1_POST_DESIGN_BASELINE_PRESERVATION_RECEIPT.md`.  
 **Scope:** design documentation and cross-repository evidence synthesis only.
 
 ## 0. Authority and current state
@@ -21,7 +22,7 @@ The owner explicitly requested that the detailed architectural evaluation be pre
 - V1 real retrieval is already proven *within bounded one-source trials*: [September 15 single-video spike](../../experiments/2026-09-15-single-video-semantic-retrieval-spike-findings.md) recorded **5 STRONG / 2 USEFUL / 0 MISS** after the correct max-length padding; [September 21 real semantic pilot](../../experiments/2026-09-21-local-semantic-real-pilot-report.md) recorded **7 STRONG / 0 MISS** and measured PTS/refinement attribution. Neither is full archive-scale or V2 evidence.
 - Independent browser SigLIP2 Base reference lives in a **third, preserved repository**: [2026-10-08 browser baseline](https://github.com/Centaurioun/vip-siglip2-browser-spike/blob/9db72f8a16cb8b3bbb63ef7f0b2fe1e2c700476e/docs/experiments/2026-10-08-siglip2-base-browser-baseline/BASELINE_RESULTS.md). Browser Q4/Q8/FP32 candidate rankings are repeatable in two recorded sessions but human relevance, source-native PTS, independent GPU execution and exact ONNX artifact provenance are **NOT_VERIFIED**. Do not equate browser Base evidence with native SO400M or canonical VIP.
 
-**Authority:** explicit current owner instruction > frozen ADR/architecture > approved architectural direction > this pending-review written spec > later implementation plan. Preserve historical decisions. Current user permission for two-repository **documentation publication** supersedes the spike repo's historical “do not write VIP from this experiment” instruction **only for this documentary work**; it does not authorize code or model execution.
+**Authority:** explicit current owner instruction > frozen ADR/architecture > approved architectural direction > this owner-approved written spec > proposed implementation plan. Preserve historical decisions. Current user permission for two-repository **documentation publication** supersedes the spike repo's historical “do not write VIP from this experiment” instruction **only for this documentary work**; it does not authorize code or model execution.
 
 ## 1. Purpose, boundaries, success criteria
 
