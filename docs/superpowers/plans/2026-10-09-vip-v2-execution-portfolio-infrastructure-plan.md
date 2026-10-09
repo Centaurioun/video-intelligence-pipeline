@@ -84,9 +84,9 @@ Avoid touching product Python modules, model weights, V1 index fixtures, existin
 - `validate_record(record: dict[str, object], *, expected_kind: str, portfolio_id: str = PORTFOLIO_ID) -> list[str]`
 - `canonical_digest(record: dict[str, object]) -> str` — SHA256 of UTF-8 `json.dumps(record, sort_keys=True, separators=(",", ":"), ensure_ascii=False)`; exclude explicitly declared self-`digest` field before hashing.
 
-- [ ] **Step 1: RED.** Add `test_manifest_binds_v1_sha_and_exact_product_plan`, `test_legacy_h3_or_wrong_portfolio_id_rejected`, `test_digest_is_order_independent_and_rejects_self_digest_mutation`. Assert accepted `portfolio_id`, fixed baseline SHA, schema `vip-v2-portfolio-manifest.v1`; `H3-A01` forbidden while `V2-H3-A01` valid; foreign `remaining-work-execution-atlas-v1` denied.
+- [ ] **Step 1: RED.** Add `test_manifest_binds_v1_sha_and_exact_product_plan`, `test_legacy_h3_or_wrong_portfolio_id_rejected`, `test_digest_is_order_independent_and_invalid_claimed_digest_is_rejected`. Assert accepted `portfolio_id`, fixed baseline SHA, schema `vip-v2-portfolio-manifest.v1`; `H3-A01` forbidden while `V2-H3-A01` valid; foreign `remaining-work-execution-atlas-v1` denied.
 - [ ] **Step 2: Run RED** `PYTHONPATH=src:experiments:scripts python -m pytest -q tests/scripts/test_vip_v2_portfolio_schema.py`. Expected fail on absent new functions (not missing pytest).
-- [ ] **Step 3: GREEN.** Implement strict dict validation (no private paths, no float SHAs, exact full-hex SHA); canonical_digest stable. Schema distinguishes `epoch_id`, `schema_version`, `portfolio_id`, `record_type`, `base_sha`.
+- [ ] **Step 3: GREEN.** Implement strict dict validation (no private paths, no float SHAs, exact full-hex SHA); canonical_digest stable; a record validator must compare a supplied digest against the recomputed payload digest and reject any mismatched claim. Schema distinguishes `epoch_id`, `schema_version`, `portfolio_id`, `record_type`, `base_sha`.
 - [ ] **Step 4: Run GREEN** same command; expected zero failed assertions, non-zero exit blocks next task.
 - [ ] **Step 5: Commit** only new code/test files with `feat(portfolio-v2): add epoch identity and legacy-state firewall`.
 
@@ -114,7 +114,7 @@ Avoid touching product Python modules, model weights, V1 index fixtures, existin
 - Test: `tests/scripts/test_vip_v2_portfolio_authority.py`
 
 **Interfaces:**
-- `validate_operation(task: dict[str, object], *, grants: dict[str, object], active_leases: dict[str, int]) -> list[str]`. Returns list of blockers; no implicit permission. `grants` must be exact-epoch, signed/digest-bound/owner-record-backed for any privileged class; a bare `"allowed": true` is insufficient.
+- `validate_operation(task: dict[str, object], *, grants: dict[str, object], active_leases: dict[str, int]) -> list[str]`. Returns list of blockers; no implicit permission. `grants` must be exact-epoch, digest-bound and backed by an externally verified owner-authorization record for any privileged class; do not introduce an unsupported signature/minting mechanism. A bare `"allowed": true` is insufficient.
 - `LEASE_LIMITS_V1 = {"MODEL_MPS": 1, "ENV_ADMIN": 1}`. `LIGHTWEIGHT_CPU_TEST` uses disjoint-write + measured-resource principles from v5 and has no fabricated fixed count.
 - Represent `MODEL_DOWNLOAD`, `MODEL_RUNTIME`, `PROTECTED_MEDIA`, `PROVIDER_EGRESS`, `MAIN_MERGE`, `GATE_PROMOTION` as explicit default-DENY operations. The existence of a local checkpoint is **not** an authorization.
 
