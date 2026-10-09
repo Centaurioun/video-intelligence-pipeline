@@ -1,0 +1,260 @@
+# VIP V2 SigLIP2 Migration Implementation Plan
+
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking. **Repository override:** VIP's current `AGENTS.md` explicitly prefers independent, dependency-safe rolling-frontier execution and does **not** select stock per-inner-task subagent review automatically. The owner must select the execution method after reviewing this plan; follow repository-specific orchestration where it overrides this generic skill recommendation.
+
+**Goal:** Extend the completed local-first Video Intelligence Pipeline with separately reproducible native SigLIP2 Base and SigLIP2 SO400M semantic-retrieval representations, preserving exact V1 behavior, source/PTS/editing evidence contracts, and rollback.
+
+**Architecture:** One canonical VIP product codebase, a closed set of validated representation profiles, existing checked image/text callable runtime and SemanticSpace contract, and one model-width-aware float32 SQLite/vector indexing engine. First preserve and refresh V1; migrate to V2 Base; extend to SO400M; freeze three independent candidates for a later, **separately planned and authorized** benchmark. Spike repositories remain read-only technical evidence, not copied applications.
+
+**Tech Stack:** Python, NumPy float32, SQLite, pytest, FFmpeg/ffprobe, local-only Hugging Face Transformers/PyTorch native inference with explicit Apple MPS, optionally separate Metal-kernels runtime for future Q4. Use **exact environment locks proven at execution**; do not invent unverified V2 Base dependency versions.
+
+**Spec:** `docs/superpowers/specs/2026-10-09-vip-v2-siglip2-integration-design.md`  
+**Binding direction:** `docs/decisions/ADR-0002-post-completion-siglip2-migration-and-benchmark.md`  
+**Baseline preservation:** `docs/migrations/siglip2-post-completion/31_2026-10-09_V1_POST_DESIGN_BASELINE_PRESERVATION_RECEIPT.md`  
+**Plan status:** **PUBLISHED_FOR_OWNER_REVIEW; NO IMPLEMENTATION EXECUTION PERFORMED**.
+
+## Global Constraints
+
+1. **Exact preserved V1 code and design:** `preservation/vip-v1-post-v2-design-20261009` points to **3586eeaa904fc5a2e6a2745078611886f482f3de**. Do not move/delete this ref. Anchor any implementation worktree to that explicit SHA unless a new owner-approved source SHA supersedes it.
+2. Read current `AGENTS.md`, `docs/INDEX.md`, four `docs/project/` handoff/protocol files, ADR-0002, spec, refresh protocol, T001–T026 acceptance matrix, and current execution resource policy before starting. Verify live Git state and worktree cleanliness; no destructive reset/clean/force.
+3. The preserved branch is a **Git code/reference copy**, not a checkpoint/index/environment backup. Do not mark full V1 runtime reproducibility PASS without local model/runtime/test evidence.
+4. The **post-completion refresh receipt** (using `30_post-completion-refresh-receipt-template.yaml`) and `26_COMPLETION_AND_MIGRATION_READINESS_CHECKLIST.md` are hard implementation-entry gates. If unfinished, perform only separately authorized read-only/documentary reconciliation. Stop on any required FAIL/BLOCKED; do not treat this plan as overriding the frozen gate.
+5. **V1 -> native V2 Base -> native V2 SO400M -> separate three-way benchmark** (ADR-0002 order). May schedule independent non-model prep concurrently but must not promote an evidence-dependent candidate early.
+6. No model download, provider/cloud egress, protected/real archive execution, 400-hour indexing, production render/export, Gate promotion or dependency mutation merely from this plan. Real model acquisition/forward and any real-media step require current **specific authorizations** and pass their own preflights.
+7. Source immutable; semantic timestamps are MATCHED candidates, not edit points. Frame precision requires measured source-native integer PTS/timebase. Never derive VFR frames from seconds × nominal FPS.
+8. Keep V1 historical SiglipModel/SiglipProcessor adapter and its existing 768-D fixtures. Float32/L2 index values only, with precisely **3072 bytes per 768-D row** and **4608 bytes per 1152-D row**. No cross-space embeddings, cosine score comparisons or silent fallback.
+9. SO400M native frozen model identity from spike: `google/siglip2-so400m-patch14-384`, upstream `c65677ac77ca25276518923f7c58cbf5d81ea602`, checkpoint SHA-256 `9f4f4a49f908ef0c979bce8ff5a5c0e88882dc6c5dc4304387cbbd152558e2c2`; **384x384**, patch **14**, **1152-D** normalized float32 output. Treat first precision as a separately chosen and verified **FP16 or FP32** reference. Q4 mixed treatment is **272/328 quantized, 56 FP16, group size 32** and requires separate backend/identity verification. Q8 real inference **NOT_VERIFIED**. Do not mix precision-generated indexes.
+10. No direct editing of canonical main in an implementation worktree; exclusive writer per path/shared contract, isolated branches, frequent small commits, TDD for each behavior change, systematic debugging on unexpected failures, independent feature review, fresh suite verification before integration.
+11. This is **not** the three-arm benchmark execution plan. Later human labels, B16/B17 freeze, dataset/source authority, winner decision and full-archive indexing remain separate.
+12. The 2026-10-09 broad user approval authorized **preservation and plan preparation**, not unlimited future software/model/archive execution. Review and explicit execution method are required before code begins.
+
+## Review Focus
+
+Five failure cases especially easy to omit; each is assigned an explicit regression below:
+
+- **Same width but different model:** V1 768-D and V2 Base 768-D must have different immutable semantic spaces; Task 1 `test_v1_and_v2_base_768_spaces_never_match`.
+- **Crash tail with wider rows:** 1152-D truncated/extra uncommitted bytes must never become searchable, nor be “repaired” with 3072-B arithmetic; Task 2 `test_1152_tail_reconciles_only_uncommitted_bytes`.
+- **Misleading valid text vectors:** tokenizer BOS/EOS/padding mismatch must fail validation even if a vector has unit norm; Task 4 `test_siglip2_text_special_token_contract_rejects_inconsistent_ids`.
+- **Unauthorized source path triggers model initialization:** source-use permission must be checked **before** opening a real V2 runtime; Task 5 `test_rejected_source_does_not_open_v2_model`.
+- **MPS memory/fallback:** requested MPS unavailable/guard fails must block instead of loading on CPU or opportunistically shrinking safety reserve; Task 7 `test_so400m_memory_or_mps_blocked_without_load`.
+
+---
+
+## Before code: frozen baseline and implementation-gate checklist
+
+**Observed in this chat using GitHub:** the preservation branch exists at the exact post-report VIP main commit; GitHub comparison returned identical (ahead=0, behind=0, files=0). VIP PR #57 adopted the verified local-first V1 scope; previous experiment and controller receipts exist. **NOT_OBSERVED here:** independent execution-Mac V1 test suite, current live V1 model artifact bytes, currently running Python/torch versions, completion of the full 12-step post-completion refresh, current V2 Base local checkpoint/revision/hash, first live source authorization. Those are not silently counted as passed.
+
+**Allowed planning precondition:** obtain owner approval of this plan and choose execution method. Before Task 1 source edits, Task 0 must reach PASS for all applicable A–D and execution-specific E–G gates from checklist 26, or explicitly report NO_GO and refrain from implementation.
+
+## Task 0: Post-completion refresh and exact V1 baseline readiness (documentation / verification prerequisite)
+
+**Files:**
+- Read: `docs/migrations/siglip2-post-completion/19_POST_COMPLETION_REFRESH_PROTOCOL.md`, `26_COMPLETION_AND_MIGRATION_READINESS_CHECKLIST.md`, `30_post-completion-refresh-receipt-template.yaml`
+- Create (on future authorized execution branch): `docs/migrations/siglip2-post-completion/32_2026-10-09_POST_COMPLETION_REFRESH_RECEIPT.yaml` (name may be a versioned date suffix if used later; do not overwrite a prior receipt)
+- Modify upon verification: `docs/migrations/siglip2-post-completion/03_V1_BASELINE_SNAPSHOT.md`, `07_MIGRATION_SURFACE_SNAPSHOT.md`, `08_HARDCODE_AND_ASSUMPTION_REGISTER.md`, `13_DEPENDENCY_RUNTIME_COMPATIBILITY.md`, `14_TEST_AND_ACCEPTANCE_MATRIX.md`, `18_STALENESS_AND_REVERIFY_REGISTER.md` where evidence actually changes
+
+**Interfaces:** Consumes preservation SHA `3586eeaa...`; produces reviewed `refresh_receipt` with required PASS/BLOCKED status, final code-symbol/test map, and exact V1 model/runtime provenance.
+
+- [ ] **Step 1 — Verify live refs.** On the execution machine read remote URL, clean status, fetched `main`, and preservation branch SHA; compare to preserved SHA. Expected: immutable preservation ref is unchanged.
+- [ ] **Step 2 — Refresh final-V1 evidence.** Follow **all 12 steps** of `19_POST_COMPLETION_REFRESH_PROTOCOL.md` in order; record completion SHA, model/revision/weights/processor/preprocessing identity, acceptance suite commands/results, actual runtime, FFmpeg/ffprobe identity, current upstream primary-source citations and remaining gaps. Distinguish historical receipt evidence from fresh local measurements.
+- [ ] **Step 3 — Verify baseline tests.** Determine actual root `python` interpreter and `pytest` entrypoint in that environment. Candidate first commands, run from repository root and adjust only with documented environment evidence:
+  `PYTHONPATH=src:experiments python -m pytest -q experiments/persistent_local_index/tests tests/vip_fvs`
+  plus governed `scripts/verify-gate0.py`, `scripts/verify-gate1.py`, and `scripts/verify-workspace.sh` as applicable; capture exact exit codes and inherited failures. **Do not claim “all pass” if inherited verifier or tooling blocks.**
+- [ ] **Step 4 — Emit refresh receipt and readiness decision.** Complete the actual 30-template instance with exact source/runtime/test/gate facts; map 26 checklist A–G individually, including anything not observed. Verify YAML parses, all required fields present, and there is no unbacked PASS.
+- [ ] **Step 5 — Review and commit documentary refresh only.** Source-code work stays BLOCKED if required readiness fields remain blocked. No forced completion claim or no-op fake receipt.
+
+## Task 1: Closed, validated three-profile semantic-space contract
+
+**Files:**
+- Create: `experiments/persistent_local_index/model_profile.py`
+- Modify: `experiments/persistent_local_index/model_space.py` only as necessary for V2 compatibility while preserving V1 persisted identity semantics
+- Tests: `experiments/persistent_local_index/tests/test_model_profile.py` (new), `test_model_space.py` (existing)
+
+**Interfaces:**
+- Produces: `ModelProfile` frozen dataclass (profile_id, upstream model ID/revision, asset identities, image/text contract, width, output dtype, device/backend/precision identity); `validate_model_profile(profile: ModelProfile) -> None`; `profile_semantic_space(profile: ModelProfile) -> SemanticSpace`; `profile_row_width_bytes(profile: ModelProfile) -> int`.
+- V1 projection must preserve the exact V1 SemanticSpace fields/digest in preexisting generations. For V2, distinct **effective representation identity** (including preprocessing and a separately versioned precision policy) must feed the canonical SemanticSpace ID without mutating existing V1 manifest format. Use a versioned explicit profile identity field mapping rather than arbitrary concatenated “same-model” labels. If this cannot be achieved without a schema version change, design and review that migration before code.
+
+- [ ] **Step 1 — RED:** Write `test_v1_profile_recreates_preserved_semantic_space`, `test_v1_and_v2_base_768_spaces_never_match`, `test_so400m_profile_width_is_4608_bytes`, `test_incomplete_digest_or_revision_fails_closed`, and `test_changed_tokenizer_or_precision_changes_space`. Assert exact V1 field equality, distinct space IDs, and 3072/4608 row-byte results.
+- [ ] **Step 2 — Run:** `PYTHONPATH=src:experiments python -m pytest -q experiments/persistent_local_index/tests/test_model_profile.py`. Expected intentional RED against the pre-change implementation.
+- [ ] **Step 3 — GREEN:** Add minimal frozen profile validation and deterministic profile-to-existing-SemanticSpace conversion. Keep V1 constructor behavior intact; reject unresolved, mutable or unsupported profile metadata. Use `dtype="float32"` and normalization `"l2"`.
+- [ ] **Step 4 — Verify:** rerun focused tests plus existing `test_model_space.py`. Expected PASS for both suites before review.
+- [ ] **Step 5 — Commit:** profile/types/tests only; record exact source SHA and schema compatibility disposition.
+
+## Task 2: Profile-derived float32 vector write, commit, and crash-recovery geometry
+
+**Files:**
+- Modify: `experiments/persistent_local_index/storage.py`, `indexer.py`
+- Tests: `experiments/persistent_local_index/tests/test_storage.py`, `test_indexer.py`, `test_source_lifecycle.py`
+
+**Interfaces:**
+- Consumes: `GenerationSpec.space.embedding_dim`, fixed allowable float32 and Task 1 derived width.
+- Existing `reconcile_vector_tail(paths, conn, row_width_bytes: int)` remains, but all production callsites receive derived width.
+- Extend `_validate_vectors(normalized_vectors: np.ndarray, expected_rows: int, *, expected_dim: int) -> np.ndarray`.
+- Extend `append_source_segment(..., expected_dim: int)` without a silent production default; update callsites and tests. The implementer must inspect current positional/keyword usage before finalizing interface.
+
+- [ ] **Step 1 — RED:** Add `test_1152_append_commits_4608_bytes_per_row`, `test_1152_tail_reconciles_only_uncommitted_bytes`, `test_1152_wrong_width_rejected_before_write`, `test_768_legacy_append_and_restart_preserved`. Assert physical+SQLite committed bytes after restart and invalid shape refusing without modifying previous committed prefix.
+- [ ] **Step 2 — Run:** `PYTHONPATH=src:experiments python -m pytest -q experiments/persistent_local_index/tests/test_storage.py experiments/persistent_local_index/tests/test_indexer.py`. Expected at least new 1152 cases RED on existing 768 literals.
+- [ ] **Step 3 — GREEN:** Derive all row-byte math at the generation boundary; thread through `index_inputs`, `index_one_source`, append/validate and tail reconciliation. Do **not** alter SQLite's single-writer/commit authority or truncate a valid prefix when dimensions mismatch.
+- [ ] **Step 4 — Verify:** focused files, source-lifecycle regression, `test_search.py` and `test_search_materialization.py`. Expected PASS, 768/1152 isolation retained.
+- [ ] **Step 5 — Commit:** storage/indexer/tests only; flag shared-contract delta for dependent branches.
+
+## Task 3: Model-width-aware query and deterministic fake-vector test seam
+
+**Files:**
+- Modify only when required: `experiments/persistent_local_index/search.py`, `src/vip_fvs/retrieval_adapter.py`, `experiments/persistent_local_index/cli.py`
+- Tests: `experiments/persistent_local_index/tests/test_search.py`, `test_search_materialization.py`, `tests/vip_fvs/unit/test_retrieval_adapter.py`
+
+**Interfaces:** consumes `SemanticSpace.embedding_dim` and Task 1 profiles; real query remains same-`SemanticSpace` float32 normalized vectors. Fake-vector dimension is supplied explicitly and never invents a real profile.
+
+- [ ] **Step 1 — RED:** Add `test_exact_top_k_1152_vector_rows`, `test_wrong_space_or_768_query_refused_against_1152`, `test_fake_vectors_repeatable_at_768_and_1152`.
+- [ ] **Step 2 — Run:** `PYTHONPATH=src:experiments python -m pytest -q experiments/persistent_local_index/tests/test_search.py tests/vip_fvs/unit/test_retrieval_adapter.py`. Expected RED only where real coverage missing; if existing search already passes, record “existing green coverage” rather than manufacturing a code edit.
+- [ ] **Step 3 — GREEN only if needed:** Parameterize fake vector generator and CLI tests; avoid rewriting already-dynamic search. Keep exact tie-breaking and no cross-space raw score comparison.
+- [ ] **Step 4 — Verify:** above tests plus `test_search_materialization.py`, no mixed-index consumption.
+- [ ] **Step 5 — Commit:** only changed files/tests. This task can be independently reviewed alongside Task 2 if no overlapping writer paths.
+
+## Task 4: Native SigLIP2 Base processor/tokenizer and model adapter (offline synthetic and mocked first)
+
+**Files:**
+- Create: `experiments/persistent_local_index/siglip2_native.py`
+- Tests: `experiments/persistent_local_index/tests/test_siglip2_native.py`
+- Reference only: [SO400M native diagnostic](https://github.com/Centaurioun/vip-siglip2-so400m-browser-spike/blob/32722b227e81a5595239d46d65b7a52a4504ae94/native/diagnostic.py), `native/tokenization.py`, and Base browser provenance (do **not** import/browser-link them).
+
+**Interfaces:**
+- Produces `open_siglip2_session(profile: ModelProfile, model_root: Path, *, device: str) -> Siglip2Session` (only if a fully checked local bundle is supplied);
+- `Siglip2Session.encode_image_paths(paths: Sequence[Path]) -> np.ndarray`;
+- `Siglip2Session.encode_texts(texts: Sequence[str]) -> np.ndarray`.
+- Keep exact selected profile width, float32/L2 outputs, image preprocessing owned by processor, exact token IDs/mask/truncation/pad/pooling identity, and MPS/CPU device refusal rules. Actual session interface may adapt to avoid duplicate `embedding.py` machinery but must remain specified and reviewed before dependent Task 5.
+
+- [ ] **Step 1 — RED (no weights):** Add `test_siglip2_rejects_mutable_or_wrong_model_bundle`, `test_siglip2_disallows_remote_or_remote_code`, `test_siglip2_text_special_token_contract_rejects_inconsistent_ids`, `test_siglip2_mask_pad_truncation_pooling_contract`, `test_encoder_rejects_wrong_width_nonfinite_or_zero`, `test_mps_requested_unavailable_refused`.
+- [ ] **Step 2 — Run:** `PYTHONPATH=src:experiments python -m pytest -q experiments/persistent_local_index/tests/test_siglip2_native.py`. Expected RED for new contract before implementation; do not create a misleading RED by missing torch/pytest.
+- [ ] **Step 3 — GREEN:** Implement thin native AutoModel/AutoProcessor load/encode with local_files_only=True, trust_remote_code=False, use_safetensors=True, full asset digest before/after open; reject incomplete tokenizer/model config. No model weights acquire. Use mock/fake processor objects for tests and do not alter V1 Gate0 historical adapter.
+- [ ] **Step 4 — Verify:** focused module, existing `test_embedding.py` and `test_local_model.py`. Explicitly record tokenizer BOS/EOS 49406/49407 warning discrepancy as unresolved until reference evidence proves behavior; do not claim semantic correctness from numerical test.
+- [ ] **Step 5 — Commit:** adapter and tests only.
+
+## Task 5: Wire the checked V2 runtime and model-profile selection into VIP FVS/CLI
+
+**Files:**
+- Modify: `experiments/persistent_local_index/embedding.py`, `src/vip_fvs/cli.py`
+- Modify only if proven necessary: `src/vip_fvs/local_semantic.py`, `src/vip_fvs/retrieval_adapter.py`
+- Tests: `tests/vip_fvs/unit/test_local_semantic.py`, `tests/vip_fvs/integration/test_product_index_query.py`, `tests/vip_fvs/integration/test_cli_acceptance.py`, `experiments/persistent_local_index/tests/test_cli_e2e.py`
+
+**Interfaces:**
+- Produces `build_checked_profile_runtime(profile: ModelProfile, model_root: Path, *, device: str) -> CheckedLocalSemanticRuntime` or existing equivalent; one source of truth constructs SemanticSpace for index/query/prepare paths.
+- Integrates Task 4 image/text methods as exact callables; preserves existing `index-local`, `query-local`, `query-multi`, `prepare-real` authorization ordering and explicit fake mode.
+
+- [ ] **Step 1 — RED:** Add `test_v1_cli_default_preserved`, `test_v2_base_cli_selects_its_own_semantic_space`, `test_rejected_source_does_not_open_v2_model`, `test_query_uses_indexed_profile_not_default_v1`, `test_profile_mismatch_fails_before_embedding`.
+- [ ] **Step 2 — Run:** `PYTHONPATH=src:experiments python -m pytest -q tests/vip_fvs/integration/test_product_index_query.py tests/vip_fvs/integration/test_cli_acceptance.py`. Expected RED for new V2 features, pre-existing V1 tests stay green.
+- [ ] **Step 3 — GREEN:** Add one explicit closed profile flag/config selector, preserve existing V1 no-new-flag behavior, validate source authorization **before** real model load, and keep fake mode an explicit test-only selection.
+- [ ] **Step 4 — Verify:** targeted FVS + CLI suites and `tests/vip_fvs/unit/test_real_source_service.py`. Confirm no renderer/Gate3 behavior modifications.
+- [ ] **Step 5 — Commit:** CLI/session wiring and tests, no media payload.
+
+## Task 6: V2 Base candidate freeze and bounded native acceptance (separately authorized runtime stage)
+
+**Files:**
+- Add evidence receipt only after actual authorized execution: `docs/migrations/siglip2-post-completion/33_V2_BASE_RUNTIME_ACCEPTANCE_RECEIPT.yaml` (version if necessary)
+- Tests: `experiments/persistent_local_index/tests/test_siglip2_native.py`, `test_cli_e2e.py`, `tests/vip_fvs/integration/test_local_semantic_synthetic.py`
+
+**Interfaces:** consumes exact `google/siglip2-base-patch16-224` checkpoint revision, local bundle hash/processor inventory, resolved code/runtime provenance, and Task 4/5 session.
+
+- [ ] **Step 1 — Permission gate:** Confirm separately authorized native checkpoint acquisition **if absent** and real model load. Do not infer permission from documentation publication. If no frozen V2 Base local bundle, mark `BLOCKED_ASSET_AUTHORIZATION` and stop this task; Tasks 1–5 synthetic work cannot claim runtime eligibility.
+- [ ] **Step 2 — Freeze exact checkpoint:** Verify official immutable revision, checkpoint SHA-256, all processor/tokenizer asset SHA/digests, output width **from actual config and runtime** (expected 768), default text semantics and exact executable/dependency locks. Do not use browser-ONNX artifact identity as native authority.
+- [ ] **Step 3 — Execute one owner-approved bounded smoke:** explicitly local image+text fixture only, authentic attention mask, no cloud, record normalized [N,768] values, device/fallback/latency/memory, proven paired text/image reference behavior.
+- [ ] **Step 4 — Verify and review:** real smoke + all relevant tests, no space reuse, disabled egress; store sanitized receipt and exact candidate SHA. If BOS/EOS/token semantics unresolved, disposition **BLOCKED_SEMANTIC_CORRECTNESS**, not PASS.
+- [ ] **Step 5 — Freeze candidate:** only after both synthetic suite and separately authorized real runtime acceptance. Otherwise stop with evidence, no empty “success” commit.
+
+## Task 7: SO400M fixed 384/1152 native extension (synthetic first; runtime separately authorized)
+
+**Files:**
+- Modify: `experiments/persistent_local_index/model_profile.py`, `siglip2_native.py` only in profile-specific locations
+- Tests: `experiments/persistent_local_index/tests/test_siglip2_native.py`, `test_model_profile.py`, `test_embedding.py`
+
+**Interfaces:** uses Task 6 verified V2 Base candidate as source base; new SO400M profile must be exact `google/siglip2-so400m-patch14-384` at upstream `c65677ac77ca25276518923f7c58cbf5d81ea602` with weights SHA-256 `9f4f4a49f908ef0c979bce8ff5a5c0e88882dc6c5dc4304387cbbd152558e2c2`, image input 384, patch 14, output 1152.
+
+- [ ] **Step 1 — RED:** Add `test_so400m_image_input_384_patch14`, `test_so400m_has_1152_columns`, `test_so400m_uses_distinct_space_and_index`, `test_so400m_memory_or_mps_blocked_without_load`, `test_so400m_wrong_tokenizer_identity_rejected`. Mock model and memory snapshots; no checkpoint bytes required.
+- [ ] **Step 2 — Run:** `PYTHONPATH=src:experiments python -m pytest -q experiments/persistent_local_index/tests/test_siglip2_native.py experiments/persistent_local_index/tests/test_model_profile.py`. Expected new profile tests RED pre-implementation.
+- [ ] **Step 3 — GREEN:** register the narrow known SO400M geometry in the existing V2 native path; enforce known checkpoint hash and local processor identity; FP16/FP32 model dtype explicitly chosen and identity-bound; no Q4 dependency required for this stage. For Apple MPS, retain safe resource guard with **>=2 GiB post-load reserve**, no automatic CPU fallback or unsafe egress.
+- [ ] **Step 4 — Verify:** synthetic tests for both 768/1152 profiles, V1 regression. Add (but do not automatically execute) a guarded authentic smoke entrypoint if not already present.
+- [ ] **Step 5 — Commit:** only SO400M profile/runtime test deltas; exact Q4 behavior stays in spike until separately accepted.
+
+## Task 8: Explicitly authorized SO400M real MPS acceptance, with precision evidence
+
+**Files:**
+- Receipt after execution: `docs/migrations/siglip2-post-completion/34_SO400M_RUNTIME_ACCEPTANCE_RECEIPT.yaml`
+- Tests: same Task 7 tests; FVS bounded synthetic acceptance
+
+**Interfaces:** requires validated Task 7 SO400M runtime, exact known local checkpoint, explicit owner authorization for model use; separate per-precision/space index identifiers.
+
+- [ ] **Step 1 — Authorization and fresh hardware gate:** verify model use authorized, actual Mac MPS present, dependency lock exact, no fallback, local model SHA and processor assets intact, conservative available memory and >=2-GiB reserve.
+- [ ] **Step 2 — Confirm tokenizer semantics:** independently explain BOS/EOS 49406/49407 vs tokenizer 0..31999, pad/mask and final-sequence-position pooling behavior; require reference test before treating retrieval semantics as verified. If uncertain, stop at `NOT_VERIFIED`.
+- [ ] **Step 3 — One bounded run per separately approved session:** if authorized, run selected FP16 or FP32 first (not both by default), synthetic images+texts only; inspect genuine execution status and MPS placement, effective dtype, 1152 outputs, memory/swap, numerical validity, correspondence; do not rerun unrelated Q4/Q8 arms.
+- [ ] **Step 4 — Reconcile spike provenance:** compare actual VIP encoder output with frozen SO400M source reference under identical assets, tokenizer and precision; document any deviations, avoid claiming score parity without measured vector/ranking comparison.
+- [ ] **Step 5 — Accept or block:** independent review and fresh focused/regression suite, commit sanitized receipt only on valid data. Do not promote merely because spike had previously reported MPS PASS.
+
+## Task 9: Synthetic end-to-end FVS candidate and exact PTS/provenance isolation
+
+**Files:**
+- Tests: `tests/vip_fvs/integration/test_local_semantic_synthetic.py`, `test_product_index_query.py`, `test_multi_source_indexing.py`, `test_multi_source_retrieval.py`, `tests/vip_fvs/unit/test_refinement_adapter.py`, `tests/vip_fvs/unit/test_real_source_temporal_authority.py`
+- Modify product FVS source/refinement code **only** on a separately approved, demonstrated contract break; defaults unchanged.
+
+**Interfaces:** three candidate profiles/index roots with same synthetic source-sampling PTS; MATCHED semantic retrieval candidate must never become a measured source-native edit decision without existing refinement.
+
+- [ ] **Step 1 — RED:** Add `test_three_profiles_same_source_separate_generation`, `test_cross_space_query_refused`, `test_retrieval_hit_preserves_integer_pts_timebase`, `test_semantic_hit_not_binding_edit_interval`, `test_unauthorized_real_source_unread_and_no_model_open`.
+- [ ] **Step 2 — Run:** `PYTHONPATH=src:experiments python -m pytest -q tests/vip_fvs/integration/test_local_semantic_synthetic.py tests/vip_fvs/unit/test_refinement_adapter.py`. Capture failures; do not manufacture a test-red by misconfigured environment.
+- [ ] **Step 3 — GREEN:** keep existing source/sample/refinement path where correct; fix only missing profile/invocation binding; preserve MEASURED vs MATCHED and no nominal FPS interpolation. No protected media.
+- [ ] **Step 4 — Verify:** relevant real-source authorization and Gate3 unit suites with generated media where already supported, isolated index roots and immutable source hash.
+- [ ] **Step 5 — Commit:** relevant tests/provenance binding only; no edit/render behavior change without new approved design.
+
+## Task 10: Independent review, baseline comparison and versioned candidate handoff
+
+**Files:**
+- Create, only after accepted implementation: `docs/migrations/siglip2-post-completion/35_V2_CANDIDATE_HANDOFF_AND_ROLLBACK_RECEIPT.yaml`
+- Read: `docs/migrations/siglip2-post-completion/27_POST_MIGRATION_VERIFICATION_CHECKLIST.md`, `16_VERSION_PRESERVATION_AND_ROLLBACK.md`
+- Modify current project handoff only by independent reconciliation after evidence, following `docs/project/STATE_MAINTENANCE_PROTOCOL.md`.
+
+**Interfaces:** complete candidate code SHA(s), V1 and V2 Base and SO400M exact model/runtime/processor semantic identities, per-profile index/generation names and validated rollback reference.
+
+- [ ] **Step 1 — Fresh baseline difference:** compare against preserved `3586eeaa...`, prove no unrelated modifications to source/time/editorial/render contracts or historic V1 files; reject stale-base contract ownership collisions.
+- [ ] **Step 2 — Full applicable regression:** run authoritative exact V1, persistent-index, FVS and affected Gate suites in the verified execution environment; capture commands, exit codes and inherited workspace checker findings. **No completion claim based on tests listed but not run**.
+- [ ] **Step 3 — Independent code review:** review profile schema, real loader/tokens, storage 1152 write/recovery, fallbacks, authorization ordering, provenance and rollback. Resolve blockers via systematic debugging + new RED/GREEN tests within owner scope.
+- [ ] **Step 4 — Freeze eligible candidate refs:** only after actual acceptance, record immutable SHA and matching model/index/runtime artifacts; check V1 preserved ref untouched. Do not mutate or delete existing refs.
+- [ ] **Step 5 — Handoff:** record PASS/BLOCKED per model arm, scope boundaries, exact remaining permissions and evidence. Canonical main integration, benchmark activation and source access require the appropriate distinct owner approvals.
+
+## Separate future project: frozen three-arm retrieval benchmark — NOT EXECUTABLE FROM THIS PLAN
+
+After Task 10 eligible V1/V2 Base/SO400M states exist and authorization is explicit, write a **new** scoped Superpowers benchmark plan against:
+
+- `docs/benchmarks/siglip-three-way/B00_BENCHMARK_CHARTER.md`;
+- `docs/benchmarks/siglip-three-way/B16_PRE_EXECUTION_FREEZE_CHECKLIST.md`;
+- exact same authorized source bytes and integer PTS/timebase sample plan (B17);
+- preregistered queries, paired Turkish/English clusters, blinded graded human judgments, Success@1/5/10, nDCG, editorial usefulness/false positives, memory/latency/storage and paired analysis;
+- exact independent index roots; raw cosine magnitude not compared across model spaces;
+- separate owner decision for model winner, full archive, Gate promotion and production.
+
+The V1 seven-query anchor is a useful diagnostic probe, not the sole unbiased winner rule.
+
+## Dependency graph and allowed rolling-frontier scheduling
+
+```text
+Task 0: V1 post-completion readiness HARD GATE
+  -> Task 1: profile contract
+     -> Task 2: width-safe writer/SQLite recovery
+     -> Task 3: search/fake dimension tests (independent after Task 1)
+     -> Task 4: V2 native text/image adapter (independent after Task 1)
+  -> Task 5: runtime/CLI integration (depends Tasks 2,3,4)
+  -> Task 6: V2 Base real acceptance (needs current model/runtime authorization)
+  -> Task 7: SO400M profile extension
+  -> Task 8: SO400M real MPS acceptance (needs current model-use authorization)
+  -> Task 9: end-to-end profile/PTS regression (can run synthetic parts after Task 5)
+  -> Task 10: independent review/handoff, complete after applicable candidate gates
+  -> separately designed + authorized 3-arm benchmark
+```
+
+Do not manufacture artificial parallel work. Shared interfaces/model-space and storage contracts have one exclusive owner each; isolated execution worktrees and stable immutable candidate SHAs required. The repository's rolling BUILD/VERIFY/REPAIR frontier and resource lease policy supersede generic fixed subagent quotas. Heavy MPS calls are **serialized** and only scheduled after an explicit authorization and fresh safe memory preflight. Child work does not directly write protected canonical main.
+
+## Self-review / explicit approval gate
+
+- **Spec coverage:** V1 preserved, exact semantic/model profiles, tokenizer, loader, 768/1152 write/search, FVS+PTS, test/rollback, runtime/Q4 limits covered in Tasks 0–10. Broader archive, provider, editing, performance winner and benchmark execution correctly separate.
+- **Known open factual dependencies:** local V1 runtime final test snapshot, full refresh receipt, V2 Base exact native checkpoint, tokenizer BOS/EOS semantic correctness, exact approved execution runtime/permissions. **NOT_OBSERVED/BLOCKED**, not asserted passed.
+- **Types/ownership:** model_profile -> model_space -> encoder -> checked_runtime -> indexer/storage/search -> FVS; historic V1 callable contract retained; Task 2 changes source storage shared contract and must be exclusively owned.
+- **Red/green:** each behavior change has named failing tests, rerun command and minimal implementation step; no “PASS” asserted for tests not executed now.
+- **Readiness:** **PLAN_WRITTEN_FOR_OWNER_REVIEW; IMPLEMENTATION_NOT_STARTED**. After owner reviews this plan, obtain chosen repository-compliant execution method and separately scope any model acquisition / real forward / protected media before implementation. Broad consent to planning is not blanket runtime authorization.
