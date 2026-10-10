@@ -1,0 +1,57 @@
+{
+  "schema_version": "vip-h3-c05-owner-source-scope-disposition.v1",
+  "record_type": "OWNER_SOURCE_AUTHORITY_DISPOSITION",
+  "decision_date": "2026-10-11",
+  "decision": "UPHOLD_UNAUTHORIZED",
+  "decision_state": "EXPLICIT_OWNER_APPROVAL_RECORDED",
+  "approval_provenance": {
+    "source": "User's explicit approval in the ChatGPT Video Intelligence Pipeline conversation, following the assistant's specific request to approve UPHOLD_UNAUTHORIZED for H3-C05",
+    "authorization_type": "Maintain denial of source authority for exactly one path",
+    "scope_limit": "Owner approval is conversational; this record is not a cryptographic signature and cannot be used as a positive authorization for source modifications, source execution, or model/media operations"
+  },
+  "subject": {
+    "historical_task_id": "H3-C05",
+    "exact_path": "src/vip_fvs/multi_source_retrieval.py",
+    "source_authorization_result": "UNAUTHORIZED",
+    "effect": "Remain outside authorized write/execution scope under existing authority rules; do not grant or expand source authority",
+    "file_preservation": "Existing tracked file and all historical task, candidate, and review evidence remain intact; do not delete or revert the file as a consequence of this decision",
+    "not_a_revocation_of": "Historical accepted candidate's evidence or already completed reviews"
+  },
+  "evidence_anchors": {
+    "canonical_main_at_decision": "748818e867ce08ccc2367bad21df7d83eaf51d70",
+    "owner_authority_ref": "execution/execution-portfolio-20260924-v1/bootstrap",
+    "owner_authority_ref_verified_sha": "d766def9d22978328e8767ce7cc769956f41df15",
+    "original_owner_decision_packet": {
+      "path": "docs/decisions/2026-10-09-h3-c05-multi-source-retrieval-owner-decision.json",
+      "git_commit": "e74f8254c5f2bbea845ed085fc0aa2211a92afcd",
+      "blob_sha": "a51b8d55db8cee73297c24ccdef2e21a578cd526"
+    },
+    "diagnostic_report": {
+      "path": "docs/agent-runs/run-20261009-vip-v2-bootstrap-baseline-diagnostic/report.md",
+      "git_commit": "f3f4af50ba2ff2aee64eee5658775b0c262246b3"
+    },
+    "baseline_remediation": "e74f8254c5f2bbea845ed085fc0aa2211a92afcd",
+    "historical_prompt_index_closure": "7cd0f84969e3f4479cc773f76269bef09d1a8708",
+    "frozen_bootstrap_evidence": "c757995ad2b8398f70bef9b66adaa4b1f924c6b1",
+    "v1_preservation": "3586eeaa904fc5a2e6a2745078611886f482f3de"
+  },
+  "verified_authority_context": {
+    "local_ref_reported_in_diagnostic": "6f954a59584ae994b33d60cb20c3c7ce5ddd10f6",
+    "fetched_owner_ref_at_decision": "d766def9d22978328e8767ce7cc769956f41df15",
+    "previously_reported_policy_classifications": "19 distinct other paths AUTHORIZED_HISTORICAL; this exact path UNAUTHORIZED",
+    "current_repository_root_write_approval": "NOT_GRANTED",
+    "future_owner_action": "A future exact-path grant, if ever desired, requires a separate explicit owner decision and appropriately verified serialized authority artifact"
+  },
+  "non_authorizations": [
+    "No update to historical shared owner authority ref, resolver, source allowlist, or task packets",
+    "No main merge or Git branch/worktree destruction",
+    "No change to the frozen V2 Bootstrap BLOCKED state, Launch Pack, or product DAG",
+    "No V2 source implementation, model download/runtime, protected archive access, provider egress, Gate promotion, or production",
+    "No waiver or automatic PASS for preexisting workspace verifier failures"
+  ],
+  "follow_up": {
+    "next": "Use this exact disposition with historical prompt-index closure evidence during a separately authorized, independently reviewed bootstrap convergence/reconciliation.",
+    "verification": "Recheck exact current owner-authority SHA and source authorization outcome; report any delta separately without changing this decision retroactively.",
+    "main_publication": "This record is proposed on a separate documentation branch; canonical-main adoption is a separate GitHub PR action and is not implied by the owner's source-scope approval."
+  }
+}
