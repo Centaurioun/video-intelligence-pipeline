@@ -79,5 +79,12 @@
       "reason": "Historical blocked outcome remains unchanged and is not converted to readiness PASS."
     }
   ],
-  "adoption_rule": "Gate A remains inactive until exact owner acceptance of the final ADR and all coordinated normative changes at one frozen candidate SHA/tree and canonical adoption of all of them; a fresh exact-main scoped decision and its independent acceptance plus the single matching owner execution authorization are also required."
+  "adoption_rule": "Gate A remains inactive until exact owner acceptance of the final ADR and all coordinated normative changes at one frozen candidate SHA/tree and canonical adoption of all of them; a fresh exact-main scoped decision and its independent acceptance plus the single matching owner execution authorization are also required.",
+  "reviewed_candidate": {
+    "commit_sha": "7276d97964d6d3970d6482ee683e5430bf5019e8",
+    "tree_sha": "9d3f5043fcb6f760d6e4a735c3c635c833154440",
+    "base_sha": "bf605b9b9008c634607cedf2e42d7fb8f54aa9d1",
+    "independent_review": "docs/agent-runs/run-20261011-vip-v2-adr-entry-amendment/reviews/independent-contract-amendment-review-002.md",
+    "disposition": "READY_FOR_OWNER_REVIEW"
+  }
 }

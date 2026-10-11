@@ -1,6 +1,6 @@
 # VIP V2 ADR Two-Stage Entry Amendment — Run Report
 
-**Disposition:** `AMENDMENT_CANDIDATE_READY_FOR_INDEPENDENT_REVIEW`
+**Disposition:** `ADR_TWO_STAGE_AMENDMENT_READY_FOR_OWNER_REVIEW`
 **Status:** `PROPOSED_FOR_OWNER_REVIEW — NOT APPROVED — NOT ACTIVE — NOT AUTHORIZED_FOR_EXECUTION`
 **Authority base:** `origin/main@bf605b9b9008c634607cedf2e42d7fb8f54aa9d1`
 **Branch:** `codex/vip-v2-adr-two-stage-entry-amendment-20261011`
@@ -27,10 +27,19 @@ Task 0 remains `NO_GO_BLOCKED`; V2 Bootstrap remains `BLOCKED`; H3-C05 remains `
 
 ## Verification and remaining work
 
-The final candidate will be frozen and independently reviewed against the exact SHA/tree. JSON validity, existing predicate/step preservation, scope, diff hygiene, ancestry, and scoped privacy/secret safety remain to be completed after that review. Publication is authorized only as a Draft PR; the task stops after publication and fetch-back verification.
+The reviewed normative candidate is frozen at commit `7276d97964d6d3970d6482ee683e5430bf5019e8`, tree `9d3f5043fcb6f760d6e4a735c3c635c833154440`, based on `bf605b9b9008c634607cedf2e42d7fb8f54aa9d1`. Independent review 002 returned `READY_FOR_OWNER_REVIEW` for that exact SHA/tree. Its memo is `reviews/independent-contract-amendment-review-002.md`. The final PR branch will add only run-packet evidence recording that review and publication; no normative contract change will follow the reviewed SHA. Publication is authorized only as a Draft PR; the task stops after publication and fetch-back verification.
 
 ## Independent review and bounded repair
 
 The first frozen candidate `a0a1a470275225a522a02a1fb5e0eedae5b82136` (tree `95b67c815a5e7eb1c78ab82adcef707e351dce30`) received independent disposition `CHANGES_REQUIRED`. The reviewer identified an ambiguity: the amendment required fresh A–D disposition but did not expressly preserve the existing requirement that every Task 1-required A–D predicate satisfy its unchanged pass criteria. The exact candidate-bound memo is preserved at `reviews/independent-contract-amendment-review-001.md`.
 
 A bounded documentary repair now states that threshold in ADR-0002, authority scope, refresh interpretation, future launch packet, checklist Gate A section, implementation plan graph, and the activation-preconditions JSON. It preserves literal checklist `PASS`, qualified overlay statuses, and expressly permitted `NOT_APPLICABLE` semantics; it does not change any predicate or refresh step. This repair is a new candidate and requires a fresh independent review against its own exact SHA/tree before publication. Final SHA/tree and review disposition will be recorded below.
+
+
+## Final candidate and verification
+
+The independently reviewed contract candidate is `7276d97964d6d3970d6482ee683e5430bf5019e8` / tree `9d3f5043fcb6f760d6e4a735c3c635c833154440`. Review 002 returned `READY_FOR_OWNER_REVIEW`; review 001 remains preserved as a `CHANGES_REQUIRED` first-pass record. Static checks pass: exact 14-path scope, both JSON artifacts parse, all 56 A01–G05 predicate lines are identical to the base, Steps 1–13 are byte-identical, diff hygiene passes, base ancestry is verified, and an isolated Gitleaks scan of the 14 candidate files reports no leaks. No product tests were run.
+
+`scripts/verify-workspace.sh` ran on the isolated candidate branch and ended with five inherited workspace failures: branch is not `main`; reference-pack source/map integrity; prototype `.env.local` check; a legacy secret-scan match in `docs/audits/2026-10-08-branch-preservation-recovery-certification.json`; and source allowlist findings from broader pre-existing source files. It also emits associated historical/unauthorized source-auth inventory. These are not changed by this documentary candidate; the exact scoped checks above are separate.
+
+Gate A remains inactive. No Task 1, model, runtime, media, provider, benchmark, or production operation was performed or authorized by this proposal. Final Draft PR URL and fetched published head will be recorded after publication.
