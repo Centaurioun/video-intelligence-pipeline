@@ -188,3 +188,9 @@ Completion claim:
 `verification-before-completion`
 
 If the project state conflicts with this preparation package, current verified repository evidence wins.
+
+## Proposed pre-Gate-B synthetic execution handoff — not active
+
+**Status:** `PROPOSED_FOR_EXACT_OWNER_REVIEW — NOT APPROVED — NOT ADOPTED — NOT AUTHORIZED_FOR_EXECUTION`. The existing Task 0/Gate B blocked status and stop conditions remain binding until the exact coordinated amendment is accepted and canonically adopted. If adopted, only separately granted T2-SYN/T3-SYN/T4-SYN model-free slices may be scheduled concurrently after exact post-adoption base/interface checks and disjoint path ownership. T5-SYN is serial after the three exact interfaces are independently verified and accepted together and requires a separate later grant. Its test grant must include and side-effect-screen `tests/vip_fvs/unit/test_real_source_service.py`, plus negative no-model-open/no-asset/no-cache/no-network guards; otherwise narrow its source-authorization claim or defer it. Bind every grant to paths, operations, tests, environment, method, isolated branch/base, expiry and supersession. Adoption alone is not execution authority or READY status.
+
+Keep generated inputs and temporary outputs synthetic/test-managed. Do not access assets/caches, use network/provider/cloud, load or infer with a model, probe MPS/hardware, process real/protected media, benchmark, index the archive, promote a Gate, mutate canonical main, or alter Task 0 evidence. Preserve Task 0/Gate B `NO_GO_BLOCKED`, H, all 56 predicate identities/statuses, all 13 refresh steps, Gate A's Task 1-only scope, and all authentic model/runtime/media gates. The integration design spec was compared and no amendment is needed: it specifies design/interfaces, not an incompatible execution authorization rule.
