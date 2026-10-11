@@ -118,3 +118,7 @@ For Gate B/full migration, the package becomes actionable only after:
 6. any execution requiring model acquisition, protected media, or broader processing has the applicable current authorization.
 
 Without all applicable Gate A or Gate B activation conditions, this directory remains preparation only. Gate A makes only its exact Task 1 scope actionable; every other migration activity remains dormant until Gate B requirements pass.
+
+## Proposed pre-Gate-B synthetic slices — not active
+
+**Status:** `PROPOSED_FOR_EXACT_OWNER_REVIEW — NOT APPROVED — NOT ADOPTED — NOT AUTHORIZED_FOR_EXECUTION`. This proposed route does not alter the activation conditions above unless the owner accepts the exact coordinated ADR-0002 and subordinate contract tree and separately authorizes canonical adoption. Upon adoption, only the named model-free synthetic slices T2-SYN/T3-SYN/T4-SYN may be considered under separate exact grants; T5-SYN is serial after their interfaces are independently verified and accepted and requires its own later grant. All work must use exact plan paths and fresh base/interface checks. No slice is READY from this entrypoint, a prior Task 1 grant, or adoption alone. Task 0 and Gate B remain `NO_GO_BLOCKED`, and Gate B/full migration remains the gate for all authentic model/runtime/media operations and Task 6 onward. Refer to the plan's Proposed pre-Gate-B synthetic exception for boundaries, exclusions, and T5 test guards.

@@ -72,6 +72,14 @@ The permitted operations are limited to the accepted Task 1 frozen profile valid
 
 Gate A does not satisfy or change any checklist predicate, replace the full Task 0 `NO_GO_BLOCKED` decision, rewrite a blocked receipt, or grant Gate B readiness. Absent every condition above, Task 1 remains blocked.
 
+## Proposed separate synthetic Task 2–5 entry — not active
+
+**Status:** `PROPOSED_FOR_EXACT_OWNER_REVIEW — NOT APPROVED — NOT ADOPTED — NOT AUTHORIZED_FOR_EXECUTION`. This section takes effect only with exact owner acceptance and canonical adoption of the complete coordinated amendment. If adopted, it supersedes only the Task 2–5 implementation-entry wording in “Gate B Activation Preconditions”; all Gate B/full-migration predicates and operations remain unchanged. Adoption is not a worker grant or READY signal.
+
+After adoption, the owner may issue separate exact execution grants for T2-SYN (storage/indexer), T3-SYN (search/fake seam), and T4-SYN (mocked adapter). Their exact exclusive path lists are in the plan's Proposed pre-Gate-B synthetic exception. Each requires accepted Task 1 interfaces at the exact authorized base, an exact path/operation/test/environment/method/branch/base/expiry/supersession binding, and explicit synthetic-only side-effect boundaries. These three may run concurrently only with disjoint paths. T5-SYN is serial after all three exact interfaces are independently verified and accepted together and requires its own later grant. That grant must side-effect-screen `tests/vip_fvs/unit/test_real_source_service.py` and prove no model open, asset read, cache access, or network call; otherwise narrow the authorization-order claim to what the safe granted tests establish or defer T5.
+
+All four slices exclude dependencies/config mutation, model/processor/checkpoint/cache access or acquisition, network/provider/cloud, model load/inference/MPS/hardware checks, real/protected media, benchmark, full archive, production integration, Gate promotion, and canonical-main writes. Unsafe tests are not run. No slice changes Task 0/Gate B `NO_GO_BLOCKED`, H, any of the 56 predicate identities/statuses, protocol Steps 1–13, Gate A's Task 1-only scope, or evidence classifications. Tasks 6 onward and every authentic model/runtime/media gate remain under Gate B. Fresh exact-base and contract checks plus applicable independent verification are required before any slice is called READY.
+
 ## Required Post-Completion Sequence
 
 Once activated, the intended order remains:
