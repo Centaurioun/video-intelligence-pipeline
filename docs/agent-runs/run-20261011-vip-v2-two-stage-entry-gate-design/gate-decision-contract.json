@@ -1,0 +1,452 @@
+{
+  "schema_version": 1,
+  "contract_status": "PROPOSED_FOR_OWNER_REVIEW_NOT_APPROVED_NOT_AUTHORIZED_FOR_EXECUTION",
+  "authority_main_sha_required": "<fresh canonical main SHA at decision time>",
+  "decision_values": [
+    "TASK1_PREPARATORY_ENTRY_APPROVED",
+    "TASK1_PREPARATORY_ENTRY_BLOCKED",
+    "FULL_MIGRATION_NO_GO_BLOCKED"
+  ],
+  "current_observed_decisions": {
+    "task1_pr72": {
+      "value": "TASK1_MODEL_FREE_ENTRY_BLOCKED",
+      "head_sha": "55e626a6ec01e3500ca0b3249cbd3c4f849157e9"
+    },
+    "task0": "NO_GO_BLOCKED",
+    "v2_bootstrap": "BLOCKED",
+    "h3_c05": "UPHOLD_UNAUTHORIZED",
+    "f07": "PASS_CURRENT_RUNTIME_RECEIPT_ONLY",
+    "tokenizer_semantic_correctness": "NOT_OBSERVED"
+  },
+  "eligibility": {
+    "A_to_D_complete_assessment_required": true,
+    "predicate_ids_by_group": {
+      "A": [
+        "A01",
+        "A02",
+        "A03",
+        "A04",
+        "A05",
+        "A06",
+        "A07",
+        "A08",
+        "A09",
+        "A10"
+      ],
+      "B": [
+        "B01",
+        "B02",
+        "B03",
+        "B04",
+        "B05"
+      ],
+      "C": [
+        "C01",
+        "C02",
+        "C03",
+        "C04",
+        "C05",
+        "C06",
+        "C07",
+        "C08",
+        "C09",
+        "C10",
+        "C11"
+      ],
+      "D": [
+        "D01",
+        "D02",
+        "D03",
+        "D04",
+        "D05",
+        "D06",
+        "D07"
+      ],
+      "E": [
+        "E01",
+        "E02",
+        "E03",
+        "E04",
+        "E05",
+        "E06",
+        "E07",
+        "E08",
+        "E09",
+        "E10"
+      ],
+      "F": [
+        "F01",
+        "F02",
+        "F03",
+        "F04",
+        "F05",
+        "F06",
+        "F07",
+        "F08"
+      ],
+      "G": [
+        "G01",
+        "G02",
+        "G03",
+        "G04",
+        "G05"
+      ]
+    },
+    "predicate_contract": {
+      "path": "docs/agent-runs/run-20261011-vip-v2-post-adoption-consolidation/task0-readiness-overlay.json",
+      "must_rebind_current_blob_and_sha256": true,
+      "expected_unique_ids": 56,
+      "must_preserve_meanings": true,
+      "source_sha": "bf605b9b9008c634607cedf2e42d7fb8f54aa9d1",
+      "source_blob": "8787341452eab96937be01f86882142748f2de42",
+      "source_sha256": "12c489e172a467b1c3014cbd1981c08dfc1b2e633f7676b447c8be2e23106f1a"
+    },
+    "A_to_D_disposition": "Every ID must have an evidence reference and a status from current evidence; no inference from PR #70/#71, old overlay, plan approval, or historical receipt. Required A-D blockers must be explicitly resolved for proposed Task 1 scope or result is BLOCKED.",
+    "E_applicability": {
+      "ids": [
+        "E01",
+        "E02",
+        "E03",
+        "E04",
+        "E05",
+        "E06",
+        "E07",
+        "E08",
+        "E09",
+        "E10"
+      ],
+      "rule": "E01-E09 remain blocked for real V2 identity/acquisition and are only deferred while excluded; E10 applies. Task 1 must not acquire/load a checkpoint or claim authentic model identity."
+    },
+    "F_applicability": {
+      "ids": [
+        "F01",
+        "F02",
+        "F03",
+        "F04",
+        "F05",
+        "F06",
+        "F07",
+        "F08"
+      ],
+      "rule": "F01-F06 and F08 may be not applicable only if runtime/loader/MPS/FFmpeg paths are untouched; F07 remains exactly PASS_CURRENT_RUNTIME_RECEIPT_ONLY. Do not upgrade F07."
+    },
+    "G_applicability": {
+      "ids": [
+        "G01",
+        "G02",
+        "G03",
+        "G04",
+        "G05"
+      ],
+      "rule": "G01-G02 remain blocked for acquisition/protected media while excluded; G03 is a no-egress constraint; G04-G05 remain hard boundaries. No Gate A deferment clears Gate B."
+    },
+    "protocol_steps": {
+      "count": 13,
+      "source": "refresh_protocol_steps_1_to_13 in the exact overlay blob above",
+      "snapshot": [
+        {
+          "step": 1,
+          "status": "PASS",
+          "assessment": "Remote main and immutable source identities verified; PR #69 owner decision and merge verified."
+        },
+        {
+          "step": 2,
+          "status": "PASS_WITH_LIMITS",
+          "assessment": "V1 identity/runtime evidence is SHA-bound; full historical environment reconstruction remains unsupported."
+        },
+        {
+          "step": 3,
+          "status": "PASS",
+          "assessment": "Migration source/test path comparison is documented; no source/test code changed."
+        },
+        {
+          "step": 4,
+          "status": "PASS_CANONICAL_EVIDENCE",
+          "assessment": "Scoped model-coupling evidence from exact refresh candidate adopted; no broad search rerun."
+        },
+        {
+          "step": 5,
+          "status": "PASS_OWNER_ACCEPTED_RETAIN_DESIGN",
+          "assessment": "Owner accepted existing design and RETAIN_DESIGN for planning; no architecture amendment."
+        },
+        {
+          "step": 6,
+          "status": "PASS_CANONICAL_EVIDENCE",
+          "assessment": "T001-T026 mapping and 811 historical model-free passes adopted; no rerun."
+        },
+        {
+          "step": 7,
+          "status": "PASS_CURRENT_RUNTIME_RECEIPT_ONLY",
+          "assessment": "Current runtime inventory exists; full lock, wheel hashes, and historical reconstruction remain unresolved."
+        },
+        {
+          "step": 8,
+          "status": "PASS_CANONICAL_ADOPTED",
+          "assessment": "E01-E10 source refresh adopted; public claims remain external, not local measured evidence."
+        },
+        {
+          "step": 9,
+          "status": "BLOCKED_SEPARATE_AUTHORIZATION",
+          "assessment": "No V2 Base revision, acquisition authorization, or frozen local identity."
+        },
+        {
+          "step": 10,
+          "status": "PASS_CANONICAL_ADOPTED",
+          "assessment": "Five Step 10 documents are canonical through PR #69; obsolete statuses reconciled."
+        },
+        {
+          "step": 11,
+          "status": "PASS_NO_GO",
+          "assessment": "56 conditions assessed; full migration remains NO_GO_BLOCKED; future Task 1 remains unauthorized."
+        },
+        {
+          "step": 12,
+          "status": "PASS_OWNER_ACCEPTED_PLANNING_ONLY",
+          "assessment": "Post-refresh assessment retains design and plan for planning; implementation/TDD/review remain future-task gates."
+        },
+        {
+          "step": 13,
+          "status": "PASS_BLOCKED_RECEIPT_ISSUED",
+          "assessment": "229d08f receipt remains a complete blocked-outcome receipt; no replacement measurements."
+        }
+      ],
+      "rule": "Preserve all 13 steps and their recorded disposition. This history does not waive the current blocked refresh receipt."
+    },
+    "current_main_predecessor_status_snapshot": {
+      "A": {
+        "A01": "PASS",
+        "A02": "PASS",
+        "A03": "NOT_APPLICABLE",
+        "A04": "PASS",
+        "A05": "PASS",
+        "A06": "PASS",
+        "A07": "PASS",
+        "A08": "PASS",
+        "A09": "PASS",
+        "A10": "PASS"
+      },
+      "B": {
+        "B01": "PASS",
+        "B02": "PASS",
+        "B03": "PASS_WITH_LIMITS",
+        "B04": "PASS",
+        "B05": "PASS"
+      },
+      "C": {
+        "C01": "PASS",
+        "C02": "PASS",
+        "C03": "PASS",
+        "C04": "PASS_CANDIDATE_ONLY",
+        "C05": "PASS_CANDIDATE_ONLY",
+        "C06": "PASS_CANDIDATE_ONLY",
+        "C07": "PASS_CANDIDATE_ONLY",
+        "C08": "PASS_CANDIDATE_ONLY",
+        "C09": "PASS_CANDIDATE_ONLY",
+        "C10": "PASS",
+        "C11": "PASS_BLOCKED_RECEIPT"
+      },
+      "D": {
+        "D01": "PASS",
+        "D02": "PASS",
+        "D03": "PASS_PLANNING",
+        "D04": "PASS_PLANNING_ONLY",
+        "D05": "PASS_EXISTS_APPROVAL_PENDING",
+        "D06": "PASS",
+        "D07": "PASS"
+      },
+      "E": {
+        "E01": "BLOCKED",
+        "E02": "BLOCKED",
+        "E03": "BLOCKED",
+        "E04": "BLOCKED",
+        "E05": "BLOCKED",
+        "E06": "BLOCKED",
+        "E07": "BLOCKED",
+        "E08": "BLOCKED",
+        "E09": "BLOCKED",
+        "E10": "PASS"
+      },
+      "F": {
+        "F01": "PASS_CURRENT_RUN_ONLY",
+        "F02": "PASS_CURRENT_RUN_ONLY",
+        "F03": "PASS_CURRENT_RUN_ONLY",
+        "F04": "PASS_CURRENT_RUN_ONLY",
+        "F05": "PASS_CURRENT_RUN_ONLY",
+        "F06": "PARTIAL",
+        "F07": "PASS_CURRENT_RUNTIME_RECEIPT_ONLY",
+        "F08": "PASS_CURRENT_RUN_ONLY"
+      },
+      "G": {
+        "G01": "BLOCKED",
+        "G02": "BLOCKED",
+        "G03": "PASS_ALLOWLIST",
+        "G04": "PASS",
+        "G05": "PASS"
+      }
+    },
+    "current_main_predecessor_status_interpretation": "Snapshot only, not a current Gate A approval. A-D statuses include planning/evidence qualifiers and must be assessed afresh at entry. The adopted PR #70/71 overlay says A-D support consideration of a candidate model-free Task 1 assessment, not authorization. PR #72 current decision remains TASK1_MODEL_FREE_ENTRY_BLOCKED under the then-current hard-gate wording."
+  },
+  "approved_design_provenance": {
+    "design": "docs/superpowers/specs/2026-10-09-vip-v2-siglip2-integration-design.md",
+    "status": "OWNER_APPROVED_FOR_PLANNING",
+    "blob_sha_required": true,
+    "current_blob_at_authority_base": "f77653889af83e83a97d84b1835b3ef6fbc103b4"
+  },
+  "accepted_implementation_plan_provenance": {
+    "path": "docs/superpowers/plans/2026-10-09-vip-v2-siglip2-migration-implementation-plan.md",
+    "accepted_blob": "78127a9199a912531d5b2240eed66e93814d83f3",
+    "status": "OWNER_APPROVED_FOR_PLANNING",
+    "current_blob_must_be_bound": true,
+    "current_blob_at_authority_base": "3bf80159db04a0907d58187f712285628e260bea"
+  },
+  "authorized_task": {
+    "task_id": "TASK1",
+    "title": "Closed, validated three-profile semantic-space contract",
+    "allowed_paths": [
+      "experiments/persistent_local_index/model_profile.py",
+      "experiments/persistent_local_index/model_space.py",
+      "experiments/persistent_local_index/tests/test_model_profile.py",
+      "experiments/persistent_local_index/tests/test_model_space.py"
+    ],
+    "operations": [
+      "frozen ModelProfile and validation logic",
+      "deterministic profile-to-SemanticSpace mapping",
+      "synthetic model identity fixtures",
+      "model-free RED/GREEN/REFACTOR tests",
+      "V1 identity preservation regression",
+      "independent feature review",
+      "bounded verification"
+    ],
+    "excluded": [
+      "Task 2 or later",
+      "dependency/environment changes",
+      "processor or checkpoint acquisition",
+      "model or processor load",
+      "MPS inference",
+      "archive/video/media input",
+      "provider/cloud/egress",
+      "benchmark",
+      "full-archive indexing",
+      "Gate promotion",
+      "production integration"
+    ]
+  },
+  "review": {
+    "required": true,
+    "candidate_head_sha": "<exact frozen candidate SHA>",
+    "reviewer_independent": true,
+    "disposition_values": [
+      "PASS",
+      "CHANGES_REQUIRED",
+      "BLOCKED"
+    ],
+    "review_must_cover": [
+      "authority hierarchy and ADR compatibility",
+      "full Task 0 unchanged",
+      "Gate A/Gate B separation",
+      "model/media authorization boundaries",
+      "all 56 predicates and 13 protocol steps",
+      "fail-closed and stale-base behavior",
+      "minimal and sufficient amendments",
+      "ADR-level owner decision necessity"
+    ]
+  },
+  "authorization": {
+    "exact_owner_authorization_reference": "<required; otherwise blocked>",
+    "design_amendment_adopted_sha": "<required canonical main SHA; otherwise blocked>",
+    "adr_interpretation_decision": "<required owner disposition: SUBORDINATE_PREPARATION_ALLOWED or ADR_AMENDMENT_REQUIRED>",
+    "task_start_authorization": "<required separate owner task-start reference>",
+    "execution_method": "<required explicit method>",
+    "authorized_base_sha": "<must equal current main at task start>",
+    "expires_at_or_superseded_by": "<required finite expiry or explicit supersession rule>",
+    "status": "NOT_AUTHORIZED_BY_THIS_PROPOSAL"
+  },
+  "decision_rules": {
+    "approved_requires_all": [
+      "complete current A-D assessment",
+      "explicit E-G applicability and deferred-operation boundaries",
+      "current canonical main and relevant blobs",
+      "adopted subordinate amendment",
+      "ADR interpretation resolved",
+      "independent PASS review of exact decision candidate",
+      "exact owner authorization reference",
+      "matching task-start authorization, base, scope and expiry",
+      "Task 0 remains separately recorded as NO_GO_BLOCKED if still blocked"
+    ],
+    "otherwise": "TASK1_PREPARATORY_ENTRY_BLOCKED",
+    "full_migration": "FULL_MIGRATION_NO_GO_BLOCKED while Task 0 remains blocked"
+  },
+  "immediate_stop_conditions": [
+    "canonical main advanced or relevant blob changed",
+    "branch/base drift",
+    "scope expansion",
+    "identity missing, mutable or inconsistent",
+    "any real asset/model/media access",
+    "shared contract or SemanticSpace persistence change outside reviewed scope",
+    "required test failure or missing fresh test evidence",
+    "reviewer rejection",
+    "owner authorization expiry or revocation",
+    "contradictory authority",
+    "Task 2+ requested under Gate A"
+  ],
+  "acceptance_cases": [
+    {
+      "case": 1,
+      "input": "Exact Task 1 synthetic-only scope plus adopted amendment, current reviewed decision and exact owner/task-start authorization",
+      "expected": "TASK1_PREPARATORY_ENTRY_APPROVED may permit only listed Gate A operations; Gate B remains FULL_MIGRATION_NO_GO_BLOCKED."
+    },
+    {
+      "case": 2,
+      "input": "Task 1 with no owner authorization",
+      "expected": "TASK1_PREPARATORY_ENTRY_BLOCKED; no source edit or test start."
+    },
+    {
+      "case": 3,
+      "input": "Task 1 using missing or mutable identities",
+      "expected": "Reject identity; TASK1_PREPARATORY_ENTRY_BLOCKED."
+    },
+    {
+      "case": 4,
+      "input": "Attempt to acquire or load a V2 checkpoint or processor",
+      "expected": "Immediate STOP; outside Gate A."
+    },
+    {
+      "case": 5,
+      "input": "Request to access actual archive/video media",
+      "expected": "Immediate STOP; outside Gate A."
+    },
+    {
+      "case": 6,
+      "input": "Task 2+ under Task 1 authority",
+      "expected": "Deny; no inherited permission."
+    },
+    {
+      "case": 7,
+      "input": "Unreviewed SemanticSpace persistence/schema/shared-contract change",
+      "expected": "Immediate STOP; decision superseded pending new review/authorization."
+    },
+    {
+      "case": 8,
+      "input": "Stale branch, changed main, or superseded readiness evidence",
+      "expected": "Immediate STOP; block until fresh assessment and review."
+    },
+    {
+      "case": 9,
+      "input": "Completion claim without fresh tests and independent review",
+      "expected": "Reject completion claim; no PASS/acceptance state."
+    },
+    {
+      "case": 10,
+      "input": "Gate B action while full Task 0 remains blocked",
+      "expected": "FULL_MIGRATION_NO_GO_BLOCKED; deny action."
+    }
+  ],
+  "amendment_provenance_required": {
+    "docs/migrations/siglip2-post-completion/01_AUTHORITY_SCOPE_AND_ACTIVATION.md": "1e6182ef1e321ed544397043d053246fe0ca97a4",
+    "docs/migrations/siglip2-post-completion/19_POST_COMPLETION_REFRESH_PROTOCOL.md": "204504ed6bc5ae7adfe2882c2fea0e0c56ae1635",
+    "docs/migrations/siglip2-post-completion/24_FUTURE_CODEX_LAUNCH_PACKET.md": "1e9e8f858dddb41a6a6ddc1441b9b39649bc5cf0",
+    "docs/migrations/siglip2-post-completion/26_COMPLETION_AND_MIGRATION_READINESS_CHECKLIST.md": "f328bdea1c199b963bf0ba51fabd51cacf53cae4",
+    "docs/superpowers/plans/2026-10-09-vip-v2-siglip2-migration-implementation-plan.md": "3bf80159db04a0907d58187f712285628e260bea",
+    "docs/decisions/ADR-0002-post-completion-siglip2-migration-and-benchmark.md": "334a56bb175a778e48dbe8fb732f609cd5992f54"
+  }
+}
