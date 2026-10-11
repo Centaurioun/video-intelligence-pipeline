@@ -148,8 +148,8 @@
         },
         {
           "id": "C07",
-          "status": "PARTIAL",
-          "assessment": "One-run runtime versions/MPS facts exist; full frozen runtime lock remains missing.",
+          "status": "PASS_CANDIDATE_ONLY",
+          "assessment": "13_DEPENDENCY_RUNTIME_COMPATIBILITY.md was refreshed on the Task 0 candidate branch. Runtime lock and historical reconstruction limits are recorded separately under F07.",
           "evidence": "634bfed4; F07"
         },
         {
@@ -458,7 +458,7 @@
     "H3-C05": "UPHOLD_UNAUTHORIZED",
     "V2_Bootstrap_full_acceptance": "BLOCKED"
   },
-  "minimum_next_task": "Recover the exact existing environment/model paths from run 634bfed4 and capture the installed package inventory/lock digest, FFmpeg/ffprobe identity, Transformers source/module version and non-weight V1 config/tokenizer metadata. Existing-path read-only access is within this goal; no installation, download, model forward or media. If paths/environment are gone, obtain separate owner authority for a new current baseline. Then complete plan owner review, clarify 12-versus-13 wording and post-refresh Step 12 before implementation.",
+  "minimum_next_task": "No next task is authorized by this packet. A future narrowly scoped read-only runtime-evidence reconciliation may be proposed only after the owner reviews this exact packet and plan; any such task requires its own explicit scope and authorization. It must not install packages, download assets, run model inference, access media, or perform unrelated network research.",
   "authority_source_sha": "748818e867ce08ccc2367bad21df7d83eaf51d70",
   "candidate_sources": {
     "preserved_v1": "3586eeaa904fc5a2e6a2745078611886f482f3de",

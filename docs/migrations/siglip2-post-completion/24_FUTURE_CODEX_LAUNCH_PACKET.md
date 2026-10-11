@@ -63,7 +63,7 @@ READ FIRST, IN ORDER:
 15. docs/migrations/siglip2-post-completion/10_TARGET_MODEL_PROFILE_DESIGN.md
 16. docs/migrations/siglip2-post-completion/11_V1_TO_V2_BASE_RUNBOOK.md
 17. docs/migrations/siglip2-post-completion/14_TEST_AND_ACCEPTANCE_MATRIX.md
-18. <APPROVED_MIGRATION_DESIGN_PATH>
+18. `docs/superpowers/specs/2026-10-09-vip-v2-siglip2-integration-design.md` (`OWNER_APPROVED_FOR_PLANNING` only)
 19. `docs/superpowers/plans/2026-10-09-vip-v2-siglip2-migration-implementation-plan.md` (exact accepted SHA must be supplied after owner decision)
 
 Treat preserved V1 `3586eeaa904fc5a2e6a2745078611886f482f3de`, freshly verified canonical main, and the exact post-completion receipt as authority over preparation snapshots. If the receipt is missing or `BLOCKED`, do not begin migration implementation.

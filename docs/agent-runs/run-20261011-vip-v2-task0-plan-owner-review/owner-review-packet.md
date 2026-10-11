@@ -75,7 +75,7 @@ Checklist coverage is exactly A01–A10, B01–B05, C01–C11, D01–D07, E01–
 
 ## Blockers and uncertainties
 
-**Genuine blockers:** owner acceptance of this exact revised plan SHA; selection of a repository-compliant execution method; Task 0 required implementation-entry predicates/readiness decision; V2 Base acquisition authorization and frozen model/processor identity; any separate real inference and protected-media authorization.
+**Genuine blockers:** owner acceptance of this exact revised plan SHA; selection of a repository-compliant execution method; Task 0 required implementation-entry predicates/readiness decision; V2 Base acquisition authorization and frozen model/processor identity; any separate real inference and protected-media authorization. No next task is authorized by this packet; any further evidence reconciliation requires a separate exact scope and authorization.
 
 **Nonblocking uncertainty for this planning decision:** historical complete environment reconstruction and installable lock remain absent despite current-runtime F07 receipt; the V1 token warning's semantic significance remains unobserved. Neither establishes a design incompatibility. Resolve tokenizer semantics before relying on retrieval correctness and stop if the exact trace/reference check fails.
 
@@ -86,4 +86,4 @@ Checklist coverage is exactly A01–A10, B01–B05, C01–C11, D01–D07, E01–
 - Owner: separately decide whether Task 0 readiness gates are satisfied for a specifically bounded next action.
 - Owner: only if desired, issue an exact future implementation authorization and separately authorize model acquisition/inference or media access as applicable. No such authority is implied here.
 
-The suggested smallest first preparatory action is **NOT AUTHORIZED**: after plan acceptance and explicit method selection, make a read-only, exact-SHA Task 0 gate receipt reconciliation that records all required A–D predicates and names any applicable E–G gate before considering Task 1. Do not retrieve a model or access media as part of that action.
+Suggested smallest next task for later owner consideration, **NOT AUTHORIZED**: after plan acceptance and explicit method selection, a bounded read-only exact-SHA reconciliation of the Task 0 gate receipt could record all required A–D predicates and applicable E–G gates before considering Task 1. That proposal is not permission to access runtime/model paths, retrieve assets, infer, or process media; it requires a separate task scope and authorization.
