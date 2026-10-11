@@ -1,7 +1,7 @@
 # VIP V2 Task 1 Model-Free Entry Readiness
 
 **Decision candidate:** `TASK1_MODEL_FREE_ENTRY_BLOCKED`  
-**Independent review:** pending  
+**Independent review:** `PASS / ACCEPT` of decision candidate `17d1773ca761d886e8581b745e4b3228eb64d3a8`; see [review memo](reviews/independent-review-001.md)
 **Authority base:** `origin/main@bf605b9b9008c634607cedf2e42d7fb8f54aa9d1`  
 **Preserved V1:** `3586eeaa904fc5a2e6a2745078611886f482f3de`  
 **Current plan blob:** `3bf80159db04a0907d58187f712285628e260bea`  
@@ -24,7 +24,7 @@ This decision assesses only the accepted plan's Task 1 closed, validated three-p
 
 The current launch packet allows consideration of a future model-free Task 1 after independent scoped review and separate owner authorization, but also says not to begin until checklist 26 has no blocking items. The accepted plan makes Task 0 a hard gate before Task 1 source edits and says that a `NO_GO` disposition requires refraining from implementation. The current refresh receipt and Task 0 remain blocked. The owner's conditional authorization expressly does not amend that frozen hard gate.
 
-Because the applicable launch/plan language may prohibit implementation while this receipt is `BLOCKED`, the proposed disposition is `TASK1_MODEL_FREE_ENTRY_BLOCKED`. No Task 1 source or test implementation may begin unless the independent reviewer establishes from the current contracts that the scoped code-only pathway is permitted without waiving or changing the Task 0 hard gate. No waiver is inferred here.
+The applicable launch/plan language prohibits implementation while this receipt is `BLOCKED`, and no current authorized contract supersedes that prohibition for Task 1. The decision is therefore `TASK1_MODEL_FREE_ENTRY_BLOCKED`; the owner's conditional authorization has not taken effect. The independent reviewer accepted this exact disposition at candidate `17d1773ca761d886e8581b745e4b3228eb64d3a8` (memo linked above). No Task 1 source or test implementation may begin. Re-entry requires a current authorized contract revision that explicitly permits this exact model-free Task 1 while preserving the full Task 0 no-go and all excluded-operation boundaries, followed by any required exact-scope authorization.
 
 ## Preservation and sync facts
 
