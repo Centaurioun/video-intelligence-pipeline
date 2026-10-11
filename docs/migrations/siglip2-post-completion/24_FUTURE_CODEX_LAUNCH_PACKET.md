@@ -1,8 +1,10 @@
 # Future Codex Launch Packet — SigLIP2 Migration
 
-**Information state:** `TEMPLATE` + `REVERIFY_AT_V1_COMPLETION` + `NOT_AUTHORIZED_FOR_EXECUTION`
+**Information state:** `PROPOSED_STEP10_REFRESH` + `OWNER_PLAN_REVIEW_PENDING` + `TASK0_NO_GO_BLOCKED` + `NOT_AUTHORIZED_FOR_EXECUTION`
 
 ## Use Condition
+
+**This packet cannot start implementation.** Its presence, the approved-for-planning design, and a proposed or owner-accepted plan are not implementation authorization. Current Task 0 disposition is `NO_GO_BLOCKED`. Do not launch implementation unless the owner has accepted the exact revised plan SHA, an updated readiness receipt marks all required A–D predicates PASS, the first implementation task and repository execution method are selected, and any required model or media action has its own exact current authorization. Otherwise stop at `BLOCKED`.
 
 Do not use this packet to start implementation until:
 
@@ -17,15 +19,16 @@ Do not use this packet to start implementation until:
 
 Replace these placeholders from current repository evidence:
 
-- `<V1_COMPLETION_SHA>`
-- `<V1_COMPLETION_TAG_OR_NONE>`
-- `<CURRENT_MAIN_SHA>`
-- `<APPROVED_MIGRATION_DESIGN_PATH>`
-- `<CURRENT_IMPLEMENTATION_PLAN_PATH>`
-- `<V2_BASE_FROZEN_REVISION_OR_BLOCKED>`
-- `<V2_BASE_WEIGHTS_SHA256_OR_BLOCKED>`
-- `<AUTHORIZED_MODEL_ROOT_OR_BLOCKED>`
-- `<POST_COMPLETION_REFRESH_RECEIPT_PATH>`
+- `3586eeaa904fc5a2e6a2745078611886f482f3de` (preserved V1 source; local-first completion candidate `e956722a0fc2109eb4651ce728e919e691162511`)
+- `NONE`
+- `748818e867ce08ccc2367bad21df7d83eaf51d70` (refresh authority observation; refetch and verify before any future task)
+- `docs/superpowers/specs/2026-10-09-vip-v2-siglip2-integration-design.md` (`OWNER_APPROVED_FOR_PLANNING`)
+- `docs/superpowers/plans/2026-10-09-vip-v2-siglip2-migration-implementation-plan.md` (`PENDING_OWNER_PLAN_REVIEW`; proposed correction requires owner acceptance)
+- `BLOCKED`
+- `BLOCKED`
+- `BLOCKED`
+- `docs/agent-runs/run-20261011-vip-v2-task0-final-gap-reconciliation/refresh-receipt.yaml` at `229d08f564fb8c21a7a119fc900eaac82cb64cd0` (`BLOCKED`, complete blocked-outcome receipt)
+- Current runtime inventory: `docs/agent-runs/run-20261011-vip-v1-runtime-baseline-freeze/runtime-inventory.json` at `ce3f570016f3f13e9091fb6989f3a9d3ea783c7d` (`F07=PASS_CURRENT_RUNTIME_RECEIPT_ONLY`)
 
 Do not invent a missing value.
 
@@ -36,9 +39,11 @@ You are implementing the post-completion SigLIP2 migration for
 Centaurioun/video-intelligence-pipeline.
 
 AUTHORITATIVE START:
-- V1 completion SHA: <V1_COMPLETION_SHA>
-- V1 completion tag: <V1_COMPLETION_TAG_OR_NONE>
-- current canonical main: <CURRENT_MAIN_SHA>
+- V1 preserved source SHA: `3586eeaa904fc5a2e6a2745078611886f482f3de`
+- V1 local-first completion candidate: `e956722a0fc2109eb4651ce728e919e691162511`; release tag: `NONE`
+- canonical-main evidence snapshot: `748818e867ce08ccc2367bad21df7d83eaf51d70` (must be freshly verified)
+- accepted plan SHA and owner-acceptance receipt: `BLOCKED_PENDING_OWNER_DECISION`
+- readiness: `NO_GO_BLOCKED`; design: `OWNER_APPROVED_FOR_PLANNING`
 
 READ FIRST, IN ORDER:
 1. AGENTS.md
@@ -51,7 +56,7 @@ READ FIRST, IN ORDER:
 8. docs/migrations/siglip2-post-completion/00_README_AND_ENTRYPOINT.md
 9. docs/migrations/siglip2-post-completion/01_AUTHORITY_SCOPE_AND_ACTIVATION.md
 10. docs/migrations/siglip2-post-completion/19_POST_COMPLETION_REFRESH_PROTOCOL.md
-11. <POST_COMPLETION_REFRESH_RECEIPT_PATH>
+11. `docs/agent-runs/run-20261011-vip-v2-task0-final-gap-reconciliation/refresh-receipt.yaml` (`BLOCKED`; not implementation-entry clearance)
 12. docs/migrations/siglip2-post-completion/07_MIGRATION_SURFACE_SNAPSHOT.md
 13. docs/migrations/siglip2-post-completion/08_HARDCODE_AND_ASSUMPTION_REGISTER.md
 14. docs/migrations/siglip2-post-completion/09_PRESERVE_BOUNDARIES.md
@@ -59,12 +64,12 @@ READ FIRST, IN ORDER:
 16. docs/migrations/siglip2-post-completion/11_V1_TO_V2_BASE_RUNBOOK.md
 17. docs/migrations/siglip2-post-completion/14_TEST_AND_ACCEPTANCE_MATRIX.md
 18. <APPROVED_MIGRATION_DESIGN_PATH>
-19. <CURRENT_IMPLEMENTATION_PLAN_PATH>
+19. `docs/superpowers/plans/2026-10-09-vip-v2-siglip2-migration-implementation-plan.md` (exact accepted SHA must be supplied after owner decision)
 
-Treat the repository at <V1_COMPLETION_SHA>, the refreshed current-main evidence, and the completed receipt at <POST_COMPLETION_REFRESH_RECEIPT_PATH> as authority over pre-completion snapshot paths. If that receipt is missing or BLOCKED, do not begin migration implementation.
+Treat preserved V1 `3586eeaa904fc5a2e6a2745078611886f482f3de`, freshly verified canonical main, and the exact post-completion receipt as authority over preparation snapshots. If the receipt is missing or `BLOCKED`, do not begin migration implementation.
 
 TASK:
-Implement ONLY the approved V1 Base -> V2 Base migration plan.
+Do not start implementation unless the explicit Use Condition above is proven. Planning documents do not authorize implementation. After all gates pass and a separate implementation authorization is issued, implement ONLY the accepted V1 Base -> V2 Base scope.
 
 MANDATORY:
 - use isolated branch/worktree;
@@ -80,9 +85,9 @@ MANDATORY:
 - run verification-before-completion before any DONE claim.
 
 MODEL ACQUISITION:
-V2 Base frozen revision: <V2_BASE_FROZEN_REVISION_OR_BLOCKED>
-V2 Base weights SHA256: <V2_BASE_WEIGHTS_SHA256_OR_BLOCKED>
-authorized local model root: <AUTHORIZED_MODEL_ROOT_OR_BLOCKED>
+V2 Base frozen revision: BLOCKED
+V2 Base weights SHA256: BLOCKED
+authorized local model root: BLOCKED
 
 If any required model identity/authorization value is BLOCKED, do not
 download, infer, or substitute it. Complete all dependency-safe code/test
