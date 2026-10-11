@@ -268,3 +268,7 @@ This design does not create:
 Before implementation, this inferred design must be compared against the completed V1 repository.
 
 If final V1 already introduces an equivalent clean representation boundary, reuse it rather than layering another abstraction on top.
+
+## 2026-10-11 Controlled Task 0 Source Reconciliation
+
+Compared against preserved V1 `3586eeaa904fc5a2e6a2745078611886f482f3de` and current canonical main `748818e867ce08ccc2367bad21df7d83eaf51d70`. No closed `ModelProfile` exists in the current VIP source; the existing `SemanticSpace` remains the validated semantic identity, and `CheckedLocalSemanticRuntime` continues to accept explicit image/text callables plus that space. The CLI still constructs its real V1 semantic space from shared 768-wide constants. Writer/recovery is still 768-fixed while query reading consumes the space dimension. These findings match the already approved profile seam and width-aware writer requirement; they do not establish a duplicate abstraction or justify changing this design. The plan was subsequently accepted for planning only: exact reviewed blob `78127a9199a912531d5b2240eed66e93814d83f3`, owner decision on PR #69, merge `7f4a5ce1baf7de2aa580f1043502458336bf57fe`. Implementation remains unauthorized.

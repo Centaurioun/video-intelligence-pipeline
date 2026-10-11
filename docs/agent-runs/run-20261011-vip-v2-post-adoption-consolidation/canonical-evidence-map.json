@@ -1,0 +1,136 @@
+{
+  "schema_version": 1,
+  "run_id": "run-20261011-vip-v2-post-adoption-consolidation",
+  "verification_method": "GitHub commit API and local Git object/blob verification; remote refs refreshed before publication.",
+  "canonical_identity": {
+    "remote": "Centaurioun/video-intelligence-pipeline",
+    "branch": "main",
+    "sha": "7f4a5ce1baf7de2aa580f1043502458336bf57fe",
+    "remote_main_observation": "git ls-remote origin refs/heads/main returned exact SHA; GitHub commit API returned same SHA."
+  },
+  "immutable_inputs": [
+    {
+      "name": "preserved_v1",
+      "sha": "3586eeaa904fc5a2e6a2745078611886f482f3de",
+      "purpose": "Preserved V1 source identity."
+    },
+    {
+      "name": "task0_refresh_candidate",
+      "sha": "6396779e397dc9dba659f4887471de4c6d30aced",
+      "purpose": "Reviewed append-only refresh evidence for migration snapshots and model-free tests."
+    },
+    {
+      "name": "source_refresh_reconciliation",
+      "sha": "229d08f564fb8c21a7a119fc900eaac82cb64cd0",
+      "purpose": "E01-E10 source refresh, final gap reconciliation, and complete BLOCKED receipt."
+    },
+    {
+      "name": "v1_runtime_baseline",
+      "sha": "ce3f570016f3f13e9091fb6989f3a9d3ea783c7d",
+      "purpose": "Current V1 runtime inventory and F07 qualification."
+    },
+    {
+      "name": "pr69_adopted_head",
+      "sha": "3306f3767a34c90d2f9bcf4020609b5d65e27c9d",
+      "purpose": "Reviewed PR #69 head containing the accepted plan and final review evidence."
+    },
+    {
+      "name": "pr69_merge",
+      "sha": "7f4a5ce1baf7de2aa580f1043502458336bf57fe",
+      "purpose": "Owner-authorized documentation adoption merge; current remote main."
+    }
+  ],
+  "accepted_plan": {
+    "path": "docs/superpowers/plans/2026-10-09-vip-v2-siglip2-migration-implementation-plan.md",
+    "originally_reviewed_blob": "78127a9199a912531d5b2240eed66e93814d83f3",
+    "owner_decision": "https://github.com/Centaurioun/video-intelligence-pipeline/pull/69#issuecomment-6106143873",
+    "decision_scope": "OWNER_APPROVED_FOR_PLANNING; no implementation, model, media, provider, benchmark, or Gate authority.",
+    "current_plan_file_blob_on_base": "78127a9199a912531d5b2240eed66e93814d83f3",
+    "provenance_guard": "This consolidation creates a successor documentation blob. It records the accepted original blob without representing the successor as the reviewed blob."
+  },
+  "source_to_claim_map": [
+    {
+      "claim": "V1 identity, path comparison, historical receipt qualification, and test baseline",
+      "paths": [
+        "docs/migrations/siglip2-post-completion/03_V1_BASELINE_SNAPSHOT.md",
+        "docs/migrations/siglip2-post-completion/07_MIGRATION_SURFACE_SNAPSHOT.md",
+        "docs/migrations/siglip2-post-completion/08_HARDCODE_AND_ASSUMPTION_REGISTER.md",
+        "docs/migrations/siglip2-post-completion/14_TEST_AND_ACCEPTANCE_MATRIX.md"
+      ],
+      "sources": [
+        "6396779e397dc9dba659f4887471de4c6d30aced",
+        "3586eeaa904fc5a2e6a2745078611886f482f3de",
+        "7f4a5ce1baf7de2aa580f1043502458336bf57fe",
+        "988b8790cc45ad1c1093f0d1ebbae15ab0716f38",
+        "989c1bc6923833a11cfd11b7b756ef1f4ffbe192",
+        "634bfed47aec8464c8ca61b15c376f2950c21060"
+      ]
+    },
+    {
+      "claim": "Design seam and planning-only status",
+      "paths": [
+        "docs/migrations/siglip2-post-completion/10_TARGET_MODEL_PROFILE_DESIGN.md",
+        "docs/superpowers/plans/2026-10-09-vip-v2-siglip2-migration-implementation-plan.md"
+      ],
+      "sources": [
+        "6396779e397dc9dba659f4887471de4c6d30aced",
+        "78127a9199a912531d5b2240eed66e93814d83f3",
+        "7f4a5ce1baf7de2aa580f1043502458336bf57fe",
+        "docs/agent-runs/run-20261011-vip-v2-task0-plan-owner-review/owner-review-packet.md"
+      ]
+    },
+    {
+      "claim": "Synthetic test environment vs current V1 runtime receipt; F07 limit",
+      "paths": [
+        "docs/migrations/siglip2-post-completion/13_DEPENDENCY_RUNTIME_COMPATIBILITY.md"
+      ],
+      "sources": [
+        "6396779e397dc9dba659f4887471de4c6d30aced",
+        "ce3f570016f3f13e9091fb6989f3a9d3ea783c7d"
+      ]
+    },
+    {
+      "claim": "Staleness and refreshed acceptance states",
+      "paths": [
+        "docs/migrations/siglip2-post-completion/18_STALENESS_AND_REVERIFY_REGISTER.md",
+        "docs/migrations/siglip2-post-completion/26_COMPLETION_AND_MIGRATION_READINESS_CHECKLIST.md"
+      ],
+      "sources": [
+        "229d08f564fb8c21a7a119fc900eaac82cb64cd0",
+        "ce3f570016f3f13e9091fb6989f3a9d3ea783c7d",
+        "PR #69 owner decision"
+      ]
+    },
+    {
+      "claim": "E01-E10 source observations and response digests",
+      "paths": [
+        "docs/migrations/siglip2-post-completion/20_EXTERNAL_EVIDENCE_AND_SOURCE_PACK.md",
+        "docs/migrations/siglip2-post-completion/21_source-receipts.yaml"
+      ],
+      "sources": [
+        "229d08f564fb8c21a7a119fc900eaac82cb64cd0",
+        "docs/agent-runs/run-20261011-vip-v2-task0-final-gap-reconciliation/source-refresh.json"
+      ]
+    },
+    {
+      "claim": "Owner approval and non-authorization synchronized in future handoffs",
+      "paths": [
+        "docs/migrations/siglip2-post-completion/24_FUTURE_CODEX_LAUNCH_PACKET.md",
+        "docs/migrations/siglip2-post-completion/25_FUTURE_CHATGPT_ORCHESTRATOR_HANDOFF.md",
+        "docs/migrations/siglip2-post-completion/26_COMPLETION_AND_MIGRATION_READINESS_CHECKLIST.md"
+      ],
+      "sources": [
+        "https://github.com/Centaurioun/video-intelligence-pipeline/pull/69#issuecomment-6106143873",
+        "7f4a5ce1baf7de2aa580f1043502458336bf57fe",
+        "3306f3767a34c90d2f9bcf4020609b5d65e27c9d"
+      ]
+    }
+  ],
+  "known_limits": [
+    "No tests, model inference, model hashing, asset acquisition, media access, or external-source research was repeated.",
+    "The 811-pass result, G03 1,290-pass result, and one-pair synthetic MPS pass remain historical receipts.",
+    "F07 is current-runtime receipt only; no installable lock, wheel hashes, or full historical environment reconstruction is established.",
+    "Tokenizer emitted IDs, embedding-table row count, and semantic correctness remain NOT_OBSERVED.",
+    "Full migration remains NO_GO_BLOCKED; H3-C05 remains UPHOLD_UNAUTHORIZED; V2 Bootstrap full acceptance remains BLOCKED."
+  ]
+}

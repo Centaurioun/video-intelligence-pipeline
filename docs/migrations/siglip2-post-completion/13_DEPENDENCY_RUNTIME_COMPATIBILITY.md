@@ -216,3 +216,13 @@ As of this preparation snapshot:
 - exact future So400m runtime compatibility/memory envelope: `NOT_OBSERVED`.
 
 These are intentionally deferred to post-completion verification.
+
+## 2026-10-11 Controlled Task 0 Environment Observation
+
+Package metadata was read from the already-existing ``<repo>/.venv/bin/python`` environment without importing model libraries or opening any model assets. The interpreter resolves to Python **3.14.7** on Darwin **25.6.0 arm64**. Installed metadata observed: pytest **8.3.3**, NumPy **2.5.3**, Pillow **12.3.0**, and PyTorch **2.14.1**. Transformers, tokenizers, and SentencePiece are not installed in this test environment. FFmpeg and ffprobe resolve to `/opt/homebrew/bin/{ffmpeg,ffprobe}`, both **9.0.2**.
+
+The Python/pytest/NumPy/Pillow values match the prior preflight record at `b296b5ca5a805d151412cf848fa397266fe23052`. The PyTorch presence/version is newly recorded package metadata only. This environment is the synthetic test environment; it is **not established as the frozen final V1 model runtime**. No package was installed, no model was loaded, and no MPS availability/inference probe was performed. Transformers/tokenizer/runtime compatibility, exact final V1 lock/receipt, model-local loader behavior and MPS/fallback state remain `NOT_OBSERVED` or `BLOCKED` as itemized in the Task 0 readiness matrix.
+
+### Current-runtime receipt qualification
+
+The separate SHA-bound receipt `docs/agent-runs/run-20261011-vip-v1-runtime-baseline-freeze/runtime-inventory.json` at `ce3f570016f3f13e9091fb6989f3a9d3ea783c7d` is the current runtime baseline for the prior verified local V1 run. Checklist F07 is exactly `PASS_CURRENT_RUNTIME_RECEIPT_ONLY`: the inventory supports current receipt evidence and matched recorded package versions, but it is not an installable lock, wheel hashes, or full historical environment reconstruction. The `.venv` observation above remains only the synthetic test environment and is not substituted for that runtime receipt.

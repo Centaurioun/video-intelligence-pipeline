@@ -1,0 +1,51 @@
+# VIP V2 Task 0 Post-Adoption Evidence Consolidation
+
+**Run:** `run-20261011-vip-v2-post-adoption-consolidation`
+**Role:** independent documentary integration and readiness controller
+**Disposition before review:** `TASK0_DOCUMENTARY_CONSOLIDATION_PARTIAL_PENDING_REVIEW`
+**Authority base:** `main@7f4a5ce1baf7de2aa580f1043502458336bf57fe`
+**Candidate branch:** `codex/vip-v2-task0-post-adoption-consolidation-20261011`
+
+## Scope and authority
+
+This run reconciles already verified documentation evidence after owner-approved PR #69. It does not modify product or test code and does not repeat any synthetic test, authentic V1 inference, model hashing, asset acquisition, media operation, provider/cloud operation, benchmark, or source research. The pre-existing dirty local checkout was left unchanged; all candidate edits are in a worktree based exactly on the verified remote-main merge SHA.
+
+The owner-approved plan status is `OWNER_APPROVED_FOR_PLANNING`. The durable PR #69 owner comment accepts exact original plan blob `78127a9199a912531d5b2240eed66e93814d83f3`; PR #69 adopted head is `3306f3767a34c90d2f9bcf4020609b5d65e27c9d`; merge/current main is `7f4a5ce1baf7de2aa580f1043502458336bf57fe`. The successor plan file created by this consolidation is not represented as the originally reviewed blob. Planning approval grants no implementation authority.
+
+## Verified immutable source identities
+
+`canonical-evidence-map.json` records the exact input SHAs, GitHub API verification, accepted-plan provenance, and source-to-claim mappings. Live `origin/main`, GitHub's commit API, and the local worktree all agreed on `7f4a5ce1baf7de2aa580f1043502458336bf57fe`. PR #69 is merged, and its owner comment records planning-only acceptance and `NO_GO_BLOCKED`.
+
+## Documentary reconciliation
+
+Adopted only the evidence-backed appendices for migration documents 03, 07, 08, 10, 13, 14, and 18 from refresh candidate `6396779e397dc9dba659f4887471de4c6d30aced`, and source documents 20 and 21 from reconciliation `229d08f564fb8c21a7a119fc900eaac82cb64cd0`. Corrected references so that the synthetic `.venv` is not confused with the V1 runtime baseline, incorporated current-runtime receipt `ce3f570016f3f13e9091fb6989f3a9d3ea783c7d`, preserved historical test counts and assertions, and separated accepted plan provenance from its successor documentation blob.
+
+Reconciled obsolete pending-review and proposed-adoption states in documents 24, 25, and 26. Updated the adopted migration plan's status line and planning-only provenance. The original accepted plan blob and technical plan remain preserved.
+
+## Readiness disposition
+
+`task0-readiness-overlay.json` carries forward exactly the existing A01–G05 predicates (56 unique IDs) and protocol Steps 1–13, with predecessor state and successor assessment side by side. The preparation documents and owner-approved planning state are now canonical. It distinguishes historical receipts from fresh consolidation checks and documents newly adopted claims separately.
+
+- Full migration Task 0 remains `NO_GO_BLOCKED`.
+- V2 Bootstrap full acceptance remains `BLOCKED`.
+- H3-C05 remains `UPHOLD_UNAUTHORIZED`.
+- F07 remains exactly `PASS_CURRENT_RUNTIME_RECEIPT_ONLY`.
+- Tokenizer semantic uncertainty remains `NOT_OBSERVED`.
+- A–D are assessed as satisfied for planning/readiness purposes. This permits only a candidate future model-free Task 1 entry assessment; it does not authorize Task 1.
+- E01–E09 and G01–G02 stay blocked for real V2/model/media execution. Their deferral for the first task is conditional on a strictly model-free scope. F07 remains receipt-only; no full lock is claimed.
+
+## Independent review
+
+Review is required against the exact candidate SHA/tree after the documentary diff is frozen. The reviewer must check the exact documentation diff, each source-to-claim mapping, preserved historical language, accepted-plan provenance, all 56 predicates, all 13 protocol steps, path allowlists, structured-data validity, and scoped privacy/security scans. The exact review binding and final disposition will be recorded in the independent review memo. The 811 synthetic tests and other historical execution receipts will not be rerun.
+
+## Verification record
+
+- Structured data: both run-packet JSON files parse; `21_source-receipts.yaml` parses and contains E01–E10 in order.
+- Readiness overlay: 56 exact unique A01–G05 IDs and protocol Steps 1–13 verified; F07 and no-go/authorization invariants checked mechanically.
+- Scope: 17 candidate changed paths matched the explicit documentation/run-packet allowlist; no product or test code paths changed.
+- Diff hygiene: `git diff --cached --check` passed after removing Markdown trailing whitespace.
+- Scoped secret scan: Gitleaks 8.30.1 scanned the 17 candidate paths; no findings.
+- Workspace verifier: `scripts/verify-workspace.sh` ran and failed with five inherited/current-workspace classes, all outside the candidate diff: isolated branch is not `main`; reference-pack source/map integrity; prototype `.env.local` absent; high-confidence scan match in the existing `docs/audits/2026-10-08-branch-preservation-recovery-certification.json`; and 20 existing source-authorization path findings. The result is not reported as PASS. The changed-path scan found no secrets.
+- Historical evidence: no test suite, inference, model hash, model/checkpoint acquisition, media processing, or external-source fetch was performed.
+
+Independent review, branch-protection/check requirements, remote branch publication, PR state, and fetch-back remain pending. Do not claim adoption or remote synchronization until those are observed.

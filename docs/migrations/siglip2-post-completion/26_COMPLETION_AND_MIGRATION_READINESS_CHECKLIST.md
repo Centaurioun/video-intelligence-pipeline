@@ -15,7 +15,9 @@ Status values:
 
 A required `FAIL` or `BLOCKED` prevents migration implementation.
 
-## 2026-10-11 SHA-Bound Current-Evidence Amendment
+## 2026-10-11 SHA-Bound Current-Evidence Amendment (Pre-PR #69 Merge)
+
+The following status is an immutable description of evidence as recorded before PR #69 merged. Its pending-plan and proposed-adoption statements are superseded by the post-adoption successor overlay below; the historical matrix and receipts remain preserved.
 
 This dated evidence overlay supplements the reusable checklist below; it does not change any condition ID, meaning, checkbox, or the A–G/Go-No-Go structure. Authority base: canonical main `748818e867ce08ccc2367bad21df7d83eaf51d70`. Preserved V1: `3586eeaa904fc5a2e6a2745078611886f482f3de`. Evidence sources: Task 0 refresh `6396779e397dc9dba659f4887471de4c6d30aced`; V1 artifact identity `989c1bc6923833a11cfd11b7b756ef1f4ffbe192`; bounded authentic synthetic MPS receipt `634bfed47aec8464c8ca61b15c376f2950c21060`; cross-repository comparison `61e22acffcc3dcfeddeaa2f4a2b40e0f8693c74a`; gap reconciliation and E01–E10 refresh `229d08f564fb8c21a7a119fc900eaac82cb64cd0`; current runtime/F07 receipt `ce3f570016f3f13e9091fb6989f3a9d3ea783c7d`; separate G03 receipt `988b8790cc45ad1c1093f0d1ebbae15ab0716f38` (product candidate `e956722a0fc2109eb4651ce728e919e691162511`). The exact condition-by-condition evidence dispositions are in the linked [56-item Task 0 matrix](../../agent-runs/run-20261011-vip-v2-task0-plan-owner-review/task0-gate-matrix.json), whose SHA-256 is `594aa9d79af2384594abf149a5fb50f8db61ae4b84ea6112b871faeb5110b860`; it contains each existing A01–G05 ID once and retains the original meanings. Matrix `PASS_*`, `PARTIAL`, and `BLOCKED` qualifiers describe evidence scope and do not check any template box or mean implementation readiness.
 
@@ -29,7 +31,13 @@ Current evidence distinctions:
 - **Semantic uncertainty:** token IDs, embedding-table row count, and model/tokenizer semantic correctness remain `NOT_OBSERVED`.
 - **Current decision:** `NO_GO_BLOCKED`. The GO box below remains unchecked. H3-C05 remains `UPHOLD_UNAUTHORIZED`; V2 Bootstrap remains `BLOCKED`.
 
-The five Step 10 documents are proposed on PR #69's isolated review branch: runbooks 11 and 12, launch/handoff documents 24 and 25, and this checklist. Their proposal is not canonical adoption. Independent review status and the exact reviewed candidate are recorded in the linked [owner-review packet](../../agent-runs/run-20261011-vip-v2-task0-plan-owner-review/owner-review-packet.md) and its review memo. Canonical adoption remains a separate owner decision.
+The five Step 10 documents were adopted by PR #69. The owner decision and original review provenance remain recorded in the [owner-review packet](../../agent-runs/run-20261011-vip-v2-task0-plan-owner-review/owner-review-packet.md), PR #69's durable owner comment, and the exact merge SHA above.
+
+## 2026-10-11 Post-Adoption Successor Overlay
+
+The owner accepted original migration-plan blob `78127a9199a912531d5b2240eed66e93814d83f3` for planning through the durable PR #69 decision; PR #69 merged at canonical `main@7f4a5ce1baf7de2aa580f1043502458336bf57fe`. The accepted plan status is `OWNER_APPROVED_FOR_PLANNING`; the successor plan document is not the originally reviewed blob, and no implementation authority was granted. Step 10 documents 11, 12, 24, 25, and this checklist were adopted through that merge. The requested migration snapshot/test/runtime updates (03, 07, 08, 10, 13, 14, 18) and source refreshes (20, 21) are reconciled in the current consolidation candidate.
+
+The successor [Task 0 readiness overlay](../../agent-runs/run-20261011-vip-v2-post-adoption-consolidation/task0-readiness-overlay.json) and [remaining gates](../../agent-runs/run-20261011-vip-v2-post-adoption-consolidation/remaining-gates.md) preserve all 56 A01–G05 condition IDs and protocol Steps 1–13. F07 remains exactly `PASS_CURRENT_RUNTIME_RECEIPT_ONLY`; tokenizer semantic uncertainty remains `NOT_OBSERVED`. Full Task 0 / V2 Bootstrap readiness remains `NO_GO_BLOCKED` / `BLOCKED`. The overlay may identify a candidate future strictly model-free Task 1 assessment if applicable A–D conditions are satisfied; it is not a GO decision or Task 1 execution authorization. A separate independently reviewed exact-scope readiness decision and owner execution authorization remain necessary.
 
 ## A. V1 Completion Identity — Required
 

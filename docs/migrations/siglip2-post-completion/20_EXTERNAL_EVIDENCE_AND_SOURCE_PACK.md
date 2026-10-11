@@ -190,3 +190,13 @@ Before migration implementation:
 - update changed assertions;
 - preserve this historical capture through Git history;
 - never silently treat changed upstream `main` as the same frozen model.
+
+## 2026-10-11 — Append-only E01–E10 source refresh
+
+The ten recorded official sources were re-fetched on 2026-10-11 at the exact URLs in 21_source-receipts.yaml. The current retrieval status, response-body SHA-256 values, observed revision identifiers, assertion-by-assertion comparison, same-site PyTorch documentation redirects, and migration implications are recorded in:
+
+docs/agent-runs/run-20261011-vip-v2-task0-final-gap-reconciliation/source-refresh.json
+
+E01–E06, E09 and E10 continue to support the prior general paper, model-family, geometry and preprocessing assertions. E07 and E08 stable documentation pages now resolve to the PyTorch 2.14 documentation set. Current Hugging Face main targets observed were 75de2d55ec2d0b4efc50b3e9ad70dba96a7b2fa2 for SigLIP2 Base and e8e487298228002f3d8a82e0cd5c8ea9c567f57f for SO400M. The existing design's pinned SO400M revision remains untouched; the retrieved mutable main page does not freeze its runtime identity. No V2 Base revision was selected, and no design or checkpoint change is implied.
+
+The public SigLIP2 documentation's class defaults are not a substitute for serialized checkpoint configuration. The refreshed Base and SO400M config pages report text vocab_size=256000; the documentation describes a 32000 Siglip2TextConfig default. Neither source establishes V1 tokenizer behavior or explains the recorded V1 warning. Public sources remain OFFICIAL_EXTERNAL evidence, not local MEASURED evidence.

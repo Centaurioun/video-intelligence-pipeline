@@ -97,6 +97,47 @@ Minimum acceptance:
 
 Freeze the So400m candidate only after this gate.
 
+## 2026-10-11 Controlled Task 0 Test Mapping
+
+**Code/test source:** canonical and preserved V1 migration surface at `748818e867ce08ccc2367bad21df7d83eaf51d70` / `3586eeaa904fc5a2e6a2745078611886f482f3de` (relevant source/test paths are identical). **Exact pre-existing evidence:** the seven-file 125-test receipt from preflight commit `b296b5ca5a805d151412cf848fa397266fe23052`, imported unchanged at `docs/agent-runs/run-20261011-vip-v2-task0-controlled-refresh/preflight-checks.json`. **Additional execution:** `docs/agent-runs/run-20261011-vip-v2-task0-controlled-refresh/test-execution-results.json`.
+
+The additional acceptance scope was the six remaining `experiments/persistent_local_index/tests/test_*.py` modules plus the complete `tests/vip_fvs/` test tree. After fixture pre-screening, the additional command collected 699 tests: 689 passed and 10 `test_media_pts.py` cases skipped because the inherited synthetic `/tmp/opt_media/{cfr,vfr}.mp4` fixtures were absent. Those two synthetic fixtures were generated without overwrite and only the 16-case `test_media_pts.py` module was rerun; it passed 16/16. Final additional-scope unique result: 699 passed, 0 failed, 0 skipped. Thirteen test cases overlap the prior 125-test receipt (`test_local_semantic.py` 5, `test_semantic_index.py` 4, `test_retrieval_adapter.py` 4); they are not double-counted. Combined distinct model-free baseline evidence is therefore **811 passed, 0 failed, 0 skipped** (125 prior + 686 additional non-overlapping cases). This is not a model/runtime reproduction result.
+
+| ID | Current test mapping at source `748818e…` | V1 synthetic result | V2/SO400M acceptance state |
+|---|---|---|---|
+| T001 | `experiments/persistent_local_index/tests/test_model_space.py` | V1 semantic-space identity tests passed in imported 125 record. | V2 profile not present; candidate identity not observed. |
+| T002 | `test_model_space.py`; `tests/vip_fvs/adversarial/test_v5_semantic_identity.py` | Existing V1 semantic identity coverage passed. | Equal-width V1/V2 profile separation remains future acceptance. |
+| T003 | No V2/SO400M profile test exists in this tree. | Not applicable to V1 behavior. | Not implemented / not observed. |
+| T004 | `experiments/persistent_local_index/tests/test_local_model.py` | Eight local synthetic identity/validation tests passed. | V2 immutable revision/hash refusal not implemented. |
+| T005 | `test_model_space.py`; `tests/vip_fvs/adversarial/test_v5_semantic_identity.py` | Processor-identity differentiation coverage passed. | Profile-bound V2 processor identity remains future acceptance. |
+| T006 | `test_model_space.py` | V1 semantic-space contract coverage passed. | Full SigLIP2 text contract remains not observed. |
+| T007 | `test_local_model.py`; `test_embedding.py` | Offline/fail-closed V1 synthetic cases passed; no real loader opened. | V2 local-only adapter not implemented. |
+| T008 | `test_local_model.py`; static source search | Existing V1 behavior checked; no `AutoModel`/`AutoProcessor` path exists. | SigLIP2 `trust_remote_code=False` acceptance not implemented. |
+| T009 | `test_embedding.py`; `test_local_model.py`; `experiments/persistent_local_index/tests/test_cli_e2e.py` | Mocked MPS-unavailable/no-fallback tests passed. | No real V2 device probe; MPS remains not observed. |
+| T010 | `test_embedding.py`; `tests/vip_fvs/unit/test_local_semantic.py` | Existing 768-column V1 outputs passed. | 1152 output/profile validation not implemented. |
+| T011 | `test_storage.py`; `test_indexer.py` | Existing 768 × float32 byte geometry passed. | 4608-byte SO400M row geometry not implemented. |
+| T012 | `test_storage.py`; `test_indexer.py`; `test_cli_e2e.py` | V1 committed-byte and restart behavior passed. | 1152 append accounting remains future acceptance. |
+| T013 | `test_storage.py`; `test_indexer.py`; `test_cli_e2e.py` | V1 tail recovery cases passed. | Profile-derived 1152 recovery remains future acceptance. |
+| T014 | `test_search.py`; `test_search_materialization.py` | V1 search/materialization tests passed; source search confirms read dimensions derive from `SemanticSpace.embedding_dim`. | 1152 query integration not tested. |
+| T015 | `test_search.py`; `test_model_space.py` | V1 wrong-space/width refusal cases passed. | 1152 query refusal remains future acceptance. |
+| T016 | `tests/vip_fvs/unit/test_retrieval_adapter.py`; `test_model_space.py` | Deterministic V1 fake-vector coverage passed. | Deterministic 1152 fake-vector behavior not implemented. |
+| T017 | All persistent-index test modules and complete `tests/vip_fvs/` tree, combined with the imported 125-test record | Distinct model-free synthetic baseline: 811 passed, 0 failed, 0 skipped. | V1 regression requirement has a synthetic baseline; runtime reproducibility remains blocked. |
+| T018 | `tests/vip_fvs/integration/test_multi_source_indexing.py`, `test_multi_source_retrieval.py`, `test_product_index_query.py` | Synthetic independent index/query tests passed. | Cross-profile candidate separation remains future acceptance. |
+| T019 | `test_storage.py`; `tests/vip_fvs/integration/test_multi_source_lifecycle.py`; `tests/vip_fvs/unit/test_semantic_index.py` | Existing incompatible-space/lifecycle tests passed. | Sibling 1152 profile adoption remains future acceptance. |
+| T020 | `tests/vip_fvs/adversarial/test_v4_pre_runtime_authorization.py`; `test_real_source_prepare.py`; `tests/vip_fvs/unit/test_real_source_service.py` | Synthetic authorization ordering tests passed; no model/source was opened. | V2 runtime selector ordering remains future acceptance. |
+| T021 | `experiments/persistent_local_index/tests/test_media_pts.py`; `tests/vip_fvs/unit/test_real_source_temporal_authority.py`; `tests/vip_fvs/unit/test_refinement_adapter.py` | Synthetic PTS/timebase and refinement tests passed. | No claim of actual-media behavior. |
+| T022 | `tests/vip_fvs/unit/test_real_source_temporal_authority.py`; `test_refinement_adapter.py`; `tests/vip_fvs/adversarial/test_temporal_authority.py` | Candidate/nonbinding temporal authority tests passed. | No evidence-class or timestamp authority change. |
+| T023 | `experiments/persistent_local_index/tests/test_embedding.py` | V1 `padding=max_length` fixture tests passed. | SigLIP2 token IDs, mask, lowercasing, truncation and pooling not observed. |
+| T024 | `tests/vip_fvs/integration/test_local_semantic_synthetic.py`; `tests/vip_fvs/integration/test_product_index_query.py` | V1 synthetic image/text path tests passed. | V2 processor-owned image preprocessing not implemented or measured. |
+| T025 | `experiments/persistent_local_index/tests/test_local_model.py` | Synthetic asset identity/revalidation tests passed. | No V2 bundle was inspected; V2 revalidation not observed. |
+| T026 | `tests/vip_fvs/unit/test_review_bundle.py`; `tests/vip_fvs/integration/test_review_bundle_persistence.py` | Existing V1 provenance-envelope tests passed. | V2 benchmark-candidate code/model/runtime manifest not yet implemented. |
+
+The 639 refresh candidate recorded that its then-current plan text said “all 12 steps” while protocol 19 has Steps 1–13. That wording was corrected in the plan candidate later accepted for planning through PR #69. This test map records all 13 protocol steps; no migration code or Gate surface changed.
+
+### Post-adoption clarification
+
+The owner-reviewed plan blob cited by this refresh was subsequently corrected to reference all 13 numbered refresh steps and accepted for planning through PR #69. The accepted blob remains `78127a9199a912531d5b2240eed66e93814d83f3`; the merge is `7f4a5ce1baf7de2aa580f1043502458336bf57fe`. The preceding paragraph describes the earlier candidate's observation and remains historical evidence; the current plan status does not authorize implementation.
+
 ## Tests That Should Remain Separate
 
 Do not collapse all candidate behavior into one parameterized test if doing so would hide historical regressions.

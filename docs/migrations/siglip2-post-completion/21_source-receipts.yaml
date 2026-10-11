@@ -150,3 +150,55 @@ rules:
   external_claim_is_local_measured_evidence: false
   paper_results_select_vip_winner: false
   reverify_before_migration_implementation: true
+
+amendments:
+  - amendment_id: "E01-E10-refresh-2026-10-11"
+    recorded_at: "2026-10-11"
+    report: "docs/agent-runs/run-20261011-vip-v2-task0-final-gap-reconciliation/source-refresh.json"
+    method: "GET only for the exact recorded official source URLs and directly necessary same-site PyTorch 2.14 documentation redirects; no model or checkpoint files."
+    sources:
+      - source_id: "E01"
+        status: "SUPPORTED"
+        revision: "arXiv:2502.14786v1"
+        note: "Same paper identity and general claims; no VIP-specific retrieval or runtime conclusion."
+      - source_id: "E02"
+        status: "SUPPORTED_WITH_CONFIGURATION_CONTEXT"
+        revision: "Rolling Transformers documentation; no immutable commit exposed"
+        note: "Lowercase/fixed-length preprocessing remains documented; Siglip2TextConfig defaults are not checkpoint-specific."
+      - source_id: "E03"
+        status: "SUPPORTED"
+        revision: "Mutable main target 75de2d55ec2d0b4efc50b3e9ad70dba96a7b2fa2"
+        note: "Base model identity, Apache-2.0 display, and current tokenizer/model asset listing remain present."
+      - source_id: "E04"
+        status: "SUPPORTED"
+        revision: "Mutable main target 75de2d55ec2d0b4efc50b3e9ad70dba96a7b2fa2"
+        note: "model_type siglip, text_model_type siglip_text_model, text vocab_size 256000 and transformers_version 4.49.0.dev0."
+      - source_id: "E05"
+        status: "SUPPORTED"
+        revision: "Mutable main target e8e487298228002f3d8a82e0cd5c8ea9c567f57f"
+        note: "SO400M model identity and current tokenizer/model asset listing remain present."
+      - source_id: "E06"
+        status: "SUPPORTED_WITH_MAIN_ADVANCEMENT"
+        revision: "Mutable main target e8e487298228002f3d8a82e0cd5c8ea9c567f57f"
+        note: "Current config retains 384/14/1152 geometry; public main is newer than design pin c65677ac77ca25276518923f7c58cbf5d81ea602."
+      - source_id: "E07"
+        status: "SUPPORTED"
+        revision: "PyTorch 2.14 documentation via same-site stable redirect"
+        note: "MPS availability/build checks and device use remain documented."
+      - source_id: "E08"
+        status: "SUPPORTED"
+        revision: "PyTorch 2.14 documentation via same-site stable redirect"
+        note: "PYTORCH_ENABLE_MPS_FALLBACK=1 remains documented to permit CPU fallback."
+      - source_id: "E09"
+        status: "SUPPORTED"
+        revision: "Mutable main target 75de2d55ec2d0b4efc50b3e9ad70dba96a7b2fa2"
+        note: "224 sizing, resize/rescale, normalization and 0.5 mean/std remain; rescale factor is 1/255."
+      - source_id: "E10"
+        status: "SUPPORTED"
+        revision: "Pinned source commit 5ffaac51d5e2f3367f7dab0cad4be4cb07c0caa2"
+        note: "Auxiliary config still cross-checks 768/224/16; it is not a frozen VIP runtime identity."
+    global_conclusion:
+      public_main_is_runtime_identity: false
+      external_claim_is_local_measured_evidence: false
+      v2_design_change_supported: false
+      v1_token_warning_explained: false

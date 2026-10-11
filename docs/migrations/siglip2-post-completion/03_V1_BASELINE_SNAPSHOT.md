@@ -144,3 +144,15 @@ Before this snapshot is used operationally, re-check at least:
 11. any new model-profile abstraction added by unrelated V1 work.
 
 The future `19_POST_COMPLETION_REFRESH_PROTOCOL.md` will define the exact refresh procedure.
+
+## 2026-10-11 Controlled Task 0 Refresh Evidence
+
+This append-only observation is bound to canonical `main@748818e867ce08ccc2367bad21df7d83eaf51d70` (tree `ad0d988f003954a5964a71c5fd1bae3528f088c8`) and the preserved V1 ref `preservation/vip-v1-post-v2-design-20261009@3586eeaa904fc5a2e6a2745078611886f482f3de` (tree `a7fbe1b0dd1aa6c1dbcc14fda77e16b9958e7d0c`). The preserved commit is an ancestor of canonical main. The relevant `experiments/persistent_local_index/`, `src/vip_fvs/`, `src/gate0/adapters/`, and `tests/vip_fvs/` code/test paths are byte-identical between those two commits; current main therefore retains the preserved V1 implementation in this migration surface.
+
+The historical pilot receipt at `docs/agent-runs/run-20260921-local-semantic-real-pilot/normalized-results.json` records model `google/siglip-base-patch16-224`, revision `7fd15f0689c79d79e38b1c2e2e2370a7bf2761ed`, weights digest `2c63cb7d1f2e95ba501893cbb8faeb4ea9a3af295498d35097126228659c2af8`, processor digest `4806b21bbf8b71362f21a021f2be993f6339e67c212f776f73b03b8f12ea7980`, and semantic-space ID `3840a0f423fa3ef6c273e61160131dd8c698c83873e9db99ee1917750e5cfe5a`. These remain historical pilot provenance; they are not freshly verified against the preserved V1 completion state. The preservation receipt is explicitly Git-ref-only and does not include private runtime, model, vector-index, or media bytes. This refresh did not inspect or hash any local model asset.
+
+The existing 125-test record remains the exact prior evidence at preflight commit `b296b5ca5a805d151412cf848fa397266fe23052`; it is imported unchanged into the 2026-10-11 refresh evidence. Additional model-free synthetic coverage is recorded in the refresh run report. Neither test record establishes local model/runtime reproducibility. Exact completion-runtime applicability of the historical model and processor identities remains `BLOCKED` pending permitted evidence.
+
+### Post-adoption receipt reconciliation
+
+The later immutable artifact-identity and native runtime receipts (`989c1bc6923833a11cfd11b7b756ef1f4ffbe192`, `634bfed47aec8464c8ca61b15c376f2950c21060`) and current-runtime baseline `ce3f570016f3f13e9091fb6989f3a9d3ea783c7d` provide attributable identity/runtime evidence for the bounded local V1 run. This does not rewrite the historical pilot receipt or prove historical full-environment reconstruction. Tokenizer-emitted IDs, embedding-table compatibility, and semantic correctness remain `NOT_OBSERVED`.

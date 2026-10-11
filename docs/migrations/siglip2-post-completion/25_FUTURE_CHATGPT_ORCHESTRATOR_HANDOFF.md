@@ -1,6 +1,6 @@
 # Future ChatGPT Orchestrator Handoff
 
-**Information state:** `PROPOSED_STEP10_REFRESH` + `OWNER_PLAN_REVIEW_PENDING` + `TASK0_NO_GO_BLOCKED` + `NOT_AUTHORIZED_FOR_EXECUTION`
+**Information state:** `STEP10_DOCUMENTS_CANONICALLY_ADOPTED` + `OWNER_APPROVED_FOR_PLANNING` + `TASK0_NO_GO_BLOCKED` + `NOT_AUTHORIZED_FOR_EXECUTION`
 
 ## Mission
 
@@ -14,7 +14,9 @@ Bootstrap from current repository authority.
 
 **Current evidence state (2026-10-11):** preserved V1 source `3586eeaa904fc5a2e6a2745078611886f482f3de`; canonical-main observation `748818e867ce08ccc2367bad21df7d83eaf51d70`; artifact identity `989c1bc6923833a11cfd11b7b756ef1f4ffbe192`; bounded authentic synthetic V1 MPS runtime `634bfed47aec8464c8ca61b15c376f2950c21060`; 811 distinct model-free passes at `6396779e397dc9dba659f4887471de4c6d30aced`; separate historical G03 1,290 regressions at `988b8790cc45ad1c1093f0d1ebbae15ab0716f38`; current runtime inventory / F07 assessment `ce3f570016f3f13e9091fb6989f3a9d3ea783c7d`; final Task 0 gap assessment and E01–E10 refresh `229d08f564fb8c21a7a119fc900eaac82cb64cd0`. The token warning's configuration-level explanation is known, but actual token traces and semantic correctness remain `NOT_OBSERVED`. Task 0 is `NO_GO_BLOCKED`; plan acceptance, V2 Base identity/acquisition authorization, and media authorization remain separate gates.
 
-This updated handoff and plan correction are proposals on an isolated owner-review branch. They authorize no code, model acquisition, inference, or media operations. Never begin implementation because this handoff or launch packet exists.
+This handoff remains an orchestration template. It authorizes no code, model acquisition, inference, or media operations. Never begin implementation because this handoff or launch packet exists.
+
+**Post-adoption correction (2026-10-11):** PR #69 merged at `7f4a5ce1baf7de2aa580f1043502458336bf57fe`. The owner decision accepts original plan blob `78127a9199a912531d5b2240eed66e93814d83f3` for planning only; this later documentation version does not replace that reviewed blob. The five Step 10 documents were adopted on PR #69. The successor checklist overlay remains `NO_GO_BLOCKED` for full migration and may identify a candidate model-free Task 1 scope, but no implementation is authorized. V2 identity/acquisition and protected-media permissions remain separately blocked.
 
 ## First Session Procedure
 
@@ -24,11 +26,11 @@ This updated handoff and plan correction are proposals on an isolated owner-revi
 4. Read ADR-0002.
 5. Read this preparation package entrypoint and manifest.
 6. Reconcile the exact source receipts above and distinguish preserved V1 source SHA from the local-first product candidate.
-7. Disposition all 13 numbered steps of `19_POST_COMPLETION_REFRESH_PROTOCOL.md`. The implementation plan's “12 steps” wording is proposed for owner review and correction on this isolated branch.
+7. Read the successor Task 0 overlay for disposition of all 13 numbered steps of `19_POST_COMPLETION_REFRESH_PROTOCOL.md`. The accepted plan cites all 13; preserve the earlier mismatch only as historical candidate evidence.
 8. Treat the exact existing refresh receipt as `BLOCKED`, not readiness clearance; any successor receipt requires a separately authorized, governed refresh run.
 9. Complete `26_COMPLETION_AND_MIGRATION_READINESS_CHECKLIST.md`; all required A–D predicates must be PASS before implementation entry.
-10. Complete post-refresh Step 12 design assessment; current evidence supports `RETAIN_DESIGN`, subject to owner review and existing planning-only approval.
-11. Obtain owner acceptance of the exact revised implementation-plan SHA and explicit execution-method selection. Only then consider a separately authorized implementation task.
+10. The owner accepted `RETAIN_DESIGN` and the exact reviewed plan blob for planning via PR #69; do not treat this as implementation approval.
+11. Before any future first task, use the independently reviewed successor overlay to assess all A–D predicates and the model-free Task 1-specific E–G applicability, then obtain separate exact-scope owner execution authorization and explicit execution-method selection.
 
 ## Orchestration State Labels
 
