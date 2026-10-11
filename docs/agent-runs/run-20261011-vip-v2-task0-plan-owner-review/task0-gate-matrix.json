@@ -423,8 +423,8 @@
     },
     {
       "step": 10,
-      "status": "PROPOSED_COMPLETE_PENDING_OWNER_REVIEW",
-      "assessment": "Four Step 10 documents are updated on the isolated owner-review branch; not authoritative before owner review."
+      "status": "PROPOSED_PARTIAL_SCOPE_LIMITED",
+      "assessment": "The four requested runbook/handoff documents are proposed on the isolated owner-review branch. Protocol 19 also names readiness checklist 26, which is outside this objective's allowed write paths and remains unchanged; this 56-item matrix is a review input for a separately authorized checklist refresh."
     },
     {
       "step": 11,

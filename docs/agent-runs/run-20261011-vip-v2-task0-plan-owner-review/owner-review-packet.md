@@ -1,7 +1,7 @@
 # VIP V2 Task 0 Closure and Migration Plan — Owner Review Packet
 
 **Run:** `run-20261011-vip-v2-task0-plan-owner-review`
-**Disposition:** `PLAN_REVIEW_PACKET_READY` (owner-review packet complete; Task 0 remains blocked)
+**Disposition:** `PLAN_REVIEW_PACKET_PARTIAL` (owner-review evidence is prepared; protocol Step 10 still requires the out-of-scope readiness-checklist refresh)
 **Candidate base:** canonical VIP main `748818e867ce08ccc2367bad21df7d83eaf51d70`
 **Preserved V1 source:** `3586eeaa904fc5a2e6a2745078611886f482f3de`
 **All changes:** isolated review branch; documentation only
@@ -68,14 +68,14 @@ Checklist coverage is exactly A01–A10, B01–B05, C01–C11, D01–D07, E01–
 7. `PARTIAL` — current runtime receipt exists and F07 meets the receipt criterion, but historical reconstruction/lock is not proven.
 8. `PASS` — E01–E10 refreshed in `229d08f…`.
 9. `BLOCKED` — no V2 Base model acquisition authority or frozen local identity.
-10. `PROPOSED_COMPLETE_PENDING_OWNER_REVIEW` — four runbook/handoff edits exist on this review branch only.
+10. `PROPOSED_PARTIAL_SCOPE_LIMITED` — the four requested runbook/handoff edits exist on this review branch only. Protocol 19 also calls for refreshing checklist 26, but the objective explicitly excludes that path; it remains unchanged. The 56-item matrix is the evidence input for a separately authorized checklist update, which is required before calling Step 10 complete.
 11. `PASS_NO_GO` — 56 checklist predicates assessed; implementation-entry decision remains blocked.
 12. `PASS_RETAIN_DESIGN_RECOMMENDATION` — design re-entry assessment complete; no new architecture amendment proposed, owner review still applies.
 13. `PASS_BLOCKED_RECEIPT` — exact receipt at `229d08f…` records the blocked outcome; it does not authorize implementation.
 
 ## Blockers and uncertainties
 
-**Genuine blockers:** owner acceptance of this exact revised plan SHA; selection of a repository-compliant execution method; Task 0 required implementation-entry predicates/readiness decision; V2 Base acquisition authorization and frozen model/processor identity; any separate real inference and protected-media authorization. No next task is authorized by this packet; any further evidence reconciliation requires a separate exact scope and authorization.
+**Genuine blockers:** completing the out-of-scope checklist 26 refresh under separate authority before Step 10 can be called complete; owner acceptance of this exact revised plan SHA; selection of a repository-compliant execution method; Task 0 required implementation-entry predicates/readiness decision; V2 Base acquisition authorization and frozen model/processor identity; any separate real inference and protected-media authorization. No next task is authorized by this packet; any further evidence reconciliation requires a separate exact scope and authorization.
 
 **Nonblocking uncertainty for this planning decision:** historical complete environment reconstruction and installable lock remain absent despite current-runtime F07 receipt; the V1 token warning's semantic significance remains unobserved. Neither establishes a design incompatibility. Resolve tokenizer semantics before relying on retrieval correctness and stop if the exact trace/reference check fails.
 

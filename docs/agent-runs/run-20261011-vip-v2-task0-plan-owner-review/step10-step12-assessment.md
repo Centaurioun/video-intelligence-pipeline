@@ -17,7 +17,7 @@ V2 Base revision, checkpoint, processor and preprocessing digests, local model r
 
 The Transformers token-ID warning is explained as a configuration-field mismatch warning from the recorded loading session; the exact validator, emitted token IDs, embedding-table size, and semantic effect remain `NOT_OBSERVED`. Current public SigLIP2 configs report vocab size 256000, unlike the warning's reported 0..31999 range. The runbooks preserve the plan's fail-closed tokenizer/mask/pooling acceptance checks and prohibit guessed token-ID changes.
 
-**Step 10 disposition:** `PROPOSED_COMPLETE_PENDING_OWNER_REVIEW`. The four edits are present only in this review branch and cannot become authoritative until accepted through the repository's owner process. The `BLOCKED` values remain literal; no V2 identity or authorization was invented.
+**Step 10 disposition:** `PROPOSED_PARTIAL_SCOPE_LIMITED`. The four requested runbook/handoff edits are present only in this review branch and cannot become authoritative until owner review. Protocol 19 Step 10 also names readiness checklist 26, but the objective's explicit allowed-path list excludes that file. It remains unchanged; the 56-item matrix here provides a review input for a separately authorized checklist refresh. Do not call Step 10 complete until that checklist surface is reconciled. The `BLOCKED` V2 values remain literal; no identity or authorization was invented.
 
 ## Step 12 — Superpowers design re-entry
 
