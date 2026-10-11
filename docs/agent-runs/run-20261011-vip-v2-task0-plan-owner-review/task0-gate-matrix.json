@@ -423,8 +423,8 @@
     },
     {
       "step": 10,
-      "status": "PROPOSED_ALL_FIVE_PENDING_INDEPENDENT_REVIEW",
-      "assessment": "All five required Step 10 documents are proposed on the isolated PR #69 branch, including checklist 26's SHA-bound overlay. The exact 56-item predicate matrix remains separately linked. Independent review is pending; the proposals have not been adopted into canonical authority."
+      "status": "PROPOSED_ALL_FIVE_INDEPENDENTLY_REVIEWED_NOT_ADOPTED",
+      "assessment": "All five required Step 10 documents are proposed on the isolated PR #69 branch and have passed independent review across the exact candidate-bound memos cited in the owner-review packet. Checklist 26's SHA-bound overlay preserves the 56-item predicates. The proposals have not been adopted into canonical authority."
     },
     {
       "step": 11,
@@ -472,7 +472,7 @@
   },
   "decision": {
     "task0": "NO_GO_BLOCKED",
-    "reason": "Owner review/acceptance of the exact revised plan and execution-method selection remain pending; required later V2 model and operation authorizations are also absent.",
+    "reason": "Owner acceptance of the exact revised plan and the Task 0 required readiness predicates remain pending; required later V2 model and operation authorizations are also absent.",
     "plan_status": "PENDING_OWNER_PLAN_REVIEW",
     "design_status": "OWNER_APPROVED_FOR_PLANNING",
     "design_recommendation": "RETAIN_DESIGN",
