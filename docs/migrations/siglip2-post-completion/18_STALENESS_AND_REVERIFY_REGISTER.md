@@ -131,7 +131,7 @@ Do not rewrite old dates/SHAs to make an old snapshot appear current.
 | Historical V1 model/runtime receipts | `HISTORICAL_PROVENANCE_ONLY`; applicability to preserved V1 is not freshly proven. | Pilot receipt plus Git-only preservation receipt; model bytes/runtime were not inspected. |
 | External source receipts | `BLOCKED`; source receipts remain captured at 2026-10-05. | No external primary-source fetch was authorized in this refresh. |
 | V2 Base/SO400M checkpoint identity and runtime | `BLOCKED / NOT_OBSERVED`. | Requires separate model acquisition/inspection authority; no local assets touched. |
-| Plan/protocol step count | `DISCREPANCY_RECORDED`: plan says 12; protocol 19 specifies 13. | A disposition is recorded for each protocol Step 1–13. The existing plan text is preserved. |
+| Plan/protocol step count | `RESOLVED`: the owner-accepted original plan blob `78127a9199a912531d5b2240eed66e93814d83f3` covers protocol Steps 1–13. | A prior refresh candidate recorded a 12-versus-13 discrepancy; that was a historical candidate observation, not current status. The plan text remains preserved. |
 | Readiness and full refresh receipt | `NO_GO_BLOCKED`; full receipt remains blocked. | A versioned Task 0 progress receipt records exact verified fields and blockers; it does not replace template 30 or grant execution authority. |
 
 Earlier preparation dates and source SHAs remain historical records. The appended state is a new observation and does not backdate or rewrite them.
