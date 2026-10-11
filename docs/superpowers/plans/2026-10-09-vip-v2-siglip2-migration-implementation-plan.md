@@ -18,7 +18,7 @@
 1. **Exact preserved V1 code and design:** `preservation/vip-v1-post-v2-design-20261009` points to **3586eeaa904fc5a2e6a2745078611886f482f3de**. Do not move/delete this ref. Anchor any implementation worktree to that explicit SHA unless a new owner-approved source SHA supersedes it.
 2. Read current `AGENTS.md`, `docs/INDEX.md`, four `docs/project/` handoff/protocol files, ADR-0002, spec, refresh protocol, T001–T026 acceptance matrix, and current execution resource policy before starting. Verify live Git state and worktree cleanliness; no destructive reset/clean/force.
 3. The preserved branch is a **Git code/reference copy**, not a checkpoint/index/environment backup. Do not mark full V1 runtime reproducibility PASS without local model/runtime/test evidence.
-4. The **post-completion refresh receipt** (using `30_post-completion-refresh-receipt-template.yaml`) and `26_COMPLETION_AND_MIGRATION_READINESS_CHECKLIST.md` are hard implementation-entry gates. If unfinished, perform only separately authorized read-only/documentary reconciliation. Stop on any required FAIL/BLOCKED; do not treat this plan as overriding the frozen gate.
+4. The **post-completion refresh receipt** (using `30_post-completion-refresh-receipt-template.yaml`) and checklist 26 remain hard entry gates for Gate B/full migration, Task 2 onward, and all model/runtime/media/provider/benchmark/promotion work. The sole possible exception while full Task 0 remains blocked is the accepted Task 1 scope under Gate A, and only after the ADR and all coordinated subordinate amendments are owner-accepted at an exact candidate and canonically adopted, a fresh exact-main scoped Task 1 decision is independently accepted, and one separate explicit owner execution authorization binds the exact Task 1 files/operations, execution method, branch/base SHA, and expiry/supersession rules. A blocked receipt remains blocked and is never rewritten or treated as Gate A readiness. Without every Gate A precondition, stop before Task 1 source edits or tests.
 5. **V1 -> native V2 Base -> native V2 SO400M -> separate three-way benchmark** (ADR-0002 order). May schedule independent non-model prep concurrently but must not promote an evidence-dependent candidate early.
 6. No model download, provider/cloud egress, protected/real archive execution, 400-hour indexing, production render/export, Gate promotion or dependency mutation merely from this plan. Real model acquisition/forward and any real-media step require current **specific authorizations** and pass their own preflights.
 7. Source immutable; semantic timestamps are MATCHED candidates, not edit points. Frame precision requires measured source-native integer PTS/timebase. Never derive VFR frames from seconds × nominal FPS.
@@ -44,7 +44,7 @@ Five failure cases especially easy to omit; each is assigned an explicit regress
 
 **Evidence baseline for the proposed 2026-10-11 plan review:** exact canonical main `748818e867ce08ccc2367bad21df7d83eaf51d70`, preserved V1 `3586eeaa904fc5a2e6a2745078611886f482f3de`, refresh `6396779e397dc9dba659f4887471de4c6d30aced`, artifact identity `989c1bc6923833a11cfd11b7b756ef1f4ffbe192`, authentic synthetic MPS run `634bfed47aec8464c8ca61b15c376f2950c21060`, gap reconciliation `229d08f564fb8c21a7a119fc900eaac82cb64cd0`, current runtime receipt `ce3f570016f3f13e9091fb6989f3a9d3ea783c7d`, and cross-repository comparison `61e22acffcc3dcfeddeaa2f4a2b40e0f8693c74a`. These receipts report 811 distinct model-free passes and, separately, 1,290 historical G03 regression passes; they are not rerun here. The one-pair authentic local synthetic MPS result is bounded evidence, not semantic acceptance. The current runtime inventory makes checklist F07 `PASS_CURRENT_RUNTIME_RECEIPT_ONLY`; historical full environment reconstruction remains unproven. V2 Base identity and authorization and tokenizer semantic correctness remain unresolved.
 
-**Allowed planning precondition:** obtain owner approval of this plan and choose execution method. Before Task 1 source edits, Task 0 must reach PASS for all applicable A–D and execution-specific E–G gates from checklist 26, or explicitly report NO_GO and refrain from implementation.
+**Allowed planning precondition:** obtain owner approval of this plan and choose execution method. Task 1 is software implementation associated with the V2 migration program, not documentation-only preparation. Its only possible model-free entry while full Task 0 remains blocked is the separate Gate A exception stated above; a fresh scoped A–D/E–G assessment and independent decision review do not themselves authorize edits. One separate explicit owner execution authorization must bind the same readiness decision and exact Task 1 file/operation scope, execution method, branch/base SHA, and expiry/supersession rules. Absent all of those conditions, report `TASK1_PREPARATORY_ENTRY_BLOCKED` and refrain. Task 2 onward and every real model/runtime/media action remain behind Gate B/full Task 0 and their applicable authorizations.
 
 ## Task 0: Post-completion refresh and exact V1 baseline readiness (documentation / verification prerequisite)
 
@@ -61,7 +61,7 @@ Five failure cases especially easy to omit; each is assigned an explicit regress
   `PYTHONPATH=src:experiments python -m pytest -q experiments/persistent_local_index/tests tests/vip_fvs`
   plus governed `scripts/verify-gate0.py`, `scripts/verify-gate1.py`, and `scripts/verify-workspace.sh` as applicable; capture exact exit codes and inherited failures. **Do not claim “all pass” if inherited verifier or tooling blocks.**
 - [ ] **Step 4 — Emit refresh receipt and readiness decision.** Complete the actual 30-template instance with exact source/runtime/test/gate facts; map 26 checklist A–G individually, including anything not observed. Verify YAML parses, all required fields present, and there is no unbacked PASS.
-- [ ] **Step 5 — Review and commit documentary refresh only.** Source-code work stays BLOCKED if required readiness fields remain blocked. No forced completion claim or no-op fake receipt.
+- [ ] **Step 5 — Review and commit documentary refresh only.** This Task 0 refresh does not authorize source-code work. If required readiness fields remain blocked, Gate B/full migration stays BLOCKED; Task 1 can proceed only through the separately adopted, independently accepted Gate A decision and matching owner execution authorization defined above. No forced completion claim or no-op fake receipt.
 
 ## Task 1: Closed, validated three-profile semantic-space contract
 
@@ -235,11 +235,14 @@ The V1 seven-query anchor is a useful diagnostic probe, not the sole unbiased wi
 ## Dependency graph and allowed rolling-frontier scheduling
 
 ```text
-Task 0: V1 post-completion readiness HARD GATE
+Gate A (only if its exact adoption/review/owner-authorization conditions pass)
   -> Task 1: profile contract
-     -> Task 2: width-safe writer/SQLite recovery
-     -> Task 3: search/fake dimension tests (independent after Task 1)
-     -> Task 4: V2 native text/image adapter (independent after Task 1)
+     -> Tasks 2–5: remain behind Gate B/full Task 0 and their own listed dependencies
+Gate B: V1 post-completion full-migration readiness HARD GATE
+  -> Task 1 under the ordinary full-migration sequence when Gate B is satisfied
+  -> Task 2: width-safe writer/SQLite recovery
+  -> Task 3: search/fake dimension tests (independent after Task 1)
+  -> Task 4: V2 native text/image adapter (independent after Task 1)
   -> Task 5: runtime/CLI integration (depends Tasks 2,3,4)
   -> Task 6: V2 Base real acceptance (needs current model/runtime authorization)
   -> Task 7: SO400M profile extension

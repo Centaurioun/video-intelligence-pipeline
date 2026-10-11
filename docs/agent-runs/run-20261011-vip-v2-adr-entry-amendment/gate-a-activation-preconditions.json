@@ -1,0 +1,79 @@
+{
+  "schema_version": 1,
+  "decision_contract": "TASK1_PREPARATORY_ENTRY_APPROVED | TASK1_PREPARATORY_ENTRY_BLOCKED",
+  "status": "PROPOSED_NOT_APPROVED_NOT_ACTIVE",
+  "activation": "GATE_A_INACTIVE",
+  "full_migration_decision": "GO_FOR_AUTHORIZED_MIGRATION_SCOPE | NO_GO_BLOCKED; recorded separately and never changed by Gate A",
+  "preconditions_in_order": [
+    {
+      "id": "A1_V1_COMPLETION_AND_PRESERVATION",
+      "required": true,
+      "evidence": "Gate A is considered only after verified V1 completion and preservation; record the exact completion SHA and immutable preserved V1 identity."
+    },
+    {
+      "id": "A2_OWNER_ACCEPTANCE",
+      "required": true,
+      "evidence": "Exact owner acceptance of the final ADR-0002 amendment and every coordinated subordinate contract change, bound to one frozen candidate commit SHA and tree SHA. This proposal or its publication is not acceptance."
+    },
+    {
+      "id": "A3_CANONICAL_ADOPTION",
+      "required": true,
+      "evidence": "All accepted normative changes are canonically adopted together. Partial adoption leaves Gate A inactive."
+    },
+    {
+      "id": "A4_FRESH_SCOPED_READINESS",
+      "required": true,
+      "evidence": "A fresh exact-main Task 1 readiness decision binds current main SHA and relevant contract blobs, accepted plan provenance, the current overlay as input evidence, all 56 A01-G05 predicate IDs and their unchanged meanings, refresh Steps 1-13, fresh evidence-backed A-D assessment, explicit E-G applicability, and the unchanged full-migration receipt outcome. Reassess the applicable evidence; do not copy the historical overlay into a new decision or treat it as current-main clearance."
+    },
+    {
+      "id": "A5_INDEPENDENT_DECISION_REVIEW",
+      "required": true,
+      "evidence": "An independent reviewer accepts the exact scoped-readiness decision SHA/tree. A readiness result alone grants no execution authority."
+    },
+    {
+      "id": "A6_SINGLE_OWNER_EXECUTION_AUTHORIZATION",
+      "required": true,
+      "evidence": "One separate explicit owner Task 1 execution authorization binds the readiness decision ID/SHA/tree, accepted plan provenance, exact allowed files and operations, execution method, repository branch and base SHA, and expiry/supersession rules. This same record is the execution-start authority; no extra task-start token or duplicate approval is required."
+    }
+  ],
+  "task1_only_scope": {
+    "title": "Closed, validated three-profile semantic-space contract",
+    "allowed_paths": [
+      "experiments/persistent_local_index/model_profile.py",
+      "experiments/persistent_local_index/model_space.py",
+      "experiments/persistent_local_index/tests/test_model_profile.py",
+      "experiments/persistent_local_index/tests/test_model_space.py"
+    ],
+    "scope_source": "Accepted plan Task 1; each future owner authorization must confirm exact current paths and operations.",
+    "operations": [
+      "frozen profile validation",
+      "deterministic mapping to existing SemanticSpace contract",
+      "synthetic model identity fixtures",
+      "model-free RED/GREEN/REFACTOR tests",
+      "V1 identity preservation regression",
+      "independent feature review",
+      "bounded verification"
+    ],
+    "no_path_or_operation_extension_without_new_authority": true
+  },
+  "explicit_exclusions": [
+    "Task 2 or later",
+    "dependency or environment changes",
+    "real V2 model or processor identity resolution/acquisition",
+    "checkpoint or processor load",
+    "MPS or other inference",
+    "archive, video, protected or other media access",
+    "provider, cloud, network egress",
+    "benchmark execution",
+    "full-archive indexing",
+    "Gate promotion",
+    "production integration"
+  ],
+  "supersession_and_fail_closed": [
+    "Any missing, stale, contradictory, or mismatched evidence yields TASK1_PREPARATORY_ENTRY_BLOCKED.",
+    "A change to canonical main or any consumed authority, plan, predicate contract, protocol, overlay, receipt, allowed path/operation, branch/base, or execution method supersedes the decision/authorization and requires fresh review and owner authorization.",
+    "Expired, revoked, or superseded owner authorization blocks execution immediately.",
+    "Gate A does not alter GO_FOR_AUTHORIZED_MIGRATION_SCOPE, Task 0 NO_GO_BLOCKED, V2 Bootstrap BLOCKED, H3-C05 UPHOLD_UNAUTHORIZED, F07 PASS_CURRENT_RUNTIME_RECEIPT_ONLY, or tokenizer semantics NOT_OBSERVED.",
+    "The historical blocked receipt is immutable evidence and is never reclassified as a Task 1 pass."
+  ]
+}

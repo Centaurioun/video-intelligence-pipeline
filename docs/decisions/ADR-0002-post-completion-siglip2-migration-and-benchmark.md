@@ -487,3 +487,31 @@ The committed next sequence is:
 This sequence is the agreed post-completion direction of the project.
 
 **It is to be carried out after the current project implementation is finished.**
+
+---
+
+## Proposed Amendment 1 — Two-Stage Entry for Post-V1 VIP V2 Work
+
+**Status:** `PROPOSED_FOR_EXACT_OWNER_REVIEW — NOT APPROVED — NOT ACTIVE — NOT AUTHORIZED_FOR_EXECUTION`
+
+This append-only amendment proposal is prepared from the owner-accepted direction for contract-amendment preparation. It does not itself amend this ADR, activate Gate A, authorize Task 1, or approve any subordinate redline. It becomes part of this ADR only if the owner accepts the exact final ADR and coordinated subordinate contract candidate and those changes are canonically adopted together.
+
+### A. Gate A — narrowly scoped post-V1 preparatory implementation
+
+The owner may separately authorize a preparatory-code entry after verified V1 completion for the accepted migration plan's Task 1, **“Closed, validated three-profile semantic-space contract.”** This is software implementation associated with the V2 migration program. Its synthetic-only and model-free character does not make it documentation-only work or categorically outside migration.
+
+Gate A is a narrow exception to the ordinary full-migration entry sequence. It may be considered despite a blocked full-migration receipt only after this amendment and every coordinated subordinate change have been accepted by the owner at an exact candidate SHA/tree and canonically adopted. It then requires a fresh exact-main Task 1 scoped-readiness decision, independent review accepting that decision, and a separate explicit owner execution authorization. The authorization must bind the accepted plan and decision, exact allowed files and operations, execution method, branch and base SHA, and expiry/supersession rules. Missing, stale, contradictory, or mismatched evidence means blocked.
+
+Gate A may cover only the accepted Task 1 profile-contract work: frozen profile validation; deterministic mapping to the existing semantic-space contract; synthetic identity fixtures; model-free tests; V1 identity-preservation regression; independent feature review; and bounded verification, limited to Task 1's accepted file scope. It does not include Task 2 or later, dependency or environment changes, real model or processor identity/acquisition/load, inference or MPS, media, provider/cloud/egress, benchmarking, full-archive indexing, Gate promotion, or production integration.
+
+Gate A is not documentation-only preparation, but it also does not establish V2 model/runtime readiness, clear any Task 0 predicate, change a blocked receipt, or authorize Gate B. The full Task 0 `NO_GO_BLOCKED` decision remains separate and unchanged.
+
+### B. Gate B — full V2 migration and later stages
+
+Gate B retains the existing full-migration sequence and every applicable Task 0, model, runtime, media, provider, benchmark, indexing, and promotion requirement. Task 2 and later remain behind the full-migration readiness gate. Real model/runtime/media operations continue to require their separately applicable current authorizations. Gate A cannot satisfy, waive, or substitute for any Gate B condition.
+
+### C. Atomic activation and preserved strategy
+
+Gate A is not effective unless all of the following are true: the owner accepts the exact final ADR and all coordinated subordinate contract changes; all those normative changes are canonically adopted; a fresh exact-main Task 1 scoped-readiness decision is independently accepted; and the owner separately authorizes Task 1 execution with matching files, operations, execution method, branch/base, and supersession rules. The model-free entry decision remains distinct from `GO_FOR_AUTHORIZED_MIGRATION_SCOPE`.
+
+This proposal leaves unchanged the strategic sequence V1 Base → V2 Base → V2 So400m → separately authorized three-way benchmark; preserved V1 identity and reproducibility; distinct semantic spaces; all source-native PTS, immutability, provenance, and evidence-class rules; all historical decisions; and the existing full Task 0 and V2 runtime readiness gates. It is not a general waiver for migration implementation.

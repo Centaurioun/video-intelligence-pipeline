@@ -6,13 +6,17 @@
 
 ## Use Condition
 
-**This packet cannot start implementation.** Plan acceptance and document adoption are planning/documentary decisions, not implementation authorization. Current Task 0 disposition is `NO_GO_BLOCKED`. A future bounded code-only Task 1 may be considered only after an independently reviewed successor readiness overlay finds the required A–D predicates satisfied and scopes E–G against Task 1's model-free contract; it still requires a separate exact-scope owner execution authorization and selected repository execution method. Any model or media action requires its own exact current authorization. Otherwise stop at `BLOCKED`.
+**This packet does not itself authorize implementation.** Task 1 is V2-related software implementation, not documentation-only work. Task 0 remains `NO_GO_BLOCKED` for Gate B/full migration, Tasks 2 onward, and runtime/model/media work. Task 1 may be considered despite a blocked full-migration receipt only after the exact ADR-0002 and coordinated subordinate amendment candidate is owner-accepted and canonically adopted, a fresh exact-main Task 1 scoped-readiness decision is independently accepted, and one separate explicit owner Task 1 execution authorization is issued. That authorization must bind the same decision and accepted plan, exact allowed files and operations, execution method, branch and base SHA, and expiry/supersession conditions. If any condition is missing, stale, or mismatched, stop with `TASK1_PREPARATORY_ENTRY_BLOCKED` and do not begin.
+
+Gate A allows only the accepted plan's Task 1 closed, validated three-profile semantic-space contract: frozen profile validation, deterministic mapping to the existing `SemanticSpace` contract, synthetic identity fixtures, model-free tests, V1 identity-preservation regression, independent feature review, and bounded verification within the accepted Task 1 file scope. It does not include Task 2 or later, dependency/environment changes, real model or processor identity/acquisition/load, inference/MPS, archive/video/media input, provider/cloud/egress, benchmark, full-archive indexing, Gate promotion, or production integration. Gate A does not clear any Task 0 predicate or establish Gate B readiness.
+
+Full migration, Gate B, remains subject to the unchanged Task 0 and all applicable model/runtime/media and later-stage gates. Any model, runtime, or media action requires its own exact current authorization.
 
 Do not use this packet to start implementation until:
 
 - V1 completion is verified and frozen;
 - `19_POST_COMPLETION_REFRESH_PROTOCOL.md` has been completed;
-- `26_COMPLETION_AND_MIGRATION_READINESS_CHECKLIST.md` has no blocking items;
+- the full-migration checklist is satisfied for Gate B, or, for Gate A only, the separate scoped decision and authorization above are current;
 - current migration design has passed Superpowers brainstorming approval;
 - a current implementation plan exists;
 - any model acquisition or real-media execution has its own explicit authorization.
@@ -68,10 +72,10 @@ READ FIRST, IN ORDER:
 18. `docs/superpowers/specs/2026-10-09-vip-v2-siglip2-integration-design.md` (`OWNER_APPROVED_FOR_PLANNING` only)
 19. `docs/superpowers/plans/2026-10-09-vip-v2-siglip2-migration-implementation-plan.md` (exact accepted SHA must be supplied after owner decision)
 
-Treat preserved V1 `3586eeaa904fc5a2e6a2745078611886f482f3de`, freshly verified canonical main, and the exact post-completion receipt as authority over preparation snapshots. If the receipt is missing or `BLOCKED`, do not begin migration implementation.
+Treat preserved V1 `3586eeaa904fc5a2e6a2745078611886f482f3de`, freshly verified canonical main, and the exact post-completion receipt as authority over preparation snapshots. If the receipt is missing or `BLOCKED`, Gate B/full migration remains blocked. The receipt's blocked status does not by itself bar Gate A once, and only once, every adopted-amendment, independent scoped-readiness, and separate owner execution-authorization condition above is met.
 
 TASK:
-Do not start implementation unless the explicit Use Condition above is proven. Planning documents do not authorize implementation. After all gates pass and a separate implementation authorization is issued, implement ONLY the accepted V1 Base -> V2 Base scope.
+Do not start implementation unless the explicit Use Condition above is proven. Planning documents do not authorize implementation. If and only if all Gate A conditions are proven, implement ONLY the accepted-plan Task 1 file and operation scope named in the matching owner execution authorization. Do not infer Gate B permission or proceed to Task 2 or later.
 
 MANDATORY:
 - use isolated branch/worktree;
