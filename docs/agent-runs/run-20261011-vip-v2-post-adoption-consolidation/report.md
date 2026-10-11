@@ -48,4 +48,10 @@ Review 002 bound candidate `05a531d66875174a281e7b7b3153b83118e3a9c9` / tree `b3
 - Workspace verifier: `scripts/verify-workspace.sh` ran and failed with five inherited/current-workspace classes, all outside the candidate diff: isolated branch is not `main`; reference-pack source/map integrity; prototype `.env.local` absent; high-confidence scan match in the existing `docs/audits/2026-10-08-branch-preservation-recovery-certification.json`; and 20 existing source-authorization path findings. The result is not reported as PASS. The changed-path scan found no secrets.
 - Historical evidence: no test suite, inference, model hash, model/checkpoint acquisition, media processing, or external-source fetch was performed.
 
-Documentary review is `PASS`; branch-protection/check requirements, remote branch publication, PR state, and fetch-back remain pending. Do not claim adoption or remote synchronization until those are observed.
+## Post-publication verification (2026-10-11)
+
+PR #70 was merged using the repository's permitted merge-commit method at `3b8d7a88a9e9b0ff660b5ea1eadfd3f909256347` on 2026-10-11 07:06:46 UTC. Its base was `7f4a5ce1baf7de2aa580f1043502458336bf57fe`; its reviewed head was `9b51a0c2451c11f82e3fe4b9579c73f067e2f08d`. A fresh fetch observed `origin/main` at the merge commit, and the reviewed head is an ancestor of that main. The execution branch also fetched back at the exact reviewed head before PR creation.
+
+The active main ruleset required a pull request, resolved review threads, and merge commits; it required zero approving reviews. PR #70 had no review threads, the GitGuardian Security Checks result was `SUCCESS`, and GitHub reported the merge state `CLEAN`. The independent documentation review was `PASS` at review 004. The resulting documentary adoption does not change the no-go or execution-authority dispositions recorded above.
+
+The owner's original dirty checkout and its attached dirty main worktree were not changed or synchronized. The post-merge receipt amendment was independently reviewed `PASS` at candidate `da66b3a9a74deb227b2b1b84139f341dc573dd08` / tree `f423126bb12f98a77e049e70316a90024224ac20`; its memo is preserved at `reviews/postmerge-receipt-review.md`. The current remote main SHA above was independently verified; this is reported separately from local worktree state.
