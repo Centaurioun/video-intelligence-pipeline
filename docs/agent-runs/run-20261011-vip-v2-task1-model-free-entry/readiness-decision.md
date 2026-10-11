@@ -1,12 +1,12 @@
 # VIP V2 Task 1 Model-Free Entry Readiness
 
-**Decision candidate:** `TASK1_MODEL_FREE_ENTRY_BLOCKED`  
+**Decision candidate:** `TASK1_MODEL_FREE_ENTRY_BLOCKED`
 **Independent review:** `PASS / ACCEPT` of decision candidate `17d1773ca761d886e8581b745e4b3228eb64d3a8`; see [review memo](reviews/independent-review-001.md)
-**Authority base:** `origin/main@bf605b9b9008c634607cedf2e42d7fb8f54aa9d1`  
-**Preserved V1:** `3586eeaa904fc5a2e6a2745078611886f482f3de`  
-**Current plan blob:** `3bf80159db04a0907d58187f712285628e260bea`  
-**Accepted plan provenance:** blob `78127a9199a912531d5b2240eed66e93814d83f3`; owner-approved for planning only  
-**Current readiness overlay blob:** `8787341452eab96937be01f86882142748f2de42`  
+**Authority base:** `origin/main@bf605b9b9008c634607cedf2e42d7fb8f54aa9d1`
+**Preserved V1:** `3586eeaa904fc5a2e6a2745078611886f482f3de`
+**Current plan blob:** `3bf80159db04a0907d58187f712285628e260bea`
+**Accepted plan provenance:** blob `78127a9199a912531d5b2240eed66e93814d83f3`; owner-approved for planning only
+**Current readiness overlay blob:** `8787341452eab96937be01f86882142748f2de42`
 **Current launch packet blob:** `1e9e8f858dddb41a6a6ddc1441b9b39649bc5cf0`
 
 ## Scope
