@@ -117,3 +117,25 @@ This ordering prevents later documents from being refreshed against already-stal
 When updating a snapshot, retain the previous capture in Git history.
 
 Do not rewrite old dates/SHAs to make an old snapshot appear current.
+
+## 2026-10-11 Controlled Task 0 Reconciliation
+
+| Artifact / claim | 2026-10-11 state | Evidence / remaining gate |
+|---|---|---|
+| V1 completion source identity | `VERIFIED_GIT_REF`; preserved V1 is an ancestor of canonical main. | `3586eeaa904fc5a2e6a2745078611886f482f3de`; canonical `748818e867ce08ccc2367bad21df7d83eaf51d70`. |
+| Migration-relevant code/test surface | `REFRESHED_CURRENT`; relevant code/test paths are identical between preserved V1 and canonical main. | Task 0 report and Git path comparison at those exact SHAs. |
+| Model-coupling/hard-code surface | `REFRESHED_CURRENT`; 768-wide session/writer/validator and V1 loader assumptions remain. | Append-only evidence in `07` and `08`; no code change. |
+| Model-profile seam | `REFRESHED_CURRENT`; `SemanticSpace` and callable runtime seams exist; no closed `ModelProfile` exists. | Append-only evidence in `10`; current design remains applicable. |
+| Test/acceptance mapping | `REFRESHED_CURRENT` for T001–T026. | `14_TEST_AND_ACCEPTANCE_MATRIX.md` and Task 0 `test-acceptance-matrix.json`; 811 distinct model-free synthetic passes. |
+| Installed test environment | `OBSERVED_TEST_ENVIRONMENT_ONLY`; not the frozen final V1 runtime. | `13_DEPENDENCY_RUNTIME_COMPATIBILITY.md`; no model imports/assets opened. |
+| Historical V1 model/runtime receipts | `HISTORICAL_PROVENANCE_ONLY`; applicability to preserved V1 is not freshly proven. | Pilot receipt plus Git-only preservation receipt; model bytes/runtime were not inspected. |
+| External source receipts | `BLOCKED`; source receipts remain captured at 2026-10-05. | No external primary-source fetch was authorized in this refresh. |
+| V2 Base/SO400M checkpoint identity and runtime | `BLOCKED / NOT_OBSERVED`. | Requires separate model acquisition/inspection authority; no local assets touched. |
+| Plan/protocol step count | `RESOLVED`: the owner-accepted original plan blob `78127a9199a912531d5b2240eed66e93814d83f3` covers protocol Steps 1–13. | A prior refresh candidate recorded a 12-versus-13 discrepancy; that was a historical candidate observation, not current status. The plan text remains preserved. |
+| Readiness and full refresh receipt | `NO_GO_BLOCKED`; full receipt remains blocked. | A versioned Task 0 progress receipt records exact verified fields and blockers; it does not replace template 30 or grant execution authority. |
+
+Earlier preparation dates and source SHAs remain historical records. The appended state is a new observation and does not backdate or rewrite them.
+
+## Post-adoption status reconciliation
+
+PR #69 merged at `7f4a5ce1baf7de2aa580f1043502458336bf57fe` and records owner acceptance of plan blob `78127a9199a912531d5b2240eed66e93814d83f3` for planning. The accepted plan now names all 13 steps; its successor documentation blob is not the original accepted blob. The seven migration snapshot/test/runtime documents in this section are adopted by the current consolidation candidate, and E01–E10 source refresh documents 20/21 are reconciled from `229d08f564fb8c21a7a119fc900eaac82cb64cd0`. F07 retains `PASS_CURRENT_RUNTIME_RECEIPT_ONLY`; tokenizer semantic uncertainty and the overall `NO_GO_BLOCKED` disposition remain.

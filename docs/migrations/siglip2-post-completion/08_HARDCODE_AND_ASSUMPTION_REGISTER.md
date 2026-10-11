@@ -84,3 +84,21 @@ At V1 completion, search current code/tests for:
 `768`, `768 * 4`, `EMBEDDING_DIM`, `ROW_WIDTH_BYTES`, `DEFAULT_ROW_WIDTH_BYTES`, `SiglipModel`, `SiglipProcessor`, `padding=max_length`, `spiece.model`, `PROCESSOR_ASSETS`, and direct `SemanticSpace` construction.
 
 Close or revise each register item against the final V1 completion SHA before implementation planning.
+
+## 2026-10-11 Controlled Task 0 Reverification
+
+Source searched: VIP canonical `748818e867ce08ccc2367bad21df7d83eaf51d70`; the migration-relevant code and test paths match preserved V1 `3586eeaa904fc5a2e6a2745078611886f482f3de`.
+
+| IDs | Current evidence | Refresh disposition |
+|---|---|---|
+| H001, H006–H009 | Global 768 width remains in `model_space.py`, the V1 adapter/session, CLI construction and fake-vector helpers. | Confirmed current; unchanged. |
+| H002 | `indexer.py` and `storage.py` retain fixed `768 * 4` row width; storage validates exactly 768 columns. | Confirmed current and blocking for 1152-D writes/recovery. |
+| H003 | V1 text identity remains `padding=max_length`; no SigLIP2 runtime/text contract exists in VIP source. | Confirmed V1 fact; SigLIP2 contract remains `NOT_OBSERVED`. |
+| H004, H013 | `src/gate0/adapters/siglip_local.py` uses `SiglipModel` and `SiglipProcessor`. | Confirmed current; preserve the historical Gate-0 adapter boundary. |
+| H005, H012 | Current V1 processor asset set still includes `spiece.model`. No V2 bundle was inspected. | V1 fact confirmed; V2 inventory/digest remains `BLOCKED` by the no-model-access scope. |
+| H010 | `SemanticSpace` includes model and digest identity independently of dimension. | Confirmed contract; equal-width cross-model mixing remains prohibited. |
+| H011 | Search uses `SemanticSpace.embedding_dim`, while writer/recovery remains fixed-width. | Confirmed partial support; do not infer end-to-end 1152-D support. |
+| H014 | Current vector storage remains float32 and byte arithmetic uses four bytes per element. | Confirmed V1 contract; no generic dtype work is authorized by this refresh. |
+| H015 | No fresh V2/SO400M runtime, memory or MPS evidence was gathered. | Remains `NOT_OBSERVED`; prior reports are historical only. |
+
+No register item was closed based on public model documentation or historical runtime observations. This refresh records source facts only and does not authorize implementation.

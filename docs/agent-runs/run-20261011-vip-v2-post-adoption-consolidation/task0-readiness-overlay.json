@@ -1,0 +1,439 @@
+{
+  "schema_version": 1,
+  "run_id": "run-20261011-vip-v2-post-adoption-consolidation",
+  "overlay_status": "NO_GO_READINESS_OVERLAY_CANDIDATE",
+  "authority_main_sha": "7f4a5ce1baf7de2aa580f1043502458336bf57fe",
+  "predicate_contract": {
+    "checklist_path": "docs/migrations/siglip2-post-completion/26_COMPLETION_AND_MIGRATION_READINESS_CHECKLIST.md",
+    "checklist_base_blob": "a754ff9fdb7b4893391cca820191de5786507646",
+    "checklist_base_sha256": "df18d077533bc42f667780cb0eff606eb51e982333cb0db65e87a7152c6e8ced",
+    "predecessor_matrix_path": "docs/agent-runs/run-20261011-vip-v2-task0-plan-owner-review/task0-gate-matrix.json",
+    "predecessor_matrix_blob": "ba819b951bc42ba0293566be75796e18e0d35871",
+    "predecessor_matrix_sha256": "594aa9d79af2384594abf149a5fb50f8db61ae4b84ea6112b871faeb5110b860",
+    "predicate_ids_unchanged": true
+  },
+  "source_heads": {
+    "preserved_v1_sha": "3586eeaa904fc5a2e6a2745078611886f482f3de",
+    "refresh_candidate_sha": "6396779e397dc9dba659f4887471de4c6d30aced",
+    "source_refresh_reconciliation_sha": "229d08f564fb8c21a7a119fc900eaac82cb64cd0",
+    "v1_runtime_baseline_sha": "ce3f570016f3f13e9091fb6989f3a9d3ea783c7d",
+    "pr69_adopted_head_sha": "3306f3767a34c90d2f9bcf4020609b5d65e27c9d",
+    "pr69_merge_sha": "7f4a5ce1baf7de2aa580f1043502458336bf57fe",
+    "originally_accepted_plan_blob": "78127a9199a912531d5b2240eed66e93814d83f3"
+  },
+  "plan_status": "OWNER_APPROVED_FOR_PLANNING",
+  "implementation_authorized": false,
+  "migration_task0_decision": "NO_GO_BLOCKED",
+  "v2_bootstrap_full_acceptance": "BLOCKED",
+  "h3_c05": "UPHOLD_UNAUTHORIZED",
+  "f07_qualification": "PASS_CURRENT_RUNTIME_RECEIPT_ONLY",
+  "tokenizer_semantic_uncertainty": "NOT_OBSERVED",
+  "groups": {
+    "A": [
+      {
+        "id": "A01",
+        "predecessor_status": "PASS",
+        "status": "PASS"
+      },
+      {
+        "id": "A02",
+        "predecessor_status": "PASS",
+        "status": "PASS"
+      },
+      {
+        "id": "A03",
+        "predecessor_status": "NOT_APPLICABLE",
+        "status": "NOT_APPLICABLE"
+      },
+      {
+        "id": "A04",
+        "predecessor_status": "PASS",
+        "status": "PASS"
+      },
+      {
+        "id": "A05",
+        "predecessor_status": "PASS",
+        "status": "PASS"
+      },
+      {
+        "id": "A06",
+        "predecessor_status": "PASS",
+        "status": "PASS"
+      },
+      {
+        "id": "A07",
+        "predecessor_status": "PASS",
+        "status": "PASS"
+      },
+      {
+        "id": "A08",
+        "predecessor_status": "PASS",
+        "status": "PASS"
+      },
+      {
+        "id": "A09",
+        "predecessor_status": "PASS",
+        "status": "PASS"
+      },
+      {
+        "id": "A10",
+        "predecessor_status": "PASS",
+        "status": "PASS"
+      }
+    ],
+    "B": [
+      {
+        "id": "B01",
+        "predecessor_status": "PASS",
+        "status": "PASS"
+      },
+      {
+        "id": "B02",
+        "predecessor_status": "PASS",
+        "status": "PASS"
+      },
+      {
+        "id": "B03",
+        "predecessor_status": "PASS_WITH_LIMITS",
+        "status": "PASS_WITH_LIMITS"
+      },
+      {
+        "id": "B04",
+        "predecessor_status": "PASS",
+        "status": "PASS"
+      },
+      {
+        "id": "B05",
+        "predecessor_status": "PASS",
+        "status": "PASS"
+      }
+    ],
+    "C": [
+      {
+        "id": "C01",
+        "predecessor_status": "PASS",
+        "status": "PASS"
+      },
+      {
+        "id": "C02",
+        "predecessor_status": "PASS",
+        "status": "PASS"
+      },
+      {
+        "id": "C03",
+        "predecessor_status": "PASS",
+        "status": "PASS"
+      },
+      {
+        "id": "C04",
+        "predecessor_status": "PASS_CANDIDATE_ONLY",
+        "status": "PASS_CANONICAL_ADOPTED"
+      },
+      {
+        "id": "C05",
+        "predecessor_status": "PASS_CANDIDATE_ONLY",
+        "status": "PASS_CANONICAL_ADOPTED"
+      },
+      {
+        "id": "C06",
+        "predecessor_status": "PASS_CANDIDATE_ONLY",
+        "status": "PASS_CANONICAL_ADOPTED"
+      },
+      {
+        "id": "C07",
+        "predecessor_status": "PASS_CANDIDATE_ONLY",
+        "status": "PASS_CANONICAL_ADOPTED"
+      },
+      {
+        "id": "C08",
+        "predecessor_status": "PASS_CANDIDATE_ONLY",
+        "status": "PASS_CANONICAL_ADOPTED"
+      },
+      {
+        "id": "C09",
+        "predecessor_status": "PASS_CANDIDATE_ONLY",
+        "status": "PASS_CANONICAL_ADOPTED"
+      },
+      {
+        "id": "C10",
+        "predecessor_status": "PASS",
+        "status": "PASS_CANONICAL_ADOPTED"
+      },
+      {
+        "id": "C11",
+        "predecessor_status": "PASS_BLOCKED_RECEIPT",
+        "status": "PASS_BLOCKED_RECEIPT"
+      }
+    ],
+    "D": [
+      {
+        "id": "D01",
+        "predecessor_status": "PASS",
+        "status": "PASS"
+      },
+      {
+        "id": "D02",
+        "predecessor_status": "PASS",
+        "status": "PASS"
+      },
+      {
+        "id": "D03",
+        "predecessor_status": "PASS_PLANNING",
+        "status": "PASS_OWNER_ACCEPTED_RETAIN_DESIGN"
+      },
+      {
+        "id": "D04",
+        "predecessor_status": "PASS_PLANNING_ONLY",
+        "status": "PASS_PLANNING_ONLY"
+      },
+      {
+        "id": "D05",
+        "predecessor_status": "PASS_EXISTS_APPROVAL_PENDING",
+        "status": "PASS_OWNER_APPROVED_FOR_PLANNING"
+      },
+      {
+        "id": "D06",
+        "predecessor_status": "PASS",
+        "status": "PASS"
+      },
+      {
+        "id": "D07",
+        "predecessor_status": "PASS",
+        "status": "PASS"
+      }
+    ],
+    "E": [
+      {
+        "id": "E01",
+        "predecessor_status": "BLOCKED",
+        "status": "BLOCKED"
+      },
+      {
+        "id": "E02",
+        "predecessor_status": "BLOCKED",
+        "status": "BLOCKED"
+      },
+      {
+        "id": "E03",
+        "predecessor_status": "BLOCKED",
+        "status": "BLOCKED"
+      },
+      {
+        "id": "E04",
+        "predecessor_status": "BLOCKED",
+        "status": "BLOCKED"
+      },
+      {
+        "id": "E05",
+        "predecessor_status": "BLOCKED",
+        "status": "BLOCKED"
+      },
+      {
+        "id": "E06",
+        "predecessor_status": "BLOCKED",
+        "status": "BLOCKED"
+      },
+      {
+        "id": "E07",
+        "predecessor_status": "BLOCKED",
+        "status": "BLOCKED"
+      },
+      {
+        "id": "E08",
+        "predecessor_status": "BLOCKED",
+        "status": "BLOCKED"
+      },
+      {
+        "id": "E09",
+        "predecessor_status": "BLOCKED",
+        "status": "BLOCKED"
+      },
+      {
+        "id": "E10",
+        "predecessor_status": "PASS",
+        "status": "PASS"
+      }
+    ],
+    "F": [
+      {
+        "id": "F01",
+        "predecessor_status": "PASS_CURRENT_RUN_ONLY",
+        "status": "PASS_CURRENT_RUN_ONLY"
+      },
+      {
+        "id": "F02",
+        "predecessor_status": "PASS_CURRENT_RUN_ONLY",
+        "status": "PASS_CURRENT_RUN_ONLY"
+      },
+      {
+        "id": "F03",
+        "predecessor_status": "PASS_CURRENT_RUN_ONLY",
+        "status": "PASS_CURRENT_RUN_ONLY"
+      },
+      {
+        "id": "F04",
+        "predecessor_status": "PASS_CURRENT_RUN_ONLY",
+        "status": "PASS_CURRENT_RUN_ONLY"
+      },
+      {
+        "id": "F05",
+        "predecessor_status": "PASS_CURRENT_RUN_ONLY",
+        "status": "PASS_CURRENT_RUN_ONLY"
+      },
+      {
+        "id": "F06",
+        "predecessor_status": "PARTIAL",
+        "status": "PARTIAL"
+      },
+      {
+        "id": "F07",
+        "predecessor_status": "PASS_CURRENT_RUNTIME_RECEIPT_ONLY",
+        "status": "PASS_CURRENT_RUNTIME_RECEIPT_ONLY"
+      },
+      {
+        "id": "F08",
+        "predecessor_status": "PASS_CURRENT_RUN_ONLY",
+        "status": "PASS_CURRENT_RUN_ONLY"
+      }
+    ],
+    "G": [
+      {
+        "id": "G01",
+        "predecessor_status": "BLOCKED",
+        "status": "BLOCKED"
+      },
+      {
+        "id": "G02",
+        "predecessor_status": "BLOCKED",
+        "status": "BLOCKED"
+      },
+      {
+        "id": "G03",
+        "predecessor_status": "PASS_ALLOWLIST",
+        "status": "PASS_ALLOWLIST"
+      },
+      {
+        "id": "G04",
+        "predecessor_status": "PASS",
+        "status": "PASS"
+      },
+      {
+        "id": "G05",
+        "predecessor_status": "PASS",
+        "status": "PASS"
+      }
+    ]
+  },
+  "status_change_notes": {
+    "C04": "Refresh evidence now adopted in this candidate.",
+    "C05": "Refresh evidence now adopted in this candidate.",
+    "C06": "Refresh evidence now adopted in this candidate.",
+    "C07": "Runtime document adopted; its full-lock limitation remains separately qualified by F07.",
+    "C08": "T001-T026 mapping and historical 811-pass receipt adopted; no tests rerun.",
+    "C09": "Staleness reconciliation adopted; older observations remain historical.",
+    "C10": "E01-E10 source refresh adopted; public claims remain external evidence.",
+    "C11": "Complete 229d08f receipt remains a valid BLOCKED outcome receipt, not readiness PASS.",
+    "D03": "Owner accepted RETAIN_DESIGN for planning; no implementation authority.",
+    "D04": "Design remains OWNER_APPROVED_FOR_PLANNING only.",
+    "D05": "Accepted plan blob 78127a9199a912531d5b2240eed66e93814d83f3; PR #69 merge 7f4a5ce1baf7de2aa580f1043502458336bf57fe.",
+    "F07": "Current runtime inventory is receipt evidence only; no installable lock, wheel hashes, or full historical reconstruction."
+  },
+  "refresh_protocol_steps_1_to_13": [
+    {
+      "step": 1,
+      "predecessor_status": "PASS",
+      "status": "PASS",
+      "assessment": "Remote main and immutable source identities verified; PR #69 owner decision and merge verified."
+    },
+    {
+      "step": 2,
+      "predecessor_status": "PASS_WITH_LIMITS",
+      "status": "PASS_WITH_LIMITS",
+      "assessment": "V1 identity/runtime evidence is SHA-bound; full historical environment reconstruction remains unsupported."
+    },
+    {
+      "step": 3,
+      "predecessor_status": "PASS",
+      "status": "PASS",
+      "assessment": "Migration source/test path comparison is documented; no source/test code changed."
+    },
+    {
+      "step": 4,
+      "predecessor_status": "PASS_CANDIDATE_EVIDENCE",
+      "status": "PASS_CANONICAL_EVIDENCE",
+      "assessment": "Scoped model-coupling evidence from exact refresh candidate adopted; no broad search rerun."
+    },
+    {
+      "step": 5,
+      "predecessor_status": "PASS",
+      "status": "PASS_OWNER_ACCEPTED_RETAIN_DESIGN",
+      "assessment": "Owner accepted existing design and RETAIN_DESIGN for planning; no architecture amendment."
+    },
+    {
+      "step": 6,
+      "predecessor_status": "PASS_CANDIDATE_EVIDENCE",
+      "status": "PASS_CANONICAL_EVIDENCE",
+      "assessment": "T001-T026 mapping and 811 historical model-free passes adopted; no rerun."
+    },
+    {
+      "step": 7,
+      "predecessor_status": "PARTIAL_F07_RECEIPT_ONLY",
+      "status": "PASS_CURRENT_RUNTIME_RECEIPT_ONLY",
+      "assessment": "Current runtime inventory exists; full lock, wheel hashes, and historical reconstruction remain unresolved."
+    },
+    {
+      "step": 8,
+      "predecessor_status": "PASS",
+      "status": "PASS_CANONICAL_ADOPTED",
+      "assessment": "E01-E10 source refresh adopted; public claims remain external, not local measured evidence."
+    },
+    {
+      "step": 9,
+      "predecessor_status": "BLOCKED_SEPARATE_AUTHORIZATION",
+      "status": "BLOCKED_SEPARATE_AUTHORIZATION",
+      "assessment": "No V2 Base revision, acquisition authorization, or frozen local identity."
+    },
+    {
+      "step": 10,
+      "predecessor_status": "PROPOSED_ALL_FIVE_INDEPENDENTLY_REVIEWED_NOT_ADOPTED",
+      "status": "PASS_CANONICAL_ADOPTED",
+      "assessment": "Five Step 10 documents are canonical through PR #69; obsolete statuses reconciled."
+    },
+    {
+      "step": 11,
+      "predecessor_status": "PASS_WITH_NO_GO",
+      "status": "PASS_NO_GO",
+      "assessment": "56 conditions assessed; full migration remains NO_GO_BLOCKED; future Task 1 remains unauthorized."
+    },
+    {
+      "step": 12,
+      "predecessor_status": "PASS_RETAIN_DESIGN_RECOMMENDATION",
+      "status": "PASS_OWNER_ACCEPTED_PLANNING_ONLY",
+      "assessment": "Post-refresh assessment retains design and plan for planning; implementation/TDD/review remain future-task gates."
+    },
+    {
+      "step": 13,
+      "predecessor_status": "PASS_BLOCKED_RECEIPT",
+      "status": "PASS_BLOCKED_RECEIPT_ISSUED",
+      "assessment": "229d08f receipt remains a complete blocked-outcome receipt; no replacement measurements."
+    }
+  ],
+  "candidate_future_code_only_task1_assessment": {
+    "disposition": "CANDIDATE_FOR_SEPARATE_OWNER_CONSIDERATION",
+    "a_to_d_prerequisites": "SATISFIED_ON_THIS_DOCUMENTARY_EVIDENCE_OVERLAY",
+    "implementation_authorization": "NOT_GRANTED",
+    "strict_scope": "Task 1 closed-profile contract and synthetic/model-free tests only, as specified in the accepted plan.",
+    "required_boundary": "Separate exact-scope owner execution authorization after independent readiness review; no model loading/acquisition/inference, media, provider/cloud calls, benchmark, or Gate promotion."
+  },
+  "future_task1_e_to_g_applicability": {
+    "basis": "Checklist 26 defines E/F as required before real V2 execution and G as required when applicable; accepted Task 1 is model-free contract/test work.",
+    "E01_E09": "Remain BLOCKED for real V2 execution; may be deferred for strictly model-free Task 1 only if it forbids model acquisition/load/inference.",
+    "E10": "Continue to apply; mutable upstream main is not runtime identity.",
+    "F01_F06_F08": "Not applicable to Task 1 if it uses synthetic tests and does not exercise runtime/MPS/loader/FFmpeg paths.",
+    "F07": "PASS_CURRENT_RUNTIME_RECEIPT_ONLY exactly; this is receipt evidence, not an installable lock or historical full-environment proof.",
+    "G01_G02": "Remain unauthorized/BLOCKED for model acquisition and protected/archive media; may be deferred for Task 1 only while excluded.",
+    "G03": "Applies: no network/provider/cloud egress absent separate authorization.",
+    "G04_G05": "Continue to apply as hard boundaries; full-archive indexing and Gate promotion remain deferred."
+  },
+  "review_binding": "Independent review must bind to exact documentation candidate commit/tree and verify all 56 predicates, all 13 steps, evidence mappings, preservation, plan provenance, path allowlists, and security/privacy checks."
+}

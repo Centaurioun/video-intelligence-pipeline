@@ -11,7 +11,7 @@
 **Spec:** `docs/superpowers/specs/2026-10-09-vip-v2-siglip2-integration-design.md`  
 **Binding direction:** `docs/decisions/ADR-0002-post-completion-siglip2-migration-and-benchmark.md`  
 **Baseline preservation:** `docs/migrations/siglip2-post-completion/31_2026-10-09_V1_POST_DESIGN_BASELINE_PRESERVATION_RECEIPT.md`  
-**Plan status:** **PENDING_OWNER_PLAN_REVIEW; NO IMPLEMENTATION EXECUTION PERFORMED**. This branch contains a proposed documentary erratum; only the owner can accept the revised plan.
+**Plan status:** **OWNER_APPROVED_FOR_PLANNING; IMPLEMENTATION NOT AUTHORIZED**. The owner accepted the exact reviewed plan blob `78127a9199a912531d5b2240eed66e93814d83f3` through the durable owner decision on PR #69; PR #69 merged at `7f4a5ce1baf7de2aa580f1043502458336bf57fe`. This successor documentation version records that approval and does not replace or claim to be the originally reviewed blob.
 
 ## Global Constraints
 

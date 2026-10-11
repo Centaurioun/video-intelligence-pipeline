@@ -1,10 +1,12 @@
 # Future Codex Launch Packet — SigLIP2 Migration
 
-**Information state:** `PROPOSED_STEP10_REFRESH` + `OWNER_PLAN_REVIEW_PENDING` + `TASK0_NO_GO_BLOCKED` + `NOT_AUTHORIZED_FOR_EXECUTION`
+**Information state:** `STEP10_DOCUMENTS_CANONICALLY_ADOPTED` + `OWNER_APPROVED_FOR_PLANNING` + `TASK0_NO_GO_BLOCKED` + `NOT_AUTHORIZED_FOR_EXECUTION`
+
+**2026-10-11 adoption state:** owner approval is recorded on PR #69 for exact originally reviewed implementation-plan blob `78127a9199a912531d5b2240eed66e93814d83f3`; PR #69 merged at `7f4a5ce1baf7de2aa580f1043502458336bf57fe`. The plan's current documentation version records `OWNER_APPROVED_FOR_PLANNING`. The accepted blob is provenance, not the current blob after this status correction. The Step 10 documents are canonical after PR #69. Task 0 remains `NO_GO_BLOCKED`; neither plan acceptance nor document adoption authorizes implementation.
 
 ## Use Condition
 
-**This packet cannot start implementation.** Its presence, the approved-for-planning design, and a proposed or owner-accepted plan are not implementation authorization. Current Task 0 disposition is `NO_GO_BLOCKED`. Do not launch implementation unless the owner has accepted the exact revised plan SHA, an updated readiness receipt marks all required A–D predicates PASS, the first implementation task and repository execution method are selected, and any required model or media action has its own exact current authorization. Otherwise stop at `BLOCKED`.
+**This packet cannot start implementation.** Plan acceptance and document adoption are planning/documentary decisions, not implementation authorization. Current Task 0 disposition is `NO_GO_BLOCKED`. A future bounded code-only Task 1 may be considered only after an independently reviewed successor readiness overlay finds the required A–D predicates satisfied and scopes E–G against Task 1's model-free contract; it still requires a separate exact-scope owner execution authorization and selected repository execution method. Any model or media action requires its own exact current authorization. Otherwise stop at `BLOCKED`.
 
 Do not use this packet to start implementation until:
 
@@ -23,7 +25,7 @@ Replace these placeholders from current repository evidence:
 - `NONE`
 - `748818e867ce08ccc2367bad21df7d83eaf51d70` (refresh authority observation; refetch and verify before any future task)
 - `docs/superpowers/specs/2026-10-09-vip-v2-siglip2-integration-design.md` (`OWNER_APPROVED_FOR_PLANNING`)
-- `docs/superpowers/plans/2026-10-09-vip-v2-siglip2-migration-implementation-plan.md` (`PENDING_OWNER_PLAN_REVIEW`; proposed correction requires owner acceptance)
+- `docs/superpowers/plans/2026-10-09-vip-v2-siglip2-migration-implementation-plan.md` (`OWNER_APPROVED_FOR_PLANNING`; original accepted blob `78127a9199a912531d5b2240eed66e93814d83f3`; merged PR #69 at `7f4a5ce1baf7de2aa580f1043502458336bf57fe`)
 - `BLOCKED`
 - `BLOCKED`
 - `BLOCKED`
@@ -42,7 +44,7 @@ AUTHORITATIVE START:
 - V1 preserved source SHA: `3586eeaa904fc5a2e6a2745078611886f482f3de`
 - V1 local-first completion candidate: `e956722a0fc2109eb4651ce728e919e691162511`; release tag: `NONE`
 - canonical-main evidence snapshot: `748818e867ce08ccc2367bad21df7d83eaf51d70` (must be freshly verified)
-- accepted plan SHA and owner-acceptance receipt: `BLOCKED_PENDING_OWNER_DECISION`
+- accepted plan provenance: blob `78127a9199a912531d5b2240eed66e93814d83f3`; durable owner decision on PR #69; adoption merge `7f4a5ce1baf7de2aa580f1043502458336bf57fe`
 - readiness: `NO_GO_BLOCKED`; design: `OWNER_APPROVED_FOR_PLANNING`
 
 READ FIRST, IN ORDER:

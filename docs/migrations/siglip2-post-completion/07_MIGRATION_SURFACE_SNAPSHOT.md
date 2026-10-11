@@ -240,3 +240,18 @@ At V1 completion, repeat repository search for at least:
 - direct `SemanticSpace(...)` constructors.
 
 Any new/removed path changes this snapshot before it is used for migration planning.
+
+## 2026-10-11 Controlled Task 0 Refresh
+
+**Current source:** canonical VIP `748818e867ce08ccc2367bad21df7d83eaf51d70`, tree `ad0d988f003954a5964a71c5fd1bae3528f088c8`. **Preserved V1:** `3586eeaa904fc5a2e6a2745078611886f482f3de`. The relevant persistent-index, VIP FVS, Gate-0 adapter, and FVS test paths are identical between preserved V1 and current canonical main. Compared with the earlier `main@6cce8777b6aa9ad672a5ca36428506f78d30db6f` preparation snapshot, the persistent-index/FVS source and test delta is 54 files (8,185 insertions, 375 deletions); the same scoped delta exists at both preserved V1 and current main.
+
+Fresh source search confirms the migration boundary remains as previously described:
+
+- `experiments/persistent_local_index/model_space.py` still owns global `EMBEDDING_DIM = 768`, `float32`, L2 normalization, `padding=max_length`, and the V1 `PROCESSOR_ASSETS` list containing `spiece.model`.
+- `experiments/persistent_local_index/indexer.py` still passes fixed `ROW_WIDTH_BYTES = 768 * 4` to tail reconciliation. `storage.py` retains `DEFAULT_ROW_WIDTH_BYTES = 768 * 4` and rejects vector arrays whose width is not 768.
+- `search.py` derives read width and columns from `SemanticSpace.embedding_dim`; this remains a partial dynamic seam and does not remove the write/recovery limitation.
+- The V1 session and CLI still construct their real runtime/semantic space from V1 constants. `src/gate0/adapters/siglip_local.py` still loads `SiglipModel`/`SiglipProcessor`. No `AutoModel`, `AutoProcessor`, or closed `ModelProfile` implementation was found in the searched VIP source.
+- Existing `SemanticSpace` identity remains model/revision/digest/preprocessing/dimension/dtype/normalization-bound. Same-width V1 and V2 Base still require distinct semantic identities.
+- `tests/vip_fvs/` now provides broad synthetic/source-authorization/PTS coverage; the exact T001–T026 path-to-test mapping and run receipts are appended to `14_TEST_AND_ACCEPTANCE_MATRIX.md` and the Task 0 machine-readable matrix.
+
+This refresh confirms the snapshot's principal write-side 1152-D blocker and current model-profile seam. It does not authorize or implement a source-code change.
