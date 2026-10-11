@@ -24,11 +24,17 @@ A subordinate owner-approved amendment appears sufficient only if the owner cons
 
 Only design artifacts are changed. No governing migration contract, plan, source, test, fixture, receipt, PR #72, or canonical-main ref is modified. No Task 1 implementation plan, branch, source edit or test implementation was created. No model, processor, media, provider, cloud, runtime, or benchmark operation occurred.
 
-## Candidate evidence
+## Candidate evidence and validation
 
-- Candidate commit: to be frozen before independent review and recorded at publication.
-- Independent review: required exact-SHA-bound memo under `reviews/`; disposition and model limitation recorded there.
-- Documentary validators: JSON parse, diff hygiene, changed-path scope, and scoped secret/privacy checks are required before publication; outcomes recorded after execution.
+- Frozen design candidate reviewed: `3bc5ae79eada6c29cfbe44c26635c297d95110b4`, based on exact canonical main. The design, contract redlines, conflict map, decision JSON and initial report were reviewed against this SHA.
+- Independent disposition: `PASS` for owner-review suitability, not execution approval. Memo: `reviews/independent-design-review-001.md`; reviewer lane commit `ebb8c49302fb8557da47297d75ed774ca90a11ac`, whose parent is the frozen candidate. The parent integrated that unique memo into this publication branch.
+- Publication candidate after review evidence integration and report reconciliation: recorded by the final branch HEAD.
+- JSON parser passed. Mechanical assertions confirmed 56 unique A01–G05 IDs across A–G, 13 refresh steps, and 10 acceptance cases.
+- Changed paths are exactly the design spec plus five run-packet artifacts, all under `docs/`; no governing migration surface, plan, source, test, fixture, historical receipt, or PR #72 content changed.
+- `git diff --check` passed for the candidate range.
+- Gitleaks 8.30.1 directory scans passed separately for the design spec and run packet with no findings.
+- `bash scripts/verify-workspace.sh` exited 1 with five pre-existing/inherited workspace failures: the branch is not canonical `main`; reference-pack source/map integrity; absent prototype `.env.local`; a high-confidence match in the existing `docs/audits/2026-10-08-branch-preservation-recovery-certification.json`; and 20 source-authorization path findings. It did not report a passing workspace verification. The changed-path secret scans above were clean.
+- No tests were run because no behavior or test implementation is part of this design. No source/runtime, model, media, provider, cloud, benchmark or external-service operation occurred.
 
 ## Owner action required
 
