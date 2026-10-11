@@ -62,7 +62,7 @@ Task 1 is software implementation associated with the V2 migration program; its 
 
 Gate A may be considered despite a blocked full-migration receipt only after an exact owner-accepted amendment to ADR-0002 and the coordinated subordinate contracts is canonically adopted. It then requires:
 
-1. a fresh exact-main Task 1 scoped-readiness decision with current evidence for the 56 predicates and all 13 refresh steps, explicit A–D disposition, and E–G applicability;
+1. a fresh exact-main Task 1 scoped-readiness decision with current evidence for the 56 predicates and all 13 refresh steps, explicit A–D disposition, and E–G applicability. Every Task 1-required A–D predicate must be freshly evidenced and satisfied under its unchanged pass criteria; any required FAIL, BLOCKED, unresolved condition, or qualification that does not meet the existing criterion blocks Gate A. An explicitly permitted `NOT_APPLICABLE` remains only where the predicate already allows it. Literal checklist `PASS` and qualified overlay statuses (including `PASS_WITH_LIMITS` and `PASS_PLANNING_ONLY`) retain their distinct existing meanings and are not normalized or promoted;
 2. independent review accepting that exact scoped decision; and
 3. one separate explicit owner Task 1 execution authorization that binds the exact decision, accepted-plan provenance, allowed files and operations, execution method, branch/base SHA, and expiry/supersession rules.
 

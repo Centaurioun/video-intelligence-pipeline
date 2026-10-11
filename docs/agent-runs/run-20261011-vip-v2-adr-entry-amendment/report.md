@@ -28,3 +28,9 @@ Task 0 remains `NO_GO_BLOCKED`; V2 Bootstrap remains `BLOCKED`; H3-C05 remains `
 ## Verification and remaining work
 
 The final candidate will be frozen and independently reviewed against the exact SHA/tree. JSON validity, existing predicate/step preservation, scope, diff hygiene, ancestry, and scoped privacy/secret safety remain to be completed after that review. Publication is authorized only as a Draft PR; the task stops after publication and fetch-back verification.
+
+## Independent review and bounded repair
+
+The first frozen candidate `a0a1a470275225a522a02a1fb5e0eedae5b82136` (tree `95b67c815a5e7eb1c78ab82adcef707e351dce30`) received independent disposition `CHANGES_REQUIRED`. The reviewer identified an ambiguity: the amendment required fresh A–D disposition but did not expressly preserve the existing requirement that every Task 1-required A–D predicate satisfy its unchanged pass criteria. The exact candidate-bound memo is preserved at `reviews/independent-contract-amendment-review-001.md`.
+
+A bounded documentary repair now states that threshold in ADR-0002, authority scope, refresh interpretation, future launch packet, checklist Gate A section, implementation plan graph, and the activation-preconditions JSON. It preserves literal checklist `PASS`, qualified overlay statuses, and expressly permitted `NOT_APPLICABLE` semantics; it does not change any predicate or refresh step. This repair is a new candidate and requires a fresh independent review against its own exact SHA/tree before publication. Final SHA/tree and review disposition will be recorded below.

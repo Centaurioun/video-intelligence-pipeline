@@ -235,7 +235,7 @@ The V1 seven-query anchor is a useful diagnostic probe, not the sole unbiased wi
 ## Dependency graph and allowed rolling-frontier scheduling
 
 ```text
-Gate A (only if its exact adoption/review/owner-authorization conditions pass)
+Gate A (only if its exact adoption/review/owner-authorization conditions pass, including fresh evidence satisfying every Task 1-required A–D predicate under its unchanged pass criteria; unresolved or unsatisfied qualified status blocks)
   -> Task 1: profile contract
      -> Tasks 2–5: remain behind Gate B/full Task 0 and their own listed dependencies
 Gate B: V1 post-completion full-migration readiness HARD GATE

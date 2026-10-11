@@ -23,7 +23,7 @@
     {
       "id": "A4_FRESH_SCOPED_READINESS",
       "required": true,
-      "evidence": "A fresh exact-main Task 1 readiness decision binds current main SHA and relevant contract blobs, accepted plan provenance, the current overlay as input evidence, all 56 A01-G05 predicate IDs and their unchanged meanings, refresh Steps 1-13, fresh evidence-backed A-D assessment, explicit E-G applicability, and the unchanged full-migration receipt outcome. Reassess the applicable evidence; do not copy the historical overlay into a new decision or treat it as current-main clearance."
+      "evidence": "A fresh exact-main Task 1 readiness decision binds current main SHA and relevant contract blobs, accepted plan provenance, the current overlay as input evidence, all 56 A01-G05 predicate IDs and their unchanged meanings, refresh Steps 1-13, fresh evidence-backed A-D assessment, explicit E-G applicability, and the unchanged full-migration receipt outcome. Reassess the applicable evidence; do not copy the historical overlay into a new decision or treat it as current-main clearance. Every Task 1-required A-D predicate must be freshly evidenced and satisfied under its unchanged pass criteria; required FAIL, BLOCKED, unresolved, or qualified status that does not satisfy its existing criterion blocks. An expressly permitted NOT_APPLICABLE remains only where the existing predicate allows it. Literal checklist PASS and qualified overlay statuses such as PASS_WITH_LIMITS and PASS_PLANNING_ONLY retain distinct meanings and are never normalized or promoted."
     },
     {
       "id": "A5_INDEPENDENT_DECISION_REVIEW",
