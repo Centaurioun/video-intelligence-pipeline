@@ -1,6 +1,6 @@
 # Draft Runbook — VIP V2 Base to VIP V2 So400m
 
-**Information state:** `PROPOSED_STEP10_REFRESH` + `V1_EVIDENCE_REFRESHED` + `TASK0_NO_GO_BLOCKED` + `NOT_AUTHORIZED_FOR_EXECUTION`
+**Information state:** `ADOPTED_STEP10_REFRESH` + `V1_EVIDENCE_REFRESHED` + `TASK0_NO_GO_BLOCKED` + `NOT_AUTHORIZED_FOR_EXECUTION`
 **Target:** `google/siglip2-so400m-patch14-384`  
 **Authority parent:** ADR-0002
 
@@ -8,13 +8,13 @@
 
 Extend an already verified V2 Base implementation to the larger fixed-resolution SigLIP2 So400m candidate without cloning the application or reopening unrelated architecture.
 
-## 2026-10-11 Proposed Evidence Refresh (Step 10)
+## 2026-10-11 Evidence Refresh (Step 10)
 
 V1 remains a separate 768-D semantic space identified by preserved source `3586eeaa904fc5a2e6a2745078611886f482f3de` and SemanticSpace `3840a0f423fa3ef6c273e61160131dd8c698c83873e9db99ee1917750e5cfe5a`. V2 Base is also expected to be 768-D but must have a distinct frozen identity and index. SO400M is the separate 1152-D profile. Do not reuse vectors or compare raw cosine magnitudes across these spaces.
 
 Planning evidence identifies SO400M as `google/siglip2-so400m-patch14-384`, pinned source revision `c65677ac77ca25276518923f7c58cbf5d81ea602`, checkpoint SHA-256 `9f4f4a49f908ef0c979bce8ff5a5c0e88882dc6c5dc4304387cbbd152558e2c2`, 384-pixel input, patch size 14, and 1152-D output. These are pinned planning/source facts, not evidence of acquired local bytes or current VIP runtime. Current E01–E10 source refresh is recorded at `229d08f564fb8c21a7a119fc900eaac82cb64cd0`; mutable public pages do not replace the pinned source or acquired local identity. FP16/FP32 remain separately identified; Q4 evidence is historical and Q8 is `NOT_VERIFIED`.
 
-The shared BOS/EOS warning does not establish a shared cause: current public SO400M config reports vocabulary size 256000, while the historical warning reported 0..31999. Exact checkpoint tokenizer output, special-token mapping, attention mask, pooling position, and text embedding-table size remain unobserved. Preserve the existing fail-closed semantic-validation gate; do not rewrite token IDs by inference. This Step 10 edit is proposed and authorizes no asset acquisition, inference, or media.
+The shared BOS/EOS warning does not establish a shared cause: current public SO400M config reports vocabulary size 256000, while the historical warning reported 0..31999. Exact checkpoint tokenizer output, special-token mapping, attention mask, pooling position, and text embedding-table size remain unobserved. Preserve the existing fail-closed semantic-validation gate; do not rewrite token IDs by inference. At the time of the original Step 10 edit, the evidence refresh was proposed; it was adopted by PR #69, merged at `7f4a5ce1baf7de2aa580f1043502458336bf57fe`. Owner approval is for planning only and authorizes no asset acquisition, inference, or media.
 
 ## Entry Preconditions
 

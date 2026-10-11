@@ -20,7 +20,7 @@ The owner-approved plan status is `OWNER_APPROVED_FOR_PLANNING`. The durable PR 
 
 Adopted only the evidence-backed appendices for migration documents 03, 07, 08, 10, 13, 14, and 18 from refresh candidate `6396779e397dc9dba659f4887471de4c6d30aced`, and source documents 20 and 21 from reconciliation `229d08f564fb8c21a7a119fc900eaac82cb64cd0`. Corrected references so that the synthetic `.venv` is not confused with the V1 runtime baseline, incorporated current-runtime receipt `ce3f570016f3f13e9091fb6989f3a9d3ea783c7d`, preserved historical test counts and assertions, and separated accepted plan provenance from its successor documentation blob.
 
-Reconciled obsolete pending-review and proposed-adoption states in documents 24, 25, and 26. Updated the adopted migration plan's status line and planning-only provenance. The original accepted plan blob and technical plan remain preserved.
+Reconciled obsolete pending-review and proposed-adoption states in documents 24, 25, and 26. Updated the adopted migration plan's status line and planning-only provenance. The first independent review then found stale proposal wording in canonical runbooks 11 and 12; this revision qualifies those statements as historical and records their PR #69 adoption. The original accepted plan blob and technical plan remain preserved.
 
 ## Readiness disposition
 
@@ -36,16 +36,16 @@ Reconciled obsolete pending-review and proposed-adoption states in documents 24,
 
 ## Independent review
 
-Review is required against the exact candidate SHA/tree after the documentary diff is frozen. The reviewer must check the exact documentation diff, each source-to-claim mapping, preserved historical language, accepted-plan provenance, all 56 predicates, all 13 protocol steps, path allowlists, structured-data validity, and scoped privacy/security scans. The exact review binding and final disposition will be recorded in the independent review memo. The 811 synthetic tests and other historical execution receipts will not be rerun.
+Review 002 bound candidate `05a531d66875174a281e7b7b3153b83118e3a9c9` / tree `b32931c933a8fe9838cd48bffbbf0a067d80091c` and returned `NEEDS_REVISION` for stale unqualified proposal and plan-pending statements in runbooks 11 and 12. The finding and evidence are preserved in `reviews/independent-review-002.md`. This revision qualifies the proposal wording as historical, records PR #69 adoption and planning-only acceptance, and preserves execution restrictions. Review 003 is requested against the exact corrected candidate. The 811 synthetic tests and other historical execution receipts will not be rerun.
 
 ## Verification record
 
 - Structured data: both run-packet JSON files parse; `21_source-receipts.yaml` parses and contains E01–E10 in order.
 - Readiness overlay: 56 exact unique A01–G05 IDs and protocol Steps 1–13 verified; F07 and no-go/authorization invariants checked mechanically.
-- Scope: 17 candidate changed paths matched the explicit documentation/run-packet allowlist; no product or test code paths changed.
+- Scope: 20 candidate changed paths matched the explicit documentation/run-packet allowlist; no product or test code paths changed.
 - Diff hygiene: `git diff --cached --check` passed after removing Markdown trailing whitespace.
-- Scoped secret scan: Gitleaks 8.30.1 scanned the 17 candidate paths; no findings.
+- Scoped secret scan: Gitleaks 8.30.1 scanned the 20 candidate paths; no findings.
 - Workspace verifier: `scripts/verify-workspace.sh` ran and failed with five inherited/current-workspace classes, all outside the candidate diff: isolated branch is not `main`; reference-pack source/map integrity; prototype `.env.local` absent; high-confidence scan match in the existing `docs/audits/2026-10-08-branch-preservation-recovery-certification.json`; and 20 existing source-authorization path findings. The result is not reported as PASS. The changed-path scan found no secrets.
 - Historical evidence: no test suite, inference, model hash, model/checkpoint acquisition, media processing, or external-source fetch was performed.
 
-Independent review, branch-protection/check requirements, remote branch publication, PR state, and fetch-back remain pending. Do not claim adoption or remote synchronization until those are observed.
+The first review finding is corrected; fresh review, branch-protection/check requirements, remote branch publication, PR state, and fetch-back remain pending. Do not claim adoption or remote synchronization until those are observed.
