@@ -11,7 +11,7 @@
 **Spec:** `docs/superpowers/specs/2026-10-09-vip-v2-siglip2-integration-design.md`  
 **Binding direction:** `docs/decisions/ADR-0002-post-completion-siglip2-migration-and-benchmark.md`  
 **Baseline preservation:** `docs/migrations/siglip2-post-completion/31_2026-10-09_V1_POST_DESIGN_BASELINE_PRESERVATION_RECEIPT.md`  
-**Plan status:** **PUBLISHED_FOR_OWNER_REVIEW; NO IMPLEMENTATION EXECUTION PERFORMED**.
+**Plan status:** **PENDING_OWNER_PLAN_REVIEW; NO IMPLEMENTATION EXECUTION PERFORMED**. This branch contains a proposed documentary erratum; only the owner can accept the revised plan.
 
 ## Global Constraints
 
@@ -42,7 +42,7 @@ Five failure cases especially easy to omit; each is assigned an explicit regress
 
 ## Before code: frozen baseline and implementation-gate checklist
 
-**Observed in this chat using GitHub:** the preservation branch exists at the exact post-report VIP main commit; GitHub comparison returned identical (ahead=0, behind=0, files=0). VIP PR #57 adopted the verified local-first V1 scope; previous experiment and controller receipts exist. **NOT_OBSERVED here:** independent execution-Mac V1 test suite, current live V1 model artifact bytes, currently running Python/torch versions, completion of the full 12-step post-completion refresh, current V2 Base local checkpoint/revision/hash, first live source authorization. Those are not silently counted as passed.
+**Evidence baseline for the proposed 2026-10-11 plan review:** exact canonical main `748818e867ce08ccc2367bad21df7d83eaf51d70`, preserved V1 `3586eeaa904fc5a2e6a2745078611886f482f3de`, refresh `6396779e397dc9dba659f4887471de4c6d30aced`, artifact identity `989c1bc6923833a11cfd11b7b756ef1f4ffbe192`, authentic synthetic MPS run `634bfed47aec8464c8ca61b15c376f2950c21060`, gap reconciliation `229d08f564fb8c21a7a119fc900eaac82cb64cd0`, current runtime receipt `ce3f570016f3f13e9091fb6989f3a9d3ea783c7d`, and cross-repository comparison `61e22acffcc3dcfeddeaa2f4a2b40e0f8693c74a`. These receipts report 811 distinct model-free passes and, separately, 1,290 historical G03 regression passes; they are not rerun here. The one-pair authentic local synthetic MPS result is bounded evidence, not semantic acceptance. The current runtime inventory makes checklist F07 `PASS_CURRENT_RUNTIME_RECEIPT_ONLY`; historical full environment reconstruction remains unproven. V2 Base identity and authorization and tokenizer semantic correctness remain unresolved.
 
 **Allowed planning precondition:** obtain owner approval of this plan and choose execution method. Before Task 1 source edits, Task 0 must reach PASS for all applicable A–D and execution-specific E–G gates from checklist 26, or explicitly report NO_GO and refrain from implementation.
 
@@ -56,7 +56,7 @@ Five failure cases especially easy to omit; each is assigned an explicit regress
 **Interfaces:** Consumes preservation SHA `3586eeaa...`; produces reviewed `refresh_receipt` with required PASS/BLOCKED status, final code-symbol/test map, and exact V1 model/runtime provenance.
 
 - [ ] **Step 1 — Verify live refs.** On the execution machine read remote URL, clean status, fetched `main`, and preservation branch SHA; compare to preserved SHA. Expected: immutable preservation ref is unchanged.
-- [ ] **Step 2 — Refresh final-V1 evidence.** Follow **all 12 steps** of `19_POST_COMPLETION_REFRESH_PROTOCOL.md` in order; record completion SHA, model/revision/weights/processor/preprocessing identity, acceptance suite commands/results, actual runtime, FFmpeg/ffprobe identity, current upstream primary-source citations and remaining gaps. Distinguish historical receipt evidence from fresh local measurements.
+- [ ] **Step 2 — Refresh final-V1 evidence.** Follow **all 13 numbered steps** of `19_POST_COMPLETION_REFRESH_PROTOCOL.md` in order, including Step 12 design re-entry and Step 13's blocked-or-passing receipt disposition; record completion SHA, model/revision/weights/processor/preprocessing identity, acceptance suite commands/results, actual runtime, FFmpeg/ffprobe identity, refreshed primary-source evidence, and remaining gaps. Distinguish historical receipt evidence from fresh local measurements. Step 9 checkpoint identity remains `BLOCKED` until separate acquisition authorization and verified local identity exist.
 - [ ] **Step 3 — Verify baseline tests.** Determine actual root `python` interpreter and `pytest` entrypoint in that environment. Candidate first commands, run from repository root and adjust only with documented environment evidence:
   `PYTHONPATH=src:experiments python -m pytest -q experiments/persistent_local_index/tests tests/vip_fvs`
   plus governed `scripts/verify-gate0.py`, `scripts/verify-gate1.py`, and `scripts/verify-workspace.sh` as applicable; capture exact exit codes and inherited failures. **Do not claim “all pass” if inherited verifier or tooling blocks.**
@@ -254,7 +254,7 @@ Do not manufacture artificial parallel work. Shared interfaces/model-space and s
 ## Self-review / explicit approval gate
 
 - **Spec coverage:** V1 preserved, exact semantic/model profiles, tokenizer, loader, 768/1152 write/search, FVS+PTS, test/rollback, runtime/Q4 limits covered in Tasks 0–10. Broader archive, provider, editing, performance winner and benchmark execution correctly separate.
-- **Known open factual dependencies:** local V1 runtime final test snapshot, full refresh receipt, V2 Base exact native checkpoint, tokenizer BOS/EOS semantic correctness, exact approved execution runtime/permissions. **NOT_OBSERVED/BLOCKED**, not asserted passed.
+- **Known open factual dependencies:** the 811-pass model-free receipt and separate 1,290-pass G03 regression receipt are historical and were not rerun here; the refresh receipt exists at `229d08f564fb8c21a7a119fc900eaac82cb64cd0` but its outcome is `BLOCKED` and it does not clear readiness; complete historical runtime reconstruction remains unproven despite F07's current-runtime-receipt-only status; V2 Base exact native checkpoint and authorization, tokenizer semantic correctness, and future execution-method/permissions remain `NOT_OBSERVED/BLOCKED`.
 - **Types/ownership:** model_profile -> model_space -> encoder -> checked_runtime -> indexer/storage/search -> FVS; historic V1 callable contract retained; Task 2 changes source storage shared contract and must be exclusively owned.
 - **Red/green:** each behavior change has named failing tests, rerun command and minimal implementation step; no “PASS” asserted for tests not executed now.
 - **Readiness:** **PLAN_WRITTEN_FOR_OWNER_REVIEW; IMPLEMENTATION_NOT_STARTED**. After owner reviews this plan, obtain chosen repository-compliant execution method and separately scope any model acquisition / real forward / protected media before implementation. Broad consent to planning is not blanket runtime authorization.

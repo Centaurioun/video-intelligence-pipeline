@@ -1,0 +1,495 @@
+{
+  "schema_version": 1,
+  "run_id": "run-20261011-vip-v2-task0-plan-owner-review",
+  "source_main_sha": "748818e867ce08ccc2367bad21df7d83eaf51d70",
+  "preserved_v1_sha": "3586eeaa904fc5a2e6a2745078611886f482f3de",
+  "refresh_candidate_sha": "6396779e397dc9dba659f4887471de4c6d30aced",
+  "artifact_identity_sha": "989c1bc6923833a11cfd11b7b756ef1f4ffbe192",
+  "native_runtime_sha": "634bfed47aec8464c8ca61b15c376f2950c21060",
+  "cross_repository_comparison_sha": "61e22acffcc3dcfeddeaa2f4a2b40e0f8693c74a",
+  "overall_disposition": "TASK0_GAP_RECONCILIATION_PARTIAL",
+  "migration_task0_decision": "NO_GO_BLOCKED",
+  "groups": {
+    "A": {
+      "items": [
+        {
+          "id": "A01",
+          "status": "PASS",
+          "assessment": "V1 completion verified for authorized local-first scope by exact G03 receipt.",
+          "evidence": "988b8790 final-verification.json candidate e956722a"
+        },
+        {
+          "id": "A02",
+          "status": "PASS",
+          "assessment": "Product candidate e956722a and preserved migration source 3586eeaa are distinct exact identities.",
+          "evidence": "G03 receipt; preservation receipt 31"
+        },
+        {
+          "id": "A03",
+          "status": "NOT_APPLICABLE",
+          "assessment": "No release tag was used.",
+          "evidence": "preservation receipt 31"
+        },
+        {
+          "id": "A04",
+          "status": "PASS",
+          "assessment": "Preserved V1 3586eeaa is ancestor of canonical main 748818e.",
+          "evidence": "fresh fetched Git ancestry"
+        },
+        {
+          "id": "A05",
+          "status": "PASS",
+          "assessment": "Preserved source is a clean commit; primary checkout dirt is unrelated and not required.",
+          "evidence": "preservation receipt; clean isolated worktree"
+        },
+        {
+          "id": "A06",
+          "status": "PASS",
+          "assessment": "Current bounded run loaded google/siglip-base-patch16-224.",
+          "evidence": "634bfed4 runtime-evidence"
+        },
+        {
+          "id": "A07",
+          "status": "PASS",
+          "assessment": "Revision 7fd15f0689c79d79e38b1c2e2e2370a7bf2761ed matched local revision directory.",
+          "evidence": "989c1bc6; 634bfed4"
+        },
+        {
+          "id": "A08",
+          "status": "PASS",
+          "assessment": "Checkpoint SHA was independently checked and rechecked before the measured pass.",
+          "evidence": "989c1bc6; 634bfed4"
+        },
+        {
+          "id": "A09",
+          "status": "PASS",
+          "assessment": "Processor and preprocessing digests match; padding=max_length is recorded. Token semantics remain unresolved.",
+          "evidence": "989c1bc6; 634bfed4"
+        },
+        {
+          "id": "A10",
+          "status": "PASS",
+          "assessment": "SemanticSpace ID was recomputed and matched.",
+          "evidence": "989c1bc6; 634bfed4"
+        }
+      ]
+    },
+    "B": {
+      "items": [
+        {
+          "id": "B01",
+          "status": "PASS",
+          "assessment": "Final relevant commands and outcomes are recorded.",
+          "evidence": "6396779e test-execution-results.json"
+        },
+        {
+          "id": "B02",
+          "status": "PASS",
+          "assessment": "811 distinct model-free tests passed with zero failures/skips; G03 reports 1290 passing regressions. No rerun. Source/test paths match preserved V1.",
+          "evidence": "6396779e; 988b8790; diff 3586eeaa to 748818e"
+        },
+        {
+          "id": "B03",
+          "status": "PASS_WITH_LIMITS",
+          "assessment": "One current authentic local V1 synthetic MPS image/text pass is available, not benchmark or semantic acceptance.",
+          "evidence": "634bfed4 runtime-evidence"
+        },
+        {
+          "id": "B04",
+          "status": "PASS",
+          "assessment": "V1 source remains independently usable without V2 code/model state.",
+          "evidence": "3586eeaa; 634bfed4"
+        },
+        {
+          "id": "B05",
+          "status": "PASS",
+          "assessment": "Required historical evidence remains present and unchanged.",
+          "evidence": "immutable receipts and refs"
+        }
+      ]
+    },
+    "C": {
+      "items": [
+        {
+          "id": "C01",
+          "status": "PASS",
+          "assessment": "AGENTS.md and docs/INDEX.md reviewed.",
+          "evidence": "748818e"
+        },
+        {
+          "id": "C02",
+          "status": "PASS",
+          "assessment": "Current project charter and handoff/state, planning, bootstrap and fresh-session docs reviewed.",
+          "evidence": "docs/project/00-04 at 748818e"
+        },
+        {
+          "id": "C03",
+          "status": "PASS",
+          "assessment": "ADR-0002 remains governing; no superseding decision found.",
+          "evidence": "ADR-0002 at 748818e"
+        },
+        {
+          "id": "C04",
+          "status": "PASS_CANDIDATE_ONLY",
+          "assessment": "V1 baseline snapshot refreshed on published Task 0 candidate branch.",
+          "evidence": "6396779e tree"
+        },
+        {
+          "id": "C05",
+          "status": "PASS_CANDIDATE_ONLY",
+          "assessment": "Migration surface refreshed on published Task 0 candidate branch.",
+          "evidence": "6396779e tree"
+        },
+        {
+          "id": "C06",
+          "status": "PASS_CANDIDATE_ONLY",
+          "assessment": "Hard-code/assumption register refreshed on published Task 0 candidate branch.",
+          "evidence": "6396779e tree"
+        },
+        {
+          "id": "C07",
+          "status": "PASS_CANDIDATE_ONLY",
+          "assessment": "13_DEPENDENCY_RUNTIME_COMPATIBILITY.md was refreshed on the Task 0 candidate branch. Runtime lock and historical reconstruction limits are recorded separately under F07.",
+          "evidence": "634bfed4; F07"
+        },
+        {
+          "id": "C08",
+          "status": "PASS_CANDIDATE_ONLY",
+          "assessment": "T001-T026 and 811-test mapping preserved on candidate branch; no V2 implementation tests claimed.",
+          "evidence": "6396779e"
+        },
+        {
+          "id": "C09",
+          "status": "PASS_CANDIDATE_ONLY",
+          "assessment": "Staleness register refreshed on published candidate branch.",
+          "evidence": "6396779e tree"
+        },
+        {
+          "id": "C10",
+          "status": "PASS",
+          "assessment": "All ten sources fetched 2026-10-11 and append-only amendment recorded.",
+          "evidence": "source-refresh.json; docs 20/21"
+        },
+        {
+          "id": "C11",
+          "status": "PASS_BLOCKED_RECEIPT",
+          "assessment": "Complete protocol receipt exists with BLOCKED outcome; it does not claim successful readiness.",
+          "evidence": "refresh-receipt.yaml"
+        }
+      ]
+    },
+    "D": {
+      "items": [
+        {
+          "id": "D01",
+          "status": "PASS",
+          "assessment": "Final V1 compared with approved profile design in existing refresh evidence.",
+          "evidence": "6396779e; 61e22ac"
+        },
+        {
+          "id": "D02",
+          "status": "PASS",
+          "assessment": "No duplicate abstraction proposed or introduced.",
+          "evidence": "approved design; refresh report"
+        },
+        {
+          "id": "D03",
+          "status": "PASS_PLANNING",
+          "assessment": "Eight-round Superpowers design/brainstorming exists and is approved for planning; post-refresh Step 12 remains open.",
+          "evidence": "docs/INDEX; design; receipt Step 12"
+        },
+        {
+          "id": "D04",
+          "status": "PASS_PLANNING_ONLY",
+          "assessment": "Design status is OWNER_APPROVED_FOR_PLANNING, not implementation approval.",
+          "evidence": "docs/INDEX; design"
+        },
+        {
+          "id": "D05",
+          "status": "PASS_EXISTS_APPROVAL_PENDING",
+          "assessment": "Plan exists but remains PENDING_OWNER_PLAN_REVIEW.",
+          "evidence": "plan; docs/INDEX"
+        },
+        {
+          "id": "D06",
+          "status": "PASS",
+          "assessment": "Plan excludes unrelated temporal/edit/render/QC scope.",
+          "evidence": "plan"
+        },
+        {
+          "id": "D07",
+          "status": "PASS",
+          "assessment": "Exclusive ownership and isolation strategy is explicit.",
+          "evidence": "plan"
+        }
+      ]
+    },
+    "E": {
+      "items": [
+        {
+          "id": "E01",
+          "status": "BLOCKED",
+          "assessment": "No V2 model acquisition authorization.",
+          "evidence": "current objective"
+        },
+        {
+          "id": "E02",
+          "status": "BLOCKED",
+          "assessment": "No immutable V2 Base revision selected; public main is mutable.",
+          "evidence": "design; source refresh"
+        },
+        {
+          "id": "E03",
+          "status": "BLOCKED",
+          "assessment": "No authorized V2 Base weights acquired or hashed.",
+          "evidence": "current objective"
+        },
+        {
+          "id": "E04",
+          "status": "BLOCKED",
+          "assessment": "No frozen V2 Base processor inventory.",
+          "evidence": "current objective"
+        },
+        {
+          "id": "E05",
+          "status": "BLOCKED",
+          "assessment": "No V2 Base processor digest.",
+          "evidence": "current objective"
+        },
+        {
+          "id": "E06",
+          "status": "BLOCKED",
+          "assessment": "No V2 Base preprocessing digest.",
+          "evidence": "current objective"
+        },
+        {
+          "id": "E07",
+          "status": "BLOCKED",
+          "assessment": "No local frozen checkpoint/runtime width proof.",
+          "evidence": "current objective"
+        },
+        {
+          "id": "E08",
+          "status": "BLOCKED",
+          "assessment": "No full text contract for frozen local processor.",
+          "evidence": "source refresh; current objective"
+        },
+        {
+          "id": "E09",
+          "status": "BLOCKED",
+          "assessment": "No approved local V2 model root.",
+          "evidence": "current objective"
+        },
+        {
+          "id": "E10",
+          "status": "PASS",
+          "assessment": "No mutable main page is treated as runtime authority.",
+          "evidence": "source refresh; design"
+        }
+      ]
+    },
+    "F": {
+      "items": [
+        {
+          "id": "F01",
+          "status": "PASS_CURRENT_RUN_ONLY",
+          "assessment": "CPython 3.14.7 recorded for current synthetic run.",
+          "evidence": "634bfed4 preflight"
+        },
+        {
+          "id": "F02",
+          "status": "PASS_CURRENT_RUN_ONLY",
+          "assessment": "Transformers 5.17.0 recorded; source is unavailable in current shell.",
+          "evidence": "634bfed4; interpreter import check"
+        },
+        {
+          "id": "F03",
+          "status": "PASS_CURRENT_RUN_ONLY",
+          "assessment": "PyTorch 2.14.0 recorded for current synthetic run.",
+          "evidence": "634bfed4 preflight"
+        },
+        {
+          "id": "F04",
+          "status": "PASS_CURRENT_RUN_ONLY",
+          "assessment": "Relevant tokenizer, NumPy, Pillow, safetensors, hub and protobuf versions recorded.",
+          "evidence": "634bfed4 preflight"
+        },
+        {
+          "id": "F05",
+          "status": "PASS_CURRENT_RUN_ONLY",
+          "assessment": "MPS built/available and fallback explicitly 0 in recorded run.",
+          "evidence": "634bfed4"
+        },
+        {
+          "id": "F06",
+          "status": "PARTIAL",
+          "assessment": "FFmpeg/ffprobe versions recorded as current host observations; MPS smoke did not exercise indexing.",
+          "evidence": "634bfed4 preflight"
+        },
+        {
+          "id": "F07",
+          "status": "PASS_CURRENT_RUNTIME_RECEIPT_ONLY",
+          "assessment": "Current SHA-bound runtime inventory satisfies the checklist receipt alternative; this does not prove an installable lock, wheel hashes, or full historical reconstruction.",
+          "evidence": "runtime baseline ce3f570016f3f13e9091fb6989f3a9d3ea783c7d"
+        },
+        {
+          "id": "F08",
+          "status": "PASS_CURRENT_RUN_ONLY",
+          "assessment": "Offline local-only loader succeeded for one synthetic run under deny-network sandbox.",
+          "evidence": "634bfed4"
+        }
+      ]
+    },
+    "G": {
+      "items": [
+        {
+          "id": "G01",
+          "status": "BLOCKED",
+          "assessment": "Model acquisition authorization absent.",
+          "evidence": "current objective"
+        },
+        {
+          "id": "G02",
+          "status": "BLOCKED",
+          "assessment": "Protected/archive-media authorization absent; no media accessed.",
+          "evidence": "current objective; runtime receipt"
+        },
+        {
+          "id": "G03",
+          "status": "PASS_ALLOWLIST",
+          "assessment": "Public egress limited to E01-E10 and direct same-site PyTorch documentation redirects.",
+          "evidence": "source-refresh.json"
+        },
+        {
+          "id": "G04",
+          "status": "PASS",
+          "assessment": "Full archive indexing remains deferred.",
+          "evidence": "ADR-0002; design"
+        },
+        {
+          "id": "G05",
+          "status": "PASS",
+          "assessment": "No Gate promotion inferred.",
+          "evidence": "current objective; design"
+        }
+      ]
+    }
+  },
+  "refresh_protocol_steps_1_to_13": [
+    {
+      "step": 1,
+      "status": "PASS",
+      "assessment": "Authority and exact repository base fetched and verified."
+    },
+    {
+      "step": 2,
+      "status": "PASS_WITH_LIMITS",
+      "assessment": "V1 identity and one bounded runtime pass are SHA-bound; historical full environment reconstruction and token semantic correctness remain unresolved."
+    },
+    {
+      "step": 3,
+      "status": "PASS",
+      "assessment": "Published refresh compared code/test surfaces; this pass confirmed no src, experiments or tests path change from 3586eeaa to 748818e."
+    },
+    {
+      "step": 4,
+      "status": "PASS_CANDIDATE_EVIDENCE",
+      "assessment": "Model coupling search is recorded on exact Task 0 candidate 6396779e; not repeated broadly."
+    },
+    {
+      "step": 5,
+      "status": "PASS",
+      "assessment": "Refresh candidate compared V1 with approved target design; no architecture change indicated."
+    },
+    {
+      "step": 6,
+      "status": "PASS_CANDIDATE_EVIDENCE",
+      "assessment": "811 tests and T001-T026 mapping are preserved; no rerun."
+    },
+    {
+      "step": 7,
+      "status": "PARTIAL_F07_RECEIPT_ONLY",
+      "assessment": "F07 is met by the current runtime receipt; full historical runtime reconstruction remains NOT_OBSERVED."
+    },
+    {
+      "step": 8,
+      "status": "PASS",
+      "assessment": "All E01-E10 retrieved and append-only amended."
+    },
+    {
+      "step": 9,
+      "status": "BLOCKED_SEPARATE_AUTHORIZATION",
+      "assessment": "No V2 checkpoint acquisition or identity selection authorized."
+    },
+    {
+      "step": 10,
+      "status": "PROPOSED_ALL_FIVE_INDEPENDENTLY_REVIEWED_NOT_ADOPTED",
+      "assessment": "All five required Step 10 documents are proposed on the isolated PR #69 branch and have passed independent review across the exact candidate-bound memos cited in the owner-review packet. Checklist 26's SHA-bound overlay preserves the 56-item predicates. The proposals have not been adopted into canonical authority."
+    },
+    {
+      "step": 11,
+      "status": "PASS_WITH_NO_GO",
+      "assessment": "A01-G05 overlay issued and readiness remains NO_GO_BLOCKED."
+    },
+    {
+      "step": 12,
+      "status": "PASS_RETAIN_DESIGN_RECOMMENDATION",
+      "assessment": "Post-refresh design re-entry completed against final V1 and cross-repository evidence; recommendation is RETAIN_DESIGN, with no plan or execution approval implied."
+    },
+    {
+      "step": 13,
+      "status": "PASS_BLOCKED_RECEIPT",
+      "assessment": "The exact refresh receipt records a complete BLOCKED outcome; it is not implementation-entry clearance."
+    }
+  ],
+  "acceptance_contract_reconciliation": {
+    "protocol_numbered_steps": 13,
+    "implementation_plan_wording": 12,
+    "disposition": "OWNER_REVIEW_CLARIFICATION_REQUIRED",
+    "note": "Preserve the historical text and clarify the count before owner approval or execution."
+  },
+  "authorization": {
+    "migration_code": false,
+    "model_acquisition": false,
+    "mps_forward_or_new_model_construction": false,
+    "media_access": false,
+    "provider_or_cloud": false,
+    "gate_promotion": false,
+    "H3-C05": "UPHOLD_UNAUTHORIZED",
+    "V2_Bootstrap_full_acceptance": "BLOCKED"
+  },
+  "minimum_next_task": "No next task is authorized by this packet. A future narrowly scoped read-only runtime-evidence reconciliation may be proposed only after the owner reviews this exact packet and plan; any such task requires its own explicit scope and authorization. It must not install packages, download assets, run model inference, access media, or perform unrelated network research.",
+  "authority_source_sha": "748818e867ce08ccc2367bad21df7d83eaf51d70",
+  "candidate_sources": {
+    "preserved_v1": "3586eeaa904fc5a2e6a2745078611886f482f3de",
+    "cross_repository_comparison": "61e22acffcc3dcfeddeaa2f4a2b40e0f8693c74a",
+    "task0_refresh_811_model_free_passes": "6396779e397dc9dba659f4887471de4c6d30aced",
+    "v1_artifact_identity": "989c1bc6923833a11cfd11b7b756ef1f4ffbe192",
+  "native_runtime_commit": "634bfed47aec8464c8ca61b15c376f2950c21060",
+    "task0_gap_reconciliation_and_e01_e10": "229d08f564fb8c21a7a119fc900eaac82cb64cd0",
+    "runtime_baseline_and_f07": "ce3f570016f3f13e9091fb6989f3a9d3ea783c7d",
+    "separate_g03_regression_receipt": "988b8790cc45ad1c1093f0d1ebbae15ab0716f38"
+  },
+  "decision": {
+    "task0": "NO_GO_BLOCKED",
+    "reason": "Owner acceptance of the exact revised plan and the Task 0 required readiness predicates remain pending; required later V2 model and operation authorizations are also absent.",
+    "plan_status": "PENDING_OWNER_PLAN_REVIEW",
+    "design_status": "OWNER_APPROVED_FOR_PLANNING",
+    "design_recommendation": "RETAIN_DESIGN",
+    "implementation_authorized": false,
+    "model_acquisition_authorized": false,
+    "inference_authorized": false,
+    "protected_media_authorized": false,
+    "provider_cloud_authorized": false,
+    "canonical_main_adoption_authorized": false,
+    "H3-C05": "UPHOLD_UNAUTHORIZED",
+    "V2_Bootstrap": "BLOCKED"
+  },
+  "evidence_limitations": [
+    "811 distinct model-free passes and 1,290 G03 regressions are separate historical evidence sets; neither was rerun or combined.",
+    "The one-pair authentic synthetic MPS pass is bounded evidence, not semantic acceptance.",
+    "F07 is satisfied by the current runtime receipt only; full historical package reconstruction is not established.",
+    "Token IDs, embedding table row count and semantic correctness remain NOT_OBSERVED.",
+    "The Task 0 final refresh receipt at 229d08f is a complete BLOCKED outcome, not a readiness pass."
+  ]
+}

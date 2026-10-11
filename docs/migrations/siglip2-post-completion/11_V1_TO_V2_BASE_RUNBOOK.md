@@ -1,6 +1,6 @@
 # Draft Runbook — VIP V1 Base to VIP V2 Base
 
-**Information state:** `INFERRED_DESIGN` + `REVERIFY_AT_V1_COMPLETION` + `NOT_AUTHORIZED_FOR_EXECUTION`  
+**Information state:** `PROPOSED_STEP10_REFRESH` + `V1_EVIDENCE_REFRESHED` + `TASK0_NO_GO_BLOCKED` + `NOT_AUTHORIZED_FOR_EXECUTION`
 **Target:** `google/siglip2-base-patch16-224`  
 **Authority parent:** ADR-0002
 
@@ -9,6 +9,14 @@
 Provide a future execution sequence that minimizes rediscovery after V1 completion.
 
 This is a preparation runbook, not current permission to execute.
+
+## 2026-10-11 Proposed Evidence Refresh (Step 10)
+
+The evidence baseline is canonical main `748818e867ce08ccc2367bad21df7d83eaf51d70`; the separately preserved post-design V1 source is `3586eeaa904fc5a2e6a2745078611886f482f3de` (tree `a7fbe1b0dd1aa6c1dbcc14fda77e16b9958e7d0c`). V1 identity receipts report `google/siglip-base-patch16-224`, revision `7fd15f0689c79d79e38b1c2e2e2370a7bf2761ed`, weights SHA-256 `2c63cb7d1f2e95ba501893cbb8faeb4ea9a3af295498d35097126228659c2af8`, processor digest `4806b21bbf8b71362f21a021f2be993f6339e67c212f776f73b03b8f12ea7980`, preprocessing digest `d11ccb80f15d358a11bdb070e92e2d889005874b7db15823d5f10d9b2533b14a`, 768-D float32/L2, and SemanticSpace ID `3840a0f423fa3ef6c273e61160131dd8c698c83873e9db99ee1917750e5cfe5a`. V1 and V2 Base are distinct spaces despite both being 768-D.
+
+Evidence is bounded: 811 distinct model-free passes and 1,290 separate G03 regression passes are recorded at `6396779e397dc9dba659f4887471de4c6d30aced` and G03 receipt `988b8790cc45ad1c1093f0d1ebbae15ab0716f38`; neither was rerun here. One authentic local synthetic V1 image/text MPS pass is recorded at `634bfed47aec8464c8ca61b15c376f2950c21060`. Runtime inventory `ce3f570016f3f13e9091fb6989f3a9d3ea783c7d` records F07 as `PASS_CURRENT_RUNTIME_RECEIPT_ONLY`; it does not establish bit-for-bit historical environment reconstruction. The Transformers warning's configuration-level explanation is recorded, but emitted IDs, embedding-table bounds, and text semantic correctness remain `NOT_OBSERVED`.
+
+This Step 10 edit is **proposed on the owner-review branch only**. Task 0 remains `NO_GO_BLOCKED`; implementation-plan owner acceptance and separately scoped execution authority are outstanding. V2 Base revision, checkpoint/processor/preprocessing digests, approved local root, and V2 runtime proof are `BLOCKED`; do not fill them from mutable public pages.
 
 ## Entry Preconditions
 
@@ -20,6 +28,8 @@ Do not start this runbook until all are true:
 - an implementation plan exists;
 - model acquisition has separate current authorization before any V2 checkpoint is downloaded/acquired;
 - protected/archive-media execution has separate authorization before any real corpus is processed.
+- the owner has accepted the revised implementation plan and recorded its exact accepted SHA; this proposed plan branch is not itself acceptance.
+- Task 0 is explicitly re-evaluated from its machine-readable gate matrix. A planning artifact or this runbook alone never clears implementation entry.
 
 If any prerequisite is absent, stop with `BLOCKED`.
 

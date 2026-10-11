@@ -1,0 +1,33 @@
+{
+  "schema_version": 1,
+  "run_id": "run-20261011-vip-v2-task0-plan-owner-review",
+  "base_sha": "748818e867ce08ccc2367bad21df7d83eaf51d70",
+  "proposal_state": "PENDING_OWNER_PLAN_REVIEW",
+  "plan_path": "docs/superpowers/plans/2026-10-09-vip-v2-siglip2-migration-implementation-plan.md",
+  "minimal_correction": {
+    "section": "Task 0 / Step 2 — Refresh final-V1 evidence",
+    "old_text": "Follow all 12 steps of 19_POST_COMPLETION_REFRESH_PROTOCOL.md in order",
+    "proposed_text": "Follow all 13 numbered steps of 19_POST_COMPLETION_REFRESH_PROTOCOL.md in order, including Step 12 design re-entry and Step 13's blocked-or-passing receipt disposition",
+    "reason": "Protocol 19 defines Steps 1 through 13; the existing plan's 12-step count is incorrect.",
+    "scope_effect": "Documentary clarification only; no task, implementation, evidence, model, media, or authorization scope is added."
+  },
+  "other_plan_edit": {
+    "section": "Plan status and current evidence preamble",
+    "reason": "Bind the owner-review revision to exact pinned current evidence and preserve the pending owner decision.",
+    "status_must_remain": "PENDING_OWNER_PLAN_REVIEW"
+  },
+  "proposed_step10_paths": [
+    "docs/migrations/siglip2-post-completion/11_V1_TO_V2_BASE_RUNBOOK.md",
+    "docs/migrations/siglip2-post-completion/12_V2_BASE_TO_SO400M_RUNBOOK.md",
+    "docs/migrations/siglip2-post-completion/24_FUTURE_CODEX_LAUNCH_PACKET.md",
+    "docs/migrations/siglip2-post-completion/25_FUTURE_CHATGPT_ORCHESTRATOR_HANDOFF.md"
+  ],
+  "review_artifacts": "docs/agent-runs/run-20261011-vip-v2-task0-plan-owner-review/",
+  "authority_boundary": {
+    "owner_acceptance_required": true,
+    "does_not_authorize_implementation": true,
+    "does_not_authorize_model_acquisition_or_inference": true,
+    "does_not_authorize_media_or_provider_access": true,
+    "does_not_authorize_canonical_main_adoption": true
+  }
+}
