@@ -1,9 +1,9 @@
 # Independent Review 001 — VIP V2 Task 1 Model-Free Entry
 
-**Run/lane:** `run-20261011-vip-v2-task1-model-free-entry` / `readiness-review-001`  
-**Authority:** `origin/main@bf605b9b9008c634607cedf2e42d7fb8f54aa9d1`  
-**Decision candidate:** `17d1773ca761d886e8581b745e4b3228eb64d3a8`  
-**Review disposition:** `PASS / ACCEPT`  
+**Run/lane:** `run-20261011-vip-v2-task1-model-free-entry` / `readiness-review-001`
+**Authority:** `origin/main@bf605b9b9008c634607cedf2e42d7fb8f54aa9d1`
+**Decision candidate:** `17d1773ca761d886e8581b745e4b3228eb64d3a8`
+**Review disposition:** `PASS / ACCEPT`
 **Accepted entry decision:** `TASK1_MODEL_FREE_ENTRY_BLOCKED`
 
 ## Decision
