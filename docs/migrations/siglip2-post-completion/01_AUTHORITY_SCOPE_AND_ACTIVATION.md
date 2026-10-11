@@ -28,8 +28,8 @@ This permission does not alter the current V1 product implementation.
 
 The following are **not authorized by this preparation package**:
 
-- modifying current production implementation for SigLIP2;
-- modifying current tests for SigLIP2;
+- modifying current production implementation for SigLIP2, except the exact Task 1 scope only if the separate Gate A amendment and every activation precondition below are canonically adopted and the owner issues the required exact-scope execution authorization;
+- modifying current tests for SigLIP2, except the exact model-free Task 1 tests under that same Gate A authorization;
 - downloading or acquiring SigLIP2 checkpoints or model assets;
 - provider/cloud model calls or unrelated network egress;
 - real or protected archive-media execution;
@@ -43,9 +43,9 @@ The following are **not authorized by this preparation package**:
 
 Separate, current authorization remains required wherever repository policy requires it.
 
-## Activation Preconditions
+## Gate B Activation Preconditions — Full Migration
 
-Migration implementation may begin only after all of the following are true:
+Full migration implementation, including Task 2 onward and all runtime/model/media work, may begin only after all of the following are true:
 
 1. **V1 completion is verified.** The current SigLIP1 Base project has reached its separately defined finish line.
 2. **V1 is preserved.** An immutable completion SHA/tag or equivalent reproducible identity exists.
@@ -55,6 +55,22 @@ Migration implementation may begin only after all of the following are true:
 6. **Required execution authorization exists.** Model acquisition, protected-media use, and other gated actions are separately authorized when needed.
 
 A failure of any prerequisite is a stop condition for migration execution, not permission to infer a missing value.
+
+## Gate A — Task 1 Preparatory Implementation Exception
+
+Task 1 is software implementation associated with the V2 migration program; its model-free scope does not make it documentation-only work. The owner may authorize only the accepted plan's Task 1, “Closed, validated three-profile semantic-space contract,” after verified V1 completion and preservation. Gate A is a separate, narrow exception and does not activate the V2 runtime migration.
+
+Gate A may be considered despite a blocked full-migration receipt only after an exact owner-accepted amendment to ADR-0002 and the coordinated subordinate contracts is canonically adopted. It then requires:
+
+1. a fresh exact-main Task 1 scoped-readiness decision with current evidence for the 56 predicates and all 13 refresh steps, explicit A–D disposition, and E–G applicability. Every Task 1-required A–D predicate must be freshly evidenced and satisfied under its unchanged pass criteria; any required FAIL, BLOCKED, unresolved condition, or qualification that does not meet the existing criterion blocks Gate A. An explicitly permitted `NOT_APPLICABLE` remains only where the predicate already allows it. Literal checklist `PASS` and qualified overlay statuses (including `PASS_WITH_LIMITS` and `PASS_PLANNING_ONLY`) retain their distinct existing meanings and are not normalized or promoted;
+2. independent review accepting that exact scoped decision; and
+3. one separate explicit owner Task 1 execution authorization that binds the exact decision, accepted-plan provenance, allowed files and operations, execution method, branch/base SHA, and expiry/supersession rules.
+
+No second task-start approval is implied: the single owner execution authorization must contain the required start binding. A mismatch, stale main or contract, missing field, or unresolved contradiction blocks entry.
+
+The permitted operations are limited to the accepted Task 1 frozen profile validation, deterministic mapping to the existing `SemanticSpace` contract, synthetic identity fixtures, model-free tests, V1 identity-preservation regression, independent feature review, and bounded verification, within the accepted Task 1 file scope. Task 2 or later, dependency/environment changes, real model or processor identity/acquisition/load, inference/MPS, media, provider/cloud/egress, benchmarking, full-archive indexing, Gate promotion, and production integration remain excluded.
+
+Gate A does not satisfy or change any checklist predicate, replace the full Task 0 `NO_GO_BLOCKED` decision, rewrite a blocked receipt, or grant Gate B readiness. Absent every condition above, Task 1 remains blocked.
 
 ## Required Post-Completion Sequence
 

@@ -104,9 +104,11 @@ Consult `02_PACKAGE_MANIFEST.yaml` for exact machine-readable artifact state.
 
 ## Activation Trigger
 
-Do not begin model migration merely because this directory exists.
+Do not begin model migration or Task 1 software implementation merely because this directory exists. Task 1 is V2-related software implementation, not documentation-only preparation. It may be considered only under the exact, separately adopted Gate A exception in ADR-0002 Amendment 1 and `01_AUTHORITY_SCOPE_AND_ACTIVATION.md`.
 
-The package becomes actionable only after:
+For Gate A, this package becomes actionable only after verified V1 completion and preservation, canonical adoption of the exact owner-accepted ADR/subordinate amendment candidate, a fresh exact-main scoped Task 1 readiness decision with independent acceptance, and one exact owner execution authorization binding files, operations, method, branch/base, and supersession rules. A blocked full-migration receipt remains blocked and does not itself bar this exception once those conditions are met; without them, Task 1 remains blocked.
+
+For Gate B/full migration, the package becomes actionable only after:
 
 1. the current SigLIP1 Base project reaches its verified V1 completion boundary;
 2. V1 is preserved at an immutable SHA/tag or equivalent reproducible identity;
@@ -115,4 +117,4 @@ The package becomes actionable only after:
 5. the migration-readiness checklist is satisfied;
 6. any execution requiring model acquisition, protected media, or broader processing has the applicable current authorization.
 
-Until then, this directory is preparation only.
+Without all applicable Gate A or Gate B activation conditions, this directory remains preparation only. Gate A makes only its exact Task 1 scope actionable; every other migration activity remains dormant until Gate B requirements pass.

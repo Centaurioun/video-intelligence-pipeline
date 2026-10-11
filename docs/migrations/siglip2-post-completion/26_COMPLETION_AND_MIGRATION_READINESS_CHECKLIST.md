@@ -13,7 +13,7 @@ Status values:
 - `BLOCKED`
 - `NOT_APPLICABLE`
 
-A required `FAIL` or `BLOCKED` prevents migration implementation.
+A required `FAIL` or `BLOCKED` prevents Gate B/full-migration implementation under the H decision below. It does not alter or satisfy any of the 56 predicates. The separately defined Gate A decision appended after H is the only possible Task 1 exception while full-migration readiness remains blocked.
 
 ## 2026-10-11 SHA-Bound Current-Evidence Amendment (Pre-PR #69 Merge)
 
@@ -145,3 +145,20 @@ blocking_items:
 reviewer:
 decision_date:
 ```
+
+## Separate Gate A Task 1 Preparatory Entry Decision
+
+This decision is distinct from H and from `GO_FOR_AUTHORIZED_MIGRATION_SCOPE`. Task 1 is software implementation associated with the V2 migration program; its synthetic-only/model-free scope is not documentation-only work. Gate A is not active unless the exact ADR-0002 amendment and every coordinated subordinate contract change have been explicitly accepted by the owner and canonically adopted together.
+
+Gate A may be considered after verified V1 completion even when the full-migration receipt and H decision remain blocked, but only with all of the following evidence:
+
+- current exact-main SHA and current blob identities for this checklist, ADR amendment, subordinate contracts, accepted plan, readiness overlay, and refresh receipt;
+- preserved V1 completion identity and completed refresh history with protocol Steps 1–13 retained as written;
+- a complete exact-main scoped assessment of the existing 56 predicates: A–D evidence and disposition for Task 1, and explicit E–G applicability and exclusions; every Task 1-required A–D predicate must be freshly evidenced and satisfied under its unchanged pass criteria. Any required FAIL, BLOCKED, unresolved condition, or qualification that does not satisfy the existing criterion blocks Gate A; an expressly permitted `NOT_APPLICABLE` remains only where that predicate already allows it. Literal checklist `PASS` and qualified overlay statuses such as `PASS_WITH_LIMITS` and `PASS_PLANNING_ONLY` retain their distinct meanings and are not normalized or promoted. No predicate is added, removed, redefined, or marked passed by Gate A;
+- a separate Gate A outcome of `TASK1_PREPARATORY_ENTRY_APPROVED` or `TASK1_PREPARATORY_ENTRY_BLOCKED`, with the full-migration H outcome recorded separately;
+- an independent review accepting the exact Gate A decision SHA/tree; and
+- one separate explicit owner Task 1 execution authorization that binds the decision and accepted-plan provenance, exact allowed files and operations, execution method, execution branch and base SHA, and expiry/supersession rules.
+
+The permitted operation scope is only the accepted plan's Task 1 closed, validated three-profile semantic-space contract, including frozen profile validation, deterministic mapping to the existing `SemanticSpace` contract, synthetic identity fixtures, model-free tests, V1 identity-preservation regression, independent feature review, and bounded verification. The owner authorization must name the exact Task 1 file scope from the accepted plan. No additional approval/token layer is required: this one owner authorization is the execution-start authority and must include all matching bindings.
+
+Gate A never authorizes Task 2 or later, dependency/environment changes, real model or processor identity/acquisition/load, inference/MPS, media, provider/cloud/egress, benchmark, full-archive indexing, Gate promotion, or production integration. It does not change `GO_FOR_AUTHORIZED_MIGRATION_SCOPE`, a historical blocked receipt, full Task 0 `NO_GO_BLOCKED`, V2 Bootstrap `BLOCKED`, H3-C05 `UPHOLD_UNAUTHORIZED`, F07 `PASS_CURRENT_RUNTIME_RECEIPT_ONLY`, or tokenizer semantics `NOT_OBSERVED`. Missing, stale, contradictory, or mismatched evidence means `TASK1_PREPARATORY_ENTRY_BLOCKED`.

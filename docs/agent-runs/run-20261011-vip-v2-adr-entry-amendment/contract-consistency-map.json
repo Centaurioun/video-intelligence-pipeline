@@ -1,0 +1,90 @@
+{
+  "schema_version": 1,
+  "status": "PROPOSED_FOR_OWNER_REVIEW_NOT_APPROVED_NOT_ACTIVE_NOT_AUTHORIZED_FOR_EXECUTION",
+  "authority_main_sha": "bf605b9b9008c634607cedf2e42d7fb8f54aa9d1",
+  "design_provenance": {
+    "pr": 73,
+    "reviewed_candidate_sha": "3bc5ae79eada6c29cfbe44c26635c297d95110b4",
+    "published_head_sha": "177d97d78fc416ce9e62ea493a3100ec44219459",
+    "historical_review_file": "docs/agent-runs/run-20261011-vip-v2-adr-entry-amendment/reviews/pr73-independent-design-review-001.md"
+  },
+  "current_decisions_preserved": {
+    "task1_pr72": {
+      "decision": "TASK1_MODEL_FREE_ENTRY_BLOCKED",
+      "head_sha": "55e626a6ec01e3500ca0b3249cbd3c4f849157e9",
+      "modified": false
+    },
+    "full_task0": "NO_GO_BLOCKED",
+    "v2_bootstrap": "BLOCKED",
+    "h3_c05": "UPHOLD_UNAUTHORIZED",
+    "f07": "PASS_CURRENT_RUNTIME_RECEIPT_ONLY",
+    "tokenizer_semantics": "NOT_OBSERVED"
+  },
+  "normative_amendments": [
+    {
+      "path": "docs/decisions/ADR-0002-post-completion-siglip2-migration-and-benchmark.md",
+      "change": "Append proposed Gate A/Gate B amendment; preserve the V1 Base to V2 Base to V2 So400m to separately authorized three-way benchmark sequence and every historical decision.",
+      "effect_now": "NONE; proposal only"
+    },
+    {
+      "path": "docs/migrations/siglip2-post-completion/00_README_AND_ENTRYPOINT.md",
+      "change": "Clarify that only exact Gate A Task 1 scope may become actionable under adopted exception; all remaining package activity stays dormant until its own gates.",
+      "effect_now": "NONE; proposal only"
+    },
+    {
+      "path": "docs/migrations/siglip2-post-completion/01_AUTHORITY_SCOPE_AND_ACTIVATION.md",
+      "change": "Separate full Gate B preconditions from one narrowly scoped Task 1 Gate A exception and bind its single execution authorization.",
+      "effect_now": "NONE; proposal only"
+    },
+    {
+      "path": "docs/migrations/siglip2-post-completion/19_POST_COMPLETION_REFRESH_PROTOCOL.md",
+      "change": "Keep Steps 1-13 intact; clarify that a blocked receipt remains the full-migration result and can be input to a separate Gate A decision only after the amendment is adopted.",
+      "effect_now": "NONE; proposal only"
+    },
+    {
+      "path": "docs/migrations/siglip2-post-completion/24_FUTURE_CODEX_LAUNCH_PACKET.md",
+      "change": "Require adopted amendment, fresh independently accepted scoped readiness, and one exact Task 1 owner execution authorization; retain Gate B requirements.",
+      "effect_now": "NONE; proposal only"
+    },
+    {
+      "path": "docs/migrations/siglip2-post-completion/26_COMPLETION_AND_MIGRATION_READINESS_CHECKLIST.md",
+      "change": "Keep all 56 existing predicates and H decision intact; clarify their Gate B scope and append a separate Gate A decision section.",
+      "effect_now": "NONE; proposal only"
+    },
+    {
+      "path": "docs/superpowers/plans/2026-10-09-vip-v2-siglip2-migration-implementation-plan.md",
+      "change": "Retain Task 0 as hard Gate B for full migration and Tasks 2 onward; permit Task 1 only through the adopted and independently reviewed Gate A decision plus one exact owner authorization.",
+      "effect_now": "NONE; proposal only"
+    }
+  ],
+  "reviewed_adjacent_surfaces": [
+    {
+      "path": "docs/migrations/siglip2-post-completion/11_V1_TO_V2_BASE_RUNBOOK.md",
+      "disposition": "UNCHANGED_COMPATIBLE",
+      "reason": "This runbook starts the V2 Base runtime migration (Gate B); Gate A Task 1 does not use or satisfy it."
+    },
+    {
+      "path": "docs/migrations/siglip2-post-completion/25_FUTURE_CHATGPT_ORCHESTRATOR_HANDOFF.md",
+      "disposition": "UNCHANGED_COMPATIBLE_CURRENT_STATE",
+      "reason": "It records that no implementation is currently authorized and requires fresh scoped readiness plus owner authorization. The updated launch packet remains the controlling Gate A activation checklist."
+    },
+    {
+      "path": "docs/agent-runs/run-20261011-vip-v2-post-adoption-consolidation/task0-readiness-overlay.json",
+      "disposition": "UNCHANGED_INPUT_EVIDENCE",
+      "reason": "The exact overlay remains evidence only; its 56 predicates, 13 step history, full NO_GO, and candidate-only Task 1 assessment are not promoted by this proposal."
+    },
+    {
+      "path": "docs/agent-runs/run-20261011-vip-v2-task0-final-gap-reconciliation/refresh-receipt.yaml",
+      "disposition": "UNCHANGED_BLOCKED_RECEIPT",
+      "reason": "Historical blocked outcome remains unchanged and is not converted to readiness PASS."
+    }
+  ],
+  "adoption_rule": "Gate A remains inactive until exact owner acceptance of the final ADR and all coordinated normative changes at one frozen candidate SHA/tree and canonical adoption of all of them; a fresh exact-main scoped decision and its independent acceptance plus the single matching owner execution authorization are also required.",
+  "reviewed_candidate": {
+    "commit_sha": "7276d97964d6d3970d6482ee683e5430bf5019e8",
+    "tree_sha": "9d3f5043fcb6f760d6e4a735c3c635c833154440",
+    "base_sha": "bf605b9b9008c634607cedf2e42d7fb8f54aa9d1",
+    "independent_review": "docs/agent-runs/run-20261011-vip-v2-adr-entry-amendment/reviews/independent-contract-amendment-review-002.md",
+    "disposition": "READY_FOR_OWNER_REVIEW"
+  }
+}
