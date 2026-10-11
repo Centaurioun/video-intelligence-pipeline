@@ -423,8 +423,8 @@
     },
     {
       "step": 10,
-      "status": "PROPOSED_PARTIAL_SCOPE_LIMITED",
-      "assessment": "The four requested runbook/handoff documents are proposed on the isolated owner-review branch. Protocol 19 also names readiness checklist 26, which is outside this objective's allowed write paths and remains unchanged; this 56-item matrix is a review input for a separately authorized checklist refresh."
+      "status": "PROPOSED_ALL_FIVE_PENDING_INDEPENDENT_REVIEW",
+      "assessment": "All five required Step 10 documents are proposed on the isolated PR #69 branch, including checklist 26's SHA-bound overlay. The exact 56-item predicate matrix remains separately linked. Independent review is pending; the proposals have not been adopted into canonical authority."
     },
     {
       "step": 11,

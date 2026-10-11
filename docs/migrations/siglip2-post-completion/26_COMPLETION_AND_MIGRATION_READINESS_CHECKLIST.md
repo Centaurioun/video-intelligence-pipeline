@@ -15,6 +15,22 @@ Status values:
 
 A required `FAIL` or `BLOCKED` prevents migration implementation.
 
+## 2026-10-11 SHA-Bound Current-Evidence Amendment
+
+This dated evidence overlay supplements the reusable checklist below; it does not change any condition ID, meaning, checkbox, or the A–G/Go-No-Go structure. Authority base: canonical main `748818e867ce08ccc2367bad21df7d83eaf51d70`. Preserved V1: `3586eeaa904fc5a2e6a2745078611886f482f3de`. Evidence sources: Task 0 refresh `6396779e397dc9dba659f4887471de4c6d30aced`; V1 artifact identity `989c1bc6923833a11cfd11b7b756ef1f4ffbe192`; bounded authentic synthetic MPS receipt `634bfed47aec8464c8ca61b15c376f2950c21060`; cross-repository comparison `61e22acffcc3dcfeddeaa2f4a2b40e0f8693c74a`; gap reconciliation and E01–E10 refresh `229d08f564fb8c21a7a119fc900eaac82cb64cd0`; current runtime/F07 receipt `ce3f570016f3f13e9091fb6989f3a9d3ea783c7d`; separate G03 receipt `988b8790cc45ad1c1093f0d1ebbae15ab0716f38` (product candidate `e956722a0fc2109eb4651ce728e919e691162511`). The exact condition-by-condition evidence dispositions are in the linked [56-item Task 0 matrix](../../agent-runs/run-20261011-vip-v2-task0-plan-owner-review/task0-gate-matrix.json), whose SHA-256 is `29c9199963c8f570a04ec239df06f2adc3a38e605596ed381b5ad72b44ff26d9`; it contains each existing A01–G05 ID once and retains the original meanings. Matrix `PASS_*`, `PARTIAL`, and `BLOCKED` qualifiers describe evidence scope and do not check any template box or mean implementation readiness.
+
+Current evidence distinctions:
+
+- **V1 completion:** the local-first V1 product candidate `e956722a0fc2109eb4651ce728e919e691162511` and preserved migration source above are distinct. The pinned identity evidence records SigLIP Base revision `7fd15f0689c79d79e38b1c2e2e2370a7bf2761ed`, checkpoint SHA-256 `2c63cb7d1f2e95ba501893cbb8faeb4ea9a3af295498d35097126228659c2af8`, processor digest `4806b21bbf8b71362f21a021f2be993f6339e67c212f776f73b03b8f12ea7980`, preprocessing digest `d11ccb80f15d358a11bdb070e92e2d889005874b7db15823d5f10d9b2533b14a`, and 768-D float32/L2 SemanticSpace `3840a0f423fa3ef6c273e61160131dd8c698c83873e9db99ee1917750e5cfe5a`.
+- **Recorded verification:** 811 distinct model-free tests and a separate 1,290-pass historical G03 regression receipt are not rerun or combined. One authentic local synthetic image/text MPS pass is bounded current-runtime evidence, not broad reproducibility or semantic correctness.
+- **F07:** `PASS_CURRENT_RUNTIME_RECEIPT_ONLY`; the current runtime receipt does not establish an exact installable dependency lock, wheel hashes, or full historical environment reconstruction.
+- **Design and planning:** design remains `OWNER_APPROVED_FOR_PLANNING`; Step 12 recommends `RETAIN_DESIGN`. The implementation plan remains `PENDING_OWNER_PLAN_REVIEW` until the owner accepts the exact final plan SHA.
+- **V2 and protected operations:** V2 Base revision/checkpoint/processor/preprocessing identity and model-acquisition authorization remain `BLOCKED`; protected/archive-media execution is explicitly blocked and unauthorized. No inference or media access is authorized.
+- **Semantic uncertainty:** token IDs, embedding-table row count, and model/tokenizer semantic correctness remain `NOT_OBSERVED`.
+- **Current decision:** `NO_GO_BLOCKED`. The GO box below remains unchecked. H3-C05 remains `UPHOLD_UNAUTHORIZED`; V2 Bootstrap remains `BLOCKED`.
+
+The five Step 10 documents are proposed on PR #69's isolated review branch: runbooks 11 and 12, launch/handoff documents 24 and 25, and this checklist. Their proposal is not canonical adoption. Independent review status and the exact reviewed candidate are recorded in the linked [owner-review packet](../../agent-runs/run-20261011-vip-v2-task0-plan-owner-review/owner-review-packet.md) and its review memo. Canonical adoption remains a separate owner decision.
+
 ## A. V1 Completion Identity — Required
 
 - [ ] **A01** V1 completion is explicitly verified, not inferred from an agent summary.

@@ -1,14 +1,14 @@
 # VIP V2 Task 0 Closure and Migration Plan — Owner Review Packet
 
 **Run:** `run-20261011-vip-v2-task0-plan-owner-review`
-**Disposition:** `PLAN_REVIEW_PACKET_PARTIAL` (owner-review evidence is prepared; protocol Step 10 still requires the out-of-scope readiness-checklist refresh)
+**Disposition:** `PLAN_REVIEW_PACKET_PARTIAL` (five Step 10 document updates are proposed; this candidate awaits independent review)
 **Candidate base:** canonical VIP main `748818e867ce08ccc2367bad21df7d83eaf51d70`
 **Preserved V1 source:** `3586eeaa904fc5a2e6a2745078611886f482f3de`
 **All changes:** isolated review branch; documentation only
 
 ## Decision requested
 
-1. **Plan acceptability:** accept or reject the revised documentary plan, including the complete 13-step protocol correction and the four proposed Step 10 updates. The recommendation is to accept the narrow correction and retain the current design. The implementation plan remains `PENDING_OWNER_PLAN_REVIEW` until the owner records acceptance of its exact candidate SHA.
+1. **Plan acceptability:** accept or reject the revised documentary plan, including the complete 13-step protocol correction and five proposed Step 10 updates. The recommendation is to accept the narrow correction and retain the current design. The implementation plan remains `PENDING_OWNER_PLAN_REVIEW` until the owner records acceptance of its exact candidate SHA.
 2. **Task 0 implementation-entry readiness:** independently decide after reviewing the exact gate matrix and any current readiness receipt. Current state is `NO_GO_BLOCKED`; no implementation entry is claimed.
 3. **Specific V2 execution authority:** no action is authorized by this packet. Any model acquisition, model construction/inference, protected-media access, provider/cloud use, benchmark, or canonical-main adoption needs its own exact current authorization.
 
@@ -33,14 +33,14 @@ V1 local-first completion is accepted for the authorized scope. Preserved source
 
 The evidence base records 811 distinct model-free test passes, zero failures/skips, and a separate 1,290-pass G03 regression result. One authentic local synthetic V1 image/text MPS pass is recorded; it proves neither broad runtime reproducibility nor token semantic correctness. Runtime F07 is `PASS_CURRENT_RUNTIME_RECEIPT_ONLY`; exact installable lock, wheel hashes, and full historical package reconstruction remain unavailable. The Transformers warning's configuration-level cause is understood, but emitted IDs, embedding-table row count, and semantic validity are `NOT_OBSERVED`.
 
-Protocol 19 now has a disposition for each of Steps 1–13 (see the detailed matrix). Steps 8 and 9 remain distinct: E01–E10 source retrieval is refreshed; actual V2 Base acquisition identity remains blocked for lack of separate authority. Step 10 updates and Step 12 design assessment are proposed in this branch. The completed refresh receipt at `229d08f…` is a `BLOCKED` outcome receipt, not a readiness pass. Readiness remains `NO_GO_BLOCKED`.
+Protocol 19 now has a disposition for each of Steps 1–13 (see the detailed matrix). Steps 8 and 9 remain distinct: E01–E10 source retrieval is refreshed; actual V2 Base acquisition identity remains blocked for lack of separate authority. All five Step 10 document updates, including checklist 26's SHA-bound overlay, are proposed on this branch and await independent review. They have not been adopted into canonical authority. Step 12 remains `RETAIN_DESIGN`. The completed refresh receipt at `229d08f…` is a `BLOCKED` outcome receipt, not a readiness pass. Readiness remains `NO_GO_BLOCKED`.
 
 Checklist coverage is exactly A01–A10, B01–B05, C01–C11, D01–D07, E01–E10, F01–F08, and G01–G05 (56 predicates, each once in `task0-gate-matrix.json`). A is PASS except A03 `NOT_APPLICABLE`; B records bounded runtime evidence and explicitly limits it; C documents candidate-only updates and the blocked outcome receipt; D records planning approval separately from pending plan acceptance. E01–E09 and G01/G02 remain blocked for future V2 runtime/media actions. F01–F06/F08 record only the bounded current run; F07 is receipt-only. The packet does not treat pass-with-limits, candidate-only, or planning status as blanket implementation authorization.
 
 ## Proposed edits
 
 - Correct the migration plan's “all 12 steps” text to all 13 numbered steps in protocol 19. Update only the evidence preamble and status line needed to preserve current exact provenance and `PENDING_OWNER_PLAN_REVIEW`.
-- Refresh the V1→V2 Base and V2 Base→SO400M runbooks with current V1 identity/runtime distinctions, immutable evidence SHAs, separate 768-D V1/V2 Base spaces and 1152-D SO400M space, unresolved tokenizer semantics, and explicit `BLOCKED` V2 identity/authorization fields.
+- Refresh the V1→V2 Base and V2 Base→SO400M runbooks, future Codex launch packet, future ChatGPT orchestrator handoff, and readiness checklist with current V1 identity/runtime distinctions, immutable evidence SHAs, separate 768-D V1/V2 Base spaces and 1152-D SO400M space, unresolved tokenizer semantics, explicit `BLOCKED` V2 identity/authorization fields, and preserved condition IDs/meanings.
 - Refresh the Codex and ChatGPT launch/handoff packets to prevent implementation launch from mere document existence. Require owner acceptance of the exact plan SHA, passing required Task 0 predicates, explicit execution-method choice, and separate exact operation authorizations.
 - Preserve rejected architectural alternatives and reconsideration triggers. No global handoff or historical audit matrix is changed.
 
@@ -68,14 +68,14 @@ Checklist coverage is exactly A01–A10, B01–B05, C01–C11, D01–D07, E01–
 7. `PARTIAL` — current runtime receipt exists and F07 meets the receipt criterion, but historical reconstruction/lock is not proven.
 8. `PASS` — E01–E10 refreshed in `229d08f…`.
 9. `BLOCKED` — no V2 Base model acquisition authority or frozen local identity.
-10. `PROPOSED_PARTIAL_SCOPE_LIMITED` — the four requested runbook/handoff edits exist on this review branch only. Protocol 19 also calls for refreshing checklist 26, but the objective explicitly excludes that path; it remains unchanged. The 56-item matrix is the evidence input for a separately authorized checklist update, which is required before calling Step 10 complete.
+10. `PROPOSED_ALL_FIVE_PENDING_INDEPENDENT_REVIEW` — all five required Step 10 documents now contain branch-local proposed updates. Checklist 26 preserves all A01–G05 predicates and adds a SHA-bound current-evidence overlay linked to the 56-item matrix. Independent review is pending; canonical adoption has not occurred.
 11. `PASS_NO_GO` — 56 checklist predicates assessed; implementation-entry decision remains blocked.
 12. `PASS_RETAIN_DESIGN_RECOMMENDATION` — design re-entry assessment complete; no new architecture amendment proposed, owner review still applies.
 13. `PASS_BLOCKED_RECEIPT` — exact receipt at `229d08f…` records the blocked outcome; it does not authorize implementation.
 
 ## Blockers and uncertainties
 
-**Genuine blockers:** completing the out-of-scope checklist 26 refresh under separate authority before Step 10 can be called complete; owner acceptance of this exact revised plan SHA; selection of a repository-compliant execution method; Task 0 required implementation-entry predicates/readiness decision; V2 Base acquisition authorization and frozen model/processor identity; any separate real inference and protected-media authorization. No next task is authorized by this packet; any further evidence reconciliation requires a separate exact scope and authorization.
+**Genuine blockers:** independent review and owner adoption of the five proposed Step 10 edits; owner acceptance of this exact revised plan SHA; selection of a repository-compliant execution method; Task 0 required implementation-entry predicates/readiness decision; V2 Base acquisition authorization and frozen model/processor identity; any separate real inference and protected-media authorization. No implementation or runtime task is authorized by this packet.
 
 **Nonblocking uncertainty for this planning decision:** historical complete environment reconstruction and installable lock remain absent despite current-runtime F07 receipt; the V1 token warning's semantic significance remains unobserved. Neither establishes a design incompatibility. Resolve tokenizer semantics before relying on retrieval correctness and stop if the exact trace/reference check fails.
 
