@@ -7,7 +7,7 @@
 
 1. Review and, only if acceptable, explicitly adopt the exact coordinated documentary candidate identified by candidate commit SHA and tree in its completion receipt. Canonical adoption is a distinct owner action; this branch is not canonical authority.
 2. If Task 4 is desired before applicable Gate B acceptance, issue a separate exact Task 4 source/test grant. Bind it to the adopted exception, exact current main/source/base SHA, source and test paths below, allowed operations and test commands, environment, isolated branch, expiry, supersession, and stop-on-stale rules.
-3. If Task 5 is desired before applicable Gate B acceptance, issue a separate Task 5 grant with the same bindings. It must name its new integration-test path and require final verification against the independently accepted Task 4 interface SHA.
+3. If Task 5 is desired before applicable Gate B acceptance, issue a separate Task 5 grant with the same bindings. It must name its new integration-test path, bind accepted Task 2 and Task 3 interface fingerprints to the exact base (or cite an exact already-accepted immutable source snapshot whose receipt explicitly binds both), and require final verification against the independently accepted Task 4 interface SHA.
 
 Adoption and either grant do not imply the other grant, Gate B `GO`, acceptance of a Task 0 predicate, or permission for runtime/model/media activity.
 
@@ -19,7 +19,7 @@ Adoption and either grant do not imply the other grant, Gate B `GO`, acceptance 
 
 ## Method and claim boundary to include in any later grants
 
-Fake-injected model-free TDD and static checks only. For Task 4, the proposed claim is guarded native Base local loader/adapter code without opening a model, processor, asset, cache, or device. For Task 5, require source authorization before factory construction, preservation of existing V1 no-flag behavior, distinct V1 768-D and V2 Base 768-D semantic-space/generation identities, and accepted Task 4 interface consumption. Test screening must prove no model/processor/assets/cache/network/media/device access. No authentic tokenizer, preprocessing, mask/pooling, MPS/device, or retrieval-quality claim is allowed.
+Fake-injected model-free TDD and static checks only. For Task 4, the proposed claim is guarded native Base local loader/adapter code without opening a model, processor, asset, cache, or device. For Task 5, require accepted Task 2/3 interface fingerprints at the exact base or an exact already-accepted immutable source snapshot whose receipt binds them, accepted Task 4 interface consumption, source authorization before factory construction, preservation of existing V1 no-flag behavior, and distinct V1 768-D and V2 Base 768-D semantic-space/generation identities. Test screening must prove no model/processor/assets/cache/network/media/device access. No authentic tokenizer, preprocessing, mask/pooling, MPS/device, or retrieval-quality claim is allowed.
 
 ## Exclusions and continued gates
 
