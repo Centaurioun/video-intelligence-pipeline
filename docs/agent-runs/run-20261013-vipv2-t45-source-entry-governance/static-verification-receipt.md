@@ -29,3 +29,5 @@ These checks establish only candidate document consistency and path/status invar
 ## Review-driven clarification
 
 The first independent contract review returned `REVISE` because the initial wording in entrypoint 00 and activation 01 could be read to waive task-specific grants when Gate B is accepted. Both sections have been corrected: each task-specific grant is mandatory under either route, while Gate B acceptance and the adopted source-only exception are alternatives for the entry condition. The original review receipt is preserved separately; a fresh review is required for the revised candidate SHA/tree.
+
+The second independent review returned `REVISE`: the delta-matrix summary and orchestrator handoff also needed to state explicitly that Gate B never substitutes for the per-task grant. Both have now been tightened in the same way. The two prior receipts remain preserved; the latest candidate requires a third independent review.
