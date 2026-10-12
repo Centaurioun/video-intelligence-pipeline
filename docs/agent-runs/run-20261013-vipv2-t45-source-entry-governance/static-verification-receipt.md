@@ -25,3 +25,7 @@
 ## Claim limits
 
 These checks establish only candidate document consistency and path/status invariants. They do not establish implementation behavior, Task 0 readiness, Gate B, tokenizer/preprocessing/mask/pooling/device behavior, or model/media readiness. Task 4/5 remain `NOT_READY` unless and until the exact candidate is independently accepted and separately adopted/granted as specified.
+
+## Review-driven clarification
+
+The first independent contract review returned `REVISE` because the initial wording in entrypoint 00 and activation 01 could be read to waive task-specific grants when Gate B is accepted. Both sections have been corrected: each task-specific grant is mandatory under either route, while Gate B acceptance and the adopted source-only exception are alternatives for the entry condition. The original review receipt is preserved separately; a fresh review is required for the revised candidate SHA/tree.
