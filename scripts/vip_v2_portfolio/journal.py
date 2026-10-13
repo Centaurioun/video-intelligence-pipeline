@@ -54,7 +54,18 @@ _ENTRY_KEYS = frozenset({"sequence", "previous_hash", "payload", "entry_hash"})
 
 
 def _canonical_json(value: object) -> bytes:
+    def validate_object_keys(item: object) -> None:
+        if isinstance(item, dict):
+            if any(not isinstance(key, str) for key in item):
+                raise JournalCorrupt("JSON object keys must be strings")
+            for child in item.values():
+                validate_object_keys(child)
+        elif isinstance(item, list):
+            for child in item:
+                validate_object_keys(child)
+
     try:
+        validate_object_keys(value)
         return json.dumps(
             value,
             ensure_ascii=False,

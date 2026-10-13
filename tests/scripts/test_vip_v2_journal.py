@@ -107,3 +107,14 @@ def test_payload_is_canonical_utf8_and_hash_is_content_addressed():
     assert snapshot.content.endswith(b"\n")
     assert "café".encode("utf-8") in snapshot.content
     assert head == hashlib.sha256(snapshot.content).hexdigest()
+
+
+def test_non_string_payload_keys_are_rejected_before_store_mutation():
+    store = FakeGitRefStore()
+    journal = AppendOnlyJournal(store, "refs/test/journal")
+    before = store.read("refs/test/journal")
+
+    with pytest.raises(JournalCorrupt, match="keys must be strings"):
+        journal.append({1: "a", "1": "b"}, expected_head=None)
+
+    assert store.read("refs/test/journal") == before
