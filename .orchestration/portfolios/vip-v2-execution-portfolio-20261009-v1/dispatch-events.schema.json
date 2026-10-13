@@ -584,7 +584,16 @@
               "dag_dependencies",
               "grant_status",
               "status"
-            ]
+            ],
+            "properties": {
+              "base_sha": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{40}$"
+              },
+              "consumed_fingerprints": {
+                "type": "object"
+              }
+            }
           },
           "classification": {
             "enum": [
@@ -595,6 +604,10 @@
               "DIAGNOSTIC",
               "REVIEW"
             ]
+          },
+          "dag_node_id": {
+            "type": "string",
+            "minLength": 1
           }
         },
         "required": [
@@ -631,7 +644,68 @@
               "lease_limit",
               "reviewer",
               "grant_status"
-            ]
+            ],
+            "properties": {
+              "grant_id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "base_sha": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{40}$"
+              },
+              "project_id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "cwd": {
+                "type": "string",
+                "minLength": 1
+              },
+              "branch": {
+                "type": "string",
+                "minLength": 1
+              },
+              "worktree": {
+                "type": "string",
+                "minLength": 1
+              },
+              "exclusive_paths": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "permitted_operations": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "resource_class": {
+                "type": "string",
+                "minLength": 1
+              },
+              "lease_id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "lease_limit": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "reviewer": {
+                "type": "string",
+                "minLength": 1
+              },
+              "grant_status": {
+                "const": "AUTHORIZED"
+              }
+            }
           },
           "classification": {
             "enum": [
@@ -648,6 +722,10 @@
             "minLength": 1
           },
           "lane_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "dag_node_id": {
             "type": "string",
             "minLength": 1
           }
@@ -707,6 +785,10 @@
                 ]
               }
             }
+          },
+          "idempotency_key": {
+            "type": "string",
+            "minLength": 1
           }
         }
       }
@@ -766,6 +848,17 @@
               "DIAGNOSTIC",
               "REVIEW"
             ]
+          },
+          "evidence": {
+            "properties": {
+              "base_sha": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{40}$"
+              },
+              "consumed_fingerprints": {
+                "type": "object"
+              }
+            }
           }
         },
         "required": [
@@ -807,6 +900,69 @@
           "lane_id": {
             "type": "string",
             "minLength": 1
+          },
+          "evidence": {
+            "properties": {
+              "grant_id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "base_sha": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{40}$"
+              },
+              "project_id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "cwd": {
+                "type": "string",
+                "minLength": 1
+              },
+              "branch": {
+                "type": "string",
+                "minLength": 1
+              },
+              "worktree": {
+                "type": "string",
+                "minLength": 1
+              },
+              "exclusive_paths": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "permitted_operations": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "resource_class": {
+                "type": "string",
+                "minLength": 1
+              },
+              "lease_id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "lease_limit": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "reviewer": {
+                "type": "string",
+                "minLength": 1
+              },
+              "grant_status": {
+                "const": "AUTHORIZED"
+              }
+            }
           }
         },
         "required": [
