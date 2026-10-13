@@ -1,0 +1,136 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "vip-v2-atlas-conditional.v0.4-revised.1",
+  "title": "VIP V2 Conditional Atlas Candidate v0.4 Revised 1",
+  "description": "Closed candidate envelope for the separately versioned W24-A conditional contract. Schema validity does not grant authority or operational readiness.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "source_ref",
+    "source_ref_head",
+    "dag_path",
+    "dag_git_blob",
+    "nodes"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "vipv2-m0m5-dual-executor-atlas-v0.4-revised.1"
+    },
+    "source_ref": {
+      "const": "docs/vipv2-dual-executor-portfolio-owner-intent-20261012"
+    },
+    "source_ref_head": {
+      "const": "2ea14e17ca9795ab3dcf703d3652f20814afc98e",
+      "pattern": "^[0-9a-f]{40}$"
+    },
+    "dag_path": {
+      "const": "docs/superpowers/specs/2026-10-12-vip-v2-m0-m5-unified-execution-atlas-dag-v0.4.json"
+    },
+    "dag_git_blob": {
+      "const": "f5695a779fa619bce7f6a53e52592fe32d4aa381",
+      "pattern": "^[0-9a-f]{40}$"
+    },
+    "nodes": {
+      "type": "array",
+      "minItems": 28,
+      "maxItems": 28,
+      "items": {
+        "$ref": "#/$defs/node"
+      }
+    }
+  },
+  "$defs": {
+    "node": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "dependencies"],
+      "properties": {
+        "id": {
+          "enum": [
+            "M0-GATE-ROUTE",
+            "M0-RUNTIME-PLAN",
+            "M0-ISOLATED-ENV",
+            "M0-BASE-DIAGNOSTIC",
+            "M0-GATE-DECISION",
+            "M1-BASE-INTERFACE",
+            "M1-BASE-LOADER",
+            "M1-BASE-CLI",
+            "M1-BASE-ACCEPT",
+            "M1-BASE-FREEZE",
+            "M2-SO-IDENTITY-DELTA",
+            "M2-SO-NATIVE",
+            "M2-SO-MPS-ACCEPT",
+            "M3-COVERAGE-DELTA",
+            "M3-SYNTHETIC-CONTRACT",
+            "M3-FINAL-ELIGIBILITY",
+            "M4-BASELINE-ROLLBACK-DELTA",
+            "M4-CANDIDATE-CERTIFICATION",
+            "M4-INTEGRATE-HANDOFF",
+            "M5-BENCHMARK-PROTOCOL-DELTA",
+            "M5-BENCHMARK-PLAN-HARNESS",
+            "M5-PORTABLE-METRIC-ORACLE",
+            "M5-B16-FREEZE-DECISION",
+            "M5-THREE-ARM-EXECUTION",
+            "M5-BLINDED-JUDGMENTS",
+            "M5-PAIRED-ANALYSIS",
+            "M5-POSTRUN-AUDIT",
+            "M5-WINNER-DECISION"
+          ]
+        },
+        "dependencies": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/dependency"
+          }
+        }
+      }
+    },
+    "dependency": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["node", "edge", "criterion"],
+      "properties": {
+        "node": {
+          "enum": [
+            "M0-GATE-ROUTE",
+            "M0-RUNTIME-PLAN",
+            "M0-ISOLATED-ENV",
+            "M0-BASE-DIAGNOSTIC",
+            "M0-GATE-DECISION",
+            "M1-BASE-INTERFACE",
+            "M1-BASE-LOADER",
+            "M1-BASE-CLI",
+            "M1-BASE-ACCEPT",
+            "M1-BASE-FREEZE",
+            "M2-SO-IDENTITY-DELTA",
+            "M2-SO-NATIVE",
+            "M2-SO-MPS-ACCEPT",
+            "M3-COVERAGE-DELTA",
+            "M3-SYNTHETIC-CONTRACT",
+            "M3-FINAL-ELIGIBILITY",
+            "M4-BASELINE-ROLLBACK-DELTA",
+            "M4-CANDIDATE-CERTIFICATION",
+            "M4-INTEGRATE-HANDOFF",
+            "M5-BENCHMARK-PROTOCOL-DELTA",
+            "M5-BENCHMARK-PLAN-HARNESS",
+            "M5-PORTABLE-METRIC-ORACLE",
+            "M5-B16-FREEZE-DECISION",
+            "M5-THREE-ARM-EXECUTION",
+            "M5-BLINDED-JUDGMENTS",
+            "M5-PAIRED-ANALYSIS",
+            "M5-POSTRUN-AUDIT",
+            "M5-WINNER-DECISION"
+          ]
+        },
+        "edge": {
+          "enum": ["HARD_GOVERNANCE", "HARD_VERIFY", "SOFT_BUILD"]
+        },
+        "criterion": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    }
+  }
+}
