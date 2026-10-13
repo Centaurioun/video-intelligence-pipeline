@@ -2,18 +2,19 @@
 
 This module does not issue grants, authenticate a human, persist trust state,
 consume attempts, reserve leases, activate admission, or establish READY.
-Callers must supply independently pinned SSH public-key anchors and an
-authenticated, rollback-protected trust-state verifier. The latter must have
-durably accepted the exact revocation snapshot sequence and digest before it
-returns an ``AuthenticatedTrustState``. No SSH signature implies fresh human
-approval or biometric interaction.
+Callers must supply independently pinned SSH public-key anchors and a verifier
+for the current local trust-state evidence. Profile A provides
+LOCAL_CONSISTENCY_ONLY / WHOLE_STATE_ROLLBACK_NOT_CERTIFIED; it does not claim a
+hardware-protected monotonic root. Callers must also supply validated trusted
+time evidence. This module does not provide a production trusted-time source.
+No SSH signature implies fresh human approval or biometric interaction.
 """
 
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 import hashlib
 import json
 import os
@@ -28,6 +29,8 @@ REVOCATION_SCHEMA = "VIP_V2_REVOCATION_SNAPSHOT_V1"
 GRANT_SIGNATURE_NAMESPACE = "vip-v2-owner-grant-v1"
 REVOCATION_SIGNATURE_NAMESPACE = "vip-v2-revocation-snapshot-v1"
 REVOCATION_SNAPSHOT_MAX_AGE_SECONDS = 3600
+TRUST_STATE_CAPABILITY = "LOCAL_CONSISTENCY_ONLY"
+TRUST_STATE_ROLLBACK_STATUS = "WHOLE_STATE_ROLLBACK_NOT_CERTIFIED"
 
 _GRANT_KEYS = frozenset(
     {
@@ -67,7 +70,11 @@ class TrustAnchors:
 
 @dataclass(frozen=True, slots=True)
 class TrustStateEvidence:
-    """Opaque local state evidence presented to an external trust verifier."""
+    """Local record evidence presented to the caller's state verifier.
+
+    ``proof`` is an exact checkpoint binding checked by that callback; bytes in
+    this field are not cryptographic proof or rollback protection by themselves.
+    """
 
     revocation_snapshot: bytes
     revocation_signature: bytes
@@ -76,21 +83,83 @@ class TrustStateEvidence:
     known_revoked_grant_ids: frozenset[str]
     known_revoked_attempt_ids: frozenset[str]
     proof: bytes
+    capability_status: str = TRUST_STATE_CAPABILITY
+    rollback_status: str = TRUST_STATE_ROLLBACK_STATUS
 
 
 @dataclass(frozen=True, slots=True)
 class AuthenticatedTrustState:
-    """Authenticated high-water state returned by a trusted caller callback.
+    """Validated high-water state returned by a trusted caller callback.
 
-    Constructing this dataclass does not itself authenticate its values. The
-    callback is the security boundary and must verify protected anti-rollback
-    evidence and fail closed if it cannot.
+    Constructing this dataclass does not itself authenticate or validate its
+    values. Profile A callbacks validate retained local records and fail
+    closed on corruption or ambiguity. They do not protect against whole-state
+    rollback.
     """
 
     high_water_sequence: int
     high_water_digest: str
     known_revoked_grant_ids: frozenset[str]
     known_revoked_attempt_ids: frozenset[str]
+    capability_status: str = TRUST_STATE_CAPABILITY
+    rollback_status: str = TRUST_STATE_ROLLBACK_STATUS
+
+
+@dataclass(frozen=True, slots=True)
+class TrustedTimeEvidence:
+    """Validated UTC anchor plus same-boot monotonic readings.
+
+    The injected validator authenticates the UTC anchor/provenance. Monotonic
+    elapsed time is accepted only if both readings belong to the same boot.
+    A restart requires new validated evidence; this is not a time service.
+    """
+
+    anchor_utc: datetime
+    monotonic_anchor_ns: int
+    monotonic_now_ns: int
+    anchor_boot_id: str
+    current_boot_id: str
+    provenance: str
+
+
+TrustedTimeEvidenceVerifier = Callable[[TrustedTimeEvidence], bool]
+
+
+def resolve_trusted_utc(
+    evidence: TrustedTimeEvidence | None,
+    *,
+    verifier: TrustedTimeEvidenceVerifier | None,
+) -> datetime:
+    """Derive UTC from a validated anchor and same-boot monotonic elapsed time."""
+    if not isinstance(evidence, TrustedTimeEvidence) or verifier is None:
+        raise OwnerGrantVerificationError("validated trusted-time evidence is required")
+    anchor = evidence.anchor_utc
+    if (
+        not isinstance(anchor, datetime)
+        or anchor.tzinfo is None
+        or anchor.utcoffset() != timedelta(0)
+        or type(evidence.monotonic_anchor_ns) is not int
+        or type(evidence.monotonic_now_ns) is not int
+        or evidence.monotonic_anchor_ns < 0
+        or evidence.monotonic_now_ns < evidence.monotonic_anchor_ns
+        or not isinstance(evidence.anchor_boot_id, str)
+        or not evidence.anchor_boot_id
+        or evidence.anchor_boot_id != evidence.current_boot_id
+        or not isinstance(evidence.provenance, str)
+        or not evidence.provenance
+    ):
+        raise OwnerGrantVerificationError("trusted-time anchor is malformed or crosses a boot")
+    try:
+        validated = verifier(evidence)
+    except Exception as exc:
+        raise OwnerGrantVerificationError("trusted-time evidence could not be verified") from exc
+    if validated is not True:
+        raise OwnerGrantVerificationError("trusted-time evidence is unverified")
+    elapsed_ns = evidence.monotonic_now_ns - evidence.monotonic_anchor_ns
+    try:
+        return anchor.astimezone(timezone.utc) + timedelta(microseconds=elapsed_ns // 1000)
+    except OverflowError as exc:
+        raise OwnerGrantVerificationError("trusted-time elapsed interval is invalid") from exc
 
 
 @dataclass(frozen=True, slots=True)
@@ -370,14 +439,15 @@ def verify_owner_grant(
     anchors: TrustAnchors,
     trust_state_evidence: TrustStateEvidence | None,
     trust_state_verifier: Callable[[TrustStateEvidence], AuthenticatedTrustState] | None,
-    now: datetime,
+    time_evidence: TrustedTimeEvidence | None,
+    time_evidence_verifier: TrustedTimeEvidenceVerifier | None,
     ssh_keygen: str = "/usr/bin/ssh-keygen",
 ) -> VerifiedOwnerGrant:
     """Verify a synthetic owner-grant envelope using offline trust inputs.
 
-    The trust-state callback is responsible for authenticating protected local
-    monotonic state. This function accepts only a snapshot whose digest and
-    sequence exactly equal that already-persisted high-water state; it never
+    The trust-state callback validates the exact retained local state. This
+    function accepts only a snapshot whose digest and sequence exactly equal
+    that state; it never
     advances the high-water mark itself. A newer snapshot must first be
     authenticated and durably committed by the caller. Cached state can expose
     the documented up-to-one-hour revocation window: an unseen revocation is
@@ -386,7 +456,13 @@ def verify_owner_grant(
     if not isinstance(anchors, TrustAnchors):
         raise OwnerGrantVerificationError("pinned trust anchors are required")
     if not isinstance(trust_state_evidence, TrustStateEvidence) or trust_state_verifier is None:
-        raise OwnerGrantVerificationError("authenticated protected trust state is required")
+        raise OwnerGrantVerificationError("validated local trust state is required")
+    now = resolve_trusted_utc(time_evidence, verifier=time_evidence_verifier)
+    if (
+        trust_state_evidence.capability_status != TRUST_STATE_CAPABILITY
+        or trust_state_evidence.rollback_status != TRUST_STATE_ROLLBACK_STATUS
+    ):
+        raise OwnerGrantVerificationError("trust-state capability status is unsupported")
     raw_grant = _parse_canonical_object(envelope, label="owner grant")
     _validate_grant(raw_grant, expected_scope=expected_scope, now=now)
     issuer = _required_text(raw_grant, "issuer_id")
@@ -398,16 +474,18 @@ def verify_owner_grant(
     try:
         authenticated = trust_state_verifier(trust_state_evidence)
     except Exception as exc:
-        raise OwnerGrantVerificationError("protected trust state verification failed") from exc
+        raise OwnerGrantVerificationError("local trust-state verification failed") from exc
     if not isinstance(authenticated, AuthenticatedTrustState):
-        raise OwnerGrantVerificationError("protected trust state verifier returned invalid state")
+        raise OwnerGrantVerificationError("local trust-state verifier returned invalid state")
     if (
         authenticated.high_water_sequence != trust_state_evidence.high_water_sequence
         or authenticated.high_water_digest != trust_state_evidence.high_water_digest
         or authenticated.known_revoked_grant_ids != trust_state_evidence.known_revoked_grant_ids
         or authenticated.known_revoked_attempt_ids != trust_state_evidence.known_revoked_attempt_ids
+        or authenticated.capability_status != TRUST_STATE_CAPABILITY
+        or authenticated.rollback_status != TRUST_STATE_ROLLBACK_STATUS
     ):
-        raise OwnerGrantVerificationError("protected trust state does not match authenticated evidence")
+        raise OwnerGrantVerificationError("local trust state does not match validated evidence")
 
     snapshot_bytes = trust_state_evidence.revocation_snapshot
     raw_snapshot = _parse_canonical_object(snapshot_bytes, label="revocation snapshot")
@@ -417,18 +495,18 @@ def verify_owner_grant(
     if sequence < high_water:
         raise OwnerGrantVerificationError("revocation snapshot rollback detected")
     if sequence > high_water:
-        raise OwnerGrantVerificationError("revocation snapshot is not committed at the protected high-water mark")
+        raise OwnerGrantVerificationError("revocation snapshot is not committed at the local high-water mark")
     if snapshot_digest != authenticated.high_water_digest:
-        raise OwnerGrantVerificationError("revocation snapshot digest differs from protected high-water state")
+        raise OwnerGrantVerificationError("revocation snapshot digest differs from local high-water state")
     if (
         type(high_water) is not int
         or high_water <= 0
         or not isinstance(authenticated.high_water_digest, str)
         or _SHA256.fullmatch(authenticated.high_water_digest) is None
     ):
-        raise OwnerGrantVerificationError("protected trust high-water state is invalid")
+        raise OwnerGrantVerificationError("local trust high-water state is invalid")
     if not isinstance(trust_state_evidence.proof, bytes) or not trust_state_evidence.proof:
-        raise OwnerGrantVerificationError("protected trust-state proof is unavailable")
+        raise OwnerGrantVerificationError("local trust-state checkpoint proof is unavailable")
     if not isinstance(anchors.revocation_issuer, str) or not anchors.revocation_issuer:
         raise OwnerGrantVerificationError("pinned revocation signer is required")
     _verify_ssh_signature(
