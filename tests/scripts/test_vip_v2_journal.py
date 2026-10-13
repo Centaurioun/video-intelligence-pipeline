@@ -118,3 +118,8 @@ def test_non_string_payload_keys_are_rejected_before_store_mutation():
         journal.append({1: "a", "1": "b"}, expected_head=None)
 
     assert store.read("refs/test/journal") == before
+
+    with pytest.raises(JournalCorrupt, match="keys must be strings"):
+        journal.append({"nested": ({1: "a", "1": "b"},)}, expected_head=None)
+
+    assert store.read("refs/test/journal") == before

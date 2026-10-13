@@ -60,7 +60,7 @@ def _canonical_json(value: object) -> bytes:
                 raise JournalCorrupt("JSON object keys must be strings")
             for child in item.values():
                 validate_object_keys(child)
-        elif isinstance(item, list):
+        elif isinstance(item, (list, tuple)):
             for child in item:
                 validate_object_keys(child)
 
