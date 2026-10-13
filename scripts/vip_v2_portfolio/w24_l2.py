@@ -2,7 +2,9 @@ from __future__ import annotations
 
 import hashlib
 import json
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
+from datetime import datetime
 from typing import Literal, Protocol
 
 from .w24_schema import GrantEvidence, W24Contract
@@ -10,6 +12,16 @@ from .w24_schema import GrantEvidence, W24Contract
 
 B2_GRANT_ID = "VIPV2-OWNER-20261013-B2"
 EVIDENCE_ONLY_NODES = frozenset({"M3-SYNTHETIC-CONTRACT", "M5-PORTABLE-METRIC-ORACLE"})
+B2_OWNED_PATHS = (
+    "scripts/vip_v2_portfolio/w24_l2.py",
+    "tests/scripts/test_vip_v2_w24_l2.py",
+)
+B2_TEST_COMMAND = (
+    "PYTHONPATH=scripts "
+    "/Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python "
+    "-m pytest tests/scripts/test_vip_v2_w24_l2.py -q"
+)
+B2_RESOURCE = "LIGHTWEIGHT_CPU_TEST/B2"
 Mode = Literal["EXISTING_EVIDENCE_ONLY", "CODE_BUILD"]
 
 
@@ -36,6 +48,30 @@ class ReviewEvidenceVerifier(Protocol):
     """Injected boundary for checking reviewer and review-evidence authenticity."""
 
     def verify(self, evidence: ReviewEvidence) -> bool: ...
+
+
+class AdmissionIntentLike(Protocol):
+    grant_id: str
+    node_id: str
+    contract_sha: str
+    source_sha: str
+    requested_paths: tuple[str, ...]
+    resource_keys: tuple[str, ...]
+
+
+class A2OwnerGrantVerifier(Protocol):
+    def __call__(
+        self,
+        intent: AdmissionIntentLike,
+        grant: Mapping[str, object],
+        *,
+        operation: str,
+        paths: tuple[str, ...],
+        command: str,
+        resource: str,
+        now: datetime,
+        trusted_binding_verifier: Callable[[Mapping[str, object]], object] | None = None,
+    ) -> object: ...
 
 
 @dataclass(frozen=True)
@@ -65,6 +101,23 @@ def coverage_review_digest(
     return hashlib.sha256(encoded).hexdigest()
 
 
+def w24_contract_fingerprint(contract: W24Contract) -> str:
+    """Fingerprint the frozen B0 contract contents for A2 intent binding."""
+
+    payload = {
+        "node_count": contract.node_count,
+        "edge_count": contract.edge_count,
+        "status": contract.status,
+        "schema_version": contract.schema_version,
+        "original_dag_sha": contract.original_dag_sha,
+        "node_ids": list(contract.node_ids),
+        "edge_pairs": [list(edge) for edge in contract.edge_pairs],
+        "edge_triples": [list(edge) for edge in contract.edge_triples],
+    }
+    encoded = json.dumps(payload, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    return hashlib.sha256(encoded).hexdigest()
+
+
 def evaluate_w24_l2(
     contract: W24Contract,
     *,
@@ -74,13 +127,23 @@ def evaluate_w24_l2(
     review_evidence: ReviewEvidence | None = None,
     review_verifier: ReviewEvidenceVerifier | None = None,
     grant_evidence: GrantEvidence | None = None,
+    intent: AdmissionIntentLike | None = None,
+    grant: Mapping[str, object] | None = None,
+    operation: str | None = None,
+    paths: tuple[str, ...] | None = None,
+    command: str | None = None,
+    resource: str | None = None,
+    now: datetime | None = None,
+    trusted_binding_verifier: Callable[[Mapping[str, object]], object] | None = None,
+    a2_verifier: A2OwnerGrantVerifier | None = None,
 ) -> L2Decision:
     """Evaluate one supported W24 L2 node, failing closed on unverified evidence.
 
     The injected review verifier is the only review-trust boundary. A successful
     decision says that this supplied verifier accepted the exact review record;
     this module does not independently authenticate the reviewer. CODE_BUILD
-    remains blocked until a separately accepted A2 adapter and exact ABI exist.
+    remains blocked even when the injected A2 ABI bridge accepts; this API never
+    authorizes operational dispatch or build execution.
     """
 
     if not isinstance(contract, W24Contract):
@@ -132,12 +195,196 @@ def evaluate_w24_l2(
             reason="REVIEW_NOT_VERIFIED" if exact_coverage else "COVERAGE_NOT_ACCEPTED",
         )
 
+    reason = _validate_a2_context(
+        contract,
+        node_id,
+        intent,
+        grant,
+        grant_evidence,
+        operation,
+        paths,
+        command,
+        resource,
+        now,
+        trusted_binding_verifier,
+        a2_verifier,
+    )
+    if reason is not None:
+        return L2Decision(
+            status="CODE_BUILD_REFUSED",
+            code_build_allowed=False,
+            coverage_accepted=True,
+            reason=reason,
+        )
+
+    assert intent is not None
+    assert grant is not None
+    assert paths is not None
+    assert command is not None
+    assert resource is not None
+    assert now is not None
+    assert a2_verifier is not None
+    try:
+        binding = a2_verifier(
+            intent,
+            grant,
+            operation=operation or "",
+            paths=paths,
+            command=command,
+            resource=resource,
+            now=now,
+            trusted_binding_verifier=trusted_binding_verifier,
+        )
+    except Exception:
+        return L2Decision(
+            status="CODE_BUILD_REFUSED",
+            code_build_allowed=False,
+            coverage_accepted=True,
+            reason="A2_VERIFICATION_FAILED",
+        )
+    if not _a2_binding_matches(
+        binding,
+        intent,
+        grant,
+        operation or "",
+        paths,
+        command,
+        resource,
+        now,
+    ):
+        return L2Decision(
+            status="CODE_BUILD_REFUSED",
+            code_build_allowed=False,
+            coverage_accepted=True,
+            reason="A2_BINDING_INVALID",
+        )
+
     return L2Decision(
         status="CODE_BUILD_BLOCKED",
         code_build_allowed=False,
         coverage_accepted=True,
-        reason="A2_ADAPTER_UNAVAILABLE",
+        reason="A2_VERIFIED_OPERATIONAL_BUILD_NOT_AUTHORIZED",
     )
+
+
+def _validate_a2_context(
+    contract: W24Contract,
+    node_id: str,
+    intent: AdmissionIntentLike | None,
+    grant: Mapping[str, object] | None,
+    grant_evidence: GrantEvidence | None,
+    operation: str | None,
+    paths: tuple[str, ...] | None,
+    command: str | None,
+    resource: str | None,
+    now: datetime | None,
+    trusted_binding_verifier: Callable[[Mapping[str, object]], object] | None,
+    a2_verifier: A2OwnerGrantVerifier | None,
+) -> str | None:
+    if (
+        intent is None
+        or grant is None
+        or grant_evidence is None
+        or not isinstance(grant, Mapping)
+        or a2_verifier is None
+        or not callable(a2_verifier)
+        or trusted_binding_verifier is None
+        or not callable(trusted_binding_verifier)
+        or operation != "CODE_BUILD"
+        or paths != B2_OWNED_PATHS
+        or command != B2_TEST_COMMAND
+        or resource != B2_RESOURCE
+        or not isinstance(now, datetime)
+        or now.tzinfo is None
+        or now.utcoffset() is None
+    ):
+        return "A2_CONTEXT_INCOMPLETE_OR_UNSUPPORTED"
+
+    try:
+        expected_contract_sha = w24_contract_fingerprint(contract)
+        context_values = {
+            "grant_id": grant.get("grant_id"),
+            "source_sha": grant.get("source_sha"),
+            "source_ref": grant.get("source_ref"),
+            "evidence_ref": grant.get("evidence_ref"),
+            "contract_sha": grant.get("contract_sha"),
+            "node_id": grant.get("node_id"),
+            "operation": grant.get("operation"),
+            "paths": tuple(grant.get("paths", ())),
+            "command": grant.get("command"),
+            "resource": grant.get("resource"),
+        }
+        intent_values = {
+            "grant_id": intent.grant_id,
+            "source_sha": intent.source_sha,
+            "contract_sha": intent.contract_sha,
+            "node_id": intent.node_id,
+            "requested_paths": tuple(intent.requested_paths),
+            "resource_keys": tuple(intent.resource_keys),
+        }
+    except (AttributeError, TypeError):
+        return "A2_CONTEXT_INCOMPLETE_OR_UNSUPPORTED"
+
+    source_ref = context_values["source_ref"]
+    evidence_ref = context_values["evidence_ref"]
+    if (
+        not isinstance(source_ref, str)
+        or not source_ref.strip()
+        or not isinstance(evidence_ref, str)
+        or not evidence_ref.strip()
+        or context_values["grant_id"] != B2_GRANT_ID
+        or context_values["source_sha"] != intent_values["source_sha"]
+        or context_values["contract_sha"] != expected_contract_sha
+        or intent_values["contract_sha"] != expected_contract_sha
+        or context_values["node_id"] != node_id
+        or intent_values["node_id"] != node_id
+        or intent_values["grant_id"] != context_values["grant_id"]
+        or intent_values["requested_paths"] != paths
+        or intent_values["resource_keys"] != (resource,)
+        or context_values["operation"] != operation
+        or context_values["paths"] != paths
+        or context_values["command"] != command
+        or context_values["resource"] != resource
+        or grant_evidence.grant_id != context_values["grant_id"]
+        or grant_evidence.source_ref != source_ref
+        or grant_evidence.evidence_ref != evidence_ref
+    ):
+        return "A2_CONTEXT_MISMATCH"
+    return None
+
+
+def _a2_binding_matches(
+    binding: object,
+    intent: AdmissionIntentLike,
+    grant: Mapping[str, object],
+    operation: str,
+    paths: tuple[str, ...],
+    command: str,
+    resource: str,
+    now: datetime,
+) -> bool:
+    try:
+        expires_at = getattr(binding, "expires_at")
+        if not isinstance(expires_at, str):
+            return False
+        normalized = expires_at[:-1] + "+00:00" if expires_at.endswith("Z") else expires_at
+        expires = datetime.fromisoformat(normalized)
+        if expires.tzinfo is None or expires.utcoffset() is None or expires <= now:
+            return False
+        return (
+            getattr(binding, "grant_id") == intent.grant_id == grant.get("grant_id")
+            and getattr(binding, "source_sha") == intent.source_sha == grant.get("source_sha")
+            and getattr(binding, "node_id") == intent.node_id == grant.get("node_id")
+            and getattr(binding, "operation") == operation
+            and tuple(getattr(binding, "paths")) == paths
+            and getattr(binding, "command") == command
+            and getattr(binding, "resource") == resource
+            and expires_at == grant.get("expires_at")
+            and getattr(binding, "revoked") == grant.get("revoked")
+            and getattr(binding, "revoked") is False
+        )
+    except (AttributeError, TypeError, ValueError):
+        return False
 
 
 def _dependency_closure(contract: W24Contract, node_id: str) -> tuple[str, ...]:

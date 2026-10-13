@@ -1,12 +1,14 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import datetime, timezone
 
 import pytest
 
 from vip_v2_portfolio.w24_l2 import (
     B2_GRANT_ID,
     ClosureEvidence,
+    w24_contract_fingerprint,
     ReviewEvidence,
     coverage_review_digest,
     evaluate_w24_l2,
@@ -185,19 +187,17 @@ def test_code_build_requires_exact_grant_and_verified_coverage_but_waits_for_a2(
     contract = _contract()
     coverage = _coverage(contract)
     review = _review(contract, coverage)
-    result = evaluate_w24_l2(
+    _, _, _, _, kwargs = _build_context(
         contract,
-        mode="CODE_BUILD",
-        node_id=TARGET,
         coverage=coverage,
         review_evidence=review,
         review_verifier=_verifier(contract, coverage),
-        grant_evidence=GrantEvidence(B2_GRANT_ID, "fixture", "fixture"),
     )
+    result = evaluate_w24_l2(contract, mode="CODE_BUILD", node_id=TARGET, **kwargs)
 
     assert result.coverage_accepted is True
     assert result.status == "CODE_BUILD_BLOCKED"
-    assert result.reason == "A2_ADAPTER_UNAVAILABLE"
+    assert result.reason == "A2_VERIFIED_OPERATIONAL_BUILD_NOT_AUTHORIZED"
 
 
 def test_ungranted_build_is_refused() -> None:
@@ -250,3 +250,290 @@ def test_unknown_or_unsupported_node_is_refused() -> None:
     )
     with pytest.raises(ValueError, match="unsupported W24 L2 node"):
         evaluate_w24_l2(unsupported, mode="EXISTING_EVIDENCE_ONLY", node_id="M0-GATE-ROUTE")
+
+
+@dataclass(frozen=True)
+class _AdmissionIntent:
+    portfolio_id: str
+    h0_id: str
+    node_id: str
+    source_sha: str
+    contract_sha: str
+    grant_id: str
+    attempt_id: str
+    requested_paths: tuple[str, ...]
+    resource_keys: tuple[str, ...]
+
+
+@dataclass(frozen=True)
+class _TrustedBinding:
+    grant_id: str
+    source_sha: str
+    node_id: str
+    operation: str
+    paths: tuple[str, ...]
+    command: str
+    resource: str
+    expires_at: str
+    revoked: bool
+
+
+class _FakeA2Verifier:
+    def __init__(self, *, expires_at="2026-10-27T20:59:00Z", revoked=False, reject=False):
+        self.expires_at = expires_at
+        self.revoked = revoked
+        self.reject = reject
+        self.call = None
+
+    def __call__(
+        self,
+        intent,
+        grant,
+        *,
+        operation,
+        paths,
+        command,
+        resource,
+        now,
+        trusted_binding_verifier,
+    ):
+        self.call = {
+            "intent": intent,
+            "grant": grant,
+            "operation": operation,
+            "paths": paths,
+            "command": command,
+            "resource": resource,
+            "now": now,
+            "trusted_binding_verifier": trusted_binding_verifier,
+        }
+        if self.reject:
+            raise ValueError("A2 rejected grant")
+        return _TrustedBinding(
+            grant_id=grant["grant_id"],
+            source_sha=grant["source_sha"],
+            node_id=grant["node_id"],
+            operation=operation,
+            paths=paths,
+            command=command,
+            resource=resource,
+            expires_at=self.expires_at,
+            revoked=self.revoked,
+        )
+
+
+_B2_PATHS = (
+    "scripts/vip_v2_portfolio/w24_l2.py",
+    "tests/scripts/test_vip_v2_w24_l2.py",
+)
+_B2_COMMAND = (
+    "PYTHONPATH=scripts "
+    "/Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python "
+    "-m pytest tests/scripts/test_vip_v2_w24_l2.py -q"
+)
+_B2_RESOURCE = "LIGHTWEIGHT_CPU_TEST/B2"
+_NOW = datetime(2026, 10, 13, 12, 0, tzinfo=timezone.utc)
+
+
+def _build_context(contract, **changes):
+    grant_id = "VIPV2-OWNER-20261013-B2"
+    source_sha = "c" * 40
+    source_ref = "branch:vipv2-b2-reviewed-source"
+    evidence_ref = "receipt:vipv2-b2-grant"
+    grant = {
+        "grant_id": grant_id,
+        "source_sha": source_sha,
+        "source_ref": source_ref,
+        "evidence_ref": evidence_ref,
+        "contract_sha": w24_contract_fingerprint(contract),
+        "node_id": TARGET,
+        "operation": "CODE_BUILD",
+        "paths": list(_B2_PATHS),
+        "command": _B2_COMMAND,
+        "resource": _B2_RESOURCE,
+        "expires_at": "2026-10-27T20:59:00Z",
+        "revoked": False,
+    }
+    grant.update(changes.pop("grant_changes", {}))
+    intent = _AdmissionIntent(
+        portfolio_id="vip-v2-execution-portfolio-20261009-v1",
+        h0_id="H0",
+        node_id=TARGET,
+        source_sha=source_sha,
+        contract_sha=w24_contract_fingerprint(contract),
+        grant_id=grant_id,
+        attempt_id="attempt-b2-1",
+        requested_paths=_B2_PATHS,
+        resource_keys=(_B2_RESOURCE,),
+    )
+    intent_changes = changes.pop("intent_changes", {})
+    if intent_changes:
+        from dataclasses import replace
+
+        intent = replace(intent, **intent_changes)
+    evidence = GrantEvidence(grant_id, source_ref, evidence_ref)
+    verifier = changes.pop("a2_verifier", _FakeA2Verifier())
+    trusted_verifier = changes.pop("trusted_binding_verifier", lambda _: object())
+    kwargs = {
+        "intent": intent,
+        "grant": grant,
+        "operation": "CODE_BUILD",
+        "paths": _B2_PATHS,
+        "command": _B2_COMMAND,
+        "resource": _B2_RESOURCE,
+        "now": _NOW,
+        "trusted_binding_verifier": trusted_verifier,
+        "a2_verifier": verifier,
+        "grant_evidence": changes.pop("grant_evidence", evidence),
+    }
+    kwargs.update(changes)
+    return intent, grant, evidence, verifier, kwargs
+
+
+def _evaluate_build(contract, **changes):
+    coverage = changes.pop("coverage", _coverage(contract))
+    review_evidence = changes.pop("review_evidence", _review(contract, coverage))
+    review_verifier = changes.pop("review_verifier", _verifier(contract, coverage))
+    _, _, _, _, kwargs = _build_context(contract, **changes)
+    kwargs.update(
+        coverage=coverage,
+        review_evidence=review_evidence,
+        review_verifier=review_verifier,
+    )
+    return evaluate_w24_l2(
+        contract,
+        mode="CODE_BUILD",
+        node_id=TARGET,
+        **kwargs,
+    )
+
+
+def test_a2_abi_bridge_forwards_complete_context_and_still_blocks_build() -> None:
+    contract = _contract()
+    coverage = _coverage(contract)
+    verifier = _FakeA2Verifier()
+    _, grant, _, _, kwargs = _build_context(
+        contract,
+        coverage=coverage,
+        review_evidence=_review(contract, coverage),
+        review_verifier=_verifier(contract, coverage),
+        a2_verifier=verifier,
+    )
+
+    result = evaluate_w24_l2(contract, mode="CODE_BUILD", node_id=TARGET, **kwargs)
+
+    assert verifier.call == {
+        "intent": kwargs["intent"],
+        "grant": grant,
+        "operation": "CODE_BUILD",
+        "paths": _B2_PATHS,
+        "command": _B2_COMMAND,
+        "resource": _B2_RESOURCE,
+        "now": _NOW,
+        "trusted_binding_verifier": kwargs["trusted_binding_verifier"],
+    }
+    assert result.status == "CODE_BUILD_BLOCKED"
+    assert result.code_build_allowed is False
+    assert result.reason == "A2_VERIFIED_OPERATIONAL_BUILD_NOT_AUTHORIZED"
+
+
+@pytest.mark.parametrize(
+    "changes",
+    [
+        {"a2_verifier": None},
+        {"trusted_binding_verifier": None},
+        {"grant": None},
+        {"intent": None},
+    ],
+)
+def test_a2_bridge_missing_verifier_or_context_fails_closed(changes) -> None:
+    result = _evaluate_build(_contract(), **changes)
+    assert result.status == "CODE_BUILD_REFUSED"
+    assert result.code_build_allowed is False
+
+
+@pytest.mark.parametrize(
+    "grant_changes",
+    [
+        {"grant_id": "OTHER"},
+        {"source_ref": "branch:changed"},
+        {"evidence_ref": "receipt:changed"},
+        {"source_sha": "d" * 40},
+        {"contract_sha": "e" * 64},
+        {"node_id": OTHER},
+    ],
+)
+def test_a2_bridge_reconciles_evidence_intent_and_full_grant_context(grant_changes) -> None:
+    result = _evaluate_build(_contract(), grant_changes=grant_changes)
+    assert result.status == "CODE_BUILD_REFUSED"
+    assert result.code_build_allowed is False
+
+
+@pytest.mark.parametrize(
+    "intent_changes",
+    [
+        {"grant_id": "OTHER"},
+        {"source_sha": "d" * 40},
+        {"contract_sha": "e" * 64},
+        {"node_id": OTHER},
+        {"requested_paths": ("other.py",)},
+        {"resource_keys": ("MODEL_MPS",)},
+    ],
+)
+def test_a2_bridge_rejects_intent_drift(intent_changes) -> None:
+    result = _evaluate_build(_contract(), intent_changes=intent_changes)
+    assert result.status == "CODE_BUILD_REFUSED"
+
+
+@pytest.mark.parametrize(
+    "changes",
+    [
+        {"operation": "write-and-test"},
+        {"paths": ("other.py",)},
+        {"command": "pytest"},
+        {"resource": "MODEL_MPS"},
+        {"now": datetime(2026, 10, 13, 12, 0)},
+    ],
+)
+def test_a2_bridge_rejects_unsupported_or_mismatched_scope(changes) -> None:
+    result = _evaluate_build(_contract(), **changes)
+    assert result.status == "CODE_BUILD_REFUSED"
+
+
+@pytest.mark.parametrize(
+    "a2_verifier",
+    [
+        _FakeA2Verifier(reject=True),
+        _FakeA2Verifier(expires_at="2026-10-13T11:59:59Z"),
+        _FakeA2Verifier(revoked=True),
+        lambda *args, **kwargs: None,
+    ],
+)
+def test_a2_rejection_expiry_revocation_or_invalid_abi_result_fails_closed(a2_verifier) -> None:
+    result = _evaluate_build(_contract(), a2_verifier=a2_verifier)
+    assert result.status == "CODE_BUILD_REFUSED"
+    assert result.code_build_allowed is False
+
+
+def test_a2_callable_exception_fails_closed() -> None:
+    def broken(*args, **kwargs):
+        raise RuntimeError("ABI failure")
+
+    result = _evaluate_build(_contract(), a2_verifier=broken)
+    assert result.status == "CODE_BUILD_REFUSED"
+    assert result.reason == "A2_VERIFICATION_FAILED"
+
+
+@pytest.mark.parametrize(
+    "grant_evidence,reason",
+    [
+        (GrantEvidence("OTHER", "branch:vipv2-b2-reviewed-source", "receipt:vipv2-b2-grant"), "EXACT_GRANT_REQUIRED"),
+        (GrantEvidence(B2_GRANT_ID, "branch:changed", "receipt:vipv2-b2-grant"), "A2_CONTEXT_MISMATCH"),
+        (GrantEvidence(B2_GRANT_ID, "branch:vipv2-b2-reviewed-source", "receipt:changed"), "A2_CONTEXT_MISMATCH"),
+        (None, "EXACT_GRANT_REQUIRED"),
+    ],
+)
+def test_b0_grant_evidence_must_match_full_grant_mapping(grant_evidence, reason) -> None:
+    result = _evaluate_build(_contract(), grant_evidence=grant_evidence)
+    assert result.status == "CODE_BUILD_REFUSED"
+    assert result.reason == reason
