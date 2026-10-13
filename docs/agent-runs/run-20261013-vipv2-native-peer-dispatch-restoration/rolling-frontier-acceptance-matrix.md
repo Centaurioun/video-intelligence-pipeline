@@ -1,37 +1,33 @@
-# Rolling-frontier / permanent readiness matrix
+# Fresh-thread and rolling-frontier acceptance matrix (updated)
 
-| Capability or gate | Required evidence | Current result | Classification / next condition |
-|---|---|---|---|
-| Existing logical Portfolio preserved | Same H0 identity and adopted DAG; no duplicate/root replay | **VERIFIED** | Existing identity `vip-v2-execution-portfolio-20261009-v1`; no Portfolio create or Root replay. |
-| PR #76 canonical adoption | Canonical main contains exact merge/adopted contract | **VERIFIED** | `origin/main` observed at `58484ffeebe893aa3717bb2f73bd7e26d66ae481`; PR #76 merged there. Exact source-only/Task 4/5 governance remains distinct from execution grant. |
-| Native peer creation | Two separately addressable native Codex IDs | **VERIFIED** | `fork_thread` IDs recorded in `native-peer-dispatch-verification.md`; project-targeted `create_thread` attempt failed with invalid args. |
-| Concurrent dispatch | Both separate turns active over an overlapping interval | **VERIFIED** | Same observed start timestamp, distinct turn IDs. |
-| Independent completion/lifecycle | Each peer separately progresses and reaches terminal disposition | **PARTIAL** | Peer A complete; Peer B remained in progress at last captured result. |
-| Independent result retrieval | `read_thread` retrieves each outcome, plus durable lane artifact where writing work occurs | **PARTIAL** | Peer A retrieved independently. No Git-backed receipt for read-only diagnostic; Peer B terminal output not observed. |
-| Exact V1 creation/lifecycle recipe | Historical app calls plus evidence limits | **PARTIAL** | V1 `create_thread`/continuation/monitor/read pattern reconstructed; no proof of one persistent scheduler or C05 worker dispatch. |
-| Effective model/reasoning | Supported app-visible effective attestation for each peer | **NOT_OBSERVED** | Requested Luna/medium contract exists; continuation override was sent, but effective first-turn model/medium not exposed in returned metadata. |
-| Isolated branch/worktree in native peer dispatch | Exact branch/base and exclusive-path validation per lane | **NOT_OBSERVED** | Diagnostic peers were read-only; no write lane exercised. Required before future source grants. |
-| Durable peer registry | Adopted manifest/event state binds IDs, leases, SHAs and handoffs | **NOT IMPLEMENTED** | Exact schema proposed; change requires owner approval and durable artifact adoption. |
-| Automatic scheduler / cross-session continuation | Persistent dispatch wakes/refills after controller is inactive | **NOT_OBSERVED** | Current `wait_threads` is an active controller wait, not evidence of a persistent scheduler. Requires supported harness plus owner approval. |
-| Rolling refill | Newly READY independent node actually launched into vacated slot | **NOT_OBSERVED** | No third task/peer authorized; no filler task permitted. |
-| Independent review | Authorized reviewer disposition for durable candidate | **PENDING** | This diagnostic has no code candidate; review five-doc branch before publication/adoption. |
-| Documentation durability | Authorized branch with exact docs-only commit and safe non-force remote checkpoint | **PENDING** | Must validate five paths, diff, secret safety, fetch/check ancestry and push. |
-| Task 4 native Base code/test | Exact accepted frozen interface, accepted Task1 profile identity, source/test grant and current base | **BLOCKED** | Do not launch from diagnostic. Current exact conditions and owner decisions must be revalidated against governing packets at a future execution boundary. |
-| Task 5 native Base code/test | Accepted Task2/3 interfaces; exact Task4 frozen interface for build and accepted Task4 implementation for final verify; separate Task5 grant | **BLOCKED** | Dependency and authority gate; no launch. |
-| Persistent multi-instance V2 readiness | Native tools, accepted durable dispatch config, model/lifecycle evidence and permitted scheduler | **NO** | Native manual peer capability is verified; full persistent/automatic Portfolio readiness is not. |
+| Criterion | Current disposition | Evidence / exact limit |
+|---|---|---|
+| `NATIVE_PEER_CONCURRENCY` | **VERIFIED_PREVIOUSLY** | Prior two-peer test used native `fork_thread`; concurrent IDs A `01a13316-a3a4-7320-a484-b776ba21fbd3`, B `01a13316-a7cc-74a0-bbcd-0e4cb19463b7`. Peer B terminal final was independently read: completed/idle. Forks copied Coordinator context, so this is concurrency evidence only. |
+| `FRESH_THREAD_CREATION` | **VERIFIED** | Current native `create_thread` succeeded; thread `01a13335-5344-70d2-b06b-6a0df6af6be9`. Earlier errors do not invalidate this success; exact reason for one class of prior well-formed request errors remains unknown. |
+| `NO_HISTORY_INHERITANCE` | **NONE_VERIFIED** for saved turns | New thread was created with `create_thread`, not fork; its independently returned history shows only its own first prompt/turn. Wrapper does not expose `sessionId` or `forkedFromId`, so session-root identity and out-of-history injected context are not proven. |
+| `PROJECT_CWD_BINDING` | **VERIFIED** for project/root path; branch binding **NOT_OBSERVED** | App list reports VIP project ID `1c15c3b9-5df2-46fb-9d3b-285b8c2189ee`, cwd `/Users/yusuf/Repos/video-intelligence-pipeline`. Thread was on shared branch `integration/h3-a07-verified-adoption-20261005` at `98ce26c…`, not the named docs branch. Project target did not provide requested branch/worktree isolation. |
+| `EFFECTIVE_MODEL_EVIDENCE` | **NOT_OBSERVED** | Request asked for `gpt-6-luna` / `medium`; thread metadata/read did not expose effective selection. Current wrapper description lists supported model/reasoning options, not an account-specific `model/list` response. |
+| `FRESH_THREAD_LIFECYCLE` | **VERIFIED** | Native creation returned thread; first turn ID `01a13335-5606-7752-815a-0df2ab394478` completed; `wait_threads` saw idle; `read_thread` independently returned final text. |
+| `DURABLE_PEER_REGISTRY` | **NOT IMPLEMENTED** | Versioned event/peer schema proposed; no persistent Portfolio registry changed or verified. |
+| `CONTROLLER_DRIVEN_REFILL` | **NOT_OBSERVED** | No genuinely READY third task was authorized/launched into a released slot. No filler created. |
+| `PERSISTENT_AUTONOMOUS_SCHEDULER` | **NOT_OBSERVED** | App exposes active-controller wait/read tools; no background scheduler was tested or discovered. |
+| `PERMANENT_TEMPLATE_REVIEW` | **PENDING** | Revised immutable candidate must receive a separate independent read-only review. |
+| `APP_SERVER_ACCESS` | **NOT_AVAILABLE in current tool surface** | Official docs specify JSON-RPC `thread/start`, `turn/start`, `thread/read(includeTurns)`, `model/list` and root/history metadata. No already-connected App Server RPC tool/transport appears in current tool inventory. Do not start one. |
+| `AGENTS_API_FUTURE_OPTION` | **SEPARATE_INTEGRATION_REQUIRED** | Official docs describe app/API-created agent sessions, asynchronous events and webhooks, a distinct application/session system—not a Codex desktop Recent Instance. Requires separate account/API/billing/infrastructure/security approval; no API calls made. |
 
-## Terminal-state rules
+## Operational status meanings
 
-- `READY`: exact authorization and all dependencies/fingerprints current, base bound, exclusive paths and lease allocated, native creation route available.
-- `PENDING`: required evidence or owner decision has not yet been obtained; do not dispatch.
-- `BLOCKED`: explicit unmet authority, dependency or capability condition; preserve exact blocker.
-- `NOT_OBSERVED`: diagnostic did not exercise the behavior. Never upgrade this to PASS from policy text or a prompt proposal.
-- `STALE_IN_FLIGHT`: a running descendant consumed a changed base, interface fingerprint, path set or grant; its success is non-integrable pending rebind.
+- `READY` requires exact task grant and current dependency/interface fingerprints, verified base and branch/worktree, exclusive path ownership, compatible resource lease, and working **fresh** native creation. A project root path alone is not isolation.
+- `PENDING` means required evidence/owner decision has not arrived. Do not dispatch.
+- `BLOCKED` means a specific grant, dependency, verified tool, branch binding or scheduler capability is absent.
+- `NOT_OBSERVED` means not exercised or hidden by the wrapper; never promote it based on documentation alone.
+- `STALE_IN_FLIGHT` means consumed source/interface/ownership/authorization changed; do not accept the stale success without exact rebind.
+- Fresh creation, turn start/continuation, live-controller refill, and autonomous background scheduling are separately gated.
 
-## Required owner decisions before execution
+## Future execution gates
 
-1. Adopt/authorize the proposed permanent native dispatch changes to `AGENTS.md`, Controller start instructions, throughput protocol and a versioned Goal template/Portfolio manifest.
-2. Specify whether “permanent” means controller-driven native manual dispatch or a separately supported persistent scheduler; no automatic service was observed.
-3. For any source work, issue separate exact Task 4 and Task 5 grants and accept their required interfaces/fingerprints/dependencies against fresh canonical/source refs. This diagnostic grants neither.
-4. Decide the Codex app/harness support path for effective Luna/medium verification and project-bound `create_thread` argument repair if those are required features.
-5. Review and disposition the five-document proposal branch before adoption; a documentation checkpoint alone does not install the proposed contracts.
+1. Independently review this revised documentation commit and adopt the fresh-thread template/Controller protocol changes under the correct governance authority.
+2. Decide controller-driven scheduling vs a persistent background service. If the latter is necessary, evaluate a supported App Server client or separately designed Agents API application; do not conflate their identities or permissions.
+3. Resolve project-target branch/worktree behavior. A write-capable lane requires an exact isolated branch/worktree from recorded base before source permission is granted.
+4. Make model catalog/effective model evidence available or explicitly accept its limit under the repository policy; no effective attestation was exposed by current wrappers.
+5. Only then dispatch independently READY and authorized Portfolio work. Task 4/5 source/test grants, interface acceptance, and other existing dependencies remain separate gates. This diagnostic does not activate them.
