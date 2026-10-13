@@ -74,6 +74,16 @@ def test_active_resource_cannot_be_acquired_twice(registry_and_ref):
         )
 
 
+def test_malformed_non_string_claim_fields_are_refused(registry_and_ref):
+    registry, _, _ = registry_and_ref
+
+    with pytest.raises(LeaseRegistryError, match="non-empty strings"):
+        registry.acquire(
+            LeaseClaim(7, "lease-1", "worker-1", "attempt-1"),
+            expected_head=None,
+        )
+
+
 def test_release_requires_exact_claim_and_is_journalled(registry_and_ref):
     registry, journal, ref = registry_and_ref
     claim = LeaseClaim("CPU-1", "lease-1", "worker-1", "attempt-1")

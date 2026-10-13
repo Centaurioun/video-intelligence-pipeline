@@ -70,8 +70,8 @@ class LeaseRegistry:
         if not isinstance(claim, LeaseClaim):
             raise TypeError("claim must be a LeaseClaim")
         values = claim.as_payload()
-        if any(not value.strip() for value in values.values()):
-            raise LeaseRegistryError("lease claim fields must be non-empty")
+        if any(not isinstance(value, str) or not value.strip() for value in values.values()):
+            raise LeaseRegistryError("lease claim fields must be non-empty strings")
         leases = self._current()
         if claim.resource_key in leases:
             raise LeaseRegistryError("resource already has an active lease")
