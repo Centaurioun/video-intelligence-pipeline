@@ -54,6 +54,6 @@ The child observed branch `integration/h3-a07-verified-adoption-20261005`, HEAD 
 | `DURABLE_PEER_REGISTRY` | **NOT_IMPLEMENTED**; proposed schema only. |
 | `CONTROLLER_DRIVEN_REFILL` | **NOT_OBSERVED**; no newly READY third node was launched. |
 | `PERSISTENT_AUTONOMOUS_SCHEDULER` | **NOT_OBSERVED**; `wait_threads` is a Controller-driven wait. |
-| `PERMANENT_TEMPLATE_REVIEW` | First immutable candidate `7cda7234f8e22582ada7e1dba34fe0b084f079f3`: **REVISE**. Reviewer found a contradictory label: exposed history supported no copied turns, while status said `NONE_VERIFIED`. This revision scopes the positive result to exposed saved turns; a new immutable candidate requires follow-up review. |
+| `PERMANENT_TEMPLATE_REVIEW` | **ACCEPT** for immutable candidate `d614847e034b8d57e7d10ebf03cfeaa869be4185`. Independent read-only `Code Reviewer` lane `fresh_thread_doc_review2` approved the five-file candidate after verifying the history label is scoped to wrapper-exposed saved turns and all capability distinctions remain accurate. The earlier candidate `7cda7234f8e22582ada7e1dba34fe0b084f079f3` received **REVISE** for the contradictory `NONE_VERIFIED` label; corrected here. |
 
 No second fresh-thread diagnostic task was created. No App Server process/RPC was attempted; current exposed tools contain no App Server transport interface. No Agents API session or webhook was created.
