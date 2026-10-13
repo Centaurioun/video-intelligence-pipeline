@@ -18,7 +18,7 @@ Independent review 001 returned `REVISE` on commit `9ef594cc454d626597b542c63ae4
 
 Independent review 002 returned `ACCEPT — NO_FINDINGS` for commit `920a66e0e1948dff50349afd6077dc9eb277d43c`, tree `4de7971b41dd674a8696e5f1746159e1ad70f89c`, against base `49da45ed22eaa9e033b28a1882f3bf111a4576e0`. The reviewer was the fresh-context Code Reviewer task `/root/native_exception_candidate_review_final`; this was a subagent review and no native Codex thread ID is claimed. This acceptance predates the dual-base-binding edits and is not the review described below.
 
-No tests, product/runtime commands, environment changes, model/media/provider/device operations, or workspace verifier were run. No scoped secret scan had been run at that earlier checkpoint. No push, PR, or merge was performed. Independent review of the exact final commit remains required.
+At that checkpoint, independent review of the then-current candidate was still required; review 003 below records the subsequent disposition for the later normative candidate. No tests, product/runtime commands, environment changes, model/media/provider/device operations, or workspace verifier were run. No scoped secret scan had been run at that earlier checkpoint. No push, PR, or merge was performed.
 
 ## Dual-base clarification repair verification
 
