@@ -26,6 +26,7 @@ def _contract() -> W24Contract:
 def _coverage(contract: W24Contract, **changes: object) -> ClosureEvidence:
     values: dict[str, object] = {
         "contract_sha": contract.original_dag_sha,
+        "schema_version": contract.schema_version,
         "covered_node_ids": contract.node_ids,
         "review_status": "ACCEPTED",
         "evidence_ref": "fixture:coverage",
@@ -71,6 +72,7 @@ def test_exact_coverage_is_recognized_but_code_build_waits_for_a2_adapter() -> N
     "coverage",
     [
         lambda contract: _coverage(contract, contract_sha="b" * 40),
+        lambda contract: _coverage(contract, schema_version="stale-v0"),
         lambda contract: _coverage(contract, review_status="PENDING"),
         lambda contract: _coverage(contract, covered_node_ids=("A",)),
     ],

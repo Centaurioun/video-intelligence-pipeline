@@ -15,6 +15,7 @@ class ClosureEvidence:
     """Review-shaped coverage evidence; it does not authenticate the reviewer."""
 
     contract_sha: str
+    schema_version: str
     covered_node_ids: tuple[str, ...]
     review_status: str
     evidence_ref: str
@@ -114,6 +115,7 @@ def _coverage_matches(
     return bool(
         isinstance(coverage, ClosureEvidence)
         and coverage.contract_sha == contract.original_dag_sha
+        and coverage.schema_version == contract.schema_version
         and coverage.review_status == "ACCEPTED"
         and coverage.evidence_ref.strip()
         and tuple(sorted(set(coverage.covered_node_ids))) == expected_nodes
