@@ -5,7 +5,7 @@ This is an append-only event contract for the single existing Portfolio. It is a
 ## Storage and integrity
 
 - Store one JSON object per line in `events.jsonl` only when a separately authorized controller operation has a real event to record. Never rewrite or compact prior events in place.
-- Each line validates against `dispatch-events.schema.json`; `sequence` is contiguous per Portfolio, `event_id` is unique, and `previous_event_sha256` binds the exact UTF-8 bytes of the prior canonical JSON line (first event uses `null`).
+- Each line validates against `dispatch-events.schema.json`; evidence properties are closed and typed, and event-specific required evidence is conditional on `event_type`. `evidence.status` uses the full peer lifecycle enum from `peer-state.schema.json`. `sequence` is contiguous per Portfolio, `event_id` is unique, and `previous_event_sha256` binds the exact UTF-8 bytes of the prior canonical JSON line (first event uses `null`).
 - Canonical encoding is UTF-8 JSON, sorted object keys, no insignificant whitespace, newline-terminated; hash is SHA-256 of the canonical prior line excluding its terminating newline.
 - Event records are sanitized. Never store credentials, protected paths/content, model/cache contents, or full prompts. Record packet SHA-256 and durable packet path instead.
 
@@ -13,10 +13,10 @@ This is an append-only event contract for the single existing Portfolio. It is a
 
 1. `node_classified` binds DAG node, dependencies, grant status, source/base SHA and consumed fingerprints.
 2. `lane_allocated` binds unique Goal/run/lane, exact project/CWD, worktree/branch/base, exclusive paths, reviewer, resource class and lease.
-3. `thread_create_requested` records the idempotency key, exact `create_thread` target selector, requested model/reasoning and packet digest. It is not a created thread.
+3. `thread_create_requested` records the idempotency key, task grant, exact `create_thread` target/project/CWD/branch/worktree/base, exclusive paths, permitted operations, safe commands, consumed fingerprints, requested model/reasoning, reviewer, resource lease and packet digest. It is not a created thread.
 4. `thread_created` records the returned native thread ID. If an API response is ambiguous, inventory lookup by idempotency key/title/run metadata is mandatory before retry. Duplicate creations are quarantined and never both run.
 5. `turn_observed` records first or follow-up turn IDs and observed lifecycle. `progress_observed` records monitor cursor and safe state only.
-6. `handoff_recorded` points to immutable Git head/tree, changed paths, verification results and compact receipt. `disposition_recorded` records parent acceptance/rejection/stale outcome, reviewer SHA and reason.
+6. `handoff_recorded` points to immutable Git base/head/tree, changed paths, verification results and compact receipt. `disposition_recorded` records parent acceptance/rejection/stale outcome, reviewer SHA and reason.
 7. `frontier_refill_decision` records whether a newly READY authorized task was launched or why it was not. Only observed fresh dispatch counts as refill.
 8. `terminal_inactive` marks a completed/failed peer retired after durable handoff and disposition. If supported, close/archive after the record is durable; otherwise never reuse it.
 

@@ -35,7 +35,11 @@
     "h0_count": 1,
     "integration_owner_count": 1,
     "integration_branch_class": "NON_MAIN",
-    "rolling_frontiers": ["BUILD", "VERIFY", "REPAIR"],
+    "rolling_frontiers": [
+      "BUILD",
+      "VERIFY",
+      "REPAIR"
+    ],
     "autonomous_background_scheduler": "NOT_AUTHORIZED",
     "manual_top_level_fallback": "ONLY_IF_SEPARATELY_AUTHORIZED_AND_RECORDED_AS_MANUAL"
   },
@@ -48,7 +52,10 @@
       "interface_blob_sha1": "4c27550c417f7bdc85f3f87a62dee939ffd6d43b",
       "source_branch_checkpoint_sha": "1b55bea06dd580896cab3557ee3eaf47bec959b7",
       "acceptance_receipt": "docs/agent-runs/run-20261011-vip-v2-task1-final-verification/review-003.md",
-      "limits": ["profile and identity plumbing only", "authentic tokenizer/runtime semantics NOT_OBSERVED"]
+      "limits": [
+        "profile and identity plumbing only",
+        "authentic tokenizer/runtime semantics NOT_OBSERVED"
+      ]
     },
     "tasks2_through5": {
       "status": "ACCEPTED_SYNTHETIC_ONLY",
@@ -93,13 +100,20 @@
   },
   "resource_policy": {
     "path": "docs/portfolio/portfolio-v1/resource-policy-v5.yaml",
-    "policy_sha256": "NOT_RECORDED",
+    "policy_sha256": "c1304abb4f11a813fb6e3c8ed86217d55123d6c1a6637abddc595b12c060bfcd",
     "lease_allocation": "ADAPTIVE_PER_RESOURCE_CLASS",
     "resource_admin_serialized": true,
-    "effective_model_evidence": "RECORD_ONLY_WHEN_EXPOSED; OTHERWISE_NOT_OBSERVED"
+    "effective_model_evidence": "RECORD_ONLY_WHEN_EXPOSED; OTHERWISE_NOT_OBSERVED",
+    "policy_git_blob": "4e6f887a5b1e6b9855736adfe63fc6ac93ea5da9"
   },
   "lifecycle": {
-    "native_tools": ["create_thread", "wait_threads", "read_thread", "send_message_to_thread", "list_threads"],
+    "native_tools": [
+      "create_thread",
+      "wait_threads",
+      "read_thread",
+      "send_message_to_thread",
+      "list_threads"
+    ],
     "create_thread_wrapper_schema_verified": true,
     "worktree_default_binding_observed": "DETACHED_ORIGIN_MAIN_IN_ISOLATED_WORKTREE",
     "exact_existing_branch_binding": "PENDING_DIAGNOSTIC",
@@ -107,6 +121,15 @@
     "durable_registry_implementation": "SCHEMA_AND_CONTRACT_ONLY; NO_WORKER_RECORDS",
     "persistent_scheduler": "NOT_AUTHORIZED_AND_NOT_IMPLEMENTED"
   },
-  "status_vocabulary": ["PLANNED", "AUTHORIZED", "RUNNING", "ACCEPTED", "PENDING", "BLOCKED", "NOT_OBSERVED"],
+  "status_vocabulary": [
+    "PLANNED",
+    "PENDING",
+    "READY",
+    "AUTHORIZED",
+    "RUNNING",
+    "ACCEPTED",
+    "BLOCKED",
+    "NOT_OBSERVED"
+  ],
   "nonoperative_notice": "This manifest binds documentary identity and historical state only. It dispatches no work and grants no source/test, model, media, environment, Gate, or canonical-main authority."
 }
