@@ -13,6 +13,8 @@ def expected() -> NativeExpectation:
     return NativeExpectation(
         portfolio_id="vip-v2-execution-portfolio-20261009-v1",
         project_id="project-123",
+        thread_id="01a1352c-f5fe-7411-b1ed-03d61f4ee989",
+        writer_task_id="VIPV2-OWNER-20261013-C1",
         cwd="/workspace/vip",
         base_sha="a" * 40,
         named_branch="impl/vipv2-control-20261013-C1-01",
@@ -26,7 +28,7 @@ def expected() -> NativeExpectation:
 
 def observation(**overrides: object) -> NativeObservation:
     fields: dict[str, object] = {
-        "thread_id": "native-thread-123",
+        "thread_id": "01a1352c-f5fe-7411-b1ed-03d61f4ee989",
         "portfolio_id": "vip-v2-execution-portfolio-20261009-v1",
         "project_id": "project-123",
         "cwd": "/workspace/vip",
@@ -40,7 +42,7 @@ def observation(**overrides: object) -> NativeObservation:
             "scripts/vip_v2_portfolio/native_binding.py",
             "tests/scripts/test_vip_v2_native_binding.py",
         ),
-        "writer_task_id": "C1",
+        "writer_task_id": "VIPV2-OWNER-20261013-C1",
         "writer_paths": (
             "scripts/vip_v2_portfolio/native_binding.py",
             "tests/scripts/test_vip_v2_native_binding.py",
@@ -70,6 +72,18 @@ def test_wrong_project_or_worktree_refused():
 
 def test_thread_id_without_live_branch_ref_refused():
     got = verify_native_binding(expected(), observation(live_branch_ref=None))
+
+    assert got.status == "REFUSED_WORKTREE_BINDING"
+
+
+def test_mismatched_thread_id_refused():
+    got = verify_native_binding(expected(), observation(thread_id="other-thread"))
+
+    assert got.status == "REFUSED_WORKTREE_BINDING"
+
+
+def test_mismatched_writer_task_id_refused():
+    got = verify_native_binding(expected(), observation(writer_task_id="OTHER-TASK"))
 
     assert got.status == "REFUSED_WORKTREE_BINDING"
 

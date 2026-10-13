@@ -9,6 +9,8 @@ from typing import Mapping
 class NativeExpectation:
     portfolio_id: str
     project_id: str
+    thread_id: str
+    writer_task_id: str
     cwd: str
     base_sha: str
     named_branch: str
@@ -51,6 +53,8 @@ def verify_native_binding(
     expected_fields = {
         "portfolio_id",
         "project_id",
+        "thread_id",
+        "writer_task_id",
         "cwd",
         "base_sha",
         "named_branch",
@@ -81,6 +85,8 @@ def verify_native_binding(
     expected_text = (
         expected.portfolio_id,
         expected.project_id,
+        expected.thread_id,
+        expected.writer_task_id,
         expected.cwd,
         expected.named_branch,
         expected.worktree_identity,
@@ -128,6 +134,8 @@ def verify_native_binding(
     if (
         observed.portfolio_id != expected.portfolio_id
         or observed.project_id != expected.project_id
+        or observed.thread_id != expected.thread_id
+        or observed.writer_task_id != expected.writer_task_id
         or observed.cwd != expected.cwd
         or observed.git_dir != expected.worktree_identity
         or observed.worktree_identity != expected.worktree_identity
