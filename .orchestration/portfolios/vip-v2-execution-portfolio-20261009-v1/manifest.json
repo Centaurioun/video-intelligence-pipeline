@@ -18,13 +18,21 @@
   "atlas": {
     "version": "0.4",
     "accepted_architecture_sha": "8b015cd7d9f958e57b6876a27c711cde6c20eb5e",
+    "architecture_design_path": "docs/superpowers/specs/2026-10-12-vip-v2-full-dual-executor-execution-atlas-v0.4-design.md",
+    "architecture_design_git_blob": "076e965494475605bf674d6e4f9424c36ee61986",
     "source_ref": "docs/vipv2-dual-executor-portfolio-owner-intent-20261012",
     "source_ref_head": "2ea14e17ca9795ab3dcf703d3652f20814afc98e",
     "dag_path": "docs/superpowers/specs/2026-10-12-vip-v2-m0-m5-unified-execution-atlas-dag-v0.4.json",
     "dag_git_blob": "f5695a779fa619bce7f6a53e52592fe32d4aa381",
     "dag_sha256": "2150fa0b1e57b052311eb0032dafb9ae2ffe00d286e08ef08fe441b0e481283b",
+    "dag_recorded_status": "REVISED_CANDIDATE_AWAITING_INDEPENDENT_REVIEW",
+    "dag_later_independent_acceptance": "NOT_OBSERVED",
+    "architecture_review_disposition": "OWNER_RELAYED_INDEPENDENT_ACCEPT_WITH_LIMITS; OWNER_ARCHITECTURAL_APPROVAL_NOT_ASSERTED",
+    "architecture_review_evidence_path": "docs/agent-runs/run-20261012-vipv2-full-atlas-v04-independent-acceptance/owner-relayed-review-and-plan-constraints.md",
+    "architecture_review_evidence_git_blob": "605e5463a4ae06c7edf69be9995b8bc4dbdef5b2",
     "node_count": 28,
     "plan_register_path": "docs/superpowers/plans/2026-10-12-vip-v2-full-writing-plans-register.md",
+    "plan_register_git_blob": "3b1360a9bf7e7d5715bb7772e34f9f577e1ee1d1",
     "four_plan_status": "TWO_OWNER_APPROVED_AS_EXECUTION_PACKET_PLANNING_BASE_NOT_DISPATCH_APPROVED; TWO_DRAFT_PENDING_OWNER_PLAN_REVIEW"
   },
   "execution_contract": {
