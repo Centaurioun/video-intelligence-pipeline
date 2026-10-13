@@ -39,10 +39,13 @@ def snapshot(sequence, **changes):
     return canonical(value)
 
 
+def signature_for(snapshot_bytes):
+    return b"test-signature:" + hashlib.sha256(snapshot_bytes).hexdigest().encode()
+
+
 def make_store(root, monkeypatch):
     def verify_signature(snapshot_bytes, signature, **_kwargs):
-        sequence = json.loads(snapshot_bytes)["sequence"]
-        if signature != f"sig-{sequence}".encode():
+        if signature != signature_for(snapshot_bytes):
             raise trust.OwnerGrantVerificationError("synthetic signature rejected")
     monkeypatch.setattr(state, "_verify_snapshot_signature", verify_signature)
     return state.LocalTrustStateStore(
@@ -55,8 +58,9 @@ def make_store(root, monkeypatch):
 
 def test_initial_genesis_and_update_retain_canonical_predecessor_chain(tmp_path, monkeypatch):
     store = make_store(tmp_path, monkeypatch)
-    first = store.commit_snapshot(snapshot(7), b"sig-7", time_evidence=TIME)
-    second = store.commit_snapshot(snapshot(8), b"sig-8", time_evidence=TIME)
+    first_snapshot, second_snapshot = snapshot(7), snapshot(8)
+    first = store.commit_snapshot(first_snapshot, signature_for(first_snapshot), time_evidence=TIME)
+    second = store.commit_snapshot(second_snapshot, signature_for(second_snapshot), time_evidence=TIME)
     assert first.high_water_sequence == 7
     assert second.high_water_sequence == 8
     assert second.capability_status == "LOCAL_CONSISTENCY_ONLY"
@@ -67,8 +71,9 @@ def test_initial_genesis_and_update_retain_canonical_predecessor_chain(tmp_path,
 
 def test_restart_recovers_one_complete_pending_successor(tmp_path, monkeypatch):
     store = make_store(tmp_path, monkeypatch)
-    store.commit_snapshot(snapshot(7), b"sig-7", time_evidence=TIME)
-    pending = store._make_transaction(snapshot(8), b"sig-8", predecessor=store._recover_lockedless(now=NOW))
+    first_snapshot, next_snapshot = snapshot(7), snapshot(8)
+    store.commit_snapshot(first_snapshot, signature_for(first_snapshot), time_evidence=TIME)
+    pending = store._make_transaction(next_snapshot, signature_for(next_snapshot), predecessor=store._recover_lockedless(now=NOW))
     (tmp_path / ".pending").write_bytes(pending)
     assert store.recover(time_evidence=TIME).high_water_sequence == 8
     assert not (tmp_path / ".pending").exists()
@@ -76,8 +81,9 @@ def test_restart_recovers_one_complete_pending_successor(tmp_path, monkeypatch):
 
 def test_restart_recovers_one_durable_successor_before_checkpoint_replace(tmp_path, monkeypatch):
     store = make_store(tmp_path, monkeypatch)
-    store.commit_snapshot(snapshot(7), b"sig-7", time_evidence=TIME)
-    pending = store._make_transaction(snapshot(8), b"sig-8", predecessor=store._recover_lockedless(now=NOW))
+    first_snapshot, next_snapshot = snapshot(7), snapshot(8)
+    store.commit_snapshot(first_snapshot, signature_for(first_snapshot), time_evidence=TIME)
+    pending = store._make_transaction(next_snapshot, signature_for(next_snapshot), predecessor=store._recover_lockedless(now=NOW))
     tx = json.loads(pending)
     final_path = tmp_path / "transactions" / f"{tx['sequence']:020d}-{tx['transaction_digest']}.json"
     final_path.write_bytes(pending)
@@ -90,17 +96,20 @@ def test_restart_recovers_one_durable_successor_before_checkpoint_replace(tmp_pa
 )
 def test_crash_points_have_only_old_or_uniquely_recovered_new_head(tmp_path, monkeypatch, crash_point):
     store = make_store(tmp_path, monkeypatch)
-    store.commit_snapshot(snapshot(7), b"sig-7", time_evidence=TIME)
+    first_snapshot = snapshot(7)
+    store.commit_snapshot(first_snapshot, signature_for(first_snapshot), time_evidence=TIME)
     with pytest.raises(state.SimulatedCrash):
-        store.commit_snapshot(snapshot(8), b"sig-8", time_evidence=TIME, crash_at=crash_point)
+        next_snapshot = snapshot(8)
+        store.commit_snapshot(next_snapshot, signature_for(next_snapshot), time_evidence=TIME, crash_at=crash_point)
     assert store.recover(time_evidence=TIME).high_water_sequence == 8
 
 
 @pytest.mark.parametrize("damage", ["truncate_pending", "bad_transaction_digest", "bad_snapshot_digest", "bad_signature"])
 def test_incomplete_or_corrupt_recovery_evidence_fails_closed(tmp_path, monkeypatch, damage):
     store = make_store(tmp_path, monkeypatch)
-    store.commit_snapshot(snapshot(7), b"sig-7", time_evidence=TIME)
-    pending = store._make_transaction(snapshot(8), b"sig-8", predecessor=store._recover_lockedless(now=NOW))
+    first_snapshot, next_snapshot = snapshot(7), snapshot(8)
+    store.commit_snapshot(first_snapshot, signature_for(first_snapshot), time_evidence=TIME)
+    pending = store._make_transaction(next_snapshot, signature_for(next_snapshot), predecessor=store._recover_lockedless(now=NOW))
     record = json.loads(pending)
     if damage == "truncate_pending":
         pending = pending[:-5]
@@ -124,8 +133,9 @@ def test_incomplete_or_corrupt_recovery_evidence_fails_closed(tmp_path, monkeypa
 
 def test_forked_predecessor_conflicting_sequence_and_multiple_successors_fail(tmp_path, monkeypatch):
     store = make_store(tmp_path, monkeypatch)
-    store.commit_snapshot(snapshot(7), b"sig-7", time_evidence=TIME)
-    tx = store._make_transaction(snapshot(8), b"sig-8", predecessor=store._recover_lockedless(now=NOW))
+    first_snapshot, next_snapshot = snapshot(7), snapshot(8)
+    store.commit_snapshot(first_snapshot, signature_for(first_snapshot), time_evidence=TIME)
+    tx = store._make_transaction(next_snapshot, signature_for(next_snapshot), predecessor=store._recover_lockedless(now=NOW))
     record = json.loads(tx)
     record["predecessor"]["transaction_digest"] = "f" * 64
     body = {k: v for k, v in record.items() if k != "transaction_digest"}
@@ -138,11 +148,12 @@ def test_forked_predecessor_conflicting_sequence_and_multiple_successors_fail(tm
 
 def test_two_valid_transactions_at_same_sequence_are_a_conflict(tmp_path, monkeypatch):
     store = make_store(tmp_path, monkeypatch)
-    store.commit_snapshot(snapshot(7), b"sig-7", time_evidence=TIME)
+    first_snapshot = snapshot(7)
+    store.commit_snapshot(first_snapshot, signature_for(first_snapshot), time_evidence=TIME)
     predecessor = store._recover_lockedless(now=NOW)
     for revoked in ([], ["grant-x"]):
         tx_raw = store._make_transaction(
-            snapshot(8, revoked_grant_ids=revoked), b"sig-8", predecessor=predecessor
+            (row := snapshot(8, revoked_grant_ids=revoked)), signature_for(row), predecessor=predecessor
         )
         tx = json.loads(tx_raw)
         path = tmp_path / "transactions" / f"{tx['sequence']:020d}-{tx['transaction_digest']}.json"
@@ -153,10 +164,11 @@ def test_two_valid_transactions_at_same_sequence_are_a_conflict(tmp_path, monkey
 
 def test_multiple_durable_successors_beyond_checkpoint_are_ambiguous(tmp_path, monkeypatch):
     store = make_store(tmp_path, monkeypatch)
-    store.commit_snapshot(snapshot(7), b"sig-7", time_evidence=TIME)
-    first = store._make_transaction(snapshot(8), b"sig-8", predecessor=store._recover_lockedless(now=NOW))
+    first_snapshot, next_snapshot, last_snapshot = snapshot(7), snapshot(8), snapshot(9)
+    store.commit_snapshot(first_snapshot, signature_for(first_snapshot), time_evidence=TIME)
+    first = store._make_transaction(next_snapshot, signature_for(next_snapshot), predecessor=store._recover_lockedless(now=NOW))
     parsed = store._record(first, now=NOW, check_freshness=True)
-    second = store._make_transaction(snapshot(9), b"sig-9", predecessor=parsed)
+    second = store._make_transaction(last_snapshot, signature_for(last_snapshot), predecessor=parsed)
     for raw in (first, second):
         tx = json.loads(raw)
         (tmp_path / "transactions" / f"{tx['sequence']:020d}-{tx['transaction_digest']}.json").write_bytes(raw)
@@ -166,7 +178,8 @@ def test_multiple_durable_successors_beyond_checkpoint_are_ambiguous(tmp_path, m
 
 def test_directory_sync_failure_refuses_commit_then_recovers_unique_durable_successor(tmp_path, monkeypatch):
     store = make_store(tmp_path, monkeypatch)
-    store.commit_snapshot(snapshot(7), b"sig-7", time_evidence=TIME)
+    first_snapshot = snapshot(7)
+    store.commit_snapshot(first_snapshot, signature_for(first_snapshot), time_evidence=TIME)
     original_sync = store._fsync_directory
     transaction_syncs = 0
 
@@ -180,23 +193,25 @@ def test_directory_sync_failure_refuses_commit_then_recovers_unique_durable_succ
 
     monkeypatch.setattr(store, "_fsync_directory", fail_transaction_directory)
     with pytest.raises(state.LocalTrustStateError, match="sync failure"):
-        store.commit_snapshot(snapshot(8), b"sig-8", time_evidence=TIME)
+        next_snapshot = snapshot(8)
+        store.commit_snapshot(next_snapshot, signature_for(next_snapshot), time_evidence=TIME)
     monkeypatch.setattr(store, "_fsync_directory", original_sync)
     assert store.recover(time_evidence=TIME).high_water_sequence == 8
 
 
 def test_replay_detected_against_retained_history_fails_closed(tmp_path, monkeypatch):
     store = make_store(tmp_path, monkeypatch)
-    store.commit_snapshot(snapshot(7), b"sig-7", time_evidence=TIME)
-    store.commit_snapshot(snapshot(8), b"sig-8", time_evidence=TIME)
+    first_snapshot, second_snapshot = snapshot(7), snapshot(8)
+    store.commit_snapshot(first_snapshot, signature_for(first_snapshot), time_evidence=TIME)
+    store.commit_snapshot(second_snapshot, signature_for(second_snapshot), time_evidence=TIME)
     with pytest.raises(state.LocalTrustStateError, match="sequence|replay|stale"):
-        store.commit_snapshot(snapshot(7), b"sig-7", time_evidence=TIME)
+        store.commit_snapshot(first_snapshot, signature_for(first_snapshot), time_evidence=TIME)
 
 
 def test_revoked_grant_and_attempt_are_immediately_rejected(tmp_path, monkeypatch):
     store = make_store(tmp_path, monkeypatch)
     revoked = snapshot(7, revoked_grant_ids=["grant-1"], revoked_attempt_ids=["attempt-1"])
-    result = store.commit_snapshot(revoked, b"sig-7", time_evidence=TIME)
+    result = store.commit_snapshot(revoked, signature_for(revoked), time_evidence=TIME)
     assert result.known_revoked_grant_ids == frozenset({"grant-1"})
     assert result.known_revoked_attempt_ids == frozenset({"attempt-1"})
     evidence = store.to_evidence(time_evidence=TIME)
@@ -213,13 +228,14 @@ def test_revoked_grant_and_attempt_are_immediately_rejected(tmp_path, monkeypatc
 def test_stale_and_future_snapshot_timestamps_fail_closed(tmp_path, monkeypatch, generated_at):
     store = make_store(tmp_path, monkeypatch)
     with pytest.raises(trust.OwnerGrantVerificationError, match="stale|future"):
-        store.commit_snapshot(snapshot(7, generated_at=generated_at), b"sig-7", time_evidence=TIME)
+        candidate = snapshot(7, generated_at=generated_at)
+        store.commit_snapshot(candidate, signature_for(candidate), time_evidence=TIME)
 
 
 def test_snapshot_at_exact_3600_seconds_is_accepted(tmp_path, monkeypatch):
     store = make_store(tmp_path, monkeypatch)
     exact = snapshot(7, generated_at=(NOW - timedelta(seconds=3600)).strftime("%Y-%m-%dT%H:%M:%SZ"))
-    assert store.commit_snapshot(exact, b"sig-7", time_evidence=TIME).high_water_sequence == 7
+    assert store.commit_snapshot(exact, signature_for(exact), time_evidence=TIME).high_water_sequence == 7
 
 
 @pytest.mark.parametrize("time_evidence", [
@@ -231,12 +247,14 @@ def test_snapshot_at_exact_3600_seconds_is_accepted(tmp_path, monkeypatch):
 def test_missing_unverifiable_cross_boot_or_negative_time_fails_closed(tmp_path, monkeypatch, time_evidence):
     store = make_store(tmp_path, monkeypatch)
     with pytest.raises(trust.OwnerGrantVerificationError, match="time|anchor|boot"):
-        store.commit_snapshot(snapshot(7), b"sig-7", time_evidence=time_evidence)
+        candidate = snapshot(7)
+        store.commit_snapshot(candidate, signature_for(candidate), time_evidence=time_evidence)
 
 
 def test_state_directory_checkpoint_mismatch_does_not_fall_back(tmp_path, monkeypatch):
     store = make_store(tmp_path, monkeypatch)
-    store.commit_snapshot(snapshot(7), b"sig-7", time_evidence=TIME)
+    first_snapshot = snapshot(7)
+    store.commit_snapshot(first_snapshot, signature_for(first_snapshot), time_evidence=TIME)
     checkpoint_path = tmp_path / "checkpoint.json"
     checkpoint = json.loads(checkpoint_path.read_bytes())
     checkpoint["head_sequence"] = 6
