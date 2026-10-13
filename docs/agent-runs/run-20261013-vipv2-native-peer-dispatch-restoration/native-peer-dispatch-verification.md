@@ -47,13 +47,13 @@ The child observed branch `integration/h3-a07-verified-adoption-20261005`, HEAD 
 |---|---|
 | `NATIVE_PEER_CONCURRENCY` | **VERIFIED_PREVIOUSLY** via two concurrent native forks only. |
 | `FRESH_THREAD_CREATION` | **VERIFIED** via current `create_thread` wrapper. |
-| `NO_HISTORY_INHERITANCE` | **NONE_VERIFIED** for saved conversation turns. Exact session ID/serialized-context comparison unavailable. |
+| `NO_HISTORY_INHERITANCE` | **VERIFIED_FOR_EXPOSED_SAVED_TURNS**; the wrapper-visible thread history contains only this thread's task/turn and no Coordinator turns. Exact session ID and context outside exposed saved history are **NOT_OBSERVED**. |
 | `PROJECT_CWD_BINDING` | **VERIFIED** for project and repository cwd; named branch/worktree assignment was not verified. |
 | `EFFECTIVE_MODEL_EVIDENCE` | **NOT_OBSERVED**; only requested model/reasoning captured. |
 | `FRESH_THREAD_LIFECYCLE` | **VERIFIED** for create → first turn → complete/idle → independent `read_thread`. |
 | `DURABLE_PEER_REGISTRY` | **NOT_IMPLEMENTED**; proposed schema only. |
 | `CONTROLLER_DRIVEN_REFILL` | **NOT_OBSERVED**; no newly READY third node was launched. |
 | `PERSISTENT_AUTONOMOUS_SCHEDULER` | **NOT_OBSERVED**; `wait_threads` is a Controller-driven wait. |
-| `PERMANENT_TEMPLATE_REVIEW` | **PENDING** independent review of updated immutable commit. |
+| `PERMANENT_TEMPLATE_REVIEW` | First immutable candidate `7cda7234f8e22582ada7e1dba34fe0b084f079f3`: **REVISE**. Reviewer found a contradictory label: exposed history supported no copied turns, while status said `NONE_VERIFIED`. This revision scopes the positive result to exposed saved turns; a new immutable candidate requires follow-up review. |
 
 No second fresh-thread diagnostic task was created. No App Server process/RPC was attempted; current exposed tools contain no App Server transport interface. No Agents API session or webhook was created.
