@@ -21,10 +21,16 @@ set -eu
 git fetch origin refs/heads/docs/vipv2-dual-executor-portfolio-owner-intent-20261012
 git cat-file -e 2ea14e17ca9795ab3dcf703d3652f20814afc98e^{commit}
 git merge-base --is-ancestor 2ea14e17ca9795ab3dcf703d3652f20814afc98e FETCH_HEAD
+git cat-file -e 8b015cd7d9f958e57b6876a27c711cde6c20eb5e^{commit}
+git merge-base --is-ancestor 8b015cd7d9f958e57b6876a27c711cde6c20eb5e FETCH_HEAD
+test "$(git rev-parse 8b015cd7d9f958e57b6876a27c711cde6c20eb5e:docs/superpowers/specs/2026-10-12-vip-v2-full-dual-executor-execution-atlas-v0.4-design.md)" = 076e965494475605bf674d6e4f9424c36ee61986
 test "$(git rev-parse 2ea14e17ca9795ab3dcf703d3652f20814afc98e:docs/superpowers/specs/2026-10-12-vip-v2-m0-m5-unified-execution-atlas-dag-v0.4.json)" = f5695a779fa619bce7f6a53e52592fe32d4aa381
 test "$(git rev-parse 2ea14e17ca9795ab3dcf703d3652f20814afc98e:docs/superpowers/plans/2026-10-12-vip-v2-full-writing-plans-register.md)" = 3b1360a9bf7e7d5715bb7772e34f9f577e1ee1d1
+test "$(git rev-parse 2ea14e17ca9795ab3dcf703d3652f20814afc98e:docs/agent-runs/run-20261012-vipv2-full-atlas-v04-independent-acceptance/owner-relayed-review-and-plan-constraints.md)" = 605e5463a4ae06c7edf69be9995b8bc4dbdef5b2
+git show 8b015cd7d9f958e57b6876a27c711cde6c20eb5e:docs/superpowers/specs/2026-10-12-vip-v2-full-dual-executor-execution-atlas-v0.4-design.md
 git show 2ea14e17ca9795ab3dcf703d3652f20814afc98e:docs/superpowers/specs/2026-10-12-vip-v2-m0-m5-unified-execution-atlas-dag-v0.4.json | jq -e '.status == "REVISED_CANDIDATE_AWAITING_INDEPENDENT_REVIEW"'
 git show 2ea14e17ca9795ab3dcf703d3652f20814afc98e:docs/superpowers/plans/2026-10-12-vip-v2-full-writing-plans-register.md
+git show 2ea14e17ca9795ab3dcf703d3652f20814afc98e:docs/agent-runs/run-20261012-vipv2-full-atlas-v04-independent-acceptance/owner-relayed-review-and-plan-constraints.md
 ```
 
 Stop if fetch, commit availability/ancestry, a blob identity, or the recorded DAG status differs. Do not refresh pins to a newer source implicitly. The separate v0.4 architecture design at `8b015cd7d9f958e57b6876a27c711cde6c20eb5e` has an owner-relayed independent `ACCEPT_WITH_LIMITS` report; that report says it is suitable for owner architectural approval and is not itself an owner-approval act. It does not change the DAG JSON's own `REVISED_CANDIDATE_AWAITING_INDEPENDENT_REVIEW` status. No later independent acceptance of that exact DAG candidate was found at the pinned source commit. Preserve that status and require its applicable independent review/adoption before treating the DAG as accepted authority. The plan register's planning statuses also do not grant dispatch authority.
