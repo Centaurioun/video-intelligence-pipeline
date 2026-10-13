@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "vip-v2-native-thread-peer-state.v1",
+  "title": "VIP V2 Native Fresh Thread Peer State",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "portfolio_id", "atlas_version", "dag_node_id", "goal_id", "run_id", "lane_id", "state", "dispatch_mode", "task_grant", "source", "ownership", "thread", "model", "resource", "review", "handoff", "staleness", "updated_at"],
+  "allOf": [{"if": {"properties": {"task_grant": {"properties": {"permitted_operations": {"contains": {"const": "WRITE"}}}}}}, "then": {"properties": {"ownership": {"properties": {"base_sha": {"type": "string", "minLength": 40}, "branch": {"type": "string", "minLength": 1}, "worktree": {"type": "string", "minLength": 1}, "exclusive_paths": {"minItems": 1}}, "required": ["base_sha", "branch", "worktree", "exclusive_paths"]}}}}],
+  "properties": {
+    "schema_version": {"const": "vip-v2-peer-state.v1"},
+    "portfolio_id": {"const": "vip-v2-execution-portfolio-20261009-v1"},
+    "atlas_version": {"const": "0.4"},
+    "dag_node_id": {"type": "string", "minLength": 1},
+    "goal_id": {"type": "string", "minLength": 1},
+    "run_id": {"type": "string", "minLength": 1},
+    "lane_id": {"type": "string", "minLength": 1},
+    "state": {"enum": ["PLANNED", "PENDING", "READY", "AUTHORIZED", "DISPATCH_REQUESTED", "RUNNING", "VERIFY_PENDING", "REPAIR_PENDING", "ACCEPTED", "BLOCKED", "STALE_IN_FLIGHT", "DISPATCH_FAILED", "TERMINAL_INACTIVE", "NOT_OBSERVED"]},
+    "classification": {"enum": ["BUILD", "VERIFY", "REPAIR", "ENABLE", "DIAGNOSTIC", "REVIEW"]},
+    "dispatch_mode": {"const": "FRESH_NATIVE_THREAD"},
+    "task_grant": {"type": "object", "required": ["grant_id", "scope", "permitted_operations", "safe_commands", "stop_conditions"], "properties": {"grant_id": {"type": ["string", "null"]}, "scope": {"type": "string"}, "permitted_operations": {"type": "array", "items": {"type": "string"}}, "safe_commands": {"type": "array", "items": {"type": "string"}}, "stop_conditions": {"type": "array", "items": {"type": "string"}}}},
+    "source": {"type": "object", "required": ["base_sha", "consumed_fingerprints"], "properties": {"base_sha": {"type": ["string", "null"]}, "head_sha": {"type": ["string", "null"]}, "consumed_fingerprints": {"type": "object", "additionalProperties": {"type": ["string", "null"]}}, "source_ref": {"type": ["string", "null"]}}},
+    "ownership": {"type": "object", "required": ["project_id", "cwd", "branch", "worktree", "base_sha", "exclusive_paths"], "properties": {"base_sha": {"type": ["string", "null"]}, "project_id": {"type": ["string", "null"]}, "cwd": {"type": ["string", "null"]}, "branch": {"type": ["string", "null"]}, "worktree": {"type": ["string", "null"]}, "exclusive_paths": {"type": "array", "uniqueItems": true, "items": {"type": "string"}}}},
+    "thread": {"type": "object", "required": ["create_tool", "thread_id", "session_root_id", "forked_from_id", "first_turn_id", "project_binding", "instruction_sources", "lifecycle", "monitor_cursor"], "properties": {"create_tool": {"const": "create_thread"}, "thread_id": {"type": ["string", "null"]}, "session_root_id": {"type": ["string", "null"]}, "forked_from_id": {"type": ["string", "null"]}, "first_turn_id": {"type": ["string", "null"]}, "project_binding": {"enum": ["VERIFIED", "BLOCKED", "NOT_OBSERVED"]}, "instruction_sources": {"type": ["array", "null"], "items": {"type": "string"}}, "lifecycle": {"enum": ["NOT_CREATED", "CREATED", "RUNNING", "IDLE", "COMPLETED", "FAILED", "TERMINAL_INACTIVE", "NOT_OBSERVED"]}, "monitor_cursor": {"type": ["string", "null"]}}},
+    "model": {"type": "object", "required": ["requested_model", "requested_reasoning", "effective_model", "effective_reasoning"], "properties": {"requested_model": {"type": ["string", "null"]}, "requested_reasoning": {"type": ["string", "null"]}, "effective_model": {"type": ["string", "null"]}, "effective_reasoning": {"type": ["string", "null"]}}},
+    "resource": {"type": "object", "required": ["resource_class", "lease_id", "lease_limit"], "properties": {"resource_class": {"type": ["string", "null"]}, "lease_id": {"type": ["string", "null"]}, "lease_limit": {"type": ["integer", "null"], "minimum": 1}}},
+    "review": {"type": "object", "required": ["reviewer", "disposition", "candidate_sha"], "properties": {"reviewer": {"type": ["string", "null"]}, "disposition": {"enum": ["PENDING", "ACCEPT", "REVISE", "REJECT", "NOT_REQUIRED", "NOT_OBSERVED"]}, "candidate_sha": {"type": ["string", "null"]}}},
+    "handoff": {"type": "object", "required": ["path", "terminal_disposition", "changed_paths", "open_problem_ids"], "properties": {"path": {"type": ["string", "null"]}, "terminal_disposition": {"type": ["string", "null"]}, "changed_paths": {"type": "array", "items": {"type": "string"}}, "open_problem_ids": {"type": "array", "items": {"type": "string"}}}},
+    "staleness": {"type": "object", "required": ["duplicate_check", "stale_base", "reason"], "properties": {"duplicate_check": {"enum": ["CLEAR", "POSSIBLE_DUPLICATE", "DUPLICATE_REJECTED", "NOT_OBSERVED"]}, "stale_base": {"type": "boolean"}, "reason": {"type": ["string", "null"]}}},
+    "updated_at": {"type": "string", "format": "date-time"}
+  }
+}

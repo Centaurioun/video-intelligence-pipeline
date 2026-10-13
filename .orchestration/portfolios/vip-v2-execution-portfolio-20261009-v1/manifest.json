@@ -1,0 +1,143 @@
+{
+  "schema_version": "vip-v2-native-thread-portfolio.v1",
+  "portfolio_id": "vip-v2-execution-portfolio-20261009-v1",
+  "control_plane_state": "NON_OPERATIVE_DOCUMENTARY_CONFIGURATION",
+  "grant_id": "VIPV2-FRESH-NATIVE-DISPATCH-CONTROL-20261013-01",
+  "authority": {
+    "canonical_main_sha": "58484ffeebe893aa3717bb2f73bd7e26d66ae481",
+    "reviewed_evidence_branch": "docs/vipv2-native-peer-dispatch-restoration-20261013",
+    "reviewed_evidence_sha": "5f94e14d36898d056b85220c81b8a6170048f076",
+    "source_branch": "codex/vip-v2-synthetic-frontier-integration-20261011",
+    "source_base_sha": "1b55bea06dd580896cab3557ee3eaf47bec959b7",
+    "historical_root_goal_id": "2026-10-11-vip-v2-product-execution-portfolio-root",
+    "historical_root_replayed": false,
+    "task0": "NO_GO_BLOCKED",
+    "gate_b": "NO_GO_BLOCKED",
+    "canonical_main_integration_authorized": false
+  },
+  "atlas": {
+    "version": "0.4",
+    "accepted_architecture_sha": "8b015cd7d9f958e57b6876a27c711cde6c20eb5e",
+    "architecture_design_path": "docs/superpowers/specs/2026-10-12-vip-v2-full-dual-executor-execution-atlas-v0.4-design.md",
+    "architecture_design_git_blob": "076e965494475605bf674d6e4f9424c36ee61986",
+    "source_ref": "docs/vipv2-dual-executor-portfolio-owner-intent-20261012",
+    "source_ref_head": "2ea14e17ca9795ab3dcf703d3652f20814afc98e",
+    "dag_path": "docs/superpowers/specs/2026-10-12-vip-v2-m0-m5-unified-execution-atlas-dag-v0.4.json",
+    "dag_git_blob": "f5695a779fa619bce7f6a53e52592fe32d4aa381",
+    "dag_sha256": "2150fa0b1e57b052311eb0032dafb9ae2ffe00d286e08ef08fe441b0e481283b",
+    "dag_recorded_status": "REVISED_CANDIDATE_AWAITING_INDEPENDENT_REVIEW",
+    "dag_later_independent_acceptance": "NOT_OBSERVED",
+    "architecture_review_disposition": "OWNER_RELAYED_INDEPENDENT_ACCEPT_WITH_LIMITS; OWNER_ARCHITECTURAL_APPROVAL_NOT_ASSERTED",
+    "architecture_review_evidence_path": "docs/agent-runs/run-20261012-vipv2-full-atlas-v04-independent-acceptance/owner-relayed-review-and-plan-constraints.md",
+    "architecture_review_evidence_git_blob": "605e5463a4ae06c7edf69be9995b8bc4dbdef5b2",
+    "node_count": 28,
+    "plan_register_path": "docs/superpowers/plans/2026-10-12-vip-v2-full-writing-plans-register.md",
+    "plan_register_git_blob": "3b1360a9bf7e7d5715bb7772e34f9f577e1ee1d1",
+    "four_plan_status": "TWO_OWNER_APPROVED_AS_EXECUTION_PACKET_PLANNING_BASE_NOT_DISPATCH_APPROVED; TWO_DRAFT_PENDING_OWNER_PLAN_REVIEW"
+  },
+  "execution_contract": {
+    "dispatch_mode": "CONTROLLER_DRIVEN_NATIVE_FRESH_THREADS",
+    "fresh_native_thread_required": true,
+    "ordinary_fork_thread_allowed": false,
+    "spawn_agent_substitute_allowed": false,
+    "h0_count": 1,
+    "integration_owner_count": 1,
+    "integration_branch_class": "NON_MAIN",
+    "rolling_frontiers": [
+      "BUILD",
+      "VERIFY",
+      "REPAIR"
+    ],
+    "autonomous_background_scheduler": "NOT_AUTHORIZED",
+    "manual_top_level_fallback": "ONLY_IF_SEPARATELY_AUTHORIZED_AND_RECORDED_AS_MANUAL"
+  },
+  "historical_acceptance": {
+    "task1": {
+      "status": "ACCEPTED_WITH_LIMITS",
+      "candidate_sha": "43193555b439e57f5d2a84cd126e24dfd302709a",
+      "candidate_tree": "953ac3a5a0aecd697a1231a13b036d0aa4902db9",
+      "interface_path": "experiments/persistent_local_index/model_profile.py",
+      "interface_blob_sha1": "4c27550c417f7bdc85f3f87a62dee939ffd6d43b",
+      "source_branch_checkpoint_sha": "1b55bea06dd580896cab3557ee3eaf47bec959b7",
+      "acceptance_receipt": "docs/agent-runs/run-20261011-vip-v2-task1-final-verification/review-003.md",
+      "limits": [
+        "profile and identity plumbing only",
+        "authentic tokenizer/runtime semantics NOT_OBSERVED"
+      ]
+    },
+    "tasks2_through5": {
+      "status": "ACCEPTED_SYNTHETIC_ONLY",
+      "source_root_state": ".orchestration/goals/2026-10-11-vip-v2-execution-portfolio-root/root-state.json",
+      "source_root_state_branch": "codex/vip-v2-synthetic-frontier-integration-20261011",
+      "accepted_amendment_sha": "e85f7e70ed169179eb7e202ef4a301763a67ff12",
+      "t2_candidate_sha": "6f4298f62c402e587ea5434b5996b30ef1f7391c",
+      "t3_candidate_sha": "4cdd42591aaf18fc4e89a4712025cc6de86362c1",
+      "t4_candidate_sha": "03b7c8d86cfbf282d8a21aec4cffae4aac126bfc",
+      "t5_candidate_sha": "f6c528fe4b31d0c9949dc87d683aca1fb1d0cb9c",
+      "integrated_synthetic_checkpoint_sha": "de6c7753430447821a1f550bdc4d3c50ab73e21c",
+      "native_interfaces_accepted": false,
+      "authentic_runtime_and_media": "NOT_OBSERVED"
+    }
+  },
+  "plan_authority": {
+    "approved_planning_base_only": [
+      "docs/superpowers/plans/2026-10-12-vip-v2-dual-executor-portfolio-bootstrap-execution-plan.md@c26c044f7438bd75c36b2c2a6d3ab9eda05d9da1",
+      "docs/superpowers/plans/2026-10-12-vip-v2-m0-m1-critical-path-and-parallel-preparation-plan.md@da0fc5d6ab8bc112ac78eb06640b5300a6df726f"
+    ],
+    "pending_owner_plan_review": [
+      "docs/superpowers/plans/2026-10-12-vip-v2-m2-m3-so400m-and-fvs-pts-execution-plan.md@8e14e4f7ca0698f995b52ddc22332f66c46cadb2",
+      "docs/superpowers/plans/2026-10-12-vip-v2-m4-m5-certification-and-benchmark-readiness-plan.md@9b0d3a2266e47b6b6969062f89d625e3c02166e5"
+    ],
+    "no_plan_dispatch_authority": true
+  },
+  "frontier": {
+    "ready_authorized_nodes": [],
+    "task0_gateb_dependent_nodes": "BLOCKED",
+    "no_ready_work_source": "preserved root-state portfolio_frontier.ready_authorized_work=[]",
+    "task4_task5_native_source_work": "NOT_AUTHORIZED_BY_THIS_CONTROL_PLANE_GRANT",
+    "task6_plus": "BLOCKED_TASK0_GATE_B_AND_FRESH_TASK_AUTHORITY",
+    "active_workers": [],
+    "last_reconciled_source_state": "root-state at 1b55bea06dd580896cab3557ee3eaf47bec959b7"
+  },
+  "thread_registry": {
+    "records_file": "threads/",
+    "record_schema": "peer-state.schema.json",
+    "events_contract": "dispatch-events.md",
+    "diagnostic_threads_are_not_portfolio_workers": true,
+    "currently_registered_workers": []
+  },
+  "resource_policy": {
+    "path": "docs/portfolio/portfolio-v1/resource-policy-v5.yaml",
+    "policy_sha256": "c1304abb4f11a813fb6e3c8ed86217d55123d6c1a6637abddc595b12c060bfcd",
+    "lease_allocation": "ADAPTIVE_PER_RESOURCE_CLASS",
+    "resource_admin_serialized": true,
+    "effective_model_evidence": "RECORD_ONLY_WHEN_EXPOSED; OTHERWISE_NOT_OBSERVED",
+    "policy_git_blob": "4e6f887a5b1e6b9855736adfe63fc6ac93ea5da9"
+  },
+  "lifecycle": {
+    "native_tools": [
+      "create_thread",
+      "wait_threads",
+      "read_thread",
+      "send_message_to_thread",
+      "list_threads"
+    ],
+    "create_thread_wrapper_schema_verified": true,
+    "worktree_default_binding_observed": "DETACHED_ORIGIN_MAIN_IN_ISOLATED_WORKTREE",
+    "exact_existing_branch_binding": "PENDING_DIAGNOSTIC",
+    "controller_driven_refill": "DESIGNED_NOT_YET_OBSERVED",
+    "durable_registry_implementation": "SCHEMA_AND_CONTRACT_ONLY; NO_WORKER_RECORDS",
+    "persistent_scheduler": "NOT_AUTHORIZED_AND_NOT_IMPLEMENTED"
+  },
+  "status_vocabulary": [
+    "PLANNED",
+    "PENDING",
+    "READY",
+    "AUTHORIZED",
+    "RUNNING",
+    "ACCEPTED",
+    "BLOCKED",
+    "NOT_OBSERVED"
+  ],
+  "nonoperative_notice": "This manifest binds documentary identity and historical state only. It dispatches no work and grants no source/test, model, media, environment, Gate, or canonical-main authority."
+}

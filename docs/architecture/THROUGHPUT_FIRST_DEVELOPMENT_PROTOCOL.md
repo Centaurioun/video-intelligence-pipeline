@@ -266,6 +266,18 @@ Both executors share:
 
 Use isolated child context whenever the harness supports it.
 
+### Native Portfolio roots
+
+For ordinary independent Codex Portfolio roots/workers, enforce `FRESH_NATIVE_THREAD_REQUIRED`: create a fresh native thread with the currently exposed `create_thread` wrapper and a complete, self-contained first-turn packet. Do not use `fork_thread` for ordinary work because it copies conversation history. An in-process `spawn_agent` does not create a peer/root thread and cannot satisfy this contract. Use fork only for explicitly authorized historical conversation branching.
+
+Before any write-capable turn, bind the exact local Codex project, isolated worktree, branch and base SHA. The wrapper's `environment.type="worktree"` creates an isolated project worktree, but its default may select the repository default branch; an explicit existing-branch selector must be used where available and the actual branch/base verified from the created thread. A request is not evidence of binding. If the observed checkout/base differs or cannot be observed, hold all writes and mark `ISOLATED_WORKTREE_BINDING=BLOCKED` or `NOT_OBSERVED`.
+
+Record the native thread ID immediately and the first turn ID when exposed. Capture requested model/reasoning separately from effective values; the latter remain `NOT_OBSERVED` if the wrapper does not expose them. Use `wait_threads` for asynchronous lifecycle events and `read_thread` for independent result retrieval; persist cursors and handoff pointers in the Portfolio registry. Reconcile uncertain creation against thread inventory using a unique run ID before retrying.
+
+Fresh creation, starting/continuing turns, Controller-driven concurrency/refill, and persistent autonomous scheduling are four separate gates. The current wrapper can create fresh local/project threads and supports thread wait/read/send operations, but a live Controller loop only drives scheduling while it is running. Do not represent thread Goals, app-server documentation, or Agents API sessions as an unattended Portfolio scheduler. A manually launched top-level thread is an explicit human-dispatch fallback, never autonomous dispatch.
+
+The existing single VIP V2 Portfolio may use the versioned control plane at `.orchestration/portfolios/vip-v2-execution-portfolio-20261009-v1/manifest.json`; events conform to its append-only event contract. This metadata does not authorize any task or canonical-main integration. Each task still needs a current exact grant and accepted consumed contracts.
+
 A child task packet should contain only:
 
 - portfolio/Goal/lane identity;

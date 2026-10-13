@@ -1,0 +1,993 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "vip-v2-portfolio-dispatch-event.v1",
+  "title": "VIP V2 Append-only Portfolio Dispatch Event",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "portfolio_id",
+    "sequence",
+    "event_id",
+    "event_type",
+    "occurred_at",
+    "goal_id",
+    "run_id",
+    "lane_id",
+    "dag_node_id",
+    "idempotency_key",
+    "previous_event_sha256",
+    "evidence"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "vip-v2-dispatch-event.v1"
+    },
+    "portfolio_id": {
+      "const": "vip-v2-execution-portfolio-20261009-v1"
+    },
+    "sequence": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "event_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "event_type": {
+      "enum": [
+        "node_classified",
+        "lane_allocated",
+        "thread_create_requested",
+        "thread_created",
+        "turn_observed",
+        "progress_observed",
+        "dispatch_failed",
+        "handoff_recorded",
+        "disposition_recorded",
+        "stale_marked",
+        "frontier_refill_decision",
+        "terminal_inactive"
+      ]
+    },
+    "occurred_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "goal_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "classification": {
+      "enum": [
+        "BUILD",
+        "VERIFY",
+        "REPAIR",
+        "ENABLE",
+        "DIAGNOSTIC",
+        "REVIEW"
+      ]
+    },
+    "run_id": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "lane_id": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "dag_node_id": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "idempotency_key": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "previous_event_sha256": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "evidence": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "grant_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "base_sha": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "head_sha": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "tree_sha": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "thread_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "turn_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "project_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "cwd": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "branch": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "worktree": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "create_target": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "properties": {
+            "environment_type": {
+              "enum": [
+                "local",
+                "worktree"
+              ]
+            },
+            "starting_branch": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "environment_type",
+            "starting_branch"
+          ],
+          "additionalProperties": false
+        },
+        "packet_sha256": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "handoff_path": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "monitor_cursor": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "status": {
+          "enum": [
+            "PLANNED",
+            "PENDING",
+            "READY",
+            "AUTHORIZED",
+            "DISPATCH_REQUESTED",
+            "RUNNING",
+            "VERIFY_PENDING",
+            "REPAIR_PENDING",
+            "ACCEPTED",
+            "BLOCKED",
+            "STALE_IN_FLIGHT",
+            "DISPATCH_FAILED",
+            "TERMINAL_INACTIVE",
+            "NOT_OBSERVED"
+          ]
+        },
+        "reason": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "requested_model": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "requested_reasoning": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "effective_model": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "effective_reasoning": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "consumed_fingerprints": {
+          "type": "object",
+          "additionalProperties": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "exclusive_paths": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string"
+          }
+        },
+        "permitted_operations": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "safe_commands": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "resource_class": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "lease_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "lease_limit": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 1
+        },
+        "reviewer": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "review_disposition": {
+          "enum": [
+            "PENDING",
+            "ACCEPT",
+            "REVISE",
+            "REJECT",
+            "NOT_REQUIRED",
+            "NOT_OBSERVED"
+          ]
+        },
+        "changed_paths": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "test_results": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "project_binding": {
+          "enum": [
+            "VERIFIED",
+            "BLOCKED",
+            "NOT_OBSERVED"
+          ]
+        },
+        "dag_dependencies": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "grant_status": {
+          "enum": [
+            "AUTHORIZED",
+            "PENDING",
+            "BLOCKED",
+            "NOT_OBSERVED"
+          ]
+        },
+        "terminal_disposition": {
+          "enum": [
+            "ACCEPTED",
+            "REJECTED",
+            "BLOCKED",
+            "STALE",
+            "FAILED",
+            "NO_CHANGE",
+            "NOT_OBSERVED"
+          ]
+        }
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "event_type": {
+            "const": "thread_create_requested"
+          }
+        },
+        "required": [
+          "event_type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "idempotency_key": {
+            "type": "string",
+            "minLength": 1
+          },
+          "evidence": {
+            "required": [
+              "grant_id",
+              "base_sha",
+              "project_id",
+              "cwd",
+              "branch",
+              "worktree",
+              "create_target",
+              "packet_sha256",
+              "requested_model",
+              "requested_reasoning",
+              "consumed_fingerprints",
+              "exclusive_paths",
+              "permitted_operations",
+              "safe_commands",
+              "resource_class",
+              "lease_id",
+              "lease_limit",
+              "reviewer"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "event_type": {
+            "const": "thread_created"
+          }
+        },
+        "required": [
+          "event_type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "evidence": {
+            "required": [
+              "thread_id",
+              "project_id",
+              "cwd",
+              "branch",
+              "worktree",
+              "base_sha",
+              "project_binding"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "event_type": {
+            "const": "turn_observed"
+          }
+        },
+        "required": [
+          "event_type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "evidence": {
+            "required": [
+              "thread_id",
+              "turn_id",
+              "status"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "event_type": {
+            "const": "handoff_recorded"
+          }
+        },
+        "required": [
+          "event_type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "evidence": {
+            "required": [
+              "base_sha",
+              "head_sha",
+              "tree_sha",
+              "handoff_path",
+              "changed_paths",
+              "test_results"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "event_type": {
+            "const": "disposition_recorded"
+          }
+        },
+        "required": [
+          "event_type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "evidence": {
+            "required": [
+              "head_sha",
+              "reviewer",
+              "review_disposition",
+              "status"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "event_type": {
+            "const": "stale_marked"
+          }
+        },
+        "required": [
+          "event_type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "run_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "lane_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "evidence": {
+            "required": [
+              "base_sha",
+              "status",
+              "reason"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "event_type": {
+            "const": "frontier_refill_decision"
+          }
+        },
+        "required": [
+          "event_type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "evidence": {
+            "required": [
+              "status",
+              "reason"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "event_type": {
+            "const": "node_classified"
+          }
+        },
+        "required": [
+          "event_type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "evidence": {
+            "required": [
+              "base_sha",
+              "consumed_fingerprints",
+              "dag_dependencies",
+              "grant_status",
+              "status"
+            ],
+            "properties": {
+              "base_sha": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{40}$"
+              },
+              "consumed_fingerprints": {
+                "type": "object"
+              }
+            }
+          },
+          "classification": {
+            "enum": [
+              "BUILD",
+              "VERIFY",
+              "REPAIR",
+              "ENABLE",
+              "DIAGNOSTIC",
+              "REVIEW"
+            ]
+          },
+          "dag_node_id": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "classification"
+        ]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "event_type": {
+            "const": "lane_allocated"
+          }
+        },
+        "required": [
+          "event_type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "evidence": {
+            "required": [
+              "grant_id",
+              "base_sha",
+              "project_id",
+              "cwd",
+              "branch",
+              "worktree",
+              "exclusive_paths",
+              "permitted_operations",
+              "safe_commands",
+              "resource_class",
+              "lease_id",
+              "lease_limit",
+              "reviewer",
+              "grant_status"
+            ],
+            "properties": {
+              "grant_id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "base_sha": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{40}$"
+              },
+              "project_id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "cwd": {
+                "type": "string",
+                "minLength": 1
+              },
+              "branch": {
+                "type": "string",
+                "minLength": 1
+              },
+              "worktree": {
+                "type": "string",
+                "minLength": 1
+              },
+              "exclusive_paths": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "permitted_operations": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "resource_class": {
+                "type": "string",
+                "minLength": 1
+              },
+              "lease_id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "lease_limit": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "reviewer": {
+                "type": "string",
+                "minLength": 1
+              },
+              "grant_status": {
+                "const": "AUTHORIZED"
+              }
+            }
+          },
+          "classification": {
+            "enum": [
+              "BUILD",
+              "VERIFY",
+              "REPAIR",
+              "ENABLE",
+              "DIAGNOSTIC",
+              "REVIEW"
+            ]
+          },
+          "run_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "lane_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "dag_node_id": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "classification"
+        ]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "event_type": {
+            "const": "progress_observed"
+          }
+        },
+        "required": [
+          "event_type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "evidence": {
+            "required": [
+              "thread_id",
+              "status",
+              "monitor_cursor"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "event_type": {
+            "const": "dispatch_failed"
+          }
+        },
+        "required": [
+          "event_type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "evidence": {
+            "required": [
+              "status",
+              "reason"
+            ],
+            "properties": {
+              "status": {
+                "enum": [
+                  "BLOCKED",
+                  "DISPATCH_FAILED"
+                ]
+              }
+            }
+          },
+          "idempotency_key": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "event_type": {
+            "const": "terminal_inactive"
+          }
+        },
+        "required": [
+          "event_type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "evidence": {
+            "required": [
+              "thread_id",
+              "status",
+              "handoff_path",
+              "terminal_disposition"
+            ],
+            "properties": {
+              "status": {
+                "const": "TERMINAL_INACTIVE"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "event_type": {
+            "const": "node_classified"
+          }
+        },
+        "required": [
+          "event_type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "dag_node_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "classification": {
+            "enum": [
+              "BUILD",
+              "VERIFY",
+              "REPAIR",
+              "ENABLE",
+              "DIAGNOSTIC",
+              "REVIEW"
+            ]
+          },
+          "evidence": {
+            "properties": {
+              "base_sha": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{40}$"
+              },
+              "consumed_fingerprints": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        "required": [
+          "classification"
+        ]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "event_type": {
+            "const": "lane_allocated"
+          }
+        },
+        "required": [
+          "event_type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "dag_node_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "classification": {
+            "enum": [
+              "BUILD",
+              "VERIFY",
+              "REPAIR",
+              "ENABLE",
+              "DIAGNOSTIC",
+              "REVIEW"
+            ]
+          },
+          "run_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "lane_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "evidence": {
+            "properties": {
+              "grant_id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "base_sha": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{40}$"
+              },
+              "project_id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "cwd": {
+                "type": "string",
+                "minLength": 1
+              },
+              "branch": {
+                "type": "string",
+                "minLength": 1
+              },
+              "worktree": {
+                "type": "string",
+                "minLength": 1
+              },
+              "exclusive_paths": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "permitted_operations": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "resource_class": {
+                "type": "string",
+                "minLength": 1
+              },
+              "lease_id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "lease_limit": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "reviewer": {
+                "type": "string",
+                "minLength": 1
+              },
+              "grant_status": {
+                "const": "AUTHORIZED"
+              }
+            }
+          }
+        },
+        "required": [
+          "classification"
+        ]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "event_type": {
+            "const": "frontier_refill_decision"
+          }
+        },
+        "required": [
+          "event_type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "dag_node_id": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    }
+  ]
+}
