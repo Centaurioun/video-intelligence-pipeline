@@ -342,6 +342,9 @@ def _build_context(contract, **changes):
     evidence_ref = "receipt:vipv2-b2-grant"
     grant = {
         "grant_id": grant_id,
+        "portfolio_id": "vip-v2-execution-portfolio-20261009-v1",
+        "h0_id": "H0",
+        "attempt_id": "attempt-b2-1",
         "source_sha": source_sha,
         "source_ref": source_ref,
         "evidence_ref": evidence_ref,
@@ -522,6 +525,38 @@ def test_a2_callable_exception_fails_closed() -> None:
     result = _evaluate_build(_contract(), a2_verifier=broken)
     assert result.status == "CODE_BUILD_REFUSED"
     assert result.reason == "A2_VERIFICATION_FAILED"
+
+
+@pytest.mark.parametrize(
+    "intent_changes",
+    [
+        {"portfolio_id": "other-portfolio"},
+        {"h0_id": "other-h0"},
+        {"attempt_id": ""},
+        {"attempt_id": "other-attempt"},
+    ],
+)
+def test_a2_bridge_refuses_wrong_portfolio_h0_or_empty_attempt(intent_changes) -> None:
+    result = _evaluate_build(_contract(), intent_changes=intent_changes)
+    assert result.status == "CODE_BUILD_REFUSED"
+    assert result.reason == "A2_CONTEXT_MISMATCH"
+
+
+@pytest.mark.parametrize(
+    "grant_changes",
+    [
+        {"portfolio_id": "other-portfolio"},
+        {"h0_id": "other-h0"},
+        {"attempt_id": "other-attempt"},
+        {"portfolio_id": None},
+        {"h0_id": None},
+        {"attempt_id": ""},
+    ],
+)
+def test_a2_bridge_requires_grant_portfolio_h0_and_attempt_context(grant_changes) -> None:
+    result = _evaluate_build(_contract(), grant_changes=grant_changes)
+    assert result.status == "CODE_BUILD_REFUSED"
+    assert result.reason == "A2_CONTEXT_MISMATCH"
 
 
 @pytest.mark.parametrize(

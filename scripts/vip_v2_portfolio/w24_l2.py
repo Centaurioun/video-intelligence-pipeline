@@ -11,6 +11,8 @@ from .w24_schema import GrantEvidence, W24Contract
 
 
 B2_GRANT_ID = "VIPV2-OWNER-20261013-B2"
+PORTFOLIO_ID = "vip-v2-execution-portfolio-20261009-v1"
+H0_ID = "H0"
 EVIDENCE_ONLY_NODES = frozenset({"M3-SYNTHETIC-CONTRACT", "M5-PORTABLE-METRIC-ORACLE"})
 B2_OWNED_PATHS = (
     "scripts/vip_v2_portfolio/w24_l2.py",
@@ -51,10 +53,13 @@ class ReviewEvidenceVerifier(Protocol):
 
 
 class AdmissionIntentLike(Protocol):
+    portfolio_id: str
+    h0_id: str
     grant_id: str
     node_id: str
     contract_sha: str
     source_sha: str
+    attempt_id: str
     requested_paths: tuple[str, ...]
     resource_keys: tuple[str, ...]
 
@@ -142,8 +147,14 @@ def evaluate_w24_l2(
     The injected review verifier is the only review-trust boundary. A successful
     decision says that this supplied verifier accepted the exact review record;
     this module does not independently authenticate the reviewer. CODE_BUILD
-    remains blocked even when the injected A2 ABI bridge accepts; this API never
-    authorizes operational dispatch or build execution.
+    remains blocked even when the injected A2 ABI bridge accepts; this API is
+    not usable for operational admission, dispatch, or build execution.
+
+    Portfolio and H0 are locally pinned and checked against the task identity.
+    ``attempt_id`` is compared only for consistency between the supplied intent
+    and grant mapping. A2's returned TrustedGrantBinding omits these identity
+    fields, so this bridge does not independently authenticate or bind
+    ``attempt_id`` through A2.
     """
 
     if not isinstance(contract, W24Contract):
@@ -304,6 +315,9 @@ def _validate_a2_context(
         expected_contract_sha = w24_contract_fingerprint(contract)
         context_values = {
             "grant_id": grant.get("grant_id"),
+            "portfolio_id": grant.get("portfolio_id"),
+            "h0_id": grant.get("h0_id"),
+            "attempt_id": grant.get("attempt_id"),
             "source_sha": grant.get("source_sha"),
             "source_ref": grant.get("source_ref"),
             "evidence_ref": grant.get("evidence_ref"),
@@ -315,10 +329,13 @@ def _validate_a2_context(
             "resource": grant.get("resource"),
         }
         intent_values = {
+            "portfolio_id": intent.portfolio_id,
+            "h0_id": intent.h0_id,
             "grant_id": intent.grant_id,
             "source_sha": intent.source_sha,
             "contract_sha": intent.contract_sha,
             "node_id": intent.node_id,
+            "attempt_id": intent.attempt_id,
             "requested_paths": tuple(intent.requested_paths),
             "resource_keys": tuple(intent.resource_keys),
         }
@@ -332,6 +349,17 @@ def _validate_a2_context(
         or not source_ref.strip()
         or not isinstance(evidence_ref, str)
         or not evidence_ref.strip()
+        or context_values["portfolio_id"] != PORTFOLIO_ID
+        or intent_values["portfolio_id"] != PORTFOLIO_ID
+        or context_values["portfolio_id"] != intent_values["portfolio_id"]
+        or context_values["h0_id"] != H0_ID
+        or intent_values["h0_id"] != H0_ID
+        or context_values["h0_id"] != intent_values["h0_id"]
+        or not isinstance(context_values["attempt_id"], str)
+        or not context_values["attempt_id"].strip()
+        or not isinstance(intent_values["attempt_id"], str)
+        or not intent_values["attempt_id"].strip()
+        or context_values["attempt_id"] != intent_values["attempt_id"]
         or context_values["grant_id"] != B2_GRANT_ID
         or context_values["source_sha"] != intent_values["source_sha"]
         or context_values["contract_sha"] != expected_contract_sha
