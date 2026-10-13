@@ -5,20 +5,20 @@ This is an append-only event contract for the single existing Portfolio. It is a
 ## Storage and integrity
 
 - Store one JSON object per line in `events.jsonl` only when a separately authorized controller operation has a real event to record. Never rewrite or compact prior events in place.
-- Each line validates against `dispatch-events.schema.json`; evidence properties are closed and typed, and event-specific required evidence is conditional on `event_type`. `evidence.status` uses the full peer lifecycle enum from `peer-state.schema.json`. `sequence` is contiguous per Portfolio, `event_id` is unique, and `previous_event_sha256` binds the exact UTF-8 bytes of the prior canonical JSON line (first event uses `null`).
+- Each line validates against `dispatch-events.schema.json`; evidence properties are closed and typed, and event-specific required evidence is conditional on `event_type`. Every event binds a non-empty `goal_id`; classification and lane-allocation events also bind a classification, and lane allocation requires non-empty run/lane IDs. Event-specific statuses reject impossible failure and retirement states. Other `evidence.status` values use the peer lifecycle enum from `peer-state.schema.json`. `sequence` is contiguous per Portfolio, `event_id` is unique, and `previous_event_sha256` binds the exact UTF-8 bytes of the prior canonical JSON line (first event uses `null`).
 - Canonical encoding is UTF-8 JSON, sorted object keys, no insignificant whitespace, newline-terminated; hash is SHA-256 of the canonical prior line excluding its terminating newline.
 - Event records are sanitized. Never store credentials, protected paths/content, model/cache contents, or full prompts. Record packet SHA-256 and durable packet path instead.
 
 ## Event order and idempotency
 
-1. `node_classified` requires a DAG node, dependencies, explicit grant status, source/base SHA, consumed fingerprints and readiness status.
-2. `lane_allocated` requires unique Goal/run/lane, exact project/CWD, worktree/branch/base, exclusive paths, permitted operations, safe commands, reviewer, grant status, resource class and lease. The schema rejects incomplete bindings.
+1. `node_classified` requires a Goal ID, DAG node, classification, dependencies, explicit grant status, source/base SHA, consumed fingerprints and readiness status.
+2. `lane_allocated` requires unique Goal/run/lane, classification, exact project/CWD, worktree/branch/base, exclusive paths, permitted operations, safe commands, reviewer, grant status, resource class and lease. The schema rejects incomplete bindings.
 3. `thread_create_requested` records the idempotency key, task grant, exact `create_thread` target/project/CWD/branch/worktree/base, exclusive paths, permitted operations, safe commands, consumed fingerprints, requested model/reasoning, reviewer, resource lease and packet digest. It is not a created thread.
 4. `thread_created` records the returned native thread ID. If an API response is ambiguous, inventory lookup by idempotency key/title/run metadata is mandatory before retry. Duplicate creations are quarantined and never both run.
 5. `turn_observed` records first or follow-up turn IDs and observed lifecycle. `progress_observed` requires native thread ID, monitor cursor and lifecycle status.
-6. `dispatch_failed` requires the idempotency key, terminal/blocked status and failure reason. `handoff_recorded` points to immutable Git base/head/tree, changed paths, verification results and compact receipt. `disposition_recorded` records parent acceptance/rejection/stale outcome, reviewer SHA and reason.
+6. `dispatch_failed` requires the idempotency key, `BLOCKED` or `DISPATCH_FAILED` status and failure reason. `handoff_recorded` points to immutable Git base/head/tree, changed paths, verification results and compact receipt. `disposition_recorded` records parent acceptance/rejection/stale outcome, reviewer SHA and reason.
 7. `frontier_refill_decision` records whether a newly READY authorized task was launched or why it was not. Only observed fresh dispatch counts as refill.
-8. `terminal_inactive` marks a completed/failed peer retired after durable handoff and disposition. If supported, close/archive after the record is durable; otherwise never reuse it.
+8. `terminal_inactive` requires `TERMINAL_INACTIVE` status and marks a completed/failed peer retired after durable handoff and disposition. If supported, close/archive after the record is durable; otherwise never reuse it.
 
 ## Fail-closed rules
 

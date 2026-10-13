@@ -11,6 +11,7 @@
     "event_id",
     "event_type",
     "occurred_at",
+    "goal_id",
     "run_id",
     "lane_id",
     "dag_node_id",
@@ -52,6 +53,20 @@
     "occurred_at": {
       "type": "string",
       "format": "date-time"
+    },
+    "goal_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "classification": {
+      "enum": [
+        "BUILD",
+        "VERIFY",
+        "REPAIR",
+        "ENABLE",
+        "DIAGNOSTIC",
+        "REVIEW"
+      ]
     },
     "run_id": {
       "type": [
@@ -509,6 +524,14 @@
       },
       "then": {
         "properties": {
+          "run_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "lane_id": {
+            "type": "string",
+            "minLength": 1
+          },
           "evidence": {
             "required": [
               "base_sha",
@@ -562,8 +585,21 @@
               "grant_status",
               "status"
             ]
+          },
+          "classification": {
+            "enum": [
+              "BUILD",
+              "VERIFY",
+              "REPAIR",
+              "ENABLE",
+              "DIAGNOSTIC",
+              "REVIEW"
+            ]
           }
-        }
+        },
+        "required": [
+          "classification"
+        ]
       }
     },
     {
@@ -596,8 +632,29 @@
               "reviewer",
               "grant_status"
             ]
+          },
+          "classification": {
+            "enum": [
+              "BUILD",
+              "VERIFY",
+              "REPAIR",
+              "ENABLE",
+              "DIAGNOSTIC",
+              "REVIEW"
+            ]
+          },
+          "run_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "lane_id": {
+            "type": "string",
+            "minLength": 1
           }
-        }
+        },
+        "required": [
+          "classification"
+        ]
       }
     },
     {
@@ -641,7 +698,15 @@
               "idempotency_key",
               "status",
               "reason"
-            ]
+            ],
+            "properties": {
+              "status": {
+                "enum": [
+                  "BLOCKED",
+                  "DISPATCH_FAILED"
+                ]
+              }
+            }
           }
         }
       }
@@ -665,7 +730,12 @@
               "status",
               "handoff_path",
               "terminal_disposition"
-            ]
+            ],
+            "properties": {
+              "status": {
+                "const": "TERMINAL_INACTIVE"
+              }
+            }
           }
         }
       }
@@ -686,8 +756,21 @@
           "dag_node_id": {
             "type": "string",
             "minLength": 1
+          },
+          "classification": {
+            "enum": [
+              "BUILD",
+              "VERIFY",
+              "REPAIR",
+              "ENABLE",
+              "DIAGNOSTIC",
+              "REVIEW"
+            ]
           }
-        }
+        },
+        "required": [
+          "classification"
+        ]
       }
     },
     {
@@ -706,8 +789,29 @@
           "dag_node_id": {
             "type": "string",
             "minLength": 1
+          },
+          "classification": {
+            "enum": [
+              "BUILD",
+              "VERIFY",
+              "REPAIR",
+              "ENABLE",
+              "DIAGNOSTIC",
+              "REVIEW"
+            ]
+          },
+          "run_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "lane_id": {
+            "type": "string",
+            "minLength": 1
           }
-        }
+        },
+        "required": [
+          "classification"
+        ]
       }
     },
     {
