@@ -1,0 +1,30 @@
+# VIP V2 Portfolio Dispatch Event Contract v1
+
+This is an append-only event contract for the single existing Portfolio. It is a durable record format, not a scheduler, task grant, mutable live state, or evidence that any worker has been dispatched. No event log is initialized by this documentary change.
+
+## Storage and integrity
+
+- Store one JSON object per line in `events.jsonl` only when a separately authorized controller operation has a real event to record. Never rewrite or compact prior events in place.
+- Each line validates against `dispatch-events.schema.json`; `sequence` is contiguous per Portfolio, `event_id` is unique, and `previous_event_sha256` binds the exact UTF-8 bytes of the prior canonical JSON line (first event uses `null`).
+- Canonical encoding is UTF-8 JSON, sorted object keys, no insignificant whitespace, newline-terminated; hash is SHA-256 of the canonical prior line excluding its terminating newline.
+- Event records are sanitized. Never store credentials, protected paths/content, model/cache contents, or full prompts. Record packet SHA-256 and durable packet path instead.
+
+## Event order and idempotency
+
+1. `node_classified` binds DAG node, dependencies, grant status, source/base SHA and consumed fingerprints.
+2. `lane_allocated` binds unique Goal/run/lane, exact project/CWD, worktree/branch/base, exclusive paths, reviewer, resource class and lease.
+3. `thread_create_requested` records the idempotency key, exact `create_thread` target selector, requested model/reasoning and packet digest. It is not a created thread.
+4. `thread_created` records the returned native thread ID. If an API response is ambiguous, inventory lookup by idempotency key/title/run metadata is mandatory before retry. Duplicate creations are quarantined and never both run.
+5. `turn_observed` records first or follow-up turn IDs and observed lifecycle. `progress_observed` records monitor cursor and safe state only.
+6. `handoff_recorded` points to immutable Git head/tree, changed paths, verification results and compact receipt. `disposition_recorded` records parent acceptance/rejection/stale outcome, reviewer SHA and reason.
+7. `frontier_refill_decision` records whether a newly READY authorized task was launched or why it was not. Only observed fresh dispatch counts as refill.
+8. `terminal_inactive` marks a completed/failed peer retired after durable handoff and disposition. If supported, close/archive after the record is durable; otherwise never reuse it.
+
+## Fail-closed rules
+
+- `FRESH_NATIVE_THREAD_REQUIRED`; ordinary forks and in-process subagents do not satisfy root creation.
+- No write turn without a current task grant, exact base, accepted consumed contracts, verified project/CWD/worktree/branch and non-overlapping exclusive paths.
+- Any base/contract change marks affected running descendants `STALE_IN_FLIGHT`; stale success is not integrable until rebased/reconciled under authority and reverified.
+- A thread completion is not acceptance. Parent verifies exact Git state and handoff before disposition.
+- Controller-driven dispatch, asynchronous monitoring/refill and persistent unattended scheduling are separate capabilities. No autonomous scheduling is implied by this event journal.
+- One non-main integration owner controls convergence. Canonical-main integration requires a separate exact owner decision.

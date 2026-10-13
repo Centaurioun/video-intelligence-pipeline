@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "vip-v2-portfolio-dispatch-event.v1",
+  "title": "VIP V2 Append-only Portfolio Dispatch Event",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "portfolio_id", "sequence", "event_id", "event_type", "occurred_at", "run_id", "lane_id", "dag_node_id", "idempotency_key", "previous_event_sha256", "evidence"],
+  "properties": {
+    "schema_version": {"const": "vip-v2-dispatch-event.v1"},
+    "portfolio_id": {"const": "vip-v2-execution-portfolio-20261009-v1"},
+    "sequence": {"type": "integer", "minimum": 1},
+    "event_id": {"type": "string", "minLength": 1},
+    "event_type": {"enum": ["node_classified", "lane_allocated", "thread_create_requested", "thread_created", "turn_observed", "progress_observed", "dispatch_failed", "handoff_recorded", "disposition_recorded", "stale_marked", "frontier_refill_decision", "terminal_inactive"]},
+    "occurred_at": {"type": "string", "format": "date-time"},
+    "run_id": {"type": ["string", "null"]},
+    "lane_id": {"type": ["string", "null"]},
+    "dag_node_id": {"type": ["string", "null"]},
+    "idempotency_key": {"type": ["string", "null"]},
+    "previous_event_sha256": {"type": ["string", "null"], "pattern": "^[a-f0-9]{64}$"},
+    "evidence": {"type": "object", "properties": {"grant_id": {"type": ["string", "null"]}, "base_sha": {"type": ["string", "null"]}, "head_sha": {"type": ["string", "null"]}, "thread_id": {"type": ["string", "null"]}, "turn_id": {"type": ["string", "null"]}, "project_id": {"type": ["string", "null"]}, "cwd": {"type": ["string", "null"]}, "branch": {"type": ["string", "null"]}, "worktree": {"type": ["string", "null"]}, "packet_sha256": {"type": ["string", "null"], "pattern": "^[a-f0-9]{64}$"}, "handoff_path": {"type": ["string", "null"]}, "monitor_cursor": {"type": ["string", "null"]}, "status": {"enum": ["PLANNED", "PENDING", "READY", "AUTHORIZED", "RUNNING", "ACCEPTED", "BLOCKED", "NOT_OBSERVED", "STALE_IN_FLIGHT", "TERMINAL_INACTIVE"]}, "reason": {"type": ["string", "null"]}}, "additionalProperties": true}
+  }
+}

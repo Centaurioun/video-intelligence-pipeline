@@ -41,12 +41,16 @@ Do not regenerate Frozen Cores merely because this is a fresh ChatGPT context. C
 
 ## Execution behavior
 
-- New H3 work defaults to a fresh top-level Codex.
+- New H3 work defaults to a fresh native top-level Codex thread (`create_thread`) with a self-contained first turn. For write-capable Portfolio workers, require a verified project-bound isolated worktree on the exact assigned branch/base before dispatch. `fork_thread` intentionally copies history and is not the ordinary worker path; `spawn_agent` is an in-process subagent and does not satisfy the fresh-root requirement. See the [VIP V2 Portfolio Controller Goal template](../../docs/goals/vipv2-portfolio-controller-goal-template.md) and the versioned [Portfolio manifest](../portfolios/vip-v2-execution-portfolio-20261009-v1/manifest.json).
+- Native thread creation/start, controller-driven monitoring/refill and autonomous scheduling are separate capabilities. The current wrapper supports `create_thread`, `wait_threads`, `read_thread`, and `send_message_to_thread`; no background DAG scheduler is implied. If exact worktree/base binding or effective model evidence is unavailable, record the capability as `NOT_OBSERVED` and hold the write lane.
+- Keep exactly one logical H0 Portfolio. Read its manifest and prior durable Root state; never recreate accepted historical Tasks 1–5 or the historical Root. The manifest's `ready_authorized_nodes` is empty until live DAG, task grants, dependencies, resource leases and exact identities all reconcile.
+- Dispatch every genuinely READY and authorized independent node with a unique run/lane, native thread/turn IDs, exact branch/worktree/base, exclusive paths, consumed fingerprints, grant, reviewer and adaptive resource lease. Create threads before waiting on peers. Reconcile uncertain creates from thread inventory before retrying to avoid duplicates.
 - Independent H4 shards run concurrently when ownership/resources permit.
 - BUILD, VERIFY, and REPAIR continue in parallel.
 - H3 feature-level review runs on VERIFY before convergence/current-main integration; it does not globally block independent BUILD.
 - A stale in-flight descendant is non-integrable until reconciled against current contract fingerprints.
 - Heavy-resource concurrency follows v5 lease classes; lightweight work is not globally serialized because one heavy class falls back.
+- On terminal completion, independently read the result, verify its Git handoff/base/path/fingerprint/grant, record disposition and terminal inactivity, then immediately refill a newly READY authorized slot while this Controller is still active. Never claim persistence after the Controller turn ends; no autonomous scheduler is configured here.
 
 ## Owner escalation
 

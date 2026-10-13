@@ -1,0 +1,46 @@
+# Fresh-thread Portfolio control-plane preparation receipt
+
+**Grant:** `VIPV2-FRESH-NATIVE-DISPATCH-CONTROL-20261013-01`
+**Portfolio:** `vip-v2-execution-portfolio-20261009-v1` (one existing H0)
+**Base:** reviewed evidence branch `docs/vipv2-native-peer-dispatch-restoration-20261013@5f94e14d36898d056b85220c81b8a6170048f076`
+**Current canonical observation:** `origin/main@58484ffeebe893aa3717bb2f73bd7e26d66ae481`
+**Current source observation:** `origin/codex/vip-v2-synthetic-frontier-integration-20261011@1b55bea06dd580896cab3557ee3eaf47bec959b7`
+
+## Preservation and state reconciliation
+
+- Shared checkout remains on `integration/h3-a07-verified-adoption-20261005` at `98ce26c71cb0776027a3431d18df27bedcb3ffff` with pre-existing tracked/untracked changes preserved. No shared checkout file was changed.
+- New candidate branch was verified absent locally/remotely and created only in `/tmp/vipv2-fresh-thread-control-plane-20261013` from the exact reviewed evidence SHA above. That branch is separate from canonical main and the dirty shared checkout.
+- The preserved historical Root is `2026-10-11-vip-v2-product-execution-portfolio-root`; it is not resumed or rewritten. Its source-state checkpoint records Task 1 accepted, synthetic Tasks 2–5 accepted only, Task 0 and Gate B `NO_GO_BLOCKED`, Tasks 6+ parked, and `ready_authorized_work=[]`.
+- Task 1 accepted profile candidate is `43193555b439e57f5d2a84cd126e24dfd302709a`; `model_profile.py` blob is `4c27550c417f7bdc85f3f87a62dee939ffd6d43b`, retained at the source checkpoint. Its acceptance is profile/identity plumbing only.
+- Synthetic Tasks 2–5 accepted receipts/candidates remain historical. The documented T2/T3/T4/T5 synthetic candidates are not native Base interfaces. No current native execution authority or READY node is inferred.
+- Atlas v0.4 is recorded by the exact accepted architecture, source ref/commit and DAG blob in `manifest.json`. The plan register says two plans are approved only as packet-planning bases and not dispatch approved; two remain drafts pending owner plan review. Plan presence does not grant execution.
+
+## Native fresh-thread / worktree experiment
+
+The current wrapper schema was inspected from `create_thread`; project binding requires the listed project ID and an `environment` selector. The ordinary `environment.type="worktree"` call created fresh thread `01a1333f-d1c5-7932-b0c3-695082ced6e7` (first turn `01a1333f-d70f-7a00-a41c-bf7fbf392e6e`). `list_threads` and `read_thread` independently showed project `1c15c3b9-5df2-46fb-9d3b-285b8c2189ee`, a separate CWD `/Users/yusuf/.codex/worktrees/a8f3/video-intelligence-pipeline`, and idle/completed lifecycle. Its observed Git report: detached HEAD `58484ffeebe893aa3717bb2f73bd7e26d66ae481`, clean status. This verifies isolated worktree creation and project CWD for this diagnostic; it does not bind the candidate branch.
+
+The second/final authorized diagnostic used `environment.type="worktree"` with the existing-branch selector naming `docs/vipv2-fresh-thread-control-plane-20261013`. It was accepted under client thread key `client-new-thread:b4caa4b5-2b5b-49d8-8af0-ae1b42e749a5`; an independently addressable thread ID and terminal identity are pending observation. No writes are permitted. Until its actual branch and HEAD are observed, exact branch/base binding remains `PENDING`.
+
+The previous fresh local-thread diagnostic `01a13335-5344-70d2-b06b-6a0df6af6be9` proved fresh saved-turn history and local project CWD, but used the dirty shared checkout. The earlier two-fork test proves only native concurrency. Neither is promoted to write-lane proof.
+
+## Control-plane implementation
+
+Changes are limited to the grant's named files: narrow `FRESH_NATIVE_THREAD_REQUIRED` clauses in `AGENTS.md`, controller entrypoint and throughput protocol; one Goal template; an initially non-operative manifest; peer-state and event schemas plus append-only event contract; and run receipts. No product/test source or historical state is touched. The manifest has no active workers or READY authorized nodes and does not grant any work. No pytest, model, environment, media or provider operation was performed.
+
+## Status at preparation
+
+- Fresh native `create_thread`: observed working.
+- Fresh isolated project worktree: observed; default selection landed detached on current `origin/main` SHA in a distinct worktree.
+- Exact explicit candidate branch/base worktree binding: `PENDING` the second thread's independent identity report.
+- Controller-driven concurrent dispatch/refill: not demonstrated by this bounded diagnostic; contract configured for live controller use only.
+- Durable registry: schema/contract/template implemented, but no runtime worker records or event stream exist.
+- Background autonomous scheduling: not authorized and not implemented.
+- Independent review, final candidate SHA/tree, publication and PR: pending.
+
+No Task 4/5 implementation is launched. Task 0/Gate B remain blocked. Canonical main is observational only.
+
+## Pre-publication check evidence
+
+- Static checks run: JSON parse for the three versioned JSON files, manifest invariants (single Portfolio ID, zero READY nodes/workers), Atlas node count (28), `git diff --check`; all passed.
+- Scoped gitleaks scans of each changed-file group found no leaks. A preliminary whole-repository scan found two pre-existing generic-key rule matches in untouched historical files `docs/agent-runs/run-20260912-gate0-execution-review/lanes/policy-provenance.md` and `docs/agent-runs/run-20260912-issue11-remediation/lanes/envelope.md`; neither path is changed.
+- `scripts/verify-workspace.sh` was run read-only with Python bytecode directed to `/tmp`. It exited 1 with five inherited/out-of-scope findings: execution branch is not `main`; reference-pack source/map integrity check failed; prototype `.env.local` absent/not ignored; high-confidence scan matched an untouched historical audit JSON; and the verifier's source-authorization allowlist reported pre-existing source files outside its expected paths (including 20 unauthorized-class entries). These are not repaired under this documentation grant and no source or test file was changed. All remaining reported verifier checks passed. The failure does not establish a regression in this candidate; the verifier is workspace/main-state oriented and retains current baseline failures.
