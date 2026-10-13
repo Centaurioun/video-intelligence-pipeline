@@ -773,7 +773,6 @@
         "properties": {
           "evidence": {
             "required": [
-              "idempotency_key",
               "status",
               "reason"
             ],
