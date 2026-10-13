@@ -330,6 +330,25 @@
           "items": {
             "type": "string"
           }
+        },
+        "grant_status": {
+          "enum": [
+            "AUTHORIZED",
+            "PENDING",
+            "BLOCKED",
+            "NOT_OBSERVED"
+          ]
+        },
+        "terminal_disposition": {
+          "enum": [
+            "ACCEPTED",
+            "REJECTED",
+            "BLOCKED",
+            "STALE",
+            "FAILED",
+            "NO_CHANGE",
+            "NOT_OBSERVED"
+          ]
         }
       }
     }
@@ -518,6 +537,195 @@
               "status",
               "reason"
             ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "event_type": {
+            "const": "node_classified"
+          }
+        },
+        "required": [
+          "event_type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "evidence": {
+            "required": [
+              "base_sha",
+              "consumed_fingerprints",
+              "dag_dependencies",
+              "grant_status",
+              "status"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "event_type": {
+            "const": "lane_allocated"
+          }
+        },
+        "required": [
+          "event_type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "evidence": {
+            "required": [
+              "grant_id",
+              "base_sha",
+              "project_id",
+              "cwd",
+              "branch",
+              "worktree",
+              "exclusive_paths",
+              "permitted_operations",
+              "safe_commands",
+              "resource_class",
+              "lease_id",
+              "lease_limit",
+              "reviewer",
+              "grant_status"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "event_type": {
+            "const": "progress_observed"
+          }
+        },
+        "required": [
+          "event_type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "evidence": {
+            "required": [
+              "thread_id",
+              "status",
+              "monitor_cursor"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "event_type": {
+            "const": "dispatch_failed"
+          }
+        },
+        "required": [
+          "event_type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "evidence": {
+            "required": [
+              "idempotency_key",
+              "status",
+              "reason"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "event_type": {
+            "const": "terminal_inactive"
+          }
+        },
+        "required": [
+          "event_type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "evidence": {
+            "required": [
+              "thread_id",
+              "status",
+              "handoff_path",
+              "terminal_disposition"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "event_type": {
+            "const": "node_classified"
+          }
+        },
+        "required": [
+          "event_type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "dag_node_id": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "event_type": {
+            "const": "lane_allocated"
+          }
+        },
+        "required": [
+          "event_type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "dag_node_id": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "event_type": {
+            "const": "frontier_refill_decision"
+          }
+        },
+        "required": [
+          "event_type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "dag_node_id": {
+            "type": "string",
+            "minLength": 1
           }
         }
       }

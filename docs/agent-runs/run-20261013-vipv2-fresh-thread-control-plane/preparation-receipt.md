@@ -48,3 +48,5 @@ No Task 4/5 implementation is launched. Task 0/Gate B remain blocked. Canonical 
 ## Independent review and bounded repair
 
 The first immutable documentary candidate `51d42d73cb9188f865eb887a1a7438da4c4c05db` (tree `4de28eb7fd463748f15c54437bd2422a931676af`) received independent disposition `REVISE`, preserved in `independent-review.md`. The bounded repair pins the exact resource-policy-v5 content digest and Git blob, aligns READY and peer lifecycle vocabulary, and closes/types event evidence with event-specific required fields in the schema and matching contract prose. The revised candidate requires a fresh independent review; no execution authority follows from either review.
+
+The second immutable candidate `44ae5ae8f4a022fef41d848e18cbd3d2b19d32ad` (tree `c5a4801104fdf4559945e3f86127053508d99609`) received independent disposition `REVISE`, preserved in `independent-review-r2.md`. The reviewer confirmed the first repair but found missing event-specific required evidence for classification, lane allocation, progress, dispatch failure and terminal retirement. The next bounded repair adds those conditions before a fresh review.

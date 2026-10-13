@@ -11,12 +11,12 @@ This is an append-only event contract for the single existing Portfolio. It is a
 
 ## Event order and idempotency
 
-1. `node_classified` binds DAG node, dependencies, grant status, source/base SHA and consumed fingerprints.
-2. `lane_allocated` binds unique Goal/run/lane, exact project/CWD, worktree/branch/base, exclusive paths, reviewer, resource class and lease.
+1. `node_classified` requires a DAG node, dependencies, explicit grant status, source/base SHA, consumed fingerprints and readiness status.
+2. `lane_allocated` requires unique Goal/run/lane, exact project/CWD, worktree/branch/base, exclusive paths, permitted operations, safe commands, reviewer, grant status, resource class and lease. The schema rejects incomplete bindings.
 3. `thread_create_requested` records the idempotency key, task grant, exact `create_thread` target/project/CWD/branch/worktree/base, exclusive paths, permitted operations, safe commands, consumed fingerprints, requested model/reasoning, reviewer, resource lease and packet digest. It is not a created thread.
 4. `thread_created` records the returned native thread ID. If an API response is ambiguous, inventory lookup by idempotency key/title/run metadata is mandatory before retry. Duplicate creations are quarantined and never both run.
-5. `turn_observed` records first or follow-up turn IDs and observed lifecycle. `progress_observed` records monitor cursor and safe state only.
-6. `handoff_recorded` points to immutable Git base/head/tree, changed paths, verification results and compact receipt. `disposition_recorded` records parent acceptance/rejection/stale outcome, reviewer SHA and reason.
+5. `turn_observed` records first or follow-up turn IDs and observed lifecycle. `progress_observed` requires native thread ID, monitor cursor and lifecycle status.
+6. `dispatch_failed` requires the idempotency key, terminal/blocked status and failure reason. `handoff_recorded` points to immutable Git base/head/tree, changed paths, verification results and compact receipt. `disposition_recorded` records parent acceptance/rejection/stale outcome, reviewer SHA and reason.
 7. `frontier_refill_decision` records whether a newly READY authorized task was launched or why it was not. Only observed fresh dispatch counts as refill.
 8. `terminal_inactive` marks a completed/failed peer retired after durable handoff and disposition. If supported, close/archive after the record is durable; otherwise never reuse it.
 
