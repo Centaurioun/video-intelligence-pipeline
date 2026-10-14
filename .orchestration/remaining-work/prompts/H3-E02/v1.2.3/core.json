@@ -1,0 +1,95 @@
+{
+  "schema_version": "remaining-work-frozen-core.v1",
+  "task_id": "H3-E02",
+  "prompt_core": {
+    "version": "h3-e02-core-v1.2.3",
+    "status": "DESIGN_REVIEW_ONLY_NOT_LAUNCHABLE",
+    "authorization": {
+      "design_and_review": "OWNER_AUTHORIZED",
+      "source_implementation": "NOT_AUTHORIZED",
+      "production_authentication_or_activation": "NOT_AUTHORIZED",
+      "provider_or_trust_policy": "REQUIRES_SEPARATE_OWNER_APPROVAL",
+      "controller_admission": "NOT_AUTHORIZED"
+    },
+    "canonical_context": {
+      "profile": "VIP-E02-AUTHCTX-1",
+      "ordered_fields": [
+        "profile",
+        "issuer_id_b64u",
+        "subject_id_b64u",
+        "evidence_id_b64u",
+        "action",
+        "editorial_scope_b64u",
+        "review_bundle_id_b64u",
+        "review_bundle_sha256",
+        "source_revision_b64u",
+        "source_sha256",
+        "refinement_id_b64u",
+        "refinement_evidence_sha256",
+        "target_plan",
+        "action_nonce"
+      ],
+      "identity_string_encoding": "Strict UTF-8 bytes of original string encoded as canonical unpadded base64url; injective; no normalize/casefold/trim/truncate/replace; decode-reencode equality required; no added length cap",
+      "action_enum": ["ACCEPT", "REJECT", "MODIFY"],
+      "sha256_grammar": "64 lowercase ASCII hex characters",
+      "target_plan": {
+        "bound": "Exact nested JSON field order {state, revision_b64u}; revision_b64u encodes exact original UTF-8",
+        "none": "Exact nested JSON field order {state}; allowed only for planless action",
+        "missing_null_implicit": "REFUSE"
+      },
+      "nonce": "22 base64url ASCII chars; decode exactly 16 bytes; require canonical unpadded re-encoding including pad bits",
+      "serialization": "Exact ASCII JSON; fixed top-level/nested order; no whitespace; fixed keys; values need no escaping; reject unknown/duplicate/missing/noncanonical input",
+      "digest": "SHA256(ASCII(profile) || NUL || canonical_context_bytes)",
+      "timestamps_in_context": false
+    },
+    "evidence_timestamps": {
+      "encoding": "Nonnegative uint64 Unix epoch seconds; canonical base-10 integer; no sign/fraction/exponent/leading zero except zero",
+      "fields": ["issued_at", "expires_at", "verified_at", "valid_through", "revocation_observation_time"],
+      "clock_and_freshness_policy": "Separate owner-approved provider profile required"
+    },
+    "trusted_verifier": {
+      "request_supplies_verifier_or_success": false,
+      "production_trust": "Separate owner-approved immutable policy installed at process bootstrap",
+      "writer_accepts": "Only result from bootstrapped verifier handle with matching policy identity",
+      "fixture_trust_domain": "TEST_ONLY_REJECTED_BY_PRODUCTION",
+      "no_approved_provider_policy": "PRODUCTION_HUMAN_DECISION_UNAVAILABLE"
+    },
+    "single_use_publication": {
+      "keys": ["issuer plus evidence_id", "issuer plus action_nonce"],
+      "one_record_logical_linearization_point": true,
+      "exact_same_record_replay": "IDEMPOTENT",
+      "different_record_reuse": "REFUSE",
+      "separate_nonce_reservation": "FORBIDDEN",
+      "corrupt_missing_or_uncertain_history": "BLOCK_UNTIL_EXPLICIT_RECOVERY",
+      "storage_crash_safety": "NOT_PROVEN; future separately authorized design must verify actual lock identity/ownership, cross-process exclusion, atomic no-clobber, durability and recovery or refuse"
+    },
+    "authorization_separation": {
+      "editorial_act_only": true,
+      "owner_grant_lease_controller_admission_ready": false,
+      "protected_media_source_mutation_export": false,
+      "gate_provider_model_authority": false
+    },
+    "preserve": [
+      "E01 hard dependency and source-native PTS/timebase semantics",
+      "all valid original E01/E02 identity strings represented injectively without normalization",
+      "immutable ReviewBundle v1 history and v2 creation",
+      "historical E02/E03 contract, candidate and review bytes",
+      "E03 not ready before exact E02 acceptance and consumer reconciliation"
+    ],
+    "remaining_owner_decisions": [
+      "provider and trust bootstrap/policy owner",
+      "credential/key lifecycle",
+      "clock/skew and freshness limits",
+      "network authority if required",
+      "residual threat acceptance and production activation"
+    ],
+    "review": {
+      "required": "Fresh independent exact-byte architecture/security review",
+      "tests": "NONE_EXPECTED_DOCUMENTARY_REVIEW",
+      "authorizes_implementation": false
+    },
+    "implementation_admission": "NOT_AUTHORIZED",
+    "atlas_adoption": "NOT_AUTHORIZED",
+    "current_disposition": "DESIGN_REVIEW_PENDING"
+  }
+}
