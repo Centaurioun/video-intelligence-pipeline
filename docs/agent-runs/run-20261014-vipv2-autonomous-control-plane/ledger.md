@@ -35,22 +35,24 @@
 - Reviewer finding: the single journal event must bind the full `AdmissionIntent` and complete grant context, and atomically include the consumed attempt plus complete lease snapshot.
 - Coordinator ruling: journal append validation will use one observed `RefSnapshot` for head, entries and content construction, avoiding inconsistent multiple reads before expected-head publication.
 - Track B output is a measured local Git/worktree record; supplied `NativeObservation` remains `MATCHED` and `grant_eligible=False`.
-- The revised exact plan awaits independent acceptance before source writing. No Track A/B source writes have been dispatched.
+- Revised contract review: `ACCEPT_WITH_LIMITS` for plan commit `c9355ca9489e65d6aec650842b265f68d62a6e90` (tree `fda1cc42185804ab989439b5bcfbae0067bd3df6`), reviewer `/root/vipv2_track_ab_contract_review`.
+- Reviewer added that Track B must compare measured facts against explicit externally expected commit/tree/ref inputs; it must not infer expected identity from its measured repository.
+- Source writing may now begin within the exact path leases below.
 
 ## Task registry
 
 | Task | State | Exact scope | Dependency / next action |
 |---|---|---|---|
 | C Profile A→A2 bridge contract | ACCEPT_WITH_LIMITS | `9293ac5`; four-path delta | Reuse; attempt is bound but not consumed. |
-| A durable attempt consumption | CONTRACT_REVIEW_PENDING | attempt registry + bridge provenance + journal + lease registry and matching tests | Requires revised contract acceptance before source writes. |
-| B measured Git/worktree binding | CONTRACT_REVIEW_PENDING | new binder + one test module | Independent of A; no live native observation. |
+| A durable attempt consumption | IN_PROGRESS | isolated branch `codex/vipv2-attempt-consumption-20261014`; worktree `/Users/yusuf/.codex/worktrees/vipv2-attempt-registry-20261014/video-intelligence-pipeline`; exact base `c9355ca9489e65d6aec650842b265f68d62a6e90` | Worker owns attempt registry, bridge provenance, journal, lease registry and matching tests as assigned in the plan. |
+| B measured Git/worktree binding | IN_PROGRESS | isolated branch `codex/vipv2-git-source-binding-20261014`; worktree `/Users/yusuf/.codex/worktrees/vipv2-source-binding-20261014/video-intelligence-pipeline`; exact base `c9355ca9489e65d6aec650842b265f68d62a6e90` | Independent of A; no live native observation. |
 | D A4/I integration | BLOCKED_ON_A_AND_B | root-owned admission/control_entry paths | Start after A/B exact candidate review. |
 | E negative final verification | PENDING | affected focused synthetic test modules | After D. |
 
 ## Path/resource leases
 
 - Root is sole integration owner for A4/I files specified in the plan.
-- Track A and Track B use separate worktrees and exact path lists in the plan; branch binding is pending contract acceptance.
+- Track A and Track B use separate named branches and clean worktrees at the exact same base. Contract review has accepted the plans with limits.
 - One worker owns each assigned set; no child delegation.
 - Resource: lightweight CPU only; no HEAVY_CPU, MPS or FFMPEG allocation needed.
 
