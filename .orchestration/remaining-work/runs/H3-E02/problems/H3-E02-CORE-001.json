@@ -1,0 +1,39 @@
+{
+  "schema_version": "remaining-work-problem.v1",
+  "problem_id": "H3-E02-CORE-001",
+  "task_id": "H3-E02",
+  "status": "OPEN_CONTRACT_LINEAGE_RECONCILIATION_REQUIRED",
+  "classification": "FROZEN_CORE_CANDIDATE_MISMATCH",
+  "scope": "The current versioned E02 Frozen Core is not the exact core bound to the independently accepted E02-R candidate.",
+  "accepted_candidate": {
+    "commit": "e18984fb747b1afba81bbd9eedf6c934aa47d240",
+    "tree": "21804c960b27bd7a6e0102b0e965e4fa96bf6270",
+    "parent": "08f90528a04aa0188ac6df6c66f2989abd8ea0ed",
+    "core_path": ".orchestration/remaining-work/prompts/H3-E02/v1.0.1/core.md",
+    "core_sha256": "014187b9eb8b65acf05795b907b696b12ae1d4af2bee7ec4324fac4979d3f585",
+    "core_blob": "851eadcc2cf29750d50e9cd610d473d838110bc1",
+    "receipt": ".orchestration/area-control/E/receipts/H3-E02-R-acceptance-20261006-g05.json",
+    "receipt_disposition": "ACCEPTED_H3_E02_R_CANDIDATE_PENDING_E03_CONSUMER_FINGERPRINT_RECONCILIATION",
+    "reported_focused_tests": "56 passed"
+  },
+  "current_core": {
+    "source_commit": "5e60f332f2c1d8be39a4c7f9250a901dad24ed11",
+    "source_tree": "7031d7f065055b0fcfa5bed4ec46851810a8421c",
+    "path": ".orchestration/remaining-work/prompts/H3-E02/v1.0.1/core.md",
+    "sha256": "f545fe1b4fb9e0e79d1533a4465c49b7605dee7b580c3a72694a1e4ccd42e2c6",
+    "blob": "e8c7f521"
+  },
+  "observed_contract_delta": [
+    "The current core removes the exact E01-bound timebase requirements present in the accepted core.",
+    "The current core removes ReviewBundle v2 and historical-v1 immutability policy.",
+    "The current core removes the E03 consumer-reconciliation boundary and Milestone A/Problem-OPEN constraints.",
+    "The current core adds closure/fingerprint wording under the same version label; no independent acceptance receipt for this exact core was observed."
+  ],
+  "additional_evidence": {
+    "integration_review": "5e60 integration adoption review is REQUEST_CHANGES with a blocking finding.",
+    "combined_compatibility": "E01/MAT1 combined check recorded 6 failed and 136 passed; see 5e60f332f2c1d8be39a4c7f9250a901dad24ed11:.orchestration/goals/C04_E05_SHARED_CANONICAL_ADOPTION_AND_F02_READINESS/problems/C04-E01-E02-BOUNDARY-COMPAT-001.json (blob b942620783e8a20ab4bd5d211d2e721ae2a23ec8).",
+    "source_test_changes": "NONE"
+  },
+  "required_resolution": "Keep the accepted e189 candidate and receipt as historical candidate-level evidence. Resolve only by restoring the exact accepted core identity as an explicit versioned source, or by obtaining an explicitly authorized, independently reviewed and exactly verified successor core/candidate. Do not rewrite frozen core in this reconciliation.",
+  "current_disposition": "DIRTY_BY_CONTRACT_DELTA; no E02 worker dispatch is authorized by this record."
+}
