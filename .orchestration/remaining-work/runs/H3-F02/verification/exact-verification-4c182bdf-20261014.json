@@ -1,0 +1,75 @@
+{
+  "schema_version": "remaining-work-verification-receipt.v1",
+  "task_id": "H3-F02",
+  "verdict": "VERIFIED_PASS_WITH_LIMITS",
+  "candidate": {
+    "sha": "4c182bdf1fa0b1addb9961dc4fea6e905a4de633",
+    "tree": "018bdfaab51cb5c27b6cdba9f00d9342027af61e",
+    "parent_sha": "0d8b91f26d8424ce78b1c5121a93d9ac416284cb",
+    "changed_paths": [
+      ".orchestration/remaining-work/runs/H3-F02/receipt.json"
+    ],
+    "source_test_paths_unchanged_from_tested_parent": true
+  },
+  "consumed_contracts": {
+    "gate2_synthetic_candidate": "88bff2e1be00bf3717a48c00a3529cabce3d16b5",
+    "persistent_index_attempt4": "279c585d62becee5d369077c063d634fe54524a5",
+    "real_source_fvs_reconciliation": "18f4817073e24a24661bdb8e8f49fb0c5fdf2d22",
+    "canonical_contracts": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b",
+    "resource_policy_v5": "4e6f887a5b1e6b9855736adfe63fc6ac93ea5da9",
+    "gate2_faults_candidate": "5fe858a9087e8c2a7bc8eb1cff4bb6590d06d2f1",
+    "gate2_workload_candidate": "07a009b09890f7bede1087874e9242e064d8aacb",
+    "gate2_model_candidate": "b3808a664c4e78a504d642c734277bbf833bdb3d",
+    "gate2_experiments_candidate": "0a4e1f57274ea1b7575ac6e0b96327fd1e515a9c"
+  },
+  "source_test_blobs": {
+    "src/gate2/workload.py": "dcba4d5163f36a118a2095b198b4310b17f9899a",
+    "src/gate2/faults.py": "77927bf1e243dce448585b4823db5c5aa672026e",
+    "src/gate2/recovery.py": "a13fedb5776f08371fcf653157fccd27d130279d",
+    "tests/gate2/unit/test_workload.py": "f1c4273976f15035090af5f44dcfc7fd6ae5ee13",
+    "tests/gate2/unit/test_faults.py": "1dbe31b580c084c999e5bd22989bfc04f714fa72",
+    "tests/gate2/integration/test_recovery_apparatus.py": "98f4b5c4aa30db3e3f5ebaeecceaa7abd00bdeba"
+  },
+  "focused_tests": {
+    "command": "PYTHONPATH=experiments:src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/gate2/unit/test_workload.py tests/gate2/unit/test_faults.py tests/gate2/integration/test_recovery_apparatus.py",
+    "reported_result": "60 passed in 0.09s",
+    "executed_at_candidate_parent": "0d8b91f26d8424ce78b1c5121a93d9ac416284cb",
+    "evidence_source": "candidate-bound H3-F02 receipt.json",
+    "execution_classification": "HISTORICAL_REPORTED_AND_BLOB_BOUND; NOT_RERUN_IN_THIS_VERIFICATION"
+  },
+  "independent_reviews": [
+    {
+      "path": ".orchestration/remaining-work/runs/H3-F02/verification/feature-review-4c182bdf.json",
+      "blob": "29f0ef86852e3665c54888ff7b1c7183c63a946e",
+      "disposition": "ACCEPT_WITH_LIMITS",
+      "reviewer_identity": "/root/f02_exact_candidate_feature_review",
+      "tests_executed": "NONE"
+    },
+    {
+      "native_thread_id": "01a138a6-b08c-7981-a9e6-3f971543222c",
+      "turn_id": "01a138a6-b4f5-76a2-bc66-de3c47d1acde",
+      "project_id": "1c15c3b9-5df2-46fb-9d3b-285b8c2189ee",
+      "worktree": "/Users/yusuf/.codex/worktrees/9dcd/video-intelligence-pipeline",
+      "candidate_binding": "4c182bdf1fa0b1addb9961dc4fea6e905a4de633/018bdfaab51cb5c27b6cdba9f00d9342027af61e",
+      "disposition": "ACCEPT_WITH_LIMITS",
+      "scope": "Read-only exact-candidate, source/test blob and historical test receipt reconciliation",
+      "tests_executed": "NONE"
+    }
+  ],
+  "own_verification": {
+    "candidate_commit_tree_parent": "PASS",
+    "candidate_changed_paths": "PASS",
+    "six_source_test_blob_identities": "PASS",
+    "historical_test_result_direct_execution": "NOT_OBSERVED",
+    "tests_executed_by_this_controller": "NONE",
+    "provider_model_media_or_operational_activity": "NONE"
+  },
+  "limitations": [
+    "Synthetic and fake-adapter evidence only.",
+    "The recorded 60-test execution is historical; this verification did not rerun it or independently inspect a raw test log.",
+    "No live dependency validation, real concurrency, protected-media handling, archive reliability or scale, or runtime behavior is established.",
+    "H3-F03 remains DIRTY_BY_CONTRACT_DELTA; H3-F02 completion does not make F03 READY."
+  ],
+  "controller_base_sha": "e8a3544195fd89c437fff74097cc9024902af5ee",
+  "verified_at": "2026-10-14"
+}

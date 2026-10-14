@@ -724,7 +724,7 @@
       "title": "Implement Task-5 byte-exact SignedImageProjection materialization",
       "parent_id": "H2-A2",
       "weight": 4,
-      "state": "READY",
+      "state": "PARKED",
       "candidate_generation": null,
       "dependencies": [
         {
@@ -761,9 +761,11 @@
       "executor_mode": "PARALLEL_PORTFOLIO",
       "prompt_core_ref": ".orchestration/remaining-work/prompts/H3-A03/core.md",
       "prompt_core_sha256": "17799539525c6f9c4f213ebbabe0e6cd77b636447259acfaf8bd0233456b54db",
-      "overlay_ref": ".orchestration/remaining-work/prompts/H3-A03/overlay-authority-reconciliation-001.json",
+      "overlay_ref": ".orchestration/remaining-work/prompts/H3-A03/overlay-successor-002-20261014.json",
       "verification_ref": null,
-      "problem_ids": [],
+      "problem_ids": [
+        "H3-A03-LAUNCH-LINEAGE-001"
+      ],
       "unlocks": [
         "H3-A04"
       ],
@@ -2227,7 +2229,7 @@
       "title": "Build bounded synthetic/generated workload, fault, restart, and recovery apparatus against current index/FVS surfaces",
       "parent_id": "H2-F2",
       "weight": 2,
-      "state": "BUILD_GREEN",
+      "state": "VERIFIED",
       "candidate_generation": {
         "sha": "4c182bdf1fa0b1addb9961dc4fea6e905a4de633",
         "tree": "018bdfaab51cb5c27b6cdba9f00d9342027af61e",
@@ -2312,7 +2314,7 @@
       "prompt_core_ref": ".orchestration/remaining-work/prompts/H3-F02/core.md",
       "prompt_core_sha256": "59079ef8cdab590c6c0aadb0e421688102fbf6a72b2cd5fa7e4d6c1ba87f8318",
       "overlay_ref": ".orchestration/remaining-work/prompts/H3-F02/overlay-successor-001.json",
-      "verification_ref": ".orchestration/remaining-work/runs/H3-F02/verification/feature-review-4c182bdf.json",
+      "verification_ref": ".orchestration/remaining-work/runs/H3-F02/verification/exact-verification-4c182bdf-20261014.json",
       "problem_ids": [],
       "unlocks": [
         "H3-F03"

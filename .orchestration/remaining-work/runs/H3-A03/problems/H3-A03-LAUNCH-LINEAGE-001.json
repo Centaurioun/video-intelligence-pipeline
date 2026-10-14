@@ -1,0 +1,68 @@
+{
+  "schema_version": "remaining-work-problem.v1",
+  "problem_id": "H3-A03-LAUNCH-LINEAGE-001",
+  "task_id": "H3-A03",
+  "status": "OPEN_RECONCILIATION_REQUIRED",
+  "classification": "STALE_LAUNCH_BASE_AND_UNRESOLVED_DEPENDENCY_MATERIALIZATION",
+  "scope": "The existing A03 overlay is stale against current main. Exact A02 ancestry is absent from main, and the three A03 source/test write-domain paths were independently added with different blobs on main and the required A02 candidate lineage.",
+  "frozen_core": {
+    "path": ".orchestration/remaining-work/prompts/H3-A03/core.md",
+    "sha256": "17799539525c6f9c4f213ebbabe0e6cd77b636447259acfaf8bd0233456b54db"
+  },
+  "previous_overlay": {
+    "path": ".orchestration/remaining-work/prompts/H3-A03/overlay-authority-reconciliation-001.json",
+    "base_sha": "d6309b247a4336c65484d00c3c5a530aa7c3fe64",
+    "dependency_sha": "49b62f27fa70f499fac3cab3c3c9dded1054bd2a"
+  },
+  "current_authoritative_refs": {
+    "controller_head": "e8a3544195fd89c437fff74097cc9024902af5ee",
+    "current_main_sha": "49da45ed22eaa9e033b28a1882f3bf111a4576e0",
+    "required_A02_candidate_sha": "49b62f27fa70f499fac3cab3c3c9dded1054bd2a",
+    "required_A02_tree": "88d420d9948929252dec740a4f0eeeca07d39856",
+    "current_main_contains_A02_candidate": false
+  },
+  "preflight": {
+    "command": "PYTHONPATH=src:. python3 scripts/preflight-remaining-work-launch.py packet --task-id H3-A03 --overlay .orchestration/remaining-work/prompts/H3-A03/overlay-authority-reconciliation-001.json --root .",
+    "status": "FAIL",
+    "recommended_state": "PARKED",
+    "problems": [
+      "task_relevant_main_delta:AGENTS.md,src/gate0/feasibility/macos_stage_b_evidence_projection.py,tests/gate0/unit/evidence_dag_fixtures.py,tests/gate0/unit/test_evidence_projection.py"
+    ]
+  },
+  "merge_evidence": {
+    "main_A02_merge_base": "2aa473ce8b7fa73ff686bffa93faa3e8fcd7381b",
+    "main_A02_candidate_is_ancestor": false,
+    "files": {
+      "src/gate0/feasibility/macos_stage_b_evidence_projection.py": {
+        "common_ancestor_blob": null,
+        "current_main_blob": "a4c00ba984d0950a0686a6fbcc0bd8ef28598ce2",
+        "required_A02_blob": "fb370349d2e1652adc1eb56ccd9f1dedbe41fbd0"
+      },
+      "tests/gate0/unit/evidence_dag_fixtures.py": {
+        "common_ancestor_blob": null,
+        "current_main_blob": "dd5666c369acafdef9ffd18280e80be0bd88b4b5",
+        "required_A02_blob": "42f9d1ce2e5b29a7e0081acab4f24937a24c0638"
+      },
+      "tests/gate0/unit/test_evidence_projection.py": {
+        "common_ancestor_blob": null,
+        "current_main_blob": "b6fd06d73d8ef9984d105402793598a7b160e052",
+        "required_A02_blob": "6a8c001eda81cc7dd395fe1dbc0952f62b9b47cc"
+      }
+    },
+    "materialized_base_verifier_support": "No A03-specific materialized-base profile exists; explicit profiles are limited to E02 and C03."
+  },
+  "candidate_acceptance_lineage": {
+    "historical_verification_receipt": ".orchestration/remaining-work/runs/H3-A03/verifications/exact-verification-20261007.json at bafd2ec1",
+    "candidate_sha": "db7b5c665e985727913f991621b105f5ac5a615e",
+    "candidate_tree": "6cc7e58511fd1b05c2f46c8cdf6cb9eb7c2deede",
+    "parent_sha": "49b62f27fa70f499fac3cab3c3c9dded1054bd2a",
+    "historical_verdict": "VERIFIED_PASS",
+    "historical_reported_tests": "7 passed focused and 148 passed full; historical receipt data, not rerun in this reconciliation",
+    "feature_review_receipt": ".orchestration/remaining-work/runs/H3-A03/reviews/feature-review-accepted-20261007.json at bafd2ec1",
+    "feature_review_disposition": "NO_FINDINGS",
+    "feature_review_binding_limit": "The feature-review receipt records candidate_sha db7b5c66e5e985727913f991621b105f5ac5a615e, which does not resolve as a local Git object and differs from the verifier candidate SHA; it records the same candidate_tree. The review's exact commit-SHA binding is therefore not independently established by the receipt text.",
+    "current_main_adoption": "NOT_ESTABLISHED; the accepted historical candidate is not an ancestor of current main and its required A02 parent is not an ancestor of current main."
+  },
+  "required_resolution": "Resolve the exact historical feature-review SHA/tree binding and establish an independently reviewed, authorized conflict-resolution/source-base route for the three A03 paths, whose current-main blobs differ from the required A02 candidate blobs. Do not choose either side, invent predecessor files, or weaken the frozen contract by metadata update.",
+  "current_disposition": "PARKED_NOT_LAUNCHED; HISTORICAL_VERIFICATION_PASS_RECORDED; CURRENT_BASE_ADOPTION_AND_DEPENDENCY_MATERIALIZATION_UNRESOLVED. No A03 native implementation/verification dispatch is admitted by this record."
+}
