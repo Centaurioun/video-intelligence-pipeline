@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import subprocess
 import os
+from dataclasses import replace
 
 import pytest
 
@@ -33,7 +34,7 @@ def expected(path):
     return GitSourceExpectation(
         repository_root=str(path), head_commit=head, head_tree=git(path, "rev-parse", "HEAD^{tree}"),
         branch=git(path, "symbolic-ref", "--short", "HEAD"), ref_target=head,
-        source_identity="synthetic-source-v1", git_dir=str((path / ".git").resolve()),
+        expected_source_identity="synthetic-source-v1", git_dir=str((path / ".git").resolve()),
     )
 
 
@@ -48,14 +49,15 @@ def test_clean_named_branch_measures_exact_local_source(repo):
     assert got.branch == "master" or got.branch == "main"
     assert got.ref_target == got.head_commit
     assert got.clean is True and got.has_untracked is False
-    assert got.source_identity == "synthetic-source-v1"
+    assert got.expected_source_identity == "synthetic-source-v1"
     assert got.evidence == "MEASURED" and got.grant_eligible is False
 
 
 def test_detached_head_refused(repo):
     exp = expected(repo)
     git(repo, "checkout", "--detach", "HEAD")
-    assert measure_git_source(exp).status == "REFUSED_DETACHED_HEAD"
+    got = measure_git_source(exp)
+    assert got.status == "REFUSED_DETACHED_HEAD", got
 
 
 @pytest.mark.parametrize("untracked", [False, True])
@@ -72,29 +74,25 @@ def test_dirty_or_untracked_worktree_refused(repo, untracked):
 
 @pytest.mark.parametrize("field", ["head_commit", "head_tree", "ref_target"])
 def test_stale_expected_identity_refused(repo, field):
-    from dataclasses import replace
     exp = expected(repo)
     wrong = "0" * 40 if getattr(exp, field) != "0" * 40 else "1" * 40
     assert measure_git_source(replace(exp, **{field: wrong})).status == "REFUSED_STALE_OR_MISMATCHED_SOURCE"
 
 
 def test_mismatched_root_and_git_directory_refused(repo, tmp_path):
-    from dataclasses import replace
     exp = expected(repo)
     other = tmp_path / "other"
     other.mkdir()
-    assert measure_git_source(replace(exp, repository_root=str(other))).status == "REFUSED_WORKTREE_IDENTITY"
+    assert measure_git_source(replace(exp, repository_root=str(other))).status == "REFUSED_GIT_MEASUREMENT"
     assert measure_git_source(replace(exp, git_dir=str(other))).status == "REFUSED_WORKTREE_IDENTITY"
 
 
 @pytest.mark.parametrize("field,value", [("head_commit", "HEAD"), ("head_tree", "--help"), ("ref_target", "refs/heads/main"), ("branch", "--upload-pack=evil")])
 def test_bad_expected_values_refused_before_git_invocation(repo, field, value):
-    from dataclasses import replace
     assert measure_git_source(replace(expected(repo), **{field: value})).status == "REFUSED_BAD_EXPECTATION"
 
 
 def test_no_caller_value_can_become_a_git_command_argument(repo, monkeypatch):
-    from dataclasses import replace
     import vip_v2_portfolio.git_source_binding as binding
 
     calls = []
@@ -103,6 +101,39 @@ def test_no_caller_value_can_become_a_git_command_argument(repo, monkeypatch):
         calls.append(argv)
         return real_run(argv, **kwargs)
     monkeypatch.setattr(binding.subprocess, "run", record)
-    assert measure_git_source(replace(expected(repo), source_identity="caller; --upload-pack=bad")).status == "MEASURED"
+    assert measure_git_source(replace(expected(repo), expected_source_identity="caller; --upload-pack=bad")).status == "MEASURED"
     assert all("caller; --upload-pack=bad" not in argv for argv in calls)
     assert all(argv[0] == "git" and "--upload-pack=bad" not in argv for argv in calls)
+
+
+def test_status_disables_configured_fsmonitor_helper(repo, tmp_path):
+    marker = tmp_path / "fsmonitor-ran"
+    helper = tmp_path / "fsmonitor.sh"
+    helper.write_text(f"#!/bin/sh\ntouch '{marker}'\necho token\n")
+    helper.chmod(0o755)
+    git(repo, "config", "core.fsmonitor", str(helper))
+    got = measure_git_source(expected(repo))
+    assert got.status == "MEASURED"
+    assert not marker.exists()
+
+
+def test_unexpected_symbolic_ref_failure_is_generic_refusal(repo, monkeypatch):
+    import vip_v2_portfolio.git_source_binding as binding
+    exp = expected(repo)
+    real_run = binding.subprocess.run
+
+    def fail_symbolic_ref(argv, **kwargs):
+        if "symbolic-ref" in argv:
+            return subprocess.CompletedProcess(argv, 128, "", "unexpected config/helper failure")
+        return real_run(argv, **kwargs)
+
+    monkeypatch.setattr(binding.subprocess, "run", fail_symbolic_ref)
+    assert measure_git_source(exp).status == "REFUSED_GIT_MEASUREMENT"
+
+
+def test_symlink_root_is_normalized_and_bound_to_target(repo, tmp_path):
+    link = tmp_path / "repo-link"
+    link.symlink_to(repo, target_is_directory=True)
+    got = measure_git_source(replace(expected(repo), repository_root=str(link)))
+    assert got.status == "MEASURED"
+    assert got.repository_root == str(repo.resolve())

@@ -18,7 +18,7 @@ class GitSourceExpectation:
     head_tree: str
     branch: str
     ref_target: str
-    source_identity: str
+    expected_source_identity: str
     git_dir: str | None = None
     worktree_identity: str | None = None
 
@@ -35,7 +35,7 @@ class GitSourceMeasurement:
     ref_target: str | None = None
     clean: bool = False
     has_untracked: bool = True
-    source_identity: str | None = None
+    expected_source_identity: str | None = None
     evidence: str = "MEASURED"
     native_evidence: str | None = None
     grant_eligible: bool = False
@@ -57,9 +57,16 @@ def _valid_expectation(expected: object) -> bool:
         or expected.branch.endswith((".", "/", ".lock"))
     ):
         return False
-    if not isinstance(expected.source_identity, str) or not expected.source_identity:
+    if not isinstance(expected.expected_source_identity, str) or not expected.expected_source_identity:
         return False
     return all(value is None or (isinstance(value, str) and bool(value)) for value in (expected.git_dir, expected.worktree_identity))
+
+
+class _GitCommandError(RuntimeError):
+    def __init__(self, returncode: int, stderr: str) -> None:
+        super().__init__("git measurement command failed")
+        self.returncode = returncode
+        self.stderr = stderr
 
 
 def _git(root: str, *args: str) -> str:
@@ -71,7 +78,7 @@ def _git(root: str, *args: str) -> str:
         env.pop(key, None)
     env.update({"GIT_OPTIONAL_LOCKS": "0", "GIT_TERMINAL_PROMPT": "0"})
     result = subprocess.run(
-        ["git", "-C", root, *args],
+        ["git", "-c", "core.fsmonitor=false", "-c", "core.untrackedCache=false", "-C", root, *args],
         check=False,
         capture_output=True,
         text=True,
@@ -79,7 +86,7 @@ def _git(root: str, *args: str) -> str:
         env=env,
     )
     if result.returncode != 0:
-        raise RuntimeError("git measurement command failed")
+        raise _GitCommandError(result.returncode, result.stderr)
     return result.stdout.strip()
 
 
@@ -97,8 +104,11 @@ def measure_git_source(expected: GitSourceExpectation) -> GitSourceMeasurement:
         tree = _git(root, "rev-parse", "--verify", "HEAD^{tree}")
         try:
             symbolic = _git(root, "symbolic-ref", "--quiet", "--short", "HEAD")
-        except RuntimeError:
-            symbolic = ""
+        except _GitCommandError as error:
+            if error.returncode == 1:
+                symbolic = ""
+            else:
+                raise
         branch = symbolic if symbolic else None
         full_ref = f"refs/heads/{branch}" if branch is not None else None
         target = _git(root, "rev-parse", "--verify", full_ref) if full_ref else None
@@ -109,17 +119,9 @@ def measure_git_source(expected: GitSourceExpectation) -> GitSourceMeasurement:
         identity = f"{common_dir}::{git_dir}"
         measured = GitSourceMeasurement(
             "MEASURED", root, git_dir, identity, commit, tree, branch, target,
-            clean, untracked, expected.source_identity,
+            clean, untracked, expected.expected_source_identity,
         )
     except (OSError, RuntimeError, ValueError):
-        try:
-            supplied_root = str(Path(expected.repository_root).expanduser().resolve())
-            if expected.git_dir is not None:
-                return GitSourceMeasurement("REFUSED_WORKTREE_IDENTITY")
-            if supplied_root != str(Path(expected.repository_root).expanduser()):
-                return GitSourceMeasurement("REFUSED_WORKTREE_IDENTITY")
-        except OSError:
-            pass
         return GitSourceMeasurement("REFUSED_GIT_MEASUREMENT")
 
     expected_root = str(Path(expected.repository_root).expanduser().resolve(strict=True))
