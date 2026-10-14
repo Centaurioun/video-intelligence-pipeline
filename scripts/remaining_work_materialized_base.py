@@ -4,6 +4,7 @@ from __future__ import annotations
 import hashlib
 import json
 import subprocess
+from datetime import datetime, timezone
 from pathlib import Path
 
 TASK_ID = "H3-E02"
@@ -31,6 +32,11 @@ A03_PROFILE_VERSION = "1.0.1"
 A03_OVERLAY = ".orchestration/remaining-work/prompts/H3-A03/overlay-materialized-base-v1.0.1.json"
 A03_RECORD = ".orchestration/remaining-work/runs/H3-A03/materialized-base-reconciliation-v1.0.1.json"
 A03_DEPENDENCY_SHA = "49b62f27fa70f499fac3cab3c3c9dded1054bd2a"
+A03_DEPENDENCY_TREE = "88d420d9948929252dec740a4f0eeeca07d39856"
+A03_OWNER_AUTH_REF = {
+    "path": "docs/agent-runs/run-20261003-gate0-successor-authority-v1/owner-implementation-authorization.json",
+    "sha256": "ce17ee6c3bc4952c48c308fbf6789a0a20bb329674e120c3b4e84c4aadecb6f6",
+}
 A03_HISTORICAL_CANDIDATE = "db7b5c665e985727913f991621b105f5ac5a615e"
 A03_HISTORICAL_SOURCE_BLOBS = {
     "src/gate0/feasibility/macos_stage_b_evidence_projection.py": "a4c00ba984d0950a0686a6fbcc0bd8ef28598ce2",
@@ -75,6 +81,36 @@ def _git(root: Path, *args: str) -> subprocess.CompletedProcess[str]:
 def _blob(root: Path, revision: str, path: str) -> str | None:
     result = _git(root, "rev-parse", "--verify", f"{revision}:{path}")
     return result.stdout.strip() if result.returncode == 0 else None
+
+
+def _read_bound_json(root: Path, reference: object, *, revision: str | None = None) -> dict | None:
+    if not isinstance(reference, dict):
+        return None
+    path, expected_digest = reference.get("path"), reference.get("sha256")
+    if not isinstance(path, str) or not isinstance(expected_digest, str):
+        return None
+    relative = Path(path)
+    if relative.is_absolute() or ".." in relative.parts or relative.as_posix() != path:
+        return None
+    target = root / relative
+    try:
+        target.resolve(strict=True).relative_to(root.resolve())
+        if target.is_symlink():
+            return None
+        raw = target.read_bytes()
+        value = json.loads(raw)
+    except (OSError, ValueError, UnicodeDecodeError, json.JSONDecodeError):
+        return None
+    if hashlib.sha256(raw).hexdigest() != expected_digest or not isinstance(value, dict):
+        return None
+    if revision is not None:
+        object_id = subprocess.run(
+            ["git", "-C", str(root), "hash-object", "--stdin"],
+            input=raw, capture_output=True, check=False,
+        ).stdout.decode().strip()
+        if not object_id or _blob(root, revision, path) != object_id:
+            return None
+    return value
 
 
 def validate_materialized_base(
@@ -229,14 +265,27 @@ def _validate_a03_profile(
         return "materialized_base_reconciliation_unavailable"
     if hashlib.sha256(raw).hexdigest() != refs.get("sha256"):
         return "materialized_base_reconciliation_digest_mismatch"
+    record_blob = subprocess.run(
+        ["git", "-C", str(root), "hash-object", "--stdin"], input=raw, capture_output=True, check=False,
+    ).stdout.decode().strip()
+    if not record_blob or _blob(root, generated_at_head, A03_RECORD) != record_blob:
+        return "materialized_base_generated_at_head_mismatch"
     if not isinstance(record, dict) or record.get("schema_version") != "remaining-work-a03-materialized-base-reconciliation.v1":
         return "materialized_base_reconciliation_invalid"
+    dependency_tree = _git(root, "rev-parse", f"{dependency_sha}^{{tree}}")
+    controller_tree = _git(root, "rev-parse", f"{controller_sha}^{{tree}}")
+    if dependency_tree.returncode != 0 or dependency_tree.stdout.strip() != A03_DEPENDENCY_TREE:
+        return "materialized_base_dependency_tree_mismatch"
+    if controller_tree.returncode != 0:
+        return "materialized_base_controller_base_mismatch"
     expected_identity = {
         "task_id": A03_TASK_ID,
         "profile_id": A03_PROFILE_ID,
         "profile_version": A03_PROFILE_VERSION,
         "controller_base_sha": controller_sha,
         "dependency_sha": dependency_sha,
+        "dependency_tree": A03_DEPENDENCY_TREE,
+        "controller_base_tree": controller_tree.stdout.strip(),
         "materialization_commit": materialization_sha,
         "ordered_parents": [controller_sha, dependency_sha],
     }
@@ -266,21 +315,36 @@ def _validate_a03_profile(
     if not isinstance(manifest, dict) or set(manifest) != A03_PATHS:
         return "materialized_base_product_blob_manifest_missing"
     for path, entry in manifest.items():
-        if (not isinstance(entry, dict)
-                or entry.get("controller_blob") != _blob(root, controller_sha, path)
-                or entry.get("dependency_blob") != _blob(root, dependency_sha, path)
-                or entry.get("result_blob") != _blob(root, materialization_sha, path)):
+        if not isinstance(entry, dict):
+            return "materialized_base_product_blob_mismatch"
+        controller_blob = _blob(root, controller_sha, path)
+        dependency_blob = _blob(root, dependency_sha, path)
+        result_blob = _blob(root, materialization_sha, path)
+        if (not all(isinstance(blob, str) and len(blob) == 40 for blob in (controller_blob, dependency_blob, result_blob))
+                or entry.get("controller_blob") != controller_blob
+                or entry.get("dependency_blob") != dependency_blob
+                or entry.get("result_blob") != result_blob):
             return "materialized_base_product_blob_mismatch"
         if entry.get("disposition") not in {"SAME_BLOB_RETAINED", "REVIEWED_COMBINATION"}:
             return "materialized_base_reconciliation_evidence_mismatch"
         review = entry.get("review_binding")
+        receipt = _read_bound_json(root, review.get("receipt_ref"), revision=generated_at_head) if isinstance(review, dict) else None
         if (not isinstance(review, dict) or review.get("input_blobs") != [entry.get("controller_blob"), entry.get("dependency_blob")]
                 or review.get("result_blob") != entry.get("result_blob")
                 or review.get("materialization_commit") != materialization_sha
                 or review.get("frozen_core_sha256") != "17799539525c6f9c4f213ebbabe0e6cd77b636447259acfaf8bd0233456b54db"
-                or review.get("disposition") not in {"ACCEPT", "ACCEPT_WITH_LIMITS"}
-                or not isinstance(review.get("receipt_ref"), str) or not review["receipt_ref"]
-                or not isinstance(review.get("reviewer"), str) or not review["reviewer"]):
+                or receipt is None
+                or receipt.get("schema_version") != "remaining-work-a03-path-review.v1"
+                or receipt.get("task_id") != A03_TASK_ID
+                or receipt.get("controller_blob") != entry.get("controller_blob")
+                or receipt.get("dependency_blob") != entry.get("dependency_blob")
+                or receipt.get("result_blob") != entry.get("result_blob")
+                or receipt.get("materialization_commit") != materialization_sha
+                or receipt.get("frozen_core_sha256") != "17799539525c6f9c4f213ebbabe0e6cd77b636447259acfaf8bd0233456b54db"
+                or receipt.get("disposition") not in {"ACCEPT", "ACCEPT_WITH_LIMITS"}
+                or not isinstance(receipt.get("reviewer"), str) or not receipt["reviewer"]
+                or review.get("reviewer") != receipt.get("reviewer")
+                or review.get("disposition") != receipt.get("disposition")):
             return "materialized_base_path_review_binding_mismatch"
     if record.get("historical_candidate_sha") != A03_HISTORICAL_CANDIDATE:
         return "materialized_base_reconciliation_evidence_mismatch"
@@ -294,11 +358,39 @@ def _validate_a03_profile(
     if _git(root, "merge-base", "--is-ancestor", materialization_sha, generated_at_head).returncode != 0:
         return "materialized_base_generated_at_head_mismatch"
     if (overlay.get("open_problem_ids") != []
-            or not isinstance(overlay.get("implementation_authorization_ref"), dict)
-            or not isinstance(overlay.get("resource_leases"), dict)
-            or not isinstance(overlay.get("contract_fingerprints"), dict)
-            or not isinstance(overlay.get("exclusive_path_lease_ref"), dict)):
+            or overlay.get("contract_fingerprints") != {item.get("id"): item.get("fingerprint") for item in node.get("consumed_contracts", [])}
+            or overlay.get("implementation_authorization_ref") != A03_OWNER_AUTH_REF
+            or overlay.get("contract_deltas") != []):
         return "materialized_base_admission_authority_missing"
+    owner_auth = _read_bound_json(root, A03_OWNER_AUTH_REF)
+    if (owner_auth is None or owner_auth.get("status") != "AUTHORIZED_FOR_IMPLEMENTATION_AND_TEST_EXECUTION"
+            or A03_TASK_ID not in owner_auth.get("scope", {}).get("task_ids", [])):
+        return "materialized_base_admission_authority_missing"
+    task_grant = _read_bound_json(root, overlay.get("task_grant_ref"), revision=generated_at_head)
+    if (task_grant is None or task_grant.get("schema_version") != "remaining-work-task-grant.v1"
+            or task_grant.get("task_id") != A03_TASK_ID or task_grant.get("status") != "ACTIVE"
+            or task_grant.get("base_sha") != controller_sha or task_grant.get("dependency_sha") != dependency_sha
+            or task_grant.get("write_domain") != sorted(A03_PATHS | {".orchestration/remaining-work/runs/H3-A03"})):
+        return "materialized_base_task_grant_invalid"
+    path_lease = _read_bound_json(root, overlay.get("exclusive_path_lease_ref"), revision=generated_at_head)
+    if (path_lease is None or path_lease.get("schema_version") != "remaining-work-path-lease.v1"
+            or path_lease.get("task_id") != A03_TASK_ID or path_lease.get("status") != "ACTIVE"
+            or path_lease.get("base_sha") != controller_sha
+            or path_lease.get("paths") != sorted(A03_PATHS | {".orchestration/remaining-work/runs/H3-A03"})):
+        return "materialized_base_path_lease_invalid"
+    resource_lease = _read_bound_json(root, overlay.get("resource_lease_ref"), revision=generated_at_head)
+    if (resource_lease is None or resource_lease.get("schema_version") != "remaining-work-resource-lease.v1"
+            or resource_lease.get("task_id") != A03_TASK_ID or resource_lease.get("status") != "ACTIVE"
+            or resource_lease.get("resource_class") != "LIGHTWEIGHT_CPU_TEST"
+            or not isinstance(resource_lease.get("capacity"), int) or resource_lease["capacity"] < 1
+            or not isinstance(resource_lease.get("expires_at"), str)):
+        return "materialized_base_resource_lease_invalid"
+    try:
+        expiry = datetime.fromisoformat(resource_lease["expires_at"].replace("Z", "+00:00"))
+        if expiry.tzinfo is None or expiry <= datetime.now(timezone.utc):
+            return "materialized_base_resource_lease_invalid"
+    except ValueError:
+        return "materialized_base_resource_lease_invalid"
     return None
 
 
