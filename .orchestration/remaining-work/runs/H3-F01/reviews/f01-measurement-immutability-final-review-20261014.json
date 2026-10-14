@@ -1,0 +1,43 @@
+{
+  "schema_version": "remaining-work-review.v1",
+  "review_id": "F01-MEASUREMENT-IMMUTABILITY-FINAL-REVIEW-20261014",
+  "disposition": "NEEDS_WORK",
+  "scope": "Independent read-only exact-candidate review; no tests executed.",
+  "candidate": {
+    "branch": "codex/f01-final-review-20261014",
+    "sha": "952871740fb25ac4fb815394672c9ba71d8856d8",
+    "tree": "10286843d4572ec14a20e0c102bf68bd70b6793f",
+    "base_sha": "cf8567cbbba321e79059b5e029e58c326dee9d01",
+    "base_tree": "9d9b34accb355024b1936ebee08af5d7e158c36f",
+    "base_is_ancestor": true
+  },
+  "changed_paths": [
+    ".orchestration/remaining-work/runs/H3-F01/repairs/measurement-set-snapshot-repair-20261014.json",
+    "src/gate2/measure.py",
+    "tests/gate2/unit/test_measure.py"
+  ],
+  "findings": [
+    {
+      "id": "F01-MI-01",
+      "severity": "P2",
+      "path": "src/gate2/measure.py",
+      "area": "Measurement direct-construction invariants",
+      "detail": "Measurement.__post_init__ validates NOT_OBSERVED shape and validates numeric value/evidence class, but a directly constructed measured record can still use blank/whitespace metric_id, unit, or derivation. Measurement.measured rejects these values, and schemas/gate2/measurement.json requires nonempty metric identity, unit, and derivation. Thus the public constructor can create records the factory rejects and whose serialized form violates the frozen schema contract. Add matching direct-constructor validation and focused tests before acceptance."
+    }
+  ],
+  "review_checks": {
+    "mutable_nested_value_finding": "ADDRESSED: Measurement values are restricted to numeric finite values or NOT_OBSERVED; MeasurementSet snapshots constructor input to a tuple and exposes a tuple, preventing caller-list/accessor mutation from changing to_dict() or its digest.",
+    "prior_direct_construction_findings": "PARTIALLY_ADDRESSED: mutable values, NOT_OBSERVED factory shape, integer finite-check overflow, collection reassignment, and canonical numeric evidence class have candidate checks/repairs; numeric direct construction still omits nonempty metric_id/unit/derivation validation (F01-MI-01).",
+    "summary_findings": "ADDRESSED in reviewed diff: all-integer even medians use exact int/Fraction arithmetic; mixed comparison/overflow failures become ValueError; focused tests cover very large integers and mixed overflow.",
+    "frozen_schema_contract": "PRESERVED: no schema path changed; schemas/gate2/measurement.json is byte-identical across base..candidate. The reported direct-constructor gap can nevertheless emit a schema-invalid record.",
+    "deterministic_serialization_digest": "SUPPORTED for reviewed repairs: immutable tuple ownership prevents alias mutation; to_dict recomputes digest_json over its serialized document; tests assert repeated digest stability and prior snapshots after add().",
+    "repair_receipt_coverage": "The immutable repair receipt records RED/GREEN for collection aliasing and later direct-construction/evidence/summary issues (latest focused GREEN reports 55 passed), plus compileall and diff-check. These commands were not rerun in this review. Receipt states broader F01 acceptance remains pending.",
+    "diff_hygiene": "git diff --check passed; schema diff is empty.",
+    "tests_executed": "NONE"
+  },
+  "limitations": [
+    "No tests, compileall, or schema validator were run by this reviewer.",
+    "The candidate is not accepted for convergence while F01-MI-01 remains open.",
+    "No Atlas adoption, canonical-main integration, or push is claimed."
+  ]
+}
