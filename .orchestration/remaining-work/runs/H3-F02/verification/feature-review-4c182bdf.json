@@ -29,5 +29,13 @@
     "Synthetic deterministic writer schedule is apparatus evidence only"
   ],
   "reviewer_findings": [],
-  "review_receipt_created_by_controller_after_independent_disposition": true
+  "review_receipt_created_by_controller_after_independent_disposition": true,
+  "candidate_source_test_blobs": {
+    "src/gate2/workload.py": "dcba4d5163f36a118a2095b198b4310b17f9899a",
+    "src/gate2/faults.py": "77927bf1e243dce448585b4823db5c5aa672026e",
+    "src/gate2/recovery.py": "a13fedb5776f08371fcf653157fccd27d130279d",
+    "tests/gate2/unit/test_workload.py": "f1c4273976f15035090af5f44dcfc7fd6ae5ee13",
+    "tests/gate2/unit/test_faults.py": "1dbe31b580c084c999e5bd22989bfc04f714fa72",
+    "tests/gate2/integration/test_recovery_apparatus.py": "98f4b5c4aa30db3e3f5ebaeecceaa7abd00bdeba"
+  }
 }
