@@ -1,0 +1,59 @@
+{
+  "schema_version": "remaining-work-review.v1",
+  "review_id": "f01-metric-fields-repair-review-20261014",
+  "goal_id": "H3-F01",
+  "lane_id": "F01-MI-01-REVIEW",
+  "candidate": {
+    "branch": "codex/f01-metric-fields-review-20261014",
+    "commit": "716db38720fca7ca32b465733a444fa618e1c74b",
+    "tree": "7aae8eb1b857aca0b695d36c746c619d371ecd05",
+    "base_sha": "952871740fb25ac4fb815394672c9ba71d8856d8",
+    "base_tree": "10286843d4572ec14a20e0c102bf68bd70b6793f"
+  },
+  "review_scope": [
+    "F01-MI-01 direct Measurement construction validation",
+    "factory and schemas/gate2/measurement.json comparison",
+    "test quality, changed paths, repair receipt, and __post_init__ regressions"
+  ],
+  "disposition": "NEEDS_WORK",
+  "findings": [
+    {
+      "id": "F01-MI-01-R1",
+      "severity": "P2",
+      "path": "src/gate2/measure.py",
+      "line": 46,
+      "title": "Direct construction retains schema-invalid metric_id padding",
+      "evidence": "The new check rejects a metric_id only when strip() is empty, but stores the original value. Measurement.measured strips metric_id before constructing the record, while schemas/gate2/measurement.json defines metricId with a pattern that rejects leading and trailing whitespace. Therefore direct construction with metric_id=' duration ' passes __post_init__ and to_dict emits a metric_id rejected by the frozen schema. This discrepancy predates the added check, but it remains material in the exact direct-constructor/factory/schema contract comparison required for this review.",
+      "requested_resolution": "Make direct construction canonicalize or reject surrounding metric_id whitespace consistently with the factory and metricId schema, and add a focused regression assertion that the direct-constructor serialization conforms to the schema contract. Keep scope limited to this contract discrepancy."
+    }
+  ],
+  "positive_findings": [
+    "The new __post_init__ checks reject non-string, empty, and whitespace-only metric_id, unit, and derivation values for both numeric and NOT_OBSERVED records.",
+    "The new test parametrizes all three fields over empty and whitespace-only inputs, covering six direct-constructor rejection cases.",
+    "The added validation runs before the existing NOT_OBSERVED/numeric branches and does not alter finite-number, evidence-class, or NOT_OBSERVED-specific checks by inspection.",
+    "Changed paths are limited to measure.py, its unit tests, and the repair receipt; the receipt records the exact base and changed paths. The candidate diff is 8 source lines, 15 test lines, and a 29-line receipt addition."
+  ],
+  "scope_and_binding": {
+    "candidate_base_is_ancestor": true,
+    "worktree": "/Users/yusuf/.codex/worktrees/07f0/video-intelligence-pipeline",
+    "worktree_branch": "codex/f01-metric-fields-review-20261014",
+    "worktree_head": "716db38720fca7ca32b465733a444fa618e1c74b",
+    "worktree_tree": "7aae8eb1b857aca0b695d36c746c619d371ecd05",
+    "worktree_clean_before_review": true,
+    "candidate_changed_paths": [
+      ".orchestration/remaining-work/runs/H3-F01/repairs/measurement-required-text-repair-20261014.json",
+      "src/gate2/measure.py",
+      "tests/gate2/unit/test_measure.py"
+    ],
+    "reviewed_blob_ids": {
+      "src/gate2/measure.py": "73e0ec040e51fbe06d3fbaacbd419ac57fca5f54",
+      "tests/gate2/unit/test_measure.py": "7670c0deedea881702a0fafd41911179dab141a3",
+      "schemas/gate2/measurement.json": "c332291076ff89cd0cce18f769e5b092f555d626",
+      ".orchestration/remaining-work/runs/H3-F01/repairs/measurement-required-text-repair-20261014.json": "be60a6eeb0c92ae51b3c510f2c35d5729e1bb4f2"
+    }
+  },
+  "tests_executed": "NONE",
+  "receipt_review": "The candidate repair receipt reports six pre-fix failures and 35 passing post-fix tests. Those executions were not independently reproduced in this review.",
+  "tool_model_identity_limits": "Review performed by the current Codex agent using the available shell/Git inspection tools. The available tool output does not expose a verifiable concrete model build or runtime fingerprint; that identity is NOT_OBSERVED.",
+  "authorization_limits": "Review memo only. No source/test edits, tests, Atlas changes, integration, push, or acceptance claim performed."
+}
