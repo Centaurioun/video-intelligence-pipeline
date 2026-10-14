@@ -1,0 +1,54 @@
+{
+  "schema_version": "remaining-work-execution-receipt.v1",
+  "task_id": "H3-F02",
+  "status": "BUILD_GREEN",
+  "base_sha": "0d8b91f26d8424ce78b1c5121a93d9ac416284cb",
+  "dependency_heads": {
+    "H3-F01": "cf8567cbbba321e79059b5e029e58c326dee9d01",
+    "H3-C04": "5d482a1016b97d663c57ad31d8bac21c19c8c799",
+    "H3-E05": "e52b91d38a9f9c6651a4203eccbe59b03d908905"
+  },
+  "execution_branch": "execution/h3-f02-batch-001-20261014",
+  "candidate_generation": {
+    "sha": "0d8b91f26d8424ce78b1c5121a93d9ac416284cb",
+    "tree": "dfc82773fd33a73b8a4492765b91df37d17160b6",
+    "candidate_source": "The H3-F02 implementation and focused tests were already present in the launch base, added by commit 41b4bb39b8e96e68713b8641151ccb338f79d80c."
+  },
+  "changed_paths": [
+    ".orchestration/remaining-work/runs/H3-F02/receipt.json"
+  ],
+  "focused_tests": {
+    "command": "PYTHONPATH=experiments:src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/gate2/unit/test_workload.py tests/gate2/unit/test_faults.py tests/gate2/integration/test_recovery_apparatus.py",
+    "result": "60 passed in 0.09s",
+    "candidate_sha": "0d8b91f26d8424ce78b1c5121a93d9ac416284cb"
+  },
+  "admission": {
+    "workspace_preflight": "PASS",
+    "branch": "execution/h3-f02-batch-001-20261014",
+    "head_sha": "0d8b91f26d8424ce78b1c5121a93d9ac416284cb",
+    "tree_sha": "dfc82773fd33a73b8a4492765b91df37d17160b6",
+    "working_tree_before_receipt": "clean",
+    "interpreter": "/Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python (Python 3.11.9; pytest 8.3.3)",
+    "project_id": "1c15c3b9-5df2-46fb-9d3b-285b8c2189ee"
+  },
+  "parallel_lanes": {
+    "status": "NOT_DISPATCHED_PREEXISTING_CANDIDATE",
+    "reason": "All three exclusive source/test pairs were already present in the launch candidate; no distinct unimplemented pair remained after source review, so no redundant writer work was started.",
+    "writer_lanes_started": []
+  },
+  "source_reconciliation": {
+    "frozen_core_fault_source_commit": "88bff2e1be00bf3717a48c00a3529cabce3d16b5",
+    "frozen_core_fault_source_blob": "5fe858a9087e8c2a7bc8eb1cff4bb6590d06d2f1",
+    "launch_candidate_faults_blob": "77927bf1e243dce448585b4823db5c5aa672026e",
+    "disposition": "COMPATIBLE_TASK_ADAPTATION",
+    "rationale": "The Frozen Core identifies the historical Gate-2 file as mechanism input; its H3-F02 deliverable requires explicit HARNESSED, NOT_YET_HARNESSED, and UNREACHABLE capability semantics. The launch candidate provides these states and its focused tests cover unavailable injectors refusing PASS."
+  },
+  "contract_deltas": [],
+  "problems": [],
+  "durable_handoff": {
+    "receipt": ".orchestration/remaining-work/runs/H3-F02/receipt.json"
+  },
+  "unlocks": [],
+  "push_status": "NOT_AUTHORIZED_NOT_ATTEMPTED",
+  "feature_review": "NOT_OBSERVED"
+}
