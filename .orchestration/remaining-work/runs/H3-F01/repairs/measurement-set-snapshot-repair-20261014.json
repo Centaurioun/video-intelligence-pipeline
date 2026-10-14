@@ -1,0 +1,31 @@
+{
+  "lane_id": "F01-IMMUTABILITY-REPAIR-01",
+  "base": {
+    "sha": "cf8567cbbba321e79059b5e029e58c326dee9d01",
+    "tree": "9d9b34accb355024b1936ebee08af5d7e158c36f"
+  },
+  "scope": [
+    "src/gate2/measure.py",
+    "tests/gate2/unit/test_measure.py"
+  ],
+  "problem": "MeasurementSet exposed a caller-owned mutable list, allowing serialized and digested contents to change after construction.",
+  "change": "Snapshot constructor input to a tuple, expose measurements as an immutable tuple, and preserve add() as the supported append operation by replacing the internal tuple.",
+  "red": {
+    "command": "PYTHONPATH=src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/gate2/unit/test_measure.py tests/gate2/unit/test_preregistration.py tests/gate2/integration/test_preregistration_contract.py",
+    "exit_code": 1,
+    "output": "......F............................\n=================================== FAILURES ===================================\n_ test_measurement_collection_is_a_snapshot_and_cannot_be_mutated_through_accessor _\n\n    def test_measurement_collection_is_a_snapshot_and_cannot_be_mutated_through_accessor():\n        measurement = Measurement.measured(\n            metric_id=\"fps\", value=24, unit=\"fps\", derivation=\"frame count / duration\"\n        )\n        source = [measurement]\n        values = MeasurementSet(source)\n        before = values.to_dict()\n\n        source.clear()\n>       assert values.to_dict() == before\nE       AssertionError: assert {'measured': ...asurement.v1'} == {'measured': ...asurement.v1'}\nE         \nE         Omitting 2 identical items, use -vv to show\nE         Differing items:\nE         {'measurement_set_digest': 'e9c32351899113d7d3aeb634ea01ad60fc7a397e15987f84a026acaac38ff64b'} != {'measurement_set_digest': '1c49a92305ec49e972998af683e38aafa243acdfe780b5bef24eb2f2fb18db75'}\nE         {'measured': []} != {'measured': [{'derivation': 'frame count / duration', 'evidence_class': 'MEASURED', 'metric_id': 'fps', 'unit': 'fps', ...}]}\n\ntests/gate2/unit/test_measure.py:78: AssertionError\n=========================== short test summary info ============================\n1 failed, 34 passed in 0.05s",
+    "cause": "Clearing the original list changed the MeasurementSet payload and recomputed digest, confirming constructor aliasing."
+  },
+  "green": {
+    "command": "PYTHONPATH=src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/gate2/unit/test_measure.py tests/gate2/unit/test_preregistration.py tests/gate2/integration/test_preregistration_contract.py",
+    "exit_code": 0,
+    "output": "...................................                                      [100%]\n35 passed in 0.02s"
+  },
+  "additional_verification": {
+    "compileall": "PYTHONPATH=src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m compileall -q src/gate2/measure.py (exit 0)",
+    "diff_check": "git diff --check (exit 0)"
+  },
+  "contract_delta": "F01 core, preregistration schema and behavior, preregistration contract, and Atlas unchanged; only MeasurementSet collection ownership/exposure changed to an immutable tuple boundary.",
+  "problem_status": "F01 measurement collection mutability defect repaired in candidate; integration and broader F01 acceptance remain pending main-agent disposition.",
+  "push": "NOT_AUTHORIZED_AND_NOT_PERFORMED"
+}

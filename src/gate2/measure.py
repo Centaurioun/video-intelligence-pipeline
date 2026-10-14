@@ -88,14 +88,22 @@ class Measurement:
         return result
 
 
-@dataclass
+@dataclass(init=False)
 class MeasurementSet:
-    measurements: list[Measurement] = field(default_factory=list)
+    _measurements: tuple[Measurement, ...] = field(default_factory=tuple, repr=False)
+
+    def __init__(self, measurements: list[Measurement] | tuple[Measurement, ...] | None = None) -> None:
+        self._measurements = tuple(measurements) if measurements is not None else ()
+
+    @property
+    def measurements(self) -> tuple[Measurement, ...]:
+        """Return an immutable snapshot of the contained measurement records."""
+        return self._measurements
 
     def add(self, measurement: Measurement) -> None:
         if not isinstance(measurement, Measurement):
             raise TypeError("measurement set accepts Measurement records only")
-        self.measurements.append(measurement)
+        self._measurements = (*self._measurements, measurement)
 
     def measured(self) -> tuple[Measurement, ...]:
         return tuple(m for m in self.measurements if m.value is not NOT_OBSERVED)

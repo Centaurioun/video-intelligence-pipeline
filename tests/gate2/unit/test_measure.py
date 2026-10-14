@@ -66,6 +66,25 @@ def test_serialization_is_deterministic_and_digest_bearing():
     assert values.to_dict()["measurement_set_digest"] == digest
 
 
+def test_measurement_collection_is_a_snapshot_and_cannot_be_mutated_through_accessor():
+    measurement = Measurement.measured(
+        metric_id="fps", value=24, unit="fps", derivation="frame count / duration"
+    )
+    source = [measurement]
+    values = MeasurementSet(source)
+    before = values.to_dict()
+
+    source.clear()
+    assert values.to_dict() == before
+    with pytest.raises(AttributeError):
+        values.measurements.append(
+            Measurement.measured(
+                metric_id="fps", value=30, unit="fps", derivation="second sample"
+            )
+        )
+    assert values.to_dict() == before
+
+
 def test_descriptive_identity_is_permitted():
     m = Measurement.measured(metric_id="scene-17-duration", value=2.0, unit="s", derivation="PTS delta")
     assert m.metric_id == "scene-17-duration"
