@@ -4,7 +4,6 @@ from __future__ import annotations
 import hashlib
 import json
 import subprocess
-from datetime import datetime, timezone
 from pathlib import Path
 
 TASK_ID = "H3-E02"
@@ -366,32 +365,12 @@ def _validate_a03_profile(
     if (owner_auth is None or owner_auth.get("status") != "AUTHORIZED_FOR_IMPLEMENTATION_AND_TEST_EXECUTION"
             or A03_TASK_ID not in owner_auth.get("scope", {}).get("task_ids", [])):
         return "materialized_base_admission_authority_missing"
-    task_grant = _read_bound_json(root, overlay.get("task_grant_ref"), revision=generated_at_head)
-    if (task_grant is None or task_grant.get("schema_version") != "remaining-work-task-grant.v1"
-            or task_grant.get("task_id") != A03_TASK_ID or task_grant.get("status") != "ACTIVE"
-            or task_grant.get("base_sha") != controller_sha or task_grant.get("dependency_sha") != dependency_sha
-            or task_grant.get("write_domain") != sorted(A03_PATHS | {".orchestration/remaining-work/runs/H3-A03"})):
-        return "materialized_base_task_grant_invalid"
-    path_lease = _read_bound_json(root, overlay.get("exclusive_path_lease_ref"), revision=generated_at_head)
-    if (path_lease is None or path_lease.get("schema_version") != "remaining-work-path-lease.v1"
-            or path_lease.get("task_id") != A03_TASK_ID or path_lease.get("status") != "ACTIVE"
-            or path_lease.get("base_sha") != controller_sha
-            or path_lease.get("paths") != sorted(A03_PATHS | {".orchestration/remaining-work/runs/H3-A03"})):
-        return "materialized_base_path_lease_invalid"
-    resource_lease = _read_bound_json(root, overlay.get("resource_lease_ref"), revision=generated_at_head)
-    if (resource_lease is None or resource_lease.get("schema_version") != "remaining-work-resource-lease.v1"
-            or resource_lease.get("task_id") != A03_TASK_ID or resource_lease.get("status") != "ACTIVE"
-            or resource_lease.get("resource_class") != "LIGHTWEIGHT_CPU_TEST"
-            or not isinstance(resource_lease.get("capacity"), int) or resource_lease["capacity"] < 1
-            or not isinstance(resource_lease.get("expires_at"), str)):
-        return "materialized_base_resource_lease_invalid"
-    try:
-        expiry = datetime.fromisoformat(resource_lease["expires_at"].replace("Z", "+00:00"))
-        if expiry.tzinfo is None or expiry <= datetime.now(timezone.utc):
-            return "materialized_base_resource_lease_invalid"
-    except ValueError:
-        return "materialized_base_resource_lease_invalid"
-    return None
+    # No trusted issuer/identity verifier for current task grants, exclusive path
+    # leases, resource leases, or path-review receipts exists in the current
+    # control plane. Git object identity proves integrity, not who issued a claim.
+    # Keep the profile fail-closed until a separately approved trusted source is
+    # wired into this boundary; local JSON cannot authorize admission.
+    return "materialized_base_trusted_provenance_provider_unavailable"
 
 
 def _validate_c03_profile(root: Path, node: dict, overlay: dict, current_controller_sha: str, generated_at_head: str | None) -> str | None:

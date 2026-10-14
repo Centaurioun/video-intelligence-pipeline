@@ -69,7 +69,7 @@ def test_a03_bound_json_requires_safe_path_and_matching_digest(tmp_path: Path) -
     assert _read_bound_json(tmp_path, {}) is None
 
 
-def test_a03_profile_accepts_exact_bound_materialization(tmp_path: Path, monkeypatch) -> None:
+def test_a03_profile_rejects_untrusted_authority_claims(tmp_path: Path, monkeypatch) -> None:
     def git(*args: str, cwd: Path = tmp_path, input: str | None = None) -> str:
         return subprocess.run(["git", *args], cwd=cwd, check=True, text=True, input=input, capture_output=True).stdout.strip()
 
@@ -200,12 +200,11 @@ def test_a03_profile_accepts_exact_bound_materialization(tmp_path: Path, monkeyp
         tmp_path, "H3-A03", node, value,
         current_controller_sha=controller, generated_at_head=generated, overlay_ref=A03_OVERLAY,
     )
-    assert validate(overlay) is None
-    for field, failure in (("task_grant_ref", "materialized_base_task_grant_invalid"),
-                           ("exclusive_path_lease_ref", "materialized_base_path_lease_invalid"),
-                           ("resource_lease_ref", "materialized_base_resource_lease_invalid")):
+    assert validate(overlay) == "materialized_base_trusted_provenance_provider_unavailable"
+    for field in ("task_grant_ref", "exclusive_path_lease_ref", "resource_lease_ref"):
         forged = {**overlay, field: {}}
-        assert validate(forged) == failure
+        # Caller-supplied local records cannot establish an authorized issuer.
+        assert validate(forged) == "materialized_base_trusted_provenance_provider_unavailable"
     assert validate({**overlay, "contract_fingerprints": {}}) == "materialized_base_admission_authority_missing"
     assert validate({**overlay, "open_problem_ids": ["H3-A03-LAUNCH-LINEAGE-001"]}) == "materialized_base_admission_authority_missing"
 
