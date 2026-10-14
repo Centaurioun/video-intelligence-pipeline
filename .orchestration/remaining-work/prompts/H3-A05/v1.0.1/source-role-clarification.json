@@ -1,0 +1,42 @@
+{
+  "schema_version": "remaining-work-contract-clarification.v1",
+  "task_id": "H3-A05",
+  "clarification_version": "h3-a05-source-role-v1.0.1",
+  "status": "DOCUMENTARY_ONLY_NOT_ADOPTED",
+  "parent_core": {
+    "version": "h3-a05-core-v1.0.0",
+    "path": ".orchestration/remaining-work/prompts/H3-A05/core.md",
+    "sha256": "e50bebd47d9af0c5bc080c36b354235518f48990de679d260c2b8330b0698dae"
+  },
+  "controlling_plan": {
+    "path": "docs/superpowers/plans/2026-09-27-g0-v7-task9-projection-dataflow-successor-implementation-plan.md",
+    "fingerprint": "5770a349b2b052e201d9c49b78092cb41bb38d39"
+  },
+  "source_role_clarification": {
+    "outputs": [
+      "src/gate0/feasibility/macos_stage_b_evidence_seal.py",
+      "tests/gate0/unit/test_evidence_seal.py"
+    ],
+    "basis": "The exact consumed plan declares the module as Task 7 Create output and the test as Task 7 Test output; Task 8 continues modifying both.",
+    "read_scope_interpretation": "Inspection requirement does not establish inherited-input provenance and does not override the consumed plan's explicit output role."
+  },
+  "unchanged_requirements": [
+    "Existing frozen core and historical records remain unchanged.",
+    "No A04-origin evidence may be invented or inferred.",
+    "Existing authorization, dependency lineage, launch preflight, verification, and independent review predicates remain in force.",
+    "No candidate acceptance, Problem closure, READY state, lease, implementation, tests, or measurements are established by this clarification."
+  ],
+  "candidate_disposition": {
+    "preferred_candidate": "805dfc07c5813a44d2ae211622f59edc3bf3f704",
+    "preferred_candidate_accepted": false,
+    "authorized_predecessor_candidate": "bf7e68e856cc64ddc5ca86be8172331320f77e74",
+    "authorized_predecessor_candidate_reviewed_and_verified": false,
+    "next_dependencies_after_acceptance": ["H3-A06", "H3-A07"]
+  },
+  "non_adopted_control_plane_candidate": {
+    "commit": "9fd03a337ccbc038292507c1bd948c926e84c513",
+    "reason": "Changes launch-preflight behavior and control-plane records; not a documentary-only clarification; cites a different plan fingerprint in its resolution evidence."
+  },
+  "review_required": true,
+  "readiness_effect": "NONE"
+}

@@ -1,0 +1,207 @@
+{
+  "schema_version": "remaining-work-frozen-core.v1",
+  "task_id": "H3-F03",
+  "prompt_core": {
+    "version": "h3-f03-core-v1.1.1",
+    "sha256": "8bfd4ba18fe3d286db8bb751f7910022048262e5539cf22d24520358f6a6e48b",
+    "goal": "Produce bounded synthetic/generated workload evidence and a fail-closed BR-1..BR-9 evidence-to-mechanism disposition using the current Gate-2 components and exact F01/F02 dependency identities, without preselecting or adopting infrastructure.",
+    "dependencies": [
+      {
+        "node_id": "H3-F01",
+        "kind": "HARD_BUILD_DEPENDENCY",
+        "candidate_sha": "c58217730e1b07b91969175e24e56419c465cfa0",
+        "candidate_tree": "3c27fa92f48d0da5c971282a8a6318202656b135",
+        "status": "REVISE_UNRESOLVED_NOT_ACCEPTED_FOR_F03_ADMISSION"
+      },
+      {
+        "node_id": "H3-F02",
+        "kind": "HARD_BUILD_DEPENDENCY",
+        "candidate_sha": "4c182bdf1fa0b1addb9961dc4fea6e905a4de633",
+        "candidate_tree": "018bdfaab51cb5c27b6cdba9f00d9342027af61e",
+        "status": "VERIFIED_PASS_WITH_LIMITS_SYNTHETIC_ONLY"
+      }
+    ],
+    "expected_deliverables": [
+      "Create a fresh bounded synthetic/generated-only preregistration before collecting observations, binding the exact F01 candidate c58217730e1b07b91969175e24e56419c465cfa0/tree 3c27fa92f48d0da5c971282a8a6318202656b135 and F02 candidate 4c182bdf1fa0b1addb9961dc4fea6e905a4de633/tree 018bdfaab51cb5c27b6cdba9f00d9342027af61e SHA/tree pairs, workload/configuration/fault identities, metrics and units, repetitions, bounds, classification rules, evidence declarations, policy authority, and resource-policy identity. The existing F03 preregistration binds stale F02 83bfb1732e18d58688a008fae27785c9f6c6e4ee; preserve it as historical and do not reuse it as the current freeze.",
+      "Exercise only deterministic F02 workload/fault/recovery surfaces available at the exact dependency heads. Preserve HARNESSED, NOT_YET_HARNESSED, and UNREACHABLE distinctions; unavailable injectors and absent carriers cannot be scored PASS or filled with inferred values.",
+      "Record only metrics with real digest-bound carriers. Tie measured values and units to repetitions and preregistered bounds. Use NOT_OBSERVED where a carrier is absent; do not infer measurements from source inspection or historical experiments.",
+      "Apply current decision source BR-1..BR-9 dispositions and C1..C7 classes without request-provided mechanism/class preselection. Preserve the clean-negative path. Every mechanism row has adoption=false; reproduced measured deficits may at most make a mechanism eligible for separately authorized later evaluation.",
+      "Bind verification to the fresh freeze digest, exact F01/F02 heads, workload/configuration/fault identities, metric definitions/units, repetitions, bounds, evidence states/classes, carrier digests, and disposition digest. Stale, incomplete, mismatched, or unverifiable evidence fails closed.",
+      "Outputs explicitly record synthetic/generated scope, production_eligible=false, gate_promotion=false, and mechanism_adopted=false.",
+      "Treat persistent-index Attempt-4 320k measurements only as historical context and oracle constraints, never as fresh current-pipeline outcome evidence.",
+      "Do not claim capabilities from src/gate2/experiments.py or src/gate2/discrimination.py; both paths are absent at the admitted base. Ground any implementation in observed current source and the scoped write domain.",
+      "Preserve the unresolved owner-reported F01 REVISE disposition as a hard blocker; candidate identity or this contract cannot imply F01 acceptance or READY.",
+      "All artifacts and dispositions remain documentary/synthetic-only; production_eligible=false, gate_promotion=false, mechanism_adopted=false. This core grants no implementation or measurement authorization and does not make F03 READY."
+    ],
+    "read_scope": [
+      "AGENTS.md",
+      ".orchestration/remaining-work/CONTROLLER_START_HERE.md",
+      ".orchestration/remaining-work/atlas/atlas.json",
+      ".orchestration/remaining-work/prompts/H3-F03/core.md#historical-v1.0.0-sha256=426dffec0606b65f50dd73e1d90aa9c98cb90e68233db05ee45d6d7e2166e037",
+      ".orchestration/remaining-work/runs/H3-F03/problems/H3-F03-CORE-INPUT-001.json#blob=6f265fab97211a1c32b5266ebee6995d29e6ee56",
+      ".orchestration/remaining-work/runs/H3-F03/measurement/metrics-001/preregistration.json#blob=7ce55f4f2affcaf9b2378fa026de3e8ecfb6e4ea",
+      ".orchestration/remaining-work/runs/H3-F02/verification/exact-verification-4c182bdf-20261014.json#blob=7b630708181901516e94ff14a6962006a139a2a9",
+      ".orchestration/remaining-work/runs/H3-F02/verification/feature-review-4c182bdf.json#blob=29f0ef86852e3665c54888ff7b1c7183c63a946e",
+      "docs/architecture/CANONICAL_CONTRACTS.md#blob=c0b665d70b311dd98b7ff9f4f564b2d5750ed17b",
+      "docs/portfolio/portfolio-v1/resource-policy-v5.yaml#blob=4e6f887a5b1e6b9855736adfe63fc6ac93ea5da9",
+      "docs/audits/2026-09-13-portfolio-state-reconciliation-after-gate2-m3.md#blob=063ae16e9ae6122bd5a460e80a4b167aa0d60a4e",
+      "docs/experiments/2026-09-15-persistent-local-semantic-index-v1-attempt4-reconciliation.md#blob=279c585d62becee5d369077c063d634fe54524a5",
+      "docs/audits/2026-09-21-real-source-fvs-mainline-integration-reconciliation.md#blob=18f4817073e24a24661bdb8e8f49fb0c5fdf2d22",
+      "src/gate2/decision.py@7c09fc15e13fb92279614f91a88e70696324dc55#blob=83e2260d5c00f504169d6e377be6a842ad36af5a",
+      "src/gate2/verify.py@7c09fc15e13fb92279614f91a88e70696324dc55#blob=9fa4a0ef05c5495ed2b2a16fbfc1362a3e5e8e35",
+      "src/gate2/cli.py@7c09fc15e13fb92279614f91a88e70696324dc55#blob=4e79a1b7ba662bd0eaa90b3cb602b6b6fdc06593",
+      "schemas/gate2/disposition.json@7c09fc15e13fb92279614f91a88e70696324dc55#blob=b0d8781755d5e6b3ab9cd52852f44a9defcd51f4",
+      "src/gate2/experiments.py@7c09fc15e13fb92279614f91a88e70696324dc55#ABSENT",
+      "src/gate2/discrimination.py@7c09fc15e13fb92279614f91a88e70696324dc55#ABSENT",
+      "H3-F02 candidate 4c182bdf1fa0b1addb9961dc4fea6e905a4de633/tree 018bdfaab51cb5c27b6cdba9f00d9342027af61e and its exact verification/review records",
+      "H3-F01 exact candidate c58217730e1b07b91969175e24e56419c465cfa0/tree 3c27fa92f48d0da5c971282a8a6318202656b135; owner-reported REVISE remains unresolved and is not accepted by this contract"
+    ],
+    "write_domain": [
+      "src/gate2/decision.py",
+      "src/gate2/verify.py",
+      "src/gate2/cli.py",
+      "schemas/gate2/disposition.json",
+      "tests/gate2/unit/test_decision.py",
+      "tests/gate2/unit/test_verify.py",
+      "tests/gate2/integration/test_cli.py",
+      "tests/gate2/integration/test_scale_restart_decision.py",
+      ".orchestration/remaining-work/runs/H3-F03/"
+    ],
+    "consumed_contracts": [
+      {
+        "id": "gate2_f01_candidate",
+        "fingerprint": "c58217730e1b07b91969175e24e56419c465cfa0",
+        "tree": "3c27fa92f48d0da5c971282a8a6318202656b135",
+        "status": "REVISE_UNRESOLVED_NOT_ACCEPTED_FOR_F03_ADMISSION"
+      },
+      {
+        "id": "gate2_f02_candidate",
+        "fingerprint": "4c182bdf1fa0b1addb9961dc4fea6e905a4de633",
+        "tree": "018bdfaab51cb5c27b6cdba9f00d9342027af61e",
+        "status": "VERIFIED_PASS_WITH_LIMITS_SYNTHETIC_ONLY"
+      },
+      {
+        "id": "gate2_current_decision_candidate",
+        "fingerprint": "83e2260d5c00f504169d6e377be6a842ad36af5a"
+      },
+      {
+        "id": "gate2_current_verify_candidate",
+        "fingerprint": "9fa4a0ef05c5495ed2b2a16fbfc1362a3e5e8e35"
+      },
+      {
+        "id": "gate2_current_cli_candidate",
+        "fingerprint": "4e79a1b7ba662bd0eaa90b3cb602b6b6fdc06593"
+      },
+      {
+        "id": "gate2_current_disposition_schema",
+        "fingerprint": "b0d8781755d5e6b3ab9cd52852f44a9defcd51f4"
+      },
+      {
+        "id": "h3_f02_exact_verification",
+        "fingerprint": "7b630708181901516e94ff14a6962006a139a2a9"
+      },
+      {
+        "id": "h3_f02_feature_review",
+        "fingerprint": "29f0ef86852e3665c54888ff7b1c7183c63a946e"
+      },
+      {
+        "id": "h3_f03_stale_preregistration_historical",
+        "fingerprint": "7ce55f4f2affcaf9b2378fa026de3e8ecfb6e4ea"
+      },
+      {
+        "id": "gate2_reconciliation_problem",
+        "fingerprint": "6f265fab97211a1c32b5266ebee6995d29e6ee56"
+      },
+      {
+        "id": "persistent_index_attempt4",
+        "fingerprint": "279c585d62becee5d369077c063d634fe54524a5"
+      },
+      {
+        "id": "resource_policy_v5",
+        "fingerprint": "4e6f887a5b1e6b9855736adfe63fc6ac93ea5da9"
+      },
+      {
+        "id": "canonical_contracts",
+        "fingerprint": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b"
+      },
+      {
+        "id": "gate2_reconciliation",
+        "fingerprint": "063ae16e9ae6122bd5a460e80a4b167aa0d60a4e"
+      },
+      {
+        "id": "real_source_fvs_reconciliation",
+        "fingerprint": "18f4817073e24a24661bdb8e8f49fb0c5fdf2d22"
+      }
+    ],
+    "prohibited_scope": [
+      "canonical-main integration or merge",
+      "protected/archive-media traversal, decode, indexing, retrieval, editing, or QC without separate exact authorization",
+      "provider/cloud inference, provider transport, or unrelated network egress",
+      "model/checkpoint/weights download or silent model/runtime substitution",
+      "production render/export/publication/distribution",
+      "real Gate-2 workload outcome, M4 readiness, Gate promotion, production eligibility, or archive-scale readiness claims",
+      "mechanism adoption or preselection of ANN/vector database, cache service, durable queue, daemon, distributed scheduler, or proxy infrastructure",
+      "claims of capabilities from absent src/gate2/experiments.py or src/gate2/discrimination.py",
+      "semantic/model timestamps promoted to exact edit boundaries",
+      "seconds-times-nominal-FPS inference for VFR/source-frame work",
+      "source mutation, rewrite, canonicalization, deletion, or destructive cleanup",
+      "destructive Git: hard reset, git clean, force push, reflog/prune/destructive worktree cleanup",
+      "implementation or measurement absent separate applicable authorization",
+      "treating F01 candidate identity as repair, acceptance, or readiness",
+      "treating this contract successor as F03 READY or as a HEAVY_CPU lease"
+    ],
+    "focused_tests": [
+      "RED: a complete current-run set with no bound crossing can reach BR-1; absent carriers yield an observability disposition and never fabricated values.",
+      "RED: invalid policy/identity, invalid protocol, unreproduced crossing, ambiguous class, unmapped mechanism, insufficient observability, later-evaluation eligibility, and unmet preconditions resolve to deterministic fail-closed dispositions.",
+      "RED: every mechanism output has adoption=false and no request/CLI field can preselect a mechanism, class, or adoption.",
+      "RED: verifier rejects changed freeze digest, F01/F02 SHA or tree, workload/configuration/fault identity, metric definition/unit/bound/repetition, evidence state/class, carrier digest, or disposition digest.",
+      "RED: stale preregistration and historical Attempt-4 measurements cannot satisfy current-run identity or carriers.",
+      "RED: deterministic CLI output records synthetic/generated scope and production_eligible=false, gate_promotion=false, mechanism_adopted=false.",
+      "PYTHONPATH=experiments:src:. .venv-gate0/bin/python -m pytest -q tests/gate2/unit/test_decision.py tests/gate2/unit/test_verify.py tests/gate2/integration/test_cli.py tests/gate2/integration/test_scale_restart_decision.py",
+      "git diff --check"
+    ],
+    "verification_hooks": [
+      "QUEUE_ASYNC_FEATURE_REVIEW_ON_VERIFY_FRONTIER",
+      "verification-before-completion"
+    ],
+    "h4_decomposition_guidance": [
+      "For a separately authorized implementation, partition only genuinely independent work across current decision, verifier/schema, CLI/integration, and evidence-carrier surfaces; assign exclusive path ownership.",
+      "Bind all measurement and decision lanes to the same fresh preregistration and exact F01/F02 SHA/tree pairs; reconcile shared interfaces before integration.",
+      "A falsifier lane checks clean-negative reachability, unreproduced crossings, ambiguous classes, missing carriers, stale identities, and adoption=false for every mechanism row.",
+      "Keep historical Attempt-4 timing separate from current generated measurements; no infrastructure comparison without a current reproduced measured trigger and separate authorization."
+    ],
+    "parallelism_contract": [
+      "DISPATCH_INDEPENDENT_H4_CONCURRENTLY",
+      "ROOT_IS_CONTROL_PLANE",
+      "RECYCLE_TERMINAL_CHILD_SLOTS",
+      "EXCLUSIVE_WRITER_OWNERSHIP",
+      "ASYNC_FEATURE_REVIEW_ON_VERIFY_FRONTIER",
+      "VERIFY_DOES_NOT_BLOCK_UNRELATED_BUILD",
+      "NO_STOCK_SUBAGENT_DRIVEN_DEVELOPMENT_DEFAULT"
+    ],
+    "failure_policy": {
+      "systematic_debugging_on_unexpected_failure": true,
+      "max_failed_generations_per_root_cause_family": 3,
+      "continue_unaffected_ready_work": true,
+      "contract_delta_action": "DIRTY_BY_CONTRACT_DELTA"
+    },
+    "receipt_contract": {
+      "required_fields": [
+        "TASK",
+        "STATUS",
+        "BASE_SHA",
+        "HEAD_SHA",
+        "CHANGED_PATHS",
+        "FOCUSED_TESTS",
+        "CANDIDATE_GENERATION",
+        "CONTRACT_DELTAS",
+        "PROBLEMS",
+        "DURABLE_HANDOFF",
+        "UNLOCKS",
+        "PUSH_STATUS"
+      ]
+    },
+    "executor_mode": "PARALLEL_PORTFOLIO",
+    "resource_class": "HEAVY_CPU"
+  }
+}

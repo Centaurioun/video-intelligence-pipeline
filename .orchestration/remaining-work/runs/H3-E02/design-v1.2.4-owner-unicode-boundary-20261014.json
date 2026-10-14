@@ -1,0 +1,62 @@
+{
+  "schema_version": "h3-e02-design-receipt.v1",
+  "run_id": "vipv2-owner-execution-20261014-02",
+  "lane_id": "H3-E02-REVIEW-01",
+  "receipt_id": "e02-v1.2.4-owner-unicode-boundary-20261014",
+  "status": "DRAFTED_DESIGN_NOT_INDEPENDENTLY_REVIEWED",
+  "owner_decision": {
+    "decision": "REJECT_NON_SCALAR_UNICODE_AT_E02_DECISION_BOUNDARY",
+    "scope": "Design boundary only",
+    "effect": "E02 refuses identity strings that cannot be encoded as strict UTF-8 Unicode scalar sequences before verification or decision publication; refusal leaves decision history unchanged.",
+    "preserved_limits": "No normalization, case folding, trimming, truncation, replacement, or upstream validator changes. This is not acceptance of the full v1.2.4 design and grants no implementation or production authority."
+  },
+  "exact_parent": {
+    "version": "h3-e02-core-v1.2.3",
+    "commit": "731703170e26a251e455ab6b0df27fda824ffd3b",
+    "tree": "50b9a8fd9ff170f067ef2706cd833b71ace2a271",
+    "core_md_git_blob": "54115009ebfd1b4db1f13f250da597d806d875c5",
+    "core_md_sha256": "0df2b977ba68334ff72517829058b3c9e7bf8d3805a5bc1af28bc9da17c3debd",
+    "core_json_git_blob": "fd5c9706f40003e2406ae99c9edb0ffd4db8d076",
+    "core_json_sha256": "ec4ea2216eb614d6aa12238657faef34d8dcb9d2cef7c84bbeeab40d15ff33d6"
+  },
+  "draft": {
+    "version": "h3-e02-core-v1.2.4",
+    "core_md": {
+      "path": ".orchestration/remaining-work/prompts/H3-E02/v1.2.4/core.md",
+      "sha256": "387b26f3212ffcc66e48c257fe1cbdcf46eb40415153d05e59cd8540e1d7226b"
+    },
+    "core_json": {
+      "path": ".orchestration/remaining-work/prompts/H3-E02/v1.2.4/core.json",
+      "sha256": "9124d3915c6420b15ae2e844be1a7a0cb7935946e113c8f36aa3bd78056c25f6"
+    }
+  },
+  "workspace_binding": {
+    "branch": "codex/vipv2-e02-evidence-review-20261014",
+    "base_head": "1c33d1f84c203803ea21cdd4ddaa0cffad403c15",
+    "base_tree": "0c6fc3cccf3f3ae30df8c01d5efd1904f4d737ce",
+    "draft_head": "1c33d1f84c203803ea21cdd4ddaa0cffad403c15",
+    "draft_tree": null,
+    "draft_tree_note": "No commit or Git tree was created because staging and committing were prohibited. The exact draft files are bound by their SHA-256 values above.",
+    "changed_paths": [
+      ".orchestration/remaining-work/prompts/H3-E02/v1.2.4/core.md",
+      ".orchestration/remaining-work/prompts/H3-E02/v1.2.4/core.json",
+      ".orchestration/remaining-work/runs/H3-E02/design-v1.2.4-owner-unicode-boundary-20261014.json"
+    ]
+  },
+  "self_check": {
+    "json_parse": "PASS",
+    "schema_envelope_check": "PASS",
+    "tests": "NONE",
+    "independent_review": "PENDING",
+    "owner_acceptance_of_full_design": "PENDING",
+    "implementation_authority": "NOT_AUTHORIZED"
+  },
+  "inherited_scope_limits": [
+    "No source implementation or tests",
+    "No grants, provider selection, trust bootstrap, credentials, or production authentication/decisions",
+    "No E03 semantics, readiness, Atlas/controller edits, or Gate promotion",
+    "No staging, commit, push, or canonical main changes",
+    "No protected media, source mutation, export, provider/cloud calls, or model downloads/inference",
+    "Preserve historical E02/E03 cores, candidates, decisions, artifacts, and reviews unchanged"
+  ]
+}
