@@ -1,0 +1,66 @@
+{
+  "schema_version": "remaining-work-problem.v1",
+  "problem_id": "H3-A05-SOURCE-001",
+  "task_id": "H3-A05",
+  "status": "OPEN_SOURCE_INTEGRITY_RECONCILIATION_REQUIRED",
+  "scope": "frozen A05 read-scope provenance for the two seal files",
+  "required_paths": [
+    "src/gate0/feasibility/macos_stage_b_evidence_seal.py",
+    "tests/gate0/unit/test_evidence_seal.py"
+  ],
+  "accepted_predecessor": {
+    "task": "H3-A04",
+    "commit": "23662520feb16043ef912532fcca2cd462c23d69",
+    "tree": "ae06de28070fad0002523893eedbe652f1f6f9cf",
+    "paths_present": false
+  },
+  "second_verified_A04_candidate": {
+    "commit": "56e6b975840a067c9ee66e15086d24d1a660d78e",
+    "tree": "ec8b12370f72d1dce351860e612614304987fb50",
+    "paths_present": false
+  },
+  "A05_candidate": {
+    "commit": "805dfc07c5813a44d2ae211622f59edc3bf3f704",
+    "tree": "4f9437b53f99e53d73a7678a863c812f5e59b23a",
+    "paths": {
+      "src/gate0/feasibility/macos_stage_b_evidence_seal.py": "aa10f5fb0cc26cafa018bdc1808bc7caf178ad37",
+      "tests/gate0/unit/test_evidence_seal.py": "518506fc74fabe5770cd6d45e64b552f8384c6ef"
+    }
+  },
+  "observed_lineage_facts": [
+    {
+      "commit": "bf7e68e856cc64ddc5ca86be8172331320f77e74",
+      "tree": "5653314ba59daa818394f78cc17248478fdf9e5b",
+      "parent": "23662520feb16043ef912532fcca2cd462c23d69",
+      "disposition": "first observed path addition on this A04-descendant line; not present in the accepted predecessor tree",
+      "blobs": {
+        "src/gate0/feasibility/macos_stage_b_evidence_seal.py": "be0f70fd6b4e4314451558c9774dbc0cc8d7fb07",
+        "tests/gate0/unit/test_evidence_seal.py": "1f6a36434d590fc2f40d8897ced3f39d711fb993"
+      }
+    },
+    {
+      "commit": "cdb66c4a09f8526f6dc174c51fbb8ae61c5163ed",
+      "tree": "1aee313f2f89a95e48530756346a71966545d019",
+      "parent": "56e6b975840a067c9ee66e15086d24d1a660d78e",
+      "disposition": "first observed path addition on this second A04-candidate line; not present in that candidate tree",
+      "blobs": {
+        "src/gate0/feasibility/macos_stage_b_evidence_seal.py": "db4e2a97f337661f307bf8e76a4e3e5fb6914f96",
+        "tests/gate0/unit/test_evidence_seal.py": "1a34b351c49621d7df03699c6466671f02f50bec"
+      }
+    },
+    {
+      "commit": "f0fdfd95511dd6a5fbba9bf7494f70cafa5612b4",
+      "tree": "9161c2f1bfe3100321333e08095b2dd251bfc8c2",
+      "parent": "a12ff89b4a42a003483b025dd95b43155729307e",
+      "disposition": "another observed addition on a separate local branch; not an ancestor of the A05 candidate and not an accepted A04 source receipt",
+      "blobs": {
+        "src/gate0/feasibility/macos_stage_b_evidence_seal.py": "42e6d54365345fc0bf8483810602134e8f24e7ec",
+        "tests/gate0/unit/test_evidence_seal.py": "d7ad01f4a7f518a9717750058745b08349d95188"
+      }
+    }
+  ],
+  "conclusion": "The A05 candidate and its parent lineage contain seal-path versions, but those facts do not bind the frozen A05 read-scope inputs to the exact accepted A04 predecessor. No accepted source receipt establishing that binding was observed.",
+  "required_resolution": "Provide an immutable accepted receipt binding both exact path blobs to an authorized A04 source origin, or an owner-approved versioned read-scope/lineage correction confirming semantics and exact origin. Until then keep A05 parked; do not infer origin from later candidate presence.",
+  "source_or_test_changes": "NONE",
+  "historical_evidence_preserved": true
+}

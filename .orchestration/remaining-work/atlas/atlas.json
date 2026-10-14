@@ -835,7 +835,7 @@
       "title": "Complete Tasks 7\u20138 seal/capability binding and compatibility surface",
       "parent_id": "H2-A3",
       "weight": 3,
-      "state": "PLANNED",
+      "state": "PARKED",
       "candidate_generation": null,
       "dependencies": [
         {
@@ -877,7 +877,9 @@
       "prompt_core_sha256": "e50bebd47d9af0c5bc080c36b354235518f48990de679d260c2b8330b0698dae",
       "overlay_ref": null,
       "verification_ref": null,
-      "problem_ids": [],
+      "problem_ids": [
+        "H3-A05-SOURCE-001"
+      ],
       "unlocks": [
         "H3-A06"
       ],
