@@ -1,0 +1,79 @@
+{
+  "schema_version": "remaining-work-problem.v1",
+  "problem_id": "H3-F03-CORE-INPUT-001",
+  "task_id": "H3-F03",
+  "status": "OPEN_CONTRACT_LINEAGE_RECONCILIATION_REQUIRED",
+  "classification": "FROZEN_CORE_CANDIDATE_MISMATCH",
+  "scope": "The F03 frozen core consumes six Gate-2 source/schema blobs from a pinned historical source commit that is not an ancestor of the current admitted base. Four corresponding paths have different blobs at the current base and two are absent.",
+  "frozen_core": {
+    "path": ".orchestration/remaining-work/prompts/H3-F03/core.md",
+    "sha256": "426dffec0606b65f50dd73e1d90aa9c98cb90e68233db05ee45d6d7e2166e037",
+    "consumed_source_commit": "88bff2e1be00bf3717a48c00a3529cabce3d16b5"
+  },
+  "current_base": {
+    "commit": "031670fa0138913b784d847c5d4d0358320cb378",
+    "tree": "689dd0c05692c8bd6649737565b245ab3de640ba",
+    "is_consumed_source_commit_ancestor": false
+  },
+  "consumed_source_evidence": [
+    {
+      "contract_id": "gate2_decision_candidate",
+      "path": "src/gate2/decision.py",
+      "expected_blob": "061d8b9bf2c32c3d7ba68cb7e70c6c99478a045e",
+      "current_base_blob": "83e2260d5c00f504169d6e377be6a842ad36af5a",
+      "status": "BLOB_MISMATCH"
+    },
+    {
+      "contract_id": "gate2_verify_candidate",
+      "path": "src/gate2/verify.py",
+      "expected_blob": "a692e5036a8d5c75251b1c2416bbafda5ead2368",
+      "current_base_blob": "9fa4a0ef05c5495ed2b2a16fbfc1362a3e5e8e35",
+      "status": "BLOB_MISMATCH"
+    },
+    {
+      "contract_id": "gate2_cli_candidate",
+      "path": "src/gate2/cli.py",
+      "expected_blob": "ce1004bca5a5912dc08abc29f2ea4609fda58d87",
+      "current_base_blob": "4e79a1b7ba662bd0eaa90b3cb602b6b6fdc06593",
+      "status": "BLOB_MISMATCH"
+    },
+    {
+      "contract_id": "gate2_experiments_candidate",
+      "path": "src/gate2/experiments.py",
+      "expected_blob": "0a4e1f57274ea1b7575ac6e0b96327fd1e515a9c",
+      "current_base_blob": null,
+      "status": "PATH_ABSENT"
+    },
+    {
+      "contract_id": "gate2_discrimination_candidate",
+      "path": "src/gate2/discrimination.py",
+      "expected_blob": "c78ad0b63693d73d22ed4faacf0858a8cfdc03d3",
+      "current_base_blob": null,
+      "status": "PATH_ABSENT"
+    },
+    {
+      "contract_id": "gate2_disposition_schema_candidate",
+      "path": "schemas/gate2/disposition.json",
+      "expected_blob": "c2052f28b8bd6e9e12eae0903269cc095d264e9e",
+      "current_base_blob": "b0d8781755d5e6b3ab9cd52852f44a9defcd51f4",
+      "status": "BLOB_MISMATCH"
+    }
+  ],
+  "lineage": {
+    "changed_blob_introduction_commit": "281a8c899406ab796d3143a2d32f3fba5835084f",
+    "changed_blob_introduction_tree": "df834f67fc7ee62705761659b6e06d2261c951ad",
+    "independent_acceptance_of_changed_blobs": "NOT_OBSERVED"
+  },
+  "related_inputs_verified_unchanged": {
+    "persistent_index_attempt4": "279c585d62becee5d369077c063d634fe54524a5",
+    "resource_policy_v5": "4e6f887a5b1e6b9855736adfe63fc6ac93ea5da9",
+    "canonical_contracts": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b",
+    "gate2_reconciliation": "063ae16e9ae6122bd5a460e80a4b167aa0d60a4e"
+  },
+  "evidence_limits": [
+    "Historical Gate-2 certification for the pinned source commit does not accept the later changed source blobs or F03 integration.",
+    "No F03 source implementation or scale measurement is accepted by this Problem record."
+  ],
+  "required_resolution": "Owner decision and independently reviewed, exactly verified successor F03 contract bound to the current source blobs and absent inputs, or an explicitly selected source base satisfying both the frozen source identities and the exact F02 dependency. Do not rewrite the Frozen Core or infer acceptance.",
+  "current_disposition": "DIRTY_BY_CONTRACT_DELTA; no F03 source-writing dispatch is authorized by this record."
+}

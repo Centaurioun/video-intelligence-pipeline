@@ -1,0 +1,74 @@
+{
+  "schema_version": "remaining-work-launch-overlay.v1",
+  "task_id": "H3-F03",
+  "version": "h3-f03-overlay-successor-002-20261014",
+  "base_sha": "031670fa0138913b784d847c5d4d0358320cb378",
+  "dependency_heads": {
+    "H3-F02": "4c182bdf1fa0b1addb9961dc4fea6e905a4de633"
+  },
+  "branch": "execution/h3-f03-batch-001-20261014",
+  "worktree": null,
+  "open_problem_ids": [
+    "H3-F03-CORE-INPUT-001"
+  ],
+  "contract_deltas": [
+    {
+      "delta_id": "H3-F03-CORE-INPUT-001-GATE2_DECISION_CANDIDATE",
+      "contract_id": "gate2_decision_candidate",
+      "fingerprint": "061d8b9bf2c32c3d7ba68cb7e70c6c99478a045e",
+      "status": "CURRENT_BASE_BLOB_MISMATCH",
+      "path": "src/gate2/decision.py",
+      "observed_blob": "83e2260d5c00f504169d6e377be6a842ad36af5a"
+    },
+    {
+      "delta_id": "H3-F03-CORE-INPUT-001-GATE2_VERIFY_CANDIDATE",
+      "contract_id": "gate2_verify_candidate",
+      "fingerprint": "a692e5036a8d5c75251b1c2416bbafda5ead2368",
+      "status": "CURRENT_BASE_BLOB_MISMATCH",
+      "path": "src/gate2/verify.py",
+      "observed_blob": "9fa4a0ef05c5495ed2b2a16fbfc1362a3e5e8e35"
+    },
+    {
+      "delta_id": "H3-F03-CORE-INPUT-001-GATE2_CLI_CANDIDATE",
+      "contract_id": "gate2_cli_candidate",
+      "fingerprint": "ce1004bca5a5912dc08abc29f2ea4609fda58d87",
+      "status": "CURRENT_BASE_BLOB_MISMATCH",
+      "path": "src/gate2/cli.py",
+      "observed_blob": "4e79a1b7ba662bd0eaa90b3cb602b6b6fdc06593"
+    },
+    {
+      "delta_id": "H3-F03-CORE-INPUT-001-GATE2_EXPERIMENTS_CANDIDATE",
+      "contract_id": "gate2_experiments_candidate",
+      "fingerprint": "0a4e1f57274ea1b7575ac6e0b96327fd1e515a9c",
+      "status": "CURRENT_BASE_PATH_ABSENT",
+      "path": "src/gate2/experiments.py",
+      "observed_blob": null
+    },
+    {
+      "delta_id": "H3-F03-CORE-INPUT-001-GATE2_DISCRIMINATION_CANDIDATE",
+      "contract_id": "gate2_discrimination_candidate",
+      "fingerprint": "c78ad0b63693d73d22ed4faacf0858a8cfdc03d3",
+      "status": "CURRENT_BASE_PATH_ABSENT",
+      "path": "src/gate2/discrimination.py",
+      "observed_blob": null
+    },
+    {
+      "delta_id": "H3-F03-CORE-INPUT-001-GATE2_DISPOSITION_SCHEMA_CANDIDATE",
+      "contract_id": "gate2_disposition_schema_candidate",
+      "fingerprint": "c2052f28b8bd6e9e12eae0903269cc095d264e9e",
+      "status": "CURRENT_BASE_BLOB_MISMATCH",
+      "path": "schemas/gate2/disposition.json",
+      "observed_blob": "b0d8781755d5e6b3ab9cd52852f44a9defcd51f4"
+    }
+  ],
+  "resource_leases": {
+    "LIGHTWEIGHT_CPU_TEST": 16,
+    "HEAVY_CPU": 2,
+    "FFMPEG_HEAVY": 2,
+    "MODEL_MPS": 2,
+    "MIXED_HEAVY": 1,
+    "ENV_ADMIN": 1
+  },
+  "resolved_model_identity": "gpt-6-luna | reasoning=medium | family=LUNA",
+  "reconciled_at_head": "031670fa0138913b784d847c5d4d0358320cb378"
+}

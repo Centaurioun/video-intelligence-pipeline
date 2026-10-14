@@ -340,7 +340,7 @@
       "sha256": "426dffec0606b65f50dd73e1d90aa9c98cb90e68233db05ee45d6d7e2166e037",
       "core_ref": ".orchestration/remaining-work/prompts/H3-F03/core.md",
       "metadata_ref": ".orchestration/remaining-work/prompts/H3-F03/core.json",
-      "atlas_state": "PLANNED",
+      "atlas_state": "DIRTY_BY_CONTRACT_DELTA",
       "executor_mode": "PARALLEL_PORTFOLIO",
       "resource_class": "HEAVY_CPU"
     },
