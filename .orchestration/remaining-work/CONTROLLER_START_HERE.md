@@ -23,7 +23,7 @@ Once the Atlas exists, dispatch only nodes that are actually `READY` under the D
 
 ## Partial prompt-library resume rule
 
-If `prompt_library_state` begins with `PARTIAL_`, read `.orchestration/remaining-work/prompts/index.json` before generating any prompt core. Frozen chapters listed there are already versioned and hash-bound; do not regenerate them unless a real consumed-contract delta makes them DIRTY.
+If `prompt_library_state` begins with `PARTIAL_`, read the prompt index named by `prompt_index_ref` in `.orchestration/remaining-work/controller-state.json` before generating any prompt core. Frozen chapters listed there are already versioned and hash-bound; do not regenerate them unless a real consumed-contract delta makes them DIRTY. Retain superseded index files as historical records.
 
 Current chapter progression is recorded in `controller-state.json`; continue with `next_chunk` only.
 

@@ -834,7 +834,7 @@
     {
       "id": "H3-A05",
       "level": "H3",
-      "title": "Complete Tasks 7\u20138 seal/capability binding and compatibility surface",
+      "title": "Complete Tasks 7–8 seal/capability binding and compatibility surface",
       "parent_id": "H2-A3",
       "weight": 3,
       "state": "PARKED",
@@ -894,7 +894,7 @@
     {
       "id": "H3-A06",
       "level": "H3",
-      "title": "Complete Tasks 9\u201310 privacy/seal-consumption and adversarial closure",
+      "title": "Complete Tasks 9–10 privacy/seal-consumption and adversarial closure",
       "parent_id": "H2-A3",
       "weight": 3,
       "state": "PLANNED",
@@ -952,7 +952,7 @@
     {
       "id": "H3-A07",
       "level": "H3",
-      "title": "Complete Tasks 11\u201312 terminal reference arms, retention, serializers, and reproducibility package",
+      "title": "Complete Tasks 11–12 terminal reference arms, retention, serializers, and reproducibility package",
       "parent_id": "H2-A3",
       "weight": 3,
       "state": "PLANNED",
@@ -1990,7 +1990,7 @@
       "title": "Generalize safe non-production render and exact output verification on generated/synthetic fixtures",
       "parent_id": "H2-E2",
       "weight": 3,
-      "state": "VERIFIED",
+      "state": "DIRTY_BY_CONTRACT_DELTA",
       "candidate_generation": {
         "sha": "85dff1cdf97c4981b0911b08690a0fdfd2cf6286",
         "tree": "65b5e09494093aef4ecd357a94beb52ecf53eecd",
@@ -2042,8 +2042,8 @@
       ],
       "resource_class": "FFMPEG_HEAVY",
       "executor_mode": "PARALLEL_PORTFOLIO",
-      "prompt_core_ref": ".orchestration/remaining-work/prompts/H3-E04/v1.0.1/core.md",
-      "prompt_core_sha256": "96aed65d84704a4d585bcb07223656659430b04c63a7bfd1ac6b8225c76f0112",
+      "prompt_core_ref": ".orchestration/remaining-work/prompts/H3-E04/v1.0.2/core.md",
+      "prompt_core_sha256": "52849da72ee0ba33a029b383f2587264725801f2a5e004957849f0f6c94082c9",
       "overlay_ref": ".orchestration/remaining-work/prompts/H3-E04/overlay-successor-002.json",
       "verification_ref": ".orchestration/worker-receipts/E/H3-E04-G17-CANDIDATE-EXACT-VERIFY-20261006-G01/g01.json",
       "problem_ids": [],

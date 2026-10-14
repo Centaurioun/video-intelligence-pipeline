@@ -107,11 +107,18 @@ def make_packet_repo(tmp_path, *, open_problems=None, bad_contract=False, releva
         }],
     }
     (repo / ".orchestration/remaining-work/atlas/atlas.json").write_text(json.dumps(atlas))
+    (repo / ".orchestration/remaining-work/atlas/progress.json").write_text(
+        json.dumps({"entries": []})
+    )
     fingerprint = "b" * 40 if bad_contract else "a" * 40
     (repo / ".orchestration/remaining-work/atlas/contract-registry.json").write_text(json.dumps({
         "entries": [{"id": "contract_x", "fingerprint": fingerprint, "kind": "GIT_COMMIT", "source": "test"}]
     }))
-    (repo / ".orchestration/remaining-work/prompts/index.json").write_text(json.dumps({
+    prompt_index_ref = ".orchestration/remaining-work/prompts/index-successor-001.json"
+    (repo / ".orchestration/remaining-work/controller-state.json").write_text(json.dumps({
+        "prompt_index_ref": prompt_index_ref,
+    }))
+    (repo / prompt_index_ref).write_text(json.dumps({
         "entries": [{"task_id": "H3-X01", "sha256": digest}]
     }))
 
@@ -144,13 +151,127 @@ def make_packet_repo(tmp_path, *, open_problems=None, bad_contract=False, releva
     return repo, overlay.relative_to(repo), base
 
 
-def test_packet_preflight_passes_descendant_main_with_only_launch_metadata(tmp_path):
+def test_packet_preflight_uses_configured_prompt_index_and_passes_valid_packet(tmp_path):
     m = load_mod()
     repo, overlay, base = make_packet_repo(tmp_path)
     got = m.packet_preflight(repo, "H3-X01", overlay)
     assert got["status"] == "PASS"
     assert got["base_sha"] == base
     assert got["workspace_action"] == "CREATE_ISOLATED_WORKTREE"
+
+
+@pytest.mark.parametrize(
+    "prompt_index_ref",
+    [
+        "../outside.json",
+        ".orchestration/remaining-work/prompts/missing.json",
+        ".orchestration/remaining-work/prompts/../atlas/progress.json",
+        ".orchestration/remaining-work/atlas/progress.json",
+    ],
+)
+def test_packet_preflight_rejects_unsafe_or_missing_prompt_index_ref(
+    tmp_path, prompt_index_ref
+):
+    m = load_mod()
+    repo, overlay, _ = make_packet_repo(tmp_path)
+    state_path = repo / ".orchestration/remaining-work/controller-state.json"
+    state = json.loads(state_path.read_text())
+    state["prompt_index_ref"] = prompt_index_ref
+    state_path.write_text(json.dumps(state))
+
+    got = m.packet_preflight(repo, "H3-X01", overlay)
+    assert got["status"] == "FAIL"
+    assert got["recommended_state"] == "BLOCKED"
+    assert "prompt_index_ref_invalid" in got["problems"]
+
+
+def test_packet_preflight_rejects_absolute_prompt_index_ref(tmp_path):
+    m = load_mod()
+    repo, overlay, _ = make_packet_repo(tmp_path)
+    state_path = repo / ".orchestration/remaining-work/controller-state.json"
+    state = json.loads(state_path.read_text())
+    state["prompt_index_ref"] = str(tmp_path / "index.json")
+    state_path.write_text(json.dumps(state))
+
+    got = m.packet_preflight(repo, "H3-X01", overlay)
+    assert got["status"] == "FAIL"
+    assert "prompt_index_ref_invalid" in got["problems"]
+
+
+def test_packet_preflight_rejects_non_string_prompt_index_ref(tmp_path):
+    m = load_mod()
+    repo, overlay, _ = make_packet_repo(tmp_path)
+    state_path = repo / ".orchestration/remaining-work/controller-state.json"
+    state = json.loads(state_path.read_text())
+    state["prompt_index_ref"] = None
+    state_path.write_text(json.dumps(state))
+
+    got = m.packet_preflight(repo, "H3-X01", overlay)
+    assert got["status"] == "FAIL"
+    assert got["recommended_state"] == "BLOCKED"
+    assert "prompt_index_ref_invalid" in got["problems"]
+
+
+def test_packet_preflight_rejects_stale_configured_prompt_index_content(tmp_path):
+    m = load_mod()
+    repo, overlay, _ = make_packet_repo(tmp_path)
+    index_path = repo / ".orchestration/remaining-work/prompts/index-successor-001.json"
+    index = json.loads(index_path.read_text())
+    index["entries"][0]["sha256"] = "0" * 64
+    index_path.write_text(json.dumps(index))
+
+    got = m.packet_preflight(repo, "H3-X01", overlay)
+    assert got["status"] == "FAIL"
+    assert got["recommended_state"] == "DIRTY_BY_CONTRACT_DELTA"
+    assert "core_hash_mismatch" in got["problems"]
+
+
+def test_packet_preflight_rejects_prompt_index_symlink_escape(tmp_path):
+    m = load_mod()
+    repo, overlay, _ = make_packet_repo(tmp_path)
+    outside = tmp_path / "outside.json"
+    outside.write_text(json.dumps({"entries": []}))
+    link = repo / ".orchestration/remaining-work/prompts/index-link.json"
+    link.symlink_to(outside)
+    state_path = repo / ".orchestration/remaining-work/controller-state.json"
+    state = json.loads(state_path.read_text())
+    state["prompt_index_ref"] = str(link.relative_to(repo))
+    state_path.write_text(json.dumps(state))
+
+    got = m.packet_preflight(repo, "H3-X01", overlay)
+    assert got["status"] == "FAIL"
+    assert got["recommended_state"] == "BLOCKED"
+    assert "prompt_index_ref_invalid" in got["problems"]
+
+
+def test_packet_preflight_rejects_prompt_index_intermediate_symlink(tmp_path):
+    m = load_mod()
+    repo, overlay, _ = make_packet_repo(tmp_path)
+    prompts = repo / ".orchestration/remaining-work/prompts"
+    real_prompts = repo / ".orchestration/remaining-work/prompts-real"
+    prompts.rename(real_prompts)
+    prompts.symlink_to(real_prompts, target_is_directory=True)
+    state_path = repo / ".orchestration/remaining-work/controller-state.json"
+    state = json.loads(state_path.read_text())
+    state["prompt_index_ref"] = ".orchestration/remaining-work/prompts/index-successor-001.json"
+    state_path.write_text(json.dumps(state))
+
+    got = m.packet_preflight(repo, "H3-X01", overlay)
+    assert got["status"] == "FAIL"
+    assert got["recommended_state"] == "BLOCKED"
+    assert "prompt_index_ref_invalid" in got["problems"]
+
+
+def test_packet_preflight_rejects_malformed_controller_state(tmp_path):
+    m = load_mod()
+    repo, overlay, _ = make_packet_repo(tmp_path)
+    state_path = repo / ".orchestration/remaining-work/controller-state.json"
+    state_path.write_text(json.dumps(["not", "an", "object"]))
+
+    got = m.packet_preflight(repo, "H3-X01", overlay)
+    assert got["status"] == "FAIL"
+    assert got["recommended_state"] == "BLOCKED"
+    assert "prompt_index_ref_invalid" in got["problems"]
 
 
 def test_packet_preflight_rejects_task_relevant_main_delta_as_stale(tmp_path):
@@ -352,7 +473,10 @@ def test_packet_preflight_rejects_semantically_changed_frozen_core(tmp_path):
     atlas = json.loads(atlas_path.read_text())
     atlas["nodes"][0]["prompt_core_sha256"] = digest
     atlas_path.write_text(json.dumps(atlas))
-    idx_path = repo / ".orchestration/remaining-work/prompts/index.json"
+    controller_state = json.loads(
+        (repo / ".orchestration/remaining-work/controller-state.json").read_text()
+    )
+    idx_path = repo / controller_state["prompt_index_ref"]
     idx = json.loads(idx_path.read_text())
     idx["entries"][0]["sha256"] = digest
     idx_path.write_text(json.dumps(idx))

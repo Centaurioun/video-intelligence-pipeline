@@ -27,6 +27,33 @@ def _load(path: Path):
     return json.loads(path.read_text(encoding="utf-8"))
 
 
+def _load_configured_prompt_index(root: Path):
+    controller_state = _load(root / ".orchestration/remaining-work/controller-state.json")
+    if not isinstance(controller_state, dict):
+        raise ValueError("prompt_index_ref_invalid")
+    index_ref = controller_state.get("prompt_index_ref")
+    index_rel = Path(index_ref) if isinstance(index_ref, str) else None
+    if (
+        index_rel is None or not index_ref or index_rel.is_absolute()
+        or ".." in index_rel.parts or index_rel.as_posix() != index_ref
+        or index_rel.parts[:3] != (".orchestration", "remaining-work", "prompts")
+        or len(index_rel.parts) != 4 or index_rel.suffix != ".json"
+    ):
+        raise ValueError("prompt_index_ref_invalid")
+    index_path = root / index_rel
+    try:
+        resolved_root = root.resolve(strict=True)
+        resolved_index = index_path.resolve(strict=True)
+        resolved_index.relative_to(resolved_root)
+    except (OSError, ValueError) as exc:
+        raise ValueError("prompt_index_ref_invalid") from exc
+    if any((root.joinpath(*index_rel.parts[:i])).is_symlink() for i in range(1, len(index_rel.parts) + 1)):
+        raise ValueError("prompt_index_ref_invalid")
+    if _git(root, "cat-file", "-e", f"HEAD:{index_ref}", check=False).returncode != 0:
+        raise ValueError("prompt_index_ref_invalid")
+    return _load(resolved_index)
+
+
 def _git(root: Path, *args: str, check: bool = True):
     return subprocess.run(
         ["git", "-C", str(root), *args],
@@ -119,10 +146,14 @@ def packet_preflight(
 
     try:
         atlas = _load(root / ".orchestration/remaining-work/atlas/atlas.json")
-        index = _load(root / ".orchestration/remaining-work/prompts/index.json")
         registry = _load(root / ".orchestration/remaining-work/atlas/contract-registry.json")
     except Exception as exc:
         return _result(task_id, "FAIL", recommended_state="BLOCKED", problems=[f"load_error:{exc}"])
+    try:
+        index = _load_configured_prompt_index(root)
+    except Exception as exc:
+        problem = "prompt_index_ref_invalid" if str(exc) == "prompt_index_ref_invalid" else f"prompt_index_load_error:{exc}"
+        return _result(task_id, "FAIL", recommended_state="BLOCKED", problems=[problem])
 
     by_id = {n.get("id"): n for n in atlas.get("nodes", []) if isinstance(n, dict)}
     node = by_id.get(task_id)

@@ -957,9 +957,10 @@ def test_full_h1_a_through_h1_g_real_frozen_prompt_library_is_self_consistent():
     atlas = json.loads(
         (ROOT / ".orchestration/remaining-work/atlas/atlas.json").read_text()
     )
-    index = json.loads(
-        (ROOT / ".orchestration/remaining-work/prompts/index.json").read_text()
+    controller_state = json.loads(
+        (ROOT / ".orchestration/remaining-work/controller-state.json").read_text()
     )
+    index = json.loads((ROOT / controller_state["prompt_index_ref"]).read_text())
     by_id = {n["id"]: n for n in atlas["nodes"]}
     expected = (
         [f"H3-A0{i}" for i in range(1, 8)]
@@ -984,6 +985,8 @@ def test_full_h1_a_through_h1_g_real_frozen_prompt_library_is_self_consistent():
         digest = hashlib.sha256(core_path.read_bytes()).hexdigest()
 
         assert digest == node["prompt_core_sha256"] == entry["sha256"] == meta["sha256"]
+        if entry["task_id"] in {"H3-E03", "H3-E04"}:
+            assert entry["version"] == meta["version"]
         assert meta["dependencies"] == node["dependencies"]
         assert meta["write_domain"] == node["write_domain"]
         assert meta["consumed_contracts"] == node["consumed_contracts"]
@@ -1000,6 +1003,20 @@ def test_full_h1_a_through_h1_g_real_frozen_prompt_library_is_self_consistent():
         and n["prompt_core_ref"] is not None
     ]
     assert outside_generated_chapters == []
+
+
+def test_progress_summary_matches_current_h3_states_and_weights():
+    atlas = json.loads((ROOT / ".orchestration/remaining-work/atlas/atlas.json").read_text())
+    progress = json.loads((ROOT / ".orchestration/remaining-work/atlas/progress.json").read_text())
+    h3_nodes = [node for node in atlas["nodes"] if node.get("level") == "H3"]
+    verified_weight = sum(node.get("weight", 0) for node in h3_nodes if node["state"] == "VERIFIED")
+    ready_nodes = [node for node in h3_nodes if node["state"] == "READY"]
+
+    assert progress["verified_weight"] == verified_weight
+    assert progress["build_green_weight"] == verified_weight
+    assert progress["ready_h3_ids"] == [node["id"] for node in ready_nodes]
+    assert progress["ready_weight"] == sum(node.get("weight", 0) for node in ready_nodes)
+    assert progress["planned_or_blocked_weight"] == progress["baseline_total_weight"] - verified_weight - progress["ready_weight"]
 
 
 def _valid_candidate_generation_for_launch_test():

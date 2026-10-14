@@ -22,7 +22,7 @@
   "contract_registry_ref": ".orchestration/remaining-work/atlas/contract-registry.json",
   "authority_backlog_ref": ".orchestration/remaining-work/atlas/authority-backlog.json",
   "derivation_evidence_ref": ".orchestration/remaining-work/atlas/derivation-evidence.json",
-  "prompt_index_ref": ".orchestration/remaining-work/prompts/index.json",
+  "prompt_index_ref": ".orchestration/remaining-work/prompts/index-successor-20261014-001.json",
   "generated_prompt_chapters": [
     "H1-A",
     "H1-B",

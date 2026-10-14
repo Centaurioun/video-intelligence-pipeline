@@ -2,12 +2,12 @@
   "schema_version": "remaining-work-progress.v1",
   "frozen_at": "2026-10-14",
   "baseline_total_weight": 100,
-  "build_green_weight": 62,
-  "verified_weight": 62,
+  "build_green_weight": 59,
+  "verified_weight": 59,
   "ready_weight": 0,
-  "planned_or_blocked_weight": 38,
+  "planned_or_blocked_weight": 41,
   "ready_h3_ids": [],
-  "build_progress_percent": 62.0,
-  "verification_progress_percent": 62.0,
-  "note": "Derived from the current Remaining Work Atlas H3 states and weights: 19 VERIFIED H3 nodes including H3-F01/F02; no READY H3 nodes. H3-F01 now binds the reviewed candidate c58217730e1b07b91969175e24e56419c465cfa0 and exact verification receipt; its 62 focused tests and compileall passed. H3-F02 source/test blobs match its exact candidate, and its 60 focused tests passed at an integrated head containing both F02 and current F01 ancestries. H3-A03 is PARKED and NOT_LAUNCHED because its current base/dependency binding is unresolved; H3-A05 and H3-B05 are PARKED; H3-E02 and H3-F03 are DIRTY_BY_CONTRACT_DELTA. The separate VIP V2 operational Portfolio remains nonoperative."
+  "build_progress_percent": 59.0,
+  "verification_progress_percent": 59.0,
+  "note": "Derived from the current Remaining Work Atlas H3 states and weights: 18 VERIFIED H3 nodes, verified/build-green weight 59, and no READY H3 nodes. H3-E04 is DIRTY_BY_CONTRACT_DELTA under the versioned v1.0.2 heading correction; its prior v1.0.1 candidate and review remain historical. H3-F01 binds reviewed candidate c58217730e1b07b91969175e24e56419c465cfa0; H3-F02 source/test blobs match its exact candidate. H3-A03, H3-A05, H3-B05 remain PARKED; H3-E02 and H3-F03 remain DIRTY_BY_CONTRACT_DELTA. The separate VIP V2 operational Portfolio remains nonoperative."
 }
