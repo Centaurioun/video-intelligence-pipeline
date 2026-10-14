@@ -1,0 +1,121 @@
+{
+  "schema_version": "vipv2-bounded-recovery-disposition.v1",
+  "goal": "OWNER GOAL — Bounded A03/B05 Recovery and Evidence-Preserving Frontier Refill",
+  "run_date": "2026-10-14",
+  "disposition": "RECOVERY_EVIDENCE_COMPLETE_NO_WRITE_ADMISSION",
+  "execution_binding": {
+    "branch": "codex/vipv2-control-plane-integration-20261014",
+    "investigation_base_sha": "1c33d1f84c203803ea21cdd4ddaa0cffad403c15",
+    "investigation_base_tree": "0c6fc3cccf3f3ae30df8c01d5efd1904f4d737ce",
+    "documentary_checkpoint_sha": "2b7291accf058844fece0a4248393a83174d1a09",
+    "documentary_checkpoint_tree": "638c46cb5abaad3edf9e4c3b6b0365978a2b0b79",
+    "local_main_sha": "49da45ed22eaa9e033b28a1882f3bf111a4576e0",
+    "origin_main_sha_after_fetch": "1ae60a9b7f0860910b40780016b55ae4372ea874",
+    "canonical_main_mutated": false,
+    "remote_push": false,
+    "shared_dirty_checkout_modified": false
+  },
+  "documentary_checkpoint": {
+    "commit": "2b7291accf058844fece0a4248393a83174d1a09",
+    "paths": [
+      ".orchestration/remaining-work/prompts/H3-A05/v1.0.1/source-role-clarification.json",
+      ".orchestration/remaining-work/prompts/H3-A05/v1.0.1/source-role-clarification.md",
+      ".orchestration/remaining-work/prompts/H3-E02/v1.2.4/core.json",
+      ".orchestration/remaining-work/prompts/H3-E02/v1.2.4/core.md",
+      ".orchestration/remaining-work/prompts/H3-F03/v1.1.1/core.json",
+      ".orchestration/remaining-work/prompts/H3-F03/v1.1.1/core.md",
+      ".orchestration/remaining-work/runs/H3-A05/design-review/source-role-clarification-v1.0.1.json",
+      ".orchestration/remaining-work/runs/H3-A05/design-review/source-role-clarification-v1.0.1-final-review.json",
+      ".orchestration/remaining-work/runs/H3-E02/design-review/independent-review-v1.2.4.json",
+      ".orchestration/remaining-work/runs/H3-E02/design-v1.2.4-owner-unicode-boundary-20261014.json",
+      ".orchestration/remaining-work/runs/H3-F03/design-review/independent-review-v1.1.1.json"
+    ],
+    "validation": {
+      "all_expected_sha256_bindings_match": true,
+      "review_dispositions": {
+        "H3-A05-v1.0.1": "ACCEPT_WITH_LIMITS",
+        "H3-E02-v1.2.4": "ACCEPT_WITH_LIMITS",
+        "H3-F03-v1.1.1": "ACCEPT_WITH_LIMITS"
+      },
+      "E02_full_design_owner_acceptance": "PENDING",
+      "problem_or_atlas_status_changed": false,
+      "git_diff_check": "PASS",
+      "staged_secret_pattern_scan": "PASS"
+    }
+  },
+  "parallel_recovery_investigations": {
+    "native_create_thread_requests": {
+      "A03_client_thread_id": "client-new-thread:bec2aec6-f3cb-4f11-ad70-7c681cda104f",
+      "B05_client_thread_id": "client-new-thread:110b4770-da75-46ab-bb77-c0bbb905be36",
+      "native_thread_ids": "NOT_OBSERVED",
+      "resolution": "No current resolver accepts the pending create_thread client key; no retries or guessed thread IDs were used."
+    },
+    "read_only_h4_fallback": {
+      "reason": "Native creation remained pending and unresolvable; repository steer permits concurrent subagent fallback when native execution cannot be made available.",
+      "A03_agent": "/root/a03_recovery_ro",
+      "A03_worktree": "/Users/yusuf/.codex/worktrees/a03-recovery-ro-20261014/video-intelligence-pipeline",
+      "B05_agent": "/root/b05_recovery_ro",
+      "B05_worktree": "/Users/yusuf/.codex/worktrees/b05-recovery-ro-20261014/video-intelligence-pipeline",
+      "both_worktrees_detached_clean_at_base": true,
+      "actual_concurrent_h4_overlap_observed": true,
+      "source_writes_or_tests": false
+    }
+  },
+  "A03": {
+    "state": "PARKED",
+    "problem_id": "H3-A03-LAUNCH-LINEAGE-001",
+    "problem_path": ".orchestration/remaining-work/runs/H3-A03/problems/H3-A03-LAUNCH-LINEAGE-001.json",
+    "historical_candidate": "db7b5c665e985727913f991621b105f5ac5a615e",
+    "candidate_tree": "6cc7e58511fd1b05c2f46c8cdf6cb9eb7c2deede",
+    "required_A02_ancestor": "49b62f27fa70f499fac3cab3c3c9dded1054bd2a",
+    "historical_verification": "VERIFIED_PASS; 7 focused and 148 full tests recorded historically, not rerun",
+    "supplemental_exact_review": "ACCEPT_WITH_LIMITS; source review only; no tests; no current adoption/materialization",
+    "alternate_candidate": "e37cdf509823add860fa2eb0d64b68a94ee1fba1",
+    "blockers": [
+      "Neither the required A02 candidate nor either reviewed A03 candidate is an ancestor of the controlled current base.",
+      "Current launch overlay is stale and current preflight/controller reconciliation is not passing.",
+      "Against the required A02 blobs, current-base differences cover all three A03 paths. The db7b5c6 candidate's projection and fixture blobs match the current base while its test blob differs; alternate e37cdf5 changes all three. No independently reviewed conflict/materialization route is recorded.",
+      "No A03-specific materialized-base verifier profile or current task-bound grant/lease was found."
+    ],
+    "write_admission": "NOT_GRANTED"
+  },
+  "B05": {
+    "state": "PARKED",
+    "problem_id": "H3-B05-DEP-001",
+    "problem_path": ".orchestration/remaining-work/runs/H3-B05/problems/H3-B05-DEP-001.json",
+    "candidate_31c": "31c195f1437815b351a5a555927c9edf7a2fc4f1",
+    "candidate_0e3": "0e3f1763ed6973bfb867934635f56dec6b555342",
+    "recorded_preflight": "FAIL task_not_launchable:PARKED",
+    "findings": [
+      "Both candidates have the required B04 ancestry but change coordinator, CLI, and test blobs relative to the previously adopted implementation.",
+      "The frozen verifier's unchanged-provenance path cannot accept a changed coordinator blob; exact attribution and adoption remain unresolved.",
+      "Existing exact-candidate review/verification applies only to the cited candidate bytes and does not update Atlas admission."
+    ],
+    "minimum_owner_decision": "Authorize either a versioned provenance/verifier contract resolution that names the changed coordinator blobs and reconciles task/core/overlay lineage, or a fresh bounded B05 successor contract/write domain that owns those blobs. Then establish a current base/overlay, task grant and lease, and obtain fresh exact-candidate review and verification.",
+    "write_admission": "NOT_GRANTED"
+  },
+  "downstream_frontier": {
+    "atlas_verify": "PASS",
+    "READY_count": 0,
+    "node_states": {
+      "VERIFIED": 19,
+      "PARKED": 3,
+      "DIRTY_BY_CONTRACT_DELTA": 2,
+      "PLANNED": 32,
+      "BUILDING": 1
+    },
+    "A04": "PLANNED; not dispatched",
+    "A05": "PARKED behind A04 and H3-A05-SOURCE-001",
+    "C05": "PLANNED; not dispatched; depends on B05",
+    "E02": "DIRTY_BY_CONTRACT_DELTA; v1.2.4 full design acceptance and trust-root/provenance/issuer procedure unresolved; no implementation",
+    "F03": "DIRTY_BY_CONTRACT_DELTA; synthetic-only; F01 hard blocker remains; no measurement",
+    "new_native_roots_started": 0,
+    "downstream_dispatches": 0
+  },
+  "verification": {
+    "tests_run": "NONE",
+    "atlas_verifier": "PASS",
+    "candidate_or_problem_acceptance_changed": false,
+    "worktrees_preserved": true
+  }
+}
