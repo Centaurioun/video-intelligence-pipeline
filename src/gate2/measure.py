@@ -44,10 +44,20 @@ class Measurement:
 
     def __post_init__(self) -> None:
         if self.value is NOT_OBSERVED:
+            if not isinstance(self.metric_id, str) or not self.metric_id.strip():
+                raise ValueError("a NOT_OBSERVED value requires a descriptive metric identity")
+            if self.unit != "n/a" or self.derivation != "not measured":
+                raise ValueError("a NOT_OBSERVED value requires canonical unit and derivation")
+            if self.evidence_class is not None:
+                raise ValueError("a NOT_OBSERVED value has no evidence class")
+            if not isinstance(self.reason, str) or not self.reason.strip():
+                raise ValueError("a NOT_OBSERVED value requires a stated reason")
+            if _is_decision_label(self.reason.strip()):
+                raise ValueError("a decision label may not serve as a NOT_OBSERVED reason")
             return
         if isinstance(self.value, bool) or not isinstance(self.value, (int, float)):
             raise ValueError("measurement values must be numeric or NOT_OBSERVED")
-        if not math.isfinite(self.value):
+        if isinstance(self.value, float) and not math.isfinite(self.value):
             raise ValueError("measurement values must be finite")
 
     @classmethod
@@ -65,7 +75,7 @@ class Measurement:
             raise ValueError("NOT_OBSERVED values use Measurement.not_observed")
         if isinstance(value, bool) or not isinstance(value, (int, float)):
             raise ValueError("measurement values must be numeric")
-        if not math.isfinite(value):
+        if isinstance(value, float) and not math.isfinite(value):
             raise ValueError("measurement values must be finite")
         if _is_decision_label(value):
             raise ValueError("a decision label may not stand in for a measurement")
@@ -96,12 +106,12 @@ class Measurement:
         return result
 
 
-@dataclass(init=False)
+@dataclass(init=False, frozen=True)
 class MeasurementSet:
     _measurements: tuple[Measurement, ...] = field(default_factory=tuple, repr=False)
 
     def __init__(self, measurements: list[Measurement] | tuple[Measurement, ...] | None = None) -> None:
-        self._measurements = tuple(measurements) if measurements is not None else ()
+        object.__setattr__(self, "_measurements", tuple(measurements) if measurements is not None else ())
 
     @property
     def measurements(self) -> tuple[Measurement, ...]:
@@ -111,7 +121,7 @@ class MeasurementSet:
     def add(self, measurement: Measurement) -> None:
         if not isinstance(measurement, Measurement):
             raise TypeError("measurement set accepts Measurement records only")
-        self._measurements = (*self._measurements, measurement)
+        object.__setattr__(self, "_measurements", (*self._measurements, measurement))
 
     def measured(self) -> tuple[Measurement, ...]:
         return tuple(m for m in self.measurements if m.value is not NOT_OBSERVED)

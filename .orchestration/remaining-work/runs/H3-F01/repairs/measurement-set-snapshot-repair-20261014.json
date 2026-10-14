@@ -36,9 +36,34 @@
       "output": ".....................................                                      [100%]\n37 passed in 0.03s"
     }
   },
+  "repair_generation_3": {
+    "review_findings": [
+      "Direct NOT_OBSERVED Measurement construction did not enforce factory invariants for evidence_class, canonical fields, and valid non-decision reason.",
+      "math.isfinite on an arbitrarily large Python int can raise OverflowError during float conversion although integers are finite.",
+      "Ordinary reassignment of MeasurementSet._measurements could replace the tuple and alter serialized contents/digest."
+    ],
+    "red": {
+      "command": "PYTHONPATH=src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/gate2/unit/test_measure.py tests/gate2/unit/test_preregistration.py tests/gate2/integration/test_preregistration_contract.py",
+      "exit_code": 1,
+      "result": "8 failed, 38 passed in 0.04s",
+      "failed_cases": [
+        "test_public_not_observed_constructor_enforces_factory_invariants[changes0..5]: each malformed direct sentinel instance failed to raise ValueError (six parameter cases)",
+        "test_large_integer_measurement_is_finite_without_float_conversion: OverflowError: int too large to convert to float from math.isfinite(value)",
+        "test_measurement_set_reassignment_cannot_change_snapshot_or_digest: reassignment did not raise AttributeError"
+      ]
+    },
+    "fix": "Direct NOT_OBSERVED instances now require nonempty identity, canonical n/a unit and not measured derivation, evidence_class=None, and nonempty non-decision reason. Only float values use math.isfinite; arbitrary-size ints remain exact. MeasurementSet is frozen against ordinary attribute reassignment; add() remains supported via object.__setattr__ with tuple replacement.",
+    "green": {
+      "command": "PYTHONPATH=src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/gate2/unit/test_measure.py tests/gate2/unit/test_preregistration.py tests/gate2/integration/test_preregistration_contract.py",
+      "exit_code": 0,
+      "output": "..............................................                           [100%]\n46 passed in 0.04s",
+      "retained_behavior": "MeasurementSet.add() remains supported; regression test confirms prior to_dict() snapshots remain unchanged after add()."
+    }
+  },
   "additional_verification": {
     "compileall": "PYTHONPATH=src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m compileall -q src/gate2/measure.py (exit 0)",
-    "diff_check": "git diff --check (exit 0)"
+    "diff_check": "git diff --check (exit 0)",
+    "receipt_json": "python -m json.tool receipt (exit 0)"
   },
   "contract_delta": "F01 core, preregistration schema and behavior, preregistration contract, and Atlas unchanged; only MeasurementSet collection ownership/exposure changed to an immutable tuple boundary.",
   "problem_status": "F01 measurement collection mutability defect repaired in candidate; integration and broader F01 acceptance remain pending main-agent disposition.",

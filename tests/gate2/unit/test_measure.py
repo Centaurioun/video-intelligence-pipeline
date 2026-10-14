@@ -97,6 +97,64 @@ def test_public_measurement_constructor_rejects_mutable_nested_values(value):
         )
 
 
+@pytest.mark.parametrize(
+    "changes",
+    [
+        {"evidence_class": "MEASURED"},
+        {"reason": None},
+        {"reason": "C3"},
+        {"metric_id": "  "},
+        {"unit": "seconds"},
+        {"derivation": "copied"},
+    ],
+)
+def test_public_not_observed_constructor_enforces_factory_invariants(changes):
+    fields = {
+        "metric_id": "duration",
+        "unit": "n/a",
+        "value": NOT_OBSERVED,
+        "evidence_class": None,
+        "derivation": "not measured",
+        "reason": "stream unavailable",
+    }
+    fields.update(changes)
+    with pytest.raises(ValueError):
+        Measurement(**fields)
+
+
+def test_public_not_observed_constructor_accepts_factory_shape():
+    assert Measurement(
+        metric_id="duration",
+        unit="n/a",
+        value=NOT_OBSERVED,
+        evidence_class=None,
+        derivation="not measured",
+        reason="stream unavailable",
+    ) == Measurement.not_observed(metric_id="duration", reason="stream unavailable")
+
+
+def test_large_integer_measurement_is_finite_without_float_conversion():
+    value = 10**1000
+    measurement = Measurement.measured(
+        metric_id="counter", value=value, unit="items", derivation="exact count"
+    )
+    assert measurement.value == value
+    assert MeasurementSet([measurement]).to_dict()["measured"][0]["value"] == value
+
+
+def test_measurement_set_reassignment_cannot_change_snapshot_or_digest():
+    values = MeasurementSet(
+        [Measurement.measured(metric_id="fps", value=24, unit="fps", derivation="count")]
+    )
+    before = values.to_dict()
+    with pytest.raises(AttributeError):
+        values._measurements = ()
+    assert values.to_dict() == before
+    values.add(Measurement.measured(metric_id="fps", value=30, unit="fps", derivation="second sample"))
+    assert before["measured"][0]["value"] == 24
+    assert values.to_dict()["measured"][-1]["value"] == 30
+
+
 def test_descriptive_identity_is_permitted():
     m = Measurement.measured(metric_id="scene-17-duration", value=2.0, unit="s", derivation="PTS delta")
     assert m.metric_id == "scene-17-duration"
