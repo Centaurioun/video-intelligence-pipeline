@@ -1,0 +1,39 @@
+{
+  "schema_version": "remaining-work-controller-adoption.v1",
+  "task_id": "H3-B04",
+  "disposition": "VERIFIED",
+  "transition": {
+    "from": "VERIFY_READY",
+    "to": "VERIFIED"
+  },
+  "controller_base_sha": "25baa016b48bc3c6c0fb748cdf1fc4a5b463172d",
+  "candidate": {
+    "sha": "73959e08ce962d9d21d294b29a703afc69e54009",
+    "tree": "aeed9823c3adc66f8ce6c5d2b2f4bfc0fe4b04df"
+  },
+  "verification": {
+    "branch": "verification/h3-b04-batch-006-20261003",
+    "commit": "265fc86bfbd5bfa76fc9ebfaf13c5d7e7bdae293",
+    "receipt_path": ".orchestration/remaining-work/runs/H3-B04/verification/batch-006-verification.json",
+    "receipt_blob": "d722dcbb3853f4b7d35147e83c35fba938e929ed",
+    "feature_review_path": ".orchestration/remaining-work/runs/H3-B04/verification/batch-006-feature-review.md",
+    "feature_review_blob": "c262c2294a6c3b7f047f74ed8e07e6e063bfb758",
+    "focused_tests": "13 passed, reused from exact-candidate receipt; not rerun in this reconciliation"
+  },
+  "independent_controller_transition_review": {
+    "reviewer": "/root/b04_exact_candidate_review_check",
+    "disposition": "ACCEPT_WITH_LIMITS",
+    "scope": "exact VERIFY_READY to VERIFIED metadata transition and verification_ref for the candidate above",
+    "advisories": [
+      "recursive directory-input behavior is preserved from consumed adapter semantics",
+      "GenerationSpec and IndexSummary remain exported as seam protocol types"
+    ],
+    "reviewed_base_sha": "25baa016b48bc3c6c0fb748cdf1fc4a5b463172d"
+  },
+  "consumer_reconciliation": {
+    "H3-B05": "consumed retrieval-adapter and semantic-index fingerprints equal B04 produced fingerprints; separate B05 adoption remains pending",
+    "H3-C02": "overlay pins B04 candidate 73959e08ce962d9d21d294b29a703afc69e54009; consumed fingerprints match; no contract delta"
+  },
+  "source_changes": "NONE",
+  "tests_executed_by_controller": "NONE"
+}
