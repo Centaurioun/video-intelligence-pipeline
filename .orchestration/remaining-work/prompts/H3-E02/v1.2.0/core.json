@@ -1,0 +1,131 @@
+{
+  "schema_version": "remaining-work-frozen-core.v1",
+  "task_id": "H3-E02",
+  "prompt_core": {
+    "version": "h3-e02-core-v1.2.0",
+    "status": "DESIGN_REVIEW_ONLY_NOT_LAUNCHABLE",
+    "goal": "Define and independently review a context-bound human editorial authority-evidence boundary without implementing or activating production authentication.",
+    "dependencies": [
+      {
+        "node_id": "H3-E01",
+        "kind": "HARD_BUILD_DEPENDENCY"
+      }
+    ],
+    "authorization": {
+      "design_and_review": "OWNER_AUTHORIZED",
+      "source_implementation": "NOT_AUTHORIZED",
+      "production_authentication_or_activation": "NOT_AUTHORIZED",
+      "production_provider_selection": "REQUIRES_SEPARATE_OWNER_APPROVAL",
+      "controller_admission": "NOT_AUTHORIZED_BY_THIS_CONTRACT"
+    },
+    "preserve_historical_versions": [
+      "h3-e02-core-v1.0.1",
+      "h3-e02-core-v1.1.0",
+      "h3-e02-core-v1.1.1"
+    ],
+    "authority_evidence": {
+      "interface": "Injected verifier receives an opaque evidence envelope and canonical immutable decision context; verifier identity/trust domain is resolved outside the caller-controlled decision request.",
+      "canonical_context_fields": [
+        "authenticated_subject_and_provenance",
+        "editorial_action_class",
+        "editorial_authority_scope",
+        "review_bundle_id_and_digest",
+        "source_revision_and_digest",
+        "refinement_id_and_evidence_digest",
+        "exact_target_plan_revision_or_valid_explicit_no_plan",
+        "unique_action_nonce",
+        "verifier_policy_and_trust_domain_version"
+      ],
+      "verification_requirements": [
+        "trusted_evidence_issuer_and_authenticity",
+        "subject_identity_and_provenance",
+        "editorial_scope",
+        "exact_context_match",
+        "validity_interval_and_expiry",
+        "replay_protection",
+        "provider_policy_revocation_and_freshness"
+      ],
+      "fail_closed_conditions": [
+        "missing_or_malformed_evidence",
+        "unverifiable_or_untrusted_provenance",
+        "expired_or_revoked_evidence",
+        "stale_revocation_or_freshness_state",
+        "replayed_nonce_or_evidence",
+        "improper_scope",
+        "context_mismatch"
+      ],
+      "caller_assertion_is_not_proof": true,
+      "caller_supplied_verifier_success_is_not_proof": true,
+      "test_mock_domain": "TEST_ONLY_REJECTED_BY_PRODUCTION_MODE",
+      "production_verifier": "UNSPECIFIED_AND_REQUIRES_SEPARATE_OWNER_APPROVAL",
+      "verified_capability": "Internal, non-serializable, context-bound capability obtained through the trusted verifier boundary; not caller-constructible or accepted as a request field."
+    },
+    "authorization_separation": {
+      "editorial_decision_only": true,
+      "implies_owner_grant": false,
+      "implies_operational_lease_or_controller_admission": false,
+      "implies_ready": false,
+      "implies_protected_media_access": false,
+      "implies_source_mutation": false,
+      "implies_production_export_publication_distribution": false,
+      "implies_gate_promotion_provider_or_model_authority": false
+    },
+    "persistence_and_lineage": [
+      "append_only decision artifacts",
+      "persist evidence digest, verifier identity/version/trust domain, subject/provenance, bound context, validity/revocation observations, and decision identity",
+      "never persist secrets or credentials",
+      "refusal or publication conflict emits no decision and changes no existing record",
+      "preserve exact-digest idempotency, no-clobber, concurrency safety, malformed-artifact fail-closed, and fork/cycle/dangling/cross-lineage rejection",
+      "later verification never retroactively authorizes an earlier decision"
+    ],
+    "behavior_retained": [
+      "immutable ReviewBundle awaiting editorial decision with no embedded decision",
+      "historical ReviewBundle v1 readable without rewrite; new creation uses v2",
+      "ACCEPT, REJECT, MODIFY remain distinct",
+      "REJECT terminal and planless for reviewed refinement",
+      "MODIFY planless and requires a new/refined review artifact",
+      "only verified ACCEPT eligible for E03 assembly",
+      "exact target plan revision binding",
+      "model/tool principals cannot decide; no automatic editorial ACCEPT/PASS",
+      "E01 hard dependency and source-native PTS/timebase semantics retained"
+    ],
+    "historical_compatibility": {
+      "legacy_decisions_are_historical_only": true,
+      "infer_new_authority_from_principal_string": false,
+      "rewrite_old_e02_or_e03_bytes": false,
+      "e03_readiness_established": false
+    },
+    "threat_limits": [
+      "trusted provider or verifier compromise is not addressed",
+      "credential theft before revocation is not addressed",
+      "host compromise is not addressed",
+      "whole-state rollback is not certified"
+    ],
+    "review_contract": {
+      "required": "Independent architecture and security review bound to exact core.md and core.json bytes",
+      "tests_executed": "NONE_EXPECTED_DOCUMENTARY_REVIEW",
+      "review_topics": [
+        "caller-controlled-success and test/production boundary",
+        "identity/provenance, scope, canonical context, replay, expiry, revocation and freshness",
+        "append-only atomicity, race/fork lineage, refusal behavior, secret minimization",
+        "legacy compatibility and E01/E03 boundaries",
+        "separation from operational and export authority",
+        "rejected approaches, provider-specific owner decisions, unresolved limitations"
+      ]
+    },
+    "exclusive_future_write_domain": [],
+    "prohibited_scope": [
+      "real-human authentication implementation or production activation",
+      "provider, credential, key, trust-root, or account selection/operation",
+      "owner grants, operational leases, controller admission, or operational READY",
+      "protected/archive media, source mutation, production export/publication/distribution",
+      "provider/cloud requests, model downloads/inference, or Gate promotion",
+      "canonical-main changes, remote push, destructive Git operations",
+      "rewriting historical E02/E03 contracts, artifacts, candidates, or acceptance records"
+    ],
+    "current_disposition": "DESIGN_REVIEW_PENDING",
+    "implementation_admission": "NOT_AUTHORIZED; requires owner review of exact independently reviewed contract and separate controller admission/implementation authorization",
+    "production_provider_admission": "NOT_AUTHORIZED; requires separate explicit owner decision",
+    "atlas_adoption": "NOT_AUTHORIZED_BY_THIS_CONTRACT"
+  }
+}
