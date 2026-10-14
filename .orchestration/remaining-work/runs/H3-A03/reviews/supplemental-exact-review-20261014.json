@@ -1,0 +1,27 @@
+{
+  "schema_version": "remaining-work-feature-review.v1",
+  "task_id": "H3-A03",
+  "lane_id": "H3-A03-SUPPLEMENTAL-EXACT-REVIEW-20261014",
+  "candidate_sha": "db7b5c665e985727913f991621b105f5ac5a615e",
+  "candidate_tree": "6cc7e58511fd1b05c2f46c8cdf6cb9eb7c2deede",
+  "candidate_parent_sha": "49b62f27fa70f499fac3cab3c3c9dded1054bd2a",
+  "reviewer_instance": "01a138ca-4516-7340-a013-be7bcfb18edb",
+  "reviewer_turn": "01a138ca-4923-74c1-a1c2-a40b162c5875",
+  "requested_model": "gpt-6-luna",
+  "requested_reasoning": "medium",
+  "effective_model": "NOT_OBSERVED",
+  "disposition": "ACCEPT_WITH_LIMITS",
+  "review_scope": "Exact A03 source candidate versus frozen A03 contract; exact commit, tree, parent, changed source/test blobs, and historical verification receipt.",
+  "changed_blobs": {
+    "src/gate0/feasibility/macos_stage_b_evidence_projection.py": "a4c00ba984d0950a0686a6fbcc0bd8ef28598ce2",
+    "tests/gate0/unit/evidence_dag_fixtures.py": "dd5666c369acafdef9ffd18280e80be0bd88b4b5",
+    "tests/gate0/unit/test_evidence_projection.py": "6a10f80b23b8d5db6df50b541d982a1f29d3bcef"
+  },
+  "tests_executed_by_reviewer": "NONE",
+  "verification_evidence": ".orchestration/remaining-work/runs/H3-A03/verifications/exact-verification-20261007.json at commit bafd2ec1; historical verifier reports 7 focused and 148 full-module tests passing for this exact candidate.",
+  "limitations": [
+    "This supplemental review binds the exact A03 candidate and resolves the malformed candidate SHA in the historical review receipt; it does not rewrite that receipt.",
+    "It does not establish adoption or hard-dependency materialization on current main or the current controller base.",
+    "It does not authorize a new launch, source changes, or downstream readiness."
+  ]
+}

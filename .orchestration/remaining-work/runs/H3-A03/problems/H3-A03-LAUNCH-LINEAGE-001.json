@@ -61,6 +61,15 @@
     "feature_review_receipt": ".orchestration/remaining-work/runs/H3-A03/reviews/feature-review-accepted-20261007.json at bafd2ec1",
     "feature_review_disposition": "NO_FINDINGS",
     "feature_review_binding_limit": "The feature-review receipt records candidate_sha db7b5c66e5e985727913f991621b105f5ac5a615e, which does not resolve as a local Git object and differs from the verifier candidate SHA; it records the same candidate_tree. The review's exact commit-SHA binding is therefore not independently established by the receipt text.",
+    "supplemental_exact_review": {
+      "receipt": ".orchestration/remaining-work/runs/H3-A03/reviews/supplemental-exact-review-20261014.json",
+      "reviewer_instance": "01a138ca-4516-7340-a013-be7bcfb18edb",
+      "reviewer_turn": "01a138ca-4923-74c1-a1c2-a40b162c5875",
+      "candidate_sha": "db7b5c665e985727913f991621b105f5ac5a615e",
+      "candidate_tree": "6cc7e58511fd1b05c2f46c8cdf6cb9eb7c2deede",
+      "disposition": "ACCEPT_WITH_LIMITS",
+      "scope": "Exact source candidate review only; original malformed historical receipt preserved."
+    },
     "current_main_adoption": "NOT_ESTABLISHED; the accepted historical candidate is not an ancestor of current main and its required A02 parent is not an ancestor of current main."
   },
   "required_resolution": "Resolve the exact historical feature-review SHA/tree binding and establish an independently reviewed, authorized conflict-resolution/source-base route for the three A03 paths, whose current-main blobs differ from the required A02 candidate blobs. Do not choose either side, invent predecessor files, or weaken the frozen contract by metadata update.",
