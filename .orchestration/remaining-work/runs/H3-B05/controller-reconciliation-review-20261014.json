@@ -1,0 +1,28 @@
+{
+  "schema_version": "remaining-work-controller-review.v1",
+  "task_id": "H3-B05",
+  "review_target": {
+    "base_sha": "975e24e0a7967ab63a6f458b83adec18601c6912",
+    "candidate_tree": "eb9a9ed1d0d2c49b3c9800e4e9795dc582dc1fb4",
+    "changed_paths": [
+      ".orchestration/remaining-work/atlas/atlas.json",
+      ".orchestration/remaining-work/runs/H3-B05/canonical-adoption-reconciliation-20261014.json",
+      ".orchestration/remaining-work/runs/H3-B05/problems/H3-B05-DEP-001.json"
+    ]
+  },
+  "reviewer": "/root/b05_final_parked_record_review",
+  "disposition": "ACCEPT_WITH_LIMITS",
+  "scope": "Exact H3-B05 derived-record reconciliation from historical candidate acceptance to PARKED under the current exact dependency-lineage contract.",
+  "verified": [
+    "Candidate, tree, parent, changed-path blobs, independent review receipt, verification receipt and canonical-adoption receipt match their immutable Git objects.",
+    "Historical verification reports 49 passing focused tests; this reconciliation ran no tests.",
+    "The current overlay requires H3-B04 candidate 73959e08ce962d9d21d294b29a703afc69e54009 as an ancestor; it is not an ancestor of the historical B05 candidate parent.",
+    "Matching B04 interface blobs do not satisfy the current preflight ancestry rule.",
+    "Atlas B05 is PARKED with no current candidate generation and an open exact-dependency Problem; C05 remains PLANNED."
+  ],
+  "limitations": [
+    "This review does not accept B05 for current dispatch or make the current CLI blob reviewed.",
+    "This review does not establish C05 readiness or any VIP V2 operational Portfolio authority.",
+    "No source/test files were changed and no tests were executed by the reviewer."
+  ]
+}

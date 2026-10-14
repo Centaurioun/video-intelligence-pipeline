@@ -1279,7 +1279,7 @@
       "title": "Complete product-facing local index/query orchestration without assuming daemon or remote service infrastructure",
       "parent_id": "H2-B2",
       "weight": 3,
-      "state": "READY",
+      "state": "PARKED",
       "candidate_generation": null,
       "dependencies": [
         {
@@ -1321,8 +1321,10 @@
       "prompt_core_ref": ".orchestration/remaining-work/prompts/H3-B05/v1.0.1/core.md",
       "prompt_core_sha256": "2e7f7cd2562118169875aa11563b1026f96deee5e30f73d871de501f4a890a63",
       "overlay_ref": ".orchestration/remaining-work/prompts/H3-B05/overlay-successor-002.json",
-      "verification_ref": null,
-      "problem_ids": [],
+      "verification_ref": ".orchestration/remaining-work/runs/H3-B05/canonical-adoption-reconciliation-20261014.json",
+      "problem_ids": [
+        "H3-B05-DEP-001"
+      ],
       "unlocks": [
         "H3-C05",
         "H3-G01",

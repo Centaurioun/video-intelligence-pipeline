@@ -1,0 +1,44 @@
+{
+  "schema_version": "remaining-work-problem.v1",
+  "problem_id": "H3-B05-DEP-001",
+  "task_id": "H3-B05",
+  "status": "OPEN_EXACT_DEPENDENCY_LINEAGE_RECONCILIATION_REQUIRED",
+  "classification": "HARD_DEPENDENCY_NOT_MATERIALIZED",
+  "scope": "The currently referenced B05 overlay requires the exact H3-B04 candidate commit in B05 candidate ancestry.",
+  "historical_b05_candidate": {
+    "commit": "7daf80e7acac7ef33ff5958dde753415992e578f",
+    "tree": "bbd4bd4373c1d0ed72da39f8a9cc0c4cf986c941",
+    "parent": "3db8266985a900b0a8af562631b6c25f58ea8d0c",
+    "independent_review": "APPROVE",
+    "exact_verification": "VERIFIED_PASS",
+    "historical_focused_tests": "49 passed",
+    "canonical_adoption_merge": "1bdf57b423ae84034184b8c4d2c441616c78301f"
+  },
+  "current_overlay": {
+    "path": ".orchestration/remaining-work/prompts/H3-B05/overlay-successor-002.json",
+    "blob": "ec86d4bb382fbcad2d9318f1a55d35fe5742a14c302a931d2e6d59368cef2dc2",
+    "base_sha": "d6309b247a4336c65484d00c3c5a530aa7c3fe64",
+    "hard_dependency": {
+      "task_id": "H3-B04",
+      "commit": "73959e08ce962d9d21d294b29a703afc69e54009"
+    }
+  },
+  "lineage_result": {
+    "overlay_base_is_ancestor_of_candidate_parent": true,
+    "required_b04_candidate_is_ancestor_of_b05_candidate_parent": false,
+    "matching_interface_blobs": {
+      "src/vip_fvs/retrieval_adapter.py": "348bf9979e5c2e0a77e338e7cb5ff84910db2ad6",
+      "src/vip_fvs/semantic_index.py": "e81fd15ee243b59b02bace14131c9d6b39b66701"
+    },
+    "interpretation": "Blob equality proves interface content equality only. It does not satisfy the current launch preflight's exact HARD_BUILD_DEPENDENCY ancestry check."
+  },
+  "preflight_rule": {
+    "path": "scripts/preflight-remaining-work-launch.py",
+    "lines": "543-548",
+    "behavior": "Refuses a non-ancestor hard dependency as dependency_not_materialized, except for a separate C03 projection case that does not apply here."
+  },
+  "required_resolution": "Keep the historical B05 review, tests, adoption and source candidate immutable. Resolve through an explicitly supported, independently reviewed exact-lineage/materialization route or a separately authorized and versioned rule for this case. Do not weaken the verifier, fabricate ancestry, or infer B05 VERIFIED from matching blobs.",
+  "downstream_effect": "H3-C05 remains PLANNED with no launch overlay. B05's historical canonical adoption does not establish current C05 readiness or current CLI review.",
+  "source_test_changes": "NONE",
+  "historical_evidence_preserved": true
+}
