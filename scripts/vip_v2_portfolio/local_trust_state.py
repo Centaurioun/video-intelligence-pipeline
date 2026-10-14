@@ -21,11 +21,10 @@ directory fsync requests are checked, but this does not certify power-loss
 atomicity for every APFS/storage configuration or protect against restoration
 of the entire local state to an older consistent point.
 
-Snapshot age checks use an injected trusted-time evidence verifier. A UTC
-anchor is advanced only by nonnegative monotonic elapsed time when origin and
-current boot identities match. Monotonic values are meaningful only within
-that boot. A restart requires newly validated time evidence; this module does
-not provide a production trusted-time source.
+The checkpoint stores a prior Profile A ``ClockObservation`` beside the trust
+head. It uses the OS UTC wall clock as an explicit assumption and checks
+same-boot monotonic consistency; it does not authenticate UTC or protect the
+state from whole-state rollback. A boot boundary is recorded as assumed.
 """
 
 from __future__ import annotations
@@ -41,14 +40,20 @@ import json
 import os
 from pathlib import Path
 import re
-from typing import BinaryIO
+from vip_v2_portfolio.profile_a_time import (
+    LOCAL_OS_CLOCK_ASSUMED,
+    ClockObservation,
+    ProfileATimeError,
+    ResolvedLocalTime,
+    resolve_local_time,
+)
 
 from vip_v2_portfolio import owner_grant_trust as trust
 
 
 CAPABILITY_STATUS = "LOCAL_CONSISTENCY_ONLY"
 ROLLBACK_STATUS = "WHOLE_STATE_ROLLBACK_NOT_CERTIFIED"
-STATE_SCHEMA = "VIP_V2_LOCAL_TRUST_STATE_V1"
+STATE_SCHEMA = "VIP_V2_LOCAL_TRUST_STATE_V2"
 TRANSACTION_SCHEMA = "VIP_V2_LOCAL_TRUST_TRANSACTION_V1"
 _TX_FILENAME = re.compile(r"(?P<sequence>[0-9]{20})-(?P<digest>[0-9a-f]{64})\.json\Z")
 
@@ -59,11 +64,6 @@ class LocalTrustStateError(ValueError):
 
 class SimulatedCrash(RuntimeError):
     """Test-only injected crash point; production code never raises it itself."""
-
-
-TrustedTimeEvidence = trust.TrustedTimeEvidence
-TimeEvidenceVerifier = trust.TrustedTimeEvidenceVerifier
-resolve_trusted_utc = trust.resolve_trusted_utc
 
 
 def _canonical(value: object) -> bytes:
@@ -127,7 +127,6 @@ class LocalTrustStateStore:
         *,
         anchors: trust.TrustAnchors,
         ssh_keygen: str = "/usr/bin/ssh-keygen",
-        time_evidence_verifier: TimeEvidenceVerifier | None,
     ) -> None:
         self.state_dir = Path(state_dir)
         if not self.state_dir.is_absolute():
@@ -139,7 +138,6 @@ class LocalTrustStateStore:
         self.lock_path = self.state_dir / ".lock"
         self.anchors = anchors
         self.ssh_keygen = ssh_keygen
-        self.time_evidence_verifier = time_evidence_verifier
 
     def _mkdir_state(self) -> None:
         if self.state_dir.is_symlink():
@@ -379,128 +377,92 @@ class LocalTrustStateStore:
             records.append(tx)
         return records
 
-    def _read_checkpoint(self) -> tuple[int, str] | None:
+    def _read_checkpoint(self) -> dict[str, object] | None:
         if not self.checkpoint_path.exists() and not self.checkpoint_path.is_symlink():
             return None
         if self.checkpoint_path.is_symlink() or not self.checkpoint_path.is_file():
             raise LocalTrustStateError("checkpoint must be a regular file")
-        checkpoint = _decode_record(self.checkpoint_path.read_bytes(), label="checkpoint")
-        required = {"schema", "head_sequence", "head_transaction_digest", "capability_status", "rollback_status"}
-        if (
-            set(checkpoint) != required
-            or checkpoint.get("schema") != STATE_SCHEMA
-            or checkpoint.get("capability_status") != CAPABILITY_STATUS
-            or checkpoint.get("rollback_status") != ROLLBACK_STATUS
-            or type(checkpoint.get("head_sequence")) is not int
-            or not isinstance(checkpoint.get("head_transaction_digest"), str)
-        ):
-            raise LocalTrustStateError("checkpoint schema or capability status is invalid")
-        return checkpoint["head_sequence"], checkpoint["head_transaction_digest"]
+        return self._decode_checkpoint(self.checkpoint_path.read_bytes(), label="checkpoint")
 
-    def _checkpoint_bytes(self, transaction: _Transaction) -> bytes:
+    @staticmethod
+    def _clock_record(observation: ClockObservation, resolved: ResolvedLocalTime) -> dict[str, object]:
+        return {
+            "wall_utc": observation.wall_utc.isoformat(timespec="microseconds").replace("+00:00", "Z"),
+            "monotonic_ns": observation.monotonic_ns,
+            "boot_id": observation.boot_id,
+            "assurance": resolved.assurance,
+            "continuity": resolved.continuity,
+        }
+
+    def _decode_checkpoint(self, raw: bytes, *, label: str) -> dict[str, object]:
+        value = _decode_record(raw, label=label)
+        required = {
+            "schema", "head_sequence", "head_transaction_digest", "capability_status",
+            "rollback_status", "clock_observation",
+        }
+        if (
+            set(value) != required
+            or value.get("schema") != STATE_SCHEMA
+            or value.get("capability_status") != CAPABILITY_STATUS
+            or value.get("rollback_status") != ROLLBACK_STATUS
+            or type(value.get("head_sequence")) is not int
+            or value["head_sequence"] <= 0
+            or not isinstance(value.get("head_transaction_digest"), str)
+            or re.fullmatch(r"[0-9a-f]{64}", value["head_transaction_digest"]) is None
+        ):
+            raise LocalTrustStateError(f"{label} schema or capability status is invalid")
+        clock = value.get("clock_observation")
+        if not isinstance(clock, dict) or set(clock) != {"wall_utc", "monotonic_ns", "boot_id", "assurance", "continuity"}:
+            raise LocalTrustStateError(f"{label} clock observation is invalid")
+        try:
+            if not isinstance(clock["wall_utc"], str):
+                raise ValueError("clock timestamp must be text")
+            wall = datetime.fromisoformat(str(clock["wall_utc"]).replace("Z", "+00:00"))
+            observation = ClockObservation(wall, clock["monotonic_ns"], clock["boot_id"])
+            from vip_v2_portfolio.profile_a_time import _validate_observation
+            _validate_observation(observation)
+            if clock["wall_utc"] != wall.isoformat(timespec="microseconds").replace("+00:00", "Z"):
+                raise ValueError("clock timestamp is not canonical")
+        except Exception as exc:
+            raise LocalTrustStateError(f"{label} clock observation is malformed") from exc
+        if clock.get("assurance") != LOCAL_OS_CLOCK_ASSUMED or clock.get("continuity") not in {
+            "INITIAL_BASELINE", "SAME_BOOT", "BOOT_BOUNDARY_ASSUMED"
+        }:
+            raise LocalTrustStateError(f"{label} clock classification is invalid")
+        return value
+
+    @staticmethod
+    def _checkpoint_observation(checkpoint: dict[str, object]) -> ClockObservation:
+        clock = checkpoint["clock_observation"]
+        return ClockObservation(
+            datetime.fromisoformat(clock["wall_utc"].replace("Z", "+00:00")),
+            clock["monotonic_ns"],
+            clock["boot_id"],
+        )
+
+    def _checkpoint_bytes(self, transaction: _Transaction, observation: ClockObservation, resolved: ResolvedLocalTime) -> bytes:
         return _canonical({
             "schema": STATE_SCHEMA,
             "head_sequence": transaction.sequence,
             "head_transaction_digest": transaction.transaction_digest,
             "capability_status": CAPABILITY_STATUS,
             "rollback_status": ROLLBACK_STATUS,
+            "clock_observation": self._clock_record(observation, resolved),
         })
 
-    def _recover_lockedless(self, *, now: datetime | None) -> _Transaction | None:
-        records = self._transactions(now=None, check_freshness=False)
-        head = records[-1] if records else None
-        checkpoint = self._read_checkpoint()
-        pending_exists = self.pending_path.exists() or self.pending_path.is_symlink()
-        checkpoint_pending = self.checkpoint_pending_path.exists() or self.checkpoint_pending_path.is_symlink()
-        if checkpoint_pending:
-            if self.checkpoint_pending_path.is_symlink() or not self.checkpoint_pending_path.is_file():
-                raise LocalTrustStateError("checkpoint staging record is invalid")
-            pending_checkpoint = _decode_record(self.checkpoint_pending_path.read_bytes(), label="checkpoint staging")
-            if head is None or pending_checkpoint != json.loads(self._checkpoint_bytes(head)):
-                raise LocalTrustStateError("checkpoint staging does not identify the unique transaction head")
-            if pending_exists:
-                raise LocalTrustStateError("checkpoint and transaction staging coexist ambiguously")
-            self._fsync_file(self.checkpoint_pending_path)
-        if pending_exists:
-            if self.pending_path.is_symlink() or not self.pending_path.is_file():
-                raise LocalTrustStateError("pending transaction must be a regular file")
-            pending = self._record(self.pending_path.read_bytes(), now=None, check_freshness=False)
-            if checkpoint is not None and head is not None and checkpoint != (head.sequence, head.transaction_digest):
-                raise LocalTrustStateError("pending transaction coexists with an uncheckpointed durable successor")
-            if head is None:
-                if pending.kind != "GENESIS" or pending.predecessor_sequence is not None:
-                    raise LocalTrustStateError("only a unique genesis may recover an empty store")
-            elif (
-                pending.kind != "UPDATE"
-                or pending.sequence != head.sequence + 1
-                or pending.predecessor_sequence != head.sequence
-                or pending.predecessor_digest != head.transaction_digest
-            ):
-                raise LocalTrustStateError("pending transaction is not the unique successor")
-            final = self.transactions_dir / f"{pending.sequence:020d}-{pending.transaction_digest}.json"
-            if final.exists() or (head is not None and pending.sequence != head.sequence + 1):
-                raise LocalTrustStateError("pending transaction conflicts with retained history")
-            self._fsync_file(self.pending_path)
-            os.replace(self.pending_path, final)
-            self._fsync_directory(self.transactions_dir)
-            records = self._transactions(now=None, check_freshness=False)
-            head = records[-1]
-        if head is None:
-            if checkpoint is not None or checkpoint_pending:
-                raise LocalTrustStateError("checkpoint has no complete transaction history")
-            return None
-        if checkpoint is not None:
-            checkpoint_sequence, checkpoint_digest = checkpoint
-            checkpoint_matches_history = any(
-                tx.sequence == checkpoint_sequence and tx.transaction_digest == checkpoint_digest
-                for tx in records
-            )
-            if not checkpoint_matches_history:
-                raise LocalTrustStateError("checkpoint does not identify retained transaction history")
-            checkpoint_tx = next(
-                tx for tx in records if tx.sequence == checkpoint_sequence and tx.transaction_digest == checkpoint_digest
-            )
-            successors = [tx for tx in records if tx.sequence > checkpoint_sequence]
-            if len(successors) > 1:
-                raise LocalTrustStateError("more than one durable successor requires recovery")
-            if successors and (
-                successors[0].sequence != checkpoint_tx.sequence + 1
-                or successors[0].predecessor_digest != checkpoint_tx.transaction_digest
-            ):
-                raise LocalTrustStateError("durable successor does not bind checkpoint predecessor")
-            if checkpoint_tx != head and not successors:
-                raise LocalTrustStateError("checkpoint is inconsistent with transaction head")
-            if checkpoint_tx == head and not checkpoint_pending:
-                self._fsync_file(self.checkpoint_path)
-                self._fsync_file(self.transactions_dir / f"{head.sequence:020d}-{head.transaction_digest}.json")
-                self._fsync_directory(self.transactions_dir)
-                self._fsync_directory(self.state_dir)
-                return head
-        elif records[0].kind != "GENESIS":
-            raise LocalTrustStateError("checkpoint is absent from non-genesis history")
-        # A unique durable transaction beyond the checkpoint, or a genesis
-        # without a checkpoint, is the only recoverable forward transition.
-        if checkpoint_pending:
-            self._fsync_file(self.checkpoint_pending_path)
-            self._fsync_file(self.transactions_dir / f"{head.sequence:020d}-{head.transaction_digest}.json")
-            self._fsync_directory(self.transactions_dir)
-            os.replace(self.checkpoint_pending_path, self.checkpoint_path)
-            self._fsync_directory(self.state_dir)
-        else:
-            self._fsync_file(self.transactions_dir / f"{head.sequence:020d}-{head.transaction_digest}.json")
-            self._fsync_directory(self.transactions_dir)
-            self._replace_checkpoint(head)
-        return head
-
-    def _replace_checkpoint(self, transaction: _Transaction) -> None:
-        data = self._checkpoint_bytes(transaction)
-        if self.checkpoint_pending_path.exists():
+    def _replace_checkpoint(self, transaction: _Transaction, observation: ClockObservation, resolved: ResolvedLocalTime) -> None:
+        data = self._checkpoint_bytes(transaction, observation, resolved)
+        checkpoint_staging_exists = self.checkpoint_pending_path.exists() or self.checkpoint_pending_path.is_symlink()
+        transaction_staging_exists = self.pending_path.exists() or self.pending_path.is_symlink()
+        if checkpoint_staging_exists and transaction_staging_exists:
+            raise LocalTrustStateError("checkpoint and transaction staging coexist ambiguously")
+        if checkpoint_staging_exists:
             raise LocalTrustStateError("unexpected checkpoint staging file")
         self._write_new_synced(self.checkpoint_pending_path, data)
         os.replace(self.checkpoint_pending_path, self.checkpoint_path)
         self._fsync_directory(self.state_dir)
 
-    def _state(self, tx: _Transaction, records: list[_Transaction]) -> trust.AuthenticatedTrustState:
+    def _state(self, tx: _Transaction, records: list[_Transaction], resolved: ResolvedLocalTime) -> trust.AuthenticatedTrustState:
         return trust.AuthenticatedTrustState(
             high_water_sequence=tx.sequence,
             high_water_digest=tx.snapshot_digest,
@@ -508,29 +470,118 @@ class LocalTrustStateStore:
             known_revoked_attempt_ids=frozenset().union(*(row.revoked_attempts for row in records)),
             capability_status=CAPABILITY_STATUS,
             rollback_status=ROLLBACK_STATUS,
+            resolved_local_time=resolved,
         )
 
-    def commit_snapshot(
-        self,
-        snapshot: bytes,
-        signature: bytes,
-        *,
-        time_evidence: TrustedTimeEvidence | None,
-        crash_at: str | None = None,
-    ) -> trust.AuthenticatedTrustState:
-        now = resolve_trusted_utc(time_evidence, verifier=self.time_evidence_verifier)
+    def _records_and_head(self) -> tuple[list[_Transaction], _Transaction | None]:
+        records = self._transactions(now=None, check_freshness=False)
+        return records, records[-1] if records else None
+
+    def _advance_locked(self, observation: ClockObservation, *, bootstrap_authorizer: Callable[[bytes, bytes, ClockObservation], object] | None = None, require_fresh_active: bool = True, persist_observation: bool = True) -> tuple[_Transaction | None, list[_Transaction], ResolvedLocalTime | None]:
+        records, head = self._records_and_head()
+        checkpoint = self._read_checkpoint()
+        previous = self._checkpoint_observation(checkpoint) if checkpoint is not None else None
+        try:
+            resolved = resolve_local_time(observation, previous)
+        except ProfileATimeError as exc:
+            raise LocalTrustStateError("Profile A local clock continuity refused") from exc
+        bootstrap_authorized = False
+        checkpoint_staging_exists = self.checkpoint_pending_path.exists() or self.checkpoint_pending_path.is_symlink()
+        transaction_staging_exists = self.pending_path.exists() or self.pending_path.is_symlink()
+        if checkpoint_staging_exists and transaction_staging_exists:
+            raise LocalTrustStateError("checkpoint and transaction staging coexist ambiguously")
+
+        if checkpoint_staging_exists:
+            if self.checkpoint_pending_path.is_symlink() or not self.checkpoint_pending_path.is_file():
+                raise LocalTrustStateError("checkpoint staging record is invalid")
+            candidate = self._decode_checkpoint(self.checkpoint_pending_path.read_bytes(), label="checkpoint staging")
+            if head is None or (candidate["head_sequence"], candidate["head_transaction_digest"]) != (head.sequence, head.transaction_digest):
+                raise LocalTrustStateError("checkpoint staging does not identify the unique transaction head")
+            if checkpoint is None and head.kind == "GENESIS":
+                if bootstrap_authorizer is None or bootstrap_authorizer(head.snapshot, head.signature, observation) is not True:
+                    raise LocalTrustStateError("staged genesis checkpoint requires explicit bootstrap authorization")
+            candidate_observation = self._checkpoint_observation(candidate)
+            try:
+                candidate_time = resolve_local_time(candidate_observation, previous)
+                resolved = resolve_local_time(observation, candidate_observation)
+            except ProfileATimeError as exc:
+                raise LocalTrustStateError("staged checkpoint clock transition is invalid") from exc
+            if candidate["clock_observation"]["assurance"] != candidate_time.assurance or candidate["clock_observation"]["continuity"] != candidate_time.continuity:
+                raise LocalTrustStateError("staged checkpoint clock classification does not match transition")
+            self._validate_snapshot(head.snapshot, head.signature, now=resolved.now_utc, check_freshness=True)
+            self._fsync_file(self.checkpoint_pending_path)
+            os.replace(self.checkpoint_pending_path, self.checkpoint_path)
+            self._fsync_directory(self.state_dir)
+            checkpoint = self._read_checkpoint()
+            previous = self._checkpoint_observation(checkpoint)
+            resolved = resolve_local_time(observation, previous)
+
+        if transaction_staging_exists:
+            if self.pending_path.is_symlink() or not self.pending_path.is_file():
+                raise LocalTrustStateError("pending transaction must be a regular file")
+            pending = self._record(self.pending_path.read_bytes(), now=None, check_freshness=False)
+            if head is None:
+                if pending.kind != "GENESIS":
+                    raise LocalTrustStateError("only a genesis transaction can initialize empty state")
+                self._validate_snapshot(pending.snapshot, pending.signature, now=resolved.now_utc, check_freshness=True)
+                if bootstrap_authorizer is None or bootstrap_authorizer(pending.snapshot, pending.signature, observation) is not True:
+                    raise LocalTrustStateError("interrupted genesis lacks explicit bootstrap authorization")
+                bootstrap_authorized = True
+            elif pending.kind != "UPDATE" or pending.sequence != head.sequence + 1 or pending.predecessor_digest != head.transaction_digest:
+                raise LocalTrustStateError("pending transaction is not the unique successor")
+            self._validate_snapshot(pending.snapshot, pending.signature, now=resolved.now_utc, check_freshness=True)
+            target = self.transactions_dir / f"{pending.sequence:020d}-{pending.transaction_digest}.json"
+            if target.exists():
+                raise LocalTrustStateError("pending transaction conflicts with retained history")
+            os.replace(self.pending_path, target)
+            self._fsync_directory(self.transactions_dir)
+            records, head = self._records_and_head()
+
+        if head is None:
+            if checkpoint is not None:
+                raise LocalTrustStateError("checkpoint has no complete transaction history")
+            return None, records, resolved
+        checkpoint_head: _Transaction | None = None
+        if checkpoint is None:
+            if head.kind != "GENESIS" or len(records) != 1:
+                raise LocalTrustStateError("missing checkpoint cannot identify a unique genesis")
+            self._validate_snapshot(head.snapshot, head.signature, now=resolved.now_utc, check_freshness=True)
+            if not bootstrap_authorized and (bootstrap_authorizer is None or bootstrap_authorizer(head.snapshot, head.signature, observation) is not True):
+                raise LocalTrustStateError("genesis requires explicit bootstrap authorization")
+        else:
+            matches = [row for row in records if row.sequence == checkpoint["head_sequence"] and row.transaction_digest == checkpoint["head_transaction_digest"]]
+            if len(matches) != 1:
+                raise LocalTrustStateError("checkpoint does not identify retained history")
+            old_head = matches[0]
+            checkpoint_head = old_head
+            successors = [row for row in records if row.sequence > old_head.sequence]
+            if len(successors) > 1 or (successors and (successors[0].sequence != old_head.sequence + 1 or successors[0].predecessor_digest != old_head.transaction_digest)):
+                raise LocalTrustStateError("checkpoint has ambiguous or forked successor history")
+            if head != old_head and len(successors) != 1:
+                raise LocalTrustStateError("checkpoint does not match history head")
+        if require_fresh_active or head != checkpoint_head:
+            self._validate_snapshot(head.snapshot, head.signature, now=resolved.now_utc, check_freshness=True)
+        needs_recovery = checkpoint_head != head or checkpoint is None
+        if needs_recovery or persist_observation:
+            self._fsync_file(self.transactions_dir / f"{head.sequence:020d}-{head.transaction_digest}.json")
+            self._fsync_directory(self.transactions_dir)
+            self._replace_checkpoint(head, observation, resolved)
+        return head, records, resolved
+
+    def initialize_snapshot(self, snapshot: bytes, signature: bytes, *, current_observation: ClockObservation, bootstrap_authorizer: Callable[[bytes, bytes, ClockObservation], object], crash_at: str | None = None) -> trust.AuthenticatedTrustState:
+        return self.commit_snapshot(snapshot, signature, current_observation=current_observation, bootstrap_authorizer=bootstrap_authorizer, crash_at=crash_at)
+
+    def commit_snapshot(self, snapshot: bytes, signature: bytes, *, current_observation: ClockObservation, bootstrap_authorizer: Callable[[bytes, bytes, ClockObservation], object] | None = None, crash_at: str | None = None) -> trust.AuthenticatedTrustState:
         with self._locked(create=True):
-            current = self._recover_lockedless(now=now)
-            sequence, _, _, _ = self._validate_snapshot(
-                snapshot, signature, now=now, check_freshness=True
-            )
-            predecessor = None
-            if current is not None:
-                predecessor = current
-                if sequence != current.sequence + 1:
-                    raise LocalTrustStateError("snapshot sequence is stale, replayed, or noncontiguous")
-            raw = self._make_transaction(snapshot, signature, predecessor=predecessor)
-            tx = self._record(raw, now=now, check_freshness=True)
+            current, records, resolved = self._advance_locked(current_observation, bootstrap_authorizer=bootstrap_authorizer, require_fresh_active=False, persist_observation=False)
+            self._validate_snapshot(snapshot, signature, now=resolved.now_utc, check_freshness=True)
+            if current is None and (bootstrap_authorizer is None or bootstrap_authorizer(snapshot, signature, current_observation) is not True):
+                raise LocalTrustStateError("genesis requires explicit bootstrap authorization")
+            sequence = trust._parse_canonical_object(snapshot, label="revocation snapshot")["sequence"]
+            if current is not None and sequence != current.sequence + 1:
+                raise LocalTrustStateError("snapshot sequence is stale, replayed, or noncontiguous")
+            raw = self._make_transaction(snapshot, signature, predecessor=current)
+            tx = self._record(raw, now=None, check_freshness=False)
             self._write_new_synced(self.pending_path, raw)
             if crash_at == "after_pending_sync":
                 raise SimulatedCrash(crash_at)
@@ -541,93 +592,73 @@ class LocalTrustStateStore:
             self._fsync_directory(self.transactions_dir)
             if crash_at == "after_transaction_sync":
                 raise SimulatedCrash(crash_at)
-            checkpoint_raw = self._checkpoint_bytes(tx)
-            if self.checkpoint_pending_path.exists():
-                raise LocalTrustStateError("unexpected checkpoint staging file")
-            self._write_new_synced(self.checkpoint_pending_path, checkpoint_raw)
-            os.replace(self.checkpoint_pending_path, self.checkpoint_path)
-            if crash_at == "after_checkpoint_replace":
-                raise SimulatedCrash(crash_at)
-            self._fsync_directory(self.state_dir)
+            self._replace_checkpoint(tx, current_observation, resolved)
             if crash_at == "after_checkpoint_sync":
                 raise SimulatedCrash(crash_at)
-            records = self._transactions(now=None, check_freshness=False)
-            return self._state(tx, records)
+            records, _ = self._records_and_head()
+            return self._state(tx, records, resolved)
 
-    def recover(self, *, time_evidence: TrustedTimeEvidence | None) -> trust.AuthenticatedTrustState | None:
-        now = resolve_trusted_utc(time_evidence, verifier=self.time_evidence_verifier)
+    def recover(self, *, current_observation: ClockObservation, bootstrap_authorizer: Callable[[bytes, bytes, ClockObservation], object] | None = None) -> trust.AuthenticatedTrustState | None:
         with self._locked(create=False):
             if not self.state_dir.exists():
                 return None
-            head = self._recover_lockedless(now=now)
-            if head is None:
+            head, records, resolved = self._advance_locked(current_observation, bootstrap_authorizer=bootstrap_authorizer)
+            if head is None or resolved is None:
                 return None
-            sequence, _, _, _ = self._validate_snapshot(
-                head.snapshot, head.signature, now=now, check_freshness=True
+            return self._state(head, records, resolved)
+
+    def to_evidence(self) -> trust.TrustStateEvidence:
+        with self._locked(create=False):
+            if not self.state_dir.exists():
+                raise LocalTrustStateError("local trust state is not initialized")
+            checkpoint = self._read_checkpoint()
+            records, head = self._records_and_head()
+            if checkpoint is None or head is None or checkpoint["head_sequence"] != head.sequence or checkpoint["head_transaction_digest"] != head.transaction_digest:
+                raise LocalTrustStateError("local checkpoint and transaction head differ")
+            state = self._state(head, records, ResolvedLocalTime(self._checkpoint_observation(checkpoint).wall_utc, LOCAL_OS_CLOCK_ASSUMED, checkpoint["clock_observation"]["continuity"], checkpoint["clock_observation"]["continuity"] == "BOOT_BOUNDARY_ASSUMED"))
+            return trust.TrustStateEvidence(
+                revocation_snapshot=head.snapshot,
+                revocation_signature=head.signature,
+                high_water_sequence=head.sequence,
+                high_water_digest=head.snapshot_digest,
+                known_revoked_grant_ids=state.known_revoked_grant_ids,
+                known_revoked_attempt_ids=state.known_revoked_attempt_ids,
+                proof=self.checkpoint_path.read_bytes(),
+                capability_status=CAPABILITY_STATUS,
+                rollback_status=ROLLBACK_STATUS,
+                clock_observation=self._checkpoint_observation(checkpoint),
             )
-            if sequence != head.sequence:
-                raise LocalTrustStateError("recovered snapshot sequence mismatch")
-            return self._state(head, self._transactions(now=None, check_freshness=False))
 
-    def _evidence_and_state_locked(self, *, now: datetime) -> tuple[trust.TrustStateEvidence, trust.AuthenticatedTrustState] | None:
-        head = self._recover_lockedless(now=now)
-        if head is None:
-            return None
-        self._validate_snapshot(head.snapshot, head.signature, now=now, check_freshness=True)
-        records = self._transactions(now=None, check_freshness=False)
-        resolved = self._state(head, records)
-        evidence = trust.TrustStateEvidence(
-            revocation_snapshot=head.snapshot,
-            revocation_signature=head.signature,
-            high_water_sequence=head.sequence,
-            high_water_digest=head.snapshot_digest,
-            known_revoked_grant_ids=resolved.known_revoked_grant_ids,
-            known_revoked_attempt_ids=resolved.known_revoked_attempt_ids,
-            proof=self.checkpoint_path.read_bytes(),
-            capability_status=CAPABILITY_STATUS,
-            rollback_status=ROLLBACK_STATUS,
-        )
-        return evidence, resolved
-
-    def to_evidence(self, *, time_evidence: TrustedTimeEvidence | None) -> trust.TrustStateEvidence:
-        now = resolve_trusted_utc(time_evidence, verifier=self.time_evidence_verifier)
-        with self._locked(create=False):
-            if not self.state_dir.exists():
-                raise LocalTrustStateError("local trust state is not initialized")
-            result = self._evidence_and_state_locked(now=now)
-            if result is None:
-                raise LocalTrustStateError("local trust state is not initialized")
-            return result[0]
-
-    def trust_state_verifier(
-        self,
-        *,
-        time_evidence: TrustedTimeEvidence | None,
-    ) -> Callable[[trust.TrustStateEvidence], trust.AuthenticatedTrustState]:
-        """Create the caller callback consumed by ``verify_owner_grant``."""
-        def verify(evidence: trust.TrustStateEvidence) -> trust.AuthenticatedTrustState:
-            now = resolve_trusted_utc(time_evidence, verifier=self.time_evidence_verifier)
+    def trust_state_verifier(self) -> Callable[[trust.TrustStateEvidence, ClockObservation], trust.AuthenticatedTrustState]:
+        def verify(evidence: trust.TrustStateEvidence, observation: ClockObservation) -> trust.AuthenticatedTrustState:
             with self._locked(create=False):
                 if not self.state_dir.exists():
                     raise trust.OwnerGrantVerificationError("local trust state is absent")
-                result = self._evidence_and_state_locked(now=now)
-                if result is None or evidence != result[0]:
-                    raise trust.OwnerGrantVerificationError("local trust evidence differs from retained state")
-                return result[1]
+                before = self._read_checkpoint()
+                if before is None or evidence.proof != self.checkpoint_path.read_bytes() or evidence.clock_observation != self._checkpoint_observation(before):
+                    raise trust.OwnerGrantVerificationError("local trust checkpoint changed since evidence was read")
+                try:
+                    resolved = resolve_local_time(observation, self._checkpoint_observation(before))
+                except ProfileATimeError as exc:
+                    raise trust.OwnerGrantVerificationError("Profile A clock continuity refused") from exc
+                head, records = self._records_and_head()
+                if head is None or head.sequence != evidence.high_water_sequence or head.snapshot_digest != evidence.high_water_digest or head.snapshot != evidence.revocation_snapshot or head.signature != evidence.revocation_signature:
+                    raise trust.OwnerGrantVerificationError("local trust evidence differs from retained head")
+                self._validate_snapshot(head.snapshot, head.signature, now=resolved.now_utc, check_freshness=True)
+                verified = self._state(head, records, resolved)
+                if evidence.known_revoked_grant_ids != verified.known_revoked_grant_ids or evidence.known_revoked_attempt_ids != verified.known_revoked_attempt_ids:
+                    raise trust.OwnerGrantVerificationError("revocation evidence differs from retained history")
+                self._replace_checkpoint(head, observation, resolved)
+                return verified
         return verify
 
-    def verify_local_state(self, *, time_evidence: TrustedTimeEvidence | None) -> trust.AuthenticatedTrustState:
-        resolved = self.recover(time_evidence=time_evidence)
+    def verify_local_state(self, *, current_observation: ClockObservation, bootstrap_authorizer: Callable[[bytes, bytes, ClockObservation], object] | None = None) -> trust.AuthenticatedTrustState:
+        resolved = self.recover(current_observation=current_observation, bootstrap_authorizer=bootstrap_authorizer)
         if resolved is None:
             raise LocalTrustStateError("local trust state is not initialized")
         return resolved
 
     @staticmethod
-    def assert_not_revoked(
-        evidence: trust.TrustStateEvidence,
-        *,
-        grant_id: str,
-        attempt_id: str,
-    ) -> None:
+    def assert_not_revoked(evidence: trust.TrustStateEvidence, *, grant_id: str, attempt_id: str) -> None:
         if grant_id in evidence.known_revoked_grant_ids or attempt_id in evidence.known_revoked_attempt_ids:
             raise trust.OwnerGrantVerificationError("owner grant or attempt is revoked")

@@ -82,6 +82,7 @@ def _trust_inputs(snapshot=None, *, high_water_sequence=7, high_water_digest=Non
         known_revoked_grant_ids=known_grants,
         known_revoked_attempt_ids=known_attempts,
         proof=proof,
+        clock_observation=trust.ClockObservation(NOW, 1_000_000_000, "00000000-0000-0000-0000-000000000001"),
     )
     return evidence
 
@@ -125,7 +126,7 @@ def signed_fixture(monkeypatch):
     monkeypatch.setattr(trust.subprocess, "run", fake)
     state_calls = []
 
-    def trusted_state_verifier(evidence):
+    def trusted_state_verifier(evidence, observation):
         state_calls.append(evidence)
         if evidence.proof != b"trusted-test-proof":
             raise trust.OwnerGrantVerificationError("protected trust state verification failed")
@@ -134,23 +135,13 @@ def signed_fixture(monkeypatch):
             high_water_digest=evidence.high_water_digest,
             known_revoked_grant_ids=evidence.known_revoked_grant_ids,
             known_revoked_attempt_ids=evidence.known_revoked_attempt_ids,
+            resolved_local_time=trust.resolve_local_time(observation, evidence.clock_observation),
         )
 
     return envelope, snapshot, fake, state_calls, trusted_state_verifier
 
 
-def _time_evidence(now):
-    return trust.TrustedTimeEvidence(
-        anchor_utc=now,
-        monotonic_anchor_ns=10,
-        monotonic_now_ns=10,
-        anchor_boot_id="boot-test",
-        current_boot_id="boot-test",
-        provenance="test-time-anchor",
-    )
-
-
-def _verify(envelope, snapshot, verifier, *, expected=None, evidence=None, now=NOW):
+def _verify(envelope, snapshot, verifier, *, expected=None, evidence=None, now=NOW, monotonic_ns=1_000_000_000):
     return trust.verify_owner_grant(
         envelope,
         SIGNATURE,
@@ -158,8 +149,7 @@ def _verify(envelope, snapshot, verifier, *, expected=None, evidence=None, now=N
         anchors=_anchors(),
         trust_state_evidence=_trust_inputs(snapshot) if evidence is None else evidence,
         trust_state_verifier=verifier,
-        time_evidence=_time_evidence(now),
-        time_evidence_verifier=lambda time: time.provenance == "test-time-anchor",
+        current_observation=trust.ClockObservation(now, monotonic_ns, "00000000-0000-0000-0000-000000000001"),
         ssh_keygen="/usr/bin/ssh-keygen",
     )
 
@@ -178,6 +168,59 @@ def test_accepts_exact_synthetic_scope_and_verified_current_trust_state(signed_f
     assert all(call[1]["cwd"] for call in fake.calls)
     assert all(set(call[1]["env"]) == {"PATH", "LC_ALL"} for call in fake.calls)
     assert len(state_calls) == 1
+
+
+def test_profile_a_classification_and_scope_refusal_precede_state_callback(signed_fixture):
+    envelope, _snapshot_bytes, _fake, state_calls, verifier = signed_fixture
+    accepted = trust.verify_owner_grant(
+        envelope,
+        SIGNATURE,
+        expected_scope=_scope(),
+        anchors=_anchors(),
+        trust_state_evidence=_trust_inputs(),
+        trust_state_verifier=verifier,
+        current_observation=trust.ClockObservation(
+            NOW, 1_000_000_000, "00000000-0000-0000-0000-000000000001"
+        ),
+        ssh_keygen="/usr/bin/ssh-keygen",
+    )
+    assert accepted.time_assurance == "LOCAL_OS_CLOCK_ASSUMED"
+    assert accepted.trust_capability == "LOCAL_CONSISTENCY_ONLY"
+    assert accepted.rollback_status == "WHOLE_STATE_ROLLBACK_NOT_CERTIFIED"
+    assert accepted.time_continuity == "SAME_BOOT"
+
+    state_calls.clear()
+    with pytest.raises(trust.OwnerGrantVerificationError, match="scope"):
+        trust.verify_owner_grant(
+            envelope,
+            SIGNATURE,
+            expected_scope=_scope(grant_id="wrong-grant"),
+            anchors=_anchors(),
+            trust_state_evidence=_trust_inputs(),
+            trust_state_verifier=verifier,
+            current_observation=trust.ClockObservation(
+                NOW, 1_000_000_000, "00000000-0000-0000-0000-000000000001"
+            ),
+            ssh_keygen="/usr/bin/ssh-keygen",
+        )
+    assert state_calls == []
+
+
+def test_verifier_refuses_clock_or_trust_assurance_downgrade(signed_fixture):
+    envelope, snapshot, _fake, _state_calls, _verifier = signed_fixture
+    evidence = _trust_inputs(snapshot)
+
+    def bad_assurance(_evidence, observation):
+        return trust.AuthenticatedTrustState(
+            high_water_sequence=evidence.high_water_sequence,
+            high_water_digest=evidence.high_water_digest,
+            known_revoked_grant_ids=evidence.known_revoked_grant_ids,
+            known_revoked_attempt_ids=evidence.known_revoked_attempt_ids,
+            resolved_local_time=trust.ResolvedLocalTime(NOW, "AUTHENTICATED_UTC", "SAME_BOOT", False),
+        )
+
+    with pytest.raises(trust.OwnerGrantVerificationError, match="resolved local time"):
+        _verify(envelope, snapshot, bad_assurance, evidence=evidence)
 
 
 @pytest.mark.parametrize("mutator", [
@@ -230,8 +273,7 @@ def test_rejects_unknown_key_principal(signed_fixture):
     with pytest.raises(trust.OwnerGrantVerificationError, match="signature"):
         trust.verify_owner_grant(envelope, SIGNATURE, expected_scope=_scope(), anchors=bad_anchors,
             trust_state_evidence=_trust_inputs(snapshot), trust_state_verifier=verifier,
-            time_evidence=_time_evidence(NOW),
-            time_evidence_verifier=lambda time: time.provenance == "test-time-anchor",
+            current_observation=trust.ClockObservation(NOW, 1_000_000_000, "00000000-0000-0000-0000-000000000001"),
             ssh_keygen="/usr/bin/ssh-keygen")
 
 
@@ -346,9 +388,9 @@ def test_refuses_missing_absolute_ssh_keygen():
             ssh_keygen="ssh-keygen")
 
 
-def test_requires_explicit_trusted_time_evidence(signed_fixture):
+def test_requires_profile_a_clock_observation(signed_fixture):
     envelope, snapshot, _, _, verifier = signed_fixture
-    with pytest.raises(trust.OwnerGrantVerificationError, match="trusted-time"):
+    with pytest.raises(trust.OwnerGrantVerificationError, match="clock observation"):
         trust.verify_owner_grant(
             envelope,
             SIGNATURE,
@@ -356,8 +398,7 @@ def test_requires_explicit_trusted_time_evidence(signed_fixture):
             anchors=_anchors(),
             trust_state_evidence=_trust_inputs(snapshot),
             trust_state_verifier=verifier,
-            time_evidence=None,
-            time_evidence_verifier=lambda _evidence: True,
+            current_observation=None,
         )
 
 
@@ -368,22 +409,5 @@ def test_same_boot_monotonic_elapsed_time_counts_toward_snapshot_age(signed_fixt
     )
     fake.accepted_snapshot = old_snapshot
     evidence = _trust_inputs(old_snapshot)
-    time_evidence = trust.TrustedTimeEvidence(
-        anchor_utc=NOW,
-        monotonic_anchor_ns=10,
-        monotonic_now_ns=1_000_000_010,
-        anchor_boot_id="boot-test",
-        current_boot_id="boot-test",
-        provenance="test-time-anchor",
-    )
     with pytest.raises(trust.OwnerGrantVerificationError, match="stale"):
-        trust.verify_owner_grant(
-            envelope,
-            SIGNATURE,
-            expected_scope=_scope(),
-            anchors=_anchors(),
-            trust_state_evidence=evidence,
-            trust_state_verifier=verifier,
-            time_evidence=time_evidence,
-            time_evidence_verifier=lambda value: value.provenance == "test-time-anchor",
-        )
+        _verify(envelope, old_snapshot, verifier, evidence=evidence, now=NOW + timedelta(seconds=3), monotonic_ns=4_000_000_000)

@@ -5,8 +5,9 @@ consume attempts, reserve leases, activate admission, or establish READY.
 Callers must supply independently pinned SSH public-key anchors and a verifier
 for the current local trust-state evidence. Profile A provides
 LOCAL_CONSISTENCY_ONLY / WHOLE_STATE_ROLLBACK_NOT_CERTIFIED; it does not claim a
-hardware-protected monotonic root. Callers must also supply validated trusted
-time evidence. This module does not provide a production trusted-time source.
+hardware-protected monotonic root. Callers supply a Profile A local OS clock
+observation, which is an assumption with consistency checks and is not
+authenticated UTC. This module does not provide a production trusted-time source.
 No SSH signature implies fresh human approval or biometric interaction.
 """
 
@@ -14,7 +15,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 import hashlib
 import json
 import os
@@ -22,6 +23,15 @@ from pathlib import Path, PurePosixPath
 import re
 import subprocess
 import tempfile
+
+from vip_v2_portfolio.profile_a_time import (
+    LOCAL_OS_CLOCK_ASSUMED,
+    ClockObservation,
+    ProfileATimeError,
+    ResolvedLocalTime,
+    assert_snapshot_fresh,
+    resolve_local_time,
+)
 
 
 GRANT_SCHEMA = "VIP_V2_OWNER_GRANT_V1"
@@ -85,16 +95,17 @@ class TrustStateEvidence:
     proof: bytes
     capability_status: str = TRUST_STATE_CAPABILITY
     rollback_status: str = TRUST_STATE_ROLLBACK_STATUS
+    clock_observation: ClockObservation | None = None
 
 
 @dataclass(frozen=True, slots=True)
 class AuthenticatedTrustState:
-    """Validated high-water state returned by a trusted caller callback.
+    """Validated high-water state returned by the local-state callback.
 
     Constructing this dataclass does not itself authenticate or validate its
     values. Profile A callbacks validate retained local records and fail
     closed on corruption or ambiguity. They do not protect against whole-state
-    rollback.
+    rollback or authenticate the operating-system clock.
     """
 
     high_water_sequence: int
@@ -103,63 +114,7 @@ class AuthenticatedTrustState:
     known_revoked_attempt_ids: frozenset[str]
     capability_status: str = TRUST_STATE_CAPABILITY
     rollback_status: str = TRUST_STATE_ROLLBACK_STATUS
-
-
-@dataclass(frozen=True, slots=True)
-class TrustedTimeEvidence:
-    """Validated UTC anchor plus same-boot monotonic readings.
-
-    The injected validator authenticates the UTC anchor/provenance. Monotonic
-    elapsed time is accepted only if both readings belong to the same boot.
-    A restart requires new validated evidence; this is not a time service.
-    """
-
-    anchor_utc: datetime
-    monotonic_anchor_ns: int
-    monotonic_now_ns: int
-    anchor_boot_id: str
-    current_boot_id: str
-    provenance: str
-
-
-TrustedTimeEvidenceVerifier = Callable[[TrustedTimeEvidence], bool]
-
-
-def resolve_trusted_utc(
-    evidence: TrustedTimeEvidence | None,
-    *,
-    verifier: TrustedTimeEvidenceVerifier | None,
-) -> datetime:
-    """Derive UTC from a validated anchor and same-boot monotonic elapsed time."""
-    if not isinstance(evidence, TrustedTimeEvidence) or verifier is None:
-        raise OwnerGrantVerificationError("validated trusted-time evidence is required")
-    anchor = evidence.anchor_utc
-    if (
-        not isinstance(anchor, datetime)
-        or anchor.tzinfo is None
-        or anchor.utcoffset() != timedelta(0)
-        or type(evidence.monotonic_anchor_ns) is not int
-        or type(evidence.monotonic_now_ns) is not int
-        or evidence.monotonic_anchor_ns < 0
-        or evidence.monotonic_now_ns < evidence.monotonic_anchor_ns
-        or not isinstance(evidence.anchor_boot_id, str)
-        or not evidence.anchor_boot_id
-        or evidence.anchor_boot_id != evidence.current_boot_id
-        or not isinstance(evidence.provenance, str)
-        or not evidence.provenance
-    ):
-        raise OwnerGrantVerificationError("trusted-time anchor is malformed or crosses a boot")
-    try:
-        validated = verifier(evidence)
-    except Exception as exc:
-        raise OwnerGrantVerificationError("trusted-time evidence could not be verified") from exc
-    if validated is not True:
-        raise OwnerGrantVerificationError("trusted-time evidence is unverified")
-    elapsed_ns = evidence.monotonic_now_ns - evidence.monotonic_anchor_ns
-    try:
-        return anchor.astimezone(timezone.utc) + timedelta(microseconds=elapsed_ns // 1000)
-    except OverflowError as exc:
-        raise OwnerGrantVerificationError("trusted-time elapsed interval is invalid") from exc
+    resolved_local_time: ResolvedLocalTime | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -173,6 +128,10 @@ class VerifiedOwnerGrant:
     source_tree: str
     revocation_sequence: int
     revocation_snapshot_digest: str
+    time_assurance: str
+    time_continuity: str
+    trust_capability: str
+    rollback_status: str
 
 
 def _reject_duplicate_pairs(pairs: list[tuple[str, object]]) -> dict[str, object]:
@@ -316,12 +275,9 @@ def _validate_contracts(raw: object) -> dict[str, str]:
     return result
 
 
-def _validate_grant(raw: dict[str, object], *, expected_scope: Mapping[str, object], now: datetime) -> None:
+def _validate_grant(raw: dict[str, object], *, expected_scope: Mapping[str, object], now: datetime | None) -> None:
     if set(raw) != _GRANT_KEYS or raw.get("schema") != GRANT_SCHEMA:
         raise OwnerGrantVerificationError("owner grant has unsupported schema or fields")
-    if not isinstance(now, datetime) or now.tzinfo is None or now.utcoffset() is None:
-        raise OwnerGrantVerificationError("verification time must be timezone-aware")
-    now_utc = now.astimezone(timezone.utc)
     for field in ("portfolio_id", "h0_id", "node_id", "grant_id", "attempt_id", "issuer_id"):
         _required_text(raw, field)
     for field in ("source_commit", "source_tree"):
@@ -357,8 +313,12 @@ def _validate_grant(raw: dict[str, object], *, expected_scope: Mapping[str, obje
         raise OwnerGrantVerificationError("owner grant scope does not match the exact expected scope")
     issued = _parse_utc_seconds(raw.get("issued_at"), field="issued_at")
     expires = _parse_utc_seconds(raw.get("expires_at"), field="expires_at")
-    if not issued <= now_utc < expires:
-        raise OwnerGrantVerificationError("owner grant is not currently within its validity interval")
+    if now is not None:
+        if not isinstance(now, datetime) or now.tzinfo is None or now.utcoffset() is None:
+            raise OwnerGrantVerificationError("verification time must be timezone-aware")
+        now_utc = now.astimezone(timezone.utc)
+        if not issued <= now_utc < expires:
+            raise OwnerGrantVerificationError("owner grant is not currently within its validity interval")
 
 
 def _validate_snapshot(raw: dict[str, object], *, now: datetime) -> tuple[int, datetime, frozenset[str], frozenset[str]]:
@@ -438,9 +398,8 @@ def verify_owner_grant(
     expected_scope: Mapping[str, object],
     anchors: TrustAnchors,
     trust_state_evidence: TrustStateEvidence | None,
-    trust_state_verifier: Callable[[TrustStateEvidence], AuthenticatedTrustState] | None,
-    time_evidence: TrustedTimeEvidence | None,
-    time_evidence_verifier: TrustedTimeEvidenceVerifier | None,
+    trust_state_verifier: Callable[[TrustStateEvidence, ClockObservation], AuthenticatedTrustState] | None,
+    current_observation: ClockObservation | None,
     ssh_keygen: str = "/usr/bin/ssh-keygen",
 ) -> VerifiedOwnerGrant:
     """Verify a synthetic owner-grant envelope using offline trust inputs.
@@ -457,14 +416,19 @@ def verify_owner_grant(
         raise OwnerGrantVerificationError("pinned trust anchors are required")
     if not isinstance(trust_state_evidence, TrustStateEvidence) or trust_state_verifier is None:
         raise OwnerGrantVerificationError("validated local trust state is required")
-    now = resolve_trusted_utc(time_evidence, verifier=time_evidence_verifier)
+    if not isinstance(current_observation, ClockObservation):
+        raise OwnerGrantVerificationError("Profile A local clock observation is required")
+    if not isinstance(trust_state_evidence.clock_observation, ClockObservation):
+        raise OwnerGrantVerificationError("persisted Profile A clock observation is required")
     if (
         trust_state_evidence.capability_status != TRUST_STATE_CAPABILITY
         or trust_state_evidence.rollback_status != TRUST_STATE_ROLLBACK_STATUS
     ):
         raise OwnerGrantVerificationError("trust-state capability status is unsupported")
     raw_grant = _parse_canonical_object(envelope, label="owner grant")
-    _validate_grant(raw_grant, expected_scope=expected_scope, now=now)
+    # Structural and exact-scope checks precede any callback that may persist
+    # a clock observation. Time bounds are checked after the callback binds it.
+    _validate_grant(raw_grant, expected_scope=expected_scope, now=None)
     issuer = _required_text(raw_grant, "issuer_id")
     _verify_ssh_signature(
         envelope, signature, namespace=GRANT_SIGNATURE_NAMESPACE, principal=issuer,
@@ -472,7 +436,7 @@ def verify_owner_grant(
     )
 
     try:
-        authenticated = trust_state_verifier(trust_state_evidence)
+        authenticated = trust_state_verifier(trust_state_evidence, current_observation)
     except Exception as exc:
         raise OwnerGrantVerificationError("local trust-state verification failed") from exc
     if not isinstance(authenticated, AuthenticatedTrustState):
@@ -489,7 +453,26 @@ def verify_owner_grant(
 
     snapshot_bytes = trust_state_evidence.revocation_snapshot
     raw_snapshot = _parse_canonical_object(snapshot_bytes, label="revocation snapshot")
-    sequence, _, revoked_grants, revoked_attempts = _validate_snapshot(raw_snapshot, now=now)
+    resolved_time = authenticated.resolved_local_time
+    if (
+        not isinstance(resolved_time, ResolvedLocalTime)
+        or resolved_time.assurance != LOCAL_OS_CLOCK_ASSUMED
+        or resolved_time.continuity not in {"INITIAL_BASELINE", "SAME_BOOT", "BOOT_BOUNDARY_ASSUMED"}
+    ):
+        raise OwnerGrantVerificationError("Profile A resolved local time is missing or unsupported")
+    try:
+        expected_resolved_time = resolve_local_time(current_observation, trust_state_evidence.clock_observation)
+    except ProfileATimeError as exc:
+        raise OwnerGrantVerificationError("Profile A clock transition is invalid") from exc
+    if resolved_time != expected_resolved_time:
+        raise OwnerGrantVerificationError("local trust verifier returned a different clock transition")
+    now = resolved_time.now_utc
+    _validate_grant(raw_grant, expected_scope=expected_scope, now=now)
+    sequence, generated_at, revoked_grants, revoked_attempts = _validate_snapshot(raw_snapshot, now=now)
+    try:
+        assert_snapshot_fresh(generated_at, resolved_time)
+    except ProfileATimeError as exc:
+        raise OwnerGrantVerificationError("revocation snapshot freshness refused by Profile A time") from exc
     snapshot_digest = hashlib.sha256(snapshot_bytes).hexdigest()
     high_water = authenticated.high_water_sequence
     if sequence < high_water:
@@ -532,4 +515,8 @@ def verify_owner_grant(
         source_tree=raw_grant["source_tree"],
         revocation_sequence=sequence,
         revocation_snapshot_digest=snapshot_digest,
+        time_assurance=resolved_time.assurance,
+        time_continuity=resolved_time.continuity,
+        trust_capability=authenticated.capability_status,
+        rollback_status=authenticated.rollback_status,
     )
