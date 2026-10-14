@@ -1,0 +1,29 @@
+{
+  "schema_version": "remaining-work-lane-handoff.v1",
+  "run_id": "h3-f01-batch-001-20261003",
+  "goal_id": "H3-F01",
+  "lane_id": "H4-SCHEMA",
+  "status": "ACCEPTED_BY_ROOT",
+  "base_sha": "ee376e50936be6859b4b08dbbf57dbd8642f36fd",
+  "head_sha": "ee376e50936be6859b4b08dbbf57dbd8642f36fd",
+  "changed_paths": [
+    "schemas/gate2/preregistration.json",
+    "schemas/gate2/measurement.json",
+    ".orchestration/remaining-work/runs/H3-F01/lanes/H4-SCHEMA.json"
+  ],
+  "verification": {
+    "command": "python3 - <<'PY' (JSON parse with duplicate-key rejection for both schemas)",
+    "result": "PASS: both schemas parsed as gate2.preregistration.v1 and gate2.measurement.v1; duplicate keys rejected by parser hook",
+    "validator": "NOT_AVAILABLE: jsonschema is not installed in python3; .venv-gate0/bin/python is absent; no dependencies installed",
+    "diff_check": "PASS: git diff --check -- schemas/gate2/preregistration.json schemas/gate2/measurement.json"
+  },
+  "test_entrypoints": [],
+  "open_problem_ids": [],
+  "blocker": null,
+  "interface_notes": [
+    "Preregristration schema follows H4-PREREG API and exact Frozen Core consumed-contract fingerprint key set; runtime equality check binds resource_policy_identity to resource_policy_v5.",
+    "Measurement schema separates measured records with canonical evidence_class from NOT_OBSERVED records carrying status/reason and no evidence_class.",
+    "Metric aggregation remains a required nonempty string because the implementation contract does not yet define a canonical aggregation vocabulary; schema-level enum narrowing remains an interface decision."
+  ],
+  "state_path": ".orchestration/remaining-work/runs/H3-F01/lanes/H4-SCHEMA.json"
+}

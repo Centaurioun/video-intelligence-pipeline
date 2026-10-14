@@ -1,0 +1,27 @@
+{
+  "schema_version": "remaining-work-repair.v1",
+  "run_id": "h3-f01-batch-001-20261003",
+  "goal_id": "H3-F01",
+  "repair_id": "package-seam-02",
+  "lane_id": "ROOT-REPAIR-H3F01-02",
+  "review_candidate_sha": "fefa5c432bbc971cd83b5b233451be893bb47870",
+  "base_sha": "ee376e50936be6859b4b08dbbf57dbd8642f36fd",
+  "status": "RESOLVED",
+  "findings": [
+    {
+      "id": "D1",
+      "path": "src/gate2/__init__.py",
+      "issue": "The frozen deliverables require a minimal current Gate-2 package seam, but the package directory had no initializer or public exports.",
+      "test_red": "test_gate2_package_exports_its_current_measurement_and_preregistration_seam failed because gate2.Measurement was absent.",
+      "repair": "Add a minimal package initializer exporting the current measurement, evidence, and preregistration contract types.",
+      "test_green": "The package seam test passed; the complete focused Gate-2 suite passed with 34 tests."
+    }
+  ],
+  "changed_paths": [
+    "src/gate2/__init__.py",
+    "tests/gate2/unit/test_measure.py"
+  ],
+  "focused_tests": "34 passed",
+  "open_problem_ids": [],
+  "blocker": null
+}

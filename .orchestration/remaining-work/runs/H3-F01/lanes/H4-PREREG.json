@@ -1,0 +1,27 @@
+{
+  "schema_version": "remaining-work-lane-handoff.v1",
+  "run_id": "h3-f01-batch-001-20261003",
+  "goal_id": "H3-F01",
+  "lane_id": "H4-PREREG",
+  "status": "ACCEPTED_BY_ROOT",
+  "base_sha": "ee376e50936be6859b4b08dbbf57dbd8642f36fd",
+  "head_sha": "ee376e50936be6859b4b08dbbf57dbd8642f36fd",
+  "changed_paths": [
+    "src/gate2/preregistration.py",
+    "tests/gate2/integration/test_preregistration_contract.py",
+    ".orchestration/remaining-work/runs/H3-F01/lanes/H4-PREREG.json"
+  ],
+  "test_entrypoints": [
+    "PYTHONPATH=src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/gate2/integration/test_preregistration_contract.py"
+  ],
+  "test_result": "PASS: integration 10 passed; combined integration and adversarial unit 24 passed",
+  "open_problem_ids": [],
+  "blocker": null,
+  "contract_deltas": [
+    "Added Preregistration.from_payload(...).seal() and FrozenPreregistration.to_dict()/canonical_bytes() API.",
+    "Freeze digest covers the complete canonical preregistration declaration; serialized freeze_digest is additive.",
+    "resource_policy_identity is cross-checked against the consumed resource_policy_v5 fingerprint.",
+    "Root TDD repair rejects null and none string placeholders even when echoed in the expected fingerprint map."
+  ],
+  "state_path": ".orchestration/remaining-work/runs/H3-F01/lanes/H4-PREREG.json"
+}
