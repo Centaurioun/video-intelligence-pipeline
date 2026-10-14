@@ -46,6 +46,7 @@ class Measurement:
     def __post_init__(self) -> None:
         if not isinstance(self.metric_id, str) or not self.metric_id.strip():
             raise ValueError("a measurement requires a descriptive metric identity")
+        object.__setattr__(self, "metric_id", self.metric_id.strip())
         if not isinstance(self.unit, str) or not self.unit.strip():
             raise ValueError("a measurement requires a unit")
         if not isinstance(self.derivation, str) or not self.derivation.strip():

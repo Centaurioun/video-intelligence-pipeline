@@ -1,0 +1,30 @@
+{
+  "schema_version": "remaining-work-repair.v1",
+  "run_id": "vipv2-successor-code-coordinator-20261014-01",
+  "goal_id": "H3-F01",
+  "repair_id": "measurement-metric-id-canonicalization-20261014",
+  "finding_id": "F01-MI-01-R1",
+  "lane_id": "codex/f01-metric-id-canonicalize-20261014",
+  "base_sha": "716db38720fca7ca32b465733a444fa618e1c74b",
+  "base_tree": "7aae8eb1b857aca0b695d36c746c619d371ecd05",
+  "problem": "Direct Measurement construction accepted metric_id with leading or trailing whitespace and emitted a schema-invalid identity, while the factories canonicalized the value.",
+  "root_cause": "Measurement.__post_init__ checked that metric_id was nonblank but retained the original string; the measured and not_observed factories stripped it before construction.",
+  "change": "Canonicalized metric_id with object.__setattr__ in the frozen dataclass __post_init__, matching factory behavior while preserving frozen-field semantics. Added direct-construction coverage for Measurement.to_dict() and MeasurementSet serialization.",
+  "red": {
+    "command": "PYTHONPATH=src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/gate2/unit/test_measure.py -k public_measurement_constructor_canonicalizes_metric_id",
+    "exit_code": 1,
+    "output": "1 failed, 35 deselected in 0.03s; the direct constructor serialized ' duration ' instead of 'duration'."
+  },
+  "green": {
+    "command": "PYTHONPATH=src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/gate2/unit/test_measure.py tests/gate2/unit/test_preregistration.py tests/gate2/integration/test_preregistration_contract.py",
+    "exit_code": 0,
+    "output": "62 passed in 0.04s"
+  },
+  "changed_paths": [
+    "src/gate2/measure.py",
+    "tests/gate2/unit/test_measure.py",
+    ".orchestration/remaining-work/runs/H3-F01/repairs/measurement-metric-id-canonicalization-20261014.json"
+  ],
+  "status": "CANDIDATE_PENDING_INDEPENDENT_REVIEW",
+  "push": "NOT_AUTHORIZED_AND_NOT_PERFORMED"
+}
