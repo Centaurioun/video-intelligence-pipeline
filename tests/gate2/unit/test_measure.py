@@ -98,6 +98,21 @@ def test_public_measurement_constructor_rejects_mutable_nested_values(value):
         )
 
 
+@pytest.mark.parametrize("field", ["metric_id", "unit", "derivation"])
+@pytest.mark.parametrize("blank", ["", " \t\n "])
+def test_public_measurement_constructor_rejects_blank_required_text_fields(field, blank):
+    fields = {
+        "metric_id": "duration",
+        "unit": "s",
+        "value": 2.5,
+        "evidence_class": "MEASURED",
+        "derivation": "PTS delta",
+    }
+    fields[field] = blank
+    with pytest.raises(ValueError):
+        Measurement(**fields)
+
+
 @pytest.mark.parametrize(
     "changes",
     [

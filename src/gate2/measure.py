@@ -44,9 +44,13 @@ class Measurement:
     reason: str | None = None
 
     def __post_init__(self) -> None:
+        if not isinstance(self.metric_id, str) or not self.metric_id.strip():
+            raise ValueError("a measurement requires a descriptive metric identity")
+        if not isinstance(self.unit, str) or not self.unit.strip():
+            raise ValueError("a measurement requires a unit")
+        if not isinstance(self.derivation, str) or not self.derivation.strip():
+            raise ValueError("a measurement requires a stated derivation")
         if self.value is NOT_OBSERVED:
-            if not isinstance(self.metric_id, str) or not self.metric_id.strip():
-                raise ValueError("a NOT_OBSERVED value requires a descriptive metric identity")
             if self.unit != "n/a" or self.derivation != "not measured":
                 raise ValueError("a NOT_OBSERVED value requires canonical unit and derivation")
             if self.evidence_class is not None:
