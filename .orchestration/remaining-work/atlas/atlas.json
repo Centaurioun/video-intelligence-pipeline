@@ -1971,9 +1971,7 @@
       "prompt_core_sha256": "9e71fa6ec1532eb1eb289f61f3421556d82c042cb7b0fab73702c378faabea6a",
       "overlay_ref": ".orchestration/remaining-work/prompts/H3-E03/overlay-successor-002.json",
       "verification_ref": ".orchestration/worker-receipts/E/H3-E03-LINEAGE-PROVENANCE-EXACT-VERIFY-20261006-G02/g02.json",
-      "problem_ids": [
-        "H3-E01-CD-001"
-      ],
+      "problem_ids": [],
       "unlocks": [
         "H3-E04"
       ]
