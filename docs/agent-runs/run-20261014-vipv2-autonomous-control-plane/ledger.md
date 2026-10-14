@@ -45,8 +45,8 @@
 |---|---|---|---|
 | C Profile A→A2 bridge contract | ACCEPT_WITH_LIMITS | `9293ac5`; four-path delta | Reuse; attempt is bound but not consumed. |
 | A durable attempt consumption | ACCEPT_WITH_LIMITS / INTEGRATED | candidate `3974b4c6558ebb8620b9ba01d6871dca0e37cf25`, tree `aea35c7eb8593f990f142b29b7e647534dc3afae`; independent reviewer `/root/attempt_registry_review`; integration merge `38e2a8ab6e906dcc6dbb5755abc01fced3c931a8` | Eight-path scope verified; root reran four separate focused modules, 46 passed total. Limitations remain local synthetic journal, no READY/operational authority, whole-state rollback/direct-writer/ABA gaps. SSH commit signature present; verification unavailable because allowed-signers configuration is absent. |
-| B measured Git/worktree binding | REVISE / REPAIR_IN_PROGRESS | initial candidate `082994dd0000e128289c91e1e9a76e36d62eba8a`, tree `50923d6adc747d1b42c1851cace708ca3d7075f9`; branch `codex/vipv2-git-source-binding-20261014`; worktree `/Users/yusuf/.codex/worktrees/vipv2-source-binding-20261014/video-intelligence-pipeline`; base `38b1f470531b2b80f32e000f3dd955cfd89a1c66` | Independent review found inherited config may run fsmonitor, caller expectation mislabeled MEASURED, and generic symbolic-ref failures mislabeled DETACHED. Same worker is repairing only the two owned paths; no integration until fresh exact review. |
-| D A4/I integration | BLOCKED_ON_B | root-owned admission/control_entry paths | A is reviewed and integrated. Begin only after B repairs, exact review, and current API/source checks. |
+| B measured Git/worktree binding | ACCEPT_WITH_LIMITS / INTEGRATED | original candidate `082994dd0000e128289c91e1e9a76e36d62eba8a` REVISE; repaired candidate `8cbe3a6b9ca4a4b9949b01645bdc223724211ad8`, tree `92b039dc2ed65b151ab0a8865c31cd3b897776dd`; reviewer `/root/git_source_binding_review_r2`; integrated merge `6591c6f69abbdae857b7891f1c1560d174e8eefc` | Two-path scope and 16 focused tests verified. Reviewer accepts with limits: `expected_source_identity` is echoed caller input, not measured; consumers must use commit/tree facts; TOCTOU root disappearance may raise. `grant_eligible=False`, native evidence absent. |
+| D A4/I integration | CONTRACT_REVIEW_PENDING | root-owned `admission.py`/test and `control_entry.py`/test | A/B are reviewed and integrated. Narrow independent contract review requested before implementation; integrate measured source against signed commit/tree, and keep I nondispatch. |
 | E negative final verification | PENDING | affected focused synthetic test modules | After D. |
 
 ## Path/resource leases
@@ -70,7 +70,8 @@
 - Root integration branch advanced by merge commit `38e2a8ab6e906dcc6dbb5755abc01fced3c931a8`, tree `b2bf40c730c4447a38f2beefb9e27117798f6579`, preserving Track A commit as second parent. The merge contains only the reviewed eight Track A paths relative to its prior root HEAD.
 - Track A independent disposition is `ACCEPT_WITH_LIMITS`; reviewer did not run tests. Root independently ran the four allowed single-file commands: attempt registry 5 passed; journal 6 passed; lease registry 5 passed; Profile A bridge 30 passed.
 - Track B's first exact review is `REVISE`; findings and repair assignment are recorded above. Its first candidate remains preserved and is not integrated.
-- Root has not started A4/I source changes. Existing A4 remains advisory only; I remains nondispatch, and no live admission/READY state exists.
+- Track B repair received `ACCEPT_WITH_LIMITS`; root reran its single focused module, 16 passed. The accepted commit is preserved as a merge parent in root integration history. Its caller-supplied `expected_source_identity` field is not a measured fact and will not be consumed as provenance.
+- Root has not started A4/I source changes. Existing A4 remains advisory only; I remains nondispatch, and no live admission/READY state exists. A bounded exact composition contract review is pending.
 
 ## Recovery instructions
 
