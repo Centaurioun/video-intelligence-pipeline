@@ -1,0 +1,74 @@
+{
+  "schema_version": "h3-e02-bounded-repair-receipt.v1",
+  "repair_id": "e02-lineage-fork-race-test-repair-20261014",
+  "status": "LOCALLY_COMMITTED_VERIFIED_UNPUSHED",
+  "scope": "Test-only repair: make the concurrent supersession fork regression test prove lock contention and detect the race when locking is disabled.",
+  "worktree": "/Users/yusuf/.codex/worktrees/a706/video-intelligence-pipeline",
+  "branch": "codex/e02-race-test-repair-20261014",
+  "base_sha": "0fbb41be42a05b412f43a64fbbf3cb21a1fe25ce",
+  "base_tree": "f4ddbd2748daad50b8e3cd07bcf8e4650ffd3ad7",
+  "candidate_commit": "007f33b02ec3909715e58cc29ba6a1768ea70083",
+  "candidate_tree": "a8c2391c097e8b0b10ada09efaaf9c195c8a4eb5",
+  "changed_paths": [
+    "tests/vip_fvs/unit/test_human_decision.py"
+  ],
+  "repair": "Replace the 200 ms publication barrier, which accepted a broken barrier, with an explicit two-writer lock-attempt rendezvous. The first lock holder must observe the other publisher attempting the directory lock before proceeding; a missing rendezvous fails instead of allowing a delayed second writer to pass.",
+  "test_repair": {
+    "receipt_path": ".orchestration/remaining-work/runs/H3-E02/repairs/e02-lineage-fork-race-repair-20261014.json",
+    "negative_control": {
+      "method": "Temporary test-local controlled substitution replaced the captured directory lock with a no-op and synchronized both writers after lineage validation.",
+      "command": "PYTHONPATH=src:experiments:scripts PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 PYTHONDONTWRITEBYTECODE=1 /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest -q -p no:cacheprovider tests/vip_fvs/unit/test_human_decision.py -k concurrent_supersessions_cannot_publish_a_fork",
+      "result": "EXPECTED_FAILURE: 1 failed, 31 deselected; outcomes were [\"ok\", \"ok\"] instead of [\"error\", \"ok\"]. Temporary substitution was restored; it is not present in the committed test."
+    },
+    "green": [
+      {
+        "command": "PYTHONPATH=src:experiments:scripts PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 PYTHONDONTWRITEBYTECODE=1 /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest -q -p no:cacheprovider tests/vip_fvs/unit/test_human_decision.py -k concurrent_supersessions_cannot_publish_a_fork",
+        "result": "1 passed, 31 deselected in 0.19s."
+      },
+      {
+        "command": "PYTHONPATH=src:experiments:scripts PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 PYTHONDONTWRITEBYTECODE=1 /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest -q -p no:cacheprovider tests/vip_fvs/unit/test_human_decision.py",
+        "result": "32 passed in 0.19s."
+      },
+      {
+        "command": "git diff --check",
+        "result": "PASS."
+      }
+    ],
+    "environment": {
+      "python": "3.14.7",
+      "pytest": "8.3.3"
+    }
+  },
+  "prior_source_repair_evidence": {
+    "candidate_commit": "744d344428e532956e10f344da43f7491bf9dd6e",
+    "candidate_tree": "495782a1ce2c20fc2e9e3e497e2b314581dc5ed1",
+    "branch": "codex/e02-race-current-base-20261014",
+    "base_sha": "b585f070012a8e8cc358a7b2e070dbabcb20369c",
+    "base_tree": "d751a44baa8324fc6a056a78f7d57fff279dd2bd",
+    "repair": "Use a directory-scoped advisory lock across target checks, lineage validation, and exclusive hard-link publication. Keep the per-target hard-link and directory fsync behavior.",
+    "verification": [
+      {
+        "command": "PYTHONPATH=src:experiments:scripts PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 PYTHONDONTWRITEBYTECODE=1 /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest -q -p no:cacheprovider tests/vip_fvs/unit/test_human_decision.py -k concurrent_supersessions_cannot_publish_a_fork",
+        "result": "1 passed, 31 deselected."
+      },
+      {
+        "command": "PYTHONPATH=src:experiments:scripts PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 PYTHONDONTWRITEBYTECODE=1 /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest -q -p no:cacheprovider tests/vip_fvs/unit/test_human_decision.py",
+        "result": "32 passed."
+      },
+      {
+        "command": "git diff --check",
+        "result": "PASS."
+      }
+    ],
+    "limitations": [
+      "Local source and focused unit verification only; no full suite or cross-process stress run.",
+      "No human-authority mechanism, verifier/provider, real authentication, E03, operational READY, or Atlas acceptance was implemented or claimed.",
+      "The candidate is committed locally and was not pushed. No cross-process stress run or full suite was performed."
+    ]
+  },
+  "limitations": [
+    "This commit changes only the regression test; production source behavior is unchanged.",
+    "Verification was local and limited to the assigned test file; no full suite, cross-process stress run, push, or Atlas acceptance was performed.",
+    "The test demonstrates intra-process threaded behavior; it does not establish cross-process filesystem lock behavior."
+  ]
+}

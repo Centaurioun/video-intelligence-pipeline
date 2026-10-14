@@ -7,8 +7,10 @@ pins, suitable for a later real-plan stage.
 """
 from __future__ import annotations
 
+from contextlib import contextmanager
 from dataclasses import dataclass
 import copy
+import fcntl
 import hashlib
 import json
 import os
@@ -220,43 +222,53 @@ def _check_new_root(decision: HumanDecisionArtifact, target: Path) -> None:
             raise ValueError("decision lineage cannot start a second root")
 
 
+@contextmanager
+def _decision_directory_lock(directory: Path):
+    lock_path = directory / ".human-decision-publication.lock"
+    fd = os.open(lock_path, os.O_CREAT | os.O_RDWR, 0o600)
+    try:
+        fcntl.flock(fd, fcntl.LOCK_EX)
+        yield
+    finally:
+        fcntl.flock(fd, fcntl.LOCK_UN)
+        os.close(fd)
+
+
 def save_human_decision(decision: HumanDecisionArtifact, path: str | os.PathLike[str]) -> Path:
     if not isinstance(decision, HumanDecisionArtifact):
         raise TypeError("decision must be a HumanDecisionArtifact")
     target = Path(path); target.parent.mkdir(parents=True, exist_ok=True)
-    if target.exists():
-        return _check_existing_target(decision, target)
-    # A distinct output path is an append-only artifact.  A supersession link
-    # is meaningful only when it resolves to a sealed, same-lineage prior
-    # decision in this artifact directory.
-    if decision.payload["supersedes"] is not None:
-        _resolve_superseded(decision, target)
-    else:
-        _check_new_root(decision, target)
-    data = _canonical(decision.to_record()) + b"\n"
-    fd, temporary = tempfile.mkstemp(prefix=f".{target.name}.", dir=str(target.parent))
-    try:
-        with os.fdopen(fd, "wb") as stream:
-            stream.write(data); stream.flush(); os.fsync(stream.fileno())
-        try:
-            # Hard-link publication is exclusive: it cannot overwrite a file
-            # that another writer sealed between our existence check and
-            # publication.
-            os.link(temporary, target)
-        except FileExistsError:
+    with _decision_directory_lock(target.parent):
+        if target.exists():
             return _check_existing_target(decision, target)
-        finally:
+        # A distinct output path is an append-only artifact. Keep its lineage
+        # validation and publication in one directory-wide critical section.
+        if decision.payload["supersedes"] is not None:
+            _resolve_superseded(decision, target)
+        else:
+            _check_new_root(decision, target)
+        data = _canonical(decision.to_record()) + b"\n"
+        fd, temporary = tempfile.mkstemp(prefix=f".{target.name}.", dir=str(target.parent))
+        try:
+            with os.fdopen(fd, "wb") as stream:
+                stream.write(data); stream.flush(); os.fsync(stream.fileno())
             try:
-                os.unlink(temporary)
-            except FileNotFoundError:
-                pass
-        directory_fd = os.open(target.parent, os.O_RDONLY)
-        try: os.fsync(directory_fd)
-        finally: os.close(directory_fd)
-    except BaseException:
-        try: os.unlink(temporary)
-        except FileNotFoundError: pass
-        raise
+                # Hard-link publication also prevents replacement at one path.
+                os.link(temporary, target)
+            except FileExistsError:
+                return _check_existing_target(decision, target)
+            finally:
+                try:
+                    os.unlink(temporary)
+                except FileNotFoundError:
+                    pass
+            directory_fd = os.open(target.parent, os.O_RDONLY)
+            try: os.fsync(directory_fd)
+            finally: os.close(directory_fd)
+        except BaseException:
+            try: os.unlink(temporary)
+            except FileNotFoundError: pass
+            raise
     return target
 
 
