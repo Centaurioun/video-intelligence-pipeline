@@ -1,0 +1,33 @@
+{
+  "schema_version": "remaining-work-feature-review.v1",
+  "task_id": "H3-F02",
+  "reviewer_identity": "/root/f02_exact_candidate_feature_review",
+  "independent": true,
+  "disposition": "ACCEPT_WITH_LIMITS",
+  "reviewed_candidate": {
+    "commit": "4c182bdf1fa0b1addb9961dc4fea6e905a4de633",
+    "tree": "018bdfaab51cb5c27b6cdba9f00d9342027af61e",
+    "parent": "0d8b91f26d8424ce78b1c5121a93d9ac416284cb",
+    "changed_paths": [
+      ".orchestration/remaining-work/runs/H3-F02/receipt.json"
+    ],
+    "receipt_blob": "69c7e626060902b8d486f18c3315de9192a26342"
+  },
+  "frozen_core_sha256": "59079ef8cdab590c6c0aadb0e421688102fbf6a72b2cd5fa7e4d6c1ba87f8318",
+  "source_test_blobs_unchanged_from_parent": true,
+  "historical_candidate_receipt": ".orchestration/remaining-work/runs/H3-F02/receipt.json",
+  "tests_executed_by_reviewer": "NONE",
+  "reviewed_evidence": [
+    "Exact candidate commit, tree, parent and one-path delta",
+    "Frozen Core identity",
+    "Candidate-bound build receipt and reported focused test result",
+    "Six task source/test blobs versus parent"
+  ],
+  "limits": [
+    "Synthetic and fake-adapter behavior only",
+    "Does not establish live dependency validation, real concurrency, protected-media handling, archive reliability or scale, or runtime behavior",
+    "Synthetic deterministic writer schedule is apparatus evidence only"
+  ],
+  "reviewer_findings": [],
+  "review_receipt_created_by_controller_after_independent_disposition": true
+}
