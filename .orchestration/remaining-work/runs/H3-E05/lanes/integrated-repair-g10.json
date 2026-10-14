@@ -1,0 +1,51 @@
+{
+  "schema_version": "remaining-work-lane-state.v1",
+  "task_id": "H3-E05",
+  "task_packet_id": "H3-E05-INTEGRATED-REPAIR-20261007-G10",
+  "worker_mode": "PEER_THREAD",
+  "status": "DONE",
+  "base": {
+    "sha": "76e3649eb2f403da3fcdf81769e4581a5e7e3011",
+    "tree": "63988b2bace852ac3efc6619998cbbf6c1ab726c"
+  },
+  "candidate": {
+    "branch": "execution/h3-e05-integrated-repair-20261007-g10",
+    "product_commit": "65af9f7ef24473526b15ca4dbc69d28f3383f7a9",
+    "product_tree": "aee4c6da6948467591bfc0c739974fe6a0186432",
+    "changed_paths": [
+      "src/vip_fvs/real_preview_qc.py",
+      "src/vip_fvs/real_preview_receipt.py",
+      "src/vip_fvs/real_preview_verifier.py",
+      "tests/vip_fvs/adversarial/test_receipt_qc_fail_closed.py"
+    ]
+  },
+  "implementation": {
+    "summary": "Bound TechnicalQC to the verified attempt by default and reject an explicitly mismatched attempt. Independently verify sealed v2 authority, ordered placement/source/review/decision lineage, source PTS evidence, stream/timebase, output and tool bytes. Successful receipts re-read verifier/QC artifacts and validate PASS status and attempt identity; v2 receipt digest fields bind ordered source, review, decision, placement, mapping/composition and output evidence.",
+    "contract_deltas": [],
+    "problems": [],
+    "preserved_dependencies": {
+      "H3-E03": "50065fd071c17b3d014c5e0990055511716dd374",
+      "H3-E04": "85dff1cdf97c4981b0911b08690a0fdfd2cf6286"
+    }
+  },
+  "tdd": {
+    "behavioral_red_on_exact_base": [
+      "Added the authorized same-attempt falsifier before source edits; it failed with TypeError because TechnicalQC.evaluate did not accept attempt_id.",
+      "Confirmed src/vip_fvs/cli.py blob remained 821bcd239baa60d5feae77bf55db2aa8489a07c3, identical to exact G05 base."
+    ],
+    "green": true
+  },
+  "focused_tests": {
+    "command": "PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/vip_fvs/unit/test_real_preview_qc.py tests/vip_fvs/adversarial/test_receipt_qc_fail_closed.py tests/vip_fvs/adversarial/test_real_preview_verifier_qc.py tests/vip_fvs/unit/test_real_preview_receipt.py tests/gate3/test_fvs_synthetic.py tests/vip_fvs/integration/test_real_preview_cli.py",
+    "result": "57 passed in 0.40s",
+    "py_compile": "PASS",
+    "diff_check": "PASS"
+  },
+  "workspace_checks": {
+    "workspace_verifier": "FAIL with baseline/environment findings: local branch is not main; reference-pack source/map integrity INPUT_NOT_AVAILABLE",
+    "secret_scan": "PASS: no high-confidence tracked-file matches",
+    "main_observation": "main equals origin/main at 9f95b25f93cf6e5011b966209d882bc0fb2e60e6"
+  },
+  "push_status": "PRODUCT_COMMIT_NON_FORCE_PUSHED",
+  "terminal_receipt_path": ".orchestration/worker-receipts/E/H3-E05-INTEGRATED-REPAIR-20261007-G10/g10.json"
+}
