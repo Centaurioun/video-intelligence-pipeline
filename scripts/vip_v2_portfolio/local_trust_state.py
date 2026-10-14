@@ -527,7 +527,12 @@ class LocalTrustStateStore:
                 if bootstrap_authorizer is None or bootstrap_authorizer(pending.snapshot, pending.signature, observation) is not True:
                     raise LocalTrustStateError("interrupted genesis lacks explicit bootstrap authorization")
                 bootstrap_authorized = True
-            elif pending.kind != "UPDATE" or pending.sequence != head.sequence + 1 or pending.predecessor_digest != head.transaction_digest:
+            elif (
+                pending.kind != "UPDATE"
+                or pending.sequence != head.sequence + 1
+                or pending.predecessor_sequence != head.sequence
+                or pending.predecessor_digest != head.transaction_digest
+            ):
                 raise LocalTrustStateError("pending transaction is not the unique successor")
             self._validate_snapshot(pending.snapshot, pending.signature, now=resolved.now_utc, check_freshness=True)
             target = self.transactions_dir / f"{pending.sequence:020d}-{pending.transaction_digest}.json"
@@ -641,9 +646,11 @@ class LocalTrustStateStore:
                     resolved = resolve_local_time(observation, self._checkpoint_observation(before))
                 except ProfileATimeError as exc:
                     raise trust.OwnerGrantVerificationError("Profile A clock continuity refused") from exc
-                head, records = self._records_and_head()
+                records, head = self._records_and_head()
                 if head is None or head.sequence != evidence.high_water_sequence or head.snapshot_digest != evidence.high_water_digest or head.snapshot != evidence.revocation_snapshot or head.signature != evidence.revocation_signature:
                     raise trust.OwnerGrantVerificationError("local trust evidence differs from retained head")
+                if (before["head_sequence"], before["head_transaction_digest"]) != (head.sequence, head.transaction_digest):
+                    raise trust.OwnerGrantVerificationError("local trust checkpoint head differs from retained history head")
                 self._validate_snapshot(head.snapshot, head.signature, now=resolved.now_utc, check_freshness=True)
                 verified = self._state(head, records, resolved)
                 if evidence.known_revoked_grant_ids != verified.known_revoked_grant_ids or evidence.known_revoked_attempt_ids != verified.known_revoked_attempt_ids:

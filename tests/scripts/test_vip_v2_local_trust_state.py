@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from dataclasses import replace
 from datetime import datetime, timedelta, timezone
 import hashlib
 import json
@@ -346,6 +347,39 @@ def test_clock_checkpoint_change_invalidates_previously_read_evidence(tmp_path, 
     with pytest.raises(trust.OwnerGrantVerificationError, match="changed"):
         store.trust_state_verifier()(evidence, OBS)
     assert (tmp_path / "checkpoint.json").read_bytes() == changed
+
+
+def test_checkpoint_pointer_must_bind_the_same_retained_chain_head(tmp_path, monkeypatch):
+    store = make_store(tmp_path, monkeypatch)
+    first = snapshot(7)
+    store.initialize_snapshot(first, signature_for(first), current_observation=OBS, bootstrap_authorizer=AUTHORIZE_BOOTSTRAP)
+    evidence = store.to_evidence()
+    changed = json.loads(evidence.proof)
+    changed["head_sequence"] = 6
+    changed["head_transaction_digest"] = "0" * 64
+    forged_checkpoint = canonical(changed)
+    (tmp_path / "checkpoint.json").write_bytes(forged_checkpoint)
+    forged_evidence = replace(evidence, proof=forged_checkpoint)
+    with pytest.raises(trust.OwnerGrantVerificationError, match="checkpoint|head"):
+        store.trust_state_verifier()(forged_evidence, OBS)
+    assert (tmp_path / "checkpoint.json").read_bytes() == forged_checkpoint
+
+
+def test_pending_update_with_wrong_predecessor_sequence_is_not_renamed(tmp_path, monkeypatch):
+    store = make_store(tmp_path, monkeypatch)
+    first, second = snapshot(7), snapshot(8)
+    store.initialize_snapshot(first, signature_for(first), current_observation=OBS, bootstrap_authorizer=AUTHORIZE_BOOTSTRAP)
+    raw = store._make_transaction(second, signature_for(second), predecessor=store._records_and_head()[1])
+    record = json.loads(raw)
+    record["predecessor"]["sequence"] = 6
+    without_digest = {key: value for key, value in record.items() if key != "transaction_digest"}
+    record["transaction_digest"] = hashlib.sha256(canonical(without_digest)).hexdigest()
+    malformed = canonical(record)
+    store.pending_path.write_bytes(malformed)
+    with pytest.raises(state.LocalTrustStateError, match="successor|predecessor"):
+        store.recover(current_observation=OBS)
+    assert store.pending_path.read_bytes() == malformed
+    assert len(list(store.transactions_dir.glob("*.json"))) == 1
 
 
 @pytest.mark.parametrize("generated_at", [
