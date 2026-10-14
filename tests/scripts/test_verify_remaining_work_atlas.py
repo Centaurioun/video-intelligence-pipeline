@@ -393,7 +393,7 @@ def test_concrete_b04_transition_and_batch005_are_candidate_bound(tmp_path):
         "vip_fvs_semantic_index": "e81fd15ee243b59b02bace14131c9d6b39b66701",
     }
 
-    assert producer["state"] == "VERIFY_READY"
+    assert producer["state"] == "VERIFIED"
     consumed = {
         item["id"]: item["fingerprint"] for item in producer["consumed_contracts"]
     }
@@ -418,7 +418,7 @@ def test_concrete_b04_transition_and_batch005_are_candidate_bound(tmp_path):
         assert atlas["contract_registry"][contract_id] == fingerprint
 
     consumer = nodes["H3-B05"]
-    assert consumer["state"] == "READY"
+    assert consumer["state"] == "PARKED"
     assert consumer["prompt_core_ref"].endswith("/v1.0.1/core.md")
     assert {item["id"]: item["fingerprint"] for item in consumer["consumed_contracts"]}[
         "vip_fvs_retrieval_adapter"
@@ -465,6 +465,10 @@ def test_concrete_b04_old_snapshot_and_ready_old_consumer_are_rejected(tmp_path)
     root = _clone_current_repository(tmp_path / "second")
     atlas, nodes, _ = _b04_records(root)
     consumer = nodes["H3-B05"]
+    # Stale consumed fingerprints are rejected for eligible consumers. The
+    # current Atlas parks B05, so make this isolated adversarial fixture READY
+    # to exercise the verifier's READY-consumer predicate.
+    consumer["state"] = "READY"
     consumer["consumed_contracts"] = [
         {**item, "fingerprint": old}
         if item["id"] == "vip_fvs_retrieval_adapter"
