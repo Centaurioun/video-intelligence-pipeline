@@ -9,5 +9,5 @@
   "ready_h3_ids": [],
   "build_progress_percent": 62.0,
   "verification_progress_percent": 62.0,
-  "note": "Derived from the current Remaining Work Atlas H3 states and weights: 19 VERIFIED H3 nodes including H3-F02; no READY H3 nodes. H3-A03 is not launchable because its current launch/base binding is stale; H3-A05 and H3-B05 are PARKED; H3-E02 and H3-F03 are DIRTY_BY_CONTRACT_DELTA. H3-F02 verification binds exact candidate 4c182bdf and source/test blobs; its 60 focused tests are historically reported, not rerun in the verification reconciliation. The separate VIP V2 operational Portfolio remains nonoperative."
+  "note": "Derived from the current Remaining Work Atlas H3 states and weights: 19 VERIFIED H3 nodes including H3-F02; no READY H3 nodes. H3-A03 is PARKED and NOT_LAUNCHED because its current base/dependency binding is unresolved; H3-A05 and H3-B05 are PARKED; H3-E02 and H3-F03 are DIRTY_BY_CONTRACT_DELTA. F02's 60 focused tests are historical candidate evidence, not rerun in the verification reconciliation. The separate VIP V2 operational Portfolio remains nonoperative."
 }
