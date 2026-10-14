@@ -1,0 +1,111 @@
+{
+  "schema_version": "remaining-work-verification-receipt.v1",
+  "task_id": "H3-F01",
+  "verdict": "VERIFIED_PASS_WITH_LIMITS",
+  "candidate": {
+    "sha": "c58217730e1b07b91969175e24e56419c465cfa0",
+    "tree": "3c27fa92f48d0da5c971282a8a6318202656b135",
+    "parent_sha": "716db38720fca7ca32b465733a444fa618e1c74b",
+    "base_sha": "cf8567cbbba321e79059b5e029e58c326dee9d01",
+    "base_tree": "9d9b34accb355024b1936ebee08af5d7e158c36f",
+    "base_is_ancestor": true,
+    "candidate_is_ancestor_of_verification_head": true,
+    "verification_head_sha": "aab05157aade7e125e2849829609e5ca15531bbf",
+    "verification_head_tree": "14bea4d232910a4ff042f599a5415170456f5f36",
+    "changed_paths_from_base": [
+      ".orchestration/remaining-work/runs/H3-F01/repairs/measurement-metric-id-canonicalization-20261014.json",
+      ".orchestration/remaining-work/runs/H3-F01/repairs/measurement-required-text-repair-20261014.json",
+      ".orchestration/remaining-work/runs/H3-F01/repairs/measurement-set-snapshot-repair-20261014.json",
+      "src/gate2/measure.py",
+      "tests/gate2/unit/test_measure.py"
+    ]
+  },
+  "consumed_contracts": {
+    "gate2_synthetic_candidate": "88bff2e1be00bf3717a48c00a3529cabce3d16b5",
+    "gate2_reconciliation": "063ae16e9ae6122bd5a460e80a4b167aa0d60a4e",
+    "canonical_contracts": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b",
+    "resource_policy_v5": "4e6f887a5b1e6b9855736adfe63fc6ac93ea5da9",
+    "gate2_protocol_candidate": "04ea5cd54eada4ac0d0610f8f4628a7c871987b7",
+    "gate2_measure_candidate": "07588fc7c721068b678f41023f7358b53c275c0b",
+    "gate2_preregistration_schema_candidate": "3530190eabd6efccfae0cb090423c310c6e12c02",
+    "gate2_measurement_schema_candidate": "0bf2b12cd75a0d72e815e82089f180a7d5e04070"
+  },
+  "source_test_blobs_at_candidate": {
+    "src/gate2/measure.py": "7a9dce1638ea07b8cbfd06c7da5ac41a4785a356",
+    "tests/gate2/unit/test_measure.py": "b37b7525b4d5575f15d4383b46047a1e2727d711",
+    "schemas/gate2/measurement.json": "c332291076ff89cd0cce18f769e5b092f555d626"
+  },
+  "repair_evidence": [
+    {
+      "path": ".orchestration/remaining-work/runs/H3-F01/repairs/measurement-set-snapshot-repair-20261014.json",
+      "blob": "82f48da906d143f6d21230cfa3605bf3be76448c",
+      "finding": "MeasurementSet snapshots input and exposes immutable tuple contents"
+    },
+    {
+      "path": ".orchestration/remaining-work/runs/H3-F01/repairs/measurement-required-text-repair-20261014.json",
+      "blob": "be60a6eeb0c92ae51b3c510f2c35d5729e1bb4f2",
+      "finding": "Direct constructor rejects blank metric_id, unit, and derivation"
+    },
+    {
+      "path": ".orchestration/remaining-work/runs/H3-F01/repairs/measurement-metric-id-canonicalization-20261014.json",
+      "blob": "ca5066e9ec14b2fbb8134ced608dc631623c19b7",
+      "finding": "Direct constructor canonicalizes padded metric_id like factories"
+    }
+  ],
+  "independent_reviews": [
+    {
+      "commit": "679768025f5582779848ba7f3cbebceb889e62e",
+      "path": ".orchestration/remaining-work/runs/H3-F01/reviews/f01-measurement-immutability-final-review-20261014.json",
+      "blob": "cd73a1ab76b4f39c7e0689fa01c16caa8c28d514",
+      "candidate_sha": "952871740fb25ac4fb815394672c9ba71d8856d8",
+      "disposition": "NEEDS_WORK",
+      "finding": "F01-MI-01: blank direct-constructor identity fields"
+    },
+    {
+      "commit": "04b6198442b60834a844b4080495c3055fb1c556",
+      "path": ".orchestration/remaining-work/runs/H3-F01/reviews/f01-metric-fields-repair-review-20261014.json",
+      "blob": "6484e702acfd7cf1c9b5b09ae0d5c59ae136069a",
+      "candidate_sha": "716db38720fca7ca32b465733a444fa618e1c74b",
+      "disposition": "NEEDS_WORK",
+      "finding": "F01-MI-01-R1: padded direct-constructor metric_id"
+    },
+    {
+      "commit": "facd5ffbe8ec9f4a0d34b582d77cde10749136a7",
+      "path": ".orchestration/remaining-work/runs/H3-F01/reviews/f01-metric-id-canonicalization-review-20261014.json",
+      "blob": "22591b056cd35fbe13e3a22a87f6f9a2d0716cff",
+      "candidate_sha": "c58217730e1b07b91969175e24e56419c465cfa0",
+      "disposition": "PASS_WITH_SCOPE_LIMITATION",
+      "tests_executed": "NONE"
+    }
+  ],
+  "focused_tests": {
+    "command": "PYTHONPATH=src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/gate2/unit/test_measure.py tests/gate2/unit/test_preregistration.py tests/gate2/integration/test_preregistration_contract.py",
+    "result": "62 passed in 0.05s",
+    "executed_at": "aab05157aade7e125e2849829609e5ca15531bbf",
+    "source_test_identity": "candidate source/test blobs match verification head"
+  },
+  "additional_checks": {
+    "compileall": "PYTHONPATH=src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m compileall -q src/gate2 — PASS",
+    "git_diff_check": "PASS",
+    "schema_unchanged_from_candidate_contract": "PASS; measurement schema blob c332291076ff89cd0cce18f769e5b092f555d626",
+    "frozen_core_write_domain": "PASS; source/test and run-receipt paths are within the recorded H3-F01 write domain",
+    "contract_deltas": [],
+    "problems": []
+  },
+  "dependent_integration_check": {
+    "task_id": "H3-F02",
+    "candidate_sha": "4c182bdf1fa0b1addb9961dc4fea6e905a4de633",
+    "candidate_tree": "018bdfaab51cb5c27b6cdba9f00d9342027af61e",
+    "candidate_is_ancestor_of_verification_head": true,
+    "current_f01_candidate_sha": "c58217730e1b07b91969175e24e56419c465cfa0",
+    "f01_candidate_is_ancestor_of_verification_head": true,
+    "focused_tests": "60 passed in 0.05s",
+    "interpretation": "F02 focused tests pass at an integrated head containing both exact candidate ancestries; this checks compatibility and does not rewrite F02 historical candidate identity."
+  },
+  "limits": [
+    "Independent final feature review is PASS_WITH_SCOPE_LIMITATION; broader metricId restrictions on internal characters and length were not changed by this bounded repair.",
+    "No signature validity, provider/model behavior, operational readiness, protected-media behavior, or production behavior is established.",
+    "Atlas acceptance is local evidence on the controlled execution branch and remains noncanonical/non-pushed."
+  ],
+  "verified_at": "2026-10-14"
+}

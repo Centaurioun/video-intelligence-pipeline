@@ -59,7 +59,7 @@ This table of contents is derived from the current repository Execution Portfoli
 
 ## H1-F — Reliability / scale / restart apparatus — 7 units
 ### H2-F1 — Measurement and preregistration contracts — 3
-- **H3-F01 — 3 — READY:** port Gate-2 measurement/preregistration/evidence-to-mechanism contracts.
+- **H3-F01 — 3 — VERIFIED:** port Gate-2 measurement/preregistration/evidence-to-mechanism contracts.
 ### H2-F2 — Fault/recovery and evidence-to-mechanism decision — 4
 - **H3-F02 — 2:** bounded synthetic/generated workload/fault/restart/recovery apparatus.
 - **H3-F03 — 2:** scale/restart/performance evidence and mechanism decision; no preselected ANN/queue/cache service.

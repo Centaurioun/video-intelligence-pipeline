@@ -38,7 +38,7 @@
   "phase9_status": "BATCH_006_SUPERSEDED_BY_CURRENT_ATLAS_RECONCILIATION",
   "last_dispatched_pack_ref": ".orchestration/remaining-work/launch-packs/batch-003/manifest.json",
   "current_launch_pack_dispatched": false,
-  "last_reconciliation_ref": "docs/agent-runs/run-20261014-vipv2-atlas-autonomous-parallel-engineering/ledger.md",
+  "last_reconciliation_ref": "docs/agent-runs/run-20261014-vipv2-successor-code-coordinator/ledger.md",
   "active_recovery_prompt_refs": [],
   "reconciliation_verification_ref": ".orchestration/remaining-work/reconciliation/batch-002-reconciliation-20261003.json",
   "current_launch_pack_state": "SUPERSEDED_ATLAS_DELTA_NOT_DISPATCHABLE"

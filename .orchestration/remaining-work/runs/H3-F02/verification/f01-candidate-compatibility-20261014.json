@@ -1,0 +1,41 @@
+{
+  "schema_version": "remaining-work-verification-receipt.v1",
+  "task_id": "H3-F02",
+  "verdict": "VERIFIED_PASS_WITH_LIMITS",
+  "candidate": {
+    "sha": "4c182bdf1fa0b1addb9961dc4fea6e905a4de633",
+    "tree": "018bdfaab51cb5c27b6cdba9f00d9342027af61e",
+    "historical_verification_ref": ".orchestration/remaining-work/runs/H3-F02/verification/exact-verification-4c182bdf-20261014.json",
+    "candidate_is_ancestor_of_verification_head": true,
+    "current_f01_candidate_sha": "c58217730e1b07b91969175e24e56419c465cfa0",
+    "current_f01_candidate_tree": "3c27fa92f48d0da5c971282a8a6318202656b135",
+    "current_f01_is_ancestor_of_verification_head": true,
+    "verification_head_sha": "aab05157aade7e125e2849829609e5ca15531bbf",
+    "verification_head_tree": "14bea4d232910a4ff042f599a5415170456f5f36"
+  },
+  "source_test_blobs": {
+    "src/gate2/workload.py": "dcba4d5163f36a118a2095b198b4310b17f9899a",
+    "src/gate2/faults.py": "77927bf1e243dce448585b4823db5c5aa672026e",
+    "src/gate2/recovery.py": "a13fedb5776f08371fcf653157fccd27d130279d",
+    "tests/gate2/unit/test_workload.py": "f1c4273976f15035090af5f44dcfc7fd6ae5ee13",
+    "tests/gate2/unit/test_faults.py": "1dbe31b580c084c999e5bd22989bfc04f714fa72",
+    "tests/gate2/integration/test_recovery_apparatus.py": "98f4b5c4aa30db3e3f5ebaeecceaa7abd00bdeba"
+  },
+  "focused_tests": {
+    "command": "PYTHONPATH=experiments:src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/gate2/unit/test_workload.py tests/gate2/unit/test_faults.py tests/gate2/integration/test_recovery_apparatus.py",
+    "result": "60 passed in 0.05s",
+    "executed_at": "aab05157aade7e125e2849829609e5ca15531bbf",
+    "source_test_blob_comparison_to_candidate": "PASS"
+  },
+  "dependency_binding": {
+    "historical_f02_dependency_head_h3_f01": "cf8567cbbba321e79059b5e029e58c326dee9d01",
+    "current_f01_candidate": "c58217730e1b07b91969175e24e56419c465cfa0",
+    "verification_context_contains_both_ancestries": true,
+    "contract_fingerprints_changed": false
+  },
+  "limitations": [
+    "This is an integration compatibility verification, not a rewrite of the historical F02 candidate commit or its original acceptance evidence.",
+    "Synthetic/fake-only scope; no protected media, operational readiness, or production behavior is established."
+  ],
+  "verified_at": "2026-10-14"
+}

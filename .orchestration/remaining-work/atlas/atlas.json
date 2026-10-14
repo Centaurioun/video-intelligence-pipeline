@@ -2150,8 +2150,8 @@
       "weight": 3,
       "state": "VERIFIED",
       "candidate_generation": {
-        "sha": "cf8567cbbba321e79059b5e029e58c326dee9d01",
-        "tree": "9d9b34accb355024b1936ebee08af5d7e158c36f",
+        "sha": "c58217730e1b07b91969175e24e56419c465cfa0",
+        "tree": "3c27fa92f48d0da5c971282a8a6318202656b135",
         "prompt_core_version": "h3-f01-core-v1.0.0",
         "overlay_version": "h3-f01-overlay-v1.0.0",
         "contract_fingerprints": {
@@ -2217,7 +2217,7 @@
       "prompt_core_ref": ".orchestration/remaining-work/prompts/H3-F01/core.md",
       "prompt_core_sha256": "ce49ae74ebc78d5642d957684fafc170c7bbbd15ce09b452d396861d15695693",
       "overlay_ref": ".orchestration/remaining-work/prompts/H3-F01/overlay.json",
-      "verification_ref": ".orchestration/remaining-work/reconciliation/batch-002-reconciliation-20261003.json#H3-F01",
+      "verification_ref": ".orchestration/remaining-work/runs/H3-F01/verification/exact-verification-c5821773-20261014.json",
       "problem_ids": [],
       "unlocks": [
         "H3-F02"
@@ -2314,7 +2314,7 @@
       "prompt_core_ref": ".orchestration/remaining-work/prompts/H3-F02/core.md",
       "prompt_core_sha256": "59079ef8cdab590c6c0aadb0e421688102fbf6a72b2cd5fa7e4d6c1ba87f8318",
       "overlay_ref": ".orchestration/remaining-work/prompts/H3-F02/overlay-successor-001.json",
-      "verification_ref": ".orchestration/remaining-work/runs/H3-F02/verification/exact-verification-4c182bdf-20261014.json",
+      "verification_ref": ".orchestration/remaining-work/runs/H3-F02/verification/f01-candidate-compatibility-20261014.json",
       "problem_ids": [],
       "unlocks": [
         "H3-F03"
