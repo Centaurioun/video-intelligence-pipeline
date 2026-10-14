@@ -1,4 +1,4 @@
-"""Fail-closed validation for the one authorized H3-E02 dependency materialization."""
+"""Fail-closed validation for explicitly authorized materialized-base profiles."""
 from __future__ import annotations
 
 import hashlib
@@ -25,6 +25,22 @@ C03_MANIFEST_SHA256 = "f7051945248b5a1e02cd7b6f5c31302a5ada4fc130de6df0f84105e86
 C03_DCM1 = "da993f1f009486d9b092fa6325db965882cc2e09"
 C03_DCM1_TREE = "cbcb32e238e4befe2747b4d2660d73b5fdf78b4e"
 C03_DEPENDENCIES = {"H3-C02": "44a7d4d931d5219efc781f8da54fab850ba8bcc1", "H3-B02": "f7f415648e4e7521502efe8da7fd0f352d8fc7bc"}
+A03_TASK_ID = "H3-A03"
+A03_PROFILE_ID = "H3_A03_MATERIALIZED_BASE_V1"
+A03_PROFILE_VERSION = "1.0.1"
+A03_OVERLAY = ".orchestration/remaining-work/prompts/H3-A03/overlay-materialized-base-v1.0.1.json"
+A03_RECORD = ".orchestration/remaining-work/runs/H3-A03/materialized-base-reconciliation-v1.0.1.json"
+A03_DEPENDENCY_SHA = "49b62f27fa70f499fac3cab3c3c9dded1054bd2a"
+A03_HISTORICAL_CANDIDATE = "db7b5c665e985727913f991621b105f5ac5a615e"
+A03_HISTORICAL_SOURCE_BLOBS = {
+    "src/gate0/feasibility/macos_stage_b_evidence_projection.py": "a4c00ba984d0950a0686a6fbcc0bd8ef28598ce2",
+    "tests/gate0/unit/evidence_dag_fixtures.py": "dd5666c369acafdef9ffd18280e80be0bd88b4b5",
+}
+A03_PATHS = {
+    "src/gate0/feasibility/macos_stage_b_evidence_projection.py",
+    "tests/gate0/unit/evidence_dag_fixtures.py",
+    "tests/gate0/unit/test_evidence_projection.py",
+}
 
 
 def is_materialized_base_candidate(
@@ -37,6 +53,8 @@ def is_materialized_base_candidate(
     if task_id == C03_TASK_ID and overlay_ref == C03_OVERLAY:
         return True
     if task_id == TASK_ID and overlay_ref == EXPECTED_OVERLAY:
+        return True
+    if task_id == A03_TASK_ID and overlay_ref == A03_OVERLAY and overlay.get("profile_id") == A03_PROFILE_ID:
         return True
     refs = overlay.get("dependency_materialization_reconciliation_ref")
     return any((
@@ -72,6 +90,8 @@ def validate_materialized_base(
     """Return a stable failure code, or None when the exact pinned topology matches."""
     if task_id == C03_TASK_ID and overlay_ref == C03_OVERLAY:
         return _validate_c03_profile(root, node, overlay, current_controller_sha, generated_at_head)
+    if task_id == A03_TASK_ID and overlay_ref == A03_OVERLAY and overlay.get("profile_id") == A03_PROFILE_ID:
+        return _validate_a03_profile(root, node, overlay, current_controller_sha, generated_at_head)
     if not is_materialized_base_candidate(task_id, overlay, overlay_ref=overlay_ref):
         return None
     if "dependency_materialization_reconciliation_ref" not in overlay:
@@ -176,6 +196,109 @@ def validate_materialized_base(
         return "materialized_base_merge_not_in_execution_ancestry"
     if _git(root, "merge-base", "--is-ancestor", EXECUTION_BASE, GENERATION_HEAD).returncode != 0:
         return "materialized_base_generation_ancestry_mismatch"
+    return None
+
+
+def _validate_a03_profile(
+    root: Path, node: dict, overlay: dict, current_controller_sha: str, generated_at_head: str | None,
+) -> str | None:
+    """Authenticate the exact two-parent A02 materialization and reviewed path manifest."""
+    if overlay.get("task_id") != A03_TASK_ID or overlay.get("profile_version") != A03_PROFILE_VERSION:
+        return "materialized_base_overlay_binding_mismatch"
+    refs = overlay.get("dependency_materialization_reconciliation_ref")
+    if not isinstance(refs, dict) or refs.get("path") != A03_RECORD:
+        return "materialized_base_metadata_missing"
+    controller_sha = overlay.get("controller_base_sha")
+    dependency_sha = overlay.get("dependency_heads", {}).get("H3-A02") if isinstance(overlay.get("dependency_heads"), dict) else None
+    materialization_sha = overlay.get("materialization_commit")
+    if (not all(isinstance(value, str) and value for value in (controller_sha, dependency_sha, materialization_sha))
+            or dependency_sha != A03_DEPENDENCY_SHA):
+        return "materialized_base_dependency_mismatch"
+    if controller_sha != current_controller_sha:
+        return "materialized_base_controller_base_mismatch"
+    if overlay.get("base_sha") != materialization_sha:
+        return "materialized_base_execution_base_mismatch"
+    if generated_at_head is None or overlay.get("generated_at_head") != generated_at_head:
+        return "materialized_base_generated_at_head_mismatch"
+    if node.get("dependencies") != [{"node_id": "H3-A02", "kind": "HARD_BUILD_DEPENDENCY"}]:
+        return "materialized_base_atlas_dependency_mismatch"
+    try:
+        raw = (root / A03_RECORD).read_bytes()
+        record = json.loads(raw)
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError):
+        return "materialized_base_reconciliation_unavailable"
+    if hashlib.sha256(raw).hexdigest() != refs.get("sha256"):
+        return "materialized_base_reconciliation_digest_mismatch"
+    if not isinstance(record, dict) or record.get("schema_version") != "remaining-work-a03-materialized-base-reconciliation.v1":
+        return "materialized_base_reconciliation_invalid"
+    expected_identity = {
+        "task_id": A03_TASK_ID,
+        "profile_id": A03_PROFILE_ID,
+        "profile_version": A03_PROFILE_VERSION,
+        "controller_base_sha": controller_sha,
+        "dependency_sha": dependency_sha,
+        "materialization_commit": materialization_sha,
+        "ordered_parents": [controller_sha, dependency_sha],
+    }
+    if any(record.get(key) != value for key, value in expected_identity.items()):
+        return "materialized_base_reconciliation_evidence_mismatch"
+    parent_line = _git(root, "rev-list", "--parents", "-n", "1", materialization_sha)
+    if parent_line.returncode != 0 or parent_line.stdout.strip().split()[1:] != [controller_sha, dependency_sha]:
+        return "materialized_base_merge_parent_mismatch"
+    tree = _git(root, "rev-parse", f"{materialization_sha}^{{tree}}")
+    if tree.returncode != 0 or tree.stdout.strip() != record.get("materialization_tree"):
+        return "materialized_base_merge_tree_mismatch"
+    for sha in (controller_sha, dependency_sha):
+        if _git(root, "cat-file", "-e", f"{sha}^{{commit}}").returncode != 0:
+            return "materialized_base_merge_commit_missing"
+        if _git(root, "merge-base", "--is-ancestor", sha, materialization_sha).returncode != 0:
+            return "materialized_base_execution_ancestry_mismatch"
+    if not isinstance(record.get("merge_base_sha"), str) or _git(root, "merge-base", controller_sha, dependency_sha).stdout.strip() != record["merge_base_sha"]:
+        return "materialized_base_merge_base_mismatch"
+    merge_result = _git(root, "merge-tree", "--write-tree", controller_sha, dependency_sha)
+    if merge_result.returncode not in (0, 1):
+        return "materialized_base_conflict_simulation_unavailable"
+    lines = merge_result.stdout.splitlines()
+    conflicts = sorted(line.rsplit(" in ", 1)[-1].strip() for line in lines if line.startswith("CONFLICT "))
+    if not lines or lines[0].strip() != record.get("automatic_merge_tree") or conflicts != sorted(record.get("conflict_paths", [])):
+        return "materialized_base_conflict_set_mismatch"
+    manifest = record.get("path_manifest")
+    if not isinstance(manifest, dict) or set(manifest) != A03_PATHS:
+        return "materialized_base_product_blob_manifest_missing"
+    for path, entry in manifest.items():
+        if (not isinstance(entry, dict)
+                or entry.get("controller_blob") != _blob(root, controller_sha, path)
+                or entry.get("dependency_blob") != _blob(root, dependency_sha, path)
+                or entry.get("result_blob") != _blob(root, materialization_sha, path)):
+            return "materialized_base_product_blob_mismatch"
+        if entry.get("disposition") not in {"SAME_BLOB_RETAINED", "REVIEWED_COMBINATION"}:
+            return "materialized_base_reconciliation_evidence_mismatch"
+        review = entry.get("review_binding")
+        if (not isinstance(review, dict) or review.get("input_blobs") != [entry.get("controller_blob"), entry.get("dependency_blob")]
+                or review.get("result_blob") != entry.get("result_blob")
+                or review.get("materialization_commit") != materialization_sha
+                or review.get("frozen_core_sha256") != "17799539525c6f9c4f213ebbabe0e6cd77b636447259acfaf8bd0233456b54db"
+                or review.get("disposition") not in {"ACCEPT", "ACCEPT_WITH_LIMITS"}
+                or not isinstance(review.get("receipt_ref"), str) or not review["receipt_ref"]
+                or not isinstance(review.get("reviewer"), str) or not review["reviewer"]):
+            return "materialized_base_path_review_binding_mismatch"
+    if record.get("historical_candidate_sha") != A03_HISTORICAL_CANDIDATE:
+        return "materialized_base_reconciliation_evidence_mismatch"
+    for path, blob in A03_HISTORICAL_SOURCE_BLOBS.items():
+        if manifest[path].get("result_blob") != blob:
+            return "materialized_base_product_blob_mismatch"
+    if manifest["tests/gate0/unit/test_evidence_projection.py"].get("disposition") != "REVIEWED_COMBINATION":
+        return "materialized_base_path_review_binding_mismatch"
+    if overlay.get("materialization_tree") != record.get("materialization_tree"):
+        return "materialized_base_merge_tree_mismatch"
+    if _git(root, "merge-base", "--is-ancestor", materialization_sha, generated_at_head).returncode != 0:
+        return "materialized_base_generated_at_head_mismatch"
+    if (overlay.get("open_problem_ids") != []
+            or not isinstance(overlay.get("implementation_authorization_ref"), dict)
+            or not isinstance(overlay.get("resource_leases"), dict)
+            or not isinstance(overlay.get("contract_fingerprints"), dict)
+            or not isinstance(overlay.get("exclusive_path_lease_ref"), dict)):
+        return "materialized_base_admission_authority_missing"
     return None
 
 
