@@ -1,0 +1,82 @@
+# VIP V2 Remaining Work Atlas — Autonomous Parallel Engineering Goal Ledger
+
+## Goal and authority
+
+- Goal ID: `vipv2-atlas-autonomous-parallel-engineering-20261014`.
+- Existing logical Portfolio: `vip-v2-execution-portfolio-20261009-v1`; existing H0 and Code Coordinator preserved.
+- Owner authorization: `/Users/yusuf/.codex/attachments/c5983868-0868-4a5e-b9b9-09024427698a/pasted-text-1.txt`; broad local-first synthetic engineering, parallel native Codex roots and subagents for genuinely READY work, controlled non-main integration.
+- Finish line: `VERIFICATION_COMPLETE_FOR_CURRENT_AUTHORIZED_LOCAL_FIRST_SCOPE`.
+- Production, operational READY, operational Portfolio mutation, provider/model/media work, Gate promotion, canonical-main integration, remote push, environment mutation, and destructive Git are not authorized.
+- Expiry: 2026-10-27 23:59 Europe/Istanbul, or earlier on completion, revocation, or material scope change.
+- This ledger is for the Remaining Work Atlas Goal, not the separate VIP V2 operational Portfolio. It does not create a second Portfolio or Code Coordinator.
+
+## Governing anchors
+
+- Startup instructions: `.orchestration/remaining-work/CONTROLLER_START_HERE.md`.
+- Current resource policy: `docs/portfolio/portfolio-v1/resource-policy-v5.yaml`.
+- Design: `docs/superpowers/specs/2026-10-03-remaining-work-execution-atlas-and-parallel-verification-design.md`.
+- Implementation plan: `docs/superpowers/plans/2026-10-03-remaining-work-execution-atlas-implementation-plan.md`.
+- Goal state is derived from `.orchestration/remaining-work/atlas/atlas.json`, not from this narrative ledger alone.
+
+## Current integration checkpoint — 2026-10-14
+
+- Branch: `codex/vipv2-control-plane-integration-20261014`.
+- HEAD: `20edba759d1b63ef6346b13b054c9a37c174869f`; tree: `f1d3a91d0f379238edfc5baf1b944851130f124b`.
+- Parent: `e8a3544195fd89c437fff74097cc9024902af5ee`.
+- Canonical `main` and `origin/main`, after fetch, both resolve to `49da45ed22eaa9e033b28a1882f3bf111a4576e0`.
+- No remote execution branch exists at `origin/codex/vipv2-control-plane-integration-20261014`; local work remains local-only. No push was attempted.
+- The shared checkout remains separate and untouched.
+- Commit has an SSH signature block. `git verify-commit` cannot verify it because `gpg.ssh.allowedSignersFile` is unset; no signing configuration was changed.
+- Static `scripts/verify-remaining-work-atlas.py`: PASS. `git diff --check HEAD^ HEAD`: PASS. No tests were run in this checkpoint.
+
+## Atlas state snapshot
+
+- Atlas contains 57 nodes: H0=1, H1=7, H2=16, H3=33.
+- H3: 19 `VERIFIED` (weight 62), 3 `PARKED` (A03/A05/B05), 2 `DIRTY_BY_CONTRACT_DELTA` (E02/F03), 9 `PLANNED` (weight 38), zero `READY`.
+- `progress.json` reports 62% build and 62% verification progress, 0 ready weight, and 38 planned/blocked weight. No promotion to the separate 28-node operational DAG or READY set is implied.
+- H0 remains `BUILDING`; this Goal is active and incomplete.
+
+## Work completed at this checkpoint
+
+### H3-F02 exact verification reconciliation
+
+- Candidate: `4c182bdf1fa0b1addb9961dc4fea6e905a4de633`; tree `018bdfaab51cb5c27b6cdba9f00d9342027af61e`; parent `0d8b91f26d8424ce78b1c5121a93d9ac416284cb`.
+- The candidate changes only its task receipt; all six F02 source/test blobs equal the tested parent.
+- Durable exact verification record: `.orchestration/remaining-work/runs/H3-F02/verification/exact-verification-4c182bdf-20261014.json`.
+- Reported 60 tests are historical evidence from the parent candidate, not rerun during this reconciliation. Prior feature review and independent exact-candidate review are `ACCEPT_WITH_LIMITS`; reviewers ran no tests in those reviews.
+- Atlas and prompt index record F02 as `VERIFIED`. F03 remains dirty on its own frozen-input mismatch.
+
+### H3-A03 launch-state and lineage reconciliation
+
+- Prior `STALE_IN_FLIGHT` was inaccurate because the current overlay explicitly says `NOT_LAUNCHED`, with no worktree. Atlas and prompt index now say `PARKED`.
+- Historical candidate: `db7b5c665e985727913f991621b105f5ac5a615e`; tree `6cc7e58511fd1b05c2f46c8cdf6cb9eb7c2deede`; parent A02 `49b62f27fa70f499fac3cab3c3c9dded1054bd2a`.
+- Its immutable verification receipt records `VERIFIED_PASS` and historical 7 focused / 148 full test passes. These tests were not rerun here.
+- The historical feature-review receipt says `NO_FINDINGS` and the same tree, but records a non-resolving, mismatched 41-character candidate SHA. Exact commit-SHA review binding remains unresolved and is recorded as such.
+- Current main does not contain the required A02 candidate as an ancestor. The three A03 source/test paths have different main/A02 blobs. No current-base adoption or dependency materialization is established. A03 stays non-launchable.
+- Independent exact-candidate review of tree `f1d3a91d0f379238edfc5baf1b944851130f124b`: `ACCEPT_WITH_LIMITS`.
+
+## Remaining blockers and minimum evidence/decision
+
+- **A05:** seal source and test paths were absent in both checked A04 predecessor trees. Later path additions have distinct blobs, and no accepted receipt binds the A05 blobs to the authorized A04 origin. Need an immutable accepted A04-origin receipt or independently substantiated exact origin plus the permitted versioned read-scope/lineage correction.
+- **E02:** accepted candidate `e18984fb747b1afba81bbd9eedf6c934aa47d240` binds core SHA-256 `014187b9…`; the current same-version core is SHA-256 `f545fe1b…` and changes normative requirements. The combined compatibility record reports 6 failures and 136 passes. Preserve `DIRTY_BY_CONTRACT_DELTA`; resolve with the exact accepted core identity or a separately authorized, independently reviewed and verified successor core/candidate.
+- **F03:** its frozen inputs bind source `88bff2e…`, not an ancestor of the relevant base. Four paths mismatch and two are absent; independent acceptance of the changed blobs is `NOT_OBSERVED`. Resolve through an exact source base satisfying both frozen identities and F02 ancestry, or a separately authorized, reviewed and verified successor contract.
+- **B05:** historical candidate/review/tests/adoption are preserved, but required B04 commit `73959e08…` is not an ancestor of B05 candidate parent. Equal interface blobs do not satisfy hard-dependency ancestry. Independent review of the attempted metadata reconciliation returned `REVISE`; B05 remains `PARKED`, C05 remains `PLANNED`.
+- **A03:** the above historical review SHA discrepancy and exact A02 ancestry/materialization conflict remain open. Do not infer a current candidate or accept A07 blobs as A03 adoption.
+
+These are evidence/contract boundaries, not reasons to retry preflight or recreate workers. If no exact source evidence or already-authorized materialization route resolves them, request one consolidated owner decision on the specific alternative for each lane; do not relax ancestry, frozen-core, or provenance checks.
+
+## Dispatch, lifecycle and parallelism evidence
+
+- Current READY frontier: empty. No product implementation root was dispatched at this checkpoint; creating threads for parked/dirty/planned work would duplicate or bypass admission.
+- The native project-bound thread mechanism has been observed in this Goal. Read-only F02 verifier thread: `01a138a6-b08c-7981-a9e6-3f971543222c`; native project ID `1c15c3b9-5df2-46fb-9d3b-285b8c2189ee`; verifier worktree `/Users/yusuf/.codex/worktrees/9dcd/video-intelligence-pipeline`; exact detached candidate SHA/tree verified; first turn `01a138a6-b4f5-76a2-bc66-de3c47d1acde`; independent terminal result retrieved. Requested model/reasoning: `gpt-6-luna` / `medium`; effective model evidence not observed.
+- Earlier F03 diagnostic roots remain separate existing threads, idle after read-only preflight; no source-writing turn was admitted. No replacement roots were created.
+- Independent subagents provided parallel read-only lanes for A03/A05/B05/E02/F03 and C03/E03. The exact maximum simultaneous running subagents and overlap duration are `NOT_OBSERVED` in this checkpoint; no concurrency figure is inferred from final agent responses.
+- Current active native implementation roots: 0. Current active subagents: 0. No background scheduler is configured or claimed.
+
+## Restart instructions
+
+1. Fetch and compare canonical `main`/`origin/main`; inspect current execution branch and preserve shared dirty state.
+2. Read `AGENTS.md`, this ledger, `CONTROLLER_START_HERE.md`, current controller state, current Atlas/progress/index, relevant Frozen Cores/Overlays/Problems, and the exact historical source/review receipts for any proposed lane.
+3. Recompute actual READY from current dependencies, authorization, exclusive path ownership and v5 resource leases; do not reuse this snapshot as current authority.
+4. Dispatch only genuinely READY work. Use fresh project-bound native `create_thread` roots with exact isolated worktree/base/branch verification; use parallel subagents for independent analysis only. Do not substitute forks for fresh roots or subagents for native roots.
+5. Preserve exact SHAs, tests actually run, review dispositions, lifecycle IDs, and remote durability state in subsequent ledger checkpoints. Keep the operational VIP V2 Portfolio nonoperative.
