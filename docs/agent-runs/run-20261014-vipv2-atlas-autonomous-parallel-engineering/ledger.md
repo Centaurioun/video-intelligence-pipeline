@@ -80,3 +80,11 @@ These are evidence/contract boundaries, not reasons to retry preflight or recrea
 3. Recompute actual READY from current dependencies, authorization, exclusive path ownership and v5 resource leases; do not reuse this snapshot as current authority.
 4. Dispatch only genuinely READY work. Use fresh project-bound native `create_thread` roots with exact isolated worktree/base/branch verification; use parallel subagents for independent analysis only. Do not substitute forks for fresh roots or subagents for native roots.
 5. Preserve exact SHAs, tests actually run, review dispositions, lifecycle IDs, and remote durability state in subsequent ledger checkpoints. Keep the operational VIP V2 Portfolio nonoperative.
+
+## Controller-state recovery — 2026-10-14
+
+- Revalidation found `.orchestration/remaining-work/controller-state.json` still advertised Batch 006 as `GENERATED_NOT_DISPATCHED` with an empty Problem list. That old pack listed A03/C02/B05/E02 as READY, conflicting with the current Atlas and creating a stale-resume dispatch risk.
+- Batch 006 is preserved unchanged as history; controller state now marks it `SUPERSEDED_ATLAS_DELTA_NOT_DISPATCHABLE`, records stage `RECONCILED_NO_CURRENT_READY_FRONTIER`, and points `open_problem_refs` at the exact A03/A05/B05/E02/F03 Problem records. `progress.json` now describes A03 as parked and not launched.
+- Controller metadata commit: `290d04dc51550b2805af871dd358dd2573682198`; tree `3142149eaa6164de908cc206c7516a90cd5ecb7d`; parent `fbcc241850826e78f1a88fb9636faa3d8a34c6af`.
+- Focused verification: `PYTHONPATH=src:. PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 PYTHONDONTWRITEBYTECODE=1 /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest -q -p no:cacheprovider tests/scripts/test_verify_remaining_work_atlas.py -k controller_bootstrap_state_is_self_locating` — **1 passed, 49 deselected**. Atlas verifier PASS; all five controller Problem refs exist; derived READY H3 set remains empty.
+- No build worker was launched because the current frontier has no READY node. This is a metadata recovery, not authorization or Portfolio activation.
