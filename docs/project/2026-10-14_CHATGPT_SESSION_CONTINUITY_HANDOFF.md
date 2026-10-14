@@ -6,6 +6,10 @@
 > **Publication:** isolated documentation branch `docs/chatgpt-session-handoff-20261014`, separate from canonical `main` until independently reviewed and explicitly approved for merge.
 > **Evidence legend:** **GITHUB_VERIFIED** = fetched or compared in this ChatGPT session; **USER_RELAYED** = exact user-provided Coordinator report or screenshot, not independently verified live; **HISTORICAL** = accepted within its period/scope; **PENDING** = a decision or verification has not been established; **NOT_OBSERVED** = information not available; **INFERENCE** = reasoned recommendation, not evidence.
 
+## At-a-glance: what is happening now?
+
+**GOAL STATUS:** A new bounded **execution** Goal, *not* another audit, was actually started in Codex. Five pre-existing native H3 roots (A03, A05, B05, E02, F03) accepted concurrent second READ_ONLY turns; do not restart or duplicate them. No exact code-write, task acceptance or downstream-unlock result was observed in this ChatGPT session. **USER ACTION MAY BE PENDING:** E02 asks whether to reject unpaired Unicode surrogates at its decision boundary; recommended UI option 1, not yet reported selected. **NEXT CHAT ROLE:** read live user update, decide that concrete question if still pending, otherwise assess new Codex results. Never assume a stale screenshot reflects the current state.
+
 ## 0. Your first response in the new ChatGPT chat
 
 Continue the user's existing conversation rather than restarting a consultancy. Read this document, then follow `docs/project/00_PROJECT_CHARTER.md`, `docs/project/01_CURRENT_STATE_AND_HANDOFF.md`, `docs/project/02_ORCHESTRATION_DESIGN_AND_NEXT_PLAN.md` and `docs/project/STATE_MAINTENANCE_PROTOCOL.md` on current canonical GitHub `main`. Verify current GitHub SHA and current relevant repository authority. Distinguish this snapshot from live Codex progress. Do **not** tell the user to repeat information here, launch new workers as a side effect, or propose a new broad Goal by reflex. Ask the user what happened after the last screenshot if needed; usually analyze their next message directly.
@@ -71,7 +75,7 @@ Read current repository bootstrap on `main` before interpreting history:
 8. `docs/portfolio/portfolio-v1/resource-policy-v5.yaml`
 9. `docs/goals/vipv2-portfolio-controller-goal-template.md`
 
-The first four main handoffs include historical notices; current immutable Git and frozen records win on conflicts. This handoff documents this session; it is not a substitute for live Git inspection.
+The first four main handoffs include historical notices; current immutable Git and frozen records win on conflicts. This handoff documents this session; it is not a substitute for live Git inspection. **Remote Git absence** of reported local-only commits is not proof that the local Git objects or test receipts do not exist. Prefer exact local worktree inspection by the active Coordinator for those identities.
 
 ## 3. Critical: TWO DISTINCT control-plane/Atlas universes
 
@@ -133,7 +137,7 @@ The Goal:
 - No canonical-main write, remote push, destructive Git, protected media, model/download/provider, production authority, unauthorized measurement/Gate promotion.
 - Controller live-loop only; **NOT** an independent persistent scheduler after its turn ends.
 
-**Last Codex screenshot — USER_RELAYED:** Active ~6–7 minutes into execution, five *existing* native roots accepted continuation messages and started second read-only turns before the coordinator waited, isolated worktrees bound to assigned base SHA/tree. A05 detached/READ_ONLY. E02 strict UTF-8 vs Python unpaired-surrogate owner question appeared. Coordinator was working on an F03 resource lease. **No later terminal handoff, actual root IDs, source writes, accepted candidate or newly unlocked task were independently observed here**. The screenshot is not a claim the Goal completed.
+**Last Codex screenshot — USER_RELAYED:** Active ~6–7 minutes into execution, five *existing* native roots accepted continuation messages and started second read-only turns before the coordinator waited, isolated worktrees bound to assigned base SHA/tree. **Do not claim all five have verified native ID evidence from this screenshot**: the Coordinator did not display thread IDs in the provided image. Its claimed worktree verification and native status are reports until exact IDs/worktree evidence are read. A05 detached/READ_ONLY. E02 strict UTF-8 vs Python unpaired-surrogate owner question appeared. Coordinator was working on an F03 resource lease. **No later terminal handoff, actual root IDs, source writes, accepted candidate or newly unlocked task were independently observed here**. The screenshot is not a claim the Goal completed.
 
 Successive prompts drafted during the chat evolved from read-only audit packets to fully authorized parallel execution. The last 13-section Goal is the applicable one. Avoid sending more broad Goals while current Codex runs; prefer a **small targeted answer/steer** to an actual blocker.
 
@@ -145,6 +149,7 @@ These are **USER_RELAYED** detailed technical packets plus GitHub cross-checks n
 
 - Preferred *later* candidate `e37cdf509823add860fa2eb0d64b68a94ee1fba1`, tree `01a17a500283c5f50f3545aba02ff3df49a064f2`; **GITHUB_VERIFIED** commit exists. `49b62f27fa70f499fac3cab3c3c9dded1054bd2a` is an exact A02 ancestor of `e37…`: GitHub compare `status=ahead`, zero behind.
 - Review/test evidence **reported**: 7 focused + 148 full tests, independent exact review `NO_FINDINGS`; acceptance receipt reportedly exists outside controlled Atlas. Verify SHA/tree and receipt attachment.
+- GitHub compare check: https://github.com/Centaurioun/video-intelligence-pipeline/compare/49b62f27fa70f499fac3cab3c3c9dded1054bd2a...e37cdf509823add860fa2eb0d64b68a94ee1fba1 .
 - Older historical A03 candidate `db7b5c665e985727913f991621b105f5ac5a615e` is a separate source line; do not substitute.
 - Three exact conflicting A03 path/blob identities against earlier `main`. Need controlled, bounded, **forward-only** materialization with versioning and independent verification, not arbitrary blob choice or repeat feature work.
 - When accepted in controlled Atlas, evaluate A04 promptly. A04 itself requires exact receipt/base/admission checks.
@@ -173,7 +178,7 @@ These are **USER_RELAYED** detailed technical packets plus GitHub cross-checks n
 - Independent v1.2.3 design review `ACCEPT_WITH_LIMITS` was **reported by earlier Coordinator** but its **durable exact-byte review receipt was missing from clean controlled branch**. Later independent review now spotted strict UTF-8/non-scalar Unicode mismatch; thus **DO NOT assume v1.2.3 final design accepted**.
 - Concurrency/decision-save race fix already integrated in controlled source/test (various reported commits `8565eb5c…`, `744d3444…`, test `007f33b02…`). Do not start another speculative “fork_thread race” repair; `fork_thread` (history copy) and concurrent decision-save fork are unrelated. Exact independent review of current integrated source/test bytes was still missing. Reported review of different candidate `7d79ad…` cannot be silently transferred.
 - Conditional source work granted by latest Goal **only after exact design independent review + applicable explicit owner design acceptance**: fail-closed deterministic decision context, injected verifier boundary, synthetic/test-only mocks, TDD and independent review. No real human auth, provider/trust bootstrap, operational grants, production authority or Gate promotion.
-- **Latest open owner question** described in `0`: strict UTF-8 contract vs Python unpaired-surrogate handling. Recommended fail-closed reject non-scalar at boundary, but pending user's choice. Other lanes must not wait.
+- **Latest open owner question** described in `0`: strict UTF-8 contract vs Python unpaired-surrogate handling. Recommended fail-closed reject non-scalar at boundary, but pending user's choice. If selected, ensure the contract specifies rejection before signing/canonical serialization, deterministic error semantics and negative regressions for lone high/low surrogates; independently review cross-runtime canonicalization. No silent change of existing frozen contract. Other lanes must not wait.
 - Existing E03 may already be VERIFIED but should be reconciled against E02's exact consumer identity without automatically rewriting E03.
 
 ### F03: Gate-2 input vector and documentary v1.1.0
@@ -250,7 +255,7 @@ Never infer authorization from “make it automatic.” Autonomy covers routine 
 1. **First:** check the user's next message. If it concerns the pending E02 strict-UTF-8 question, recommend option 1 (reject non-scalar Unicode at decision boundary) with explicit fail-closed rationale and versioned review/tests, while stating owner must select it in Codex.
 2. If asked “is the Coordinator progressing?” read new screenshot/live report and verify whether five native roots actually overlap, which lanes moved, whether A03/A05/B05 accepted and whether downstream A04/C05 were dispatched. Last observed: five second read-only turns started concurrently, **not** acceptance.
 3. If asked to unblock a new Codex question, give only precise targeted decision and continue other fronts; do not initiate more long round-trip read-only audits.
-4. If asked to publish or merge this handoff PR, independently review the exact branch/head, check no product/control-plane modifications, and seek explicit merge authorization if not already granted. This handoff publication alone is not canonical-main promotion.
+4. If asked to publish or merge this handoff PR, independently review the exact branch/head, check no product/control-plane modifications, and seek explicit merge authorization if not already granted. This handoff publication alone is not canonical-main promotion. The branch URL is https://github.com/Centaurioun/video-intelligence-pipeline/blob/docs/chatgpt-session-handoff-20261014/docs/project/2026-10-14_CHATGPT_SESSION_CONTINUITY_HANDOFF.md . Treat it as a **dated snapshot**, not a living controller ledger.
 5. If asked for a new Goal after current Goal TERMINAL, verify current branch and ledger first; reuse all accepted evidence. Prefer one well-scoped executable Goal and real native parallelism. Do not restart the same five workers without evidence that previous ones actually terminated.
 
 Useful snapshot links:
