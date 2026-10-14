@@ -101,12 +101,15 @@ def evaluate_profile_a_admission(
     lease: LeaseSnapshot | None,
     attempt_registry: AttemptRegistry | None,
     expected_journal_head: str | None,
+    now: datetime | None,
 ) -> AdmissionDecision:
     """Compose Profile A, measured Git identity and one local attempt append.
 
     The result is an advisory synthetic A4 candidate only. Authority and lease
     snapshots remain caller claims; the journal is local synthetic state.
     """
+    if not isinstance(now, datetime) or now.tzinfo is None or now.utcoffset() is None:
+        return _refused("current admission time must be timezone-aware")
     if type(intent) is not AdmissionIntent:
         return _refused("Profile A admission intent is missing or invalid")
     if type(bridge) is not ProfileAGrantBridgeResult or not bridge._has_verified_provenance():
@@ -189,7 +192,6 @@ def evaluate_profile_a_admission(
     ):
         return _refused("measured Git source/worktree identity is stale, dirty or mismatched")
 
-    now = binding.resolved_at
     if not isinstance(authority, AuthoritySnapshot) or (
         authority.source_sha != intent.source_sha
         or authority.contract_sha != intent.contract_sha

@@ -292,6 +292,7 @@ def _evaluate_profile_a(case, bridge, source_expectation, registry, **changes):
     authority = changes.pop("authority", _authority(source_sha=PROFILE_A_SOURCE, contract_sha=PROFILE_A_CONTRACTS["task-packet"]))
     lease = changes.pop("lease", _lease(resource_keys=(PROFILE_A_RESOURCE,)))
     expected_head = changes.pop("expected_journal_head", None)
+    now = changes.pop("now", bridge.binding.resolved_at)
     return fn(
         intent_value,
         bridge=bridge,
@@ -300,6 +301,7 @@ def _evaluate_profile_a(case, bridge, source_expectation, registry, **changes):
         lease=lease,
         attempt_registry=registry,
         expected_journal_head=expected_head,
+        now=now,
         **changes,
     )
 
@@ -317,6 +319,76 @@ def test_profile_a_composition_measures_source_then_consumes_once_as_nonoperativ
     assert event["trust_capability"] == "LOCAL_CONSISTENCY_ONLY"
     assert event["rollback_status"] == "WHOLE_STATE_ROLLBACK_NOT_CERTIFIED"
     assert event["time_assurance"] == "LOCAL_OS_CLOCK_ASSUMED"
+
+
+def test_profile_a_snapshots_expired_at_admission_refuse_before_attempt_consumption(tmp_path, monkeypatch):
+    _case, bridge, expectation, journal, registry, _measured = _profile_a_admission_case(tmp_path, monkeypatch)
+    initial_head = journal._store.snapshot.head
+    admission_now = NOW + timedelta(minutes=11)
+
+    decision = _evaluate_profile_a(
+        _case,
+        bridge,
+        expectation,
+        registry,
+        authority=_authority(
+            source_sha=PROFILE_A_SOURCE,
+            contract_sha=PROFILE_A_CONTRACTS["task-packet"],
+            expires_at=NOW + timedelta(minutes=10),
+        ),
+        lease=_lease(resource_keys=(PROFILE_A_RESOURCE,), expires_at=NOW + timedelta(minutes=10)),
+        now=admission_now,
+    )
+
+    assert decision.status is AdmissionStatus.REFUSED
+    assert decision.journal_head is None
+    assert journal._store.snapshot.head == initial_head
+    assert journal.entries() == ()
+
+
+def test_profile_a_snapshots_fresh_at_admission_remain_candidate(tmp_path, monkeypatch):
+    _case, bridge, expectation, journal, registry, _measured = _profile_a_admission_case(tmp_path, monkeypatch)
+    decision = _evaluate_profile_a(
+        _case,
+        bridge,
+        expectation,
+        registry,
+        authority=_authority(
+            source_sha=PROFILE_A_SOURCE,
+            contract_sha=PROFILE_A_CONTRACTS["task-packet"],
+            expires_at=NOW + timedelta(minutes=10),
+        ),
+        lease=_lease(resource_keys=(PROFILE_A_RESOURCE,), expires_at=NOW + timedelta(minutes=10)),
+        now=NOW + timedelta(minutes=5),
+    )
+
+    assert decision.status is AdmissionStatus.ADMISSION_CANDIDATE
+    assert decision.journal_head == journal._store.snapshot.head
+    assert len(journal.entries()) == 1
+
+
+@pytest.mark.parametrize("admission_now", [None, datetime(2026, 10, 13, 12, 0)])
+def test_profile_a_missing_or_naive_admission_time_refuses_before_source_measurement(
+    tmp_path, monkeypatch, admission_now
+):
+    _case, bridge, expectation, journal, registry, _measured = _profile_a_admission_case(tmp_path, monkeypatch)
+    monkeypatch.setattr(
+        admission_module,
+        "measure_git_source",
+        lambda _expectation: pytest.fail("source measurement must not run without valid admission time"),
+    )
+
+    decision = _evaluate_profile_a(
+        _case,
+        bridge,
+        expectation,
+        registry,
+        now=admission_now,
+    )
+
+    assert decision.status is AdmissionStatus.REFUSED
+    assert journal._store.snapshot.head is None
+    assert journal.entries() == ()
 
 
 @pytest.mark.parametrize("measurement_changes", [
