@@ -1,0 +1,35 @@
+{
+  "schema_version": "remaining-work-review.v1",
+  "run_id": "vipv2-successor-code-coordinator-20261014-01",
+  "goal_id": "H3-F01",
+  "finding_id": "F01-MI-01-R1",
+  "review_id": "f01-metric-id-canonicalization-review-20261014",
+  "lane_id": "codex/f01-metric-id-canonical-review-20261014",
+  "candidate": {
+    "commit": "c58217730e1b07b91969175e24e56419c465cfa0",
+    "tree": "3c27fa92f48d0da5c971282a8a6318202656b135",
+    "base_commit": "716db38720fca7ca32b465733a444fa618e1c74b",
+    "blobs": {
+      "src/gate2/measure.py": "7a9dce1638ea07b8cbfd06c7da5ac41a4785a356",
+      "tests/gate2/unit/test_measure.py": "b37b7525b4d5575f15d4383b46047a1e2727d711",
+      ".orchestration/remaining-work/runs/H3-F01/repairs/measurement-metric-id-canonicalization-20261014.json": "ca5066e9ec14b2fbb8134ced608dc631623c19b7",
+      "schemas/gate2/measurement.json": "c332291076ff89cd0cce18f769e5b092f555d626"
+    }
+  },
+  "reviewer_identity": {
+    "status": "UNAVAILABLE",
+    "detail": "No stable named reviewer principal was supplied; review performed by the current Codex session under the F01 native review assignment."
+  },
+  "disposition": "PASS_WITH_SCOPE_LIMITATION",
+  "findings": [],
+  "assessment": {
+    "constructor_behavior": "Measurement.__post_init__ rejects non-string and whitespace-only metric_id values, then strips leading and trailing whitespace using the same str.strip() operation as both factories. The frozen dataclass update uses object.__setattr__ during initialization and does not weaken post-construction immutability.",
+    "serialization_and_schema": "The added direct-construction test checks the canonical metric_id in Measurement.to_dict() and MeasurementSet.to_dict(). The unchanged Gate 2 schema metricId regex rejects leading and trailing whitespace, so the serialized padded example is now schema-compatible.",
+    "blank_rejection": "Existing parametrized direct-constructor coverage includes empty and whitespace-only metric_id values and expects ValueError.",
+    "scope": "Candidate diff changes only src/gate2/measure.py, tests/gate2/unit/test_measure.py, and the repair receipt. No unrelated __post_init__ effects were identified.",
+    "scope_limitation": "This change trims edge whitespace; it does not make Measurement validate every metricId schema restriction, such as disallowed internal characters or the schema length bound. The factories share that broader validation limitation. No broader validation change was requested in this finding."
+  },
+  "tests_executed": "NONE",
+  "receipt_review": "The repair receipt is bound to the stated base and records a focused RED and GREEN command/result, changed paths, and pending independent review status. These test results were inspected as receipt claims and were not rerun during this review.",
+  "push": "NOT_AUTHORIZED_AND_NOT_PERFORMED"
+}
