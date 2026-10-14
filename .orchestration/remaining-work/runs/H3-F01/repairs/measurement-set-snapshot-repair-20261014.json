@@ -21,6 +21,21 @@
     "exit_code": 0,
     "output": "...................................                                      [100%]\n35 passed in 0.02s"
   },
+  "repair_generation_2": {
+    "finding": "Direct public Measurement construction accepted mutable list/dict values, and MeasurementSet.to_dict() could expose those mutable nested values.",
+    "red": {
+      "command": "PYTHONPATH=src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/gate2/unit/test_measure.py tests/gate2/unit/test_preregistration.py tests/gate2/integration/test_preregistration_contract.py",
+      "exit_code": 1,
+      "output": ".......FF............................\n=================================== FAILURES ===================================\n__ test_public_measurement_constructor_rejects_mutable_nested_values[value0] ___\n\nvalue = [1, 2]\n\n    @pytest.mark.parametrize(\"value\", [[1, 2], {\"sample\": 1}])\n    def test_public_measurement_constructor_rejects_mutable_nested_values(value):\n>       with pytest.raises(ValueError, match=\"numeric or NOT_OBSERVED\"):\nE       Failed: DID NOT RAISE <class 'ValueError'>\n\ntests/gate2/unit/test_measure.py:83: Failed\n__ test_public_measurement_constructor_rejects_mutable_nested_values[value1] ___\n\nvalue = {'sample': 1}\n\n    @pytest.mark.parametrize(\"value\", [[1, 2], {\"sample\": 1}])\n    def test_public_measurement_constructor_rejects_mutable_nested_values(value):\n>       with pytest.raises(ValueError, match=\"numeric or NOT_OBSERVED\"):\nE       Failed: DID NOT RAISE <class 'ValueError'>\n\ntests/gate2/unit/test_measure.py:83: Failed\n=========================== short test summary info ============================\n2 failed, 35 passed in 0.04s",
+      "cause": "The dataclass public initializer did not enforce the numeric-or-NOT_OBSERVED value contract used by the factory."
+    },
+    "fix": "Measurement.__post_init__ rejects booleans and values other than finite int/float or the NOT_OBSERVED sentinel, closing mutable nested payloads at construction while retaining factory-created values.",
+    "green": {
+      "command": "PYTHONPATH=src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/gate2/unit/test_measure.py tests/gate2/unit/test_preregistration.py tests/gate2/integration/test_preregistration_contract.py",
+      "exit_code": 0,
+      "output": ".....................................                                      [100%]\n37 passed in 0.03s"
+    }
+  },
   "additional_verification": {
     "compileall": "PYTHONPATH=src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m compileall -q src/gate2/measure.py (exit 0)",
     "diff_check": "git diff --check (exit 0)"

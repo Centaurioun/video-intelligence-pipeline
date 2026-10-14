@@ -42,6 +42,14 @@ class Measurement:
     derivation: str
     reason: str | None = None
 
+    def __post_init__(self) -> None:
+        if self.value is NOT_OBSERVED:
+            return
+        if isinstance(self.value, bool) or not isinstance(self.value, (int, float)):
+            raise ValueError("measurement values must be numeric or NOT_OBSERVED")
+        if not math.isfinite(self.value):
+            raise ValueError("measurement values must be finite")
+
     @classmethod
     def measured(cls, *, metric_id: str, value: Any, unit: str,
                  derivation: str, evidence_class: str = "MEASURED") -> "Measurement":

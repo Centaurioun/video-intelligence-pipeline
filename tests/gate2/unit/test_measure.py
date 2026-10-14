@@ -85,6 +85,18 @@ def test_measurement_collection_is_a_snapshot_and_cannot_be_mutated_through_acce
     assert values.to_dict() == before
 
 
+@pytest.mark.parametrize("value", [[1, 2], {"sample": 1}])
+def test_public_measurement_constructor_rejects_mutable_nested_values(value):
+    with pytest.raises(ValueError, match="numeric or NOT_OBSERVED"):
+        Measurement(
+            metric_id="fps",
+            unit="fps",
+            value=value,
+            evidence_class="MEASURED",
+            derivation="direct constructor",
+        )
+
+
 def test_descriptive_identity_is_permitted():
     m = Measurement.measured(metric_id="scene-17-duration", value=2.0, unit="s", derivation="PTS delta")
     assert m.metric_id == "scene-17-duration"
