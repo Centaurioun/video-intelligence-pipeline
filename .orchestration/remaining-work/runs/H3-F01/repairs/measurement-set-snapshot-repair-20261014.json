@@ -60,10 +60,43 @@
       "retained_behavior": "MeasurementSet.add() remains supported; regression test confirms prior to_dict() snapshots remain unchanged after add()."
     }
   },
+  "architecture_followup_generation_1": {
+    "architecture_review_identity": "F01-MEASUREMENT-ARCH-RETHINK-01",
+    "architecture_review_base": {
+      "sha": "45b924d84b4e47ec5340e2685101cbd48cebf437",
+      "tree": "d3622e5b91367a124290b4adf275ab4f5c1ecedb"
+    },
+    "architecture_decision": "DISTINCT_ROOT_CAUSES; bounded follow-up permitted for evidence-class construction invariant and summary arithmetic",
+    "reviewer_thread_turn_ids": "NOT_OBSERVED",
+    "repository_architecture_disposition_artifact": "NOT_OBSERVED; main agent will record disposition in coordinator ledger after candidate review",
+    "distinct_root_causes": [
+      "Public direct numeric Measurement construction could emit a noncanonical evidence_class because only the factory enforced the canonical set.",
+      "statistics.median converts even-count integer midpoints to float and can overflow for arbitrarily large Python integers accepted as measurements."
+    ],
+    "distinction_from_generation_3": "The prior generation addressed malformed NOT_OBSERVED direct construction, integer finite-check overflow, and ordinary MeasurementSet._measurements reassignment. This follow-up does not reopen the closed collection alias/reassignment cause.",
+    "red": {
+      "command": "PYTHONPATH=src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/gate2/unit/test_measure.py tests/gate2/unit/test_preregistration.py tests/gate2/integration/test_preregistration_contract.py",
+      "exit_code": 1,
+      "result": "4 failed, 51 passed",
+      "failed_cases": [
+        "Direct numeric Measurement construction accepted noncanonical evidence_class NOT_OBSERVED.",
+        "Two arbitrary-size integer midpoint cases raised OverflowError inside statistics.median.",
+        "Mixed arbitrary-size int/float median raised OverflowError instead of the expected documented ValueError."
+      ]
+    },
+    "fix": "Move numeric evidence_class validation into Measurement.__post_init__ while retaining factory normalization and canonical NOT_OBSERVED handling. Summarize all-integer data with exact midpoint arithmetic, returning int for integral midpoints and fractions.Fraction for half-integral midpoints; convert mixed overflow and comparison TypeError to the documented ValueError.",
+    "green": {
+      "command": "PYTHONPATH=src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/gate2/unit/test_measure.py tests/gate2/unit/test_preregistration.py tests/gate2/integration/test_preregistration_contract.py",
+      "exit_code": 0,
+      "output": ".......................................................                  [100%]\n55 passed in 0.03s"
+    }
+  },
   "additional_verification": {
     "compileall": "PYTHONPATH=src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m compileall -q src/gate2/measure.py (exit 0)",
     "diff_check": "git diff --check (exit 0)",
-    "receipt_json": "python -m json.tool receipt (exit 0)"
+    "receipt_json": "python -m json.tool receipt (exit 0)",
+    "latest_compileall": "PYTHONPATH=src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m compileall -q src/gate2/measure.py (exit 0)",
+    "latest_diff_check": "git diff --check after architecture follow-up (exit 0)"
   },
   "contract_delta": "F01 core, preregistration schema and behavior, preregistration contract, and Atlas unchanged; only MeasurementSet collection ownership/exposure changed to an immutable tuple boundary.",
   "problem_status": "F01 measurement collection mutability defect repaired in candidate; integration and broader F01 acceptance remain pending main-agent disposition.",

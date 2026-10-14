@@ -4,6 +4,7 @@ from __future__ import annotations
 import re
 import statistics
 import math
+from fractions import Fraction
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -59,6 +60,8 @@ class Measurement:
             raise ValueError("measurement values must be numeric or NOT_OBSERVED")
         if isinstance(self.value, float) and not math.isfinite(self.value):
             raise ValueError("measurement values must be finite")
+        if self.evidence_class not in CANONICAL_EVIDENCE_CLASSES:
+            raise ValueError(f"invalid evidence class: {self.evidence_class!r}")
 
     @classmethod
     def measured(cls, *, metric_id: str, value: Any, unit: str,
@@ -130,15 +133,22 @@ class MeasurementSet:
         return tuple(m for m in self.measurements if m.value is NOT_OBSERVED)
 
     def summarize(self, metric_id: str) -> dict[str, Any]:
+        """Summarize comparable measurements, or raise ValueError when unsafe."""
         values = [m.value for m in self.measured() if m.metric_id == metric_id]
         if not values:
             raise ValueError(f"no measured values for {metric_id}")
         try:
             ordered = sorted(values)
-            median = statistics.median(ordered)
+            if len(ordered) % 2:
+                median = ordered[len(ordered) // 2]
+            elif all(isinstance(value, int) for value in ordered):
+                midpoint_sum = ordered[len(ordered) // 2 - 1] + ordered[len(ordered) // 2]
+                median = midpoint_sum // 2 if midpoint_sum % 2 == 0 else Fraction(midpoint_sum, 2)
+            else:
+                median = statistics.median(ordered)
             minimum, maximum = min(ordered), max(ordered)
-        except TypeError as exc:
-            raise ValueError("summary requires mutually comparable values") from exc
+        except (TypeError, OverflowError) as exc:
+            raise ValueError("summary requires finite, mutually comparable values") from exc
         return {
             "metric_id": metric_id,
             "n": len(values),

@@ -1,4 +1,5 @@
 import re
+from fractions import Fraction
 
 import pytest
 
@@ -140,6 +141,50 @@ def test_large_integer_measurement_is_finite_without_float_conversion():
     )
     assert measurement.value == value
     assert MeasurementSet([measurement]).to_dict()["measured"][0]["value"] == value
+
+
+def test_public_numeric_measurement_constructor_rejects_noncanonical_evidence_class():
+    with pytest.raises(ValueError, match="invalid evidence class"):
+        Measurement(
+            metric_id="fps",
+            unit="fps",
+            value=24,
+            evidence_class="NOT_OBSERVED",
+            derivation="direct constructor",
+        )
+
+
+@pytest.mark.parametrize("evidence_class", sorted(CANONICAL_EVIDENCE_CLASSES))
+def test_public_numeric_measurement_constructor_accepts_canonical_evidence_classes(evidence_class):
+    assert Measurement(
+        metric_id="fps",
+        unit="fps",
+        value=24,
+        evidence_class=evidence_class,
+        derivation="direct constructor",
+    ).evidence_class == evidence_class
+
+
+@pytest.mark.parametrize(
+    "upper_offset, expected_midpoint",
+    [(2, 10**1000 + 1), (1, Fraction(2 * 10**1000 + 1, 2))],
+)
+def test_large_integer_median_uses_exact_midpoint_arithmetic(upper_offset, expected_midpoint):
+    base = 10**1000
+    values = MeasurementSet([
+        Measurement.measured(metric_id="counter", value=base, unit="items", derivation="count"),
+        Measurement.measured(metric_id="counter", value=base + upper_offset, unit="items", derivation="count"),
+    ])
+    assert values.summarize("counter")["median"] == expected_midpoint
+
+
+def test_mixed_summary_overflow_is_reported_as_value_error():
+    values = MeasurementSet([
+        Measurement.measured(metric_id="counter", value=10**1000, unit="items", derivation="count"),
+        Measurement.measured(metric_id="counter", value=1.0, unit="items", derivation="count"),
+    ])
+    with pytest.raises(ValueError, match="summary requires finite, mutually comparable values"):
+        values.summarize("counter")
 
 
 def test_measurement_set_reassignment_cannot_change_snapshot_or_digest():
