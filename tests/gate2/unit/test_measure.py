@@ -180,6 +180,22 @@ def test_public_numeric_measurement_constructor_accepts_canonical_evidence_class
     ).evidence_class == evidence_class
 
 
+def test_public_measurement_constructor_canonicalizes_metric_id():
+    measurement = Measurement(
+        metric_id=" duration ",
+        unit="s",
+        value=2.5,
+        evidence_class="MEASURED",
+        derivation="direct constructor",
+    )
+
+    assert measurement.to_dict()["metric_id"] == "duration"
+    serialized = MeasurementSet([measurement]).to_dict()
+    metric_id = serialized["measured"][0]["metric_id"]
+    assert metric_id == "duration"
+    assert metric_id == metric_id.strip()
+
+
 @pytest.mark.parametrize(
     "upper_offset, expected_midpoint",
     [(2, 10**1000 + 1), (1, Fraction(2 * 10**1000 + 1, 2))],
