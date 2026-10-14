@@ -37,6 +37,8 @@ Stop if fetch, commit availability/ancestry, a blob identity, or the recorded DA
 
 ## Fresh native root dispatch contract
 
+**MANDATORY DISPATCH BINDING:** `NATIVE_DISPATCH_POLICY=NATIVE_PARALLEL_DISPATCH_REQUIRED`. Apply `AGENTS.md` and **Native Codex Parallel Dispatch** in `docs/architecture/THROUGHPUT_FIRST_DEVELOPMENT_PROTOCOL.md` before scheduling. Record `NATIVE_DISPATCH_STATUS`, `ACTUAL_OVERLAP_EVIDENCE` and `DISPATCH_BLOCKER_IF_ANY`. This requirement does not make an ungranted Portfolio node READY.
+
 **Hard invariant: `FRESH_NATIVE_THREAD_REQUIRED`.** Each ordinary independent Codex Portfolio worker/root is one genuinely fresh native `create_thread` call and one fully self-contained first-turn task packet. Do not use `fork_thread` (it copies conversation history) or in-process `spawn_agent` as a substitute. A manual top-level Codex launch is permitted only when separately authorized and must be labelled MANUAL, not autonomous.
 
 For every candidate peer, freeze before creation:
