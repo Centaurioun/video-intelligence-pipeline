@@ -36,6 +36,7 @@ def make_packet_repo(tmp_path, *, open_problems=None, bad_contract=False, releva
     git(repo, "config", "user.name", "Test User")
 
     core_ref = ".orchestration/remaining-work/prompts/H3-X01/core.md"
+    overlay_ref = ".orchestration/remaining-work/prompts/H3-X01/overlay.json"
     core = repo / core_ref
     core.parent.mkdir(parents=True)
     core_text = "# H3-X01\nDo bounded work.\n"
@@ -102,6 +103,7 @@ def make_packet_repo(tmp_path, *, open_problems=None, bad_contract=False, releva
             "resource_class": "LIGHTWEIGHT_CPU_TEST",
             "prompt_core_ref": core_ref,
             "prompt_core_sha256": digest,
+            "overlay_ref": overlay_ref,
         }],
     }
     (repo / ".orchestration/remaining-work/atlas/atlas.json").write_text(json.dumps(atlas))
@@ -122,7 +124,7 @@ def make_packet_repo(tmp_path, *, open_problems=None, bad_contract=False, releva
         git(repo, "add", "src/task.py")
         git(repo, "commit", "-m", "relevant change")
 
-    overlay = core.with_name("overlay.json")
+    overlay = repo / overlay_ref
     overlay.write_text(json.dumps({
         "schema_version": "remaining-work-launch-overlay.v1",
         "task_id": "H3-X01",
