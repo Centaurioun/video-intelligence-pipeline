@@ -1,0 +1,30 @@
+{
+  "schema_version": "remaining-work-resource-lease.v1",
+  "lease_id": "h3-f03-heavy-cpu-lease-001-20261014",
+  "task_id": "H3-F03",
+  "resource_class": "HEAVY_CPU",
+  "status": "ACTIVE",
+  "goal_id": "vipv2-atlas-autonomous-parallel-engineering-20261014",
+  "allocation": {
+    "reserved_concurrent_slots": 2,
+    "policy_initial_max_concurrent": 2,
+    "policy_calibration_target_max_concurrent": 3,
+    "policy_fallback_max_concurrent": 1,
+    "other_active_heavy_cpu_leases_observed": 0
+  },
+  "binding": {
+    "native_thread_id": "01a1388f-67a1-7e53-8ead-59f5be3fba92",
+    "project_id": "1c15c3b9-5df2-46fb-9d3b-285b8c2189ee",
+    "worktree": "/Users/yusuf/.codex/worktrees/637d/video-intelligence-pipeline",
+    "branch": "execution/h3-f03-batch-001-20261014",
+    "head_sha_at_admission": "cf4e66ec7b58fea37963bdeb37d15dab5b80267e",
+    "canonical_main_sha": "49da45ed22eaa9e033b28a1882f3bf111a4576e0",
+    "consumed_h3_f02_sha": "4c182bdf1fa0b1addb9961dc4fea6e905a4de633"
+  },
+  "permitted_resource_use": "Bounded generated/synthetic CPU measurements and focused F03 tests only; no protected media, models, providers, network, or production work.",
+  "issued_by": "Codex Code Coordinator",
+  "issued_at_utc": "2026-10-14T04:01:30Z",
+  "expires_at_utc": "2026-10-14T05:01:30Z",
+  "release_condition": "Release immediately on task terminal disposition, verified failure/stop, expiry, or controller revocation. No auto-renewal.",
+  "lease_limitations": "Scheduler concurrency reservation only; does not impose an OS CPU quota or certify runtime resource isolation."
+}
