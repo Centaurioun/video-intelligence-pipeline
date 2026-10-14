@@ -1,0 +1,58 @@
+# VIP V2 Control-Plane Integration Goal Ledger
+
+## Goal and authority
+
+- Goal: `VIP V2 Autonomous Control-Plane Integration and Certification`
+- Portfolio: `vip-v2-execution-portfolio-20261009-v1`
+- H0: `2026-10-11-vip-v2-product-execution-portfolio-root`
+- Authorization: user-pasted goal file at `/Users/yusuf/.codex/attachments/f25da1ca-240e-489e-8353-589ebae5ad26/pasted-text-1.txt`; synthetic source/tests, isolated worktrees, local commits/reviews/integration only.
+- Prohibited: real grants/revocations/attempts, operational Portfolio writes, READY/admission activation, native worker creation/dispatch, models/media/providers, environment mutation/install, remote push, PR #78 adoption, Gate promotion, canonical-main mutation, destructive Git.
+- Expiry: 2026-10-27 23:59 Europe/Istanbul, or earlier completion/revocation/material scope change.
+
+## Immutable anchors
+
+- `origin/main` freshly observed `49da45ed22eaa9e033b28a1882f3bf111a4576e0`.
+- Accepted Profile A/A2 input base `9293ac5180f4918826c4f94a3824cea4002aba54`, tree `02d2e56dc0cb0e72ba11d825f45074d6adba174b`.
+- Profile A integration `cd93a0c558565449f5fa339d828f880f8153814f`; A2 ancestor `d746055efc70f21c4845ef32f225308bc5833396`.
+- F3/F4, B2, A4 and I accepted history is preserved in ancestry; no history rewrite.
+- Main shared checkout contains unrelated dirty/untracked state and remains untouched.
+
+## Current integration state
+
+- Controlled integration branch/worktree: `codex/vipv2-control-plane-integration-20261014` at `/Users/yusuf/.codex/worktrees/vipv2-control-plane-integration-20261014/video-intelligence-pipeline`.
+- At ledger initialization: HEAD `9293ac5180f4918826c4f94a3824cea4002aba54`; tree `02d2e56dc0cb0e72ba11d825f45074d6adba174b`; clean.
+- Profile A/A2 bridge review: `ACCEPT_WITH_LIMITS`, exact candidate above, reviewer `/root/profile_a2_contract`.
+- Focused commands observed 2026-10-14:
+  - `PYTHONPATH=scripts PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest -q tests/scripts/test_vip_v2_profile_a_grant_bridge.py` — 29 passed.
+  - Same command with `tests/scripts/test_vip_v2_grants.py` — 24 passed.
+- Interpreter: Python 3.14.7, pytest 8.3.3. No installation or environment mutation.
+- Candidate SSH signature block exists; `git verify-commit` is currently blocked because `gpg.ssh.allowedSignersFile` is unset. Status: `SIGNATURE_NOT_VERIFIED`.
+
+## Task registry
+
+| Task | State | Exact scope | Dependency / next action |
+|---|---|---|---|
+| C Profile A→A2 bridge contract | ACCEPT_WITH_LIMITS | `9293ac5`; four-path delta | Reuse; attempt is bound but not consumed. |
+| A durable attempt consumption | READY_FOR_ISOLATED_IMPLEMENTATION | attempt registry + journal + lease registry and three matching tests | Requires one atomic expected-head transition and scratch Git tests. |
+| B measured Git/worktree binding | READY_FOR_ISOLATED_IMPLEMENTATION | new binder + one test module | Independent of A; no live native observation. |
+| D A4/I integration | BLOCKED_ON_A_AND_B | root-owned admission/control_entry paths | Start after A/B exact candidate review. |
+| E negative final verification | PENDING | affected focused synthetic test modules | After D. |
+
+## Path/resource leases
+
+- Root is sole integration owner for A4/I files specified in the plan.
+- Track A and Track B use separate worktrees and exact path lists in the plan.
+- One worker owns each assigned set; no child delegation.
+- Resource: lightweight CPU only; no HEAVY_CPU, MPS or FFMPEG allocation needed.
+
+## Evidence and limitations
+
+- Profile A labels remain `LOCAL_OS_CLOCK_ASSUMED`, `LOCAL_CONSISTENCY_ONLY`, `WHOLE_STATE_ROLLBACK_NOT_CERTIFIED`.
+- Attempt ID is signed-scope bound but not durable single-use absent Track A.
+- Git source identity must be measured from local Git; native project/thread/worktree assertions remain only matched evidence.
+- GitRefStore expected-object-ID CAS does not prevent ABA reset to a prior OID or independent direct-ref writers.
+- No real grants, Portfolio refs, admission, READY or dispatch have been used.
+
+## Recovery instructions
+
+Verify this branch/worktree and exact HEAD before continuing. Reconcile worker commits/reviews against the path leases in the plan; do not redispatch terminal tasks. Integrate only reviewed exact candidates via the coordinator branch. Refresh `origin/main` at the end; do not push or mutate main.
