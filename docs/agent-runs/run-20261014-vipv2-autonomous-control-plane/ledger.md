@@ -44,9 +44,9 @@
 | Task | State | Exact scope | Dependency / next action |
 |---|---|---|---|
 | C Profile A→A2 bridge contract | ACCEPT_WITH_LIMITS | `9293ac5`; four-path delta | Reuse; attempt is bound but not consumed. |
-| A durable attempt consumption | IN_PROGRESS | isolated branch `codex/vipv2-attempt-consumption-20261014`; worktree `/Users/yusuf/.codex/worktrees/vipv2-attempt-registry-20261014/video-intelligence-pipeline`; exact base `38b1f470531b2b80f32e000f3dd955cfd89a1c66` | Worker owns attempt registry, bridge provenance, journal, lease registry and matching tests as assigned in the plan. |
-| B measured Git/worktree binding | IN_PROGRESS | isolated branch `codex/vipv2-git-source-binding-20261014`; worktree `/Users/yusuf/.codex/worktrees/vipv2-source-binding-20261014/video-intelligence-pipeline`; exact base `38b1f470531b2b80f32e000f3dd955cfd89a1c66` | Independent of A; no live native observation. |
-| D A4/I integration | BLOCKED_ON_A_AND_B | root-owned admission/control_entry paths | Start after A/B exact candidate review. |
+| A durable attempt consumption | ACCEPT_WITH_LIMITS / INTEGRATED | candidate `3974b4c6558ebb8620b9ba01d6871dca0e37cf25`, tree `aea35c7eb8593f990f142b29b7e647534dc3afae`; independent reviewer `/root/attempt_registry_review`; integration merge `38e2a8ab6e906dcc6dbb5755abc01fced3c931a8` | Eight-path scope verified; root reran four separate focused modules, 46 passed total. Limitations remain local synthetic journal, no READY/operational authority, whole-state rollback/direct-writer/ABA gaps. SSH commit signature present; verification unavailable because allowed-signers configuration is absent. |
+| B measured Git/worktree binding | REVISE / REPAIR_IN_PROGRESS | initial candidate `082994dd0000e128289c91e1e9a76e36d62eba8a`, tree `50923d6adc747d1b42c1851cace708ca3d7075f9`; branch `codex/vipv2-git-source-binding-20261014`; worktree `/Users/yusuf/.codex/worktrees/vipv2-source-binding-20261014/video-intelligence-pipeline`; base `38b1f470531b2b80f32e000f3dd955cfd89a1c66` | Independent review found inherited config may run fsmonitor, caller expectation mislabeled MEASURED, and generic symbolic-ref failures mislabeled DETACHED. Same worker is repairing only the two owned paths; no integration until fresh exact review. |
+| D A4/I integration | BLOCKED_ON_B | root-owned admission/control_entry paths | A is reviewed and integrated. Begin only after B repairs, exact review, and current API/source checks. |
 | E negative final verification | PENDING | affected focused synthetic test modules | After D. |
 
 ## Path/resource leases
@@ -64,6 +64,13 @@
 - Git source identity must be measured from local Git; native project/thread/worktree assertions remain only matched evidence.
 - GitRefStore expected-object-ID CAS does not prevent ABA reset to a prior OID or independent direct-ref writers.
 - No real grants, Portfolio refs, admission, READY or dispatch have been used.
+
+## Progress checkpoint — 2026-10-14
+
+- Root integration branch advanced by merge commit `38e2a8ab6e906dcc6dbb5755abc01fced3c931a8`, tree `b2bf40c730c4447a38f2beefb9e27117798f6579`, preserving Track A commit as second parent. The merge contains only the reviewed eight Track A paths relative to its prior root HEAD.
+- Track A independent disposition is `ACCEPT_WITH_LIMITS`; reviewer did not run tests. Root independently ran the four allowed single-file commands: attempt registry 5 passed; journal 6 passed; lease registry 5 passed; Profile A bridge 30 passed.
+- Track B's first exact review is `REVISE`; findings and repair assignment are recorded above. Its first candidate remains preserved and is not integrated.
+- Root has not started A4/I source changes. Existing A4 remains advisory only; I remains nondispatch, and no live admission/READY state exists.
 
 ## Recovery instructions
 
