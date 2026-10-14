@@ -1,0 +1,29 @@
+{
+  "schema_version": "remaining-work-repair.v1",
+  "run_id": "vipv2-successor-code-coordinator-20261014-01",
+  "goal_id": "H3-F01",
+  "repair_id": "measurement-required-text-repair-20261014",
+  "lane_id": "F01-MI-01",
+  "base_sha": "952871740fb25ac4fb815394672c9ba71d8856d8",
+  "base_tree": "10286843d4572ec14a20e0c102bf68bd70b6793f",
+  "problem": "Direct Measurement construction accepted blank or whitespace-only metric_id, unit, and derivation values, unlike its factories and schema.",
+  "root_cause": "Measurement.__post_init__ validated required text only for metric_id on NOT_OBSERVED values and did not apply required-text checks to numeric records.",
+  "change": "Added required nonblank-string checks for metric_id, unit, and derivation at the start of __post_init__; added direct-constructor coverage for empty and whitespace-only values in each field.",
+  "red": {
+    "command": "PYTHONPATH=src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/gate2/unit/test_measure.py",
+    "exit_code": 1,
+    "output": "6 failed, 29 passed in 0.06s; all six parametrized cases accepted blank/whitespace metric_id, unit, or derivation."
+  },
+  "green": {
+    "command": "PYTHONPATH=src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/gate2/unit/test_measure.py",
+    "exit_code": 0,
+    "output": "35 passed in 0.02s"
+  },
+  "changed_paths": [
+    "src/gate2/measure.py",
+    "tests/gate2/unit/test_measure.py",
+    ".orchestration/remaining-work/runs/H3-F01/repairs/measurement-required-text-repair-20261014.json"
+  ],
+  "status": "CANDIDATE_PENDING_INDEPENDENT_REVIEW",
+  "push": "NOT_AUTHORIZED_AND_NOT_PERFORMED"
+}
