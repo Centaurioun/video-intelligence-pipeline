@@ -88,3 +88,10 @@ These are evidence/contract boundaries, not reasons to retry preflight or recrea
 - Controller metadata commit: `290d04dc51550b2805af871dd358dd2573682198`; tree `3142149eaa6164de908cc206c7516a90cd5ecb7d`; parent `fbcc241850826e78f1a88fb9636faa3d8a34c6af`.
 - Focused verification: `PYTHONPATH=src:. PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 PYTHONDONTWRITEBYTECODE=1 /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest -q -p no:cacheprovider tests/scripts/test_verify_remaining_work_atlas.py -k controller_bootstrap_state_is_self_locating` — **1 passed, 49 deselected**. Atlas verifier PASS; all five controller Problem refs exist; derived READY H3 set remains empty.
 - No build worker was launched because the current frontier has no READY node. This is a metadata recovery, not authorization or Portfolio activation.
+
+## Dependency-frontier recheck — 2026-10-14
+
+- Final current controller-state commit before this note: `290d04dc51550b2805af871dd358dd2573682198`, tree `3142149eaa6164de908cc206c7516a90cd5ecb7d`.
+- Recomputed every nonterminal H3 against its current Atlas predecessor states. No PLANNED node has all required HARD_BUILD/HARD_VERIFY predecessors satisfied. A04/A05/A06/A07 depend on the parked A03/A05 chain; C05 and D02 depend on parked B05; D05 depends on D02; F03 is dirty; G01/G02/G03 inherit unresolved A07/B05/C05/D05/F03 dependencies. E02 is dirty despite E01 being verified.
+- Thus there is no overlooked launchable H3 behind a stale `READY` label. The remaining authorized finish line is upstream-blocked on the exact lineage/contract decisions recorded above. No duplicate workers, synthetic work, models/media, operational writes, push, or canonical-main mutation were used to fill capacity.
+- Latest Goal-ledger checkpoint was added on top of the controller-state commit above. Recheck its resulting commit/tree in Git after this file is committed; the working execution branch remains local-only.
