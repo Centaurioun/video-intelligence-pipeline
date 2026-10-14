@@ -28,20 +28,29 @@
 - Interpreter: Python 3.14.7, pytest 8.3.3. No installation or environment mutation.
 - Candidate SSH signature block exists; `git verify-commit` is currently blocked because `gpg.ssh.allowedSignersFile` is unset. Status: `SIGNATURE_NOT_VERIFIED`.
 
+## Design review checkpoint
+
+- Initial Track A/B contract review disposition: `REVISE`.
+- Reviewer finding: the bridge result was publicly constructible. Revised plan assigns Track A the bridge files and requires a module-private identity token set only by successful verification and checked by the attempt registry. This is a process-local accidental-forgery barrier only, not a same-process adversary defense.
+- Reviewer finding: the single journal event must bind the full `AdmissionIntent` and complete grant context, and atomically include the consumed attempt plus complete lease snapshot.
+- Coordinator ruling: journal append validation will use one observed `RefSnapshot` for head, entries and content construction, avoiding inconsistent multiple reads before expected-head publication.
+- Track B output is a measured local Git/worktree record; supplied `NativeObservation` remains `MATCHED` and `grant_eligible=False`.
+- The revised exact plan awaits independent acceptance before source writing. No Track A/B source writes have been dispatched.
+
 ## Task registry
 
 | Task | State | Exact scope | Dependency / next action |
 |---|---|---|---|
 | C Profile A→A2 bridge contract | ACCEPT_WITH_LIMITS | `9293ac5`; four-path delta | Reuse; attempt is bound but not consumed. |
-| A durable attempt consumption | READY_FOR_ISOLATED_IMPLEMENTATION | attempt registry + journal + lease registry and three matching tests | Requires one atomic expected-head transition and scratch Git tests. |
-| B measured Git/worktree binding | READY_FOR_ISOLATED_IMPLEMENTATION | new binder + one test module | Independent of A; no live native observation. |
+| A durable attempt consumption | CONTRACT_REVIEW_PENDING | attempt registry + bridge provenance + journal + lease registry and matching tests | Requires revised contract acceptance before source writes. |
+| B measured Git/worktree binding | CONTRACT_REVIEW_PENDING | new binder + one test module | Independent of A; no live native observation. |
 | D A4/I integration | BLOCKED_ON_A_AND_B | root-owned admission/control_entry paths | Start after A/B exact candidate review. |
 | E negative final verification | PENDING | affected focused synthetic test modules | After D. |
 
 ## Path/resource leases
 
 - Root is sole integration owner for A4/I files specified in the plan.
-- Track A and Track B use separate worktrees and exact path lists in the plan.
+- Track A and Track B use separate worktrees and exact path lists in the plan; branch binding is pending contract acceptance.
 - One worker owns each assigned set; no child delegation.
 - Resource: lightweight CPU only; no HEAVY_CPU, MPS or FFMPEG allocation needed.
 

@@ -30,12 +30,18 @@ Own only:
 
 - `scripts/vip_v2_portfolio/attempt_registry.py`
 - `tests/scripts/test_vip_v2_attempt_registry.py`
+- `scripts/vip_v2_portfolio/profile_a_grant_bridge.py`
+- `tests/scripts/test_vip_v2_profile_a_grant_bridge.py`
 - `scripts/vip_v2_portfolio/journal.py`
 - `tests/scripts/test_vip_v2_journal.py`
 - `scripts/vip_v2_portfolio/lease_registry.py`
 - `tests/scripts/test_vip_v2_lease_registry.py`
 
-Implement a new atomic transition event, a snapshot-consistent journal read, attempt scope/provenance validation, replay refusal, conflict behavior, and lease snapshot compatibility. Tests must use synthetic bindings and task-owned temporary bare repositories; do not touch real Portfolio refs. Do not edit bridge, grant verifier, GitRefStore, A4, I, or Track B files.
+Implement a bridge-result process-local provenance capability with a private identity token set only by successful bridge verification and checked by the attempt registry. Supported public construction of `ProfileAGrantBridgeResult` must not produce a verified result. This is only an accidental-forgery barrier within one process; it is not a defense against hostile code in the same process. The bridge remains explicitly `ATTEMPT_BOUND_BUT_NOT_CONSUMED` until registry success.
+
+Add a journal helper that derives validated entries and expected content head from one `RefSnapshot`; append must build new bytes from that same snapshot rather than a second read. Define the attempt operation around the exact `AdmissionIntent` plus bridge result and caller-supplied expected head. Before writing, compare the full intent and binding: Portfolio, H0, node, source SHA/tree, grant, attempt, contract SHA, named intent contract, complete consumed-contract map, operation, exact paths, command argv, resource and all three Profile A labels. One canonical journal event contains both the consumed-attempt record and complete resulting lease snapshot. Refusal, replay, stale head or publication conflict must not leave either half applied. A successful synthetic record is not a real Portfolio transition.
+
+Tests must use synthetic bindings and task-owned temporary bare repositories; do not touch real Portfolio refs. Preserve F4 GitRefStore limits: no claim against whole-state rollback, external direct-ref writers, or ABA to an earlier OID. Do not edit grant verifier, GitRefStore, A4, I, or Track B files.
 
 ### B — measured local Git source/worktree binding
 
@@ -44,7 +50,7 @@ Own only:
 - `scripts/vip_v2_portfolio/git_source_binding.py`
 - `tests/scripts/test_vip_v2_git_source_binding.py`
 
-Measure repository root, git directory/worktree identity, HEAD commit/tree, symbolic branch/ref target, cleanliness and requested source identity using explicit read-only Git argv. Refuse dirty, detached, stale, inconsistent, missing or unexpected identity. Existing `native_binding.verify_native_binding` can only reconcile caller/native assertions; report those as MATCHED, separately from measured Git facts. Tests use private `tmp_path` repositories only.
+Freeze the returned measurement to normalized repository root, git directory/worktree identity, HEAD commit and tree, named symbolic branch and resolved full ref target, cleanliness, and requested source identity. Use fixed explicit read-only Git argv without a shell; caller values must never become arbitrary Git arguments. Refuse dirty/untracked, detached, stale, inconsistent or mismatched source/worktree state. Existing `native_binding.verify_native_binding` can only reconcile caller/native assertions; report those as MATCHED evidence, separately from measured Git facts, and preserve `grant_eligible=False`. Tests use private `tmp_path` repositories only.
 
 ### Root integration lane
 
@@ -54,8 +60,6 @@ The coordinator alone owns:
 - `tests/scripts/test_vip_v2_admission.py`
 - `scripts/vip_v2_portfolio/control_entry.py`
 - `tests/scripts/test_vip_v2_control_entry.py`
-- `scripts/vip_v2_portfolio/profile_a_grant_bridge.py`
-- `tests/scripts/test_vip_v2_profile_a_grant_bridge.py`
 
 After A/B review, add the narrow nonoperative A4 consumption route and compose measured source evidence with A3/A2 inputs. Do not change B2 or any out-of-scope production module. Never emit operational READY, perform native dispatch, or modify real refs.
 
