@@ -44,8 +44,8 @@
 | Task | State | Exact scope | Dependency / next action |
 |---|---|---|---|
 | C Profile A→A2 bridge contract | ACCEPT_WITH_LIMITS | `9293ac5`; four-path delta | Reuse; attempt is bound but not consumed. |
-| A durable attempt consumption | IN_PROGRESS | isolated branch `codex/vipv2-attempt-consumption-20261014`; worktree `/Users/yusuf/.codex/worktrees/vipv2-attempt-registry-20261014/video-intelligence-pipeline`; exact base `c9355ca9489e65d6aec650842b265f68d62a6e90` | Worker owns attempt registry, bridge provenance, journal, lease registry and matching tests as assigned in the plan. |
-| B measured Git/worktree binding | IN_PROGRESS | isolated branch `codex/vipv2-git-source-binding-20261014`; worktree `/Users/yusuf/.codex/worktrees/vipv2-source-binding-20261014/video-intelligence-pipeline`; exact base `c9355ca9489e65d6aec650842b265f68d62a6e90` | Independent of A; no live native observation. |
+| A durable attempt consumption | IN_PROGRESS | isolated branch `codex/vipv2-attempt-consumption-20261014`; worktree `/Users/yusuf/.codex/worktrees/vipv2-attempt-registry-20261014/video-intelligence-pipeline`; exact base `38b1f470531b2b80f32e000f3dd955cfd89a1c66` | Worker owns attempt registry, bridge provenance, journal, lease registry and matching tests as assigned in the plan. |
+| B measured Git/worktree binding | IN_PROGRESS | isolated branch `codex/vipv2-git-source-binding-20261014`; worktree `/Users/yusuf/.codex/worktrees/vipv2-source-binding-20261014/video-intelligence-pipeline`; exact base `38b1f470531b2b80f32e000f3dd955cfd89a1c66` | Independent of A; no live native observation. |
 | D A4/I integration | BLOCKED_ON_A_AND_B | root-owned admission/control_entry paths | Start after A/B exact candidate review. |
 | E negative final verification | PENDING | affected focused synthetic test modules | After D. |
 
@@ -55,6 +55,7 @@
 - Track A and Track B use separate named branches and clean worktrees at the exact same base. Contract review has accepted the plans with limits.
 - One worker owns each assigned set; no child delegation.
 - Resource: lightweight CPU only; no HEAVY_CPU, MPS or FFMPEG allocation needed.
+- Active in-process child identities: `/root/vipv2_attempt_consumption` (A), `/root/vipv2_git_source_binding` (B). Each was given the exact branch/worktree/path lease and Luna Medium model policy; both started from `38b1f470531b2b80f32e000f3dd955cfd89a1c66` after the plan review.
 
 ## Evidence and limitations
 
