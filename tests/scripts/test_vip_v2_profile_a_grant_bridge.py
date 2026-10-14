@@ -354,3 +354,10 @@ def test_nonoperative_result_never_claims_ready_or_consumes_attempt(tmp_path, mo
     assert result.operation_status == "NONOPERATIVE"
     assert result.attempt_status == "ATTEMPT_BOUND_BUT_NOT_CONSUMED"
     assert not hasattr(result, "ready")
+
+
+def test_normal_result_construction_cannot_forge_verified_provenance():
+    result = profile_a_grant_bridge.ProfileAGrantBridgeResult(
+        profile_a_grant=object(), binding=object()
+    )
+    assert not result._has_verified_provenance()

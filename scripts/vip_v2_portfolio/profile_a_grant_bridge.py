@@ -8,7 +8,7 @@ local clock and local-state limits are returned without assurance upgrades.
 from __future__ import annotations
 
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 import json
 from typing import NoReturn
 
@@ -20,6 +20,7 @@ from .profile_a_time import ClockObservation
 ATTEMPT_STATUS = "ATTEMPT_BOUND_BUT_NOT_CONSUMED"
 OPERATION_STATUS = "NONOPERATIVE"
 SOURCE_BINDING_STATUS = "SIGNED_EXPECTED_CONTEXT_MATCH_ONLY"
+_VERIFIED_PROVENANCE = object()
 
 class ProfileAGrantBridgeError(ValueError):
     """A Profile A to A2 compatibility check refused its inputs."""
@@ -38,6 +39,12 @@ class ProfileAGrantBridgeResult:
     attempt_status: str = ATTEMPT_STATUS
     operation_status: str = OPERATION_STATUS
     source_binding_status: str = SOURCE_BINDING_STATUS
+    # In-process API misuse barrier only. Python callers in this process can
+    # inspect private module state; this is not hostile same-process security.
+    _provenance: object | None = field(default=None, repr=False, compare=False)
+
+    def _has_verified_provenance(self) -> bool:
+        return self._provenance is _VERIFIED_PROVENANCE
 
 
 def _refuse(code: str, message: str, cause: Exception | None = None) -> NoReturn:
@@ -205,7 +212,11 @@ def verify_profile_a_grant_for_intent(
         )
     except ControlContractError as exc:
         _refuse("A2_BINDING_REFUSED", f"A2 strict grant binding refused: {exc}", exc)
-    return ProfileAGrantBridgeResult(profile_a_grant=profile_result, binding=checked)
+    return ProfileAGrantBridgeResult(
+        profile_a_grant=profile_result,
+        binding=checked,
+        _provenance=_VERIFIED_PROVENANCE,
+    )
 
 
 def profile_result_contracts(verified_mapping: Mapping[str, object]) -> dict[str, str]:

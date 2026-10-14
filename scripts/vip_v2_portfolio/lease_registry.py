@@ -45,7 +45,7 @@ class LeaseRegistry:
         leases: dict[str, dict[str, str]] = {}
         for entry in entries:
             payload = entry["payload"]
-            if payload.get("kind") == "lease_transition":
+            if payload.get("kind") in {"lease_transition", "attempt_consumption"}:
                 raw = payload.get("leases")
                 if not isinstance(raw, dict):
                     raise LeaseRegistryError("journal lease snapshot is invalid")

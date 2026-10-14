@@ -109,6 +109,31 @@ def test_payload_is_canonical_utf8_and_hash_is_content_addressed():
     assert head == hashlib.sha256(snapshot.content).hexdigest()
 
 
+def test_append_validates_and_builds_from_one_snapshot_read():
+    store = FakeGitRefStore()
+    journal = AppendOnlyJournal(store, "refs/test/journal")
+    journal.append({"kind": "one"}, expected_head=None)
+    original_read = store.read
+    expected = original_read("refs/test/journal").head
+    calls = []
+
+    def counted(ref):
+        calls.append(ref)
+        return original_read(ref)
+
+    def publish_without_read_helper(ref, *, expected_head, new_head, content):
+        current = store._refs.get(ref, RefSnapshot(head=None, content=b""))
+        if current.head != expected_head:
+            return False
+        store._refs[ref] = RefSnapshot(head=new_head, content=content)
+        return True
+
+    store.read = counted
+    store.publish = publish_without_read_helper
+    journal.append({"kind": "two"}, expected_head=expected)
+    assert calls == ["refs/test/journal"]
+
+
 def test_non_string_payload_keys_are_rejected_before_store_mutation():
     store = FakeGitRefStore()
     journal = AppendOnlyJournal(store, "refs/test/journal")

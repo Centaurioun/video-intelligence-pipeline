@@ -127,10 +127,16 @@ class AppendOnlyJournal:
             raise JournalCorrupt("ref head does not match journal bytes")
         return snapshot
 
-    def entries(self) -> tuple[dict[str, object], ...]:
-        snapshot = self._snapshot()
+    @staticmethod
+    def _entries_from_snapshot(snapshot: RefSnapshot) -> tuple[dict[str, object], ...]:
+        if not isinstance(snapshot, RefSnapshot) or not isinstance(snapshot.content, bytes):
+            raise JournalCorrupt("store returned an invalid ref snapshot")
         if not snapshot.content:
+            if snapshot.head is not None:
+                raise JournalCorrupt("empty journal must have a null head")
             return ()
+        if not isinstance(snapshot.head, str) or hashlib.sha256(snapshot.content).hexdigest() != snapshot.head:
+            raise JournalCorrupt("ref head does not match journal bytes")
         if not snapshot.content.endswith(b"\n"):
             raise JournalCorrupt("journal has a truncated final line")
 
@@ -155,11 +161,14 @@ class AppendOnlyJournal:
             decoded.append(row)
         return tuple(decoded)
 
+    def entries(self) -> tuple[dict[str, object], ...]:
+        return self._entries_from_snapshot(self._snapshot())
+
     def append(self, payload: Mapping[str, object], *, expected_head: str | None) -> str:
         snapshot = self._snapshot()
         if snapshot.head != expected_head:
             raise JournalConflict("current journal head differs from expected_head")
-        current = self.entries()
+        current = self._entries_from_snapshot(snapshot)
         normalized = dict(payload)
         # Validate JSON representability before constructing/publishing bytes.
         _canonical_json(normalized)
