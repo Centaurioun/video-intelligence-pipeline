@@ -198,7 +198,7 @@ def test_new_path_supersession_must_resolve_same_lineage_prior(tmp_path: Path):
         save_human_decision(other, tmp_path / "decision-v3.json")
 
 
-def test_concurrent_publishers_cannot_clobber_sealed_decision(tmp_path: Path, monkeypatch):
+def test_concurrent_publishers_cannot_clobber_sealed_decision(tmp_path: Path):
     b = bundle(tmp_path)
     path = tmp_path / "decision.json"
     decisions = [
@@ -206,22 +206,16 @@ def test_concurrent_publishers_cannot_clobber_sealed_decision(tmp_path: Path, mo
         for i in range(2)
     ]
 
-    import vip_fvs.human_decision as module
-    original_link = module.os.link
-    entered = []
     import threading
     rendezvous = threading.Barrier(2)
 
-    def synchronized_link(*args, **kwargs):
-        entered.append(True)
+    def save_after_barrier(value):
         rendezvous.wait(timeout=5)
-        return original_link(*args, **kwargs)
+        return _save_capturing(value, path)
 
-    monkeypatch.setattr(module.os, "link", synchronized_link)
     with ThreadPoolExecutor(max_workers=2) as pool:
-        outcomes = list(pool.map(lambda value: _save_capturing(value, path), decisions))
+        outcomes = list(pool.map(save_after_barrier, decisions))
 
-    assert len(entered) == 2
     assert sorted(outcomes) == ["error", "ok"]
     assert load_human_decision(path).record_digest in {d.record_digest for d in decisions}
 
@@ -256,6 +250,56 @@ def test_supersession_lineage_cannot_fork_from_one_decision(tmp_path: Path):
 
     with pytest.raises(ValueError, match="fork"):
         save_human_decision(second, tmp_path / "decision-v2b.json")
+
+
+def test_concurrent_supersessions_cannot_publish_a_fork(tmp_path: Path, monkeypatch):
+    import threading
+
+    b = bundle(tmp_path)
+    root = create_human_decision(bundle=b, **decision_args(b))
+    save_human_decision(root, tmp_path / "decision-root.json")
+    children = [
+        create_human_decision(
+            bundle=b,
+            **decision_args(
+                b,
+                decision_id=f"decision-child-{index}",
+                rationale=f"Revised disposition {index}.",
+                supersedes=root.record_digest,
+            ),
+        )
+        for index in range(2)
+    ]
+
+    import vip_fvs.human_decision as module
+
+    original_link = module.os.link
+    publication_barrier = threading.Barrier(2)
+
+    def synchronize_after_lineage_check(source, destination):
+        try:
+            publication_barrier.wait(timeout=0.2)
+        except threading.BrokenBarrierError:
+            # A serialized publisher proceeds alone; the other must re-check
+            # lineage after acquiring the publication lock.
+            pass
+        return original_link(source, destination)
+
+    monkeypatch.setattr(module.os, "link", synchronize_after_lineage_check)
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        outcomes = list(pool.map(
+            lambda decision: _save_capturing(
+                decision, tmp_path / f"{decision.payload['decision_id']}.json"),
+            children,
+        ))
+
+    assert sorted(outcomes) == ["error", "ok"]
+    saved_children = [
+        load_human_decision(path)
+        for path in tmp_path.glob("decision-child-*.json")
+    ]
+    assert len(saved_children) == 1
+    assert saved_children[0].payload["supersedes"] == root.record_digest
 
 
 def test_decision_lineage_cannot_start_a_second_root(tmp_path: Path):
