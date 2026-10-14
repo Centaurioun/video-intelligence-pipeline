@@ -253,6 +253,7 @@ def test_supersession_lineage_cannot_fork_from_one_decision(tmp_path: Path):
 
 
 def test_concurrent_supersessions_cannot_publish_a_fork(tmp_path: Path, monkeypatch):
+    from contextlib import contextmanager
     import threading
 
     b = bundle(tmp_path)
@@ -273,19 +274,30 @@ def test_concurrent_supersessions_cannot_publish_a_fork(tmp_path: Path, monkeypa
 
     import vip_fvs.human_decision as module
 
-    original_link = module.os.link
-    publication_barrier = threading.Barrier(2)
+    original_directory_lock = module._decision_directory_lock
+    second_lock_attempted = threading.Event()
+    first_lock_acquired = threading.Event()
+    lock_attempts = 0
+    attempts_guard = threading.Lock()
 
-    def synchronize_after_lineage_check(source, destination):
-        try:
-            publication_barrier.wait(timeout=0.2)
-        except threading.BrokenBarrierError:
-            # A serialized publisher proceeds alone; the other must re-check
-            # lineage after acquiring the publication lock.
-            pass
-        return original_link(source, destination)
+    @contextmanager
+    def observe_lock_contention(directory):
+        nonlocal lock_attempts
+        with attempts_guard:
+            lock_attempts += 1
+            second_attempt = lock_attempts == 2
+        if second_attempt:
+            second_lock_attempted.set()
+        with original_directory_lock(directory):
+            with attempts_guard:
+                first_acquirer = not first_lock_acquired.is_set()
+                if first_acquirer:
+                    first_lock_acquired.set()
+            if first_acquirer:
+                assert second_lock_attempted.wait(timeout=5), "second publisher never attempted the directory lock"
+            yield
 
-    monkeypatch.setattr(module.os, "link", synchronize_after_lineage_check)
+    monkeypatch.setattr(module, "_decision_directory_lock", observe_lock_contention)
     with ThreadPoolExecutor(max_workers=2) as pool:
         outcomes = list(pool.map(
             lambda decision: _save_capturing(
@@ -293,6 +305,7 @@ def test_concurrent_supersessions_cannot_publish_a_fork(tmp_path: Path, monkeypa
             children,
         ))
 
+    assert lock_attempts == 2
     assert sorted(outcomes) == ["error", "ok"]
     saved_children = [
         load_human_decision(path)
