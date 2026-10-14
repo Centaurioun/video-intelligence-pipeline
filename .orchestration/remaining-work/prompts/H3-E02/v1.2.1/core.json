@@ -1,0 +1,153 @@
+{
+  "schema_version": "remaining-work-frozen-core.v1",
+  "task_id": "H3-E02",
+  "prompt_core": {
+    "version": "h3-e02-core-v1.2.1",
+    "status": "DESIGN_REVIEW_ONLY_NOT_LAUNCHABLE",
+    "goal": "Specify and independently review a replay-safe, context-bound human editorial authority evidence boundary without implementing production authentication.",
+    "authorization": {
+      "design_and_review": "OWNER_AUTHORIZED",
+      "source_implementation": "NOT_AUTHORIZED",
+      "real_human_authentication_or_activation": "NOT_AUTHORIZED",
+      "provider_or_trust_policy_selection": "REQUIRES_SEPARATE_OWNER_APPROVAL",
+      "controller_admission": "NOT_AUTHORIZED_BY_THIS_CONTRACT"
+    },
+    "immutable_historical_v1_1_1": {
+      "commit": "57b7d3d45a9b8f78f3a565f58a893b47cb425610",
+      "core_md_blob": "469ce46179109c629c8a9deaf9a6df98dc4a27cf",
+      "core_md_sha256": "f8ce36336153e7481e53c05412ae6b09cc592094d439cb5ee44f6e62e76c8ee3",
+      "core_json_blob": "6057a5db2b8752e88aeaf57c07e916415b2ab836",
+      "core_json_sha256": "fe13b00b43f6855f51eb2c30cd7f8ce1a36268c0ec3b23d20d3f303bbab3eb16",
+      "rewrite_or_mutation": false
+    },
+    "canonical_context_profile": {
+      "id": "VIP-E02-AUTHCTX-1",
+      "required_ordered_fields": [
+        "profile",
+        "issuer_id",
+        "subject_id",
+        "evidence_id",
+        "action",
+        "editorial_scope",
+        "review_bundle_id",
+        "review_bundle_sha256",
+        "source_revision",
+        "source_sha256",
+        "refinement_id",
+        "refinement_evidence_sha256",
+        "target_plan",
+        "action_nonce"
+      ],
+      "encoding": {
+        "format": "UTF-8 compact JSON",
+        "field_order": "Exactly the listed order",
+        "identifiers": "Restricted ASCII",
+        "digests": "64 lowercase hexadecimal characters",
+        "nonce": "128 cryptographically random bits, unpadded base64url",
+        "numbers": "No floats",
+        "defaults": "None; all fields required; unknown and duplicate fields refused",
+        "unicode_normalization": "None; reject noncanonical representation by byte comparison with re-encoding",
+        "target_plan_union": [
+          "{state: BOUND, revision: ASCII revision}",
+          "{state: NONE}, only for a contractually planless action"
+        ],
+        "digest": "SHA256(ASCII('VIP-E02-AUTHCTX-1') || NUL || canonical_json_bytes)"
+      }
+    },
+    "trusted_verifier_boundary": {
+      "request_may_supply_verifier_or_success_result": false,
+      "production_mode_is_request_field_or_environment_toggle": false,
+      "bootstrap": "Process bootstrap under separately owner-approved immutable trust policy; no approved policy/provider means production decision path unavailable.",
+      "writer_checks": [
+        "bootstrapped verifier handle and policy identity",
+        "issuer authenticity and trusted provenance",
+        "subject identity and editorial scope",
+        "exact context digest and bound evidence ID/nonce",
+        "validity, expiry, replay, revocation and freshness"
+      ],
+      "fixture_verifier": "TEST_ONLY_TRUST_DOMAIN_REJECTED_BY_PRODUCTION_WRITER",
+      "serialized_or_caller_constructed_success": "REJECT"
+    },
+    "publication_freshness": {
+      "check_point": "Under collection publication lock immediately before atomic append",
+      "verifier_result_fields": [
+        "verified_at",
+        "valid_through",
+        "verifier_identity_and_version",
+        "trust_policy_id",
+        "revocation_and_freshness_observation_identity"
+      ],
+      "provider_profile_must_define": [
+        "maximum evidence age",
+        "clock source and skew/failure semantics",
+        "revocation freshness maximum",
+        "unavailable status-source behavior"
+      ],
+      "missing_stale_or_failed_policy": "REFUSE_WITHOUT_WRITE",
+      "provider_network_access": "NOT_AUTHORIZED_BY_THIS_CONTRACT"
+    },
+    "atomic_replay_consumption": {
+      "single_use_keys": [
+        "issuer_id plus evidence_id",
+        "issuer_id plus action_nonce"
+      ],
+      "algorithm": [
+        "lock collection",
+        "validate complete authoritative history fail-closed",
+        "reject either key if consumed by a different record",
+        "perform final verifier/expiry/clock/revocation/freshness checks",
+        "atomically no-clobber publish one immutable decision containing both keys and all bound identities"
+      ],
+      "linearization_point": "Single immutable decision-record publication; no separate nonce reservation",
+      "identical_full_record_replay": "IDEMPOTENT_RETURN_EXISTING",
+      "different_record_reusing_either_key": "REFUSE",
+      "index": "Rebuildable from complete decision records; never authoritative",
+      "missing_corrupt_truncated_or_unreadable_history": "BLOCK_PUBLICATION_PENDING_EXPLICIT_RECOVERY",
+      "prepublication_refusal": "No decision and no consumption state change",
+      "postpublication_ack_loss": "Reread exact record; same record idempotent, different record refused"
+    },
+    "authorization_separation": {
+      "editorial_action_only": true,
+      "owner_grant_or_operational_lease": false,
+      "controller_admission_or_ready": false,
+      "protected_media_or_source_mutation": false,
+      "production_export_publication_distribution": false,
+      "gate_provider_or_model_authority": false
+    },
+    "behavior_and_compatibility": {
+      "preserve_reviewbundle_v1_bytes_and_readability": true,
+      "new_reviewbundle_version": "v2",
+      "legacy_decisions": "Historical only; no inferred v1.2.1 authority",
+      "decision_classes": ["ACCEPT", "REJECT", "MODIFY"],
+      "model_or_tool_decisions": false,
+      "e01_hard_dependency_and_pts_timebase": "PRESERVE",
+      "e03_readiness": "NOT_ESTABLISHED; reconcile after separate E02 acceptance"
+    },
+    "remaining_owner_decisions": [
+      "real authority provider and trust bootstrap/policy owner",
+      "credential and key lifecycle",
+      "authoritative clock and skew policy",
+      "maximum evidence and revocation freshness",
+      "provider network authority if required",
+      "residual threat acceptance and production activation"
+    ],
+    "review_contract": {
+      "required": "Fresh independent architecture/security review bound to exact core.md and core.json bytes",
+      "tests_executed": "NONE_EXPECTED_DOCUMENTARY_REVIEW",
+      "review_acceptance_authorizes_implementation": false,
+      "provider_specific_security_review": "SEPARATE_OWNER_APPROVAL_REQUIRED"
+    },
+    "prohibited_scope": [
+      "production authentication implementation or activation",
+      "provider/credential/key/trust-root operations",
+      "owner grants, leases, admission, or READY",
+      "protected media, source mutation, production export",
+      "provider/cloud calls, model downloads/inference, Gate promotion",
+      "canonical-main mutation, remote push, destructive Git",
+      "historical contract or artifact rewrite"
+    ],
+    "current_disposition": "DESIGN_REVIEW_PENDING",
+    "implementation_admission": "NOT_AUTHORIZED",
+    "atlas_adoption": "NOT_AUTHORIZED"
+  }
+}
