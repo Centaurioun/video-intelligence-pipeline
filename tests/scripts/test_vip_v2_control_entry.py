@@ -261,6 +261,31 @@ def test_all_fake_positive_evidence_still_never_becomes_operational() -> None:
     assert result.ready is result.build_authorized is result.dispatch_authorized is False
 
 
+def test_a4_consumption_head_does_not_change_i_nondispatch_or_attempt_binding() -> None:
+    binding = TrustedGrantBinding(
+        grant_id="grant:synthetic", source_sha=SOURCE_SHA, node_id=TARGET,
+        operation="BUILD", paths=PATHS, command=COMMAND, resource=RESOURCE,
+        expires_at="2026-10-27T20:59:00Z", revoked=False,
+        attempt_id="attempt-i-1",
+    )
+    admission = AdmissionDecision(
+        AdmissionStatus.ADMISSION_CANDIDATE,
+        binding,
+        None,
+        journal_head="actual-local-synthetic-journal-head",
+    )
+    result = _outcome(
+        admission=admission,
+        l1_parent=ParentVerdict("SYNTHETIC_ALL_OF_SATISFIED", ()),
+        l2_decision=L2Decision("CODE_BUILD_BLOCKED", False, True),
+        binding=BindingVerdict("BOUND", binding_only=True, grant_eligible=False),
+        lease=LeaseSnapshot((RESOURCE,), (), True, NOW, NOW.replace(hour=13)),
+    )
+    assert result.status == "REFUSED"
+    assert result.attempt_id_binding is False
+    assert result.ready is result.build_authorized is result.dispatch_authorized is False
+
+
 def test_accepted_a2_through_b2_seam_still_cannot_authorize_build_or_dispatch() -> None:
     contract = _contract()
     from vip_v2_portfolio.w24_l2 import coverage_review_digest

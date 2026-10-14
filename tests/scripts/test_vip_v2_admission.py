@@ -5,6 +5,7 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 
+from vip_v2_portfolio import admission as admission_module
 from vip_v2_portfolio.admission import (
     AdmissionStatus,
     AuthoritySnapshot,
@@ -14,6 +15,19 @@ from vip_v2_portfolio.admission import (
 )
 from vip_v2_portfolio.contracts import AdmissionIntent, ControlContractError, PrepHandoff
 from vip_v2_portfolio.grants import TrustedGrantBinding
+from vip_v2_portfolio.attempt_registry import AttemptRegistry
+from vip_v2_portfolio.git_source_binding import GitSourceExpectation, GitSourceMeasurement
+from vip_v2_portfolio.journal import AppendOnlyJournal, RefSnapshot
+from test_vip_v2_profile_a_grant_bridge import (
+    RESOURCE as PROFILE_A_RESOURCE,
+    SOURCE as PROFILE_A_SOURCE,
+    TREE as PROFILE_A_TREE,
+    CONTRACTS as PROFILE_A_CONTRACTS,
+    intent as profile_a_intent,
+    make_case as make_profile_a_case,
+    verify as verify_profile_a,
+)
+import threading
 from vip_v2_portfolio.journal import JournalConflict
 
 
@@ -218,3 +232,201 @@ def test_commit_propagates_journal_head_conflict_without_synthetic_receipt():
     journal = FakeJournal()
     with pytest.raises(JournalConflict):
         commit_admission(journal, {"event": "candidate"}, expected_head="stale-head")
+
+
+class _MemoryStore:
+    supports_atomic_expected_head = True
+
+    def __init__(self):
+        self.snapshot = RefSnapshot(None, b"")
+        self.lock = threading.Lock()
+
+    def read(self, _ref):
+        return self.snapshot
+
+    def publish(self, _ref, *, expected_head, new_head, content):
+        with self.lock:
+            if self.snapshot.head != expected_head:
+                return False
+            self.snapshot = RefSnapshot(new_head, content)
+            return True
+
+
+def _profile_a_admission_case(tmp_path, monkeypatch):
+    case = make_profile_a_case(tmp_path, monkeypatch)
+    bridge = verify_profile_a(case)
+    store = _MemoryStore()
+    journal = AppendOnlyJournal(store, "refs/test/a4-attempts")
+    source_expectation = GitSourceExpectation(
+        repository_root=str(tmp_path),
+        head_commit=PROFILE_A_SOURCE,
+        head_tree=PROFILE_A_TREE,
+        branch="diag/a4-source",
+        ref_target=PROFILE_A_SOURCE,
+        expected_source_identity="caller-supplied/opaque",
+    )
+    measured = GitSourceMeasurement(
+        status="MEASURED",
+        repository_root=str(tmp_path.resolve()),
+        git_dir=str(tmp_path / ".git"),
+        worktree_identity=str(tmp_path / ".git"),
+        head_commit=PROFILE_A_SOURCE,
+        head_tree=PROFILE_A_TREE,
+        branch="diag/a4-source",
+        ref_target=PROFILE_A_SOURCE,
+        clean=True,
+        has_untracked=False,
+        expected_source_identity="caller-supplied/opaque",
+        evidence="MEASURED",
+        native_evidence=None,
+        grant_eligible=False,
+    )
+    monkeypatch.setattr(admission_module, "measure_git_source", lambda _expectation: measured, raising=False)
+    return case, bridge, source_expectation, journal, AttemptRegistry(journal), measured
+
+
+def _evaluate_profile_a(case, bridge, source_expectation, registry, **changes):
+    fn = getattr(admission_module, "evaluate_profile_a_admission", None)
+    assert callable(fn), "A4 Profile A composition entry point is not implemented"
+    intent_value = changes.pop("intent", profile_a_intent())
+    authority = changes.pop("authority", _authority(source_sha=PROFILE_A_SOURCE, contract_sha=PROFILE_A_CONTRACTS["task-packet"]))
+    lease = changes.pop("lease", _lease(resource_keys=(PROFILE_A_RESOURCE,)))
+    expected_head = changes.pop("expected_journal_head", None)
+    return fn(
+        intent_value,
+        bridge=bridge,
+        source_expectation=source_expectation,
+        authority=authority,
+        lease=lease,
+        attempt_registry=registry,
+        expected_journal_head=expected_head,
+        **changes,
+    )
+
+
+def test_profile_a_composition_measures_source_then_consumes_once_as_nonoperative_candidate(tmp_path, monkeypatch):
+    _case, bridge, expectation, journal, registry, _measured = _profile_a_admission_case(tmp_path, monkeypatch)
+    decision = _evaluate_profile_a(_case, bridge, expectation, registry)
+    assert decision.status is AdmissionStatus.ADMISSION_CANDIDATE
+    assert decision.status is not AdmissionStatus.READY
+    assert decision.journal_head == journal._store.snapshot.head
+    assert len(journal.entries()) == 1
+    event = journal.entries()[0]["payload"]
+    assert event["kind"] == "attempt_consumption"
+    assert event["attempt_id"] == profile_a_intent().attempt_id
+    assert event["trust_capability"] == "LOCAL_CONSISTENCY_ONLY"
+    assert event["rollback_status"] == "WHOLE_STATE_ROLLBACK_NOT_CERTIFIED"
+    assert event["time_assurance"] == "LOCAL_OS_CLOCK_ASSUMED"
+
+
+@pytest.mark.parametrize("measurement_changes", [
+    {"status": "REFUSED_DIRTY_WORKTREE"},
+    {"head_commit": "c" * 40},
+    {"head_tree": "d" * 40},
+    {"branch": "other-branch"},
+    {"clean": False},
+    {"has_untracked": True},
+    {"grant_eligible": True},
+])
+def test_profile_a_source_mismatch_refuses_before_consumption(tmp_path, monkeypatch, measurement_changes):
+    _case, bridge, expectation, journal, registry, measured = _profile_a_admission_case(tmp_path, monkeypatch)
+    monkeypatch.setattr(admission_module, "measure_git_source", lambda _expectation: __import__("dataclasses").replace(measured, **measurement_changes))
+    decision = _evaluate_profile_a(_case, bridge, expectation, registry)
+    assert decision.status is AdmissionStatus.REFUSED
+    assert decision.journal_head is None
+    assert journal.entries() == ()
+
+
+def test_profile_a_forged_bridge_refuses_before_consumption(tmp_path, monkeypatch):
+    from vip_v2_portfolio.profile_a_grant_bridge import ProfileAGrantBridgeResult
+    _case, bridge, expectation, journal, registry, _measured = _profile_a_admission_case(tmp_path, monkeypatch)
+    forged = ProfileAGrantBridgeResult(bridge.profile_a_grant, bridge.binding)
+    decision = _evaluate_profile_a(_case, forged, expectation, registry)
+    assert decision.status is AdmissionStatus.REFUSED
+    assert journal.entries() == ()
+
+
+@pytest.mark.parametrize("binding_changes", [
+    {"source_tree": "e" * 40},
+    {"time_assurance": "AUTHENTICATED_UTC"},
+    {"trust_capability": "HARDWARE_MONOTONIC"},
+    {"rollback_status": "ROLLBACK_PROTECTED"},
+])
+def test_profile_a_source_tree_and_assurance_drift_refuse_before_consumption(tmp_path, monkeypatch, binding_changes):
+    from dataclasses import replace
+    _case, bridge, expectation, journal, registry, _measured = _profile_a_admission_case(tmp_path, monkeypatch)
+    altered = replace(bridge, binding=replace(bridge.binding, **binding_changes))
+    decision = _evaluate_profile_a(_case, altered, expectation, registry)
+    assert decision.status is AdmissionStatus.REFUSED
+    assert journal.entries() == ()
+
+
+@pytest.mark.parametrize("field", ["portfolio_id", "h0_id", "node_id", "source_sha", "contract_sha", "grant_id", "attempt_id", "requested_paths", "resource_keys"])
+def test_profile_a_intent_drift_refuses_before_consumption(tmp_path, monkeypatch, field):
+    _case, bridge, expectation, journal, registry, _measured = _profile_a_admission_case(tmp_path, monkeypatch)
+    values = {field: "mismatch" if field not in {"requested_paths", "resource_keys"} else ("wrong.py",)}
+    if field == "source_sha":
+        values[field] = "c" * 40
+    if field == "contract_sha":
+        values[field] = "c" * 64
+    decision = _evaluate_profile_a(_case, bridge, expectation, registry, intent=profile_a_intent(**values))
+    assert decision.status is AdmissionStatus.REFUSED
+    assert journal.entries() == ()
+
+
+@pytest.mark.parametrize("snapshot", [
+    _authority(source_sha="c" * 40),
+    _authority(source_accepted=False),
+    _authority(expires_at=NOW - timedelta(seconds=1)),
+])
+def test_profile_a_untrusted_authority_claims_refuse_before_consumption(tmp_path, monkeypatch, snapshot):
+    _case, bridge, expectation, journal, registry, _measured = _profile_a_admission_case(tmp_path, monkeypatch)
+    decision = _evaluate_profile_a(_case, bridge, expectation, registry, authority=snapshot)
+    assert decision.status is AdmissionStatus.REFUSED
+    assert journal.entries() == ()
+
+
+@pytest.mark.parametrize("snapshot", [
+    _lease(conflicts=(RESOURCE,)),
+    _lease(resource_keys=("LIGHTWEIGHT_CPU_TEST/OTHER",)),
+    _lease(verified_claim=False),
+    _lease(expires_at=NOW - timedelta(seconds=1)),
+])
+def test_profile_a_untrusted_lease_claims_refuse_before_consumption(tmp_path, monkeypatch, snapshot):
+    _case, bridge, expectation, journal, registry, _measured = _profile_a_admission_case(tmp_path, monkeypatch)
+    decision = _evaluate_profile_a(_case, bridge, expectation, registry, lease=snapshot)
+    assert decision.status is AdmissionStatus.REFUSED
+    assert journal.entries() == ()
+
+
+def test_profile_a_stale_expected_journal_head_refuses_without_new_transition(tmp_path, monkeypatch):
+    _case, bridge, expectation, journal, registry, _measured = _profile_a_admission_case(tmp_path, monkeypatch)
+    journal.append({"kind": "fixture_seed"}, expected_head=None)
+    previous = journal._store.snapshot
+    decision = _evaluate_profile_a(_case, bridge, expectation, registry, expected_journal_head=None)
+    assert decision.status is AdmissionStatus.REFUSED
+    assert journal._store.snapshot == previous
+    assert len(journal.entries()) == 1
+
+
+def test_profile_a_measurement_exception_refuses_without_consumption(tmp_path, monkeypatch):
+    _case, bridge, expectation, journal, registry, _measured = _profile_a_admission_case(tmp_path, monkeypatch)
+    monkeypatch.setattr(admission_module, "measure_git_source", lambda _expectation: (_ for _ in ()).throw(OSError("root changed")))
+    decision = _evaluate_profile_a(_case, bridge, expectation, registry)
+    assert decision.status is AdmissionStatus.REFUSED
+    assert decision.journal_head is None
+    assert journal.entries() == ()
+
+
+@pytest.mark.parametrize("field,value", [
+    ("head_commit", "e" * 40),
+    ("head_tree", "e" * 40),
+])
+def test_profile_a_expected_source_identity_must_match_signed_scope_before_measurement(tmp_path, monkeypatch, field, value):
+    from dataclasses import replace
+    _case, bridge, expectation, journal, registry, _measured = _profile_a_admission_case(tmp_path, monkeypatch)
+    altered = replace(expectation, **{field: value})
+    decision = _evaluate_profile_a(_case, bridge, altered, registry)
+    assert decision.status is AdmissionStatus.REFUSED
+    assert decision.journal_head is None
+    assert journal.entries() == ()

@@ -17,6 +17,8 @@ class ControlOutcome:
     ready: bool = False
     build_authorized: bool = False
     dispatch_authorized: bool = False
+    # This legacy diagnostic flag is always false: I has no independently
+    # verified durable-consumption receipt input.
     attempt_id_binding: bool = False
 
 
@@ -34,7 +36,12 @@ def evaluate_control_entry(
     observed_journal_head: str | None,
     attempt_id_consistent: bool = True,
 ) -> ControlOutcome:
-    """Report refusal/diagnostic state only; positive evidence is never authority."""
+    """Report refusal/diagnostic state only; positive evidence is never authority.
+
+    ``attempt_id_consistent`` is a caller-supplied consistency hint, not
+    authentication or proof of one-time consumption. This function never sets
+    ``attempt_id_binding`` to true.
+    """
     reasons: list[str] = []
     if type(intent) is not AdmissionIntent:
         reasons.append("INVALID_INTENT")
@@ -73,8 +80,10 @@ def evaluate_control_entry(
     if not attempt_id_consistent:
         reasons.append("ATTEMPT_ID_CONSISTENCY_MISMATCH")
 
-    # A2 TrustedGrantBinding intentionally omits attempt_id. This evaluator can
-    # compare supplied values for consistency only; it cannot authenticate it.
+    # Profile A/A2 can bind attempt_id to the signed envelope, while this I
+    # entrypoint still has no durable one-time-consumption receipt verifier.
+    # Consistency is not consumption, and this evaluator never authenticates
+    # attempt use or authorizes dispatch.
     hard_refusal = any(
         reason in {
             "INVALID_INTENT", "PREP_NOT_READY", "UNSUPPORTED_ATLAS",
