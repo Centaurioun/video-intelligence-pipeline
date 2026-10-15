@@ -4,6 +4,8 @@
 
 This section is the **current ordinary-development orchestration authority** and supersedes older process wording below where it conflicts. Historical Gate/task evidence remains historical evidence.
 
+Native Codex thread discovery, coordinator messaging, fresh-worker launch, worktree binding, and monitoring are described in the [Codex Native Thread Operations Runbook](docs/architecture/CODEX_NATIVE_THREAD_OPERATIONS_RUNBOOK.md). It is subordinate to this file, governing protocols, exact task authority, and the live tool schemas.
+
 1. Current resource authority is `docs/portfolio/portfolio-v1/resource-policy-v5.yaml`; v4 and earlier policies remain preserved historical process evidence.
 2. Current execution design/plan:
    - `docs/superpowers/specs/2026-10-03-remaining-work-execution-atlas-and-parallel-verification-design.md`
