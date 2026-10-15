@@ -61,6 +61,8 @@ Current repository evidence always supersedes pre-completion snapshots. The refr
 
 ## Current repository-process reading order — Execution Portfolio
 
+For native Codex thread discovery, coordinator messaging, fresh H3 creation, worktree binding, and monitoring, use the [Codex Native Thread Operations Runbook](architecture/CODEX_NATIVE_THREAD_OPERATIONS_RUNBOOK.md) alongside the governing protocols below. Its examples are not authority or permanent API schemas.
+
 For ordinary Codex/DeepSeek repository execution, after the fresh-session project handoff read:
 
 0. [Remaining Work controller entrypoint](../.orchestration/remaining-work/CONTROLLER_START_HERE.md) — read first for Remaining Work Atlas execution once present.

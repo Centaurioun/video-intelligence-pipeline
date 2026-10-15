@@ -11,6 +11,8 @@ This file is the durable entrypoint for fresh ChatGPT/Codex controllers working 
 5. The Atlas and current Launch Pack only when their refs are non-null.
 6. For the VIP V2 execution Portfolio, first read its manifest and follow the Goal template's **Atlas source rehydration and status binding** procedure. Its frozen DAG and writing-plans register live at the recorded source commit, not necessarily on canonical `main`; verify both Git blob IDs and preserve the DAG's recorded review status. Do not copy them into canonical paths.
 
+Before native worker creation, coordinator communication, identity reconciliation, or worktree binding, read the [Codex Native Thread Operations Runbook](../../docs/architecture/CODEX_NATIVE_THREAD_OPERATIONS_RUNBOOK.md). It adds no authority and does not override the live tool schema.
+
 Do not replay historical planning by default. Read older Gate/run evidence only for a concrete Atlas node, contract, Problem, or provenance question.
 
 ## Resume rule
