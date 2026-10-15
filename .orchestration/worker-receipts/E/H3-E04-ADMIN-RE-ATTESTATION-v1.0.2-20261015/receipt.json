@@ -1,0 +1,83 @@
+{
+  "schema_version": "h3-candidate-administrative-reattestation.v1",
+  "task_packet_id": "H3-E04-ADMIN-RE-ATTESTATION-v1.0.2-20261015",
+  "task_id": "H3-E04",
+  "status": "PROPOSED_ADMINISTRATIVE_ACCEPTANCE",
+  "target_prompt_core": {
+    "version": "h3-e04-core-v1.0.2",
+    "path": ".orchestration/remaining-work/prompts/H3-E04/v1.0.2/core.md",
+    "metadata_path": ".orchestration/remaining-work/prompts/H3-E04/v1.0.2/core.json",
+    "sha256": "52849da72ee0ba33a029b383f2587264725801f2a5e004957849f0f6c94082c9",
+    "git_blob": "7f53420125c9a1a878a4304003e065c609b327c0",
+    "byte_count": 9303
+  },
+  "prior_prompt_core": {
+    "version": "h3-e04-core-v1.0.1",
+    "path": ".orchestration/remaining-work/prompts/H3-E04/v1.0.1/core.md",
+    "metadata_path": ".orchestration/remaining-work/prompts/H3-E04/v1.0.1/core.json",
+    "sha256": "96aed65d84704a4d585bcb07223656659430b04c63a7bfd1ac6b8225c76f0112",
+    "git_blob": "13f47cbcdd552a85922533def1478e7a79c23267",
+    "byte_count": 9303
+  },
+  "baseline_prompt_core_v100": {
+    "version": "h3-e04-core-v1.0.0",
+    "path": ".orchestration/remaining-work/prompts/H3-E04/core.md",
+    "sha256": "25533df954bbba6f181940b7ca0e76bb2f00751f56cdd2c1e0b201658a551852"
+  },
+  "semantic_equivalence_proof": {
+    "is_semantically_equivalent": true,
+    "line_count_difference": 0,
+    "byte_count_difference": 0,
+    "diff_summary": "Line 1 heading text corrected from 'h3-e04-core-v1.0.0' to 'h3-e04-core-v1.0.2'",
+    "exact_diff": "--- a/.orchestration/remaining-work/prompts/H3-E04/v1.0.1/core.md\n+++ b/.orchestration/remaining-work/prompts/H3-E04/v1.0.2/core.md\n@@ -1,4 +1,4 @@\n-# H3-E04 \u2014 Frozen Core h3-e04-core-v1.0.0\n+# H3-E04 \u2014 Frozen Core h3-e04-core-v1.0.2\n",
+    "scope_change": false,
+    "task_deliverables_change": false,
+    "write_domain_change": false,
+    "consumed_contracts_change": false,
+    "produced_contracts_change": false,
+    "resource_class_change": false,
+    "executor_mode_change": false
+  },
+  "candidate": {
+    "candidate_sha": "85dff1cdf97c4981b0911b08690a0fdfd2cf6286",
+    "candidate_tree": "65b5e09494093aef4ecd357a94beb52ecf53eecd",
+    "historical_verification_receipt_ref": ".orchestration/worker-receipts/E/H3-E04-G17-CANDIDATE-EXACT-VERIFY-20261006-G01/g01.json",
+    "historical_verification_status": "VERIFIED_PASS",
+    "historical_verification_commit": "613ad069a6bc9ee6886e828456a64426dcae3a34",
+    "changed_paths": [
+      "src/vip_fvs/local_preview.py",
+      "tests/vip_fvs/integration/test_local_preview_real_tools_generated.py"
+    ]
+  },
+  "predecessor_e03_and_contracts": {
+    "accepted_e03_sha": "50065fd071c17b3d014c5e0990055511716dd374",
+    "accepted_e03_tree": "a5b30fbdffc833d8435cbde1ec2d375f3d4f8b9b",
+    "consumed_contract_id": "vip_fvs_real_plan",
+    "consumed_contract_fingerprint": "d1ac6091d9dc17f6491e7d0c7f7436cb69d5c5df",
+    "e03_produced_blob": "d1ac6091d9dc17f6491e7d0c7f7436cb69d5c5df",
+    "candidate_consumed_blob": "d1ac6091d9dc17f6491e7d0c7f7436cb69d5c5df",
+    "contracts_match": true
+  },
+  "historical_functional_tests": {
+    "test_suite": [
+      "tests/vip_fvs/integration/test_local_preview_real_tools_generated.py::test_two_placement_generated_plan_preview_is_supported",
+      "tests/vip_fvs/unit/test_local_preview.py",
+      "tests/vip_fvs/integration/test_local_semantic_synthetic.py",
+      "tests/vip_fvs/integration/test_local_preview_real_tools_generated.py"
+    ],
+    "execution_conditions": {
+      "ffmpeg_heavy_lease": 2,
+      "fixture_scope": "generated/synthetic only",
+      "result": "All 29 tests passed in historical verification g01.json"
+    }
+  },
+  "governance_and_authority": {
+    "governing_policy": "docs/portfolio/portfolio-v1/resource-policy-v5.yaml",
+    "repository_rules": [
+      "AGENTS.md rules 7, 10, 18, 26"
+    ],
+    "owner_decision_reference": "OWNER GOAL \u2014 Conditional E04 Administrative Re-Attestation and E05 Lineage Reconciliation (2026-10-15)",
+    "distinction_note": "Historical verification g01.json records functional test execution under v1.0.1; this receipt records administrative re-attestation of that verified candidate under successor v1.0.2 without rerunning FFmpeg.",
+    "atlas_status_constraint": "E04 Atlas state remains DIRTY_BY_CONTRACT_DELTA until integrated by exclusive controller writer."
+  }
+}
