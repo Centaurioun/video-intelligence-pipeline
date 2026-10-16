@@ -33,7 +33,7 @@
   "area_coordinator": {
     "number": 6,
     "thread_id": "01a13fcf-2e24-7720-b46c-7635d6c2dcc1",
-    "assignment_status": "WAITING_FOR_H0_COMMITTED_PACKET_AND_PREFLIGHT_RESULT"
+    "assignment_status": "PACKET_AND_WORKSPACE_PREFLIGHT_PASS; DISPATCH_REQUEST_SENT; AWAITING_ACKNOWLEDGEMENT"
   },
   "worker": {
     "native_thread_id": "NOT_CREATED",
@@ -44,7 +44,7 @@
     "source_candidate_sha": "ca7a125f0e85dd42e0c341b7ea4357b320a272fe",
     "source_candidate_tree": "ce02d23b841811a5adbc193909698b8109e6d60e",
     "initial_head": "ca7a125f0e85dd42e0c341b7ea4357b320a272fe",
-    "initial_tree": "ce02d23b841811a5adbc193909698b8109e6d60e"
+    "initial_tree": "ce02d23b841811a5adbc193909698b8109e6d60e",
     "initial_clean": true
   },
   "overlay_ref": ".orchestration/remaining-work/prompts/H3-F01/overlay-placeholder-parity-successor-20261016.json",
@@ -69,13 +69,25 @@
     "class": "LIGHTWEIGHT_CPU_TEST",
     "capacity": 16,
     "slots": 1,
-    "status": "RESERVED_PENDING_COMMITTED_PACKET_AND_PREFLIGHT",
+    "status": "RESERVED_FOR_ONE_WRITER; NOT_ACTIVE_UNTIL_ACKNOWLEDGED_START",
     "policy": "ADAPTIVE_READY_WORK",
     "currently_active_slots_before_dispatch": 0
   },
   "preflights": {
-    "packet": "NOT_RUN; overlay and authority records are staged in H0 worktree and not yet committed",
-    "workspace": "NOT_RUN; run only after committed H0 packet passes"
+    "packet": {
+      "status": "PASS",
+      "h0_head": "a5527d2a80ede16069938941c13327430a98902f",
+      "canonical_main_sha": "5f65c845811af727af8c1ef92c5673669255866a",
+      "operation_class": "IMPLEMENTATION_AND_TEST_EXECUTION"
+    },
+    "workspace": {
+      "status": "PASS",
+      "worktree": "/Users/yusuf/.codex/worktrees/h3-f01-placeholder-parity/video-intelligence-pipeline",
+      "branch": "codex/h3-f01-placeholder-parity-20261016",
+      "head": "ca7a125f0e85dd42e0c341b7ea4357b320a272fe",
+      "tree": "ce02d23b841811a5adbc193909698b8109e6d60e",
+      "clean": true
+    }
   },
   "required_test_command": "PYTHONPATH=src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/gate2/unit/test_preregistration.py tests/gate2/integration/test_preregistration_contract.py",
   "prohibited": [
@@ -88,6 +100,6 @@
     "model downloads",
     "destructive Git"
   ],
-  "status": "PREPARED_NOT_ADMITTED",
+  "status": "ADMITTED_READY_FOR_DISPATCH",
   "created_at_utc": "2026-10-16T11:50:26Z"
 }
