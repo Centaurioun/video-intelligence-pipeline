@@ -1,7 +1,7 @@
 {
   "schema_version": "remaining-work-coordinator-allocation.v1",
   "goal_id": "OWNER-GOAL-UNBLOCK-PORTFOLIO-USING-EXISTING-COORDINATORS",
-  "as_of_utc": "2026-10-16T12:12:00Z",
+  "as_of_utc": "2026-10-16T12:15:00Z",
   "canonical_main": {
     "sha": "5f65c845811af727af8c1ef92c5673669255866a",
     "tree": "4c476610072bc2c14f19fe37b8aa47e9d29447bf"
@@ -872,7 +872,7 @@
       "owner": "Coordinator #6 area; H0 admission writer #7",
       "task_id": "H3-F01",
       "lane": "REPAIR",
-      "status": "PREPARED_NOT_ADMITTED; PACKET_PENDING_PREFLIGHT",
+      "status": "ADMITTED_READY_FOR_DISPATCH; WAITING_FOR_COORDINATOR_6_ACK",
       "base_commit": "3dc6525f00b229700bff7b5a1e02f951df4b73c8",
       "base_tree": "2a447e3d8d40b22f2d828e4c8015e734e39ce799",
       "candidate_sha": null,
@@ -899,8 +899,9 @@
       "resolved_model_identity": "gpt-6-luna | reasoning=medium | family=LUNA",
       "owner_authorization_ref": ".orchestration/remaining-work/reconciliation/h3-f01-placeholder-parity-owner-authorization-20261016-03.json",
       "problem_id": "H3-F01-SCHEMA-RUNTIME-001",
-      "preflight_status": "NOT_RUN",
-      "canonical_main_integration": "NOT_AUTHORIZED"
+      "preflight_status": "PASS/PASS; packet and fresh worktree verified",
+      "canonical_main_integration": "NOT_AUTHORIZED",
+      "dispatch_requested_at_utc": "2026-10-16T12:15:00Z"
     }
   ],
   "unresolved_creation_requests": [
