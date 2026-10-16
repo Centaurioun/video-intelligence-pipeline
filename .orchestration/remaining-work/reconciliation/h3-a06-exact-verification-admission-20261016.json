@@ -1,0 +1,76 @@
+{
+  "schema_version": "remaining-work-reconciliation.v1",
+  "reconciliation_id": "H0-H3-A06-TASK9-EXACT-VERIFY-ADMISSION-20261016-03",
+  "recorded_at_utc": "2026-10-16T11:09:00Z",
+  "controller_thread_id": "01a1407f-fb5e-7913-91da-f74bff172210",
+  "controller_base_sha": "b806373b857892fb621fa4edb499b0be285e2b2e",
+  "canonical_main_sha": "5f65c845811af727af8c1ef92c5673669255866a",
+  "task_id": "H3-A06",
+  "run_id": "H3-A06-TASK9-EXACT-VERIFY-20261016-03",
+  "lane": "VERIFY",
+  "overlay_ref": ".orchestration/remaining-work/prompts/H3-A06/overlay-task9-exact-verify-20261016.json",
+  "candidate": {
+    "sha": "e5194787949bcef79be67cc8a94263c673728dad",
+    "tree": "66be9de971286c0ff79d4653bf80cb8e6c9e6432",
+    "test_path": "tests/gate0/unit/test_evidence_boundary.py",
+    "test_blob": "8c25c62101c7c35dcb9696359a07afaa1cb5879e",
+    "base_blob": "3f977833f0e85f5a9ef62b93ed781936d240f42e"
+  },
+  "dependency": {
+    "H3-A05": {
+      "candidate": "be3bdc5b7b9b29bdef3819dc66816157cc0c6491",
+      "tree": "cc576bebbbba0d331e52346388ac98de284665aa",
+      "materialized_descendant": "fdb11b115b606db68c986a244c71a18c577706d1"
+    }
+  },
+  "worker": {
+    "native_thread_id": "01a14458-0564-79b2-8400-0433ae03a11b",
+    "project_id": "1c15c3b9-5df2-46fb-9d3b-285b8c2189ee",
+    "host_id": "local",
+    "worktree": "/Users/yusuf/.codex/worktrees/7364/video-intelligence-pipeline",
+    "branch": "codex/h3-a06-task9-exact-verify-20261016",
+    "head": "e5194787949bcef79be67cc8a94263c673728dad",
+    "tree": "66be9de971286c0ff79d4653bf80cb8e6c9e6432",
+    "clean": true
+  },
+  "preflight": {
+    "packet": "PASS",
+    "packet_head": "b806373b857892fb621fa4edb499b0be285e2b2e",
+    "workspace": "PASS",
+    "base_sha": "5f65c845811af727af8c1ef92c5673669255866a"
+  },
+  "owner_authorization": {
+    "ref": "docs/agent-runs/run-20261003-gate0-successor-authority-v1/owner-implementation-authorization.json",
+    "sha256": "ce17ee6c3bc4952c48c308fbf6789a0a20bb329674e120c3b4e84c4aadecb6f6"
+  },
+  "exclusive_paths": [
+    ".orchestration/remaining-work/runs/H3-A06/task9/"
+  ],
+  "read_only_paths": [
+    "tests/gate0/unit/test_evidence_boundary.py",
+    "tests/gate0/unit/test_evidence_projection.py",
+    "tests/gate0/unit/test_evidence_seal.py",
+    "src/gate0/feasibility/"
+  ],
+  "resource_lease": {
+    "class": "LIGHTWEIGHT_CPU_TEST",
+    "slots": 1,
+    "capacity": 16,
+    "lease_policy": "ADAPTIVE_READY_WORK",
+    "status": "ACTIVE"
+  },
+  "authorized_operations": [
+    "run the frozen focused Task9 synthetic suite against exact e519 candidate",
+    "write one unique run-bound exact candidate verification receipt under task9 run dir",
+    "git diff --check"
+  ],
+  "prohibited": [
+    "product/source/test edits",
+    "F02",
+    "Gate promotion",
+    "canonical-main integration",
+    "provider/media/model operations"
+  ],
+  "prior_conflict_disposition": "The previous 300-test committed receipt lacked run_id; the excluded 142-test receipt shares the prior allocated ID and has an incorrect base blob. Both remain preserved and excluded. This run uses a new run_id and fresh receipt path.",
+  "status": "ADMITTED_ACTIVE"
+}

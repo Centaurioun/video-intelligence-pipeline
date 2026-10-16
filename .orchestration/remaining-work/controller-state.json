@@ -32,9 +32,9 @@
   "phase9_status": "BATCH_005_PRESERVED_BATCH_006_GENERATED_NOT_DISPATCHED",
   "last_dispatched_pack_ref": ".orchestration/remaining-work/launch-packs/batch-003/manifest.json",
   "current_launch_pack_dispatched": false,
-  "last_reconciliation_ref": ".orchestration/remaining-work/reconciliation/h3-f01-exact-receipt-admission-20261016.json",
+  "last_reconciliation_ref": ".orchestration/remaining-work/reconciliation/h3-a06-exact-verification-admission-20261016.json",
   "active_recovery_prompt_refs": [],
   "reconciliation_verification_ref": ".orchestration/remaining-work/reconciliation/batch-002-reconciliation-20261003.json",
   "current_launch_pack_state": "GENERATED_NOT_DISPATCHED",
-  "active_task": "H3-F01 is REPAIRING after exact receipt 989349c and independent NEEDS_WORK review; one isolated source writer is assigned. H3-A06 has a fresh unique Task9 packet tied to exact candidate e519; run remains unadmitted until packet and worker workspace preflights PASS and one test slot is activated."
+  "active_task": "H3-F01 schema/runtime repair worker is active; H3-A06 Task9 exact candidate verification run H3-A06-TASK9-EXACT-VERIFY-20261016-03 admitted, native worker 01a14458-0564-79b2-8400-0433ae03a11b, one LIGHTWEIGHT_CPU_TEST slot, packet/workspace preflight PASS."
 }

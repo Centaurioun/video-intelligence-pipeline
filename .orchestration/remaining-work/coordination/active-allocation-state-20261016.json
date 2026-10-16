@@ -1,7 +1,7 @@
 {
   "schema_version": "remaining-work-coordinator-allocation.v1",
   "goal_id": "OWNER-GOAL-UNBLOCK-PORTFOLIO-USING-EXISTING-COORDINATORS",
-  "as_of_utc": "2026-10-16T11:03:00Z",
+  "as_of_utc": "2026-10-16T11:09:00Z",
   "canonical_main": {
     "sha": "5f65c845811af727af8c1ef92c5673669255866a",
     "tree": "4c476610072bc2c14f19fe37b8aa47e9d29447bf"
@@ -18,7 +18,7 @@
       ".orchestration/remaining-work/prompts/index.json",
       ".orchestration/remaining-work/coordination/"
     ],
-    "active_task": "F01 source/schema repair active with a unique writer and no test slot. A06 exact Task9 verification packet prepared; packet/workspace preflight and one-slot lease pending."
+    "active_task": "H3-F01 source repair is active with no test lease; H3-A06 Task9 exact candidate verification admitted on one LIGHTWEIGHT_CPU_TEST slot after packet/workspace PASS."
   },
   "area_coordinators": [
     {
@@ -602,7 +602,7 @@
     {
       "run_id": "H3-A06-TASK9-EXACT-VERIFY-20261016-03",
       "owner": "Coordinator #7 H0; H3-A06 read-only verification worker",
-      "status": "PREPARED_NOT_ADMITTED; packet overlay now committed in next H0 checkpoint; await packet/workspace preflight before test lease",
+      "status": "ADMITTED_ACTIVE; packet and workspace preflight PASS; one LIGHTWEIGHT_CPU_TEST slot activated",
       "task_id": "H3-A06",
       "lane": "VERIFY",
       "base_commit": "5f65c845811af727af8c1ef92c5673669255866a",
@@ -631,7 +631,7 @@
         "tests/gate0/unit/evidence_dag_interface_manifest.py"
       ],
       "resource_class": "LIGHTWEIGHT_CPU_TEST",
-      "active_lease_slots": 0,
+      "active_lease_slots": 1,
       "atlas_class_capacity": 16,
       "resolved_model_identity": "gpt-6-luna | reasoning=medium | family=LUNA",
       "owner_authorization_sha256": "ce17ee6c3bc4952c48c308fbf6789a0a20bb329674e120c3b4e84c4aadecb6f6",
@@ -645,7 +645,19 @@
         "actual_base_blob": "3f977833f0e85f5a9ef62b93ed781936d240f42e"
       },
       "required_preflight": "Controller packet preflight PASS; worker branch must be created at exact candidate and workspace preflight PASS before a one-slot lease may be activated.",
-      "preflight_result": "PENDING_AFTER_CONTROLLER_COMMIT"
+      "preflight_result": {
+        "packet": "PASS",
+        "workspace": "PASS",
+        "base_sha": "5f65c845811af727af8c1ef92c5673669255866a",
+        "head_sha": "e5194787949bcef79be67cc8a94263c673728dad",
+        "tree": "66be9de971286c0ff79d4653bf80cb8e6c9e6432",
+        "branch": "codex/h3-a06-task9-exact-verify-20261016",
+        "clean": true
+      },
+      "preflight_status": "PASS",
+      "preflight_controller_head": "b806373b857892fb621fa4edb499b0be285e2b2e",
+      "admission_ref": ".orchestration/remaining-work/reconciliation/h3-a06-exact-verification-admission-20261016.json",
+      "lease_identity": "H3-A06-TASK9-EXACT-VERIFY-20261016-03:LIGHTWEIGHT_CPU_TEST:1"
     },
     {
       "run_id": "H3-F01-SCHEMA-RUNTIME-REPAIR-20261016-01",
@@ -738,14 +750,17 @@
     "Pending clientThreadId values are not mapped to live thread identities."
   ],
   "active_parallel_roots": [
-    "H3-F01-SCHEMA-RUNTIME-REPAIR-20261016-01"
+    "H3-F01-SCHEMA-RUNTIME-REPAIR-20261016-01",
+    "H3-A06-TASK9-EXACT-VERIFY-20261016-03"
   ],
   "resource_summary": {
     "LIGHTWEIGHT_CPU_TEST": {
       "atlas_class_capacity": 16,
-      "active_task_slots": 0,
+      "active_task_slots": 1,
       "lease_policy": "ADAPTIVE_READY_WORK",
-      "active_tasks": []
+      "active_tasks": [
+        "H3-A06-TASK9-EXACT-VERIFY-20261016-03"
+      ]
     }
   }
 }
