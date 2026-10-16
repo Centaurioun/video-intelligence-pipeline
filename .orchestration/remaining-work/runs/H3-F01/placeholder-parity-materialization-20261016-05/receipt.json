@@ -58,6 +58,9 @@
     "disposition": "Release status remains H0-owned; no release action performed."
   },
   "signature_observation": "Commit signing was configured (commit.gpgsign=true, gpg.format=ssh). Commit creation succeeded. Local signature verification could not run because gpg.ssh.allowedSignersFile is not configured; do not infer signature validity.",
+  "signature_present": true,
+  "signature_verification": "NOT_VERIFIED",
+  "signature_verification_diagnostic": "gpg.ssh.allowedSignersFile needs to be configured and exist for ssh signature verification",
   "native_worktree": "/Users/yusuf/.codex/worktrees/843d/video-intelligence-pipeline",
   "branch": "codex/h3-f01-materialization-parity-20261016-05"
 }
