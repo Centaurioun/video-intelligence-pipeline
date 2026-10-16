@@ -2,8 +2,10 @@
   "schema_version": "remaining-work-launch-overlay.v1",
   "task_id": "H3-F01",
   "version": "h3-f01-placeholder-parity-successor-20261016-v1",
-  "base_sha": "ca7a125f0e85dd42e0c341b7ea4357b320a272fe",
-  "base_tree": "ce02d23b841811a5adbc193909698b8109e6d60e",
+  "base_sha": "5f65c845811af727af8c1ef92c5673669255866a",
+  "base_tree": "4c476610072bc2c14f19fe37b8aa47e9d29447bf",
+  "candidate_source_sha": "ca7a125f0e85dd42e0c341b7ea4357b320a272fe",
+  "candidate_source_tree": "ce02d23b841811a5adbc193909698b8109e6d60e",
   "dependency_heads": {},
   "dependency_trees": {},
   "contract_fingerprints": {

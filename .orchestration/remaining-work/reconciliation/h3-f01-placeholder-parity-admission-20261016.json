@@ -19,6 +19,11 @@
     "tree": "ce02d23b841811a5adbc193909698b8109e6d60e",
     "prior_disposition": "VERIFIED_WITH_LIMITS for R1-R3; successor addresses one newly confirmed residual schema/runtime parity finding"
   },
+  "execution_base": {
+    "sha": "5f65c845811af727af8c1ef92c5673669255866a",
+    "tree": "4c476610072bc2c14f19fe37b8aa47e9d29447bf",
+    "relationship": "canonical main is an ancestor of the exact predecessor candidate and worker worktree HEAD"
+  },
   "problem_id": "H3-F01-SCHEMA-RUNTIME-001",
   "owner_authorization": {
     "kind": "DIRECT_OWNER_GOAL_SCOPE",
@@ -36,8 +41,10 @@
     "host": "local",
     "worktree": "/Users/yusuf/.codex/worktrees/h3-f01-placeholder-parity/video-intelligence-pipeline",
     "branch": "codex/h3-f01-placeholder-parity-20261016",
-    "base_sha": "ca7a125f0e85dd42e0c341b7ea4357b320a272fe",
-    "base_tree": "ce02d23b841811a5adbc193909698b8109e6d60e",
+    "source_candidate_sha": "ca7a125f0e85dd42e0c341b7ea4357b320a272fe",
+    "source_candidate_tree": "ce02d23b841811a5adbc193909698b8109e6d60e",
+    "initial_head": "ca7a125f0e85dd42e0c341b7ea4357b320a272fe",
+    "initial_tree": "ce02d23b841811a5adbc193909698b8109e6d60e"
     "initial_clean": true
   },
   "overlay_ref": ".orchestration/remaining-work/prompts/H3-F01/overlay-placeholder-parity-successor-20261016.json",
