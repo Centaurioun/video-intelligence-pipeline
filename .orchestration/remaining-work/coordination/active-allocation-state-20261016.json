@@ -1,7 +1,7 @@
 {
   "schema_version": "remaining-work-coordinator-allocation.v1",
   "goal_id": "OWNER-GOAL-UNBLOCK-PORTFOLIO-USING-EXISTING-COORDINATORS",
-  "as_of_utc": "2026-10-16T10:01:11Z",
+  "as_of_utc": "2026-10-16T10:43:37Z",
   "canonical_main": {
     "sha": "5f65c845811af727af8c1ef92c5673669255866a",
     "tree": "4c476610072bc2c14f19fe37b8aa47e9d29447bf"
@@ -18,7 +18,7 @@
       ".orchestration/remaining-work/prompts/index.json",
       ".orchestration/remaining-work/coordination/"
     ],
-    "active_task": "H0 owns controller state; H3-F01 exact candidate has 34 fresh focused tests and verified receipt; H3-A05 task 7-8 attempt 02 is active on a fresh isolated branch after H0-root workspace preflight PASS. Native client IDs remain unresolved and are not treated as active native workers."
+    "active_task": "H0 owns shared controller state. H3-A06 Task9/Task10 workers are terminal; leases and paths released. A06 remains READY pending a uniquely identified exact-candidate Task9 rerun or durable run chronology. H3-F01 90c remains NEEDS_WORK pending exact blob/receipt reconciliation and fresh admission. No source-writing lane is currently active."
   },
   "area_coordinators": [
     {
@@ -446,7 +446,7 @@
     {
       "run_id": "H3-A06-TASK9-20261016-02",
       "owner": "Coordinator #5 A/D area; Coordinator #7 H0 admission; isolated H4 fallback",
-      "status": "ADMITTED_ACTIVE; PACKET + WORKSPACE PREFLIGHT PASS; exact A05 candidate materialized",
+      "status": "TERMINAL_INACTIVE; COMMITTED CANDIDATE AND 300-TEST RECEIPT PRESERVED; ALLOCATED RUN ID CONFLICTS WITH EXCLUDED UNTRACKED 142-TEST RECEIPT; PATHS RELEASED; ZERO LEASE",
       "task_id": "H3-A06",
       "lane": "TASK9",
       "base_commit": "fdb11b115b606db68c986a244c71a18c577706d1",
@@ -459,7 +459,7 @@
       "branch": "codex/h3-a06-task9-a05-20261016",
       "worktree": "/Users/yusuf/.codex/worktrees/h3-a06-task9-a05-base/video-intelligence-pipeline",
       "worker_thread_id": "NOT_OBSERVED; H4 subagent dispatch pending H0 admission commit",
-      "worker_subagent": "PENDING_DISPATCH",
+      "worker_subagent": "TERMINAL; no worker remains active",
       "exclusive_paths": [
         "tests/gate0/unit/test_evidence_boundary.py",
         ".orchestration/remaining-work/runs/H3-A06/task9/"
@@ -472,7 +472,7 @@
         "tests/gate0/unit/evidence_dag_interface_manifest.py"
       ],
       "resource_class": "LIGHTWEIGHT_CPU_TEST",
-      "active_lease_slots": 1,
+      "active_lease_slots": 0,
       "atlas_class_capacity": 16,
       "resolved_model_identity": "gpt-6-luna | reasoning=medium | family=LUNA",
       "owner_authorization_sha256": "ce17ee6c3bc4952c48c308fbf6789a0a20bb329674e120c3b4e84c4aadecb6f6",
@@ -480,12 +480,23 @@
       "controller_base_sha": "5f65c845811af727af8c1ef92c5673669255866a",
       "controller_base_tree": "4c476610072bc2c14f19fe37b8aa47e9d29447bf",
       "preflight_controller_head": "739ed6609954a8421958f07d738b42db5987d6c3",
-      "preflight_dirty_atlas_pointer": false
+      "preflight_dirty_atlas_pointer": false,
+      "path_release": "2026-10-16T10:43:37Z; candidate worktree untracked receipt preserved and excluded",
+      "evidence_conflict": {
+        "allocated_run_id": "H3-A06-TASK9-20261016-02",
+        "committed_receipt_blob": "c97628d53aacf1c4b249683bdad2beada9e5177e",
+        "committed_receipt_run_id": "NOT_PRESENT",
+        "committed_receipt_tests": 300,
+        "excluded_untracked_receipt_blob": "1abe6cb66ed6f6f4467e91ba4c403ab5dcb4b77f",
+        "excluded_receipt_tests": 142,
+        "excluded_receipt_base_blob": "3f977833f6f9541387ce7f5e0d4a12b82e887b20",
+        "actual_base_blob": "3f977833f0e85f5a9ef62b93ed781936d240f42e"
+      }
     },
     {
       "run_id": "H3-A06-TASK10-20261016-02",
       "owner": "Coordinator #5 A/D area; Coordinator #7 H0 admission; isolated H4 fallback",
-      "status": "ADMITTED_ACTIVE; PACKET + WORKSPACE PREFLIGHT PASS; exact A05 candidate materialized",
+      "status": "TERMINAL_INACTIVE; TASK10 RECEIPTS PRESERVED; NO PRODUCT OR TEST ASSERTION CHANGES; PATHS RELEASED; ZERO LEASE",
       "task_id": "H3-A06",
       "lane": "TASK10",
       "base_commit": "fdb11b115b606db68c986a244c71a18c577706d1",
@@ -498,7 +509,7 @@
       "branch": "codex/h3-a06-task10-a05-20261016",
       "worktree": "/Users/yusuf/.codex/worktrees/h3-a06-task10-a05-base/video-intelligence-pipeline",
       "worker_thread_id": "NOT_OBSERVED; H4 subagent dispatch pending H0 admission commit",
-      "worker_subagent": "PENDING_DISPATCH",
+      "worker_subagent": "TERMINAL; no worker remains active",
       "exclusive_paths": [
         "tests/gate0/unit/test_evidence_seal.py",
         "tests/gate0/unit/evidence_dag_interface_manifest.py",
@@ -511,7 +522,7 @@
         "tests/gate0/unit/evidence_dag_fixtures.py"
       ],
       "resource_class": "LIGHTWEIGHT_CPU_TEST",
-      "active_lease_slots": 1,
+      "active_lease_slots": 0,
       "atlas_class_capacity": 16,
       "resolved_model_identity": "gpt-6-luna | reasoning=medium | family=LUNA",
       "owner_authorization_sha256": "ce17ee6c3bc4952c48c308fbf6789a0a20bb329674e120c3b4e84c4aadecb6f6",
@@ -519,7 +530,8 @@
       "controller_base_sha": "5f65c845811af727af8c1ef92c5673669255866a",
       "controller_base_tree": "4c476610072bc2c14f19fe37b8aa47e9d29447bf",
       "preflight_controller_head": "6b1469a22b4e375d923ebdb9ddb31e2a8c838fa6",
-      "preflight_dirty_atlas_pointer": false
+      "preflight_dirty_atlas_pointer": false,
+      "path_release": "2026-10-16T10:43:37Z; untracked receipt preserved and excluded from committed evidence"
     }
   ],
   "unresolved_creation_requests": [
@@ -563,19 +575,13 @@
     "Area task/path ownership must be refreshed before each write lane.",
     "Pending clientThreadId values are not mapped to live thread identities."
   ],
-  "active_parallel_roots": [
-    "H3-A06-TASK9",
-    "H3-A06-TASK10"
-  ],
+  "active_parallel_roots": [],
   "resource_summary": {
     "LIGHTWEIGHT_CPU_TEST": {
       "atlas_class_capacity": 16,
-      "active_task_slots": 2,
+      "active_task_slots": 0,
       "lease_policy": "ADAPTIVE_READY_WORK",
-      "active_tasks": [
-        "H3-A06-TASK9-20261016-02",
-        "H3-A06-TASK10-20261016-02"
-      ]
+      "active_tasks": []
     }
   }
 }

@@ -1,0 +1,72 @@
+{
+  "schema_version": "remaining-work-reconciliation.v1",
+  "reconciliation_id": "H0-H3-A06-LEASE-AND-EVIDENCE-ADJUDICATION-20261016-01",
+  "recorded_at_utc": "2026-10-16T10:43:37Z",
+  "controller": {
+    "number": 7,
+    "thread_id": "01a1407f-fb5e-7913-91da-f74bff172210",
+    "project_id": "1c15c3b9-5df2-46fb-9d3b-285b8c2189ee",
+    "exclusive_shared_controller_writer": true
+  },
+  "controller_base": {
+    "sha": "7bd1f8173dce07e18a6dbf28379058484c3af08f",
+    "tree": "3beeddbb0df4144982dffcb488ec310cde5b149c"
+  },
+  "canonical_main": {
+    "sha": "5f65c845811af727af8c1ef92c5673669255866a",
+    "tree": "4c476610072bc2c14f19fe37b8aa47e9d29447bf"
+  },
+  "task_id": "H3-A06",
+  "disposition": "READY; exact candidate retained; acceptance remains blocked on unique, valid Task9 run identity",
+  "candidate": {
+    "sha": "e5194787949bcef79be67cc8a94263c673728dad",
+    "tree": "66be9de971286c0ff79d4653bf80cb8e6c9e6432",
+    "parent": "fdb11b115b606db68c986a244c71a18c577706d1",
+    "changed_paths": {
+      "tests/gate0/unit/test_evidence_boundary.py": "8c25c62101c7c35dcb9696359a07afaa1cb5879e"
+    }
+  },
+  "task9": {
+    "committed_receipt_commit": "2104d63116a9ae039e993cf67ec26cb00821b568",
+    "receipt_blob": "c97628d53aacf1c4b249683bdad2beada9e5177e",
+    "reported_tests": 300,
+    "candidate_bound": true,
+    "allocated_run_id": "H3-A06-TASK9-20261016-02",
+    "receipt_run_id": "NOT_PRESENT",
+    "excluded_untracked_receipt_blob": "1abe6cb66ed6f6f4467e91ba4c403ab5dcb4b77f",
+    "excluded_reported_tests": 142,
+    "excluded_receipt_base_blob": "3f977833f6f9541387ce7f5e0d4a12b82e887b20",
+    "actual_base_blob": "3f977833f0e85f5a9ef62b93ed781936d240f42e",
+    "status": "CONFLICT; not accepted as exact run evidence"
+  },
+  "task10": {
+    "receipt_commit": "31f6b2161b8a2ee41fbb4adcf717d7c6abd00d9b",
+    "tree": "95f7fd3a2e5bf7a89d6a269f5dc8a8e983465b98",
+    "reported_suite_tests": 299,
+    "reported_named_tests": 4,
+    "scope": "independent Task10 assertions; does not resolve Task9 run identity",
+    "excluded_untracked_receipt_blob": "7309d2a4a9bd1d88bccd74d7c78b35cdbc09c2cd"
+  },
+  "independent_review": {
+    "verdict": "ACCEPT_WITH_LIMITS",
+    "scope": "exact e519 test-only candidate; reviewer did not rerun tests",
+    "reviewer_lane": "H4 Code Reviewer /root/a06_exact_feature_review"
+  },
+  "verification": {
+    "candidate_delta_secret_check": "PASS; no leaks",
+    "git_diff_check": "PASS",
+    "workspace_verifier": "FAIL with 24 lines exactly identical on base and candidate; no candidate-specific failures"
+  },
+  "allocation": {
+    "task9": "TERMINAL_INACTIVE; paths released; zero lease",
+    "task10": "TERMINAL_INACTIVE; paths released; zero lease",
+    "active_lightweight_cpu_test_slots": 0
+  },
+  "next_action": "Admit one fresh isolated Task9 verification run with a unique run_id and a receipt binding candidate e519, actual base blob 3f977833f0e85f5a9ef62b93ed781936d240f42e, exact command, result, and output provenance. A07 remains hard-blocked until A06 is accepted.",
+  "limits": [
+    "No canonical-main integration",
+    "No Gate promotion",
+    "No source repair performed",
+    "Both untracked receipts preserved in their worker worktrees and excluded from acceptance"
+  ]
+}
