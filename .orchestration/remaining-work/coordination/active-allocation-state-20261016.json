@@ -925,24 +925,51 @@
     "ENV_ADMIN": {
       "policy": "SERIALIZED",
       "max_concurrent": 1,
-      "active_slots": 1,
+      "active_slots": 0,
       "owner": "Coordinator #7",
       "operation": "install routine missing test dependency jsonschema==4.26.0 in shared .venv-gate0",
       "environment": "/Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0",
-      "status": "RESERVED_ACTIVE"
+      "status": "RELEASED",
+      "completed_at_utc": "2026-10-16T12:05:00Z",
+      "install_command": "/Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pip install jsonschema==4.26.0",
+      "package_manager": "pip 24.0",
+      "python": "3.11.9",
+      "network_used": false,
+      "source": "existing local pip wheel/metadata cache",
+      "installed_packages": {
+        "jsonschema": "4.26.0",
+        "attrs": "26.1.0",
+        "jsonschema-specifications": "2025.9.1",
+        "referencing": "0.37.0",
+        "rpds-py": "2026.9.1",
+        "typing-extensions": "4.16.0"
+      }
     }
   },
   "environment_admin_events": [
     {
       "event_id": "ENV-ADMIN-H3-F01-20261016-01",
-      "status": "RESERVED_ACTIVE",
+      "status": "COMPLETED_RELEASED",
       "owner_thread_id": "01a1407f-fb5e-7913-91da-f74bff172210",
       "target_environment": "/Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0",
       "prerequisite": "jsonschema==4.26.0",
-      "package_manager": "pip",
+      "package_manager": "pip 24.0",
       "permitted_scope": "routine development/test prerequisite only",
       "network": "public package registry only if cache unavailable",
-      "reason": "F01 exact Draft 2020-12 schema validator tests cannot collect; other environment has jsonschema but incompatible Python 3.14"
+      "reason": "F01 exact Draft 2020-12 schema validator tests cannot collect; other environment has jsonschema but incompatible Python 3.14",
+      "completed_at_utc": "2026-10-16T12:05:00Z",
+      "install_command": "/Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pip install jsonschema==4.26.0",
+      "python": "3.11.9",
+      "network_used": false,
+      "cache_used": true,
+      "installed_packages": {
+        "jsonschema": "4.26.0",
+        "attrs": "26.1.0",
+        "jsonschema-specifications": "2025.9.1",
+        "referencing": "0.37.0",
+        "rpds-py": "2026.9.1",
+        "typing-extensions": "4.16.0"
+      }
     }
   ]
 }
