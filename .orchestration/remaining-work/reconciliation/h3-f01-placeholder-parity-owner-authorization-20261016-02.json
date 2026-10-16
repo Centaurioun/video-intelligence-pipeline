@@ -1,0 +1,42 @@
+{
+  "schema_version": "remaining-work-owner-authorization.v1",
+  "authorization_id": "H3-F01-PLACEHOLDER-PARITY-SUCCESSOR-20261016-02",
+  "authorized_by": "Owner \u2014 direct current Goal addendum resolving exact-candidate NEEDS_WORK review",
+  "authorization_kind": "DIRECT_OWNER_GOAL_SCOPE",
+  "source_instruction": "CURRENT GOAL ADDENDUM \u2014 COORDINATOR #6 GATE 2 STALL HANDOFF; owner-directed resolution of H3-F01 NEEDS_WORK findings",
+  "task_id": "H3-F01",
+  "supersedes_attempt": "H3-F01-PLACEHOLDER-PARITY-20261016-01",
+  "base_candidate_sha": "34a20824ba94e52ee1fe8a198a5e15443913c098",
+  "base_candidate_tree": "f865bbe0c14acc25471a046994039b889ac2f0ae",
+  "reviewed_candidate_sha": "6f26d1c9c8c3df86f651b4ac516bb26a011d5871",
+  "reviewed_candidate_tree": "aca572ccc0e443baf68c9f8929b26b033d458aee",
+  "operation_class": "IMPLEMENTATION_AND_TEST_EXECUTION",
+  "authorized_operations": [
+    "extend preregistration schema placeholder rejection parity to identifier, baseline, and policy-authority strings identified in exact review",
+    "add tests for uppercase/trimmed placeholders across affected schema fields using the Draft 2020-12 schema validator and verify nearby valid values",
+    "run scoped synthetic F01 unit and integration tests",
+    "write one exact successor-candidate receipt in the new run directory"
+  ],
+  "exclusive_write_paths": [
+    "schemas/gate2/preregistration.json",
+    "tests/gate2/unit/test_preregistration.py",
+    "tests/gate2/integration/test_preregistration_contract.py",
+    ".orchestration/remaining-work/runs/H3-F01/placeholder-parity-20261016-02/"
+  ],
+  "read_only_paths": [
+    "src/gate2/preregistration.py",
+    ".orchestration/remaining-work/prompts/H3-F01/core.md",
+    ".orchestration/remaining-work/prompts/H3-F01/core.json"
+  ],
+  "prohibited": [
+    "F02 source or test edits",
+    "runtime source edits",
+    "canonical main integration",
+    "Gate promotion",
+    "protected media",
+    "provider/cloud calls",
+    "model downloads",
+    "destructive Git"
+  ],
+  "authorization_basis": "Owner explicitly instructed Coordinator #7 to resolve the F01 NEEDS_WORK findings in the current goal addendum. This packet narrows the successor to the exact schema/runtime mismatches reported by Coordinator #5."
+}

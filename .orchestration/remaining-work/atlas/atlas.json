@@ -2202,10 +2202,10 @@
       "weight": 3,
       "state": "REPAIRING",
       "candidate_generation": {
-        "sha": "ca7a125f0e85dd42e0c341b7ea4357b320a272fe",
-        "tree": "ce02d23b841811a5adbc193909698b8109e6d60e",
+        "sha": "34a20824ba94e52ee1fe8a198a5e15443913c098",
+        "tree": "f865bbe0c14acc25471a046994039b889ac2f0ae",
         "prompt_core_version": "h3-f01-core-v1.0.0",
-        "overlay_version": "h3-f01-placeholder-parity-successor-20261016-v1",
+        "overlay_version": "h3-f01-placeholder-parity-successor-20261016-v2",
         "contract_fingerprints": {
           "gate2_synthetic_candidate": "88bff2e1be00bf3717a48c00a3529cabce3d16b5",
           "gate2_reconciliation": "063ae16e9ae6122bd5a460e80a4b167aa0d60a4e",
@@ -2272,7 +2272,7 @@
       "problem_ids": [
         "H3-F01-SCHEMA-RUNTIME-001"
       ],
-      "overlay_ref": ".orchestration/remaining-work/prompts/H3-F01/overlay-placeholder-parity-successor-20261016.json",
+      "overlay_ref": ".orchestration/remaining-work/prompts/H3-F01/overlay-placeholder-parity-successor-20261016-v2.json",
       "unlocks": [
         "H3-F02"
       ]
