@@ -4,13 +4,14 @@
   "baseline_total_weight": 100,
   "build_green_weight": 67,
   "verified_weight": 64,
-  "ready_weight": 5,
-  "planned_or_blocked_weight": 28,
+  "ready_weight": 9,
+  "planned_or_blocked_weight": 24,
   "ready_h3_ids": [
+    "H3-A04",
     "H3-B05",
     "H3-F02"
   ],
   "build_progress_percent": 67.0,
   "verification_progress_percent": 64.0,
-  "note": "Derived from current Atlas H3 states and weights after H0 exact-candidate adoption of H3-A03 f42c0d411620e412f52ec070676ce507d3a8cdc1. A03 is VERIFIED with exact review ACCEPT_WITH_LIMITS and 151 passing exact-candidate tests; this does not promote a Gate or integrate canonical main. H3-B04 current-main evidence remains unadopted; H3-B05 and H3-F02 remain READY only as Atlas records with missing controller/dependency admission, and all planned descendants remain blocked."
+  "note": "Derived from current Atlas H3 states and weights after H0 exact-candidate adoption of H3-A03 f42c0d411620e412f52ec070676ce507d3a8cdc1. A03 is VERIFIED with exact review ACCEPT_WITH_LIMITS and 151 passing exact-candidate tests; this does not promote a Gate or integrate canonical main. H3-B04 current-main evidence remains unadopted; H3-B05 and H3-F02 remain READY only as Atlas records with missing controller/dependency admission, and all planned descendants remain blocked. H3-A04 has a narrow test-only admission on a clean isolated worker worktree; no BUILD_GREEN or source acceptance is claimed."
 }

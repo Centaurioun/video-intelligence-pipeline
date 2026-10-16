@@ -1,7 +1,7 @@
 {
   "schema_version": "remaining-work-coordinator-allocation.v1",
   "goal_id": "OWNER-GOAL-UNBLOCK-PORTFOLIO-USING-EXISTING-COORDINATORS",
-  "as_of_utc": "2026-10-16T08:29:49Z",
+  "as_of_utc": "2026-10-16T09:00:00Z",
   "canonical_main": {
     "sha": "5f65c845811af727af8c1ef92c5673669255866a",
     "tree": "4c476610072bc2c14f19fe37b8aa47e9d29447bf"
@@ -30,7 +30,7 @@
         "H3-A",
         "H3-D"
       ],
-      "status": "ACKNOWLEDGED; no new A/D implementation worker admitted at current snapshot",
+      "status": "ACTIVE; H3-A04 test-only verification lane admitted by Coordinator #7; no shared Atlas writes",
       "write_rule": "no shared controller-state or Atlas writes"
     },
     {
@@ -74,8 +74,23 @@
     {
       "run_id": "H3-A-D-READY-FRONTIER",
       "owner": "Coordinator #5",
-      "status": "NO_NEW_ADMITTED_WRITER; A03 evidence lane terminal; A04 requires current launch overlay after H0 admission",
-      "exclusive_paths": []
+      "status": "H3-A04_TEST_ONLY_LANE_ADMITTED; no shared Atlas writes by area coordinator",
+      "exclusive_paths": [
+        ".orchestration/remaining-work/runs/H3-A04/"
+      ],
+      "excluded_paths": [
+        "src/gate0/feasibility/macos_stage_b_evidence_projection.py",
+        "tests/gate0/unit/test_evidence_projection.py"
+      ],
+      "worker_thread_id": "01a143da-b8fd-78f1-9807-84c95aaead8a",
+      "worker_worktree": "/Users/yusuf/.codex/worktrees/7d3a/video-intelligence-pipeline",
+      "branch": "codex/h3-a04-boundary-verify-001-20261016",
+      "base_commit": "952281a4397bdb555fb57724d417be8063c6ed36",
+      "overlay_ref": ".orchestration/remaining-work/prompts/H3-A04/overlay-boundary-verify-001.json",
+      "resource_class": "LIGHTWEIGHT_CPU_TEST",
+      "active_lease_slots": 1,
+      "atlas_class_capacity": 16,
+      "implementation_authorization_sha256": "ce17ee6c3bc4952c48c308fbf6789a0a20bb329674e120c3b4e84c4aadecb6f6"
     },
     {
       "run_id": "H3-A04-H4-DESIGN-20261016",
@@ -99,6 +114,35 @@
         "15 additions, all inside frozen H3-F01 source/schema/test and run-record domains"
       ],
       "blocking_finding": "F01 BUILD_GREEN state points to fefa5c432bbc971cd83b5b233451be893bb47870; test/package-seam changes in cf856 candidate are not bound to that state/review generation; exact candidate verification and current LIGHTWEIGHT_CPU_TEST lease absent."
+    },
+    {
+      "run_id": "H3-A04-BOUNDARY-VERIFY-001",
+      "owner": "Coordinator #5 area; test-only worker under Coordinator #7 admission",
+      "status": "ADMITTED_WAITING_EXACT_GO_AHEAD",
+      "worker_thread_id": "01a143da-b8fd-78f1-9807-84c95aaead8a",
+      "worker_worktree": "/Users/yusuf/.codex/worktrees/7d3a/video-intelligence-pipeline",
+      "branch": "codex/h3-a04-boundary-verify-001-20261016",
+      "base_commit": "952281a4397bdb555fb57724d417be8063c6ed36",
+      "base_tree": "48f79581ae1f49962612a85ea2b882b4e93f1f08",
+      "exclusive_paths": [
+        ".orchestration/remaining-work/runs/H3-A04/"
+      ],
+      "read_only_paths": [
+        "src/gate0/feasibility/macos_stage_b_evidence_boundary.py",
+        "tests/gate0/unit/test_evidence_boundary.py"
+      ],
+      "excluded_paths": [
+        "src/gate0/feasibility/macos_stage_b_evidence_projection.py",
+        "tests/gate0/unit/test_evidence_projection.py"
+      ],
+      "resource_class": "LIGHTWEIGHT_CPU_TEST",
+      "active_lease_slots": 1,
+      "atlas_class_capacity": 16,
+      "overlay_ref": ".orchestration/remaining-work/prompts/H3-A04/overlay-boundary-verify-001.json",
+      "overlay_version": "h3-a04-overlay-boundary-verify-001",
+      "operation_class": "TEST_EXECUTION_ONLY",
+      "implementation_authorization_sha256": "ce17ee6c3bc4952c48c308fbf6789a0a20bb329674e120c3b4e84c4aadecb6f6",
+      "canonical_main_integration": "NOT_AUTHORIZED"
     }
   ],
   "unresolved_creation_requests": [

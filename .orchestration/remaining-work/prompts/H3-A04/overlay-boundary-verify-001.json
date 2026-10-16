@@ -1,0 +1,18 @@
+{
+  "schema_version": "remaining-work-launch-overlay.v1",
+  "task_id": "H3-A04",
+  "version": "h3-a04-overlay-boundary-verify-001",
+  "base_sha": "5f65c845811af727af8c1ef92c5673669255866a",
+  "dependency_heads": {
+    "H3-A03": "f42c0d411620e412f52ec070676ce507d3a8cdc1"
+  },
+  "branch": "codex/h3-a04-boundary-verify-001-20261016",
+  "worktree": "/Users/yusuf/.codex/worktrees/7d3a/video-intelligence-pipeline",
+  "open_problem_ids": [],
+  "contract_deltas": [],
+  "resource_leases": {
+    "LIGHTWEIGHT_CPU_TEST": 16
+  },
+  "resolved_model_identity": "gpt-6-luna | reasoning=medium | family=LUNA",
+  "reconciled_at_head": "952281a4397bdb555fb57724d417be8063c6ed36"
+}
