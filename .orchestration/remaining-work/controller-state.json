@@ -36,5 +36,5 @@
   "active_recovery_prompt_refs": [],
   "reconciliation_verification_ref": ".orchestration/remaining-work/reconciliation/batch-002-reconciliation-20261003.json",
   "current_launch_pack_state": "GENERATED_NOT_DISPATCHED",
-  "active_task": "H0 admitted two H3-A06 H4 lanes against receipt-bearing A05 candidate descendant fdb11b1, with exact tested dependency be3bdc5. Dispatch only after this binding is committed and preflighted."
+  "active_task": "H3-A06 Tasks 9 and 10 admitted in separate worktrees against published A05 tested candidate generation be3bdc5. Both packet and exact-worktree preflights PASS; two LIGHTWEIGHT_CPU_TEST slots allocated. Awaiting Coordinator #5 H4 dispatch/acknowledgment."
 }

@@ -68,16 +68,16 @@
       ],
       "overlay_ref": ".orchestration/remaining-work/prompts/H3-A06/overlay-task10-parallel-20261016.json",
       "preflight": {
-        "packet": "PASS_WITH_UNCOMMITTED_ATLAS_POINTER; DURABLE_RERUN_PENDING",
-        "workspace": "PASS_WITH_UNCOMMITTED_ATLAS_POINTER; DURABLE_RERUN_PENDING",
-        "controller_head": "739ed6609954a8421958f07d738b42db5987d6c3",
+        "packet": "PASS",
+        "workspace": "PASS",
+        "controller_head": "6b1469a22b4e375d923ebdb9ddb31e2a8c838fa6",
         "overlay_ref": ".orchestration/remaining-work/prompts/H3-A06/overlay-task10-parallel-20261016.json",
         "worktree_head": "fdb11b115b606db68c986a244c71a18c577706d1",
         "dependency_materialization": "be3bdc5b7b9b29bdef3819dc66816157cc0c6491"
       }
     }
   ],
-  "state": "TASK9_PREFLIGHT_VERIFIED; TASK10_PREFLIGHT_PENDING_DURABLE_ATLAS_BINDING",
+  "state": "READY_FOR_PARALLEL_H4_BUILD_VERIFY",
   "limits": [
     "No canonical-main integration or Gate promotion",
     "Source changes prohibited unless a concrete earlier-contract defect is demonstrated and re-admitted",
@@ -88,5 +88,6 @@
   "worktree_base_kind": "published receipt-bearing descendant of exact tested H3-A05 candidate; both current main and H3-A05 candidate are ancestors",
   "worktree_base_sha": "fdb11b115b606db68c986a244c71a18c577706d1",
   "worktree_base_tree": "209aa71bf118048557dd160ee571e0a717f6cc40",
-  "canonical_atlas_overlay_ref": ".orchestration/remaining-work/prompts/H3-A06/overlay-task10-parallel-20261016.json"
+  "canonical_atlas_overlay_ref": ".orchestration/remaining-work/prompts/H3-A06/overlay-task10-parallel-20261016.json",
+  "durable_reconciliation_head": "6b1469a22b4e375d923ebdb9ddb31e2a8c838fa6"
 }
