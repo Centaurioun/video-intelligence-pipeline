@@ -1,7 +1,7 @@
 {
   "schema_version": "remaining-work-coordinator-allocation.v1",
   "goal_id": "OWNER-GOAL-UNBLOCK-PORTFOLIO-USING-EXISTING-COORDINATORS",
-  "as_of_utc": "2026-10-16T12:25:00Z",
+  "as_of_utc": "2026-10-16T12:30:00Z",
   "canonical_main": {
     "sha": "5f65c845811af727af8c1ef92c5673669255866a",
     "tree": "4c476610072bc2c14f19fe37b8aa47e9d29447bf"
@@ -872,7 +872,7 @@
       "owner": "Coordinator #6 area; H0 admission writer #7",
       "task_id": "H3-F01",
       "lane": "REPAIR",
-      "status": "BUILD_GREEN; EXACT_CANDIDATE_REVIEW_PENDING; TERMINAL; LEASE_RELEASED",
+      "status": "NEEDS_WORK; TERMINAL; LEASE_RELEASED",
       "base_commit": "3dc6525f00b229700bff7b5a1e02f951df4b73c8",
       "base_tree": "2a447e3d8d40b22f2d828e4c8015e734e39ce799",
       "candidate_sha": "cba65c2f421295a595dc27fdf1217121dc0eeb36",
@@ -908,7 +908,8 @@
       "receipt_commit": "292ae3f0c468274bcb8a1bd3c6921fb41847273c",
       "lease_release_status": "RELEASED_AFTER_COMPLETED_BUILD",
       "review_owner_thread_id": "01a13f51-1eeb-7141-92f3-0ae841f00abb",
-      "review_status": "DISPATCHED; PENDING"
+      "review_status": "NEEDS_WORK",
+      "review_disposition_ref": ".orchestration/remaining-work/reconciliation/h0-f01-placeholder-parity-run03-review-20261016.json"
     }
   ],
   "unresolved_creation_requests": [

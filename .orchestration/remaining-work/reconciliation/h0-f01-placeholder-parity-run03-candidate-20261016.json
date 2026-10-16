@@ -3,7 +3,7 @@
   "reconciliation_id": "H0-H3-F01-PLACEHOLDER-PARITY-RUN03-CANDIDATE-20261016",
   "task_id": "H3-F01",
   "run_id": "H3-F01-PLACEHOLDER-PARITY-20261016-03",
-  "status": "BUILD_GREEN_REVIEW_PENDING",
+  "status": "NEEDS_WORK_TERMINAL",
   "canonical_main": {
     "sha": "5f65c845811af727af8c1ef92c5673669255866a",
     "tree": "4c476610072bc2c14f19fe37b8aa47e9d29447bf"
@@ -50,7 +50,8 @@
     "slot": "RELEASED_AFTER_COMPLETED_BUILD"
   },
   "independent_review": {
-    "status": "PENDING",
+    "status": "NEEDS_WORK",
+    "review_ref": ".orchestration/remaining-work/reconciliation/h0-f01-placeholder-parity-run03-review-20261016.json",
     "reviewer_thread": "01a13f51-1eeb-7141-92f3-0ae841f00abb"
   },
   "limits": [

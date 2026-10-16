@@ -95,7 +95,7 @@
     }
   },
   "test_command": "PYTHONPATH=src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/gate2/unit/test_preregistration.py tests/gate2/integration/test_preregistration_contract.py",
-  "status": "BUILD_GREEN_REVIEW_PENDING",
+  "status": "NEEDS_WORK_REPAIR_GENERATION_3_TERMINAL",
   "created_at_utc": "2026-10-16T12:10:00Z",
   "prohibited": [
     "runtime source edits",
@@ -117,5 +117,10 @@
       "validator": "Draft202012Validator"
     },
     "independent_review": "PENDING_COORDINATOR_5"
+  },
+  "independent_review": {
+    "status": "NEEDS_WORK",
+    "review_ref": ".orchestration/remaining-work/reconciliation/h0-f01-placeholder-parity-run03-review-20261016.json",
+    "reviewer_thread": "01a13f51-1eeb-7141-92f3-0ae841f00abb"
   }
 }

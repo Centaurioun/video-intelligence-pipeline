@@ -1,0 +1,29 @@
+{
+  "schema_version": "remaining-work-reconciliation.v1",
+  "reconciliation_id": "H0-H3-F01-RUN03-REVIEW-DISPOSITION-20261016",
+  "task_id": "H3-F01",
+  "base_sha": "3dc6525f00b229700bff7b5a1e02f951df4b73c8",
+  "candidate_sha": "cba65c2f421295a595dc27fdf1217121dc0eeb36",
+  "candidate_tree": "ef25f52ba96c762877b11308eae17676c0686e3b",
+  "receipt_commit": "292ae3f0c468274bcb8a1bd3c6921fb41847273c",
+  "receipt_tree": "6f0e8ed2feb352e5ab51882132a61b60d26e6db9",
+  "reviewer_thread": "01a13f51-1eeb-7141-92f3-0ae841f00abb",
+  "review_disposition": "NEEDS_WORK",
+  "finding": {
+    "path": "schemas/gate2/preregistration.json",
+    "$def": "identifier",
+    "classification": "PROVEN_SCHEMA_RUNTIME_FALSE_REJECTION",
+    "summary": "Case-insensitive substring placeholder blacklist rejects ordinary mixed-case identifiers such as ToDoPlan, while runtime rejects exact whole-value casefolded tokens only and its identifier substring rule is case-sensitive.",
+    "examples": {
+      "schema_false_rejects": "ToDoPlan",
+      "runtime_expected": "accept under _IDENTIFIER and _validate_values"
+    },
+    "missing_positive_control": "Draft202012Validator test for ordinary mixed-case identifier such as ToDoPlan"
+  },
+  "review_limits": [
+    "Receipt reports 117 passed/6 failed RED and 128 passed GREEN; reviewer did not rerun.",
+    "Candidate closes all-zero cases per source inspection.",
+    "propertyNames stricter behavior remains non-blocking and should not be weakened.",
+    "No F02 admission, main integration, or Gate promotion."
+  ]
+}
