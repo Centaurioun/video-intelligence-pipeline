@@ -1,0 +1,85 @@
+{
+  "schema_version": "h3-a07-worker-handoff.v1",
+  "task": "H3-A07",
+  "status": "BUILD_GREEN",
+  "base_sha": "e5194787949bcef79be67cc8a94263c673728dad",
+  "candidate_generation": {
+    "sha": "5871b30be1f2e3bd432b1c93e0fa72c5db872997",
+    "tree": "69c3fa44171291a1faeaddbcd73d9ab0c14a3998",
+    "product_or_test_bytes_frozen_after": true
+  },
+  "head_sha_at_handoff": "5871b30be1f2e3bd432b1c93e0fa72c5db872997",
+  "changed_paths": [
+    "tests/gate0/unit/test_evidence_constants.py"
+  ],
+  "focused_tests": [
+    {
+      "command": "PYTHONPATH=.:src pytest -q tests/gate0/unit/test_evidence_constants.py::test_plan_owned_interface_manifest_is_unique_and_complete tests/gate0/unit/test_evidence_seal.py::test_old_frozen_seal_signature_cannot_accept_new_handoff_contract tests/gate0/unit/test_evidence_projection.py::test_projection_fixture_does_not_supply_expected_values_to_verifier tests/gate0/unit/test_evidence_projection.py::test_manifest_expected_bytes_are_independent_literal tests/gate0/unit/test_evidence_projection.py::test_missing_member_cannot_be_hidden_by_empty_fixture_default",
+      "result": {
+        "passed": 5,
+        "failed": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xfailed": 0,
+        "xpassed": 0
+      },
+      "duration_seconds": 0.74
+    },
+    {
+      "command": "PYTHONPATH=.:src pytest -q tests/gate0/unit/test_evidence_boundary.py tests/gate0/unit/test_evidence_projection.py tests/gate0/unit/test_evidence_seal.py",
+      "result": {
+        "passed": 300,
+        "failed": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xfailed": 0,
+        "xpassed": 0
+      },
+      "duration_seconds": 129.31
+    },
+    {
+      "command": "PYTHONPATH=.:src pytest -q tests/gate0/unit/test_evidence_constants.py::test_plan_owned_interface_manifest_is_unique_and_complete tests/gate0/unit/test_evidence_boundary.py::test_successor_interface_manifest_matches_frozen_spec",
+      "result": {
+        "passed": 2,
+        "failed": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xfailed": 0,
+        "xpassed": 0
+      },
+      "duration_seconds": 0.04
+    },
+    {
+      "command": "PYTHONPATH=.:src pytest -q -ra tests/gate0/unit",
+      "candidate_sha": "5871b30be1f2e3bd432b1c93e0fa72c5db872997",
+      "candidate_tree": "69c3fa44171291a1faeaddbcd73d9ab0c14a3998",
+      "result": {
+        "collected": 418,
+        "passed": 418,
+        "failed": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xfailed": 0,
+        "xpassed": 0
+      },
+      "duration_seconds": 128.97
+    }
+  ],
+  "tdd": {
+    "red": "new test failed at the independent manifest digest assertion using a zero-digest sentinel",
+    "green": "same test passed with frozen digest 99d8170e454b4e55634f91765e27457c9d45b08cd48a5a1f7f0bb3b531b52e21",
+    "existing_task11_tests_modified": false
+  },
+  "contract_deltas": [],
+  "problems": [],
+  "verification": {
+    "git_diff_check": "PASS",
+    "changed_path_audit": "PASS: only tests/gate0/unit/test_evidence_constants.py; inside exclusive domain",
+    "write_scope": "PASS: no product source modified",
+    "push_status": "NOT_ATTEMPTED",
+    "canonical_main_integration": "NOT_AUTHORIZED"
+  },
+  "durable_handoff": ".orchestration/remaining-work/runs/H3-A07/worker-handoff.json",
+  "unlocks": [],
+  "async_review": "BUILD_GREEN candidate ready for root to enqueue one feature-level review on the VERIFY frontier"
+}

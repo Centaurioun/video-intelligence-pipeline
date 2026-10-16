@@ -658,6 +658,33 @@ def test_handoff_acceptance_is_registered_referent_identity():
     ) is None
 
 
+def test_registry_has_no_projection_or_primitive_byte_fallback(monkeypatch):
+    boundary = _boundary()
+    context, primitive, capability, handoff = _direct_n4a_handoff(boundary)
+    boundary._bind_n4a_handoff(capability, handoff)
+    with boundary._REGISTRY_LOCK:
+        registered = boundary._REGISTRY[id(capability)]
+    assert registered[0] is capability
+    assert registered[5] is primitive
+    assert isinstance(registered[6], tuple)
+    assert isinstance(registered[6][0], weakref.ReferenceType)
+    assert registered[6][0]() is handoff
+    assert all(value is not handoff.projection for value in registered)
+
+    def forbidden_compatibility_lookup(_record):
+        raise AssertionError("N4B attempted a compatibility primitive fallback")
+
+    monkeypatch.setattr(boundary, "_take_compatibility_primitive", forbidden_compatibility_lookup)
+    assert boundary._claim_n4a_lifecycle(
+        capability, context, claimant="n4b_seal", handoff=handoff,
+    ) is None
+    with boundary._REGISTRY_LOCK:
+        claimed = boundary._REGISTRY[id(capability)]
+    assert claimed[4] is True
+    assert claimed[5] is None
+    assert claimed[6][0]() is handoff
+
+
 def test_shared_lifecycle_helper_allows_exactly_one_direct_claim(monkeypatch):
     boundary = _boundary()
     context, primitive, capability, handoff = _direct_n4a_handoff(boundary)
@@ -1291,6 +1318,19 @@ def test_seal_n4b_builds_exact_additive_tree(n4a_lineage, monkeypatch):
         "CodeDirectory", "Entitlements.blob", "DER-Entitlements.blob", "identity.json"))
     assert seen == [result.transient_application]
     from gate0.feasibility import macos_stage_b_evidence_git as seal_git
+    inherited = seal_mod._tree_entries(n4a_lineage["anchor"].commit_sha)
+    committed = seal_mod._tree_entries(sealed.commit_sha)
+    committed_by_path = {path: (mode, oid) for path, mode, oid in committed}
+    assert all(committed_by_path[path] == (mode, oid) for path, mode, oid in inherited)
+    assert {path for path, _, _ in committed} == {
+        *(path for path, _, _ in inherited),
+        *(f"S9/{name}" for name in (
+            "executable-code-region.bin", "Info.plist", "CodeResources",
+            "superblob-index.bin", "CodeDirectory", "Entitlements.blob",
+            "DER-Entitlements.blob", "identity.json",
+        )),
+    }
+    assert sealed.tree_sha == seal_git.commit_tree(sealed.commit_sha)
     assert seal_git.commit_parent(sealed.commit_sha) == n4a_lineage["anchor"].commit_sha
     expected = (
         result.n4b_handoff.projection.executable_code_region_bytes,
@@ -1304,6 +1344,30 @@ def test_seal_n4b_builds_exact_additive_tree(n4a_lineage, monkeypatch):
     )
     for path, data in zip(sealed.projection_members, expected):
         assert seal_git.read_blob_at(sealed.commit_sha, path) == data
+    identity = json.loads(seal_git.read_blob_at(sealed.commit_sha, "S9/identity.json"))
+    assert not {"commit_sha", "tree_sha", "post_b_identity"} & identity.keys()
+    assert sealed.commit_sha not in repr(identity) and sealed.tree_sha not in repr(identity)
+
+
+def test_refused_seal_leaves_no_partial_b(n4a_lineage, monkeypatch):
+    boundary, seal_mod, result = _produce_registered_n4a_handoff(n4a_lineage, monkeypatch)
+    projection = result.n4b_handoff.projection
+    object.__setattr__(projection, "executable_code_region_bytes", b"")
+    writes = []
+    original_git_input = seal_mod._git_input
+
+    def record_git_input(argv, input_bytes=None):
+        if argv and argv[0] in {"hash-object", "mktree", "commit-tree"}:
+            writes.append(argv)
+        return original_git_input(argv, input_bytes)
+
+    monkeypatch.setattr(seal_mod, "_git_input", record_git_input)
+    with pytest.raises(EvidenceDagError, match="projection member executable_code_region"):
+        seal_mod.seal_n4b(n4a_lineage["anchor"], result.n4b_handoff)
+    assert writes == []
+    with boundary._REGISTRY_LOCK:
+        record = boundary._REGISTRY[id(result.seal_capability)]
+    assert record[4] is True and record[5] is None
 
 
 def _produce_registered_n4a_handoff(n4a_lineage, monkeypatch):
