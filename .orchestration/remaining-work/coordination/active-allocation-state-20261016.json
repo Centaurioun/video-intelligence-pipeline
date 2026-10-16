@@ -1,7 +1,7 @@
 {
   "schema_version": "remaining-work-coordinator-allocation.v1",
   "goal_id": "OWNER-GOAL-UNBLOCK-PORTFOLIO-USING-EXISTING-COORDINATORS",
-  "as_of_utc": "2026-10-16T12:35:37Z",
+  "as_of_utc": "2026-10-16T16:40:34Z",
   "canonical_main": {
     "sha": "5f65c845811af727af8c1ef92c5673669255866a",
     "tree": "4c476610072bc2c14f19fe37b8aa47e9d29447bf"
@@ -18,7 +18,7 @@
       ".orchestration/remaining-work/prompts/index.json",
       ".orchestration/remaining-work/coordination/"
     ],
-    "active_task": "F01 run04 is terminal NEEDS_WORK with the exact review disposition recorded; no active F01 writer/lease. F02 remains unadmitted pending accepted F01 and reconciled C04/E05 dependencies."
+    "active_task": "Owner continuation received. F01 run05 remains the same allocation with its existing exclusive paths; H0 packet preflight PASS. Fresh worker binding, committed packet/workspace preflight and one-slot lease are pending before source writes/tests. F02 remains unadmitted pending accepted F01 and reconciled C04/E05 dependencies."
   },
   "area_coordinators": [
     {
@@ -30,7 +30,7 @@
         "H3-A",
         "H3-D"
       ],
-      "status": "ACTIVE AREA COORDINATOR; A07 exact-candidate receipt audit and feature review completed; no active A07 writer or lease",
+      "status": "B04 READ_ONLY ACCEPTANCE RECONCILIATION COMPLETE; evidence supports a controller decision, no active source writer or resource lease",
       "write_rule": "no shared controller-state or Atlas writes"
     },
     {
@@ -42,7 +42,7 @@
         "H3-C",
         "H3-F"
       ],
-      "status": "PRIOR GATE 2 GOAL BLOCKED AND TERMINAL; F01 placeholder-parity audit completed; successor packet is prepared and awaiting H0 committed admission/preflight; no active F01 writer or lease",
+      "status": "ACTIVE F01 RUN05 CONTINUATION PREPARATION; prior H4 is terminal; no current source writer or lease; existing path allocation retained; F02 remains unadmitted",
       "write_rule": "no shared controller-state or Atlas writes"
     }
   ],
@@ -719,7 +719,19 @@
       "lease_identity": "H3-F01-SCHEMA-RUNTIME-REPAIR-20261016-01:LIGHTWEIGHT_CPU_TEST:1",
       "preflight_status": "PACKET_PASS; workspace identity clean at base before edits",
       "candidate_commit": "ca7a125f0e85dd42e0c341b7ea4357b320a272fe",
-      "receipt_blob": "af36e3d6242aaeb60ee567e57674a20675ac104c"
+      "receipt_blob": "af36e3d6242aaeb60ee567e57674a20675ac104c",
+      "path_release_status": "RELEASED_BY_H0; worker turn is terminal, exact candidate and changed paths are preserved, and its assigned worktree was independently verified clean at ca7a125f0e85dd42e0c341b7ea4357b320a272fe; no follow-on writer was admitted on that repair run",
+      "path_release_evidence": {
+        "terminal_worker_thread_id": "01a1445b-b2a0-7ac3-a330-2e8cd4f64e79",
+        "terminal_candidate_sha": "ca7a125f0e85dd42e0c341b7ea4357b320a272fe",
+        "terminal_candidate_tree": "ce02d23b841811a5adbc193909698b8109e6d60e",
+        "terminal_worktree": "/Users/yusuf/.codex/worktrees/275b/video-intelligence-pipeline",
+        "terminal_branch": "codex/h3-f01-schema-runtime-repair-20261016",
+        "worktree_clean_at_terminal": true,
+        "controller_release_owner": "Coordinator #7 H0",
+        "released_for_run": "H3-F01-PLACEHOLDER-PARITY-MATERIALIZATION-20261016-05",
+        "prior_candidate_disposition": "NEEDS_WORK input only; no acceptance or materialization implied"
+      }
     },
     {
       "run_id": "H3-A07-TASK11-12-20261016",
@@ -958,13 +970,12 @@
       "run_id": "H3-F01-PLACEHOLDER-PARITY-MATERIALIZATION-20261016-05",
       "task_id": "H3-F01",
       "lane": "REPAIR",
-      "status": "ADMITTED_PENDING_NATIVE_BINDING_AND_PREFLIGHTS",
+      "status": "RESUMED_PREPARATION; same run05 allocation; packet preflight PASS; committed packet, fresh worker binding, workspace PASS, and one-slot lease required before source writes/tests",
       "base_commit": "5f65c845811af727af8c1ef92c5673669255866a",
       "base_tree": "4c476610072bc2c14f19fe37b8aa47e9d29447bf",
       "candidate_sha": "NOT_CREATED",
       "branch": "codex/h3-f01-materialization-parity-20261016-05",
-      "worktree": "NOT_OBSERVED",
-      "native_thread_id": "NOT_OBSERVED",
+      "worktree": "/Users/yusuf/.codex/worktrees/843d/video-intelligence-pipeline",
       "overlay_ref": ".orchestration/remaining-work/prompts/H3-F01/overlay-placeholder-parity-materialization-20261016-v5.json",
       "exclusive_paths": [
         "src/gate2/__init__.py",
@@ -978,13 +989,27 @@
         ".orchestration/remaining-work/runs/H3-F01/placeholder-parity-materialization-20261016-05/"
       ],
       "resource_class": "LIGHTWEIGHT_CPU_TEST",
-      "reserved_slots": 1,
+      "reserved_slots": 0,
       "active_lease_slots": 0,
       "atlas_class_capacity": 16,
       "owner_authorization_ref": ".orchestration/remaining-work/reconciliation/h3-f01-placeholder-parity-owner-authorization-20261016-05.json",
       "problem_id": "H3-F01-SCHEMA-RUNTIME-001",
       "canonical_main_integration": "NOT_AUTHORIZED",
-      "source_materialization_from": "a9f79e271804d3e01a8766f6d42b62cc54556f38"
+      "source_materialization_from": "a9f79e271804d3e01a8766f6d42b62cc54556f38",
+      "binding_thread_role": "PRIOR READ_ONLY PREFLIGHT; TERMINAL; NOT SOURCE WRITER",
+      "binding_head": "b4f6868ef4db043b26b32014a7bf4ea0cc00a38e",
+      "binding_tree": "01fb9a88ba6fcadbf9fc482c6b47ebecaaca280f",
+      "lease_status": "NOT_ISSUED; no tests started; issue one slot after fresh worker binding and PASS/PASS preflights",
+      "lease_started_at_utc": "NOT_STARTED",
+      "packet_preflight": "PASS after explicit Owner continuation against origin/main 5f65c845811af727af8c1ef92c5673669255866a",
+      "workspace_preflight": "PENDING after H0 packet commit; rerun on same allocated worktree before worker dispatch",
+      "prior_binding_thread_id": "01a144c2-55e9-7272-849d-55e29e727d64",
+      "binding_thread_id": "NOT_BOUND; fresh same-lane H4 pending",
+      "writer_area_owner": "Coordinator #6",
+      "writer_kind": "prior H4 TERMINAL; fresh H4 under Coordinator #6 pending",
+      "worker_subagent_identity": "PRIOR TERMINAL /root/f01_whole_token_run05; fresh same-lane H4 pending",
+      "worker_native_thread_id": "NOT_APPLICABLE; H4 subagent is not a native H3 thread",
+      "path_transfer": "The same run05 exclusive path allocation is retained. Prior H4 is terminal and is not reused. Coordinator #6 accepted continuation; one fresh H4 may take this same allocation only after H0 commits the refreshed packet, workspace preflight passes, and a one-slot lease is recorded. No competing F01 writer observed."
     }
   ],
   "unresolved_creation_requests": [
@@ -1078,7 +1103,7 @@
       "run_id": "H3-F01-PLACEHOLDER-PARITY-MATERIALIZATION-20261016-05",
       "task_id": "H3-F01",
       "area_owner": "Coordinator #6 (Gate 2); H0 admission/controller #7",
-      "status": "ADMITTED_PENDING_NATIVE_BINDING_AND_PREFLIGHTS",
+      "status": "RESUMED_PREPARATION; existing allocation retained; packet PASS; fresh worker/workspace preflight/lease pending",
       "branch": "codex/h3-f01-materialization-parity-20261016-05",
       "overlay_ref": ".orchestration/remaining-work/prompts/H3-F01/overlay-placeholder-parity-materialization-20261016-v5.json",
       "admission_ref": ".orchestration/remaining-work/reconciliation/h3-f01-placeholder-parity-admission-20261016-05.json",
@@ -1097,10 +1122,17 @@
         ".orchestration/remaining-work/runs/H3-F01/placeholder-parity-materialization-20261016-05/"
       ],
       "resource_class": "LIGHTWEIGHT_CPU_TEST",
-      "reserved_slots": 1,
+      "reserved_slots": 0,
       "active_lease_slots": 0,
-      "worker_native_thread_id": "NOT_OBSERVED",
-      "worktree": "NOT_OBSERVED"
+      "worker_native_thread_id": "NOT_APPLICABLE; H4 subagent",
+      "worker_subagent_identity": "PRIOR TERMINAL /root/f01_whole_token_run05; fresh same-lane worker pending",
+      "worktree": "/Users/yusuf/.codex/worktrees/843d/video-intelligence-pipeline",
+      "prior_binding_thread_id": "01a144c2-55e9-7272-849d-55e29e727d64",
+      "binding_thread_id": "NOT_BOUND; fresh same-lane H4 pending",
+      "binding_head": "b4f6868ef4db043b26b32014a7bf4ea0cc00a38e",
+      "binding_tree": "01fb9a88ba6fcadbf9fc482c6b47ebecaaca280f",
+      "worker_kind": "prior H4 terminal; same-lane replacement pending",
+      "path_transfer": "Exclusive run05 paths remain allocated to this same F01 lane and are not released. Coordinator #6 accepted continuation. A fresh worker identity must be recorded before source writes; no duplicate F01 task is created."
     }
   ],
   "resource_summary": {

@@ -6,7 +6,8 @@
   "source_instructions": [
     "CURRENT GOAL ADDENDUM — COORDINATOR #6 GATE 2 STALL HANDOFF: one exclusive eligible F01 candidate owner resolves the NEEDS_WORK findings",
     "Owner clarification: Adopt whole-token semantics; change runtime and schema",
-    "Owner decision: prepare a non-main, lineage-preserving F01 materialization candidate for review"
+    "Owner decision: prepare a non-main, lineage-preserving F01 materialization candidate for review",
+    "OWNER GOAL — TWO-FRONT H3 RECOVERY, VERIFICATION AND CONTROLLED CONVERGENCE: reproduce and resolve the three bounded F01 integrity/schema findings within the frozen H3-F01 contract"
   ],
   "task_id": "H3-F01",
   "run_id": "H3-F01-PLACEHOLDER-PARITY-MATERIALIZATION-20261016-05",
@@ -24,8 +25,9 @@
   },
   "authorized_operations": [
     "Materialize only the listed exact F01 source/test blobs from the reviewed run04 candidate as inputs to a fresh current-main-based non-main candidate, recording each source blob identity.",
+    "Add a regression test proving a sealed FrozenPreregistration payload cannot be mutated to diverge from its freeze_digest, and implement the smallest contract-preserving immutable-payload fix if reproduced.",
     "Change runtime and schema placeholder checks to whole-token semantics as directed by Owner.",
-    "Add focused unit/integration parity controls for exact whole-token rejection and embedded-token acceptance in all affected identifier fields.",
+    "Reconcile Python identifier matching with portable ASCII case-insensitive schema semantics, including Unicode case-fold boundary cases; add focused unit/integration parity controls for exact whole-token rejection and embedded-token acceptance in all affected identifier fields.",
     "Run the exact focused synthetic F01 suite named by core and write one exact candidate-bound receipt."
   ],
   "exclusive_write_paths": [
@@ -53,5 +55,10 @@
     "No measurement behavior changes beyond exact materialization.",
     "No canonical-main integration, Gate promotion, protected media, provider/model activity, or destructive Git."
   ],
-  "authorization_basis": "Owner explicitly directed resolution of the F01 NEEDS_WORK finding and selected whole-token semantics; F01 core authorizes these implementation and focused-test paths. Historical run04 remains NEEDS_WORK and is not silently adopted."
+  "authorization_basis": "The current Owner Goal explicitly authorizes isolated synthetic reproduction, regression tests, and bounded repair of findings A/B/C within the H3-F01 frozen write domain. The Owner's whole-token decision and exact approved vocabulary govern identifier fields; the F01 core governs freeze/digest integrity. Historical run04 remains NEEDS_WORK input only and is not silently adopted.",
+  "identifier_placeholder_policy": {
+    "tokens_ascii_case_insensitive": ["null", "none", "todo", "tbd", "xxx", "placeholder", "changeme", "unknown", "example"],
+    "matching": "exact whole-token only after existing boundary-whitespace validation; embedded occurrences are accepted",
+    "scope": "identifier fields validated by _IDENTIFIER and schema $defs.identifier/metricId; existing recursive value-placeholder and zero-digest rules remain unchanged"
+  }
 }

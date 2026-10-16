@@ -1,7 +1,7 @@
 {
   "schema_version": "remaining-work-reconciliation.v1",
   "reconciliation_id": "H0-H3-F01-PLACEHOLDER-PARITY-ADMISSION-20261016-05",
-  "recorded_at_utc": "2026-10-16T13:05:00Z",
+  "recorded_at_utc": "2026-10-16T16:37:37Z",
   "task_id": "H3-F01",
   "run_id": "H3-F01-PLACEHOLDER-PARITY-MATERIALIZATION-20261016-05",
   "lane": "REPAIR",
@@ -9,7 +9,7 @@
     "thread_id": "01a1407f-fb5e-7913-91da-f74bff172210",
     "project_id": "1c15c3b9-5df2-46fb-9d3b-285b8c2189ee",
     "execution_branch": "integration/h0-remaining-work-convergence-20261016",
-    "prepared_from_head": "a269f339e502c62c75897bcad9a7b13b6ad2cda4",
+    "prepared_from_head": "b4f6868ef4db043b26b32014a7bf4ea0cc00a38e",
     "sole_shared_controller_writer": "Coordinator #7"
   },
   "canonical_main": {
@@ -92,30 +92,32 @@
   ],
   "owner_contract_decision": "WHOLE_TOKEN_SEMANTICS; runtime, schema, and focused parity tests must agree",
   "worker": {
-    "native_thread_id": "NOT_CREATED",
+    "native_thread_id": "NOT_APPLICABLE; bounded H4 subagent under Coordinator #6",
+    "subagent_identity": "/root/f01_whole_token_run05",
     "project_id": "1c15c3b9-5df2-46fb-9d3b-285b8c2189ee",
     "host": "local",
     "branch": "codex/h3-f01-materialization-parity-20261016-05",
-    "worktree": "NOT_OBSERVED",
-    "initial_head": "NOT_OBSERVED",
-    "initial_tree": "NOT_OBSERVED",
-    "initial_clean": "NOT_OBSERVED",
-    "status": "PENDING_NATIVE_BINDING"
+    "worktree": "/Users/yusuf/.codex/worktrees/843d/video-intelligence-pipeline",
+    "initial_head": "b4f6868ef4db043b26b32014a7bf4ea0cc00a38e",
+    "initial_tree": "01fb9a88ba6fcadbf9fc482c6b47ebecaaca280f",
+    "initial_clean": true,
+    "native_binding": "NOT_REQUIRED_FOR_OWNER_AUTHORIZED_H4_FALLBACK; native binder 01a144c2-55e9-7272-849d-55e29e727d64 is terminal and not the writer",
+    "status": "PRIOR_H4_TERMINAL; no source writes; continuation accepted for same run05 allocation, fresh worker binding pending"
   },
   "resource_lease": {
     "class": "LIGHTWEIGHT_CPU_TEST",
     "slots": 1,
     "capacity": 16,
-    "status": "RESERVED_PENDING_PACKET_AND_WORKSPACE_PREFLIGHT",
+    "status": "NOT_ISSUED; no tests started; one-slot lease to be issued only after fresh worker binding and PASS/PASS preflights",
     "active_slots_before": 0,
     "policy": "docs/portfolio/portfolio-v1/resource-policy-v5.yaml"
   },
   "preflights": {
-    "packet": "PENDING_AFTER_COMMIT",
-    "workspace": "PENDING_NATIVE_BINDING"
+    "packet": "PASS after Owner continuation; origin/main 5f65c845811af727af8c1ef92c5673669255866a; exact core and consumed contracts match",
+    "workspace": "PENDING after committed packet reconciliation; re-run against the same clean reserved run05 worktree before dispatch"
   },
   "test_command": "PYTHONPATH=src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/gate2/unit/test_measure.py tests/gate2/unit/test_preregistration.py tests/gate2/integration/test_preregistration_contract.py",
-  "status": "ADMITTED_PENDING_NATIVE_BINDING_AND_PREFLIGHTS",
+  "status": "RESUMED_PREPARATION; same run05 allocation and exclusive paths retained; packet preflight PASS; source execution awaits committed packet, fresh worker binding, workspace PASS and one-slot lease",
   "limits": [
     "Historical run04 remains NEEDS_WORK input only.",
     "F02 remains blocked by its hard dependencies and receives no changes.",

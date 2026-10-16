@@ -1,6 +1,6 @@
 {
   "schema_version": "remaining-work-controller-state.v1",
-  "stage": "F01 run05 current-main materialization admitted pending native binding and preflights; F02 remains unadmitted pending hard dependencies and separate test-only repair packet",
+  "stage": "F01 run05 resumed after explicit Owner continuation; packet preflight PASS; exact reserved worktree reverified clean; H0 packet commit and workspace preflight pending; no active test lease",
   "current_resource_policy_ref": "docs/portfolio/portfolio-v1/resource-policy-v5.yaml",
   "design_ref": "docs/superpowers/specs/2026-10-03-remaining-work-execution-atlas-and-parallel-verification-design.md",
   "implementation_plan_ref": "docs/superpowers/plans/2026-10-03-remaining-work-execution-atlas-implementation-plan.md",
@@ -36,5 +36,5 @@
   "active_recovery_prompt_refs": [],
   "reconciliation_verification_ref": ".orchestration/remaining-work/reconciliation/batch-002-reconciliation-20261003.json",
   "current_launch_pack_state": "GENERATED_NOT_DISPATCHED",
-  "active_task": "No active F01 writer or test lease. F01 requires fresh owner-authorized scope to address schema/runtime parity; F02 remains pending accepted F01 and reconciled C04/E05 dependencies."
+  "active_task": "Continue the existing H3-F01 run05 allocation on its reserved isolated branch/worktree. Coordinator #6 accepted the continuation; the terminal prior H4 is not reused. H0 packet preflight passes; commit the refreshed packet, rerun workspace preflight, bind one fresh H4 writer to the same allocation, and issue one LIGHTWEIGHT_CPU_TEST slot before source writes/tests. F02 remains unadmitted pending accepted F01 and reconciled C04/E05 dependencies."
 }

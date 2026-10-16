@@ -25,7 +25,7 @@
     "gate2_measurement_schema_candidate": "0bf2b12cd75a0d72e815e82089f180a7d5e04070"
   },
   "branch": "codex/h3-f01-materialization-parity-20261016-05",
-  "worktree": null,
+  "worktree": "/Users/yusuf/.codex/worktrees/843d/video-intelligence-pipeline",
   "open_problem_ids": [
     "H3-F01-SCHEMA-RUNTIME-001"
   ],
@@ -34,7 +34,7 @@
     "LIGHTWEIGHT_CPU_TEST": 16
   },
   "resolved_model_identity": "gpt-6-luna | reasoning=medium | family=LUNA",
-  "reconciled_at_head": "a269f339e502c62c75897bcad9a7b13b6ad2cda4",
+  "reconciled_at_head": "b4f6868ef4db043b26b32014a7bf4ea0cc00a38e",
   "owner_authorization_record_ref": ".orchestration/remaining-work/reconciliation/h3-f01-placeholder-parity-owner-authorization-20261016-05.json",
   "requested_operation_class": "IMPLEMENTATION_AND_TEST_EXECUTION",
   "exclusive_paths": [
@@ -55,10 +55,11 @@
     ".orchestration/remaining-work/prompts/H3-F01/core.json",
     ".orchestration/remaining-work/reconciliation/h0-f01-placeholder-parity-run04-review-disposition-20261016.json",
     ".orchestration/remaining-work/reconciliation/h3-f01-placeholder-parity-owner-authorization-20261016-04.json",
+    ".orchestration/remaining-work/reconciliation/h3-f01-placeholder-parity-owner-authorization-20261016-05.json",
     "docs/portfolio/portfolio-v1/resource-policy-v5.yaml"
   ],
   "frozen_core_sha256": "ce49ae74ebc78d5642d957684fafc170c7bbbd15ce09b452d396861d15695693",
-  "scope": "Current-main-based F01 successor materialization. Preserve exact source lineage from NEEDS_WORK run04 candidate a9f79e2 as input only, then resolve the exact schema/runtime disagreement under Owner-selected whole-token semantics. No F02 admission or Gate-2 acceptance is claimed.",
+  "scope": "Continue the existing current-main-based F01 run05 allocation. Materialize exact source blobs from NEEDS_WORK run04 candidate a9f79e2 as inputs only, recording each identity. Reproduce and, if confirmed, repair FrozenPreregistration post-seal nested payload mutation that can stale freeze_digest. Resolve measurement and preregistration identifier parity using the Owner-approved exact trimmed ASCII-case-insensitive tokens null, none, todo, tbd, xxx, placeholder, changeme, unknown, example; reject those whole tokens and accept embedded occurrences. Align runtime matching with portable ASCII schema behavior, including Unicode case-fold boundaries. Keep recursive value-placeholder and zero-digest rules unchanged. No F02 admission or Gate-2 acceptance is claimed.",
   "test_command": "PYTHONPATH=src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/gate2/unit/test_measure.py tests/gate2/unit/test_preregistration.py tests/gate2/integration/test_preregistration_contract.py",
   "prohibited": [
     "F02 implementation or tests",
