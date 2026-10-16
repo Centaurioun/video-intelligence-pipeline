@@ -323,7 +323,7 @@
       "atlas_state": "VERIFY_READY",
       "executor_mode": "PARALLEL_PORTFOLIO",
       "resource_class": "LIGHTWEIGHT_CPU_TEST",
-      "overlay_ref": ".orchestration/remaining-work/prompts/H3-F01/overlay-exact-candidate-verify-20261016.json"
+      "overlay_ref": ".orchestration/remaining-work/prompts/H3-F01/overlay-exact-candidate-reconcile-20261016.json"
     },
     {
       "task_id": "H3-F02",

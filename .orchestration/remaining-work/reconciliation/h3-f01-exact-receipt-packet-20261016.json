@@ -1,0 +1,57 @@
+{
+  "schema_version": "remaining-work-reconciliation.v1",
+  "reconciliation_id": "H0-H3-F01-EXACT-RECEIPT-PACKET-20261016-01",
+  "recorded_at_utc": "2026-10-16T10:50:37Z",
+  "controller_thread_id": "01a1407f-fb5e-7913-91da-f74bff172210",
+  "controller_head_before_commit": "eac82acdccf77f5fd8a7f17d956dc921a4a7dbb6",
+  "task_id": "H3-F01",
+  "task_candidate": {
+    "sha": "90c127d3926e3bb8e3c9c94025137b57e9c0d76e",
+    "tree": "9b786edb27bd3ac22f3934b12f2e53f5e9cbd096",
+    "materialization_receipt_commit": "50c78a19ca643ca56a9b2e2fbba38f0681357a2f",
+    "receipt_tree": "fc97672aed10c9e341f2a8ba3a80c5b768670687",
+    "receipt_blob": "27079eba04947794b69523c12e30bcff984c3f65"
+  },
+  "review_findings": [
+    "candidate state.json carries status BUILD_GREEN and generation fefa5c432bbc971cd83b5b233451be893bb47870 rather than 90c127d; preserve as historical and non-authoritative",
+    "candidate contains eight product/schema/test paths; prior receipt omitted src/gate2/__init__.py blob 0b3130d09a93ed38490c7402e3b7a8973f0ed220",
+    "prior repair review names e3e9137a06a517b324a824fd70fc77cc41cab9dc and remains historical"
+  ],
+  "owner_directive_scope": "CURRENT GOAL ADDENDUM \u2014 COORDINATOR #6 GATE 2 STALL HANDOFF: one exclusive F01 candidate owner resolves NEEDS_WORK and establishes exact candidate/receipt/test consistency",
+  "scope": [
+    "one run-dir-only exact candidate verification receipt",
+    "frozen focused synthetic F01 test command",
+    "compileall -q src/gate2",
+    "git diff --check"
+  ],
+  "exclusions": [
+    "no product/source/schema/test edits",
+    "no F02 work",
+    "no operational trust/grant initialization",
+    "no Gate promotion",
+    "no canonical-main integration"
+  ],
+  "exclusive_assignment": {
+    "thread_id": "01a14451-d46f-7a21-befe-adb58dbae7f0",
+    "project_id": "1c15c3b9-5df2-46fb-9d3b-285b8c2189ee",
+    "worktree": "/Users/yusuf/.codex/worktrees/7725/video-intelligence-pipeline",
+    "verified_head": "50c78a19ca643ca56a9b2e2fbba38f0681357a2f",
+    "verified_tree": "fc97672aed10c9e341f2a8ba3a80c5b768670687",
+    "status": "clean; currently must be switched to exact 90c candidate and new branch before workspace preflight"
+  },
+  "resource": {
+    "class": "LIGHTWEIGHT_CPU_TEST",
+    "reserved_slots": 1,
+    "active_slots": 0,
+    "v5_capacity": 16
+  },
+  "authorization": {
+    "existing_owner_scope_path": ".orchestration/remaining-work/reconciliation/h3-f01-exact-candidate-owner-authorization-20261016.json",
+    "sha256": "61f2e3a0ed0714162ce170962cacd149d695521735cb9c28c216916fcfb356e5",
+    "owner_addendum_is_direct_authorization": true,
+    "cryptographic_grant": "NOT_ISSUED"
+  },
+  "status": "PREPARED_NOT_ADMITTED; do not test until refreshed packet and workspace preflight both pass",
+  "overlay_ref": ".orchestration/remaining-work/prompts/H3-F01/overlay-exact-candidate-reconcile-20261016.json",
+  "run_id": "H3-F01-EXACT-VERIFY-20261016-03"
+}

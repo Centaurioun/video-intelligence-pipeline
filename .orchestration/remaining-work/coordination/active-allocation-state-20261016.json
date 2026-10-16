@@ -1,7 +1,7 @@
 {
   "schema_version": "remaining-work-coordinator-allocation.v1",
   "goal_id": "OWNER-GOAL-UNBLOCK-PORTFOLIO-USING-EXISTING-COORDINATORS",
-  "as_of_utc": "2026-10-16T10:43:37Z",
+  "as_of_utc": "2026-10-16T10:50:37Z",
   "canonical_main": {
     "sha": "5f65c845811af727af8c1ef92c5673669255866a",
     "tree": "4c476610072bc2c14f19fe37b8aa47e9d29447bf"
@@ -18,7 +18,7 @@
       ".orchestration/remaining-work/prompts/index.json",
       ".orchestration/remaining-work/coordination/"
     ],
-    "active_task": "H0 owns shared controller state. H3-A06 Task9/Task10 workers are terminal; leases and paths released. A06 remains READY pending a uniquely identified exact-candidate Task9 rerun or durable run chronology. H3-F01 90c remains NEEDS_WORK pending exact blob/receipt reconciliation and fresh admission. No source-writing lane is currently active."
+    "active_task": "H0 A06 closure candidate eac82ac is local; A06 leases released. H3-F01 has one verified native worker and a prepared run-record-only exact-candidate verification packet; no test lease is active until exact HEAD/branch workspace preflight passes. #5 and #6 have accepted separate bounded read-only tasks and are returning final handoffs."
   },
   "area_coordinators": [
     {
@@ -532,6 +532,49 @@
       "preflight_controller_head": "6b1469a22b4e375d923ebdb9ddb31e2a8c838fa6",
       "preflight_dirty_atlas_pointer": false,
       "path_release": "2026-10-16T10:43:37Z; untracked receipt preserved and excluded from committed evidence"
+    },
+    {
+      "run_id": "H3-F01-EXACT-VERIFY-20261016-03",
+      "owner": "Coordinator #7 H0 admission; H3-F01 worker thread 01a14451-d46f-7a21-befe-adb58dbae7f0",
+      "status": "PREPARED_NOT_ADMITTED; exact native thread/worktree verified; waiting for workspace rebind and preflight; ZERO ACTIVE LEASE",
+      "task_id": "H3-F01",
+      "lane": "VERIFY",
+      "base_commit": "5f65c845811af727af8c1ef92c5673669255866a",
+      "base_tree": "4c476610072bc2c14f19fe37b8aa47e9d29447bf",
+      "candidate_generation": "90c127d3926e3bb8e3c9c94025137b57e9c0d76e",
+      "candidate_tree": "9b786edb27bd3ac22f3934b12f2e53f5e9cbd096",
+      "candidate_dependency_heads": {},
+      "frozen_core_sha256": "ce49ae74ebc78d5642d957684fafc170c7bbbd15ce09b452d396861d15695693",
+      "overlay_ref": ".orchestration/remaining-work/prompts/H3-F01/overlay-exact-candidate-reconcile-20261016.json",
+      "branch": "codex/h3-f01-exact-receipt-verify-20261016",
+      "worktree": "/Users/yusuf/.codex/worktrees/7725/video-intelligence-pipeline",
+      "worker_thread_id": "01a14451-d46f-7a21-befe-adb58dbae7f0",
+      "client_thread_key": "client-new-thread:8741a352-ec8b-442c-bcc5-44eb6abfbbac",
+      "client_thread_key_mapping": "NOT_OBSERVED; actual native thread identity independently verified from direct worker report and live inventory",
+      "exclusive_paths": [
+        ".orchestration/remaining-work/runs/H3-F01/"
+      ],
+      "read_only_paths": [
+        "src/gate2/__init__.py",
+        "src/gate2/measure.py",
+        "src/gate2/preregistration.py",
+        "schemas/gate2/measurement.json",
+        "schemas/gate2/preregistration.json",
+        "tests/gate2/unit/test_measure.py",
+        "tests/gate2/unit/test_preregistration.py",
+        "tests/gate2/integration/test_preregistration_contract.py"
+      ],
+      "resource_class": "LIGHTWEIGHT_CPU_TEST",
+      "active_lease_slots": 0,
+      "reserved_active_task_slots": 1,
+      "atlas_class_capacity": 16,
+      "resolved_model_identity": "gpt-6-luna | reasoning=medium | family=LUNA",
+      "owner_authorization_sha256": "61f2e3a0ed0714162ce170962cacd149d695521735cb9c28c216916fcfb356e5",
+      "canonical_main_integration": "NOT_AUTHORIZED",
+      "controller_base_sha": "5f65c845811af727af8c1ef92c5673669255866a",
+      "reconciled_at_head": "eac82acdccf77f5fd8a7f17d956dc921a4a7dbb6",
+      "verification_preflight_status": "packet preflight PASS on previous overlay; refreshed overlay packet/workspace preflight NOT_RUN pending commit and HEAD switch to exact candidate",
+      "owner_scope": "metadata/receipt reconciliation under exact run directory plus frozen focused synthetic tests; no product/source/schema/test path edits"
     }
   ],
   "unresolved_creation_requests": [
@@ -568,6 +611,11 @@
       "status": "AMBIGUOUS_BLOCKED_NOT_RESOLVED",
       "native_thread_id": "NOT_OBSERVED",
       "note": "Existing task verification used authorized manual H4 fallback; no resolver, retry, or identity mapping was used."
+    },
+    {
+      "client_thread_id": "client-new-thread:8741a352-ec8b-442c-bcc5-44eb6abfbbac",
+      "status": "AMBIGUOUS_NOT_RESOLVED; direct worker response/live inventory separately establish thread 01a14451-d46f-7a21-befe-adb58dbae7f0, but no supported resolver maps the client key",
+      "native_thread_id": "NOT_OBSERVED_FOR_CLIENT_KEY"
     }
   ],
   "limits": [
