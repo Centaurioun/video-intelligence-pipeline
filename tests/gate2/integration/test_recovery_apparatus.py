@@ -27,7 +27,7 @@ def recovery_api():
 
 def binding(api, **updates):
     fields = dict(
-        f01_sha="cf8567cbbba321e79059b5e029e58c326dee9d01",
+        f01_sha="345f9526d54f4fbd582c15f4f0b613bc8ab3996e",
         c04_sha="5d482a1016b97d663c57ad31d8bac21c19c8c799",
         e05_sha="e52b91d38a9f9c6651a4203eccbe59b03d908905",
         workload_digest="1" * 64,
@@ -40,6 +40,10 @@ def binding(api, **updates):
     )
     fields.update(updates)
     return api.RecoveryBinding(**fields)
+
+
+def test_default_binding_uses_accepted_f01_sha():
+    assert binding(recovery_api()).f01_sha == "345f9526d54f4fbd582c15f4f0b613bc8ab3996e"
 
 
 class FakeC04Adapter:

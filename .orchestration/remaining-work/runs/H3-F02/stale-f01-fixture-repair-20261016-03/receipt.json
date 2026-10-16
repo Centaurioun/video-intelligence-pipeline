@@ -1,0 +1,52 @@
+{
+  "schema_version": "h3-f02-stale-f01-fixture-repair-receipt.v1",
+  "run_id": "H3-F02-STALE-F01-FIXTURE-REPAIR-20261016-03",
+  "task_id": "H3-F02",
+  "repair_generation": "03",
+  "status": "CANDIDATE_REPAIR_COMPLETE_PENDING_H0_VERIFICATION",
+  "base": {
+    "sha": "d163981aa1adcf4248ded1b49738a8ace0130538",
+    "tree": "cf1ee510fc762691f708e6e696fde5d6b864c157",
+    "branch": "codex/h3-f02-refusal-receipt-linkage-20261016",
+    "worktree": "/Users/yusuf/.codex/worktrees/h3-f02-receipt-linkage-repair/video-intelligence-pipeline"
+  },
+  "dependencies": {
+    "H3-F01": {"sha": "345f9526d54f4fbd582c15f4b0f613bc8ab3996e", "tree": "daea7e43cfae051a56927daaf51da5e2a221759d"},
+    "H3-C04": {"sha": "5d482a1016b97d663c57ad31d8bac21c19c8c799", "tree": "07d6fbb8480240147b4a71a894d2f28d83ab5399"},
+    "H3-E05": {"sha": "e52b91d38a9f9c6651a4203eccbe59b03d908905", "tree": "890816e1cd1913fed7f745bf798957c7873d816f"}
+  },
+  "lease": {
+    "id": "H3-F02-STALE-F01-FIXTURE-LIGHTWEIGHT-CPU-LEASE-01",
+    "class": "LIGHTWEIGHT_CPU_TEST",
+    "slots": 1,
+    "admission_record": ".orchestration/remaining-work/reconciliation/h0-h3-f02-stale-f01-fixture-admission-20261016.json"
+  },
+  "changes": {
+    "tests/gate2/unit/test_workload.py": {
+      "blob": "60d60c0ca7c85a9b4f0bcb586f1209cd37b9572c",
+      "change": "Updated default F01 SHA to accepted F01 and added direct default identity regression assertion."
+    },
+    "tests/gate2/integration/test_recovery_apparatus.py": {
+      "blob": "59895b7b492382b074cee5828898d0ac3e871077",
+      "change": "Updated default recovery binding F01 SHA to accepted F01 and added direct default identity regression assertion."
+    }
+  },
+  "tdd": {
+    "red_command": "PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=experiments:src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q -p no:cacheprovider tests/gate2/unit/test_workload.py::test_default_fixture_binds_accepted_f01_sha tests/gate2/integration/test_recovery_apparatus.py::test_default_binding_uses_accepted_f01_sha",
+    "red_result": "2 failed in 0.06s; both assertions reported actual stale default cf8567cbbba321e79059b5e029e58c326dee9d01 versus expected accepted F01 345f9526d54f4fbd582c15f4f0b613bc8ab3996e.",
+    "green_command": "PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=experiments:src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q -p no:cacheprovider tests/gate2/unit/test_workload.py::test_default_fixture_binds_accepted_f01_sha tests/gate2/integration/test_recovery_apparatus.py::test_default_binding_uses_accepted_f01_sha",
+    "green_result": "2 passed in 0.03s"
+  },
+  "focused_suite": {
+    "command": "PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=experiments:src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q -p no:cacheprovider tests/gate2/unit/test_workload.py tests/gate2/unit/test_faults.py tests/gate2/integration/test_recovery_apparatus.py tests/vip_fvs/integration/test_multi_source_recovery.py tests/vip_fvs/unit/test_real_preview_receipt.py tests/vip_fvs/adversarial/test_real_preview_verifier_qc.py",
+    "result": "118 passed in 0.39s"
+  },
+  "verification": {
+    "git_diff_check": "PASS",
+    "changed_paths_before_receipt": ["tests/gate2/integration/test_recovery_apparatus.py", "tests/gate2/unit/test_workload.py"],
+    "preserved_negative_fail_closed_and_recovery_refusal_tests": true,
+    "F03_boundary": "Historical F01 values remain in test_decision.py, test_scale_restart_decision.py, and the F03 metrics preregistration. No F03-owned path edited; this repair establishes F02 default fixture binding only.",
+    "source_or_frozen_core_changes": false,
+    "commit_or_push": false
+  }
+}
