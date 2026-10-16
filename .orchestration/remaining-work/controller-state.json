@@ -32,9 +32,9 @@
   "phase9_status": "BATCH_005_PRESERVED_BATCH_006_GENERATED_NOT_DISPATCHED",
   "last_dispatched_pack_ref": ".orchestration/remaining-work/launch-packs/batch-003/manifest.json",
   "current_launch_pack_dispatched": false,
-  "last_reconciliation_ref": ".orchestration/remaining-work/reconciliation/h3-a05-exact-candidate-acceptance-20261016.json",
+  "last_reconciliation_ref": ".orchestration/remaining-work/reconciliation/h3-a06-parallel-admission-20261016.json",
   "active_recovery_prompt_refs": [],
   "reconciliation_verification_ref": ".orchestration/remaining-work/reconciliation/batch-002-reconciliation-20261003.json",
   "current_launch_pack_state": "GENERATED_NOT_DISPATCHED",
-  "active_task": "H0 A05 exact candidate/review adjudicated; A06 requires fresh overlay and admission. F01 verification is limited to exact candidate tests; F02 remains blocked on accepted dependency binding and current admission."
+  "active_task": "H0 admitted two H3-A06 H4 lanes against receipt-bearing A05 candidate descendant fdb11b1, with exact tested dependency be3bdc5. Dispatch only after this binding is committed and preflighted."
 }

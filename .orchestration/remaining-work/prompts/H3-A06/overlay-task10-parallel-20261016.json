@@ -1,0 +1,59 @@
+{
+  "schema_version": "remaining-work-launch-overlay.v1",
+  "task_id": "H3-A06",
+  "version": "h3-a06-task10-parallel-20261016-v1",
+  "base_sha": "5f65c845811af727af8c1ef92c5673669255866a",
+  "base_tree": "4c476610072bc2c14f19fe37b8aa47e9d29447bf",
+  "dependency_heads": {
+    "H3-A05": "be3bdc5b7b9b29bdef3819dc66816157cc0c6491"
+  },
+  "dependency_trees": {
+    "H3-A05": "cc576bebbbba0d331e52346388ac98de284665aa"
+  },
+  "contract_fingerprints": {
+    "canonical_contracts": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b",
+    "gate0_rev18_plan_v7": "aad90adfedd616eee25b8302ce4f937130462bd6",
+    "gate0_projection_successor_spec": "d3d7a4611e375317e651049bceb345fe0d879744",
+    "gate0_projection_successor_plan": "5770a349b2b052e201d9c49b78092cb41bb38d39",
+    "gate0_task4_successor_amendment": "bb2a6ccb28ce6a09f3e6aa2481f20faa54d63d96"
+  },
+  "branch": "codex/h3-a06-task10-a05-20261016",
+  "worktree": "/Users/yusuf/.codex/worktrees/h3-a06-task10-a05-base/video-intelligence-pipeline",
+  "open_problem_ids": [],
+  "contract_deltas": [],
+  "resource_leases": {
+    "LIGHTWEIGHT_CPU_TEST": 16
+  },
+  "resolved_model_identity": "gpt-6-luna | reasoning=medium | family=LUNA",
+  "reconciled_at_head": "f0879f27ac1c70cde19a579612382155e3d4746e",
+  "implementation_authorization_ref": {
+    "path": "docs/agent-runs/run-20261003-gate0-successor-authority-v1/owner-implementation-authorization.json",
+    "sha256": "ce17ee6c3bc4952c48c308fbf6789a0a20bb329674e120c3b4e84c4aadecb6f6"
+  },
+  "requested_operation_class": "IMPLEMENTATION_AND_TEST_EXECUTION",
+  "exclusive_paths": [
+    "tests/gate0/unit/test_evidence_seal.py",
+    "tests/gate0/unit/evidence_dag_interface_manifest.py",
+    ".orchestration/remaining-work/runs/H3-A06/task10/"
+  ],
+  "read_only_paths": [
+    "src/gate0/feasibility/",
+    "tests/gate0/unit/test_evidence_boundary.py",
+    "tests/gate0/unit/test_evidence_projection.py",
+    "tests/gate0/unit/evidence_dag_fixtures.py"
+  ],
+  "frozen_core_sha256": "4d716726a0861332d0bc21b24b36692a0a48d8d1e8adf22df28abfb3ae9277e9",
+  "scope": "Synthetic tests/support only. Source/product files remain read-only unless a concrete defect is demonstrated; route such defect to the owning earlier task and stop only that repair path.",
+  "prohibited": [
+    "canonical-main integration or merge",
+    "protected/archive media",
+    "provider/cloud calls",
+    "model/checkpoint download",
+    "build/sign/codesign execution or live Stage-B execution",
+    "Gate promotion",
+    "destructive Git",
+    "dependency/package installation under narrower H1-A authority"
+  ],
+  "materialized_worktree_head": "fdb11b115b606db68c986a244c71a18c577706d1",
+  "materialized_worktree_tree": "209aa71bf118048557dd160ee571e0a717f6cc40"
+}

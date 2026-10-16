@@ -1,0 +1,75 @@
+{
+  "schema_version": "remaining-work-h3-reconciliation.v1",
+  "run_id": "H0-H3-A06-PARALLEL-ADMISSION-20261016",
+  "task_id": "H3-A06",
+  "controller": "Coordinator #7",
+  "controller_thread_id": "01a1407f-fb5e-7913-91da-f74bff172210",
+  "baseline_sha": "5f65c845811af727af8c1ef92c5673669255866a",
+  "baseline_tree": "4c476610072bc2c14f19fe37b8aa47e9d29447bf",
+  "canonical_main_sha": "5f65c845811af727af8c1ef92c5673669255866a",
+  "dependency": {
+    "H3-A05": {
+      "candidate_sha": "be3bdc5b7b9b29bdef3819dc66816157cc0c6491",
+      "candidate_tree": "cc576bebbbba0d331e52346388ac98de284665aa",
+      "published_branch": "codex/h3-a05-task7-8-20261016-02",
+      "published_head": "fdb11b115b606db68c986a244c71a18c577706d1",
+      "disposition": "VERIFIED_WITH_LIMITS",
+      "published_tree": "209aa71bf118048557dd160ee571e0a717f6cc40"
+    }
+  },
+  "frozen_core_sha256": "4d716726a0861332d0bc21b24b36692a0a48d8d1e8adf22df28abfb3ae9277e9",
+  "owner_authorization_ref": {
+    "path": "docs/agent-runs/run-20261003-gate0-successor-authority-v1/owner-implementation-authorization.json",
+    "sha256": "ce17ee6c3bc4952c48c308fbf6789a0a20bb329674e120c3b4e84c4aadecb6f6"
+  },
+  "resource_class": "LIGHTWEIGHT_CPU_TEST",
+  "capacity": 16,
+  "allocated_slots": 2,
+  "lanes": [
+    {
+      "id": "TASK9",
+      "branch": "codex/h3-a06-task9-a05-20261016",
+      "worktree": "/Users/yusuf/.codex/worktrees/h3-a06-task9-a05-base/video-intelligence-pipeline",
+      "exclusive_paths": [
+        "tests/gate0/unit/test_evidence_boundary.py",
+        ".orchestration/remaining-work/runs/H3-A06/task9/"
+      ],
+      "read_only_paths": [
+        "src/gate0/feasibility/",
+        "tests/gate0/unit/test_evidence_projection.py",
+        "tests/gate0/unit/test_evidence_seal.py",
+        "tests/gate0/unit/evidence_dag_fixtures.py",
+        "tests/gate0/unit/evidence_dag_interface_manifest.py"
+      ],
+      "overlay_ref": ".orchestration/remaining-work/prompts/H3-A06/overlay-task9-parallel-20261016.json"
+    },
+    {
+      "id": "TASK10",
+      "branch": "codex/h3-a06-task10-a05-20261016",
+      "worktree": "/Users/yusuf/.codex/worktrees/h3-a06-task10-a05-base/video-intelligence-pipeline",
+      "exclusive_paths": [
+        "tests/gate0/unit/test_evidence_seal.py",
+        "tests/gate0/unit/evidence_dag_interface_manifest.py",
+        ".orchestration/remaining-work/runs/H3-A06/task10/"
+      ],
+      "read_only_paths": [
+        "src/gate0/feasibility/",
+        "tests/gate0/unit/test_evidence_boundary.py",
+        "tests/gate0/unit/test_evidence_projection.py",
+        "tests/gate0/unit/evidence_dag_fixtures.py"
+      ],
+      "overlay_ref": ".orchestration/remaining-work/prompts/H3-A06/overlay-task10-parallel-20261016.json"
+    }
+  ],
+  "state": "READY_FOR_PARALLEL_H4_BUILD_VERIFY",
+  "limits": [
+    "No canonical-main integration or Gate promotion",
+    "Source changes prohibited unless a concrete earlier-contract defect is demonstrated and re-admitted",
+    "Tasks 9 and 10 write paths are disjoint",
+    "Each lane runs only its scoped test slice; parent runs frozen combined focused suite after merge/adjudication"
+  ],
+  "created_at_utc": "2026-10-16T10:01:11Z",
+  "worktree_base_kind": "published receipt-bearing descendant of exact tested H3-A05 candidate; both current main and H3-A05 candidate are ancestors",
+  "worktree_base_sha": "fdb11b115b606db68c986a244c71a18c577706d1",
+  "worktree_base_tree": "209aa71bf118048557dd160ee571e0a717f6cc40"
+}
