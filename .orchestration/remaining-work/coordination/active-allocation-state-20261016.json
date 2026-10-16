@@ -1,7 +1,7 @@
 {
   "schema_version": "remaining-work-coordinator-allocation.v1",
   "goal_id": "OWNER-GOAL-UNBLOCK-PORTFOLIO-USING-EXISTING-COORDINATORS",
-  "as_of_utc": "2026-10-16T08:17:35Z",
+  "as_of_utc": "2026-10-16T08:29:49Z",
   "canonical_main": {
     "sha": "5f65c845811af727af8c1ef92c5673669255866a",
     "tree": "4c476610072bc2c14f19fe37b8aa47e9d29447bf"
@@ -76,6 +76,29 @@
       "owner": "Coordinator #5",
       "status": "NO_NEW_ADMITTED_WRITER; A03 evidence lane terminal; A04 requires current launch overlay after H0 admission",
       "exclusive_paths": []
+    },
+    {
+      "run_id": "H3-A04-H4-DESIGN-20261016",
+      "owner": "Coordinator #5",
+      "status": "FOUR_READ_ONLY_H4_ANALYSES_COMPLETE; source dispatch NOT_ADMITTED pending official controller overlay/lease and disjoint exact path binding",
+      "base_commit": "2a9ebfc31c863180cf21b3affdc9940871b38f6e",
+      "base_tree": "ba95d756718a9e593639a9d708a9ab48d325b95d",
+      "exclusive_paths": [],
+      "path_conflict": "A04 may write boundary.py, test_evidence_boundary.py, and its run directory; overlap with A03 projection.py/test_evidence_projection.py reservation release remains NOT_OBSERVED. Narrow first slice under consideration."
+    },
+    {
+      "run_id": "H3-F01-MATERIALIZATION-REVIEW-20261016",
+      "owner": "Coordinator #6",
+      "status": "LOCAL_NON_MAIN_CANDIDATE_CREATED; independent review NEEDS_WORK; unpushed; no tests run and no current test lease",
+      "manual_lane": "OWNER_AUTHORIZED_MANUAL_CLI_FALLBACK; native_thread_id NOT_OBSERVED after failed create_thread attempts",
+      "worktree": "/Users/yusuf/.codex/worktrees/h3-f01-review-materialization/video-intelligence-pipeline",
+      "branch": "codex/h3-f01-review-materialization-20261016",
+      "candidate_commit": "90c127d3926e3bb8e3c9c94025137b57e9c0d76e",
+      "candidate_tree": "9b786edb27bd3ac22f3934b12f2e53f5e9cbd096",
+      "exact_paths": [
+        "15 additions, all inside frozen H3-F01 source/schema/test and run-record domains"
+      ],
+      "blocking_finding": "F01 BUILD_GREEN state points to fefa5c432bbc971cd83b5b233451be893bb47870; test/package-seam changes in cf856 candidate are not bound to that state/review generation; exact candidate verification and current LIGHTWEIGHT_CPU_TEST lease absent."
     }
   ],
   "unresolved_creation_requests": [
