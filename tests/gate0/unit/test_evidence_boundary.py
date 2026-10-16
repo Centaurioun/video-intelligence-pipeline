@@ -658,6 +658,33 @@ def test_handoff_acceptance_is_registered_referent_identity():
     ) is None
 
 
+def test_registry_has_no_projection_or_primitive_byte_fallback(monkeypatch):
+    boundary = _boundary()
+    context, primitive, capability, handoff = _direct_n4a_handoff(boundary)
+    boundary._bind_n4a_handoff(capability, handoff)
+    with boundary._REGISTRY_LOCK:
+        registered = boundary._REGISTRY[id(capability)]
+    assert registered[0] is capability
+    assert registered[5] is primitive
+    assert isinstance(registered[6], tuple)
+    assert isinstance(registered[6][0], weakref.ReferenceType)
+    assert registered[6][0]() is handoff
+    assert all(value is not handoff.projection for value in registered)
+
+    def forbidden_compatibility_lookup(_record):
+        raise AssertionError("N4B attempted a compatibility primitive fallback")
+
+    monkeypatch.setattr(boundary, "_take_compatibility_primitive", forbidden_compatibility_lookup)
+    assert boundary._claim_n4a_lifecycle(
+        capability, context, claimant="n4b_seal", handoff=handoff,
+    ) is None
+    with boundary._REGISTRY_LOCK:
+        claimed = boundary._REGISTRY[id(capability)]
+    assert claimed[4] is True
+    assert claimed[5] is None
+    assert claimed[6][0]() is handoff
+
+
 def test_shared_lifecycle_helper_allows_exactly_one_direct_claim(monkeypatch):
     boundary = _boundary()
     context, primitive, capability, handoff = _direct_n4a_handoff(boundary)
