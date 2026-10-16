@@ -1,7 +1,7 @@
 {
   "schema_version": "remaining-work-coordinator-allocation.v1",
   "goal_id": "OWNER-GOAL-UNBLOCK-PORTFOLIO-USING-EXISTING-COORDINATORS",
-  "as_of_utc": "2026-10-16T11:13:00Z",
+  "as_of_utc": "2026-10-16T11:16:00Z",
   "canonical_main": {
     "sha": "5f65c845811af727af8c1ef92c5673669255866a",
     "tree": "4c476610072bc2c14f19fe37b8aa47e9d29447bf"
@@ -18,7 +18,7 @@
       ".orchestration/remaining-work/prompts/index.json",
       ".orchestration/remaining-work/coordination/"
     ],
-    "active_task": "H3-A06 Task9 exact-candidate verification remains on one active lightweight slot; retrying with existing compatible project venv after attempt 1 failed before test collection. H3-F01 source repair continues in parallel without test lease."
+    "active_task": "Two disjoint authorized lanes are active: F01 preregistration runtime/schema repair with one test slot; A06 Task9 fresh exact candidate verification with one test slot."
   },
   "area_coordinators": [
     {
@@ -674,7 +674,7 @@
     {
       "run_id": "H3-F01-SCHEMA-RUNTIME-REPAIR-20261016-01",
       "owner": "Coordinator #7 H0; exclusive fresh worker 01a1445b-b2a0-7ac3-a330-2e8cd4f64e79",
-      "status": "ADMITTED_FOR_SOURCE_REPAIR; branch identity amendment sent; worker pre-edit exact HEAD/tree/cleanliness verified; tests await separate lease",
+      "status": "ADMITTED_ACTIVE; packet preflight PASS; one LIGHTWEIGHT_CPU_TEST slot activated for focused F01 verification",
       "task_id": "H3-F01",
       "lane": "REPAIR",
       "base_commit": "5f65c845811af727af8c1ef92c5673669255866a",
@@ -707,12 +707,15 @@
         "tests/gate2/unit/test_measure.py"
       ],
       "resource_class": "LIGHTWEIGHT_CPU_TEST",
-      "active_lease_slots": 0,
+      "active_lease_slots": 1,
       "atlas_class_capacity": 16,
       "resolved_model_identity": "gpt-6-luna | reasoning=medium | family=LUNA",
       "owner_authorization_ref": ".orchestration/remaining-work/reconciliation/h3-f01-schema-runtime-problem-20261016.json",
       "canonical_main_integration": "NOT_AUTHORIZED",
-      "test_lease_status": "PENDING_ONE_SLOT_AFTER_SOURCE_CHANGE_AND_WORKSPACE_PREFLIGHT"
+      "test_lease_status": "PENDING_ONE_SLOT_AFTER_SOURCE_CHANGE_AND_WORKSPACE_PREFLIGHT",
+      "admission_ref": ".orchestration/remaining-work/reconciliation/h3-f01-schema-runtime-repair-admission-20261016.json",
+      "lease_identity": "H3-F01-SCHEMA-RUNTIME-REPAIR-20261016-01:LIGHTWEIGHT_CPU_TEST:1",
+      "preflight_status": "PACKET_PASS; workspace identity clean at base before edits"
     }
   ],
   "unresolved_creation_requests": [
@@ -768,10 +771,11 @@
   "resource_summary": {
     "LIGHTWEIGHT_CPU_TEST": {
       "atlas_class_capacity": 16,
-      "active_task_slots": 1,
+      "active_task_slots": 2,
       "lease_policy": "ADAPTIVE_READY_WORK",
       "active_tasks": [
-        "H3-A06-TASK9-EXACT-VERIFY-20261016-03"
+        "H3-A06-TASK9-EXACT-VERIFY-20261016-03",
+        "H3-F01-SCHEMA-RUNTIME-REPAIR-20261016-01"
       ]
     }
   }

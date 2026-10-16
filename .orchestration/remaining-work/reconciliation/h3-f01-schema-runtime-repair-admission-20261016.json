@@ -1,0 +1,56 @@
+{
+  "schema_version": "remaining-work-reconciliation.v1",
+  "reconciliation_id": "H0-H3-F01-SCHEMA-RUNTIME-REPAIR-20261016-01",
+  "recorded_at_utc": "2026-10-16T11:16:00Z",
+  "controller_thread_id": "01a1407f-fb5e-7913-91da-f74bff172210",
+  "controller_base_sha": "56d7bde11f11a288d13a6c876df5a1f4f9407c2f",
+  "canonical_main_sha": "5f65c845811af727af8c1ef92c5673669255866a",
+  "task_id": "H3-F01",
+  "run_id": "H3-F01-SCHEMA-RUNTIME-REPAIR-20261016-01",
+  "lane": "REPAIR",
+  "candidate": {
+    "sha": "90c127d3926e3bb8e3c9c94025137b57e9c0d76e",
+    "tree": "9b786edb27bd3ac22f3934b12f2e53f5e9cbd096"
+  },
+  "worker": {
+    "native_thread_id": "01a1445b-b2a0-7ac3-a330-2e8cd4f64e79",
+    "project_id": "1c15c3b9-5df2-46fb-9d3b-285b8c2189ee",
+    "host": "local",
+    "worktree": "/Users/yusuf/.codex/worktrees/275b/video-intelligence-pipeline",
+    "branch": "codex/h3-f01-schema-runtime-repair-20261016",
+    "initial_head": "90c127d3926e3bb8e3c9c94025137b57e9c0d76e",
+    "initial_tree": "9b786edb27bd3ac22f3934b12f2e53f5e9cbd096",
+    "initial_clean": true
+  },
+  "overlay_ref": ".orchestration/remaining-work/prompts/H3-F01/overlay-schema-runtime-repair-20261016.json",
+  "problem_id": "H3-F01-SCHEMA-RUNTIME-001",
+  "packet_preflight": {
+    "status": "PASS",
+    "controller_head": "56d7bde11f11a288d13a6c876df5a1f4f9407c2f"
+  },
+  "owner_authorization": "Owner current Goal addendum explicitly directs an exclusive F01 candidate owner to resolve NEEDS_WORK findings. Exact path scope is listed in overlay; no Gate promotion or main integration.",
+  "exclusive_paths": [
+    "src/gate2/preregistration.py",
+    "schemas/gate2/preregistration.json",
+    "tests/gate2/unit/test_preregistration.py",
+    "tests/gate2/integration/test_preregistration_contract.py",
+    ".orchestration/remaining-work/runs/H3-F01/repair-20261016-01/"
+  ],
+  "test_lease": {
+    "class": "LIGHTWEIGHT_CPU_TEST",
+    "slots": 1,
+    "capacity": 16,
+    "status": "ACTIVE",
+    "policy": "ADAPTIVE_READY_WORK"
+  },
+  "active_total_lightweight_slots": 2,
+  "other_active_lane": "H3-A06-TASK9-EXACT-VERIFY-20261016-03",
+  "authorized_test_command": "PYTHONPATH=src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/gate2/unit/test_measure.py tests/gate2/unit/test_preregistration.py tests/gate2/integration/test_preregistration_contract.py",
+  "prohibited": [
+    "F02 edits",
+    "Gate promotion",
+    "canonical-main integration",
+    "provider/media/model activity"
+  ],
+  "status": "ADMITTED_ACTIVE"
+}
