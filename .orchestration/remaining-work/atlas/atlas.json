@@ -2202,8 +2202,8 @@
       "weight": 3,
       "state": "REPAIRING",
       "candidate_generation": {
-        "sha": "3dc6525f00b229700bff7b5a1e02f951df4b73c8",
-        "tree": "2a447e3d8d40b22f2d828e4c8015e734e39ce799",
+        "sha": "cba65c2f421295a595dc27fdf1217121dc0eeb36",
+        "tree": "ef25f52ba96c762877b11308eae17676c0686e3b",
         "prompt_core_version": "h3-f01-core-v1.0.0",
         "overlay_version": "h3-f01-placeholder-parity-successor-20261016-v3",
         "contract_fingerprints": {

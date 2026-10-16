@@ -33,7 +33,7 @@
   "area_coordinator": {
     "number": 6,
     "thread_id": "01a13fcf-2e24-7720-b46c-7635d6c2dcc1",
-    "assignment_status": "ACTIVE_SINGLE_WRITER_RELEASED_AFTER_BINDING_AND_OWNERSHIP_CHECK"
+    "assignment_status": "TERMINAL_BUILD_GREEN; EXACT_CANDIDATE_REVIEW_PENDING"
   },
   "worker": {
     "native_thread_id": "NOT_CREATED",
@@ -45,7 +45,12 @@
     "initial_head": "3dc6525f00b229700bff7b5a1e02f951df4b73c8",
     "initial_tree": "2a447e3d8d40b22f2d828e4c8015e734e39ce799",
     "initial_clean": true,
-    "status": "ACTIVE_WRITER"
+    "status": "TERMINAL",
+    "final_candidate_sha": "cba65c2f421295a595dc27fdf1217121dc0eeb36",
+    "final_candidate_tree": "ef25f52ba96c762877b11308eae17676c0686e3b",
+    "receipt_commit": "292ae3f0c468274bcb8a1bd3c6921fb41847273c",
+    "receipt_tree": "6f0e8ed2feb352e5ab51882132a61b60d26e6db9",
+    "effective_model_observation": "NOT_OBSERVED"
   },
   "overlay_ref": ".orchestration/remaining-work/prompts/H3-F01/overlay-placeholder-parity-successor-20261016-v3.json",
   "exclusive_paths": [
@@ -70,8 +75,8 @@
     "class": "LIGHTWEIGHT_CPU_TEST",
     "capacity": 16,
     "slots": 1,
-    "status": "ACTIVE_ONE_WRITER_SLOT",
-    "currently_active_slots": 1
+    "status": "RELEASED_AFTER_COMPLETED_BUILD; ACTIVE_SLOT_COUNT_ZERO",
+    "currently_active_slots": 0
   },
   "preflights": {
     "packet": {
@@ -90,7 +95,7 @@
     }
   },
   "test_command": "PYTHONPATH=src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/gate2/unit/test_preregistration.py tests/gate2/integration/test_preregistration_contract.py",
-  "status": "ADMITTED_READY_FOR_DISPATCH",
+  "status": "BUILD_GREEN_REVIEW_PENDING",
   "created_at_utc": "2026-10-16T12:10:00Z",
   "prohibited": [
     "runtime source edits",
@@ -101,5 +106,16 @@
     "provider/cloud activity",
     "model downloads",
     "destructive Git"
-  ]
+  ],
+  "completion": {
+    "candidate_sha": "cba65c2f421295a595dc27fdf1217121dc0eeb36",
+    "candidate_tree": "ef25f52ba96c762877b11308eae17676c0686e3b",
+    "receipt_commit": "292ae3f0c468274bcb8a1bd3c6921fb41847273c",
+    "test_outcome": {
+      "red": "117 passed, 6 failed",
+      "green": "128 passed in 0.10s",
+      "validator": "Draft202012Validator"
+    },
+    "independent_review": "PENDING_COORDINATOR_5"
+  }
 }
