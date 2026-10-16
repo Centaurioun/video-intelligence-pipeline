@@ -70,3 +70,33 @@ def test_corrupt_at_rest_accepts_valid_json_object_content():
     assert result.disposition == "NOT_TRIGGERED"
     assert result.detected is False
     assert result.details["disposition"] == "ACCEPTED"
+
+
+@pytest.mark.parametrize(
+    ("payload", "expected_disposition", "expected_detected", "expected_detail"),
+    [
+        ({"recovery_swallowed": False}, "NOT_TRIGGERED", False, "ACCEPTED"),
+        ({"interruption_observed": False, "recovery_swallowed": False},
+         "NOT_TRIGGERED", False, "ACCEPTED"),
+        ({"interruption_observed": True, "recovery_swallowed": False},
+         "PASS", True, "BLOCKED_PREREQUISITE"),
+        ({"interruption_observed": True, "recovery_swallowed": True},
+         "NOT_TRIGGERED", False, "ACCEPTED"),
+        ({"interruption_observed": True}, "NOT_TRIGGERED", False, "ACCEPTED"),
+        ({"interruption_observed": False, "recovery_swallowed": True},
+         "NOT_TRIGGERED", False, "ACCEPTED"),
+    ],
+)
+def test_interrupted_recovery_requires_explicit_interruption_evidence(
+    payload, expected_disposition, expected_detected, expected_detail
+):
+    before = repr(payload)
+
+    first = inject(FaultClass.H_INTERRUPTED_RECOVERY, payload)
+    second = inject(FaultClass.H_INTERRUPTED_RECOVERY, payload)
+
+    assert first == second
+    assert first.disposition == expected_disposition
+    assert first.detected is expected_detected
+    assert first.details["disposition"] == expected_detail
+    assert repr(payload) == before
