@@ -1,14 +1,14 @@
 {
   "schema_version": "remaining-work-launch-overlay.v1",
   "task_id": "H3-A05",
-  "version": "h3-a05-overlay-task7-8-20261016-v1",
+  "version": "h3-a05-overlay-task7-8-20261016-v2-manual-fallback-binding",
   "base_sha": "5f65c845811af727af8c1ef92c5673669255866a",
   "base_tree": "4c476610072bc2c14f19fe37b8aa47e9d29447bf",
   "dependency_heads": {
     "H3-A04": "e9eb3b2c307732a10fc015615a7e9dd5131bebf3"
   },
-  "branch": "codex/h3-a05-task7-8-20261016",
-  "worktree": null,
+  "branch": "codex/h3-a05-task7-8-20261016-02",
+  "worktree": "/Users/yusuf/.codex/worktrees/h3-a05-task7-8-20261016-02/video-intelligence-pipeline",
   "open_problem_ids": [],
   "contract_deltas": [],
   "resource_leases": {
@@ -43,6 +43,6 @@
     "destructive Git",
     "dependency/package installation under narrower H1-A authority"
   ],
-  "status": "PREPARED_FOR_NATIVE_FIRST_TURN_BINDING",
-  "preflight_result": "NOT_RUN; requires committed H0 checkpoint and live worktree binding"
+  "status": "PREPARED_FOR_AUTHORIZED_MANUAL_SUBAGENT_BINDING",
+  "preflight_result": "PENDING_COMMITTED_H0_BINDING_AND_FRESH_WORKTREE_PREFLIGHT"
 }
