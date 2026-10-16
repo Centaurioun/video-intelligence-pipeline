@@ -10,6 +10,7 @@ import importlib.util
 import hashlib
 import json
 from dataclasses import replace
+from pathlib import Path
 
 import pytest
 
@@ -134,8 +135,30 @@ def test_e05_verifier_and_refused_receipt_block_recovery_before_tail_or_c04(tmp_
         0, 30, "p" * 64, "l" * 64, "m" * 64, "a" * 64, ("ffprobe",), ("ffmpeg",),
         {"sha256": "b" * 64}, {"sha256": "c" * 64}, producer_attempt_id="attempt-1",
     )
-    with pytest.raises(ValueError, match="ATTEMPT_MISMATCH"):
+    with pytest.raises(ValueError, match="ATTEMPT_MISMATCH") as verifier_failure:
         verify_preview(artifact, source_path=source, attempt_id="attempt-1")
+
+    verifier_evidence = {
+        "schema": "vip_fvs.preview_verifier_refusal.v1",
+        "error_type": type(verifier_failure.value).__name__,
+        "error": str(verifier_failure.value),
+        "attempt_id": "attempt-1",
+        "producer_attempt_id": artifact.producer_attempt_id,
+        "artifact_identity": {
+            "output_sha256": artifact.output_sha256,
+            "source_sha256_before": artifact.source_sha256_before,
+            "source_sha256_after": artifact.source_sha256_after,
+            "producer_attempt_id": artifact.producer_attempt_id,
+        },
+        "source_sha256": source_digest,
+        "output_sha256": output_digest,
+    }
+    verifier_evidence_bytes = json.dumps(
+        verifier_evidence, sort_keys=True, separators=(",", ":")
+    ).encode("utf-8")
+    verifier_evidence_digest = hashlib.sha256(verifier_evidence_bytes).hexdigest()
+    verifier_evidence_path = tmp_path / "verifier-refusal.json"
+    verifier_evidence_path.write_bytes(verifier_evidence_bytes)
 
     digest = "a" * 64
     record = {
@@ -156,8 +179,8 @@ def test_e05_verifier_and_refused_receipt_block_recovery_before_tail_or_c04(tmp_
                     "source_sha256_after": source_digest, "source_byte_count_before": source.stat().st_size,
                     "source_byte_count_after": source.stat().st_size, "source_start_pts": 0,
                     "source_end_pts": 30, "preview_digest": digest},
-        "verifier": {"status": "FAIL", "attempt_id": "attempt-1", "digest": digest,
-                     "artifact_ref": "verifier:refused", "evidence_class": "MEASURED"},
+        "verifier": {"status": "FAIL", "attempt_id": "attempt-1", "digest": verifier_evidence_digest,
+                     "artifact_ref": str(verifier_evidence_path), "evidence_class": "MEASURED"},
         "technical_qc": {"status": "NOT_OBSERVED", "attempt_id": "attempt-1", "digest": digest,
                          "artifact_ref": "qc:not-observed", "evidence_class": "MEASURED"},
         "tooling": {"ffprobe_digest": digest, "ffmpeg_digest": digest,
@@ -166,16 +189,26 @@ def test_e05_verifier_and_refused_receipt_block_recovery_before_tail_or_c04(tmp_
         "NOT_OBSERVED": ["visual inspection", "audio inspection"],
     }
     receipt = RealPreviewReceipt.create(record)
+    assert receipt.record["verifier"]["digest"] == verifier_evidence_digest
+    assert hashlib.sha256(verifier_evidence_path.read_bytes()).hexdigest() == receipt.record["verifier"]["digest"]
     receipt_path = save_real_preview_receipt(receipt, tmp_path / "refused-receipt.json")
     loaded_receipt = load_real_preview_receipt(receipt_path)
 
     class ReceiptBoundAdapter(FakeC04Adapter):
         def validate_receipt(self, receipt_identity):
             self.events.append(("validate_receipt", receipt_identity))
-            return (receipt_identity == loaded_receipt.record_digest
-                    and loaded_receipt.record["status"] == "SUCCEEDED"
-                    and loaded_receipt.record["verifier"]["status"] == "PASS"
-                    and loaded_receipt.record["technical_qc"]["status"] == "PASS")
+            verifier_record = json.loads(Path(loaded_receipt.record["verifier"]["artifact_ref"]).read_text())
+            self.refusal_matches_failure = (
+                receipt_identity == loaded_receipt.record_digest
+                and loaded_receipt.record["status"] == "REFUSED"
+                and loaded_receipt.record["verifier"]["status"] == "FAIL"
+                and hashlib.sha256(Path(loaded_receipt.record["verifier"]["artifact_ref"]).read_bytes()).hexdigest()
+                == loaded_receipt.record["verifier"]["digest"]
+                and verifier_record["error"] == "ATTEMPT_MISMATCH"
+                and verifier_record["error_type"] == "ValueError"
+                and verifier_record["artifact_identity"]["output_sha256"] == output_digest
+            )
+            return not self.refusal_matches_failure
 
     api = recovery_api()
     adapter = ReceiptBoundAdapter()
@@ -185,6 +218,7 @@ def test_e05_verifier_and_refused_receipt_block_recovery_before_tail_or_c04(tmp_
     with pytest.raises(api.RecoveryRefusal, match="E05 receipt identity was refused"):
         harness.run()
     assert adapter.events == [("validate_receipt", loaded_receipt.record_digest)]
+    assert adapter.refusal_matches_failure is True
     assert adapter.side_effects == []
 
 

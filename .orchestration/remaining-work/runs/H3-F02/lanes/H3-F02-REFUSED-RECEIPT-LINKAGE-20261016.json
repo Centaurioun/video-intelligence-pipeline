@@ -1,0 +1,41 @@
+{
+  "schema": "h3-f02-repair-receipt.v1",
+  "run_id": "H3-F02-REFUSED-RECEIPT-LINKAGE-20261016",
+  "lane": "REPAIR",
+  "task": "Bind verifier refusal evidence to the refused recovery receipt",
+  "status": "BUILD_GREEN",
+  "base": {
+    "head": "fe1503f3dc8ada3de5988dfae968248aa90d74af",
+    "tree": "d4f3a380c46c071ff806b362e0ae3024ec7f607e"
+  },
+  "reviewed_candidate": {
+    "head": "dfd34d95d28600e29c4eb26edb7e130dfbde200a",
+    "tree": "4eda8af6d1149f407cc4d709db00285866edd061"
+  },
+  "changed_paths": [
+    "tests/gate2/integration/test_recovery_apparatus.py"
+  ],
+  "test_blob": "19f85015e3c63a4d623c455c0bd7b55ba5ea517b",
+  "behavior": [
+    "Captures the actual ATTEMPT_MISMATCH ValueError from verify_preview.",
+    "Writes a fixture-local verifier refusal evidence record bound to attempt and preview artifact digests.",
+    "Binds the exact evidence file SHA-256 into the REFUSED receipt verifier digest.",
+    "RecoveryHarness refusal is asserted at receipt validation before SQLite tail reconciliation, C04 start/resume, or writes."
+  ],
+  "verification": {
+    "focused": "1 passed, 23 deselected",
+    "file_suite": "24 passed",
+    "diff_check": "passed",
+    "commands": [
+      "PYTHONPATH=experiments:src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/gate2/integration/test_recovery_apparatus.py -k e05_verifier_and_refused_receipt_block_recovery_before_tail_or_c04",
+      "PYTHONPATH=experiments:src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/gate2/integration/test_recovery_apparatus.py",
+      "git diff --check"
+    ]
+  },
+  "scope": {
+    "product_source_changed": false,
+    "other_test_changed": false,
+    "external_operations": false,
+    "signature": "SSH_SIGNATURE_PRESENT; CRYPTOGRAPHIC_VERIFICATION_NOT_VERIFIED"
+  }
+}
