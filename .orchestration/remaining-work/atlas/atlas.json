@@ -927,7 +927,7 @@
       "title": "Complete Tasks 9\u201310 privacy/seal-consumption and adversarial closure",
       "parent_id": "H2-A3",
       "weight": 3,
-      "state": "VERIFY_READY",
+      "state": "VERIFIED",
       "candidate_generation": {
         "sha": "e5194787949bcef79be67cc8a94263c673728dad",
         "tree": "66be9de971286c0ff79d4653bf80cb8e6c9e6432",
@@ -980,7 +980,7 @@
       "prompt_core_ref": ".orchestration/remaining-work/prompts/H3-A06/core.md",
       "prompt_core_sha256": "4d716726a0861332d0bc21b24b36692a0a48d8d1e8adf22df28abfb3ae9277e9",
       "overlay_ref": ".orchestration/remaining-work/prompts/H3-A06/overlay-task9-exact-verify-20261016.json",
-      "verification_ref": ".orchestration/remaining-work/reconciliation/h0-worker-completion-adjudication-20261016.json",
+      "verification_ref": ".orchestration/remaining-work/reconciliation/h0-a06-task9-10-acceptance-20261016.json",
       "problem_ids": [],
       "unlocks": [
         "H3-A07"
@@ -997,7 +997,7 @@
       "title": "Complete Tasks 11\u201312 terminal reference arms, retention, serializers, and reproducibility package",
       "parent_id": "H2-A3",
       "weight": 3,
-      "state": "PLANNED",
+      "state": "READY",
       "candidate_generation": null,
       "dependencies": [
         {

@@ -1,0 +1,58 @@
+{
+  "schema_version": "remaining-work-reconciliation.v1",
+  "reconciliation_id": "H0-H3-A06-TASK9-10-ACCEPTANCE-20261016-01",
+  "recorded_at_utc": "2026-10-16T12:50:00Z",
+  "controller_thread_id": "01a1407f-fb5e-7913-91da-f74bff172210",
+  "controller_base_sha": "db226abf4f4c3d76c5c5457b1f96e34ce9f9c18c",
+  "canonical_main_sha": "5f65c845811af727af8c1ef92c5673669255866a",
+  "task_id": "H3-A06",
+  "disposition": "VERIFIED",
+  "scope": "H3-A06 Frozen Core Tasks 9-10 exact synthetic test candidate only; no Gate promotion",
+  "candidate": {
+    "sha": "e5194787949bcef79be67cc8a94263c673728dad",
+    "tree": "66be9de971286c0ff79d4653bf80cb8e6c9e6432",
+    "parent": "fdb11b115b606db68c986a244c71a18c577706d1",
+    "changed_paths": [
+      "tests/gate0/unit/test_evidence_boundary.py"
+    ],
+    "changed_blob": "8c25c62101c7c35dcb9696359a07afaa1cb5879e"
+  },
+  "run": {
+    "id": "H3-A06-TASK9-EXACT-VERIFY-20261016-03",
+    "receipt_path": ".orchestration/remaining-work/runs/H3-A06/task9/task9-exact-verify-20261016-03.json",
+    "receipt_blob": "aae61107c0e0d22ce4935a7668ff72cf28a5bc4b",
+    "command": "PYTHONPATH=.:src /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/pytest -q tests/gate0/unit/test_evidence_boundary.py tests/gate0/unit/test_evidence_projection.py tests/gate0/unit/test_evidence_seal.py",
+    "result": "300 passed in 136.65s",
+    "diff_check": "PASS",
+    "attempt_1": "BLOCKED_BEFORE_TEST_START exit 127; zero tests executed",
+    "attempt_2": "existing compatible venv, Python 3.11.9 / pytest 8.3.3; no installation"
+  },
+  "core_scope": {
+    "manifest_blob": "00feb4740b6d21e49b4340bf4b4b3443a9e2020c",
+    "task9_test_blob": "8c25c62101c7c35dcb9696359a07afaa1cb5879e",
+    "task10_test_blob": "e79a4c126bcd27c793ec5f65d5e57885034c829a",
+    "finding": "The 300-test command selects boundary, projection, and seal files; the exact boundary blob contains Task9 falsifiers and the exact seal blob contains all four named Task10 assertions."
+  },
+  "review": {
+    "disposition": "ACCEPT_WITH_LIMITS",
+    "review_lane": "/root/a06_exact_feature_review",
+    "candidate_sha": "e5194787949bcef79be67cc8a94263c673728dad",
+    "candidate_tree": "66be9de971286c0ff79d4653bf80cb8e6c9e6432",
+    "reviewer_reran_tests": false,
+    "review_scope": "exact Task9 test candidate only; does not itself establish Gate readiness"
+  },
+  "excluded_evidence": [
+    "older Task9 receipt without run_id",
+    "older 142-test receipt with incorrect base blob",
+    "sibling Task10-only receipt used only as corroboration, not to bind e519 candidate"
+  ],
+  "prior_h0_record_correction": {
+    "path": ".orchestration/remaining-work/reconciliation/h0-worker-completion-adjudication-20261016.json",
+    "correction": "Its provisional note that Task10/combined acceptance remained open is superseded: exact 300-test run includes all Frozen Core Task10 assertions and an exact e519 ACCEPT_WITH_LIMITS review is available."
+  },
+  "limits": [
+    "Does not promote Gate 0 or authorize canonical-main integration",
+    "Task feature review ACCEPT_WITH_LIMITS; reviewer did not rerun tests",
+    "Preserve historical conflicting receipts and run03 attempt-1 environment failure"
+  ]
+}
