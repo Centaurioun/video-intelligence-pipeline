@@ -18,7 +18,7 @@
       ".orchestration/remaining-work/prompts/index.json",
       ".orchestration/remaining-work/coordination/"
     ],
-    "active_task": "H3-A07 same H4 writer paused pre-edit while H0 commits corrected versioned overlay and reruns packet/workspace preflights; #6 performs bounded read-only exact B04 dependency evidence audit; no F02 lane admitted."
+    "active_task": "A07 same H4 writer may resume after #5 acknowledges corrected committed overlay and fresh preflights; #6 bounded read-only B04/B05 ancestry, receipt, review, contract audit is active; no F02 lane admitted."
   },
   "area_coordinators": [
     {
@@ -725,7 +725,7 @@
       "run_id": "H3-A07-TASK11-12-20261016",
       "task_id": "H3-A07",
       "owner": "Coordinator #7 H0; source writer pending preflight",
-      "status": "PAUSED_PRE_IMPLEMENTATION_FOR_OVERLAY_PATH_CONFLICT_RECONCILIATION; NO_SOURCE_EDITS_OR_TESTS",
+      "status": "H4_SUBAGENT_ACTIVE; OVERLAY_PATH_CONFLICT_RECONCILED; FRESH_PACKET_AND_WORKSPACE_PREFLIGHT_PASS; RESUME_ACK_PENDING",
       "base_commit": "5f65c845811af727af8c1ef92c5673669255866a",
       "base_tree": "4c476610072bc2c14f19fe37b8aa47e9d29447bf",
       "candidate_dependency_heads": {
@@ -751,19 +751,19 @@
         "path": "docs/agent-runs/run-20261003-gate0-successor-authority-v1/owner-implementation-authorization.json",
         "sha256": "ce17ee6c3bc4952c48c308fbf6789a0a20bb329674e120c3b4e84c4aadecb6f6"
       },
-      "controller_base_sha": "6f0a90aad618d17331ef718b9412142a486f0124",
+      "controller_base_sha": "5f0115e6df09ab4f169b5016165868e1408352ea",
       "canonical_main_integration": "NOT_AUTHORIZED",
       "path_ownership_check": "H0 active-allocation audit found zero active lightweight task slots and no H3-A07 allocation; exact A07 path set has no active owner.",
       "controller_writer_release": "prior H3 convergence writer 01a14393-ee77-7000-88ed-568caeab4cea explicitly confirmed TERMINAL/INACTIVE, released all four shared controller paths, no work remains; not mapped to any pending client key.",
-      "lease_status": "ONE_LIGHTWEIGHT_CPU_TEST_SLOT RESERVED; WRITER PAUSED PENDING COMMITTED OVERLAY AND FRESH PREFLIGHT",
+      "lease_status": "ONE LIGHTWEIGHT_CPU_TEST SLOT RESERVED FOR SAME WRITER; PREIMPLEMENTATION SOURCE LANE",
       "preflight_evidence": {
-        "packet": "PASS at H0 controller 8085acdd7ea60e380273a2e71241d0b88fff9a56",
-        "workspace": "PASS clean at branch codex/h3-a07-task11-12-20261016, HEAD e5194787949bcef79be67cc8a94263c673728dad"
+        "packet": "PASS at controller commit eabff74415bfd9ca344c3a458a8d6f61aea7dc14; overlay v2; exact owner grant/core/dependency/capacity matched",
+        "workspace": "PASS at controller commit eabff74415bfd9ca344c3a458a8d6f61aea7dc14; clean assigned branch codex/h3-a07-task11-12-20261016 at e5194787949bcef79be67cc8a94263c673728dad / tree 66be9de971286c0ff79d4653bf80cb8e6c9e6432"
       },
       "area_coordinator_thread_id": "01a13f51-1eeb-7141-92f3-0ae841f00abb",
       "worker_native_thread_id": "NOT_OBSERVED",
       "dispatch_method": "nested H4 subagent through Coordinator #5; no native create_thread",
-      "first_worker_update": "Writer halted before edits/tests when the exact Frozen Core test hook was absent at the bound base. Independent read-only audit confirmed the named file is absent and the overlay had explicitly listed it read-only despite the owner-authorized broad test write domain. H0 versioned overlay removes only that exact required test file from read_only_paths; all other listed files stay read-only. Same writer/worktree retained; no retry/new worker."
+      "first_worker_update": "Initial worker halted before edits/tests at absent named hook. H0 independently verified missing hook, reconciled only controller overlay, reran and passed packet/workspace preflight; #5 asked same writer to resume, acknowledgement pending."
     }
   ],
   "unresolved_creation_requests": [
