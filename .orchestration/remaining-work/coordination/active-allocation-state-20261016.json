@@ -1,7 +1,7 @@
 {
   "schema_version": "remaining-work-coordinator-allocation.v1",
   "goal_id": "OWNER-GOAL-UNBLOCK-PORTFOLIO-USING-EXISTING-COORDINATORS",
-  "as_of_utc": "2026-10-16T09:50:37Z",
+  "as_of_utc": "2026-10-16T09:52:37Z",
   "canonical_main": {
     "sha": "5f65c845811af727af8c1ef92c5673669255866a",
     "tree": "4c476610072bc2c14f19fe37b8aa47e9d29447bf"
@@ -18,7 +18,7 @@
       ".orchestration/remaining-work/prompts/index.json",
       ".orchestration/remaining-work/coordination/"
     ],
-    "active_task": "H0 is sole controller writer; F01 exact-candidate verification has fresh 34-pass result with receipt pending H0 disposition; A05 task 7-8 re-admitted on fresh attempt-02 after first overlay binding failed; both native create requests remain ambiguous and are preserved."
+    "active_task": "H0 owns controller state; H3-F01 exact candidate has 34 fresh focused tests and verified receipt; H3-A05 task 7-8 attempt 02 is active on a fresh isolated branch after H0-root workspace preflight PASS. Native client IDs remain unresolved and are not treated as active native workers."
   },
   "area_coordinators": [
     {
@@ -243,7 +243,7 @@
     {
       "run_id": "H3-A05-TASK7-8-20261016",
       "owner": "Coordinator #5 area; fresh native H3 root pending creation by Coordinator #7",
-      "status": "TERMINAL_INACTIVE; ATTEMPT 01 BLOCKED BEFORE IMPLEMENTATION BY OVERLAY WORKTREE NULL; NO SOURCE OR TEST EDITS; RECEIPT PRESERVED",
+      "status": "TERMINAL_INACTIVE; FIRST WORKER STOPPED BEFORE EDITS DUE TO OVERLAY_WORKTREE_NULL; SECOND WORKER STOPPED BEFORE EDITS AFTER WRONG ROOT INVOCATION; RECEIPTS PRESERVED",
       "task_id": "H3-A05",
       "base_commit": "5f65c845811af727af8c1ef92c5673669255866a",
       "base_tree": "4c476610811af727af8c1ef92c5673669255866a",
@@ -275,7 +275,8 @@
       "candidate_source_changes": "NONE_YET",
       "canonical_main_integration": "NOT_AUTHORIZED",
       "manual_or_native": "AUTHORIZED_MANUAL_SUBAGENT_FALLBACK; native clientThreadId remains ambiguous",
-      "blocker_receipt": ".orchestration/remaining-work/runs/H3-A05/lanes/A05-T7-8-preflight-blocker.json"
+      "blocker_receipt": ".orchestration/remaining-work/runs/H3-A05/lanes/A05-T7-8-preflight-blocker.json",
+      "preflight_recovery": "H0-rooted exact invocation passed for attempt 02; no source/test edits from failed attempts"
     },
     {
       "run_id": "H3-F01-EXACT-CANDIDATE-VERIFY-20261016-02",
@@ -313,12 +314,14 @@
       "canonical_main_integration": "NOT_AUTHORIZED",
       "manual_or_native": "AUTHORIZED_MANUAL_SUBAGENT_FALLBACK; native clientThreadId remains ambiguous",
       "test_outcome": "34 passed in 0.02s; Python 3.14 venv from requirements/gate0.lock, pytest 8.3.3; receipt .orchestration/remaining-work/runs/H3-F01/manual-verify-20261016.json",
-      "preflight_packet": "PASS at H0 b898a677; workspace preflight PASS on exact 90c candidate before receipt creation"
+      "preflight_packet": "PASS at H0 b898a677; workspace preflight PASS on exact 90c candidate before receipt creation",
+      "native_client_key": "client-new-thread:1673e0cd-d21a-4483-874c-28c6e914916a",
+      "native_creation_state": "AMBIGUOUS; no supported resolver; no retry"
     },
     {
       "run_id": "H3-A05-TASK7-8-20261016-02",
       "owner": "Coordinator #7 H0; authorized manual H4 subagent fallback after native request ambiguity",
-      "status": "ADMITTED_PENDING_COMMITTED_OVERLAY_AND_FRESH_WORKTREE_PREFLIGHT",
+      "status": "ACTIVE_BUILD; H0-ROOT PACKET AND WORKSPACE PREFLIGHT PASS; FRESH H4 SUBAGENT HAS EXCLUSIVE SOURCE PATHS",
       "task_id": "H3-A05",
       "base_commit": "5f65c845811af727af8c1ef92c5673669255866a",
       "base_tree": "4c476610072bc2c14f19fe37b8aa47e9d29447bf",
@@ -348,9 +351,16 @@
       "worktree": "/Users/yusuf/.codex/worktrees/h3-a05-task7-8-20261016-02/video-intelligence-pipeline",
       "worker_thread_id": "NOT_OBSERVED; H4 subagent fallback",
       "native_client_key": "client-new-thread:0cc1a109-e951-4428-8165-be2a7a9f2500",
-      "native_creation_state": "AMBIGUOUS; no supported resolver; no retry",
+      "native_creation_state": "AMBIGUOUS; not mapped to a native thread; no retry",
       "candidate_source_changes": "NONE_YET",
-      "canonical_main_integration": "NOT_AUTHORIZED"
+      "canonical_main_integration": "NOT_AUTHORIZED",
+      "worker_subagent": "a05_task7_8_attempt02_retry_dispatch",
+      "preflight_binding": {
+        "head": "815bb1a68dfa03d485fc1509c69b5933960da26b",
+        "tree": "0d116d397754c9268aae0b1836ac32726e9a07a1",
+        "packet": "PASS",
+        "workspace": "PASS; executed against H0 root with exact declared worktree"
+      }
     }
   ],
   "unresolved_creation_requests": [
