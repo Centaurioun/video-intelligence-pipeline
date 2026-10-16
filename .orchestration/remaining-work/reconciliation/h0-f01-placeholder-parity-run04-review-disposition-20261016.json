@@ -1,0 +1,81 @@
+{
+  "schema_version": "remaining-work-reconciliation.v1",
+  "reconciliation_id": "H0-H3-F01-PLACEHOLDER-PARITY-RUN04-REVIEW-DISPOSITION-20261016",
+  "task_id": "H3-F01",
+  "run_id": "H3-F01-PLACEHOLDER-PARITY-20261016-04",
+  "status": "NEEDS_WORK_TERMINAL",
+  "canonical_main": {
+    "sha": "5f65c845811af727af8c1ef92c5673669255866a",
+    "tree": "4c476610072bc2c14f19fe37b8aa47e9d29447bf"
+  },
+  "base": {
+    "sha": "292ae3f0c468274bcb8a1bd3c6921fb41847273c",
+    "tree": "6f0e8ed2feb352e5ab51882132a61b60d26e6db9"
+  },
+  "candidate": {
+    "sha": "a9f79e271804d3e01a8766f6d42b62cc54556f38",
+    "tree": "7a3584908d6f937eb46d5eb47e2c828e022737b3",
+    "parent": "292ae3f0c468274bcb8a1bd3c6921fb41847273c"
+  },
+  "receipt_handoff": {
+    "commit": "99cd703e688dde84f344ef24e480310f7d8e2b97",
+    "tree": "d9b13796dd641b8386ea266922a8bf6e6bfa6084",
+    "parent": "a9f79e271804d3e01a8766f6d42b62cc54556f38",
+    "path": ".orchestration/remaining-work/runs/H3-F01/placeholder-parity-20261016-04/receipt.json",
+    "blob": "48cc374c965970cbc6de36ba81077477a111ceb3"
+  },
+  "candidate_paths": [
+    "schemas/gate2/preregistration.json",
+    "tests/gate2/integration/test_preregistration_contract.py"
+  ],
+  "blobs": {
+    "schemas/gate2/preregistration.json": "e4031ab7279e31c4113a17672b3070cac32dac68",
+    "tests/gate2/integration/test_preregistration_contract.py": "cc789850c6bf57307d6d32db8eff19cdd9477902"
+  },
+  "test_evidence": {
+    "command": "PYTHONPATH=src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/gate2/unit/test_preregistration.py tests/gate2/integration/test_preregistration_contract.py",
+    "red": "128 passed, 1 failed in 0.12s",
+    "green": "129 passed in 0.10s",
+    "source": "candidate-bound worker receipt; not rerun by Coordinator #7 or reviewer"
+  },
+  "independent_review": {
+    "status": "NEEDS_WORK",
+    "reviewer_thread": "01a13f51-1eeb-7141-92f3-0ae841f00abb",
+    "reviewer_area": "Coordinator #5",
+    "scope": "Read-only exact-candidate review; no tests rerun",
+    "findings": [
+      {
+        "path": "schemas/gate2/preregistration.json",
+        "locations": [80, 98],
+        "summary": "The broad $defs.identifier schema accepts embedded lowercase placeholder substrings for metrics.name and classification_rule.rule_id, while unchanged runtime src/gate2/preregistration.py lines 53-56 reject lowercase substrings placeholder|todo|unknown|tbd|changeme at validation sites around lines 137 and 143."
+      },
+      {
+        "path": "tests/gate2/integration/test_preregistration_contract.py",
+        "locations": [241, 253],
+        "summary": "Positive controls cover other identifier categories but do not prove schema/runtime parity for metrics.name and classification_rule.rule_id."
+      }
+    ],
+    "recommended_resolution": "Resolve the intended contract for these two identifiers, then obtain fresh owner authorization and a new exact overlay if the correction requires paths excluded by run04."
+  },
+  "worker": {
+    "identity": "/root/f01_placeholder_parity_run04",
+    "native_thread_id": "NOT_CREATED_BY_CONTRACT",
+    "model_request": "GPT-6 Luna / medium",
+    "effective_model": "NOT_OBSERVED",
+    "terminal": true,
+    "worktree": "/Users/yusuf/.codex/worktrees/f01-placeholder-parity-repair-04/video-intelligence-pipeline",
+    "branch": "codex/h3-f01-placeholder-parity-20261016-04",
+    "clean_at_handoff": true
+  },
+  "lease": {
+    "resource_class": "LIGHTWEIGHT_CPU_TEST",
+    "slots": 1,
+    "status": "RELEASED_BY_H0_AFTER_TERMINAL_WORKER_AND_EXACT_REVIEW"
+  },
+  "limits": [
+    "Run04 is BUILD_GREEN evidence only and does not satisfy F01 acceptance.",
+    "Runtime source changes were excluded from run04 authorization; no runtime edit is authorized by this disposition.",
+    "F02 remains unadmitted pending an accepted exact F01 dependency, current C04/E05 bindings, fresh overlay, isolated ownership, and resource lease.",
+    "No canonical-main integration, Gate promotion, protected-media/provider activity, or operational action is authorized."
+  ]
+}

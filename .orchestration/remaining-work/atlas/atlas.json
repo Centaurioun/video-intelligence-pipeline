@@ -2202,10 +2202,10 @@
       "weight": 3,
       "state": "REPAIRING",
       "candidate_generation": {
-        "sha": "cba65c2f421295a595dc27fdf1217121dc0eeb36",
-        "tree": "ef25f52ba96c762877b11308eae17676c0686e3b",
+        "sha": "a9f79e271804d3e01a8766f6d42b62cc54556f38",
+        "tree": "7a3584908d6f937eb46d5eb47e2c828e022737b3",
         "prompt_core_version": "h3-f01-core-v1.0.0",
-        "overlay_version": "h3-f01-placeholder-parity-successor-20261016-v3",
+        "overlay_version": "h3-f01-placeholder-parity-successor-20261016-v4",
         "contract_fingerprints": {
           "gate2_synthetic_candidate": "88bff2e1be00bf3717a48c00a3529cabce3d16b5",
           "gate2_reconciliation": "063ae16e9ae6122bd5a460e80a4b167aa0d60a4e",
@@ -2268,7 +2268,7 @@
       "executor_mode": "PARALLEL_PORTFOLIO",
       "prompt_core_ref": ".orchestration/remaining-work/prompts/H3-F01/core.md",
       "prompt_core_sha256": "ce49ae74ebc78d5642d957684fafc170c7bbbd15ce09b452d396861d15695693",
-      "verification_ref": ".orchestration/remaining-work/reconciliation/h0-f01-repair-acceptance-20261016.json",
+      "verification_ref": ".orchestration/remaining-work/reconciliation/h0-f01-placeholder-parity-run04-review-disposition-20261016.json",
       "problem_ids": [
         "H3-F01-SCHEMA-RUNTIME-001"
       ],

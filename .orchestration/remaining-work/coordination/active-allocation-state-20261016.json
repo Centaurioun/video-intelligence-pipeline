@@ -1,7 +1,7 @@
 {
   "schema_version": "remaining-work-coordinator-allocation.v1",
   "goal_id": "OWNER-GOAL-UNBLOCK-PORTFOLIO-USING-EXISTING-COORDINATORS",
-  "as_of_utc": "2026-10-16T12:19:54Z",
+  "as_of_utc": "2026-10-16T14:30:00Z",
   "canonical_main": {
     "sha": "5f65c845811af727af8c1ef92c5673669255866a",
     "tree": "4c476610072bc2c14f19fe37b8aa47e9d29447bf"
@@ -18,7 +18,7 @@
       ".orchestration/remaining-work/prompts/index.json",
       ".orchestration/remaining-work/coordination/"
     ],
-    "active_task": "F01 run04 admitted after architecture reconsideration; awaiting official preflights. #5 will independently review exact candidate; #6 owns Gate2 worker lane. F02 remains unadmitted pending hard dependencies."
+    "active_task": "F01 run04 is terminal NEEDS_WORK with the exact review disposition recorded; no active F01 writer/lease. F02 remains unadmitted pending accepted F01 and reconciled C04/E05 dependencies."
   },
   "area_coordinators": [
     {
@@ -916,10 +916,10 @@
       "owner": "Coordinator #6 area; H0 admission #7",
       "task_id": "H3-F01",
       "lane": "REPAIR",
-      "status": "AUTHORIZED; PENDING_BOTH_PREFLIGHTS",
+      "status": "BUILD_GREEN_REPORTED; NEEDS_WORK; TERMINAL; PATHS_RELEASED; LEASE_RELEASED",
       "base_commit": "292ae3f0c468274bcb8a1bd3c6921fb41847273c",
       "base_tree": "6f0e8ed2feb352e5ab51882132a61b60d26e6db9",
-      "candidate_sha": null,
+      "candidate_sha": "a9f79e271804d3e01a8766f6d42b62cc54556f38",
       "worktree": "/Users/yusuf/.codex/worktrees/f01-placeholder-parity-repair-04/video-intelligence-pipeline",
       "branch": "codex/h3-f01-placeholder-parity-20261016-04",
       "native_thread_id": "NOT_CREATED",
@@ -931,7 +931,7 @@
       ],
       "resource_class": "LIGHTWEIGHT_CPU_TEST",
       "reserved_slots": 1,
-      "active_lease_slots": 1,
+      "active_lease_slots": 0,
       "atlas_class_capacity": 16,
       "resolved_model_identity": "gpt-6-luna | reasoning=medium | family=LUNA",
       "owner_authorization_ref": ".orchestration/remaining-work/reconciliation/h3-f01-placeholder-parity-owner-authorization-20261016-04.json",
@@ -940,7 +940,19 @@
       "canonical_main_integration": "NOT_AUTHORIZED",
       "architecture_reconsideration_ref": ".orchestration/remaining-work/reconciliation/h0-f01-placeholder-parity-architecture-reconsideration-20261016.json",
       "review_owner_thread_id": "01a13f51-1eeb-7141-92f3-0ae841f00abb",
-      "review_status": "PENDING_EXACT_RUN04_CANDIDATE"
+      "review_status": "NEEDS_WORK",
+      "candidate_tree": "7a3584908d6f937eb46d5eb47e2c828e022737b3",
+      "receipt_commit": "99cd703e688dde84f344ef24e480310f7d8e2b97",
+      "receipt_tree": "d9b13796dd641b8386ea266922a8bf6e6bfa6084",
+      "receipt_blob": "48cc374c965970cbc6de36ba81077477a111ceb3",
+      "review_disposition_ref": ".orchestration/remaining-work/reconciliation/h0-f01-placeholder-parity-run04-review-disposition-20261016.json",
+      "worker_status": "TERMINAL",
+      "lease_release_status": "RELEASED_BY_H0_AFTER_TERMINAL_WORKER_AND_EXACT_REVIEW",
+      "path_release_status": "RELEASED; no follow-on writer admitted",
+      "changed_paths": [
+        "schemas/gate2/preregistration.json",
+        "tests/gate2/integration/test_preregistration_contract.py"
+      ]
     }
   ],
   "unresolved_creation_requests": [
@@ -993,17 +1005,9 @@
   "resource_summary": {
     "LIGHTWEIGHT_CPU_TEST": {
       "atlas_class_capacity": 16,
-      "active_task_slots": 1,
+      "active_task_slots": 0,
       "lease_policy": "ADAPTIVE_READY_WORK",
-      "active_tasks": [
-        {
-          "run_id": "H3-F01-PLACEHOLDER-PARITY-20261016-04",
-          "owner": "Coordinator #6 area; H0 admission #7",
-          "slots": 1,
-          "status": "RESERVED_PENDING_PREFLIGHT",
-          "worktree": "/Users/yusuf/.codex/worktrees/f01-placeholder-parity-repair-04/video-intelligence-pipeline"
-        }
-      ]
+      "active_tasks": []
     },
     "ENV_ADMIN": {
       "policy": "SERIALIZED",
