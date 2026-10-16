@@ -1,7 +1,7 @@
 {
   "schema_version": "remaining-work-coordinator-allocation.v1",
   "goal_id": "OWNER-GOAL-UNBLOCK-PORTFOLIO-USING-EXISTING-COORDINATORS",
-  "as_of_utc": "2026-10-16T10:50:37Z",
+  "as_of_utc": "2026-10-16T10:51:44Z",
   "canonical_main": {
     "sha": "5f65c845811af727af8c1ef92c5673669255866a",
     "tree": "4c476610072bc2c14f19fe37b8aa47e9d29447bf"
@@ -18,7 +18,7 @@
       ".orchestration/remaining-work/prompts/index.json",
       ".orchestration/remaining-work/coordination/"
     ],
-    "active_task": "H0 A06 closure candidate eac82ac is local; A06 leases released. H3-F01 has one verified native worker and a prepared run-record-only exact-candidate verification packet; no test lease is active until exact HEAD/branch workspace preflight passes. #5 and #6 have accepted separate bounded read-only tasks and are returning final handoffs."
+    "active_task": "H3-F01 exact-candidate verification is admitted and running on verified native worker 01a14451-d46f-7a21-befe-adb58dbae7f0; exact candidate/worktree workspace preflight PASS; one LIGHTWEIGHT_CPU_TEST lease active. A06 remains READY with zero active leases; no A07 dispatch."
   },
   "area_coordinators": [
     {
@@ -536,7 +536,7 @@
     {
       "run_id": "H3-F01-EXACT-VERIFY-20261016-03",
       "owner": "Coordinator #7 H0 admission; H3-F01 worker thread 01a14451-d46f-7a21-befe-adb58dbae7f0",
-      "status": "PREPARED_NOT_ADMITTED; exact native thread/worktree verified; waiting for workspace rebind and preflight; ZERO ACTIVE LEASE",
+      "status": "ADMITTED_ACTIVE; PACKET PREFLIGHT PASS at H0 db0df8d; WORKSPACE PREFLIGHT PASS on exact candidate; one LIGHTWEIGHT_CPU_TEST slot activated",
       "task_id": "H3-F01",
       "lane": "VERIFY",
       "base_commit": "5f65c845811af727af8c1ef92c5673669255866a",
@@ -565,7 +565,7 @@
         "tests/gate2/integration/test_preregistration_contract.py"
       ],
       "resource_class": "LIGHTWEIGHT_CPU_TEST",
-      "active_lease_slots": 0,
+      "active_lease_slots": 1,
       "reserved_active_task_slots": 1,
       "atlas_class_capacity": 16,
       "resolved_model_identity": "gpt-6-luna | reasoning=medium | family=LUNA",
@@ -574,7 +574,23 @@
       "controller_base_sha": "5f65c845811af727af8c1ef92c5673669255866a",
       "reconciled_at_head": "eac82acdccf77f5fd8a7f17d956dc921a4a7dbb6",
       "verification_preflight_status": "packet preflight PASS on previous overlay; refreshed overlay packet/workspace preflight NOT_RUN pending commit and HEAD switch to exact candidate",
-      "owner_scope": "metadata/receipt reconciliation under exact run directory plus frozen focused synthetic tests; no product/source/schema/test path edits"
+      "owner_scope": "metadata/receipt reconciliation under exact run directory plus frozen focused synthetic tests; no product/source/schema/test path edits",
+      "preflight_controller_head": "db0df8d81f12dd984b76db1944a7365eeb7ee3e6",
+      "preflight_status": "PASS",
+      "preflight_result": {
+        "task_id": "H3-F01",
+        "lane": "VERIFY",
+        "status": "PASS",
+        "base_sha": "5f65c845811af727af8c1ef92c5673669255866a",
+        "candidate_sha": "90c127d3926e3bb8e3c9c94025137b57e9c0d76e",
+        "candidate_tree": "9b786edb27bd3ac22f3934b12f2e53f5e9cbd096",
+        "worktree": "/Users/yusuf/.codex/worktrees/7725/video-intelligence-pipeline",
+        "branch": "codex/h3-f01-exact-receipt-verify-20261016",
+        "head_sha": "90c127d3926e3bb8e3c9c94025137b57e9c0d76e",
+        "clean": true
+      },
+      "admitted_at_utc": "2026-10-16T10:51:44Z",
+      "lease_identity": "H0 allocation record H3-F01-EXACT-VERIFY-20261016-03; LIGHTWEIGHT_CPU_TEST; 1 slot"
     }
   ],
   "unresolved_creation_requests": [
@@ -623,13 +639,17 @@
     "Area task/path ownership must be refreshed before each write lane.",
     "Pending clientThreadId values are not mapped to live thread identities."
   ],
-  "active_parallel_roots": [],
+  "active_parallel_roots": [
+    "H3-F01-EXACT-VERIFY-20261016-03"
+  ],
   "resource_summary": {
     "LIGHTWEIGHT_CPU_TEST": {
       "atlas_class_capacity": 16,
-      "active_task_slots": 0,
+      "active_task_slots": 1,
       "lease_policy": "ADAPTIVE_READY_WORK",
-      "active_tasks": []
+      "active_tasks": [
+        "H3-F01-EXACT-VERIFY-20261016-03"
+      ]
     }
   }
 }
