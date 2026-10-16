@@ -27,7 +27,13 @@
     "worktree": "/Users/yusuf/.codex/worktrees/h3-a07-task11-12-20261016/video-intelligence-pipeline",
     "expected_head": "e5194787949bcef79be67cc8a94263c673728dad",
     "expected_tree": "66be9de971286c0ff79d4653bf80cb8e6c9e6432",
-    "clean_at_preflight_check": "PENDING"
+    "clean_at_preflight_check": true,
+    "git_root": "/Users/yusuf/.codex/worktrees/h3-a07-task11-12-20261016/video-intelligence-pipeline",
+    "git_common_dir": "/Users/yusuf/Repos/video-intelligence-pipeline/.git",
+    "branch_verified": true,
+    "native_thread_id": "NOT_OBSERVED",
+    "area_coordinator_thread_id": "01a13f51-1eeb-7141-92f3-0ae841f00abb",
+    "source_worker_dispatch": "PENDING"
   },
   "exclusive_paths": [
     "src/gate0/feasibility/",
@@ -39,8 +45,8 @@
     "class": "LIGHTWEIGHT_CPU_TEST",
     "capacity": 16,
     "active_slots_before_dispatch": 0,
-    "reserved_slots": 0,
-    "lease_status": "PENDING_PREFLIGHT"
+    "reserved_slots": 1,
+    "lease_status": "ADMITTED_SLOT_RESERVED_FOR_ONE_WRITER"
   },
   "controller_writer_conflict_check": {
     "prior_thread_id": "01a14393-ee77-7000-88ed-568caeab4cea",
@@ -51,11 +57,32 @@
   "launch_packet": {
     "overlay_ref": ".orchestration/remaining-work/prompts/H3-A07/overlay-task11-12-20261016.json",
     "manifest_ref": ".orchestration/remaining-work/launch-packs/batch-007/manifest.json",
-    "status": "GENERATED_NOT_DISPATCHED"
+    "status": "PACKET_AND_WORKSPACE_PREFLIGHT_PASS; A07_WORKER_DISPATCH_PENDING"
   },
   "preflight_results": {
-    "packet": "PENDING",
-    "workspace": "PENDING"
+    "packet": {
+      "status": "PASS",
+      "controller_head": "8085acdd7ea60e380273a2e71241d0b88fff9a56",
+      "checks": {
+        "base_to_main_relevant_delta": "NONE",
+        "contract_fingerprints": "MATCH",
+        "core_hash": "999d100bcb7f79e9f4f3d1335944cfe3ffad8f2b59bf9cfc1f65334560699ce7",
+        "dependencies": "MATCH",
+        "implementation_authority": "MATCH",
+        "resource_lease": 16
+      }
+    },
+    "workspace": {
+      "status": "PASS",
+      "worktree": "/Users/yusuf/.codex/worktrees/h3-a07-task11-12-20261016/video-intelligence-pipeline",
+      "branch": "codex/h3-a07-task11-12-20261016",
+      "head_sha": "e5194787949bcef79be67cc8a94263c673728dad",
+      "head_tree": "66be9de971286c0ff79d4653bf80cb8e6c9e6432",
+      "clean": true,
+      "dependency_materialization": {
+        "H3-A06": "e5194787949bcef79be67cc8a94263c673728dad"
+      }
+    }
   },
   "canonical_main_integration": "NOT_AUTHORIZED"
 }
