@@ -1,7 +1,7 @@
 {
   "schema_version": "remaining-work-coordinator-allocation.v1",
   "goal_id": "OWNER-GOAL-UNBLOCK-PORTFOLIO-USING-EXISTING-COORDINATORS",
-  "as_of_utc": "2026-10-16T12:20:00Z",
+  "as_of_utc": "2026-10-16T12:03:50Z",
   "canonical_main": {
     "sha": "5f65c845811af727af8c1ef92c5673669255866a",
     "tree": "4c476610072bc2c14f19fe37b8aa47e9d29447bf"
@@ -921,6 +921,28 @@
           "coordinator_thread_id": "01a13fcf-2e24-7720-b46c-7635d6c2dcc1"
         }
       ]
+    },
+    "ENV_ADMIN": {
+      "policy": "SERIALIZED",
+      "max_concurrent": 1,
+      "active_slots": 1,
+      "owner": "Coordinator #7",
+      "operation": "install routine missing test dependency jsonschema==4.26.0 in shared .venv-gate0",
+      "environment": "/Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0",
+      "status": "RESERVED_ACTIVE"
     }
-  }
+  },
+  "environment_admin_events": [
+    {
+      "event_id": "ENV-ADMIN-H3-F01-20261016-01",
+      "status": "RESERVED_ACTIVE",
+      "owner_thread_id": "01a1407f-fb5e-7913-91da-f74bff172210",
+      "target_environment": "/Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0",
+      "prerequisite": "jsonschema==4.26.0",
+      "package_manager": "pip",
+      "permitted_scope": "routine development/test prerequisite only",
+      "network": "public package registry only if cache unavailable",
+      "reason": "F01 exact Draft 2020-12 schema validator tests cannot collect; other environment has jsonschema but incompatible Python 3.14"
+    }
+  ]
 }
