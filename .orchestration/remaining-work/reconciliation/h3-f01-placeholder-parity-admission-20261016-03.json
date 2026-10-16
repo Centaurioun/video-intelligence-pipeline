@@ -33,18 +33,19 @@
   "area_coordinator": {
     "number": 6,
     "thread_id": "01a13fcf-2e24-7720-b46c-7635d6c2dcc1",
-    "assignment_status": "PACKET_AND_WORKSPACE_PREFLIGHT_PASS; DISPATCH_PENDING"
+    "assignment_status": "ACTIVE_SINGLE_WRITER_RELEASED_AFTER_BINDING_AND_OWNERSHIP_CHECK"
   },
   "worker": {
     "native_thread_id": "NOT_CREATED",
-    "subagent_id": "NOT_CREATED",
+    "subagent_id": "/root/f01_placeholder_parity_run03",
     "worktree": "/Users/yusuf/.codex/worktrees/f01-placeholder-parity-repair-03/video-intelligence-pipeline",
     "branch": "codex/h3-f01-placeholder-parity-20261016-03",
     "source_candidate_sha": "3dc6525f00b229700bff7b5a1e02f951df4b73c8",
     "source_candidate_tree": "2a447e3d8d40b22f2d828e4c8015e734e39ce799",
     "initial_head": "3dc6525f00b229700bff7b5a1e02f951df4b73c8",
     "initial_tree": "2a447e3d8d40b22f2d828e4c8015e734e39ce799",
-    "initial_clean": true
+    "initial_clean": true,
+    "status": "ACTIVE_WRITER"
   },
   "overlay_ref": ".orchestration/remaining-work/prompts/H3-F01/overlay-placeholder-parity-successor-20261016-v3.json",
   "exclusive_paths": [
@@ -69,8 +70,8 @@
     "class": "LIGHTWEIGHT_CPU_TEST",
     "capacity": 16,
     "slots": 1,
-    "status": "RESERVED_FOR_ONE_WRITER; NOT_ACTIVE_UNTIL_ACKNOWLEDGED_START",
-    "currently_active_slots": 0
+    "status": "ACTIVE_ONE_WRITER_SLOT",
+    "currently_active_slots": 1
   },
   "preflights": {
     "packet": {

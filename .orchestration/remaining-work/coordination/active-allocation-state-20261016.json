@@ -1,7 +1,7 @@
 {
   "schema_version": "remaining-work-coordinator-allocation.v1",
   "goal_id": "OWNER-GOAL-UNBLOCK-PORTFOLIO-USING-EXISTING-COORDINATORS",
-  "as_of_utc": "2026-10-16T12:15:00Z",
+  "as_of_utc": "2026-10-16T12:20:00Z",
   "canonical_main": {
     "sha": "5f65c845811af727af8c1ef92c5673669255866a",
     "tree": "4c476610072bc2c14f19fe37b8aa47e9d29447bf"
@@ -872,14 +872,14 @@
       "owner": "Coordinator #6 area; H0 admission writer #7",
       "task_id": "H3-F01",
       "lane": "REPAIR",
-      "status": "ADMITTED_READY_FOR_DISPATCH; WAITING_FOR_COORDINATOR_6_ACK",
+      "status": "ACTIVE_WRITER; TDD_REPAIR",
       "base_commit": "3dc6525f00b229700bff7b5a1e02f951df4b73c8",
       "base_tree": "2a447e3d8d40b22f2d828e4c8015e734e39ce799",
       "candidate_sha": null,
       "worktree": "/Users/yusuf/.codex/worktrees/f01-placeholder-parity-repair-03/video-intelligence-pipeline",
       "branch": "codex/h3-f01-placeholder-parity-20261016-03",
       "native_thread_id": "NOT_CREATED",
-      "subagent_id": "NOT_CREATED",
+      "subagent_id": "/root/f01_placeholder_parity_run03",
       "overlay_ref": ".orchestration/remaining-work/prompts/H3-F01/overlay-placeholder-parity-successor-20261016-v3.json",
       "exclusive_paths": [
         "schemas/gate2/preregistration.json",
@@ -894,14 +894,16 @@
       ],
       "resource_class": "LIGHTWEIGHT_CPU_TEST",
       "reserved_slots": 1,
-      "active_lease_slots": 0,
+      "active_lease_slots": 1,
       "atlas_class_capacity": 16,
       "resolved_model_identity": "gpt-6-luna | reasoning=medium | family=LUNA",
       "owner_authorization_ref": ".orchestration/remaining-work/reconciliation/h3-f01-placeholder-parity-owner-authorization-20261016-03.json",
       "problem_id": "H3-F01-SCHEMA-RUNTIME-001",
       "preflight_status": "PASS/PASS; packet and fresh worktree verified",
       "canonical_main_integration": "NOT_AUTHORIZED",
-      "dispatch_requested_at_utc": "2026-10-16T12:15:00Z"
+      "dispatch_requested_at_utc": "2026-10-16T12:15:00Z",
+      "worker_status": "ACTIVE; binding and ownership checked by Coordinator #6",
+      "started_at_utc": "2026-10-16T12:20:00Z"
     }
   ],
   "unresolved_creation_requests": [
@@ -954,9 +956,15 @@
   "resource_summary": {
     "LIGHTWEIGHT_CPU_TEST": {
       "atlas_class_capacity": 16,
-      "active_task_slots": 0,
+      "active_task_slots": 1,
       "lease_policy": "ADAPTIVE_READY_WORK",
-      "active_tasks": []
+      "active_tasks": [
+        {
+          "run_id": "H3-F01-PLACEHOLDER-PARITY-20261016-03",
+          "slots": 1,
+          "coordinator_thread_id": "01a13fcf-2e24-7720-b46c-7635d6c2dcc1"
+        }
+      ]
     },
     "ENV_ADMIN": {
       "policy": "SERIALIZED",
