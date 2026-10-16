@@ -1,0 +1,21 @@
+{
+  "TASK": "H3-A05",
+  "STATUS": "BUILD_GREEN",
+  "BASE_SHA": "815bb1a68dfa03d485fc1509c69b5933960da26b",
+  "HEAD_SHA": "be3bdc5b7b9b29bdef3819dc66816157cc0c6491",
+  "HEAD_TREE": "cc576bebbbba0d331e52346388ac98de284665aa",
+  "CHANGED_PATHS": [
+    "tests/gate0/unit/test_evidence_boundary.py"
+  ],
+  "FOCUSED_TESTS": {
+    "command": "PYTHONPATH=.:src /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/pytest -q tests/gate0/unit/test_evidence_seal.py tests/gate0/unit/test_evidence_boundary.py",
+    "result": "148 passed in 21.51s",
+    "diff_check": "PASS"
+  },
+  "CANDIDATE_GENERATION": "H3-A05-attempt-02-task7-8",
+  "CONTRACT_DELTAS": [],
+  "PROBLEMS": [],
+  "DURABLE_HANDOFF": ".orchestration/remaining-work/runs/H3-A05/attempt-02-task7-8-receipt.json",
+  "UNLOCKS": [],
+  "PUSH_STATUS": "NOT_REQUESTED"
+}

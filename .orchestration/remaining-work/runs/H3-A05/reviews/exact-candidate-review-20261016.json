@@ -1,0 +1,38 @@
+{
+  "schema_version": "remaining-work-feature-review.v1",
+  "run_id": "H3-A05-TASK7-8-EXACT-CANDIDATE-REVIEW-20261016",
+  "task_id": "H3-A05",
+  "reviewer_identity": "H4 subagent /root/a05_candidate_exact_review",
+  "reviewer_native_thread_id": "NOT_OBSERVED",
+  "candidate": {
+    "sha": "be3bdc5b7b9b29bdef3819dc66816157cc0c6491",
+    "tree": "cc576bebbbba0d331e52346388ac98de284665aa",
+    "parent": "815bb1a68dfa03d485fc1509c69b5933960da26b",
+    "branch": "codex/h3-a05-task7-8-20261016-02",
+    "published_head": "fdb11b115b606db68c986a244c71a18c577706d1",
+    "published_tree": "209aa71bf118048557dd160ee571e0a717f6cc40"
+  },
+  "changed_paths": [
+    {
+      "path": "tests/gate0/unit/test_evidence_boundary.py",
+      "blob": "3f977833f0e85f5a9ef62b93ed781936d240f42e"
+    }
+  ],
+  "build_receipt": {
+    "path": ".orchestration/remaining-work/runs/H3-A05/attempt-02-task7-8-receipt.json",
+    "blob": "85e8fb8fa0418299d336fdcd28143e8609b90985",
+    "test_result": "148 passed in 21.51s",
+    "freshly_rerun_by_reviewer": false
+  },
+  "disposition": "ACCEPT_WITH_LIMITS",
+  "findings": [],
+  "scope": "H3-A05 Tasks 7-8 exact test candidate and receipt only",
+  "review_summary": "Exact candidate and receipt bindings verified. Added assertions cover inherited S7 entries, exact eight S9 paths, tree identity, absence of self-reference, and refusal without Git-object writes. No defect found in the bounded change.",
+  "limits": [
+    "review did not rerun tests",
+    "receipt has no raw test log or digest",
+    "production implementation blobs are inherited unchanged from parent",
+    "does not establish broader Gate readiness, Gate promotion, or canonical-main integration"
+  ],
+  "created_at_utc": "2026-10-16T10:01:11Z"
+}

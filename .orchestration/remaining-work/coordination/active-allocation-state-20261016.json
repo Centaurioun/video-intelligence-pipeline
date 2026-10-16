@@ -1,7 +1,7 @@
 {
   "schema_version": "remaining-work-coordinator-allocation.v1",
   "goal_id": "OWNER-GOAL-UNBLOCK-PORTFOLIO-USING-EXISTING-COORDINATORS",
-  "as_of_utc": "2026-10-16T09:52:37Z",
+  "as_of_utc": "2026-10-16T10:01:11Z",
   "canonical_main": {
     "sha": "5f65c845811af727af8c1ef92c5673669255866a",
     "tree": "4c476610072bc2c14f19fe37b8aa47e9d29447bf"
@@ -321,7 +321,7 @@
     {
       "run_id": "H3-A05-TASK7-8-20261016-02",
       "owner": "Coordinator #7 H0; authorized manual H4 subagent fallback after native request ambiguity",
-      "status": "ACTIVE_BUILD; H0-ROOT PACKET AND WORKSPACE PREFLIGHT PASS; FRESH H4 SUBAGENT HAS EXCLUSIVE SOURCE PATHS",
+      "status": "TERMINAL_INACTIVE; BUILD_GREEN; EXACT-CANDIDATE FEATURE REVIEW ACCEPT_WITH_LIMITS; H0 ATLAS VERIFIED_WITH_LIMITS; BRANCH PUBLISHED NON-MAIN",
       "task_id": "H3-A05",
       "base_commit": "5f65c845811af727af8c1ef92c5673669255866a",
       "base_tree": "4c476610072bc2c14f19fe37b8aa47e9d29447bf",
@@ -341,7 +341,7 @@
         "tests/gate0/unit/evidence_dag_fixtures.py"
       ],
       "resource_class": "LIGHTWEIGHT_CPU_TEST",
-      "active_lease_slots": 1,
+      "active_lease_slots": 0,
       "atlas_class_capacity": 16,
       "implementation_authorization_ref": {
         "path": "docs/agent-runs/run-20261003-gate0-successor-authority-v1/owner-implementation-authorization.json",
@@ -352,7 +352,7 @@
       "worker_thread_id": "NOT_OBSERVED; H4 subagent fallback",
       "native_client_key": "client-new-thread:0cc1a109-e951-4428-8165-be2a7a9f2500",
       "native_creation_state": "AMBIGUOUS; not mapped to a native thread; no retry",
-      "candidate_source_changes": "NONE_YET",
+      "candidate_source_changes": "TEST_ONLY: tests/gate0/unit/test_evidence_boundary.py",
       "canonical_main_integration": "NOT_AUTHORIZED",
       "worker_subagent": "a05_task7_8_attempt02_retry_dispatch",
       "preflight_binding": {
@@ -360,7 +360,16 @@
         "tree": "0d116d397754c9268aae0b1836ac32726e9a07a1",
         "packet": "PASS",
         "workspace": "PASS; executed against H0 root with exact declared worktree"
-      }
+      },
+      "candidate_generation": "be3bdc5b7b9b29bdef3819dc66816157cc0c6491",
+      "candidate_tree": "cc576bebbbba0d331e52346388ac98de284665aa",
+      "latest_published_head": "fdb11b115b606db68c986a244c71a18c577706d1",
+      "build_receipt_path": ".orchestration/remaining-work/runs/H3-A05/attempt-02-task7-8-receipt.json",
+      "build_receipt_blob": "85e8fb8fa0418299d336fdcd28143e8609b90985",
+      "test_result": "148 passed in 21.51s",
+      "feature_review_path": ".orchestration/remaining-work/runs/H3-A05/reviews/exact-candidate-review-20261016.json",
+      "feature_review_disposition": "ACCEPT_WITH_LIMITS",
+      "path_release": "Worker terminal; exact paths released after review; A06 requires fresh overlay and admission"
     }
   ],
   "unresolved_creation_requests": [
@@ -385,6 +394,18 @@
       "status": "AMBIGUOUS_BLOCKED_NOT_RESOLVED",
       "native_thread_id": "NOT_OBSERVED",
       "note": "Separate existing task threads were independently verified; no evidence maps this pending key to a native thread."
+    },
+    {
+      "client_thread_id": "client-new-thread:1673e0cd-d21a-4483-874c-28c6e914916a",
+      "status": "AMBIGUOUS_BLOCKED_NOT_RESOLVED",
+      "native_thread_id": "NOT_OBSERVED",
+      "note": "Existing task verification used authorized manual H4 fallback; no resolver, retry, or identity mapping was used."
+    },
+    {
+      "client_thread_id": "client-new-thread:0cc1a109-e951-4428-8165-be2a7a9f2500",
+      "status": "AMBIGUOUS_BLOCKED_NOT_RESOLVED",
+      "native_thread_id": "NOT_OBSERVED",
+      "note": "Existing task verification used authorized manual H4 fallback; no resolver, retry, or identity mapping was used."
     }
   ],
   "limits": [
@@ -392,19 +413,13 @@
     "Area task/path ownership must be refreshed before each write lane.",
     "Pending clientThreadId values are not mapped to live thread identities."
   ],
-  "active_parallel_roots": [
-    "H3-A05",
-    "H3-F01"
-  ],
+  "active_parallel_roots": [],
   "resource_summary": {
     "LIGHTWEIGHT_CPU_TEST": {
       "atlas_class_capacity": 16,
-      "active_task_slots": 2,
+      "active_task_slots": 0,
       "lease_policy": "ADAPTIVE_READY_WORK",
-      "active_tasks": [
-        "H3-A05-TASK7-8-20261016",
-        "H3-F01-EXACT-CANDIDATE-VERIFY-20261016-02"
-      ]
+      "active_tasks": []
     }
   }
 }

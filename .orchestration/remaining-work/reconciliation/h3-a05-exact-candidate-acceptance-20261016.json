@@ -1,0 +1,52 @@
+{
+  "schema_version": "remaining-work-h3-reconciliation.v1",
+  "run_id": "H0-H3-A05-EXACT-CANDIDATE-ACCEPTANCE-20261016",
+  "task_id": "H3-A05",
+  "controller": "Coordinator #7",
+  "controller_thread_id": "01a1407f-fb5e-7913-91da-f74bff172210",
+  "canonical_main_sha": "5f65c845811af727af8c1ef92c5673669255866a",
+  "canonical_main_tree": "4c476610072bc2c14f19fe37b8aa47e9d29447bf",
+  "candidate_sha": "be3bdc5b7b9b29bdef3819dc66816157cc0c6491",
+  "candidate_tree": "cc576bebbbba0d331e52346388ac98de284665aa",
+  "candidate_parent": "815bb1a68dfa03d485fc1509c69b5933960da26b",
+  "published_branch": "codex/h3-a05-task7-8-20261016-02",
+  "published_head": "fdb11b115b606db68c986a244c71a18c577706d1",
+  "published_tree": "209aa71bf118048557dd160ee571e0a717f6cc40",
+  "worktree": "/Users/yusuf/.codex/worktrees/h3-a05-task7-8-20261016-02/video-intelligence-pipeline",
+  "frozen_core_sha256": "e50bebd47d9af0c5bc080c36b354235518f48990de679d260c2b8330b0698dae",
+  "dependency": {
+    "H3-A04": "e9eb3b2c307732a10fc015615a7e9dd5131bebf3"
+  },
+  "test_receipt": {
+    "path": ".orchestration/remaining-work/runs/H3-A05/attempt-02-task7-8-receipt.json",
+    "blob": "85e8fb8fa0418299d336fdcd28143e8609b90985",
+    "tests": "148 passed in 21.51s",
+    "diff_check": "PASS"
+  },
+  "feature_review": {
+    "path": ".orchestration/remaining-work/runs/H3-A05/reviews/exact-candidate-review-20261016.json",
+    "disposition": "ACCEPT_WITH_LIMITS",
+    "reviewer": "H4 subagent /root/a05_candidate_exact_review",
+    "findings": []
+  },
+  "security_scan": {
+    "tool": "gitleaks git",
+    "range": "815bb1a68dfa03d485fc1509c69b5933960da26b..fdb11b115b606db68c986a244c71a18c577706d1",
+    "result": "PASS_NO_LEAKS"
+  },
+  "workspace_verifier": {
+    "result": "FAIL_NON_TASK_SPECIFIC_OBSERVATIONS",
+    "failure_count": 5,
+    "paired_exact_parent_comparison": "NOT_RUN",
+    "disposition": "Do not treat as candidate-caused or as full workspace verification pass."
+  },
+  "controller_disposition": "VERIFIED_WITH_LIMITS",
+  "atlas_state": "VERIFIED",
+  "limits": [
+    "Task 7-8 scoped Remaining Work verification only",
+    "review ACCEPT_WITH_LIMITS; no reviewer rerun",
+    "full workspace verifier has five failures and no paired exact-parent comparison",
+    "no Gate promotion, canonical-main integration, or production claim"
+  ],
+  "created_at_utc": "2026-10-16T10:01:11Z"
+}

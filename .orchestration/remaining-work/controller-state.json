@@ -32,9 +32,9 @@
   "phase9_status": "BATCH_005_PRESERVED_BATCH_006_GENERATED_NOT_DISPATCHED",
   "last_dispatched_pack_ref": ".orchestration/remaining-work/launch-packs/batch-003/manifest.json",
   "current_launch_pack_dispatched": false,
-  "last_reconciliation_ref": ".orchestration/remaining-work/reconciliation/h3-a05-f01-parallel-admission-20261016.json",
+  "last_reconciliation_ref": ".orchestration/remaining-work/reconciliation/h3-a05-exact-candidate-acceptance-20261016.json",
   "active_recovery_prompt_refs": [],
   "reconciliation_verification_ref": ".orchestration/remaining-work/reconciliation/batch-002-reconciliation-20261003.json",
   "current_launch_pack_state": "GENERATED_NOT_DISPATCHED",
-  "active_task": "H0 parallel A05 and F01 exact-candidate admission preparation; awaits signed durable checkpoint and first-turn binding"
+  "active_task": "H0 A05 exact candidate/review adjudicated; A06 requires fresh overlay and admission. F01 verification is limited to exact candidate tests; F02 remains blocked on accepted dependency binding and current admission."
 }
