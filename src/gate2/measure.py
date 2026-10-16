@@ -17,6 +17,18 @@ _DECISION_LABEL = re.compile(
     r"(?<![A-Z0-9])(?:BR-[A-Z0-9_-]+|C[1-7]|T[1-9])(?![A-Z0-9])",
     re.IGNORECASE | re.ASCII,
 )
+_METRIC_ID_PLACEHOLDERS = frozenset({
+    "null", "none", "todo", "tbd", "xxx", "placeholder", "changeme", "unknown", "example",
+})
+_METRIC_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:/@+-]{0,255}$", re.ASCII)
+
+
+def _valid_metric_id(value: Any) -> bool:
+    return (
+        isinstance(value, str)
+        and _METRIC_ID.fullmatch(value.strip()) is not None
+        and not (value.strip().isascii() and value.strip().lower() in _METRIC_ID_PLACEHOLDERS)
+    )
 
 
 class _NotObserved:
@@ -48,7 +60,7 @@ class Measurement:
     @classmethod
     def measured(cls, *, metric_id: str, value: Any, unit: str,
                  derivation: str, evidence_class: str = "MEASURED") -> "Measurement":
-        if not isinstance(metric_id, str) or not metric_id.strip():
+        if not _valid_metric_id(metric_id):
             raise ValueError("a measurement requires a descriptive metric identity")
         if not isinstance(unit, str) or not unit.strip():
             raise ValueError("a measurement requires a unit")
@@ -68,7 +80,7 @@ class Measurement:
 
     @classmethod
     def not_observed(cls, *, metric_id: str, reason: str) -> "Measurement":
-        if not isinstance(metric_id, str) or not metric_id.strip():
+        if not _valid_metric_id(metric_id):
             raise ValueError("a NOT_OBSERVED value requires a descriptive metric identity")
         if not isinstance(reason, str) or not reason.strip():
             raise ValueError("a NOT_OBSERVED value requires a stated reason")

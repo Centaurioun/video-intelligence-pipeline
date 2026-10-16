@@ -212,6 +212,113 @@ def test_schema_identifier_fields_accept_embedded_placeholder_words(field, place
     assert validator.is_valid(payload)
 
 
+_IDENTIFIER_VALUE_PATHS = [
+    ("workload_identity", "workload_id"),
+    ("configuration_identity", "config_id"),
+    ("dependency_generations", "index"),
+    ("metrics", 0, "name"),
+    ("classification_rule", "rule_id"),
+    ("run_attempt_identity", "run_id"),
+    ("run_attempt_identity", "attempt_id"),
+    ("policy_authority", "policy_id"),
+]
+
+
+def _set_path(payload, path, value):
+    target = payload
+    for key in path[:-1]:
+        target = target[key]
+    target[path[-1]] = value
+
+
+@pytest.mark.parametrize("path", _IDENTIFIER_VALUE_PATHS)
+@pytest.mark.parametrize("placeholder", [
+    "null", "none", "todo", "tbd", "xxx", "placeholder", "changeme", "unknown", "example",
+])
+def test_schema_all_identifier_values_reject_exact_ascii_case_insensitive_placeholders(path, placeholder):
+    schema = json.loads((Path(__file__).resolve().parents[3] / "schemas/gate2/preregistration.json").read_text())
+    validator = Draft202012Validator(schema)
+    payload = seal().to_dict()
+    _set_path(payload, path, placeholder.upper())
+    assert not validator.is_valid(payload), path
+
+
+@pytest.mark.parametrize("path", _IDENTIFIER_VALUE_PATHS)
+@pytest.mark.parametrize("placeholder", [
+    "null", "none", "todo", "tbd", "xxx", "placeholder", "changeme", "unknown", "example",
+])
+def test_schema_all_identifier_values_accept_embedded_placeholder_words(path, placeholder):
+    schema = json.loads((Path(__file__).resolve().parents[3] / "schemas/gate2/preregistration.json").read_text())
+    validator = Draft202012Validator(schema)
+    payload = seal().to_dict()
+    _set_path(payload, path, f"prefix-{placeholder.upper()}-suffix")
+    assert validator.is_valid(payload), path
+
+
+@pytest.mark.parametrize("section", ["dependency_generations", "numeric_bounds", "evidence_declarations"])
+@pytest.mark.parametrize("placeholder", [
+    "null", "none", "todo", "tbd", "xxx", "placeholder", "changeme", "unknown", "example",
+])
+def test_schema_identifier_property_names_reject_exact_ascii_case_insensitive_placeholders(section, placeholder):
+    schema = json.loads((Path(__file__).resolve().parents[3] / "schemas/gate2/preregistration.json").read_text())
+    validator = Draft202012Validator(schema)
+    payload = seal().to_dict()
+    mapping = payload[section]
+    value = mapping.pop(next(iter(mapping)))
+    mapping[placeholder.upper()] = value
+    assert not validator.is_valid(payload), section
+
+
+@pytest.mark.parametrize("section", ["dependency_generations", "numeric_bounds", "evidence_declarations"])
+@pytest.mark.parametrize("placeholder", [
+    "null", "none", "todo", "tbd", "xxx", "placeholder", "changeme", "unknown", "example",
+])
+def test_schema_identifier_property_names_accept_embedded_placeholder_words(section, placeholder):
+    schema = json.loads((Path(__file__).resolve().parents[3] / "schemas/gate2/preregistration.json").read_text())
+    validator = Draft202012Validator(schema)
+    payload = seal().to_dict()
+    mapping = payload[section]
+    value = mapping.pop(next(iter(mapping)))
+    mapping[f"prefix-{placeholder.upper()}-suffix"] = value
+    assert validator.is_valid(payload), section
+
+
+@pytest.mark.parametrize("placeholder", [
+    "null", "none", "todo", "tbd", "xxx", "placeholder", "changeme", "unknown", "example",
+])
+def test_measurement_metric_id_schema_rejects_exact_ascii_case_insensitive_placeholders(placeholder):
+    schema = json.loads((Path(__file__).resolve().parents[3] / "schemas/gate2/measurement.json").read_text())
+    validator = Draft202012Validator(schema)
+    payload = {
+        "schema_version": "gate2.measurement.v1",
+        "measured": [{
+            "metric_id": placeholder.upper(), "unit": "count", "value": 1,
+            "evidence_class": "MEASURED", "derivation": "counted",
+        }],
+        "not_observed": [],
+        "measurement_set_digest": "a" * 64,
+    }
+    assert not validator.is_valid(payload)
+
+
+@pytest.mark.parametrize("placeholder", [
+    "null", "none", "todo", "tbd", "xxx", "placeholder", "changeme", "unknown", "example",
+])
+def test_measurement_metric_id_schema_accepts_embedded_placeholder_words(placeholder):
+    schema = json.loads((Path(__file__).resolve().parents[3] / "schemas/gate2/measurement.json").read_text())
+    validator = Draft202012Validator(schema)
+    payload = {
+        "schema_version": "gate2.measurement.v1",
+        "measured": [{
+            "metric_id": f"metric-{placeholder.upper()}-v1", "unit": "count", "value": 1,
+            "evidence_class": "MEASURED", "derivation": "counted",
+        }],
+        "not_observed": [],
+        "measurement_set_digest": "a" * 64,
+    }
+    assert validator.is_valid(payload)
+
+
 @pytest.mark.parametrize(("path", "value"), [
     (("workload_identity", "digest"), "0" * 64),
     (("configuration_identity", "digest"), "0" * 64),

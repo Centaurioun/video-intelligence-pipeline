@@ -77,6 +77,28 @@ def test_descriptive_identity_is_permitted():
     assert m.metric_id == "scene-17-duration"
 
 
+@pytest.mark.parametrize("placeholder", [
+    "null", "none", "todo", "tbd", "xxx", "placeholder", "changeme", "unknown", "example",
+])
+def test_metric_id_rejects_trimmed_ascii_case_insensitive_whole_token_placeholders(placeholder):
+    for candidate in (placeholder.upper(), f"  {placeholder.title()}  "):
+        with pytest.raises(ValueError, match="metric identity"):
+            Measurement.measured(metric_id=candidate, value=1, unit="count", derivation="counted")
+        with pytest.raises(ValueError, match="metric identity"):
+            Measurement.not_observed(metric_id=candidate, reason="source unavailable")
+
+
+@pytest.mark.parametrize("placeholder", [
+    "null", "none", "todo", "tbd", "xxx", "placeholder", "changeme", "unknown", "example",
+])
+def test_metric_id_accepts_embedded_ascii_case_insensitive_placeholder_words(placeholder):
+    candidate = f"metric-{placeholder.upper()}-v1"
+    measured = Measurement.measured(metric_id=candidate, value=1, unit="count", derivation="counted")
+    missing = Measurement.not_observed(metric_id=candidate, reason="source unavailable")
+    assert measured.metric_id == candidate
+    assert missing.metric_id == candidate
+
+
 def test_gate2_package_exports_its_current_measurement_and_preregistration_seam():
     import gate2
 

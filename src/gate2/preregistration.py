@@ -21,7 +21,7 @@ _EVIDENCE_CLASSES = {
     "MEASURED", "MATCHED", "VISUALLY_OBSERVED", "AUDIO_OBSERVED",
     "EDITORIAL_INFERENCE",
 }
-_PLACEHOLDERS = {"", "null", "none", "todo", "tbd", "xxx", "placeholder", "changeme"}
+_PLACEHOLDERS = {"", "null", "none", "todo", "tbd", "xxx", "placeholder", "changeme", "unknown", "example"}
 _TOP_KEYS = {
     "schema_version", "workload_identity", "configuration_identity",
     "dependency_generations", "fault_schedule", "metrics", "numeric_bounds",
@@ -64,6 +64,12 @@ def _is_identifier_placeholder(value: str) -> bool:
     return value.isascii() and value.lower() in _IDENTIFIER_PLACEHOLDERS
 
 
+def _validate_identifier(value: Any, path: str) -> None:
+    if (not isinstance(value, str) or not _IDENTIFIER.fullmatch(value)
+            or _is_identifier_placeholder(value)):
+        raise PreregistrationError(f"{path} must match the preregistration identifier schema")
+
+
 def _canonical(value: Any) -> bytes:
     try:
         return json.dumps(value, sort_keys=True, separators=(",", ":"),
@@ -96,7 +102,8 @@ def _validate_values(value: Any, path: str = "payload") -> None:
         for i, item in enumerate(value):
             _validate_values(item, f"{path}[{i}]")
     elif isinstance(value, str):
-        if value.strip().casefold() in _PLACEHOLDERS or value.strip() == "0" * 64:
+        stripped = value.strip()
+        if (stripped.isascii() and stripped.lower() in _PLACEHOLDERS) or stripped == "0" * 64:
             raise PreregistrationError(f"placeholder value at {path}")
     elif isinstance(value, float) and not math.isfinite(value):
         raise PreregistrationError(f"non-finite number at {path}")
@@ -116,8 +123,17 @@ def _validate_payload(data: Mapping[str, Any], consumed: Mapping[str, str], poli
     for name in ("dependency_generations", "numeric_bounds", "evidence_declarations", "contract_fingerprints"):
         if not isinstance(data[name], Mapping) or not data[name]:
             raise PreregistrationError(f"{name} must be a nonempty object")
-    if any(not isinstance(k, str) or not isinstance(v, str) or not v.strip() for k, v in data["dependency_generations"].items()):
-        raise PreregistrationError("dependency_generations must map names to exact generation identities")
+    for name, generation in data["dependency_generations"].items():
+        _validate_identifier(name, "dependency_generations name")
+        _validate_identifier(generation, f"dependency_generations[{name!r}]")
+    _validate_identifier(data["workload_identity"]["workload_id"], "workload_identity.workload_id")
+    _validate_identifier(data["configuration_identity"]["config_id"], "configuration_identity.config_id")
+    for field in ("run_id", "attempt_id"):
+        _validate_identifier(data["run_attempt_identity"][field], f"run_attempt_identity.{field}")
+    _validate_identifier(data["policy_authority"]["policy_id"], "policy_authority.policy_id")
+    for section in ("numeric_bounds", "evidence_declarations"):
+        for name in data[section]:
+            _validate_identifier(name, f"{section} name")
     if any(isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v) for v in data["numeric_bounds"].values()):
         raise PreregistrationError("numeric_bounds values must be finite numbers")
     if any(v not in _EVIDENCE_CLASSES for v in data["evidence_declarations"].values()):

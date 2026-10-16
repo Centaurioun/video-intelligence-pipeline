@@ -19,7 +19,7 @@
   },
   "$defs": {
     "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
-    "metricId": {"type": "string", "minLength": 1, "pattern": "^(?!\\s)(?!.*\\s$)(?!.*(?:placeholder|todo|unknown|tbd|changeme|example))[A-Za-z0-9][A-Za-z0-9._:/@+-]{0,255}$"},
+    "metricId": {"type": "string", "minLength": 1, "pattern": "^(?!\\s*(?:[nN][uU][lL][lL]|[nN][oO][nN][eE]|[tT][oO][dD][oO]|[tT][bB][dD]|[xX][xX][xX]|[pP][lL][aA][cC][eE][hH][oO][lL][dD][eE][rR]|[cC][hH][aA][nN][gG][eE][mM][eE]|[uU][nN][kK][nN][oO][wW][nN]|[eE][xX][aA][mM][pP][lL][eE])\\s*$)(?!\\s)(?!.*\\s$)[A-Za-z0-9][A-Za-z0-9._:/@+-]{0,255}$"},
     "measured": {
       "type": "object",
       "additionalProperties": false,

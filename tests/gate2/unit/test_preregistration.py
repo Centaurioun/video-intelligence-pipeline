@@ -253,6 +253,71 @@ def test_identifier_fields_accept_embedded_ascii_case_insensitive_placeholder_wo
     freeze(payload)
 
 
+_IDENTIFIER_VALUE_PATHS = [
+    ("workload_identity", "workload_id"),
+    ("configuration_identity", "config_id"),
+    ("metrics", 0, "name"),
+    ("classification_rule", "rule_id"),
+    ("run_attempt_identity", "run_id"),
+    ("run_attempt_identity", "attempt_id"),
+    ("policy_authority", "policy_id"),
+    ("dependency_generations", "gate2-protocol"),
+]
+
+
+def _set_path(payload, path, value):
+    target = payload
+    for key in path[:-1]:
+        target = target[key]
+    target[path[-1]] = value
+
+
+@pytest.mark.parametrize("path", _IDENTIFIER_VALUE_PATHS)
+@pytest.mark.parametrize("placeholder", [
+    "null", "none", "todo", "tbd", "xxx", "placeholder", "changeme", "unknown", "example",
+])
+def test_all_identifier_values_reject_exact_ascii_case_insensitive_placeholders(path, placeholder):
+    payload = valid_payload()
+    _set_path(payload, path, placeholder.upper())
+    with pytest.raises(ValueError, match="placeholder|identifier|generation"):
+        freeze(payload)
+
+
+@pytest.mark.parametrize("path", _IDENTIFIER_VALUE_PATHS)
+@pytest.mark.parametrize("placeholder", [
+    "null", "none", "todo", "tbd", "xxx", "placeholder", "changeme", "unknown", "example",
+])
+def test_all_identifier_values_accept_embedded_ascii_case_insensitive_placeholder_words(path, placeholder):
+    payload = valid_payload()
+    _set_path(payload, path, f"prefix-{placeholder.upper()}-suffix")
+    freeze(payload)
+
+
+@pytest.mark.parametrize("section", ["dependency_generations", "numeric_bounds", "evidence_declarations"])
+@pytest.mark.parametrize("placeholder", [
+    "null", "none", "todo", "tbd", "xxx", "placeholder", "changeme", "unknown", "example",
+])
+def test_identifier_property_names_reject_exact_ascii_case_insensitive_placeholders(section, placeholder):
+    payload = valid_payload()
+    mapping = payload[section]
+    value = mapping.pop(next(iter(mapping)))
+    mapping[placeholder.upper()] = value
+    with pytest.raises(ValueError, match="placeholder|identifier|generation"):
+        freeze(payload)
+
+
+@pytest.mark.parametrize("section", ["dependency_generations", "numeric_bounds", "evidence_declarations"])
+@pytest.mark.parametrize("placeholder", [
+    "null", "none", "todo", "tbd", "xxx", "placeholder", "changeme", "unknown", "example",
+])
+def test_identifier_property_names_accept_embedded_placeholder_words(section, placeholder):
+    payload = valid_payload()
+    mapping = payload[section]
+    value = mapping.pop(next(iter(mapping)))
+    mapping[f"prefix-{placeholder.upper()}-suffix"] = value
+    freeze(payload)
+
+
 @pytest.mark.parametrize(("section", "field", "value"), [
     ("workload_identity", "workload_id", "ToDo"),
     ("configuration_identity", "config_id", "  TBD  "),
