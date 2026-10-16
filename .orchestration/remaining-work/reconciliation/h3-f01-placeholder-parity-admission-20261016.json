@@ -1,0 +1,86 @@
+{
+  "schema_version": "remaining-work-reconciliation.v1",
+  "reconciliation_id": "H0-H3-F01-PLACEHOLDER-PARITY-ADMISSION-20261016-01",
+  "task_id": "H3-F01",
+  "run_id": "H3-F01-PLACEHOLDER-PARITY-20261016-01",
+  "lane": "REPAIR",
+  "controller": {
+    "thread_id": "01a1407f-fb5e-7913-91da-f74bff172210",
+    "project_id": "1c15c3b9-5df2-46fb-9d3b-285b8c2189ee",
+    "execution_branch": "integration/h0-remaining-work-convergence-20261016",
+    "prepared_from_head": "75cab00a2e6de1f24faffcbddd08867b57a55e1"
+  },
+  "canonical_main": {
+    "sha": "5f65c845811af727af8c1ef92c5673669255866a",
+    "tree": "4c476610072bc2c14f19fe37b8aa47e9d29447bf"
+  },
+  "predecessor_candidate": {
+    "sha": "ca7a125f0e85dd42e0c341b7ea4357b320a272fe",
+    "tree": "ce02d23b841811a5adbc193909698b8109e6d60e",
+    "prior_disposition": "VERIFIED_WITH_LIMITS for R1-R3; successor addresses one newly confirmed residual schema/runtime parity finding"
+  },
+  "problem_id": "H3-F01-SCHEMA-RUNTIME-001",
+  "owner_authorization": {
+    "kind": "DIRECT_OWNER_GOAL_SCOPE",
+    "ref": ".orchestration/remaining-work/reconciliation/h3-f01-placeholder-parity-owner-authorization-20261016.json",
+    "cryptographic_signature": "NOT_PRESENT; user instruction is direct task authorization"
+  },
+  "area_coordinator": {
+    "number": 6,
+    "thread_id": "01a13fcf-2e24-7720-b46c-7635d6c2dcc1",
+    "assignment_status": "WAITING_FOR_H0_COMMITTED_PACKET_AND_PREFLIGHT_RESULT"
+  },
+  "worker": {
+    "native_thread_id": "NOT_CREATED",
+    "subagent_id": "NOT_CREATED",
+    "host": "local",
+    "worktree": "/Users/yusuf/.codex/worktrees/h3-f01-placeholder-parity/video-intelligence-pipeline",
+    "branch": "codex/h3-f01-placeholder-parity-20261016",
+    "base_sha": "ca7a125f0e85dd42e0c341b7ea4357b320a272fe",
+    "base_tree": "ce02d23b841811a5adbc193909698b8109e6d60e",
+    "initial_clean": true
+  },
+  "overlay_ref": ".orchestration/remaining-work/prompts/H3-F01/overlay-placeholder-parity-successor-20261016.json",
+  "exclusive_paths": [
+    "schemas/gate2/preregistration.json",
+    "tests/gate2/unit/test_preregistration.py",
+    "tests/gate2/integration/test_preregistration_contract.py",
+    ".orchestration/remaining-work/runs/H3-F01/placeholder-parity-20261016-01/"
+  ],
+  "read_only_paths": [
+    "src/gate2/preregistration.py",
+    ".orchestration/remaining-work/prompts/H3-F01/core.md",
+    ".orchestration/remaining-work/prompts/H3-F01/core.json"
+  ],
+  "ownership_check": {
+    "fresh_worktree_isolated_from_shared_checkout": true,
+    "prior F01 writer_worktrees": "preserved at earlier terminal candidates; no new lane binding reused",
+    "coordinator_6_reported_no_current_F01_writer": true,
+    "shared_controller_writer": "Coordinator #7 exclusively; no other shared-state writer assignment active"
+  },
+  "resource_lease": {
+    "class": "LIGHTWEIGHT_CPU_TEST",
+    "capacity": 16,
+    "slots": 1,
+    "status": "RESERVED_PENDING_COMMITTED_PACKET_AND_PREFLIGHT",
+    "policy": "ADAPTIVE_READY_WORK",
+    "currently_active_slots_before_dispatch": 0
+  },
+  "preflights": {
+    "packet": "NOT_RUN; overlay and authority records are staged in H0 worktree and not yet committed",
+    "workspace": "NOT_RUN; run only after committed H0 packet passes"
+  },
+  "required_test_command": "PYTHONPATH=src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/gate2/unit/test_preregistration.py tests/gate2/integration/test_preregistration_contract.py",
+  "prohibited": [
+    "F02 implementation or tests",
+    "runtime source edits",
+    "Gate promotion",
+    "canonical-main integration",
+    "protected media",
+    "provider/cloud activity",
+    "model downloads",
+    "destructive Git"
+  ],
+  "status": "PREPARED_NOT_ADMITTED",
+  "created_at_utc": "2026-10-16T11:50:26Z"
+}

@@ -1,0 +1,76 @@
+{
+  "schema_version": "remaining-work-h3-reconciliation.v1",
+  "run_id": "H0-H3-A07-EXACT-CANDIDATE-ADOPTION-20261016",
+  "task_id": "H3-A07",
+  "controller": "Coordinator #7",
+  "controller_thread_id": "01a1407f-fb5e-7913-91da-f74bff172210",
+  "controller_base": {
+    "sha": "75cab00a2e6de1f24faffcbddd08867b57a55e1",
+    "tree": "a9a2e8c2c57ee444bf3e1bc7013a2a2e4caba0d4"
+  },
+  "canonical_main": {
+    "sha": "5f65c845811af727af8c1ef92c5673669255866a",
+    "tree": "4c476610072bc2c14f19fe37b8aa47e9d29447bf"
+  },
+  "candidate": {
+    "sha": "5871b30be1f2e3bd432b1c93e0fa72c5db872997",
+    "tree": "69c3fa44171291a1faeaddbcd73d9ab0c14a3998",
+    "parent": "e5194787949bcef79be67cc8a94263c673728dad",
+    "branch": "codex/h3-a07-task11-12-20261016",
+    "changed_paths": [
+      {
+        "path": "tests/gate0/unit/test_evidence_constants.py",
+        "blob": "641217ffba7dd27ddfa11edc615fd20429f0ae08"
+      }
+    ],
+    "prompt_core_version": "h3-a07-core-v1.0.0",
+    "overlay_version": "h3-a07-task11-12-20261016-v2",
+    "contract_fingerprints": {
+      "canonical_contracts": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b",
+      "gate0_rev18_plan_v7": "aad90adfedd616eee25b8302ce4f937130462bd6",
+      "gate0_projection_successor_spec": "d3d7a4611e375317e651049bceb345fe0d879744",
+      "gate0_projection_successor_plan": "5770a349b2b052e201d9c49b78092cb41bb38d39",
+      "gate0_task4_successor_amendment": "bb2a6ccb28ce6a09f3e6aa2481f20faa54d63d96"
+    }
+  },
+  "build_evidence": {
+    "status": "BUILD_GREEN",
+    "handoff_commit": "6c5ebbe1188cd2390f2899481b158f62c4f9d54b",
+    "handoff_tree": "f5cfe3ec38d7881d6d61d3fff3d2cda3158a4648",
+    "handoff_parent": "5871b30be1f2e3bd432b1c93e0fa72c5db872997",
+    "handoff_path": ".orchestration/remaining-work/runs/H3-A07/worker-handoff.json",
+    "handoff_blob": "b8e40899bb4a9a1c738c18900d646aa7fa64ff0c",
+    "focused_results": {
+      "task11_and_named_regressions": "5 passed",
+      "boundary_projection_and_seal": "300 passed",
+      "interface_tests": "2 passed",
+      "tests_gate0_unit": "418 passed, 0 failed, 0 errors, 0 skipped, 0 xfailed, 0 xpassed"
+    },
+    "candidate_identity_recorded_in_final_suite": true,
+    "git_diff_check": "PASS",
+    "changed_path_audit": "PASS"
+  },
+  "feature_review": {
+    "reviewer_role": "Coordinator #5, H3-A/H3-D area coordinator",
+    "reviewer_thread_id": "01a13f51-1eeb-7141-92f3-0ae841f00abb",
+    "disposition": "ACCEPT_WITH_LIMITS",
+    "reviewed_candidate": "5871b30be1f2e3bd432b1c93e0fa72c5db872997",
+    "reviewed_tree": "69c3fa44171291a1faeaddbcd73d9ab0c14a3998",
+    "reviewed_path_blob": "tests/gate0/unit/test_evidence_constants.py@641217ffba7dd27ddfa11edc615fd20429f0ae08",
+    "reviewer_test_execution": "NOT_RUN; build results are attributed to the exact-candidate handoff receipt",
+    "findings": [],
+    "limits": [
+      "Cross-category uniqueness assertions are not tested; the reviewer observed no current cross-category collisions in the manifest.",
+      "Review and worker evidence apply only to the exact candidate and declared synthetic/local scope."
+    ]
+  },
+  "controller_disposition": "VERIFIED_WITH_LIMITS",
+  "atlas_state": "VERIFIED",
+  "limits": [
+    "This is Remaining Work task verification only; no Gate or maturity promotion is asserted.",
+    "Canonical main is unchanged.",
+    "The review limitation on cross-category uniqueness coverage remains explicit.",
+    "The exact candidate and handoff commit are verified as local immutable objects. Their ancestry-preserving import to the H0 execution branch and remote checkpoint are pending; until then remote durability is not established."
+  ],
+  "created_at_utc": "2026-10-16T11:50:26Z"
+}

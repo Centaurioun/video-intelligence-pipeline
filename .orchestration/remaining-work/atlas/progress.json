@@ -3,14 +3,14 @@
   "frozen_at": "2026-10-16",
   "baseline_total_weight": 100,
   "build_green_weight": 77,
-  "verified_weight": 74,
-  "ready_weight": 6,
-  "planned_or_blocked_weight": 17,
+  "verified_weight": 77,
+  "ready_weight": 3,
+  "planned_or_blocked_weight": 14,
   "ready_h3_ids": [
-    "H3-A07",
     "H3-B05"
   ],
   "build_progress_percent": 77.0,
-  "verification_progress_percent": 74.0,
-  "note": "H3-F01 is VERIFIED for narrow task at ca7a125 after 54 exact focused passes and ACCEPT_WITH_LIMITS review; no Gate promotion. H3-A06 Tasks9-10 are VERIFIED at e519478: run03 receipt binds exact candidate, 300 tests passed, and exact review is ACCEPT_WITH_LIMITS; conflicting historical receipts remain excluded. H3-A07 is now logically READY from A06, pending fresh H0 overlay, isolated worktree, path assignment and lease before dispatch. F02 candidate dfd34d9 review is NEEDS_WORK for missing verifier-failure-to-refused-receipt linkage; 108-test report is not fresh, F02 remains PLANNED and unadmitted. No Gate promotion or canonical-main integration."
+  "verification_progress_percent": 77.0,
+  "weight_counters_status": "STALE_AFTER_CONTROLLER_RECONCILIATION; current Atlas H3 node weights total 103 while baseline_total_weight is 100, so prior aggregate percentages are preserved pending denominator reconciliation.",
+  "note": "H3-A07 is VERIFIED_WITH_LIMITS for exact candidate 5871b30 after its 418-test BUILD_GREEN receipt and Coordinator #5 ACCEPT_WITH_LIMITS review; cross-category uniqueness coverage remains an explicit limit. H3-F01 ca7 remains narrow historical acceptance for R1-R3, but Coordinator #6 confirmed a residual runtime/schema placeholder-parity gap. F01 is now REPAIRING under a fresh isolated successor packet; no worker may write until the committed packet and both preflights pass. F02 remains PLANNED and unadmitted. H3-A06 Tasks9-10 remain VERIFIED at e519478 with exact run03 receipt and ACCEPT_WITH_LIMITS review. H3-B05 remains READY without fresh admission. No Gate promotion or canonical-main integration."
 }
