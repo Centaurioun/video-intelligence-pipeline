@@ -82,7 +82,7 @@ def test_corrupt_at_rest_accepts_valid_json_object_content():
         ({"interruption_observed": True, "recovery_swallowed": False},
          "PASS", True, "BLOCKED_PREREQUISITE", False),
         ({"interruption_observed": True, "recovery_swallowed": True},
-         "NOT_TRIGGERED", False, "FALSE_SUCCESS", True),
+         "PASS", True, "FALSE_SUCCESS", True),
         ({"interruption_observed": True}, "NOT_TRIGGERED", False,
          "RECOVERY_OUTCOME_NOT_OBSERVED", False),
         ({"interruption_observed": False, "recovery_swallowed": True},

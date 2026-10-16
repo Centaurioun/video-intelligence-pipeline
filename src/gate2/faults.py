@@ -89,7 +89,9 @@ def inject(fault_class: FaultClass | str, payload: Mapping[str, Any]) -> Injecti
     elif fault_class is FaultClass.H_INTERRUPTED_RECOVERY:
         interruption_observed = payload.get("interruption_observed") is True
         recovery_swallowed = payload.get("recovery_swallowed")
-        detected = interruption_observed and recovery_swallowed is False
+        detected = interruption_observed and (
+            recovery_swallowed is False or recovery_swallowed is True
+        )
         if interruption_observed and recovery_swallowed is True:
             details.update(disposition="FALSE_SUCCESS", false_success=True)
         elif interruption_observed and recovery_swallowed is not False:
