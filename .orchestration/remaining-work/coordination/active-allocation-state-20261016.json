@@ -1,7 +1,7 @@
 {
   "schema_version": "remaining-work-coordinator-allocation.v1",
   "goal_id": "OWNER-GOAL-UNBLOCK-PORTFOLIO-USING-EXISTING-COORDINATORS",
-  "as_of_utc": "2026-10-16T08:12:52Z",
+  "as_of_utc": "2026-10-16T08:17:35Z",
   "canonical_main": {
     "sha": "5f65c845811af727af8c1ef92c5673669255866a",
     "tree": "4c476610072bc2c14f19fe37b8aa47e9d29447bf"
@@ -50,14 +50,18 @@
     {
       "run_id": "H0-A03-ADMISSION-20261016",
       "owner": "Coordinator #7",
-      "status": "INTEGRATED_LOCALLY_PENDING_VERIFICATION_AND_COMMIT",
+      "status": "COMMITTED_AND_PUSHED_NON_MAIN; H0 exact-candidate admission recorded; canonical main unchanged",
       "exclusive_paths": [
         ".orchestration/remaining-work/atlas/atlas.json",
         ".orchestration/remaining-work/atlas/progress.json",
         ".orchestration/remaining-work/controller-state.json",
         ".orchestration/remaining-work/prompts/index.json",
         ".orchestration/remaining-work/reconciliation/h3-a03-current-candidate-admission-20261016.json"
-      ]
+      ],
+      "candidate_commit": "67fe5b9298e913a885e899da562130ae07bc5503",
+      "candidate_tree": "fcab3a8ac9038f08d6c95c0e5196ccae637c7a95",
+      "remote_ref": "origin/integration/h0-remaining-work-convergence-20261016",
+      "canonical_main_integration": "NOT_AUTHORIZED"
     },
     {
       "run_id": "H3-F01-MATERIALIZATION-REVIEW-PREP-20261016",
