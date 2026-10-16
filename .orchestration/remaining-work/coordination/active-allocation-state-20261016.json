@@ -446,7 +446,7 @@
     {
       "run_id": "H3-A06-TASK9-20261016-02",
       "owner": "Coordinator #5 A/D area; Coordinator #7 H0 admission; isolated H4 fallback",
-      "status": "ADMITTED_PENDING_PACKET_PREFLIGHT; exact main baseline + exact A05 tested dependency materialized",
+      "status": "ADMITTED_ACTIVE; PACKET + WORKSPACE PREFLIGHT PASS AT H0 739ed660; exact A05 candidate materialized",
       "task_id": "H3-A06",
       "lane": "TASK9",
       "base_commit": "fdb11b115b606db68c986a244c71a18c577706d1",
@@ -478,12 +478,13 @@
       "owner_authorization_sha256": "ce17ee6c3bc4952c48c308fbf6789a0a20bb329674e120c3b4e84c4aadecb6f6",
       "canonical_main_integration": "NOT_AUTHORIZED",
       "controller_base_sha": "5f65c845811af727af8c1ef92c5673669255866a",
-      "controller_base_tree": "4c476610072bc2c14f19fe37b8aa47e9d29447bf"
+      "controller_base_tree": "4c476610072bc2c14f19fe37b8aa47e9d29447bf",
+      "preflight_controller_head": "739ed6609954a8421958f07d738b42db5987d6c3"
     },
     {
       "run_id": "H3-A06-TASK10-20261016-02",
       "owner": "Coordinator #5 A/D area; Coordinator #7 H0 admission; isolated H4 fallback",
-      "status": "ADMITTED_PENDING_PACKET_PREFLIGHT; exact main baseline + exact A05 tested dependency materialized",
+      "status": "PRE-FLIGHT PASS IN TEMPORARY ATLAS POINTER STATE; DURABLE H0 BINDING + RERUN PENDING",
       "task_id": "H3-A06",
       "lane": "TASK10",
       "base_commit": "fdb11b115b606db68c986a244c71a18c577706d1",
@@ -515,7 +516,9 @@
       "owner_authorization_sha256": "ce17ee6c3bc4952c48c308fbf6789a0a20bb329674e120c3b4e84c4aadecb6f6",
       "canonical_main_integration": "NOT_AUTHORIZED",
       "controller_base_sha": "5f65c845811af727af8c1ef92c5673669255866a",
-      "controller_base_tree": "4c476610072bc2c14f19fe37b8aa47e9d29447bf"
+      "controller_base_tree": "4c476610072bc2c14f19fe37b8aa47e9d29447bf",
+      "preflight_controller_head": "739ed6609954a8421958f07d738b42db5987d6c3",
+      "preflight_dirty_atlas_pointer": true
     }
   ],
   "unresolved_creation_requests": [
