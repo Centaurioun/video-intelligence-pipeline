@@ -33,7 +33,7 @@
   "area_coordinator": {
     "number": 6,
     "thread_id": "01a13fcf-2e24-7720-b46c-7635d6c2dcc1",
-    "assignment_status": "PACKET_PENDING_COMMIT_AND_PREFLIGHT"
+    "assignment_status": "PACKET_AND_WORKSPACE_PREFLIGHT_PASS; DISPATCH_REQUEST_PENDING"
   },
   "worker": {
     "native_thread_id": "NOT_CREATED",
@@ -70,15 +70,27 @@
     "class": "LIGHTWEIGHT_CPU_TEST",
     "capacity": 16,
     "slots": 1,
-    "status": "RESERVED_PENDING_PACKET_AND_WORKSPACE_PREFLIGHT",
+    "status": "RESERVED_FOR_ONE_WRITER; NOT_ACTIVE_UNTIL_ACKNOWLEDGED_START",
     "currently_active_slots": 0
   },
   "preflights": {
-    "packet": "NOT_RUN",
-    "workspace": "NOT_RUN"
+    "packet": {
+      "status": "PASS",
+      "h0_head": "ace289e0075fa179d154a47ea0ac214f2cf73510",
+      "canonical_main_sha": "5f65c845811af727af8c1ef92c5673669255866a",
+      "operation_class": "IMPLEMENTATION_AND_TEST_EXECUTION"
+    },
+    "workspace": {
+      "status": "PASS",
+      "worktree": "/Users/yusuf/.codex/worktrees/f01-placeholder-parity-repair-02/video-intelligence-pipeline",
+      "branch": "codex/h3-f01-placeholder-parity-20261016-02",
+      "head": "34a20824ba94e52ee1fe8a198a5e15443913c098",
+      "tree": "f865bbe0c14acc25471a046994039b889ac2f0ae",
+      "clean": true
+    }
   },
   "test_command": "PYTHONPATH=src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/gate2/unit/test_preregistration.py tests/gate2/integration/test_preregistration_contract.py",
-  "status": "PREPARED_NOT_ADMITTED",
+  "status": "ADMITTED_READY_FOR_DISPATCH",
   "created_at_utc": "2026-10-16T12:10:00Z",
   "prohibited": [
     "runtime source edits",
