@@ -1,7 +1,7 @@
 {
   "schema_version": "remaining-work-coordinator-allocation.v1",
   "goal_id": "OWNER-GOAL-UNBLOCK-PORTFOLIO-USING-EXISTING-COORDINATORS",
-  "as_of_utc": "2026-10-16T14:30:00Z",
+  "as_of_utc": "2026-10-16T12:35:37Z",
   "canonical_main": {
     "sha": "5f65c845811af727af8c1ef92c5673669255866a",
     "tree": "4c476610072bc2c14f19fe37b8aa47e9d29447bf"
@@ -994,6 +994,46 @@
       "client_thread_id": "client-new-thread:8741a352-ec8b-442c-bcc5-44eb6abfbbac",
       "status": "AMBIGUOUS_NOT_RESOLVED; direct worker response/live inventory separately establish thread 01a14451-d46f-7a21-befe-adb58dbae7f0, but no supported resolver maps the client key",
       "native_thread_id": "NOT_OBSERVED_FOR_CLIENT_KEY"
+    },
+    {
+      "client_thread_id": "client-new-thread:a72a3474-55b0-45d1-94dd-127d2dc73a6a",
+      "request_task": "B04 current-head qualification",
+      "requested_title": "H3-B04 Current Contract Qualification",
+      "requested_at_utc": "2026-10-16T12:35:37Z",
+      "host_id": "local",
+      "status": "AMBIGUOUS_BLOCKED_NOT_RESOLVED",
+      "native_thread_id": "NOT_OBSERVED",
+      "note": "create_thread returned only this clientThreadId; current tool catalog exposes no resolver that accepts it. Do not retry or map by title/inventory."
+    },
+    {
+      "client_thread_id": "client-new-thread:11f6554f-74e0-496b-852b-0ae7bce39b36",
+      "request_task": "B05 strict schema/runtime diagnosis",
+      "requested_title": "H3-B05 Schema Runtime Defect Diagnosis",
+      "requested_at_utc": "2026-10-16T12:35:37Z",
+      "host_id": "local",
+      "status": "AMBIGUOUS_BLOCKED_NOT_RESOLVED",
+      "native_thread_id": "NOT_OBSERVED",
+      "note": "create_thread returned only this clientThreadId; current tool catalog exposes no resolver that accepts it. Do not retry or map by title/inventory."
+    },
+    {
+      "client_thread_id": "client-new-thread:c8c00d0e-42b4-4355-80a0-3da0d1cffdd1",
+      "request_task": "B05 successor qualification",
+      "requested_title": "H3-B05 Successor Qualification",
+      "requested_at_utc": "2026-10-16T12:35:37Z",
+      "host_id": "local",
+      "status": "AMBIGUOUS_BLOCKED_NOT_RESOLVED",
+      "native_thread_id": "NOT_OBSERVED",
+      "note": "create_thread returned only this clientThreadId; current tool catalog exposes no resolver that accepts it. Do not retry or map by title/inventory."
+    },
+    {
+      "client_thread_id": "client-new-thread:661b1cd1-0a25-4e6a-a0ab-113209a2467c",
+      "request_task": "Complete Remaining Work H3 DAG frontier",
+      "requested_title": "H3 Global DAG Frontier Discovery",
+      "requested_at_utc": "2026-10-16T12:35:37Z",
+      "host_id": "local",
+      "status": "AMBIGUOUS_BLOCKED_NOT_RESOLVED",
+      "native_thread_id": "NOT_OBSERVED",
+      "note": "create_thread returned only this clientThreadId; current tool catalog exposes no resolver that accepts it. Do not retry or map by title/inventory."
     }
   ],
   "limits": [
