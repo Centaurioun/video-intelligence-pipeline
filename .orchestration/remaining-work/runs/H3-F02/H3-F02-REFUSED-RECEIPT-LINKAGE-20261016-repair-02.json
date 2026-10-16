@@ -1,0 +1,59 @@
+{
+  "base": {
+    "sha": "a8dca112e561920d3da32f425727f185ea744789",
+    "test_file_blob_before": "19f85015e3c63a4d623c455c0bd7b55ba5ea517b",
+    "tree": "0e7a17a589e1d78bf8d21b0d53c9c701f74d0f81"
+  },
+  "changed_paths": [
+    "tests/gate2/integration/test_recovery_apparatus.py",
+    ".orchestration/remaining-work/runs/H3-F02/H3-F02-REFUSED-RECEIPT-LINKAGE-20261016-repair-02.json"
+  ],
+  "disposition": "TEST_ONLY_CANDIDATE",
+  "lane_id": "repair-generation-02",
+  "lease_id": "H3-F02-LIGHTWEIGHT-CPU-LEASE-02",
+  "model": {
+    "effective": "NOT_OBSERVED",
+    "requested": "GPT-6 Luna, reasoning medium"
+  },
+  "parent": "fe1503f3dc8ada3de5988dfae968248aa90d74af",
+  "push": "NOT_PERFORMED",
+  "root_cause": "The refusal predicate omitted linkage across actual verifier attempt, producer attempt, artifact identity, receipt source and preview hashes. The receipt source hash was a placeholder rather than the fixture source digest.",
+  "run_id": "H3-F02-REFUSED-RECEIPT-LINKAGE-20261016",
+  "schema": "vip_h3_lane_receipt.v1",
+  "signing": {
+    "commit_gpgsign": true,
+    "configured_format": "ssh",
+    "cryptographic_verification": "NOT_VERIFIED: gpg.ssh.allowedSignersFile is not configured and available",
+    "signature_presence": "PRESENT (SSH signature block in commit object)"
+  },
+  "tested_source_state": {
+    "head": "a8dca112e561920d3da32f425727f185ea744789",
+    "test_file_blob": "5e05e3a2bd4209c08309a70d3f1110a7beb58778",
+    "tree": "0e7a17a589e1d78bf8d21b0d53c9c701f74d0f81"
+  },
+  "tests": [
+    {
+      "command": "PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=experiments:src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q -p no:cacheprovider tests/gate2/integration/test_recovery_apparatus.py::test_e05_verifier_and_refused_receipt_block_recovery_before_tail_or_c04",
+      "duration_seconds_observed": 0.2,
+      "phase": "RED",
+      "result": "1 failed as expected: RecoveryRefusal was not raised because the strengthened binding predicate evaluated false"
+    },
+    {
+      "command": "PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=experiments:src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q -p no:cacheprovider tests/gate2/integration/test_recovery_apparatus.py::test_e05_verifier_and_refused_receipt_block_recovery_before_tail_or_c04",
+      "duration_seconds_observed": 0.09,
+      "phase": "GREEN_TARGETED",
+      "result": "1 passed"
+    },
+    {
+      "command": "PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=experiments:src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q -p no:cacheprovider tests/gate2/integration/test_recovery_apparatus.py",
+      "duration_seconds_observed": 0.1,
+      "phase": "ASSIGNED_FILE",
+      "result": "24 passed"
+    },
+    {
+      "command": "git diff --check",
+      "phase": "DIFF_CHECK",
+      "result": "passed"
+    }
+  ]
+}

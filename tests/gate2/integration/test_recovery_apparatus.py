@@ -165,7 +165,7 @@ def test_e05_verifier_and_refused_receipt_block_recovery_before_tail_or_c04(tmp_
         "schema": "vip_fvs.real_preview_receipt.v1", "receipt_id": "preview-receipt:attempt-1",
         "run_id": "run:fixture", "attempt_id": "attempt-1", "status": "REFUSED",
         "scope": "LOCAL_REAL_NON_PRODUCTION_PREVIEW",
-        "source": {"source_revision_id": "fixture-revision", "source_sha256": digest,
+        "source": {"source_revision_id": "fixture-revision", "source_sha256": source_digest,
                    "source_byte_count": source.stat().st_size, "selected_stream_index": 0,
                    "timebase": {"num": 1, "den": 1000}},
         "lifecycle": {"review_bundle_ref": "bundle:fixture", "review_bundle_digest": digest,
@@ -206,7 +206,16 @@ def test_e05_verifier_and_refused_receipt_block_recovery_before_tail_or_c04(tmp_
                 == loaded_receipt.record["verifier"]["digest"]
                 and verifier_record["error"] == "ATTEMPT_MISMATCH"
                 and verifier_record["error_type"] == "ValueError"
+                and verifier_record["attempt_id"] == loaded_receipt.record["attempt_id"] == "attempt-1"
+                and verifier_record["producer_attempt_id"] == artifact.producer_attempt_id
+                and verifier_record["artifact_identity"]["producer_attempt_id"] == artifact.producer_attempt_id
+                and verifier_record["artifact_identity"]["source_sha256_before"] == artifact.source_sha256_before
+                and verifier_record["artifact_identity"]["source_sha256_after"] == artifact.source_sha256_after
                 and verifier_record["artifact_identity"]["output_sha256"] == output_digest
+                and verifier_record["source_sha256"] == loaded_receipt.record["source"]["source_sha256"]
+                and verifier_record["source_sha256"] == loaded_receipt.record["preview"]["source_sha256_before"]
+                and verifier_record["source_sha256"] == loaded_receipt.record["preview"]["source_sha256_after"]
+                and verifier_record["output_sha256"] == loaded_receipt.record["preview"]["output_sha256"]
             )
             return not self.refusal_matches_failure
 
