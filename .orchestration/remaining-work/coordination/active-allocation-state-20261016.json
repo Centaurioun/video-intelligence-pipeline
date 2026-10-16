@@ -1,7 +1,7 @@
 {
   "schema_version": "remaining-work-coordinator-allocation.v1",
   "goal_id": "OWNER-GOAL-UNBLOCK-PORTFOLIO-USING-EXISTING-COORDINATORS",
-  "as_of_utc": "2026-10-16T11:09:00Z",
+  "as_of_utc": "2026-10-16T11:13:00Z",
   "canonical_main": {
     "sha": "5f65c845811af727af8c1ef92c5673669255866a",
     "tree": "4c476610072bc2c14f19fe37b8aa47e9d29447bf"
@@ -18,7 +18,7 @@
       ".orchestration/remaining-work/prompts/index.json",
       ".orchestration/remaining-work/coordination/"
     ],
-    "active_task": "H3-F01 source repair is active with no test lease; H3-A06 Task9 exact candidate verification admitted on one LIGHTWEIGHT_CPU_TEST slot after packet/workspace PASS."
+    "active_task": "H3-A06 Task9 exact-candidate verification remains on one active lightweight slot; retrying with existing compatible project venv after attempt 1 failed before test collection. H3-F01 source repair continues in parallel without test lease."
   },
   "area_coordinators": [
     {
@@ -602,7 +602,7 @@
     {
       "run_id": "H3-A06-TASK9-EXACT-VERIFY-20261016-03",
       "owner": "Coordinator #7 H0; H3-A06 read-only verification worker",
-      "status": "ADMITTED_ACTIVE; packet and workspace preflight PASS; one LIGHTWEIGHT_CPU_TEST slot activated",
+      "status": "ACTIVE_RETRYING_ROUTINE_PREREQUISITE; attempt 1 exited 127 before test start; attempt 2 uses existing project venv under resource-policy-v5, no install",
       "task_id": "H3-A06",
       "lane": "VERIFY",
       "base_commit": "5f65c845811af727af8c1ef92c5673669255866a",
@@ -657,7 +657,19 @@
       "preflight_status": "PASS",
       "preflight_controller_head": "b806373b857892fb621fa4edb499b0be285e2b2e",
       "admission_ref": ".orchestration/remaining-work/reconciliation/h3-a06-exact-verification-admission-20261016.json",
-      "lease_identity": "H3-A06-TASK9-EXACT-VERIFY-20261016-03:LIGHTWEIGHT_CPU_TEST:1"
+      "lease_identity": "H3-A06-TASK9-EXACT-VERIFY-20261016-03:LIGHTWEIGHT_CPU_TEST:1",
+      "attempt_1": {
+        "status": "BLOCKED_BEFORE_TEST_START",
+        "exit_code": 127,
+        "tests_executed": 0
+      },
+      "attempt_2": {
+        "status": "AUTHORIZED",
+        "environment": "/Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/pytest",
+        "pytest": "8.3.3",
+        "python": "3.11.9",
+        "install_or_mutation": "NONE"
+      }
     },
     {
       "run_id": "H3-F01-SCHEMA-RUNTIME-REPAIR-20261016-01",

@@ -36,5 +36,5 @@
   "active_recovery_prompt_refs": [],
   "reconciliation_verification_ref": ".orchestration/remaining-work/reconciliation/batch-002-reconciliation-20261003.json",
   "current_launch_pack_state": "GENERATED_NOT_DISPATCHED",
-  "active_task": "H3-F01 schema/runtime repair worker is active; H3-A06 Task9 exact candidate verification run H3-A06-TASK9-EXACT-VERIFY-20261016-03 admitted, native worker 01a14458-0564-79b2-8400-0433ae03a11b, one LIGHTWEIGHT_CPU_TEST slot, packet/workspace preflight PASS."
+  "active_task": "H3-F01 schema/runtime source repair continues on its isolated lane with tests pending a slot. H3-A06 Task9 remains admitted on one lightweight slot; first command exited 127 before tests because the worktree lacked the venv executable, attempt 2 uses the already installed project venv under v5 recovery."
 }
