@@ -2,14 +2,14 @@
   "schema_version": "remaining-work-progress.v1",
   "frozen_at": "2026-10-16",
   "baseline_total_weight": 100,
-  "build_green_weight": 71,
-  "verified_weight": 68,
+  "build_green_weight": 74,
+  "verified_weight": 71,
   "ready_weight": 5,
   "planned_or_blocked_weight": 21,
   "ready_h3_ids": [
     "H3-B05"
   ],
-  "build_progress_percent": 71.0,
-  "verification_progress_percent": 68.0,
-  "note": "F01 repair candidate ca7a125 / tree ce02d23 is bound to exact four-path delta and a 54-pass receipt; independent exact review ACCEPT_WITH_LIMITS. Atlas is VERIFY_READY pending final acceptance adjudication; original 90c127 NEEDS_WORK preserved. A06 exact Task9 candidate e519478 has fresh admitted 300-pass receipt blob aae6110 and exact ACCEPT_WITH_LIMITS review; Task10/combined acceptance remains open. Both test leases released. F02 remains PLANNED without current dependency/admission bindings. No Gate promotion or canonical-main integration."
+  "build_progress_percent": 74.0,
+  "verification_progress_percent": 71.0,
+  "note": "H3-F01 repair ca7a125 / tree ce02d23 is VERIFIED for the narrow H3 task after exact 54-pass receipt and independent ACCEPT_WITH_LIMITS review; original 90c127 NEEDS_WORK preserved, SSH signature authenticity NOT_VERIFIED but not a Frozen Core predicate. A06 Task9 candidate e519478 has fresh admitted 300-pass exact receipt and ACCEPT_WITH_LIMITS review; Task10/combined acceptance remains open. Both CPU test leases released. F02 remains PLANNED pending current C04/E05/F01 dependency binding and its own overlay, task admission, worktree and lease. B05 Atlas label READY does not itself establish dispatch admission. No Gate promotion or canonical-main integration."
 }

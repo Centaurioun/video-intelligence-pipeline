@@ -2188,7 +2188,7 @@
       "title": "Port Gate-2 measurement, preregistration, and evidence-to-mechanism contracts onto the current pipeline",
       "parent_id": "H2-F1",
       "weight": 3,
-      "state": "VERIFY_READY",
+      "state": "VERIFIED",
       "candidate_generation": {
         "sha": "ca7a125f0e85dd42e0c341b7ea4357b320a272fe",
         "tree": "ce02d23b841811a5adbc193909698b8109e6d60e",
@@ -2257,10 +2257,8 @@
       "prompt_core_ref": ".orchestration/remaining-work/prompts/H3-F01/core.md",
       "prompt_core_sha256": "ce49ae74ebc78d5642d957684fafc170c7bbbd15ce09b452d396861d15695693",
       "overlay_ref": ".orchestration/remaining-work/prompts/H3-F01/overlay-schema-runtime-repair-20261016.json",
-      "verification_ref": ".orchestration/remaining-work/reconciliation/h0-worker-completion-adjudication-20261016.json",
-      "problem_ids": [
-        "H3-F01-SCHEMA-RUNTIME-001"
-      ],
+      "verification_ref": ".orchestration/remaining-work/reconciliation/h0-f01-repair-acceptance-20261016.json",
+      "problem_ids": [],
       "unlocks": [
         "H3-F02"
       ]

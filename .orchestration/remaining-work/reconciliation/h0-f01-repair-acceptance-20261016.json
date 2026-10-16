@@ -1,0 +1,47 @@
+{
+  "schema_version": "remaining-work-reconciliation.v1",
+  "reconciliation_id": "H0-H3-F01-REPAIR-ACCEPTANCE-20261016-01",
+  "recorded_at_utc": "2026-10-16T12:20:00Z",
+  "controller_thread_id": "01a1407f-fb5e-7913-91da-f74bff172210",
+  "controller_base_sha": "13f9934b4cae61babd44becdf94242c457537a55",
+  "canonical_main_sha": "5f65c845811af727af8c1ef92c5673669255866a",
+  "task_id": "H3-F01",
+  "disposition": "VERIFIED",
+  "scope": "narrow H3-F01 task acceptance only; no Gate-2 promotion",
+  "candidate": {
+    "sha": "ca7a125f0e85dd42e0c341b7ea4357b320a272fe",
+    "tree": "ce02d23b841811a5adbc193909698b8109e6d60e",
+    "parent": "90c127d3926e3bb8e3c9c94025137b57e9c0d76e",
+    "changed_paths": [
+      "src/gate2/preregistration.py",
+      "tests/gate2/unit/test_preregistration.py",
+      "tests/gate2/integration/test_preregistration_contract.py",
+      ".orchestration/remaining-work/runs/H3-F01/repair-20261016-01/receipt.json"
+    ]
+  },
+  "receipt": {
+    "path": ".orchestration/remaining-work/runs/H3-F01/repair-20261016-01/receipt.json",
+    "blob": "af36e3d6242aaeb60ee567e57674a20675ac104c",
+    "focused_tests": "54 passed",
+    "compileall": "PASS",
+    "diff_check": "PASS"
+  },
+  "review": {
+    "disposition": "ACCEPT_WITH_LIMITS",
+    "review_lane": "/root/f01_repair_exact_review",
+    "candidate_sha": "ca7a125f0e85dd42e0c341b7ea4357b320a272fe",
+    "finding": "No remaining source defect; repaired runtime/schema alignment and exact receipt/test bindings reviewed",
+    "reviewer_reran_tests": false
+  },
+  "resolved_problem": {
+    "id": "H3-F01-SCHEMA-RUNTIME-001",
+    "resolution": "exact repair candidate aligns runtime validation with unchanged schema for field types, identifiers, numeric threshold semantics, and empty fault event list",
+    "prior_candidate": "90c127d3926e3bb8e3c9c94025137b57e9c0d76e",
+    "prior_disposition": "NEEDS_WORK; preserved as historical evidence"
+  },
+  "limits": [
+    "SSH commit signature is present but local authenticity is NOT_VERIFIED because gpg.ssh.allowedSignersFile is unavailable; signature verification is not a Frozen Core acceptance predicate",
+    "Does not authorize F02 until its current overlay, task admission, worktree, lease and all exact dependency bindings are established",
+    "Does not promote Gate 2 or authorize canonical-main integration"
+  ]
+}
