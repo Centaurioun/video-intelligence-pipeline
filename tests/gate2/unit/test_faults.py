@@ -73,22 +73,25 @@ def test_corrupt_at_rest_accepts_valid_json_object_content():
 
 
 @pytest.mark.parametrize(
-    ("payload", "expected_disposition", "expected_detected", "expected_detail"),
+    ("payload", "expected_disposition", "expected_detected",
+     "expected_detail", "expected_false_success"),
     [
-        ({"recovery_swallowed": False}, "NOT_TRIGGERED", False, "ACCEPTED"),
+        ({"recovery_swallowed": False}, "NOT_TRIGGERED", False, "ACCEPTED", False),
         ({"interruption_observed": False, "recovery_swallowed": False},
-         "NOT_TRIGGERED", False, "ACCEPTED"),
+         "NOT_TRIGGERED", False, "ACCEPTED", False),
         ({"interruption_observed": True, "recovery_swallowed": False},
-         "PASS", True, "BLOCKED_PREREQUISITE"),
+         "PASS", True, "BLOCKED_PREREQUISITE", False),
         ({"interruption_observed": True, "recovery_swallowed": True},
-         "NOT_TRIGGERED", False, "ACCEPTED"),
-        ({"interruption_observed": True}, "NOT_TRIGGERED", False, "ACCEPTED"),
+         "NOT_TRIGGERED", False, "FALSE_SUCCESS", True),
+        ({"interruption_observed": True}, "NOT_TRIGGERED", False,
+         "RECOVERY_OUTCOME_NOT_OBSERVED", False),
         ({"interruption_observed": False, "recovery_swallowed": True},
-         "NOT_TRIGGERED", False, "ACCEPTED"),
+         "NOT_TRIGGERED", False, "ACCEPTED", False),
     ],
 )
-def test_interrupted_recovery_requires_explicit_interruption_evidence(
-    payload, expected_disposition, expected_detected, expected_detail
+def test_interrupted_recovery_preserves_explicit_outcome_semantics(
+    payload, expected_disposition, expected_detected, expected_detail,
+    expected_false_success
 ):
     before = repr(payload)
 
@@ -99,4 +102,5 @@ def test_interrupted_recovery_requires_explicit_interruption_evidence(
     assert first.disposition == expected_disposition
     assert first.detected is expected_detected
     assert first.details["disposition"] == expected_detail
+    assert first.details.get("false_success", False) is expected_false_success
     assert repr(payload) == before

@@ -87,11 +87,20 @@ def inject(fault_class: FaultClass | str, payload: Mapping[str, Any]) -> Injecti
         detected = payload.get("decision_vector_a") != payload.get("decision_vector_b")
         details["disposition"] = "BLOCKED_PREREQUISITE" if detected else "MATCHED"
     elif fault_class is FaultClass.H_INTERRUPTED_RECOVERY:
-        detected = (
-            payload.get("interruption_observed") is True
-            and payload.get("recovery_swallowed") is False
-        )
-        details["disposition"] = "BLOCKED_PREREQUISITE" if detected else "ACCEPTED"
+        interruption_observed = payload.get("interruption_observed") is True
+        recovery_swallowed = payload.get("recovery_swallowed")
+        detected = interruption_observed and recovery_swallowed is False
+        if interruption_observed and recovery_swallowed is True:
+            details.update(disposition="FALSE_SUCCESS", false_success=True)
+        elif interruption_observed and recovery_swallowed is not False:
+            details.update(
+                disposition="RECOVERY_OUTCOME_NOT_OBSERVED", false_success=False
+            )
+        else:
+            details.update(
+                disposition="BLOCKED_PREREQUISITE" if detected else "ACCEPTED",
+                false_success=False,
+            )
     elif fault_class is FaultClass.I_CORRUPT_AT_REST:
         text = str(payload.get("payload", ""))
         try:
