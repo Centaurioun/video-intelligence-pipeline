@@ -1,0 +1,46 @@
+{
+  "schema_version": "remaining-work-reconciliation.v1",
+  "reconciliation_id": "H0-H3-F01-PLACEHOLDER-PARITY-CANDIDATE-20261016-01",
+  "task_id": "H3-F01",
+  "run_id": "H3-F01-PLACEHOLDER-PARITY-20261016-01",
+  "status": "BUILD_GREEN_REVIEW_PENDING",
+  "canonical_main": {
+    "sha": "5f65c845811af727af8c1ef92c5673669255866a",
+    "tree": "4c476610072bc2c14f19fe37b8aa47e9d29447bf"
+  },
+  "source_candidate": {
+    "sha": "6f26d1c9c8c3df86f651b4ac516bb26a011d5871",
+    "tree": "aca572ccc0e443baf68c9f8929b26b033d458aee",
+    "parent": "ca7a125f0e85dd42e0c341b7ea4357b320a272fe"
+  },
+  "receipt_handoff": {
+    "commit": "34a20824ba94e52ee1fe8a198a5e15443913c098",
+    "tree": "f865bbe0c14acc25471a046994039b889ac2f0ae",
+    "parent": "6f26d1c9c8c3df86f651b4ac516bb26a011d5871",
+    "path": ".orchestration/remaining-work/runs/H3-F01/placeholder-parity-20261016-01/receipt.json"
+  },
+  "changed_paths": [
+    "schemas/gate2/preregistration.json",
+    "tests/gate2/unit/test_preregistration.py",
+    "tests/gate2/integration/test_preregistration_contract.py"
+  ],
+  "blobs": {
+    "schemas/gate2/preregistration.json": "b7ffeb250e87ff96271cd02111c1b2c10f577892",
+    "tests/gate2/unit/test_preregistration.py": "119b3512459863a753373305a74d41d763e890e3",
+    "tests/gate2/integration/test_preregistration_contract.py": "40c6ecd8694907fef2a831816eae188e99e82d98"
+  },
+  "verification": {
+    "command": "PYTHONPATH=src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/gate2/unit/test_preregistration.py tests/gate2/integration/test_preregistration_contract.py",
+    "red": "94 passed, 4 failed on base before schema update",
+    "green": "98 passed in 0.04s",
+    "independently_reproduced": false
+  },
+  "limits": [
+    "Receipt reports test execution; H0 independently verified commit ancestry, exact path/blob identities, diff-check, clean worker worktree, and receipt binding.",
+    "Schema-only parity repair; runtime source unchanged.",
+    "Coordinator #5 exact-candidate feature review pending.",
+    "Effective model and interpreter version NOT_OBSERVED.",
+    "No F02 admission or acceptance follows from this candidate.",
+    "No main integration or push performed."
+  ]
+}
