@@ -1,0 +1,53 @@
+{
+  "schema_version": "remaining-work-reconciliation.v1",
+  "reconciliation_id": "H0-H3-F02-FVS-REVIEW-ADJUDICATION-20261016-01",
+  "recorded_at_utc": "2026-10-16T12:35:00Z",
+  "controller_thread_id": "01a1407f-fb5e-7913-91da-f74bff172210",
+  "controller_base_sha": "309fafbb0bd94865e4864a60c1ae971e356076c2",
+  "canonical_main_sha": "5f65c845811af727af8c1ef92c5673669255866a",
+  "task_id": "H3-F02",
+  "candidate": {
+    "sha": "dfd34d95d28600e29c4eb26edb7e130dfbde200a",
+    "tree": "4eda8af6d1149f407cc4d709db00285866edd061",
+    "parent": "e5673b5d80f68a65de4995295c7e111b6a157bc1",
+    "changed_paths": [
+      "tests/gate2/integration/test_recovery_apparatus.py"
+    ],
+    "changed_blob": "a2159ea5041b3ba52481a06216c553e3e9a0611b"
+  },
+  "review": {
+    "native_reviewer_thread": "01a143de-6d3b-77f3-8875-6ba528649a41",
+    "disposition": "NEEDS_WORK",
+    "project_binding": "NOT_OBSERVED",
+    "finding": {
+      "severity": "P2",
+      "summary": "Verifier attempt-mismatch failure is asserted separately from a hand-authored REFUSED receipt; no evidence links the actual PreviewVerification failure to the receipt consumed by recovery.",
+      "test_path": "tests/gate2/integration/test_recovery_apparatus.py",
+      "lines": [
+        131,
+        141,
+        168,
+        172,
+        178
+      ],
+      "proof": "RealPreviewReceipt.create validates allowed status values but does not require REFUSED verifier status=FAIL or bind it to a PreviewVerification result; fake adapter decides refusal from receipt fields."
+    },
+    "what_is_proven": "RecoveryHarness validates receipt before SQLite tail reconciliation and C04 start/resume; refusal path records no side effects.",
+    "limitations": [
+      "Reviewer did not run tests.",
+      "Originating 108-test result remains unverified under valid F02 admission.",
+      "Candidate is test-only and does not establish F02 acceptance."
+    ]
+  },
+  "task_admission": {
+    "status": "NOT_ADMITTED",
+    "missing": [
+      "current F02 owner/task-specific admission",
+      "fresh exact-base overlay consuming accepted F01/C04/E05 heads",
+      "exclusive current worktree/path assignment",
+      "LIGHTWEIGHT_CPU_TEST lease",
+      "fresh test receipt bound to exact candidate/run ID"
+    ]
+  },
+  "disposition": "Preserve dfd34d9 as a published narrow coverage candidate with NEEDS_WORK review; no duplicate work or source repair dispatched. F02 remains PLANNED. Digest equality remains a coverage question without a Frozen Core oracle."
+}
