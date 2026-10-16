@@ -93,7 +93,7 @@
       "atlas_state": "READY",
       "executor_mode": "PARALLEL_PORTFOLIO",
       "resource_class": "LIGHTWEIGHT_CPU_TEST",
-      "overlay_ref": ".orchestration/remaining-work/prompts/H3-A07/overlay-task11-12-20261016.json"
+      "overlay_ref": ".orchestration/remaining-work/prompts/H3-A07/overlay-task11-12-20261016-v2.json"
     },
     {
       "task_id": "H3-B01",

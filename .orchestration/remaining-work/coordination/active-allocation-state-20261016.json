@@ -18,7 +18,7 @@
       ".orchestration/remaining-work/prompts/index.json",
       ".orchestration/remaining-work/coordination/"
     ],
-    "active_task": "One H3-A07 H4 subagent is active under Coordinator #5; it paused before edits/tests when its worktree lacked H0 packet files. #5 directed the same worker to read exact packet objects from immutable H0 commit 8cbe4582; one LIGHTWEIGHT_CPU_TEST slot remains reserved. #6 found no Gate2 task eligible."
+    "active_task": "H3-A07 same H4 writer paused pre-edit while H0 commits corrected versioned overlay and reruns packet/workspace preflights; #6 performs bounded read-only exact B04 dependency evidence audit; no F02 lane admitted."
   },
   "area_coordinators": [
     {
@@ -725,14 +725,14 @@
       "run_id": "H3-A07-TASK11-12-20261016",
       "task_id": "H3-A07",
       "owner": "Coordinator #7 H0; source writer pending preflight",
-      "status": "H4_SUBAGENT_ACTIVE_PRE_IMPLEMENTATION_PACKET_RECHECK; NO_SOURCE_WRITES_OR_TESTS_YET",
+      "status": "PAUSED_PRE_IMPLEMENTATION_FOR_OVERLAY_PATH_CONFLICT_RECONCILIATION; NO_SOURCE_EDITS_OR_TESTS",
       "base_commit": "5f65c845811af727af8c1ef92c5673669255866a",
       "base_tree": "4c476610072bc2c14f19fe37b8aa47e9d29447bf",
       "candidate_dependency_heads": {
         "H3-A06": "e5194787949bcef79be67cc8a94263c673728dad"
       },
       "frozen_core_sha256": "999d100bcb7f79e9f4f3d1335944cfe3ffad8f2b59bf9cfc1f65334560699ce7",
-      "overlay_ref": ".orchestration/remaining-work/prompts/H3-A07/overlay-task11-12-20261016.json",
+      "overlay_ref": ".orchestration/remaining-work/prompts/H3-A07/overlay-task11-12-20261016-v2.json",
       "branch": "codex/h3-a07-task11-12-20261016",
       "worktree": "/Users/yusuf/.codex/worktrees/h3-a07-task11-12-20261016/video-intelligence-pipeline",
       "worker_thread_id": "NOT_CREATED; native create_thread returned invalid arguments on two malformed-schema attempts; use isolated subagent after preflight",
@@ -755,7 +755,7 @@
       "canonical_main_integration": "NOT_AUTHORIZED",
       "path_ownership_check": "H0 active-allocation audit found zero active lightweight task slots and no H3-A07 allocation; exact A07 path set has no active owner.",
       "controller_writer_release": "prior H3 convergence writer 01a14393-ee77-7000-88ed-568caeab4cea explicitly confirmed TERMINAL/INACTIVE, released all four shared controller paths, no work remains; not mapped to any pending client key.",
-      "lease_status": "RESERVED; WORKER ACTIVE IN PRE-IMPLEMENTATION BINDING RECHECK",
+      "lease_status": "ONE_LIGHTWEIGHT_CPU_TEST_SLOT RESERVED; WRITER PAUSED PENDING COMMITTED OVERLAY AND FRESH PREFLIGHT",
       "preflight_evidence": {
         "packet": "PASS at H0 controller 8085acdd7ea60e380273a2e71241d0b88fff9a56",
         "workspace": "PASS clean at branch codex/h3-a07-task11-12-20261016, HEAD e5194787949bcef79be67cc8a94263c673728dad"
@@ -763,7 +763,7 @@
       "area_coordinator_thread_id": "01a13f51-1eeb-7141-92f3-0ae841f00abb",
       "worker_native_thread_id": "NOT_OBSERVED",
       "dispatch_method": "nested H4 subagent through Coordinator #5; no native create_thread",
-      "first_worker_update": "Initial child status BLOCKED before edits/tests because task product worktree does not contain H0 overlay/launch prompt; H0 immutable commit 8cbe4582 contains both. Coordinator #5 directed the same child to read exact packet from that commit and recheck; no replacement worker."
+      "first_worker_update": "Writer halted before edits/tests when the exact Frozen Core test hook was absent at the bound base. Independent read-only audit confirmed the named file is absent and the overlay had explicitly listed it read-only despite the owner-authorized broad test write domain. H0 versioned overlay removes only that exact required test file from read_only_paths; all other listed files stay read-only. Same writer/worktree retained; no retry/new worker."
     }
   ],
   "unresolved_creation_requests": [
