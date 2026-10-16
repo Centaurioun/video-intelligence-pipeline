@@ -1,0 +1,51 @@
+{
+  "schema_version": "remaining-work-launch-overlay.v1",
+  "task_id": "H3-F01",
+  "version": "h3-f01-overlay-exact-candidate-verify-20261016-v2",
+  "operation_class": "TEST_EXECUTION_ONLY",
+  "requested_operation_class": "TEST_EXECUTION_ONLY",
+  "base_sha": "5f65c845811af727af8c1ef92c5673669255866a",
+  "base_tree": "4c476610072bc2c14f19fe37b8aa47e9d29447bf",
+  "candidate_generation": "90c127d3926e3bb8e3c9c94025137b57e9c0d76e",
+  "candidate_tree": "9b786edb27bd3ac22f3934b12f2e53f5e9cbd096",
+  "dependency_heads": {},
+  "branch": "codex/h3-f01-exact-verification-20261016",
+  "worktree": null,
+  "exclusive_paths": [
+    ".orchestration/remaining-work/runs/H3-F01/"
+  ],
+  "read_only_paths": [
+    "src/gate2/__init__.py",
+    "src/gate2/measure.py",
+    "src/gate2/preregistration.py",
+    "schemas/gate2/measurement.json",
+    "schemas/gate2/preregistration.json",
+    "tests/gate2/unit/test_measure.py",
+    "tests/gate2/unit/test_preregistration.py",
+    "tests/gate2/integration/test_preregistration_contract.py"
+  ],
+  "open_problem_ids": [],
+  "contract_deltas": [],
+  "resource_leases": {
+    "LIGHTWEIGHT_CPU_TEST": 16
+  },
+  "resolved_model_identity": "gpt-6-luna | reasoning=medium | family=LUNA",
+  "reconciled_at_head": "e9eb3b2c307732a10fc015615a7e9dd5131bebf3",
+  "frozen_core_sha256": "ce49ae74ebc78d5642d957684fafc170c7bbbd15ce09b452d396861d15695693",
+  "owner_authorization_ref": {
+    "path": ".orchestration/remaining-work/reconciliation/h3-f01-exact-candidate-owner-authorization-20261016.json",
+    "sha256": "61f2e3a0ed0714162ce170962cacd149d695521735cb9c28c216916fcfb356e5"
+  },
+  "prohibited": [
+    "source/schema/test edits",
+    "Gate promotion",
+    "F02 implementation",
+    "canonical-main integration",
+    "protected/archive media",
+    "provider/cloud activity",
+    "model downloads",
+    "operational grants or trust initialization"
+  ],
+  "status": "PREPARED_FOR_NATIVE_FIRST_TURN_BINDING",
+  "preflight_result": "NOT_RUN; requires committed H0 record and live worktree binding"
+}

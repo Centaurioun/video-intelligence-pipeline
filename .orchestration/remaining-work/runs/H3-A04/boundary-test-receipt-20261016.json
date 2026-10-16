@@ -1,0 +1,55 @@
+{
+  "schema_version": "h3-a04-boundary-test-receipt.v1",
+  "run_id": "H3-A04-BOUNDARY-VERIFY-001",
+  "task": "H3-A04",
+  "status": "TESTS_PASS_SOURCE_ACCEPTANCE_NOT_CLAIMED",
+  "admission": {
+    "frozen_core_sha256": "39c408208c547b03c2b997310c573e748a2bf285b3fc24aa473d99b5eadf5eca",
+    "overlay": ".orchestration/remaining-work/prompts/H3-A04/overlay-boundary-verify-001.json",
+    "owner_implementation_authorization_sha256": "ce17ee6c3bc4952c48c308fbf6789a0a20bb329674e120c3b4e84c4aadecb6f6",
+    "operation": "TEST_EXECUTION_ONLY"
+  },
+  "preflight": {
+    "command": "(cwd=/Users/yusuf/.codex/worktrees/h0-current-atlas-convergence/video-intelligence-pipeline) PYTHONPATH=src python3 scripts/preflight-remaining-work-launch.py workspace --task-id H3-A04 --overlay .orchestration/remaining-work/prompts/H3-A04/overlay-boundary-verify-001.json --worktree /Users/yusuf/.codex/worktrees/7d3a/video-intelligence-pipeline",
+    "status": "PASS",
+    "problems": []
+  },
+  "candidate": {
+    "branch": "codex/h3-a04-boundary-verify-001-20261016",
+    "head_sha": "e9eb3b2c307732a10fc015615a7e9dd5131bebf3",
+    "tree_sha": "41cb3f9cef0187f5ec0db9aab36638f98b0adc65",
+    "test_file": "tests/gate0/unit/test_evidence_boundary.py",
+    "test_blob": "38be4e4e35f3071002d2b6109c74a471a7e668ea"
+  },
+  "interpreter": {
+    "pytest": "/Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/pytest",
+    "python_version": "Python 3.11.9",
+    "pytest_version": "pytest 8.3.3"
+  },
+  "environment": {
+    "PYTHONPATH": ".:src",
+    "PYTHONDONTWRITEBYTECODE": "1",
+    "pytest_cache": "disabled with -p no:cacheprovider"
+  },
+  "tests": [
+    {
+      "command": "PYTHONPATH=.:src PYTHONDONTWRITEBYTECODE=1 /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/pytest -q tests/gate0/unit/test_evidence_boundary.py -k 'n4a_result_legacy_fields_and_additive_handoff_are_exact or successor_interface_manifest_matches_frozen_spec or n4a_boundary_returns_exact_primitive_capability_application_aliases or n4a_measurement_leaf_runs_once_and_same_object_enters_handoff or n4a_boundary_has_no_second_primitive_constructor_or_measurement_path' -p no:cacheprovider",
+      "result": "PASS",
+      "summary": "5 passed, 135 deselected in 0.90s"
+    },
+    {
+      "command": "PYTHONPATH=.:src PYTHONDONTWRITEBYTECODE=1 /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/pytest -q tests/gate0/unit/test_evidence_boundary.py -p no:cacheprovider",
+      "result": "PASS",
+      "summary": "140 passed in 19.55s"
+    },
+    {
+      "command": "git diff --check",
+      "result": "PASS"
+    }
+  ],
+  "changed_paths": [
+    ".orchestration/remaining-work/runs/H3-A04/boundary-test-receipt-20261016.json"
+  ],
+  "commit_or_push": "LOCAL_SIGNED_COMMIT_ATTEMPTED; PUSH_NOT_AUTHORIZED",
+  "build_green_or_source_acceptance_claimed": false
+}

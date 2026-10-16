@@ -1,0 +1,93 @@
+{
+  "schema_version": "h3-a04-exact-candidate-review.v1",
+  "run_id": "H3-A04-EXACT-CANDIDATE-REVIEW-20261016",
+  "task_id": "H3-A04",
+  "disposition": "ACCEPT_WITH_LIMITS",
+  "reviewer": {
+    "coordinator": "Coordinator #5",
+    "native_thread_id": "01a13f51-1eeb-7141-92f3-0ae841f00abb",
+    "independent_h4_lane": "h4_a04_shape",
+    "review_method": "read-only feature-level review; no tests rerun"
+  },
+  "reviewed_candidate": {
+    "commit": "e9eb3b2c307732a10fc015615a7e9dd5131bebf3",
+    "tree": "41cb3f9cef0187f5ec0db9aab36638f98b0adc65",
+    "branch": "integration/h0-remaining-work-convergence-20261016",
+    "canonical_main_commit": "5f65c845811af727af8c1ef92c5673669255866a",
+    "canonical_main_tree": "4c476610072bc2c14f19fe37b8aa47e9d29447bf",
+    "a03_dependency_candidate": "f42c0d411620e412f52ec070676ce507d3a8cdc1",
+    "a03_dependency_is_ancestor": true
+  },
+  "frozen_core": {
+    "path": ".orchestration/remaining-work/prompts/H3-A04/core.md",
+    "sha256": "39c408208c547b03c2b997310c573e748a2bf285b3fc24aa473d99b5eadf5eca",
+    "consumed_contracts": {
+      "canonical_contracts": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b",
+      "gate0_task4_successor_amendment": "bb2a6ccb28ce6a09f3e6aa2481f20faa54d63d96",
+      "gate0_projection_successor_spec": "d3d7a4611e375317e651049bceb345fe0d879744",
+      "gate0_projection_successor_plan": "5770a349b2b052e201d9c49b78092cb41bb38d39"
+    }
+  },
+  "reviewed_blobs": [
+    {
+      "path": "src/gate0/feasibility/macos_stage_b_evidence_boundary.py",
+      "blob": "309fa7436d61ff3c48bbc532280ccf2577bb82ce"
+    },
+    {
+      "path": "src/gate0/feasibility/macos_stage_b_evidence_constants.py",
+      "blob": "ae684e98223c5de3c13da3f8aa9d47659af546f7"
+    },
+    {
+      "path": "src/gate0/feasibility/macos_stage_b_evidence_projection.py",
+      "blob": "a4c00ba984d0950a0686a6fbcc0bd8ef28598ce2"
+    },
+    {
+      "path": "tests/gate0/unit/evidence_dag_interface_manifest.py",
+      "blob": "00feb4740b6d21e49b4340bf4b4b3443a9e2020c"
+    },
+    {
+      "path": "tests/gate0/unit/test_evidence_boundary.py",
+      "blob": "38be4e4e35f3071002d2b6109c74a471a7e668ea"
+    },
+    {
+      "path": "tests/gate0/unit/test_evidence_projection.py",
+      "blob": "b6fd06d73d8ef9984d105402793598a7b160e052"
+    }
+  ],
+  "current_main_comparison": {
+    "all_reviewed_source_test_blobs_match": true,
+    "changed_reviewed_paths_between_candidate_and_main": [],
+    "main_is_reviewed_candidate": false
+  },
+  "test_evidence": {
+    "path": ".orchestration/remaining-work/runs/H3-A04/boundary-test-receipt-20261016.json",
+    "blob": "de66195fef22e562470763439123267c74ed5ef5",
+    "sha256": "ba37165a775a3513153f4de5553e353562f471dca7d26cd8d0b03b67984b9ada",
+    "receipt_state": "STAGED_UNPUBLISHED_IN_H0_WORKTREE; NOT_PRESENT_IN_REVIEWED_CANDIDATE_TREE",
+    "test_status": "PASS",
+    "focused_tests": "5 passed, 135 deselected in 0.90s",
+    "full_boundary_module": "140 passed in 19.55s",
+    "source_acceptance_claimed_by_test_receipt": false
+  },
+  "findings": [],
+  "review_basis": [
+    "N4AProductionResult has the exact immutable five-field successor shape.",
+    "The existing _run_codesign_entitlements measurement leaf is called once; the focused test substitutes that leaf and asserts one call with the exact transient application.",
+    "The result and N4ASealHandoff preserve the exact primitive, capability, and application object aliases.",
+    "The boundary has one N4ABoundaryPrimitive constructor and no second measurement path.",
+    "Task-3 capture lifecycle and failure/refusal handling remain covered by the inspected source and boundary regressions.",
+    "The A04 source and test blobs are identical between the exact tested H0 candidate and canonical main."
+  ],
+  "limits": [
+    "This review finds no A04 source defect but does not itself change Atlas state or mark H3-A04 VERIFIED.",
+    "The test receipt is admitted for TEST_EXECUTION_ONLY and explicitly claims no source acceptance.",
+    "H0 source acceptance/controller admission and downstream H3-A05 unlock remain NOT_ESTABLISHED by this receipt.",
+    "The test receipt remains staged and unpublished in the H0 worktree; this review does not claim remote durability.",
+    "No tests, source writes, canonical-main integration, signing, or push were performed for this review."
+  ],
+  "review_record": {
+    "changed_path": ".orchestration/remaining-work/runs/H3-A04/reviews/exact-current-main-adoption-20261016.json",
+    "base_commit": "e9eb3b2c307732a10fc015615a7e9dd5131bebf3",
+    "base_tree": "41cb3f9cef0187f5ec0db9aab36638f98b0adc65"
+  }
+}

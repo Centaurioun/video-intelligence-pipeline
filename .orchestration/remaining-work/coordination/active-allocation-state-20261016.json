@@ -1,7 +1,7 @@
 {
   "schema_version": "remaining-work-coordinator-allocation.v1",
   "goal_id": "OWNER-GOAL-UNBLOCK-PORTFOLIO-USING-EXISTING-COORDINATORS",
-  "as_of_utc": "2026-10-16T09:00:00Z",
+  "as_of_utc": "2026-10-16T10:30:00Z",
   "canonical_main": {
     "sha": "5f65c845811af727af8c1ef92c5673669255866a",
     "tree": "4c476610072bc2c14f19fe37b8aa47e9d29447bf"
@@ -18,7 +18,7 @@
       ".orchestration/remaining-work/prompts/index.json",
       ".orchestration/remaining-work/coordination/"
     ],
-    "active_task": "H0 exact-candidate admission and portfolio scheduling"
+    "active_task": "H0 parallel A05 and F01 exact-candidate admission preparation; awaits signed durable checkpoint and first-turn binding"
   },
   "area_coordinators": [
     {
@@ -30,7 +30,7 @@
         "H3-A",
         "H3-D"
       ],
-      "status": "ACTIVE; H3-A04 test-only verification lane admitted by Coordinator #7; no shared Atlas writes",
+      "status": "ACTIVE; A04 test-only worker terminal and path released; no additional A/D source lane READY at current checked snapshot",
       "write_rule": "no shared controller-state or Atlas writes"
     },
     {
@@ -42,7 +42,7 @@
         "H3-C",
         "H3-F"
       ],
-      "status": "ACTIVE; preparing F01 lineage-preserving materialization review candidate subject to exact worktree and ownership checks",
+      "status": "AREA_GOAL_BLOCKED; C/F RECONCILIATION TERMINAL; F01 PATH RESERVATION RELEASED TO H0; NO ACTIVE WRITER REPORTED",
       "write_rule": "no shared controller-state or Atlas writes"
     }
   ],
@@ -65,16 +65,26 @@
     },
     {
       "run_id": "H3-F01-MATERIALIZATION-REVIEW-PREP-20261016",
-      "owner": "Coordinator #6",
-      "status": "OWNER_ROUTE_SELECTED; candidate work not yet verified/created",
+      "owner": "Coordinator #7 H0; fresh exclusive candidate/verification lane pending admission",
+      "status": "OWNER_ROUTE_SELECTED; PRIOR NEEDS_WORK CANDIDATE PRESERVED; COORDINATOR #6 EXPLICITLY RELEASED F01 DOMAIN; FRESH OVERLAY/LEASE/PRE-FLIGHT REQUIRED",
       "exclusive_paths": [
-        "F01 materialization candidate paths NOT_YET_BOUND"
-      ]
+        "H3-F01 frozen nine-file write domain, reassigned to one fresh owner after admission-time conflict check"
+      ],
+      "release_evidence": {
+        "coordinator_thread_id": "01a13fcf-2e24-7720-b46c-7635d6c2dcc1",
+        "explicit_release_received": true,
+        "preserved_worktree": "/Users/yusuf/.codex/worktrees/h3-f01-review-materialization/video-intelligence-pipeline",
+        "branch": "codex/h3-f01-review-materialization-20261016",
+        "head": "90c127d3926e3bb8e3c9c94025137b57e9c0d76e",
+        "tree": "9b786edb27bd3ac22f3934b12f2e53f5e9cbd096",
+        "no_active_writer_reported_by_coordinator_6": true,
+        "exhaustive_native_inventory_independently_verified": false
+      }
     },
     {
       "run_id": "H3-A-D-READY-FRONTIER",
       "owner": "Coordinator #5",
-      "status": "H3-A04_TEST_ONLY_LANE_ADMITTED; no shared Atlas writes by area coordinator",
+      "status": "A04 TEST-ONLY WORKER TERMINAL; ZERO ACTIVE LEASE; RECEIPT/REVIEW STAGED IN H0; A05 MAY PROCEED AFTER SIGNED CHECKPOINT",
       "exclusive_paths": [
         ".orchestration/remaining-work/runs/H3-A04/"
       ],
@@ -88,9 +98,11 @@
       "base_commit": "952281a4397bdb555fb57724d417be8063c6ed36",
       "overlay_ref": ".orchestration/remaining-work/prompts/H3-A04/overlay-boundary-verify-001.json",
       "resource_class": "LIGHTWEIGHT_CPU_TEST",
-      "active_lease_slots": 1,
+      "active_lease_slots": 0,
       "atlas_class_capacity": 16,
-      "implementation_authorization_sha256": "ce17ee6c3bc4952c48c308fbf6789a0a20bb329674e120c3b4e84c4aadecb6f6"
+      "implementation_authorization_sha256": "ce17ee6c3bc4952c48c308fbf6789a0a20bb329674e120c3b4e84c4aadecb6f6",
+      "lease_release_evidence": "Coordinator #5 confirmed A04 test worker terminal, archived and exact receipt path released; tests passed but source acceptance not claimed",
+      "path_release_evidence": "A04 test worker terminal and exact receipt path released per Coordinator #5; controller review also terminal"
     },
     {
       "run_id": "H3-A04-H4-DESIGN-20261016",
@@ -103,8 +115,8 @@
     },
     {
       "run_id": "H3-F01-MATERIALIZATION-REVIEW-20261016",
-      "owner": "Coordinator #6",
-      "status": "LOCAL_NON_MAIN_CANDIDATE_CREATED; independent review NEEDS_WORK; unpushed; no tests run and no current test lease",
+      "owner": "Coordinator #6 (historical candidate builder; F01 write reservation explicitly released to H0)",
+      "status": "TERMINAL_INACTIVE; CANDIDATE PRESERVED AT NEEDS_WORK; EXPLICIT F01 WRITE RESERVATION RELEASED TO H0; NO TESTS RUN; NO CURRENT TEST LEASE",
       "manual_lane": "OWNER_AUTHORIZED_MANUAL_CLI_FALLBACK; native_thread_id NOT_OBSERVED after failed create_thread attempts",
       "worktree": "/Users/yusuf/.codex/worktrees/h3-f01-review-materialization/video-intelligence-pipeline",
       "branch": "codex/h3-f01-review-materialization-20261016",
@@ -113,12 +125,34 @@
       "exact_paths": [
         "15 additions, all inside frozen H3-F01 source/schema/test and run-record domains"
       ],
-      "blocking_finding": "F01 BUILD_GREEN state points to fefa5c432bbc971cd83b5b233451be893bb47870; test/package-seam changes in cf856 candidate are not bound to that state/review generation; exact candidate verification and current LIGHTWEIGHT_CPU_TEST lease absent."
+      "blocking_finding": "F01 BUILD_GREEN state points to fefa5c432bbc971cd83b5b233451be893bb47870; test/package-seam changes in cf856 candidate are not bound to that state/review generation; exact candidate verification and current LIGHTWEIGHT_CPU_TEST lease absent.",
+      "prior_owner_release": {
+        "released_by_thread_id": "01a13fcf-2e24-7720-b46c-7635d6c2dcc1",
+        "released_to": "Coordinator #7 H0",
+        "explicit_release_verified_from_thread_history": true,
+        "release_scope": [
+          "src/gate2/__init__.py",
+          "src/gate2/measure.py",
+          "src/gate2/preregistration.py",
+          "schemas/gate2/measurement.json",
+          "schemas/gate2/preregistration.json",
+          "tests/gate2/unit/test_measure.py",
+          "tests/gate2/unit/test_preregistration.py",
+          "tests/gate2/integration/test_preregistration_contract.py",
+          ".orchestration/remaining-work/runs/H3-F01/"
+        ],
+        "candidate_worktree_preserved": "/Users/yusuf/.codex/worktrees/h3-f01-review-materialization/video-intelligence-pipeline",
+        "branch": "codex/h3-f01-review-materialization-20261016",
+        "head": "90c127d3926e3bb8e3c9c94025137b57e9c0d76e",
+        "tree": "9b786edb27bd3ac22f3934b12f2e53f5e9cbd096",
+        "exclusive_reassignment": "PENDING_FRESH_ADMISSION_TIME_CONFLICT_CHECK",
+        "native_inventory_exhaustive_writer_proof": "NOT_OBSERVED"
+      }
     },
     {
       "run_id": "H3-A04-BOUNDARY-VERIFY-001",
       "owner": "Coordinator #5 area; test-only worker under Coordinator #7 admission",
-      "status": "ADMITTED_WAITING_EXACT_GO_AHEAD",
+      "status": "TERMINAL_INACTIVE; TESTS_PASS; RECEIPT_IMPORTED_TO_H0_NON_MAIN; NO_BUILD_GREEN_OR_SOURCE_ACCEPTANCE",
       "worker_thread_id": "01a143da-b8fd-78f1-9807-84c95aaead8a",
       "worker_worktree": "/Users/yusuf/.codex/worktrees/7d3a/video-intelligence-pipeline",
       "branch": "codex/h3-a04-boundary-verify-001-20261016",
@@ -136,12 +170,144 @@
         "tests/gate0/unit/test_evidence_projection.py"
       ],
       "resource_class": "LIGHTWEIGHT_CPU_TEST",
-      "active_lease_slots": 1,
+      "active_lease_slots": 0,
       "atlas_class_capacity": 16,
       "overlay_ref": ".orchestration/remaining-work/prompts/H3-A04/overlay-boundary-verify-001.json",
       "overlay_version": "h3-a04-overlay-boundary-verify-001",
       "operation_class": "TEST_EXECUTION_ONLY",
       "implementation_authorization_sha256": "ce17ee6c3bc4952c48c308fbf6789a0a20bb329674e120c3b4e84c4aadecb6f6",
+      "canonical_main_integration": "NOT_AUTHORIZED",
+      "worker_thread_archived": true,
+      "exclusive_path_release": "Coordinator #5 explicitly released .orchestration/remaining-work/runs/H3-A04/ after worker terminal",
+      "test_receipt_path": ".orchestration/remaining-work/runs/H3-A04/boundary-test-receipt-20261016.json",
+      "test_receipt_blob": "de66195fef22e562470763439123267c74ed5ef5",
+      "test_receipt_sha256": "ba37165a775a3513153f4de5553e353562f471dca7d26cd8d0b03b67984b9ada",
+      "focused_tests": "5 passed, 135 deselected in 0.90s",
+      "full_boundary_module": "140 passed in 19.55s",
+      "signing_outcome": "single git commit -S attempt failed: 1Password failed to fill whole buffer; no retry or bypass; no worker commit or push",
+      "h0_checkpoint_signing_outcome": "single H0 git commit -S attempt failed: 1Password agent returned an error; no retry, no bypass, no H0 receipt commit or push",
+      "h0_receipt_state": "exact receipt and allocation ledger remain staged in H0 worktree at e9eb3b2c; remote H0 tip unchanged"
+    },
+    {
+      "run_id": "H3-F01-EXACT-CANDIDATE-VERIFY-20261016",
+      "owner": "Coordinator #7; isolated candidate-verification lane",
+      "status": "TERMINAL_INACTIVE; BLOCKED_BEFORE_TESTS; NO TESTS RUN; ZERO LEASE; SUPERSEDED BY ATTEMPT 02",
+      "native_thread_id": "01a1407f-fb5e-7913-91da-f74bff172210",
+      "manual_or_native": "COORDINATOR_DIRECT_ISOLATED_WORKTREE_VERIFICATION",
+      "worktree": "/Users/yusuf/.codex/worktrees/f01-exact-candidate-verification-20261016/video-intelligence-pipeline",
+      "branch": "DETACHED",
+      "base_commit": "90c127d3926e3bb8e3c9c94025137b57e9c0d76e",
+      "base_tree": "9b786edb27bd3ac22f3934b12f2e53f5e9cbd096",
+      "candidate_generation": "90c127d3926e3bb8e3c9c94025137b57e9c0d76e",
+      "candidate_tree": "9b786edb27bd3ac22f3934b12f2e53f5e9cbd096",
+      "exclusive_paths": [
+        ".orchestration/remaining-work/runs/H3-F01/"
+      ],
+      "read_only_paths": [
+        "src/gate2/__init__.py",
+        "src/gate2/measure.py",
+        "src/gate2/preregistration.py",
+        "schemas/gate2/measurement.json",
+        "schemas/gate2/preregistration.json",
+        "tests/gate2/unit/test_measure.py",
+        "tests/gate2/unit/test_preregistration.py",
+        "tests/gate2/integration/test_preregistration_contract.py"
+      ],
+      "resource_class": "LIGHTWEIGHT_CPU_TEST",
+      "active_lease_slots": 0,
+      "atlas_class_capacity": "ADAPTIVE_READY_WORK; no fixed v5 cap",
+      "overlay_ref": ".orchestration/remaining-work/prompts/H3-F01/overlay-exact-candidate-verify-20261016.json",
+      "frozen_core_sha256": "ce49ae74ebc78d5642d957684fafc170c7bbbd15ce09b452d396861d15695693",
+      "implementation_authorization": "Owner addendum explicitly directed one exclusive F01 owner to resolve candidate 90c127d NEEDS_WORK test/receipt binding; scope here limited to exact-candidate focused verification and F01 run receipt; no source/test/schema edits.",
+      "path_release_evidence": "Coordinator #6 explicit release received; exact worktree preserved; native inventory shows #6 idle and no active task titled H3-F01; exhaustive foreign-writer state NOT_OBSERVED.",
+      "canonical_main_integration": "NOT_AUTHORIZED",
+      "lease_release_reason": "Fresh overlay and allocation exist only as staged H0 working-tree artifacts; preflight requires overlay path in HEAD. No commit was created because signing is unavailable and signing is not bypassed.",
+      "preflight_command_status": "FAIL: overlay_ref_mismatch",
+      "test_outcome": "NOT_RUN"
+    },
+    {
+      "run_id": "H3-A04-EXACT-CANDIDATE-REVIEW-20261016",
+      "owner": "Coordinator #5 area; read-only exact-candidate reviewer",
+      "status": "TERMINAL_REVIEW_RECEIPT_CREATED_LOCAL_UNPUBLISHED",
+      "native_thread_id": "01a13f51-1eeb-7141-92f3-0ae841f00abb",
+      "exclusive_paths": [
+        ".orchestration/remaining-work/runs/H3-A04/reviews/exact-current-main-adoption-20261016.json"
+      ],
+      "candidate_sha": "e9eb3b2c307732a10fc015615a7e9dd5131bebf3",
+      "candidate_tree": "41cb3f9cef0187f5ec0db9aab36638f98b0adc65",
+      "review_blob": "60cb0302a6468778b965d48e96f9129508829c6c",
+      "disposition": "ACCEPT_WITH_LIMITS",
+      "active_lease_slots": 0,
+      "push_status": "NOT_PUBLISHED"
+    },
+    {
+      "run_id": "H3-A05-TASK7-8-20261016",
+      "owner": "Coordinator #5 area; fresh native H3 root pending creation by Coordinator #7",
+      "status": "ADMITTED_PENDING_SIGNED_H0_CHECKPOINT_AND_FIRST_TURN_BINDING",
+      "task_id": "H3-A05",
+      "base_commit": "5f65c845811af727af8c1ef92c5673669255866a",
+      "base_tree": "4c476610811af727af8c1ef92c5673669255866a",
+      "candidate_dependency_heads": {
+        "H3-A04": "e9eb3b2c307732a10fc015615a7e9dd5131bebf3"
+      },
+      "overlay_ref": ".orchestration/remaining-work/prompts/H3-A05/overlay-task7-8-20261016.json",
+      "exclusive_paths": [
+        "src/gate0/feasibility/macos_stage_b_evidence_seal.py",
+        "src/gate0/feasibility/macos_stage_b_evidence_boundary.py",
+        "tests/gate0/unit/test_evidence_seal.py",
+        "tests/gate0/unit/test_evidence_boundary.py",
+        ".orchestration/remaining-work/runs/H3-A05/"
+      ],
+      "read_only_paths": [
+        "src/gate0/feasibility/macos_stage_b_evidence_projection.py",
+        "tests/gate0/unit/evidence_dag_fixtures.py"
+      ],
+      "resource_class": "LIGHTWEIGHT_CPU_TEST",
+      "active_lease_slots": 1,
+      "atlas_class_capacity": 16,
+      "implementation_authorization_ref": {
+        "path": "docs/agent-runs/run-20261003-gate0-successor-authority-v1/owner-implementation-authorization.json",
+        "sha256": "ce17ee6c3bc4952c48c308fbf6789a0a20bb329674e120c3b4e84c4aadecb6f6"
+      },
+      "worker_branch": "codex/h3-a05-task7-8-20261016",
+      "worktree": "PENDING_NATIVE_FIRST_TURN",
+      "worker_thread_id": "NOT_CREATED",
+      "candidate_source_changes": "NONE_YET",
+      "canonical_main_integration": "NOT_AUTHORIZED"
+    },
+    {
+      "run_id": "H3-F01-EXACT-CANDIDATE-VERIFY-20261016-02",
+      "owner": "Coordinator #7 H0; fresh native H3 root pending creation by Coordinator #7",
+      "status": "ADMITTED_PENDING_SIGNED_H0_CHECKPOINT_AND_FIRST_TURN_BINDING",
+      "task_id": "H3-F01",
+      "base_commit": "90c127d3926e3bb8e3c9c94025137b57e9c0d76e",
+      "base_tree": "9b786edb27bd3ac22f3934b12f2e53f5e9cbd096",
+      "candidate_generation": "90c127d3926e3bb8e3c9c94025137b57e9c0d76e",
+      "overlay_ref": ".orchestration/remaining-work/prompts/H3-F01/overlay-exact-candidate-verify-20261016.json",
+      "owner_authorization_ref": {
+        "path": ".orchestration/remaining-work/reconciliation/h3-f01-exact-candidate-owner-authorization-20261016.json",
+        "sha256": "61f2e3a0ed0714162ce170962cacd149d695521735cb9c28c216916fcfb356e5"
+      },
+      "exclusive_paths": [
+        ".orchestration/remaining-work/runs/H3-F01/"
+      ],
+      "read_only_paths": [
+        "src/gate2/__init__.py",
+        "src/gate2/measure.py",
+        "src/gate2/preregistration.py",
+        "schemas/gate2/measurement.json",
+        "schemas/gate2/preregistration.json",
+        "tests/gate2/unit/test_measure.py",
+        "tests/gate2/unit/test_preregistration.py",
+        "tests/gate2/integration/test_preregistration_contract.py"
+      ],
+      "resource_class": "LIGHTWEIGHT_CPU_TEST",
+      "active_lease_slots": 1,
+      "atlas_class_capacity": 16,
+      "worker_branch": "codex/h3-f01-exact-verification-20261016",
+      "worktree": "PENDING_NATIVE_FIRST_TURN",
+      "worker_thread_id": "NOT_CREATED",
+      "test_command": "PYTHONPATH=src:. .venv-gate0/bin/python -m pytest -q tests/gate2/unit/test_measure.py tests/gate2/unit/test_preregistration.py tests/gate2/integration/test_preregistration_contract.py",
       "canonical_main_integration": "NOT_AUTHORIZED"
     }
   ],
@@ -155,11 +321,38 @@
       "client_thread_id": "client-new-thread:6acdbe05-d90d-44dc-bf44-5a3820a9bcde",
       "status": "AMBIGUOUS_BLOCKED_NOT_RESOLVED",
       "native_thread_id": "NOT_OBSERVED"
+    },
+    {
+      "client_thread_id": "client-new-thread:2aa93ab4-dbe9-4c05-863e-6dd979048bcb",
+      "status": "AMBIGUOUS_BLOCKED_NOT_RESOLVED",
+      "native_thread_id": "NOT_OBSERVED",
+      "note": "Separate existing task threads were independently verified; no evidence maps this pending key to a native thread."
+    },
+    {
+      "client_thread_id": "client-new-thread:797b7ec6-0118-424f-8c7d-d3f098b580e6",
+      "status": "AMBIGUOUS_BLOCKED_NOT_RESOLVED",
+      "native_thread_id": "NOT_OBSERVED",
+      "note": "Separate existing task threads were independently verified; no evidence maps this pending key to a native thread."
     }
   ],
   "limits": [
     "This file is a lightweight ownership ledger, not a task grant, resource lease, operational admission, or canonical-main authority.",
     "Area task/path ownership must be refreshed before each write lane.",
     "Pending clientThreadId values are not mapped to live thread identities."
-  ]
+  ],
+  "active_parallel_roots": [
+    "H3-A05",
+    "H3-F01"
+  ],
+  "resource_summary": {
+    "LIGHTWEIGHT_CPU_TEST": {
+      "atlas_class_capacity": 16,
+      "active_task_slots": 2,
+      "lease_policy": "ADAPTIVE_READY_WORK",
+      "active_tasks": [
+        "H3-A05-TASK7-8-20261016",
+        "H3-F01-EXACT-CANDIDATE-VERIFY-20261016-02"
+      ]
+    }
+  }
 }

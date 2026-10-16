@@ -1,0 +1,83 @@
+{
+  "schema_version": "remaining-work-h0-parallel-admission.v1",
+  "reconciliation_id": "H0-A05-F01-PARALLEL-ADMISSION-20261016",
+  "source_controller_head": "e9eb3b2c307732a10fc015615a7e9dd5131bebf3",
+  "canonical_main": {
+    "sha": "5f65c845811af727af8c1ef92c5673669255866a",
+    "tree": "4c476610072bc2c14f19fe37b8aa47e9d29447bf"
+  },
+  "controller": "Coordinator #7 / 01a1407f-fb5e-7913-91da-f74bff172210",
+  "exclusive_controller_writer": true,
+  "coordinator_5": {
+    "thread_id": "01a13f51-1eeb-7141-92f3-0ae841f00abb",
+    "assignment": "H3-A / H3-D area coordination; no shared controller writes"
+  },
+  "coordinator_6": {
+    "thread_id": "01a13fcf-2e24-7720-b46c-7635d6c2dcc1",
+    "assignment": "H3-C / H3-F area coordination; previous Goal remains BLOCKED/terminal; F01 nine-path reservation explicitly released to H0"
+  },
+  "concurrent_lanes": [
+    {
+      "task_id": "H3-A05",
+      "status": "READY; fresh native H3 admission packet prepared",
+      "exact_overlay": ".orchestration/remaining-work/prompts/H3-A05/overlay-task7-8-20261016.json",
+      "dependency_candidate": "e9eb3b2c307732a10fc015615a7e9dd5131bebf3",
+      "owner_authorization_ref": {
+        "path": "docs/agent-runs/run-20261003-gate0-successor-authority-v1/owner-implementation-authorization.json",
+        "sha256": "ce17ee6c3bc4952c48c308fbf6789a0a20bb329674e120c3b4e84c4aadecb6f6"
+      },
+      "exclusive_paths": [
+        "src/gate0/feasibility/macos_stage_b_evidence_seal.py",
+        "src/gate0/feasibility/macos_stage_b_evidence_boundary.py",
+        "tests/gate0/unit/test_evidence_seal.py",
+        "tests/gate0/unit/test_evidence_boundary.py",
+        ".orchestration/remaining-work/runs/H3-A05/"
+      ],
+      "resource_class": "LIGHTWEIGHT_CPU_TEST",
+      "active_slots": 1
+    },
+    {
+      "task_id": "H3-F01",
+      "status": "VERIFY_READY; fresh native H3 exact-candidate verification packet prepared",
+      "candidate_sha": "90c127d3926e3bb8e3c9c94025137b57e9c0d76e",
+      "candidate_tree": "9b786edb27bd3ac22f3934b12f2e53f5e9cbd096",
+      "exact_overlay": ".orchestration/remaining-work/prompts/H3-F01/overlay-exact-candidate-verify-20261016.json",
+      "direct_owner_scope_record": {
+        "path": ".orchestration/remaining-work/reconciliation/h3-f01-exact-candidate-owner-authorization-20261016.json",
+        "sha256": "61f2e3a0ed0714162ce170962cacd149d695521735cb9c28c216916fcfb356e5"
+      },
+      "exclusive_paths": [
+        ".orchestration/remaining-work/runs/H3-F01/"
+      ],
+      "resource_class": "LIGHTWEIGHT_CPU_TEST",
+      "active_slots": 1
+    }
+  ],
+  "ownership_check": {
+    "coordinator_6_explicit_release": true,
+    "native_inventory_checked": true,
+    "no_active_F01_source_writer_observed": true,
+    "exhaustive_hidden_or_external_writer_proof": "NOT_OBSERVED"
+  },
+  "signing_and_durability": {
+    "current_checkpoint_head": "e9eb3b2c307732a10fc015615a7e9dd5131bebf3",
+    "signing_required_by_local_git_config": true,
+    "commit_signature_attempts_previous_turn": "FAILED; do not bypass signing",
+    "new_workers_may_start": "NO until signed H0 checkpoint is committed and pushed"
+  },
+  "F02_findings": {
+    "pr84": "OPEN_UNMERGED",
+    "head": "d4a11ecf3c1b61b971e130c2e8ad6e8f6a561277",
+    "tree": "8c432c48190594aa6bb3e576e24738e2a4e9fb7c",
+    "false_success": "independent NEEDS_WORK finding in top-level disposition semantics",
+    "digest_equality": "no frozen equality oracle; evidence gap only",
+    "index_fvs_seams": "coverage question, no demonstrated product defect; no launch admission"
+  },
+  "prohibited": [
+    "canonical-main integration",
+    "protected-media/model/provider work",
+    "Gate promotion",
+    "unapproved architectural rewrite",
+    "source work before exact first-turn binding"
+  ]
+}

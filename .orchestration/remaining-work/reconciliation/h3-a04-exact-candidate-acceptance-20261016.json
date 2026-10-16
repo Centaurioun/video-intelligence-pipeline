@@ -1,0 +1,38 @@
+{
+  "schema_version": "remaining-work-h3-reconciliation.v1",
+  "run_id": "H0-H3-A04-EXACT-CANDIDATE-ACCEPTANCE-20261016",
+  "task_id": "H3-A04",
+  "controller": "Coordinator #7",
+  "controller_thread_id": "01a1407f-fb5e-7913-91da-f74bff172210",
+  "candidate_sha": "e9eb3b2c307732a10fc015615a7e9dd5131bebf3",
+  "candidate_tree": "41cb3f9cef0187f5ec0db9aab36638f98b0adc65",
+  "canonical_main_sha": "5f65c845811af727af8c1ef92c5673669255866a",
+  "canonical_main_tree": "4c476610072bc2c14f19fe37b8aa47e9d29447bf",
+  "a03_dependency_sha": "f42c0d411620e412f52ec070676ce507d3a8cdc1",
+  "a03_dependency_ancestor": true,
+  "frozen_core_sha256": "39c408208c547b03c2b997310c573e748a2bf285b3fc24aa473d99b5eadf5eca",
+  "test_receipt": {
+    "path": ".orchestration/remaining-work/runs/H3-A04/boundary-test-receipt-20261016.json",
+    "blob": "de66195fef22e562470763439123267c74ed5ef5",
+    "preflight": "PASS",
+    "focused_tests": "5 passed, 135 deselected in 0.90s",
+    "full_boundary_module": "140 passed in 19.55s",
+    "status": "TESTS_PASS_SOURCE_ACCEPTANCE_NOT_CLAIMED"
+  },
+  "feature_review": {
+    "path": ".orchestration/remaining-work/runs/H3-A04/reviews/exact-current-main-adoption-20261016.json",
+    "blob": "60cb0302a6468778b965d48e96f9129508829c6c",
+    "disposition": "ACCEPT_WITH_LIMITS",
+    "reviewer_thread_id": "01a13f51-1eeb-7141-92f3-0ae841f00abb",
+    "findings": []
+  },
+  "controller_disposition": "VERIFIED_WITH_LIMITS",
+  "atlas_state": "VERIFIED",
+  "limits": [
+    "Reviewed H0 candidate is not canonical main; all six reviewed source/test blobs match main exactly.",
+    "The test receipt is staged and unpublished; remote durability of these receipts is NOT_ESTABLISHED.",
+    "This is Remaining Work task verification only; no Gate promotion or canonical-main integration.",
+    "H3-A05 remains non-launchable until its own exact overlay, authority, worktree and resource admission are established."
+  ],
+  "created_at_utc": "2026-10-16T09:09:13Z"
+}

@@ -790,8 +790,19 @@
       "title": "Implement Task-6 verifier-controlled same-flow association and N4A handoff wiring",
       "parent_id": "H2-A2",
       "weight": 4,
-      "state": "READY",
-      "candidate_generation": null,
+      "state": "VERIFIED",
+      "candidate_generation": {
+        "sha": "e9eb3b2c307732a10fc015615a7e9dd5131bebf3",
+        "tree": "41cb3f9cef0187f5ec0db9aab36638f98b0adc65",
+        "prompt_core_version": "h3-a04-core-v1.0.0",
+        "overlay_version": "h3-a04-overlay-boundary-verify-001",
+        "contract_fingerprints": {
+          "canonical_contracts": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b",
+          "gate0_task4_successor_amendment": "bb2a6ccb28ce6a09f3e6aa2481f20faa54d63d96",
+          "gate0_projection_successor_spec": "d3d7a4611e375317e651049bceb345fe0d879744",
+          "gate0_projection_successor_plan": "5770a349b2b052e201d9c49b78092cb41bb38d39"
+        }
+      },
       "dependencies": [
         {
           "node_id": "H3-A03",
@@ -829,7 +840,7 @@
       "prompt_core_ref": ".orchestration/remaining-work/prompts/H3-A04/core.md",
       "prompt_core_sha256": "39c408208c547b03c2b997310c573e748a2bf285b3fc24aa473d99b5eadf5eca",
       "overlay_ref": ".orchestration/remaining-work/prompts/H3-A04/overlay-boundary-verify-001.json",
-      "verification_ref": null,
+      "verification_ref": ".orchestration/remaining-work/reconciliation/h3-a04-exact-candidate-acceptance-20261016.json",
       "problem_ids": [],
       "unlocks": [
         "H3-A05"
@@ -846,7 +857,7 @@
       "title": "Complete Tasks 7–8 seal/capability binding and compatibility surface",
       "parent_id": "H2-A3",
       "weight": 3,
-      "state": "PLANNED",
+      "state": "READY",
       "candidate_generation": null,
       "dependencies": [
         {
@@ -886,7 +897,7 @@
       "executor_mode": "PARALLEL_PORTFOLIO",
       "prompt_core_ref": ".orchestration/remaining-work/prompts/H3-A05/core.md",
       "prompt_core_sha256": "e50bebd47d9af0c5bc080c36b354235518f48990de679d260c2b8330b0698dae",
-      "overlay_ref": null,
+      "overlay_ref": ".orchestration/remaining-work/prompts/H3-A05/overlay-task7-8-20261016.json",
       "verification_ref": null,
       "problem_ids": [],
       "unlocks": [
@@ -2153,12 +2164,12 @@
       "title": "Port Gate-2 measurement, preregistration, and evidence-to-mechanism contracts onto the current pipeline",
       "parent_id": "H2-F1",
       "weight": 3,
-      "state": "VERIFIED",
+      "state": "VERIFY_READY",
       "candidate_generation": {
-        "sha": "cf8567cbbba321e79059b5e029e58c326dee9d01",
-        "tree": "9d9b34accb355024b1936ebee08af5d7e158c36f",
+        "sha": "90c127d3926e3bb8e3c9c94025137b57e9c0d76e",
+        "tree": "9b786edb27bd3ac22f3934b12f2e53f5e9cbd096",
         "prompt_core_version": "h3-f01-core-v1.0.0",
-        "overlay_version": "h3-f01-overlay-v1.0.0",
+        "overlay_version": "h3-f01-overlay-exact-candidate-verify-20261016-v2",
         "contract_fingerprints": {
           "gate2_synthetic_candidate": "88bff2e1be00bf3717a48c00a3529cabce3d16b5",
           "gate2_reconciliation": "063ae16e9ae6122bd5a460e80a4b167aa0d60a4e",
@@ -2221,8 +2232,8 @@
       "executor_mode": "PARALLEL_PORTFOLIO",
       "prompt_core_ref": ".orchestration/remaining-work/prompts/H3-F01/core.md",
       "prompt_core_sha256": "ce49ae74ebc78d5642d957684fafc170c7bbbd15ce09b452d396861d15695693",
-      "overlay_ref": ".orchestration/remaining-work/prompts/H3-F01/overlay.json",
-      "verification_ref": ".orchestration/remaining-work/reconciliation/batch-002-reconciliation-20261003.json#H3-F01",
+      "overlay_ref": ".orchestration/remaining-work/prompts/H3-F01/overlay-exact-candidate-verify-20261016.json",
+      "verification_ref": null,
       "problem_ids": [],
       "unlocks": [
         "H3-F02"
