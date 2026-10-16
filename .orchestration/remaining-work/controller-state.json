@@ -36,5 +36,5 @@
   "active_recovery_prompt_refs": [],
   "reconciliation_verification_ref": ".orchestration/remaining-work/reconciliation/batch-002-reconciliation-20261003.json",
   "current_launch_pack_state": "GENERATED_NOT_DISPATCHED",
-  "active_task": "H3-F01 exact-candidate verification run H3-F01-EXACT-VERIFY-20261016-03 admitted; worker 01a14451-d46f-7a21-befe-adb58dbae7f0 passed exact candidate workspace preflight and holds one LIGHTWEIGHT_CPU_TEST slot. A06 remains READY; A07 remains blocked."
+  "active_task": "H3-F01 is REPAIRING after exact receipt 989349c and independent NEEDS_WORK review; one isolated source writer is assigned. H3-A06 has a fresh unique Task9 packet tied to exact candidate e519; run remains unadmitted until packet and worker workspace preflights PASS and one test slot is activated."
 }

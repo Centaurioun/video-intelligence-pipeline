@@ -78,9 +78,10 @@
       "sha256": "4d716726a0861332d0bc21b24b36692a0a48d8d1e8adf22df28abfb3ae9277e9",
       "core_ref": ".orchestration/remaining-work/prompts/H3-A06/core.md",
       "metadata_ref": ".orchestration/remaining-work/prompts/H3-A06/core.json",
-      "atlas_state": "PLANNED",
+      "atlas_state": "VERIFY_READY",
       "executor_mode": "PARALLEL_PORTFOLIO",
-      "resource_class": "LIGHTWEIGHT_CPU_TEST"
+      "resource_class": "LIGHTWEIGHT_CPU_TEST",
+      "overlay_ref": ".orchestration/remaining-work/prompts/H3-A06/overlay-task9-exact-verify-20261016.json"
     },
     {
       "task_id": "H3-A07",
@@ -320,10 +321,10 @@
       "sha256": "ce49ae74ebc78d5642d957684fafc170c7bbbd15ce09b452d396861d15695693",
       "core_ref": ".orchestration/remaining-work/prompts/H3-F01/core.md",
       "metadata_ref": ".orchestration/remaining-work/prompts/H3-F01/core.json",
-      "atlas_state": "VERIFY_READY",
+      "atlas_state": "REPAIRING",
       "executor_mode": "PARALLEL_PORTFOLIO",
       "resource_class": "LIGHTWEIGHT_CPU_TEST",
-      "overlay_ref": ".orchestration/remaining-work/prompts/H3-F01/overlay-exact-candidate-reconcile-20261016.json"
+      "overlay_ref": ".orchestration/remaining-work/prompts/H3-F01/overlay-schema-runtime-repair-20261016.json"
     },
     {
       "task_id": "H3-F02",

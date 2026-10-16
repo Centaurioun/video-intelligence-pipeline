@@ -1,7 +1,7 @@
 {
   "schema_version": "remaining-work-coordinator-allocation.v1",
   "goal_id": "OWNER-GOAL-UNBLOCK-PORTFOLIO-USING-EXISTING-COORDINATORS",
-  "as_of_utc": "2026-10-16T10:51:44Z",
+  "as_of_utc": "2026-10-16T11:03:00Z",
   "canonical_main": {
     "sha": "5f65c845811af727af8c1ef92c5673669255866a",
     "tree": "4c476610072bc2c14f19fe37b8aa47e9d29447bf"
@@ -18,7 +18,7 @@
       ".orchestration/remaining-work/prompts/index.json",
       ".orchestration/remaining-work/coordination/"
     ],
-    "active_task": "H3-F01 exact-candidate verification is admitted and running on verified native worker 01a14451-d46f-7a21-befe-adb58dbae7f0; exact candidate/worktree workspace preflight PASS; one LIGHTWEIGHT_CPU_TEST lease active. A06 remains READY with zero active leases; no A07 dispatch."
+    "active_task": "F01 source/schema repair active with a unique writer and no test slot. A06 exact Task9 verification packet prepared; packet/workspace preflight and one-slot lease pending."
   },
   "area_coordinators": [
     {
@@ -536,7 +536,7 @@
     {
       "run_id": "H3-F01-EXACT-VERIFY-20261016-03",
       "owner": "Coordinator #7 H0 admission; H3-F01 worker thread 01a14451-d46f-7a21-befe-adb58dbae7f0",
-      "status": "ADMITTED_ACTIVE; PACKET PREFLIGHT PASS at H0 db0df8d; WORKSPACE PREFLIGHT PASS on exact candidate; one LIGHTWEIGHT_CPU_TEST slot activated",
+      "status": "TERMINAL_INACTIVE; 34 FOCUSED TESTS PASS; EXACT RECEIPT COMMITTED; PATHS AND LEASE RELEASED; FEATURE REVIEW PENDING",
       "task_id": "H3-F01",
       "lane": "VERIFY",
       "base_commit": "5f65c845811af727af8c1ef92c5673669255866a",
@@ -565,8 +565,8 @@
         "tests/gate2/integration/test_preregistration_contract.py"
       ],
       "resource_class": "LIGHTWEIGHT_CPU_TEST",
-      "active_lease_slots": 1,
-      "reserved_active_task_slots": 1,
+      "active_lease_slots": 0,
+      "reserved_active_task_slots": 0,
       "atlas_class_capacity": 16,
       "resolved_model_identity": "gpt-6-luna | reasoning=medium | family=LUNA",
       "owner_authorization_sha256": "61f2e3a0ed0714162ce170962cacd149d695521735cb9c28c216916fcfb356e5",
@@ -590,7 +590,105 @@
         "clean": true
       },
       "admitted_at_utc": "2026-10-16T10:51:44Z",
-      "lease_identity": "H0 allocation record H3-F01-EXACT-VERIFY-20261016-03; LIGHTWEIGHT_CPU_TEST; 1 slot"
+      "lease_identity": "H0 allocation record H3-F01-EXACT-VERIFY-20261016-03; LIGHTWEIGHT_CPU_TEST; 1 slot",
+      "verification_receipt_commit": "989349c0c67a27b7d9745cf2c67f6888f64a438e",
+      "verification_receipt_tree": "e8e90f782c45f7b77d69790fe5c0734c0af590b6",
+      "verification_receipt_blob": "789d9391aa276fd36803f0ad3d2093e988b47fa9",
+      "test_result": "34 passed; exact candidate 90c127d3926e3bb8e3c9c94025137b57e9c0d76e; review evidence exact",
+      "signature_verification": "NOT_VERIFIED; allowedSignersFile unavailable",
+      "path_release": "2026-10-16T10:54:00Z; worker terminal and receipt commit reported",
+      "lease_release": "2026-10-16T10:54:00Z; LIGHTWEIGHT_CPU_TEST slot released after terminal handoff"
+    },
+    {
+      "run_id": "H3-A06-TASK9-EXACT-VERIFY-20261016-03",
+      "owner": "Coordinator #7 H0; H3-A06 read-only verification worker",
+      "status": "PREPARED_NOT_ADMITTED; packet overlay now committed in next H0 checkpoint; await packet/workspace preflight before test lease",
+      "task_id": "H3-A06",
+      "lane": "VERIFY",
+      "base_commit": "5f65c845811af727af8c1ef92c5673669255866a",
+      "base_tree": "4c476610072bc2c14f19fe37b8aa47e9d29447bf",
+      "candidate_generation": "e5194787949bcef79be67cc8a94263c673728dad",
+      "candidate_tree": "66be9de971286c0ff79d4653bf80cb8e6c9e6432",
+      "candidate_dependency_heads": {
+        "H3-A05": "be3bdc5b7b9b29bdef3819dc66816157cc0c6491"
+      },
+      "frozen_core_sha256": "4d716726a0861332d0bc21b24b36692a0a48d8d1e8adf22df28abfb3ae9277e9",
+      "overlay_ref": ".orchestration/remaining-work/prompts/H3-A06/overlay-task9-exact-verify-20261016.json",
+      "branch": "codex/h3-a06-task9-exact-verify-20261016",
+      "worktree": "/Users/yusuf/.codex/worktrees/7364/video-intelligence-pipeline",
+      "worker_thread_id": "01a14458-0564-79b2-8400-0433ae03a11b",
+      "client_thread_key": "client-new-thread:427e7d9d-e675-47a6-9ff3-b296c8512893",
+      "client_thread_key_mapping": "NOT_OBSERVED; worker native identity separately verified",
+      "exclusive_paths": [
+        ".orchestration/remaining-work/runs/H3-A06/task9/"
+      ],
+      "read_only_paths": [
+        "src/gate0/feasibility/",
+        "tests/gate0/unit/test_evidence_boundary.py",
+        "tests/gate0/unit/test_evidence_projection.py",
+        "tests/gate0/unit/test_evidence_seal.py",
+        "tests/gate0/unit/evidence_dag_fixtures.py",
+        "tests/gate0/unit/evidence_dag_interface_manifest.py"
+      ],
+      "resource_class": "LIGHTWEIGHT_CPU_TEST",
+      "active_lease_slots": 0,
+      "atlas_class_capacity": 16,
+      "resolved_model_identity": "gpt-6-luna | reasoning=medium | family=LUNA",
+      "owner_authorization_sha256": "ce17ee6c3bc4952c48c308fbf6789a0a20bb329674e120c3b4e84c4aadecb6f6",
+      "canonical_main_integration": "NOT_AUTHORIZED",
+      "prior_conflict": {
+        "run_id": "H3-A06-TASK9-20261016-02",
+        "committed_receipt_run_id": "NOT_PRESENT",
+        "committed_receipt_tests": 300,
+        "excluded_receipt_tests": 142,
+        "excluded_receipt_base_blob": "3f977833f6f9541387ce7f5e0d4a12b82e887b20",
+        "actual_base_blob": "3f977833f0e85f5a9ef62b93ed781936d240f42e"
+      },
+      "required_preflight": "Controller packet preflight PASS; worker branch must be created at exact candidate and workspace preflight PASS before a one-slot lease may be activated.",
+      "preflight_result": "PENDING_AFTER_CONTROLLER_COMMIT"
+    },
+    {
+      "run_id": "H3-F01-SCHEMA-RUNTIME-REPAIR-20261016-01",
+      "owner": "Coordinator #7 H0; exclusive fresh worker 01a1445b-b2a0-7ac3-a330-2e8cd4f64e79",
+      "status": "ADMITTED_FOR_SOURCE_REPAIR; branch identity amendment sent; worker pre-edit exact HEAD/tree/cleanliness verified; tests await separate lease",
+      "task_id": "H3-F01",
+      "lane": "REPAIR",
+      "base_commit": "5f65c845811af727af8c1ef92c5673669255866a",
+      "base_tree": "4c476610072bc2c14f19fe37b8aa47e9d29447bf",
+      "candidate_generation": "90c127d3926e3bb8e3c9c94025137b57e9c0d76e",
+      "candidate_tree": "9b786edb27bd3ac22f3934b12f2e53f5e9cbd096",
+      "overlay_ref": ".orchestration/remaining-work/prompts/H3-F01/overlay-schema-runtime-repair-20261016.json",
+      "worker_thread_id": "01a1445b-b2a0-7ac3-a330-2e8cd4f64e79",
+      "client_thread_key": "client-new-thread:86e5bf71-4aab-41b0-a623-a0667ab32ab4",
+      "client_thread_key_mapping": "NOT_OBSERVED; independently verified actual native thread via inventory and exact read_thread prompt/worktree evidence",
+      "worktree": "/Users/yusuf/.codex/worktrees/275b/video-intelligence-pipeline",
+      "branch": "codex/h3-f01-schema-runtime-repair-20261016",
+      "initial_binding": {
+        "head": "90c127d3926e3bb8e3c9c94025137b57e9c0d76e",
+        "tree": "9b786edb27bd3ac22f3934b12f2e53f5e9cbd096",
+        "clean": true,
+        "initial_branch": "DETACHED; assigned unique branch creation before edits"
+      },
+      "exclusive_paths": [
+        "src/gate2/preregistration.py",
+        "schemas/gate2/preregistration.json",
+        "tests/gate2/unit/test_preregistration.py",
+        "tests/gate2/integration/test_preregistration_contract.py",
+        ".orchestration/remaining-work/runs/H3-F01/repair-20261016-01/"
+      ],
+      "read_only_paths": [
+        "src/gate2/__init__.py",
+        "src/gate2/measure.py",
+        "schemas/gate2/measurement.json",
+        "tests/gate2/unit/test_measure.py"
+      ],
+      "resource_class": "LIGHTWEIGHT_CPU_TEST",
+      "active_lease_slots": 0,
+      "atlas_class_capacity": 16,
+      "resolved_model_identity": "gpt-6-luna | reasoning=medium | family=LUNA",
+      "owner_authorization_ref": ".orchestration/remaining-work/reconciliation/h3-f01-schema-runtime-problem-20261016.json",
+      "canonical_main_integration": "NOT_AUTHORIZED",
+      "test_lease_status": "PENDING_ONE_SLOT_AFTER_SOURCE_CHANGE_AND_WORKSPACE_PREFLIGHT"
     }
   ],
   "unresolved_creation_requests": [
@@ -640,16 +738,14 @@
     "Pending clientThreadId values are not mapped to live thread identities."
   ],
   "active_parallel_roots": [
-    "H3-F01-EXACT-VERIFY-20261016-03"
+    "H3-F01-SCHEMA-RUNTIME-REPAIR-20261016-01"
   ],
   "resource_summary": {
     "LIGHTWEIGHT_CPU_TEST": {
       "atlas_class_capacity": 16,
-      "active_task_slots": 1,
+      "active_task_slots": 0,
       "lease_policy": "ADAPTIVE_READY_WORK",
-      "active_tasks": [
-        "H3-F01-EXACT-VERIFY-20261016-03"
-      ]
+      "active_tasks": []
     }
   }
 }
