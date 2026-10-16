@@ -1,0 +1,31 @@
+{
+  "batch_id": "batch-007",
+  "entries": [
+    {
+      "core_ref": ".orchestration/remaining-work/prompts/H3-A07/core.md",
+      "executor_mode": "PARALLEL_PORTFOLIO",
+      "label": "Complete H3-A07 successor Tasks 11-12 false-green tests and exact Gate-0 verification",
+      "lane": "BUILD",
+      "overlay_ref": ".orchestration/remaining-work/prompts/H3-A07/overlay-task11-12-20261016.json",
+      "prompt_ref": "prompts/01-H3-A07.md",
+      "resource_class": "LIGHTWEIGHT_CPU_TEST",
+      "state": "READY",
+      "task_id": "H3-A07",
+      "write_mode": "WRITE"
+    }
+  ],
+  "excluded_in_flight_task_ids": [
+    "H3-E01"
+  ],
+  "fresh_codex_default": true,
+  "generated_at_head": "5f65c845811af727af8c1ef92c5673669255866a",
+  "instruction": "Use the committed H0 packet and exact isolated binding before execution. Native creation unavailable/failed; authorized isolated subagent fallback only.",
+  "launch_bootstrap": {
+    "metadata_ref": ".orchestration/remaining-work/prompts/_template/launch-bootstrap-v2.json",
+    "preflight_script_ref": "scripts/preflight-remaining-work-launch.py",
+    "ref": ".orchestration/remaining-work/prompts/_template/launch-bootstrap-v2.0.3.md",
+    "sha256": "3111485898b77ec497f329df21391ea951ae0ecbeaecfdb058a152f17dfcf98f",
+    "version": "launch-bootstrap-v2.0.3"
+  },
+  "schema_version": "remaining-work-launch-pack.v1"
+}

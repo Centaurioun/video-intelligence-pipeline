@@ -1,0 +1,61 @@
+{
+  "schema_version": "h0-task-admission-reconciliation.v1",
+  "record_id": "H0-H3-A07-TASK11-12-ADMISSION-20261016",
+  "controller_thread_id": "01a1407f-fb5e-7913-91da-f74bff172210",
+  "project_id": "1c15c3b9-5df2-46fb-9d3b-285b8c2189ee",
+  "canonical_main": {
+    "sha": "5f65c845811af727af8c1ef92c5673669255866a",
+    "tree": "4c476610072bc2c14f19fe37b8aa47e9d29447bf"
+  },
+  "controller_head_at_admission": "6f0a90aad618d17331ef718b9412142a486f0124",
+  "task_id": "H3-A07",
+  "task_state": "READY",
+  "operation_class": "IMPLEMENTATION_AND_TEST_EXECUTION",
+  "authorization": {
+    "path": "docs/agent-runs/run-20261003-gate0-successor-authority-v1/owner-implementation-authorization.json",
+    "sha256": "ce17ee6c3bc4952c48c308fbf6789a0a20bb329674e120c3b4e84c4aadecb6f6"
+  },
+  "frozen_core_sha256": "999d100bcb7f79e9f4f3d1335944cfe3ffad8f2b59bf9cfc1f65334560699ce7",
+  "dependency": {
+    "task_id": "H3-A06",
+    "state": "VERIFIED",
+    "candidate_sha": "e5194787949bcef79be67cc8a94263c673728dad",
+    "candidate_tree": "66be9de971286c0ff79d4653bf80cb8e6c9e6432"
+  },
+  "worker_binding": {
+    "branch": "codex/h3-a07-task11-12-20261016",
+    "worktree": "/Users/yusuf/.codex/worktrees/h3-a07-task11-12-20261016/video-intelligence-pipeline",
+    "expected_head": "e5194787949bcef79be67cc8a94263c673728dad",
+    "expected_tree": "66be9de971286c0ff79d4653bf80cb8e6c9e6432",
+    "clean_at_preflight_check": "PENDING"
+  },
+  "exclusive_paths": [
+    "src/gate0/feasibility/",
+    "tests/gate0/unit/",
+    "scripts/verify-gate0.py",
+    ".orchestration/remaining-work/runs/H3-A07/"
+  ],
+  "resource": {
+    "class": "LIGHTWEIGHT_CPU_TEST",
+    "capacity": 16,
+    "active_slots_before_dispatch": 0,
+    "reserved_slots": 0,
+    "lease_status": "PENDING_PREFLIGHT"
+  },
+  "controller_writer_conflict_check": {
+    "prior_thread_id": "01a14393-ee77-7000-88ed-568caeab4cea",
+    "native_inventory_status": "notLoaded",
+    "explicit_assignment_release": "TERMINAL_INACTIVE; all four controller paths explicitly released; no work remains; no pending key mapping claimed"
+  },
+  "pending_native_creation_keys": "Preserved as ambiguous and unmapped; no retry and no worker identity inferred.",
+  "launch_packet": {
+    "overlay_ref": ".orchestration/remaining-work/prompts/H3-A07/overlay-task11-12-20261016.json",
+    "manifest_ref": ".orchestration/remaining-work/launch-packs/batch-007/manifest.json",
+    "status": "GENERATED_NOT_DISPATCHED"
+  },
+  "preflight_results": {
+    "packet": "PENDING",
+    "workspace": "PENDING"
+  },
+  "canonical_main_integration": "NOT_AUTHORIZED"
+}
