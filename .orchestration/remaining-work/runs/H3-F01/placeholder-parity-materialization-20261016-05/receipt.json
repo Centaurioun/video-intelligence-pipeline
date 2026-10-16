@@ -1,6 +1,7 @@
 {
   "schema_version": "h3-terminal-receipt.v1",
   "task": "H3-F01-PLACEHOLDER-PARITY-MATERIALIZATION-20261016-05",
+  "task_id": "H3-F01",
   "status": "BUILD_GREEN",
   "base_sha": "5f65c845811af727af8c1ef92c5673669255866a",
   "base_tree": "4c476610072bc2c14f19fe37b8aa47e9d29447bf",
