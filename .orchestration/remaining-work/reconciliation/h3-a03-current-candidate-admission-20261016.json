@@ -1,0 +1,66 @@
+{
+  "schema_version": "remaining-work-controller-admission-reconciliation.v1",
+  "record_id": "H3-A03-CURRENT-CANDIDATE-ADMISSION-20261016",
+  "controller": {
+    "role": "H0_PORTFOLIO_CONTROLLER",
+    "native_thread_id": "01a1407f-fb5e-7913-91da-f74bff172210",
+    "project_id": "1c15c3b9-5df2-46fb-9d3b-285b8c2189ee",
+    "owner_designation": "sole controller-state and shared Atlas writer; user reply in active Goal"
+  },
+  "base": {
+    "canonical_main": "5f65c845811af727af8c1ef92c5673669255866a",
+    "canonical_main_tree": "4c476610072bc2c14f19fe37b8aa47e9d29447bf",
+    "evidence_branch_head_before_controller_update": "283efca3364191a1745392f129342a4666d34aba",
+    "evidence_branch_tree": "8f4a2c14bbafdb9a988765e027c7f82ec0c81583"
+  },
+  "task_id": "H3-A03",
+  "disposition": "VERIFIED",
+  "candidate": {
+    "sha": "f42c0d411620e412f52ec070676ce507d3a8cdc1",
+    "tree": "d2d763641050877958558e19ea8a2433075448af",
+    "prompt_core_version": "h3-a03-core-v1.0.0",
+    "overlay_version": "h3-a03-overlay-authority-reconciliation-001",
+    "contract_fingerprints": {
+      "canonical_contracts": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b",
+      "gate0_task4_successor_amendment": "bb2a6ccb28ce6a09f3e6aa2481f20faa54d63d96",
+      "gate0_projection_successor_spec": "d3d7a4611e375317e651049bceb345fe0d879744",
+      "gate0_projection_successor_plan": "5770a349b2b052e201d9c49b78092cb41bb38d39"
+    }
+  },
+  "evidence": {
+    "adoption_evidence_ref": ".orchestration/remaining-work/runs/H3-A03/verification/current-main-f42c0d41-20261016.json",
+    "adoption_evidence_commit": "283efca3364191a1745392f129342a4666d34aba",
+    "adoption_evidence_blob": "233fd498923a85faa7ebb578da1d27304d24ad2f",
+    "candidate_review_thread": "01a14390-30bc-72c3-b6ed-02c7b7bad1cd",
+    "candidate_review_disposition": "ACCEPT_WITH_LIMITS",
+    "candidate_review_tests": "151 passed in 102.32s",
+    "test_scope": "Full exact-candidate H3-A03 projection test module",
+    "source_and_fixture_blobs": {
+      "src/gate0/feasibility/macos_stage_b_evidence_projection.py": "a4c00ba984d0950a0686a6fbcc0bd8ef28598ce2",
+      "tests/gate0/unit/evidence_dag_fixtures.py": "dd5666c369acafdef9ffd18280e80be0bd88b4b5",
+      "tests/gate0/unit/test_evidence_projection.py": "b6fd06d73d8ef9984d105402793598a7b160e052"
+    },
+    "dependency_lineage": {
+      "A02_candidate": "49b62f27fa70f499fac3cab3c3c9dded1054bd2a",
+      "A03_candidate_second_parent": "db7b5c665e985727913f991621b105f5ac5a615e",
+      "current_main_first_parent": "5f65c845811af727af8c1ef92c5673669255866a"
+    },
+    "implementation_authorization": {
+      "path": "docs/agent-runs/run-20261003-gate0-successor-authority-v1/owner-implementation-authorization.json",
+      "sha256": "ce17ee6c3bc4952c48c308fbf6789a0a20bb329674e120c3b4e84c4aadecb6f6",
+      "operation_class": "VERIFICATION_AND_EVIDENCE_ADOPTION"
+    }
+  },
+  "limits": [
+    "ACCEPT_WITH_LIMITS applies only to the exact A03 ancestry/evidence candidate.",
+    "No Gate or maturity promotion is asserted.",
+    "Canonical main is unchanged.",
+    "A04 remains PLANNED and is not launchable until its current overlay, dependency binding, lease, and exact worktree admission are established.",
+    "Historical receipts retain their original status and are not upgraded.",
+    "H3-B04 current-main evidence remains pending separate controller adjudication because its exact candidate and contract-transition binding are not reconciled in Atlas."
+  ],
+  "downstream": {
+    "H3-A04": "dependency candidate now satisfied; still PLANNED until a current exact launch overlay and resource/worktree admission are verified",
+    "H3-A05_to_A07": "remain PLANNED pending A04 and later hard dependencies"
+  }
+}

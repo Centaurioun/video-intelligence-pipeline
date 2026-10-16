@@ -1,0 +1,94 @@
+{
+  "schema_version": "remaining-work-coordinator-allocation.v1",
+  "goal_id": "OWNER-GOAL-UNBLOCK-PORTFOLIO-USING-EXISTING-COORDINATORS",
+  "as_of_utc": "2026-10-16T08:12:52Z",
+  "canonical_main": {
+    "sha": "5f65c845811af727af8c1ef92c5673669255866a",
+    "tree": "4c476610072bc2c14f19fe37b8aa47e9d29447bf"
+  },
+  "controller": {
+    "number": 7,
+    "thread_id": "01a1407f-fb5e-7913-91da-f74bff172210",
+    "host": "local",
+    "project_id": "1c15c3b9-5df2-46fb-9d3b-285b8c2189ee",
+    "exclusive_shared_controller_paths": [
+      ".orchestration/remaining-work/atlas/atlas.json",
+      ".orchestration/remaining-work/atlas/progress.json",
+      ".orchestration/remaining-work/controller-state.json",
+      ".orchestration/remaining-work/prompts/index.json",
+      ".orchestration/remaining-work/coordination/"
+    ],
+    "active_task": "H0 exact-candidate admission and portfolio scheduling"
+  },
+  "area_coordinators": [
+    {
+      "number": 5,
+      "thread_id": "01a13f51-1eeb-7141-92f3-0ae841f00abb",
+      "host": "local",
+      "project_id": "1c15c3b9-5df2-46fb-9d3b-285b8c2189ee",
+      "domains": [
+        "H3-A",
+        "H3-D"
+      ],
+      "status": "ACKNOWLEDGED; no new A/D implementation worker admitted at current snapshot",
+      "write_rule": "no shared controller-state or Atlas writes"
+    },
+    {
+      "number": 6,
+      "thread_id": "01a13fcf-2e24-7720-b46c-7635d6c2dcc1",
+      "host": "local",
+      "project_id": "1c15c3b9-5df2-46fb-9d3b-285b8c2189ee",
+      "domains": [
+        "H3-C",
+        "H3-F"
+      ],
+      "status": "ACTIVE; preparing F01 lineage-preserving materialization review candidate subject to exact worktree and ownership checks",
+      "write_rule": "no shared controller-state or Atlas writes"
+    }
+  ],
+  "allocations": [
+    {
+      "run_id": "H0-A03-ADMISSION-20261016",
+      "owner": "Coordinator #7",
+      "status": "INTEGRATED_LOCALLY_PENDING_VERIFICATION_AND_COMMIT",
+      "exclusive_paths": [
+        ".orchestration/remaining-work/atlas/atlas.json",
+        ".orchestration/remaining-work/atlas/progress.json",
+        ".orchestration/remaining-work/controller-state.json",
+        ".orchestration/remaining-work/prompts/index.json",
+        ".orchestration/remaining-work/reconciliation/h3-a03-current-candidate-admission-20261016.json"
+      ]
+    },
+    {
+      "run_id": "H3-F01-MATERIALIZATION-REVIEW-PREP-20261016",
+      "owner": "Coordinator #6",
+      "status": "OWNER_ROUTE_SELECTED; candidate work not yet verified/created",
+      "exclusive_paths": [
+        "F01 materialization candidate paths NOT_YET_BOUND"
+      ]
+    },
+    {
+      "run_id": "H3-A-D-READY-FRONTIER",
+      "owner": "Coordinator #5",
+      "status": "NO_NEW_ADMITTED_WRITER; A03 evidence lane terminal; A04 requires current launch overlay after H0 admission",
+      "exclusive_paths": []
+    }
+  ],
+  "unresolved_creation_requests": [
+    {
+      "client_thread_id": "client-new-thread:60e02b1d-42bd-4e3f-9ef9-df0e27c88d3a",
+      "status": "AMBIGUOUS_BLOCKED_NOT_RESOLVED",
+      "native_thread_id": "NOT_OBSERVED"
+    },
+    {
+      "client_thread_id": "client-new-thread:6acdbe05-d90d-44dc-bf44-5a3820a9bcde",
+      "status": "AMBIGUOUS_BLOCKED_NOT_RESOLVED",
+      "native_thread_id": "NOT_OBSERVED"
+    }
+  ],
+  "limits": [
+    "This file is a lightweight ownership ledger, not a task grant, resource lease, operational admission, or canonical-main authority.",
+    "Area task/path ownership must be refreshed before each write lane.",
+    "Pending clientThreadId values are not mapped to live thread identities."
+  ]
+}

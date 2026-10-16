@@ -724,8 +724,19 @@
       "title": "Implement Task-5 byte-exact SignedImageProjection materialization",
       "parent_id": "H2-A2",
       "weight": 4,
-      "state": "READY",
-      "candidate_generation": null,
+      "state": "VERIFIED",
+      "candidate_generation": {
+        "sha": "f42c0d411620e412f52ec070676ce507d3a8cdc1",
+        "tree": "d2d763641050877958558e19ea8a2433075448af",
+        "prompt_core_version": "h3-a03-core-v1.0.0",
+        "overlay_version": "h3-a03-overlay-authority-reconciliation-001",
+        "contract_fingerprints": {
+          "canonical_contracts": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b",
+          "gate0_task4_successor_amendment": "bb2a6ccb28ce6a09f3e6aa2481f20faa54d63d96",
+          "gate0_projection_successor_spec": "d3d7a4611e375317e651049bceb345fe0d879744",
+          "gate0_projection_successor_plan": "5770a349b2b052e201d9c49b78092cb41bb38d39"
+        }
+      },
       "dependencies": [
         {
           "node_id": "H3-A02",
@@ -762,7 +773,7 @@
       "prompt_core_ref": ".orchestration/remaining-work/prompts/H3-A03/core.md",
       "prompt_core_sha256": "17799539525c6f9c4f213ebbabe0e6cd77b636447259acfaf8bd0233456b54db",
       "overlay_ref": ".orchestration/remaining-work/prompts/H3-A03/overlay-authority-reconciliation-001.json",
-      "verification_ref": null,
+      "verification_ref": ".orchestration/remaining-work/runs/H3-A03/verification/current-main-f42c0d41-20261016.json",
       "problem_ids": [],
       "unlocks": [
         "H3-A04"

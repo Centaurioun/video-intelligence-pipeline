@@ -1,17 +1,16 @@
 {
   "schema_version": "remaining-work-progress.v1",
-  "frozen_at": "2026-10-07",
+  "frozen_at": "2026-10-16",
   "baseline_total_weight": 100,
-  "build_green_weight": 63,
-  "verified_weight": 60,
-  "ready_weight": 9,
+  "build_green_weight": 67,
+  "verified_weight": 64,
+  "ready_weight": 5,
   "planned_or_blocked_weight": 28,
   "ready_h3_ids": [
-    "H3-A03",
     "H3-B05",
     "H3-F02"
   ],
-  "build_progress_percent": 63.0,
-  "verification_progress_percent": 60.0,
-  "note": "Derived from current Atlas H3 states and weights. H3-C04, H3-E01, H3-E02, H3-E03, H3-E04, H3-E05, and H3-F01 are VERIFIED; H3-A03, H3-B05, and H3-F02 are READY. H3-F02 readiness follows its verified H3-F01, H3-C04, and H3-E05 dependencies. Exact combined candidate is frozen for fresh independent gates; an E01 legacy mock fixture missing E02 v2 byte-authority evidence is preserved for gate adjudication."
+  "build_progress_percent": 67.0,
+  "verification_progress_percent": 64.0,
+  "note": "Derived from current Atlas H3 states and weights after H0 exact-candidate adoption of H3-A03 f42c0d411620e412f52ec070676ce507d3a8cdc1. A03 is VERIFIED with exact review ACCEPT_WITH_LIMITS and 151 passing exact-candidate tests; this does not promote a Gate or integrate canonical main. H3-B04 current-main evidence remains unadopted; H3-B05 and H3-F02 remain READY only as Atlas records with missing controller/dependency admission, and all planned descendants remain blocked."
 }

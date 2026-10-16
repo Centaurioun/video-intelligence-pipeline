@@ -43,7 +43,7 @@
       "sha256": "17799539525c6f9c4f213ebbabe0e6cd77b636447259acfaf8bd0233456b54db",
       "core_ref": ".orchestration/remaining-work/prompts/H3-A03/core.md",
       "metadata_ref": ".orchestration/remaining-work/prompts/H3-A03/core.json",
-      "atlas_state": "READY",
+      "atlas_state": "VERIFIED",
       "executor_mode": "PARALLEL_PORTFOLIO",
       "resource_class": "LIGHTWEIGHT_CPU_TEST"
     },
