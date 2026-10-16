@@ -1,0 +1,149 @@
+{
+  "schema_version": "h3-a03-current-main-adoption-evidence.v1",
+  "task_id": "H3-A03",
+  "record_kind": "EXACT_CANDIDATE_ADOPTION_EVIDENCE_ONLY",
+  "candidate": {
+    "commit": "f42c0d411620e412f52ec070676ce507d3a8cdc1",
+    "tree": "d2d763641050877958558e19ea8a2433075448af",
+    "parents": [
+      "5f65c845811af727af8c1ef92c5673669255866a",
+      "db7b5c665e985727913f991621b105f5ac5a615e"
+    ],
+    "first_parent_current_main": true,
+    "second_parent_exact_historical_a03_candidate": true,
+    "second_parent_tree": "6cc7e58511fd1b05c2f46c8cdf6cb9eb7c2deede",
+    "second_parent_parent": "49b62f27fa70f499fac3cab3c3c9dded1054bd2a",
+    "tree_delta_from_first_parent": {
+      "added": [".orchestration/remaining-work/runs/H3-A03/dependency-lineage-reconciliation-20261016.json"],
+      "modified": [],
+      "deleted": []
+    }
+  },
+  "projection_evidence": {
+    "source": {
+      "path": "src/gate0/feasibility/macos_stage_b_evidence_projection.py",
+      "blob": "a4c00ba984d0950a0686a6fbcc0bd8ef28598ce2",
+      "same_as_historical_a03": true
+    },
+    "fixture": {
+      "path": "tests/gate0/unit/evidence_dag_fixtures.py",
+      "blob": "dd5666c369acafdef9ffd18280e80be0bd88b4b5",
+      "same_as_historical_a03": true
+    },
+    "test": {
+      "path": "tests/gate0/unit/test_evidence_projection.py",
+      "blob_at_candidate": "b6fd06d73d8ef9984d105402793598a7b160e052",
+      "historical_a03_blob": "6a10f80b23b8d5db6df50b541d982a1f29d3bcef",
+      "additional_current_main_oracles": [
+        "test_projection_fixture_does_not_supply_expected_values_to_verifier",
+        "test_manifest_expected_bytes_are_independent_literal",
+        "test_missing_member_cannot_be_hidden_by_empty_fixture_default"
+      ]
+    }
+  },
+  "historical_evidence": {
+    "supplement": {
+      "commit": "249bb69477d3aacc729770e48bbe48e7b2f43fb9",
+      "path": ".orchestration/remaining-work/runs/H3-A03/historical-evidence-supplement-20261016.json",
+      "historical_receipt_references_are_preserved_as_reported": true,
+      "not_on_candidate_tree": true
+    },
+    "receipts": [
+      {
+        "kind": "EXACT_CANDIDATE_VERIFICATION",
+        "commit": "87cc90cca509d5b0003a711c6cef4b234ae34045",
+        "path": ".orchestration/remaining-work/runs/H3-A03/verifications/exact-verification-20261007.json",
+        "blob": "ddbb186d6e2a6cc57add7dd915b56648547b30f3",
+        "reported_verdict": "VERIFIED_PASS",
+        "reported_tests": ["7 focused passed", "148 projection-module tests passed"],
+        "limits": [
+          "Atlas overlay_ref was null and no durable H3-A03 overlay was available in that checkout.",
+          "Recorded historical checks were not rerun by this record."
+        ]
+      },
+      {
+        "kind": "ORIGINAL_FEATURE_REVIEW",
+        "commit": "d9f66303ac57f2c19697aac116aa4a857e7e3cbc",
+        "path": ".orchestration/remaining-work/runs/H3-A03/reviews/VERIFY-H3-A03-FEATURE-01.json",
+        "blob": "e3e1b4b7b42a9b7c7b5b631b58db63f75099a0e2",
+        "reported_disposition": "NO_FINDINGS",
+        "limits": [
+          "The candidate SHA in this historical receipt is malformed.",
+          "Reviewer lacked pytest; do not use this receipt alone as exact identity or test evidence."
+        ]
+      },
+      {
+        "kind": "SUPPLEMENTAL_EXACT_CANDIDATE_REVIEW",
+        "commit": "8f881004f2c339dc28d11a72aa0a2139870c93d2",
+        "path": ".orchestration/remaining-work/runs/H3-A03/reviews/supplemental-exact-review-20261014.json",
+        "blob": "0c3d7faff1f888379bc1f70f534b1f4597e471e6",
+        "reviewed_candidate": "db7b5c665e985727913f991621b105f5ac5a615e",
+        "reported_disposition": "ACCEPT_WITH_LIMITS",
+        "reviewer_tests": "NONE",
+        "limit": "Historical candidate/source review only; does not establish current-main ancestry, dependency materialization, or controller adoption."
+      },
+      {
+        "kind": "ANCESTRY_PRESERVING_MATERIALIZATION_REVIEW",
+        "commit": "18a25e3ee8411343a129ed114496d1c3a06792c6",
+        "path": ".orchestration/remaining-work/runs/H3-A03/reviews/exact-candidate-materialization-review-20261014.json",
+        "blob": "408b9320b1b507943e964bd35d9198da8ad806ec",
+        "reviewed_candidate": "ba8ef8848e8293b0ccdb9d48a75e465704f32afa",
+        "reported_disposition": "PASS_WITH_LIMITS",
+        "reported_tests": "author recorded 7 passed; separate exact-candidate verification recorded 148 passed; reviewer ran none",
+        "limits": [
+          "Historical candidate review only.",
+          "Embedded signature cryptographic validity NOT_OBSERVED.",
+          "Push status NOT_PUSHED."
+        ]
+      }
+    ],
+    "historical_receipts_modified_or_upgraded": false
+  },
+  "exact_candidate_review": {
+    "reviewer_thread": "01a14390-30bc-72c3-b6ed-02c7b7bad1cd",
+    "reviewed_commit": "f42c0d411620e412f52ec070676ce507d3a8cdc1",
+    "reviewed_tree": "d2d763641050877958558e19ea8a2433075448af",
+    "reviewed_parents": [
+      "5f65c845811af727af8c1ef92c5673669255866a",
+      "db7b5c665e985727913f991621b105f5ac5a615e"
+    ],
+    "disposition": "ACCEPT_WITH_LIMITS",
+    "reviewer_tests": "151 passed in 102.32s",
+    "test_scope": "Full exact-candidate H3-A03 projection test module.",
+    "review_basis": "Independent review rechecked immutable candidate ancestry and tree delta, historical blobs/receipt limits, current-main source/fixture/test blobs, and Task-5 contract coverage.",
+    "limits": [
+      "This accepts f42 only as an A03 ancestry/evidence candidate.",
+      "It does not update Atlas, establish controller adoption, or mark H3-A03 VERIFIED.",
+      "The historical candidate receipts remain historical evidence and are not upgraded by this review or fresh rerun."
+    ]
+  },
+  "frozen_task5_scope": {
+    "frozen_core": ".orchestration/remaining-work/prompts/H3-A03/core.md",
+    "version": "h3-a03-core-v1.0.0",
+    "claims_reviewed": [
+      "Seven byte-exact retained source members are preserved.",
+      "Requirements and CMS preimage bytes are absent while lawful digests remain.",
+      "Canonical identity.json fixture is 2110 bytes with SHA-256 44391c8f9e0bde48dd2a5738526428f993056e7bf1a3a211f2f9def8b78ec310.",
+      "Closed-schema serialization rejects missing, extra, duplicate, and wrong-type fields and excludes prohibited personal/post-B identity values.",
+      "Special slots -4 and -6 remain structural zero state; no standalone team-identifier field is introduced."
+    ]
+  },
+  "controller_state_observed_in_candidate_record": {
+    "a03_state": "READY",
+    "candidate_generation": null,
+    "verification_ref": null,
+    "atlas_updated": false
+  },
+  "record_effect": {
+    "evidence_only": true,
+    "changes_atlas_or_controller_state": false,
+    "claims_verified": false,
+    "claims_controller_admission": false,
+    "permits_downstream_unlock": false
+  },
+  "remaining_controller_admission_limits": [
+    "Controller must separately admit this exact candidate and exact-candidate review under current authority.",
+    "Atlas remains unchanged and A03 remains READY until an authorized controller record is applied.",
+    "This documentary evidence does not itself satisfy controller admission or hard-dependency unlock."
+  ]
+}
