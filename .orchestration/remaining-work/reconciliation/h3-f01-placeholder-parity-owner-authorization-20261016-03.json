@@ -1,0 +1,47 @@
+{
+  "schema_version": "remaining-work-owner-authorization.v1",
+  "authorization_id": "H3-F01-PLACEHOLDER-PARITY-SUCCESSOR-20261016-03",
+  "authorized_by": "Owner \u2014 direct current Goal addendum resolving F01 NEEDS_WORK findings",
+  "authorization_kind": "DIRECT_OWNER_GOAL_SCOPE",
+  "source_instruction": "CURRENT GOAL ADDENDUM \u2014 COORDINATOR #6 GATE 2 STALL HANDOFF; resolve exact F01 review findings under the Frozen Core",
+  "task_id": "H3-F01",
+  "supersedes_attempt": "H3-F01-PLACEHOLDER-PARITY-20261016-02",
+  "base_candidate_sha": "3dc6525f00b229700bff7b5a1e02f951df4b73c8",
+  "base_candidate_tree": "2a447e3d8d40b22f2d828e4c8015e734e39ce799",
+  "reviewed_implementation_sha": "f55669e57a369b7367128f5bd4aad24043b17ecb",
+  "reviewed_implementation_tree": "d431d9e7605e3c333434f26cb3e8d23e933ed9a3",
+  "operation_class": "IMPLEMENTATION_AND_TEST_EXECUTION",
+  "authorized_operations": [
+    "complete value-level schema placeholder rejection required by runtime and Frozen Core, including case-folded placeholder tokens and the 64-zero sentinel at string, identifier, SHA-256, fingerprint, baseline, and policy-authority values",
+    "add Draft 2020-12 validator tests for representative fields across all value categories, token variants and nearby valid controls",
+    "run the scoped synthetic F01 unit and integration test command",
+    "write one exact successor candidate-bound receipt in new run 03 directory"
+  ],
+  "exclusive_write_paths": [
+    "schemas/gate2/preregistration.json",
+    "tests/gate2/unit/test_preregistration.py",
+    "tests/gate2/integration/test_preregistration_contract.py",
+    ".orchestration/remaining-work/runs/H3-F01/placeholder-parity-20261016-03/"
+  ],
+  "read_only_paths": [
+    "src/gate2/preregistration.py",
+    ".orchestration/remaining-work/prompts/H3-F01/core.md",
+    ".orchestration/remaining-work/prompts/H3-F01/core.json"
+  ],
+  "scope_exclusions": [
+    "Do not change runtime source.",
+    "Keep existing propertyNames identifier restrictions; they are stricter validation of dynamic keys and are outside the value-placeholder rejection core. Do not weaken closed/fail-closed shape constraints.",
+    "Do not modify F02."
+  ],
+  "prohibited": [
+    "F02 source or test edits",
+    "runtime source edits",
+    "canonical main integration",
+    "Gate promotion",
+    "protected media",
+    "provider/cloud calls",
+    "model downloads",
+    "destructive Git"
+  ],
+  "authorization_basis": "The owner instructed Coordinator #7 to resolve the F01 NEEDS_WORK findings. This successor is narrowed to remaining value-level placeholder false-acceptance paths reported by the bounded exhaustive review of the immutable predecessor schema."
+}

@@ -38,7 +38,9 @@
   ],
   "resolution_requirement": "New candidate must bind a schema that rejects exactly the Core placeholder values with runtime-equivalent trimming/case-folding semantics, parity tests for all affected fields, and fresh focused tests; independent exact candidate feature review follows.",
   "latest_review_disposition": "NEEDS_WORK",
-  "review_disposition_ref": ".orchestration/remaining-work/reconciliation/h0-f01-placeholder-parity-review-disposition-20261016.json",
-  "successor_authorization_ref": ".orchestration/remaining-work/reconciliation/h3-f01-placeholder-parity-owner-authorization-20261016-02.json",
-  "next_run_id": "H3-F01-PLACEHOLDER-PARITY-20261016-02"
+  "review_disposition_ref": ".orchestration/remaining-work/reconciliation/h0-f01-placeholder-parity-run02-review-20261016.json",
+  "successor_authorization_ref": ".orchestration/remaining-work/reconciliation/h3-f01-placeholder-parity-owner-authorization-20261016-03.json",
+  "next_run_id": "H3-F01-PLACEHOLDER-PARITY-20261016-03",
+  "latest_build_candidate": "f55669e57a369b7367128f5bd4aad24043b17ecb",
+  "latest_build_receipt": "3dc6525f00b229700bff7b5a1e02f951df4b73c8"
 }

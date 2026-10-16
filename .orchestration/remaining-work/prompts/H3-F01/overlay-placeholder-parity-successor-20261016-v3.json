@@ -1,0 +1,62 @@
+{
+  "schema_version": "remaining-work-launch-overlay.v1",
+  "task_id": "H3-F01",
+  "version": "h3-f01-placeholder-parity-successor-20261016-v3",
+  "base_sha": "5f65c845811af727af8c1ef92c5673669255866a",
+  "base_tree": "4c476610072bc2c14f19fe37b8aa47e9d29447bf",
+  "candidate_source_sha": "3dc6525f00b229700bff7b5a1e02f951df4b73c8",
+  "candidate_source_tree": "2a447e3d8d40b22f2d828e4c8015e734e39ce799",
+  "dependency_heads": {},
+  "dependency_trees": {},
+  "contract_fingerprints": {
+    "gate2_synthetic_candidate": "88bff2e1be00bf3717a48c00a3529cabce3d16b5",
+    "gate2_reconciliation": "063ae16e9ae6122bd5a460e80a4b167aa0d60a4e",
+    "canonical_contracts": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b",
+    "resource_policy_v5": "4e6f887a5b1e6b9855736adfe63fc6ac93ea5da9",
+    "gate2_protocol_candidate": "04ea5cd54eada4ac0d0610f8f4628a7c871987b7",
+    "gate2_measure_candidate": "07588fc7c721068b678f41023f7358b53c275c0b",
+    "gate2_preregistration_schema_candidate": "3530190eabd6efccfae0cb090423c310c6e12c02",
+    "gate2_measurement_schema_candidate": "0bf2b12cd75a0d72e815e82089f180a7d5e04070"
+  },
+  "branch": "codex/h3-f01-placeholder-parity-20261016-03",
+  "worktree": "/Users/yusuf/.codex/worktrees/f01-placeholder-parity-repair-03/video-intelligence-pipeline",
+  "open_problem_ids": [
+    "H3-F01-SCHEMA-RUNTIME-001"
+  ],
+  "contract_deltas": [],
+  "resource_leases": {
+    "LIGHTWEIGHT_CPU_TEST": 16
+  },
+  "resolved_model_identity": "gpt-6-luna | reasoning=medium | family=LUNA",
+  "reconciled_at_head": "730ea82efcc9a664a87af32ee8df7856a95597ca",
+  "owner_authorization_record_ref": ".orchestration/remaining-work/reconciliation/h3-f01-placeholder-parity-owner-authorization-20261016-03.json",
+  "requested_operation_class": "IMPLEMENTATION_AND_TEST_EXECUTION",
+  "exclusive_paths": [
+    "schemas/gate2/preregistration.json",
+    "tests/gate2/unit/test_preregistration.py",
+    "tests/gate2/integration/test_preregistration_contract.py",
+    ".orchestration/remaining-work/runs/H3-F01/placeholder-parity-20261016-03/"
+  ],
+  "read_only_paths": [
+    "AGENTS.md",
+    ".orchestration/remaining-work/prompts/H3-F01/core.md",
+    ".orchestration/remaining-work/prompts/H3-F01/core.json",
+    "src/gate2/preregistration.py",
+    "tests/gate2/unit/test_measure.py",
+    "schemas/gate2/measurement.json",
+    "docs/portfolio/portfolio-v1/resource-policy-v5.yaml"
+  ],
+  "frozen_core_sha256": "ce49ae74ebc78d5642d957684fafc170c7bbbd15ce09b452d396861d15695693",
+  "scope": "Close remaining F01 value-level placeholder false-acceptance cases identified by the exhaustive immutable-base audit: all case-folded/trimmed placeholder tokens and the 64-zero sentinel across identifier, digest/fingerprint, free-text, baseline, dependency-generation, and authority value schemas. Exercise the actual Draft202012Validator for these categories and nearby valid controls. Keep propertyNames constraints unchanged and preserve runtime source; record one candidate-bound receipt in run 03.",
+  "test_command": "PYTHONPATH=src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/gate2/unit/test_preregistration.py tests/gate2/integration/test_preregistration_contract.py",
+  "prohibited": [
+    "src/gate2/preregistration.py edits",
+    "F02 implementation or tests",
+    "canonical-main integration or merge",
+    "Gate promotion",
+    "protected/archive media",
+    "provider/cloud calls",
+    "model/checkpoint download",
+    "destructive Git"
+  ]
+}

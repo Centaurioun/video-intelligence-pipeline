@@ -1,0 +1,49 @@
+{
+  "schema_version": "remaining-work-reconciliation.v1",
+  "reconciliation_id": "H0-H3-F01-PLACEHOLDER-PARITY-RUN02-REVIEW-20261016",
+  "task_id": "H3-F01",
+  "candidate_sha": "f55669e57a369b7367128f5bd4aad24043b17ecb",
+  "candidate_tree": "d431d9e7605e3c333434f26cb3e8d23e933ed9a3",
+  "base_sha": "34a20824ba94e52ee1fe8a198a5e15443913c098",
+  "base_tree": "f865bbe0c14acc25471a046994039b889ac2f0ae",
+  "receipt_commit": "3dc6525f00b229700bff7b5a1e02f951df4b73c8",
+  "receipt_tree": "2a447e3d8d40b22f2d828e4c8015e734e39ce799",
+  "receipt_blob": "a2360450ce2ff4dea446fa3d55c223315d4f6625",
+  "reviewer_thread": "01a13f51-1eeb-7141-92f3-0ae841f00abb",
+  "review_disposition": "NEEDS_WORK",
+  "changed_paths": [
+    "schemas/gate2/preregistration.json",
+    "tests/gate2/unit/test_preregistration.py",
+    "tests/gate2/integration/test_preregistration_contract.py"
+  ],
+  "finding": {
+    "classification": "PROVEN_SCHEMA_RUNTIME_PARITY_DEFECT",
+    "summary": "Runtime rejects any 64-zero string after strip; run02 schema excludes it only on baseline and authority values, leaving other schema string categories able to admit it.",
+    "paths": [
+      "#/fault_schedule/events/*/fault",
+      "#/metrics/*/unit",
+      "#/metrics/*/aggregation",
+      "#/classification_rule/threshold (string)",
+      "#/workload_identity/workload_id",
+      "#/configuration_identity/config_id",
+      "#/dependency_generations/{additionalProperties}",
+      "#/metrics/*/name",
+      "#/classification_rule/rule_id",
+      "#/run_attempt_identity/run_id",
+      "#/run_attempt_identity/attempt_id",
+      "#/policy_authority/policy_id",
+      "#/workload_identity/digest",
+      "#/configuration_identity/digest",
+      "#/resource_policy_identity",
+      "#/contract_fingerprints/{8 fixed keys}",
+      "#/freeze_digest"
+    ],
+    "actual_validator_result": "NOT_OBSERVED for zero sentinel; reviewer inspected schema source; candidate had actual Draft202012Validator tests for other variants"
+  },
+  "review_limits": [
+    "Reviewer did not rerun tests.",
+    "Receipt reports RED 98 passed/1 failed, GREEN 106 passed.",
+    "PropertyName schema stricter than runtime is not counted blocking; retain it as fail-closed shape constraint.",
+    "No global F01 acceptance/F02 admission/main integration/Gate promotion."
+  ]
+}
