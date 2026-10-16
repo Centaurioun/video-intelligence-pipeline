@@ -980,7 +980,7 @@
       "prompt_core_ref": ".orchestration/remaining-work/prompts/H3-A06/core.md",
       "prompt_core_sha256": "4d716726a0861332d0bc21b24b36692a0a48d8d1e8adf22df28abfb3ae9277e9",
       "overlay_ref": ".orchestration/remaining-work/prompts/H3-A06/overlay-task9-exact-verify-20261016.json",
-      "verification_ref": null,
+      "verification_ref": ".orchestration/remaining-work/reconciliation/h0-worker-completion-adjudication-20261016.json",
       "problem_ids": [],
       "unlocks": [
         "H3-A07"
@@ -2188,12 +2188,12 @@
       "title": "Port Gate-2 measurement, preregistration, and evidence-to-mechanism contracts onto the current pipeline",
       "parent_id": "H2-F1",
       "weight": 3,
-      "state": "REPAIRING",
+      "state": "VERIFY_READY",
       "candidate_generation": {
-        "sha": "90c127d3926e3bb8e3c9c94025137b57e9c0d76e",
-        "tree": "9b786edb27bd3ac22f3934b12f2e53f5e9cbd096",
+        "sha": "ca7a125f0e85dd42e0c341b7ea4357b320a272fe",
+        "tree": "ce02d23b841811a5adbc193909698b8109e6d60e",
         "prompt_core_version": "h3-f01-core-v1.0.0",
-        "overlay_version": "h3-f01-overlay-exact-candidate-verify-20261016-v2",
+        "overlay_version": "h3-f01-schema-runtime-repair-20261016-v1",
         "contract_fingerprints": {
           "gate2_synthetic_candidate": "88bff2e1be00bf3717a48c00a3529cabce3d16b5",
           "gate2_reconciliation": "063ae16e9ae6122bd5a460e80a4b167aa0d60a4e",
@@ -2257,7 +2257,7 @@
       "prompt_core_ref": ".orchestration/remaining-work/prompts/H3-F01/core.md",
       "prompt_core_sha256": "ce49ae74ebc78d5642d957684fafc170c7bbbd15ce09b452d396861d15695693",
       "overlay_ref": ".orchestration/remaining-work/prompts/H3-F01/overlay-schema-runtime-repair-20261016.json",
-      "verification_ref": ".orchestration/remaining-work/runs/H3-F01/exact-candidate-verification-20261016-03.json",
+      "verification_ref": ".orchestration/remaining-work/reconciliation/h0-worker-completion-adjudication-20261016.json",
       "problem_ids": [
         "H3-F01-SCHEMA-RUNTIME-001"
       ],

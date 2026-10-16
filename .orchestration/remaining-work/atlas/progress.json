@@ -7,10 +7,9 @@
   "ready_weight": 5,
   "planned_or_blocked_weight": 21,
   "ready_h3_ids": [
-    "H3-B05",
-    "H3-F02"
+    "H3-B05"
   ],
   "build_progress_percent": 71.0,
   "verification_progress_percent": 68.0,
-  "note": "H3-F01 exact-candidate verification receipt 989349c / blob 789d939 binds 34 reported passes and all candidate blobs, but independent feature review returned NEEDS_WORK for runtime/schema disagreements. F01 is REPAIRING under one exclusive source writer; test lease is zero pending preflight. H3-A06 prior receipt/run-ID conflict remains; fresh Task9 run has a unique receipt path and exact candidate/test identities, and awaits committed packet/workspace preflight before one LIGHTWEIGHT_CPU_TEST slot. Digest equality remains a coverage question with no Frozen Core oracle. F02 has no current task admission; no Gate promotion or canonical-main integration."
+  "note": "F01 repair candidate ca7a125 / tree ce02d23 is bound to exact four-path delta and a 54-pass receipt; independent exact review ACCEPT_WITH_LIMITS. Atlas is VERIFY_READY pending final acceptance adjudication; original 90c127 NEEDS_WORK preserved. A06 exact Task9 candidate e519478 has fresh admitted 300-pass receipt blob aae6110 and exact ACCEPT_WITH_LIMITS review; Task10/combined acceptance remains open. Both test leases released. F02 remains PLANNED without current dependency/admission bindings. No Gate promotion or canonical-main integration."
 }

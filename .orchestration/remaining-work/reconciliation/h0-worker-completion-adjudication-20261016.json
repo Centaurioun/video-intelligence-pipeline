@@ -1,0 +1,87 @@
+{
+  "schema_version": "remaining-work-reconciliation.v1",
+  "reconciliation_id": "H0-WORKER-COMPLETION-ADJUDICATION-20261016-01",
+  "recorded_at_utc": "2026-10-16T12:00:00Z",
+  "controller_thread_id": "01a1407f-fb5e-7913-91da-f74bff172210",
+  "controller_base_sha": "666876e2fdb38807d4d94a87b047109b15d9c647",
+  "canonical_main_sha": "5f65c845811af727af8c1ef92c5673669255866a",
+  "parallel_root_count": 2,
+  "results": [
+    {
+      "task_id": "H3-F01",
+      "run_id": "H3-F01-SCHEMA-RUNTIME-REPAIR-20261016-01",
+      "status": "REPAIR_CANDIDATE_READY_FOR_VERIFICATION_ADJUDICATION",
+      "candidate": {
+        "sha": "ca7a125f0e85dd42e0c341b7ea4357b320a272fe",
+        "tree": "ce02d23b841811a5adbc193909698b8109e6d60e",
+        "parent": "90c127d3926e3bb8e3c9c94025137b57e9c0d76e"
+      },
+      "changed_paths": [
+        "src/gate2/preregistration.py",
+        "tests/gate2/unit/test_preregistration.py",
+        "tests/gate2/integration/test_preregistration_contract.py",
+        ".orchestration/remaining-work/runs/H3-F01/repair-20261016-01/receipt.json"
+      ],
+      "receipt": {
+        "path": ".orchestration/remaining-work/runs/H3-F01/repair-20261016-01/receipt.json",
+        "blob": "af36e3d6242aaeb60ee567e57674a20675ac104c",
+        "focused_tests": "54 passed",
+        "compileall": "PASS",
+        "diff_check": "PASS"
+      },
+      "review": {
+        "disposition": "ACCEPT_WITH_LIMITS",
+        "review_lane": "/root/f01_repair_exact_review",
+        "candidate_sha": "ca7a125f0e85dd42e0c341b7ea4357b320a272fe",
+        "scope": "exact repair candidate; runtime/schema alignment; no source defect found",
+        "tests_rerun_by_reviewer": false,
+        "limit": "local SSH signature authenticity not verified because allowedSignersFile is unavailable"
+      },
+      "disposition": "VERIFY_READY; original 90c127 NEEDS_WORK history preserved; no Gate promotion"
+    },
+    {
+      "task_id": "H3-A06",
+      "run_id": "H3-A06-TASK9-EXACT-VERIFY-20261016-03",
+      "status": "TASK9_EXACT_VERIFICATION_COMPLETE; TASK10_AND_COMBINED_ACCEPTANCE_REMAIN",
+      "candidate": {
+        "sha": "e5194787949bcef79be67cc8a94263c673728dad",
+        "tree": "66be9de971286c0ff79d4653bf80cb8e6c9e6432",
+        "test_blob": "8c25c62101c7c35dcb9696359a07afaa1cb5879e"
+      },
+      "receipt": {
+        "path": ".orchestration/remaining-work/runs/H3-A06/task9/task9-exact-verify-20261016-03.json",
+        "blob": "aae61107c0e0d22ce4935a7668ff72cf28a5bc4b",
+        "run_id": "H3-A06-TASK9-EXACT-VERIFY-20261016-03",
+        "focused_tests": "300 passed in 136.65s",
+        "diff_check": "PASS",
+        "attempt_1": "BLOCKED_BEFORE_TEST_START; exit 127; zero tests"
+      },
+      "review": {
+        "disposition": "ACCEPT_WITH_LIMITS",
+        "candidate_sha": "e5194787949bcef79be67cc8a94263c673728dad",
+        "review_lane": "/root/a06_exact_feature_review",
+        "reviewer_reran_tests": false
+      },
+      "excluded_evidence": [
+        "older Task9 receipt without run_id",
+        "older 142-test receipt with wrong base blob"
+      ],
+      "disposition": "VERIFY_READY; exact Task9 evidence recorded; Task10/combined H3-A06 acceptance not inferred; no Gate promotion"
+    }
+  ],
+  "resource_release": {
+    "class": "LIGHTWEIGHT_CPU_TEST",
+    "slots_released": 2,
+    "active_slots_after_release": 0,
+    "runs": [
+      "H3-F01-SCHEMA-RUNTIME-REPAIR-20261016-01",
+      "H3-A06-TASK9-EXACT-VERIFY-20261016-03"
+    ]
+  },
+  "limits": [
+    "No canonical-main integration",
+    "No Gate promotion",
+    "F02 remains non-launchable until F01/C04/E05 dependencies and current F02 overlay, task admission, worktree and resource lease are satisfied",
+    "Pending clientThreadId mappings remain NOT_OBSERVED"
+  ]
+}

@@ -1,0 +1,87 @@
+{
+  "schema_version": "h3-a06-task9-exact-verification-receipt.v1",
+  "run_id": "H3-A06-TASK9-EXACT-VERIFY-20261016-03",
+  "task": "H3-A06",
+  "status": "TESTS_PASS",
+  "candidate": {
+    "sha": "e5194787949bcef79be67cc8a94263c673728dad",
+    "tree": "66be9de971286c0ff79d4653bf80cb8e6c9e6432",
+    "test_path": "tests/gate0/unit/test_evidence_boundary.py",
+    "test_blob": "8c25c62101c7c35dcb9696359a07afaa1cb5879e",
+    "base_blob": "3f977833f0e85f5a9ef62b93ed781936d240f42e"
+  },
+  "admission": {
+    "record": ".orchestration/remaining-work/reconciliation/h3-a06-exact-verification-admission-20261016.json",
+    "record_sha": "68703f4222f255128b29693bc17810cab119d203",
+    "controller_base_sha": "b806373b857892fb621fa4edb499b0be285e2b2e",
+    "packet_preflight": "PASS",
+    "workspace_preflight": "PASS"
+  },
+  "lease": {
+    "class": "LIGHTWEIGHT_CPU_TEST",
+    "slots": 1,
+    "status": "ACTIVE",
+    "run_id": "H3-A06-TASK9-EXACT-VERIFY-20261016-03"
+  },
+  "worker": {
+    "native_thread_id": "01a14458-0564-79b2-8400-0433ae03a11b",
+    "project_id": "1c15c3b9-5df2-46fb-9d3b-285b8c2189ee",
+    "worktree": "/Users/yusuf/.codex/worktrees/7364/video-intelligence-pipeline",
+    "branch": "codex/h3-a06-task9-exact-verify-20261016",
+    "head": "e5194787949bcef79be67cc8a94263c673728dad",
+    "tree": "66be9de971286c0ff79d4653bf80cb8e6c9e6432",
+    "clean_before_receipt": true
+  },
+  "interpreter": {
+    "python_version": "Python 3.11.9",
+    "pytest_version": "pytest 8.3.3",
+    "environment_path": "/Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0",
+    "imports_from": "bound candidate worktree via PYTHONPATH=.:src"
+  },
+  "attempts": [
+    {
+      "attempt": 1,
+      "command": "PYTHONPATH=.:src .venv-gate0/bin/pytest -q tests/gate0/unit/test_evidence_boundary.py tests/gate0/unit/test_evidence_projection.py tests/gate0/unit/test_evidence_seal.py",
+      "result": "NOT_STARTED",
+      "exit_code": 127,
+      "error": "zsh:1: no such file or directory: .venv-gate0/bin/pytest",
+      "environment_issue": "The relative .venv-gate0 directory is absent from the bound worktree."
+    },
+    {
+      "attempt": 2,
+      "command": "PYTHONPATH=.:src /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/pytest -q tests/gate0/unit/test_evidence_boundary.py tests/gate0/unit/test_evidence_projection.py tests/gate0/unit/test_evidence_seal.py",
+      "environment_path": "/Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0",
+      "python_version": "Python 3.11.9",
+      "pytest_version": "pytest 8.3.3",
+      "result": "PASS",
+      "summary": "300 passed in 136.65s (0:02:16)",
+      "exit_code": 0
+    }
+  ],
+  "previously_observed_environment": {
+      "path": "/Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/pytest",
+      "python_version": "Python 3.11.9",
+      "pytest_version": "pytest 8.3.3",
+      "used_for_attempt_2": true
+  },
+  "tests": {
+    "command": "PYTHONPATH=.:src /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/pytest -q tests/gate0/unit/test_evidence_boundary.py tests/gate0/unit/test_evidence_projection.py tests/gate0/unit/test_evidence_seal.py",
+    "result": "PASS",
+    "summary": "300 passed in 136.65s (0:02:16)",
+    "exit_code": 0
+  },
+  "git_diff_check": {
+    "command": "git diff --check",
+    "result": "PASS",
+    "exit_code": 0
+  },
+  "scope": {
+    "source_or_test_edits": false,
+    "commit_created": false,
+    "push_attempted": false,
+    "changed_paths": [
+      ".orchestration/remaining-work/runs/H3-A06/task9/task9-exact-verify-20261016-03.json"
+    ]
+  },
+    "notes": "Attempt 1 is preserved as an environment/prerequisite failure with exit 127 and no tests executed. Per coordinator disposition and resource-policy-v5, attempt 2 reused the known compatible project environment while running from the exact candidate worktree with PYTHONPATH=.:src. Prior conflicting receipts remain excluded."
+}
