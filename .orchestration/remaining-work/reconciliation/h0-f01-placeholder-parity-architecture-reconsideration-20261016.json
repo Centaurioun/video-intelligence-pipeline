@@ -1,0 +1,66 @@
+{
+  "schema_version": "remaining-work-reconciliation.v1",
+  "reconciliation_id": "H0-H3-F01-ARCHITECTURE-RECONSIDERATION-20261016",
+  "task_id": "H3-F01",
+  "trigger": "Three consecutive exact-candidate NEEDS_WORK reviews require architecture reconsideration before another repair generation.",
+  "review_generations": [
+    {
+      "candidate_sha": "6f26d1c9c8c3df86f651b4ac516bb26a011d5871",
+      "review": "NEEDS_WORK",
+      "reviewer_thread": "01a13f51-1eeb-7141-92f3-0ae841f00abb"
+    },
+    {
+      "candidate_sha": "f55669e57a369b7367128f5bd4aad24043b17ecb",
+      "review": "NEEDS_WORK",
+      "reviewer_thread": "01a13f51-1eeb-7141-92f3-0ae841f00abb"
+    },
+    {
+      "candidate_sha": "cba65c2f421295a595dc27fdf1217121dc0eeb36",
+      "review": "NEEDS_WORK",
+      "reviewer_thread": "01a13f51-1eeb-7141-92f3-0ae841f00abb",
+      "receipt_commit": "292ae3f0c468274bcb8a1bd3c6921fb41847273c"
+    }
+  ],
+  "reconsideration": {
+    "coordinator_thread": "01a13f51-1eeb-7141-92f3-0ae841f00abb",
+    "method": "read-only exact candidate inspection and native message",
+    "decision": "Use anchored whole trimmed-value exclusions, not case-insensitive substrings; retain identifier grammar and propertyNames policy.",
+    "reject_tokens_case_insensitive": [
+      "null",
+      "none",
+      "todo",
+      "tbd",
+      "xxx",
+      "placeholder",
+      "changeme"
+    ],
+    "reject_exact_64_zero_sentinel": true,
+    "positive_controls": [
+      "ToDoPlan",
+      "myPlaceholderPolicy",
+      "none-other",
+      "63 zeros",
+      "65 zeros"
+    ],
+    "negative_controls": "Each exact token in mixed case and padded whitespace; padded and unpadded exact 64-zero value.",
+    "validator": "Draft202012Validator.check_schema and is_valid using actual schema",
+    "unicode_boundary": "Portable regex does not guarantee full Python strip().casefold() parity for every Unicode edge; this repair is scoped to ASCII token vocabulary."
+  },
+  "run03_finding": {
+    "path": "schemas/gate2/preregistration.json",
+    "classification": "PROVEN_SCHEMA_RUNTIME_FALSE_REJECTION",
+    "examples": [
+      "ToDoPlan",
+      "myToDoPlan"
+    ],
+    "propertyNames": "Stricter dynamic key constraints remain intentionally unchanged."
+  },
+  "review_ref": ".orchestration/remaining-work/reconciliation/h0-f01-placeholder-parity-run03-review-20261016.json",
+  "next_generation": "RUN04_NARROWED_WHOLE_VALUE_REPAIR",
+  "limits": [
+    "No F02 edits",
+    "No canonical main integration",
+    "No Gate promotion",
+    "No protected media/provider/model calls"
+  ]
+}

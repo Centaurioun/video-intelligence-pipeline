@@ -1,0 +1,45 @@
+{
+  "schema_version": "remaining-work-owner-authorization.v1",
+  "authorization_id": "H3-F01-PLACEHOLDER-PARITY-SUCCESSOR-20261016-04",
+  "authorized_by": "Owner — direct current Goal addendum",
+  "authorization_kind": "DIRECT_OWNER_GOAL_SCOPE",
+  "source_instruction": "CURRENT GOAL ADDENDUM — COORDINATOR #6 GATE 2 STALL HANDOFF; one eligible F01 owner resolves NEEDS_WORK findings under Frozen Core",
+  "task_id": "H3-F01",
+  "supersedes_attempt": "H3-F01-PLACEHOLDER-PARITY-20261016-03",
+  "base_candidate_sha": "292ae3f0c468274bcb8a1bd3c6921fb41847273c",
+  "base_candidate_tree": "6f0e8ed2feb352e5ab51882132a61b60d26e6db9",
+  "operation_class": "IMPLEMENTATION_AND_TEST_EXECUTION",
+  "authorized_operations": [
+    "Repair only run03 schema false rejection by rejecting exact whole trimmed placeholder tokens and exact 64-zero sentinel while accepting ordinary embedded values.",
+    "Add Draft202012Validator positive/negative controls in assigned integration test.",
+    "Run scoped synthetic F01 unit and integration test command.",
+    "Write one exact run04 candidate-bound receipt."
+  ],
+  "exclusive_write_paths": [
+    "schemas/gate2/preregistration.json",
+    "tests/gate2/integration/test_preregistration_contract.py",
+    ".orchestration/remaining-work/runs/H3-F01/placeholder-parity-20261016-04/"
+  ],
+  "read_only_paths": [
+    "src/gate2/preregistration.py",
+    "tests/gate2/unit/test_preregistration.py",
+    ".orchestration/remaining-work/prompts/H3-F01/core.md",
+    ".orchestration/remaining-work/prompts/H3-F01/core.json"
+  ],
+  "scope_exclusions": [
+    "No runtime source or unit test edits.",
+    "Keep propertyNames constraints unchanged.",
+    "No F02 changes or shared controller edits.",
+    "ASCII placeholder vocabulary only; do not claim full Unicode strip/casefold equivalence."
+  ],
+  "prohibited": [
+    "F02 edits",
+    "canonical main integration",
+    "Gate promotion",
+    "protected media",
+    "provider/cloud calls",
+    "model downloads",
+    "destructive Git"
+  ],
+  "authorization_basis": "Owner directed one exclusive eligible F01 candidate owner to resolve NEEDS_WORK findings; Coordinator #5 completed the required architecture reconsideration after three failed generations."
+}

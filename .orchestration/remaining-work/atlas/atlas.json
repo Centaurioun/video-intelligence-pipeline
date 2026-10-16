@@ -2272,7 +2272,7 @@
       "problem_ids": [
         "H3-F01-SCHEMA-RUNTIME-001"
       ],
-      "overlay_ref": ".orchestration/remaining-work/prompts/H3-F01/overlay-placeholder-parity-successor-20261016-v3.json",
+      "overlay_ref": ".orchestration/remaining-work/prompts/H3-F01/overlay-placeholder-parity-successor-20261016-v4.json",
       "unlocks": [
         "H3-F02"
       ]
