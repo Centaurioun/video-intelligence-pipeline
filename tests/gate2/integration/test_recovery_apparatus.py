@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import importlib
 import importlib.util
+import hashlib
 import json
 from dataclasses import replace
 
@@ -113,6 +114,77 @@ def test_invalid_e05_receipt_refuses_before_sqlite_recovery_journal_or_writes(tm
     with pytest.raises(api.RecoveryRefusal):
         harness.run()
     assert adapter.events == [("validate_receipt", "receipt:stale")]
+    assert adapter.side_effects == []
+
+
+def test_e05_verifier_and_refused_receipt_block_recovery_before_tail_or_c04(tmp_path):
+    """Current FVS refusal evidence is consumed before any recovery side effect."""
+    from vip_fvs.local_preview import PreviewArtifact
+    from vip_fvs.real_preview_receipt import RealPreviewReceipt, load_real_preview_receipt, save_real_preview_receipt
+    from vip_fvs.real_preview_verifier import verify_preview
+
+    source, output = tmp_path / "source.fixture", tmp_path / "preview.fixture"
+    source.write_bytes(b"generated source fixture")
+    output.write_bytes(b"generated preview fixture")
+    source_digest = hashlib.sha256(source.read_bytes()).hexdigest()
+    output_digest = hashlib.sha256(output.read_bytes()).hexdigest()
+    artifact = PreviewArtifact(
+        output, output.stat().st_size, output_digest, source_digest, source_digest,
+        source.stat().st_size, source.stat().st_size, "fixture-revision", 0, 1, 1000,
+        0, 30, "p" * 64, "l" * 64, "m" * 64, "a" * 64, ("ffprobe",), ("ffmpeg",),
+        {"sha256": "b" * 64}, {"sha256": "c" * 64}, producer_attempt_id="attempt-1",
+    )
+    with pytest.raises(ValueError, match="ATTEMPT_MISMATCH"):
+        verify_preview(artifact, source_path=source, attempt_id="attempt-1")
+
+    digest = "a" * 64
+    record = {
+        "schema": "vip_fvs.real_preview_receipt.v1", "receipt_id": "preview-receipt:attempt-1",
+        "run_id": "run:fixture", "attempt_id": "attempt-1", "status": "REFUSED",
+        "scope": "LOCAL_REAL_NON_PRODUCTION_PREVIEW",
+        "source": {"source_revision_id": "fixture-revision", "source_sha256": digest,
+                   "source_byte_count": source.stat().st_size, "selected_stream_index": 0,
+                   "timebase": {"num": 1, "den": 1000}},
+        "lifecycle": {"review_bundle_ref": "bundle:fixture", "review_bundle_digest": digest,
+                      "review_bundle_dependency_digest": digest, "decision_ref": "decision:fixture",
+                      "decision_digest": digest, "plan_ref": "plan:fixture", "plan_digest": digest,
+                      "placement_digest": digest, "mapping_digest": digest},
+        "authorization": {"authorization_id": "auth:fixture", "authorization_digest": digest,
+                          "policy_identity": "policy:preview", "scope": "NON_PRODUCTION_PREVIEW"},
+        "preview": {"output_ref": str(output), "output_sha256": output_digest,
+                    "output_byte_count": output.stat().st_size, "source_sha256_before": source_digest,
+                    "source_sha256_after": source_digest, "source_byte_count_before": source.stat().st_size,
+                    "source_byte_count_after": source.stat().st_size, "source_start_pts": 0,
+                    "source_end_pts": 30, "preview_digest": digest},
+        "verifier": {"status": "FAIL", "attempt_id": "attempt-1", "digest": digest,
+                     "artifact_ref": "verifier:refused", "evidence_class": "MEASURED"},
+        "technical_qc": {"status": "NOT_OBSERVED", "attempt_id": "attempt-1", "digest": digest,
+                         "artifact_ref": "qc:not-observed", "evidence_class": "MEASURED"},
+        "tooling": {"ffprobe_digest": digest, "ffmpeg_digest": digest,
+                    "configuration_digest": digest},
+        "production_eligible": False, "export_eligible": False,
+        "NOT_OBSERVED": ["visual inspection", "audio inspection"],
+    }
+    receipt = RealPreviewReceipt.create(record)
+    receipt_path = save_real_preview_receipt(receipt, tmp_path / "refused-receipt.json")
+    loaded_receipt = load_real_preview_receipt(receipt_path)
+
+    class ReceiptBoundAdapter(FakeC04Adapter):
+        def validate_receipt(self, receipt_identity):
+            self.events.append(("validate_receipt", receipt_identity))
+            return (receipt_identity == loaded_receipt.record_digest
+                    and loaded_receipt.record["status"] == "SUCCEEDED"
+                    and loaded_receipt.record["verifier"]["status"] == "PASS"
+                    and loaded_receipt.record["technical_qc"]["status"] == "PASS")
+
+    api = recovery_api()
+    adapter = ReceiptBoundAdapter()
+    harness = api.RecoveryHarness.open(
+        tmp_path / "apparatus.json", binding(api, receipt_identity=loaded_receipt.record_digest), adapter
+    )
+    with pytest.raises(api.RecoveryRefusal, match="E05 receipt identity was refused"):
+        harness.run()
+    assert adapter.events == [("validate_receipt", loaded_receipt.record_digest)]
     assert adapter.side_effects == []
 
 
