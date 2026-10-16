@@ -1,0 +1,81 @@
+{
+  "schema_version": "h3-a03-lineage-reconciliation.v1",
+  "task_id": "H3-A03",
+  "reconciliation_kind": "HISTORICAL_CANDIDATE_ANCESTRY_MATERIALIZATION_WITH_CURRENT_MAIN_TREE",
+  "canonical_base": {
+    "commit": "5f65c845811af727af8c1ef92c5673669255866a",
+    "tree": "4c476610072bc2c14f19fe37b8aa47e9d29447bf"
+  },
+  "historical_lineage": {
+    "a02_candidate": {
+      "commit": "49b62f27fa70f499fac3cab3c3c9dded1054bd2a",
+      "tree": "88d420d9948929252dec740a4f0eeeca07d39856"
+    },
+    "a03_candidate": {
+      "commit": "db7b5c665e985727913f991621b105f5ac5a615e",
+      "tree": "6cc7e58511fd1b05c2f46c8cdf6cb9eb7c2deede",
+      "parent": "49b62f27fa70f499fac3cab3c3c9dded1054bd2a"
+    },
+    "historical_materialization_commit": {
+      "commit": "ba8ef8848e8293b0ccdb9d48a75e465704f32afa",
+      "github_accessibility": "NOT_OBSERVED"
+    },
+    "neither_a02_nor_a03_is_ancestor_of_canonical_base": true,
+    "a03_candidate_is_intended_second_parent_of_reconciliation_commit": true
+  },
+  "current_main_equivalence": {
+    "projection_source": {
+      "path": "src/gate0/feasibility/macos_stage_b_evidence_projection.py",
+      "blob": "a4c00ba984d0950a0686a6fbcc0bd8ef28598ce2",
+      "matches_a03_candidate": true
+    },
+    "fixture": {
+      "path": "tests/gate0/unit/evidence_dag_fixtures.py",
+      "blob": "dd5666c369acafdef9ffd18280e80be0bd88b4b5",
+      "matches_a03_candidate": true
+    },
+    "test": {
+      "path": "tests/gate0/unit/test_evidence_projection.py",
+      "current_main_blob": "b6fd06d73d8ef9984d105402793598a7b160e052",
+      "historical_a03_blob": "6a10f80b23b8d5db6df50b541d982a1f29d3bcef",
+      "current_test_is_newer": true,
+      "additional_oracles": [
+        "test_projection_fixture_does_not_supply_expected_values_to_verifier",
+        "test_manifest_expected_bytes_are_independent_literal",
+        "test_missing_member_cannot_be_hidden_by_empty_fixture_default"
+      ]
+    },
+    "source_functionality_is_present_without_product_source_delta": true
+  },
+  "fresh_verification": {
+    "worktree_base": "5f65c845811af727af8c1ef92c5673669255866a",
+    "command": "PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=experiments:src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -p no:cacheprovider -q tests/gate0/unit/test_evidence_projection.py",
+    "result": "151 passed in 108.94s",
+    "scope": "full current H3-A03 projection test module including three newer oracle tests"
+  },
+  "independent_source_test_review": {
+    "reviewer_thread": "01a13f51-1eeb-7141-92f3-0ae841f00abb",
+    "disposition": "ACCEPT_WITH_LIMITS",
+    "reviewed_commit": "5f65c845811af727af8c1ef92c5673669255866a",
+    "reviewed_tree": "4c476610072bc2c14f19fe37b8aa47e9d29447bf",
+    "review_scope": "current projection source, fixture, and newer projection tests",
+    "review_limit": "source/test correctness only; does not establish hard-dependency ancestry or controller adoption",
+    "reviewer_reran_tests": false
+  },
+  "current_controller_record": {
+    "a02_state": "VERIFIED",
+    "a03_state": "READY",
+    "a03_candidate_generation": null,
+    "a03_verification_ref": null,
+    "atlas_state_updated_by_this_record": false
+  },
+  "disposition": "MATERIALIZED_CANDIDATE_PENDING_EXACT_HEAD_ADOPTION_REVIEW",
+  "verified": false,
+  "preservation": {
+    "product_source_or_test_files_modified": false,
+    "canonical_main_modified": false,
+    "historical_receipts_modified": false,
+    "current_main_tree_selected_for_merge_resolution": true,
+    "hard_dependency_ancestry_required": true
+  }
+}
