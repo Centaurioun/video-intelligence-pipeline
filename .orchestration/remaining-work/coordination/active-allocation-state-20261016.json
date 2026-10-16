@@ -1,7 +1,7 @@
 {
   "schema_version": "remaining-work-coordinator-allocation.v1",
   "goal_id": "OWNER-GOAL-UNBLOCK-PORTFOLIO-USING-EXISTING-COORDINATORS",
-  "as_of_utc": "2026-10-16T11:22:05Z",
+  "as_of_utc": "2026-10-16T11:24:02Z",
   "canonical_main": {
     "sha": "5f65c845811af727af8c1ef92c5673669255866a",
     "tree": "4c476610072bc2c14f19fe37b8aa47e9d29447bf"
@@ -18,7 +18,7 @@
       ".orchestration/remaining-work/prompts/index.json",
       ".orchestration/remaining-work/coordination/"
     ],
-    "active_task": "H3-A07 packet/workspace preflight passed; one LIGHTWEIGHT_CPU_TEST slot reserved pending Coordinator #5 source-worker launch. #6 remains read-only C/F follow-up."
+    "active_task": "One H3-A07 H4 subagent is active under Coordinator #5; it paused before edits/tests when its worktree lacked H0 packet files. #5 directed the same worker to read exact packet objects from immutable H0 commit 8cbe4582; one LIGHTWEIGHT_CPU_TEST slot remains reserved. #6 found no Gate2 task eligible."
   },
   "area_coordinators": [
     {
@@ -725,7 +725,7 @@
       "run_id": "H3-A07-TASK11-12-20261016",
       "task_id": "H3-A07",
       "owner": "Coordinator #7 H0; source writer pending preflight",
-      "status": "PACKET_AND_WORKSPACE_PREFLIGHT_PASS; ONE_LIGHTWEIGHT_CPU_TEST_SLOT_RESERVED; A07_WRITER_DISPATCH_PENDING",
+      "status": "H4_SUBAGENT_ACTIVE_PRE_IMPLEMENTATION_PACKET_RECHECK; NO_SOURCE_WRITES_OR_TESTS_YET",
       "base_commit": "5f65c845811af727af8c1ef92c5673669255866a",
       "base_tree": "4c476610072bc2c14f19fe37b8aa47e9d29447bf",
       "candidate_dependency_heads": {
@@ -736,7 +736,7 @@
       "branch": "codex/h3-a07-task11-12-20261016",
       "worktree": "/Users/yusuf/.codex/worktrees/h3-a07-task11-12-20261016/video-intelligence-pipeline",
       "worker_thread_id": "NOT_CREATED; native create_thread returned invalid arguments on two malformed-schema attempts; use isolated subagent after preflight",
-      "worker_subagent": "PENDING_DISPATCH",
+      "worker_subagent": "/root/h3_a07_task11_12_writer (identity reported by Coordinator #5)",
       "exclusive_paths": [
         "src/gate0/feasibility/",
         "tests/gate0/unit/",
@@ -755,13 +755,15 @@
       "canonical_main_integration": "NOT_AUTHORIZED",
       "path_ownership_check": "H0 active-allocation audit found zero active lightweight task slots and no H3-A07 allocation; exact A07 path set has no active owner.",
       "controller_writer_release": "prior H3 convergence writer 01a14393-ee77-7000-88ed-568caeab4cea explicitly confirmed TERMINAL/INACTIVE, released all four shared controller paths, no work remains; not mapped to any pending client key.",
-      "lease_status": "RESERVED_AFTER_BOTH_PREFLIGHTS",
+      "lease_status": "RESERVED; WORKER ACTIVE IN PRE-IMPLEMENTATION BINDING RECHECK",
       "preflight_evidence": {
         "packet": "PASS at H0 controller 8085acdd7ea60e380273a2e71241d0b88fff9a56",
         "workspace": "PASS clean at branch codex/h3-a07-task11-12-20261016, HEAD e5194787949bcef79be67cc8a94263c673728dad"
       },
       "area_coordinator_thread_id": "01a13f51-1eeb-7141-92f3-0ae841f00abb",
-      "worker_native_thread_id": "NOT_OBSERVED"
+      "worker_native_thread_id": "NOT_OBSERVED",
+      "dispatch_method": "nested H4 subagent through Coordinator #5; no native create_thread",
+      "first_worker_update": "Initial child status BLOCKED before edits/tests because task product worktree does not contain H0 overlay/launch prompt; H0 immutable commit 8cbe4582 contains both. Coordinator #5 directed the same child to read exact packet from that commit and recheck; no replacement worker."
     }
   ],
   "unresolved_creation_requests": [

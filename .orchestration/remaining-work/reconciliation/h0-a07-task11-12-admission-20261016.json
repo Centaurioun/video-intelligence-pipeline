@@ -46,7 +46,7 @@
     "capacity": 16,
     "active_slots_before_dispatch": 0,
     "reserved_slots": 1,
-    "lease_status": "ADMITTED_SLOT_RESERVED_FOR_ONE_WRITER"
+    "lease_status": "RESERVED; ONE WORKER ACTIVE IN PRE-IMPLEMENTATION RECHECK"
   },
   "controller_writer_conflict_check": {
     "prior_thread_id": "01a14393-ee77-7000-88ed-568caeab4cea",
@@ -84,5 +84,13 @@
       }
     }
   },
-  "canonical_main_integration": "NOT_AUTHORIZED"
+  "canonical_main_integration": "NOT_AUTHORIZED",
+  "source_worker_dispatch": {
+    "method": "nested H4 subagent launched by Coordinator #5",
+    "area_coordinator_thread_id": "01a13f51-1eeb-7141-92f3-0ae841f00abb",
+    "worker_identity": "/root/h3_a07_task11_12_writer (as reported by Coordinator #5)",
+    "native_thread_id": "NOT_OBSERVED",
+    "status": "ACTIVE_PRE_IMPLEMENTATION_BINDING_RECHECK"
+  },
+  "preimplementation_issue": "The child initially reported that the overlay/launch prompt were absent from its product worktree; the committed H0 packet is in controller commit 8cbe4582. Coordinator #5 directed the same worker to compare exact packet objects from that immutable commit. No source edit or test ran before the correction."
 }
