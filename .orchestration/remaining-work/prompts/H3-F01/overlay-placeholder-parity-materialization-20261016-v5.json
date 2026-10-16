@@ -1,0 +1,70 @@
+{
+  "schema_version": "remaining-work-launch-overlay.v1",
+  "task_id": "H3-F01",
+  "version": "h3-f01-placeholder-parity-materialization-20261016-v5",
+  "base_sha": "5f65c845811af727af8c1ef92c5673669255866a",
+  "base_tree": "4c476610072bc2c14f19fe37b8aa47e9d29447bf",
+  "candidate_source_sha": "5f65c845811af727af8c1ef92c5673669255866a",
+  "candidate_source_tree": "4c476610072bc2c14f19fe37b8aa47e9d29447bf",
+  "materialization_source": {
+    "candidate_sha": "a9f79e271804d3e01a8766f6d42b62cc54556f38",
+    "candidate_tree": "7a3584908d6f937eb46d5eb47e2c828e022737b3",
+    "receipt_commit": "99cd703e688dde84f344ef24e480310f7d8e2b97",
+    "status": "NEEDS_WORK_INPUT_ONLY; each blob will be independently recorded in terminal receipt"
+  },
+  "dependency_heads": {},
+  "dependency_trees": {},
+  "contract_fingerprints": {
+    "gate2_synthetic_candidate": "88bff2e1be00bf3717a48c00a3529cabce3d16b5",
+    "gate2_reconciliation": "063ae16e9ae6122bd5a460e80a4b167aa0d60a4e",
+    "canonical_contracts": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b",
+    "resource_policy_v5": "4e6f887a5b1e6b9855736adfe63fc6ac93ea5da9",
+    "gate2_protocol_candidate": "04ea5cd54eada4ac0d0610f8f4628a7c871987b7",
+    "gate2_measure_candidate": "07588fc7c721068b678f41023f7358b53c275c0b",
+    "gate2_preregistration_schema_candidate": "3530190eabd6efccfae0cb090423c310c6e12c02",
+    "gate2_measurement_schema_candidate": "0bf2b12cd75a0d72e815e82089f180a7d5e04070"
+  },
+  "branch": "codex/h3-f01-materialization-parity-20261016-05",
+  "worktree": null,
+  "open_problem_ids": [
+    "H3-F01-SCHEMA-RUNTIME-001"
+  ],
+  "contract_deltas": [],
+  "resource_leases": {
+    "LIGHTWEIGHT_CPU_TEST": 16
+  },
+  "resolved_model_identity": "gpt-6-luna | reasoning=medium | family=LUNA",
+  "reconciled_at_head": "a269f339e502c62c75897bcad9a7b13b6ad2cda4",
+  "owner_authorization_record_ref": ".orchestration/remaining-work/reconciliation/h3-f01-placeholder-parity-owner-authorization-20261016-05.json",
+  "requested_operation_class": "IMPLEMENTATION_AND_TEST_EXECUTION",
+  "exclusive_paths": [
+    "src/gate2/__init__.py",
+    "src/gate2/measure.py",
+    "src/gate2/preregistration.py",
+    "schemas/gate2/measurement.json",
+    "schemas/gate2/preregistration.json",
+    "tests/gate2/unit/test_measure.py",
+    "tests/gate2/unit/test_preregistration.py",
+    "tests/gate2/integration/test_preregistration_contract.py",
+    ".orchestration/remaining-work/runs/H3-F01/placeholder-parity-materialization-20261016-05/"
+  ],
+  "read_only_paths": [
+    "AGENTS.md",
+    ".orchestration/remaining-work/CONTROLLER_START_HERE.md",
+    ".orchestration/remaining-work/prompts/H3-F01/core.md",
+    ".orchestration/remaining-work/prompts/H3-F01/core.json",
+    ".orchestration/remaining-work/reconciliation/h0-f01-placeholder-parity-run04-review-disposition-20261016.json",
+    ".orchestration/remaining-work/reconciliation/h3-f01-placeholder-parity-owner-authorization-20261016-04.json",
+    "docs/portfolio/portfolio-v1/resource-policy-v5.yaml"
+  ],
+  "frozen_core_sha256": "ce49ae74ebc78d5642d957684fafc170c7bbbd15ce09b452d396861d15695693",
+  "scope": "Current-main-based F01 successor materialization. Preserve exact source lineage from NEEDS_WORK run04 candidate a9f79e2 as input only, then resolve the exact schema/runtime disagreement under Owner-selected whole-token semantics. No F02 admission or Gate-2 acceptance is claimed.",
+  "test_command": "PYTHONPATH=src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/gate2/unit/test_measure.py tests/gate2/unit/test_preregistration.py tests/gate2/integration/test_preregistration_contract.py",
+  "prohibited": [
+    "F02 implementation or tests",
+    "canonical-main integration",
+    "Gate promotion",
+    "protected media/provider/model activity",
+    "destructive Git"
+  ]
+}

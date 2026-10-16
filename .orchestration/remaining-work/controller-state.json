@@ -1,6 +1,6 @@
 {
   "schema_version": "remaining-work-controller-state.v1",
-  "stage": "F01 run04 exact candidate reviewed NEEDS_WORK; run and LIGHTWEIGHT_CPU_TEST lease terminal/released; F02 unadmitted",
+  "stage": "F01 run05 current-main materialization admitted pending native binding and preflights; F02 remains unadmitted pending hard dependencies and separate test-only repair packet",
   "current_resource_policy_ref": "docs/portfolio/portfolio-v1/resource-policy-v5.yaml",
   "design_ref": "docs/superpowers/specs/2026-10-03-remaining-work-execution-atlas-and-parallel-verification-design.md",
   "implementation_plan_ref": "docs/superpowers/plans/2026-10-03-remaining-work-execution-atlas-implementation-plan.md",
