@@ -1,0 +1,56 @@
+{
+  "schema_version": "vipv2-m3-entry-evidence-adjudication.v1",
+  "record_id": "M3-SYNTHETIC-CONTRACT-ENTRY-ADJUDICATION-20261017",
+  "dag_node_id": "M3-SYNTHETIC-CONTRACT",
+  "dag_ref": "docs/superpowers/specs/2026-10-12-vip-v2-m0-m5-unified-execution-atlas-dag-v0.4.json",
+  "dag_git_blob": "f5695a779fa619bce7f6a53e52592fe32d4aa381",
+  "anchors": {
+    "canonical_main_sha": "5f65c845811af727af8c1ef92c5673669255866a",
+    "canonical_main_tree_sha": "4c476610072bc2c14f19fe37b8aa47e9d29447bf",
+    "v2_synthetic_base_sha": "1b55bea06dd580896cab3557ee3eaf47bec959b7",
+    "v2_synthetic_base_tree_sha": "553188b64a82dfcde4258fe9f63e324fc1c84ed7",
+    "historical_merge_base_sha": "533a5ce5e32fdab926562b2dceed7b929297982c",
+    "historical_merge_base_tree_sha": "826e0a704cbfd79d5dd6f0e34cf7d613617b7878"
+  },
+  "entry_verified_evidence": [
+    {
+      "predicate": "ACCEPTED_TASK5_SYNTHETIC_SEAM",
+      "required": true,
+      "phase": "BEFORE_START",
+      "candidate_sha": "de6c7753430447821a1f550bdc4d3c50ab73e21c",
+      "candidate_tree_sha": "4b90cf31f7b7eab9fac74bc45006d8e64f6c12c7",
+      "verified_tests": "40 passed",
+      "consumed_fingerprints": {
+        "experiments/persistent_local_index/embedding.py": "6f90a6a52e7e5822f311734dc2a406ec216dbe5a",
+        "src/vip_fvs/cli.py": "46b300d7fa576da0913e2ea512e6ab4c92530a84",
+        "tests/vip_fvs/integration/test_product_index_query.py": "8c26598e7c6b35bfca14f19178d47b651d5c4f92",
+        "tests/vip_fvs/unit/test_local_semantic.py": "85d345fd0929a20f252ae0fa306c9d0793f20c5e"
+      },
+      "status": "EVIDENCE_VERIFIED_AT_BASE"
+    },
+    {
+      "predicate": "INDEPENDENTLY_PROVEN_TEST_GAP_OR_ACCEPTED_EXISTING_COVERAGE",
+      "required": true,
+      "phase": "BEFORE_START",
+      "review_memo": "docs/agent-runs/run-20261017-vipv2-t9-syn-governance-adoption/independent-review.md",
+      "reviewer": "55a1847c-0ca3-4d31-903f-d097963e8353",
+      "review_disposition": "ACCEPT_WITH_LIMITS",
+      "gap_classification": "CATEGORY_B_REGRESSION_COVERAGE",
+      "uncovered_assertions_count": 5,
+      "status": "EVIDENCE_VERIFIED_INDEPENDENT_REVIEW_ACCEPTED"
+    }
+  ],
+  "adjudication": {
+    "current_status": "PREPARED_FOR_EXACT_OWNER_ADOPTION",
+    "effective_status_upon_owner_adoption": "ADJUDICATED_SATISFIED",
+    "governing_adoption_requirement": "Requires formal Owner adoption of ADR-0002 Amendment 3 and the coordinated migration plan amendment.",
+    "execution_grant_requirement": "Requires separate Owner execution grant VIPV2-TASK9-SYNTHETIC-PREPARATORY-20261017-01."
+  },
+  "preserved_gate_dispositions": {
+    "task_0": "NO_GO_BLOCKED",
+    "gate_b": "NO_GO_BLOCKED",
+    "tasks_6_through_8": "UNAUTHORIZED_PARKED_BEHIND_GATE_B",
+    "authentic_models_and_inference": "UNAUTHORIZED",
+    "canonical_main_integration": "UNAUTHORIZED"
+  }
+}
