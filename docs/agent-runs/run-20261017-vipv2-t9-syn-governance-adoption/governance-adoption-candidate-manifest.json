@@ -1,0 +1,32 @@
+{
+  "schema_version": "vipv2-governance-adoption-manifest.v1",
+  "manifest_id": "VIPV2-T9-SYN-GOVERNANCE-ADOPTION-CANDIDATE-20261017",
+  "branch": "docs/vipv2-t9-syn-governance-amendment-20261017",
+  "base_sha": "5f65c845811af727af8c1ef92c5673669255866a",
+  "base_tree_sha": "4c476610072bc2c14f19fe37b8aa47e9d29447bf",
+  "governed_target": "VIP V2 Task 9 Synthetic Preparatory Slice (T9-SYN)",
+  "v2_synthetic_base_sha": "1b55bea06dd580896cab3557ee3eaf47bec959b7",
+  "v2_synthetic_base_tree_sha": "553188b64a82dfcde4258fe9f63e324fc1c84ed7",
+  "accepted_task5_sha": "de6c7753430447821a1f550bdc4d3c50ab73e21c",
+  "accepted_task5_tree_sha": "4b90cf31f7b7eab9fac74bc45006d8e64f6c12c7",
+  "stage_1_authority_actions": [
+    "ADOPT_M3_PLANNING_BASE_FROM_20261012_PLAN",
+    "AMEND_ADR_0002_FOR_T9_SYN",
+    "AMEND_ACTIVATION_01_FOR_T9_SYN",
+    "AMEND_MIGRATION_PLAN_EXCEPTION_TABLE_FOR_T9_SYN",
+    "AMEND_ENTRYPOINT_00_FOR_T9_SYN",
+    "AMEND_REFRESH_PROTOCOL_19_FOR_T9_SYN",
+    "AMEND_LAUNCH_PACKET_24_FOR_T9_SYN",
+    "AMEND_HANDOFF_25_FOR_T9_SYN",
+    "AMEND_CHECKLIST_26_FOR_T9_SYN",
+    "PREPARE_M3_SYNTHETIC_CONTRACT_ENTRY_ADJUDICATION"
+  ],
+  "stage_2_implementation_grant_status": "PENDING_SEPARATE_OWNER_GRANT_AFTER_STAGE_1_ADOPTION",
+  "preserved_invariants": {
+    "task_0": "NO_GO_BLOCKED",
+    "gate_b": "NO_GO_BLOCKED",
+    "tasks_6_through_8": "UNAUTHORIZED",
+    "authentic_models_and_inference": "UNAUTHORIZED",
+    "canonical_main_direct_mutation": "PROHIBITED"
+  }
+}
