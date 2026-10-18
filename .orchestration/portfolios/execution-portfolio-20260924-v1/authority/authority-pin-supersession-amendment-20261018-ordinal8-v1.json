@@ -1,0 +1,137 @@
+{
+  "schema_version": "portfolio-authority-normalization-amendment.v1",
+  "record_type": "OWNER_AUTHORIZED_AUTHORITY_NORMALIZATION_AMENDMENT",
+  "record_id": "authority-pin-supersession-amendment-20261018-ordinal8-v1",
+  "status": "OWNER_AUTHORIZED",
+  "applied_on": "2026-10-18",
+  "portfolio_id": "execution-portfolio-20260924-v1",
+  "admin_branch": "execution/execution-portfolio-20260924-v1/bootstrap",
+  "admin_base_sha": "dfc4a2aec5a4d4bc18731f13906af6dbff618adb",
+  "amendment_ordinal": 8,
+  "amendment_kind": "EXACT_BLOB_PIN_SUPERSESSION",
+  "relationship": "ADDITIVE_EXACT_BLOB_PIN_SUPERSESSION",
+  "scope": "ONLY_THESE_THREE_EXACT_PATHS",
+  "scope_statement": "Exact-blob pin supersession for exactly three UIM paths, replacing historical pins with the Owner-activated candidate blobs. HISTORICAL_PRESENCE != CURRENT_WRITE_AUTHORITY. No wildcard or future-source grant.",
+  "owner_authorization_source": {
+    "authority_class": "EXPLICIT_OWNER_DIRECTION_EFFECTIVE_ACTIVATION",
+    "description": "Owner activation record 2026-10-18 authorizes effective exact-path/exact-blob acceptance for the three UIM paths and requires SAA publication. This record performs the SAA-owned pin supersession and does not expand current write authority.",
+    "recorded_on": "2026-10-18",
+    "activation_record_path": "docs/decisions/2026-10-18-h3-g02-uim-pin-activation-owner-decision.json",
+    "activation_record_blob_sha": "215c3ad92abf5e8cafd4bdc66890610d8a0ba9a0",
+    "activation_record_sha256": "5453424639a6d1de86882f374ac1b0a4b1809617a3e7ea7bb6b2c5678d4c9b69",
+    "activation_h0_commit": "2ee58df61378e6d76a4da69c9a9e67de985ee2e5",
+    "saa_handoff_path": "docs/superpowers/plans/phase1-packets/SAA_UIM_PIN_SUPERSESSION_HANDOFF.md",
+    "saa_handoff_blob_sha": "4f22a4761bd2278bac26b8045f66d6686fc0ea49",
+    "saa_handoff_sha256": "94eb682c3b8c8f09e06c82f751202ae8e3793cb68807f9875e3d30fbd323d676",
+    "authorization_scope": "EXACT_PATH_BLOB_ONLY",
+    "saa_publication_required": true,
+    "new_owner_head_binding_required_on_authority_advance": true,
+    "trusted_ref_write_by_h0": false
+  },
+  "effective_authority_predecessor": {
+    "sha": "dfc4a2aec5a4d4bc18731f13906af6dbff618adb",
+    "tree": "96f6f255781415204aec01f08a32096c1aeca931"
+  },
+  "candidate": {
+    "sha": "02b7b9cea81a9223124a45b2a9a9e4d45bb389d0",
+    "tree": "fe896d302abdaa6c5633b8ea083e733bf819291b"
+  },
+  "activation": {
+    "status": "OWNER_APPROVED_EFFECTIVE",
+    "regression_acceptance": {
+      "A07_gate0_unit": "418 passed",
+      "F03_gate2": "752 passed",
+      "C05_multi_source_retrieval": "22 passed",
+      "accepted": true
+    },
+    "c4_exact_tree_audit": {
+      "artifact": ".orchestration/remaining-work/reconciliation/c4-uim-exact-tree-audit-20261018.json",
+      "artifact_blob_sha": "b3905af8aa493c1e67bcb3fe5db667868d22e4f0",
+      "artifact_source": "origin/planning/h3-g02-integrated-authority-20261018 at commit 9928abb03d4f5d9de56b48ff6655008a57c58f69",
+      "status": "READ_ONLY_AUDIT_COMPLETE_EXACT_BLOB_BLOCKED",
+      "candidate_blobs_match_sources": true,
+      "historical_pins_preserved": true,
+      "unexplained_mismatches": []
+    }
+  },
+  "amends": {
+    "amended_record_path": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/source-presence-and-g-test-ownership-normalization-20260925-v1.json",
+    "amended_record_blob_sha": "9f945a80b45ed16b4ae32f78435992035ba6314c",
+    "previous_amended_record_blob_sha": "9f945a80b45ed16b4ae32f78435992035ba6314c",
+    "amendment_type": "ADDITIVE_EXACT_BLOB_PIN_SUPERSESSION",
+    "amended_record_advanced_at_same_path": false,
+    "amended_record_rewritten": false,
+    "amended_record_deleted": false,
+    "amended_record_preserved": true,
+    "previous_amended_record_blob_remains_resolvable": true,
+    "history_rewritten": false
+  },
+  "exact_blob_pin_supersession": {
+    "extent": "ONLY_THESE_THREE_EXACT_PATHS",
+    "list_is_closed": true,
+    "wildcard_future_grant": false,
+    "current_write_authority_grant": false,
+    "historical_pins_preserved": true,
+    "base_record_pins_not_rewritten": true,
+    "paths": [
+      {
+        "path": "src/gate0/feasibility/macos_stage_b_evidence_boundary.py",
+        "source_task": "H3-A07",
+        "source_candidate": "5871b30be1f2e3bd432b1c93e0fa72c5db872997",
+        "source_candidate_tree": "69c3fa44171291a1faeaddbcd73d9ab0c14a3998",
+        "historical_pin_blob": "bbf0f5b95bf6c21bda7cbda6850c222b67d68f83",
+        "historical_pin_record": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/accepted-source-historical-presence-amendment-20261003-v1.json",
+        "new_accepted_blob_sha": "309fa7436d61ff3c48bbc532280ccf2577bb82ce",
+        "candidate_blob": "309fa7436d61ff3c48bbc532280ccf2577bb82ce",
+        "candidate_tree_blob_match": true,
+        "mode": "100644"
+      },
+      {
+        "path": "src/gate0/feasibility/macos_stage_b_evidence_projection.py",
+        "source_task": "H3-A07",
+        "source_candidate": "5871b30be1f2e3bd432b1c93e0fa72c5db872997",
+        "source_candidate_tree": "69c3fa44171291a1faeaddbcd73d9ab0c14a3998",
+        "historical_pin_blob": "d7b9334b191291db20b525e069dce55702ee041f",
+        "historical_pin_record": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/accepted-source-historical-presence-amendment-20261003-v1.json",
+        "new_accepted_blob_sha": "a4c00ba984d0950a0686a6fbcc0bd8ef28598ce2",
+        "candidate_blob": "a4c00ba984d0950a0686a6fbcc0bd8ef28598ce2",
+        "candidate_tree_blob_match": true,
+        "mode": "100644"
+      },
+      {
+        "path": "src/gate2/cli.py",
+        "source_task": "H3-F03",
+        "source_candidate": "a052ee15f6df7b4612e3019d367a44103456aa8f",
+        "source_candidate_tree": "a3966a641b31feed949be24b1b770665fbc4bc54",
+        "historical_pin_blob": "4e79a1b7ba662bd0eaa90b3cb602b6b6fdc06593",
+        "historical_pin_record": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/accepted-source-historical-presence-amendment-20261008-v1.json",
+        "new_accepted_blob_sha": "6d0670b6135434136622083750207108ed438dc9",
+        "candidate_blob": "6d0670b6135434136622083750207108ed438dc9",
+        "candidate_tree_blob_match": true,
+        "mode": "100644"
+      }
+    ]
+  },
+  "sourceauth_exact_blob_pass_claimed": false,
+  "exact_blob_pass_status": "PENDING_FINAL_EFFECTIVE_AUTHORITY_AND_CANDIDATE_LEVEL_CHECKS",
+  "preserved": {
+    "historical_pins_preserved": true,
+    "historical_records_preserved": true,
+    "current_implementation_write_authority_changed": false,
+    "verifier_semantics_changed": false,
+    "product_source_or_tests_changed": false,
+    "canonical_main_changed": false,
+    "wildcard_or_directory_authority_created": false,
+    "history_rewritten": false
+  },
+  "does_not": [
+    "grant current implementation/write authority",
+    "authorize product implementation",
+    "create a wildcard, directory or future-source grant",
+    "authorize provider/cloud/archive/production activity",
+    "promote any Gate",
+    "rewrite historical authority evidence",
+    "change canonical main",
+    "claim SOURCEAUTH_EXACT_BLOB_PASS"
+  ]
+}

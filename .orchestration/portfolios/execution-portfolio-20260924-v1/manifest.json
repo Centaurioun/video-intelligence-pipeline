@@ -5494,6 +5494,19 @@
       "relationship": "ADDITIVE_EXACT_PATH_HISTORICAL_PRESENCE",
       "amends_record_path": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/source-presence-and-g-test-ownership-normalization-20260925-v1.json",
       "amends_record_blob_sha": "9f945a80b45ed16b4ae32f78435992035ba6314c"
+    },
+    {
+      "record_path": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/authority-pin-supersession-amendment-20261018-ordinal8-v1.json",
+      "record_blob_sha": "bf1673c6bbb9142302988dd7249dfee13a1c7eb8",
+      "record_schema_version": "portfolio-authority-normalization-amendment.v1",
+      "record_type": "OWNER_AUTHORIZED_AUTHORITY_NORMALIZATION_AMENDMENT",
+      "record_id": "authority-pin-supersession-amendment-20261018-ordinal8-v1",
+      "status": "OWNER_AUTHORIZED",
+      "applied_on": "2026-10-18",
+      "amendment_ordinal": 8,
+      "relationship": "ADDITIVE_EXACT_BLOB_PIN_SUPERSESSION",
+      "amends_record_path": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/source-presence-and-g-test-ownership-normalization-20260925-v1.json",
+      "amends_record_blob_sha": "9f945a80b45ed16b4ae32f78435992035ba6314c"
     }
   ],
   "owner_authorization_ref_root_n_expansion_20260926": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/root-n-software-torrent-integrator-authorization-20260926-v1.json",
