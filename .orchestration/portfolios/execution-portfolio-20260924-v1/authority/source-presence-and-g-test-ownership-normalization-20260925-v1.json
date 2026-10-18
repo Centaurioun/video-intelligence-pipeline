@@ -1133,6 +1133,93 @@
           "historical_presence_does_not_grant_current_write_authority": true
         },
         "historical_presence_does_not_grant_current_write_authority": true
+      },
+      {
+        "source_id": "H3_F01_MEASURE_EXACT_SOURCE_HISTORICAL_PRESENCE_20261018",
+        "root_id": "H3-F01",
+        "goal_id": "H3-F01",
+        "activity_status_at_observation": "VERIFIED",
+        "historical_accepted_output_provenance_kept_separate_from_current_write_authority": true,
+        "observed_src_paths_beyond_baseline": [
+          "src/gate2/measure.py"
+        ],
+        "recorded_write_domain_citation": {
+          "path": ".orchestration/remaining-work/prompts/H3-F01/core.json",
+          "blob_sha": "47f4126be69d512304d3f31b86c9d535ff9bf4b1",
+          "json_pointer": "/prompt_core/write_domain",
+          "values_verbatim": [
+            "src/gate2/__init__.py",
+            "src/gate2/measure.py",
+            "src/gate2/preregistration.py",
+            "schemas/gate2/measurement.json",
+            "schemas/gate2/preregistration.json",
+            "tests/gate2/unit/test_measure.py",
+            "tests/gate2/unit/test_preregistration.py",
+            "tests/gate2/integration/test_preregistration_contract.py",
+            ".orchestration/remaining-work/runs/H3-F01/"
+          ],
+          "role": "POSITIVE_RECORDED_WRITE_DOMAIN"
+        },
+        "accepted_lineage_evidence": {
+          "candidate_sha": "345f9526d54f4fbd582c15f4b0f613bc8ab3996e",
+          "candidate_tree_sha": "daea7e43cfae051a56927daaf51da5e2a221759d",
+          "exact_path_blob_map": [
+            {
+              "path": "src/gate2/measure.py",
+              "accepted_blob_sha": "c8d68e019d7b4340346f02162fd2e0cc8c7c936d",
+              "candidate_tree_blob_match": true
+            }
+          ],
+          "candidate_and_tree_immutable_refs": true,
+          "atlas_status": "VERIFIED",
+          "owner_authorization_receipt_path": ".orchestration/remaining-work/reconciliation/h3-f01-placeholder-parity-owner-authorization-20261016-05.json",
+          "owner_authorization_receipt_blob_sha": "df815d061197ab2e4390eeaf75e7c432153121d2"
+        },
+        "historical_presence_does_not_grant_current_write_authority": true
+      },
+      {
+        "source_id": "H3_C05_MULTI_SOURCE_RETRIEVAL_EXACT_SOURCE_HISTORICAL_PRESENCE_20261018",
+        "root_id": "H3-C05",
+        "goal_id": "H3-C05",
+        "activity_status_at_observation": "VERIFIED",
+        "historical_accepted_output_provenance_kept_separate_from_current_write_authority": true,
+        "observed_src_paths_beyond_baseline": [
+          "src/vip_fvs/multi_source_retrieval.py"
+        ],
+        "recorded_write_domain_citation": {
+          "path": ".orchestration/remaining-work/prompts/H3-C05/core.json",
+          "blob_sha": "c710e4f7446bf562aa34a9506d21d3cf3ba02219",
+          "json_pointer": "/prompt_core/write_domain",
+          "values_verbatim": [
+            "src/vip_fvs/multi_source_retrieval.py",
+            "src/vip_fvs/real_source_service.py",
+            "src/vip_fvs/cli.py",
+            "tests/vip_fvs/integration/test_multi_source_retrieval.py",
+            ".orchestration/remaining-work/runs/H3-C05/"
+          ],
+          "role": "POSITIVE_RECORDED_WRITE_DOMAIN"
+        },
+        "accepted_lineage_evidence": {
+          "candidate_sha": "9a943748d04de418d25dc3e09a9d19bf6f539d6f",
+          "candidate_tree_sha": "9216e2f20c24eab58377d5bf6085ca996b4ba519",
+          "exact_path_blob_map": [
+            {
+              "path": "src/vip_fvs/multi_source_retrieval.py",
+              "accepted_blob_sha": "0e0487815de35efb4050bde6577c6db324148c2e",
+              "candidate_tree_blob_match": true
+            }
+          ],
+          "candidate_and_tree_immutable_refs": true,
+          "atlas_status": "VERIFIED",
+          "owner_authorization_receipt_path": "docs/decisions/2026-10-17-h3-c05-source-authorization-owner-decision.json",
+          "owner_authorization_receipt_blob_sha": "bb3043b2ee2b172a0b0433389801553a067f1803",
+          "prior_denial_preserved": {
+            "path": "docs/decisions/2026-10-11-h3-c05-source-authorization-owner-disposition.json",
+            "blob_sha": "5185a2d891e9b3379f216b9aaacf388479a8beb6",
+            "disposition": "UPHOLD_UNAUTHORIZED_PRESERVED; prospectively superseded for this exact path/blob only"
+          }
+        },
+        "historical_presence_does_not_grant_current_write_authority": true
       }
     ],
     "roots_with_src_outputs_wholly_within_baseline": [

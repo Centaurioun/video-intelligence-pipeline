@@ -5035,7 +5035,7 @@
   "owner_authorization_ref_normalization_20260925": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/source-presence-and-g-test-ownership-normalization-20260925-v1.json",
   "authority_normalization_20260925": {
     "record_path": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/source-presence-and-g-test-ownership-normalization-20260925-v1.json",
-    "record_blob_sha": "3edb52c62f51df1ff2d18d98035bcff20961b07d",
+    "record_blob_sha": "9f945a80b45ed16b4ae32f78435992035ba6314c",
     "record_schema_version": "portfolio-authority-normalization.v1",
     "record_type": "OWNER_AUTHORIZED_PORTFOLIO_AUTHORITY_NORMALIZATION",
     "status": "OWNER_AUTHORIZED",
@@ -5163,7 +5163,7 @@
   "authority_normalization_amendments_20260925": [
     {
       "record_path": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/root-g-test-path-scope-amendment-20260925-v1.json",
-      "record_blob_sha": "81108a47a98e8bb92fe8f0965124210142b6157e",
+      "record_blob_sha": "9c4991a711eec819185f88b4be6d8fb41a779a02",
       "record_schema_version": "portfolio-authority-normalization-amendment.v1",
       "record_type": "OWNER_AUTHORIZED_AUTHORITY_NORMALIZATION_AMENDMENT",
       "record_id": "root-g-test-path-scope-amendment-20260925-v1",
@@ -5172,7 +5172,7 @@
       "amendment_ordinal": 1,
       "relationship": "ADDITIVE_EXACT_PATH_SCOPE_EXTENSION",
       "amends_record_path": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/source-presence-and-g-test-ownership-normalization-20260925-v1.json",
-      "amends_record_blob_sha": "3edb52c62f51df1ff2d18d98035bcff20961b07d",
+      "amends_record_blob_sha": "9f945a80b45ed16b4ae32f78435992035ba6314c",
       "amended_record_rewritten": false,
       "amended_record_deleted": false,
       "amended_record_preserved": true,
@@ -5255,7 +5255,7 @@
     },
     {
       "record_path": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/root-h-test-path-allocation-20260925-v1.json",
-      "record_blob_sha": "1b538e6e50fc222aaf78512f0455318be760c5e3",
+      "record_blob_sha": "58882a4078737ab730360b928d96882eb53a710f",
       "record_schema_version": "portfolio-authority-normalization-amendment.v1",
       "record_type": "OWNER_AUTHORIZED_AUTHORITY_NORMALIZATION_AMENDMENT",
       "record_id": "root-h-test-path-allocation-20260925-v1",
@@ -5265,7 +5265,7 @@
       "amendment_kind": "EXACT_PATH_FUTURE_TEST_ALLOCATION",
       "relationship": "ADDITIVE_EXACT_PATH_ALLOCATION",
       "amends_record_path": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/source-presence-and-g-test-ownership-normalization-20260925-v1.json",
-      "amends_record_blob_sha": "3edb52c62f51df1ff2d18d98035bcff20961b07d",
+      "amends_record_blob_sha": "9f945a80b45ed16b4ae32f78435992035ba6314c",
       "prior_records_rewritten": false,
       "history_rewritten": false,
       "authorization_source": "Explicit owner-supplied 'Admin Allocation for Root-H Exact Test Path' prompt delivered to the existing portfolio/bootstrap-admin authority-normalization session, 2026-09-25: additive exact-path allocation for that one future test file only.",
@@ -5343,7 +5343,7 @@
     },
     {
       "record_path": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/root-o-post-baseline-source-presence-amendment-20260926-v1.json",
-      "record_blob_sha": "f724092913fea67b77383efcf173a98577836fa1",
+      "record_blob_sha": "8a377b6a4d79351139101124b4971a53ae7398d3",
       "record_schema_version": "portfolio-authority-normalization-amendment.v1",
       "record_type": "OWNER_AUTHORIZED_AUTHORITY_NORMALIZATION_AMENDMENT",
       "record_id": "root-o-post-baseline-source-presence-amendment-20260926-v1",
@@ -5354,7 +5354,7 @@
       "relationship": "ADDITIVE_HISTORICAL_SOURCE_PRESENCE_ONLY",
       "problem_id": "PROB-ROOT-O-002",
       "amends_record_path": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/source-presence-and-g-test-ownership-normalization-20260925-v1.json",
-      "amends_record_blob_sha": "3edb52c62f51df1ff2d18d98035bcff20961b07d",
+      "amends_record_blob_sha": "9f945a80b45ed16b4ae32f78435992035ba6314c",
       "previous_amends_record_blob_sha": "166667bb224b46a7f97c51304bb1723424b896dd",
       "amends_record_blob_sha_repointed_on": "2026-09-26",
       "amends_record_blob_sha_repoint_reason": "this amendment's amended-record link names the ADVANCED base record; the previous blob is preserved separately in previous_amends_record_blob_sha",
@@ -5446,7 +5446,7 @@
     },
     {
       "record_path": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/accepted-source-historical-presence-amendment-20261003-v1.json",
-      "record_blob_sha": "a913d8cd3fe75c37e5c5bb27cef982661cf68bc8",
+      "record_blob_sha": "46954f2a8d67de9983461104a1aa262d5121defc",
       "record_schema_version": "portfolio-authority-normalization-amendment.v1",
       "record_type": "OWNER_AUTHORIZED_AUTHORITY_NORMALIZATION_AMENDMENT",
       "record_id": "accepted-source-historical-presence-amendment-20261003-v1",
@@ -5455,13 +5455,13 @@
       "amendment_ordinal": 4,
       "relationship": "ADDITIVE_EXACT_PATH_HISTORICAL_PRESENCE",
       "amends_record_path": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/source-presence-and-g-test-ownership-normalization-20260925-v1.json",
-      "amends_record_blob_sha": "3edb52c62f51df1ff2d18d98035bcff20961b07d",
+      "amends_record_blob_sha": "9f945a80b45ed16b4ae32f78435992035ba6314c",
       "amends_record_blob_sha_reconciliation_from": "e84758de42732de21ef60352b5df2e8dc5d1e746",
       "amends_record_blob_sha_reconciliation_authoritative_content_changed": false
     },
     {
       "record_path": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/accepted-source-historical-presence-amendment-20261008-v1.json",
-      "record_blob_sha": "6c7014ed7e6cb186b04b83ef21772443771e60a1",
+      "record_blob_sha": "998770774e6f8d855a2078d36893757f76976a80",
       "record_schema_version": "portfolio-authority-normalization-amendment.v1",
       "record_type": "OWNER_AUTHORIZED_AUTHORITY_NORMALIZATION_AMENDMENT",
       "record_id": "accepted-source-historical-presence-amendment-20261008-v1",
@@ -5470,17 +5470,30 @@
       "amendment_ordinal": 5,
       "relationship": "ADDITIVE_EXACT_PATH_HISTORICAL_PRESENCE",
       "amends_record_path": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/source-presence-and-g-test-ownership-normalization-20260925-v1.json",
-      "amends_record_blob_sha": "3edb52c62f51df1ff2d18d98035bcff20961b07d"
+      "amends_record_blob_sha": "9f945a80b45ed16b4ae32f78435992035ba6314c"
     },
     {
       "record_path": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/accepted-source-historical-presence-amendment-20261008-ordinal6-v1.json",
-      "record_blob_sha": "a28193a70c674d19628a2c15ec4e0aa7610f0ab4",
+      "record_blob_sha": "14abfc44e777b64ab0f5aa888dfab8ad67673992",
       "record_schema_version": "portfolio-authority-normalization-amendment.v1",
       "record_type": "OWNER_AUTHORIZED_AUTHORITY_NORMALIZATION_AMENDMENT",
       "record_id": "accepted-source-historical-presence-amendment-20261008-ordinal6-v1",
       "status": "OWNER_AUTHORIZED",
       "amendment_ordinal": 6,
-      "amends_record_blob_sha": "3edb52c62f51df1ff2d18d98035bcff20961b07d"
+      "amends_record_blob_sha": "9f945a80b45ed16b4ae32f78435992035ba6314c"
+    },
+    {
+      "record_path": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/accepted-source-historical-presence-amendment-20261018-ordinal7-v1.json",
+      "record_blob_sha": "dc076e5edfb80e2ec99e58983224a4d2af220427",
+      "record_schema_version": "portfolio-authority-normalization-amendment.v1",
+      "record_type": "OWNER_AUTHORIZED_AUTHORITY_NORMALIZATION_AMENDMENT",
+      "record_id": "accepted-source-historical-presence-amendment-20261018-ordinal7-v1",
+      "status": "OWNER_AUTHORIZED",
+      "applied_on": "2026-10-18",
+      "amendment_ordinal": 7,
+      "relationship": "ADDITIVE_EXACT_PATH_HISTORICAL_PRESENCE",
+      "amends_record_path": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/source-presence-and-g-test-ownership-normalization-20260925-v1.json",
+      "amends_record_blob_sha": "9f945a80b45ed16b4ae32f78435992035ba6314c"
     }
   ],
   "owner_authorization_ref_root_n_expansion_20260926": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/root-n-software-torrent-integrator-authorization-20260926-v1.json",

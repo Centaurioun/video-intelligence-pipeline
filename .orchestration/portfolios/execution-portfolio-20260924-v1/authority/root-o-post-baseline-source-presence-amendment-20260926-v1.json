@@ -41,7 +41,7 @@
   },
   "amends": {
     "amended_record_path": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/source-presence-and-g-test-ownership-normalization-20260925-v1.json",
-    "amended_record_blob_sha": "3edb52c62f51df1ff2d18d98035bcff20961b07d",
+    "amended_record_blob_sha": "9f945a80b45ed16b4ae32f78435992035ba6314c",
     "previous_amended_record_blob_sha": "6112c13894ca03410931f15622aca2e08d0b53e2",
     "previous_amended_record_introduced_at_commit": "5e638ae816293a49891810af8d49246c92a95545",
     "advance_commit": "SEE_THE_ADMIN_COMMIT_CARRYING_THIS_RECORD",
@@ -305,7 +305,7 @@
     "reason": "link-only reconciliation required by base-record advance",
     "authoritative_content_changed": false
   },
-  "amends_record_blob_sha": "3edb52c62f51df1ff2d18d98035bcff20961b07d",
+  "amends_record_blob_sha": "9f945a80b45ed16b4ae32f78435992035ba6314c",
   "base_link_reconciliation_20261008": {
     "ordinal": 5,
     "new_base_blob_sha": "4f8e205e592b86f0a368f6a9d714f17d51614f94",

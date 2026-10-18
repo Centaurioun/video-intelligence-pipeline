@@ -1,0 +1,124 @@
+{
+  "schema_version": "portfolio-authority-normalization-amendment.v1",
+  "record_type": "OWNER_AUTHORIZED_AUTHORITY_NORMALIZATION_AMENDMENT",
+  "record_id": "accepted-source-historical-presence-amendment-20261018-ordinal7-v1",
+  "status": "OWNER_AUTHORIZED",
+  "applied_on": "2026-10-18",
+  "portfolio_id": "execution-portfolio-20260924-v1",
+  "admin_branch": "execution/execution-portfolio-20260924-v1/bootstrap",
+  "admin_base_sha": "d766def9d22978328e8767ce7cc769956f41df15",
+  "amendment_ordinal": 7,
+  "amendment_kind": "ADDITIVE_EXACT_PATH_HISTORICAL_PRESENCE",
+  "relationship": "ADDITIVE_EXACT_PATH_HISTORICAL_PRESENCE",
+  "scope": "ONLY_THESE_TWO_EXACT_PATHS",
+  "scope_statement": "Provenance-only historical source presence for exactly src/gate2/measure.py and src/vip_fvs/multi_source_retrieval.py. HISTORICAL_PRESENCE != CURRENT_WRITE_AUTHORITY.",
+  "owner_authorization_source": {
+    "authority_class": "EXPLICIT_OWNER_DIRECTION_PUBLICATION",
+    "description": "Owner publication decision 2026-10-18 authorizes trusted-ref publication of this exact nine-path ordinal-7 content. Effective AUTH7 binding remains a separate post-publication Owner action.",
+    "recorded_on": "2026-10-18",
+    "receipt_path": "docs/decisions/2026-10-18-h3-g02-ordinal7-publication-owner-decision.json",
+    "receipt_blob_sha": "e06374e10684cf89edc4216ab3008496fb0caa6d",
+    "receipt_sha256": "30f65c3d9b981129782c668bc6af2c3e69cffe2dce36d6362b781aad7d1fec0e",
+    "authorization_scope": "ORDINAL7_PUBLICATION_AUTHORIZED_CONTENT",
+    "trusted_ref_publication_authorized": true,
+    "auth7_head_binding_authorized": false,
+    "required_separate_owner_decision": false,
+    "required_separate_head_binding": true,
+    "supersedes_staging_candidate": "407fcb0099580b12ee47d3d377043b1f85d5ac8a",
+    "staging_only_provenance_present": false
+  },
+  "amends": {
+    "amended_record_path": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/source-presence-and-g-test-ownership-normalization-20260925-v1.json",
+    "amended_record_blob_sha": "9f945a80b45ed16b4ae32f78435992035ba6314c",
+    "previous_amended_record_blob_sha": "3edb52c62f51df1ff2d18d98035bcff20961b07d",
+    "amendment_type": "ADDITIVE_EXACT_PATH_HISTORICAL_PRESENCE",
+    "amended_record_advanced_at_same_path": true,
+    "amended_record_rewritten": false,
+    "amended_record_deleted": false,
+    "amended_record_preserved": true,
+    "previous_amended_record_blob_remains_resolvable": true,
+    "history_rewritten": false
+  },
+  "exact_historical_presence_added": {
+    "extent": "ONLY_THESE_TWO_EXACT_PATHS",
+    "list_is_closed": true,
+    "wildcard_future_grant": false,
+    "paths": [
+      {
+        "path": "src/gate2/measure.py",
+        "accepted_blob_sha": "c8d68e019d7b4340346f02162fd2e0cc8c7c936d",
+        "mode": "100644"
+      },
+      {
+        "path": "src/vip_fvs/multi_source_retrieval.py",
+        "accepted_blob_sha": "0e0487815de35efb4050bde6577c6db324148c2e",
+        "mode": "100644"
+      }
+    ],
+    "lineage_evidence": [
+      {
+        "root_id": "H3-F01",
+        "candidate_sha": "345f9526d54f4fbd582c15f4b0f613bc8ab3996e",
+        "candidate_tree_sha": "daea7e43cfae051a56927daaf51da5e2a221759d",
+        "exact_path_blob_map": [
+          {
+            "path": "src/gate2/measure.py",
+            "accepted_blob_sha": "c8d68e019d7b4340346f02162fd2e0cc8c7c936d",
+            "mode": "100644"
+          }
+        ],
+        "positive_exact_domain_citation": {
+          "path": ".orchestration/remaining-work/prompts/H3-F01/core.json",
+          "blob_sha": "47f4126be69d512304d3f31b86c9d535ff9bf4b1",
+          "json_pointer": "/prompt_core/write_domain",
+          "values_verbatim": [
+            "src/gate2/__init__.py",
+            "src/gate2/measure.py",
+            "src/gate2/preregistration.py",
+            "schemas/gate2/measurement.json",
+            "schemas/gate2/preregistration.json",
+            "tests/gate2/unit/test_measure.py",
+            "tests/gate2/unit/test_preregistration.py",
+            "tests/gate2/integration/test_preregistration_contract.py",
+            ".orchestration/remaining-work/runs/H3-F01/"
+          ]
+        }
+      },
+      {
+        "root_id": "H3-C05",
+        "candidate_sha": "9a943748d04de418d25dc3e09a9d19bf6f539d6f",
+        "candidate_tree_sha": "9216e2f20c24eab58377d5bf6085ca996b4ba519",
+        "exact_path_blob_map": [
+          {
+            "path": "src/vip_fvs/multi_source_retrieval.py",
+            "accepted_blob_sha": "0e0487815de35efb4050bde6577c6db324148c2e",
+            "mode": "100644"
+          }
+        ],
+        "positive_exact_domain_citation": {
+          "path": ".orchestration/remaining-work/prompts/H3-C05/core.json",
+          "blob_sha": "c710e4f7446bf562aa34a9506d21d3cf3ba02219",
+          "json_pointer": "/prompt_core/write_domain",
+          "values_verbatim": [
+            "src/vip_fvs/multi_source_retrieval.py",
+            "src/vip_fvs/real_source_service.py",
+            "src/vip_fvs/cli.py",
+            "tests/vip_fvs/integration/test_multi_source_retrieval.py",
+            ".orchestration/remaining-work/runs/H3-C05/"
+          ]
+        }
+      }
+    ]
+  },
+  "historical_presence_confers_write_authority": false,
+  "grants_current_write_authority": false,
+  "preserved": {
+    "current_implementation_write_authority_changed": false,
+    "verifier_semantics_changed": false,
+    "schemas_changed": false,
+    "product_source_or_tests_changed": false,
+    "canonical_main_changed": false,
+    "wildcard_or_directory_authority_created": false,
+    "history_rewritten": false
+  }
+}
