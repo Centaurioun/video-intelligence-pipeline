@@ -90,7 +90,7 @@ def _measured_residual(transform,sample,hop=None):
     observed=_deltas(sample)
     n=min(len(declared),len(observed))
     if n==0: return None
-    for i in range(n): total+=abs(declared[i]-observed[i])
+    total+=sum(abs(declared[i]-observed[i]) for i in range(n))
     total+=abs(len(declared)-len(observed))
     return total
 
