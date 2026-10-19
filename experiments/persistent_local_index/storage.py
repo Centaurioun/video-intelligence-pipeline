@@ -455,6 +455,12 @@ def append_source_segment(
             f"COMMITTED_ROWS_BYTES_DISAGREE:rows={committed_rows}:bytes={committed_bytes}"
         )
 
+    mirror = read_manifest_committed_rows(load_manifest(paths.manifest))
+    if mirror > committed_rows:
+        raise ValueError(
+            f"MANIFEST_COMMITTED_ROWS_AHEAD_OF_SQLITE:{mirror}>{committed_rows}"
+        )
+
     physical = paths.vectors.stat().st_size if paths.vectors.exists() else 0
     if physical < committed_bytes:
         raise ValueError(f"VECTOR_FILE_SHORTER_THAN_COMMITTED:{physical}<{committed_bytes}")

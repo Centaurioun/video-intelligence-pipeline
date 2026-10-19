@@ -482,6 +482,37 @@ def test_manifest_mirror_larger_than_sqlite_fails_closed(paths: GenerationPaths)
     conn.close()
 
 
+def test_direct_append_fails_closed_before_mutation_when_manifest_ahead(paths: GenerationPaths):
+    import json
+
+    conn = connect_db(paths)
+    append_source_segment(
+        paths, conn, source_sha256="a" * 64, source_metadata=_meta(),
+        samples=_samples(1), normalized_vectors=_vectors(1, seed=145),
+        expected_dim=768,
+    )
+    # Simulate a manifest that claims more committed data than SQLite, plus a
+    # crash tail which append must leave untouched on this inconsistent state.
+    raw = json.loads(paths.manifest.read_text(encoding="utf-8"))
+    raw["committed_rows"] = 2
+    paths.manifest.write_text(json.dumps(raw, indent=2) + "\n", encoding="utf-8")
+    with paths.vectors.open("ab") as handle:
+        handle.write(b"tail")
+    before_vectors = paths.vectors.read_bytes()
+    before_manifest = paths.manifest.read_bytes()
+    before_counts = read_committed_counts(conn)
+    with pytest.raises(ValueError, match="MANIFEST_COMMITTED_ROWS_AHEAD_OF_SQLITE"):
+        append_source_segment(
+            paths, conn, source_sha256="b" * 64, source_metadata=_meta(),
+            samples=_samples(1, start_pts=900000), normalized_vectors=_vectors(1, seed=146),
+            expected_dim=768,
+        )
+    assert paths.vectors.read_bytes() == before_vectors
+    assert read_committed_counts(conn) == before_counts
+    assert paths.manifest.read_bytes() == before_manifest
+    conn.close()
+
+
 def test_db_commit_failure_leaves_uncommitted_tail(paths: GenerationPaths):
     """A failed transaction must not advance authority; the tail is truncated later."""
     conn = connect_db(paths)
