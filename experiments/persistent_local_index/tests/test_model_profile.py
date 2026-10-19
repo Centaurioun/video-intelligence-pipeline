@@ -19,12 +19,14 @@ from persistent_local_index.model_space import semantic_space_id
 def _profile(
     profile_id: str = "vip-v2-siglip2-base-224",
     *,
+    text_preprocessing_contract: str | None = None,
     processor_digest: str = "a" * 64,
     image_preprocessing_digest: str = "b" * 64,
     precision_policy_id: str = "siglip2-fp16-compute-fp32-output",
     precision_policy_version: int = 1,
 ) -> ModelProfile:
     if profile_id == "vip-v1-siglip-base-224":
+        default_text_contract = "padding=max_length"
         return ModelProfile(
             profile_id=profile_id,
             model_id="google/siglip-base-patch16-224",
@@ -34,7 +36,11 @@ def _profile(
             processor_asset_digests=(("processor", "4806b21bbf8b71362f21a021f2be993f6339e67c212f776f73b03b8f12ea7980"),),
             processor_digest="4806b21bbf8b71362f21a021f2be993f6339e67c212f776f73b03b8f12ea7980",
             image_preprocessing_digest="d11ccb80f15d358a11bdb070e92e2d889005874b7db15823d5f10d9b2533b14a",
-            text_preprocessing_contract="padding=max_length",
+            text_preprocessing_contract=(
+                default_text_contract
+                if text_preprocessing_contract is None
+                else text_preprocessing_contract
+            ),
             image_size=224,
             patch_size=16,
             embedding_dim=768,
@@ -49,10 +55,12 @@ def _profile(
         model_id, family, dim, size, patch, loader = (
             "google/siglip2-so400m-patch14-384", "siglip2", 1152, 384, 14, "siglip2-auto"
         )
+        default_text_contract = "vip-v2-siglip2-so400m-384:text-synthetic:v1"
     else:
         model_id, family, dim, size, patch, loader = (
             "google/siglip2-base-patch16-224", "siglip2", 768, 224, 16, "siglip2-auto"
         )
+        default_text_contract = "vip-v2-siglip2-base-224:text-synthetic:v1"
     assets = (("tokenizer.json", processor_digest),)
     processor_payload = json.dumps(
         {
@@ -72,7 +80,11 @@ def _profile(
         processor_asset_digests=assets,
         processor_digest=hashlib.sha256(processor_payload.encode("utf-8")).hexdigest(),
         image_preprocessing_digest=image_preprocessing_digest,
-        text_preprocessing_contract="lowercase=true;padding=max_length;truncation=true;max_length=64;pad_side=right;attention_mask=true;pooling=eos",
+        text_preprocessing_contract=(
+            default_text_contract
+            if text_preprocessing_contract is None
+            else text_preprocessing_contract
+        ),
         image_size=size,
         patch_size=patch,
         embedding_dim=dim,
@@ -117,6 +129,103 @@ def test_v1_and_v2_base_768_spaces_never_match():
     v2 = profile_semantic_space(_profile())
     assert v1.embedding_dim == v2.embedding_dim == 768
     assert semantic_space_id(v1) != semantic_space_id(v2)
+
+
+@pytest.mark.parametrize(
+    ("profile_id", "contract"),
+    [
+        ("vip-v1-siglip-base-224", "padding=max_length"),
+        ("vip-v2-siglip2-base-224", "vip-v2-siglip2-base-224:text-synthetic:v1"),
+        (
+            "vip-v2-siglip2-so400m-384",
+            "vip-v2-siglip2-so400m-384:text-synthetic:v1",
+        ),
+    ],
+)
+def test_owner_approved_text_contract_identity_is_accepted_for_its_profile(profile_id, contract):
+    profile = _profile(profile_id, text_preprocessing_contract=contract)
+    validate_model_profile(profile)
+    assert profile_semantic_space(profile).text_preprocessing_contract == contract
+
+
+@pytest.mark.parametrize(
+    "contract",
+    [
+        "",
+        "arbitrary=unsupported;tokenizer=maybe",
+        "padding=max_length",
+        " VIP-V2-SIGLIP2-BASE-224:TEXT-SYNTHETIC:V1",
+        " vip-v2-siglip2-base-224:text-synthetic:v1",
+        "vip-v2-siglip2-base-224:text-synthetic:v1 ",
+    ],
+)
+def test_v2_profile_rejects_unlisted_text_contract_identity(contract):
+    with pytest.raises(ValueError, match="MODEL_PROFILE_TEXT_CONTRACT_INVALID"):
+        validate_model_profile(_profile(text_preprocessing_contract=contract))
+
+
+def test_v1_profile_rejects_text_contract_outside_preserved_identity():
+    with pytest.raises(ValueError, match="MODEL_PROFILE_TEXT_CONTRACT_INVALID"):
+        validate_model_profile(
+            _profile(
+                "vip-v1-siglip-base-224",
+                text_preprocessing_contract="padding=longest",
+            )
+        )
+
+
+@pytest.mark.parametrize(
+    ("profile_id", "other_profile_contract"),
+    [
+        (
+            "vip-v2-siglip2-base-224",
+            "vip-v2-siglip2-so400m-384:text-synthetic:v1",
+        ),
+        (
+            "vip-v2-siglip2-so400m-384",
+            "vip-v2-siglip2-base-224:text-synthetic:v1",
+        ),
+    ],
+)
+def test_v2_text_contract_identity_cannot_be_reused_across_profiles(
+    profile_id, other_profile_contract
+):
+    with pytest.raises(ValueError, match="MODEL_PROFILE_TEXT_CONTRACT_INVALID"):
+        validate_model_profile(
+            _profile(profile_id, text_preprocessing_contract=other_profile_contract)
+        )
+
+
+def test_v2_text_contract_identity_rejects_unrecognized_version():
+    with pytest.raises(ValueError, match="MODEL_PROFILE_TEXT_CONTRACT_INVALID"):
+        validate_model_profile(
+            _profile(
+                text_preprocessing_contract="vip-v2-siglip2-base-224:text-synthetic:v2"
+            )
+        )
+
+
+def test_changing_text_contract_identity_changes_semantic_space_id():
+    space = profile_semantic_space(_profile())
+    changed_identity = replace(
+        space,
+        text_preprocessing_contract="vip-v2-siglip2-base-224:text-synthetic:v2",
+    )
+    assert semantic_space_id(changed_identity) != semantic_space_id(space)
+
+
+def test_three_profile_spaces_preserve_distinct_dimensions_and_identities():
+    v1 = profile_semantic_space(_profile("vip-v1-siglip-base-224"))
+    v2_base = profile_semantic_space(_profile("vip-v2-siglip2-base-224"))
+    so400m = profile_semantic_space(_profile("vip-v2-siglip2-so400m-384"))
+
+    assert v1.embedding_dim == v2_base.embedding_dim == 768
+    assert so400m.embedding_dim == 1152
+    assert profile_row_width_bytes(_profile("vip-v1-siglip-base-224")) == 3072
+    assert profile_row_width_bytes(_profile("vip-v2-siglip2-base-224")) == 3072
+    assert profile_row_width_bytes(_profile("vip-v2-siglip2-so400m-384")) == 4608
+    identities = {semantic_space_id(v1), semantic_space_id(v2_base), semantic_space_id(so400m)}
+    assert len(identities) == 3
 
 
 def test_so400m_profile_width_is_4608_bytes():
