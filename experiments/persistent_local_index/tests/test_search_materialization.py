@@ -29,7 +29,6 @@ import numpy as np
 import pytest
 
 import persistent_local_index.search as search
-import persistent_local_index.storage as storage
 from persistent_local_index.search import (
     SearchHit,
     exact_top_k,
@@ -120,7 +119,6 @@ def _synthetic_index(
     *,
     active_from: int | None = None,
     embedding_dim: int = 768,
-    monkeypatch=None,
 ):
     """Write a real generation through the storage contract. No media involved.
 
@@ -155,16 +153,6 @@ def _synthetic_index(
             for row_id in range(rows)
         ]
     ).astype(np.float32)
-    if embedding_dim != 768:
-        if monkeypatch is None:
-            raise AssertionError("wide synthetic fixture requires validator isolation")
-        # T2 owns storage's fixed-width validation. Bypass that one validator
-        # only in this fixture so these tests exercise T3 search independently.
-        monkeypatch.setattr(
-            storage,
-            "_validate_vectors",
-            lambda values, expected_rows: np.asarray(values, dtype=np.float32),
-        )
     conn = connect_db(generation)
     try:
         append_source_segment(
@@ -184,6 +172,7 @@ def _synthetic_index(
             },
             samples=samples,
             normalized_vectors=vectors,
+            expected_dim=embedding_dim,
             stream_index=0,
         )
         with conn:
@@ -214,10 +203,10 @@ def _deterministic_vector(seed: str, dimensions: int) -> np.ndarray:
 
 @pytest.mark.parametrize("embedding_dim", [768, 1152])
 def test_query_uses_profile_dimension_for_deterministic_exact_top_k(
-    tmp_path: Path, embedding_dim: int, monkeypatch
+    tmp_path: Path, embedding_dim: int
 ):
     index_root, spec, generation = _synthetic_index(
-        tmp_path, rows=3, embedding_dim=embedding_dim, monkeypatch=monkeypatch
+        tmp_path, rows=3, embedding_dim=embedding_dim
     )
     vectors = np.stack(
         [
@@ -258,10 +247,10 @@ def test_query_uses_profile_dimension_for_deterministic_exact_top_k(
 
 
 def test_query_rejects_text_vector_width_mismatch_before_scoring(
-    tmp_path: Path, monkeypatch
+    tmp_path: Path
 ):
     index_root, spec, _ = _synthetic_index(
-        tmp_path, rows=2, embedding_dim=1152, monkeypatch=monkeypatch
+        tmp_path, rows=2, embedding_dim=1152
     )
     with pytest.raises(ValueError, match="QUERY_DIMENSION_MISMATCH:768!=1152"):
         query_generation(
@@ -274,10 +263,10 @@ def test_query_rejects_text_vector_width_mismatch_before_scoring(
 
 
 def test_query_rejects_sibling_semantic_space_before_embedding(
-    tmp_path: Path, monkeypatch
+    tmp_path: Path
 ):
     index_root, _, _ = _synthetic_index(
-        tmp_path, rows=1, embedding_dim=1152, monkeypatch=monkeypatch
+        tmp_path, rows=1, embedding_dim=1152
     )
     called = []
 
