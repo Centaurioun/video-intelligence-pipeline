@@ -128,15 +128,6 @@ def _establish_capture_binding(application, context, build_context) -> None:
         projection._release_origin_graph(session)
 
 
-def _capture_eligibility(binding) -> bool:
-    if type(binding) is not _CaptureBinding:
-        return False
-    with _SOURCE_LIFECYCLE_LOCK:
-        exact = _CAPTURE_BINDINGS.get(id(binding.application)) is binding
-        eligible = binding.state == "ELIGIBLE" and binding.session is not None
-    return exact and eligible and _registered_application_record(binding.application, binding.context)
-
-
 def _begin_capture(application) -> _CaptureBinding:
     with _SOURCE_LIFECYCLE_LOCK:
         binding = _CAPTURE_BINDINGS.get(id(application))
