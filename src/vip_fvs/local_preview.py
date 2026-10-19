@@ -741,7 +741,7 @@ class LocalPreviewAdapter:
         manifest = temp_dir / "concat-list.txt"
         def concat_quote(path: Path) -> str:
             return "'" + str(path).replace("'", "'\\''") + "'"
-        manifest.write_text("".join(f"file {concat_quote(segment)}\n" for segment in segment_paths), encoding="utf-8")
+        manifest.write_text("".join([f"file {concat_quote(segment)}\n" for segment in segment_paths]), encoding="utf-8")
         concat_argv = [str(ffmpeg), "-v", "error", "-nostdin", "-f", "concat", "-safe", "0", "-i", str(manifest),
                        "-c", "copy", "-video_track_timescale", str(timebase[1]), "-an", "-f", "mp4", str(temp)]
         ffmpeg_commands.append(concat_argv)
