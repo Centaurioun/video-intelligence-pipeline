@@ -1,7 +1,8 @@
 """Closed, model-free identity contract for VIP's three representation profiles.
 
 Profiles describe identity only. They do not load models, inspect local bundles,
-authorize source access, or provide a remote acquisition path.
+authorize source access, or provide a remote acquisition path. The V2 text IDs
+below are synthetic identity labels, not validated tokenizer specifications.
 """
 from __future__ import annotations
 
@@ -33,6 +34,11 @@ _SUPPORTED_PRECISION_POLICY_VERSIONS = {
     "siglip2-fp16-compute-fp32-output": frozenset({1}),
     "siglip2-fp32-compute-fp32-output": frozenset({1}),
     "siglip2-q4-mixed-272-328-group32-fp16-compute": frozenset({1}),
+}
+_TEXT_CONTRACT_IDENTITIES = {
+    "vip-v1-siglip-base-224": "padding=max_length",
+    "vip-v2-siglip2-base-224": "vip-v2-siglip2-base-224:text-synthetic:v1",
+    "vip-v2-siglip2-so400m-384": "vip-v2-siglip2-so400m-384:text-synthetic:v1",
 }
 
 
@@ -96,7 +102,11 @@ def validate_model_profile(profile: ModelProfile) -> None:
     ):
         if not _is_digest(value):
             raise ValueError(f"MODEL_PROFILE_DIGEST_INVALID:{field}")
-    if not profile.text_preprocessing_contract or "NOT_OBSERVED" in profile.text_preprocessing_contract:
+    if (
+        type(profile.text_preprocessing_contract) is not str
+        or profile.text_preprocessing_contract
+        != _TEXT_CONTRACT_IDENTITIES[profile.profile_id]
+    ):
         raise ValueError("MODEL_PROFILE_TEXT_CONTRACT_INVALID")
     if (
         not isinstance(profile.device_backend, str)
@@ -113,6 +123,12 @@ def validate_model_profile(profile: ModelProfile) -> None:
         or profile.precision_policy_version not in supported_versions
     ):
         raise ValueError("MODEL_PROFILE_PRECISION_VERSION_INVALID")
+    if profile.profile_id == "vip-v1-siglip-base-224" and (
+        profile.device_backend != "cpu"
+        or profile.precision_policy_id != "v1-float32"
+        or profile.precision_policy_version != 1
+    ):
+        raise ValueError("MODEL_PROFILE_V1_REPRESENTATION_POLICY_UNSUPPORTED")
     assets = profile.processor_asset_digests
     if not isinstance(assets, tuple) or not assets:
         raise ValueError("MODEL_PROFILE_ASSETS_INVALID")
