@@ -23,6 +23,9 @@ def _const_match(inst,const):
         return isinstance(inst,bool) and isinstance(const,bool) and inst is const
     return inst==const
 
+_EMPTY_TUPLE = ()
+_EMPTY_DICT = {}
+
 def _validate(inst,schema,path,errors):
     if not isinstance(schema,dict): return
     if "type" in schema:
@@ -34,14 +37,14 @@ def _validate(inst,schema,path,errors):
     if isinstance(inst,str) and "minLength" in schema and len(inst)<schema["minLength"]: errors.append(f"{path}: shorter than minLength {schema['minLength']}")
     if isinstance(inst,int) and not isinstance(inst,bool) and "minimum" in schema and inst<schema["minimum"]: errors.append(f"{path}: below minimum {schema['minimum']}")
     if isinstance(inst,list) and "minItems" in schema and len(inst)<schema["minItems"]: errors.append(f"{path}: shorter than minItems {schema['minItems']}")
-    for clause in schema.get("allOf",[]):
+    for clause in schema.get("allOf",_EMPTY_TUPLE):
         if "if" in clause:
-            if not validate(inst,clause["if"],path): _validate(inst,clause.get("then",{}),path,errors)
+            if not validate(inst,clause["if"],path): _validate(inst,clause.get("then",_EMPTY_DICT),path,errors)
         else: _validate(inst,clause,path,errors)
     if isinstance(inst,dict):
-        for key in schema.get("required",[]):
+        for key in schema.get("required",_EMPTY_TUPLE):
             if key not in inst: errors.append(f"{path}: missing required {key!r}")
-        props=schema.get("properties",{})
+        props=schema.get("properties",_EMPTY_DICT)
         if schema.get("additionalProperties") is False:
             for key in inst:
                 if key not in props: errors.append(f"{path}: additional property {key!r} not admitted")
