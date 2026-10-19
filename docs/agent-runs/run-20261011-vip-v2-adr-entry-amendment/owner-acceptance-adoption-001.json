@@ -36,7 +36,7 @@
   "compatible_unchanged_contract_paths": [
     "docs/migrations/siglip2-post-completion/00_README_AND_ENTRYPOINT.md",
     "docs/migrations/siglip2-post-completion/25_FUTURE_CHATGPT_ORCHESTRATOR_HANDOFF.md",
-    "docs/superpowers/specs/2026-10-09-vip-v2-siglip2-migration-integration-design.md"
+    "docs/superpowers/specs/2026-10-09-vip-v2-siglip2-integration-design.md"
   ],
   "compatibility_check": {
     "current_canonical_main_commit": "dab471b768811a7c1e3791e4f79de4539bd12d33",
