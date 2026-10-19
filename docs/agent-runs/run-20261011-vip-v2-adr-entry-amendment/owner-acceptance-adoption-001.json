@@ -1,0 +1,76 @@
+{
+  "schema_version": "1.0.0",
+  "record_id": "VIP-V2-GATE-A-OWNER-ACCEPTANCE-ADOPTION-001",
+  "recorded_at": "2026-10-19",
+  "decision_scope": "ADR-0002 Gate A / Task 1-only preparatory implementation amendment and its coordinated subordinate contractual changes",
+  "owner_decision": {
+    "disposition": "ACCEPTED",
+    "source": "Owner instruction in the Codex Operations Controller conversation dated 2026-10-19",
+    "accepted_candidate_commit": "7276d97964d6d3970d6482ee683e5430bf5019e8",
+    "accepted_candidate_tree": "9d3f5043fcb6f760d6e4a735c3c635c833154440",
+    "independent_review_disposition": "READY_FOR_OWNER_REVIEW",
+    "independent_review_commit": "62df196914b405d6e89c4cf23e8900a6156c49fc",
+    "independent_review_path": "docs/agent-runs/run-20261011-vip-v2-adr-entry-amendment/reviews/independent-contract-amendment-review-002.md"
+  },
+  "coordinated_normative_paths": [
+    "docs/agent-runs/run-20261011-vip-v2-adr-entry-amendment/gate-a-activation-preconditions.json",
+    "docs/decisions/ADR-0002-post-completion-siglip2-migration-and-benchmark.md",
+    "docs/migrations/siglip2-post-completion/01_AUTHORITY_SCOPE_AND_ACTIVATION.md",
+    "docs/migrations/siglip2-post-completion/19_POST_COMPLETION_REFRESH_PROTOCOL.md",
+    "docs/migrations/siglip2-post-completion/24_FUTURE_CODEX_LAUNCH_PACKET.md",
+    "docs/migrations/siglip2-post-completion/26_COMPLETION_AND_MIGRATION_READINESS_CHECKLIST.md",
+    "docs/migrations/siglip2-post-completion/00_README_AND_ENTRYPOINT.md",
+    "docs/migrations/siglip2-post-completion/25_FUTURE_CHATGPT_ORCHESTRATOR_HANDOFF.md",
+    "docs/superpowers/specs/2026-10-09-vip-v2-siglip2-integration-design.md",
+    "docs/superpowers/plans/2026-10-09-vip-v2-siglip2-migration-implementation-plan.md"
+  ],
+  "candidate_changed_normative_paths": [
+    "docs/agent-runs/run-20261011-vip-v2-adr-entry-amendment/gate-a-activation-preconditions.json",
+    "docs/decisions/ADR-0002-post-completion-siglip2-migration-and-benchmark.md",
+    "docs/migrations/siglip2-post-completion/01_AUTHORITY_SCOPE_AND_ACTIVATION.md",
+    "docs/migrations/siglip2-post-completion/19_POST_COMPLETION_REFRESH_PROTOCOL.md",
+    "docs/migrations/siglip2-post-completion/24_FUTURE_CODEX_LAUNCH_PACKET.md",
+    "docs/migrations/siglip2-post-completion/26_COMPLETION_AND_MIGRATION_READINESS_CHECKLIST.md",
+    "docs/superpowers/plans/2026-10-09-vip-v2-siglip2-migration-implementation-plan.md"
+  ],
+  "compatible_unchanged_contract_paths": [
+    "docs/migrations/siglip2-post-completion/00_README_AND_ENTRYPOINT.md",
+    "docs/migrations/siglip2-post-completion/25_FUTURE_CHATGPT_ORCHESTRATOR_HANDOFF.md",
+    "docs/superpowers/specs/2026-10-09-vip-v2-siglip2-integration-design.md"
+  ],
+  "compatibility_check": {
+    "current_canonical_main_commit": "dab471b768811a7c1e3791e4f79de4539bd12d33",
+    "current_canonical_main_tree": "0a4d9093b283a200e12a6cef0d8a70d3daff6da5",
+    "reviewed_candidate_is_ancestor_of_current_main": true,
+    "adr_gate_a_section_sha256_candidate_and_main": "ed2883a9fb845e11e26452200f90cdf856fd661da35101c7d8884f007bf0d95d",
+    "checklist_gate_a_section_sha256_candidate_and_main": "3ef4b4a7ad6e5a7467173b95bdad763d932ab98ac1999a850aebd813127ddc9d",
+    "gate_a_activation_contract_json_identical_candidate_to_main": true,
+    "disposition": "COMPATIBLE",
+    "later_unaccepted_proposals": [
+      "ADR-0002 proposed model-free synthetic Tasks 2-5 amendment",
+      "ADR-0002 proposed native-Base Task 4/5 source-only exception",
+      "ADR-0002 proposed T9-SYN amendment",
+      "coordinated subordinate Task 2-5, native Task 4/5, and T9-SYN proposal sections"
+    ],
+    "later_proposals_status": "UNCHANGED_AND_NOT_ACCEPTED_BY_THIS_DECISION"
+  },
+  "canonical_adoption": {
+    "state": "PENDING_CANONICAL_ADOPTION_RECORD_MERGE",
+    "effective_when": "This forward-only record is merged into canonical main by the applicable separately authorized integration process.",
+    "scope": "Record acceptance and adoption of the exact reviewed Gate A / Task 1 amendment only; preserve all historical proposal and review records.",
+    "gate_a_activation": "INACTIVE_PENDING_FRESH_EXACT_MAIN_READINESS_DECISION_AND_INDEPENDENT_REVIEW",
+    "task1_execution_authorized": false
+  },
+  "required_next_gates": [
+    "Canonical adoption record merged through the applicable integration approval.",
+    "Fresh exact-main Task 1 scoped-readiness decision evaluates the 56 predicates, 13 refresh steps, Task 1-specific A-D criteria, and E-G applicability without upgrading qualified or blocked evidence.",
+    "Independent review accepts the exact readiness decision SHA/tree.",
+    "Separate explicit Owner authorization binds the accepted plan, exact Task 1 paths and operations, execution method, branch/base SHA, and expiry/supersession rules."
+  ],
+  "explicit_exclusions": [
+    "Task 2-5, native Task 4/5, and T9-SYN proposals are not accepted or activated.",
+    "No Task 1 source or test implementation is authorized by this record.",
+    "No model, processor, media, provider, benchmark, Gate promotion, production activity, or canonical-main direct modification is authorized by this record.",
+    "This record does not change Task 0, Gate B, F07, tokenizer, historical receipt, predicate, or refresh-step dispositions."
+  ]
+}
