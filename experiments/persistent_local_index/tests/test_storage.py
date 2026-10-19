@@ -567,3 +567,44 @@ def test_768_legacy_append_and_restart_preserved(tmp_path: Path):
     assert read_committed_counts(reopened) == (1, ROW_WIDTH)
     assert paths.vectors.stat().st_size == ROW_WIDTH
     reopened.close()
+
+
+def test_append_expected_dim_must_match_persisted_generation(tmp_path: Path):
+    paths = open_or_create_generation(tmp_path / "idx-1152", _spec(1152))
+    conn = connect_db(paths)
+    with pytest.raises(ValueError, match="GENERATION_DIMENSION_MISMATCH"):
+        append_source_segment(
+            paths, conn, source_sha256="v" * 64, source_metadata=_meta(),
+            samples=_samples(1), normalized_vectors=_vectors(1, seed=940),
+            expected_dim=768,
+        )
+    assert read_committed_counts(conn) == (0, 0)
+    assert paths.vectors.stat().st_size == 0
+    conn.close()
+
+
+def test_append_rejects_committed_row_byte_mismatch_before_truncating(tmp_path: Path):
+    paths = open_or_create_generation(tmp_path / "idx-1152", _spec(1152))
+    conn = connect_db(paths)
+    append_source_segment(
+        paths, conn, source_sha256="w" * 64, source_metadata=_meta(),
+        samples=_samples(1), normalized_vectors=_vectors_dim(1, 1152, seed=950),
+        expected_dim=1152,
+    )
+    with conn:
+        conn.execute(
+            "UPDATE generation_state SET committed_vector_bytes=? WHERE singleton=1",
+            (2 * 1152 * 4,),
+        )
+    with paths.vectors.open("ab") as handle:
+        handle.write(b"uncommitted-tail" * 512)
+    file_before = paths.vectors.read_bytes()
+    with pytest.raises(ValueError, match="COMMITTED_ROWS_BYTES_DISAGREE"):
+        append_source_segment(
+            paths, conn, source_sha256="x" * 64, source_metadata=_meta(),
+            samples=_samples(1), normalized_vectors=_vectors_dim(1, 1152, seed=960),
+            expected_dim=1152,
+        )
+    assert read_committed_counts(conn) == (1, 2 * 1152 * 4)
+    assert paths.vectors.read_bytes() == file_before
+    conn.close()

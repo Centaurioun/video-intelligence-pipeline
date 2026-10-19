@@ -27,6 +27,7 @@ from persistent_local_index.model_space import (
     generation_spec_from_manifest,
     load_manifest,
     read_manifest_committed_rows,
+    semantic_space_id,
     validate_manifest_compatibility,
     write_manifest,
 )
@@ -399,6 +400,30 @@ def _validate_vectors(
     return np.ascontiguousarray(array, dtype=np.float32)
 
 
+def _validate_generation_dimension(
+    paths: GenerationPaths, conn: sqlite3.Connection, expected_dim: int
+) -> int:
+    manifest = load_manifest(paths.manifest)
+    spec = generation_spec_from_manifest(manifest)
+    state = read_generation_state(conn)
+    if (
+        state["generation_id"] != spec.generation_id
+        or state["space_id"] != spec.space_id
+        or semantic_space_id(spec.space) != spec.space_id
+    ):
+        raise ValueError("GENERATION_MANIFEST_STATE_MISMATCH")
+    if spec.space.dtype != "float32":
+        raise ValueError(f"VECTOR_DTYPE_UNSUPPORTED:{spec.space.dtype}")
+    generation_dim = spec.space.embedding_dim
+    if type(generation_dim) is not int or generation_dim <= 0:
+        raise ValueError(f"VECTOR_DIM_INVALID:{generation_dim}")
+    if expected_dim != generation_dim:
+        raise ValueError(
+            f"GENERATION_DIMENSION_MISMATCH:expected={generation_dim}:found={expected_dim}"
+        )
+    return generation_dim
+
+
 def append_source_segment(
     paths: GenerationPaths,
     conn: sqlite3.Connection,
@@ -414,16 +439,21 @@ def append_source_segment(
 
     Returns the half-open ``[row_start, row_end)`` range of the new rows.
     """
+    generation_dim = _validate_generation_dimension(paths, conn, expected_dim)
     if not samples:
         raise ValueError("NO_SAMPLES")
     vectors = _validate_vectors(
-        normalized_vectors, len(samples), expected_dim=expected_dim
+        normalized_vectors, len(samples), expected_dim=generation_dim
     )
     row_width = vectors.shape[1] * vectors.dtype.itemsize
 
     committed_rows, committed_bytes = read_committed_counts(conn)
     if committed_bytes % row_width != 0:
         raise ValueError(f"COMMITTED_BYTES_NOT_ROW_ALIGNED:{committed_bytes}:{row_width}")
+    if committed_bytes != committed_rows * row_width:
+        raise ValueError(
+            f"COMMITTED_ROWS_BYTES_DISAGREE:rows={committed_rows}:bytes={committed_bytes}"
+        )
 
     physical = paths.vectors.stat().st_size if paths.vectors.exists() else 0
     if physical < committed_bytes:
