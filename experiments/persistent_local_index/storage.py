@@ -31,9 +31,6 @@ from persistent_local_index.model_space import (
     write_manifest,
 )
 
-#: float32 * 768
-DEFAULT_ROW_WIDTH_BYTES = 768 * 4
-
 #: L2-normalized rows must sit on the unit sphere; allow only float32 tolerance.
 _UNIT_NORM_TOLERANCE = 1e-4
 
@@ -382,9 +379,13 @@ def reconcile_vector_tail(
 # --------------------------------------------------------------------------
 
 
-def _validate_vectors(normalized_vectors: np.ndarray, expected_rows: int) -> np.ndarray:
+def _validate_vectors(
+    normalized_vectors: np.ndarray, expected_rows: int, *, expected_dim: int
+) -> np.ndarray:
     array = np.asarray(normalized_vectors)
-    if array.ndim != 2 or array.shape[1] != 768:
+    if type(expected_dim) is not int or expected_dim <= 0:
+        raise ValueError(f"VECTOR_DIM_INVALID:{expected_dim}")
+    if array.ndim != 2 or array.shape[1] != expected_dim:
         raise ValueError(f"VECTOR_SHAPE:{array.shape}")
     if array.shape[0] != expected_rows:
         raise ValueError(f"VECTOR_SHAPE:rows={array.shape[0]}:samples={expected_rows}")
@@ -406,6 +407,7 @@ def append_source_segment(
     source_metadata: Mapping[str, object],
     samples: Sequence[PersistedSample],
     normalized_vectors: np.ndarray,
+    expected_dim: int,
     stream_index: int | None = None,
 ) -> tuple[int, int]:
     """Append one source's vectors and commit its provenance in one transaction.
@@ -414,7 +416,9 @@ def append_source_segment(
     """
     if not samples:
         raise ValueError("NO_SAMPLES")
-    vectors = _validate_vectors(normalized_vectors, len(samples))
+    vectors = _validate_vectors(
+        normalized_vectors, len(samples), expected_dim=expected_dim
+    )
     row_width = vectors.shape[1] * vectors.dtype.itemsize
 
     committed_rows, committed_bytes = read_committed_counts(conn)
