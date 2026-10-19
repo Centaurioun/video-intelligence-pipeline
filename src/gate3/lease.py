@@ -6,12 +6,18 @@ WALL_CLOCK_CEILING_SECONDS=300;DISK_CEILING_MIB=256;MAX_CONCURRENCY=1
 STALE_LOCK_AGE_SECONDS=WALL_CLOCK_CEILING_SECONDS
 def _lock_path():return pathlib.Path(tempfile.gettempdir())/"gate3-heavy-lease.lock"
 def _is_number(value):return isinstance(value,(int,float)) and not isinstance(value,bool)
+def _file_size_or_zero(path):
+    try:
+        return os.path.getsize(path)
+    except OSError:
+        return 0
+
 def directory_mib(path):
-    total=0
-    for r,_d,fs in os.walk(path):
-        for f in fs:
-            try:total+=os.path.getsize(os.path.join(r,f))
-            except OSError:pass
+    total = sum(
+        _file_size_or_zero(os.path.join(r, f))
+        for r, _d, fs in os.walk(path)
+        for f in fs
+    )
     return total/(1024*1024)
 def _read_lock_record(path):
     try:return json.loads(pathlib.Path(path).read_text())
