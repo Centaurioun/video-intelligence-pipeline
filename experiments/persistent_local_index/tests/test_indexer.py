@@ -73,6 +73,27 @@ def test_row_ranges_are_half_open_and_contiguous(index_root: Path, tmp_path: Pat
     conn.close()
 
 
+def test_1152_indexing_uses_profile_derived_row_geometry(
+    index_root: Path, tmp_path: Path
+):
+    video = synth_video(tmp_path / "media" / "wide.mp4", seconds=5.0)
+    spec = make_spec(embedding_dim=1152)
+
+    def embedder(paths):
+        row = np.full(1152, 1 / np.sqrt(1152), dtype=np.float32)
+        return np.stack([row for _ in paths])
+
+    generation = open_or_create_generation(index_root, spec)
+    result = index_one_source(video, generation, spec, embedder)
+    assert result.disposition == "INDEXED"
+    conn = connect_db(generation)
+    committed_rows, committed_bytes = read_committed_counts(conn)
+    assert committed_rows == result.row_end
+    assert committed_bytes == committed_rows * 1152 * 4
+    assert generation.vectors.stat().st_size == committed_bytes
+    conn.close()
+
+
 def test_one_vector_row_per_sample_row(index_root: Path, tmp_path: Path):
     media = tmp_path / "media"
     synth_video(media / "a.mp4", colour="red", seconds=10.0)

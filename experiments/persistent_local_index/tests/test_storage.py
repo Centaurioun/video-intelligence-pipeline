@@ -38,8 +38,8 @@ def _space() -> SemanticSpace:
     )
 
 
-def _spec():
-    return build_generation_spec(_space())
+def _spec(dim: int = 768):
+    return build_generation_spec(replace(_space(), embedding_dim=dim))
 
 
 def _unit(seed: int) -> np.ndarray:
@@ -48,8 +48,18 @@ def _unit(seed: int) -> np.ndarray:
     return vec / np.linalg.norm(vec)
 
 
+def _unit_dim(seed: int, dim: int) -> np.ndarray:
+    rng = np.random.default_rng(seed)
+    vec = rng.standard_normal(dim).astype(np.float32)
+    return vec / np.linalg.norm(vec)
+
+
 def _vectors(n: int, seed: int = 0) -> np.ndarray:
     return np.stack([_unit(seed + i) for i in range(n)]).astype(np.float32)
+
+
+def _vectors_dim(n: int, dim: int, seed: int = 0) -> np.ndarray:
+    return np.stack([_unit_dim(seed + i, dim) for i in range(n)]).astype(np.float32)
 
 
 def _samples(n: int, *, start_pts: int = 0, step: int = 225000) -> list[PersistedSample]:
@@ -187,6 +197,7 @@ def test_append_advances_sqlite_commit_authority(paths: GenerationPaths):
         source_metadata=_meta(),
         samples=_samples(3),
         normalized_vectors=vectors,
+        expected_dim=768,
     )
     assert (start, end) == (0, 3)
     assert read_committed_counts(conn) == (3, 3 * ROW_WIDTH)
@@ -206,10 +217,12 @@ def test_sqlite_committed_rows_and_bytes_match_persisted_vector_file(paths: Gene
     append_source_segment(
         paths, conn, source_sha256="z" * 64, source_metadata=_meta(),
         samples=_samples(2), normalized_vectors=_vectors(2, seed=150),
+        expected_dim=768,
     )
     append_source_segment(
         paths, conn, source_sha256="y" * 64, source_metadata=_meta(),
         samples=_samples(3, start_pts=900000), normalized_vectors=_vectors(3, seed=160),
+        expected_dim=768,
     )
     row_count, byte_count = conn.execute(
         "SELECT committed_row_count, committed_vector_bytes FROM generation_state WHERE singleton=1"
@@ -229,6 +242,7 @@ def test_append_records_exact_sqlite_pts_provenance(paths: GenerationPaths):
         source_metadata=_meta(),
         samples=_samples(2, start_pts=90000, step=450000),
         normalized_vectors=_vectors(2, seed=20),
+        expected_dim=768,
     )
     rows = conn.execute(
         "SELECT row_id, pts, timebase_num, timebase_den, pts_time, timestamp_human, "
@@ -252,6 +266,7 @@ def test_append_vector_bytes_are_exact_row_major_float32(paths: GenerationPaths)
         source_metadata=_meta(),
         samples=_samples(4),
         normalized_vectors=vectors,
+        expected_dim=768,
     )
     raw = paths.vectors.read_bytes()
     assert len(raw) == 4 * ROW_WIDTH
@@ -265,10 +280,12 @@ def test_second_source_appends_contiguously(paths: GenerationPaths):
     append_source_segment(
         paths, conn, source_sha256="d" * 64, source_metadata=_meta(),
         samples=_samples(2), normalized_vectors=_vectors(2, seed=40),
+        expected_dim=768,
     )
     start, end = append_source_segment(
         paths, conn, source_sha256="e" * 64, source_metadata=_meta(),
         samples=_samples(3), normalized_vectors=_vectors(3, seed=50),
+        expected_dim=768,
     )
     assert (start, end) == (2, 5)
     assert read_committed_counts(conn) == (5, 5 * ROW_WIDTH)
@@ -285,6 +302,7 @@ def test_append_rejects_non_normalized_vectors(paths: GenerationPaths):
         append_source_segment(
             paths, conn, source_sha256="f" * 64, source_metadata=_meta(),
             samples=_samples(2), normalized_vectors=bad,
+            expected_dim=768,
         )
     assert read_committed_counts(conn) == (0, 0)
     conn.close()
@@ -296,16 +314,19 @@ def test_append_rejects_wrong_shape_and_dtype(paths: GenerationPaths):
         append_source_segment(
             paths, conn, source_sha256="g" * 64, source_metadata=_meta(),
             samples=_samples(2), normalized_vectors=np.zeros((2, 10), dtype=np.float32),
+            expected_dim=768,
         )
     with pytest.raises(ValueError, match="VECTOR_DTYPE"):
         append_source_segment(
             paths, conn, source_sha256="g" * 64, source_metadata=_meta(),
             samples=_samples(2), normalized_vectors=np.zeros((2, 768), dtype=np.float64),
+            expected_dim=768,
         )
     with pytest.raises(ValueError, match="VECTOR_SHAPE"):
         append_source_segment(
             paths, conn, source_sha256="g" * 64, source_metadata=_meta(),
             samples=_samples(3), normalized_vectors=_vectors(2, seed=60),
+            expected_dim=768,
         )
     conn.close()
 
@@ -318,6 +339,7 @@ def test_append_rejects_non_finite_vectors(paths: GenerationPaths):
         append_source_segment(
             paths, conn, source_sha256="h" * 64, source_metadata=_meta(),
             samples=_samples(2), normalized_vectors=bad,
+            expected_dim=768,
         )
     conn.close()
 
@@ -328,6 +350,7 @@ def test_append_rejects_empty_source(paths: GenerationPaths):
         append_source_segment(
             paths, conn, source_sha256="i" * 64, source_metadata=_meta(),
             samples=[], normalized_vectors=np.zeros((0, 768), dtype=np.float32),
+            expected_dim=768,
         )
     conn.close()
 
@@ -340,6 +363,7 @@ def test_vector_tail_beyond_sqlite_commit_is_truncated_on_writer_resume(paths: G
     append_source_segment(
         paths, conn, source_sha256="j" * 64, source_metadata=_meta(),
         samples=_samples(2), normalized_vectors=_vectors(2, seed=80),
+        expected_dim=768,
     )
     # simulate a crash between vector fsync and the SQLite commit
     with paths.vectors.open("ab") as fh:
@@ -357,6 +381,7 @@ def test_reconcile_is_a_noop_when_lengths_agree(paths: GenerationPaths):
     append_source_segment(
         paths, conn, source_sha256="k" * 64, source_metadata=_meta(),
         samples=_samples(2), normalized_vectors=_vectors(2, seed=90),
+        expected_dim=768,
     )
     before = paths.vectors.stat().st_size
     reconcile_vector_tail(paths, conn, ROW_WIDTH)
@@ -369,6 +394,7 @@ def test_vector_file_shorter_than_committed_length_fails_closed(paths: Generatio
     append_source_segment(
         paths, conn, source_sha256="l" * 64, source_metadata=_meta(),
         samples=_samples(3), normalized_vectors=_vectors(3, seed=100),
+        expected_dim=768,
     )
     with paths.vectors.open("r+b") as fh:
         fh.truncate(2 * ROW_WIDTH)
@@ -394,6 +420,7 @@ def test_reader_memmaps_only_sqlite_committed_prefix(paths: GenerationPaths):
     append_source_segment(
         paths, conn, source_sha256="m" * 64, source_metadata=_meta(),
         samples=_samples(2), normalized_vectors=_vectors(2, seed=110),
+        expected_dim=768,
     )
     with paths.vectors.open("ab") as fh:
         fh.write(b"\x00" * ROW_WIDTH)
@@ -415,6 +442,7 @@ def test_sqlite_is_authority_and_manifest_mirror_is_refreshed(paths: GenerationP
     append_source_segment(
         paths, conn, source_sha256="n" * 64, source_metadata=_meta(),
         samples=_samples(3), normalized_vectors=_vectors(3, seed=120),
+        expected_dim=768,
     )
     assert load_manifest(paths.manifest)["committed_rows"] == 3
     conn.close()
@@ -427,6 +455,7 @@ def test_stale_lower_manifest_mirror_is_repairable_by_next_writer(paths: Generat
     append_source_segment(
         paths, conn, source_sha256="o" * 64, source_metadata=_meta(),
         samples=_samples(2), normalized_vectors=_vectors(2, seed=130),
+        expected_dim=768,
     )
     # simulate a crash after DB commit but before manifest refresh
     import json
@@ -459,6 +488,7 @@ def test_db_commit_failure_leaves_uncommitted_tail(paths: GenerationPaths):
     append_source_segment(
         paths, conn, source_sha256="p" * 64, source_metadata=_meta(),
         samples=_samples(1), normalized_vectors=_vectors(1, seed=140),
+        expected_dim=768,
     )
     before = paths.vectors.stat().st_size
     with paths.vectors.open("ab") as fh:
@@ -467,4 +497,114 @@ def test_db_commit_failure_leaves_uncommitted_tail(paths: GenerationPaths):
     assert read_committed_counts(conn) == (1, ROW_WIDTH)
     reconcile_vector_tail(paths, conn, ROW_WIDTH)
     assert paths.vectors.stat().st_size == before
+    conn.close()
+
+
+def test_1152_append_commits_4608_bytes_per_row(tmp_path: Path):
+    paths = open_or_create_generation(tmp_path / "idx-1152", _spec(1152))
+    conn = connect_db(paths)
+    vectors = _vectors_dim(2, 1152, seed=900)
+    append_source_segment(
+        paths, conn, source_sha256="q" * 64, source_metadata=_meta(),
+        samples=_samples(2), normalized_vectors=vectors, expected_dim=1152,
+    )
+    assert read_committed_counts(conn) == (2, 2 * 4608)
+    assert paths.vectors.stat().st_size == 2 * 4608
+    conn.close()
+    reopened = connect_db(open_or_create_generation(tmp_path / "idx-1152", _spec(1152)))
+    assert read_committed_counts(reopened) == (2, 2 * 4608)
+    assert paths.vectors.stat().st_size == 2 * 4608
+    reopened.close()
+
+
+def test_1152_tail_reconciles_only_uncommitted_bytes(tmp_path: Path):
+    paths = open_or_create_generation(tmp_path / "idx-1152", _spec(1152))
+    conn = connect_db(paths)
+    append_source_segment(
+        paths, conn, source_sha256="r" * 64, source_metadata=_meta(),
+        samples=_samples(2), normalized_vectors=_vectors_dim(2, 1152, seed=910),
+        expected_dim=1152,
+    )
+    committed_prefix = paths.vectors.read_bytes()
+    with paths.vectors.open("ab") as handle:
+        handle.write(b"tail" * 17)
+    reconcile_vector_tail(paths, conn, 1152 * 4)
+    assert paths.vectors.read_bytes() == committed_prefix
+    assert read_committed_counts(conn) == (2, 2 * 4608)
+    conn.close()
+
+
+def test_1152_wrong_width_rejected_before_write(tmp_path: Path):
+    paths = open_or_create_generation(tmp_path / "idx-1152", _spec(1152))
+    conn = connect_db(paths)
+    append_source_segment(
+        paths, conn, source_sha256="u" * 64, source_metadata=_meta(),
+        samples=_samples(1), normalized_vectors=_vectors_dim(1, 1152, seed=919),
+        expected_dim=1152,
+    )
+    committed_prefix = paths.vectors.read_bytes()
+    with pytest.raises(ValueError, match="VECTOR_SHAPE"):
+        append_source_segment(
+            paths, conn, source_sha256="s" * 64, source_metadata=_meta(),
+            samples=_samples(2), normalized_vectors=_vectors(2, seed=920),
+            expected_dim=1152,
+        )
+    assert read_committed_counts(conn) == (1, 4608)
+    assert paths.vectors.read_bytes() == committed_prefix
+    conn.close()
+
+
+def test_768_legacy_append_and_restart_preserved(tmp_path: Path):
+    paths = open_or_create_generation(tmp_path / "idx-768", _spec(768))
+    conn = connect_db(paths)
+    append_source_segment(
+        paths, conn, source_sha256="t" * 64, source_metadata=_meta(),
+        samples=_samples(1), normalized_vectors=_vectors(1, seed=930),
+        expected_dim=768,
+    )
+    conn.close()
+    reopened = connect_db(open_or_create_generation(tmp_path / "idx-768", _spec(768)))
+    assert read_committed_counts(reopened) == (1, ROW_WIDTH)
+    assert paths.vectors.stat().st_size == ROW_WIDTH
+    reopened.close()
+
+
+def test_append_expected_dim_must_match_persisted_generation(tmp_path: Path):
+    paths = open_or_create_generation(tmp_path / "idx-1152", _spec(1152))
+    conn = connect_db(paths)
+    with pytest.raises(ValueError, match="GENERATION_DIMENSION_MISMATCH"):
+        append_source_segment(
+            paths, conn, source_sha256="v" * 64, source_metadata=_meta(),
+            samples=_samples(1), normalized_vectors=_vectors(1, seed=940),
+            expected_dim=768,
+        )
+    assert read_committed_counts(conn) == (0, 0)
+    assert paths.vectors.stat().st_size == 0
+    conn.close()
+
+
+def test_append_rejects_committed_row_byte_mismatch_before_truncating(tmp_path: Path):
+    paths = open_or_create_generation(tmp_path / "idx-1152", _spec(1152))
+    conn = connect_db(paths)
+    append_source_segment(
+        paths, conn, source_sha256="w" * 64, source_metadata=_meta(),
+        samples=_samples(1), normalized_vectors=_vectors_dim(1, 1152, seed=950),
+        expected_dim=1152,
+    )
+    with conn:
+        conn.execute(
+            "UPDATE generation_state SET committed_vector_bytes=? WHERE singleton=1",
+            (2 * 1152 * 4,),
+        )
+    with paths.vectors.open("ab") as handle:
+        handle.write(b"uncommitted-tail" * 512)
+    file_before = paths.vectors.read_bytes()
+    with pytest.raises(ValueError, match="COMMITTED_ROWS_BYTES_DISAGREE"):
+        append_source_segment(
+            paths, conn, source_sha256="x" * 64, source_metadata=_meta(),
+            samples=_samples(1), normalized_vectors=_vectors_dim(1, 1152, seed=960),
+            expected_dim=1152,
+        )
+    assert read_committed_counts(conn) == (1, 2 * 1152 * 4)
+    assert paths.vectors.read_bytes() == file_before
     conn.close()

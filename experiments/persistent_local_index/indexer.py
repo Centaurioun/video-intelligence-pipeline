@@ -57,7 +57,13 @@ from persistent_local_index.storage import (
 #: Only these container extensions are discovered.  Never widen implicitly.
 ALLOWED_EXTENSIONS = (".mp4", ".mov", ".m4v", ".mkv")
 
-ROW_WIDTH_BYTES = 768 * 4
+
+def _row_width_bytes(spec: GenerationSpec) -> int:
+    if spec.space.dtype != "float32":
+        raise ValueError(f"VECTOR_DTYPE_UNSUPPORTED:{spec.space.dtype}")
+    if type(spec.space.embedding_dim) is not int or spec.space.embedding_dim <= 0:
+        raise ValueError(f"VECTOR_DIM_INVALID:{spec.space.embedding_dim}")
+    return spec.space.embedding_dim * np.dtype(np.float32).itemsize
 
 
 @dataclass(frozen=True)
@@ -224,6 +230,7 @@ def index_one_source(
     source_sha256 = ""
     staging = generation.staging / f"source-{uuid.uuid4().hex[:12]}"
     try:
+        row_width_bytes = _row_width_bytes(spec)
         staging.mkdir(parents=True, exist_ok=True)
         observation, initial_fingerprint = _copy_source_snapshot(
             video, staging / "source.snapshot"
@@ -233,7 +240,7 @@ def index_one_source(
 
         conn = connect_db(generation)
         try:
-            reconcile_vector_tail(generation, conn, ROW_WIDTH_BYTES)
+            reconcile_vector_tail(generation, conn, row_width_bytes)
             existing = conn.execute(
                 "SELECT state, row_start, row_end, active FROM source_objects WHERE source_sha256=?",
                 (source_sha256,),
@@ -286,7 +293,7 @@ def index_one_source(
             # binding between the locator and the SQLite commit.
             _check_locator_for_change_detection(observation, initial_fingerprint)
             _mark_in_progress(conn, snapshot, source_sha256, stream)
-            reconcile_vector_tail(generation, conn, ROW_WIDTH_BYTES)
+            reconcile_vector_tail(generation, conn, row_width_bytes)
             row_start, row_end = append_source_segment(
                 generation,
                 conn,
@@ -294,6 +301,7 @@ def index_one_source(
                 source_metadata=_source_metadata(snapshot, stream),
                 samples=samples,
                 normalized_vectors=vectors,
+                expected_dim=spec.space.embedding_dim,
                 stream_index=stream.stream_index,
             )
             with conn:
@@ -499,7 +507,7 @@ def index_inputs(
     with WriterLock(generation.lock):
         conn = connect_db(generation)
         try:
-            reconcile_vector_tail(generation, conn, ROW_WIDTH_BYTES)
+            reconcile_vector_tail(generation, conn, _row_width_bytes(spec))
         finally:
             conn.close()
 
