@@ -73,9 +73,7 @@ def _boxes(raw,start=0,end=None):
         yield typ,pos+header,pos+size,pos
         pos+=size
 def _find(raw,typ,start=0,end=None):
-    for t,a,b,p in _boxes(raw,start,end):
-        if t==typ:return a,b,p
-    return None
+    return next(((a,b,p) for t,a,b,p in _boxes(raw,start,end) if t==typ), None)
 def _find_path(raw,path,start=0,end=None):
     cur=(start,len(raw) if end is None else end,None)
     for typ in path:
