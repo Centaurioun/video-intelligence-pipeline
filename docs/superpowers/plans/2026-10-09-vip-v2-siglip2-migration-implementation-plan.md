@@ -266,6 +266,8 @@ Do not manufacture artificial parallel work. Shared interfaces/model-space and s
 
 **Status:** `PROPOSED_FOR_EXACT_OWNER_REVIEW — NOT APPROVED — NOT ADOPTED — NOT AUTHORIZED_FOR_EXECUTION`. This section is effective only if the owner accepts the exact coordinated ADR-0002 and subordinate contract tree and separately authorizes canonical adoption of that exact tree. It then supersedes only the blanket Task 2–5 Gate B entry wording above. Until adoption and subsequent exact grants, the existing hard gate remains operative and Tasks 2–5 are not READY.
 
+**Current Task 1 dependency reference for this proposal (2026-10-19):** the reviewed Task 1 candidate is `ff23e6af46ced80297c8fbc124c6ddf0b0ed288a` / tree `d687a208e94eaa31a03fdd5981f57d91fecf91ee`; its exact accepted `model_profile.py` source blob is `45a2201e8aa38381978cbc3e5ef7f8898e767d0f`. The candidate is represented on current canonical main `342e6fbaa25d28511844b274bce7f927e2c0420d` / tree `d687a208e94eaa31a03fdd5981f57d91fecf91ee`. Its interface review remains `ACCEPT_WITH_LIMITS` for the model-free synthetic interface only. These commit/tree/blob identities are provenance bindings, not a substitute for the exact review artifact or for checking the accepted interface at each consuming task's exact base. A future grant must cite that review evidence and verify its bound interface descriptor at the exact base; missing, stale, or mismatched evidence blocks that task. This reference establishes no authentic tokenizer/model semantics, Task 2–5 readiness, adoption, or execution grant.
+
 Following adoption and a fresh exact contract/base/interface check, separate owner grants may cover these slices:
 
 | Slice | Exclusive paths | Boundaries and dependencies |
