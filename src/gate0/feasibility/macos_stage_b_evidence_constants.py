@@ -1,6 +1,7 @@
 """Gate-0 Revision-18 shared evidence contracts and verifier support."""
 from __future__ import annotations
 import ast, dataclasses, hashlib, json, os, re, subprocess
+from collections import defaultdict
 from dataclasses import dataclass, make_dataclass
 from enum import Enum
 from pathlib import Path, PurePath
@@ -637,7 +638,7 @@ def scan_production_effects(policy: EffectPolicy) -> EffectScanResult:
 
         module_aliases[module_name] = aliases
 
-    direct_findings: dict[str, list[EffectScanFinding]] = {}
+    direct_findings: dict[str, list[EffectScanFinding]] = defaultdict(list)
     local_edges: set[tuple[str, str]] = set()
     function_nodes: dict[str, tuple[str, ast.FunctionDef | ast.AsyncFunctionDef]] = {}
 
@@ -714,7 +715,7 @@ def scan_production_effects(policy: EffectPolicy) -> EffectScanResult:
                 if isinstance(target, ast.Name):
                     path_bindings.add(target.id)
 
-        direct_findings.setdefault(function_key, [])
+        _ = direct_findings[function_key]
         for node in ast.walk(fn):
             if not isinstance(node, ast.Call):
                 continue
@@ -764,16 +765,16 @@ def scan_production_effects(policy: EffectPolicy) -> EffectScanResult:
                     )
                 )
 
-    propagated: dict[str, list[EffectScanFinding]] = {
-        key: list(value) for key, value in direct_findings.items()
-    }
+    propagated: dict[str, list[EffectScanFinding]] = defaultdict(
+        list, {key: list(value) for key, value in direct_findings.items()}
+    )
     changed = True
     while changed:
         changed = False
         for caller, callee in sorted(local_edges):
             known = {
                 (x.kind, x.module, x.function, x.symbol, x.line)
-                for x in propagated.setdefault(caller, [])
+                for x in propagated[caller]
             }
             for finding in propagated.get(callee, []):
                 marker = (
