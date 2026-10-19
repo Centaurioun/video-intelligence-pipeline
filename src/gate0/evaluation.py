@@ -6,6 +6,7 @@ and the post-ranking reviewer envelope, keeping the label firewall explicit.
 """
 from __future__ import annotations
 
+from collections import defaultdict
 from dataclasses import dataclass
 import hashlib
 import json
@@ -138,8 +139,8 @@ def load_reviewer_input(path: str | Path, *, authorized_root: str | Path,
 def reviewer_judgments(envelope: ReviewerInputEnvelope, *, token_map: Sequence[Mapping[str, str]]) -> tuple[dict[str, Any], ...]:
     mapping = {str(row["blind_arm_token"]): str(row["arm_id"]) for row in token_map}
     if set(mapping) != TOKENS: raise ValueError("exactly two blind arm tokens required")
-    groups: dict[tuple[str, str, str], list[ReviewerJudgmentInput]] = {}
-    for row in envelope.rows: groups.setdefault((row.query_id, row.window_id, row.blind_arm_token), []).append(row)
+    groups: dict[tuple[str, str, str], list[ReviewerJudgmentInput]] = defaultdict(list)
+    for row in envelope.rows: groups[(row.query_id, row.window_id, row.blind_arm_token)].append(row)
     if any(len(group) != 2 or len({r.reviewer_id for r in group}) != 2 for group in groups.values()): raise ValueError("exactly two distinct reviewers required")
     result = []
     for key, group in groups.items():
