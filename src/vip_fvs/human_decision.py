@@ -7,6 +7,7 @@ pins, suitable for a later real-plan stage.
 """
 from __future__ import annotations
 
+from collections import defaultdict
 from dataclasses import dataclass
 import copy
 import hashlib
@@ -290,7 +291,7 @@ def resolve_human_decision_resume(bundle_path: str | os.PathLike[str],
     for path in sorted((Path(item) for item in decision_paths), key=lambda item: str(item)):
         decision = load_human_decision(path, bundle_path=bundle_path)
         decisions[decision.record_digest] = decision
-    children: dict[str, list[str]] = {}
+    children: dict[str, list[str]] = defaultdict(list)
     for digest, decision in decisions.items():
         parent = decision.payload["supersedes"]
         if parent is None:
@@ -302,7 +303,7 @@ def resolve_human_decision_resume(bundle_path: str | os.PathLike[str],
             raise ValueError("decision lineage crosses bundle/source/refinement")
         if prior.payload["decision_class"] in {"REJECT", "MODIFY"}:
             raise ValueError("REJECT and MODIFY require a new review artifact before resume")
-        children.setdefault(parent, []).append(digest)
+        children[parent].append(digest)
     if any(len(values) > 1 for values in children.values()):
         raise ValueError("decision lineage cannot fork")
     for start in decisions:
