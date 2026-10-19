@@ -316,9 +316,14 @@ class PtTransformer(nn.Module):
 
     @property
     def device(self):
-        # a hacky way to get the device type
-        # will throw an error if parameters are on different devices
-        return list(set(p.device for p in self.parameters()))[0]
+        # robust way to get the primary device for the module
+        try:
+            return next(self.parameters()).device
+        except StopIteration:
+            try:
+                return next(self.buffers()).device
+            except StopIteration:
+                return torch.device("cpu")
 
     def forward(self, video_list):
         # batch the video list into feats (B, C, T) and masks (B, 1, T)
