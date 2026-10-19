@@ -162,7 +162,7 @@ def _request_identity_failure(request_identity,attempt_id):
     if request_identity is None:return "REFINEMENT_REQUEST_IDENTITY_REQUIRED"
     required_identity={"request_id","candidate_assertion_ref","producer_attempt_id","idempotency_key","request_digest","request"}
     if (not isinstance(request_identity,Mapping) or set(request_identity)!=required_identity
-            or any(not isinstance(request_identity.get(key),str) or not request_identity.get(key)
+            or any(not isinstance(val:=request_identity.get(key),str) or not val
                    for key in required_identity-{"request"}) or not isinstance(request_identity.get("request"),Mapping)):
         return "REFINEMENT_REQUEST_IDENTITY_INVALID"
     request=request_identity["request"]
