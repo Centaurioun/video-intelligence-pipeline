@@ -186,3 +186,35 @@ def test_profile_validation_rejects_open_or_unsafe_metadata(changes):
 def test_profile_validation_rejects_unknown_backend_or_precision_policy(changes):
     with pytest.raises(ValueError):
         validate_model_profile(replace(_profile(), **changes))
+
+
+@pytest.mark.parametrize("contract", [7, ["padding=max_length"], None, (), {"padding": "max_length"}])
+def test_text_contract_rejects_non_string_values_with_value_error(contract):
+    profile = replace(_profile(), text_preprocessing_contract=contract)
+    with pytest.raises(ValueError, match="MODEL_PROFILE_TEXT_CONTRACT_INVALID"):
+        validate_model_profile(profile)
+
+
+@pytest.mark.parametrize(
+    "changes",
+    [
+        {"precision_policy_id": "siglip2-fp16-compute-fp32-output"},
+        {"precision_policy_id": "siglip2-fp32-compute-fp32-output"},
+        {"precision_policy_id": "siglip2-q4-mixed-272-328-group32-fp16-compute"},
+        {"device_backend": "pytorch-cpu"},
+        {"device_backend": "pytorch-mps"},
+    ],
+)
+def test_v1_rejects_backend_or_precision_outside_preserved_policy(changes):
+    profile = replace(_profile("vip-v1-siglip-base-224"), **changes)
+    with pytest.raises(ValueError):
+        validate_model_profile(profile)
+
+
+def test_v1_historical_cpu_float32_identity_remains_unchanged():
+    profile = _profile("vip-v1-siglip-base-224")
+    assert profile.device_backend == "cpu"
+    assert profile.precision_policy_id == "v1-float32"
+    assert semantic_space_id(profile_semantic_space(profile)) == (
+        "3840a0f423fa3ef6c273e61160131dd8c698c83873e9db99ee1917750e5cfe5a"
+    )

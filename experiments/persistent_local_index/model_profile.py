@@ -96,7 +96,11 @@ def validate_model_profile(profile: ModelProfile) -> None:
     ):
         if not _is_digest(value):
             raise ValueError(f"MODEL_PROFILE_DIGEST_INVALID:{field}")
-    if not profile.text_preprocessing_contract or "NOT_OBSERVED" in profile.text_preprocessing_contract:
+    if (
+        type(profile.text_preprocessing_contract) is not str
+        or not profile.text_preprocessing_contract
+        or "NOT_OBSERVED" in profile.text_preprocessing_contract
+    ):
         raise ValueError("MODEL_PROFILE_TEXT_CONTRACT_INVALID")
     if (
         not isinstance(profile.device_backend, str)
@@ -113,6 +117,12 @@ def validate_model_profile(profile: ModelProfile) -> None:
         or profile.precision_policy_version not in supported_versions
     ):
         raise ValueError("MODEL_PROFILE_PRECISION_VERSION_INVALID")
+    if profile.profile_id == "vip-v1-siglip-base-224" and (
+        profile.device_backend != "cpu"
+        or profile.precision_policy_id != "v1-float32"
+        or profile.precision_policy_version != 1
+    ):
+        raise ValueError("MODEL_PROFILE_V1_REPRESENTATION_POLICY_UNSUPPORTED")
     assets = profile.processor_asset_digests
     if not isinstance(assets, tuple) or not assets:
         raise ValueError("MODEL_PROFILE_ASSETS_INVALID")
