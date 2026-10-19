@@ -579,6 +579,11 @@ def query_generation(
             raise ValueError(
                 f"QUERY_EMBED_COUNT_MISMATCH:{query_matrix.shape[0]}!={len(queries)}"
             )
+        expected_dim = live_spec.space.embedding_dim
+        if query_matrix.shape[1] != expected_dim:
+            raise ValueError(
+                f"QUERY_DIMENSION_MISMATCH:{query_matrix.shape[1]}!={expected_dim}"
+            )
 
         committed_rows = int(matrix.shape[0])
         # Pass 1: score each query ONCE and keep only the row ids that could be
