@@ -29,6 +29,7 @@ import numpy as np
 import pytest
 
 import persistent_local_index.search as search
+import persistent_local_index.storage as storage
 from persistent_local_index.search import (
     SearchHit,
     exact_top_k,
@@ -113,14 +114,28 @@ def _assert_same_hits(indexed, reference) -> None:
         assert left.thumbnail_status == right.thumbnail_status
 
 
-def _synthetic_index(tmp_path: Path, rows: int = COMMITTED_ROWS, *, active_from: int | None = None):
+def _synthetic_index(
+    tmp_path: Path,
+    rows: int = COMMITTED_ROWS,
+    *,
+    active_from: int | None = None,
+    embedding_dim: int = 768,
+    monkeypatch=None,
+):
     """Write a real generation through the storage contract. No media involved.
 
     ``active_from`` (if given) marks every row at or above it inactive, writing
     exactly the same ``samples.active`` state the supersession lifecycle writes.
     """
     index_root = tmp_path / "idx"
-    spec = make_spec()
+    spec = make_spec(
+        embedding_dim=embedding_dim,
+        model_identity=(
+            "google/siglip-base-patch16-224"
+            if embedding_dim == 768
+            else "synthetic/so400m"
+        ),
+    )
     generation = open_or_create_generation(index_root, spec)
     sha = "a" * 64
     samples = [
@@ -135,8 +150,21 @@ def _synthetic_index(tmp_path: Path, rows: int = COMMITTED_ROWS, *, active_from:
         for row_id in range(rows)
     ]
     vectors = np.stack(
-        [deterministic_vector(f"synthetic-row-{row_id}") for row_id in range(rows)]
+        [
+            _deterministic_vector(f"synthetic-row-{row_id}", embedding_dim)
+            for row_id in range(rows)
+        ]
     ).astype(np.float32)
+    if embedding_dim != 768:
+        if monkeypatch is None:
+            raise AssertionError("wide synthetic fixture requires validator isolation")
+        # T2 owns storage's fixed-width validation. Bypass that one validator
+        # only in this fixture so these tests exercise T3 search independently.
+        monkeypatch.setattr(
+            storage,
+            "_validate_vectors",
+            lambda values, expected_rows: np.asarray(values, dtype=np.float32),
+        )
     conn = connect_db(generation)
     try:
         append_source_segment(
@@ -172,6 +200,97 @@ def _synthetic_index(tmp_path: Path, rows: int = COMMITTED_ROWS, *, active_from:
     finally:
         conn.close()
     return index_root, spec, generation
+
+
+def _deterministic_vector(seed: str, dimensions: int) -> np.ndarray:
+    """Stable model-free unit vector with a profile-selected test width."""
+    import hashlib
+
+    digest = hashlib.sha256(seed.encode("utf-8")).digest()
+    rng = np.random.default_rng(int.from_bytes(digest[:8], "big"))
+    vector = rng.standard_normal(dimensions).astype(np.float32)
+    return (vector / np.linalg.norm(vector)).astype(np.float32)
+
+
+@pytest.mark.parametrize("embedding_dim", [768, 1152])
+def test_query_uses_profile_dimension_for_deterministic_exact_top_k(
+    tmp_path: Path, embedding_dim: int, monkeypatch
+):
+    index_root, spec, generation = _synthetic_index(
+        tmp_path, rows=3, embedding_dim=embedding_dim, monkeypatch=monkeypatch
+    )
+    vectors = np.stack(
+        [
+            _deterministic_vector(f"synthetic-row-{row_id}", embedding_dim)
+            for row_id in range(3)
+        ]
+    )
+    query = _deterministic_vector("synthetic-row-1", embedding_dim)
+    embedded = []
+
+    def text_embedder(texts):
+        embedded.extend(texts)
+        return query.reshape(1, embedding_dim)
+
+    actual = query_generation(
+        index_root, spec, ["synthetic query"], text_embedder, top_k=3
+    )["synthetic query"]
+    metadata = {
+        row_id: search.SampleMeta(
+            row_id=row_id,
+            source_sha256="a" * 64,
+            source_path="/synthetic-fixture/source-000000.mp4",
+            pts=row_id * 2700,
+            timebase_num=1,
+            timebase_den=600,
+            timestamp_human=f"00:00:{row_id * 4.5:06.3f}",
+            thumbnail_path=f"thumbs/{row_id}.jpg",
+            active=True,
+        )
+        for row_id in range(3)
+    }
+    expected = exact_top_k(vectors, query, metadata, 3)
+
+    assert embedded == ["synthetic query"]
+    assert generation.vectors.stat().st_size == 3 * embedding_dim * 4
+    assert [hit.row_id for hit in actual] == [hit.row_id for hit in expected]
+    assert [hit.score for hit in actual] == [hit.score for hit in expected]
+
+
+def test_query_rejects_text_vector_width_mismatch_before_scoring(
+    tmp_path: Path, monkeypatch
+):
+    index_root, spec, _ = _synthetic_index(
+        tmp_path, rows=2, embedding_dim=1152, monkeypatch=monkeypatch
+    )
+    with pytest.raises(ValueError, match="QUERY_DIMENSION_MISMATCH:768!=1152"):
+        query_generation(
+            index_root,
+            spec,
+            ["wrong width"],
+            lambda texts: np.zeros((len(texts), 768), dtype=np.float32),
+            top_k=1,
+        )
+
+
+def test_query_rejects_sibling_semantic_space_before_embedding(
+    tmp_path: Path, monkeypatch
+):
+    index_root, _, _ = _synthetic_index(
+        tmp_path, rows=1, embedding_dim=1152, monkeypatch=monkeypatch
+    )
+    called = []
+
+    with pytest.raises(ValueError, match="SEMANTIC_SPACE_MISMATCH:"):
+        query_generation(
+            index_root,
+            make_spec(),
+            ["must not embed"],
+            lambda texts: called.append(texts),
+            top_k=1,
+        )
+
+    assert called == []
 
 
 # --------------------------------------------------------------------------
