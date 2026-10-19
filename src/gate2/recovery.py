@@ -176,12 +176,15 @@ class RecoveryHarness:
         self._payload["completed_count"] = len(operation_ids)
         self._payload["checkpoint"] += 1
         self._save()
+        recovery_events = getattr(self.adapter, "events", [])
+        log_text = format_recovery_events(recovery_events)
         return {
             "attempts": self._payload["attempt"],
             "checkpoints": self._payload["checkpoint"],
             "operation_count": len(operation_ids),
             "pre_state_digest": pre_digest,
             "post_state_digest": post_digest,
+            "log_text": log_text,
             "NOT_OBSERVED": {
                 "archive reliability": "NOT_OBSERVED",
                 "archive scale": "NOT_OBSERVED",
@@ -190,3 +193,15 @@ class RecoveryHarness:
                 "provider/model behavior": "NOT_OBSERVED",
             },
         }
+
+
+def format_event(event: Any) -> str:
+    return str(event)
+
+
+def format_recovery_events(recovery_events: list[Any], format_event_fn: Any = format_event) -> str:
+    """Build log text from recovery events efficiently using list accumulation and join."""
+    log_text_parts = [format_event_fn(event) for event in recovery_events]
+    if not log_text_parts:
+        return ""
+    return "\n".join(log_text_parts) + "\n"
