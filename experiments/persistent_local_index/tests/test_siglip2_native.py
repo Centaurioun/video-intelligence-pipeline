@@ -115,6 +115,48 @@ def test_malformed_fake_outputs_fail_closed(output, match):
         adapter.embed_images(["synthetic-image"])
 
 
+@pytest.mark.parametrize("method,input_value", [
+    ("embed_images", ["synthetic-image"]),
+    ("embed_texts", ["synthetic-query"]),
+])
+def test_finite_float64_values_that_overflow_float32_are_rejected(method, input_value):
+    output = np.full((1, 768), np.finfo(np.float64).max, dtype=np.float64)
+
+    class ReturningFake:
+        def embed_images(self, images):
+            return output
+
+        def embed_texts(self, texts):
+            return output
+
+    adapter = siglip2_native.create_adapter(_profile(), lambda p: ReturningFake())
+    with pytest.raises(ValueError, match="ADAPTER_OUTPUT_VALUES_INVALID"):
+        getattr(adapter, method)(input_value)
+
+
+@pytest.mark.parametrize("method,input_value", [
+    ("embed_images", ["synthetic-image"]),
+    ("embed_texts", ["synthetic-query"]),
+])
+def test_finite_float32_adapter_output_is_returned_as_finite_float32(method, input_value):
+    output = np.full((1, 768), 0.5, dtype=np.float32)
+
+    class ReturningFake:
+        def embed_images(self, images):
+            return output
+
+        def embed_texts(self, texts):
+            return output
+
+    adapter = siglip2_native.create_adapter(_profile(), lambda p: ReturningFake())
+    result = getattr(adapter, method)(input_value)
+
+    assert result.dtype == np.float32
+    assert result.flags.c_contiguous
+    assert np.isfinite(result).all()
+    np.testing.assert_array_equal(result, output)
+
+
 @pytest.mark.parametrize(
     "implementation,match",
     [

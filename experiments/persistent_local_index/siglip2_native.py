@@ -44,7 +44,11 @@ def _validate_rows(value: Any, expected_rows: int, dimension: int) -> np.ndarray
         or not np.isfinite(rows).all()
     ):
         raise ValueError("ADAPTER_OUTPUT_VALUES_INVALID")
-    return np.ascontiguousarray(rows, dtype=np.float32)
+    with np.errstate(over="ignore"):
+        converted = np.ascontiguousarray(rows, dtype=np.float32)
+    if not np.isfinite(converted).all():
+        raise ValueError("ADAPTER_OUTPUT_VALUES_INVALID")
+    return converted
 
 
 def create_adapter(
