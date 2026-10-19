@@ -91,3 +91,37 @@ def test_v1_profile_is_rejected_before_factory():
     with pytest.raises(ValueError, match="SIGLIP2_PROFILE_REQUIRED"):
         siglip2_native.create_adapter(_profile("vip-v1-siglip-base-224"), lambda p: calls.append(p))
     assert calls == []
+
+
+@pytest.mark.parametrize(
+    "output,match",
+    [
+        (np.full((1, 768), 1 + 2j), "ADAPTER_OUTPUT_VALUES_INVALID"),
+        (np.ones((1, 767)), "ADAPTER_OUTPUT_SHAPE_INVALID"),
+        (np.full((1, 768), np.nan), "ADAPTER_OUTPUT_VALUES_INVALID"),
+        (np.full((1, 768), "not-a-number"), "ADAPTER_OUTPUT_VALUES_INVALID"),
+    ],
+)
+def test_malformed_fake_outputs_fail_closed(output, match):
+    class ReturningFake:
+        def embed_images(self, images):
+            return output
+
+        def embed_texts(self, texts):
+            return output
+
+    adapter = siglip2_native.create_adapter(_profile(), lambda p: ReturningFake())
+    with pytest.raises(ValueError, match=match):
+        adapter.embed_images(["synthetic-image"])
+
+
+@pytest.mark.parametrize(
+    "implementation,match",
+    [
+        (type("NoImageMethod", (), {"embed_texts": lambda self, texts: []})(), "ADAPTER_IMAGE_INTERFACE_REQUIRED"),
+        (type("NoTextMethod", (), {"embed_images": lambda self, images: []})(), "ADAPTER_TEXT_INTERFACE_REQUIRED"),
+    ],
+)
+def test_missing_fake_methods_are_rejected(implementation, match):
+    with pytest.raises(ValueError, match=match):
+        siglip2_native.create_adapter(_profile(), lambda p: implementation)

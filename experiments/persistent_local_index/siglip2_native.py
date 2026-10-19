@@ -38,7 +38,11 @@ def _validate_rows(value: Any, expected_rows: int, dimension: int) -> np.ndarray
         raise ValueError(
             f"ADAPTER_OUTPUT_SHAPE_INVALID:{rows.shape}!={(expected_rows, dimension)}"
         )
-    if not np.issubdtype(rows.dtype, np.number) or not np.isfinite(rows).all():
+    if (
+        not np.issubdtype(rows.dtype, np.number)
+        or np.iscomplexobj(rows)
+        or not np.isfinite(rows).all()
+    ):
         raise ValueError("ADAPTER_OUTPUT_VALUES_INVALID")
     return np.ascontiguousarray(rows, dtype=np.float32)
 
