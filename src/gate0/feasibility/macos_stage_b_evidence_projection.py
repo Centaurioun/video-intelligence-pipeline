@@ -486,6 +486,11 @@ class _ParsedSignedImageProjection:
     code_directory_identity: CodeDirectoryIdentity
 
 
+def _valid_sha256(value: object) -> bool:
+    return (type(value) is str and len(value) == 64
+            and all(char in "0123456789abcdef" for char in value))
+
+
 def _parse_signed_image_projection_source(
         source: VerifiedSignedImageProjectionSource,
         measured_primitive: N4ABoundaryPrimitive,
@@ -513,12 +518,8 @@ def _parse_signed_image_projection_source(
     if len(source.superblob_index_bytes) != 52:
         bad("superblob index does not have the retained 52-byte shape")
 
-    def is_sha256(value: object) -> bool:
-        return (type(value) is str and len(value) == 64
-                and all(char in "0123456789abcdef" for char in value))
-
     for name in ("requirements_blob_sha256", "cms_signature_blob_sha256"):
-        if not is_sha256(getattr(source, name)):
+        if not _valid_sha256(getattr(source, name)):
             bad(f"{name} is not a lowercase SHA-256 value")
 
     slots = source.special_slot_state
@@ -534,7 +535,7 @@ def _parse_signed_image_projection_source(
     identity = source.code_directory_identity
     if type(identity) is not CodeDirectoryIdentity:
         bad("CodeDirectory identity has an unsupported type")
-    if not is_sha256(identity.sha256):
+    if not _valid_sha256(identity.sha256):
         bad("CodeDirectory identity digest is malformed")
     if (type(identity.code_limit) is not int or identity.code_limit <= 0
             or type(identity.page_size) is not int or identity.page_size <= 0):
@@ -546,7 +547,7 @@ def _parse_signed_image_projection_source(
     if len(identity.code_slot_sha256) != (identity.code_limit + identity.page_size - 1) // identity.page_size:
         bad("CodeDirectory code-slot count differs from retained limits")
     if any(
-            not is_sha256(value) for value in identity.code_slot_sha256):
+            not _valid_sha256(value) for value in identity.code_slot_sha256):
         bad("CodeDirectory code-slot digests are malformed")
 
     special_digests = identity.special_slot_sha256
@@ -560,7 +561,7 @@ def _parse_signed_image_projection_source(
         if expected_slot in (-4, -6):
             if digest is not None or any(state[1]):
                 bad("structural-zero special slots are inconsistent")
-        elif not is_sha256(digest) or digest != state[1].hex():
+        elif not _valid_sha256(digest) or digest != state[1].hex():
             bad("CodeDirectory special-slot digest differs from retained slot bytes")
     requirements_entry = special_digests[1]
     if (source.requirements_blob_sha256 != requirements_entry[1]
@@ -637,11 +638,6 @@ def _identity_object(value: object, expected_keys: frozenset[str], label: str) -
     if frozenset(result) != expected_keys:
         raise _fail(f"NOT_OBSERVED: identity {label} has an open or incomplete schema")
     return result
-
-
-def _valid_sha256(value: object) -> bool:
-    return (type(value) is str and len(value) == 64
-            and all(char in "0123456789abcdef" for char in value))
 
 
 def _validated_identity_document(document: object) -> dict:
