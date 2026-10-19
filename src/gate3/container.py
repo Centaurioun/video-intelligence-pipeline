@@ -25,6 +25,11 @@ BYTE_SOURCE_PATH_FIELDS=("source_path","container_path")
 BYTE_SOURCE_LIST_FIELDS=("files_hashing_to_declared_digest",)
 
 
+def format_command_args(args):
+    """Format argument list into a single space-separated command string cleanly and efficiently."""
+    return " ".join(args)
+
+
 def _exact_int(value):
     """In-repo type-aware integer identity: ``bool`` is not an integer here (FR-10/MAJOR-B)."""
     return isinstance(value,int) and not isinstance(value,bool)
