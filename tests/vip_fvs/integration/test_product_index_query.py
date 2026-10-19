@@ -7,6 +7,7 @@ the persistent index implementation.
 from __future__ import annotations
 
 import dataclasses
+import hashlib
 import json
 from pathlib import Path
 from typing import Sequence
@@ -68,6 +69,114 @@ def _runtime():
 
     return checked_runtime(image_embedder=image_embedder, text_embedder=text_embedder,
                            semantic_space=_space(), fake=True, runtime_identity="fixture-runtime")
+
+
+def _v2_base_profile_payload() -> dict[str, object]:
+    """Closed synthetic profile identity for CLI selection tests only."""
+    assets = (("tokenizer.json", "a" * 64),)
+    processor_payload = json.dumps(
+        {"identity_mapping": "vip-processor-assets-v1",
+         "assets": [{"name": name, "sha256": digest} for name, digest in sorted(assets)]},
+        sort_keys=True, separators=(",", ":"), ensure_ascii=False,
+    )
+    return {
+        "profile_id": "vip-v2-siglip2-base-224",
+        "model_id": "google/siglip2-base-patch16-224",
+        "family": "siglip2",
+        "frozen_revision": "1" * 40,
+        "weights_sha256": "c" * 64,
+        "processor_asset_digests": [list(item) for item in assets],
+        "processor_digest": hashlib.sha256(processor_payload.encode("utf-8")).hexdigest(),
+        "image_preprocessing_digest": "b" * 64,
+        "text_preprocessing_contract": "vip-v2-siglip2-base-224:text-synthetic:v1",
+        "image_size": 224,
+        "patch_size": 16,
+        "embedding_dim": 768,
+        "output_dtype": "float32",
+        "normalization": "l2",
+        "loader_kind": "siglip2-auto",
+        "device_backend": "pytorch-mps",
+        "precision_policy_id": "siglip2-fp16-compute-fp32-output",
+        "precision_policy_version": 1,
+    }
+
+
+def test_cli_fake_v2_profile_selects_its_own_semantic_space_and_vector_width(tmp_path: Path) -> None:
+    from types import SimpleNamespace
+    from persistent_local_index.model_profile import ModelProfile, profile_semantic_space
+    from vip_fvs import cli
+
+    payload = _v2_base_profile_payload()
+    profile_path = tmp_path / "synthetic-model-profile.json"
+    profile_path.write_text(json.dumps(payload), encoding="utf-8")
+    profile = ModelProfile(**{**payload, "processor_asset_digests": tuple(map(tuple, payload["processor_asset_digests"]))})
+    args = SimpleNamespace(
+        fake_embedder=True,
+        model_profile_json=str(profile_path),
+        model_root=None,
+        model_identity=None,
+        model_revision=None,
+        weights_sha256=None,
+        pilot_authorization=None,
+        output_root=None,
+    )
+
+    runtime, authorization = cli._product_runtime(args, index_operation=False)
+
+    assert authorization is None
+    assert runtime.fake is True
+    assert runtime.semantic_space == profile_semantic_space(profile)
+    assert runtime.semantic_space.embedding_dim == 768
+    assert runtime.semantic_space != _runtime().semantic_space
+    assert runtime.text_embedder(["synthetic query"]).shape == (1, 768)
+    assert runtime.image_embedder([tmp_path / "does-not-open-this-path"]).shape == (1, 768)
+
+
+def test_fake_profile_json_is_rejected_without_explicit_fake_selection(tmp_path: Path) -> None:
+    from types import SimpleNamespace
+    from vip_fvs import cli
+
+    profile_path = tmp_path / "profile.json"
+    profile_path.write_text(json.dumps(_v2_base_profile_payload()), encoding="utf-8")
+    args = SimpleNamespace(
+        fake_embedder=False,
+        model_profile_json=str(profile_path),
+        model_root=None,
+        model_identity=None,
+        model_revision=None,
+        weights_sha256=None,
+        pilot_authorization=None,
+        output_root=None,
+    )
+
+    with pytest.raises(ValueError, match="MODEL_PROFILE_JSON_REQUIRES_EXPLICIT_FAKE_MODE"):
+        cli._product_runtime(args, index_operation=False)
+
+
+def test_query_cli_binds_fake_runtime_to_selected_index_profile(monkeypatch, capsys, tmp_path: Path) -> None:
+    import vip_fvs.cli as cli
+    import vip_fvs.coordinator as coordinator
+
+    profile_path = tmp_path / "synthetic-profile.json"
+    profile_path.write_text(json.dumps(_v2_base_profile_payload()), encoding="utf-8")
+    observed = {}
+
+    def query_stub(index_root, query, *, runtime, semantic_space, engine, top_k):
+        observed.update(root=Path(index_root), query=query, runtime=runtime,
+                        semantic_space=semantic_space, top_k=top_k)
+        return {"generation_id": "g", "space_id": "s", "query_count": 1, "hits": []}
+
+    monkeypatch.setattr(coordinator, "query_local_index", query_stub, raising=False)
+    assert cli.main([
+        "query-local", "--query", "synthetic query", "--index-root", str(tmp_path / "index"),
+        "--fake-embedder", "--model-profile-json", str(profile_path),
+    ]) == 0
+    assert json.loads(capsys.readouterr().out)["space_id"] == "s"
+    assert observed["runtime"].fake is True
+    assert observed["semantic_space"].text_preprocessing_contract == (
+        "vip-v2-siglip2-base-224:text-synthetic:v1"
+    )
+    assert observed["semantic_space"].embedding_dim == 768
 
 
 def test_index_and_query_are_separate_and_queries_reuse_generation(tmp_path: Path) -> None:
@@ -179,6 +288,12 @@ def test_index_local_and_query_local_cli_parser_contract() -> None:
     assert query_args.command == "query-local"
     assert query_args.query == "harbor"
     assert not hasattr(query_args, "source"), "query-local must not require a source path"
+
+    query_multi_args = parser.parse_args([
+        "query-multi", "--manifest", "manifest.json", "--index-root", "index",
+        "--fake-embedder", "--model-profile-json", "profile.json",
+    ])
+    assert query_multi_args.model_profile_json == "profile.json"
 
     with pytest.raises(SystemExit):
         parser.parse_args(["index-local", "--index-root", "index", "--fake-embedder"])

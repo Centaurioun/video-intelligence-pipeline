@@ -149,6 +149,53 @@ def l2_normalize(matrix: np.ndarray) -> np.ndarray:
     return np.ascontiguousarray(array / norms, dtype=np.float32)
 
 
+def build_fake_profile_runtime(profile):
+    """Build a visibly fake runtime bound to a validated closed model profile.
+
+    This test/development seam uses only path/text labels to generate vectors;
+    it never opens image paths, model bundles, processors, caches, or devices.
+    The Task 4 adapter validates profile binding and output shape/value.
+    """
+    from types import SimpleNamespace
+
+    from .model_profile import profile_semantic_space
+    from .siglip2_native import create_adapter
+    from vip_fvs.local_semantic import checked_runtime
+
+    def vectors(values, *, salt: str) -> np.ndarray:
+        rows = []
+        for value in values:
+            raw = bytearray()
+            counter = 0
+            while len(raw) < profile.embedding_dim * 4:
+                raw.extend(hashlib.sha256(
+                    f"vip-profile-fake/v1:{profile.profile_id}:{salt}:{value}:{counter}".encode("utf-8")
+                ).digest())
+                counter += 1
+            words = np.frombuffer(bytes(raw[:profile.embedding_dim * 4]), dtype="<u4")
+            row = (words.astype(np.float64) / float(2**32 - 1)) * 2.0 - 1.0
+            norm = np.linalg.norm(row)
+            if norm == 0.0:
+                raise ValueError("ZERO_SYNTHETIC_PROFILE_VECTOR")
+            rows.append(np.ascontiguousarray(row / norm, dtype=np.float32))
+        if not rows:
+            raise ValueError("EMPTY_SYNTHETIC_PROFILE_INPUT")
+        return np.stack(rows).astype(np.float32, copy=False)
+
+    implementation = SimpleNamespace(
+        embed_images=lambda paths: vectors((str(Path(path)) for path in paths), salt="image"),
+        embed_texts=lambda texts: vectors((str(text) for text in texts), salt="text"),
+    )
+    adapter = create_adapter(profile, lambda _profile: implementation)
+    return checked_runtime(
+        image_embedder=adapter.embed_images,
+        text_embedder=adapter.embed_texts,
+        semantic_space=profile_semantic_space(profile),
+        fake=True,
+        runtime_identity=f"vip-profile-fake/v1:{profile.profile_id}",
+    )
+
+
 def embed_images(
     session: LocalSiglipSession, image_paths: Sequence[Path], *, batch_size: int = 8
 ) -> np.ndarray:
@@ -220,6 +267,7 @@ __all__ = [
     "TEXT_PREPROCESSING_CONTRACT",
     "embed_images",
     "embed_texts",
+    "build_fake_profile_runtime",
     "l2_normalize",
     "load_session",
     "require_device",

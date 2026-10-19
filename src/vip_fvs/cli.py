@@ -104,6 +104,8 @@ def _parser() -> argparse.ArgumentParser:
     index_local.add_argument("--source", required=True, help="local source path")
     index_local.add_argument("--index-root", required=True, help="local semantic index root")
     index_local.add_argument("--fake-embedder", action="store_true", help="use deterministic test embeddings")
+    index_local.add_argument("--model-profile-json", default=None,
+                             help="closed profile identity for an explicitly fake synthetic run")
     index_local.add_argument("--pilot-authorization", default=None,
                              help="exact owner authorization artifact (required for real mode)")
     index_local.add_argument("--output-root", default=None,
@@ -119,6 +121,8 @@ def _parser() -> argparse.ArgumentParser:
     query_local.add_argument("--index-root", required=True, help="local semantic index root")
     query_local.add_argument("--top-k", type=_positive_int, default=5)
     query_local.add_argument("--fake-embedder", action="store_true", help="use deterministic test embeddings")
+    query_local.add_argument("--model-profile-json", default=None,
+                             help="closed profile identity for an explicitly fake synthetic query")
     query_local.add_argument("--model-root", default=None)
     query_local.add_argument("--model-identity", default=None)
     query_local.add_argument("--model-revision", default=None)
@@ -131,6 +135,8 @@ def _parser() -> argparse.ArgumentParser:
     query_multi.add_argument("--index-root", required=True, help="existing local semantic index root")
     query_multi.add_argument("--top-k", type=_positive_int, default=5)
     query_multi.add_argument("--fake-embedder", action="store_true", help="use deterministic test embeddings")
+    query_multi.add_argument("--model-profile-json", default=None,
+                             help="closed profile identity for an explicitly fake synthetic query")
     query_multi.add_argument("--model-root", default=None)
     query_multi.add_argument("--model-identity", default=None)
     query_multi.add_argument("--model-revision", default=None)
@@ -241,6 +247,29 @@ def _fake_runtime() -> Any:
     return fake_runtime()
 
 
+def _fake_profile_runtime(profile_path: str) -> Any:
+    """Load a closed profile descriptor and build its model-free fake seam."""
+    from persistent_local_index.embedding import build_fake_profile_runtime
+    from persistent_local_index.model_profile import ModelProfile
+
+    try:
+        payload = json.loads(Path(profile_path).read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        raise ValueError("MODEL_PROFILE_JSON_UNREADABLE") from exc
+    if not isinstance(payload, dict):
+        raise ValueError("MODEL_PROFILE_JSON_NOT_OBJECT")
+    assets = payload.get("processor_asset_digests")
+    if not isinstance(assets, list):
+        raise ValueError("MODEL_PROFILE_ASSETS_INVALID")
+    try:
+        profile = ModelProfile(
+            **{**payload, "processor_asset_digests": tuple(tuple(item) for item in assets)}
+        )
+    except (TypeError, ValueError) as exc:
+        raise ValueError("MODEL_PROFILE_JSON_INVALID") from exc
+    return build_fake_profile_runtime(profile)
+
+
 def _product_runtime(args: Any, *, index_operation: bool) -> Any:
     """Resolve an explicit fake runtime or a fully specified local real one."""
     real_values = {
@@ -251,10 +280,13 @@ def _product_runtime(args: Any, *, index_operation: bool) -> Any:
     }
     authorization = getattr(args, "pilot_authorization", None)
     output_root = getattr(args, "output_root", None)
+    profile_path = getattr(args, "model_profile_json", None)
+    if profile_path and not args.fake_embedder:
+        raise ValueError("MODEL_PROFILE_JSON_REQUIRES_EXPLICIT_FAKE_MODE")
     if args.fake_embedder:
         if any(real_values.values()) or authorization or output_root:
             raise ValueError("FAKE_AND_REAL_MODE_INPUTS_ARE_AMBIGUOUS")
-        runtime = _fake_runtime()
+        runtime = _fake_profile_runtime(profile_path) if profile_path else _fake_runtime()
         if not runtime.fake:
             raise ValueError("EXPLICIT_FAKE_RUNTIME_REQUIRED")
         return runtime, None
