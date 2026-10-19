@@ -27,6 +27,13 @@ _SHA256 = re.compile(r"^[0-9a-f]{64}$")
 _REVISION = re.compile(r"^[0-9a-f]{40}$")
 _IDENTITY_MAPPING_VERSION = "vip-model-profile-semantic-identity-v1"
 _ASSET_MAPPING_VERSION = "vip-processor-assets-v1"
+_SUPPORTED_DEVICE_BACKENDS = frozenset({"cpu", "pytorch-cpu", "pytorch-mps"})
+_SUPPORTED_PRECISION_POLICY_VERSIONS = {
+    "v1-float32": frozenset({1}),
+    "siglip2-fp16-compute-fp32-output": frozenset({1}),
+    "siglip2-fp32-compute-fp32-output": frozenset({1}),
+    "siglip2-q4-mixed-272-328-group32-fp16-compute": frozenset({1}),
+}
 
 
 @dataclass(frozen=True)
@@ -91,11 +98,20 @@ def validate_model_profile(profile: ModelProfile) -> None:
             raise ValueError(f"MODEL_PROFILE_DIGEST_INVALID:{field}")
     if not profile.text_preprocessing_contract or "NOT_OBSERVED" in profile.text_preprocessing_contract:
         raise ValueError("MODEL_PROFILE_TEXT_CONTRACT_INVALID")
-    if not profile.device_backend or "NOT_OBSERVED" in profile.device_backend:
+    if (
+        not isinstance(profile.device_backend, str)
+        or profile.device_backend not in _SUPPORTED_DEVICE_BACKENDS
+    ):
         raise ValueError("MODEL_PROFILE_DEVICE_BACKEND_INVALID")
-    if not profile.precision_policy_id or "NOT_OBSERVED" in profile.precision_policy_id:
+    if not isinstance(profile.precision_policy_id, str):
         raise ValueError("MODEL_PROFILE_PRECISION_POLICY_INVALID")
-    if type(profile.precision_policy_version) is not int or profile.precision_policy_version < 1:
+    supported_versions = _SUPPORTED_PRECISION_POLICY_VERSIONS.get(profile.precision_policy_id)
+    if supported_versions is None:
+        raise ValueError("MODEL_PROFILE_PRECISION_POLICY_INVALID")
+    if (
+        type(profile.precision_policy_version) is not int
+        or profile.precision_policy_version not in supported_versions
+    ):
         raise ValueError("MODEL_PROFILE_PRECISION_VERSION_INVALID")
     assets = profile.processor_asset_digests
     if not isinstance(assets, tuple) or not assets:

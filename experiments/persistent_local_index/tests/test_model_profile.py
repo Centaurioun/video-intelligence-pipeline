@@ -21,6 +21,7 @@ def _profile(
     *,
     processor_digest: str = "a" * 64,
     image_preprocessing_digest: str = "b" * 64,
+    precision_policy_id: str = "siglip2-fp16-compute-fp32-output",
     precision_policy_version: int = 1,
 ) -> ModelProfile:
     if profile_id == "vip-v1-siglip-base-224":
@@ -79,7 +80,7 @@ def _profile(
         normalization="l2",
         loader_kind=loader,
         device_backend="pytorch-mps",
-        precision_policy_id="siglip2-fp16-compute-fp32-output",
+        precision_policy_id=precision_policy_id,
         precision_policy_version=precision_policy_version,
     )
 
@@ -140,7 +141,7 @@ def test_incomplete_digest_or_revision_fails_closed(changes):
 def test_changed_tokenizer_or_precision_changes_space():
     base = _profile()
     changed_tokenizer = _profile(processor_digest="d" * 64)
-    changed_precision = _profile(precision_policy_version=2)
+    changed_precision = _profile(precision_policy_id="siglip2-fp32-compute-fp32-output")
     assert semantic_space_id(profile_semantic_space(base)) != semantic_space_id(
         profile_semantic_space(changed_tokenizer)
     )
@@ -170,5 +171,18 @@ def test_v2_effective_space_identity_is_deterministic_and_backend_bound():
     ],
 )
 def test_profile_validation_rejects_open_or_unsafe_metadata(changes):
+    with pytest.raises(ValueError):
+        validate_model_profile(replace(_profile(), **changes))
+
+
+@pytest.mark.parametrize(
+    "changes",
+    [
+        {"device_backend": "unreviewed-backend"},
+        {"precision_policy_id": "unreviewed-precision"},
+        {"precision_policy_version": 2},
+    ],
+)
+def test_profile_validation_rejects_unknown_backend_or_precision_policy(changes):
     with pytest.raises(ValueError):
         validate_model_profile(replace(_profile(), **changes))
