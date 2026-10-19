@@ -1,3 +1,4 @@
+from collections import defaultdict
 from collections.abc import Mapping
 from dataclasses import dataclass
 from gate3.timeline import TimelineDomain
@@ -34,10 +35,10 @@ def validate_placement_set(ps):
     # FR-13 construction invariant, consumed by EditPlanRevision.__post_init__ (and hence
     # new_revision) as well as check_no_overlap. T1 half-open intervals: [0,100)/[100,200)
     # are adjacent, not overlapping, so only b.start < a.end rejects.
-    by={}
+    by=defaultdict(list)
     for p in ps:
         iv=placement_interval(p)
-        if iv is not None:by.setdefault(iv[0],[]).append(iv)
+        if iv is not None:by[iv[0]].append(iv)
     for items in by.values():
         s=sorted(items,key=lambda x:x[1])
         for a,b in zip(s,s[1:]):
