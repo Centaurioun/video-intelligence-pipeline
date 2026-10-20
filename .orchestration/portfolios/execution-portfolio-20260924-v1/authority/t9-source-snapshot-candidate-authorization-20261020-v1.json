@@ -16,9 +16,9 @@
   "source_blob_sha": "3a7b8f7f3a6db1851825004e1a8045b8c4318e26",
   "source_size_bytes": 22175,
   "task_packet_path": ".orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20261020-t9-source-snapshot-candidate-authority/task-packet.json",
-  "task_packet_blob_sha": "e5b89248e0f71cb233b4876db6b95ed7a0a19885",
+  "task_packet_blob_sha": "5eb6a3a81c1045b098034111d44aa08133d4ae93",
   "owner_witness_path": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/t9-source-snapshot-owner-witness-20261020-v1.json",
-  "owner_witness_blob_sha": "46ff5b4964245fedd734901539a685498e9f22dc",
+  "owner_witness_blob_sha": "860d236a02ea8f41c3d8662fda6dcb16e922832a",
   "owner_decision_sha256": "a7408011450be28454c3cf615f10d8e6f63585b414c122212e7aa431a57cfee9",
   "revoked": false,
   "superseded_by": null
