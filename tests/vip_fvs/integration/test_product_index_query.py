@@ -350,7 +350,8 @@ def test_existing_cli_commands_remain_parseable() -> None:
                               "--output-root", "o", "--run-dir", "r", "--source-revision-id", "rev",
                               "--attempt-id", "a", "--pilot-authorization", "auth", "--model-root", "m",
                               "--model-identity", "id", "--model-revision", "r1", "--weights-sha256", "0" * 64,
-                              "--probe-executable", "probe"]).command == "prepare-real"
+                              "--probe-executable", "probe", "--source-snapshot-root", "snapshots",
+                              "--max-source-bytes", "1024", "--max-store-bytes", "8192"]).command == "prepare-real"
     assert parser.parse_args(["resume-real", "--bundle", "b", "--decision", "d", "--output-root", "o",
                               "--run-id", "r", "--attempt-id", "a"]).command == "resume-real"
     assert parser.parse_args(["preview-real", "--plan", "p", "--authorization", "a", "--source", "s",
@@ -385,15 +386,24 @@ def test_index_local_rejects_revoked_or_invalid_expiry_before_engine_use(tmp_pat
     fields = dict(source_path=source, source_sha256=hashlib.sha256(source.read_bytes()).hexdigest(),
                   purpose="synthetic test", model_root=model_root, model_revision="r1",
                   weights_sha256="4" * 64, runtime_root=runtime_root, index_root=index_root,
-                  output_root=output_root, allowed_stages=("decode", "embed", "index"))
+                  output_root=output_root, allowed_stages=("decode", "embed", "index"),
+                  authorization_id="synthetic-index-auth",
+                  source_revision_id="synthetic-source-revision", local_only=True,
+                  expires_at="2999-01-01T00:00:00+00:00", revoked=False)
     fields.update(changes)
+    if type(fields["revoked"]) is not bool:
+        with pytest.raises(ValueError, match="PILOT_AUTHORIZATION_REVOCATION_FLAG_INVALID"):
+            PilotAuthorization(**fields)
+        return
     authorization = PilotAuthorization(**fields)
     engine = CountingEngine()
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="PILOT_AUTHORIZATION_(REVOKED|EXPIRED|EXPIRY_INVALID)"):
         coordinator.index_local_source(source, index_root, runtime=runtime,
                                        semantic_space=runtime.semantic_space, engine=engine,
                                        pilot_authorization=authorization, model_contract=contract,
-                                       output_root=output_root)
+                                       output_root=output_root,
+                                       source_snapshot_root=tmp_path / "snapshot-store",
+                                       max_source_bytes=1024, max_store_bytes=8192)
     assert engine.index_calls == []
 
 
@@ -472,8 +482,15 @@ def test_index_local_cli_rejects_revoked_or_expired_before_runtime(
         model_revision="r1", weights_sha256="4" * 64,
         runtime_root=runtime_root.resolve(), index_root=index_root.resolve(),
         output_root=output_root.resolve(), allowed_stages=("decode", "embed", "index"),
+        authorization_id="synthetic-index-auth",
+        source_revision_id="synthetic-source-revision", local_only=True,
+        expires_at="2999-01-01T00:00:00+00:00", revoked=False,
     )
     authorization_fields.update(changes)
+    if type(authorization_fields["revoked"]) is not bool:
+        with pytest.raises(ValueError, match="PILOT_AUTHORIZATION_REVOCATION_FLAG_INVALID"):
+            PilotAuthorization(**authorization_fields)
+        return
     authorization = PilotAuthorization(**authorization_fields)
     monkeypatch.setattr(
         "vip_fvs.coordinator.load_index_local_authorization",
@@ -485,6 +502,8 @@ def test_index_local_cli_rejects_revoked_or_expired_before_runtime(
         pilot_authorization=str(tmp_path / "owner.json"), model_root=str(model_root),
         model_identity="fixture-model", model_revision="r1", weights_sha256="4" * 64,
         device="cpu", fake_embedder=False,
+        source_snapshot_root=str(tmp_path / "snapshot-store"),
+        max_source_bytes=1024, max_store_bytes=8192,
     )
     with pytest.raises(ValueError, match="INDEX_LOCAL_AUTHORIZATION_INVALID:PILOT_AUTHORIZATION_(REVOKED|EXPIRED|REVOCATION_FLAG_INVALID)"):
         cli._product_runtime(args, index_operation=True)
