@@ -64,8 +64,7 @@ table in that register used verbatim (workers' competing IDs were reconciled by 
   post-annotation freeze), and the `B08`, `B09`, `B10`, `C07`, `C08`, `D08`, `D09`, `E08`, `E09`, `F02`, `F09`, `F10`,
   `G08`–`G12`, `H08`–`H13` predicates.
 - `B15` gains/rewrites `C07`, `C07b`, `C08`, `C10`, `D11`, `D12`, `E06`, `E09`, `E10`, `E11`.
-- `B10` moves to schema **v3** with the re-bound required field set; the three v2 pins
-  (`B10:3,33`, `B09:249,260`, `B11:25,124`, `B16 H02`) are reconciled in the same patch.
+- `B10` moves to schema **v3** with the re-bound required field set; the **v2 pins** (`B10:3,33`, `B09:249,260`, `B11:25,124`, `B16 H02`) are reconciled in the same patch.
 - Identity: `sample_id` canonical; `hit_id == query_id + ":" + sample_id` (derived alias); `selected_stream` and
   `source_revision_or_digest` in result/judgment rows; cross-arm `sample_identity_table_digest`.
 - Judgment join: pool depth = retrieval depth = 20; `JUDGED | NOT_JUDGABLE` only; no imputation; conflicting
@@ -81,51 +80,49 @@ table in that register used verbatim (workers' competing IDs were reconciled by 
 
 ---
 
-## 5. Owner decisions that must accompany the grant
+## 5. Owner decisions required (all 32 register items)
 
-### 5.1 Grounded decisions (accepted-source rationale exists)
+The authoritative list is the register's `owner_decisions` (32 rows: 17 grounded, 15 `NO_ACCEPTED_BASELINE`).
+**Nothing is frozen by this packet.** If the Owner defers any row, the document must record
+`OWNER_DECISION_PENDING` for that field rather than a silently chosen value.
 
-| ID | Decision | Grounding |
-| --- | --- | --- |
-| A1/A2 | 3 600 s duration floor, 36 000 s target, recorded feasibility reduction | `01-gates.md:45`; `12-adversarial-critic.md:404` |
-| A3 | ≥10 source videos | `B01:15` + `B00:83` |
-| A7 | ≥20 queries | `12-adversarial-critic.md:420,438` |
-| A8 | ≥10 unique `analysis_cluster_id` | derived from query pairing |
-| D1 | `hit_id` derived alias | derived; ID grammars exclude `:` |
-| D2 | canonical-frame (not model-input) equality | `10_TARGET_MODEL_PROFILE_DESIGN.md:119-123` |
-| D3 | no-imputation / every retrieved hit judged | `B09:108-125`; `B10` rank max 20; `B05:149` rescope |
-| D5 | `B10` v2→v3 bump | `B09:42` substantive-change rule |
-| E1 | ITT primary + COMPLETE_CASE secondary + `THREE_ARM_FULL` | `B07:248-258`; `01-gates.md:45` |
-| G1 | `judgment_set_digest` name/computation | `B10:21` already requires it |
-| I1 | `include_in_all_arms` true-only + ledgered exclusion | derived equal-input requirement |
-| M1 | single-estimator `J_q_v1` primary nDCG | `B07:103-130`; `B09:121-125` |
-| T1 | 1:1 `B16` receipt + mapping table | `B16` purpose; `B08`/`B13` freeze requirements |
-| V1 | fail-closed envelope voids cost selection only | `01-gates.md:45`; `B13:104-107` |
-| B1 | quantified guardrail formulas | `B13:53-57,220` |
-| O1 | provisional operating envelope field set | `01-gates.md:45` |
-| X1 | minor consistency fixes | no numeric decision |
+| # | Register / decision ID | Decision | Status | Grounding / rationale |
+| --- | --- | --- | --- | --- |
+| 1 | BQ-01 / A1 | 3600 s floor / 36000 s target + feasibility recording | GROUNDED | 01-gates.md:45; 12-adversarial-critic.md:404 |
+| 2 | BQ-01 / A4 | 8 samples per source | `NO_ACCEPTED_BASELINE` — OWNER MUST CHOOSE | NO_ACCEPTED_BASELINE (derived) |
+| 3 | BQ-01 / A5 | 25% max source share | GROUNDED | derived from B01:189-195 |
+| 4 | BQ-01 / A6 | 80 floor / 240-480 target total samples | GROUNDED | derived |
+| 5 | BQ-01 / A7 | 20 minimum queries | GROUNDED | 12-adversarial-critic.md:420,438 |
+| 6 | BQ-01 / A9 | adopt stratum/balance minima; note TR>=10 coarsens Turkish guardrail to 0.10 | `NO_ACCEPTED_BASELINE` — OWNER MUST CHOOSE | B03; partially NO_ACCEPTED_BASELINE |
+| 7 | BQ-01 / J | adopt B16 J01-J12 | GROUNDED | derived from B01-B13 |
+| 8 | BQ-02 / D1 | accept derived hit_id alias | GROUNDED | derived; B04/B17 ID grammars exclude ':' |
+| 9 | BQ-02 / D2 | canonical-decoded-frame equality, not model-input equality | GROUNDED | 10_TARGET_MODEL_PROFILE_DESIGN.md:119-123 |
+| 10 | BQ-02 / D3 | every retrieved hit must be judged (pool depth = retrieval depth 20); NOT_JUDGABLE excluded from N_common, never imputed 0 | GROUNDED | B09:108-125; B10 rank max 20; B05:149 re-scoped |
+| 11 | BQ-02 / D5 | authorize B10 v2->v3 bump + reconcile all v2 pins (B10:3,33; B09:249,260; B11:25,124; B16 H02) | GROUNDED | B09:42 |
+| 12 | BQ-02 / N1 | frame_pixel_digest = SHA-256 over raw RGB24 at frozen canonical width/height | `NO_ACCEPTED_BASELINE` — OWNER MUST CHOOSE | NO_ACCEPTED_BASELINE |
+| 13 | BQ-02 / N2 | selected_stream value domain (frozen selector string) | `NO_ACCEPTED_BASELINE` — OWNER MUST CHOOSE | NO_ACCEPTED_BASELINE |
+| 14 | BQ-02 / N3 | source_revision_or_digest must be a real hash at freeze | `NO_ACCEPTED_BASELINE` — OWNER MUST CHOOSE | NO_ACCEPTED_BASELINE; B17:2/B02:52 template today |
+| 15 | BQ-03 / H1 | adopt 20%/2-source held-out floor + duplicate-group non-straddle ban | `NO_ACCEPTED_BASELINE` — OWNER MUST CHOOSE | NO_ACCEPTED_BASELINE; derived from source-disjoint gate requirement |
+| 16 | BQ-04 / O1 | adopt envelope field set in B13/B12 | GROUNDED | 01-gates.md:45 requires a chosen provisional operating envelope |
+| 17 | BQ-05 / E1 | adopt ITT primary + COMPLETE_CASE secondary + THREE_ARM_FULL default | GROUNDED | B07:248-258; 01-gates.md:45 |
+| 18 | BQ-05 / E2 | coverage floor forcing QUALITY_CONFLICTED (proposed 95%) | `NO_ACCEPTED_BASELINE` — OWNER MUST CHOOSE | NO_ACCEPTED_BASELINE |
+| 19 | BQ-06 / G1 | adopt judgment_set_digest naming/computation rule | GROUNDED | B10:22 already requires judgment_set_digest (line 21 is query_set_digest) |
+| 20 | BQ-07 / DG1 | adopt sha256 + vip-c14n-v1 + domain table + no-float rule + projection rules | `NO_ACCEPTED_BASELINE` — OWNER MUST CHOOSE | NO_ACCEPTED_BASELINE for the algorithm choice; required for reproducible equality |
+| 21 | BQ-08 / V1 | adopt fail-closed equal-envelope gate; mismatch voids cost-based selection only | GROUNDED | 01-gates.md:45; B13:104-107 |
+| 22 | BQ-08 / V2 | envelope strictness: is exact machine_identifier/OS-build equality required, or an allowed pairing rule? | `NO_ACCEPTED_BASELINE` — OWNER MUST CHOOSE | NO_ACCEPTED_BASELINE |
+| 23 | BQ-09 / F1 | adopt canonical-frame digest + B17a sibling artifact | GROUNDED | 15_SEMANTIC_SPACE_INDEX_STRATEGY.md:97; differing arm input geometry |
+| 24 | BQ-09 / NF1 | frame digest bytes + canonical resolution cap | `NO_ACCEPTED_BASELINE` — OWNER MUST CHOOSE | NO_ACCEPTED_BASELINE |
+| 25 | BQ-10 / I1 | adopt true-only + ledgered exclusion rule | GROUNDED | derived from equal-input requirement |
+| 26 | BQ-11 / M1 | primary nDCG estimator choice: single-estimator J_q_v1 over all frozen queries (design recommendation) vs per-mode weighted means - OWNER MUST CHOOSE | `NO_ACCEPTED_BASELINE` — OWNER MUST CHOOSE | NO_ACCEPTED_BASELINE for the choice; both estimators grounded in B07/B09 |
+| 27 | BQ-12 / B1 | adopt quantified guardrail formulas (D3/stability derived) | `NO_ACCEPTED_BASELINE` — OWNER MUST CHOOSE | B13:53-57,220; NO_ACCEPTED_BASELINE for D3/stability |
+| 28 | BQ-12 / B2 | 2-hour index-build fallback trigger (B08:66) quantification | `NO_ACCEPTED_BASELINE` — OWNER MUST CHOOSE | NO_ACCEPTED_BASELINE |
+| 29 | BQ-13 / BID1 | adopt complete identity binding set + ordering | GROUNDED | B10/B11/B15 already require most; B09 is the gap |
+| 30 | BQ-14 / R1 | adopt added reporting fields | GROUNDED | B07:274-286; B08 measurement sections |
+| 31 | BQ-15 / T1 | adopt 1:1 B16 extension + mapping table | GROUNDED | B16 purpose; B08/B13 freeze requirements |
+| 32 | BQ-16 / X1 | adopt minor consistency fixes | GROUNDED | internal consistency; no numeric decision |
 
-### 5.2 `NO_ACCEPTED_BASELINE — OWNER DECISION REQUIRED`
-
-| ID | Decision | Proposed value (not frozen) |
-| --- | --- | --- |
-| A4 | samples per source | 8 |
-| A5 | max single-source share | 25 % |
-| A6 | total sample floor/target | 80 / 240–480 |
-| A9 | stratum minima/maxima | TR≥10, EN≥10, category≥2, D3≥3, category≤25 %, Q9+Q10≤30 %, tier≤60 %, language 40–60 % |
-| H1 | held-out floor | ≥20 % samples and ≥2 sources; duplicate-group non-straddle |
-| E2 | coverage floor forcing conflict | 95 % |
-| M1b | nDCG estimator choice | homogeneous `J_q_v1` (recommended) vs per-mode weighted |
-| B2 | index-build fallback trigger | 2 h |
-| DG1 | digest algorithm/canonicalization | sha256 + `vip-c14n-v1` |
-| NF1/N1 | frame digest bytes + canonical resolution cap | raw RGB24 at frozen canonical width/height |
-| N2 | `selected_stream` value domain | frozen selector string |
-| N3 | `source_revision_or_digest` at freeze | real hash required |
-| V2 | envelope strictness / allowed host pairing | exact equality unless owner declares a pairing rule |
-| B1b | "material"/"severe" guardrail wording | quantified against frozen bands |
-
-**Rule:** if the Owner defers any 5.2 item, the document must record `OWNER_DECISION_PENDING` for that field — never
-a silently chosen number. No sample size or threshold is frozen by this packet.
+Note on nDCG (row `BQ-11 / M1`): single-estimator `J_q_v1` is the **Lead's recommended option**, not an accepted
+requirement; the Owner must choose it or per-mode weighted means before the primary metric is frozen.
 
 ---
 

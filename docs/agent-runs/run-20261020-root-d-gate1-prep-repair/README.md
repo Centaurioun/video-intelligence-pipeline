@@ -16,11 +16,13 @@
 | HEAD at start | `8e264ab8f9ceb74f6bd0e2e572f85c3a0abccda9` | clean worktree |
 | Worktree | `.worktrees/root-d/gate1-20261020` | `git status --porcelain` empty |
 | Canonical `main` = `origin/main` | `bae340ae6588ee4a873aab6c61c90033cfc5f811` | fresh `git fetch --prune origin`, no advancement |
-| Remote execution branch | `origin/root-d/…` = `8e264ab8…` | synced |
+| Remote execution branch at run start | `origin/root-d/…` = `8e264ab8…` | synced at run start; later checkpoints advance it |
+| Current checkpoint | see §9 digests / branch tip | `git log` |
 
-**Exclusive writer check:** no other branch carries unmerged changes under `docs/benchmarks/siglip-three-way/`
-(all recent commits touching that path are ancestors of `main`), and no other active root worktree owns the pack.
-Only ROOT D has a branch based on this path.
+**Exclusive writer check (advisory):** no branch tip's `docs/benchmarks/siglip-three-way/` tree differs from
+`main`'s pack tree, so no other active lane carries an unmerged pack change. (Historical snapshot commits exist on
+legacy refs, including pre-pack refs with empty trees; ancestry alone is not the basis of the claim.) Only ROOT D
+has a branch for this path, and **any write to it remains blocked on the exact grant** (§2).
 
 ---
 
@@ -180,13 +182,43 @@ Lead corrections applied before admission:
 
 ---
 
-## 9. Deliverable digests (sha256)
+## 8.1 Independent review and r2 disposition
+
+**Reviewer:** independent read-only worker, DeepSeek-V4.1-Flash / Low, snapshot commit `e9251c91c`.
+**Verdict:** `ACCEPT_WITH_ISSUES` — 0 BLOCKING, 8 MATERIAL, 7 MINOR; no execution/model/Gate/canonical-main claim
+found; authority stop judged correct.
+
+All issues were adjudicated in the register's `independent_review.issues` field:
+
+| # | Severity | Issue | Disposition |
+| --- | --- | --- | --- |
+| 1 | MATERIAL | proposal `schema_version` stayed `const: 2` | **FIXED** — `const: 3`; v2 rejected, positive v3 instance validated |
+| 2 | MATERIAL | `J01–J12` opaque; `J11/J12/H08` unmapped | **FIXED** — J predicates enumerated; coverage map extended (incl. `F11`) |
+| 3 | MATERIAL | `M1` presented as grounded | **FIXED** — estimator choice is an explicit Owner decision |
+| 4 | MATERIAL | grant tables did not carry all 32 decision IDs | **FIXED** — grant §5 is one 32-row table keyed to register IDs |
+| 5 | MATERIAL | two sample-plan digests collapsed | **FIXED** — both kept with distinct definitions |
+| 6 | MATERIAL | envelope vocabulary drift; no B16 envelope predicate | **FIXED** — B10 v3 names; B16 `F11` added |
+| 7 | MATERIAL | new digests lacked dispositions/domains | **FIXED** — domains added; BQ-13 identity set extended |
+| 8 | MATERIAL | 9-field identity tuple not enumerated | **FIXED** — tuple + domain + derivation rule stated |
+| 9 | MINOR | `B10:21` citation | **FIXED** — `B10:22` |
+| 10 | MINOR | ownership/sync wording stale/overstrong | **FIXED** — restated advisory + run-start |
+| 11 | MINOR | `B14` missing from target lists | **ALREADY FIXED BEFORE SNAPSHOT** — re-verified present |
+| 12 | MINOR | `B15 C08` repurposed; `C07b` grammar | **FIXED** — `C08` preserved; `C11`/`C12` added |
+| 13 | MINOR | non-nullable metrics vs null+reason rule | **FIXED** — nullable + `unmeasured_fields` |
+| 14 | MINOR | validation claims not reproducible | **FIXED** — scripts committed under `attachments/validation/` with commands/versions |
+| 15 | MINOR | "three v2 pins" listed four locations | **FIXED** — wording corrected |
+
+Validation is reproducible via `attachments/validation/README_VALIDATION.md` (Python 3.14.7, jsonschema 4.26.0).
+
+---
+
+## 9. Deliverable digests (sha256, revision r2)
 
 | Artifact | sha256 |
 | --- | --- |
-| `BQ_DISPOSITION_REGISTER.json` | `f5e9a6283a8feef4b6d2532326ae801979a0d54d0bac07f94b22e6cedb948560` |
-| `REPAIR_GRANT_REQUEST.md` | `638837bc869b8988ff038f4d95d4d143d749c32192c3e3d6ffd5089c9f973651` |
-| `attachments/B10_result-schema.v3.proposal.json` | `5e510e90f9a78576c1eb542678a77522a90966e5a998b89c08c735de987c2321` |
-| `README.md` (this file, self-digest is informational only) | `21a524e3dda1f01557d652c8a99280490557ef82e4a66e68fad6d7c6f39d355d` |
+| `BQ_DISPOSITION_REGISTER.json` | `231509e78c21610c90acc61f3955df191af978f7b8f4b8eaa924709805b7eca3` |
+| `REPAIR_GRANT_REQUEST.md` | `097a15e5ee8b557a09bcb1659b93c881c2455a3d0ba8251886409830cba0ffa7` |
+| `attachments/B10_result-schema.v3.proposal.json` | `4f69d6058a2440c74929f47047d94eae730c6864be324ca8f0abb10eec5a43ba` |
+| `attachments/validation/README_VALIDATION.md` | see file (commands and expected outputs) |
 
-The register digest is the value a grant record should cite as the accepted design.
+The register digest is the value a grant record should cite as the accepted design. **Revision r2 supersedes the r1 digests (`f5e9a628…`, `638837bc…`, `5e510e90…`) reviewed at commit `e9251c91c`;** the r1→r2 delta implements all 15 independent-review dispositions recorded in §8.1 and in the register's `independent_review` field.

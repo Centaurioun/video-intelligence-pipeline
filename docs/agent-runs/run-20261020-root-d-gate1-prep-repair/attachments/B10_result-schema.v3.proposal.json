@@ -43,7 +43,7 @@
   ],
   "properties": {
     "schema_version": {
-      "const": 2
+      "const": 3
     },
     "benchmark_id": {
       "type": "string",
@@ -702,6 +702,14 @@
           ],
           "minimum": 0,
           "maximum": 1
+        },
+        "unmeasured_fields": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "uniqueItems": true
         }
       },
       "required": [
@@ -723,7 +731,8 @@
         "not_computable_counts",
         "n_common_samples",
         "unjudged_retrieved_hit_count",
-        "not_judgable_sample_count"
+        "not_judgable_sample_count",
+        "unmeasured_fields"
       ]
     },
     "operationalSummary": {
@@ -794,23 +803,38 @@
           "minimum": 0
         },
         "warm_query_ms_p90": {
-          "type": "number",
+          "type": [
+            "number",
+            "null"
+          ],
           "minimum": 0
         },
         "warm_query_ms_min": {
-          "type": "number",
+          "type": [
+            "number",
+            "null"
+          ],
           "minimum": 0
         },
         "warm_query_ms_max": {
-          "type": "number",
+          "type": [
+            "number",
+            "null"
+          ],
           "minimum": 0
         },
         "model_load_seconds_min": {
-          "type": "number",
+          "type": [
+            "number",
+            "null"
+          ],
           "minimum": 0
         },
         "model_load_seconds_max": {
-          "type": "number",
+          "type": [
+            "number",
+            "null"
+          ],
           "minimum": 0
         },
         "model_load_repetitions": {
@@ -853,7 +877,10 @@
           "minimum": 0
         },
         "metadata_storage_bytes": {
-          "type": "integer",
+          "type": [
+            "number",
+            "null"
+          ],
           "minimum": 0
         },
         "thumbnail_cache_bytes": {
@@ -864,12 +891,26 @@
           "minimum": 0
         },
         "rows_per_second": {
-          "type": "number",
+          "type": [
+            "number",
+            "null"
+          ],
           "minimum": 0
         },
         "index_seconds_per_source_second": {
-          "type": "number",
+          "type": [
+            "number",
+            "null"
+          ],
           "minimum": 0
+        },
+        "unmeasured_fields": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "uniqueItems": true
         }
       },
       "required": [
@@ -899,7 +940,8 @@
         "metadata_storage_bytes",
         "thumbnail_cache_bytes",
         "rows_per_second",
-        "index_seconds_per_source_second"
+        "index_seconds_per_source_second",
+        "unmeasured_fields"
       ]
     },
     "failure": {
