@@ -105,7 +105,7 @@ Completing this checklist does **not** authorize protected-media execution; the 
 - [ ] **H05** Benchmark code SHA frozen.
 - [ ] **H06** Invalid-run rules frozen.
 - [ ] **H07** All protocol/schema digests are copied into the run-manifest template instance.
-- [ ] **H08** The frame-extraction contract is frozen and digested. The canonical resolution in that contract is `PROVISIONAL_DESIGN` + `OWNER_DECISION_PENDING` (NF1); frozen at B16 pre-execution freeze after real corpus/model evidence.
+- [ ] **H08** The frame-extraction contract is frozen and digested, including the `frame_pixel_digest` byte definition (PROVISIONAL_DESIGN + `OWNER_DECISION_PENDING`, N1) and the canonical resolution cap (PROVISIONAL_DESIGN + `OWNER_DECISION_PENDING`, NF1); both frozen at B16 pre-execution freeze after real corpus/model evidence.
 - [ ] **H09** `sample_identity_table_digest` is frozen.
 - [ ] **H10** Determinism rerun policy is frozen (rerun count and comparison key = ordered `hit_id` sequence).
 - [ ] **H11** `sha256` + `vip-c14n-v1` + the digest domain table are frozen — `PROVISIONAL_DESIGN` + `OWNER_DECISION_PENDING` (DG1); frozen at B16 pre-execution freeze after real corpus/model evidence.
@@ -241,7 +241,7 @@ freeze_status:
 Choose exactly one:
 
 - [ ] `FROZEN_AND_READY_FOR_AUTHORIZED_EXECUTION`
-- [x] `BLOCKED_DO_NOT_RUN` — checked by the r3 documentation-repair candidate: provisional Owner decisions
+- [x] `BLOCKED_DO_NOT_RUN` — checked by the r4 documentation-repair candidate: provisional Owner decisions
   remain pending, no pre-execution freeze is performed, and no execution is authorized.
 
 Any `PROVISIONAL_DESIGN`/`OWNER_DECISION_PENDING` field present forces `BLOCKED_DO_NOT_RUN`; a field may only be promoted out of that state by an explicit owner decision recorded before the freeze. Any substantive change to a frozen field after this point creates a new benchmark version and requires affected candidate arms to be rerun consistently.

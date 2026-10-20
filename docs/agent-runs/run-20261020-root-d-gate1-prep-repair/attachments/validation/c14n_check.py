@@ -41,13 +41,22 @@ def md_projection(text):
     t="\n".join(line.rstrip(" \t") for line in t.split("\n"))
     return (t.rstrip("\n")+"\n").encode("utf-8")
 
-def csv_projection(rows, header_order):
-    # rows: list[dict]; freeze header order; blank->null; sort by frozen key
-    key=header_order[0]
-    out=[]
-    for r in rows:
-        out.append([None if str(r[h])=="" else str(r[h]) for h in header_order])
-    out.sort(key=lambda rr: tuple("" if x is None else x for x in rr))
+CSV_KEYS = {
+    "B04": ("query_id",),
+    "B06": ("query_id", "judgment_id"),
+    "B17": ("pseudonymous_source_id", "sample_ordinal"),
+    "B17a": ("pseudonymous_source_id", "selected_stream", "sample_id"),
+}
+
+def csv_projection(rows, header_order, artifact):
+    """Project rows with the frozen per-artifact B18 sort key; blank->null."""
+    keys = CSV_KEYS[artifact]
+    for k in keys:
+        if k not in header_order:
+            raise C14nError(f"ARTIFACT_KEY_MISSING:{artifact}:{k}")
+    out = [[None if str(r[h]) == "" else str(r[h]) for h in header_order] for r in rows]
+    idx = [header_order.index(k) for k in keys]
+    out.sort(key=lambda row: tuple("" if row[i] is None else row[i] for i in idx))
     return out
 
 # --- selftests ---
@@ -67,8 +76,9 @@ assert DEC.match("0.123456") and DEC.match("-1.500000")
 assert not DEC.match("1e-6") and not DEC.match("0.1")
 md=b"# T\r\nline  \t\r\n\r\n"
 assert md_projection(md.decode())==b"# T\nline\n"
-rows=[{"id":"2","v":"x"},{"id":"1","v":""}]
-assert csv_projection(rows,["id","v"])==[["1",None],["2","x"]]
+rows=[{"query_id":"Q2","judgment_id":"J2","v":"x"},{"query_id":"Q1","judgment_id":"J1","v":""}]
+assert csv_projection(rows,["query_id","judgment_id","v"],"B06")==[["Q1","J1",None],["Q2","J2","x"]]
+assert csv_projection(rows,["query_id","judgment_id","v"],"B04")==[["Q1","J1",None],["Q2","J2","x"]]
 print("c14n sample payload:",canonical_payload(a).decode())
 print("digest(corpus-manifest):",digest("corpus-manifest",a))
 print("ALL vip-c14n-v1 SELFTESTS PASS")

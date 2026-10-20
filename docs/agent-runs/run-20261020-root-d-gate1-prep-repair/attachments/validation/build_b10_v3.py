@@ -46,6 +46,9 @@ def main() -> int:
         return 0
 
     problems: list[str] = []
+    committed = json.loads((ROOT / "docs/benchmarks/siglip-three-way/B10_result-schema.json").read_text())
+    if committed != v3:
+        problems.append("attachment proposal diverges from the committed B10 v3 schema")
     if v3.get("$id") != "urn:vip:siglip-three-way:result-schema:v3":
         problems.append("v3 $id is not result-schema:v3")
     if v3["properties"].get("schema_version", {}).get("const") != 3:
