@@ -3,7 +3,8 @@
 **Run ID:** `run-20261020-root-d-gate1-frontier`
 **Root:** `ACTIVE_ROOT=D` — Gate 1: Representation / Capability Benchmark
 **Gate question:** which representation, modality, model, provider, or retrieval capability deserves broader study?
-**Executor:** DeepSeek Harness (`deepseek-flash`), controller profile `docs/portfolio/portfolio-v1/DEEPSEEK_HARNESS_CONTROLLER_PROFILE.md`
+**Executor:** DeepSeek Harness; parent route `deepseek-official/deepseek-flash` = **DeepSeek-V4.1-Flash**, controller profile `docs/portfolio/portfolio-v1/DEEPSEEK_HARNESS_CONTROLLER_PROFILE.md`
+**Subagent route (Owner directive, 2026-10-20):** every subagent must be `deepseek-official/deepseek-flash` (**DeepSeek-V4.1-Flash**) with **Low** reasoning. No subagent was active when the directive was received; all subsequent delegations use that exact route. Prior worker routes are recorded honestly in §8.
 **Write class:** documentation-only ledger. No source, test, schema, model, media, provider, network, or benchmark work was performed.
 
 ---
@@ -102,6 +103,38 @@ records `benchmark_pack_state: COMPLETE`, `execution_authorized: false`.
 `NOT_OBSERVED`: any corpus manifest, B17 sample plan, query set, relevance judgments, per-arm identities,
 resource envelope, or benchmark execution. No SigLIP three-way benchmark software exists on canonical `main`.
 
+### 3.4 B00–B17 methodology audit
+
+An independent read-only worker read all 18 artifacts plus the Gate-1 gate criterion
+(`docs/research/astra/01-gates.md:45`), `00_README`, `23_SYNTHETIC_REHEARSAL_SPEC` and
+`15_SEMANTIC_SPACE_INDEX_STRATEGY`. The Lead independently re-verified every BLOCKING claim below.
+
+**Result: structurally complete (18/18 present, no leaks, no secrets, no absolute local paths) but
+`NOT_READY_FOR_FUTURE_EXECUTION`.** Semantic-space separation is the one area that passes at protocol level.
+
+| ID | Severity | Defect | Evidence |
+| --- | --- | --- | --- |
+| BQ-01 | BLOCKING | No Gate-1 sample/duration **adequacy** target: corpus scale is "approximately 10–20 source videos" with exact counts deferred, and no minimum source/sample/query/cluster count or duration-feasibility rule exists for the gate's required "sample adequacy". `B16`'s freeze receipt therefore cannot certify adequacy. | `B01:13-23`, `B00:79-92`, `B16:100-135`, `01-gates.md:45` |
+| BQ-02 | BLOCKING | **Sample identity is not unified**: `sample_id` exists only in the `B17` header; `B10` and `B06` identify items by `hit_id` and never declare `hit_id` = `sample_id`, nor carry `sample_id`/`selected_stream`. Cross-arm sample equality and the judgment join are therefore unverifiable as specified. | `B17:1`, `B10:145-177`, `B06:1`, `B09:107`, `B15:42` |
+| BQ-03 | MATERIAL | No source-disjointness or held-out declaration against prior development/evaluation data; no check that queries/judgments were held out from arm development. | `B01:25-31`, `B05:19-31`, `B09:229-239` |
+| BQ-04 | MATERIAL | Winner rules emit only a model-ID outcome; no provisional operating envelope/configuration is required by `B13` or reported by `B12`. | `B13:13-18`, `B12:208-217` |
+| BQ-05 | MATERIAL | No common-evaluable-sample set and no explicit estimand for an arm with missing samples or for an ineligible third arm; explained row-count failures can still be compared. | `B09:88-99`, `B07:248-258`, `B13:20-33` |
+| BQ-06 | MATERIAL | `judgment_set_digest` is required by `B10` but absent from `B11` and from `B09` verification; `B15` calls it `judgment_digest`; no equality/computation rule. | `B10:22`, `B11:10-26`, `B09:54-69,143-158`, `B15:152` |
+| BQ-07 | MATERIAL | Digest algorithm/canonicalization is unfrozen ("SHA256 or equivalent", `<DIGEST>`), so digest-equality checks are not reproducible. | `B01:157`, `B02:21-22`, `B11:8-26`, `B16:89` |
+| BQ-08 | MATERIAL | Per-arm runtime/stack/hardware differences are permitted with disclosure only; there is no fail-closed equal-envelope gate before cost-based selection. | `B08:13-26`, `B11:54-81`, `B15:91`, `B13:104-107` |
+| BQ-09 | MATERIAL | Same PTS/timebase but **no frozen frame-extraction identity/digest**, so arms may decode different pixels. | `B09:75-86`, `B11:64-73`, `B01:149-159`, `15_SEMANTIC_SPACE_INDEX_STRATEGY:97` |
+| BQ-10 | MATERIAL | `include_in_all_arms` has no protocol semantics; `false` could silently create unequal arm inputs. | `B17:1`, `B09:75-86`, `B16:25-28` |
+| BQ-11 | MATERIAL | Primary `nDCG@10` can mix `POOLED` and `EXHAUSTIVE` queries; `B10`'s single `ndcg_at_10_mode` cannot represent a mixed run. | `B13:39-42`, `B07:124-130`, `B10:337-344`, `B12:88-89` |
+| BQ-12 | MATERIAL | `N_common` ("common evaluable") is undefined pre/post run; "material/severe" guardrails are unquantified, so some practical-equivalence bands may not be freezable pre-execution as `B16` assumes. | `B13:44-68,113-118,159-163`, `B16:63-65,119-127`, `B07:250-256` |
+| BQ-13 | MATERIAL | `B09` benchmark identity omits corpus/sample/query/judgment digests, sampling-policy ID, and run-manifest template version/digest that downstream documents require. | `B09:27-42`, `B10:19-24`, `B11:10-26`, `B15:139`, `B16:117-118` |
+| BQ-14 | MATERIAL | Reporting coverage gaps: `B10`/`B12` lack not-computable counts, editorial median/proportion, p90/min/max, accelerator/pre-post RSS, metadata/thumbnail bytes, rows/sec, duration ratio, model-load repetitions. | `B10:257-369,370-449`, `B07:274-286`, `B08:56-62,106-112,130-155`, `B12:84-96,154-169` |
+| BQ-15 | MATERIAL | `B16` freeze receipt is not 1:1 with `B01`–`B13`: omits corpus/query scale+coverage+balance, performance-freeze fields (index reps, probes, warmup/timed/cold reps, memory/storage methods, order, cooldown), sampling policy, and cost-tier thresholds. | `B16:21-29,71-79,100-135`, `B01:177-197`, `B03:190-206`, `B08:210-230` |
+| BQ-16 | MINOR | Placeholder/schema/drift items: D07 validates against a template with no schema; no determinism-rerun audit item; `relevance_grade` has no final/adjudicated flag; Recall@5/10 and Irrelevant@5 are headline in `B07`/`B12` but absent from `B13`; receipt digest names drift; duplicate "Summarize:" block. | `B15:54,112-120`, `B11:1-3`, `B09:168-176`, `B10:181-196`, `B06:1`, `B07:32`, `B13:42,63-64`, `B12:144-149` |
+
+**Consequence:** `B16` cannot honestly be completed to `FROZEN_AND_READY_FOR_AUTHORIZED_EXECUTION` until
+`BQ-01`, `BQ-02` and the MATERIAL identity/provenance items are repaired. Repairing them is
+*reversible benchmark preparation*, which `docs/project/02:272-273` permits only when separately authorized.
+
 ---
 
 ## 4. Reconciliation findings
@@ -132,7 +165,7 @@ resource envelope, or benchmark execution. No SigLIP three-way benchmark softwar
 | BLK-01 | V1 post-completion refresh (protocol 19) executed with a PASS receipt bound to the preserved V1 SHA | UNSATISFIED — `PENDING` | `docs/project/01:1`; template `30_…` only on `main` |
 | BLK-02 | V2 Base implementation frozen and independently verified | UNSATISFIED — `BLOCKED` | `B00:32`; Gate B `BLOCKED` (`ADR-0002:531,543`; `01_AUTHORITY…:46-57`) |
 | BLK-03 | V2 So400M implementation frozen and independently verified | UNSATISFIED — `BLOCKED` | `B00:33`; Gate B `BLOCKED` |
-| BLK-04 | Corpus / sample plan / query set / relevance / metrics / performance / winner rules frozen with digests + completed `B16` | UNSATISFIED | `B00:36-44`; `B16` 0/60 checked; `B02` `template_state: TEMPLATE`; `B17` `DRAFT` |
+| BLK-04 | Corpus / sample plan / query set / relevance / metrics / performance / winner rules frozen with digests + completed `B16` | UNSATISFIED | `B00:36-44`; `B16` 0/60 checked; `B02` `template_state: TEMPLATE`; `B17` `DRAFT`; §3.4 `BQ-01`,`BQ-02`,`BQ-06`–`BQ-13` must be repaired first |
 | BLK-05 | Protected/archive-media execution authorization current | UNSATISFIED | `B00:45`; `AUTH-01 BLOCKED_AUTHORITY` |
 | BLK-06 | Model acquisition/use authorization + immutable revisions/weights/processor identities | UNSATISFIED — `NOT_OBSERVED` | `AUTH-06 BLOCKED_AUTHORITY`; `05_model-contracts.yaml:59-62,107-110` |
 | BLK-07 | Owner Gate-1 benchmark execution + winner-selection authorization | UNSATISFIED — never granted | `AUTH-02 BLOCKED_AUTHORITY`; `ADR-0002:11,13` |
@@ -161,11 +194,14 @@ resource envelope, or benchmark execution. No SigLIP three-way benchmark softwar
 
 No source-level Gate-1 work is READY or authorized today. The only legally available advances are:
 
-1. the bounded, model-free **synthetic three-arm protocol-extension slice** described in
+1. **authorize reversible benchmark-preparation repair** of the §3.4 `BQ-01`/`BQ-02` BLOCKING and MATERIAL
+   identity/provenance defects so `B16` can later be completed honestly (documentation-only, but explicitly
+   authorization-gated by `docs/project/02:272-273`);
+2. the bounded, model-free **synthetic three-arm protocol-extension slice** described in
    `OWNER_DECISION_PACKET.md` (requires a new exact owner grant **and** a source-authorization amendment);
-2. a canonical documentation reconciliation of the Gate-1 readiness citation and maturity basis
+3. a canonical documentation reconciliation of the Gate-1 readiness citation and maturity basis
    (requires owner direction because it mutates canonical project state);
-3. waiting for the Gate-0 terminal receipt / Gate B path (no action available to this root).
+4. waiting for the Gate-0 terminal receipt / Gate B path (no action available to this root).
 
 ---
 
@@ -174,7 +210,8 @@ No source-level Gate-1 work is READY or authorized today. The only legally avail
 - Heavy-resource leases consumed: **0** (`HEAVY_CPU: 0`, `FFMPEG_HEAVY: 0`).
 - Source writes: **0**. Test/schema/model/media/provider/network execution: **0**.
 - Git refs created: the run branch only; no sibling or administrative ref was moved; no canonical-`main` write.
-- Worker slots: 5 read-only workers, all terminal.
+- Worker slots: 5 read-only workers dispatched, 5 returned evidence (Gate-1 synthetic machinery; B00–B17 methodology audit; model-contract evidence; authority frontier; historical M3 reproduction). Worker findings were admitted only after Lead verification of their load-bearing claims; all workers are terminal and are not reused.
+- Subagent routing actually observed: all five workers ran on `deepseek-official/deepseek-flash` (DeepSeek-V4.1-Flash); four were spawned at reasoning effort `high` and one (historical M3 reproduction) at `low`. This predates the Owner's 2026-10-20 Low-only directive; no subagent is active, and every later delegation uses `deepseek-official/deepseek-flash` + `low`. Worker outputs were admitted only after Lead verification of their load-bearing claims.
 - Branch/worktree: retained for durable handoff; may be removed once this run is dispositioned.
 
 ---
