@@ -82,7 +82,7 @@ every mapped predicate is defined in the register allocation table.
 
 ## 6. BQ closure
 
-All **16/16** `BQ` dispositions are `CLOSED_IN_CANDIDATE` (implemented as above). The two former BLOCKING defects
+All **16/16** `BQ` dispositions are `IMPLEMENTED_IN_CANDIDATE` (implemented as above). The two former BLOCKING defects
 (BQ-01 adequacy, BQ-02 identity/join) are resolved structurally. No defect is left as "design only".
 
 ## 7. Remaining provisional Owner decisions (15)

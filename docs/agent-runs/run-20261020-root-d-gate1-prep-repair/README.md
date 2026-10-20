@@ -8,7 +8,7 @@
 
 ---
 
-## 1. Base and ownership verification
+## 1. Base and ownership verification (run-start, Phase 1)
 
 | Binding | Value | Evidence |
 | --- | --- | --- |
@@ -26,7 +26,7 @@ has a branch for this path, and **any write to it remains blocked on the exact g
 
 ---
 
-## 2. Authority determination — documentation repair is NOT authorized
+## 2. Authority determination — Phase 1 (pre-grant): documentation repair was NOT authorized
 
 The repository requires a separate exact authorization for reversible benchmark-preparation work:
 `docs/project/02_ORCHESTRATION_DESIGN_AND_NEXT_PLAN.md:271-273` — *"Reversible benchmark preparation may be
@@ -45,9 +45,9 @@ Searched for a current grant covering `docs/benchmarks/siglip-three-way/**`:
 - the only Gate-1 authority entry in the atlas is `AUTH-02 Real Gate-1 benchmark outcome and winner selection =
   BLOCKED_AUTHORITY` (not in active H0).
 
-**Ruling:** `DOCUMENTATION_REPAIR_AUTHORITY = ABSENT`. Per the Goal instruction, the write is **stopped** and the
-complete narrow grant is prepared (`REPAIR_GRANT_REQUEST.md`). All independent read-only preparation is completed
-instead. No sample size, threshold or band was frozen or silently chosen.
+**Phase 1 ruling (historical):** `DOCUMENTATION_REPAIR_AUTHORITY = ABSENT`; the write was stopped and the exact narrow
+grant was prepared. No sample size, threshold or band was frozen or silently chosen. **Phase 2:** the Owner grant was
+received and the authorized candidate was prepared — see §10.
 
 Mechanical note (not a substitute for authority): the repository's `SOURCE-AUTH` resolver governs
 `src/**` only; `docs/**` edits are not mechanically gated, so this stop is a deliberate authority decision, not a

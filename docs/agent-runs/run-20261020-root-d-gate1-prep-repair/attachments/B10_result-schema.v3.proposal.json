@@ -364,6 +364,11 @@
             "JUDGED",
             "NOT_JUDGABLE"
           ]
+        },
+        "judgment_id": {
+          "type": "string",
+          "pattern": "^J[0-9]{4,}$",
+          "description": "Optional reference to the B06 effective judgment this hit was scored against."
         }
       }
     },
