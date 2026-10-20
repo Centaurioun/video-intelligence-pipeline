@@ -63,7 +63,7 @@ tool refusal.
 | `B01_CORPUS_SELECTION_AND_FREEZE_PROTOCOL.md` | 232 | `01c493f0e1ee` | `INFERRED_DESIGN` + … | yes (adequacy, held-out) |
 | `B02_corpus-manifest-template.yaml` | 75 | `11b15d485999` | `template_state: TEMPLATE`, `execution_authorized: false` | yes (digest algorithm, adequacy fields) |
 | `B03_QUERY_TAXONOMY.md` | 256 | `65351fc90495` | `INFERRED_DESIGN` + … | yes (query-count/balance freeze report) |
-| `B04_query-set-template.csv` | 4 | `5a61cc29621b` | rows `DRAFT` | yes (column semantics, count targets) |
+| `B04_query-set-template.csv` | 4 | `5a61cc29621b` | rows `DRAFT` | **no change** — template only; adequacy/balance enforced in `B03` + `B16` §J |
 | `B05_RELEVANCE_AND_ANNOTATION_GUIDE.md` | 211 | `3a8226ddf7e0` | `INFERRED_DESIGN` + … | yes (final-grade flag, join rules) |
 | `B06_relevance-judgment-template.csv` | 2 | `94a8384b5a41` | template row | yes (`sample_id`, final-grade) |
 | `B07_METRICS_AND_STATISTICAL_PROTOCOL.md` | 294 | `88c8246508c0` | `INFERRED_DESIGN` + … | yes (primary metric mode, N_common) |
@@ -73,10 +73,10 @@ tool refusal.
 | `B11_benchmark-run-manifest-template.yaml` | 136 | `da2b6f6cf6b6` | `TEMPLATE`, `execution_authorized: false` | yes (judgment digest, envelope, canonicalization) |
 | `B12_BENCHMARK_REPORT_TEMPLATE.md` | 263 | `86aec0280bc1` | `TEMPLATE` | yes (reporting fields, duplicate block) |
 | `B13_WINNER_DECISION_RULES.md` | 275 | `789e64b92f3c` | `INFERRED_DESIGN` + … | yes (operating envelope, band definitions) |
-| `B14_FAILURE_MODES_AND_BIAS_CHECKLIST.md` | 122 | `e3591f58e143` | `TEMPLATE` | yes (new predicates for repairs) |
+| `B14_FAILURE_MODES_AND_BIAS_CHECKLIST.md` | 122 | `e3591f58e143` | `TEMPLATE` | yes (held-out leakage, cross-arm identity mismatch, frame-extraction drift entries) |
 | `B15_BENCHMARK_AUDIT_CHECKLIST.md` | 163 | `983a272a2178` | `TEMPLATE` | yes (digest names, cross-arm equality, determinism item) |
 | `B16_PRE_EXECUTION_FREEZE_CHECKLIST.md` | 144 | `db5c35673a26` | `TEMPLATE` | yes (1:1 coverage, receipt fields, adequacy) |
-| `B17_sample-plan-template.csv` | 2 | `f47143a4921f` | row `DRAFT` | yes (`sample_id` semantics, `include_in_all_arms`) |
+| `B17_sample-plan-template.csv` | 2 | `f47143a4921f` | row `DRAFT` | **no change** — columns frozen; `include_in_all_arms` semantics enforced in `B02`/`B09`/`B16`; frame identity moves to new `B17a` |
 
 `docs/migrations/siglip2-post-completion/**` is **out of scope** for this Goal and remains untouched; its stale
 `REVERIFY_AT_V1_COMPLETION` facts are tracked in the prior run's findings (G1-F09) and belong to the V2 migration
@@ -141,6 +141,11 @@ Lead corrections applied before admission:
   `VIP_V2_BASE@768` **accepted**.
 - `vip-c14n-v1` prototype self-tests **PASS**: insertion-order independence, domain separation, float rejection,
   non-string-key rejection, 6-decimal string rule, Markdown projection normalization, CSV projection ordering.
+- Join/identity rules exercised on a **synthetic fixture** in `/tmp` (not committed): alias errors 0, unresolved
+  samples 0, conflicting effective grades 0, unjudged retrieved hits 0; `sample_identity_table_digest`
+  order-normalized and reproducible; `judgment_set_digest` reproducible; negative alias and float controls
+  rejected.
+- `B16` coverage map validated: 14/14 source documents mapped, no unknown predicate IDs.
 
 ---
 
