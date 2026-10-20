@@ -82,8 +82,13 @@ every mapped predicate is defined in the register allocation table.
 
 ## 6. BQ closure
 
-All **16/16** `BQ` dispositions are `IMPLEMENTED_IN_CANDIDATE` (implemented as above). The two former BLOCKING defects
-(BQ-01 adequacy, BQ-02 identity/join) are resolved structurally. No defect is left as "design only".
+All **16/16** `BQ` dispositions were implemented in the candidate and are recorded as `IMPLEMENTED_IN_CANDIDATE`.
+The two former BLOCKING defects (BQ-01 adequacy, BQ-02 identity/join) are resolved structurally. **However, the
+durable independent review of the frozen r5 candidate found that BQ-05 is not closed end-to-end**: the
+`B11_run-manifest.schema.json` `estimand_plan` enum and the matching template placeholder omit the documented default
+`THREE_ARM_FULL` required by `B13`/`B12`/`B16`, so a frozen manifest using the documented default fails validation
+(`R5-M1`). BQ-05's status is therefore `IMPLEMENTED_REVIEW_OPEN`. Four MINOR alignment findings (`R5-m1`…`R5-m4`)
+also remain open in the frozen pack. See `R5_REVIEW_EVIDENCE.md`.
 
 ## 7. Remaining provisional Owner decisions (15)
 
@@ -97,16 +102,28 @@ Each must be accepted or amended by the Owner before `B16` can ever be completed
 
 ## 7.1 Review corrections applied (r4)
 
-The controlling independent review returned `ACCEPT_WITH_ISSUES` (0 blocking, 4 material, 4 minor). All eight were
-corrected in r4: B06 exemplar alias; B18 per-artifact CSV sort keys (incl. B17a); B10 optional `judgment_id`;
-B16 recorded `BLOCKED_DO_NOT_RUN` decision box; B11 schema `$id` version alignment; `c14n_check.py` domain table
-completed; register dispositions/freeze states updated from "not written" to `IMPLEMENTED_IN_CANDIDATE` /
-`REPAIRED_PROPOSED`; README §6/§7 phase-scoped so they no longer claim the benchmark docs are unchanged.
+Review history and dispositions (full detail in `REVIEW_RECORD.md` and `R5_REVIEW_EVIDENCE.md`):
+
+- r3 candidate review: controlling `ACCEPT_WITH_ISSUES` (4 material, 4 minor) — all eight corrected in r4.
+- r4 candidate review: `ACCEPT_WITH_ISSUES` (1 material, 6 minor); all eight r3 findings verified resolved — all
+  seven follow-ups corrected in r5.
+- r5 candidate review (`RETURNED_IN_SESSION`): `ACCEPT_WITH_ISSUES`; 6/7 prior items resolved; its three ledger
+  defects were fixed in ledger commits `0897b2c7` and this ledger-close commit.
+- r5 candidate review (`DURABLE_INDEPENDENT`, this ledger close): `ACCEPT_WITH_ISSUES` — **one MATERIAL finding
+  remains in the frozen pack** (`R5-M1`, B11 `estimand_plan` versus `THREE_ARM_FULL`) plus four MINOR
+  (`R5-m1`…`R5-m4`). `ACCEPT_WITH_LIMITS` is not supportable as-is.
+
+Ledger-only fixes applied during this close: register review statuses replaced with verified facts, README §10
+references restored, review history made explicit, and the incorrect "both B16 boxes unchecked" ledger note removed
+(B16 records `[x] BLOCKED_DO_NOT_RUN`). No benchmark document was modified.
 
 ## 8. Package state
 
-- Classification: `REPAIRED_PROPOSED` — limited to what the tests and independent review actually support.
+- Classification: `REPAIRED_PROPOSED_REVIEW_OPEN` — not accepted as-is.
 - `B16` decision: `BLOCKED_DO_NOT_RUN`.
+- `G1-DOCS-ADOPT`: **not ready** (open material `R5-M1`; four open MINOR).
+- Next step: a new bounded docs-repair grant for `R5-M1` + the four MINOR findings (smallest: add `THREE_ARM_FULL`
+  to both `estimand_plan` enums and the template placeholder), or an explicit Owner acceptance of the deviation.
 - No benchmark execution, no winner, no maturity/Gate promotion, no canonical-main merge, no PR.
 - Hard stop before authentic V2 SigLIP2 Base validation remains in force.
 

@@ -179,7 +179,7 @@ tokenizer, processor, checkpoint, media, network, provider, corpus, benchmark ru
 
 ---
 
-## 8.1 Independent review and r2 disposition
+## 8.1 Independent review history (r1 packet findings)
 
 **Reviewer:** independent read-only worker, DeepSeek-V4.1-Flash / Low, snapshot commit `e9251c91c`.
 **Verdict:** `ACCEPT_WITH_ISSUES` — 0 BLOCKING, 8 MATERIAL, 7 MINOR; no execution/model/Gate/canonical-main claim
@@ -205,19 +205,46 @@ All issues were adjudicated in the register's `independent_review.issues` field:
 | 14 | MINOR | validation claims not reproducible | **FIXED** — scripts committed under `attachments/validation/` with commands/versions |
 | 15 | MINOR | "three v2 pins" listed four locations | **FIXED** — wording corrected |
 
-Validation is reproducible via `attachments/validation/README_VALIDATION.md` (Python 3.14.7, jsonschema 4.26.0).
+Validation is reproducible via `attachments/validation/README_VALIDATION.md` (Python 3.14.7, jsonschema 4.26.0). Full chronological review history for the packet and the r3/r4/r5 documentation candidates is in `REVIEW_RECORD.md`; r5 reviewer evidence is in `R5_REVIEW_EVIDENCE.md`.
 
 ---
 
-## 9. Deliverable digests (sha256, revision r5-final)
+## 9. Deliverable digests (sha256, ledger revision G1-DOCS-LEDGER-CLOSE)
 
 | Artifact | sha256 |
 | --- | --- |
-| `BQ_DISPOSITION_REGISTER.json` | `d020918260747f6753bcc499f4eba37c1ad9017274f83b5197eedac238c6a06d` |
+| `BQ_DISPOSITION_REGISTER.json` | `355755c06a75b623b2f85a0fc195e91a0249b404d21bd0c12295aa38e67acb29` |
 | `REPAIR_GRANT_REQUEST.md` | `5f3bba6c9c6f911c2572a8413bfb623c94c7e1564ca64215de7239e21bb5ee00` |
 | `attachments/B10_result-schema.v3.proposal.json` | `e22147b6eff772db356e02855dbf3422e675b7a819ce262b1995c5ddfbac8b41` |
-| `REPAIR_RECEIPT.md` | `718598828c5ae2f0199974999bab5a330711d1e12270f0a96943f4c637d5b0ff` |
-| `REVIEW_RECORD.md` | `ee1d7a2b63453812911305c4bc3a7afe7c2e4efb1ec92abba4f1b61260f8b59a` |
+| `REPAIR_RECEIPT.md` | `7f26bf59a257e3c24494d372b9033835220a585ff700dbb52512a7c4351eaf6b` |
+| `REVIEW_RECORD.md` | `7bd62b2939238b6b67c9091eb71495de76cb0fd70ad25e0048556c8fc796877e` |
+| `R5_REVIEW_EVIDENCE.md` | `e0d40400d401f4e42a748c2fd23d32ab17e685e3b91780669ec277840c5e8bf0` |
 | `NEXT_AUTHORIZATION_PACKET.md` | `9edc2d4d641ce41de07d32021d61f0f469088f8f5d6142254db337c08df630db` |
 
-Documentation candidate r5: `2ec314d5e20fd37800da2c51822f47ce293ec29a` / tree `852fbdb5bd5a18b98a0ec8bef67ef00ffaf54830` (pack `8501ddc2ea821e58d0d3b88d70e461a0c11c89c8`); superseded r4 `c5f25f2b…`, r3 `bec21c64e…` preserved. Review history: r3 candidate — controlling `ACCEPT_WITH_ISSUES` (all 8 corrected) + secondary `ACCEPT`; r4 candidate — `ACCEPT_WITH_ISSUES` (all 7 corrected in r5); r5 candidate — `ACCEPT_WITH_ISSUES` with 6/7 verified and the remaining ledger-only items fixed in this evidence commit (benchmark docs unchanged since r5).
+Frozen r5 documentation candidate: `2ec314d5e20fd37800da2c51822f47ce293ec29a` / tree `852fbdb5bd5a18b98a0ec8bef67ef00ffaf54830` (pack `8501ddc2ea821e58d0d3b88d70e461a0c11c89c8`). Superseded r4 `c5f25f2b…`, r3 `bec21c64e…` preserved. Review state is recorded in §10 and `R5_REVIEW_EVIDENCE.md`: two independent r5 reviews, both `ACCEPT_WITH_ISSUES`; one MATERIAL open (`R5-M1`); `ACCEPT_WITH_LIMITS` is not supportable; `G1-DOCS-ADOPT` is not ready. No benchmark document was modified by this ledger close.
+
+---
+
+## 10. Frozen r5 documentation candidate and review status
+
+**Candidate (r5, frozen):** `2ec314d5e20fd37800da2c51822f47ce293ec29a` / tree
+`852fbdb5bd5a18b98a0ec8bef67ef00ffaf54830`; **benchmark-pack tree**
+`8501ddc2ea821e58d0d3b88d70e461a0c11c89c8` (21 files). Authorized base `0b312e8e325fa66614a80f64aa7c0a4cf5aa0824`.
+Superseded candidates preserved: r4 `c5f25f2b…` (pack `93a7eedc…`), r3 `bec21c64e…` (pack `c4f60927…`).
+
+**Change shape:** exactly 16 modified + 3 added benchmark docs. `B04_query-set-template.csv` (`5a61cc29…`) and
+`B17_sample-plan-template.csv` (`f47143a4…`) are byte-identical to the authorized base.
+
+**Review state:** two independent Low-reasoning reviews of the r5 candidate, both `ACCEPT_WITH_ISSUES`
+(`R5_REVIEW_EVIDENCE.md`). The durable review confirms scope, change shape, ledger-only final fixes and the full
+script suite as PASS, but records one **MATERIAL** finding — `R5-M1`: the `B11_run-manifest.schema.json`
+`estimand_plan` enum (and the matching template placeholder) omit the documented default `THREE_ARM_FULL` required by
+`B13`/`B12`/`B16` and BQ-05, so BQ-05 is not closed end-to-end — plus four MINOR naming/mirror findings.
+
+**Consequence:** `ACCEPT_WITH_LIMITS` is not supportable as-is. `G1-DOCS-ADOPT` is not ready for Owner review. The
+next step is either a new bounded docs-repair grant for R5-M1 and the four MINOR findings (smallest change: add
+`THREE_ARM_FULL` to both enums and the placeholder), or an explicit Owner acceptance of the deviation.
+
+**Unchanged by this ledger close:** no file under `docs/benchmarks/siglip-three-way/` was modified; pack tree remains
+`8501ddc2ea821e58d0d3b88d70e461a0c11c89c8`. The 15 provisional Owner decisions remain pending and `B16` remains
+`BLOCKED_DO_NOT_RUN`. No execution, model, media, provider, winner, Gate-promotion or canonical-main action.
