@@ -6,7 +6,8 @@ not empirical threshold adoption, not a final benchmark freeze).
 **Base (authorized r2 candidate):** `0b312e8e325fa66614a80f64aa7c0a4cf5aa0824` / tree
 `e215b0615fd467bac2f2ac01956584dd5f07f694`.
 **Execution branch:** `root-d/gate1-repair-candidate-20261020` (fresh isolated successor worktree).
-**Candidate SHA/tree:** recorded in the commit that adds this receipt (§8) and in the final handoff.
+**Documentation candidate commit:** `bec21c64ee31ee9b3a6c5f24f807768fcb8e2271` / tree `49c6c17c4df1686d81943ff1c3c3eeeb230140dc`.
+Evidence-only commits after this one do not change any file under `docs/benchmarks/siglip-three-way/`.
 
 ## 1. Changed-path manifest
 
