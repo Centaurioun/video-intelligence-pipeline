@@ -4,6 +4,7 @@ from __future__ import annotations
 import hashlib
 import json
 import pathlib
+import copy
 from collections.abc import Mapping
 from pathlib import Path
 from types import SimpleNamespace
@@ -835,10 +836,15 @@ def _authorization(source: Path, index: Path, output: Path, runtime, query: str 
     from persistent_local_index.model_space import semantic_space_id
 
     space = runtime.semantic_space
-    return {
+    body = {
         "authorization_id": "auth-tb", "source_path": str(source.resolve()),
         "source_revision_id": "rev-tb-1",
         "source_sha256": hashlib.sha256(source.read_bytes()).hexdigest(),
+        "purpose": "generated temporal-authority test fixture",
+        "model_root": str((source.parent / "model").resolve()),
+        "model_revision": space.frozen_revision,
+        "weights_sha256": space.weights_sha256,
+        "runtime_root": str((output.parent / "runtime").resolve()),
         "query_digest": hashlib.sha256(_json.dumps(query).encode()).hexdigest(),
         "model_identity": space.model_identity, "model_revision": space.frozen_revision,
         "weights_sha256": space.weights_sha256, "semantic_space_id": semantic_space_id(space),
@@ -846,12 +852,19 @@ def _authorization(source: Path, index: Path, output: Path, runtime, query: str 
         "index_digest": hashlib.sha256(_json.dumps(str(index)).encode()).hexdigest(),
         "output_root": str(output.resolve()),
         "allowed_stages": ["decode", "embed", "index", "probe", "retrieve", "refine"],
-        "local_only": True, "discovery_policy_ref": "discover-tb", "refinement_policy_ref": "refine-tb",
+        "local_only": True,
         "policy_digest": "1" * 64, "scope_digest": "2" * 64,
+        "expires_at": "2099-01-01T00:00:00+00:00", "revoked": False,
+        "selected_stream_index": 0,
     }
+    body["record_digest"] = hashlib.sha256(
+        _json.dumps(body, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode()
+    ).hexdigest()
+    return body
 
 
-def _prepare(monkeypatch, tmp_path: Path, *, probe, measured: dict | None, output_root: Path | None = None):
+def _prepare(monkeypatch, tmp_path: Path, *, probe, measured: dict | None,
+             output_root: Path | None = None, use_real_refinement: bool = False):
     """Run one full preparation with an injected measured refinement.
 
     A dictionary is injected for negative boundary cases.  ``None`` leaves the
@@ -865,30 +878,79 @@ def _prepare(monkeypatch, tmp_path: Path, *, probe, measured: dict | None, outpu
     runtime = _runtime()
     index = tmp_path / "index"
     output = output_root if output_root is not None else tmp_path / "out"
-    monkeypatch.setattr("vip_fvs.real_source_service.probe_real_source", lambda *a, **k: probe)
+    observed_probe = []
+
+    def probe_snapshot(path, **kwargs):
+        from dataclasses import replace
+        bound = replace(
+            probe, source_path=Path(path), source_locator=kwargs["source_locator"],
+            snapshot_evidence=kwargs["snapshot_evidence"],
+        )
+        observed_probe.append(bound)
+        return bound
+
+    monkeypatch.setattr("vip_fvs.real_source_service.probe_real_source", probe_snapshot)
     monkeypatch.setattr(
         "vip_fvs.real_source_service.retrieve_local_semantic",
         lambda *a, **k: SimpleNamespace(
             space_id=_space_id(runtime.semantic_space),
             generation_id="tb-generation",
             hits=(SimpleNamespace(
-                source_sha256=probe.source_sha256, source_path=str(probe.source_path),
+            source_sha256=observed_probe[0].source_sha256, source_path=str(observed_probe[0].source_path),
                 rank=1, score=0.9, pts=40, timebase_num=1, timebase_den=1000,
                 timestamp_human="00:00:00.040",
             ),),
         ),
     )
-    if measured is not None:
+    if measured is not None and not use_real_refinement:
+        def injected_refinement(*args, **kwargs):
+            record = copy.deepcopy(measured)
+            binding = next((entry for entry in record.get("validation_results", ())
+                            if isinstance(entry, dict) and entry.get("check") == "C2_named_byte_binding"), None)
+            supplied_digest = record.get("evidence_digest")
+            try:
+                originally_valid = (
+                    binding is not None
+                    and _gate3_authority.assert_evidence_digest(
+                        _gate3_authority.RECORD_KIND_REFINEMENT, record
+                    ) == supplied_digest
+                )
+            except Exception:
+                originally_valid = False
+            if originally_valid:
+                evidence = dict(kwargs["snapshot_evidence"])
+                byte_authority = binding["byte_authority"]
+                byte_authority["container_path"] = str(kwargs["source_path"])
+                byte_authority["snapshot_evidence"] = evidence
+                binding["origin"]["ref"] = str(kwargs["source_path"])
+                identity = binding["request_identity"]
+                request_identity = dict(identity["request"])
+                request_identity["source_locator"] = str(kwargs["source_path"])
+                identity["request"] = request_identity
+                canonical_request = _gate3_authority.canonical_json(request_identity)
+                identity["request_digest"] = hashlib.sha256(
+                    canonical_request.encode("utf-8") if isinstance(canonical_request, str)
+                    else canonical_request
+                ).hexdigest()
+                record["evidence_digest"] = _gate3_authority.evidence_digest(
+                    _gate3_authority.RECORD_KIND_REFINEMENT, record
+                )
+                measured.clear()
+                measured.update(record)
+            return SimpleNamespace(measured_refinement=record, binding_eligible=True)
+
         monkeypatch.setattr(
             "vip_fvs.real_source_service.refine_retrieval_candidate",
-            lambda *a, **k: SimpleNamespace(measured_refinement=dict(measured), binding_eligible=True),
+            injected_refinement,
         )
     request = RealSourceRequest(
         source_path=probe.source_path, query="target",
         authorization=_authorization(probe.source_path, index, output, runtime),
         runtime=runtime, index_root=index, output_root=output, run_dir=tmp_path / "run",
         source_revision_id=probe.source_revision_id, attempt_id="attempt-tb-1",
-        selected_stream_index=0,
+        selected_stream_index=0, model_root=tmp_path / "model",
+        source_snapshot_root=tmp_path / "snapshot-store",
+        max_source_bytes=1_000_000, max_store_bytes=2_000_000,
     )
     return prepare_real_source(request)
 
@@ -958,7 +1020,7 @@ def test_matching_measured_timebase_is_published_as_authority(tmp_path: Path, mo
     source = _byte_bound_source(tmp_path)
     probe = _probe(source, tmp_path / "run", frames=(40, 80))
     measured = _byte_bound_refinement(probe)
-    result = _prepare(monkeypatch, tmp_path, probe=probe, measured=measured)
+    result = _prepare(monkeypatch, tmp_path, probe=probe, measured=measured, use_real_refinement=True)
     payload = result.bundle.payload
     assert payload["source"]["timebase"] == {"num": 1, "den": 1000}
     assert payload["refinement"]["timebase"] == {"num": 1, "den": 1000}

@@ -35,12 +35,18 @@ def _request(tmp_path: Path, space, *, semantic_id: str | None = None) -> RealSo
     output_root = tmp_path / "out"
     query = "target phrase"
     auth = {
+        "authorization_id": "auth:generated-v5",
         "source_path": str(source.resolve()),
         "source_revision_id": "generated-v5-rev",
         "source_sha256": hashlib.sha256(source.read_bytes()).hexdigest(),
+        "purpose": "generated synthetic authorization-order fixture",
+        "model_root": str((tmp_path / "model").resolve()),
+        "model_revision": space.frozen_revision,
+        "weights_sha256": space.weights_sha256,
+        "runtime_root": str((tmp_path / "runtime").resolve()),
         "query_digest": hashlib.sha256(json.dumps(query, separators=(",", ":")).encode()).hexdigest(),
         "index_root": str(index_root.resolve()),
-        "index_digest": hashlib.sha256(json.dumps(str(index_root), separators=(",", ":")).encode()).hexdigest(),
+        "index_digest": hashlib.sha256(json.dumps(str(index_root.resolve()), separators=(",", ":")).encode()).hexdigest(),
         "output_root": str(output_root.resolve()),
         "local_only": True,
         "model_identity": space.model_identity,
@@ -50,7 +56,13 @@ def _request(tmp_path: Path, space, *, semantic_id: str | None = None) -> RealSo
         "allowed_stages": ["decode", "embed", "index", "probe", "retrieve", "refine"],
         "expires_at": "2099-01-01T00:00:00+00:00",
         "revoked": False,
+        "selected_stream_index": 0,
+        "policy_digest": "4" * 64,
+        "scope_digest": "5" * 64,
     }
+    auth["record_digest"] = hashlib.sha256(
+        json.dumps(auth, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode()
+    ).hexdigest()
     return RealSourceRequest(
         source_path=source,
         query=query,
@@ -61,6 +73,7 @@ def _request(tmp_path: Path, space, *, semantic_id: str | None = None) -> RealSo
         run_dir=tmp_path / "run",
         source_revision_id="generated-v5-rev",
         attempt_id="attempt-v5",
+        model_root=tmp_path / "model",
     )
 
 

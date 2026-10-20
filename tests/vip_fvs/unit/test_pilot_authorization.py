@@ -150,6 +150,121 @@ def test_valid_but_mismatched_source_path_reaches_requirement_check(
     assert calls == []
 
 
+def test_non_source_scope_failure_happens_before_source_content_hash(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    payload = _authorization_payload(tmp_path)
+    authorization_path, _ = _write_authorization(tmp_path)
+    authorization = pilot_authorization.load_pilot_authorization(authorization_path)
+    hash_calls: list[Path] = []
+
+    def source_hash(path: Path) -> str:
+        hash_calls.append(path)
+        raise AssertionError("source content opened before scope validation")
+
+    monkeypatch.setattr(pilot_authorization, "_sha256", source_hash)
+    wrong_contract = _model_contract(payload)
+    wrong_contract.weights_sha256 = "0" * 64
+
+    with pytest.raises(ValueError, match="WEIGHTS_DIGEST_MISMATCH"):
+        pilot_authorization.require_pilot_authorization(
+            authorization,
+            source_path=Path(str(payload["source_path"])),
+            model_contract=wrong_contract,
+            index_root=Path(str(payload["index_root"])),
+            output_root=Path(str(payload["output_root"])),
+        )
+
+    assert hash_calls == []
+
+
+@pytest.mark.parametrize(
+    ("changes", "reason"),
+    [
+        ({"revoked": True}, "PILOT_AUTHORIZATION_REVOKED"),
+        ({"expires_at": "2000-01-01T00:00:00+00:00"}, "PILOT_AUTHORIZATION_EXPIRED"),
+    ],
+)
+def test_revoked_or_expired_authorization_fails_before_source_content_hash(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, changes: dict[str, object], reason: str
+) -> None:
+    payload = _authorization_payload(tmp_path)
+    payload.update({
+        "authorization_id": "auth:lifecycle-test", "source_revision_id": "revision:lifecycle-test",
+        "query_digest": "1" * 64, "semantic_space_id": "2" * 64,
+        "model_identity": "model:lifecycle-test", "index_digest": "3" * 64,
+        "local_only": True, "expires_at": "2099-01-01T00:00:00+00:00",
+        "revoked": False, "selected_stream_index": 0,
+        "policy_digest": "4" * 64, "scope_digest": "5" * 64,
+        "allowed_stages": ["decode", "embed", "index", "probe", "retrieve", "refine"],
+    })
+    payload.update(changes)
+    payload["record_digest"] = hashlib.sha256(
+        json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode()
+    ).hexdigest()
+    path = tmp_path / "auth.json"
+    path.write_text(json.dumps(payload), encoding="utf-8")
+    authorization = pilot_authorization.load_pilot_authorization(path)
+    monkeypatch.setattr(
+        pilot_authorization, "_sha256",
+        lambda _path: pytest.fail("source content opened before lifecycle rejection"),
+    )
+    with pytest.raises(ValueError, match=reason):
+        pilot_authorization.require_pilot_authorization(
+            authorization, source_path=Path(str(payload["source_path"])),
+            model_contract=_model_contract(payload), index_root=Path(str(payload["index_root"])),
+            output_root=Path(str(payload["output_root"])),
+        )
+
+
+def test_index_local_snapshot_binding_is_checked_before_source_content_hash(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    payload = _authorization_payload(tmp_path)
+    path, _ = _write_authorization(tmp_path)
+    authorization = pilot_authorization.load_pilot_authorization(path)
+    monkeypatch.setattr(
+        pilot_authorization, "_sha256",
+        lambda _path: pytest.fail("source content opened before snapshot binding validation"),
+    )
+
+    with pytest.raises(ValueError, match="SNAPSHOT_BINDING_REQUIRED"):
+        coordinator.require_index_local_authorization(
+            authorization,
+            source_path=Path(str(payload["source_path"])),
+            model_contract=_model_contract(payload),
+            index_root=Path(str(payload["index_root"])),
+            output_root=Path(str(payload["output_root"])),
+        )
+
+
+def test_extended_authorization_rejects_coerced_revocation_flag_at_load(tmp_path: Path) -> None:
+    payload = _authorization_payload(tmp_path)
+    payload.update({
+        "authorization_id": "auth:strict-revocation",
+        "source_revision_id": "revision:strict-revocation",
+        "query_digest": "1" * 64,
+        "semantic_space_id": "2" * 64,
+        "model_identity": "model:strict-revocation",
+        "index_digest": "3" * 64,
+        "local_only": True,
+        "expires_at": "2099-01-01T00:00:00+00:00",
+        "revoked": 0,
+        "selected_stream_index": 0,
+        "policy_digest": "4" * 64,
+        "scope_digest": "5" * 64,
+        "allowed_stages": ["decode", "embed", "index", "probe", "retrieve", "refine"],
+    })
+    payload["record_digest"] = hashlib.sha256(
+        json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode()
+    ).hexdigest()
+    path = tmp_path / "invalid-revocation.json"
+    path.write_text(json.dumps(payload), encoding="utf-8")
+
+    with pytest.raises(ValueError, match="REVOCATION_FLAG_INVALID"):
+        pilot_authorization.load_pilot_authorization(path)
+
+
 @pytest.mark.parametrize("missing", [
     "source_path",
     "source_sha256",

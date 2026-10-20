@@ -68,6 +68,27 @@ def test_real_probe_captures_pinned_ffprobe_evidence_without_mutating_source(tmp
     assert "-show_format" in calls[0]
 
 
+def test_real_probe_binds_snapshot_path_separately_from_original_locator(tmp_path):
+    source = _synthetic_source(tmp_path)
+    snapshot = tmp_path / "private" / "snapshots" / "snap-1" / "source.mp4"
+    snapshot.parent.mkdir(parents=True)
+    snapshot.write_bytes(source.read_bytes())
+    evidence = {"snapshot_id": "snap-1", "snapshot_sha256": "a" * 64}
+    observed = {"streams": [{"index": 0, "codec_type": "video", "time_base": "1/600"}]}
+    calls = []
+
+    result = probe_real_source(
+        snapshot, executable=tmp_path / "ffprobe", source_revision_id="rev-snapshot",
+        policy_identity="policy-snapshot", runner=lambda argv, **kwargs: (calls.append(list(argv)) or _completed_probe(observed)(argv, **kwargs)),
+        source_locator=str(source), snapshot_evidence=evidence,
+    )
+
+    assert calls[0][-1] == str(snapshot)
+    assert result.source_path == snapshot
+    assert result.source_locator == str(source)
+    assert result.snapshot_evidence == evidence
+
+
 def test_real_probe_rejects_probe_process_failure(tmp_path):
     source = _synthetic_source(tmp_path)
 

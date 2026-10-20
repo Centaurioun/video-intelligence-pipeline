@@ -14,7 +14,9 @@ from pathlib import Path
 import tempfile
 from typing import Any, Mapping
 
-SCHEMA = "vip_fvs.real_receipt.v1"
+SCHEMA_V1 = "vip_fvs.real_receipt.v1"
+SCHEMA_V2 = "vip_fvs.real_receipt.v2"
+SCHEMA = SCHEMA_V2
 NOT_OBSERVED = [
     "editorial acceptance before resume",
     "rendering or export",
@@ -30,6 +32,7 @@ _FIELDS = {"schema", "receipt_id", "run_id", "attempt_id", "status", "scope",
 _SOURCE_FIELDS = {"source_revision_id", "source_sha256", "source_byte_count",
                   "selected_stream_index", "timebase", "probe_artifact_ref",
                   "probe_digest"}
+_SOURCE_V2_FIELDS = _SOURCE_FIELDS | {"source_locator", "snapshot"}
 _AUTHORIZATION_FIELDS = {"discovery_policy_ref", "refinement_policy_ref",
                          "policy_digest", "scope_digest"}
 _ARTIFACT_FIELDS = {"review_bundle_ref", "review_bundle_digest",
@@ -80,7 +83,7 @@ class RealReceipt:
         value = dict(record)
         if set(value) != _FIELDS:
             raise ValueError("real receipt fields mismatch")
-        if value["schema"] != SCHEMA:
+        if value["schema"] not in {SCHEMA_V1, SCHEMA_V2}:
             raise ValueError("unexpected real receipt schema")
         for key in ("receipt_id", "run_id", "attempt_id", "scope", "status"):
             _id(value[key], key)
@@ -92,7 +95,8 @@ class RealReceipt:
             raise ValueError("real receipt must remain non-production and local-only")
         if not isinstance(value["NOT_OBSERVED"], list) or not value["NOT_OBSERVED"]:
             raise ValueError("NOT_OBSERVED must be explicit")
-        _closed_mapping(value["source"], _SOURCE_FIELDS, "source")
+        source_fields = _SOURCE_V2_FIELDS if value["schema"] == SCHEMA_V2 else _SOURCE_FIELDS
+        _closed_mapping(value["source"], source_fields, "source")
         auth = value["authorization"]
         _closed_mapping(auth, _AUTHORIZATION_FIELDS, "authorization")
         _closed_mapping(value["artifacts"], _ARTIFACT_FIELDS, "artifacts", allow_empty=True)
@@ -109,6 +113,14 @@ class RealReceipt:
             _id(source[key], f"source.{key}")
         if "source_sha256" in source:
             _digest(source["source_sha256"], "source.source_sha256")
+        if value["schema"] == SCHEMA_V2:
+            _id(source["source_locator"], "source.source_locator")
+            from .source_snapshot import verify_snapshot_evidence
+            verify_snapshot_evidence(source["snapshot"])
+            if (source["snapshot"].get("source_locator") != source["source_locator"]
+                    or source["snapshot"].get("snapshot_sha256") != source["source_sha256"]
+                    or source["snapshot"].get("source_byte_count") != source["source_byte_count"]):
+                raise ValueError("receipt snapshot identity does not match source")
         _digest(auth["policy_digest"], "authorization.policy_digest")
         _digest(auth["scope_digest"], "authorization.scope_digest")
         for key in ("discovery_policy_ref", "refinement_policy_ref"):
@@ -191,7 +203,8 @@ def build_decision_receipt(*, bundle: Any, decision: Any, run_id: str, attempt_i
                         "plan_digest": plan.plan_digest, "mapping_digest": plan.mapping_digest,
                         "placement_digest": plan.placement_digest}
         artifacts.update(plan_section)
-    return RealReceipt.create({"schema": SCHEMA, "receipt_id": f"receipt:{attempt_id}",
+    receipt_schema = SCHEMA_V2 if "snapshot" in bundle.payload["source"] else SCHEMA_V1
+    return RealReceipt.create({"schema": receipt_schema, "receipt_id": f"receipt:{attempt_id}",
         "run_id": run_id, "attempt_id": attempt_id, "status": status,
         "scope": "REAL_LOCAL_ONLY", "source": dict(bundle.payload["source"]),
         "authorization": dict(bundle.payload["authorization"]), "artifacts": artifacts,

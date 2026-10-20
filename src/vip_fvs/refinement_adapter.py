@@ -147,6 +147,7 @@ def refine_requested_candidate(
     *,
     tool_identity: Mapping[str, Any] | None = None,
     declared_rate: Any = None,
+    snapshot_evidence: Mapping[str, Any] | None = None,
 ) -> RefinementResult:
     """Measure and bind a request against the exact named source bytes."""
     if not isinstance(request, RefinementRequest):
@@ -237,6 +238,7 @@ def refine_requested_candidate(
         container_path=str(path),
         selected_stream_index=request.selected_stream_index,
         request_identity=_request_identity(request),
+        snapshot_evidence=snapshot_evidence,
     )
     source_digest_after = _sha256(path)
     if source_digest_after != source_digest_before:
@@ -263,6 +265,7 @@ def refine_retrieval_candidate(
     tool_identity: Mapping[str, Any] | None = None,
     selected_stream_index: int | None = None,
     declared_rate: Any = None,
+    snapshot_evidence: Mapping[str, Any] | None = None,
 ) -> RefinementResult:
     """Compatibility wrapper; all authority work goes through RefinementRequest."""
     path_value = source_path if source_path is not None else _get(hit, "source_path")
@@ -297,7 +300,8 @@ def refine_retrieval_candidate(
     except (TypeError, ValueError) as exc:
         raise RefinementRefusal(str(exc)) from exc
     return refine_requested_candidate(
-        request, hit, tool_identity=tool_identity, declared_rate=declared_rate
+        request, hit, tool_identity=tool_identity, declared_rate=declared_rate,
+        snapshot_evidence=snapshot_evidence,
     )
 
 

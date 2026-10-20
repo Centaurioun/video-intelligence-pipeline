@@ -382,6 +382,18 @@ def _byte_authority_covers(record,entry)->bool:
     if not isinstance(digest,str) or not digest:return False
     if facts["source_bytes_sha256"]!=digest:return False
     if entry.get("source_bytes_sha256")!=digest:return False
+    snapshot_evidence=entry.get("snapshot_evidence")
+    if snapshot_evidence is not None:
+        try:
+            from vip_fvs.source_snapshot import verify_snapshot_evidence
+            verify_snapshot_evidence(snapshot_evidence)
+            named=_named_byte_source(entry) or {}
+            if (pathlib.Path(named.get("container_path", "")).resolve(strict=True)
+                    != pathlib.Path(snapshot_evidence["snapshot_path"]).resolve(strict=True)
+                    or snapshot_evidence.get("snapshot_sha256")!=digest):
+                return False
+        except (OSError, RuntimeError, ValueError, KeyError, TypeError):
+            return False
     if entry.get("derivation")=="persisted_measurement_artifact":
         request_identity=entry.get("request_identity")
         request=request_identity.get("request") if isinstance(request_identity,Mapping) else None
@@ -485,7 +497,7 @@ def refine(table:PtsTable,requested:tuple[int,int],*,attempt_id:str,tool_identit
            retain_enumeration:bool=True,source_revision_id:str,source_content_digest:str,stream_index:int,
            declared_rate=None,container_path:str|None=None,measurement_artifact:dict|None=None,
            selected_stream_index:int|None=None,measurement_artifact_path:str|None=None,
-           request_identity:Mapping|None=None)->dict:
+           request_identity:Mapping|None=None,snapshot_evidence:Mapping|None=None)->dict:
     start,end=requested
     if time_domain not in BINDING_DOMAINS:return {"blocked":"UNSUPPORTED_BINDING_DOMAIN","time_domain":time_domain}
     if not isinstance(stream_index,int) or isinstance(stream_index,bool) or stream_index<0:return {"blocked":"STREAM_INDEX_NOT_A_NON_NEGATIVE_INTEGER"}
@@ -579,6 +591,8 @@ def refine(table:PtsTable,requested:tuple[int,int],*,attempt_id:str,tool_identit
                                    "measurement_artifact_path":(str(measurement_artifact_path)
                                                                 if measurement_artifact_path else None),
                                    "selected_stream_index":selected_stream_index}}
+    if snapshot_evidence is not None:
+        binding[BYTE_AUTHORITY_FIELD]["snapshot_evidence"]=dict(snapshot_evidence)
     if request_identity is not None:
         # The C2 entry is covered by Gate-3's refinement evidence digest, so the
         # request/attempt identity is cryptographically bound with the measured bytes.

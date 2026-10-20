@@ -99,6 +99,9 @@ def _parser() -> argparse.ArgumentParser:
     run.add_argument("--model-identity", default=None)
     run.add_argument("--model-revision", default=None)
     run.add_argument("--weights-sha256", default=None)
+    run.add_argument("--source-snapshot-root", default=None)
+    run.add_argument("--max-source-bytes", type=int, default=None)
+    run.add_argument("--max-store-bytes", type=int, default=None)
     run.add_argument("--device", default="cpu", choices=["cpu", "mps"])
     index_local = subparsers.add_parser("index-local", help="index one explicitly local source")
     index_local.add_argument("--source", required=True, help="local source path")
@@ -157,6 +160,9 @@ def _parser() -> argparse.ArgumentParser:
     prepare.add_argument("--weights-sha256", required=True)
     prepare.add_argument("--selected-stream-index", type=int, default=None)
     prepare.add_argument("--probe-executable", required=True)
+    prepare.add_argument("--source-snapshot-root", required=True)
+    prepare.add_argument("--max-source-bytes", type=int, required=True)
+    prepare.add_argument("--max-store-bytes", type=int, required=True)
     prepare.add_argument("--device", default="cpu", choices=["cpu", "mps"])
     resume = subparsers.add_parser("resume-real", help="resume a sealed REAL editorial decision")
     resume.add_argument("--bundle", required=True)
@@ -364,9 +370,23 @@ def _prepare_real(args: Any) -> dict[str, Any]:
             model_root=Path(args.model_root), model_identity=args.model_identity,
             model_revision=args.model_revision, weights_sha256=args.weights_sha256,
             index_root=Path(args.index_root), output_root=Path(args.output_root),
-            selected_stream_index=getattr(args, "selected_stream_index", None))
+            selected_stream_index=getattr(args, "selected_stream_index", None),
+            verify_source_digest=False)
     except PilotAuthorizationError as exc:
         raise SystemExit(str(exc)) from exc
+    from .source_snapshot import SourceSnapshotStore
+    try:
+        snapshot_store = SourceSnapshotStore(
+            Path(args.source_snapshot_root), max_source_bytes=args.max_source_bytes,
+            max_store_bytes=args.max_store_bytes,
+        )
+        preverified_snapshot = snapshot_store.capture(
+            Path(args.source).expanduser().absolute(), expected_sha256=owner_authorization.source_sha256,
+            authorization_id=str(owner_authorization.authorization_id),
+            source_revision_id=owner_authorization.source_revision_id,
+        )
+    except (OSError, TypeError, ValueError) as exc:
+        raise SystemExit(f"PREPARE_SOURCE_SNAPSHOT_REFUSED:{exc}") from exc
     runtime = _real_runtime(args)
     semantic_space = runtime.semantic_space
     from persistent_local_index.model_space import semantic_space_id
@@ -377,36 +397,16 @@ def _prepare_real(args: Any) -> dict[str, Any]:
             model_revision=str(semantic_space.frozen_revision),
             weights_sha256=str(semantic_space.weights_sha256), index_root=Path(args.index_root),
             output_root=Path(args.output_root), selected_stream_index=getattr(args, "selected_stream_index", None),
-            semantic_space_id=semantic_space_id(semantic_space))
+            semantic_space_id=semantic_space_id(semantic_space), verify_source_digest=False)
     except PilotAuthorizationError as exc:
         raise SystemExit(f"PREPARE_RUNTIME_SEMANTIC_SPACE_INVALID:{exc}") from exc
-    authorization = {
-        "authorization_id": owner_authorization.authorization_id,
-        "source_path": str(owner_authorization.source_path.resolve()),
-        "discovery_policy_ref": str(owner_authorization.authorization_id),
-        "refinement_policy_ref": str(owner_authorization.authorization_id),
-        "policy_digest": owner_authorization.policy_digest,
-        "scope_digest": owner_authorization.scope_digest,
-        "source_revision_id": owner_authorization.source_revision_id,
-        "source_sha256": owner_authorization.source_sha256,
-        "query_digest": owner_authorization.query_digest,
-        "model_identity": owner_authorization.model_identity,
-        "model_revision": owner_authorization.model_revision,
-        "weights_sha256": owner_authorization.weights_sha256,
-        "semantic_space_id": owner_authorization.semantic_space_id,
-        "index_root": str(owner_authorization.index_root.resolve()),
-        "output_root": str(owner_authorization.output_root.resolve()),
-        "index_digest": owner_authorization.index_digest,
-        "allowed_stages": list(owner_authorization.allowed_stages),
-        "local_only": owner_authorization.local_only,
-        "expires_at": owner_authorization.expires_at,
-        "revoked": owner_authorization.revoked,
-        "selected_stream_index": owner_authorization.selected_stream_index,
-    }
-    request = RealSourceRequest(source_path=Path(args.source), query=args.query,
-        authorization=authorization,
+    request = RealSourceRequest(source_path=Path(args.source).expanduser().absolute(), query=args.query,
+        authorization=owner_authorization,
         runtime=runtime, index_root=Path(args.index_root), output_root=Path(args.output_root),
         run_dir=Path(args.run_dir), source_revision_id=owner_authorization.source_revision_id,
+        model_root=Path(args.model_root), source_snapshot_root=Path(args.source_snapshot_root),
+        max_source_bytes=args.max_source_bytes, max_store_bytes=args.max_store_bytes,
+        preverified_snapshot=preverified_snapshot,
         selected_stream_index=getattr(args, "selected_stream_index", None) if getattr(args, "selected_stream_index", None) is not None else owner_authorization.selected_stream_index,
         attempt_id=args.attempt_id, probe_executable=Path(args.probe_executable))
     result = prepare_real_source(request)
@@ -517,6 +517,9 @@ def main(argv: Sequence[str] | None = None) -> int:
                 "--model-identity": args.model_identity,
                 "--model-revision": args.model_revision,
                 "--weights-sha256": args.weights_sha256,
+                "--source-snapshot-root": args.source_snapshot_root,
+                "--max-source-bytes": args.max_source_bytes,
+                "--max-store-bytes": args.max_store_bytes,
             }
             missing = [name for name, value in required.items() if not value]
             if missing:
@@ -551,6 +554,9 @@ def main(argv: Sequence[str] | None = None) -> int:
             run_dir=args.run_dir,
             local_semantic_config=local_config,
             pilot_authorization=authorization,
+            source_snapshot_root=args.source_snapshot_root,
+            max_source_bytes=args.max_source_bytes,
+            max_store_bytes=args.max_store_bytes,
         )
     except (OSError, TypeError, ValueError, RuntimeError) as exc:
         print(json.dumps({"all_checks_passed": False, "error": str(exc)}, sort_keys=True))
