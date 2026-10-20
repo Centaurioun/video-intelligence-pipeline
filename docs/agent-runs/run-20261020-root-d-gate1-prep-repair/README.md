@@ -209,15 +209,15 @@ Validation is reproducible via `attachments/validation/README_VALIDATION.md` (Py
 
 ---
 
-## 9. Deliverable digests (sha256, revision r5)
+## 9. Deliverable digests (sha256, revision r5-final)
 
 | Artifact | sha256 |
 | --- | --- |
-| `BQ_DISPOSITION_REGISTER.json` | `57690d12e55a6c99f14f620fe3a8b9c7768c7f9d3393e276a600cea59dbc924c` |
+| `BQ_DISPOSITION_REGISTER.json` | `d020918260747f6753bcc499f4eba37c1ad9017274f83b5197eedac238c6a06d` |
 | `REPAIR_GRANT_REQUEST.md` | `5f3bba6c9c6f911c2572a8413bfb623c94c7e1564ca64215de7239e21bb5ee00` |
 | `attachments/B10_result-schema.v3.proposal.json` | `e22147b6eff772db356e02855dbf3422e675b7a819ce262b1995c5ddfbac8b41` |
 | `REPAIR_RECEIPT.md` | `718598828c5ae2f0199974999bab5a330711d1e12270f0a96943f4c637d5b0ff` |
-| `REVIEW_RECORD.md` | `e26c775b5272688464ccaa89280d54181a4785feaf1e7675269bc995ff74c5c5` |
+| `REVIEW_RECORD.md` | `ee1d7a2b63453812911305c4bc3a7afe7c2e4efb1ec92abba4f1b61260f8b59a` |
 | `NEXT_AUTHORIZATION_PACKET.md` | `9edc2d4d641ce41de07d32021d61f0f469088f8f5d6142254db337c08df630db` |
 
-Documentation candidate r5: `2ec314d5e20fd37800da2c51822f47ce293ec29a` / tree `852fbdb5bd5a18b98a0ec8bef67ef00ffaf54830` (pack `8501ddc2ea821e58d0d3b88d70e461a0c11c89c8`); superseded r4 `c5f25f2b…`, r3 `bec21c64e…` preserved. Reviews: r3 candidate — controlling `ACCEPT_WITH_ISSUES` (all 8 corrected), secondary `ACCEPT`; r4 candidate — `ACCEPT_WITH_ISSUES` (all 7 corrected in r5); final r5 review requested.
+Documentation candidate r5: `2ec314d5e20fd37800da2c51822f47ce293ec29a` / tree `852fbdb5bd5a18b98a0ec8bef67ef00ffaf54830` (pack `8501ddc2ea821e58d0d3b88d70e461a0c11c89c8`); superseded r4 `c5f25f2b…`, r3 `bec21c64e…` preserved. Review history: r3 candidate — controlling `ACCEPT_WITH_ISSUES` (all 8 corrected) + secondary `ACCEPT`; r4 candidate — `ACCEPT_WITH_ISSUES` (all 7 corrected in r5); r5 candidate — `ACCEPT_WITH_ISSUES` with 6/7 verified and the remaining ledger-only items fixed in this evidence commit (benchmark docs unchanged since r5).
