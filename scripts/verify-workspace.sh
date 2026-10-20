@@ -629,11 +629,26 @@ def post_baseline_authorized_paths(record):
     return authorized
 
 
+def ignored_source_paths():
+    p = _run(["ls-files", "-z", "--others", "--ignored", "--exclude-standard",
+              "--", "src"])
+    if p.returncode != 0:
+        raise Deny("ignored source enumeration failed")
+    paths = (n for n in p.stdout.split("\0") if n)
+    # Python bytecode caches are ignored runtime artifacts, not candidate source.
+    # Keep every other ignored path visible to the fail-closed source boundary.
+    return sorted(n for n in paths if not (
+        "__pycache__" in n.split("/") and n.endswith((".pyc", ".pyo"))))
+
+
 def enumerate_sources():
-    p = _run(["ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", "src"])
+    p = _run(["ls-files", "-z", "--cached", "--others", "--exclude-standard",
+              "--", "src"])
     if p.returncode != 0:
         raise Deny("source enumeration failed")
-    return sorted(n for n in p.stdout.split("\0") if n)
+    paths = {n for n in p.stdout.split("\0") if n}
+    paths.update(ignored_source_paths())
+    return sorted(paths)
 
 
 def tracked_sources():
@@ -947,7 +962,7 @@ def candidate_worktree_matches(auth):
     # a clean target file. A sibling source edit can change the implementation
     # context while leaving the authorized blob untouched.
     status = _run(["status", "--porcelain=v1", "--untracked-files=all", "--", "src"])
-    if status.returncode != 0 or status.stdout:
+    if status.returncode != 0 or status.stdout or ignored_source_paths():
         return False
     try:
         return _candidate_git_blob_bytes(auth["source_path"],

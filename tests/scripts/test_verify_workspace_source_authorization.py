@@ -1709,6 +1709,7 @@ def test_candidate_authorization_rejects_wrong_head_descendant():
     assert must(repo, "rev-parse", "HEAD") != candidate
     rc, out, _ = run_script(repo)
     assert rc != 0
+    assert CANDIDATE_SOURCE in classes(out), out
     assert classes(out)[CANDIDATE_SOURCE] == "UNAUTHORIZED"
 
 
@@ -1844,6 +1845,20 @@ def test_candidate_authorization_rejects_staged_dirty_sibling_source():
 
 def test_candidate_authorization_rejects_unstaged_dirty_sibling_source():
     _assert_candidate_authorization_rejects_dirty_sibling_source("unstaged")
+
+
+def test_candidate_authorization_rejects_ignored_untracked_sibling_source():
+    repo, _, _, _, _ = candidate_authority_repo()
+    ignored_source = "src/vip_fvs/ignored_sibling.py"
+    with open(os.path.join(repo, ".gitignore"), "w") as fh:
+        fh.write(ignored_source + "\n")
+    untracked(repo, ignored_source, "ignored untracked source\n")
+    assert run(repo, "check-ignore", "--quiet", ignored_source, check=False).returncode == 0
+
+    rc, out, _ = run_script(repo)
+    assert rc != 0
+    assert classes(out)[CANDIDATE_SOURCE] == "UNAUTHORIZED"
+    assert classes(out)[ignored_source] == "UNAUTHORIZED"
 
 
 def test_candidate_authorization_rejects_unmerged_source_index():
