@@ -212,43 +212,15 @@ Validation is reproducible via `attachments/validation/README_VALIDATION.md` (Py
 
 ---
 
-## 9. Deliverable digests (sha256, revision r3)
+## 9. Deliverable digests (sha256, revision r3-final)
 
 | Artifact | sha256 |
 | --- | --- |
-| `BQ_DISPOSITION_REGISTER.json` | `f9ed5ea2163f87d8cd71af29eeeb358294c554106e166e6d92113188a47e7954` |
-| `REPAIR_GRANT_REQUEST.md` | `389850507903f662397daa04063343ad69aba29e6cec5fa608401cce6bbba1e1` |
+| `BQ_DISPOSITION_REGISTER.json` | `6abfe0c102faaea61ba49920685b4ec2abff0c549112f02ccfbe3d5616f4f944` |
+| `REPAIR_GRANT_REQUEST.md` | `5f3bba6c9c6f911c2572a8413bfb623c94c7e1564ca64215de7239e21bb5ee00` |
 | `attachments/B10_result-schema.v3.proposal.json` | `cad485c6b4579e6a900aaa3ac37d1b0399afc4a3b8aae31c06e5c50de55f92b4` |
-| `attachments/validation/README_VALIDATION.md` | see file (commands and expected outputs) |
+| `REPAIR_RECEIPT.md` | `efaec07670218992051db75314c4b470ce3cc7a9754fdc272be33dfa102b01f3` |
+| `REVIEW_RECORD.md` | `5fc99511320f879bdbc392cf8ddbf200f54645224ee5969bb9f228ed5ac75b58` |
+| `NEXT_AUTHORIZATION_PACKET.md` | `9edc2d4d641ce41de07d32021d61f0f469088f8f5d6142254db337c08df630db` |
 
-Revision r3 supersedes r2 (`231509e7…`, `097a15e5…`, `4f69d605…`) and r1 (`f5e9a628…`, `638837bc…`, `5e510e90…`). The r3 delta closes the four residual r2 review findings and the four new defects listed in `BQ_DISPOSITION_REGISTER.json → independent_review.r2_review`. The documentation candidate is `bec21c64ee31ee9b3a6c5f24f807768fcb8e2271` / tree `49c6c17c4df1686d81943ff1c3c3eeeb230140dc`.
-
----
-
-## 10. Owner-authorized documentation-repair candidate
-
-**Authorization:** Owner grant to prepare the Gate-1 benchmark documentation-repair candidate (not benchmark
-execution, not empirical threshold adoption, not a final freeze).
-
-**Candidate:** commit `bec21c64ee31ee9b3a6c5f24f807768fcb8e2271` / tree
-`49c6c17c4df1686d81943ff1c3c3eeeb230140dc` (documentation candidate); evidence-only commits follow without changing
-any file under `docs/benchmarks/siglip-three-way/`.
-**Branch/worktree:** `root-d/gate1-repair-candidate-20261020` (fresh isolated successor of the authorized r2 base
-`0b312e8e3`), pushed to origin and synced.
-
-**Changed paths:** 16 modified (`B00,B01,B02,B03,B05,B06,B07,B08,B09,B10,B11,B12,B13,B14,B15,B16`), 3 added
-(`B17a_frame-extraction-manifest-template.csv`, `B18_DIGEST_CANONICALIZATION.md`,
-`B11_run-manifest.schema.json`); `B04` and `B17` byte-identical to base; no path outside the authorized scope.
-
-**Decision application:** 17 grounded decisions applied directly; 15 provisional decisions written as
-`PROVISIONAL_DESIGN` + `OWNER_DECISION_PENDING` with the exact future validation event (`B16` pre-execution freeze
-after real corpus/model evidence). No provisional number is presented as measured evidence; any pending field
-forces `B16 = BLOCKED_DO_NOT_RUN`.
-
-**Validation actually executed** (project `.venv`, Python 3.14.7, jsonschema 4.26.0): B10 v3 delta audit PASS;
-positive v3 instance + negative controls PASS; `vip-c14n-v1` self-tests PASS; identity/join fixture PASS; candidate
-structural verification PASS; B10/B11 schemas draft 2020-12 meta-valid; B11 template-vs-schema PASS; B02/B11 YAML
-parse PASS; CSV widths PASS (12/25/13/11); `git diff --check` clean; scoped secret scan clean; B04/B17 unchanged.
-
-**Status:** `REPAIRED_PROPOSED`; `B16` remains `BLOCKED_DO_NOT_RUN`; independent review of the exact candidate is
-recorded in `REVIEW_RECORD.md` once returned. See `REPAIR_RECEIPT.md` and `NEXT_AUTHORIZATION_PACKET.md`.
+Final revision r3. Independent review verdict on the documentation candidate: **ACCEPT** (0 blocking, 0 material). Docs candidate: `bec21c64ee31ee9b3a6c5f24f807768fcb8e2271` / tree `49c6c17c4df1686d81943ff1c3c3eeeb230140dc`; benchmark-pack tree `c4f6092729e6aecdee7b1de1c248aa464a42fe66`. Earlier r1/r2 digests remain preserved as history.

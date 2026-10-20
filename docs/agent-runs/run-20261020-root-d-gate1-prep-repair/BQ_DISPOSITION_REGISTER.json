@@ -1112,9 +1112,20 @@
       ]
     },
     "r3_review": {
-      "scope": "documentation-repair candidate + r3 packet corrections",
+      "scope": "documentation-repair candidate + r3 packet",
       "reviewer_route": "DeepSeek-V4.1-Flash / low / read-only",
-      "status": "PENDING_AT_COMMIT_TIME"
+      "reviewed_head": "51409504fa6c49b9469b19a18f10bde6a2b9e99e",
+      "docs_candidate": "bec21c64ee31ee9b3a6c5f24f807768fcb8e2271",
+      "verdict": "ACCEPT",
+      "defects": {
+        "blocking": 0,
+        "material": 0
+      },
+      "informational": [
+        "B16 decision boxes intentionally unmarked (no freeze performed); BLOCKED_DO_NOT_RUN remains the declared state"
+      ],
+      "scripts_observed": "build_b10_v3.py, instance_test.py, c14n_check.py, join_check.py, check_candidate_docs.py — all PASS",
+      "detail_ref": "REVIEW_RECORD.md"
     }
   },
   "docs_candidate": {
