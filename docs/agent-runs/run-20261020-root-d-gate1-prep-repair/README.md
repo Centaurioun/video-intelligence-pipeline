@@ -177,3 +177,16 @@ Lead corrections applied before admission:
    exact candidate, then record the repair receipt and `REPAIRED_PROPOSED` state.
 3. Gate-1 synthetic implementation (Option B) remains separately gated and now has this repair as an input; it also
    needs a source-authorization amendment because `current-write-root=NONE`.
+
+---
+
+## 9. Deliverable digests (sha256)
+
+| Artifact | sha256 |
+| --- | --- |
+| `BQ_DISPOSITION_REGISTER.json` | `f5e9a6283a8feef4b6d2532326ae801979a0d54d0bac07f94b22e6cedb948560` |
+| `REPAIR_GRANT_REQUEST.md` | `638837bc869b8988ff038f4d95d4d143d749c32192c3e3d6ffd5089c9f973651` |
+| `attachments/B10_result-schema.v3.proposal.json` | `5e510e90f9a78576c1eb542678a77522a90966e5a998b89c08c735de987c2321` |
+| `README.md` (this file, self-digest is informational only) | `21a524e3dda1f01557d652c8a99280490557ef82e4a66e68fad6d7c6f39d355d` |
+
+The register digest is the value a grant record should cite as the accepted design.
