@@ -1,5 +1,8 @@
 # ROOT D — Gate 1 Repair: Exact Docs-Only Grant Request
 
+> **Status update (r3):** this grant was **received**; the authorized documentation-repair candidate was prepared
+> under the exact write scope. This file is preserved as the request record, not as an outstanding request.
+
 **Run:** `run-20261020-root-d-gate1-prep-repair`
 **Base:** canonical `main` = `origin/main` = `bae340ae6588ee4a873aab6c61c90033cfc5f811`; execution branch
 `root-d/gate1-representation-benchmark-20261020` @ `8e264ab8f9ceb74f6bd0e2e572f85c3a0abccda9`
