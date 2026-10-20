@@ -1,0 +1,41 @@
+{
+  "schema_version": "execution-root-task-packet.v1",
+  "portfolio_id": "execution-portfolio-20260924-v1",
+  "root_id": "root-t9-source-snapshot-candidate",
+  "task_id": "goal-20261020-t9-source-snapshot-candidate-authority",
+  "goal_id": "goal-20261020-t9-source-snapshot-candidate-authority",
+  "root_branch": "codex/t9-candidate-bound-authority-20261020",
+  "branch": "codex/t9-candidate-bound-authority-20261020",
+  "root_base_sha": "de83beb7519bd35e51de56124cf6f7f9212b3037",
+  "base_sha": "de83beb7519bd35e51de56124cf6f7f9212b3037",
+  "base_commit": "de83beb7519bd35e51de56124cf6f7f9212b3037",
+  "substantive_base_sha": "de83beb7519bd35e51de56124cf6f7f9212b3037",
+  "root_initial_head_sha": "de83beb7519bd35e51de56124cf6f7f9212b3037",
+  "initial_head_sha": "de83beb7519bd35e51de56124cf6f7f9212b3037",
+  "launch_state": "FROZEN_CANDIDATE_REVIEW_ONLY",
+  "current_phase": "CANDIDATE_VERIFICATION",
+  "implementation_authorized": false,
+  "review_authorized": false,
+  "direct_product_mutation_authorized": false,
+  "candidate_source_path": "src/vip_fvs/source_snapshot.py",
+  "candidate_source_blob_sha": "3a7b8f7f3a6db1851825004e1a8045b8c4318e26",
+  "candidate_commit": "1c5c0a5a062899a98f7b40cbf1917abea2f8bc81",
+  "candidate_tree": "94f78653f03f14c034276a1498d3be35c53ccdea",
+  "owner_decision_sha256": "a7408011450be28454c3cf615f10d8e6f63585b414c122212e7aa431a57cfee9",
+  "validity_status": "ACTIVE_EXACT_CANDIDATE_ONLY",
+  "validity_rule": "VALID_ONLY_WHILE_BRANCH_HEAD_TREE_INDEX_AND_WORKTREE_MATCH_EXACT_BINDING",
+  "exclusive_write_paths_or_domains": [
+    "src/vip_fvs/source_snapshot.py"
+  ],
+  "exclusive_write_paths_or_domains_state": "EXACT_CANDIDATE_CLASSIFICATION_ONLY; no future source-write authority",
+  "task_packet_path": ".orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20261020-t9-source-snapshot-candidate-authority/task-packet.json",
+  "prohibited_scope": [
+    "future descendants",
+    "other source paths",
+    "T9-SYN execution",
+    "authentic model or media operations",
+    "canonical-main mutation",
+    "publication or merge"
+  ],
+  "freshness_rule": "Any changed branch HEAD, tree, source index or source worktree bytes/mode invalidates candidate classification."
+}

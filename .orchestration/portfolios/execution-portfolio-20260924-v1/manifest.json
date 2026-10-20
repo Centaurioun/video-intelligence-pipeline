@@ -4457,6 +4457,27 @@
         "destructive Git"
       ],
       "terminal_success_state": "G02_MULTI_SOURCE_PATH_SOURCE_AUTHORITY_WITNESS_VERIFIED"
+    },
+    {
+      "root_id": "root-t9-source-snapshot-candidate",
+      "goal_id": "goal-20261020-t9-source-snapshot-candidate-authority",
+      "branch": "codex/t9-candidate-bound-authority-20261020",
+      "root_branch": "codex/t9-candidate-bound-authority-20261020",
+      "task_packet": ".orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20261020-t9-source-snapshot-candidate-authority/task-packet.json",
+      "task_packet_path": ".orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20261020-t9-source-snapshot-candidate-authority/task-packet.json",
+      "schema_version": "execution-root-task-packet.v1",
+      "portfolio_id": "execution-portfolio-20260924-v1",
+      "base_sha": "de83beb7519bd35e51de56124cf6f7f9212b3037",
+      "root_base_sha": "de83beb7519bd35e51de56124cf6f7f9212b3037",
+      "root_initial_head_sha": "de83beb7519bd35e51de56124cf6f7f9212b3037",
+      "implementation_authorized": false,
+      "review_authorized": false,
+      "launch_state": "FROZEN_CANDIDATE_REVIEW_ONLY",
+      "exclusive_write_paths_or_domains": [
+        "src/vip_fvs/source_snapshot.py"
+      ],
+      "candidate_authorization_record_id": "t9-source-snapshot-candidate-authorization-20261020-v1",
+      "candidate_only_classification": true
     }
   ],
   "root_topology": [
@@ -5749,5 +5770,12 @@
     "historical_blobs_preserved": true,
     "authoritative_content_changed": false,
     "ordinal1_to_3_internal_base_links_updated": true
-  }
+  },
+  "candidate_scoped_source_authorizations": [
+    {
+      "record_id": "t9-source-snapshot-candidate-authorization-20261020-v1",
+      "record_path": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/t9-source-snapshot-candidate-authorization-20261020-v1.json",
+      "record_blob_sha": "9862f91a59eae8b1e3ac7d1a10bc12950d7e9897"
+    }
+  ]
 }

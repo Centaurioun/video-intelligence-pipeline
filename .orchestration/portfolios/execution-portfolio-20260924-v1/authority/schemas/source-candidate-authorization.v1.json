@@ -1,0 +1,121 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "source-candidate-authorization.v1",
+  "title": "Exact candidate-scoped source authorization record",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "record_type",
+    "record_id",
+    "status",
+    "validity_status",
+    "validity_rule",
+    "root_id",
+    "task_id",
+    "root_branch",
+    "base_commit",
+    "candidate_commit",
+    "candidate_tree",
+    "source_path",
+    "source_mode",
+    "source_blob_sha",
+    "source_size_bytes",
+    "task_packet_path",
+    "task_packet_blob_sha",
+    "owner_witness_path",
+    "owner_witness_blob_sha",
+    "owner_decision_sha256",
+    "revoked",
+    "superseded_by"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "source-candidate-authorization.v1"
+    },
+    "record_type": {
+      "const": "OWNER_AUTHORIZED_CANDIDATE_SCOPED_SOURCE_AUTHORIZATION"
+    },
+    "record_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "status": {
+      "const": "AUTHORIZED_CANDIDATE_ONLY"
+    },
+    "validity_status": {
+      "const": "ACTIVE_EXACT_CANDIDATE_ONLY"
+    },
+    "validity_rule": {
+      "const": "VALID_ONLY_WHILE_BRANCH_HEAD_TREE_INDEX_AND_WORKTREE_MATCH_EXACT_BINDING"
+    },
+    "root_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "task_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "root_branch": {
+      "type": "string",
+      "minLength": 1
+    },
+    "base_commit": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{40}$"
+    },
+    "candidate_commit": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{40}$"
+    },
+    "candidate_tree": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{40}$"
+    },
+    "source_path": {
+      "const": "src/vip_fvs/source_snapshot.py"
+    },
+    "source_mode": {
+      "const": "100644"
+    },
+    "source_blob_sha": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{40}$"
+    },
+    "source_size_bytes": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "task_packet_path": {
+      "type": "string",
+      "minLength": 1
+    },
+    "task_packet_blob_sha": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{40}$"
+    },
+    "owner_witness_path": {
+      "type": "string",
+      "minLength": 1
+    },
+    "owner_witness_blob_sha": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{40}$"
+    },
+    "owner_decision_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "revoked": {
+      "type": "boolean",
+      "const": false
+    },
+    "superseded_by": {
+      "type": [
+        "string",
+        "null"
+      ]
+    }
+  }
+}
