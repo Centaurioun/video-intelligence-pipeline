@@ -1110,6 +1110,29 @@
           "fix": "corrected to 20/28"
         }
       ]
+    },
+    "r3_review": {
+      "scope": "documentation-repair candidate + r3 packet corrections",
+      "reviewer_route": "DeepSeek-V4.1-Flash / low / read-only",
+      "status": "PENDING_AT_COMMIT_TIME"
     }
+  },
+  "docs_candidate": {
+    "commit": "bec21c64ee31ee9b3a6c5f24f807768fcb8e2271",
+    "tree": "49c6c17c4df1686d81943ff1c3c3eeeb230140dc",
+    "base_r2_candidate": "0b312e8e325fa66614a80f64aa7c0a4cf5aa0824",
+    "classification": "REPAIRED_PROPOSED",
+    "changed_paths": {
+      "modified": 16,
+      "added": 3,
+      "unchanged": [
+        "B04_query-set-template.csv",
+        "B17_sample-plan-template.csv"
+      ]
+    },
+    "b16_decision": "BLOCKED_DO_NOT_RUN",
+    "bq_closed": 16,
+    "provisional_owner_decisions": 15,
+    "grounded_decisions_applied": 17
   }
 }

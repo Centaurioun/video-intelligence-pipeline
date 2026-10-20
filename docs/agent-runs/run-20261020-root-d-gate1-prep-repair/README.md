@@ -212,13 +212,13 @@ Validation is reproducible via `attachments/validation/README_VALIDATION.md` (Py
 
 ---
 
-## 9. Deliverable digests (sha256, revision r2)
+## 9. Deliverable digests (sha256, revision r3)
 
 | Artifact | sha256 |
 | --- | --- |
-| `BQ_DISPOSITION_REGISTER.json` | `231509e78c21610c90acc61f3955df191af978f7b8f4b8eaa924709805b7eca3` |
-| `REPAIR_GRANT_REQUEST.md` | `097a15e5ee8b557a09bcb1659b93c881c2455a3d0ba8251886409830cba0ffa7` |
-| `attachments/B10_result-schema.v3.proposal.json` | `4f69d6058a2440c74929f47047d94eae730c6864be324ca8f0abb10eec5a43ba` |
+| `BQ_DISPOSITION_REGISTER.json` | `f9ed5ea2163f87d8cd71af29eeeb358294c554106e166e6d92113188a47e7954` |
+| `REPAIR_GRANT_REQUEST.md` | `389850507903f662397daa04063343ad69aba29e6cec5fa608401cce6bbba1e1` |
+| `attachments/B10_result-schema.v3.proposal.json` | `cad485c6b4579e6a900aaa3ac37d1b0399afc4a3b8aae31c06e5c50de55f92b4` |
 | `attachments/validation/README_VALIDATION.md` | see file (commands and expected outputs) |
 
-The register digest is the value a grant record should cite as the accepted design. **Revision r2 supersedes the r1 digests (`f5e9a628…`, `638837bc…`, `5e510e90…`) reviewed at commit `e9251c91c`;** the r1→r2 delta implements all 15 independent-review dispositions recorded in §8.1 and in the register's `independent_review` field.
+Revision r3 supersedes r2 (`231509e7…`, `097a15e5…`, `4f69d605…`) and r1 (`f5e9a628…`, `638837bc…`, `5e510e90…`). The r3 delta closes the four residual r2 review findings and the four new defects listed in `BQ_DISPOSITION_REGISTER.json → independent_review.r2_review`. The documentation candidate is `bec21c64ee31ee9b3a6c5f24f807768fcb8e2271` / tree `49c6c17c4df1686d81943ff1c3c3eeeb230140dc`.
