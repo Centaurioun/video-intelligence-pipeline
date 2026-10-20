@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:vip:siglip-three-way:run-manifest:v1",
+  "$id": "urn:vip:siglip-three-way:run-manifest-schema:v2",
   "title": "VIP SigLIP three-way benchmark run manifest (B11)",
   "type": "object",
   "required": [

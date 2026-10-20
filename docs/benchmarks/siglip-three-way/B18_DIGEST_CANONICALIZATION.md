@@ -87,9 +87,10 @@ Digests are computed over projections, never over raw file bytes with ambiguous 
 - **Markdown protocol documents** (`B07`, `B08`, `B09`, `B13`): CRLF is normalized to LF, trailing spaces and tabs
   are stripped from every line, and exactly one trailing newline is kept.
 - **CSV artifacts** (`B04`, `B06`, `B17`, `B17a`): rows are projected as arrays ordered by the frozen header order;
-  blank cells become `null`; rows are sorted by `query_id`, `judgment_id`, or
-  `(pseudonymous_source_id, sample_ordinal)` according to the artifact; the file's frozen header order is part of
-  the digest.
+  blank cells become `null`; the file's frozen header order is part of the digest. The frozen sort key per artifact is:
+  `B04` by `query_id`; `B06` by `(query_id, judgment_id)`; `B17` by `(pseudonymous_source_id, sample_ordinal)`;
+  `B17a` by `(pseudonymous_source_id, selected_stream, sample_id)` — `B17a` has no `sample_ordinal`, so it must not
+  borrow B17's key.
 - **YAML artifacts** (`B02`, `B11`, and freeze receipts): the committed `*.canon.json` projection is the digested
   artifact; a YAML loader may produce that projection, but verification is performed over the projection bytes.
 

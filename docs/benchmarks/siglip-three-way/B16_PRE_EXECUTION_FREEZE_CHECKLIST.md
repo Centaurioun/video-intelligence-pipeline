@@ -241,6 +241,7 @@ freeze_status:
 Choose exactly one:
 
 - [ ] `FROZEN_AND_READY_FOR_AUTHORIZED_EXECUTION`
-- [ ] `BLOCKED_DO_NOT_RUN`
+- [x] `BLOCKED_DO_NOT_RUN` — checked by the r3 documentation-repair candidate: provisional Owner decisions
+  remain pending, no pre-execution freeze is performed, and no execution is authorized.
 
 Any `PROVISIONAL_DESIGN`/`OWNER_DECISION_PENDING` field present forces `BLOCKED_DO_NOT_RUN`; a field may only be promoted out of that state by an explicit owner decision recorded before the freeze. Any substantive change to a frozen field after this point creates a new benchmark version and requires affected candidate arms to be rerun consistently.
