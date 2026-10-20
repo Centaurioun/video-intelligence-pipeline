@@ -1142,13 +1142,27 @@
     "r4_review": {
       "scope": "r4 corrected candidate",
       "status": "PENDING"
+    },
+    "r5_review": {
+      "scope": "r5 corrected candidate",
+      "status": "PENDING"
     }
   },
   "docs_candidate": {
-    "commit": "c5f25f2b13d83e4552e10c9990309953e793107f",
-    "tree": "43823a47020f7f6e0fb026a7394d15f954172074",
-    "pack_tree": "93a7eedc1c288a552bbe20574c41c8e21edc0723",
+    "commit": "2ec314d5e20fd37800da2c51822f47ce293ec29a",
+    "tree": "852fbdb5bd5a18b98a0ec8bef67ef00ffaf54830",
+    "pack_tree": "8501ddc2ea821e58d0d3b88d70e461a0c11c89c8",
     "superseded_candidates": [
+      {
+        "commit": "bec21c64ee31ee9b3a6c5f24f807768fcb8e2271",
+        "tree": "49c6c17c4df1686d81943ff1c3c3eeeb230140dc",
+        "reason": "r4 review corrections"
+      },
+      {
+        "commit": "c5f25f2b13d83e4552e10c9990309953e793107f",
+        "tree": "43823a47020f7f6e0fb026a7394d15f954172074",
+        "reason": "r5 review corrections"
+      },
       {
         "commit": "bec21c64ee31ee9b3a6c5f24f807768fcb8e2271",
         "tree": "49c6c17c4df1686d81943ff1c3c3eeeb230140dc",
@@ -1178,6 +1192,14 @@
       "c14n domain table",
       "register states",
       "README phase scoping"
+    ],
+    "r5_corrections": [
+      "register authority phase-labelling",
+      "README phase labels",
+      "attachment/auditor sync",
+      "B16 r4 label + N1 in H08",
+      "c14n per-artifact keys",
+      "receipt vocabulary"
     ]
   }
 }

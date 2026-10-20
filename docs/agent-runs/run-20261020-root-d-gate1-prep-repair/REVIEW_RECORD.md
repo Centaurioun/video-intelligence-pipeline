@@ -9,6 +9,15 @@
 **Earlier candidate:** `bec21c64e` / tree `49c6c17c4…` (pack `c4f60927…`), preserved as history.
 **Authorized base:** `0b312e8e325fa66614a80f64aa7c0a4cf5aa0824` / tree `e215b0615fd467bac2f2ac01956584dd5f07f694`
 
+## r4→r5 correction cycle
+
+The r4 candidate review (`ACCEPT_WITH_ISSUES`: 1 material, 6 minor) confirmed **all eight r3 findings resolved** and
+scope/labelling PASS, then raised seven small follow-ups. All were corrected in r5:
+register authority block phase-labelled (pre-grant determination + received grant); README §1/§2 phase labels;
+attachment synced to committed B10 with the auditor rejecting divergence; B16 note label corrected to r4 and H08 now
+freezes N1; `c14n_check.py` implements per-artifact composite CSV keys; receipt vocabulary unified to
+`IMPLEMENTED_IN_CANDIDATE`. A final review of r5 was requested.
+
 ## Controlling verdict and r4 disposition
 
 The controlling verdict was `ACCEPT_WITH_ISSUES` (0 blocking, 4 material, 4 minor). Every reported defect was
