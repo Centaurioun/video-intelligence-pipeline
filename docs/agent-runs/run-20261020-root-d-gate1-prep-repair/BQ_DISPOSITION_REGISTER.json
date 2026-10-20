@@ -144,10 +144,10 @@
     ]
   },
   "freeze_status": {
-    "B00_B17": "UNCHANGED_NOT_AUTHORIZED_FOR_EXECUTION",
+    "B00_B17": "REPAIRED_PROPOSED — NOT_AUTHORIZED_FOR_EXECUTION",
     "B16_decision": "BLOCKED_DO_NOT_RUN",
-    "package_state": "COMPLETE_BUT_NOT_READY_FOR_FUTURE_EXECUTION",
-    "post_repair_expected": "REPAIRED_AWAITING_REFREEZE (B16 still BLOCKED until real corpus/query/model prerequisites exist)"
+    "package_state": "REPAIRED_PROPOSED (structural/synthetic checks + independent review only)",
+    "post_repair_expected": "remains BLOCKED until real corpus/query/model prerequisites and all 15 provisional Owner decisions are resolved"
   },
   "summary": {
     "total": 16,
@@ -174,7 +174,7 @@
       "BQ-16"
     ],
     "disposition_counts": {
-      "DESIGN_COMPLETE_NOT_WRITTEN": 16
+      "IMPLEMENTED_IN_CANDIDATE": 16
     },
     "owner_decision_items": 32
   },
@@ -182,7 +182,7 @@
     {
       "id": "BQ-01",
       "severity": "BLOCKING",
-      "disposition": "DESIGN_COMPLETE_NOT_WRITTEN",
+      "disposition": "IMPLEMENTED_IN_CANDIDATE",
       "defect": "No Gate-1 sample/duration/query adequacy target; corpus scale deferred and absent from the B16 freeze receipt.",
       "target_artifacts": [
         "B00",
@@ -244,7 +244,7 @@
     {
       "id": "BQ-02",
       "severity": "BLOCKING",
-      "disposition": "DESIGN_COMPLETE_NOT_WRITTEN",
+      "disposition": "IMPLEMENTED_IN_CANDIDATE",
       "defect": "sample_id exists only in B17; B10/B06 use hit_id and never declare equivalence; result/judgment rows lack sample_id and selected_stream, so cross-arm sample equality and the judgment join are unverifiable.",
       "target_artifacts": [
         "B05",
@@ -313,7 +313,7 @@
     {
       "id": "BQ-03",
       "severity": "MATERIAL",
-      "disposition": "DESIGN_COMPLETE_NOT_WRITTEN",
+      "disposition": "IMPLEMENTED_IN_CANDIDATE",
       "defect": "No source-disjointness from prior evaluation/training data and no held-out declaration/check.",
       "target_artifacts": [
         "B01",
@@ -343,7 +343,7 @@
     {
       "id": "BQ-04",
       "severity": "MATERIAL",
-      "disposition": "DESIGN_COMPLETE_NOT_WRITTEN",
+      "disposition": "IMPLEMENTED_IN_CANDIDATE",
       "defect": "Winner rules emit only a model-ID outcome; no provisional operating envelope/configuration required or reported.",
       "target_artifacts": [
         "B12",
@@ -370,7 +370,7 @@
     {
       "id": "BQ-05",
       "severity": "MATERIAL",
-      "disposition": "DESIGN_COMPLETE_NOT_WRITTEN",
+      "disposition": "IMPLEMENTED_IN_CANDIDATE",
       "defect": "No common-evaluable-sample set or estimand for missing samples or an ineligible third arm.",
       "target_artifacts": [
         "B07",
@@ -405,7 +405,7 @@
     {
       "id": "BQ-06",
       "severity": "MATERIAL",
-      "disposition": "DESIGN_COMPLETE_NOT_WRITTEN",
+      "disposition": "IMPLEMENTED_IN_CANDIDATE",
       "defect": "judgment_set_digest required by B10 but absent from B11/B09 verification; B15 calls it judgment_digest; no equality/computation rule.",
       "target_artifacts": [
         "B09",
@@ -433,7 +433,7 @@
     {
       "id": "BQ-07",
       "severity": "MATERIAL",
-      "disposition": "DESIGN_COMPLETE_NOT_WRITTEN",
+      "disposition": "IMPLEMENTED_IN_CANDIDATE",
       "defect": "Digest algorithm/canonicalization unfrozen ('SHA256 or equivalent', '<DIGEST>'), so digest-equality checks are not reproducible.",
       "target_artifacts": [
         "B01",
@@ -469,7 +469,7 @@
     {
       "id": "BQ-08",
       "severity": "MATERIAL",
-      "disposition": "DESIGN_COMPLETE_NOT_WRITTEN",
+      "disposition": "IMPLEMENTED_IN_CANDIDATE",
       "defect": "Per-arm runtime/stack/hardware differences allowed with disclosure only; no fail-closed equal-envelope gate before cost-based selection.",
       "target_artifacts": [
         "B08",
@@ -501,7 +501,7 @@
     {
       "id": "BQ-09",
       "severity": "MATERIAL",
-      "disposition": "DESIGN_COMPLETE_NOT_WRITTEN",
+      "disposition": "IMPLEMENTED_IN_CANDIDATE",
       "defect": "No frozen frame-extraction identity/digest; arms may decode different pixels.",
       "target_artifacts": [
         "B02",
@@ -540,7 +540,7 @@
     {
       "id": "BQ-10",
       "severity": "MATERIAL",
-      "disposition": "DESIGN_COMPLETE_NOT_WRITTEN",
+      "disposition": "IMPLEMENTED_IN_CANDIDATE",
       "defect": "include_in_all_arms has no protocol semantics; false could silently create unequal arm inputs.",
       "target_artifacts": [
         "B02",
@@ -569,7 +569,7 @@
     {
       "id": "BQ-11",
       "severity": "MATERIAL",
-      "disposition": "DESIGN_COMPLETE_NOT_WRITTEN",
+      "disposition": "IMPLEMENTED_IN_CANDIDATE",
       "defect": "Primary nDCG@10 can mix POOLED and EXHAUSTIVE queries; single ndcg_at_10_mode cannot represent a mixed run.",
       "target_artifacts": [
         "B07",
@@ -600,7 +600,7 @@
     {
       "id": "BQ-12",
       "severity": "MATERIAL",
-      "disposition": "DESIGN_COMPLETE_NOT_WRITTEN",
+      "disposition": "IMPLEMENTED_IN_CANDIDATE",
       "defect": "N_common undefined; 'material/severe' guardrails unquantified; bands may not be freezable pre-execution.",
       "target_artifacts": [
         "B07",
@@ -632,7 +632,7 @@
     {
       "id": "BQ-13",
       "severity": "MATERIAL",
-      "disposition": "DESIGN_COMPLETE_NOT_WRITTEN",
+      "disposition": "IMPLEMENTED_IN_CANDIDATE",
       "defect": "B09 benchmark identity omits corpus/sample/query/judgment digests, sampling-policy ID, run-manifest template version/digest.",
       "target_artifacts": [
         "B09",
@@ -661,7 +661,7 @@
     {
       "id": "BQ-14",
       "severity": "MATERIAL",
-      "disposition": "DESIGN_COMPLETE_NOT_WRITTEN",
+      "disposition": "IMPLEMENTED_IN_CANDIDATE",
       "defect": "B10/B12 lack not-computable counts, editorial median/proportion, p90/min/max, accelerator/pre-post RSS, metadata/thumbnail bytes, rows/sec, duration ratio, model-load repetitions.",
       "target_artifacts": [
         "B07",
@@ -689,7 +689,7 @@
     {
       "id": "BQ-15",
       "severity": "MATERIAL",
-      "disposition": "DESIGN_COMPLETE_NOT_WRITTEN",
+      "disposition": "IMPLEMENTED_IN_CANDIDATE",
       "defect": "B16 freeze receipt not 1:1 with B01-B13: omits corpus/query scale+balance, performance-freeze fields, sampling policy, cost-tier thresholds.",
       "target_artifacts": [
         "B01",
@@ -717,7 +717,7 @@
     {
       "id": "BQ-16",
       "severity": "MINOR",
-      "disposition": "DESIGN_COMPLETE_NOT_WRITTEN",
+      "disposition": "IMPLEMENTED_IN_CANDIDATE",
       "defect": "Minor drift: schema-less template checked by D07; no determinism-rerun audit item; relevance_grade lacks final/adjudicated flag; Recall@5/10 and Irrelevant@5 absent from B13 hierarchy; digest name drift; duplicate 'Summarize:' block.",
       "target_artifacts": [
         "B05",
@@ -1126,11 +1126,23 @@
       ],
       "scripts_observed": "build_b10_v3.py, instance_test.py, c14n_check.py, join_check.py, check_candidate_docs.py — all PASS",
       "detail_ref": "REVIEW_RECORD.md"
+    },
+    "r4_review": {
+      "scope": "r4 corrected candidate",
+      "status": "PENDING"
     }
   },
   "docs_candidate": {
-    "commit": "bec21c64ee31ee9b3a6c5f24f807768fcb8e2271",
-    "tree": "49c6c17c4df1686d81943ff1c3c3eeeb230140dc",
+    "commit": "c5f25f2b13d83e4552e10c9990309953e793107f",
+    "tree": "43823a47020f7f6e0fb026a7394d15f954172074",
+    "pack_tree": "93a7eedc1c288a552bbe20574c41c8e21edc0723",
+    "superseded_candidates": [
+      {
+        "commit": "bec21c64ee31ee9b3a6c5f24f807768fcb8e2271",
+        "tree": "49c6c17c4df1686d81943ff1c3c3eeeb230140dc",
+        "reason": "r4 review corrections"
+      }
+    ],
     "base_r2_candidate": "0b312e8e325fa66614a80f64aa7c0a4cf5aa0824",
     "classification": "REPAIRED_PROPOSED",
     "changed_paths": {
@@ -1144,6 +1156,16 @@
     "b16_decision": "BLOCKED_DO_NOT_RUN",
     "bq_closed": 16,
     "provisional_owner_decisions": 15,
-    "grounded_decisions_applied": 17
+    "grounded_decisions_applied": 17,
+    "r4_corrections": [
+      "B06 exemplar alias",
+      "B18 per-artifact sort keys",
+      "B10 judgment_id",
+      "B16 blocked decision box",
+      "B11 schema $id version",
+      "c14n domain table",
+      "register states",
+      "README phase scoping"
+    ]
   }
 }

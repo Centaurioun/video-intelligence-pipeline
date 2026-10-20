@@ -1,12 +1,34 @@
 # Independent Review Record — Gate-1 Documentation-Repair Candidate
 
 **Reviewer route:** DeepSeek-V4.1-Flash (`deepseek-official/deepseek-flash`), reasoning **Low**, read-only worker.
-**Reviewed HEAD:** `51409504fa6c49b9469b19a18f10bde6a2b9e99e`
-**Documentation candidate:** `bec21c64ee31ee9b3a6c5f24f807768fcb8e2271` / tree
-`49c6c17c4df1686d81943ff1c3c3eeeb230140dc` (benchmark-pack tree `c4f6092729e6aecdee7b1de1c248aa464a42fe66`)
+**Reviews received:** two independent read-only reviews.
+- Controlling (stricter): `ACCEPT_WITH_ISSUES` — 0 blocking, 4 material, 4 minor; reviewed HEAD `48a57f6d…`.
+- Secondary: `ACCEPT` — 0 blocking; reviewed HEAD `51409504f`.
+**Current documentation candidate after r4 corrections:** `c5f25f2b13d83e4552e10c9990309953e793107f` / tree
+`43823a47020f7f6e0fb026a7394d15f954172074`; benchmark-pack tree `93a7eedc1c288a552bbe20574c41c8e21edc0723`.
+**Earlier candidate:** `bec21c64e` / tree `49c6c17c4…` (pack `c4f60927…`), preserved as history.
 **Authorized base:** `0b312e8e325fa66614a80f64aa7c0a4cf5aa0824` / tree `e215b0615fd467bac2f2ac01956584dd5f07f694`
 
-## Verdict
+## Controlling verdict and r4 disposition
+
+The controlling verdict was `ACCEPT_WITH_ISSUES` (0 blocking, 4 material, 4 minor). Every reported defect was
+adjudicated and corrected in r4:
+
+| # | Severity | Defect | r4 disposition |
+| --- | --- | --- | --- |
+| 1 | MATERIAL | README §6/§7 claimed only ledger changed / benchmarks unchanged | **FIXED** — phase-scoped claims; Phase 2 explicitly lists the 16+3 changed docs |
+| 2 | MATERIAL | Register dispositions still `DESIGN_COMPLETE_NOT_WRITTEN` | **FIXED** — `IMPLEMENTED_IN_CANDIDATE`; freeze_status `REPAIRED_PROPOSED` with `B16 BLOCKED` |
+| 3 | MATERIAL | B06 exemplar `hit_id` violated the derived alias | **FIXED** — `Q001:SMP000001`; harness now asserts the rule |
+| 4 | MATERIAL | B18 CSV sort key underspecified for `B17a` | **FIXED** — explicit per-artifact keys incl. B17a |
+| 5 | MINOR | `c14n_check.py` domain table incomplete | **FIXED** — six domains added; self-tests PASS |
+| 6 | MINOR | BQ-16 `judgment_id` not implemented in B10 | **FIXED** — optional `judgment_id` added to the hit contract |
+| 7 | MINOR | B16 decision box unmarked | **FIXED** — `BLOCKED_DO_NOT_RUN` recorded with a no-execution note |
+| 8 | MINOR | B11 schema `$id` version vs `schema_version` | **FIXED** — `run-manifest-schema:v2` |
+
+The secondary review's `ACCEPT` remains recorded; the controlling review's issues were resolved before this record.
+A new independent review of the r4 candidate is requested and its verdict will be appended.
+
+## Secondary verdict (r3 candidate)
 
 `ACCEPT` — no blocking or material defects.
 
