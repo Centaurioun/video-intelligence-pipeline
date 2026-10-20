@@ -4,7 +4,7 @@
 **Root:** `ACTIVE_ROOT=D` — Gate 1: Representation / Capability Benchmark
 **Mission:** repair preparation methodology for `docs/benchmarks/siglip-three-way/B00`–`B17` (BQ-01, BQ-02, the 13 MATERIAL defects, digest canonicalization, identity bindings, primary metric protocol, truthful future `B16` freeze procedure).
 **Model/route:** parent `deepseek-official/deepseek-flash` = **DeepSeek-V4.1-Flash**. All subagents forced to the same model with **Low** reasoning (no High/Max/Off).
-**Write class:** **documentation-repair design + grant request only. Zero edits to `B00`–`B17`.** No source, schema, test, migration-governance, model, media, provider, benchmark, or Gate-promotion action.
+**Write class:** two phases. **Phase 1 (r2, pre-grant):** design + exact grant request; zero edits to `B00`–`B17`. **Phase 2 (post-grant):** the Owner-authorized documentation-repair candidate was prepared (16 modified + 3 added benchmark docs; see §10). No source, test, schema, migration-governance, model, media, provider, benchmark, or Gate-promotion action at any time.
 
 ---
 
@@ -171,7 +171,7 @@ Lead corrections applied before admission:
 
 ---
 
-## 8. Next actions
+## 8. Next actions (historical, pre-grant)
 
 1. Owner records the exact docs-only grant (`REPAIR_GRANT_REQUEST.md`) and answers the 32 decision items — the only
    blocker to the write.
@@ -222,3 +222,33 @@ Validation is reproducible via `attachments/validation/README_VALIDATION.md` (Py
 | `attachments/validation/README_VALIDATION.md` | see file (commands and expected outputs) |
 
 Revision r3 supersedes r2 (`231509e7…`, `097a15e5…`, `4f69d605…`) and r1 (`f5e9a628…`, `638837bc…`, `5e510e90…`). The r3 delta closes the four residual r2 review findings and the four new defects listed in `BQ_DISPOSITION_REGISTER.json → independent_review.r2_review`. The documentation candidate is `bec21c64ee31ee9b3a6c5f24f807768fcb8e2271` / tree `49c6c17c4df1686d81943ff1c3c3eeeb230140dc`.
+
+---
+
+## 10. Owner-authorized documentation-repair candidate
+
+**Authorization:** Owner grant to prepare the Gate-1 benchmark documentation-repair candidate (not benchmark
+execution, not empirical threshold adoption, not a final freeze).
+
+**Candidate:** commit `bec21c64ee31ee9b3a6c5f24f807768fcb8e2271` / tree
+`49c6c17c4df1686d81943ff1c3c3eeeb230140dc` (documentation candidate); evidence-only commits follow without changing
+any file under `docs/benchmarks/siglip-three-way/`.
+**Branch/worktree:** `root-d/gate1-repair-candidate-20261020` (fresh isolated successor of the authorized r2 base
+`0b312e8e3`), pushed to origin and synced.
+
+**Changed paths:** 16 modified (`B00,B01,B02,B03,B05,B06,B07,B08,B09,B10,B11,B12,B13,B14,B15,B16`), 3 added
+(`B17a_frame-extraction-manifest-template.csv`, `B18_DIGEST_CANONICALIZATION.md`,
+`B11_run-manifest.schema.json`); `B04` and `B17` byte-identical to base; no path outside the authorized scope.
+
+**Decision application:** 17 grounded decisions applied directly; 15 provisional decisions written as
+`PROVISIONAL_DESIGN` + `OWNER_DECISION_PENDING` with the exact future validation event (`B16` pre-execution freeze
+after real corpus/model evidence). No provisional number is presented as measured evidence; any pending field
+forces `B16 = BLOCKED_DO_NOT_RUN`.
+
+**Validation actually executed** (project `.venv`, Python 3.14.7, jsonschema 4.26.0): B10 v3 delta audit PASS;
+positive v3 instance + negative controls PASS; `vip-c14n-v1` self-tests PASS; identity/join fixture PASS; candidate
+structural verification PASS; B10/B11 schemas draft 2020-12 meta-valid; B11 template-vs-schema PASS; B02/B11 YAML
+parse PASS; CSV widths PASS (12/25/13/11); `git diff --check` clean; scoped secret scan clean; B04/B17 unchanged.
+
+**Status:** `REPAIRED_PROPOSED`; `B16` remains `BLOCKED_DO_NOT_RUN`; independent review of the exact candidate is
+recorded in `REVIEW_RECORD.md` once returned. See `REPAIR_RECEIPT.md` and `NEXT_AUTHORIZATION_PACKET.md`.
