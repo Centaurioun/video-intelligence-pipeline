@@ -5775,7 +5775,7 @@
     {
       "record_id": "t9-source-snapshot-candidate-authorization-20261020-v1",
       "record_path": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/t9-source-snapshot-candidate-authorization-20261020-v1.json",
-      "record_blob_sha": "9862f91a59eae8b1e3ac7d1a10bc12950d7e9897"
+      "record_blob_sha": "4741e9be79eb26dff5090b5a1cd4791df864679f"
     }
   ]
 }
