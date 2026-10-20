@@ -117,6 +117,9 @@ def _parser() -> argparse.ArgumentParser:
     index_local.add_argument("--model-identity", default=None)
     index_local.add_argument("--model-revision", default=None)
     index_local.add_argument("--weights-sha256", default=None)
+    index_local.add_argument("--source-snapshot-root", default=None)
+    index_local.add_argument("--max-source-bytes", type=int, default=None)
+    index_local.add_argument("--max-store-bytes", type=int, default=None)
     index_local.add_argument("--device", default="cpu", choices=["cpu", "mps"])
     query_local = subparsers.add_parser("query-local", help="query an existing local semantic generation")
     query_local.add_argument("--query", default=None, help="natural-language query (required for text modality)")
@@ -300,7 +303,10 @@ def _product_runtime(args: Any, *, index_operation: bool) -> Any:
     required = dict(real_values)
     owner_authorization = None
     if index_operation:
-        required.update({"--pilot-authorization": authorization, "--output-root": output_root})
+        required.update({
+            "--pilot-authorization": authorization,
+            "--output-root": output_root,
+        })
     missing = [name for name, value in required.items() if not value]
     if missing:
         raise ValueError("REAL_MODE_EXPLICIT_INPUTS_REQUIRED:" + ",".join(missing))
@@ -321,6 +327,29 @@ def _product_runtime(args: Any, *, index_operation: bool) -> Any:
                 owner_authorization, source_path=Path(args.source),
                 model_contract=model_contract, index_root=Path(args.index_root),
                 output_root=Path(output_root),
+            )
+            snapshot_values = {
+                "--source-snapshot-root": getattr(args, "source_snapshot_root", None),
+                "--max-source-bytes": getattr(args, "max_source_bytes", None),
+                "--max-store-bytes": getattr(args, "max_store_bytes", None),
+            }
+            missing_snapshot_values = [name for name, value in snapshot_values.items() if not value]
+            if missing_snapshot_values:
+                raise ValueError("REAL_MODE_EXPLICIT_INPUTS_REQUIRED:" + ",".join(missing_snapshot_values))
+            from .source_snapshot import SourceSnapshotStore
+            snapshot_store = SourceSnapshotStore(
+                Path(args.source_snapshot_root),
+                max_source_bytes=args.max_source_bytes,
+                max_store_bytes=args.max_store_bytes,
+            )
+            # Establish the authorized bytes before any model/runtime access.
+            # The coordinator receives this exact verified object and must not
+            # recapture the mutable source locator after runtime construction.
+            args._preverified_source_snapshot = snapshot_store.capture(
+                Path(args.source).expanduser().absolute(),
+                expected_sha256=owner_authorization.source_sha256,
+                authorization_id=str(owner_authorization.authorization_id),
+                source_revision_id=owner_authorization.source_revision_id,
             )
         except (OSError, ValueError, PilotAuthorizationError) as exc:
             raise ValueError(f"INDEX_LOCAL_AUTHORIZATION_INVALID:{exc}") from exc
@@ -478,6 +507,10 @@ def main(argv: Sequence[str] | None = None) -> int:
                             weights_sha256=args.weights_sha256,
                         ),
                         output_root=Path(args.output_root),
+                        source_snapshot_root=Path(args.source_snapshot_root),
+                        max_source_bytes=args.max_source_bytes,
+                        max_store_bytes=args.max_store_bytes,
+                        preverified_snapshot=getattr(args, "_preverified_source_snapshot", None),
                     )
                 result = coordinator.index_local_source(
                     Path(args.source), Path(args.index_root), **kwargs,

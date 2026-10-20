@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -9,6 +10,7 @@ import pytest
 from vip_fvs.source_snapshot import (
     SourceSnapshotError,
     SourceSnapshotStore,
+    verify_snapshot_evidence,
 )
 
 
@@ -36,6 +38,45 @@ def test_capture_publishes_digest_bound_private_snapshot_and_provenance(tmp_path
     assert manifest["snapshot_sha256"] == snapshot.sha256
     assert manifest["source_locator"] == str(source)
     assert manifest["authorization_id"] == "auth:test-001"
+
+
+@pytest.mark.parametrize(("field", "value"), [
+    ("schema_version", 2),
+    ("retention", "expire_after_days:30"),
+])
+def test_verify_rejects_unknown_manifest_schema_or_retention(
+    tmp_path: Path, field: str, value: object,
+) -> None:
+    source = tmp_path / "source.bin"
+    source.write_bytes(b"synthetic-source-bytes")
+    store = SourceSnapshotStore(
+        tmp_path / "private-store", max_source_bytes=128, max_store_bytes=8192
+    )
+    snapshot = store.capture(
+        source,
+        expected_sha256=hashlib.sha256(source.read_bytes()).hexdigest(),
+        authorization_id="auth:test-manifest-contract",
+    )
+    manifest = json.loads(snapshot.manifest_path.read_text())
+    manifest[field] = value
+    body = dict(manifest)
+    body.pop("manifest_sha256", None)
+    manifest["manifest_sha256"] = hashlib.sha256(
+        json.dumps(body, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode()
+    ).hexdigest()
+    encoded = (json.dumps(manifest, sort_keys=True, separators=(",", ":"), ensure_ascii=False) + "\n").encode()
+    snapshot.manifest_path.chmod(0o600)
+    snapshot.manifest_path.write_bytes(encoded)
+    snapshot.manifest_path.chmod(0o400)
+    forged_snapshot = replace(snapshot, manifest_sha256=hashlib.sha256(encoded).hexdigest())
+
+    with pytest.raises(SourceSnapshotError, match="SNAPSHOT_MANIFEST_MISMATCH"):
+        store.verify(forged_snapshot)
+
+    evidence = snapshot.as_evidence()
+    evidence["snapshot_manifest_sha256"] = hashlib.sha256(encoded).hexdigest()
+    with pytest.raises(SourceSnapshotError, match="SNAPSHOT_MANIFEST_BINDING_MISMATCH"):
+        verify_snapshot_evidence(evidence)
 
 
 def test_capture_preserves_all_chunks_for_multiblock_source(tmp_path: Path) -> None:

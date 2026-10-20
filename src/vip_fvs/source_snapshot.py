@@ -365,6 +365,8 @@ class SourceSnapshotStore:
         if manifest_file_digest != snapshot.manifest_sha256:
             raise _error("SNAPSHOT_MANIFEST_DIGEST_MISMATCH")
         if (not isinstance(manifest, dict) or manifest.get("snapshot_sha256") != digest
+                or manifest.get("schema_version") != 1
+                or manifest.get("retention") != "retain_while_evidence_replayable"
                 or manifest.get("source_byte_count") != source_count
                 or manifest.get("source_locator") != snapshot.source_locator
                 or manifest.get("authorization_id") != snapshot.authorization_id
@@ -440,7 +442,9 @@ def verify_snapshot_evidence(evidence: Any) -> None:
         manifest = json.loads(manifest_raw.decode("utf-8"))
     except (UnicodeError, json.JSONDecodeError) as exc:
         raise SourceSnapshotError("SNAPSHOT_MANIFEST_UNREADABLE") from exc
-    if (manifest.get("snapshot_sha256") != source_digest
+    if (manifest.get("schema_version") != 1
+            or manifest.get("retention") != "retain_while_evidence_replayable"
+            or manifest.get("snapshot_sha256") != source_digest
             or manifest.get("source_byte_count") != source_count
             or manifest.get("source_locator") != evidence["source_locator"]
             or manifest.get("source_revision_id") != evidence["source_revision_id"]

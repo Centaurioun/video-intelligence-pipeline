@@ -121,6 +121,7 @@ def index_local_source(
     source_snapshot_root: str | Path | None = None,
     max_source_bytes: int | None = None,
     max_store_bytes: int | None = None,
+    preverified_snapshot: Any = None,
 ) -> dict[str, Any]:
     """Index one local source through the checked, single-source engine seam.
 
@@ -150,9 +151,16 @@ def index_local_source(
         from .source_snapshot import SourceSnapshotStore
         store = SourceSnapshotStore(Path(source_snapshot_root), max_source_bytes=max_source_bytes,
                                     max_store_bytes=max_store_bytes)
-        snapshot = store.capture(source_path, expected_sha256=pilot_authorization.source_sha256,
-                                 authorization_id=str(pilot_authorization.authorization_id),
-                                 source_revision_id=pilot_authorization.source_revision_id)
+        snapshot = preverified_snapshot
+        if snapshot is None:
+            snapshot = store.capture(source_path, expected_sha256=pilot_authorization.source_sha256,
+                                     authorization_id=str(pilot_authorization.authorization_id),
+                                     source_revision_id=pilot_authorization.source_revision_id)
+        elif (snapshot.source_locator != source_locator
+              or snapshot.sha256 != pilot_authorization.source_sha256
+              or snapshot.authorization_id != str(pilot_authorization.authorization_id)
+              or snapshot.source_revision_id != pilot_authorization.source_revision_id):
+            raise ValueError("PREVERIFIED_SOURCE_SNAPSHOT_BINDING_MISMATCH")
         store.verify(snapshot)
         source_path = snapshot.snapshot_path
         snapshot_evidence = snapshot.as_evidence()

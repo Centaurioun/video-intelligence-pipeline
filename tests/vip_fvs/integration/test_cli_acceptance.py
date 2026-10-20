@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import subprocess
@@ -77,3 +78,42 @@ def test_cli_run_emits_success_summary_and_artifacts(recipe: str, tmp_path: Path
         assert artifact_path.is_file(), artifact_path
 
     assert source.read_bytes() == before_source
+
+
+def test_index_local_cli_rejects_snapshot_digest_drift_before_runtime(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A source change after scope authorization must fail before runtime open."""
+    from types import SimpleNamespace
+
+    from vip_fvs import cli, coordinator
+
+    source = tmp_path / "generated-source.bin"
+    original = b"authorized synthetic source"
+    source.write_bytes(original)
+    authorization = SimpleNamespace(
+        source_sha256=hashlib.sha256(original).hexdigest(),
+        authorization_id="synthetic-auth-1",
+        source_revision_id="synthetic-revision-1",
+    )
+
+    def authorize_scope_then_mutate(*args, **kwargs) -> None:
+        # Models a source changing after the no-content preliminary check.
+        source.write_bytes(b"changed after authorization")
+
+    monkeypatch.setattr(coordinator, "load_index_local_authorization", lambda _path: authorization)
+    monkeypatch.setattr(coordinator, "require_index_local_authorization", authorize_scope_then_mutate)
+    monkeypatch.setattr(cli, "_real_runtime", lambda _args: pytest.fail("runtime opened before snapshot verification"))
+    args = SimpleNamespace(
+        fake_embedder=False, model_profile_json=None,
+        model_root=str(tmp_path / "model"), model_identity="synthetic-model",
+        model_revision="synthetic-revision", weights_sha256="a" * 64,
+        pilot_authorization=str(tmp_path / "authorization.json"),
+        output_root=str(tmp_path / "output"), source=str(source),
+        index_root=str(tmp_path / "index"), device="cpu",
+        source_snapshot_root=str(tmp_path / "snapshot-store"),
+        max_source_bytes=1024, max_store_bytes=8192,
+    )
+
+    with pytest.raises(ValueError, match="SOURCE_DIGEST_MISMATCH"):
+        cli._product_runtime(args, index_operation=True)
