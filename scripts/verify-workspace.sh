@@ -634,11 +634,7 @@ def ignored_source_paths():
               "--", "src"])
     if p.returncode != 0:
         raise Deny("ignored source enumeration failed")
-    paths = (n for n in p.stdout.split("\0") if n)
-    # Python bytecode caches are ignored runtime artifacts, not candidate source.
-    # Keep every other ignored path visible to the fail-closed source boundary.
-    return sorted(n for n in paths if not (
-        "__pycache__" in n.split("/") and n.endswith((".pyc", ".pyo"))))
+    return sorted(n for n in p.stdout.split("\0") if n)
 
 
 def enumerate_sources():

@@ -1861,6 +1861,20 @@ def test_candidate_authorization_rejects_ignored_untracked_sibling_source():
     assert classes(out)[ignored_source] == "UNAUTHORIZED"
 
 
+def test_candidate_authorization_rejects_ignored_bytecode_cache():
+    repo, _, _, _, _ = candidate_authority_repo()
+    ignored_bytecode = "src/vip_fvs/__pycache__/rogue.pyc"
+    with open(os.path.join(repo, ".gitignore"), "w") as fh:
+        fh.write("src/vip_fvs/__pycache__/\n")
+    untracked(repo, ignored_bytecode, "untracked executable bytecode\n")
+    assert run(repo, "check-ignore", "--quiet", ignored_bytecode, check=False).returncode == 0
+
+    rc, out, _ = run_script(repo)
+    assert rc != 0
+    assert classes(out)[CANDIDATE_SOURCE] == "UNAUTHORIZED"
+    assert classes(out)[ignored_bytecode] == "UNAUTHORIZED"
+
+
 def test_candidate_authorization_rejects_unmerged_source_index():
     repo, base, _, _, _ = candidate_authority_repo()
     original = must(repo, "rev-parse", "HEAD")
