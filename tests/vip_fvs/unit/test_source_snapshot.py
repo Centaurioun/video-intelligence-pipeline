@@ -42,6 +42,7 @@ def test_capture_publishes_digest_bound_private_snapshot_and_provenance(tmp_path
 
 @pytest.mark.parametrize(("field", "value"), [
     ("schema_version", 2),
+    ("schema_version", True),
     ("retention", "expire_after_days:30"),
 ])
 def test_verify_rejects_unknown_manifest_schema_or_retention(
