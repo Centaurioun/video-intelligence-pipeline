@@ -1,0 +1,110 @@
+#!/usr/bin/env python3
+"""Static verification of the Gate-1 documentation-repair candidate.
+
+Read-only. Exit 0 only when every structural requirement holds.
+Run from the repair-candidate worktree root.
+"""
+from __future__ import annotations
+import json, re, subprocess, sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[5]
+PACK = ROOT / "docs/benchmarks/siglip-three-way"
+BASE_COMMIT = "0b312e8e325fa66614a80f64aa7c0a4cf5aa0824"
+
+MODIFIED = ["B00_BENCHMARK_CHARTER.md","B01_CORPUS_SELECTION_AND_FREEZE_PROTOCOL.md",
+ "B02_corpus-manifest-template.yaml","B03_QUERY_TAXONOMY.md","B05_RELEVANCE_AND_ANNOTATION_GUIDE.md",
+ "B06_relevance-judgment-template.csv","B07_METRICS_AND_STATISTICAL_PROTOCOL.md",
+ "B08_PERFORMANCE_AND_RESOURCE_PROTOCOL.md","B09_BENCHMARK_EXECUTION_PROTOCOL.md",
+ "B10_result-schema.json","B11_benchmark-run-manifest-template.yaml","B12_BENCHMARK_REPORT_TEMPLATE.md",
+ "B13_WINNER_DECISION_RULES.md","B14_FAILURE_MODES_AND_BIAS_CHECKLIST.md",
+ "B15_BENCHMARK_AUDIT_CHECKLIST.md","B16_PRE_EXECUTION_FREEZE_CHECKLIST.md"]
+ADDED = ["B17a_frame-extraction-manifest-template.csv","B18_DIGEST_CANONICALIZATION.md",
+ "B11_run-manifest.schema.json"]
+B16_IDS = [f"J{i:02d}" for i in range(1,13)] + [f"K{i:02d}" for i in range(1,4)] + \
+ ["B08","B09","B10","C07","C08","D08","D09","E08","E09","F02","F09","F10","F11"] + \
+ [f"G{i:02d}" for i in range(8,13)] + [f"H{i:02d}" for i in range(8,14)]
+B15_IDS = ["C10","C11","C12","D11","D12","E09","E10","E11"]
+PROVISIONAL_MAP = {
+ "A4":["B01","B02"], "A5":["B01","B02"], "A6":["B01","B02"], "A9":["B01","B03"],
+ "N1":["B09","B17a","B18"], "N2":["B09","B17a"], "N3":["B09","B02"],
+ "H1":["B01","B02"], "E2":["B13","B07"], "DG1":["B18","B09","B11"],
+ "V2":["B08","B13"], "NF1":["B09","B17a"], "M1":["B07","B13"],
+ "B1":["B13"], "B2":["B08"],
+}
+
+fail: list[str] = []
+def need(cond: bool, msg: str) -> None:
+    if not cond:
+        fail.append(msg)
+
+def short(name: str) -> str:
+    m = re.match(r"^(B\d{2}a?|B1[0-9]a?|B\d{2})", name)
+    return m.group(1) if m else name
+
+for n in MODIFIED + ADDED:
+    need((PACK / n).is_file(), f"missing artifact {n}")
+
+text = {n: (PACK / n).read_text() for n in MODIFIED + ADDED if (PACK / n).suffix != ".json"}
+by_short = {short(n): n for n in text}
+
+b16 = text["B16_PRE_EXECUTION_FREEZE_CHECKLIST.md"]
+ids16 = re.findall(r"^\s*-\s*\[[ x]\]\s*(?:\*\*)?([A-Z]\d{2})(?:\*\*)?", b16, re.M)
+need(len(ids16) == len(set(ids16)), "duplicate B16 predicate IDs")
+for i in B16_IDS:
+    need(i in ids16, f"B16 missing predicate {i}")
+for i in ["A01","B01","C01","D01","E01","F01","G01","H01","I01"]:
+    need(i in ids16, f"B16 lost original predicate {i}")
+need("BLOCKED_DO_NOT_RUN" in b16, "B16 lost BLOCKED_DO_NOT_RUN decision")
+need("- [ ] `FROZEN_AND_READY_FOR_AUTHORIZED_EXECUTION`" in b16, "B16 ready box unexpectedly checked or missing")
+
+b15 = text["B15_BENCHMARK_AUDIT_CHECKLIST.md"]
+ids15 = re.findall(r"^\s*-\s*\[[ x]\]\s*([A-Z]\d{2})", b15, re.M)
+need(len(ids15) == len(set(ids15)), "duplicate B15 predicate IDs")
+for i in B15_IDS:
+    need(i in ids15, f"B15 missing predicate {i}")
+need("B17-compatible sample-plan artifact/digest validates" in b15, "B15 C08 structural predicate was repurposed")
+
+for d, mapped in PROVISIONAL_MAP.items():
+    files = [by_short[m] for m in mapped if m in by_short]
+    need(any("PROVISIONAL_DESIGN" in text[n] for n in files),
+         f"provisional decision {d} has no PROVISIONAL_DESIGN label in {mapped}")
+    need(any(d in text[n] for n in files),
+         f"provisional decision {d} is not identified by ID in {mapped}")
+
+for n, t in text.items():
+    if n in ("B02_corpus-manifest-template.yaml", "B16_PRE_EXECUTION_FREEZE_CHECKLIST.md",
+             "B11_benchmark-run-manifest-template.yaml"):
+        need("SHA256_OR_EQUIVALENT" not in t, f"{n} still contains SHA256_OR_EQUIVALENT token")
+    if n.endswith(".md") and not n.startswith("B06") and not n.startswith("B17a"):
+        need("NOT_AUTHORIZED_FOR_EXECUTION" in t, f"{n} lost NOT_AUTHORIZED_FOR_EXECUTION")
+    if n.endswith(".yaml"):
+        need("execution_authorized: false" in t, f"{n} lost execution_authorized: false")
+
+b10 = json.loads((PACK / "B10_result-schema.json").read_text())
+need(b10.get("$id") == "urn:vip:siglip-three-way:result-schema:v3", "B10 not v3")
+need(b10["properties"]["schema_version"].get("const") == 3, "B10 schema_version not 3")
+b11 = text["B11_benchmark-run-manifest-template.yaml"]
+need(b11.count("result_schema_version: 3") == 2, "B11 result_schema_version pins not both 3")
+b09 = text["B09_BENCHMARK_EXECUTION_PROTOCOL.md"]
+need("B10_result-schema.json` v3" in b09, "B09 does not pin result schema v3")
+need("B10_result-schema.json` v2" not in b09, "B09 still pins result schema v2")
+
+refs = " ".join(text.values())
+for artifact in ("B17a", "B18_DIGEST_CANONICALIZATION", "B11_run-manifest.schema.json"):
+    need(artifact in refs, f"no cross-reference to {artifact}")
+
+for unchanged in ("B04_query-set-template.csv", "B17_sample-plan-template.csv"):
+    cur = (PACK / unchanged).read_bytes()
+    old = subprocess.run(
+        ["git", "-C", str(ROOT), "show", f"{BASE_COMMIT}:docs/benchmarks/siglip-three-way/{unchanged}"],
+        capture_output=True).stdout
+    need(cur == old, f"{unchanged} changed but is outside the authorized write set")
+
+if fail:
+    for f in fail:
+        print("FAIL", f, file=sys.stderr)
+    print(f"FAILED {len(fail)} check(s)", file=sys.stderr)
+    sys.exit(1)
+print("PASS candidate docs: artifacts present, predicate IDs unique/complete, provisional labels present, "
+      "schema pins v3, cross-references present, B04/B17 unchanged, B16 decision blocked")

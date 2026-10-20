@@ -1,7 +1,7 @@
 import json, re
 from jsonschema import Draft202012Validator
 
-d=json.load(open('docs/agent-runs/run-20261020-root-d-gate1-prep-repair/attachments/B10_result-schema.v3.proposal.json'))
+d=json.load(open('docs/benchmarks/siglip-three-way/B10_result-schema.json'))
 defs=d.get('$defs',{})
 
 def fill(schema, name=None):
@@ -43,3 +43,6 @@ print("negative wrong dim voided:", bad(lambda x:x.update(embedding_dimension=11
 print("negative missing sample_id voided:", bad(lambda x:x['query_results'][0]['hits'][0].pop('sample_id')))
 print("negative bad hit_id alias voided:", bad(lambda x:x['query_results'][0]['hits'][0].update(hit_id='NOPE')))
 print("operational null accepted:", bad(lambda x:x['operational_summary'].update({'warm_query_ms_p90':None,'unmeasured_fields':['warm_query_ms_p90']})) is False)
+print("schema_version=2 rejected:", bad(lambda x:x.update(schema_version=2)))
+print("missing digest_algorithm rejected:", bad(lambda x:x.pop('digest_algorithm')))
+print("undocumented float in identity field rejected:", bad(lambda x:x.update(sample_identity_table_digest=1.5)))

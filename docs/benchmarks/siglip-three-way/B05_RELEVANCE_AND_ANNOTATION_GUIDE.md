@@ -1,6 +1,7 @@
 # Relevance and Annotation Guide
 
 **Information state:** `INFERRED_DESIGN` + `REVERIFY_AT_V1_COMPLETION` + `NOT_AUTHORIZED_FOR_EXECUTION`
+**Repair revision:** r2 documentation-repair candidate (BQ register run-20261020-root-d-gate1-prep-repair)
 
 ## Purpose
 
@@ -146,7 +147,9 @@ When exhaustive judgment of every sampled item is impractical:
 4. annotate the pool once;
 5. use the shared judgments for all arms.
 
-Unjudged items are **not automatically known irrelevant** for true Recall@K.
+Unjudged items are **not automatically known irrelevant** for true Recall@K — but this applies only to **unretrieved pool members**: sampled items that belong to the judged pool yet were not returned by a given arm's retrieval. For those items, absence from the retrieved list is not evidence of irrelevance.
+
+Because retrieval depth (20) equals the frozen pool depth, a **retrieved** hit with no judgment is a different case: it is a defect, not an unjudged pool member. A retrieved hit with no judgment is a join defect or an incomplete judgment export and **fails closed** (audit `E09`); it is never imputed to grade 0 and never dropped silently.
 
 This is why true recall is only reported for exhaustive/complete target-set queries.
 
@@ -185,6 +188,27 @@ The adjudicator receives:
 - prior anonymous judgments/reasons.
 
 The adjudicator should not receive candidate identity unless needed for a separate audit after relevance is finalized.
+
+## Final Grade and Effective Judgment
+
+### Final-grade rule
+
+Metrics consume the grade selected by this precedence, recorded per judgment as `relevance_grade_source`:
+
+1. `FINAL_ADJUDICATED` — use `final_relevance_grade` when `adjudication_status=ADJUDICATED`;
+2. `SINGLE_REVIEWER_FINAL` — otherwise, use the single reviewer's final relevance grade when that reviewer's judgment is the declared final one;
+3. `UNADJUDICATED` — otherwise. An `UNADJUDICATED` grade is **not computable for graded metrics** and is never imputed to a numeric grade; it is counted in the not-computable tally.
+
+A single-reviewer final grade is a recorded limitation, not equivalent to adjudication. No metric may silently prefer the adjudicated grade for some arms and the single-reviewer grade for others.
+
+### Effective-judgment rule
+
+There is **exactly one effective judgment per `(query_id, sample_id)` pair**.
+
+- `hit_id` is a derived alias and must not be used to create a second judgment for the same sample.
+- Duplicate judgment rows for the same pair are resolved only by the declared final-grade rule above; they are never summed or averaged.
+- Two different effective grades for the same `(query_id, sample_id)` pair is **BLOCKING**: the judgment set is `AUDIT_BLOCKED`, the join is invalid, and no metric may be computed until the conflict is adjudicated.
+- `judgment_status` is `JUDGED` or `NOT_JUDGABLE`; `NOT_JUDGABLE` items are excluded from common-evaluable denominators and are never imputed 0.
 
 ## Reason Codes
 

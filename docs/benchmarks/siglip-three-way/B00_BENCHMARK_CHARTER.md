@@ -1,6 +1,7 @@
 # SigLIP Three-Way Benchmark Charter
 
-**Information state:** `FROZEN_DECISION` + `INFERRED_DESIGN` + `REVERIFY_AT_V1_COMPLETION` + `NOT_AUTHORIZED_FOR_EXECUTION`  
+**Information state:** `FROZEN_DECISION` + `INFERRED_DESIGN` + `REVERIFY_AT_V1_COMPLETION` + `NOT_AUTHORIZED_FOR_EXECUTION`
+**Repair revision:** r2 documentation-repair candidate (BQ register run-20261020-root-d-gate1-prep-repair)
 **Authority parent:** `docs/decisions/ADR-0002-post-completion-siglip2-migration-and-benchmark.md`
 
 ## Purpose
@@ -91,6 +92,8 @@ Corpus selection must control both:
 
 This prevents “20 videos” from accidentally becoming a radically different workload depending on source length.
 
+Gate-1 adequacy thresholds (duration, source/sample/query minima and balance bounds) and the source-disjointness/held-out declaration are defined in `B01_CORPUS_SELECTION_AND_FREEZE_PROTOCOL.md`. Values marked `PROVISIONAL_DESIGN` there are not frozen: they carry `OWNER_DECISION_PENDING` until the B16 pre-execution freeze, after real corpus inspection.
+
 ## What the Benchmark Measures
 
 ### Retrieval quality
@@ -107,6 +110,8 @@ Planned measures include:
 - category-specific behavior;
 - Turkish vs English behavior;
 - paired win/tie/loss counts.
+
+The primary `nDCG@10` estimator is `OWNER_DECISION_PENDING` (BQ-11 / M1): the single-estimator `J_q_v1` design over all frozen queries versus per-mode weighted means has not been accepted. Neither option may be described as a frozen primary metric before that decision.
 
 ### Operational cost
 
@@ -189,7 +194,9 @@ A valid benchmark produces:
 - frozen corpus manifest;
 - frozen query set;
 - relevance judgments;
-- per-arm run manifests;
+- per-arm run manifests validated against `B11_run-manifest.schema.json`;
+- a frame-extraction manifest compatible with `B17a_frame-extraction-manifest-template.csv`;
+- digests computed under the `B18_DIGEST_CANONICALIZATION.md` contract;
 - per-query result records;
 - aggregate quality metrics;
 - performance/resource metrics;

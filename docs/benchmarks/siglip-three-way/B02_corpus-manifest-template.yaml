@@ -9,25 +9,58 @@ benchmark:
   selection_date: "<YYYY-MM-DD>"
   selection_authority: "<CURRENT_AUTHORITY_REFERENCE>"
 
+digest_contract:
+  digest_algorithm: "sha256"
+  canonicalization_version: "vip-c14n-v1"
+  sample_plan_artifact_digest: "<SHA256_HEX_64_VIP_C14N_V1>"
+  sampling_policy_digest: "<SHA256_HEX_64_VIP_C14N_V1>"
+  selected_stream_policy_digest: "<SHA256_HEX_64_VIP_C14N_V1>"
+  sample_identity_table_digest: "<SHA256_HEX_64_VIP_C14N_V1>"
+  frame_extraction_manifest_digest: "<SHA256_HEX_64_VIP_C14N_V1>"
+
 privacy:
   protected_media_identifiers_committed_here: false
   protected_locator_policy: "<DESCRIBE_PRIVATE_OR_AUTHORIZED_LOCATION_POLICY>"
   note: "Use pseudonymous source IDs in committable benchmark artifacts."
 
 corpus_summary:
-  source_count: "<INTEGER_AFTER_SELECTION>"
-  total_duration_seconds: "<MEASURED_VALUE>"
-  frozen_sample_count: "<INTEGER_AFTER_SAMPLE_PLAN_FREEZE>"
-  corpus_manifest_digest: "<SHA256_OR_EQUIVALENT_AFTER_FREEZE>"
-  sample_plan_digest: "<SHA256_OR_EQUIVALENT_AFTER_FREEZE>"
+  adequacy_verdict: "<ADEQUATE_OR_BLOCKED_AT_FREEZE>"
+  source_count: "<INTEGER_AFTER_SELECTION>"  # >= 10 (B01 A3)
+  total_duration_seconds: "<MEASURED_VALUE>"  # >= 3600 floor / 36000 target (B01 A1)
+  frozen_sample_count: "<INTEGER_AFTER_SAMPLE_PLAN_FREEZE>"  # floor 80 / target 240-480 PROVISIONAL_DESIGN; OWNER_DECISION_PENDING
+  corpus_manifest_digest: "<SHA256_HEX_64_VIP_C14N_V1>"
+  sample_plan_digest: "<SHA256_HEX_64_VIP_C14N_V1>"
 
 sampling_contract:
   policy_id: "<FROZEN_SAMPLING_POLICY_ID>"
   interval_or_policy: "<FROZEN_POLICY_DESCRIPTION>"
   selected_stream_policy: "<FROZEN_STREAM_POLICY>"
   sample_plan_schema: "docs/benchmarks/siglip-three-way/B17_sample-plan-template.csv"
+  frame_extraction_manifest_schema: "docs/benchmarks/siglip-three-way/B17a_frame-extraction-manifest-template.csv"  # frame digest bytes (N1) and canonical resolution cap (NF1) are PROVISIONAL_DESIGN; OWNER_DECISION_PENDING
   source_native_pts_required: true
   nominal_fps_frame_inference_forbidden: true
+  include_in_all_arms_policy: "TRUE_ONLY_OR_LEDGERED_EXCLUSION"
+  include_in_all_arms_note: "A false row is forbidden at freeze unless a pre-freeze exclusion_ledger row (sample_id, reason_code, authority, estimand_change_declaration) exists and removes the sample from all three arms simultaneously; per-arm asymmetry invalidates the run."
+
+heldout_and_disjointness:
+  prior_use_registry:
+    - prior_use_id: "<PRIOR_USE_ID>"
+      description: "<PRIOR_EVALUATION_OR_TRAINING_USE; must include the V1 768-D bounded pilot if it touched candidate sources>"
+      bounded_scope: "<WHICH_SOURCES_SAMPLES_MODELS>"
+      source_ids:
+        - "<PSEUDONYMOUS_SOURCE_ID>"
+  disjoint_claim: "<NO_OVERLAP_OR_LEDGERED_OVERLAP>"
+  heldout_pool:
+    reserved_unopened: true
+    min_frozen_sample_share: ">= 20% (PROVISIONAL_DESIGN; OWNER_DECISION_PENDING; frozen at B16 pre-execution freeze after real corpus inspection)"
+    min_source_count: ">= 2 (PROVISIONAL_DESIGN; OWNER_DECISION_PENDING; frozen at B16 pre-execution freeze after real corpus inspection)"
+    heldout_sample_ids:
+      - "<SAMPLE_ID>"
+    heldout_source_ids:
+      - "<PSEUDONYMOUS_SOURCE_ID>"
+  duplicate_group_non_straddle_rule: "TRUE_ONLY_OR_LEDGERED_EXCEPTION"
+  prior_use_registry_digest: "<SHA256_HEX_64_VIP_C14N_V1>"
+  heldout_pool_digest: "<SHA256_HEX_64_VIP_C14N_V1>"
 
 coverage_summary:
   performance_structure:
@@ -49,11 +82,11 @@ coverage_summary:
 
 sources:
   - source_id: "SRC001"
-    source_revision_or_digest: "<AUTHORIZED_REPRODUCIBILITY_VALUE>"
+    source_revision_or_digest: "<AUTHORIZED_REPRODUCIBILITY_VALUE>"  # N3 PROVISIONAL_DESIGN; OWNER_DECISION_PENDING; must be a real hash at freeze
     private_identity_receipt_reference: "<REFERENCE_TO_AUTHORIZED_PRIVATE_MANIFEST_NOT_A_LOCAL_PATH>"
     protected_locator_committable: false
     duration_seconds: "<MEASURED_VALUE>"
-    selected_stream: "<STREAM_ID_OR_POLICY_REFERENCE>"
+    selected_stream: "<STREAM_ID_OR_POLICY_REFERENCE>"  # N2 PROVISIONAL_DESIGN; OWNER_DECISION_PENDING; frozen selector-string domain
     domain_tags:
       - "<BALLET_OR_OTHER_ACTUAL_ARCHIVE_CATEGORY>"
     performance_structure: "<SOLO_PAIR_SMALL_GROUP_LARGE_ENSEMBLE_OTHER>"
@@ -63,7 +96,7 @@ sources:
       - "<LIGHTING_STAGE_DENSITY_OR_OTHER_PREDECLARED_TAG>"
     inclusion_rationale: "<WHY_THIS_SOURCE_ADDS_COVERAGE>"
     duplicate_group: "<NONE_OR_PSEUDONYMOUS_GROUP_ID>"
-    frozen_sample_count: "<INTEGER>"
+    frozen_sample_count: "<INTEGER>"  # >= 8 per source PROVISIONAL_DESIGN; OWNER_DECISION_PENDING; no source > 25% share PROVISIONAL_DESIGN
     sample_plan_reference: "<B17_COMPATIBLE_SAMPLE_PLAN_REFERENCE>"
     notes: "<OPTIONAL_NON_SENSITIVE_NOTES>"
 

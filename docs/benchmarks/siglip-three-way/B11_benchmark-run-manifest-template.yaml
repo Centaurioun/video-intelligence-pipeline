@@ -1,4 +1,4 @@
-schema_version: 1
+schema_version: 2
 template_state: TEMPLATE
 execution_authorized: false
 
@@ -22,8 +22,22 @@ benchmark:
   winner_rules_digest: "<DIGEST>"
   pre_execution_freeze_receipt_reference: "<B16_COMPLETED_RECEIPT_REFERENCE>"
   pre_execution_freeze_receipt_digest: "<DIGEST>"
-  result_schema_version: 2
+  result_schema_version: 3
   result_schema_digest: "<DIGEST>"
+  digest_algorithm: "<sha256>"
+  canonicalization_version: "<vip-c14n-v1>"
+  sample_plan_artifact_digest: "<DIGEST>"
+  judgment_set_digest: "<DIGEST_OR_DEFERRED_TO_PRE_METRICS_FREEZE>"
+  judgment_join_digest: "<DIGEST>"
+  sampling_policy_id: "<FROZEN_POLICY_ID>"
+  sampling_policy_digest: "<DIGEST>"
+  selected_stream_policy_digest: "<DIGEST>"
+  sample_identity_table_digest: "<DIGEST>"
+  frame_extraction_manifest_digest: "<DIGEST>"
+  run_manifest_template_version: "2"
+  run_manifest_template_digest: "<DIGEST>"
+  estimand_plan: "<ITT_FROZEN_DENOM_OR_REDUCED_TWO_ARM>"
+  adequacy_verdict: "<ADEQUATE_OR_BLOCKED>"
 
 run:
   run_id: "<UNIQUE_RUN_ID>"
@@ -50,6 +64,20 @@ model:
   dtype: "float32"
   normalization: "l2"
   semantic_space_id: "<ID>"
+
+frame_extraction:
+  extractor_id: "<FFMPEG_OR_OTHER>"
+  extractor_version_build: "<EXACT_BUILD>"
+  stream_mapping_rule_digest: "<DIGEST>"
+  seek_policy_digest: "<DIGEST>"
+  pixel_contract_digest: "<DIGEST>"
+  decode_determinism_digest: "<DIGEST>"
+  canonical_resolution:
+    width: "<INTEGER>"
+    height: "<INTEGER>"
+  pixel_format: "rgb24"
+  threads: 1
+  frame_extraction_manifest_digest: "<DIGEST>"
 
 runtime:
   os_name: "<VALUE>"
@@ -121,8 +149,14 @@ outputs:
   raw_ranked_results: "<REFERENCE>"
   performance_results: "<REFERENCE>"
   failure_log: "<REFERENCE>"
-  result_schema_version: 2
+  result_schema_version: 3
   result_artifact_reference: "<FUTURE_RESULT_REFERENCE_OR_NOT_YET_AVAILABLE>"
+
+envelope:
+  envelope_predicate_version: "envelope_equal_v1"
+  envelope_status: "<EQUAL_OR_MISMATCH_OR_NOT_EVALUATED>"
+  envelope_mismatches: []
+  runtime_receipt_digest: "<DIGEST>"
 
 validation:
   candidate_identity_verified: "<TRUE_FALSE>"
@@ -132,5 +166,13 @@ validation:
   protocol_digests_verified: "<TRUE_FALSE>"
   pre_execution_freeze_check_passed: "<TRUE_FALSE>"
   semantic_space_isolated: "<TRUE_FALSE>"
+  sample_identity_equal_across_arms: "<TRUE_FALSE>"
+  frame_extraction_identity_equal_across_arms: "<TRUE_FALSE>"
+  judgment_join_verified: "<TRUE_FALSE>"
+  envelope_equal_all_pairs: "<TRUE_FALSE>"
   protected_local_paths_committed: false
+  owner_decision_pending_fields:
+    - "<REGISTER_DECISION_ID_OR_NONE>"
+  provisional_design_fields:
+    - "<FIELD_OR_NONE>"
   notes: "<OPTIONAL>"

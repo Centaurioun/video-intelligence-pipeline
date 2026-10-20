@@ -57,7 +57,7 @@ missing=[k for k in retrieved if k not in eff]
 def ident_tuple(r): return {k:(None if r[k]=="" else r[k]) for k in
   ["sample_id","pseudonymous_source_id","source_revision_or_digest","selected_stream","sample_ordinal","pts","time_base_num","time_base_den","sampling_policy_id"]}
 table=sorted([ident_tuple(r) for r in b17], key=lambda t:t["sample_ordinal"])
-d1=dig("sample-plan",table); d2=dig("sample-plan",sorted(list(reversed(table)),key=lambda t:t["sample_ordinal"]))  # order-normalized per rule
+d1=dig("identity:sample-table",table); d2=dig("identity:sample-table",sorted(list(reversed(table)),key=lambda t:t["sample_ordinal"]))  # order-normalized per rule
 # --- rule 6: judgment_set_digest over effective final grades ---
 proj=sorted([{"query_id":q,"sample_id":s,"final_relevance_grade":sorted(g)[0]} for (q,s),g in eff.items()],
             key=lambda x:(x["query_id"],x["sample_id"]))

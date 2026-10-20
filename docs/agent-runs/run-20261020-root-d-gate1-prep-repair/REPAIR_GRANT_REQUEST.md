@@ -63,7 +63,7 @@ table in that register used verbatim (workers' competing IDs were reconciled by 
 - `B16` gains **§J J01–J12** (adequacy, balance, disjointness, denominator/band freeze), **§K K01–K03** (deferred
   post-annotation freeze), and the `B08`, `B09`, `B10`, `C07`, `C08`, `D08`, `D09`, `E08`, `E09`, `F02`, `F09`, `F10`,
   `G08`–`G12`, `H08`–`H13` predicates.
-- `B15` gains/rewrites `C07`, `C07b`, `C08`, `C10`, `D11`, `D12`, `E06`, `E09`, `E10`, `E11`.
+- `B15` rewrites `C07`, keeps `C08` unchanged, and adds `C10`, `C11`, `C12`, `D11`, `D12`, `E09`, `E10`, `E11` (plus the `E06` strengthening).
 - `B10` moves to schema **v3** with the re-bound required field set; the **v2 pins** (`B10:3,33`, `B09:249,260`, `B11:25,124`, `B16 H02`) are reconciled in the same patch.
 - Identity: `sample_id` canonical; `hit_id == query_id + ":" + sample_id` (derived alias); `selected_stream` and
   `source_revision_or_digest` in result/judgment rows; cross-arm `sample_identity_table_digest`.
@@ -71,8 +71,9 @@ table in that register used verbatim (workers' competing IDs were reconciled by 
   effective grades are `AUDIT_BLOCKED`.
 - Frame identity: frozen extractor/stream/seek/pixel contract at **canonical decoded frame** level; per-arm
   preprocessing stays in each arm's `image_preprocessing_digest`.
-- Metrics: single-estimator primary `nDCG@10` (`J_q_v1`) over all frozen queries; mode descriptive (histogram);
-  `Success@5` + `nDCG@10` primary hierarchy.
+- Metrics: primary hierarchy `{Success@5, nDCG@10}`; the nDCG estimator is **`OWNER_DECISION_PENDING`** — the
+  single-estimator `J_q_v1` design is the recommended option, not an accepted requirement; mode is descriptive
+  (histogram) and no aggregate may mix estimators.
 - Digests: `sha256` + `vip-c14n-v1` (domain-separated, no floats, canonical JSON, projection rules).
 - Envelope: fail-closed `ENVELOPE_EQUAL`; mismatch voids cost-based selection only.
 - Freeze: `B16` receipt extended 1:1 to `B01`–`B13` with a mapping table; `B16` decision stays
@@ -82,7 +83,7 @@ table in that register used verbatim (workers' competing IDs were reconciled by 
 
 ## 5. Owner decisions required (all 32 register items)
 
-The authoritative list is the register's `owner_decisions` (32 rows: 17 grounded, 15 `NO_ACCEPTED_BASELINE`).
+The authoritative list is the register's `owner_decisions` (32 rows: **17 grounded, 15 `NO_ACCEPTED_BASELINE`**).
 **Nothing is frozen by this packet.** If the Owner defers any row, the document must record
 `OWNER_DECISION_PENDING` for that field rather than a silently chosen value.
 
@@ -90,8 +91,8 @@ The authoritative list is the register's `owner_decisions` (32 rows: 17 grounded
 | --- | --- | --- | --- | --- |
 | 1 | BQ-01 / A1 | 3600 s floor / 36000 s target + feasibility recording | GROUNDED | 01-gates.md:45; 12-adversarial-critic.md:404 |
 | 2 | BQ-01 / A4 | 8 samples per source | `NO_ACCEPTED_BASELINE` — OWNER MUST CHOOSE | NO_ACCEPTED_BASELINE (derived) |
-| 3 | BQ-01 / A5 | 25% max source share | GROUNDED | derived from B01:189-195 |
-| 4 | BQ-01 / A6 | 80 floor / 240-480 target total samples | GROUNDED | derived |
+| 3 | BQ-01 / A5 | 25% max source share | `NO_ACCEPTED_BASELINE` — OWNER MUST CHOOSE | derived from B01:189-195 — NO_ACCEPTED_BASELINE (derived value; not accepted) |
+| 4 | BQ-01 / A6 | 80 floor / 240-480 target total samples | `NO_ACCEPTED_BASELINE` — OWNER MUST CHOOSE | derived — NO_ACCEPTED_BASELINE (derived value; not accepted) |
 | 5 | BQ-01 / A7 | 20 minimum queries | GROUNDED | 12-adversarial-critic.md:420,438 |
 | 6 | BQ-01 / A9 | adopt stratum/balance minima; note TR>=10 coarsens Turkish guardrail to 0.10 | `NO_ACCEPTED_BASELINE` — OWNER MUST CHOOSE | B03; partially NO_ACCEPTED_BASELINE |
 | 7 | BQ-01 / J | adopt B16 J01-J12 | GROUNDED | derived from B01-B13 |
@@ -162,7 +163,8 @@ The repair does **not** unblock implementation. The next required grant remains 
 protocol slice (prior packet: `docs/agent-runs/run-20261020-root-d-gate1-frontier/OWNER_DECISION_PACKET.md`,
 Option B). It additionally requires:
 
-- this repair as the accepted design input (schema v3, `J_q_v1` metrics, identity model, digest spec);
+- this repair as the design input (schema v3, identity model, digest spec; the nDCG estimator remains an
+  Owner decision and is not part of the synthetic slice's acceptance claim);
 - a **source-authorization normalization amendment** plus a registered root/slot with a validated task packet and
   positive current witness — today `SOURCE-AUTH current-write-root=NONE`, so any new `src/gate1/**` file would be
   `UNAUTHORIZED`;

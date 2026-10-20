@@ -2,6 +2,8 @@
 
 **Information state:** `TEMPLATE` + `NOT_AUTHORIZED_FOR_EXECUTION`
 
+**Repair revision:** r2 documentation-repair candidate (BQ register run-20261020-root-d-gate1-prep-repair)
+
 ## Usage
 
 Complete before final winner interpretation.
@@ -111,6 +113,15 @@ Any unresolved Critical issue blocks a winner decision.
 - [ ] I03 Turkish/English candidate ordering compared.
 - [ ] I04 Pooled vs exhaustive/target-set subsets compared.
 - [ ] I05 Winner is not driven by one anomalous query/source without explicit acknowledgment.
+
+## J. Identity, Judgment, and Envelope Integrity
+
+- [ ] J01 Held-out boundary leakage checked: no frozen/prior-use overlap and no near-duplicate group straddles the held-out boundary (`BQ-03`).
+- [ ] J02 Cross-arm sample identity equality checked: the 9-field identity tuples are byte-identical across all three arms and `sample_identity_table_digest` matches (`BQ-02`).
+- [ ] J03 Frame-extraction / pixel drift checked: extractor identity, per-sample `frame_pixel_digest`, and the top-level `frame_extraction_manifest_digest` agree across arms at canonical decoded-frame level (`BQ-09`).
+- [ ] J04 Envelope mismatch checked: `ENVELOPE_EQUAL` evaluated for all three pairs; any `ENVELOPE_MISMATCH` voids cost comparison and is disclosed (`BQ-08`).
+- [ ] J05 Conflicting effective judgments checked: no `(query_id, sample_id)` carries two conflicting effective grades (`BQ-02`, `BQ-05`).
+- [ ] J06 Unjudged retrieved hits checked: zero retrieved hits with `judgment_status=MISSING`; `NOT_JUDGABLE` samples are excluded from `N_common`, never imputed 0 (`BQ-02`, `BQ-05`).
 
 ## Final Bias Status
 

@@ -212,12 +212,12 @@
         {
           "id": "A5",
           "decision": "25% max source share",
-          "grounding": "derived from B01:189-195"
+          "grounding": "derived from B01:189-195 — NO_ACCEPTED_BASELINE (derived value; not accepted)"
         },
         {
           "id": "A6",
           "decision": "80 floor / 240-480 target total samples",
-          "grounding": "derived"
+          "grounding": "derived — NO_ACCEPTED_BASELINE (derived value; not accepted)"
         },
         {
           "id": "A7",
@@ -517,7 +517,7 @@
         "Freeze frame_extraction contract: extractor id/version build, demux/decoder flags, stream-mapping rule and tie-break, seek policy, PTS/timebase semantics (nominal-FPS inference still forbidden), pixel format rgb24, color/scale/crop/rotation policy, decode determinism (-threads 1).",
         "Cross-arm equality at canonical decoded frame level only; per-arm resize/normalize stays in image_preprocessing_digest.",
         "Per-hit frame_pixel_digest + top-level frame_extraction_manifest_digest; new B17a frame-extraction manifest keyed by sample_id (B17 unchanged).",
-        "B15 C07b / B16 H08 and G12.",
+        "B15 C11 (include-in-all-arms ledger) and C12 (frame-pixel equality) / B16 H08 and G12.",
         "Add B14 bias/failure entries: held-out boundary leakage (BQ-03), cross-arm sample identity mismatch (BQ-02), frame-extraction drift (BQ-09)."
       ],
       "owner_decisions": [
@@ -761,7 +761,8 @@
       "J05",
       "J08",
       "J09",
-      "B08"
+      "B08",
+      "J12"
     ],
     "B02": [
       "B08",
@@ -863,7 +864,8 @@
       "F08",
       "F09",
       "F10",
-      "F11"
+      "F11",
+      "J11"
     ],
     "B14": [
       "BIAS_ENTRIES"
@@ -894,7 +896,7 @@
     ],
     "B10_v3_schema_meta_validation": {
       "result": "PASS",
-      "detail": "draft 2020-12 meta-valid; 35 top-level / 19 quality / 27 operational / 13 hit required"
+      "detail": "draft 2020-12 meta-valid; 35 top-level / 20 quality / 28 operational / 13 hit required"
     },
     "B10_v3_positive_instance": {
       "result": "PASS",
@@ -1055,6 +1057,59 @@
         "disposition": "FIXED",
         "fix": "wording corrected to 'the v2 pins' with full list"
       }
-    ]
+    ],
+    "r2_review": {
+      "reviewer_route": "DeepSeek-V4.1-Flash / low / read-only",
+      "snapshot_commit": "0b312e8e325fa66614a80f64aa7c0a4cf5aa0824",
+      "snapshot_tree": "e215b0615fd467bac2f2ac01956584dd5f07f694",
+      "verdict": "R2_HAS_ISSUES",
+      "counts": {
+        "blocking": 0,
+        "residual_unresolved": 4,
+        "new_defects": 4
+      },
+      "residual_and_new": [
+        {
+          "issue": "J11/J12 absent from b16_coverage_map",
+          "disposition": "FIXED_R3",
+          "fix": "J11 mapped from B13, J12 from B01"
+        },
+        {
+          "issue": "grant 4/7 still present J_q_v1 as accepted",
+          "disposition": "FIXED_R3",
+          "fix": "reworded to recommended / OWNER_DECISION_PENDING"
+        },
+        {
+          "issue": "C07b still referenced in grant 4 and register BQ-09",
+          "disposition": "FIXED_R3",
+          "fix": "replaced with C11/C12; C08 left unchanged"
+        },
+        {
+          "issue": "build_b10_v3.py stale (regenerates const 2 schema)",
+          "disposition": "FIXED_R3",
+          "fix": "generator rewritten to apply the full v3 delta and assert canonical-JSON equality with the committed proposal"
+        },
+        {
+          "issue": "instance_test omitted explicit v2 rejection",
+          "disposition": "FIXED_R3",
+          "fix": "added schema_version=2 rejection test"
+        },
+        {
+          "issue": "join_check used domain sample-plan",
+          "disposition": "FIXED_R3",
+          "fix": "domain identity:sample-table"
+        },
+        {
+          "issue": "grant 17/15 split vs table 19/13",
+          "disposition": "FIXED_R3",
+          "fix": "A5/A6 reclassified provisional; table regenerated at 17/15"
+        },
+        {
+          "issue": "README counts 19/27",
+          "disposition": "FIXED_R3",
+          "fix": "corrected to 20/28"
+        }
+      ]
+    }
   }
 }

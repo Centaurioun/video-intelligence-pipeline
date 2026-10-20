@@ -2,6 +2,8 @@
 
 **Information state:** `INFERRED_DESIGN` + `REVERIFY_AT_V1_COMPLETION` + `NOT_AUTHORIZED_FOR_EXECUTION`
 
+**Repair revision:** r2 documentation-repair candidate (BQ register run-20261020-root-d-gate1-prep-repair)
+
 ## Purpose
 
 Predeclare how retrieval quality will be summarized so metrics are not changed after seeing which model benefits.
@@ -15,6 +17,24 @@ The primary unit is the **query**.
 All candidate comparisons are paired by identical `query_id`.
 
 Do not treat returned hits within a query as independent observations for candidate-level uncertainty.
+
+## Estimand and Common Evaluable Denominator
+
+The primary estimand is `ITT_FROZEN_DENOM`:
+
+- the denominator is the **full frozen query set**, fixed before execution;
+- a missing, short, failed, or otherwise incomplete candidate result counts as 0 for the affected query metric under the existing **Missing Results** rule of this protocol;
+- no query, sample, or arm may be dropped after results are seen in order to improve a candidate's value.
+
+The secondary estimand is `COMPLETE_CASE`:
+
+- denominator = queries for which all three arms returned a full Top-20 result list;
+- reported with its own query count `N_common_complete_case_queries`;
+- never substituted for the primary value and never used to rescue a primary comparison.
+
+`N_common_*` values are functions of the frozen inputs only (frozen query set, frozen sample plan, frozen Top-20 pool depth, frozen eligibility rules). They must be computed and frozen in `B16` before any comparative output is inspected; they cannot be re-derived, narrowed, or widened after results are seen.
+
+Under the default three-arm design all three arms are scored on the same frozen denominator. An arm whose coverage is incomplete is scored on that denominator, flagged in the report, and cannot be selected as winner on the strength of its missing queries (`B13_WINNER_DECISION_RULES.md`).
 
 ## Relevance
 
@@ -129,6 +149,24 @@ For pooled judgments, label the metric explicitly:
 
 and compute IDCG from the judged pooled relevance universe for that query. Do not present pooled nDCG as if the entire corpus relevance universe were exhaustively known.
 
+## Primary nDCG Estimator (Owner decision pending)
+
+Two mutually exclusive estimators are designed for the primary nDCG@10 aggregate. The choice is an Owner decision and is **not** made by this document.
+
+1. **Single-estimator `J_q_v1` over all frozen queries (design recommendation).**
+   For each frozen query `q`, one relevance/IDCG universe `J_q` is built from the frozen judged set for that query. `J_q` is arm-independent because the benchmark execution protocol freezes the deduplicated union of all three arms' Top-20 results before any metric is computed. nDCG@10 is then macro-averaged over all frozen queries under the single estimator `J_q_v1`.
+2. **Per-mode weighted means.**
+   nDCG@10 is computed within each judgment-universe mode (`EXHAUSTIVE`, `TARGET_SET`, `POOLED`, `MIXED`) and combined using a predeclared weighting over the frozen mode histogram.
+
+Status: `PROVISIONAL_DESIGN`; `OWNER_DECISION_PENDING`; frozen at the B16 pre-execution freeze after real corpus/model evidence (BQ-11/M1).
+
+Rules:
+
+- no primary aggregate may mix estimators — a run reports exactly one primary estimator, named with the value;
+- the estimator choice is required before the B16 freeze; a run without a recorded choice has no primary nDCG value;
+- the estimator choice must be recorded in the `B16` receipt before the primary value is computed;
+- the judgment-universe mode is descriptive only and does not change the primary value under `J_q_v1`.
+
 ## Irrelevant-Result Burden
 
 Report:
@@ -143,6 +181,8 @@ Recommended K:
 Lower is better.
 
 This is useful because two candidates can have the same Success@5 while one returns much more noise.
+
+`Recall@5/10` and `Irrelevant@5/10` are secondary/diagnostic metrics: they are reported but do not select a winner under `B13_WINNER_DECISION_RULES.md`.
 
 ## Editorial Usefulness
 
@@ -280,10 +320,21 @@ For every headline metric include:
 - ground-truth mode restrictions;
 - number of queries;
 - number of unique analysis clusters;
-- number not computable;
+- number not computable per metric (not only a single pooled count);
 - candidate value;
 - pairwise deltas;
 - uncertainty method if used.
+
+The report must also include:
+
+- editorial-usefulness median and the proportion of top-5 hits with usefulness >=2;
+- warm-query latency p90/min/max (not only the median);
+- model-load minimum/maximum and the model-load repetition count;
+- process RSS before model load and after model load;
+- metadata-storage bytes and thumbnail-cache bytes;
+- index rows per second;
+- index seconds per source second (the inverse of the source-duration-to-index-time ratio);
+- the identity digest set consumed by the run (per the `B09` identity bindings).
 
 ## Winner-Rule Boundary
 

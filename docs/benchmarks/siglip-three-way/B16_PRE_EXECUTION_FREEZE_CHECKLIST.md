@@ -1,6 +1,7 @@
 # Benchmark Pre-Execution Freeze Checklist
 
 **Information state:** `TEMPLATE` + `NOT_AUTHORIZED_FOR_EXECUTION`
+**Repair revision:** r2 documentation-repair candidate (BQ register run-20261020-root-d-gate1-prep-repair)
 
 ## Purpose
 
@@ -27,6 +28,9 @@ Completing this checklist does **not** authorize protected-media execution; the 
 - [ ] **B05** Sample-plan digest is frozen.
 - [ ] **B06** Same sample-plan identity will be used by all candidate arms.
 - [ ] **B07** No protected local filesystem path is committed in the benchmark package.
+- [ ] **B08** `include_in_all_arms` is true-only or backed by a complete exclusion ledger; no false row for a frozen sample.
+- [ ] **B09** A single `sampling_policy_id` is frozen and identical across arms.
+- [ ] **B10** `coverage_summary` strata counts equal B02 and the B01 balancing review is complete; known imbalances are frozen.
 
 ## C. Query Freeze
 
@@ -36,6 +40,8 @@ Completing this checklist does **not** authorize protected-media execution; the 
 - [ ] **C04** Language/category/difficulty/ground-truth mode are frozen.
 - [ ] **C05** Query-set digest is frozen.
 - [ ] **C06** No query wording was tuned to a candidate output.
+- [ ] **C07** Query counts by language/category/difficulty/matched-pair/cluster and per ground-truth mode are frozen and sum to `query_count`.
+- [ ] **C08** Every query declares `ground_truth_mode` and the mode histogram is frozen.
 
 ## D. Relevance / Annotation Freeze
 
@@ -46,6 +52,8 @@ Completing this checklist does **not** authorize protected-media execution; the 
 - [ ] **D05** Reviewer/adjudication workflow is frozen.
 - [ ] **D06** Annotation randomization seed-generation procedure is frozen.
 - [ ] **D07** Relevance protocol digest is frozen.
+- [ ] **D08** Judgment field set and `relevance_grade_source` values are frozen.
+- [ ] **D09** Judgment join spec is frozen (pool depth 20, unjudged rule, effective-judgment rule, `hit_id` alias).
 
 ## E. Metrics and Statistical Freeze
 
@@ -56,17 +64,22 @@ Completing this checklist does **not** authorize protected-media execution; the 
 - [ ] **E05** Paired cluster-bootstrap unit is frozen: `analysis_cluster_id`.
 - [ ] **E06** Bootstrap repetition count and seed policy are frozen.
 - [ ] **E07** Metrics protocol digest is frozen.
+- [ ] **E08** The `J_q_v1` nDCG universe construction is frozen — `PROVISIONAL_DESIGN` + `OWNER_DECISION_PENDING` (M1); frozen at B16 pre-execution freeze after real corpus/model evidence.
+- [ ] **E09** Zero eligible denominator yields `NOT_COMPUTABLE`; the denominator is never re-derived after the freeze.
 
 ## F. Winner-Rule Freeze
 
 - [ ] **F01** B13 winner rules are frozen before comparative interpretation.
-- [ ] **F02** Actual Success@5 practical-equivalence band is calculated from the frozen common query count.
+- [ ] **F02** The Success@5 practical-equivalence band is derived per pairwise comparison (V1–V2B, V1–So400m, V2B–So400m) from the frozen common-evaluable counts, and all three denominators and bands are stored. The band formula is `PROVISIONAL_DESIGN` + `OWNER_DECISION_PENDING` (B1); frozen at B16 pre-execution freeze after real corpus/model evidence.
 - [ ] **F03** Actual Success@1 secondary practical-equivalence band is calculated from the frozen common query count.
 - [ ] **F04** Actual Turkish Success@5 guardrail band is calculated from the frozen common Turkish query count.
 - [ ] **F05** nDCG@10 practical-equivalence band is frozen.
 - [ ] **F06** Editorial-usefulness and Irrelevant@10 secondary bands are frozen.
 - [ ] **F07** So400m cost-tier thresholds are frozen.
 - [ ] **F08** Winner-rules digest is frozen.
+- [ ] **F09** Cost tiers are frozen as C1 ≤1.5×, C2 >1.5–≤3×, C3 >3×, with numerators and sources recorded.
+- [ ] **F10** `ENVELOPE_EQUAL` is evaluated for all three pairs and `envelope_mismatches` is empty, or cost non-comparability is pre-declared. Envelope strictness is `PROVISIONAL_DESIGN` + `OWNER_DECISION_PENDING` (V2); frozen at B16 pre-execution freeze after real corpus/model evidence.
+- [ ] **F11** The provisional operating envelope object is frozen in the receipt with the B10 v3 vocabulary and every unmeasurable field present as `null` + reason.
 
 ## G. Performance Protocol Freeze
 
@@ -77,6 +90,11 @@ Completing this checklist does **not** authorize protected-media execution; the 
 - [ ] **G05** Memory/storage measurement methods are frozen.
 - [ ] **G06** MPS environment/fallback variables are recorded.
 - [ ] **G07** Performance-protocol digest is frozen.
+- [ ] **G08** `index_build_repetitions` and the index-build fallback choice are frozen. The fallback trigger is `PROVISIONAL_DESIGN` + `OWNER_DECISION_PENDING` (B2); frozen at B16 pre-execution freeze after real corpus/model evidence.
+- [ ] **G09** `latency_probe_query_ids` (10), `warmup_count` (5), `timed_repetitions_per_query` (20), and `cold_query_ids` (5) are frozen and identical across arms.
+- [ ] **G10** The rotating candidate order schedule, cooldown policy, and OS cache state claim are frozen.
+- [ ] **G11** `model_load_repetitions` (5) plus the memory and storage measurement methods are frozen.
+- [ ] **G12** Frame-extraction identity/digest and decoder identity are equal across arms.
 
 ## H. Schema / Reproducibility Freeze
 
@@ -87,6 +105,12 @@ Completing this checklist does **not** authorize protected-media execution; the 
 - [ ] **H05** Benchmark code SHA frozen.
 - [ ] **H06** Invalid-run rules frozen.
 - [ ] **H07** All protocol/schema digests are copied into the run-manifest template instance.
+- [ ] **H08** The frame-extraction contract is frozen and digested. The canonical resolution in that contract is `PROVISIONAL_DESIGN` + `OWNER_DECISION_PENDING` (NF1); frozen at B16 pre-execution freeze after real corpus/model evidence.
+- [ ] **H09** `sample_identity_table_digest` is frozen.
+- [ ] **H10** Determinism rerun policy is frozen (rerun count and comparison key = ordered `hit_id` sequence).
+- [ ] **H11** `sha256` + `vip-c14n-v1` + the digest domain table are frozen — `PROVISIONAL_DESIGN` + `OWNER_DECISION_PENDING` (DG1); frozen at B16 pre-execution freeze after real corpus/model evidence.
+- [ ] **H12** `run_manifest_template_version`/`digest` and the `B11_run-manifest.schema.json` reference are frozen.
+- [ ] **H13** `judgment_set_digest` state is recorded as `DEFERRED_TO_PRE_METRICS_FREEZE`, then replaced with its computed value when the §K block completes.
 
 ## I. Authorization
 
@@ -94,6 +118,29 @@ Completing this checklist does **not** authorize protected-media execution; the 
 - [ ] **I02** Current model-use/acquisition authority is recorded where applicable.
 - [ ] **I03** Full-archive indexing remains unauthorized unless a separate explicit authority says otherwise.
 - [ ] **I04** No Gate promotion is inferred from this checklist.
+
+## J. Adequacy, Balance, Disjointness and Denominator Freeze
+
+- [ ] **J01** Total frozen source duration >= 3600 s and duration_feasibility recorded against the 36000 s target.
+- [ ] **J02** Frozen corpus contains >= 10 source videos.
+- [ ] **J03** Every frozen source contributes >= 8 frozen samples; per-source counts recorded.
+- [ ] **J04** No single source contributes > 25% of frozen samples; actual maximum share recorded.
+- [ ] **J05** Frozen query set contains >= 20 queries and >= 10 unique analysis_cluster_id values.
+- [ ] **J06** Language/category/difficulty/pair-status/ground-truth-mode counts satisfy the B03 adequacy minima; every absent stratum declared NOT_PRESENT.
+- [ ] **J07** Query-balance maxima satisfied (category <=25%, Q9+Q10 <=30%, tier <=60%, language 40-60%).
+- [ ] **J08** Held-out pool >= 20% of frozen samples and >= 2 sources reserved and unopened before freeze.
+- [ ] **J09** prior_use_registry_digest and heldout_pool_digest recorded; frozen/prior overlap set empty; duplicate groups do not straddle the held-out boundary.
+- [ ] **J10** estimand_plan, N_common_* denominators and every B13 band computed from frozen counts and frozen in the receipt.
+- [ ] **J11** Third-arm-ineligibility rule recorded (THREE_ARM_FULL => inconclusive; REDUCED_TWO_ARM only if pre-declared here).
+- [ ] **J12** adequacy_verdict is ADEQUATE and every section J predicate passes; otherwise BLOCKED_DO_NOT_RUN.
+
+Provisional values embedded verbatim in §J: the >= 8 samples per source threshold (J03, A4) and the stratum minima/maxima in J06/J07 (A9) are `PROVISIONAL_DESIGN` + `OWNER_DECISION_PENDING`; frozen at B16 pre-execution freeze after real corpus/model evidence. `heldout_sample_count`, `heldout_source_count`, `prior_use_registry_digest`, and `heldout_pool_digest` are recorded in the receipt.
+
+## K. Deferred Post-Annotation Freeze
+
+- [ ] **K01** The judgment projection is frozen and `judgment_set_digest` is computed and copied into B11 and B10.
+- [ ] **K02** The adjudicated final grade is used for every judged hit with `relevance_grade_source` set.
+- [ ] **K03** Reviewer-agreement diagnostics are recorded before adjudication.
 
 ## Freeze Receipt
 
@@ -106,8 +153,19 @@ benchmark_protocol_digest:
 corpus_version:
 corpus_manifest_digest:
 sample_plan_digest:
+sample_plan_artifact_digest:
 query_set_version:
 query_set_digest:
+judgment_set_digest_state:
+judgment_set_digest:
+judgment_join_digest:
+sampling_policy_id:
+sampling_policy_digest:
+selected_stream_policy_digest:
+sample_identity_table_digest:
+frame_extraction_manifest_digest:
+digest_algorithm:
+canonicalization_version:
 relevance_protocol_digest:
 metrics_protocol_digest:
 performance_protocol_digest:
@@ -116,6 +174,29 @@ result_schema_version:
 result_schema_digest:
 run_manifest_template_version:
 run_manifest_template_digest:
+run_manifest_schema_reference:
+run_manifest_schema_field_set_digest:
+adequacy_verdict:
+duration_feasibility:
+source_count:
+total_frozen_duration_s:
+sample_count:
+max_single_source_share:
+query_count:
+analysis_cluster_count:
+query_mode_histogram:
+coverage_summary_digest:
+balance_review_status:
+heldout_sample_count:
+heldout_source_count:
+prior_use_registry_digest:
+heldout_pool_digest:
+estimand_plan:
+n_common_samples:
+common_query_denominator_by_pair:
+common_success5_denominator_by_pair:
+common_success1_denominator_by_pair:
+common_turkish_denominator_by_pair:
 common_success5_query_count:
 success5_equivalence_band:
 common_success1_query_count:
@@ -125,11 +206,32 @@ editorial_usefulness_equivalence_band:
 irrelevant10_equivalence_band:
 common_turkish_query_count:
 turkish_success5_guardrail_band:
+three_arm_ineligibility_rule:
+ndcg_judgment_universe_rule:
 pool_depth:
 bootstrap_unit:
 bootstrap_resamples:
 candidate_ids:
+envelope_predicate_version:
+envelope_status:
+envelope_mismatches:
+runtime_receipt_digests:
+index_build_repetitions:
+latency_probe_query_ids:
+warmup_count:
+timed_repetitions_per_query:
+cold_query_ids:
+model_load_repetitions:
+candidate_order_schedule:
+cooldown_policy:
+memory_measurement_method:
+storage_measurement_method:
+determinism_rerun_count:
+determinism_comparison_key:
+cost_tier_thresholds:
 benchmark_media_execution_authority:
+owner_decision_pending_fields:
+provisional_design_fields:
 blocking_items:
 freeze_status:
 ```
@@ -141,4 +243,4 @@ Choose exactly one:
 - [ ] `FROZEN_AND_READY_FOR_AUTHORIZED_EXECUTION`
 - [ ] `BLOCKED_DO_NOT_RUN`
 
-Any substantive change to a frozen field after this point creates a new benchmark version and requires affected candidate arms to be rerun consistently.
+Any `PROVISIONAL_DESIGN`/`OWNER_DECISION_PENDING` field present forces `BLOCKED_DO_NOT_RUN`; a field may only be promoted out of that state by an explicit owner decision recorded before the freeze. Any substantive change to a frozen field after this point creates a new benchmark version and requires affected candidate arms to be rerun consistently.
