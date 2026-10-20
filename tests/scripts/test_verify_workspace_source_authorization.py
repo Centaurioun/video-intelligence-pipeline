@@ -378,6 +378,7 @@ def candidate_authority_repo(*, record_overrides=None, witness_overrides=None,
     """
     repo = make_repo()
     base = must(repo, "rev-parse", "HEAD")
+    track(repo, "src/vip_fvs/legacy.py", "clean sibling source bytes\n")
     source_bytes = "# exact candidate source bytes\n" * 3
     track(repo, CANDIDATE_SOURCE, source_bytes)
     run(repo, "commit", "-q", "-m", "candidate source")
@@ -1822,6 +1823,27 @@ def test_candidate_authorization_rejects_untracked_source_file():
     rc, out, _ = run_script(repo)
     assert rc != 0
     assert classes(out)["src/vip_fvs/untracked.py"] == "UNAUTHORIZED"
+
+
+def _assert_candidate_authorization_rejects_dirty_sibling_source(change_kind):
+    repo, _, _, _, _ = candidate_authority_repo()
+    sibling = os.path.join(repo, "src/vip_fvs/legacy.py")
+    if change_kind == "staged":
+        track(repo, "src/vip_fvs/legacy.py", "staged sibling change\n")
+    else:
+        with open(sibling, "w") as fh:
+            fh.write("unstaged sibling change\n")
+    rc, out, _ = run_script(repo)
+    assert rc != 0
+    assert classes(out)[CANDIDATE_SOURCE] == "UNAUTHORIZED"
+
+
+def test_candidate_authorization_rejects_staged_dirty_sibling_source():
+    _assert_candidate_authorization_rejects_dirty_sibling_source("staged")
+
+
+def test_candidate_authorization_rejects_unstaged_dirty_sibling_source():
+    _assert_candidate_authorization_rejects_dirty_sibling_source("unstaged")
 
 
 def test_candidate_authorization_rejects_unmerged_source_index():

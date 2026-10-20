@@ -943,8 +943,10 @@ def candidate_worktree_matches(auth):
             or staged_fields[0] != auth["source_mode"]
             or staged_fields[1] != auth["source_blob_sha"] or staged_fields[2] != "0"):
         return False
-    status = _run(["status", "--porcelain=v1", "--untracked-files=all", "--",
-                   auth["source_path"]])
+    # Candidate-bound authorization requires a clean source tree, not merely
+    # a clean target file. A sibling source edit can change the implementation
+    # context while leaving the authorized blob untouched.
+    status = _run(["status", "--porcelain=v1", "--untracked-files=all", "--", "src"])
     if status.returncode != 0 or status.stdout:
         return False
     try:
