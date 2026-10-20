@@ -1,0 +1,174 @@
+# ROOT D — Gate 1 Benchmark Preparation Repair (Option A)
+
+**Run ID:** `run-20261020-root-d-gate1-prep-repair`
+**Root:** `ACTIVE_ROOT=D` — Gate 1: Representation / Capability Benchmark
+**Mission:** repair preparation methodology for `docs/benchmarks/siglip-three-way/B00`–`B17` (BQ-01, BQ-02, the 13 MATERIAL defects, digest canonicalization, identity bindings, primary metric protocol, truthful future `B16` freeze procedure).
+**Model/route:** parent `deepseek-official/deepseek-flash` = **DeepSeek-V4.1-Flash**. All subagents forced to the same model with **Low** reasoning (no High/Max/Off).
+**Write class:** **documentation-repair design + grant request only. Zero edits to `B00`–`B17`.** No source, schema, test, migration-governance, model, media, provider, benchmark, or Gate-promotion action.
+
+---
+
+## 1. Base and ownership verification
+
+| Binding | Value | Evidence |
+| --- | --- | --- |
+| Branch | `root-d/gate1-representation-benchmark-20261020` | `git rev-parse --abbrev-ref HEAD` |
+| HEAD at start | `8e264ab8f9ceb74f6bd0e2e572f85c3a0abccda9` | clean worktree |
+| Worktree | `.worktrees/root-d/gate1-20261020` | `git status --porcelain` empty |
+| Canonical `main` = `origin/main` | `bae340ae6588ee4a873aab6c61c90033cfc5f811` | fresh `git fetch --prune origin`, no advancement |
+| Remote execution branch | `origin/root-d/…` = `8e264ab8…` | synced |
+
+**Exclusive writer check:** no other branch carries unmerged changes under `docs/benchmarks/siglip-three-way/`
+(all recent commits touching that path are ancestors of `main`), and no other active root worktree owns the pack.
+Only ROOT D has a branch based on this path.
+
+---
+
+## 2. Authority determination — documentation repair is NOT authorized
+
+The repository requires a separate exact authorization for reversible benchmark-preparation work:
+`docs/project/02_ORCHESTRATION_DESIGN_AND_NEXT_PLAN.md:271-273` — *"Reversible benchmark preparation may be
+planned only when separately authorized."*
+
+Searched for a current grant covering `docs/benchmarks/siglip-three-way/**`:
+
+- `git grep "docs/benchmarks"` across `.orchestration/`, `docs/decisions/`, `docs/project/` on canonical `main` →
+  **no grant record**;
+- no "reversible benchmark preparation" authorization anywhere except the requirement itself and a historical
+  four-gate activation checklist line (`docs/superpowers/plans/2026-09-13-deepseek-harness-four-gate-activation.md:48`);
+- the `ADR-0002` preparation permission (`docs/migrations/siglip2-post-completion/01_AUTHORITY_SCOPE_AND_ACTIVATION.md:14-25`)
+  authorizes **creating** preparation artifacts inside the (now complete) preparation project; it is not an
+  amendment grant for canonically merged `FROZEN_DECISION` benchmark artifacts, and it does not override
+  `project/02:271-273`;
+- the only Gate-1 authority entry in the atlas is `AUTH-02 Real Gate-1 benchmark outcome and winner selection =
+  BLOCKED_AUTHORITY` (not in active H0).
+
+**Ruling:** `DOCUMENTATION_REPAIR_AUTHORITY = ABSENT`. Per the Goal instruction, the write is **stopped** and the
+complete narrow grant is prepared (`REPAIR_GRANT_REQUEST.md`). All independent read-only preparation is completed
+instead. No sample size, threshold or band was frozen or silently chosen.
+
+Mechanical note (not a substitute for authority): the repository's `SOURCE-AUTH` resolver governs
+`src/**` only; `docs/**` edits are not mechanically gated, so this stop is a deliberate authority decision, not a
+tool refusal.
+
+---
+
+## 3. Repair inventory — exact surface
+
+18 artifacts, 3 380 lines. Current states (per-file headers, measured):
+
+| Artifact | Lines | Blob (HEAD, 12) | Declared state | Repair needed |
+| --- | --- | --- | --- | --- |
+| `B00_BENCHMARK_CHARTER.md` | 209 | `0a861595c9ee` | `FROZEN_DECISION` + `INFERRED_DESIGN` + `REVERIFY_AT_V1_COMPLETION` + `NOT_AUTHORIZED_FOR_EXECUTION` | yes (arm/adequacy refs) |
+| `B01_CORPUS_SELECTION_AND_FREEZE_PROTOCOL.md` | 232 | `01c493f0e1ee` | `INFERRED_DESIGN` + … | yes (adequacy, held-out) |
+| `B02_corpus-manifest-template.yaml` | 75 | `11b15d485999` | `template_state: TEMPLATE`, `execution_authorized: false` | yes (digest algorithm, adequacy fields) |
+| `B03_QUERY_TAXONOMY.md` | 256 | `65351fc90495` | `INFERRED_DESIGN` + … | yes (query-count/balance freeze report) |
+| `B04_query-set-template.csv` | 4 | `5a61cc29621b` | rows `DRAFT` | yes (column semantics, count targets) |
+| `B05_RELEVANCE_AND_ANNOTATION_GUIDE.md` | 211 | `3a8226ddf7e0` | `INFERRED_DESIGN` + … | yes (final-grade flag, join rules) |
+| `B06_relevance-judgment-template.csv` | 2 | `94a8384b5a41` | template row | yes (`sample_id`, final-grade) |
+| `B07_METRICS_AND_STATISTICAL_PROTOCOL.md` | 294 | `88c8246508c0` | `INFERRED_DESIGN` + … | yes (primary metric mode, N_common) |
+| `B08_PERFORMANCE_AND_RESOURCE_PROTOCOL.md` | 230 | `239b37ac3d07` | `INFERRED_DESIGN` + … | yes (fail-closed envelope) |
+| `B09_BENCHMARK_EXECUTION_PROTOCOL.md` | 279 | `9acc0ac8674a` | `INFERRED_DESIGN` + … | yes (identity bindings, frame extraction) |
+| `B10_result-schema.json` | 483 | `6ca0dfff1b91` | JSON Schema v2 | yes (sample identity, dimension, metrics modes, reporting) |
+| `B11_benchmark-run-manifest-template.yaml` | 136 | `da2b6f6cf6b6` | `TEMPLATE`, `execution_authorized: false` | yes (judgment digest, envelope, canonicalization) |
+| `B12_BENCHMARK_REPORT_TEMPLATE.md` | 263 | `86aec0280bc1` | `TEMPLATE` | yes (reporting fields, duplicate block) |
+| `B13_WINNER_DECISION_RULES.md` | 275 | `789e64b92f3c` | `INFERRED_DESIGN` + … | yes (operating envelope, band definitions) |
+| `B14_FAILURE_MODES_AND_BIAS_CHECKLIST.md` | 122 | `e3591f58e143` | `TEMPLATE` | yes (new predicates for repairs) |
+| `B15_BENCHMARK_AUDIT_CHECKLIST.md` | 163 | `983a272a2178` | `TEMPLATE` | yes (digest names, cross-arm equality, determinism item) |
+| `B16_PRE_EXECUTION_FREEZE_CHECKLIST.md` | 144 | `db5c35673a26` | `TEMPLATE` | yes (1:1 coverage, receipt fields, adequacy) |
+| `B17_sample-plan-template.csv` | 2 | `f47143a4921f` | row `DRAFT` | yes (`sample_id` semantics, `include_in_all_arms`) |
+
+`docs/migrations/siglip2-post-completion/**` is **out of scope** for this Goal and remains untouched; its stale
+`REVERIFY_AT_V1_COMPLETION` facts are tracked in the prior run's findings (G1-F09) and belong to the V2 migration
+program, not this repair.
+
+---
+
+## 4. Repair design (read-only preparation)
+
+`BQ_DISPOSITION_REGISTER.json` holds all 16 dispositions (2 BLOCKING, 13 MATERIAL, 1 MINOR), the proposed path
+manifest, the reconciled predicate-ID allocation, the validation plan and 32 Owner decision items.
+`REPAIR_GRANT_REQUEST.md` holds the exact narrow grant, the decision tables, and the follow-on synthetic grant.
+
+Merged design in one paragraph per area:
+
+- **Adequacy (BQ-01/BQ-03/BQ-05/BQ-12):** `B01` gains A1–A10 adequacy rules (3 600 s floor / 36 000 s target with
+  recorded feasibility; ≥10 sources; ≥20 queries; ≥10 clusters; per-stratum minima and balance maxima), a
+  source-disjointness/held-out declaration (`prior_use_registry`, `heldout_pool`, duplicate-group non-straddle),
+  an `ITT_FROZEN_DENOM` primary estimand that makes `N_common_*` a function of frozen inputs, and `B16` §J J01–J12
+  to freeze them fail-closed.
+- **Identity and joins (BQ-02/BQ-09/BQ-10/BQ-13):** `sample_id` is canonical; `hit_id == query_id + ":" + sample_id`
+  is a derived alias; `selected_stream`/`source_revision_or_digest` join the result and judgment rows; cross-arm
+  equality is asserted by `sample_identity_table_digest`; the judgment join is fully specified (pool depth =
+  retrieval depth = 20, `JUDGED|NOT_JUDGABLE`, no imputation, conflicting grades block); frame identity is frozen at
+  canonical decoded-frame level with a new `B17a` sibling artifact.
+- **Metrics and provenance (BQ-04/BQ-06/BQ-07/BQ-08/BQ-11/BQ-14/BQ-15/BQ-16):** one-estimator primary `nDCG@10`
+  (`J_q_v1`) over all frozen queries with descriptive mode histogram; `sha256` + `vip-c14n-v1` domain-separated
+  canonical digests with no floats and stdlib-only projections; fail-closed `ENVELOPE_EQUAL`; provisional operating
+  envelope in the decision; `B16` extended 1:1 to `B01`–`B13` with a mapping table; minor drift fixes.
+
+Worker proposals collided on `B16`/`B15` predicate IDs; the Lead reconciled them into one allocation table
+(`predicate_id_allocation`) — notably worker C's deferred-freeze `J01–J03` became `K01–K03`, because §J is used by
+the adequacy set.
+
+---
+
+## 5. Worker evidence (DeepSeek-V4.1-Flash / Low only)
+
+| Worker | Scope | Returned | Contribution |
+| --- | --- | --- | --- |
+| W-A | adequacy, sample/query design | yes | A1–A10 adequacy rules, held-out declaration, ITT estimand, B16 J01–J12 |
+| W-B | identity, judgment joins | yes | canonical `sample_id`, `hit_id` alias, join procedure, `B17a`, frame contract, `include_in_all_arms` |
+| W-C | metrics, digest, provenance, B16 | yes | `J_q_v1` primary nDCG, envelope gate, operating envelope, `vip-c14n-v1` spec, B16 1:1, minor fixes |
+
+Lead corrections applied before admission:
+
+1. **Worker C's base claim was wrong.** It stated `B00–B17` do not exist at `bae340ae6`; the Lead verified all 18
+   files exist there with **blob-identical** content to `8e264ab8`. All citations remain valid; the erroneous claim
+   was not propagated.
+2. **Predicate-ID collisions** (A's `J01–J12` vs C's `J01–J03`; B's `H08–H10` vs C's `H08–H11`; B's `B08`/`C08`/
+   `D11` vs C's) were resolved in the register's allocation table.
+3. **nDCG approach conflict** (mode-homogeneous denominator vs single-estimator `J_q` over all queries) resolved in
+   favour of the single-estimator design because `B09:121-125` freezes the pooled union *before* metrics, which makes
+   `J_q` arm-independent; the alternative is preserved as an Owner decision (`M1b`).
+
+**Lead validation actually executed (no benchmark file touched):**
+
+- Proposed `B10` v3 schema built in `/tmp` and **meta-validated** as JSON Schema draft 2020-12
+  (`attachments/B10_result-schema.v3.proposal.json`, 35 top-level required fields, 19 quality, 27 operational,
+  13 hit).
+- Candidate→dimension binding tests: `VIP_V2_SO400M@768` **rejected**, `VIP_V2_BASE@1152` **rejected**,
+  `VIP_V2_BASE@768` **accepted**.
+- `vip-c14n-v1` prototype self-tests **PASS**: insertion-order independence, domain separation, float rejection,
+  non-string-key rejection, 6-decimal string rule, Markdown projection normalization, CSV projection ordering.
+
+---
+
+## 6. No-write attestation
+
+- Files changed in this run: **only** this run's ledger/grant artifacts under `docs/agent-runs/run-20261020-root-d-gate1-prep-repair/`.
+- `git diff --stat -- docs/benchmarks docs/migrations docs/decisions src schemas tests scripts` = **empty**.
+- No model/tokenizer/processor/checkpoint access; no provider/cloud/network inference; no media; no benchmark
+  execution; no winner; no maturity or Gate change; no canonical-`main` write.
+
+---
+
+## 7. Updated / frozen status of B00–B17
+
+- **Unchanged.** No artifact was modified; `git diff --stat -- docs/benchmarks` is empty.
+- **Execution state:** every artifact keeps `NOT_AUTHORIZED_FOR_EXECUTION`; `B16` decision remains
+  `BLOCKED_DO_NOT_RUN`; package state stays `COMPLETE_BUT_NOT_READY_FOR_FUTURE_EXECUTION`.
+- **Post-repair target state (only after the grant and independent review):** `REPAIRED_PROPOSED` +
+  `NOT_AUTHORIZED_FOR_EXECUTION`, with `B16` still `BLOCKED_DO_NOT_RUN` until real corpus/query/model prerequisites
+  exist.
+
+---
+
+## 8. Next actions
+
+1. Owner records the exact docs-only grant (`REPAIR_GRANT_REQUEST.md`) and answers the 32 decision items — the only
+   blocker to the write.
+2. After grant: apply the register's edits, run the validation plan (grant §6), obtain independent review of the
+   exact candidate, then record the repair receipt and `REPAIRED_PROPOSED` state.
+3. Gate-1 synthetic implementation (Option B) remains separately gated and now has this repair as an input; it also
+   needs a source-authorization amendment because `current-write-root=NONE`.
