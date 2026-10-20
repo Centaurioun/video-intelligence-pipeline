@@ -6,7 +6,8 @@ not empirical threshold adoption, not a final benchmark freeze).
 **Base (authorized r2 candidate):** `0b312e8e325fa66614a80f64aa7c0a4cf5aa0824` / tree
 `e215b0615fd467bac2f2ac01956584dd5f07f694`.
 **Execution branch:** `root-d/gate1-repair-candidate-20261020` (fresh isolated successor worktree).
-**Documentation candidate commit:** `bec21c64ee31ee9b3a6c5f24f807768fcb8e2271` / tree `49c6c17c4df1686d81943ff1c3c3eeeb230140dc`.
+**Documentation candidate commit (r4, current):** `c5f25f2b13d83e4552e10c9990309953e793107f` / tree `43823a47020f7f6e0fb026a7394d15f954172074`; benchmark-pack tree `93a7eedc1c288a552bbe20574c41c8e21edc0723`.
+**Earlier candidate (r3):** `bec21c64ee31ee9b3a6c5f24f807768fcb8e2271` / tree `49c6c17c4df1686d81943ff1c3c3eeeb230140dc` (preserved).
 Evidence-only commits after this one do not change any file under `docs/benchmarks/siglip-three-way/`.
 
 ## 1. Changed-path manifest
@@ -94,6 +95,14 @@ trigger.
 Each must be accepted or amended by the Owner before `B16` can ever be completed; until then the package stays
 `BLOCKED_DO_NOT_RUN` and cannot claim `FROZEN_AND_READY_FOR_AUTHORIZED_EXECUTION`.
 
+## 7.1 Review corrections applied (r4)
+
+The controlling independent review returned `ACCEPT_WITH_ISSUES` (0 blocking, 4 material, 4 minor). All eight were
+corrected in r4: B06 exemplar alias; B18 per-artifact CSV sort keys (incl. B17a); B10 optional `judgment_id`;
+B16 recorded `BLOCKED_DO_NOT_RUN` decision box; B11 schema `$id` version alignment; `c14n_check.py` domain table
+completed; register dispositions/freeze states updated from "not written" to `IMPLEMENTED_IN_CANDIDATE` /
+`REPAIRED_PROPOSED`; README §6/§7 phase-scoped so they no longer claim the benchmark docs are unchanged.
+
 ## 8. Package state
 
 - Classification: `REPAIRED_PROPOSED` — limited to what the tests and independent review actually support.
@@ -101,5 +110,4 @@ Each must be accepted or amended by the Owner before `B16` can ever be completed
 - No benchmark execution, no winner, no maturity/Gate promotion, no canonical-main merge, no PR.
 - Hard stop before authentic V2 SigLIP2 Base validation remains in force.
 
-The exact candidate commit/tree is appended by the commit that adds this file; the independent review verdict is
-recorded in `REVIEW_RECORD.md` once obtained.
+The exact candidate commit/tree is recorded above; independent review history and verdicts are in `REVIEW_RECORD.md`.

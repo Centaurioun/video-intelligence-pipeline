@@ -57,6 +57,7 @@ for i in ["A01","B01","C01","D01","E01","F01","G01","H01","I01"]:
     need(i in ids16, f"B16 lost original predicate {i}")
 need("BLOCKED_DO_NOT_RUN" in b16, "B16 lost BLOCKED_DO_NOT_RUN decision")
 need("- [ ] `FROZEN_AND_READY_FOR_AUTHORIZED_EXECUTION`" in b16, "B16 ready box unexpectedly checked or missing")
+need("- [x] `BLOCKED_DO_NOT_RUN`" in b16, "B16 blocked decision box is not recorded")
 
 b15 = text["B15_BENCHMARK_AUDIT_CHECKLIST.md"]
 ids15 = re.findall(r"^\s*-\s*\[[ x]\]\s*([A-Z]\d{2})", b15, re.M)
@@ -64,6 +65,8 @@ need(len(ids15) == len(set(ids15)), "duplicate B15 predicate IDs")
 for i in B15_IDS:
     need(i in ids15, f"B15 missing predicate {i}")
 need("B17-compatible sample-plan artifact/digest validates" in b15, "B15 C08 structural predicate was repurposed")
+b06 = text["B06_relevance-judgment-template.csv"].splitlines()[1].split(",")
+need(b06[2] == "Q001:SMP000001", "B06 exemplar hit_id does not satisfy the derived-alias rule")
 
 for d, mapped in PROVISIONAL_MAP.items():
     files = [by_short[m] for m in mapped if m in by_short]

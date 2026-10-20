@@ -2,7 +2,8 @@ import hashlib, json, re
 
 PREFIX=b"vip-siglip-three-way/v1\x00"
 DEC=re.compile(r"^-?[0-9]+\.[0-9]{6}$")
-DOMAINS={"corpus-manifest","sample-plan","query-set","judgment-set",
+DOMAINS={"corpus-manifest","sample-plan","artifact:sample-plan","query-set","judgment-set","join:judgment",
+         "identity:sample-table","manifest:frame-extraction","policy:sampling","policy:selected-stream",
          "protocol:execution","protocol:relevance","protocol:metrics","protocol:performance",
          "rules:winner","schema:result","manifest:run","receipt:freeze","receipt:runtime",
          "receipt:envelope","output:metrics","output:performance"}

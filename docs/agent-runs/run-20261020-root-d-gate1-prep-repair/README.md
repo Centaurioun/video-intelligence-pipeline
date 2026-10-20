@@ -153,23 +153,20 @@ Lead corrections applied before admission:
 
 ## 6. No-write attestation
 
-- Files changed in this run: **only** this run's ledger/grant artifacts under `docs/agent-runs/run-20261020-root-d-gate1-prep-repair/`.
-- `git diff --stat -- docs/benchmarks docs/migrations docs/decisions src schemas tests scripts` = **empty**.
-- No model/tokenizer/processor/checkpoint access; no provider/cloud/network inference; no media; no benchmark
-  execution; no winner; no maturity or Gate change; no canonical-`main` write.
-
----
+**Phase 1 (r2, pre-grant):** only this run's ledger/grant artifacts changed; `git diff --stat -- docs/benchmarks`
+was empty. **Phase 2 (post-grant, current):** the Owner-authorized documentation-repair candidate changed exactly the
+16 modified + 3 added benchmark documents listed in §10; `B04`/`B17` remain byte-identical to the authorized base and
+no path outside `docs/benchmarks/siglip-three-way/**` + this run directory changed. At no point was any model,
+tokenizer, processor, checkpoint, media, network, provider, corpus, benchmark run, winner or Gate promotion touched.
 
 ## 7. Updated / frozen status of B00–B17
 
-- **Unchanged.** No artifact was modified; `git diff --stat -- docs/benchmarks` is empty.
-- **Execution state:** every artifact keeps `NOT_AUTHORIZED_FOR_EXECUTION`; `B16` decision remains
-  `BLOCKED_DO_NOT_RUN`; package state stays `COMPLETE_BUT_NOT_READY_FOR_FUTURE_EXECUTION`.
-- **Post-repair target state (only after the grant and independent review):** `REPAIRED_PROPOSED` +
-  `NOT_AUTHORIZED_FOR_EXECUTION`, with `B16` still `BLOCKED_DO_NOT_RUN` until real corpus/query/model prerequisites
-  exist.
+**Phase 1 (before the grant):** every artifact was unchanged with `NOT_AUTHORIZED_FOR_EXECUTION`, `B16` decision
+`BLOCKED_DO_NOT_RUN`, package `COMPLETE_BUT_NOT_READY_FOR_FUTURE_EXECUTION`.
 
----
+**Phase 2 (current candidate):** the package is `REPAIRED_PROPOSED` — see §10, `REPAIR_RECEIPT.md` and
+`REVIEW_RECORD.md`. Every artifact keeps `NOT_AUTHORIZED_FOR_EXECUTION`; the 15 provisional decisions remain
+`OWNER_DECISION_PENDING`; `B16` remains `BLOCKED_DO_NOT_RUN` (decision box recorded). No execution is authorized.
 
 ## 8. Next actions (historical, pre-grant)
 
@@ -212,15 +209,15 @@ Validation is reproducible via `attachments/validation/README_VALIDATION.md` (Py
 
 ---
 
-## 9. Deliverable digests (sha256, revision r3-final)
+## 9. Deliverable digests (sha256, revision r4)
 
 | Artifact | sha256 |
 | --- | --- |
-| `BQ_DISPOSITION_REGISTER.json` | `6abfe0c102faaea61ba49920685b4ec2abff0c549112f02ccfbe3d5616f4f944` |
+| `BQ_DISPOSITION_REGISTER.json` | `7bbfc3c8e4e7a5764da97e45342061d082ae6c9faa257dbc9a1cabf03535a12c` |
 | `REPAIR_GRANT_REQUEST.md` | `5f3bba6c9c6f911c2572a8413bfb623c94c7e1564ca64215de7239e21bb5ee00` |
 | `attachments/B10_result-schema.v3.proposal.json` | `cad485c6b4579e6a900aaa3ac37d1b0399afc4a3b8aae31c06e5c50de55f92b4` |
-| `REPAIR_RECEIPT.md` | `efaec07670218992051db75314c4b470ce3cc7a9754fdc272be33dfa102b01f3` |
-| `REVIEW_RECORD.md` | `5fc99511320f879bdbc392cf8ddbf200f54645224ee5969bb9f228ed5ac75b58` |
+| `REPAIR_RECEIPT.md` | `eaed374b3eadfdcdb1ad913cc3e505eae87ad256a1a79b00dd0d7f24a9abfd44` |
+| `REVIEW_RECORD.md` | `b856c78be0e02a65764efe7ebfa118e3c1e43ccbea49238f3980a1f05d2b91c3` |
 | `NEXT_AUTHORIZATION_PACKET.md` | `9edc2d4d641ce41de07d32021d61f0f469088f8f5d6142254db337c08df630db` |
 
-Final revision r3. Independent review verdict on the documentation candidate: **ACCEPT** (0 blocking, 0 material). Docs candidate: `bec21c64ee31ee9b3a6c5f24f807768fcb8e2271` / tree `49c6c17c4df1686d81943ff1c3c3eeeb230140dc`; benchmark-pack tree `c4f6092729e6aecdee7b1de1c248aa464a42fe66`. Earlier r1/r2 digests remain preserved as history.
+Documentation candidate r4: `c5f25f2b13d83e4552e10c9990309953e793107f` / tree `43823a47020f7f6e0fb026a7394d15f954172074` (pack tree `93a7eedc1c288a552bbe20574c41c8e21edc0723`); superseded r3 candidate `bec21c64e` preserved. Independent reviews: controlling `ACCEPT_WITH_ISSUES` (issues corrected in r4), secondary `ACCEPT`; new r4 review requested.
