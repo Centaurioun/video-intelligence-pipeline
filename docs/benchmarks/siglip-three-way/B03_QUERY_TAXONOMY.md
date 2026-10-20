@@ -1,6 +1,7 @@
 # Benchmark Query Taxonomy
 
 **Information state:** `INFERRED_DESIGN` + `REVERIFY_AT_V1_COMPLETION` + `NOT_AUTHORIZED_FOR_EXECUTION`
+**Repair revision:** r2 documentation-repair candidate (BQ register run-20261020-root-d-gate1-prep-repair)
 
 ## Purpose
 
@@ -196,6 +197,40 @@ Before freeze, report counts by:
 - difficulty;
 - matched-language pair status;
 - analysis-cluster count.
+
+Report both absolute counts and shares of the frozen query set. These are balance bounds, not observed properties of any query set until the freeze receipt records them.
+
+### Adequacy minima and maxima
+
+Every bound below is a design threshold (B01 A9). The numeric minimum/maximum values are `PROVISIONAL_DESIGN` + `OWNER_DECISION_PENDING` until the B16 pre-execution freeze: `frozen at B16 pre-execution freeze after real corpus inspection`.
+
+| Dimension | Hard minimum | Hard maximum |
+| --- | --- | --- |
+| Turkish (`tr`) queries | 10 (PROVISIONAL_DESIGN; OWNER_DECISION_PENDING; frozen at B16 pre-execution freeze after real corpus inspection) | — |
+| English (`en`) queries | 10 (PROVISIONAL_DESIGN; OWNER_DECISION_PENDING; frozen at B16 pre-execution freeze after real corpus inspection) | — |
+| Queries per used category | 2 (PROVISIONAL_DESIGN; OWNER_DECISION_PENDING; frozen at B16 pre-execution freeze after real corpus inspection) | — |
+| D3 (fine-grained/domain-specific) queries | 3 (PROVISIONAL_DESIGN; OWNER_DECISION_PENDING; frozen at B16 pre-execution freeze after real corpus inspection) | — |
+| Any single category share | — | 25% (PROVISIONAL_DESIGN; OWNER_DECISION_PENDING; frozen at B16 pre-execution freeze after real corpus inspection) |
+| Q9 + Q10 combined share | — | 30% (PROVISIONAL_DESIGN; OWNER_DECISION_PENDING; frozen at B16 pre-execution freeze after real corpus inspection) |
+| Any single difficulty-tier share | — | 60% (PROVISIONAL_DESIGN; OWNER_DECISION_PENDING; frozen at B16 pre-execution freeze after real corpus inspection) |
+| Each language share (`tr`, `en`) | 40% (PROVISIONAL_DESIGN; OWNER_DECISION_PENDING; frozen at B16 pre-execution freeze after real corpus inspection) | 60% (PROVISIONAL_DESIGN; OWNER_DECISION_PENDING; frozen at B16 pre-execution freeze after real corpus inspection) |
+
+The >= 10 Turkish minimum implies that Turkish guardrail deltas resolve only to steps of about 0.10; that coarsening is recorded as a known limitation rather than treated as precision.
+
+### Balance attestation
+
+Before freeze, a named reviewer attests that:
+
+- the language/category/difficulty/pair-status/analysis-cluster counts were computed from the frozen query set, not estimated;
+- every minimum and maximum above was checked mechanically;
+- any category, difficulty tier, or language below its minimum is reported, not rounded up;
+- any bound that cannot be met without inventing a query is escalated as a design problem, not silently relaxed.
+
+The attestation is recorded in the freeze receipt (B01 `adequacy_verdict`).
+
+### Absent strata
+
+A stratum genuinely absent from the frozen corpus/query set is declared `NOT_PRESENT` in the freeze receipt. It is never invented, fabricated, or padded with a near-duplicate merely to satisfy a minimum. A `NOT_PRESENT` declaration is a recorded limitation, not a pass.
 
 Avoid a benchmark dominated by:
 

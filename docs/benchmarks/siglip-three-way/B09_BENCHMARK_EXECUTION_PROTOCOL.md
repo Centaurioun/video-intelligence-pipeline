@@ -1,6 +1,7 @@
 # Three-Way Benchmark Execution Protocol
 
 **Information state:** `INFERRED_DESIGN` + `REVERIFY_AT_V1_COMPLETION` + `NOT_AUTHORIZED_FOR_EXECUTION`
+**Repair revision:** r2 documentation-repair candidate (BQ register run-20261020-root-d-gate1-prep-repair)
 
 ## Purpose
 
@@ -37,9 +38,38 @@ Assign:
 - `performance_protocol_digest`;
 - `winner_rules_digest`;
 - `result_schema_version`;
-- `result_schema_digest`.
+- `result_schema_digest`;
+- `corpus_manifest_digest`;
+- `sample_plan_digest`;
+- `sample_plan_artifact_digest`;
+- `query_set_digest`;
+- `judgment_set_digest`;
+- `judgment_join_digest`;
+- `sampling_policy_id`;
+- `sampling_policy_digest`;
+- `selected_stream_policy_digest`;
+- `sample_identity_table_digest`;
+- `frame_extraction_manifest_digest`;
+- `run_manifest_template_version`;
+- `run_manifest_template_digest`;
+- `digest_algorithm`;
+- `canonicalization_version`;
+- `estimand_plan`;
+- `adequacy_verdict`.
 
-Any substantive change to these creates a new benchmark version.
+`corpus_manifest_digest`, `sample_plan_digest`, `sample_plan_artifact_digest`, `query_set_digest`, `sampling_policy_id`, and the identity-table/frame-extraction digests are frozen at the B16 pre-execution freeze. `judgment_set_digest` is recorded as `DEFERRED_TO_PRE_METRICS_FREEZE` until the B16 §K block is completed, then replaced with its computed value.
+
+All digests in this protocol follow `B18_DIGEST_CANONICALIZATION.md` (`digest_algorithm: sha256`, `canonicalization_version: vip-c14n-v1`) — `PROVISIONAL_DESIGN` + `OWNER_DECISION_PENDING` (DG1); frozen at B16 pre-execution freeze after real corpus/model evidence.
+
+Any substantive change to any of these creates a new benchmark version.
+
+## Identity, Sample-Frame and Judgment Join
+
+- `sample_id` is the canonical sample key and is authoritative in the B17 sample plan.
+- `hit_id` is a derived alias, never an independent key: `hit_id == query_id + ":" + sample_id`.
+- `source_id` alias equality holds: `B10.hit.source_id == B06.pseudonymous_source_id == B17.pseudonymous_source_id`.
+- The cross-arm identity tuple has exactly nine fields: `(sample_id, pseudonymous_source_id, source_revision_or_digest, selected_stream, sample_ordinal, pts, time_base_num, time_base_den, sampling_policy_id)`. It is built from the frozen B17 sample plan per arm's index manifest — not from retrieved hits — sorted by `sample_ordinal` ascending, canonicalized under domain `identity:sample-table`, and must yield an identical SHA-256 (`sample_identity_table_digest`) across all three arms. `sample_ordinal` remains authoritative in B17 and is joined for the identity table; per-hit rows reference `sample_id` only. The `selected_stream` value domain is `PROVISIONAL_DESIGN` + `OWNER_DECISION_PENDING` (N2); frozen at B16 pre-execution freeze after real corpus/model evidence.
+- Judgment join: primary key `(query_id, sample_id)`; exactly one effective judgment per key — `ADJUDICATED` if present, else the agreed single reviewer grade, else `unresolved` and `BLOCKING`; left-join the effective judgment onto each arm's retrieved hits; assert zero unjoined retrieved hits. A retrieved hit with no judgment is a defect; pool depth equals retrieval depth equals 20, so every retrieved hit must be judged (`JUDGED` or `NOT_JUDGABLE`). `NOT_JUDGABLE` removes the sample from `N_common` and is never imputed as 0. The join artifact is digested as `judgment_join_digest` under domain `join:judgment`.
 
 ## Candidate IDs
 
@@ -97,6 +127,23 @@ Before retrieval:
 - no silent row loss occurred.
 
 If unexplained row differences exist, the benchmark is `BLOCKED` pending investigation.
+
+## Frame Extraction Contract
+
+Frame identity is frozen at the canonical decoded-frame level. Per-arm preprocessing (resize, normalize, color conversion for model input) stays in each arm's `image_preprocessing_digest` and never changes the frame identity contract.
+
+Freeze before execution:
+
+- extractor id / version / build and binary identity;
+- demux/decoder flags and decoder identity;
+- stream-mapping rule and tie-break for multi-stream sources;
+- seek policy;
+- PTS/timebase semantics (nominal-FPS inference is still forbidden; do not infer a frame rate that is not observed);
+- pixel contract `rgb24`;
+- canonical resolution (width x height) — `PROVISIONAL_DESIGN` + `OWNER_DECISION_PENDING` (NF1); frozen at B16 pre-execution freeze after real corpus/model evidence;
+- decode determinism (`threads: 1`, fixed flags).
+
+Per-sample frame identity is recorded in the new `B17a` frame-extraction manifest keyed by `sample_id` (B17 columns stay unchanged), with a per-sample `frame_pixel_digest` under the B10 v3 hit contract. The top-level `frame_extraction_manifest_digest` binds the frozen `B17a` artifact and must be equal across arms.
 
 ## Phase 4 — Execute Quality Queries
 
@@ -175,6 +222,10 @@ At minimum:
 
 For repeated indexing, verify semantic-space and generation identities remain attributable even if run IDs differ.
 
+## Determinism Rerun
+
+Rerun each arm on its own built index over the frozen query set. The comparison key is the ordered `hit_id` sequence per `(query_id, arm)`. Record `determinism_rerun_count` and any nondeterminism (rank change, shorter list, or differing hit set) in the run manifest. A determinism rerun must not rebuild the index or change retrieval-quality inputs.
+
 ## Phase 10 — Provisional Rule Outcome, Audit, and Final Decision
 
 Only after:
@@ -246,7 +297,7 @@ Required ordering:
 
 1. finalize the candidate run manifest after the run configuration/results references are known;
 2. compute the immutable run-manifest digest;
-3. build the analyzed result artifact under `B10_result-schema.json` v2 and include that run-manifest digest;
+3. build the analyzed result artifact under `B10_result-schema.json` v3 and include that run-manifest digest;
 4. the run manifest may contain a non-hashed result artifact reference, but must not embed the result artifact digest if the result itself embeds the run-manifest digest.
 
 This creates a directed provenance chain rather than an impossible digest cycle.
@@ -257,7 +308,7 @@ Each benchmark execution should produce:
 
 - one run manifest per candidate/run;
 - raw ranked result records;
-- analyzed result artifacts validating against `B10_result-schema.json` v2;
+- analyzed result artifacts validating against `B10_result-schema.json` v3;
 - blinded pooled annotation input;
 - frozen relevance judgments;
 - metric output;

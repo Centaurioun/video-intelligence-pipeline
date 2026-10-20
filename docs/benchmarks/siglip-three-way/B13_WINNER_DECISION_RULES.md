@@ -2,6 +2,8 @@
 
 **Information state:** `INFERRED_DESIGN` + `REVERIFY_AT_V1_COMPLETION` + `NOT_AUTHORIZED_FOR_EXECUTION`
 
+**Repair revision:** r2 documentation-repair candidate (BQ register run-20261020-root-d-gate1-prep-repair)
+
 ## Purpose
 
 Predeclare how the project will convert benchmark evidence into a representation decision without moving the goalposts after seeing the result.
@@ -16,6 +18,28 @@ Exactly one final benchmark outcome is recorded:
 - `SELECT_V2_BASE`
 - `SELECT_V2_SO400M`
 - `INCONCLUSIVE_NEW_BENCHMARK_REQUIRED`
+
+## Step 0 — Denominator and Estimand Freeze
+
+No rule below is applied until the denominator and estimand are frozen in `B16` before execution. Nothing in this step may be re-derived after results are seen.
+
+### Estimand plan
+
+- Default: `estimand_plan = THREE_ARM_FULL`.
+- If any of the three arms is ineligible, missing, or otherwise unable to produce a full frozen-denominator result, the outcome is `INCONCLUSIVE_NEW_BENCHMARK_REQUIRED`; a two-arm comparison is not silently substituted.
+- `estimand_plan = REDUCED_TWO_ARM` is permitted only if pre-declared in the `B16` receipt before execution (B16 J11).
+
+### Common denominators
+
+`N_common_*` are functions of the frozen inputs only (frozen query set, sample plan, Top-20 pool depth, eligibility rules) and are computed and frozen in `B16`:
+
+- `N_common_success5_queries`, `N_common_success1_queries`, `N_common_turkish_success5_queries`, `N_common_ndcg_queries`, `N_common_complete_case_queries`, `N_D3`, and the corresponding per-pair values.
+
+Every practical-equivalence/guardrail band in Steps 3 and 9 is computed from these frozen counts and frozen in the `B16` receipt. If an eligible denominator is zero, that comparison is `NOT_COMPUTABLE`; no post-run substitution is allowed.
+
+### Coverage floor
+
+Arm coverage below `0.95` forces `QUALITY_CONFLICTED` (PROVISIONAL_DESIGN; OWNER_DECISION_PENDING; frozen at the B16 pre-execution freeze after real corpus/model evidence — BQ-05/E2).
 
 ## Step 1 — Eligibility Gate
 
@@ -37,7 +61,9 @@ If fewer than two candidates are eligible, the benchmark is inconclusive.
 Primary quality metrics are:
 
 1. **Success@5**
-2. **nDCG@10** or explicitly labeled `pooled_nDCG@10`
+2. **nDCG@10** (primary estimator: `PROVISIONAL_DESIGN`; `OWNER_DECISION_PENDING`; frozen at the B16 pre-execution freeze after real corpus/model evidence — single-estimator `J_q_v1` over all frozen queries is the design recommendation, per-mode weighted means the alternative; see `B07` §Primary nDCG Estimator; BQ-11/M1). The `pooled_nDCG@10` label remains the descriptive label for pooled-universe queries when that option is declared.
+
+The primary hierarchy is exactly `{Success@5, nDCG@10}`; no weighted composite is created.
 
 Success@1, Success@10, irrelevant-result burden, editorial usefulness, language slices, and D3/fine-grained performance are secondary/diagnostic unless a later benchmark version changes the hierarchy before results are inspected.
 
@@ -106,16 +132,18 @@ If quality is practically equivalent:
 3. if V2 Base has that clear operational advantage, select **V2 Base**;
 4. otherwise prefer **V1 Base**, because a numerically equivalent representation should not replace the established baseline without a material ongoing operational benefit.
 
+Cost comparison requires `ENVELOPE_EQUAL` for the pair (`B08` §Equal-Envelope Gate). On `ENVELOPE_MISMATCH` the cost is `NOT_COMPUTABLE`; the quality comparison may proceed, but no operational advantage is claimed.
+
 The 20% rule is a project governance threshold, not a universal performance standard.
 
 If quality is conflicted:
 
 - use secondary evidence only if it is directionally coherent:
-  - no material Success@1 degradation;
-  - no material editorial-usefulness degradation;
-  - no severe Turkish-language regression;
-  - no severe D3/fine-grained regression;
-  - no major stability problem.
+  - no material Success@1 degradation: `Success@1 delta >= -success1_band`;
+  - no material editorial-usefulness degradation: top-5 editorial-usefulness mean delta >= -0.15;
+  - no severe Turkish-language regression: Turkish Success@5 delta >= -`turkish_success5_guardrail_band` (Step 9);
+  - no severe D3/fine-grained regression: D3 delta >= -max(0.05, 1/N_D3) (PROVISIONAL_DESIGN; OWNER_DECISION_PENDING; frozen at the B16 pre-execution freeze after real corpus/model evidence — B1);
+  - no major stability problem: no Critical operational event and zero failed index builds (PROVISIONAL_DESIGN; OWNER_DECISION_PENDING; frozen at the B16 pre-execution freeze after real corpus/model evidence — B1).
 
 If secondary evidence does not clearly resolve the conflict, outcome remains inconclusive for this pair.
 
@@ -135,6 +163,8 @@ Then classify operational cost using the larger of:
 - peak process-RSS ratio;
 
 relative to V2 Base.
+
+Cost classification requires `ENVELOPE_EQUAL` for the pair (`B08` §Equal-Envelope Gate). On `ENVELOPE_MISMATCH` the cost is `NOT_COMPUTABLE`; the quality comparison may proceed, but no cost tier is applied.
 
 ### Cost tier C1 — <=1.5×
 
@@ -203,6 +233,8 @@ Return `INCONCLUSIVE_NEW_BENCHMARK_REQUIRED` unless the predeclared secondary/gu
 
 This matrix prevents a weak V2 Base result from blocking a genuinely strong So400m result while still requiring So400m to justify its additional cost.
 
+Each Case above is evaluated only after `ENVELOPE_EQUAL` for the pairs it consumes. An `ENVELOPE_MISMATCH` voids only the operational-cost comparison and any cost-tier requirement; the quality comparison may still select a candidate when a non-cost rule independently does so.
+
 ## Step 8 — Stability Veto
 
 A candidate cannot be selected if it has an unresolved Critical reliability issue such as:
@@ -232,7 +264,7 @@ Return `INCONCLUSIVE_NEW_BENCHMARK_REQUIRED` if:
 - benchmark audit identifies material bias;
 - corpus/query coverage is too weak to support the intended decision;
 - relevance judgments cannot be stabilized;
-- runtime conditions differ too much for cost comparison;
+- `ENVELOPE_MISMATCH` voids the operational-cost comparison for the affected pair (the quality comparison may proceed; `B08` §Equal-Envelope Gate);
 - result sensitivity to a single query/source changes the winner.
 
 An inconclusive result is preferable to a forced winner.
@@ -265,6 +297,22 @@ Eligibility
 ```
 
 Do not create a weighted composite score after results are known.
+
+## Outcome Record
+
+The final outcome record is:
+
+```text
+{outcome, operating_envelope}
+```
+
+- `outcome` is exactly one of the four outcomes above.
+- `operating_envelope` is the provisional operating envelope object (`BQ-04/O1`; `B12` §15.1) with fields:
+  `envelope_version`, `selected_candidate`, `model_id`, `frozen_revision`, `weights_sha256`, `processor_digest`, `image_preprocessing_digest`, `text_preprocessing_contract`, `embedding_dimension`, `dtype`, `normalization`, `semantic_space_id`, `frame_extraction_id`, `frame_extraction_digest`, `sampling_policy_id`, `runtime_receipt_digest`, `index_generation_id`, `index_row_count`, `raw_vector_storage_bytes`, `total_index_storage_bytes`, `index_build_wall_seconds_median`, `model_load_seconds_median`, `warm_query_ms_median`, `warm_query_ms_p90`, `cold_query_ms_median`, `peak_process_rss_bytes`, `scope: BENCHMARK_CORPUS_ONLY`, `not_authorized[]`, `envelope_digest`.
+- Every unmeasurable envelope field is present as `null` with a reason; omitted fields make the decision record invalid.
+- `scope` is `BENCHMARK_CORPUS_ONLY`.
+- `not_authorized[]` lists the actions the decision does not authorize (`B12` §16).
+- `envelope_digest` is computed over the canonical envelope object under the frozen digest contract.
 
 ## Important Interpretation
 

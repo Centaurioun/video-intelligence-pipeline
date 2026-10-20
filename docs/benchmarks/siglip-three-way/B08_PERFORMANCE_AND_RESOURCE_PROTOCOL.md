@@ -2,6 +2,8 @@
 
 **Information state:** `INFERRED_DESIGN` + `REVERIFY_AT_V1_COMPLETION` + `NOT_AUTHORIZED_FOR_EXECUTION`
 
+**Repair revision:** r2 documentation-repair candidate (BQ register run-20261020-root-d-gate1-prep-repair)
+
 ## Purpose
 
 Measure operational cost under a controlled envelope so retrieval-quality differences can be interpreted together with indexing time, query latency, memory, and storage.
@@ -24,6 +26,34 @@ All candidate measurements should use, as far as technically possible:
 - the same relevant MPS environment policy, including explicit recording of `PYTORCH_ENABLE_MPS_FALLBACK`.
 
 Record every unavoidable difference. If the project policy requires no silent fallback, an unexpectedly enabled `PYTORCH_ENABLE_MPS_FALLBACK=1` is a benchmark-environment mismatch and must be resolved or explicitly invalidate comparability; do not let it silently turn an MPS arm into mixed MPS/CPU execution.
+
+## Equal-Envelope Gate
+
+Cost-based selection is valid only when the arms were measured under one common envelope. The gate is evaluated **before** any cost branch, cost tier, or cost tie-break.
+
+### Exact-equality field set
+
+`ENVELOPE_EQUAL(a, b)` is true only if every field below is normalized and exactly equal between arms `a` and `b`:
+
+- **hardware:** `machine_identifier`, `cpu`, `gpu_or_accelerator`, `memory_bytes`, `storage_volume_type`, `power_mode`;
+- **runtime/stack:** `os_name`, `os_version_build`, `architecture`, `python_version`, `python_executable_identity`, `torch_version`, `transformers_version`, `numpy_version`, `pillow_version`, `ffmpeg_identity`, `ffprobe_identity`, `device`, `mps_built`, `mps_available`;
+- **relevant environment:** variables such as `PYTORCH_ENABLE_MPS_FALLBACK`, recorded with the rule that **`UNSET`, empty string `""`, and `"0"` are three distinct values** and must not be normalized together;
+- **input identity:** `frame_extraction_id`, `frame_extraction_manifest_digest`, per-frame canonical decoded bytes policy (PROVISIONAL_DESIGN; OWNER_DECISION_PENDING; frozen at the B16 pre-execution freeze after real corpus/model evidence — NF1: frame digest bytes and canonical resolution cap), `sampling_policy_id`, `sample_plan_digest`;
+- **protocol identity:** `benchmark_code_sha`, `harness_version`, `requested_top_k = 20`, `deterministic_tie_breaker`, `query_set_digest`, `runtime_receipt_digest`.
+
+### Predicate and consequences
+
+```text
+ENVELOPE_EQUAL(a,b) =
+    all normalized envelope fields equal
+    AND runtime_receipt_digest(a) == runtime_receipt_digest(b)
+```
+
+- If `ENVELOPE_EQUAL` is false for any pair, the pair is recorded as `ENVELOPE_MISMATCH`.
+- A mismatch is evaluated before any cost branch, cost tier, or cost tie-break.
+- Under a mismatch, the operational-cost comparison for that pair is `NOT_COMPUTABLE`; no cost tier or tie-break may consume it.
+- The quality comparison may still proceed under `B13` when it does not depend on cost; the outcome is inconclusive unless a non-cost rule independently selects.
+- Strictness rule (PROVISIONAL_DESIGN; OWNER_DECISION_PENDING; frozen at the B16 pre-execution freeze after real corpus/model evidence — V2): whether exact `machine_identifier`/OS-build equality is required, or an allowed pairing rule is permitted, is **not** decided here. Until the Owner decides, exact equality applies.
 
 ## Candidate Order
 
@@ -64,6 +94,8 @@ Report:
 ### Cost-control fallback
 
 If a first full benchmark-corpus build for any candidate exceeds **2 hours**, do not automatically spend six or more additional hours repeating every arm.
+
+The `2 hours` trigger is PROVISIONAL_DESIGN; OWNER_DECISION_PENDING; frozen at the B16 pre-execution freeze after real corpus/model evidence (B2).
 
 Freeze and document one of these before further comparative timing:
 
@@ -218,13 +250,19 @@ power_mode:
 runtime_receipt:
 mps_environment:
 PYTORCH_ENABLE_MPS_FALLBACK:
+envelope_predicate_version:
+envelope_status:
+envelope_mismatches:
+runtime_receipt_digests:
 index_build_repetitions:
 latency_probe_query_ids:
 warmup_count:
 timed_repetitions_per_query:
 cold_query_ids:
+model_load_repetitions:
 memory_measurement_method:
 storage_measurement_method:
 candidate_order_schedule:
 cooldown_policy:
+determinism_rerun_count:
 ```

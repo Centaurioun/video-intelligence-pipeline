@@ -1,6 +1,7 @@
 # Post-Run Benchmark Audit Checklist
 
 **Information state:** `TEMPLATE` + `NOT_AUTHORIZED_FOR_EXECUTION`
+**Repair revision:** r2 documentation-repair candidate (BQ register run-20261020-root-d-gate1-prep-repair)
 
 ## Purpose
 
@@ -34,14 +35,19 @@ For every candidate:
 ## C. Frozen Inputs
 
 - [ ] C01 corpus manifest digest matches all candidate runs;
-- [ ] C02 sample-plan digest matches all candidate runs;
+- [ ] C02 `sample_plan_digest` matches all candidate runs.
 - [ ] C03 query-set digest matches all candidate runs;
 - [ ] C04 relevance protocol version matches;
 - [ ] C05 metrics protocol version matches;
 - [ ] C06 source revisions match across arms;
-- [ ] C07 sample IDs/PTS positions match across arms except recorded failures.
+- [ ] C07 For every `sample_id` the 9-field identity tuple is byte-identical across all three arms; `sample_identity_table_digest` equal.
 - [ ] C08 B17-compatible sample-plan artifact/digest validates and contains integer PTS/timebase for every frozen sample.
 - [ ] C09 relevance/metrics/performance/winner protocol digests match all candidate run manifests.
+- [ ] C10 `sampling_policy_id` identical in all three manifests and equal to the B17 column.
+- [ ] C11 no `include_in_all_arms=false` row without a matching exclusion-ledger row; per-arm asymmetry fails closed.
+- [ ] C12 per-sample `frame_pixel_digest` and `frame_extraction_manifest_digest` equal across arms.
+
+Note: the `selected_stream` value domain is `PROVISIONAL_DESIGN` + `OWNER_DECISION_PENDING` (N2); frozen at B16 pre-execution freeze after real corpus/model evidence.
 
 ## D. Result Integrity
 
@@ -51,10 +57,12 @@ For every candidate:
 - [ ] D04 raw candidate-local similarity scores used only for within-space audit;
 - [ ] D05 no cross-space score comparison used for winner selection;
 - [ ] D06 result files validate against the frozen `B10_result-schema.json` version/digest;
-- [ ] D07 run manifests validate structurally against the frozen template version/digest.
+- [ ] D07 run manifests validate against the frozen `B11_run-manifest.schema.json` schema reference and field-set digest recorded in B16 H12.
 - [ ] D08 every query result has the frozen `analysis_cluster_id`.
 - [ ] D09 hit ranks are unique, strictly ordered, and within 1..20 for each query result.
 - [ ] D10 stable `hit_id` values are not duplicated within one candidate/query ranking.
+- [ ] D11 every hit `hit_id == query_id + ":" + sample_id` and resolves to exactly one B17 row.
+- [ ] D12 the B09 determinism rerun was executed; comparison key and result recorded; any nondeterminism disclosed.
 
 ## E. Annotation Integrity
 
@@ -63,9 +71,12 @@ For every candidate:
 - [ ] E03 randomization seed recorded;
 - [ ] E04 relevance judgments frozen before candidate comparison;
 - [ ] E05 adjudication records preserved;
-- [ ] E06 final relevance grades rejoined correctly to candidate rankings;
+- [ ] E06 the full judgment-join procedure was applied: exactly one effective judgment per `(query_id, sample_id)` (`ADJUDICATED`, else the agreed single reviewer grade, else unresolved/BLOCKING), left-joined onto each arm's retrieved hits, with zero unjoined retrieved hits.
 - [ ] E07 no reviewer used candidate identity to resolve relevance ambiguity.
 - [ ] E08 reviewer-agreement diagnostics were reported before adjudication when multiple reviewers were available.
+- [ ] E09 zero retrieved hits with `judgment_status=MISSING`.
+- [ ] E10 no `(query_id, sample_id)` has two conflicting effective grades.
+- [ ] E11 `N_common` derived from the common identity set, not per-arm availability.
 
 ## F. Metrics Integrity
 
@@ -140,16 +151,25 @@ run_manifest_template_digest:
 audit_date:
 auditor:
 candidate_run_ids:
-corpus_digest:
+corpus_manifest_digest:
 sample_plan_digest:
-query_set_digest:
 sample_plan_artifact_digest:
+query_set_digest:
 relevance_protocol_digest:
 metrics_protocol_digest:
 performance_protocol_digest:
 winner_rules_digest:
+sample_identity_table_digest:
+frame_extraction_manifest_digest:
+judgment_set_digest:
+judgment_join_digest:
+sampling_policy_id:
+digest_algorithm:
+canonicalization_version:
+envelope_status:
+envelope_mismatches:
+determinism_rerun_count:
 pre_execution_freeze_receipt:
-judgment_digest:
 metrics_output_digest:
 performance_output_digest:
 bias_status:
@@ -157,6 +177,8 @@ critical_findings:
 nonblocking_limitations:
 audit_outcome:
 ```
+
+`digest_algorithm` and `canonicalization_version` values are `PROVISIONAL_DESIGN` + `OWNER_DECISION_PENDING` (DG1); frozen at B16 pre-execution freeze after real corpus/model evidence. Envelope strictness (`envelope_status`) follows the `PROVISIONAL_DESIGN` + `OWNER_DECISION_PENDING` V2 decision.
 
 A passing audit makes the provisional B13 outcome eligible to become the final benchmark representation decision.
 

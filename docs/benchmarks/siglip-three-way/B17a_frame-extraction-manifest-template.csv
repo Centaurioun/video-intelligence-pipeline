@@ -1,0 +1,2 @@
+sample_id,pseudonymous_source_id,selected_stream,source_revision_or_digest,frame_pixel_digest,frame_extraction_id,canonical_width,canonical_height,pixel_format,decode_determinism,notes
+SMP000001,SRC001,<STREAM_ID>,<AUTHORIZED_REPRODUCIBILITY_VALUE>,<SHA256_HEX_64_VIP_C14N_V1>,<FRAME_EXTRACTION_ID>,<INTEGER_CANONICAL_WIDTH>,<INTEGER_CANONICAL_HEIGHT>,rgb24,threads:1,<OPTIONAL_NON_SENSITIVE_NOTE; N1 frame-digest bytes; N2 stream domain; N3 source revision; NF1 canonical resolution cap are PROVISIONAL_DESIGN + OWNER_DECISION_PENDING>
