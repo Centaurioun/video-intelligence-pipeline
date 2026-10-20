@@ -11,24 +11,18 @@
   },
   "authority": {
     "documentation_repair_authorized": true,
-    "basis": [
-      "docs/project/02:271-273 requires separate authorization for reversible benchmark preparation",
-      "no grant record covering docs/benchmarks/siglip-three-way/** exists",
-      "ADR-0002 preparation permission (01:14-25) covers creation in the completed preparation project, not amendment"
-    ],
-    "consequence": "No B00-B17 file was modified; all dispositions are design proposals requiring the exact docs-only grant.",
     "pre_grant_determination": {
       "documentation_repair_authorized": false,
       "basis": [
         "docs/project/02:271-273 requires separate authorization for reversible benchmark preparation",
-        "no grant record covering docs/benchmarks/siglip-three-way/** exists",
+        "no grant record covering docs/benchmarks/siglip-three-way/** existed at r2 time",
         "ADR-0002 preparation permission (01:14-25) covers creation in the completed preparation project, not amendment"
       ],
       "consequence": "At r2 time (pre-grant) no B00-B17 file was modified; all dispositions were design proposals awaiting the exact docs-only grant."
     },
     "owner_grant_received": true,
     "owner_grant_ref": "Owner grant: prepare the Gate-1 benchmark documentation-repair candidate (not benchmark execution / not empirical adoption / not final freeze)",
-    "current_consequence": "Phase 2 executed: 16 modified + 3 added benchmark docs under the exact write scope; see docs_candidate. B16 remains BLOCKED_DO_NOT_RUN; no execution authority."
+    "current_consequence": "Phase 2 executed under the received Owner grant: 16 modified + 3 added benchmark docs; see docs_candidate. B16 remains BLOCKED_DO_NOT_RUN; no execution authority."
   },
   "worker_evidence": {
     "A_adequacy_sample_query": {
@@ -1162,11 +1156,6 @@
         "commit": "c5f25f2b13d83e4552e10c9990309953e793107f",
         "tree": "43823a47020f7f6e0fb026a7394d15f954172074",
         "reason": "r5 review corrections"
-      },
-      {
-        "commit": "bec21c64ee31ee9b3a6c5f24f807768fcb8e2271",
-        "tree": "49c6c17c4df1686d81943ff1c3c3eeeb230140dc",
-        "reason": "r4 review corrections"
       }
     ],
     "base_r2_candidate": "0b312e8e325fa66614a80f64aa7c0a4cf5aa0824",

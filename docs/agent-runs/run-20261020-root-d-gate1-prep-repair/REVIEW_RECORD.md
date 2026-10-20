@@ -4,8 +4,9 @@
 **Reviews received:** two independent read-only reviews.
 - Controlling (stricter): `ACCEPT_WITH_ISSUES` — 0 blocking, 4 material, 4 minor; reviewed HEAD `48a57f6d…`.
 - Secondary: `ACCEPT` — 0 blocking; reviewed HEAD `51409504f`.
-**Current documentation candidate after r4 corrections:** `c5f25f2b13d83e4552e10c9990309953e793107f` / tree
-`43823a47020f7f6e0fb026a7394d15f954172074`; benchmark-pack tree `93a7eedc1c288a552bbe20574c41c8e21edc0723`.
+**Current documentation candidate (r5, reviewed):** `2ec314d5e20fd37800da2c51822f47ce293ec29a` / tree
+`852fbdb5bd5a18b98a0ec8bef67ef00ffaf54830`; benchmark-pack tree `8501ddc2ea821e58d0d3b88d70e461a0c11c89c8`.
+**Superseded candidates:** r4 `c5f25f2b…` (tree `43823a47…`), r3 `bec21c64e…` (tree `49c6c17c4…`).
 **Earlier candidate:** `bec21c64e` / tree `49c6c17c4…` (pack `c4f60927…`), preserved as history.
 **Authorized base:** `0b312e8e325fa66614a80f64aa7c0a4cf5aa0824` / tree `e215b0615fd467bac2f2ac01956584dd5f07f694`
 
