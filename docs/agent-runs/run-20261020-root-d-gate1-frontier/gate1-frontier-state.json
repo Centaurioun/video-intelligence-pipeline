@@ -156,7 +156,44 @@
       "metric_vocabulary_consistent": true
     },
     "freeze_status": "BLOCKED_DO_NOT_RUN",
-    "implementation_state": "NOT_IMPLEMENTED_ON_CANONICAL_MAIN"
+    "implementation_state": "NOT_IMPLEMENTED_ON_CANONICAL_MAIN",
+    "methodology_audit": {
+      "auditor": "independent read-only worker; BLOCKING claims re-verified by Lead",
+      "artifacts_read": "18/18",
+      "verdicts": {
+        "completeness": "DEFECT",
+        "internal_consistency": "DEFECT",
+        "frozen_comparability": "DEFECT",
+        "gate1_criteria": "DEFECT",
+        "semantic_space_separation": "PASS",
+        "leaks_or_placeholders": "PASS"
+      },
+      "readiness": "NOT_READY_FOR_FUTURE_EXECUTION",
+      "blocking_defect_ids": [
+        "BQ-01",
+        "BQ-02"
+      ],
+      "material_defect_ids": [
+        "BQ-03",
+        "BQ-04",
+        "BQ-05",
+        "BQ-06",
+        "BQ-07",
+        "BQ-08",
+        "BQ-09",
+        "BQ-10",
+        "BQ-11",
+        "BQ-12",
+        "BQ-13",
+        "BQ-14",
+        "BQ-15"
+      ],
+      "minor_defect_ids": [
+        "BQ-16"
+      ],
+      "detail_ref": "README.md §3.4",
+      "consequence": "B16 cannot honestly be completed to FROZEN_AND_READY_FOR_AUTHORIZED_EXECUTION until BQ-01, BQ-02 and the MATERIAL identity/provenance items are repaired; repair is reversible benchmark preparation and is authorization-gated by docs/project/02:272-273."
+    }
   },
   "findings": [
     {
@@ -228,6 +265,11 @@
       "id": "G1-F14",
       "severity": "MINOR",
       "summary": "B10 requires judgment_set_digest and run_manifest_digest, but B11's run-manifest template carries judgment_protocol_version only and cannot self-carry run_manifest_digest; a result cannot be tied to a frozen judgment set through the run manifest alone."
+    },
+    {
+      "id": "G1-F15",
+      "severity": "BLOCKING_FOR_FREEZE",
+      "summary": "Independent B00-B17 methodology audit: structurally complete (18/18) but NOT_READY_FOR_FUTURE_EXECUTION. Two BLOCKING defects (BQ-01 no sample/query adequacy target; BQ-02 sample_id not unified across B17/B10/B06 so cross-arm sample equality and judgment join are unverifiable) plus 13 MATERIAL comparability/provenance defects. Detail: README §3.4."
     }
   ],
   "blockers": [
@@ -285,6 +327,7 @@
   "frontier": {
     "ready_authorized_work": [],
     "ready_unauthorized_candidate_work": [
+      "authorize reversible benchmark-preparation repair of BQ-01/BQ-02 BLOCKING and MATERIAL identity/provenance defects so B16 can later be completed honestly (documentation-only; authorization-gated by docs/project/02:272-273)",
       "model-free synthetic three-arm protocol-extension slice (requires new exact owner grant + source-authorization amendment)",
       "canonical documentation reconciliation of Gate-1 readiness citation and maturity basis (requires owner direction)",
       "V1 post-completion refresh (migration program scope, not Root D)"
@@ -309,9 +352,17 @@
     "sibling_refs_moved": 0,
     "worker_slots": {
       "dispatched": 5,
-      "terminal": 5
+      "returned_reports": 5,
+      "terminal_or_abandoned": 5
     },
-    "write_class": "documentation_only_ledger"
+    "write_class": "documentation_only_ledger",
+    "evidence_worker_summary": {
+      "W1_gate1_synthetic_machinery": "RETURNED",
+      "W2_benchmark_package_consistency": "RETURNED (BLOCKING claims re-verified by Lead)",
+      "W3_model_contract_evidence": "RETURNED (spot-checked by Lead)",
+      "W4_authority_frontier": "RETURNED",
+      "W5_historical_m3_reproduction": "RETURNED (independently re-run by Lead)"
+    }
   },
   "not_observed": [
     "real Gate-1 benchmark execution or result",
@@ -321,5 +372,53 @@
     "post-completion refresh PASS receipt",
     "Gate-0 terminal receipt",
     "PR #121 repository material (latest canonical merge observed is PR #98 at bae340ae6)"
-  ]
+  ],
+  "executor": {
+    "harness": "DeepSeek Harness",
+    "parent_route": {
+      "provider": "deepseek-official",
+      "model": "deepseek-flash",
+      "display_name": "DeepSeek-V4.1-Flash"
+    },
+    "subagent_policy": {
+      "provider": "deepseek-official",
+      "model": "deepseek-flash",
+      "display_name": "DeepSeek-V4.1-Flash",
+      "reasoning_effort": "low",
+      "source": "Owner directive received 2026-10-20"
+    },
+    "subagent_routing_observed": [
+      {
+        "worker": "W1_gate1_synthetic_machinery",
+        "model": "DeepSeek-V4.1-Flash",
+        "reasoning_effort": "high",
+        "returned": true
+      },
+      {
+        "worker": "W2_benchmark_package_consistency",
+        "model": "DeepSeek-V4.1-Flash",
+        "reasoning_effort": "high",
+        "returned": true
+      },
+      {
+        "worker": "W3_model_contract_evidence",
+        "model": "DeepSeek-V4.1-Flash",
+        "reasoning_effort": "high",
+        "returned": true
+      },
+      {
+        "worker": "W4_authority_frontier",
+        "model": "DeepSeek-V4.1-Flash",
+        "reasoning_effort": "high",
+        "returned": true
+      },
+      {
+        "worker": "W5_historical_m3_reproduction",
+        "model": "DeepSeek-V4.1-Flash",
+        "reasoning_effort": "low",
+        "returned": true
+      }
+    ],
+    "active_subagents_at_directive": 0
+  }
 }
