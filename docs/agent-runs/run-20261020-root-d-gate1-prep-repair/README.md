@@ -209,15 +209,15 @@ Validation is reproducible via `attachments/validation/README_VALIDATION.md` (Py
 
 ---
 
-## 9. Deliverable digests (sha256, revision r4)
+## 9. Deliverable digests (sha256, revision r5)
 
 | Artifact | sha256 |
 | --- | --- |
-| `BQ_DISPOSITION_REGISTER.json` | `7bbfc3c8e4e7a5764da97e45342061d082ae6c9faa257dbc9a1cabf03535a12c` |
+| `BQ_DISPOSITION_REGISTER.json` | `57690d12e55a6c99f14f620fe3a8b9c7768c7f9d3393e276a600cea59dbc924c` |
 | `REPAIR_GRANT_REQUEST.md` | `5f3bba6c9c6f911c2572a8413bfb623c94c7e1564ca64215de7239e21bb5ee00` |
-| `attachments/B10_result-schema.v3.proposal.json` | `cad485c6b4579e6a900aaa3ac37d1b0399afc4a3b8aae31c06e5c50de55f92b4` |
-| `REPAIR_RECEIPT.md` | `eaed374b3eadfdcdb1ad913cc3e505eae87ad256a1a79b00dd0d7f24a9abfd44` |
-| `REVIEW_RECORD.md` | `b856c78be0e02a65764efe7ebfa118e3c1e43ccbea49238f3980a1f05d2b91c3` |
+| `attachments/B10_result-schema.v3.proposal.json` | `e22147b6eff772db356e02855dbf3422e675b7a819ce262b1995c5ddfbac8b41` |
+| `REPAIR_RECEIPT.md` | `718598828c5ae2f0199974999bab5a330711d1e12270f0a96943f4c637d5b0ff` |
+| `REVIEW_RECORD.md` | `e26c775b5272688464ccaa89280d54181a4785feaf1e7675269bc995ff74c5c5` |
 | `NEXT_AUTHORIZATION_PACKET.md` | `9edc2d4d641ce41de07d32021d61f0f469088f8f5d6142254db337c08df630db` |
 
-Documentation candidate r4: `c5f25f2b13d83e4552e10c9990309953e793107f` / tree `43823a47020f7f6e0fb026a7394d15f954172074` (pack tree `93a7eedc1c288a552bbe20574c41c8e21edc0723`); superseded r3 candidate `bec21c64e` preserved. Independent reviews: controlling `ACCEPT_WITH_ISSUES` (issues corrected in r4), secondary `ACCEPT`; new r4 review requested.
+Documentation candidate r5: `2ec314d5e20fd37800da2c51822f47ce293ec29a` / tree `852fbdb5bd5a18b98a0ec8bef67ef00ffaf54830` (pack `8501ddc2ea821e58d0d3b88d70e461a0c11c89c8`); superseded r4 `c5f25f2b…`, r3 `bec21c64e…` preserved. Reviews: r3 candidate — controlling `ACCEPT_WITH_ISSUES` (all 8 corrected), secondary `ACCEPT`; r4 candidate — `ACCEPT_WITH_ISSUES` (all 7 corrected in r5); final r5 review requested.
