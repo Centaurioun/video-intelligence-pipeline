@@ -419,12 +419,27 @@ def test_index_local_accepts_valid_extended_and_legacy_authorization(tmp_path: P
                   purpose="synthetic test", model_root=model_root, model_revision="r1",
                   weights_sha256="4" * 64, runtime_root=runtime_root, index_root=index_root,
                   output_root=output_root, allowed_stages=("decode", "embed", "index"))
+    fields.update(
+        authorization_id="synthetic-index-auth",
+        source_revision_id="synthetic-source-revision",
+        local_only=True,
+        expires_at=(datetime.now(timezone.utc) + timedelta(hours=1)).isoformat(),
+        revoked=False,
+    )
     if extended:
-        fields.update(expires_at=(datetime.now(timezone.utc) + timedelta(hours=1)).isoformat(), revoked=False)
+        fields.update(
+            query_digest="5" * 64,
+            semantic_space_id="6" * 64,
+            model_identity="synthetic-model",
+            index_digest="7" * 64,
+            policy_digest="8" * 64,
+            scope_digest="9" * 64,
+        )
     engine = CountingEngine()
     result = coordinator.index_local_source(
         source, index_root, runtime=runtime, semantic_space=runtime.semantic_space, engine=engine,
         pilot_authorization=PilotAuthorization(**fields), model_contract=contract, output_root=output_root,
+        source_snapshot_root=tmp_path / "snapshot-store", max_source_bytes=1024, max_store_bytes=8192,
     )
     assert result["indexed"] == 1
     assert len(engine.index_calls) == 1
