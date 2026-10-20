@@ -1,0 +1,27 @@
+{
+  "schema_version": "remaining-work-independent-review.v1",
+  "task_id": "H3-F03",
+  "review_id": "H3-F03-REGISTRY-PROVENANCE-REVIEW-20261017-01",
+  "reviewer": {
+    "kind": "independent Codex subagent",
+    "task": "/root/f03_core_v101_review",
+    "model_policy": "GPT-6 Luna, medium",
+    "native_thread_id": "NOT_OBSERVED"
+  },
+  "subject": {
+    "path": ".orchestration/remaining-work/atlas/contract-registry.json",
+    "sha256": "0fc6c97ab796dd29fbd82ad07418de42e2dd6445b36e8a6ff60577e1578699d2",
+    "git_blob": "e2b8530c2e942df092d38e06f55e62cac5aa8d1b"
+  },
+  "disposition": "ACCEPT",
+  "findings": [
+    "All 10 new registry source references use full 40-character commit SHAs and resolve to Git blobs equal to the recorded fingerprints.",
+    "The 4 H0, 4 F01, and 2 F02 source references are exact immutable path@commit bindings.",
+    "All 15 H3-F03 Atlas consumed contract IDs resolve to matching registry fingerprints, the registry has 72 entries, and there are no duplicate IDs."
+  ],
+  "limits": [
+    "Read-only metadata provenance review only; no source or test review, test execution, measurement, task admission, lease, signing-key, or operational authority."
+  ],
+  "tests_or_measurements": "NONE",
+  "source_changes": "NONE"
+}

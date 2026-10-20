@@ -1,0 +1,120 @@
+{
+  "schema_version": "remaining-work-verification-receipt.v1",
+  "task_id": "H3-F01",
+  "run_id": "H3-F01-EXACT-VERIFY-20261016-03",
+  "lane_id": "H3-F01-EXACT-VERIFY-20261016-03",
+  "status": "VERIFIED_EXACT_CANDIDATE",
+  "candidate": {
+    "sha": "90c127d3926e3bb8e3c9c94025137b57e9c0d76e",
+    "tree": "9b786edb27bd3ac22f3934b12f2e53f5e9cbd096",
+    "parent_base_sha": "5f65c845811af727af8c1ef92c5673669255866a",
+    "worktree": "/Users/yusuf/.codex/worktrees/7725/video-intelligence-pipeline",
+    "branch": "codex/h3-f01-exact-receipt-verify-20261016",
+    "native_thread_id": "01a14451-d46f-7a21-befe-adb58dbae7f0",
+    "project_id": "1c15c3b9-5df2-46fb-9d3b-285b8c2189ee",
+    "clean_before_receipt": true
+  },
+  "authority": {
+    "controller_thread_id": "01a1407f-fb5e-7913-91da-f74bff172210",
+    "admission_record": ".orchestration/remaining-work/reconciliation/h3-f01-exact-receipt-admission-20261016.json",
+    "admission_commit": "dae2563846a6b7da281b18741f28d5dc144a0dbb",
+    "admission_tree": "52ca2f678e9ce61dd6128cb9cf0ca63eb1dc9c0b",
+    "owner_authorization_record": ".orchestration/remaining-work/reconciliation/h3-f01-exact-candidate-owner-authorization-20261016.json",
+    "owner_authorization_sha256": "61f2e3a0ed0714162ce170962cacd149d695521735cb9c28c216916fcfb356e5",
+    "exclusive_write_path": ".orchestration/remaining-work/runs/H3-F01/",
+    "resource_lease": {
+      "class": "LIGHTWEIGHT_CPU_TEST",
+      "slots": 1,
+      "status": "ACTIVE",
+      "lane_id": "H3-F01-EXACT-VERIFY-20261016-03"
+    }
+  },
+  "preflight": {
+    "packet_status": "PASS",
+    "packet_commit": "db0df8d81f12dd984b76db1944a7365eeb7ee3e6",
+    "workspace_status": "PASS",
+    "workspace_command": "PYTHONPATH=src python3 scripts/preflight-remaining-work-launch.py workspace --root /Users/yusuf/.codex/worktrees/h0-current-atlas-convergence/video-intelligence-pipeline --task-id H3-F01 --overlay .orchestration/remaining-work/prompts/H3-F01/overlay-exact-candidate-reconcile-20261016.json --worktree /Users/yusuf/.codex/worktrees/7725/video-intelligence-pipeline --operation-class TEST_EXECUTION_ONLY",
+    "workspace_output": {
+      "base_sha": "5f65c845811af727af8c1ef92c5673669255866a",
+      "branch": "codex/h3-f01-exact-receipt-verify-20261016",
+      "checks": {
+        "candidate_generation": "90c127d3926e3bb8e3c9c94025137b57e9c0d76e",
+        "dependency_materialization": {}
+      },
+      "head_sha": "90c127d3926e3bb8e3c9c94025137b57e9c0d76e",
+      "lane": "VERIFY",
+      "problems": [],
+      "recommended_state": null,
+      "status": "PASS",
+      "task_id": "H3-F01",
+      "worktree": "/Users/yusuf/.codex/worktrees/7725/video-intelligence-pipeline"
+    }
+  },
+  "candidate_changed_paths_vs_base": [
+    {"status": "A", "path": ".orchestration/remaining-work/runs/H3-F01/lanes/H4-ADVERSARIAL.json", "blob": "a7ddd7b4158e75152d3421dee6dcd9c2e49a78dd"},
+    {"status": "A", "path": ".orchestration/remaining-work/runs/H3-F01/lanes/H4-MEASURE.json", "blob": "468fb0692c162aaaba329be341efd300bc5bb3b9"},
+    {"status": "A", "path": ".orchestration/remaining-work/runs/H3-F01/lanes/H4-PREREG.json", "blob": "d7e64b222b09a9becc6730a66e0b9a865527e864"},
+    {"status": "A", "path": ".orchestration/remaining-work/runs/H3-F01/lanes/H4-SCHEMA.json", "blob": "a7921f1c4ec8f09ce102b8b347ad9f7f7a63578c"},
+    {"status": "A", "path": ".orchestration/remaining-work/runs/H3-F01/repairs/package-seam-02.json", "blob": "26fde9814e553b1691198fcf833925bacc9fa25b"},
+    {"status": "A", "path": ".orchestration/remaining-work/runs/H3-F01/repairs/review-01.json", "blob": "aa83ae85e0f16e8976276c72be2c3a6a3022b485"},
+    {"status": "A", "path": ".orchestration/remaining-work/runs/H3-F01/state.json", "blob": "f04d9bcbfedba052b491415f5afde5dfc506c016"},
+    {"status": "A", "path": "schemas/gate2/measurement.json", "blob": "c332291076ff89cd0cce18f769e5b092f555d626"},
+    {"status": "A", "path": "schemas/gate2/preregistration.json", "blob": "59ad2406f1986007232c1870658e2bbc8d0c3e3e"},
+    {"status": "A", "path": "src/gate2/__init__.py", "blob": "0b3130d09a93ed38490c7402e3b7a8973f0ed220"},
+    {"status": "A", "path": "src/gate2/measure.py", "blob": "bc6bd386fa793557b592c990156d95cf971b7cae"},
+    {"status": "A", "path": "src/gate2/preregistration.py", "blob": "85f0257169f7167c4962681afb208d2dbc4068d0"},
+    {"status": "A", "path": "tests/gate2/integration/test_preregistration_contract.py", "blob": "0c04eaac88281dedbe65743f4fce3244f8e17543"},
+    {"status": "A", "path": "tests/gate2/unit/test_measure.py", "blob": "77b88bbe8661b79f7888e4a36a4e7f2b52a0352f"},
+    {"status": "A", "path": "tests/gate2/unit/test_preregistration.py", "blob": "82d371112ba600419cccb8e9a4acc8dbb36b0941"}
+  ],
+  "candidate_product_schema_test_inventory": [
+    {"path": "src/gate2/__init__.py", "blob": "0b3130d09a93ed38490c7402e3b7a8973f0ed220"},
+    {"path": "src/gate2/measure.py", "blob": "bc6bd386fa793557b592c990156d95cf971b7cae"},
+    {"path": "src/gate2/preregistration.py", "blob": "85f0257169f7167c4962681afb208d2dbc4068d0"},
+    {"path": "schemas/gate2/measurement.json", "blob": "c332291076ff89cd0cce18f769e5b092f555d626"},
+    {"path": "schemas/gate2/preregistration.json", "blob": "59ad2406f1986007232c1870658e2bbc8d0c3e3e"},
+    {"path": "tests/gate2/unit/test_measure.py", "blob": "77b88bbe8661b79f7888e4a36a4e7f2b52a0352f"},
+    {"path": "tests/gate2/unit/test_preregistration.py", "blob": "82d371112ba600419cccb8e9a4acc8dbb36b0941"},
+    {"path": "tests/gate2/integration/test_preregistration_contract.py", "blob": "0c04eaac88281dedbe65743f4fce3244f8e17543"}
+  ],
+  "verification": {
+    "test": {
+      "command": "PYTHONPATH=src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/gate2/unit/test_measure.py tests/gate2/unit/test_preregistration.py tests/gate2/integration/test_preregistration_contract.py",
+      "interpreter": "/Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python",
+      "python_version": "Python 3.11.9",
+      "pytest_result": "34 passed in 0.05s",
+      "exit_code": 0
+    },
+    "compileall": {
+      "command": "python3 -m compileall -q src/gate2",
+      "interpreter_version": "Python 3.14.7",
+      "result": "PASS",
+      "exit_code": 0
+    },
+    "diff_check": {
+      "command": "git diff --check",
+      "result": "PASS",
+      "exit_code": 0
+    }
+  },
+  "historical_records": {
+    "state.json": {
+      "path": ".orchestration/remaining-work/runs/H3-F01/state.json",
+      "disposition": "STALE_HISTORICAL_NOT_ACCEPTANCE_EVIDENCE",
+      "stale_candidate_generation": "fefa5c432bbc971cd83b5b233451be893bb47870"
+    },
+    "review-01.json": {
+      "path": ".orchestration/remaining-work/runs/H3-F01/repairs/review-01.json",
+      "disposition": "STALE_HISTORICAL_NOT_ACCEPTANCE_EVIDENCE",
+      "stale_review_candidate_sha": "e3e9137a06a517b324a824fd70fc77cc41cab9dc"
+    },
+    "prior_receipt": {
+      "sha": "27079eba04947794b69523c12e30bcff984c3f65",
+      "disposition": "PRESERVED_HISTORICAL_SUPERSEDED_ONLY_BY_THIS_NEW_RECEIPT"
+    }
+  },
+  "constraints_observed": [
+    "No source, schema, or test files changed.",
+    "No F02 work, push, Gate promotion, or canonical-main integration performed."
+  ]
+}

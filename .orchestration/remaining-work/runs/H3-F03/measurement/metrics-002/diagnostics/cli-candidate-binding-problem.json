@@ -1,0 +1,11 @@
+{
+  "behavioral_red": "tests/gate2/integration/test_scale_restart_decision.py::test_metrics_002_binds_accepted_dependencies_and_frozen_f01_preregistration expected BR-7 and observed BR-3.",
+  "class": "DECISION_INPUT_BINDING_DEFECT",
+  "observed": "Verifier accepted the exact evidence envelope, but CLI omitted candidate_sha and candidate_tree when translating verified rows for the decision engine; result was BR-3 with metric carrier binding invalid.",
+  "phase": "post-measurement decision validation",
+  "problem_id": "H3-F03-CLI-CANDIDATE-BINDING-001",
+  "raw_measurements_reused": true,
+  "resolution": "Map each verified candidate object to candidate_sha and candidate_tree before decision evaluation.",
+  "schema": "h3-f03.problem.v1",
+  "workload_rerun": false
+}

@@ -82,6 +82,11 @@ def cmd_decide(args: argparse.Namespace) -> int:
             row["dependency_id"] = "+".join(
                 f"H3-{part}" for part in row["dependency_id"].split("+")
             )
+            # The decision engine binds each row to the candidate selected by
+            # its final dependency. The verifier has already proved this
+            # mapping equals the frozen evidence candidate.
+            row["candidate_sha"] = row["candidate"]["sha"]
+            row["candidate_tree"] = row["candidate"]["tree"]
     decision = decide(
         bounds=bounds,
         observations=by_metric,

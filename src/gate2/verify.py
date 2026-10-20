@@ -9,12 +9,45 @@ from pathlib import Path
 from pathlib import Path
 from typing import Any, Mapping
 
+from .preregistration import Preregistration
+
 _EVIDENCE_CLASSES = {
     "MEASURED", "MATCHED", "VISUALLY_OBSERVED", "AUDIO_OBSERVED",
     "EDITORIAL_INFERENCE", "NOT_OBSERVED",
 }
 _CONTRACT_FIELDS = {"dependency_heads", "preregistration_path", "preregistration_digest", "freeze_digest", "workload_digest", "config_digest",
                     "fault_schedule_digest", "metric_definitions", "decision_digest", "candidate"}
+_OBSERVATION_FIELDS = frozenset({
+    "metric_id", "status", "value", "unit", "evidence_class", "carrier_path",
+    "carrier_sha256", "dependency_id", "dependency_heads", "candidate",
+    "preregistration_digest", "freeze_digest", "workload_digest", "config_digest",
+    "fault_schedule_digest", "repetition",
+})
+_F01_CONSUMED_CONTRACTS = {
+    "gate2_synthetic_candidate": "88bff2e1be00bf3717a48c00a3529cabce3d16b5",
+    "gate2_reconciliation": "063ae16e9ae6122bd5a460e80a4b167aa0d60a4e",
+    "canonical_contracts": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b",
+    "resource_policy_v5": "4e6f887a5b1e6b9855736adfe63fc6ac93ea5da9",
+    "gate2_protocol_candidate": "04ea5cd54eada4ac0d0610f8f4628a7c871987b7",
+    "gate2_measure_candidate": "07588fc7c721068b678f41023f7358b53c275c0b",
+    "gate2_preregistration_schema_candidate": "3530190eabd6efccfae0cb090423c310c6e12c02",
+    "gate2_measurement_schema_candidate": "0bf2b12cd75a0d72e815e82089f180a7d5e04070",
+}
+_F01_RESOURCE_POLICY = {
+    "schema_version": 5,
+    "resource_leases": {
+        "HEAVY_CPU": {
+            "policy": "ADAPTIVE_MEASURED_LEASE",
+            "initial_max_concurrent": 2,
+            "calibration_target_max_concurrent": 3,
+            "fallback_max_concurrent": 1,
+        },
+    },
+}
+_ACCEPTED_DEPENDENCY_HEADS = {
+    "F01": {"sha": "345f9526d54f4fbd582c15f4b0f613bc8ab3996e", "tree": "daea7e43cfae051a56927daaf51da5e2a221759d"},
+    "F02": {"sha": "d8c42ba7c276e8df86991904efaf0dc09ed5fd01", "tree": "720459d545f387688bd1eae1c9a5656d39b75aee"},
+}
 
 
 def canonical_digest(value: Any) -> str:
@@ -42,6 +75,8 @@ def verify_evidence(evidence: Mapping[str, Any], expected_contract: Mapping[str,
         for v in deps.values()
     ):
         errors.append("invalid dependency heads")
+    elif deps != _ACCEPTED_DEPENDENCY_HEADS:
+        errors.append("dependency heads do not match the accepted F01/F02 candidates")
     candidate = expected_contract.get("candidate")
     if not isinstance(candidate, Mapping) or any(
         not isinstance(candidate.get(k), str) or len(candidate[k]) != 40 or any(c not in "0123456789abcdef" for c in candidate[k])
@@ -87,29 +122,52 @@ def verify_evidence(evidence: Mapping[str, Any], expected_contract: Mapping[str,
                 if hashlib.sha256(prereg_bytes).hexdigest() != expected_contract.get("preregistration_digest"):
                     errors.append("preregistration digest does not match carrier")
                 preregistration = json.loads(prereg_bytes)
-                repetitions = preregistration.get("workload", {}).get("repetitions")
-                prereg_metrics = preregistration.get("metrics")
-                if isinstance(repetitions, bool) or not isinstance(repetitions, int) or repetitions < 1 or not isinstance(prereg_metrics, list):
-                    errors.append("preregistration workload or metrics are invalid")
+                if not isinstance(preregistration, Mapping):
+                    errors.append("preregistration must be an object")
                 else:
+                    freeze_digest = preregistration.get("freeze_digest")
+                    payload = {key: value for key, value in preregistration.items() if key != "freeze_digest"}
+                    frozen = Preregistration.from_payload(
+                        payload,
+                        consumed_contracts=_F01_CONSUMED_CONTRACTS,
+                        resource_policy=_F01_RESOURCE_POLICY,
+                    ).seal()
+                    if not isinstance(freeze_digest, str) or freeze_digest != frozen.freeze_digest:
+                        errors.append("preregistration freeze digest does not match canonical F01 payload")
+                    if frozen.canonical_bytes() != prereg_bytes:
+                        errors.append("preregistration bytes are not canonical F01 schema-v1 bytes")
+                    if expected_contract.get("freeze_digest") != frozen.freeze_digest:
+                        errors.append("expected freeze digest does not match F01 preregistration")
+                    if expected_contract.get("workload_digest") != payload["workload_identity"]["digest"]:
+                        errors.append("expected workload digest does not match F01 preregistration")
+                    if expected_contract.get("config_digest") != payload["configuration_identity"]["digest"]:
+                        errors.append("expected configuration digest does not match F01 preregistration")
+                    if expected_contract.get("fault_schedule_digest") != canonical_digest(payload["fault_schedule"]):
+                        errors.append("expected fault schedule digest does not match F01 preregistration")
+                    if deps != _ACCEPTED_DEPENDENCY_HEADS:
+                        errors.append("expected dependency heads do not match accepted F01/F02 candidates")
+                    if payload.get("dependency_generations") != {
+                        "F01": _ACCEPTED_DEPENDENCY_HEADS["F01"]["sha"],
+                        "F02": _ACCEPTED_DEPENDENCY_HEADS["F02"]["sha"],
+                    }:
+                        errors.append("preregistration generations do not bind accepted F01/F02 heads")
                     derived: dict[str, dict[str, Any]] = {}
-                    for item in prereg_metrics:
-                        if not isinstance(item, Mapping) or not isinstance(item.get("metric_id"), str):
-                            errors.append("preregistration metric definition is invalid")
+                    for item in payload["metrics"]:
+                        metric_id = item["name"]
+                        if metric_id not in payload["numeric_bounds"]:
+                            errors.append(f"preregistration has no numeric bound for {metric_id}")
                             continue
-                        metric_id = item["metric_id"]
-                        definition: dict[str, Any] = {
-                            "unit": item.get("unit"), "min": item.get("bound_min", 0),
-                            "max": item.get("bound_max"), "repetitions": repetitions,
-                        }
-                        if "deficit_class" in item:
-                            definition["deficit_class"] = item["deficit_class"]
                         if metric_id in derived:
                             errors.append(f"duplicate preregistration metric {metric_id}")
-                        derived[metric_id] = definition
+                        derived[metric_id] = {
+                            "unit": item["unit"],
+                            "min": 0,
+                            "max": payload["numeric_bounds"][metric_id],
+                            "repetitions": payload["fault_schedule"]["repetitions"],
+                        }
                     if derived != metrics:
                         errors.append("metric definitions are not preregistration-derived")
-            except (OSError, UnicodeDecodeError, json.JSONDecodeError, AttributeError):
+            except (OSError, UnicodeDecodeError, json.JSONDecodeError, AttributeError, TypeError, ValueError):
                 errors.append("preregistration unavailable or invalid JSON")
     for key in ("dependency_heads", "preregistration_path", "preregistration_digest", "freeze_digest", "workload_digest", "config_digest", "fault_schedule_digest", "metric_definitions"):
         if evidence.get(key) != expected_contract.get(key):
@@ -125,6 +183,10 @@ def verify_evidence(evidence: Mapping[str, Any], expected_contract: Mapping[str,
     for item in observations:
         if not isinstance(item, Mapping):
             errors.append("observation must be an object")
+            continue
+        unknown_fields = set(item) - _OBSERVATION_FIELDS
+        if unknown_fields:
+            errors.append(f"unknown observation fields: {sorted(unknown_fields)}")
             continue
         metric = item.get("metric_id")
         definition = metrics.get(metric) if isinstance(metrics, Mapping) else None

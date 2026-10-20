@@ -1,0 +1,18 @@
+{
+  "class": "RECEIPT_ASSEMBLY_SCRIPT_ERROR",
+  "error": "KeyError: 1 while assembling metrics with no raw repetitions (peak_memory, materialization_latency)",
+  "measurements_completed": true,
+  "phase": "post-observation receipt assembly",
+  "preregistration_unchanged": true,
+  "preserved_raw_carriers": [
+    "fixture_generation_wall_time.raw.json",
+    "restart_recovery_wall_time.raw.json",
+    "idempotent_duplicate_applications.raw.json",
+    "peak_memory.raw.json",
+    "materialization_latency.raw.json"
+  ],
+  "problem_id": "H3-F03-METRICS-002-RECEIPT-ASSEMBLY-001",
+  "resolution": "Assemble receipt from the captured three metric carriers; classify empty carriers NOT_OBSERVED without rerunning workloads.",
+  "schema": "h3-f03.problem.v1",
+  "time_utc": "2026-10-17T16:49:14Z"
+}

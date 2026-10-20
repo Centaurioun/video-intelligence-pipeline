@@ -1,0 +1,1 @@
+{"artifact_bytes_per_stage":64,"concurrency":1,"cost_units_per_first_stage":5,"fault":"after_side_effect_before_completion","fault_position":1,"generator":"F02 gate2.workload.generate","jobs":4,"recovery":"F02 gate2.recovery.RecoveryHarness","repetitions":2,"resource_class":"HEAVY_CPU","seed":20261017,"stages":3,"timer":"time.perf_counter_ns"}

@@ -1,0 +1,15 @@
+{
+  "class": "PREEXISTING_LAUNCH_VALIDATION_FAILURE",
+  "classification": "NOT_CAUSED_OR_REPAIRED_BY_F03_SOURCE_DIFF",
+  "command": "PYTHONPATH=src:experiments:. python -m pytest -q tests/gate2/unit/test_workload.py tests/gate2/integration/test_recovery_apparatus.py tests/scripts/test_f03_immutable_dependency_projection.py tests/scripts/test_preflight_remaining_work_launch.py tests/scripts/test_render_remaining_work_launch_pack.py tests/scripts/test_verify_remaining_work_atlas.py",
+  "failed_tests": [
+    "tests/scripts/test_verify_remaining_work_atlas.py::test_concrete_b04_transition_and_batch005_are_candidate_bound: expected B04 VERIFY_READY, observed VERIFIED",
+    "tests/scripts/test_verify_remaining_work_atlas.py::test_historical_b04_launch_snapshot_stays_immutable_during_current_verification: bootstrap version/hash/ref mismatch and missing bootstrap text in historical prompts",
+    "tests/scripts/test_verify_remaining_work_atlas.py::test_full_h1_a_through_h1_g_real_frozen_prompt_library_is_self_consistent: F03 frozen core digest differs from Atlas/index metadata",
+    "tests/scripts/test_verify_remaining_work_atlas.py::test_real_frozen_core_structured_read_scope_contains_common_authority_files: core metadata lacks read_scope"
+  ],
+  "problem_id": "H3-F03-LAUNCH-ATLAS-VERIFIER-BASELINE-001",
+  "result": "187 passed, 4 failed",
+  "schema": "h3-f03.problem.v1",
+  "scope_note": "No Atlas, prompt index, bootstrap, or launch verifier paths were changed in this worker lane."
+}

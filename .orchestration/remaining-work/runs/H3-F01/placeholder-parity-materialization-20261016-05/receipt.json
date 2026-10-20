@@ -1,0 +1,67 @@
+{
+  "schema_version": "h3-terminal-receipt.v1",
+  "task": "H3-F01-PLACEHOLDER-PARITY-MATERIALIZATION-20261016-05",
+  "task_id": "H3-F01",
+  "status": "BUILD_GREEN",
+  "base_sha": "5f65c845811af727af8c1ef92c5673669255866a",
+  "base_tree": "4c476610072bc2c14f19fe37b8aa47e9d29447bf",
+  "candidate_sha": "0ef6d90171b63a2c56d6a2966a6527a60ed1ef6d",
+  "candidate_tree": "e24db15ba9c7ec81d3f8015e64031043648305c4",
+  "candidate_parent": "843ba2126a5c29781da83ad5087c0532b33774d3",
+  "changed_paths": [
+    "schemas/gate2/measurement.json",
+    "schemas/gate2/preregistration.json",
+    "src/gate2/__init__.py",
+    "src/gate2/measure.py",
+    "src/gate2/preregistration.py",
+    "tests/gate2/integration/test_preregistration_contract.py",
+    "tests/gate2/unit/test_measure.py",
+    "tests/gate2/unit/test_preregistration.py"
+  ],
+  "materialized_input": {
+    "source_candidate_sha": "a9f79e271804d3e01a8766f6d42b62cc54556f38",
+    "source_candidate_tree": "7a3584908d6f937eb46d5eb47e2c828e022737b3",
+    "blobs": {
+      "src/gate2/__init__.py": "0b3130d09a93ed38490c7402e3b7a8973f0ed220",
+      "src/gate2/measure.py": "bc6bd386fa793557b592c990156d95cf971b7cae",
+      "src/gate2/preregistration.py": "87e134367683512e28ea905bb10d61c87b29d724",
+      "schemas/gate2/measurement.json": "c332291076ff89cd0cce18f769e5b092f555d626",
+      "schemas/gate2/preregistration.json": "e4031ab7279e31c4113a17672b3070cac32dac68",
+      "tests/gate2/unit/test_measure.py": "77b88bbe8661b79f7888e4a36a4e7f2b52a0352f",
+      "tests/gate2/unit/test_preregistration.py": "e3b80737bbe702dccdd9f5479d58161573c12f9b",
+      "tests/gate2/integration/test_preregistration_contract.py": "cc789850c6bf57307d6d32db8eff19cdd9477902"
+    }
+  },
+  "repairs": [
+    "Sealed FrozenPreregistration stores immutable canonical bytes and returns detached nested payload views, preventing post-seal mutation from invalidating freeze_digest.",
+    "Runtime and preregistration schema reject exact whole-token ASCII-case-insensitive identifier placeholders and accept embedded occurrences; recursive value-placeholder and zero-digest guards remain unchanged.",
+    "Measurement runtime uses ASCII regex semantics for decision labels so Unicode case-fold boundary characters cannot alter the ASCII token policy."
+  ],
+  "tdd": {
+    "red_command": "PYTHONPATH=src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/gate2/unit/test_measure.py tests/gate2/unit/test_preregistration.py tests/gate2/integration/test_preregistration_contract.py -k 'sealed_payload_views or identifier_fields or unicode_casefold_characters'",
+    "red_result": "23 failed, 53 passed, 137 deselected in 0.26s; failures were expected payload-mutation, placeholder parity, embedded-token semantics, and Unicode boundary regressions.",
+    "green_regression_command": "PYTHONPATH=src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/gate2/unit/test_measure.py tests/gate2/unit/test_preregistration.py tests/gate2/integration/test_preregistration_contract.py -k 'sealed_payload_views or identifier_fields or unicode_casefold_characters'",
+    "green_regression_result": "76 passed, 137 deselected in 0.10s"
+  },
+  "focused_tests": {
+    "command": "PYTHONPATH=src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/gate2/unit/test_measure.py tests/gate2/unit/test_preregistration.py tests/gate2/integration/test_preregistration_contract.py",
+    "result": "211 passed in 0.12s"
+  },
+  "diff_check": "git diff --cached --check passed before source commit; git show --check HEAD passed after source commit.",
+  "review": "Independent review not performed in this implementation lane; candidate awaits separate review frontier.",
+  "contract_deltas": [],
+  "problems": [],
+  "push_status": "NOT_PUSHED",
+  "lease": {
+    "id": "H3-F01-RUN05-LIGHTWEIGHT-CPU-LEASE-01",
+    "last_observed_status": "ACTIVE",
+    "capacity": "one LIGHTWEIGHT_CPU_TEST slot",
+    "disposition": "Release status remains H0-owned; no release action performed."
+  },
+  "signature_observation": "Commit signing was configured (commit.gpgsign=true, gpg.format=ssh). Commit creation succeeded. Local signature verification could not run because gpg.ssh.allowedSignersFile is not configured; do not infer signature validity.",
+  "signature_present": true,
+  "signature_verification": "NOT_VERIFIED",
+  "signature_verification_diagnostic": "gpg.ssh.allowedSignersFile needs to be configured and exist for ssh signature verification",
+  "native_worktree": "/Users/yusuf/.codex/worktrees/843d/video-intelligence-pipeline",
+  "branch": "codex/h3-f01-materialization-parity-20261016-05"
+}

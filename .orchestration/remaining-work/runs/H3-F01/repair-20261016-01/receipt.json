@@ -1,0 +1,55 @@
+{
+  "schema_version": "remaining-work-repair.v1",
+  "run_id": "H3-F01-SCHEMA-RUNTIME-REPAIR-20261016-01",
+  "goal_id": "H3-F01",
+  "repair_id": "schema-runtime-20261016-01",
+  "lane_id": "F01-EXCLUSIVE-REPAIR-WORKER",
+  "problem_id": "H3-F01-SCHEMA-RUNTIME-001",
+  "status": "RESOLVED",
+  "base_sha": "90c127d3926e3bb8e3c9c94025137b57e9c0d76e",
+  "base_tree": "9b786edb27bd3ac22f3934b12f2e53f5e9cbd096",
+  "branch": "codex/h3-f01-schema-runtime-repair-20261016",
+  "findings": [
+    {
+      "id": "R1",
+      "issue": "Preregistration runtime sealing accepted non-string or blank fault and metric fields despite the closed schema.",
+      "repair": "Require a nonempty string fault value; require nonempty metric name, unit, and aggregation strings, with metric name matching the schema identifier pattern."
+    },
+    {
+      "id": "R2",
+      "issue": "classification_rule.threshold runtime validation rejected numeric values allowed by schema and accepted booleans through Python's numeric subtype behavior.",
+      "repair": "Accept finite numbers or nonempty strings and reject booleans; require rule_id to match the schema identifier pattern."
+    },
+    {
+      "id": "R3",
+      "issue": "Runtime rejected empty fault_schedule.events although the schema permits an empty array.",
+      "repair": "Allow an empty list while retaining list and per-event validation."
+    }
+  ],
+  "changed_paths": [
+    "src/gate2/preregistration.py",
+    "tests/gate2/unit/test_preregistration.py",
+    "tests/gate2/integration/test_preregistration_contract.py",
+    ".orchestration/remaining-work/runs/H3-F01/repair-20261016-01/receipt.json"
+  ],
+  "schema_disposition": {
+    "path": "schemas/gate2/preregistration.json",
+    "edited": false,
+    "reason": "Existing schema already permits numeric or string thresholds, constrains fault and metric fields, applies identifier constraints to metric name and rule_id, and permits empty fault events.",
+    "blob": "59ad2406f1986007232c1870658e2bbc8d0c3e3e"
+  },
+  "blobs": {
+    "src/gate2/preregistration.py": "87e134367683512e28ea905bb10d61c87b29d724",
+    "tests/gate2/unit/test_preregistration.py": "becbd02d823c1900d6e7c7b6ef3da4daa4481bc2",
+    "tests/gate2/integration/test_preregistration_contract.py": "05f6b5c1a5639fae7652a1ebc815f5ea2104f836"
+  },
+  "verification": {
+    "authorized_command": "PYTHONPATH=src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/gate2/unit/test_measure.py tests/gate2/unit/test_preregistration.py tests/gate2/integration/test_preregistration_contract.py",
+    "focused_tests": "54 passed in 0.03s",
+    "initial_collection_attempt": "Collection initially failed because the frozen venv lacks jsonschema; removed the added dependency and reran successfully.",
+    "compileall": "/Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m compileall -q src/gate2 — PASS",
+    "diff_check": "git diff --check — PASS"
+  },
+  "open_problem_ids": [],
+  "blocker": null
+}

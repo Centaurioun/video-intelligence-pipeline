@@ -1,0 +1,37 @@
+{
+  "schema_version": "remaining-work-independent-review.v1",
+  "task_id": "H3-F03",
+  "review_id": "H3-F03-H0-PUBLICATION-REVIEW-20261017-01",
+  "reviewed_at_utc": "2026-10-17T07:39:27Z",
+  "reviewer": {
+    "kind": "independent Codex code reviewer subagent",
+    "task": "/root/f03_h0_publication_review",
+    "model_policy": "GPT-6 Luna, medium",
+    "native_thread_id": "NOT_APPLICABLE; subagent review"
+  },
+  "subject": {
+    "sha": "3e2ffc2073c1aaba381f7131e5aa2f6bd804fd00",
+    "tree": "02a805c80c967ebb0e16e2a39deb3806d3b15bf4",
+    "base_sha": "75244d786aab82520590aa2e700a21bdf83c334f",
+    "changed_path_count": 12,
+    "source_test_delta": "NONE"
+  },
+  "disposition": "ACCEPT_WITH_LIMITS",
+  "findings": [
+    "The exact two-commit candidate is metadata-only and the Atlas validator passes.",
+    "All 15 H3-F03 Atlas consumed-contract IDs resolve to matching registry fingerprints; accepted F01/F02 commit and tree identities match.",
+    "The overlay remains PREPARED_NOT_ADMITTED, execution is disabled, and the F03 Atlas state remains PLANNED.",
+    "Historical schema-v2 and signed-anchor design remains unadopted.",
+    "The initial review summary misstated the changed path count as 11; independent follow-up confirmed 12 paths. All 12 are in the reviewed orchestration/contract/registry/overlay/review-receipt scope and none is under src/ or tests/.",
+    "One pre-existing persistent_index_attempt4 registry source label is not a path despite kind GIT_BLOB; it is unchanged from the published H0 base and was not introduced by this candidate."
+  ],
+  "limits": [
+    "No F03 execution admission, verifier behavior, security-test success, resource lease, or measurement is established.",
+    "No tests or measurements were run by the reviewer.",
+    "Review is not authorization for source/test writes, preregistration manifest signing, Gate promotion, or canonical-main integration."
+  ],
+  "signature_and_scan": {
+    "subject_commit_signatures": "GOOD for both commits in the reviewed two-commit candidate",
+    "candidate_range_gitleaks": "PASS; zero findings"
+  }
+}

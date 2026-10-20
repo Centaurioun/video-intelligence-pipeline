@@ -1,0 +1,42 @@
+{
+  "schema_version": "remaining-work-independent-review.v1",
+  "task_id": "H3-F03",
+  "review_id": "H3-F03-CORE-V1.0.1-REVIEW-20261017-01",
+  "reviewer": {
+    "kind": "independent Codex subagent",
+    "task": "/root/f03_core_v101_review",
+    "model_policy": "GPT-6 Luna, medium",
+    "native_thread_id": "NOT_OBSERVED"
+  },
+  "subject": {
+    "core_version": "h3-f03-core-v1.0.1",
+    "files": {
+      ".orchestration/remaining-work/prompts/H3-F03/v1.0.1/core.md": {
+        "sha256": "92f1bb19664cc15dab742b245bd6bde59a93401f1dd85b668b5d4a03c039896c",
+        "git_blob": "ee86b4f335a711f100950092e82832915ca68e84"
+      },
+      ".orchestration/remaining-work/prompts/H3-F03/v1.0.1/core.json": {
+        "sha256": "2150d5f786e3fb5704e4f87bee41755deb1163397fd5efb86df84b9f39f35c98",
+        "git_blob": "0f7fed72f573caeb86ed4d3ac295247d60fc24fc"
+      },
+      ".orchestration/remaining-work/reconciliation/h3-f03-contract-reconciliation-20261017.json": {
+        "sha256": "931a071ccb154911c6ede868e94d1bf748557d085deaa2c81b96a63ee90b8ecd",
+        "git_blob": "c3c197713a51ba4ae8c851f03281a924677cf98d"
+      }
+    }
+  },
+  "disposition": "ACCEPT_WITH_LIMITS",
+  "findings": [
+    "Exact file SHA-256 and Git blob identities match the reviewed subject; JSON files parse.",
+    "H0 base/tree and accepted F01/F02 commit/tree identities match; F01 is an ancestor of H0 and F02 is correctly treated as a separate immutable dependency.",
+    "The core explicitly maps current implementation contracts, F01 v1 payload fields, metric/repetition mapping, retired module responsibilities, and the design-only status of v1.1.5.",
+    "The documents do not claim signatures, trusted timestamps, anti-replay, or passing verifier security; they require the applicable security checks before measurement."
+  ],
+  "limits": [
+    "Reviewer did not independently inspect the F01/F02 acceptance source records or the v1.1.5 proposal and review receipts; these are internally cited in the reconciliation documents.",
+    "This review accepts the documentary contract reconciliation only. It is not F03 task admission, source-code review, test evidence, measurement evidence, a resource lease, or signer/key authorization.",
+    "It is sufficient to prepare an exact launch overlay, but not to begin execution or measurement."
+  ],
+  "tests_or_measurements": "NONE",
+  "source_changes": "NONE"
+}

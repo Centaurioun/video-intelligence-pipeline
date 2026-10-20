@@ -10,11 +10,15 @@ from gate2.workload import WorkloadError, WorkloadSpec, generate
 
 
 IDENTITY = {
-    "f01_sha": "cf8567cbbba321e79059b5e029e58c326dee9d01",
+    "f01_sha": "345f9526d54f4fbd582c15f4f0b613bc8ab3996e",
     "c04_sha": "5d482a1016b97d663c57ad31d8bac21c19c8c799",
     "e05_sha": "e52b91d38a9f9c6651a4203eccbe59b03d908905",
     "config_digest": "a" * 64,
 }
+
+
+def test_default_fixture_binds_accepted_f01_sha():
+    assert IDENTITY["f01_sha"] == "345f9526d54f4fbd582c15f4f0b613bc8ab3996e"
 
 
 def spec(**changes):

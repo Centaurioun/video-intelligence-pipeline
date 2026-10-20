@@ -1,0 +1,41 @@
+{
+  "schema_version": "remaining-work-independent-review.v1",
+  "task_id": "H3-F03",
+  "review_id": "H3-F03-CORE-V1.0.1-REVIEW-20261017-02",
+  "reviewer": {
+    "kind": "independent Codex subagent",
+    "task": "/root/f03_core_v101_review",
+    "model_policy": "GPT-6 Luna, medium",
+    "native_thread_id": "NOT_OBSERVED"
+  },
+  "disposition": "ACCEPT_WITH_LIMITS",
+  "subjects": {
+    ".orchestration/remaining-work/prompts/H3-F03/v1.0.1/core.md": {
+      "sha256": "278a6e6a6b44e6d392370803cff4257391e5c972595476cf77ebfd8538c51bd7",
+      "git_blob": "6e9669c393e470c58f4b4e8957c46aa17289ccd1"
+    },
+    ".orchestration/remaining-work/prompts/H3-F03/v1.0.1/core.json": {
+      "sha256": "57b788ca2500ad8b6bfb7c23f3783bdd2f60f0bb4581f129ffebb1920bff2dd7",
+      "git_blob": "6f170ffcdaa0ecd8ddf6fa2ffd5fa17722ee189a"
+    },
+    ".orchestration/remaining-work/reconciliation/h3-f03-contract-reconciliation-20261017.json": {
+      "sha256": "96bbad1c64ac985dc34c69a86d2eeb5b0108ea6fec004752a0cffd2b610af3ec",
+      "git_blob": "91aaf0f5de8e36a001ef265de3edd14dc62dff3a"
+    },
+    ".orchestration/remaining-work/prompts/H3-F03/overlay-successor-001.json": {
+      "sha256": "7c9e25cbd3720eb98deb54947a5925257ad0b10821043ccefdf4764e732a746e",
+      "git_blob": "eca8330d46756abee2365c32968d260fdf414f37"
+    }
+  },
+  "findings": [
+    "All four SHA-256 and Git blob bindings match current exact bytes; overlay dependency/base identities cross-bind to core and reconciliation.",
+    "F01 and F02 commit/tree pairs are consistent; F02 remains a separate immutable dependency.",
+    "Overlay is PREPARED_NOT_ADMITTED and execution_authorized_now=false. Candidate worktree, writer ownership, preflight, HEAVY_CPU lease, test lease, and F01 v1 verifier security tests remain pending or not granted."
+  ],
+  "limits": [
+    "Documentary contract and overlay review only; no task admission, source/test review, test execution, measurement, lease issuance, cryptographic preregistration operation, or signer/key authorization.",
+    "The reviewer did not independently inspect the underlying F01/F02 acceptance receipts or v1.1.5 design/review receipts; their status remains bound by cited immutable artifacts and the first limited review record."
+  ],
+  "tests_or_measurements": "NONE",
+  "source_changes": "NONE"
+}

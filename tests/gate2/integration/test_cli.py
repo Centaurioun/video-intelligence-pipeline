@@ -117,6 +117,29 @@ def test_decide_is_deterministic_and_emits_fixed_safety_flags(
     assert all(row["adopted"] is False for row in first["mechanisms"])
 
 
+def test_decision_rows_receive_candidate_identity_from_verified_evidence(
+    capsys: pytest.CaptureFixture[str], tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    evidence_path, contract_path = _fixtures(tmp_path)
+    seen: dict = {}
+
+    def decision(**kwargs):
+        seen.update(kwargs)
+        return SimpleNamespace(to_dict=lambda: {
+            "disposition": "BR-1", "disposition_digest": "f" * 64,
+            "mechanisms": [],
+        })
+
+    monkeypatch.setattr(cli, "decide", decision)
+    monkeypatch.setattr(cli, "verify_evidence", lambda *_args, **_kwargs: {"verified": True, "errors": []})
+    assert cli.main(["decide", "--input", str(evidence_path), "--contract", str(contract_path)]) == 0
+    capsys.readouterr()
+    row = seen["observations"]["restart_recovery_wall_time"][0]
+    assert row["dependency_id"] == "H3-F02"
+    assert row["candidate_sha"] == "3" * 40
+    assert row["candidate_tree"] == "4" * 40
+
+
 def test_decision_request_cannot_supply_mechanism_field(
     capsys: pytest.CaptureFixture[str], tmp_path: Path,
 ) -> None:

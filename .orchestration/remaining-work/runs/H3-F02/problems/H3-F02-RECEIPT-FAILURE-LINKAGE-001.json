@@ -1,0 +1,33 @@
+{
+  "schema_version": "remaining-work-problem.v1",
+  "problem_id": "H3-F02-RECEIPT-FAILURE-LINKAGE-001",
+  "task_id": "H3-F02",
+  "status": "OPEN",
+  "root_cause_family": "E05_REFUSAL_RECEIPT_EVIDENCE_LINKAGE",
+  "priority": "P2",
+  "detected_by": "independent feature review thread 01a143de-6d3b-77f3-8875-6ba528649a41",
+  "candidate_sha": "dfd34d95d28600e29c4eb26edb7e130dfbde200a",
+  "candidate_tree": "4eda8af6d1149f407cc4d709db00285866edd061",
+  "finding": {
+    "path": "tests/gate2/integration/test_recovery_apparatus.py",
+    "severity": "P2",
+    "summary": "Test triggers ATTEMPT_MISMATCH, then hand-authors a REFUSED receipt without binding the actual verifier failure evidence into the receipt consumed by recovery."
+  },
+  "authorized_repair": {
+    "authority": "Owner direct authorization in current Goal follow-up question reply; one isolated test-only repair.",
+    "exclusive_write_paths": [
+      "tests/gate2/integration/test_recovery_apparatus.py",
+      ".orchestration/remaining-work/runs/H3-F02/"
+    ],
+    "prohibited": [
+      "all product source writes",
+      "all other test writes",
+      "canonical-main integration",
+      "Gate promotion",
+      "protected media",
+      "provider/model/network operation"
+    ],
+    "acceptance_condition": "Capture the exact verify_preview failure, derive and bind its identity/digest into the refused receipt consumed by RecoveryHarness, and assert refusal occurs before SQLite/C04 writes."
+  },
+  "status_note": "Historical candidate dfd34d9 remains preserved with NEEDS_WORK review. Its existing delta includes src/gate2/faults.py and tests/gate2/unit/test_faults.py; those paths are read-only in this one-path repair. Candidate-wide acceptance remains pending."
+}
