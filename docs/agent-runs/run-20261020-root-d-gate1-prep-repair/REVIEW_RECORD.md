@@ -1,75 +1,55 @@
-# Independent Review Record — Gate-1 Documentation-Repair Candidate
+# Independent Review Record — Gate-1 Repair Packet and r5 Documentation Candidate
 
-**Reviewer route:** DeepSeek-V4.1-Flash (`deepseek-official/deepseek-flash`), reasoning **Low**, read-only worker.
-**Reviews received:** two independent read-only reviews.
-- Controlling (stricter): `ACCEPT_WITH_ISSUES` — 0 blocking, 4 material, 4 minor; reviewed HEAD `48a57f6d…`.
-- Secondary: `ACCEPT` — 0 blocking; reviewed HEAD `51409504f`.
-**Current documentation candidate (r5, reviewed):** `2ec314d5e20fd37800da2c51822f47ce293ec29a` / tree
-`852fbdb5bd5a18b98a0ec8bef67ef00ffaf54830`; benchmark-pack tree `8501ddc2ea821e58d0d3b88d70e461a0c11c89c8`.
-**Superseded candidates:** r4 `c5f25f2b…` (tree `43823a47…`), r3 `bec21c64e…` (tree `49c6c17c4…`).
-**Earlier candidate:** `bec21c64e` / tree `49c6c17c4…` (pack `c4f60927…`), preserved as history.
-**Authorized base:** `0b312e8e325fa66614a80f64aa7c0a4cf5aa0824` / tree `e215b0615fd467bac2f2ac01956584dd5f07f694`
+**Run:** `run-20261020-root-d-gate1-prep-repair`
+**Reviewer route:** all reviews DeepSeek-V4.1-Flash (`deepseek-official/deepseek-flash`), reasoning **Low**, read-only.
+**Frozen r5 candidate:** `2ec314d5e20fd37800da2c51822f47ce293ec29a` / tree
+`852fbdb5bd5a18b98a0ec8bef67ef00ffaf54830`; benchmark-pack tree
+`8501ddc2ea821e58d0d3b88d70e461a0c11c89c8`; authorized base `0b312e8e325fa66614a80f64aa7c0a4cf5aa0824`.
+**Detailed r5 evidence:** `R5_REVIEW_EVIDENCE.md`.
 
-## r4→r5 correction cycle
+## Review history (verified, chronologically ordered)
 
-The r4 candidate review (`ACCEPT_WITH_ISSUES`: 1 material, 6 minor) confirmed **all eight r3 findings resolved** and
-scope/labelling PASS, then raised seven small follow-ups. All were corrected in r5:
-register authority block phase-labelled (pre-grant determination + received grant); README §1/§2 phase labels;
-attachment synced to committed B10 with the auditor rejecting divergence; B16 note label corrected to r4 and H08 now
-freezes N1; `c14n_check.py` implements per-artifact composite CSV keys; receipt vocabulary unified to
-`IMPLEMENTED_IN_CANDIDATE`. A final review of r5 was requested.
+| # | Reviewed artifact | Identity | Verdict | Follow-up |
+| --- | --- | --- | --- | --- |
+| 1 | r1 repair packet | snapshot commit `e9251c91c` (r1 digests) | `ACCEPT_WITH_ISSUES` — 8 MATERIAL, 7 MINOR | corrected in packet r2 |
+| 2 | r2 repair packet | snapshot commit `0b312e8e3` (r2 digests) | `R2_HAS_ISSUES` — 0 blocking, 4 residual, 4 new | corrected in packet r3 |
+| 3 | r3 documentation candidate | HEAD `48a57f6d…`; candidate `bec21c64e…` | controlling `ACCEPT_WITH_ISSUES` — 4 MATERIAL, 8 MINOR total (4M/4m + 4 new); secondary review `ACCEPT` | corrected in candidate r4 |
+| 4 | r4 documentation candidate | HEAD `f2136ae8…`; candidate `c5f25f2b…` | `ACCEPT_WITH_ISSUES` — 1 MATERIAL, 6 MINOR; all eight r3 findings verified RESOLVED | corrected in candidate r5 |
+| 5 | r5 documentation candidate | HEAD `d8f93d4a…`; candidate `2ec314d5…` | `ACCEPT_WITH_ISSUES` (`RETURNED_IN_SESSION`) — 6/7 prior items RESOLVED, 1 ledger item open; 3 ledger defects | ledger fixes in `0897b2c7`; §10 fixed in this ledger close |
+| 6 | r5 documentation candidate (**durable evidence**) | candidate `2ec314d5…`; pack tree `8501ddc2…`; worktree HEAD `0897b2c7…` | `ACCEPT_WITH_ISSUES` (`DURABLE_INDEPENDENT`) — **1 MATERIAL** (R5-M1), 5 MINOR | **open — requires new bounded docs-repair grant or Owner deviation acceptance** |
 
-## Controlling verdict and r4 disposition
+## r3 candidate findings and disposition (preserved)
 
-The controlling verdict was `ACCEPT_WITH_ISSUES` (0 blocking, 4 material, 4 minor). Every reported defect was
-adjudicated and corrected in r4:
+The controlling r3 verdict was `ACCEPT_WITH_ISSUES` (0 blocking, 4 MATERIAL, 4 MINOR); all eight were corrected in r4:
+README §6/§7 phase scoping; register disposition states; B06 exemplar alias; B18 per-artifact CSV sort keys;
+`c14n_check.py` domain table; B10 `judgment_id`; B16 decision box; B11 schema `$id` version.
 
-| # | Severity | Defect | r4 disposition |
-| --- | --- | --- | --- |
-| 1 | MATERIAL | README §6/§7 claimed only ledger changed / benchmarks unchanged | **FIXED** — phase-scoped claims; Phase 2 explicitly lists the 16+3 changed docs |
-| 2 | MATERIAL | Register dispositions still `DESIGN_COMPLETE_NOT_WRITTEN` | **FIXED** — `IMPLEMENTED_IN_CANDIDATE`; freeze_status `REPAIRED_PROPOSED` with `B16 BLOCKED` |
-| 3 | MATERIAL | B06 exemplar `hit_id` violated the derived alias | **FIXED** — `Q001:SMP000001`; harness now asserts the rule |
-| 4 | MATERIAL | B18 CSV sort key underspecified for `B17a` | **FIXED** — explicit per-artifact keys incl. B17a |
-| 5 | MINOR | `c14n_check.py` domain table incomplete | **FIXED** — six domains added; self-tests PASS |
-| 6 | MINOR | BQ-16 `judgment_id` not implemented in B10 | **FIXED** — optional `judgment_id` added to the hit contract |
-| 7 | MINOR | B16 decision box unmarked | **FIXED** — `BLOCKED_DO_NOT_RUN` recorded with a no-execution note |
-| 8 | MINOR | B11 schema `$id` version vs `schema_version` | **FIXED** — `run-manifest-schema:v2` |
+## r4 candidate findings and disposition (preserved)
 
-The secondary review's `ACCEPT` remains recorded; the controlling review's issues were resolved before this record.
-A new independent review of the r4 candidate is requested and its verdict will be appended.
+r4 review confirmed **all eight r3 findings RESOLVED** and scope/labelling PASS, raising seven follow-ups; all were
+corrected in r5: register authority block phase-labelling; README §1/§2 phase labels; attachment/auditor sync for the
+B10 v3 schema; B16 r4 label + N1 in H08; `c14n_check.py` composite CSV keys; receipt vocabulary.
 
-## Secondary verdict (r3 candidate)
+## r5 candidate: current review state
 
-`ACCEPT` — no blocking or material defects.
+- `RETURNED_IN_SESSION` review: all previously reported benchmark-container findings verified resolved except one
+  ledger item; its three ledger defects are fixed (`0897b2c7` + this commit). Scripts all PASS; scope PASS.
+- `DURABLE_INDEPENDENT` review: **one MATERIAL finding remains in the frozen pack** — `B11_run-manifest.schema.json`
+  `estimand_plan` enum and the `B11` template placeholder omit the documented default `THREE_ARM_FULL` required by
+  `B13:28`/`B12:38`/`B16:134` and BQ-05, so a frozen manifest using the documented default fails validation (BQ-05
+  is not closed end-to-end). Four MINOR naming/mirror findings are listed in `R5_REVIEW_EVIDENCE.md` §2.
+- `ACCEPT_WITH_LIMITS` is not supportable as-is** while R5-M1 is open.
+- Ledger correction: `B16` records `[x] BLOCKED_DO_NOT_RUN` with the ready box unchecked; earlier ledger wording that
+  claimed both boxes were unchecked was itself corrected here.
 
-## Evidence observed by the reviewer
+## Disposition and limits
 
-| Check | Result |
-| --- | --- |
-| `build_b10_v3.py` (v3 delta audit, no undocumented drift, meta-valid) | PASS |
-| `instance_test.py` (positive v3 instance + 6 negative controls) | PASS |
-| `c14n_check.py` (`vip-c14n-v1` self-tests) | PASS |
-| `join_check.py` (identity/join fixture, 0 alias/unresolved/conflict/unjudged) | PASS |
-| `check_candidate_docs.py` (predicate IDs, provisional labels, pins, cross-refs, B04/B17, B16 state) | PASS |
-| Scope: changed paths = 19 authorized benchmark docs + run-directory evidence only | PASS |
-| `B04`/`B17` byte-identical to base (`5a61cc29…`, `f47143a4…`) | PASS |
-| `B16` state: `BLOCKED_DO_NOT_RUN`; ready box unchecked | PASS |
-| Provisional labels for A4/DG1/M1/H1 (PROVISIONAL_DESIGN + OWNER_DECISION_PENDING) | PASS |
-| `B10` v3 / `B11` v3 pins | PASS |
-| No execution/model/provider/media/winner claim introduced | PASS |
+**Disposition:** `REVIEW_COMPLETE_ACCEPT_WITH_ISSUES` — the r5 documentation candidate is **not accepted as-is**;
+`G1-DOCS-ADOPT` is **not ready for Owner review**. No benchmark document was modified by this ledger-close grant.
 
-**Informational note (no change required):** both `B16` decision boxes are unchecked, which is the correct
-pre-execution template state because no freeze is being performed. A recorded `freeze_status` is only expected when
-a real pre-execution freeze is attempted; that remains blocked.
+Any acceptance, if later granted, carries the durable reviewer's limits verbatim:
 
-## Scope of this acceptance
-
-This acceptance is limited to the **documentation-repair candidate**. It does not authorize benchmark execution,
-empirical threshold adoption, model/media/provider activity, winner selection, Gate promotion, canonical-main
-integration, or PR publication. `B16` remains `BLOCKED_DO_NOT_RUN`; the hard stop before authentic V2 SigLIP2 Base
-validation remains in force.
-
-## Follow-up needed
-
-None for the candidate itself. The 15 provisional Owner decisions remain open and are listed in
-`REPAIR_RECEIPT.md` §7 and `NEXT_AUTHORIZATION_PACKET.md` §2.
+> Documentation-repair acceptance only for `2ec314d5` / pack `8501ddc2`: no benchmark execution and no
+> model/media/provider/network authority; no empirical threshold, band, or Winner adoption; 15 provisional Owner
+> decisions remain pending (A4,A5,A6,A9,N1,N2,N3,H1,E2,DG1,V2,NF1,M1,B1,B2); B16 = `BLOCKED_DO_NOT_RUN`; no Gate
+> promotion, canonical-main integration, or PR publication. Any benchmark-doc change requires fresh review.

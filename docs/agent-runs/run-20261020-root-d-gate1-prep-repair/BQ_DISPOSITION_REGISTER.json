@@ -182,7 +182,9 @@
     "disposition_counts": {
       "IMPLEMENTED_IN_CANDIDATE": 16
     },
-    "owner_decision_items": 32
+    "owner_decision_items": 32,
+    "grounded_decisions": 17,
+    "provisional_decisions_pending": 15
   },
   "dispositions": [
     {
@@ -1134,12 +1136,56 @@
       "detail_ref": "REVIEW_RECORD.md"
     },
     "r4_review": {
-      "scope": "r4 corrected candidate",
-      "status": "PENDING"
+      "scope": "r4 corrected candidate (docs c5f25f2b / pack 93a7eedc)",
+      "reviewer_route": "DeepSeek-V4.1-Flash / low / read-only",
+      "status": "COMPLETED_ACCEPT_WITH_ISSUES",
+      "verdict": "ACCEPT_WITH_ISSUES",
+      "counts": {
+        "material": 1,
+        "minor": 6
+      },
+      "prior_findings": "all eight r3 findings verified RESOLVED",
+      "corrections": "all seven follow-ups corrected in r5"
     },
     "r5_review": {
-      "scope": "r5 corrected candidate",
-      "status": "PENDING"
+      "scope": "r5 frozen candidate (docs 2ec314d5 / pack 8501ddc2)",
+      "reviewer_route": "DeepSeek-V4.1-Flash / low / read-only",
+      "evidence_class": "RETURNED_IN_SESSION",
+      "reviewed_head": "d8f93d4a242dc7422efff5ab5ae5b5e370ba005c",
+      "status": "COMPLETED_ACCEPT_WITH_ISSUES",
+      "verdict": "ACCEPT_WITH_ISSUES",
+      "counts": {
+        "material": 0,
+        "minor": 3,
+        "ledger_defects": 3
+      },
+      "detail_ref": "R5_REVIEW_EVIDENCE.md §1"
+    },
+    "ledger_close_review": {
+      "scope": "durable independent verification of the frozen r5 candidate for G1-DOCS-LEDGER-CLOSE",
+      "reviewer_route": "DeepSeek-V4.1-Flash / low / read-only",
+      "evidence_class": "DURABLE_INDEPENDENT",
+      "reviewed_candidate": "2ec314d5e20fd37800da2c51822f47ce293ec29a",
+      "reviewed_pack_tree": "8501ddc2ea821e58d0d3b88d70e461a0c11c89c8",
+      "worktree_head": "0897b2c77a2f75ad6e2656348e9613477d555989",
+      "status": "COMPLETED_ACCEPT_WITH_ISSUES",
+      "verdict": "ACCEPT_WITH_ISSUES",
+      "counts": {
+        "material": 1,
+        "minor": 5
+      },
+      "open_findings": [
+        "R5-M1",
+        "R5-m1",
+        "R5-m2",
+        "R5-m3",
+        "R5-m4"
+      ],
+      "accept_with_limits_supportable": false,
+      "scope_verdict": "PASS",
+      "ledger_only_final_fixes": true,
+      "scripts": "all five committed validation scripts PASS",
+      "detail_ref": "R5_REVIEW_EVIDENCE.md §2"
     }
   },
   "docs_candidate": {
@@ -1159,7 +1205,7 @@
       }
     ],
     "base_r2_candidate": "0b312e8e325fa66614a80f64aa7c0a4cf5aa0824",
-    "classification": "REPAIRED_PROPOSED",
+    "classification": "REPAIRED_PROPOSED_REVIEW_OPEN",
     "changed_paths": {
       "modified": 16,
       "added": 3,
@@ -1190,5 +1236,43 @@
       "c14n per-artifact keys",
       "receipt vocabulary"
     ]
+  },
+  "open_material_findings": [
+    {
+      "id": "R5-M1",
+      "severity": "MATERIAL",
+      "location": "docs/benchmarks/siglip-three-way/B11_run-manifest.schema.json (estimand_plan enum, both occurrences) and B11_benchmark-run-manifest-template.yaml (placeholder)",
+      "finding": "estimand_plan enum {ITT_FROZEN_DENOM, REDUCED_TWO_ARM} and template placeholder omit THREE_ARM_FULL required as default by B13/B12/B16 and BQ-05; a frozen manifest using the documented default fails validation.",
+      "consequence": "BQ-05 is not closed end-to-end; ACCEPT_WITH_LIMITS is not supportable; G1-DOCS-ADOPT not ready.",
+      "required_action": "new bounded docs-repair grant to add THREE_ARM_FULL (both enums + placeholder) and the four MINOR alignment fixes, or explicit Owner acceptance of the deviation."
+    }
+  ],
+  "open_minor_findings": [
+    {
+      "id": "R5-m1",
+      "location": "B12:292, B13:311",
+      "finding": "frame_extraction_digest vs canonical frame_extraction_manifest_digest"
+    },
+    {
+      "id": "R5-m2",
+      "location": "B15:77, B14:124",
+      "finding": "judgment_status=MISSING undefined in B05/B10 enum"
+    },
+    {
+      "id": "R5-m3",
+      "location": "B13:68,90",
+      "finding": "secondary hierarchy omits Recall@5/10 and Irrelevant@5"
+    },
+    {
+      "id": "R5-m4",
+      "location": "B15:154-166",
+      "finding": "audit receipt omits sampling_policy_digest, selected_stream_policy_digest, run_manifest_template_version"
+    }
+  ],
+  "review_disposition": {
+    "state": "REVIEW_COMPLETE_ACCEPT_WITH_ISSUES",
+    "accepted_as_is": false,
+    "g1_docs_adopt_ready": false,
+    "reason": "R5-M1 material contract contradiction in frozen docs"
   }
 }
