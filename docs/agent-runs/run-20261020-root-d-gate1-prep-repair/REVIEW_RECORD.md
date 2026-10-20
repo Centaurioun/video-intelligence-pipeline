@@ -38,7 +38,7 @@ B10 v3 schema; B16 r4 label + N1 in H08; `c14n_check.py` composite CSV keys; rec
   `estimand_plan` enum and the `B11` template placeholder omit the documented default `THREE_ARM_FULL` required by
   `B13:28`/`B12:38`/`B16:134` and BQ-05, so a frozen manifest using the documented default fails validation (BQ-05
   is not closed end-to-end). Four MINOR naming/mirror findings are listed in `R5_REVIEW_EVIDENCE.md` §2.
-- `ACCEPT_WITH_LIMITS` is not supportable as-is** while R5-M1 is open.
+- `ACCEPT_WITH_LIMITS` is not supportable as-is while R5-M1 is open.
 - Ledger correction: `B16` records `[x] BLOCKED_DO_NOT_RUN` with the ready box unchecked; earlier ledger wording that
   claimed both boxes were unchecked was itself corrected here.
 

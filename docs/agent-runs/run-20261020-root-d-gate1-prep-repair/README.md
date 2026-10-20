@@ -217,11 +217,11 @@ Validation is reproducible via `attachments/validation/README_VALIDATION.md` (Py
 | `REPAIR_GRANT_REQUEST.md` | `5f3bba6c9c6f911c2572a8413bfb623c94c7e1564ca64215de7239e21bb5ee00` |
 | `attachments/B10_result-schema.v3.proposal.json` | `e22147b6eff772db356e02855dbf3422e675b7a819ce262b1995c5ddfbac8b41` |
 | `REPAIR_RECEIPT.md` | `7f26bf59a257e3c24494d372b9033835220a585ff700dbb52512a7c4351eaf6b` |
-| `REVIEW_RECORD.md` | `7bd62b2939238b6b67c9091eb71495de76cb0fd70ad25e0048556c8fc796877e` |
+| `REVIEW_RECORD.md` | `20bfcb8142a5cdf3f31af26e326bba20fa6170db22f146cc39453f5361af5fcc` |
 | `R5_REVIEW_EVIDENCE.md` | `e0d40400d401f4e42a748c2fd23d32ab17e685e3b91780669ec277840c5e8bf0` |
 | `NEXT_AUTHORIZATION_PACKET.md` | `9edc2d4d641ce41de07d32021d61f0f469088f8f5d6142254db337c08df630db` |
 
-Frozen r5 documentation candidate: `2ec314d5e20fd37800da2c51822f47ce293ec29a` / tree `852fbdb5bd5a18b98a0ec8bef67ef00ffaf54830` (pack `8501ddc2ea821e58d0d3b88d70e461a0c11c89c8`). Superseded r4 `c5f25f2b…`, r3 `bec21c64e…` preserved. Review state is recorded in §10 and `R5_REVIEW_EVIDENCE.md`: two independent r5 reviews, both `ACCEPT_WITH_ISSUES`; one MATERIAL open (`R5-M1`); `ACCEPT_WITH_LIMITS` is not supportable; `G1-DOCS-ADOPT` is not ready. No benchmark document was modified by this ledger close.
+Frozen r5 documentation candidate: `2ec314d5e20fd37800da2c51822f47ce293ec29a` / tree `852fbdb5bd5a18b98a0ec8bef67ef00ffaf54830` (pack `8501ddc2ea821e58d0d3b88d70e461a0c11c89c8`). Superseded r4 `c5f25f2b…`, r3 `bec21c64e…` preserved. Review state is recorded in §10 and `R5_REVIEW_EVIDENCE.md`: two independent r5 reviews, both `ACCEPT_WITH_ISSUES`; one MATERIAL open (`R5-M1`); `ACCEPT_WITH_LIMITS` is not supportable; `G1-DOCS-ADOPT` is not ready. Independent verification of this evidence-only ledger-close commit: ACCEPT. No benchmark document was modified.
 
 ---
 
