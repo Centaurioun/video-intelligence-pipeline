@@ -31,7 +31,7 @@ def observation(metric_id="restart_recovery_ms", *, status="MEASURED", value=5,
     return item
 
 
-def run(**overrides):
+def decision_args(**overrides):
     args = {
         "bounds": {"restart_recovery_ms": 10},
         "observations": {"restart_recovery_ms": observation()},
@@ -42,6 +42,13 @@ def run(**overrides):
         "evidence_valid": True,
     }
     args.update(overrides)
+    return args
+
+
+def run(**overrides):
+    args = decision_args(**overrides)
+    if "expected_repetitions" not in args:
+        args["expected_repetitions"] = {metric: 1 for metric in args["bounds"]}
     return decide(**args)
 
 
@@ -147,3 +154,101 @@ def test_unmet_preconditions_and_mechanism_preselection_are_closed():
         pass
     else:
         raise AssertionError("decision API must reject request-side mechanism preselection")
+
+
+# --- F03-GAP-A: exact repetition coverage is mandatory and fail-closed ---
+
+
+def test_repetition_requirements_missing_fails_closed():
+    result = decide(**decision_args())
+    assert result.disposition is Disposition.PROTOCOL_INVALID
+    assert not result.mechanism_eligible
+
+
+def test_repetition_requirements_empty_incomplete_or_superset_fails_closed():
+    assert run(expected_repetitions={}).disposition is Disposition.PROTOCOL_INVALID
+    assert run(expected_repetitions={"other_metric": 1}).disposition is Disposition.PROTOCOL_INVALID
+    assert run(bounds={"restart_recovery_ms": 10, "startup_open_ms": 20},
+               observations={"restart_recovery_ms": observation(),
+                             "startup_open_ms": observation("startup_open_ms")},
+               classification={"restart_recovery_ms": DeficitClass.C5},
+               expected_repetitions={"restart_recovery_ms": 1}).disposition is Disposition.PROTOCOL_INVALID
+    assert run(expected_repetitions={"restart_recovery_ms": 1, "unnamed_extra": 1}
+               ).disposition is Disposition.PROTOCOL_INVALID
+
+
+def test_repetition_requirements_malformed_fails_closed():
+    for malformed in (True, False, 0, -1, 1.0, "2", None):
+        result = run(expected_repetitions={"restart_recovery_ms": malformed})
+        assert result.disposition is Disposition.PROTOCOL_INVALID, malformed
+
+
+def test_incomplete_measured_carriers_never_produce_clean_negative():
+    one_of_two = [observation(repetition=1, value=5)]
+    result = run(observations={"restart_recovery_ms": one_of_two},
+                 expected_repetitions={"restart_recovery_ms": 2})
+    assert result.disposition is Disposition.INSUFFICIENT_OBSERVABILITY
+    assert result.disposition is not Disposition.NO_DEFICIT_OBSERVED
+    wrong_sequence = [observation(repetition=2, value=5)]
+    result = run(observations={"restart_recovery_ms": wrong_sequence},
+                 expected_repetitions={"restart_recovery_ms": 2})
+    assert result.disposition is Disposition.INSUFFICIENT_OBSERVABILITY
+
+
+# --- F03-GAP-B: reproduction derived from complete repetition carriers ---
+
+
+def test_single_repetition_crossing_is_not_reproduced():
+    rows = [observation(repetition=1, value=50), observation(repetition=2, value=5)]
+    result = run(observations={"restart_recovery_ms": rows},
+                 expected_repetitions={"restart_recovery_ms": 2})
+    assert result.disposition is Disposition.DEFICIT_NOT_REPRODUCED
+    assert not result.mechanism_eligible
+
+
+def test_all_repetitions_crossing_remains_reproduction_eligible_without_adoption():
+    rows = [observation(repetition=1, value=50), observation(repetition=2, value=60)]
+    result = run(observations={"restart_recovery_ms": rows},
+                 expected_repetitions={"restart_recovery_ms": 2})
+    assert result.disposition is Disposition.MECHANISM_ELIGIBLE_FOR_LATER_EVALUATION
+    assert result.mechanism_eligible
+    assert all(row["adoption"] is False for row in result.mechanisms)
+
+
+def test_caller_flag_cannot_create_reproduction():
+    rows = [observation(repetition=1, value=50), observation(repetition=2, value=5)]
+    result = run(observations={"restart_recovery_ms": rows},
+                 expected_repetitions={"restart_recovery_ms": 2},
+                 crossing_reproduced=True)
+    assert result.disposition is Disposition.DEFICIT_NOT_REPRODUCED
+    assert not result.mechanism_eligible
+
+
+def test_caller_flag_veto_blocks_reproduced_crossing():
+    rows = [observation(repetition=1, value=50), observation(repetition=2, value=60)]
+    result = run(observations={"restart_recovery_ms": rows},
+                 expected_repetitions={"restart_recovery_ms": 2},
+                 crossing_reproduced=False)
+    assert result.disposition is Disposition.DEFICIT_NOT_REPRODUCED
+
+
+def test_unreproduced_crossing_with_missing_carrier_stays_fail_closed():
+    observations = {
+        "restart_recovery_ms": [observation(repetition=1, value=50),
+                                observation(repetition=2, value=5)],
+        "startup_open_ms": observation("startup_open_ms", status="NOT_OBSERVED", repetition=1),
+    }
+    result = run(bounds={"restart_recovery_ms": 10, "startup_open_ms": 20},
+                 observations=observations,
+                 classification={"restart_recovery_ms": DeficitClass.C5},
+                 expected_repetitions={"restart_recovery_ms": 2, "startup_open_ms": 1})
+    assert result.disposition is Disposition.DEFICIT_NOT_REPRODUCED
+    assert not result.mechanism_eligible
+
+
+def test_complete_clean_negative_still_reachable_with_full_repetitions():
+    rows = [observation(repetition=1, value=5), observation(repetition=2, value=6)]
+    result = run(observations={"restart_recovery_ms": rows},
+                 expected_repetitions={"restart_recovery_ms": 2})
+    assert result.disposition is Disposition.NO_DEFICIT_OBSERVED
+    assert not result.mechanism_eligible

@@ -230,24 +230,46 @@ def decide(*, bounds: Mapping[str, float], observations: Mapping[str, Any],
             return _result(Disposition.PROTOCOL_INVALID, "metric identity or bound is invalid")
         checked_bounds[metric_id] = float(bound)
 
+    # Repetition completeness is part of the frozen protocol identity: every
+    # bound metric must declare a positive repetition requirement, otherwise a
+    # clean negative could be derived from partial preregistered coverage.
+    if (not isinstance(expected_repetitions, Mapping)
+            or set(expected_repetitions) != set(checked_bounds)):
+        return _result(Disposition.PROTOCOL_INVALID,
+                       "expected repetition coverage is required for every bound metric")
+    repetition_requirements: dict[str, int] = {}
+    for metric_id, required in expected_repetitions.items():
+        if isinstance(required, bool) or not isinstance(required, int) or required < 1:
+            return _result(Disposition.PROTOCOL_INVALID,
+                           f"invalid repetition requirement for {metric_id}")
+        repetition_requirements[metric_id] = required
+
     crossing: list[DeficitClass] = []
+    unreproduced_crossing = False
     carrier_missing = False
     for metric_id, bound in checked_bounds.items():
         if metric_id not in observations:
             carrier_missing = True
             continue
-        expected = None if expected_repetitions is None else expected_repetitions.get(metric_id)
         values, missing, malformed = _carrier_state(
             observations[metric_id], metric_id=metric_id, dependency_heads=dependency_heads,
             freeze_digest=freeze_digest, workload_digest=workload_digest,
             config_digest=config_digest, fault_schedule_digest=fault_schedule_digest,
-            expected_repetitions=expected,
+            expected_repetitions=repetition_requirements[metric_id],
         )
         if malformed:
             return _result(Disposition.PROTOCOL_INVALID,
                            f"metric carrier binding invalid for {metric_id}")
         carrier_missing |= missing
-        if not values or all(value <= bound for value in values):
+        if not values:
+            continue
+        crossings = [value > bound for value in values]
+        if not any(crossings):
+            continue
+        # A deficit counts as observed only when every preregistered repetition
+        # reproduces the bound crossing. Partial crossings are not reproduced.
+        if not all(crossings):
+            unreproduced_crossing = True
             continue
         mapped = classification.get(metric_id)
         if isinstance(mapped, DeficitClass):
@@ -258,6 +280,8 @@ def decide(*, bounds: Mapping[str, float], observations: Mapping[str, Any],
             return _result(Disposition.CLASSIFICATION_AMBIGUOUS,
                            f"no single valid frozen deficit class for {metric_id}")
 
+    if unreproduced_crossing:
+        return _result(Disposition.DEFICIT_NOT_REPRODUCED, "the crossing did not reproduce")
     if crossing and carrier_missing:
         return _result(Disposition.INSUFFICIENT_OBSERVABILITY,
                        "at least one required current metric carrier is missing")
