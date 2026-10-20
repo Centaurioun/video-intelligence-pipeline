@@ -27,7 +27,6 @@
     "quality_summary",
     "operational_summary",
     "run_status",
-    "digest_spec_version",
     "canonicalization_version",
     "sample_plan_artifact_digest",
     "sampling_policy_id",
@@ -39,7 +38,8 @@
     "run_manifest_template_version",
     "run_manifest_template_digest",
     "embedding_dimension",
-    "frame_extraction"
+    "frame_extraction",
+    "digest_algorithm"
   ],
   "properties": {
     "schema_version": {
@@ -148,10 +148,6 @@
     "result_schema_digest": {
       "type": "string",
       "minLength": 1
-    },
-    "digest_spec_version": {
-      "type": "string",
-      "const": "vip-c14n-v1"
     },
     "canonicalization_version": {
       "type": "string",
@@ -268,6 +264,10 @@
           "const": 1
         }
       }
+    },
+    "digest_algorithm": {
+      "type": "string",
+      "const": "sha256"
     }
   },
   "$defs": {

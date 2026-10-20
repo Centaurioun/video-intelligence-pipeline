@@ -50,7 +50,6 @@
       "docs/benchmarks/siglip-three-way/B01_CORPUS_SELECTION_AND_FREEZE_PROTOCOL.md",
       "docs/benchmarks/siglip-three-way/B02_corpus-manifest-template.yaml",
       "docs/benchmarks/siglip-three-way/B03_QUERY_TAXONOMY.md",
-      "docs/benchmarks/siglip-three-way/B04_query-set-template.csv",
       "docs/benchmarks/siglip-three-way/B05_RELEVANCE_AND_ANNOTATION_GUIDE.md",
       "docs/benchmarks/siglip-three-way/B06_relevance-judgment-template.csv",
       "docs/benchmarks/siglip-three-way/B07_METRICS_AND_STATISTICAL_PROTOCOL.md",
@@ -73,7 +72,8 @@
       "B17_sample-plan-template.csv (columns frozen; values only)"
     ],
     "must_not_change": [
-      "any src/**, schemas/**, tests/**, scripts/**, docs/migrations/**, docs/decisions/**, docs/project/**, canonical main"
+      "any src/**, schemas/**, tests/**, scripts/**, docs/migrations/**, docs/decisions/**, docs/project/**, canonical main",
+      "B04_query-set-template.csv (template only; adequacy/balance enforced in B03 + B16 §J)"
     ]
   },
   "predicate_id_allocation": {
@@ -252,7 +252,8 @@
         "B11",
         "B15",
         "B16",
-        "B17a"
+        "B17a",
+        "B14"
       ],
       "proposed_repair": [
         "Declare sample_id canonical; hit_id is a DERIVED alias hit_id == query_id + ':' + sample_id (pattern ^[A-Za-z0-9_.-]+:[A-Za-z0-9_.-]+$), never an independent key.",
@@ -260,7 +261,8 @@
         "B10 v3 $defs.hit required += sample_id (^SMP[0-9]{6,}$), selected_stream, source_revision_or_digest, frame_pixel_digest, relevance_grade_source, judgment_status; $defs.queryResult required += retrieved_hit_count, judged_hit_count, judgment_join_status, pool_depth (const 20).",
         "B06 header += sample_id, selected_stream, source_revision_or_digest, frame_pixel_digest, judgment_status, pool_id; B17 columns unchanged, frame digests in new sibling B17a.",
         "Cross-arm assertion: project each arm onto the 9-field identity tuple, sort by sample_ordinal, canonicalize with vip-c14n-v1, require identical SHA-256 = sample_identity_table_digest; sample_plan_digest equality alone is insufficient.",
-        "B15 C07 rewrite (byte-identical identity tuples across arms), C07b (frame_pixel_digest equal), D11 (hit_id alias resolves to exactly one B17 row), E09 (zero retrieved hits with judgment_status MISSING), E10 (no conflicting effective grades), E11 (N_common from common identity set); B16 H08 frame contract, H09 identity-table digest, D09 join spec frozen."
+        "B15 C07 rewrite (byte-identical identity tuples across arms), C07b (frame_pixel_digest equal), D11 (hit_id alias resolves to exactly one B17 row), E09 (zero retrieved hits with judgment_status MISSING), E10 (no conflicting effective grades), E11 (N_common from common identity set); B16 H08 frame contract, H09 identity-table digest, D09 join spec frozen.",
+        "Add B14 bias/failure entries: held-out boundary leakage (BQ-03), cross-arm sample identity mismatch (BQ-02), frame-extraction drift (BQ-09)."
       ],
       "owner_decisions": [
         {
@@ -315,12 +317,14 @@
         "B01",
         "B02",
         "B09",
-        "B16"
+        "B16",
+        "B14"
       ],
       "proposed_repair": [
         "B02 heldout_and_disjointness block: prior_use_registry[] (incl. V1 768-D bounded pilot), disjoint_claim, heldout_pool (>=20% frozen samples and >=2 sources reserved/unopened), duplicate_group non-straddle rule, prior_use_registry_digest, heldout_pool_digest.",
         "B01 §Source-Disjointness and Held-Out Declaration; B16 J08/J09 fail closed (any overlap => BLOCKED_DO_NOT_RUN).",
-        "B09 identity carries registry digest."
+        "B09 identity carries registry digest.",
+        "Add B14 bias/failure entries: held-out boundary leakage (BQ-03), cross-arm sample identity mismatch (BQ-02), frame-extraction drift (BQ-09)."
       ],
       "owner_decisions": [
         {
@@ -441,7 +445,7 @@
         "New B18 canonicalization contract: algorithm sha256, lowercase 64-hex; preimage b'vip-siglip-three-way/v1\\x00' + domain + b'\\x00' + payload; frozen domain table (corpus-manifest, sample-plan, query-set, judgment-set, protocol:{execution,relevance,metrics,performance}, rules:winner, schema:result, manifest:run, receipt:{freeze,runtime,envelope}, output:{metrics,performance}).",
         "Canonical JSON: UTF-8 no BOM; keys sorted by code point; separators ',' ':'; arrays order-significant; no duplicate keys; only true/false/null; NO floats - ints as ints, decimals as strings matching ^-?[0-9]+\\.[0-9]{6}$ (no exponent; NaN/Infinity rejected); floats only in non-hashed outputs.",
         "Stdlib-only projections: Markdown protocols -> CRLF->LF, trailing SP/TAB stripped, exactly one trailing newline; CSV -> array-of-arrays sorted by query_id/judgment_id/(pseudonymous_source_id,sample_ordinal), frozen header order, blank->null; YAML -> committed *.canon.json projection.",
-        "Every receipt stores digest_algorithm, canonicalization_version='vip-c14n-v1', projection_sha256; B09 verifies projections, not YAML text; B02/B11 replace '<SHA256_OR_EQUIVALENT>'/'<DIGEST>' tokens.",
+        "Every receipt stores digest_algorithm='sha256', canonicalization_version='vip-c14n-v1', projection_sha256; B09 verifies projections, not YAML text; B02/B11 replace '<SHA256_OR_EQUIVALENT>'/'<DIGEST>' tokens.",
         "Lead validation: reference prototype passed insertion-order independence, domain separation, float rejection, non-string-key rejection, decimal-format, Markdown projection and CSV projection self-tests."
       ],
       "owner_decisions": [
@@ -452,7 +456,7 @@
         }
       ],
       "acceptance_criteria": [
-        "every digest names digest_spec_version",
+        "every digest names digest_algorithm + canonicalization_version",
         "recomputation byte-for-byte reproducible"
       ]
     },
@@ -500,13 +504,15 @@
         "B11",
         "B15",
         "B16",
-        "B17a"
+        "B17a",
+        "B14"
       ],
       "proposed_repair": [
         "Freeze frame_extraction contract: extractor id/version build, demux/decoder flags, stream-mapping rule and tie-break, seek policy, PTS/timebase semantics (nominal-FPS inference still forbidden), pixel format rgb24, color/scale/crop/rotation policy, decode determinism (-threads 1).",
         "Cross-arm equality at canonical decoded frame level only; per-arm resize/normalize stays in image_preprocessing_digest.",
         "Per-hit frame_pixel_digest + top-level frame_extraction_manifest_digest; new B17a frame-extraction manifest keyed by sample_id (B17 unchanged).",
-        "B15 C07b / B16 H08 and G12."
+        "B15 C07b / B16 H08 and G12.",
+        "Add B14 bias/failure entries: held-out boundary leakage (BQ-03), cross-arm sample identity mismatch (BQ-02), frame-extraction drift (BQ-09)."
       ],
       "owner_decisions": [
         {
@@ -738,5 +744,146 @@
         "hierarchy consistent across B07/B12/B13"
       ]
     }
-  ]
+  ],
+  "b16_coverage_map": {
+    "B01": [
+      "J01",
+      "J02",
+      "J03",
+      "J04",
+      "J05",
+      "J08",
+      "J09",
+      "B08"
+    ],
+    "B02": [
+      "B08",
+      "B09",
+      "H09",
+      "H11",
+      "B10"
+    ],
+    "B03": [
+      "C07",
+      "C08",
+      "J06",
+      "J07"
+    ],
+    "B04": [
+      "C07",
+      "C08"
+    ],
+    "B05": [
+      "D01",
+      "D02",
+      "D03",
+      "D04",
+      "D05",
+      "D06",
+      "D08",
+      "K03"
+    ],
+    "B06": [
+      "D08",
+      "K01",
+      "K02"
+    ],
+    "B07": [
+      "E01",
+      "E02",
+      "E03",
+      "E04",
+      "E05",
+      "E06",
+      "E08",
+      "E09",
+      "J10"
+    ],
+    "B08": [
+      "G01",
+      "G02",
+      "G03",
+      "G04",
+      "G05",
+      "G06",
+      "G07",
+      "G08",
+      "G09",
+      "G10",
+      "G11",
+      "G12",
+      "F10"
+    ],
+    "B09": [
+      "C07",
+      "H01",
+      "H02",
+      "H03",
+      "H04",
+      "H05",
+      "H06",
+      "H07",
+      "H10",
+      "H11",
+      "H12",
+      "H13",
+      "K01"
+    ],
+    "B10": [
+      "H02",
+      "H12",
+      "D08",
+      "D09"
+    ],
+    "B11": [
+      "H03",
+      "H12",
+      "H13"
+    ],
+    "B12": [
+      "REPORT_ONLY"
+    ],
+    "B13": [
+      "F01",
+      "F02",
+      "F03",
+      "F04",
+      "F05",
+      "F06",
+      "F07",
+      "F08",
+      "F09",
+      "F10"
+    ],
+    "B14": [
+      "BIAS_ENTRIES"
+    ]
+  },
+  "b16_coverage_validation": {
+    "source_docs_covered": 14,
+    "unknown_predicate_ids": [],
+    "all_sources_mapped": true
+  },
+  "lead_validation_results": {
+    "B10_v3_schema_meta_validation": {
+      "result": "PASS",
+      "detail": "JSON Schema draft 2020-12; 35 top-level required, 19 quality, 27 operational, 13 hit required"
+    },
+    "dimension_binding_negative_tests": {
+      "result": "PASS",
+      "detail": "So400M@768 rejected; V2Base@1152 rejected; V2Base@768 accepted"
+    },
+    "vip_c14n_v1_selftests": {
+      "result": "PASS",
+      "detail": "order independence; domain separation; float rejection; non-string-key rejection; 6-decimal string rule; Markdown projection; CSV projection"
+    },
+    "join_identity_synthetic_fixture": {
+      "result": "PASS",
+      "detail": "alias_errors=0; unresolved=0; conflicting effective grades=0; unjudged retrieved hits=0; sample_identity_table_digest order-normalized; judgment_set_digest reproducible; negative alias and float controls rejected"
+    },
+    "b16_coverage_map": {
+      "result": "PASS",
+      "detail": "14/14 source documents mapped; no unknown predicate IDs"
+    }
+  }
 }

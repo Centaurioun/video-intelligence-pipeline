@@ -32,7 +32,7 @@ executed.
 | Accepted design | this run's `BQ_DISPOSITION_REGISTER.json` (sha256 recorded in the repair receipt) + `REPAIR_GRANT_REQUEST.md` |
 | Base | exact `BASE_SHA` (successor of `bae340ae6…`) |
 | Branch / worktree | isolated `root-d/...` branch and worktree; no canonical `main` write |
-| Allowed paths | `docs/benchmarks/siglip-three-way/**` only (18 modifications + 3 additions, §3) |
+| Allowed paths | `docs/benchmarks/siglip-three-way/**` only (16 modifications + 3 additions; `B04` template and `B17` columns frozen, §3) |
 | Forbidden paths | all `src/**`, `schemas/**`, `tests/**`, `scripts/**`, `docs/migrations/**`, `docs/decisions/**`, `docs/project/**`, `.orchestration/**`, admin refs, canonical `main` |
 | Allowed operations | documentation edits; local Markdown/YAML/JSON/CSV validation; stdlib-only digest self-tests |
 | Forbidden operations | any execution; model/tokenizer/processor/checkpoint access or download; inference/MPS; network/provider/cloud; real or protected media; benchmark run; winner selection; Gate promotion; PR publication |
@@ -44,13 +44,13 @@ executed.
 
 ## 3. Exact proposed changed-path manifest
 
-**Modify (17):** `B00`, `B01`, `B02`, `B03`, `B04`, `B05`, `B06`, `B07`, `B08`, `B09`, `B10`, `B11`, `B12`, `B13`,
-`B14`, `B15`, `B16`.
+**Modify (16):** `B00`, `B01`, `B02`, `B03`, `B05`, `B06`, `B07`, `B08`, `B09`, `B10`, `B11`, `B12`, `B13`, `B14`,
+`B15`, `B16`.
 **Add (3):** `B17a_frame-extraction-manifest-template.csv` (frame identity sibling; keeps `B17` columns stable),
 `B18_DIGEST_CANONICALIZATION.md` (digest/canonicalization contract), `B11_run-manifest.schema.json` (machine-readable
 schema so `B15 D07` stops validating a schema-less template).
-**Unchanged:** `B17_sample-plan-template.csv` — **columns frozen**; only row values may be populated under a later
-corpus freeze.
+**Unchanged:** `B17_sample-plan-template.csv` (columns frozen; only row values may be populated under a later corpus
+freeze) and `B04_query-set-template.csv` (template only; adequacy/balance enforced in `B03` + `B16` §J).
 **Nothing outside `docs/benchmarks/siglip-three-way/**` may change.**
 
 ---
