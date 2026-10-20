@@ -250,6 +250,9 @@ python3 - "$@" <<'SOURCE_AUTH_PY'
 """Root H source-boundary authorization resolver (embedded; stdlib only)."""
 
 import json
+import hashlib
+import os
+import stat
 import subprocess
 import sys
 
@@ -267,6 +270,20 @@ PACKET_SCHEMA = "execution-root-task-packet.v1"
 EXPANSION_SCHEMA = "portfolio-root-expansion-authorization.v1"
 EXPANSION_TYPE = "OWNER_AUTHORIZED_ROOT_EXPANSION"
 EXPANSION_PORTFOLIO = "execution-portfolio-20260924-v1"
+CANDIDATE_AUTH_PATH = (
+    AUTHORITY_DIR + "/t9-source-snapshot-candidate-authorization-20261020-v1.json"
+)
+CANDIDATE_AUTH_SCHEMA = "source-candidate-authorization.v1"
+CANDIDATE_AUTH_TYPE = "OWNER_AUTHORIZED_CANDIDATE_SCOPED_SOURCE_AUTHORIZATION"
+CANDIDATE_OWNER_WITNESS_PATH = (
+    AUTHORITY_DIR + "/t9-source-snapshot-owner-witness-20261020-v1.json"
+)
+CANDIDATE_OWNER_WITNESS_SCHEMA = "source-candidate-owner-witness.v1"
+CANDIDATE_OWNER_WITNESS_TYPE = "OWNER_AUTHORIZED_CANDIDATE_SOURCE_WITNESS"
+CANDIDATE_SOURCE_PATH = "src/vip_fvs/source_snapshot.py"
+CANDIDATE_OWNER_DECISION_SHA256 = (
+    "a7408011450be28454c3cf615f10d8e6f63585b414c122212e7aa431a57cfee9"
+)
 
 
 class Deny(Exception):
@@ -412,6 +429,98 @@ def load_authority(commit):
 
         amendments.append({"index": index + 1, "blob": actual, "record": loaded})
     return manifest, record, amendments
+
+
+def load_candidate_authorizations(manifest, admin_commit):
+    """Load candidate-scoped source authority from the fixed trusted admin tree."""
+    entries = manifest.get("candidate_scoped_source_authorizations", [])
+    if not isinstance(entries, list):
+        raise Deny("candidate authorization manifest entries are malformed")
+    loaded = []
+    seen = set()
+    for entry in entries:
+        if not isinstance(entry, dict):
+            raise Deny("candidate authorization manifest entry is malformed")
+        if (entry.get("record_path") != CANDIDATE_AUTH_PATH
+                or not isinstance(entry.get("record_blob_sha"), str)
+                or not isinstance(entry.get("record_id"), str)):
+            raise Deny("candidate authorization manifest identity is invalid")
+        blob = _commit_blob(admin_commit, CANDIDATE_AUTH_PATH)
+        if blob != entry["record_blob_sha"]:
+            raise Deny("candidate authorization record digest mismatch")
+        auth = load_json(_commit_text(admin_commit, CANDIDATE_AUTH_PATH),
+                         "candidate authorization record")
+        if auth.get("schema_version") != CANDIDATE_AUTH_SCHEMA:
+            raise Deny("unsupported candidate authorization schema")
+        if auth.get("record_type") != CANDIDATE_AUTH_TYPE:
+            raise Deny("unsupported candidate authorization record type")
+        if auth.get("status") != "AUTHORIZED_CANDIDATE_ONLY":
+            raise Deny("candidate authorization status is not active candidate-only")
+        if auth.get("validity_status") != "ACTIVE_EXACT_CANDIDATE_ONLY":
+            raise Deny("candidate authorization validity state is not active")
+        if auth.get("validity_rule") != (
+                "VALID_ONLY_WHILE_BRANCH_HEAD_TREE_INDEX_AND_WORKTREE_MATCH_EXACT_BINDING"):
+            raise Deny("candidate authorization validity rule is unsupported")
+        if auth.get("record_id") != entry["record_id"]:
+            raise Deny("candidate authorization record_id mismatch")
+        if auth.get("source_path") != CANDIDATE_SOURCE_PATH:
+            raise Deny("candidate authorization source path is out of scope")
+        if auth.get("source_mode") != "100644":
+            raise Deny("candidate source mode must be 100644")
+        for name in ("root_id", "task_id", "root_branch", "base_commit",
+                     "candidate_commit", "candidate_tree", "source_blob_sha",
+                     "task_packet_blob_sha", "owner_witness_blob_sha",
+                     "owner_decision_sha256"):
+            if not isinstance(auth.get(name), str) or not auth[name]:
+                raise Deny("candidate authorization identity is incomplete: " + name)
+        for name in ("base_commit", "candidate_commit", "candidate_tree",
+                     "source_blob_sha", "task_packet_blob_sha",
+                     "owner_witness_blob_sha"):
+            if len(auth[name]) != 40 or any(c not in "0123456789abcdef" for c in auth[name]):
+                raise Deny("candidate authorization identity is malformed: " + name)
+        if auth["owner_decision_sha256"] != CANDIDATE_OWNER_DECISION_SHA256:
+            raise Deny("candidate authorization is not bound to the approved Owner decision")
+        if type(auth.get("source_size_bytes")) is not int or auth["source_size_bytes"] < 0:
+            raise Deny("candidate source size is missing or malformed")
+        if type(auth.get("revoked")) is not bool:
+            raise Deny("candidate authorization revocation flag is malformed")
+        if auth.get("superseded_by") is not None and not isinstance(auth.get("superseded_by"), str):
+            raise Deny("candidate authorization supersession is malformed")
+        expected_task_packet = (
+            ".orchestration/portfolios/execution-portfolio-20260924-v1/goals/"
+            + auth["task_id"] + "/task-packet.json"
+        )
+        if (auth.get("task_packet_path") != expected_task_packet
+                or auth.get("owner_witness_path") != CANDIDATE_OWNER_WITNESS_PATH):
+            raise Deny("candidate authorization evidence path is invalid")
+        if auth["owner_witness_blob_sha"] != _commit_blob(
+                admin_commit, CANDIDATE_OWNER_WITNESS_PATH):
+            raise Deny("candidate Owner witness digest mismatch")
+        witness = load_json(_commit_text(admin_commit, CANDIDATE_OWNER_WITNESS_PATH),
+                            "candidate Owner witness")
+        if witness.get("schema_version") != CANDIDATE_OWNER_WITNESS_SCHEMA:
+            raise Deny("unsupported candidate Owner witness schema")
+        if witness.get("record_type") != CANDIDATE_OWNER_WITNESS_TYPE:
+            raise Deny("unsupported candidate Owner witness type")
+        for name in ("owner_decision_sha256", "root_id", "task_id", "root_branch",
+                     "base_commit", "candidate_commit", "candidate_tree",
+                     "source_path", "source_mode", "source_blob_sha"):
+            expected = auth.get(name)
+            if name == "source_path":
+                expected = CANDIDATE_SOURCE_PATH
+            if witness.get(name) != expected:
+                raise Deny("candidate Owner witness binding mismatch: " + name)
+        if witness.get("validity_rule") != auth.get("validity_rule"):
+            raise Deny("candidate Owner witness validity rule mismatch")
+        if (witness.get("validity_status") != "ACTIVE_EXACT_CANDIDATE_ONLY"
+                or auth.get("validity_status") != witness.get("validity_status")):
+            raise Deny("candidate Owner witness validity state mismatch")
+        key = (auth["root_id"], auth["root_branch"], auth["source_path"])
+        if key in seen:
+            raise Deny("candidate authorization record is duplicated")
+        seen.add(key)
+        loaded.append(auth)
+    return loaded
 
 
 MEMBERSHIP = "EXACT_PATH_MEMBERSHIP_IN_FROZEN_GIT_TREE"
@@ -699,6 +808,197 @@ def current_authorized(manifest, record, root_id, commit, path, branch=None):
     return any(_domain_matches(path, d) for d in domains)
 
 
+def _candidate_git_blob_bytes(path, expected_size):
+    """Hash one regular no-follow worktree file, detecting parent replacement."""
+    nofollow = getattr(os, "O_NOFOLLOW", None)
+    directory = getattr(os, "O_DIRECTORY", None)
+    if (nofollow is None or directory is None
+            or os.open not in getattr(os, "supports_dir_fd", set())):
+        raise Deny("platform cannot enforce no-follow candidate source traversal")
+    parts = path.split("/")
+    if not parts or any(part in ("", ".", "..") for part in parts):
+        raise Deny("candidate source path is malformed")
+    dir_flags = os.O_RDONLY | directory | nofollow
+    file_flags = os.O_RDONLY | nofollow
+    parent_fds = []
+
+    def open_parent_chain():
+        opened_dirs = []
+        try:
+            fd = os.open(".", dir_flags)
+            opened_dirs.append(fd)
+            for component in parts[:-1]:
+                fd = os.open(component, dir_flags, dir_fd=fd)
+                opened_dirs.append(fd)
+            return opened_dirs
+        except OSError:
+            for fd in opened_dirs:
+                os.close(fd)
+            raise Deny("candidate source parent is unavailable or substituted")
+
+    try:
+        parent_fds = open_parent_chain()
+    except OSError:
+        raise Deny("candidate source parent is unavailable")
+    fd = None
+    current_parent_fds = []
+    try:
+        before = os.stat(parts[-1], dir_fd=parent_fds[-1], follow_symlinks=False)
+        if not stat.S_ISREG(before.st_mode):
+            raise Deny("candidate source worktree path is not a regular file")
+        if before.st_mode & 0o111:
+            raise Deny("candidate source worktree mode is executable")
+        if before.st_size != expected_size:
+            raise Deny("candidate source worktree size mismatch")
+        fd = os.open(parts[-1], file_flags, dir_fd=parent_fds[-1])
+        opened = os.fstat(fd)
+        if not stat.S_ISREG(opened.st_mode) or (opened.st_dev, opened.st_ino) != (
+                before.st_dev, before.st_ino):
+            raise Deny("candidate source identity changed before open")
+        fmt = _run(["rev-parse", "--show-object-format"])
+        if fmt.returncode != 0 or fmt.stdout.strip() not in ("sha1", "sha256"):
+            raise Deny("candidate Git object format is unsupported")
+        digest = hashlib.new(fmt.stdout.strip())
+        digest.update(b"blob " + str(expected_size).encode("ascii") + b"\0")
+        remaining = expected_size
+        while remaining:
+            chunk = os.read(fd, min(1024 * 1024, remaining))
+            if not chunk:
+                raise Deny("candidate source ended before its pinned size")
+            digest.update(chunk)
+            remaining -= len(chunk)
+        if os.read(fd, 1):
+            raise Deny("candidate source grew while being read")
+        after = os.fstat(fd)
+        current = os.stat(parts[-1], dir_fd=parent_fds[-1], follow_symlinks=False)
+        current_parent_fds = open_parent_chain()
+        stable = lambda left, right: (
+            left.st_dev, left.st_ino, left.st_mode, left.st_size,
+            left.st_mtime_ns, left.st_ctime_ns,
+        ) == (
+            right.st_dev, right.st_ino, right.st_mode, right.st_size,
+            right.st_mtime_ns, right.st_ctime_ns,
+        )
+        same_parents = len(parent_fds) == len(current_parent_fds) and all(
+            (os.fstat(left).st_dev, os.fstat(left).st_ino)
+            == (os.fstat(right).st_dev, os.fstat(right).st_ino)
+            for left, right in zip(parent_fds, current_parent_fds)
+        )
+        if not same_parents or not stable(opened, after) or not stable(after, current):
+            raise Deny("candidate source changed during verification")
+        return digest.hexdigest()
+    except OSError:
+        raise Deny("candidate source path changed during verification")
+    finally:
+        if fd is not None:
+            os.close(fd)
+        for fd in current_parent_fds:
+            os.close(fd)
+        for fd in parent_fds:
+            os.close(fd)
+
+
+def candidate_worktree_matches(auth):
+    """Require the checked-out HEAD, index and working file to be the exact candidate."""
+    if current_branch() != auth["root_branch"]:
+        return False
+    head = _run(["rev-parse", "HEAD^{commit}"])
+    tree = _run(["rev-parse", "HEAD^{tree}"])
+    if head.returncode != 0 or head.stdout.strip() != auth["candidate_commit"]:
+        return False
+    if tree.returncode != 0 or tree.stdout.strip() != auth["candidate_tree"]:
+        return False
+    base_type = _run(["cat-file", "-t", auth["base_commit"]])
+    candidate_type = _run(["cat-file", "-t", auth["candidate_commit"]])
+    if (base_type.returncode != 0 or base_type.stdout.strip() != "commit"
+            or candidate_type.returncode != 0 or candidate_type.stdout.strip() != "commit"):
+        return False
+    ancestor = _run(["merge-base", "--is-ancestor", auth["base_commit"],
+                     auth["candidate_commit"]])
+    if ancestor.returncode != 0 or auth["base_commit"] == auth["candidate_commit"]:
+        return False
+
+    entry = _run(["ls-tree", "-z", auth["candidate_commit"], "--", auth["source_path"]])
+    if entry.returncode != 0:
+        return False
+    lines = [line for line in entry.stdout.split("\0") if line]
+    if len(lines) != 1:
+        return False
+    meta, separator, listed_path = lines[0].partition("\t")
+    fields = meta.split()
+    if (not separator or listed_path != auth["source_path"] or len(fields) != 3
+            or fields[0] != auth["source_mode"] or fields[1] != "blob"
+            or fields[2] != auth["source_blob_sha"]):
+        return False
+
+    index_entry = _run(["ls-files", "--stage", "-z", "--", auth["source_path"]])
+    if index_entry.returncode != 0:
+        return False
+    staged = [line for line in index_entry.stdout.split("\0") if line]
+    if len(staged) != 1:
+        return False
+    staged_meta, separator, staged_path = staged[0].partition("\t")
+    staged_fields = staged_meta.split()
+    if (not separator or staged_path != auth["source_path"] or len(staged_fields) != 3
+            or staged_fields[0] != auth["source_mode"]
+            or staged_fields[1] != auth["source_blob_sha"] or staged_fields[2] != "0"):
+        return False
+    status = _run(["status", "--porcelain=v1", "--untracked-files=all", "--",
+                   auth["source_path"]])
+    if status.returncode != 0 or status.stdout:
+        return False
+    try:
+        return _candidate_git_blob_bytes(auth["source_path"],
+                                          auth["source_size_bytes"]) == auth["source_blob_sha"]
+    except Deny:
+        return False
+
+
+def candidate_authorized(auths, manifest, record, root_id, branch, path, admin_commit):
+    """Authorize one exact source blob at one exact, clean candidate commit."""
+    matching = [a for a in auths if a.get("source_path") == path]
+    if not matching:
+        return False
+    if len(matching) != 1:
+        raise Deny("candidate authorization record is duplicated")
+    auth = matching[0]
+    if auth.get("root_id") != root_id or auth.get("root_branch") != branch:
+        return False
+    if _hard_denied(record, root_id):
+        return False
+    if auth.get("revoked") is not False or auth.get("superseded_by") is not None:
+        return False
+    if auth.get("validity_status") != "ACTIVE_EXACT_CANDIDATE_ONLY":
+        return False
+    slot = resolved_slot(manifest, root_id, branch)
+    if slot is None or slot.get("task_packet") != auth.get("task_packet_path"):
+        return False
+    try:
+        packet, domains = load_validated_packet(slot, admin_commit, require_domains=True)
+    except Deny:
+        return False
+    if _commit_blob(admin_commit, auth["task_packet_path"]) != auth["task_packet_blob_sha"]:
+        return False
+    packet_bindings = {
+        "root_id": "root_id",
+        "root_branch": "root_branch",
+        "task_id": "task_id",
+        "base_commit": "base_commit",
+        "candidate_commit": "candidate_commit",
+        "candidate_tree": "candidate_tree",
+        "candidate_source_blob_sha": "source_blob_sha",
+        "owner_decision_sha256": "owner_decision_sha256",
+        "validity_status": "validity_status",
+        "validity_rule": "validity_rule",
+    }
+    for packet_name, auth_name in packet_bindings.items():
+        if packet.get(packet_name) != auth.get(auth_name):
+            return False
+    if packet.get("candidate_source_path") != path or domains != [path]:
+        return False
+    return candidate_worktree_matches(auth)
+
+
 def main():
     # Any authority-shape problem is fail-closed. A malformed record must never
     # produce a truncated report: D1/D6.
@@ -706,6 +1006,7 @@ def main():
     try:
         commit = resolve_admin()
         manifest, record, amendments = load_authority(commit)
+        candidate_auths = load_candidate_authorizations(manifest, commit)
         frozen = baseline(record)
         post = post_baseline_authorized_paths(record)
     except shape_errors as denial:
@@ -727,6 +1028,7 @@ def main():
     emit("baseline-paths", len(frozen))
     emit("post-baseline-paths", len(post))
     emit("remote-freshness", "NOT_OBSERVED")
+    emit("candidate-authorizations", len(candidate_auths))
 
     identity, root_id = current_root(manifest)
     branch = current_branch()
@@ -744,6 +1046,13 @@ def main():
                 classification = "UNAUTHORIZED"
             elif path in frozen or path in post:
                 classification = "AUTHORIZED_HISTORICAL"
+            elif any(a.get("source_path") == path for a in candidate_auths):
+                classification = (
+                    "AUTHORIZED_CANDIDATE"
+                    if candidate_authorized(candidate_auths, manifest, record,
+                                            root_id, branch, path, commit)
+                    else "UNAUTHORIZED"
+                )
             elif current_authorized(manifest, record, root_id, commit, path,
                                     branch):
                 classification = "AUTHORIZED_CURRENT"

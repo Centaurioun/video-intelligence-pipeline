@@ -44,6 +44,19 @@ G0_ROOT = "root-g0-rev18"
 G0_BRANCH = "execution/execution-portfolio-20260924-v1/g0-rev18"
 D_ROOT = "root-editorial-pipeline-generalization"
 D_BRANCH = "execution/execution-portfolio-20260924-v1/editorial-pipeline"
+CANDIDATE_ROOT = "root-t9-source-snapshot-candidate"
+CANDIDATE_BRANCH = "codex/t9-candidate-bound-authority-20261020"
+CANDIDATE_TASK = "goal-20261020-t9-source-snapshot-candidate-authority"
+CANDIDATE_SOURCE = "src/vip_fvs/source_snapshot.py"
+CANDIDATE_AUTH_PATH = (
+    f"{AUTH_DIR}/t9-source-snapshot-candidate-authorization-20261020-v1.json"
+)
+CANDIDATE_OWNER_WITNESS_PATH = (
+    f"{AUTH_DIR}/t9-source-snapshot-owner-witness-20261020-v1.json"
+)
+OWNER_DECISION_SHA256 = (
+    "a7408011450be28454c3cf615f10d8e6f63585b414c122212e7aa431a57cfee9"
+)
 
 PACKET_SCHEMA = "execution-root-task-packet.v1"
 EXPANSION_SCHEMA = "portfolio-root-expansion-authorization.v1"
@@ -159,6 +172,26 @@ def commit_isolated(repo, paths, message):
         "GIT_COMMITTER_NAME": "Root H Tests", "GIT_COMMITTER_EMAIL": "root-h@example.invalid",
     })
     return run(repo, "commit-tree", tree, "-m", message, env=cenv).stdout.strip()
+
+
+def commit_with_parent(repo, parent, paths, message):
+    """Create an authority commit that preserves the supplied admin tree."""
+    index = temp_index()
+    env = git_env(index)
+    try:
+        run(repo, "read-tree", parent, env=env)
+        run(repo, "add", "--", *paths, env=env)
+        tree = must(repo, "write-tree", env=env)
+    finally:
+        if os.path.exists(index):
+            os.unlink(index)
+    cenv = git_env()
+    cenv.update({
+        "GIT_AUTHOR_NAME": "Root H Tests", "GIT_AUTHOR_EMAIL": "root-h@example.invalid",
+        "GIT_COMMITTER_NAME": "Root H Tests", "GIT_COMMITTER_EMAIL": "root-h@example.invalid",
+    })
+    return run(repo, "commit-tree", tree, "-p", parent, "-m", message,
+               env=cenv).stdout.strip()
 
 
 def json_text(obj):
@@ -333,6 +366,126 @@ def positive_root_slot(root_id, branch, domains, *, witness_blob=None,
     if authorization_ref is not None:
         packet["authorization_ref"] = authorization_ref
     return slot, packet
+
+
+def candidate_authority_repo(*, record_overrides=None, witness_overrides=None,
+                             packet_domains=None, packet_overrides=None,
+                             duplicate=False):
+    """Build an exact candidate + fixed-ref authority fixture.
+
+    The candidate commit remains checked out while the authority commit is
+    written with an isolated index and installed only at the fixed admin ref.
+    """
+    repo = make_repo()
+    base = must(repo, "rev-parse", "HEAD")
+    source_bytes = "# exact candidate source bytes\n" * 3
+    track(repo, CANDIDATE_SOURCE, source_bytes)
+    run(repo, "commit", "-q", "-m", "candidate source")
+    candidate = must(repo, "rev-parse", "HEAD")
+    tree = must(repo, "rev-parse", "HEAD^{tree}")
+    blob = must(repo, "rev-parse", f"HEAD:{CANDIDATE_SOURCE}")
+    run(repo, "switch", "-q", "-c", CANDIDATE_BRANCH)
+
+    slot, packet = positive_root_slot(
+        CANDIDATE_ROOT, CANDIDATE_BRANCH,
+        packet_domains if packet_domains is not None else [CANDIDATE_SOURCE],
+    )
+    packet.update({
+        "goal_dir": CANDIDATE_TASK,
+        "task_id": CANDIDATE_TASK,
+        "authorized_by_owner_on": "2026-10-20",
+        "base_commit": base,
+        "candidate_commit": candidate,
+        "candidate_tree": tree,
+        "candidate_source_path": CANDIDATE_SOURCE,
+        "candidate_source_blob_sha": blob,
+        "owner_decision_sha256": OWNER_DECISION_SHA256,
+        "validity_status": "ACTIVE_EXACT_CANDIDATE_ONLY",
+        "validity_rule": (
+            "VALID_ONLY_WHILE_BRANCH_HEAD_TREE_INDEX_AND_WORKTREE_MATCH_EXACT_BINDING"
+        ),
+    })
+    packet.update(packet_overrides or {})
+    build_authority(
+        repo, baseline_files={"README.md": "baseline\n"},
+        root_slots=[slot], task_packets={CANDIDATE_ROOT: packet},
+        denial_roots=[H_ROOT],
+    )
+
+    manifest, _, admin_commit = load_authority_for_test(repo)
+    packet_path = manifest["root_slots"][0]["task_packet"]
+    packet_blob = must(repo, "rev-parse", f"{admin_commit}:{packet_path}")
+    witness = {
+        "schema_version": "source-candidate-owner-witness.v1",
+        "record_type": "OWNER_AUTHORIZED_CANDIDATE_SOURCE_WITNESS",
+        "owner_decision_sha256": OWNER_DECISION_SHA256,
+        "root_id": CANDIDATE_ROOT,
+        "task_id": CANDIDATE_TASK,
+        "root_branch": CANDIDATE_BRANCH,
+        "base_commit": base,
+        "candidate_commit": candidate,
+        "candidate_tree": tree,
+        "source_path": CANDIDATE_SOURCE,
+        "source_mode": "100644",
+        "source_blob_sha": blob,
+        "validity_status": "ACTIVE_EXACT_CANDIDATE_ONLY",
+        "validity_rule": (
+            "VALID_ONLY_WHILE_BRANCH_HEAD_TREE_INDEX_AND_WORKTREE_MATCH_EXACT_BINDING"
+        ),
+    }
+    for binding in ("validity_status", "validity_rule"):
+        if record_overrides and binding in record_overrides and not witness_overrides:
+            witness[binding] = record_overrides[binding]
+    witness.update(witness_overrides or {})
+    witness_blob = write_json_blob(repo, witness)
+    record = {
+        "schema_version": "source-candidate-authorization.v1",
+        "record_type": "OWNER_AUTHORIZED_CANDIDATE_SCOPED_SOURCE_AUTHORIZATION",
+        "record_id": "t9-source-snapshot-candidate-authorization-20261020-v1",
+        "status": "AUTHORIZED_CANDIDATE_ONLY",
+        "root_id": CANDIDATE_ROOT,
+        "task_id": CANDIDATE_TASK,
+        "root_branch": CANDIDATE_BRANCH,
+        "base_commit": base,
+        "candidate_commit": candidate,
+        "candidate_tree": tree,
+        "source_path": CANDIDATE_SOURCE,
+        "source_mode": "100644",
+        "source_blob_sha": blob,
+        "source_size_bytes": len(source_bytes.encode()),
+        "task_packet_path": packet_path,
+        "task_packet_blob_sha": packet_blob,
+        "owner_witness_path": CANDIDATE_OWNER_WITNESS_PATH,
+        "owner_witness_blob_sha": witness_blob,
+        "owner_decision_sha256": OWNER_DECISION_SHA256,
+        "validity_status": "ACTIVE_EXACT_CANDIDATE_ONLY",
+        "validity_rule": (
+            "VALID_ONLY_WHILE_BRANCH_HEAD_TREE_INDEX_AND_WORKTREE_MATCH_EXACT_BINDING"
+        ),
+        "revoked": False,
+        "superseded_by": None,
+    }
+    record.update(record_overrides or {})
+    record_blob = write_json_blob(repo, record)
+    manifest["candidate_scoped_source_authorizations"] = [{
+        "record_id": record["record_id"],
+        "record_path": CANDIDATE_AUTH_PATH,
+        "record_blob_sha": record_blob,
+    }]
+    if duplicate:
+        manifest["candidate_scoped_source_authorizations"].append(
+            dict(manifest["candidate_scoped_source_authorizations"][0])
+        )
+    write_json_file(repo, CANDIDATE_OWNER_WITNESS_PATH, witness)
+    write_json_file(repo, CANDIDATE_AUTH_PATH, record)
+    write_json_file(repo, MANIFEST_REL, manifest)
+    admin_commit = commit_with_parent(
+        repo, admin_commit,
+        [MANIFEST_REL, CANDIDATE_OWNER_WITNESS_PATH, CANDIDATE_AUTH_PATH],
+        "candidate authority",
+    )
+    run(repo, "update-ref", "refs/heads/" + CANONICAL_REF, admin_commit)
+    return repo, base, candidate, tree, blob
 
 
 def build_authority(
@@ -1530,7 +1683,161 @@ def test_real_amendment_records_match_manifest_identity():
         assert record["amendment_ordinal"] == entry["amendment_ordinal"]
         assert (record.get("amends") or {}).get("amended_record_blob_sha") == \
             entry["amends_record_blob_sha"]
-    assert seen == [1, 2], seen
+    # The canonical manifest may append amendments over time. The loop above
+    # verifies every declared record's identity and strict monotonic ordering;
+    # do not freeze this live authority chain to an obsolete two-entry count.
+    assert len(seen) == len(entries)
+
+
+def test_exact_candidate_source_authorization_accepts_only_bound_bytes():
+    repo, base, candidate, tree, blob = candidate_authority_repo()
+    rc, out, err = run_script(repo)
+    # Other whole-workspace checks are expected to fail in this deliberately
+    # minimal temporary repository; this assertion targets the source decision.
+    assert classes(out)[CANDIDATE_SOURCE] == "AUTHORIZED_CANDIDATE"
+    assert must(repo, "rev-parse", "HEAD") == candidate
+    assert must(repo, "rev-parse", "HEAD^{tree}") == tree
+    assert must(repo, "rev-parse", f"{candidate}:{CANDIDATE_SOURCE}") == blob
+    assert must(repo, "merge-base", "--is-ancestor", base, candidate) == ""
+
+
+def test_candidate_authorization_rejects_wrong_head_descendant():
+    repo, _, candidate, _, _ = candidate_authority_repo()
+    track(repo, "README.md", "later descendant\n")
+    run(repo, "commit", "-q", "-m", "unauthorized descendant")
+    assert must(repo, "rev-parse", "HEAD") != candidate
+    rc, out, _ = run_script(repo)
+    assert rc != 0
+    assert classes(out)[CANDIDATE_SOURCE] == "UNAUTHORIZED"
+
+
+def test_candidate_authorization_rejects_staged_source_change():
+    repo, _, _, _, _ = candidate_authority_repo()
+    track(repo, CANDIDATE_SOURCE, "staged replacement\n")
+    rc, out, _ = run_script(repo)
+    assert rc != 0
+    assert classes(out)[CANDIDATE_SOURCE] == "UNAUTHORIZED"
+
+
+def test_candidate_authorization_rejects_unstaged_source_change():
+    repo, _, _, _, _ = candidate_authority_repo()
+    with open(os.path.join(repo, CANDIDATE_SOURCE), "w") as fh:
+        fh.write("unstaged replacement\n")
+    rc, out, _ = run_script(repo)
+    assert rc != 0
+    assert classes(out)[CANDIDATE_SOURCE] == "UNAUTHORIZED"
+
+
+def test_candidate_authorization_rejects_symlink_substitution():
+    repo, _, _, _, _ = candidate_authority_repo()
+    os.unlink(os.path.join(repo, CANDIDATE_SOURCE))
+    target = os.path.join(repo, "outside.txt")
+    with open(target, "w") as fh:
+        fh.write("same bytes are not path authority\n")
+    os.symlink(target, os.path.join(repo, CANDIDATE_SOURCE))
+    rc, out, _ = run_script(repo)
+    assert rc != 0
+    assert classes(out)[CANDIDATE_SOURCE] == "UNAUTHORIZED"
+
+
+def test_candidate_authorization_rejects_inactive_record_state():
+    repo, _, _, _, _ = candidate_authority_repo(
+        record_overrides={"validity_status": "INACTIVE"},
+    )
+    rc, out, _ = run_script(repo)
+    assert rc != 0
+    assert "candidate authorization validity state is not active" in out
+
+
+def test_candidate_authorization_rejects_revoked_or_superseded_record():
+    for override in (
+        {"revoked": True},
+        {"superseded_by": "later-owner-record"},
+    ):
+        repo, _, _, _, _ = candidate_authority_repo(record_overrides=override)
+        rc, out, _ = run_script(repo)
+        assert rc != 0
+        assert classes(out)[CANDIDATE_SOURCE] == "UNAUTHORIZED"
+
+
+def test_candidate_authorization_rejects_duplicate_and_broken_owner_binding():
+    repo, _, _, _, _ = candidate_authority_repo(duplicate=True)
+    rc, out, err = run_script(repo)
+    assert rc != 0
+    assert "candidate authorization record is duplicated" in (out + err)
+
+    repo, _, _, _, _ = candidate_authority_repo(
+        witness_overrides={"candidate_tree": "0" * 40},
+    )
+    rc, out, _ = run_script(repo)
+    assert rc != 0
+    assert "candidate Owner witness binding mismatch: candidate_tree" in out
+
+
+def test_candidate_authorization_rejects_wrong_branch():
+    repo, _, _, _, _ = candidate_authority_repo()
+    run(repo, "switch", "-q", "-c", "codex/unapproved-descendant")
+    rc, out, _ = run_script(repo)
+    assert rc != 0
+    assert classes(out)[CANDIDATE_SOURCE] == "UNAUTHORIZED"
+
+
+def test_candidate_authorization_rejects_wrong_source_blob_binding():
+    repo, _, _, _, _ = candidate_authority_repo(
+        record_overrides={"source_blob_sha": "0" * 40},
+    )
+    rc, out, _ = run_script(repo)
+    assert rc != 0
+    assert "candidate Owner witness binding mismatch: source_blob_sha" in out
+
+
+def test_candidate_authorization_rejects_packet_identity_mismatch():
+    for name, value in (
+        ("task_id", "goal-other-task"),
+        ("base_commit", "0" * 40),
+        ("candidate_commit", "0" * 40),
+        ("candidate_tree", "0" * 40),
+        ("candidate_source_blob_sha", "0" * 40),
+    ):
+        repo, _, _, _, _ = candidate_authority_repo(
+            packet_overrides={name: value},
+        )
+        rc, out, _ = run_script(repo)
+        assert rc != 0
+        assert classes(out)[CANDIDATE_SOURCE] == "UNAUTHORIZED"
+
+
+def test_candidate_authorization_rejects_broadened_write_domain():
+    repo, _, _, _, _ = candidate_authority_repo(
+        packet_domains=[CANDIDATE_SOURCE, "src/vip_fvs/**"],
+    )
+    rc, out, _ = run_script(repo)
+    assert rc != 0
+    assert classes(out)[CANDIDATE_SOURCE] == "UNAUTHORIZED"
+
+
+def test_candidate_authorization_rejects_untracked_source_file():
+    repo, _, _, _, _ = candidate_authority_repo()
+    track(repo, "src/vip_fvs/untracked.py", "untracked source\n")
+    rc, out, _ = run_script(repo)
+    assert rc != 0
+    assert classes(out)["src/vip_fvs/untracked.py"] == "UNAUTHORIZED"
+
+
+def test_candidate_authorization_rejects_unmerged_source_index():
+    repo, base, _, _, _ = candidate_authority_repo()
+    original = must(repo, "rev-parse", "HEAD")
+    run(repo, "switch", "-q", "-c", "alternate-candidate", base)
+    track(repo, CANDIDATE_SOURCE, "conflicting source bytes\n")
+    run(repo, "commit", "-q", "-m", "alternate source")
+    run(repo, "switch", "-q", CANDIDATE_BRANCH)
+    run(repo, "merge", "alternate-candidate", check=False)
+    assert must(repo, "rev-parse", "HEAD") == original
+    stages = must(repo, "ls-files", "--stage", "--", CANDIDATE_SOURCE).splitlines()
+    assert [line.split()[2] for line in stages] == ["2", "3"]
+    rc, out, _ = run_script(repo)
+    assert rc != 0
+    assert classes(out)[CANDIDATE_SOURCE] == "UNAUTHORIZED"
 
 def test_guard_cli_accepts_only_documented_forms():
     """GUARD: operational CLI is unchanged."""
