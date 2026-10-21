@@ -88,7 +88,7 @@ Secondary metric guidance:
 
 - top-5 editorial usefulness mean on 0–3 scale: ±0.15;
 - Irrelevant@10: ±0.03;
-- `Recall@5/10` and `Irrelevant@5` are reported as secondary/diagnostic metrics with their eligible query counts; no practical-equivalence band is fixed for them in this version and they never select a winner (`B07` §Recall/Irrelevant).
+- `Recall@5/10` (eligible query counts reported) and `Irrelevant@5` (fixed-denominator share of grade-0 results in the top 5) are reported as secondary/diagnostic metrics; no practical-equivalence band is fixed for them in this version and they never select a winner (`B07` §Recall@K; §Irrelevant-Result Burden).
 
 These are project governance thresholds, not universal scientific constants.
 
