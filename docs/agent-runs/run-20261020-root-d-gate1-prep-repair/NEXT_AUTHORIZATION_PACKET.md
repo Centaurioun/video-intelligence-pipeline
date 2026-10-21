@@ -8,8 +8,10 @@
 `R5-m1`…`R5-m4` is applied and was independently reviewed in r6 (`91a19397a…`, tree `9e1663e81…`, pack tree
 `48dd00a04…`) with verdict `ACCEPT_WITH_ISSUES` from two read-only reviews (contract: no BLOCKING/MATERIAL, 3 MINOR;
 ledger: 2 MATERIAL + 4 MINOR). The in-scope corrections are applied in r7 (`b3321a3220831c671041442197e97353f117880a` / tree `06653f3785b7f8935590c24f88d5790bbc20be99` / pack
-`641ed5b10af61c8cdf0c6316ecc5bd575a3b1b79`); the r7 delta review is pending and recorded in `R6_REVIEW_EVIDENCE.md`. Until that verdict is recorded and
-the Owner acts on it, this packet requests nothing and no source/execution authority exists.
+`641ed5b10af61c8cdf0c6316ecc5bd575a3b1b79`); the r7 delta review returned `ACCEPT_WITH_ISSUES` (B13 delta
+contract-clean; one MATERIAL evidence-text defect and three MINOR ledger inconsistencies repaired in the following
+ledger commit), recorded in `R6_REVIEW_EVIDENCE.md` §5. Until the Owner acts, this packet requests nothing and no
+source/execution authority exists.
 ---
 
 ## 1. What is being requested

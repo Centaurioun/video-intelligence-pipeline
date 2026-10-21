@@ -79,7 +79,7 @@
     ],
     "must_not_change": [
       "any src/**, schemas/**, tests/**, scripts/**, docs/migrations/**, docs/decisions/**, docs/project/**, canonical main",
-      "B04_query-set-template.csv (template only; adequacy/balance enforced in B03 + B16 §J)"
+      "B04_query-set-template.csv (template only; adequacy/balance enforced in B03 + B16 \u00a7J)"
     ]
   },
   "predicate_id_allocation": {
@@ -150,7 +150,7 @@
     ]
   },
   "freeze_status": {
-    "B00_B17": "REPAIRED_PROPOSED — NOT_AUTHORIZED_FOR_EXECUTION",
+    "B00_B17": "REPAIRED_PROPOSED \u2014 NOT_AUTHORIZED_FOR_EXECUTION",
     "B16_decision": "BLOCKED_DO_NOT_RUN",
     "package_state": "REPAIRED_PROPOSED (structural/synthetic checks + independent review only)",
     "post_repair_expected": "remains BLOCKED until real corpus/query/model prerequisites and all 15 provisional Owner decisions are resolved"
@@ -204,9 +204,9 @@
         "B16"
       ],
       "proposed_repair": [
-        "Add B01 §'Gate-1 Adequacy Thresholds' A1-A10 + INVALID trigger: A1 duration floor 3600 s / target 36000 s with duration_feasibility; A2 no further reduction if 10 h infeasible; A3 >=10 source videos; A4 >=8 samples/source; A5 max single-source share 25%; A6 total floor 80 / target 240-480; A7 >=20 queries; A8 >=10 unique analysis_cluster_id; A9 stratum/balance minima (TR>=10, EN>=10, category>=2, D3>=3, category<=25%, Q9+Q10<=30%, tier<=60%, language 40-60%); A10 balance attestation.",
-        "Add B16 §J J01-J12 + receipt fields (adequacy_verdict, duration_feasibility, scale, balance, N_common_*, estimand_plan, digests).",
-        "Amend B03 Query Balance to hard minima; B09/B11 identity adequacy_verdict; B12 §3/§5 report actuals; B00 references the adequacy rule set."
+        "Add B01 \u00a7'Gate-1 Adequacy Thresholds' A1-A10 + INVALID trigger: A1 duration floor 3600 s / target 36000 s with duration_feasibility; A2 no further reduction if 10 h infeasible; A3 >=10 source videos; A4 >=8 samples/source; A5 max single-source share 25%; A6 total floor 80 / target 240-480; A7 >=20 queries; A8 >=10 unique analysis_cluster_id; A9 stratum/balance minima (TR>=10, EN>=10, category>=2, D3>=3, category<=25%, Q9+Q10<=30%, tier<=60%, language 40-60%); A10 balance attestation.",
+        "Add B16 \u00a7J J01-J12 + receipt fields (adequacy_verdict, duration_feasibility, scale, balance, N_common_*, estimand_plan, digests).",
+        "Amend B03 Query Balance to hard minima; B09/B11 identity adequacy_verdict; B12 \u00a73/\u00a75 report actuals; B00 references the adequacy rule set."
       ],
       "owner_decisions": [
         {
@@ -222,12 +222,12 @@
         {
           "id": "A5",
           "decision": "25% max source share",
-          "grounding": "derived from B01:189-195 — NO_ACCEPTED_BASELINE (derived value; not accepted)"
+          "grounding": "derived from B01:189-195 \u2014 NO_ACCEPTED_BASELINE (derived value; not accepted)"
         },
         {
           "id": "A6",
           "decision": "80 floor / 240-480 target total samples",
-          "grounding": "derived — NO_ACCEPTED_BASELINE (derived value; not accepted)"
+          "grounding": "derived \u2014 NO_ACCEPTED_BASELINE (derived value; not accepted)"
         },
         {
           "id": "A7",
@@ -246,7 +246,7 @@
         }
       ],
       "acceptance_criteria": [
-        "B16 §J fail-closed",
+        "B16 \u00a7J fail-closed",
         "B02/B11/B12 carry adequacy fields",
         "no numeric value without approved decision or explicit OWNER_DECISION_PENDING marker"
       ]
@@ -334,7 +334,7 @@
       ],
       "proposed_repair": [
         "B02 heldout_and_disjointness block: prior_use_registry[] (incl. V1 768-D bounded pilot), disjoint_claim, heldout_pool (>=20% frozen samples and >=2 sources reserved/unopened), duplicate_group non-straddle rule, prior_use_registry_digest, heldout_pool_digest.",
-        "B01 §Source-Disjointness and Held-Out Declaration; B16 J08/J09 fail closed (any overlap => BLOCKED_DO_NOT_RUN).",
+        "B01 \u00a7Source-Disjointness and Held-Out Declaration; B16 J08/J09 fail closed (any overlap => BLOCKED_DO_NOT_RUN).",
         "B09 identity carries registry digest.",
         "Add B14 bias/failure entries: held-out boundary leakage (BQ-03), cross-arm sample identity mismatch (BQ-02), frame-extraction drift (BQ-09)."
       ],
@@ -362,7 +362,7 @@
       ],
       "proposed_repair": [
         "B13 outcome -> {outcome, operating_envelope} using B10 v3 vocabulary: envelope_version, selected_candidate, model_id, frozen_revision, weights_sha256, processor_digest, image_preprocessing_digest, text_preprocessing_contract, embedding_dimension, dtype, normalization, semantic_space_id, frame_extraction_id+digest, sampling_policy_id, runtime_receipt_digest, index_generation_id, index_row_count, raw_vector_storage_bytes, total_index_storage_bytes, index_build_wall_seconds_median, model_load_seconds_median, warm_query_ms_median, warm_query_ms_p90, cold_query_ms_median, peak_process_rss_bytes, scope=BENCHMARK_CORPUS_ONLY, not_authorized[], envelope_digest.",
-        "B12 new §15.1 Provisional Operating Envelope (unmeasurable => field present null+reason, never omitted); §16 remains the non-authorization list.",
+        "B12 new \u00a715.1 Provisional Operating Envelope (unmeasurable => field present null+reason, never omitted); \u00a716 remains the non-authorization list.",
         "Add B16 F11: 'The provisional operating envelope object is frozen in the receipt with the B10 v3 vocabulary and every unmeasurable field present with null + reason.' Add B16 to acceptance."
       ],
       "owner_decisions": [
@@ -488,7 +488,7 @@
         "B16"
       ],
       "proposed_repair": [
-        "New B08 §Equal-Envelope Gate: exact-equality fields /hardware/{machine_identifier,cpu,gpu_or_accelerator,memory_bytes,storage_volume_type,power_mode}; /runtime/{os_name,os_version_build,architecture,python_version,python_executable_identity,torch_version,transformers_version,numpy_version,pillow_version,ffmpeg_identity,ffprobe_identity,device,mps_built,mps_available}; /runtime/relevant_environment/{PYTORCH_ENABLE_MPS_FALLBACK,...} (UNSET != '' != '0'); frame_extraction_id/digest, sampling_policy_id, sample_plan_digest, benchmark_code_sha, harness_version, requested_top_k=20, deterministic_tie_breaker, query_set_digest, runtime_receipt_digest.",
+        "New B08 \u00a7Equal-Envelope Gate: exact-equality fields /hardware/{machine_identifier,cpu,gpu_or_accelerator,memory_bytes,storage_volume_type,power_mode}; /runtime/{os_name,os_version_build,architecture,python_version,python_executable_identity,torch_version,transformers_version,numpy_version,pillow_version,ffmpeg_identity,ffprobe_identity,device,mps_built,mps_available}; /runtime/relevant_environment/{PYTORCH_ENABLE_MPS_FALLBACK,...} (UNSET != '' != '0'); frame_extraction_id/digest, sampling_policy_id, sample_plan_digest, benchmark_code_sha, harness_version, requested_top_k=20, deterministic_tie_breaker, query_set_digest, runtime_receipt_digest.",
         "ENVELOPE_EQUAL(a,b) iff all normalized fields equal AND runtime_receipt_digest equal; false => ENVELOPE_MISMATCH, evaluated before any cost branch; mismatch => cost comparison NOT_COMPUTABLE and no cost-tier/tiebreak may consume it.",
         "B16 G08/G09/G10 + F10; B11 /envelope/*; B08 receipt envelope_predicate_version/equal_fields/mismatches."
       ],
@@ -682,7 +682,7 @@
       "proposed_repair": [
         "B10 qualitySummary += not_computable_counts{success_at_1,success_at_5,success_at_10,ndcg_at_10,recall_at_5,recall_at_10}, n_common_samples, unjudged_retrieved_hit_count, not_judgable_sample_count, top5_editorial_usefulness_median, top5_editorial_usefulness_ge2_proportion, nDCG primary/by-mode/histogram.",
         "B10 operationalSummary += warm_query_ms_p90/min/max, model_load_seconds_min/max, model_load_repetitions, warm/cold_query_repetitions, index_build_repetitions, latency_probe_query_count, rss_before/after_model_load_bytes, peak_process_rss_during_warm_queries_bytes, accelerator_peak_bytes, metadata_storage_bytes, thumbnail_cache_bytes, rows_per_second, index_seconds_per_source_second.",
-        "B12 §6/§10/§11/§11.1 report them; B07/B08 declare them."
+        "B12 \u00a76/\u00a710/\u00a711/\u00a711.1 report them; B07/B08 declare them."
       ],
       "owner_decisions": [
         {
@@ -708,7 +708,7 @@
         "B16"
       ],
       "proposed_repair": [
-        "Add B16 §J J01-J12 (adequacy/balance/disjointness/denominator), §K K01-K03 (deferred post-annotation freeze), and B08/B09/C07/C08/D08/D09/E08/E09/F02/F09/F10/G08-G12/H08-H13 predicates (see predicate_id_allocation).",
+        "Add B16 \u00a7J J01-J12 (adequacy/balance/disjointness/denominator), \u00a7K K01-K03 (deferred post-annotation freeze), and B08/B09/C07/C08/D08/D09/E08/E09/F02/F09/F10/G08-G12/H08-H13 predicates (see predicate_id_allocation).",
         "Extend receipt: digest_algorithm, canonicalization_version, coverage_summary_digest, sampling_policy_id, query_count, query_mode_histogram, analysis_cluster_count, judgment_set_digest_state/value, envelope_predicate_version/status/mismatches, runtime_receipt_digests[], index_build_repetitions, latency_probe_query_ids, warmup_count, timed_repetitions_per_query, cold_query_ids, model_load_repetitions, candidate_order_schedule, cooldown_policy, memory/storage measurement methods, determinism_rerun_count, common_*_denominator_by_pair, cost_tier_thresholds, ndcg_judgment_universe_rule.",
         "Add a B16<->B01-B13 mapping table to the repair receipt so future drift is mechanically detectable."
       ],
@@ -1134,7 +1134,7 @@
       "informational": [
         "B16 decision boxes intentionally unmarked (no freeze performed); BLOCKED_DO_NOT_RUN remains the declared state"
       ],
-      "scripts_observed": "build_b10_v3.py, instance_test.py, c14n_check.py, join_check.py, check_candidate_docs.py — all PASS",
+      "scripts_observed": "build_b10_v3.py, instance_test.py, c14n_check.py, join_check.py, check_candidate_docs.py \u2014 all PASS",
       "detail_ref": "REVIEW_RECORD.md"
     },
     "r4_review": {
@@ -1161,7 +1161,7 @@
         "minor": 3,
         "ledger_defects": 3
       },
-      "detail_ref": "R5_REVIEW_EVIDENCE.md §1"
+      "detail_ref": "R5_REVIEW_EVIDENCE.md \u00a71"
     },
     "ledger_close_review": {
       "scope": "durable independent verification of the frozen r5 candidate for G1-DOCS-LEDGER-CLOSE",
@@ -1187,7 +1187,7 @@
       "scope_verdict": "PASS",
       "ledger_only_final_fixes": true,
       "scripts": "all five committed validation scripts PASS",
-      "detail_ref": "R5_REVIEW_EVIDENCE.md §2"
+      "detail_ref": "R5_REVIEW_EVIDENCE.md \u00a72"
     },
     "r6_review": {
       "state": "COMPLETED_ACCEPT_WITH_ISSUES",
@@ -1233,7 +1233,7 @@
         "commit": "91a19397aadc1735add59c8624a703731c024540",
         "tree": "9e1663e81d472f3456ac769cdefb508cd45541e3",
         "pack_tree": "48dd00a0407601fb4aa9345c68d73988fb8e96d8",
-        "reason": "review-correction candidate r7 (B13:91 review MINORs)"
+        "reason": "superseded by r7 B13:91 review corrections"
       }
     ],
     "base_r2_candidate": "0b312e8e325fa66614a80f64aa7c0a4cf5aa0824",
@@ -1278,9 +1278,25 @@
     "state": "REVIEW_COMPLETE_ACCEPT_WITH_ISSUES",
     "accepted_as_is": false,
     "g1_docs_adopt_ready": false,
-    "reason": "r6 was independently reviewed twice with ACCEPT_WITH_ISSUES (contract: no BLOCKING/MATERIAL, 3 MINOR; ledger: 2 MATERIAL + 4 MINOR). In-scope contract minors are repaired in r7; ledger findings are corrected in the following ledger commit and R6_REVIEW_EVIDENCE.md now exists. r7 is not accepted until its delta review verdict is recorded; G1-DOCS-ADOPT remains not ready. No execution/model/media/provider/Gate authority exists.",
+    "reason": "r6 was independently reviewed twice with ACCEPT_WITH_ISSUES (contract: no BLOCKING/MATERIAL, 3 MINOR; ledger: 2 MATERIAL + 4 MINOR). In-scope contract minors are repaired in r7; ledger findings are corrected in the following ledger commit and R6_REVIEW_EVIDENCE.md now exists. r7 is not accepted until its delta review verdict is recorded; G1-DOCS-ADOPT remains not ready. No execution/model/media/provider/Gate authority exists. The r7 delta review returned ACCEPT_WITH_ISSUES: the r7 B13 delta is contract-clean; one MATERIAL evidence-text defect and three MINOR ledger inconsistencies were repaired in the following ledger commit. Nothing is accepted as-is and G1-DOCS-ADOPT still requires the Owner.",
     "r6_review_state": "COMPLETED_ACCEPT_WITH_ISSUES",
-    "r7_delta_review_state": "PENDING"
+    "r7_delta_review_state": "PENDING",
+    "r7_delta_review": {
+      "state": "COMPLETED_ACCEPT_WITH_ISSUES",
+      "reviewed_candidate": "b3321a3220831c671041442197e97353f117880a",
+      "reviewed_tree": "06653f3785b7f8935590c24f88d5790bbc20be99",
+      "reviewed_pack_tree": "641ed5b10af61c8cdf0c6316ecc5bd575a3b1b79",
+      "delta_scope": "docs/benchmarks/siglip-three-way/B13_WINNER_DECISION_RULES.md:91 only (commit diff c6539ffad..b3321a32, +1/-1)",
+      "verdict": "ACCEPT_WITH_ISSUES",
+      "findings": [
+        "MATERIAL (evidence-text): R6_REVIEW_EVIDENCE.md section 2 stated the r6->r7 benchmark delta under the wrong range (claimed B13-only; actual 91a19397..b3321a32 includes the r6 ledger commit c6539ffad). Repaired.",
+        "MINOR: REPAIR_RECEIPT.md called r5 the immediate predecessor of r6; actual predecessor ledger-close commit is 338973ff (pack audit base r5). Repaired.",
+        "MINOR: register superseded_candidates[91a19397].reason described r7 rather than the supersession. Repaired.",
+        "MINOR: REVIEW_RECORD.md title still named the r5 candidate. Repaired."
+      ],
+      "contract_delta_verdict": "CLEAN - B13:91 cites existing B07 sections (B07:84, B07:108, B07:170), uses the B07:174 fixed-denominator definition for Irrelevant@5, attaches eligible counts only to Recall@5/10 (B12:106), and changes no winner hierarchy/primary rule/number/threshold.",
+      "residual": "attachments/validation/README_VALIDATION.md expected-output list remains stale; outside the Owner's literal write set (two validation scripts only) and recorded as an acknowledged residual limitation."
+    }
   },
   "closed_findings": [
     {
@@ -1405,7 +1421,7 @@
             "id": "C-m1",
             "severity": "MINOR",
             "location": "B13_WINNER_DECISION_RULES.md:91",
-            "finding": "nonexistent B07 §Recall/Irrelevant citation",
+            "finding": "nonexistent B07 \u00a7Recall/Irrelevant citation",
             "status": "REPAIRED_IN_R7"
           },
           {

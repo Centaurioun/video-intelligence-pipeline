@@ -293,6 +293,8 @@ committed fixture; GREEN on r6/r7; all five validation scripts PASS. Details: `R
 - ledger-integrity review — 2 MATERIAL (missing `R6_REVIEW_EVIDENCE.md`; stale register `docs_candidate`) + 4 MINOR
   (line count; fifth-MINOR provenance; script-coverage wording; chronological-RED wording), all corrected in the
   ledger commit that follows r7.
-The r7 delta review is **pending**; until its verdict is recorded, r7 is `REPAIRED_PROPOSED_REVIEW_OPEN`, not
-accepted, and `G1-DOCS-ADOPT` is not ready. The 15 provisional Owner decisions are unchanged; `B16` remains
+The r7 delta review returned `ACCEPT_WITH_ISSUES` — the `B13:91` delta is contract-clean; one MATERIAL evidence-text
+defect and three MINOR ledger inconsistencies were repaired in the following ledger commit (`R6_REVIEW_EVIDENCE.md`
+§5). r7 therefore remains `REPAIRED_PROPOSED_REVIEW_OPEN`, not accepted, and `G1-DOCS-ADOPT` is not ready; the
+package is ready for the Owner's adoption decision. The 15 provisional Owner decisions are unchanged; `B16` remains
 `BLOCKED_DO_NOT_RUN`.

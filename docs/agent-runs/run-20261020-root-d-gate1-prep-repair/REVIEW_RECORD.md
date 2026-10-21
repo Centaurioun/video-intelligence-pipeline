@@ -1,4 +1,4 @@
-# Independent Review Record — Gate-1 Repair Packet and r5 Documentation Candidate
+# Independent Review Record — Gate-1 Repair Packet, r5 Candidate, r6 Contract-Close Candidate and r7 Corrections
 
 **Run:** `run-20261020-root-d-gate1-prep-repair`
 **Reviewer route:** all reviews DeepSeek-V4.1-Flash (`deepseek-official/deepseek-flash`), reasoning **Low**, read-only.
@@ -18,7 +18,7 @@
 | 5 | r5 documentation candidate | HEAD `d8f93d4a…`; candidate `2ec314d5…` | `ACCEPT_WITH_ISSUES` (`RETURNED_IN_SESSION`) — 6/7 prior items RESOLVED, 1 ledger item open; 3 ledger defects | ledger fixes in `0897b2c7`; §10 fixed in this ledger close |
 | 6 | r5 documentation candidate (**durable evidence**) | candidate `2ec314d5…`; pack tree `8501ddc2…`; worktree HEAD `0897b2c7…` | `ACCEPT_WITH_ISSUES` (`DURABLE_INDEPENDENT`) — **1 MATERIAL** (R5-M1), 5 MINOR | repaired in candidate r6 (§7.2 receipt) |
 | 7 | r6 documentation candidate (**contract-close**) | candidate `91a19397a…`; tree `9e1663e81…`; pack tree `48dd00a04…`; authorized base `338973ff3…` | `ACCEPT_WITH_ISSUES` — two independent read-only reviews: contract/pack (0 BLOCKING/MATERIAL; 3 MINOR) and ledger-integrity (2 MATERIAL + 4 MINOR) | contract MINOR 1–2 repaired in r7; contract MINOR 3 (`README_VALIDATION.md`) is out of the literal write set → recorded residual; ledger findings corrected in the ledger commit |
-| 8 | r7 documentation candidate (**review corrections**) | candidate `b3321a322…`; tree `06653f378…`; pack tree `641ed5b10…`; predecessor r6 | **pending** (delta review dispatched read-only) | completes this file with the r7 delta verdict in `R6_REVIEW_EVIDENCE.md` |
+| 8 | r7 documentation candidate (**review corrections**) | candidate `b3321a322…`; tree `06653f378…`; pack tree `641ed5b10…`; parent `c6539ffad2…` (r6 ledger); benchmark delta vs r6 = `B13:91` only | `ACCEPT_WITH_ISSUES` — independent read-only delta review: B13 delta contract-clean; 1 MATERIAL evidence-text defect and 3 MINOR ledger inconsistencies, all repaired in the following ledger commit | `R6_REVIEW_EVIDENCE.md` §5; residual: `README_VALIDATION.md` staleness outside the write set |
 
 ## r3 candidate findings and disposition (preserved)
 
@@ -80,7 +80,7 @@ B10 v3 schema; B16 r4 label + N1 in H08; `c14n_check.py` composite CSV keys; rec
   superseded. MINOR 3 — "12 changed lines" → corrected to 13 insertions + 9 deletions (22 changed, net +4).
   MINOR 4 — fifth-MINOR repair-commit attribution → corrected (see reconciliation above). MINOR 5 —
   `check_candidate_docs.py` coverage overstatement → corrected. MINOR 6 — chronological-RED wording → corrected.
-- Verdict for r7: **pending** (delta review dispatched; its outcome is recorded in `R6_REVIEW_EVIDENCE.md` §5).
+- Verdict for r7: `ACCEPT_WITH_ISSUES` (independent read-only delta review). The `B13:91` delta is contract-clean (existing `B07` citations, fixed-denominator `Irrelevant@5`, eligible counts only for `Recall@5/10`, no hierarchy/number change). One MATERIAL evidence-text defect (wrong r6→r7 range in `R6_REVIEW_EVIDENCE.md` §2) and three MINOR ledger inconsistencies were repaired in the following ledger commit; see `R6_REVIEW_EVIDENCE.md` §5.
 
 ## Disposition and limits
 
