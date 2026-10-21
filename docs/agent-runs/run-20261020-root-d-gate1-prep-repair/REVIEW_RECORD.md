@@ -16,7 +16,8 @@
 | 3 | r3 documentation candidate | HEAD `48a57f6d…`; candidate `bec21c64e…` | controlling `ACCEPT_WITH_ISSUES` — 4 MATERIAL, 8 MINOR total (4M/4m + 4 new); secondary review `ACCEPT` | corrected in candidate r4 |
 | 4 | r4 documentation candidate | HEAD `f2136ae8…`; candidate `c5f25f2b…` | `ACCEPT_WITH_ISSUES` — 1 MATERIAL, 6 MINOR; all eight r3 findings verified RESOLVED | corrected in candidate r5 |
 | 5 | r5 documentation candidate | HEAD `d8f93d4a…`; candidate `2ec314d5…` | `ACCEPT_WITH_ISSUES` (`RETURNED_IN_SESSION`) — 6/7 prior items RESOLVED, 1 ledger item open; 3 ledger defects | ledger fixes in `0897b2c7`; §10 fixed in this ledger close |
-| 6 | r5 documentation candidate (**durable evidence**) | candidate `2ec314d5…`; pack tree `8501ddc2…`; worktree HEAD `0897b2c7…` | `ACCEPT_WITH_ISSUES` (`DURABLE_INDEPENDENT`) — **1 MATERIAL** (R5-M1), 5 MINOR | **open — requires new bounded docs-repair grant or Owner deviation acceptance** |
+| 6 | r5 documentation candidate (**durable evidence**) | candidate `2ec314d5…`; pack tree `8501ddc2…`; worktree HEAD `0897b2c7…` | `ACCEPT_WITH_ISSUES` (`DURABLE_INDEPENDENT`) — **1 MATERIAL** (R5-M1), 5 MINOR | repaired in candidate r6 (§7.2 receipt) |
+| 7 | r6 documentation candidate (**contract-close**) | candidate `91a19397…`; tree `9e1663e8…`; pack tree `48dd00a0…`; authorized base `338973ff…` | **pending** (`PENDING_INDEPENDENT_REVIEW`, dispatched read-only) | completes this file with verdict + `R6_REVIEW_EVIDENCE.md` |
 
 ## r3 candidate findings and disposition (preserved)
 
@@ -42,10 +43,29 @@ B10 v3 schema; B16 r4 label + N1 in H08; `c14n_check.py` composite CSV keys; rec
 - Ledger correction: `B16` records `[x] BLOCKED_DO_NOT_RUN` with the ready box unchecked; earlier ledger wording that
   claimed both boxes were unchecked was itself corrected here.
 
+## r6 candidate: contract-close repair (current review state)
+
+- Owner grant `G1-DOCS-CONTRACT-CLOSE` (Option A) authorized a bounded repair of exactly `R5-M1` and `R5-m1`…`R5-m4`.
+- Frozen r6 candidate: `91a19397aadc1735add59c8624a703731c024540` / tree `9e1663e81d472f3456ac769cdefb508cd45541e3`;
+  benchmark-pack tree `48dd00a0407601fb4aa9345c68d73988fb8e96d8`; predecessor `338973ff3fd711c1d137c6003d748fb8a1468dc1`.
+- Repair summary (12 changed lines total across six benchmark files; no new field/schema version):
+  `B11` `estimand_plan` enum is scope-only `THREE_ARM_FULL|REDUCED_TWO_ARM` in both schema locations and the template
+  placeholder agrees; `B12`/`B13` use `frame_extraction_manifest_digest`; `B14`/`B15` assert B10-defined
+  `judgment_status` plus `judgment_join_status` and contain no undefined `MISSING`; `B13` secondary list names
+  `Recall@5/10`/`Irrelevant@5`; `B15` receipt mirrors `sampling_policy_digest`, `selected_stream_policy_digest`,
+  `run_manifest_template_version`. `B07` ITT semantics, `B10`, `B16`, `B04`, `B17` untouched.
+- RED reproduced on the predecessor schema before the fix; GREEN after; all validation scripts PASS
+  (`instance_test.py`, `check_candidate_docs.py`, `build_b10_v3.py`, `c14n_check.py`, `join_check.py`).
+- Review-count reconciliation: r5's "5 MINOR" = four document identities (`R5-m1`…`R5-m4`) + one ledger-integrity
+  note already repaired in the r5 ledger close; not five document minors.
+- Verdict: **pending** — independent read-only review of the frozen r6 candidate is dispatched; this file and
+  `R6_REVIEW_EVIDENCE.md` will record the outcome and any residual open item before any `G1-DOCS-ADOPT` request.
+
 ## Disposition and limits
 
 **Disposition:** `REVIEW_COMPLETE_ACCEPT_WITH_ISSUES` — the r5 documentation candidate is **not accepted as-is**;
-`G1-DOCS-ADOPT` is **not ready for Owner review**. No benchmark document was modified by this ledger-close grant.
+`G1-DOCS-ADOPT` is **not ready for Owner review**. No benchmark document was modified by the r5 ledger-close grant.
+For r6, repair is applied and its independent review is **pending**; r6 is not accepted or adopted by this record.
 
 Any acceptance, if later granted, carries the durable reviewer's limits verbatim:
 
