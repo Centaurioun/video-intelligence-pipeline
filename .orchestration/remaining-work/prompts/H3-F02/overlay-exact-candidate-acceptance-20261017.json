@@ -1,0 +1,97 @@
+{
+  "schema_version": "remaining-work-launch-overlay.v1",
+  "task_id": "H3-F02",
+  "version": "h3-f02-exact-candidate-acceptance-20261017-v1",
+  "base_sha": "5f65c845811af727af8c1ef92c5673669255866a",
+  "base_tree": "4c476610072bc2c14f19fe37b8aa47e9d29447bf",
+  "candidate_source_sha": "d8c42ba7c276e8df86991904efaf0dc09ed5fd01",
+  "candidate_source_tree": "720459d545f387688bd1eae1c9a5656d39b75aee",
+  "source_candidate": {
+    "sha": "d8c42ba7c276e8df86991904efaf0dc09ed5fd01",
+    "tree": "720459d545f387688bd1eae1c9a5656d39b75aee",
+    "branch": "codex/h3-f02-refusal-receipt-linkage-20261016",
+    "status": "Exact accepted-with-limits Frozen Core synthetic candidate; remotely durable; metadata adoption only; no further source/test repair authorized."
+  },
+  "dependency_heads": {
+    "H3-F01": "345f9526d54f4fbd582c15f4b0f613bc8ab3996e",
+    "H3-C04": "5d482a1016b97d663c57ad31d8bac21c19c8c799",
+    "H3-E05": "e52b91d38a9f9c6651a4203eccbe59b03d908905"
+  },
+  "dependency_trees": {
+    "H3-F01": "daea7e43cfae051a56927daaf51da5e2a221759d",
+    "H3-C04": "07d6fbb8480240147b4a71a894d2f28d83ab5399",
+    "H3-E05": "890816e1cd1913fed7f745bf798957c7873d816f"
+  },
+  "dependency_materialization_plan": {
+    "H3-F01": {
+      "lineage_merge_commit": "e3f008233b0cbab8c62028700de26c36a24e5f2e",
+      "product_materialization_commit": "89786ba08b289501226dc0f53b2ef1658575989d",
+      "mode": "exact accepted product/schema/test blobs materialized"
+    },
+    "H3-C04": {
+      "lineage_merge_commit": "65ca22723590cb5e956ba7eaf3a345d85d357f8d",
+      "mode": "accepted relevant blobs exact; ancestry merge preserved"
+    },
+    "H3-E05": {
+      "lineage_merge_commit": "fe1503f3dc8ada3de5988dfae968248aa90d74af",
+      "mode": "accepted relevant blobs exact; ancestry merge preserved"
+    }
+  },
+  "branch": "codex/h3-f02-refusal-receipt-linkage-20261016",
+  "worktree": "/Users/yusuf/.codex/worktrees/h3-f02-receipt-linkage-repair/video-intelligence-pipeline",
+  "open_problem_ids": [],
+  "contract_deltas": [],
+  "resource_leases": {
+    "LIGHTWEIGHT_CPU_TEST": 0
+  },
+  "requested_operation_class": "VERIFICATION_AND_EVIDENCE_ADOPTION",
+  "review_refs": {
+    "H3-F01_exact_candidate": {
+      "candidate_sha": "345f9526d54f4fbd582c15f4b0f613bc8ab3996e",
+      "disposition": "ACCEPTED F01 dependency; exact eight materialized blobs verified against candidate."
+    },
+    "H3-C04_exact_candidate_code_review": {
+      "candidate_sha": "5d482a1016b97d663c57ad31d8bac21c19c8c799",
+      "disposition": "ACCEPT"
+    },
+    "H3-F02_exact_whole_task_review": {
+      "candidate_sha": "d8c42ba7c276e8df86991904efaf0dc09ed5fd01",
+      "candidate_tree": "720459d545f387688bd1eae1c9a5656d39b75aee",
+      "disposition": "ACCEPT_WITH_LIMITS"
+    },
+    "H3-F02_timestamp_erratum": {
+      "actual_event_time": "NOT_VERIFIED",
+      "disposition": "ACCEPT_WITH_LIMITS"
+    }
+  },
+  "owner_authorization": "Owner continuation and subsequent explicit F02 fixture-repair decision authorize the exact d8 candidate and H0 evidence-backed acceptance. This successor is metadata-only; it authorizes no source/test changes, further repair, F03 execution, C05, canonical-main integration, or Gate promotion.",
+  "verification_scope": [
+    "tests/gate2/unit/test_workload.py",
+    "tests/gate2/unit/test_faults.py",
+    "tests/gate2/integration/test_recovery_apparatus.py",
+    "tests/vip_fvs/integration/test_multi_source_recovery.py",
+    "tests/vip_fvs/unit/test_real_preview_receipt.py",
+    "tests/vip_fvs/adversarial/test_real_preview_verifier_qc.py"
+  ],
+  "exclusive_paths": [
+    ".orchestration/remaining-work/atlas/atlas.json",
+    ".orchestration/remaining-work/atlas/progress.json",
+    ".orchestration/remaining-work/coordination/active-allocation-state-20261016.json",
+    ".orchestration/remaining-work/prompts/H3-F02/overlay-exact-candidate-acceptance-20261017.json",
+    ".orchestration/remaining-work/reconciliation/h0-h3-f02-whole-task-acceptance-20261017.json"
+  ],
+  "read_only_paths": [
+    "src/gate2/workload.py",
+    "src/gate2/faults.py",
+    "src/gate2/recovery.py",
+    "src/vip_fvs/multi_source_recovery.py",
+    "src/vip_fvs/real_preview_verifier.py",
+    "src/vip_fvs/real_preview_receipt.py"
+  ],
+  "stop_conditions": [
+    "Any candidate or dependency identity mismatch",
+    "Any acceptance evidence mismatch",
+    "Any attempt to modify product or test source",
+    "Any request for F03 execution, C05, canonical-main integration, or Gate promotion"
+  ]
+}

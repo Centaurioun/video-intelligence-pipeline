@@ -1,0 +1,115 @@
+{
+  "schema_version": "remaining-work-reconciliation.v1",
+  "reconciliation_id": "H0-H3-F01-PLACEHOLDER-PARITY-RUN05-DISPOSITION-20261016",
+  "recorded_at_utc": "2026-10-16T17:18:00Z",
+  "controller": {
+    "thread_id": "01a1407f-fb5e-7913-91da-f74bff172210",
+    "project_id": "1c15c3b9-5df2-46fb-9d3b-285b8c2189ee",
+    "execution_branch": "integration/h0-remaining-work-convergence-20261016",
+    "sole_shared_controller_writer": "Coordinator #7"
+  },
+  "canonical_main": {
+    "sha": "5f65c845811af727af8c1ef92c5673669255866a",
+    "tree": "4c476610072bc2c14f19fe37b8aa47e9d29447bf"
+  },
+  "task_id": "H3-F01",
+  "run_id": "H3-F01-PLACEHOLDER-PARITY-MATERIALIZATION-20261016-05",
+  "disposition": "VERIFIED",
+  "scope": "H3-F01 task acceptance only; no Gate-2 promotion, F02 admission, or canonical-main integration.",
+  "candidate": {
+    "sha": "345f9526d54f4fbd582c15f4b0f613bc8ab3996e",
+    "tree": "daea7e43cfae051a56927daaf51da5e2a221759d",
+    "parent": "2e196f26890f48cd2e1c7d8c65b20c3d5a32211a",
+    "base_sha": "5f65c845811af727af8c1ef92c5673669255866a",
+    "base_is_ancestor": true,
+    "repair_generation_paths": [
+      "schemas/gate2/measurement.json",
+      "src/gate2/measure.py",
+      "src/gate2/preregistration.py",
+      "tests/gate2/integration/test_preregistration_contract.py",
+      "tests/gate2/unit/test_measure.py",
+      "tests/gate2/unit/test_preregistration.py"
+    ],
+    "task_source_paths_from_main": [
+      "schemas/gate2/measurement.json",
+      "schemas/gate2/preregistration.json",
+      "src/gate2/__init__.py",
+      "src/gate2/measure.py",
+      "src/gate2/preregistration.py",
+      "tests/gate2/integration/test_preregistration_contract.py",
+      "tests/gate2/unit/test_measure.py",
+      "tests/gate2/unit/test_preregistration.py"
+    ]
+  },
+  "source_receipt": {
+    "commit": "3a42629675f9ee42b65f6562a15fae362ff4c95c",
+    "tree": "df92828ac10d63e19ab77b42b2cedec9cff7eaeb",
+    "parent": "345f9526d54f4fbd582c15f4b0f613bc8ab3996e",
+    "path": ".orchestration/remaining-work/runs/H3-F01/placeholder-parity-materialization-20261016-05/repair-successor-01.json",
+    "blob": "c375baa60a5502e0bf08f05c2e9b740f345003a1",
+    "reported_focused_tests": "643 passed in 0.32s"
+  },
+  "frozen_core": {
+    "path": ".orchestration/remaining-work/prompts/H3-F01/core.md",
+    "sha256": "ce49ae74ebc78d5642d957684fafc170c7bbbd15ce09b452d396861d15695693",
+    "verified": true
+  },
+  "resource_lease": {
+    "id": "H3-F01-RUN05-LIGHTWEIGHT-CPU-LEASE-02",
+    "class": "LIGHTWEIGHT_CPU_TEST",
+    "slots": 1,
+    "status": "RELEASED",
+    "release_reason": "Source worker and independent test run are terminal; no tests remain active."
+  },
+  "ownership": {
+    "allocated_worktree": "/Users/yusuf/.codex/worktrees/843d/video-intelligence-pipeline",
+    "branch": "codex/h3-f01-materialization-parity-20261016-05",
+    "final_head": "3a42629675f9ee42b65f6562a15fae362ff4c95c",
+    "final_tree": "df92828ac10d63e19ab77b42b2cedec9cff7eaeb",
+    "clean": true,
+    "source_writer": "/root/f01_run05_repair_worker (terminal)",
+    "path_release": "Coordinator #6 explicitly released the nine-path Run05 allocation to Coordinator #7; no competing F01 writer/test process remains."
+  },
+  "signature": {
+    "present": true,
+    "verification": "NOT_VERIFIED",
+    "diagnostic": "gpg.ssh.allowedSignersFile needs to be configured and exist for ssh signature verification",
+    "acceptance_effect": "Not a H3-F01 Frozen Core acceptance predicate."
+  },
+  "publication": "NOT_PUSHED; non-main candidate and H0 evidence remain local because repository-wide workspace verification blocks publication.",
+  "next_dependencies": [
+    "H3-F02 remains unadmitted until its C04/E05 dependencies and a fresh task-specific overlay, ownership, worktree, and resource lease pass admission."
+  ],
+  "independent_reviews": [
+    {
+      "reviewer": "/root/f01_run05_successor_review (read-only H4 Code Reviewer)",
+      "candidate_sha": "345f9526d54f4fbd582c15f4b0f613bc8ab3996e",
+      "candidate_tree": "daea7e43cfae051a56927daaf51da5e2a221759d",
+      "disposition": "ACCEPT_WITH_LIMITS",
+      "findings": "Exact six-path scope and owner-approved whole-token runtime/schema semantics reviewed; no unrelated behavior change identified.",
+      "initial_limits": [
+        "Frozen-core hash had not been independently verified.",
+        "Test results were receipt-reported; reviewer did not rerun."
+      ],
+      "limit_resolution": "H0 verified SHA-256 of .orchestration/remaining-work/prompts/H3-F01/core.md as ce49ae74ebc78d5642d957684fafc170c7bbbd15ce09b452d396861d15695693; H0 reran the exact three-module focused suite on the clean allocated worktree at receipt commit 3a42629675f9ee42b65f6562a15fae362ff4c95c, obtaining 643 passed in 0.37s."
+    },
+    {
+      "reviewer_thread_id": "01a145b1-07f7-7cb0-a7ab-0ed030636448",
+      "host": "local",
+      "title": "H3-F01 Run05 exact candidate review",
+      "candidate_sha": "345f9526d54f4fbd582c15f4b0f613bc8ab3996e",
+      "candidate_tree": "daea7e43cfae051a56927daaf51da5e2a221759d",
+      "receipt_commit": "3a42629675f9ee42b65f6562a15fae362ff4c95c",
+      "disposition": "APPROVE",
+      "review_result": "No actionable findings; exact six-path repair delta and receipt were reviewed.",
+      "reviewer_test_result": "643 passed in 0.38s; exact focused synthetic suite; git show --check passed for candidate and receipt commits.",
+      "independent_from_source_writer": true
+    }
+  ],
+  "ambiguous_client_thread_requests": [
+    {
+      "key": "client-new-thread:92832951-88bf-41f7-9246-a86b96832fdd",
+      "status": "AMBIGUOUS; no direct evidence links this key to review thread 01a145b1-07f7-7cb0-a7ab-0ed030636448; not retried."
+    }
+  ]
+}

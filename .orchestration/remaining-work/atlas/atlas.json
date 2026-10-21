@@ -2144,10 +2144,10 @@
       "weight": 3,
       "state": "VERIFIED",
       "candidate_generation": {
-        "sha": "cf8567cbbba321e79059b5e029e58c326dee9d01",
-        "tree": "9d9b34accb355024b1936ebee08af5d7e158c36f",
+        "sha": "345f9526d54f4fbd582c15f4b0f613bc8ab3996e",
+        "tree": "daea7e43cfae051a56927daaf51da5e2a221759d",
         "prompt_core_version": "h3-f01-core-v1.0.0",
-        "overlay_version": "h3-f01-overlay-v1.0.0",
+        "overlay_version": "h3-f01-placeholder-parity-materialization-20261016-v6-run05-repair",
         "contract_fingerprints": {
           "gate2_synthetic_candidate": "88bff2e1be00bf3717a48c00a3529cabce3d16b5",
           "gate2_reconciliation": "063ae16e9ae6122bd5a460e80a4b167aa0d60a4e",
@@ -2210,9 +2210,9 @@
       "executor_mode": "PARALLEL_PORTFOLIO",
       "prompt_core_ref": ".orchestration/remaining-work/prompts/H3-F01/core.md",
       "prompt_core_sha256": "ce49ae74ebc78d5642d957684fafc170c7bbbd15ce09b452d396861d15695693",
-      "overlay_ref": ".orchestration/remaining-work/prompts/H3-F01/overlay.json",
-      "verification_ref": ".orchestration/remaining-work/reconciliation/batch-002-reconciliation-20261003.json#H3-F01",
+      "verification_ref": ".orchestration/remaining-work/reconciliation/h0-f01-placeholder-parity-run05-disposition-20261016.json",
       "problem_ids": [],
+      "overlay_ref": ".orchestration/remaining-work/prompts/H3-F01/overlay-placeholder-parity-materialization-20261016-v6.json",
       "unlocks": [
         "H3-F02"
       ]
@@ -2223,8 +2223,24 @@
       "title": "Build bounded synthetic/generated workload, fault, restart, and recovery apparatus against current index/FVS surfaces",
       "parent_id": "H2-F2",
       "weight": 2,
-      "state": "READY",
-      "candidate_generation": null,
+      "state": "VERIFIED",
+      "candidate_generation": {
+        "sha": "d8c42ba7c276e8df86991904efaf0dc09ed5fd01",
+        "tree": "720459d545f387688bd1eae1c9a5656d39b75aee",
+        "prompt_core_version": "h3-f02-core-v1.0.0",
+        "overlay_version": "h3-f02-exact-candidate-acceptance-20261017-v1",
+        "contract_fingerprints": {
+          "gate2_synthetic_candidate": "88bff2e1be00bf3717a48c00a3529cabce3d16b5",
+          "persistent_index_attempt4": "279c585d62becee5d369077c063d634fe54524a5",
+          "real_source_fvs_reconciliation": "18f4817073e24a24661bdb8e8f49fb0c5fdf2d22",
+          "canonical_contracts": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b",
+          "resource_policy_v5": "4e6f887a5b1e6b9855736adfe63fc6ac93ea5da9",
+          "gate2_faults_candidate": "5fe858a9087e8c2a7bc8eb1cff4bb6590d06d2f1",
+          "gate2_workload_candidate": "07a009b09890f7bede1087874e9242e064d8aacb",
+          "gate2_model_candidate": "b3808a664c4e78a504d642c734277bbf833bdb3d",
+          "gate2_experiments_candidate": "0a4e1f57274ea1b7575ac6e0b96327fd1e515a9c"
+        }
+      },
       "dependencies": [
         {
           "node_id": "H3-F01",
@@ -2291,8 +2307,8 @@
       "executor_mode": "PARALLEL_PORTFOLIO",
       "prompt_core_ref": ".orchestration/remaining-work/prompts/H3-F02/core.md",
       "prompt_core_sha256": "59079ef8cdab590c6c0aadb0e421688102fbf6a72b2cd5fa7e4d6c1ba87f8318",
-      "overlay_ref": null,
-      "verification_ref": null,
+      "overlay_ref": ".orchestration/remaining-work/prompts/H3-F02/overlay-exact-candidate-acceptance-20261017.json",
+      "verification_ref": ".orchestration/remaining-work/reconciliation/h0-h3-f02-whole-task-acceptance-20261017.json",
       "problem_ids": [],
       "unlocks": [
         "H3-F03"
@@ -2304,9 +2320,35 @@
       "title": "Produce bounded scale/restart/performance evidence and mechanism decision without preselecting ANN/queue/cache services",
       "parent_id": "H2-F2",
       "weight": 2,
-      "state": "PLANNED",
-      "candidate_generation": null,
+      "state": "VERIFIED",
+      "candidate_generation": {
+        "sha": "a052ee15f6df7b4612e3019d367a44103456aa8f",
+        "tree": "a3966a641b31feed949be24b1b770665fbc4bc54",
+        "prompt_core_version": "h3-f03-core-v1.0.1",
+        "overlay_version": "h3-f03-overlay-v1.0.5",
+        "contract_fingerprints": {
+          "gate2_synthetic_candidate": "88bff2e1be00bf3717a48c00a3529cabce3d16b5",
+          "persistent_index_attempt4": "279c585d62becee5d369077c063d634fe54524a5",
+          "resource_policy_v5": "4e6f887a5b1e6b9855736adfe63fc6ac93ea5da9",
+          "canonical_contracts": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b",
+          "gate2_reconciliation": "063ae16e9ae6122bd5a460e80a4b167aa0d60a4e",
+          "gate2_decision_h0_75244d7": "83e2260d5c00f504169d6e377be6a842ad36af5a",
+          "gate2_verify_h0_75244d7": "9fa4a0ef05c5495ed2b2a16fbfc1362a3e5e8e35",
+          "gate2_cli_h0_75244d7": "4e79a1b7ba662bd0eaa90b3cb602b6b6fdc06593",
+          "gate2_disposition_schema_h0_75244d7": "b0d8781755d5e6b3ab9cd52852f44a9defcd51f4",
+          "f01_preregistration_345f952": "e416dc31ab171774e690f5f78df5444f7140a68d",
+          "f01_measure_345f952": "c8d68e019d7b4340346f02162fd2e0cc8c7c936d",
+          "f01_preregistration_schema_345f952": "559ca4ed8171cecbf3dc0023e955c9bacc4a0855",
+          "f01_measurement_schema_345f952": "8eaa06b4b314cc97db73cf6eb05aea7089cd3aba",
+          "f02_workload_d8c42ba": "dcba4d5163f36a118a2095b198b4310b17f9899a",
+          "f02_recovery_d8c42ba": "a13fedb5776f08371fcf653157fccd27d130279d"
+        }
+      },
       "dependencies": [
+        {
+          "node_id": "H3-F01",
+          "kind": "HARD_BUILD_DEPENDENCY"
+        },
         {
           "node_id": "H3-F02",
           "kind": "HARD_BUILD_DEPENDENCY"
@@ -2334,28 +2376,44 @@
           "fingerprint": "063ae16e9ae6122bd5a460e80a4b167aa0d60a4e"
         },
         {
-          "id": "gate2_decision_candidate",
-          "fingerprint": "061d8b9bf2c32c3d7ba68cb7e70c6c99478a045e"
+          "id": "gate2_decision_h0_75244d7",
+          "fingerprint": "83e2260d5c00f504169d6e377be6a842ad36af5a"
         },
         {
-          "id": "gate2_verify_candidate",
-          "fingerprint": "a692e5036a8d5c75251b1c2416bbafda5ead2368"
+          "id": "gate2_verify_h0_75244d7",
+          "fingerprint": "9fa4a0ef05c5495ed2b2a16fbfc1362a3e5e8e35"
         },
         {
-          "id": "gate2_cli_candidate",
-          "fingerprint": "ce1004bca5a5912dc08abc29f2ea4609fda58d87"
+          "id": "gate2_cli_h0_75244d7",
+          "fingerprint": "4e79a1b7ba662bd0eaa90b3cb602b6b6fdc06593"
         },
         {
-          "id": "gate2_experiments_candidate",
-          "fingerprint": "0a4e1f57274ea1b7575ac6e0b96327fd1e515a9c"
+          "id": "gate2_disposition_schema_h0_75244d7",
+          "fingerprint": "b0d8781755d5e6b3ab9cd52852f44a9defcd51f4"
         },
         {
-          "id": "gate2_discrimination_candidate",
-          "fingerprint": "c78ad0b63693d73d22ed4faacf0858a8cfdc03d3"
+          "id": "f01_preregistration_345f952",
+          "fingerprint": "e416dc31ab171774e690f5f78df5444f7140a68d"
         },
         {
-          "id": "gate2_disposition_schema_candidate",
-          "fingerprint": "c2052f28b8bd6e9e12eae0903269cc095d264e9e"
+          "id": "f01_measure_345f952",
+          "fingerprint": "c8d68e019d7b4340346f02162fd2e0cc8c7c936d"
+        },
+        {
+          "id": "f01_preregistration_schema_345f952",
+          "fingerprint": "559ca4ed8171cecbf3dc0023e955c9bacc4a0855"
+        },
+        {
+          "id": "f01_measurement_schema_345f952",
+          "fingerprint": "8eaa06b4b314cc97db73cf6eb05aea7089cd3aba"
+        },
+        {
+          "id": "f02_workload_d8c42ba",
+          "fingerprint": "dcba4d5163f36a118a2095b198b4310b17f9899a"
+        },
+        {
+          "id": "f02_recovery_d8c42ba",
+          "fingerprint": "a13fedb5776f08371fcf653157fccd27d130279d"
         }
       ],
       "produced_contracts": [],
@@ -2372,15 +2430,16 @@
       ],
       "resource_class": "HEAVY_CPU",
       "executor_mode": "PARALLEL_PORTFOLIO",
-      "prompt_core_ref": ".orchestration/remaining-work/prompts/H3-F03/core.md",
-      "prompt_core_sha256": "426dffec0606b65f50dd73e1d90aa9c98cb90e68233db05ee45d6d7e2166e037",
-      "overlay_ref": null,
-      "verification_ref": null,
+      "prompt_core_ref": ".orchestration/remaining-work/prompts/H3-F03/v1.0.1/core.md",
+      "prompt_core_sha256": "278a6e6a6b44e6d392370803cff4257391e5c972595476cf77ebfd8538c51bd7",
+      "overlay_ref": ".orchestration/remaining-work/prompts/H3-F03/overlay-successor-005.json",
+      "verification_ref": ".orchestration/remaining-work/runs/H3-F03/reconciliation/exact-candidate-verification-a052-20261017.json",
       "problem_ids": [],
       "unlocks": [
         "H3-G01",
         "H3-G03"
-      ]
+      ],
+      "overlay_version": "h3-f03-overlay-v1.0.5"
     },
     {
       "id": "H3-G01",

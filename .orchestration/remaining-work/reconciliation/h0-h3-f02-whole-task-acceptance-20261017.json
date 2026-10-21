@@ -1,0 +1,155 @@
+{
+  "schema_version": "remaining-work-reconciliation.v1",
+  "reconciliation_id": "H0-H3-F02-WHOLE-TASK-ACCEPTANCE-20261017-01",
+  "recorded_at_utc": "2026-10-16T21:11:34Z",
+  "controller_thread_id": "01a1407f-fb5e-7913-91da-f74bff172210",
+  "task_id": "H3-F02",
+  "disposition": "ACCEPT_WITH_LIMITS; H3-F02 VERIFIED for Frozen Core synthetic scope",
+  "canonical_main": {
+    "sha": "5f65c845811af727af8c1ef92c5673669255866a",
+    "tree": "4c476610072bc2c14f19fe37b8aa47e9d29447bf",
+    "modified": false
+  },
+  "candidate": {
+    "sha": "d8c42ba7c276e8df86991904efaf0dc09ed5fd01",
+    "tree": "720459d545f387688bd1eae1c9a5656d39b75aee",
+    "parent": "d163981aa1adcf4248ded1b49738a8ace0130538",
+    "parent_tree": "cf1ee510fc762691f708e6e696fde5d6b864c157",
+    "branch": "codex/h3-f02-refusal-receipt-linkage-20261016",
+    "changed_paths": [
+      {
+        "path": "tests/gate2/unit/test_workload.py",
+        "blob": "60d60c0ca7c85a9b4f0bcb586f1209cd37b9572c"
+      },
+      {
+        "path": "tests/gate2/integration/test_recovery_apparatus.py",
+        "blob": "59895b7b492382b074cee5828898d0ac3e871077"
+      },
+      {
+        "path": ".orchestration/remaining-work/runs/H3-F02/stale-f01-fixture-repair-20261016-03/receipt.json",
+        "blob": "14f57450abb93c9d7ef50f1d78316015014feb96"
+      }
+    ],
+    "exact_delta": "Two accepted-F01 fixture default corrections and direct assertions plus the run receipt; no production source or Frozen Core changes.",
+    "remote_branch": "codex/h3-f02-refusal-receipt-linkage-20261016",
+    "remote_ref": "refs/heads/codex/h3-f02-refusal-receipt-linkage-20261016",
+    "remote_head": "d8c42ba7c276e8df86991904efaf0dc09ed5fd01",
+    "remote_tree": "720459d545f387688bd1eae1c9a5656d39b75aee",
+    "remote_readback": "FETCHED_AND_VERIFIED; remote ls-remote HEAD and fetched ref match exact SHA/tree.",
+    "publication_method": "normal non-force push; new non-main branch",
+    "overlay_ref": ".orchestration/remaining-work/prompts/H3-F02/overlay-exact-candidate-acceptance-20261017.json",
+    "overlay_version": "h3-f02-exact-candidate-acceptance-20261017-v1"
+  },
+  "dependencies": {
+    "H3-F01": {
+      "sha": "345f9526d54f4fbd582c15f4b0f613bc8ab3996e",
+      "tree": "daea7e43cfae051a56927daaf51da5e2a221759d",
+      "atlas_state": "VERIFIED"
+    },
+    "H3-C04": {
+      "sha": "5d482a1016b97d663c57ad31d8bac21c19c8c799",
+      "tree": "07d6fbb8480240147b4a71a894d2f28d83ab5399",
+      "atlas_state": "VERIFIED"
+    },
+    "H3-E05": {
+      "sha": "e52b91d38a9f9c6651a4203eccbe59b03d908905",
+      "tree": "890816e1cd1913fed7f745bf798957c7873d816f",
+      "atlas_state": "VERIFIED"
+    }
+  },
+  "historical_evidence": {
+    "repair_02_candidate": "d163981aa1adcf4248ded1b49738a8ace0130538",
+    "lineage_successor": {
+      "commit": "605de3765a7806b6ad281335829591f46f782dfa",
+      "tree": "f5f868837fad835d95f2aad02c82ba9e4e4e7da1",
+      "review": "ACCEPT by Coordinator #5"
+    },
+    "timestamp_erratum": {
+      "commit": "53cc20399f92662a44b849fefecea42950fc6616",
+      "tree": "4379b9c992385f258baa6ba279022a5177e06aad",
+      "record_blob": "3ab1240182e337f73a06bd94eb760640ea62bdc5",
+      "review": "ACCEPT_WITH_LIMITS",
+      "actual_event_time": "NOT_VERIFIED"
+    },
+    "C04_exact_candidate_code_review": {
+      "candidate": "5d482a1016b97d663c57ad31d8bac21c19c8c799",
+      "disposition": "ACCEPT",
+      "reviewer_thread": "01a13f51-1eeb-7141-92f3-0ae841f00abb",
+      "message_id": "msg_090cbe1b82aeaaa5016ad286fb35f88191bc344a4fa3cc18b5",
+      "scope": "Exact C04 feature code review; distinct from overlay review."
+    },
+    "prior_F02_test_logic_review": {
+      "candidate": "d163981aa1adcf4248ded1b49738a8ace0130538",
+      "disposition": "APPROVE_WITH_LIMITS",
+      "limit": "Test logic only; not whole-task acceptance."
+    }
+  },
+  "verification": {
+    "packet_preflight": "PASS; current frozen core, contract fingerprints and accepted F01/C04/E05 dependency heads matched.",
+    "workspace_preflight": "PASS; isolated F02 worktree exact base, branch, cleanliness and dependency materialization confirmed.",
+    "lease": {
+      "id": "H3-F02-STALE-F01-FIXTURE-LIGHTWEIGHT-CPU-LEASE-01",
+      "class": "LIGHTWEIGHT_CPU_TEST",
+      "slots": 1,
+      "status": "RELEASED_AFTER_TESTS"
+    },
+    "red": {
+      "command": "PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=experiments:src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q -p no:cacheprovider tests/gate2/unit/test_workload.py::test_default_fixture_binds_accepted_f01_sha tests/gate2/integration/test_recovery_apparatus.py::test_default_binding_uses_accepted_f01_sha",
+      "result": "2 failed as expected against stale fixture SHA cf8567cbbba321e79059b5e029e58c326dee9d01."
+    },
+    "green": {
+      "result": "2 passed in 0.03s after fixture update."
+    },
+    "focused_suite": {
+      "command": "PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=experiments:src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q -p no:cacheprovider tests/gate2/unit/test_workload.py tests/gate2/unit/test_faults.py tests/gate2/integration/test_recovery_apparatus.py tests/vip_fvs/integration/test_multi_source_recovery.py tests/vip_fvs/unit/test_real_preview_receipt.py tests/vip_fvs/adversarial/test_real_preview_verifier_qc.py",
+      "result": "118 passed in 0.39s; recorded in exact candidate receipt, not rerun by reviewer."
+    },
+    "diff_check": "PASS",
+    "negative_fail_closed_and_recovery_refusal_tests": "PRESERVED"
+  },
+  "independent_review": {
+    "reviewer": "/root/f02_whole_task_review",
+    "candidate": "d8c42ba7c276e8df86991904efaf0dc09ed5fd01",
+    "candidate_tree": "720459d545f387688bd1eae1c9a5656d39b75aee",
+    "whole_task_disposition": "ACCEPT_WITH_LIMITS",
+    "timestamp_erratum_disposition": "ACCEPT_WITH_LIMITS",
+    "scope": "Frozen Core synthetic workload/fault/recovery scope, exact final candidate and dependency/evidence binding.; publication provenance includes the exact candidate branch and verified remote readback",
+    "limits": [
+      "No real-archive reliability, scale or production claim.",
+      "Reviewer did not rerun tests.",
+      "Actual timestamp remains NOT_VERIFIED."
+    ]
+  },
+  "F03_boundary": {
+    "old_F01_refs": "Historical F03 metrics preregistration and F03-owned decision test/assertion; not active F02 dependency fixtures.",
+    "files_unchanged": [
+      "tests/gate2/unit/test_decision.py",
+      "tests/gate2/integration/test_scale_restart_decision.py",
+      ".orchestration/remaining-work/runs/H3-F03/measurement/metrics-001/preregistration.json"
+    ],
+    "state": "PLANNED; dependency condition satisfied by F02, but F03 execution requires its own valid authorization/admission."
+  },
+  "controller_state": {
+    "H3-F02": "VERIFIED",
+    "H3-F03": "PLANNED; no execution admission",
+    "H3-C05": "UNAUTHORIZED"
+  },
+  "canonical_main_integration": "NOT_AUTHORIZED",
+  "gate_promotion": "NOT_AUTHORIZED",
+  "candidate_remote_durability": {
+    "status": "VERIFIED",
+    "branch": "codex/h3-f02-refusal-receipt-linkage-20261016",
+    "sha": "d8c42ba7c276e8df86991904efaf0dc09ed5fd01",
+    "tree": "720459d545f387688bd1eae1c9a5656d39b75aee",
+    "push": "normal non-force push; branch was absent before publication",
+    "readback": "fresh fetch and ls-remote returned exact candidate SHA; fetched tree equals expected tree",
+    "candidate_only": "no candidate commit was merged into this H0 branch"
+  },
+  "publication_checks": {
+    "candidate_history": "7 previously unadvertised reachable commits verified as SSH-signed GOOD against the account published signing key; all other reachable history already existed on origin refs.",
+    "secret_scan": "Gitleaks on the exact union of candidate changed-path blobs: PASS, no findings. Broad reachable-history scan surfaced two inherited findings outside changed candidate paths: one 64-character SHA-256 digest fixture and one uppercase synthetic identifier; both are on existing remote refs.",
+    "changed_paths": "13 unique paths across the 7 candidate-only commits; F01 materialized files match accepted F01 blobs exactly; F02 repair paths and receipts match reviewed candidate identity.",
+    "independent_review": "Existing exact-candidate whole-task review ACCEPT_WITH_LIMITS on d8c42ba7c276e8df86991904efaf0dc09ed5fd01 / tree 720459d545f387688bd1eae1c9a5656d39b75aee; timestamp remains NOT_VERIFIED; reviewer did not rerun tests."
+  },
+  "h0_publication_plan": "This record is a metadata-only successor based on remote H0 checkpoint 42aaef38b9e8634046b8a42648e68b7d2079ac95. Candidate history is published only on its separate non-main branch; it is not merged as parent into H0."
+}

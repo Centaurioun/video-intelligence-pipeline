@@ -1,0 +1,146 @@
+{
+  "schema_version": "remaining-work-canonical-metadata-repair.v1",
+  "repair_id": "H3-F03-CANONICAL-METADATA-REPAIR-20261017-01",
+  "task_id": "H3-F03",
+  "recorded_at_utc": "2026-10-17T18:45:00Z",
+  "owner_authorization": "Direct Owner instruction in the 2026-10-17 H0 reconciliation task: reconcile F03 canonical metadata with the smallest authorized, evidence-preserving canonical registration repair.",
+  "problem_reproduced": {
+    "command": "PYTHONPATH=src:experiments:. python3 scripts/verify-remaining-work-atlas.py --require-prompt-metadata",
+    "before_exit_code": 2,
+    "before_error_count": 17,
+    "before_errors": [
+      "launch-only field in Frozen Core for H3-F03: contract_deltas",
+      "prompt metadata hash mismatch for H3-F03",
+      "prompt dependencies mismatch for H3-F03",
+      "prompt consumed_contracts mismatch for H3-F03",
+      "prompt executor_mode mismatch for H3-F03",
+      "prompt common authority read_scope missing for H3-F03: .orchestration/remaining-work/CONTROLLER_START_HERE.md",
+      "prompt common authority read_scope missing for H3-F03: .orchestration/remaining-work/atlas/atlas.json",
+      "prompt common authority read_scope missing for H3-F03: AGENTS.md",
+      "missing mandatory parallelism hook for H3-F03: ASYNC_FEATURE_REVIEW_ON_VERIFY_FRONTIER",
+      "missing mandatory parallelism hook for H3-F03: DISPATCH_INDEPENDENT_H4_CONCURRENTLY",
+      "missing mandatory parallelism hook for H3-F03: EXCLUSIVE_WRITER_OWNERSHIP",
+      "missing mandatory parallelism hook for H3-F03: NO_STOCK_SUBAGENT_DRIVEN_DEVELOPMENT_DEFAULT",
+      "missing mandatory parallelism hook for H3-F03: RECYCLE_TERMINAL_CHILD_SLOTS",
+      "missing mandatory parallelism hook for H3-F03: ROOT_IS_CONTROL_PLANE",
+      "missing mandatory parallelism hook for H3-F03: VERIFY_DOES_NOT_BLOCK_UNRELATED_BUILD",
+      "missing async feature review hook for H3-F03",
+      "prompt receipt contract mismatch for H3-F03"
+    ],
+    "clean_base": "7c4619fa68e34a4a1952d5e1afc5426ebd11f977",
+    "root_cause": "The Atlas, prompt index, overlay-successor-005 and F03 verification reference the accepted h3-f03-core-v1.0.1 at prompts/H3-F03/v1.0.1/core.md, but the sibling core.json was a review/registration document (schema-valid JSON, non-canonical Frozen Core metadata shape). The verifier requires the canonical remaining-work-frozen-core.v1 prompt_core shape, exact Atlas dependency/consumed-contract lists, sha256, read_scope, parallelism_contract, verification_hooks, and receipt_contract at the prompt_core_ref directory."
+  },
+  "comparison": {
+    "canonical_root_v1.0.0": {
+      "core_md": {
+        "path": ".orchestration/remaining-work/prompts/H3-F03/core.md",
+        "sha256": "426dffec0606b65f50dd73e1d90aa9c98cb90e68233db05ee45d6d7e2166e037",
+        "git_blob": "aba2d58e609c61791c7b93660ac16c085d83df98",
+        "disposition": "UNCHANGED; preserved as prior v1.0.0 history"
+      },
+      "core_json": {
+        "path": ".orchestration/remaining-work/prompts/H3-F03/core.json",
+        "sha256": "f915a1844f0ffb24a9e990aa2c1fab629a399f3fa0568b35f0f14614352c5712",
+        "git_blob": "4f6ca1aae605075f30f4bc882271d83584155782",
+        "disposition": "UNCHANGED; used only as the canonical schema template"
+      }
+    },
+    "accepted_frozen_core_v1.0.1": {
+      "core_md": {
+        "path": ".orchestration/remaining-work/prompts/H3-F03/v1.0.1/core.md",
+        "sha256": "278a6e6a6b44e6d392370803cff4257391e5c972595476cf77ebfd8538c51bd7",
+        "git_blob": "6e9669c393e470c58f4b4e8957c46aa17289ccd1",
+        "disposition": "UNCHANGED; this is the accepted frozen core and remains the Atlas/index prompt core"
+      },
+      "core_json_before": {
+        "path": ".orchestration/remaining-work/prompts/H3-F03/v1.0.1/core.json",
+        "sha256": "57b788ca2500ad8b6bfb7c23f3783bdd2f60f0bb4581f129ffebb1920bff2dd7",
+        "git_blob": "6f170ffcdaa0ecd8ddf6fa2ffd5fa17722ee189a",
+        "classification": "REVIEWED_REGISTRATION_METADATA_NOT_CANONICAL_FROZEN_CORE_SHAPE",
+        "preserved_in_git_history": true
+      },
+      "core_json_after": {
+        "path": ".orchestration/remaining-work/prompts/H3-F03/v1.0.1/core.json",
+        "sha256": "f66bd60b8fe5adbfa06208ce269a6863774d6cd9dd8b5a253a40458bcbe00b32",
+        "git_blob": "3db41a4db7b9eb40341a52d224422f85b552b10b"
+      }
+    },
+    "references_unchanged": {
+      "prompt_index": {
+        "version": "h3-f03-core-v1.0.1",
+        "sha256": "278a6e6a6b44e6d392370803cff4257391e5c972595476cf77ebfd8538c51bd7",
+        "core_ref": ".orchestration/remaining-work/prompts/H3-F03/v1.0.1/core.md",
+        "overlay_ref": ".orchestration/remaining-work/prompts/H3-F03/overlay-successor-005.json"
+      },
+      "atlas": {
+        "state": "VERIFIED",
+        "prompt_core_ref": ".orchestration/remaining-work/prompts/H3-F03/v1.0.1/core.md",
+        "prompt_core_sha256": "278a6e6a6b44e6d392370803cff4257391e5c972595476cf77ebfd8538c51bd7",
+        "candidate_sha": "a052ee15f6df7b4612e3019d367a44103456aa8f",
+        "candidate_tree": "a3966a641b31feed949be24b1b770665fbc4bc54"
+      },
+      "verification_ref": ".orchestration/remaining-work/runs/H3-F03/reconciliation/exact-candidate-verification-a052-20261017.json"
+    }
+  },
+  "repair": {
+    "scope": "Metadata shape only. Replaced the non-canonical registration document at v1.0.1/core.json with canonical remaining-work-frozen-core.v1 metadata for the same accepted core version and core.md bytes.",
+    "preserved_fields": [
+      "status (historical review status; superseded by h0_canonical_registration)",
+      "goal",
+      "base",
+      "exact accepted dependency heads (re-expressed as accepted_dependency_heads)",
+      "exact accepted consumed-contract bindings (re-expressed as accepted_consumed_contract_bindings)",
+      "f01_accepted_preregistration_consumed_fingerprints",
+      "expected_deliverables",
+      "retired_references",
+      "write_domain",
+      "resource_class",
+      "execution_status",
+      "prohibited_scope (unioned with the v1.0.0 prohibitions)"
+    ],
+    "canonical_fields_supplied": [
+      "sha256",
+      "dependencies (exact Atlas list)",
+      "consumed_contracts (exact Atlas list)",
+      "read_scope",
+      "parallelism_contract",
+      "verification_hooks",
+      "receipt_contract",
+      "focused_tests",
+      "h4_decomposition_guidance",
+      "failure_policy",
+      "executor_mode"
+    ],
+    "contract_deltas_handling": {
+      "reason": "contract_deltas is a launch-only field forbidden in canonical Frozen Core metadata",
+      "preserved_ref": ".orchestration/remaining-work/runs/H3-F03/reconciliation/core-v1.0.1-contract-deltas-preserved-20261017.json",
+      "preserved_sha256": "093a4d3ce4545417dbe63a97bc8e9f8ada404301953e5d9c48e41bca70e2808a",
+      "entry_count": 4,
+      "relation": "the exact four entries from the reviewed v1.0.1 core.json, preserved verbatim; the broader five-entry reconciliation record remains unchanged"
+    },
+    "not_changed": [
+      "frozen core.md bytes (278a6e6a...)",
+      "prior v1.0.0 core.md and core.json",
+      "F03 candidate a052ee15/tree a3966a64",
+      "Atlas F03 identity, state, overlay_ref and verification_ref",
+      "prompt index F03 version/sha/ref/overlay",
+      "overlay-successor-005",
+      "product src/tests/schemas"
+    ]
+  },
+  "verification": {
+    "command": "PYTHONPATH=src:experiments:. python3 scripts/verify-remaining-work-atlas.py --require-prompt-metadata",
+    "after_exit_code": 0,
+    "after_result": "ATLAS-VERIFY status=PASS",
+    "focused_f03_projection_tests": {
+      "command": "PYTHONPATH=src:experiments:. .venv-gate0/bin/python -m pytest -q -p no:cacheprovider tests/scripts/test_f03_immutable_dependency_projection.py",
+      "result": "31 passed"
+    }
+  },
+  "residual_limitations": [
+    "The historical independent review H3-F03-CORE-V1.0.1-REVIEW-20261017-02 binds the pre-repair metadata file sha256 57b788ca. This repair does not claim a new independent review; the review remains valid for the frozen core.md bytes and semantic contract, and its metadata-file hash binding is explicitly superseded by this registration repair.",
+    "overlay-successor-005.json and scripts/remaining_work_materialized_base.py F03_PROJECTION_PROFILE still pin the pre-repair metadata sha256 57b788ca. H3-F03 is VERIFIED/terminal and no F03 re-admission is authorized or required in this task. Any future F03 re-verification must re-register the overlay/profile against the canonical metadata hash; the current code fails closed rather than silently accepting the changed bytes.",
+    "This repair does not alter the F03 immutable-projection exception or extend it to any other task."
+  ],
+  "disposition": "F03_CANONICAL_METADATA_REPAIRED; ATLAS_VERIFIER_PASS; FROZEN_CORE_AND_CANDIDATE_PRESERVED"
+}

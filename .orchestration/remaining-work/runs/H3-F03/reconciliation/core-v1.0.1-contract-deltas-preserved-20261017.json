@@ -1,0 +1,16 @@
+{
+  "schema_version": "h3-f03-preserved-core-contract-deltas.v1",
+  "task_id": "H3-F03",
+  "reason": "The canonical Frozen Core metadata schema forbids launch-only field contract_deltas. These exact four entries were authored in the reviewed v1.0.1 core.json and are preserved here verbatim; the canonical core.json references this file.",
+  "source_core_json": {
+    "path": ".orchestration/remaining-work/prompts/H3-F03/v1.0.1/core.json",
+    "git_blob": "6f170ffcdaa0ecd8ddf6fa2ffd5fa17722ee189a",
+    "sha256": "57b788ca2500ad8b6bfb7c23f3783bdd2f60f0bb4581f129ffebb1920bff2dd7"
+  },
+  "contract_deltas": [
+    "F03 verify input changes from legacy workload.repetitions/metrics.metric_id to the accepted F01 schema-v1 fault_schedule.repetitions/metrics.name plus numeric_bounds mapping.",
+    "F03 preregistration validation must use the exact accepted F01 v1 closed payload and consumed-fingerprint map; current verify.py source inspection shows this is not yet enforced.",
+    "Retired experiments.py and discrimination.py responsibilities are traced to BR/C decision logic and explicit tests; the modules are not restored and equivalence is not assumed.",
+    "Reviewed v1.1.5 schema-v2 and signed-anchor proposals remain design-only and are not activated."
+  ]
+}

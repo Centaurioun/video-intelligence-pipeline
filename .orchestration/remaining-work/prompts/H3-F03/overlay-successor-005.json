@@ -1,0 +1,203 @@
+{
+  "schema_version": "remaining-work-launch-overlay.v1",
+  "task_id": "H3-F03",
+  "version": "h3-f03-overlay-v1.0.5",
+  "status": "READY_FOR_LAUNCH_NOT_SOURCE_ADMITTED",
+  "run_id": "H3-F03-IMMUTABLE-PROJECTION-20261017-01",
+  "base_sha": "9c00a3dab282f6d675178360d7cf6de9d1bc8e9b",
+  "base_tree": "c9e210e9dbef4fe6074c75cd19e4ad97776e0989",
+  "accepted_dependencies": {
+    "H3-F01": {
+      "sha": "345f9526d54f4fbd582c15f4b0f613bc8ab3996e",
+      "tree": "daea7e43cfae051a56927daaf51da5e2a221759d",
+      "acceptance_ref": ".orchestration/remaining-work/reconciliation/h0-f01-placeholder-parity-run05-disposition-20261016.json"
+    },
+    "H3-F02": {
+      "sha": "d8c42ba7c276e8df86991904efaf0dc09ed5fd01",
+      "tree": "720459d545f387688bd1eae1c9a5656d39b75aee",
+      "remote_ref": "origin/codex/h3-f02-refusal-receipt-linkage-20261016",
+      "acceptance_ref": ".orchestration/remaining-work/reconciliation/h0-h3-f02-whole-task-acceptance-20261017.json"
+    }
+  },
+  "dependency_heads": {
+    "H3-F01": "345f9526d54f4fbd582c15f4b0f613bc8ab3996e",
+    "H3-F02": "d8c42ba7c276e8df86991904efaf0dc09ed5fd01"
+  },
+  "dependency_materialization_mode": "IMMUTABLE_CONTRACT_PROJECTION",
+  "f02_is_h0_ancestor": false,
+  "immutable_dependency_projection": {
+    "mode": "IMMUTABLE_CONTRACT_PROJECTION",
+    "dependencies": {
+      "H3-F01": {
+        "sha": "345f9526d54f4fbd582c15f4b0f613bc8ab3996e",
+        "tree": "daea7e43cfae051a56927daaf51da5e2a221759d",
+        "acceptance_record": {
+          "path": ".orchestration/remaining-work/reconciliation/h0-f01-placeholder-parity-run05-disposition-20261016.json",
+          "blob": "d2ab826fe53971fb110d08983c23a77252ead1b7",
+          "sha256": "3df127b7ccf434dc1ad12c50d5d4eb063eba828e4a9ec3b234683924526cc201"
+        },
+        "consumed_blobs": [
+          {
+            "path": "src/gate2/preregistration.py",
+            "blob": "e416dc31ab171774e690f5f78df5444f7140a68d"
+          },
+          {
+            "path": "src/gate2/measure.py",
+            "blob": "c8d68e019d7b4340346f02162fd2e0cc8c7c936d"
+          },
+          {
+            "path": "schemas/gate2/preregistration.json",
+            "blob": "559ca4ed8171cecbf3dc0023e955c9bacc4a0855"
+          },
+          {
+            "path": "schemas/gate2/measurement.json",
+            "blob": "8eaa06b4b314cc97db73cf6eb05aea7089cd3aba"
+          }
+        ]
+      },
+      "H3-F02": {
+        "sha": "d8c42ba7c276e8df86991904efaf0dc09ed5fd01",
+        "tree": "720459d545f387688bd1eae1c9a5656d39b75aee",
+        "acceptance_record": {
+          "path": ".orchestration/remaining-work/reconciliation/h0-h3-f02-whole-task-acceptance-20261017.json",
+          "blob": "b0526d1fcaaf0cd6c1b815f75b5963203d4717fa",
+          "sha256": "353c7012f1fe83d43c5b044d7a6c115d08b9828a05ff1be64f68d57a33206b76"
+        },
+        "consumed_blobs": [
+          {
+            "path": "src/gate2/workload.py",
+            "blob": "dcba4d5163f36a118a2095b198b4310b17f9899a"
+          },
+          {
+            "path": "src/gate2/recovery.py",
+            "blob": "a13fedb5776f08371fcf653157fccd27d130279d"
+          }
+        ]
+      }
+    }
+  },
+  "contract": {
+    "frozen_core_version": "h3-f03-core-v1.0.1",
+    "frozen_core_path": ".orchestration/remaining-work/prompts/H3-F03/v1.0.1/core.md",
+    "frozen_core_sha256": "278a6e6a6b44e6d392370803cff4257391e5c972595476cf77ebfd8538c51bd7",
+    "frozen_core_blob": "6e9669c393e470c58f4b4e8957c46aa17289ccd1",
+    "metadata_path": ".orchestration/remaining-work/prompts/H3-F03/v1.0.1/core.json",
+    "metadata_sha256": "57b788ca2500ad8b6bfb7c23f3783bdd2f60f0bb4581f129ffebb1920bff2dd7",
+    "metadata_blob": "6f170ffcdaa0ecd8ddf6fa2ffd5fa17722ee189a",
+    "contract_reconciliation_ref": ".orchestration/remaining-work/reconciliation/h3-f03-contract-reconciliation-20261017.json",
+    "independent_review_ref": ".orchestration/remaining-work/runs/H3-F03/reconciliation/independent-review-v1.0.1-20261017-002.json"
+  },
+  "worker": {
+    "native_thread_id": "01a14a1e-e628-79d0-a0b8-c3bf1d4a4a57",
+    "host": "local",
+    "project_id": "1c15c3b9-5df2-46fb-9d3b-285b8c2189ee",
+    "worktree": "/Users/yusuf/.codex/worktrees/d3f0/video-intelligence-pipeline",
+    "git_root": "/Users/yusuf/.codex/worktrees/d3f0/video-intelligence-pipeline",
+    "git_common_dir": "/Users/yusuf/Repos/video-intelligence-pipeline/.git",
+    "branch": "codex/h3-f03-synthetic-c8-20261017-01",
+    "pre_advance_head": "df5e522a16c9130c4074ff204d6b52af12b5b2a3",
+    "pre_advance_tree": "88ac231b77e63582381a6aaeae99273315947f8b",
+    "clean_at_verification": true,
+    "requested_model": "gpt-6-luna",
+    "requested_reasoning": "medium",
+    "effective_model": "NOT_OBSERVED",
+    "effective_reasoning": "NOT_OBSERVED"
+  },
+  "candidate": {
+    "generation": "NOT_CREATED",
+    "sha": null,
+    "tree": null,
+    "branch": "codex/h3-f03-synthetic-c8-20261017-01",
+    "worktree": "/Users/yusuf/.codex/worktrees/d3f0/video-intelligence-pipeline",
+    "status": "CLEAN_EXISTING_WORKER_PREPARED"
+  },
+  "source_write_grant": {
+    "status": "GRANTED_CONDITIONALLY",
+    "grant_source": "Owner authorization in current conversation, executing approved plan commit 12e23ef453dd6132978e31630a35969490ebe5ac",
+    "scope": "Frozen Core v1.0.1 generated/synthetic-only implementation and required focused tests; measurements only after accepted F01-v1 security tests pass",
+    "worker_thread_id": "01a14a1e-e628-79d0-a0b8-c3bf1d4a4a57",
+    "paths": [
+      "src/gate2/decision.py",
+      "src/gate2/verify.py",
+      "src/gate2/cli.py",
+      "schemas/gate2/disposition.json",
+      "tests/gate2/unit/test_decision.py",
+      "tests/gate2/unit/test_verify.py",
+      "tests/gate2/integration/test_cli.py",
+      "tests/gate2/integration/test_scale_restart_decision.py",
+      ".orchestration/remaining-work/runs/H3-F03/measurement/metrics-002/"
+    ],
+    "controller_metadata_excluded": true,
+    "conditions": [
+      "controller metadata generation normally published and read back",
+      "live packet and existing-worker workspace preflights both PASS at the exact published generation",
+      "HEAVY_CPU and focused-test leases remain current",
+      "no blocking Problem or ownership conflict"
+    ]
+  },
+  "exclusive_path_ownership": {
+    "owner_thread_id": "01a14a1e-e628-79d0-a0b8-c3bf1d4a4a57",
+    "paths": [
+      "src/gate2/decision.py",
+      "src/gate2/verify.py",
+      "src/gate2/cli.py",
+      "schemas/gate2/disposition.json",
+      "tests/gate2/unit/test_decision.py",
+      "tests/gate2/unit/test_verify.py",
+      "tests/gate2/integration/test_cli.py",
+      "tests/gate2/integration/test_scale_restart_decision.py",
+      ".orchestration/remaining-work/runs/H3-F03/measurement/metrics-002/"
+    ],
+    "active_competing_writer": "NONE_OBSERVED_IN_CURRENT_F03_ALLOCATION_AND_NATIVE_THREAD_INVENTORY",
+    "preserved_historical_dirty_candidate": "/Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/h3-f03-option-b-candidate-20261014"
+  },
+  "resource_leases": {
+    "HEAVY_CPU": 2,
+    "LIGHTWEIGHT_CPU_TEST": 16
+  },
+  "lease_grants": {
+    "HEAVY_CPU": {
+      "lease_id": "H3-F03-IMMUTABLE-PROJECTION-HEAVY-LEASE-01",
+      "resource_class": "HEAVY_CPU",
+      "active_slots": 1,
+      "status": "ACTIVE",
+      "assigned_thread_id": "01a14a1e-e628-79d0-a0b8-c3bf1d4a4a57",
+      "authority": "resource-policy-v5; one slot within initial maximum 2; no other active HEAVY_CPU allocation recorded",
+      "issued_at_utc": "2026-10-17T16:34:20Z",
+      "expires_at_utc": "2026-10-17T22:34:20Z"
+    },
+    "LIGHTWEIGHT_CPU_TEST": {
+      "lease_id": "H3-F03-IMMUTABLE-PROJECTION-TEST-LEASE-01",
+      "resource_class": "LIGHTWEIGHT_CPU_TEST",
+      "active_slots": 1,
+      "status": "ACTIVE",
+      "assigned_thread_id": "01a14a1e-e628-79d0-a0b8-c3bf1d4a4a57",
+      "authority": "resource-policy-v5 adaptive ready work; reserved for focused tests",
+      "issued_at_utc": "2026-10-17T16:34:20Z",
+      "expires_at_utc": "2026-10-17T22:34:20Z"
+    }
+  },
+  "security_preflight": {
+    "scoped_secret_scan": "PASS",
+    "accepted_f01_v1_test_receipt": {
+      "status": "PASS_FOR_EXISTING_F01_V1_AND_F03_EVIDENCE_VERIFIER_REGRESSIONS",
+      "command": "PYTHONPATH=experiments:src:. uv run --with pytest --with jsonschema --python python3 -- python -m pytest -q tests/gate2/unit/test_verify.py tests/gate2/unit/test_preregistration.py tests/gate2/integration/test_preregistration_contract.py",
+      "result": "632 passed",
+      "f03_exact_accepted_payload_security_behavior": "REQUIRED_BEFORE_MEASUREMENT; F03 worker must add/fail/pass exact accepted-F01 security tests under this grant before any measurement"
+    },
+    "measurement_gate": "No measurement until exact F03 accepted-F01-v1 security regression tests pass"
+  },
+  "open_problem_ids": [],
+  "contract_deltas": [],
+  "reconciled_at_head": "9c00a3dab282f6d675178360d7cf6de9d1bc8e9b",
+  "requested_model_family": "LUNA",
+  "requested_model": "gpt-6-luna",
+  "requested_reasoning": "medium",
+  "effective_model": "NOT_OBSERVED",
+  "effective_reasoning": "NOT_OBSERVED",
+  "execution_authorized_now": false,
+  "measurements_authorized_now": false,
+  "branch": "codex/h3-f03-synthetic-c8-20261017-01",
+  "worktree": "/Users/yusuf/.codex/worktrees/d3f0/video-intelligence-pipeline",
+  "resolved_model_identity": "gpt-6-luna | reasoning=medium | family=LUNA"
+}
