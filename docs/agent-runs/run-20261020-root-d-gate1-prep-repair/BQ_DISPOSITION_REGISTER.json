@@ -1,5 +1,5 @@
 {
-  "schema_version": "gate1-bq-disposition-register.v2",
+  "schema_version": "gate1-bq-disposition-register.v3",
   "run_id": "run-20261020-root-d-gate1-prep-repair",
   "root": "D",
   "gate": "GATE_1",
@@ -184,7 +184,9 @@
     },
     "owner_decision_items": 32,
     "grounded_decisions": 17,
-    "provisional_decisions_pending": 15
+    "provisional_decisions_pending": 15,
+    "open_findings_after_r6": 0,
+    "r6_repair": "R5-M1 + R5-m1..m4 repaired in frozen candidate 91a19397 (review pending)"
   },
   "dispositions": [
     {
@@ -1186,6 +1188,12 @@
       "ledger_only_final_fixes": true,
       "scripts": "all five committed validation scripts PASS",
       "detail_ref": "R5_REVIEW_EVIDENCE.md §2"
+    },
+    "r6_review": {
+      "state": "PENDING_INDEPENDENT_REVIEW",
+      "candidate": "91a19397aadc1735add59c8624a703731c024540",
+      "pack_tree": "48dd00a0407601fb4aa9345c68d73988fb8e96d8",
+      "evidence": "R6_REVIEW_EVIDENCE.md"
     }
   },
   "docs_candidate": {
@@ -1235,44 +1243,108 @@
       "B16 r4 label + N1 in H08",
       "c14n per-artifact keys",
       "receipt vocabulary"
-    ]
+    ],
+    "r6_candidate": "91a19397aadc1735add59c8624a703731c024540",
+    "r6_tree": "9e1663e81d472f3456ac769cdefb508cd45541e3",
+    "r6_pack_tree": "48dd00a0407601fb4aa9345c68d73988fb8e96d8",
+    "r6_state": "REPAIRED_PROPOSED_REVIEW_OPEN"
   },
-  "open_material_findings": [
+  "review_disposition": {
+    "state": "REVIEW_COMPLETE_ACCEPT_WITH_ISSUES",
+    "accepted_as_is": false,
+    "g1_docs_adopt_ready": false,
+    "reason": "r5 MATERIAL R5-M1 and four r5 MINOR findings are repaired in frozen r6 candidate 91a19397; BQ-05 is IMPLEMENTED_IN_CANDIDATE pending independent review of r6. G1-DOCS-ADOPT remains not ready until the r6 review verdict is recorded. No execution/model/media/provider/Gate authority exists.",
+    "r6_review_state": "PENDING_INDEPENDENT_REVIEW"
+  },
+  "closed_findings": [
     {
       "id": "R5-M1",
       "severity": "MATERIAL",
       "location": "docs/benchmarks/siglip-three-way/B11_run-manifest.schema.json (estimand_plan enum, both occurrences) and B11_benchmark-run-manifest-template.yaml (placeholder)",
       "finding": "estimand_plan enum {ITT_FROZEN_DENOM, REDUCED_TWO_ARM} and template placeholder omit THREE_ARM_FULL required as default by B13/B12/B16 and BQ-05; a frozen manifest using the documented default fails validation.",
       "consequence": "BQ-05 is not closed end-to-end; ACCEPT_WITH_LIMITS is not supportable; G1-DOCS-ADOPT not ready.",
-      "required_action": "new bounded docs-repair grant to add THREE_ARM_FULL (both enums + placeholder) and the four MINOR alignment fixes, or explicit Owner acceptance of the deviation."
-    }
-  ],
-  "open_minor_findings": [
+      "required_action": "new bounded docs-repair grant to add THREE_ARM_FULL (both enums + placeholder) and the four MINOR alignment fixes, or explicit Owner acceptance of the deviation.",
+      "status": "RESOLVED_IN_R6",
+      "resolution": "B11 estimand_plan enum (both schema locations) set to comparison-scope vocabulary THREE_ARM_FULL|REDUCED_TWO_ARM; template placeholder <THREE_ARM_FULL_OR_REDUCED_TWO_ARM>; B07 ITT_FROZEN_DENOM untouched; no new field/schema version."
+    },
     {
       "id": "R5-m1",
       "location": "B12:292, B13:311",
-      "finding": "frame_extraction_digest vs canonical frame_extraction_manifest_digest"
+      "finding": "frame_extraction_digest vs canonical frame_extraction_manifest_digest",
+      "status": "RESOLVED_IN_R6",
+      "resolution": "B12/B13 now use canonical frame_extraction_manifest_digest (B05/B01 vocabulary)."
     },
     {
       "id": "R5-m2",
       "location": "B15:77, B14:124",
-      "finding": "judgment_status=MISSING undefined in B05/B10 enum"
+      "finding": "judgment_status=MISSING undefined in B05/B10 enum",
+      "status": "RESOLVED_IN_R6",
+      "resolution": "B14 J06/B15 E09 assert B10 judgment_status in {JUDGED,NOT_JUDGABLE} and judgment_join_status != JOIN_FAILED; undefined MISSING value removed."
     },
     {
       "id": "R5-m3",
       "location": "B13:68,90",
-      "finding": "secondary hierarchy omits Recall@5/10 and Irrelevant@5"
+      "finding": "secondary hierarchy omits Recall@5/10 and Irrelevant@5",
+      "status": "RESOLVED_IN_R6",
+      "resolution": "B13 secondary/diagnostic list names Recall@5/10 and Irrelevant@5/10; winner hierarchy unchanged."
     },
     {
       "id": "R5-m4",
       "location": "B15:154-166",
-      "finding": "audit receipt omits sampling_policy_digest, selected_stream_policy_digest, run_manifest_template_version"
+      "finding": "audit receipt omits sampling_policy_digest, selected_stream_policy_digest, run_manifest_template_version",
+      "status": "RESOLVED_IN_R6",
+      "resolution": "B15 audit receipt mirrors sampling_policy_digest, selected_stream_policy_digest, run_manifest_template_version."
     }
   ],
-  "review_disposition": {
-    "state": "REVIEW_COMPLETE_ACCEPT_WITH_ISSUES",
-    "accepted_as_is": false,
-    "g1_docs_adopt_ready": false,
-    "reason": "R5-M1 material contract contradiction in frozen docs"
-  }
+  "g1_docs_contract_close": {
+    "authorization": "OWNER G1-DOCS-CONTRACT-CLOSE (Option A), current session; bounded documentation/contract repair only",
+    "repair_generation": "r6",
+    "candidate_commit": "91a19397aadc1735add59c8624a703731c024540",
+    "candidate_tree": "9e1663e81d472f3456ac769cdefb508cd45541e3",
+    "pack_tree": "48dd00a0407601fb4aa9345c68d73988fb8e96d8",
+    "predecessor": "338973ff3fd711c1d137c6003d748fb8a1468dc1",
+    "changed_benchmark_files": [
+      "B11_run-manifest.schema.json",
+      "B11_benchmark-run-manifest-template.yaml",
+      "B12_BENCHMARK_REPORT_TEMPLATE.md",
+      "B13_WINNER_DECISION_RULES.md",
+      "B14_FAILURE_MODES_AND_BIAS_CHECKLIST.md",
+      "B15_BENCHMARK_AUDIT_CHECKLIST.md"
+    ],
+    "changed_validation_scripts": [
+      "attachments/validation/instance_test.py",
+      "attachments/validation/check_candidate_docs.py"
+    ],
+    "preserved_byte_identical": [
+      "B04_query-set-template.csv",
+      "B07_METRICS_AND_STATISTICAL_PROTOCOL.md",
+      "B10_result-schema.json",
+      "B16_PRE_EXECUTION_FREEZE_CHECKLIST.md",
+      "B17_sample-plan-template.csv"
+    ],
+    "semantics": {
+      "estimand_plan": "comparison scope: THREE_ARM_FULL (default) | REDUCED_TWO_ARM (only if pre-declared at B16 freeze, B16 J11)",
+      "primary_estimand_identity": "ITT_FROZEN_DENOM defined by B07; untouched",
+      "new_field_introduced": false,
+      "new_schema_version": false,
+      "new_estimator_or_threshold": false
+    },
+    "test_evidence": {
+      "red": "B11 documented-default THREE_ARM_FULL manifest rejected by predecessor schema (reproduced before fix)",
+      "green": "same fixture validates on r6; placeholder/enum agreement; undocumented scope still rejected",
+      "scripts": {
+        "instance_test.py": "PASS",
+        "check_candidate_docs.py": "PASS",
+        "build_b10_v3.py": "PASS",
+        "c14n_check.py": "PASS",
+        "join_check.py": "PASS"
+      },
+      "git_diff_check": "clean"
+    },
+    "review_count_reconciliation": "r5 durable review's 'five MINOR' = four document identities (R5-m1..m4) + one ledger-integrity note already repaired in the r5 ledger close (0897b2c7, 338973ff); not five document minors.",
+    "review_state": "PENDING_INDEPENDENT_REVIEW",
+    "g1_docs_adopt_ready": false
+  },
+  "open_material_findings": [],
+  "open_minor_findings": []
 }

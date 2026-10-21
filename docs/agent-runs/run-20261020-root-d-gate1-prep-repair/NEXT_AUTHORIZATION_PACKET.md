@@ -4,6 +4,12 @@
 **Depends on:** acceptance of the documentation-repair candidate produced by `run-20261020-root-d-gate1-prep-repair`
 **Requested in this packet:** **one** new exact authorization — nothing is currently authorized beyond documentation.
 
+**Current state (r6, `G1-DOCS-CONTRACT-CLOSE`):** the bounded documentation repair of `R5-M1` and `R5-m1`…`R5-m4` is
+applied in frozen candidate `91a19397aadc1735add59c8624a703731c024540` (tree
+`9e1663e81d472f3456ac769cdefb508cd45541e3`, pack tree `48dd00a0407601fb4aa9345c68d73988fb8e96d8`); its independent
+review is pending and recorded in `R6_REVIEW_EVIDENCE.md`. Until that verdict is recorded and the Owner acts on it,
+this packet requests nothing and no source/execution authority exists.
+
 ---
 
 ## 1. What is being requested
@@ -30,7 +36,8 @@ This proves the **protocol machinery**, not any model. It cannot and must not se
 
 ## 2. Preconditions the Owner must satisfy first
 
-1. **Accept the documentation-repair candidate** (this run's commit/tree) — or accept it with named amendments.
+1. **Accept the frozen r6 documentation-repair candidate** (`91a19397…`, tree `9e1663e8…`) once its independent
+   review is recorded — or accept it with named amendments.
 2. **Decide the provisional design rows required by the slice**:
    - `DG1` digest algorithm/canonicalization (`sha256` + `vip-c14n-v1`) — required for any digest implementation;
    - `M1` primary nDCG estimator (`J_q_v1` recommended, or per-mode weighted) — required for primary-metric claims;
@@ -77,7 +84,7 @@ stop before authentic V2 SigLIP2 Base validation remains in force.
 
 If the Owner does not want a source slice yet, the narrowest useful authorization is:
 
-> **Accept the 17 grounded decisions and the repaired candidate as the Gate-1 documentation baseline, keep all 15
+> **Accept the 17 grounded decisions and the repaired r6 candidate as the Gate-1 documentation baseline, keep all 15
 > provisional rows `OWNER_DECISION_PENDING` — no source work.**
 
 That yields a consistent, reviewable documentation baseline without any implementation authority.

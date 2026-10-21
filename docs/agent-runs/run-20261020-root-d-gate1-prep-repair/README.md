@@ -156,7 +156,10 @@ Lead corrections applied before admission:
 **Phase 1 (r2, pre-grant):** only this run's ledger/grant artifacts changed; `git diff --stat -- docs/benchmarks`
 was empty. **Phase 2 (post-grant, current):** the Owner-authorized documentation-repair candidate changed exactly the
 16 modified + 3 added benchmark documents listed in §10; `B04`/`B17` remain byte-identical to the authorized base and
-no path outside `docs/benchmarks/siglip-three-way/**` + this run directory changed. At no point was any model,
+no path outside `docs/benchmarks/siglip-three-way/**` + this run directory changed. **Phase 3 (r6,
+`G1-DOCS-CONTRACT-CLOSE`):** exactly six benchmark documents changed (`B11` schema, `B11` template, `B12`, `B13`,
+`B14`, `B15`) plus two validation scripts in this run directory; `B04`, `B07`, `B10`, `B16`, `B17` remain
+byte-identical to `338973ff…` (verified by `check_candidate_docs.py`). At no point was any model,
 tokenizer, processor, checkpoint, media, network, provider, corpus, benchmark run, winner or Gate promotion touched.
 
 ## 7. Updated / frozen status of B00–B17
@@ -223,6 +226,10 @@ Validation is reproducible via `attachments/validation/README_VALIDATION.md` (Py
 
 Frozen r5 documentation candidate: `2ec314d5e20fd37800da2c51822f47ce293ec29a` / tree `852fbdb5bd5a18b98a0ec8bef67ef00ffaf54830` (pack `8501ddc2ea821e58d0d3b88d70e461a0c11c89c8`). Superseded r4 `c5f25f2b…`, r3 `bec21c64e…` preserved. Review state is recorded in §10 and `R5_REVIEW_EVIDENCE.md`: two independent r5 reviews, both `ACCEPT_WITH_ISSUES`; one MATERIAL open (`R5-M1`); `ACCEPT_WITH_LIMITS` is not supportable; `G1-DOCS-ADOPT` is not ready. Independent verification of this evidence-only ledger-close commit: ACCEPT. No benchmark document was modified.
 
+For the `G1-DOCS-CONTRACT-CLOSE` r6 revision, file digests are recorded in `R6_REVIEW_EVIDENCE.md` (computed from the
+r6 ledger commit, which follows the frozen candidate); the table above is preserved as the historical
+`G1-DOCS-LEDGER-CLOSE` revision evidence.
+
 ---
 
 ## 10. Frozen r5 documentation candidate and review status
@@ -248,3 +255,33 @@ next step is either a new bounded docs-repair grant for R5-M1 and the four MINOR
 **Unchanged by this ledger close:** no file under `docs/benchmarks/siglip-three-way/` was modified; pack tree remains
 `8501ddc2ea821e58d0d3b88d70e461a0c11c89c8`. The 15 provisional Owner decisions remain pending and `B16` remains
 `BLOCKED_DO_NOT_RUN`. No execution, model, media, provider, winner, Gate-promotion or canonical-main action.
+
+---
+
+## 11. G1-DOCS-CONTRACT-CLOSE — frozen r6 candidate
+
+**Authorization:** Owner `G1-DOCS-CONTRACT-CLOSE` (Option A) — bounded docs/contract repair of exactly `R5-M1` and
+`R5-m1`…`R5-m4`; no source, benchmark execution, model, media, provider, winner, threshold or Gate action.
+
+**Frozen candidate (r6):** `91a19397aadc1735add59c8624a703731c024540` / tree
+`9e1663e81d472f3456ac769cdefb508cd45541e3`; **benchmark-pack tree** `48dd00a0407601fb4aa9345c68d73988fb8e96d8`
+(predecessor `338973ff3fd711c1d137c6003d748fb8a1468dc1`, pack tree `8501ddc2…` preserved).
+
+**Change shape:** exactly six benchmark documents (`B11_run-manifest.schema.json`, `B11_benchmark-run-manifest-template.yaml`,
+`B12_BENCHMARK_REPORT_TEMPLATE.md`, `B13_WINNER_DECISION_RULES.md`, `B14_FAILURE_MODES_AND_BIAS_CHECKLIST.md`,
+`B15_BENCHMARK_AUDIT_CHECKLIST.md`) + two run-dir validation scripts. Twelve benchmark-file lines changed net.
+`B04`, `B07`, `B10`, `B16`, `B17` byte-identical to `338973ff…`.
+
+**Repair:** `estimand_plan` is now a scope-only enum `THREE_ARM_FULL|REDUCED_TWO_ARM` in both B11 schema locations
+and the template placeholder; the `B07` primary estimand identity `ITT_FROZEN_DENOM` is untouched. `B12`/`B13`
+use `frame_extraction_manifest_digest`; `B14`/`B15` use B10-defined `judgment_status` + `judgment_join_status` and
+no undefined `MISSING`; `B13` secondary list names `Recall@5/10`/`Irrelevant@5`; `B15` receipt mirrors
+`sampling_policy_digest`, `selected_stream_policy_digest`, `run_manifest_template_version`.
+
+**Test evidence:** RED reproduced on the predecessor schema (documented default `THREE_ARM_FULL` rejected) before
+the fix; GREEN on r6; all validation scripts PASS. Details: `REPAIR_RECEIPT.md` §7.2.
+
+**Review state:** `PENDING_INDEPENDENT_REVIEW` — an independent read-only review of frozen r6 is required and its
+verdict is recorded in `R6_REVIEW_EVIDENCE.md` + `REVIEW_RECORD.md`. Until then r6 is `REPAIRED_PROPOSED_REVIEW_OPEN`,
+not accepted, and `G1-DOCS-ADOPT` is not ready. The 15 provisional Owner decisions are unchanged; `B16` remains
+`BLOCKED_DO_NOT_RUN`.
