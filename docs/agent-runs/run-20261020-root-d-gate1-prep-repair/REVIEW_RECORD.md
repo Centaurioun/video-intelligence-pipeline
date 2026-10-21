@@ -17,7 +17,8 @@
 | 4 | r4 documentation candidate | HEAD `f2136ae8…`; candidate `c5f25f2b…` | `ACCEPT_WITH_ISSUES` — 1 MATERIAL, 6 MINOR; all eight r3 findings verified RESOLVED | corrected in candidate r5 |
 | 5 | r5 documentation candidate | HEAD `d8f93d4a…`; candidate `2ec314d5…` | `ACCEPT_WITH_ISSUES` (`RETURNED_IN_SESSION`) — 6/7 prior items RESOLVED, 1 ledger item open; 3 ledger defects | ledger fixes in `0897b2c7`; §10 fixed in this ledger close |
 | 6 | r5 documentation candidate (**durable evidence**) | candidate `2ec314d5…`; pack tree `8501ddc2…`; worktree HEAD `0897b2c7…` | `ACCEPT_WITH_ISSUES` (`DURABLE_INDEPENDENT`) — **1 MATERIAL** (R5-M1), 5 MINOR | repaired in candidate r6 (§7.2 receipt) |
-| 7 | r6 documentation candidate (**contract-close**) | candidate `91a19397…`; tree `9e1663e8…`; pack tree `48dd00a0…`; authorized base `338973ff…` | **pending** (`PENDING_INDEPENDENT_REVIEW`, dispatched read-only) | completes this file with verdict + `R6_REVIEW_EVIDENCE.md` |
+| 7 | r6 documentation candidate (**contract-close**) | candidate `91a19397a…`; tree `9e1663e81…`; pack tree `48dd00a04…`; authorized base `338973ff3…` | `ACCEPT_WITH_ISSUES` — two independent read-only reviews: contract/pack (0 BLOCKING/MATERIAL; 3 MINOR) and ledger-integrity (2 MATERIAL + 4 MINOR) | contract MINOR 1–2 repaired in r7; contract MINOR 3 (`README_VALIDATION.md`) is out of the literal write set → recorded residual; ledger findings corrected in the ledger commit |
+| 8 | r7 documentation candidate (**review corrections**) | candidate `b3321a322…`; tree `06653f378…`; pack tree `641ed5b10…`; predecessor r6 | **pending** (delta review dispatched read-only) | completes this file with the r7 delta verdict in `R6_REVIEW_EVIDENCE.md` |
 
 ## r3 candidate findings and disposition (preserved)
 
@@ -43,29 +44,51 @@ B10 v3 schema; B16 r4 label + N1 in H08; `c14n_check.py` composite CSV keys; rec
 - Ledger correction: `B16` records `[x] BLOCKED_DO_NOT_RUN` with the ready box unchecked; earlier ledger wording that
   claimed both boxes were unchecked was itself corrected here.
 
-## r6 candidate: contract-close repair (current review state)
+## r6 candidate: contract-close repair — reviewed; corrections in r7
 
 - Owner grant `G1-DOCS-CONTRACT-CLOSE` (Option A) authorized a bounded repair of exactly `R5-M1` and `R5-m1`…`R5-m4`.
 - Frozen r6 candidate: `91a19397aadc1735add59c8624a703731c024540` / tree `9e1663e81d472f3456ac769cdefb508cd45541e3`;
   benchmark-pack tree `48dd00a0407601fb4aa9345c68d73988fb8e96d8`; predecessor `338973ff3fd711c1d137c6003d748fb8a1468dc1`.
-- Repair summary (12 changed lines total across six benchmark files; no new field/schema version):
+- r7 review-correction candidate: `b3321a3220831c671041442197e97353f117880a` / tree `06653f3785b7f8935590c24f88d5790bbc20be99`; pack tree `641ed5b10af61c8cdf0c6316ecc5bd575a3b1b79`;
+  immediate predecessor r6.
+- Repair summary: **13 insertions + 9 deletions = 22 changed lines across six benchmark files, net +4** (plus the
+  two validation scripts); r7 adds one line pair in `B13:91`. No new field/schema version/estimator/threshold.
   `B11` `estimand_plan` enum is scope-only `THREE_ARM_FULL|REDUCED_TWO_ARM` in both schema locations and the template
   placeholder agrees; `B12`/`B13` use `frame_extraction_manifest_digest`; `B14`/`B15` assert B10-defined
   `judgment_status` plus `judgment_join_status` and contain no undefined `MISSING`; `B13` secondary list names
   `Recall@5/10`/`Irrelevant@5`; `B15` receipt mirrors `sampling_policy_digest`, `selected_stream_policy_digest`,
   `run_manifest_template_version`. `B07` ITT semantics, `B10`, `B16`, `B04`, `B17` untouched.
-- RED reproduced on the predecessor schema before the fix; GREEN after; all validation scripts PASS
-  (`instance_test.py`, `check_candidate_docs.py`, `build_b10_v3.py`, `c14n_check.py`, `join_check.py`).
-- Review-count reconciliation: r5's "5 MINOR" = four document identities (`R5-m1`…`R5-m4`) + one ledger-integrity
-  note already repaired in the r5 ledger close; not five document minors.
-- Verdict: **pending** — independent read-only review of the frozen r6 candidate is dispatched; this file and
-  `R6_REVIEW_EVIDENCE.md` will record the outcome and any residual open item before any `G1-DOCS-ADOPT` request.
+- RED: observed in-session on the unmodified predecessor worktree before the schema edit, and re-proved structurally
+  by the committed fixture against the `git show 338973ff3fd711c1d137c6003d748fb8a1468dc1:…` predecessor blob. GREEN after the fix; all validation
+  scripts PASS (`instance_test.py`, `check_candidate_docs.py`, `build_b10_v3.py`, `c14n_check.py`, `join_check.py`).
+- Review-count reconciliation (corrected): r5's "5 MINOR" is **not** verifiable as five document minors — the
+  preserved r5 evidence enumerates four (`R5-m1`…`R5-m4`). A ledger-integrity note was present at the durable-review
+  HEAD `0897b2c7` (`REVIEW_RECORD.md:61`) and is a plausible fifth item, but its identity is
+  `NOT_ENUMERATED_IN_PRESERVED_EVIDENCE`; the note was replaced in `d1a0a3930`, not in `0897b2c7`/`338973ff`. No
+  finding is dropped, duplicated or invented.
+- **Contract/pack review (independent read-only): `ACCEPT_WITH_ISSUES`, no BLOCKING/MATERIAL.**
+  MINOR 1 — `B13_WINNER_DECISION_RULES.md:91` cited a nonexistent `B07` §Recall/Irrelevant (real headings
+  `B07:84 "## Recall@K"`, `:108 "### Recall@5 / Recall@10"`, `:170 "## Irrelevant-Result Burden"`); repaired in r7.
+  MINOR 2 — the same line attached an eligible-subset/count notion to `Irrelevant@5` although `B07:174` defines
+  `Irrelevant@K = count(grade 0 in top K)/K` (fixed denominator) and `B12:106` requires eligible counts only for
+  Recall; repaired in r7. MINOR 3 — `attachments/validation/README_VALIDATION.md:22-25,:35` expected-output list is
+  stale relative to the new B11 RED/GREEN check; outside the Owner's literal write set ("the two validation
+  scripts") → recorded residual, not repaired.
+- **Ledger-integrity review (independent read-only): `ACCEPT_WITH_ISSUES`.**
+  MATERIAL 1 — `R6_REVIEW_EVIDENCE.md` cited as existing but absent → created by this ledger batch.
+  MATERIAL 2 — register `docs_candidate` still named r5 → canonical identity set to r7 with r5/r6 preserved as
+  superseded. MINOR 3 — "12 changed lines" → corrected to 13 insertions + 9 deletions (22 changed, net +4).
+  MINOR 4 — fifth-MINOR repair-commit attribution → corrected (see reconciliation above). MINOR 5 —
+  `check_candidate_docs.py` coverage overstatement → corrected. MINOR 6 — chronological-RED wording → corrected.
+- Verdict for r7: **pending** (delta review dispatched; its outcome is recorded in `R6_REVIEW_EVIDENCE.md` §5).
 
 ## Disposition and limits
 
-**Disposition:** `REVIEW_COMPLETE_ACCEPT_WITH_ISSUES` — the r5 documentation candidate is **not accepted as-is**;
-`G1-DOCS-ADOPT` is **not ready for Owner review**. No benchmark document was modified by the r5 ledger-close grant.
-For r6, repair is applied and its independent review is **pending**; r6 is not accepted or adopted by this record.
+**Disposition:** `REVIEW_COMPLETE_ACCEPT_WITH_ISSUES` — the r5 documentation candidate is **not accepted as-is**.
+r6 was independently reviewed `ACCEPT_WITH_ISSUES` (contract: no BLOCKING/MATERIAL, 3 MINOR; ledger: 2 MATERIAL +
+4 MINOR); its in-scope minors and ledger findings are corrected in r7 and the following ledger commit. `r7` is not
+accepted until its delta review verdict is recorded; `G1-DOCS-ADOPT` is **not ready for Owner review**. No benchmark
+document was modified by the r5 ledger-close grant.
 
 Any acceptance, if later granted, carries the durable reviewer's limits verbatim:
 

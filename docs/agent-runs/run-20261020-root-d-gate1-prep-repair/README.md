@@ -258,30 +258,41 @@ next step is either a new bounded docs-repair grant for R5-M1 and the four MINOR
 
 ---
 
-## 11. G1-DOCS-CONTRACT-CLOSE — frozen r6 candidate
+## 11. G1-DOCS-CONTRACT-CLOSE — reviewed r6 candidate + r7 review-correction candidate
 
 **Authorization:** Owner `G1-DOCS-CONTRACT-CLOSE` (Option A) — bounded docs/contract repair of exactly `R5-M1` and
 `R5-m1`…`R5-m4`; no source, benchmark execution, model, media, provider, winner, threshold or Gate action.
 
-**Frozen candidate (r6):** `91a19397aadc1735add59c8624a703731c024540` / tree
-`9e1663e81d472f3456ac769cdefb508cd45541e3`; **benchmark-pack tree** `48dd00a0407601fb4aa9345c68d73988fb8e96d8`
-(predecessor `338973ff3fd711c1d137c6003d748fb8a1468dc1`, pack tree `8501ddc2…` preserved).
+**Current candidate (r7):** `b3321a3220831c671041442197e97353f117880a` / tree
+`06653f3785b7f8935590c24f88d5790bbc20be99`; **benchmark-pack tree** `641ed5b10af61c8cdf0c6316ecc5bd575a3b1b79`.
+**Reviewed predecessor candidate (r6):** `91a19397aadc1735add59c8624a703731c024540` / tree `9e1663e81d472f3456ac769cdefb508cd45541e3`;
+**pack tree** `48dd00a0407601fb4aa9345c68d73988fb8e96d8`; predecessor `338973ff3fd711c1d137c6003d748fb8a1468dc1` (pack tree `8501ddc2…`).
 
-**Change shape:** exactly six benchmark documents (`B11_run-manifest.schema.json`, `B11_benchmark-run-manifest-template.yaml`,
-`B12_BENCHMARK_REPORT_TEMPLATE.md`, `B13_WINNER_DECISION_RULES.md`, `B14_FAILURE_MODES_AND_BIAS_CHECKLIST.md`,
-`B15_BENCHMARK_AUDIT_CHECKLIST.md`) + two run-dir validation scripts. Twelve benchmark-file lines changed net.
-`B04`, `B07`, `B10`, `B16`, `B17` byte-identical to `338973ff…`.
+**Change shape:** r6 changed exactly six benchmark documents (`B11_run-manifest.schema.json`,
+`B11_benchmark-run-manifest-template.yaml`, `B12_BENCHMARK_REPORT_TEMPLATE.md`, `B13_WINNER_DECISION_RULES.md`,
+`B14_FAILURE_MODES_AND_BIAS_CHECKLIST.md`, `B15_BENCHMARK_AUDIT_CHECKLIST.md`) plus two run-dir validation scripts.
+Within those six documents the repair is **13 insertions + 9 deletions = 22 changed lines, net +4** (the complete
+`338973ff3fd711c1d137c6003d748fb8a1468dc1… → 91a19397aadc1735add59c8624a703731c024540…` diff is 171 insertions / 9 deletions including the two scripts). r7 changes one line pair in
+`B13_WINNER_DECISION_RULES.md` (1 insertion, 1 deletion). `B04`, `B07`, `B10`, `B16`, `B17` are byte-identical to
+`338973ff3fd711c1d137c6003d748fb8a1468dc1…`; `B11`, `B12`, `B14`, `B15` are byte-identical between r6 and r7.
 
 **Repair:** `estimand_plan` is now a scope-only enum `THREE_ARM_FULL|REDUCED_TWO_ARM` in both B11 schema locations
 and the template placeholder; the `B07` primary estimand identity `ITT_FROZEN_DENOM` is untouched. `B12`/`B13`
 use `frame_extraction_manifest_digest`; `B14`/`B15` use B10-defined `judgment_status` + `judgment_join_status` and
-no undefined `MISSING`; `B13` secondary list names `Recall@5/10`/`Irrelevant@5`; `B15` receipt mirrors
-`sampling_policy_digest`, `selected_stream_policy_digest`, `run_manifest_template_version`.
+no undefined `MISSING`; `B13` secondary list names `Recall@5/10`/`Irrelevant@5` and (r7) cites the real `B07`
+`§Recall@K` / `§Irrelevant-Result Burden` headings with the fixed-denominator wording for `Irrelevant@5`; `B15`
+receipt mirrors `sampling_policy_digest`, `selected_stream_policy_digest`, `run_manifest_template_version`.
 
-**Test evidence:** RED reproduced on the predecessor schema (documented default `THREE_ARM_FULL` rejected) before
-the fix; GREEN on r6; all validation scripts PASS. Details: `REPAIR_RECEIPT.md` §7.2.
+**Test evidence:** RED was observed in-session on the unmodified predecessor worktree before the schema edit
+(documented default `THREE_ARM_FULL` rejected) and is re-proved structurally against the predecessor blob by the
+committed fixture; GREEN on r6/r7; all five validation scripts PASS. Details: `REPAIR_RECEIPT.md` §7.2.
 
-**Review state:** `PENDING_INDEPENDENT_REVIEW` — an independent read-only review of frozen r6 is required and its
-verdict is recorded in `R6_REVIEW_EVIDENCE.md` + `REVIEW_RECORD.md`. Until then r6 is `REPAIRED_PROPOSED_REVIEW_OPEN`,
-not accepted, and `G1-DOCS-ADOPT` is not ready. The 15 provisional Owner decisions are unchanged; `B16` remains
+**Review state:** r6 received two independent read-only reviews, both `ACCEPT_WITH_ISSUES`:
+- contract/pack review — no BLOCKING/MATERIAL; 3 MINOR: two in `B13:91` (repaired in r7) and one durable
+  `README_VALIDATION.md` staleness note outside the Owner's literal write set (recorded residual, not repaired);
+- ledger-integrity review — 2 MATERIAL (missing `R6_REVIEW_EVIDENCE.md`; stale register `docs_candidate`) + 4 MINOR
+  (line count; fifth-MINOR provenance; script-coverage wording; chronological-RED wording), all corrected in the
+  ledger commit that follows r7.
+The r7 delta review is **pending**; until its verdict is recorded, r7 is `REPAIRED_PROPOSED_REVIEW_OPEN`, not
+accepted, and `G1-DOCS-ADOPT` is not ready. The 15 provisional Owner decisions are unchanged; `B16` remains
 `BLOCKED_DO_NOT_RUN`.

@@ -186,7 +186,7 @@
     "grounded_decisions": 17,
     "provisional_decisions_pending": 15,
     "open_findings_after_r6": 0,
-    "r6_repair": "R5-M1 + R5-m1..m4 repaired in frozen candidate 91a19397 (review pending)"
+    "r6_repair": "R5-M1 + R5-m1..m4 repaired in r6 (reviewed ACCEPT_WITH_ISSUES); contract minors corrected in r7; r7 delta review pending"
   },
   "dispositions": [
     {
@@ -1190,16 +1190,28 @@
       "detail_ref": "R5_REVIEW_EVIDENCE.md §2"
     },
     "r6_review": {
-      "state": "PENDING_INDEPENDENT_REVIEW",
+      "state": "COMPLETED_ACCEPT_WITH_ISSUES",
       "candidate": "91a19397aadc1735add59c8624a703731c024540",
       "pack_tree": "48dd00a0407601fb4aa9345c68d73988fb8e96d8",
+      "reviews": 2,
+      "evidence": "R6_REVIEW_EVIDENCE.md",
+      "contract_minor_in_scope_repaired_in": "b3321a3220831c671041442197e97353f117880a",
+      "residual": [
+        "README_VALIDATION.md stale expected-output list (out of literal write scope)"
+      ]
+    },
+    "r7_delta_review": {
+      "state": "PENDING",
+      "candidate": "b3321a3220831c671041442197e97353f117880a",
+      "pack_tree": "641ed5b10af61c8cdf0c6316ecc5bd575a3b1b79",
+      "scope": "B13_WINNER_DECISION_RULES.md:91 delta + ledger corrections",
       "evidence": "R6_REVIEW_EVIDENCE.md"
     }
   },
   "docs_candidate": {
-    "commit": "2ec314d5e20fd37800da2c51822f47ce293ec29a",
-    "tree": "852fbdb5bd5a18b98a0ec8bef67ef00ffaf54830",
-    "pack_tree": "8501ddc2ea821e58d0d3b88d70e461a0c11c89c8",
+    "commit": "b3321a3220831c671041442197e97353f117880a",
+    "tree": "06653f3785b7f8935590c24f88d5790bbc20be99",
+    "pack_tree": "641ed5b10af61c8cdf0c6316ecc5bd575a3b1b79",
     "superseded_candidates": [
       {
         "commit": "bec21c64ee31ee9b3a6c5f24f807768fcb8e2271",
@@ -1210,6 +1222,18 @@
         "commit": "c5f25f2b13d83e4552e10c9990309953e793107f",
         "tree": "43823a47020f7f6e0fb026a7394d15f954172074",
         "reason": "r5 review corrections"
+      },
+      {
+        "commit": "2ec314d5e20fd37800da2c51822f47ce293ec29a",
+        "tree": "852fbdb5bd5a18b98a0ec8bef67ef00ffaf54830",
+        "pack_tree": "8501ddc2ea821e58d0d3b88d70e461a0c11c89c8",
+        "reason": "superseded by r6 contract-close repair"
+      },
+      {
+        "commit": "91a19397aadc1735add59c8624a703731c024540",
+        "tree": "9e1663e81d472f3456ac769cdefb508cd45541e3",
+        "pack_tree": "48dd00a0407601fb4aa9345c68d73988fb8e96d8",
+        "reason": "review-correction candidate r7 (B13:91 review MINORs)"
       }
     ],
     "base_r2_candidate": "0b312e8e325fa66614a80f64aa7c0a4cf5aa0824",
@@ -1244,17 +1268,19 @@
       "c14n per-artifact keys",
       "receipt vocabulary"
     ],
-    "r6_candidate": "91a19397aadc1735add59c8624a703731c024540",
-    "r6_tree": "9e1663e81d472f3456ac769cdefb508cd45541e3",
-    "r6_pack_tree": "48dd00a0407601fb4aa9345c68d73988fb8e96d8",
-    "r6_state": "REPAIRED_PROPOSED_REVIEW_OPEN"
+    "review_correction_candidate": {
+      "r6": "91a19397aadc1735add59c8624a703731c024540",
+      "r7": "b3321a3220831c671041442197e97353f117880a",
+      "r7_delta": "B13_WINNER_DECISION_RULES.md:91 only (1 insertion, 1 deletion)"
+    }
   },
   "review_disposition": {
     "state": "REVIEW_COMPLETE_ACCEPT_WITH_ISSUES",
     "accepted_as_is": false,
     "g1_docs_adopt_ready": false,
-    "reason": "r5 MATERIAL R5-M1 and four r5 MINOR findings are repaired in frozen r6 candidate 91a19397; BQ-05 is IMPLEMENTED_IN_CANDIDATE pending independent review of r6. G1-DOCS-ADOPT remains not ready until the r6 review verdict is recorded. No execution/model/media/provider/Gate authority exists.",
-    "r6_review_state": "PENDING_INDEPENDENT_REVIEW"
+    "reason": "r6 was independently reviewed twice with ACCEPT_WITH_ISSUES (contract: no BLOCKING/MATERIAL, 3 MINOR; ledger: 2 MATERIAL + 4 MINOR). In-scope contract minors are repaired in r7; ledger findings are corrected in the following ledger commit and R6_REVIEW_EVIDENCE.md now exists. r7 is not accepted until its delta review verdict is recorded; G1-DOCS-ADOPT remains not ready. No execution/model/media/provider/Gate authority exists.",
+    "r6_review_state": "COMPLETED_ACCEPT_WITH_ISSUES",
+    "r7_delta_review_state": "PENDING"
   },
   "closed_findings": [
     {
@@ -1298,11 +1324,11 @@
   ],
   "g1_docs_contract_close": {
     "authorization": "OWNER G1-DOCS-CONTRACT-CLOSE (Option A), current session; bounded documentation/contract repair only",
-    "repair_generation": "r6",
-    "candidate_commit": "91a19397aadc1735add59c8624a703731c024540",
-    "candidate_tree": "9e1663e81d472f3456ac769cdefb508cd45541e3",
-    "pack_tree": "48dd00a0407601fb4aa9345c68d73988fb8e96d8",
-    "predecessor": "338973ff3fd711c1d137c6003d748fb8a1468dc1",
+    "repair_generation": "r6 (reviewed) + r7 (review corrections)",
+    "candidate_commit": "b3321a3220831c671041442197e97353f117880a",
+    "candidate_tree": "06653f3785b7f8935590c24f88d5790bbc20be99",
+    "pack_tree": "641ed5b10af61c8cdf0c6316ecc5bd575a3b1b79",
+    "predecessor": "91a19397aadc1735add59c8624a703731c024540",
     "changed_benchmark_files": [
       "B11_run-manifest.schema.json",
       "B11_benchmark-run-manifest-template.yaml",
@@ -1330,8 +1356,8 @@
       "new_estimator_or_threshold": false
     },
     "test_evidence": {
-      "red": "B11 documented-default THREE_ARM_FULL manifest rejected by predecessor schema (reproduced before fix)",
-      "green": "same fixture validates on r6; placeholder/enum agreement; undocumented scope still rejected",
+      "red": "in-session observation on the unmodified predecessor worktree before the schema edit; re-proved structurally by the committed fixture against the git-show predecessor blob",
+      "green": "same fixture validates on r6/r7; placeholder/enum agreement; undocumented scope still rejected",
       "scripts": {
         "instance_test.py": "PASS",
         "check_candidate_docs.py": "PASS",
@@ -1339,11 +1365,111 @@
         "c14n_check.py": "PASS",
         "join_check.py": "PASS"
       },
-      "git_diff_check": "clean"
+      "git_diff_check": "clean",
+      "note": "check_candidate_docs.py asserts scope/placeholder/byte-identity and rejects dirty-tree paths outside the repair set; it does not diff the candidate commit, which was verified by git"
     },
-    "review_count_reconciliation": "r5 durable review's 'five MINOR' = four document identities (R5-m1..m4) + one ledger-integrity note already repaired in the r5 ledger close (0897b2c7, 338973ff); not five document minors.",
-    "review_state": "PENDING_INDEPENDENT_REVIEW",
-    "g1_docs_adopt_ready": false
+    "review_count_reconciliation": "r5 durable review's 'five MINOR': preserved evidence enumerates only R5-m1..m4, so the fifth identity is NOT_ENUMERATED_IN_PRESERVED_EVIDENCE. A ledger-integrity note was present at 0897b2c7:REVIEW_RECORD.md:61 and is a plausible fifth item, but is not asserted as fact; it was replaced in d1a0a3930 (not in 0897b2c7/338973ff). No finding dropped, duplicated or invented.",
+    "review_state": "R6_REVIEWED_ACCEPT_WITH_ISSUES_MINORS_CORRECTED_IN_R7; R7_DELTA_REVIEW_PENDING",
+    "g1_docs_adopt_ready": false,
+    "reviewed_candidate": {
+      "commit": "91a19397aadc1735add59c8624a703731c024540",
+      "tree": "9e1663e81d472f3456ac769cdefb508cd45541e3",
+      "pack_tree": "48dd00a0407601fb4aa9345c68d73988fb8e96d8",
+      "predecessor": "338973ff3fd711c1d137c6003d748fb8a1468dc1"
+    },
+    "change_footprint": {
+      "r6_six_docs": {
+        "insertions": 13,
+        "deletions": 9,
+        "changed_lines": 22,
+        "net": 4
+      },
+      "r6_full_diff_including_scripts": {
+        "insertions": 171,
+        "deletions": 9
+      },
+      "r7_delta": {
+        "files": 1,
+        "insertions": 1,
+        "deletions": 1
+      }
+    },
+    "independent_reviews": {
+      "contract_pack": {
+        "verdict": "ACCEPT_WITH_ISSUES",
+        "blocking": 0,
+        "material": 0,
+        "minor": 3,
+        "findings": [
+          {
+            "id": "C-m1",
+            "severity": "MINOR",
+            "location": "B13_WINNER_DECISION_RULES.md:91",
+            "finding": "nonexistent B07 §Recall/Irrelevant citation",
+            "status": "REPAIRED_IN_R7"
+          },
+          {
+            "id": "C-m2",
+            "severity": "MINOR",
+            "location": "B13_WINNER_DECISION_RULES.md:91",
+            "finding": "eligible-subset/count notion wrongly attached to Irrelevant@5 (B07:174 fixed denominator)",
+            "status": "REPAIRED_IN_R7"
+          },
+          {
+            "id": "C-m3",
+            "severity": "MINOR",
+            "location": "attachments/validation/README_VALIDATION.md:22-25,:35",
+            "finding": "stale expected-output list for the new B11 RED/GREEN check",
+            "status": "RESIDUAL_OUT_OF_WRITE_SCOPE"
+          }
+        ]
+      },
+      "ledger_integrity": {
+        "verdict": "ACCEPT_WITH_ISSUES",
+        "blocking": 0,
+        "material": 2,
+        "minor": 4,
+        "findings": [
+          {
+            "id": "L-M1",
+            "severity": "MATERIAL",
+            "finding": "R6_REVIEW_EVIDENCE.md cited as existing but absent",
+            "status": "FIXED_BY_LEDGER_BATCH"
+          },
+          {
+            "id": "L-M2",
+            "severity": "MATERIAL",
+            "finding": "register docs_candidate canonical identity still r5",
+            "status": "FIXED_BY_LEDGER_BATCH"
+          },
+          {
+            "id": "L-m3",
+            "severity": "MINOR",
+            "finding": "false changed-line count",
+            "status": "FIXED_BY_LEDGER_BATCH"
+          },
+          {
+            "id": "L-m4",
+            "severity": "MINOR",
+            "finding": "fifth-MINOR repair-commit attribution wrong",
+            "status": "FIXED_BY_LEDGER_BATCH"
+          },
+          {
+            "id": "L-m5",
+            "severity": "MINOR",
+            "finding": "check_candidate_docs.py coverage overstated",
+            "status": "FIXED_BY_LEDGER_BATCH"
+          },
+          {
+            "id": "L-m6",
+            "severity": "MINOR",
+            "finding": "chronological RED wording overstated",
+            "status": "FIXED_BY_LEDGER_BATCH"
+          }
+        ]
+      }
+    },
+    "evidence_file": "R6_REVIEW_EVIDENCE.md"
   },
   "open_material_findings": [],
   "open_minor_findings": []

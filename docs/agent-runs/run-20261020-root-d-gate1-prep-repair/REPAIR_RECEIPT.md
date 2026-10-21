@@ -6,7 +6,8 @@ not empirical threshold adoption, not a final benchmark freeze).
 **Base (authorized r2 candidate):** `0b312e8e325fa66614a80f64aa7c0a4cf5aa0824` / tree
 `e215b0615fd467bac2f2ac01956584dd5f07f694`.
 **Execution branch:** `root-d/gate1-repair-candidate-20261020` (fresh isolated successor worktree).
-**Documentation candidate commit (r6, current):** `91a19397aadc1735add59c8624a703731c024540` / tree `9e1663e81d472f3456ac769cdefb508cd45541e3`; benchmark-pack tree `48dd00a0407601fb4aa9345c68d73988fb8e96d8`.
+**Documentation candidate commit (r7, current):** `b3321a3220831c671041442197e97353f117880a` / tree `06653f3785b7f8935590c24f88d5790bbc20be99`; benchmark-pack tree `641ed5b10af61c8cdf0c6316ecc5bd575a3b1b79`.
+**Reviewed predecessor candidate (r6):** `91a19397aadc1735add59c8624a703731c024540` / tree `9e1663e81d472f3456ac769cdefb508cd45541e3`; benchmark-pack tree `48dd00a0407601fb4aa9345c68d73988fb8e96d8`.
 **Earlier candidates preserved:** r5 `2ec314d5e20fd37800da2c51822f47ce293ec29a` (tree `852fbdb5bd5a18b98a0ec8bef67ef00ffaf54830`, pack `8501ddc2ea821e58d0d3b88d70e461a0c11c89c8`), r4 `c5f25f2b…` (tree `43823a47…`), r3 `bec21c64e…` (tree `49c6c17c4…`).
 Evidence-only commits after this one do not change any file under `docs/benchmarks/siglip-three-way/`.
 
@@ -87,7 +88,10 @@ The two former BLOCKING defects (BQ-01 adequacy, BQ-02 identity/join) are resolv
 independent review of r5 found BQ-05 not closed end-to-end: the `B11_run-manifest.schema.json` `estimand_plan` enum
 and matching template placeholder omitted the documented default `THREE_ARM_FULL` (`R5-M1`), so a frozen manifest
 using the documented default failed validation. Candidate r6 closes `R5-M1` at the contract level (see §7.2) and
-also closes the four r5 MINOR findings, so BQ-05 is now `IMPLEMENTED_IN_CANDIDATE` pending independent review of r6.
+also closes the four r5 MINOR findings. Two independent read-only reviews of r6 both returned `ACCEPT_WITH_ISSUES`:
+no BLOCKING/MATERIAL contract finding; two in-scope `B13:91` MINORs were repaired in r7, and the ledger findings were
+corrected in the following ledger commit. BQ-05 remains `IMPLEMENTED_IN_CANDIDATE` (pending the r7 delta review) and
+`G1-DOCS-ADOPT` remains not ready.
 The r5 verdict evidence remains preserved in `R5_REVIEW_EVIDENCE.md`; the r6 review evidence is
 `R6_REVIEW_EVIDENCE.md`.
 
@@ -118,7 +122,7 @@ Ledger-only fixes applied during this close: register review statuses replaced w
 references restored, review history made explicit, and the incorrect "both B16 boxes unchecked" ledger note removed
 (B16 records `[x] BLOCKED_DO_NOT_RUN`). No benchmark document was modified.
 
-## 7.2 G1-DOCS-CONTRACT-CLOSE repair (r6)
+## 7.2 G1-DOCS-CONTRACT-CLOSE repair (r6) and r7 review corrections
 
 Owner authorization: bounded Gate-1 documentation/contract repair, Option A (`G1-DOCS-CONTRACT-CLOSE`), current
 session. Frozen candidate r6: `91a19397aadc1735add59c8624a703731c024540` / tree
@@ -126,44 +130,71 @@ session. Frozen candidate r6: `91a19397aadc1735add59c8624a703731c024540` / tree
 predecessor and audit base r5 `2ec314d5…` (pack `8501ddc2…`). Changes are confined to six benchmark documents and
 two run-dir validation scripts; `B04`, `B07`, `B10`, `B16`, `B17` are byte-identical to their predecessors.
 
-RED was executed before the schema change: the added fixture ("B11 RED predecessor rejects documented default
-THREE_ARM_FULL") builds the B13 §Step 0 default `estimand_plan=THREE_ARM_FULL` manifest and validates it against the
-predecessor schema blob; the predecessor rejects it (`True`), reproducing `R5-M1`. GREEN after the fix: the same
-fixture validates against r6 (`True []`), the template placeholder `<THREE_ARM_FULL_OR_REDUCED_TWO_ARM>` agrees with
-the enum, an undocumented scope value is still rejected, and the `TEMPLATE`-state manifest is accepted.
+r7 (review-correction) candidate: `b3321a3220831c671041442197e97353f117880a` / tree `06653f3785b7f8935590c24f88d5790bbc20be99` / pack tree
+`641ed5b10af61c8cdf0c6316ecc5bd575a3b1b79`; immediate predecessor r6. r7 changes exactly one benchmark line pair —
+`B13_WINNER_DECISION_RULES.md:91` (1 insertion, 1 deletion) — resolving the two in-scope MINOR findings of the
+independent contract review of r6 (§8 below). `B11`, `B12`, `B14`, `B15` are byte-identical to r6; `B04`, `B07`,
+`B10`, `B16`, `B17` remain byte-identical to `338973ff3fd711c1d137c6003d748fb8a1468dc1…`.
+
+RED/GREEN and chronology. RED was observed in this session on the unmodified predecessor worktree **before** the
+schema edit: the added fixture built the B13 §Step 0 documented default `estimand_plan=THREE_ARM_FULL` manifest and
+validated it against the predecessor schema blob, which rejected it (`True`), reproducing `R5-M1`. That is the
+chronological observation; the committed fixture re-proves the same structural RED against the predecessor blob via
+`git show 338973ff3fd711c1d137c6003d748fb8a1468dc1:docs/benchmarks/siglip-three-way/B11_run-manifest.schema.json`, so RED is reproducible from the
+candidate even though the original ordering is not visible in the committed tree. GREEN after the fix: the same
+fixture validates against r6/r7 (`True []`), the template placeholder `<THREE_ARM_FULL_OR_REDUCED_TWO_ARM>` agrees
+with the enum, an undocumented scope value is still rejected, and the `TEMPLATE`-state manifest is accepted.
 
 Contract semantics preserved: `estimand_plan` is the comparison scope, exactly `THREE_ARM_FULL` (default) |
 `REDUCED_TWO_ARM` (only when pre-declared at the `B16` freeze per B16 J11). The primary estimand identity
 `ITT_FROZEN_DENOM` remains defined exclusively by `B07` §Primary estimand with its denominators in `B01`/`B13`; no
 new field, estimator, numeric threshold, design default or schema version was introduced.
 
-| Finding | r6 repair |
+| Finding | Repair |
 | --- | --- |
-| `R5-M1` | B11 schema `estimand_plan` enum (both manifest/allOf occurrences) → `["THREE_ARM_FULL","REDUCED_TWO_ARM"]`; template placeholder → `<THREE_ARM_FULL_OR_REDUCED_TWO_ARM>`; `B07` ITT identity untouched |
-| `R5-m1` | B12/B13 use canonical `frame_extraction_manifest_digest` |
-| `R5-m2` | B14 J06 / B15 E09 assert defined `B10` `judgment_status` (`JUDGED`/`NOT_JUDGABLE`) and `judgment_join_status != JOIN_FAILED`; no undefined `MISSING` value |
-| `R5-m3` | B13 secondary/diagnostic list names `Recall@5/10` and `Irrelevant@5/10`; winner hierarchy and primary rules unchanged |
-| `R5-m4` | B15 audit receipt mirrors `sampling_policy_digest`, `selected_stream_policy_digest`, `run_manifest_template_version` |
+| `R5-M1` | B11 schema `estimand_plan` enum (both manifest and allOf occurrences) → `["THREE_ARM_FULL","REDUCED_TWO_ARM"]`; template placeholder → `<THREE_ARM_FULL_OR_REDUCED_TWO_ARM>`; `B07` ITT identity untouched (r6) |
+| `R5-m1` | B12/B13 use canonical `frame_extraction_manifest_digest` (r6) |
+| `R5-m2` | B14 J06 / B15 E09 assert defined `B10` `judgment_status` (`JUDGED`/`NOT_JUDGABLE`) and `judgment_join_status != JOIN_FAILED`; no undefined `MISSING` (r6) |
+| `R5-m3` | B13 secondary/diagnostic list names `Recall@5/10` and `Irrelevant@5/10`; winner hierarchy and primary rules unchanged (r6). r7 corrects the same line's B07 section citation and the `Irrelevant@5` eligible-count wording |
+| `R5-m4` | B15 audit receipt mirrors `sampling_policy_digest`, `selected_stream_policy_digest`, `run_manifest_template_version` (r6) |
 
-**Review-count reconciliation.** The r5 durable review reported "five minor findings"; its enumeration contains four
-distinct document identities (`R5-m1`…`R5-m4`) plus one ledger-integrity note (the incorrect "both B16 boxes
-unchecked" claim), already repaired in the r5 ledger-close commits (`0897b2c7`, `338973ff`). The total is therefore
-five findings, not five document minors; no sixth document finding is invented and no finding is dropped.
+**Review-count reconciliation (corrected after the independent ledger review).** The r5 durable review reported
+"five MINOR", but the preserved evidence (`R5_REVIEW_EVIDENCE.md`) enumerates only four document identities
+(`R5-m1`…`R5-m4`); the fifth item's identity is `NOT_ENUMERATED_IN_PRESERVED_EVIDENCE` and cannot be independently
+adjudicated. A ledger-integrity note (an incorrect "both B16 boxes unchecked" claim in `REVIEW_RECORD.md`) was
+present at the durable-review HEAD `0897b2c7` and is a plausible fifth item, but this receipt does not assert that
+as established fact. That note was replaced in ledger commit `d1a0a3930` (commit `338973ff` only changed a bold
+marker); an earlier attribution to `0897b2c7`/`338973ff` was wrong and is corrected here. No document finding is
+dropped, duplicated or invented.
 
-Validation: all five validation scripts PASS (§4 command list). `check_candidate_docs.py` additionally asserts
-scope-only enums (2/2 locations), placeholder/enum agreement, `B07`-only ITT vocabulary, canonical digest name,
-`judgment_join_status` presence, B13 secondary vocabulary, B15 mirror fields, byte-identity of `B07`/`B10`/`B16` to
-`338973ff…`, and that the changed benchmark-path set is exactly `{B11 schema, B11 template, B12, B13, B14, B15}`.
+Validation: all five validation scripts PASS (§4 command list). `check_candidate_docs.py` asserts scope-only enums
+(2/2 locations), placeholder/enum agreement, `B07`-only ITT vocabulary, canonical digest name,
+`judgment_join_status` presence, B13 secondary vocabulary, B15 mirror fields, and byte-identity of `B07`/`B10`/`B16`
+to `338973ff3fd711c1d137c6003d748fb8a1468dc1…` and `B04`/`B17` to the r2 base; on a dirty tree it also rejects any uncommitted benchmark path outside
+the six-file repair set. It does **not** diff the candidate commit to assert the exact changed set — that set is
+verified separately by git (`git diff --name-status 338973ff3fd711c1d137c6003d748fb8a1468dc1 91a19397aadc1735add59c8624a703731c024540` and `91a19397aadc1735add59c8624a703731c024540 b3321a3220831c671041442197e97353f117880a`) and recorded in
+`R6_REVIEW_EVIDENCE.md` §2. Earlier wording claiming the script asserts that set is corrected here.
 
 ## 8. Package state
 
-- Classification: r6 `REPAIRED_PROPOSED_REVIEW_OPEN` — independent review of the frozen r6 candidate is required;
-  this receipt does not self-certify.
+- Classification: r6 reviewed `ACCEPT_WITH_ISSUES` (two independent read-only reviews); r7 is a review-correction
+  candidate whose delta review is pending. This receipt does not self-certify, and r7 is not accepted.
+- r6 contract/pack review: `ACCEPT_WITH_ISSUES`, no BLOCKING/MATERIAL. MINOR 1 — `B13:91` cited a nonexistent
+  `B07` §Recall/Irrelevant; MINOR 2 — `B13:91` attached an eligible-subset/count notion to `Irrelevant@5` though
+  `B07:174` defines a fixed denominator. Both are repaired in r7. MINOR 3 — `attachments/validation/README_VALIDATION.md`
+  expected-output list is stale; it lies outside the Owner's literal write set ("the two validation scripts"), so it
+  is recorded as an acknowledged residual limitation, not repaired.
+- r6 ledger-integrity review: `ACCEPT_WITH_ISSUES`; 2 MATERIAL (missing `R6_REVIEW_EVIDENCE.md`; stale
+  `docs_candidate` identity) + 4 MINOR (false line count; fifth-MINOR provenance; `check_candidate_docs.py`
+  coverage overstatement; chronological-RED wording). All are corrected in the ledger commit following r7, and this
+  file, `README.md`, `REVIEW_RECORD.md`, `NEXT_AUTHORIZATION_PACKET.md` and `BQ_DISPOSITION_REGISTER.json` are the
+  corrected record. `R6_REVIEW_EVIDENCE.md` is now the evidence artifact of record.
 - `B16` decision: `BLOCKED_DO_NOT_RUN`.
-- `G1-DOCS-ADOPT`: **not ready**; eligible for review and Owner consideration once the r6 review is recorded.
+- `G1-DOCS-ADOPT`: **not ready**; ready for Owner consideration only after the r7 delta review verdict is recorded.
 - Remaining provisional Owner decisions: **15, unchanged** (`A4`, `A5`, `A6`, `A9`, `N1`, `N2`, `N3`, `H1`, `E2`,
   `DG1`, `V2`, `NF1`, `M1`, `B1`, `B2`).
-- Next dependent step: independent read-only review of r6; then an explicit Owner decision on `G1-DOCS-ADOPT`.
+- Next dependent step: independent read-only review of the r7 delta; then an explicit Owner decision on
+  `G1-DOCS-ADOPT`.
 - No benchmark execution, no winner, no maturity/Gate promotion, no model/provider/media access, no canonical-main
   merge, no PR.
 - Hard stop before authentic V2 SigLIP2 Base validation remains in force.
