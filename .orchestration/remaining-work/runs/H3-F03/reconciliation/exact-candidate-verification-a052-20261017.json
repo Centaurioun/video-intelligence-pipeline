@@ -1,0 +1,103 @@
+{
+  "schema_version": "h3-f03-exact-candidate-verification.v1",
+  "run_id": "H3-F03-IMMUTABLE-PROJECTION-20261017-01",
+  "recorded_at_utc": "2026-10-17T17:08:55Z",
+  "task_id": "H3-F03",
+  "status": "VERIFIED_WITH_LIMITS",
+  "candidate": {
+    "sha": "a052ee15f6df7b4612e3019d367a44103456aa8f",
+    "tree": "a3966a641b31feed949be24b1b770665fbc4bc54",
+    "parent": "a57afd0feaa2ab015119b8ae08e827a35d64bcc7",
+    "branch": "codex/h3-f03-synthetic-c8-20261017-01",
+    "remote_ref": "refs/heads/integration/h0-remaining-work-convergence-20261016",
+    "remote_containing_sha": "1d84fc3e8c84d5547c9d82eb2f64558abf660adb",
+    "remote_contains_candidate": true,
+    "changed_paths": [
+      "src/gate2/verify.py",
+      "tests/gate2/unit/test_verify.py"
+    ],
+    "worktree": "/Users/yusuf/.codex/worktrees/d3f0/video-intelligence-pipeline",
+    "worktree_clean_after_tests": true
+  },
+  "contract_binding": {
+    "frozen_core": "h3-f03-core-v1.0.1",
+    "core_sha256": "278a6e6a6b44e6d392370803cff4257391e5c972595476cf77ebfd8538c51bd7",
+    "overlay": "h3-f03-overlay-v1.0.5",
+    "overlay_ref": ".orchestration/remaining-work/prompts/H3-F03/overlay-successor-005.json",
+    "dependency_materialization_mode": "IMMUTABLE_CONTRACT_PROJECTION",
+    "F01": {
+      "sha": "345f9526d54f4fbd582c15f4b0f613bc8ab3996e",
+      "tree": "daea7e43cfae051a56927daaf51da5e2a221759d"
+    },
+    "F02": {
+      "sha": "d8c42ba7c276e8df86991904efaf0dc09ed5fd01",
+      "tree": "720459d545f387688bd1eae1c9a5656d39b75aee"
+    }
+  },
+  "live_preflight": {
+    "controller_head": "1d84fc3e8c84d5547c9d82eb2f64558abf660adb",
+    "packet": "PASS",
+    "workspace": "PASS",
+    "lane": "VERIFY",
+    "candidate_sha": "a052ee15f6df7b4612e3019d367a44103456aa8f",
+    "worker_head": "a052ee15f6df7b4612e3019d367a44103456aa8f",
+    "dependency_materialization_mode": "IMMUTABLE_CONTRACT_PROJECTION",
+    "resource_lease": "H3-F03-IMMUTABLE-PROJECTION-TEST-LEASE-01"
+  },
+  "tests": [
+    {
+      "command": "PYTHONPATH=experiments:src:. uv run --with pytest --with jsonschema --python python3 -- python -m pytest -q tests/gate2",
+      "exit_code": 0,
+      "result": "752 passed in 0.41s",
+      "candidate_sha": "a052ee15f6df7b4612e3019d367a44103456aa8f"
+    },
+    {
+      "command": "PYTHONPATH=experiments:src:. uv run --with pytest --with jsonschema --python python3 -- python -m pytest -q tests/gate2/unit/test_decision.py tests/gate2/unit/test_verify.py tests/gate2/unit/test_preregistration.py tests/gate2/integration/test_preregistration_contract.py tests/gate2/integration/test_cli.py tests/gate2/integration/test_scale_restart_decision.py tests/gate2/unit/test_workload.py tests/gate2/integration/test_recovery_apparatus.py",
+      "exit_code": 0,
+      "result": "713 passed in 0.36s",
+      "candidate_sha": "a052ee15f6df7b4612e3019d367a44103456aa8f"
+    }
+  ],
+  "test_environment": {
+    "uv": "0.12.19",
+    "python": "3.12.13",
+    "pytest": "9.1.1",
+    "jsonschema": "4.26.0",
+    "network_use": "NOT_OBSERVED",
+    "recovery": "default Python lacked pytest; first uv collection lacked PYTHONPATH; corrected command passed; neither was a behavioral test failure"
+  },
+  "independent_review": {
+    "disposition": "ACCEPT_WITH_LIMITS",
+    "reviewer_task": "/root/f03_candidate_review_fresh",
+    "model": "GPT-6 Luna Medium",
+    "native_thread_id": "NOT_OBSERVED",
+    "scope": "Exact complete candidate and Frozen Core v1.0.1 implementation/tests/metrics; reviewer inspected post-fix CLI candidate mapping and noted test suite output supplied by controller, did not run tests.",
+    "limits": [
+      "Synthetic/generated scope only.",
+      "peak_memory and materialization_latency remain NOT_OBSERVED with null values.",
+      "BR-7 is the expected fail-closed outcome; no mechanism is justified or adopted.",
+      "adoption=false, production_eligible=false, gate_promotion=false."
+    ]
+  },
+  "measurement_disposition": {
+    "run_id": "H3-F03-IMMUTABLE-PROJECTION-20261017-01",
+    "measurement_ref": ".orchestration/remaining-work/runs/H3-F03/measurement/metrics-002/measurement.json",
+    "decision": "BR-7",
+    "peak_memory": "NOT_OBSERVED",
+    "materialization_latency": "NOT_OBSERVED",
+    "mechanism_adopted": false,
+    "production_eligible": false,
+    "gate_promotion": false
+  },
+  "atlas_disposition": "VERIFIED_WITH_LIMITS for exact candidate and current synthetic Frozen Core scope; retained all measurement limitations.",
+  "publication_order_note": "The source candidate had reached authorized remote H0 before Task 8 candidate-bound VERIFY preflight due an earlier sequencing error. This receipt records subsequent passing packet/workspace verification against the exact candidate and current published controller generation; no ref was rewritten.",
+  "authorization_and_scope": {
+    "source_worker": "01a14a1e-e628-79d0-a0b8-c3bf1d4a4a57",
+    "requested_model": "gpt-6-luna",
+    "requested_reasoning": "medium",
+    "effective_model": "NOT_OBSERVED",
+    "effective_reasoning": "NOT_OBSERVED",
+    "source_write_grant": "Owner authorization for approved plan and Frozen Core v1.0.1",
+    "protected_media_provider_cloud_model_download_production_and_gate_promotion": "NOT_AUTHORIZED"
+  }
+}

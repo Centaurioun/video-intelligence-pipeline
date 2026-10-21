@@ -1,0 +1,90 @@
+{
+  "schema_version": "remaining-work-launch-overlay.v1",
+  "task_id": "H3-F01",
+  "version": "h3-f01-placeholder-parity-materialization-20261016-v6-run05-repair",
+  "base_sha": "5f65c845811af727af8c1ef92c5673669255866a",
+  "base_tree": "4c476610072bc2c14f19fe37b8aa47e9d29447bf",
+  "candidate_source_sha": "5f65c845811af727af8c1ef92c5673669255866a",
+  "candidate_source_tree": "4c476610072bc2c14f19fe37b8aa47e9d29447bf",
+  "materialization_source": {
+    "candidate_sha": "0ef6d90171b63a2c56d6a2966a6527a60ed1ef6d",
+    "candidate_tree": "e24db15ba9c7ec81d3f8015e64031043648305c4",
+    "receipt_commit": "2e196f26890f48cd2e1c7d8c65b20c3d5a32211a",
+    "receipt_blob": "8159d2f9aa90d8bd8caa7bfd66aa27fec92a51ad",
+    "status": "NEEDS_WORK; continuation base includes exact reviewed candidate and task receipt; repair only the bounded review findings."
+  },
+  "dependency_heads": {},
+  "dependency_trees": {},
+  "contract_fingerprints": {
+    "gate2_synthetic_candidate": "88bff2e1be00bf3717a48c00a3529cabce3d16b5",
+    "gate2_reconciliation": "063ae16e9ae6122bd5a460e80a4b167aa0d60a4e",
+    "canonical_contracts": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b",
+    "resource_policy_v5": "4e6f887a5b1e6b9855736adfe63fc6ac93ea5da9",
+    "gate2_protocol_candidate": "04ea5cd54eada4ac0d0610f8f4628a7c871987b7",
+    "gate2_measure_candidate": "07588fc7c721068b678f41023f7358b53c275c0b",
+    "gate2_preregistration_schema_candidate": "3530190eabd6efccfae0cb090423c310c6e12c02",
+    "gate2_measurement_schema_candidate": "0bf2b12cd75a0d72e815e82089f180a7d5e04070"
+  },
+  "branch": "codex/h3-f01-materialization-parity-20261016-05",
+  "worktree": "/Users/yusuf/.codex/worktrees/843d/video-intelligence-pipeline",
+  "open_problem_ids": [
+    "H3-F01-SCHEMA-RUNTIME-001"
+  ],
+  "contract_deltas": [],
+  "resource_leases": {
+    "LIGHTWEIGHT_CPU_TEST": 16
+  },
+  "resolved_model_identity": "gpt-6-luna | reasoning=medium | family=LUNA",
+  "reconciled_at_head": "e27d3a65a24ec6695545d553f4cd3eb61543d701",
+  "owner_authorization_record_ref": ".orchestration/remaining-work/reconciliation/h3-f01-placeholder-parity-owner-authorization-20261016-05.json",
+  "requested_operation_class": "IMPLEMENTATION_AND_TEST_EXECUTION",
+  "exclusive_paths": [
+    "src/gate2/__init__.py",
+    "src/gate2/measure.py",
+    "src/gate2/preregistration.py",
+    "schemas/gate2/measurement.json",
+    "schemas/gate2/preregistration.json",
+    "tests/gate2/unit/test_measure.py",
+    "tests/gate2/unit/test_preregistration.py",
+    "tests/gate2/integration/test_preregistration_contract.py",
+    ".orchestration/remaining-work/runs/H3-F01/placeholder-parity-materialization-20261016-05/"
+  ],
+  "read_only_paths": [
+    "AGENTS.md",
+    ".orchestration/remaining-work/CONTROLLER_START_HERE.md",
+    ".orchestration/remaining-work/prompts/H3-F01/core.md",
+    ".orchestration/remaining-work/prompts/H3-F01/core.json",
+    ".orchestration/remaining-work/reconciliation/h0-f01-placeholder-parity-run04-review-disposition-20261016.json",
+    ".orchestration/remaining-work/reconciliation/h3-f01-placeholder-parity-owner-authorization-20261016-04.json",
+    ".orchestration/remaining-work/reconciliation/h3-f01-placeholder-parity-owner-authorization-20261016-05.json",
+    "docs/portfolio/portfolio-v1/resource-policy-v5.yaml"
+  ],
+  "frozen_core_sha256": "ce49ae74ebc78d5642d957684fafc170c7bbbd15ce09b452d396861d15695693",
+  "scope": "Continue the existing H3-F01 Run05 allocation from the exact receipt commit after independent NEEDS_WORK review. Keep Owner-approved trimmed ASCII case-insensitive whole-token placeholder semantics, exact token set, runtime/schema parity across metric_id and every affected preregistration identifier field, and add parity tests for exact tokens plus embedded-token acceptance. Preserve the previously resolved post-seal digest behavior and all unrelated frozen-core semantics. No new F01 task/allocation; no F02 implementation or admission.",
+  "test_command": "PYTHONPATH=src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/gate2/unit/test_measure.py tests/gate2/unit/test_preregistration.py tests/gate2/integration/test_preregistration_contract.py",
+  "prohibited": [
+    "F02 implementation or tests",
+    "canonical-main integration",
+    "Gate promotion",
+    "protected media/provider/model activity",
+    "destructive Git"
+  ],
+  "review_findings": {
+    "reviewer_thread_id": "01a13f51-1eeb-7141-92f3-0ae841f00abb",
+    "disposition": "NEEDS_WORK",
+    "candidate_sha": "0ef6d90171b63a2c56d6a2966a6527a60ed1ef6d",
+    "receipt_blob": "8159d2f9aa90d8bd8caa7bfd66aa27fec92a51ad",
+    "findings": [
+      "measurement metric_id runtime/schema token-set and embedded-token parity",
+      "all preregistration identifier fields must share the frozen ASCII identifier/token contract",
+      "focused tests must cover every affected identifier field and exact/embedded token behavior"
+    ]
+  },
+  "worker_requirements": {
+    "fresh_worker_required": true,
+    "prior_h4_reusable": false,
+    "single_source_writer": "same existing Run05 allocation only",
+    "model_request": "GPT-6 Luna Medium",
+    "effective_model": "NOT_OBSERVED until worker start"
+  }
+}
