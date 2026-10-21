@@ -90,8 +90,8 @@ and matching template placeholder omitted the documented default `THREE_ARM_FULL
 using the documented default failed validation. Candidate r6 closes `R5-M1` at the contract level (see §7.2) and
 also closes the four r5 MINOR findings. Two independent read-only reviews of r6 both returned `ACCEPT_WITH_ISSUES`:
 no BLOCKING/MATERIAL contract finding; two in-scope `B13:91` MINORs were repaired in r7, and the ledger findings were
-corrected in the following ledger commit. BQ-05 remains `IMPLEMENTED_IN_CANDIDATE` (pending the r7 delta review) and
-`G1-DOCS-ADOPT` remains not ready.
+corrected in the following ledger commit. BQ-05 remains `IMPLEMENTED_IN_CANDIDATE` (contract-level closure confirmed by the r7 delta review; formal closure still
+requires Owner adoption) and `G1-DOCS-ADOPT` remains not ready.
 The r5 verdict evidence remains preserved in `R5_REVIEW_EVIDENCE.md`; the r6 review evidence is
 `R6_REVIEW_EVIDENCE.md`.
 
@@ -127,12 +127,13 @@ references restored, review history made explicit, and the incorrect "both B16 b
 Owner authorization: bounded Gate-1 documentation/contract repair, Option A (`G1-DOCS-CONTRACT-CLOSE`), current
 session. Frozen candidate r6: `91a19397aadc1735add59c8624a703731c024540` / tree
 `9e1663e81d472f3456ac769cdefb508cd45541e3` / pack tree `48dd00a0407601fb4aa9345c68d73988fb8e96d8`; immediate
-predecessor and audit base r5 `2ec314d5…` (pack `8501ddc2…`). Changes are confined to six benchmark documents and
+predecessor ledger-close commit `338973ff3…` (pack audit base r5 `2ec314d5…`, pack `8501ddc2…`). Changes are confined to six benchmark documents and
 two run-dir validation scripts; `B04`, `B07`, `B10`, `B16`, `B17` are byte-identical to their predecessors.
 
 r7 (review-correction) candidate: `b3321a3220831c671041442197e97353f117880a` / tree `06653f3785b7f8935590c24f88d5790bbc20be99` / pack tree
-`641ed5b10af61c8cdf0c6316ecc5bd575a3b1b79`; immediate predecessor r6. r7 changes exactly one benchmark line pair —
-`B13_WINNER_DECISION_RULES.md:91` (1 insertion, 1 deletion) — resolving the two in-scope MINOR findings of the
+`641ed5b10af61c8cdf0c6316ecc5bd575a3b1b79`; parent `c6539ffad2fff16962cab0a896fd8d7312110068` (the r6 ledger commit). r7 changes exactly one benchmark line pair —
+`B13_WINNER_DECISION_RULES.md:91` (1 insertion, 1 deletion; benchmark delta vs r6 is B13 only) — resolving the two
+in-scope MINOR findings of the
 independent contract review of r6 (§8 below). `B11`, `B12`, `B14`, `B15` are byte-identical to r6; `B04`, `B07`,
 `B10`, `B16`, `B17` remain byte-identical to `338973ff3fd711c1d137c6003d748fb8a1468dc1…`.
 
@@ -178,7 +179,9 @@ verified separately by git (`git diff --name-status 338973ff3fd711c1d137c6003d74
 ## 8. Package state
 
 - Classification: r6 reviewed `ACCEPT_WITH_ISSUES` (two independent read-only reviews); r7 is a review-correction
-  candidate whose delta review is pending. This receipt does not self-certify, and r7 is not accepted.
+  candidate whose delta review returned `ACCEPT_WITH_ISSUES` (B13 delta contract-clean; 1 MATERIAL evidence-text
+  defect + 3 MINOR ledger inconsistencies, all repaired in the following ledger commit). This receipt does not
+  self-certify; r7 is not accepted and remains `REPAIRED_PROPOSED_REVIEW_OPEN`.
 - r6 contract/pack review: `ACCEPT_WITH_ISSUES`, no BLOCKING/MATERIAL. MINOR 1 — `B13:91` cited a nonexistent
   `B07` §Recall/Irrelevant; MINOR 2 — `B13:91` attached an eligible-subset/count notion to `Irrelevant@5` though
   `B07:174` defines a fixed denominator. Both are repaired in r7. MINOR 3 — `attachments/validation/README_VALIDATION.md`
@@ -190,7 +193,8 @@ verified separately by git (`git diff --name-status 338973ff3fd711c1d137c6003d74
   file, `README.md`, `REVIEW_RECORD.md`, `NEXT_AUTHORIZATION_PACKET.md` and `BQ_DISPOSITION_REGISTER.json` are the
   corrected record. `R6_REVIEW_EVIDENCE.md` is now the evidence artifact of record.
 - `B16` decision: `BLOCKED_DO_NOT_RUN`.
-- `G1-DOCS-ADOPT`: **not ready**; ready for Owner consideration only after the r7 delta review verdict is recorded.
+- `G1-DOCS-ADOPT`: **not ready**; the r7 delta review verdict is recorded, so the package is ready for Owner
+  consideration of the smallest adoption packet — adoption itself is reserved to the Owner.
 - Remaining provisional Owner decisions: **15, unchanged** (`A4`, `A5`, `A6`, `A9`, `N1`, `N2`, `N3`, `H1`, `E2`,
   `DG1`, `V2`, `NF1`, `M1`, `B1`, `B2`).
 - Next dependent step: independent read-only review of the r7 delta; then an explicit Owner decision on

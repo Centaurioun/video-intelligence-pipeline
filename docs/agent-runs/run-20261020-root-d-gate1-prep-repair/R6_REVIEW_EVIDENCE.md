@@ -25,8 +25,11 @@ document is accepted or adopted by this file. `G1-DOCS-ADOPT` is not ready. `B16
 - Six-document repair footprint: `git diff --numstat 338973ff 91a19397 -- docs/benchmarks/siglip-three-way` →
   **13 insertions + 9 deletions = 22 changed lines, net +4**. Full diff including the two scripts: 171 insertions /
   9 deletions.
-- `git diff --name-status 91a19397 b3321a322` → only `docs/benchmarks/siglip-three-way/B13_WINNER_DECISION_RULES.md`
-  (1 insertion, 1 deletion).
+- r7 commit `b3321a3220831c671041442197e97353f117880a` (parent `c6539ffad2fff16962cab0a896fd8d7312110068`, the r6 ledger commit) changes only
+  `docs/benchmarks/siglip-three-way/B13_WINNER_DECISION_RULES.md` (+1/−1) within the benchmark pack; the r7 commit
+  diff `git diff c6539ffad b3321a322` is exactly that one B13 line pair. The r6→r7 range
+  `git diff 91a19397a b3321a322` additionally contains the authorized r6 ledger commit `c6539ffad` (five run-dir ledger
+  files, no benchmarks).
 - `B04`, `B07`, `B10`, `B16`, `B17` are byte-identical to `338973ff` (`git diff` empty; sha256 equal). `B11`, `B12`,
   `B14`, `B15` are byte-identical between r6 and r7.
 - Ledger batch: `README.md`, `REVIEW_RECORD.md`, `REPAIR_RECEIPT.md`, `BQ_DISPOSITION_REGISTER.json`,
@@ -89,10 +92,29 @@ chronology and the fifth-MINOR identity UNVERIFIABLE (now recorded as such) rath
 
 ## 5. r7 delta review
 
-**State:** `PENDING` — an independent read-only review of the r7 delta (exactly `B13_WINNER_DECISION_RULES.md:91`
-plus the corrected ledger evidence) is dispatched after this evidence file and the corrected ledger are committed.
-Its verdict and any residual findings will be appended here before any `G1-DOCS-ADOPT` request; until then r7 is
-`REPAIRED_PROPOSED_REVIEW_OPEN` and nothing is accepted.
+**State:** `COMPLETED_ACCEPT_WITH_ISSUES`.
+
+An independent read-only review ran after this evidence file and the corrected ledger were committed. Reviewed
+identity: r7 commit `b3321a3220831c671041442197e97353f117880a`, tree `06653f3785b7f8935590c24f88d5790bbc20be99`, pack
+tree `641ed5b10af61c8cdf0c6316ecc5bd575a3b1b79`, worktree HEAD `ee8e9b931e80d294c42f3b09e057a204f4151efd`.
+
+- Contract delta verdict: **CLEAN**. The r7 commit diff (`git diff c6539ffad2fff16962cab0a896fd8d7312110068 b3321a322`)
+  is exactly one line pair at `B13:91`. The new line cites `B07` sections that exist (`B07:84 "## Recall@K"`,
+  `B07:108 "### Recall@5 / Recall@10"`, `B07:170 "## Irrelevant-Result Burden"`), states `Irrelevant@5` as a
+  fixed-denominator share of grade-0 results in the top 5 (`B07:174`), attaches eligible query counts only to
+  `Recall@5/10` (`B12:106`), and changes no winner hierarchy, primary rule, number, band or threshold.
+- Finding 1 — **MATERIAL** (evidence text, repaired in the following ledger commit): this file's §2 previously stated
+  the r6→r7 benchmark comparison under the range `91a19397a..b3321a322`, which also contains the authorized r6
+  ledger commit `c6539ffad` (five run-dir ledger files, no benchmark changes). The B13-only claim is true for the
+  actual r7 commit range `c6539ffad..b3321a32`; §2 now states both facts.
+- Findings 2–4 — **MINOR** (repaired): `REPAIR_RECEIPT.md` called r5 the "immediate predecessor" of r6 (actual:
+  predecessor ledger-close commit `338973ff`, pack audit base r5); the register's
+  `superseded_candidates[91a19397].reason` described r7 instead of the supersession; the `REVIEW_RECORD.md` title
+  still named the r5 candidate.
+- Residual limitation unchanged: `attachments/validation/README_VALIDATION.md` expected-output list is stale and lies
+  outside the Owner's literal write set (two validation scripts only).
+- No finding identified unauthorized paths, execution, model/media/provider activity, or any acceptance claim. The
+  r7 pack is `REPAIRED_PROPOSED_REVIEW_OPEN`; `G1-DOCS-ADOPT` is not ready and still requires the Owner.
 
 ## 6. Validation run for this evidence batch
 
