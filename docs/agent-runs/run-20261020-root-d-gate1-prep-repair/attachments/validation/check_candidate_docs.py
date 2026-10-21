@@ -89,6 +89,65 @@ need(b10.get("$id") == "urn:vip:siglip-three-way:result-schema:v3", "B10 not v3"
 need(b10["properties"]["schema_version"].get("const") == 3, "B10 schema_version not 3")
 b11 = text["B11_benchmark-run-manifest-template.yaml"]
 need(b11.count("result_schema_version: 3") == 2, "B11 result_schema_version pins not both 3")
+
+# G1-DOCS-CONTRACT-CLOSE: estimand_plan is comparison scope; B07 keeps denominator policy.
+PREDECESSOR = "338973ff3fd711c1d137c6003d748fb8a1468dc1"
+SCOPE = ["THREE_ARM_FULL", "REDUCED_TWO_ARM"]
+
+def enum_locations(node, key):
+    out = []
+    if isinstance(node, dict):
+        if key in node and isinstance(node[key], dict):
+            for branch in [node[key]] + node[key].get("anyOf", []):
+                if isinstance(branch, dict) and "enum" in branch:
+                    out.append(list(branch["enum"]))
+        for v in node.values():
+            out.extend(enum_locations(v, key))
+    elif isinstance(node, list):
+        for v in node:
+            out.extend(enum_locations(v, key))
+    return out
+
+b11_schema = json.loads((PACK / "B11_run-manifest.schema.json").read_text())
+plan_enums = enum_locations(b11_schema, "estimand_plan")
+need(len(plan_enums) == 2, f"B11 estimand_plan enum locations != 2: {plan_enums}")
+need(all(sorted(e) == sorted(SCOPE) for e in plan_enums), f"B11 estimand_plan enum not scope-only: {plan_enums}")
+tpl_plan = [l for l in b11.splitlines() if l.strip().startswith("estimand_plan:")]
+need(len(tpl_plan) == 1, "B11 template estimand_plan line missing/duplicated")
+if tpl_plan:
+    placeholder = tpl_plan[0].split('"')[1]
+    need(placeholder.startswith("<") and placeholder.endswith(">"), "B11 estimand_plan placeholder not bracketed")
+    need(sorted(placeholder.strip("<>").split("_OR_")) == sorted(SCOPE),
+         f"B11 template scope placeholder mismatch: {placeholder}")
+need("ITT_FROZEN_DENOM" not in b11, "B11 template still conflates a B07 estimand identity into estimand_plan")
+
+for artifact in ("B12_BENCHMARK_REPORT_TEMPLATE.md", "B13_WINNER_DECISION_RULES.md"):
+    need("frame_extraction_digest" not in text[artifact], f"{artifact} still uses non-canonical frame_extraction_digest")
+    need("frame_extraction_manifest_digest" in text[artifact], f"{artifact} lost canonical frame_extraction_manifest_digest")
+for artifact in ("B14_FAILURE_MODES_AND_BIAS_CHECKLIST.md", "B15_BENCHMARK_AUDIT_CHECKLIST.md"):
+    need("judgment_status=MISSING" not in text[artifact], f"{artifact} still asserts undefined judgment_status=MISSING")
+    need("judgment_join_status" in text[artifact], f"{artifact} lost B10 judgment_join_status distinction")
+b13 = text["B13_WINNER_DECISION_RULES.md"]
+need("Recall@5/10" in b13 and "Irrelevant@5" in b13, "B13 secondary hierarchy omits Recall@5/10 or Irrelevant@5")
+b15 = text["B15_BENCHMARK_AUDIT_CHECKLIST.md"]
+for field in ("sampling_policy_digest", "selected_stream_policy_digest", "run_manifest_template_version"):
+    need(field in b15, f"B15 audit receipt omits mirror field {field}")
+for preserved in ("B07_METRICS_AND_STATISTICAL_PROTOCOL.md", "B10_result-schema.json",
+                  "B16_PRE_EXECUTION_FREEZE_CHECKLIST.md"):
+    cur = (PACK / preserved).read_bytes()
+    old = subprocess.run(["git", "-C", str(ROOT), "show",
+                          f"{PREDECESSOR}:docs/benchmarks/siglip-three-way/{preserved}"],
+                         capture_output=True).stdout
+    need(cur == old, f"{preserved} changed but is outside the authorized repair scope")
+REPAIRABLE = {"B11_run-manifest.schema.json", "B11_benchmark-run-manifest-template.yaml",
+              "B12_BENCHMARK_REPORT_TEMPLATE.md", "B13_WINNER_DECISION_RULES.md",
+              "B14_FAILURE_MODES_AND_BIAS_CHECKLIST.md", "B15_BENCHMARK_AUDIT_CHECKLIST.md"}
+status = subprocess.run(["git", "-C", str(ROOT), "status", "--porcelain", "--",
+                         "docs/benchmarks/siglip-three-way"], capture_output=True, text=True).stdout
+for line in status.splitlines():
+    changed = line[3:].strip().strip('"')
+    need(changed.rsplit("/", 1)[-1] in REPAIRABLE,
+         f"benchmark path outside the G1-DOCS-CONTRACT-CLOSE repair scope: {changed}")
 b09 = text["B09_BENCHMARK_EXECUTION_PROTOCOL.md"]
 need("B10_result-schema.json` v3" in b09, "B09 does not pin result schema v3")
 need("B10_result-schema.json` v2" not in b09, "B09 still pins result schema v2")

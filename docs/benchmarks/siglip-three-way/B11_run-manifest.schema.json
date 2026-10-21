@@ -370,7 +370,7 @@
           "anyOf": [
             {
               "enum": [
-                "ITT_FROZEN_DENOM",
+                "THREE_ARM_FULL",
                 "REDUCED_TWO_ARM"
               ]
             },
@@ -1343,7 +1343,7 @@
               },
               "estimand_plan": {
                 "enum": [
-                  "ITT_FROZEN_DENOM",
+                  "THREE_ARM_FULL",
                   "REDUCED_TWO_ARM"
                 ]
               },

@@ -65,7 +65,7 @@ Primary quality metrics are:
 
 The primary hierarchy is exactly `{Success@5, nDCG@10}`; no weighted composite is created.
 
-Success@1, Success@10, irrelevant-result burden, editorial usefulness, language slices, and D3/fine-grained performance are secondary/diagnostic unless a later benchmark version changes the hierarchy before results are inspected.
+Success@1, Success@10, `Recall@5/10` (eligible subset, reported with eligible query counts), irrelevant-result burden (`Irrelevant@5/10`), editorial usefulness, language slices, and D3/fine-grained performance are secondary/diagnostic unless a later benchmark version changes the hierarchy before results are inspected.
 
 ## Step 3 — Practical-Equivalence Bands
 
@@ -87,7 +87,8 @@ If an eligible denominator is zero, the corresponding comparison is not computab
 Secondary metric guidance:
 
 - top-5 editorial usefulness mean on 0–3 scale: ±0.15;
-- Irrelevant@10: ±0.03.
+- Irrelevant@10: ±0.03;
+- `Recall@5/10` and `Irrelevant@5` are reported as secondary/diagnostic metrics with their eligible query counts; no practical-equivalence band is fixed for them in this version and they never select a winner (`B07` §Recall/Irrelevant).
 
 These are project governance thresholds, not universal scientific constants.
 
@@ -308,7 +309,7 @@ The final outcome record is:
 
 - `outcome` is exactly one of the four outcomes above.
 - `operating_envelope` is the provisional operating envelope object (`BQ-04/O1`; `B12` §15.1) with fields:
-  `envelope_version`, `selected_candidate`, `model_id`, `frozen_revision`, `weights_sha256`, `processor_digest`, `image_preprocessing_digest`, `text_preprocessing_contract`, `embedding_dimension`, `dtype`, `normalization`, `semantic_space_id`, `frame_extraction_id`, `frame_extraction_digest`, `sampling_policy_id`, `runtime_receipt_digest`, `index_generation_id`, `index_row_count`, `raw_vector_storage_bytes`, `total_index_storage_bytes`, `index_build_wall_seconds_median`, `model_load_seconds_median`, `warm_query_ms_median`, `warm_query_ms_p90`, `cold_query_ms_median`, `peak_process_rss_bytes`, `scope: BENCHMARK_CORPUS_ONLY`, `not_authorized[]`, `envelope_digest`.
+  `envelope_version`, `selected_candidate`, `model_id`, `frozen_revision`, `weights_sha256`, `processor_digest`, `image_preprocessing_digest`, `text_preprocessing_contract`, `embedding_dimension`, `dtype`, `normalization`, `semantic_space_id`, `frame_extraction_id`, `frame_extraction_manifest_digest`, `sampling_policy_id`, `runtime_receipt_digest`, `index_generation_id`, `index_row_count`, `raw_vector_storage_bytes`, `total_index_storage_bytes`, `index_build_wall_seconds_median`, `model_load_seconds_median`, `warm_query_ms_median`, `warm_query_ms_p90`, `cold_query_ms_median`, `peak_process_rss_bytes`, `scope: BENCHMARK_CORPUS_ONLY`, `not_authorized[]`, `envelope_digest`.
 - Every unmeasurable envelope field is present as `null` with a reason; omitted fields make the decision record invalid.
 - `scope` is `BENCHMARK_CORPUS_ONLY`.
 - `not_authorized[]` lists the actions the decision does not authorize (`B12` §16).
