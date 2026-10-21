@@ -74,7 +74,7 @@ Note: the `selected_stream` value domain is `PROVISIONAL_DESIGN` + `OWNER_DECISI
 - [ ] E06 the full judgment-join procedure was applied: exactly one effective judgment per `(query_id, sample_id)` (`ADJUDICATED`, else the agreed single reviewer grade, else unresolved/BLOCKING), left-joined onto each arm's retrieved hits, with zero unjoined retrieved hits.
 - [ ] E07 no reviewer used candidate identity to resolve relevance ambiguity.
 - [ ] E08 reviewer-agreement diagnostics were reported before adjudication when multiple reviewers were available.
-- [ ] E09 zero retrieved hits with `judgment_status=MISSING`.
+- [ ] E09 every retrieved hit carries a defined `judgment_status` (`JUDGED` or `NOT_JUDGABLE`) and every query result's `judgment_join_status` is `COMPLETE` or `INCOMPLETE_NOT_JUDGABLE` (never `JOIN_FAILED`).
 - [ ] E10 no `(query_id, sample_id)` has two conflicting effective grades.
 - [ ] E11 `N_common` derived from the common identity set, not per-arm availability.
 
@@ -147,6 +147,7 @@ protocol_version:
 protocol_digest:
 result_schema_version:
 result_schema_digest:
+run_manifest_template_version:
 run_manifest_template_digest:
 audit_date:
 auditor:
@@ -164,6 +165,8 @@ frame_extraction_manifest_digest:
 judgment_set_digest:
 judgment_join_digest:
 sampling_policy_id:
+sampling_policy_digest:
+selected_stream_policy_digest:
 digest_algorithm:
 canonicalization_version:
 envelope_status:

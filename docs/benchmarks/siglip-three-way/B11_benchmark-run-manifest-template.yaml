@@ -36,7 +36,7 @@ benchmark:
   frame_extraction_manifest_digest: "<DIGEST>"
   run_manifest_template_version: "2"
   run_manifest_template_digest: "<DIGEST>"
-  estimand_plan: "<ITT_FROZEN_DENOM_OR_REDUCED_TWO_ARM>"
+  estimand_plan: "<THREE_ARM_FULL_OR_REDUCED_TWO_ARM>"
   adequacy_verdict: "<ADEQUATE_OR_BLOCKED>"
 
 run:

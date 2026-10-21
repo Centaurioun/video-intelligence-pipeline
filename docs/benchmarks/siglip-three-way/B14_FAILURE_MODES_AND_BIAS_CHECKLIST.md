@@ -121,7 +121,7 @@ Any unresolved Critical issue blocks a winner decision.
 - [ ] J03 Frame-extraction / pixel drift checked: extractor identity, per-sample `frame_pixel_digest`, and the top-level `frame_extraction_manifest_digest` agree across arms at canonical decoded-frame level (`BQ-09`).
 - [ ] J04 Envelope mismatch checked: `ENVELOPE_EQUAL` evaluated for all three pairs; any `ENVELOPE_MISMATCH` voids cost comparison and is disclosed (`BQ-08`).
 - [ ] J05 Conflicting effective judgments checked: no `(query_id, sample_id)` carries two conflicting effective grades (`BQ-02`, `BQ-05`).
-- [ ] J06 Unjudged retrieved hits checked: zero retrieved hits with `judgment_status=MISSING`; `NOT_JUDGABLE` samples are excluded from `N_common`, never imputed 0 (`BQ-02`, `BQ-05`).
+- [ ] J06 Unjudged retrieved hits checked: every retrieved hit carries a defined `judgment_status` (`JUDGED` or `NOT_JUDGABLE`) and no query result reports `judgment_join_status=JOIN_FAILED`; `NOT_JUDGABLE` items are excluded from `N_common`, never imputed 0 (`BQ-02`, `BQ-05`).
 
 ## Final Bias Status
 

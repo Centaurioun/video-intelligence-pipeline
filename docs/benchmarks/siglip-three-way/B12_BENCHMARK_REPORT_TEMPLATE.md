@@ -289,7 +289,7 @@ The decision record includes a provisional operating envelope. Every field below
 | `normalization` | | |
 | `semantic_space_id` | | |
 | `frame_extraction_id` | | |
-| `frame_extraction_digest` | | |
+| `frame_extraction_manifest_digest` | | |
 | `sampling_policy_id` | | |
 | `runtime_receipt_digest` | | |
 | `index_generation_id` | | |
