@@ -70,7 +70,10 @@ def build_three_arm_compat_report(
         raise CompatibilityError("compatibility schema_version must be 2")
     if contract.get("execution_mode") != "SYNTHETIC":
         raise CompatibilityError("three-arm compatibility is synthetic-only")
-    if tuple(contract.get("arm_ids", ())) != CHARTER_ARMS:
+    declared_arms = contract.get("arm_ids")
+    if (not isinstance(declared_arms, Sequence)
+            or isinstance(declared_arms, (str, bytes))
+            or tuple(declared_arms) != CHARTER_ARMS):
         raise CompatibilityError("arm_ids must match the frozen B00 charter order")
 
     descriptors = _sequence(descriptors, "descriptors")
@@ -88,7 +91,10 @@ def build_three_arm_compat_report(
         raise CompatibilityError("failure declarations must be objects")
     if any(not isinstance(judgment, Judgment) for judgment in judgments):
         raise CompatibilityError("judgments must use existing Gate-1 Judgment records")
-    descriptor_by_arm = {row.get("arm_id"): row for row in descriptors}
+    descriptor_arm_ids = [row.get("arm_id") for row in descriptors]
+    if any(not isinstance(arm_id, str) or not arm_id for arm_id in descriptor_arm_ids):
+        raise CompatibilityError("descriptor arm_id values must be non-empty strings")
+    descriptor_by_arm = {row["arm_id"]: row for row in descriptors}
     if len(descriptor_by_arm) != len(CHARTER_ARMS) or set(descriptor_by_arm) != set(CHARTER_ARMS):
         raise CompatibilityError("descriptors must uniquely match the three charter arms")
     spaces = [descriptor_by_arm[arm].get("space_id") for arm in CHARTER_ARMS]
@@ -114,6 +120,8 @@ def build_three_arm_compat_report(
                 raise CompatibilityError("rankings must use existing RankedCandidate records")
             if row.arm_id != arm or row.space_id != descriptor_by_arm[arm].get("space_id"):
                 raise CompatibilityError(f"ranking row identity/space mismatch for {arm}")
+            if not isinstance(row.query_id, str) or not row.query_id:
+                raise CompatibilityError("ranking query_id values must be non-empty strings")
             observed_queries[arm].add(row.query_id)
         if observed_queries[arm] != set(frozen_queries):
             raise CompatibilityError(f"ranked query coverage does not match frozen queries for {arm}")

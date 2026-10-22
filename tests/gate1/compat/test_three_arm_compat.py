@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from copy import deepcopy
+from dataclasses import replace
 
 import pytest
 
@@ -117,6 +118,7 @@ def test_three_arm_adapter_rejects_duplicate_semantic_space_before_pair_evaluati
             contract, descriptors, policies, manifest, rankings, judgments, (), query_ids=("query-1",)
         )
 
+
 def test_three_arm_adapter_rejects_missing_arm_or_query_alignment_mismatch():
     from gate1.three_arm_compat import CompatibilityError, build_three_arm_compat_report
 
@@ -138,3 +140,122 @@ def test_three_arm_adapter_rejects_missing_arm_or_query_alignment_mismatch():
         build_three_arm_compat_report(
             contract, descriptors, policies, manifest, rankings, judgments, (), query_ids=("query-1",)
         )
+
+    contract, descriptors, policies, manifest, rankings, judgments = _case()
+    rankings[ARMS[2]] = tuple(
+        replace(row, query_id=[]) for row in rankings[ARMS[2]]
+    )
+    with pytest.raises(CompatibilityError):
+        build_three_arm_compat_report(
+            contract, descriptors, policies, manifest, rankings, judgments, (), query_ids=("query-1",)
+        )
+
+
+def test_three_arm_adapter_wraps_malformed_inputs_in_compatibility_error():
+    from gate1.three_arm_compat import CompatibilityError, build_three_arm_compat_report
+
+    for malformed, query_ids in (
+        ("policy", ("query-1",)),
+        ("candidate_input", ("query-1",)),
+        ("ranking", ("query-1",)),
+        ("query_ids", None),
+        ("execution_mode", ("query-1",)),
+    ):
+        contract, descriptors, policies, manifest, rankings, judgments = _case()
+        if malformed == "policy":
+            policies[0] = None
+        elif malformed == "candidate_input":
+            manifest["candidate_production_inputs"][0] = None
+        elif malformed == "ranking":
+            rankings[ARMS[0]] = (None,)
+        elif malformed == "execution_mode":
+            contract["execution_mode"] = "REAL"
+        with pytest.raises(CompatibilityError):
+            build_three_arm_compat_report(
+                contract, descriptors, policies, manifest, rankings, judgments, (), query_ids=query_ids
+            )
+
+
+def test_three_arm_adapter_wraps_malformed_arm_list_in_compatibility_error():
+    from gate1.three_arm_compat import CompatibilityError, build_three_arm_compat_report
+
+    contract, descriptors, policies, manifest, rankings, judgments = _case()
+    contract["arm_ids"] = None
+    with pytest.raises(CompatibilityError):
+        build_three_arm_compat_report(
+            contract, descriptors, policies, manifest, rankings, judgments, (), query_ids=("query-1",)
+        )
+
+
+def test_three_arm_adapter_wraps_unhashable_descriptor_arm_id_in_compatibility_error():
+    from gate1.three_arm_compat import CompatibilityError, build_three_arm_compat_report
+
+    contract, descriptors, policies, manifest, rankings, judgments = _case()
+    descriptors[0]["arm_id"] = []
+    with pytest.raises(CompatibilityError):
+        build_three_arm_compat_report(
+            contract, descriptors, policies, manifest, rankings, judgments, (), query_ids=("query-1",)
+        )
+
+
+def test_three_arm_adapter_wraps_unhashable_ranked_query_id_in_compatibility_error():
+    from gate1.three_arm_compat import CompatibilityError, build_three_arm_compat_report
+
+    contract, descriptors, policies, manifest, rankings, judgments = _case()
+    rankings[ARMS[2]] = tuple(replace(row, query_id=[]) for row in rankings[ARMS[2]])
+    with pytest.raises(CompatibilityError):
+        build_three_arm_compat_report(
+            contract, descriptors, policies, manifest, rankings, judgments, (), query_ids=("query-1",)
+        )
+
+
+def test_each_pair_receives_only_its_local_rankings_policies_and_representations(monkeypatch):
+    import gate1.three_arm_compat as compat
+
+    contract, descriptors, policies, manifest, rankings, judgments = _case()
+    original_validate = compat.validate_comparison
+    original_evaluate = compat.evaluate_comparison
+    validated = []
+    evaluated = []
+
+    def capture_validate(pair_contract, pair_descriptors, pair_policies, pair_manifest):
+        validated.append((
+            tuple(pair_contract["arm_ids"]),
+            {descriptor["arm_id"] for descriptor in pair_descriptors},
+            {policy["policy_decision_id"] for policy in pair_policies},
+            {item["arm_id"] for item in pair_manifest["candidate_production_inputs"]
+             if item["kind"] == "representation"},
+        ))
+        return original_validate(pair_contract, pair_descriptors, pair_policies, pair_manifest)
+
+    def capture_evaluate(pair_contract, pair_rankings, *args, **kwargs):
+        evaluated.append((
+            tuple(pair_rankings),
+            {row.arm_id for rows in pair_rankings.values() for row in rows},
+            {row.space_id for rows in pair_rankings.values() for row in rows},
+        ))
+        return original_evaluate(pair_contract, pair_rankings, *args, **kwargs)
+
+    monkeypatch.setattr(compat, "validate_comparison", capture_validate)
+    monkeypatch.setattr(compat, "evaluate_comparison", capture_evaluate)
+    rankings = {
+        arm: tuple(replace(row, score=-1.0e100 if arm == ARMS[0] else 1.0e100)
+                   for row in rows)
+        for arm, rows in rankings.items()
+    }
+    report = compat.build_three_arm_compat_report(
+        contract, descriptors, policies, manifest, rankings, judgments, (), query_ids=("query-1",)
+    )
+
+    expected = [(ARMS[0], ARMS[1]), (ARMS[0], ARMS[2]), (ARMS[1], ARMS[2])]
+    assert [row[0] for row in validated] == expected
+    assert [row[1] for row in validated] == [set(pair) for pair in expected]
+    assert [row[3] for row in validated] == [set(pair) for pair in expected]
+    assert [set(row[2]) for row in validated] == [
+        {"policy_a", "policy_b"}, {"policy_a", "policy_c"}, {"policy_b", "policy_c"}
+    ]
+    assert [row[0] for row in evaluated] == expected
+    assert [row[1] for row in evaluated] == [set(pair) for pair in expected]
+    assert [len(row[2]) for row in evaluated] == [2, 2, 2]
+    assert report["winner_status"] == "NOT_EVALUATED"
+    assert [pair["primary_value"] for pair in report["pairwise_evaluations"]] == [1.0, 1.0, 0.0]
