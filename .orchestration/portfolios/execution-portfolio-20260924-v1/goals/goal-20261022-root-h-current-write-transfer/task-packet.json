@@ -1,0 +1,54 @@
+{
+  "schema_version": "execution-root-task-packet.v1",
+  "task_id": "ROOT-H-CURRENT-WRITE-TRANSFER",
+  "portfolio_id": "execution-portfolio-20260924-v1",
+  "root_id": "root-h-current-write-transfer-20261022",
+  "goal_id": "goal-20261022-root-h-current-write-transfer",
+  "branch": "execution/root-h-current-write-transfer-successor-20261022-v1",
+  "root_branch": "execution/root-h-current-write-transfer-successor-20261022-v1",
+  "base_sha": "9b5bdf7f721d16c7529999319b7447468110f696",
+  "root_base_sha": "9b5bdf7f721d16c7529999319b7447468110f696",
+  "substantive_base_sha": "9b5bdf7f721d16c7529999319b7447468110f696",
+  "initial_head_sha": "9b5bdf7f721d16c7529999319b7447468110f696",
+  "root_initial_head_sha": "9b5bdf7f721d16c7529999319b7447468110f696",
+  "authorized_by_owner_on": "2026-10-22",
+  "authorization_ref": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/root-expansion-four-gate-engineering-20261022-v1.json",
+  "owner_decision_ref": "VIP Owner Directive: FULL FOUR-GATE ENGINEERING AUTHORIZATION, dated 2026-10-22; prospective administrative/tooling implementation scope.",
+  "implementation_authorized": true,
+  "current_implementation_write_authorized": true,
+  "historical_source_presence_authorized": false,
+  "direct_product_mutation_authorized": true,
+  "canonical_main_integration_authorized": false,
+  "gate_promotion_authorized": false,
+  "exclusive_write_paths_or_domains": [
+    "scripts/verify-workspace.sh",
+    "tests/scripts/test_verify_workspace_source_authorization.py"
+  ],
+  "exclusive_write_paths_or_domains_state": "EXACT_PATHS_ONLY",
+  "product_paths": [
+    "scripts/verify-workspace.sh"
+  ],
+  "test_paths": [
+    "tests/scripts/test_verify_workspace_source_authorization.py"
+  ],
+  "dependencies": [
+    "Root-H prospective current-write transfer consumer; trusted fixed admin ref remains unchanged until independent validation"
+  ],
+  "acceptance_criteria": [
+    "exact predecessor/successor identities and transfer paths validated",
+    "transfer overlap is exact and collision-free",
+    "historical source-presence classification remains unchanged",
+    "positive and negative source-authorization tests pass",
+    "independent administrative/security review passes"
+  ],
+  "prohibited_scope": [
+    "canonical-main integration",
+    "Gate promotion",
+    "historical source-presence claims",
+    "broad/wildcard grants",
+    "force push",
+    "destructive Git",
+    "writes outside exact path set"
+  ],
+  "worktree_binding_state": "VERIFIED_EXISTING_ISOLATED_WORKTREE"
+}
