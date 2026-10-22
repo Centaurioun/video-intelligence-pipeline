@@ -5130,6 +5130,76 @@
       "test_paths": [
         "tests/gate2/unit/test_verify.py"
       ]
+    },
+    {
+      "root_id": "root-g1-b17-sample-plan-validation-20261022",
+      "goal_id": "goal-20261022-g1-b17-sample-plan-validation",
+      "root_branch": "execution/g1-b17-sample-plan-validation-20261022-v1",
+      "branch": "execution/g1-b17-sample-plan-validation-20261022-v1",
+      "task_packet": ".orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20261022-g1-b17-sample-plan-validation/task-packet.json",
+      "task_packet_path": ".orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20261022-g1-b17-sample-plan-validation/task-packet.json",
+      "base_sha": "960f0d813052bac7ee0f425b6d6a7364fc14ffcd",
+      "root_base_sha": "960f0d813052bac7ee0f425b6d6a7364fc14ffcd",
+      "root_initial_head_sha": "960f0d813052bac7ee0f425b6d6a7364fc14ffcd",
+      "initial_head_sha": "960f0d813052bac7ee0f425b6d6a7364fc14ffcd",
+      "candidate_tree": "370d1e3e8661659915175eb4215f708d46d64bf8",
+      "capability_outcome": "B17 source-native sample-plan validator with exact-byte digest; synthetic only.",
+      "exclusive_write_paths_or_domains": [
+        "src/gate1/sample_plan.py",
+        "schemas/benchmarks/siglip-three-way/sample-plan-entry.json",
+        "tests/gate1/fixtures/sample_plan.py",
+        "tests/gate1/unit/test_sample_plan.py"
+      ],
+      "exclusive_write_paths_or_domains_state": "EXACT_PATHS_ONLY",
+      "authorization_ref": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/root-expansion-root-g1-b17-sample-plan-validation-20261022-v1.json",
+      "implementation_authorized": true,
+      "current_implementation_write_authorized": true,
+      "historical_source_presence_authorized": false,
+      "canonical_main_integration_authorized": false,
+      "gate_promotion_authorized": false,
+      "trust_ref_activation_authorized": false,
+      "direct_product_mutation_authorized": true,
+      "product_paths": [
+        "src/gate1/sample_plan.py",
+        "schemas/benchmarks/siglip-three-way/sample-plan-entry.json"
+      ],
+      "test_paths": [
+        "tests/gate1/fixtures/sample_plan.py",
+        "tests/gate1/unit/test_sample_plan.py"
+      ]
+    },
+    {
+      "root_id": "root-g3-source-snapshot-parser-fail-closed-20261022",
+      "goal_id": "goal-20261022-g3-source-snapshot-parser-fail-closed",
+      "root_branch": "execution/g3-source-snapshot-parser-fail-closed-20261022-v1",
+      "branch": "execution/g3-source-snapshot-parser-fail-closed-20261022-v1",
+      "task_packet": ".orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20261022-g3-source-snapshot-parser-fail-closed/task-packet.json",
+      "task_packet_path": ".orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20261022-g3-source-snapshot-parser-fail-closed/task-packet.json",
+      "base_sha": "d6acbba8e414829f082ffc7bcd0804d28a01d1ec",
+      "root_base_sha": "d6acbba8e414829f082ffc7bcd0804d28a01d1ec",
+      "root_initial_head_sha": "d6acbba8e414829f082ffc7bcd0804d28a01d1ec",
+      "initial_head_sha": "d6acbba8e414829f082ffc7bcd0804d28a01d1ec",
+      "candidate_tree": "1ad7ec5f143dd0421b5f01c06900626196cdca21",
+      "capability_outcome": "Synthetic typed refusal for malformed source-snapshot container parser failures.",
+      "exclusive_write_paths_or_domains": [
+        "src/vip_fvs/source_snapshot.py",
+        "tests/vip_fvs/integration/test_source_snapshot_temporal_authority_successor.py"
+      ],
+      "exclusive_write_paths_or_domains_state": "EXACT_PATHS_ONLY",
+      "authorization_ref": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/root-expansion-root-g3-source-snapshot-parser-fail-closed-20261022-v1.json",
+      "implementation_authorized": true,
+      "current_implementation_write_authorized": true,
+      "historical_source_presence_authorized": false,
+      "canonical_main_integration_authorized": false,
+      "gate_promotion_authorized": false,
+      "trust_ref_activation_authorized": false,
+      "direct_product_mutation_authorized": true,
+      "product_paths": [
+        "src/vip_fvs/source_snapshot.py"
+      ],
+      "test_paths": [
+        "tests/vip_fvs/integration/test_source_snapshot_temporal_authority_successor.py"
+      ]
     }
   ],
   "root_topology": [
@@ -6231,6 +6301,16 @@
       "amendment_ordinal": 12,
       "relationship": "ADDITIVE_PROSPECTIVE_CURRENT_WRITE_TRANSFER",
       "amends_record_path": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/source-presence-and-g-test-ownership-normalization-20260925-v1.json",
+      "amends_record_blob_sha": "9f945a80b45ed16b4ae32f78435992035ba6314c"
+    },
+    {
+      "record_path": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/current-write-transfer-g3-snapshot-to-parser-fail-closed-20261022-v1.json",
+      "record_blob_sha": "dbb61116487ec58c5c967d6e205c33087ee5bdf5",
+      "record_schema_version": "portfolio-authority-normalization-amendment.v1",
+      "record_type": "OWNER_AUTHORIZED_AUTHORITY_NORMALIZATION_AMENDMENT",
+      "record_id": "current-write-transfer-g3-snapshot-to-parser-fail-closed-20261022-v1",
+      "status": "OWNER_AUTHORIZED",
+      "amendment_ordinal": 13,
       "amends_record_blob_sha": "9f945a80b45ed16b4ae32f78435992035ba6314c"
     }
   ],

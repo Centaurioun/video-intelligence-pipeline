@@ -1,0 +1,69 @@
+{
+  "schema_version": "portfolio-root-expansion-authorization.v1",
+  "record_type": "OWNER_AUTHORIZED_ROOT_EXPANSION",
+  "record_id": "root-expansion-root-g3-source-snapshot-parser-fail-closed-20261022-v1",
+  "portfolio_id": "execution-portfolio-20260924-v1",
+  "status": "OWNER_AUTHORIZED",
+  "recorded_on": "2026-10-22",
+  "authorized_by_owner_on": "2026-10-22",
+  "authorization_source": "VIP Owner Directive: FULL FOUR-GATE ENGINEERING AUTHORIZATION dated 2026-10-22; prospective exact local/synthetic current-write grant only.",
+  "owner_decision_ref": "VIP Owner Directive: FULL FOUR-GATE ENGINEERING AUTHORIZATION dated 2026-10-22; prospective exact local/synthetic current-write grant only.",
+  "admin_base_sha": "5572b1d320bc1e096c6b6c07d664ad85093b15db",
+  "admin_branch": "execution/execution-portfolio-20260924-v1/four-gate-amendment-20261022",
+  "admin_worktree": "/Users/yusuf/.codex/worktrees/vip-four-gate-admin-20261022/video-intelligence-pipeline",
+  "additive": true,
+  "additive_record_policy": {
+    "previous_authority_disposition": "PRESERVED_UNCHANGED",
+    "rewrites_previous_authority": false,
+    "supersedes": null
+  },
+  "rewrites_previous_authority": false,
+  "wildcard_authorized": false,
+  "other_new_src_paths_authorized": false,
+  "current_implementation_write_authorized": true,
+  "historical_source_presence_authorized": false,
+  "canonical_main_integration_authorized": false,
+  "gate_promotion_authorized": false,
+  "destructive_git_authorized": false,
+  "force_push_authorized": false,
+  "exact_write_paths": [
+    "src/vip_fvs/source_snapshot.py",
+    "tests/vip_fvs/integration/test_source_snapshot_temporal_authority_successor.py"
+  ],
+  "authorization_flags": {
+    "exact_source_paths_authorized": true,
+    "source_write_authority_granted_on_exact_branch": true,
+    "historical_source_presence_authorized": false,
+    "canonical_main_integration_authorized": false,
+    "gate_promotion_authorized": false,
+    "wildcard_source_grants_authorized": false,
+    "force_push_authorized": false
+  },
+  "limitations": [
+    "synthetic malformed MP4 container fixtures only",
+    "map malformed ordinary parser errors to typed refusal with exception chaining",
+    "do not catch BaseException",
+    "no real media/rendering/export",
+    "no canonical-main integration",
+    "no Gate promotion"
+  ],
+  "roots": [
+    {
+      "root_id": "root-g3-source-snapshot-parser-fail-closed-20261022",
+      "goal_id": "goal-20261022-g3-source-snapshot-parser-fail-closed",
+      "branch": "execution/g3-source-snapshot-parser-fail-closed-20261022-v1",
+      "root_base_sha": "d6acbba8e414829f082ffc7bcd0804d28a01d1ec",
+      "assignment_state": "PROSPECTIVE_CURRENT_OWNER_AUTHORIZATION",
+      "current_implementation_write_authorized": true,
+      "historical_source_presence_authorized": false,
+      "exact_src_paths": [
+        "src/vip_fvs/source_snapshot.py"
+      ],
+      "exact_write_paths": [
+        "src/vip_fvs/source_snapshot.py",
+        "tests/vip_fvs/integration/test_source_snapshot_temporal_authority_successor.py"
+      ],
+      "task_packet_path": ".orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20261022-g3-source-snapshot-parser-fail-closed/task-packet.json"
+    }
+  ]
+}

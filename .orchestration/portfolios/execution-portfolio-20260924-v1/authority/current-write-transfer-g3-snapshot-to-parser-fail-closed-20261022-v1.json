@@ -1,0 +1,47 @@
+{
+  "schema_version": "portfolio-authority-normalization-amendment.v1",
+  "record_type": "OWNER_AUTHORIZED_AUTHORITY_NORMALIZATION_AMENDMENT",
+  "record_id": "current-write-transfer-g3-snapshot-to-parser-fail-closed-20261022-v1",
+  "status": "OWNER_AUTHORIZED",
+  "applied_on": "2026-10-22",
+  "amendment_ordinal": 13,
+  "relationship": "ADDITIVE_PROSPECTIVE_CURRENT_WRITE_TRANSFER",
+  "amends_record_blob_sha": "9f945a80b45ed16b4ae32f78435992035ba6314c",
+  "amends": {
+    "amended_record_blob_sha": "9f945a80b45ed16b4ae32f78435992035ba6314c"
+  },
+  "authorization_source": "VIP Owner Directive: FULL FOUR-GATE ENGINEERING AUTHORIZATION dated 2026-10-22; prospective exact local/synthetic current-write grant only.",
+  "current_write_transfer": {
+    "schema_version": "portfolio-current-write-transfer.v1",
+    "record_type": "OWNER_AUTHORIZED_CURRENT_WRITE_TRANSFER",
+    "effective_scope": "PROSPECTIVE_CURRENT_WRITE_ONLY",
+    "sequence": 5,
+    "previous_transfer_record_blob_sha": "3cc0d7fcef0f068e5c4f3abf8dd7b8dca16199c1",
+    "owner_authorization": {
+      "decision_id": "OWNER-DIRECTIVE-2026-10-22-FOUR-GATE-ENGINEERING",
+      "prospective": true
+    },
+    "predecessor": {
+      "root_id": "root-g3-source-snapshot-adapter-20261022",
+      "goal_id": "goal-20261022-g3-source-snapshot-adapter",
+      "branch": "execution/g3-source-snapshot-adapter-20261022-v1"
+    },
+    "successor": {
+      "root_id": "root-g3-source-snapshot-parser-fail-closed-20261022",
+      "goal_id": "goal-20261022-g3-source-snapshot-parser-fail-closed",
+      "branch": "execution/g3-source-snapshot-parser-fail-closed-20261022-v1"
+    },
+    "write_paths": [
+      "src/vip_fvs/source_snapshot.py",
+      "tests/vip_fvs/integration/test_source_snapshot_temporal_authority_successor.py"
+    ]
+  },
+  "historical_source_presence_modified": false,
+  "preserves": {
+    "canonical_main_integration_authorized": false,
+    "gate_promotion_authorized": false,
+    "historical_source_presence_authorized": false,
+    "history_rewritten": false,
+    "prior_records_rewritten": false
+  }
+}

@@ -1,0 +1,70 @@
+{
+  "schema_version": "execution-root-task-packet.v1",
+  "portfolio_id": "execution-portfolio-20260924-v1",
+  "root_id": "root-g3-source-snapshot-parser-fail-closed-20261022",
+  "goal_id": "goal-20261022-g3-source-snapshot-parser-fail-closed",
+  "root_base_sha": "d6acbba8e414829f082ffc7bcd0804d28a01d1ec",
+  "base_sha": "d6acbba8e414829f082ffc7bcd0804d28a01d1ec",
+  "root_initial_head_sha": "d6acbba8e414829f082ffc7bcd0804d28a01d1ec",
+  "root_branch": "execution/g3-source-snapshot-parser-fail-closed-20261022-v1",
+  "initial_head_sha": "d6acbba8e414829f082ffc7bcd0804d28a01d1ec",
+  "substantive_base_sha": "d6acbba8e414829f082ffc7bcd0804d28a01d1ec",
+  "branch": "execution/g3-source-snapshot-parser-fail-closed-20261022-v1",
+  "authorized_by_owner_on": "2026-10-22",
+  "authorization_ref": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/root-expansion-root-g3-source-snapshot-parser-fail-closed-20261022-v1.json",
+  "authorization_source": "VIP Owner Directive: FULL FOUR-GATE ENGINEERING AUTHORIZATION dated 2026-10-22; prospective exact local/synthetic current-write grant only.",
+  "owner_decision_ref": "VIP Owner Directive: FULL FOUR-GATE ENGINEERING AUTHORIZATION dated 2026-10-22; prospective exact local/synthetic current-write grant only.",
+  "current_implementation_write_authorized": true,
+  "historical_source_presence_authorized": false,
+  "implementation_authorized": true,
+  "direct_product_mutation_authorized": true,
+  "task_id": "G3-SOURCE-SNAPSHOT-PARSER-FAIL-CLOSED",
+  "task_lead": "Coordinator #12",
+  "task_name": "Gate-3 source-snapshot malformed-container typed refusal repair",
+  "capability_outcome": "Map malformed/truncated source container parser errors to the existing governed SourceSnapshotError refusal without losing the original exception cause.",
+  "dependencies": [
+    {
+      "candidate_sha": "d6acbba8e414829f082ffc7bcd0804d28a01d1ec",
+      "tree_sha": "1ad7ec5f143dd0421b5f01c06900626196cdca21",
+      "description": "Exact reviewed source-snapshot temporal-authority candidate; prior independent review identified the mdhd struct.error escape."
+    }
+  ],
+  "read_paths": [
+    "src/gate3/container.py",
+    "src/vip_fvs/source_snapshot.py",
+    "tests/vip_fvs/integration/test_source_snapshot_temporal_authority_successor.py"
+  ],
+  "product_paths": [
+    "src/vip_fvs/source_snapshot.py"
+  ],
+  "test_paths": [
+    "tests/vip_fvs/integration/test_source_snapshot_temporal_authority_successor.py"
+  ],
+  "exclusive_write_paths_or_domains": [
+    "src/vip_fvs/source_snapshot.py",
+    "tests/vip_fvs/integration/test_source_snapshot_temporal_authority_successor.py"
+  ],
+  "exclusive_write_paths_or_domains_state": "EXACT_PATHS_ONLY",
+  "acceptance_criteria": [
+    "Add a synthetic truncated-mdhd behavioral RED that currently escapes as struct.error from bind_temporal_authority.",
+    "Convert the known malformed-container parser exception to the existing SNAPSHOT_TEMPORAL_MEASUREMENT_REFUSED SourceSnapshotError while chaining the original exception.",
+    "Preserve fail-closed behavior and all valid/stale/copied/forged temporal-authority checks; do not catch BaseException or mask unrelated unexpected failures.",
+    "Run focused source-snapshot and Gate-3 relevant regression tests, review the exact two-path candidate, commit locally and publish only after exact branch authorization/readback."
+  ],
+  "prohibited_scope": [
+    "protected or real media",
+    "production rendering/export",
+    "provider/model execution",
+    "historical source-presence claims",
+    "canonical-main integration",
+    "Gate promotion",
+    "writes outside the exact manifest",
+    "canonical-main integration",
+    "Gate promotion",
+    "force push",
+    "destructive Git"
+  ],
+  "canonical_main_integration_authorized": false,
+  "gate_promotion_authorized": false,
+  "worktree_binding_state": "PENDING_NATIVE_WORKTREE_VERIFICATION"
+}

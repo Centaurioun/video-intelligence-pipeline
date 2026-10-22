@@ -1,0 +1,80 @@
+{
+  "schema_version": "execution-root-task-packet.v1",
+  "portfolio_id": "execution-portfolio-20260924-v1",
+  "root_id": "root-g1-b17-sample-plan-validation-20261022",
+  "goal_id": "goal-20261022-g1-b17-sample-plan-validation",
+  "root_base_sha": "960f0d813052bac7ee0f425b6d6a7364fc14ffcd",
+  "base_sha": "960f0d813052bac7ee0f425b6d6a7364fc14ffcd",
+  "root_initial_head_sha": "960f0d813052bac7ee0f425b6d6a7364fc14ffcd",
+  "root_branch": "execution/g1-b17-sample-plan-validation-20261022-v1",
+  "initial_head_sha": "960f0d813052bac7ee0f425b6d6a7364fc14ffcd",
+  "substantive_base_sha": "960f0d813052bac7ee0f425b6d6a7364fc14ffcd",
+  "branch": "execution/g1-b17-sample-plan-validation-20261022-v1",
+  "authorized_by_owner_on": "2026-10-22",
+  "authorization_ref": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/root-expansion-root-g1-b17-sample-plan-validation-20261022-v1.json",
+  "authorization_source": "VIP Owner Directive: FULL FOUR-GATE ENGINEERING AUTHORIZATION dated 2026-10-22; prospective exact local/synthetic current-write grant only.",
+  "owner_decision_ref": "VIP Owner Directive: FULL FOUR-GATE ENGINEERING AUTHORIZATION dated 2026-10-22; prospective exact local/synthetic current-write grant only.",
+  "current_implementation_write_authorized": true,
+  "historical_source_presence_authorized": false,
+  "implementation_authorized": true,
+  "direct_product_mutation_authorized": true,
+  "task_id": "G1-B17-SAMPLE-PLAN-VALIDATION",
+  "task_lead": "Coordinator #10",
+  "task_name": "B17 source-native sample-plan structural validator",
+  "capability_outcome": "Model-free validation of B17-compatible sample-plan rows and an exact-byte digest; no benchmark execution, ranking, aggregate score, or winner behavior.",
+  "dependencies": [
+    {
+      "candidate_sha": "960f0d813052bac7ee0f425b6d6a7364fc14ffcd",
+      "tree_sha": "370d1e3e8661659915175eb4215f708d46d64bf8",
+      "description": "Published Gate-1 three-arm harness/CLI candidate PR #127; preserves current adapters and accepted C05/D02/D05 work."
+    }
+  ],
+  "read_paths": [
+    "docs/benchmarks/siglip-three-way/B01_CORPUS_SELECTION_AND_FREEZE_PROTOCOL.md",
+    "docs/benchmarks/siglip-three-way/B09_BENCHMARK_EXECUTION_PROTOCOL.md",
+    "docs/benchmarks/siglip-three-way/B17_sample-plan-template.csv",
+    "src/gate1/",
+    "tests/gate1/"
+  ],
+  "product_paths": [
+    "src/gate1/sample_plan.py",
+    "schemas/benchmarks/siglip-three-way/sample-plan-entry.json"
+  ],
+  "test_paths": [
+    "tests/gate1/fixtures/sample_plan.py",
+    "tests/gate1/unit/test_sample_plan.py"
+  ],
+  "exclusive_write_paths_or_domains": [
+    "src/gate1/sample_plan.py",
+    "schemas/benchmarks/siglip-three-way/sample-plan-entry.json",
+    "tests/gate1/fixtures/sample_plan.py",
+    "tests/gate1/unit/test_sample_plan.py"
+  ],
+  "exclusive_write_paths_or_domains_state": "EXACT_PATHS_ONLY",
+  "acceptance_criteria": [
+    "Add behavioral RED for the absent B17 validator, then GREEN in the exact four-path manifest.",
+    "Validate the exact B17 header/row shape, required pseudonymous source/revision/stream/policy fields, positive unique sample ordinal, integer source-native PTS, and positive integer time_base numerator/denominator; never derive sample identity or ordering from nominal FPS or display seconds.",
+    "Treat display_seconds_derived_only as descriptive only; do not use it for sample selection, temporal identity, freeze authority, or comparisons.",
+    "Require include_in_all_arms to parse as a strict boolean; reject unresolved template placeholders, duplicate sample IDs/ordinals, and protected locator forms in committable fields/notes.",
+    "Compute the advertised sample-plan SHA-256 from the exact input bytes; do not normalize line endings or mutate the input. Return deterministic validated rows and digest.",
+    "Keep freeze_status as a validated row label (DRAFT or FROZEN) only; do not perform or infer corpus freeze transitions.",
+    "Cover valid synthetic rows plus malformed headers, PTS/timebase, duplicate identity/order, booleans, placeholder/sensitive-locator rejection, digest byte changes, and all-arm identity.",
+    "Run focused and full Gate-1 suites plus schema verification; independent review on exact commit; no model/provider/media/real benchmark, winner, canonical-main integration, or Gate promotion."
+  ],
+  "prohibited_scope": [
+    "authentic model/provider/media access",
+    "benchmark execution",
+    "winner/aggregate scoring",
+    "scientific threshold decisions",
+    "protected locator materialization",
+    "modifying accepted C05/D02/D05 implementations",
+    "writes outside the exact manifest",
+    "canonical-main integration",
+    "Gate promotion",
+    "force push",
+    "destructive Git"
+  ],
+  "canonical_main_integration_authorized": false,
+  "gate_promotion_authorized": false,
+  "worktree_binding_state": "PENDING_NATIVE_WORKTREE_VERIFICATION"
+}
