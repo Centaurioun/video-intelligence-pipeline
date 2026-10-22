@@ -7,6 +7,7 @@ are deterministic.
 from __future__ import annotations
 
 import json
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -33,6 +34,7 @@ from gate1.contracts.types import (
 from gate1.contracts.validator import validate_comparison
 from gate1.evaluation import evaluate_comparison
 from gate1.ranking import rank_arm
+from gate1.three_arm_compat import CHARTER_ARMS, build_three_arm_compat_report
 from gate1.verify import verify_artifact_set, verify_path
 from tests.gate1.fixtures.generated_cases import CASE_IDS, all_cases, get_case
 
@@ -45,6 +47,11 @@ _ALLOWED_CASES = frozenset({
     "positive_one_axis", "tie_no_superiority", "partial_coverage",
     "quality_failure", "resource_failure",
 })
+THREE_ARM_REPORT_FILENAME = "three_arm_compat_report.json"
+B07_NOT_COMPUTABLE = (
+    {"metric_id": "recall_at_5", "status": "NOT_COMPUTABLE", "reason": "POOLED_GROUND_TRUTH"},
+    {"metric_id": "ndcg_at_10", "status": "NOT_COMPUTABLE", "reason": "ZERO_IDCG"},
+)
 
 
 def _json_copy(value: Any) -> Any:
@@ -290,6 +297,132 @@ def run_generated_case(case_id: str, output_root: Path) -> Path:
     return destination
 
 
+def run_generated_three_arm_case(case_id: str, output_root: Path) -> Path:
+    """Run one generated case through the accepted three-arm adapter.
+
+    The third charter arm is a deterministic synthetic projection of the
+    generated second arm. No runtime is dispatched and no winner is selected.
+    The report is written only after all case, pair, and adapter validation
+    succeeds.
+    """
+    case = get_case(case_id)
+    if case_id not in _ALLOWED_CASES:
+        validate_comparison(
+            case["comparison"], case["descriptors"], case["policies"], case["run_manifest"]
+        )
+        raise ValueError(f"generated case is not executable by this harness: {case_id}")
+
+    contract_data, source_descriptors, source_policies, manifest, source_records = (
+        _valid_declarations(case, case_id)
+    )
+    source_arms = tuple(contract_data["arm_ids"])
+    arm_sources = (source_arms[0], source_arms[1], source_arms[1])
+
+    descriptor_by_arm = {row["arm_id"]: row for row in source_descriptors}
+    policy_by_id = {row["policy_decision_id"]: row for row in source_policies}
+    descriptors: list[dict[str, Any]] = []
+    policies: list[dict[str, Any]] = []
+    policy_by_charter: dict[str, str] = {}
+    for index, (arm_id, source_arm) in enumerate(zip(CHARTER_ARMS, arm_sources), start=1):
+        source_descriptor = descriptor_by_arm[source_arm]
+        policy_id = f"generated-three-arm-policy-{index}"
+        policy_by_charter[arm_id] = policy_id
+        descriptor = _json_copy(source_descriptor)
+        descriptor.update(
+            record_id=f"generated-three-arm-descriptor-{index}",
+            arm_id=arm_id,
+            space_id=f"generated-three-arm-space-{index}",
+            policy_decision_id=policy_id,
+        )
+        descriptors.append(descriptor)
+        policy = _json_copy(policy_by_id[source_descriptor["policy_decision_id"]])
+        policy.update(
+            record_id=f"generated-three-arm-policy-record-{index}",
+            policy_decision_id=policy_id,
+        )
+        policies.append(policy)
+
+    pair_template = _json_copy(contract_data)
+    pair_template["comparison_id"] = f"generated-three-arm-{case_id}"
+    pair_template["policy_eligibility"] = policy_by_charter
+
+    source_inputs = manifest["candidate_production_inputs"]
+    declarations = [
+        _json_copy(item) for item in source_inputs if item["kind"] in {"query", "candidate"}
+    ]
+    rankings_by_arm = {}
+    for arm_id, source_arm in zip(CHARTER_ARMS, arm_sources):
+        descriptor = next(row for row in descriptors if row["arm_id"] == arm_id)
+        source_rows = source_records[source_arm]
+        arm_rows = []
+        for record in source_rows:
+            kind = record.payload.kind
+            identity = record.payload.query_id if kind == "query" else record.payload.candidate_id
+            representation_id = f"repr-{arm_id}-{identity}"
+            cloned = replace(
+                record,
+                envelope=replace(
+                    record.envelope,
+                    record_id=f"env-{arm_id}-{kind}-{identity}",
+                    arm_id=arm_id,
+                    input_refs=(representation_id,),
+                    policy_decision_id=policy_by_charter[arm_id],
+                ),
+                payload=replace(
+                    record.payload,
+                    representation_id=representation_id,
+                    space_id=descriptor["space_id"],
+                ),
+            )
+            arm_rows.append(cloned)
+        for item in source_inputs:
+            if item["kind"] != "representation" or item["arm_id"] != source_arm:
+                continue
+            source_prefix = f"repr-{source_arm}-"
+            suffix = item["input_id"][len(source_prefix):]
+            declarations.append({
+                "kind": "representation",
+                "input_id": f"repr-{arm_id}-{suffix}",
+                "arm_id": arm_id,
+                "space_id": descriptor["space_id"],
+            })
+        query = next(row for row in arm_rows if row.payload.kind == "query")
+        candidates = [row for row in arm_rows if row.payload.kind == "candidate"]
+        rankings_by_arm[arm_id] = rank_arm(query, candidates)
+
+    manifest["candidate_production_inputs"] = sorted(
+        declarations, key=lambda item: (item["kind"], item["input_id"], item.get("arm_id", ""))
+    )
+    compat_contract = {
+        "schema_version": 2,
+        "execution_mode": "SYNTHETIC",
+        "arm_ids": list(CHARTER_ARMS),
+        "pair_contract_template": pair_template,
+        "b07_metric_states": _json_copy(B07_NOT_COMPUTABLE),
+    }
+    judgments = [Judgment(**row) for row in _json_copy(case["judgments"])]
+    report = build_three_arm_compat_report(
+        compat_contract,
+        descriptors,
+        policies,
+        manifest,
+        rankings_by_arm,
+        judgments,
+        _json_copy(case["failures"]),
+        query_ids=case["production"]["query_ids"],
+        synthetic_fault=manifest["synthetic_fault"],
+    )
+
+    destination = Path(output_root)
+    destination.mkdir(parents=True, exist_ok=True)
+    report_path = destination / THREE_ARM_REPORT_FILENAME
+    report_path.write_text(
+        json.dumps(report, ensure_ascii=False, sort_keys=True, separators=(",", ":")) + "\n",
+        encoding="utf-8",
+    )
+    return report_path
+
+
 def write_generated_fixtures(output_dir: Path) -> Path:
     """Write the JSON-only generated fixture catalog and a readiness summary."""
     destination = Path(output_dir)
@@ -320,4 +453,4 @@ def write_generated_fixtures(output_dir: Path) -> Path:
     return destination
 
 
-__all__ = ["run_generated_case", "write_generated_fixtures"]
+__all__ = ["run_generated_case", "run_generated_three_arm_case", "write_generated_fixtures"]
