@@ -17,10 +17,10 @@
       "goal_id": "goal-20261022-g1-three-arm-compat-adapter",
       "root_id": "root-g1-three-arm-compat-adapter-20261022"
     },
-    "previous_transfer_record_blob_sha": null,
+    "previous_transfer_record_blob_sha": "7b79efe57d6f63b3d8bcc1a730e6bdece9593d95",
     "record_type": "OWNER_AUTHORIZED_CURRENT_WRITE_TRANSFER",
     "schema_version": "portfolio-current-write-transfer.v1",
-    "sequence": 1,
+    "sequence": 3,
     "successor": {
       "branch": "execution/g1-three-arm-harness-cli-20261022-v1",
       "goal_id": "goal-20261022-g1-three-arm-harness-cli",
