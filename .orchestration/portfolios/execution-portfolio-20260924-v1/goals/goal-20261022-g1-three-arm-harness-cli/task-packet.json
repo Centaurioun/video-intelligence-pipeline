@@ -23,6 +23,7 @@
     "f4fcdeadffdc5a2a1f8b674839965e61f14f247e"
   ],
   "product_paths": [
+    "src/gate1/three_arm_compat.py",
     "src/gate1/harness.py",
     "src/gate1/cli.py"
   ],
@@ -31,6 +32,7 @@
     "tests/gate1/compat/integration/test_three_arm_harness_cli.py"
   ],
   "exclusive_write_paths_or_domains": [
+    "src/gate1/three_arm_compat.py",
     "src/gate1/harness.py",
     "src/gate1/cli.py",
     "tests/gate1/fixtures/three_arm_compat.py",
@@ -39,10 +41,11 @@
   "exclusive_write_paths_or_domains_state": "EXACT_PATHS_ONLY",
   "acceptance_criteria": [
     "TDD with meaningful end-to-end synthetic harness/CLI behavior",
-    "reuse the accepted three-arm adapter API at f4fcdeadffdc5a2a1f8b674839965e61f14f247e",
+    "reuse the accepted three-arm adapter at f4fcdeadffdc5a2a1f8b674839965e61f14f247e; do not duplicate or replace its behavior",
+    "limit any adapter-source edit to required integration compatibility, with focused regression coverage",
     "preserve B07 NOT_COMPUTABLE and deterministic coverage/reporting semantics",
     "no winner selection, real inference, provider calls, or authentic media",
-    "verify exact candidate and exact four-path manifest"
+    "verify exact candidate and exact five-path manifest"
   ],
   "prohibited_scope": [
     "canonical-main integration",

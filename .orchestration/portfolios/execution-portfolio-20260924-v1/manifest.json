@@ -5074,6 +5074,7 @@
       "initial_head_sha": "f4fcdeadffdc5a2a1f8b674839965e61f14f247e",
       "root_initial_head_sha": "f4fcdeadffdc5a2a1f8b674839965e61f14f247e",
       "exclusive_write_paths_or_domains": [
+        "src/gate1/three_arm_compat.py",
         "src/gate1/harness.py",
         "src/gate1/cli.py",
         "tests/gate1/fixtures/three_arm_compat.py",
@@ -5088,6 +5089,7 @@
       "canonical_main_integration_authorized": false,
       "gate_promotion_authorized": false,
       "product_paths": [
+        "src/gate1/three_arm_compat.py",
         "src/gate1/harness.py",
         "src/gate1/cli.py"
       ],
@@ -6168,6 +6170,19 @@
       "status": "OWNER_AUTHORIZED",
       "applied_on": "2026-10-22",
       "amendment_ordinal": 10,
+      "relationship": "ADDITIVE_PROSPECTIVE_CURRENT_WRITE_TRANSFER",
+      "amends_record_path": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/source-presence-and-g-test-ownership-normalization-20260925-v1.json",
+      "amends_record_blob_sha": "9f945a80b45ed16b4ae32f78435992035ba6314c"
+    },
+    {
+      "record_path": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/current-write-transfer-g1-adapter-to-harness-cli-20261022-v1.json",
+      "record_blob_sha": "29de714208c8ea6ff040577dfcdcec0663efe13a",
+      "record_schema_version": "portfolio-authority-normalization-amendment.v1",
+      "record_type": "OWNER_AUTHORIZED_AUTHORITY_NORMALIZATION_AMENDMENT",
+      "record_id": "current-write-transfer-g1-adapter-to-harness-cli-20261022-v1",
+      "status": "OWNER_AUTHORIZED",
+      "applied_on": "2026-10-22",
+      "amendment_ordinal": 11,
       "relationship": "ADDITIVE_PROSPECTIVE_CURRENT_WRITE_TRANSFER",
       "amends_record_path": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/source-presence-and-g-test-ownership-normalization-20260925-v1.json",
       "amends_record_blob_sha": "9f945a80b45ed16b4ae32f78435992035ba6314c"

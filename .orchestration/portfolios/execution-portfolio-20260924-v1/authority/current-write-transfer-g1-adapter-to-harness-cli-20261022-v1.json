@@ -1,0 +1,46 @@
+{
+  "amendment_ordinal": 11,
+  "amends": {
+    "amended_record_blob_sha": "9f945a80b45ed16b4ae32f78435992035ba6314c"
+  },
+  "amends_record_blob_sha": "9f945a80b45ed16b4ae32f78435992035ba6314c",
+  "applied_on": "2026-10-22",
+  "authorization_source": "Prospective explicit Owner Directive dated 2026-10-22 authorizing bounded four-Gate local/synthetic engineering and prospective exact task grants; no historical source-presence authority is asserted.",
+  "current_write_transfer": {
+    "effective_scope": "PROSPECTIVE_CURRENT_WRITE_ONLY",
+    "owner_authorization": {
+      "decision_id": "OWNER-DIRECTIVE-2026-10-22-FOUR-GATE-ENGINEERING",
+      "prospective": true
+    },
+    "predecessor": {
+      "branch": "execution/g1-three-arm-compat-adapter-20261022-v1",
+      "goal_id": "goal-20261022-g1-three-arm-compat-adapter",
+      "root_id": "root-g1-three-arm-compat-adapter-20261022"
+    },
+    "previous_transfer_record_blob_sha": null,
+    "record_type": "OWNER_AUTHORIZED_CURRENT_WRITE_TRANSFER",
+    "schema_version": "portfolio-current-write-transfer.v1",
+    "sequence": 1,
+    "successor": {
+      "branch": "execution/g1-three-arm-harness-cli-20261022-v1",
+      "goal_id": "goal-20261022-g1-three-arm-harness-cli",
+      "root_id": "root-g1-three-arm-harness-cli-20261022"
+    },
+    "write_paths": [
+      "src/gate1/three_arm_compat.py"
+    ]
+  },
+  "historical_source_presence_modified": false,
+  "preserves": {
+    "canonical_main_integration_authorized": false,
+    "gate_promotion_authorized": false,
+    "historical_source_presence_authorized": false,
+    "history_rewritten": false,
+    "prior_records_rewritten": false
+  },
+  "record_id": "current-write-transfer-g1-adapter-to-harness-cli-20261022-v1",
+  "record_type": "OWNER_AUTHORIZED_AUTHORITY_NORMALIZATION_AMENDMENT",
+  "relationship": "ADDITIVE_PROSPECTIVE_CURRENT_WRITE_TRANSFER",
+  "schema_version": "portfolio-authority-normalization-amendment.v1",
+  "status": "OWNER_AUTHORIZED"
+}

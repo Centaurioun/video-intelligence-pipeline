@@ -23,6 +23,7 @@
   "current_implementation_write_authorized": true,
   "destructive_git_authorized": false,
   "exact_write_paths": [
+    "src/gate1/three_arm_compat.py",
     "src/gate1/harness.py",
     "src/gate1/cli.py",
     "tests/gate1/fixtures/three_arm_compat.py",
@@ -51,10 +52,12 @@
       "branch": "execution/g1-three-arm-harness-cli-20261022-v1",
       "current_implementation_write_authorized": true,
       "exact_src_paths": [
+        "src/gate1/three_arm_compat.py",
         "src/gate1/harness.py",
         "src/gate1/cli.py"
       ],
       "exact_write_paths": [
+        "src/gate1/three_arm_compat.py",
         "src/gate1/harness.py",
         "src/gate1/cli.py",
         "tests/gate1/fixtures/three_arm_compat.py",
