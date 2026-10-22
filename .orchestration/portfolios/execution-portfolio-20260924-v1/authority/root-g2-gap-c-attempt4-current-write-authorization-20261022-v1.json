@@ -79,5 +79,6 @@
       "canonical-main integration",
       "trust-ref activation before independent review"
     ]
-  }
+  },
+  "direct_product_mutation_authorized": true
 }
