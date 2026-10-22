@@ -5029,6 +5029,37 @@
       "test_paths": [
         "tests/scripts/test_verify_workspace_source_authorization.py"
       ]
+    },
+    {
+      "root_id": "root-g3-source-snapshot-adapter-20261022",
+      "goal_id": "goal-20261022-g3-source-snapshot-adapter",
+      "root_branch": "execution/g3-source-snapshot-adapter-20261022-v1",
+      "branch": "execution/g3-source-snapshot-adapter-20261022-v1",
+      "task_packet": ".orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20261022-g3-source-snapshot-adapter/task-packet.json",
+      "task_packet_path": ".orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20261022-g3-source-snapshot-adapter/task-packet.json",
+      "base_sha": "38ab121f6a6c76458c9ea5fa94eafb3578b1418a",
+      "root_base_sha": "38ab121f6a6c76458c9ea5fa94eafb3578b1418a",
+      "substantive_base_sha": "38ab121f6a6c76458c9ea5fa94eafb3578b1418a",
+      "initial_head_sha": "38ab121f6a6c76458c9ea5fa94eafb3578b1418a",
+      "root_initial_head_sha": "38ab121f6a6c76458c9ea5fa94eafb3578b1418a",
+      "exclusive_write_paths_or_domains": [
+        "src/vip_fvs/source_snapshot.py",
+        "tests/vip_fvs/integration/test_source_snapshot_temporal_authority_successor.py"
+      ],
+      "exclusive_write_paths_or_domains_state": "EXACT_PATHS_ONLY",
+      "authorization_ref": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/root-expansion-g3-source-snapshot-adapter-20261022-v1.json",
+      "implementation_authorized": true,
+      "current_implementation_write_authorized": true,
+      "historical_source_presence_authorized": false,
+      "direct_product_mutation_authorized": true,
+      "canonical_main_integration_authorized": false,
+      "gate_promotion_authorized": false,
+      "product_paths": [
+        "src/vip_fvs/source_snapshot.py"
+      ],
+      "test_paths": [
+        "tests/vip_fvs/integration/test_source_snapshot_temporal_authority_successor.py"
+      ]
     }
   ],
   "root_topology": [

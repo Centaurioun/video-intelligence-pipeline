@@ -1,0 +1,55 @@
+{
+  "acceptance_criteria": [
+    "TDD with a meaningful synthetic source-snapshot temporal-authority regression",
+    "bind source snapshot evidence to source revision, byte digest, stream identity, exact PTS/timebase and declared VFR/reordering constraints",
+    "preserve fail-closed refusal for stale, copied, forged or conflicting identity evidence",
+    "verify the exact candidate and exact two-path write manifest",
+    "commit locally only after focused verification and review appropriate to this task"
+  ],
+  "authorization_ref": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/root-expansion-g3-source-snapshot-adapter-20261022-v1.json",
+  "authorized_by_owner_on": "2026-10-22",
+  "base_sha": "38ab121f6a6c76458c9ea5fa94eafb3578b1418a",
+  "branch": "execution/g3-source-snapshot-adapter-20261022-v1",
+  "canonical_main_integration_authorized": false,
+  "current_implementation_write_authorized": true,
+  "dependencies": [],
+  "direct_product_mutation_authorized": true,
+  "exclusive_write_paths_or_domains": [
+    "src/vip_fvs/source_snapshot.py",
+    "tests/vip_fvs/integration/test_source_snapshot_temporal_authority_successor.py"
+  ],
+  "exclusive_write_paths_or_domains_state": "EXACT_PATHS_ONLY",
+  "gate_promotion_authorized": false,
+  "goal_id": "goal-20261022-g3-source-snapshot-adapter",
+  "historical_source_presence_authorized": false,
+  "implementation_authorized": true,
+  "initial_head_sha": "38ab121f6a6c76458c9ea5fa94eafb3578b1418a",
+  "owner_decision_ref": "VIP Owner Directive: FULL FOUR-GATE ENGINEERING AUTHORIZATION, dated 2026-10-22; prospective source-writing scope.",
+  "portfolio_id": "execution-portfolio-20260924-v1",
+  "product_paths": [
+    "src/vip_fvs/source_snapshot.py"
+  ],
+  "prohibited_scope": [
+    "canonical-main integration",
+    "Gate promotion",
+    "protected/archive media",
+    "real benchmark/model/provider execution",
+    "production render/export",
+    "force push",
+    "destructive Git",
+    "historical source-presence claims",
+    "writes outside this exact path set"
+  ],
+  "root_base_sha": "38ab121f6a6c76458c9ea5fa94eafb3578b1418a",
+  "root_branch": "execution/g3-source-snapshot-adapter-20261022-v1",
+  "root_id": "root-g3-source-snapshot-adapter-20261022",
+  "root_initial_head_sha": "38ab121f6a6c76458c9ea5fa94eafb3578b1418a",
+  "schema_version": "execution-root-task-packet.v1",
+  "substantive_base_sha": "38ab121f6a6c76458c9ea5fa94eafb3578b1418a",
+  "task_id": "G3-SOURCE-SNAPSHOT-ADAPTER",
+  "task_lead": "Coordinator #12",
+  "test_paths": [
+    "tests/vip_fvs/integration/test_source_snapshot_temporal_authority_successor.py"
+  ],
+  "worktree_binding_state": "PENDING_NATIVE_WORKTREE_VERIFICATION"
+}

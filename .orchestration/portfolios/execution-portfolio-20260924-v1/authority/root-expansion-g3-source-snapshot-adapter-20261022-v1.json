@@ -1,0 +1,69 @@
+{
+  "additive": true,
+  "additive_record_policy": {
+    "previous_authority_disposition": "PRESERVED_UNCHANGED",
+    "rewrites_previous_authority": false,
+    "supersedes": null
+  },
+  "admin_base_sha": "84706d60f3a7d5231b4d8dc6950285dddf32dfc0",
+  "admin_branch": "execution/execution-portfolio-20260924-v1/bootstrap",
+  "admin_worktree": "/Users/yusuf/.codex/worktrees/vip-four-gate-admin-20261022/video-intelligence-pipeline",
+  "authorization_flags": {
+    "canonical_main_integration_authorized": false,
+    "exact_source_paths_authorized": true,
+    "force_push_authorized": false,
+    "gate_promotion_authorized": false,
+    "historical_source_presence_authorized": false,
+    "source_write_authority_granted_on_exact_branch": true,
+    "wildcard_source_grants_authorized": false
+  },
+  "authorization_source": "Direct Owner Directive: VIP Owner Directive FULL FOUR-GATE ENGINEERING AUTHORIZATION dated 2026-10-22. Prospective current source-writing authority only for this exact local/synthetic task; no historical source-presence claim.",
+  "authorized_by_owner_on": "2026-10-22",
+  "canonical_main_integration_authorized": false,
+  "current_implementation_write_authorized": true,
+  "destructive_git_authorized": false,
+  "exact_write_paths": [
+    "src/vip_fvs/source_snapshot.py",
+    "tests/vip_fvs/integration/test_source_snapshot_temporal_authority_successor.py"
+  ],
+  "force_push_authorized": false,
+  "gate_promotion_authorized": false,
+  "historical_source_presence_authorized": false,
+  "limitations": [
+    "synthetic fixtures only",
+    "no protected media",
+    "no real rendering/export",
+    "no provider/model execution",
+    "no canonical-main integration",
+    "no Gate promotion"
+  ],
+  "other_new_src_paths_authorized": false,
+  "owner_decision_ref": "VIP Owner Directive: FULL FOUR-GATE ENGINEERING AUTHORIZATION, dated 2026-10-22; prospective exact task authorization.",
+  "portfolio_id": "execution-portfolio-20260924-v1",
+  "record_id": "root-expansion-g3-source-snapshot-adapter-20261022-v1",
+  "record_type": "OWNER_AUTHORIZED_ROOT_EXPANSION",
+  "recorded_on": "2026-10-22",
+  "rewrites_previous_authority": false,
+  "roots": [
+    {
+      "assignment_state": "PROSPECTIVE_CURRENT_OWNER_AUTHORIZATION",
+      "branch": "execution/g3-source-snapshot-adapter-20261022-v1",
+      "current_implementation_write_authorized": true,
+      "exact_src_paths": [
+        "src/vip_fvs/source_snapshot.py"
+      ],
+      "exact_write_paths": [
+        "src/vip_fvs/source_snapshot.py",
+        "tests/vip_fvs/integration/test_source_snapshot_temporal_authority_successor.py"
+      ],
+      "goal_id": "goal-20261022-g3-source-snapshot-adapter",
+      "historical_source_presence_authorized": false,
+      "root_base_sha": "38ab121f6a6c76458c9ea5fa94eafb3578b1418a",
+      "root_id": "root-g3-source-snapshot-adapter-20261022",
+      "task_packet_path": ".orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20261022-g3-source-snapshot-adapter/task-packet.json"
+    }
+  ],
+  "schema_version": "portfolio-root-expansion-authorization.v1",
+  "status": "OWNER_AUTHORIZED",
+  "wildcard_authorized": false
+}
