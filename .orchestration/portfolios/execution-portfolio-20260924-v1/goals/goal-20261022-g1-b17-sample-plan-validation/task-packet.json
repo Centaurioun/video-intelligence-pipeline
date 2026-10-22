@@ -76,5 +76,19 @@
   ],
   "canonical_main_integration_authorized": false,
   "gate_promotion_authorized": false,
-  "worktree_binding_state": "PENDING_NATIVE_WORKTREE_VERIFICATION"
+  "worktree_binding_state": "PENDING_NATIVE_WORKTREE_VERIFICATION",
+  "source_dependency_refs": [
+    {
+      "candidate_sha": "960f0d813052bac7ee0f425b6d6a7364fc14ffcd",
+      "root_id": "root-g1-three-arm-harness-cli-20261022",
+      "goal_id": "goal-20261022-g1-three-arm-harness-cli",
+      "branch": "execution/g1-three-arm-harness-cli-20261022-v1",
+      "paths": [
+        {
+          "path": "src/gate1/three_arm_compat.py",
+          "blob_sha": "b16a7d4f3505bc94d3d1bc2bd6ae806a740d8dff"
+        }
+      ]
+    }
+  ]
 }
