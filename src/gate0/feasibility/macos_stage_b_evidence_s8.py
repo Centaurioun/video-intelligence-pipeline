@@ -132,10 +132,7 @@ def capture_and_evaluate_s8(application: N4ATransientApplication, exact_s1: Froz
     exact_bytes = extract_s8_from_n4a_application(application)
     observed = _parse_payload(exact_bytes)
     _require_closure(observed, expected)
-    try:
-        retained_policy = _parse_payload(retained[8:])
-    except EvidenceDagError:
-        _fail(_NOT_RETAINED, "retained entitlements payload is not parseable")
+    retained_policy = _parse_retained(retained[8:])
     if (retained_policy.app_sandbox, retained_policy.read_only_paths,
             retained_policy.read_write_paths, retained_policy.keys) != (
             observed.app_sandbox, observed.read_only_paths, observed.read_write_paths, observed.keys):
@@ -270,6 +267,13 @@ def _parse_payload(stdout: bytes) -> ParsedEntitlementPolicy:
             _fail(_CLOSURE, f"{key} is not a list of strings")
         paths[key] = tuple(value)
     return ParsedEntitlementPolicy(True, paths[_READ_ONLY_KEY], paths[_READ_WRITE_KEY], tuple(sorted(keys)))
+
+
+def _parse_retained(payload: bytes) -> ParsedEntitlementPolicy:
+    try:
+        return _parse_payload(payload)
+    except EvidenceDagError:
+        _fail(_NOT_RETAINED, "NOT_OBSERVED: retained entitlements payload is not parseable")
 
 
 def _require_closure(observed: ParsedEntitlementPolicy, expected: ParsedEntitlementPolicy) -> None:

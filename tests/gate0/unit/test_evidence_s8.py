@@ -335,9 +335,10 @@ def test_each_prohibited_network_entitlement_fails(harness, forbidden_key):
         "com.apple.security.temporary-exception.network.server",
     )
     for key in prohibited:
-        with pytest.raises(EvidenceDagError) as violation:
-            s8_mod._parse_payload(_policy_dict(**{key: True}))
-        assert violation.value.code is EvidenceFailureCode.ENTITLEMENT_ALLOWLIST_VIOLATION
+        for present_value in (True, False, 0, ""):
+            with pytest.raises(EvidenceDagError) as violation:
+                s8_mod._parse_payload(_policy_dict(**{key: present_value}))
+            assert violation.value.code is EvidenceFailureCode.ENTITLEMENT_ALLOWLIST_VIOLATION
 
 
 def test_n5_positive_exact_bytes(harness, monkeypatch):
@@ -422,6 +423,12 @@ def test_n5_positive_exact_bytes(harness, monkeypatch):
     assert not harness["leaf_calls"]
     assert id(generation_a["application"]) not in s8_mod._N5_STATE
 
+    # Pre-leaf refusals leave the registered application available for a valid capture.
+    recovered = s8_mod.capture_and_evaluate_s8(
+        generation_a["application"], generation_a["s1"], generation_a["seal"])
+    assert recovered.exact_bytes == payload
+    assert len(harness["leaf_calls"]) == 1
+
     # Invalidation during the leaf returns the reservation to the reusable state table.
     invalidated = harness["build"](name="invalidated", ordinal=25, observed_payload=payload)
     original_leaf = harness["leaf"]
@@ -437,3 +444,27 @@ def test_n5_positive_exact_bytes(harness, monkeypatch):
     assert invalidation.value.code is EvidenceFailureCode.SIGNED_BYTES_NOT_VERIFIER_DERIVED
     assert "NOT_OBSERVED:" in invalidation.value.reason
     assert id(invalidated["application"]) not in s8_mod._N5_STATE
+
+    # Restore the lawful observation leaf before building later accepted lineages.
+    monkeypatch.setattr(s8_mod, "_run_codesign_entitlements", original_leaf)
+
+    # Both retained-payload failure classes must be reached after valid N4A lineage creation.
+    mismatched_retention = harness["build"](
+        name="mismatched-retention", ordinal=26, observed_payload=payload,
+        embedded_payload=_policy_payload(_expected_policy_for(_ALT_ROOTS)),
+    )
+    with pytest.raises(EvidenceDagError) as parity:
+        s8_mod.capture_and_evaluate_s8(
+            mismatched_retention["application"], mismatched_retention["s1"], mismatched_retention["seal"])
+    assert parity.value.code is EvidenceFailureCode.S8_NOT_RETAINED_EXACTLY
+    assert len(harness["leaf_calls"]) == 1
+
+    malformed_retention = harness["build"](
+        name="malformed-retention", ordinal=27, observed_payload=payload,
+        embedded_payload=b"\xffnot-plist\x00")
+    with pytest.raises(EvidenceDagError) as malformed_parity:
+        s8_mod.capture_and_evaluate_s8(
+            malformed_retention["application"], malformed_retention["s1"], malformed_retention["seal"])
+    assert malformed_parity.value.code is EvidenceFailureCode.S8_NOT_RETAINED_EXACTLY
+    assert malformed_parity.value.reason.startswith("NOT_OBSERVED:")
+    assert len(harness["leaf_calls"]) == 1
