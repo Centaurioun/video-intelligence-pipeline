@@ -334,7 +334,14 @@ def test_each_prohibited_network_entitlement_fails(harness, forbidden_key):
         "com.apple.security.temporary-exception.network.client",
         "com.apple.security.temporary-exception.network.server",
     )
-    for key in prohibited:
+    assert forbidden_key in prohibited[:4]
+    additional_keys = {
+        prohibited[0]: (prohibited[4],),
+        prohibited[1]: (prohibited[5],),
+        prohibited[2]: (),
+        prohibited[3]: (),
+    }
+    for key in (forbidden_key, *additional_keys[forbidden_key]):
         for present_value in (True, False, 0, ""):
             with pytest.raises(EvidenceDagError) as violation:
                 s8_mod._parse_payload(_policy_dict(**{key: present_value}))
