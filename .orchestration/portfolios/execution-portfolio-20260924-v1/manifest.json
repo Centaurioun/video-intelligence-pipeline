@@ -4540,14 +4540,13 @@
       ],
       "exclusive_write_paths_or_domains_state": "EXACT_PATHS_ONLY",
       "authorization_ref": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/root-g2-gap-c-attempt4-current-write-authorization-20261022-v1.json",
-      "candidate_only_classification": true,
       "implementation_authorized": true,
       "current_implementation_write_authorized": true,
       "historical_source_presence_authorized": false,
       "canonical_main_integration_authorized": false,
       "gate_promotion_authorized": false,
       "trust_ref_activation_authorized": false,
-      "direct_product_mutation_authorized": false
+      "direct_product_mutation_authorized": true
     }
   ],
   "root_topology": [

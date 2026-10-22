@@ -3,11 +3,10 @@
   "record_type": "OWNER_AUTHORIZED_ROOT_EXPANSION",
   "record_id": "root-g2-gap-c-attempt4-current-write-20261022",
   "portfolio_id": "execution-portfolio-20260924-v1",
-  "status": "OWNER_AUTHORIZED_CANDIDATE_NOT_ACTIVE",
+  "status": "OWNER_AUTHORIZED",
   "recorded_on": "2026-10-22",
   "additive": true,
   "rewrites_previous_authority": false,
-  "candidate_only": true,
   "admin_base_sha": "e73c96f76ced16914fc01278a80a346635a530e0",
   "admin_branch": "execution/root-h-goal4-admission-candidates-20261022-v1",
   "owner_authorization_source": {
@@ -25,7 +24,6 @@
   "implementation_authorized": true,
   "current_implementation_write_authorized": true,
   "authorization_effective_only_after_activation": true,
-  "execution_allowed_now": false,
   "manifest_root_slot_candidate": {
     "root_id": "root-g2-gap-c-attempt4-current-write-20261022",
     "root_branch": "execution/g2-gap-c-attempt4-20261022-v1",
