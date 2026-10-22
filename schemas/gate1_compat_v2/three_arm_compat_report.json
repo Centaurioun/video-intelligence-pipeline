@@ -1,0 +1,76 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:vip:gate1:three-arm-compat-report:v2",
+  "title": "Synthetic Gate-1 Three-Arm Pairwise Compatibility Report",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version", "execution_mode", "compatibility_status", "pairwise_evaluations",
+    "b07_metric_states", "winner_status", "limitations"
+  ],
+  "properties": {
+    "schema_version": {"const": 2},
+    "execution_mode": {"const": "SYNTHETIC"},
+    "compatibility_status": {"const": "COMPATIBLE"},
+    "pairwise_evaluations": {
+      "type": "array",
+      "minItems": 3,
+      "maxItems": 3,
+      "items": {"$ref": "#/$defs/pairEvaluation"}
+    },
+    "b07_metric_states": {
+      "type": "array",
+      "items": {"$ref": "#/$defs/metricState"}
+    },
+    "winner_status": {"const": "NOT_EVALUATED"},
+    "limitations": {
+      "const": ["SYNTHETIC_PROTOCOL_COMPATIBILITY_ONLY"]
+    }
+  },
+  "$defs": {
+    "metricState": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["metric_id", "status", "reason"],
+      "properties": {
+        "metric_id": {"type": "string", "minLength": 1},
+        "status": {"const": "NOT_COMPUTABLE"},
+        "reason": {"type": "string", "minLength": 1}
+      }
+    },
+    "pairEvaluation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "arm_ids", "comparison_id", "validity", "benchmark_status", "primary_metric_id",
+        "primary_value", "arm_values", "coverage", "failure_class", "conclusion"
+      ],
+      "properties": {
+        "arm_ids": {
+          "oneOf": [
+            {"const": ["VIP_V1_BASE", "VIP_V2_BASE"]},
+            {"const": ["VIP_V1_BASE", "VIP_V2_SO400M"]},
+            {"const": ["VIP_V2_BASE", "VIP_V2_SO400M"]}
+          ]
+        },
+        "comparison_id": {"type": "string", "minLength": 1},
+        "validity": {"enum": ["VALID", "INVALID_PROTOCOL"]},
+        "benchmark_status": {
+          "enum": ["PLANNED", "VALID", "INVALID_PROTOCOL", "PASS", "FAIL", "NOT_RUN"]
+        },
+        "primary_metric_id": {"type": "string", "minLength": 1},
+        "primary_value": {"type": ["number", "null"]},
+        "arm_values": {
+          "type": "object",
+          "additionalProperties": {"type": "number"}
+        },
+        "coverage": {
+          "type": "object",
+          "additionalProperties": {"type": "integer", "minimum": 0}
+        },
+        "failure_class": {"type": ["string", "null"]},
+        "conclusion": {"type": "string", "minLength": 1}
+      }
+    }
+  }
+}

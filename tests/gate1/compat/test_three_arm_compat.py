@@ -1,0 +1,140 @@
+from __future__ import annotations
+
+from copy import deepcopy
+
+import pytest
+
+from gate1.contracts.types import Judgment, RankedCandidate
+from tests.gate1.fixtures.generated_cases import get_case
+
+
+ARMS = ("VIP_V1_BASE", "VIP_V2_BASE", "VIP_V2_SO400M")
+
+
+def _case():
+    source = get_case("positive_one_axis")
+    contract = deepcopy(source["comparison"])
+    contract["arm_ids"] = [ARMS[0], ARMS[1]]
+    contract["policy_eligibility"] = {ARMS[0]: "policy_a", ARMS[1]: "policy_b"}
+    contract["pinned_controls"]["requested_model"] = "fake-generated"
+    contract["validity_rules"] = {"require_complete_coverage": False}
+    contract["dependency_refs"] = {
+        "spec_sha": "d39fad8412b904d7d79cad8e15688bd4b348991f",
+        "canonical_contract_blob": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b",
+    }
+    contract["decision_rule"] = {"comparison": "difference", "threshold": 0.25,
+                                  "direction": "higher_is_better"}
+
+    descriptors = deepcopy(source["descriptors"])
+    descriptors[0].update(arm_id=ARMS[0], space_id="space-v1", requested_model="fake-generated")
+    descriptors[1].update(arm_id=ARMS[1], space_id="space-v2", requested_model="fake-generated")
+    descriptors[0]["requested_model"] = descriptors[1]["requested_model"]
+    third = deepcopy(descriptors[1])
+    third.update(record_id="descriptor-so400m", arm_id=ARMS[2], space_id="space-so400m",
+                 policy_decision_id="policy_c")
+    descriptors.append(third)
+
+    policies = deepcopy(source["policies"])
+    policies[0].update(policy_decision_id="policy_a")
+    policies[1].update(policy_decision_id="policy_b")
+    third_policy = deepcopy(policies[1])
+    third_policy.update(record_id="policy-record-so400m", policy_decision_id="policy_c")
+    policies.append(third_policy)
+
+    manifest = deepcopy(source["run_manifest"])
+    manifest["execution_mode"] = "SYNTHETIC"
+    manifest["candidate_production_inputs"] = [
+        {"kind": "query", "input_id": "query-1"},
+        {"kind": "candidate", "input_id": "candidate-1"},
+    ] + [
+        {"kind": "representation", "input_id": f"repr-{arm}", "arm_id": arm,
+         "space_id": descriptor["space_id"]}
+        for arm, descriptor in zip(ARMS, descriptors)
+    ]
+    manifest["provenance"]["config_digest"] = "b" * 64
+    pair_contract = deepcopy(contract)
+    pair_contract["policy_eligibility"] = dict(zip(ARMS, ("policy_a", "policy_b", "policy_c")))
+    envelope = {"schema_version": 2, "execution_mode": "SYNTHETIC", "arm_ids": list(ARMS),
+                "pair_contract_template": pair_contract,
+                "b07_metric_states": [
+                    {"metric_id": "recall_at_5", "status": "NOT_COMPUTABLE",
+                     "reason": "POOLED_GROUND_TRUTH"},
+                    {"metric_id": "ndcg_at_10", "status": "NOT_COMPUTABLE",
+                     "reason": "ZERO_IDCG"},
+                ]}
+
+    rankings = {
+        ARMS[0]: (_row(ARMS[0], "candidate-1", 2, "space-v1"),
+                  _row(ARMS[0], "candidate-2", 1, "space-v1")),
+        ARMS[1]: (_row(ARMS[1], "candidate-1", 1, "space-v2"),
+                  _row(ARMS[1], "candidate-2", 2, "space-v2")),
+        ARMS[2]: (_row(ARMS[2], "candidate-1", 1, "space-so400m"),
+                  _row(ARMS[2], "candidate-2", 2, "space-so400m")),
+    }
+    judgments = (Judgment("j1", "query-1", "candidate-1", True,
+                          "synthetic-reviewer", True, "EDITORIAL_INFERENCE"),)
+    return envelope, descriptors, policies, manifest, rankings, judgments
+
+
+def _row(arm: str, candidate: str, rank: int, space: str):
+    return RankedCandidate(
+        record_id=f"{arm}-{candidate}", arm_id=arm, query_id="query-1",
+        candidate_id=candidate, representation_id=f"repr-{arm}", space_id=space,
+        score=float(rank), rank=rank, tie_key=(rank, candidate), coverage_status="SELECTED",
+    )
+
+
+def test_three_arm_adapter_expands_charter_pairs_and_reuses_pair_evaluator():
+    from gate1.three_arm_compat import build_three_arm_compat_report
+
+    contract, descriptors, policies, manifest, rankings, judgments = _case()
+    report = build_three_arm_compat_report(
+        contract, descriptors, policies, manifest, rankings, judgments, (), query_ids=("query-1",)
+    )
+
+    assert report["compatibility_status"] == "COMPATIBLE"
+    assert report["execution_mode"] == "SYNTHETIC"
+    assert report["winner_status"] == "NOT_EVALUATED"
+    assert [pair["arm_ids"] for pair in report["pairwise_evaluations"]] == [
+        [ARMS[0], ARMS[1]], [ARMS[0], ARMS[2]], [ARMS[1], ARMS[2]]
+    ]
+    assert all(pair["validity"] == "VALID" for pair in report["pairwise_evaluations"])
+    assert [pair["benchmark_status"] for pair in report["pairwise_evaluations"]] == [
+        "PASS", "PASS", "FAIL"
+    ]
+    assert [pair["primary_value"] for pair in report["pairwise_evaluations"]] == [1.0, 1.0, 0.0]
+    assert all("winner" not in pair for pair in report["pairwise_evaluations"])
+    assert report["b07_metric_states"] == contract["b07_metric_states"]
+
+
+def test_three_arm_adapter_rejects_duplicate_semantic_space_before_pair_evaluation():
+    from gate1.three_arm_compat import CompatibilityError, build_three_arm_compat_report
+
+    contract, descriptors, policies, manifest, rankings, judgments = _case()
+    descriptors[2]["space_id"] = descriptors[1]["space_id"]
+    with pytest.raises(CompatibilityError, match="distinct semantic spaces"):
+        build_three_arm_compat_report(
+            contract, descriptors, policies, manifest, rankings, judgments, (), query_ids=("query-1",)
+        )
+
+def test_three_arm_adapter_rejects_missing_arm_or_query_alignment_mismatch():
+    from gate1.three_arm_compat import CompatibilityError, build_three_arm_compat_report
+
+    contract, descriptors, policies, manifest, rankings, judgments = _case()
+    del rankings[ARMS[2]]
+    with pytest.raises(CompatibilityError):
+        build_three_arm_compat_report(
+            contract, descriptors, policies, manifest, rankings, judgments, (), query_ids=("query-1",)
+        )
+
+    contract, descriptors, policies, manifest, rankings, judgments = _case()
+    rankings[ARMS[2]] = (
+        _row(ARMS[2], "candidate-1", 1, "space-so400m"),
+        _row(ARMS[2], "candidate-2", 2, "space-so400m"),
+        RankedCandidate("other-query", ARMS[2], "other-query", "candidate-3", "repr-x",
+                        "space-so400m", 1.0, 1, (1, "candidate-3"), "SELECTED"),
+    )
+    with pytest.raises(CompatibilityError):
+        build_three_arm_compat_report(
+            contract, descriptors, policies, manifest, rankings, judgments, (), query_ids=("query-1",)
+        )
