@@ -1,0 +1,51 @@
+{
+  "schema_version": "portfolio-root-expansion-authorization.v1",
+  "record_type": "OWNER_AUTHORIZED_ROOT_EXPANSION",
+  "record_id": "root-c-wp10-s8-current-write-authorization-20261022-v1",
+  "portfolio_id": "execution-portfolio-20260924-v1",
+  "status": "OWNER_AUTHORIZED",
+  "additive": true,
+  "rewrites_previous_authority": false,
+  "authorization_source": "Explicit Owner authorization in the current Codex task, section A, dated 2026-10-22; prospective exact-path grant only.",
+  "authorized_by_owner_on": "2026-10-22",
+  "goal_id": "goal-20261022-root-c-wp10-s8-current-write",
+  "root_id": "root-c-wp10-s8-current-write",
+  "branch": "execution/root-c-wp10-offline-20261021T230116Z-69498",
+  "root_branch": "execution/root-c-wp10-offline-20261021T230116Z-69498",
+  "root_base_sha": "17edacbe64983ae284f09a8386377200bf538ec3",
+  "initial_partial_head_sha": "252640c81459e5346adf134adc0eed8bbf4d23f0",
+  "roots": [
+    {
+      "root_id": "root-c-wp10-s8-current-write",
+      "branch": "execution/root-c-wp10-offline-20261021T230116Z-69498",
+      "goal_id": "goal-20261022-root-c-wp10-s8-current-write",
+      "exact_src_paths": [
+        "src/gate0/feasibility/macos_stage_b_evidence_s8.py"
+      ],
+      "task_packet_path": ".orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20261022-root-c-wp10-s8-current-write/task-packet.json"
+    }
+  ],
+  "exact_src_paths": [
+    "src/gate0/feasibility/macos_stage_b_evidence_s8.py"
+  ],
+  "other_new_src_paths_authorized": 0,
+  "wildcard_authorized": false,
+  "historical_source_presence_authorized": false,
+  "current_implementation_write_authorized": true,
+  "canonical_main_integration_authorized": false,
+  "gate_promotion_authorized": false,
+  "verifier_changes_authorized": false,
+  "recorded_on": "2026-10-22",
+  "admin_base_sha": "b3d54620a5aa5511a2e46bed86bd1f75d4b595f9",
+  "admin_branch": "execution/execution-portfolio-20260924-v1/bootstrap",
+  "owner_decision_ref": "VIP \u2014 CONSOLIDATED OWNER AUTHORIZATION AND PARALLEL EXECUTION GOAL, section A, current Codex task dated 2026-10-22.",
+  "authorization_flags": {
+    "exact_source_paths_authorized": true,
+    "source_write_authority_granted_on_exact_branch": true,
+    "historical_source_presence_authorized": false,
+    "wildcard_source_grants_authorized": false,
+    "canonical_main_integration_authorized": false,
+    "gate_promotion_authorized": false,
+    "force_push_authorized": false
+  }
+}

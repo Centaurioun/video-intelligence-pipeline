@@ -1,0 +1,48 @@
+{
+  "schema_version": "execution-root-task-packet.v1",
+  "portfolio_id": "execution-portfolio-20260924-v1",
+  "root_id": "root-c-wp10-s8-current-write",
+  "goal_id": "goal-20261022-root-c-wp10-s8-current-write",
+  "root_branch": "execution/root-c-wp10-offline-20261021T230116Z-69498",
+  "branch": "execution/root-c-wp10-offline-20261021T230116Z-69498",
+  "worktree_path": "/Users/yusuf/Repos/.vip-isolated-worktrees/root-c-wp10-20261021T230116Z-69498",
+  "root_base_sha": "17edacbe64983ae284f09a8386377200bf538ec3",
+  "base_sha": "17edacbe64983ae284f09a8386377200bf538ec3",
+  "substantive_base_sha": "17edacbe64983ae284f09a8386377200bf538ec3",
+  "root_initial_head_sha": "252640c81459e5346adf134adc0eed8bbf4d23f0",
+  "initial_head_sha": "252640c81459e5346adf134adc0eed8bbf4d23f0",
+  "candidate_sha": "252640c81459e5346adf134adc0eed8bbf4d23f0",
+  "candidate_tree": "e37c426b5789d63f5ce83ef2a6b8e2c693e029ba",
+  "current_phase": "EXACT_SOURCE_AUTHORITY_ONLY",
+  "launch_state": "OWNER_AUTHORIZED_SOURCE_AUTHORITY_EXPANSION",
+  "implementation_authorized": true,
+  "review_authorized": false,
+  "direct_product_mutation_authorized": true,
+  "parallel_class": "SERIAL_TIGHT_COUPLING",
+  "dependency_class": "HARD_DEPENDENCY",
+  "dependencies": [
+    "WP-10 exact candidate 252640c81459e5346adf134adc0eed8bbf4d23f0"
+  ],
+  "exclusive_write_paths_or_domains": [
+    "src/gate0/feasibility/macos_stage_b_evidence_s8.py"
+  ],
+  "exclusive_write_paths_or_domains_state": "EXACT_PATHS_ONLY",
+  "authorization_ref": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/root-c-wp10-s8-current-write-authorization-20261022-v1.json",
+  "authorized_by_owner_on": "2026-10-22",
+  "historical_source_presence_authorized": false,
+  "current_implementation_write_authorized": true,
+  "prohibited_scope": [
+    "any other source path",
+    "wildcard/future path grants",
+    "historical source-presence authorization",
+    "canonical-main integration",
+    "Gate promotion",
+    "provider/cloud/model downloads",
+    "protected/archive media",
+    "production build/signing/render/export",
+    "force push",
+    "destructive Git"
+  ],
+  "terminal_success_state": "WP10_S8_EXACT_SOURCE_CURRENT_WRITE_AUTHORITY_RECORDED",
+  "owner_decision_ref": "VIP \u2014 CONSOLIDATED OWNER AUTHORIZATION AND PARALLEL EXECUTION GOAL, section A, current Codex task dated 2026-10-22."
+}

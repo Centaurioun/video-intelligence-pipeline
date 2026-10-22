@@ -4478,6 +4478,48 @@
       ],
       "candidate_authorization_record_id": "t9-source-snapshot-candidate-authorization-20261020-v1",
       "candidate_only_classification": true
+    },
+    {
+      "root_id": "root-c-wp10-s8-current-write",
+      "goal_id": "goal-20261022-root-c-wp10-s8-current-write",
+      "root_branch": "execution/root-c-wp10-offline-20261021T230116Z-69498",
+      "branch": "execution/root-c-wp10-offline-20261021T230116Z-69498",
+      "task_packet": ".orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20261022-root-c-wp10-s8-current-write/task-packet.json",
+      "task_packet_path": ".orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20261022-root-c-wp10-s8-current-write/task-packet.json",
+      "base_sha": "17edacbe64983ae284f09a8386377200bf538ec3",
+      "root_base_sha": "17edacbe64983ae284f09a8386377200bf538ec3",
+      "substantive_base_sha": "17edacbe64983ae284f09a8386377200bf538ec3",
+      "root_initial_head_sha": "252640c81459e5346adf134adc0eed8bbf4d23f0",
+      "initial_head_sha": "252640c81459e5346adf134adc0eed8bbf4d23f0",
+      "candidate_sha": "252640c81459e5346adf134adc0eed8bbf4d23f0",
+      "candidate_tree": "e37c426b5789d63f5ce83ef2a6b8e2c693e029ba",
+      "capability_outcome": "Prospective exact-path current-write authority for the existing WP-10 S8 execution branch.",
+      "consumed_contract_refs": [],
+      "dependencies": [
+        "WP-10 exact candidate 252640c81459e5346adf134adc0eed8bbf4d23f0"
+      ],
+      "exclusive_write_paths_or_domains": [
+        "src/gate0/feasibility/macos_stage_b_evidence_s8.py"
+      ],
+      "exclusive_write_paths_or_domains_state": "EXACT_PATHS_ONLY",
+      "authorization_ref": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/root-c-wp10-s8-current-write-authorization-20261022-v1.json",
+      "current_implementation_write_authorized": true,
+      "historical_source_presence_authorized": false,
+      "canonical_main_integration_authorized": false,
+      "gate_promotion_authorized": false,
+      "prohibited_scope": [
+        "any other source path",
+        "wildcard/future path grants",
+        "historical source-presence authorization",
+        "canonical-main integration",
+        "Gate promotion",
+        "provider/cloud/model downloads",
+        "protected/archive media",
+        "production build/signing/render/export",
+        "force push",
+        "destructive Git"
+      ],
+      "direct_product_mutation_authorized": true
     }
   ],
   "root_topology": [
