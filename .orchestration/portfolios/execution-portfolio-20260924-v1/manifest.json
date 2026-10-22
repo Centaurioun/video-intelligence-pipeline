@@ -5097,6 +5097,39 @@
         "tests/gate1/fixtures/three_arm_compat.py",
         "tests/gate1/compat/integration/test_three_arm_harness_cli.py"
       ]
+    },
+    {
+      "root_id": "root-g2-gap-d-dependency-id-type-closure-20261022",
+      "goal_id": "goal-20261022-g2-gap-d-dependency-id-type-closure",
+      "root_branch": "execution/g2-gap-d-dependency-id-closure-20261022-v1",
+      "branch": "execution/g2-gap-d-dependency-id-closure-20261022-v1",
+      "task_packet": ".orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20261022-g2-gap-d-dependency-id-type-closure/task-packet.json",
+      "task_packet_path": ".orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20261022-g2-gap-d-dependency-id-type-closure/task-packet.json",
+      "base_sha": "a9ce5c173c31f0145a89edd63d389d540ccc2a74",
+      "root_base_sha": "a9ce5c173c31f0145a89edd63d389d540ccc2a74",
+      "root_initial_head_sha": "a9ce5c173c31f0145a89edd63d389d540ccc2a74",
+      "initial_head_sha": "a9ce5c173c31f0145a89edd63d389d540ccc2a74",
+      "candidate_tree": "ad6bd678297a77e6cc69269796e55001d7c82153",
+      "capability_outcome": "Prospective exact-path synthetic GAP-D malformed dependency-id validation repair.",
+      "exclusive_write_paths_or_domains": [
+        "src/gate2/verify.py",
+        "tests/gate2/unit/test_verify.py"
+      ],
+      "exclusive_write_paths_or_domains_state": "EXACT_PATHS_ONLY",
+      "authorization_ref": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/root-expansion-root-g2-gap-d-dependency-id-type-closure-20261022-v1.json",
+      "implementation_authorized": true,
+      "current_implementation_write_authorized": true,
+      "historical_source_presence_authorized": false,
+      "canonical_main_integration_authorized": false,
+      "gate_promotion_authorized": false,
+      "trust_ref_activation_authorized": false,
+      "direct_product_mutation_authorized": true,
+      "product_paths": [
+        "src/gate2/verify.py"
+      ],
+      "test_paths": [
+        "tests/gate2/unit/test_verify.py"
+      ]
     }
   ],
   "root_topology": [
@@ -6183,6 +6216,19 @@
       "status": "OWNER_AUTHORIZED",
       "applied_on": "2026-10-22",
       "amendment_ordinal": 11,
+      "relationship": "ADDITIVE_PROSPECTIVE_CURRENT_WRITE_TRANSFER",
+      "amends_record_path": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/source-presence-and-g-test-ownership-normalization-20260925-v1.json",
+      "amends_record_blob_sha": "9f945a80b45ed16b4ae32f78435992035ba6314c"
+    },
+    {
+      "record_path": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/current-write-transfer-g2-gapd-verifier-20261022-v1.json",
+      "record_blob_sha": "3cc0d7fcef0f068e5c4f3abf8dd7b8dca16199c1",
+      "record_schema_version": "portfolio-authority-normalization-amendment.v1",
+      "record_type": "OWNER_AUTHORIZED_AUTHORITY_NORMALIZATION_AMENDMENT",
+      "record_id": "current-write-transfer-g2-gapd-verifier-20261022-v1",
+      "status": "OWNER_AUTHORIZED",
+      "applied_on": "2026-10-22",
+      "amendment_ordinal": 12,
       "relationship": "ADDITIVE_PROSPECTIVE_CURRENT_WRITE_TRANSFER",
       "amends_record_path": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/source-presence-and-g-test-ownership-normalization-20260925-v1.json",
       "amends_record_blob_sha": "9f945a80b45ed16b4ae32f78435992035ba6314c"

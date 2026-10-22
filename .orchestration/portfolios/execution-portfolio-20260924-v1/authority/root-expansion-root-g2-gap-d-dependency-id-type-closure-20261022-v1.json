@@ -1,0 +1,68 @@
+{
+  "additive": true,
+  "additive_record_policy": {
+    "previous_authority_disposition": "PRESERVED_UNCHANGED",
+    "rewrites_previous_authority": false,
+    "supersedes": null
+  },
+  "admin_base_sha": "77c9fbece25e4d1bca5182f29bc498fdeebec5fa",
+  "admin_branch": "execution/execution-portfolio-20260924-v1/four-gate-amendment-20261022",
+  "admin_worktree": "/Users/yusuf/.codex/worktrees/vip-four-gate-admin-20261022/video-intelligence-pipeline",
+  "authorization_flags": {
+    "canonical_main_integration_authorized": false,
+    "exact_source_paths_authorized": true,
+    "force_push_authorized": false,
+    "gate_promotion_authorized": false,
+    "historical_source_presence_authorized": false,
+    "source_write_authority_granted_on_exact_branch": true,
+    "wildcard_source_grants_authorized": false
+  },
+  "authorization_source": "VIP Owner Directive: FULL FOUR-GATE ENGINEERING AUTHORIZATION dated 2026-10-22; prospective exact local/synthetic current-write grant only.",
+  "authorized_by_owner_on": "2026-10-22",
+  "canonical_main_integration_authorized": false,
+  "current_implementation_write_authorized": true,
+  "destructive_git_authorized": false,
+  "exact_write_paths": [
+    "src/gate2/verify.py",
+    "tests/gate2/unit/test_verify.py"
+  ],
+  "force_push_authorized": false,
+  "gate_promotion_authorized": false,
+  "historical_source_presence_authorized": false,
+  "limitations": [
+    "synthetic malformed dependency-id validation only",
+    "preserve historical metrics and fail-closed behavior",
+    "no real workload/provider/model/archive execution",
+    "no canonical-main integration",
+    "no Gate promotion"
+  ],
+  "other_new_src_paths_authorized": false,
+  "owner_decision_ref": "VIP Owner Directive: FULL FOUR-GATE ENGINEERING AUTHORIZATION dated 2026-10-22; prospective exact task grant.",
+  "portfolio_id": "execution-portfolio-20260924-v1",
+  "record_id": "root-expansion-root-g2-gap-d-dependency-id-type-closure-20261022-v1",
+  "record_type": "OWNER_AUTHORIZED_ROOT_EXPANSION",
+  "recorded_on": "2026-10-22",
+  "rewrites_previous_authority": false,
+  "roots": [
+    {
+      "assignment_state": "PROSPECTIVE_CURRENT_OWNER_AUTHORIZATION",
+      "branch": "execution/g2-gap-d-dependency-id-closure-20261022-v1",
+      "current_implementation_write_authorized": true,
+      "exact_src_paths": [
+        "src/gate2/verify.py"
+      ],
+      "exact_write_paths": [
+        "src/gate2/verify.py",
+        "tests/gate2/unit/test_verify.py"
+      ],
+      "goal_id": "goal-20261022-g2-gap-d-dependency-id-type-closure",
+      "historical_source_presence_authorized": false,
+      "root_base_sha": "a9ce5c173c31f0145a89edd63d389d540ccc2a74",
+      "root_id": "root-g2-gap-d-dependency-id-type-closure-20261022",
+      "task_packet_path": ".orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20261022-g2-gap-d-dependency-id-type-closure/task-packet.json"
+    }
+  ],
+  "schema_version": "portfolio-root-expansion-authorization.v1",
+  "status": "OWNER_AUTHORIZED",
+  "wildcard_authorized": false
+}

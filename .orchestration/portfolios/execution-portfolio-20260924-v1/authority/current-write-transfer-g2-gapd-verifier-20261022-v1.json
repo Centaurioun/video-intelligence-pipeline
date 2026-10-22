@@ -1,0 +1,47 @@
+{
+  "amendment_ordinal": 12,
+  "amends": {
+    "amended_record_blob_sha": "9f945a80b45ed16b4ae32f78435992035ba6314c"
+  },
+  "amends_record_blob_sha": "9f945a80b45ed16b4ae32f78435992035ba6314c",
+  "applied_on": "2026-10-22",
+  "authorization_source": "VIP Owner Directive: FULL FOUR-GATE ENGINEERING AUTHORIZATION dated 2026-10-22; prospective exact local/synthetic current-write grant only.",
+  "current_write_transfer": {
+    "effective_scope": "PROSPECTIVE_CURRENT_WRITE_ONLY",
+    "owner_authorization": {
+      "decision_id": "OWNER-DIRECTIVE-2026-10-22-FOUR-GATE-ENGINEERING",
+      "prospective": true
+    },
+    "predecessor": {
+      "branch": "execution/g2-gap-d-reason-provenance-successor-20261022-v1",
+      "goal_id": "goal-20261022-g2-gap-d-reason-provenance",
+      "root_id": "root-g2-gap-d-reason-provenance-20261022"
+    },
+    "previous_transfer_record_blob_sha": "e222715047c78085ce3ea2e114518cfee06275ff",
+    "record_type": "OWNER_AUTHORIZED_CURRENT_WRITE_TRANSFER",
+    "schema_version": "portfolio-current-write-transfer.v1",
+    "sequence": 4,
+    "successor": {
+      "branch": "execution/g2-gap-d-dependency-id-closure-20261022-v1",
+      "goal_id": "goal-20261022-g2-gap-d-dependency-id-type-closure",
+      "root_id": "root-g2-gap-d-dependency-id-type-closure-20261022"
+    },
+    "write_paths": [
+      "src/gate2/verify.py",
+      "tests/gate2/unit/test_verify.py"
+    ]
+  },
+  "historical_source_presence_modified": false,
+  "preserves": {
+    "canonical_main_integration_authorized": false,
+    "gate_promotion_authorized": false,
+    "historical_source_presence_authorized": false,
+    "history_rewritten": false,
+    "prior_records_rewritten": false
+  },
+  "record_id": "current-write-transfer-g2-gapd-verifier-20261022-v1",
+  "record_type": "OWNER_AUTHORIZED_AUTHORITY_NORMALIZATION_AMENDMENT",
+  "relationship": "ADDITIVE_PROSPECTIVE_CURRENT_WRITE_TRANSFER",
+  "schema_version": "portfolio-authority-normalization-amendment.v1",
+  "status": "OWNER_AUTHORIZED"
+}

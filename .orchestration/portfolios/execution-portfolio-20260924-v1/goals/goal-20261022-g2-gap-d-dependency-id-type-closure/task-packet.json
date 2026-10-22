@@ -1,0 +1,59 @@
+{
+  "schema_version": "execution-root-task-packet.v1",
+  "portfolio_id": "execution-portfolio-20260924-v1",
+  "root_id": "root-g2-gap-d-dependency-id-type-closure-20261022",
+  "goal_id": "goal-20261022-g2-gap-d-dependency-id-type-closure",
+  "root_base_sha": "a9ce5c173c31f0145a89edd63d389d540ccc2a74",
+  "base_sha": "a9ce5c173c31f0145a89edd63d389d540ccc2a74",
+  "root_initial_head_sha": "a9ce5c173c31f0145a89edd63d389d540ccc2a74",
+  "root_branch": "execution/g2-gap-d-dependency-id-closure-20261022-v1",
+  "initial_head_sha": "a9ce5c173c31f0145a89edd63d389d540ccc2a74",
+  "substantive_base_sha": "a9ce5c173c31f0145a89edd63d389d540ccc2a74",
+  "branch": "execution/g2-gap-d-dependency-id-closure-20261022-v1",
+  "authorized_by_owner_on": "2026-10-22",
+  "authorization_ref": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/root-expansion-root-g2-gap-d-dependency-id-type-closure-20261022-v1.json",
+  "authorization_source": "VIP Owner Directive: FULL FOUR-GATE ENGINEERING AUTHORIZATION dated 2026-10-22; prospective exact local/synthetic current-write grant only.",
+  "current_implementation_write_authorized": true,
+  "historical_source_presence_authorized": false,
+  "implementation_authorized": true,
+  "direct_product_mutation_authorized": true,
+  "task_id": "G2-GAP-D-DEPENDENCY-ID-TYPE-CLOSURE",
+  "task_lead": "Coordinator #11",
+  "dependencies": [
+    "a9ce5c173c31f0145a89edd63d389d540ccc2a74"
+  ],
+  "product_paths": [
+    "src/gate2/verify.py"
+  ],
+  "test_paths": [
+    "tests/gate2/unit/test_verify.py"
+  ],
+  "exclusive_write_paths_or_domains": [
+    "src/gate2/verify.py",
+    "tests/gate2/unit/test_verify.py"
+  ],
+  "exclusive_write_paths_or_domains_state": "EXACT_PATHS_ONLY",
+  "acceptance_criteria": [
+    "Reproduce list-valued dependency_id raising TypeError at the verification predicate before implementation.",
+    "Reject malformed list/dict dependency_id with verified=false and stable validation errors rather than raising.",
+    "Preserve valid F01/F02/composite and historical-attempt behavior and fail-closed semantics.",
+    "Use synthetic-only TDD; verify the exact two-path manifest."
+  ],
+  "prohibited_scope": [
+    "src/gate2/faults.py",
+    "tests/gate2/unit/test_faults.py",
+    "F01-owned schemas",
+    "accepted evidence records",
+    "D6 metadata",
+    "canonical-main integration",
+    "Gate promotion",
+    "real workload/provider/model/archive execution",
+    "historical evidence mutation",
+    "force push",
+    "destructive Git",
+    "writes outside the exact two-path manifest"
+  ],
+  "canonical_main_integration_authorized": false,
+  "gate_promotion_authorized": false,
+  "worktree_binding_state": "PENDING_NATIVE_WORKTREE_VERIFICATION"
+}
