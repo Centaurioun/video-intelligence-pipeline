@@ -1,0 +1,61 @@
+{
+  "schema_version": "execution-root-task-packet.v1",
+  "portfolio_id": "execution-portfolio-20260924-v1",
+  "root_id": "root-g1-three-arm-harness-cli-20261022",
+  "goal_id": "goal-20261022-g1-three-arm-harness-cli",
+  "root_base_sha": "f4fcdeadffdc5a2a1f8b674839965e61f14f247e",
+  "base_sha": "f4fcdeadffdc5a2a1f8b674839965e61f14f247e",
+  "root_initial_head_sha": "f4fcdeadffdc5a2a1f8b674839965e61f14f247e",
+  "root_branch": "execution/g1-three-arm-harness-cli-20261022-v1",
+  "initial_head_sha": "f4fcdeadffdc5a2a1f8b674839965e61f14f247e",
+  "substantive_base_sha": "f4fcdeadffdc5a2a1f8b674839965e61f14f247e",
+  "branch": "execution/g1-three-arm-harness-cli-20261022-v1",
+  "authorized_by_owner_on": "2026-10-22",
+  "authorization_ref": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/root-expansion-g1-three-arm-harness-cli-20261022-v1.json",
+  "authorization_source": "Direct Owner Directive: VIP Owner Directive FULL FOUR-GATE ENGINEERING AUTHORIZATION dated 2026-10-22. Prospective current source-writing authority only for this exact local/synthetic task; no historical source-presence claim.",
+  "current_implementation_write_authorized": true,
+  "historical_source_presence_authorized": false,
+  "implementation_authorized": true,
+  "direct_product_mutation_authorized": true,
+  "task_id": "G1-THREE-ARM-HARNESS-CLI",
+  "task_lead": "Coordinator #10",
+  "dependencies": [
+    "f4fcdeadffdc5a2a1f8b674839965e61f14f247e"
+  ],
+  "product_paths": [
+    "src/gate1/harness.py",
+    "src/gate1/cli.py"
+  ],
+  "test_paths": [
+    "tests/gate1/fixtures/three_arm_compat.py",
+    "tests/gate1/compat/integration/test_three_arm_harness_cli.py"
+  ],
+  "exclusive_write_paths_or_domains": [
+    "src/gate1/harness.py",
+    "src/gate1/cli.py",
+    "tests/gate1/fixtures/three_arm_compat.py",
+    "tests/gate1/compat/integration/test_three_arm_harness_cli.py"
+  ],
+  "exclusive_write_paths_or_domains_state": "EXACT_PATHS_ONLY",
+  "acceptance_criteria": [
+    "TDD with meaningful end-to-end synthetic harness/CLI behavior",
+    "reuse the accepted three-arm adapter API at f4fcdeadffdc5a2a1f8b674839965e61f14f247e",
+    "preserve B07 NOT_COMPUTABLE and deterministic coverage/reporting semantics",
+    "no winner selection, real inference, provider calls, or authentic media",
+    "verify exact candidate and exact four-path manifest"
+  ],
+  "prohibited_scope": [
+    "canonical-main integration",
+    "Gate promotion",
+    "real benchmark or model/provider execution",
+    "protected/archive media",
+    "production render/export",
+    "force push",
+    "destructive Git",
+    "historical source-presence claims",
+    "writes outside exact manifest"
+  ],
+  "canonical_main_integration_authorized": false,
+  "gate_promotion_authorized": false,
+  "worktree_binding_state": "PENDING_NATIVE_WORKTREE_VERIFICATION"
+}

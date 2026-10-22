@@ -5060,6 +5060,41 @@
       "test_paths": [
         "tests/vip_fvs/integration/test_source_snapshot_temporal_authority_successor.py"
       ]
+    },
+    {
+      "root_id": "root-g1-three-arm-harness-cli-20261022",
+      "goal_id": "goal-20261022-g1-three-arm-harness-cli",
+      "root_branch": "execution/g1-three-arm-harness-cli-20261022-v1",
+      "branch": "execution/g1-three-arm-harness-cli-20261022-v1",
+      "task_packet": ".orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20261022-g1-three-arm-harness-cli/task-packet.json",
+      "task_packet_path": ".orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20261022-g1-three-arm-harness-cli/task-packet.json",
+      "base_sha": "f4fcdeadffdc5a2a1f8b674839965e61f14f247e",
+      "root_base_sha": "f4fcdeadffdc5a2a1f8b674839965e61f14f247e",
+      "substantive_base_sha": "f4fcdeadffdc5a2a1f8b674839965e61f14f247e",
+      "initial_head_sha": "f4fcdeadffdc5a2a1f8b674839965e61f14f247e",
+      "root_initial_head_sha": "f4fcdeadffdc5a2a1f8b674839965e61f14f247e",
+      "exclusive_write_paths_or_domains": [
+        "src/gate1/harness.py",
+        "src/gate1/cli.py",
+        "tests/gate1/fixtures/three_arm_compat.py",
+        "tests/gate1/compat/integration/test_three_arm_harness_cli.py"
+      ],
+      "exclusive_write_paths_or_domains_state": "EXACT_PATHS_ONLY",
+      "authorization_ref": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/root-expansion-g1-three-arm-harness-cli-20261022-v1.json",
+      "implementation_authorized": true,
+      "current_implementation_write_authorized": true,
+      "historical_source_presence_authorized": false,
+      "direct_product_mutation_authorized": true,
+      "canonical_main_integration_authorized": false,
+      "gate_promotion_authorized": false,
+      "product_paths": [
+        "src/gate1/harness.py",
+        "src/gate1/cli.py"
+      ],
+      "test_paths": [
+        "tests/gate1/fixtures/three_arm_compat.py",
+        "tests/gate1/compat/integration/test_three_arm_harness_cli.py"
+      ]
     }
   ],
   "root_topology": [
