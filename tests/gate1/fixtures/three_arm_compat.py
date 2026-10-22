@@ -23,4 +23,16 @@ EXPECTED_CASES = {
         "failure_classes": ("QUALITY", "QUALITY", "QUALITY"),
         "primary_values": (0.0, 0.0, 0.0),
     },
+    "quality_failure": {
+        "statuses": ("FAIL", "FAIL", "FAIL"),
+        "failure_classes": ("QUALITY", "QUALITY", "QUALITY"),
+        "primary_values": (0.0, 0.0, 0.0),
+    },
+    "resource_failure": {
+        "statuses": ("FAIL", "FAIL", "FAIL"),
+        "failure_classes": (
+            "RESOURCE_OPERABILITY", "RESOURCE_OPERABILITY", "RESOURCE_OPERABILITY"
+        ),
+        "primary_values": (1.0, 1.0, 0.0),
+    },
 }
