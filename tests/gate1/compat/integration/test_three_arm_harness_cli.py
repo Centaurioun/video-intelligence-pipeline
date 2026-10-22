@@ -18,16 +18,15 @@ from tests.gate1.fixtures.three_arm_compat import (
 
 
 REPO_ROOT = Path(__file__).resolve().parents[4]
-PYTHON = Path("/Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python")
 REPORT_SCHEMA = REPO_ROOT / "schemas/gate1_compat_v2/three_arm_compat_report.json"
 REPORT_FILENAME = "three_arm_compat_report.json"
 
 
 def run_cli(*args: str) -> subprocess.CompletedProcess[str]:
     env = os.environ.copy()
-    env["PYTHONPATH"] = f"{REPO_ROOT / 'src'}:{REPO_ROOT}"
+    env["PYTHONPATH"] = os.pathsep.join((str(REPO_ROOT / "src"), str(REPO_ROOT)))
     return subprocess.run(
-        [str(PYTHON), "-m", "gate1.cli", *args],
+        [sys.executable, "-m", "gate1.cli", *args],
         cwd=REPO_ROOT,
         env=env,
         text=True,
