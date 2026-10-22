@@ -4520,6 +4520,34 @@
         "destructive Git"
       ],
       "direct_product_mutation_authorized": true
+    },
+    {
+      "root_id": "root-g2-gap-c-attempt4-current-write-20261022",
+      "goal_id": "goal-20261022-g2-gap-c-attempt4-current-write",
+      "root_branch": "execution/g2-gap-c-attempt4-20261022-v1",
+      "branch": "execution/g2-gap-c-attempt4-20261022-v1",
+      "task_packet": ".orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20261022-g2-gap-c-attempt4-current-write/task-packet.json",
+      "task_packet_path": ".orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20261022-g2-gap-c-attempt4-current-write/task-packet.json",
+      "base_sha": "5e7a9e13950a487be3aaaf7da8f4283d34631d70",
+      "root_base_sha": "5e7a9e13950a487be3aaaf7da8f4283d34631d70",
+      "root_initial_head_sha": "5e7a9e13950a487be3aaaf7da8f4283d34631d70",
+      "initial_head_sha": "5e7a9e13950a487be3aaaf7da8f4283d34631d70",
+      "candidate_tree": "7882ef809a375a01c0fbcad89289c546880f6a1d",
+      "capability_outcome": "Prospective exact-path synthetic Gate-2 GAP-C TDD write authority, held as a local candidate pending independent review and trust-ref activation.",
+      "exclusive_write_paths_or_domains": [
+        "src/gate2/verify.py",
+        "tests/gate2/unit/test_verify.py"
+      ],
+      "exclusive_write_paths_or_domains_state": "EXACT_PATHS_ONLY",
+      "authorization_ref": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/root-g2-gap-c-attempt4-current-write-authorization-20261022-v1.json",
+      "candidate_only_classification": true,
+      "implementation_authorized": true,
+      "current_implementation_write_authorized": true,
+      "historical_source_presence_authorized": false,
+      "canonical_main_integration_authorized": false,
+      "gate_promotion_authorized": false,
+      "trust_ref_activation_authorized": false,
+      "direct_product_mutation_authorized": false
     }
   ],
   "root_topology": [

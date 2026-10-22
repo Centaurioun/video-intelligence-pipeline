@@ -1,0 +1,85 @@
+{
+  "schema_version": "portfolio-root-expansion-authorization.v1",
+  "record_type": "OWNER_AUTHORIZED_ROOT_EXPANSION",
+  "record_id": "root-g2-gap-c-attempt4-current-write-20261022",
+  "portfolio_id": "execution-portfolio-20260924-v1",
+  "status": "OWNER_AUTHORIZED_CANDIDATE_NOT_ACTIVE",
+  "recorded_on": "2026-10-22",
+  "additive": true,
+  "rewrites_previous_authority": false,
+  "candidate_only": true,
+  "admin_base_sha": "e73c96f76ced16914fc01278a80a346635a530e0",
+  "admin_branch": "execution/root-h-goal4-admission-candidates-20261022-v1",
+  "owner_authorization_source": {
+    "authority_class": "EXPLICIT_OWNER_PROSPECTIVE_EXACT_PATH_AUTHORIZATION",
+    "description": "Owner authorization in the current task dated 2026-10-22: synthetic Gate-2 GAP-C TDD only on src/gate2/verify.py and tests/gate2/unit/test_verify.py, based on candidate 5e7a9e13950a487be3aaaf7da8f4283d34631d70.",
+    "historical_source_presence_authorized": false,
+    "authorization_is_retroactive": false
+  },
+  "goal_id": "goal-20261022-g2-gap-c-attempt4-current-write",
+  "root_id": "root-g2-gap-c-attempt4-current-write-20261022",
+  "root_branch": "execution/g2-gap-c-attempt4-20261022-v1",
+  "root_base_sha": "5e7a9e13950a487be3aaaf7da8f4283d34631d70",
+  "root_initial_head_sha": "5e7a9e13950a487be3aaaf7da8f4283d34631d70",
+  "candidate_base_tree": "7882ef809a375a01c0fbcad89289c546880f6a1d",
+  "implementation_authorized": true,
+  "current_implementation_write_authorized": true,
+  "authorization_effective_only_after_activation": true,
+  "execution_allowed_now": false,
+  "manifest_root_slot_candidate": {
+    "root_id": "root-g2-gap-c-attempt4-current-write-20261022",
+    "root_branch": "execution/g2-gap-c-attempt4-20261022-v1",
+    "goal_id": "goal-20261022-g2-gap-c-attempt4-current-write",
+    "task_packet_path": ".orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20261022-g2-gap-c-attempt4-current-write/task-packet.json"
+  },
+  "roots": [
+    {
+      "root_id": "root-g2-gap-c-attempt4-current-write-20261022",
+      "branch": "execution/g2-gap-c-attempt4-20261022-v1",
+      "goal_id": "goal-20261022-g2-gap-c-attempt4-current-write",
+      "task_packet_path": ".orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20261022-g2-gap-c-attempt4-current-write/task-packet.json",
+      "exact_src_paths": [
+        "src/gate2/verify.py"
+      ],
+      "exact_test_paths": [
+        "tests/gate2/unit/test_verify.py"
+      ]
+    }
+  ],
+  "exact_src_paths": [
+    "src/gate2/verify.py"
+  ],
+  "exact_test_paths": [
+    "tests/gate2/unit/test_verify.py"
+  ],
+  "exact_write_paths": [
+    "src/gate2/verify.py",
+    "tests/gate2/unit/test_verify.py"
+  ],
+  "wildcard_authorized": false,
+  "historical_source_presence_authorized": false,
+  "canonical_main_integration_authorized": false,
+  "gate_promotion_authorized": false,
+  "trust_ref_activation_authorized": false,
+  "provider_or_cloud_activity_authorized": false,
+  "model_downloads_authorized": false,
+  "authorization_witness": {
+    "record_type": "DIRECT_OWNER_AUTHORIZATION_WITNESS",
+    "source": "Current owner instruction in this Codex task, dated 2026-10-22.",
+    "candidate_commit": "5e7a9e13950a487be3aaaf7da8f4283d34631d70",
+    "authorized_paths": [
+      "src/gate2/verify.py",
+      "tests/gate2/unit/test_verify.py"
+    ],
+    "scope": "Synthetic Gate-2 GAP-C TDD only.",
+    "not_authorized": [
+      "real-archive execution",
+      "model downloads",
+      "provider requests",
+      "cloud egress",
+      "later gates",
+      "canonical-main integration",
+      "trust-ref activation before independent review"
+    ]
+  }
+}
