@@ -275,6 +275,15 @@ def test_type_strict_boolean_true_is_not_integer_one(harness):
             s8_mod._parse_payload(_policy_dict(**{"com.apple.security.app-sandbox": bad}))
         assert error.value.code is EvidenceFailureCode.ENTITLEMENT_POLICY_CLOSURE_DIVERGENCE
 
+    lineage = harness["build"](
+        name="sandbox-type", ordinal=28,
+        observed_payload=_policy_dict(**{"com.apple.security.app-sandbox": 1}),
+    )
+    with pytest.raises(EvidenceDagError) as end_to_end:
+        s8_mod.capture_and_evaluate_s8(lineage["application"], lineage["s1"], lineage["seal"])
+    assert end_to_end.value.code is EvidenceFailureCode.ENTITLEMENT_POLICY_CLOSURE_DIVERGENCE
+    assert len(harness["leaf_calls"]) == 1
+
 
 def test_type_strict_arrays_are_not_scalars(harness):
     expected = _expected_policy_for()
@@ -294,6 +303,15 @@ def test_type_strict_arrays_are_not_scalars(harness):
     with pytest.raises(EvidenceDagError) as closure:
         s8_mod._require_closure(s8_mod._parse_payload(widened), expected)
     assert closure.value.code is EvidenceFailureCode.ENTITLEMENT_POLICY_CLOSURE_DIVERGENCE
+
+    lineage = harness["build"](
+        name="paths-type", ordinal=29,
+        observed_payload=_policy_dict(**{_READ_ONLY_KEY: "scalar"}),
+    )
+    with pytest.raises(EvidenceDagError) as end_to_end:
+        s8_mod.capture_and_evaluate_s8(lineage["application"], lineage["s1"], lineage["seal"])
+    assert end_to_end.value.code is EvidenceFailureCode.ENTITLEMENT_POLICY_CLOSURE_DIVERGENCE
+    assert len(harness["leaf_calls"]) == 1
 
 
 def test_exact_renderer_array_order_is_required(harness):
@@ -317,6 +335,15 @@ def test_exact_renderer_array_order_is_required(harness):
     with pytest.raises(EvidenceDagError) as escaped:
         s8_mod._expected_policy(malformed_s1)
     assert escaped.value.code is EvidenceFailureCode.ENTITLEMENT_POLICY_CLOSURE_DIVERGENCE
+
+    lineage = harness["build"](
+        name="array-order", ordinal=30,
+        observed_payload=_policy_dict(**{_READ_ONLY_KEY: permuted}),
+    )
+    with pytest.raises(EvidenceDagError) as end_to_end:
+        s8_mod.capture_and_evaluate_s8(lineage["application"], lineage["s1"], lineage["seal"])
+    assert end_to_end.value.code is EvidenceFailureCode.ENTITLEMENT_POLICY_CLOSURE_DIVERGENCE
+    assert len(harness["leaf_calls"]) == 1
 
 
 @pytest.mark.parametrize("forbidden_key", [
@@ -346,6 +373,15 @@ def test_each_prohibited_network_entitlement_fails(harness, forbidden_key):
             with pytest.raises(EvidenceDagError) as violation:
                 s8_mod._parse_payload(_policy_dict(**{key: present_value}))
             assert violation.value.code is EvidenceFailureCode.ENTITLEMENT_ALLOWLIST_VIOLATION
+
+    payload = _policy_dict(**{forbidden_key: True})
+    lineage = harness["build"](
+        name=f"prohibited-{forbidden_key}", ordinal=31, observed_payload=payload,
+    )
+    with pytest.raises(EvidenceDagError) as end_to_end:
+        s8_mod.capture_and_evaluate_s8(lineage["application"], lineage["s1"], lineage["seal"])
+    assert end_to_end.value.code is EvidenceFailureCode.ENTITLEMENT_ALLOWLIST_VIOLATION
+    assert len(harness["leaf_calls"]) == 1
 
 
 def test_n5_positive_exact_bytes(harness, monkeypatch):
