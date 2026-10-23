@@ -231,7 +231,7 @@ secret_matches="$(git grep --cached -IlE \
   -e 'ASIA[0-9A-Z]{16}' \
   -e 'gh[pousr]_[A-Za-z0-9_]{20,}' \
   -e 'github_pat_[A-Za-z0-9_]{20,}' \
-  -e 'sk-[A-Za-z0-9_-]{20,}' \
+  -e '(^|[^[:alnum:]])sk-[A-Za-z0-9_-]{20,}' \
   -e 'tlk_[A-Za-z0-9_-]{20,}' \
   -e 'xox[baprs]-[A-Za-z0-9-]{20,}' \
   -e '-----BEGIN( [A-Z]+)? PRIVATE KEY-----' 2>/dev/null || true)"
@@ -267,6 +267,8 @@ PACKET_SCHEMA = "execution-root-task-packet.v1"
 EXPANSION_SCHEMA = "portfolio-root-expansion-authorization.v1"
 EXPANSION_TYPE = "OWNER_AUTHORIZED_ROOT_EXPANSION"
 EXPANSION_PORTFOLIO = "execution-portfolio-20260924-v1"
+TRANSFER_SCHEMA = "portfolio-current-write-transfer.v1"
+TRANSFER_TYPE = "OWNER_AUTHORIZED_CURRENT_WRITE_TRANSFER"
 
 
 class Deny(Exception):
@@ -460,12 +462,55 @@ def baseline(record):
 
 
 def _domain_matches(path, domain):
+    """Legacy source-cited domain interpretation for historical evidence only."""
     d = str(domain).split(" if justified")[0].strip()
     if d.endswith("/**"):
         d = d[:-3]
     if d.endswith("/"):
         d = d[:-1]
     return bool(d) and (path == d or path.startswith(d + "/"))
+
+
+def _validated_current_write_domains(domains):
+    """Parse prospective write domains without implicit directory recursion.
+
+    A literal domain authorizes only that exact repository path. Recursion is
+    available only through one terminal ``/**`` marker. Reject malformed or
+    ambiguous entries as a whole so a valid sibling entry cannot mask them.
+    """
+    if not isinstance(domains, (list, tuple)) or not domains:
+        raise Deny("current write domains are missing")
+    parsed = []
+    seen = set()
+    for domain in domains:
+        if not isinstance(domain, str) or not domain or domain.strip() != domain:
+            raise Deny("current write domain is malformed")
+        recursive = domain.endswith("/**")
+        base = domain[:-3] if recursive else domain
+        parts = base.split("/")
+        if (not base.startswith(("src/", "tests/", "schemas/", "scripts/", "docs/"))
+                or "\\" in base or "//" in base
+                or any(part in ("", ".", "..") for part in parts)
+                or any(char in base for char in "*?[]")
+                or any(ord(char) < 32 for char in base)
+                or " if justified" in domain or domain in seen):
+            raise Deny("current write domain is malformed")
+        seen.add(domain)
+        parsed.append((base, recursive))
+    return parsed
+
+
+def _current_write_domain_matches(path, domains):
+    """Match a canonical repository path against parsed prospective domains."""
+    if (not isinstance(path, str) or not path
+            or "\\" in path or "//" in path
+            or any(part in ("", ".", "..") for part in path.split("/"))
+            or any(char in path for char in "*?[]")):
+        return False
+    for base, recursive in domains:
+        if path == base or (recursive and path.startswith(base + "/")):
+            return True
+    return False
 
 
 def _resolve_pointer(obj, pointer):
@@ -568,22 +613,26 @@ def _hard_denied(record, root_id):
     return False
 
 
-def resolved_slot(manifest, root_id, branch=None):
+def resolved_slot(manifest, root_id, branch=None, goal_id=None):
     """Locate the resolved root's slot.
 
     When `branch` is supplied the match is branch-exact, so two slots sharing a
     root_id can never lend each other domains or witnesses.
     """
+    matches = []
     for slot in manifest.get("root_slots") or []:
         if slot.get("root_id") != root_id:
             continue
         if branch is not None and slot.get("root_branch") != branch:
             continue
-        return slot
-    return None
+        if goal_id is not None and slot.get("goal_id") != goal_id:
+            continue
+        matches.append(slot)
+    return matches[0] if len(matches) == 1 else None
 
 
-def load_validated_packet(slot, commit, *, require_domains=False):
+def load_validated_packet(slot, commit, *, require_domains=False,
+                          expected_goal_id=None):
     """H-P2-4: the task packet must be the SAME root and SAME branch before its
     domains or its witness may be used. Nothing is derived from a packet whose
     identity disagrees with the resolved manifest slot."""
@@ -600,6 +649,9 @@ def load_validated_packet(slot, commit, *, require_domains=False):
         raise Deny("task packet root_id mismatch")
     if packet.get("root_branch") != slot.get("root_branch"):
         raise Deny("task packet root_branch mismatch")
+    expected_goal = expected_goal_id or slot.get("goal_id")
+    if expected_goal is not None and packet.get("goal_id") != expected_goal:
+        raise Deny("task packet goal_id mismatch")
     domains = packet.get("exclusive_write_paths_or_domains")
     if require_domains:
         if not isinstance(domains, (list, tuple)) or not domains:
@@ -608,6 +660,170 @@ def load_validated_packet(slot, commit, *, require_domains=False):
             if not isinstance(domain, str) or not domain:
                 raise Deny("task packet write domain is malformed")
     return packet, list(domains or [])
+
+
+def _exact_identity(value):
+    if not isinstance(value, dict):
+        raise Deny("current-write transfer identity is malformed")
+    if set(value) != {"root_id", "goal_id", "branch"}:
+        raise Deny("current-write transfer identity has unsupported fields")
+    identity = {key: value.get(key) for key in ("root_id", "goal_id", "branch")}
+    if any(not isinstance(item, str) or not item for item in identity.values()):
+        raise Deny("current-write transfer identity is incomplete")
+    return identity
+
+
+def _exact_transfer_paths(value):
+    if not isinstance(value, list) or not value:
+        raise Deny("current-write transfer paths are missing")
+    paths = []
+    for path in value:
+        if (not isinstance(path, str)
+                or not path.startswith(("src/", "tests/", "schemas/", "scripts/", "docs/"))
+                or path.endswith("/") or any(char in path for char in "*?[]")
+                or "\\" in path or "//" in path
+                or any(part in ("", ".", "..") for part in path.split("/"))
+                or path in paths):
+            raise Deny("current-write transfer path is malformed or non-exact")
+        paths.append(path)
+    return paths
+
+
+def _validated_transfer_domains(value):
+    """Accept exact predecessor paths or one terminal recursive scope only."""
+    if not isinstance(value, (list, tuple)) or not value:
+        raise Deny("current-write transfer predecessor domains are missing")
+    domains = []
+    for domain in value:
+        if not isinstance(domain, str) or not domain:
+            raise Deny("current-write transfer predecessor domain is malformed")
+        normalized = domain.split(" if justified")[0].strip()
+        recursive = normalized.endswith("/**")
+        path = normalized[:-3] if recursive else normalized
+        if (not path.startswith(("src/", "tests/", "schemas/", "scripts/", "docs/"))
+                or path.endswith("/") or "\\" in path or "//" in path
+                or any(part in ("", ".", "..") for part in path.split("/"))
+                or any(char in path for char in "*?[]")
+                or (not recursive and normalized.endswith("/**"))
+                or normalized in domains):
+            raise Deny("current-write transfer predecessor domain is malformed")
+        domains.append(normalized)
+    return domains
+
+
+def _transfer_domain_covers(domain, exact_path):
+    if domain.endswith("/**"):
+        prefix = domain[:-3]
+        return exact_path == prefix or exact_path.startswith(prefix + "/")
+    return exact_path == domain
+
+
+def validated_current_write_transfers(manifest, record, amendments, commit):
+    """Validate prospective transfers carried by owner-authorized amendments.
+
+    Amendment blob digests and amendment ordinals are pinned by load_authority.
+    The transfer chain adds exact predecessor/successor identity and path overlap,
+    and a previous-record blob link. It does not participate in historical
+    source-presence derivation.
+    """
+    transfers = []
+    previous_blob = None
+    expected_sequence = 1
+    seen_pairs = set()
+    seen_predecessor_paths = set()
+    roots = (record.get("current_implementation_write_authority") or {}).get("roots") or []
+    for amendment in amendments:
+        transfer = amendment["record"].get("current_write_transfer")
+        if transfer is None:
+            continue
+        if not isinstance(transfer, dict):
+            raise Deny("current-write transfer is malformed")
+        if set(transfer) != {
+                "schema_version", "record_type", "effective_scope", "sequence",
+                "previous_transfer_record_blob_sha", "owner_authorization",
+                "predecessor", "successor", "write_paths"}:
+            raise Deny("current-write transfer has unsupported fields")
+        if transfer.get("schema_version") != TRANSFER_SCHEMA:
+            raise Deny("unsupported current-write transfer schema")
+        if transfer.get("record_type") != TRANSFER_TYPE:
+            raise Deny("unsupported current-write transfer type")
+        if transfer.get("effective_scope") != "PROSPECTIVE_CURRENT_WRITE_ONLY":
+            raise Deny("current-write transfer is not prospective-only")
+        if type(transfer.get("sequence")) is not int or transfer["sequence"] != expected_sequence:
+            raise Deny("current-write transfer sequence is stale or out of order")
+        if transfer.get("previous_transfer_record_blob_sha") != previous_blob:
+            raise Deny("current-write transfer previous-record digest mismatch")
+        owner = transfer.get("owner_authorization")
+        if (not isinstance(owner, dict)
+                or set(owner) != {"decision_id", "prospective"}
+                or not isinstance(owner.get("decision_id"), str)
+                or not owner["decision_id"]
+                or owner.get("prospective") is not True):
+            raise Deny("current-write transfer lacks prospective owner authorization")
+
+        predecessor = _exact_identity(transfer.get("predecessor"))
+        successor = _exact_identity(transfer.get("successor"))
+        if predecessor == successor or predecessor["root_id"] == successor["root_id"]:
+            raise Deny("current-write transfer predecessor and successor collide")
+        pair = (tuple(sorted(predecessor.items())), tuple(sorted(successor.items())))
+        if pair in seen_pairs:
+            raise Deny("current-write transfer pair is replayed")
+        paths = _exact_transfer_paths(transfer.get("write_paths"))
+        claims = [(tuple(sorted(predecessor.items())), path) for path in paths]
+        if any(claim in seen_predecessor_paths for claim in claims):
+            raise Deny("current-write transfer predecessors overlap on an exact path")
+
+        def matching_slots(identity):
+            return [slot for slot in manifest.get("root_slots") or []
+                    if slot.get("root_id") == identity["root_id"]
+                    and slot.get("root_branch") == identity["branch"]
+                    and slot.get("goal_id") == identity["goal_id"]]
+
+        old_slots = matching_slots(predecessor)
+        new_slots = matching_slots(successor)
+        if len(old_slots) != 1 or len(new_slots) != 1:
+            raise Deny("current-write transfer root/goal/branch binding is unresolved")
+
+        old_packet, old_domains = load_validated_packet(
+            old_slots[0], commit, require_domains=True)
+        if old_packet.get("goal_id") != predecessor["goal_id"]:
+            raise Deny("current-write transfer predecessor task goal mismatch")
+        packet, domains = load_validated_packet(new_slots[0], commit, require_domains=True)
+        if packet.get("goal_id") != successor["goal_id"]:
+            raise Deny("current-write transfer successor task goal mismatch")
+        new_exact_paths = set(_exact_transfer_paths(domains))
+        predecessor_domains = _validated_transfer_domains(old_domains)
+        expected_overlap = {
+            path for path in new_exact_paths
+            if any(_transfer_domain_covers(domain, path)
+                   for domain in predecessor_domains)
+        }
+        already_transferred = {
+            path for prior in transfers
+            if prior["predecessor"] == predecessor
+            for path in prior["paths"]
+        }
+        remaining_overlap = expected_overlap - already_transferred
+        if not remaining_overlap or set(paths) != remaining_overlap:
+            raise Deny("current-write transfer must cover the exact predecessor/successor overlap")
+
+        old_authorities = [entry for entry in roots
+                           if entry.get("root_id") == predecessor["root_id"]]
+        if old_authorities:
+            if (len(old_authorities) != 1
+                    or old_authorities[0].get("implementation_authorized") is not True
+                    or old_authorities[0].get("denial_class") == "HARD_DENIAL"):
+                raise Deny("current-write transfer predecessor has no prior positive grant")
+        elif not positive_current_witness(manifest, old_slots[0], commit):
+            raise Deny("current-write transfer predecessor has no validated owner witness")
+
+        transfers.append({"predecessor": predecessor, "successor": successor,
+                          "paths": paths, "blob": amendment["blob"]})
+        seen_pairs.add(pair)
+        seen_predecessor_paths.update(claims)
+        previous_blob = amendment["blob"]
+        expected_sequence += 1
+    return transfers
 
 
 def _expansion_authorizes(refdoc, slot):
@@ -679,7 +895,8 @@ def positive_current_witness(manifest, slot, commit):
     return False
 
 
-def current_authorized(manifest, record, root_id, commit, path, branch=None):
+def current_authorized(manifest, record, root_id, commit, path, branch=None,
+                       transfers=None, goal_id=None):
     if not root_id:
         return False
     if _hard_denied(record, root_id):
@@ -687,16 +904,147 @@ def current_authorized(manifest, record, root_id, commit, path, branch=None):
     authority = record.get("current_implementation_write_authority") or {}
     if authority.get("historical_presence_confers_write_authority") is not False:
         return False
-    slot = resolved_slot(manifest, root_id, branch)
+    slot = resolved_slot(manifest, root_id, branch, goal_id)
     if slot is None:
         return False
+    goal_id = slot.get("goal_id")
+    for transfer in transfers or []:
+        if transfer["predecessor"] == {
+                "root_id": root_id, "goal_id": goal_id, "branch": branch}:
+            if path in transfer["paths"]:
+                return False
     try:
-        _, domains = load_validated_packet(slot, commit, require_domains=True)
+        _, domains = load_validated_packet(slot, commit, require_domains=True,
+                                           expected_goal_id=goal_id)
     except Deny:
         return False
     if not positive_current_witness(manifest, slot, commit):
         return False
-    return any(_domain_matches(path, d) for d in domains)
+    try:
+        current_domains = _validated_current_write_domains(domains)
+    except Deny:
+        return False
+    return _current_write_domain_matches(path, current_domains)
+
+
+def dependency_authorized(manifest, record, root_id, commit, path, branch,
+                          transfers=None):
+    """Recognize an exact committed dependency source without granting writes.
+
+    A task may consume source already present in its immutable dependency base.
+    Admission requires the task packet to bind the exact dependency commit and
+    source blob, the dependency commit to be reachable from the dependency's
+    named branch and the current task HEAD, and the named dependency root to
+    retain positive current-write authority for that exact path. The result is
+    deliberately separate from both historical presence and current write.
+    """
+    slot = resolved_slot(manifest, root_id, branch)
+    if slot is None:
+        return False
+    try:
+        packet, write_domains = load_validated_packet(slot, commit,
+                                                       require_domains=True)
+        current_domains = _validated_current_write_domains(write_domains)
+    except Deny:
+        return False
+    if _current_write_domain_matches(path, current_domains):
+        return False
+    refs = packet.get("source_dependency_refs")
+    if refs is None:
+        return False
+    if not isinstance(refs, list):
+        raise Deny("source dependency refs are malformed")
+    dependencies = packet.get("dependencies")
+    if not isinstance(dependencies, list):
+        raise Deny("source dependency refs have no dependency list")
+    dependency_commits = []
+    for item in dependencies:
+        candidate_sha = item.get("candidate_sha") if isinstance(item, dict) else None
+        if (not isinstance(candidate_sha, str) or len(candidate_sha) != 40
+                or any(ch not in "0123456789abcdef" for ch in candidate_sha)):
+            raise Deny("source dependency list contains malformed entries")
+        dependency_commits.append(candidate_sha)
+    matching = []
+    for ref in refs:
+        if not isinstance(ref, dict) or set(ref) != {
+                "candidate_sha", "root_id", "goal_id", "branch", "paths"}:
+            raise Deny("source dependency ref has unsupported fields")
+        candidate = ref.get("candidate_sha")
+        dependency_root = ref.get("root_id")
+        dependency_goal = ref.get("goal_id")
+        dependency_branch = ref.get("branch")
+        paths = ref.get("paths")
+        if (not isinstance(candidate, str) or len(candidate) != 40
+                or any(ch not in "0123456789abcdef" for ch in candidate)
+                or dependency_commits.count(candidate) != 1
+                or not isinstance(dependency_root, str) or not dependency_root
+                or dependency_root == root_id
+                or not isinstance(dependency_goal, str) or not dependency_goal
+                or not isinstance(dependency_branch, str) or not dependency_branch
+                or not isinstance(paths, list) or not paths):
+            raise Deny("source dependency ref identity is incomplete or unbound")
+        if _run(["check-ref-format", "refs/heads/" + dependency_branch]).returncode != 0:
+            raise Deny("source dependency branch is not a valid ref")
+        candidate_object = _run(["cat-file", "-e", candidate + "^{commit}"])
+        current_lineage = _run(["merge-base", "--is-ancestor", candidate, "HEAD"])
+        if candidate_object.returncode != 0 or current_lineage.returncode != 0:
+            raise Deny("source dependency candidate is absent from task lineage")
+        branch_refs = ("refs/heads/" + dependency_branch,
+                       "refs/remotes/origin/" + dependency_branch)
+        branch_heads = []
+        for ref in branch_refs:
+            resolved = _run(["rev-parse", "--verify", ref + "^{commit}"])
+            if resolved.returncode == 0:
+                branch_heads.append(resolved.stdout.strip())
+        if not branch_heads or not any(
+                _run(["merge-base", "--is-ancestor", candidate, head]).returncode == 0
+                for head in branch_heads):
+            raise Deny("source dependency candidate is not on its bound branch")
+        owner_slots = [item for item in manifest.get("root_slots") or []
+                           if item.get("root_id") == dependency_root
+                           and item.get("goal_id") == dependency_goal
+                           and item.get("root_branch") == dependency_branch]
+        if not owner_slots:
+            raise Deny("source dependency owner identity is unresolved")
+        if len(owner_slots) != 1:
+            raise Deny("source dependency owner identity is ambiguous")
+        owner_slot = owner_slots[0]
+        try:
+            owner_packet, _ = load_validated_packet(
+                owner_slot, commit, expected_goal_id=dependency_goal)
+        except Deny as exc:
+            raise Deny("source dependency owner task packet identity is invalid") from exc
+        if owner_packet.get("goal_id") != dependency_goal:
+            raise Deny("source dependency owner task packet goal_id mismatch")
+        for entry in paths:
+            if not isinstance(entry, dict) or set(entry) != {"path", "blob_sha"}:
+                raise Deny("source dependency path entry is malformed")
+            dependency_path = entry.get("path")
+            blob_sha = entry.get("blob_sha")
+            if (not isinstance(dependency_path, str)
+                    or not dependency_path.startswith("src/")
+                    or dependency_path.endswith("/")
+                    or "\\" in dependency_path or "//" in dependency_path
+                    or any(part in ("", ".", "..")
+                           for part in dependency_path.split("/"))
+                    or not isinstance(blob_sha, str) or len(blob_sha) != 40
+                    or any(ch not in "0123456789abcdef" for ch in blob_sha)):
+                raise Deny("source dependency path identity is malformed")
+            if dependency_path != path:
+                continue
+            if not current_authorized(manifest, record, dependency_root, commit,
+                                     dependency_path, dependency_branch, transfers,
+                                     dependency_goal):
+                raise Deny("source dependency owner is not authorized for exact path")
+            dependency_blob = _run(["rev-parse", candidate + ":" + path])
+            current_blob = _run(["rev-parse", "HEAD:" + path])
+            if (dependency_blob.returncode == 0 and current_blob.returncode == 0
+                    and dependency_blob.stdout.strip() == blob_sha
+                    and current_blob.stdout.strip() == blob_sha):
+                matching.append((candidate, dependency_root, blob_sha))
+    if len(matching) > 1:
+        raise Deny("source dependency path has ambiguous positive owners")
+    return len(matching) == 1
 
 
 def main():
@@ -706,6 +1054,8 @@ def main():
     try:
         commit = resolve_admin()
         manifest, record, amendments = load_authority(commit)
+        transfers = validated_current_write_transfers(
+            manifest, record, amendments, commit)
         frozen = baseline(record)
         post = post_baseline_authorized_paths(record)
     except shape_errors as denial:
@@ -723,6 +1073,8 @@ def main():
     emit("base-record", manifest["authority_normalization_20260925"]["record_blob_sha"])
     for amendment in amendments:
         emit("amendment%d" % amendment["index"], amendment["blob"])
+    for index, transfer in enumerate(transfers, 1):
+        emit("current-write-transfer%d" % index, transfer["blob"])
     emit("frozen-tree", record["historical_source_presence"]["frozen_baseline"]["subtree_tree_sha"])
     emit("baseline-paths", len(frozen))
     emit("post-baseline-paths", len(post))
@@ -745,8 +1097,11 @@ def main():
             elif path in frozen or path in post:
                 classification = "AUTHORIZED_HISTORICAL"
             elif current_authorized(manifest, record, root_id, commit, path,
-                                    branch):
+                                    branch, transfers):
                 classification = "AUTHORIZED_CURRENT"
+            elif dependency_authorized(manifest, record, root_id, commit, path,
+                                       branch, transfers):
+                classification = "AUTHORIZED_DEPENDENCY"
             else:
                 classification = "UNAUTHORIZED"
             sys.stdout.write("SOURCE-AUTH path=%s class=%s\n"
