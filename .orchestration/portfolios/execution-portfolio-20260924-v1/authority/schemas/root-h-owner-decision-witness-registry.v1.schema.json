@@ -118,7 +118,7 @@
       }
     },
     "no_owner_dependency_acceptance_issued": {
-      "const": true
+      "type": "boolean"
     }
   }
 }
