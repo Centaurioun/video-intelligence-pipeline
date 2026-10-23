@@ -1,0 +1,103 @@
+{
+  "schema_version": "execution-root-task-packet.v1",
+  "task_id": "ROOT-H-OWNER-WITNESS-SYNTHETIC",
+  "portfolio_id": "execution-portfolio-20260924-v1",
+  "root_id": "root-h-owner-witness-synthetic-20261023-v1",
+  "goal_id": "goal-20261023-root-h-owner-witness-synthetic",
+  "branch": "execution/root-h-owner-witness-synthetic-20261023-v1",
+  "root_branch": "execution/root-h-owner-witness-synthetic-20261023-v1",
+  "base_sha": "17edacbe64983ae284f09a8386377200bf538ec3",
+  "root_base_sha": "17edacbe64983ae284f09a8386377200bf538ec3",
+  "substantive_base_sha": "17edacbe64983ae284f09a8386377200bf538ec3",
+  "initial_head_sha": "17edacbe64983ae284f09a8386377200bf538ec3",
+  "root_initial_head_sha": "17edacbe64983ae284f09a8386377200bf538ec3",
+  "implementation_base_sha": "17edacbe64983ae284f09a8386377200bf538ec3",
+  "mutation_base_sha": "17edacbe64983ae284f09a8386377200bf538ec3",
+  "mutation_base_schema": "root-h-mutation-base.v2",
+  "mutation_base_schema_path": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/schemas/root-h-mutation-task-packet.v2.schema.json",
+  "mutation_base_selection": {
+    "observation_id": "obs-root-h-owner-witness-synthetic-20261024-canonical-main-v1",
+    "observation_record_path": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/root-h-mutation-base-observation-root-h-owner-witness-synthetic-20261023-v1.json",
+    "observation_record_blob_sha": "bd33fbe194a5874a2cb2bdf1c530e613b72edbbf",
+    "observation_type": "CANONICAL_REF_SNAPSHOT",
+    "observed_at": "2026-10-23T21:43:10Z",
+    "source_ref": "refs/remotes/origin/main",
+    "commit_sha": "17edacbe64983ae284f09a8386377200bf538ec3",
+    "tree_sha": "2f44c4da3bb7b5fa68d1760d1a01d20988690417",
+    "issuer_id": "portfolio-worktree-admin",
+    "issuer_authority_path": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/root-expansion-root-h-owner-witness-synthetic-20261023-v1.json",
+    "issuer_authority_blob_sha": "20e89d11405d6f7bbc0dddaf6e84bf9e9e661a1a",
+    "accepted_record_path": null,
+    "accepted_record_blob_sha": null
+  },
+  "authorized_by_owner_on": "2026-10-24",
+  "authorization_ref": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/root-expansion-root-h-owner-witness-synthetic-20261023-v1.json",
+  "implementation_authorized": true,
+  "current_implementation_write_authorized": true,
+  "direct_product_mutation_authorized": true,
+  "historical_source_presence_authorized": false,
+  "canonical_main_integration_authorized": false,
+  "gate_promotion_authorized": false,
+  "exclusive_write_paths_or_domains": [
+    "scripts/verify-workspace.sh",
+    "tests/scripts/test_verify_workspace_source_authorization.py",
+    "scripts/root_h_owner_witness.py",
+    "tests/scripts/test_root_h_owner_witness.py"
+  ],
+  "exclusive_write_paths_or_domains_state": "EXACT_PATHS_ONLY",
+  "product_paths": [
+    "scripts/verify-workspace.sh",
+    "scripts/root_h_owner_witness.py"
+  ],
+  "test_paths": [
+    "tests/scripts/test_verify_workspace_source_authorization.py",
+    "tests/scripts/test_root_h_owner_witness.py"
+  ],
+  "assigned_writer": {
+    "thread_id": "01a16aa9-9977-7f11-be40-aefbb2ffbad3",
+    "host_id": "local",
+    "worktree_path": "/Users/yusuf/.codex/worktrees/d078/video-intelligence-pipeline",
+    "branch": "execution/root-h-owner-witness-synthetic-20261023-v1",
+    "base_sha": "17edacbe64983ae284f09a8386377200bf538ec3"
+  },
+  "worktree_binding_state": "VERIFIED_CLEAN_ISOLATED_WORKTREE",
+  "wildcard_source_grants_authorized": false,
+  "execution_scope": "LOCAL_SYNTHETIC_ROOT_H_OWNER_WITNESS_TDD_ONLY",
+  "publication_policy": "OWNER_CONTROLLED_BOOTSTRAP_PUBLICATION_REQUIRED_BEFORE_CODE_WRITES",
+  "non_source_ownership": "Only the four listed exact scripts/ and tests/ paths; no other paths or administrative records are assigned to the code writer.",
+  "source_mutation_scope": "No src/** paths are authorized; synthetic-only implementation on the exact four paths.",
+  "dependencies": [
+    {
+      "id": "approved-owner-witness-design",
+      "commit_sha": "c9702b065d75191a8c779e1a05e4152153c7a61a",
+      "path": "docs/superpowers/specs/2026-10-23-root-h-owner-decision-witness-hybrid-design.md",
+      "blob_sha": "ab9abdda01337b31bcff2b8028619ccb611227d3"
+    },
+    {
+      "id": "approved-owner-witness-implementation-plan",
+      "commit_sha": "c9702b065d75191a8c779e1a05e4152153c7a61a",
+      "path": "docs/superpowers/plans/2026-10-23-root-h-owner-decision-witness-implementation-plan.md",
+      "blob_sha": "9fb2f1cb9b01fd6d93d7d95e3761fb976bfeb11f"
+    }
+  ],
+  "acceptance_criteria": [
+    "Follow the pinned approved Owner Witness implementation plan and TDD sequence.",
+    "Preserve Root-H v1 and canonical v2 behavior; keep dependency acceptance fail-closed absent independently trusted Owner evidence.",
+    "Use only synthetic test keys and isolated synthetic records; do not create real Owner keys or accepted dependency decisions.",
+    "Use a locally validated JCS/Ed25519 backend; request separate authorization before any dependency acquisition if none is validated locally.",
+    "Make no code edits until Owner publication and the live resolver returns AUTHORIZED_CURRENT for all four exact paths."
+  ],
+  "prohibited_scope": [
+    "real Owner private keys",
+    "real ACCEPTED_AS_MUTATION_BASE decisions",
+    "production dependency acceptance",
+    "canonical main mutation/integration",
+    "PR #128/#130/#131 merge or implicit dependency acceptance",
+    "wildcard paths",
+    "src/**",
+    "provider/model calls",
+    "protected media",
+    "force push",
+    "destructive Git"
+  ]
+}

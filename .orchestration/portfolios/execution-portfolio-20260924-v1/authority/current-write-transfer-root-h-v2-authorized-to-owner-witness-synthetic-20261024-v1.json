@@ -1,0 +1,49 @@
+{
+  "schema_version": "portfolio-authority-normalization-amendment.v1",
+  "record_type": "OWNER_AUTHORIZED_AUTHORITY_NORMALIZATION_AMENDMENT",
+  "record_id": "current-write-transfer-root-h-v2-authorized-to-owner-witness-synthetic-20261024-v1",
+  "status": "OWNER_AUTHORIZED",
+  "applied_on": "2026-10-24",
+  "amendment_ordinal": 19,
+  "relationship": "ADDITIVE_PROSPECTIVE_CURRENT_WRITE_TRANSFER",
+  "authorization_source": "Direct Owner authorization in ROOT-H: BIND RECOVERED WRITER AND COMPLETE ADMIN GRANT CANDIDATE; prospective transfer of overlapping current-write paths only.",
+  "amends_record_path": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/source-presence-and-g-test-ownership-normalization-20260925-v1.json",
+  "amends_record_blob_sha": "9f945a80b45ed16b4ae32f78435992035ba6314c",
+  "amends": {
+    "amended_record_blob_sha": "9f945a80b45ed16b4ae32f78435992035ba6314c"
+  },
+  "current_write_transfer": {
+    "schema_version": "portfolio-current-write-transfer.v1",
+    "record_type": "OWNER_AUTHORIZED_CURRENT_WRITE_TRANSFER",
+    "effective_scope": "PROSPECTIVE_CURRENT_WRITE_ONLY",
+    "owner_authorization": {
+      "decision_id": "OWNER-DIRECTIVE-2026-10-24-ROOT-H-OWNER-WITNESS-FOUR-PATH-GRANT",
+      "prospective": true
+    },
+    "sequence": 11,
+    "previous_transfer_record_blob_sha": "5cadde64c626a77054473d31188afe76d55a7346",
+    "predecessor": {
+      "root_id": "root-h-mutation-base-v2-authorized-20261023",
+      "goal_id": "goal-20261023-root-h-mutation-base-v2-authorized",
+      "branch": "execution/root-h-mutation-base-v2-20261023-authorized-v1"
+    },
+    "successor": {
+      "root_id": "root-h-owner-witness-synthetic-20261023-v1",
+      "goal_id": "goal-20261023-root-h-owner-witness-synthetic",
+      "branch": "execution/root-h-owner-witness-synthetic-20261023-v1"
+    },
+    "write_paths": [
+      "scripts/verify-workspace.sh",
+      "tests/scripts/test_verify_workspace_source_authorization.py"
+    ]
+  },
+  "historical_source_presence_modified": false,
+  "preserves": {
+    "canonical_main_integration_authorized": false,
+    "gate_promotion_authorized": false,
+    "historical_source_presence_authorized": false,
+    "history_rewritten": false,
+    "prior_records_rewritten": false,
+    "actual_dependency_acceptance_issued": false
+  }
+}

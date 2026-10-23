@@ -1,0 +1,28 @@
+{
+  "schema_version": "root-h-mutation-base-observation.v1",
+  "record_type": "ROOT_H_MUTATION_BASE_OBSERVATION",
+  "record_id": "root-h-mutation-base-observation-root-h-owner-witness-synthetic-20261023-v1",
+  "observation_id": "obs-root-h-owner-witness-synthetic-20261024-canonical-main-v1",
+  "observation_type": "CANONICAL_REF_SNAPSHOT",
+  "observed_at": "2026-10-23T21:43:10Z",
+  "source_ref": "refs/remotes/origin/main",
+  "commit_sha": "17edacbe64983ae284f09a8386377200bf538ec3",
+  "tree_sha": "2f44c4da3bb7b5fa68d1760d1a01d20988690417",
+  "issuer_id": "portfolio-worktree-admin",
+  "issuer_thread_id": "01a16a67-d178-75c0-a096-36251738f317",
+  "owner_authorization_ref": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/root-expansion-root-h-owner-witness-synthetic-20261023-v1.json",
+  "root_id": "root-h-owner-witness-synthetic-20261023-v1",
+  "goal_id": "goal-20261023-root-h-owner-witness-synthetic",
+  "branch": "execution/root-h-owner-witness-synthetic-20261023-v1",
+  "writer_thread_id": "01a16aa9-9977-7f11-be40-aefbb2ffbad3",
+  "writer_worktree": "/Users/yusuf/.codex/worktrees/d078/video-intelligence-pipeline",
+  "implementation_base_sha": "17edacbe64983ae284f09a8386377200bf538ec3",
+  "mutation_base_sha": "17edacbe64983ae284f09a8386377200bf538ec3",
+  "source_paths": [
+    "scripts/root_h_owner_witness.py",
+    "scripts/verify-workspace.sh",
+    "tests/scripts/test_root_h_owner_witness.py",
+    "tests/scripts/test_verify_workspace_source_authorization.py"
+  ],
+  "status": "PINNED_ACTIVE_OBSERVATION"
+}
