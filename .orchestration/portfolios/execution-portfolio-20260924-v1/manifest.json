@@ -5306,6 +5306,42 @@
         "tests/scripts/test_verify_workspace_source_authorization.py"
       ],
       "exclusive_write_paths_or_domains_state": "EXACT_PATHS_ONLY",
+      "current_implementation_write_authorized": false,
+      "implementation_authorized": false,
+      "historical_source_presence_authorized": false,
+      "direct_product_mutation_authorized": false,
+      "canonical_main_integration_authorized": false,
+      "gate_promotion_authorized": false,
+      "product_paths": [
+        "scripts/verify-workspace.sh"
+      ],
+      "test_paths": [
+        "tests/scripts/test_verify_workspace_source_authorization.py"
+      ],
+      "wildcard_source_grants_authorized": false,
+      "owner_authorization_ref": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/root-expansion-root-h-mutation-base-v2-20261023-v1.json",
+      "prospective_disposition": "SUPERSEDED_BY_ROOT_H_V2_TRUST_REPAIR"
+    },
+    {
+      "root_id": "root-h-mutation-base-v2-authorized-20261023",
+      "goal_id": "goal-20261023-root-h-mutation-base-v2-authorized",
+      "root_branch": "execution/root-h-mutation-base-v2-20261023-authorized-v1",
+      "branch": "execution/root-h-mutation-base-v2-20261023-authorized-v1",
+      "task_packet": ".orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20261023-root-h-mutation-base-v2-authorized/task-packet.json",
+      "task_packet_path": ".orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20261023-root-h-mutation-base-v2-authorized/task-packet.json",
+      "base_sha": "17edacbe64983ae284f09a8386377200bf538ec3",
+      "root_base_sha": "17edacbe64983ae284f09a8386377200bf538ec3",
+      "substantive_base_sha": "17edacbe64983ae284f09a8386377200bf538ec3",
+      "initial_head_sha": "17edacbe64983ae284f09a8386377200bf538ec3",
+      "root_initial_head_sha": "17edacbe64983ae284f09a8386377200bf538ec3",
+      "implementation_base_sha": "17edacbe64983ae284f09a8386377200bf538ec3",
+      "mutation_base_sha": "17edacbe64983ae284f09a8386377200bf538ec3",
+      "mutation_base_schema_path": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/schemas/root-h-mutation-task-packet.v2.schema.json",
+      "exclusive_write_paths_or_domains": [
+        "scripts/verify-workspace.sh",
+        "tests/scripts/test_verify_workspace_source_authorization.py"
+      ],
+      "exclusive_write_paths_or_domains_state": "EXACT_PATHS_ONLY",
       "current_implementation_write_authorized": true,
       "implementation_authorized": true,
       "historical_source_presence_authorized": false,
@@ -5319,7 +5355,14 @@
         "tests/scripts/test_verify_workspace_source_authorization.py"
       ],
       "wildcard_source_grants_authorized": false,
-      "owner_authorization_ref": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/root-expansion-root-h-mutation-base-v2-20261023-v1.json"
+      "owner_authorization_ref": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/root-expansion-root-h-mutation-base-v2-authorized-20261023-v1.json",
+      "assigned_writer": {
+        "thread_id": "01a162d8-71dc-7af3-ad77-2cde09ca3e13",
+        "host_id": "local",
+        "worktree_path": "/Users/yusuf/.codex/worktrees/root-h-mutation-base-v2-authorized-20261023/video-intelligence-pipeline",
+        "branch": "execution/root-h-mutation-base-v2-20261023-authorized-v1",
+        "base_sha": "17edacbe64983ae284f09a8386377200bf538ec3"
+      }
     }
   ],
   "root_topology": [
@@ -6474,6 +6517,19 @@
       "amendment_ordinal": 17,
       "relationship": "ADDITIVE_PROSPECTIVE_CURRENT_WRITE_TRANSFER",
       "amends_record_blob_sha": "9f945a80b45ed16b4ae32f78435992035ba6314c"
+    },
+    {
+      "record_path": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/current-write-transfer-root-h-v2-authorized-20261023-v1.json",
+      "record_blob_sha": "a7678c0defcfe08a47ca42c192eb994c064e6cd7",
+      "record_schema_version": "portfolio-authority-normalization-amendment.v1",
+      "record_type": "OWNER_AUTHORIZED_AUTHORITY_NORMALIZATION_AMENDMENT",
+      "record_id": "current-write-transfer-root-h-v2-authorized-20261023-v1",
+      "status": "OWNER_AUTHORIZED",
+      "applied_on": "2026-10-23",
+      "amendment_ordinal": 18,
+      "relationship": "ADDITIVE_PROSPECTIVE_CURRENT_WRITE_TRANSFER",
+      "amends_record_path": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/source-presence-and-g-test-ownership-normalization-20260925-v1.json",
+      "amends_record_blob_sha": "9f945a80b45ed16b4ae32f78435992035ba6314c"
     }
   ],
   "owner_authorization_ref_root_n_expansion_20260926": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/root-n-software-torrent-integrator-authorization-20260926-v1.json",
@@ -6732,10 +6788,10 @@
   },
   "root_h_mutation_base_v2": {
     "schema_version": "root-h-mutation-base-v2-trust-index.v1",
-    "owner_authorization_source": "Direct Owner Authorization — ROOT-H V2 ADMIN ACTIVATION AND BOUNDED IMPLEMENTATION (2026-10-23).",
+    "owner_authorization_source": "Direct Owner Authorization \u2014 ROOT-H V2 ADMIN ACTIVATION AND BOUNDED IMPLEMENTATION (2026-10-23).",
     "task_packet_schema_path": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/schemas/root-h-mutation-task-packet.v2.schema.json",
     "observation_schema_path": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/schemas/root-h-mutation-base-observation.v1.schema.json",
-    "accepted_mutation_base_schema_path": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/schemas/root-h-accepted-mutation-base.v1.schema.json",
+    "accepted_mutation_base_schema_path": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/schemas/root-h-accepted-mutation-base.v2.schema.json",
     "observations": [
       {
         "observation_id": "obs-root-h-mutation-base-v2-main-20261023-v1",
@@ -6748,11 +6804,29 @@
         "root_id": "root-h-mutation-base-v2-20261023",
         "goal_id": "goal-20261023-root-h-mutation-base-v2",
         "branch": "execution/root-h-mutation-base-v2-20261023-v1"
+      },
+      {
+        "observation_id": "obs-root-h-mutation-base-v2-authorized-20261023-canonical-main-v1",
+        "record_path": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/root-h-mutation-base-observation-root-h-mutation-base-v2-authorized-20261023-v1.json",
+        "record_blob_sha": "732006fac4ecb20ec2d369c3036aa7a3bd8bb7cb",
+        "record_type": "CANONICAL_REF_SNAPSHOT",
+        "commit_sha": "17edacbe64983ae284f09a8386377200bf538ec3",
+        "tree_sha": "2f44c4da3bb7b5fa68d1760d1a01d20988690417",
+        "issuer_id": "portfolio-worktree-admin",
+        "root_id": "root-h-mutation-base-v2-authorized-20261023",
+        "goal_id": "goal-20261023-root-h-mutation-base-v2-authorized",
+        "branch": "execution/root-h-mutation-base-v2-20261023-authorized-v1"
       }
     ],
     "accepted_mutation_bases": [],
     "no_real_dependency_acceptance_issued": true,
     "legacy_packets_migrated": 0,
-    "prior_authority_rewritten": false
-  }
+    "prior_authority_rewritten": false,
+    "owner_decision_witness_schema_path": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/schemas/root-h-owner-decision-witness.v1.schema.json",
+    "owner_decision_witness_registry_schema_path": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/schemas/root-h-owner-decision-witness-registry.v1.schema.json",
+    "owner_decision_witness_registry_path": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/root-h-owner-decision-witness-registry-20261023-v1.json",
+    "owner_decision_witness_registry_blob_sha": "d6f97dd04f18682c2d86bfd56d193a0522e9d659",
+    "owner_decision_witnesses": []
+  },
+  "owner_authorization_ref_root_h_mutation_base_v2_repair": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/root-expansion-root-h-mutation-base-v2-authorized-20261023-v1.json"
 }

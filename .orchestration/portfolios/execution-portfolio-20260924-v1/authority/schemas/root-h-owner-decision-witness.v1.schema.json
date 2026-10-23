@@ -1,0 +1,200 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "root-h-owner-decision-witness.v1",
+  "title": "Root-H authenticated Owner decision witness",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "record_type",
+    "record_id",
+    "owner_decision_id",
+    "issuer_id",
+    "owner_decision_source_ref",
+    "owner_decision_source_blob_sha256",
+    "issuer_authority_path",
+    "issuer_authority_blob_sha",
+    "decision",
+    "status",
+    "candidate_root_id",
+    "candidate_goal_id",
+    "candidate_branch",
+    "candidate_commit_sha",
+    "candidate_tree_sha",
+    "consumer_root_id",
+    "consumer_goal_id",
+    "consumer_branch",
+    "consumer_source_paths",
+    "supersedes_record_path",
+    "supersedes_record_blob_sha",
+    "revocation_reason"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "root-h-owner-decision-witness.v1"
+    },
+    "record_type": {
+      "const": "OWNER_DECISION_WITNESS"
+    },
+    "record_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "owner_decision_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "issuer_id": {
+      "const": "portfolio-owner"
+    },
+    "owner_decision_source_ref": {
+      "type": "string",
+      "minLength": 1
+    },
+    "owner_decision_source_blob_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "issuer_authority_path": {
+      "type": "string",
+      "minLength": 1
+    },
+    "issuer_authority_blob_sha": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{40}$"
+    },
+    "decision": {
+      "enum": [
+        "ACCEPTED_AS_MUTATION_BASE",
+        "REVOKE_ACCEPTED_MUTATION_BASE"
+      ]
+    },
+    "status": {
+      "enum": [
+        "ACTIVE",
+        "REVOKED"
+      ]
+    },
+    "candidate_root_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "candidate_goal_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "candidate_branch": {
+      "type": "string",
+      "minLength": 1
+    },
+    "candidate_commit_sha": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{40}$"
+    },
+    "candidate_tree_sha": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{40}$"
+    },
+    "consumer_root_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "consumer_goal_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "consumer_branch": {
+      "type": "string",
+      "minLength": 1
+    },
+    "consumer_source_paths": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "supersedes_record_path": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "supersedes_record_blob_sha": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^[0-9a-f]{40}$"
+    },
+    "revocation_reason": {
+      "type": [
+        "string",
+        "null"
+      ]
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "decision": {
+            "const": "ACCEPTED_AS_MUTATION_BASE"
+          }
+        },
+        "required": [
+          "decision"
+        ]
+      },
+      "then": {
+        "properties": {
+          "status": {
+            "const": "ACTIVE"
+          },
+          "supersedes_record_path": {
+            "const": null
+          },
+          "supersedes_record_blob_sha": {
+            "const": null
+          },
+          "revocation_reason": {
+            "const": null
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "decision": {
+            "const": "REVOKE_ACCEPTED_MUTATION_BASE"
+          }
+        },
+        "required": [
+          "decision"
+        ]
+      },
+      "then": {
+        "properties": {
+          "status": {
+            "const": "REVOKED"
+          },
+          "supersedes_record_path": {
+            "type": "string",
+            "minLength": 1
+          },
+          "supersedes_record_blob_sha": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{40}$"
+          },
+          "revocation_reason": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    }
+  ]
+}

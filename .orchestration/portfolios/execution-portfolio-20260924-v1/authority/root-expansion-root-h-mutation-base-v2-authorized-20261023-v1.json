@@ -1,0 +1,118 @@
+{
+  "schema_version": "portfolio-root-expansion-authorization.v1",
+  "portfolio_id": "execution-portfolio-20260924-v1",
+  "record_id": "root-expansion-root-h-mutation-base-v2-authorized-20261023-v1",
+  "record_type": "OWNER_AUTHORIZED_ROOT_EXPANSION",
+  "recorded_on": "2026-10-23",
+  "authorization_source": "Direct Owner Authorization \u2014 VIP ROOT-H V2 TRUST REPAIR AND GOVERNED WIP RECOVERY (2026-10-23). Prospective correction and replacement task identity only; no historical authority or dependency acceptance is asserted.",
+  "admin_base_sha": "e759b33dceaae49c9ae4ed9da822b35f17d21fbb",
+  "admin_branch": "execution/execution-portfolio-20260924-v1/bootstrap",
+  "admin_worktree": "/Users/yusuf/.codex/worktrees/root-h-mutation-admin-20261023/video-intelligence-pipeline",
+  "additive": true,
+  "additive_record_policy": {
+    "supersedes": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/root-expansion-root-h-mutation-base-v2-20261023-v1.json",
+    "rewrites_previous_authority": false,
+    "previous_authority_disposition": "PRESERVED_AS_FAILED_PIN_AND_PROSPECTIVELY_RETIRED"
+  },
+  "authorization_flags": {
+    "IMPLEMENTATION_AUTHORIZED": true,
+    "CURRENT_IMPLEMENTATION_WRITE_AUTHORIZED": true,
+    "EXACT_SOURCE_PATHS_AUTHORIZED": true,
+    "HISTORICAL_SOURCE_PRESENCE_AUTHORIZED": false,
+    "CANONICAL_MAIN_INTEGRATION_AUTHORIZED": false,
+    "GATE_PROMOTION_AUTHORIZED": false,
+    "WILDCARD_SOURCE_GRANTS_AUTHORIZED": false,
+    "FORCE_PUSH_AUTHORIZED": false,
+    "DESTRUCTIVE_GIT_AUTHORIZED": false
+  },
+  "administrative_write_authorization": {
+    "authorization_source": "Direct Owner directive ROOT-H V2 TRUST REPAIR AND GOVERNED WIP RECOVERY; serialized Portfolio Worktree Admin only. Mechanism preparation is authorized; no actual accepted-dependency decision is issued.",
+    "prospective": true,
+    "exact_paths": [
+      ".orchestration/portfolios/execution-portfolio-20260924-v1/manifest.json",
+      ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/root-expansion-root-h-mutation-base-v2-authorized-20261023-v1.json",
+      ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/current-write-transfer-root-h-v2-authorized-20261023-v1.json",
+      ".orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20261023-root-h-mutation-base-v2-authorized/task-packet.json",
+      ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/schemas/root-h-mutation-task-packet.v2.schema.json",
+      ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/schemas/root-h-mutation-base-observation.v1.schema.json",
+      ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/schemas/root-h-accepted-mutation-base.v2.schema.json",
+      ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/schemas/root-h-owner-decision-witness.v1.schema.json",
+      ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/schemas/root-h-owner-decision-witness-registry.v1.schema.json",
+      ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/root-h-owner-decision-witness-registry-20261023-v1.json",
+      ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/root-h-mutation-base-observation-root-h-mutation-base-v2-authorized-20261023-v1.json"
+    ],
+    "wildcard_paths_authorized": false,
+    "actual_dependency_acceptance_issued": false
+  },
+  "roots": [
+    {
+      "root_id": "root-h-mutation-base-v2-authorized-20261023",
+      "goal_id": "goal-20261023-root-h-mutation-base-v2-authorized",
+      "branch": "execution/root-h-mutation-base-v2-20261023-authorized-v1",
+      "root_branch": "execution/root-h-mutation-base-v2-20261023-authorized-v1",
+      "root_base_sha": "17edacbe64983ae284f09a8386377200bf538ec3",
+      "base_sha": "17edacbe64983ae284f09a8386377200bf538ec3",
+      "implementation_base_sha": "17edacbe64983ae284f09a8386377200bf538ec3",
+      "mutation_base_sha": "17edacbe64983ae284f09a8386377200bf538ec3",
+      "mutation_base_schema": "root-h-mutation-base.v2",
+      "mutation_base_schema_path": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/schemas/root-h-mutation-task-packet.v2.schema.json",
+      "task_packet_path": ".orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20261023-root-h-mutation-base-v2-authorized/task-packet.json",
+      "writer_thread_id": "01a162d8-71dc-7af3-ad77-2cde09ca3e13",
+      "writer_host_id": "local",
+      "writer_worktree": "/Users/yusuf/.codex/worktrees/root-h-mutation-base-v2-authorized-20261023/video-intelligence-pipeline",
+      "current_implementation_write_authorized": true,
+      "implementation_authorized": true,
+      "historical_source_presence_authorized": false,
+      "exact_write_paths": [
+        "scripts/verify-workspace.sh",
+        "tests/scripts/test_verify_workspace_source_authorization.py"
+      ],
+      "product_paths": [
+        "scripts/verify-workspace.sh"
+      ],
+      "test_paths": [
+        "tests/scripts/test_verify_workspace_source_authorization.py"
+      ],
+      "wildcard_source_grants_authorized": false,
+      "canonical_main_integration_authorized": false,
+      "gate_promotion_authorized": false
+    }
+  ],
+  "trust_records": {
+    "canonical_snapshot_observation_schema": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/schemas/root-h-mutation-base-observation.v1.schema.json",
+    "accepted_mutation_base_schema": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/schemas/root-h-accepted-mutation-base.v2.schema.json",
+    "v2_task_packet_schema": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/schemas/root-h-mutation-task-packet.v2.schema.json",
+    "canonical_observation_record": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/root-h-mutation-base-observation-root-h-mutation-base-v2-authorized-20261023-v1.json",
+    "accepted_mutation_base_registry": "manifest.root_h_mutation_base_v2.accepted_mutation_bases (empty until separate Owner decision)",
+    "owner_decision_witness_schema": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/schemas/root-h-owner-decision-witness.v1.schema.json",
+    "owner_decision_witness_registry": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/root-h-owner-decision-witness-registry-20261023-v1.json",
+    "owner_decision_witness_registry_schema": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/schemas/root-h-owner-decision-witness-registry.v1.schema.json"
+  },
+  "lineage": {
+    "implementation_base_sha": "17edacbe64983ae284f09a8386377200bf538ec3",
+    "mutation_base_sha": "17edacbe64983ae284f09a8386377200bf538ec3",
+    "tree_sha": "2f44c4da3bb7b5fa68d1760d1a01d20988690417",
+    "accepted_dependency_candidates": [],
+    "pr128_accepted": false,
+    "pr130_accepted": false
+  },
+  "writer_rebinding": {
+    "effective_scope": "PROSPECTIVE_ONLY",
+    "from": {
+      "root_id": "root-h-mutation-base-v2-20261023",
+      "goal_id": "goal-20261023-root-h-mutation-base-v2",
+      "branch": "execution/root-h-mutation-base-v2-20261023-v1",
+      "thread_id": "01a162d8-71dc-7af3-ad77-2cde09ca3e13",
+      "worktree_path": "/Users/yusuf/.codex/worktrees/root-h-mutation-base-v2-writer-20261023/video-intelligence-pipeline"
+    },
+    "to": {
+      "root_id": "root-h-mutation-base-v2-authorized-20261023",
+      "goal_id": "goal-20261023-root-h-mutation-base-v2-authorized",
+      "branch": "execution/root-h-mutation-base-v2-20261023-authorized-v1",
+      "thread_id": "01a162d8-71dc-7af3-ad77-2cde09ca3e13",
+      "worktree_path": "/Users/yusuf/.codex/worktrees/root-h-mutation-base-v2-authorized-20261023/video-intelligence-pipeline"
+    },
+    "prior_wip_authorization": "NOT_GRANTED; preserved WIP will be copied only after this prospective task admission is verified",
+    "reason": "Move the single current writer to a clean isolated worktree while preserving the prior uncommitted WIP unchanged."
+  }
+}

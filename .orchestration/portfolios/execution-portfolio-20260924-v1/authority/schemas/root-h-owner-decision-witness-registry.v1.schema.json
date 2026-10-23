@@ -1,0 +1,124 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "root-h-owner-decision-witness-registry.v1",
+  "title": "Root-H trusted Owner decision witness registry",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "record_type",
+    "registry_id",
+    "records",
+    "no_owner_dependency_acceptance_issued"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "root-h-owner-decision-witness-registry.v1"
+    },
+    "record_type": {
+      "const": "ROOT_H_OWNER_DECISION_WITNESS_REGISTRY"
+    },
+    "registry_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "records": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "record_id",
+          "record_path",
+          "record_blob_sha",
+          "owner_decision_id",
+          "decision",
+          "status",
+          "candidate_root_id",
+          "candidate_goal_id",
+          "candidate_branch",
+          "candidate_commit_sha",
+          "candidate_tree_sha",
+          "consumer_root_id",
+          "consumer_goal_id",
+          "consumer_branch",
+          "consumer_source_paths"
+        ],
+        "properties": {
+          "record_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "record_path": {
+            "type": "string",
+            "minLength": 1
+          },
+          "record_blob_sha": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{40}$"
+          },
+          "owner_decision_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "decision": {
+            "enum": [
+              "ACCEPTED_AS_MUTATION_BASE",
+              "REVOKE_ACCEPTED_MUTATION_BASE"
+            ]
+          },
+          "status": {
+            "enum": [
+              "ACTIVE",
+              "REVOKED"
+            ]
+          },
+          "candidate_root_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "candidate_goal_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "candidate_branch": {
+            "type": "string",
+            "minLength": 1
+          },
+          "candidate_commit_sha": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{40}$"
+          },
+          "candidate_tree_sha": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{40}$"
+          },
+          "consumer_root_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "consumer_goal_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "consumer_branch": {
+            "type": "string",
+            "minLength": 1
+          },
+          "consumer_source_paths": {
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        }
+      }
+    },
+    "no_owner_dependency_acceptance_issued": {
+      "const": true
+    }
+  }
+}
