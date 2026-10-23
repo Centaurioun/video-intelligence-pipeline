@@ -5200,6 +5200,58 @@
       "test_paths": [
         "tests/vip_fvs/integration/test_source_snapshot_temporal_authority_successor.py"
       ]
+    },
+    {
+      "root_id": "root-four-gate-synthetic-convergence-20261023",
+      "goal_id": "goal-20261023-four-gate-synthetic-convergence",
+      "root_branch": "integration/four-gate-synthetic-convergence-20261023-v1",
+      "branch": "integration/four-gate-synthetic-convergence-20261023-v1",
+      "task_packet": ".orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20261023-four-gate-synthetic-convergence/task-packet.json",
+      "task_packet_path": ".orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20261023-four-gate-synthetic-convergence/task-packet.json",
+      "base_sha": "17edacbe64983ae284f09a8386377200bf538ec3",
+      "root_base_sha": "17edacbe64983ae284f09a8386377200bf538ec3",
+      "root_initial_head_sha": "17edacbe64983ae284f09a8386377200bf538ec3",
+      "initial_head_sha": "17edacbe64983ae284f09a8386377200bf538ec3",
+      "capability_outcome": "Integrate the exact current Gate-2 reason-provenance repair and exact WP-E workspace-source-authorization repair onto current main in one reviewable non-main candidate, with only the dependency closure required for execution.",
+      "exclusive_write_paths_or_domains": [
+        "src/gate2/preregistration.py",
+        "src/gate2/verify.py",
+        "schemas/gate2/verification-evidence.v2.json",
+        "tests/gate2/unit/test_verify.py",
+        "scripts/verify-workspace.sh",
+        "tests/scripts/test_verify_workspace_source_authorization.py"
+      ],
+      "exclusive_write_paths_or_domains_state": "EXACT_PATHS_ONLY",
+      "authorization_ref": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/root-expansion-four-gate-synthetic-convergence-20261023-v1.json",
+      "implementation_authorized": true,
+      "current_implementation_write_authorized": true,
+      "historical_source_presence_authorized": false,
+      "canonical_main_integration_authorized": false,
+      "gate_promotion_authorized": false,
+      "trust_ref_activation_authorized": false,
+      "direct_product_mutation_authorized": true,
+      "product_paths": [
+        "src/gate2/preregistration.py",
+        "src/gate2/verify.py",
+        "schemas/gate2/verification-evidence.v2.json",
+        "scripts/verify-workspace.sh"
+      ],
+      "test_paths": [
+        "tests/gate2/unit/test_verify.py",
+        "tests/scripts/test_verify_workspace_source_authorization.py"
+      ],
+      "prohibited_scope": [
+        "canonical-main integration",
+        "PR merge",
+        "Gate promotion or D6 Owner acceptance",
+        "protected/archive media",
+        "real benchmark/model/provider execution",
+        "production rendering/export",
+        "force push",
+        "destructive Git",
+        "historical source-presence claims",
+        "writes outside the exact six-path set"
+      ]
     }
   ],
   "root_topology": [

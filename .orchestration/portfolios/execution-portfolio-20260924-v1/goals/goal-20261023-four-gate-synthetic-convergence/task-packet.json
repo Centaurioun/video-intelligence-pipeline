@@ -1,0 +1,112 @@
+{
+  "schema_version": "execution-root-task-packet.v1",
+  "portfolio_id": "execution-portfolio-20260924-v1",
+  "root_id": "root-four-gate-synthetic-convergence-20261023",
+  "goal_id": "goal-20261023-four-gate-synthetic-convergence",
+  "root_base_sha": "17edacbe64983ae284f09a8386377200bf538ec3",
+  "base_sha": "17edacbe64983ae284f09a8386377200bf538ec3",
+  "root_initial_head_sha": "17edacbe64983ae284f09a8386377200bf538ec3",
+  "root_branch": "integration/four-gate-synthetic-convergence-20261023-v1",
+  "initial_head_sha": "17edacbe64983ae284f09a8386377200bf538ec3",
+  "substantive_base_sha": "17edacbe64983ae284f09a8386377200bf538ec3",
+  "branch": "integration/four-gate-synthetic-convergence-20261023-v1",
+  "worktree_path": "/Users/yusuf/.codex/worktrees/vip-four-gate-integration-20261023/video-intelligence-pipeline",
+  "writer_thread_id": "01a162d8-71dc-7af3-ad77-2cde09ca3e13",
+  "authorized_by_owner_on": "2026-10-23",
+  "authorization_ref": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/root-expansion-four-gate-synthetic-convergence-20261023-v1.json",
+  "authorization_source": "Owner directive: EXACT-SCOPE SOURCE ADMISSION AND NON-MAIN CONVERGENCE (2026-10-23), attachment SHA-256 b246304d5c7cfe50f446374ec68e415dacbc822222643c0bda28b571cc7a0357.",
+  "owner_decision_ref": "Owner directive: EXACT-SCOPE SOURCE ADMISSION AND NON-MAIN CONVERGENCE (2026-10-23), attachment SHA-256 b246304d5c7cfe50f446374ec68e415dacbc822222643c0bda28b571cc7a0357.",
+  "current_implementation_write_authorized": true,
+  "historical_source_presence_authorized": false,
+  "implementation_authorized": true,
+  "direct_product_mutation_authorized": true,
+  "task_id": "FOUR-GATE-SYNTHETIC-CONVERGENCE-20261023",
+  "task_lead": "Coordinator #9",
+  "task_name": "Selective Gate-2 WP-A plus WP-E source-authorized non-main convergence",
+  "capability_outcome": "Integrate the exact current Gate-2 reason-provenance repair and exact WP-E workspace-source-authorization repair onto current main in one reviewable non-main candidate, with only the dependency closure required for execution.",
+  "write_paths": [
+    "src/gate2/preregistration.py",
+    "src/gate2/verify.py",
+    "schemas/gate2/verification-evidence.v2.json",
+    "tests/gate2/unit/test_verify.py",
+    "scripts/verify-workspace.sh",
+    "tests/scripts/test_verify_workspace_source_authorization.py"
+  ],
+  "exclusive_write_paths_or_domains": [
+    "src/gate2/preregistration.py",
+    "src/gate2/verify.py",
+    "schemas/gate2/verification-evidence.v2.json",
+    "tests/gate2/unit/test_verify.py",
+    "scripts/verify-workspace.sh",
+    "tests/scripts/test_verify_workspace_source_authorization.py"
+  ],
+  "exclusive_write_paths_or_domains_state": "EXACT_PATHS_ONLY",
+  "product_paths": [
+    "src/gate2/preregistration.py",
+    "src/gate2/verify.py",
+    "schemas/gate2/verification-evidence.v2.json",
+    "scripts/verify-workspace.sh"
+  ],
+  "test_paths": [
+    "tests/gate2/unit/test_verify.py",
+    "tests/scripts/test_verify_workspace_source_authorization.py"
+  ],
+  "read_paths": [
+    "scripts/verify-workspace.sh",
+    "tests/scripts/test_verify_workspace_source_authorization.py",
+    "src/gate2/verify.py",
+    "src/gate2/preregistration.py",
+    "schemas/gate2/verification-evidence.v2.json",
+    "tests/gate2/unit/test_verify.py"
+  ],
+  "dependencies": [
+    {
+      "candidate_sha": "a9ce5c173c31f0145a89edd63d389d540ccc2a74",
+      "tree_sha": "ad6bd678297a77e6cc69269796e55001d7c82153",
+      "role": "WP-A required Gate-2 dependency baseline; only preregistration.py is additionally materialized from this tree."
+    },
+    {
+      "candidate_sha": "e9c7cf344417d6a109eb934a7f1fa1fcb828222d",
+      "tree_sha": "12f4b5fd56773a6037b36645a29bb85c5c87ad33",
+      "role": "WP-A exact reviewed successor; source for schema, verify.py, and test_verify.py."
+    },
+    {
+      "candidate_sha": "c7b859eb45e81f549a2cbe20aaf250254e5da86d",
+      "tree_sha": "cc2785e56243514dd5e59c344cef9b1caf7caf72",
+      "role": "WP-E exact published candidate; source for the two verifier/test paths."
+    }
+  ],
+  "dependency_write_distinction": "The dependency list identifies immutable input candidates. Only the six exact paths in exclusive_write_paths_or_domains are admitted for writing in this integration branch; all other source/schema/test/doc differences remain excluded.",
+  "acceptance_criteria": [
+    "Every selected file blob is verified against its stated candidate source before materialization.",
+    "No path outside the six exact write paths changes relative to the verified current-main base.",
+    "The WP-A reason-provenance unit suite and WP-E source-authorization suite pass on this exact candidate.",
+    "The full relevant Gate-2 regression passes; the complete verifier exit code and each failed check are reported truthfully.",
+    "Positive current-write admission is proven for this exact branch and both src paths; wrong-branch, wrong-root, and out-of-scope path refusals remain covered.",
+    "Independent review accepts the exact candidate or records bounded findings.",
+    "No main merge, PR merge, Gate acceptance or promotion is inferred."
+  ],
+  "prohibited_scope": [
+    "canonical-main integration",
+    "PR merge",
+    "Gate promotion or D6 Owner acceptance",
+    "protected/archive media",
+    "real benchmark/model/provider execution",
+    "production rendering/export",
+    "force push",
+    "destructive Git",
+    "historical source-presence claims",
+    "writes outside the exact six-path set"
+  ],
+  "candidate_sources": {
+    "main": {
+      "commit": "17edacbe64983ae284f09a8386377200bf538ec3",
+      "tree": "2f44c4da3bb7b5fa68d1760d1a01d20988690417"
+    },
+    "wp_a": "e9c7cf344417d6a109eb934a7f1fa1fcb828222d",
+    "wp_a_dependency": "a9ce5c173c31f0145a89edd63d389d540ccc2a74",
+    "wp_e": "c7b859eb45e81f549a2cbe20aaf250254e5da86d"
+  },
+  "worktree_binding_state": "VERIFIED_CLEAN_BRANCH_AT_BASE",
+  "writer_assignment_state": "EXCLUSIVE_H0_INTEGRATION_WRITER"
+}

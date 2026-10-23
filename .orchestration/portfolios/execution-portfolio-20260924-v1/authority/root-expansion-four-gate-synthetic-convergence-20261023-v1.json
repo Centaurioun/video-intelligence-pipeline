@@ -1,0 +1,81 @@
+{
+  "schema_version": "portfolio-root-expansion-authorization.v1",
+  "record_type": "OWNER_AUTHORIZED_ROOT_EXPANSION",
+  "portfolio_id": "execution-portfolio-20260924-v1",
+  "record_id": "root-expansion-four-gate-synthetic-convergence-20261023-v1",
+  "status": "OWNER_AUTHORIZED",
+  "recorded_on": "2026-10-23",
+  "authorized_by_owner_on": "2026-10-23",
+  "additive": true,
+  "additive_record_policy": {
+    "previous_authority_disposition": "PRESERVED_UNCHANGED",
+    "rewrites_previous_authority": false,
+    "supersedes": null
+  },
+  "admin_base_sha": "21e73d2c561548ada0b2e9f3c04135c0142a2473",
+  "admin_branch": "execution/execution-portfolio-20260924-v1/exact-scope-amendment-20261023-v1",
+  "admin_worktree": "/Users/yusuf/.codex/worktrees/vip-current-exact-scope-admin/video-intelligence-pipeline",
+  "authorization_source": "Owner directive: EXACT-SCOPE SOURCE ADMISSION AND NON-MAIN CONVERGENCE (2026-10-23), attachment SHA-256 b246304d5c7cfe50f446374ec68e415dacbc822222643c0bda28b571cc7a0357.",
+  "owner_decision_ref": "Owner directive: EXACT-SCOPE SOURCE ADMISSION AND NON-MAIN CONVERGENCE (2026-10-23), attachment SHA-256 b246304d5c7cfe50f446374ec68e415dacbc822222643c0bda28b571cc7a0357.",
+  "authorization_flags": {
+    "exact_source_paths_authorized": true,
+    "source_write_authority_granted_on_exact_branch": true,
+    "historical_source_presence_authorized": false,
+    "canonical_main_integration_authorized": false,
+    "gate_promotion_authorized": false,
+    "force_push_authorized": false,
+    "wildcard_source_grants_authorized": false
+  },
+  "current_implementation_write_authorized": true,
+  "historical_source_presence_authorized": false,
+  "canonical_main_integration_authorized": false,
+  "gate_promotion_authorized": false,
+  "force_push_authorized": false,
+  "destructive_git_authorized": false,
+  "other_new_src_paths_authorized": false,
+  "wildcard_authorized": false,
+  "rewrites_previous_authority": false,
+  "exact_write_paths": [
+    "src/gate2/preregistration.py",
+    "src/gate2/verify.py",
+    "schemas/gate2/verification-evidence.v2.json",
+    "tests/gate2/unit/test_verify.py",
+    "scripts/verify-workspace.sh",
+    "tests/scripts/test_verify_workspace_source_authorization.py"
+  ],
+  "limitations": [
+    "local/synthetic source integration only",
+    "WP-A exact reason-provenance repair and the minimal preregistration import dependency",
+    "WP-E exact source-authorization verifier repair",
+    "no historical source-presence claim",
+    "no canonical-main or PR merge",
+    "no Gate promotion",
+    "no protected/archive media, real benchmark, provider, model, production render/export, force push, or destructive Git"
+  ],
+  "roots": [
+    {
+      "root_id": "root-four-gate-synthetic-convergence-20261023",
+      "goal_id": "goal-20261023-four-gate-synthetic-convergence",
+      "branch": "integration/four-gate-synthetic-convergence-20261023-v1",
+      "root_base_sha": "17edacbe64983ae284f09a8386377200bf538ec3",
+      "assignment_state": "PROSPECTIVE_CURRENT_OWNER_AUTHORIZATION",
+      "current_implementation_write_authorized": true,
+      "historical_source_presence_authorized": false,
+      "exact_src_paths": [
+        "src/gate2/preregistration.py",
+        "src/gate2/verify.py"
+      ],
+      "exact_write_paths": [
+        "src/gate2/preregistration.py",
+        "src/gate2/verify.py",
+        "schemas/gate2/verification-evidence.v2.json",
+        "tests/gate2/unit/test_verify.py",
+        "scripts/verify-workspace.sh",
+        "tests/scripts/test_verify_workspace_source_authorization.py"
+      ],
+      "task_packet_path": ".orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20261023-four-gate-synthetic-convergence/task-packet.json",
+      "writer_thread_id": "01a162d8-71dc-7af3-ad77-2cde09ca3e13",
+      "worktree_path": "/Users/yusuf/.codex/worktrees/vip-four-gate-integration-20261023/video-intelligence-pipeline"
+    }
+  ]
+}
