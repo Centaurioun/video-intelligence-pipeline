@@ -1095,7 +1095,7 @@ def _validate_mutation_packet(manifest, root_id, admin_commit, branch):
         raise Deny("task packet contains a field outside its mutation-base schema")
     if any(not isinstance(properties.get(key), dict)
            or "const" not in properties[key]
-           for key in authority_fields - {"mutation_base_selection"}):
+           for key in authority_fields - {"mutation_base_selection", "assigned_writer"}):
         raise Deny("mutation-base schema does not freeze an authority field")
     for key, rule in properties.items():
         if isinstance(rule, dict) and "const" in rule:
@@ -1117,6 +1117,28 @@ def _validate_mutation_packet(manifest, root_id, admin_commit, branch):
         if isinstance(rule, dict) and "const" in rule:
             if key in selection and selection[key] != rule["const"]:
                 raise Deny("mutation-base selection schema constant mismatch: " + key)
+
+    writer_schema = properties.get("assigned_writer")
+    writer = packet.get("assigned_writer")
+    writer_fields = {"thread_id", "host_id", "worktree_path", "branch", "base_sha"}
+    if (not isinstance(writer_schema, dict)
+            or writer_schema.get("type") != "object"
+            or writer_schema.get("additionalProperties") is not False
+            or set(writer_schema.get("required") or []) != writer_fields
+            or not isinstance(writer_schema.get("properties"), dict)
+            or set(writer_schema["properties"]) != writer_fields
+            or not isinstance(writer, dict)
+            or set(writer) != writer_fields):
+        raise Deny("assigned_writer schema is not a closed exact identity")
+    for field in writer_fields:
+        field_schema = writer_schema["properties"].get(field)
+        if (not isinstance(field_schema, dict)
+                or "const" not in field_schema
+                or writer.get(field) != field_schema["const"]):
+            raise Deny("assigned_writer schema does not freeze exact writer identity")
+    if (writer.get("branch") != branch
+            or writer.get("base_sha") != packet.get("base_sha")):
+        raise Deny("assigned_writer identity does not match the task branch and base")
 
     base = packet.get("mutation_base_sha")
     implementation_base = packet.get("implementation_base_sha")

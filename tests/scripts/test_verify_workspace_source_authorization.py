@@ -651,7 +651,8 @@ def build_authority(
 
 def mutation_fixture(repo_path="src/gate0/example.py", domain="src/gate0/**",
                      mutation_base_override=None, slot_base_override=None,
-                     implementation_base_override=None, non_ancestor_base=False):
+                     implementation_base_override=None, non_ancestor_base=False,
+                     unpinned_assigned_writer_field=False):
     """Build a synthetic exact current-write task with an immutable base."""
     repo = make_repo()
     track(repo, repo_path, "before\n")
@@ -751,6 +752,18 @@ def mutation_fixture(repo_path="src/gate0/example.py", domain="src/gate0/**",
                 "type": "object",
                 "required": list(value),
                 "properties": {name: {"const": item} for name, item in value.items()},
+                "additionalProperties": False,
+            }
+        elif key == "assigned_writer":
+            writer_properties = {
+                name: {"const": item} for name, item in value.items()
+            }
+            if unpinned_assigned_writer_field:
+                writer_properties["thread_id"] = {"type": "string"}
+            schema_properties[key] = {
+                "type": "object",
+                "required": list(value),
+                "properties": writer_properties,
                 "additionalProperties": False,
             }
         else:
@@ -2751,6 +2764,27 @@ def test_mutation_gate_allows_exact_current_src_domain():
     assert (path, "AUTHORIZED_CURRENT") in mutation_path_lines(out)
     assert "SOURCE-MUTATION-AUTH status=PASS" in out
     assert "SOURCE-MUTATION-AUTH unauthorized-change-count=0" in out
+
+
+def test_mutation_packet_accepts_exact_nested_assigned_writer_schema():
+    """The governed packet schema pins assigned_writer through closed nested fields."""
+    repo, path, _ = mutation_fixture()
+    with open(os.path.join(repo, path), "w") as fh:
+        fh.write("after\n")
+    rc, out, err = run_script(repo)
+    assert (path, "AUTHORIZED_CURRENT") in mutation_path_lines(out)
+    assert "SOURCE-MUTATION-AUTH status=PASS" in out
+    assert "SOURCE-MUTATION-AUTH unauthorized-change-count=0" in out
+
+
+def test_mutation_packet_rejects_unpinned_nested_assigned_writer_field():
+    repo, path, _ = mutation_fixture(unpinned_assigned_writer_field=True)
+    with open(os.path.join(repo, path), "w") as fh:
+        fh.write("after\n")
+    rc, out, err = run_script(repo)
+    assert "SOURCE-MUTATION-AUTH status=FAIL" in out
+    assert "SOURCE-MUTATION-AUTH unauthorized-change-count=UNKNOWN" in out
+    assert rc != 0
 
 
 def test_mutation_gate_includes_ignored_src_but_source_presence_denies_it():
