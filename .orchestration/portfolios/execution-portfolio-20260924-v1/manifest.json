@@ -6520,10 +6520,10 @@
     },
     {
       "record_path": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/current-write-transfer-root-h-v2-authorized-20261023-v1.json",
-      "record_blob_sha": "a7678c0defcfe08a47ca42c192eb994c064e6cd7",
+      "record_blob_sha": "5cadde64c626a77054473d31188afe76d55a7346",
       "record_schema_version": "portfolio-authority-normalization-amendment.v1",
       "record_type": "OWNER_AUTHORIZED_AUTHORITY_NORMALIZATION_AMENDMENT",
-      "record_id": "current-write-transfer-root-h-v2-authorized-20261023-v1",
+      "record_id": "current-write-transfer-root-h-v2-authorized-20261023-v1-schema-corrected",
       "status": "OWNER_AUTHORIZED",
       "applied_on": "2026-10-23",
       "amendment_ordinal": 18,
@@ -6828,5 +6828,18 @@
     "owner_decision_witness_registry_blob_sha": "d6f97dd04f18682c2d86bfd56d193a0522e9d659",
     "owner_decision_witnesses": []
   },
-  "owner_authorization_ref_root_h_mutation_base_v2_repair": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/root-expansion-root-h-mutation-base-v2-authorized-20261023-v1.json"
+  "owner_authorization_ref_root_h_mutation_base_v2_repair": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/root-expansion-root-h-mutation-base-v2-authorized-20261023-v1.json",
+  "administrative_corrections_20261023": [
+    {
+      "correction_id": "root-h-transfer-identity-schema-correction-v1",
+      "record_type": "PORTFOLIO_AUTHORITY_RECORD_CORRECTION",
+      "record_path": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/current-write-transfer-root-h-v2-authorized-20261023-v1.json",
+      "superseded_record_blob_sha": "a7678c0defcfe08a47ca42c192eb994c064e6cd7",
+      "replacement_record_blob_sha": "5cadde64c626a77054473d31188afe76d55a7346",
+      "authorization_source": "VIP \u2014 OWNER DIRECTIVE: Root-H v2 Trust Repair and Governed WIP Recovery",
+      "prospective_only": true,
+      "history_rewritten": false,
+      "dependency_acceptance_issued": false
+    }
+  ]
 }

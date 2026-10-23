@@ -1,40 +1,39 @@
 {
-  "schema_version": "portfolio-authority-normalization-amendment.v1",
-  "record_type": "OWNER_AUTHORIZED_AUTHORITY_NORMALIZATION_AMENDMENT",
-  "record_id": "current-write-transfer-root-h-v2-authorized-20261023-v1",
-  "status": "OWNER_AUTHORIZED",
   "amendment_ordinal": 18,
   "amends": {
     "amended_record_blob_sha": "9f945a80b45ed16b4ae32f78435992035ba6314c"
   },
   "amends_record_blob_sha": "9f945a80b45ed16b4ae32f78435992035ba6314c",
   "applied_on": "2026-10-23",
-  "relationship": "ADDITIVE_PROSPECTIVE_CURRENT_WRITE_TRANSFER",
-  "authorization_source": "Direct Owner Authorization \u2014 VIP ROOT-H V2 TRUST REPAIR AND GOVERNED WIP RECOVERY (2026-10-23). No prior write is authorized retroactively.",
+  "authorization_source": "Direct Owner directive VIP ROOT-H V2 TRUST REPAIR AND GOVERNED WIP RECOVERY. Corrects only the current manifest representation of the prospective transfer; the prior trust commit and blob remain immutable.",
+  "correction": {
+    "actual_dependency_acceptance_issued": false,
+    "history_rewritten": false,
+    "prospective_only": true,
+    "reason": "The prior predecessor/successor identity objects contained writer_thread_id and writer_worktree, fields rejected by the unchanged Root-H transfer contract. Writer/worktree remain bound by the exact task packet and root expansion.",
+    "record_type": "PORTFOLIO_AUTHORITY_RECORD_CORRECTION",
+    "superseded_record_blob_sha": "a7678c0defcfe08a47ca42c192eb994c064e6cd7"
+  },
   "current_write_transfer": {
-    "schema_version": "portfolio-current-write-transfer.v1",
-    "record_type": "OWNER_AUTHORIZED_CURRENT_WRITE_TRANSFER",
     "effective_scope": "PROSPECTIVE_CURRENT_WRITE_ONLY",
     "owner_authorization": {
       "decision_id": "OWNER-DIRECTIVE-2026-10-23-ROOT-H-V2-TRUST-REPAIR",
       "prospective": true
     },
     "predecessor": {
-      "root_id": "root-h-mutation-base-v2-20261023",
-      "goal_id": "goal-20261023-root-h-mutation-base-v2",
       "branch": "execution/root-h-mutation-base-v2-20261023-v1",
-      "writer_thread_id": "01a162d8-71dc-7af3-ad77-2cde09ca3e13",
-      "writer_worktree": "/Users/yusuf/.codex/worktrees/root-h-mutation-base-v2-writer-20261023/video-intelligence-pipeline"
-    },
-    "successor": {
-      "root_id": "root-h-mutation-base-v2-authorized-20261023",
-      "goal_id": "goal-20261023-root-h-mutation-base-v2-authorized",
-      "branch": "execution/root-h-mutation-base-v2-20261023-authorized-v1",
-      "writer_thread_id": "01a162d8-71dc-7af3-ad77-2cde09ca3e13",
-      "writer_worktree": "/Users/yusuf/.codex/worktrees/root-h-mutation-base-v2-authorized-20261023/video-intelligence-pipeline"
+      "goal_id": "goal-20261023-root-h-mutation-base-v2",
+      "root_id": "root-h-mutation-base-v2-20261023"
     },
     "previous_transfer_record_blob_sha": "21a6dfe94e4f2000303675ec409ef72b75b25c45",
+    "record_type": "OWNER_AUTHORIZED_CURRENT_WRITE_TRANSFER",
+    "schema_version": "portfolio-current-write-transfer.v1",
     "sequence": 10,
+    "successor": {
+      "branch": "execution/root-h-mutation-base-v2-20261023-authorized-v1",
+      "goal_id": "goal-20261023-root-h-mutation-base-v2-authorized",
+      "root_id": "root-h-mutation-base-v2-authorized-20261023"
+    },
     "write_paths": [
       "scripts/verify-workspace.sh",
       "tests/scripts/test_verify_workspace_source_authorization.py"
@@ -47,5 +46,10 @@
     "historical_source_presence_authorized": false,
     "history_rewritten": false,
     "prior_records_rewritten": false
-  }
+  },
+  "record_id": "current-write-transfer-root-h-v2-authorized-20261023-v1-schema-corrected",
+  "record_type": "OWNER_AUTHORIZED_AUTHORITY_NORMALIZATION_AMENDMENT",
+  "relationship": "CORRECTIVE_PROSPECTIVE_CURRENT_WRITE_TRANSFER",
+  "schema_version": "portfolio-authority-normalization-amendment.v1",
+  "status": "OWNER_AUTHORIZED"
 }
