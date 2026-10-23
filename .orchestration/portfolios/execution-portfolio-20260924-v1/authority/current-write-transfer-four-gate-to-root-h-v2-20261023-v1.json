@@ -1,0 +1,47 @@
+{
+  "schema_version": "portfolio-authority-normalization-amendment.v1",
+  "record_type": "OWNER_AUTHORIZED_AUTHORITY_NORMALIZATION_AMENDMENT",
+  "record_id": "current-write-transfer-four-gate-to-root-h-v2-20261023-v1",
+  "status": "OWNER_AUTHORIZED",
+  "amendment_ordinal": 16,
+  "amends": {
+    "amended_record_blob_sha": "9f945a80b45ed16b4ae32f78435992035ba6314c"
+  },
+  "amends_record_blob_sha": "9f945a80b45ed16b4ae32f78435992035ba6314c",
+  "applied_on": "2026-10-23",
+  "relationship": "ADDITIVE_PROSPECTIVE_CURRENT_WRITE_TRANSFER",
+  "authorization_source": "Direct Owner Authorization — ROOT-H V2 ADMIN ACTIVATION AND BOUNDED IMPLEMENTATION (2026-10-23). Exact-path prospective sequential transfer only; no historical permission or source-presence claim.",
+  "current_write_transfer": {
+    "schema_version": "portfolio-current-write-transfer.v1",
+    "record_type": "OWNER_AUTHORIZED_CURRENT_WRITE_TRANSFER",
+    "effective_scope": "PROSPECTIVE_CURRENT_WRITE_ONLY",
+    "owner_authorization": {
+      "decision_id": "OWNER-DIRECTIVE-2026-10-23-ROOT-H-V2",
+      "prospective": true
+    },
+    "predecessor": {
+      "root_id": "root-four-gate-synthetic-convergence-20261023",
+      "goal_id": "goal-20261023-four-gate-synthetic-convergence",
+      "branch": "integration/four-gate-synthetic-convergence-20261023-v1"
+    },
+    "successor": {
+      "root_id": "root-h-mutation-base-v2-20261023",
+      "goal_id": "goal-20261023-root-h-mutation-base-v2",
+      "branch": "execution/root-h-mutation-base-v2-20261023-v1"
+    },
+    "previous_transfer_record_blob_sha": "2a272af8ce22bf9d3221c67225a4b7c1675d9f9f",
+    "sequence": 8,
+    "write_paths": [
+      "scripts/verify-workspace.sh",
+      "tests/scripts/test_verify_workspace_source_authorization.py"
+    ]
+  },
+  "historical_source_presence_modified": false,
+  "preserves": {
+    "canonical_main_integration_authorized": false,
+    "gate_promotion_authorized": false,
+    "historical_source_presence_authorized": false,
+    "history_rewritten": false,
+    "prior_records_rewritten": false
+  }
+}
