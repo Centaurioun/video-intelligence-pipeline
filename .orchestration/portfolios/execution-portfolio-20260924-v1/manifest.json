@@ -6936,7 +6936,7 @@
     "record_path": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/root-expansion-root-h-owner-witness-synthetic-20261023-v1.json",
     "record_blob_sha": "20e89d11405d6f7bbc0dddaf6e84bf9e9e661a1a",
     "task_packet_path": ".orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20261023-root-h-owner-witness-synthetic/task-packet.json",
-    "task_packet_blob_sha": "16b81777d1ed3ea0bc4bd3e54f5266c1ad7f1bfd",
+    "task_packet_blob_sha": "f492f8c63bc2abbb4d20af68ccf4b0d3d02bba9c",
     "observation_path": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/root-h-mutation-base-observation-root-h-owner-witness-synthetic-20261023-v1.json",
     "observation_blob_sha": "bd33fbe194a5874a2cb2bdf1c530e613b72edbbf",
     "transfer_path": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/current-write-transfer-root-h-v2-authorized-to-owner-witness-synthetic-20261024-v1.json",
