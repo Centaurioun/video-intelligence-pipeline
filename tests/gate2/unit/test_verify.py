@@ -425,6 +425,38 @@ def test_v2_unavailable_reason_remains_not_observed_without_evidence_class(tmp_p
     assert not Draft202012Validator(schema).is_valid(inferred)
 
 
+def test_v2_schema_rejects_observation_shapes_runtime_verifier_rejects(bound_pair):
+    contract, evidence, root = bound_pair
+    schema = json.loads(Path("schemas/gate2/verification-evidence.v2.json").read_text(encoding="utf-8"))
+    validator = Draft202012Validator(schema)
+    identity_keys = (
+        "metric_id", "repetition", "status", "value", "unit", "dependency_id",
+        "evidence_class", "carrier_path", "carrier_sha256", "dependency_heads",
+        "candidate", "preregistration_digest", "freeze_digest", "workload_digest",
+        "config_digest", "fault_schedule_digest",
+    )
+
+    measured_without_carrier = _as_v2_reason_evidence(evidence, contract)
+    item = measured_without_carrier["observations"][0]
+    item.update(value=None, evidence_class=None, carrier_path=None, carrier_sha256=None)
+    item["reason_provenance"]["evidence_identity"] = {
+        key: copy.deepcopy(item[key]) for key in identity_keys
+    }
+    assert verify_evidence(measured_without_carrier, contract, carrier_root=root)["verified"] is False
+    assert not validator.is_valid(measured_without_carrier)
+
+    not_observed_with_carrier = _as_v2_reason_evidence(evidence, contract)
+    item = not_observed_with_carrier["observations"][0]
+    item.update(status="NOT_OBSERVED", value=125, evidence_class="MEASURED")
+    item["reason_provenance"]["state"] = "UNAVAILABLE"
+    item["reason_provenance"]["reason_code"] = "SOURCE_UNAVAILABLE"
+    item["reason_provenance"]["evidence_identity"] = {
+        key: copy.deepcopy(item[key]) for key in identity_keys
+    }
+    assert verify_evidence(not_observed_with_carrier, contract, carrier_root=root)["verified"] is False
+    assert not validator.is_valid(not_observed_with_carrier)
+
+
 def test_v2_does_not_upgrade_historical_not_observed_evidence(tmp_path):
     contract, evidence = _f01_bound_evidence(tmp_path)
     historical = copy.deepcopy(evidence)

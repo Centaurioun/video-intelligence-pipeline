@@ -85,8 +85,30 @@
         "reason_provenance": {"$ref": "#/$defs/reasonProvenance"}
       },
       "allOf": [
-        {"if": {"properties": {"status": {"const": "MEASURED"}}}, "then": {"properties": {"reason_provenance": {"properties": {"state": {"const": "MEASURED"}}}}}},
-        {"if": {"properties": {"status": {"const": "NOT_OBSERVED"}}}, "then": {"properties": {"reason_provenance": {"properties": {"state": {"const": "UNAVAILABLE"}}}}}}
+        {
+          "if": {"properties": {"status": {"const": "MEASURED"}}},
+          "then": {
+            "properties": {
+              "reason_provenance": {"properties": {"state": {"const": "MEASURED"}}},
+              "evidence_class": {"const": "MEASURED"},
+              "value": {"type": "number"},
+              "carrier_path": {"type": "string", "minLength": 1},
+              "carrier_sha256": {"$ref": "#/$defs/sha256"}
+            }
+          }
+        },
+        {
+          "if": {"properties": {"status": {"const": "NOT_OBSERVED"}}},
+          "then": {
+            "properties": {
+              "reason_provenance": {"properties": {"state": {"const": "UNAVAILABLE"}}},
+              "evidence_class": {"type": "null"},
+              "value": {"type": "null"},
+              "carrier_path": {"type": "null"},
+              "carrier_sha256": {"type": "null"}
+            }
+          }
+        }
       ]
     }
   }
