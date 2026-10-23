@@ -1812,6 +1812,23 @@ def test_malformed_current_domains_fail_closed():
         _, out, _ = run_script(repo)
         assert classes(out)["src/gate0/module.py"] == "UNAUTHORIZED", domain
 
+    duplicate_domain = "src/gate0/module.py"
+    repo = make_repo()
+    witness = write_blob(repo, "owner implementation authorization\n")
+    slot, packet = positive_root_slot(
+        G0_ROOT, G0_BRANCH, [duplicate_domain, duplicate_domain], witness_blob=witness)
+    packet["goal_dir"] = goal_dir_for(G0_ROOT)
+    build_authority(
+        repo, baseline_files={"README.md": "r\n"},
+        root_slots=[slot], task_packets={G0_ROOT: packet},
+        process_index_blob={"gate0_rev18_authority": [
+            {"role": "OWNER_IMPLEMENTATION_AUTHORIZATION", "blob_sha": witness}]},
+    )
+    track(repo, duplicate_domain)
+    run(repo, "checkout", "-q", "-b", G0_BRANCH)
+    _, out, _ = run_script(repo)
+    assert classes(out)[duplicate_domain] == "UNAUTHORIZED"
+
 
 def test_exact_transfer_does_not_restore_descendant_write_authority():
     path = "src/gate2/verify.py"
@@ -2029,6 +2046,16 @@ def test_transfer_noncanonical_paths_deny():
         )
         _, out, _ = _run_transfer_fixture(repo, ROOT_G0_SUCCESSOR_BRANCH)
         assert "SOURCE-AUTH DENY" in out, malformed_path
+
+    conditional_predecessor = "src/gate0/** if justified"
+    repo = _current_write_transfer_fixture(
+        (ROOT_C, ROOT_C_GOAL, ROOT_C_BRANCH),
+        (ROOT_G0_SUCCESSOR, ROOT_G0_SUCCESSOR_GOAL, ROOT_G0_SUCCESSOR_BRANCH),
+        "src/gate0/feasibility/macos_stage_b_evidence_s8.py",
+        predecessor_domains=[conditional_predecessor],
+    )
+    _, out, _ = _run_transfer_fixture(repo, ROOT_G0_SUCCESSOR_BRANCH)
+    assert "SOURCE-AUTH DENY" in out, conditional_predecessor
 
 
 def test_transfer_malformed_or_stale_chain_denies():

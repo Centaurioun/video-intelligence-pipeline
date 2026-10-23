@@ -690,32 +690,11 @@ def _exact_transfer_paths(value):
 
 
 def _validated_transfer_domains(value):
-    """Accept exact predecessor paths or one terminal recursive scope only."""
-    if not isinstance(value, (list, tuple)) or not value:
-        raise Deny("current-write transfer predecessor domains are missing")
-    domains = []
-    for domain in value:
-        if not isinstance(domain, str) or not domain:
-            raise Deny("current-write transfer predecessor domain is malformed")
-        normalized = domain.split(" if justified")[0].strip()
-        recursive = normalized.endswith("/**")
-        path = normalized[:-3] if recursive else normalized
-        if (not path.startswith(("src/", "tests/", "schemas/", "scripts/", "docs/"))
-                or path.endswith("/") or "\\" in path or "//" in path
-                or any(part in ("", ".", "..") for part in path.split("/"))
-                or any(char in path for char in "*?[]")
-                or (not recursive and normalized.endswith("/**"))
-                or normalized in domains):
-            raise Deny("current-write transfer predecessor domain is malformed")
-        domains.append(normalized)
-    return domains
-
-
-def _transfer_domain_covers(domain, exact_path):
-    if domain.endswith("/**"):
-        prefix = domain[:-3]
-        return exact_path == prefix or exact_path.startswith(prefix + "/")
-    return exact_path == domain
+    """Parse transfer predecessors with the same strict prospective syntax."""
+    try:
+        return _validated_current_write_domains(value)
+    except Deny as denial:
+        raise Deny("current-write transfer predecessor domain is malformed") from denial
 
 
 def validated_current_write_transfers(manifest, record, amendments, commit):
@@ -795,7 +774,7 @@ def validated_current_write_transfers(manifest, record, amendments, commit):
         predecessor_domains = _validated_transfer_domains(old_domains)
         expected_overlap = {
             path for path in new_exact_paths
-            if any(_transfer_domain_covers(domain, path)
+            if any(_current_write_domain_matches(path, [domain])
                    for domain in predecessor_domains)
         }
         already_transferred = {
