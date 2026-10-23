@@ -60,7 +60,7 @@
 
 **Interfaces:**
 - Produces: `parse_strict_json(raw: bytes) -> Mapping[str, Any]`, `canonical_jcs(value: Mapping[str, Any]) -> bytes`, `consumer_intent_digest(intent: Mapping[str, Any]) -> str`, `signed_decision_bytes(decision: Mapping[str, Any]) -> bytes`.
-- Consumes: exact closed intent/decision schema and domain `b"VIP-ROOT-H\\x00ACCEPTED-AS-MUTATION-BASE\\x00v1\\x00"`.
+- Consumes: exact closed intent/decision schema and domain `b"VIP-ROOT-H\x00ACCEPTED-AS-MUTATION-BASE\x00v1\x00"`.
 
 - [ ] Write RED tests `test_intent_digest_canonical_and_acyclic`, `test_owner_decision_jcs_interop_vectors`, `test_duplicate_json_and_noncanonical_paths_denied`. Assert known RFC8785 interoperability vectors; intent excludes final packet/decision refs, decision digest is independent of packet.
 - [ ] Run `PYTHONDONTWRITEBYTECODE=1 python3 -m pytest -q -p no:cacheprovider tests/scripts/test_root_h_owner_witness.py -k 'intent or jcs or duplicate'`; capture initial meaningful RED.

@@ -34,12 +34,12 @@ Separate GitHub repositories alone do **not** establish (2) or (3). Require inde
 Use **raw Ed25519 detached signatures** (RFC 8032) over exact bytes, not OpenSSH `SSHSIG`, unless a separate interoperable wire-format decision is documented. The approved architecture fixes Ed25519, not a pre-existing production private-key format.
 
 ```text
-signed_bytes = b"VIP-ROOT-H\\x00ACCEPTED-AS-MUTATION-BASE\\x00v1\\x00"
+signed_bytes = b"VIP-ROOT-H\x00ACCEPTED-AS-MUTATION-BASE\x00v1\x00"
              + RFC8785_JCS(decision)
 signature = Ed25519.sign(owner_private_key, signed_bytes)
 ```
 
-The displayed `\\x00` denotes **single NUL bytes** on wire (not four printable characters). Parse JSON using a strict UTF-8/I-JSON decoder: reject duplicate property names, invalid numbers, improper Unicode, extra schema fields and unknown signing algorithms. Use RFC 8785 JCS exactly (including UTF-16 property-key ordering); never substitute Python `sort_keys=True` as equivalent. Reject any object whose required canonical byte representation cannot be established deterministically.
+The displayed `\x00` denotes **single NUL bytes** on wire (not four printable characters). Parse JSON using a strict UTF-8/I-JSON decoder: reject duplicate property names, invalid numbers, improper Unicode, extra schema fields and unknown signing algorithms. Use RFC 8785 JCS exactly (including UTF-16 property-key ordering); never substitute Python `sort_keys=True` as equivalent. Reject any object whose required canonical byte representation cannot be established deterministically.
 
 Decision envelope: closed `{"format":"vip-owner-ed25519-v1","key_id":"<trusted fingerprint identifier>","decision":{...},"signature_b64":"..."}` with a canonical Base64 encoding and explicit no-extra-field rule. The `key_id` is only a selector of an already trusted, active, separately provisioned key; an envelope-supplied key is not trusted.
 
