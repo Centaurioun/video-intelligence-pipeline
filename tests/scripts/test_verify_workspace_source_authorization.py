@@ -21,6 +21,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from pathlib import Path
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO_ROOT = os.path.dirname(os.path.dirname(HERE))
@@ -49,6 +50,10 @@ PACKET_SCHEMA = "execution-root-task-packet.v1"
 EXPANSION_SCHEMA = "portfolio-root-expansion-authorization.v1"
 EXPANSION_TYPE = "OWNER_AUTHORIZED_ROOT_EXPANSION"
 EXPANSION_PORTFOLIO = "execution-portfolio-20260924-v1"
+MUTATION_SCHEMA_PATH = (
+    ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/"
+    "schemas/root-h-mutation-task-packet.v1.schema.json"
+)
 
 SANDBOX: list[str] = []
 
@@ -296,6 +301,28 @@ def report_path_lines(stdout):
     return out
 
 
+def mutation_path_lines(stdout):
+    out = []
+    for line in stdout.splitlines():
+        if not line.startswith("SOURCE-MUTATION-AUTH path="):
+            continue
+        body = line[len("SOURCE-MUTATION-AUTH "):]
+        m = re.match(r'^path=(".*") status=([A-Z_]+)$', body)
+        assert m, f"malformed source-mutation path line: {line!r}"
+        out.append((json.loads(m.group(1)), m.group(2)))
+    return out
+
+
+def load_embedded_resolver():
+    embedded = open(SCRIPT_PATH).read()
+    start_marker = "python3 - \"$@\" <<'SOURCE_AUTH_PY'\n"
+    start = embedded.index(start_marker) + len(start_marker)
+    end = embedded.index("\nSOURCE_AUTH_PY\n", start)
+    namespace = {"__name__": "root_h_test_resolver"}
+    exec(embedded[start:end], namespace)
+    return namespace
+
+
 def post_baseline_source(source_id, observed, domains, *, pointer="/values"):
     """One post-baseline source entry with a self-consistent citation."""
     return {
@@ -375,6 +402,7 @@ def build_authority(
     denial_roots=None,
     process_index_blob=None,
     current_authority_roots=None,
+    current_write_transfers=None,
     extra_files=None,
 ):
     """Build a synthetic authority tree mirroring real supported shapes.
@@ -534,6 +562,7 @@ def build_authority(
     assert len(ordinals) == amendments, "amend_ordinals must cover every amendment"
 
     amendments_entries = []
+    previous_transfer_blob = None
     for i in range(amendments):
         ordinal = ordinals[i]
         name = AMENDMENT_NAME if i == 0 else f"amendment-{i}.json"
@@ -548,8 +577,15 @@ def build_authority(
             "amendment_ordinal": ordinal,
             "amends": {"amended_record_blob_sha": link_record},
         }
+        if current_write_transfers and i < len(current_write_transfers):
+            transfer = dict(current_write_transfers[i])
+            if transfer.get("previous_transfer_record_blob_sha") == "__PREVIOUS_TRANSFER_BLOB__":
+                transfer["previous_transfer_record_blob_sha"] = previous_transfer_blob
+            record["current_write_transfer"] = transfer
         write_json_file(repo, apath, record)
         asha = write_json_blob(repo, record)
+        if "current_write_transfer" in record:
+            previous_transfer_blob = asha
         auth_paths.append(apath)
 
         entry = {
@@ -605,10 +641,143 @@ def build_authority(
     write_json_file(repo, MANIFEST_REL, manifest)
     auth_paths.append(MANIFEST_REL)
 
+    comparison_base = must(repo, "rev-parse", "HEAD")
     commit = commit_isolated(repo, auth_paths, "authority")
     if create_ref:
         run(repo, "update-ref", "refs/heads/" + CANONICAL_REF, commit)
+        run(repo, "update-ref", "refs/remotes/origin/main", comparison_base)
     return manifest
+
+
+def mutation_fixture(repo_path="src/gate0/example.py", domain="src/gate0/**",
+                     mutation_base_override=None, slot_base_override=None,
+                     implementation_base_override=None, non_ancestor_base=False):
+    """Build a synthetic exact current-write task with an immutable base."""
+    repo = make_repo()
+    track(repo, repo_path, "before\n")
+    run(repo, "commit", "-q", "-m", "source base")
+    base = must(repo, "rev-parse", "HEAD")
+    tree = must(repo, "rev-parse", base + "^{tree}")
+    if non_ancestor_base:
+        empty = run(repo, "mktree", input="").stdout.strip()
+        env = dict(os.environ)
+        env.update({
+            "GIT_AUTHOR_NAME": "Root H Tests",
+            "GIT_AUTHOR_EMAIL": "root-h@example.invalid",
+            "GIT_COMMITTER_NAME": "Root H Tests",
+            "GIT_COMMITTER_EMAIL": "root-h@example.invalid",
+        })
+        mutation_base_override = run(
+            repo, "commit-tree", empty, "-m", "orphan mutation base", env=env
+        ).stdout.strip()
+        slot_base_override = mutation_base_override
+        implementation_base_override = mutation_base_override
+        tree = empty
+    slot_base = slot_base_override or base
+    implementation_base = implementation_base_override or base
+    mutation_base = mutation_base_override or base
+    if mutation_base_override is not None:
+        tree = run(repo, "rev-parse", mutation_base + "^{tree}", check=False).stdout.strip() or tree
+    root_id = "root-mutation-fixture"
+    goal_id = "goal-mutation-fixture"
+    branch = "execution/mutation-fixture"
+    expansion_path = f"{AUTH_DIR}/root-expansion-mutation-fixture.json"
+    schema_path = (
+        f"{AUTH_DIR}/schemas/root-h-mutation-task-packet.v1.schema.json"
+    )
+    slot, packet = positive_root_slot(
+        root_id, branch, [domain], owner_on="2026-10-23",
+        authorization_ref=expansion_path)
+    slot.update({
+        "goal_id": goal_id,
+        "base_sha": slot_base,
+        "mutation_base_sha": mutation_base,
+        "exclusive_write_paths_or_domains": [domain],
+        "current_implementation_write_authorized": True,
+        "historical_source_presence_authorized": False,
+        "canonical_main_integration_authorized": False,
+        "gate_promotion_authorized": False,
+        "wildcard_source_grants_authorized": False,
+    })
+    packet.update({
+        "goal_dir": "goal-mutation-fixture",
+        "goal_id": goal_id,
+        "task_id": "ROOT-H-MUTATION-ADMISSION",
+        "portfolio_id": "execution-portfolio-20260924-v1",
+        "branch": branch,
+        "base_sha": implementation_base,
+        "root_base_sha": base,
+        "implementation_base_sha": implementation_base,
+        "mutation_base_sha": mutation_base,
+        "mutation_base_schema": "root-h-mutation-base.v1",
+        "mutation_base_schema_path": MUTATION_SCHEMA_PATH,
+        "mutation_base_selection": {
+            "source_ref": "refs/remotes/origin/main",
+            "commit_sha": mutation_base,
+            "tree_sha": tree,
+            "policy": "VERIFIED_CANONICAL_MAIN_ONLY_NO_UNACCEPTED_PR",
+            "observed_after_fresh_fetch": True,
+            "selected_at": "2026-10-23",
+        },
+        "authorized_by_owner_on": "2026-10-23",
+        "current_implementation_write_authorized": True,
+        "implementation_authorized": True,
+        "direct_product_mutation_authorized": True,
+        "historical_source_presence_authorized": False,
+        "canonical_main_integration_authorized": False,
+        "gate_promotion_authorized": False,
+        "wildcard_source_grants_authorized": False,
+        "exclusive_write_paths_or_domains_state": "EXACT_PATHS_ONLY",
+        "exclusive_write_paths_or_domains": [domain],
+        "product_paths": [repo_path],
+        "test_paths": [],
+        "source_mutation_scope": "SYNTHETIC_TEST_FIXTURE_ONLY",
+        "authorization_ref": expansion_path,
+        "assigned_writer": {
+            "thread_id": "synthetic-test-writer",
+            "host_id": "local",
+            "worktree_path": repo,
+            "branch": branch,
+            "base_sha": implementation_base,
+        },
+    })
+    if mutation_base_override is not None:
+        packet["mutation_base_sha"] = mutation_base_override
+        packet["mutation_base_selection"]["commit_sha"] = mutation_base_override
+    schema_properties = {}
+    for key, value in packet.items():
+        if key == "mutation_base_selection":
+            schema_properties[key] = {
+                "type": "object",
+                "required": list(value),
+                "properties": {name: {"const": item} for name, item in value.items()},
+                "additionalProperties": False,
+            }
+        else:
+            schema_properties[key] = {"const": value}
+    schema = {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "$id": "root-h-mutation-task-packet.v1",
+        "type": "object",
+        "required": list(packet),
+        "properties": schema_properties,
+        "additionalProperties": False,
+    }
+    expansion = {
+        "schema_version": EXPANSION_SCHEMA,
+        "record_type": EXPANSION_TYPE,
+        "portfolio_id": EXPANSION_PORTFOLIO,
+        "roots": [{"root_id": root_id, "goal_id": goal_id, "branch": branch}],
+    }
+    build_authority(
+        repo,
+        baseline_files={Path(repo_path).relative_to("src").as_posix(): "before\n"},
+        root_slots=[slot],
+        task_packets={root_id: packet},
+        extra_files={expansion_path: expansion, schema_path: schema},
+    )
+    run(repo, "checkout", "-q", "-b", branch)
+    return repo, repo_path, root_id
 
 
 def goal_dir_for(root_id):
@@ -989,6 +1158,25 @@ def test_amendment_ordinals_one_then_two_accepted():
     rep = parse_report(out)
     assert rep.get("amendment1") and rep.get("amendment2")
 
+def test_secret_scan_ignores_task_names_but_rejects_sk_key_shape():
+    """The `sk-` detector must not match the tail of ordinary `task-` text."""
+    task_repo = make_repo()
+    build_authority(task_repo, baseline_files={"README.md": "r\n"})
+    track(task_repo, "docs/task-fixture.md",
+          '"path": ".orchestration/area-control/C/ledger/'
+          'c05-areaC-review-task-packet-20261007-0002.json"\n'
+          "task-implementation-authorization-workspace-verifier\n")
+    _, out, err = run_script(task_repo)
+    assert "PASS  high-confidence secret scan has no tracked-file matches" in out
+    assert "FAIL  high-confidence secret scan matched file(s):" not in (out + err)
+
+    secret_repo = make_repo()
+    build_authority(secret_repo, baseline_files={"README.md": "r\n"})
+    track(secret_repo, "docs/secret-fixture.md",
+          "sk-" + "A" * 24 + "\nOPENAI_API_KEY=sk-" + "B" * 24 + "\n")
+    _, out, err = run_script(secret_repo)
+    assert "FAIL  high-confidence secret scan matched file(s):" in (out + err)
+
 def test_cited_blob_object_missing_denies():
     """H-P3-2: a genuinely ABSENT exact cited object must DENY.
 
@@ -1176,7 +1364,7 @@ def test_positive_current_chain_authorizes_exact_domain_path():
         {"role": "OWNER_IMPLEMENTATION_AUTHORIZATION", "blob_sha": witness},
     ]}
     slot, packet = positive_root_slot(
-        G0_ROOT, G0_BRANCH, ["src/gate0/"], witness_blob=witness)
+        G0_ROOT, G0_BRANCH, ["src/gate0/**"], witness_blob=witness)
     packet["goal_dir"] = goal_dir_for(G0_ROOT)
     build_authority(
         repo, baseline_files={"README.md": "r\n"},
@@ -1221,7 +1409,7 @@ def test_positive_chain_via_owner_marker_authorizes():
 def test_explicit_false_denies_current_write():
     repo = make_repo()
     witness = write_blob(repo, "w\n")
-    slot, packet = positive_root_slot(G0_ROOT, G0_BRANCH, ["src/gate0/"],
+    slot, packet = positive_root_slot(G0_ROOT, G0_BRANCH, ["src/gate0/**"],
                                       witness_blob=witness)
     packet["goal_dir"] = goal_dir_for(G0_ROOT)
     build_authority(
@@ -1268,7 +1456,7 @@ def test_reservation_only_never_grants_current_write():
 def test_path_outside_positive_domain_is_unauthorized():
     repo = make_repo()
     witness = write_blob(repo, "w\n")
-    slot, packet = positive_root_slot(G0_ROOT, G0_BRANCH, ["src/gate0/"],
+    slot, packet = positive_root_slot(G0_ROOT, G0_BRANCH, ["src/gate0/**"],
                                       witness_blob=witness)
     packet["goal_dir"] = goal_dir_for(G0_ROOT)
     build_authority(
@@ -1296,7 +1484,7 @@ def test_owner_expansion_with_unrelated_root_denies():
         "roots": [{"root_id": "root-someone-else", "branch": D_BRANCH}],
     }
     slot, packet = positive_root_slot(
-        D_ROOT, D_BRANCH, ["src/gate3/"],
+        D_ROOT, D_BRANCH, ["src/gate3/**"],
         owner_on="2026-09-24", authorization_ref=ref)
     packet["goal_dir"] = goal_dir_for(D_ROOT)
     build_authority(repo, baseline_files={"README.md": "r\n"},
@@ -1311,7 +1499,7 @@ def _expansion_fixture(expansion, *, packet_overrides=None):
     repo = make_repo()
     ref = f"{AUTH_DIR}/root-expansion-authorization-20260924-v1.json"
     slot, packet = positive_root_slot(
-        D_ROOT, D_BRANCH, ["src/gate3/"],
+        D_ROOT, D_BRANCH, ["src/gate3/**"],
         owner_on="2026-09-24", authorization_ref=ref)
     packet["goal_dir"] = goal_dir_for(D_ROOT)
     packet.update(packet_overrides or {})
@@ -1396,6 +1584,933 @@ def test_task_packet_root_branch_mismatch_denies_current():
     run(repo, "checkout", "-q", "-b", G0_BRANCH)
     rc, out, err = run_script(repo)
     assert classes(out)["src/gate0/x.py"] == "UNAUTHORIZED"
+
+
+ROOT_C = "root-c-wp10-s8-current-write"
+ROOT_C_GOAL = "goal-20261022-root-c-wp10-s8-current-write"
+ROOT_C_BRANCH = "execution/root-c-wp10-offline-20261021T230116Z-69498"
+ROOT_G0_SUCCESSOR = "root-g0-r11-n5-lifecycle-20261022"
+ROOT_G0_SUCCESSOR_GOAL = "goal-20261022-g0-r11-n5-lifecycle"
+ROOT_G0_SUCCESSOR_BRANCH = "execution/g0-r11-n5-lifecycle-repair-20261022-v1"
+ROOT_G0_SUCCESSOR_ALT = "root-g0-r11-r12-alt-successor-20261022"
+ROOT_G0_SUCCESSOR_ALT_GOAL = "goal-20261022-g0-r11-r12-alt-successor"
+ROOT_G0_SUCCESSOR_ALT_BRANCH = "execution/g0-r11-r12-alt-successor-20261022-v1"
+ROOT_GAP_C = "root-g2-gap-c-attempt4-current-write-20261022"
+ROOT_GAP_C_GOAL = "goal-20261022-g2-gap-c-attempt4-current-write"
+ROOT_GAP_C_BRANCH = "execution/g2-gap-c-attempt4-20261022-v1"
+ROOT_GAP_D = "root-g2-gap-d-reason-provenance-20261022"
+ROOT_GAP_D_GOAL = "goal-20261022-g2-gap-d-reason-provenance"
+ROOT_GAP_D_BRANCH = "execution/g2-gap-d-reason-provenance-successor-20261022-v1"
+
+
+def _current_write_transfer_fixture(
+    old_identity, new_identity, exact_path, *, transfer_overrides=None,
+    baseline_files=None, sources=None, transfer_previous=None, transfer_repeat=False,
+    transfer_owner_authorized=True, transfer_owner_missing=False,
+    include_predecessor_record_root=True,
+    successor_domains=None, second_successor_identity=None,
+    second_transfer_path=None, second_successor_domains=None,
+    third_transfer_predecessor_identity=None, third_transfer_paths=None,
+    predecessor_domains=None, transfer_paths=None,
+    track_exact=True,
+):
+    old_root, old_goal, old_branch = old_identity
+    new_root, new_goal, new_branch = new_identity
+    repo = make_repo()
+    expansion_path = f"{AUTH_DIR}/transfer-expansion.json"
+    old_slot = {
+        "root_id": old_root, "root_branch": old_branch, "goal_id": old_goal,
+    }
+    old_packet = {
+        "schema_version": PACKET_SCHEMA, "root_id": old_root,
+        "root_branch": old_branch, "goal_id": old_goal, "goal_dir": old_goal,
+        "exclusive_write_paths_or_domains": list(predecessor_domains or (
+            [exact_path, second_transfer_path]
+            if second_transfer_path else [exact_path]
+        )),
+        "authorized_by_owner_on": "2026-10-22",
+        "authorization_ref": expansion_path,
+    }
+    new_slot = {
+        "root_id": new_root, "root_branch": new_branch, "goal_id": new_goal,
+    }
+    new_packet = {
+        "schema_version": PACKET_SCHEMA, "root_id": new_root,
+        "root_branch": new_branch, "goal_id": new_goal, "goal_dir": new_goal,
+        "exclusive_write_paths_or_domains": list(successor_domains or [exact_path]),
+        "authorized_by_owner_on": "2026-10-22",
+        "authorization_ref": expansion_path,
+    }
+    transfer = {
+        "schema_version": "portfolio-current-write-transfer.v1",
+        "record_type": "OWNER_AUTHORIZED_CURRENT_WRITE_TRANSFER",
+        "effective_scope": "PROSPECTIVE_CURRENT_WRITE_ONLY",
+        "sequence": 1,
+        "previous_transfer_record_blob_sha": transfer_previous,
+        "owner_authorization": {
+            "decision_id": "owner-directive-2026-10-22-four-gate-engineering",
+            "prospective": True,
+        },
+        "predecessor": {
+            "root_id": old_root, "goal_id": old_goal, "branch": old_branch,
+        },
+        "successor": {
+            "root_id": new_root, "goal_id": new_goal, "branch": new_branch,
+        },
+        "write_paths": list(transfer_paths or [exact_path]),
+    }
+    transfer.update(transfer_overrides or {})
+    if transfer_owner_missing:
+        transfer.pop("owner_authorization", None)
+    transfers = [transfer]
+    if transfer_repeat:
+        repeated = dict(transfer)
+        repeated["sequence"] = 2
+        repeated["previous_transfer_record_blob_sha"] = "__PREVIOUS_TRANSFER_BLOB__"
+        if second_successor_identity:
+            alt_root, alt_goal, alt_branch = second_successor_identity
+            repeated["successor"] = {
+                "root_id": alt_root, "goal_id": alt_goal, "branch": alt_branch,
+            }
+        if second_transfer_path:
+            repeated["write_paths"] = [second_transfer_path]
+        transfers.append(repeated)
+    if third_transfer_predecessor_identity:
+        repeated = dict(transfer)
+        repeated["sequence"] = 3
+        repeated["previous_transfer_record_blob_sha"] = "__PREVIOUS_TRANSFER_BLOB__"
+        prior_root, prior_goal, prior_branch = third_transfer_predecessor_identity
+        repeated["predecessor"] = {
+            "root_id": prior_root, "goal_id": prior_goal, "branch": prior_branch,
+        }
+        if second_successor_identity:
+            alt_root, alt_goal, alt_branch = second_successor_identity
+            repeated["successor"] = {
+                "root_id": alt_root, "goal_id": alt_goal, "branch": alt_branch,
+            }
+        repeated["write_paths"] = list(third_transfer_paths or [])
+        transfers.append(repeated)
+    successor_slots = [new_slot]
+    successor_packets = {new_root: new_packet}
+    successor_authorities = [
+        {"root_id": new_root, "implementation_authorized": True},
+    ]
+    successor_expansion_roots = [
+        {"root_id": new_root, "branch": new_branch, "goal_id": new_goal},
+    ]
+    if second_successor_identity:
+        alt_root, alt_goal, alt_branch = second_successor_identity
+        alt_packet = {
+            "schema_version": PACKET_SCHEMA, "root_id": alt_root,
+            "root_branch": alt_branch, "goal_id": alt_goal,
+            "goal_dir": alt_goal,
+            "exclusive_write_paths_or_domains": list(
+                second_successor_domains or [second_transfer_path or exact_path]),
+            "authorized_by_owner_on": "2026-10-22",
+            "authorization_ref": expansion_path,
+        }
+        successor_slots.append({
+            "root_id": alt_root, "root_branch": alt_branch, "goal_id": alt_goal,
+        })
+        successor_packets[alt_root] = alt_packet
+        successor_authorities.append({
+            "root_id": alt_root, "implementation_authorized": True,
+        })
+        successor_expansion_roots.append({
+            "root_id": alt_root, "branch": alt_branch, "goal_id": alt_goal,
+        })
+    build_authority(
+        repo, baseline_files=baseline_files or {"README.md": "r\n"},
+        sources=sources,
+        root_slots=[old_slot, *successor_slots],
+        task_packets={old_root: old_packet, **successor_packets},
+        current_authority_roots=[
+            *([{"root_id": old_root, "implementation_authorized": True}]
+              if include_predecessor_record_root else []),
+            *successor_authorities,
+        ],
+        amendments=len(transfers),
+        amend_status=STATUS_OK if transfer_owner_authorized else "NOT_OWNER_AUTHORIZED",
+        current_write_transfers=transfers,
+        extra_files={expansion_path: {
+            "schema_version": EXPANSION_SCHEMA,
+            "record_type": EXPANSION_TYPE,
+            "portfolio_id": EXPANSION_PORTFOLIO,
+            "roots": [
+                {"root_id": old_root, "branch": old_branch, "goal_id": old_goal},
+                *successor_expansion_roots,
+            ],
+        }},
+    )
+    if track_exact:
+        track(repo, exact_path)
+    return repo
+
+
+def _source_dependency_fixture(*, dependency_root_id=None, dependency_branch_ref=None,
+                              dependency_blob=None, bind_candidate=True,
+                              dependency_entries=None, duplicate_owner_goal=None,
+                              dependency_packet_goal=None, dependency_path=None,
+                              current_domains=None, dependency_domains=None):
+    """Build a task branch that consumes an exact source from an authorized
+    dependency candidate without owning that source path for writes."""
+    repo = make_repo()
+    dependency_root = "root-g1-three-arm-harness-cli"
+    dependency_goal = "goal-20261022-g1-three-arm-harness-cli"
+    dependency_branch = "execution/g1-three-arm-harness-cli-20261022-v1"
+    current_root = "root-g1-b17-sample-plan-validation-20261022"
+    current_goal = "goal-20261022-g1-b17-sample-plan-validation"
+    current_branch = "execution/g1-b17-sample-plan-validation-20261022-v1"
+    dependency_path = dependency_path or "src/gate1/three_arm_compat.py"
+    current_path = "src/gate1/sample_plan.py"
+
+    track(repo, dependency_path, "def accepted_dependency(): return True\n")
+    run(repo, "commit", "-q", "-m", "authorized dependency source")
+    dependency_commit = must(repo, "rev-parse", "HEAD")
+    run(repo, "branch", dependency_branch, dependency_commit)
+    run(repo, "checkout", "-q", "-b", current_branch, dependency_commit)
+    track(repo, current_path, "def current_task_source(): return True\n")
+    run(repo, "commit", "-q", "-m", "current task source")
+    exact_dependency_blob = must(repo, "rev-parse", f"{dependency_commit}:{dependency_path}")
+
+    expansion_path = f"{AUTH_DIR}/dependency-expansion.json"
+    dep_slot, dep_packet = positive_root_slot(
+        dependency_root, dependency_branch,
+        dependency_domains or [dependency_path],
+        owner_on="2026-10-22", authorization_ref=expansion_path)
+    dep_slot["goal_id"] = dependency_goal
+    dep_packet.update({"goal_id": dependency_goal, "goal_dir": dependency_goal})
+    if dependency_packet_goal is not None:
+        dep_packet["goal_id"] = dependency_packet_goal
+    current_slot, current_packet = positive_root_slot(
+        current_root, current_branch, current_domains or [current_path],
+        owner_on="2026-10-22", authorization_ref=expansion_path)
+    current_slot["goal_id"] = current_goal
+    current_packet.update({
+        "goal_id": current_goal,
+        "goal_dir": current_goal,
+        "dependencies": (dependency_entries if dependency_entries is not None else
+                         ([{"candidate_sha": dependency_commit}]
+                          if bind_candidate else [])),
+        "source_dependency_refs": [{
+            "candidate_sha": dependency_commit,
+            "root_id": dependency_root_id or dependency_root,
+            "goal_id": dependency_goal,
+            "branch": dependency_branch,
+            "paths": [{"path": dependency_path,
+                       "blob_sha": exact_dependency_blob}],
+        }],
+    })
+    if dependency_root_id is not None:
+        current_packet["source_dependency_refs"][0]["root_id"] = dependency_root_id
+    if dependency_branch_ref is not None:
+        current_packet["source_dependency_refs"][0]["branch"] = dependency_branch_ref
+    if dependency_blob is not None:
+        current_packet["source_dependency_refs"][0]["paths"][0]["blob_sha"] = dependency_blob
+    root_slots = [dep_slot, current_slot]
+    if duplicate_owner_goal is not None:
+        duplicate_slot = dict(dep_slot)
+        duplicate_slot["goal_id"] = duplicate_owner_goal
+        root_slots.insert(1, duplicate_slot)
+    build_authority(
+        repo, baseline_files={"README.md": "baseline\n"},
+        root_slots=root_slots,
+        task_packets={dependency_root: dep_packet, current_root: current_packet},
+        current_authority_roots=[
+            {"root_id": dependency_root, "implementation_authorized": True},
+            {"root_id": current_root, "implementation_authorized": True},
+        ],
+        extra_files={expansion_path: {
+            "schema_version": EXPANSION_SCHEMA,
+            "record_type": EXPANSION_TYPE,
+            "portfolio_id": EXPANSION_PORTFOLIO,
+            "roots": [
+                {"root_id": dependency_root, "branch": dependency_branch,
+                 "goal_id": dependency_goal},
+                {"root_id": current_root, "branch": current_branch,
+                 "goal_id": current_goal},
+            ],
+        }},
+    )
+    return repo, dependency_path, current_path
+
+
+def test_exact_authorized_dependency_source_is_not_current_write():
+    repo, dependency_path, current_path = _source_dependency_fixture()
+    rc, out, err = run_script(repo)
+    observed = classes(out)
+    assert observed[current_path] == "AUTHORIZED_CURRENT"
+    assert observed[dependency_path] == "AUTHORIZED_DEPENDENCY"
+    assert parse_report(out)["unauthorized-count"] == "0"
+
+
+def test_exact_file_write_grant_denies_descendants_and_lookalike_siblings():
+    exact_path = "src/gate0/module.py"
+    sibling = exact_path + ".bak"
+
+    def make_exact_file_grant_repo():
+        repo = make_repo()
+        witness = write_blob(repo, "owner implementation authorization\n")
+        slot, packet = positive_root_slot(
+            G0_ROOT, G0_BRANCH, [exact_path], witness_blob=witness)
+        packet["goal_dir"] = goal_dir_for(G0_ROOT)
+        build_authority(
+            repo, baseline_files={"README.md": "r\n"},
+            root_slots=[slot], task_packets={G0_ROOT: packet},
+            process_index_blob={"gate0_rev18_authority": [
+                {"role": "OWNER_IMPLEMENTATION_AUTHORIZATION", "blob_sha": witness}]},
+        )
+        return repo
+
+    exact_repo = make_exact_file_grant_repo()
+    track(exact_repo, exact_path)
+    track(exact_repo, sibling)
+    run(exact_repo, "checkout", "-q", "-b", G0_BRANCH)
+    _, exact_out, _ = run_script(exact_repo)
+    exact_classes = classes(exact_out)
+    assert exact_classes[exact_path] == "AUTHORIZED_CURRENT"
+    assert exact_classes[sibling] == "UNAUTHORIZED"
+
+    descendant_repo = make_exact_file_grant_repo()
+    descendant = exact_path + "/child.py"
+    track(descendant_repo, descendant)
+    run(descendant_repo, "checkout", "-q", "-b", G0_BRANCH)
+    _, descendant_out, _ = run_script(descendant_repo)
+    assert classes(descendant_out)[descendant] == "UNAUTHORIZED"
+
+
+def test_source_dependency_child_is_not_admitted_by_parent_file_prefix():
+    dependency_path = "src/gate1/three_arm_compat.py/child.py"
+    parent_file_path = "src/gate1/three_arm_compat.py"
+    current_path = "src/gate1/sample_plan.py"
+    repo, _, _ = _source_dependency_fixture(
+        dependency_path=dependency_path,
+        current_domains=[current_path, parent_file_path],
+    )
+    sibling_path = current_path + "_sibling.py"
+    track(repo, sibling_path)
+    _, out, _ = run_script(repo)
+    observed = classes(out)
+    assert observed[current_path] == "AUTHORIZED_CURRENT"
+    assert observed[dependency_path] == "AUTHORIZED_DEPENDENCY"
+    assert observed[sibling_path] == "UNAUTHORIZED"
+
+
+def test_dependency_owner_exact_file_grant_cannot_admit_child_source():
+    parent_file_path = "src/gate1/three_arm_compat.py"
+    dependency_path = parent_file_path + "/child.py"
+    repo, _, _ = _source_dependency_fixture(
+        dependency_path=dependency_path,
+        dependency_domains=[parent_file_path],
+    )
+    rc, out, err = run_script(repo)
+    assert rc != 0
+    assert "source dependency owner is not authorized for exact path" in (out + err)
+
+
+def test_plain_directory_domain_is_an_exact_literal_not_recursive():
+    repo = make_repo()
+    witness = write_blob(repo, "owner implementation authorization\n")
+    slot, packet = positive_root_slot(
+        G0_ROOT, G0_BRANCH, ["src/gate0"], witness_blob=witness)
+    packet["goal_dir"] = goal_dir_for(G0_ROOT)
+    build_authority(
+        repo, baseline_files={"README.md": "r\n"},
+        root_slots=[slot], task_packets={G0_ROOT: packet},
+        process_index_blob={"gate0_rev18_authority": [
+            {"role": "OWNER_IMPLEMENTATION_AUTHORIZATION", "blob_sha": witness}]},
+    )
+    track(repo, "src/gate0/module.py")
+    run(repo, "checkout", "-q", "-b", G0_BRANCH)
+    _, out, _ = run_script(repo)
+    assert classes(out)["src/gate0/module.py"] == "UNAUTHORIZED"
+
+
+def test_explicit_recursive_domain_preserves_descendants_and_denies_adjacent_prefix():
+    repo = make_repo()
+    witness = write_blob(repo, "owner implementation authorization\n")
+    slot, packet = positive_root_slot(
+        G0_ROOT, G0_BRANCH, ["src/gate0/**"], witness_blob=witness)
+    packet["goal_dir"] = goal_dir_for(G0_ROOT)
+    build_authority(
+        repo, baseline_files={"README.md": "r\n"},
+        root_slots=[slot], task_packets={G0_ROOT: packet},
+        process_index_blob={"gate0_rev18_authority": [
+            {"role": "OWNER_IMPLEMENTATION_AUTHORIZATION", "blob_sha": witness}]},
+    )
+    track(repo, "src/gate0/module.py")
+    track(repo, "src/gate00/neighbor.py")
+    run(repo, "checkout", "-q", "-b", G0_BRANCH)
+    _, out, _ = run_script(repo)
+    observed = classes(out)
+    assert observed["src/gate0/module.py"] == "AUTHORIZED_CURRENT"
+    assert observed["src/gate00/neighbor.py"] == "UNAUTHORIZED"
+
+
+def test_malformed_current_domains_fail_closed():
+    malformed = [
+        "src/gate0/",
+        "src/gate0//module.py",
+        "src/gate0/module.py/**/child.py",
+        "src/gate0/*/module.py",
+        "src/gate0/module.py if justified",
+    ]
+    for domain in malformed:
+        repo = make_repo()
+        witness = write_blob(repo, "owner implementation authorization\n")
+        slot, packet = positive_root_slot(
+            G0_ROOT, G0_BRANCH, [domain], witness_blob=witness)
+        packet["goal_dir"] = goal_dir_for(G0_ROOT)
+        build_authority(
+            repo, baseline_files={"README.md": "r\n"},
+            root_slots=[slot], task_packets={G0_ROOT: packet},
+            process_index_blob={"gate0_rev18_authority": [
+                {"role": "OWNER_IMPLEMENTATION_AUTHORIZATION", "blob_sha": witness}]},
+        )
+        track(repo, "src/gate0/module.py")
+        run(repo, "checkout", "-q", "-b", G0_BRANCH)
+        _, out, _ = run_script(repo)
+        assert classes(out)["src/gate0/module.py"] == "UNAUTHORIZED", domain
+
+    duplicate_domain = "src/gate0/module.py"
+    repo = make_repo()
+    witness = write_blob(repo, "owner implementation authorization\n")
+    slot, packet = positive_root_slot(
+        G0_ROOT, G0_BRANCH, [duplicate_domain, duplicate_domain], witness_blob=witness)
+    packet["goal_dir"] = goal_dir_for(G0_ROOT)
+    build_authority(
+        repo, baseline_files={"README.md": "r\n"},
+        root_slots=[slot], task_packets={G0_ROOT: packet},
+        process_index_blob={"gate0_rev18_authority": [
+            {"role": "OWNER_IMPLEMENTATION_AUTHORIZATION", "blob_sha": witness}]},
+    )
+    track(repo, duplicate_domain)
+    run(repo, "checkout", "-q", "-b", G0_BRANCH)
+    _, out, _ = run_script(repo)
+    assert classes(out)[duplicate_domain] == "UNAUTHORIZED"
+
+
+def test_exact_transfer_does_not_restore_descendant_write_authority():
+    path = "src/gate2/verify.py"
+    child = path + "/child.py"
+    repo = _current_write_transfer_fixture(
+        (ROOT_GAP_C, ROOT_GAP_C_GOAL, ROOT_GAP_C_BRANCH),
+        (ROOT_GAP_D, ROOT_GAP_D_GOAL, ROOT_GAP_D_BRANCH),
+        path,
+        predecessor_domains=[path],
+        successor_domains=[path],
+        transfer_paths=[path],
+        track_exact=False,
+    )
+    track(repo, child)
+    _, out, _ = _run_transfer_fixture(repo, ROOT_GAP_D_BRANCH)
+    assert classes(out)[child] == "UNAUTHORIZED"
+    _, old_out, _ = _run_transfer_fixture(repo, ROOT_GAP_C_BRANCH)
+    assert classes(old_out)[child] == "UNAUTHORIZED"
+
+
+def test_dependency_source_with_wrong_owner_is_denied():
+    repo, dependency_path, _ = _source_dependency_fixture(
+        dependency_root_id="root-forged")
+    rc, out, err = run_script(repo)
+    assert rc != 0
+    assert "source dependency owner identity is unresolved" in (out + err)
+    assert "AUTHORIZED_DEPENDENCY" not in out
+
+
+def test_dependency_source_on_wrong_branch_is_denied():
+    repo, dependency_path, _ = _source_dependency_fixture(
+        dependency_branch_ref="execution/other-root-branch")
+    rc, out, err = run_script(repo)
+    assert rc != 0
+    assert "source dependency candidate is not on its bound branch" in (out + err)
+    assert "AUTHORIZED_DEPENDENCY" not in out
+
+
+def test_dependency_source_with_wrong_blob_is_denied():
+    repo, dependency_path, _ = _source_dependency_fixture(
+        dependency_blob="0" * 40)
+    rc, out, err = run_script(repo)
+    assert rc != 0
+    assert classes(out)[dependency_path] == "UNAUTHORIZED"
+    assert parse_report(out)["unauthorized-count"] == "1"
+
+
+def test_dependency_candidate_must_be_declared_by_task():
+    repo, dependency_path, _ = _source_dependency_fixture(bind_candidate=False)
+    rc, out, err = run_script(repo)
+    assert rc != 0
+    assert "source dependency ref identity is incomplete or unbound" in (out + err)
+    assert "AUTHORIZED_DEPENDENCY" not in out
+
+
+def test_malformed_dependency_entries_fail_closed():
+    repo, dependency_path, _ = _source_dependency_fixture(
+        dependency_entries=[{"candidate_sha": "0" * 40}, "malformed"])
+    rc, out, err = run_script(repo)
+    assert rc != 0
+    assert "source dependency list contains malformed entries" in (out + err)
+    assert "AUTHORIZED_DEPENDENCY" not in out
+
+
+def test_dependency_owner_goal_must_be_unique_and_packet_bound():
+    repo, dependency_path, _ = _source_dependency_fixture(
+        duplicate_owner_goal="goal-20261022-g1-three-arm-harness-cli")
+    rc, out, err = run_script(repo)
+    assert rc != 0
+    assert "source dependency owner identity is ambiguous" in (out + err)
+    assert "AUTHORIZED_DEPENDENCY" not in out
+
+
+def test_dependency_owner_packet_goal_must_match_owner_slot():
+    repo, dependency_path, _ = _source_dependency_fixture(
+        dependency_packet_goal="goal-forged-packet")
+    rc, out, err = run_script(repo)
+    assert rc != 0
+    assert "source dependency owner task packet identity is invalid" in (out + err)
+    assert "AUTHORIZED_DEPENDENCY" not in out
+
+
+def _run_transfer_fixture(repo, branch):
+    run(repo, "checkout", "-q", "-b", branch)
+    return run_script(repo)
+
+
+def test_prospective_transfer_denies_retired_root_c_wp10_writer():
+    repo = _current_write_transfer_fixture(
+        (ROOT_C, ROOT_C_GOAL, ROOT_C_BRANCH),
+        (ROOT_G0_SUCCESSOR, ROOT_G0_SUCCESSOR_GOAL, ROOT_G0_SUCCESSOR_BRANCH),
+        "src/gate0/feasibility/macos_stage_b_evidence_s8.py",
+    )
+    _, out, _ = _run_transfer_fixture(repo, ROOT_C_BRANCH)
+    assert classes(out)["src/gate0/feasibility/macos_stage_b_evidence_s8.py"] == "UNAUTHORIZED"
+
+
+def test_owner_expansion_predecessor_without_base_root_entry_transfers_exact_overlap():
+    path = "src/gate0/feasibility/macos_stage_b_evidence_s8.py"
+    repo = _current_write_transfer_fixture(
+        (ROOT_C, ROOT_C_GOAL, ROOT_C_BRANCH),
+        (ROOT_G0_SUCCESSOR, ROOT_G0_SUCCESSOR_GOAL, ROOT_G0_SUCCESSOR_BRANCH),
+        path,
+        include_predecessor_record_root=False,
+    )
+    _, out, _ = _run_transfer_fixture(repo, ROOT_G0_SUCCESSOR_BRANCH)
+    assert classes(out)[path] == "AUTHORIZED_CURRENT"
+    _, out, _ = _run_transfer_fixture(repo, ROOT_C_BRANCH)
+    assert classes(out)[path] == "UNAUTHORIZED"
+
+
+def test_prospective_transfer_denies_retired_gap_c_writer():
+    repo = _current_write_transfer_fixture(
+        (ROOT_GAP_C, ROOT_GAP_C_GOAL, ROOT_GAP_C_BRANCH),
+        (ROOT_GAP_D, ROOT_GAP_D_GOAL, ROOT_GAP_D_BRANCH),
+        "src/gate2/verify.py",
+    )
+    _, out, _ = _run_transfer_fixture(repo, ROOT_GAP_C_BRANCH)
+    assert classes(out)["src/gate2/verify.py"] == "UNAUTHORIZED"
+
+
+def test_transfer_allows_exact_successor_root_goal_branch_and_path():
+    repo = _current_write_transfer_fixture(
+        (ROOT_C, ROOT_C_GOAL, ROOT_C_BRANCH),
+        (ROOT_G0_SUCCESSOR, ROOT_G0_SUCCESSOR_GOAL, ROOT_G0_SUCCESSOR_BRANCH),
+        "src/gate0/feasibility/macos_stage_b_evidence_s8.py",
+    )
+    _, out, _ = _run_transfer_fixture(repo, ROOT_G0_SUCCESSOR_BRANCH)
+    assert classes(out)["src/gate0/feasibility/macos_stage_b_evidence_s8.py"] == "AUTHORIZED_CURRENT"
+
+
+def test_successor_packet_authorizes_its_full_domain_beyond_overlap_paths():
+    additional = "src/gate0/feasibility/macos_stage_b_evidence_boundary.py"
+    repo = _current_write_transfer_fixture(
+        (ROOT_C, ROOT_C_GOAL, ROOT_C_BRANCH),
+        (ROOT_G0_SUCCESSOR, ROOT_G0_SUCCESSOR_GOAL, ROOT_G0_SUCCESSOR_BRANCH),
+        "src/gate0/feasibility/macos_stage_b_evidence_s8.py",
+        successor_domains=[
+            "src/gate0/feasibility/macos_stage_b_evidence_s8.py", additional,
+        ],
+    )
+    track(repo, additional)
+    _, out, _ = _run_transfer_fixture(repo, ROOT_G0_SUCCESSOR_BRANCH)
+    result = classes(out)
+    assert result["src/gate0/feasibility/macos_stage_b_evidence_s8.py"] == "AUTHORIZED_CURRENT"
+    assert result[additional] == "AUTHORIZED_CURRENT"
+
+
+def test_transfer_wrong_successor_branch_denies():
+    repo = _current_write_transfer_fixture(
+        (ROOT_C, ROOT_C_GOAL, ROOT_C_BRANCH),
+        (ROOT_G0_SUCCESSOR, ROOT_G0_SUCCESSOR_GOAL, ROOT_G0_SUCCESSOR_BRANCH),
+        "src/gate0/feasibility/macos_stage_b_evidence_s8.py",
+        transfer_overrides={"successor": {
+            "root_id": ROOT_G0_SUCCESSOR, "goal_id": ROOT_G0_SUCCESSOR_GOAL,
+            "branch": "execution/some-other-branch",
+        }},
+    )
+    _, out, _ = _run_transfer_fixture(repo, ROOT_G0_SUCCESSOR_BRANCH)
+    assert "SOURCE-AUTH DENY" in out
+
+
+def test_transfer_wrong_successor_root_denies():
+    repo = _current_write_transfer_fixture(
+        (ROOT_C, ROOT_C_GOAL, ROOT_C_BRANCH),
+        (ROOT_G0_SUCCESSOR, ROOT_G0_SUCCESSOR_GOAL, ROOT_G0_SUCCESSOR_BRANCH),
+        "src/gate0/feasibility/macos_stage_b_evidence_s8.py",
+        transfer_overrides={"successor": {
+            "root_id": "root-forged", "goal_id": ROOT_G0_SUCCESSOR_GOAL,
+            "branch": ROOT_G0_SUCCESSOR_BRANCH,
+        }},
+    )
+    _, out, _ = _run_transfer_fixture(repo, ROOT_G0_SUCCESSOR_BRANCH)
+    assert "SOURCE-AUTH DENY" in out
+
+
+def test_owner_expansion_transfer_wrong_predecessor_root_denies():
+    repo = _current_write_transfer_fixture(
+        (ROOT_C, ROOT_C_GOAL, ROOT_C_BRANCH),
+        (ROOT_G0_SUCCESSOR, ROOT_G0_SUCCESSOR_GOAL, ROOT_G0_SUCCESSOR_BRANCH),
+        "src/gate0/feasibility/macos_stage_b_evidence_s8.py",
+        transfer_overrides={"predecessor": {
+            "root_id": "root-forged-predecessor", "goal_id": ROOT_C_GOAL,
+            "branch": ROOT_C_BRANCH,
+        }},
+        include_predecessor_record_root=False,
+    )
+    _, out, _ = _run_transfer_fixture(repo, ROOT_G0_SUCCESSOR_BRANCH)
+    assert "SOURCE-AUTH DENY" in out
+
+
+def test_transfer_wrong_exact_path_denies():
+    repo = _current_write_transfer_fixture(
+        (ROOT_C, ROOT_C_GOAL, ROOT_C_BRANCH),
+        (ROOT_G0_SUCCESSOR, ROOT_G0_SUCCESSOR_GOAL, ROOT_G0_SUCCESSOR_BRANCH),
+        "src/gate0/feasibility/macos_stage_b_evidence_s8.py",
+        transfer_overrides={"write_paths": ["src/gate0/feasibility/other.py"]},
+        include_predecessor_record_root=False,
+    )
+    _, out, _ = _run_transfer_fixture(repo, ROOT_G0_SUCCESSOR_BRANCH)
+    assert "SOURCE-AUTH DENY" in out
+
+
+def test_transfer_noncanonical_paths_deny():
+    malformed_paths = [
+        "src//gate0/file.py", "src/gate0/./file.py",
+        "src/gate0/../file.py", "src\\gate0\\file.py",
+    ]
+    for malformed_path in malformed_paths:
+        repo = _current_write_transfer_fixture(
+            (ROOT_C, ROOT_C_GOAL, ROOT_C_BRANCH),
+            (ROOT_G0_SUCCESSOR, ROOT_G0_SUCCESSOR_GOAL, ROOT_G0_SUCCESSOR_BRANCH),
+            "src/gate0/feasibility/macos_stage_b_evidence_s8.py",
+            transfer_overrides={"write_paths": [malformed_path]},
+        )
+        _, out, _ = _run_transfer_fixture(repo, ROOT_G0_SUCCESSOR_BRANCH)
+        assert "SOURCE-AUTH DENY" in out, malformed_path
+
+    conditional_predecessor = "src/gate0/** if justified"
+    repo = _current_write_transfer_fixture(
+        (ROOT_C, ROOT_C_GOAL, ROOT_C_BRANCH),
+        (ROOT_G0_SUCCESSOR, ROOT_G0_SUCCESSOR_GOAL, ROOT_G0_SUCCESSOR_BRANCH),
+        "src/gate0/feasibility/macos_stage_b_evidence_s8.py",
+        predecessor_domains=[conditional_predecessor],
+    )
+    _, out, _ = _run_transfer_fixture(repo, ROOT_G0_SUCCESSOR_BRANCH)
+    assert "SOURCE-AUTH DENY" in out, conditional_predecessor
+
+
+def test_transfer_malformed_or_stale_chain_denies():
+    repo = _current_write_transfer_fixture(
+        (ROOT_C, ROOT_C_GOAL, ROOT_C_BRANCH),
+        (ROOT_G0_SUCCESSOR, ROOT_G0_SUCCESSOR_GOAL, ROOT_G0_SUCCESSOR_BRANCH),
+        "src/gate0/feasibility/macos_stage_b_evidence_s8.py",
+        transfer_overrides={"sequence": 2}, transfer_previous="f" * 40,
+    )
+    _, out, err = _run_transfer_fixture(repo, ROOT_G0_SUCCESSOR_BRANCH)
+    assert "SOURCE-AUTH DENY" in out
+    assert "transfer" in (out + err).lower()
+
+
+def test_transfer_wrong_successor_goal_denies():
+    repo = _current_write_transfer_fixture(
+        (ROOT_C, ROOT_C_GOAL, ROOT_C_BRANCH),
+        (ROOT_G0_SUCCESSOR, ROOT_G0_SUCCESSOR_GOAL, ROOT_G0_SUCCESSOR_BRANCH),
+        "src/gate0/feasibility/macos_stage_b_evidence_s8.py",
+        transfer_overrides={"successor": {
+            "root_id": ROOT_G0_SUCCESSOR, "goal_id": "goal-forged",
+            "branch": ROOT_G0_SUCCESSOR_BRANCH,
+        }},
+    )
+    _, out, _ = _run_transfer_fixture(repo, ROOT_G0_SUCCESSOR_BRANCH)
+    assert "SOURCE-AUTH DENY" in out
+
+
+def test_transfer_wrong_predecessor_branch_denies():
+    repo = _current_write_transfer_fixture(
+        (ROOT_C, ROOT_C_GOAL, ROOT_C_BRANCH),
+        (ROOT_G0_SUCCESSOR, ROOT_G0_SUCCESSOR_GOAL, ROOT_G0_SUCCESSOR_BRANCH),
+        "src/gate0/feasibility/macos_stage_b_evidence_s8.py",
+        transfer_overrides={"predecessor": {
+            "root_id": ROOT_C, "goal_id": ROOT_C_GOAL,
+            "branch": "execution/root-c-wp10-wrong-branch",
+        }},
+        include_predecessor_record_root=False,
+    )
+    _, out, _ = _run_transfer_fixture(repo, ROOT_G0_SUCCESSOR_BRANCH)
+    assert "SOURCE-AUTH DENY" in out
+
+
+def test_transfer_wrong_predecessor_goal_denies():
+    repo = _current_write_transfer_fixture(
+        (ROOT_C, ROOT_C_GOAL, ROOT_C_BRANCH),
+        (ROOT_G0_SUCCESSOR, ROOT_G0_SUCCESSOR_GOAL, ROOT_G0_SUCCESSOR_BRANCH),
+        "src/gate0/feasibility/macos_stage_b_evidence_s8.py",
+        transfer_overrides={"predecessor": {
+            "root_id": ROOT_C, "goal_id": "goal-forged-predecessor",
+            "branch": ROOT_C_BRANCH,
+        }},
+        include_predecessor_record_root=False,
+    )
+    _, out, _ = _run_transfer_fixture(repo, ROOT_G0_SUCCESSOR_BRANCH)
+    assert "SOURCE-AUTH DENY" in out
+
+
+def test_transfer_without_owner_witness_denies():
+    repo = _current_write_transfer_fixture(
+        (ROOT_C, ROOT_C_GOAL, ROOT_C_BRANCH),
+        (ROOT_G0_SUCCESSOR, ROOT_G0_SUCCESSOR_GOAL, ROOT_G0_SUCCESSOR_BRANCH),
+        "src/gate0/feasibility/macos_stage_b_evidence_s8.py",
+        transfer_owner_missing=True,
+    )
+    _, out, err = _run_transfer_fixture(repo, ROOT_G0_SUCCESSOR_BRANCH)
+    assert "SOURCE-AUTH DENY" in out
+    assert "transfer" in (out + err).lower()
+
+
+def test_non_owner_authorized_transfer_amendment_denies():
+    repo = _current_write_transfer_fixture(
+        (ROOT_C, ROOT_C_GOAL, ROOT_C_BRANCH),
+        (ROOT_G0_SUCCESSOR, ROOT_G0_SUCCESSOR_GOAL, ROOT_G0_SUCCESSOR_BRANCH),
+        "src/gate0/feasibility/macos_stage_b_evidence_s8.py",
+        transfer_owner_authorized=False,
+    )
+    _, out, _ = _run_transfer_fixture(repo, ROOT_G0_SUCCESSOR_BRANCH)
+    assert "SOURCE-AUTH DENY" in out
+
+
+def test_replayed_transfer_pair_denies():
+    repo = _current_write_transfer_fixture(
+        (ROOT_C, ROOT_C_GOAL, ROOT_C_BRANCH),
+        (ROOT_G0_SUCCESSOR, ROOT_G0_SUCCESSOR_GOAL, ROOT_G0_SUCCESSOR_BRANCH),
+        "src/gate0/feasibility/macos_stage_b_evidence_s8.py",
+        transfer_repeat=True,
+    )
+    _, out, _ = _run_transfer_fixture(repo, ROOT_G0_SUCCESSOR_BRANCH)
+    assert "SOURCE-AUTH DENY" in out
+
+
+def test_two_successors_cannot_claim_same_predecessor_path():
+    repo = _current_write_transfer_fixture(
+        (ROOT_C, ROOT_C_GOAL, ROOT_C_BRANCH),
+        (ROOT_G0_SUCCESSOR, ROOT_G0_SUCCESSOR_GOAL, ROOT_G0_SUCCESSOR_BRANCH),
+        "src/gate0/feasibility/macos_stage_b_evidence_s8.py",
+        transfer_repeat=True,
+        second_successor_identity=(ROOT_G0_SUCCESSOR_ALT,
+                                   ROOT_G0_SUCCESSOR_ALT_GOAL,
+                                   ROOT_G0_SUCCESSOR_ALT_BRANCH),
+    )
+    _, out, _ = _run_transfer_fixture(repo, ROOT_G0_SUCCESSOR_BRANCH)
+    assert "SOURCE-AUTH DENY" in out
+
+
+def test_sequential_transfers_allow_only_the_untransferred_exact_residual_paths():
+    verify = "src/gate2/verify.py"
+    verify_test = "tests/gate2/unit/test_verify.py"
+    schema = "schemas/gate2/verification-evidence.v2.json"
+    integration_identity = (
+        "root-four-gate-synthetic-convergence-20261023",
+        "goal-20261023-four-gate-synthetic-convergence",
+        "integration/four-gate-synthetic-convergence-20261023-v1",
+    )
+    repo = _current_write_transfer_fixture(
+        (ROOT_GAP_C, ROOT_GAP_C_GOAL, ROOT_GAP_C_BRANCH),
+        (ROOT_GAP_D, ROOT_GAP_D_GOAL, ROOT_GAP_D_BRANCH),
+        verify,
+        transfer_repeat=True,
+        second_successor_identity=integration_identity,
+        second_transfer_path=schema,
+        second_successor_domains=[verify, verify_test, schema],
+        third_transfer_predecessor_identity=(
+            ROOT_GAP_D, ROOT_GAP_D_GOAL, ROOT_GAP_D_BRANCH),
+        third_transfer_paths=[verify, verify_test],
+        predecessor_domains=[verify, verify_test, schema],
+        successor_domains=[verify, verify_test],
+        transfer_paths=[verify, verify_test],
+    )
+    track(repo, verify_test, schema)
+
+    _, integration_out, _ = _run_transfer_fixture(repo, integration_identity[2])
+    assert "SOURCE-AUTH DENY" not in integration_out
+    integration_classes = classes(integration_out)
+    assert integration_classes[verify] == "AUTHORIZED_CURRENT"
+
+    _, dependency_out, _ = _run_transfer_fixture(repo, ROOT_GAP_D_BRANCH)
+    dependency_classes = classes(dependency_out)
+    assert dependency_classes[verify] == "UNAUTHORIZED"
+
+    _, predecessor_out, _ = _run_transfer_fixture(repo, ROOT_GAP_C_BRANCH)
+    predecessor_classes = classes(predecessor_out)
+    assert predecessor_classes[verify] == "UNAUTHORIZED"
+
+
+def test_disjoint_successor_claims_allow_only_after_root_wide_retirement():
+    first_path = "src/gate0/feasibility/macos_stage_b_evidence_s8.py"
+    second_path = "src/gate0/feasibility/macos_stage_b_evidence_boundary.py"
+    repo = _current_write_transfer_fixture(
+        (ROOT_C, ROOT_C_GOAL, ROOT_C_BRANCH),
+        (ROOT_G0_SUCCESSOR, ROOT_G0_SUCCESSOR_GOAL, ROOT_G0_SUCCESSOR_BRANCH),
+        "src/gate0/feasibility/macos_stage_b_evidence_s8.py",
+        transfer_repeat=True,
+        second_successor_identity=(ROOT_G0_SUCCESSOR_ALT,
+                                   ROOT_G0_SUCCESSOR_ALT_GOAL,
+                                   ROOT_G0_SUCCESSOR_ALT_BRANCH),
+        second_transfer_path=second_path,
+        predecessor_domains=[first_path, second_path],
+    )
+    track(repo, second_path)
+    _, out, _ = _run_transfer_fixture(repo, ROOT_G0_SUCCESSOR_BRANCH)
+    result = classes(out)
+    assert result[first_path] == "AUTHORIZED_CURRENT"
+    _, out, _ = _run_transfer_fixture(repo, ROOT_G0_SUCCESSOR_ALT_BRANCH)
+    result = classes(out)
+    assert result[second_path] == "AUTHORIZED_CURRENT"
+    _, out, _ = _run_transfer_fixture(repo, ROOT_C_BRANCH)
+    result = classes(out)
+    assert result[first_path] == "UNAUTHORIZED"
+    assert result[second_path] == "UNAUTHORIZED"
+
+
+def test_transfer_must_cover_every_exact_shared_predecessor_path():
+    omitted = "tests/gate2/unit/test_verify.py"
+    repo = _current_write_transfer_fixture(
+        (ROOT_GAP_C, ROOT_GAP_C_GOAL, ROOT_GAP_C_BRANCH),
+        (ROOT_GAP_D, ROOT_GAP_D_GOAL, ROOT_GAP_D_BRANCH),
+        "src/gate2/verify.py",
+        predecessor_domains=["src/gate2/verify.py", omitted],
+        successor_domains=["src/gate2/verify.py", omitted,
+                           "schemas/gate2/reason-provenance.v2.json"],
+        transfer_paths=["src/gate2/verify.py"],
+    )
+    _, out, _ = _run_transfer_fixture(repo, ROOT_GAP_D_BRANCH)
+    assert "SOURCE-AUTH DENY" in out
+
+
+def test_transfer_can_carve_exact_path_from_wildcard_predecessor():
+    path = "src/gate1/sample_plan_binding.py"
+    untouched = "src/gate1/other_module.py"
+    repo = _current_write_transfer_fixture(
+        ("root-gate1-framework", "goal-20260924-gate1-framework",
+         "execution/execution-portfolio-20260924-v1/gate1-framework"),
+        ("root-g1-b17-three-arm-plan-binding-20261022",
+         "goal-20261022-g1-b17-three-arm-plan-binding",
+         "execution/g1-b17-three-arm-plan-binding-20261022-v1"),
+        path,
+        predecessor_domains=["src/gate1/**"],
+        successor_domains=[path],
+        transfer_paths=[path],
+    )
+    track(repo, untouched)
+
+    _, successor_out, _ = _run_transfer_fixture(
+        repo, "execution/g1-b17-three-arm-plan-binding-20261022-v1")
+    assert "SOURCE-AUTH DENY" not in successor_out
+    assert classes(successor_out)[path] == "AUTHORIZED_CURRENT"
+    assert classes(successor_out)[untouched] == "UNAUTHORIZED"
+
+    _, predecessor_out, _ = _run_transfer_fixture(
+        repo, "execution/execution-portfolio-20260924-v1/gate1-framework")
+    assert classes(predecessor_out)[path] == "UNAUTHORIZED"
+    assert classes(predecessor_out)[untouched] == "AUTHORIZED_CURRENT"
+
+
+def test_transfer_still_rejects_wildcard_successor_domain():
+    path = "src/gate1/sample_plan_binding.py"
+    repo = _current_write_transfer_fixture(
+        ("root-gate1-framework", "goal-20260924-gate1-framework",
+         "execution/execution-portfolio-20260924-v1/gate1-framework"),
+        ("root-g1-b17-three-arm-plan-binding-20261022",
+         "goal-20261022-g1-b17-three-arm-plan-binding",
+         "execution/g1-b17-three-arm-plan-binding-20261022-v1"),
+        path,
+        predecessor_domains=["src/gate1/**"],
+        successor_domains=["src/gate1/**"],
+        transfer_paths=[path],
+    )
+    _, out, _ = _run_transfer_fixture(
+        repo, "execution/g1-b17-three-arm-plan-binding-20261022-v1")
+    assert "SOURCE-AUTH DENY" in out
+
+
+def test_owner_draft_transfer_identities_and_exact_overlap_sets():
+    s8 = "src/gate0/feasibility/macos_stage_b_evidence_s8.py"
+    repo = _current_write_transfer_fixture(
+        (ROOT_C, ROOT_C_GOAL, ROOT_C_BRANCH),
+        (ROOT_G0_SUCCESSOR, ROOT_G0_SUCCESSOR_GOAL, ROOT_G0_SUCCESSOR_BRANCH),
+        s8,
+        predecessor_domains=[s8],
+        successor_domains=[s8, "tests/gate0/unit/test_evidence_s8.py"],
+        transfer_paths=[s8],
+    )
+    _, out, _ = _run_transfer_fixture(repo, ROOT_G0_SUCCESSOR_BRANCH)
+    assert classes(out)[s8] == "AUTHORIZED_CURRENT"
+    _, out, _ = _run_transfer_fixture(repo, ROOT_C_BRANCH)
+    assert classes(out)[s8] == "UNAUTHORIZED"
+
+    verify = "src/gate2/verify.py"
+    verify_test = "tests/gate2/unit/test_verify.py"
+    schema = "schemas/gate2/verification-evidence.v2.json"
+    repo = _current_write_transfer_fixture(
+        (ROOT_GAP_C, ROOT_GAP_C_GOAL, ROOT_GAP_C_BRANCH),
+        (ROOT_GAP_D, ROOT_GAP_D_GOAL, ROOT_GAP_D_BRANCH),
+        verify,
+        predecessor_domains=[verify, verify_test],
+        successor_domains=[verify, verify_test, schema],
+        transfer_paths=[verify, verify_test],
+    )
+    track(repo, verify_test)
+    track(repo, schema)
+    _, out, _ = _run_transfer_fixture(repo, ROOT_GAP_D_BRANCH)
+    result = classes(out)
+    assert result[verify] == "AUTHORIZED_CURRENT"
+    assert "SOURCE-AUTH DENY" not in out
+    _, out, _ = _run_transfer_fixture(repo, ROOT_GAP_C_BRANCH)
+    result = classes(out)
+    assert result[verify] == "UNAUTHORIZED"
+    assert "SOURCE-AUTH DENY" not in out
+def test_transfer_does_not_change_historical_presence_classification():
+    repo = _current_write_transfer_fixture(
+        (ROOT_C, ROOT_C_GOAL, ROOT_C_BRANCH),
+        (ROOT_G0_SUCCESSOR, ROOT_G0_SUCCESSOR_GOAL, ROOT_G0_SUCCESSOR_BRANCH),
+        "src/gate0/feasibility/macos_stage_b_evidence_s8.py",
+        baseline_files={"gate0/legacy.py": "historical\n"},
+    )
+    track(repo, "src/gate0/legacy.py", "historical\n")
+    _, out, _ = _run_transfer_fixture(repo, ROOT_C_BRANCH)
+    assert classes(out)["src/gate0/legacy.py"] == "AUTHORIZED_HISTORICAL"
+
+
+def test_transfer_does_not_upgrade_historical_path_in_transfer_domain():
+    path = "src/gate0/feasibility/macos_stage_b_evidence_s8.py"
+    repo = _current_write_transfer_fixture(
+        (ROOT_C, ROOT_C_GOAL, ROOT_C_BRANCH),
+        (ROOT_G0_SUCCESSOR, ROOT_G0_SUCCESSOR_GOAL, ROOT_G0_SUCCESSOR_BRANCH),
+        path,
+        sources=[post_baseline_source("HISTORICAL_S8", [path], ["src/gate0/**"])],
+    )
+    track(repo, path)
+    _, out, _ = _run_transfer_fixture(repo, ROOT_G0_SUCCESSOR_BRANCH)
+    assert classes(out)[path] == "AUTHORIZED_HISTORICAL"
+    _, out, _ = _run_transfer_fixture(repo, ROOT_C_BRANCH)
+    assert classes(out)[path] == "AUTHORIZED_HISTORICAL"
 
 def test_task_packet_unsupported_schema_denies_current():
     repo = make_repo()
@@ -1530,7 +2645,7 @@ def test_real_amendment_records_match_manifest_identity():
         assert record["amendment_ordinal"] == entry["amendment_ordinal"]
         assert (record.get("amends") or {}).get("amended_record_blob_sha") == \
             entry["amends_record_blob_sha"]
-    assert seen == [1, 2], seen
+    assert seen == list(range(1, len(entries) + 1)), seen
 
 def test_guard_cli_accepts_only_documented_forms():
     """GUARD: operational CLI is unchanged."""
@@ -1558,11 +2673,12 @@ def test_guard_unrelated_checks_still_execute():
     build_authority(repo, baseline_files={"README.md": "r\n"})
     rc, out, err = run_script(repo)
     combined = out + err
+    assert "PASS  local branch is main" in combined
+    assert "FAIL  local branch is not main" not in combined
     # Each assertion below names a check that must SURVIVE. A generic substring
     # shared by pass and fail text is not acceptable evidence, so every string
     # here is specific to one unrelated check.
     for marker in (
-        "local branch is",                      # branch/main check
         "valid local Git repository",           # git-repository check
         "origin is unexpected or missing",      # origin URL check
         "authoritative v1.0 report hash mismatch",   # report-integrity hash
@@ -1575,6 +2691,14 @@ def test_guard_unrelated_checks_still_execute():
         assert marker in combined, marker
     assert "not a valid local Git repository" not in combined
 
+    # Recheck the opposite branch state with exact status text. The shared
+    # substring "local branch is" occurs in both the PASS and FAIL messages.
+    run(repo, "checkout", "-q", "-b", "execution/task-branch-fixture")
+    rc, out, err = run_script(repo)
+    combined = out + err
+    assert "FAIL  local branch is not main" in combined
+    assert "PASS  local branch is main" not in combined
+
 def test_guard_resolver_uses_no_network_and_fake_gh_is_used():
     """GUARD: the resolver is local-only; the fake gh shim satisfies the
     unrelated gh check. Never invoke a real gh."""
@@ -1586,9 +2710,211 @@ def test_guard_resolver_uses_no_network_and_fake_gh_is_used():
     combined = out + err
     assert "GitHub repository visibility is private" in combined
     embedded = open(SCRIPT_PATH).read()
-    for forbidden in ("ls-remote", "fetch", "gh repo"):
-        assert forbidden not in embedded.split("SOURCE-AUTH-PYTHON BEGIN")[1].split(
-            "SOURCE-AUTH-PYTHON END")[0], forbidden
+    resolver = embedded.split("SOURCE-AUTH-PYTHON BEGIN")[1].split(
+        "SOURCE-AUTH-PYTHON END")[0]
+    # Match actual command arguments, not field names such as
+    # observed_after_fresh_fetch in the immutable task packet.
+    assert not re.search(r"[\"'](?:ls-remote|fetch)[\"']", resolver)
+    assert not re.search(r"\bgh\s+repo\b", resolver)
+
+
+def test_mutation_gate_reports_historical_source_edit_without_current_write():
+    """Historical source presence must not admit a changed src path."""
+    repo = make_repo()
+    # The current main verifier permits the Gate-0 directory at the generic
+    # boundary. The independent mutation gate must still deny this edit.
+    untracked(repo, "src/gate0/example.py", "changed\n")
+    rc, out, err = run_script(repo)
+    assert "SOURCE-MUTATION-AUTH status=FAIL" in out
+    assert "SOURCE-MUTATION-AUTH unauthorized-change-count=UNKNOWN" in out
+    assert rc != 0
+
+
+def test_mutation_gate_denies_historical_write_without_current_src_domain():
+    repo, path, _ = mutation_fixture(domain="scripts/verify-workspace.sh")
+    with open(os.path.join(repo, path), "w") as fh:
+        fh.write("after\n")
+    rc, out, err = run_script(repo)
+    assert classes(out)[path] == "AUTHORIZED_HISTORICAL"
+    assert (path, "UNAUTHORIZED") in mutation_path_lines(out)
+    assert "SOURCE-MUTATION-AUTH status=FAIL" in out
+    assert "SOURCE-MUTATION-AUTH unauthorized-change-count=1" in out
+    assert rc != 0
+
+
+def test_mutation_gate_allows_exact_current_src_domain():
+    repo, path, _ = mutation_fixture()
+    with open(os.path.join(repo, path), "w") as fh:
+        fh.write("after\n")
+    rc, out, err = run_script(repo)
+    assert classes(out)[path] == "AUTHORIZED_HISTORICAL"
+    assert (path, "AUTHORIZED_CURRENT") in mutation_path_lines(out)
+    assert "SOURCE-MUTATION-AUTH status=PASS" in out
+    assert "SOURCE-MUTATION-AUTH unauthorized-change-count=0" in out
+
+
+def test_mutation_gate_includes_ignored_src_but_source_presence_denies_it():
+    repo, base_path, _ = mutation_fixture()
+    with open(os.path.join(repo, ".gitignore"), "w") as fh:
+        fh.write("src/gate0/ignored.py\n")
+    ignored = "src/gate0/ignored.py"
+    os.makedirs(os.path.dirname(os.path.join(repo, ignored)), exist_ok=True)
+    with open(os.path.join(repo, ignored), "w") as fh:
+        fh.write("ignored\n")
+    rc, out, err = run_script(repo)
+    assert (ignored, "AUTHORIZED_CURRENT") in mutation_path_lines(out)
+    assert classes(out)[ignored] == "UNAUTHORIZED"
+    assert "SOURCE-MUTATION-AUTH status=PASS" in out
+    assert rc != 0
+
+
+def test_mutation_gate_fails_closed_on_base_mismatch():
+    repo, path, _ = mutation_fixture(mutation_base_override="0" * 40)
+    with open(os.path.join(repo, path), "w") as fh:
+        fh.write("after\n")
+    rc, out, err = run_script(repo)
+    assert "SOURCE-MUTATION-AUTH status=FAIL" in out
+    assert "mutation base is incompatible with the immutable implementation base" in out
+    assert rc != 0
+
+
+def test_mutation_gate_fails_closed_when_base_is_not_ancestor():
+    repo, path, _ = mutation_fixture(non_ancestor_base=True)
+    with open(os.path.join(repo, path), "w") as fh:
+        fh.write("after\n")
+    rc, out, err = run_script(repo)
+    assert "SOURCE-MUTATION-AUTH status=FAIL" in out
+    assert "mutation base is not an ancestor of the candidate HEAD" in out
+    assert rc != 0
+
+
+def test_clean_non_writer_tree_does_not_claim_write_authority():
+    repo = make_repo()
+    track(repo, "src/gate0/existing.py", "baseline\n")
+    run(repo, "commit", "-q", "-m", "source baseline")
+    build_authority(repo, baseline_files={"gate0/existing.py": "baseline\n"})
+    rc, out, err = run_script(repo)
+    assert "SOURCE-MUTATION-AUTH status=PASS" in out
+    assert "SOURCE-MUTATION-AUTH changed-path-count=0" in out
+    assert "SOURCE-MUTATION-AUTH write-authority=NONE_NO_MUTATIONS_OBSERVED" in out
+
+
+def test_no_root_denies_committed_historical_source_change():
+    """A committed edit cannot pass only because local layers are clean."""
+    repo = make_repo()
+    path = "src/gate0/historical.py"
+    track(repo, path, "before\n")
+    run(repo, "commit", "-q", "-m", "source baseline")
+    build_authority(repo, baseline_files={"gate0/historical.py": "before\n"})
+    run(repo, "checkout", "-q", "-b", "execution/no-matching-root")
+    with open(os.path.join(repo, path), "w") as fh:
+        fh.write("committed change\n")
+    run(repo, "add", "--", path)
+    run(repo, "commit", "-q", "-m", "unauthorized source change")
+
+    rc, out, err = run_script(repo)
+
+    assert "SOURCE-MUTATION-AUTH status=FAIL" in out
+    assert "SOURCE-MUTATION-AUTH unauthorized-change-count=1" in out
+    assert (path, "UNAUTHORIZED") in mutation_path_lines(out)
+    assert rc != 0
+
+
+def test_no_root_fails_closed_without_canonical_main_comparison_ref():
+    repo = make_repo()
+    build_authority(repo, baseline_files={"README.md": "baseline\n"})
+    run(repo, "update-ref", "-d", "refs/remotes/origin/main")
+
+    rc, out, err = run_script(repo)
+
+    assert "canonical-main comparison base is unavailable" in out
+    assert "SOURCE-MUTATION-AUTH status=FAIL" in out
+    assert rc != 0
+
+
+def test_wrong_branch_cannot_reuse_current_src_write_domain():
+    repo, path, _ = mutation_fixture()
+    with open(os.path.join(repo, path), "w") as fh:
+        fh.write("after\n")
+    run(repo, "checkout", "-q", "-b", "execution/wrong-branch")
+    rc, out, err = run_script(repo)
+    assert "SOURCE-MUTATION-AUTH status=FAIL" in out
+    assert "source mutations exist without an exact current root" in out
+    assert rc != 0
+
+
+def test_mutation_inventory_covers_commit_stage_worktree_untracked_rename_and_hostile_names():
+    repo, original, _ = mutation_fixture()
+    branch = "execution/mutation-fixture"
+    # A committed source change is compared against the immutable base.
+    committed = "src/gate0/committed.py"
+    with open(os.path.join(repo, committed), "w") as fh:
+        fh.write("committed\n")
+    run(repo, "add", "--", committed)
+    run(repo, "commit", "-q", "-m", "committed source mutation")
+    staged = "src/gate0/staged.py"
+    with open(os.path.join(repo, staged), "w") as fh:
+        fh.write("staged-only\n")
+    run(repo, "add", "--", staged)
+    # Staged and unstaged layers, including the old/new names of a rename.
+    with open(os.path.join(repo, original), "w") as fh:
+        fh.write("staged\n")
+    run(repo, "add", "--", original)
+    os.rename(os.path.join(repo, original), os.path.join(repo, "src/gate0/renamed.py"))
+    names = [
+        "src/gate0/space name.py",
+        "src/gate0/glob[*].py",
+        "src/gate0/-leading.py",
+        "src/gate0/line\nbreak.py",
+    ]
+    for name in names:
+        full = os.path.join(repo, name)
+        os.makedirs(os.path.dirname(full), exist_ok=True)
+        with open(full, "w") as fh:
+            fh.write("synthetic\n")
+    symlink = "src/gate0/link.py"
+    os.symlink("../../../../outside-target", os.path.join(repo, symlink))
+    rc, out, err = run_script(repo)
+    observed = {path for path, _ in mutation_path_lines(out)}
+    expected = {committed, staged, original, "src/gate0/renamed.py", symlink, *names}
+    assert expected <= observed
+    statuses = dict(mutation_path_lines(out))
+    assert statuses["src/gate0/glob[*].py"] == "UNAUTHORIZED"
+    assert all(status == "AUTHORIZED_CURRENT" for path, status in statuses.items()
+               if path != "src/gate0/glob[*].py")
+    assert "SOURCE-MUTATION-AUTH status=FAIL" in out
+
+
+def test_mutation_inventory_rejects_invalid_utf8_git_path():
+    from types import SimpleNamespace
+
+    resolver = load_embedded_resolver()
+    resolver["_run_bytes"] = lambda _args: SimpleNamespace(
+        returncode=0, stdout=b"src/gate0/invalid-\xff.py\0"
+    )
+    try:
+        resolver["_nul_src_paths"](["synthetic"])
+    except resolver["Deny"] as exc:
+        assert "not valid UTF-8" in str(exc)
+    else:
+        raise AssertionError("invalid UTF-8 source path was accepted")
+
+
+def test_mutation_inventory_fails_closed_on_git_error_or_malformed_output():
+    from types import SimpleNamespace
+
+    resolver = load_embedded_resolver()
+    for result in (
+        SimpleNamespace(returncode=1, stdout=b"", stderr=b"git error"),
+        SimpleNamespace(returncode=0, stdout=b"src/gate0/missing-nul.py", stderr=b""),
+    ):
+        resolver["_run_bytes"] = lambda _args, result=result: result
+        try:
+            resolver["_nul_src_paths"](["synthetic"])
+        except resolver["Deny"]:
+            pass
+        else:
+            raise AssertionError("Git error or malformed path output was accepted")
 
 
 if __name__ == "__main__":
