@@ -1,0 +1,89 @@
+{
+  "schema_version": "execution-root-task-packet.v1",
+  "task_id": "ROOT-H-MUTATION-ADMISSION",
+  "portfolio_id": "execution-portfolio-20260924-v1",
+  "root_id": "root-h-mutation-admission-20261023",
+  "goal_id": "goal-20261023-root-h-mutation-admission",
+  "branch": "execution/root-h-mutation-admission-20261023-v1",
+  "root_branch": "execution/root-h-mutation-admission-20261023-v1",
+  "base_sha": "17edacbe64983ae284f09a8386377200bf538ec3",
+  "root_base_sha": "d3b477db97541d7cd2775e7c42381eb4875de519",
+  "substantive_base_sha": "17edacbe64983ae284f09a8386377200bf538ec3",
+  "initial_head_sha": "17edacbe64983ae284f09a8386377200bf538ec3",
+  "root_initial_head_sha": "17edacbe64983ae284f09a8386377200bf538ec3",
+  "implementation_base_sha": "17edacbe64983ae284f09a8386377200bf538ec3",
+  "mutation_base_sha": "17edacbe64983ae284f09a8386377200bf538ec3",
+  "mutation_base_schema": "root-h-mutation-base.v1",
+  "mutation_base_schema_path": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/schemas/root-h-mutation-task-packet.v1.schema.json",
+  "mutation_base_selection": {
+    "source_ref": "refs/remotes/origin/main",
+    "commit_sha": "17edacbe64983ae284f09a8386377200bf538ec3",
+    "tree_sha": "2f44c4da3bb7b5fa68d1760d1a01d20988690417",
+    "policy": "VERIFIED_CANONICAL_MAIN_ONLY_NO_UNACCEPTED_PR",
+    "observed_after_fresh_fetch": true,
+    "selected_at": "2026-10-23"
+  },
+  "authorized_by_owner_on": "2026-10-23",
+  "authorization_ref": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/root-expansion-root-h-mutation-admission-20261023-v1.json",
+  "owner_decision_ref": "OWNER DIRECTIVE \u2014 Root-H Mutation Admission Execution (2026-10-23), including the explicit Owner decision to use mutation_base_sha.",
+  "implementation_authorized": true,
+  "current_implementation_write_authorized": true,
+  "direct_product_mutation_authorized": true,
+  "historical_source_presence_authorized": false,
+  "canonical_main_integration_authorized": false,
+  "gate_promotion_authorized": false,
+  "exclusive_write_paths_or_domains": [
+    "scripts/verify-workspace.sh",
+    "tests/scripts/test_verify_workspace_source_authorization.py"
+  ],
+  "exclusive_write_paths_or_domains_state": "EXACT_PATHS_ONLY",
+  "product_paths": [
+    "scripts/verify-workspace.sh"
+  ],
+  "test_paths": [
+    "tests/scripts/test_verify_workspace_source_authorization.py"
+  ],
+  "assigned_writer": {
+    "thread_id": "01a162d8-71dc-7af3-ad77-2cde09ca3e13",
+    "host_id": "local",
+    "worktree_path": "/Users/yusuf/.codex/worktrees/root-h-mutation-writer-20261023/video-intelligence-pipeline",
+    "branch": "execution/root-h-mutation-admission-20261023-v1",
+    "base_sha": "17edacbe64983ae284f09a8386377200bf538ec3"
+  },
+  "worktree_binding_state": "VERIFIED_CLEAN_ISOLATED_WORKTREE",
+  "execution_scope": "LOCAL_SYNTHETIC_ROOT_H_MUTATION_ADMISSION_ONLY",
+  "publication_policy": "NON_FORCE_OWN_EXECUTION_BRANCH_ONLY_AFTER_VERIFICATION",
+  "non_source_ownership": "Exact task-packet paths govern scripts/ and tests/; SOURCE-MUTATION-AUTH is a separate src/ boundary and grants no additional non-src paths.",
+  "source_mutation_scope": "Enumerate changed src/ paths from mutation_base_sha; no src/** write grant is present.",
+  "dependencies": [
+    {
+      "id": "approved-design",
+      "commit_sha": "11b004585898df485920daebec012d4cc9e4733d",
+      "path": "docs/research/2026-10-23/boost-convergence/OWNER_ROOT_H_DESIGN_APPROVAL.md"
+    },
+    {
+      "id": "implementation-plan",
+      "commit_sha": "11b004585898df485920daebec012d4cc9e4733d",
+      "path": "docs/superpowers/plans/2026-10-23-root-h-mutation-admission-implementation-plan.md"
+    }
+  ],
+  "acceptance_criteria": [
+    "Validate mutation_base_sha against the referenced packet extension schema, exact root/goal/branch identity, Git commit object, ancestry, and equality to implementation_base_sha.",
+    "Preserve SOURCE-AUTH historical classification and add a separate mandatory SOURCE-MUTATION-AUTH verdict.",
+    "Enumerate committed, staged, unstaged, renamed, deleted, untracked, and ignored src/ paths using byte-safe Git output and fail closed on malformed output.",
+    "Enforce the exact task packet path list for non-src ownership; no wildcard source grant.",
+    "Run focused Root-H tests, workspace verifier, independent review, and publish only to the assigned non-main branch without force."
+  ],
+  "prohibited_scope": [
+    "historical-source-authority rewrite",
+    "wildcard grants",
+    "paths outside exact two-file manifest",
+    "canonical-main integration",
+    "PR merge or closure",
+    "Gate promotion",
+    "protected media",
+    "provider or model calls",
+    "destructive Git operations"
+  ],
+  "wildcard_source_grants_authorized": false
+}

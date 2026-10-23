@@ -1,0 +1,224 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "root-h-mutation-task-packet.v1",
+  "title": "Root-H mutation-admission task packet extension",
+  "description": "Prospective task-specific constraints for immutable Root-H mutation-base binding; this does not grant historical source presence.",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "task_id",
+    "portfolio_id",
+    "root_id",
+    "goal_id",
+    "branch",
+    "root_branch",
+    "base_sha",
+    "root_base_sha",
+    "implementation_base_sha",
+    "mutation_base_sha",
+    "mutation_base_schema",
+    "mutation_base_schema_path",
+    "exclusive_write_paths_or_domains",
+    "authorized_by_owner_on",
+    "authorization_ref",
+    "assigned_writer",
+    "mutation_base_selection",
+    "exclusive_write_paths_or_domains_state",
+    "implementation_authorized",
+    "current_implementation_write_authorized",
+    "direct_product_mutation_authorized",
+    "historical_source_presence_authorized",
+    "canonical_main_integration_authorized",
+    "gate_promotion_authorized",
+    "wildcard_source_grants_authorized",
+    "product_paths",
+    "test_paths",
+    "source_mutation_scope"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "execution-root-task-packet.v1"
+    },
+    "task_id": {
+      "const": "ROOT-H-MUTATION-ADMISSION"
+    },
+    "portfolio_id": {
+      "const": "execution-portfolio-20260924-v1"
+    },
+    "root_id": {
+      "const": "root-h-mutation-admission-20261023"
+    },
+    "goal_id": {
+      "const": "goal-20261023-root-h-mutation-admission"
+    },
+    "branch": {
+      "const": "execution/root-h-mutation-admission-20261023-v1"
+    },
+    "root_branch": {
+      "const": "execution/root-h-mutation-admission-20261023-v1"
+    },
+    "base_sha": {
+      "const": "17edacbe64983ae284f09a8386377200bf538ec3"
+    },
+    "root_base_sha": {
+      "const": "d3b477db97541d7cd2775e7c42381eb4875de519"
+    },
+    "implementation_base_sha": {
+      "const": "17edacbe64983ae284f09a8386377200bf538ec3"
+    },
+    "mutation_base_sha": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{40}$",
+      "const": "17edacbe64983ae284f09a8386377200bf538ec3"
+    },
+    "mutation_base_schema": {
+      "const": "root-h-mutation-base.v1"
+    },
+    "mutation_base_schema_path": {
+      "const": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/schemas/root-h-mutation-task-packet.v1.schema.json"
+    },
+    "mutation_base_selection": {
+      "type": "object",
+      "required": [
+        "source_ref",
+        "commit_sha",
+        "tree_sha",
+        "policy",
+        "observed_after_fresh_fetch",
+        "selected_at"
+      ],
+      "properties": {
+        "source_ref": {
+          "const": "refs/remotes/origin/main"
+        },
+        "commit_sha": {
+          "const": "17edacbe64983ae284f09a8386377200bf538ec3"
+        },
+        "tree_sha": {
+          "const": "2f44c4da3bb7b5fa68d1760d1a01d20988690417"
+        },
+        "policy": {
+          "const": "VERIFIED_CANONICAL_MAIN_ONLY_NO_UNACCEPTED_PR"
+        },
+        "observed_after_fresh_fetch": {
+          "const": true
+        },
+        "selected_at": {
+          "const": "2026-10-23"
+        }
+      },
+      "additionalProperties": false
+    },
+    "exclusive_write_paths_or_domains": {
+      "const": [
+        "scripts/verify-workspace.sh",
+        "tests/scripts/test_verify_workspace_source_authorization.py"
+      ]
+    },
+    "exclusive_write_paths_or_domains_state": {
+      "const": "EXACT_PATHS_ONLY"
+    },
+    "authorized_by_owner_on": {
+      "const": "2026-10-23"
+    },
+    "authorization_ref": {
+      "const": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/root-expansion-root-h-mutation-admission-20261023-v1.json"
+    },
+    "assigned_writer": {
+      "type": "object",
+      "required": [
+        "thread_id",
+        "host_id",
+        "worktree_path",
+        "branch",
+        "base_sha"
+      ],
+      "properties": {
+        "thread_id": {
+          "const": "01a162d8-71dc-7af3-ad77-2cde09ca3e13"
+        },
+        "host_id": {
+          "const": "local"
+        },
+        "worktree_path": {
+          "const": "/Users/yusuf/.codex/worktrees/root-h-mutation-writer-20261023/video-intelligence-pipeline"
+        },
+        "branch": {
+          "const": "execution/root-h-mutation-admission-20261023-v1"
+        },
+        "base_sha": {
+          "const": "17edacbe64983ae284f09a8386377200bf538ec3"
+        }
+      },
+      "additionalProperties": false
+    },
+    "substantive_base_sha": {
+      "type": "string"
+    },
+    "initial_head_sha": {
+      "type": "string"
+    },
+    "root_initial_head_sha": {
+      "type": "string"
+    },
+    "owner_decision_ref": {
+      "type": "string"
+    },
+    "implementation_authorized": {
+      "const": true
+    },
+    "current_implementation_write_authorized": {
+      "const": true
+    },
+    "direct_product_mutation_authorized": {
+      "const": true
+    },
+    "historical_source_presence_authorized": {
+      "const": false
+    },
+    "canonical_main_integration_authorized": {
+      "const": false
+    },
+    "gate_promotion_authorized": {
+      "const": false
+    },
+    "product_paths": {
+      "const": [
+        "scripts/verify-workspace.sh"
+      ]
+    },
+    "test_paths": {
+      "const": [
+        "tests/scripts/test_verify_workspace_source_authorization.py"
+      ]
+    },
+    "worktree_binding_state": {
+      "type": "string"
+    },
+    "execution_scope": {
+      "type": "string"
+    },
+    "publication_policy": {
+      "type": "string"
+    },
+    "non_source_ownership": {
+      "type": "string"
+    },
+    "source_mutation_scope": {
+      "const": "Enumerate changed src/ paths from mutation_base_sha; no src/** write grant is present."
+    },
+    "dependencies": {
+      "type": "array"
+    },
+    "acceptance_criteria": {
+      "type": "array"
+    },
+    "prohibited_scope": {
+      "type": "array"
+    },
+    "wildcard_source_grants_authorized": {
+      "const": false
+    }
+  },
+  "additionalProperties": false
+}

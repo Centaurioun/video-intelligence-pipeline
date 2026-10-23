@@ -5252,6 +5252,39 @@
         "historical source-presence claims",
         "writes outside the exact six-path set"
       ]
+    },
+    {
+      "root_id": "root-h-mutation-admission-20261023",
+      "goal_id": "goal-20261023-root-h-mutation-admission",
+      "root_branch": "execution/root-h-mutation-admission-20261023-v1",
+      "branch": "execution/root-h-mutation-admission-20261023-v1",
+      "task_packet": ".orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20261023-root-h-mutation-admission/task-packet.json",
+      "task_packet_path": ".orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20261023-root-h-mutation-admission/task-packet.json",
+      "base_sha": "17edacbe64983ae284f09a8386377200bf538ec3",
+      "root_base_sha": "d3b477db97541d7cd2775e7c42381eb4875de519",
+      "substantive_base_sha": "17edacbe64983ae284f09a8386377200bf538ec3",
+      "initial_head_sha": "17edacbe64983ae284f09a8386377200bf538ec3",
+      "root_initial_head_sha": "17edacbe64983ae284f09a8386377200bf538ec3",
+      "mutation_base_sha": "17edacbe64983ae284f09a8386377200bf538ec3",
+      "mutation_base_schema_path": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/schemas/root-h-mutation-task-packet.v1.schema.json",
+      "exclusive_write_paths_or_domains": [
+        "scripts/verify-workspace.sh",
+        "tests/scripts/test_verify_workspace_source_authorization.py"
+      ],
+      "exclusive_write_paths_or_domains_state": "EXACT_PATHS_ONLY",
+      "current_implementation_write_authorized": true,
+      "implementation_authorized": true,
+      "historical_source_presence_authorized": false,
+      "direct_product_mutation_authorized": true,
+      "canonical_main_integration_authorized": false,
+      "gate_promotion_authorized": false,
+      "product_paths": [
+        "scripts/verify-workspace.sh"
+      ],
+      "test_paths": [
+        "tests/scripts/test_verify_workspace_source_authorization.py"
+      ],
+      "wildcard_source_grants_authorized": false
     }
   ],
   "root_topology": [
@@ -6613,5 +6646,11 @@
       "record_path": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/t9-source-snapshot-candidate-authorization-20261020-v1.json",
       "record_blob_sha": "e20a85f3562f9ed5d29e88a791f0eba5b8f3d307"
     }
-  ]
+  ],
+  "root_h_mutation_admission_authority_20261023": {
+    "authorization_ref": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/root-expansion-root-h-mutation-admission-20261023-v1.json",
+    "task_packet_path": ".orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20261023-root-h-mutation-admission/task-packet.json",
+    "mutation_base_schema_path": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/schemas/root-h-mutation-task-packet.v1.schema.json",
+    "administrative_activation": "PROSPECTIVE_EXACT_TWO_PATHS"
+  }
 }

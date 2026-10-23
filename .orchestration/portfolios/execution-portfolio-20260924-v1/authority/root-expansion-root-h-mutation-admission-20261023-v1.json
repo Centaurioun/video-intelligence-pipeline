@@ -1,0 +1,50 @@
+{
+  "schema_version": "portfolio-root-expansion-authorization.v1",
+  "portfolio_id": "execution-portfolio-20260924-v1",
+  "record_id": "root-expansion-root-h-mutation-admission-20261023-v1",
+  "record_type": "OWNER_AUTHORIZED_ROOT_EXPANSION",
+  "recorded_on": "2026-10-23",
+  "authorization_source": "Direct Owner Directive \u2014 Root-H Mutation Admission Execution (2026-10-23), plus the Owner reply selecting an explicit immutable mutation_base_sha field. Prospective authority only; no historical permission is asserted.",
+  "admin_base_sha": "27dc1d18252e3c38f2fe0b232f4095ea49d05695",
+  "admin_branch": "execution/execution-portfolio-20260924-v1/bootstrap",
+  "admin_worktree": "/Users/yusuf/.codex/worktrees/root-h-mutation-admin-20261023/video-intelligence-pipeline",
+  "additive": true,
+  "additive_record_policy": {
+    "supersedes": null,
+    "rewrites_previous_authority": false,
+    "previous_authority_disposition": "PRESERVED_UNCHANGED"
+  },
+  "authorization_flags": {
+    "IMPLEMENTATION_AUTHORIZED": true,
+    "CURRENT_IMPLEMENTATION_WRITE_AUTHORIZED": true,
+    "EXACT_SOURCE_PATHS_AUTHORIZED": true,
+    "HISTORICAL_SOURCE_PRESENCE_AUTHORIZED": false,
+    "CANONICAL_MAIN_INTEGRATION_AUTHORIZED": false,
+    "GATE_PROMOTION_AUTHORIZED": false,
+    "WILDCARD_SOURCE_GRANTS_AUTHORIZED": false,
+    "FORCE_PUSH_AUTHORIZED": false,
+    "DESTRUCTIVE_GIT_AUTHORIZED": false
+  },
+  "roots": [
+    {
+      "root_id": "root-h-mutation-admission-20261023",
+      "goal_id": "goal-20261023-root-h-mutation-admission",
+      "branch": "execution/root-h-mutation-admission-20261023-v1",
+      "root_base_sha": "d3b477db97541d7cd2775e7c42381eb4875de519",
+      "implementation_base_sha": "17edacbe64983ae284f09a8386377200bf538ec3",
+      "mutation_base_sha": "17edacbe64983ae284f09a8386377200bf538ec3",
+      "mutation_base_schema_path": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/schemas/root-h-mutation-task-packet.v1.schema.json",
+      "task_packet_path": ".orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20261023-root-h-mutation-admission/task-packet.json",
+      "writer_thread_id": "01a162d8-71dc-7af3-ad77-2cde09ca3e13",
+      "writer_worktree": "/Users/yusuf/.codex/worktrees/root-h-mutation-writer-20261023/video-intelligence-pipeline",
+      "current_implementation_write_authorized": true,
+      "historical_source_presence_authorized": false,
+      "exact_write_paths": [
+        "scripts/verify-workspace.sh",
+        "tests/scripts/test_verify_workspace_source_authorization.py"
+      ],
+      "exact_src_paths": [],
+      "other_new_src_paths_authorized": 0
+    }
+  ]
+}
