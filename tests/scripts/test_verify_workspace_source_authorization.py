@@ -652,7 +652,8 @@ def build_authority(
 def mutation_fixture(repo_path="src/gate0/example.py", domain="src/gate0/**",
                      mutation_base_override=None, slot_base_override=None,
                      implementation_base_override=None, non_ancestor_base=False,
-                     unpinned_assigned_writer_field=False):
+                     unpinned_assigned_writer_field=False,
+                     null_assigned_writer_thread=False):
     """Build a synthetic exact current-write task with an immutable base."""
     repo = make_repo()
     track(repo, repo_path, "before\n")
@@ -742,6 +743,8 @@ def mutation_fixture(repo_path="src/gate0/example.py", domain="src/gate0/**",
             "base_sha": implementation_base,
         },
     })
+    if null_assigned_writer_thread:
+        packet["assigned_writer"]["thread_id"] = None
     if mutation_base_override is not None:
         packet["mutation_base_sha"] = mutation_base_override
         packet["mutation_base_selection"]["commit_sha"] = mutation_base_override
@@ -2779,6 +2782,16 @@ def test_mutation_packet_accepts_exact_nested_assigned_writer_schema():
 
 def test_mutation_packet_rejects_unpinned_nested_assigned_writer_field():
     repo, path, _ = mutation_fixture(unpinned_assigned_writer_field=True)
+    with open(os.path.join(repo, path), "w") as fh:
+        fh.write("after\n")
+    rc, out, err = run_script(repo)
+    assert "SOURCE-MUTATION-AUTH status=FAIL" in out
+    assert "SOURCE-MUTATION-AUTH unauthorized-change-count=UNKNOWN" in out
+    assert rc != 0
+
+
+def test_mutation_packet_rejects_non_string_nested_assigned_writer_field():
+    repo, path, _ = mutation_fixture(null_assigned_writer_thread=True)
     with open(os.path.join(repo, path), "w") as fh:
         fh.write("after\n")
     rc, out, err = run_script(repo)

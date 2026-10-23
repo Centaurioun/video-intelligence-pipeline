@@ -1130,6 +1130,8 @@ def _validate_mutation_packet(manifest, root_id, admin_commit, branch):
             or not isinstance(writer, dict)
             or set(writer) != writer_fields):
         raise Deny("assigned_writer schema is not a closed exact identity")
+    if any(not isinstance(writer[field], str) or not writer[field] for field in writer_fields):
+        raise Deny("assigned_writer identity field is malformed")
     for field in writer_fields:
         field_schema = writer_schema["properties"].get(field)
         if (not isinstance(field_schema, dict)
