@@ -82,6 +82,7 @@
   ],
   "acceptance_criteria": [
     "Follow the pinned approved Owner Witness implementation plan and TDD sequence.",
+    "Treat PR #131 (9715d57fc898ef5ad35c17d2f14e99904c5b8be4) as a review reference only, never as the mutation base; if its v2 delta is required, reproduce the reviewed two-file delta from canonical main on this branch within the same four exact paths while preserving v1 behavior.",
     "Preserve Root-H v1 and canonical v2 behavior; keep dependency acceptance fail-closed absent independently trusted Owner evidence.",
     "Use only synthetic test keys and isolated synthetic records; do not create real Owner keys or accepted dependency decisions.",
     "Use a locally validated JCS/Ed25519 backend; request separate authorization before any dependency acquisition if none is validated locally.",
@@ -98,6 +99,7 @@
     "provider/model calls",
     "protected media",
     "force push",
-    "destructive Git"
+    "destructive Git",
+    "PR #131 commit consumption as an implementation or mutation base; PR #131 may be used only as a read-only review reference for an independently reproduced main-derived delta."
   ]
 }
