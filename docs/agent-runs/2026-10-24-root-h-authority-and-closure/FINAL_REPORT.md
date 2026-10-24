@@ -89,9 +89,18 @@ implementation scope).
 ## 5. Cross-root contract status
 
 The frozen three-state source vocabulary (`AUTHORIZED_HISTORICAL` / `AUTHORIZED_CURRENT` / `UNAUTHORIZED`, overall
-PASS/FAIL) is preserved unchanged. The candidate introduces no fourth success state. PR #121 (`AUTHORIZED_CANDIDATE`)
-and PR #128 (`AUTHORIZED_DEPENDENCY`) still conflict with the frozen contract and remain an Owner architecture
-decision; neither was adopted, merged, or absorbed.
+PASS/FAIL) is preserved for everything this candidate added: it introduces no new success class of its own. However, an
+independent review caught an imprecision in an earlier draft of this report, now corrected: the **authorized v2 base
+branch `9715d57f` (PR #131) already carries a latent fourth class**, `classification = "AUTHORIZED_DEPENDENCY"` at
+`scripts/verify-workspace.sh:2395`, assigned when `dependency_authorized()` (`:1102`) returns True. The candidate neither
+introduced nor widened it (`git diff 9715d57f HEAD` contains zero `dependency_authorized` changes), and it is currently
+**unreachable**: it requires the task packet to declare `source_dependency_refs`, which no `.orchestration` packet does,
+and `manifest.root_h_mutation_base_v2.accepted_mutation_bases` is empty with
+`no_real_dependency_acceptance_issued: true`. If it ever became reachable it would let a path avoid the `unauthorized`
+list and the verifier would pass — so this is an **open finding**, not a settled non-issue, and it belongs to Owner
+decisions D7 (vocabulary) and D9 (accepted-dependency admission stays DENY). PR #121 (`AUTHORIZED_CANDIDATE`) and
+PR #128 (`AUTHORIZED_DEPENDENCY`) still conflict with the frozen three-state contract; neither was adopted, merged, or
+absorbed.
 
 ## 6. Hard constraints respected
 
@@ -99,3 +108,14 @@ No canonical-main merge, no merge of any PR, no force push, no hard reset, no `g
 protected ref rewrite, no Owner Witness fabrication, no fake authority record, no historical security-decision
 overwrite, no accepted-dependency admission, no production trust activation, no protected media, no model weights, no
 provider calls, no real-media editing, no Gate promotion, no silent source-scope expansion.
+
+## 7. Model, reasoning and delegation evidence
+
+- Root model: `deepseek-flash` (DeepSeek v4.1 Flash) — **directly observed** via the runtime agent listing.
+- Root reasoning: LOW — **inherited enforced configuration** from the Owner's Goal policy. No environment variable or
+  per-agent readback exposes the effective reasoning level, so this is not independently observable.
+- Spawned reviewers: two independent subagent lanes. The second (`f539c073-1598-4062-b1b8-68eb1a8c102f`) returned a full
+  read-only verification report; the first (`e7fec72f-ee9f-4d79-8b02-40144550464a`) returned no observable result and is
+  recorded as NOT_OBSERVED with its work unused. Both inherited the enforced FAIL-LOW session configuration; neither has
+  an independently observed per-child model/reasoning readback in this harness.
+- No HIGH/MEDIUM/MAX/OFF/automatic-escalation or alternate model was selected at any point.

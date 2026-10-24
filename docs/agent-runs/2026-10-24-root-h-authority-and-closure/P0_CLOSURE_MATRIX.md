@@ -17,7 +17,7 @@ from a previous report.
 | — | Preserve current-write vs historical-presence separation | CLOSED | `AUTHORIZED_HISTORICAL` never satisfies a write predicate |
 | — | Fail-closed on unknown/missing trust | CLOSED | denies on absent ref/record/packet/witness |
 | — | No silent accepted-dependency promotion | CLOSED | no accepted-dependency path was enabled; `accepted_mutation_bases` remains empty |
-| — | Three-state source vocabulary preserved | CLOSED | no fourth success class introduced (verified by search of the candidate) |
+| — | Three-state source vocabulary preserved | **PARTIAL / OPEN FINDING** | the candidate adds no new class, but the authorized base `9715d57f` already contains a latent `AUTHORIZED_DEPENDENCY` (`scripts/verify-workspace.sh:2395`) that is currently unreachable (no packet declares `source_dependency_refs`; `accepted_mutation_bases` empty). If made reachable it would let paths bypass the `unauthorized` list. Owner decisions D7/D9. |
 
 ## Deliberately not attempted
 
