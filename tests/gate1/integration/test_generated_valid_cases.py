@@ -8,7 +8,7 @@ import pytest
 
 from gate1.artifacts import load_artifact_root
 from gate1.verify import verify_artifact_set
-from tests.gate1.fixtures.generated_cases import get_case
+from gate1.harness import get_case
 
 
 VALID_CASES = (

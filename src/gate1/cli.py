@@ -40,6 +40,13 @@ def _parser() -> argparse.ArgumentParser:
     run.add_argument("--case-id")
     run.add_argument("--output-dir", type=Path)
 
+    run_three = commands.add_parser(
+        "run-three-arm-generated", help="run one generated case through the synthetic three-arm adapter"
+    )
+    run_three.add_argument("--mode", choices=("SYNTHETIC", "REAL"), default="SYNTHETIC")
+    run_three.add_argument("--case-id")
+    run_three.add_argument("--output-dir", type=Path)
+
     verify = commands.add_parser(
         "verify-generated", help="verify a generated artifact closure"
     )
@@ -54,6 +61,11 @@ def _readiness(message: str) -> str:
 def main(argv: Sequence[str] | None = None) -> int:
     args = _parser().parse_args(argv)
     try:
+        from gate1.verify import verify_synthetic_only
+
+        # Wire the synthetic-only source/import boundary check into every command.
+        verify_synthetic_only(Path(__file__).resolve().parents[2])
+
         if args.command == "generate-fixtures":
             from gate1.harness import write_generated_fixtures
 
@@ -72,6 +84,19 @@ def main(argv: Sequence[str] | None = None) -> int:
 
             result = run_generated_case(args.case_id, args.output_dir)
             print(_readiness(f"Generated case completed: {result}"))
+            return 0
+
+        if args.command == "run-three-arm-generated":
+            if args.mode == "REAL":
+                raise ValueError("REAL execution refused: current harness authority is synthetic-only")
+            if not args.case_id:
+                raise ValueError("--case-id is required for SYNTHETIC execution")
+            if args.output_dir is None:
+                raise ValueError("--output-dir is required for SYNTHETIC execution")
+            from gate1.harness import run_generated_three_arm_case
+
+            result = run_generated_three_arm_case(args.case_id, args.output_dir)
+            print(_readiness(f"Generated three-arm case completed: {result}"))
             return 0
 
         if args.command == "verify-generated":

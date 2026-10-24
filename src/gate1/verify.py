@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from datetime import datetime
 import ast
+import hashlib
 import json
 import math
 import re
@@ -500,11 +501,252 @@ def verify_artifact_set(candidate: Mapping[str, Any], *, mode: str = "SYNTHETIC"
 def verify_path(path: Path, *, mode: str = "SYNTHETIC") -> None:
     if mode == "REAL":
         raise VerificationError(REAL_REFUSAL)
+    root = Path(path)
+    if root.is_dir() and any((root / name).exists() for name in THREE_ARM_ARTIFACT_FILENAMES):
+        verify_three_arm_path(root, mode=mode)
+        return
     try:
-        candidate = load_artifact_root(Path(path))
+        candidate = load_artifact_root(root)
     except ArtifactError as exc:
         raise VerificationError(str(exc)) from exc
     verify_artifact_set(candidate, mode=mode)
+
+
+THREE_ARM_REPORT_FILENAME = "three_arm_compat_report.json"
+THREE_ARM_RECEIPT_FILENAME = "three_arm_compat_receipt.json"
+THREE_ARM_ARTIFACT_FILENAMES = (THREE_ARM_REPORT_FILENAME, THREE_ARM_RECEIPT_FILENAME)
+_THREE_ARM_ARMS = ("VIP_V1_BASE", "VIP_V2_BASE", "VIP_V2_SO400M")
+_THREE_ARM_PAIRS = (
+    (_THREE_ARM_ARMS[0], _THREE_ARM_ARMS[1]),
+    (_THREE_ARM_ARMS[0], _THREE_ARM_ARMS[2]),
+    (_THREE_ARM_ARMS[1], _THREE_ARM_ARMS[2]),
+)
+_THREE_ARM_REPORT_FIELDS = frozenset({
+    "schema_version", "execution_mode", "fixture_id", "code_sha", "contract_digest",
+    "evidence_status", "judgment_evidence_class", "evaluation_scope",
+    "operational_evaluation_status", "compatibility_status", "benchmark_readiness",
+    "pairwise_evaluations", "b07_metric_states", "arm_derivations", "winner_status",
+    "limitations",
+})
+_THREE_ARM_PAIR_FIELDS = frozenset({
+    "arm_ids", "comparison_id", "validity", "benchmark_status", "outcome",
+    "primary_metric_id", "primary_value", "arm_values", "coverage", "failure_class",
+    "conclusion",
+})
+_THREE_ARM_RECEIPT_FIELDS = frozenset({
+    "schema_version", "execution_mode", "fixture_id", "evidence_status",
+    "judgment_evidence_class", "code_sha", "contract_digest", "compat_contract",
+    "report_filename", "report_sha256", "claim_limits", "real_benchmark_executed",
+    "provider_calls", "network_egress_bytes", "protected_media_used",
+    "model_download_or_change", "winner_observed", "gate_promotion",
+})
+_THREE_ARM_LIMITATIONS = [
+    "SYNTHETIC_PROTOCOL_COMPATIBILITY_ONLY",
+    "NOT_OPERATIONAL_THREE_ARM_B00_B18_EVALUATION",
+    "NO_MODEL_EVIDENCE",
+    "NO_WINNER_SELECTION",
+    "NO_GATE1_PROMOTION",
+]
+_THREE_ARM_CONCLUSIONS = frozenset({
+    "COMPARISON_INVALID_NO_OUTCOME_CLAIM",
+    "SYNTHETIC_VALID_NEGATIVE_EVIDENCE",
+    "SYNTHETIC_DELTA_MEETS_CONFIGURED_THRESHOLD",
+    "SYNTHETIC_DELTA_BELOW_CONFIGURED_THRESHOLD",
+})
+_THREE_ARM_FAILURE_CLASSES = frozenset({None, "RESOURCE_OPERABILITY",
+                                        "COVERAGE_INCOMPLETE", "QUALITY"})
+_THREE_ARM_DERIVATION_SOURCES = ("arm_a", "arm_b", "arm_b")
+_THREE_ARM_B07_REASONS = {
+    "recall_at_5": "POOLED_GROUND_TRUTH",
+    "ndcg_at_10": "METRIC_NOT_IMPLEMENTED",
+}
+_HEX64 = re.compile(r"^[0-9a-f]{64}$")
+_COVERAGE_KEY = re.compile(r"^[A-Za-z0-9._:-]+::(SELECTED|FAILED|OMITTED|QUARANTINED)$")
+
+
+def _three_arm_canonical_bytes(value: Any) -> bytes:
+    return (json.dumps(value, ensure_ascii=False, sort_keys=True,
+                       separators=(",", ":")) + "\n").encode("utf-8")
+
+
+def _three_arm_coverage(pair: Mapping[str, Any]) -> None:
+    coverage = pair["coverage"]
+    _need(isinstance(coverage, Mapping) and len(coverage) >= 2,
+          "three-arm pair coverage must be a non-trivial object")
+    for key, value in coverage.items():
+        _need(isinstance(key, str) and bool(_COVERAGE_KEY.match(key)),
+              f"three-arm coverage key is not a typed arm status: {key!r}")
+        _need(isinstance(value, int) and not isinstance(value, bool) and value >= 0,
+              f"three-arm coverage count must be a non-negative integer: {key!r}")
+
+
+def _verify_three_arm_pair(pair: Any, expected_pair: tuple[str, str]) -> None:
+    _need(isinstance(pair, Mapping) and set(pair) == _THREE_ARM_PAIR_FIELDS,
+          "three-arm pair evaluation fields are not the frozen set")
+    _need(tuple(pair["arm_ids"]) == expected_pair,
+          "three-arm pairs must follow the exact frozen charter pair order")
+    _need(isinstance(pair["comparison_id"], str) and pair["comparison_id"],
+          "three-arm pair comparison_id must be a non-empty string")
+    _need(pair["primary_metric_id"] == "macro_hit_at_1",
+          "three-arm pair primary metric must be macro_hit_at_1")
+    _three_arm_coverage(pair)
+    _need(pair["failure_class"] in _THREE_ARM_FAILURE_CLASSES,
+          "three-arm pair failure_class is outside the frozen vocabulary")
+    _need(pair["conclusion"] in _THREE_ARM_CONCLUSIONS,
+          "three-arm pair conclusion is outside the frozen vocabulary")
+    validity = pair["validity"]
+    _need(validity in {"VALID", "INVALID_PROTOCOL"}, "three-arm pair validity is unknown")
+    if validity == "VALID":
+        _need(pair["benchmark_status"] in {"PASS", "FAIL"},
+              "a valid three-arm pair must carry a PASS/FAIL benchmark outcome")
+        _need(pair["outcome"] == pair["benchmark_status"],
+              "three-arm pair outcome must equal its benchmark status when valid")
+        _need(isinstance(pair["primary_value"], (int, float))
+              and not isinstance(pair["primary_value"], bool),
+              "a valid three-arm pair must carry a numeric primary value")
+        arm_values = pair["arm_values"]
+        _need(isinstance(arm_values, Mapping) and set(arm_values) == set(expected_pair),
+              "three-arm pair arm_values must cover exactly its two arms")
+        _need(all(isinstance(value, (int, float)) and not isinstance(value, bool)
+                  for value in arm_values.values()),
+              "three-arm pair arm_values must be numeric")
+    else:
+        _need(pair["benchmark_status"] == "INVALID_PROTOCOL",
+              "an invalid three-arm protocol must not carry a benchmark outcome")
+        _need(pair["outcome"] == "NOT_EVALUATED",
+              "an invalid three-arm protocol outcome is NOT_EVALUATED")
+        _need(pair["primary_value"] is None, "an invalid three-arm pair has no primary value")
+        _need(pair["arm_values"] == {}, "an invalid three-arm pair has no arm values")
+        _need(pair["failure_class"] is None, "an invalid three-arm pair has no failure class")
+        _need(pair["conclusion"] == "COMPARISON_INVALID_NO_OUTCOME_CLAIM",
+              "an invalid three-arm pair must not claim an outcome conclusion")
+
+
+def _verify_three_arm_report(report: Any) -> None:
+    _need(isinstance(report, Mapping) and set(report) == _THREE_ARM_REPORT_FIELDS,
+          "three-arm report fields are not the frozen set")
+    _need(report["schema_version"] == 2 and report["execution_mode"] == "SYNTHETIC",
+          "three-arm report must declare synthetic schema version 2")
+    _need(report["evidence_status"] == "SYNTHETIC_NOT_MODEL_EVIDENCE",
+          "three-arm report must not claim model evidence")
+    _need(report["judgment_evidence_class"] == "NOT_APPLICABLE_SYNTHETIC",
+          "three-arm report judgments must be non-applicable synthetic evidence")
+    _need(report["evaluation_scope"] == "SYNTHETIC_PROTOCOL_COMPATIBILITY_ONLY",
+          "three-arm report scope must be synthetic protocol compatibility only")
+    _need(report["operational_evaluation_status"] == "NOT_IMPLEMENTED",
+          "operational three-arm B00-B18 evaluation is not implemented")
+    _need(report["compatibility_status"] == "COMPATIBLE",
+          "three-arm report compatibility_status must be COMPATIBLE")
+    _need(report["benchmark_readiness"] == "NOT_BENCHMARK_READY",
+          "three-arm report must not claim benchmark readiness")
+    _need(report["winner_status"] == "NOT_EVALUATED", "three-arm report must not select a winner")
+    _need(report["limitations"] == _THREE_ARM_LIMITATIONS,
+          "three-arm report limitations are not the frozen synthetic-only list")
+    _need(isinstance(report["fixture_id"], str) and report["fixture_id"],
+          "three-arm report fixture_id must be a non-empty generated case id")
+    _need(isinstance(report["code_sha"], str) and bool(_HEX64.match(report["code_sha"])),
+          "three-arm report code_sha must be a deterministic sha256 digest")
+    _need(isinstance(report["contract_digest"], str)
+          and bool(_HEX64.match(report["contract_digest"])),
+          "three-arm report contract_digest must be a sha256 digest")
+
+    derivations = report["arm_derivations"]
+    _need(isinstance(derivations, list) and len(derivations) == len(_THREE_ARM_ARMS),
+          "three-arm report must record exactly one derivation per charter arm")
+    for index, row in enumerate(derivations):
+        _need(isinstance(row, Mapping)
+              and set(row) == {"arm_id", "derived_from_arm_id", "synthetic_projection"},
+              "three-arm derivation record fields are not the frozen set")
+        _need(row["arm_id"] == _THREE_ARM_ARMS[index],
+              "three-arm derivations must follow the frozen charter order")
+        _need(row["derived_from_arm_id"] == _THREE_ARM_DERIVATION_SOURCES[index],
+              "three-arm derivation source arm is not the charter source for that arm")
+        _need(row["synthetic_projection"] is (index == len(_THREE_ARM_ARMS) - 1),
+              "only the third charter arm may be a synthetic projection")
+
+    states = report["b07_metric_states"]
+    _need(isinstance(states, list) and len(states) == len(_THREE_ARM_B07_REASONS),
+          "three-arm report must state exactly the two B07 NOT_COMPUTABLE metrics")
+    _need(all(isinstance(state, Mapping) for state in states),
+          "B07 metric states must be objects")
+    _need({state.get("metric_id") for state in states} == set(_THREE_ARM_B07_REASONS),
+          "B07 metric states must cover exactly the implemented-gap metric ids, without duplicates")
+    for state in states:
+        _need(isinstance(state, Mapping)
+              and set(state) == {"metric_id", "status", "reason"},
+              "B07 metric state fields are not the frozen set")
+        metric_id = state["metric_id"]
+        _need(metric_id in _THREE_ARM_B07_REASONS and state["status"] == "NOT_COMPUTABLE",
+              "B07 metric states must be known NOT_COMPUTABLE metrics")
+        _need(state["reason"] == _THREE_ARM_B07_REASONS[metric_id],
+              "B07 metric reason must name the real implemented gap")
+
+    pairs = report["pairwise_evaluations"]
+    _need(isinstance(pairs, list) and len(pairs) == len(_THREE_ARM_PAIRS),
+          "three-arm report must contain exactly the three frozen charter pairs")
+    for pair, expected_pair in zip(pairs, _THREE_ARM_PAIRS):
+        _verify_three_arm_pair(pair, expected_pair)
+
+
+def _verify_three_arm_receipt(receipt: Any, report: Mapping[str, Any],
+                              report_bytes: bytes) -> None:
+    _need(isinstance(receipt, Mapping) and set(receipt) == _THREE_ARM_RECEIPT_FIELDS,
+          "three-arm receipt fields are not the frozen set")
+    _need(receipt["schema_version"] == 2 and receipt["execution_mode"] == "SYNTHETIC",
+          "three-arm receipt must declare synthetic schema version 2")
+    _need(receipt["evidence_status"] == "SYNTHETIC_NOT_MODEL_EVIDENCE",
+          "three-arm receipt must not claim model evidence")
+    _need(receipt["judgment_evidence_class"] == "NOT_APPLICABLE_SYNTHETIC",
+          "three-arm receipt judgments must be non-applicable synthetic evidence")
+    _need(receipt["fixture_id"] == report["fixture_id"],
+          "three-arm receipt fixture_id does not match the report")
+    _need(receipt["code_sha"] == report["code_sha"],
+          "three-arm receipt code_sha does not match the report")
+    _need(receipt["contract_digest"] == report["contract_digest"],
+          "three-arm receipt contract_digest does not match the report")
+    _need(receipt["report_filename"] == THREE_ARM_REPORT_FILENAME,
+          "three-arm receipt must name the canonical report filename")
+    _need(receipt["report_sha256"] == hashlib.sha256(report_bytes).hexdigest(),
+          "three-arm receipt does not bind the exact report bytes")
+    contract = receipt["compat_contract"]
+    _need(isinstance(contract, Mapping), "three-arm receipt must embed the compatibility contract")
+    _need(contract_digest(contract) == report["contract_digest"],
+          "three-arm receipt compatibility contract does not match the report digest")
+    _need(receipt["claim_limits"] == _THREE_ARM_LIMITATIONS,
+          "three-arm receipt claim limits are not the frozen synthetic-only list")
+    expected = {"real_benchmark_executed": False, "provider_calls": 0,
+                "network_egress_bytes": 0, "protected_media_used": False,
+                "model_download_or_change": False, "winner_observed": False,
+                "gate_promotion": False}
+    for field, value in expected.items():
+        _need(receipt.get(field) == value,
+              f"three-arm receipt must state {field}={value!r}")
+
+
+def verify_three_arm_path(path: Path, *, mode: str = "SYNTHETIC") -> None:
+    if mode == "REAL":
+        raise VerificationError(REAL_REFUSAL)
+    _need(mode == "SYNTHETIC", f"unknown verification mode {mode!r}")
+    root = Path(path)
+    _need(root.is_dir(), f"three-arm artifact root does not exist: {root}")
+    present = {entry.name for entry in root.iterdir()}
+    missing = sorted(set(THREE_ARM_ARTIFACT_FILENAMES) - present)
+    extra = sorted(present - set(THREE_ARM_ARTIFACT_FILENAMES))
+    _need(not missing and not extra,
+          f"three-arm artifact closure mismatch; missing={missing} extra={extra}")
+    report_bytes = (root / THREE_ARM_REPORT_FILENAME).read_bytes()
+    receipt_bytes = (root / THREE_ARM_RECEIPT_FILENAME).read_bytes()
+    try:
+        report = json.loads(report_bytes)
+        receipt = json.loads(receipt_bytes)
+    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise VerificationError(f"three-arm artifact is not valid JSON: {exc}") from exc
+    _need(_three_arm_canonical_bytes(report) == report_bytes,
+          "three-arm report bytes are not canonical deterministic JSON")
+    _need(_three_arm_canonical_bytes(receipt) == receipt_bytes,
+          "three-arm receipt bytes are not canonical deterministic JSON")
+    _verify_three_arm_report(report)
+    _verify_three_arm_receipt(receipt, report, report_bytes)
 
 
 def verify_synthetic_only(repo_root: Path) -> None:
@@ -520,8 +762,9 @@ def verify_synthetic_only(repo_root: Path) -> None:
         roots = set()
         for node in ast.walk(tree):
             if isinstance(node, ast.Import): roots.update(alias.name.split(".")[0] for alias in node.names)
-            elif isinstance(node, ast.ImportFrom) and node.module: roots.add(node.module.split(".")[0])
+            elif isinstance(node, ast.ImportFrom) and node.level == 0 and node.module: roots.add(node.module.split(".")[0])
             elif isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id in {"__import__", "import_module"} and node.args and isinstance(node.args[0], ast.Constant) and isinstance(node.args[0].value, str): roots.add(node.args[0].value.split(".")[0])
         _need(not roots & forbidden, f"{source} imports forbidden runtime modules {sorted(roots & forbidden)}")
+        _need("tests" not in roots, f"{source} imports the test package")
     for name in (".env", ".env.local", ".env.production", "credentials.json", "models", "model_weights", "media", "videos", "qdrant_storage"):
         _need(not (Path(repo_root) / name).exists(), f"prohibited runtime/credential path exists: {name}")
