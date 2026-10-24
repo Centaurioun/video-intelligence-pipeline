@@ -10,13 +10,16 @@ three-arm B00-B18 evaluation.
 """
 from __future__ import annotations
 
+import hashlib
 import json
+import re
 from collections.abc import Mapping, Sequence
 from copy import deepcopy
 from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
+from gate1.canonical_json import sha256_digest
 from gate1.artifacts import (
     ARTIFACT_FILENAMES,
     comparison_contract_from_payload,
@@ -45,11 +48,42 @@ from gate1.verify import verify_artifact_set, verify_path
 
 
 # --- Synthetic three-arm compatibility adapter (S-09 in-tree move) ---------
+#
+# SYNTHETIC PROTOCOL COMPATIBILITY ONLY. This adapter orchestrates three
+# pairwise comparisons through the accepted v1 comparison contract and
+# evaluation code. It does not implement operational three-arm B00-B18
+# evaluation and must never be read as model evidence, benchmark readiness,
+# a winner, or a Gate-1 promotion.
 
 CHARTER_ARMS = ("VIP_V1_BASE", "VIP_V2_BASE", "VIP_V2_SO400M")
 CHARTER_PAIRS = ((CHARTER_ARMS[0], CHARTER_ARMS[1]),
                  (CHARTER_ARMS[0], CHARTER_ARMS[2]),
                  (CHARTER_ARMS[1], CHARTER_ARMS[2]))
+EVIDENCE_STATUS = "SYNTHETIC_NOT_MODEL_EVIDENCE"
+JUDGMENT_EVIDENCE_CLASS = "NOT_APPLICABLE_SYNTHETIC"
+EVALUATION_SCOPE = "SYNTHETIC_PROTOCOL_COMPATIBILITY_ONLY"
+OPERATIONAL_EVALUATION_STATUS = "NOT_IMPLEMENTED"
+BENCHMARK_READINESS = "NOT_BENCHMARK_READY"
+LIMITATIONS = (
+    "SYNTHETIC_PROTOCOL_COMPATIBILITY_ONLY",
+    "NOT_OPERATIONAL_THREE_ARM_B00_B18_EVALUATION",
+    "NO_MODEL_EVIDENCE",
+    "NO_WINNER_SELECTION",
+    "NO_GATE1_PROMOTION",
+)
+# The third charter arm is a synthetic projection/clone of the second source
+# arm; every arm states where it was derived from.
+ARM_DERIVATIONS = (
+    {"arm_id": CHARTER_ARMS[0], "derived_from_arm_id": "arm_a", "synthetic_projection": False},
+    {"arm_id": CHARTER_ARMS[1], "derived_from_arm_id": "arm_b", "synthetic_projection": False},
+    {"arm_id": CHARTER_ARMS[2], "derived_from_arm_id": "arm_b", "synthetic_projection": True},
+)
+_ARM_DERIVATION_FIELDS = {"arm_id", "derived_from_arm_id", "synthetic_projection"}
+_B07_EXPECTED_REASONS = {
+    "recall_at_5": "POOLED_GROUND_TRUTH",
+    "ndcg_at_10": "METRIC_NOT_IMPLEMENTED",
+}
+_CODE_SHA_PATTERN = re.compile(r"^[0-9a-f]{64}$")
 
 
 class CompatibilityError(ValueError):
@@ -62,11 +96,81 @@ def _sequence(value: Any, name: str) -> Sequence:
     return value
 
 
+def _validated_arm_derivations(arm_derivations: Any) -> list[dict[str, Any]]:
+    """Validate the per-arm synthetic-derivation record (S-06)."""
+    rows = _sequence(arm_derivations, "arm_derivations")
+    if len(rows) != len(CHARTER_ARMS):
+        raise CompatibilityError("arm_derivations must cover exactly the three charter arms")
+    validated: list[dict[str, Any]] = []
+    for index, row in enumerate(rows):
+        if not isinstance(row, Mapping) or set(row) != _ARM_DERIVATION_FIELDS:
+            raise CompatibilityError("arm derivation records must have exactly the frozen fields")
+        if row.get("arm_id") != CHARTER_ARMS[index]:
+            raise CompatibilityError("arm derivation order must match the frozen charter order")
+        derived_from = row.get("derived_from_arm_id")
+        if not isinstance(derived_from, str) or not derived_from:
+            raise CompatibilityError("arm derived_from_arm_id must be a non-empty string")
+        projection = row.get("synthetic_projection")
+        if not isinstance(projection, bool):
+            raise CompatibilityError("synthetic_projection must be a boolean")
+        if projection is not (index == len(CHARTER_ARMS) - 1):
+            raise CompatibilityError(
+                "only the third charter arm is a synthetic projection of its source arm"
+            )
+        validated.append({
+            "arm_id": row["arm_id"],
+            "derived_from_arm_id": derived_from,
+            "synthetic_projection": projection,
+        })
+    return validated
+
+
+def _validated_metric_states(contract: Mapping[str, Any]) -> list[dict[str, Any]]:
+    """Require the explicit, metric-id-keyed B07 NOT_COMPUTABLE markers."""
+    metric_states = contract.get("b07_metric_states")
+    if not isinstance(metric_states, Sequence) or isinstance(metric_states, (str, bytes)):
+        raise CompatibilityError("b07_metric_states must be a required sequence")
+    if len(metric_states) != len(_B07_EXPECTED_REASONS):
+        raise CompatibilityError("b07_metric_states must cover every B07 metric exactly once")
+    validated: list[dict[str, Any]] = []
+    seen: set[str] = set()
+    for state in metric_states:
+        if (not isinstance(state, Mapping)
+                or set(state) != {"metric_id", "status", "reason"}):
+            raise CompatibilityError("B07 metric states must preserve explicit NOT_COMPUTABLE markers")
+        metric_id = state.get("metric_id")
+        if metric_id not in _B07_EXPECTED_REASONS or metric_id in seen:
+            raise CompatibilityError("B07 metric_id must be a unique implemented-gap metric id")
+        if state.get("status") != "NOT_COMPUTABLE":
+            raise CompatibilityError("B07 metric states must be NOT_COMPUTABLE")
+        if state.get("reason") != _B07_EXPECTED_REASONS[metric_id]:
+            raise CompatibilityError(f"B07 reason for {metric_id} must name the real gap")
+        seen.add(metric_id)
+        validated.append({
+            "metric_id": metric_id,
+            "status": "NOT_COMPUTABLE",
+            "reason": _B07_EXPECTED_REASONS[metric_id],
+        })
+    return validated
+
+
 def _report_payload(report: Any) -> dict[str, Any]:
+    """Split v1 validity (protocol truth) from benchmark outcome (S-13)."""
+    if report.validity == "VALID":
+        if report.benchmark_status not in {"PASS", "FAIL"}:
+            raise CompatibilityError("a valid v1 comparison must yield a PASS/FAIL outcome")
+        outcome = report.benchmark_status
+    elif report.validity == "INVALID_PROTOCOL":
+        if report.benchmark_status != "INVALID_PROTOCOL":
+            raise CompatibilityError("an invalid protocol must not carry a benchmark outcome")
+        outcome = "NOT_EVALUATED"
+    else:
+        raise CompatibilityError(f"unknown v1 validity state: {report.validity}")
     return {
         "comparison_id": report.comparison_id,
         "validity": report.validity,
         "benchmark_status": report.benchmark_status,
+        "outcome": outcome,
         "primary_metric_id": report.primary_metric_id,
         "primary_value": report.primary_value,
         "arm_values": dict(report.arm_values),
@@ -86,13 +190,21 @@ def build_three_arm_compat_report(
     failures: Sequence[Mapping[str, Any]],
     *,
     query_ids: Sequence[str],
+    fixture_id: str,
+    code_sha: str,
+    arm_derivations: Sequence[Mapping[str, Any]],
     synthetic_fault: str = "NONE",
+    protocol_validity: str = "VALID",
 ) -> dict[str, Any]:
     """Validate the three-arm envelope and evaluate its three charter pairs.
 
     ``contract.pair_contract_template`` is an existing v1 two-arm contract.
     Its pair-specific IDs and policy map are projected per pair; validation
     and metric evaluation remain owned by the existing v1 implementations.
+
+    The report is explicitly SYNTHETIC_NOT_MODEL_EVIDENCE: it records its
+    fixture, producing-code digest, compatibility-contract digest, and the
+    synthetic derivation of every arm.
     """
     if not isinstance(contract, Mapping):
         raise CompatibilityError("contract must be an object")
@@ -105,6 +217,13 @@ def build_three_arm_compat_report(
             or isinstance(declared_arms, (str, bytes))
             or tuple(declared_arms) != CHARTER_ARMS):
         raise CompatibilityError("arm_ids must match the frozen B00 charter order")
+    if not isinstance(fixture_id, str) or not fixture_id:
+        raise CompatibilityError("fixture_id must be a non-empty generated case id")
+    if not isinstance(code_sha, str) or not _CODE_SHA_PATTERN.match(code_sha):
+        raise CompatibilityError("code_sha must be a deterministic lowercase sha256 digest")
+    if protocol_validity not in {"VALID", "INVALID_PROTOCOL"}:
+        raise CompatibilityError("protocol_validity must be VALID or INVALID_PROTOCOL")
+    derivation_rows = _validated_arm_derivations(arm_derivations)
 
     descriptors = _sequence(descriptors, "descriptors")
     policies = _sequence(policies, "policies")
@@ -121,6 +240,11 @@ def build_three_arm_compat_report(
         raise CompatibilityError("failure declarations must be objects")
     if any(not isinstance(judgment, Judgment) for judgment in judgments):
         raise CompatibilityError("judgments must use existing Gate-1 Judgment records")
+    if any(not judgment.synthetic or judgment.evidence_class != JUDGMENT_EVIDENCE_CLASS
+           for judgment in judgments):
+        raise CompatibilityError(
+            "synthetic judgments must declare synthetic NOT_APPLICABLE_SYNTHETIC evidence"
+        )
     descriptor_arm_ids = [row.get("arm_id") for row in descriptors]
     if any(not isinstance(arm_id, str) or not arm_id for arm_id in descriptor_arm_ids):
         raise CompatibilityError("descriptor arm_id values must be non-empty strings")
@@ -174,6 +298,7 @@ def build_three_arm_compat_report(
     if any(not isinstance(item, Mapping) for item in manifest_inputs):
         raise CompatibilityError("candidate production declarations must be objects")
 
+    metric_states = _validated_metric_states(contract)
     pair_reports: list[dict[str, Any]] = []
     for pair_index, pair in enumerate(CHARTER_PAIRS):
         pair_contract = deepcopy(dict(template))
@@ -201,32 +326,31 @@ def build_three_arm_compat_report(
                 judgments,
                 failures,
                 query_ids=frozen_queries,
+                protocol_validity=protocol_validity,
                 synthetic_fault=synthetic_fault,
             )
         except (ContractError, ValueError, KeyError, TypeError) as exc:
             raise CompatibilityError(f"pair {pair} failed current v1 validation/evaluation: {exc}") from exc
         pair_reports.append({"arm_ids": list(pair), **_report_payload(pair_report)})
 
-    metric_states = contract.get("b07_metric_states", [])
-    if not isinstance(metric_states, Sequence) or isinstance(metric_states, (str, bytes)):
-        raise CompatibilityError("b07_metric_states must be a sequence")
-    for state in metric_states:
-        if (not isinstance(state, Mapping)
-                or set(state) != {"metric_id", "status", "reason"}
-                or not isinstance(state.get("metric_id"), str) or not state["metric_id"]
-                or state.get("status") != "NOT_COMPUTABLE"
-                or not isinstance(state.get("reason"), str) or not state["reason"]):
-            raise CompatibilityError("B07 metric states must preserve explicit NOT_COMPUTABLE markers")
     return {
         "schema_version": 2,
         "execution_mode": "SYNTHETIC",
+        "fixture_id": fixture_id,
+        "code_sha": code_sha,
+        "contract_digest": contract_digest(contract),
+        "evidence_status": EVIDENCE_STATUS,
+        "judgment_evidence_class": JUDGMENT_EVIDENCE_CLASS,
+        "evaluation_scope": EVALUATION_SCOPE,
+        "operational_evaluation_status": OPERATIONAL_EVALUATION_STATUS,
         "compatibility_status": "COMPATIBLE",
+        "benchmark_readiness": BENCHMARK_READINESS,
         "pairwise_evaluations": pair_reports,
-        "b07_metric_states": deepcopy(list(metric_states)),
+        "b07_metric_states": metric_states,
+        "arm_derivations": derivation_rows,
         "winner_status": "NOT_EVALUATED",
-        "limitations": ["SYNTHETIC_PROTOCOL_COMPATIBILITY_ONLY"],
+        "limitations": list(LIMITATIONS),
     }
-
 
 # --- Deterministic generated-case catalog (S-09 in-tree move) --------------
 
@@ -520,8 +644,38 @@ _ALLOWED_CASES = frozenset({
 THREE_ARM_REPORT_FILENAME = "three_arm_compat_report.json"
 B07_NOT_COMPUTABLE = (
     {"metric_id": "recall_at_5", "status": "NOT_COMPUTABLE", "reason": "POOLED_GROUND_TRUTH"},
-    {"metric_id": "ndcg_at_10", "status": "NOT_COMPUTABLE", "reason": "ZERO_IDCG"},
+    {"metric_id": "ndcg_at_10", "status": "NOT_COMPUTABLE", "reason": "METRIC_NOT_IMPLEMENTED"},
 )
+# Deterministic producing-code identity (S-12): SHA-256 over canonical JSON of
+# sorted [relative POSIX path, SHA-256 hex of module bytes] pairs for the
+# Gate-1 modules that produce the compatibility report. It is derived only
+# from checked-in module bytes/config, never from wall-clock or environment.
+_PRODUCING_MODULE_PATHS = (
+    "__init__.py",
+    "artifacts.py",
+    "canonical_json.py",
+    "contracts/__init__.py",
+    "contracts/types.py",
+    "contracts/validator.py",
+    "evaluation.py",
+    "harness.py",
+    "ranking.py",
+    "verify.py",
+)
+
+
+def gate1_code_sha() -> str:
+    """Return the deterministic sha256 identity of the producing Gate-1 code."""
+    package_root = Path(__file__).resolve().parent
+    entries = []
+    for relative_path in _PRODUCING_MODULE_PATHS:
+        path = package_root / relative_path
+        entries.append([
+            relative_path,
+            hashlib.sha256(path.read_bytes()).hexdigest(),
+        ])
+    entries.sort(key=lambda item: item[0])
+    return sha256_digest(entries)
 
 
 def _json_copy(value: Any) -> Any:
@@ -777,9 +931,17 @@ def run_generated_three_arm_case(case_id: str, output_root: Path) -> Path:
     """
     case = get_case(case_id)
     if case_id not in _ALLOWED_CASES:
-        validate_comparison(
-            case["comparison"], case["descriptors"], case["policies"], case["run_manifest"]
-        )
+        # Negative generated cases are not executable by the three-arm harness;
+        # refuse before any artifact directory is created. When the fixture
+        # already violates the v1 protocol contract, preserve that diagnostic.
+        try:
+            validate_comparison(
+                case["comparison"], case["descriptors"], case["policies"], case["run_manifest"]
+            )
+        except ContractError as exc:
+            raise ValueError(
+                f"generated case is not executable by this harness: {case_id}: {exc}"
+            ) from exc
         raise ValueError(f"generated case is not executable by this harness: {case_id}")
 
     contract_data, source_descriptors, source_policies, manifest, source_records = (
@@ -870,7 +1032,18 @@ def run_generated_three_arm_case(case_id: str, output_root: Path) -> Path:
         "pair_contract_template": pair_template,
         "b07_metric_states": _json_copy(B07_NOT_COMPUTABLE),
     }
-    judgments = [Judgment(**row) for row in _json_copy(case["judgments"])]
+    judgments = [
+        replace(Judgment(**row), evidence_class=JUDGMENT_EVIDENCE_CLASS)
+        for row in _json_copy(case["judgments"])
+    ]
+    runtime_derivations = [
+        {
+            "arm_id": CHARTER_ARMS[index],
+            "derived_from_arm_id": arm_sources[index],
+            "synthetic_projection": index == len(CHARTER_ARMS) - 1,
+        }
+        for index in range(len(CHARTER_ARMS))
+    ]
     report = build_three_arm_compat_report(
         compat_contract,
         descriptors,
@@ -880,6 +1053,9 @@ def run_generated_three_arm_case(case_id: str, output_root: Path) -> Path:
         judgments,
         _json_copy(case["failures"]),
         query_ids=case["production"]["query_ids"],
+        fixture_id=case_id,
+        code_sha=gate1_code_sha(),
+        arm_derivations=runtime_derivations,
         synthetic_fault=manifest["synthetic_fault"],
     )
 

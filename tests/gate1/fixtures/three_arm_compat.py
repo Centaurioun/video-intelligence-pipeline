@@ -4,7 +4,7 @@ ARMS = ("VIP_V1_BASE", "VIP_V2_BASE", "VIP_V2_SO400M")
 PAIR_ORDER = ((ARMS[0], ARMS[1]), (ARMS[0], ARMS[2]), (ARMS[1], ARMS[2]))
 B07_MARKERS = (
     {"metric_id": "recall_at_5", "status": "NOT_COMPUTABLE", "reason": "POOLED_GROUND_TRUTH"},
-    {"metric_id": "ndcg_at_10", "status": "NOT_COMPUTABLE", "reason": "ZERO_IDCG"},
+    {"metric_id": "ndcg_at_10", "status": "NOT_COMPUTABLE", "reason": "METRIC_NOT_IMPLEMENTED"},
 )
 
 EXPECTED_CASES = {

@@ -52,13 +52,12 @@ def test_three_arm_contract_schema_rejects_invalid_outer_and_nested_values(mutat
 
 
 def test_three_arm_report_schema_accepts_generated_report_and_rejects_adversarial_variants():
-    from gate1.harness import build_three_arm_compat_report
-    from tests.gate1.compat.test_three_arm_compat import ARMS
+    from tests.gate1.compat.test_three_arm_compat import ARMS, _compat_report
 
     schema = _load("three_arm_compat_report.json")
     validator = Draft202012Validator(schema)
     contract, descriptors, policies, manifest, rankings, judgments = _case()
-    valid = build_three_arm_compat_report(
+    valid = _compat_report(
         contract, descriptors, policies, manifest, rankings, judgments, (), query_ids=("query-1",)
     )
     assert validator.is_valid(valid)

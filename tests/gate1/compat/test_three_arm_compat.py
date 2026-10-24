@@ -61,7 +61,7 @@ def _case():
                     {"metric_id": "recall_at_5", "status": "NOT_COMPUTABLE",
                      "reason": "POOLED_GROUND_TRUTH"},
                     {"metric_id": "ndcg_at_10", "status": "NOT_COMPUTABLE",
-                     "reason": "ZERO_IDCG"},
+                     "reason": "METRIC_NOT_IMPLEMENTED"},
                 ]}
 
     rankings = {
@@ -73,7 +73,7 @@ def _case():
                   _row(ARMS[2], "candidate-2", 2, "space-so400m")),
     }
     judgments = (Judgment("j1", "query-1", "candidate-1", True,
-                          "synthetic-reviewer", True, "EDITORIAL_INFERENCE"),)
+                          "synthetic-reviewer", True, "NOT_APPLICABLE_SYNTHETIC"),)
     return envelope, descriptors, policies, manifest, rankings, judgments
 
 
@@ -85,11 +85,25 @@ def _row(arm: str, candidate: str, rank: int, space: str):
     )
 
 
+def _compat_report(contract, descriptors, policies, manifest, rankings, judgments,
+                   failures=(), **kwargs):
+    """Call the adapter with the mandatory synthetic provenance arguments."""
+    from gate1.harness import ARM_DERIVATIONS, build_three_arm_compat_report, gate1_code_sha
+
+    kwargs.setdefault("query_ids", ("query-1",))
+    kwargs.setdefault("fixture_id", "positive_one_axis")
+    kwargs.setdefault("code_sha", gate1_code_sha())
+    kwargs.setdefault("arm_derivations", ARM_DERIVATIONS)
+    return build_three_arm_compat_report(
+        contract, descriptors, policies, manifest, rankings, judgments, failures, **kwargs
+    )
+
+
 def test_three_arm_adapter_expands_charter_pairs_and_reuses_pair_evaluator():
     from gate1.harness import build_three_arm_compat_report
 
     contract, descriptors, policies, manifest, rankings, judgments = _case()
-    report = build_three_arm_compat_report(
+    report = _compat_report(
         contract, descriptors, policies, manifest, rankings, judgments, (), query_ids=("query-1",)
     )
 
@@ -114,7 +128,7 @@ def test_three_arm_adapter_rejects_duplicate_semantic_space_before_pair_evaluati
     contract, descriptors, policies, manifest, rankings, judgments = _case()
     descriptors[2]["space_id"] = descriptors[1]["space_id"]
     with pytest.raises(CompatibilityError, match="distinct semantic spaces"):
-        build_three_arm_compat_report(
+        _compat_report(
             contract, descriptors, policies, manifest, rankings, judgments, (), query_ids=("query-1",)
         )
 
@@ -125,7 +139,7 @@ def test_three_arm_adapter_rejects_missing_arm_or_query_alignment_mismatch():
     contract, descriptors, policies, manifest, rankings, judgments = _case()
     del rankings[ARMS[2]]
     with pytest.raises(CompatibilityError):
-        build_three_arm_compat_report(
+        _compat_report(
             contract, descriptors, policies, manifest, rankings, judgments, (), query_ids=("query-1",)
         )
 
@@ -137,7 +151,7 @@ def test_three_arm_adapter_rejects_missing_arm_or_query_alignment_mismatch():
                         "space-so400m", 1.0, 1, (1, "candidate-3"), "SELECTED"),
     )
     with pytest.raises(CompatibilityError):
-        build_three_arm_compat_report(
+        _compat_report(
             contract, descriptors, policies, manifest, rankings, judgments, (), query_ids=("query-1",)
         )
 
@@ -146,7 +160,7 @@ def test_three_arm_adapter_rejects_missing_arm_or_query_alignment_mismatch():
         replace(row, query_id=[]) for row in rankings[ARMS[2]]
     )
     with pytest.raises(CompatibilityError):
-        build_three_arm_compat_report(
+        _compat_report(
             contract, descriptors, policies, manifest, rankings, judgments, (), query_ids=("query-1",)
         )
 
@@ -171,7 +185,7 @@ def test_three_arm_adapter_wraps_malformed_inputs_in_compatibility_error():
         elif malformed == "execution_mode":
             contract["execution_mode"] = "REAL"
         with pytest.raises(CompatibilityError):
-            build_three_arm_compat_report(
+            _compat_report(
                 contract, descriptors, policies, manifest, rankings, judgments, (), query_ids=query_ids
             )
 
@@ -182,7 +196,7 @@ def test_three_arm_adapter_wraps_malformed_arm_list_in_compatibility_error():
     contract, descriptors, policies, manifest, rankings, judgments = _case()
     contract["arm_ids"] = None
     with pytest.raises(CompatibilityError):
-        build_three_arm_compat_report(
+        _compat_report(
             contract, descriptors, policies, manifest, rankings, judgments, (), query_ids=("query-1",)
         )
 
@@ -193,7 +207,7 @@ def test_three_arm_adapter_wraps_unhashable_descriptor_arm_id_in_compatibility_e
     contract, descriptors, policies, manifest, rankings, judgments = _case()
     descriptors[0]["arm_id"] = []
     with pytest.raises(CompatibilityError):
-        build_three_arm_compat_report(
+        _compat_report(
             contract, descriptors, policies, manifest, rankings, judgments, (), query_ids=("query-1",)
         )
 
@@ -204,7 +218,7 @@ def test_three_arm_adapter_wraps_unhashable_ranked_query_id_in_compatibility_err
     contract, descriptors, policies, manifest, rankings, judgments = _case()
     rankings[ARMS[2]] = tuple(replace(row, query_id=[]) for row in rankings[ARMS[2]])
     with pytest.raises(CompatibilityError):
-        build_three_arm_compat_report(
+        _compat_report(
             contract, descriptors, policies, manifest, rankings, judgments, (), query_ids=("query-1",)
         )
 
@@ -243,7 +257,7 @@ def test_each_pair_receives_only_its_local_rankings_policies_and_representations
                    for row in rows)
         for arm, rows in rankings.items()
     }
-    report = compat.build_three_arm_compat_report(
+    report = _compat_report(
         contract, descriptors, policies, manifest, rankings, judgments, (), query_ids=("query-1",)
     )
 
