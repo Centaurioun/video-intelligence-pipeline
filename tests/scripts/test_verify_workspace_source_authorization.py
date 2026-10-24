@@ -228,6 +228,10 @@ def install_script(repo):
     os.makedirs(os.path.dirname(dest), exist_ok=True)
     shutil.copyfile(SCRIPT_PATH, dest)
     os.chmod(dest, 0o755)
+    helper_source = os.path.join(REPO_ROOT, "scripts", "root_h_owner_witness.py")
+    helper_dest = os.path.join(repo, "scripts", "root_h_owner_witness.py")
+    if os.path.isfile(helper_source):
+        shutil.copyfile(helper_source, helper_dest)
     return dest
 
 
@@ -1530,7 +1534,7 @@ def test_real_amendment_records_match_manifest_identity():
         assert record["amendment_ordinal"] == entry["amendment_ordinal"]
         assert (record.get("amends") or {}).get("amended_record_blob_sha") == \
             entry["amends_record_blob_sha"]
-    assert seen == [1, 2], seen
+    assert seen == list(range(1, len(entries) + 1)), seen
 
 def test_guard_cli_accepts_only_documented_forms():
     """GUARD: operational CLI is unchanged."""
@@ -1589,6 +1593,398 @@ def test_guard_resolver_uses_no_network_and_fake_gh_is_used():
     for forbidden in ("ls-remote", "fetch", "gh repo"):
         assert forbidden not in embedded.split("SOURCE-AUTH-PYTHON BEGIN")[1].split(
             "SOURCE-AUTH-PYTHON END")[0], forbidden
+
+
+def _resolver_namespace():
+    embedded = open(SCRIPT_PATH, encoding="utf-8").read().split(
+        "<<'SOURCE_AUTH_PY'\n", 1)[1].split("\nSOURCE_AUTH_PY", 1)[0]
+    executable = embedded.split("def main():", 1)[0]
+    namespace = {"__name__": "root_h_resolver_test"}
+    exec(compile(executable, SCRIPT_PATH + "<embedded-test>", "exec"), namespace)
+    return namespace
+
+
+def test_v2_real_dependency_denies_admin_only_claims():
+    """Admin-authored identity text and registry fields are never Owner proof."""
+    namespace = _resolver_namespace()
+    try:
+        namespace["_validate_v2_owner_decision_witness"](
+            "admin-commit", {},
+            {"issuer_id": "portfolio-owner", "issuer_decision_ref": "accepted"},
+            {}, ["scripts/example.py"])
+    except namespace["Deny"] as exc:
+        assert str(exc) == "independent Owner trust anchor and verifier integrity unavailable"
+    else:
+        raise AssertionError("Admin-only Owner text was accepted")
+
+def test_live_resolver_denies_admin_only_v2_owner_claim():
+    """The operational resolver cannot turn Admin-authored Owner text into write authority.
+
+    This exercises the real CLI classification path. The base branch has no
+    mutation-base-v2 packet interface, so the synthetic v2-shaped claims are
+    deliberately insufficient to substitute for the supported positive
+    current-witness chain.
+    """
+    repo = make_repo()
+    root_id = "root-v2-admin-only-fixture"
+    branch = "execution/root-v2-admin-only-fixture"
+    slot, packet = positive_root_slot(root_id, branch, ["src/fixture/"])
+    packet["goal_dir"] = goal_dir_for(root_id)
+    packet.update({
+        "mutation_base_schema": "root-h-mutation-base.v2",
+        "issuer_id": "portfolio-owner",
+        "issuer_decision_ref": "admin-authored-acceptance-text",
+        "current_implementation_write_authorized": True,
+    })
+    build_authority(repo, baseline_files={"README.md": "r\n"},
+                    root_slots=[slot], task_packets={root_id: packet})
+    run(repo, "checkout", "-q", "-b", branch)
+    track(repo, "src/fixture/change.py")
+    rc, out, err = run_script(repo)
+    assert classes(out)["src/fixture/change.py"] == "UNAUTHORIZED"
+    assert "unauthorized-count=1" in out
+    assert "unexpected source file exists outside authorized paths" in err
+
+
+def test_v2_signed_dependency_acceptance_synthetic():
+    """Synthetic crypto may validate in isolation; live resolver stays fail-closed."""
+    helper_tests = os.path.join(REPO_ROOT, "tests", "scripts",
+                                "test_root_h_owner_witness.py")
+    spec = __import__("importlib.util", fromlist=["spec_from_file_location"])
+    test_spec = spec.spec_from_file_location("test_root_h_owner_witness", helper_tests)
+    test_module = spec.module_from_spec(test_spec)
+    sys.modules[test_spec.name] = test_module
+    test_spec.loader.exec_module(test_module)
+    helper = test_module.load_helper()
+    trust, intent, envelope, requested = test_module._synthetic_acceptance(helper)
+    accepted = helper.verify_owner_decision(trust, intent, envelope, requested)
+    assert accepted.decision_id == "decision-synthetic-1"
+    namespace = _resolver_namespace()
+    try:
+        namespace["_validate_v2_owner_decision_witness"](
+            "admin-commit", {}, envelope, requested, intent["source_write_paths"])
+    except namespace["Deny"] as exc:
+        assert str(exc) == "independent Owner trust anchor and verifier integrity unavailable"
+    else:
+        raise AssertionError("synthetic fixture activated the live resolver")
+
+def test_v2_accepted_dependency_reaches_live_owner_witness_gate():
+    """An Admin-pinned ACCEPT record cannot bypass independent Owner proof."""
+    repo = make_repo()
+    install_script(repo)
+    namespace = _resolver_namespace()
+    acceptance_path = AUTH_DIR + "/records/accepted-fixture.json"
+    schema_path = namespace["MUTATION_V2_ACCEPTANCE_SCHEMA_PATH"]
+    identity_fields = (
+        "candidate_root_id", "candidate_goal_id", "candidate_branch",
+        "candidate_commit_sha", "candidate_tree_sha", "consumer_root_id",
+        "consumer_goal_id", "consumer_branch", "decision", "status",
+        "record_type", "issuer_id", "issuer_decision_ref",
+        "consumer_source_paths",
+    )
+    props = {key: {"type": "array" if key == "consumer_source_paths" else "string"}
+             for key in identity_fields}
+    props.update({
+        "record_type": {"const": "ACCEPTED_AS_MUTATION_BASE", "type": "string"},
+        "decision": {"const": "ACCEPT", "type": "string"},
+        "status": {"const": "ACTIVE", "type": "string"},
+        "consumer_source_paths": {"type": "array", "items": {"type": "string"}},
+    })
+    schema = {"$id": "root-h-accepted-mutation-base.v2", "type": "object",
+             "additionalProperties": False, "required": list(identity_fields),
+             "properties": props}
+    expected = {
+        "candidate_root_id": "dependency-root",
+        "candidate_goal_id": "dependency-goal",
+        "candidate_branch": "execution/dependency",
+        "candidate_commit_sha": "1" * 40,
+        "candidate_tree_sha": "2" * 40,
+        "consumer_root_id": "consumer-root",
+        "consumer_goal_id": "consumer-goal",
+        "consumer_branch": "execution/consumer",
+    }
+    acceptance = dict(expected, record_type="ACCEPTED_AS_MUTATION_BASE",
+                      decision="ACCEPT", status="ACTIVE", issuer_id="portfolio-owner",
+                      issuer_decision_ref="admin-asserted-owner-text",
+                      consumer_source_paths=["scripts/a.py"])
+    write_json_file(repo, schema_path, schema)
+    write_json_file(repo, acceptance_path, acceptance)
+    run(repo, "add", "--", schema_path, acceptance_path)
+    run(repo, "commit", "-q", "-m", "synthetic admin records")
+    admin_commit = must(repo, "rev-parse", "HEAD")
+    acceptance_blob = must(repo, "rev-parse", "HEAD:" + acceptance_path)
+    trust = {
+        "accepted_mutation_base_schema_path": schema_path,
+        "accepted_mutation_bases": [{"record_path": acceptance_path,
+                                      "record_blob_sha": acceptance_blob}],
+    }
+    selection = {
+        "dependency_root_id": expected["candidate_root_id"],
+        "dependency_goal_id": expected["candidate_goal_id"],
+        "dependency_branch": expected["candidate_branch"],
+        "commit_sha": expected["candidate_commit_sha"],
+        "tree_sha": expected["candidate_tree_sha"],
+        "source_ref": "refs/remotes/origin/execution/dependency",
+        "accepted_record_path": acceptance_path,
+        "accepted_record_blob_sha": acceptance_blob,
+    }
+    observation = {
+        "root_id": "consumer-root", "goal_id": "consumer-goal",
+        "branch": "execution/consumer",
+        "dependency_root_id": expected["candidate_root_id"],
+        "dependency_goal_id": expected["candidate_goal_id"],
+        "dependency_branch": expected["candidate_branch"],
+        "accepted_record_path": acceptance_path,
+        "accepted_record_blob_sha": acceptance_blob,
+    }
+    old_cwd = os.getcwd()
+    try:
+        os.chdir(repo)
+        try:
+            namespace["_validate_v2_accepted_dependency"](
+                {"root_h_mutation_base_v2": trust}, admin_commit,
+                selection, observation, ["scripts/a.py"])
+        except namespace["Deny"] as exc:
+            assert str(exc) == "independent Owner trust anchor and verifier integrity unavailable"
+        else:
+            raise AssertionError("Admin-pinned acceptance passed without Owner trust")
+    finally:
+        os.chdir(old_cwd)
+
+def test_v2_schema_allows_open_dependency_objects_but_keeps_closed_objects_closed():
+    """Honor the published open dependency item without relaxing closed schemas."""
+    namespace = _resolver_namespace()
+    namespace["_v2_validate_value"](
+        {"id": "fixture", "future_contract_field": 1},
+        {"type": "object"}, "dependency fixture")
+    try:
+        namespace["_v2_validate_value"](
+            {"known": "ok", "unexpected": True},
+            {"type": "object", "required": ["known"],
+             "properties": {"known": {"type": "string"}},
+             "additionalProperties": False}, "closed fixture")
+    except namespace["Deny"]:
+        pass
+    else:
+        raise AssertionError("closed object schema accepted an extra field")
+
+def test_v2_mutation_admission_denies_admin_only_owner_acceptance():
+    """Exercise the live mutation-admission call chain through witness denial."""
+    repo = make_repo()
+    install_script(repo)
+    namespace = _resolver_namespace()
+    root_id, goal_id = "consumer-root", "consumer-goal"
+    branch = "execution/consumer"
+    base = must(repo, "rev-parse", "HEAD")
+    tree = must(repo, "rev-parse", "HEAD^{tree}")
+    task_path = "scripts/a.py"
+    packet_path = "goals/consumer-goal/task-packet.json"
+    acceptance_path = AUTH_DIR + "/records/accepted-fixture.json"
+    observation_path = AUTH_DIR + "/records/observation-fixture.json"
+    issuer_path = AUTH_DIR + "/records/issuer-fixture.json"
+    packet_schema_path = namespace["MUTATION_V2_PACKET_SCHEMA_PATH"]
+    observation_schema_path = namespace["MUTATION_V2_OBSERVATION_SCHEMA_PATH"]
+    acceptance_schema_path = namespace["MUTATION_V2_ACCEPTANCE_SCHEMA_PATH"]
+
+    candidate = {
+        "candidate_root_id": "dependency-root",
+        "candidate_goal_id": "dependency-goal",
+        "candidate_branch": "execution/dependency",
+        "candidate_commit_sha": base,
+        "candidate_tree_sha": tree,
+    }
+    consumer = {"consumer_root_id": root_id, "consumer_goal_id": goal_id,
+                "consumer_branch": branch}
+    acceptance = dict(candidate, **consumer)
+    acceptance.update({"record_type": "ACCEPTED_AS_MUTATION_BASE",
+                       "decision": "ACCEPT", "status": "ACTIVE",
+                       "issuer_id": "portfolio-owner",
+                       "issuer_decision_ref": "admin-only-assertion",
+                       "consumer_source_paths": [task_path]})
+    acceptance_fields = list(acceptance)
+    acceptance_schema = {
+        "$id": "root-h-accepted-mutation-base.v2", "type": "object",
+        "additionalProperties": False, "required": acceptance_fields,
+        "properties": {key: {} for key in acceptance_fields},
+    }
+
+    issuer = {"schema_version": EXPANSION_SCHEMA,
+              "record_type": EXPANSION_TYPE,
+              "portfolio_id": EXPANSION_PORTFOLIO,
+              "roots": [{"root_id": root_id, "goal_id": goal_id,
+                         "branch": branch}]}
+    write_json_file(repo, issuer_path, issuer)
+    issuer_blob = write_json_blob(repo, issuer)
+    observation_id = "observation-consumer-fixture"
+    selection = {
+        "observation_id": observation_id,
+        "observation_type": "ACCEPTED_DEPENDENCY_SNAPSHOT",
+        "observation_record_path": observation_path,
+        "source_ref": "refs/remotes/origin/execution/dependency",
+        "commit_sha": base, "tree_sha": tree,
+        "issuer_id": "portfolio-worktree-admin",
+        "issuer_authority_path": issuer_path,
+        "issuer_authority_blob_sha": issuer_blob,
+        "dependency_root_id": candidate["candidate_root_id"],
+        "dependency_goal_id": candidate["candidate_goal_id"],
+        "dependency_branch": candidate["candidate_branch"],
+        "accepted_record_path": acceptance_path,
+    }
+    observation = {
+        "observation_id": observation_id,
+        "observation_type": selection["observation_type"],
+        "observed_at": "2026-10-23T00:00:00Z",
+        "source_ref": selection["source_ref"], "commit_sha": base,
+        "tree_sha": tree, "issuer_id": selection["issuer_id"],
+        "root_id": root_id, "goal_id": goal_id, "branch": branch,
+        "writer_thread_id": "thread-fixture", "writer_worktree": repo,
+        "implementation_base_sha": base, "mutation_base_sha": base,
+        "source_paths": [task_path], "owner_authorization_ref": issuer_path,
+        "dependency_root_id": candidate["candidate_root_id"],
+        "dependency_goal_id": candidate["candidate_goal_id"],
+        "dependency_branch": candidate["candidate_branch"],
+        "accepted_record_path": acceptance_path,
+        "accepted_record_blob_sha": "0" * 40,
+    }
+    write_json_file(repo, observation_path, observation)
+    observation_blob = write_json_blob(repo, observation)
+    selection["observation_record_blob_sha"] = observation_blob
+    selection["accepted_record_blob_sha"] = write_json_blob(repo, acceptance)
+    observation["accepted_record_blob_sha"] = selection["accepted_record_blob_sha"]
+    write_json_file(repo, observation_path, observation)
+    observation_blob = write_json_blob(repo, observation)
+    selection["observation_record_blob_sha"] = observation_blob
+    writer = {"thread_id": "thread-fixture", "host_id": "local",
+              "worktree_path": repo, "branch": branch, "base_sha": base}
+    packet = {
+        "schema_version": PACKET_SCHEMA, "task_id": "task-fixture",
+        "portfolio_id": EXPANSION_PORTFOLIO, "root_id": root_id,
+        "goal_id": goal_id, "branch": branch, "root_branch": branch,
+        "base_sha": base, "root_base_sha": base,
+        "implementation_base_sha": base, "mutation_base_sha": base,
+        "mutation_base_schema": namespace["MUTATION_V2_SCHEMA"],
+        "mutation_base_schema_path": packet_schema_path,
+        "mutation_base_selection": selection,
+        "exclusive_write_paths_or_domains": [task_path],
+        "exclusive_write_paths_or_domains_state": "EXACT_PATHS_ONLY",
+        "authorized_by_owner_on": "2026-10-23", "authorization_ref": issuer_path,
+        "assigned_writer": writer, "implementation_authorized": True,
+        "current_implementation_write_authorized": True,
+        "direct_product_mutation_authorized": True,
+        "historical_source_presence_authorized": False,
+        "canonical_main_integration_authorized": False,
+        "gate_promotion_authorized": False,
+        "wildcard_source_grants_authorized": False,
+        "product_paths": [task_path], "test_paths": [],
+        "source_mutation_scope": "EXACT_PATHS_ONLY",
+    }
+    packet_schema_fields = list(packet)
+    packet_properties = {key: {"const": value} for key, value in packet.items()
+                         if key not in {"mutation_base_selection", "assigned_writer"}}
+    dep_selection_schema = {
+        "type": "object", "additionalProperties": False,
+        "required": list(selection),
+        "properties": {key: {"const": value} for key, value in selection.items()},
+    }
+    canonical_selection = {
+        key: value for key, value in selection.items()
+        if key not in {"dependency_root_id", "dependency_goal_id", "dependency_branch"}
+    }
+    canonical_selection.update({
+        "observation_type": "CANONICAL_REF_SNAPSHOT",
+        "source_ref": "refs/remotes/origin/main",
+        "accepted_record_path": None,
+        "accepted_record_blob_sha": None,
+    })
+    canonical_selection_schema = {
+        "type": "object", "additionalProperties": False,
+        "required": list(canonical_selection),
+        "properties": {key: {"const": value}
+                       for key, value in canonical_selection.items()},
+    }
+    packet_properties["mutation_base_selection"] = {
+        "oneOf": [canonical_selection_schema, dep_selection_schema],
+    }
+    packet_properties["assigned_writer"] = {
+        "type": "object", "additionalProperties": False,
+        "required": list(writer),
+        "properties": {key: {"type": "string", "const": value}
+                        for key, value in writer.items()},
+    }
+    packet_schema = {
+        "$id": "root-h-mutation-task-packet.v2", "type": "object",
+        "additionalProperties": False, "required": packet_schema_fields,
+        "properties": packet_properties,
+    }
+    observation_fields = list(observation)
+    observation_schema = {
+        "$id": "root-h-mutation-base-observation.v1", "type": "object",
+        "additionalProperties": False, "required": observation_fields,
+        "properties": {key: {} for key in observation_fields},
+    }
+    trust = {
+        "schema_version": "root-h-mutation-base-v2-trust-index.v1",
+        "task_packet_schema_path": packet_schema_path,
+        "observation_schema_path": observation_schema_path,
+        "accepted_mutation_base_schema_path": acceptance_schema_path,
+        "owner_decision_witness_schema_path": namespace["MUTATION_V2_OWNER_WITNESS_SCHEMA_PATH"],
+        "owner_decision_witness_registry_path": namespace["MUTATION_V2_OWNER_WITNESS_REGISTRY_PATH"],
+        "owner_decision_witness_registry_schema_path": namespace["MUTATION_V2_OWNER_WITNESS_REGISTRY_SCHEMA_PATH"],
+        "observations": [{
+            "observation_id": observation_id,
+            "record_path": observation_path,
+            "record_blob_sha": observation_blob,
+            "record_type": selection["observation_type"],
+            "commit_sha": base, "tree_sha": tree,
+            "issuer_id": selection["issuer_id"],
+            "root_id": root_id, "goal_id": goal_id, "branch": branch,
+        }],
+        "accepted_mutation_bases": [{
+            "record_path": acceptance_path,
+            "record_blob_sha": selection["accepted_record_blob_sha"],
+        }],
+    }
+    write_json_file(repo, packet_schema_path, packet_schema)
+    write_json_file(repo, observation_schema_path, observation_schema)
+    write_json_file(repo, acceptance_schema_path, acceptance_schema)
+    write_json_file(repo, packet_path, packet)
+    write_json_file(repo, acceptance_path, acceptance)
+    manifest = {"root_slots": [{
+        "root_id": root_id, "goal_id": goal_id, "root_branch": branch,
+        "base_sha": base, "root_base_sha": base,
+        "mutation_base_sha": base,
+        "exclusive_write_paths_or_domains": [task_path],
+        "implementation_authorized": True,
+        "current_implementation_write_authorized": True,
+        "direct_product_mutation_authorized": True,
+        "historical_source_presence_authorized": False,
+        "canonical_main_integration_authorized": False,
+        "gate_promotion_authorized": False,
+        "wildcard_source_grants_authorized": False,
+        "task_packet": packet_path,
+    }], "root_h_mutation_base_v2": trust}
+    run(repo, "add", "--", packet_path, acceptance_path, observation_path,
+        issuer_path, packet_schema_path, observation_schema_path,
+        acceptance_schema_path)
+    run(repo, "commit", "-q", "-m", "synthetic v2 admin fixture")
+    admin_commit = must(repo, "rev-parse", "HEAD")
+    old_cwd = os.getcwd()
+    try:
+        os.chdir(repo)
+        import contextlib
+        import io
+        captured_out, captured_err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(captured_out), contextlib.redirect_stderr(captured_err):
+            ok = namespace["source_mutation_authorization"](
+                manifest, {"current_implementation_write_authority": {
+                    "historical_presence_confers_write_authority": False,
+                    "roots": []}}, root_id, admin_commit, branch)
+        assert ok is False
+        assert "SOURCE-MUTATION-AUTH status=FAIL" in captured_out.getvalue()
+        assert "independent Owner trust anchor and verifier integrity unavailable" \
+            in captured_err.getvalue()
+    finally:
+        os.chdir(old_cwd)
 
 
 if __name__ == "__main__":

@@ -249,7 +249,10 @@ source_auth_rc=0
 python3 - "$@" <<'SOURCE_AUTH_PY'
 """Root H source-boundary authorization resolver (embedded; stdlib only)."""
 
+import importlib.util
 import json
+import os
+import re
 import subprocess
 import sys
 
@@ -267,6 +270,13 @@ PACKET_SCHEMA = "execution-root-task-packet.v1"
 EXPANSION_SCHEMA = "portfolio-root-expansion-authorization.v1"
 EXPANSION_TYPE = "OWNER_AUTHORIZED_ROOT_EXPANSION"
 EXPANSION_PORTFOLIO = "execution-portfolio-20260924-v1"
+MUTATION_V2_SCHEMA = "root-h-mutation-base.v2"
+MUTATION_V2_PACKET_SCHEMA_PATH = AUTHORITY_DIR + "/schemas/root-h-mutation-task-packet.v2.schema.json"
+MUTATION_V2_OBSERVATION_SCHEMA_PATH = AUTHORITY_DIR + "/schemas/root-h-mutation-base-observation.v1.schema.json"
+MUTATION_V2_ACCEPTANCE_SCHEMA_PATH = AUTHORITY_DIR + "/schemas/root-h-accepted-mutation-base.v2.schema.json"
+MUTATION_V2_OWNER_WITNESS_SCHEMA_PATH = AUTHORITY_DIR + "/schemas/root-h-owner-decision-witness.v1.schema.json"
+MUTATION_V2_OWNER_WITNESS_REGISTRY_PATH = AUTHORITY_DIR + "/root-h-owner-decision-witness-registry-20261023-v1.json"
+MUTATION_V2_OWNER_WITNESS_REGISTRY_SCHEMA_PATH = AUTHORITY_DIR + "/schemas/root-h-owner-decision-witness-registry.v1.schema.json"
 
 
 class Deny(Exception):
@@ -276,6 +286,10 @@ class Deny(Exception):
 def _run(args):
     return subprocess.run(["git", *args], capture_output=True, text=True,
                           check=False)
+
+
+def _run_bytes(args):
+    return subprocess.run(["git", *args], capture_output=True, check=False)
 
 
 def resolve_admin():
@@ -699,6 +713,549 @@ def current_authorized(manifest, record, root_id, commit, path, branch=None):
     return any(_domain_matches(path, d) for d in domains)
 
 
+def _root_h_owner_witness_helper():
+    path = os.path.abspath(os.path.join(os.getcwd(), "scripts",
+                                        "root_h_owner_witness.py"))
+    if os.path.islink(path) or os.path.realpath(path) != path or not os.path.isfile(path):
+        raise Deny("Root-H Owner witness helper is absent or indirect")
+    spec = importlib.util.spec_from_file_location("root_h_owner_witness", path)
+    if spec is None or spec.loader is None:
+        raise Deny("Root-H Owner witness helper cannot be loaded")
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = module
+    try:
+        spec.loader.exec_module(module)
+    except Exception as exc:
+        raise Deny("Root-H Owner witness helper failed to load") from exc
+    return module
+
+
+def _validate_v2_owner_decision_witness(admin_commit, trust, acceptance,
+                                       expected, task_paths):
+    """Validate a v2 witness only from independently verified trust objects.
+
+    Admin-pinned JSON is not an independent trust source. The operational
+    resolver currently has no OS-backed anchor, protected clock, or checkpoint
+    floor provider, so a serialized trust claim must always fail closed here.
+    """
+    helper = _root_h_owner_witness_helper()
+    # There is intentionally no admin-record or environment seam for this
+    # object. An external protected provider is not implemented in this scope.
+    serialized_trust = None
+    intent = acceptance.get("consumer_intent") if isinstance(acceptance, dict) else None
+    envelope = acceptance.get("decision_envelope") if isinstance(acceptance, dict) else None
+    requested = dict(expected) if isinstance(expected, dict) else {}
+    requested["source_write_paths"] = task_paths
+    try:
+        return helper.validate_live_owner_decision_witness(
+            serialized_trust, intent, envelope, requested)
+    except helper.WitnessError as exc:
+        raise Deny(str(exc)) from exc
+
+
+def _v2_schema(admin_commit, path, schema_id):
+    path = _v2_admin_path(path, "v2 schema path")
+    if not path.startswith(AUTHORITY_DIR + "/schemas/"):
+        raise Deny("v2 schema path is outside the fixed authority namespace")
+    schema = load_json(_commit_text(admin_commit, path), "Root-H v2 schema")
+    if (schema.get("$id") != schema_id or schema.get("type") != "object"
+            or schema.get("additionalProperties") is not False
+            or not isinstance(schema.get("required"), list)
+            or not isinstance(schema.get("properties"), dict)):
+        raise Deny("Root-H v2 schema is unsupported or open-ended")
+    return schema
+
+
+def _v2_validate_object(value, schema, label):
+    if not isinstance(value, dict):
+        raise Deny(label + " is not an object")
+    required = schema.get("required")
+    properties = schema.get("properties")
+    if not isinstance(required, list) or not isinstance(properties, dict):
+        raise Deny(label + " schema is malformed")
+    if any(key not in value for key in required):
+        raise Deny(label + " omits a required field")
+    if schema.get("additionalProperties") is False and any(
+            key not in properties for key in value):
+        raise Deny(label + " contains an unsupported field")
+    for key, item in value.items():
+        rule = properties.get(key)
+        if rule is None:
+            continue
+        if not isinstance(rule, dict):
+            raise Deny(label + " field schema is malformed: " + key)
+        if "const" in rule and item != rule["const"]:
+            raise Deny(label + " constant mismatch: " + key)
+        if "enum" in rule and item not in rule["enum"]:
+            raise Deny(label + " enum mismatch: " + key)
+        if "oneOf" in rule:
+            _v2_validate_value(item, rule, label + "." + key)
+            continue
+        kind = rule.get("type")
+        valid = {
+            "string": isinstance(item, str),
+            "object": isinstance(item, dict),
+            "array": isinstance(item, list),
+            "boolean": type(item) is bool,
+            "integer": type(item) is int,
+        }
+        if kind in valid and not valid[kind]:
+            raise Deny(label + " field type mismatch: " + key)
+        if kind == "object" and isinstance(item, dict) and (
+                "properties" in rule or "required" in rule
+                or rule.get("additionalProperties") is False):
+            _v2_validate_object(item, rule, label + "." + key)
+        if kind == "array" and isinstance(item, list):
+            if len(item) < rule.get("minItems", 0):
+                raise Deny(label + " array is too short: " + key)
+            if rule.get("uniqueItems") is True and len({
+                    json.dumps(value, sort_keys=True) for value in item}) != len(item):
+                raise Deny(label + " array contains duplicates: " + key)
+            item_schema = rule.get("items")
+            if isinstance(item_schema, dict):
+                for index, element in enumerate(item):
+                    _v2_validate_value(element, item_schema,
+                                       "%s.%s[%s]" % (label, key, index))
+    return value
+
+
+def _v2_validate_value(value, schema, label):
+    if not isinstance(schema, dict):
+        raise Deny(label + " schema is malformed")
+    if "oneOf" in schema:
+        alternatives = schema.get("oneOf")
+        if not isinstance(alternatives, list):
+            raise Deny(label + " oneOf schema is malformed")
+        matches = 0
+        for alternative in alternatives:
+            try:
+                _v2_validate_value(value, alternative, label)
+                matches += 1
+            except Deny:
+                continue
+        if matches != 1:
+            raise Deny(label + " must match exactly one schema alternative")
+        return
+    kind = schema.get("type")
+    if kind == "object":
+        if not isinstance(value, dict):
+            raise Deny(label + " is not an object")
+        if ("properties" in schema or "required" in schema
+                or schema.get("additionalProperties") is False):
+            _v2_validate_object(value, schema, label)
+    elif kind == "string":
+        if not isinstance(value, str):
+            raise Deny(label + " is not a string")
+        if "const" in schema and value != schema["const"]:
+            raise Deny(label + " constant mismatch")
+        if "enum" in schema and value not in schema["enum"]:
+            raise Deny(label + " enum mismatch")
+    elif kind == "array":
+        if not isinstance(value, list) or len(value) < schema.get("minItems", 0):
+            raise Deny(label + " array shape mismatch")
+        if schema.get("uniqueItems") is True and len({
+                json.dumps(item, sort_keys=True) for item in value}) != len(value):
+            raise Deny(label + " array contains duplicates")
+        if isinstance(schema.get("items"), dict):
+            for index, item in enumerate(value):
+                _v2_validate_value(item, schema["items"], "%s[%s]" % (label, index))
+    elif kind == "boolean" and type(value) is not bool:
+        raise Deny(label + " is not a boolean")
+    elif kind == "integer" and type(value) is not int:
+        raise Deny(label + " is not an integer")
+    elif kind == "null" and value is not None:
+        raise Deny(label + " is not null")
+    elif kind not in {None, "string", "object", "array", "boolean", "integer", "null"}:
+        raise Deny(label + " schema type is unsupported")
+
+
+def _v2_admin_path(path, label):
+    if (not isinstance(path, str) or not path.startswith(AUTHORITY_DIR + "/")
+            or "\\" in path or any(ord(ch) < 32 for ch in path)
+            or any(part in ("", ".", "..") for part in path.split("/"))):
+        raise Deny(label + " is outside the canonical authority namespace")
+    return path
+
+
+def _v2_exact_paths(paths, label):
+    if not isinstance(paths, list) or not paths:
+        raise Deny(label + " must be a nonempty path list")
+    result = []
+    for path in paths:
+        if (not isinstance(path, str) or not path or path.startswith("/")
+                or "\\" in path or any(ord(ch) < 32 for ch in path)
+                or any(ch in path for ch in "*?[]")
+                or any(part in ("", ".", "..") for part in path.split("/"))):
+            raise Deny(label + " contains a noncanonical or wildcard path")
+        result.append(path)
+    return sorted(result)
+
+
+def _v2_commit_tree(commit, tree_sha):
+    if not isinstance(commit, str) or not re.fullmatch(r"[0-9a-f]{40}", commit):
+        raise Deny("v2 selected commit is malformed")
+    kind = _run(["cat-file", "-t", commit])
+    tree = _run(["rev-parse", commit + "^{tree}"])
+    ancestor = _run(["merge-base", "--is-ancestor", commit, "HEAD"])
+    if kind.returncode or kind.stdout.strip() != "commit":
+        raise Deny("v2 selected commit is not available")
+    if tree.returncode or tree.stdout.strip() != tree_sha:
+        raise Deny("v2 selected commit tree does not match its observation")
+    if ancestor.returncode:
+        raise Deny("v2 selected commit is not an ancestor of the candidate")
+
+
+def _source_mutation_paths(base):
+    """Collect source edits from committed, staged, worktree, and untracked state."""
+    commands = (
+        ["diff", "--name-only", "-z", "--no-renames", base, "HEAD", "--", "src/"],
+        ["diff", "--cached", "--name-only", "-z", "--no-renames", "--", "src/"],
+        ["diff", "--name-only", "-z", "--no-renames", "--", "src/"],
+        ["ls-files", "--others", "--exclude-standard", "-z", "--", "src/"],
+        ["ls-files", "--others", "--ignored", "--exclude-standard", "-z", "--", "src/"],
+    )
+    paths = set()
+    for args in commands:
+        result = _run_bytes(args)
+        if result.returncode:
+            raise Deny("source mutation inventory failed")
+        for raw in result.stdout.split(b"\0"):
+            if not raw:
+                continue
+            try:
+                item = raw.decode("utf-8", "strict")
+            except UnicodeDecodeError as exc:
+                raise Deny("source mutation path is not valid UTF-8") from exc
+            if not item.startswith("src/") or any(
+                    part in ("", ".", "..") for part in item.split("/")):
+                raise Deny("source mutation path is non-canonical")
+            paths.add(item)
+    return sorted(paths)
+
+
+def source_mutation_authorization(manifest, record, root_id, admin_commit, branch):
+    """Fail closed on source edits unless a fixed v2 task packet admits them."""
+    if not root_id or not branch:
+        canonical = _run(["rev-parse", "--verify", "refs/remotes/origin/main^{commit}"])
+        if canonical.returncode:
+            return _mutation_failure("canonical-main comparison base is unavailable")
+        base = canonical.stdout.strip()
+        if _run(["merge-base", "--is-ancestor", base, "HEAD"]).returncode:
+            return _mutation_failure("canonical-main comparison base is not an ancestor")
+        try:
+            paths = _source_mutation_paths(base)
+        except Deny as denial:
+            return _mutation_failure(denial)
+        if paths:
+            return _mutation_failure(
+                "source mutations exist without an exact current root", len(paths))
+        _mutation_emit("status", "PASS")
+        _mutation_emit("changed-path-count", 0)
+        _mutation_emit("unauthorized-change-count", 0)
+        _mutation_emit("write-authority", "NONE_NO_MUTATIONS_OBSERVED")
+        _mutation_emit("read-only-comparison-base-sha", base)
+        return True
+    slot = resolved_slot(manifest, root_id, branch)
+    if slot is None:
+        return _mutation_failure("mutation root/branch slot is absent or ambiguous")
+    try:
+        packet, _ = load_validated_packet(slot, admin_commit, require_domains=True)
+        if packet.get("mutation_base_schema") != MUTATION_V2_SCHEMA:
+            raise Deny("task packet has no supported mutation-base v2 contract")
+        _, packet, base = _validate_mutation_packet_v2(
+            manifest, root_id, admin_commit, branch, packet, slot)
+        paths = _source_mutation_paths(base)
+    except (Deny, AttributeError, TypeError, KeyError, ValueError) as denial:
+        return _mutation_failure(denial)
+    task_paths = set(packet.get("product_paths", []) + packet.get("test_paths", []))
+    unauthorized = []
+    for path in paths:
+        allowed = (path in task_paths and current_authorized(
+            manifest, record, root_id, admin_commit, path, branch))
+        status = "AUTHORIZED_CURRENT" if allowed else "UNAUTHORIZED"
+        if not allowed:
+            unauthorized.append(path)
+        sys.stdout.write("SOURCE-MUTATION-AUTH path=%s status=%s\n" %
+                         (json.dumps(path), status))
+    _mutation_emit("mutation-base-sha", base)
+    _mutation_emit("changed-path-count", len(paths))
+    _mutation_emit("unauthorized-change-count", len(unauthorized))
+    _mutation_emit("status", "FAIL" if unauthorized else "PASS")
+    if unauthorized:
+        return _mutation_failure("source paths exceed exact v2 task ownership",
+                                 len(unauthorized))
+    return True
+
+
+def _mutation_emit(key, value):
+    sys.stdout.write("SOURCE-MUTATION-AUTH %s=%s\n" % (key, value))
+
+
+def _mutation_failure(reason, count="UNKNOWN"):
+    _mutation_emit("status", "FAIL")
+    _mutation_emit("unauthorized-change-count", count)
+    _mutation_emit("reason", json.dumps(str(reason)))
+    sys.stderr.write("FAIL  source mutation authorization: %s\n" % str(reason))
+    return False
+
+
+def _validate_v2_accepted_dependency(manifest, admin_commit, selection,
+                                     observation, task_paths):
+    trust = manifest.get("root_h_mutation_base_v2")
+    if not isinstance(trust, dict):
+        raise Deny("v2 trust index is absent")
+    if trust.get("accepted_mutation_base_schema_path") != MUTATION_V2_ACCEPTANCE_SCHEMA_PATH:
+        raise Deny("accepted mutation-base schema path is not fixed")
+    schema = _v2_schema(admin_commit, MUTATION_V2_ACCEPTANCE_SCHEMA_PATH,
+                        "root-h-accepted-mutation-base.v2")
+    record_path = _v2_admin_path(selection.get("accepted_record_path"),
+                                 "accepted dependency record path")
+    record_blob = selection.get("accepted_record_blob_sha")
+    if not isinstance(record_blob, str) or not re.fullmatch(r"[0-9a-f]{40}", record_blob):
+        raise Deny("accepted dependency record blob pin is malformed")
+    if (_commit_blob(admin_commit, record_path) != record_blob
+            or observation.get("accepted_record_path") != record_path
+            or observation.get("accepted_record_blob_sha") != record_blob):
+        raise Deny("accepted dependency record blob pin mismatch")
+    acceptance = load_json(_commit_text(admin_commit, record_path),
+                           "accepted dependency record")
+    _v2_validate_object(acceptance, schema, "accepted dependency record")
+    if (acceptance.get("record_type") != "ACCEPTED_AS_MUTATION_BASE"
+            or acceptance.get("decision") != "ACCEPT"
+            or acceptance.get("status") != "ACTIVE"):
+        raise Deny("accepted dependency record is not active Owner acceptance")
+    if sorted(acceptance.get("consumer_source_paths") or []) != task_paths:
+        raise Deny("Owner acceptance consumer source paths differ from exact task paths")
+    expected = {
+        "candidate_root_id": selection.get("dependency_root_id"),
+        "candidate_goal_id": selection.get("dependency_goal_id"),
+        "candidate_branch": selection.get("dependency_branch"),
+        "candidate_commit_sha": selection.get("commit_sha"),
+        "candidate_tree_sha": selection.get("tree_sha"),
+        "consumer_root_id": observation.get("root_id"),
+        "consumer_goal_id": observation.get("goal_id"),
+        "consumer_branch": observation.get("branch"),
+    }
+    if any(acceptance.get(key) != value for key, value in expected.items()):
+        raise Deny("Owner acceptance identity does not match selected dependency")
+    registry = trust.get("accepted_mutation_bases")
+    if not isinstance(registry, list):
+        raise Deny("accepted mutation-base registry is malformed")
+    matches = []
+    for entry in registry:
+        if not isinstance(entry, dict):
+            raise Deny("accepted mutation-base registry entry is malformed")
+        path = _v2_admin_path(entry.get("record_path"),
+                              "accepted registry record path")
+        blob = entry.get("record_blob_sha")
+        if not isinstance(blob, str) or not re.fullmatch(r"[0-9a-f]{40}", blob):
+            raise Deny("accepted registry blob pin is malformed")
+        if _commit_blob(admin_commit, path) != blob:
+            raise Deny("accepted registry record blob mismatch")
+        if path == record_path and blob == record_blob:
+            matches.append(entry)
+    if len(matches) != 1:
+        raise Deny("accepted dependency is not uniquely pinned in trust registry")
+    _validate_v2_owner_decision_witness(
+        admin_commit, trust, acceptance, expected, task_paths)
+
+
+def _validate_mutation_packet_v2(manifest, root_id, admin_commit, branch,
+                                 packet, slot):
+    trust = manifest.get("root_h_mutation_base_v2")
+    if not isinstance(trust, dict):
+        raise Deny("v2 mutation trust index is absent")
+    fixed_paths = {
+        "task_packet_schema_path": MUTATION_V2_PACKET_SCHEMA_PATH,
+        "observation_schema_path": MUTATION_V2_OBSERVATION_SCHEMA_PATH,
+        "accepted_mutation_base_schema_path": MUTATION_V2_ACCEPTANCE_SCHEMA_PATH,
+        "owner_decision_witness_schema_path": MUTATION_V2_OWNER_WITNESS_SCHEMA_PATH,
+        "owner_decision_witness_registry_path": MUTATION_V2_OWNER_WITNESS_REGISTRY_PATH,
+        "owner_decision_witness_registry_schema_path": MUTATION_V2_OWNER_WITNESS_REGISTRY_SCHEMA_PATH,
+    }
+    if (trust.get("schema_version") != "root-h-mutation-base-v2-trust-index.v1"
+            or any(trust.get(key) != value for key, value in fixed_paths.items())):
+        raise Deny("v2 trust index or fixed schema paths are unsupported")
+    packet_path = packet.get("mutation_base_schema_path")
+    if packet.get("mutation_base_schema") != MUTATION_V2_SCHEMA \
+            or packet_path != MUTATION_V2_PACKET_SCHEMA_PATH:
+        raise Deny("task packet is not an explicit mutation-base v2 packet")
+    packet_schema = _v2_schema(admin_commit, packet_path,
+                               "root-h-mutation-task-packet.v2")
+    _v2_validate_object(packet, packet_schema, "v2 task packet")
+    required_authority = {
+        "schema_version", "task_id", "portfolio_id", "root_id", "goal_id",
+        "branch", "root_branch", "base_sha", "root_base_sha",
+        "implementation_base_sha", "mutation_base_sha", "mutation_base_schema",
+        "mutation_base_schema_path", "mutation_base_selection",
+        "exclusive_write_paths_or_domains", "exclusive_write_paths_or_domains_state",
+        "authorized_by_owner_on", "authorization_ref", "assigned_writer",
+        "implementation_authorized", "current_implementation_write_authorized",
+        "direct_product_mutation_authorized", "historical_source_presence_authorized",
+        "canonical_main_integration_authorized", "gate_promotion_authorized",
+        "wildcard_source_grants_authorized", "product_paths", "test_paths",
+        "source_mutation_scope",
+    }
+    if not required_authority.issubset(set(packet_schema.get("required", []))):
+        raise Deny("v2 packet schema omits required authority fields")
+    properties = packet_schema["properties"]
+    selection_schema = properties.get("mutation_base_selection")
+    if not isinstance(selection_schema, dict) or not isinstance(selection_schema.get("oneOf"), list):
+        raise Deny("v2 selection schema has no closed snapshot alternatives")
+    _v2_validate_value(packet.get("mutation_base_selection"), selection_schema,
+                       "v2 mutation-base selection")
+    snapshot_types = set()
+    for alternative in selection_schema["oneOf"]:
+        observation_rule = ((alternative.get("properties") or {})
+                            .get("observation_type")) if isinstance(alternative, dict) else None
+        if isinstance(observation_rule, dict) and isinstance(observation_rule.get("const"), str):
+            snapshot_types.add(observation_rule["const"])
+    if snapshot_types != {"CANONICAL_REF_SNAPSHOT", "ACCEPTED_DEPENDENCY_SNAPSHOT"}:
+        raise Deny("v2 schema omits an approved snapshot alternative")
+    for key, expected in (("root_id", root_id), ("goal_id", slot.get("goal_id")),
+                          ("branch", branch), ("root_branch", branch)):
+        if packet.get(key) != expected:
+            raise Deny("v2 task packet identity mismatch: " + key)
+    for field, required in (("implementation_authorized", True),
+                            ("current_implementation_write_authorized", True),
+                            ("direct_product_mutation_authorized", True),
+                            ("historical_source_presence_authorized", False),
+                            ("canonical_main_integration_authorized", False),
+                            ("gate_promotion_authorized", False),
+                            ("wildcard_source_grants_authorized", False)):
+        if packet.get(field) is not required or slot.get(field) is not required:
+            raise Deny("v2 authority flag is absent or contradictory: " + field)
+    writer = packet.get("assigned_writer")
+    writer_schema = properties.get("assigned_writer")
+    writer_fields = {"thread_id", "host_id", "worktree_path", "branch", "base_sha"}
+    if (not isinstance(writer, dict) or set(writer) != writer_fields
+            or not isinstance(writer_schema, dict)
+            or writer_schema.get("type") != "object"
+            or writer_schema.get("additionalProperties") is not False
+            or set(writer_schema.get("required", [])) != writer_fields
+            or set(writer_schema.get("properties", {})) != writer_fields
+            or writer.get("branch") != branch
+            or writer.get("base_sha") != packet.get("base_sha")):
+        raise Deny("v2 assigned writer is not bound to this branch and base")
+    for key in writer_fields:
+        field_schema = writer_schema["properties"][key]
+        if not isinstance(writer[key], str) or not writer[key] \
+                or not isinstance(field_schema, dict) or field_schema.get("type") != "string":
+            raise Deny("v2 assigned writer schema has an invalid field: " + key)
+    domains = packet.get("exclusive_write_paths_or_domains")
+    product_paths, test_paths = packet.get("product_paths"), packet.get("test_paths")
+    if (packet.get("exclusive_write_paths_or_domains_state") != "EXACT_PATHS_ONLY"
+            or not isinstance(domains, list) or not isinstance(product_paths, list)
+            or not isinstance(test_paths, list) or domains != slot.get("exclusive_write_paths_or_domains")):
+        raise Deny("v2 exact write ownership is malformed or disagrees with slot")
+    raw_task_paths = product_paths + test_paths
+    task_paths = _v2_exact_paths(raw_task_paths, "v2 task paths")
+    validated_domains = _v2_exact_paths(domains, "v2 write domains")
+    if len(task_paths) != len(raw_task_paths) or validated_domains != task_paths:
+        raise Deny("v2 product/test paths do not equal exact task ownership")
+    selection = packet.get("mutation_base_selection")
+    if not isinstance(selection, dict):
+        raise Deny("v2 mutation-base selection is malformed")
+    observation_path = _v2_admin_path(selection.get("observation_record_path"),
+                                      "v2 observation path")
+    observation_blob = selection.get("observation_record_blob_sha")
+    if not isinstance(observation_blob, str) or _commit_blob(admin_commit, observation_path) != observation_blob:
+        raise Deny("v2 observation blob does not match task selection")
+    observation = load_json(_commit_text(admin_commit, observation_path),
+                            "v2 immutable observation")
+    observation_schema = _v2_schema(admin_commit, MUTATION_V2_OBSERVATION_SCHEMA_PATH,
+                                    "root-h-mutation-base-observation.v1")
+    _v2_validate_object(observation, observation_schema, "v2 observation")
+    for key in ("observation_id", "observation_type", "commit_sha", "tree_sha",
+                "source_ref", "issuer_id"):
+        if observation.get(key) != selection.get(key):
+            raise Deny("v2 observation/task selection mismatch: " + key)
+    for key, expected in (("root_id", root_id), ("goal_id", packet.get("goal_id")),
+                          ("branch", branch), ("mutation_base_sha", packet.get("mutation_base_sha"))):
+        if observation.get(key) != expected:
+            raise Deny("v2 observation is not bound to task: " + key)
+    if sorted(observation.get("source_paths") or []) != task_paths:
+        raise Deny("v2 observation paths disagree with exact task paths")
+    observation_type = selection.get("observation_type")
+    if observation_type == "CANONICAL_REF_SNAPSHOT":
+        if (observation.get("source_ref") != "refs/remotes/origin/main"
+                or any(key in observation for key in (
+                    "dependency_root_id", "dependency_goal_id", "dependency_branch",
+                    "accepted_record_path", "accepted_record_blob_sha"))):
+            raise Deny("canonical observation carries dependency acceptance fields")
+    elif observation_type == "ACCEPTED_DEPENDENCY_SNAPSHOT":
+        if any(not observation.get(key) for key in (
+                "dependency_root_id", "dependency_goal_id", "dependency_branch",
+                "accepted_record_path", "accepted_record_blob_sha")):
+            raise Deny("accepted-dependency observation lacks dependency identity")
+    observations = trust.get("observations")
+    if not isinstance(observations, list):
+        raise Deny("v2 trusted observation index is malformed")
+    indexed = [item for item in observations if isinstance(item, dict)
+               and item.get("observation_id") == selection.get("observation_id")]
+    if len(indexed) != 1:
+        raise Deny("v2 observation is not uniquely pinned by trust index")
+    pin = indexed[0]
+    for key, expected_value in (
+            ("record_path", observation_path), ("record_blob_sha", observation_blob),
+            ("record_type", selection.get("observation_type")),
+            ("commit_sha", selection.get("commit_sha")),
+            ("tree_sha", selection.get("tree_sha")),
+            ("issuer_id", selection.get("issuer_id")),
+            ("root_id", root_id), ("goal_id", packet.get("goal_id")),
+            ("branch", branch)):
+        if pin.get(key) != expected_value:
+            raise Deny("v2 observation trust pin mismatch: " + key)
+    if (observation.get("writer_thread_id") != writer.get("thread_id")
+            or observation.get("writer_worktree") != writer.get("worktree_path")
+            or observation.get("implementation_base_sha") != packet.get("implementation_base_sha")):
+        raise Deny("v2 observation is not bound to the exact assigned writer")
+    issuer_path = _v2_admin_path(selection.get("issuer_authority_path"),
+                                 "v2 observation issuer path")
+    if issuer_path != observation.get("owner_authorization_ref"):
+        raise Deny("v2 observation issuer reference mismatch")
+    issuer_blob = selection.get("issuer_authority_blob_sha")
+    if not isinstance(issuer_blob, str) or _commit_blob(admin_commit, issuer_path) != issuer_blob:
+        raise Deny("v2 observation issuer blob is not pinned")
+    issuer = load_json(_commit_text(admin_commit, issuer_path), "v2 observation issuer")
+    if (issuer.get("schema_version") != EXPANSION_SCHEMA
+            or issuer.get("record_type") != EXPANSION_TYPE
+            or issuer.get("portfolio_id") != EXPANSION_PORTFOLIO):
+        raise Deny("v2 observation issuer is not a trusted owner expansion")
+    roots = issuer.get("roots")
+    if not isinstance(roots, list) or not any(
+            isinstance(root, dict) and root.get("root_id") == root_id
+            and root.get("goal_id") == packet.get("goal_id")
+            and root.get("branch") == branch for root in roots):
+        raise Deny("v2 issuer does not authorize this exact task identity")
+    if selection.get("issuer_id") != "portfolio-worktree-admin":
+        raise Deny("v2 observation issuer identity is unsupported")
+    base, tree_sha = selection.get("commit_sha"), selection.get("tree_sha")
+    if packet.get("mutation_base_sha") != base or packet.get("implementation_base_sha") != base \
+            or packet.get("base_sha") != base or slot.get("base_sha") != base \
+            or slot.get("mutation_base_sha") != base:
+        raise Deny("v2 selected base disagrees with task or manifest slot")
+    _v2_commit_tree(base, tree_sha)
+    root_base = packet.get("root_base_sha")
+    if not isinstance(root_base, str) or root_base != slot.get("root_base_sha"):
+        raise Deny("v2 historical root base disagrees with manifest slot")
+    root_tree = _run(["rev-parse", root_base + "^{tree}"])
+    if root_tree.returncode:
+        raise Deny("v2 historical root base is unavailable")
+    _v2_commit_tree(root_base, root_tree.stdout.strip())
+    if _run(["merge-base", "--is-ancestor", root_base, base]).returncode:
+        raise Deny("v2 historical root base is not an ancestor of selected base")
+    if selection.get("observation_type") == "CANONICAL_REF_SNAPSHOT":
+        if selection.get("source_ref") != "refs/remotes/origin/main":
+            raise Deny("canonical v2 snapshot is not bound to origin/main")
+    elif selection.get("observation_type") == "ACCEPTED_DEPENDENCY_SNAPSHOT":
+        _validate_v2_accepted_dependency(manifest, admin_commit, selection,
+                                         observation, task_paths)
+    else:
+        raise Deny("v2 observation type is unsupported")
+    return slot, packet, base
+
+
 def main():
     # Any authority-shape problem is fail-closed. A malformed record must never
     # produce a truncated report: D1/D6.
@@ -732,6 +1289,8 @@ def main():
     branch = current_branch()
     emit("current-root-identity", "RESOLVED:%s" % root_id if root_id else identity)
     emit("current-write-root", root_id if root_id else "NONE")
+    mutation_ok = source_mutation_authorization(
+        manifest, record, root_id, commit, branch)
 
     # Enumeration and classification are inside the handler so that a malformed
     # authority shape denies the whole boundary instead of emitting a partial
@@ -763,7 +1322,7 @@ def main():
     for path in unauthorized:
         sys.stderr.write("FAIL  unexpected source file exists outside authorized "
                          "paths: %s\n" % json.dumps(path))
-    return 1 if unauthorized else 0
+    return 1 if unauthorized or not mutation_ok else 0
 
 
 if __name__ == "__main__":
