@@ -38,7 +38,7 @@ jobs:
       - name: Install test prerequisites only (no models)
         run: |
           python -m pip install -r requirements/gate0.lock
-          python -m pip install 'jsonschema==4.26.0'
+          python -m pip install 'jsonschema==4.26.0' 'numpy>=2.3,<3'
 
       - name: Run deterministic local-only contract and timing tests
         env:
