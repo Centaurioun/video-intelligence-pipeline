@@ -1,1 +1,1 @@
-[{"metric_id":"stage_execution_wall_time","repetition":1,"unit":"milliseconds","value":5.789621},{"metric_id":"stage_execution_wall_time","repetition":2,"unit":"milliseconds","value":4.669081},{"metric_id":"stage_execution_wall_time","repetition":3,"unit":"milliseconds","value":5.598291}]
+[{"metric_id":"stage_execution_wall_time","repetition":1,"unit":"milliseconds","value":6.122415},{"metric_id":"stage_execution_wall_time","repetition":2,"unit":"milliseconds","value":5.615254},{"metric_id":"stage_execution_wall_time","repetition":3,"unit":"milliseconds","value":5.444832}]

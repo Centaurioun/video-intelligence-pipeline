@@ -5,8 +5,8 @@
 - Date: 2026-10-25 (Europe/Istanbul)
 - Branch: `implementation/g2-reliability-workloads-20261025`
 - Base / expected main: `fe2e5352a284f0ce39012eb42f062cd3a47681e2` (`origin/main`, verified)
-- Code + repair head: `9946c4e1c3780efd0c87acdccb97fa4bd0e0bb75`
-- Evidence runs recorded at head `9946c4e1c3780efd0c87acdccb97fa4bd0e0bb75` with clean worktree
+- Code + repair head: `4453430a9be0edd21d89ccaa389bd662f48219f6`
+- Evidence runs recorded at head `4453430a9be0edd21d89ccaa389bd662f48219f6` with clean worktree
 - Backup `backup/OWNER-DO-NOT-MODIFY-main-20261024-17edacbe` (`17edacbe…`) never touched
 
 > Headline: a bounded, reproducible generated workload was **actually executed**
@@ -27,19 +27,19 @@ CPython 3.14.9, pytest 8.3.3):
 # canonical evidence run (records identity + observations for this commit)
 PYTHONPATH=src:experiments:scripts .venv/bin/python -m gate2.cli run \
   --out docs/agent-runs/2026-10-25-gate2-reliability-execution/evidence/run-v2 \
-  --expect-head 9946c4e1c3780efd0c87acdccb97fa4bd0e0bb75 \
+  --expect-head 4453430a9be0edd21d89ccaa389bd662f48219f6 \
   --discard-artifacts
 
 # independent confirmation invocation (separate process, same frozen inputs)
 PYTHONPATH=src:experiments:scripts .venv/bin/python -m gate2.cli run \
   --out docs/agent-runs/2026-10-25-gate2-reliability-execution/evidence/run-v2-confirmation \
-  --expect-head 9946c4e1c3780efd0c87acdccb97fa4bd0e0bb75 \
+  --expect-head 4453430a9be0edd21d89ccaa389bd662f48219f6 \
   --discard-artifacts
 
 # behavioral + regression verification
 PYTHONPATH=src:experiments:scripts .venv/bin/python -m pytest \
   tests/gate2/integration/test_synthetic_run_execution.py -q      # 7 passed
-PYTHONPATH=src:experiments:scripts .venv/bin/python -m pytest tests/gate2 -q  # 828 passed
+PYTHONPATH=src:experiments:scripts .venv/bin/python -m pytest tests/gate2 -q  # 829 passed
 ```
 
 Frozen workload input (inside `src/gate2/runner.py`, no invented archive
@@ -96,10 +96,10 @@ from `evidence/run-v2/receipt.json` (values in parentheses are the independent
 
 | Metric | Unit | run-v2 values (median) | confirmation values (median) | Bound |
 | --- | --- | --- | --- | --- |
-| `fixture_generation_wall_time` | ms | 168.0605, 174.0872, 168.0428 (168.06) | 174.5254, 177.9096, 167.1105 (174.53) | 30000 |
-| `stage_execution_wall_time` | ms | 5.6883, 5.3580, 4.6284 (5.358) | 5.7896, 4.6691, 5.5983 (5.598) | 30000 |
-| `restart_recovery_wall_time` | ms | 7.7353, 5.2657, 9.0070 (7.735) | 8.0119, 5.3078, 9.6992 (8.012) | 30000 |
-| `peak_rss_bytes` | bytes | 42,549,248 | 45,875,200 | 200,000,000 |
+| `fixture_generation_wall_time` | ms | 187.3550, 185.3045, 186.3842 (186.38) | 181.5020, 181.5604, 177.8449 (181.50) | 30000 |
+| `stage_execution_wall_time` | ms | 8.0790, 6.2807, 7.0960 (7.096) | 6.7047, 6.0439, 6.0935 (6.094) | 30000 |
+| `restart_recovery_wall_time` | ms | 9.3874, 6.0862, 11.3645 (9.387) | 8.5380, 6.0218, 10.9440 (8.538) | 30000 |
+| `peak_rss_bytes` | bytes | 42,762,240 | 42,352,640 | 200,000,000 |
 | `disk_space_growth_bytes` | bytes | 1,579,263 ×3 | 1,579,263 ×3 | 8,000,000 |
 | `artifact_integrity_mismatches` | artifacts | 0, 0, 0 | 0, 0, 0 | 0 |
 | `restart_duplicate_writes` | writes | 0, 0, 0 | 0, 0, 0 | 0 |
@@ -109,10 +109,10 @@ from `evidence/run-v2/receipt.json` (values in parentheses are the independent
 Derived run observations (descriptive, not identity):
 
 - Job completion: 6/6 jobs, 24/24 stages per repetition, 0 failure outcomes.
-- Stage throughput: 4,219 / 4,479 / 5,185 stages·s⁻¹ (per repetition).
-- Artifact write throughput: 276.5 / 293.6 / 339.8 MB·s⁻¹ (per repetition).
-- Stage latency distribution (all repetitions): n=72, min ≈ 0.15 ms, median ≈ 0.22 ms, max ≈ 0.29 ms per stage application.
-- Process RSS before run 42,434,560 B → peak 42,549,248 B (growth ≈ 111 KiB; the baseline is the interpreter, not the workload).
+- Stage throughput: 2,971 / 3,821 / 3,382 stages·s⁻¹ (per repetition, run-v2).
+- Artifact write throughput: 194.7 / 250.4 / 221.7 MB·s⁻¹ (per repetition, run-v2).
+- Stage latency distribution (all repetitions): n=75, min ≈ 0.46 ms, median ≈ 0.24 ms, max ≈ 0.92 ms per stage application.
+- Process RSS before run 42,647,552 B → peak 42,762,240 B (growth ≈ 112 KiB; the baseline is the interpreter, not the workload).
 - Disk growth 1,579,263 B = 1,572,864 B payload + 6,399 B of journal (3 × 48 fsynced records).
 - Interruption/recovery: every repetition interrupted after the durable
   artifact write and before the completion record, then resumed in a fresh
@@ -125,6 +125,14 @@ Derived run observations (descriptive, not identity):
   preregistration digest, artifact manifest, and decision digest are identical
   between the two independent invocations; only observation-bearing fields
   (timings, RSS, timestamps, `receipt_digest`) differ.
+- Fault-class API: the executed run's own observed facts were evaluated through
+  the existing `gate2.faults.inject` API — `H_INTERRUPTED_RECOVERY` with
+  `interruption_observed=true`, `recovery_swallowed=false` → `PASS` /
+  `BLOCKED_PREREQUISITE` / `false_success=false`, and
+  `E_REPEATED_IDEMPOTENCY_KEY` with the observed second application of the
+  interrupted stage → `PASS` / `EQUAL_NO_MUTATION`; both capability
+  `HARNESSED`, payload digests recorded in `receipt["fault_injection"]`, and
+  required by self-verification.
 
 **C. Real archive / model / production observations — NOT_OBSERVED.** No
 archive count/length/codec/bytes, no SigLIP2 inference, no provider call, no
@@ -138,22 +146,22 @@ The historical `metrics-003` bundle (base `17edacbe…`) and the current-base
 reproduction lane (commit `47bf2f2be`, pre-change code, same test host) give the
 "before" side; both committed runs above give the "after" side.
 
-| Observation | historical `metrics-003` @ `17edacbe` | baseline @ `fe2e5352` (2 invocations) | final @ `9946c4e1c` (2 invocations) |
+| Observation | historical `metrics-003` @ `17edacbe` | baseline @ `fe2e5352` (2 invocations) | final @ `4453430a9` (2 invocations) |
 | --- | --- | --- | --- |
-| fixture generation (ms) | 0.135, 0.101041 (median 0.1180) | 0.1328 / 0.1238 | 168.06 / 174.53 |
-| restart recovery (ms) | 1.097417, 1.026208 (median 1.0618) | 1.2985 / 1.1369 | 7.735 / 8.012 |
+| fixture generation (ms) | 0.135, 0.101041 (median 0.1180) | 0.1328 / 0.1238 | 186.38 / 181.50 |
+| restart recovery (ms) | 1.097417, 1.026208 (median 1.0618) | 1.2985 / 1.1369 | 9.387 / 8.538 |
 | duplicate applications | 1.0, 1.0 | 1.0, 1.0 | 1.0, 1.0 |
-| peak RSS (bytes) | NOT_OBSERVED | 27,066,368 | 42,549,248 / 45,875,200 |
+| peak RSS (bytes) | NOT_OBSERVED | 27,066,368 | 42,762,240 / 42,352,640 |
 | disk growth | NOT_OBSERVED | NOT_OBSERVED | 1,579,263 B |
-| throughput | NOT_OBSERVED | NOT_OBSERVED | 4.2–5.2 k stages/s; 277–340 MB/s |
+| throughput | NOT_OBSERVED | NOT_OBSERVED | 3.0–3.8 k stages/s; 195–250 MB/s |
 | decision | BR-7 (missing carrier) | BR-7 | BR-1 |
 
 Interpretation: the historical numbers are **not comparable** to the new run —
 they measure a 4-job × 3-stage × 64 B workload through the in-memory adapter,
 while the new run executes a 6 × 4 × 65,536 B workload (≈ 819× more payload)
 against the real filesystem with a durable journal. The larger fixture
-generation cost (~168 ms) is the Python-level byte generation for 1.5 MiB, not
-an execution bottleneck, and both bounds (30 s) are met by >170× margin. Peak
+generation cost (~181–186 ms) is the Python-level byte generation for 1.5 MiB,
+not an execution bottleneck, and both bounds (30 s) are met by >160× margin. Peak
 RSS is dominated by the CPython interpreter baseline. Nothing in these
 observations indicates a capacity, latency, durability, concurrency,
 recovery-time, amplification, or observability deficit at this bounded scale.
@@ -172,7 +180,7 @@ recovery-time, amplification, or observability deficit at this bounded scale.
 
 | ID | Severity | Finding | Action |
 | --- | --- | --- | --- |
-| D1 | medium (provenance) | Shipped `metrics-003` evidence is bound to `base_sha 17edacbe…` while Gate-2 code under test is `fe2e5352…`; no test noticed. | Fixed structurally: `gate2 run --expect-head` refuses a stale base before any measurement, and every receipt records `head_sha`, `head_tree`, `merge_base_origin_main`, `worktree_clean`, and a `src/gate2/*.py` `source_digest`. New evidence is bound to `9946c4e1c`. |
+| D1 | medium (provenance) | Shipped `metrics-003` evidence is bound to `base_sha 17edacbe…` while Gate-2 code under test is `fe2e5352…`; no test noticed. | Fixed structurally: `gate2 run --expect-head` refuses a stale base before any measurement, and every receipt records `head_sha`, `head_tree`, `merge_base_origin_main`, `worktree_clean`, and a `src/gate2/*.py` `source_digest`. New evidence is bound to `4453430a9`. |
 | D2a | low (test efficacy) | `tests/gate2/unit/test_workload.py` asserted a literal equals itself. | Replaced with a real assertion that the generated fixture preserves accepted F01/C04/E05 identity. |
 | D2b | low (test efficacy) | `tests/gate2/integration/test_recovery_apparatus.py` asserted a literal equals itself. | Replaced with real `RecoveryBinding` validation: accepted F01 digest accepted; uppercase/truncated variants rejected. |
 | D4 | cosmetic | `src/gate2/recovery.py` said "must be a lowercase SHA-256 digest" for fields that legitimately accept 40-hex git SHA-1 identities. | Refusal text now names the accepted digest forms. |
@@ -281,7 +289,7 @@ manifest preserve the digests that were verified.
 
 ## 11. Next READY tasks
 
-1. Integration-controller review of commit `9946c4e1c` as the G2.2.1 baseline
+1. Integration-controller review of commit `4453430a9` as the G2.2.1 baseline
    (no Gate-2 promotion implied).
 2. Owner decision on D3 (`MECHANISM_BY_CLASS` unreachable mechanisms) — spec
    question, no code change justified by measurement.
