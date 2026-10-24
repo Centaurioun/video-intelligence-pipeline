@@ -555,6 +555,7 @@ _THREE_ARM_CONCLUSIONS = frozenset({
 })
 _THREE_ARM_FAILURE_CLASSES = frozenset({None, "RESOURCE_OPERABILITY",
                                         "COVERAGE_INCOMPLETE", "QUALITY"})
+_THREE_ARM_DERIVATION_SOURCES = ("arm_a", "arm_b", "arm_b")
 _THREE_ARM_B07_REASONS = {
     "recall_at_5": "POOLED_GROUND_TRUTH",
     "ndcg_at_10": "METRIC_NOT_IMPLEMENTED",
@@ -658,14 +659,18 @@ def _verify_three_arm_report(report: Any) -> None:
               "three-arm derivation record fields are not the frozen set")
         _need(row["arm_id"] == _THREE_ARM_ARMS[index],
               "three-arm derivations must follow the frozen charter order")
-        _need(isinstance(row["derived_from_arm_id"], str) and row["derived_from_arm_id"],
-              "three-arm derivation source arm must be a non-empty string")
+        _need(row["derived_from_arm_id"] == _THREE_ARM_DERIVATION_SOURCES[index],
+              "three-arm derivation source arm is not the charter source for that arm")
         _need(row["synthetic_projection"] is (index == len(_THREE_ARM_ARMS) - 1),
               "only the third charter arm may be a synthetic projection")
 
     states = report["b07_metric_states"]
     _need(isinstance(states, list) and len(states) == len(_THREE_ARM_B07_REASONS),
           "three-arm report must state exactly the two B07 NOT_COMPUTABLE metrics")
+    _need(all(isinstance(state, Mapping) for state in states),
+          "B07 metric states must be objects")
+    _need({state.get("metric_id") for state in states} == set(_THREE_ARM_B07_REASONS),
+          "B07 metric states must cover exactly the implemented-gap metric ids, without duplicates")
     for state in states:
         _need(isinstance(state, Mapping)
               and set(state) == {"metric_id", "status", "reason"},
