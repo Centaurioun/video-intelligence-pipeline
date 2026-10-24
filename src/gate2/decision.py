@@ -12,6 +12,9 @@ from gate0.identity import digest_json
 
 _HEX_64 = re.compile(r"^[0-9a-f]{64}$")
 _HEX_40 = re.compile(r"^[0-9a-f]{40}$")
+# Bound the completion set so a caller cannot make the coverage check allocate
+# an unbounded repetition sequence (fail closed on absurd declarations).
+_MAX_REPETITIONS = 100
 _EVIDENCE_CLASSES = frozenset({
     "MEASURED", "MATCHED", "VISUALLY_OBSERVED", "AUDIO_OBSERVED",
     "EDITORIAL_INFERENCE",
@@ -189,7 +192,8 @@ def _carrier_state(rows: Any, *, metric_id: str, dependency_heads: Mapping[str, 
             return [], missing, True
         values.append(float(value))
     if expected_repetitions is not None:
-        if isinstance(expected_repetitions, bool) or not isinstance(expected_repetitions, int) or expected_repetitions < 1:
+        if (isinstance(expected_repetitions, bool) or not isinstance(expected_repetitions, int)
+                or expected_repetitions < 1 or expected_repetitions > _MAX_REPETITIONS):
             return [], missing, True
         if seen != set(range(1, expected_repetitions + 1)):
             return [], True, False
@@ -236,7 +240,14 @@ def decide(*, bounds: Mapping[str, float], observations: Mapping[str, Any],
         if metric_id not in observations:
             carrier_missing = True
             continue
-        expected = None if expected_repetitions is None else expected_repetitions.get(metric_id)
+        if expected_repetitions is not None:
+            try:
+                expected = expected_repetitions.get(metric_id)
+            except (KeyError, TypeError, AttributeError):
+                return _result(Disposition.PROTOCOL_INVALID,
+                               "expected repetition map is not a valid mapping")
+        else:
+            expected = None
         values, missing, malformed = _carrier_state(
             observations[metric_id], metric_id=metric_id, dependency_heads=dependency_heads,
             freeze_digest=freeze_digest, workload_digest=workload_digest,
@@ -249,7 +260,11 @@ def decide(*, bounds: Mapping[str, float], observations: Mapping[str, Any],
         carrier_missing |= missing
         if not values or all(value <= bound for value in values):
             continue
-        mapped = classification.get(metric_id)
+        try:
+            mapped = classification.get(metric_id)
+        except (KeyError, TypeError, AttributeError):
+            return _result(Disposition.PROTOCOL_INVALID,
+                           "frozen deficit classification is not a valid mapping")
         if isinstance(mapped, DeficitClass):
             crossing.append(mapped)
         elif isinstance(mapped, (tuple, list, set, frozenset)) and mapped and all(isinstance(item, DeficitClass) for item in mapped):

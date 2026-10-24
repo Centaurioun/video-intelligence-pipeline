@@ -70,3 +70,37 @@ def test_corrupt_at_rest_accepts_valid_json_object_content():
     assert result.disposition == "NOT_TRIGGERED"
     assert result.detected is False
     assert result.details["disposition"] == "ACCEPTED"
+
+
+@pytest.mark.parametrize(
+    ("payload", "expected_disposition", "expected_detected",
+     "expected_detail", "expected_false_success"),
+    [
+        ({"recovery_swallowed": False}, "NOT_TRIGGERED", False, "ACCEPTED", False),
+        ({"interruption_observed": False, "recovery_swallowed": False},
+         "NOT_TRIGGERED", False, "ACCEPTED", False),
+        ({"interruption_observed": True, "recovery_swallowed": False},
+         "PASS", True, "BLOCKED_PREREQUISITE", False),
+        ({"interruption_observed": True, "recovery_swallowed": True},
+         "PASS", True, "FALSE_SUCCESS", True),
+        ({"interruption_observed": True}, "NOT_TRIGGERED", False,
+         "RECOVERY_OUTCOME_NOT_OBSERVED", False),
+        ({"interruption_observed": False, "recovery_swallowed": True},
+         "NOT_TRIGGERED", False, "ACCEPTED", False),
+    ],
+)
+def test_interrupted_recovery_preserves_explicit_outcome_semantics(
+    payload, expected_disposition, expected_detected, expected_detail,
+    expected_false_success
+):
+    before = repr(payload)
+
+    first = inject(FaultClass.H_INTERRUPTED_RECOVERY, payload)
+    second = inject(FaultClass.H_INTERRUPTED_RECOVERY, payload)
+
+    assert first == second
+    assert first.disposition == expected_disposition
+    assert first.detected is expected_detected
+    assert first.details["disposition"] == expected_detail
+    assert first.details.get("false_success", False) is expected_false_success
+    assert repr(payload) == before

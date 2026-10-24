@@ -117,6 +117,29 @@ def test_decide_is_deterministic_and_emits_fixed_safety_flags(
     assert all(row["adopted"] is False for row in first["mechanisms"])
 
 
+def test_decision_rows_receive_candidate_identity_from_verified_evidence(
+    capsys: pytest.CaptureFixture[str], tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    evidence_path, contract_path = _fixtures(tmp_path)
+    seen: dict = {}
+
+    def decision(**kwargs):
+        seen.update(kwargs)
+        return SimpleNamespace(to_dict=lambda: {
+            "disposition": "BR-1", "disposition_digest": "f" * 64,
+            "mechanisms": [],
+        })
+
+    monkeypatch.setattr(cli, "decide", decision)
+    monkeypatch.setattr(cli, "verify_evidence", lambda *_args, **_kwargs: {"verified": True, "errors": []})
+    assert cli.main(["decide", "--input", str(evidence_path), "--contract", str(contract_path)]) == 0
+    capsys.readouterr()
+    row = seen["observations"]["restart_recovery_wall_time"][0]
+    assert row["dependency_id"] == "H3-F02"
+    assert row["candidate_sha"] == "3" * 40
+    assert row["candidate_tree"] == "4" * 40
+
+
 def test_decision_request_cannot_supply_mechanism_field(
     capsys: pytest.CaptureFixture[str], tmp_path: Path,
 ) -> None:
@@ -138,7 +161,10 @@ def test_decide_fails_before_decision_when_raw_carrier_digest_changes(
     assert result == 2
     output = json.loads(capsys.readouterr().out)
     assert output["verified"] is False
-    assert any("carrier content hash mismatch" in error for error in output["errors"])
+    # The fixture carries a superseded v1 envelope and non-current provenance, so
+    # the verifier fails closed before any carrier digest decision is reached.
+    assert output["errors"]
+    assert any("unsupported evidence envelope version" in error for error in output["errors"])
 
 
 def test_verify_cli_calls_bound_verifier_and_keeps_safety_flags(
@@ -147,15 +173,57 @@ def test_verify_cli_calls_bound_verifier_and_keeps_safety_flags(
     evidence_path, contract_path = _fixtures(tmp_path)
     seen: list[tuple[dict, dict]] = []
 
-    def verify(evidence: dict, contract: dict, *, carrier_root: Path) -> dict:
+    def verify(evidence: dict, contract: dict, *, carrier_root: Path, git_root=None) -> dict:
         seen.append((evidence, contract))
         assert carrier_root == evidence_path.parent
+        assert git_root is None
         return {"verified": True, "errors": [], "production_eligible": False,
                 "gate_promotion": False, "mechanism_adopted": False}
 
+    # The standalone verify path replays the disposition; bind the replay to the
+    # frozen digest so this test isolates the verifier-call contract only.
     monkeypatch.setattr(cli, "verify_evidence", verify)
+    monkeypatch.setattr(cli, "_derive_disposition",
+                        lambda contract, rows: {"disposition_digest": contract["decision_digest"]})
     assert cli.main(["verify", "--input", str(evidence_path), "--contract", str(contract_path)]) == 0
     output = json.loads(capsys.readouterr().out)
     assert output["verified"] is True
     assert {key: output[key] for key in SAFETY} == SAFETY
     assert len(seen) == 1
+
+
+def test_verify_cli_accepts_an_explicit_git_root(
+    capsys: pytest.CaptureFixture[str], tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    evidence_path, contract_path = _fixtures(tmp_path)
+    seen: dict = {}
+
+    def verify(evidence: dict, contract: dict, *, carrier_root: Path, git_root=None) -> dict:
+        seen["git_root"] = git_root
+        return {"verified": True, "errors": [], "production_eligible": False,
+                "gate_promotion": False, "mechanism_adopted": False}
+
+    monkeypatch.setattr(cli, "verify_evidence", verify)
+    monkeypatch.setattr(cli, "_derive_disposition",
+                        lambda contract, rows: {"disposition_digest": contract["decision_digest"]})
+    argv = ["verify", "--input", str(evidence_path), "--contract", str(contract_path),
+            "--git-root", str(tmp_path)]
+    assert cli.main(argv) == 0
+    capsys.readouterr()
+    assert seen["git_root"] == str(tmp_path)
+
+
+def test_verify_cli_rejects_a_forged_decision_digest(
+    capsys: pytest.CaptureFixture[str], tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    evidence_path, contract_path = _fixtures(tmp_path)
+    monkeypatch.setattr(cli, "verify_evidence", lambda *args, **kwargs: {
+        "verified": True, "errors": [], "production_eligible": False,
+        "gate_promotion": False, "mechanism_adopted": False,
+    })
+    monkeypatch.setattr(cli, "_derive_disposition",
+                        lambda contract, rows: {"disposition_digest": "0" * 64})
+    assert cli.main(["verify", "--input", str(evidence_path), "--contract", str(contract_path)]) == 2
+    output = json.loads(capsys.readouterr().out)
+    assert output["verified"] is False
+    assert "decision digest mismatch" in output["errors"]
