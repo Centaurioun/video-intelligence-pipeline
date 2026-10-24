@@ -667,7 +667,16 @@ _PRODUCING_MODULE_PATHS = (
 
 
 def gate1_code_sha() -> str:
-    """Return the deterministic sha256 identity of the producing Gate-1 code."""
+    """Return the deterministic sha256 identity of the producing Gate-1 code.
+
+    Digest method: sha256 over the canonical JSON encoding (sorted keys,
+    compact separators, UTF-8) of a path-sorted list of
+    ``[relative_path, sha256_hex(file_bytes)]`` pairs covering every module in
+    ``_PRODUCING_MODULE_PATHS``. Only checked-out tracked module/config bytes
+    feed the digest - never wall-clock time, host identity, environment, or
+    run identifiers - so the same source tree always yields the same
+    ``code_sha``. Any edit to a producing module changes the value.
+    """
     package_root = Path(__file__).resolve().parent
     entries = []
     for relative_path in _PRODUCING_MODULE_PATHS:
