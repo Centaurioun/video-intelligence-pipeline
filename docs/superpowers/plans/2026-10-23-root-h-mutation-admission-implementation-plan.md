@@ -24,6 +24,14 @@
 - Never use `git reset --hard`, `git clean`, `git worktree prune`, force pushes, or modify the owner's dirty original checkout.
 - Each task uses Superpowers `systematic-debugging` if it encounters unexpected behavior, `test-driven-development` for any change, independent code review at finish and `verification-before-completion`.
 
+## Normalization note (2026-10-24) — test selectors, counts and grant scope
+
+This note corrects two invalid selector strings and qualifies the reported counts; the tasks and scope above are otherwise unchanged.
+
+- `-k mutation_historical` (Task 1) and `-k mutation_base` (Task 2) occur in **no** test node name at the candidate head, so the original selections would collect zero tests. Corrected to selectors that resolve statically at PR #130 head `a7f7236705835a0477cc03c355ba5f839c23be57`: `-k 'mutation_gate or mutation_packet'` (6 + 3 functions) and `-k mutation_gate` (6), respectively. `-k mutation_inventory` (Task 3) already resolves (3 functions).
+- Reported counts differ across the historical set: this plan and the witness plan cite **141**, CP3 cites **122**; the static count at `a7f7236` is **125** `def test_*` functions in `tests/scripts/test_verify_workspace_source_authorization.py`. These are reported/static counts only; **no pytest collection or execution count was observed** during normalization.
+- Grant scope: the two exact paths in Global Constraints are covered by the prospective grant `root-h-mutation-admission-20261023` (branch `execution/root-h-mutation-admission-20261023-v1`, writer thread `01a162d8-71dc-7af3-ad77-2cde09ca3e13`, recorded 2026-10-23). That grant is bound to that root/branch/base/writer/date; it does not carry to a new execution attempt, and publication of this plan is not a grant.
+
 ## Review Focus
 
 1. **Inherited dependency delta:** a task base older than a dependency's source changes must not mistakenly re-authorize another writer's edits. Pin the correct base/lineage and reject ambiguous or mismatched provenance. Test in Task 2.
@@ -68,7 +76,7 @@ The planned writer has **exclusive ownership** of the exact two implementation f
 - Produces: an independent `SOURCE-MUTATION-AUTH` verdict for actual `src/` changes; exit failure if even one changed path lacks a positive current-write predicate.
 
 - [ ] RED test: create isolated Git repo with a historically admitted tracked `src/example.py`, mutate its committed content on the correct branch with no prospective writer grant. Assert `SOURCE-AUTH` remains historical, mutation unauthorized count `1`, overall verifier exit nonzero. Distinguish Root-H failure from unrelated full verifier failures by examining the specific line.
-- [ ] Run: `PYTHONDONTWRITEBYTECODE=1 python3 -m pytest -q -p no:cacheprovider tests/scripts/test_verify_workspace_source_authorization.py -k mutation_historical`; expected behavioral RED (new mutation gate not yet implemented).
+- [ ] Run: `PYTHONDONTWRITEBYTECODE=1 python3 -m pytest -q -p no:cacheprovider tests/scripts/test_verify_workspace_source_authorization.py -k 'mutation_gate or mutation_packet'`; expected behavioral RED (new mutation gate not yet implemented).
 - [ ] Implement one mandatory check integrated in verifier's actual execution, not a separate optional helper. Preserve present `SOURCE-AUTH` diagnostics. Gate checks changed paths against `current_authorized` after exact-root resolution.
 - [ ] Re-run the focused test; expect mutation-denial output and exit nonzero for the intended reason. On a separate exact positive-grant fixture expect unchanged historical presence plus positive mutation result.
 - [ ] Commit only after the task's exact paths and tests are reviewed; do not assert full workspace success.
@@ -82,7 +90,7 @@ The planned writer has **exclusive ownership** of the exact two implementation f
 - Produces: deterministic, read-only base/HEAD change inventory or explicit fail-closed refusal.
 
 - [ ] RED: wrong base, missing Git object, non-ancestor base, packet/slot disagreement, wrong branch, older base accidentally including unrelated dependency modifications. Assert all deny; no fallback to current HEAD and no caller-supplied base.
-- [ ] Run focused tests with `-k mutation_base` and establish RED from behavior (collection/import failure does not count).
+- [ ] Run focused tests with `-k mutation_gate` and establish RED from behavior (collection/import failure does not count).
 - [ ] Implement base-resolution contract without inventing an unstated authority field. Use existing validated packet + canonical bootstrap identity.
 - [ ] Re-run focused negative and positive tests, then commit within the two-path boundary.
 

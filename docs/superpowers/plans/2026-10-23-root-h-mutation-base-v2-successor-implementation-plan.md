@@ -4,7 +4,7 @@
 
 **Goal:** Add a versioned, task-bound v2 mutation-base validator supporting pinned canonical snapshots and separately accepted dependency snapshots while preserving v1 behavior and refusing all unauthenticated/overbroad writes.
 
-**Architecture:** Extend the already-published Root-H mutation-gate candidate with explicit v1/v2 dispatch. Authenticate observation and, when selected, dependency-acceptance records by immutable Git blob identities from the fixed administrative trust chain. Bind commit/tree/base/branch/writer/exact paths and enforce fail-closed mutation checks without weakening source-presence or historical source classifications.
+**Architecture:** Add explicit v1/v2 dispatch as a new candidate on a fresh branch from `17edacbe`. The v2 code candidate is PR #131 (`9715d57fc898ef5ad35c17d2f14e99904c5b8be4`), a **sibling** of the v1 code candidate PR #130 (`a7f7236`) — not its descendant; PR #130 code is a reference baseline, not the v2 ancestor. Authenticate observation and, when selected, dependency-acceptance records by immutable Git blob identities from the fixed administrative trust chain. Bind commit/tree/base/branch/writer/exact paths and enforce fail-closed mutation checks without weakening source-presence or historical source classifications.
 
 **Tech Stack:** existing Bash with embedded Python 3 stdlib in `scripts/verify-workspace.sh`, Git object plumbing (including NUL-delimited changed-path inventory), JSON Schema authority records, existing Python `pytest` tests and isolated synthetic Git fixtures.
 
@@ -14,14 +14,21 @@
 
 - **Design approved; source/admin execution grant NOT established by this document.** Independently acquire current-write authorization for the *actual successor root/goal/writer/branch/base*, with exact owned paths, before any governed file edits.
 - Use a new, clean, isolated **non-main** branch. Do not reuse PR #130's exclusive writer identity or broaden its prior two-path grant. Preserve dirty owner worktrees, Gate3 patch, B17 local candidate and G2 admin snapshot.
-- Verify canonical `main`, bootstrap trust, PR #130 and PR #128 heads just before implementation; starting observed values on 2026-10-23 were `main=17edacbe64983ae284f09a8386377200bf538ec3`, trust `68d72be4375608952c3a4e0da16ab27a73053b2c`, PR #130 `a7f7236705835a0477cc03c355ba5f839c23be57`, PR #128 `152a89bc2b3f11b5d0350c42dffee5e2795f6d3c`. These are not perpetual authority.
+- Verify canonical `main`, bootstrap trust, PR #130 and PR #128 heads just before implementation; starting observed values on 2026-10-23 were `main=17edacbe64983ae284f09a8386377200bf538ec3`, trust `68d72be4375608952c3a4e0da16ab27a73053b2c`, PR #130 `a7f7236705835a0477cc03c355ba5f839c23be57`, PR #128 `152a89bc2b3f11b5d0350c42dffee5e2795f6d3c`. These are not perpetual authority. The v2 code candidate PR #131 head is `9715d57fc898ef5ad35c17d2f14e99904c5b8be4`; it is a sibling branch from `17edacbe`, not a descendant of PR #130.
 - **Code writer owns only** `scripts/verify-workspace.sh` and `tests/scripts/test_verify_workspace_source_authorization.py`. Administrative schema and ledger writes belong to a **separate, serialized Portfolio Admin** lane. Never give both lanes simultaneous ownership of a shared path.
-- New admin schema target: `.orchestration/portfolios/execution-portfolio-20260924-v1/authority/schemas/root-h-mutation-task-packet.v2.schema.json`. If independently closed observation/acceptance schemas are required, propose exact companion paths in that same authority-schemas directory for admin approval before writing; do not invent a writable trust path during execution.
+- **The v2-generation administrative surface is already published** in the administrative trust tree (observed at `ae048af`/`621385b4`; absent at `68d72be`): `root-h-mutation-task-packet.v2.schema.json`, `root-h-mutation-base-observation.v1.schema.json`, `root-h-accepted-mutation-base.v1.schema.json`, `root-h-accepted-mutation-base.v2.schema.json`, `root-h-owner-decision-witness.v1.schema.json`, `root-h-owner-decision-witness-registry.v1.schema.json`, plus the published witness registry and the `root-h-mutation-base-v2-trust-index.v1` block in `manifest.json`. Task 0/Task 1 must **preflight and verify** these records and adopt the published schema path; do **not** instruct Admin to "create" them. If a genuinely new companion schema is required, propose an exact path in the same authority-schemas directory for admin approval before writing; never invent a writable trust path.
 - Freeze v1 files, schemas and evidence. Existing `schema_version=execution-root-task-packet.v1` continues to describe the outer packet; `mutation_base_schema=root-h-mutation-base.v2` dispatches v2. No v1 mutation of `selected_at`, historical records or legacy packets.
 - For all task source writes, only exact prospective `src/` paths are eligible. The already-approved changed-source mutation inventory must include staged/unstaged/committed/untracked/ignored paths byte-safely. A passing `src/` gate does not authorize `scripts/`, `tests/`, `schemas/`, or `.orchestration/` writes.
 - A referenced PR, GitHub CI check, review, Gate status or `dependency_authorized` cannot independently assert `ACCEPTED_AS_MUTATION_BASE`. Such acceptance must have an explicit, validated issuer/provenance/trust decision; **do not manufacture** one to make a positive integration test pass.
 - Freshly reproduce RED before production modifications; independent review before non-main publication; verification-before-completion for claims.
 - Never force-push, hard-reset, git-clean, prune refs/worktrees, delete preservation material, modify canonical `main`, or run protected media/models/provider/cloud tasks.
+
+## Normalization note (2026-10-24)
+
+- **Lineage (R2 F4):** PR #130 (`a7f7236`), PR #131 (`9715d57`), and PR #132 (`0edb12a`) are sibling branches from `17edacbe`. The v2 implementation candidate is PR #131; certification or tests of PR #130 do not transfer to #131, and neither transfers to #132.
+- **Admin surface (R2 F5):** the v2 task-packet/observation/acceptance/witness schemas and the `root-h-mutation-base-v2-trust-index.v1` block are already published in the trust tree. They must be preflighted and verified, not created. The trust index currently contains only `CANONICAL_REF_SNAPSHOT` observations, `accepted_mutation_bases: []`, and `no_real_dependency_acceptance_issued: true`.
+- **Grants (R2 F2):** the prospective exact-path grant `root-h-mutation-base-v2-authorized-20261023` (branch `execution/root-h-mutation-base-v2-20261023-authorized-v1`, writer thread `01a162d8-71dc-7af3-ad77-2cde09ca3e13`, recorded 2026-10-23) covers the two verifier paths and 11 exact administrative/schema paths. It is root/branch/base/writer/date-bound, authorizes no additional writer or path, and authorizes no dependency acceptance.
+- **Trust identity (R2 F3):** `68d72be` above is a point-in-time target; the bootstrap branch later advanced through `ae048af` to `621385b4`. Reverify the fixed ref before use.
 
 ## Review Focus — Five adversarial inputs
 
@@ -53,7 +60,7 @@
 **Files:**
 - Modify: `tests/scripts/test_verify_workspace_source_authorization.py`
 - Modify: `scripts/verify-workspace.sh`
-- Admin scope (serialized, separately granted): create `.orchestration/portfolios/execution-portfolio-20260924-v1/authority/schemas/root-h-mutation-task-packet.v2.schema.json`.
+- Admin scope (serialized, separately granted): verify and adopt the already-published `.orchestration/portfolios/execution-portfolio-20260924-v1/authority/schemas/root-h-mutation-task-packet.v2.schema.json` and its companion schemas in the current trust tree; create them only if verification shows they are absent, under a separate exact admin grant.
 
 **Interfaces:**
 - Consumes: existing `_validate_mutation_packet(manifest, root_id, admin_commit, branch)`, validated root/slot/packet.
@@ -61,7 +68,7 @@
 
 - [ ] RED: write `test_mutation_v2_explicit_dispatch_denies_unknown_or_legacy_upgrade`, asserting unknown schema version and legacy packet without a supported mutation schema fail while an authentic v1 fixture maintains its expected v1 decision.
 - [ ] Run `PYTHONDONTWRITEBYTECODE=1 python3 -m pytest -q -p no:cacheprovider tests/scripts/test_verify_workspace_source_authorization.py -k mutation_v2_explicit_dispatch`; require behavioral RED, not import/fixture error.
-- [ ] Admin owner validates and publishes the new closed v2 schema through an authorized, non-stale, auditable administrative process; verifier code/test writer must not forge trust records. Synthetic isolated fixtures may use synthetic records for TDD; never represent them as active trust.
+- [ ] Admin owner preflights and verifies the already-published closed v2 schema and related records through an authorized, non-stale, auditable administrative process; only if verification shows them absent may the admin lane create them under a separate exact grant. Verifier code/test writer must not forge trust records. Synthetic isolated fixtures may use synthetic records for TDD; never represent them as active trust.
 - [ ] Implement minimal explicit v1/v2 branch around mutation-packet validation. Retain `schema_version=execution-root-task-packet.v1`, require `mutation_base_schema=root-h-mutation-base.v2` and trusted v2 schema path; unknown versions DENY.
 - [ ] Re-run focused test GREEN and baseline v1 mutation tests; independently review the version compatibility diff and preserve the existing trusted source-presence output.
 

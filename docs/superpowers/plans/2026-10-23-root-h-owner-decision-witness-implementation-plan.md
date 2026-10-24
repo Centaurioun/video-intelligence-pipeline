@@ -4,7 +4,7 @@
 
 **Goal:** Implement a testable, Owner-authenticated Ed25519 decision-witness validator for Root-H accepted-dependency mutation bases without enabling real admission until an independent trust anchor and operational Owner authorization are verified.
 
-**Architecture:** Freeze task-scoped Consumer Intent independently of the final packet; verify raw Ed25519 signatures over domain-separated JCS decision bytes; require an independently provisioned Owner key and signed, freshness-bounded checkpoint. Integrate the witness validator into the existing fail-closed PR #131 v2 dependency branch, preserving canonical and v1 behavior.
+**Architecture:** Freeze task-scoped Consumer Intent independently of the final packet; verify raw Ed25519 signatures over domain-separated JCS decision bytes; require an independently provisioned Owner key and signed, freshness-bounded checkpoint. Integrate the witness validator as a new candidate on an explicitly chosen fresh base: PR #131 (`9715d57`) and PR #132 (`0edb12a`) are **sibling** branches from `17edacbe`, and #132 does not descend from #131, so no integration base is inherited automatically. Preserve canonical and v1 behavior.
 
 **Tech Stack:** Python 3, existing Bash/embedded Python Root-H verifier, `pytest`, Git immutable commit/blob/tree checks, RFC 8785 JCS, RFC 8032 Ed25519; approved and **locally installed** crypto/canonicalization library or separately reviewed vendored implementation required before any code/backend decision.
 
@@ -14,12 +14,18 @@
 
 - This is **an implementation plan, not an active current-write grant**. Work on new, isolated, current-authorized non-main branch/worktree with exact root/goal/implementation base, writer and all actual file paths. If the needed grant is missing, **STOP before file writes**, report exact request.
 - Owner approval covers hybrid root+Consumer Intent **architecture**, not generating a real private key, provisioning production trust, issuing any real accepted dependency decision, activating dependency admission, modifying canonical main, merging PRs or granting wildcard permissions.
-- Root-H current canonical-only source candidate is PR #131 at `9715d57fc898ef5ad35c17d2f14e99904c5b8be4`; fixed administrative trust observed at `ae048af1898aadd30088eaf984d665b40cb8614b`, main at `17edacbe64983ae284f09a8386377200bf538ec3`. These are observations, **re-fetch before action**.
-- Preserve all 141 previously reported Root-H tests, v1 behavior, `dependency_authorized`, dynamic ordinal behavior, historical source-presence and canonical v2 validation. Do not merge or trust PR #128/#130 implicitly.
+- Root-H current canonical-only source candidate is PR #131 at `9715d57fc898ef5ad35c17d2f14e99904c5b8be4` (sibling of PR #132 at `0edb12adac3fdeabc67bcba53112287ee4542b5c`; both branch from `17edacbe`); fixed administrative trust observed at `ae048af1898aadd30088eaf984d665b40cb8614b` (later advanced to `621385b4`), main at `17edacbe64983ae284f09a8386377200bf538ec3`. These are observations, **re-fetch before action**.
+- Preserve all 141 previously reported Root-H tests (reported count only; static enumeration observed 155 `def test_*` at PR #131 and 147 in the verifier test file at PR #132 plus 22 unittest methods in the new witness test file — no pytest collection/execution count observed), v1 behavior, `dependency_authorized`, dynamic ordinal behavior, historical source-presence and canonical v2 validation. Do not merge or trust PR #128/#130 implicitly.
 - The exact code filenames below are a **proposed new scope** for authorization, not previously granted paths; code writer cannot write administrative `.orchestration/` records. Admin controls are handled separately by serialized Worktree Admin with independently approved exact paths.
 - Never make Portfolio Admin's write access to its own JSON, Git/CI metadata or environment equivalent to Owner issuer authority. No implicit bypass on missing anchor, crypto dependency, checkpoint/freshness, verifier integrity or clock.
 - **No provider/cloud calls, network package downloads, protected media, model downloads, Gate promotion, forced Git operations or destructive cleanup.**
 - Every implementation task: prove behavioral RED, narrow GREEN, inspect outputs and independent review. Full `bash scripts/verify-workspace.sh` failures remain FAIL, even if scoped Root-H suite is green.
+
+## Normalization note (2026-10-24)
+
+- **Lineage (R2 F4):** PR #130 (`a7f7236`), PR #131 (`9715d57`), and PR #132 (`0edb12a`) are sibling branches from `17edacbe`. This plan now treats the integration base as an explicit choice rather than an inherited PR #131 ancestry.
+- **Selectors (R2 F6):** the four focused `-k` selectors in Tasks 1–4 were statically checked at PR #132 head `0edb12a`: each resolves to at least one test node (`intent`/`jcs`/`duplicate`; `checkpoint`/`anchor`/`rotation` — `rotation` alone has no match but the compounded selector resolves; `owner_signature`/`owner_ref`/`decision_replay`/`tampered_tree`/`revoked`; and `v2_real_dependency`/`v2_signed_dependency`). No selector change was required.
+- **Admin surface (R2 F5):** the witness registry schema and registry record are already published in the trust tree (`root-h-owner-decision-witness-registry.v1.schema.json`; registry record `{"records": [], "no_owner_dependency_acceptance_issued": true}`). Task 6 verifies/adopts these; it does not create them.
 
 ## File responsibility map (proposed, pending exact grant)
 
@@ -27,7 +33,7 @@
 - Create: `tests/scripts/test_root_h_owner_witness.py` — synthetic cryptographic vectors and adversarial cases only, no real Owner keys.
 - Modify: `scripts/verify-workspace.sh` — narrowly integrate trusted witness predicate at `_validate_v2_owner_decision_witness`, retain fail-closed default in absence of trusted anchor, and existing Root-H authority.
 - Modify: `tests/scripts/test_verify_workspace_source_authorization.py` — end-to-end synthetic fixture tests and v1/canonical regressions.
-- Admin lane ONLY, later: proposed new closed schemas for Consumer Intent, signed decision envelope, protected-anchor/checkpoint policy and index pinning under **Owner-authorized exact paths**, to be assigned by Portfolio Admin; no assumed writable paths or real acceptance.
+- Admin lane ONLY, later (see Task 6): proposed new closed schemas for Consumer Intent, signed decision envelope, protected-anchor/checkpoint policy and index pinning under **Owner-authorized exact paths**, to be assigned by Portfolio Admin; no assumed writable paths or real acceptance.
 - Separate Owner/operator provisioning: selected machine-scoped public-key anchor and protected checkpoint-floor state, plus a verified verifier-code provenance channel. **NOT performed by this implementation task.**
 
 ## Review Focus — Five highest-risk negative classes
@@ -121,6 +127,19 @@
 - [ ] Obtain independent security/code review of exact SHA/diff, including compromised Admin, source substitution, checkpoint rollback, consumer-intent cycle and crypto backend attack scenarios.
 - [ ] With current exact grant and passing scoped evidence, publish only via non-force branch push; verify remote commit/tree/blobs and separate reviewer acknowledgement. Never merge `main`.
 - [ ] Report one of: `SYNTHETIC_OWNER_WITNESS_CANDIDATE_PUBLISHED_REAL_ACCEPTANCE_DISABLED`, `BLOCKED_BY_AUTHORITY`, `BLOCKED_BY_TRUST_BOOTSTRAP`, or `NEEDS_SCOPED_REPAIR`. Do not claim real-issuer readiness from a synthetic public key.
+
+### Task 6 — Administrative schema/registry lane (separate serialized admin, not this writer)
+
+**Files:** separate serialized Portfolio Admin exact-path grant only. This task's writer must not write `.orchestration/` records; no trust path is assumed writable.
+
+**Interfaces:**
+- Consumes: published witness-registry schema/record, the v2-generation schema set, and the intent/decision/checkpoint field models from Tasks 1–3.
+- Produces: a proposed exact-path admin packet requesting (a) closed Consumer Intent schema, (b) closed signed-decision-envelope schema, (c) protected-anchor/checkpoint-policy schema, and (d) index-pinning update tasks, plus witness-registry update instructions — for separate admin approval, not execution here.
+
+- [ ] Preflight and verify the already-published `root-h-owner-decision-witness-registry.v1.schema.json` and its registry record in the current trust tree; record the observed commit/tree. Do not re-create them.
+- [ ] Propose exact closed schema paths for Consumer Intent, signed decision envelope, and protected-anchor/checkpoint policy under `.orchestration/portfolios/execution-portfolio-20260924-v1/authority/schemas/`, each with field-level constraints and error classes; submit to Portfolio Admin for a separate exact grant.
+- [ ] Propose the witness-registry update procedure (append-only records, `no_owner_dependency_acceptance_issued` remains `true`, no real acceptance) and index-pinning tasks; mark all of it `ADMIN_ONLY_NOT_EXECUTED_BY_THIS_PLAN` until a separate grant exists.
+- [ ] If no separate admin exact-path grant is present, report `BLOCKED_BY_ADMIN_GRANT`; do not write any `.orchestration/` path.
 
 ## Six-Cycle Iterative Refinement
 
