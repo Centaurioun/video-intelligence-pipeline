@@ -1,0 +1,136 @@
+{
+ "schema": "g3-dual-temporal-measurement-index-v1",
+ "generated_at_local": "2026-10-25T02:36:08+03:00 (Europe/Istanbul)",
+ "authority_note": "These are LOCAL SYNTHETIC MEASUREMENTS, evidence class MEASURED. They do not qualify any real-archive, provider, or production-render claim. Proposed expectations are recorded in a separate field from observed values.",
+ "toolchain": {
+  "ffprobe": "ffprobe version 9.0.2 (Copyright (c) 2007-2026 the FFmpeg developers)",
+  "ffmpeg": "ffmpeg version 9.0.2",
+  "python": "Python 3.14.9 (/Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python)",
+  "ffprobe_path_a_command": "ffprobe -v error -of json -show_streams -show_format -show_frames -show_packets <file>",
+  "path_b_entrypoint": "from gate3.container import parse_iso_bmff_timing (sys.path includes <worktree>/src)",
+  "path_a_mirror": "src/vip_fvs/real_source_service.py:310-345 _frame_presentation_pts; :250-308 _observed_pts",
+  "worktree": "/Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/g3-dual-temporal",
+  "branch": "design/g3-dual-temporal-authority-20261025",
+  "base_sha": "4144733cc3de04e928bff0c862693474a0a04c11",
+  "generated_media_root": "/tmp/g3-measure-scratch (outside the git worktree; not committed)"
+ },
+ "method_notes": [
+  "PATH A mirrors src/vip_fvs/real_source_service.py:250-345 (_observed_pts / _frame_presentation_pts).",
+  "PATH B is src/gate3/container.py parse_iso_bmff_timing, called with no selector then with the ffprobe stream index.",
+  "An independent ISO-BMFF reader (no repo code) reparsed stts/ctts/elst so PATH B's ctts expansion could be audited.",
+  "All timing comparisons use exact Python ints; rationals use fractions.Fraction; no float seconds are compared.",
+  "Generated media is 10 files, 395283 bytes total, under /tmp/g3-measure-scratch (outside git).",
+  "ffprobe 9.0.2 merges -show_frames and -show_packets into a single 'packets_and_frames' array; the repo extractor expects legacy 'frames'/'packets' keys and therefore measured 0 presentation ticks on every case (see per-case path_a_ffprobe.per_stream.*.path_a_extractor_measured_on_this_payload)."
+ ],
+ "observed_cross_case_findings": [
+  "ffprobe frame records carry NO dts on this toolchain (all frame dts are null); decode timestamps exist only on packet records.",
+  "ffprobe frames are emitted in presentation order (non-decreasing best_effort_timestamp) in every observed case, including B-frame and negative-ctts files.",
+  "PATH B pts_ticks reconstruct presentation ticks correctly: they equal an independent stts+ctts reconstruction in all 11 parseable stream cases, including ISO run-length ctts and ctts version 1 with negative offsets.",
+  "PATH B never applies the elst: presentation_origin_ticks is reported but pts_ticks start at +origin. ffprobe applies the edit, so ffprobe_pts + origin == path_b_pts exactly in the 4 reordered/origin>0 cases (3, 4, 6b, 8a) and in 5b for the covered suffix.",
+  "PATH B dts_ticks equal sorted(ffprobe packet dts) + shift, where shift = origin in elst cases and shift = -min(packet dts) for case5c where the file stores negative dts with media_time=0 (shift 1024, origin 0).",
+  "PATH B duration_consistency is not a container-truth signal for reordered streams: it reports MISMATCH in cases 3, 4, 6b, 8a while ffprobe's last frame PTS + last packet duration equals the stream duration_ts exactly in all four.",
+  "PATH B has no representation of elst segment trimming: case5b shows 60 raw frames / 30720 ticks vs ffprobe 45 presented frames / 23040 ticks; PATH B pts[15:] - 7680 == ffprobe pts.",
+  "PATH B fails closed on multi-trak containers without a selector and on non-ISO-BMFF input ('invalid box' for MPEG-TS).",
+  "Non-integer presentation PTS: NOT_OBSERVED. Every observed presentation timestamp is an integer tick in the stream time_base (mp4 stores integers; MPEG-TS uses 1/90000). Non-uniform integer deltas (VFR, timescale 1000) were observed; non-integer ticks were not producible with this writer.",
+  "elst with media_time>0 is producible by stream-copy trim (case5b, media_time=7680) and by B-frame muxing (media_time=1024/67); -avoid_negative_ts make_zero forces media_time=0 (case5a, 5b were generated both ways)."
+ ],
+ "cases": {
+  "case1_cfr_nob": {
+   "file": "case1_cfr_nob.mp4",
+   "sha256": "97ec1712d5e97607a717d8aa6b61d2821bba06030ce9f0caacabfdc26ce3fdc3",
+   "bytes": 37307,
+   "exact_command": "ffmpeg -y -v error -f lavfi -i testsrc2=size=160x120:rate=30:duration=2 -c:v libx264 -bf 0 -g 30 -pix_fmt yuv420p -fps_mode cfr case1_cfr_nob.mp4",
+   "verdict": "MATCHES: ffprobe frame PTS set equals PATH B pts_ticks exactly (both 0..30208 step 512); PTS==DTS; no ctts; elst media_time=0; duration_ts==last_pts+tail."
+  },
+  "case2_vfr": {
+   "file": "case2_vfr.mp4",
+   "sha256": "b147ff1279868077cf0ab0168008773e993d1c30afa1cc5b95ae426f105341ed",
+   "bytes": 31909,
+   "exact_command": "ffmpeg -y -v error -f lavfi -i testsrc2=size=160x120:rate=30:duration=1 -f lavfi -i testsrc2=size=160x120:rate=15:duration=1 -filter_complex \"[0:v][1:v]concat=n=2:v=1:a=0[v]\" -map \"[v]\" -c:v libx264 -bf 0 -fps_mode vfr -pix_fmt yuv420p case2_vfr.mp4",
+   "verdict": "MATCHES on value sets: 45 frames, non-uniform integer deltas (33333/33334/66666/66667 ticks at timebase 1/1000000) agree exactly in both paths; PTS==DTS; last delta 66667 == tail."
+  },
+  "case3_bframes": {
+   "file": "case3_bframes.mp4",
+   "sha256": "34d476d1dc83f404e783852e0e397f22b06d8e1efea90bfb548a5222c0414bb4",
+   "bytes": 38157,
+   "exact_command": "ffmpeg -y -v error -f lavfi -i testsrc2=size=160x120:rate=30:duration=2 -c:v libx264 -bf 2 -x264-params bframes=2:b-pyramid=normal -g 30 -pix_fmt yuv420p case3_bframes.mp4",
+   "verdict": "DIFFERS BY A UNIFORM OFFSET: PATH B pts_ticks = ffprobe frame PTS + 1024 (elst media_time=1024) for all 60 frames; PATH B does not apply the edit. PATH B duration_consistency reports MISMATCH although ffprobe's own last_pts+512 == duration_ts. ctts is positive (v0), has_b_frames=1."
+  },
+  "case4_positive_ctts": {
+   "file": "case4_positive_ctts.mp4",
+   "sha256": "62a6c6eb40824b0c7f06367529ac0b073931a6552fecaae6b0b76840f7d0aa3c",
+   "bytes": 36743,
+   "exact_command": "ffmpeg -y -v error -f lavfi -i testsrc2=size=160x120:rate=30:duration=2 -c:v libx264 -bf 3 -x264-params bframes=3:b-pyramid=normal -g 30 -pix_fmt yuv420p case4_positive_ctts.mp4",
+   "verdict": "Same shape as case3 with bframes=3: PATH B pts = ffprobe pts + 1024 uniformly; positive ctts (v0, offsets 0..2560); PATH B duration_consistency MISMATCH while ffprobe last_pts+512==30720."
+  },
+  "case5a_elst_makezero": {
+   "file": "case5a_elst_trim.mp4",
+   "sha256": "2bc8d42184f5d09db4214cb4d360ff77fcf023bf5581341c90640860073d643d",
+   "bytes": 37307,
+   "exact_command": "ffmpeg -y -v error -ss 0.5 -i case1_cfr_nob.mp4 -c copy -avoid_negative_ts make_zero case5a_elst_trim.mp4",
+   "verdict": "MATCHES (and the elst hypothesis was falsified): with -avoid_negative_ts make_zero ffmpeg still writes an elst, but media_time=0 and segment_duration=30720, so the edit is a no-op; both paths agree exactly."
+  },
+  "case5b_elst_trim": {
+   "file": "case5b_elst_trim_noflag.mp4",
+   "sha256": "5ba23472d6bf61155632b4afd5e071090a85f1297e2783170c3c580bad6ab7a6",
+   "bytes": 37307,
+   "exact_command": "ffmpeg -y -v error -ss 0.5 -i case1_cfr_nob.mp4 -c copy case5b_elst_trim_noflag.mp4",
+   "verdict": "DIFFERS IN SHAPE: ffprobe presents 45 of 60 stored frames (elst media_time=7680, segment_duration=23040); PATH B reports all 60 raw frames, duration_ts 30720 (vs ffprobe 23040) and pts 0..30208 (vs 0..22528). Relationship is exact: PATH B pts_ticks[15:] - 7680 == ffprobe frame PTS. PATH B has no elst-trim representation."
+  },
+  "case5c_negative_ctts": {
+   "file": "case5c_negctts.mp4",
+   "sha256": "f16f188fce56d6c5e233e210fee4352ddb5f432e02e8d75e24cdf039e8520a0e",
+   "bytes": 34181,
+   "exact_command": "ffmpeg -y -v error -f lavfi -i testsrc2=size=160x120:rate=30:duration=2 -c:v libx264 -bf 3 -x264-params bframes=3:b-pyramid=normal -pix_fmt yuv420p -movflags +negative_cts_offsets case5c_negctts.mp4",
+   "verdict": "MATCHES on presentation ticks: negative ctts IS producible (-movflags +negative_cts_offsets, ctts v1, min offset -1024); PATH B accepts it and its pts_ticks equal ffprobe frame PTS exactly (origin=0). PATH B dts_ticks are +1024 relative to ffprobe packet dts because the file stores negative decode timestamps that no elst records."
+  },
+  "case6a_terminal_cfr": {
+   "file": "case1_cfr_nob.mp4",
+   "sha256": "97ec1712d5e97607a717d8aa6b61d2821bba06030ce9f0caacabfdc26ce3fdc3",
+   "bytes": 37307,
+   "exact_command": "same as case1_cfr_nob.mp4",
+   "verdict": "MATCHES: last_pts 30208 + tail 512 == duration_ts 30720 == ffprobe last frame PTS + last packet duration; ffprobe reports one packet duration (512) for every packet, so no distinct terminal-frame duration exists."
+  },
+  "case6b_terminal_bframes": {
+   "file": "case3_bframes.mp4",
+   "sha256": "34d476d1dc83f404e783852e0e397f22b06d8e1efea90bfb548a5222c0414bb4",
+   "bytes": 38157,
+   "exact_command": "same as case3_bframes.mp4",
+   "verdict": "DIVERGES: PATH B last_pts 31232 + tail 512 = 31744 != duration_ts 30720 (MISMATCH) because PATH B sorts shifted presentation PTS while mdhd duration bounds the decode timeline; ffprobe last frame PTS 30208 + packet duration 512 == 30720 exactly."
+  },
+  "case7_multi_video": {
+   "file": "case7_two_video.mp4",
+   "sha256": "a55ddf0ed2b0eb83ebcb3e5e2a867d28f4d308bc8fd1b325bdeb37235e066f3a",
+   "bytes": 57867,
+   "exact_command": "ffmpeg -y -v error -f lavfi -i testsrc2=size=160x120:rate=20:duration=2 -map 0:v -map 0:v -c:v libx264 -bf 0 -pix_fmt yuv420p case7_two_video.mp4",
+   "verdict": "MATCHES per stream, but only with a selector: 2 video traks; PATH B raises 'ambiguous container: 2 timing-bearing video traks require an explicit selected stream selector' when called without one, and both ffprobe stream 0 and stream 1 agree exactly with PATH B selected 0 and 1."
+  },
+  "case8a_timescale1000": {
+   "file": "case8a_ts1000.mp4",
+   "sha256": "9febb2a285b59f24ff46adb2ac1aaea733e20ef1bd1342b61027c8b9ce1ee9c2",
+   "bytes": 34497,
+   "exact_command": "ffmpeg -y -v error -f lavfi -i testsrc2=size=160x120:rate=30:duration=2 -c:v libx264 -bf 3 -x264-params bframes=3:b-pyramid=normal -pix_fmt yuv420p -video_track_timescale 1000 case8a_ts1000.mp4",
+   "verdict": "DIFFERS BY A UNIFORM OFFSET and by duration accounting: time_base 1/1000 == 1/media_timescale exactly; PATH B pts = ffprobe pts + 67 (elst media_time=67); PATH B last_pts 2034 + tail 33 = 2067 != duration_ts 2000, while ffprobe 1967 + 33 == 2000."
+  },
+  "case8b_mpegts": {
+   "file": "case8b_mpegts.ts",
+   "sha256": "2dab1ac45191464da7f6bab1858ec0f5de6dc16808cdd0fe2df51c03ac84832f",
+   "bytes": 50008,
+   "exact_command": "ffmpeg -y -v error -f lavfi -i testsrc2=size=160x120:rate=30:duration=2 -c:v libx264 -bf 0 -pix_fmt yuv420p -f mpegts case8b_mpegts.ts",
+   "verdict": "PATH B NOT_APPLICABLE: MPEG-TS is not ISO-BMFF; PATH B fails with 'invalid box' for every selector (not 'moov missing'). PATH A works: 60 integer frame PTS at 1/90000 starting at 126000 (1.4 s), which is a non-zero presentation start."
+  }
+ },
+ "not_observed": [
+  {
+   "item": "non-integer presentation PTS ticks",
+   "status": "NOT_OBSERVED",
+   "why": "Both ISO-BMFF and MPEG-TS store integer ticks in their own time_base; ffprobe exposes integer 'pts'. VFR and a 1/1000 track timescale produced non-uniform INTEGER deltas only. No writer/flag combination in this toolchain produced a fractional presentation tick."
+  },
+  {
+   "item": "PATH A presentation ticks under the exact commanded invocation",
+   "status": "OBSERVED_EMPTY (compatibility defect, not a media property)",
+   "why": "ffprobe 9.0.2 emits top-level keys [packets_and_frames, streams, format] for the exact command; _frame_presentation_pts reads payload['frames'] and returns () for all 10 generated files."
+  }
+ ],
+ "interpreter_used": "/Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python"
+}
