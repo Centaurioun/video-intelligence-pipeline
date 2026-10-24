@@ -1,0 +1,180 @@
+{
+  "goal_id": "VIP-CLOSURE-20261024-GATE2-ERRATA",
+  "instance_name": "VIP-FINAL-Gate2-Errata",
+  "date": "2026-10-24",
+  "role": "DeepSeek Root Orchestrator",
+  "model": "DeepSeek v4.1 Flash",
+  "reasoning": "LOW",
+  "target_pr": 137,
+  "review_head": "7a07289a618aac4cf8e40450b7d65ae53f223da8",
+  "base_candidate": "af617c2c7679deca67b1a26b3bc549ef7585458b",
+  "base_candidate_tree": "30b41084f8ca113632b6c3c86147dd719076e794",
+  "canonical_main": "17edacbe64983ae284f09a8386377200bf538ec3",
+  "authorization": "documentation_only",
+  "writer_ownership": {
+    "pr137_branch": "implementation/deepseek-pr-closure-20261024-gate2",
+    "declared_owner_goal": "VIP-IMPL-20261024-D",
+    "assigned_to_this_goal": false,
+    "decision": "successor_branch_stacked_on_candidate",
+    "successor_branch": "documentation/deepseek-pr-closure-20261024-gate2-errata",
+    "successor_base": "af617c2c7679deca67b1a26b3bc549ef7585458b"
+  },
+  "findings": [
+    {
+      "id": "R-1",
+      "severity": "MEDIUM",
+      "status": "CORRECTED",
+      "disposition": "Count replaced with independently re-measured values: 1292 candidate / 576 pristine base; the 1281-on-both claim removed.",
+      "files": ["docs/agent-runs/2026-10-24-deepseek-pr-convergence/GATE2_CONVERGENCE_REPORT.md"],
+      "evidence": "pytest tests/gate0 tests/gate2: candidate 1292 passed (209.35s), pristine base 576 passed (196.20s)"
+    },
+    {
+      "id": "R-2",
+      "severity": "P2",
+      "status": "DISCLOSED",
+      "disposition": "Documented that verification proves internal consistency plus git-object provenance, not observation authenticity; self-consistent in-bound rewrite still verifies. External anchoring required before treating values as observation evidence.",
+      "files": ["docs/agent-runs/2026-10-24-deepseek-pr-convergence/GATE2_CONVERGENCE_REPORT.md"],
+      "evidence": "independent mutation probe: scaled carrier values x1.5 with recomputed carrier_sha256 and mirrored reason_provenance -> verify verified=true, exit 0"
+    },
+    {
+      "id": "R-3",
+      "severity": "P2",
+      "status": "DISCLOSED",
+      "disposition": "Documented that only the declared max ceiling is enforced; min is decorative; negative measured values verify as within-bound and can yield BR-1.",
+      "files": ["docs/agent-runs/2026-10-24-deepseek-pr-convergence/GATE2_CONVERGENCE_REPORT.md"],
+      "evidence": "-7.25 values verify clean; decision.py:261 max-only comparison; verify.py:317-319,381-382 parse/project min without enforcement"
+    },
+    {
+      "id": "R-4",
+      "severity": "P2",
+      "status": "DISCLOSED",
+      "disposition": "Documented that measurement.json fault_refusal_evidence.sha256 is test-enforced only; gate2.cli verify never consumes measurement.json.",
+      "files": ["docs/agent-runs/2026-10-24-deepseek-pr-convergence/GATE2_CONVERGENCE_REPORT.md"],
+      "evidence": "tampered receipt+fault-refusal pair still verifies; only writer and tests reference the field"
+    },
+    {
+      "id": "R-5",
+      "severity": "LOW",
+      "status": "CORRECTED",
+      "disposition": "Documented required HEAD condition: candidate tree checked out while git rev-parse HEAD is 17edacbe6; enumerated rotating identity fields; wall-clock observations remain non-reproducible by design.",
+      "files": ["docs/agent-runs/2026-10-24-deepseek-pr-convergence/GATE2_CONVERGENCE_REPORT.md"],
+      "evidence": "independent rebuild probe at HEAD=af617c2c7 rotates base_sha/config_digest/workload_digest/preregistration_digest/freeze_digest/fixture_digest; at HEAD=17edacbe6 with candidate tree all identity fields match committed bundle"
+    },
+    {
+      "id": "R-6",
+      "severity": "LOW",
+      "status": "CORRECTED",
+      "disposition": "Narrowed §3 claim: 100-repetition cap reclassifies complete >100-repetition within-bound runs from BR-1 to fail-closed BR-3; other two hardenings only convert crashes to BR-3.",
+      "files": ["docs/agent-runs/2026-10-24-deepseek-pr-convergence/GATE2_CONVERGENCE_REPORT.md"],
+      "evidence": "side-by-side probe: 101 complete within-bound repetitions -> candidate BR-3, F03 a052ee15 -> BR-1; 100 repetitions -> BR-1 both"
+    },
+    {
+      "id": "R-7",
+      "severity": "INFO",
+      "status": "DISCLOSED",
+      "disposition": "Documented boundary: library verify_evidence() does not replay the decision digest; only gate2.cli verify does.",
+      "files": ["docs/agent-runs/2026-10-24-deepseek-pr-convergence/GATE2_CONVERGENCE_REPORT.md"],
+      "evidence": "verify.py:575, cli.py:125,151-157"
+    },
+    {
+      "id": "R-8",
+      "severity": "P3",
+      "status": "DISCLOSED",
+      "disposition": "Documented schema-vs-runtime shape gap for NOT_OBSERVED null keys.",
+      "files": ["docs/agent-runs/2026-10-24-deepseek-pr-convergence/GATE2_CONVERGENCE_REPORT.md"],
+      "evidence": "schemas/gate2/verification-evidence.v2.json:73,78 vs src/gate2/verify.py:483-498"
+    },
+    {
+      "id": "R-9",
+      "severity": "P3",
+      "status": "DISCLOSED",
+      "disposition": "Documented generic error collapsing for stale fingerprints / resource-policy failures.",
+      "files": ["docs/agent-runs/2026-10-24-deepseek-pr-convergence/GATE2_CONVERGENCE_REPORT.md"],
+      "evidence": "src/gate2/verify.py:388"
+    },
+    {
+      "id": "R-10",
+      "severity": "P3",
+      "status": "DISCLOSED",
+      "disposition": "Documented that declared_measured_without_observation is disclosed by verify and receipt but dropped from decide output and BR-7 rationale does not name the metric.",
+      "files": ["docs/agent-runs/2026-10-24-deepseek-pr-convergence/GATE2_CONVERGENCE_REPORT.md"],
+      "evidence": "verify stdout lists peak_memory; decide output lacks the key and BR-7 note is generic"
+    },
+    {
+      "id": "R-11",
+      "severity": "LOW",
+      "status": "CORRECTED",
+      "disposition": "Attributed inherited compile failure to environment: system /usr/bin/python3 3.9.6 Apple framework pycache-prefix PermissionError; scripts unchanged from base; not a candidate regression.",
+      "files": [
+        "docs/agent-runs/2026-10-24-deepseek-pr-convergence/GATE2_CONVERGENCE_REPORT.md",
+        "docs/agent-runs/2026-10-24-deepseek-pr-convergence/ROOT_H_INTERFACE_REQUIREMENTS.md"
+      ],
+      "evidence": "PermissionError: [Errno 1] Operation not permitted under ~/Library/Caches/com.apple.python; identical on base worktree"
+    },
+    {
+      "id": "R-12",
+      "severity": "LOW",
+      "status": "CORRECTED",
+      "disposition": "Corrected entrypoint wording: experiments path element needed for persistent_local_index (not F02 fixture package); broad suite canonical entrypoint PYTHONPATH=src:scripts:experiments.",
+      "files": [
+        "docs/agent-runs/2026-10-24-deepseek-pr-convergence/GATE2_CONVERGENCE_REPORT.md",
+        "docs/agent-runs/2026-10-24-deepseek-pr-convergence/ROOT_H_INTERFACE_REQUIREMENTS.md"
+      ],
+      "evidence": "ModuleNotFoundError: No module named 'persistent_local_index' at src/vip_fvs/semantic_index.py:9; package at experiments/persistent_local_index/; broad suite needs :scripts for remaining_work_contracts"
+    },
+    {
+      "id": "R-13",
+      "severity": "INFO",
+      "status": "DISCLOSED",
+      "disposition": "Documented absence of statistical characterisation of wall-time variance.",
+      "files": ["docs/agent-runs/2026-10-24-deepseek-pr-convergence/GATE2_CONVERGENCE_REPORT.md"]
+    },
+    {
+      "id": "R-14",
+      "severity": "INFO",
+      "status": "CORRECTED",
+      "disposition": "Documented required commit-object set and carrying origin refs; none is an ancestor of main; provenance fails closed when absent; bundle not portable on its own.",
+      "files": ["docs/agent-runs/2026-10-24-deepseek-pr-convergence/GATE2_CONVERGENCE_REPORT.md"],
+      "evidence": "fresh single-branch clone: verify/decide exit 2 with 'git-object provenance unavailable'; branch-reachability probes for all four accepted objects"
+    }
+  ],
+  "preservation": {
+    "d2_excluded_from_pr137": true,
+    "d2_forward_only_owner_acceptance": "f50c4b05e77ca8b30b931949d6760cb1e6d2c966",
+    "d2_canonical_adoption": false,
+    "declared_measured_policy": "OWNER_RESERVED_UNDECIDED",
+    "safety_flags": {
+      "production_eligible": false,
+      "gate_promotion": false,
+      "mechanism_adopted": false
+    },
+    "gate2_promotion": false,
+    "main_merge": false,
+    "shared_root_h_files_changed": false
+  },
+  "changed_files": [
+    "docs/agent-runs/2026-10-24-deepseek-pr-convergence/GATE2_CONVERGENCE_REPORT.md",
+    "docs/agent-runs/2026-10-24-deepseek-pr-convergence/ROOT_H_INTERFACE_REQUIREMENTS.md",
+    "docs/agent-runs/2026-10-24-gate2-errata/ERRATA_REPORT.md",
+    "docs/agent-runs/2026-10-24-gate2-errata/ERRATA_MATRIX.json",
+    "docs/agent-runs/2026-10-24-gate2-errata/SIX_CYCLE_REFINEMENT.md",
+    "docs/agent-runs/2026-10-24-gate2-errata/VALIDATION_LOG.md"
+  ],
+  "validation": {
+    "candidate_gate0_gate2_pytest": "1292 passed",
+    "pristine_base_gate0_gate2_pytest": "576 passed",
+    "candidate_gate2_pytest": "815 passed",
+    "base_gate2_tests": 99,
+    "workspace_verifier": "5 inherited failures unchanged; SOURCE-AUTH unauthorized-count=0",
+    "diff_scope": "documentation-only"
+  },
+  "owner_decisions_remaining": [
+    "D2 repair adoption (forward-only record is not canonical adoption; PR #122 unmerged)",
+    "declared-MEASURED / observed-NOT_OBSERVED admissibility policy (BR-7)",
+    "historical evidence disposition (metrics-001 / PR #122 metrics-002)",
+    "Root-H shared-verifier routing for the Gate 2 convergence write domain",
+    "Gate 2 promotion (out of scope)",
+    "acceptance and merge sequencing of this successor branch against PR #137"
+  ],
+  "merge_readiness": "DOCUMENTATION_READY_OWNER_MERGE_DECISION_REMAINS"
+}

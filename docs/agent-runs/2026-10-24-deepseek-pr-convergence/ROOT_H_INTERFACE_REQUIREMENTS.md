@@ -12,6 +12,13 @@ convergence lane to the Root-H single-writer lane that owns:
 
 Neither file is edited by this candidate, and no source authority is widened.
 
+> **Errata — 2026-10-24 (Goal `VIP-CLOSURE-20261024-GATE2-ERRATA`).** Bounded
+> documentation corrections from the independent Gate 2 final review
+> (`docs/agent-runs/2026-10-24-gate2-final-review/FINAL_REPORT.md`): the
+> inherited-compile-failure attribution is made environment-level (R-11) and
+> the test-entrypoint wording is made precise (R-12). No product code, test,
+> schema, evidence byte, or shared Root-H file changed.
+
 ## 1. Observed source-authorization result on this candidate
 
 Running `bash scripts/verify-workspace.sh` on the candidate branch (Python
@@ -64,22 +71,35 @@ base tree or the local environment and none touches a path changed here:
 | Failure | Cause | Ownership |
 | --- | --- | --- |
 | `local branch is not main` | by design: candidate runs in a feature-branch worktree | none |
-| `Python bootstrap or curation script does not compile` | `scripts/bootstrap-references.py` / `scripts/build-reference-pack.py` are unchanged from base (`git diff 17edacbe -- scripts/` is empty); the failure reproduces on the base tree with the current interpreter | reference-tooling lane |
+| `Python bootstrap or curation script does not compile` | environment-level, inherited: `scripts/bootstrap-references.py` / `scripts/build-reference-pack.py` are unchanged from base (`git diff 17edacbe -- scripts/` is empty); the failure reproduces on base with the current interpreter, and under `/usr/bin/python3` 3.9.6 the `py_compile` cache write raises `PermissionError` (R-11) | environment/tooling lane |
 | `reference-pack source/map integrity check failed` | `scripts/build-reference-pack.py --check` reproduces on base; no `reference-pack/` path is changed here | reference-tooling lane |
 | `prototype .env.local is absent or not ignored` | local-only untracked file state, not repository content | workspace/local env |
 | high-confidence secret-scan match in `docs/audits/2026-10-08-branch-preservation-recovery-certification.json` | pre-existing tracked file on `main`, untouched by this candidate | security/audit lane |
 
 ## 4. Gate 2 test entrypoint requirement (OPEN-R6-07)
 
-The Gate-2 suite requires `PYTHONPATH=src:experiments`; a plain
-`PYTHONPATH=src` run fails to import the F02 fixture package and would look like
-a spurious regression. Root-H should record the canonical entrypoint in the
-workspace verification contract if a single canonical Gate-2 test command is
-required:
+The Gate-2 suite requires `PYTHONPATH=src:experiments` (for the
+`persistent_local_index` package under `experiments/`); a plain
+`PYTHONPATH=src` run fails at `src/vip_fvs/semantic_index.py:9` with
+`ModuleNotFoundError: No module named 'persistent_local_index'` and would look
+like a spurious regression. Root-H should record the canonical entrypoint in
+the workspace verification contract if a single canonical Gate-2 test command
+is required:
 
 ```
 PYTHONPATH=src:experiments python -m pytest tests/gate2 -q
 ```
+
+Correction (R-12): the `experiments` path element is required for the
+`persistent_local_index` package under `experiments/`; a plain `PYTHONPATH=src`
+Gate-2 run fails at `src/vip_fvs/semantic_index.py:9` with
+`ModuleNotFoundError: No module named 'persistent_local_index'`. That is **not**
+an F02-fixture import failure, and this document should not attribute it to the
+Gate-2 fixture package. The broad comparison run
+`tests/gate1 tests/gate3 tests/scripts tests/vip_fvs` additionally requires
+`scripts` (for `remaining_work_contracts`), so its canonical entrypoint is
+`PYTHONPATH=src:scripts:experiments`; with `PYTHONPATH=src` it collects 46
+errors, and it needs both path elements to collect cleanly.
 
 ## 5. Coordination rules respected
 
