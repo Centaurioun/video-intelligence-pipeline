@@ -88,8 +88,10 @@ B10 v3 schema; B16 r4 label + N1 in H08; `c14n_check.py` composite CSV keys; rec
   dispositioned PR #123's pack (`9fabe2d58c7fbd8c083d50d42d51d9eebcf4b159`) as
   `ADOPT_AS_NON_AUTHORITATIVE_DESIGN_REFERENCE_WITH_REPAIRS` and issued a DECISION_MATRIX of required
   documentation-stream repairs.
-- **r8 candidate:** `ce5febd94d4699dc79da0a3017fc3bd5e3b5db3a` / tree `93dc6ea62dc2ab21aea9928ca2a0c50cb9533d98` / pack tree `044500db42264e6d6b4b217789a37217f39973aa` (branch
+- **r8 candidate (current):** `f9a9ed278ff19f38a065e40ce8df86a84397f1dc` / tree `1ad277e63e5b40b746612c33bcb912e788ade680` / pack tree `4989e01755a76e742ea5635bfa2088d2aec9903d` (branch
   `implementation/deepseek-pr-closure-20261024-gate1-docs`, base `17edacbe64983ae284f09a8386377200bf538ec3`).
+  First R5 repair commit `ce5febd94d4699dc79da0a3017fc3bd5e3b5db3a` (tree `93dc6ea62…`, pack `044500db4…`),
+  ledger commit `253b90f1b…`.
 - **r8 change:** the R5 repairs are applied to `B00`, `B01`, `B02`, `B03`, `B05`, `B07`, `B12`, `B13`,
   `B14`, `B15`, `B16`, `B18` — M-01, M-02, M-03, M-04, M-05, M-09, S-01, S-02, S-03, S-04, S-05, the
   B18 reconciliation with `src/gate1/canonical_json.py`, and the estimand distinctness cross-reference.
@@ -100,7 +102,23 @@ B10 v3 schema; B16 r4 label + N1 in H08; `c14n_check.py` composite CSV keys; rec
   remains `BLOCKED_DO_NOT_RUN`; the pack is `REPAIRED_PROPOSED` / `INFERRED_DESIGN` — a proposed protocol,
   not the implemented system. No benchmark-ready, frozen, execution-authorized, model-evidence or Gate-1
   promotion claim is made.
-- **Validation:** all five scripts exit 0 from the r8 worktree root; `check_candidate_docs.py` assertions
+- **Adversarial review of the first r8 commit:** one independent read-only review of `ce5febd94` found **no
+  BLOCKING** issues and rated the R5 closure matrix as M-01,M-02,M-03,M-04,M-05,M-09,S-01,S-02,S-03,B18 and the
+  15-decision table CLOSED; M-06/M-07/M-08/M-13 `OUT_OF_SCOPE_BY_AUTHORITY`; S-04 and S-05 `PARTIAL`. It raised
+  three MATERIAL self-contradictions and four MINOR defects, remediated in `f9a9ed278`:
+  `D-1` one-query band-width predicate contradicted the nDCG/Turkish bands → scoped to Success@5/Success@1
+  (`B16` F13, `B14` E12);
+  `D-2` `B12` sensitivity scope contradicted the `B13` Step 11 operational trigger → aligned (`B12` §12.1);
+  `D-3` one condition had three consequences → annotation-quality failure and guardrail inapplicability separated
+  with one consequence each (`B05`, `B07`, `B13` Step 9, `B14` D14, `B15` E15, `B16` D11/D12);
+  `D-4` receipt aliases → canonical `success5_band`/`success1_band`/`ndcg10_band`/`editorial_usefulness_band`/
+  `irrelevant10_band`/`min_independent_reviewers`;
+  `D-5` duplicated `B12` summary block merged, `NOT_APPLICABLE_UNATTESTED` item moved to §14;
+  `D-6` receipt ancestry wording corrected (`9fabe2d` is a content source, not an ancestor);
+  `D-7` stale `r2`/`r4` revision labels in `B12`/`B16` updated to r8. Review verdict: `ACCEPT_WITH_ISSUES`-class
+  (no BLOCKING); remediation addresses all seven findings. The review did not accept the pack.
+- **Validation:** all five scripts exit 0 from the r8 worktree root (re-run after the remediation commit);
+  `check_candidate_docs.py` assertions
   were extended to require the repaired content positively (and never weakened). The mapping from R5
   finding to file/line because of these changes is in
   `docs/agent-runs/2026-10-24-deepseek-gate1-implementation-delivery/README.md`.

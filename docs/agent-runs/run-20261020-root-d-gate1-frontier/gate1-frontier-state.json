@@ -246,9 +246,26 @@
       "validation": "all five document-consistency scripts exit 0; no benchmark execution",
       "delivery_readme": "docs/agent-runs/2026-10-24-deepseek-gate1-implementation-delivery/README.md",
       "note": "Benchmark-pack state remains a proposed protocol; no winner, maturity change, Gate-1 promotion or model/media evidence.",
-      "candidate_commit": "ce5febd94d4699dc79da0a3017fc3bd5e3b5db3a",
-      "candidate_tree": "93dc6ea62dc2ab21aea9928ca2a0c50cb9533d98",
-      "pack_tree": "044500db42264e6d6b4b217789a37217f39973aa"
+      "candidate_commit": "f9a9ed278ff19f38a065e40ce8df86a84397f1dc",
+      "candidate_tree": "1ad277e63e5b40b746612c33bcb912e788ade680",
+      "pack_tree": "4989e01755a76e742ea5635bfa2088d2aec9903d",
+      "first_repair_commit": "ce5febd94d4699dc79da0a3017fc3bd5e3b5db3a",
+      "adversarial_review_remediation": {
+        "reviewed_commit": "ce5febd94d4699dc79da0a3017fc3bd5e3b5db3a",
+        "resolved_in": "f9a9ed278ff19f38a065e40ce8df86a84397f1dc",
+        "findings_resolved": [
+          "D-1",
+          "D-2",
+          "D-3",
+          "D-4",
+          "D-5",
+          "D-6",
+          "D-7"
+        ],
+        "verdict": "no BLOCKING; M-01..M-05,M-09,S-01..S-03,B18,15-decisions closed; M-06/M-07/M-08/M-13 out of scope; S-04/S-05 partial before remediation",
+        "review_state": "REPAIRED_PROPOSED_REVIEW_OPEN",
+        "documentation_only": true
+      }
     }
   },
   "findings": [

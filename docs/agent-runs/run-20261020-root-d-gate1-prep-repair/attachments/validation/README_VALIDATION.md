@@ -3,11 +3,14 @@
 **Purpose:** make every validation claim of the Gate-1 benchmark documentation candidate reproducible with the exact
 commands and expected outputs.
 
-**Candidate identity:** r8 R5 docs-stream repair candidate `ce5febd94d4699dc79da0a3017fc3bd5e3b5db3a` (pack tree `044500db42264e6d6b4b217789a37217f39973aa`) on branch
+**Candidate identity:** r8 R5 docs-stream repair candidate `f9a9ed278ff19f38a065e40ce8df86a84397f1dc` (pack tree `4989e01755a76e742ea5635bfa2088d2aec9903d`) on branch
 `implementation/deepseek-pr-closure-20261024-gate1-docs`, based on `origin/main`
 `17edacbe64983ae284f09a8386377200bf538ec3`; the ledger commit that follows r8 carries this file. The
-r8 pack builds on PR #123 head `9fabe2d58c7fbd8c083d50d42d51d9eebcf4b159` and applies the documentation-stream
-repairs of R5 review `40e8c1cfc6da8f0fa83d9dfc44caebb3025863be`. Historical identity: reviewed r7
+r8 pack builds on PR #123 head `9fabe2d58c7fbd8c083d50d42d51d9eebcf4b159` (content source, not an ancestor of
+this branch) and applies the documentation-stream repairs of R5 review
+`40e8c1cfc6da8f0fa83d9dfc44caebb3025863be`, plus the adversarial-review remediation D-1..D-7. First r8
+repair commit `ce5febd94d4699dc79da0a3017fc3bd5e3b5db3a` (pack tree `044500db42264e6d6b4b217789a37217f39973aa`).
+Historical identity: reviewed r7
 `b3321a3220831c671041442197e97353f117880a` (pack tree `641ed5b10af61c8cdf0c6316ecc5bd575a3b1b79`); authorized r2
 base `0b312e8e325fa66614a80f64aa7c0a4cf5aa0824`; three-arm contract repair predecessor
 `338973ff3fd711c1d137c6003d748fb8a1468dc1`.

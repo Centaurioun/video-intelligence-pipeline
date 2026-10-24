@@ -7,11 +7,16 @@ not empirical threshold adoption, not a final benchmark freeze).
 `e215b0615fd467bac2f2ac01956584dd5f07f694`.
 **Execution branch:** `root-d/gate1-repair-candidate-20261020` (fresh isolated successor worktree).
 **Documentation candidate commit (r7, current):** `b3321a3220831c671041442197e97353f117880a` / tree `06653f3785b7f8935590c24f88d5790bbc20be99`; benchmark-pack tree `641ed5b10af61c8cdf0c6316ecc5bd575a3b1b79`.
-**R5 docs-stream repair candidate (r8, current):** `ce5febd94d4699dc79da0a3017fc3bd5e3b5db3a` / tree `93dc6ea62dc2ab21aea9928ca2a0c50cb9533d98`; benchmark-pack tree
-`044500db42264e6d6b4b217789a37217f39973aa`, on branch `implementation/deepseek-pr-closure-20261024-gate1-docs` (`origin/main` base
-`17edacbe64983ae284f09a8386377200bf538ec3`). The r8 commit applies the R5 review's documentation-stream
-repairs on top of PR #123 head `9fabe2d58c7fbd8c083d50d42d51d9eebcf4b159`; the ledger commit that follows
-r8 records this receipt. Mapping: `docs/agent-runs/2026-10-24-deepseek-gate1-implementation-delivery/README.md`.
+**R5 docs-stream repair candidate (r8, current):** `f9a9ed278ff19f38a065e40ce8df86a84397f1dc` / tree `1ad277e63e5b40b746612c33bcb912e788ade680`; benchmark-pack tree
+`4989e01755a76e742ea5635bfa2088d2aec9903d`, on branch `implementation/deepseek-pr-closure-20261024-gate1-docs` (`origin/main` base
+`17edacbe64983ae284f09a8386377200bf538ec3`). Content source: PR #123 head
+`9fabe2d58c7fbd8c083d50d42d51d9eebcf4b159` — **not** an ancestor of this branch (merge-base
+`bae340ae325fa66614a80f64aa7c0a4cf5aa0824`; the pack content was applied to rebased commits). Rebased
+parent `944e1aba982c128bcbef720ffff5825262864cdf`; first R5 repair commit
+`ce5febd94d4699dc79da0a3017fc3bd5e3b5db3a` with ledger commit
+`253b90f1be499fe1f9117773029f84f70dc0a91b`; this r8 commit applies the adversarial-review
+remediation (D-1..D-7). The ledger commit that follows records this receipt. Mapping:
+`docs/agent-runs/2026-10-24-deepseek-gate1-implementation-delivery/README.md`.
 **Reviewed predecessor candidate (r6):** `91a19397aadc1735add59c8624a703731c024540` / tree `9e1663e81d472f3456ac769cdefb508cd45541e3`; benchmark-pack tree `48dd00a0407601fb4aa9345c68d73988fb8e96d8`.
 **Earlier candidates preserved:** r5 `2ec314d5e20fd37800da2c51822f47ce293ec29a` (tree `852fbdb5bd5a18b98a0ec8bef67ef00ffaf54830`, pack `8501ddc2ea821e58d0d3b88d70e461a0c11c89c8`), r4 `c5f25f2b…` (tree `43823a47…`), r3 `bec21c64e…` (tree `49c6c17c4…`).
 Evidence-only commits after this one do not change any file under `docs/benchmarks/siglip-three-way/`.
@@ -33,6 +38,16 @@ files named in §8. `B10` remains byte-identical to predecessor `338973ff3…`; 
 byte-identical to the r2 base; `B06`, `B08`, `B09`, `B11` are unchanged relative to r7. `B07` and `B16`
 are no longer preserved blobs: they are legitimately within the R5 repair scope and the script's
 preserved-blob assertion now covers `B10` only.
+
+**r8 remediation delta (adversarial review, D-1..D-7):** seven findings against the first R5 repair
+commit were corrected in `B05`, `B07`, `B12`, `B13`, `B14`, `B15` and `B16` (no `src/` or `scripts/`
+edit): the one-query band-width freeze predicate is scoped to the Success@5/Success@1 bands (D-1); the
+`B12` sensitivity trigger scope now matches `B13` Step 11 (D-2); annotation-quality failure and
+guardrail inapplicability have one consequence each (D-3); the `B16` receipt uses the band and reviewer
+field names the rules actually define (D-4); the duplicated `B12` summary block is merged and the
+`NOT_APPLICABLE_UNATTESTED` item moved to the winner-rule list (D-5); the receipt states the true
+content/ancestry relation for `9fabe2d` (D-6); and stale `r2`/`r4` revision labels were updated to r8
+(D-7). Finding-to-line mapping: delivery README §6.
 
 ## 2. What the candidate implements
 
@@ -92,6 +107,8 @@ Interpreter: project `.venv` Python 3.14.7, `jsonschema` 4.26.0. No network, no 
 cross-reference, the MDE/precision target, the consolidated 15-row provisional-decision table, the new
 receipt fields, the `B18` implementation reconciliation, and `WITHDRAWN_BY_R5` in `B00`), while the
 preserved-blob check now covers `B10` only and the repairable set covers the twelve repaired documents.
+The r8 remediation re-run (same interpreter, same five scripts, executed at commit `f9a9ed278…` after the
+final repair edit) also returned exit 0 for all five.
 
 ## 5. B16 ↔ B01–B13 coverage map
 
@@ -230,6 +247,39 @@ pack remains `REPAIRED_PROPOSED` / `INFERRED_DESIGN`, a proposed protocol and no
 system. No benchmark-ready, frozen, execution-authorized, model-evidence or Gate-1-promotion claim is
 made anywhere in r8.
 
+## 7.4 Adversarial-review remediation (r8, D-1..D-7)
+
+An independent read-only review of the first R5 repair commit (`ce5febd94`) found **no BLOCKING** issues and
+rated the R5 closure matrix as M-01, M-02, M-03, M-04, M-05, M-09, S-01, S-02, S-03, B18 and the
+15-decision table CLOSED; M-06/M-07/M-08/M-13 `OUT_OF_SCOPE_BY_AUTHORITY`; S-04 and S-05 `PARTIAL`. It
+raised three MATERIAL self-contradictions and four MINOR defects, remediated in
+`f9a9ed278ff19f38a065e40ce8df86a84397f1dc` without adding any Owner decision:
+
+- `D-1` — the one-query band-width freeze predicate was unsatisfiable because it claimed every band is
+  wider than one query while the nDCG@10 band is 0.03 (not a query-count band) and the Turkish guardrail
+  band is exactly one query at the A7 minimum. The predicate is now scoped to the Success@5 and Success@1
+  bands, and the nDCG/Turkish bands are stated to keep exactly the floors `B13` defines (`B16` F13,
+  `B14` E12).
+- `D-2` — `B12` §12.1 claimed every category/language-slice/pooled split can flip the outcome, contradicting
+  the `B13` Step 11 operational trigger. Only single-query and single-source removals now fire
+  `SENSITIVITY_TRIGGER_FIRED`; the other checks are reported diagnostics.
+- `D-3` — one condition had three incompatible consequences. It is split into (a) measured TR/EN agreement
+  below `pair_consistency_floor` ⇒ annotation-quality failure `ANNOTATION_QUALITY_BLOCKED` (B16
+  `BLOCKED_DO_NOT_RUN`, no winner metric; `PAIR_CONSISTENCY_WARNING` is the recorded failure status only)
+  and (b) missing/incomplete attestation or evidence ⇒ `NOT_APPLICABLE_UNATTESTED` (guardrail unavailable,
+  one consequence). `B05`, `B07`, `B13` Step 9, `B14`, `B15` and `B16` agree.
+- `D-4` — receipt field aliases (`success5_equivalence_band`, `annotation_min_independent_reviewers`) were
+  undefined in the rules; the receipt now uses the canonical names `success5_band`, `success1_band`,
+  `ndcg10_band`, `editorial_usefulness_band`, `irrelevant10_band` and `min_independent_reviewers`.
+- `D-5` — the duplicated `B12` report summary block is merged and the `NOT_APPLICABLE_UNATTESTED` item moved
+  to the winner-rule application list.
+- `D-6` — the r8 ancestry wording is corrected: `9fabe2d` is the content source (not an ancestor), and the
+  rebased parent and first repair commit are stated exactly.
+- `D-7` — stale `r2`/`r4` revision labels in `B12`/`B16` were updated to r8.
+
+Status boundaries are unchanged by the remediation, and the review state remains
+`REPAIRED_PROPOSED_REVIEW_OPEN`: the pack is still not accepted.
+
 ## 8. Package state
 
 - Classification: r6 reviewed `ACCEPT_WITH_ISSUES` (two independent read-only reviews); r7 is a review-correction
@@ -256,7 +306,8 @@ made anywhere in r8.
 - No benchmark execution, no winner, no maturity/Gate promotion, no model/provider/media access, no canonical-main
   merge, no PR.
 - r8 (R5 docs-stream repair) candidate: `REPAIRED_PROPOSED` / `REPAIRED_PROPOSED_REVIEW_OPEN`; the R5
-  documentation-stream repairs are applied; `G1-DOCS-ADOPT` remains **not ready** and reserved to the Owner;
+  documentation-stream repairs are applied; an independent review of the first repair commit returned no
+  BLOCKING issue with 3 MATERIAL + 4 MINOR defects (D-1..D-7), all remediated in `f9a9ed278` (§7.4); `G1-DOCS-ADOPT` remains **not ready** and reserved to the Owner;
   the fifteen provisional Owner decisions are consolidated in `B16` and remain unresolved; the delivery
   summary is `docs/agent-runs/2026-10-24-deepseek-gate1-implementation-delivery/README.md`.
 - Hard stop before authentic V2 SigLIP2 Base validation remains in force.

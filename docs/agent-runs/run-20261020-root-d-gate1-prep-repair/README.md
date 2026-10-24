@@ -308,16 +308,28 @@ package is ready for the Owner's adoption decision. The 15 provisional Owner dec
 (`docs/agent-runs/2026-10-24-deepseek-pr-convergence/R5/{DECISION_MATRIX.json,FINAL_REPORT.md,evidence/A_methodology_review.md}`),
 which dispositioned the pack `ADOPT_AS_NON_AUTHORITATIVE_DESIGN_REFERENCE_WITH_REPAIRS`.
 
-**Candidate (r8):** `ce5febd94d4699dc79da0a3017fc3bd5e3b5db3a` / tree `93dc6ea62dc2ab21aea9928ca2a0c50cb9533d98`; **benchmark-pack tree** `044500db42264e6d6b4b217789a37217f39973aa`, on branch
+**Candidate (r8):** `f9a9ed278ff19f38a065e40ce8df86a84397f1dc` / tree `1ad277e63e5b40b746612c33bcb912e788ade680`; **benchmark-pack tree** `4989e01755a76e742ea5635bfa2088d2aec9903d`, on branch
 `implementation/deepseek-pr-closure-20261024-gate1-docs`, based on `origin/main`
-`17edacbe64983ae284f09a8386377200bf538ec3`. The ledger commit that follows r8 records this section.
+`17edacbe64983ae284f09a8386377200bf538ec3`. Content source PR #123 head
+`9fabe2d58c7fbd8c083d50d42d51d9eebcf4b159` (not an ancestor of this branch; merge-base `bae340ae`); the
+pack content was applied to rebased commits (`944e1aba9` → `ce5febd94`). This r8 commit carries the
+adversarial-review remediation (D-1..D-7). The ledger commit that follows r8 records this section.
 
 **r8 artifact digests (sha256, from the r8 candidate commit):**
 
 | Artifact | sha256 |
 | --- | --- |
 | `attachments/validation/check_candidate_docs.py` | `837dba368d4698e15c708410fcd815f4905086b66de8e3308395dba5d8ab63d4` |
-| `2026-10-24-deepseek-gate1-implementation-delivery/README.md` | `561b0ee6e9e077ccfa7ac9c470cdd47b5dc1c747fe239393e9551cd850b3db33` |
+| `B05_RELEVANCE_AND_ANNOTATION_GUIDE.md` | `c48900aa53475a0941f33ccd6f39b3bcd26571a19ccc114a6aae4417799a96e2` |
+| `B07_METRICS_AND_STATISTICAL_PROTOCOL.md` | `5236752a059a9e4a4d5f4480ab809b407cb584f42a5352f1d1bdb329482371fc` |
+| `B12_BENCHMARK_REPORT_TEMPLATE.md` | `2145e9b67d5b4dd84d5b2bac32e88182990599ad105d5319d1303d4ccf6a8cd9` |
+| `B13_WINNER_DECISION_RULES.md` | `8e1cd0f83bad46cfb0874509b518e8d3432f022eed171fd78d4025bcfeb60185` |
+| `B14_FAILURE_MODES_AND_BIAS_CHECKLIST.md` | `5ae1f573466b482011230d1519c0a593907919ce329507060e37b08f1188f732` |
+| `B15_BENCHMARK_AUDIT_CHECKLIST.md` | `7f3e7c6271cbb85eab5f46ca3073b904ae3128207f77cc3dac5f4718b3fd11ec` |
+| `B16_PRE_EXECUTION_FREEZE_CHECKLIST.md` | `412f61ec4021897cf7d98ddf52a64c63c5400a636865135b7a921087e00be553` |
+
+The delivery README digest is not self-referential here; per-document digests above are the binding
+values at the r8 candidate commit.
 
 **Repair scope (documentation stream only):** twelve benchmark documents —
 `B00`, `B01`, `B02`, `B03`, `B05`, `B07`, `B12`, `B13`, `B14`, `B15`, `B16`, `B18` — plus

@@ -1211,9 +1211,9 @@
     }
   },
   "docs_candidate": {
-    "commit": "ce5febd94d4699dc79da0a3017fc3bd5e3b5db3a",
-    "tree": "93dc6ea62dc2ab21aea9928ca2a0c50cb9533d98",
-    "pack_tree": "044500db42264e6d6b4b217789a37217f39973aa",
+    "commit": "f9a9ed278ff19f38a065e40ce8df86a84397f1dc",
+    "tree": "1ad277e63e5b40b746612c33bcb912e788ade680",
+    "pack_tree": "4989e01755a76e742ea5635bfa2088d2aec9903d",
     "superseded_candidates": [
       {
         "commit": "bec21c64ee31ee9b3a6c5f24f807768fcb8e2271",
@@ -1236,6 +1236,12 @@
         "tree": "9e1663e81d472f3456ac769cdefb508cd45541e3",
         "pack_tree": "48dd00a0407601fb4aa9345c68d73988fb8e96d8",
         "reason": "superseded by r7 B13:91 review corrections"
+      },
+      {
+        "commit": "ce5febd94d4699dc79da0a3017fc3bd5e3b5db3a",
+        "tree": "93dc6ea62dc2ab21aea9928ca2a0c50cb9533d98",
+        "pack_tree": "044500db42264e6d6b4b217789a37217f39973aa",
+        "reason": "superseded by adversarial-review remediation D-1..D-7"
       }
     ],
     "base_r2_candidate": "0b312e8e325fa66614a80f64aa7c0a4cf5aa0824",
@@ -1280,7 +1286,7 @@
       "base": "17edacbe64983ae284f09a8386377200bf538ec3",
       "source_review": "40e8c1cfc6da8f0fa83d9dfc44caebb3025863be",
       "pr_head": "9fabe2d58c7fbd8c083d50d42d51d9eebcf4b159",
-      "commit": "ce5febd94d4699dc79da0a3017fc3bd5e3b5db3a",
+      "commit": "f9a9ed278ff19f38a065e40ce8df86a84397f1dc",
       "changed_benchmark_documents": [
         "B00",
         "B01",
@@ -1306,8 +1312,9 @@
         "B07_METRICS_AND_STATISTICAL_PROTOCOL.md",
         "B16_PRE_EXECUTION_FREEZE_CHECKLIST.md"
       ],
-      "tree": "93dc6ea62dc2ab21aea9928ca2a0c50cb9533d98",
-      "pack_tree": "044500db42264e6d6b4b217789a37217f39973aa"
+      "tree": "1ad277e63e5b40b746612c33bcb912e788ade680",
+      "pack_tree": "4989e01755a76e742ea5635bfa2088d2aec9903d",
+      "adversarial_review_remediation": "see r5_docs_stream_repair.adversarial_review_remediation"
     }
   },
   "review_disposition": {
@@ -1597,6 +1604,26 @@
     "documentation_only": true,
     "execution_authority": false,
     "delivery_readme": "docs/agent-runs/2026-10-24-deepseek-gate1-implementation-delivery/README.md",
-    "candidate_commit": "ce5febd94d4699dc79da0a3017fc3bd5e3b5db3a"
+    "candidate_commit": "f9a9ed278ff19f38a065e40ce8df86a84397f1dc",
+    "candidate_tree": "1ad277e63e5b40b746612c33bcb912e788ade680",
+    "pack_tree": "4989e01755a76e742ea5635bfa2088d2aec9903d",
+    "content_source_pr_head": "9fabe2d58c7fbd8c083d50d42d51d9eebcf4b159",
+    "content_source_ancestry": "not an ancestor of this branch; merge-base bae340ae325fa66614a80f64aa7c0a4cf5aa0824; pack content applied to rebased commits 944e1aba9 -> ce5febd94",
+    "adversarial_review_remediation": {
+      "reviewed_commit": "ce5febd94d4699dc79da0a3017fc3bd5e3b5db3a",
+      "verdict": "NO_BLOCKING; M-01,M-02,M-03,M-04,M-05,M-09,S-01,S-02,S-03,B18,15-provisional-decisions CLOSED; M-06,M-07,M-08,M-13 OUT_OF_SCOPE_BY_AUTHORITY; S-04,S-05 PARTIAL; 3 MATERIAL self-contradictions + 4 MINOR defects",
+      "resolved_in": "f9a9ed278ff19f38a065e40ce8df86a84397f1dc",
+      "findings": {
+        "D-1": "one-query band-width freeze predicate contradicted the nDCG/Turkish bands -> predicate scoped to Success@5/Success@1 bands (B16 F13, B14 E12)",
+        "D-2": "B12 sensitivity trigger scope contradicted the B13 Step 11 operational trigger -> aligned; only query/source removals fire the trigger (B12 12.1)",
+        "D-3": "one condition had three consequences -> annotation-quality failure (measured pair agreement below floor => ANNOTATION_QUALITY_BLOCKED, PAIR_CONSISTENCY_WARNING as receipt status) separated from guardrail inapplicability (missing/incomplete attestation => NOT_APPLICABLE_UNATTESTED); one consequence each in B05/B07/B13/B14/B15/B16",
+        "D-4": "receipt aliases undefined -> canonical success5_band/success1_band/ndcg10_band/editorial_usefulness_band/irrelevant10_band/min_independent_reviewers (B16 receipt, B07, B13 Step 3)",
+        "D-5": "duplicated B12 report summary block merged; NOT_APPLICABLE_UNATTESTED item moved to the winner-rule application list (B12)",
+        "D-6": "false ancestry wording -> content source, merge-base, rebased parent and first repair commit stated exactly (REPAIR_RECEIPT)",
+        "D-7": "stale r2/r4 revision labels in B12/B16 updated to r8"
+      },
+      "documentation_only": true,
+      "review_state": "REPAIRED_PROPOSED_REVIEW_OPEN"
+    }
   }
 }
