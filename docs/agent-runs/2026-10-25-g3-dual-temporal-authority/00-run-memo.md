@@ -10,6 +10,7 @@
 - **Head:** recorded in the commit that contains this memo (see `git log -1` on the branch)
 - **Baseline suite at base:** `PYTHONPATH=src:experiments:scripts .venv/bin/python -m pytest tests/gate3 tests/vip_fvs -q` → **1072 passed** (re-verified this run; matches the WBS G3.1.6 claim)
 - **Source/test changes this run:** **none** (see §8)
+- **Design PR:** [#165](https://github.com/Centaurioun/video-intelligence-pipeline/pull/165) — documentation only; not to be merged without owner design approval
 
 ---
 
