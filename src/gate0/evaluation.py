@@ -7,8 +7,10 @@ and the post-ranking reviewer envelope, keeping the label firewall explicit.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from fractions import Fraction
 import hashlib
 import json
+import math
 from pathlib import Path
 from typing import Any, Iterable, Mapping, Sequence
 
@@ -156,6 +158,37 @@ def _metric(metric_id: str, num: int, den: int, pop: str, status: str, validity:
     return Metric(metric_id, num, den, pop, status, validity, args["query_version_digest"], args["gold_version_digest"], args["judgment_version_digest"], args["ranking_digest"], args["baseline_digest"], kwargs.pop("calculation_version"), kwargs.get("arm_id"), kwargs.get("family_id"))
 
 
+def _exact(value: Any, *, field: str) -> Fraction:
+    """Convert an interval coordinate to an exact rational value.
+
+    The frozen contract carries interval evidence as rational wire objects
+    (``{"numerator": int, "denominator": int}``, denominator positive) and
+    requires exact half-open comparison.  Plain ints and finite floats remain
+    accepted for backward compatibility; ``Fraction(float)`` is exact binary
+    value conversion, never a rounded decimal approximation.
+    """
+    if isinstance(value, bool):
+        raise ValueError(f"{field} must be an exact rational number")
+    if isinstance(value, int):
+        return Fraction(value)
+    if isinstance(value, float):
+        if not math.isfinite(value):
+            raise ValueError(f"{field} must be finite")
+        return Fraction(value)
+    if isinstance(value, Mapping):
+        if set(value) != {"numerator", "denominator"}:
+            raise ValueError(f"{field} must be an exact rational object")
+        numerator, denominator = value["numerator"], value["denominator"]
+        if isinstance(numerator, bool) or isinstance(denominator, bool):
+            raise ValueError(f"{field} must be an exact rational number")
+        if not isinstance(numerator, int) or not isinstance(denominator, int):
+            raise ValueError(f"{field} must be an exact rational number")
+        if denominator <= 0:
+            raise ValueError(f"{field} denominator must be positive")
+        return Fraction(numerator, denominator)
+    raise ValueError(f"{field} must be an exact rational number")
+
+
 def _intersects(candidate: Mapping[str, Any], gold: Mapping[str, Any]) -> bool:
     # A window identity alone is not enough: the sample manifest's typed
     # mapping evidence is the authority for the technical-to-semantic join.
@@ -170,18 +203,25 @@ def _intersects(candidate: Mapping[str, Any], gold: Mapping[str, Any]) -> bool:
     if not gold.get("uncertainty") or not isinstance(gold.get("uncertainty"), Mapping):
         raise ValueError("gold uncertainty evidence is required")
     uncertainty = gold["uncertainty"]
-    if set(uncertainty) != {"start", "end"} or any(not isinstance(uncertainty[key], (int, float)) or uncertainty[key] < 0 for key in ("start", "end")):
+    if set(uncertainty) != {"start", "end"}:
         raise ValueError("gold uncertainty evidence is invalid protocol")
     try:
-        c_start, c_end = float(candidate["start"]), float(candidate["end"])
-        uncertainty = gold["uncertainty"]
-        g_start = float(gold["start"]) - float(uncertainty["start"])
-        g_end = float(gold["end"]) + float(uncertainty["end"])
-        if "window_id" in gold and gold["window_id"] == candidate.get("window_id"):
-            return max(c_start, g_start) < min(c_end, g_end)
-        return max(c_start, g_start) < min(c_end, g_end)
+        u_start = _exact(uncertainty["start"], field="gold uncertainty start")
+        u_end = _exact(uncertainty["end"], field="gold uncertainty end")
+    except (KeyError, TypeError, ValueError) as exc:
+        raise ValueError("gold uncertainty evidence is invalid protocol") from exc
+    if u_start < 0 or u_end < 0:
+        raise ValueError("gold uncertainty evidence is invalid protocol")
+    try:
+        c_start = _exact(candidate["start"], field="candidate interval start")
+        c_end = _exact(candidate["end"], field="candidate interval end")
+        g_start = _exact(gold["start"], field="gold interval start") - u_start
+        g_end = _exact(gold["end"], field="gold interval end") + u_end
     except (KeyError, TypeError, ValueError) as exc:
         raise ValueError("candidate/gold interval evidence is invalid protocol") from exc
+    # Expand the gold interval by its explicit uncertainty, then match on a
+    # non-empty half-open intersection with exact rational coordinates.
+    return max(c_start, g_start) < min(c_end, g_end)
 
 
 def evaluate(queries: Iterable[Mapping[str, Any]], judgments: Iterable[Mapping[str, Any]], *, ranking_digest: str, baseline_digest: str, gold_version_digest: str, query_version_digest: str, validity: str = "VALID", ranked_candidates: Iterable[Mapping[str, Any]] | None = None, gold_events: Iterable[Mapping[str, Any]] | None = None, coverage: Mapping[str, int] | None = None) -> EvaluationResult:

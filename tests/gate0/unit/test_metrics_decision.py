@@ -144,6 +144,127 @@ def test_missing_family_metric_set_is_invalid_protocol(tmp_path):
     assert decide_gate(replace(result, metrics=incomplete), validity="VALID", policy_status="ALLOW", repeat_status="EQUAL") == "INVALID_PROTOCOL"
 
 
+def _rational(numerator, denominator=1):
+    return {"numerator": numerator, "denominator": denominator}
+
+
+def _final_judgments(tmp_path):
+    token_map = ({"blind_arm_token": "arm-a", "arm_id": "metadata-floor"}, {"blind_arm_token": "arm-b", "arm_id": "offline-development-arm"})
+    envelope = load_reviewer_input(_input(tmp_path), authorized_root=tmp_path, token_map=token_map, expected_mapping_digest=_mapping_digest_for(token_map))
+    return reviewer_judgments(envelope, token_map=token_map)
+
+
+def _candidate(**overrides):
+    row = {"query_id": "q0", "window_id": "w0", "arm_id": "offline-development-arm", "rank": 1, "revision_id": "rev-1",
+           "start": _rational(0), "end": _rational(1), "mapping_ref": "map-1",
+           "origin": _rational(0), "time_base": _rational(1)}
+    row.update(overrides)
+    return row
+
+
+def _gold(**overrides):
+    row = {"query_id": "q0", "window_id": "other", "revision_id": "rev-1", "grade": 2,
+           "start": _rational(0), "end": _rational(1),
+           "uncertainty": {"start": _rational(0), "end": _rational(0)}}
+    row.update(overrides)
+    return row
+
+
+def _run_join(tmp_path, candidate, gold):
+    judgments = _final_judgments(tmp_path)
+    result = evaluate(_rows(), judgments, ranking_digest="r" * 64, baseline_digest="m" * 64,
+                      gold_version_digest="g" * 64, query_version_digest="q" * 64,
+                      ranked_candidates=[candidate], gold_events=[gold])
+    return result.per_query["q0"]["semantic"]
+
+
+def test_rational_interval_join_matches_on_non_empty_half_open_overlap(tmp_path):
+    # Rational wire objects (as build_gold_events emits them) must be consumed
+    # exactly, not passed through float(...).
+    candidate = _candidate(start=_rational(0), end=_rational(1, 2))
+    gold = _gold(start=_rational(1, 3), end=_rational(2, 3))
+    assert _run_join(tmp_path, candidate, gold) == 1
+    contained = _candidate(start=_rational(1, 4), end=_rational(1, 2))
+    assert _run_join(tmp_path, contained, gold) == 1
+
+
+def test_rational_intervals_that_only_touch_do_not_match(tmp_path):
+    # Half-open semantics: [0, 1/2) and [1/2, 3/4) share no point.
+    candidate = _candidate(start=_rational(0), end=_rational(1, 2))
+    gold = _gold(start=_rational(1, 2), end=_rational(3, 4))
+    assert _run_join(tmp_path, candidate, gold) == 0
+    # candidate.end == expanded gold start, where the expansion is exact:
+    # gold start 1/2 + 1/90000 expanded by u_start 1/90000 -> 1/2.
+    expanded = _gold(start=_rational(45001, 90000), end=_rational(3, 4),
+                     uncertainty={"start": _rational(1, 90000), "end": _rational(0)})
+    assert _run_join(tmp_path, candidate, expanded) == 0
+
+
+def test_rational_uncertainty_expands_gold_interval_exactly(tmp_path):
+    # start-side: gold start 2/3 + 1/90000 expanded by u_start 1/45000 reaches
+    # 2/3 - 1/90000, which overlaps candidate [1/3, 2/3). Unexpanded it would
+    # not overlap at all.
+    candidate = _candidate(start=_rational(1, 3), end=_rational(2, 3))
+    gold = _gold(start=_rational(60001, 90000), end=_rational(1),
+                 uncertainty={"start": _rational(1, 45000), "end": _rational(0)})
+    assert _run_join(tmp_path, candidate, gold) == 1
+    # end-side: gold [0, 1/30000) expanded by u_end 1/30000 reaches 1/15000,
+    # overlapping candidate [1/20000, 1/10). Unexpanded it would not overlap.
+    candidate = _candidate(start=_rational(1, 20000), end=_rational(1, 10))
+    gold = _gold(start=_rational(0), end=_rational(1, 30000),
+                 uncertainty={"start": _rational(0), "end": _rational(1, 30000)})
+    assert _run_join(tmp_path, candidate, gold) == 1
+
+
+def test_rational_join_is_exact_not_float_rounded(tmp_path):
+    # 1/3 approximated at 10^-20 granularity: [n, n+1/10^20) overlaps gold
+    # starting at n only under exact rational comparison. Binary float collapses
+    # both endpoints onto the same double and would silently report no match.
+    numerator = 33333333333333333333
+    candidate = _candidate(start=_rational(numerator, 10 ** 20), end=_rational(numerator + 1, 10 ** 20))
+    gold = _gold(start=_rational(numerator, 10 ** 20), end=_rational(2, 3))
+    assert _run_join(tmp_path, candidate, gold) == 1
+
+
+def test_numeric_interval_remains_supported_and_must_be_finite(tmp_path):
+    # Backward compatibility: plain int and finite float endpoints still work.
+    assert _run_join(tmp_path, _candidate(start=0, end=1), _gold(start=0, end=1)) == 1
+    assert _run_join(tmp_path, _candidate(start=0.0, end=0.5), _gold(start=0.25, end=0.75)) == 1
+    assert _run_join(tmp_path, _candidate(start=0.0, end=0.25), _gold(start=0.25, end=0.75)) == 0
+    # Non-finite endpoints are an invalid protocol, never a silent zero.
+    with pytest.raises(ValueError, match="protocol"):
+        _run_join(tmp_path, _candidate(start=float("nan"), end=1), _gold())
+    with pytest.raises(ValueError, match="protocol"):
+        _run_join(tmp_path, _candidate(), _gold(start=float("inf"), end=1))
+
+
+@pytest.mark.parametrize("value", [
+    {"numerator": 0, "denominator": 0},
+    {"numerator": 1, "denominator": -2},
+    {"numerator": True, "denominator": 1},
+    {"numerator": "0", "denominator": 1},
+    {"numerator": 0},
+    "0/1",
+    float("inf"),
+])
+def test_malformed_rational_interval_evidence_is_invalid_protocol(tmp_path, value):
+    with pytest.raises(ValueError, match="protocol|mapping|origin|time-base"):
+        _run_join(tmp_path, _candidate(start=value), _gold())
+
+
+@pytest.mark.parametrize("value", [
+    {"numerator": 0, "denominator": 0},
+    {"numerator": 1, "denominator": -1},
+    {"numerator": True, "denominator": 1},
+    {"numerator": "1", "denominator": 1},
+    -1,
+    float("nan"),
+])
+def test_malformed_rational_gold_uncertainty_is_invalid_protocol(tmp_path, value):
+    with pytest.raises(ValueError, match="uncertainty|protocol"):
+        _run_join(tmp_path, _candidate(), _gold(uncertainty={"start": value, "end": _rational(0)}))
+
+
 def test_report_binds_metrics_digest_and_gate_owner(tmp_path):
     envelope = load_reviewer_input(_input(tmp_path), authorized_root=tmp_path,
         token_map=({"blind_arm_token": "arm-a", "arm_id": "metadata-floor"}, {"blind_arm_token": "arm-b", "arm_id": "offline-development-arm"}), expected_mapping_digest=_mapping_digest_for(({"blind_arm_token": "arm-a", "arm_id": "metadata-floor"}, {"blind_arm_token": "arm-b", "arm_id": "offline-development-arm"})))

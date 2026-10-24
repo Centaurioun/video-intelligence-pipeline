@@ -106,5 +106,8 @@ def build_inventory(occurrences: tuple[SourceOccurrence, ...] | list[SourceOccur
         source_records.append(_record("occurrence_revision", payload, occurrence.revision_id))
         auth_payload = {"discovery_authorization_id": payload["discovery_authorization_id"], "occurrence_scope": [occurrence.occurrence_id], "locator_scope": [str(path)], "authority": "gate0", "purpose": "DISCOVER", "operations": ["DISCOVER", "HASH", "PROBE"], "expires_at": authorization.expires_at, "decision": authorization.decision, "decision_digest": digest_json(authorization.to_dict()), "policy_decision_id": authorization.policy_decision_id, "custody": payload["custody"]}
         auth_rows.append(_record("discovery_authorization", auth_payload, occurrence.revision_id))
+    # JSONL publication requires record_id ordering; multi-revision inventories
+    # otherwise publish authorizations in occurrence order and fail canonicality.
+    discovery_records = tuple(sorted(auth_rows, key=lambda row: row["record_id"]))
     inventory_digest = digest_bytes(canonical_bytes({"source_records": source_records, "discovery_records": auth_rows, "policy_decision_id": authorization.policy_decision_id}))
-    return InventoryPayload(tuple(source_records), tuple(auth_rows), authorization, inventory_digest, tuple(selected_streams), tuple(revision_refs))
+    return InventoryPayload(tuple(source_records), discovery_records, authorization, inventory_digest, tuple(selected_streams), tuple(revision_refs))
