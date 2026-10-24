@@ -21,7 +21,8 @@ import re
 RECORD_TYPE = "vip_fvs.review_bundle"
 V1_SCHEMA_VERSION = "vip_fvs.review_bundle.v1"
 V2_SCHEMA_VERSION = "vip_fvs.review_bundle.v2"
-SCHEMA_VERSION = V2_SCHEMA_VERSION
+V3_SCHEMA_VERSION = "vip_fvs.review_bundle.v3"
+SCHEMA_VERSION = V3_SCHEMA_VERSION
 _RECORD_FIELDS = {"record_id", "record_type", "record_schema_version", "record_digest", "payload"}
 _DIGEST = lambda value: hashlib.sha256(value).hexdigest()
 _HEX_DIGEST = re.compile(r"^[0-9a-f]{64}$")
@@ -129,15 +130,25 @@ def _validate_payload(payload: Mapping[str, Any], *, version: str = V1_SCHEMA_VE
         "refinement": {"refinement_id", "status", "source_revision_id", "selected_stream_index", "source_pts_interval", "timebase", "attempt_id", "evidence_artifact_ref", "evidence_digest", "evidence_class"},
         "presentation": {"display_only", "start_seconds", "end_seconds"},
     }
-    if version == V2_SCHEMA_VERSION:
+    if version in {V2_SCHEMA_VERSION, V3_SCHEMA_VERSION}:
         expected["refinement"] = expected["refinement"] | {"request_identity"}
-    elif version != V1_SCHEMA_VERSION:
+    if version == V3_SCHEMA_VERSION:
+        expected["source"] = expected["source"] | {"source_locator", "snapshot"}
+    elif version not in {V1_SCHEMA_VERSION, V2_SCHEMA_VERSION, V3_SCHEMA_VERSION}:
         raise ValueError("unsupported ReviewBundle schema version")
     for name, required in expected.items():
         _require_keys(payload[name], required, name)
     source = payload["source"]
     _id(source["source_revision_id"], "source.source_revision_id")
     _digest(source["source_sha256"], "source.source_sha256")
+    if version == V3_SCHEMA_VERSION:
+        _id(source["source_locator"], "source.source_locator")
+        from .source_snapshot import verify_snapshot_evidence
+        verify_snapshot_evidence(source["snapshot"])
+        if (source["snapshot"].get("source_locator") != source["source_locator"]
+                or source["snapshot"].get("snapshot_sha256") != source["source_sha256"]
+                or source["snapshot"].get("source_byte_count") != source["source_byte_count"]):
+            raise ValueError("source snapshot identity does not match source")
     _integer(source["source_byte_count"], "source.source_byte_count")
     _integer(source["selected_stream_index"], "source.selected_stream_index")
     _timebase(source["timebase"], "source.timebase")
@@ -178,7 +189,7 @@ def _validate_payload(payload: Mapping[str, Any], *, version: str = V1_SCHEMA_VE
     _id(refinement["attempt_id"], "refinement.attempt_id")
     _id(refinement["evidence_artifact_ref"], "refinement.evidence_artifact_ref")
     _digest(refinement["evidence_digest"], "refinement.evidence_digest")
-    if version == V2_SCHEMA_VERSION:
+    if version in {V2_SCHEMA_VERSION, V3_SCHEMA_VERSION}:
         _validate_request_identity(refinement["request_identity"], payload)
 
     presentation = payload["presentation"]
@@ -238,6 +249,8 @@ def _validate_request_identity(identity: Any, payload: Mapping[str, Any]) -> Non
             request["requested_end_pts"] != refinement["source_pts_interval"]["end"] or
             request["producer_attempt_id"] != refinement["attempt_id"]):
         raise ValueError("request identity does not match bundle source/refinement")
+    if "snapshot" in source and request["source_locator"] != source["snapshot"]["snapshot_path"]:
+        raise ValueError("request identity must name verified snapshot path")
     if (source["timebase"].get("num") != 1 or refinement["timebase"].get("num") != 1 or
             source["timebase"] != refinement["timebase"]):
         raise ValueError("v2 source and refinement timebases must be equal canonical 1/timescale pairs")
@@ -270,6 +283,9 @@ def _dependency_projection(payload: Mapping[str, Any]) -> dict[str, Any]:
         "candidate": {k: candidate[k] for k in ("candidate_id", "rank", "score", "evidence_class", "binding_eligible", "assertion_digest", "semantic_interval")},
         "refinement": {k: refinement[k] for k in ("refinement_id", "status", "source_revision_id", "selected_stream_index", "source_pts_interval", "timebase", "attempt_id", "evidence_digest", "evidence_class")},
     }
+    if "snapshot" in source:
+        projection["source"]["source_locator"] = source["source_locator"]
+        projection["source"]["snapshot"] = copy.deepcopy(source["snapshot"])
     if "request_identity" in refinement:
         projection["refinement"]["request_identity"] = copy.deepcopy(refinement["request_identity"])
     return projection
@@ -279,7 +295,8 @@ def dependency_digest(payload: Mapping[str, Any]) -> str:
     """Return the digest of the load-bearing dependency projection."""
     if not isinstance(payload, Mapping):
         raise TypeError("payload must be an object")
-    _validate_payload(payload, version=V2_SCHEMA_VERSION if "request_identity" in payload.get("refinement", {}) else V1_SCHEMA_VERSION)
+    inferred_version = V3_SCHEMA_VERSION if "snapshot" in payload.get("source", {}) else V2_SCHEMA_VERSION if "request_identity" in payload.get("refinement", {}) else V1_SCHEMA_VERSION
+    _validate_payload(payload, version=inferred_version)
     return _sha(_dependency_projection(payload))
 
 
@@ -294,7 +311,7 @@ def _validate_record_envelope(record: Mapping[str, Any]) -> None:
     if not isinstance(record, Mapping) or set(record) != _RECORD_FIELDS:
         raise ValueError("record envelope has exactly five fields")
     _id(record["record_id"], "record_id")
-    if record["record_type"] != RECORD_TYPE or record["record_schema_version"] not in {V1_SCHEMA_VERSION, V2_SCHEMA_VERSION}:
+    if record["record_type"] != RECORD_TYPE or record["record_schema_version"] not in {V1_SCHEMA_VERSION, V2_SCHEMA_VERSION, V3_SCHEMA_VERSION}:
         raise ValueError("unexpected ReviewBundle record type or schema version")
     _digest(record["record_digest"], "record_digest")
     if not isinstance(record["payload"], Mapping):
@@ -328,6 +345,11 @@ def _resolve_artifact_identity(payload: Mapping[str, Any]) -> dict[str, Any]:
         raise ValueError("persisted refinement failed current E01 revalidation") from exc
     binding = next((entry for entry in artifact.get("validation_results", ())
                     if isinstance(entry, Mapping) and entry.get("check") == "C2_named_byte_binding"), None)
+    if "snapshot" in payload["source"]:
+        byte_authority = binding.get("byte_authority") if isinstance(binding, Mapping) else None
+        if (not isinstance(byte_authority, Mapping)
+                or byte_authority.get("snapshot_evidence") != payload["source"]["snapshot"]):
+            raise ValueError("persisted refinement snapshot identity does not match bundle")
     identity = binding.get("request_identity") if isinstance(binding, Mapping) else None
     _validate_request_identity(identity, payload)
     interval = refinement["source_pts_interval"]
@@ -363,7 +385,7 @@ class ReviewBundle:
         if "request_identity" in value["refinement"] and value["refinement"]["request_identity"] != resolved_identity:
             raise ValueError("caller-supplied request identity does not match persisted artifact")
         value["refinement"]["request_identity"] = resolved_identity
-        version = V2_SCHEMA_VERSION
+        version = V3_SCHEMA_VERSION if "snapshot" in value.get("source", {}) else V2_SCHEMA_VERSION
         _validate_payload(value, version=version)
         dependency = dependency_digest(value)
         if value["dependency_digest"] not in {dependency, "0" * 64}:
@@ -372,7 +394,7 @@ class ReviewBundle:
         record = {"record_id": bundle_id, "record_type": RECORD_TYPE,
                   "record_schema_version": version, "payload": value}
         digest = record_digest({**record, "record_digest": ""})
-        return cls(value, digest, version, version == V2_SCHEMA_VERSION)
+        return cls(value, digest, version, version in {V2_SCHEMA_VERSION, V3_SCHEMA_VERSION})
 
     @classmethod
     def from_record(cls, record: Mapping[str, Any]) -> "ReviewBundle":
@@ -416,7 +438,7 @@ class ReviewBundle:
 def save_review_bundle(bundle: ReviewBundle, path: str | os.PathLike[str]) -> Path:
     if not isinstance(bundle, ReviewBundle):
         raise TypeError("bundle must be a ReviewBundle")
-    if bundle._version != V2_SCHEMA_VERSION:
+    if bundle._version not in {V2_SCHEMA_VERSION, V3_SCHEMA_VERSION}:
         raise ValueError("historical v1 ReviewBundle is immutable and cannot be republished")
     identity = _resolve_artifact_identity(bundle.payload)
     if identity != bundle.payload["refinement"].get("request_identity"):

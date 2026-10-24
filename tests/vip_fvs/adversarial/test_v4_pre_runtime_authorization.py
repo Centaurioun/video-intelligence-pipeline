@@ -51,6 +51,8 @@ def _args(tmp_path: Path, source: Path) -> SimpleNamespace:
         attempt_id="attempt-v4", pilot_authorization=str(tmp_path / "owner.json"),
         model_root=str(tmp_path / "model"), model_identity="model-v4", model_revision="weights-v4",
         weights_sha256="a" * 64, selected_stream_index=0, probe_executable="/usr/bin/ffprobe", device="cpu",
+        source_snapshot_root=str(tmp_path / "private-snapshots"),
+        max_source_bytes=1024, max_store_bytes=8192,
     )
 
 

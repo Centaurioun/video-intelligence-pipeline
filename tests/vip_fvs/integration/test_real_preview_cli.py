@@ -83,26 +83,36 @@ def test_generated_prepare_to_preview_chain_has_no_authority_monkeypatch(monkeyp
         return SimpleNamespace(returncode=0, stdout=json.dumps(probe_payload).encode(), stderr=b"")
     monkeypatch.setattr(
         "vip_fvs.real_source_service.retrieve_local_semantic",
-        lambda *a, **k: SimpleNamespace(space_id=semantic_space_id(runtime.semantic_space), generation_id="generated-generation", hits=(SimpleNamespace(source_sha256=source_sha, source_path=str(source), rank=1, score=.9, pts=0, timebase_num=1, timebase_den=25),)),
+        lambda measured, *a, **k: SimpleNamespace(space_id=semantic_space_id(runtime.semantic_space), generation_id="generated-generation", hits=(SimpleNamespace(source_sha256=source_sha, source_path=str(measured.source_path), rank=1, score=.9, pts=0, timebase_num=1, timebase_den=25),)),
     )
-    auth = {
-        "authorization_id": "prepare-auth-v3", "source_path": str(source.resolve()),
-        "source_revision_id": "generated-rev", "source_sha256": source_sha,
-        "query_digest": hashlib.sha256(b'"target"').hexdigest(),
-        "model_identity": runtime.semantic_space.model_identity,
+    model_root = tmp_path / "model"
+    auth_body = {
+        "source_path": str(source.resolve()), "source_sha256": source_sha,
+        "purpose": "generated-preview-chain-test-only", "model_root": str(model_root.resolve()),
         "model_revision": runtime.semantic_space.frozen_revision,
         "weights_sha256": runtime.semantic_space.weights_sha256,
+        "runtime_root": str((tmp_path / "runtime").resolve()),
+        "index_root": str(index_root.resolve()), "output_root": str(output_root.resolve()),
+        "allowed_stages": ["decode", "embed", "index", "probe", "retrieve", "refine"],
+        "authorization_id": "prepare-auth-v3", "source_revision_id": "generated-rev",
+        "query_digest": hashlib.sha256(json.dumps("target", sort_keys=True, separators=(",", ":")).encode()).hexdigest(),
+        "model_identity": runtime.semantic_space.model_identity,
         "semantic_space_id": semantic_space_id(runtime.semantic_space),
-        "index_root": str(index_root.resolve()), "index_digest": hashlib.sha256((f'"{index_root}"').encode()).hexdigest(),
-        "output_root": str(output_root.resolve()), "allowed_stages": ["decode", "embed", "index", "probe", "retrieve", "refine"],
-        "local_only": True, "discovery_policy_ref": "discover-v3", "refinement_policy_ref": "refine-v3",
-        "policy_digest": "1" * 64, "scope_digest": "2" * 64,
+        "index_digest": hashlib.sha256(json.dumps(str(index_root.resolve()), sort_keys=True, separators=(",", ":")).encode()).hexdigest(),
+        "local_only": True, "expires_at": "2099-01-01T00:00:00+00:00", "revoked": False,
+        "selected_stream_index": 0, "policy_digest": "1" * 64, "scope_digest": "2" * 64,
     }
+    auth_body["record_digest"] = hashlib.sha256(
+        json.dumps(auth_body, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode()
+    ).hexdigest()
+    auth = auth_body
     result = prepare_real_source(RealSourceRequest(
         source_path=source, query="target", authorization=auth, runtime=runtime,
         index_root=index_root, output_root=output_root, run_dir=run_dir,
         source_revision_id="generated-rev", attempt_id="generated-attempt",
-        selected_stream_index=0, probe_runner=probe_runner,
+        selected_stream_index=0, probe_runner=probe_runner, model_root=model_root,
+        source_snapshot_root=tmp_path / "snapshot-store",
+        max_source_bytes=1_000_000, max_store_bytes=2_000_000,
     ))
     bundle_path = output_root / "review-bundle.json"
     assert bundle_path == result.bundle_path

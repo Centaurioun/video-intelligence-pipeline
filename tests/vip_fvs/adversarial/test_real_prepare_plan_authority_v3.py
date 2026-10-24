@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import hashlib
+import json
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -23,18 +24,31 @@ def _runtime():
     )
 
 
-def _auth(source: Path, index: Path, query: str, revision: str, runtime) -> dict:
+def _auth(source: Path, index: Path, query: str, revision: str, runtime, model_root: Path) -> dict:
     space = runtime.semantic_space
-    return {
-        "authorization_id": "auth-v3", "source_path": str(source.resolve()), "source_revision_id": revision,
+    body = {
+        "source_path": str(source.resolve()),
         "source_sha256": hashlib.sha256(source.read_bytes()).hexdigest(),
-        "query_digest": hashlib.sha256((f'"{query}"').encode()).hexdigest(),
-        "model_identity": space.model_identity, "model_revision": space.frozen_revision,
-        "weights_sha256": space.weights_sha256, "semantic_space_id": semantic_space_id(space),
-        "index_root": str(index.resolve()), "index_digest": hashlib.sha256((f'"{str(index)}"').encode()).hexdigest(), "output_root": str((index.parent / "out").resolve()), "allowed_stages": ["decode", "embed", "index", "probe", "retrieve", "refine"],
-        "local_only": True, "discovery_policy_ref": "discover-v3", "refinement_policy_ref": "refine-v3",
+        "purpose": "generated-v3-test-only",
+        "model_root": str(model_root.resolve()),
+        "model_revision": space.frozen_revision,
+        "weights_sha256": space.weights_sha256,
+        "runtime_root": str((model_root.parent / "runtime").resolve()),
+        "index_root": str(index.resolve()),
+        "output_root": str((index.parent / "out").resolve()),
+        "allowed_stages": ["decode", "embed", "index", "probe", "retrieve", "refine"],
+        "authorization_id": "auth-v3", "source_revision_id": revision,
+        "query_digest": hashlib.sha256(json.dumps(query, sort_keys=True, separators=(",", ":")).encode()).hexdigest(),
+        "model_identity": space.model_identity, "semantic_space_id": semantic_space_id(space),
+        "index_digest": hashlib.sha256(json.dumps(str(index.resolve()), sort_keys=True, separators=(",", ":")).encode()).hexdigest(),
+        "local_only": True, "expires_at": "2099-01-01T00:00:00+00:00", "revoked": False,
+        "selected_stream_index": 0,
         "policy_digest": "1" * 64, "scope_digest": "2" * 64,
     }
+    body["record_digest"] = hashlib.sha256(
+        json.dumps(body, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode()
+    ).hexdigest()
+    return body
 
 
 def test_prepare_rejects_opaque_authorization_before_probe(tmp_path: Path, monkeypatch):
@@ -58,13 +72,21 @@ def test_prepare_calls_refinement_adapter_and_persists_full_record(tmp_path: Pat
          "frames": [{"stream_index": 0, "best_effort_timestamp": "40"},
                     {"stream_index": 0, "best_effort_timestamp": "80"}]},
         "a" * 64, str(run / "probe.json"), str(run / "raw.json"), str(run / "probe.json"), "policy")
-    monkeypatch.setattr("vip_fvs.real_source_service.probe_real_source", lambda *a, **k: probe)
-    monkeypatch.setattr("vip_fvs.real_source_service.retrieve_local_semantic", lambda *a, **k: SimpleNamespace(space_id=semantic_space_id(runtime.semantic_space), generation_id="generation-v3", hits=(SimpleNamespace(source_sha256=digest, source_path=str(source), rank=1, score=.9, pts=40, timebase_num=1, timebase_den=1000),)))
+    monkeypatch.setattr("vip_fvs.real_source_service.probe_real_source",
+        lambda path, **kwargs: __import__("dataclasses").replace(
+            probe, source_path=Path(path), source_locator=kwargs["source_locator"],
+            snapshot_evidence=kwargs["snapshot_evidence"]))
+    monkeypatch.setattr("vip_fvs.real_source_service.retrieve_local_semantic",
+        lambda measured, *a, **k: SimpleNamespace(space_id=semantic_space_id(runtime.semantic_space), generation_id="generation-v3", hits=(SimpleNamespace(source_sha256=digest, source_path=str(measured.source_path), rank=1, score=.9, pts=40, timebase_num=1, timebase_den=1000),)))
     calls = []
     def adapter(*args, **kwargs):
         calls.append(kwargs)
         return refine_retrieval_candidate(*args, **kwargs)
-    request = RealSourceRequest(source, "target", _auth(source, index, "target", "rev", runtime), runtime, index, tmp_path / "out", run, "rev", "attempt", refinement_adapter=adapter)
+    model_root = tmp_path / "model"
+    request = RealSourceRequest(source, "target", _auth(source, index, "target", "rev", runtime, model_root),
+        runtime, index, tmp_path / "out", run, "rev", "attempt", model_root=model_root,
+        source_snapshot_root=tmp_path / "snapshot-store", max_source_bytes=1_000_000,
+        max_store_bytes=2_000_000, selected_stream_index=0, refinement_adapter=adapter)
     result = prepare_real_source(request)
     assert calls and calls[0]["requested_pts"] == (40, 80)
     artifact = Path(result.bundle.payload["refinement"]["evidence_artifact_ref"])
