@@ -534,21 +534,35 @@ def baseline(record):
 
 
 def _domain_matches(path, domain):
-    """Legacy source-cited domain interpretation for historical evidence only."""
-    d = str(domain).split(" if justified")[0].strip()
+    """Legacy source-cited domain interpretation for historical evidence only.
+
+    A directory-marked citation (trailing ``/`` or ``/**``) still covers its
+    descendants. A bare citation is an exact file and never covers descendants.
+    Conditional wording never grants. Non-string citations fail closed.
+    """
+    if not isinstance(domain, str):
+        raise Deny("historical write-domain citation is malformed")
+    if " if justified" in domain:
+        return False
+    d = domain.strip()
+    directory = d.endswith("/") or d.endswith("/**")
     if d.endswith("/**"):
         d = d[:-3]
-    if d.endswith("/"):
+    elif d.endswith("/"):
         d = d[:-1]
-    return bool(d) and (path == d or path.startswith(d + "/"))
+    if not d:
+        return False
+    if directory:
+        return path == d or path.startswith(d + "/")
+    return path == d
 
 
 def _validated_current_write_domains(domains):
-    """Parse prospective write domains without implicit directory recursion.
+    """Parse prospective write domains as exact repository paths only.
 
-    A literal domain authorizes only that exact repository path. Recursion is
-    available only through one terminal ``/**`` marker. Reject malformed or
-    ambiguous entries as a whole so a valid sibling entry cannot mask them.
+    A literal domain authorizes only that exact repository path. Recursive
+    ``/**`` markers, wildcards, directories, and conditional wording are
+    malformed and grant nothing.
     """
     if not isinstance(domains, (list, tuple)) or not domains:
         raise Deny("current write domains are missing")
@@ -557,10 +571,10 @@ def _validated_current_write_domains(domains):
     for domain in domains:
         if not isinstance(domain, str) or not domain or domain.strip() != domain:
             raise Deny("current write domain is malformed")
-        recursive = domain.endswith("/**")
-        base = domain[:-3] if recursive else domain
+        base = domain
         parts = base.split("/")
-        if (not base.startswith(("src/", "tests/", "schemas/", "scripts/", "docs/"))
+        if (domain.endswith("/**")
+                or not base.startswith(("src/", "tests/", "schemas/", "scripts/", "docs/"))
                 or "\\" in base or "//" in base
                 or any(part in ("", ".", "..") for part in parts)
                 or any(char in base for char in "*?[]")
@@ -568,7 +582,7 @@ def _validated_current_write_domains(domains):
                 or " if justified" in domain or domain in seen):
             raise Deny("current write domain is malformed")
         seen.add(domain)
-        parsed.append((base, recursive))
+        parsed.append((base, False))
     return parsed
 
 
@@ -579,8 +593,8 @@ def _current_write_domain_matches(path, domains):
             or any(part in ("", ".", "..") for part in path.split("/"))
             or any(char in path for char in "*?[]")):
         return False
-    for base, recursive in domains:
-        if path == base or (recursive and path.startswith(base + "/")):
+    for base, _recursive in domains:
+        if path == base:
             return True
     return False
 
@@ -1044,9 +1058,22 @@ def current_authorized(manifest, record, root_id, commit, path, branch=None,
             if path in transfer["paths"]:
                 return False
     try:
-        _, domains = load_validated_packet(slot, commit, require_domains=True,
-                                           expected_goal_id=goal_id)
+        packet, domains = load_validated_packet(slot, commit, require_domains=True,
+                                                expected_goal_id=goal_id)
     except Deny:
+        return False
+    allowed_paths = set()
+    narrowed = False
+    for key in ("product_paths", "test_paths"):
+        if key not in packet:
+            continue
+        value = packet[key]
+        if (not isinstance(value, list)
+                or any(not isinstance(item, str) for item in value)):
+            return False
+        narrowed = True
+        allowed_paths.update(value)
+    if narrowed and allowed_paths and path not in allowed_paths:
         return False
     if not positive_current_witness(manifest, slot, commit,
                                     required_path=path):

@@ -698,12 +698,14 @@ def build_authority(
     return manifest
 
 
-def mutation_fixture(repo_path="src/gate0/example.py", domain="src/gate0/**",
+def mutation_fixture(repo_path="src/gate0/example.py", domain=None,
                      mutation_base_override=None, slot_base_override=None,
                      implementation_base_override=None, non_ancestor_base=False,
                      unpinned_assigned_writer_field=False,
                      null_assigned_writer_thread=False):
     """Build a synthetic exact current-write task with an immutable base."""
+    domain = domain or repo_path
+    domains = list(domain) if isinstance(domain, (list, tuple)) else [domain]
     repo = make_repo()
     track(repo, repo_path, "before\n")
     run(repo, "commit", "-q", "-m", "source base")
@@ -737,13 +739,13 @@ def mutation_fixture(repo_path="src/gate0/example.py", domain="src/gate0/**",
         f"{AUTH_DIR}/schemas/root-h-mutation-task-packet.v1.schema.json"
     )
     slot, packet = positive_root_slot(
-        root_id, branch, [domain], owner_on="2026-10-23",
+        root_id, branch, domains, owner_on="2026-10-23",
         authorization_ref=expansion_path)
     slot.update({
         "goal_id": goal_id,
         "base_sha": slot_base,
         "mutation_base_sha": mutation_base,
-        "exclusive_write_paths_or_domains": [domain],
+        "exclusive_write_paths_or_domains": domains,
         "current_implementation_write_authorized": True,
         "historical_source_presence_authorized": False,
         "canonical_main_integration_authorized": False,
@@ -779,8 +781,8 @@ def mutation_fixture(repo_path="src/gate0/example.py", domain="src/gate0/**",
         "gate_promotion_authorized": False,
         "wildcard_source_grants_authorized": False,
         "exclusive_write_paths_or_domains_state": "EXACT_PATHS_ONLY",
-        "exclusive_write_paths_or_domains": [domain],
-        "product_paths": [repo_path],
+        "exclusive_write_paths_or_domains": domains,
+        "product_paths": sorted({repo_path, *domains}),
         "test_paths": [],
         "source_mutation_scope": "SYNTHETIC_TEST_FIXTURE_ONLY",
         "authorization_ref": expansion_path,
@@ -1577,7 +1579,7 @@ def test_positive_current_chain_authorizes_exact_domain_path():
         {"role": "OWNER_IMPLEMENTATION_AUTHORIZATION", "blob_sha": witness},
     ]}
     slot, packet = positive_root_slot(
-        G0_ROOT, G0_BRANCH, ["src/gate0/**"], witness_blob=witness)
+        G0_ROOT, G0_BRANCH, ["src/gate0/new_module.py"], witness_blob=witness)
     packet["goal_dir"] = goal_dir_for(G0_ROOT)
     build_authority(
         repo, baseline_files={"README.md": "r\n"},
@@ -1606,7 +1608,7 @@ def test_positive_chain_via_owner_marker_authorizes():
         "roots": [{"root_id": H_ROOT, "branch": H_BRANCH}],
     }
     slot, packet = positive_root_slot(
-        H_ROOT, H_BRANCH, ["src/vip_fvs/**"],
+        H_ROOT, H_BRANCH, ["src/vip_fvs/example.py"],
         owner_on="2026-09-24", authorization_ref=ref)
     packet["goal_dir"] = goal_dir_for(H_ROOT)
     build_authority(
@@ -1622,7 +1624,8 @@ def test_positive_chain_via_owner_marker_authorizes():
 def test_explicit_false_denies_current_write():
     repo = make_repo()
     witness = write_blob(repo, "w\n")
-    slot, packet = positive_root_slot(G0_ROOT, G0_BRANCH, ["src/gate0/**"],
+    slot, packet = positive_root_slot(G0_ROOT, G0_BRANCH,
+                                      ["src/gate0/new_module.py"],
                                       witness_blob=witness)
     packet["goal_dir"] = goal_dir_for(G0_ROOT)
     build_authority(
@@ -1669,7 +1672,8 @@ def test_reservation_only_never_grants_current_write():
 def test_path_outside_positive_domain_is_unauthorized():
     repo = make_repo()
     witness = write_blob(repo, "w\n")
-    slot, packet = positive_root_slot(G0_ROOT, G0_BRANCH, ["src/gate0/**"],
+    slot, packet = positive_root_slot(G0_ROOT, G0_BRANCH,
+                                      ["src/gate0/in_domain.py"],
                                       witness_blob=witness)
     packet["goal_dir"] = goal_dir_for(G0_ROOT)
     build_authority(
@@ -1697,7 +1701,7 @@ def test_owner_expansion_with_unrelated_root_denies():
         "roots": [{"root_id": "root-someone-else", "branch": D_BRANCH}],
     }
     slot, packet = positive_root_slot(
-        D_ROOT, D_BRANCH, ["src/gate3/**"],
+        D_ROOT, D_BRANCH, ["src/gate3/x.py"],
         owner_on="2026-09-24", authorization_ref=ref)
     packet["goal_dir"] = goal_dir_for(D_ROOT)
     build_authority(repo, baseline_files={"README.md": "r\n"},
@@ -1712,7 +1716,7 @@ def _expansion_fixture(expansion, *, packet_overrides=None):
     repo = make_repo()
     ref = f"{AUTH_DIR}/root-expansion-authorization-20260924-v1.json"
     slot, packet = positive_root_slot(
-        D_ROOT, D_BRANCH, ["src/gate3/**"],
+        D_ROOT, D_BRANCH, ["src/gate3/x.py"],
         owner_on="2026-09-24", authorization_ref=ref)
     packet["goal_dir"] = goal_dir_for(D_ROOT)
     packet.update(packet_overrides or {})
@@ -2139,7 +2143,7 @@ def test_plain_directory_domain_is_an_exact_literal_not_recursive():
     assert classes(out)["src/gate0/module.py"] == "UNAUTHORIZED"
 
 
-def test_explicit_recursive_domain_preserves_descendants_and_denies_adjacent_prefix():
+def test_recursive_current_domain_is_malformed_and_denies_descendants():
     repo = make_repo()
     witness = write_blob(repo, "owner implementation authorization\n")
     slot, packet = positive_root_slot(
@@ -2154,10 +2158,11 @@ def test_explicit_recursive_domain_preserves_descendants_and_denies_adjacent_pre
     track(repo, "src/gate0/module.py")
     track(repo, "src/gate00/neighbor.py")
     run(repo, "checkout", "-q", "-b", G0_BRANCH)
-    _, out, _ = run_script(repo)
+    rc, out, err = run_script(repo)
     observed = classes(out)
-    assert observed["src/gate0/module.py"] == "AUTHORIZED_CURRENT"
+    assert observed["src/gate0/module.py"] == "UNAUTHORIZED"
     assert observed["src/gate00/neighbor.py"] == "UNAUTHORIZED"
+    assert rc != 0
 
 
 def test_malformed_current_domains_fail_closed():
@@ -2167,6 +2172,7 @@ def test_malformed_current_domains_fail_closed():
         "src/gate0/module.py/**/child.py",
         "src/gate0/*/module.py",
         "src/gate0/module.py if justified",
+        "src/gate0/**",
     ]
     for domain in malformed:
         repo = make_repo()
@@ -2201,6 +2207,76 @@ def test_malformed_current_domains_fail_closed():
     run(repo, "checkout", "-q", "-b", G0_BRANCH)
     _, out, _ = run_script(repo)
     assert classes(out)[duplicate_domain] == "UNAUTHORIZED"
+
+
+def test_resolver_rejects_recursive_current_write_domain():
+    resolver = load_embedded_resolver()
+    try:
+        resolver["_validated_current_write_domains"](["src/gate0/**"])
+    except resolver["Deny"] as exc:
+        assert "current write domain is malformed" in str(exc)
+    else:
+        raise AssertionError("recursive current write domain was accepted")
+
+
+def test_resolver_bare_file_domain_matches_only_its_exact_path():
+    resolver = load_embedded_resolver()
+    domains = resolver["_validated_current_write_domains"](
+        ["src/gate0/module.py"])
+    matches = resolver["_current_write_domain_matches"]
+    assert matches("src/gate0/module.py", domains)
+    assert not matches("src/gate0/module.py/child.py", domains)
+    assert not matches("src/gate0/module2.py", domains)
+
+
+def test_historical_bare_file_citation_does_not_match_descendant():
+    repo = make_repo()
+    build_authority(repo, baseline_files={"README.md": "r\n"},
+                    sources=[post_baseline_source(
+                        "ROOT_EXACT_FILE", ["src/a.py/x.py"], ["src/a.py"])])
+    track(repo, "src/a.py/x.py")
+    rc, out, err = run_script(repo)
+    assert classes(out)["src/a.py/x.py"] == "UNAUTHORIZED"
+    assert "historical write-domain citation is malformed" not in out + err
+
+
+def test_historical_conditional_citation_does_not_grant():
+    repo = make_repo()
+    build_authority(repo, baseline_files={"README.md": "r\n"},
+                    sources=[post_baseline_source(
+                        "ROOT_CONDITIONAL", ["src/gate1/x.py"],
+                        ["src/gate1/** if justified"])])
+    resolver = load_embedded_resolver()
+    assert resolver["_domain_matches"](
+        "src/gate1/x.py", "src/gate1/** if justified") is False
+    track(repo, "src/gate1/x.py")
+    rc, out, err = run_script(repo)
+    assert classes(out)["src/gate1/x.py"] == "UNAUTHORIZED"
+    assert "historical write-domain citation is malformed" not in out + err
+
+
+def test_product_paths_narrow_current_write_admission():
+    a_path = "src/gate0/a.py"
+    b_path = "src/gate0/b.py"
+    repo = make_repo()
+    witness = write_blob(repo, "owner implementation authorization\n")
+    slot, packet = positive_root_slot(
+        G0_ROOT, G0_BRANCH, [a_path, b_path], witness_blob=witness)
+    packet["goal_dir"] = goal_dir_for(G0_ROOT)
+    packet["product_paths"] = [a_path]
+    build_authority(
+        repo, baseline_files={"README.md": "r\n"},
+        root_slots=[slot], task_packets={G0_ROOT: packet},
+        process_index_blob={"gate0_rev18_authority": [
+            {"role": "OWNER_IMPLEMENTATION_AUTHORIZATION", "blob_sha": witness}]},
+    )
+    track(repo, a_path)
+    track(repo, b_path)
+    run(repo, "checkout", "-q", "-b", G0_BRANCH)
+    _, out, _ = run_script(repo)
+    observed = classes(out)
+    assert observed[a_path] == "AUTHORIZED_CURRENT"
+    assert observed[b_path] == "UNAUTHORIZED"
 
 
 def test_exact_transfer_does_not_restore_descendant_write_authority():
@@ -2713,7 +2789,7 @@ def test_transfer_must_cover_every_exact_shared_predecessor_path():
     assert "SOURCE-AUTH DENY" in out
 
 
-def test_transfer_can_carve_exact_path_from_wildcard_predecessor():
+def test_transfer_can_carve_exact_path_from_exact_predecessor_domains():
     path = "src/gate1/sample_plan_binding.py"
     untouched = "src/gate1/other_module.py"
     repo = _current_write_transfer_fixture(
@@ -2723,7 +2799,7 @@ def test_transfer_can_carve_exact_path_from_wildcard_predecessor():
          "goal-20261022-g1-b17-three-arm-plan-binding",
          "execution/g1-b17-three-arm-plan-binding-20261022-v1"),
         path,
-        predecessor_domains=["src/gate1/**"],
+        predecessor_domains=[path, untouched],
         successor_domains=[path],
         transfer_paths=[path],
     )
@@ -2750,7 +2826,7 @@ def test_transfer_still_rejects_wildcard_successor_domain():
          "goal-20261022-g1-b17-three-arm-plan-binding",
          "execution/g1-b17-three-arm-plan-binding-20261022-v1"),
         path,
-        predecessor_domains=["src/gate1/**"],
+        predecessor_domains=[path],
         successor_domains=["src/gate1/**"],
         transfer_paths=[path],
     )
@@ -3100,7 +3176,7 @@ def test_mutation_packet_rejects_non_string_nested_assigned_writer_field():
 
 
 def test_mutation_gate_includes_ignored_src_but_source_presence_denies_it():
-    repo, base_path, _ = mutation_fixture()
+    repo, base_path, _ = mutation_fixture(domain="src/gate0/ignored.py")
     with open(os.path.join(repo, ".gitignore"), "w") as fh:
         fh.write("src/gate0/ignored.py\n")
     ignored = "src/gate0/ignored.py"
@@ -3258,15 +3334,28 @@ def test_wrong_branch_cannot_reuse_current_src_write_domain():
 
 
 def test_mutation_inventory_covers_commit_stage_worktree_untracked_rename_and_hostile_names():
-    repo, original, _ = mutation_fixture()
+    original = "src/gate0/example.py"
+    committed = "src/gate0/committed.py"
+    staged = "src/gate0/staged.py"
+    renamed = "src/gate0/renamed.py"
+    names = [
+        "src/gate0/space name.py",
+        "src/gate0/glob[*].py",
+        "src/gate0/-leading.py",
+        "src/gate0/line\nbreak.py",
+    ]
+    symlink = "src/gate0/link.py"
+    authorized_domains = [
+        original, committed, staged, renamed, symlink,
+        "src/gate0/space name.py", "src/gate0/-leading.py",
+    ]
+    repo, original, _ = mutation_fixture(domain=authorized_domains)
     branch = "execution/mutation-fixture"
     # A committed source change is compared against the immutable base.
-    committed = "src/gate0/committed.py"
     with open(os.path.join(repo, committed), "w") as fh:
         fh.write("committed\n")
     run(repo, "add", "--", committed)
     run(repo, "commit", "-q", "-m", "committed source mutation")
-    staged = "src/gate0/staged.py"
     with open(os.path.join(repo, staged), "w") as fh:
         fh.write("staged-only\n")
     run(repo, "add", "--", staged)
@@ -3274,28 +3363,23 @@ def test_mutation_inventory_covers_commit_stage_worktree_untracked_rename_and_ho
     with open(os.path.join(repo, original), "w") as fh:
         fh.write("staged\n")
     run(repo, "add", "--", original)
-    os.rename(os.path.join(repo, original), os.path.join(repo, "src/gate0/renamed.py"))
-    names = [
-        "src/gate0/space name.py",
-        "src/gate0/glob[*].py",
-        "src/gate0/-leading.py",
-        "src/gate0/line\nbreak.py",
-    ]
+    os.rename(os.path.join(repo, original), os.path.join(repo, renamed))
     for name in names:
         full = os.path.join(repo, name)
         os.makedirs(os.path.dirname(full), exist_ok=True)
         with open(full, "w") as fh:
             fh.write("synthetic\n")
-    symlink = "src/gate0/link.py"
     os.symlink("../../../../outside-target", os.path.join(repo, symlink))
     rc, out, err = run_script(repo)
     observed = {path for path, _ in mutation_path_lines(out)}
-    expected = {committed, staged, original, "src/gate0/renamed.py", symlink, *names}
+    expected = {committed, staged, original, renamed, symlink, *names}
     assert expected <= observed
     statuses = dict(mutation_path_lines(out))
     assert statuses["src/gate0/glob[*].py"] == "UNAUTHORIZED"
+    assert statuses["src/gate0/line\nbreak.py"] == "UNAUTHORIZED"
+    denied = {"src/gate0/glob[*].py", "src/gate0/line\nbreak.py"}
     assert all(status == "AUTHORIZED_CURRENT" for path, status in statuses.items()
-               if path != "src/gate0/glob[*].py")
+               if path not in denied)
     assert "SOURCE-MUTATION-AUTH status=FAIL" in out
 
 
