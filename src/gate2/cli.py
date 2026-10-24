@@ -160,6 +160,21 @@ def cmd_verify(args: argparse.Namespace) -> int:
     return 0 if result.get("verified") is True else 2
 
 
+def cmd_run(args: argparse.Namespace) -> int:
+    from gate2 import runner
+
+    try:
+        receipt = runner.execute_and_emit(
+            args.out,
+            expect_head=args.expect_head,
+            discard_artifacts=args.discard_artifacts,
+        )
+    except runner.RunRefusal as exc:
+        raise ValueError(str(exc)) from exc
+    _write_json(receipt)
+    return 0 if receipt.get("security_verification", {}).get("verified") is True else 2
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="gate2")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -175,6 +190,13 @@ def main(argv: list[str] | None = None) -> int:
     verify.add_argument("--git-root", default=None,
                         help="repository root used for git-object contract provenance")
     verify.set_defaults(func=cmd_verify)
+    run = sub.add_parser("run", help="execute the bounded synthetic workload and record measurements")
+    run.add_argument("--out", required=True, help="evidence directory to create")
+    run.add_argument("--expect-head", default=None,
+                     help="refuse to run unless repository HEAD equals this commit")
+    run.add_argument("--discard-artifacts", action="store_true",
+                     help="delete artifact payloads after integrity verification")
+    run.set_defaults(func=cmd_run)
     args = parser.parse_args(argv)
     try:
         return args.func(args)

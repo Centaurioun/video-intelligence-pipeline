@@ -17,8 +17,11 @@ IDENTITY = {
 }
 
 
-def test_default_fixture_binds_accepted_f01_sha():
-    assert IDENTITY["f01_sha"] == "345f9526d54f4fbd582c15f4f0b613bc8ab3996e"
+def test_fixture_preserves_accepted_f01_sha():
+    fixture = generate(spec())
+    assert fixture.spec.f01_sha == IDENTITY["f01_sha"]
+    assert fixture.spec.c04_sha == IDENTITY["c04_sha"]
+    assert fixture.spec.e05_sha == IDENTITY["e05_sha"]
 
 
 def spec(**changes):

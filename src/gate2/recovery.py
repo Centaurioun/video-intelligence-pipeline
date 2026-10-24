@@ -40,7 +40,10 @@ class RecoveryBinding:
             if not isinstance(value, str) or len(value) not in permitted_lengths or any(
                 c not in "0123456789abcdef" for c in value
             ):
-                raise ValueError(f"{name} must be a lowercase SHA-256 digest")
+                expected = ("a lowercase 40-hex git SHA-1 or 64-hex SHA-256 digest"
+                            if permitted_lengths == (40, 64)
+                            else "a lowercase 64-hex SHA-256 digest")
+                raise ValueError(f"{name} must be {expected}")
         for name in ("generation_id", "semantic_space_id", "receipt_identity"):
             if not isinstance(getattr(self, name), str) or not getattr(self, name):
                 raise ValueError(f"{name} must be a non-empty identity")
