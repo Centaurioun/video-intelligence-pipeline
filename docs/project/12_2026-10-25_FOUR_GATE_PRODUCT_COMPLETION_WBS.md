@@ -6,6 +6,17 @@
 **Verified design baseline:** canonical `main@a39d7447a364b3ceac13a5cc6d466b185235b9af`. Refresh GitHub HEAD and applicable contracts before execution.  
 **Owner-frozen pre-integration main backup (DO NOT TOUCH):** `backup/OWNER-DO-NOT-MODIFY-main-20261024-17edacbe@17edacbe64983ae284f09a8386377200bf538ec3` ([notice #149](https://github.com/Centaurioun/video-intelligence-pipeline/issues/149)). Do not commit/merge/rebase/reset/rename/delete/move it without a new express Owner decision. This warning is not a new authorization/ruleset mechanism.
 
+## 2026-10-25 — Four Parallel Gate Execution Checkpoint (source-verified, scoped)
+
+Four independently developed candidates were code-reviewed at the source/diff level, had successful GitHub Python 3.11/3.14 synthetic smoke and security checks on their exact heads, and were merged sequentially into canonical main: Gate 1 **#160** (`226cd3efa3fba35011d68553914fcb26316fd460`), Gate 2 **#161** (`eb4603a0ad9a0409055b4f969d4a00704ecc0b42`), Gate 0 **#163** (`f4fe83fdedccd211d23398a7987fec52b193900a`), and Gate 3 **#162** (`ab8a0ab3947ddf815e227724c0fa38c4775d5c07`). A successful constituent-PR CI check is *not* the same as the entire project's full-suite, real-media or Gate-completion certification. Verify live main afresh before acting.
+
+- **Gate 0:** synthetic ten-stage experiment implementation and exact-rational identity/metric repairs are merged. Synthetic experiment result remains `NOT_RUN` / `SYNTHETIC_FIXTURE_NOT_AUTHORIZED_CORPUS`, **not a Gate-0 PASS**. Real corpus, real decoder/model, editor queries and labels remain unchecked.
+- **Gate 1:** fail-closed committed geometry/read integrity and a guarded fake-injected native-session **source boundary** merged. Source-only G1.2.1 and G1.2.2 are now checked below. No authentic SigLIP2 loader/tokenizer/MPS inference or comparative benchmark has been verified.
+- **Gate 2:** measured and repeatable synthetic local workload with journal restart recovered; `BR-1` decision is valid **only for the frozen synthetic run** and adds no general queue/cache/ANN mandate. G2.1.4 local-synthetic environment and G2.2.1 checkmarked below; real archive scale remains not observed.
+- **Gate 3:** synthetic FVS, generated-MP4 nonproduction fixture preview/QC and scope/refusal guards merged. The G3.1.5/G3.1.6 synthetic work and one G3.2.1 pilot-design subitem are checkmarked below; genuine human editorial observation, source-native dual-authority composition, production export and source pilot are not.
+
+**Next product frontier:** G0 synthetic-container ffprobe/decoder integration and experiment schema consistency; G1 authentic adapter source/CLI work only after existing ADR-0002/Gate-B decisions; G2 owner-scoped representative real V1 workload after authorization; G3 dual-timeline authority design, pilot corpus-separation checks, and audio/stream-tail policy. No new development SOURCE-AUTH system, no changes to the Owner-frozen backup.
+
 ## 1. Mission and authority
 
 Complete the project's four existing Gates and the minimum integrated product capability required to retrieve useful visual moments from the performing-arts archive, convert semantic candidates into **measured source-native PTS/timebase evidence**, capture human editorial decisions, and produce attributable edit plans, renders and technical/editorial QC. Finish genuine product functionality before unrelated micro-optimizations, historical PR cleanup, UI additions or speculative scale machinery.
@@ -100,20 +111,20 @@ No task promotes its own evidence class. Allowed assertion classes: `MEASURED`, 
 - [x] **G1.1.3** — Frozen V1 preservation anchor recorded in the existing migration plan.
 - [ ] **G1.1.4 — Baseline, design and task reconciliation [P]**
   - [ ] Verify exact current V1 behavior, preserved ref and local model/runtime provenance.
-  - [ ] Distinguish implemented model-free profiles from incomplete V2 runtime or benchmark functions.
-  - [ ] Check ADR-0002 / Gate-B readiness, migration-plan authority and actual source/test symbols.
-  - [ ] Assign exclusive ownership for shared representation, index and FVS interfaces before writers start.
+  - [x] Distinguish implemented model-free profiles from incomplete V2 runtime or benchmark functions. Evidence: merged PR #160, `docs/agent-runs/2026-10-25-gate1-v2-representation-execution/README.md`; real V2 remains `NOT_OBSERVED`.
+  - [x] Check ADR-0002 / Gate-B readiness, migration-plan authority and actual source/test symbols. Evidence: merged PR #160; native Task 4/5 exception still `PROPOSED_NOT_ADOPTED`.
+  - [x] Assign exclusive ownership for shared representation, index and FVS interfaces before writers start. Evidence: Gate-1 PR #160 and `GATE3_CLI_HANDOFF.md`; no shared CLI edits.
 
 ### G1.2 — Model-Free Engineering and Native Source Implementation
-- [ ] **G1.2.1 — Storage geometry [D: G1.1.4; conditional code]**
-  - [ ] Verify or complete profile-derived 768/1152-dimensional float32 vector writes, generation isolation and SQLite recovery.
-  - [ ] Preserve V1 semantics; no redundant implementation if already correct.
-- [ ] **G1.2.2 — Query geometry [P after contract; conditional code]**
-  - [ ] Verify or complete model-width-aware query vectors, synthetic seams, tie order and cross-space refusal.
+- [x] **G1.2.1 — Storage geometry [D: G1.1.4; conditional code]** — SOURCE/MODEL-FREE ONLY; existing width-aware behavior preserved and committed-count read integrity repaired in PR #160.
+  - [x] Verify or complete profile-derived 768/1152-dimensional float32 vector writes, generation isolation and SQLite recovery. Evidence: `require_committed_geometry()` and source-only test suites in PR #160.
+  - [x] Preserve V1 semantics; no redundant implementation if already correct. V1 frozen anchor preserved; unchanged V1 default and source-only regressions reported in PR #160.
+- [x] **G1.2.2 — Query geometry [P after contract; conditional code]** — SOURCE/MODEL-FREE ONLY; fail-closed query-open committed geometry in PR #160.
+  - [x] Verify or complete model-width-aware query vectors, synthetic seams, tie order and cross-space refusal. Evidence: existing query code and PR #160 negative tests.
 - [ ] **G1.2.3 — Native V2 model adapters [D: shared contract; A for authentic operations]**
   - [ ] Complete Base and SO400M adapter source under their own implementation authorization.
   - [ ] Specify authentic tokenizer/processor/pooling, model identity, precision, device and failure semantics.
-  - [ ] No model acquisition, native model load or provider call from a source-only task.
+  - [x] No model acquisition, native model load or provider call from a source-only task. Evidence: PR #160 injected non-authentic session source boundary, `authentic=True` refusal, no default loader.
 - [ ] **G1.2.4 — Product-facing runtime seam [D: applicable G1.2 outputs]**
   - [ ] Bind profile selection into existing FVS/CLI/index/retrieval path with unchanged default V1 behavior.
   - [ ] Preserve source-use policy check before authentic runtime open and isolate all vector spaces.
@@ -154,14 +165,14 @@ No task promotes its own evidence class. Allowed assertion classes: `MEASURED`, 
   - [ ] Capture expected archive counts, lengths, codec variety, storage, concurrency and operator usage.
   - [ ] Specify indexing, query, interruption, resume, repeatability, cache and failure workloads.
   - [ ] Freeze accepted metrics and workload identity without inventing representative production statistics.
-- [ ] **G2.1.4 — Measurement environment [P]**
-  - [ ] Identify host/hardware/storage/OS, expected CPU/MPS leases and isolated measurement tools.
-  - [ ] Distinguish synthetic evidence from authentic source/model/runtime observations.
+- [x] **G2.1.4 — Measurement environment [P]** — LOCAL SYNTHETIC environment only; representative real archive/model host observation remains `NOT_OBSERVED`.
+  - [x] Identify host/hardware/storage/OS, expected CPU/MPS leases and isolated measurement tools. Evidence: PR #161 Apple M5 Pro/macOS/APFS/CPython 3.14.9, HEAVY_CPU scope; no authentic MPS workload inferred.
+  - [x] Distinguish synthetic evidence from authentic source/model/runtime observations. Evidence: PR #161 separate frozen fixture and observed metrics carriers with explicit `NOT_OBSERVED`.
 
 ### G2.2 — Reproducible Baseline Workloads
-- [ ] **G2.2.1 — Synthetic baseline [D: G2.1]**
-  - [ ] Execute representative bounded generated workloads and interruptions.
-  - [ ] Record latency, throughput, space growth, restart identity and integrity.
+- [x] **G2.2.1 — Synthetic baseline [D: G2.1]** — bounded synthetic scale-v2 workload executed twice on the development host; evidence in merged PR #161, not representative archive-scale proof.
+  - [x] Execute representative bounded generated workloads and interruptions. Evidence: frozen 6×4×65536-byte jobs, three repetitions, interrupt/restart journal in PR #161.
+  - [x] Record latency, throughput, space growth, restart identity and integrity. Evidence: two independently recorded receipt bundles at source candidate SHA `4453430a9be0edd21d89ccaa389bd662f48219f6` in PR #161.
 - [ ] **G2.2.2 — Bounded real V1 workload [D: G2.1 + accepted exact source/runtime/host; A]**
   - [ ] Run authorized source inventory/index/query without mutating source bytes.
   - [ ] Measure cold/warm resource use and interrupted recovery; preserve complete attempts and failures.
