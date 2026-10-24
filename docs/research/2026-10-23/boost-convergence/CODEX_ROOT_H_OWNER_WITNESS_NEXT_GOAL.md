@@ -1,5 +1,7 @@
 # Codex Goal — Root-H Owner Witness Governed Implementation
 
+> **Superseded by normalized handoff (2026-10-24).** This document is preserved as historical planning evidence. Its identities and instructions are superseded by [`NORMALIZATION_2026-10-24.md`](NORMALIZATION_2026-10-24.md) and the append-only normalization notes in the source documents. Do not execute it as current authority without re-verifying SHAs, grants and the trust tip; it is not a current implementation grant.
+
 Repository: https://github.com/Centaurioun/video-intelligence-pipeline
 
 The Owner expressly APPROVED the **hybrid independent local trust root + portable Ed25519 signed Owner decisions/checkpoints + frozen Consumer Intent** architecture. The design approval is already documented; do not ask to approve the same architecture again.

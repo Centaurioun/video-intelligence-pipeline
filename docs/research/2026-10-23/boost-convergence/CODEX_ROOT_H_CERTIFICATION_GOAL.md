@@ -1,5 +1,7 @@
 # CODEX GOAL — Root-H Scoped Certification and Safe Trust Deployment
 
+> **Superseded by normalized handoff (2026-10-24).** This document is preserved as historical planning evidence. Its identities and instructions are superseded by [`NORMALIZATION_2026-10-24.md`](NORMALIZATION_2026-10-24.md) and the append-only normalization notes in the source documents. Do not execute it as current authority without re-verifying SHAs, grants and the trust tip; it is not a current implementation grant.
+
 **Status:** The Owner has instructed proceeding with the proposed *certification/rollout* next step. This is **not** a blanket new current-write grant or canonical merge approval.
 
 Repository: https://github.com/Centaurioun/video-intelligence-pipeline

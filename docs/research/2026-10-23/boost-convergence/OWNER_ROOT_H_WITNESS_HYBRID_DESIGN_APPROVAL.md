@@ -22,3 +22,11 @@ The exact local trust-root storage path, Owner-only provisioning evidence, immut
 **Observed repository identities at design planning:** `main=17edacbe64983ae284f09a8386377200bf538ec3`, `bootstrap trust=ae048af1898aadd30088eaf984d665b40cb8614b`, PR #131 head `9715d57fc898ef5ad35c17d2f14e99904c5b8be4`. Reverify on every execution.
 
 **Next:** `docs/superpowers/plans/2026-10-23-root-h-owner-decision-witness-implementation-plan.md` with an explicit authorization/operational bootstrap gate; no code or trust action implied by publication of these documents.
+
+## Normalization note (2026-10-24)
+
+Historical evidence note appended during documentation normalization. The Owner ratification text above, including the quoted reply, is unchanged.
+
+- **Attribution (R2 F1):** The quoted reply is an agent-transcribed receipt recorded in repository history under the Owner's shared Git identity. The commit chain is unsigned and there are no GitHub review attestations or Owner-authored review comments for these planning commits. Independent first-party attestation of the quote is **NOT_OBSERVED**. That is a verifiability gap, not evidence that the reply is false.
+- **Grant/trust qualification (R2 F2):** The boundaries above are accurate for *this ratification*; they must not be read as "no implementation grant exists." A separate prospective grant `root-h-owner-witness-synthetic-20261023-v1` exists in the administrative trust tree (branch `execution/root-h-owner-witness-synthetic-20261023-v1`, writer thread `01a16aa9-9977-7f11-be40-aefbb2ffbad3`, recorded 2026-10-24, `synthetic_only: true`) for four exact paths. It authorizes no real Owner key, no real signed decision, and no production dependency acceptance. The Owner-decision-witness registry remains `records: []`, and `real_accepted_as_mutation_base_decisions_authorized` is `false`.
+- **Rate this as NOT production trust:** the trust-root path, Owner-only provisioning evidence, verifier distribution and offline freshness remain **NOT_OBSERVED**, as stated above; this note does not change that status.

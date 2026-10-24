@@ -29,3 +29,11 @@
 **Next stage:** [v2 implementation plan](../../../superpowers/plans/2026-10-23-root-h-mutation-base-v2-successor-implementation-plan.md) — plan prepared for exact authority review, not executed.
 
 Any new implementation-specific policy decision that widens the ratified design must be presented explicitly to the Owner; do not treat the design approval as open-ended trust-root authority.
+
+## Normalization note (2026-10-24)
+
+Historical evidence note appended during documentation normalization. The Owner decision text above, including the quoted reply, is unchanged.
+
+- **Attribution (R2 F1):** The quoted reply is an agent-transcribed receipt recorded in repository history under the Owner's shared Git identity. The commit chain is unsigned and there are no GitHub review attestations or Owner-authored review comments for these planning commits. Independent first-party attestation of the quote is **NOT_OBSERVED**. That is a verifiability gap, not evidence that the reply is false.
+- **Supersession (R2 F7):** This approval supersedes the v2 design proposal's original pre-ratification status lines. The proposal text is preserved; a dated note there records this ratification.
+- **Grant qualification (R2 F2):** The boundaries above are accurate for *this approval*; they must not be read as "no implementation grant exists." A separate prospective exact-path grant `root-h-mutation-base-v2-authorized-20261023` exists in the administrative trust tree (branch `execution/root-h-mutation-base-v2-20261023-authorized-v1`, writer thread `01a162d8-71dc-7af3-ad77-2cde09ca3e13`, recorded 2026-10-23) for the two verifier paths plus 11 exact administrative/schema paths. It is branch-, base-, writer- and date-bound; it authorizes no new writer, no additional path, and no dependency acceptance. `accepted_mutation_bases` remains empty; no accepted-dependency decision or production Owner trust exists.

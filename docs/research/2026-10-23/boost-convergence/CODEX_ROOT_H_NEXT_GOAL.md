@@ -1,5 +1,7 @@
 # Codex Next Goal — Root-H Design Approval to Authorized Implementation Preflight
 
+> **Superseded by normalized handoff (2026-10-24).** This document is preserved as historical planning evidence. Its identities and instructions are superseded by [`NORMALIZATION_2026-10-24.md`](NORMALIZATION_2026-10-24.md) and the append-only normalization notes in the source documents. Do not execute it as current authority without re-verifying SHAs, grants and the trust tip; it is not a current implementation grant.
+
 **Context:** This document is the next-session entry point for Codex. The Owner explicitly approved the *Root-H mutation admission design direction*, including ignored `src/` coverage and honest separation of non-`src/` ownership. **The Owner did not separately activate an implementation trust grant or approve a merge.**
 
 ## Read in order

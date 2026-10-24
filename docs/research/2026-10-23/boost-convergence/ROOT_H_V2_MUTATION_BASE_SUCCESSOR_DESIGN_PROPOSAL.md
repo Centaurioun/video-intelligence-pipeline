@@ -112,3 +112,11 @@ Do not invent an acceptance record if the existing trust schema does not support
 - **Handoff:** an explicitly Owner-approvable design and minimal downstream planning sequence.
 
 **PENDING OWNER RATIFICATION. No implementation, trust change, canonical merge, or product completion claim.**
+
+## Normalization note (2026-10-24)
+
+Historical note appended during documentation normalization. The document text above — including its original `NOT OWNER APPROVED` status line and closing `PENDING OWNER RATIFICATION` sentence — is preserved as the document's 2026-10-23 pre-ratification state.
+
+- **Supersession (R2 F7):** The design proposed here was subsequently ratified by the Owner: `OWNER_ROOT_H_V2_DESIGN_APPROVAL.md` records `OWNER_APPROVED_DESIGN / READY_FOR_IMPLEMENTATION_PLANNING` (2026-10-23), approving this proposal at commit `c81a4e20b7bb72c7c4651337760446d9eaafc358`, blob `d77c263301edff43acd13f3336eab02a65103154`. The original status and closing lines reflect the pre-ratification state and must be read together with this dated note. That ratification is design approval only; it is not a current-write grant, dependency acceptance, or merge approval.
+- **Lineage (R2 F4):** The related PR #130 (`a7f7236`) is a sibling candidate, not the v2 implementation base. The v2 code candidate is PR #131 (`9715d57fc898ef5ad35c17d2f14e99904c5b8be4`), which branches from `17edacbe`, not from PR #130; v2 does not extend PR #130 by Git ancestry.
+- **Trust identity (R2 F3):** The `68d72be` bootstrap identity cited above is a point-in-time target; the administrative trust branch later advanced to `ae048af` and `621385b4`. Re-verify before use.

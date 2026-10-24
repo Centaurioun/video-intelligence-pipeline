@@ -1,5 +1,7 @@
 # CODEX NEXT GOAL — Root-H v2 Authorized Implementation Preparation
 
+> **Superseded by normalized handoff (2026-10-24).** This document is preserved as historical planning evidence. Its identities and instructions are superseded by [`NORMALIZATION_2026-10-24.md`](NORMALIZATION_2026-10-24.md) and the append-only normalization notes in the source documents. Do not execute it as current authority without re-verifying SHAs, grants and the trust tip; it is not a current implementation grant.
+
 Repository: https://github.com/Centaurioun/video-intelligence-pipeline
 
 The Owner has explicitly RATIFIED the Root-H v2 design incorporating BOTH `CANONICAL_REF_SNAPSHOT` and `ACCEPTED_DEPENDENCY_SNAPSHOT`, with a separate trusted `ACCEPTED_AS_MUTATION_BASE` requirement for the latter.

@@ -40,3 +40,10 @@ The frozen Root-H source spec's historical status is retained. This receipt appr
 - [Codex planning and authority preflight](CODEX_ROOT_H_NEXT_GOAL.md)
 
 **Next state:** `PLAN_PREPARED_PENDING_EXECUTION_AUTHORIZATION`. No code was changed as part of this decision receipt. 
+
+## Normalization note (2026-10-24)
+
+Historical evidence note appended during documentation normalization. The Owner decision text above, including the quoted reply, is unchanged.
+
+- **Attribution (R2 F1):** The quoted reply is an agent-transcribed receipt recorded in repository history under the Owner's shared Git identity. The commit chain is unsigned and there are no GitHub review attestations or Owner-authored review comments for these planning commits. Independent first-party attestation of the quote is **NOT_OBSERVED**. That is a verifiability gap, not evidence that the reply is false.
+- **Grant qualification (R2 F2):** The boundary above is accurate for *this approval*; it must not be read as "no implementation grant exists." A separate, prospective, exact-path administrative grant `root-h-mutation-admission-20261023` exists in the administrative trust tree (branch `execution/root-h-mutation-admission-20261023-v1`, writer thread `01a162d8-71dc-7af3-ad77-2cde09ca3e13`, recorded 2026-10-23) for exactly `scripts/verify-workspace.sh` and `tests/scripts/test_verify_workspace_source_authorization.py`. It is branch-, base-, writer- and date-bound and authorizes neither a different writer nor this documentation work. No accepted-dependency decision and no production Owner trust exist.

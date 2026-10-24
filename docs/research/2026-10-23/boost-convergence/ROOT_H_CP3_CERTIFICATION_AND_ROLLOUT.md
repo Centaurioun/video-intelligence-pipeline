@@ -105,3 +105,11 @@ Only after C0–C3:
 (1) accuracy and SHA-labeled evidence; (2) scenario coverage; (3) authority/frozen-contract invariants; (4) no redundant work; (5) adversarial safety, non-destructive trust sync and fresh test receipts; (6) actionable Git-backed next-session handoff.
 
 **Stop conditions:** trust mismatch, dirty checked-out admin branch, any required force/cleanup, unvalidated root/packet, security negative regression, invalid base, multiple writer collision, or missing explicit source/admin authority. Clearly distinguish `GH-VERIFIED`, `LOCALLY_VERIFIED`, `REPORTED`, `NOT_OBSERVED`, and `BLOCKED`. No overall product completion percentage.
+
+## Normalization note (2026-10-24) — point-in-time certification only
+
+Historical note appended during documentation normalization. Every certification instruction above is preserved unchanged; this note records later-observed drift and requires re-freeze before execution.
+
+- **Trust chronology (R2 F3):** The administrative bootstrap chain observed after this document was written is `27dc1d18 → 68d72be → ae048af → 621385b4` on branch `execution/execution-portfolio-20260924-v1/bootstrap` (not on `main`). This document targets `68d72be`; the live tip observed 2026-10-24 is `621385b48d55e3dde9e5d823d7fdb07afffdd8c1`. Literal execution of Milestone C1 would therefore advance toward an ancestor of the live tip and must not be treated as current fixed trust.
+- **Candidate drift (R2 F3):** The certification candidate `c3ad024` is two commits behind PR #130 head `a7f7236705835a0477cc03c355ba5f839c23be57` (observed 2026-10-24). Certification of `c3ad024` does not certify `a7f7236`, and neither transfers to PR #131 or PR #132, which are sibling branches from `17edacbe`.
+- **Disposition:** CP3 requires re-freeze against the current candidate and current trust tip before use. This note does not authorize that re-freeze; the decision remains Owner-reserved (R2 §13.5). The original instructions are retained because they remain valid for the point in time recorded above.
