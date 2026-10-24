@@ -72,12 +72,36 @@ def test_contract_inner_pairs_and_policy_keys_stay_consistent():
                  "reason": "METRIC_NOT_IMPLEMENTED"}
             ]
         ),
+        lambda c: c["pair_contract_template"].update(
+            b07_metric_states=[
+                {"metric_id": "recall_at_5", "status": "NOT_COMPUTABLE",
+                 "reason": "POOLED_GROUND_TRUTH"},
+                {"metric_id": "recall_at_5", "status": "NOT_COMPUTABLE",
+                 "reason": "METRIC_NOT_IMPLEMENTED"},
+            ]
+        ),
         lambda c: c.update(arm_ids=list(CHARTER_ARMS[:2])),
         lambda c: c.update(execution_mode="REAL"),
         lambda c: c.update(b07_metric_states=[]),
         lambda c: c.update(
             b07_metric_states=[
                 {"metric_id": "ndcg_at_10", "status": "NOT_COMPUTABLE", "reason": "ZERO_IDCG"}
+            ]
+        ),
+        lambda c: c.update(
+            b07_metric_states=[
+                {"metric_id": "recall_at_5", "status": "NOT_COMPUTABLE",
+                 "reason": "POOLED_GROUND_TRUTH"},
+                {"metric_id": "recall_at_5", "status": "NOT_COMPUTABLE",
+                 "reason": "POOLED_GROUND_TRUTH"},
+            ]
+        ),
+        lambda c: c.update(
+            b07_metric_states=[
+                {"metric_id": "recall_at_5", "status": "NOT_COMPUTABLE",
+                 "reason": "POOLED_GROUND_TRUTH"},
+                {"metric_id": "ndcg_at_10", "status": "NOT_COMPUTABLE",
+                 "reason": "POOLED_GROUND_TRUTH"},
             ]
         ),
     ],

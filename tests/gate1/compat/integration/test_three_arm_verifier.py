@@ -1,6 +1,7 @@
 """S-10: three-arm artifact closure verification, receipt binding, and tamper tests."""
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import shutil
@@ -17,6 +18,17 @@ from gate1.verify import VerificationError, verify_path, verify_synthetic_only
 REPO_ROOT = Path(__file__).resolve().parents[4]
 REPORT = "three_arm_compat_report.json"
 RECEIPT = "three_arm_compat_receipt.json"
+
+
+def _canonical_bytes(value) -> bytes:
+    return (json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":")) + "\n").encode()
+
+
+def _resync_receipt(output: Path) -> None:
+    report_bytes = (output / REPORT).read_bytes()
+    receipt = json.loads((output / RECEIPT).read_text())
+    receipt["report_sha256"] = hashlib.sha256(report_bytes).hexdigest()
+    (output / RECEIPT).write_bytes(_canonical_bytes(receipt))
 
 
 def _artifact(tmp_path: Path) -> Path:
@@ -146,3 +158,41 @@ def test_verify_generated_cli_has_no_verifier_exempt_escape_option():
     option_strings = {option for action in verify_parser._actions for option in action.option_strings}
     assert not any("exempt" in option for option in option_strings)
     assert "--artifact-dir" in option_strings
+
+
+def _forge(output: Path, forge: str) -> None:
+    report = json.loads((output / REPORT).read_text())
+    if forge == "duplicate_b07_metric":
+        report["b07_metric_states"] = [
+            report["b07_metric_states"][0], dict(report["b07_metric_states"][0]),
+        ]
+    elif forge == "synthetic_arm_wrong_source":
+        report["arm_derivations"][2]["derived_from_arm_id"] = "arm_a"
+    else:  # pragma: no cover - defensive
+        raise AssertionError(forge)
+    (output / REPORT).write_bytes(_canonical_bytes(report))
+    _resync_receipt(output)
+
+
+@pytest.mark.parametrize("forge", ["duplicate_b07_metric", "synthetic_arm_wrong_source"])
+def test_forged_report_is_rejected_even_after_receipt_digest_resync(tmp_path, forge):
+    """C-1: verifier must reject reports the schemas reject, even if digests are resynced."""
+    output = _artifact(tmp_path)
+    _forge(output, forge)
+    with pytest.raises(VerificationError):
+        verify_path(output)
+    result = _run_cli("verify-generated", "--artifact-dir", str(output))
+    assert result.returncode != 0
+    assert "error:" in result.stderr
+
+
+@pytest.mark.parametrize("forge", ["duplicate_b07_metric", "synthetic_arm_wrong_source"])
+def test_forged_report_is_also_schema_invalid(tmp_path, forge):
+    jsonschema = pytest.importorskip("jsonschema")
+    schema = json.loads((REPO_ROOT / "schemas" / "gate1_compat_v2" /
+                         "three_arm_compat_report.json").read_text(encoding="utf-8"))
+    output = _artifact(tmp_path)
+    _forge(output, forge)
+    report = json.loads((output / REPORT).read_text())
+    with pytest.raises(jsonschema.ValidationError):
+        jsonschema.validate(report, schema)

@@ -7,6 +7,8 @@ from pathlib import Path
 
 import pytest
 
+import hashlib
+
 from gate1.canonical_json import canonical_bytes, sha256_digest
 from gate1.harness import (
     ARM_DERIVATIONS,
@@ -31,6 +33,32 @@ UNITS = {
     "SYNTHETIC_VALID_NEGATIVE_EVIDENCE",
     "COMPARISON_INVALID_NO_OUTCOME_CLAIM",
 }
+
+
+PRODUCING_MODULE_PATHS = (
+    "__init__.py",
+    "artifacts.py",
+    "canonical_json.py",
+    "contracts/__init__.py",
+    "contracts/types.py",
+    "contracts/validator.py",
+    "evaluation.py",
+    "harness.py",
+    "ranking.py",
+    "verify.py",
+)
+
+
+def _independent_code_sha(package_root: Path, relative_paths=PRODUCING_MODULE_PATHS) -> str:
+    """Recompute the code identity locally; never call the production helper."""
+    entries = [
+        [relative_path, hashlib.sha256((package_root / relative_path).read_bytes()).hexdigest()]
+        for relative_path in relative_paths
+    ]
+    entries.sort(key=lambda item: item[0])
+    canonical = json.dumps(entries, ensure_ascii=False, sort_keys=True,
+                           separators=(",", ":"), allow_nan=False).encode("utf-8")
+    return hashlib.sha256(canonical).hexdigest()
 
 
 def _schema(name: str) -> dict:
@@ -65,7 +93,7 @@ def test_report_carries_deterministic_identity_and_anti_promotion_scope():
 
     assert report["fixture_id"] == "positive_one_axis"
     assert SHA256.match(report["code_sha"])
-    assert report["code_sha"] == gate1_code_sha() == gate1_code_sha()
+    assert report["code_sha"] == _independent_code_sha(REPO_ROOT / "src" / "gate1")
     assert report["evidence_status"] == "SYNTHETIC_NOT_MODEL_EVIDENCE"
     assert report["judgment_evidence_class"] == "NOT_APPLICABLE_SYNTHETIC"
     contract = _args()["contract"]
@@ -249,6 +277,27 @@ def test_report_schema_rejects_cross_field_outcome_violations():
             jsonschema.validate(bad, schema)
 
 
+def test_report_schema_pins_arm_values_to_the_pair_arm_ids():
+    """C-2: a pair may only score exactly the two arms it compares."""
+    jsonschema = pytest.importorskip("jsonschema")
+    schema = _schema("three_arm_compat_report.json")
+    report = _report()
+
+    forged = json.loads(json.dumps(report))
+    forged["pairwise_evaluations"][0]["arm_values"] = {
+        "VIP_V2_BASE": 1.0, "VIP_V2_SO400M": 0.0,
+    }
+    with pytest.raises(jsonschema.ValidationError):
+        jsonschema.validate(forged, schema)
+
+    forged = json.loads(json.dumps(report))
+    forged["pairwise_evaluations"][2]["arm_values"] = {
+        "VIP_V1_BASE": 1.0, "VIP_V2_BASE": 0.0,
+    }
+    with pytest.raises(jsonschema.ValidationError):
+        jsonschema.validate(forged, schema)
+
+
 def test_report_schema_requires_exactly_the_frozen_charter_pairs():
     jsonschema = pytest.importorskip("jsonschema")
     schema = _schema("three_arm_compat_report.json")
@@ -264,3 +313,25 @@ def test_report_schema_requires_exactly_the_frozen_charter_pairs():
     missing["pairwise_evaluations"] = missing["pairwise_evaluations"][:2]
     with pytest.raises(jsonschema.ValidationError):
         jsonschema.validate(missing, schema)
+
+
+def test_code_sha_is_recomputed_from_module_bytes_and_changes_on_mutation(tmp_path, monkeypatch):
+    """C-4: prove the digest is genuinely derived from bytes, not a constant."""
+    import gate1.harness as harness
+
+    fake_package = tmp_path / "gate1"
+    fake_package.mkdir()
+    (fake_package / "a.py").write_bytes(b"# module a\n")
+    (fake_package / "b.py").write_bytes(b"# module b\n")
+    paths = ("a.py", "b.py")
+    monkeypatch.setattr(harness, "_PRODUCING_MODULE_PATHS", paths)
+    monkeypatch.setattr(harness, "__file__", str(fake_package / "harness.py"))
+
+    first = harness.gate1_code_sha()
+    assert first == _independent_code_sha(fake_package, paths)
+
+    (fake_package / "b.py").write_bytes(b"# module b changed\n")
+    second = harness.gate1_code_sha()
+    assert second != first
+    assert second == _independent_code_sha(fake_package, paths)
+    assert harness.gate1_code_sha() == second == _independent_code_sha(fake_package, paths)
