@@ -1258,6 +1258,20 @@ def _validate_mutation_packet_v1(manifest, root_id, admin_commit, branch):
     ancestor = _run(["merge-base", "--is-ancestor", base, "HEAD"])
     if ancestor.returncode != 0:
         raise Deny("mutation base is not an ancestor of the candidate HEAD")
+    # P1 (SNAP-04): the declarative `source_ref` is not trusted as a label. The
+    # selection must be reproducible from a concrete commit/tree, and a
+    # repointed mutable ref is a hard denial even when the recorded
+    # commit_sha/tree_sha are internally consistent.
+    source_ref = selection.get("source_ref")
+    resolved_commit = _run(["rev-parse", "--verify", source_ref + "^{commit}"])
+    if resolved_commit.returncode != 0:
+        raise Deny("mutation-base selection source ref is not resolvable")
+    if resolved_commit.stdout.strip() != selection.get("commit_sha"):
+        raise Deny("mutation-base selection source ref is repointed")
+    resolved_tree = _run(["rev-parse", "--verify", source_ref + "^{tree}"])
+    if (resolved_tree.returncode != 0
+            or resolved_tree.stdout.strip() != selection.get("tree_sha")):
+        raise Deny("mutation-base selection source tree is repointed")
     if packet.get("current_implementation_write_authorized") is not True:
         raise Deny("task packet has no prospective current-write authority")
     if packet.get("historical_source_presence_authorized") is not False:
@@ -1824,36 +1838,185 @@ def _nul_src_paths(args):
     return paths
 
 
+def _canonical_src_path(raw):
+    """Decode and canonicalize one NUL-separated Git path under src/."""
+    if not raw.startswith(b"src/"):
+        raise Deny("source mutation Git output escaped the src/ domain")
+    try:
+        path = raw.decode("utf-8", "strict")
+    except UnicodeDecodeError:
+        raise Deny("source mutation path is not valid UTF-8")
+    if (path.startswith("/") or "\\" in path
+            or any(part in ("", ".", "..") for part in path.split("/"))):
+        raise Deny("source mutation path is non-canonical")
+    return path
+
+
+def _nul_name_status_paths(args):
+    """Enumerate every path on BOTH sides of a rename/copy-aware diff."""
+    p = _run_bytes(args)
+    if p.returncode != 0:
+        raise Deny("source mutation Git enumeration failed")
+    data = p.stdout
+    if not data:
+        return set()
+    if not data.endswith(b"\0"):
+        raise Deny("source mutation Git output is not NUL terminated")
+    tokens = data[:-1].split(b"\0")
+    if any(not token for token in tokens):
+        raise Deny("source mutation Git output contains an empty path record")
+    paths = set()
+    index = 0
+    while index < len(tokens):
+        try:
+            status = tokens[index].decode("ascii")
+        except UnicodeDecodeError:
+            raise Deny("source mutation Git status is malformed")
+        if (not status or status[0] not in "ACDMRTUXB"
+                or any(ch not in "0123456789" for ch in status[1:])):
+            raise Deny("source mutation Git status is malformed")
+        width = 2 if status[0] in "RC" else 1
+        if index + width >= len(tokens):
+            raise Deny("source mutation Git output is truncated")
+        for raw in tokens[index + 1:index + 1 + width]:
+            paths.add(_canonical_src_path(raw))
+        index += 1 + width
+    return paths
+
+
+def _nul_flagged_src_paths(args):
+    """Reject src paths whose index flags could hide changes from the inventory.
+
+    `git ls-files -v` marks normal cached entries with `H`, skip-worktree with
+    `S`, and assume-unchanged entries with a lowercase tag. Both hidden-state
+    flags make the diff-based inventory incomplete, so admission fails closed
+    instead of reporting a falsely clean tree.
+    """
+    p = _run_bytes(args)
+    if p.returncode != 0:
+        raise Deny("source mutation Git enumeration failed")
+    data = p.stdout
+    if not data:
+        return
+    if not data.endswith(b"\0"):
+        raise Deny("source mutation Git output is not NUL terminated")
+    for raw in data[:-1].split(b"\0"):
+        if len(raw) < 3 or raw[1:2] != b" ":
+            raise Deny("source mutation index flag output is malformed")
+        tag = raw[0:1]
+        path = _canonical_src_path(raw[2:])
+        if tag != b"H":
+            label = {
+                b"S": "skip-worktree",
+                b"h": "assume-unchanged",
+            }.get(tag, "index-flag")
+            raise Deny(
+                "source mutation inventory is blind to an index-flag path: "
+                + json.dumps(path) + " (" + label + ")")
+
+
 def _source_mutation_inventory(base):
     sources = set()
-    commands = [
+    plain = set()
+    for command in (
         ["diff", "--name-only", "-z", "--no-renames", base, "HEAD", "--", "src/"],
         ["diff", "--cached", "--name-only", "-z", "--no-renames", "--", "src/"],
-        ["diff", "--name-only", "-z", "--no-renames", "--", "src/"],
-        ["ls-files", "--others", "--exclude-standard", "-z", "--", "src/"],
-        ["ls-files", "--others", "--ignored", "--exclude-standard", "-z", "--", "src/"],
-    ]
-    for command in commands:
-        sources.update(_nul_src_paths(command))
+    ):
+        plain.update(_nul_src_paths(command))
+    plain.update(_nul_src_paths(
+        ["diff", "--name-only", "-z", "--no-renames", "--", "src/"]))
+    stable_plain = set()
+    for command in (
+        ["diff", "--name-only", "-z", "--no-renames", base, "HEAD", "--", "src/"],
+        ["diff", "--cached", "--name-only", "-z", "--no-renames", "--", "src/"],
+    ):
+        stable_plain.update(_nul_src_paths(command))
+    rename_aware = set()
+    for command in (
+        ["diff", "--name-status", "-z", "-M", base, "HEAD", "--", "src/"],
+        ["diff", "--cached", "--name-status", "-z", "-M", "--", "src/"],
+    ):
+        rename_aware.update(_nul_name_status_paths(command))
+    # Rename compaction must never lose a side of the change. If the
+    # rename-aware enumeration disagrees with the exhaustive no-renames
+    # enumeration, admission fails closed rather than trusting either view.
+    if rename_aware != stable_plain:
+        raise Deny("source mutation rename-aware inventory disagrees with no-renames")
+    sources.update(plain)
+    sources.update(_nul_src_paths(
+        ["ls-files", "--others", "--exclude-standard", "-z", "--", "src/"]))
+    sources.update(_nul_src_paths(
+        ["ls-files", "--others", "--ignored", "--exclude-standard", "-z", "--", "src/"]))
+    _nul_flagged_src_paths(["ls-files", "-v", "-z", "--", "src/"])
     return sorted(sources)
+
+
+def _pinned_canonical_main_base(manifest, admin_commit):
+    """Derive the canonical-main comparison base from the pinned admin corpus.
+
+    The mutable tracking ref `refs/remotes/origin/main` is never trusted as the
+    admission comparison base: a repointed local ref must not change which
+    commit the non-writer tree is compared against. Instead every
+    CANONICAL_REF_SNAPSHOT observation pinned by the immutable admin manifest
+    must be digest-resolvable, describe the canonical-main ref, and agree on a
+    single commit/tree pair. Any missing or inconsistent pin fails closed.
+    """
+    trust = manifest.get("root_h_mutation_base_v2")
+    if not isinstance(trust, dict):
+        raise Deny("canonical-main comparison base is unavailable")
+    observations = trust.get("observations")
+    if not isinstance(observations, list) or not observations:
+        raise Deny("canonical-main comparison base is unavailable")
+    pins = set()
+    for entry in observations:
+        if not isinstance(entry, dict):
+            raise Deny("canonical-main observation pin is malformed")
+        if entry.get("record_type") != "CANONICAL_REF_SNAPSHOT":
+            continue
+        record_path = entry.get("record_path")
+        record_blob = entry.get("record_blob_sha")
+        commit_sha = entry.get("commit_sha")
+        tree_sha = entry.get("tree_sha")
+        if (not isinstance(record_path, str) or not record_path
+                or not isinstance(record_blob, str) or not record_blob
+                or not isinstance(commit_sha, str) or not commit_sha
+                or not isinstance(tree_sha, str) or not tree_sha):
+            raise Deny("canonical-main observation pin is malformed")
+        if _commit_blob(admin_commit, record_path) != record_blob:
+            raise Deny("canonical-main observation pin digest mismatch")
+        observation = load_json(_commit_text(admin_commit, record_path),
+                                "canonical-main observation")
+        if (observation.get("observation_type") != "CANONICAL_REF_SNAPSHOT"
+                or observation.get("source_ref") != "refs/remotes/origin/main"
+                or observation.get("commit_sha") != commit_sha
+                or observation.get("tree_sha") != tree_sha):
+            raise Deny("canonical-main observation pin disagrees with its record")
+        pins.add((commit_sha, tree_sha))
+    if len(pins) != 1:
+        raise Deny("canonical-main observations do not agree on one pinned base")
+    return pins.pop()
 
 
 def source_mutation_authorization(manifest, record, root_id, admin_commit,
                                   branch, transfers):
     if not root_id or not branch:
-        # A non-writer has no task packet, so compare against the fixed local
-        # canonical-main tracking ref. If it is absent, malformed, or not an
-        # ancestor, fail closed instead of treating a clean index as proof that
-        # the branch contains no committed source mutations.
+        # A non-writer has no task packet, so compare against the immutable
+        # canonical-main base pinned by the admin corpus. The mutable local
+        # tracking ref is deliberately ignored: repointing it must not move the
+        # admission comparison base. If no consistent pin exists, fail closed.
         try:
-            base_result = _run(["rev-parse", "--verify",
-                                "refs/remotes/origin/main^{commit}"])
+            base, pinned_tree = _pinned_canonical_main_base(manifest, admin_commit)
+            base_result = _run(["rev-parse", "--verify", base + "^{commit}"])
             if base_result.returncode != 0:
                 raise Deny("canonical-main comparison base is unavailable")
             base = base_result.stdout.strip()
             object_type = _run(["cat-file", "-t", base])
             if object_type.returncode != 0 or object_type.stdout.strip() != "commit":
                 raise Deny("canonical-main comparison base is not a commit")
+            tree_check = _run(["rev-parse", base + "^{tree}"])
+            if (tree_check.returncode != 0
+                    or tree_check.stdout.strip() != pinned_tree):
+                raise Deny("canonical-main comparison base tree is unavailable")
             ancestor = _run(["merge-base", "--is-ancestor", base, "HEAD"])
             if ancestor.returncode != 0:
                 raise Deny("canonical-main comparison base is not an ancestor of HEAD")

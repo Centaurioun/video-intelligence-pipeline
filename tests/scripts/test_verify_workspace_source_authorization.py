@@ -405,6 +405,7 @@ def build_authority(
     current_write_transfers=None,
     extra_files=None,
     extra_manifest_fields=None,
+    canonical_main_pin=True,
 ):
     """Build a synthetic authority tree mirroring real supported shapes.
 
@@ -517,6 +518,46 @@ def build_authority(
             },
         })
 
+    # P1/SNAP-04: the synthetic admin corpus carries a pinned canonical-main
+    # observation by default, mirroring the real v2 trust index. Tests that
+    # need a missing or stale pin pass canonical_main_pin=False/dict.
+    pin_entry = None
+    if canonical_main_pin and "root_h_mutation_base_v2" not in (extra_manifest_fields or {}):
+        pin_commit = must(repo, "rev-parse", "HEAD")
+        pin_tree = must(repo, "rev-parse", "HEAD^{tree}")
+        if isinstance(canonical_main_pin, dict):
+            pin_commit = canonical_main_pin.get("commit_sha", pin_commit)
+            pin_tree = canonical_main_pin.get("tree_sha", pin_tree)
+        observation_path = (
+            f"{AUTH_DIR}/root-h-mutation-base-observation-canonical-main-fixture.json"
+        )
+        observation = {
+            "schema_version": "root-h-mutation-base-observation.v1",
+            "record_type": "ROOT_H_MUTATION_BASE_OBSERVATION",
+            "record_id": "root-h-mutation-base-observation-canonical-main-fixture",
+            "observation_id": "obs-root-h-mutation-base-observation-canonical-main-fixture",
+            "observation_type": "CANONICAL_REF_SNAPSHOT",
+            "observed_at": "2026-10-23T16:28:58Z",
+            "source_ref": "refs/remotes/origin/main",
+            "commit_sha": pin_commit,
+            "tree_sha": pin_tree,
+            "issuer_id": "portfolio-worktree-admin",
+            "root_id": "root-h-mutation-base-observation-fixture",
+            "goal_id": "goal-root-h-mutation-base-observation-fixture",
+            "branch": "execution/root-h-mutation-base-observation-fixture",
+        }
+        observation_blob = write_json_blob(repo, observation)
+        write_json_file(repo, observation_path, observation)
+        auth_paths.append(observation_path)
+        pin_entry = {
+            "observation_id": observation["observation_id"],
+            "record_path": observation_path,
+            "record_blob_sha": observation_blob,
+            "record_type": "CANONICAL_REF_SNAPSHOT",
+            "commit_sha": pin_commit,
+            "tree_sha": pin_tree,
+        }
+
     base_record = {
         "schema_version": base_schema,
         "record_type": base_type,
@@ -626,6 +667,8 @@ def build_authority(
         "authority_normalization_amendments_20260925": amendments_entries,
     }
     manifest.update(extra_manifest_fields or {})
+    if pin_entry is not None:
+        manifest["root_h_mutation_base_v2"] = {"observations": [pin_entry]}
     for root_id, packet in task_packets.items():
         rel_packet = (
             ".orchestration/portfolios/execution-portfolio-20260924-v1/"
@@ -2826,10 +2869,16 @@ def test_guard_resolver_uses_no_network_and_fake_gh_is_used():
     embedded = open(SCRIPT_PATH).read()
     resolver = embedded.split("SOURCE-AUTH-PYTHON BEGIN")[1].split(
         "SOURCE-AUTH-PYTHON END")[0]
-    # Match actual command arguments, not field names such as
-    # observed_after_fresh_fetch in the immutable task packet.
-    assert not re.search(r"[\"'](?:ls-remote|fetch)[\"']", resolver)
-    assert not re.search(r"\bgh\s+repo\b", resolver)
+    # Network-ban breadth must be at least as strict as main (#130): no
+    # ls-remote/fetch command token and no `gh repo` invocation may appear in
+    # the resolver. The only permitted `fetch` occurrence is the immutable
+    # task-packet field name `observed_after_fresh_fetch`; strip that exact
+    # token before asserting the ban so a real network call cannot hide
+    # behind string formatting.
+    normalized = resolver.replace("observed_after_fresh_fetch", "")
+    assert "ls-remote" not in normalized
+    assert "fetch" not in normalized
+    assert not re.search(r"\bgh\s+repo\b", normalized)
 
 
 def test_mutation_gate_reports_historical_source_edit_without_current_write():
@@ -2933,6 +2982,35 @@ def test_mutation_gate_fails_closed_when_base_is_not_ancestor():
     assert rc != 0
 
 
+def test_mutation_gate_rejects_repointed_origin_main_selection():
+    """P1/SNAP-04: the declarative source_ref is resolved, not trusted."""
+    repo, path, _ = mutation_fixture()
+    empty = empty_tree(repo)
+    orphan = must(repo, "commit-tree", empty, "-m", "repointed origin/main")
+    run(repo, "update-ref", "refs/remotes/origin/main", orphan)
+    with open(os.path.join(repo, path), "w") as fh:
+        fh.write("after\n")
+
+    rc, out, err = run_script(repo)
+
+    assert "SOURCE-MUTATION-AUTH status=FAIL" in out
+    assert "mutation-base selection source ref is repointed" in out
+    assert rc != 0
+
+
+def test_mutation_gate_rejects_unresolvable_selection_source_ref():
+    repo, path, _ = mutation_fixture()
+    run(repo, "update-ref", "-d", "refs/remotes/origin/main")
+    with open(os.path.join(repo, path), "w") as fh:
+        fh.write("after\n")
+
+    rc, out, err = run_script(repo)
+
+    assert "SOURCE-MUTATION-AUTH status=FAIL" in out
+    assert "mutation-base selection source ref is not resolvable" in out
+    assert rc != 0
+
+
 def test_clean_non_writer_tree_does_not_claim_write_authority():
     repo = make_repo()
     track(repo, "src/gate0/existing.py", "baseline\n")
@@ -2967,8 +3045,47 @@ def test_no_root_denies_committed_historical_source_change():
 
 def test_no_root_fails_closed_without_canonical_main_comparison_ref():
     repo = make_repo()
-    build_authority(repo, baseline_files={"README.md": "baseline\n"})
+    build_authority(repo, baseline_files={"README.md": "baseline\n"},
+                    canonical_main_pin=False)
     run(repo, "update-ref", "-d", "refs/remotes/origin/main")
+
+    rc, out, err = run_script(repo)
+
+    assert "canonical-main comparison base is unavailable" in out
+    assert "SOURCE-MUTATION-AUTH status=FAIL" in out
+    assert rc != 0
+
+
+def test_no_root_uses_pinned_canonical_main_not_mutable_ref():
+    """P1/SNAP-04: a repointed mutable origin/main cannot move the base."""
+    repo = make_repo()
+    track(repo, "src/gate0/existing.py", "baseline\n")
+    run(repo, "commit", "-q", "-m", "source baseline")
+    pinned = must(repo, "rev-parse", "HEAD")
+    build_authority(repo, baseline_files={"gate0/existing.py": "baseline\n"})
+    # Point the mutable tracking ref at an unrelated orphan commit. Admission
+    # must keep comparing against the immutable corpus pin, not the live ref.
+    empty = empty_tree(repo)
+    orphan = must(repo, "commit-tree", empty, "-m", "repointed origin/main")
+    run(repo, "update-ref", "refs/remotes/origin/main", orphan)
+
+    rc, out, err = run_script(repo)
+
+    assert "SOURCE-MUTATION-AUTH status=PASS" in out
+    assert ("SOURCE-MUTATION-AUTH read-only-comparison-base-sha=" + pinned) in out
+    assert "SOURCE-MUTATION-AUTH unauthorized-change-count=0" in out
+    # A repointed tracking ref may legitimately trip an UNRELATED remote
+    # freshness check; admission itself must stay PASS.
+    assert "SOURCE-MUTATION-AUTH status=FAIL" not in out
+
+
+def test_no_root_fails_closed_when_corpus_pin_is_unavailable():
+    repo = make_repo()
+    build_authority(
+        repo,
+        baseline_files={"README.md": "baseline\n"},
+        canonical_main_pin={"commit_sha": "1" * 40, "tree_sha": "2" * 40},
+    )
 
     rc, out, err = run_script(repo)
 
@@ -3028,6 +3145,94 @@ def test_mutation_inventory_covers_commit_stage_worktree_untracked_rename_and_ho
     assert all(status == "AUTHORIZED_CURRENT" for path, status in statuses.items()
                if path != "src/gate0/glob[*].py")
     assert "SOURCE-MUTATION-AUTH status=FAIL" in out
+
+
+def test_mutation_inventory_rejects_skip_worktree_blind_spot():
+    """P2/ADM-11: a skip-worktree bit hides index state; fail closed."""
+    repo, path, _ = mutation_fixture()
+    run(repo, "update-index", "--skip-worktree", "--", path)
+
+    rc, out, err = run_script(repo)
+
+    assert "SOURCE-MUTATION-AUTH status=FAIL" in out
+    assert "source mutation inventory is blind to an index-flag path" in out
+    assert "skip-worktree" in out
+    assert rc != 0
+
+
+def test_mutation_inventory_rejects_assume_unchanged_blind_spot():
+    """P2/ADM-11: assume-unchanged hides worktree edits from the inventory."""
+    repo, path, _ = mutation_fixture()
+    run(repo, "update-index", "--assume-unchanged", "--", path)
+    with open(os.path.join(repo, path), "w") as fh:
+        fh.write("hidden edit\n")
+
+    rc, out, err = run_script(repo)
+
+    assert "SOURCE-MUTATION-AUTH status=FAIL" in out
+    assert "source mutation inventory is blind to an index-flag path" in out
+    assert "assume-unchanged" in out
+    assert rc != 0
+
+
+def test_mutation_inventory_covers_both_sides_of_a_committed_rename():
+    """P2/ADM-11: rename detection must never hide the deleted or added side."""
+    repo, path, _ = mutation_fixture()
+    destination = "src/gate9/renamed.py"
+    os.makedirs(os.path.dirname(os.path.join(repo, destination)), exist_ok=True)
+    run(repo, "mv", path, destination)
+    run(repo, "commit", "-q", "-m", "committed rename outside the domain")
+
+    rc, out, err = run_script(repo)
+
+    statuses = dict(mutation_path_lines(out))
+    # BOTH sides of the rename must be inventoried: the deleted original is
+    # evaluated (and stays authorized by its own domain) while the added
+    # destination outside the domain is unauthorized.
+    assert path in statuses
+    assert statuses[destination] == "UNAUTHORIZED"
+    assert "SOURCE-MUTATION-AUTH unauthorized-change-count=1" in out
+    assert rc != 0
+
+
+def test_mutation_inventory_covers_staged_only_and_worktree_deleted_paths():
+    """P2/ADM-11: staged-only additions and worktree deletions are evaluated."""
+    repo, path, _ = mutation_fixture()
+    staged = "src/gate9/staged.py"
+    os.makedirs(os.path.dirname(os.path.join(repo, staged)), exist_ok=True)
+    with open(os.path.join(repo, staged), "w") as fh:
+        fh.write("staged only\n")
+    run(repo, "add", "--", staged)
+    os.unlink(os.path.join(repo, path))
+
+    rc, out, err = run_script(repo)
+
+    observed = dict(mutation_path_lines(out))
+    assert observed[staged] == "UNAUTHORIZED"
+    assert path in observed
+    assert rc != 0
+
+
+def test_ignored_files_outside_src_do_not_regress_clean_checkout():
+    """P3/ADM-14: ignored artifacts outside src/ are not admission scope."""
+    repo = make_repo()
+    track(repo, "src/gate0/existing.py", "baseline\n")
+    run(repo, "commit", "-q", "-m", "source baseline")
+    build_authority(repo, baseline_files={"gate0/existing.py": "baseline\n"})
+    with open(os.path.join(repo, ".gitignore"), "w") as fh:
+        fh.write("docs/.DS_Store\n*.pyc\n")
+    os.makedirs(os.path.join(repo, "docs"))
+    with open(os.path.join(repo, "docs/.DS_Store"), "w") as fh:
+        fh.write("ignored\n")
+    with open(os.path.join(repo, "tools.pyc"), "w") as fh:
+        fh.write("ignored\n")
+
+    rc, out, err = run_script(repo)
+
+    assert "SOURCE-MUTATION-AUTH status=PASS" in out
+    assert "SOURCE-MUTATION-AUTH changed-path-count=0" in out
+    assert "SOURCE-MUTATION-AUTH unauthorized-change-count=0" in out
+    assert "unexpected source file exists outside authorized paths" not in err
 
 
 def test_mutation_inventory_rejects_invalid_utf8_git_path():
@@ -3664,276 +3869,6 @@ def test_mutation_v2_rejects_owner_acceptance_for_different_consumer():
     assert "SOURCE-MUTATION-AUTH status=FAIL" in out
     assert "accepted mutation-base registry identity mismatch: consumer_root_id" in out
     assert rc != 0
-
-def test_valid_owner_expansion_reaches_current():
-    """The real Root-D-shaped archetype still reaches AUTHORIZED_CURRENT."""
-    repo = _expansion_fixture({
-        "schema_version": EXPANSION_SCHEMA,
-        "record_type": EXPANSION_TYPE,
-        "portfolio_id": EXPANSION_PORTFOLIO,
-        "roots": [{"root_id": D_ROOT, "branch": D_BRANCH}],
-    })
-    rc, out, err = run_script(repo)
-    assert classes(out)["src/gate3/x.py"] == "AUTHORIZED_CURRENT"
-
-def test_owner_expansion_wrong_schema_denies():
-    repo = _expansion_fixture({
-        "schema_version": "wrong.v9",
-        "record_type": EXPANSION_TYPE,
-        "portfolio_id": EXPANSION_PORTFOLIO,
-        "roots": [{"root_id": D_ROOT, "branch": D_BRANCH}],
-    })
-    rc, out, err = run_script(repo)
-    assert classes(out)["src/gate3/x.py"] == "UNAUTHORIZED"
-
-def test_owner_expansion_wrong_record_type_denies():
-    repo = _expansion_fixture({
-        "schema_version": EXPANSION_SCHEMA,
-        "record_type": "NOT_AN_OWNER_EXPANSION",
-        "portfolio_id": EXPANSION_PORTFOLIO,
-        "roots": [{"root_id": D_ROOT, "branch": D_BRANCH}],
-    })
-    rc, out, err = run_script(repo)
-    assert classes(out)["src/gate3/x.py"] == "UNAUTHORIZED"
-
-def test_owner_expansion_wrong_branch_denies():
-    repo = _expansion_fixture({
-        "schema_version": EXPANSION_SCHEMA,
-        "record_type": EXPANSION_TYPE,
-        "portfolio_id": EXPANSION_PORTFOLIO,
-        "roots": [{"root_id": D_ROOT, "branch": "refs/heads/somewhere-else"}],
-    })
-    rc, out, err = run_script(repo)
-    assert classes(out)["src/gate3/x.py"] == "UNAUTHORIZED"
-
-def test_task_packet_root_id_mismatch_denies_current():
-    repo = make_repo()
-    witness = run(repo, "hash-object", "-w", "--stdin", input="w\n").stdout.strip()
-    slot, packet = positive_root_slot(G0_ROOT, G0_BRANCH, ["src/gate0/"],
-                                      witness_blob=witness)
-    packet["goal_dir"] = goal_dir_for(G0_ROOT)
-    packet["root_id"] = "root-someone-else"
-    build_authority(repo, baseline_files={"README.md": "r\n"},
-                    root_slots=[slot], task_packets={G0_ROOT: packet},
-                    process_index_blob={"gate0_rev18_authority": [
-                        {"role": "OWNER_IMPLEMENTATION_AUTHORIZATION",
-                         "blob_sha": witness}]})
-    track(repo, "src/gate0/x.py")
-    run(repo, "checkout", "-q", "-b", G0_BRANCH)
-    rc, out, err = run_script(repo)
-    assert classes(out)["src/gate0/x.py"] == "UNAUTHORIZED"
-
-def test_task_packet_root_branch_mismatch_denies_current():
-    repo = make_repo()
-    witness = run(repo, "hash-object", "-w", "--stdin", input="w\n").stdout.strip()
-    slot, packet = positive_root_slot(G0_ROOT, G0_BRANCH, ["src/gate0/"],
-                                      witness_blob=witness)
-    packet["goal_dir"] = goal_dir_for(G0_ROOT)
-    packet["root_branch"] = "refs/heads/somewhere-else"
-    build_authority(repo, baseline_files={"README.md": "r\n"},
-                    root_slots=[slot], task_packets={G0_ROOT: packet},
-                    process_index_blob={"gate0_rev18_authority": [
-                        {"role": "OWNER_IMPLEMENTATION_AUTHORIZATION",
-                         "blob_sha": witness}]})
-    track(repo, "src/gate0/x.py")
-    run(repo, "checkout", "-q", "-b", G0_BRANCH)
-    rc, out, err = run_script(repo)
-    assert classes(out)["src/gate0/x.py"] == "UNAUTHORIZED"
-
-def test_task_packet_unsupported_schema_denies_current():
-    repo = make_repo()
-    witness = run(repo, "hash-object", "-w", "--stdin", input="w\n").stdout.strip()
-    slot, packet = positive_root_slot(G0_ROOT, G0_BRANCH, ["src/gate0/"],
-                                      witness_blob=witness)
-    packet["goal_dir"] = goal_dir_for(G0_ROOT)
-    packet["schema_version"] = "execution-root-task-packet.v99"
-    build_authority(repo, baseline_files={"README.md": "r\n"},
-                    root_slots=[slot], task_packets={G0_ROOT: packet},
-                    process_index_blob={"gate0_rev18_authority": [
-                        {"role": "OWNER_IMPLEMENTATION_AUTHORIZATION",
-                         "blob_sha": witness}]})
-    track(repo, "src/gate0/x.py")
-    run(repo, "checkout", "-q", "-b", G0_BRANCH)
-    rc, out, err = run_script(repo)
-    assert classes(out)["src/gate0/x.py"] == "UNAUTHORIZED"
-
-def test_untracked_in_current_domain_is_unauthorized():
-    repo = make_repo()
-    witness = write_blob(repo, "w\n")
-    slot, packet = positive_root_slot(G0_ROOT, G0_BRANCH, ["src/gate0/"],
-                                      witness_blob=witness)
-    packet["goal_dir"] = goal_dir_for(G0_ROOT)
-    build_authority(
-        repo, baseline_files={"README.md": "r\n"},
-        root_slots=[slot], task_packets={G0_ROOT: packet},
-        process_index_blob={"gate0_rev18_authority": [
-            {"role": "OWNER_IMPLEMENTATION_AUTHORIZATION", "blob_sha": witness}]},
-    )
-    untracked(repo, "src/gate0/untracked.py")
-    run(repo, "checkout", "-q", "-b", G0_BRANCH)
-    rc, out, err = run_script(repo)
-    assert classes(out)["src/gate0/untracked.py"] == "UNAUTHORIZED"
-
-def test_real_gate0_chain_shape_is_traversable():
-    """Read the REAL admin authority and prove the chain shape exists."""
-    import subprocess as sp
-
-    def real(*args):
-        p = sp.run(["git", "-C", REPO_ROOT, *args], capture_output=True, text=True)
-        if p.returncode != 0:
-            raise AssertionError(f"git {' '.join(args)}: {p.stderr}")
-        return p.stdout
-
-    manifest = json.loads(real(
-        "show",
-        "origin/execution/execution-portfolio-20260924-v1/bootstrap:"
-        ".orchestration/portfolios/execution-portfolio-20260924-v1/manifest.json",
-    ))
-    slot = next(s for s in manifest["root_slots"] if s["root_id"] == G0_ROOT)
-    assert slot["root_branch"] == G0_BRANCH
-    packet = json.loads(real(
-        "show",
-        "origin/execution/execution-portfolio-20260924-v1/bootstrap:" + slot["task_packet"],
-    ))
-    assert packet["exclusive_write_paths_or_domains"]
-    witness = slot["gate0_authority"]["owner_implementation_authorization_blob"]
-    assert real("cat-file", "-t", witness).strip() == "blob"
-    index = json.loads(real(
-        "show",
-        "origin/execution/execution-portfolio-20260924-v1/bootstrap:"
-        ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/"
-        "process-authority-refs.json",
-    ))
-    roles = {e["role"]: e["blob_sha"] for e in index["gate0_rev18_authority"]}
-    assert roles["OWNER_IMPLEMENTATION_AUTHORIZATION"] == witness
-
-def test_real_root_d_expansion_shape_is_traversable():
-    """H-P2-4: prove the second archetype exists in REAL admin authority.
-
-    The Root-D-style witness must be a supported owner-expansion record naming
-    the resolved root AND branch, not merely any document with a `roots` list.
-    """
-    import subprocess as sp
-
-    ADMIN = "origin/execution/execution-portfolio-20260924-v1/bootstrap:"
-
-    def real(*args):
-        p = sp.run(["git", "-C", REPO_ROOT, *args], capture_output=True, text=True)
-        if p.returncode != 0:
-            raise AssertionError(f"git {' '.join(args)}: {p.stderr}")
-        return p.stdout
-
-    manifest = json.loads(real("show", ADMIN + MANIFEST_REL))
-    slot = next(s for s in manifest["root_slots"] if s["root_id"] == D_ROOT)
-    assert slot["root_branch"] == D_BRANCH
-
-    packet = json.loads(real("show", ADMIN + slot["task_packet"]))
-    assert packet["root_id"] == slot["root_id"]
-    assert packet["root_branch"] == slot["root_branch"]
-    assert packet["authorized_by_owner_on"]
-    assert packet["exclusive_write_paths_or_domains"]
-
-    expansion = json.loads(real("show", ADMIN + packet["authorization_ref"]))
-    assert expansion["schema_version"] == EXPANSION_SCHEMA
-    assert expansion["record_type"] == EXPANSION_TYPE
-    assert expansion["portfolio_id"] == EXPANSION_PORTFOLIO
-    matching = [e for e in expansion["roots"]
-                if e.get("root_id") == slot["root_id"]
-                and e.get("branch") == slot["root_branch"]]
-    assert matching, "the real expansion record must name the resolved root+branch"
-
-def test_real_amendment_records_match_manifest_identity():
-    """H-P2-3: the REAL manifest and amendment records agree on identity."""
-    import subprocess as sp
-
-    ADMIN = "origin/execution/execution-portfolio-20260924-v1/bootstrap:"
-
-    def real(*args):
-        p = sp.run(["git", "-C", REPO_ROOT, *args], capture_output=True, text=True)
-        if p.returncode != 0:
-            raise AssertionError(f"git {' '.join(args)}: {p.stderr}")
-        return p.stdout
-
-    manifest = json.loads(real("show", ADMIN + MANIFEST_REL))
-    entries = manifest["authority_normalization_amendments_20260925"]
-    assert entries, "the real manifest must list amendments"
-    seen = []
-    for entry in entries:
-        assert entry["record_schema_version"] == AMEND_SCHEMA
-        assert entry["record_type"] == AMEND_TYPE
-        assert entry["status"] == STATUS_OK
-        assert isinstance(entry["record_id"], str) and entry["record_id"]
-        assert type(entry["amendment_ordinal"]) is int
-        assert entry["amendment_ordinal"] >= 1
-        if seen:
-            assert entry["amendment_ordinal"] > seen[-1]
-        seen.append(entry["amendment_ordinal"])
-        record = json.loads(real("show", ADMIN + entry["record_path"]))
-        assert record["record_id"] == entry["record_id"]
-        assert record["amendment_ordinal"] == entry["amendment_ordinal"]
-        assert (record.get("amends") or {}).get("amended_record_blob_sha") == \
-            entry["amends_record_blob_sha"]
-    assert seen[0] >= 1 and all(current > previous
-                                for previous, current in zip(seen, seen[1:])), seen
-
-def test_guard_cli_accepts_only_documented_forms():
-    """GUARD: operational CLI is unchanged."""
-    repo = make_repo()
-    witness = write_blob(repo, "w\n")
-    slot, packet = positive_root_slot(G0_ROOT, G0_BRANCH, ["src/gate0/"],
-                                      witness_blob=witness)
-    packet["goal_dir"] = goal_dir_for(G0_ROOT)
-    build_authority(repo, baseline_files={"README.md": "r\n"},
-                    root_slots=[slot], task_packets={G0_ROOT: packet},
-                    process_index_blob={"gate0_rev18_authority": [
-                        {"role": "OWNER_IMPLEMENTATION_AUTHORIZATION",
-                         "blob_sha": witness}]})
-    rc, out, err = run_script(repo, "--require-pushed")
-    assert "usage:" not in err
-    for bad in ("--authority-ref", "--root-id", "--manifest",
-                "--authority-file", "--authority-record", "--freshness"):
-        rc, out, err = run_script(repo, bad)
-        assert rc == 2, bad
-        assert "usage:" in err
-
-def test_guard_unrelated_checks_still_execute():
-    """GUARD: unrelated verifier checks remain present and independent."""
-    repo = make_repo()
-    build_authority(repo, baseline_files={"README.md": "r\n"})
-    rc, out, err = run_script(repo)
-    combined = out + err
-    # Each assertion below names a check that must SURVIVE. A generic substring
-    # shared by pass and fail text is not acceptable evidence, so every string
-    # here is specific to one unrelated check.
-    for marker in (
-        "local branch is",                      # branch/main check
-        "valid local Git repository",           # git-repository check
-        "origin is unexpected or missing",      # origin URL check
-        "authoritative v1.0 report hash mismatch",   # report-integrity hash
-        "GitHub repository visibility is private",   # gh/network check
-        "high-confidence secret scan",          # secret scan
-        "Phase-0.5 first-wave memo count",      # memo counts
-        "D28 threshold lifecycle",              # decision register
-        "Gate-0 sampling schedule",             # sampling arithmetic
-    ):
-        assert marker in combined, marker
-    assert "not a valid local Git repository" not in combined
-
-def test_guard_resolver_uses_no_network_and_fake_gh_is_used():
-    """GUARD: the resolver is local-only; the fake gh shim satisfies the
-    unrelated gh check. Never invoke a real gh."""
-    repo = make_repo()
-    build_authority(repo, baseline_files={"README.md": "r\n"})
-    rc, out, err = run_script(repo)
-    assert "SOURCE-AUTH admin-commit=" in out
-    assert "remote-freshness=NOT_OBSERVED" in out
-    combined = out + err
-    assert "GitHub repository visibility is private" in combined
-    embedded = open(SCRIPT_PATH).read()
-    resolver = embedded.split("SOURCE-AUTH-PYTHON BEGIN")[1].split(
-        "SOURCE-AUTH-PYTHON END")[0]
-    assert not re.search(r"_run\(\s*\[\s*['\"](?:ls-remote|fetch)['\"]", resolver)
-    assert not re.search(r"\bgh\s+repo\b", resolver)
 
 
 if __name__ == "__main__":
