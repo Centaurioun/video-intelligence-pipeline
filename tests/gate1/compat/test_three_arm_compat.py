@@ -53,16 +53,18 @@ def _case():
         for arm, descriptor in zip(ARMS, descriptors)
     ]
     manifest["provenance"]["config_digest"] = "b" * 64
+    b07_states = [
+        {"metric_id": "recall_at_5", "status": "NOT_COMPUTABLE",
+         "reason": "POOLED_GROUND_TRUTH"},
+        {"metric_id": "ndcg_at_10", "status": "NOT_COMPUTABLE",
+         "reason": "METRIC_NOT_IMPLEMENTED"},
+    ]
     pair_contract = deepcopy(contract)
     pair_contract["policy_eligibility"] = dict(zip(ARMS, ("policy_a", "policy_b", "policy_c")))
+    pair_contract["b07_metric_states"] = deepcopy(b07_states)
     envelope = {"schema_version": 2, "execution_mode": "SYNTHETIC", "arm_ids": list(ARMS),
                 "pair_contract_template": pair_contract,
-                "b07_metric_states": [
-                    {"metric_id": "recall_at_5", "status": "NOT_COMPUTABLE",
-                     "reason": "POOLED_GROUND_TRUTH"},
-                    {"metric_id": "ndcg_at_10", "status": "NOT_COMPUTABLE",
-                     "reason": "METRIC_NOT_IMPLEMENTED"},
-                ]}
+                "b07_metric_states": deepcopy(b07_states)}
 
     rankings = {
         ARMS[0]: (_row(ARMS[0], "candidate-1", 2, "space-v1"),

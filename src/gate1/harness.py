@@ -302,6 +302,7 @@ def build_three_arm_compat_report(
     pair_reports: list[dict[str, Any]] = []
     for pair_index, pair in enumerate(CHARTER_PAIRS):
         pair_contract = deepcopy(dict(template))
+        pair_contract.pop("b07_metric_states", None)
         pair_contract["comparison_id"] = f"{base_comparison_id}:pair-{pair_index + 1}"
         pair_contract["arm_ids"] = list(pair)
         pair_contract["policy_eligibility"] = {arm: eligibility[arm] for arm in pair
@@ -921,13 +922,12 @@ def run_generated_case(case_id: str, output_root: Path) -> Path:
     return destination
 
 
-def run_generated_three_arm_case(case_id: str, output_root: Path) -> Path:
-    """Run one generated case through the accepted three-arm adapter.
+def build_generated_three_arm_inputs(case_id: str) -> dict[str, Any]:
+    """Build schema-closed three-arm inputs for one executable generated case.
 
-    The third charter arm is a deterministic synthetic projection of the
-    generated second arm. No runtime is dispatched and no winner is selected.
-    The report is written only after all case, pair, and adapter validation
-    succeeds.
+    Non-executable generated cases are refused before any output path is
+    touched. The returned compatibility contract is validated against
+    ``schemas/gate1_compat_v2/three_arm_compat_contract.json`` by the tests.
     """
     case = get_case(case_id)
     if case_id not in _ALLOWED_CASES:
@@ -976,7 +976,11 @@ def run_generated_three_arm_case(case_id: str, output_root: Path) -> Path:
 
     pair_template = _json_copy(contract_data)
     pair_template["comparison_id"] = f"generated-three-arm-{case_id}"
+    # S-08: the embedded template must be one frozen charter pair and its
+    # policy keys must match the charter arms (not the source fixture arms).
+    pair_template["arm_ids"] = list(CHARTER_PAIRS[0])
     pair_template["policy_eligibility"] = policy_by_charter
+    pair_template["b07_metric_states"] = _json_copy(B07_NOT_COMPUTABLE)
 
     source_inputs = manifest["candidate_production_inputs"]
     declarations = [
@@ -1036,6 +1040,30 @@ def run_generated_three_arm_case(case_id: str, output_root: Path) -> Path:
         replace(Judgment(**row), evidence_class=JUDGMENT_EVIDENCE_CLASS)
         for row in _json_copy(case["judgments"])
     ]
+    return {
+        "fixture_id": case_id,
+        "contract": compat_contract,
+        "descriptors": descriptors,
+        "policies": policies,
+        "run_manifest": manifest,
+        "rankings_by_arm": rankings_by_arm,
+        "judgments": judgments,
+        "failures": _json_copy(case["failures"]),
+        "query_ids": case["production"]["query_ids"],
+        "arm_sources": arm_sources,
+    }
+
+
+def run_generated_three_arm_case(case_id: str, output_root: Path) -> Path:
+    """Run one generated case through the accepted three-arm adapter.
+
+    The third charter arm is a deterministic synthetic projection of the
+    generated second arm. No runtime is dispatched and no winner is selected.
+    The report is written only after all case, pair, and adapter validation
+    succeeds.
+    """
+    inputs = build_generated_three_arm_inputs(case_id)
+    arm_sources = inputs["arm_sources"]
     runtime_derivations = [
         {
             "arm_id": CHARTER_ARMS[index],
@@ -1045,18 +1073,18 @@ def run_generated_three_arm_case(case_id: str, output_root: Path) -> Path:
         for index in range(len(CHARTER_ARMS))
     ]
     report = build_three_arm_compat_report(
-        compat_contract,
-        descriptors,
-        policies,
-        manifest,
-        rankings_by_arm,
-        judgments,
-        _json_copy(case["failures"]),
-        query_ids=case["production"]["query_ids"],
-        fixture_id=case_id,
+        inputs["contract"],
+        inputs["descriptors"],
+        inputs["policies"],
+        inputs["run_manifest"],
+        inputs["rankings_by_arm"],
+        inputs["judgments"],
+        inputs["failures"],
+        query_ids=inputs["query_ids"],
+        fixture_id=inputs["fixture_id"],
         code_sha=gate1_code_sha(),
         arm_derivations=runtime_derivations,
-        synthetic_fault=manifest["synthetic_fault"],
+        synthetic_fault=inputs["run_manifest"]["synthetic_fault"],
     )
 
     destination = Path(output_root)

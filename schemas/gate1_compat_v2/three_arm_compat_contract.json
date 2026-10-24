@@ -8,7 +8,8 @@
     "schema_version",
     "execution_mode",
     "arm_ids",
-    "pair_contract_template"
+    "pair_contract_template",
+    "b07_metric_states"
   ],
   "properties": {
     "schema_version": {
@@ -46,7 +47,8 @@
         "tie_rule",
         "retry_policy",
         "resource_budget",
-        "owner_approval_ref"
+        "owner_approval_ref",
+        "b07_metric_states"
       ],
       "properties": {
         "comparison_id": {
@@ -54,10 +56,7 @@
           "minLength": 1
         },
         "execution_mode": {
-          "enum": [
-            "SYNTHETIC",
-            "REAL"
-          ]
+          "const": "SYNTHETIC"
         },
         "question": {
           "type": "string",
@@ -95,14 +94,26 @@
           "minProperties": 1
         },
         "arm_ids": {
-          "type": "array",
-          "items": {
-            "type": "string",
-            "minLength": 1
-          },
-          "minItems": 2,
-          "maxItems": 2,
-          "uniqueItems": true
+          "oneOf": [
+            {
+              "const": [
+                "VIP_V1_BASE",
+                "VIP_V2_BASE"
+              ]
+            },
+            {
+              "const": [
+                "VIP_V1_BASE",
+                "VIP_V2_SO400M"
+              ]
+            },
+            {
+              "const": [
+                "VIP_V2_BASE",
+                "VIP_V2_SO400M"
+              ]
+            }
+          ]
         },
         "operation": {
           "enum": [
@@ -120,8 +131,7 @@
           ],
           "properties": {
             "metric_id": {
-              "type": "string",
-              "minLength": 1
+              "const": "macro_hit_at_1"
             },
             "k": {
               "type": "integer",
@@ -200,12 +210,21 @@
         },
         "policy_eligibility": {
           "type": "object",
-          "additionalProperties": false,
-          "patternProperties": {
-            "^[A-Za-z0-9._:-]+$": {
-              "type": "string",
-              "minLength": 1
-            }
+          "required": [
+            "VIP_V1_BASE",
+            "VIP_V2_BASE",
+            "VIP_V2_SO400M"
+          ],
+          "propertyNames": {
+            "enum": [
+              "VIP_V1_BASE",
+              "VIP_V2_BASE",
+              "VIP_V2_SO400M"
+            ]
+          },
+          "additionalProperties": {
+            "type": "string",
+            "minLength": 1
           }
         },
         "tie_rule": {
@@ -241,15 +260,49 @@
         "owner_approval_ref": {
           "type": "string",
           "minLength": 1
+        },
+        "b07_metric_states": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 2,
+          "uniqueItems": true,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "metric_id",
+              "status",
+              "reason"
+            ],
+            "properties": {
+              "metric_id": {
+                "enum": [
+                  "recall_at_5",
+                  "ndcg_at_10"
+                ]
+              },
+              "status": {
+                "const": "NOT_COMPUTABLE"
+              },
+              "reason": {
+                "enum": [
+                  "POOLED_GROUND_TRUTH",
+                  "METRIC_NOT_IMPLEMENTED"
+                ]
+              }
+            }
+          }
         }
       }
     },
     "b07_metric_states": {
       "type": "array",
+      "minItems": 2,
+      "maxItems": 2,
+      "uniqueItems": true,
       "items": {
         "$ref": "#/$defs/metricState"
-      },
-      "default": []
+      }
     }
   },
   "$defs": {
@@ -263,15 +316,19 @@
       ],
       "properties": {
         "metric_id": {
-          "type": "string",
-          "minLength": 1
+          "enum": [
+            "recall_at_5",
+            "ndcg_at_10"
+          ]
         },
         "status": {
           "const": "NOT_COMPUTABLE"
         },
         "reason": {
-          "type": "string",
-          "minLength": 1
+          "enum": [
+            "POOLED_GROUND_TRUTH",
+            "METRIC_NOT_IMPLEMENTED"
+          ]
         }
       }
     }
