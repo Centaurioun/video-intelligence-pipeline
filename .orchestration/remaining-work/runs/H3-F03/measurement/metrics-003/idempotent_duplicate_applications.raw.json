@@ -1,0 +1,1 @@
+[{"metric_id":"idempotent_duplicate_applications","repetition":1,"unit":"applications","value":1.0},{"metric_id":"idempotent_duplicate_applications","repetition":2,"unit":"applications","value":1.0}]
