@@ -4,6 +4,8 @@
 
 **Repair revision:** r2 documentation-repair candidate (BQ register run-20261020-root-d-gate1-prep-repair)
 
+**Repair overlay:** R5 DECISION_MATRIX docs-stream repair set (M-01..M-05, S-01, S-02, S-04, S-05); pack state `REPAIRED_PROPOSED`, still `NOT_AUTHORIZED_FOR_EXECUTION`
+
 ## Usage
 
 Complete before final winner interpretation.
@@ -24,7 +26,7 @@ Any unresolved Critical issue blocks a winner decision.
 - [ ] A03 Framing coverage is documented.
 - [ ] A04 Lighting/stage-density coverage is documented.
 - [ ] A05 Domain/style coverage is documented.
-- [ ] A06 No near-duplicate family dominates source count.
+- [ ] A06 No near-duplicate family dominates source count, verified by the **computed** duplicate control (`near_duplicate_control_status` = `COMPUTED_PASS`), not by self-declaration (M-05).
 - [ ] A07 No single source dominates total duration/sample count without predeclared handling.
 - [ ] A08 Source exclusions and reasons are preserved.
 - [ ] A09 Protected-media authorization covers every selected source.
@@ -60,7 +62,11 @@ Any unresolved Critical issue blocks a winner decision.
 - [ ] D07 Reviewer identity/expertise limitations documented.
 - [ ] D08 Specialized movement terms do not exceed what single-frame evidence supports.
 - [ ] D09 Unjudged pooled items were not silently treated as exhaustive ground truth.
-- [ ] D10 Reviewer-agreement diagnostics were computed before adjudication when multiple reviewers were available.
+- [ ] D10 Krippendorff alpha and weighted kappa were computed before adjudication, overall and per language, and the frozen `iaa_acceptance_floor` was applied (M-01).
+- [ ] D11 The minimum independent reviewer count was met, and the adjudicated-share floor was applied (`adjudicated_dispute_share` = 1.00; `adjudicated_pooled_item_share` >= `adjudicated_share_floor`) (M-02).
+- [ ] D12 Every annotator's qualification/calibration, TR+EN language competence, independence attestation, and conflict-of-interest declaration is recorded in the staffing receipt (M-03).
+- [ ] D13 The TR/EN intra-pair annotation-consistency diagnostic was computed (`pair_binary_agreement` / graded mean absolute difference against `pair_consistency_floor`) (M-04).
+- [ ] D14 Translation equivalence is attested for every matched pair before any cross-language guardrail is used; unattested pairs are `NOT_APPLICABLE_UNATTESTED` (S-02).
 
 ## E. Metric Bias
 
@@ -74,6 +80,8 @@ Any unresolved Critical issue blocks a winner decision.
 - [ ] E08 Winner thresholds/formulas match the frozen B13 version.
 - [ ] E09 Actual denominator-derived practical-equivalence/guardrail bands were frozen in B16 before comparative interpretation.
 - [ ] E10 Bootstrap resampling used `analysis_cluster_id`, preserving matched-language pairs within clusters.
+- [ ] E11 `mde_success5` was computed from the frozen counts and is <= `success5_band`; differences inside ±`mde_success5` are reported as `INDETERMINATE_PRECISION` (S-05).
+- [ ] E12 Practical-equivalence bands are reported as governance thresholds, never as statistical significance; every band is strictly wider than one query (S-05).
 
 ## F. Operational Benchmark Bias
 
@@ -113,6 +121,7 @@ Any unresolved Critical issue blocks a winner decision.
 - [ ] I03 Turkish/English candidate ordering compared.
 - [ ] I04 Pooled vs exhaustive/target-set subsets compared.
 - [ ] I05 Winner is not driven by one anomalous query/source without explicit acknowledgment.
+- [ ] I06 The leave-one-query sensitivity trigger is operational: every single-query and single-source removal was actually recomputed through the full B13 Step 0–9 path, and any flip forced `INCONCLUSIVE_NEW_BENCHMARK_REQUIRED` (S-04).
 
 ## J. Identity, Judgment, and Envelope Integrity
 
@@ -122,6 +131,9 @@ Any unresolved Critical issue blocks a winner decision.
 - [ ] J04 Envelope mismatch checked: `ENVELOPE_EQUAL` evaluated for all three pairs; any `ENVELOPE_MISMATCH` voids cost comparison and is disclosed (`BQ-08`).
 - [ ] J05 Conflicting effective judgments checked: no `(query_id, sample_id)` carries two conflicting effective grades (`BQ-02`, `BQ-05`).
 - [ ] J06 Unjudged retrieved hits checked: every retrieved hit carries a defined `judgment_status` (`JUDGED` or `NOT_JUDGABLE`) and no query result reports `judgment_join_status=JOIN_FAILED`; `NOT_JUDGABLE` items are excluded from `N_common`, never imputed 0 (`BQ-02`, `BQ-05`).
+- [ ] J07 Held-out pool is source-disjoint from the visible corpus: intersection count = 0 and `held_out_source_disjointness` = `COMPUTED_DISJOINT`; no "unseen"/"held-out-source" claim is made otherwise (S-01).
+- [ ] J08 Near-duplicate control is computed and recorded (`near_duplicate_control_status`, algorithm, thresholds, group count, duplicate fraction); a self-declared status is not accepted (M-05).
+- [ ] J09 `ENVELOPE_MISMATCH` handling follows the single B13 Step 10 rule; no second, contradictory definition is applied (S-03).
 
 ## Final Bias Status
 

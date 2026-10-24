@@ -1,6 +1,9 @@
 schema_version: 1
 template_state: TEMPLATE
 execution_authorized: false
+# Repair overlay: R5 DECISION_MATRIX docs-stream repair set (M-05 computed duplicate
+# control, S-01 source-disjoint held-out pool); pack state REPAIRED_PROPOSED,
+# still NOT_AUTHORIZED_FOR_EXECUTION.
 
 benchmark:
   benchmark_id: "<FILL_AFTER_BENCHMARK_FREEZE>"
@@ -59,8 +62,21 @@ heldout_and_disjointness:
     heldout_source_ids:
       - "<PSEUDONYMOUS_SOURCE_ID>"
   duplicate_group_non_straddle_rule: "TRUE_ONLY_OR_LEDGERED_EXCEPTION"
+  held_out_source_disjointness: "<COMPUTED_DISJOINT_OR_COMPUTED_OVERLAP>"  # S-01 required; COMPUTED_OVERLAP is not-adequate and blocks the run
+  heldout_visible_source_intersection_count: "<INTEGER_REQUIRED_ZERO>"  # S-01 required; must be 0
   prior_use_registry_digest: "<SHA256_HEX_64_VIP_C14N_V1>"
   heldout_pool_digest: "<SHA256_HEX_64_VIP_C14N_V1>"
+
+duplicate_control:
+  # M-05: near-duplicate control is computed and mandatory; a self-declared
+  # duplicate_group or status is invalid.
+  method: "<COMPUTED_PHASH_SSIM_AND_DURATION_COMPARISON>"
+  phash_max_hamming: "<PROVISIONAL_DESIGN; OWNER_DECISION_PENDING; frozen at B16 pre-execution freeze after real corpus inspection>"
+  ssim_min: "<PROVISIONAL_DESIGN; OWNER_DECISION_PENDING; frozen at B16 pre-execution freeze after real corpus inspection>"
+  frame_positions_definition: "<FROZEN_DECODED_FRAME_POSITION_SET>"
+  duplicate_group_count: "<INTEGER>"
+  duplicate_media_fraction: "<SHARE_OF_CANDIDATE_SOURCES_IN_MULTI_MEMBER_GROUPS>"
+  near_duplicate_control_status: "<COMPUTED_PASS_OR_COMPUTED_FAIL>"  # self-declared status is invalid
 
 coverage_summary:
   performance_structure:
@@ -82,7 +98,7 @@ coverage_summary:
 
 sources:
   - source_id: "SRC001"
-    source_revision_or_digest: "<AUTHORIZED_REPRODUCIBILITY_VALUE>"  # N3 PROVISIONAL_DESIGN; OWNER_DECISION_PENDING; must be a real hash at freeze
+    source_revision_or_digest: "<AUTHORIZED_REPRODUCIBILITY_VALUE>"  # N3 PROVISIONAL_DESIGN; OWNER_DECISION_PENDING; must be a real hash at freeze. M-06 byte-bound source-media content identity remains an OWNER_DECISION_PENDING item; do not substitute a self-chosen identity scheme here.
     private_identity_receipt_reference: "<REFERENCE_TO_AUTHORIZED_PRIVATE_MANIFEST_NOT_A_LOCAL_PATH>"
     protected_locator_committable: false
     duration_seconds: "<MEASURED_VALUE>"
@@ -95,7 +111,7 @@ sources:
     visual_condition_tags:
       - "<LIGHTING_STAGE_DENSITY_OR_OTHER_PREDECLARED_TAG>"
     inclusion_rationale: "<WHY_THIS_SOURCE_ADDS_COVERAGE>"
-    duplicate_group: "<NONE_OR_PSEUDONYMOUS_GROUP_ID>"
+    duplicate_group: "<COMPUTED_GROUP_ID_OR_NONE>"  # computed by duplicate_control (M-05); never self-declared
     frozen_sample_count: "<INTEGER>"  # >= 8 per source PROVISIONAL_DESIGN; OWNER_DECISION_PENDING; no source > 25% share PROVISIONAL_DESIGN
     sample_plan_reference: "<B17_COMPATIBLE_SAMPLE_PLAN_REFERENCE>"
     notes: "<OPTIONAL_NON_SENSITIVE_NOTES>"

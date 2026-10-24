@@ -3,6 +3,8 @@
 **Information state:** `INFERRED_DESIGN` + `REVERIFY_AT_V1_COMPLETION` + `NOT_AUTHORIZED_FOR_EXECUTION`
 **Repair revision:** r2 documentation-repair candidate (BQ register run-20261020-root-d-gate1-prep-repair)
 
+**Repair overlay:** R5 DECISION_MATRIX docs-stream repair set (M-05 computed duplicate control, S-01 source-disjoint held-out pool, S-05 precision link); pack state `REPAIRED_PROPOSED`, still `NOT_AUTHORIZED_FOR_EXECUTION`
+
 ## Purpose
 
 Create a small benchmark corpus that is representative enough to expose meaningful retrieval differences without indexing the complete archive.
@@ -58,6 +60,8 @@ The frozen sample plan must contain **>= 80 samples**, targeting **240–480 sam
 ### A7 — Minimum query count
 
 The frozen query set must contain **>= 20 queries**.
+
+A7 is a feasibility floor, not a precision guarantee. The frozen count must also satisfy the precision requirement in `B07`: `mde_success5 <= success5_band` at the frozen count (`B07` §Precision Target and Minimum Detectable Effect). If it does not, the query set must be enlarged (new benchmark version) or the band policy must be explicitly decided by the Owner before freeze; the benchmark may not proceed `UNDERPOWERED_FOR_BAND`.
 
 ### A8 — Minimum analysis clusters
 
@@ -157,15 +161,24 @@ Include both:
 
 ## Duplicate Control
 
-Avoid overrepresenting near-duplicate sources.
+Near-duplicate media control is **mandatory and metric-based**. It is never self-declared from filenames, metadata, or unstated reviewer belief.
 
-If multiple files are:
+### Computed near-duplicate detection
 
-- alternate encodes of the same performance;
-- near-identical camera exports;
-- repeated exports of the same source;
+Before the sampling freeze, compute a near-duplicate similarity matrix over the candidate source set:
 
-record the relationship and normally select one unless the duplicate relationship is itself a planned robustness factor.
+- **Perceptual hash:** pHash over a fixed, predeclared set of decoded frames at the frozen candidate sample positions; similarity = Hamming distance between hashes.
+- **Structural similarity:** frame-level SSIM over the same decoded positions.
+- **Duration/timebase comparison:** sources whose duration and timebase are incompatible cannot be near-duplicates of one another and are not forced into a group.
+
+Sources whose similarity exceeds the frozen thresholds are clustered into a computed `duplicate_group_id`. The thresholds `duplicate_phash_max_hamming` and `duplicate_ssim_min`, and the frame-position definition, are `PROVISIONAL_DESIGN` + `OWNER_DECISION_PENDING` (M-05) and are frozen at the B16 pre-execution freeze after real corpus inspection.
+
+### Mandatory outcomes
+
+- `duplicate_group` in the corpus manifest (B02) is the **computed** group ID, never a self-declared value.
+- From each computed duplicate group exactly one member contributes to the frozen sample plan, unless the duplicate relationship is itself a predeclared robustness factor — in that case all members are retained together and their sensitivity effect is computed and recorded.
+- The freeze receipt records `duplicate_detection_algorithm`, `duplicate_detection_thresholds`, `duplicate_group_count`, `duplicate_media_fraction` (share of candidate sources belonging to a multi-member group), and `near_duplicate_control_status` ∈ {`COMPUTED_PASS`, `COMPUTED_FAIL`}. A self-declared status, or a status without the computed inputs, is invalid.
+- A source whose duplicate relationship cannot be determined (for example a decode failure) is `DUPLICATE_CONTROL_UNDETERMINED`; it is excluded or the run is blocked, and it is never assumed unique.
 
 ## Source-Disjointness and Held-Out Declaration
 
@@ -194,13 +207,25 @@ A held-out pool is reserved **before** annotation and remains unopened until the
 - reserved held-out sources and samples are marked in the sample plan and are **not opened** for query design, annotation, tuning, or candidate inspection before the primary analysis is frozen;
 - the held-out pool is selected without reference to candidate outputs.
 
+### Source-level disjointness from the visible corpus (S-01)
+
+The held-out pool must be **source-disjoint** from the visible corpus, computed over the frozen source identities and the computed duplicate groups:
+
+- `heldout_source_ids ∩ visible_source_ids = ∅`;
+- `heldout_visible_source_intersection_count = 0`;
+- no duplicate group straddles the boundary, so no held-out source shares a computed duplicate group with a visible source.
+
+The receipt records `held_out_source_disjointness` ∈ {`COMPUTED_DISJOINT`, `COMPUTED_OVERLAP`} plus the intersection count. `COMPUTED_OVERLAP` is a not-adequate condition: the run is INVALID and cannot be used for winner selection.
+
+**Language use.** The word "unseen" / "held-out" may describe material only when the source-disjointness check above is `COMPUTED_DISJOINT`. Held-out material that shares a source with the visible corpus is a disjoint *sample* split, must be labeled as such, and cannot be presented as unseen-source evidence.
+
 ### Duplicate-group non-straddle rule
 
-A duplicate group (alternate encodes, near-identical exports, repeated exports of one performance) may not straddle the held-out boundary: either the whole duplicate group is held out, or none of it is. Straddling would leak the held-out performance into the visible corpus.
+A computed duplicate group (alternate encodes, near-identical exports, repeated exports of one performance) may not straddle the held-out boundary: either the whole duplicate group is held out, or none of it is. Straddling would leak the held-out performance into the visible corpus.
 
 ### Digests
 
-`prior_use_registry_digest` and `heldout_pool_digest` are computed over the canonicalized registry and held-out pool (`sha256`, `vip-c14n-v1`) and recorded in the freeze receipt. Changing either after freeze creates a new corpus version.
+`prior_use_registry_digest`, `heldout_pool_digest` and the computed duplicate-control inputs (algorithm, thresholds, group assignment) are computed over the canonicalized structures (`sha256`, `vip-c14n-v1`) and recorded in the freeze receipt. Changing any of them after freeze creates a new corpus version.
 
 ## Inclusion Criteria
 
@@ -326,6 +351,13 @@ N_common_turkish_queries:
 estimand_plan:
 prior_use_registry_digest:
 heldout_pool_digest:
+held_out_source_disjointness:
+heldout_visible_source_intersection_count:
+duplicate_detection_algorithm:
+duplicate_detection_thresholds:
+duplicate_group_count:
+duplicate_media_fraction:
+near_duplicate_control_status:
 sampling_policy_id:
 corpus_manifest_digest:
 sample_plan_digest:

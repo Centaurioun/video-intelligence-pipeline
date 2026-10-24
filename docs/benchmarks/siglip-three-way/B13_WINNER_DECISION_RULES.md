@@ -4,6 +4,8 @@
 
 **Repair revision:** r2 documentation-repair candidate (BQ register run-20261020-root-d-gate1-prep-repair)
 
+**Repair overlay:** R5 DECISION_MATRIX docs-stream repair set (M-09 precedence, S-02 guardrail gate, S-03 single ENVELOPE_MISMATCH rule, S-04 operationalized sensitivity trigger, S-05 band floor and precision statement); pack state `REPAIRED_PROPOSED`, still `NOT_AUTHORIZED_FOR_EXECUTION`
+
 ## Purpose
 
 Predeclare how the project will convert benchmark evidence into a representation decision without moving the goalposts after seeing the result.
@@ -26,7 +28,8 @@ No rule below is applied until the denominator and estimand are frozen in `B16` 
 ### Estimand plan
 
 - Default: `estimand_plan = THREE_ARM_FULL`.
-- If any of the three arms is ineligible, missing, or otherwise unable to produce a full frozen-denominator result, the outcome is `INCONCLUSIVE_NEW_BENCHMARK_REQUIRED`; a two-arm comparison is not silently substituted.
+- If any of the three arms is **ineligible**, **absent**, or **unable to produce a valid frozen-denominator result set at all** (failed eligibility gate, invalid run, or no result artifact), the outcome is `INCONCLUSIVE_NEW_BENCHMARK_REQUIRED`; a two-arm comparison is not silently substituted.
+- **Precedence versus B07 (M-09).** Incomplete coverage *within* an otherwise valid result set is a metric-computation matter governed by B07, not an eligibility failure here. Such an arm is scored on the full frozen denominator under `ITT_FROZEN_DENOM` (missing results count as 0 for Success@K), is flagged `ARM_COVERAGE_INCOMPLETE`, and cannot be selected on the strength of its missing queries; by itself it does not void the outcome. An arm that cannot produce a valid frozen-denominator result set at all does void it under the previous bullet. If the two documents ever appear to conflict, **B13 controls the outcome enum and B07 controls the computed number** (`B07` §Metric computation vs outcome selection), and both are recorded.
 - `estimand_plan = REDUCED_TWO_ARM` is permitted only if pre-declared in the `B16` receipt before execution (B16 J11).
 
 ### Common denominators
@@ -76,11 +79,15 @@ Before execution, B16 must calculate and freeze the actual bands from the common
 For a pairwise candidate comparison:
 
 ```text
-success5_band = max(0.03, 1 / N_common_success5_queries)
+success5_band = max(0.05, 2 / N_common_success5_queries)
 ndcg10_band = 0.03
-success1_band = max(0.03, 1 / N_common_success1_queries)
+success1_band = max(0.05, 2 / N_common_success1_queries)
 turkish_success5_guardrail_band = max(0.05, 1 / N_common_turkish_success5_queries)
 ```
+
+The **formula shape** is fixed by this repair: the Success@5 and Success@1 bands must be **strictly wider than one query** at every admissible frozen query count. At the A7 minimum of 20 queries, `1/N` equals exactly one query (0.05), so the band must resolve at least two queries (`2/20 = 0.10`). A band equal to or narrower than one query is invalid and B16 must not be frozen with it. The `2/N` coefficient and the `0.05` floors are `PROVISIONAL_DESIGN` + `OWNER_DECISION_PENDING` (B1) and are frozen at the B16 pre-execution freeze after real corpus/model evidence.
+
+Bands are only interpretable if the frozen design can resolve a difference of that size: `mde_success5 <= success5_band` is required, otherwise the design is `UNDERPOWERED_FOR_BAND` and B16 is `BLOCKED_DO_NOT_RUN` (`B07` §Precision Target and Minimum Detectable Effect).
 
 If an eligible denominator is zero, the corresponding comparison is not computable and cannot be rescued by substituting another denominator after outputs are seen.
 
@@ -234,7 +241,7 @@ Return `INCONCLUSIVE_NEW_BENCHMARK_REQUIRED` unless the predeclared secondary/gu
 
 This matrix prevents a weak V2 Base result from blocking a genuinely strong So400m result while still requiring So400m to justify its additional cost.
 
-Each Case above is evaluated only after `ENVELOPE_EQUAL` for the pairs it consumes. An `ENVELOPE_MISMATCH` voids only the operational-cost comparison and any cost-tier requirement; the quality comparison may still select a candidate when a non-cost rule independently does so.
+Each Case above is evaluated only after `ENVELOPE_EQUAL` for the pairs it consumes. `ENVELOPE_MISMATCH` is resolved by the **single deterministic rule in Step 10**: it voids only the operational-cost comparison and any cost-tier requirement for the affected pair, the quality comparison may proceed, and the outcome is `INCONCLUSIVE_NEW_BENCHMARK_REQUIRED` only when the decision would depend on the voided cost comparison. This is the only definition of the `ENVELOPE_MISMATCH` consequence in this document.
 
 ## Step 8 — Stability Veto
 
@@ -250,7 +257,18 @@ A High but non-critical operational cost does not automatically veto a candidate
 
 ## Step 9 — Language Guardrail
 
-If the selected candidate would reduce Turkish Success@5 by more than the frozen `turkish_success5_guardrail_band = max(0.05, 1/N_common_turkish_success5_queries)` relative to the alternative while overall primary metrics otherwise favor it, classify the decision as `QUALITY_CONFLICTED` and require explicit review.
+### Guardrail applicability gate (S-02)
+
+The Turkish Success@5 guardrail may be evaluated **only** when the freeze receipt contains both:
+
+- `translation_equivalence_attestation` — the per-`concept_pair_id` TR/EN equivalence attestation (forward translation, independent back-translation, adjudicated resolution; B05), and
+- `pair_consistency_evidence` — the paired TR/EN annotation-agreement evidence meeting `pair_consistency_floor` (B05).
+
+If either artifact is missing, incomplete, or below floor, `guardrail_state = NOT_APPLICABLE_UNATTESTED`: the guardrail may neither block nor promote any candidate. If the guardrail would have been load-bearing for the selected outcome, the outcome is `INCONCLUSIVE_NEW_BENCHMARK_REQUIRED`; the run is never presented as a clean cross-language `SELECT_*`.
+
+### Guardrail rule
+
+When the applicability gate passes: if the selected candidate would reduce Turkish Success@5 by more than the frozen `turkish_success5_guardrail_band = max(0.05, 1/N_common_turkish_success5_queries)` relative to the alternative while overall primary metrics otherwise favor it, classify the decision as `QUALITY_CONFLICTED` and require explicit review.
 
 This reflects the project's bilingual retrieval requirement.
 
@@ -264,24 +282,36 @@ Return `INCONCLUSIVE_NEW_BENCHMARK_REQUIRED` if:
 - candidate eligibility is compromised;
 - benchmark audit identifies material bias;
 - corpus/query coverage is too weak to support the intended decision;
-- relevance judgments cannot be stabilized;
-- `ENVELOPE_MISMATCH` voids the operational-cost comparison for the affected pair (the quality comparison may proceed; `B08` §Equal-Envelope Gate);
-- result sensitivity to a single query/source changes the winner.
+- relevance judgments cannot be stabilized, or the annotation acceptance gate is `ANNOTATION_QUALITY_BLOCKED` (B05);
+- the decision would depend on the operational-cost comparison voided by the single deterministic `ENVELOPE_MISMATCH` rule below;
+- the frozen leave-one-query sensitivity trigger is `SENSITIVITY_TRIGGER_FIRED` (Step 11).
+
+### Single deterministic `ENVELOPE_MISMATCH` rule (S-03)
+
+`ENVELOPE_MISMATCH` voids the operational-cost comparison and any cost-tier requirement for the affected pair. It is **not by itself** an inconclusive condition: the quality comparison may proceed, and a candidate may still be selected **only** when a non-cost rule independently justifies the selection, with that non-cost justification recorded explicitly in the outcome record. If the outcome would instead depend on the voided cost comparison, the outcome is `INCONCLUSIVE_NEW_BENCHMARK_REQUIRED`. This paragraph is the only definition of the `ENVELOPE_MISMATCH` consequence; every other reference in this document refers to it.
 
 An inconclusive result is preferable to a forced winner.
 
-## Step 11 — Sensitivity Checks
+## Step 11 — Sensitivity Checks and the Leave-One-Query Trigger
 
-Before finalizing the winner, report whether the decision changes when:
+### Mandatory checks
 
-- each source is removed one at a time;
-- each query category is removed one at a time;
-- Turkish and English are examined separately;
-- pooled-only queries are separated from exhaustive/target-set queries.
+Before finalizing the winner, run and report the following single-unit removals:
 
-These checks do not redefine the primary rule.
+- each frozen source, removed one at a time (`pseudonymous_source_id`);
+- each frozen query, removed one at a time (`query_id`);
+- each query category, removed one at a time;
+- each language slice (`tr`, `en`), examined separately (the remaining slice only);
+- pooled-only queries separated from exhaustive/target-set queries.
 
-If the winner flips repeatedly under reasonable leave-one-group-out checks, mark the result unstable/inconclusive.
+### Operationalized trigger (S-04)
+
+- **Recomputation rule.** For each single-unit removal, recompute the entire Step 0–9 decision path using the **same frozen bands and thresholds** as the primary analysis. The reduced denominators are used only inside the sensitivity recomputation and are never written into the frozen B16 receipt; the frozen denominators remain the primary values.
+- **Flip definition.** A `sensitivity_flip` is any change in the final `outcome` value under a single-unit removal, including a change to or from any `SELECT_*` and to or from `INCONCLUSIVE_NEW_BENCHMARK_REQUIRED`.
+- **Trigger.** `leave_one_query_sensitivity_trigger` is `SENSITIVITY_TRIGGER_FIRED` if **any** single-`query_id` or single-`pseudonymous_source_id` removal changes the final outcome. When the trigger fires, the final outcome is `INCONCLUSIVE_NEW_BENCHMARK_REQUIRED`, `sensitivity_flip_units[]` lists the removed unit(s), and no candidate is selected. Zero tolerated flips is the default strictness; the strictness value is `PROVISIONAL_DESIGN` + `OWNER_DECISION_PENDING` (B1) and is frozen in B16.
+- **Receipt fields.** B16 freezes `leave_one_query_sensitivity_trigger` (enum `SENSITIVITY_TRIGGER_FIRED` / `SENSITIVITY_TRIGGER_NOT_FIRED` / `SENSITIVITY_NOT_RUN`), `sensitivity_units[]`, `sensitivity_flip_count`, and `sensitivity_flip_units[]`. `SENSITIVITY_NOT_RUN` is valid only when the outcome is already `INCONCLUSIVE_NEW_BENCHMARK_REQUIRED` for another reason; a `SELECT_*` outcome with `SENSITIVITY_NOT_RUN` is invalid.
+
+These checks do not redefine the primary rule. A winner that flips under removal of one query or one source is not a stable winner.
 
 ## Step 12 — Final Decision Logic
 
@@ -319,6 +349,8 @@ The final outcome record is:
 
 These thresholds are governance rules for this benchmark.
 
-They are not claims that 0.03, 0.05, or 0.10 are universal clinically/scientifically meaningful effects.
+They are not claims that 0.05 or 0.10 are universal clinically/scientifically meaningful effects.
 
-The actual denominator-derived Success@5/Success@1/Turkish bands must be calculated and frozen in B16 **before** comparative outputs are inspected. If the project wishes to change the base thresholds or formulas, amend this document before that freeze and version the benchmark accordingly.
+**A practical threshold is not statistical significance.** The bands, the language guardrail and the band floor are decision-usefulness thresholds, not significance tests and not confidence intervals. Passing a band does not establish a statistically significant difference, and failing a band does not refute one. The paired cluster-bootstrap interval in `B07` is descriptive, and formal hypothesis tests remain optional and non-decisional.
+
+The actual denominator-derived Success@5/Success@1/Turkish bands must be calculated and frozen in B16 **before** comparative outputs are inspected, together with `mde_success5`. If the project wishes to change the base thresholds, formulas, or MDE policy, amend this document before that freeze and version the benchmark accordingly.

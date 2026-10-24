@@ -3,6 +3,8 @@
 **Information state:** `INFERRED_DESIGN` + `REVERIFY_AT_V1_COMPLETION` + `NOT_AUTHORIZED_FOR_EXECUTION`
 **Repair revision:** r2 documentation-repair candidate (BQ register run-20261020-root-d-gate1-prep-repair)
 
+**Repair overlay:** R5 DECISION_MATRIX docs-stream repair set (S-02 translation-equivalence attestation for matched pairs); pack state `REPAIRED_PROPOSED`, still `NOT_AUTHORIZED_FOR_EXECUTION`
+
 ## Purpose
 
 Define a balanced set of natural-language retrieval intents that reflects real performing-arts editorial search rather than a collection of queries chosen after observing candidate outputs.
@@ -54,6 +56,21 @@ The wording should be natural in each language, not mechanically literal when th
 Do not add one language only after seeing it perform worse.
 
 For matched Turkish/English pairs, assign the same `analysis_cluster_id` to both rows so uncertainty resampling does not incorrectly treat translated versions of one concept as independent queries.
+
+### Translation Equivalence for Matched Pairs (S-02)
+
+A matched TR/EN pair is usable for a cross-language comparison only when its translation equivalence is attested. Each pair carries:
+
+- `translation_equivalence_status` ∈ {`ATTESTED`, `NOT_ATTESTED`}, frozen with the query set;
+- `translation_equivalence_attestation`: who produced the translation, who independently back-translated it, and the adjudicated resolution;
+- `pair_translation_notes`: known asymmetries (for example a Turkish-only idiom replaced by a broader English wording).
+
+Rules:
+
+- both wordings must express the same visual target, not merely a topical similarity;
+- a pair that is `NOT_ATTESTED` may remain in the query set for language/scale coverage, but it cannot support the Turkish/English guardrail (B13 Step 9) or any cross-language quality claim;
+- paired annotation-consistency evidence (`pair_binary_agreement` against `pair_consistency_floor`, B05/B07) must also be present before a pair supports the guardrail;
+- neither the attestation nor the pair-consistency evidence is a claim of statistical significance.
 
 ## Taxonomy
 
@@ -286,6 +303,8 @@ After the query set is frozen:
 - adding/removing a query;
 - changing category/difficulty;
 - changing ground-truth mode;
-- changing target definition
+- changing target definition;
+- changing a pair's `translation_equivalence_status` or attestation;
+- changing the paired annotation-consistency evidence
 
-creates a new query-set version and may require all candidate arms to be rerun.
+creates a new query-set version and may require all candidate arms to be rerun. `query_set_digest` and `query_set_translation_attestation_digest` are computed over the canonicalized structures (`sha256`, `vip-c14n-v1`) and recorded in the freeze receipt.

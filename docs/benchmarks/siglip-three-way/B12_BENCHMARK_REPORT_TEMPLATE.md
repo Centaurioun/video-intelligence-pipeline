@@ -4,6 +4,7 @@
 **Benchmark execution authorization:** not implied by this template.
 
 **Repair revision:** r2 documentation-repair candidate (BQ register run-20261020-root-d-gate1-prep-repair)
+**Repair overlay:** R5 DECISION_MATRIX docs-stream repair set (annotation-quality, disjointness/duplicate-control, MDE and sensitivity reporting); pack state `REPAIRED_PROPOSED`, still `NOT_AUTHORIZED_FOR_EXECUTION`
 
 ## 1. Executive Decision
 
@@ -58,6 +59,20 @@ Record:
 
 A4 (samples per source), A5 (maximum source share), A6 (total sample count), and A9 (stratum/balance minima) are PROVISIONAL_DESIGN; OWNER_DECISION_PENDING; frozen at the B16 pre-execution freeze after real corpus/model evidence. Report actuals against them without presenting the proposed thresholds as measured evidence.
 
+### 3.1 Annotation Quality and Staffing
+
+Record from the completed B16 receipt:
+
+- `annotation_min_independent_reviewers` and the actual annotator count;
+- `annotation_staffing_receipt_digest` and a summary of qualification/calibration, TR+EN language competence, dance-domain familiarity, independence attestation, and conflict-of-interest declarations;
+- `annotation_quality_status` (`GATE_PASSED` / `ANNOTATION_QUALITY_BLOCKED`);
+- `iaa_metric` (Krippendorff alpha, ordinal), `iaa_acceptance_floor`, and observed alpha overall / TR / EN;
+- `adjudicated_dispute_share` (= 1.00 required) and `adjudicated_pooled_item_share` against `adjudicated_share_floor`;
+- matched-pair count and `pair_consistency_min_observed` against `pair_consistency_floor`;
+- `query_set_translation_attestation_digest` and how many pairs are `ATTESTED` / `NOT_ATTESTED`.
+
+If `annotation_quality_status` is `ANNOTATION_QUALITY_BLOCKED`, the report must not present any winner metric; state the blocking resolution instead.
+
 ## 4. Corpus Coverage
 
 Summarize:
@@ -68,7 +83,9 @@ Summarize:
 - stage density;
 - lighting;
 - duration/sample contribution;
-- known imbalance.
+- known imbalance;
+- held-out pool size and `held_out_source_disjointness` (`COMPUTED_DISJOINT` required; report `heldout_visible_source_intersection_count`);
+- computed duplicate control: `duplicate_detection_algorithm`, `duplicate_detection_thresholds`, `duplicate_group_count`, `duplicate_media_fraction`, and `near_duplicate_control_status` (`COMPUTED_PASS` required; a self-declared status is invalid).
 
 State limitations explicitly.
 
@@ -82,6 +99,7 @@ State limitations explicitly.
 | D2 | |
 | D3 | |
 | Matched TR/EN pairs | |
+| Matched pairs with `ATTESTED` translation equivalence | |
 | Analysis clusters | |
 | EXHAUSTIVE | |
 | POOLED | |
@@ -104,6 +122,8 @@ Primary nDCG@10 estimator: `PROVISIONAL_DESIGN`; `OWNER_DECISION_PENDING`; froze
 | Top-5 editorial usefulness mean | | | | |
 
 For every Recall value, state eligible query count. Report not-computable counts per metric, not only a total.
+
+Report `mde_success5`, `mde_method`, `mde_alpha`, and `mde_power` alongside the Success@5 band. Differences smaller than `mde_success5` are `INDETERMINATE_PRECISION`, not evidence of a real difference. State explicitly that the practical-equivalence band is a governance threshold, **not** a statistical significance test.
 
 ### 6.1 nDCG by judgment-universe mode (diagnostic)
 
@@ -167,12 +187,25 @@ Treat small slices as diagnostic rather than standalone winner evidence unless w
 
 ## 10. Annotation Reliability and Editorial Usefulness
 
-Before adjudication, report where available:
+Report the frozen annotation-quality gate from §3.1 first:
 
-- exact graded reviewer agreement;
-- mean absolute relevance-grade difference;
-- exact binary-relevance agreement;
-- optional weighted kappa with reviewer count/common-item count.
+- Krippendorff alpha (ordinal) over pre-adjudication grades, overall and per language, against `iaa_acceptance_floor`;
+- weighted kappa with reviewer count / common-item count;
+- exact graded agreement, mean absolute relevance-grade difference, exact binary-relevance agreement;
+- `adjudicated_dispute_share` and `adjudicated_pooled_item_share` against `adjudicated_share_floor`;
+- matched-pair `pair_binary_agreement` and graded mean absolute difference against `pair_consistency_floor`;
+- `annotation_quality_status`.
+
+If the gate failed, state `ANNOTATION_QUALITY_BLOCKED` and that no metric or winner is computable from this annotation set.
+
+Summarize:
+
+- top-5 usefulness distribution;
+- top-5 usefulness median;
+- proportion of top-5 hits with usefulness >=2;
+- common reasons for semantically relevant but editorially weak results;
+- blinded reviewer limitations and adjudicator blinding.
+- the `NOT_APPLICABLE_UNATTESTED` pairs, if any, and confirm they were excluded from cross-language guardrail use.
 
 Summarize:
 
@@ -236,6 +269,16 @@ For each candidate:
 
 Do not omit failed attempts from the narrative.
 
+### 12.1 Leave-One-Query Sensitivity
+
+Record the mandatory B13 Step 11 sensitivity checks:
+
+- `leave_one_query_sensitivity_trigger` (`SENSITIVITY_TRIGGER_FIRED` / `SENSITIVITY_TRIGGER_NOT_FIRED` / `SENSITIVITY_NOT_RUN`);
+- `sensitivity_units[]` — every single source, query, category, language slice, and pooled-vs-exhaustive split tested;
+- `sensitivity_flip_count` and `sensitivity_flip_units[]`.
+
+A single-unit flip makes the final outcome `INCONCLUSIVE_NEW_BENCHMARK_REQUIRED`; `SENSITIVITY_NOT_RUN` is valid only when the outcome is already `INCONCLUSIVE_*`. State that reduced denominators used by the sensitivity checks were never written into the receipt.
+
 ## 13. Bias / Failure Audit
 
 Reference completed:
@@ -255,9 +298,11 @@ Record:
 3. practical-equivalence result;
 4. operational-cost comparison;
 5. secondary/diagnostic evidence;
-6. final outcome.
+6. final outcome;
+7. `ENVELOPE_MISMATCH` handling under the single B13 Step 10 rule (cost comparison voided only; not by itself inconclusive; any non-cost selection justification recorded);
+8. `leave_one_query_sensitivity_trigger` and whether any single-unit flip forced `INCONCLUSIVE_NEW_BENCHMARK_REQUIRED`.
 
-Do not invent a new tie-breaker here.
+Do not invent a new tie-breaker here. If the outcome depends on a comparison voided by `ENVELOPE_MISMATCH`, the outcome is `INCONCLUSIVE_NEW_BENCHMARK_REQUIRED`.
 
 ## 15. Decision
 

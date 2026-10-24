@@ -132,16 +132,51 @@ need("Recall@5/10" in b13 and "Irrelevant@5" in b13, "B13 secondary hierarchy om
 b15 = text["B15_BENCHMARK_AUDIT_CHECKLIST.md"]
 for field in ("sampling_policy_digest", "selected_stream_policy_digest", "run_manifest_template_version"):
     need(field in b15, f"B15 audit receipt omits mirror field {field}")
-for preserved in ("B07_METRICS_AND_STATISTICAL_PROTOCOL.md", "B10_result-schema.json",
-                  "B16_PRE_EXECUTION_FREEZE_CHECKLIST.md"):
+for preserved in ("B10_result-schema.json",):
     cur = (PACK / preserved).read_bytes()
     old = subprocess.run(["git", "-C", str(ROOT), "show",
                           f"{PREDECESSOR}:docs/benchmarks/siglip-three-way/{preserved}"],
                          capture_output=True).stdout
     need(cur == old, f"{preserved} changed but is outside the authorized repair scope")
-REPAIRABLE = {"B11_run-manifest.schema.json", "B11_benchmark-run-manifest-template.yaml",
+
+# R5 docs-stream repair: B07/B16 are no longer preserved blobs; they must carry the
+# repair overlay and the R5-mandated content instead.
+for repaired in ("B07_METRICS_AND_STATISTICAL_PROTOCOL.md",
+                 "B16_PRE_EXECUTION_FREEZE_CHECKLIST.md"):
+    need("Repair overlay:" in text[repaired], f"{repaired} lost the R5 repair overlay line")
+    need("REPAIRED_PROPOSED" in text[repaired], f"{repaired} lost REPAIRED_PROPOSED state")
+need("Estimand cross-reference" in text["B07_METRICS_AND_STATISTICAL_PROTOCOL.md"],
+     "B07 lost the estimand distinctness cross-reference")
+need("Metric computation vs outcome selection" in text["B07_METRICS_AND_STATISTICAL_PROTOCOL.md"],
+     "B07 lost the M-09 precedence section")
+need("Precision Target and Minimum Detectable Effect" in text["B07_METRICS_AND_STATISTICAL_PROTOCOL.md"],
+     "B07 lost the MDE precision target")
+b16_text = text["B16_PRE_EXECUTION_FREEZE_CHECKLIST.md"]
+need("Provisional Owner Decisions (Consolidated Table)" in b16_text,
+     "B16 lost the consolidated provisional Owner decision table")
+need(b16_text.count("requires Owner decision before B16 freeze") >= 15,
+     "B16 provisional decision table does not carry all 15 items")
+for token in ("held_out_source_disjointness", "near_duplicate_control_status", "mde_success5",
+              "leave_one_query_sensitivity_trigger", "iaa_acceptance_floor",
+              "pair_consistency_floor", "annotation_staffing_receipt_digest"):
+    need(token in b16_text, f"B16 freeze receipt lost repair field {token}")
+
+need("Implementation reality (authoritative)" in text["B18_DIGEST_CANONICALIZATION.md"],
+     "B18 lost the implementation reconciliation section")
+need("canonical_json.py" in text["B18_DIGEST_CANONICALIZATION.md"],
+     "B18 does not reference the authoritative implementation")
+need("IMPLEMENTATION_GAP" in text["B18_DIGEST_CANONICALIZATION.md"],
+     "B18 does not record the implementation gap")
+need("WITHDRAWN_BY_R5" in text["B00_BENCHMARK_CHARTER.md"],
+     "B00 does not record the R5 withdrawn findings")
+
+REPAIRABLE = {"B00_BENCHMARK_CHARTER.md", "B01_CORPUS_SELECTION_AND_FREEZE_PROTOCOL.md",
+              "B02_corpus-manifest-template.yaml", "B03_QUERY_TAXONOMY.md",
+              "B05_RELEVANCE_AND_ANNOTATION_GUIDE.md", "B07_METRICS_AND_STATISTICAL_PROTOCOL.md",
+              "B11_run-manifest.schema.json", "B11_benchmark-run-manifest-template.yaml",
               "B12_BENCHMARK_REPORT_TEMPLATE.md", "B13_WINNER_DECISION_RULES.md",
-              "B14_FAILURE_MODES_AND_BIAS_CHECKLIST.md", "B15_BENCHMARK_AUDIT_CHECKLIST.md"}
+              "B14_FAILURE_MODES_AND_BIAS_CHECKLIST.md", "B15_BENCHMARK_AUDIT_CHECKLIST.md",
+              "B16_PRE_EXECUTION_FREEZE_CHECKLIST.md", "B18_DIGEST_CANONICALIZATION.md"}
 status = subprocess.run(["git", "-C", str(ROOT), "status", "--porcelain", "--",
                          "docs/benchmarks/siglip-three-way"], capture_output=True, text=True).stdout
 for line in status.splitlines():

@@ -2,6 +2,7 @@
 
 **Information state:** `TEMPLATE` + `NOT_AUTHORIZED_FOR_EXECUTION`
 **Repair revision:** r2 documentation-repair candidate (BQ register run-20261020-root-d-gate1-prep-repair)
+**Repair overlay:** R5 DECISION_MATRIX docs-stream repair set (M-01..M-05, S-01..S-05 audit predicates and receipt fields); pack state `REPAIRED_PROPOSED`, still `NOT_AUTHORIZED_FOR_EXECUTION`
 
 ## Purpose
 
@@ -46,6 +47,8 @@ For every candidate:
 - [ ] C10 `sampling_policy_id` identical in all three manifests and equal to the B17 column.
 - [ ] C11 no `include_in_all_arms=false` row without a matching exclusion-ledger row; per-arm asymmetry fails closed.
 - [ ] C12 per-sample `frame_pixel_digest` and `frame_extraction_manifest_digest` equal across arms.
+- [ ] C13 held-out pool is source-disjoint from the visible corpus (`held_out_source_disjointness` = `COMPUTED_DISJOINT`, intersection count 0); no "unseen"/"held-out-source" language otherwise (S-01).
+- [ ] C14 near-duplicate control is computed and recorded (`near_duplicate_control_status` = `COMPUTED_PASS` with algorithm, thresholds, group count, duplicate fraction); a self-declared status fails the audit (M-05).
 
 Note: the `selected_stream` value domain is `PROVISIONAL_DESIGN` + `OWNER_DECISION_PENDING` (N2); frozen at B16 pre-execution freeze after real corpus/model evidence.
 
@@ -77,6 +80,10 @@ Note: the `selected_stream` value domain is `PROVISIONAL_DESIGN` + `OWNER_DECISI
 - [ ] E09 every retrieved hit carries a defined `judgment_status` (`JUDGED` or `NOT_JUDGABLE`) and every query result's `judgment_join_status` is `COMPLETE` or `INCOMPLETE_NOT_JUDGABLE` (never `JOIN_FAILED`).
 - [ ] E10 no `(query_id, sample_id)` has two conflicting effective grades.
 - [ ] E11 `N_common` derived from the common identity set, not per-arm availability.
+- [ ] E12 annotation quality acceptance gate passed: `annotation_quality_status` = `GATE_PASSED`, Krippendorff alpha meets `iaa_acceptance_floor` overall and per language, `adjudicated_dispute_share` = 1.00, `adjudicated_pooled_item_share` meets `adjudicated_share_floor` (M-01, M-02).
+- [ ] E13 annotation staffing receipt present with minimum independent reviewer count, qualification/calibration, TR+EN language competence, independence attestation, and conflict-of-interest declarations (M-03).
+- [ ] E14 TR/EN intra-pair annotation-consistency diagnostic computed and compared with `pair_consistency_floor` (M-04).
+- [ ] E15 every matched pair used for the cross-language guardrail has a translation-equivalence attestation and pair-consistency evidence; unattested pairs are `NOT_APPLICABLE_UNATTESTED` and were not used (S-02).
 
 ## F. Metrics Integrity
 
@@ -89,6 +96,7 @@ Note: the `selected_stream` value domain is `PROVISIONAL_DESIGN` + `OWNER_DECISI
 - [ ] F07 bootstrap seed and repetition count recorded;
 - [ ] F08 language/category/difficulty slices use frozen query metadata;
 - [ ] F09 no post-hoc metric substitution occurred.
+- [ ] F10 `mde_success5` recorded and <= `success5_band`; sub-MDE differences reported as `INDETERMINATE_PRECISION`, and no practical-equivalence band presented as statistical significance (S-05).
 
 ## G. Performance Integrity
 
@@ -119,6 +127,8 @@ Note: the `selected_stream` value domain is `PROVISIONAL_DESIGN` + `OWNER_DECISI
 - [ ] I06 stability veto evaluated;
 - [ ] I07 no weighted composite invented post hoc;
 - [ ] I08 provisional outcome follows B13 exactly or is marked inconclusive; no final project decision has been published before this audit.
+- [ ] I09 `ENVELOPE_MISMATCH` was handled by the single B13 Step 10 rule (cost comparison voided only; not by itself inconclusive; non-cost selection justification recorded); no contradictory second rule was used (S-03).
+- [ ] I10 the leave-one-query sensitivity trigger was operational and recorded: every single-query/single-source removal was recomputed, and any flip produced `INCONCLUSIVE_NEW_BENCHMARK_REQUIRED` (S-04).
 
 ## J. Reproducibility
 
@@ -171,6 +181,33 @@ digest_algorithm:
 canonicalization_version:
 envelope_status:
 envelope_mismatches:
+annotation_quality_status:
+iaa_metric:
+iaa_acceptance_floor:
+iaa_observed_overall:
+iaa_observed_tr:
+iaa_observed_en:
+adjudicated_share_floor:
+adjudicated_pooled_item_share:
+pair_consistency_floor:
+pair_consistency_min_observed:
+query_set_translation_attestation_digest:
+annotation_staffing_receipt_digest:
+held_out_source_disjointness:
+heldout_visible_source_intersection_count:
+duplicate_detection_algorithm:
+duplicate_detection_thresholds:
+duplicate_group_count:
+duplicate_media_fraction:
+near_duplicate_control_status:
+mde_success5:
+mde_method:
+mde_alpha:
+mde_power:
+leave_one_query_sensitivity_trigger:
+sensitivity_units:
+sensitivity_flip_count:
+sensitivity_flip_units:
 determinism_rerun_count:
 pre_execution_freeze_receipt:
 metrics_output_digest:
