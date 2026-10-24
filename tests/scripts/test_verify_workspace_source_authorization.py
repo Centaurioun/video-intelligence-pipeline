@@ -934,6 +934,20 @@ def test_mutation_gate_denies_conflict_markers_in_authorized_candidate():
     assert rc != 0
 
 
+def test_mutation_gate_denies_staged_conflict_markers_with_clean_worktree():
+    """P5: staged content is what a commit records, so it is inspected too."""
+    repo, path, _ = mutation_fixture()
+    with open(os.path.join(repo, path), "w") as fh:
+        fh.write("<<<<<<< HEAD\n=======\n>>>>>>> other\n")
+    run(repo, "add", "--", path)
+    with open(os.path.join(repo, path), "w") as fh:
+        fh.write("clean worktree\n")
+    rc, out, err = run_script(repo)
+    assert "SOURCE-MUTATION-AUTH status=FAIL" in out
+    assert "candidate content contains conflict markers" in err
+    assert rc != 0
+
+
 def test_mutation_gate_denies_symlink_escaping_repository():
     """P5: a symlink target outside the repository is never a source write."""
     repo, path, _ = mutation_fixture()

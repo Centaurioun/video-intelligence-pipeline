@@ -2106,6 +2106,35 @@ CANDIDATE_CONTENT_CAP = 1 << 20
 CONFLICT_MARKER = re.compile(rb"(?m)^(?:<{7}|={7}|>{7})(?: |\r?$)")
 
 
+def _candidate_data_denial(data):
+    if data is None:
+        return None
+    if len(data) > CANDIDATE_CONTENT_CAP:
+        return "candidate exceeds 1 MiB"
+    if b"\0" in data:
+        return "candidate content is binary"
+    if CONFLICT_MARKER.search(data):
+        return "candidate content contains conflict markers"
+    return None
+
+
+def _index_blob_bytes(path):
+    """Staged content is what a commit would record, so verify it too."""
+    size = _run(["cat-file", "-s", ":" + path])
+    if size.returncode != 0:
+        return None
+    try:
+        declared = int(size.stdout.strip() or "0")
+    except ValueError:
+        raise Deny("candidate index entry size is unreadable")
+    if declared > CANDIDATE_CONTENT_CAP:
+        raise Deny("candidate exceeds 1 MiB")
+    blob = _run_bytes(["cat-file", "blob", ":" + path])
+    if blob.returncode != 0:
+        raise Deny("candidate index content is unreadable")
+    return blob.stdout
+
+
 def _candidate_content_denials(paths, allowed_paths):
     """P5 (ADM-13/FAIL-01): inspect content of unauthorized-path-free candidates.
 
@@ -2153,13 +2182,11 @@ def _candidate_content_denials(paths, allowed_paths):
             if st.st_size > CANDIDATE_CONTENT_CAP:
                 raise Deny("candidate exceeds 1 MiB")
             with open(full, "rb") as handle:
-                data = handle.read(CANDIDATE_CONTENT_CAP + 1)
-            if len(data) > CANDIDATE_CONTENT_CAP:
-                raise Deny("candidate exceeds 1 MiB")
-            if b"\0" in data:
-                raise Deny("candidate content is binary")
-            if CONFLICT_MARKER.search(data):
-                raise Deny("candidate content contains conflict markers")
+                worktree_data = handle.read(CANDIDATE_CONTENT_CAP + 1)
+            for data in (worktree_data, _index_blob_bytes(path)):
+                denial = _candidate_data_denial(data)
+                if denial is not None:
+                    raise Deny(denial)
         except Deny as denial:
             denials.append("%s: %s" % (path, denial))
         except (OSError, UnicodeDecodeError) as exc:
