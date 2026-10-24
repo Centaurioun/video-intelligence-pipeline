@@ -1,0 +1,53 @@
+name: Python synthetic smoke (3.11 / 3.14)
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: synthetic-smoke-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  synthetic-smoke:
+    name: Synthetic smoke / Python ${{ matrix.python-version }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ['3.11', '3.14']
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+          cache-dependency-path: requirements/gate0.lock
+
+      - name: Install test prerequisites only (no models)
+        run: |
+          python -m pip install -r requirements/gate0.lock
+          python -m pip install 'jsonschema==4.26.0'
+
+      - name: Run deterministic local-only contract and timing tests
+        env:
+          PYTHONPATH: src:experiments:scripts
+        run: |
+          python -m pytest -q \
+            tests/gate0/unit/test_canonical_json.py \
+            tests/gate1/compat/test_three_arm_compat.py \
+            tests/gate2/unit/test_faults.py \
+            tests/gate3/test_fvs_synthetic.py \
+            tests/vip_fvs/unit/test_source_snapshot_temporal_single_read.py \
+            tests/scripts/test_preflight_remaining_work_launch.py
