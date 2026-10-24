@@ -1,0 +1,319 @@
+# Video Intelligence Pipeline — Four-Gate Product Completion Work Tree (WBS)
+
+**Date:** 2026-10-25 (Europe/Istanbul)  
+**Decision:** **OWNER-APPROVED DESIGN** — owner approved the revised English Gate 0–3 work-breakdown tree and its adaptive rolling-frontier parallel execution approach.  
+**Status of implementation:** This file is the approved **product-completion design and tracking tree**, not evidence that unchecked work was executed or authorized. Follow scoped executable task plans/packets before product writes.  
+**Verified design baseline:** canonical `main@a39d7447a364b3ceac13a5cc6d466b185235b9af`. Refresh GitHub HEAD and applicable contracts before execution.  
+**Owner-frozen pre-integration main backup (DO NOT TOUCH):** `backup/OWNER-DO-NOT-MODIFY-main-20261024-17edacbe@17edacbe64983ae284f09a8386377200bf538ec3` ([notice #149](https://github.com/Centaurioun/video-intelligence-pipeline/issues/149)). Do not commit/merge/rebase/reset/rename/delete/move it without a new express Owner decision. This warning is not a new authorization/ruleset mechanism.
+
+## 1. Mission and authority
+
+Complete the project's four existing Gates and the minimum integrated product capability required to retrieve useful visual moments from the performing-arts archive, convert semantic candidates into **measured source-native PTS/timebase evidence**, capture human editorial decisions, and produce attributable edit plans, renders and technical/editorial QC. Finish genuine product functionality before unrelated micro-optimizations, historical PR cleanup, UI additions or speculative scale machinery.
+
+This WBS refines scheduling only. It does **not** silently amend the frozen `docs/architecture/GATE_0_EXPERIMENT_CONTRACT.md`, ADR-0002, approved Gate-local specifications, or higher-authority project policy. Gate-0 diagnostic evidence is narrower than frame accuracy, editing suitability, or human time savings. A Gate-1 real benchmark follows an accepted validity-bearing Gate-0 result and new frozen held-out evidence; real rendering/editing and model download/runtime are never authorized by checkbox readiness alone. A separate existing V1 real-media pilot is possible without making it part of Gate-0 diagnostic retrieval.
+
+### Status and scheduling notation
+
+- `[x]` = implementation or scoped existing artifact verified on main at the checkpoint. **Not** a claim of live, production, real-archive or Gate-acceptance proof.
+- `[ ]` = deliverable not yet demonstrated as complete. Its work may be proposed, pending, blocked, or already partially implemented.
+- **P** = parallel eligible *after* any named predecessors, shared-contract freeze, exclusive writer ownership, and resources.
+- **S** = serial within a task family, even when its Gate root runs concurrently with other roots.
+- **D** = hard predecessor; name the exact required evidence.
+- **A** = fresh explicit authorization for the specified model, media, provider, host, Gate or production action.
+- **C** = conditional work only if measured evidence justifies the mechanism.
+- **READY** means dependencies, design/implementation authorization, owner, environment and resource constraints are all satisfied; not merely that a task has no arrows.
+
+No task promotes its own evidence class. Allowed assertion classes: `MEASURED`, `MATCHED`, `VISUALLY_OBSERVED`, `AUDIO_OBSERVED`, `EDITORIAL_INFERENCE`. `NOT_OBSERVED` is a state marker only.
+
+## 2. Six-Cycle Iterative Refinement Record
+
+1. **Product scope:** separated local-first implemented foundation from actual real-workload product acceptance; retained the existing four Gate topology; rejected additional management/testing Gate.
+2. **Repository evidence:** confirmed scope of merged Gate-0 S8 (#125), Gate-1 synthetic-only adapter (#141), Gate-2 synthetic convergence (#137/#142), Gate-3 Source Snapshot and temporal single-read (#146/#148). Existing code does not imply authorized real-media execution.
+3. **Dependencies:** delayed Gate-1 real comparisons until valid Gate-0 evidence; allowed bounded Gate-3 V1 pilot independent of Gate-1 final model choice, and Gate-2 V1 measurements before selected-model verification.
+4. **Parallelism:** split independently reviewable tasks by output and file/contract ownership, not by number of checkboxes. Four Gate roots are an *organization*, not a fixed concurrency cap; rolling frontier refills READY work.
+5. **Failure/safety:** preserved immutable source revisions, no-follow/digest proofs, fail-closed temporal ambiguity, human editorial control, and separate approvals for real protected/archive work, provider/model operations, production export and Gate promotion.
+6. **Execution simulation:** first launch G0.1.4/G0.2.2, G1.1.4, G2.1.3/G2.1.4, G3.1.5/G3.2.1; unblock downstream tasks from verified outputs, not optimistic handoffs.
+
+**Architectural alternatives:** (A) one fully serial Gate thread wastes independent capacity; (B) one thread per leaf manufactures coordination and shared-file conflicts; **(C) four Gate roots with adaptive, exclusive-writer child lanes and one controlled integration path — SELECTED**. Do not manufacture agent tasks to fill slots.
+
+## 3. Gate 0 — Diagnostic Visual Retrieval
+
+**Outcome:** determine whether one locally executed, sampled visual retrieval arm improves top-ten useful-candidate discovery over the transparent metadata baseline. **Do not treat Gate 0 as native-video recognition, frame-accuracy, editorial QC or production interface evaluation.**
+
+### G0.1 — Experiment and Corpus Readiness
+- [x] **G0.1.1** — Deterministic inventory, source identity and provenance foundations exist.
+- [x] **G0.1.2** — Metadata and semantic retrieval-arm foundations exist.
+- [x] **G0.1.3** — S8 evidence-extraction implementation merged via PR #125; R-11/R-12 limitations remain explicit.
+- [ ] **G0.1.4 — Current experiment readiness reconciliation [P]**
+  - [ ] Match executable code/configuration to current Gate-0 contract without altering its thresholds or evaluation protocol.
+  - [ ] Inventory only actual missing behavior, incomplete macOS Stage-B prerequisites and source-use blockers.
+  - [ ] Record exact symbol/test/host-evidence status and `NOT_OBSERVED` separately.
+- [ ] **G0.1.5 — Authorized evaluation corpus [A]**
+  - [ ] Identify 60–120 minutes, >=3 sessions, >=6 revisions, with visual-family coverage recorded.
+  - [ ] Bind source occurrence/revision/hash/stream/probe/policy identities; preserve immutable media.
+  - [ ] Freeze nonleaking development/evaluation partition and source grouping; development subset 10–15 minutes only if used.
+  - [ ] Produce a valid, frozen source manifest, or `BLOCKED_PREREQUISITE` without inventing media evidence.
+
+### G0.2 — Queries and Human Labels
+- [x] **G0.2.1** — Query families, grade-0/1/2 rubric and evaluation metrics are specified in the Gate-0 contract.
+- [ ] **G0.2.2 — Query preparation [P]**
+  - [ ] Freeze 24 positive queries (six each: appearance, visible action, interaction, scene/composition/camera movement).
+  - [ ] Freeze eight plausible absent queries plus eight separate development queries; preserve editor wording.
+  - [ ] Freeze query IDs, version and blinded procedure before seeing held-out rankings.
+- [ ] **G0.2.3 — Blind ground-truth review [D: G0.1.5]**
+  - [ ] Two independent people inspect the full evaluation corpus and grade revision/interval-linked events.
+  - [ ] Adjudicate disagreements, capture interval uncertainty, freeze catalog/labels.
+  - [ ] Audit blinded top-ten union; newly discovered positives or wrong absent labels invalidate that held-out version.
+
+### G0.3 — Controlled Diagnostic Execution
+- [ ] **G0.3.1 — Configuration freeze [D: G0.1.4, G0.1.5, G0.2.2; A for authentic model]**
+  - [ ] Freeze the specified 4 s nonoverlapping half-open technical windows and target-sample rules, declaring the chosen 2 FPS profile.
+  - [ ] Bind exact model/weights/processor/runtime/space/tie config and legitimate source policy; no FPS-to-frame derivation.
+  - [ ] Demonstrate label isolation before ranking.
+- [ ] **G0.3.2 — Metadata baseline [D: G0.3.1, labels frozen; A]**
+  - [ ] Run the defined basename/parent-directory token-set Jaccard floor, logging empty/all-zero ties.
+  - [ ] Produce attributable rankings, gaps and exact artifact identities.
+- [ ] **G0.3.3 — Semantic visual arm [D: G0.3.1, labels frozen; A]**
+  - [ ] Decode and sample authorized sources at first presentation frame at/after each target; deduplicate, record measured PTS/timebase.
+  - [ ] Build/query the declared local vector space and record source-linked ranking, errors and coverage.
+  - [ ] Do not promote semantic window timestamps into exact edit endpoints.
+- [ ] **G0.3.4 — Repeatability [D: G0.3.2, G0.3.3]**
+  - [ ] Rebuild twice from frozen source/config; compare identities, coverage, primary hits, rank/tie order.
+  - [ ] Record cold and randomized warm query latency, source minutes, index size, memory and operating limits.
+
+### G0.4 — Validity and Decision
+- [ ] **G0.4.1** — Compute grade-2 macro Hit@10 over 24 positive queries, paired lift, per-family results and all failures. [D]
+- [ ] **G0.4.2** — Report Hit@1/5, MRR@10, graded nDCG, Precision@10 and absent queries *separately*. [D]
+- [ ] **G0.4.3** — Apply preregistered provisional thresholds (Hit@10 >=20/24, lift >=5/24, every family >=3/6), reproducibility, safety and local operability. [D]
+- [ ] **G0.4.4** — Record attributable `PASS`/`FAIL`/`INVALID_PROTOCOL` with no claims of editorial time saving, frame accuracy or production fitness. [D]
+- [ ] **G0.4.5** — Obtain required Gate-0 acceptance/promotion decision separately from experiment execution. [D + A]
+
+**Internal scheduling:** G0.1.4 and G0.2.2 are simultaneously eligible; G0.1.5 may advance via permitted **selection/planning**, not unauthorized source reads. Labels follow corpus freeze. Frozen metadata/semantic arms can run separately with independent resources; results join only in G0.4.
+
+## 4. Gate 1 — Representation and Capability Selection
+
+**Outcome:** preserve runnable V1 SigLIP Base, prepare independent SigLIP2 Base and SO400M candidates, then compare them under a project-specific frozen benchmark. `synthetic` compatibility never establishes an authentic model winner.
+
+### G1.1 — Representation and V1 Baseline
+- [x] **G1.1.1** — Three closed model-free profile identities exist.
+- [x] **G1.1.2** — Three-arm synthetic protocol compatibility harness exists; it is **NOT** a real benchmark.
+- [x] **G1.1.3** — Frozen V1 preservation anchor recorded in the existing migration plan.
+- [ ] **G1.1.4 — Baseline, design and task reconciliation [P]**
+  - [ ] Verify exact current V1 behavior, preserved ref and local model/runtime provenance.
+  - [ ] Distinguish implemented model-free profiles from incomplete V2 runtime or benchmark functions.
+  - [ ] Check ADR-0002 / Gate-B readiness, migration-plan authority and actual source/test symbols.
+  - [ ] Assign exclusive ownership for shared representation, index and FVS interfaces before writers start.
+
+### G1.2 — Model-Free Engineering and Native Source Implementation
+- [ ] **G1.2.1 — Storage geometry [D: G1.1.4; conditional code]**
+  - [ ] Verify or complete profile-derived 768/1152-dimensional float32 vector writes, generation isolation and SQLite recovery.
+  - [ ] Preserve V1 semantics; no redundant implementation if already correct.
+- [ ] **G1.2.2 — Query geometry [P after contract; conditional code]**
+  - [ ] Verify or complete model-width-aware query vectors, synthetic seams, tie order and cross-space refusal.
+- [ ] **G1.2.3 — Native V2 model adapters [D: shared contract; A for authentic operations]**
+  - [ ] Complete Base and SO400M adapter source under their own implementation authorization.
+  - [ ] Specify authentic tokenizer/processor/pooling, model identity, precision, device and failure semantics.
+  - [ ] No model acquisition, native model load or provider call from a source-only task.
+- [ ] **G1.2.4 — Product-facing runtime seam [D: applicable G1.2 outputs]**
+  - [ ] Bind profile selection into existing FVS/CLI/index/retrieval path with unchanged default V1 behavior.
+  - [ ] Preserve source-use policy check before authentic runtime open and isolate all vector spaces.
+
+### G1.3 — Authentic Model Acceptance
+- [ ] **G1.3.1 — Exact checkpoint, dependency and host readiness [A]**
+  - [ ] Verify local model/processor/revision/weights and genuine CPU/MPS environment.
+  - [ ] Document license, precision and fallback policy; do not guess provenance.
+- [ ] **G1.3.2 — Bounded native evidence [D: G1.2, G1.3.1; A]**
+  - [ ] Execute real Base embeddings; verify output shape, finite values and stable runtime identity.
+  - [ ] Execute SO400M embeddings under separately scoped approval; verify 1152-D and precision claims.
+  - [ ] Record memory/latency and exact failures without upgrading `NOT_OBSERVED`.
+
+### G1.4 — Real Three-Arm Benchmark and Model Decision
+- [ ] **G1.4.1 — Valid benchmark entry [D: G0.4 valid result + G1.3; A]**
+  - [ ] Freeze fresh representative, source-disjoint corpus, label/rubric versions and B16/B17 provenance.
+  - [ ] Freeze identical query/sample/evaluation conditions; keep three model spaces isolated.
+- [ ] **G1.4.2 — Actual comparison [D; A]**
+  - [ ] Evaluate V1 SigLIP Base.
+  - [ ] Evaluate V2 SigLIP2 Base.
+  - [ ] Evaluate V2 SigLIP2 SO400M.
+  - [ ] Compare relevance, coverage, memory, latency, reproducibility and operational costs.
+- [ ] **G1.4.3 — Representation decision [D]**
+  - [ ] Publish valid comparison evidence and winning/sufficient-model decision, including a legitimate V1 fallback.
+  - [ ] Freeze selected model/space and an index rebuilding/migration strategy. Do not full-archive index beforehand.
+  - [ ] Obtain Gate-1 acceptance decision without equating public benchmark popularity with project success.
+
+**Internal scheduling:** G1.1.4 can overlap Gate-0, Gate-2 and Gate-3 preparatory work. Only disjoint index/query tasks may run simultaneously *after* shared geometry is frozen. Real benchmark depends on Gate-0 validity and authorized native-model evidence.
+
+## 5. Gate 2 — Reliability and Scale
+
+**Outcome:** measure realistic indexing/search/restart workloads, then introduce *only proven necessary* reliability and scale mechanisms.
+
+### G2.1 — Workload and Observation Preparation
+- [x] **G2.1.1** — Existing synthetic workload/fault/recovery substrate.
+- [x] **G2.1.2** — Gate-2 synthetic evidence-to-mechanism decision logic.
+- [ ] **G2.1.3 — Representative workload profile [P]**
+  - [ ] Capture expected archive counts, lengths, codec variety, storage, concurrency and operator usage.
+  - [ ] Specify indexing, query, interruption, resume, repeatability, cache and failure workloads.
+  - [ ] Freeze accepted metrics and workload identity without inventing representative production statistics.
+- [ ] **G2.1.4 — Measurement environment [P]**
+  - [ ] Identify host/hardware/storage/OS, expected CPU/MPS leases and isolated measurement tools.
+  - [ ] Distinguish synthetic evidence from authentic source/model/runtime observations.
+
+### G2.2 — Reproducible Baseline Workloads
+- [ ] **G2.2.1 — Synthetic baseline [D: G2.1]**
+  - [ ] Execute representative bounded generated workloads and interruptions.
+  - [ ] Record latency, throughput, space growth, restart identity and integrity.
+- [ ] **G2.2.2 — Bounded real V1 workload [D: G2.1 + accepted exact source/runtime/host; A]**
+  - [ ] Run authorized source inventory/index/query without mutating source bytes.
+  - [ ] Measure cold/warm resource use and interrupted recovery; preserve complete attempts and failures.
+- [ ] **G2.2.3 — Selected-model workload [D: G1.4 + G2.2.2; A]**
+  - [ ] Re-measure relevant workloads with the chosen model and actual vector geometry.
+
+### G2.3 — Conditional Reliability/Scale Implementation
+- [ ] **G2.3.1 — Failure attribution [D: G2.2]**
+  - [ ] Distinguish measured bottlenecks, repeatable failures, data-quality problems and `NOT_OBSERVED`.
+- [ ] **G2.3.2 — Justified fixes only [C]**
+  - [ ] Cache/batching only if a measured bottleneck warrants it.
+  - [ ] Durable checkpoints/recovery/queueing only if measured interruptions or throughput require them.
+  - [ ] ANN/vector service only if measured local exact search is genuinely insufficient.
+  - [ ] Re-run frozen workloads after each change; preserve correctness and source/representation identities.
+
+### G2.4 — Reliability Acceptance
+- [ ] **G2.4.1** — Establish repeatable accepted indexing/search behavior at the declared workload. [D]
+- [ ] **G2.4.2** — Demonstrate data integrity, restart/recovery and negative-path behavior. [D]
+- [ ] **G2.4.3** — Evaluate agreed latency, memory, storage and throughput limits. [D]
+- [ ] **G2.4.4** — Publish attributable workload and mechanism-decision evidence. [D]
+- [ ] **G2.4.5** — Obtain Gate-2 reliability/scale acceptance separately from synthetic maturity. [D + A]
+
+**Internal scheduling:** workload definition and environment review can proceed together. V1 workload measurements may start before the final Gate-1 model choice *if* separately authorized. Mechanism changes must follow measured need.
+
+## 6. Gate 3 — Editing, Rendering and QC
+
+**Outcome:** convert semantic candidates into measured and human-approved edit decisions, exact source-native temporal ranges, attributable plans, authorized previews/exports and technical/editorial QC.
+
+### G3.1 — Existing Product Chain and Contract Integration
+- [x] **G3.1.1** — Source Snapshot, no-follow and digest-bound source identity.
+- [x] **G3.1.2** — Source-native PTS/timebase refinement; never nominal FPS multiplication.
+- [x] **G3.1.3** — Human decision and versioned edit-plan software foundations.
+- [x] **G3.1.4** — Non-production preview, receipt and technical QC foundations.
+- [ ] **G3.1.5 — Current end-to-end software reconciliation [P]**
+  - [ ] Trace candidate → source revision → actual measured interval → human decision → versioned plan → preview/QC receipt.
+  - [ ] Verify a single supported *synthetic* product entrypoint and list real missing end-to-end behavior.
+  - [ ] Reconcile CFR/VFR, audio/no-audio, refusal and existing ownership without adding redundant test work.
+- [ ] **G3.1.6 — Repair only demonstrated integration breaks [D: G3.1.5; C]**
+  - [ ] Preserve exact streams/PTS/timebase, source immutability, typed evidence, valid versioning and fail-closed ambiguity.
+
+### G3.2 — Bounded Real V1 Editorial Pilot
+- [ ] **G3.2.1 — Pilot specification and corpus separation [P]**
+  - [ ] Choose bounded local V1 source/scenarios and required reviewer decision artifacts, but do not open media without authorization.
+  - [ ] Separate Gate-3 pilot media/judgments from Gate-0 held-out label evidence.
+- [ ] **G3.2.2 — Authorized candidate retrieval [D: pilot acceptance; A]**
+  - [ ] Bind each authentic candidate to an immutable and exact source revision.
+- [ ] **G3.2.3 — Exact editorial refinement [D: G3.2.2]**
+  - [ ] Measure source-native frame presentation PTS/timebase and reject ambiguous intervals.
+  - [ ] Capture editor accept/reject/revise and output a provenance-bound versioned edit plan.
+
+### G3.3 — Authorized Non-Production Preview and QC
+- [ ] **G3.3.1 — Preview generation [D: accepted G3.2 plan; A]**
+  - [ ] Render permitted non-production preview, record FFmpeg/ffprobe identity, stream outputs, source/candidate/plan digests.
+- [ ] **G3.3.2 — Editorial and technical inspection [D]**
+  - [ ] Check exact boundaries, stream properties, A/V synchronization, visual continuity and audio relevance where observed.
+  - [ ] Keep independent visual/audio reviewer evidence separate from automated technical QC.
+- [ ] **G3.3.3 — Durable review bundle [D]**
+  - [ ] Join source revision, candidate, measurement, human decision, plan, preview, failures and QC to an attributable version.
+
+### G3.4 — Production Export
+- [ ] **G3.4.1 — Required export profiles and acceptance contract [D: G3.3]**
+  - [ ] Define named deliverable formats, timebase/audio requirements and technical/editoryal refusal conditions.
+  - [ ] Distinguish production permission from non-production preview PASS.
+- [ ] **G3.4.2 — Explicitly approved export implementation/run [D; A]**
+  - [ ] Render approved plans and capture output identity/time/codec/source immutability.
+- [ ] **G3.4.3 — Independent QC and revision [D]**
+  - [ ] Human/editorial and automated/technical acceptance are independently attributable.
+  - [ ] Preserve rejected outputs and deterministic retry/rebuild evidence.
+
+### G3.5 — Gate-3 Product Acceptance
+- [ ] **G3.5.1** — Repeat authorized real V1 editorial workflow. [D]
+- [ ] **G3.5.2** — Verify integration with Gate-1 selected representation when relevant; avoid artificially blocking V1 pilot. [D: G1.4 for final selected-model claim]
+- [ ] **G3.5.3** — Produce independent technical + human editorial evidence. [D]
+- [ ] **G3.5.4** — Obtain separate Gate-3 acceptance decision; do not treat non-production preview as production export eligible. [D + A]
+
+**Internal scheduling:** G3.1.5 and G3.2.1 can proceed together. Real pilot, preview and production export remain separately bounded/authorized. Gate-3 V1 pilot does not need to await a Gate-1 final winner.
+
+## 7. Dependency Graph and Rolling-Frontier Scheduling
+
+```mermaid
+flowchart TD
+    G01["G0.1.4 / G0.2.2: preparation"]
+    G0C["G0.1.5: authorized corpus"]
+    G0L["G0.2.3: blind human labels"]
+    G0E["G0.3–0.4: measured diagnostic and decision"]
+    G11["G1.1.4: V1/V2 baseline audit"]
+    G12["G1.2: independent representation engineering"]
+    G13["G1.3: authorized authentic runtimes"]
+    G14["G1.4: real benchmark"]
+    G21["G2.1: workload and host preparation"]
+    G22["G2.2: synthetic/real bounded baselines"]
+    G23["G2.3–2.4: measured fixes / decision"]
+    G31["G3.1: synthetic FVS reconciliation"]
+    G32["G3.2: permitted V1 pilot"]
+    G33["G3.3–3.5: preview, export and acceptance"]
+
+    G0C --> G0L --> G0E
+    G01 --> G0E
+    G11 --> G12 --> G13 --> G14
+    G0E --> G14
+    G21 --> G22 --> G23
+    G14 --> G23
+    G31 --> G32 --> G33
+    G14 --> G33
+```
+
+The diagram highlights critical paths, not all mandatory predecessors; exact step dependencies are in each task above. E.g. Gate-3 preliminary preview is not blocked by Gate-1 benchmark, whereas final selected-model claim is.
+
+### First READY/preparatory wave — four Gate roots, adaptive children
+
+| Root | Initial independent packet(s) | Next unlock | Required scope |
+|---|---|---|---|
+| `VIP-G0-READINESS` | `G0.1.4`, `G0.2.2` | freeze valid corpus, then labels, then G0.3 | read-only planning; no protected/real media |
+| `VIP-G1-BASELINE` | `G1.1.4` and independent runtime/model feasibility inventory | scoped G1.2 work after contract/plan readiness | read-only; no downloads, real runtime or provider |
+| `VIP-G2-WORKLOAD` | `G2.1.3`, `G2.1.4` | synthetic G2.2.1 | read-only inputs; synthetic work only if scoped |
+| `VIP-G3-INTEGRATION` | `G3.1.5`, `G3.2.1` | repair only proven gaps; separately approved V1 pilot | read-only + existing synthetic verification, no real protected media or export |
+
+Do not turn every checkbox into an agent. Assign each root one accountable coordinator, and independent H4 tasks with exclusive file/contract ownership. Independent READ_ONLY code audits may coexist. Serialized worktree/ref administration, shared contract edits and integration remain single-writer. Gate-0 human labels and Gate-1 benchmark are NOT filler for idle slots.
+
+### Dependency-safe implementation rules
+
+1. Start only tasks proven `READY`; record `BASE_SHA`, exact task ID, inputs, output contract, claimed evidence class, allowed files, and blocked operations.
+2. Use trigger-based Superpowers: brainstorming for new behavior/architecture; writing-plans after approved design; TDD for product changes; systematic-debugging before fixes; review and verification for integration.
+3. Use the existing `docs/architecture/THROUGHPUT_FIRST_DEVELOPMENT_PROTOCOL.md`, `SUBAGENT_LANE_PROTOCOL.md` and `resource-policy-v5.yaml`. No fixed global agent count; adaptive heavy-resource leases.
+4. Record immutable candidate SHAs and owned branches; never merge sibling branches blindly or modify canonical `main` without explicit Owner authorization for the integrated state.
+5. Use scoped technical deliverables instead of ceremony-only documents. When a task reveals no missing product functionality, mark it **VERIFIED_NO_CHANGE** with evidence; do not manufacture code.
+6. After each completed task, verify independently, update this WBS based on evidence, and immediately refill the dependency-safe frontier.
+7. Historical/synthetic claims remain scoped: `M3_SYNTHETIC_READY` is not live scale proof or automatic Gate promotion.
+
+## 8. Initial Launch Packet Index and Acceptance Evidence
+
+- **G0:** current contract/implementation matrix, missing features or `VERIFIED_NO_CHANGE`, local experiment prerequisites, frozen draft query/rubric proposal (not human labels).
+- **G1:** current V1 baseline/profiles/storage/query/FVS implementation map, exact readiness/authority barriers in existing migration plan, disjoint next implementation interfaces. No pretend real model success.
+- **G2:** representative workload proposal separated into known user facts, assumed estimates and `NOT_OBSERVED`; measurement schema and synthetic-case coverage map.
+- **G3:** end-to-end source-to-QC symbol/interface trace, a reproduced synthetic acceptance run if a local environment exists, and explicit pilot scenario with auth-needed operations.
+
+**Checkmark policy:** `[x]` only after verifying the exact outcome on a cited immutable commit with relevant test/report/runtime evidence. No automatic checkmark from PR existence or agent terminal prose.
+
+## 9. Governing References
+
+- `docs/project/00_PROJECT_CHARTER.md`
+- `docs/project/01_CURRENT_STATE_AND_HANDOFF.md`
+- `docs/project/02_ORCHESTRATION_DESIGN_AND_NEXT_PLAN.md`
+- `docs/project/STATE_MAINTENANCE_PROTOCOL.md`
+- `AGENTS.md`
+- `docs/architecture/GATE_0_EXPERIMENT_CONTRACT.md`
+- `docs/architecture/CANONICAL_CONTRACTS.md`
+- `docs/decisions/ADR-0002-post-completion-siglip2-migration-and-benchmark.md`
+- `docs/decisions/ADR-0003-development-source-authorization-enforcement-removed.md`
+- `docs/superpowers/plans/2026-10-09-vip-v2-siglip2-migration-implementation-plan.md`
+- `docs/architecture/THROUGHPUT_FIRST_DEVELOPMENT_PROTOCOL.md`
+- `docs/architecture/SUBAGENT_LANE_PROTOCOL.md`
+- `docs/portfolio/portfolio-v1/resource-policy-v5.yaml`
+
+This WBS is a living, evidence-controlled product-completion tracker. The Owner will consider out-of-scope remaining product ideas only after Gate 0–3 work is substantively complete.
