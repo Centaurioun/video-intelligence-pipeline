@@ -6,6 +6,8 @@
 
 Read this with `AGENTS.md`, `docs/architecture/THROUGHPUT_FIRST_DEVELOPMENT_PROTOCOL.md`, `docs/architecture/MAIN_AGENT_SYNC_PROTOCOL.md`, and `docs/portfolio/portfolio-v1/resource-policy-v5.yaml`. If guidance conflicts, those governing sources and exact owner/task authorization take precedence. A thread, message, review, candidate, or successful test does not create authority.
 
+> **Hierarchical delegation / nested native coordinator case study:** See [Nested Native Codex Coordinators: Hierarchical Parallel Execution Runbook](NESTED_NATIVE_CODEX_COORDINATOR_RUNBOOK.md) for the reported 2026-10-22 Mode-A read-only pilot, lead-to-worker creation, pending/native ID handling, messaging, worktree isolation, global ownership/leases, and a reusable cross-project checklist. This documentary link grants no additional authority.
+
 ## 1. Evidence labels and live tool discovery
 
 Use the Codex App tools exposed in the current session. Tool names, schemas, model catalogs, project IDs, and runtime support can change. Inspect current tool descriptions and argument schemas before use. A historical request is evidence of that observed call only; it is not a permanent API contract.
