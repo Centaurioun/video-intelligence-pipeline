@@ -1,7 +1,31 @@
 # SigLIP Three-Way Benchmark Charter
 
-**Information state:** `FROZEN_DECISION` + `INFERRED_DESIGN` + `REVERIFY_AT_V1_COMPLETION` + `NOT_AUTHORIZED_FOR_EXECUTION`  
+**Information state:** `FROZEN_DECISION` + `INFERRED_DESIGN` + `REVERIFY_AT_V1_COMPLETION` + `NOT_AUTHORIZED_FOR_EXECUTION`
+**Repair revision:** r2 documentation-repair candidate (BQ register run-20261020-root-d-gate1-prep-repair)
+**Repair overlay:** R5 DECISION_MATRIX docs-stream repair set; pack state `REPAIRED_PROPOSED`, still `NOT_AUTHORIZED_FOR_EXECUTION`
 **Authority parent:** `docs/decisions/ADR-0002-post-completion-siglip2-migration-and-benchmark.md`
+
+## Repair Status (R5)
+
+This pack is a **proposed** protocol (`REPAIRED_PROPOSED`, `INFERRED_DESIGN`), delivered as a
+documentation-only repair of PR #123's Gate-1 doc pack. It is not the implemented system, not
+benchmark-ready, not frozen, and not execution-authorized; `B16_PRE_EXECUTION_FREEZE_CHECKLIST.md`
+remains `BLOCKED_DO_NOT_RUN`. No document in the pack authorizes a Gate-1 promotion, and nothing here is
+model evidence.
+
+The R5 independent review (`40e8c1cf`) accepted this pack as a non-authoritative design reference with
+repairs; the documentation-stream repairs are applied across `B01`, `B02`, `B03`, `B05`, `B07`, `B12`,
+`B13`, `B14`, `B15`, `B16`, and `B18`, and the mapping from review finding to edit is recorded in
+`docs/agent-runs/2026-10-24-deepseek-gate1-implementation-delivery/README.md`.
+
+Two findings were **withdrawn by R5** and are not repaired: `M-08` (the "two estimand vocabularies" claim
+is a false positive — `ITT_FROZEN_DENOM` and `estimand_plan` are distinct and neither subsumes the other)
+and `M-13` (the candidate-dependent nDCG pool claim is unsupported — the pooled frozen union keeps the
+judgment universe arm-independent). Both are marked `WITHDRAWN_BY_R5` in the delivery ledger.
+
+Two R5 items are **not** documentation repairs: `M-06` (byte-bound source-media content identity) is an
+Owner decision whose placeholder remains open in `B02`, and `M-07` (loading constants) stays
+`PROVISIONAL_DESIGN` until the freeze.
 
 ## Purpose
 
@@ -91,6 +115,8 @@ Corpus selection must control both:
 
 This prevents “20 videos” from accidentally becoming a radically different workload depending on source length.
 
+Gate-1 adequacy thresholds (duration, source/sample/query minima and balance bounds) and the source-disjointness/held-out declaration are defined in `B01_CORPUS_SELECTION_AND_FREEZE_PROTOCOL.md`. Values marked `PROVISIONAL_DESIGN` there are not frozen: they carry `OWNER_DECISION_PENDING` until the B16 pre-execution freeze, after real corpus inspection.
+
 ## What the Benchmark Measures
 
 ### Retrieval quality
@@ -107,6 +133,8 @@ Planned measures include:
 - category-specific behavior;
 - Turkish vs English behavior;
 - paired win/tie/loss counts.
+
+The primary `nDCG@10` estimator is `OWNER_DECISION_PENDING` (BQ-11 / M1): the single-estimator `J_q_v1` design over all frozen queries versus per-mode weighted means has not been accepted. Neither option may be described as a frozen primary metric before that decision.
 
 ### Operational cost
 
@@ -189,7 +217,9 @@ A valid benchmark produces:
 - frozen corpus manifest;
 - frozen query set;
 - relevance judgments;
-- per-arm run manifests;
+- per-arm run manifests validated against `B11_run-manifest.schema.json`;
+- a frame-extraction manifest compatible with `B17a_frame-extraction-manifest-template.csv`;
+- digests computed under the `B18_DIGEST_CANONICALIZATION.md` contract;
 - per-query result records;
 - aggregate quality metrics;
 - performance/resource metrics;

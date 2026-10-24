@@ -1,0 +1,498 @@
+{
+  "schema_version": "gate1-frontier-state.v1",
+  "run_id": "run-20261020-root-d-gate1-frontier",
+  "generated_at": "2026-10-20T22:32:26+03:00",
+  "root": {
+    "id": "D",
+    "active_root": "D",
+    "gate": "GATE_1",
+    "gate_question": "Which representation, modality, model, provider, or retrieval capability deserves broader study?",
+    "domain": [
+      "representation and retrieval capability comparison",
+      "three-arm V1/V2 Base/SO400M benchmark design",
+      "frozen sample and relevance comparability",
+      "model/provider capability evidence",
+      "authorized synthetic benchmark scaffolding",
+      "future real-model acceptance prerequisites"
+    ]
+  },
+  "base": {
+    "canonical_main": "bae340ae6588ee4a873aab6c61c90033cfc5f811",
+    "origin_main_observed": "bae340ae6588ee4a873aab6c61c90033cfc5f811",
+    "canonical_main_equal_origin_main": true,
+    "fresh_fetch_performed": true,
+    "remote_advancement_detected": false,
+    "administrative_bootstrap_commit": "b3d54620a5aa5511a2e46bed86bd1f75d4b595f9",
+    "execution_branch": "root-d/gate1-representation-benchmark-20261020",
+    "execution_worktree": ".worktrees/root-d/gate1-20261020",
+    "evidence_class": "MEASURED"
+  },
+  "authority": {
+    "authority_precedence": [
+      "AGENTS.md",
+      "docs/INDEX.md (current verified evidence supersedes stale handoff)",
+      "docs/decisions/ADR-0002-post-completion-siglip2-migration-and-benchmark.md",
+      "docs/migrations/siglip2-post-completion/{00,01,19,26}",
+      "docs/benchmarks/siglip-three-way/B00..B17",
+      "docs/project/01_CURRENT_STATE_AND_HANDOFF.md and 02_ORCHESTRATION_DESIGN_AND_NEXT_PLAN.md",
+      "docs/research/astra/01-gates.md (historical reviewer design memo)"
+    ],
+    "adr_0002_status": "ACCEPTED_BUT_NOT_AUTHORIZED_TO_BEGIN",
+    "documentation_preparation_allowed": true,
+    "benchmark_execution_authorized": false,
+    "model_acquisition_or_use_authorized": false,
+    "protected_media_authorized": false,
+    "gate_promotion_authorized": false,
+    "canonical_main_write_authorized": false,
+    "source_authorization": {
+      "resolver": "scripts/verify-workspace.sh SOURCE-AUTH",
+      "admin_commit": "b3d54620a5aa5511a2e46bed86bd1f75d4b595f9",
+      "current_root_identity": "NOT_OBSERVED",
+      "current_write_root": "NONE",
+      "enumerated_source_paths": 123,
+      "unauthorized_source_paths": 0,
+      "implication": "No registered source-write slot exists for this branch; any new enumerated source file would classify UNAUTHORIZED."
+    },
+    "atlas_authority_backlog": {
+      "AUTH-01_protected_archive_media": "BLOCKED_AUTHORITY",
+      "AUTH-02_real_gate1_benchmark_outcome_and_winner": "BLOCKED_AUTHORITY",
+      "AUTH-06_model_download_or_family_change": "BLOCKED_AUTHORITY",
+      "AUTH-07_gate_promotion": "BLOCKED_AUTHORITY",
+      "active_h0_includes_these": false
+    },
+    "existing_grants": {
+      "gate_a_task1": "INACTIVE_PROPOSED_NOT_APPROVED",
+      "t2_syn_t5_syn": "CONSUMED_EXECUTED_MERGED",
+      "t9_syn": "NOT_AUTHORIZED_FOR_EXECUTION_NO_GRANT",
+      "gate1_synthetic_m2_m3_epoch": "EXHAUSTED_BRANCH_LOCAL"
+    }
+  },
+  "maturity": {
+    "historical_claim": {
+      "claim": "M3_SYNTHETIC_READY",
+      "certified_candidate": "2db80cdc666ef28e00e078db53d107b00a2bd41c",
+      "controller_head": "fdb39ea358cbf8690321df2790696669818d91d6",
+      "controller_branch": "controller/gate1/portfolio-v1",
+      "receipt_path": "docs/gates/gate1/synthetic-readiness-receipt.md",
+      "receipt_present_on_canonical_main": false,
+      "ancestor_of_canonical_main": false,
+      "reproduction_verdict": "HISTORICAL_M3_EVIDENCE_REPRODUCED",
+      "reproduced_evidence": {
+        "pytest_tests_gate1": "247 passed, exit 0",
+        "pytest_integration": "80 passed, exit 0",
+        "verify_gate1_schemas_synthetic_only_m2": "GATE1_VERIFY_OK, exit 0",
+        "extracted_tree_files": 491,
+        "extraction_method": "git archive (no checkout/worktree/ref mutation)"
+      }
+    },
+    "canonical_main_surface": {
+      "description": "generated-fixture 2-arm synthetic protocol harness + independent artifact verifier; no model/media/provider/network path",
+      "integration_commit": "5f0cf24e308283cf43567d5ae3719e544458ebb9",
+      "integration_commit_parents": 1,
+      "tests": "120 passed, exit 0",
+      "schema_registry_verifier": "PASS, exit 0",
+      "synthetic_case_probe": {
+        "command": "python -m gate1.cli run-generated --case-id positive_one_axis",
+        "validity": "VALID",
+        "benchmark_status": "PASS",
+        "conclusion": "SYNTHETIC_ONLY_NO_REAL_WINNER_OR_PROMOTION_CLAIM",
+        "arm_values": {
+          "arm_a": 0.0,
+          "arm_b": 1.0
+        },
+        "primary_metric_id": "macro_hit_at_1",
+        "artifact_closure_files": 10,
+        "verify_generated_exit": 0
+      },
+      "arm_cardinality_cap": 2
+    },
+    "ruling": "M3_SYNTHETIC_READY remains valid only as branch-local historical evidence and is freshly reproduced; canonical main supports protocol-readiness only and does not carry the certified artifact, the receipt, a three-arm capability, 768/1152 handling, or any model/provider/benchmark observation. No promotion, reclassification, or winner claim is made.",
+    "gate_execution_state": "PARKED_UPSTREAM_DEPENDENCY"
+  },
+  "benchmark_package": {
+    "path": "docs/benchmarks/siglip-three-way/",
+    "artifact_count": 18,
+    "manifest_declared_state": "COMPLETE",
+    "execution_authorized": false,
+    "arms": [
+      {
+        "id": "VIP_V1_BASE",
+        "model_id": "google/siglip-base-patch16-224",
+        "embedding_dimension": 768,
+        "dimension_evidence": "MEASURED (bounded pilot)"
+      },
+      {
+        "id": "VIP_V2_BASE",
+        "model_id": "google/siglip2-base-patch16-224",
+        "embedding_dimension": 768,
+        "dimension_evidence": "OFFICIAL_EXTERNAL_NOT_RUNTIME_OBSERVED"
+      },
+      {
+        "id": "VIP_V2_SO400M",
+        "model_id": "google/siglip2-so400m-patch14-384",
+        "embedding_dimension": 1152,
+        "dimension_evidence": "OFFICIAL_EXTERNAL_NOT_RUNTIME_OBSERVED"
+      }
+    ],
+    "structural_checks_measured": {
+      "B10_json_valid": true,
+      "B10_json_schema_draft_2020_12_meta_valid": true,
+      "B10_required_fields": 22,
+      "B10_candidate_enum_complete": true,
+      "B04_B06_B17_csv_headers_consistent": true,
+      "source_native_pts_and_rational_timebase_present": true,
+      "B16_unchecked_predicates": 60,
+      "B16_checked_predicates": 0,
+      "B02_template_state": "TEMPLATE",
+      "B17_rows": "DRAFT",
+      "B10_enforces_embedding_dim": false,
+      "B11_dimension_field": "free integer",
+      "B14_unchecked_predicates": 74,
+      "B15_unchecked_predicates": 83,
+      "B16_bold_checklist_ids": 58,
+      "checklist_ids_unique": true,
+      "B09_candidate_ids_complete": true,
+      "B13_outcomes_complete": true,
+      "metric_vocabulary_consistent": true
+    },
+    "freeze_status": "BLOCKED_DO_NOT_RUN",
+    "implementation_state": "NOT_IMPLEMENTED_ON_CANONICAL_MAIN",
+    "methodology_audit": {
+      "auditor": "independent read-only worker; BLOCKING claims re-verified by Lead",
+      "artifacts_read": "18/18",
+      "verdicts": {
+        "completeness": "DEFECT",
+        "internal_consistency": "DEFECT",
+        "frozen_comparability": "DEFECT",
+        "gate1_criteria": "DEFECT",
+        "semantic_space_separation": "PASS",
+        "leaks_or_placeholders": "PASS"
+      },
+      "readiness": "NOT_READY_FOR_FUTURE_EXECUTION",
+      "blocking_defect_ids": [
+        "BQ-01",
+        "BQ-02"
+      ],
+      "material_defect_ids": [
+        "BQ-03",
+        "BQ-04",
+        "BQ-05",
+        "BQ-06",
+        "BQ-07",
+        "BQ-08",
+        "BQ-09",
+        "BQ-10",
+        "BQ-11",
+        "BQ-12",
+        "BQ-13",
+        "BQ-14",
+        "BQ-15"
+      ],
+      "minor_defect_ids": [
+        "BQ-16"
+      ],
+      "detail_ref": "README.md §3.4",
+      "consequence": "B16 cannot honestly be completed to FROZEN_AND_READY_FOR_AUTHORIZED_EXECUTION until BQ-01, BQ-02 and the MATERIAL identity/provenance items are repaired; repair is reversible benchmark preparation and is authorization-gated by docs/project/02:272-273."
+    },
+    "r5_docs_stream_repair": {
+      "observed_on": "2026-10-24",
+      "source_review_commit": "40e8c1cfc6da8f0fa83d9dfc44caebb3025863be",
+      "source_review_disposition": "ADOPT_AS_NON_AUTHORITATIVE_DESIGN_REFERENCE_WITH_REPAIRS",
+      "pr_head": "9fabe2d58c7fbd8c083d50d42d51d9eebcf4b159",
+      "branch": "implementation/deepseek-pr-closure-20261024-gate1-docs",
+      "base": "17edacbe64983ae284f09a8386377200bf538ec3",
+      "status": "REPAIRED_PROPOSED_REVIEW_OPEN",
+      "repaired_documents": [
+        "B00",
+        "B01",
+        "B02",
+        "B03",
+        "B05",
+        "B07",
+        "B12",
+        "B13",
+        "B14",
+        "B15",
+        "B16",
+        "B18"
+      ],
+      "repairs_applied": [
+        "M-01",
+        "M-02",
+        "M-03",
+        "M-04",
+        "M-05",
+        "M-09",
+        "S-01",
+        "S-02",
+        "S-03",
+        "S-04",
+        "S-05",
+        "B18 reconciliation",
+        "estimand cross-reference"
+      ],
+      "withdrawn_findings": [
+        "M-08",
+        "M-13"
+      ],
+      "non_document_items_recorded_not_resolved": [
+        "M-06",
+        "M-07"
+      ],
+      "provisional_owner_decisions": 15,
+      "b16_decision": "BLOCKED_DO_NOT_RUN",
+      "execution_authorized": false,
+      "documentation_only": true,
+      "validation": "all five document-consistency scripts exit 0; no benchmark execution",
+      "delivery_readme": "docs/agent-runs/2026-10-24-deepseek-gate1-implementation-delivery/README.md",
+      "note": "Benchmark-pack state remains a proposed protocol; no winner, maturity change, Gate-1 promotion or model/media evidence.",
+      "candidate_commit": "f9a9ed278ff19f38a065e40ce8df86a84397f1dc",
+      "candidate_tree": "1ad277e63e5b40b746612c33bcb912e788ade680",
+      "pack_tree": "4989e01755a76e742ea5635bfa2088d2aec9903d",
+      "first_repair_commit": "ce5febd94d4699dc79da0a3017fc3bd5e3b5db3a",
+      "adversarial_review_remediation": {
+        "reviewed_commit": "ce5febd94d4699dc79da0a3017fc3bd5e3b5db3a",
+        "resolved_in": "f9a9ed278ff19f38a065e40ce8df86a84397f1dc",
+        "findings_resolved": [
+          "D-1",
+          "D-2",
+          "D-3",
+          "D-4",
+          "D-5",
+          "D-6",
+          "D-7"
+        ],
+        "verdict": "no BLOCKING; M-01..M-05,M-09,S-01..S-03,B18,15-decisions closed; M-06/M-07/M-08/M-13 out of scope; S-04/S-05 partial before remediation",
+        "review_state": "REPAIRED_PROPOSED_REVIEW_OPEN",
+        "documentation_only": true
+      }
+    }
+  },
+  "findings": [
+    {
+      "id": "G1-F01",
+      "severity": "MATERIAL",
+      "summary": "Canonical main Gate-1 harness is a distinct later 2-arm reimplementation added wholesale by 5f0cf24e3; the certified artifact 2db80cdc is not on main."
+    },
+    {
+      "id": "G1-F02",
+      "severity": "MATERIAL",
+      "summary": "docs/project/01:491 cites docs/gates/gate1/synthetic-readiness-receipt.md, absent from canonical main; exists only at fdb39ea35."
+    },
+    {
+      "id": "G1-F03",
+      "severity": "BLOCKING_SYNTHETIC_3ARM",
+      "summary": "Both Gate-1 lineages hard-cap comparisons at exactly 2 arms (schema arm_ids minItems=maxItems=2 + evaluation.py:47-48; historical types.py:44 + validator.py:95,207)."
+    },
+    {
+      "id": "G1-F04",
+      "severity": "BLOCKING",
+      "summary": "No three-arm SigLIP benchmark implementation, no 768/1152 handling in gate1, no corpus/qrels generator, no metric beyond macro hit@k."
+    },
+    {
+      "id": "G1-F05",
+      "severity": "MATERIAL",
+      "summary": "Canonical fixture vectors are 2-D hand-authored literals; no seeded 768/1152 fake-vector generator (rehearsal spec S1/S2 unimplemented at benchmark layer)."
+    },
+    {
+      "id": "G1-F06",
+      "severity": "MATERIAL",
+      "summary": "B07 primary metrics Success@5 and nDCG@10 are not implemented; only macro hit@k exists."
+    },
+    {
+      "id": "G1-F07",
+      "severity": "MATERIAL",
+      "summary": "Arm-geometry enforcement weak: B10 requires semantic_space_id but not embedding_dim; B11 dimension is free integer; no arm->expected-dimension map; 768-D So400M manifest would validate, mitigated only by human checklists B14:94/B16:18."
+    },
+    {
+      "id": "G1-F08",
+      "severity": "MATERIAL",
+      "summary": "src/vip_fvs/retrieval_adapter.py:31,113 hard-codes _FAKE_EMBEDDING_DIM=768, so the FVS fake path cannot express 1152; only experiments/persistent_local_index/embedding.py is profile-parametric."
+    },
+    {
+      "id": "G1-F09",
+      "severity": "MATERIAL",
+      "summary": "Migration preparation pack is stale at its own REVERIFY_AT_V1_COMPLETION triggers: fixed 768*4 geometry, no-ModelProfile, no-rehearsal-code, V1 asset list, and missing image_preprocessing_digest are superseded by canonical-main code."
+    },
+    {
+      "id": "G1-F10",
+      "severity": "BLOCKING",
+      "summary": "No completed post-completion refresh receipt on canonical main (template 30 only; a BLOCKED-outcome instance exists off-main at 229d08f)."
+    },
+    {
+      "id": "G1-F11",
+      "severity": "MATERIAL_CROSS_ROOT",
+      "summary": "ADR-0002:521 still labels Task 2-5 synthetic slices NOT_AUTHORIZED_FOR_EXECUTION while T2-T5-SYN code is merged; no executed-grant receipt cited. Root B scope; recorded only."
+    },
+    {
+      "id": "G1-F12",
+      "severity": "MATERIAL_REPO_HYGIENE",
+      "summary": "Baseline scripts/verify-workspace.sh fails 4 checks at canonical main in a fresh worktree, including a high-confidence secret-scan false positive in the tracked audit file docs/audits/2026-10-08-branch-preservation-recovery-certification.json: an audit-record filename whose sk- prefix plus a long task-packet token satisfies the sk-[A-Za-z0-9_-]{20,} pattern; it is not a credential."
+    },
+    {
+      "id": "G1-F13",
+      "severity": "MINOR",
+      "summary": "Dangling template placeholders B16_COMPLETED_RECEIPT_REFERENCE and B17_COMPATIBLE_SAMPLE_PLAN_REFERENCE; B02 fill markers are intended template state."
+    },
+    {
+      "id": "G1-F14",
+      "severity": "MINOR",
+      "summary": "B10 requires judgment_set_digest and run_manifest_digest, but B11's run-manifest template carries judgment_protocol_version only and cannot self-carry run_manifest_digest; a result cannot be tied to a frozen judgment set through the run manifest alone."
+    },
+    {
+      "id": "G1-F15",
+      "severity": "BLOCKING_FOR_FREEZE",
+      "summary": "Independent B00-B17 methodology audit: structurally complete (18/18) but NOT_READY_FOR_FUTURE_EXECUTION. Two BLOCKING defects (BQ-01 no sample/query adequacy target; BQ-02 sample_id not unified across B17/B10/B06 so cross-arm sample equality and judgment join are unverifiable) plus 13 MATERIAL comparability/provenance defects. Detail: README §3.4."
+    }
+  ],
+  "blockers": [
+    {
+      "id": "BLK-01",
+      "predicate": "V1 post-completion refresh executed with PASS receipt bound to preserved V1 SHA",
+      "status": "UNSATISFIED_PENDING"
+    },
+    {
+      "id": "BLK-02",
+      "predicate": "V2 Base implementation frozen and independently verified",
+      "status": "BLOCKED"
+    },
+    {
+      "id": "BLK-03",
+      "predicate": "V2 So400M implementation frozen and independently verified",
+      "status": "BLOCKED"
+    },
+    {
+      "id": "BLK-04",
+      "predicate": "Corpus/sample-plan/query/relevance/metrics/performance/winner frozen with digests and completed B16",
+      "status": "UNSATISFIED"
+    },
+    {
+      "id": "BLK-05",
+      "predicate": "Protected/archive-media execution authorization current",
+      "status": "UNSATISFIED"
+    },
+    {
+      "id": "BLK-06",
+      "predicate": "Model acquisition/use authorization and immutable per-arm identities",
+      "status": "NOT_OBSERVED"
+    },
+    {
+      "id": "BLK-07",
+      "predicate": "Owner Gate-1 benchmark execution and winner-selection authorization",
+      "status": "NEVER_GRANTED"
+    },
+    {
+      "id": "BLK-08",
+      "predicate": "Gate-0 terminal validity-bearing receipt",
+      "status": "NOT_OBSERVED"
+    },
+    {
+      "id": "BLK-09",
+      "predicate": "Task 0 implementation-entry readiness",
+      "status": "NO_GO_BLOCKED"
+    },
+    {
+      "id": "BLK-10",
+      "predicate": "Registered source-write root/slot for Gate-1 implementation",
+      "status": "UNSATISFIED_CURRENT_WRITE_ROOT_NONE"
+    }
+  ],
+  "frontier": {
+    "ready_authorized_work": [],
+    "ready_unauthorized_candidate_work": [
+      "authorize reversible benchmark-preparation repair of BQ-01/BQ-02 BLOCKING and MATERIAL identity/provenance defects so B16 can later be completed honestly (documentation-only; authorization-gated by docs/project/02:272-273)",
+      "model-free synthetic three-arm protocol-extension slice (requires new exact owner grant + source-authorization amendment)",
+      "canonical documentation reconciliation of Gate-1 readiness citation and maturity basis (requires owner direction)",
+      "V1 post-completion refresh (migration program scope, not Root D)",
+      "independent read-only review of the r8 R5 docs-stream repair delta (candidate is REPAIRED_PROPOSED_REVIEW_OPEN)"
+    ],
+    "hard_dependencies": [
+      "Gate-0 terminal validity-bearing receipt (Gate-ladder predicate)",
+      "V1 completion preservation + protocol-19 refresh PASS receipt",
+      "Gate B acceptance or adopted Task 4/5 exception + model/media authority (for real arms)",
+      "B16 freeze with B17 sample plan and all protocol digests"
+    ],
+    "owner_decision_packet": "OWNER_DECISION_PACKET.md"
+  },
+  "release": {
+    "heavy_cpu_leases_consumed": 0,
+    "ffmpeg_heavy_leases_consumed": 0,
+    "source_writes": 0,
+    "model_or_media_execution": 0,
+    "network_egress": "public git fetch to origin only",
+    "refs_created": [
+      "refs/heads/root-d/gate1-representation-benchmark-20261020"
+    ],
+    "sibling_refs_moved": 0,
+    "worker_slots": {
+      "dispatched": 5,
+      "returned_reports": 5,
+      "terminal_or_abandoned": 5
+    },
+    "write_class": "documentation_only_ledger",
+    "evidence_worker_summary": {
+      "W1_gate1_synthetic_machinery": "RETURNED",
+      "W2_benchmark_package_consistency": "RETURNED (BLOCKING claims re-verified by Lead)",
+      "W3_model_contract_evidence": "RETURNED (spot-checked by Lead)",
+      "W4_authority_frontier": "RETURNED",
+      "W5_historical_m3_reproduction": "RETURNED (independently re-run by Lead)"
+    }
+  },
+  "not_observed": [
+    "real Gate-1 benchmark execution or result",
+    "any model/provider capability measurement",
+    "V2 Base or V2 So400M weights/processor/revision/runtime identity",
+    "corpus, sample-plan, query-set, relevance-judgment artifacts",
+    "post-completion refresh PASS receipt",
+    "Gate-0 terminal receipt",
+    "PR #121 repository material (latest canonical merge observed is PR #98 at bae340ae6)"
+  ],
+  "executor": {
+    "harness": "DeepSeek Harness",
+    "parent_route": {
+      "provider": "deepseek-official",
+      "model": "deepseek-flash",
+      "display_name": "DeepSeek-V4.1-Flash"
+    },
+    "subagent_policy": {
+      "provider": "deepseek-official",
+      "model": "deepseek-flash",
+      "display_name": "DeepSeek-V4.1-Flash",
+      "reasoning_effort": "low",
+      "source": "Owner directive received 2026-10-20"
+    },
+    "subagent_routing_observed": [
+      {
+        "worker": "W1_gate1_synthetic_machinery",
+        "model": "DeepSeek-V4.1-Flash",
+        "reasoning_effort": "high",
+        "returned": true
+      },
+      {
+        "worker": "W2_benchmark_package_consistency",
+        "model": "DeepSeek-V4.1-Flash",
+        "reasoning_effort": "high",
+        "returned": true
+      },
+      {
+        "worker": "W3_model_contract_evidence",
+        "model": "DeepSeek-V4.1-Flash",
+        "reasoning_effort": "high",
+        "returned": true
+      },
+      {
+        "worker": "W4_authority_frontier",
+        "model": "DeepSeek-V4.1-Flash",
+        "reasoning_effort": "high",
+        "returned": true
+      },
+      {
+        "worker": "W5_historical_m3_reproduction",
+        "model": "DeepSeek-V4.1-Flash",
+        "reasoning_effort": "low",
+        "returned": true
+      }
+    ],
+    "active_subagents_at_directive": 0
+  }
+}

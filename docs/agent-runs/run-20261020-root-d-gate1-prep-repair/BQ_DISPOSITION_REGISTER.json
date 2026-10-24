@@ -1,0 +1,1629 @@
+{
+  "schema_version": "gate1-bq-disposition-register.v3",
+  "run_id": "run-20261020-root-d-gate1-prep-repair",
+  "root": "D",
+  "gate": "GATE_1",
+  "base": {
+    "canonical_main": "bae340ae6588ee4a873aab6c61c90033cfc5f811",
+    "branch": "root-d/gate1-representation-benchmark-20261020",
+    "branch_head_at_run_start": "8e264ab8f9ceb74f6bd0e2e572f85c3a0abccda9",
+    "benchmark_pack_blob_identity": "identical at bae340ae6 and 8e264ab8 for all 18 B-files"
+  },
+  "authority": {
+    "documentation_repair_authorized": true,
+    "pre_grant_determination": {
+      "documentation_repair_authorized": false,
+      "basis": [
+        "docs/project/02:271-273 requires separate authorization for reversible benchmark preparation",
+        "no grant record covering docs/benchmarks/siglip-three-way/** existed at r2 time",
+        "ADR-0002 preparation permission (01:14-25) covers creation in the completed preparation project, not amendment"
+      ],
+      "consequence": "At r2 time (pre-grant) no B00-B17 file was modified; all dispositions were design proposals awaiting the exact docs-only grant."
+    },
+    "owner_grant_received": true,
+    "owner_grant_ref": "Owner grant: prepare the Gate-1 benchmark documentation-repair candidate (not benchmark execution / not empirical adoption / not final freeze)",
+    "current_consequence": "Phase 2 executed under the received Owner grant: 16 modified + 3 added benchmark docs; see docs_candidate. B16 remains BLOCKED_DO_NOT_RUN; no execution authority."
+  },
+  "worker_evidence": {
+    "A_adequacy_sample_query": {
+      "worker": "DeepSeek-V4.1-Flash / low",
+      "returned": true,
+      "contribution": "BQ-01/03/05/12 adequacy rules A1-A10, held-out design, ITT estimand, B16 J01-J12"
+    },
+    "B_identity_judgment": {
+      "worker": "DeepSeek-V4.1-Flash / low",
+      "returned": true,
+      "contribution": "BQ-02/09/10/13 unified identity, join spec, B17a, frame contract, include_in_all_arms"
+    },
+    "C_metrics_digest_provenance": {
+      "worker": "DeepSeek-V4.1-Flash / low",
+      "returned": true,
+      "contribution": "BQ-04/06/07/08/11/12/14/15/16 canonicalization, J_q nDCG, envelope gate, B16 1:1, minor fixes"
+    },
+    "lead_corrections": [
+      "Worker C claimed B00-B17 do not exist at bae340ae6; Lead verified they DO (18 files, blob-identical at bae340ae6 and 8e264ab8). All citations remain valid.",
+      "Worker proposals collided on B16/B15 predicate IDs; Lead produced a single allocation table (predicate_id_allocation) and renumbered C's J01-J03 to K01-K03."
+    ],
+    "lead_validation": [
+      "B10 v3 proposal meta-validated (JSON Schema draft 2020-12)",
+      "candidate->dimension binding rejects So400M@768 and V2Base@1152, accepts V2Base@768",
+      "vip-c14n-v1 prototype self-tests pass"
+    ]
+  },
+  "proposed_path_manifest": {
+    "modify": [
+      "docs/benchmarks/siglip-three-way/B00_BENCHMARK_CHARTER.md",
+      "docs/benchmarks/siglip-three-way/B01_CORPUS_SELECTION_AND_FREEZE_PROTOCOL.md",
+      "docs/benchmarks/siglip-three-way/B02_corpus-manifest-template.yaml",
+      "docs/benchmarks/siglip-three-way/B03_QUERY_TAXONOMY.md",
+      "docs/benchmarks/siglip-three-way/B05_RELEVANCE_AND_ANNOTATION_GUIDE.md",
+      "docs/benchmarks/siglip-three-way/B06_relevance-judgment-template.csv",
+      "docs/benchmarks/siglip-three-way/B07_METRICS_AND_STATISTICAL_PROTOCOL.md",
+      "docs/benchmarks/siglip-three-way/B08_PERFORMANCE_AND_RESOURCE_PROTOCOL.md",
+      "docs/benchmarks/siglip-three-way/B09_BENCHMARK_EXECUTION_PROTOCOL.md",
+      "docs/benchmarks/siglip-three-way/B10_result-schema.json",
+      "docs/benchmarks/siglip-three-way/B11_benchmark-run-manifest-template.yaml",
+      "docs/benchmarks/siglip-three-way/B12_BENCHMARK_REPORT_TEMPLATE.md",
+      "docs/benchmarks/siglip-three-way/B13_WINNER_DECISION_RULES.md",
+      "docs/benchmarks/siglip-three-way/B14_FAILURE_MODES_AND_BIAS_CHECKLIST.md",
+      "docs/benchmarks/siglip-three-way/B15_BENCHMARK_AUDIT_CHECKLIST.md",
+      "docs/benchmarks/siglip-three-way/B16_PRE_EXECUTION_FREEZE_CHECKLIST.md"
+    ],
+    "add": [
+      "docs/benchmarks/siglip-three-way/B17a_frame-extraction-manifest-template.csv",
+      "docs/benchmarks/siglip-three-way/B18_DIGEST_CANONICALIZATION.md",
+      "docs/benchmarks/siglip-three-way/B11_run-manifest.schema.json"
+    ],
+    "unchanged": [
+      "B17_sample-plan-template.csv (columns frozen; values only)"
+    ],
+    "must_not_change": [
+      "any src/**, schemas/**, tests/**, scripts/**, docs/migrations/**, docs/decisions/**, docs/project/**, canonical main",
+      "B04_query-set-template.csv (template only; adequacy/balance enforced in B03 + B16 §J)"
+    ]
+  },
+  "predicate_id_allocation": {
+    "B16_new": {
+      "B08": "include_in_all_arms TRUE_ONLY_OR_LEDGERED_EXCLUSION",
+      "B09": "single sampling_policy_id identical across arms and equal to B17",
+      "B10": "coverage_summary strata equal B02 and B01:177-197 balancing review complete; known_imbalances frozen",
+      "C07": "query counts by language/category/difficulty/matched-pair/cluster per mode frozen, summing to query_count",
+      "C08": "every query declares ground_truth_mode; mode histogram frozen",
+      "D08": "judgment field set + relevance_grade_source values frozen",
+      "D09": "judgment join spec (pool depth 20, unjudged rule, effective-judgment rule, hit_id alias) frozen",
+      "E08": "J_q_v1 nDCG universe construction frozen",
+      "E09": "zero eligible denominator => NOT_COMPUTABLE, never re-derived",
+      "F02": "bands derived per pairwise comparison from frozen common-evaluable counts; all three denominators/bands stored",
+      "F09": "cost tiers C1<=1.5x, C2>1.5-<=3x, C3>3x numerators/sources frozen",
+      "F10": "ENVELOPE_EQUAL evaluated for all three pairs; envelope_mismatches empty or cost non-comparability pre-declared",
+      "G08": "index_build_repetitions + >2h fallback frozen",
+      "G09": "latency_probe_query_ids(10), warmup_count(5), timed_repetitions_per_query(20), cold_query_ids(5) frozen and identical across arms",
+      "G10": "rotating candidate_order_schedule, cooldown_policy, os_cache_state_claim frozen",
+      "G11": "model_load_repetitions(5) + CPU/accelerator memory and storage methods frozen",
+      "G12": "frame-extraction identity/digest and decoder identity equal across arms",
+      "H08": "frame-extraction contract frozen and digested",
+      "H09": "sample_identity_table_digest frozen",
+      "H10": "determinism rerun policy frozen (rerun count and comparison key = ordered hit_id sequence)",
+      "H11": "sha256 + vip-c14n-v1 + digest_domains table frozen",
+      "H12": "run_manifest_template_version/digest + B11 run-manifest schema reference frozen",
+      "H13": "judgment_set_digest state (DEFERRED_TO_PRE_METRICS_FREEZE then value)",
+      "J01-J12": "adequacy/balance/disjointness/denominator/bands (see BQ-01)",
+      "K01-K03": "deferred post-annotation freeze: judgment projection+digest; adjudicated final grade; agreement diagnostics",
+      "F11": "operating envelope object frozen with B10 v3 vocabulary; unmeasurable fields present as null + reason"
+    },
+    "B15_new_or_rewritten": {
+      "C07": "identity tuple byte-identical across all three arms; sample_identity_table_digest equal",
+      "C08": "UNCHANGED existing predicate: B17-compatible sample-plan artifact/digest validates and contains integer PTS/timebase for every frozen sample",
+      "C10": "sampling_policy_id identical in all three manifests and equal to the B17 column",
+      "D11": "every hit hit_id == query_id + ':' + sample_id and resolves to exactly one B17 row",
+      "D12": "B09 Phase 9 determinism rerun executed; comparison key/result recorded; nondeterminism disclosed",
+      "E06": "strengthened to the full join procedure (effective judgment, no unjoined retrieved hits)",
+      "E09": "zero retrieved hits with judgment_status=MISSING",
+      "E10": "no (query_id,sample_id) has two conflicting effective grades",
+      "E11": "N_common derived from the common identity set, not per-arm availability",
+      "C11": "no include_in_all_arms=false row without a matching exclusion-ledger row; per-arm asymmetry fails closed",
+      "C12": "per-sample frame_pixel_digest and frame_extraction_manifest_digest equal across arms"
+    }
+  },
+  "validation_plan": {
+    "document_consistency": [
+      "all BQ IDs referenced exactly once",
+      "predicate IDs unique per file",
+      "no duplicate 'Summarize' blocks",
+      "no dangling B-refs"
+    ],
+    "json_contracts": [
+      "B10 v3 meta-validates as JSON Schema draft 2020-12",
+      "B11 run-manifest schema validates B11 template instance",
+      "candidate->dimension binding negative tests"
+    ],
+    "csv_contracts": [
+      "B04/B06/B17 header counts stable or version-bumped",
+      "join keys resolve B06->B17 in a synthetic fixture"
+    ],
+    "digest_contracts": [
+      "vip-c14n-v1 self-tests (order independence, domain separation, float rejection, decimal format, projections)"
+    ],
+    "no_execution": [
+      "no model/media/network/benchmark run",
+      "B16 remains BLOCKED_DO_NOT_RUN"
+    ]
+  },
+  "freeze_status": {
+    "B00_B17": "REPAIRED_PROPOSED — NOT_AUTHORIZED_FOR_EXECUTION",
+    "B16_decision": "BLOCKED_DO_NOT_RUN",
+    "package_state": "REPAIRED_PROPOSED (structural/synthetic checks + independent review through r7; R5 docs-stream repairs applied in r8, review open)",
+    "post_repair_expected": "remains BLOCKED until real corpus/query/model prerequisites and all 15 provisional Owner decisions are resolved",
+    "r5_docs_stream_repair": "applied; B16 remains BLOCKED_DO_NOT_RUN; fifteen provisional Owner decisions unresolved"
+  },
+  "summary": {
+    "total": 16,
+    "blocking": [
+      "BQ-01",
+      "BQ-02"
+    ],
+    "material": [
+      "BQ-03",
+      "BQ-04",
+      "BQ-05",
+      "BQ-06",
+      "BQ-07",
+      "BQ-08",
+      "BQ-09",
+      "BQ-10",
+      "BQ-11",
+      "BQ-12",
+      "BQ-13",
+      "BQ-14",
+      "BQ-15"
+    ],
+    "minor": [
+      "BQ-16"
+    ],
+    "disposition_counts": {
+      "IMPLEMENTED_IN_CANDIDATE": 16
+    },
+    "owner_decision_items": 32,
+    "grounded_decisions": 17,
+    "provisional_decisions_pending": 15,
+    "open_findings_after_r6": 0,
+    "r6_repair": "R5-M1 + R5-m1..m4 repaired in r6 (reviewed ACCEPT_WITH_ISSUES); contract minors corrected in r7; r7 delta review pending",
+    "r8_repair": "R5 docs-stream repairs applied to twelve benchmark documents plus checker assertions and ledger; all five validation scripts exit 0; review open"
+  },
+  "dispositions": [
+    {
+      "id": "BQ-01",
+      "severity": "BLOCKING",
+      "disposition": "IMPLEMENTED_IN_CANDIDATE",
+      "defect": "No Gate-1 sample/duration/query adequacy target; corpus scale deferred and absent from the B16 freeze receipt.",
+      "target_artifacts": [
+        "B00",
+        "B01",
+        "B03",
+        "B09",
+        "B11",
+        "B12",
+        "B16"
+      ],
+      "proposed_repair": [
+        "Add B01 §'Gate-1 Adequacy Thresholds' A1-A10 + INVALID trigger: A1 duration floor 3600 s / target 36000 s with duration_feasibility; A2 no further reduction if 10 h infeasible; A3 >=10 source videos; A4 >=8 samples/source; A5 max single-source share 25%; A6 total floor 80 / target 240-480; A7 >=20 queries; A8 >=10 unique analysis_cluster_id; A9 stratum/balance minima (TR>=10, EN>=10, category>=2, D3>=3, category<=25%, Q9+Q10<=30%, tier<=60%, language 40-60%); A10 balance attestation.",
+        "Add B16 §J J01-J12 + receipt fields (adequacy_verdict, duration_feasibility, scale, balance, N_common_*, estimand_plan, digests).",
+        "Amend B03 Query Balance to hard minima; B09/B11 identity adequacy_verdict; B12 §3/§5 report actuals; B00 references the adequacy rule set."
+      ],
+      "owner_decisions": [
+        {
+          "id": "A1",
+          "decision": "3600 s floor / 36000 s target + feasibility recording",
+          "grounding": "01-gates.md:45; 12-adversarial-critic.md:404"
+        },
+        {
+          "id": "A4",
+          "decision": "8 samples per source",
+          "grounding": "NO_ACCEPTED_BASELINE (derived)"
+        },
+        {
+          "id": "A5",
+          "decision": "25% max source share",
+          "grounding": "derived from B01:189-195 — NO_ACCEPTED_BASELINE (derived value; not accepted)"
+        },
+        {
+          "id": "A6",
+          "decision": "80 floor / 240-480 target total samples",
+          "grounding": "derived — NO_ACCEPTED_BASELINE (derived value; not accepted)"
+        },
+        {
+          "id": "A7",
+          "decision": "20 minimum queries",
+          "grounding": "12-adversarial-critic.md:420,438"
+        },
+        {
+          "id": "A9",
+          "decision": "adopt stratum/balance minima; note TR>=10 coarsens Turkish guardrail to 0.10",
+          "grounding": "B03; partially NO_ACCEPTED_BASELINE"
+        },
+        {
+          "id": "J",
+          "decision": "adopt B16 J01-J12",
+          "grounding": "derived from B01-B13"
+        }
+      ],
+      "acceptance_criteria": [
+        "B16 §J fail-closed",
+        "B02/B11/B12 carry adequacy fields",
+        "no numeric value without approved decision or explicit OWNER_DECISION_PENDING marker"
+      ]
+    },
+    {
+      "id": "BQ-02",
+      "severity": "BLOCKING",
+      "disposition": "IMPLEMENTED_IN_CANDIDATE",
+      "defect": "sample_id exists only in B17; B10/B06 use hit_id and never declare equivalence; result/judgment rows lack sample_id and selected_stream, so cross-arm sample equality and the judgment join are unverifiable.",
+      "target_artifacts": [
+        "B05",
+        "B06",
+        "B09",
+        "B10",
+        "B11",
+        "B15",
+        "B16",
+        "B17a",
+        "B14"
+      ],
+      "proposed_repair": [
+        "Declare sample_id canonical; hit_id is a DERIVED alias hit_id == query_id + ':' + sample_id (pattern ^[A-Za-z0-9_.-]+:[A-Za-z0-9_.-]+$), never an independent key.",
+        "Declare alias B10.hit.source_id == B06.pseudonymous_source_id == B17.pseudonymous_source_id.",
+        "Enumerate the cross-arm identity tuple (exactly 9 fields): (sample_id, pseudonymous_source_id, source_revision_or_digest, selected_stream, sample_ordinal, pts, time_base_num, time_base_den, sampling_policy_id). Build the tuple table from the frozen B17 sample plan per arm's index manifest - NOT from B10 hits - sorted by sample_ordinal ascending, canonicalized under domain 'identity:sample-table', and require an identical SHA-256 (= sample_identity_table_digest) across all three arms.",
+        "sample_ordinal is authoritative in B17 and is joined/derived for the identity table; it is not a required per-hit B10 field (hits reference sample_id only).",
+        "B10 v3 $defs.hit required += sample_id (^SMP[0-9]{6,}$), selected_stream, source_revision_or_digest, frame_pixel_digest, relevance_grade_source, judgment_status; $defs.queryResult required += retrieved_hit_count, judged_hit_count, judgment_join_status, pool_depth (const 20).",
+        "B06 header += sample_id, selected_stream, source_revision_or_digest, frame_pixel_digest, judgment_status, pool_id; B17 columns unchanged, frame digests in new sibling B17a.",
+        "B15 predicate allocation (see predicate_id_allocation): C07 rewritten (identity tuples byte-identical), C11 include_in_all_arms ledger check, C12 per-sample frame_pixel_digest equal, C10 sampling policy, D11 hit_id alias, D12 determinism, E06 join strengthening, E09/E10/E11 join/N_common checks; B16 H08 frame contract, H09 identity-table digest, D09 join spec."
+      ],
+      "owner_decisions": [
+        {
+          "id": "D1",
+          "decision": "accept derived hit_id alias",
+          "grounding": "derived; B04/B17 ID grammars exclude ':'"
+        },
+        {
+          "id": "D2",
+          "decision": "canonical-decoded-frame equality, not model-input equality",
+          "grounding": "10_TARGET_MODEL_PROFILE_DESIGN.md:119-123"
+        },
+        {
+          "id": "D3",
+          "decision": "every retrieved hit must be judged (pool depth = retrieval depth 20); NOT_JUDGABLE excluded from N_common, never imputed 0",
+          "grounding": "B09:108-125; B10 rank max 20; B05:149 re-scoped"
+        },
+        {
+          "id": "D5",
+          "decision": "authorize B10 v2->v3 bump + reconcile all v2 pins (B10:3,33; B09:249,260; B11:25,124; B16 H02)",
+          "grounding": "B09:42"
+        },
+        {
+          "id": "N1",
+          "decision": "frame_pixel_digest = SHA-256 over raw RGB24 at frozen canonical width/height",
+          "grounding": "NO_ACCEPTED_BASELINE"
+        },
+        {
+          "id": "N2",
+          "decision": "selected_stream value domain (frozen selector string)",
+          "grounding": "NO_ACCEPTED_BASELINE"
+        },
+        {
+          "id": "N3",
+          "decision": "source_revision_or_digest must be a real hash at freeze",
+          "grounding": "NO_ACCEPTED_BASELINE; B17:2/B02:52 template today"
+        }
+      ],
+      "acceptance_criteria": [
+        "B10 v3 meta-valid",
+        "join complete against B17 on a fixture",
+        "cross-arm identity digest reproducible",
+        "zero unjoined retrieved hits"
+      ]
+    },
+    {
+      "id": "BQ-03",
+      "severity": "MATERIAL",
+      "disposition": "IMPLEMENTED_IN_CANDIDATE",
+      "defect": "No source-disjointness from prior evaluation/training data and no held-out declaration/check.",
+      "target_artifacts": [
+        "B01",
+        "B02",
+        "B09",
+        "B16",
+        "B14"
+      ],
+      "proposed_repair": [
+        "B02 heldout_and_disjointness block: prior_use_registry[] (incl. V1 768-D bounded pilot), disjoint_claim, heldout_pool (>=20% frozen samples and >=2 sources reserved/unopened), duplicate_group non-straddle rule, prior_use_registry_digest, heldout_pool_digest.",
+        "B01 §Source-Disjointness and Held-Out Declaration; B16 J08/J09 fail closed (any overlap => BLOCKED_DO_NOT_RUN).",
+        "B09 identity carries registry digest.",
+        "Add B14 bias/failure entries: held-out boundary leakage (BQ-03), cross-arm sample identity mismatch (BQ-02), frame-extraction drift (BQ-09)."
+      ],
+      "owner_decisions": [
+        {
+          "id": "H1",
+          "decision": "adopt 20%/2-source held-out floor + duplicate-group non-straddle ban",
+          "grounding": "NO_ACCEPTED_BASELINE; derived from source-disjoint gate requirement"
+        }
+      ],
+      "acceptance_criteria": [
+        "B16 J09 fails closed",
+        "held-out counts recorded"
+      ]
+    },
+    {
+      "id": "BQ-04",
+      "severity": "MATERIAL",
+      "disposition": "IMPLEMENTED_IN_CANDIDATE",
+      "defect": "Winner rules emit only a model-ID outcome; no provisional operating envelope/configuration required or reported.",
+      "target_artifacts": [
+        "B12",
+        "B13",
+        "B16"
+      ],
+      "proposed_repair": [
+        "B13 outcome -> {outcome, operating_envelope} using B10 v3 vocabulary: envelope_version, selected_candidate, model_id, frozen_revision, weights_sha256, processor_digest, image_preprocessing_digest, text_preprocessing_contract, embedding_dimension, dtype, normalization, semantic_space_id, frame_extraction_id+digest, sampling_policy_id, runtime_receipt_digest, index_generation_id, index_row_count, raw_vector_storage_bytes, total_index_storage_bytes, index_build_wall_seconds_median, model_load_seconds_median, warm_query_ms_median, warm_query_ms_p90, cold_query_ms_median, peak_process_rss_bytes, scope=BENCHMARK_CORPUS_ONLY, not_authorized[], envelope_digest.",
+        "B12 new §15.1 Provisional Operating Envelope (unmeasurable => field present null+reason, never omitted); §16 remains the non-authorization list.",
+        "Add B16 F11: 'The provisional operating envelope object is frozen in the receipt with the B10 v3 vocabulary and every unmeasurable field present with null + reason.' Add B16 to acceptance."
+      ],
+      "owner_decisions": [
+        {
+          "id": "O1",
+          "decision": "adopt envelope field set in B13/B12",
+          "grounding": "01-gates.md:45 requires a chosen provisional operating envelope"
+        }
+      ],
+      "acceptance_criteria": [
+        "decision cannot be recorded without a complete envelope object",
+        "B16 F11 present and fail-closed"
+      ]
+    },
+    {
+      "id": "BQ-05",
+      "severity": "MATERIAL",
+      "disposition": "IMPLEMENTED_IN_CANDIDATE",
+      "defect": "No common-evaluable-sample set or estimand for missing samples or an ineligible third arm.",
+      "target_artifacts": [
+        "B07",
+        "B09",
+        "B13",
+        "B16"
+      ],
+      "proposed_repair": [
+        "Primary estimand ITT_FROZEN_DENOM: paired macro-query delta over the full frozen query set; N_common_* are functions of frozen inputs only; missing/short results count 0 per B07:248-258.",
+        "Secondary COMPLETE_CASE estimand (queries where all three arms returned full Top-20), reported with its own N.",
+        "Default estimand_plan THREE_ARM_FULL: any ineligible/missing third arm => INCONCLUSIVE_NEW_BENCHMARK_REQUIRED; REDUCED_TWO_ARM only if pre-declared in B16 J11.",
+        "Coverage-incomplete arm scored on frozen denominator, flagged, cannot win."
+      ],
+      "owner_decisions": [
+        {
+          "id": "E1",
+          "decision": "adopt ITT primary + COMPLETE_CASE secondary + THREE_ARM_FULL default",
+          "grounding": "B07:248-258; 01-gates.md:45"
+        },
+        {
+          "id": "E2",
+          "decision": "coverage floor forcing QUALITY_CONFLICTED (proposed 95%)",
+          "grounding": "NO_ACCEPTED_BASELINE"
+        }
+      ],
+      "acceptance_criteria": [
+        "N_common computable pre-run",
+        "bands computable from frozen counts",
+        "missing-arm rule in B16"
+      ]
+    },
+    {
+      "id": "BQ-06",
+      "severity": "MATERIAL",
+      "disposition": "IMPLEMENTED_IN_CANDIDATE",
+      "defect": "judgment_set_digest required by B10 but absent from B11/B09 verification; B15 calls it judgment_digest; no equality/computation rule.",
+      "target_artifacts": [
+        "B09",
+        "B10",
+        "B11",
+        "B15",
+        "B16"
+      ],
+      "proposed_repair": [
+        "Add judgment_set_digest (domain judgment-set, over the frozen final-grade projection) to B11.benchmark and B09 identity; rename B15 judgment_digest; B16 H13 records DEFERRED_TO_PRE_METRICS_FREEZE then the value; K01 computes it before B09 Phase 7.",
+        "Preserve the B09:241-252 ordering to avoid a digest cycle."
+      ],
+      "owner_decisions": [
+        {
+          "id": "G1",
+          "decision": "adopt judgment_set_digest naming/computation rule",
+          "grounding": "B10:22 already requires judgment_set_digest (line 21 is query_set_digest)"
+        }
+      ],
+      "acceptance_criteria": [
+        "one name across B09/B10/B11/B15/B16",
+        "recomputable from B06 effective judgments"
+      ]
+    },
+    {
+      "id": "BQ-07",
+      "severity": "MATERIAL",
+      "disposition": "IMPLEMENTED_IN_CANDIDATE",
+      "defect": "Digest algorithm/canonicalization unfrozen ('SHA256 or equivalent', '<DIGEST>'), so digest-equality checks are not reproducible.",
+      "target_artifacts": [
+        "B01",
+        "B02",
+        "B09",
+        "B10",
+        "B11",
+        "B15",
+        "B16",
+        "B18"
+      ],
+      "proposed_repair": [
+        "New B18 canonicalization contract: algorithm sha256, lowercase 64-hex; preimage b'vip-siglip-three-way/v1\\x00' + domain + b'\\x00' + payload; frozen domain table: corpus-manifest, sample-plan, artifact:sample-plan, query-set, judgment-set, join:judgment, identity:sample-table, manifest:frame-extraction, policy:sampling, policy:selected-stream, protocol:{execution,relevance,metrics,performance}, rules:winner, schema:result, manifest:run, receipt:{freeze,runtime,envelope}, output:{metrics,performance}.",
+        "Canonical JSON: UTF-8 no BOM; keys sorted by code point; separators ',' ':'; arrays order-significant; no duplicate keys; only true/false/null; NO floats - ints as ints, decimals as strings matching ^-?[0-9]+\\.[0-9]{6}$ (no exponent; NaN/Infinity rejected); floats only in non-hashed outputs.",
+        "Stdlib-only projections: Markdown protocols -> CRLF->LF, trailing SP/TAB stripped, exactly one trailing newline; CSV -> array-of-arrays sorted by query_id/judgment_id/(pseudonymous_source_id,sample_ordinal), frozen header order, blank->null; YAML -> committed *.canon.json projection.",
+        "Every receipt stores digest_algorithm='sha256', canonicalization_version='vip-c14n-v1', projection_sha256; B09 verifies projections, not YAML text; B02/B11 replace '<SHA256_OR_EQUIVALENT>'/'<DIGEST>' tokens.",
+        "Lead validation: reference prototype passed insertion-order independence, domain separation, float rejection, non-string-key rejection, decimal-format, Markdown projection and CSV projection self-tests.",
+        "Distinguish the two sample-plan digests: sample_plan_digest = logical B17 table (domain sample-plan); sample_plan_artifact_digest = committed artifact projection (domain artifact:sample-plan).",
+        "New required B10 v3 digests judgment_join_digest, sampling_policy_digest, selected_stream_policy_digest, sample_identity_table_digest and frame_extraction_manifest_digest are dispositions of BQ-02/BQ-09/BQ-13 with the domains above; all are recomputable from frozen inputs."
+      ],
+      "owner_decisions": [
+        {
+          "id": "DG1",
+          "decision": "adopt sha256 + vip-c14n-v1 + domain table + no-float rule + projection rules",
+          "grounding": "NO_ACCEPTED_BASELINE for the algorithm choice; required for reproducible equality"
+        }
+      ],
+      "acceptance_criteria": [
+        "every digest names digest_algorithm + canonicalization_version",
+        "recomputation byte-for-byte reproducible"
+      ]
+    },
+    {
+      "id": "BQ-08",
+      "severity": "MATERIAL",
+      "disposition": "IMPLEMENTED_IN_CANDIDATE",
+      "defect": "Per-arm runtime/stack/hardware differences allowed with disclosure only; no fail-closed equal-envelope gate before cost-based selection.",
+      "target_artifacts": [
+        "B08",
+        "B11",
+        "B13",
+        "B16"
+      ],
+      "proposed_repair": [
+        "New B08 §Equal-Envelope Gate: exact-equality fields /hardware/{machine_identifier,cpu,gpu_or_accelerator,memory_bytes,storage_volume_type,power_mode}; /runtime/{os_name,os_version_build,architecture,python_version,python_executable_identity,torch_version,transformers_version,numpy_version,pillow_version,ffmpeg_identity,ffprobe_identity,device,mps_built,mps_available}; /runtime/relevant_environment/{PYTORCH_ENABLE_MPS_FALLBACK,...} (UNSET != '' != '0'); frame_extraction_id/digest, sampling_policy_id, sample_plan_digest, benchmark_code_sha, harness_version, requested_top_k=20, deterministic_tie_breaker, query_set_digest, runtime_receipt_digest.",
+        "ENVELOPE_EQUAL(a,b) iff all normalized fields equal AND runtime_receipt_digest equal; false => ENVELOPE_MISMATCH, evaluated before any cost branch; mismatch => cost comparison NOT_COMPUTABLE and no cost-tier/tiebreak may consume it.",
+        "B16 G08/G09/G10 + F10; B11 /envelope/*; B08 receipt envelope_predicate_version/equal_fields/mismatches."
+      ],
+      "owner_decisions": [
+        {
+          "id": "V1",
+          "decision": "adopt fail-closed equal-envelope gate; mismatch voids cost-based selection only",
+          "grounding": "01-gates.md:45; B13:104-107"
+        },
+        {
+          "id": "V2",
+          "decision": "envelope strictness: is exact machine_identifier/OS-build equality required, or an allowed pairing rule?",
+          "grounding": "NO_ACCEPTED_BASELINE"
+        }
+      ],
+      "acceptance_criteria": [
+        "B16 F10 refuses cost path on mismatch"
+      ]
+    },
+    {
+      "id": "BQ-09",
+      "severity": "MATERIAL",
+      "disposition": "IMPLEMENTED_IN_CANDIDATE",
+      "defect": "No frozen frame-extraction identity/digest; arms may decode different pixels.",
+      "target_artifacts": [
+        "B02",
+        "B09",
+        "B10",
+        "B11",
+        "B15",
+        "B16",
+        "B17a",
+        "B14"
+      ],
+      "proposed_repair": [
+        "Freeze frame_extraction contract: extractor id/version build, demux/decoder flags, stream-mapping rule and tie-break, seek policy, PTS/timebase semantics (nominal-FPS inference still forbidden), pixel format rgb24, color/scale/crop/rotation policy, decode determinism (-threads 1).",
+        "Cross-arm equality at canonical decoded frame level only; per-arm resize/normalize stays in image_preprocessing_digest.",
+        "Per-hit frame_pixel_digest + top-level frame_extraction_manifest_digest; new B17a frame-extraction manifest keyed by sample_id (B17 unchanged).",
+        "B15 C11 (include-in-all-arms ledger) and C12 (frame-pixel equality) / B16 H08 and G12.",
+        "Add B14 bias/failure entries: held-out boundary leakage (BQ-03), cross-arm sample identity mismatch (BQ-02), frame-extraction drift (BQ-09)."
+      ],
+      "owner_decisions": [
+        {
+          "id": "F1",
+          "decision": "adopt canonical-frame digest + B17a sibling artifact",
+          "grounding": "15_SEMANTIC_SPACE_INDEX_STRATEGY.md:97; differing arm input geometry"
+        },
+        {
+          "id": "NF1",
+          "decision": "frame digest bytes + canonical resolution cap",
+          "grounding": "NO_ACCEPTED_BASELINE"
+        }
+      ],
+      "acceptance_criteria": [
+        "frame digest reproducible on a fixture pair",
+        "cross-arm pixel identity provable"
+      ]
+    },
+    {
+      "id": "BQ-10",
+      "severity": "MATERIAL",
+      "disposition": "IMPLEMENTED_IN_CANDIDATE",
+      "defect": "include_in_all_arms has no protocol semantics; false could silently create unequal arm inputs.",
+      "target_artifacts": [
+        "B02",
+        "B09",
+        "B15",
+        "B16",
+        "B17"
+      ],
+      "proposed_repair": [
+        "B02 sampling_contract.include_in_all_arms_policy = TRUE_ONLY_OR_LEDGERED_EXCLUSION.",
+        "false forbidden at freeze unless a pre-freeze exclusion_ledger row exists (sample_id, reason_code, authority, estimand_change_declaration), removes the sample from all three arms simultaneously and bumps the benchmark version.",
+        "B16 B08 + B15 C08 extension; per-arm asymmetry => run INVALID (B09:275)."
+      ],
+      "owner_decisions": [
+        {
+          "id": "I1",
+          "decision": "adopt true-only + ledgered exclusion rule",
+          "grounding": "derived from equal-input requirement"
+        }
+      ],
+      "acceptance_criteria": [
+        "no false row without ledger",
+        "per-arm asymmetry fails closed"
+      ]
+    },
+    {
+      "id": "BQ-11",
+      "severity": "MATERIAL",
+      "disposition": "IMPLEMENTED_IN_CANDIDATE",
+      "defect": "Primary nDCG@10 can mix POOLED and EXHAUSTIVE queries; single ndcg_at_10_mode cannot represent a mixed run.",
+      "target_artifacts": [
+        "B07",
+        "B09",
+        "B10",
+        "B12",
+        "B13",
+        "B16"
+      ],
+      "proposed_repair": [
+        "Primary nDCG@10 = macro-by-query over ALL frozen queries under ONE estimator J_q (relevance + IDCG from the frozen judged set for q); J_q is arm-independent because B09:121-125 freezes the deduped union of all arms' Top-20 before metrics, so paired deltas remain valid.",
+        "Mode becomes descriptive: ndcg_at_10_judgment_universe in {HOMOGENEOUS_EXHAUSTIVE,HOMOGENEOUS_TARGET_SET,POOLED_ONLY,MIXED} + mode histogram summing to query_count; MIXED legitimate and does not change the primary value.",
+        "B10 v3 replaces ndcg_at_10/ndcg_at_10_mode with ndcg_at_10_primary{value,query_count,not_computable_count,judgment_universe,construction=J_q_v1}, ndcg_at_10_by_mode[] diagnostic, primary_metric_set_version=b13-primary-v2; B13 primary hierarchy {Success@5, nDCG@10}, no composite.",
+        "B07 Success@1/5/10, gain formula, pooled_nDCG@10 label, Recall eligibility unchanged; B16 E08 freezes J_q_v1, E09 zero-denominator rule."
+      ],
+      "owner_decisions": [
+        {
+          "id": "M1",
+          "decision": "primary nDCG estimator choice: single-estimator J_q_v1 over all frozen queries (design recommendation) vs per-mode weighted means - OWNER MUST CHOOSE",
+          "grounding": "NO_ACCEPTED_BASELINE for the choice; both estimators grounded in B07/B09"
+        }
+      ],
+      "acceptance_criteria": [
+        "no mixed-estimator aggregate",
+        "B10 cannot represent an ambiguous primary claim"
+      ]
+    },
+    {
+      "id": "BQ-12",
+      "severity": "MATERIAL",
+      "disposition": "IMPLEMENTED_IN_CANDIDATE",
+      "defect": "N_common undefined; 'material/severe' guardrails unquantified; bands may not be freezable pre-execution.",
+      "target_artifacts": [
+        "B07",
+        "B13",
+        "B16"
+      ],
+      "proposed_repair": [
+        "B13 new Step 0 'Denominator and Estimand Freeze' before Step 1: N_common_* frozen-input functions (ITT), estimand_plan recorded, every band computed and frozen in B16 J10.",
+        "Quantify guardrails: material Success@1 = delta < -success1_band; severe Turkish = delta < -turkish_success5_guardrail_band (B13:220 formula); severe D3 = delta < -max(0.05,1/N_D3) [derived]; material stability = any Critical event or >=1 failed index build [derived].",
+        "B16 F02 rewritten to derive bands per pairwise comparison from frozen common evaluable counts and store all three denominators/bands."
+      ],
+      "owner_decisions": [
+        {
+          "id": "B1",
+          "decision": "adopt quantified guardrail formulas (D3/stability derived)",
+          "grounding": "B13:53-57,220; NO_ACCEPTED_BASELINE for D3/stability"
+        },
+        {
+          "id": "B2",
+          "decision": "2-hour index-build fallback trigger (B08:66) quantification",
+          "grounding": "NO_ACCEPTED_BASELINE"
+        }
+      ],
+      "acceptance_criteria": [
+        "every band computable from frozen inputs",
+        "no post-run denominator substitution"
+      ]
+    },
+    {
+      "id": "BQ-13",
+      "severity": "MATERIAL",
+      "disposition": "IMPLEMENTED_IN_CANDIDATE",
+      "defect": "B09 benchmark identity omits corpus/sample/query/judgment digests, sampling-policy ID, run-manifest template version/digest.",
+      "target_artifacts": [
+        "B09",
+        "B10",
+        "B11",
+        "B12",
+        "B15",
+        "B16"
+      ],
+      "proposed_repair": [
+        "Add to B09 identity: corpus_manifest_digest, sample_plan_digest, sample_plan_artifact_digest, query_set_digest, judgment_set_digest, judgment_join_digest, sampling_policy_id, sampling_policy_digest, selected_stream_policy_digest, sample_identity_table_digest, frame_extraction_manifest_digest, run_manifest_template_version/digest, digest_algorithm, canonicalization_version.",
+        "Carry each in B11.benchmark; mirror in B15 receipt and B16 receipt; keep the B09:241-252 ordering to avoid a digest cycle."
+      ],
+      "owner_decisions": [
+        {
+          "id": "BID1",
+          "decision": "adopt complete identity binding set + ordering",
+          "grounding": "B10/B11/B15 already require most; B09 is the gap"
+        }
+      ],
+      "acceptance_criteria": [
+        "every downstream-required digest appears in B09 identity and B11",
+        "no cycle"
+      ]
+    },
+    {
+      "id": "BQ-14",
+      "severity": "MATERIAL",
+      "disposition": "IMPLEMENTED_IN_CANDIDATE",
+      "defect": "B10/B12 lack not-computable counts, editorial median/proportion, p90/min/max, accelerator/pre-post RSS, metadata/thumbnail bytes, rows/sec, duration ratio, model-load repetitions.",
+      "target_artifacts": [
+        "B07",
+        "B08",
+        "B10",
+        "B12"
+      ],
+      "proposed_repair": [
+        "B10 qualitySummary += not_computable_counts{success_at_1,success_at_5,success_at_10,ndcg_at_10,recall_at_5,recall_at_10}, n_common_samples, unjudged_retrieved_hit_count, not_judgable_sample_count, top5_editorial_usefulness_median, top5_editorial_usefulness_ge2_proportion, nDCG primary/by-mode/histogram.",
+        "B10 operationalSummary += warm_query_ms_p90/min/max, model_load_seconds_min/max, model_load_repetitions, warm/cold_query_repetitions, index_build_repetitions, latency_probe_query_count, rss_before/after_model_load_bytes, peak_process_rss_during_warm_queries_bytes, accelerator_peak_bytes, metadata_storage_bytes, thumbnail_cache_bytes, rows_per_second, index_seconds_per_source_second.",
+        "B12 §6/§10/§11/§11.1 report them; B07/B08 declare them."
+      ],
+      "owner_decisions": [
+        {
+          "id": "R1",
+          "decision": "adopt added reporting fields",
+          "grounding": "B07:274-286; B08 measurement sections"
+        }
+      ],
+      "acceptance_criteria": [
+        "B10 v3 meta-valid with additions",
+        "B12 sections present"
+      ]
+    },
+    {
+      "id": "BQ-15",
+      "severity": "MATERIAL",
+      "disposition": "IMPLEMENTED_IN_CANDIDATE",
+      "defect": "B16 freeze receipt not 1:1 with B01-B13: omits corpus/query scale+balance, performance-freeze fields, sampling policy, cost-tier thresholds.",
+      "target_artifacts": [
+        "B01",
+        "B03",
+        "B08",
+        "B16"
+      ],
+      "proposed_repair": [
+        "Add B16 §J J01-J12 (adequacy/balance/disjointness/denominator), §K K01-K03 (deferred post-annotation freeze), and B08/B09/C07/C08/D08/D09/E08/E09/F02/F09/F10/G08-G12/H08-H13 predicates (see predicate_id_allocation).",
+        "Extend receipt: digest_algorithm, canonicalization_version, coverage_summary_digest, sampling_policy_id, query_count, query_mode_histogram, analysis_cluster_count, judgment_set_digest_state/value, envelope_predicate_version/status/mismatches, runtime_receipt_digests[], index_build_repetitions, latency_probe_query_ids, warmup_count, timed_repetitions_per_query, cold_query_ids, model_load_repetitions, candidate_order_schedule, cooldown_policy, memory/storage measurement methods, determinism_rerun_count, common_*_denominator_by_pair, cost_tier_thresholds, ndcg_judgment_universe_rule.",
+        "Add a B16<->B01-B13 mapping table to the repair receipt so future drift is mechanically detectable."
+      ],
+      "owner_decisions": [
+        {
+          "id": "T1",
+          "decision": "adopt 1:1 B16 extension + mapping table",
+          "grounding": "B16 purpose; B08/B13 freeze requirements"
+        }
+      ],
+      "acceptance_criteria": [
+        "every frozen field in B01-B13 appears in the receipt",
+        "B16 coverage map has no unmapped source document and every mapped predicate is defined in the allocation table"
+      ]
+    },
+    {
+      "id": "BQ-16",
+      "severity": "MINOR",
+      "disposition": "IMPLEMENTED_IN_CANDIDATE",
+      "defect": "Minor drift: schema-less template checked by D07; no determinism-rerun audit item; relevance_grade lacks final/adjudicated flag; Recall@5/10 and Irrelevant@5 absent from B13 hierarchy; digest name drift; duplicate 'Summarize:' block.",
+      "target_artifacts": [
+        "B05",
+        "B06",
+        "B07",
+        "B10",
+        "B11",
+        "B12",
+        "B13",
+        "B15",
+        "B18"
+      ],
+      "proposed_repair": [
+        "B15:152 judgment_digest->judgment_set_digest; B15:143 corpus_digest->corpus_manifest_digest; KEEP both sample_plan_digest (logical sample-plan table, domain sample-plan) and sample_plan_artifact_digest (committed artifact projection, domain artifact:sample-plan) with distinct definitions in B18 - do not collapse them.",
+        "B15 D07 -> validate against the frozen run-manifest schema reference/field-set digest (B16 H12); add D12 determinism rerun audit.",
+        "B10 relevance_grade += relevance_grade_source in {FINAL_ADJUDICATED,SINGLE_REVIEWER_FINAL,UNADJUDICATED} + judgment_id; metrics consume final grade.",
+        "B13:42 adds Recall@5/10 (eligible subset only) and Irrelevant@5/10 to the secondary/diagnostic hierarchy; mirror in B07:274-286.",
+        "Delete duplicate B12:144-145 'Then summarize editorial usefulness:', keep B12:147-152.",
+        "New files B18 digest canonicalization and B11 run-manifest schema referenced consistently.",
+        "Define both sample-plan digests in B18 and reference each unambiguously in B15/B16 receipts."
+      ],
+      "owner_decisions": [
+        {
+          "id": "X1",
+          "decision": "adopt minor consistency fixes",
+          "grounding": "internal consistency; no numeric decision"
+        }
+      ],
+      "acceptance_criteria": [
+        "no duplicate names/blocks",
+        "hierarchy consistent across B07/B12/B13"
+      ]
+    }
+  ],
+  "b16_coverage_map": {
+    "B01": [
+      "J01",
+      "J02",
+      "J03",
+      "J04",
+      "J05",
+      "J08",
+      "J09",
+      "B08",
+      "J12"
+    ],
+    "B02": [
+      "B08",
+      "B09",
+      "H09",
+      "H11",
+      "B10"
+    ],
+    "B03": [
+      "C07",
+      "C08",
+      "J06",
+      "J07"
+    ],
+    "B04": [
+      "C07",
+      "C08"
+    ],
+    "B05": [
+      "D01",
+      "D02",
+      "D03",
+      "D04",
+      "D05",
+      "D06",
+      "D08",
+      "K03"
+    ],
+    "B06": [
+      "D08",
+      "K01",
+      "K02"
+    ],
+    "B07": [
+      "E01",
+      "E02",
+      "E03",
+      "E04",
+      "E05",
+      "E06",
+      "E08",
+      "E09",
+      "J10"
+    ],
+    "B08": [
+      "G01",
+      "G02",
+      "G03",
+      "G04",
+      "G05",
+      "G06",
+      "G07",
+      "G08",
+      "G09",
+      "G10",
+      "G11",
+      "G12",
+      "F10"
+    ],
+    "B09": [
+      "H01",
+      "H02",
+      "H03",
+      "H04",
+      "H05",
+      "H06",
+      "H07",
+      "H08",
+      "H10",
+      "H11",
+      "H12",
+      "H13",
+      "K01",
+      "D09"
+    ],
+    "B10": [
+      "H02",
+      "H12",
+      "D08",
+      "D09",
+      "F11"
+    ],
+    "B11": [
+      "H03",
+      "H12",
+      "H13"
+    ],
+    "B12": [
+      "REPORT_ONLY"
+    ],
+    "B13": [
+      "F01",
+      "F02",
+      "F03",
+      "F04",
+      "F05",
+      "F06",
+      "F07",
+      "F08",
+      "F09",
+      "F10",
+      "F11",
+      "J11"
+    ],
+    "B14": [
+      "BIAS_ENTRIES"
+    ]
+  },
+  "b16_coverage_validation": {
+    "source_docs_covered": 14,
+    "unknown_predicate_ids": [],
+    "all_sources_mapped": true,
+    "placeholders_intentional": [
+      "REPORT_ONLY",
+      "BIAS_ENTRIES"
+    ]
+  },
+  "lead_validation_results": {
+    "environment": {
+      "python": "3.14.7",
+      "jsonschema": "4.26.0",
+      "pytest": "8.3.3",
+      "interpreter": "/Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python"
+    },
+    "commands": [
+      "python .venv/bin/python -m jsonschema? (see attachments/validation/README_VALIDATION.md for exact commands)",
+      "python /tmp/build_b10_v3.py (generation; reproducible from attachments/validation/build_b10_v3.py)",
+      "python attachments/validation/instance_test.py",
+      "python attachments/validation/c14n_check.py",
+      "python attachments/validation/join_check.py"
+    ],
+    "B10_v3_schema_meta_validation": {
+      "result": "PASS",
+      "detail": "draft 2020-12 meta-valid; 35 top-level / 20 quality / 28 operational / 13 hit required"
+    },
+    "B10_v3_positive_instance": {
+      "result": "PASS",
+      "detail": "generated complete v3 instance validates"
+    },
+    "dimension_binding_negative_tests": {
+      "result": "PASS",
+      "detail": "So400M@768 rejected; V2Base@1152 rejected; v2 schema_version rejected; missing sample_id rejected; bad hit_id alias rejected"
+    },
+    "nullable_unmeasured_fields": {
+      "result": "PASS",
+      "detail": "warm_query_ms_p90 null + unmeasured_fields accepted"
+    },
+    "vip_c14n_v1_selftests": {
+      "result": "PASS",
+      "detail": "order independence; domain separation; float rejection; non-string-key rejection; 6-decimal rule; Markdown projection; CSV projection"
+    },
+    "join_identity_synthetic_fixture": {
+      "result": "PASS",
+      "detail": "alias 0 errors; unresolved 0; conflicting grades 0; unjudged 0; identity digest order-normalized; judgment_set_digest reproducible; negative controls rejected"
+    },
+    "b16_coverage_map": {
+      "result": "PASS_WITH_LIMITS",
+      "detail": "14/14 source documents mapped and every mapped predicate defined; REPORT_ONLY and BIAS_ENTRIES are intentional non-predicate placeholders, not predicates"
+    }
+  },
+  "b16_J_predicates": {
+    "J01": "Total frozen source duration >= 3600 s and duration_feasibility recorded against the 36000 s target.",
+    "J02": "Frozen corpus contains >= 10 source videos.",
+    "J03": "Every frozen source contributes >= 8 frozen samples; per-source counts recorded.",
+    "J04": "No single source contributes > 25% of frozen samples; actual maximum share recorded.",
+    "J05": "Frozen query set contains >= 20 queries and >= 10 unique analysis_cluster_id values.",
+    "J06": "Language/category/difficulty/pair-status/ground-truth-mode counts satisfy the B03 adequacy minima; every absent stratum declared NOT_PRESENT.",
+    "J07": "Query-balance maxima satisfied (category <=25%, Q9+Q10 <=30%, tier <=60%, language 40-60%).",
+    "J08": "Held-out pool >= 20% of frozen samples and >= 2 sources reserved and unopened before freeze.",
+    "J09": "prior_use_registry_digest and heldout_pool_digest recorded; frozen/prior overlap set empty; duplicate groups do not straddle the held-out boundary.",
+    "J10": "estimand_plan, N_common_* denominators and every B13 band computed from frozen counts and frozen in the receipt.",
+    "J11": "Third-arm-ineligibility rule recorded (THREE_ARM_FULL => inconclusive; REDUCED_TWO_ARM only if pre-declared here).",
+    "J12": "adequacy_verdict is ADEQUATE and every section J predicate passes; otherwise BLOCKED_DO_NOT_RUN."
+  },
+  "independent_review": {
+    "reviewer_route": "DeepSeek-V4.1-Flash / low / read-only",
+    "snapshot_commit": "e9251c91c0deb12eaaf042fed169f81873c063ff",
+    "snapshot_digests": {
+      "register": "f5e9a628...",
+      "grant": "638837bc...",
+      "proposal": "5e510e90...",
+      "README": "c66d11ae..."
+    },
+    "verdict": "ACCEPT_WITH_ISSUES",
+    "counts": {
+      "blocking": 0,
+      "material": 8,
+      "minor": 7
+    },
+    "issues": [
+      {
+        "id": 1,
+        "severity": "MATERIAL",
+        "issue": "proposal schema_version const 2 despite v3",
+        "disposition": "FIXED",
+        "fix": "const 3; v2 instance now rejected; positive v3 instance validated"
+      },
+      {
+        "id": 2,
+        "severity": "MATERIAL",
+        "issue": "J01-J12 opaque; J11/J12/H08 unmapped",
+        "disposition": "FIXED",
+        "fix": "J01-J12 enumerated in b16_J_predicates; coverage map includes J11/J12/H08/F11"
+      },
+      {
+        "id": 3,
+        "severity": "MATERIAL",
+        "issue": "M1 presented as grounded while estimator choice is NO_ACCEPTED_BASELINE",
+        "disposition": "FIXED",
+        "fix": "M1 moved to owner-decision status in grant; register BQ-11 marks owner must choose"
+      },
+      {
+        "id": 4,
+        "severity": "MATERIAL",
+        "issue": "grant decision tables omit register decision IDs/count",
+        "disposition": "FIXED",
+        "fix": "grant section 5 regenerated as one authoritative 32-row table keyed to register IDs"
+      },
+      {
+        "id": 5,
+        "severity": "MATERIAL",
+        "issue": "BQ-16 collapses two sample-plan digests required elsewhere",
+        "disposition": "FIXED",
+        "fix": "both digests kept with distinct definitions; BQ-16 no longer collapses"
+      },
+      {
+        "id": 6,
+        "severity": "MATERIAL",
+        "issue": "BQ-04 vocabulary drift and no B16 envelope predicate",
+        "disposition": "FIXED",
+        "fix": "names unified to B10 v3; B16 F11 added"
+      },
+      {
+        "id": 7,
+        "severity": "MATERIAL",
+        "issue": "new digests lack dispositions/domains",
+        "disposition": "FIXED",
+        "fix": "domains added to BQ-07/B18; BQ-13 identity set extended"
+      },
+      {
+        "id": 8,
+        "severity": "MATERIAL",
+        "issue": "9-field identity tuple not enumerated; sample_ordinal/domain undefined",
+        "disposition": "FIXED",
+        "fix": "tuple enumerated; built from frozen B17 plan, not hits; domain identity:sample-table defined"
+      },
+      {
+        "id": 9,
+        "severity": "MINOR",
+        "issue": "B10:21 citation wrong (judgment_set_digest is line 22)",
+        "disposition": "FIXED"
+      },
+      {
+        "id": 10,
+        "severity": "MINOR",
+        "issue": "README ownership/sync statement stale and overstrong",
+        "disposition": "FIXED",
+        "fix": "restated as run-start state plus advisory ownership check; no ancestry overclaim"
+      },
+      {
+        "id": 11,
+        "severity": "MINOR",
+        "issue": "B14 entries added but not in target_artifacts",
+        "disposition": "ALREADY_FIXED_NO_CHANGE",
+        "fix": "B14 present in BQ-02/03/09 target_artifacts before review snapshot; re-verified"
+      },
+      {
+        "id": 12,
+        "severity": "MINOR",
+        "issue": "B15 C08 repurposed and C07b breaks ID grammar",
+        "disposition": "FIXED",
+        "fix": "C08 preserved unchanged; C11 include_in_all_arms; C12 frame equality"
+      },
+      {
+        "id": 13,
+        "severity": "MINOR",
+        "issue": "new operational numerics non-nullable vs null+reason rule",
+        "disposition": "FIXED",
+        "fix": "nullable + unmeasured_fields; validated"
+      },
+      {
+        "id": 14,
+        "severity": "MINOR",
+        "issue": "validation claims not reproducible",
+        "disposition": "FIXED",
+        "fix": "validation scripts committed under attachments/validation/ with commands, versions and fixtures"
+      },
+      {
+        "id": 15,
+        "severity": "MINOR",
+        "issue": "'three v2 pins' lists four locations",
+        "disposition": "FIXED",
+        "fix": "wording corrected to 'the v2 pins' with full list"
+      }
+    ],
+    "r2_review": {
+      "reviewer_route": "DeepSeek-V4.1-Flash / low / read-only",
+      "snapshot_commit": "0b312e8e325fa66614a80f64aa7c0a4cf5aa0824",
+      "snapshot_tree": "e215b0615fd467bac2f2ac01956584dd5f07f694",
+      "verdict": "R2_HAS_ISSUES",
+      "counts": {
+        "blocking": 0,
+        "residual_unresolved": 4,
+        "new_defects": 4
+      },
+      "residual_and_new": [
+        {
+          "issue": "J11/J12 absent from b16_coverage_map",
+          "disposition": "FIXED_R3",
+          "fix": "J11 mapped from B13, J12 from B01"
+        },
+        {
+          "issue": "grant 4/7 still present J_q_v1 as accepted",
+          "disposition": "FIXED_R3",
+          "fix": "reworded to recommended / OWNER_DECISION_PENDING"
+        },
+        {
+          "issue": "C07b still referenced in grant 4 and register BQ-09",
+          "disposition": "FIXED_R3",
+          "fix": "replaced with C11/C12; C08 left unchanged"
+        },
+        {
+          "issue": "build_b10_v3.py stale (regenerates const 2 schema)",
+          "disposition": "FIXED_R3",
+          "fix": "generator rewritten to apply the full v3 delta and assert canonical-JSON equality with the committed proposal"
+        },
+        {
+          "issue": "instance_test omitted explicit v2 rejection",
+          "disposition": "FIXED_R3",
+          "fix": "added schema_version=2 rejection test"
+        },
+        {
+          "issue": "join_check used domain sample-plan",
+          "disposition": "FIXED_R3",
+          "fix": "domain identity:sample-table"
+        },
+        {
+          "issue": "grant 17/15 split vs table 19/13",
+          "disposition": "FIXED_R3",
+          "fix": "A5/A6 reclassified provisional; table regenerated at 17/15"
+        },
+        {
+          "issue": "README counts 19/27",
+          "disposition": "FIXED_R3",
+          "fix": "corrected to 20/28"
+        }
+      ]
+    },
+    "r3_review": {
+      "scope": "documentation-repair candidate + r3 packet",
+      "reviewer_route": "DeepSeek-V4.1-Flash / low / read-only",
+      "reviewed_head": "51409504fa6c49b9469b19a18f10bde6a2b9e99e",
+      "docs_candidate": "bec21c64ee31ee9b3a6c5f24f807768fcb8e2271",
+      "verdict": "ACCEPT",
+      "defects": {
+        "blocking": 0,
+        "material": 0
+      },
+      "informational": [
+        "B16 decision boxes intentionally unmarked (no freeze performed); BLOCKED_DO_NOT_RUN remains the declared state"
+      ],
+      "scripts_observed": "build_b10_v3.py, instance_test.py, c14n_check.py, join_check.py, check_candidate_docs.py — all PASS",
+      "detail_ref": "REVIEW_RECORD.md"
+    },
+    "r4_review": {
+      "scope": "r4 corrected candidate (docs c5f25f2b / pack 93a7eedc)",
+      "reviewer_route": "DeepSeek-V4.1-Flash / low / read-only",
+      "status": "COMPLETED_ACCEPT_WITH_ISSUES",
+      "verdict": "ACCEPT_WITH_ISSUES",
+      "counts": {
+        "material": 1,
+        "minor": 6
+      },
+      "prior_findings": "all eight r3 findings verified RESOLVED",
+      "corrections": "all seven follow-ups corrected in r5"
+    },
+    "r5_review": {
+      "scope": "r5 frozen candidate (docs 2ec314d5 / pack 8501ddc2)",
+      "reviewer_route": "DeepSeek-V4.1-Flash / low / read-only",
+      "evidence_class": "RETURNED_IN_SESSION",
+      "reviewed_head": "d8f93d4a242dc7422efff5ab5ae5b5e370ba005c",
+      "status": "COMPLETED_ACCEPT_WITH_ISSUES",
+      "verdict": "ACCEPT_WITH_ISSUES",
+      "counts": {
+        "material": 0,
+        "minor": 3,
+        "ledger_defects": 3
+      },
+      "detail_ref": "R5_REVIEW_EVIDENCE.md §1"
+    },
+    "ledger_close_review": {
+      "scope": "durable independent verification of the frozen r5 candidate for G1-DOCS-LEDGER-CLOSE",
+      "reviewer_route": "DeepSeek-V4.1-Flash / low / read-only",
+      "evidence_class": "DURABLE_INDEPENDENT",
+      "reviewed_candidate": "2ec314d5e20fd37800da2c51822f47ce293ec29a",
+      "reviewed_pack_tree": "8501ddc2ea821e58d0d3b88d70e461a0c11c89c8",
+      "worktree_head": "0897b2c77a2f75ad6e2656348e9613477d555989",
+      "status": "COMPLETED_ACCEPT_WITH_ISSUES",
+      "verdict": "ACCEPT_WITH_ISSUES",
+      "counts": {
+        "material": 1,
+        "minor": 5
+      },
+      "open_findings": [
+        "R5-M1",
+        "R5-m1",
+        "R5-m2",
+        "R5-m3",
+        "R5-m4"
+      ],
+      "accept_with_limits_supportable": false,
+      "scope_verdict": "PASS",
+      "ledger_only_final_fixes": true,
+      "scripts": "all five committed validation scripts PASS",
+      "detail_ref": "R5_REVIEW_EVIDENCE.md §2"
+    },
+    "r6_review": {
+      "state": "COMPLETED_ACCEPT_WITH_ISSUES",
+      "candidate": "91a19397aadc1735add59c8624a703731c024540",
+      "pack_tree": "48dd00a0407601fb4aa9345c68d73988fb8e96d8",
+      "reviews": 2,
+      "evidence": "R6_REVIEW_EVIDENCE.md",
+      "contract_minor_in_scope_repaired_in": "b3321a3220831c671041442197e97353f117880a",
+      "residual": [
+        "README_VALIDATION.md stale expected-output list (out of literal write scope)"
+      ]
+    },
+    "r7_delta_review": {
+      "state": "PENDING",
+      "candidate": "b3321a3220831c671041442197e97353f117880a",
+      "pack_tree": "641ed5b10af61c8cdf0c6316ecc5bd575a3b1b79",
+      "scope": "B13_WINNER_DECISION_RULES.md:91 delta + ledger corrections",
+      "evidence": "R6_REVIEW_EVIDENCE.md"
+    }
+  },
+  "docs_candidate": {
+    "commit": "f9a9ed278ff19f38a065e40ce8df86a84397f1dc",
+    "tree": "1ad277e63e5b40b746612c33bcb912e788ade680",
+    "pack_tree": "4989e01755a76e742ea5635bfa2088d2aec9903d",
+    "superseded_candidates": [
+      {
+        "commit": "bec21c64ee31ee9b3a6c5f24f807768fcb8e2271",
+        "tree": "49c6c17c4df1686d81943ff1c3c3eeeb230140dc",
+        "reason": "r4 review corrections"
+      },
+      {
+        "commit": "c5f25f2b13d83e4552e10c9990309953e793107f",
+        "tree": "43823a47020f7f6e0fb026a7394d15f954172074",
+        "reason": "r5 review corrections"
+      },
+      {
+        "commit": "2ec314d5e20fd37800da2c51822f47ce293ec29a",
+        "tree": "852fbdb5bd5a18b98a0ec8bef67ef00ffaf54830",
+        "pack_tree": "8501ddc2ea821e58d0d3b88d70e461a0c11c89c8",
+        "reason": "superseded by r6 contract-close repair"
+      },
+      {
+        "commit": "91a19397aadc1735add59c8624a703731c024540",
+        "tree": "9e1663e81d472f3456ac769cdefb508cd45541e3",
+        "pack_tree": "48dd00a0407601fb4aa9345c68d73988fb8e96d8",
+        "reason": "superseded by r7 B13:91 review corrections"
+      },
+      {
+        "commit": "ce5febd94d4699dc79da0a3017fc3bd5e3b5db3a",
+        "tree": "93dc6ea62dc2ab21aea9928ca2a0c50cb9533d98",
+        "pack_tree": "044500db42264e6d6b4b217789a37217f39973aa",
+        "reason": "superseded by adversarial-review remediation D-1..D-7"
+      }
+    ],
+    "base_r2_candidate": "0b312e8e325fa66614a80f64aa7c0a4cf5aa0824",
+    "classification": "REPAIRED_PROPOSED_REVIEW_OPEN",
+    "changed_paths": {
+      "modified": 16,
+      "added": 3,
+      "unchanged": [
+        "B04_query-set-template.csv",
+        "B17_sample-plan-template.csv"
+      ]
+    },
+    "b16_decision": "BLOCKED_DO_NOT_RUN",
+    "bq_closed": 16,
+    "provisional_owner_decisions": 15,
+    "grounded_decisions_applied": 17,
+    "r4_corrections": [
+      "B06 exemplar alias",
+      "B18 per-artifact sort keys",
+      "B10 judgment_id",
+      "B16 blocked decision box",
+      "B11 schema $id version",
+      "c14n domain table",
+      "register states",
+      "README phase scoping"
+    ],
+    "r5_corrections": [
+      "register authority phase-labelling",
+      "README phase labels",
+      "attachment/auditor sync",
+      "B16 r4 label + N1 in H08",
+      "c14n per-artifact keys",
+      "receipt vocabulary"
+    ],
+    "review_correction_candidate": {
+      "r6": "91a19397aadc1735add59c8624a703731c024540",
+      "r7": "b3321a3220831c671041442197e97353f117880a",
+      "r7_delta": "B13_WINNER_DECISION_RULES.md:91 only (1 insertion, 1 deletion)"
+    },
+    "r5_docs_stream_repair_candidate": {
+      "branch": "implementation/deepseek-pr-closure-20261024-gate1-docs",
+      "base": "17edacbe64983ae284f09a8386377200bf538ec3",
+      "source_review": "40e8c1cfc6da8f0fa83d9dfc44caebb3025863be",
+      "pr_head": "9fabe2d58c7fbd8c083d50d42d51d9eebcf4b159",
+      "commit": "f9a9ed278ff19f38a065e40ce8df86a84397f1dc",
+      "changed_benchmark_documents": [
+        "B00",
+        "B01",
+        "B02",
+        "B03",
+        "B05",
+        "B07",
+        "B12",
+        "B13",
+        "B14",
+        "B15",
+        "B16",
+        "B18"
+      ],
+      "unchanged_vs_r2_base": [
+        "B04_query-set-template.csv",
+        "B17_sample-plan-template.csv"
+      ],
+      "unchanged_vs_predecessor": [
+        "B10_result-schema.json"
+      ],
+      "relaxed_byte_identity": [
+        "B07_METRICS_AND_STATISTICAL_PROTOCOL.md",
+        "B16_PRE_EXECUTION_FREEZE_CHECKLIST.md"
+      ],
+      "tree": "1ad277e63e5b40b746612c33bcb912e788ade680",
+      "pack_tree": "4989e01755a76e742ea5635bfa2088d2aec9903d",
+      "adversarial_review_remediation": "see r5_docs_stream_repair.adversarial_review_remediation"
+    }
+  },
+  "review_disposition": {
+    "state": "REVIEW_COMPLETE_ACCEPT_WITH_ISSUES",
+    "accepted_as_is": false,
+    "g1_docs_adopt_ready": false,
+    "reason": "r6 was independently reviewed twice with ACCEPT_WITH_ISSUES (contract: no BLOCKING/MATERIAL, 3 MINOR; ledger: 2 MATERIAL + 4 MINOR). In-scope contract minors are repaired in r7; ledger findings are corrected in the following ledger commit and R6_REVIEW_EVIDENCE.md now exists. r7 is not accepted until its delta review verdict is recorded; G1-DOCS-ADOPT remains not ready. No execution/model/media/provider/Gate authority exists. The r7 delta review returned ACCEPT_WITH_ISSUES: the r7 B13 delta is contract-clean; one MATERIAL evidence-text defect and three MINOR ledger inconsistencies were repaired in the following ledger commit. Nothing is accepted as-is and G1-DOCS-ADOPT still requires the Owner.",
+    "r6_review_state": "COMPLETED_ACCEPT_WITH_ISSUES",
+    "r7_delta_review_state": "PENDING",
+    "r7_delta_review": {
+      "state": "COMPLETED_ACCEPT_WITH_ISSUES",
+      "reviewed_candidate": "b3321a3220831c671041442197e97353f117880a",
+      "reviewed_tree": "06653f3785b7f8935590c24f88d5790bbc20be99",
+      "reviewed_pack_tree": "641ed5b10af61c8cdf0c6316ecc5bd575a3b1b79",
+      "delta_scope": "docs/benchmarks/siglip-three-way/B13_WINNER_DECISION_RULES.md:91 only (commit diff c6539ffad..b3321a32, +1/-1)",
+      "verdict": "ACCEPT_WITH_ISSUES",
+      "findings": [
+        "MATERIAL (evidence-text): R6_REVIEW_EVIDENCE.md section 2 stated the r6->r7 benchmark delta under the wrong range (claimed B13-only; actual 91a19397..b3321a32 includes the r6 ledger commit c6539ffad). Repaired.",
+        "MINOR: REPAIR_RECEIPT.md called r5 the immediate predecessor of r6; actual predecessor ledger-close commit is 338973ff (pack audit base r5). Repaired.",
+        "MINOR: register superseded_candidates[91a19397].reason described r7 rather than the supersession. Repaired.",
+        "MINOR: REVIEW_RECORD.md title still named the r5 candidate. Repaired."
+      ],
+      "contract_delta_verdict": "CLEAN - B13:91 cites existing B07 sections (B07:84, B07:108, B07:170), uses the B07:174 fixed-denominator definition for Irrelevant@5, attaches eligible counts only to Recall@5/10 (B12:106), and changes no winner hierarchy/primary rule/number/threshold.",
+      "residual": "attachments/validation/README_VALIDATION.md expected-output list remains stale; outside the Owner's literal write set (two validation scripts only) and recorded as an acknowledged residual limitation."
+    },
+    "r8_review_state": "PENDING_INDEPENDENT_READ_ONLY_REVIEW",
+    "r8_note": "The R5 docs-stream repair candidate (r8) is REPAIRED_PROPOSED_REVIEW_OPEN and not accepted; G1-DOCS-ADOPT remains not ready and reserved to the Owner."
+  },
+  "closed_findings": [
+    {
+      "id": "R5-M1",
+      "severity": "MATERIAL",
+      "location": "docs/benchmarks/siglip-three-way/B11_run-manifest.schema.json (estimand_plan enum, both occurrences) and B11_benchmark-run-manifest-template.yaml (placeholder)",
+      "finding": "estimand_plan enum {ITT_FROZEN_DENOM, REDUCED_TWO_ARM} and template placeholder omit THREE_ARM_FULL required as default by B13/B12/B16 and BQ-05; a frozen manifest using the documented default fails validation.",
+      "consequence": "BQ-05 is not closed end-to-end; ACCEPT_WITH_LIMITS is not supportable; G1-DOCS-ADOPT not ready.",
+      "required_action": "new bounded docs-repair grant to add THREE_ARM_FULL (both enums + placeholder) and the four MINOR alignment fixes, or explicit Owner acceptance of the deviation.",
+      "status": "RESOLVED_IN_R6",
+      "resolution": "B11 estimand_plan enum (both schema locations) set to comparison-scope vocabulary THREE_ARM_FULL|REDUCED_TWO_ARM; template placeholder <THREE_ARM_FULL_OR_REDUCED_TWO_ARM>; B07 ITT_FROZEN_DENOM untouched; no new field/schema version."
+    },
+    {
+      "id": "R5-m1",
+      "location": "B12:292, B13:311",
+      "finding": "frame_extraction_digest vs canonical frame_extraction_manifest_digest",
+      "status": "RESOLVED_IN_R6",
+      "resolution": "B12/B13 now use canonical frame_extraction_manifest_digest (B05/B01 vocabulary)."
+    },
+    {
+      "id": "R5-m2",
+      "location": "B15:77, B14:124",
+      "finding": "judgment_status=MISSING undefined in B05/B10 enum",
+      "status": "RESOLVED_IN_R6",
+      "resolution": "B14 J06/B15 E09 assert B10 judgment_status in {JUDGED,NOT_JUDGABLE} and judgment_join_status != JOIN_FAILED; undefined MISSING value removed."
+    },
+    {
+      "id": "R5-m3",
+      "location": "B13:68,90",
+      "finding": "secondary hierarchy omits Recall@5/10 and Irrelevant@5",
+      "status": "RESOLVED_IN_R6",
+      "resolution": "B13 secondary/diagnostic list names Recall@5/10 and Irrelevant@5/10; winner hierarchy unchanged."
+    },
+    {
+      "id": "R5-m4",
+      "location": "B15:154-166",
+      "finding": "audit receipt omits sampling_policy_digest, selected_stream_policy_digest, run_manifest_template_version",
+      "status": "RESOLVED_IN_R6",
+      "resolution": "B15 audit receipt mirrors sampling_policy_digest, selected_stream_policy_digest, run_manifest_template_version."
+    }
+  ],
+  "g1_docs_contract_close": {
+    "authorization": "OWNER G1-DOCS-CONTRACT-CLOSE (Option A), current session; bounded documentation/contract repair only",
+    "repair_generation": "r6 (reviewed) + r7 (review corrections)",
+    "candidate_commit": "b3321a3220831c671041442197e97353f117880a",
+    "candidate_tree": "06653f3785b7f8935590c24f88d5790bbc20be99",
+    "pack_tree": "641ed5b10af61c8cdf0c6316ecc5bd575a3b1b79",
+    "predecessor": "91a19397aadc1735add59c8624a703731c024540",
+    "changed_benchmark_files": [
+      "B11_run-manifest.schema.json",
+      "B11_benchmark-run-manifest-template.yaml",
+      "B12_BENCHMARK_REPORT_TEMPLATE.md",
+      "B13_WINNER_DECISION_RULES.md",
+      "B14_FAILURE_MODES_AND_BIAS_CHECKLIST.md",
+      "B15_BENCHMARK_AUDIT_CHECKLIST.md"
+    ],
+    "changed_validation_scripts": [
+      "attachments/validation/instance_test.py",
+      "attachments/validation/check_candidate_docs.py"
+    ],
+    "preserved_byte_identical": [
+      "B04_query-set-template.csv",
+      "B07_METRICS_AND_STATISTICAL_PROTOCOL.md",
+      "B10_result-schema.json",
+      "B16_PRE_EXECUTION_FREEZE_CHECKLIST.md",
+      "B17_sample-plan-template.csv"
+    ],
+    "semantics": {
+      "estimand_plan": "comparison scope: THREE_ARM_FULL (default) | REDUCED_TWO_ARM (only if pre-declared at B16 freeze, B16 J11)",
+      "primary_estimand_identity": "ITT_FROZEN_DENOM defined by B07; untouched",
+      "new_field_introduced": false,
+      "new_schema_version": false,
+      "new_estimator_or_threshold": false
+    },
+    "test_evidence": {
+      "red": "in-session observation on the unmodified predecessor worktree before the schema edit; re-proved structurally by the committed fixture against the git-show predecessor blob",
+      "green": "same fixture validates on r6/r7; placeholder/enum agreement; undocumented scope still rejected",
+      "scripts": {
+        "instance_test.py": "PASS",
+        "check_candidate_docs.py": "PASS",
+        "build_b10_v3.py": "PASS",
+        "c14n_check.py": "PASS",
+        "join_check.py": "PASS"
+      },
+      "git_diff_check": "clean",
+      "note": "check_candidate_docs.py asserts scope/placeholder/byte-identity and rejects dirty-tree paths outside the repair set; it does not diff the candidate commit, which was verified by git"
+    },
+    "review_count_reconciliation": "r5 durable review's 'five MINOR': preserved evidence enumerates only R5-m1..m4, so the fifth identity is NOT_ENUMERATED_IN_PRESERVED_EVIDENCE. A ledger-integrity note was present at 0897b2c7:REVIEW_RECORD.md:61 and is a plausible fifth item, but is not asserted as fact; it was replaced in d1a0a3930 (not in 0897b2c7/338973ff). No finding dropped, duplicated or invented.",
+    "review_state": "R6_REVIEWED_ACCEPT_WITH_ISSUES_MINORS_CORRECTED_IN_R7; R7_DELTA_REVIEW_PENDING",
+    "g1_docs_adopt_ready": false,
+    "reviewed_candidate": {
+      "commit": "91a19397aadc1735add59c8624a703731c024540",
+      "tree": "9e1663e81d472f3456ac769cdefb508cd45541e3",
+      "pack_tree": "48dd00a0407601fb4aa9345c68d73988fb8e96d8",
+      "predecessor": "338973ff3fd711c1d137c6003d748fb8a1468dc1"
+    },
+    "change_footprint": {
+      "r6_six_docs": {
+        "insertions": 13,
+        "deletions": 9,
+        "changed_lines": 22,
+        "net": 4
+      },
+      "r6_full_diff_including_scripts": {
+        "insertions": 171,
+        "deletions": 9
+      },
+      "r7_delta": {
+        "files": 1,
+        "insertions": 1,
+        "deletions": 1
+      }
+    },
+    "independent_reviews": {
+      "contract_pack": {
+        "verdict": "ACCEPT_WITH_ISSUES",
+        "blocking": 0,
+        "material": 0,
+        "minor": 3,
+        "findings": [
+          {
+            "id": "C-m1",
+            "severity": "MINOR",
+            "location": "B13_WINNER_DECISION_RULES.md:91",
+            "finding": "nonexistent B07 §Recall/Irrelevant citation",
+            "status": "REPAIRED_IN_R7"
+          },
+          {
+            "id": "C-m2",
+            "severity": "MINOR",
+            "location": "B13_WINNER_DECISION_RULES.md:91",
+            "finding": "eligible-subset/count notion wrongly attached to Irrelevant@5 (B07:174 fixed denominator)",
+            "status": "REPAIRED_IN_R7"
+          },
+          {
+            "id": "C-m3",
+            "severity": "MINOR",
+            "location": "attachments/validation/README_VALIDATION.md:22-25,:35",
+            "finding": "stale expected-output list for the new B11 RED/GREEN check",
+            "status": "RESIDUAL_OUT_OF_WRITE_SCOPE"
+          }
+        ]
+      },
+      "ledger_integrity": {
+        "verdict": "ACCEPT_WITH_ISSUES",
+        "blocking": 0,
+        "material": 2,
+        "minor": 4,
+        "findings": [
+          {
+            "id": "L-M1",
+            "severity": "MATERIAL",
+            "finding": "R6_REVIEW_EVIDENCE.md cited as existing but absent",
+            "status": "FIXED_BY_LEDGER_BATCH"
+          },
+          {
+            "id": "L-M2",
+            "severity": "MATERIAL",
+            "finding": "register docs_candidate canonical identity still r5",
+            "status": "FIXED_BY_LEDGER_BATCH"
+          },
+          {
+            "id": "L-m3",
+            "severity": "MINOR",
+            "finding": "false changed-line count",
+            "status": "FIXED_BY_LEDGER_BATCH"
+          },
+          {
+            "id": "L-m4",
+            "severity": "MINOR",
+            "finding": "fifth-MINOR repair-commit attribution wrong",
+            "status": "FIXED_BY_LEDGER_BATCH"
+          },
+          {
+            "id": "L-m5",
+            "severity": "MINOR",
+            "finding": "check_candidate_docs.py coverage overstated",
+            "status": "FIXED_BY_LEDGER_BATCH"
+          },
+          {
+            "id": "L-m6",
+            "severity": "MINOR",
+            "finding": "chronological RED wording overstated",
+            "status": "FIXED_BY_LEDGER_BATCH"
+          }
+        ]
+      }
+    },
+    "evidence_file": "R6_REVIEW_EVIDENCE.md",
+    "preserved_byte_identical_note": "Historical for r6/r7; superseded in r8, where B07 and B16 are legitimately repaired by the R5 docs-stream repair set and only B10 remains byte-identical to 338973ff3."
+  },
+  "open_material_findings": [],
+  "open_minor_findings": [],
+  "withdrawn_findings": [
+    {
+      "id": "M-08",
+      "title": "two estimand vocabularies (false positive)",
+      "status": "WITHDRAWN_BY_R5",
+      "reason": "R5 withdrew its own proposed repair: ITT_FROZEN_DENOM (B07 metric-denominator estimand) and estimand_plan (comparison scope, B11/B13) are distinct concepts; neither subsumes the other, so there is no unification to remove. The pack instead carries a one-line distinctness cross-reference in B07."
+    },
+    {
+      "id": "M-13",
+      "title": "candidate-dependent nDCG pool (unsupported)",
+      "status": "WITHDRAWN_BY_R5",
+      "reason": "R5 withdrew the finding as unsupported: the pooled frozen judgment union keeps the nDCG judgment universe arm-independent, so there is no candidate-dependent pool to repair."
+    }
+  ],
+  "r5_docs_stream_repair": {
+    "status": "REPAIRED_PROPOSED_REVIEW_OPEN",
+    "source_review_commit": "40e8c1cfc6da8f0fa83d9dfc44caebb3025863be",
+    "source_review_disposition": "ADOPT_AS_NON_AUTHORITATIVE_DESIGN_REFERENCE_WITH_REPAIRS",
+    "pr_head": "9fabe2d58c7fbd8c083d50d42d51d9eebcf4b159",
+    "branch": "implementation/deepseek-pr-closure-20261024-gate1-docs",
+    "base": "17edacbe64983ae284f09a8386377200bf538ec3",
+    "repairs_applied": [
+      "M-01 Krippendorff alpha acceptance threshold (B05) with blocking fail action",
+      "M-02 minimum independent reviewer count + adjudicated-share floor (B05)",
+      "M-03 annotator qualification/language-competence/independence attestation receipt (B05)",
+      "M-04 TR/EN intra-pair annotation-consistency diagnostic (B05)",
+      "M-05 computed mandatory near-duplicate media control recorded in receipt (B01/B02)",
+      "M-09 B07 metric-computation vs B13 outcome-enum precedence",
+      "S-01 source-disjoint held-out pool requirement (B01/B02)",
+      "S-02 translation-equivalence attestation before any cross-language guardrail (B03/B05/B13)",
+      "S-03 single deterministic ENVELOPE_MISMATCH rule (B13)",
+      "S-04 operational leave-one-query sensitivity trigger + B16 freeze field (B13/B16)",
+      "S-05 MDE/precision target, bands strictly wider than one query, practical-threshold-is-not-significance statement (B07/B13/B01)",
+      "B18 reconciled with authoritative src/gate1/canonical_json.py; IMPLEMENTATION_GAP recorded; src/ not edited",
+      "estimand unification claim replaced by distinctness cross-reference (B07)",
+      "fifteen provisional Owner decisions consolidated in one B16 table",
+      "checklist/report/audit updates (B12/B14/B15) and ledger consistency updates"
+    ],
+    "withdrawn_findings": [
+      "M-08",
+      "M-13"
+    ],
+    "non_document_repairs_recorded_not_resolved": [
+      "M-06 byte-bound source-media content identity: OWNER_DECISION_PENDING placeholder retained in B02",
+      "M-07 loading constants: remain PROVISIONAL_DESIGN until the B16 freeze"
+    ],
+    "repair_introduced_provisional_parameters": [
+      "iaa_acceptance_floor (proposed 0.67)",
+      "adjudicated_share_floor (proposed 0.10)",
+      "pair_consistency_floor (proposed 0.80)",
+      "mde_method/mde_alpha/mde_power",
+      "duplicate_phash_max_hamming",
+      "duplicate_ssim_min"
+    ],
+    "status_boundaries": {
+      "every_repaired_document": "NOT_AUTHORIZED_FOR_EXECUTION",
+      "b16": "BLOCKED_DO_NOT_RUN",
+      "pack": "REPAIRED_PROPOSED / INFERRED_DESIGN - proposed protocol, not the implemented system",
+      "no_claims": [
+        "benchmark-ready",
+        "frozen",
+        "execution-authorized",
+        "model evidence",
+        "Gate-1 promotion"
+      ]
+    },
+    "documentation_only": true,
+    "execution_authority": false,
+    "delivery_readme": "docs/agent-runs/2026-10-24-deepseek-gate1-implementation-delivery/README.md",
+    "candidate_commit": "f9a9ed278ff19f38a065e40ce8df86a84397f1dc",
+    "candidate_tree": "1ad277e63e5b40b746612c33bcb912e788ade680",
+    "pack_tree": "4989e01755a76e742ea5635bfa2088d2aec9903d",
+    "content_source_pr_head": "9fabe2d58c7fbd8c083d50d42d51d9eebcf4b159",
+    "content_source_ancestry": "not an ancestor of this branch; merge-base bae340ae325fa66614a80f64aa7c0a4cf5aa0824; pack content applied to rebased commits 944e1aba9 -> ce5febd94",
+    "adversarial_review_remediation": {
+      "reviewed_commit": "ce5febd94d4699dc79da0a3017fc3bd5e3b5db3a",
+      "verdict": "NO_BLOCKING; M-01,M-02,M-03,M-04,M-05,M-09,S-01,S-02,S-03,B18,15-provisional-decisions CLOSED; M-06,M-07,M-08,M-13 OUT_OF_SCOPE_BY_AUTHORITY; S-04,S-05 PARTIAL; 3 MATERIAL self-contradictions + 4 MINOR defects",
+      "resolved_in": "f9a9ed278ff19f38a065e40ce8df86a84397f1dc",
+      "findings": {
+        "D-1": "one-query band-width freeze predicate contradicted the nDCG/Turkish bands -> predicate scoped to Success@5/Success@1 bands (B16 F13, B14 E12)",
+        "D-2": "B12 sensitivity trigger scope contradicted the B13 Step 11 operational trigger -> aligned; only query/source removals fire the trigger (B12 12.1)",
+        "D-3": "one condition had three consequences -> annotation-quality failure (measured pair agreement below floor => ANNOTATION_QUALITY_BLOCKED, PAIR_CONSISTENCY_WARNING as receipt status) separated from guardrail inapplicability (missing/incomplete attestation => NOT_APPLICABLE_UNATTESTED); one consequence each in B05/B07/B13/B14/B15/B16",
+        "D-4": "receipt aliases undefined -> canonical success5_band/success1_band/ndcg10_band/editorial_usefulness_band/irrelevant10_band/min_independent_reviewers (B16 receipt, B07, B13 Step 3)",
+        "D-5": "duplicated B12 report summary block merged; NOT_APPLICABLE_UNATTESTED item moved to the winner-rule application list (B12)",
+        "D-6": "false ancestry wording -> content source, merge-base, rebased parent and first repair commit stated exactly (REPAIR_RECEIPT)",
+        "D-7": "stale r2/r4 revision labels in B12/B16 updated to r8"
+      },
+      "documentation_only": true,
+      "review_state": "REPAIRED_PROPOSED_REVIEW_OPEN"
+    }
+  }
+}
