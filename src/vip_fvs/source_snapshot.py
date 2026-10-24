@@ -105,9 +105,13 @@ def _digest(value: str) -> bool:
             and all(ch in "0123456789abcdef" for ch in value))
 
 
-def _validate_iso_bmff_timing_bounds(path: Path) -> None:
-    """Reject timing fields that extend past their own ISO-BMFF boxes."""
-    raw = path.read_bytes()
+def _validate_iso_bmff_timing_bounds(raw: bytes | bytearray | memoryview) -> None:
+    """Reject timing fields that extend past their own ISO-BMFF boxes.
+
+    ``raw`` is the already-materialized snapshot byte view supplied by the caller,
+    so validation and timing measurement share one read of the digest-verified
+    snapshot instead of materializing it twice.
+    """
     containers = {b"moov", b"trak", b"mdia", b"minf", b"stbl", b"edts"}
 
     def walk(start: int, end: int) -> None:
@@ -225,6 +229,37 @@ def _digest_fd(fd: int, *, limit: int | None = None) -> tuple[int, str]:
             raise _error("SOURCE_QUOTA_EXCEEDED")
         digest.update(block)
     return total, digest.hexdigest()
+
+
+def _read_snapshot_bytes(path: Path, *, limit: int) -> memoryview:
+    """Materialize snapshot bytes once through an O_NOFOLLOW descriptor.
+
+    Returns a read-only view so the box-bounds validator and the timing parser
+    observe the same single materialization; the read is bounded by ``limit`` so
+    an oversized snapshot fails closed like the digest path does.
+    """
+    fd = _open_regular_nofollow(path)
+    try:
+        size = os.fstat(fd).st_size
+        if size > limit:
+            raise _error("SOURCE_QUOTA_EXCEEDED")
+        buffer = bytearray(size)
+        view = memoryview(buffer)
+        total = 0
+        while total < size:
+            # Bounded read chunks: ``os.read`` returns a ``bytes`` copy, so an
+            # unbounded read would transiently hold a second copy of the whole
+            # snapshot and defeat the single-copy peak contract.
+            chunk = os.read(fd, min(size - total, 1 << 20))
+            if not chunk:
+                break
+            buffer[total : total + len(chunk)] = chunk
+            total += len(chunk)
+        if total != size:
+            raise _error("SNAPSHOT_READ_INCOMPLETE")
+        return view.toreadonly()
+    finally:
+        os.close(fd)
 
 
 def _owned_private_dir(path: Path, *, create: bool) -> None:
@@ -530,11 +565,14 @@ class SourceSnapshotStore:
                 or not snapshot.source_revision_id.strip()):
             raise _error("SNAPSHOT_TEMPORAL_DECLARATION_INVALID")
         try:
-            from gate3.container import parse_iso_bmff_timing
+            from gate3.container import parse_iso_bmff_timing_bytes
 
-            _validate_iso_bmff_timing_bounds(snapshot.snapshot_path)
-            measured = parse_iso_bmff_timing(
-                snapshot.snapshot_path, selected_stream_index=selected_stream_index,
+            raw = _read_snapshot_bytes(
+                snapshot.snapshot_path, limit=snapshot.max_source_bytes,
+            )
+            _validate_iso_bmff_timing_bounds(raw)
+            measured = parse_iso_bmff_timing_bytes(
+                raw, selected_stream_index=selected_stream_index,
             )
         except (OSError, ValueError, struct.error) as exc:
             raise _error("SNAPSHOT_TEMPORAL_MEASUREMENT_REFUSED") from exc

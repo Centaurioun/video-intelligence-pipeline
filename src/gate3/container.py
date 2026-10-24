@@ -152,8 +152,15 @@ def _select_stream(timing,selected_stream_index):
     if not video:
         raise ValueError("no timing-bearing video trak: the selected stream must be an explicit video stream")
     raise ValueError(f"ambiguous container: {len(video)} timing-bearing video traks require an explicit selected stream selector")
-def parse_iso_bmff_timing(path,*,selected_stream_index=None):
-    raw=pathlib.Path(path).read_bytes();moov=_find(raw,b"moov")
+def parse_iso_bmff_timing_bytes(raw,*,selected_stream_index=None):
+    """Parse timing from already-materialized container bytes.
+
+    ``raw`` may be any bytes-like buffer (``bytes``/``bytearray``/read-only
+    ``memoryview``); the bytes are never mutated.  This entry point exists so a
+    caller that already holds digest-verified snapshot bytes can share them with
+    the box-bounds validator instead of reading the whole file a second time.
+    """
+    moov=_find(raw,b"moov")
     if not moov:raise ValueError("moov missing")
     traks=[x for x in _boxes(raw,moov[0],moov[1]) if x[0]==b"trak"]
     timing=[]
@@ -192,6 +199,9 @@ def parse_iso_bmff_timing(path,*,selected_stream_index=None):
             "stream_count":len(traks),"stream_handler":(selected["handler"] or b"").decode("ascii","replace"),
             "stream_identity_derivation":identity,"selected_stream_index":stream_index,
             "derivation":derivation,"source_bytes_sha256":hashlib.sha256(raw).hexdigest()}
+def parse_iso_bmff_timing(path,*,selected_stream_index=None):
+    """Measure timing from the whole file at ``path`` (convenience entry point)."""
+    return parse_iso_bmff_timing_bytes(pathlib.Path(path).read_bytes(),selected_stream_index=selected_stream_index)
 def verified_measurement_artifact(artifact,*,require_resolved_bytes=False):
     """Validate a persisted measurement artifact as an admissible byte-bound basis.
 
