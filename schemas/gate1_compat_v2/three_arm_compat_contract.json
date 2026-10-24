@@ -291,7 +291,51 @@
                 ]
               }
             }
-          }
+          },
+          "allOf": [
+            {
+              "contains": {
+                "type": "object",
+                "required": [
+                  "metric_id",
+                  "status",
+                  "reason"
+                ],
+                "properties": {
+                  "metric_id": {
+                    "const": "recall_at_5"
+                  },
+                  "status": {
+                    "const": "NOT_COMPUTABLE"
+                  },
+                  "reason": {
+                    "const": "POOLED_GROUND_TRUTH"
+                  }
+                }
+              }
+            },
+            {
+              "contains": {
+                "type": "object",
+                "required": [
+                  "metric_id",
+                  "status",
+                  "reason"
+                ],
+                "properties": {
+                  "metric_id": {
+                    "const": "ndcg_at_10"
+                  },
+                  "status": {
+                    "const": "NOT_COMPUTABLE"
+                  },
+                  "reason": {
+                    "const": "METRIC_NOT_IMPLEMENTED"
+                  }
+                }
+              }
+            }
+          ]
         }
       }
     },
@@ -302,7 +346,51 @@
       "uniqueItems": true,
       "items": {
         "$ref": "#/$defs/metricState"
-      }
+      },
+      "allOf": [
+        {
+          "contains": {
+            "type": "object",
+            "required": [
+              "metric_id",
+              "status",
+              "reason"
+            ],
+            "properties": {
+              "metric_id": {
+                "const": "recall_at_5"
+              },
+              "status": {
+                "const": "NOT_COMPUTABLE"
+              },
+              "reason": {
+                "const": "POOLED_GROUND_TRUTH"
+              }
+            }
+          }
+        },
+        {
+          "contains": {
+            "type": "object",
+            "required": [
+              "metric_id",
+              "status",
+              "reason"
+            ],
+            "properties": {
+              "metric_id": {
+                "const": "ndcg_at_10"
+              },
+              "status": {
+                "const": "NOT_COMPUTABLE"
+              },
+              "reason": {
+                "const": "METRIC_NOT_IMPLEMENTED"
+              }
+            }
+          }
+        }
+      ]
     }
   },
   "$defs": {
