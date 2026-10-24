@@ -1,0 +1,18 @@
+{
+  "schema_version": "root-h-owner-decision-witness.v1",
+  "status": "TEMPLATE_ONLY_NOT_EFFECTIVE",
+  "purpose": "Exact field template for a future Owner decision witness covering PR #139. Publishing a filled copy requires an explicit Owner decision that this Goal is not authorized to make.",
+  "fields_owner_must_supply": {
+    "decision": "ACCEPT or DENY (see accepted-mutation-base or candidate-scoped authorization semantics)",
+    "decided_on": "ISO date",
+    "owner_identity": "the Owner's canonical identity string used by the portfolio",
+    "candidate_head_sha": "8a6e7a7ba5191f40380205928ed35821983bebe3",
+    "candidate_tree_sha": "eb03dad3ca9ec46ab6c6d91e39e4c5971d95df53",
+    "source_path": "src/vip_fvs/source_snapshot.py",
+    "source_blob_sha": "946e20314f3868c8f651656289f60befac7eefb1",
+    "source_size_bytes": 32544,
+    "scope": "EXACT_PATHS_ONLY",
+    "retroactive_ratification": "explicit true/false; this Goal does not assert it"
+  },
+  "known_limitation": "The frozen witness schema contains no cryptographic signature field. A future robust mechanism needs detached Owner signatures, an out-of-band public-key trust anchor, freshness/replay protection, and a separately trusted verifier. That is a distinct architecture decision and is NOT resolved by filling this template."
+}

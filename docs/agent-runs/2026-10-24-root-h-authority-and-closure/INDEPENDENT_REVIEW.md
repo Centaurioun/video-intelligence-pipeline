@@ -38,3 +38,43 @@ D7 and D9. `P0_CLOSURE_MATRIX.md` was updated from `CLOSED` to `PARTIAL / OPEN F
 - Behavioural execution of PR #139's test suite (pytest unavailable; **NOT_OBSERVED**).
 - Any cryptographic Owner verification (none exists; explicitly out of scope).
 - Production security readiness (not claimed anywhere).
+
+---
+
+# Second independent review (adversarial) and dispositions
+
+A second fresh-context read-only reviewer was asked to attack the same artifacts. Its verdict, findings and the
+resulting repairs are recorded here in full because it caught real defects that the first review missed.
+
+## Verified
+
+- PR #143 code: `bash -n` exit 0; direct execution `174/174 passed`, exit 0; at the implementation commit `4ae2acf` exactly
+  two paths differ from `17edacbe`; the duplicate-`__main__` repair is deletion-only (14 lines); the two code blobs match
+  this report.
+- PR #144 packet: `git diff 621385b4 HEAD` is additive with **zero deletions** on every file (manifest `78 0`); only
+  `manifest.json` is touched among pre-existing files; the new slot is exactly the two paths with
+  `canonical_main_integration_authorized=false`, `gate_promotion_authorized=false`,
+  `wildcard_source_grants_authorized=false`; 45 unique root ids, no duplicate JSON keys; blob and tree SHAs match.
+- Merging the packet admits nothing: no `src/**` write authority, no Gate promotion, no accepted-dependency record, no
+  production Owner trust, no admission of PR #139.
+
+## Findings and dispositions
+
+- **F1 (MEDIUM-HIGH) — accepted and repaired.** The draft statement "no `.orchestration` packet declares
+  `source_dependency_refs`" was **false**: `goals/goal-20261022-g1-b17-sample-plan-validation/task-packet.json` declares
+  refs for `src/gate1/three_arm_compat.py` (blob `b16a7d4f…`), its branch carries that exact blob, and its dependency
+  root holds current authority for that path. The inherited class is therefore data-gated, not dead code. Corrected in
+  `FINAL_REPORT.md` §5, `P0_CLOSURE_MATRIX.md` and `OWNER_DECISIONS_REQUIRED.md` D7.
+- **F2 (MEDIUM) — accepted.** The branch head moved after the code commit; "exactly two changed paths" is only true of the
+  implementation commit, not of the live head. The PR body now reports the head, the full 10-path set and the code blobs
+  separately.
+- **F3 (MEDIUM) — repaired** in PR #144's `PUBLISH_PROCEDURE.md` (diff against `621385b4`, not `origin/main`).
+- **F4 (MEDIUM) — repaired.** The `src/**` PR #139 admission proposal was removed from PR #144 and now lives in
+  `proposals/` here as documentation, with an explicit statement that it creates no authority.
+- **F5 (LOW) — repaired**: `initial_head_sha`/`root_initial_head_sha` corrected to `9715d57f`.
+- **F6, F7, F8 (LOW) — recorded/disclosed**; F7's wording was also repaired.
+- **F9 (INFO) — disclosed, deliberately not "fixed".** `positive_current_witness()` consumes the prospective expansion
+  record like a real Owner witness and `_expansion_authorizes()` never inspects `authenticated_owner_witness_present`.
+  The record type `OWNER_AUTHORIZED_ROOT_EXPANSION` therefore overstates what has occurred at machine level, even though
+  the packet states the truth in prose. Tightening the verifier is an Owner architecture decision (D2), not a unilateral
+  change available to this Goal; the Owner's merge remains the only authorizing act.

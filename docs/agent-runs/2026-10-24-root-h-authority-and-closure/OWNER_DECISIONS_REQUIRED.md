@@ -51,9 +51,11 @@ one becomes exclusive. The new packet deliberately claims no exclusivity and rev
 **Act:** decide whether `AUTHORIZED_CANDIDATE` (#121) and `AUTHORIZED_DEPENDENCY` (#128) become legitimate classes, or
 whether the frozen three-state vocabulary stays closed. Neither was adopted here.
 **New measured fact:** the authorized v2 base `9715d57f` (PR #131) already emits a latent `AUTHORIZED_DEPENDENCY` at
-`scripts/verify-workspace.sh:2395`. It is unreachable today (no task packet declares `source_dependency_refs`;
-`accepted_mutation_bases` is empty), but if it ever became reachable the verifier would pass such a path instead of
-listing it as `unauthorized`. This must be decided together with D9, not left implicit.
+`scripts/verify-workspace.sh:2395`. It is data-gated rather than dead code: the
+`goal-20261022-g1-b17-sample-plan-validation` packet does declare `source_dependency_refs` (for
+`src/gate1/three_arm_compat.py`), so for that branch the class satisfies every precondition and the verifier would pass
+such a path instead of listing it as `unauthorized`. It is unreachable only for *this* Root-H root, whose packet declares
+no dependency refs, and `accepted_mutation_bases` is empty. This must be decided together with D9, not left implicit.
 
 ## D8 — P0-X1 scoped blast-radius
 

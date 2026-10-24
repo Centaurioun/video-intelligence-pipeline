@@ -93,12 +93,17 @@ PASS/FAIL) is preserved for everything this candidate added: it introduces no ne
 independent review caught an imprecision in an earlier draft of this report, now corrected: the **authorized v2 base
 branch `9715d57f` (PR #131) already carries a latent fourth class**, `classification = "AUTHORIZED_DEPENDENCY"` at
 `scripts/verify-workspace.sh:2395`, assigned when `dependency_authorized()` (`:1102`) returns True. The candidate neither
-introduced nor widened it (`git diff 9715d57f HEAD` contains zero `dependency_authorized` changes), and it is currently
-**unreachable**: it requires the task packet to declare `source_dependency_refs`, which no `.orchestration` packet does,
-and `manifest.root_h_mutation_base_v2.accepted_mutation_bases` is empty with
-`no_real_dependency_acceptance_issued: true`. If it ever became reachable it would let a path avoid the `unauthorized`
-list and the verifier would pass — so this is an **open finding**, not a settled non-issue, and it belongs to Owner
-decisions D7 (vocabulary) and D9 (accepted-dependency admission stays DENY). PR #121 (`AUTHORIZED_CANDIDATE`) and
+introduced nor widened it (`git diff 9715d57f HEAD` contains zero `dependency_authorized` changes).
+A second independent review refuted an earlier draft's claim that the class is unreachable because "no packet declares
+`source_dependency_refs`". That claim was **false and is corrected here**: the packet at
+`.orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20261022-g1-b17-sample-plan-validation/task-packet.json`
+does declare `source_dependency_refs` (for `src/gate1/three_arm_compat.py`, blob `b16a7d4f…`), its branch contains that
+exact blob, and its dependency root holds current-write authority for that exact path — so the class is **data-gated**,
+not dead code, and would classify such a path as a success instead of listing it as `unauthorized`. It remains
+unreachable only for *this* Root-H root, whose own packet declares no dependency refs, and
+`manifest.root_h_mutation_base_v2.accepted_mutation_bases` is empty with `no_real_dependency_acceptance_issued: true`.
+That makes it an **open finding** requiring an Owner decision, not a settled non-issue: Owner decisions D7 (vocabulary)
+and D9 (accepted-dependency admission stays DENY). PR #121 (`AUTHORIZED_CANDIDATE`) and
 PR #128 (`AUTHORIZED_DEPENDENCY`) still conflict with the frozen three-state contract; neither was adopted, merged, or
 absorbed.
 

@@ -57,3 +57,15 @@ Each cycle records what changed as a result of the cycle, not just what was read
 - Froze: PR #143 head, PR #144 head, the A/B evidence, the P0 matrix (P0-X1 still PARTIAL), and the integration order.
 - **Change produced:** the final claim set was reduced to what is measurable; anything unverifiable is marked
   `NOT_OBSERVED` rather than promoted.
+
+## Cycle 6 addendum — two-reviewer outcome
+
+Two independent read-only reviewers ran against the published artifacts. Review 1 passed all five challenged claims.
+Review 2 challenged the claims harder and produced nine findings, of which five were accepted and repaired before the
+final publication: F1 (the inherited `AUTHORIZED_DEPENDENCY` class is data-gated, not dead code — corrected in
+`FINAL_REPORT.md` §5, `P0_CLOSURE_MATRIX.md` and D7), F3 (the publication procedure diffed against the wrong base),
+F4 (a `src/**` admission proposal was bundled into the administrative packet and has been moved to `proposals/` here as
+documentation), F5 (task packet `initial_head_sha` corrected to `9715d57f`), F7 (wording about editing `manifest.json`).
+F2, F6, F8 and F9 are recorded as disclosures. F9 is deliberately **not** "fixed": making `_expansion_authorizes()` inspect
+`authenticated_owner_witness_present` is an Owner architecture decision (D2), not a change this Goal may make
+unilaterally.
