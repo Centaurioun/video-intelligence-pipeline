@@ -47,6 +47,11 @@ def _preview_real(args: Any) -> dict[str, Any]:
     source = Path(args.source).resolve()
     output_root = Path(args.output_root).resolve()
     artifacts = load_real_plan(plan_path)
+    # A non-REAL plan must never reach the REAL renderer/verifier/QC: that would
+    # materialize MEASURED-looking REAL preview evidence for non-real editorial authority.
+    if artifacts.plan.plan_scope != "REAL":
+        raise ValueError("PLAN_SCOPE_MISMATCH: preview-real requires a REAL plan; got "
+                         f"{artifacts.plan.plan_scope}")
     authorization = _load_preview_authorization(Path(args.authorization).resolve(), output_root=output_root)
     if authorization.output_root != output_root:
         raise ValueError("preview authorization output root mismatch")
