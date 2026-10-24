@@ -10,6 +10,18 @@ derived from accepted F01/F02/F03 content plus the four non-shared Gate-2 paths
 of PR #128. It is an implementation and verification report; it is **not** a
 Gate 2 promotion, a production-readiness claim, or an Owner acceptance record.
 
+> **Errata — 2026-10-24 (Goal `VIP-CLOSURE-20261024-GATE2-ERRATA`).** An
+> independent Gate 2 final review
+> (`docs/agent-runs/2026-10-24-gate2-final-review/FINAL_REPORT.md`) confirmed the
+> candidate and required bounded documentation corrections. This revision fixes
+> the combined-suite count (R-1), the §3 fail-closed-hardening claim (R-6), the
+> rebuild HEAD dependency (R-5), the verifier-failure attributions (R-11/R-12),
+> and the D2 acceptance-record wording, and adds a §11 known-limitations
+> register for R-2/R-3/R-4/R-5/R-6/R-7/R-8/R-9/R-10/R-11/R-12/R-13/R-14. The
+> corrections are documentation-only: no product code, test, schema, evidence
+> byte, or shared Root-H file changed. This revision still is **not** a Gate 2
+> promotion and makes no new acceptance claim.
+
 ## 1. Frozen source generations
 
 | Artifact | SHA | Role |
@@ -52,17 +64,22 @@ The historical bundle `.orchestration/remaining-work/runs/H3-F03/measurement/met
 
 PR #122 contains a `src/gate2/decision.py` + `tests/gate2/unit/test_decision.py`
 repair (`+133/-4`) for F03-GAP-A (exact repetition coverage) and F03-GAP-B
-(derived crossing reproduction) whose commit message cites an Owner grant, but
-the only durable record found is a
-`PROPOSED_FOR_OWNER_D2_ACCEPTANCE` packet on branch
-`evidence/root-e-f03-d2-5e7a9e13-20261021` (commit `e9a680f68`). No attributable
-Owner acceptance record exists in `main` or in the frozen PRs.
+(derived crossing reproduction). The Gate 2 final review located a **forward-only
+Owner acceptance record**: commit
+`f50c4b05e77ca8b30b931949d6760cb1e6d2c966` (2026-10-21, branch
+`documentation/root-a-g2-d2-d6-governance-20261021`, head `13999c41c…`),
+classified `FORWARD_ONLY_OWNER_DECISION` / `OWNER_APPROVED_D2_AB_WITH_LIMITS`,
+docs-only, with T3/T4 NOT DONE. That record is **not canonical adoption**: D2 is
+not on `main`, PR #122 remains unmerged, and no merge/adoption decision exists.
+The candidate therefore still excludes D2, and the review status
+`OWNER_LIMITED_ACCEPTANCE_RECORDED (FORWARD-ONLY); NOT_ADOPTED / EXCLUDED`
+remains verified at byte and behaviour level.
 
 Therefore the D2 decision-content repair is **not applied**. The protected
 behaviour remains as on `main` (BR-1 reachable for un-crossed fully measured
 runs; incomplete repetition sets are not rejected by the decision layer alone —
 the verifier rejects them at the evidence boundary). This remains an open Owner
-decision (see §8).
+decision (see §9).
 
 `src/gate2/decision.py` in this candidate contains **only** fail-closed
 hardening unrelated to the D2 content:
@@ -73,8 +90,16 @@ hardening unrelated to the D2 content:
   guarded against exotic `Mapping` types that raise instead of returning a
   default (`KeyError`/`TypeError`/`AttributeError` → `BR-3 PROTOCOL_INVALID`).
 
-Both changes can only turn a crash into a fail-closed disposition; neither
-changes a disposition that already had a defined outcome.
+Both changes are fail-closed, but they are **not** universally
+disposition-preserving. The repetition bound is a real behaviour change: a
+complete, within-bound run that declares 101 repetitions now yields
+`BR-3 PROTOCOL_INVALID` instead of the pre-hardening `BR-1` result (the
+`_MAX_REPETITIONS = 100` guard rejects the repetition range before decision
+content is evaluated). No input can make a bound-crossing run pass, and the
+bound is a deliberate fail-closed resource guard, but the accurate statement is
+"can only turn a crash or an over-large repetition set into a fail-closed
+disposition; it does not change any disposition with at most 100 declared
+repetitions" (R-6).
 
 ## 4. P1 defect repairs
 
@@ -238,10 +263,27 @@ Regenerate with:
 PYTHONPATH=src:experiments .venv/bin/python experiments/gate2_evidence_rebuild.py --force
 ```
 
+The rebuild is **HEAD-coupled** (R-5): `experiments/gate2_evidence_rebuild.py`
+reads `git rev-parse HEAD` as `base_sha` (lines ~179-180) and that value feeds
+`configuration.json`, `config_digest`, the workload fixture salt,
+`workload_digest`, `preregistration_digest`, `freeze_digest`, and
+`fixture_digest`. The committed `metrics-003` identity fields are reproducible
+only when the generator runs with the candidate tree checked out **while
+`git rev-parse HEAD` is the generation base
+`17edacbe64983ae284f09a8386377200bf538ec3`** (i.e. the candidate tree
+uncommitted, as during generation). Running the documented command at the
+shipped candidate commit `af617c2c7` completes but rotates `base_sha`,
+`config_digest`, `workload_digest`, `fixture_digest`,
+`preregistration_digest`, and `freeze_digest`; only wall-clock observation
+values are non-reproducible by design. This is an inherent provenance
+condition, not a defect in the committed evidence.
+
 ## 6. Test evidence
 
-Canonical entrypoint (the `experiments` path element is required by the F02
-fixture package):
+Canonical entrypoint (the `experiments` path element is required for the
+`persistent_local_index` package under `experiments/`; a plain `PYTHONPATH=src`
+Gate-2 run fails at `src/vip_fvs/semantic_index.py:9` with
+`ModuleNotFoundError: No module named 'persistent_local_index'` — R-12):
 
 ```
 PYTHONPATH=src:experiments .venv/bin/python -m pytest tests/gate2 -q
@@ -286,12 +328,26 @@ Historical `metrics-001` receipt tests are retained unchanged.
   `gate2.cli verify` and decides end-to-end through `gate2.cli decide`
   (both exit 0, decision digest matches the frozen contract), with no
   monkeypatching of the verifier.
-* Broader suites were compared against the pristine base commit in a separate
-  worktree: `tests/gate0` + `tests/gate2` → 1281 passed on both; and for
-  `tests/gate1 tests/gate3 tests/scripts tests/vip_fvs` the failing test set is
-  **byte-identical to base** (34 inherited `tests/scripts` failures, same names,
-  same worktree-local causes), so this candidate introduces no new failure
-  outside the Gate-2 suites it repairs.
+* Broader suites were compared against the pristine base commit
+  `17edacbe64983ae284f09a8386377200bf538ec3` in a separate worktree:
+  `tests/gate0` + `tests/gate2` → **1292 passed on this candidate** and
+  **576 passed on the pristine base** (the base Gate-2 subset is 99 tests; the
+  candidate Gate-2 subset is 815). The earlier statement that this combined
+  suite passed "1281 passed on both" was incorrect and is superseded by this
+  measured result (R-1); no PYTHONPATH/entrypoint configuration was found that
+  reproduces 1281.
+* For `tests/gate1 tests/gate3 tests/scripts tests/vip_fvs` (run with the
+  canonical broad entrypoint `PYTHONPATH=src:scripts:experiments`) the failing
+  test set is **byte-identical to base** (34 inherited `tests/scripts`
+  failures, same names, same worktree-local causes), so this candidate
+  introduces no new failure outside the Gate-2 suites it repairs. The broad
+  suite requires both extra path elements: with `PYTHONPATH=src` collection
+  stops with `ModuleNotFoundError: No module named 'persistent_local_index'`
+  (`src/vip_fvs/semantic_index.py:9`; that package lives at
+  `experiments/persistent_local_index/`, not in an F02 fixture package — the
+  earlier "F02 fixture package" wording was imprecise), and without `scripts`
+  on the path `tests/scripts/test_remaining_work_contracts.py` fails to import
+  `remaining_work_contracts` (R-12).
 * `scripts/verify-workspace.sh` on this candidate reports
   `SOURCE-AUTH unauthorized-count=0`; every Gate-2 `src/` path (including the
   new `__init__.py`, `measure.py`, `preregistration.py`) resolves as
@@ -300,7 +356,15 @@ Historical `metrics-001` receipt tests are retained unchanged.
 * The same verifier run reports 5 failures that are all inherited from the base
   tree/local environment and are unrelated to this candidate's paths:
   `local branch is not main` (feature-branch worktree by design),
-  `Python bootstrap or curation script does not compile`,
+  `Python bootstrap or curation script does not compile` — environment-level,
+  inherited: `scripts/verify-workspace.sh` compiles
+  `scripts/bootstrap-references.py` / `scripts/build-reference-pack.py` with the
+  system `python3` (`/usr/bin/python3`, 3.9.6, Apple framework build), and its
+  `py_compile` cache write under `sys.pycache_prefix`
+  (`~/Library/Caches/com.apple.python`) raises
+  `PermissionError: [Errno 1] Operation not permitted`. Both scripts are
+  unchanged from base and the failure reproduces on the base tree, so it is not
+  a candidate regression (R-11),
   `reference-pack source/map integrity check failed`,
   `prototype .env.local is absent or not ignored` (local untracked file state),
   and a high-confidence secret-scan match in the pre-existing tracked file
@@ -330,13 +394,16 @@ provenance cache removal, hash-bound fault evidence, and stronger tests. The
 remaining disclosed P2 is a semantics question, not a bypass: whether a metric
 declared `MEASURED` at preregistration time may end up observed as
 `NOT_OBSERVED` (the candidate discloses this condition and the decision layer
-returns `BR-7`; see §8 decision 5).
+returns `BR-7`; see §9 decision 5).
 
 ## 9. Open decisions (Owner)
 
 1. **D2 decision repair** — accept or reject the PR #122 F03-GAP-A/GAP-B repair.
-   Until an attributable Owner disposition exists, the protected decision
-   behaviour stays unmodified in this candidate.
+   A forward-only Owner limited acceptance is recorded
+   (`f50c4b05e77ca8b30b931949d6760cb1e6d2c966`), but it is explicitly not
+   canonical adoption and PR #122 is unmerged. Until a canonical Owner
+   disposition exists, the protected decision behaviour stays unmodified in this
+   candidate and D2 stays excluded from PR #137.
 2. **Historical evidence disposition** — permission to keep
    `metrics-001`/PR #122 `metrics-002` as historical evidence only (they are not
    imported, and are superseded by `metrics-003`).
@@ -352,13 +419,69 @@ returns `BR-7`; see §8 decision 5).
 ## 10. Verification prerequisite
 
 Git-object provenance intentionally requires the accepted generation commits to
-exist in the verifying repository. A fresh clone must fetch the frozen PR heads
-first:
+exist in the verifying repository. **None** of the accepted generation commits
+is an ancestor of `main`, and none is an ancestor of the frozen PR #122 head:
+a fresh `main` clone therefore has none of them, and verification fails closed
+with `git-object provenance unavailable: accepted F01 commit cannot be
+resolved` / `preregistration admission requires resolved git provenance`.
+
+Required objects and an origin ref that carries each (R-14):
+
+| Role | Object | Type | Carried by (example origin ref) |
+| --- | --- | --- | --- |
+| F01 accepted | `345f9526d54f4fbd582c15f4b0f613bc8ab3996e` (tree `daea7e43…`) | commit | `codex/f03-projection-design-20261017` |
+| F02 accepted | `d8c42ba7c276e8df86991904efaf0dc09ed5fd01` (tree `720459d5…`) | commit | `codex/h3-f02-refusal-receipt-linkage-20261016` |
+| F03 accepted | `a052ee15f6df7b4612e3019d367a44103456aa8f` | commit | `codex/g03-successor-entry-ledger-20261018`, `execution/h3-g01-convergence-20261017` |
+| synthetic candidate | `88bff2e1be00bf3717a48c00a3529cabce3d16b5`, blob `88bff2e1:src/gate2/protocol.py` | commit + blob | `archive/history/branch-preservation-v3-20261008` |
+| frozen PR heads | `refs/pull/122/head` = `5e7a9e13…`, `refs/pull/128/head` = `152a89bc…` | commit | fetch refs |
+
+Fetch the required history explicitly before verifying (fetching all remote
+branches is the simplest reliable form):
 
 ```
+git fetch origin
+# or minimally:
+git fetch origin codex/f03-projection-design-20261017 \
+  codex/h3-f02-refusal-receipt-linkage-20261016 \
+  codex/g03-successor-entry-ledger-20261018 \
+  archive/history/branch-preservation-v3-20261008
 git fetch origin pull/122/head pull/128/head
 ```
 
-The two accepted heads are `345f9526…` (F01) and `d8c42ba7…` (F02); both are
-reachable from the frozen PR #122 head. Verification fails closed (rather than
-passing on declarations) when they are absent.
+`git fetch origin pull/122/head pull/128/head` alone does **not** guarantee the
+accepted generation objects (they are carried by the branches above). When any
+required object is absent, verification fails closed rather than passing on
+declarations; the evidence bundle is not portable on its own.
+
+## 11. Known limitations and errata register (documentation-only)
+
+The Gate 2 final review
+(`docs/agent-runs/2026-10-24-gate2-final-review/FINAL_REPORT.md`, review head
+`7a07289a618aac4cf8e40450b7d65ae53f223da8`) confirmed the candidate and required
+documentation corrections only. The findings below are disclosed, not repaired:
+each would require a product/test/schema change, which is outside this errata's
+authorization. Severity labels are the review's.
+
+| ID | Sev | Status | Limitation |
+| --- | --- | --- | --- |
+| R-1 | MEDIUM | **Corrected here** | The §7 combined-suite count "1281 passed on both" was not reproducible; the measured result is now recorded as 1292 (candidate) / 576 (pristine base). |
+| R-2 | P2 | Disclosed | Verification proves internal consistency plus git-object contract provenance, not observation authenticity. A fully self-consistent rewrite of in-bound carrier values (with recomputed `carrier_sha256` and mirrored `reason_provenance`) still verifies `true`, because `src/gate2/verify.py` never binds the numbers to an external anchor. Treat the bundle as tamper-detecting only against inconsistent edits; external anchoring (signed run log / trusted timestamp) is required before treating values as evidence of observation. Inherited/design. |
+| R-3 | P2 | Disclosed | Only the declared `max` bound is enforced. `src/gate2/verify.py:317-319,381-382` parse/project `min`, and `src/gate2/decision.py:261` compares values only against the maximum (`all(value <= bound …)`), so negative/degenerate measured values verify as within-bound and even yield `BR-1` when no maximum is crossed. The declared `min` is currently decorative. Inherited/design. |
+| R-4 | P2 | Disclosed | `measurement.json.fault_refusal_evidence.sha256` is bound by the generator and asserted by `tests/gate2/integration/test_scale_restart_decision.py`, but no production code reads it and `gate2.cli verify` never consumes `measurement.json`, so a tampered receipt/fault-refusal pair still verifies. Fault-refusal receipt integrity is **test-enforced only**, outside the `gate2.cli` verify scope. Inherited/design. |
+| R-5 | LOW | **Corrected here** | The rebuild command is HEAD-coupled: the committed `metrics-003` identity fields are reproducible only with the candidate tree checked out while `git rev-parse HEAD` is the generation base `17edacbe6`; other HEADs rotate `base_sha`/`config_digest`/`workload_digest`/`fixture_digest`/`preregistration_digest`/`freeze_digest`. |
+| R-6 | LOW | **Corrected here** | §3's "never changes a defined outcome" was overbroad: `_MAX_REPETITIONS = 100` (`src/gate2/decision.py:17`) turns a complete 101-repetition within-bound run from `BR-1` into `BR-3 PROTOCOL_INVALID`. Fail-closed and resource-motivated, but a real behaviour change for runs declaring >100 repetitions. |
+| R-7 | INFO | Disclosed | The library `verify_evidence()` does not replay the disposition digest; only `gate2.cli verify` does (`src/gate2/verify.py:575`, `src/gate2/cli.py:125,151-157`). A caller using the library directly gets consistency checking without digest replay. |
+| R-8 | P3 | Disclosed | Runtime admits a `NOT_OBSERVED` row without the schema-required null keys (`schemas/gate2/verification-evidence.v2.json:73,78` vs `src/gate2/verify.py:483-498`): schema-vs-runtime shape is enforced in tests, not uniformly at runtime. |
+| R-9 | P3 | Disclosed | Stale-generation and resource-policy failures are collapsed into the generic `preregistration unavailable or invalid JSON` message (`src/gate2/verify.py:388`), which hides the specific cause from the operator. |
+| R-10 | P3 | Disclosed | `declared_measured_without_observation` is reported by the verifier (`src/gate2/verify.py:592`) and embedded in the receipt, but dropped from `decide` output and from the BR-7 rationale, which does not name the metric (`src/gate2/cli.py:98-137`). The declared-`MEASURED`/observed-`NOT_OBSERVED` condition is disclosed but not carried into the decision record. |
+| R-11 | LOW | **Corrected here** | The inherited verifier failure `Python bootstrap or curation script does not compile` is environment-level: the referenced scripts are unchanged from base, and under `/usr/bin/python3` 3.9.6 the `py_compile` cache write raises `PermissionError`. It is not a candidate regression. |
+| R-12 | LOW | **Corrected here** | Test-entrypoint wording corrected: the Gate-2 suite needs `experiments` on `PYTHONPATH` (for the `persistent_local_index` package; a plain `PYTHONPATH=src` run fails at `src/vip_fvs/semantic_index.py:9` with `ModuleNotFoundError: No module named 'persistent_local_index'`, not an F02-fixture issue); the broad `tests/gate1 tests/gate3 tests/scripts tests/vip_fvs` run additionally needs `scripts` (for `remaining_work_contracts`), i.e. `PYTHONPATH=src:scripts:experiments`. |
+| R-13 | INFO | Disclosed | Wall-time variation in the synthetic measurements is not statistically characterised (no repeated-run confidence interval). |
+| R-14 | INFO | **Corrected here** | Accepted generation commits are not ancestors of `main`; verification requires the exact object set in §10 and fails closed when absent, so the committed evidence is not self-contained/portable. |
+
+Preservation statement for this errata: D2 remains excluded from PR #137
+(forward-only Owner acceptance `f50c4b05e…` exists but is not canonical
+adoption); the declared-`MEASURED`/observed-`NOT_OBSERVED` admissibility question
+remains an open Owner decision; all safety flags remain `false`
+(`production_eligible=false`, `gate_promotion=false`, `mechanism_adopted=false`);
+and this errata performs no Gate 2 promotion.
