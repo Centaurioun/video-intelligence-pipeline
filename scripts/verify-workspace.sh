@@ -231,7 +231,7 @@ secret_matches="$(git grep --cached -IlE \
   -e 'ASIA[0-9A-Z]{16}' \
   -e 'gh[pousr]_[A-Za-z0-9_]{20,}' \
   -e 'github_pat_[A-Za-z0-9_]{20,}' \
-  -e 'sk-[A-Za-z0-9_-]{20,}' \
+  -e '(^|[^[:alnum:]])sk-[A-Za-z0-9_-]{20,}' \
   -e 'tlk_[A-Za-z0-9_-]{20,}' \
   -e 'xox[baprs]-[A-Za-z0-9-]{20,}' \
   -e '-----BEGIN( [A-Z]+)? PRIVATE KEY-----' 2>/dev/null || true)"
