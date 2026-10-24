@@ -327,21 +327,16 @@ def read_generation_state(conn: sqlite3.Connection) -> Mapping[str, object]:
     return dict(row)
 
 
-def reconcile_vector_tail(
-    paths: GenerationPaths, conn: sqlite3.Connection, row_width_bytes: int
-) -> tuple[int, int]:
-    """Repair the uncommitted vector tail and stale manifest mirror.
+def require_committed_geometry(
+    committed_rows: int, committed_bytes: int, row_width_bytes: int
+) -> None:
+    """Fail closed unless SQLite's committed row and byte counts describe one prefix.
 
-    Order of checks (fail closed before any mutation):
-
-    1. committed bytes divisible by row width;
-    2. manifest mirror not *ahead* of SQLite;
-    3. physical file not *shorter* than committed bytes;
-    4. truncate any physical excess to the committed byte length and fsync.
-
-    A stale (lower) manifest mirror is informational and is repaired.
+    SQLite is the commit authority for BOTH counts, so they must agree.  A
+    reader that memmaps ``committed_rows`` rows without this check can read past
+    EOF or past the committed prefix (exposing uncommitted or unrelated bytes),
+    so the writer and read paths share this single invariant.
     """
-    committed_rows, committed_bytes = read_committed_counts(conn)
     if row_width_bytes <= 0 or committed_bytes % row_width_bytes != 0:
         raise ValueError(
             f"COMMITTED_BYTES_NOT_ROW_ALIGNED:{committed_bytes}:{row_width_bytes}"
@@ -350,6 +345,24 @@ def reconcile_vector_tail(
         raise ValueError(
             f"COMMITTED_ROWS_BYTES_DISAGREE:rows={committed_rows}:bytes={committed_bytes}"
         )
+
+
+def reconcile_vector_tail(
+    paths: GenerationPaths, conn: sqlite3.Connection, row_width_bytes: int
+) -> tuple[int, int]:
+    """Repair the uncommitted vector tail and stale manifest mirror.
+
+    Order of checks (fail closed before any mutation):
+
+    1. committed rows and bytes agree on one row width;
+    2. manifest mirror not *ahead* of SQLite;
+    3. physical file not *shorter* than committed bytes;
+    4. truncate any physical excess to the committed byte length and fsync.
+
+    A stale (lower) manifest mirror is informational and is repaired.
+    """
+    committed_rows, committed_bytes = read_committed_counts(conn)
+    require_committed_geometry(committed_rows, committed_bytes, row_width_bytes)
 
     manifest = load_manifest(paths.manifest)
     mirror = read_manifest_committed_rows(manifest)
@@ -558,10 +571,7 @@ def memmap_committed_prefix(
     only by :func:`reconcile_vector_tail` on the writer path.
     """
     committed_rows, committed_bytes = read_committed_counts(conn)
-    if committed_bytes % row_width_bytes != 0:
-        raise ValueError(
-            f"COMMITTED_BYTES_NOT_ROW_ALIGNED:{committed_bytes}:{row_width_bytes}"
-        )
+    require_committed_geometry(committed_rows, committed_bytes, row_width_bytes)
     physical = paths.vectors.stat().st_size
     if physical < committed_bytes:
         raise ValueError(f"VECTOR_FILE_SHORTER_THAN_COMMITTED:{physical}<{committed_bytes}")

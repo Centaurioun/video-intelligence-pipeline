@@ -48,6 +48,7 @@ from persistent_local_index.storage import (
     connect_db,
     open_or_create_generation,
     read_committed_counts,
+    require_committed_geometry,
 )
 
 THUMBNAIL_PRESENT = "PRESENT"
@@ -426,10 +427,10 @@ def open_generation_for_query(
     compact activity mask rather than a full metadata map, so opening an index
     does not materialize one object per committed row.
 
-    Fails closed on semantic-space mismatch, unaligned committed bytes, a vector
-    file shorter than the committed length, and a manifest mirror *ahead* of
-    SQLite.  A stale-lower manifest mirror is tolerated read-only (SQLite is the
-    authority) and is never repaired here.
+    Fails closed on semantic-space mismatch, committed rows/bytes that disagree
+    with one row width, a vector file shorter than the committed length, and a
+    manifest mirror *ahead* of SQLite.  A stale-lower manifest mirror is
+    tolerated read-only (SQLite is the authority) and is never repaired here.
     """
     index_root = Path(index_root)
     generation_root = index_root / "generations" / live_spec.generation_id
@@ -453,10 +454,9 @@ def open_generation_for_query(
     conn = connect_db(generation, readonly=True)
     try:
         committed_rows, committed_bytes = read_committed_counts(conn)
-        if committed_bytes % (live_spec.space.embedding_dim * 4) != 0:
-            raise ValueError(
-                f"COMMITTED_BYTES_NOT_ROW_ALIGNED:{committed_bytes}"
-            )
+        require_committed_geometry(
+            committed_rows, committed_bytes, live_spec.space.embedding_dim * 4
+        )
         mirror = read_manifest_committed_rows(manifest)
         if mirror > committed_rows:
             raise ValueError(
