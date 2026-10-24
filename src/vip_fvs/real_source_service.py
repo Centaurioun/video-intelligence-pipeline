@@ -21,6 +21,7 @@ from persistent_local_index.model_space import semantic_space_id
 from .real_source_probe import RealSourceProbeBinding, assert_source_unchanged, probe_real_source
 from .refinement_adapter import refine_retrieval_candidate
 from .review_bundle import ReviewBundle, save_review_bundle
+from .source_snapshot import SourceSnapshotStore, VerifiedSourceSnapshot
 
 
 class RealSourcePreparationRefusal(RuntimeError):
@@ -38,6 +39,11 @@ class RealSourceRequest:
     run_dir: Path
     source_revision_id: str
     attempt_id: str
+    model_root: Path | None = None
+    source_snapshot_root: Path | None = None
+    max_source_bytes: int | None = None
+    max_store_bytes: int | None = None
+    preverified_snapshot: VerifiedSourceSnapshot | None = None
     selected_stream_index: int | None = None
     top_k: int = 1
     policy_identity: str = "real-source-local-only"
@@ -54,6 +60,7 @@ class RealSourcePreparationResult:
     bundle: ReviewBundle
     bundle_path: Path
     probe: RealSourceProbeBinding
+    snapshot: VerifiedSourceSnapshot
 
 
 def resume_multi_source_reconciliation(
@@ -126,10 +133,58 @@ def _refuse(reason: str) -> RealSourcePreparationRefusal:
 
 def _validate_prepare_authorization(request: RealSourceRequest, source: Path) -> None:
     auth = request.authorization
+    from .pilot_authorization import (
+        PilotAuthorization,
+        PilotAuthorizationError,
+        require_prepare_authorization,
+    )
+
+    if isinstance(auth, Mapping):
+        from .pilot_authorization import _FIELDS, _PREPARE_FIELDS
+        if set(auth) != (_FIELDS | _PREPARE_FIELDS):
+            raise _refuse("PREPARE_AUTHORIZATION_EXACT_ENVELOPE_REQUIRED")
+        supplied = auth.get("record_digest")
+        body = dict(auth)
+        body.pop("record_digest", None)
+        calculated = hashlib.sha256(
+            json.dumps(body, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+        ).hexdigest()
+        if supplied != calculated:
+            raise _refuse("PREPARE_AUTHORIZATION_RECORD_DIGEST_MISMATCH")
+        try:
+            auth = PilotAuthorization(
+                **{key: Path(auth[key]) if key in {"source_path", "model_root", "runtime_root", "index_root", "output_root"} else tuple(auth[key]) if key == "allowed_stages" else auth[key]
+                   for key in (_FIELDS | _PREPARE_FIELDS) if key != "record_digest"},
+                record_digest=supplied,
+            )
+        except (TypeError, ValueError, KeyError) as exc:
+            raise _refuse("PREPARE_AUTHORIZATION_EXACT_ENVELOPE_INVALID") from exc
+    if not isinstance(auth, PilotAuthorization):
+        raise _refuse("PREPARE_AUTHORIZATION_EXACT_ENVELOPE_REQUIRED")
+    if request.model_root is None:
+        raise _refuse("PREPARE_AUTHORIZATION_MODEL_ROOT_REQUIRED")
+    try:
+        require_prepare_authorization(
+            auth,
+            source_path=source,
+            source_revision_id=request.source_revision_id,
+            query=request.query,
+            model_root=request.model_root,
+            model_identity=str(getattr(request.runtime.semantic_space, "model_identity", "unknown")),
+            model_revision=str(getattr(request.runtime.semantic_space, "frozen_revision", "")),
+            weights_sha256=str(getattr(request.runtime.semantic_space, "weights_sha256", "")),
+            semantic_space_id=semantic_space_id(request.runtime.semantic_space),
+            index_root=request.index_root,
+            output_root=request.output_root,
+            selected_stream_index=request.selected_stream_index,
+            verify_source_digest=False,
+        )
+    except PilotAuthorizationError as exc:
+        raise _refuse(str(exc)) from exc
     expected = {
         "source_path": str(source.resolve()),
         "source_revision_id": request.source_revision_id,
-        "source_sha256": _source_sha(source),
+        "source_sha256": _value(auth, "source_sha256", None),
         "query_digest": _sha(request.query),
         "index_root": str(request.index_root.resolve()),
         "index_digest": _sha(str(request.index_root)),
@@ -142,6 +197,10 @@ def _validate_prepare_authorization(request: RealSourceRequest, source: Path) ->
             actual = str(Path(str(actual)).resolve()) if actual is not None else None
         if actual != value:
             raise _refuse(f"PREPARE_AUTHORIZATION_{key.upper()}_MISMATCH")
+    source_digest = _value(auth, "source_sha256", None)
+    if (not isinstance(source_digest, str) or len(source_digest) != 64
+            or any(ch not in "0123456789abcdef" for ch in source_digest)):
+        raise _refuse("PREPARE_AUTHORIZATION_SOURCE_DIGEST_INVALID")
     authorized_stream = _value(auth, "selected_stream_index", None)
     if authorized_stream is not None and request.selected_stream_index is not None and authorized_stream != request.selected_stream_index:
         raise _refuse("PREPARE_AUTHORIZATION_STREAM_SCOPE_MISMATCH")
@@ -397,13 +456,45 @@ def prepare_real_source(request: RealSourceRequest) -> RealSourcePreparationResu
     _validate_prepare_authorization(request, source)
     if request.top_k < 1:
         raise _refuse("INVALID_TOP_K")
+    if request.source_snapshot_root is None or request.max_source_bytes is None or request.max_store_bytes is None:
+        raise _refuse("SOURCE_SNAPSHOT_QUOTAS_REQUIRED")
+    try:
+        snapshot_store = SourceSnapshotStore(
+            request.source_snapshot_root,
+            max_source_bytes=request.max_source_bytes,
+            max_store_bytes=request.max_store_bytes,
+        )
+        if request.preverified_snapshot is None:
+            snapshot = snapshot_store.capture(
+                source,
+                expected_sha256=str(_value(request.authorization, "source_sha256", "")),
+                authorization_id=str(_value(request.authorization, "authorization_id", "")),
+                source_revision_id=request.source_revision_id,
+            )
+        else:
+            snapshot = request.preverified_snapshot
+            snapshot_store.verify(snapshot)
+            if (snapshot.source_locator != str(source)
+                    or snapshot.sha256 != str(_value(request.authorization, "source_sha256", ""))
+                    or snapshot.authorization_id != str(_value(request.authorization, "authorization_id", ""))
+                    or snapshot.source_revision_id != request.source_revision_id):
+                raise _refuse("PREVERIFIED_SNAPSHOT_AUTHORIZATION_BINDING_MISMATCH")
+    except (OSError, TypeError, ValueError) as exc:
+        raise _refuse(f"SOURCE_SNAPSHOT_REFUSED:{exc}") from exc
     try:
         probe = probe_real_source(
-            source, selected_stream_index=request.selected_stream_index,
+            snapshot.snapshot_path, source_locator=str(source), snapshot_evidence=snapshot.as_evidence(),
+            selected_stream_index=request.selected_stream_index,
             source_revision_id=request.source_revision_id, policy_identity=request.policy_identity,
             run_dir=request.run_dir,
             executable=request.probe_executable, runner=request.probe_runner,
         )
+        if (probe.source_path != snapshot.snapshot_path
+                or probe.source_sha256 != snapshot.sha256
+                or probe.source_byte_count != snapshot.byte_count
+                or probe.source_locator != str(source)
+                or dict(probe.snapshot_evidence or {}) != snapshot.as_evidence()):
+            raise _refuse("SOURCE_PROBE_SNAPSHOT_BINDING_MISMATCH")
         assert_source_unchanged(probe)
         request.index_root.mkdir(parents=True, exist_ok=True)
         request.output_root.mkdir(parents=True, exist_ok=True)
@@ -449,6 +540,7 @@ def prepare_real_source(request: RealSourceRequest) -> RealSourcePreparationResu
             attempt_id=request.attempt_id,
             stage_idempotency_key=f"real-source:{request.attempt_id}",
             tool_identity={"name": "vip_fvs.real_source_service", "version": "v3"},
+            snapshot_evidence=snapshot.as_evidence(),
         )
     except Exception as exc:
         raise _refuse(f"AUTHORITATIVE_REFINEMENT_FAILED:{type(exc).__name__}:{exc}") from exc
@@ -560,7 +652,8 @@ def prepare_real_source(request: RealSourceRequest) -> RealSourcePreparationResu
         "created_at": "1970-01-01T00:00:00Z", "review_status": "AWAITING_EDITORIAL_DECISION",
         "source": {"source_revision_id": probe.source_revision_id, "source_sha256": probe.source_sha256,
                    "source_byte_count": probe.source_byte_count, "selected_stream_index": probe.selected_stream_index,
-                   "timebase": tb, "probe_artifact_ref": probe.probe_artifact_ref, "probe_digest": probe.probe_digest},
+                   "timebase": tb, "probe_artifact_ref": probe.probe_artifact_ref, "probe_digest": probe.probe_digest,
+                   "source_locator": snapshot.source_locator, "snapshot": snapshot.as_evidence()},
         "authorization": {"discovery_policy_ref": str(_value(request.authorization, "discovery_policy_ref", request.policy_identity)),
                            "refinement_policy_ref": str(_value(request.authorization, "refinement_policy_ref", request.policy_identity)),
                            "policy_digest": str(_value(request.authorization, "policy_digest", _sha({"policy": request.policy_identity}))),
@@ -579,7 +672,7 @@ def prepare_real_source(request: RealSourceRequest) -> RealSourcePreparationResu
     }
     bundle = ReviewBundle.create(payload, run_id=request.attempt_id, bundle_id=payload["bundle_id"], created_at=payload["created_at"])
     path = save_review_bundle(bundle, request.output_root / "review-bundle.json")
-    return RealSourcePreparationResult(bundle=bundle, bundle_path=path, probe=probe)
+    return RealSourcePreparationResult(bundle=bundle, bundle_path=path, probe=probe, snapshot=snapshot)
 
 
 __all__ = ["RealSourcePreparationRefusal", "RealSourceRequest", "RealSourcePreparationResult", "prepare_real_source"]

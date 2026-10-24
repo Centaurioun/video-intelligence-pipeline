@@ -90,6 +90,8 @@ class PilotAuthorization:
     scope_digest: str | None = None
 
     def __post_init__(self) -> None:
+        if type(self.revoked) is not bool:
+            raise _fail("PILOT_AUTHORIZATION_REVOCATION_FLAG_INVALID")
         for name in ("source_path", "model_root", "runtime_root", "index_root", "output_root"):
             value = getattr(self, name)
             if not isinstance(value, Path) or not value.is_absolute():
@@ -132,6 +134,8 @@ def load_pilot_authorization(path: Path) -> PilotAuthorization:
     if not isinstance(raw, Mapping) or set(raw) not in (_FIELDS, _FIELDS | _PREPARE_FIELDS):
         raise _fail("PILOT_AUTHORIZATION_SCHEMA_INVALID")
     if extended:
+        if type(raw.get("revoked")) is not bool:
+            raise _fail("PILOT_AUTHORIZATION_REVOCATION_FLAG_INVALID")
         supplied = raw.get("record_digest")
         body = dict(raw); body.pop("record_digest", None)
         expected = hashlib.sha256(json.dumps(body, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode()).hexdigest()
@@ -155,7 +159,7 @@ def load_pilot_authorization(path: Path) -> PilotAuthorization:
         model_identity=raw.get("model_identity"),
         query_digest=raw.get("query_digest"), semantic_space_id=raw.get("semantic_space_id"),
         index_digest=raw.get("index_digest"), local_only=raw.get("local_only"),
-        expires_at=raw.get("expires_at"), revoked=bool(raw.get("revoked", False)),
+        expires_at=raw.get("expires_at"), revoked=raw.get("revoked", False),
         selected_stream_index=raw.get("selected_stream_index"), record_digest=raw.get("record_digest"),
         policy_digest=raw.get("policy_digest"), scope_digest=raw.get("scope_digest"),
     )
@@ -190,16 +194,31 @@ def require_pilot_authorization(
     model_contract: Any,
     index_root: Path,
     output_root: Path,
+    verify_source_digest: bool = True,
 ) -> None:
     """Validate authorization and current source identity immediately pre-use."""
 
     if authorization is None:
         raise _fail("REAL_MEDIA_AUTHORIZATION_REQUIRED")
+    if authorization.revoked:
+        raise _fail("PILOT_AUTHORIZATION_REVOKED")
+    if authorization.local_only is False:
+        raise _fail("PILOT_AUTHORIZATION_LOCAL_ONLY_REQUIRED")
+    if authorization.expires_at is not None:
+        try:
+            expiry = datetime.fromisoformat(str(authorization.expires_at).replace("Z", "+00:00"))
+        except (TypeError, ValueError) as exc:
+            raise _fail("PILOT_AUTHORIZATION_EXPIRY_INVALID") from exc
+        if expiry.tzinfo is None or expiry.utcoffset() is None:
+            raise _fail("PILOT_AUTHORIZATION_EXPIRY_INVALID")
+        if expiry <= datetime.now(timezone.utc):
+            raise _fail("PILOT_AUTHORIZATION_EXPIRED")
     source = Path(source_path)
     if not source.is_file() or not _same_path(authorization.source_path, source):
         raise _fail("PILOT_AUTHORIZATION_SOURCE_PATH_MISMATCH")
-    if _sha256(source) != authorization.source_sha256:
-        raise _fail("PILOT_AUTHORIZATION_SOURCE_DIGEST_MISMATCH")
+    # All non-content scope predicates must be checked before the caller opens
+    # source bytes. The default retains the historical one-call API, but hashes
+    # only after every identity predicate below has passed.
     if not _same_path(authorization.index_root, Path(index_root)):
         raise _fail("PILOT_AUTHORIZATION_INDEX_ROOT_MISMATCH")
     if not _same_path(authorization.output_root, Path(output_root)):
@@ -216,6 +235,8 @@ def require_pilot_authorization(
         raise _fail("PILOT_AUTHORIZATION_MODEL_REVISION_MISMATCH")
     if weights != authorization.weights_sha256:
         raise _fail("PILOT_AUTHORIZATION_WEIGHTS_DIGEST_MISMATCH")
+    if verify_source_digest and _sha256(source) != authorization.source_sha256:
+        raise _fail("PILOT_AUTHORIZATION_SOURCE_DIGEST_MISMATCH")
 
 
 def require_prepare_authorization(
@@ -233,6 +254,7 @@ def require_prepare_authorization(
     output_root: Path,
     selected_stream_index: int | None = None,
     now: datetime | None = None,
+    verify_source_digest: bool = True,
 ) -> None:
     """Validate the extended REAL prepare envelope before model construction."""
     if authorization is None or authorization.record_digest is None:
@@ -246,8 +268,9 @@ def require_prepare_authorization(
     source = Path(source_path)
     if not _same_path(authorization.source_path, source):
         raise _fail("PREPARE_AUTHORIZATION_SOURCE_PATH_MISMATCH")
-    if _sha256(source) != authorization.source_sha256:
-        raise _fail("PREPARE_AUTHORIZATION_SOURCE_DIGEST_MISMATCH")
+    # Source-content identity is deliberately checked last. Callers that own a
+    # verified snapshot pass verify_source_digest=False here, then capture and
+    # compare source bytes only after this complete scope validation succeeds.
     if source_revision_id != authorization.source_revision_id:
         raise _fail("PREPARE_AUTHORIZATION_SOURCE_REVISION_ID_MISMATCH")
     query_digest = hashlib.sha256(json.dumps(query, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
@@ -283,6 +306,32 @@ def require_prepare_authorization(
     required_stages = {"decode", "embed", "index", "probe", "retrieve", "refine"}
     if not required_stages.issubset(stages):
         raise _fail("PREPARE_AUTHORIZATION_OPERATION_SCOPE_MISMATCH")
+    if verify_source_digest and _sha256(source) != authorization.source_sha256:
+        raise _fail("PREPARE_AUTHORIZATION_SOURCE_DIGEST_MISMATCH")
 
 
-__all__ = ["PilotAuthorization", "PilotAuthorizationError", "load_pilot_authorization", "require_pilot_authorization", "require_prepare_authorization"]
+def require_snapshot_lifecycle(authorization: PilotAuthorization | None, *, required_stages: set[str]) -> None:
+    """Require explicit active local lifecycle/scope fields before snapshot capture."""
+    if not isinstance(authorization, PilotAuthorization):
+        raise _fail("PILOT_AUTHORIZATION_REQUIRED")
+    if not authorization.authorization_id or not authorization.source_revision_id:
+        raise _fail("PILOT_AUTHORIZATION_SNAPSHOT_BINDING_REQUIRED")
+    if authorization.local_only is not True:
+        raise _fail("PILOT_AUTHORIZATION_LOCAL_ONLY_REQUIRED")
+    if type(authorization.revoked) is not bool or authorization.revoked:
+        raise _fail("PILOT_AUTHORIZATION_REVOKED")
+    if not isinstance(authorization.expires_at, str) or not authorization.expires_at:
+        raise _fail("PILOT_AUTHORIZATION_EXPIRY_REQUIRED")
+    try:
+        expiry = datetime.fromisoformat(authorization.expires_at.replace("Z", "+00:00"))
+    except ValueError as exc:
+        raise _fail("PILOT_AUTHORIZATION_EXPIRY_INVALID") from exc
+    if expiry.tzinfo is None or expiry.utcoffset() is None:
+        raise _fail("PILOT_AUTHORIZATION_EXPIRY_INVALID")
+    if expiry <= datetime.now(timezone.utc):
+        raise _fail("PILOT_AUTHORIZATION_EXPIRED")
+    if not required_stages.issubset(set(authorization.allowed_stages)):
+        raise _fail("PILOT_AUTHORIZATION_OPERATION_SCOPE_MISMATCH")
+
+
+__all__ = ["PilotAuthorization", "PilotAuthorizationError", "load_pilot_authorization", "require_pilot_authorization", "require_prepare_authorization", "require_snapshot_lifecycle"]
