@@ -643,6 +643,7 @@ _ALLOWED_CASES = frozenset({
     "quality_failure", "resource_failure",
 })
 THREE_ARM_REPORT_FILENAME = "three_arm_compat_report.json"
+THREE_ARM_RECEIPT_FILENAME = "three_arm_compat_receipt.json"
 B07_NOT_COMPUTABLE = (
     {"metric_id": "recall_at_5", "status": "NOT_COMPUTABLE", "reason": "POOLED_GROUND_TRUTH"},
     {"metric_id": "ndcg_at_10", "status": "NOT_COMPUTABLE", "reason": "METRIC_NOT_IMPLEMENTED"},
@@ -1088,12 +1089,36 @@ def run_generated_three_arm_case(case_id: str, output_root: Path) -> Path:
     )
 
     destination = Path(output_root)
+    report_bytes = (
+        json.dumps(report, ensure_ascii=False, sort_keys=True, separators=(",", ":")) + "\n"
+    ).encode("utf-8")
+    receipt = {
+        "schema_version": 2,
+        "execution_mode": "SYNTHETIC",
+        "fixture_id": report["fixture_id"],
+        "evidence_status": EVIDENCE_STATUS,
+        "judgment_evidence_class": JUDGMENT_EVIDENCE_CLASS,
+        "code_sha": report["code_sha"],
+        "contract_digest": report["contract_digest"],
+        "compat_contract": inputs["contract"],
+        "report_filename": THREE_ARM_REPORT_FILENAME,
+        "report_sha256": hashlib.sha256(report_bytes).hexdigest(),
+        "claim_limits": list(LIMITATIONS),
+        "real_benchmark_executed": False,
+        "provider_calls": 0,
+        "network_egress_bytes": 0,
+        "protected_media_used": False,
+        "model_download_or_change": False,
+        "winner_observed": False,
+        "gate_promotion": False,
+    }
+    receipt_bytes = (
+        json.dumps(receipt, ensure_ascii=False, sort_keys=True, separators=(",", ":")) + "\n"
+    ).encode("utf-8")
     destination.mkdir(parents=True, exist_ok=True)
     report_path = destination / THREE_ARM_REPORT_FILENAME
-    report_path.write_text(
-        json.dumps(report, ensure_ascii=False, sort_keys=True, separators=(",", ":")) + "\n",
-        encoding="utf-8",
-    )
+    report_path.write_bytes(report_bytes)
+    (destination / THREE_ARM_RECEIPT_FILENAME).write_bytes(receipt_bytes)
     return report_path
 
 

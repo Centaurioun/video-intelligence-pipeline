@@ -61,6 +61,11 @@ def _readiness(message: str) -> str:
 def main(argv: Sequence[str] | None = None) -> int:
     args = _parser().parse_args(argv)
     try:
+        from gate1.verify import verify_synthetic_only
+
+        # Wire the synthetic-only source/import boundary check into every command.
+        verify_synthetic_only(Path(__file__).resolve().parents[2])
+
         if args.command == "generate-fixtures":
             from gate1.harness import write_generated_fixtures
 
