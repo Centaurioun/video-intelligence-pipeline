@@ -1,0 +1,1593 @@
+{
+  "schema": "root-h-shared-security-invariant-matrix/v1",
+  "generated_from": {
+    "r1_decision_matrix": "/tmp/vip-r1/DECISION_MATRIX.json",
+    "r1_revision": "r1.1-cycle6-revisions",
+    "r1_generated_at_utc": "2026-10-24T13:28:56Z",
+    "frozen_spec": "docs/superpowers/specs/2026-09-25-root-h-workspace-source-authorization-design.md"
+  },
+  "scope": "TARGET invariant matrix for the full recommended convergence proposal, NOT as-built status. Frozen candidate 1bf4b71c6 implements only P1/P2/P3/H1; rows ADM-06, SRC-10, WIT-05, FAIL-01, FAIL-06, FAIL-07 are target-only (P4/P5/P6/P0-X1/P0-X2 not implemented). See artifacts/invariant-matrix.md 'As-built status of the frozen candidate'.",
+  "target_state_legend": {
+    "SATISFIED": "Converged candidate satisfies (or, for DENY_BY_DESIGN, correctly denies) with the stated action.",
+    "PARTIAL": "Residual hardening deferred; accepted as non-blocking P1 for this epoch.",
+    "BLOCKED": "Cannot be satisfied without Owner authority/credential/process outside this epoch.",
+    "NOT_APPLICABLE": "Process/no-code requirement (none assigned in this matrix; BND-01 is BLOCKED, not N/A).",
+    "TARGET_ONLY": "Satisfied only when the named P0 fix lands or its evidence exists; NOT implemented in the frozen candidate."
+  },
+  "action_legend": {
+    "KEEP": "Retain #131 base / #132 helper behavior unchanged.",
+    "FIX_P0": "Must be fixed before any integration (see P0 acceptance-test mapping).",
+    "FIX_P1": "Non-blocking hardening carried as accepted residual risk; target PARTIAL.",
+    "DEFER_OWNER_AUTH": "Blocked on Owner authority; live claim prohibited until granted.",
+    "DENY_BY_DESIGN": "Required behavior is an unconditional denial preserved by design."
+  },
+  "summary": {
+    "kpi": {
+      "requirements": 68
+    },
+    "by_action": {
+      "KEEP": 42,
+      "FIX_P0": 13,
+      "FIX_P1": 2,
+      "DENY_BY_DESIGN": 2,
+      "DEFER_OWNER_AUTH": 9
+    },
+    "by_target_state": {
+      "SATISFIED": 57,
+      "PARTIAL": 2,
+      "BLOCKED": 9
+    },
+    "by_area": {
+      "A": {
+        "total": 18,
+        "actions": {
+          "KEEP": 13,
+          "FIX_P0": 4,
+          "FIX_P1": 1
+        },
+        "targets": {
+          "SATISFIED": 17,
+          "PARTIAL": 1
+        }
+      },
+      "B": {
+        "total": 12,
+        "actions": {
+          "KEEP": 10,
+          "FIX_P0": 2
+        },
+        "targets": {
+          "SATISFIED": 12
+        }
+      },
+      "C": {
+        "total": 12,
+        "actions": {
+          "KEEP": 9,
+          "FIX_P0": 1,
+          "DENY_BY_DESIGN": 1,
+          "DEFER_OWNER_AUTH": 1
+        },
+        "targets": {
+          "SATISFIED": 11,
+          "BLOCKED": 1
+        }
+      },
+      "D": {
+        "total": 14,
+        "actions": {
+          "DEFER_OWNER_AUTH": 7,
+          "KEEP": 4,
+          "FIX_P0": 1,
+          "FIX_P1": 1,
+          "DENY_BY_DESIGN": 1
+        },
+        "targets": {
+          "BLOCKED": 7,
+          "SATISFIED": 6,
+          "PARTIAL": 1
+        }
+      },
+      "E": {
+        "total": 7,
+        "actions": {
+          "FIX_P0": 5,
+          "KEEP": 2
+        },
+        "targets": {
+          "SATISFIED": 7
+        }
+      },
+      "F": {
+        "total": 5,
+        "actions": {
+          "DEFER_OWNER_AUTH": 1,
+          "KEEP": 4
+        },
+        "targets": {
+          "BLOCKED": 1,
+          "SATISFIED": 4
+        }
+      }
+    },
+    "fix_p0_ids": [
+      "ADM-04",
+      "ADM-06",
+      "ADM-11",
+      "ADM-14",
+      "SRC-09",
+      "SRC-10",
+      "SNAP-04",
+      "WIT-05",
+      "FAIL-01",
+      "FAIL-04",
+      "FAIL-05",
+      "FAIL-06",
+      "FAIL-07"
+    ],
+    "fix_p1_ids": [
+      "ADM-05",
+      "WIT-06"
+    ],
+    "defer_owner_auth_ids": [
+      "SNAP-10",
+      "WIT-01",
+      "WIT-02",
+      "WIT-07",
+      "WIT-08",
+      "WIT-09",
+      "WIT-12",
+      "WIT-13",
+      "BND-01"
+    ],
+    "deny_by_design_ids": [
+      "SNAP-09",
+      "WIT-14"
+    ],
+    "blocked_by_owner_authority": {
+      "live_trust_anchor": [
+        "WIT-01",
+        "WIT-02",
+        "WIT-08",
+        "WIT-13"
+      ],
+      "accepted_dependency_acceptance": [
+        "SNAP-10"
+      ],
+      "exactly_once_consumption": [
+        "WIT-12"
+      ],
+      "protected_clock": [
+        "WIT-07",
+        "WIT-09"
+      ],
+      "single_writer_grant": [
+        "BND-01"
+      ]
+    },
+    "target_states": {
+      "SATISFIED": 51,
+      "TARGET_ONLY": 6,
+      "PARTIAL": 2,
+      "BLOCKED": 9
+    },
+    "as_built_states": {
+      "SATISFIED": 45,
+      "TARGET_ONLY": 6,
+      "PARTIAL": 2,
+      "BLOCKED": 9
+    }
+  },
+  "p0_acceptance_test_mapping": [
+    {
+      "p0_fix": "P1",
+      "title": "P1 immutable provenance",
+      "invariant_ids_covered": "SNAP-04, ADM-04, SRC-09",
+      "required_behavioural_probe": "Resolve the canonical admin ref to an exact commit/tree and verify blob identity; forbid caller/branch-local/mutable local-ref trust. Probes: I8 (repoint refs/remotes/origin/main -> must DENY), A5 (unauthorized commit + repointed origin/main -> DENY), A6 (copied-writer identity -> DENY by packet binding), A24 (no-root canonical-main run has a defined and matching PASS/FAIL)."
+    },
+    {
+      "p0_fix": "P2",
+      "title": "P2 exhaustive inventory",
+      "invariant_ids_covered": "ADM-11, FAIL-04",
+      "required_behavioural_probe": "Cover every changed-src class with index-flag detection: committed, staged, unstaged, created, deleted, renamed both sides, intent-to-add, untracked, ignored, skip-worktree, assume-unchanged. Probes: A1, A2 (index-flag edits must DENY), A8 (rename destination visible), A16 (add -N), A22 (hostile path bytes), A3/A4/A23 (nested repo, gitlink, new submodule)."
+    },
+    {
+      "p0_fix": "P3",
+      "title": "P3 ignored-artifact scope",
+      "invariant_ids_covered": "ADM-14",
+      "required_behavioural_probe": "Scope ignored-path enumeration to the mutation inventory and exclude deterministic VCS/OS/build artifacts; prove ordinary checkouts pass. Probes: A10 (ignored pyc inside domain), A11 (ignored .DS_Store outside domain), A12 (ordinary checkout after Python/Finder) on a real checkout."
+    },
+    {
+      "p0_fix": "P4",
+      "title": "P4 exact path/domain",
+      "invariant_ids_covered": "ADM-06",
+      "required_behavioural_probe": "Reject recursive /** and any prefix/wildcard grant, honour product_paths, and remove the legacy tests/-only expansion. Probes: A7 (recursive src/gate0/** + path not in product_paths -> DENY), A18 (legacy trailing-slash domain classification is by-design exact), path with adjacent prefix/sibling name -> DENY."
+    },
+    {
+      "p0_fix": "P5",
+      "title": "P5 candidate content/symlink",
+      "invariant_ids_covered": "AMBIGUOUS (no dedicated requirement row; hardening covered by ADM-13 and FAIL-01)",
+      "required_behavioural_probe": "Bind candidate content for authorized paths: reject merge-conflict markers and symlinks whose targets escape the repository, or record an explicit accepted residual risk with rationale. Probes: A13 (conflict markers committed into authorized src file), A15 (symlink to /etc/hosts at authorized path), F7. AMBIGUOUS because the 68-row R1 matrix has no atomic requirement for candidate content binding; it is a P0 hardening obligation, not an invented ID."
+    },
+    {
+      "p0_fix": "P6",
+      "title": "P6 strict JSON",
+      "invariant_ids_covered": "WIT-05, FAIL-06",
+      "required_behavioural_probe": "Embed the strict JSON/JCS parser and closed observation schema in the verifier SOURCE-AUTH block itself (not exec_module of a mutable helper); reject dependency fields on the observation side. Probes: U6c/U6d (type:object non-dict, type:null -> DENY), duplicate keys / NaN / Infinity / lone surrogates / >1 MiB / non-UTF-8 -> DENY, RFC 8785 JCS vectors, M1 (dependency fields in canonical observation -> DENY)."
+    },
+    {
+      "p0_fix": "H1",
+      "title": "H1 test integrity",
+      "invariant_ids_covered": "FAIL-05",
+      "required_behavioural_probe": "Restore the 3 weakened guard assertions (contiguity/ordinal check, branch negative recheck, network-ban regex) and delete the 14 shadowed duplicate test definitions; add a duplicate-test-name integrity check. Probe: H1 (155 defs / 141 unique must become defs == unique and the restored guards must fail on the pre-fix behavior)."
+    },
+    {
+      "p0_fix": "P0-X1",
+      "title": "P0-X1 per-amendment blast-radius isolation (R1 convergence_design.p0_fixes)",
+      "invariant_ids_covered": "FAIL-07",
+      "required_behavioural_probe": "One stale/corrupt amendment must deny only its own record scope; unrelated verifier failures remain independently visible with distinct reasons. Probe: stale-amendment fixture plus an independent unrelated failing check in the same run."
+    },
+    {
+      "p0_fix": "P0-X2",
+      "title": "P0-X2 frozen-corpus end-to-end conformance and SOURCE-AUTH byte-compat (R1 convergence_design.p0_fixes)",
+      "invariant_ids_covered": "SRC-10; umbrella FAIL-01; carries SNAP-08 probe I3",
+      "required_behavioural_probe": "Frozen 44-slot manifest from a 621385b4 clone: positive admission, unauthorized file, accepted-dependency deny and stale amendment in one e2e test; diff SOURCE-AUTH output against main on a fixture matrix; carry the I3 pinned-observation equivalence probe."
+    }
+  ],
+  "matrix_summary_10_lines": [
+    "68 R1 requirements preserved exactly once: A=18, B=12, C=12, D=14, E=7, F=5.",
+    "Actions: 42 KEEP, 13 FIX_P0, 2 FIX_P1, 9 DEFER_OWNER_AUTH, 2 DENY_BY_DESIGN.",
+    "Target states for the full proposal: 51 SATISFIED, 6 TARGET_ONLY, 2 PARTIAL, 9 BLOCKED. As-built for candidate 1bf4b71c6: 45 SATISFIED, 6 TARGET_ONLY, 2 PARTIAL, 9 BLOCKED, 6 FIX_P0 rows open.",
+    "FIX_P0 (13): ADM-04, ADM-06, ADM-11, ADM-14, SRC-09, SRC-10, SNAP-04, WIT-05, FAIL-01, FAIL-04, FAIL-05, FAIL-06, FAIL-07.",
+    "DEFER_OWNER_AUTH (9): SNAP-10, WIT-01, WIT-02, WIT-07, WIT-08, WIT-09, WIT-12, WIT-13, BND-01.",
+    "BLOCKED live trust anchor: WIT-01, WIT-02, WIT-08 and WIT-13 (verifier integrity).",
+    "BLOCKED accepted-dependency acceptance: SNAP-10; SNAP-09 and WIT-14 remain DENY_BY_DESIGN.",
+    "BLOCKED exactly-once consumption: WIT-12; BLOCKED protected clock/persisted floor: WIT-07, WIT-09.",
+    "BLOCKED single-writer integration grant: BND-01; DENY_BY_DESIGN preserved: SNAP-09, WIT-14.",
+    "No candidate merges: #131 tree is the base, #132 stays a synthetic harness, #130 selected behavior only; live Owner-trust claim stays NOT_OBSERVED/BLOCKED. Candidate is NOT_INTEGRATION_READY (P4/P5/P6 open)."
+  ],
+  "requirements": [
+    {
+      "area": "A",
+      "area_name": "A. Current-write admission",
+      "requirement_id": "ADM-01",
+      "invariant": "Historical source presence and current implementation write authorization are independent predicates and must never be collapsed into one boolean.",
+      "target_state": "SATISFIED",
+      "convergence_action": "KEEP",
+      "evidence_anchor": "RH1 \u00a74.3; R1 ADM-01; all-three SAT; OD1 inv1",
+      "r1_authority": "RH1 s4.3; ER; OD1 inv1",
+      "r1_authority_publication": "PUBLISHED_OR_OWNER_APPROVED_PR129",
+      "r1_candidate_status": {
+        "pr130": "SATISFIED",
+        "pr131": "SATISFIED",
+        "pr132": "SATISFIED"
+      },
+      "r1_disposition": "KEEP",
+      "p0_fix": null,
+      "owner_blocker": null
+    },
+    {
+      "area": "A",
+      "area_name": "A. Current-write admission",
+      "requirement_id": "ADM-02",
+      "invariant": "A current-write claim requires a positive authorization chain naming that root and that exact path or recorded domain.",
+      "target_state": "SATISFIED",
+      "convergence_action": "KEEP",
+      "evidence_anchor": "RH1 \u00a74.2, \u00a79.2; R1 ADM-02; all-three SAT",
+      "r1_authority": "RH1 s4.2,s9.2; ER; OD1 inv4",
+      "r1_authority_publication": "PUBLISHED_OR_OWNER_APPROVED_PR129",
+      "r1_candidate_status": {
+        "pr130": "SATISFIED",
+        "pr131": "SATISFIED",
+        "pr132": "SATISFIED"
+      },
+      "r1_disposition": "KEEP",
+      "p0_fix": null,
+      "owner_blocker": null
+    },
+    {
+      "area": "A",
+      "area_name": "A. Current-write admission",
+      "requirement_id": "ADM-03",
+      "invariant": "An explicit implementation_authorized=false in owner authority is a hard denial and cannot be overridden by code.",
+      "target_state": "SATISFIED",
+      "convergence_action": "KEEP",
+      "evidence_anchor": "RH1 \u00a74.2; R1 ADM-03; all-three SAT",
+      "r1_authority": "RH1 s4.2",
+      "r1_authority_publication": "PUBLISHED_OR_OWNER_APPROVED_PR129",
+      "r1_candidate_status": {
+        "pr130": "SATISFIED",
+        "pr131": "SATISFIED",
+        "pr132": "SATISFIED"
+      },
+      "r1_disposition": "KEEP",
+      "p0_fix": null,
+      "owner_blocker": null
+    },
+    {
+      "area": "A",
+      "area_name": "A. Current-write admission",
+      "requirement_id": "ADM-04",
+      "invariant": "Root identity derives only from an exact checked-out-branch match against owner metadata; NOT_OBSERVED or AMBIGUOUS never yields current authorization, and no caller, branch-local or mutable-ref fallback may inject a root.",
+      "target_state": "SATISFIED",
+      "convergence_action": "FIX_P0",
+      "evidence_anchor": "RH1 \u00a78.1, \u00a79.1-9.2; R1 ADM-04 (#131 PARTIAL: local-ref fallback); A5, A24; P1",
+      "r1_authority": "RH1 s8.1,s9.1,s9.2",
+      "r1_authority_publication": "PUBLISHED_OR_OWNER_APPROVED_PR129",
+      "r1_candidate_status": {
+        "pr130": "PARTIAL",
+        "pr131": "PARTIAL",
+        "pr132": "PARTIAL"
+      },
+      "r1_disposition": "FIX_REQUIRED",
+      "p0_fix": "P1",
+      "owner_blocker": null
+    },
+    {
+      "area": "A",
+      "area_name": "A. Current-write admission",
+      "requirement_id": "ADM-05",
+      "invariant": "Every current-write claim requires a positive witness whose archetype scope, root, path and expiry are bound by consumed authority rather than an unbound witness shape.",
+      "target_state": "PARTIAL",
+      "convergence_action": "FIX_P1",
+      "evidence_anchor": "RH1 \u00a76, \u00a711.3; R1 ADM-05 (#131/#132 SAT; archetype (a) unbound); OD1 inv4",
+      "r1_authority": "RH1 s6,s11.3; OD1 inv4",
+      "r1_authority_publication": "PUBLISHED_OR_OWNER_APPROVED_PR129",
+      "r1_candidate_status": {
+        "pr130": "PARTIAL",
+        "pr131": "SATISFIED",
+        "pr132": "SATISFIED"
+      },
+      "r1_disposition": "KEEP_BASE_RESTRICT_WITNESS",
+      "p0_fix": null,
+      "owner_blocker": null
+    },
+    {
+      "area": "A",
+      "area_name": "A. Current-write admission",
+      "requirement_id": "ADM-06",
+      "invariant": "Authorization uses exact literal path membership only; wildcards, recursive `/**`, prefix and adjacent-prefix grants grant nothing and recorded product_paths must be honoured.",
+      "target_state": "TARGET_ONLY",
+      "convergence_action": "FIX_P0",
+      "evidence_anchor": "RH1 \u00a75.1, \u00a76.1, \u00a713; R1 ADM-06 (#131 PARTIAL: legacy expansion, /** admitted); A7; P4",
+      "r1_authority": "RH1 s5.1,s6.1,s13; OD2 c7",
+      "r1_authority_publication": "PUBLISHED_OR_OWNER_APPROVED_PR129",
+      "r1_candidate_status": {
+        "pr130": "PARTIAL",
+        "pr131": "PARTIAL",
+        "pr132": "PARTIAL"
+      },
+      "r1_disposition": "KEEP_EXACT_SEMANTICS_REMOVE_LEGACY_EXPANSION",
+      "p0_fix": "P4",
+      "owner_blocker": null,
+      "as_built": "NOT_IMPLEMENTED_IN_FROZEN_CANDIDATE"
+    },
+    {
+      "area": "A",
+      "area_name": "A. Current-write admission",
+      "requirement_id": "ADM-07",
+      "invariant": "Transfer overlap and non-overlap must be validated so a prospective grant cannot span or collide with a sibling root's exact domain.",
+      "target_state": "SATISFIED",
+      "convergence_action": "KEEP",
+      "evidence_anchor": "RH1 \u00a711.3; R1 ADM-07 (#131 domain parser retained); V2D",
+      "r1_authority": "RH1 s11.3; V2D",
+      "r1_authority_publication": "PUBLISHED_OR_OWNER_APPROVED_PR129",
+      "r1_candidate_status": {
+        "pr130": "PARTIAL",
+        "pr131": "SATISFIED",
+        "pr132": "SATISFIED"
+      },
+      "r1_disposition": "KEEP_131_DOMAIN_PARSER",
+      "p0_fix": null,
+      "owner_blocker": null
+    },
+    {
+      "area": "A",
+      "area_name": "A. Current-write admission",
+      "requirement_id": "ADM-08",
+      "invariant": "The mutation gate must be mandatory on the executable verifier path, not an optional or nonfunctional branch.",
+      "target_state": "SATISFIED",
+      "convergence_action": "KEEP",
+      "evidence_anchor": "OD1 inv4; R1 ADM-08 (#131 SAT); A17",
+      "r1_authority": "OD1 inv4; ER pred6",
+      "r1_authority_publication": "PUBLISHED_OR_OWNER_APPROVED_PR129",
+      "r1_candidate_status": {
+        "pr130": "PARTIAL",
+        "pr131": "SATISFIED",
+        "pr132": "SATISFIED"
+      },
+      "r1_disposition": "KEEP_131",
+      "p0_fix": null,
+      "owner_blocker": null
+    },
+    {
+      "area": "A",
+      "area_name": "A. Current-write admission",
+      "requirement_id": "ADM-09",
+      "invariant": "The comparison base is bound to a validated task packet and no CLI, environment or caller value may override it.",
+      "target_state": "SATISFIED",
+      "convergence_action": "KEEP",
+      "evidence_anchor": "OD1 inv4; R1 ADM-09; all-three SAT",
+      "r1_authority": "OD1 inv4; ER",
+      "r1_authority_publication": "PUBLISHED_OR_OWNER_APPROVED_PR129",
+      "r1_candidate_status": {
+        "pr130": "SATISFIED",
+        "pr131": "SATISFIED",
+        "pr132": "SATISFIED"
+      },
+      "r1_disposition": "KEEP",
+      "p0_fix": null,
+      "owner_blocker": null
+    },
+    {
+      "area": "A",
+      "area_name": "A. Current-write admission",
+      "requirement_id": "ADM-10",
+      "invariant": "The bound base must resolve locally and be an ancestor of the consuming HEAD, else the check denies.",
+      "target_state": "SATISFIED",
+      "convergence_action": "KEEP",
+      "evidence_anchor": "ER; OD1 inv4; R1 ADM-10; all-three SAT",
+      "r1_authority": "ER; OD1 inv4",
+      "r1_authority_publication": "PUBLISHED_OR_OWNER_APPROVED_PR129",
+      "r1_candidate_status": {
+        "pr130": "SATISFIED",
+        "pr131": "SATISFIED",
+        "pr132": "SATISFIED"
+      },
+      "r1_disposition": "KEEP",
+      "p0_fix": null,
+      "owner_blocker": null
+    },
+    {
+      "area": "A",
+      "area_name": "A. Current-write admission",
+      "requirement_id": "ADM-11",
+      "invariant": "Enumeration must cover committed, staged, unstaged, created, deleted, renamed (both sides), intent-to-add, untracked, ignored and index-flag-hidden (skip-worktree/assume-unchanged) src paths.",
+      "target_state": "SATISFIED",
+      "convergence_action": "FIX_P0",
+      "evidence_anchor": "RH1 \u00a710; OD1 inv4+c1; R1 ADM-11 (#131 PARTIAL: skip-worktree blind spot); A1, A2, A8, A16; P2",
+      "r1_authority": "OD1 inv4+c1; ER",
+      "r1_authority_publication": "PUBLISHED_OR_OWNER_APPROVED_PR129",
+      "r1_candidate_status": {
+        "pr130": "PARTIAL",
+        "pr131": "PARTIAL",
+        "pr132": "PARTIAL"
+      },
+      "r1_disposition": "FIX_REQUIRED",
+      "p0_fix": "P2",
+      "owner_blocker": null
+    },
+    {
+      "area": "A",
+      "area_name": "A. Current-write admission",
+      "requirement_id": "ADM-12",
+      "invariant": "Enumeration is NUL-delimited, byte-safe and deterministic, and hostile path names cannot be dropped, truncated or made to deny inconsistently.",
+      "target_state": "SATISFIED",
+      "convergence_action": "KEEP",
+      "evidence_anchor": "RH1 \u00a710; R1 ADM-12; all-three SAT; A22",
+      "r1_authority": "RH1 s10; OD1 inv4",
+      "r1_authority_publication": "PUBLISHED_OR_OWNER_APPROVED_PR129",
+      "r1_candidate_status": {
+        "pr130": "SATISFIED",
+        "pr131": "SATISFIED",
+        "pr132": "SATISFIED"
+      },
+      "r1_disposition": "KEEP",
+      "p0_fix": null,
+      "owner_blocker": null
+    },
+    {
+      "area": "A",
+      "area_name": "A. Current-write admission",
+      "requirement_id": "ADM-13",
+      "invariant": "Every changed src path must independently satisfy the applicable predicate, and one unsatisfied path denies the run.",
+      "target_state": "SATISFIED",
+      "convergence_action": "KEEP",
+      "evidence_anchor": "OD1 inv4; R1 ADM-13 (#131 SAT); A9",
+      "r1_authority": "OD1 inv4; ER",
+      "r1_authority_publication": "PUBLISHED_OR_OWNER_APPROVED_PR129",
+      "r1_candidate_status": {
+        "pr130": "PARTIAL",
+        "pr131": "SATISFIED",
+        "pr132": "SATISFIED"
+      },
+      "r1_disposition": "KEEP_131",
+      "p0_fix": null,
+      "owner_blocker": null
+    },
+    {
+      "area": "A",
+      "area_name": "A. Current-write admission",
+      "requirement_id": "ADM-14",
+      "invariant": "Ignored paths inside src are in scope for the mutation inventory, but enumeration is scoped so ordinary developer checkouts do not fail on incidental OS/build artifacts.",
+      "target_state": "SATISFIED",
+      "convergence_action": "FIX_P0",
+      "evidence_anchor": "OD1 c1; R1 ADM-14 (#131 PARTIAL: ordinary checkouts fail); A10, A11, A12; P3",
+      "r1_authority": "OD1 c1",
+      "r1_authority_publication": "PUBLISHED_OR_OWNER_APPROVED_PR129",
+      "r1_candidate_status": {
+        "pr130": "PARTIAL",
+        "pr131": "PARTIAL",
+        "pr132": "PARTIAL"
+      },
+      "r1_disposition": "FIX_REQUIRED",
+      "p0_fix": "P3",
+      "owner_blocker": null
+    },
+    {
+      "area": "A",
+      "area_name": "A. Current-write admission",
+      "requirement_id": "ADM-15",
+      "invariant": "The mutation gate's authority is limited to the src boundary and grants nothing for tests/, scripts/ or other paths.",
+      "target_state": "SATISFIED",
+      "convergence_action": "KEEP",
+      "evidence_anchor": "OD1 c2; R1 ADM-15; all-three SAT",
+      "r1_authority": "OD1 c2",
+      "r1_authority_publication": "PUBLISHED_OR_OWNER_APPROVED_PR129",
+      "r1_candidate_status": {
+        "pr130": "SATISFIED",
+        "pr131": "SATISFIED",
+        "pr132": "SATISFIED"
+      },
+      "r1_disposition": "KEEP",
+      "p0_fix": null,
+      "owner_blocker": null
+    },
+    {
+      "area": "A",
+      "area_name": "A. Current-write admission",
+      "requirement_id": "ADM-16",
+      "invariant": "The gate emits a distinct versioned machine-readable result while the existing SOURCE-AUTH contract remains byte-compatible.",
+      "target_state": "SATISFIED",
+      "convergence_action": "KEEP",
+      "evidence_anchor": "OD1 inv1; R1 ADM-16; all-three SAT",
+      "r1_authority": "OD1 inv1; ER",
+      "r1_authority_publication": "PUBLISHED_OR_OWNER_APPROVED_PR129",
+      "r1_candidate_status": {
+        "pr130": "SATISFIED",
+        "pr131": "SATISFIED",
+        "pr132": "SATISFIED"
+      },
+      "r1_disposition": "KEEP",
+      "p0_fix": null,
+      "owner_blocker": null
+    },
+    {
+      "area": "A",
+      "area_name": "A. Current-write admission",
+      "requirement_id": "ADM-17",
+      "invariant": "A denial contributes to the single overall PASS/FAIL verdict, with no third success state and no waiver.",
+      "target_state": "SATISFIED",
+      "convergence_action": "KEEP",
+      "evidence_anchor": "RH1 \u00a711.2; OD1 inv1,5; R1 ADM-17; all-three SAT",
+      "r1_authority": "RH1 s11.2; OD1 inv1,5",
+      "r1_authority_publication": "PUBLISHED_OR_OWNER_APPROVED_PR129",
+      "r1_candidate_status": {
+        "pr130": "SATISFIED",
+        "pr131": "SATISFIED",
+        "pr132": "SATISFIED"
+      },
+      "r1_disposition": "KEEP",
+      "p0_fix": null,
+      "owner_blocker": null
+    },
+    {
+      "area": "A",
+      "area_name": "A. Current-write admission",
+      "requirement_id": "ADM-18",
+      "invariant": "Admission is prospective only with no grandfathering, and root, goal, branch, packet and witness must agree.",
+      "target_state": "SATISFIED",
+      "convergence_action": "KEEP",
+      "evidence_anchor": "OD1 boundary; OD2 c5; RH1 \u00a72.2, \u00a713.1; R1 ADM-18 (#131 SAT)",
+      "r1_authority": "OD1 boundary; OD2 c5; RH1 s2.2,s13.1",
+      "r1_authority_publication": "PUBLISHED_OR_OWNER_APPROVED_PR129",
+      "r1_candidate_status": {
+        "pr130": "PARTIAL",
+        "pr131": "SATISFIED",
+        "pr132": "SATISFIED"
+      },
+      "r1_disposition": "KEEP_131",
+      "p0_fix": null,
+      "owner_blocker": null
+    },
+    {
+      "area": "B",
+      "area_name": "B. Presence vs authorization",
+      "requirement_id": "SRC-01",
+      "invariant": "Historical presence answers provenance only and grants no write permission.",
+      "target_state": "SATISFIED",
+      "convergence_action": "KEEP",
+      "evidence_anchor": "RH1 \u00a74.1, \u00a74.3; R1 SRC-01; all-three SAT",
+      "r1_authority": "RH1 s4.1,s4.3",
+      "r1_authority_publication": "PUBLISHED_OR_OWNER_APPROVED_PR129",
+      "r1_candidate_status": {
+        "pr130": "SATISFIED",
+        "pr131": "SATISFIED",
+        "pr132": "SATISFIED"
+      },
+      "r1_disposition": "KEEP",
+      "p0_fix": null,
+      "owner_blocker": null
+    },
+    {
+      "area": "B",
+      "area_name": "B. Presence vs authorization",
+      "requirement_id": "SRC-02",
+      "invariant": "The frozen baseline is exact string membership in the owner-authorized frozen src Git tree with its declared path count and both listing digests.",
+      "target_state": "SATISFIED",
+      "convergence_action": "KEEP",
+      "evidence_anchor": "RH1 \u00a75; R1 SRC-02; all-three SAT",
+      "r1_authority": "RH1 s5",
+      "r1_authority_publication": "PUBLISHED_OR_OWNER_APPROVED_PR129",
+      "r1_candidate_status": {
+        "pr130": "SATISFIED",
+        "pr131": "SATISFIED",
+        "pr132": "SATISFIED"
+      },
+      "r1_disposition": "KEEP",
+      "p0_fix": null,
+      "owner_blocker": null
+    },
+    {
+      "area": "B",
+      "area_name": "B. Presence vs authorization",
+      "requirement_id": "SRC-03",
+      "invariant": "Baseline membership must never be inferred from wildcards, prefixes, directories, worktree or branch existence, tracked status, or main containing the path.",
+      "target_state": "SATISFIED",
+      "convergence_action": "KEEP",
+      "evidence_anchor": "RH1 \u00a75.1; R1 SRC-03; all-three SAT",
+      "r1_authority": "RH1 s5.1",
+      "r1_authority_publication": "PUBLISHED_OR_OWNER_APPROVED_PR129",
+      "r1_candidate_status": {
+        "pr130": "SATISFIED",
+        "pr131": "SATISFIED",
+        "pr132": "SATISFIED"
+      },
+      "r1_disposition": "KEEP",
+      "p0_fix": null,
+      "owner_blocker": null
+    },
+    {
+      "area": "B",
+      "area_name": "B. Presence vs authorization",
+      "requirement_id": "SRC-04",
+      "invariant": "Before any membership decision the implementation must verify declared path count, both listing digests, EXACT_PATH_MEMBERSHIP semantics and wildcard_future_grant=false.",
+      "target_state": "SATISFIED",
+      "convergence_action": "KEEP",
+      "evidence_anchor": "RH1 \u00a75.2; R1 SRC-04; all-three SAT",
+      "r1_authority": "RH1 s5.2",
+      "r1_authority_publication": "PUBLISHED_OR_OWNER_APPROVED_PR129",
+      "r1_candidate_status": {
+        "pr130": "SATISFIED",
+        "pr131": "SATISFIED",
+        "pr132": "SATISFIED"
+      },
+      "r1_disposition": "KEEP",
+      "p0_fix": null,
+      "owner_blocker": null
+    },
+    {
+      "area": "B",
+      "area_name": "B. Presence vs authorization",
+      "requirement_id": "SRC-05",
+      "invariant": "Post-baseline presence requires a tracked path that is an exact member of the owner-recorded observed set and whose citation resolves blob, pointer and domain.",
+      "target_state": "SATISFIED",
+      "convergence_action": "KEEP",
+      "evidence_anchor": "RH1 \u00a76; R1 SRC-05 (#130 OPERATIONAL_FAIL; #131 SAT)",
+      "r1_authority": "RH1 s6",
+      "r1_authority_publication": "PUBLISHED_OR_OWNER_APPROVED_PR129",
+      "r1_candidate_status": {
+        "pr130": "OPERATIONAL_FAIL",
+        "pr131": "SATISFIED",
+        "pr132": "SATISFIED"
+      },
+      "r1_disposition": "KEEP_131",
+      "p0_fix": null,
+      "owner_blocker": null
+    },
+    {
+      "area": "B",
+      "area_name": "B. Presence vs authorization",
+      "requirement_id": "SRC-06",
+      "invariant": "Domain-only matching is forbidden, so legacy broad-prefix domains such as src/gate0/ are de-authorized by design and must be documented rather than silently reintroduced.",
+      "target_state": "SATISFIED",
+      "convergence_action": "KEEP",
+      "evidence_anchor": "RH1 \u00a76.1; R1 SRC-06 (#131 SAT; A18 by-design de-auth; migration note)",
+      "r1_authority": "RH1 s6.1",
+      "r1_authority_publication": "PUBLISHED_OR_OWNER_APPROVED_PR129",
+      "r1_candidate_status": {
+        "pr130": "OPERATIONAL_FAIL",
+        "pr131": "SATISFIED",
+        "pr132": "SATISFIED"
+      },
+      "r1_disposition": "KEEP_131",
+      "p0_fix": null,
+      "owner_blocker": null
+    },
+    {
+      "area": "B",
+      "area_name": "B. Presence vs authorization",
+      "requirement_id": "SRC-07",
+      "invariant": "Cited artifacts are consumed by exact blob identity, not by a mutable branch-relative path.",
+      "target_state": "SATISFIED",
+      "convergence_action": "KEEP",
+      "evidence_anchor": "RH1 \u00a76.2; R1 SRC-07; all-three SAT",
+      "r1_authority": "RH1 s6.2",
+      "r1_authority_publication": "PUBLISHED_OR_OWNER_APPROVED_PR129",
+      "r1_candidate_status": {
+        "pr130": "SATISFIED",
+        "pr131": "SATISFIED",
+        "pr132": "SATISFIED"
+      },
+      "r1_disposition": "KEEP",
+      "p0_fix": null,
+      "owner_blocker": null
+    },
+    {
+      "area": "B",
+      "area_name": "B. Presence vs authorization",
+      "requirement_id": "SRC-08",
+      "invariant": "No invented historical-source-extension semantics exist; unknown schema or record types and novel extension shapes deny.",
+      "target_state": "SATISFIED",
+      "convergence_action": "KEEP",
+      "evidence_anchor": "RH1 \u00a76.3; R1 SRC-08; all-three SAT",
+      "r1_authority": "RH1 s6.3",
+      "r1_authority_publication": "PUBLISHED_OR_OWNER_APPROVED_PR129",
+      "r1_candidate_status": {
+        "pr130": "SATISFIED",
+        "pr131": "SATISFIED",
+        "pr132": "SATISFIED"
+      },
+      "r1_disposition": "KEEP",
+      "p0_fix": null,
+      "owner_blocker": null
+    },
+    {
+      "area": "B",
+      "area_name": "B. Presence vs authorization",
+      "requirement_id": "SRC-09",
+      "invariant": "Authority is read only through the resolved bootstrap/admin ref; branch-local metadata and mutable local refs are never authority.",
+      "target_state": "SATISFIED",
+      "convergence_action": "FIX_P0",
+      "evidence_anchor": "RH1 \u00a72.1, \u00a78.1; R1 SRC-09 (#131 PARTIAL: branch-local fallback); P1",
+      "r1_authority": "RH1 s2.1,s8.1",
+      "r1_authority_publication": "PUBLISHED_OR_OWNER_APPROVED_PR129",
+      "r1_candidate_status": {
+        "pr130": "PARTIAL",
+        "pr131": "PARTIAL",
+        "pr132": "PARTIAL"
+      },
+      "r1_disposition": "FIX_REQUIRED",
+      "p0_fix": "P1",
+      "owner_blocker": null
+    },
+    {
+      "area": "B",
+      "area_name": "B. Presence vs authorization",
+      "requirement_id": "SRC-10",
+      "invariant": "Authorization vocabulary and historical classification remain byte-compatible with the existing contract, with both presence and current results visible.",
+      "target_state": "TARGET_ONLY",
+      "convergence_action": "FIX_P0",
+      "evidence_anchor": "RH1 \u00a711.1-11.2; OD1 inv1; R1 SRC-10; fixture-matrix byte-compat; A18",
+      "r1_authority": "RH1 s11.1-11.2; OD1 inv1",
+      "r1_authority_publication": "PUBLISHED_OR_OWNER_APPROVED_PR129",
+      "r1_candidate_status": {
+        "pr130": "PARTIAL",
+        "pr131": "PARTIAL",
+        "pr132": "PARTIAL"
+      },
+      "r1_disposition": "VERIFY_BEFORE_INTEGRATION",
+      "p0_fix": "P0_ACCEPTANCE",
+      "owner_blocker": null,
+      "as_built": "NOT_IMPLEMENTED_IN_FROZEN_CANDIDATE"
+    },
+    {
+      "area": "B",
+      "area_name": "B. Presence vs authorization",
+      "requirement_id": "SRC-11",
+      "invariant": "A path satisfying neither predicate fails, and an empty derived authority set is a failure rather than a pass.",
+      "target_state": "SATISFIED",
+      "convergence_action": "KEEP",
+      "evidence_anchor": "RH1 \u00a710, \u00a711.3; R1 SRC-11; all-three SAT",
+      "r1_authority": "RH1 s10,s11.3",
+      "r1_authority_publication": "PUBLISHED_OR_OWNER_APPROVED_PR129",
+      "r1_candidate_status": {
+        "pr130": "SATISFIED",
+        "pr131": "SATISFIED",
+        "pr132": "SATISFIED"
+      },
+      "r1_disposition": "KEEP",
+      "p0_fix": null,
+      "owner_blocker": null
+    },
+    {
+      "area": "B",
+      "area_name": "B. Presence vs authorization",
+      "requirement_id": "SRC-12",
+      "invariant": "dependency_authorized is a distinct predicate and can never authorize a mutation write.",
+      "target_state": "SATISFIED",
+      "convergence_action": "KEEP",
+      "evidence_anchor": "EV conflict6; WDS \u00a78; R1 SRC-12; DESIGN_DERIVED_PENDING_PUBLICATION",
+      "r1_authority": "EV conflict6; WDS s8",
+      "r1_authority_publication": "DESIGN_DERIVED_PENDING_PUBLICATION",
+      "r1_candidate_status": {
+        "pr130": "SATISFIED",
+        "pr131": "SATISFIED",
+        "pr132": "SATISFIED"
+      },
+      "r1_disposition": "KEEP",
+      "p0_fix": null,
+      "owner_blocker": null
+    },
+    {
+      "area": "C",
+      "area_name": "C. Canonical snapshots",
+      "requirement_id": "SNAP-01",
+      "invariant": "v2 is introduced as a prospective mutation_base_schema discriminator while the outer envelope and v1 behavior are preserved.",
+      "target_state": "SATISFIED",
+      "convergence_action": "KEEP",
+      "evidence_anchor": "OD2 c1; V2D; R1 SNAP-01 (#131 SAT)",
+      "r1_authority": "OD2 c1; V2D",
+      "r1_authority_publication": "PUBLISHED_OR_OWNER_APPROVED_PR129",
+      "r1_candidate_status": {
+        "pr130": "MISSING",
+        "pr131": "SATISFIED",
+        "pr132": "SATISFIED"
+      },
+      "r1_disposition": "KEEP_131",
+      "p0_fix": null,
+      "owner_blocker": null
+    },
+    {
+      "area": "C",
+      "area_name": "C. Canonical snapshots",
+      "requirement_id": "SNAP-02",
+      "invariant": "Exactly two observation types are recognized, and unknown or missing types deny.",
+      "target_state": "SATISFIED",
+      "convergence_action": "KEEP",
+      "evidence_anchor": "OD2 c2-3; V2D; R1 SNAP-02 (#131 SAT)",
+      "r1_authority": "OD2 c2-3; V2D",
+      "r1_authority_publication": "PUBLISHED_OR_OWNER_APPROVED_PR129",
+      "r1_candidate_status": {
+        "pr130": "MISSING",
+        "pr131": "SATISFIED",
+        "pr132": "SATISFIED"
+      },
+      "r1_disposition": "KEEP_131",
+      "p0_fix": null,
+      "owner_blocker": null
+    },
+    {
+      "area": "C",
+      "area_name": "C. Canonical snapshots",
+      "requirement_id": "SNAP-03",
+      "invariant": "Each task binds exactly one immutable observation record carrying commit, tree, ref, path, blob, issuer and audit time.",
+      "target_state": "SATISFIED",
+      "convergence_action": "KEEP",
+      "evidence_anchor": "OD2 c4; V2D; R1 SNAP-03 (#131 SAT)",
+      "r1_authority": "OD2 c4; V2D",
+      "r1_authority_publication": "PUBLISHED_OR_OWNER_APPROVED_PR129",
+      "r1_candidate_status": {
+        "pr130": "MISSING",
+        "pr131": "SATISFIED",
+        "pr132": "SATISFIED"
+      },
+      "r1_disposition": "KEEP_131",
+      "p0_fix": null,
+      "owner_blocker": null
+    },
+    {
+      "area": "C",
+      "area_name": "C. Canonical snapshots",
+      "requirement_id": "SNAP-04",
+      "invariant": "Observation identity is authenticated from a fixed trusted bootstrap commit/tree with verified blob identity, not from a declarative ref string.",
+      "target_state": "SATISFIED",
+      "convergence_action": "FIX_P0",
+      "evidence_anchor": "OD2; V2D; RH1 \u00a76.2, \u00a77.1; R1 SNAP-04 (#131 PARTIAL: declarative ref; probe I8 admitted repointed origin/main); P1",
+      "r1_authority": "OD2; V2D",
+      "r1_authority_publication": "PUBLISHED_OR_OWNER_APPROVED_PR129",
+      "r1_candidate_status": {
+        "pr130": "MISSING",
+        "pr131": "PARTIAL",
+        "pr132": "PARTIAL"
+      },
+      "r1_disposition": "FIX_REQUIRED",
+      "p0_fix": "P1",
+      "owner_blocker": null
+    },
+    {
+      "area": "C",
+      "area_name": "C. Canonical snapshots",
+      "requirement_id": "SNAP-05",
+      "invariant": "observed_at is audit-only; no hard-coded date is accepted and a counterfeit observation is rejected.",
+      "target_state": "SATISFIED",
+      "convergence_action": "KEEP",
+      "evidence_anchor": "OD2 c4; V2D test3; R1 SNAP-05 (#131 SAT)",
+      "r1_authority": "OD2 c4; V2D test3",
+      "r1_authority_publication": "PUBLISHED_OR_OWNER_APPROVED_PR129",
+      "r1_candidate_status": {
+        "pr130": "MISSING",
+        "pr131": "SATISFIED",
+        "pr132": "SATISFIED"
+      },
+      "r1_disposition": "KEEP_131",
+      "p0_fix": null,
+      "owner_blocker": null
+    },
+    {
+      "area": "C",
+      "area_name": "C. Canonical snapshots",
+      "requirement_id": "SNAP-06",
+      "invariant": "CANONICAL_REF_SNAPSHOT admission requires base fields to equal the observed commit, and root_base is never inferred.",
+      "target_state": "SATISFIED",
+      "convergence_action": "KEEP",
+      "evidence_anchor": "OD2; V2D; R1 SNAP-06 (#131 SAT)",
+      "r1_authority": "OD2; V2D",
+      "r1_authority_publication": "PUBLISHED_OR_OWNER_APPROVED_PR129",
+      "r1_candidate_status": {
+        "pr130": "MISSING",
+        "pr131": "SATISFIED",
+        "pr132": "SATISFIED"
+      },
+      "r1_disposition": "KEEP_131",
+      "p0_fix": null,
+      "owner_blocker": null
+    },
+    {
+      "area": "C",
+      "area_name": "C. Canonical snapshots",
+      "requirement_id": "SNAP-07",
+      "invariant": "The local commit/tree must resolve, verify ancestry to the consuming HEAD, and refuse conflicting observations.",
+      "target_state": "SATISFIED",
+      "convergence_action": "KEEP",
+      "evidence_anchor": "OD2; V2D; R1 SNAP-07 (#131 SAT)",
+      "r1_authority": "OD2; V2D",
+      "r1_authority_publication": "PUBLISHED_OR_OWNER_APPROVED_PR129",
+      "r1_candidate_status": {
+        "pr130": "MISSING",
+        "pr131": "SATISFIED",
+        "pr132": "SATISFIED"
+      },
+      "r1_disposition": "KEEP_131",
+      "p0_fix": null,
+      "owner_blocker": null
+    },
+    {
+      "area": "C",
+      "area_name": "C. Canonical snapshots",
+      "requirement_id": "SNAP-08",
+      "invariant": "Ref advancement must neither silently rebind nor invalidate a pinned observation.",
+      "target_state": "SATISFIED",
+      "convergence_action": "KEEP",
+      "evidence_anchor": "OD2 c6; V2D; R1 SNAP-08 (#131 SAT; carry probe I3 equivalence)",
+      "r1_authority": "OD2 c6; V2D",
+      "r1_authority_publication": "PUBLISHED_OR_OWNER_APPROVED_PR129",
+      "r1_candidate_status": {
+        "pr130": "MISSING",
+        "pr131": "SATISFIED",
+        "pr132": "PARTIAL"
+      },
+      "r1_disposition": "KEEP_131",
+      "p0_fix": null,
+      "owner_blocker": null
+    },
+    {
+      "area": "C",
+      "area_name": "C. Canonical snapshots",
+      "requirement_id": "SNAP-09",
+      "invariant": "ACCEPTED_DEPENDENCY_SNAPSHOT admission requires a positively authenticated accepted-decision; ordinary PR or repository state never qualifies.",
+      "target_state": "SATISFIED",
+      "convergence_action": "DENY_BY_DESIGN",
+      "evidence_anchor": "OD2 c3; V2D; WDS \u00a76; R1 SNAP-09 (#131 hard deny); I2",
+      "r1_authority": "OD2 c3; V2D; WDS s6",
+      "r1_authority_publication": "PUBLISHED_OR_OWNER_APPROVED_PR129",
+      "r1_candidate_status": {
+        "pr130": "MISSING",
+        "pr131": "SATISFIED",
+        "pr132": "SATISFIED"
+      },
+      "r1_disposition": "KEEP_131_HARD_DENY",
+      "p0_fix": null,
+      "owner_blocker": null
+    },
+    {
+      "area": "C",
+      "area_name": "C. Canonical snapshots",
+      "requirement_id": "SNAP-10",
+      "invariant": "An acceptance record must pin issuer, decision, candidate, scope, path, blob and no-revocation, and no synthetic merge base may be manufactured.",
+      "target_state": "BLOCKED",
+      "convergence_action": "DEFER_OWNER_AUTH",
+      "evidence_anchor": "V2D type2; WDS \u00a76; R1 SNAP-10 (MAINTAIN_DENY; design shape for future Owner authorization only)",
+      "r1_authority": "V2D type2; WDS s6",
+      "r1_authority_publication": "DESIGN_DERIVED_PENDING_PUBLICATION",
+      "r1_candidate_status": {
+        "pr130": "MISSING",
+        "pr131": "NOT_APPLICABLE",
+        "pr132": "NOT_APPLICABLE"
+      },
+      "r1_disposition": "MAINTAIN_DENY",
+      "p0_fix": null,
+      "owner_blocker": "accepted_dependency_acceptance"
+    },
+    {
+      "area": "C",
+      "area_name": "C. Canonical snapshots",
+      "requirement_id": "SNAP-11",
+      "invariant": "v1 schema, packets and behavior are preserved with explicit fail-closed v1/v2 version dispatch.",
+      "target_state": "SATISFIED",
+      "convergence_action": "KEEP",
+      "evidence_anchor": "OD2 c5; V2D test1-2; R1 SNAP-11 (#131 SAT)",
+      "r1_authority": "OD2 c5; V2D test1-2",
+      "r1_authority_publication": "PUBLISHED_OR_OWNER_APPROVED_PR129",
+      "r1_candidate_status": {
+        "pr130": "PARTIAL",
+        "pr131": "SATISFIED",
+        "pr132": "SATISFIED"
+      },
+      "r1_disposition": "KEEP_131",
+      "p0_fix": null,
+      "owner_blocker": null
+    },
+    {
+      "area": "C",
+      "area_name": "C. Canonical snapshots",
+      "requirement_id": "SNAP-12",
+      "invariant": "Presence, current-write and dependency-base acceptance are independent predicates.",
+      "target_state": "SATISFIED",
+      "convergence_action": "KEEP",
+      "evidence_anchor": "WDS \u00a71, \u00a78; V2D; R1 SNAP-12; DESIGN_DERIVED_PENDING_PUBLICATION",
+      "r1_authority": "WDS s1,s8; V2D",
+      "r1_authority_publication": "DESIGN_DERIVED_PENDING_PUBLICATION",
+      "r1_candidate_status": {
+        "pr130": "SATISFIED",
+        "pr131": "SATISFIED",
+        "pr132": "SATISFIED"
+      },
+      "r1_disposition": "KEEP",
+      "p0_fix": null,
+      "owner_blocker": null
+    },
+    {
+      "area": "D",
+      "area_name": "D. Owner Witness",
+      "requirement_id": "WIT-01",
+      "invariant": "The Owner holds an Ed25519 key unavailable to Admin, agents, worktrees and CI.",
+      "target_state": "BLOCKED",
+      "convergence_action": "DEFER_OWNER_AUTH",
+      "evidence_anchor": "WDS \u00a72; OW decision1; R1 WIT-01; WIT-14 (no real key generation this epoch)",
+      "r1_authority": "WDS s2; OW decision1",
+      "r1_authority_publication": "PUBLISHED_OR_OWNER_APPROVED_PR129",
+      "r1_candidate_status": {
+        "pr130": "NOT_APPLICABLE",
+        "pr131": "NOT_APPLICABLE",
+        "pr132": "PARTIAL"
+      },
+      "r1_disposition": "DEFER_LIVE",
+      "p0_fix": null,
+      "owner_blocker": "live_trust_anchor"
+    },
+    {
+      "area": "D",
+      "area_name": "D. Owner Witness",
+      "requirement_id": "WIT-02",
+      "invariant": "The verification-key root is independently Owner-approved outside Admin write scope, or the verifier reports TRUST_ANCHOR_INDEPENDENCE_BLOCKED and may not claim live trust.",
+      "target_state": "BLOCKED",
+      "convergence_action": "DEFER_OWNER_AUTH",
+      "evidence_anchor": "WDS \u00a72; OW decision2; R1 WIT-02 (#132 MISSING: caller-asserted anchor); A6w",
+      "r1_authority": "WDS s2; OW decision2",
+      "r1_authority_publication": "PUBLISHED_OR_OWNER_APPROVED_PR129",
+      "r1_candidate_status": {
+        "pr130": "NOT_APPLICABLE",
+        "pr131": "NOT_APPLICABLE",
+        "pr132": "MISSING"
+      },
+      "r1_disposition": "REQUIRED_BEFORE_LIVE",
+      "p0_fix": null,
+      "owner_blocker": "live_trust_anchor"
+    },
+    {
+      "area": "D",
+      "area_name": "D. Owner Witness",
+      "requirement_id": "WIT-03",
+      "invariant": "Consumer Intent is non-circular, JCS SHA-256 bound, and is not itself a grant.",
+      "target_state": "SATISFIED",
+      "convergence_action": "KEEP",
+      "evidence_anchor": "WDS \u00a74; OW decision3; R1 WIT-03 (#132 SAT helper)",
+      "r1_authority": "WDS s4; OW decision3",
+      "r1_authority_publication": "PUBLISHED_OR_OWNER_APPROVED_PR129",
+      "r1_candidate_status": {
+        "pr130": "MISSING",
+        "pr131": "MISSING",
+        "pr132": "SATISFIED"
+      },
+      "r1_disposition": "KEEP_132_HELPER",
+      "p0_fix": null,
+      "owner_blocker": null
+    },
+    {
+      "area": "D",
+      "area_name": "D. Owner Witness",
+      "requirement_id": "WIT-04",
+      "invariant": "Signed bytes are exact and domain-separated, Ed25519 is raw, the envelope is closed, and key_id is trusted.",
+      "target_state": "SATISFIED",
+      "convergence_action": "KEEP",
+      "evidence_anchor": "WDS \u00a73; R1 WIT-04 (#132 SAT helper; DESIGN_DERIVED_PENDING_PUBLICATION)",
+      "r1_authority": "WDS s3",
+      "r1_authority_publication": "DESIGN_DERIVED_PENDING_PUBLICATION",
+      "r1_candidate_status": {
+        "pr130": "MISSING",
+        "pr131": "MISSING",
+        "pr132": "SATISFIED"
+      },
+      "r1_disposition": "KEEP_132_HELPER",
+      "p0_fix": null,
+      "owner_blocker": null
+    },
+    {
+      "area": "D",
+      "area_name": "D. Owner Witness",
+      "requirement_id": "WIT-05",
+      "invariant": "Admission parses strict JSON (no duplicate keys, NaN/Infinity, lone surrogates, non-UTF-8 or oversize) and RFC 8785 JCS with UTF-16 key order on the verifier admission path itself.",
+      "target_state": "TARGET_ONLY",
+      "convergence_action": "FIX_P0",
+      "evidence_anchor": "WDS \u00a73; R1 WIT-05 (#132 strict parser exists but is not on verifier admission path); U6c/U6d; P6",
+      "r1_authority": "WDS s3",
+      "r1_authority_publication": "DESIGN_DERIVED_PENDING_PUBLICATION",
+      "r1_candidate_status": {
+        "pr130": "MISSING",
+        "pr131": "MISSING",
+        "pr132": "SATISFIED"
+      },
+      "r1_disposition": "KEEP_132_HELPER_WIRE_STRICT_PARSER",
+      "p0_fix": "P6",
+      "owner_blocker": null,
+      "as_built": "NOT_IMPLEMENTED_IN_FROZEN_CANDIDATE"
+    },
+    {
+      "area": "D",
+      "area_name": "D. Owner Witness",
+      "requirement_id": "WIT-06",
+      "invariant": "The signed decision schema is closed and fully signed, and decision_id cannot be reused or silently superseded.",
+      "target_state": "PARTIAL",
+      "convergence_action": "FIX_P1",
+      "evidence_anchor": "WDS \u00a74; R1 WIT-06 (#132 PARTIAL: supersession unread); probe D",
+      "r1_authority": "WDS s4",
+      "r1_authority_publication": "DESIGN_DERIVED_PENDING_PUBLICATION",
+      "r1_candidate_status": {
+        "pr130": "MISSING",
+        "pr131": "MISSING",
+        "pr132": "PARTIAL"
+      },
+      "r1_disposition": "KEEP_HELPER_FIX_SUPERSESSION",
+      "p0_fix": null,
+      "owner_blocker": null
+    },
+    {
+      "area": "D",
+      "area_name": "D. Owner Witness",
+      "requirement_id": "WIT-07",
+      "invariant": "The checkpoint chain enforces monotonic version, hash linkage, roles, windows, revocation and offline age against a trusted clock and floor.",
+      "target_state": "BLOCKED",
+      "convergence_action": "DEFER_OWNER_AUTH",
+      "evidence_anchor": "WDS \u00a75; R1 WIT-07 (#132 PARTIAL: caller-supplied floor, no protected clock)",
+      "r1_authority": "WDS s5",
+      "r1_authority_publication": "DESIGN_DERIVED_PENDING_PUBLICATION",
+      "r1_candidate_status": {
+        "pr130": "MISSING",
+        "pr131": "MISSING",
+        "pr132": "PARTIAL"
+      },
+      "r1_disposition": "KEEP_HELPER_FIX_FLOOR_CLOCK",
+      "p0_fix": null,
+      "owner_blocker": "protected_clock"
+    },
+    {
+      "area": "D",
+      "area_name": "D. Owner Witness",
+      "requirement_id": "WIT-08",
+      "invariant": "The highest checkpoint persists outside Admin-writable state and rotation continuity is enforced.",
+      "target_state": "BLOCKED",
+      "convergence_action": "DEFER_OWNER_AUTH",
+      "evidence_anchor": "WDS \u00a75; R1 WIT-08 (#132 MISSING: no persisted floor outside Admin state)",
+      "r1_authority": "WDS s5",
+      "r1_authority_publication": "DESIGN_DERIVED_PENDING_PUBLICATION",
+      "r1_candidate_status": {
+        "pr130": "MISSING",
+        "pr131": "MISSING",
+        "pr132": "MISSING"
+      },
+      "r1_disposition": "REQUIRED_BEFORE_LIVE",
+      "p0_fix": null,
+      "owner_blocker": "live_trust_anchor"
+    },
+    {
+      "area": "D",
+      "area_name": "D. Owner Witness",
+      "requirement_id": "WIT-09",
+      "invariant": "Acceptance must deny when no trustworthy clock or protected state is available.",
+      "target_state": "BLOCKED",
+      "convergence_action": "DEFER_OWNER_AUTH",
+      "evidence_anchor": "WDS \u00a75; R1 WIT-09 (#132 PARTIAL; converged live arm must stay DENY)",
+      "r1_authority": "WDS s5",
+      "r1_authority_publication": "DESIGN_DERIVED_PENDING_PUBLICATION",
+      "r1_candidate_status": {
+        "pr130": "NOT_APPLICABLE",
+        "pr131": "NOT_APPLICABLE",
+        "pr132": "PARTIAL"
+      },
+      "r1_disposition": "REQUIRED_BEFORE_LIVE",
+      "p0_fix": null,
+      "owner_blocker": "protected_clock"
+    },
+    {
+      "area": "D",
+      "area_name": "D. Owner Witness",
+      "requirement_id": "WIT-10",
+      "invariant": "Verification follows a required order including trusted verifier identity and live packet/slot/writer binding.",
+      "target_state": "SATISFIED",
+      "convergence_action": "KEEP",
+      "evidence_anchor": "WDS \u00a76; R1 WIT-10 (#131 base + #132 helper composition)",
+      "r1_authority": "WDS s6",
+      "r1_authority_publication": "DESIGN_DERIVED_PENDING_PUBLICATION",
+      "r1_candidate_status": {
+        "pr130": "PARTIAL",
+        "pr131": "PARTIAL",
+        "pr132": "PARTIAL"
+      },
+      "r1_disposition": "KEEP_131_BASE_WITH_132_HELPER",
+      "p0_fix": null,
+      "owner_blocker": null
+    },
+    {
+      "area": "D",
+      "area_name": "D. Owner Witness",
+      "requirement_id": "WIT-11",
+      "invariant": "Unavailable source, mismatch or stale trust fails closed with no silent downgrade.",
+      "target_state": "SATISFIED",
+      "convergence_action": "KEEP",
+      "evidence_anchor": "WDS \u00a76; R1 WIT-11; all-three SAT",
+      "r1_authority": "WDS s6",
+      "r1_authority_publication": "DESIGN_DERIVED_PENDING_PUBLICATION",
+      "r1_candidate_status": {
+        "pr130": "SATISFIED",
+        "pr131": "SATISFIED",
+        "pr132": "SATISFIED"
+      },
+      "r1_disposition": "KEEP",
+      "p0_fix": null,
+      "owner_blocker": null
+    },
+    {
+      "area": "D",
+      "area_name": "D. Owner Witness",
+      "requirement_id": "WIT-12",
+      "invariant": "Replay and single-use semantics hold, with idempotent same-tuple revalidation and no double consumption.",
+      "target_state": "BLOCKED",
+      "convergence_action": "DEFER_OWNER_AUTH",
+      "evidence_anchor": "WDS \u00a77; R1 WIT-12 (#132 PARTIAL: replay accepted twice); probe D",
+      "r1_authority": "WDS s7",
+      "r1_authority_publication": "DESIGN_DERIVED_PENDING_PUBLICATION",
+      "r1_candidate_status": {
+        "pr130": "NOT_APPLICABLE",
+        "pr131": "NOT_APPLICABLE",
+        "pr132": "PARTIAL"
+      },
+      "r1_disposition": "DEFER",
+      "p0_fix": null,
+      "owner_blocker": "exactly_once_consumption"
+    },
+    {
+      "area": "D",
+      "area_name": "D. Owner Witness",
+      "requirement_id": "WIT-13",
+      "invariant": "Trusted verifier code is independently integrity-verified, and Admin can neither sign as Owner nor alter trusted code.",
+      "target_state": "BLOCKED",
+      "convergence_action": "DEFER_OWNER_AUTH",
+      "evidence_anchor": "WDS \u00a72, \u00a77; R1 WIT-13 (#132 PARTIAL: exec_module from mutable worktree)",
+      "r1_authority": "WDS s2,s7",
+      "r1_authority_publication": "DESIGN_DERIVED_PENDING_PUBLICATION",
+      "r1_candidate_status": {
+        "pr130": "PARTIAL",
+        "pr131": "PARTIAL",
+        "pr132": "PARTIAL"
+      },
+      "r1_disposition": "REQUIRED_BEFORE_LIVE",
+      "p0_fix": null,
+      "owner_blocker": "live_trust_anchor"
+    },
+    {
+      "area": "D",
+      "area_name": "D. Owner Witness",
+      "requirement_id": "WIT-14",
+      "invariant": "Accepted-dependency acceptance remains an unconditional fail-closed denial with synthetic-only tests and no real key, anchor or acceptance in this epoch.",
+      "target_state": "SATISFIED",
+      "convergence_action": "DENY_BY_DESIGN",
+      "evidence_anchor": "OW boundaries; WDS \u00a71, \u00a78; P3; R1 WIT-14; I2, F",
+      "r1_authority": "OW boundaries; WDS s1,s8; P3",
+      "r1_authority_publication": "PUBLISHED_OR_OWNER_APPROVED_PR129",
+      "r1_candidate_status": {
+        "pr130": "SATISFIED",
+        "pr131": "SATISFIED",
+        "pr132": "SATISFIED"
+      },
+      "r1_disposition": "KEEP_DENY",
+      "p0_fix": null,
+      "owner_blocker": null
+    },
+    {
+      "area": "E",
+      "area_name": "E. Fail-closed semantics",
+      "requirement_id": "FAIL-01",
+      "invariant": "The source-boundary check denies on every enumerated malformed, unresolvable or ambiguous condition rather than silently passing.",
+      "target_state": "TARGET_ONLY",
+      "convergence_action": "FIX_P0",
+      "evidence_anchor": "RH1 \u00a711.3; R1 FAIL-01; resolves F1/H2/M1 before integration; P0 umbrella",
+      "r1_authority": "RH1 s11.3",
+      "r1_authority_publication": "PUBLISHED_OR_OWNER_APPROVED_PR129",
+      "r1_candidate_status": {
+        "pr130": "PARTIAL",
+        "pr131": "PARTIAL",
+        "pr132": "PARTIAL"
+      },
+      "r1_disposition": "FIX_REQUIRED",
+      "p0_fix": "P0_UMBRELLA",
+      "owner_blocker": null,
+      "as_built": "NOT_IMPLEMENTED_IN_FROZEN_CANDIDATE"
+    },
+    {
+      "area": "E",
+      "area_name": "E. Fail-closed semantics",
+      "requirement_id": "FAIL-02",
+      "invariant": "An empty derived authority set fails, and the overall result is only PASS or FAIL.",
+      "target_state": "SATISFIED",
+      "convergence_action": "KEEP",
+      "evidence_anchor": "RH1 \u00a711.2, \u00a711.3; R1 FAIL-02; all-three SAT",
+      "r1_authority": "RH1 s11.2,s11.3",
+      "r1_authority_publication": "PUBLISHED_OR_OWNER_APPROVED_PR129",
+      "r1_candidate_status": {
+        "pr130": "SATISFIED",
+        "pr131": "SATISFIED",
+        "pr132": "SATISFIED"
+      },
+      "r1_disposition": "KEEP",
+      "p0_fix": null,
+      "owner_blocker": null
+    },
+    {
+      "area": "E",
+      "area_name": "E. Fail-closed semantics",
+      "requirement_id": "FAIL-03",
+      "invariant": "The verifier performs no network access, always reports REMOTE_FRESHNESS=NOT_OBSERVED, and reports the exact admin SHA and consumed digests.",
+      "target_state": "SATISFIED",
+      "convergence_action": "KEEP",
+      "evidence_anchor": "RH1 \u00a78.2, \u00a712; R1 FAIL-03; all-three SAT",
+      "r1_authority": "RH1 s8.2,s12",
+      "r1_authority_publication": "PUBLISHED_OR_OWNER_APPROVED_PR129",
+      "r1_candidate_status": {
+        "pr130": "SATISFIED",
+        "pr131": "SATISFIED",
+        "pr132": "SATISFIED"
+      },
+      "r1_disposition": "KEEP",
+      "p0_fix": null,
+      "owner_blocker": null
+    },
+    {
+      "area": "E",
+      "area_name": "E. Fail-closed semantics",
+      "requirement_id": "FAIL-04",
+      "invariant": "Git failure denies, and hostile or malformed path data cannot be silently dropped, truncated or skipped.",
+      "target_state": "SATISFIED",
+      "convergence_action": "FIX_P0",
+      "evidence_anchor": "RH1 \u00a710; OD1 inv4; R1 FAIL-04 (#131 PARTIAL); A22; P2",
+      "r1_authority": "RH1 s10; OD1 inv4",
+      "r1_authority_publication": "PUBLISHED_OR_OWNER_APPROVED_PR129",
+      "r1_candidate_status": {
+        "pr130": "PARTIAL",
+        "pr131": "PARTIAL",
+        "pr132": "PARTIAL"
+      },
+      "r1_disposition": "FIX_REQUIRED",
+      "p0_fix": "P2",
+      "owner_blocker": null
+    },
+    {
+      "area": "E",
+      "area_name": "E. Fail-closed semantics",
+      "requirement_id": "FAIL-05",
+      "invariant": "No waiver, suppression, shadowed test or weakened guard may turn a candidate green, and exit-1 is never reported as pass.",
+      "target_state": "SATISFIED",
+      "convergence_action": "FIX_P0",
+      "evidence_anchor": "RH1 \u00a711.3; ER; EV boost08; R1 FAIL-05 (#131: 155 defs/141 unique, 3 weakened guards); H1",
+      "r1_authority": "RH1 s9.2,s11.3; ER; EV boost08",
+      "r1_authority_publication": "PUBLISHED_OR_OWNER_APPROVED_PR129",
+      "r1_candidate_status": {
+        "pr130": "PARTIAL",
+        "pr131": "PARTIAL",
+        "pr132": "PARTIAL"
+      },
+      "r1_disposition": "FIX_REQUIRED",
+      "p0_fix": "H1",
+      "owner_blocker": null
+    },
+    {
+      "area": "E",
+      "area_name": "E. Fail-closed semantics",
+      "requirement_id": "FAIL-06",
+      "invariant": "v2, observation and decision handling denies on malformed, unknown or unverifiable trust with no fallback.",
+      "target_state": "TARGET_ONLY",
+      "convergence_action": "FIX_P0",
+      "evidence_anchor": "WDS \u00a76; V2D; OD2; R1 FAIL-06 (#131 kept with #132 strictness); U6c/U6d; P6",
+      "r1_authority": "WDS s6; V2D; OD2",
+      "r1_authority_publication": "PUBLISHED_OR_OWNER_APPROVED_PR129",
+      "r1_candidate_status": {
+        "pr130": "PARTIAL",
+        "pr131": "SATISFIED",
+        "pr132": "PARTIAL"
+      },
+      "r1_disposition": "KEEP_131_WITH_132_STRICTNESS",
+      "p0_fix": "P6",
+      "owner_blocker": null,
+      "as_built": "NOT_IMPLEMENTED_IN_FROZEN_CANDIDATE"
+    },
+    {
+      "area": "E",
+      "area_name": "E. Fail-closed semantics",
+      "requirement_id": "FAIL-07",
+      "invariant": "A stale, concurrent or corrupt administrative record stops only its own authority scope, and unrelated failures remain independently visible.",
+      "target_state": "TARGET_ONLY",
+      "convergence_action": "FIX_P0",
+      "evidence_anchor": "SEQ stop boundaries; EV boost08; R1 FAIL-07 (#131 PARTIAL; design-derived P0 hardening candidate)",
+      "r1_authority": "SEQ stop boundaries; EV boost08",
+      "r1_authority_publication": "DESIGN_DERIVED_PENDING_PUBLICATION",
+      "r1_candidate_status": {
+        "pr130": "PARTIAL",
+        "pr131": "PARTIAL",
+        "pr132": "PARTIAL"
+      },
+      "r1_disposition": "FIX_REQUIRED",
+      "p0_fix": "P0_BLAST_RADIUS",
+      "owner_blocker": null,
+      "as_built": "NOT_IMPLEMENTED_IN_FROZEN_CANDIDATE"
+    },
+    {
+      "area": "F",
+      "area_name": "F. Authority boundaries",
+      "requirement_id": "BND-01",
+      "invariant": "OD1 permits planning only; any edit requires a separate exact-path current-write grant held by one writer, which no candidate can satisfy by code.",
+      "target_state": "BLOCKED",
+      "convergence_action": "DEFER_OWNER_AUTH",
+      "evidence_anchor": "OD1 authorization boundary; R1 BND-01 (PROCESS_DECISION; single-writer grant required before integration)",
+      "r1_authority": "OD1 authorization boundary",
+      "r1_authority_publication": "PUBLISHED_OR_OWNER_APPROVED_PR129",
+      "r1_candidate_status": {
+        "pr130": "NOT_APPLICABLE",
+        "pr131": "NOT_APPLICABLE",
+        "pr132": "NOT_APPLICABLE"
+      },
+      "r1_disposition": "PROCESS_DECISION",
+      "p0_fix": null,
+      "owner_blocker": "single_writer_grant"
+    },
+    {
+      "area": "F",
+      "area_name": "F. Authority boundaries",
+      "requirement_id": "BND-02",
+      "invariant": "OD2 ratifies design only and authorizes no active write grant or PR merge.",
+      "target_state": "SATISFIED",
+      "convergence_action": "KEEP",
+      "evidence_anchor": "OD2 status boundaries; R1 BND-02; all-three SAT",
+      "r1_authority": "OD2 status boundaries",
+      "r1_authority_publication": "PUBLISHED_OR_OWNER_APPROVED_PR129",
+      "r1_candidate_status": {
+        "pr130": "SATISFIED",
+        "pr131": "SATISFIED",
+        "pr132": "SATISFIED"
+      },
+      "r1_disposition": "KEEP",
+      "p0_fix": null,
+      "owner_blocker": null
+    },
+    {
+      "area": "F",
+      "area_name": "F. Authority boundaries",
+      "requirement_id": "BND-03",
+      "invariant": "OW approves no real key provisioning, dependency acceptance or trust writes, and independence remains NOT_OBSERVED.",
+      "target_state": "SATISFIED",
+      "convergence_action": "KEEP",
+      "evidence_anchor": "OW boundaries; R1 BND-03; report TRUST_ANCHOR_INDEPENDENCE_BLOCKED",
+      "r1_authority": "OW boundaries",
+      "r1_authority_publication": "PUBLISHED_OR_OWNER_APPROVED_PR129",
+      "r1_candidate_status": {
+        "pr130": "SATISFIED",
+        "pr131": "SATISFIED",
+        "pr132": "SATISFIED"
+      },
+      "r1_disposition": "KEEP_AND_REPORT",
+      "p0_fix": null,
+      "owner_blocker": null
+    },
+    {
+      "area": "F",
+      "area_name": "F. Authority boundaries",
+      "requirement_id": "BND-04",
+      "invariant": "Design text, wire format, plans and repository docs are not authority.",
+      "target_state": "SATISFIED",
+      "convergence_action": "KEEP",
+      "evidence_anchor": "OW/OD2/OD1/EV/SEQ closing; R1 BND-04; all-three SAT",
+      "r1_authority": "OW/OD2/OD1/EV/SEQ closing",
+      "r1_authority_publication": "PUBLISHED_OR_OWNER_APPROVED_PR129",
+      "r1_candidate_status": {
+        "pr130": "SATISFIED",
+        "pr131": "SATISFIED",
+        "pr132": "SATISFIED"
+      },
+      "r1_disposition": "KEEP",
+      "p0_fix": null,
+      "owner_blocker": null
+    },
+    {
+      "area": "F",
+      "area_name": "F. Authority boundaries",
+      "requirement_id": "BND-05",
+      "invariant": "The bootstrap ref is a frozen constant with no CLI or environment override, and historical reports are never treated as fresh measurements.",
+      "target_state": "SATISFIED",
+      "convergence_action": "KEEP",
+      "evidence_anchor": "RH1 \u00a78.1; AGENTS.md 13/18; R1 BND-05; re-verify freshness at integration",
+      "r1_authority": "RH1 s8.1; AGENTS.md 13/18",
+      "r1_authority_publication": "PUBLISHED_OR_OWNER_APPROVED_PR129",
+      "r1_candidate_status": {
+        "pr130": "SATISFIED",
+        "pr131": "SATISFIED",
+        "pr132": "SATISFIED"
+      },
+      "r1_disposition": "KEEP",
+      "p0_fix": null,
+      "owner_blocker": null
+    }
+  ],
+  "as_built": {
+    "candidate_head": "1bf4b71c6d036d388078902cb69e81badbc2f604",
+    "candidate_base": "9715d57fc898ef5ad35c17d2f14e99904c5b8be4",
+    "implemented_p0": [
+      "P1",
+      "P2",
+      "P3",
+      "H1"
+    ],
+    "not_implemented_p0": [
+      "P4",
+      "P5",
+      "P6",
+      "P0-X1",
+      "P0-X2"
+    ],
+    "closed_rows": [
+      "SNAP-04",
+      "ADM-04",
+      "SRC-09",
+      "ADM-11",
+      "FAIL-04",
+      "ADM-14",
+      "FAIL-05"
+    ],
+    "target_only_rows": [
+      "ADM-06",
+      "SRC-10",
+      "WIT-05",
+      "FAIL-01",
+      "FAIL-06",
+      "FAIL-07"
+    ],
+    "counts_over_68_rows": {
+      "SATISFIED": 45,
+      "TARGET_ONLY": 6,
+      "PARTIAL": 2,
+      "BLOCKED": 9,
+      "open_fix_p0": 6
+    },
+    "verdict": "NOT_INTEGRATION_READY",
+    "review": "artifacts/frozen-review.md",
+    "evidence": "fresh-review measured A1/A2/A5/A24/A5d fixed; A13/A15/A8b/A7 unchanged (open P4/P5)"
+  }
+}
