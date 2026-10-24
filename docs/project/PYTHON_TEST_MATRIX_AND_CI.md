@@ -5,7 +5,7 @@
 GitHub Actions workflow: [`python-synthetic-smoke.yml`](../../.github/workflows/python-synthetic-smoke.yml).
 
 - **CI interpreter matrix:** CPython **3.11** and **3.14** (Ubuntu GitHub-hosted runner).
-- **Dependency inputs:** `requirements/gate0.lock` pins `pytest==8.3.3`; smoke workflow additionally installs `jsonschema==4.26.0` and `numpy>=2.3,<3` (VIP-FVS import graph). Neither downloads models or archive media.
+- **Dependency inputs:** `requirements/gate0.lock` pins `pytest==8.3.3`; smoke workflow additionally installs `jsonschema==4.26.0` and `numpy>=2.3,<3` / `pillow>=11.1,<13` (VIP-FVS and persistent-index import graph). Neither downloads models or archive media.
 - **Smoke coverage:** canonical JSON (Gate 0), synthetic three-arm compatibility (Gate 1), fault semantics (Gate 2), synthetic ISO-BMFF timing (Gate 3), source-snapshot single-read/PTS and preflight-overlay validation.
 - **Git checkout:** full history to avoid false failures when deterministic provenance references Git objects.
 - **Boundaries:** these are selected **smoke tests**, not the complete repository test suite, not a macOS runtime attestation, and not evidence of Python compatibility for all optional/pilot interfaces.
