@@ -247,10 +247,14 @@ def _read_snapshot_bytes(path: Path, *, limit: int) -> memoryview:
         view = memoryview(buffer)
         total = 0
         while total < size:
-            read = os.readinto(fd, view[total:])
-            if read <= 0:
+            # Bounded read chunks: ``os.read`` returns a ``bytes`` copy, so an
+            # unbounded read would transiently hold a second copy of the whole
+            # snapshot and defeat the single-copy peak contract.
+            chunk = os.read(fd, min(size - total, 1 << 20))
+            if not chunk:
                 break
-            total += read
+            buffer[total : total + len(chunk)] = chunk
+            total += len(chunk)
         if total != size:
             raise _error("SNAPSHOT_READ_INCOMPLETE")
         return view.toreadonly()

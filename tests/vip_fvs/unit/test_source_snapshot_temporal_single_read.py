@@ -324,3 +324,23 @@ def test_stts_entry_count_violation_keeps_public_refusal_code(tmp_path: Path) ->
         _bind(store, snapshot)
 
     assert str(excinfo.value) == "SNAPSHOT_TEMPORAL_MEASUREMENT_REFUSED"
+
+
+def test_shared_materialization_does_not_require_os_readinto(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The single-read path must not depend on the Python 3.14 ``os.readinto``.
+
+    ``os.readinto`` was added in Python 3.14.  The repository declares no
+    ``requires-python`` and its pinned-runtime documentation names Python
+    3.11.9, so a binding that relies on the helper would turn temporal
+    evidence into an uncaught ``AttributeError`` on those interpreters
+    instead of a measured result or a typed refusal.
+    """
+    store, _source, snapshot = _capture(tmp_path)
+    monkeypatch.delattr(source_snapshot.os, "readinto", raising=False)
+
+    binding = _bind(store, snapshot)
+
+    assert binding.pts_ticks == (0, 40, 120, 120)
+    assert binding.timebase_den == 1000
