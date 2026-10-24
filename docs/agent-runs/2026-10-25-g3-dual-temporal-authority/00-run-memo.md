@@ -18,12 +18,14 @@
 
 | # | File | Contents |
 |---|---|---|
-| D0 | `docs/superpowers/specs/2026-10-25-gate3-dual-temporal-authority-composition-design.md` | **The design** — G-3 statement, four measured routes, 13 code-verified divergences, three architectures + recommendation, 21 stable refusal codes, fact-ownership table, exact comparison rules, 11 implementation tasks, rejected alternatives, 12 owner approval items, open questions |
+| D0 | `docs/superpowers/specs/2026-10-25-gate3-dual-temporal-authority-composition-design.md` | **The design** — G-3 statement, four measured routes, 13 code-verified divergences, three architectures + recommendation, 20 stable refusal codes, fact-ownership table, exact comparison rules, 11 implementation tasks, rejected alternatives, 12 owner approval items, open questions |
 | D1 | `docs/agent-runs/2026-10-25-g3-dual-temporal-authority/01-refinement-composition-map.md` | As-is call-path map of every temporal measurement, composition point, receipt field and the six disagreement classes |
 | D2 | `docs/agent-runs/2026-10-25-g3-dual-temporal-authority/02-synthetic-measurements.md` (+ `measurements/`, 12 case JSONs) | Locally generated media, exact commands/digests, PATH A vs PATH B facts, independent ISO parse, proposed-vs-observed separation |
 | D3 | `docs/agent-runs/2026-10-25-g3-dual-temporal-authority/03-corpus-separation-decision.md` | Lane B: corpus-separation decision + bounded proposal + owner items A-1..A-6 |
 | D4 | `docs/agent-runs/2026-10-25-g3-dual-temporal-authority/04-stream-tail-and-audio-policy.md` | Lane C: G-4 stream-tail analysis + audio-policy minimum requirement set |
 | D5 | this file | Run memo, WBS status, next READY |
+
+**Independent review:** one read-only adversarial reviewer checked 11 highest-risk factual claims against the code (Dv-9/Dv-7/Dv-8/Dv-1/Dv-2/Dv-10/Dv-11/Dv-12/Dv-13, §13 V1 consistency, §17 items). Verdict **PASS_WITH_FIXES**; every finding was applied in the review-response commit that follows the design commit: Dv-9 verifier behaviour and two extra payload readers, Dv-12 overstatement narrowed to `composition_offsets`, `classify_vfr` predicate form noted, refusal namespace reconciled to the 20 listed codes with one name (`TEMPORAL_AUTHORITY_REQUIRED`), A-3/A-8/A-11 de-duplicated, IT-0 and IT-6 write scopes corrected, and three dangling section references fixed.
 
 Generated media stayed in `/tmp/g3-measure-scratch` (395,283 B) — **not** committed; no binaries, caches, secrets or model weights were added.
 
