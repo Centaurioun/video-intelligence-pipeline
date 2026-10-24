@@ -4,6 +4,18 @@ This workspace intentionally separates current project state, architecture/speci
 repository process contracts, historical design/evidence context, curated references,
 and complete external source trees.
 
+## 2026-10-24 — Owner decision: development source-authorization enforcement removed
+
+The Owner explicitly removed development-time source-authorization enforcement
+from `scripts/verify-workspace.sh` after it repeatedly blocked ordinary Root-H
+and Gate-3 development. The verifier now reports
+`DEVELOPMENT_SOURCE_AUTH_ENFORCEMENT=DISABLED_BY_OWNER` and contributes no
+failure for missing branch/path grants. See
+[ADR-0003 — development source-authorization enforcement removed](decisions/ADR-0003-development-source-authorization-enforcement-removed.md).
+Unrelated protections (media integrity, PTS/timebase, evidence integrity,
+secrets, providers, protected archives, production Owner trust activation, and
+canonical-main merge authorization) remain in force.
+
 ## Fresh-session entry point
 
 Every fresh repo-capable ChatGPT/Codex session should begin with:
