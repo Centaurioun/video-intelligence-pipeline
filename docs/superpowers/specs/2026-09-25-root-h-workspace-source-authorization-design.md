@@ -1,6 +1,15 @@
 # Root H — Workspace Source Authorization — Frozen Design Spec
 
-**Status:** OWNER-APPROVED DESIGN — FROZEN SPEC, AWAITING OWNER/COORDINATOR SPEC REVIEW
+> **SUPERSEDED — 2026-10-24 Owner decision.** Development-time source-authorization
+> enforcement was removed by explicit Owner decision; see
+> [ADR-0003](../../decisions/ADR-0003-development-source-authorization-enforcement-removed.md).
+> `scripts/verify-workspace.sh` now reports
+> `DEVELOPMENT_SOURCE_AUTH_ENFORCEMENT=DISABLED_BY_OWNER` and applies no
+> branch/path-grant, canonical-admin-ref, or Owner Witness requirement to ordinary
+> development. This document is preserved unchanged below as historical audit
+> evidence of the superseded design and does not govern current behavior.
+
+**Status:** SUPERSEDED BY ADR-0003 (original status: OWNER-APPROVED DESIGN — FROZEN SPEC, AWAITING OWNER/COORDINATOR SPEC REVIEW)
 **Date:** 2026-09-25
 **Root:** `root-workspace-verifier-authorization`
 **Goal:** `goal-20260925-workspace-verifier-authorization`

@@ -1,5 +1,12 @@
 # Root H Workspace Source Authorization Implementation Plan
 
+> **SUPERSEDED — 2026-10-24 Owner decision.** This plan's fail-closed
+> source-authorization enforcement was removed by explicit Owner decision; see
+> [ADR-0003](../../decisions/ADR-0003-development-source-authorization-enforcement-removed.md).
+> `scripts/verify-workspace.sh` now reports
+> `DEVELOPMENT_SOURCE_AUTH_ENFORCEMENT=DISABLED_BY_OWNER`. The plan body is
+> preserved unchanged below as historical audit evidence and must not be executed.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Replace the stale hard-coded Gate-0-only source allowlist in `scripts/verify-workspace.sh` with a fail-closed source-authorization check that derives permitted `src` paths mechanically from owner/admin authority and classifies every relevant path deterministically.
