@@ -337,6 +337,10 @@ def require_committed_geometry(
     EOF or past the committed prefix (exposing uncommitted or unrelated bytes),
     so the writer and read paths share this single invariant.
     """
+    if committed_rows < 0 or committed_bytes < 0:
+        raise ValueError(
+            f"COMMITTED_COUNTS_NEGATIVE:rows={committed_rows}:bytes={committed_bytes}"
+        )
     if row_width_bytes <= 0 or committed_bytes % row_width_bytes != 0:
         raise ValueError(
             f"COMMITTED_BYTES_NOT_ROW_ALIGNED:{committed_bytes}:{row_width_bytes}"
@@ -461,12 +465,7 @@ def append_source_segment(
     row_width = vectors.shape[1] * vectors.dtype.itemsize
 
     committed_rows, committed_bytes = read_committed_counts(conn)
-    if committed_bytes % row_width != 0:
-        raise ValueError(f"COMMITTED_BYTES_NOT_ROW_ALIGNED:{committed_bytes}:{row_width}")
-    if committed_bytes != committed_rows * row_width:
-        raise ValueError(
-            f"COMMITTED_ROWS_BYTES_DISAGREE:rows={committed_rows}:bytes={committed_bytes}"
-        )
+    require_committed_geometry(committed_rows, committed_bytes, row_width)
 
     mirror = read_manifest_committed_rows(load_manifest(paths.manifest))
     if mirror > committed_rows:

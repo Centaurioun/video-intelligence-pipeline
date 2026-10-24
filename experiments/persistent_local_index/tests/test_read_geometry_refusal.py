@@ -202,6 +202,28 @@ def test_query_open_refuses_1152_rows_bytes_disagreement(tmp_path: Path):
 # --- preserved positive behaviour -----------------------------------------
 
 
+def test_memmap_refuses_negative_committed_counts(tmp_path: Path):
+    """A negative pair can satisfy rows*width == bytes; it is still corrupt."""
+    paths = open_or_create_generation(tmp_path / "idx-negative", _spec())
+    conn = connect_db(paths)
+    append_source_segment(
+        paths,
+        conn,
+        source_sha256="t" * 64,
+        source_metadata=_meta(),
+        samples=_samples(1),
+        normalized_vectors=_vectors(1, seed=160),
+        expected_dim=768,
+    )
+    _corrupt_rows_bytes_mismatch(conn, row_count=-1, committed_bytes=-ROW_WIDTH_768)
+
+    with pytest.raises(
+        ValueError, match=r"COMMITTED_COUNTS_NEGATIVE:rows=-1:bytes=-3072"
+    ):
+        storage.memmap_committed_prefix(paths, conn, ROW_WIDTH_768)
+    conn.close()
+
+
 def test_valid_768_generation_still_reads_exact_committed_prefix(tmp_path: Path):
     index_root = tmp_path / "idx"
     paths = open_or_create_generation(index_root, _spec())
@@ -227,5 +249,46 @@ def test_valid_768_generation_still_reads_exact_committed_prefix(tmp_path: Path)
     try:
         assert matrix.shape == (3, 768)
         assert active_mask.all()
+    finally:
+        close()
+
+
+def test_valid_1152_generation_query_reads_exact_committed_prefix(tmp_path: Path):
+    index_root = tmp_path / "idx-1152-valid"
+    paths = open_or_create_generation(index_root, _spec(1152))
+    conn = connect_db(paths)
+    append_source_segment(
+        paths,
+        conn,
+        source_sha256="u" * 64,
+        source_metadata=_meta(),
+        samples=_samples(2),
+        normalized_vectors=_vectors(2, 1152, seed=170),
+        expected_dim=1152,
+    )
+    conn.close()
+
+    generation, matrix, active_mask, close = open_generation_for_query(
+        index_root, _spec(1152)
+    )
+    try:
+        assert matrix.shape == (2, 1152)
+        assert active_mask.shape == (2,)
+        assert active_mask.all()
+    finally:
+        close()
+
+
+def test_empty_generation_query_reads_zero_rows(tmp_path: Path):
+    index_root = tmp_path / "idx-empty"
+    open_or_create_generation(index_root, _spec())
+
+    generation, matrix, active_mask, close = open_generation_for_query(
+        index_root, _spec()
+    )
+    try:
+        assert matrix.shape == (0, 768)
+        assert matrix.dtype == np.float32
+        assert active_mask.shape == (0,)
     finally:
         close()

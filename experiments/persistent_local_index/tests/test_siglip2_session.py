@@ -425,3 +425,62 @@ def test_open_and_encode_never_read_model_assets(tmp_path: Path, monkeypatch):
     )
     assert session.encode_texts(["q"])[0] is not None
     assert np.isfinite(session.encode_image_paths([tmp_path / "absent.jpg"])).all()
+
+
+def test_open_does_not_call_loader_when_prevalidation_fails(tmp_path: Path):
+    """Profile/root/device failures must refuse before any injected loader runs."""
+    loader = _loader_for(_FakeImplementation(_siglip2_profile()))
+
+    with pytest.raises(ValueError, match="SIGLIP2_DEVICE_PROFILE_MISMATCH"):
+        open_siglip2_session(
+            _siglip2_profile(), _model_root(tmp_path), device="cpu", loader=loader
+        )
+    with pytest.raises(ValueError, match="SIGLIP2_MODEL_ROOT_NOT_FOUND"):
+        open_siglip2_session(
+            _siglip2_profile(), tmp_path / "absent", device="mps", loader=loader
+        )
+    assert loader.calls == []
+
+
+def test_open_accepts_implementation_without_authentic_attribute(tmp_path: Path):
+    """A missing `authentic` flag is a non-claim; the wrapper still reports False."""
+    profile = _siglip2_profile()
+    implementation = _FakeImplementation(profile)
+    del implementation.authentic
+
+    session = open_siglip2_session(
+        profile, _model_root(tmp_path), device="mps", loader=_loader_for(implementation)
+    )
+
+    assert session.authentic is False
+
+
+def test_open_accepts_equal_value_profile_from_implementation(tmp_path: Path):
+    """Value equality is the identity contract for a frozen profile dataclass."""
+    profile = _siglip2_profile()
+    equal_copy = _siglip2_profile()
+    assert equal_copy == profile
+    assert equal_copy is not profile
+
+    session = open_siglip2_session(
+        profile,
+        _model_root(tmp_path),
+        device="mps",
+        loader=_loader_for(_FakeImplementation(equal_copy)),
+    )
+
+    assert session.profile is profile
+
+
+def test_open_wrapper_reports_non_authentic_and_validates_width(tmp_path: Path):
+    profile = _siglip2_profile()
+    session = open_siglip2_session(
+        profile,
+        _model_root(tmp_path),
+        device="mps",
+        loader=_loader_for(_FakeImplementation(profile)),
+    )
+
+    assert session.authentic is False
+    assert session.encode_image_paths([Path("a.jpg")]).shape == (1, 768)
+    assert session.encode_texts(["a", "b"]).shape == (2, 768)
