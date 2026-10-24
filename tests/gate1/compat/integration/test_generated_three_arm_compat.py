@@ -9,7 +9,7 @@ from tests.gate1.compat.test_three_arm_compat import ARMS, _case
 
 
 def test_generated_three_arm_compatibility_keeps_pair_order_and_no_winner():
-    from gate1.three_arm_compat import build_three_arm_compat_report
+    from gate1.harness import build_three_arm_compat_report
 
     contract, descriptors, policies, manifest, rankings, judgments = _case()
     report = build_three_arm_compat_report(

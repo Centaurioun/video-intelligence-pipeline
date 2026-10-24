@@ -52,7 +52,7 @@ def test_three_arm_contract_schema_rejects_invalid_outer_and_nested_values(mutat
 
 
 def test_three_arm_report_schema_accepts_generated_report_and_rejects_adversarial_variants():
-    from gate1.three_arm_compat import build_three_arm_compat_report
+    from gate1.harness import build_three_arm_compat_report
     from tests.gate1.compat.test_three_arm_compat import ARMS
 
     schema = _load("three_arm_compat_report.json")

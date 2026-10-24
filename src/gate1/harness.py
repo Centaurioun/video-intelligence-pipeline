@@ -1,12 +1,18 @@
 """Generated-only Gate-1 harness for exercising D01-D04 contracts.
 
 This module has no runtime/provider/media execution path. Candidate vectors are
-read from the checked-in generated fixture catalog and all artifact identities
-are deterministic.
+generated from the deterministic catalog defined below (moved in-tree from the
+test fixtures so production code never imports ``tests``) and all artifact
+identities are deterministic. It also hosts the synthetic-only three-arm
+compatibility adapter (formerly ``gate1.three_arm_compat``): that adapter
+performs SYNTHETIC PROTOCOL COMPATIBILITY ONLY and is not an operational
+three-arm B00-B18 evaluation.
 """
 from __future__ import annotations
 
 import json
+from collections.abc import Mapping, Sequence
+from copy import deepcopy
 from dataclasses import replace
 from pathlib import Path
 from typing import Any
@@ -30,13 +36,477 @@ from gate1.contracts.types import (
     EmbeddingPayload,
     EmbeddingRecord,
     Judgment,
+    RankedCandidate,
 )
-from gate1.contracts.validator import validate_comparison
+from gate1.contracts.validator import ContractError, validate_comparison
 from gate1.evaluation import evaluate_comparison
 from gate1.ranking import rank_arm
-from gate1.three_arm_compat import CHARTER_ARMS, build_three_arm_compat_report
 from gate1.verify import verify_artifact_set, verify_path
-from tests.gate1.fixtures.generated_cases import CASE_IDS, all_cases, get_case
+
+
+# --- Synthetic three-arm compatibility adapter (S-09 in-tree move) ---------
+
+CHARTER_ARMS = ("VIP_V1_BASE", "VIP_V2_BASE", "VIP_V2_SO400M")
+CHARTER_PAIRS = ((CHARTER_ARMS[0], CHARTER_ARMS[1]),
+                 (CHARTER_ARMS[0], CHARTER_ARMS[2]),
+                 (CHARTER_ARMS[1], CHARTER_ARMS[2]))
+
+
+class CompatibilityError(ValueError):
+    """Raised when a three-arm synthetic comparison is not pair-compatible."""
+
+
+def _sequence(value: Any, name: str) -> Sequence:
+    if not isinstance(value, Sequence) or isinstance(value, (str, bytes)):
+        raise CompatibilityError(f"{name} must be a sequence")
+    return value
+
+
+def _report_payload(report: Any) -> dict[str, Any]:
+    return {
+        "comparison_id": report.comparison_id,
+        "validity": report.validity,
+        "benchmark_status": report.benchmark_status,
+        "primary_metric_id": report.primary_metric_id,
+        "primary_value": report.primary_value,
+        "arm_values": dict(report.arm_values),
+        "coverage": dict(report.coverage),
+        "failure_class": report.failure_class,
+        "conclusion": report.conclusion,
+    }
+
+
+def build_three_arm_compat_report(
+    contract: Mapping[str, Any],
+    descriptors: Sequence[Mapping[str, Any]],
+    policies: Sequence[Mapping[str, Any]],
+    run_manifest: Mapping[str, Any],
+    rankings_by_arm: Mapping[str, Sequence[RankedCandidate]],
+    judgments: Sequence[Any],
+    failures: Sequence[Mapping[str, Any]],
+    *,
+    query_ids: Sequence[str],
+    synthetic_fault: str = "NONE",
+) -> dict[str, Any]:
+    """Validate the three-arm envelope and evaluate its three charter pairs.
+
+    ``contract.pair_contract_template`` is an existing v1 two-arm contract.
+    Its pair-specific IDs and policy map are projected per pair; validation
+    and metric evaluation remain owned by the existing v1 implementations.
+    """
+    if not isinstance(contract, Mapping):
+        raise CompatibilityError("contract must be an object")
+    if contract.get("schema_version") != 2:
+        raise CompatibilityError("compatibility schema_version must be 2")
+    if contract.get("execution_mode") != "SYNTHETIC":
+        raise CompatibilityError("three-arm compatibility is synthetic-only")
+    declared_arms = contract.get("arm_ids")
+    if (not isinstance(declared_arms, Sequence)
+            or isinstance(declared_arms, (str, bytes))
+            or tuple(declared_arms) != CHARTER_ARMS):
+        raise CompatibilityError("arm_ids must match the frozen B00 charter order")
+
+    descriptors = _sequence(descriptors, "descriptors")
+    policies = _sequence(policies, "policies")
+    failures = _sequence(failures, "failures")
+    judgments = _sequence(judgments, "judgments")
+    query_ids = _sequence(query_ids, "query_ids")
+    if len(descriptors) != len(CHARTER_ARMS):
+        raise CompatibilityError("exactly three arm descriptors are required")
+    if any(not isinstance(row, Mapping) for row in descriptors):
+        raise CompatibilityError("arm descriptors must be objects")
+    if any(not isinstance(policy, Mapping) for policy in policies):
+        raise CompatibilityError("policy declarations must be objects")
+    if any(not isinstance(failure, Mapping) for failure in failures):
+        raise CompatibilityError("failure declarations must be objects")
+    if any(not isinstance(judgment, Judgment) for judgment in judgments):
+        raise CompatibilityError("judgments must use existing Gate-1 Judgment records")
+    descriptor_arm_ids = [row.get("arm_id") for row in descriptors]
+    if any(not isinstance(arm_id, str) or not arm_id for arm_id in descriptor_arm_ids):
+        raise CompatibilityError("descriptor arm_id values must be non-empty strings")
+    descriptor_by_arm = {row["arm_id"]: row for row in descriptors}
+    if len(descriptor_by_arm) != len(CHARTER_ARMS) or set(descriptor_by_arm) != set(CHARTER_ARMS):
+        raise CompatibilityError("descriptors must uniquely match the three charter arms")
+    spaces = [descriptor_by_arm[arm].get("space_id") for arm in CHARTER_ARMS]
+    if any(not isinstance(space, str) or not space for space in spaces):
+        raise CompatibilityError("each arm requires a non-empty semantic space")
+    if len(set(spaces)) != len(CHARTER_ARMS):
+        raise CompatibilityError("the three arms must use distinct semantic spaces")
+
+    if not isinstance(rankings_by_arm, Mapping) or set(rankings_by_arm) != set(CHARTER_ARMS):
+        raise CompatibilityError("rankings must be present for exactly the three charter arms")
+    frozen_queries = tuple(query_ids)
+    if not frozen_queries or any(not isinstance(q, str) or not q for q in frozen_queries):
+        raise CompatibilityError("query_ids must contain non-empty frozen query IDs")
+    if len(set(frozen_queries)) != len(frozen_queries):
+        raise CompatibilityError("query_ids must be unique")
+
+    observed_queries: dict[str, set[str]] = {}
+    for arm in CHARTER_ARMS:
+        rows = _sequence(rankings_by_arm[arm], f"rankings_by_arm[{arm}]")
+        observed_queries[arm] = set()
+        for row in rows:
+            if not isinstance(row, RankedCandidate):
+                raise CompatibilityError("rankings must use existing RankedCandidate records")
+            if row.arm_id != arm or row.space_id != descriptor_by_arm[arm].get("space_id"):
+                raise CompatibilityError(f"ranking row identity/space mismatch for {arm}")
+            if not isinstance(row.query_id, str) or not row.query_id:
+                raise CompatibilityError("ranking query_id values must be non-empty strings")
+            observed_queries[arm].add(row.query_id)
+        if observed_queries[arm] != set(frozen_queries):
+            raise CompatibilityError(f"ranked query coverage does not match frozen queries for {arm}")
+
+    template = contract.get("pair_contract_template")
+    if not isinstance(template, Mapping):
+        raise CompatibilityError("pair_contract_template must be a v1 comparison contract")
+    base_comparison_id = template.get("comparison_id")
+    eligibility = template.get("policy_eligibility")
+    if not isinstance(base_comparison_id, str) or not base_comparison_id:
+        raise CompatibilityError("pair contract requires comparison_id")
+    if not isinstance(eligibility, Mapping):
+        raise CompatibilityError("pair contract requires arm policy eligibility")
+    if not isinstance(run_manifest, Mapping):
+        raise CompatibilityError("run_manifest must be an object")
+
+    manifest_inputs = run_manifest.get("candidate_production_inputs")
+    if not isinstance(manifest_inputs, Sequence) or isinstance(manifest_inputs, (str, bytes)):
+        raise CompatibilityError("run manifest must declare typed candidate production inputs")
+    if any(not isinstance(item, Mapping) for item in manifest_inputs):
+        raise CompatibilityError("candidate production declarations must be objects")
+
+    pair_reports: list[dict[str, Any]] = []
+    for pair_index, pair in enumerate(CHARTER_PAIRS):
+        pair_contract = deepcopy(dict(template))
+        pair_contract["comparison_id"] = f"{base_comparison_id}:pair-{pair_index + 1}"
+        pair_contract["arm_ids"] = list(pair)
+        pair_contract["policy_eligibility"] = {arm: eligibility[arm] for arm in pair
+                                                if arm in eligibility}
+        if set(pair_contract["policy_eligibility"]) != set(pair):
+            raise CompatibilityError(f"pair policy eligibility is missing an arm for {pair}")
+        pair_descriptors = [descriptor_by_arm[arm] for arm in pair]
+        pair_policies = [policy for policy in policies
+                         if policy.get("policy_decision_id") in pair_contract["policy_eligibility"].values()]
+        pair_manifest = deepcopy(dict(run_manifest))
+        pair_manifest["comparison_id"] = pair_contract["comparison_id"]
+        pair_manifest["candidate_production_inputs"] = [
+            item for item in manifest_inputs
+            if item.get("kind") != "representation" or item.get("arm_id") in pair
+        ]
+        try:
+            validate_comparison(pair_contract, pair_descriptors, pair_policies, pair_manifest)
+            pair_model = comparison_contract_from_payload(pair_contract)
+            pair_report = evaluate_comparison(
+                pair_model,
+                {arm: rankings_by_arm[arm] for arm in pair},
+                judgments,
+                failures,
+                query_ids=frozen_queries,
+                synthetic_fault=synthetic_fault,
+            )
+        except (ContractError, ValueError, KeyError, TypeError) as exc:
+            raise CompatibilityError(f"pair {pair} failed current v1 validation/evaluation: {exc}") from exc
+        pair_reports.append({"arm_ids": list(pair), **_report_payload(pair_report)})
+
+    metric_states = contract.get("b07_metric_states", [])
+    if not isinstance(metric_states, Sequence) or isinstance(metric_states, (str, bytes)):
+        raise CompatibilityError("b07_metric_states must be a sequence")
+    for state in metric_states:
+        if (not isinstance(state, Mapping)
+                or set(state) != {"metric_id", "status", "reason"}
+                or not isinstance(state.get("metric_id"), str) or not state["metric_id"]
+                or state.get("status") != "NOT_COMPUTABLE"
+                or not isinstance(state.get("reason"), str) or not state["reason"]):
+            raise CompatibilityError("B07 metric states must preserve explicit NOT_COMPUTABLE markers")
+    return {
+        "schema_version": 2,
+        "execution_mode": "SYNTHETIC",
+        "compatibility_status": "COMPATIBLE",
+        "pairwise_evaluations": pair_reports,
+        "b07_metric_states": deepcopy(list(metric_states)),
+        "winner_status": "NOT_EVALUATED",
+        "limitations": ["SYNTHETIC_PROTOCOL_COMPATIBILITY_ONLY"],
+    }
+
+
+# --- Deterministic generated-case catalog (S-09 in-tree move) --------------
+
+CASE_IDS = (
+    "positive_one_axis",
+    "tie_no_superiority",
+    "partial_coverage",
+    "quality_failure",
+    "resource_failure",
+    "invalid_multi_axis",
+    "invalid_pinned_control",
+    "source_overlap",
+    "label_leakage_declaration",
+    "incompatible_space",
+    "policy_ineligible",
+    "fabricated_backend",
+    "frozen_protocol_mutation",
+)
+
+_HEX_A = "a" * 64
+_HEX_B = "b" * 64
+_HEX_C = "c" * 64
+
+
+def _baseline(case_id: str) -> dict[str, Any]:
+    """Return a fresh valid synthetic comparison before case-specific edits."""
+    arms = ["arm_a", "arm_b"]
+    controls = {
+        "operation": "embedding",
+        "input_mode": "text",
+        "window_profile_digest": _HEX_A,
+        "metric": "cosine",
+        "normalization": "l2",
+        "provider_family": "local_fake",
+    }
+    descriptors = [
+        {
+            "record_id": "descriptor_a", "arm_id": arms[0],
+            "capability_revision": "fake-capability-v1", "provider_family": "local_fake",
+            "operation": "embedding", "input_mode": "text", "requested_model": "fake-a",
+            "resolved_backend": "NOT_OBSERVED", "runtime_revision": "NOT_OBSERVED",
+            "config_digest": _HEX_B, "space_id": "space_a", "policy_decision_id": "policy_a",
+            "window_profile_digest": _HEX_A, "metric": "cosine", "normalization": "l2",
+        },
+        {
+            "record_id": "descriptor_b", "arm_id": arms[1],
+            "capability_revision": "fake-capability-v1", "provider_family": "local_fake",
+            "operation": "embedding", "input_mode": "text", "requested_model": "fake-b",
+            "resolved_backend": "NOT_OBSERVED", "runtime_revision": "NOT_OBSERVED",
+            "config_digest": _HEX_B, "space_id": "space_b", "policy_decision_id": "policy_b",
+            "window_profile_digest": _HEX_A, "metric": "cosine", "normalization": "l2",
+        },
+    ]
+    contract = {
+        "comparison_id": f"cmp_{case_id}", "execution_mode": "SYNTHETIC",
+        "question": "Does the declared representation change retrieval?",
+        "estimand": "paired macro hit-at-1 difference", "changed_axis": "space_id",
+        "pinned_controls": controls, "arm_ids": arms, "operation": "embedding",
+        "primary_metric": {"metric_id": "macro_hit_at_1", "k": 1, "min_delta": 0.25,
+                           "require_complete_coverage": False},
+        "decision_rule": {"minimum_delta": 0.25}, "validity_rules": {"fail_closed": True},
+        "dependency_refs": {"fixture": "generated-only"},
+        "policy_eligibility": {"arm_a": "policy_a", "arm_b": "policy_b"},
+        "tie_rule": "stable_candidate_id_utf8", "retry_policy": "no_retry",
+        "resource_budget": {"max_attempts": 1}, "owner_approval_ref": "synthetic-fixture-only",
+    }
+    policies = [
+        {"record_id": "policy-record-a", "policy_decision_id": "policy_a", "decision": "ALLOW",
+         "processing_boundary": "LOCAL_SYNTHETIC", "expires_at": None, "revoked": False},
+        {"record_id": "policy-record-b", "policy_decision_id": "policy_b", "decision": "ALLOW",
+         "processing_boundary": "LOCAL_SYNTHETIC", "expires_at": None, "revoked": False},
+    ]
+    run = {
+        "schema_version": "gate1.v1", "run_id": f"run_{case_id}",
+        "comparison_id": f"cmp_{case_id}", "execution_mode": "SYNTHETIC",
+        "spec_sha": "d39fad8412b904d7d79cad8e15688bd4b348991f",
+        "execution_authority_sha": "synthetic-only", "canonical_contract_blob": _HEX_C,
+        "source_partitions": {"development": ["generated-dev-1"],
+                              "evaluation": ["generated-eval-1"]},
+        "candidate_production_inputs": [
+            {"kind": "query", "input_id": "query-1"},
+            {"kind": "candidate", "input_id": "candidate-1"},
+            {"kind": "representation", "input_id": "rep-a", "arm_id": "arm_a", "space_id": "space_a"},
+            {"kind": "representation", "input_id": "rep-b", "arm_id": "arm_b", "space_id": "space_b"},
+        ],
+        "provenance": {"run_id": f"run_{case_id}", "attempt_id": "attempt-1", "config_digest": _HEX_B},
+        "backend_observation": "NOT_OBSERVED", "contract_digest": "", "descriptor_digest": "",
+        "policy_digest": "", "frozen_protocol_digest": "", "synthetic_fault": "NONE", "status": "PLANNED",
+    }
+    # Candidate production is fixed before the independent judgments below.
+    vectors = {
+        "arm_a": {"query-1": [1.0, 0.0], "candidate-1": [0.0, 1.0], "candidate-2": [1.0, 0.0]},
+        "arm_b": {"query-1": [1.0, 0.0], "candidate-1": [1.0, 0.0], "candidate-2": [0.0, 1.0]},
+    }
+    judgments = [{"record_id": "judgment-1", "query_id": "query-1", "candidate_id": "candidate-1",
+                  "relevant": True, "reviewer_id": "synthetic-fixture", "synthetic": True,
+                  "evidence_class": "EDITORIAL_INFERENCE"}]
+    return {
+        "case_id": case_id,
+        "comparison": contract,
+        "descriptors": descriptors,
+        "policies": policies,
+        "run_manifest": run,
+        "production": {"query_ids": ["query-1"], "candidate_ids": ["candidate-1", "candidate-2"],
+                        "vectors": vectors},
+        "judgments": judgments,
+        "failures": [],
+        "synthetic_fault": "NONE",
+        "frozen_artifact_mutation": None,
+        "expected": {"protocol_validity": "VALID", "benchmark_status": "PASS",
+                     "failure_class": None, "primary_value": 1.0,
+                     "arm_values": {"arm_a": 0.0, "arm_b": 1.0},
+                     "coverage": {"arm_a::SELECTED": 2, "arm_a::FAILED": 0, "arm_a::OMITTED": 0,
+                                  "arm_a::QUARANTINED": 0, "arm_b::SELECTED": 2,
+                                  "arm_b::FAILED": 0, "arm_b::OMITTED": 0, "arm_b::QUARANTINED": 0}},
+    }
+
+
+def _expected_ranked_candidates(*, partial: bool = False,
+                                arms_match: bool = False) -> dict[str, dict[str, dict[str, Any]]]:
+    """Static expected ranking projection, independent of harness execution."""
+    arm_a = {
+        "candidate-1": {"score": 0.0, "rank": 2, "tie_key": [-0.0, "candidate-1"], "coverage_status": "SELECTED"},
+        "candidate-2": {"score": 1.0, "rank": 1, "tie_key": [-1.0, "candidate-2"], "coverage_status": "SELECTED"},
+    }
+    arm_b = deepcopy(arm_a) if arms_match else {
+        "candidate-1": {"score": 1.0, "rank": 1, "tie_key": [-1.0, "candidate-1"], "coverage_status": "SELECTED"},
+        "candidate-2": {"score": 0.0, "rank": 2, "tie_key": [-0.0, "candidate-2"], "coverage_status": "SELECTED"},
+    }
+    if partial:
+        arm_b["candidate-2"] = {"score": None, "rank": None, "tie_key": None, "coverage_status": "OMITTED"}
+    return {"arm_a": arm_a, "arm_b": arm_b}
+
+
+def _expected_benchmark_report(case_id: str, *, status: str, primary_value: float,
+                               arm_values: dict[str, float], coverage: dict[str, int],
+                               failure_class: str | None) -> dict[str, Any]:
+    """Frozen report projection from fixture declarations and judgments."""
+    return {
+        "comparison_id": f"cmp_{case_id}",
+        "validity": "VALID",
+        "benchmark_status": status,
+        "primary_metric_id": "macro_hit_at_1",
+        "primary_value": primary_value,
+        "arm_values": deepcopy(arm_values),
+        "coverage": deepcopy(coverage),
+        "failure_class": failure_class,
+        "conclusion": "SYNTHETIC_ONLY_NO_REAL_WINNER_OR_PROMOTION_CLAIM",
+    }
+
+
+def _build_cases() -> dict[str, dict[str, Any]]:
+    cases = {case_id: _baseline(case_id) for case_id in CASE_IDS}
+
+    case = cases["tie_no_superiority"]
+    case["production"]["vectors"]["arm_b"] = deepcopy(case["production"]["vectors"]["arm_a"])
+    case["expected"].update(benchmark_status="FAIL", failure_class="QUALITY", primary_value=0.0,
+                            arm_values={"arm_a": 0.0, "arm_b": 0.0},
+                            conclusion="SYNTHETIC_ONLY_NO_REAL_WINNER_OR_PROMOTION_CLAIM")
+
+    # One valid omitted candidate; no provider failure state or item error is invented.
+    case = cases["partial_coverage"]
+    case["comparison"]["primary_metric"]["require_complete_coverage"] = True
+    case["production"]["vectors"]["arm_b"].pop("candidate-2")
+    case["production"]["omitted"] = [{"arm_id": "arm_b", "candidate_id": "candidate-2",
+                                       "absence_reason": "FIXTURE_OMISSION", "provider_status": "SUCCESS",
+                                       "per_item_errors": [], "failure_reason": None}]
+    case["expected"].update(benchmark_status="FAIL", failure_class="COVERAGE_INCOMPLETE",
+                            conclusion="SYNTHETIC_ONLY_NO_REAL_WINNER_OR_PROMOTION_CLAIM",
+                            coverage={"arm_a::SELECTED": 2, "arm_a::FAILED": 0, "arm_a::OMITTED": 0,
+                                      "arm_a::QUARANTINED": 0, "arm_b::SELECTED": 1,
+                                      "arm_b::FAILED": 0, "arm_b::OMITTED": 1,
+                                      "arm_b::QUARANTINED": 0},
+                            omission_accounting={"arm_b": 1, "candidate_ids": ["candidate-2"],
+                                                "provider_status": "SUCCESS", "per_item_errors": [],
+                                                "failure_reason": None})
+
+    case = cases["quality_failure"]
+    case["production"]["vectors"]["arm_b"] = deepcopy(case["production"]["vectors"]["arm_a"])
+    case["expected"].update(benchmark_status="FAIL", failure_class="QUALITY", primary_value=0.0,
+                            arm_values={"arm_a": 0.0, "arm_b": 0.0},
+                            conclusion="SYNTHETIC_ONLY_NO_REAL_WINNER_OR_PROMOTION_CLAIM")
+
+    case = cases["resource_failure"]
+    case["synthetic_fault"] = "RESOURCE_OPERABILITY"
+    case["failures"] = [{"event_type": "RESOURCE_OPERABILITY", "reason": "synthetic resource fault"}]
+    case["expected"].update(benchmark_status="FAIL", failure_class="RESOURCE_OPERABILITY",
+                            conclusion="SYNTHETIC_ONLY_NO_REAL_WINNER_OR_PROMOTION_CLAIM")
+
+    # Explicit oracles cover every valid executable case. Their contents are
+    # fixed from these synthetic declarations, never sampled from harness output.
+    report_oracles = {
+        "positive_one_axis": ("PASS", 1.0, {"arm_a": 0.0, "arm_b": 1.0}, {"arm_a": 2, "arm_b": 2}, None),
+        "tie_no_superiority": ("FAIL", 0.0, {"arm_a": 0.0, "arm_b": 0.0}, {"arm_a": 2, "arm_b": 2}, "QUALITY"),
+        "partial_coverage": ("FAIL", 1.0, {"arm_a": 0.0, "arm_b": 1.0}, {"arm_a": 2, "arm_b": 1}, "COVERAGE_INCOMPLETE"),
+        "quality_failure": ("FAIL", 0.0, {"arm_a": 0.0, "arm_b": 0.0}, {"arm_a": 2, "arm_b": 2}, "QUALITY"),
+        "resource_failure": ("FAIL", 1.0, {"arm_a": 0.0, "arm_b": 1.0}, {"arm_a": 2, "arm_b": 2}, "RESOURCE_OPERABILITY"),
+    }
+    for case_id, (status, value, arm_values, selected_counts, failure_class) in report_oracles.items():
+        expected = cases[case_id]["expected"]
+        expected["conclusion"] = "SYNTHETIC_ONLY_NO_REAL_WINNER_OR_PROMOTION_CLAIM"
+        expected["ranked_candidates"] = _expected_ranked_candidates(
+            partial=case_id == "partial_coverage",
+            arms_match=case_id in {"tie_no_superiority", "quality_failure"},
+        )
+        expected["benchmark_report"] = _expected_benchmark_report(
+            case_id,
+            status=status,
+            primary_value=value,
+            arm_values=arm_values,
+            coverage=selected_counts,
+            failure_class=failure_class,
+        )
+
+    case = cases["invalid_multi_axis"]
+    case["descriptors"][1]["provider_family"] = "other_fake"
+    case["expected"].update(protocol_validity="INVALID_PROTOCOL", benchmark_status="INVALID_PROTOCOL",
+                            failure_class=None, primary_value=None, arm_values={},
+                            conclusion="COMPARISON_INVALID_NO_OUTCOME_CLAIM")
+
+    case = cases["invalid_pinned_control"]
+    case["descriptors"][1]["metric"] = "dot"
+    case["expected"].update(protocol_validity="INVALID_PROTOCOL", benchmark_status="INVALID_PROTOCOL",
+                            failure_class=None, primary_value=None, arm_values={},
+                            conclusion="COMPARISON_INVALID_NO_OUTCOME_CLAIM")
+
+    case = cases["source_overlap"]
+    case["run_manifest"]["source_partitions"]["evaluation"] = ["generated-dev-1"]
+    case["expected"].update(protocol_validity="INVALID_PROTOCOL", benchmark_status="INVALID_PROTOCOL",
+                            failure_class=None, primary_value=None, arm_values={},
+                            conclusion="COMPARISON_INVALID_NO_OUTCOME_CLAIM")
+
+    case = cases["label_leakage_declaration"]
+    case["run_manifest"]["candidate_production_inputs"].append(
+        {"kind": "judgment", "input_id": "judgment-1"})
+    case["expected"].update(protocol_validity="INVALID_PROTOCOL", benchmark_status="INVALID_PROTOCOL",
+                            failure_class=None, primary_value=None, arm_values={},
+                            conclusion="COMPARISON_INVALID_NO_OUTCOME_CLAIM")
+
+    case = cases["incompatible_space"]
+    case["run_manifest"]["candidate_production_inputs"][2]["space_id"] = "space_b"
+    case["expected"].update(protocol_validity="INVALID_PROTOCOL", benchmark_status="INVALID_PROTOCOL",
+                            failure_class=None, primary_value=None, arm_values={},
+                            conclusion="COMPARISON_INVALID_NO_OUTCOME_CLAIM")
+
+    case = cases["policy_ineligible"]
+    case["policies"][1]["decision"] = "DENY"
+    case["expected"].update(protocol_validity="INVALID_PROTOCOL", benchmark_status="INVALID_PROTOCOL",
+                            failure_class=None, primary_value=None, arm_values={},
+                            conclusion="COMPARISON_INVALID_NO_OUTCOME_CLAIM")
+
+    case = cases["fabricated_backend"]
+    case["descriptors"][1]["resolved_backend"] = "fake-runtime-claimed-observed"
+    case["expected"].update(protocol_validity="INVALID_PROTOCOL", benchmark_status="INVALID_PROTOCOL",
+                            failure_class=None, primary_value=None, arm_values={},
+                            conclusion="COMPARISON_INVALID_NO_OUTCOME_CLAIM")
+
+    case = cases["frozen_protocol_mutation"]
+    case["frozen_artifact_mutation"] = {"artifact": "comparison_contract.json",
+                                        "path": "changed_axis", "value": "provider_family"}
+    case["expected"].update(protocol_validity="VALID", benchmark_status="REJECT_MUTATED_ARTIFACT",
+                            failure_class=None, mutation_rejected=True,
+                            conclusion="FROZEN_PROTOCOL_MUTATION_REJECTED")
+    return cases
+
+
+_CASES = _build_cases()
+
+
+def get_case(case_id: str) -> dict[str, Any]:
+    """Return an isolated deep copy of one fixture case."""
+    try:
+        return deepcopy(_CASES[case_id])
+    except KeyError:
+        raise KeyError(f"unknown generated Gate-1 case: {case_id}") from None
+
+
+def all_cases() -> dict[str, dict[str, Any]]:
+    """Return all catalog entries as an isolated deep copy."""
+    return deepcopy(_CASES)
 
 
 SPEC_SHA = "d39fad8412b904d7d79cad8e15688bd4b348991f"
@@ -453,4 +923,16 @@ def write_generated_fixtures(output_dir: Path) -> Path:
     return destination
 
 
-__all__ = ["run_generated_case", "run_generated_three_arm_case", "write_generated_fixtures"]
+__all__ = [
+    "CASE_IDS",
+    "CHARTER_ARMS",
+    "CHARTER_PAIRS",
+    "B07_NOT_COMPUTABLE",
+    "CompatibilityError",
+    "all_cases",
+    "build_three_arm_compat_report",
+    "get_case",
+    "run_generated_case",
+    "run_generated_three_arm_case",
+    "write_generated_fixtures",
+]

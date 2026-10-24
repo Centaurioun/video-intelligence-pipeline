@@ -6,7 +6,7 @@ from dataclasses import replace
 import pytest
 
 from gate1.contracts.types import Judgment, RankedCandidate
-from tests.gate1.fixtures.generated_cases import get_case
+from gate1.harness import get_case
 
 
 ARMS = ("VIP_V1_BASE", "VIP_V2_BASE", "VIP_V2_SO400M")
@@ -86,7 +86,7 @@ def _row(arm: str, candidate: str, rank: int, space: str):
 
 
 def test_three_arm_adapter_expands_charter_pairs_and_reuses_pair_evaluator():
-    from gate1.three_arm_compat import build_three_arm_compat_report
+    from gate1.harness import build_three_arm_compat_report
 
     contract, descriptors, policies, manifest, rankings, judgments = _case()
     report = build_three_arm_compat_report(
@@ -109,7 +109,7 @@ def test_three_arm_adapter_expands_charter_pairs_and_reuses_pair_evaluator():
 
 
 def test_three_arm_adapter_rejects_duplicate_semantic_space_before_pair_evaluation():
-    from gate1.three_arm_compat import CompatibilityError, build_three_arm_compat_report
+    from gate1.harness import CompatibilityError, build_three_arm_compat_report
 
     contract, descriptors, policies, manifest, rankings, judgments = _case()
     descriptors[2]["space_id"] = descriptors[1]["space_id"]
@@ -120,7 +120,7 @@ def test_three_arm_adapter_rejects_duplicate_semantic_space_before_pair_evaluati
 
 
 def test_three_arm_adapter_rejects_missing_arm_or_query_alignment_mismatch():
-    from gate1.three_arm_compat import CompatibilityError, build_three_arm_compat_report
+    from gate1.harness import CompatibilityError, build_three_arm_compat_report
 
     contract, descriptors, policies, manifest, rankings, judgments = _case()
     del rankings[ARMS[2]]
@@ -152,7 +152,7 @@ def test_three_arm_adapter_rejects_missing_arm_or_query_alignment_mismatch():
 
 
 def test_three_arm_adapter_wraps_malformed_inputs_in_compatibility_error():
-    from gate1.three_arm_compat import CompatibilityError, build_three_arm_compat_report
+    from gate1.harness import CompatibilityError, build_three_arm_compat_report
 
     for malformed, query_ids in (
         ("policy", ("query-1",)),
@@ -177,7 +177,7 @@ def test_three_arm_adapter_wraps_malformed_inputs_in_compatibility_error():
 
 
 def test_three_arm_adapter_wraps_malformed_arm_list_in_compatibility_error():
-    from gate1.three_arm_compat import CompatibilityError, build_three_arm_compat_report
+    from gate1.harness import CompatibilityError, build_three_arm_compat_report
 
     contract, descriptors, policies, manifest, rankings, judgments = _case()
     contract["arm_ids"] = None
@@ -188,7 +188,7 @@ def test_three_arm_adapter_wraps_malformed_arm_list_in_compatibility_error():
 
 
 def test_three_arm_adapter_wraps_unhashable_descriptor_arm_id_in_compatibility_error():
-    from gate1.three_arm_compat import CompatibilityError, build_three_arm_compat_report
+    from gate1.harness import CompatibilityError, build_three_arm_compat_report
 
     contract, descriptors, policies, manifest, rankings, judgments = _case()
     descriptors[0]["arm_id"] = []
@@ -199,7 +199,7 @@ def test_three_arm_adapter_wraps_unhashable_descriptor_arm_id_in_compatibility_e
 
 
 def test_three_arm_adapter_wraps_unhashable_ranked_query_id_in_compatibility_error():
-    from gate1.three_arm_compat import CompatibilityError, build_three_arm_compat_report
+    from gate1.harness import CompatibilityError, build_three_arm_compat_report
 
     contract, descriptors, policies, manifest, rankings, judgments = _case()
     rankings[ARMS[2]] = tuple(replace(row, query_id=[]) for row in rankings[ARMS[2]])
@@ -210,7 +210,7 @@ def test_three_arm_adapter_wraps_unhashable_ranked_query_id_in_compatibility_err
 
 
 def test_each_pair_receives_only_its_local_rankings_policies_and_representations(monkeypatch):
-    import gate1.three_arm_compat as compat
+    import gate1.harness as compat
 
     contract, descriptors, policies, manifest, rankings, judgments = _case()
     original_validate = compat.validate_comparison
