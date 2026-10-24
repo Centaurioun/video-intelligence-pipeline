@@ -250,6 +250,7 @@ python3 - "$@" <<'SOURCE_AUTH_PY'
 """Root H source-boundary authorization resolver (embedded; stdlib only)."""
 
 import json
+import math
 import os
 import re
 import stat
@@ -337,6 +338,18 @@ def _strict_constant(token):
     raise ValueError("non-finite JSON constant: %s" % token)
 
 
+def _reject_non_finite_numbers(value):
+    if isinstance(value, float):
+        if not math.isfinite(value):
+            raise ValueError("non-finite JSON number: %r" % value)
+    elif isinstance(value, dict):
+        for item in value.values():
+            _reject_non_finite_numbers(item)
+    elif isinstance(value, list):
+        for item in value:
+            _reject_non_finite_numbers(item)
+
+
 def _reject_lone_surrogates(value):
     if isinstance(value, str):
         for char in value:
@@ -375,6 +388,7 @@ def load_json(text, what):
         value = json.loads(text, object_pairs_hook=_strict_pairs,
                            parse_constant=_strict_constant)
         _reject_lone_surrogates(value)
+        _reject_non_finite_numbers(value)
     except (json.JSONDecodeError, ValueError) as exc:
         raise Deny(what + " is not valid JSON: %s" % (exc,))
     return value
@@ -1073,7 +1087,7 @@ def current_authorized(manifest, record, root_id, commit, path, branch=None,
             return False
         narrowed = True
         allowed_paths.update(value)
-    if narrowed and allowed_paths and path not in allowed_paths:
+    if narrowed and path not in allowed_paths:
         return False
     if not positive_current_witness(manifest, slot, commit,
                                     required_path=path):
@@ -2135,6 +2149,55 @@ def _index_blob_bytes(path):
     return blob.stdout
 
 
+def _head_tree_entry(path):
+    """Return (mode, blob_sha) for a path as committed at HEAD, else None."""
+    listing = _run(["ls-tree", "-z", "HEAD", "--", path])
+    if listing.returncode != 0 or not listing.stdout.strip():
+        return None
+    record = listing.stdout.split("\0")[0]
+    fields = record.split()
+    if len(fields) < 3 or fields[1] != "blob":
+        return None
+    return fields[0], fields[2]
+
+
+def _deny_unsafe_head_content(repo_root, real_root, allowed_set, path):
+    """HEAD is a commit candidate too: a clean index can hide committed poison."""
+    entry = _head_tree_entry(path)
+    if entry is None:
+        return
+    mode, sha = entry
+    if mode == "120000":
+        blob = _run_bytes(["cat-file", "blob", sha])
+        if blob.returncode != 0:
+            raise Deny("candidate committed symlink target is unreadable")
+        target = os.path.realpath(
+            os.path.join(os.path.dirname(os.path.join(repo_root, path)),
+                         blob.stdout.decode("utf-8", "strict")))
+        if os.path.commonpath([real_root, target]) != real_root:
+            raise Deny("candidate symlink escapes the repository")
+        if os.path.relpath(target, real_root) not in allowed_set:
+            raise Deny("candidate symlink crosses the write domain")
+        return
+    if mode not in ("100644", "100755"):
+        raise Deny("candidate is not a regular file")
+    size = _run(["cat-file", "-s", sha])
+    if size.returncode != 0:
+        raise Deny("candidate committed content is unreadable")
+    try:
+        declared = int(size.stdout.strip() or "0")
+    except ValueError:
+        raise Deny("candidate committed content size is unreadable")
+    if declared > CANDIDATE_CONTENT_CAP:
+        raise Deny("candidate exceeds 1 MiB")
+    blob = _run_bytes(["cat-file", "blob", sha])
+    if blob.returncode != 0:
+        raise Deny("candidate committed content is unreadable")
+    denial = _candidate_data_denial(blob.stdout)
+    if denial is not None:
+        raise Deny(denial)
+
+
 def _candidate_content_denials(paths, allowed_paths):
     """P5 (ADM-13/FAIL-01): inspect content of unauthorized-path-free candidates.
 
@@ -2187,6 +2250,9 @@ def _candidate_content_denials(paths, allowed_paths):
                 denial = _candidate_data_denial(data)
                 if denial is not None:
                     raise Deny(denial)
+            if recorded_mode:
+                _deny_unsafe_head_content(repo_root, real_root, allowed_set,
+                                          path)
         except Deny as denial:
             denials.append("%s: %s" % (path, denial))
         except (OSError, UnicodeDecodeError) as exc:

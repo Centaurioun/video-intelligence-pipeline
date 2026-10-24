@@ -702,7 +702,8 @@ def mutation_fixture(repo_path="src/gate0/example.py", domain=None,
                      mutation_base_override=None, slot_base_override=None,
                      implementation_base_override=None, non_ancestor_base=False,
                      unpinned_assigned_writer_field=False,
-                     null_assigned_writer_thread=False):
+                     null_assigned_writer_thread=False, product_paths=None,
+                     test_paths=None):
     """Build a synthetic exact current-write task with an immutable base."""
     domain = domain or repo_path
     domains = list(domain) if isinstance(domain, (list, tuple)) else [domain]
@@ -794,6 +795,10 @@ def mutation_fixture(repo_path="src/gate0/example.py", domain=None,
             "base_sha": implementation_base,
         },
     })
+    if product_paths is not None:
+        packet["product_paths"] = list(product_paths)
+    if test_paths is not None:
+        packet["test_paths"] = list(test_paths)
     if null_assigned_writer_thread:
         packet["assigned_writer"]["thread_id"] = None
     if mutation_base_override is not None:
@@ -893,6 +898,12 @@ def test_strict_json_rejects_non_finite_constants():
         assert "non-finite" in message
 
 
+def test_strict_json_rejects_numeric_overflow():
+    """P6/F3: 1e999 overflows to inf, which is not canonical JSON either."""
+    message = _json_denial('{"a": 1e999}')
+    assert "non-finite" in message
+
+
 def test_strict_json_rejects_lone_surrogate():
     """P6: lone surrogates cannot be encoded as UTF-8 authority text."""
     message = _json_denial('{"a": "\\ud800"}')
@@ -945,6 +956,64 @@ def test_mutation_gate_denies_staged_conflict_markers_with_clean_worktree():
     rc, out, err = run_script(repo)
     assert "SOURCE-MUTATION-AUTH status=FAIL" in out
     assert "candidate content contains conflict markers" in err
+    assert rc != 0
+
+
+def test_mutation_gate_denies_committed_conflict_markers_with_clean_index():
+    """P5/F1: HEAD is a commit candidate even when index and worktree are clean."""
+    repo, path, _ = mutation_fixture()
+    with open(os.path.join(repo, path), "w") as fh:
+        fh.write("<<<<<<< HEAD\n=======\n>>>>>>> other\n")
+    run(repo, "commit", "-qam", "poisoned source")
+    run(repo, "checkout", "-q", "HEAD~1", "--", path)
+    rc, out, err = run_script(repo)
+    assert "SOURCE-MUTATION-AUTH status=FAIL" in out
+    assert "candidate content contains conflict markers" in err
+    assert rc != 0
+
+
+def test_mutation_gate_denies_binary_authorized_candidate():
+    """P5: a NUL-bearing blob is not admissible source."""
+    repo, path, _ = mutation_fixture()
+    with open(os.path.join(repo, path), "wb") as fh:
+        fh.write(b"before\x00after\n")
+    rc, out, err = run_script(repo)
+    assert "SOURCE-MUTATION-AUTH status=FAIL" in out
+    assert "candidate content is binary" in err
+    assert rc != 0
+
+
+def test_mutation_gate_denies_oversized_authorized_candidate():
+    """P5: candidate content is size-capped at one MiB."""
+    repo, path, _ = mutation_fixture()
+    with open(os.path.join(repo, path), "wb") as fh:
+        fh.write(b"x" * ((1 << 20) + 1))
+    rc, out, err = run_script(repo)
+    assert "SOURCE-MUTATION-AUTH status=FAIL" in out
+    assert "candidate exceeds 1 MiB" in err
+    assert rc != 0
+
+
+def test_mutation_gate_denies_symlink_crossing_write_domain():
+    """P5: an in-repo symlink to an unauthorized path is not a source write."""
+    repo, path, _ = mutation_fixture()
+    full = os.path.join(repo, path)
+    os.remove(full)
+    os.symlink("../../scripts/verify-workspace.sh", full)
+    rc, out, err = run_script(repo)
+    assert "SOURCE-MUTATION-AUTH status=FAIL" in out
+    assert "candidate symlink crosses the write domain" in err
+    assert rc != 0
+
+
+def test_mutation_gate_denies_paths_outside_empty_narrowing_lists():
+    """P4/F4: present-but-empty product/test paths must narrow to nothing."""
+    repo, path, _ = mutation_fixture(product_paths=[], test_paths=[])
+    with open(os.path.join(repo, path), "w") as fh:
+        fh.write("clean candidate\n")
+    rc, out, err = run_script(repo)
+    assert "status=UNAUTHORIZED" in out
+    assert "SOURCE-MUTATION-AUTH status=FAIL" in out
     assert rc != 0
 
 
