@@ -102,6 +102,7 @@ def make_packet_repo(tmp_path, *, open_problems=None, bad_contract=False, releva
             "resource_class": "LIGHTWEIGHT_CPU_TEST",
             "prompt_core_ref": core_ref,
             "prompt_core_sha256": digest,
+            "overlay_ref": ".orchestration/remaining-work/prompts/H3-X01/overlay.json",
         }],
     }
     (repo / ".orchestration/remaining-work/atlas/atlas.json").write_text(json.dumps(atlas))
@@ -166,6 +167,38 @@ def test_packet_preflight_rejects_contract_fingerprint_drift(tmp_path):
     got = m.packet_preflight(repo, "H3-X01", overlay)
     assert got["status"] == "FAIL"
     assert got["recommended_state"] == "DIRTY_BY_CONTRACT_DELTA"
+
+
+def test_packet_preflight_requires_node_overlay_ref(tmp_path):
+    m = load_mod()
+    repo, overlay, _ = make_packet_repo(tmp_path)
+    atlas_path = repo / ".orchestration/remaining-work/atlas/atlas.json"
+    atlas = json.loads(atlas_path.read_text())
+    atlas["nodes"][0].pop("overlay_ref")
+    atlas_path.write_text(json.dumps(atlas))
+    git(repo, "add", ".orchestration/remaining-work/atlas/atlas.json")
+    git(repo, "commit", "-m", "drop overlay ref")
+
+    got = m.packet_preflight(repo, "H3-X01", overlay)
+
+    assert got["status"] == "FAIL"
+    assert got["recommended_state"] == "BLOCKED"
+    assert "overlay_ref_mismatch" in got["problems"]
+
+
+def test_packet_preflight_requires_supplied_overlay_to_match_atlas_overlay_ref(tmp_path):
+    m = load_mod()
+    repo, overlay, _ = make_packet_repo(tmp_path)
+    other_overlay = repo / ".orchestration/remaining-work/prompts/H3-X01/overlay-other.json"
+    other_overlay.write_text((repo / overlay).read_text())
+    git(repo, "add", str(other_overlay.relative_to(repo)))
+    git(repo, "commit", "-m", "add alternate overlay")
+
+    got = m.packet_preflight(repo, "H3-X01", other_overlay.relative_to(repo))
+
+    assert got["status"] == "FAIL"
+    assert got["recommended_state"] == "BLOCKED"
+    assert "overlay_ref_mismatch" in got["problems"]
 
 
 def _authorize_fixture_transition(repo: Path, overlay_ref: Path, base: str, *, bad_output=False):
