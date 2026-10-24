@@ -18,6 +18,8 @@ def test_real_cli_dispatch_does_not_enter_synthetic_or_gate3(monkeypatch, tmp_pa
                      "--output-root", str(tmp_path), "--run-dir", "r", "--source-revision-id", "rev",
                      "--attempt-id", "a", "--pilot-authorization", "auth", "--model-root", "m",
                      "--model-identity", "model", "--model-revision", "v1", "--weights-sha256", "a" * 64,
-                     "--probe-executable", "ffprobe"]) == 0
+                     "--probe-executable", "ffprobe",
+                     "--source-snapshot-root", str(tmp_path / "snapshot-store"),
+                     "--max-source-bytes", "1000000", "--max-store-bytes", "2000000"]) == 0
     assert cli.main(["resume-real", "--bundle", "b", "--decision", "d", "--output-root", str(tmp_path),
                      "--run-id", "r", "--attempt-id", "a"]) == 0

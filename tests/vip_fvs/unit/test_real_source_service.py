@@ -53,14 +53,21 @@ def _runtime():
 
 def _auth(source: Path, index: Path, output: Path, runtime, query: str = "target phrase") -> dict:
     space = runtime.semantic_space
-    return {"authorization_id": "auth-test", "source_path": str(source.resolve()), "source_revision_id": "rev-generated-1",
-            "source_sha256": hashlib.sha256(source.read_bytes()).hexdigest(),
-            "query_digest": hashlib.sha256(json.dumps(query, separators=(",", ":")).encode()).hexdigest(),
-            "model_identity": space.model_identity, "model_revision": space.frozen_revision,
-            "weights_sha256": space.weights_sha256, "semantic_space_id": semantic_space_id(space),
-            "index_root": str(index.resolve()), "index_digest": hashlib.sha256(json.dumps(str(index), separators=(",", ":")).encode()).hexdigest(),
-            "output_root": str(output.resolve()), "allowed_stages": ["decode", "embed", "index", "probe", "retrieve", "refine"], "local_only": True,
-            "discovery_policy_ref": "discover", "refinement_policy_ref": "refine", "policy_digest": "1" * 64, "scope_digest": "2" * 64}
+    body = {"source_path": str(source.resolve()), "source_sha256": hashlib.sha256(source.read_bytes()).hexdigest(),
+            "purpose": "generated-test-only", "model_root": str((output.parent / "model").resolve()),
+            "model_revision": space.frozen_revision, "weights_sha256": space.weights_sha256,
+            "runtime_root": str((output.parent / "runtime").resolve()), "index_root": str(index.resolve()),
+            "output_root": str(output.resolve()),
+            "allowed_stages": ["decode", "embed", "index", "probe", "retrieve", "refine"],
+            "authorization_id": "auth-test", "source_revision_id": "rev-generated-1",
+            "query_digest": hashlib.sha256(json.dumps(query, sort_keys=True, separators=(",", ":")).encode()).hexdigest(),
+            "model_identity": space.model_identity, "semantic_space_id": semantic_space_id(space),
+            "index_digest": hashlib.sha256(json.dumps(str(index.resolve()), sort_keys=True, separators=(",", ":")).encode()).hexdigest(),
+            "local_only": True, "expires_at": "2099-01-01T00:00:00+00:00", "revoked": False,
+            "selected_stream_index": 0,
+            "policy_digest": "1" * 64, "scope_digest": "2" * 64}
+    body["record_digest"] = hashlib.sha256(json.dumps(body, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode()).hexdigest()
+    return body
 
 
 def _probe(source: Path, run_dir: Path) -> RealSourceProbeBinding:
@@ -124,8 +131,59 @@ def test_real_service_refuses_missing_or_fake_authorization_before_runtime(tmp_p
         run_dir=tmp_path / "run",
         source_revision_id="rev-generated-1",
         attempt_id="attempt-1",
+        model_root=tmp_path / "model", source_snapshot_root=tmp_path / "snapshot-store",
+        max_source_bytes=1_000_000, max_store_bytes=2_000_000,
     )
     with pytest.raises(RealSourcePreparationRefusal, match="AUTHORIZATION"):
+        prepare_real_source(request)
+    assert calls == []
+
+
+def test_real_service_rejects_nonboolean_revocation_before_snapshot_capture(tmp_path, monkeypatch):
+    source = _source(tmp_path)
+    runtime = _runtime()
+    authorization = _auth(source, tmp_path / "index", tmp_path / "out", runtime)
+    authorization["revoked"] = 0
+    body = dict(authorization)
+    body.pop("record_digest")
+    authorization["record_digest"] = hashlib.sha256(
+        json.dumps(body, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode()
+    ).hexdigest()
+    monkeypatch.setattr(
+        "vip_fvs.source_snapshot.SourceSnapshotStore.capture",
+        lambda *args, **kwargs: pytest.fail("snapshot capture reached with malformed authorization"),
+    )
+    request = RealSourceRequest(
+        source_path=source, query="target phrase", authorization=authorization,
+        runtime=runtime, index_root=tmp_path / "index", output_root=tmp_path / "out",
+        run_dir=tmp_path / "run", source_revision_id="rev-generated-1", attempt_id="attempt-revoked-type",
+        model_root=tmp_path / "model", source_snapshot_root=tmp_path / "snapshot-store",
+        max_source_bytes=1_000_000, max_store_bytes=2_000_000,
+    )
+    with pytest.raises(RealSourcePreparationRefusal, match="EXACT_ENVELOPE_INVALID"):
+        prepare_real_source(request)
+
+
+def test_real_service_rejects_source_symlink_before_probe(tmp_path, monkeypatch):
+    target = _source(tmp_path)
+    source_link = tmp_path / "source-link.mp4"
+    source_link.symlink_to(target)
+    runtime = _runtime()
+    calls: list[str] = []
+    monkeypatch.setattr(
+        "vip_fvs.real_source_service.probe_real_source",
+        lambda *args, **kwargs: calls.append("probe"),
+    )
+    request = RealSourceRequest(
+        source_path=source_link, query="target phrase",
+        authorization=_auth(source_link, tmp_path / "index", tmp_path / "out", runtime),
+        runtime=runtime, index_root=tmp_path / "index", output_root=tmp_path / "out",
+        run_dir=tmp_path / "run", source_revision_id="rev-generated-1", attempt_id="attempt-symlink",
+        model_root=tmp_path / "model", source_snapshot_root=tmp_path / "snapshot-store",
+        max_source_bytes=1_000_000, max_store_bytes=2_000_000,
+    )
+
+    with pytest.raises(RealSourcePreparationRefusal, match="SOURCE_PATH_NOT_REGULAR_NOFOLLOW"):
         prepare_real_source(request)
     assert calls == []
 
@@ -146,16 +204,29 @@ def test_real_service_never_routes_through_synthetic_probe(tmp_path, monkeypatch
         run_dir=tmp_path / "run",
         source_revision_id="rev-generated-1",
         attempt_id="attempt-1",
+        model_root=tmp_path / "model", source_snapshot_root=tmp_path / "snapshot-store",
+        max_source_bytes=1_000_000, max_store_bytes=2_000_000,
     )
     with pytest.raises(RealSourcePreparationRefusal):
         prepare_real_source(request)
 
 
-def test_source_mutation_between_measured_probe_and_refinement_is_quarantined(tmp_path, monkeypatch):
+def test_source_mutation_after_capture_does_not_change_authoritative_probe_bytes(tmp_path, monkeypatch):
     source = _source(tmp_path)
     run_dir = tmp_path / "run"
-    measured = _probe(source, run_dir)
-    monkeypatch.setattr("vip_fvs.real_source_service.probe_real_source", lambda *a, **k: measured)
+    original = source.read_bytes()
+    observed = {}
+
+    def probe(path, **kwargs):
+        snapshot_path = Path(path)
+        observed.update(path=snapshot_path, evidence=kwargs["snapshot_evidence"])
+        measured = _probe(snapshot_path, run_dir)
+        return __import__("dataclasses").replace(
+            measured, source_locator=kwargs["source_locator"],
+            snapshot_evidence=kwargs["snapshot_evidence"],
+        )
+
+    monkeypatch.setattr("vip_fvs.real_source_service.probe_real_source", probe)
 
     class Authorized:
         source_path = source
@@ -164,7 +235,10 @@ def test_source_mutation_between_measured_probe_and_refinement_is_quarantined(tm
 
     def mutate_before_retrieval(*args, **kwargs):
         source.write_bytes(b"mutated fixture bytes")
-        raise AssertionError("service must recheck source identity before retrieval")
+        assert args[0].source_path == observed["path"]
+        assert args[0].source_path.read_bytes() == original
+        return type("Retrieved", (), {"space_id": semantic_space_id(_runtime().semantic_space),
+                                     "generation_id": "generation-test", "hits": ()})()
 
     monkeypatch.setattr("vip_fvs.real_source_service.retrieve_local_semantic", mutate_before_retrieval)
     request = RealSourceRequest(
@@ -177,9 +251,13 @@ def test_source_mutation_between_measured_probe_and_refinement_is_quarantined(tm
         run_dir=run_dir,
         source_revision_id="rev-generated-1",
         attempt_id="attempt-1",
+        model_root=tmp_path / "model", source_snapshot_root=tmp_path / "snapshot-store",
+        max_source_bytes=1_000_000, max_store_bytes=2_000_000,
     )
-    with pytest.raises((RealSourcePreparationRefusal, AssertionError), match="mutation|digest|identity|recheck"):
+    with pytest.raises(RealSourcePreparationRefusal, match="NO_SEMANTIC_MATCH"):
         prepare_real_source(request)
+    assert observed["path"] != source
+    assert observed["path"].read_bytes() == original
 
 
 def test_service_passes_explicit_probe_executable(tmp_path, monkeypatch):
@@ -190,7 +268,11 @@ def test_service_passes_explicit_probe_executable(tmp_path, monkeypatch):
 
     def probe(*args, **kwargs):
         observed.update(kwargs)
-        return measured
+        return __import__("dataclasses").replace(
+            _probe(Path(args[0]), tmp_path / "run"),
+            source_locator=kwargs["source_locator"],
+            snapshot_evidence=kwargs["snapshot_evidence"],
+        )
 
     monkeypatch.setattr("vip_fvs.real_source_service.probe_real_source", probe)
     monkeypatch.setattr(
@@ -201,6 +283,8 @@ def test_service_passes_explicit_probe_executable(tmp_path, monkeypatch):
         source_path=source, query="target phrase", authorization=_auth(source, tmp_path / "index", tmp_path / "out", runtime), runtime=runtime,
         index_root=tmp_path / "index", output_root=tmp_path / "out", run_dir=tmp_path / "run",
         source_revision_id="rev-generated-1", attempt_id="attempt-1", probe_executable=Path("/opt/tools/ffprobe"),
+        model_root=tmp_path / "model", source_snapshot_root=tmp_path / "snapshot-store",
+        max_source_bytes=1_000_000, max_store_bytes=2_000_000,
     )
     with pytest.raises(RealSourcePreparationRefusal, match="NO_SEMANTIC_MATCH"):
         prepare_real_source(request)
@@ -210,8 +294,12 @@ def test_service_passes_explicit_probe_executable(tmp_path, monkeypatch):
 def test_service_rejects_retrieval_space_mismatch(tmp_path, monkeypatch):
     source = _source(tmp_path)
     runtime = _runtime()
-    measured = _probe(source, tmp_path / "run")
-    monkeypatch.setattr("vip_fvs.real_source_service.probe_real_source", lambda *a, **k: measured)
+    def probe(path, **kwargs):
+        return __import__("dataclasses").replace(
+            _probe(Path(path), tmp_path / "run"), source_locator=kwargs["source_locator"],
+            snapshot_evidence=kwargs["snapshot_evidence"],
+        )
+    monkeypatch.setattr("vip_fvs.real_source_service.probe_real_source", probe)
     monkeypatch.setattr(
         "vip_fvs.real_source_service.retrieve_local_semantic",
         lambda *args, **kwargs: type("Retrieved", (), {"space_id": "f" * 64, "generation_id": "generation-test", "hits": ()})(),
@@ -221,6 +309,8 @@ def test_service_rejects_retrieval_space_mismatch(tmp_path, monkeypatch):
         authorization=_auth(source, tmp_path / "index", tmp_path / "out", runtime), runtime=runtime,
         index_root=tmp_path / "index", output_root=tmp_path / "out", run_dir=tmp_path / "run",
         source_revision_id="rev-generated-1", attempt_id="attempt-1",
+        model_root=tmp_path / "model", source_snapshot_root=tmp_path / "snapshot-store",
+        max_source_bytes=1_000_000, max_store_bytes=2_000_000,
     )
     with pytest.raises(RealSourcePreparationRefusal, match="RETRIEVAL_SEMANTIC_SPACE_ID_MISMATCH"):
         prepare_real_source(request)

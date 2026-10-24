@@ -39,6 +39,8 @@ class RealSourceProbeBinding:
     raw_probe_artifact_ref: str
     canonical_probe_artifact_ref: str
     policy_identity: str | None = None
+    source_locator: str | None = None
+    snapshot_evidence: Mapping[str, Any] | None = None
 
     @property
     def time_base(self) -> tuple[int, int]:
@@ -125,6 +127,8 @@ def probe_real_source(
     policy_identity: str,
     run_dir: str | Path | None = None,
     runner: Callable[..., Any] | None = None,
+    source_locator: str | None = None,
+    snapshot_evidence: Mapping[str, Any] | None = None,
 ) -> RealSourceProbeBinding:
     """Probe one local path with explicit argv and persist measured evidence.
 
@@ -219,6 +223,8 @@ def probe_real_source(
         raw_probe_artifact_ref=str(raw_ref),
         canonical_probe_artifact_ref=str(canonical_ref),
         policy_identity=policy_identity,
+        source_locator=source_locator or str(path),
+        snapshot_evidence=dict(snapshot_evidence) if snapshot_evidence is not None else None,
     )
 
 

@@ -2,7 +2,6 @@
 from __future__ import annotations
 from dataclasses import asdict, dataclass, is_dataclass
 import hashlib, json, os, stat, subprocess, sys
-from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable, Mapping, Protocol, Sequence
 
@@ -16,7 +15,9 @@ class CoordinatorNotConfigured(RuntimeError):
 class VerticalSliceServices(Protocol):
     def run(self, source: Path, query: str, index_root: Path, *, fake_embedder: bool,
             scenario: str, run_dir: Path | None,
-            local_semantic_runtime: local_semantic.LocalSemanticRuntime | None = None) -> Mapping[str, Any]: ...
+            local_semantic_runtime: local_semantic.LocalSemanticRuntime | None = None,
+            source_locator: str | None = None,
+            snapshot_evidence: Mapping[str, Any] | None = None) -> Mapping[str, Any]: ...
 
 @dataclass(frozen=True)
 class CoordinatorConfig:
@@ -93,26 +94,18 @@ def require_index_local_authorization(
     authorization: Any, *, source_path: Path, model_contract: Any,
     index_root: Path, output_root: Path,
 ) -> None:
-    """Validate source binding and any optional lifecycle fields before indexing."""
+    """Validate the complete lifecycle/scope before any source-content read."""
     revoked = getattr(authorization, "revoked", None)
     if type(revoked) is not bool:
         raise ValueError("PILOT_AUTHORIZATION_REVOCATION_FLAG_INVALID")
-    require_pilot_authorization(
-        authorization, source_path=source_path, model_contract=model_contract,
-        index_root=index_root, output_root=output_root,
-    )
     if revoked:
         raise ValueError("PILOT_AUTHORIZATION_REVOKED")
-    expires_at = getattr(authorization, "expires_at", None)
-    if expires_at is not None:
-        try:
-            expiry = datetime.fromisoformat(expires_at)
-        except (TypeError, ValueError) as exc:
-            raise ValueError("PILOT_AUTHORIZATION_EXPIRY_INVALID") from exc
-        if expiry.tzinfo is None or expiry.utcoffset() is None:
-            raise ValueError("PILOT_AUTHORIZATION_EXPIRY_MUST_BE_TIMEZONE_AWARE")
-        if expiry <= datetime.now(timezone.utc):
-            raise ValueError("PILOT_AUTHORIZATION_EXPIRED")
+    from .pilot_authorization import require_snapshot_lifecycle
+    require_snapshot_lifecycle(authorization, required_stages={"index", "embed"})
+    require_pilot_authorization(
+        authorization, source_path=source_path, model_contract=model_contract,
+        index_root=index_root, output_root=output_root, verify_source_digest=False,
+    )
 
 
 def index_local_source(
@@ -125,6 +118,10 @@ def index_local_source(
     pilot_authorization: Any = None,
     model_contract: Any = None,
     output_root: str | Path | None = None,
+    source_snapshot_root: str | Path | None = None,
+    max_source_bytes: int | None = None,
+    max_store_bytes: int | None = None,
+    preverified_snapshot: Any = None,
 ) -> dict[str, Any]:
     """Index one local source through the checked, single-source engine seam.
 
@@ -132,7 +129,9 @@ def index_local_source(
     contract. Fake runtimes are explicit synthetic/test executions.
     """
     checked = _checked_product_inputs(runtime, semantic_space)
-    source_path, root = Path(source), Path(index_root)
+    source_path, root = Path(source).expanduser().absolute(), Path(index_root)
+    source_locator = str(source_path)
+    snapshot_evidence = None
     if not checked.fake:
         if isinstance(pilot_authorization, (str, Path)):
             pilot_authorization = load_index_local_authorization(pilot_authorization)
@@ -145,6 +144,26 @@ def index_local_source(
             index_root=root,
             output_root=Path(output_root),
         )
+        from .pilot_authorization import require_snapshot_lifecycle
+        require_snapshot_lifecycle(pilot_authorization, required_stages={"index", "embed"})
+        if source_snapshot_root is None or max_source_bytes is None or max_store_bytes is None:
+            raise ValueError("SOURCE_SNAPSHOT_QUOTAS_REQUIRED")
+        from .source_snapshot import SourceSnapshotStore
+        store = SourceSnapshotStore(Path(source_snapshot_root), max_source_bytes=max_source_bytes,
+                                    max_store_bytes=max_store_bytes)
+        snapshot = preverified_snapshot
+        if snapshot is None:
+            snapshot = store.capture(source_path, expected_sha256=pilot_authorization.source_sha256,
+                                     authorization_id=str(pilot_authorization.authorization_id),
+                                     source_revision_id=pilot_authorization.source_revision_id)
+        elif (snapshot.source_locator != source_locator
+              or snapshot.sha256 != pilot_authorization.source_sha256
+              or snapshot.authorization_id != str(pilot_authorization.authorization_id)
+              or snapshot.source_revision_id != pilot_authorization.source_revision_id):
+            raise ValueError("PREVERIFIED_SOURCE_SNAPSHOT_BINDING_MISMATCH")
+        store.verify(snapshot)
+        source_path = snapshot.snapshot_path
+        snapshot_evidence = snapshot.as_evidence()
     spec = _generation_spec(engine, semantic_space)
     result = engine.index_source(source_path, root, spec, checked.image_embedder)
     return {
@@ -155,6 +174,9 @@ def index_local_source(
         "skipped": int(result.skipped),
         "reused": int(result.reused),
         "failed": int(result.failed),
+        "source_locator": source_locator,
+        "source_path": str(source_path),
+        "snapshot_evidence": snapshot_evidence,
         "runtime": _runtime_provenance(checked),
     }
 
@@ -200,11 +222,19 @@ class FunctionalVerticalSliceServices:
 
     def run(self, source: Path, query: str, index_root: Path, *, fake_embedder: bool,
             scenario: str, run_dir: Path | None,
-            local_semantic_runtime: local_semantic.LocalSemanticRuntime | None = None) -> Mapping[str, Any]:
+            local_semantic_runtime: local_semantic.LocalSemanticRuntime | None = None,
+            source_locator: str | None = None,
+            snapshot_evidence: Mapping[str, Any] | None = None) -> Mapping[str, Any]:
         root = Path(run_dir or (index_root / "runs" / scenario)); root.mkdir(parents=True, exist_ok=True)
         context: dict[str, Any] = {"source": str(source), "query": query, "index_root": str(index_root),
             "scenario": scenario, "fake_embedder": bool(fake_embedder), "network_allowed": False,
             "model_download_allowed": False, "export_eligible": False}
+        if source_locator is not None:
+            context["source_locator"] = source_locator
+        if snapshot_evidence is not None:
+            from .source_snapshot import verify_snapshot_evidence
+            verify_snapshot_evidence(dict(snapshot_evidence))
+            context["snapshot_evidence"] = dict(snapshot_evidence)
         if local_semantic_runtime is not None:
             # The checked runtime is an input to the real service boundary; it
             # must remain visible to stages rather than being silently dropped.
@@ -242,7 +272,9 @@ class SyntheticVerticalSliceServices:
     """Concrete local/synthetic implementation used by the developer CLI."""
     def run(self, source: Path, query: str, index_root: Path, *, fake_embedder: bool,
             scenario: str, run_dir: Path | None,
-            local_semantic_runtime: local_semantic.LocalSemanticRuntime | None = None) -> Mapping[str, Any]:
+            local_semantic_runtime: local_semantic.LocalSemanticRuntime | None = None,
+            source_locator: str | None = None,
+            snapshot_evidence: Mapping[str, Any] | None = None) -> Mapping[str, Any]:
         root = Path(run_dir or (index_root / "runs" / scenario)); root.mkdir(parents=True, exist_ok=True)
         raw = source.read_bytes(); source_digest = hashlib.sha256(raw).hexdigest()
         try: descriptor = json.loads(raw).get("recipe", {})
@@ -261,6 +293,8 @@ class SyntheticVerticalSliceServices:
         source_stage = {"source_sha256": binding.source_sha256, "source_sha256_before": source_digest,
                         "source_sha256_after": source_digest, "custody_state": "PRESERVED",
                         "revision_id": binding.revision_id, "source_path": str(source),
+                        "source_locator": source_locator or str(source),
+                        "snapshot_evidence": dict(snapshot_evidence) if snapshot_evidence is not None else None,
                         "inventory_digest": binding.inventory.inventory_digest, "policy_decision_ref": binding.policy_decision_ref}
         from vip_fvs.retrieval_adapter import retrieve
         retrieval_kwargs: dict[str, Any] = {
@@ -535,13 +569,19 @@ def _validate_config(source: str | Path, query: str, index_root: str | Path, *, 
 def run_vertical_slice(source: str | Path, query: str, index_root: str | Path, *, fake_embedder: bool = True,
                        scenario: str = "cfr_4s_shape", run_dir: str | Path | None = None,
                        local_semantic_config: Any = None, pilot_authorization: Any = None,
-                       output_root: str | Path | None = None) -> dict[str, Any]:
+                       output_root: str | Path | None = None,
+                       source_snapshot_root: str | Path | None = None,
+                       max_source_bytes: int | None = None,
+                       max_store_bytes: int | None = None) -> dict[str, Any]:
     # Resolve and authorize real-mode inputs before _validate_config checks
     # source existence.  A missing/invalid owner authorization is the outer
     # boundary and must not be masked by a filesystem check (or reach model,
     # decode, or index setup).
+    source_locator = None
+    snapshot_evidence = None
+    execution_source = Path(source).expanduser()
     if not bool(fake_embedder):
-        source_path = Path(source).expanduser()
+        source_path = execution_source
         index_path = Path(index_root).expanduser()
         if not str(query).strip():
             raise ValueError("query must not be empty")
@@ -557,17 +597,35 @@ def run_vertical_slice(source: str | Path, query: str, index_root: str | Path, *
             # absent; derive no model/runtime state before it passes.
             require_pilot_authorization(
                 pilot_authorization, source_path=source_path, model_contract=None,
-                index_root=index_path, output_root=resolved_output,
+                index_root=index_path, output_root=resolved_output, verify_source_digest=False,
             )
         model_contract = (local_semantic_config.get("model_contract")
                           if isinstance(local_semantic_config, Mapping)
                           else getattr(local_semantic_config, "model_contract", local_semantic_config))
         require_pilot_authorization(
             pilot_authorization, source_path=source_path, model_contract=model_contract,
-            index_root=index_path, output_root=resolved_output,
+            index_root=index_path, output_root=resolved_output, verify_source_digest=False,
         )
+        from .pilot_authorization import require_snapshot_lifecycle
+        require_snapshot_lifecycle(pilot_authorization, required_stages={"decode", "embed", "index"})
+        if source_snapshot_root is None or max_source_bytes is None or max_store_bytes is None:
+            raise ValueError("SOURCE_SNAPSHOT_QUOTAS_REQUIRED")
+        authorization_id = getattr(pilot_authorization, "authorization_id", None)
+        source_revision_id = getattr(pilot_authorization, "source_revision_id", None)
+        expected_digest = getattr(pilot_authorization, "source_sha256", None)
+        if not authorization_id or not source_revision_id or not expected_digest:
+            raise ValueError("PILOT_AUTHORIZATION_SNAPSHOT_BINDING_REQUIRED")
+        from .source_snapshot import SourceSnapshotStore
+        store = SourceSnapshotStore(Path(source_snapshot_root), max_source_bytes=max_source_bytes,
+                                    max_store_bytes=max_store_bytes)
+        snapshot = store.capture(source_path.absolute(), expected_sha256=expected_digest,
+                                 authorization_id=str(authorization_id), source_revision_id=str(source_revision_id))
+        store.verify(snapshot)
+        source_locator = str(source_path)
+        snapshot_evidence = snapshot.as_evidence()
+        execution_source = snapshot.snapshot_path
 
-    config = _validate_config(source, query, index_root, fake_embedder=fake_embedder, scenario=scenario, run_dir=run_dir)
+    config = _validate_config(execution_source, query, index_root, fake_embedder=fake_embedder, scenario=scenario, run_dir=run_dir)
     runtime = None
     if not config.fake_embedder:
         if local_semantic_config is None:
@@ -588,6 +646,8 @@ def run_vertical_slice(source: str | Path, query: str, index_root: str | Path, *
     kwargs: dict[str, Any] = {"fake_embedder": config.fake_embedder, "scenario": config.scenario, "run_dir": config.run_dir}
     if runtime is not None:
         kwargs["local_semantic_runtime"] = runtime
+        kwargs["source_locator"] = source_locator
+        kwargs["snapshot_evidence"] = snapshot_evidence
     try:
         result = _services.run(config.source, config.query, config.index_root, **kwargs)
     except TypeError as exc:

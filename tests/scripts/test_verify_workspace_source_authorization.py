@@ -216,6 +216,38 @@ class SourceAuthorizationRemovalTests(unittest.TestCase):
         self.assertNotEqual(rc, 0)
         self.assertIn("high-confidence secret scan matched file(s)", stderr)
 
+    def test_secret_scan_ignores_word_internal_sk_sequence(self) -> None:
+        """An ``sk-`` sequence inside an ordinary word is not a credential.
+
+        Historical report paths such as ``task-packet-20261008-0001`` contain the
+        substring ``sk-packet-...``.  Without a leading token boundary the
+        ``sk-`` detector reported a false credential, producing a blocking
+        ``high-confidence secret scan matched file(s)`` failure for unrelated
+        audit documents (for example
+        ``docs/audits/2026-10-08-branch-preservation-recovery-certification.json``).
+        """
+        repo = self._make_repo(
+            "word-internal-sk",
+            {"docs/audits/report.json": '{"path": "task-packet-20261008-0001"}\n'},
+        )
+        _rc, _stdout, stderr = self._run_verifier(repo)
+        scan_failures = [
+            line
+            for line in self._fail_lines(stderr)
+            if "high-confidence secret scan matched file(s)" in line
+        ]
+        self.assertEqual(scan_failures, [], f"false-positive secret scan: {scan_failures}")
+
+    def test_secret_scan_still_detects_bounded_sk_key(self) -> None:
+        repo = self._make_repo(
+            # Runtime-assembled so no literal credential-shaped token is committed.
+            "sk-key",
+            {"src/provider_client.py": 'KEY = "' + "sk-" + "a" * 32 + '"\n'},
+        )
+        rc, _stdout, stderr = self._run_verifier(repo)
+        self.assertNotEqual(rc, 0)
+        self.assertIn("high-confidence secret scan matched file(s)", stderr)
+
     def test_unrelated_verifier_boundaries_are_retained(self) -> None:
         script = SCRIPT_PATH.read_text(encoding="utf-8")
         for retained in (
