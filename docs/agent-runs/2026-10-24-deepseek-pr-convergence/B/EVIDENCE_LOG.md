@@ -61,7 +61,11 @@ This reproduces R3's PR-head finding (4 failed / 613 passed; +10 successor tests
 Repair nature: call sites brought to the already-frozen strict contract (required CLI flags;
 exact 23-field `_FIELDS | _PREPARE_FIELDS` authorization envelope with canonical recomputed
 `record_digest`; snapshot-bound request/probe/retrieval wiring). No assertion removed,
-weakened, skipped, or xfailed.
+weakened, skipped, or xfailed by this candidate's repair delta. Separately, PR #121's own
+bytes rewrite one base test intent in `tests/vip_fvs/unit/test_real_source_service.py`
+(byte-identical to PR #121 head; probe-time mutation remains covered by
+`tests/vip_fvs/adversarial/test_real_source_probe_boundaries.py`); that difference is
+PR #121 provenance, not candidate-attributable.
 
 ## 4. Test matrix (candidate)
 

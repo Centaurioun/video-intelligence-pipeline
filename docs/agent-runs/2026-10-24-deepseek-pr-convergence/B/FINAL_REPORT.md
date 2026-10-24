@@ -2,7 +2,9 @@
 
 Agent-run: 2026-10-24-deepseek-pr-convergence / lane B.
 Instance: `VIP-IMP-B-Source-Gate3`. Role: DeepSeek Implementation Root Orchestrator.
-Model policy: DeepSeek v4.1 Flash, reasoning LOW (root and all children).
+Model policy: DeepSeek Flash — enforced profile key `deepseek-flash`, `reasoningEffort: low`
+(root and all children). The Goal's program label "DeepSeek v4.1 Flash" is a policy name;
+the independently observable runtime identity is `deepseek-flash` + LOW.
 All work is bounded synthetic repository development; no real media, no provider calls,
 no model downloads, no canonical merge.
 
@@ -39,7 +41,7 @@ disclosed, not bypassed (`AUTHORITY_ANALYSIS.md`).
 - tests carried from PR #121: `tests/vip_fvs/adversarial/{test_v4_pre_runtime_authorization,test_v5_semantic_identity}.py`, `tests/vip_fvs/integration/{test_cli_acceptance,test_product_index_query,test_real_source_prepare}.py`, `tests/vip_fvs/unit/{test_pilot_authorization,test_real_source_probe,test_real_source_service,test_real_source_temporal_authority,test_source_snapshot}.py`, `tests/vip_fvs/integration/test_source_snapshot_temporal_authority_successor.py` (successor)
 - repaired failures: `tests/vip_fvs/adversarial/test_real_cli_isolation.py`, `tests/vip_fvs/adversarial/test_real_prepare_plan_authority_v3.py`, `tests/vip_fvs/integration/test_real_preview_cli.py`
 - new coverage: `tests/vip_fvs/adversarial/test_source_snapshot_temporal_safety.py`, `tests/vip_fvs/unit/test_source_snapshot_provenance_hardening.py`, `tests/vip_fvs/unit/test_vip_fvs_schema_conformance.py`
-- evidence: `docs/agent-runs/2026-10-24-deepseek-pr-convergence/B/{AUTHORITY_ANALYSIS,EVIDENCE_LOG,SIX_CYCLE_REFINEMENT,SCHEMA_VERSION_POLICY,INDEPENDENT_REVIEW,PR_BODY,FINAL_REPORT}.md`
+- evidence: `docs/agent-runs/2026-10-24-deepseek-pr-convergence/B/{AUTHORITY_ANALYSIS,EVIDENCE_LOG,SIX_CYCLE_REFINEMENT,SCHEMA_VERSION_POLICY,PR_BODY,FINAL_REPORT}.md`; `INDEPENDENT_REVIEW.md` is the review disposition and lands in the follow-up docs-only commit (the reviewed frozen candidate commit `84dcc3e9b` predates it).
 - **not touched:** `scripts/verify-workspace.sh`, `tests/scripts/test_verify_workspace_source_authorization.py` (Root-H).
 
 ## 4. VIP-FVS / Gate-3 test results (synthetic only)
@@ -56,7 +58,15 @@ disclosed, not bypassed (`AUTHORITY_ANALYSIS.md`).
 
 TDD: pre-repair RED 4 failed / 623 passed (matches R3 PR-head 4 failed / 613 passed +10
 successor tests); repaired files 8/8 passed twice; new coverage 15 + 8 + 341 cases passed.
-No assertion removed, weakened, skipped, or xfailed by this candidate.
+The RED numbers are historical recorded evidence: the frozen candidate is a single commit and
+no pre-repair commit is preserved, so the RED state is not re-executable from it.
+No assertion removed, weakened, skipped, or xfailed by this candidate's repair delta
+(the 3 repaired test files keep their original intents). Separately, PR #121's own bytes
+rewrite one base test intent in `tests/vip_fvs/unit/test_real_source_service.py`
+(mutation-between-probe-and-refinement quarantine becomes after-capture bytes authority;
+probe-time mutation stays covered by
+`tests/vip_fvs/adversarial/test_real_source_probe_boundaries.py::test_source_mutation_after_probe_is_quarantined`).
+That file is byte-identical to PR #121 head and is not candidate-attributable.
 
 Workspace verifier: candidate 49 PASS / 6 FAIL vs pristine 49 PASS / 5 FAIL; one introduced
 failure = `UNAUTHORIZED src/vip_fvs/source_snapshot.py`; `current-write-root=NONE`,

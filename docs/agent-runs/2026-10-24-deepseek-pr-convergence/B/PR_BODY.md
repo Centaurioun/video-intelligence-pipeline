@@ -17,11 +17,20 @@ they belong to the Root-H single-writer integration lane.
 
 - 3 new schemas: `schemas/vip_fvs/source_snapshot.v1.json`, `review_bundle.v3.json`,
   `real_receipt.v2.json` (verbatim PR #121 bytes; 23/23 `sha256` matched R3 matrix).
-- 11 source files: `src/vip_fvs/{cli,coordinator,pilot_authorization,real_receipt,`
+- 10 source files: `src/vip_fvs/{cli,coordinator,pilot_authorization,real_receipt,`
   `real_source_probe,real_source_service,refinement_adapter,review_bundle,source_snapshot}.py`
-  and `src/gate3/refinement.py`.
-- 11 PR #121 test files plus the successor integration test
+  and `src/gate3/refinement.py` (nine PR #121 `vip_fvs` sources + `gate3/refinement.py`;
+  `source_snapshot.py` is carried from the successor lineage).
+- 10 PR #121 test files plus the successor integration test
   `tests/vip_fvs/integration/test_source_snapshot_temporal_authority_successor.py`.
+- Note: PR #121 itself rewrites one base test intent in
+  `tests/vip_fvs/unit/test_real_source_service.py` (the old
+  `test_source_mutation_between_measured_probe_and_refinement_is_quarantined` becomes
+  `test_source_mutation_after_capture_does_not_change_authoritative_probe_bytes`; probe-time
+  mutation remains covered by
+  `tests/vip_fvs/adversarial/test_real_source_probe_boundaries.py::test_source_mutation_after_probe_is_quarantined`
+  and capture-time mutation by `SOURCE_CHANGED_DURING_CAPTURE`/`SOURCE_DIGEST_MISMATCH`).
+  That file is byte-identical to PR #121 head and is not part of this candidate's repairs.
 - The 4 original PR-head failures repaired **in tests only** (no source change): required
   `prepare-real` snapshot/quota flags; exact `_FIELDS | _PREPARE_FIELDS` authorization
   envelope with canonical recomputed `record_digest`; snapshot-bound request wiring.
@@ -78,3 +87,8 @@ from `17edacbe` and are byte-identical at the pristine base.
 
 Draft PR for owner review. No canonical merge; owner retains merge control. Do not merge
 until source admission is resolved by the authority/Root-H owner.
+
+Independent read-only review of frozen candidate `84dcc3e9b`:
+**APPROVE_CANDIDATE_PENDING_SOURCE_ADMISSION** — one blocking condition (the disclosed source
+admission above), no candidate-attributable blocking defect. Memo:
+`docs/agent-runs/2026-10-24-deepseek-pr-convergence/B/INDEPENDENT_REVIEW.md`.
