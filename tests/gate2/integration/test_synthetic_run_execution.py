@@ -86,6 +86,16 @@ def test_bounded_run_measures_every_preregistered_metric(tmp_path):
     assert len(derived["stage_throughput_stages_per_second"]) == 3
     assert all(value > 0 for value in derived["stage_throughput_stages_per_second"])
 
+    # Existing fault-class API evaluated from this run's executed observations.
+    injections = {item["fault_class"]: item for item in receipt["fault_injection"]}
+    assert set(injections) == {"H_INTERRUPTED_RECOVERY", "E_REPEATED_IDEMPOTENCY_KEY"}
+    for item in injections.values():
+        assert item["capability"] == "HARNESSED"
+        assert item["detected"] is True
+        assert item["disposition"] == "PASS"
+        assert len(item["payload_digest"]) == 64
+    assert injections["H_INTERRUPTED_RECOVERY"]["details"]["false_success"] is False
+
     # Real archives, models, providers, and production remain unobserved.
     assert "archive scale" in receipt["not_observed"]
     assert "provider/model behavior" in receipt["not_observed"]

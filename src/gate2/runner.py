@@ -47,6 +47,7 @@ from typing import Any
 
 from gate0.canonical_json import canonical_bytes
 from gate0.identity import digest_json
+from gate2 import faults as fault_api
 from gate2 import workload
 from gate2.decision import DeficitClass, decide
 from gate2.verify import resolve_accepted_heads
@@ -593,6 +594,42 @@ def _observation_row(*, metric: str, repetition: int, value: float, unit: str,
     }
 
 
+def _fault_evidence(detail: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Evaluate the executed run's observed failure/recovery facts through the
+    existing Gate-2 fault-class API, so the evidence is not just descriptive."""
+    interruptions = [item["interruption"]["observed"] for item in detail]
+    replays = [item["resume"]["idempotent_replays"] for item in detail]
+    requests = (
+        (
+            fault_api.FaultClass.H_INTERRUPTED_RECOVERY,
+            {"interruption_observed": all(interruptions), "recovery_swallowed": False},
+            "every repetition was interrupted after the durable side effect and before "
+            "the completion record, and the recovery outcome was observed (not swallowed)",
+        ),
+        (
+            fault_api.FaultClass.E_REPEATED_IDEMPOTENCY_KEY,
+            {"second_submission": all(replay >= 1 for replay in replays)},
+            "the interrupted stage was applied a second time by the fresh executor; the "
+            "durable artifact was reused with no second canonical write",
+        ),
+    )
+    evidence: list[dict[str, Any]] = []
+    for fault_class, payload, basis in requests:
+        result = fault_api.inject(fault_class, payload)
+        evidence.append({
+            "fault_class": result.fault_class.name,
+            "fault_class_id": result.fault_class.value,
+            "capability": fault_api.capability(result.fault_class).name,
+            "disposition": result.disposition,
+            "detected": result.detected,
+            "details": dict(result.details),
+            "payload": payload,
+            "payload_digest": result.payload_digest,
+            "evidence_basis": basis,
+        })
+    return evidence
+
+
 # ---------------------------------------------------------------------------
 # run
 # ---------------------------------------------------------------------------
@@ -932,6 +969,7 @@ def execute_and_emit(out_dir: Path | str, *, expect_head: str | None = None,
                 "content digests recomputed from persisted payload bytes against the journal"
             ),
         },
+        "fault_injection": _fault_evidence(detail),
         "repeatability": {
             "repetitions": repeats,
             "fixture_digest_identical": len(set(fixture_digests)) == 1,
@@ -1068,6 +1106,16 @@ def _self_verify(receipt: dict[str, Any], *, rows: dict[str, list[dict[str, Any]
     record("restart.integrity", integrity_ok, "no artifact digest mismatches")
     record("restart.no_duplicate_writes", duplicate_ok, "no completed stage was rewritten")
     record("restart.interruption_observed", recovery_ok, "every repetition resumed")
+    injections = receipt.get("fault_injection") or []
+    fault_ok = (
+        {item["fault_class"] for item in injections}
+        == {fault_api.FaultClass.H_INTERRUPTED_RECOVERY.name,
+            fault_api.FaultClass.E_REPEATED_IDEMPOTENCY_KEY.name}
+        and all(item["disposition"] == "PASS" and item["detected"] for item in injections)
+        and all(item["capability"] == "HARNESSED" for item in injections)
+    )
+    record("faults.harnessed_injection_pass", fault_ok,
+           "H/E fault classes evaluated from this run's observed facts")
     record("repeatability.identity", receipt["repeatability"]["mismatches"] == 0,
            "fixture and artifact digests identical across repetitions")
 

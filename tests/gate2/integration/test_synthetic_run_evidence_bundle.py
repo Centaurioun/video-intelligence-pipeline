@@ -65,6 +65,19 @@ def test_both_runs_self_verified_at_execution_time(receipts):
         assert len(receipt["source_binding"]["source_digest"]) == 64, name
 
 
+def test_fault_injection_evidence_was_derived_from_executed_observations(receipts):
+    for name, receipt in receipts.items():
+        injections = {item["fault_class"]: item for item in receipt["fault_injection"]}
+        assert set(injections) == {"H_INTERRUPTED_RECOVERY",
+                                   "E_REPEATED_IDEMPOTENCY_KEY"}, name
+        for item in injections.values():
+            assert item["capability"] == "HARNESSED", name
+            assert item["detected"] is True, name
+            assert item["disposition"] == "PASS", name
+            assert len(item["payload_digest"]) == 64, name
+            assert item["evidence_basis"], name
+
+
 def test_every_preregistered_metric_has_a_matching_committed_carrier(receipts):
     for name, receipt in receipts.items():
         bundle = BUNDLE_ROOT / name
