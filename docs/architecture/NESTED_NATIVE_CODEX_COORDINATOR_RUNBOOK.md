@@ -658,18 +658,21 @@ Never let the *pilot's success* stand in for these production engineering predic
 
 A child's completion message is **not** acceptance. The parent — not the child, not the lead's optimism — owns the following steps, in order, and may not delegate them back to the child being accepted. These rules are owned by [Subagent Lane Protocol](SUBAGENT_LANE_PROTOCOL.md) §11–§13 and `AGENTS.md` items 26–28; this runbook only illustrates them.
 
-1. **Bind the exact `BASE_SHA`.** Every handoff must state the commit the child actually started from. A child may not rewrite its reported base to hide staleness.
-2. **Classify the base relation** against the current milestone HEAD, using the child's changed paths and any public/interface/contract deltas:
+**1. Bind the exact `BASE_SHA`.** Every handoff must state the commit the child actually started from. A child may not rewrite its reported base to hide staleness.
 
-   | Classification | Condition | Required action |
-   |---|---|---|
-   | `CURRENT_BASE` | Child base equals current milestone HEAD (or differs only by irrelevant commits) | Normal ownership/test/integration checks |
-   | `STALE_DISJOINT` | Child is behind, but implementation paths and contract/semantic surfaces are disjoint | Integrate only through a safe non-destructive method; run focused/regression verification |
-   | `STALE_OVERLAP` | Child is behind and paths, contracts, migrations, dependency semantics or assumptions overlap | Do **not** blindly cherry-pick or rebase; PARK the candidate; inspect the actual conflict; spawn fresh reconciliation/repair from current milestone HEAD when needed |
+**2. Classify the base relation** against the current milestone HEAD, using the child's changed paths and any public/interface/contract deltas:
 
-3. **Handle consumed-contract drift.** A running child whose consumed contract or path delta changes is marked **`STALE_IN_FLIGHT`**; its result is historical/exploratory until explicitly reconciled against the new exact contract fingerprint, and may not be accepted merely because it reports success.
-4. **Record one explicit disposition:** `INTEGRATED`, `REJECTED`, `PARKED`, or `BLOCKED`. Silence, a green test, or an absent complaint is not a disposition.
-5. **Close or terminate the child.** After the handoff and disposition are durable, explicitly close/terminate the child where the executor supports it. If explicit closure is unavailable, mark it **`TERMINAL_INACTIVE`** and **never reuse it** for new work.
+| Classification | Condition | Required action |
+|---|---|---|
+| `CURRENT_BASE` | Child base equals current milestone HEAD (or differs only by irrelevant commits) | Normal ownership/test/integration checks |
+| `STALE_DISJOINT` | Child is behind, but implementation paths and contract/semantic surfaces are disjoint | Integrate only through a safe non-destructive method; run focused/regression verification |
+| `STALE_OVERLAP` | Child is behind and paths, contracts, migrations, dependency semantics or assumptions overlap | Do **not** blindly cherry-pick or rebase; PARK the candidate; inspect the actual conflict; spawn fresh reconciliation/repair from current milestone HEAD when needed |
+
+**3. Handle consumed-contract drift.** A running child whose consumed contract or path delta changes is marked **`STALE_IN_FLIGHT`**; its result is historical/exploratory until explicitly reconciled against the new exact contract fingerprint, and may not be accepted merely because it reports success.
+
+**4. Record one explicit disposition:** `INTEGRATED`, `REJECTED`, `PARKED`, or `BLOCKED`. Silence, a green test, or an absent complaint is not a disposition.
+
+**5. Close or terminate the child.** After the handoff and disposition are durable, explicitly close/terminate the child where the executor supports it. If explicit closure is unavailable, mark it **`TERMINAL_INACTIVE`** and **never reuse it** for new work.
 6. **Recycle the slot.** The freed capacity is immediately eligible for genuine newly READY work; do not refill it with invented or duplicate tasks.
 
 ## 14. Porting this pattern to another repository
