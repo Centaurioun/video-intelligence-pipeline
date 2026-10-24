@@ -3,16 +3,17 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import subprocess
 import sys
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
 from .human_decision import load_human_decision
-from .real_plan import build_real_edit_plan, save_real_plan
+from .real_plan import build_fixture_plan_artifacts, build_real_edit_plan, save_real_plan
 from .real_receipt import (build_decision_receipt, build_preparation_receipt,
                            load_real_receipt, save_real_receipt)
 from .real_source_service import RealSourceRequest, prepare_real_source
@@ -46,6 +47,11 @@ def _preview_real(args: Any) -> dict[str, Any]:
     source = Path(args.source).resolve()
     output_root = Path(args.output_root).resolve()
     artifacts = load_real_plan(plan_path)
+    # A non-REAL plan must never reach the REAL renderer/verifier/QC: that would
+    # materialize MEASURED-looking REAL preview evidence for non-real editorial authority.
+    if artifacts.plan.plan_scope != "REAL":
+        raise ValueError("PLAN_SCOPE_MISMATCH: preview-real requires a REAL plan; got "
+                         f"{artifacts.plan.plan_scope}")
     authorization = _load_preview_authorization(Path(args.authorization).resolve(), output_root=output_root)
     if authorization.output_root != output_root:
         raise ValueError("preview authorization output root mismatch")
@@ -81,6 +87,301 @@ def _preview_real(args: Any) -> dict[str, Any]:
     return {"scope": receipt.record["scope"], "status": status, "receipt_path": str(receipt_path),
             "receipt_digest": receipt.record_digest, "preview_path": str(artifact.output_path),
             "verifier_status": verification.status, "technical_qc_status": qc_report.status}
+
+
+_FIXTURE_SEALED_ARTIFACTS = ("plan.json", "authorization.json", "refinement.json",
+                             "verifier.json", "technical-qc.json", "preview-receipt.json")
+_FIXTURE_REAL_MODE_FLAGS = ("pilot_authorization", "model_root", "model_identity",
+                            "model_revision", "weights_sha256", "source_snapshot_root",
+                            "max_source_bytes", "max_store_bytes", "device")
+
+
+def _canonical_json_bytes(value: Any) -> bytes:
+    return json.dumps(value, sort_keys=True, separators=(",", ":"),
+                      ensure_ascii=False, allow_nan=False).encode("utf-8")
+
+
+def _canonical_sha256(value: Any) -> str:
+    return hashlib.sha256(_canonical_json_bytes(value)).hexdigest()
+
+
+def _write_fixture_json(path: Path, value: Any) -> None:
+    """Publish one canonical JSON artifact without overwriting an existing one."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        handle = path.open("x", encoding="utf-8")
+    except FileExistsError as exc:
+        raise ValueError(f"OUTPUT_EXISTS: {path}") from exc
+    with handle:
+        handle.write(json.dumps(value, sort_keys=True, separators=(",", ":"),
+                                ensure_ascii=False, allow_nan=False) + "\n")
+
+
+def _json_ready(value: Any) -> Any:
+    if isinstance(value, Path):
+        return str(value)
+    if isinstance(value, (list, tuple)):
+        return [_json_ready(item) for item in value]
+    if isinstance(value, Mapping):
+        return {str(key): _json_ready(item) for key, item in value.items()}
+    if hasattr(value, "__dataclass_fields__"):
+        return {name: _json_ready(getattr(value, name)) for name in value.__dataclass_fields__}
+    return value
+
+
+def _fixture_provenance(source: Path, provenance: Path) -> None:
+    """Require an explicit generated-synthetic provenance sidecar before any work."""
+    try:
+        raw = provenance.read_bytes()
+        payload = json.loads(raw.decode("utf-8"))
+    except (OSError, UnicodeDecodeError, ValueError, TypeError) as exc:
+        raise ValueError("FIXTURE_PROVENANCE_REQUIRED: generated-media provenance sidecar "
+                         "is missing, unreadable or not JSON") from exc
+    if not isinstance(payload, dict) or set(payload) != {"source_kind", "sha256", "generator"}:
+        raise ValueError("FIXTURE_PROVENANCE_REQUIRED: provenance sidecar shape is invalid")
+    kind = payload["source_kind"]
+    recorded_sha = payload["sha256"]
+    generator = payload["generator"]
+    if (not isinstance(kind, str) or not isinstance(recorded_sha, str)
+            or not isinstance(generator, str) or not generator.strip()):
+        raise ValueError("FIXTURE_PROVENANCE_REQUIRED: provenance sidecar values are invalid")
+    canonical = _canonical_json_bytes(payload)
+    if raw not in (canonical, canonical + b"\n"):
+        raise ValueError("FIXTURE_PROVENANCE_REQUIRED: provenance sidecar must be canonical JSON")
+    if kind != "synthetic":
+        raise ValueError("FIXTURE_PROVENANCE_MISMATCH: provenance source_kind must be synthetic")
+    if recorded_sha != hashlib.sha256(source.read_bytes()).hexdigest():
+        raise ValueError("FIXTURE_PROVENANCE_MISMATCH: provenance sha256 does not match the source bytes")
+
+
+def _write_fixture_bytes(path: Path, data: bytes) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        handle = path.open("xb")
+    except FileExistsError as exc:
+        raise ValueError(f"OUTPUT_EXISTS: {path}") from exc
+    with handle:
+        handle.write(data)
+
+
+def _fixture_source_probe(source: Path, ffprobe: Path) -> dict[str, Any]:
+    """Measure the generated source frames/packets with the real ffprobe binary."""
+    argv = [str(ffprobe), "-v", "error", "-of", "json", "-show_streams",
+            "-show_format", "-show_frames", str(source)]
+    completed = subprocess.run(argv, shell=False, capture_output=True, timeout=60.0)
+    if completed.returncode != 0:
+        raise ValueError("FIXTURE_SOURCE_PROBE_FAILED: ffprobe exited "
+                         f"{completed.returncode}: {completed.stderr.decode('utf-8', 'replace')[:200]}")
+    try:
+        payload = json.loads(completed.stdout.decode("utf-8"))
+    except (UnicodeDecodeError, ValueError) as exc:
+        raise ValueError("FIXTURE_SOURCE_PROBE_FAILED: ffprobe output is not JSON") from exc
+    if not isinstance(payload, dict) or not payload.get("frames"):
+        raise ValueError("FIXTURE_SOURCE_PROBE_FAILED: ffprobe reported no measured frames")
+    return payload
+
+
+def _fixture_measured_pts(probe_json: Mapping[str, Any], stream_index: int) -> list[int]:
+    pts: set[int] = set()
+    for frame in probe_json.get("frames", []) or []:
+        if not isinstance(frame, Mapping):
+            continue
+        try:
+            if int(frame.get("stream_index", -1)) != stream_index:
+                continue
+        except (TypeError, ValueError):
+            continue
+        for key in ("best_effort_timestamp", "pts", "pkt_pts"):
+            try:
+                pts.add(int(frame.get(key)))
+            except (TypeError, ValueError):
+                continue
+    return sorted(pts)
+
+
+def _preview_fixture(args: Any) -> dict[str, Any]:
+    """Run the generated-synthetic fixture preview chain end to end.
+
+    Every artifact this command emits is non-production: the editorial decision is a
+    fixture-scoped SYNTHETIC_HUMAN acceptance, the plan scope is SYNTHETIC_FIXTURE, and
+    no human editorial authority, visual/audio observation or production render
+    capability is claimed.
+    """
+    from gate3.authority import RECORD_KIND_REFINEMENT, evidence_digest as refinement_evidence_digest
+    from gate3.pts import PtsTable
+    from gate3.rational import TimeBase
+    from gate3.refinement import refine
+
+    from .editorial_plan import editorial_decision
+    from .local_preview import LocalPreviewAdapter, PreviewAuthorization, tool_configuration_digest
+    from .real_preview_qc import TechnicalQC
+    from .real_preview_receipt import build_fixture_preview_receipt, save_fixture_preview_receipt
+    from .real_preview_verifier import verify_preview
+    from .real_source_probe import assert_source_unchanged, probe_real_source
+
+    source = Path(args.source).resolve()
+    output_root = Path(args.output_root).resolve()
+    ffprobe = Path(args.ffprobe_executable).resolve()
+    ffmpeg = Path(args.ffmpeg_executable).resolve()
+
+    ambiguous = [name for name in _FIXTURE_REAL_MODE_FLAGS if getattr(args, name, None) is not None]
+    if getattr(args, "fake_embedder", False):
+        ambiguous.append("fake_embedder")
+    if ambiguous:
+        raise ValueError("FAKE_AND_REAL_MODE_INPUTS_ARE_AMBIGUOUS: " + ",".join(sorted(ambiguous)))
+    if not source.is_file():
+        raise ValueError("FIXTURE_SOURCE_REQUIRED: local generated source file is required")
+    try:
+        source.relative_to(output_root)
+    except ValueError:
+        pass
+    else:
+        raise ValueError("PATH_ESCAPE: fixture source must live outside the output root")
+    for name in _FIXTURE_SEALED_ARTIFACTS:
+        if (output_root / name).exists():
+            raise ValueError(f"OUTPUT_EXISTS: fixture output root already contains {name}")
+    _fixture_provenance(source, Path(args.provenance))
+
+    source_sha256 = hashlib.sha256(source.read_bytes()).hexdigest()
+    revision_id = f"fixture-source:{source_sha256[:16]}"
+    binding = probe_real_source(source, executable=ffprobe, source_revision_id=revision_id,
+                                policy_identity="local-fixture-preview", run_dir=output_root)
+    probe_payload = _fixture_source_probe(source, ffprobe)
+    probe_bytes = _canonical_json_bytes(probe_payload) + b"\n"
+    probe_path = output_root / "source-probe.json"
+    _write_fixture_bytes(probe_path, probe_bytes)
+    probe_digest = hashlib.sha256(probe_bytes).hexdigest()
+    pts = _fixture_measured_pts(probe_payload, binding.selected_stream_index)
+    if len(pts) < 2:
+        raise ValueError("FIXTURE_INSUFFICIENT_MEASURED_PTS: at least two measured source PTS are required")
+    start_pts, end_pts = pts[0], pts[1]
+
+    refinement_attempt_id = f"{args.attempt_id}:refinement"
+    request_payload: dict[str, Any] = {
+        "request_id": f"fixture-request:{args.run_id}",
+        "candidate_assertion_ref": f"fixture-assertion:{source_sha256[:16]}",
+        "source_revision_id": revision_id,
+        "source_locator": str(source),
+        "expected_source_sha256": source_sha256,
+        "selected_stream_index": binding.selected_stream_index,
+        "requested_start_pts": start_pts,
+        "requested_end_pts": end_pts,
+        "producer_attempt_id": refinement_attempt_id,
+        "idempotency_key": f"fixture-idempotency:{args.run_id}",
+        "expected_timebase": None,
+    }
+    request_identity = {
+        "request_id": request_payload["request_id"],
+        "candidate_assertion_ref": request_payload["candidate_assertion_ref"],
+        "producer_attempt_id": refinement_attempt_id,
+        "idempotency_key": request_payload["idempotency_key"],
+        "request_digest": _canonical_sha256(request_payload),
+        "request": request_payload,
+    }
+    refinement = refine(
+        PtsTable(TimeBase(binding.timebase_num, binding.timebase_den), pts),
+        (start_pts, end_pts),
+        attempt_id=refinement_attempt_id,
+        tool_identity={"name": "vip_fvs.preview_fixture", "version": "v1"},
+        time_domain="source_pts",
+        precision="source-pts",
+        source_revision_id=revision_id,
+        source_content_digest=source_sha256,
+        stream_index=binding.selected_stream_index,
+        container_path=str(source),
+        request_identity=request_identity,
+    )
+    if refinement.get("blocked"):
+        raise ValueError(f"FIXTURE_REFINEMENT_REFUSED: {refinement['blocked']}")
+
+    evidence_path = (output_root / "refinement.json").resolve()
+    refinement["source_pts_interval"] = {"start": start_pts, "end": end_pts,
+                                         "time_domain": "source_pts",
+                                         "endpoint_semantics": "half_open"}
+    refinement["timebase"] = {"num": binding.timebase_num, "den": binding.timebase_den}
+    refinement["selected_stream_index"] = binding.selected_stream_index
+    refinement["evidence_artifact_ref"] = str(evidence_path)
+    refinement["source_probe_artifact_ref"] = str(probe_path)
+    refinement["source_probe_digest"] = probe_digest
+    refinement["evidence_digest"] = refinement_evidence_digest(RECORD_KIND_REFINEMENT, refinement)
+    _write_fixture_json(evidence_path, refinement)
+
+    plan_id = f"fixture-{source_sha256[:16]}"
+    decision = editorial_decision(
+        decision_id=f"fixture-decision:{args.attempt_id}",
+        principal_kind="SYNTHETIC_HUMAN",
+        principal_ref=f"fixture:synthetic-human:{source_sha256[:16]}",
+        refinement_id=refinement["refinement_id"],
+        plan_revision=1,
+        decision_class="ACCEPT",
+        rationale="Generated synthetic fixture preview acceptance; no human editorial authority is claimed.",
+        fixture_scope="SYNTHETIC_FIXTURE",
+    )
+    artifacts = build_fixture_plan_artifacts(plan_id=plan_id, plan_revision=1,
+                                             decision=decision, refinement=refinement)
+    plan_path = output_root / "plan.json"
+    save_real_plan(artifacts, plan_path)
+
+    probe_id = {"sha256": hashlib.sha256(ffprobe.read_bytes()).hexdigest()}
+    ffmpeg_id = {"sha256": hashlib.sha256(ffmpeg.read_bytes()).hexdigest()}
+    authorization = PreviewAuthorization(
+        authorization_id=f"fixture-authorization:{args.run_id}",
+        policy_identity="local-fixture-preview",
+        scope="NON_PRODUCTION_PREVIEW",
+        plan_digest=artifacts.plan_digest,
+        source_revision_id=refinement["source_revision_id"],
+        source_sha256=source_sha256,
+        placement_digest=_canonical_sha256(artifacts.placement.to_record()),
+        mapping_digest=artifacts.mapping_digest,
+        output_root=output_root,
+        ffprobe_tool_digest=probe_id["sha256"],
+        ffmpeg_tool_digest=ffmpeg_id["sha256"],
+        tool_config_digest=tool_configuration_digest(probe_id, ffmpeg_id),
+        expires_at="2099-01-01T00:00:00Z",
+    )
+    authorization_path = output_root / "authorization.json"
+    _write_fixture_json(authorization_path, {"authorization": _json_ready(authorization)})
+
+    preview = LocalPreviewAdapter().render_preview(
+        artifacts, authorization=authorization, source_path=source,
+        output_root=output_root, ffprobe_executable=ffprobe, ffmpeg_executable=ffmpeg,
+        producer_attempt_id=f"{args.attempt_id}:producer",
+    )
+    verification = verify_preview(
+        preview, source_path=source, attempt_id=args.attempt_id,
+        plan_artifacts=artifacts, authorization=authorization,
+        probe_runner=subprocess.run, source_probe_runner=subprocess.run,
+        strict_artifact_digests=True,
+    )
+    verifier = verification.to_record()
+    qc_report = TechnicalQC.evaluate(verification, attempt_id=args.attempt_id)
+    technical_qc = qc_report.to_record()
+    verifier_path = output_root / "verifier.json"
+    technical_qc_path = output_root / "technical-qc.json"
+    _write_fixture_json(verifier_path, verifier)
+    _write_fixture_json(technical_qc_path, technical_qc)
+    receipt = build_fixture_preview_receipt(
+        plan_artifacts=artifacts, authorization=authorization, preview=preview,
+        verifier=verifier, technical_qc=technical_qc, run_id=args.run_id,
+        attempt_id=args.attempt_id, plan_ref=str(plan_path),
+        verifier_ref=str(verifier_path), technical_qc_ref=str(technical_qc_path),
+    )
+    receipt_path = save_fixture_preview_receipt(
+        receipt, Path(args.receipt_path).resolve() if args.receipt_path
+        else output_root / "preview-receipt.json", authorized_output_root=output_root)
+    assert_source_unchanged(binding)
+    status = "PASS" if verification.status == "PASS" and qc_report.status == "PASS" else "FAIL"
+    return {"scope": receipt.record["scope"], "status": status,
+            "plan_path": str(plan_path), "authorization_path": str(authorization_path),
+            "refinement_path": str(evidence_path), "preview_path": str(preview.output_path),
+            "verifier_path": str(verifier_path), "technical_qc_path": str(technical_qc_path),
+            "receipt_path": str(receipt_path), "receipt_digest": receipt.record_digest,
+            "verifier_status": verification.status,
+            "technical_qc_status": qc_report.status,
+            "plan_scope": artifacts.plan.plan_scope,
+            "principal_kind": decision.principal_kind,
+            "fixture_scope": decision.fixture_scope,
+            "production_eligible": False, "export_eligible": False}
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -185,6 +486,26 @@ def _parser() -> argparse.ArgumentParser:
     preview.add_argument("--run-id", required=True)
     preview.add_argument("--attempt-id", required=True)
     preview.add_argument("--receipt-path", default=None)
+    fixture = subparsers.add_parser("preview-fixture", help="run one generated-synthetic fixture preview chain")
+    fixture.add_argument("--source", required=True, help="local generated synthetic source path")
+    fixture.add_argument("--provenance", required=True, help="generated-media provenance sidecar JSON")
+    fixture.add_argument("--output-root", required=True, help="fixture preview output root")
+    fixture.add_argument("--ffprobe-executable", "--ffprobe", required=True)
+    fixture.add_argument("--ffmpeg-executable", "--ffmpeg", required=True)
+    fixture.add_argument("--run-id", required=True)
+    fixture.add_argument("--attempt-id", required=True)
+    fixture.add_argument("--receipt-path", default=None)
+    # Real-model/pilot inputs are declared only so this fixture command can refuse them.
+    fixture.add_argument("--pilot-authorization", default=None)
+    fixture.add_argument("--model-root", default=None)
+    fixture.add_argument("--model-identity", default=None)
+    fixture.add_argument("--model-revision", default=None)
+    fixture.add_argument("--weights-sha256", default=None)
+    fixture.add_argument("--source-snapshot-root", default=None)
+    fixture.add_argument("--max-source-bytes", type=int, default=None)
+    fixture.add_argument("--max-store-bytes", type=int, default=None)
+    fixture.add_argument("--device", default=None)
+    fixture.add_argument("--fake-embedder", action="store_true", default=False)
     return parser
 
 
@@ -482,6 +803,10 @@ def main(argv: Sequence[str] | None = None) -> int:
             result = _preview_real(args)
             print(json.dumps(result, sort_keys=True, separators=(",", ":")))
             return 0 if result.get("status") == "PASS" else 1
+        if args.command == "preview-fixture":
+            result = _preview_fixture(args)
+            print(json.dumps(result, sort_keys=True, separators=(",", ":")))
+            return 0 if result.get("status") == "PASS" else 1
         if args.command in {"index-local", "query-local", "query-multi"}:
             # Parse and gate the complete query envelope before constructing a
             # model runtime or opening the index. Reference modalities are
@@ -543,6 +868,22 @@ def main(argv: Sequence[str] | None = None) -> int:
         from .coordinator import run_vertical_slice
         local_config = None
         authorization = args.pilot_authorization
+        if args.fake_embedder:
+            # An explicit fake run must not silently absorb real-mode inputs:
+            # a caller that passes authorization/model/snapshot evidence is
+            # asking for a real run, and a synthetic PASS is not that run.
+            real_mode_inputs = {
+                "--pilot-authorization": authorization,
+                "--model-root": args.model_root,
+                "--model-identity": args.model_identity,
+                "--model-revision": args.model_revision,
+                "--weights-sha256": args.weights_sha256,
+                "--source-snapshot-root": args.source_snapshot_root,
+                "--max-source-bytes": args.max_source_bytes,
+                "--max-store-bytes": args.max_store_bytes,
+            }
+            if any(value is not None for value in real_mode_inputs.values()) or args.device != "cpu":
+                raise ValueError("FAKE_AND_REAL_MODE_INPUTS_ARE_AMBIGUOUS")
         if not args.fake_embedder:
             required = {
                 "--pilot-authorization": authorization,

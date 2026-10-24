@@ -195,17 +195,26 @@ No task promotes its own evidence class. Allowed assertion classes: `MEASURED`, 
 - [x] **G3.1.2** — Source-native PTS/timebase refinement; never nominal FPS multiplication.
 - [x] **G3.1.3** — Human decision and versioned edit-plan software foundations.
 - [x] **G3.1.4** — Non-production preview, receipt and technical QC foundations.
-- [ ] **G3.1.5 — Current end-to-end software reconciliation [P]**
-  - [ ] Trace candidate → source revision → actual measured interval → human decision → versioned plan → preview/QC receipt.
-  - [ ] Verify a single supported *synthetic* product entrypoint and list real missing end-to-end behavior.
-  - [ ] Reconcile CFR/VFR, audio/no-audio, refusal and existing ownership without adding redundant test work.
-- [ ] **G3.1.6 — Repair only demonstrated integration breaks [D: G3.1.5; C]**
-  - [ ] Preserve exact streams/PTS/timebase, source immutability, typed evidence, valid versioning and fail-closed ambiguity.
+- [x] **G3.1.5 — Current end-to-end software reconciliation [P]**
+  - [x] Trace candidate → source revision → actual measured interval → human decision → versioned plan → preview/QC receipt.
+  - [x] Verify a single supported *synthetic* product entrypoint and list real missing end-to-end behavior.
+  - [x] Reconcile CFR/VFR, audio/no-audio, refusal and existing ownership without adding redundant test work.
+  - Evidence: `docs/agent-runs/2026-10-25-four-gate-first-wave/gate3-synthetic-execution.md` §1–§5, §7
+    (baseline `main@fe2e5352a`, executed synthetic `run` slice CFR + VFR with persisted receipts;
+    H1-confirmed missing preview/QC entrypoint recorded as §4.2).
+- [x] **G3.1.6 — Repair only demonstrated integration breaks [D: G3.1.5; C]**
+  - [x] Preserve exact streams/PTS/timebase, source immutability, typed evidence, valid versioning and fail-closed ambiguity.
+  - Evidence: commits `57aba44f5` (descriptor/identity/mode refusals) and `23fa35597` + `34829bd6c`
+    plus the `PLAN_SCOPE_MISMATCH` scope guard (non-production `preview-fixture` entrypoint, §6);
+    suite `1072 passed`. Only demonstrated breaks repaired; no production/export claim.
 
 ### G3.2 — Bounded Real V1 Editorial Pilot
 - [ ] **G3.2.1 — Pilot specification and corpus separation [P]**
-  - [ ] Choose bounded local V1 source/scenarios and required reviewer decision artifacts, but do not open media without authorization.
+  - [x] Choose bounded local V1 source/scenarios and required reviewer decision artifacts, but do not open media without authorization.
+    Evidence: `docs/agent-runs/2026-10-25-four-gate-first-wave/gate3-pilot-input-spec.md` (310 lines,
+    authorization envelope, CFR/VFR × audio matrix, refusal tables, reviewer artifact set).
   - [ ] Separate Gate-3 pilot media/judgments from Gate-0 held-out label evidence.
+    A digest-set-disjointness convention is proposed in the pilot spec §4 but no registry/code exists.
 - [ ] **G3.2.2 — Authorized candidate retrieval [D: pilot acceptance; A]**
   - [ ] Bind each authentic candidate to an immutable and exact source revision.
 - [ ] **G3.2.3 — Exact editorial refinement [D: G3.2.2]**

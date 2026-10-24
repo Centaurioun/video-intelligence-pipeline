@@ -275,17 +275,22 @@ class SyntheticVerticalSliceServices:
             local_semantic_runtime: local_semantic.LocalSemanticRuntime | None = None,
             source_locator: str | None = None,
             snapshot_evidence: Mapping[str, Any] | None = None) -> Mapping[str, Any]:
-        root = Path(run_dir or (index_root / "runs" / scenario)); root.mkdir(parents=True, exist_ok=True)
+        root = Path(run_dir or (index_root / "runs" / scenario))
         raw = source.read_bytes(); source_digest = hashlib.sha256(raw).hexdigest()
-        try: descriptor = json.loads(raw).get("recipe", {})
-        except Exception: descriptor = {}
-        pts = [int(x) for x in descriptor.get("pts_ticks", [0, 40, 80, 120])]
-        tb = descriptor.get("stream", {}).get("time_base", descriptor.get("time_base", {"num": 1, "den": 25})); deltas = [b-a for a,b in zip(pts, pts[1:])]
+        # The fixture recipe is an input to a measurement, not a hint: refuse
+        # ambiguous, incomplete, non-integer, or mislabelled descriptors before
+        # any PTS is treated as a measured source-native interval, and before
+        # any output root is materialized.
+        from .synthetic_recipe import load_synthetic_recipe
+        descriptor = load_synthetic_recipe(raw, scenario=scenario)
+        root.mkdir(parents=True, exist_ok=True)
+        pts = [int(x) for x in descriptor["pts_ticks"]]
+        tb = descriptor["stream"]["time_base"]; deltas = [b-a for a,b in zip(pts, pts[1:])]
         nonuniform = len(set(deltas)) > 1
         from gate0.identity import opaque_id
         from gate0.policy import PolicyDecision
         from vip_fvs.source_adapter import inventory_source
-        revision_id = descriptor.get("fixture_id", scenario)
+        revision_id = descriptor["fixture_id"]
         policy = PolicyDecision(opaque_id("policy", {"revision": revision_id}), (revision_id,), "DISCOVER",
                                 "SYNTHETIC", ("source_manifest", "discovery_authorization"), "LOCAL_ONLY", "SOURCE_REFERENCE",
                                 "2099-01-01T00:00:00Z", None, "0" * 64, "ALLOW", True)

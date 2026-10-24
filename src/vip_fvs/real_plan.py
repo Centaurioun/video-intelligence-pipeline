@@ -230,11 +230,19 @@ def _construct_real_plan(*, plan_id: str, plan_revision: int, placement: Timelin
                          evidence_digest: str,
                          supersedes: str | None = None,
                          derived_from_refs: list[str] | None = None,
-                         prior_revision: Any | None = None) -> EditPlanRevision:
-    """Construct a REAL plan using Gate-3's imported production predicate."""
+                         prior_revision: Any | None = None,
+                         plan_scope: str = "REAL") -> EditPlanRevision:
+    """Construct a REAL or fixture plan through Gate-3's own constructor.
+
+    ``plan_scope`` defaults to ``REAL`` so every historical REAL call site stays
+    byte-identical; the fixture bridge is the only caller that passes
+    ``SYNTHETIC_FIXTURE``.
+    """
+    if plan_scope not in ("REAL", "SYNTHETIC_FIXTURE"):
+        raise ValueError("invalid plan_scope")
     return EditPlanRevision(
         plan_id, plan_revision, [placement], {refinement_id: refinement},
-        {refinement_id: projected}, source_revision_ids, plan_scope="REAL",
+        {refinement_id: projected}, source_revision_ids, plan_scope=plan_scope,
         supersedes=supersedes, derived_from_refs=list(derived_from_refs or ()),
         prior_revision=prior_revision,
         pinned_evidence_digests={refinement_id: evidence_digest},
@@ -356,6 +364,114 @@ def build_real_edit_plan(bundle: ReviewBundle, decision: HumanDecisionArtifact, 
             pinned_evidence_digests={rid: ref["evidence_digest"]},
         )
     return RealPlanArtifacts(plan, placement, mapping, projected, plan.digest, placement_digest, mapping.record_digest)
+
+
+def build_fixture_plan_artifacts(*, plan_id: str, plan_revision: int,
+                                 decision: EditorialDecision,
+                                 refinement: Mapping[str, Any],
+                                 prior_revision: EditPlanRevision | None = None) -> RealPlanArtifacts:
+    """Build a SYNTHETIC_FIXTURE plan from generated-media measured evidence only.
+
+    This is the fixture-only sibling of :func:`build_real_edit_plan`.  It never
+    reads a ``ReviewBundle``/``HumanDecisionArtifact`` and never claims human
+    editorial authority: the decision must be a ``SYNTHETIC_HUMAN`` decision
+    carrying ``fixture_scope="SYNTHETIC_FIXTURE"``, and the refinement must be a
+    MEASURED, binding-eligible, evidence-digest-pinned record.
+    """
+    if (not isinstance(plan_id, str) or not plan_id.strip()
+            or isinstance(plan_revision, bool) or not isinstance(plan_revision, int)
+            or plan_revision < 1):
+        raise ValueError("FIXTURE_PLAN_IDENTITY_INVALID")
+    if plan_revision == 1:
+        if prior_revision is not None:
+            raise ValueError("FIXTURE_PLAN_REVISION_1_CANNOT_HAVE_PRIOR_REVISION")
+    elif prior_revision is None:
+        raise ValueError("FIXTURE_PLAN_REVISION_AFTER_1_REQUIRES_IMMEDIATE_PRIOR_REVISION")
+    else:
+        if not isinstance(prior_revision, EditPlanRevision):
+            raise ValueError("FIXTURE_PRIOR_REVISION_MUST_BE_AN_EDIT_PLAN_REVISION")
+        if prior_revision.plan_revision != plan_revision - 1:
+            raise ValueError("FIXTURE_PRIOR_REVISION_MUST_IMMEDIATELY_PRECEDE_THIS_REVISION")
+        if prior_revision.plan_id != plan_id:
+            raise ValueError("FIXTURE_PRIOR_REVISION_MUST_SHARE_PLAN_ID")
+        if prior_revision.plan_scope != "SYNTHETIC_FIXTURE":
+            raise ValueError("FIXTURE_PRIOR_REVISION_SCOPE_MISMATCH")
+    if not isinstance(decision, EditorialDecision):
+        raise ValueError("FIXTURE_DECISION_REQUIRED: an EditorialDecision is required")
+    if decision.principal_kind != "SYNTHETIC_HUMAN" or decision.fixture_scope != "SYNTHETIC_FIXTURE":
+        raise ValueError("FIXTURE_DECISION_REQUIRED: a SYNTHETIC_HUMAN decision scoped SYNTHETIC_FIXTURE is required")
+    if decision.decision_class != "ACCEPT":
+        raise ValueError("FIXTURE_DECISION_CLASS_INVALID")
+    if not isinstance(refinement, Mapping):
+        raise ValueError("FIXTURE_REFINEMENT_REQUIRED")
+    rid = refinement.get("refinement_id")
+    if not isinstance(rid, str) or not rid:
+        raise ValueError("FIXTURE_REFINEMENT_REQUIRED")
+    if decision.decided_on_refinement != rid:
+        raise ValueError("FIXTURE_DECISION_REFINEMENT_MISMATCH")
+    if decision.decided_on_revision != plan_revision:
+        raise ValueError("FIXTURE_DECISION_REVISION_MISMATCH")
+    full = dict(refinement)
+    if full.get("evidence_class") != "MEASURED":
+        raise ValueError("FIXTURE_REFINEMENT_NOT_MEASURED")
+    if _gate3_refinement.is_binding_eligible(full) is not True:
+        raise ValueError("FIXTURE_REFINEMENT_NOT_BINDING")
+    interval = full.get("source_pts_interval")
+    start = interval.get("start") if isinstance(interval, Mapping) else None
+    end = interval.get("end") if isinstance(interval, Mapping) else None
+    if (not isinstance(interval, Mapping) or interval.get("time_domain") != "source_pts"
+            or interval.get("endpoint_semantics") != "half_open"
+            or isinstance(start, bool) or not isinstance(start, int)
+            or isinstance(end, bool) or not isinstance(end, int) or end <= start):
+        raise ValueError("FIXTURE_REFINEMENT_INTERVAL_INVALID")
+    timebase = full.get("timebase")
+    if not isinstance(timebase, Mapping) or set(timebase) != {"num", "den"}:
+        raise ValueError("FIXTURE_REFINEMENT_TIMEBASE_INVALID")
+    for name in ("num", "den"):
+        value = timebase[name]
+        if isinstance(value, bool) or not isinstance(value, int) or value <= 0:
+            raise ValueError("FIXTURE_REFINEMENT_TIMEBASE_INVALID")
+    declared_base = full.get("time_base")
+    if declared_base is not None and dict(declared_base) != dict(timebase):
+        raise ValueError("FIXTURE_REFINEMENT_TIMEBASE_INVALID")
+    for name, expected in (("start_ticks", start), ("end_ticks", end)):
+        if name in full and full[name] != expected:
+            raise ValueError("FIXTURE_REFINEMENT_INTERVAL_INVALID")
+    evidence_digest = full.get("evidence_digest")
+    if (not isinstance(evidence_digest, str) or len(evidence_digest) != 64
+            or any(c not in "0123456789abcdef" for c in evidence_digest)):
+        raise ValueError("FIXTURE_REFINEMENT_EVIDENCE_REQUIRED")
+    source_revision_id = full.get("source_revision_id")
+    source_revision_ids = [source_revision_id] if isinstance(source_revision_id, str) and source_revision_id else []
+    mapping = SourceTimelineMapping(
+        "mapping-" + plan_id, rid, timebase["num"], timebase["den"], start, end,
+        TimelineDomain(plan_id + "-timeline", TimeBase(timebase["num"], timebase["den"])),
+        -start, 1, 1,
+    )
+    placement = TimelinePlacement("placement-" + plan_id, plan_id, plan_revision, rid, decision.decision_id,
+                                  "V1", 0, 0, end - start, mapping.mapping_id, mapping.timeline_domain)
+    placement_digest = _digest(placement.to_record())
+    if prior_revision is None:
+        plan = _construct_real_plan(
+            plan_id=plan_id, plan_revision=plan_revision, placement=placement,
+            refinement_id=rid, refinement=full, projected=decision,
+            source_revision_ids=source_revision_ids,
+            evidence_digest=evidence_digest,
+            plan_scope="SYNTHETIC_FIXTURE",
+        )
+    else:
+        from gate3.plan import new_revision
+
+        plan = new_revision(
+            prior_revision,
+            placements=[placement],
+            pinned_refinements={rid: full},
+            pinned_decisions={rid: decision},
+            source_revision_ids=source_revision_ids or list(prior_revision.source_revision_ids),
+            pinned_evidence_digests={rid: evidence_digest},
+        )
+    return RealPlanArtifacts(plan, placement, mapping, decision, plan.digest,
+                             placement_digest, mapping.record_digest)
 
 
 def build_real_edit_plan_from_selections(selections: list[RealPlanSelection] | tuple[RealPlanSelection, ...], *,
@@ -648,7 +764,9 @@ def _load_multi_record(record: Mapping[str, Any]) -> RealPlanArtifacts:
     for d in raw_decisions:
         decisions.append(EditorialDecision(d["decision_id"], d["principal_kind"], d["principal_ref"],
             d["decided_on_refinement"], d["decided_on_revision"], d["decision_class"], d["rationale"],
-            d.get("options_considered", []), accepted_sub_interval_ref=d.get("accepted_sub_interval_ref")))
+            d.get("options_considered", []), accepted_sub_interval_ref=d.get("accepted_sub_interval_ref"),
+            presentation_manifest_ref=d.get("presentation_manifest_ref"),
+            fixture_scope=d.get("fixture_scope")))
     refinements = plan_record["pinned_refinements"]
     pinned_decisions = plan_record["pinned_decisions"]
     if set(refinements) != set(pinned_decisions) or len(refinements) != len(placements):
@@ -760,8 +878,11 @@ def load_real_plan(path: str | os.PathLike[str]) -> RealPlanArtifacts:
     mapping = SourceTimelineMapping(m["mapping_id"], m["source_refinement_id"], m["source_timebase_num"], m["source_timebase_den"], m["source_start_pts"], m["source_end_pts"], TimelineDomain(domain["domain_id"], TimeBase(tb["num"], tb["den"]), domain["domain_name"]), m["offset_ticks"], m["scale_num"], m["scale_den"], m["record_digest"])
     p = record["placement"]; ptb = p["timeline_domain"]["time_base"]
     placement = TimelinePlacement(p["placement_id"], p["plan_id"], p["plan_revision"], p["source_interval_ref"], p["editorial_decision_ref"], p["track"], p["order_index"], p["timeline_start_ticks"], p["timeline_end_ticks"], p["mapping_artifact_ref"], TimelineDomain(p["timeline_domain"]["domain_id"], TimeBase(ptb["num"], ptb["den"]), p["timeline_domain"].get("domain_name", "timeline_time")))
-    d = record["projected_decision"]; projected = EditorialDecision(d["decision_id"], d["principal_kind"], d["principal_ref"], d["decided_on_refinement"], d["decided_on_revision"], d["decision_class"], d["rationale"], d.get("options_considered", []), accepted_sub_interval_ref=d.get("accepted_sub_interval_ref"))
+    d = record["projected_decision"]; projected = EditorialDecision(d["decision_id"], d["principal_kind"], d["principal_ref"], d["decided_on_refinement"], d["decided_on_revision"], d["decision_class"], d["rationale"], d.get("options_considered", []), accepted_sub_interval_ref=d.get("accepted_sub_interval_ref"), presentation_manifest_ref=d.get("presentation_manifest_ref"), fixture_scope=d.get("fixture_scope"))
     pr = record["plan"]; rid = next(iter(pr["pinned_refinements"]))
+    readback_scope = pr.get("plan_scope", "REAL")
+    if readback_scope not in ("REAL", "SYNTHETIC_FIXTURE"):
+        raise ValueError("invalid plan_scope")
     plan = _construct_real_plan(
         plan_id=pr["plan_id"], plan_revision=pr["plan_revision"],
         placement=placement, refinement_id=rid,
@@ -769,6 +890,7 @@ def load_real_plan(path: str | os.PathLike[str]) -> RealPlanArtifacts:
         source_revision_ids=pr["source_revision_ids"],
         evidence_digest=pr["pinned_evidence_digests"][rid],
         supersedes=raw_supersedes, derived_from_refs=raw_derived,
+        plan_scope=readback_scope,
     )
     if plan.to_record() != record["plan"]: raise ValueError("plan readback mismatch")
     if record["plan_digest"] != plan.digest: raise ValueError("plan digest mismatch")
@@ -794,5 +916,5 @@ def load_real_plan(path: str | os.PathLike[str]) -> RealPlanArtifacts:
 
 
 __all__ = ["SourceTimelineMapping", "RealPlanArtifacts", "RealPlanLineage", "RealPlanSelection", "to_gate3_editorial_decision",
-           "build_real_edit_plan", "build_real_edit_plan_from_selections", "build_real_edit_plan_with_lineage",
+           "build_real_edit_plan", "build_fixture_plan_artifacts", "build_real_edit_plan_from_selections", "build_real_edit_plan_with_lineage",
            "build_real_edit_plan_from_selections_with_lineage", "rebind_real_plan_selections", "save_real_plan", "load_real_plan"]
