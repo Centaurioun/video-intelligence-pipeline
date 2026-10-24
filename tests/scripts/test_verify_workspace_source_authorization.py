@@ -3586,20 +3586,6 @@ def test_mutation_inventory_fails_closed_on_git_error_or_malformed_output():
             raise AssertionError("Git error or malformed path output was accepted")
 
 
-if __name__ == "__main__":
-    fns = [v for k, v in sorted(globals().items())
-           if k.startswith("test_") and callable(v)]
-    failed = 0
-    for fn in fns:
-        try:
-            fn()
-            print(f"PASS {fn.__name__}")
-        except Exception as exc:  # noqa: BLE001
-            failed += 1
-            print(f"FAIL {fn.__name__}: {exc}")
-    cleanup()
-    print(f"{len(fns) - failed}/{len(fns)} passed")
-    sys.exit(1 if failed else 0)
 V2_PACKET_SCHEMA_PATH = (
     f"{AUTH_DIR}/schemas/root-h-mutation-task-packet.v2.schema.json"
 )
