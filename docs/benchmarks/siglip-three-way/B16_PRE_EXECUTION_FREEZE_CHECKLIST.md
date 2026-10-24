@@ -1,7 +1,7 @@
 # Benchmark Pre-Execution Freeze Checklist
 
 **Information state:** `TEMPLATE` + `NOT_AUTHORIZED_FOR_EXECUTION`
-**Repair revision:** r2 documentation-repair candidate (BQ register run-20261020-root-d-gate1-prep-repair)
+**Repair revision:** r8 documentation-repair candidate (R5 docs-stream repair; BQ register run-20261020-root-d-gate1-prep-repair)
 **Repair overlay:** R5 DECISION_MATRIX docs-stream repair set (M-01..M-05, S-01..S-05 consolidated freeze fields and provisional-decision table); pack state `REPAIRED_PROPOSED`, still `NOT_AUTHORIZED_FOR_EXECUTION`
 
 ## Purpose
@@ -56,8 +56,8 @@ Completing this checklist does **not** authorize protected-media execution; the 
 - [ ] **D08** Judgment field set and `relevance_grade_source` values are frozen.
 - [ ] **D09** Judgment join spec is frozen (pool depth 20, unjudged rule, effective-judgment rule, `hit_id` alias).
 - [ ] **D10** Annotation staffing receipt is frozen: the minimum independent reviewer count is met (`min_independent_reviewers` = 2 hard minimum), and every annotator's qualification/calibration status, TR+EN language competence, dance-domain familiarity, independence attestation, and conflict-of-interest declaration is recorded; `annotation_staffing_receipt_digest` frozen (M-02, M-03). Falling below the minimum forces `ANNOTATION_QUALITY_BLOCKED`.
-- [ ] **D11** Annotation quality acceptance gate is frozen and passed: Krippendorff alpha (ordinal) over pre-adjudication 0–3 grades is >= `iaa_acceptance_floor` overall and per language; `adjudicated_dispute_share` = 1.00; `adjudicated_pooled_item_share` >= `adjudicated_share_floor`; `pair_binary_agreement` >= `pair_consistency_floor` for every matched TR/EN pair (M-01, M-02, M-04). A gate failure sets `annotation_quality_status = ANNOTATION_QUALITY_BLOCKED`, which blocks this checklist (`BLOCKED_DO_NOT_RUN`) and forbids any winner metric.
-- [ ] **D12** Translation-equivalence attestation is frozen for every matched TR/EN pair (`translation_equivalence_status`, `translation_equivalence_attestation`, `pair_translation_notes`); a pair without attestation or without pair-consistency evidence is `NOT_APPLICABLE_UNATTESTED` and cannot support the B13 Step 9 guardrail or any cross-language claim (S-02).
+- [ ] **D11** Annotation quality acceptance gate is frozen and passed: Krippendorff alpha (ordinal) over pre-adjudication 0–3 grades is >= `iaa_acceptance_floor` overall and per language; `adjudicated_dispute_share` = 1.00; `adjudicated_pooled_item_share` >= `adjudicated_share_floor`; `pair_binary_agreement` >= `pair_consistency_floor` for every matched TR/EN pair (M-01, M-02, M-04). A gate failure sets `annotation_quality_status = ANNOTATION_QUALITY_BLOCKED`, which blocks this checklist (`BLOCKED_DO_NOT_RUN`) and forbids any winner metric. A pair below `pair_consistency_floor` is this annotation-quality failure, recorded as `pair_consistency_status = PAIR_CONSISTENCY_WARNING`; that warning is the failure status, not an alternative outcome, and it is distinct from `NOT_APPLICABLE_UNATTESTED` (D12).
+- [ ] **D12** Translation-equivalence attestation is frozen for every matched TR/EN pair (`translation_equivalence_status`, `translation_equivalence_attestation`, `pair_translation_notes`); a pair with missing or incomplete attestation or pair-consistency evidence is `NOT_APPLICABLE_UNATTESTED` and cannot support the B13 Step 9 guardrail or any cross-language claim, while measured agreement below `pair_consistency_floor` is instead the D11 annotation-quality failure (S-02).
 
 ## E. Metrics and Statistical Freeze
 
@@ -86,7 +86,7 @@ Completing this checklist does **not** authorize protected-media execution; the 
 - [ ] **F10** `ENVELOPE_EQUAL` is evaluated for all three pairs and `envelope_mismatches` is empty, or cost non-comparability is pre-declared. Envelope strictness is `PROVISIONAL_DESIGN` + `OWNER_DECISION_PENDING` (V2); frozen at B16 pre-execution freeze after real corpus/model evidence.
 - [ ] **F11** The provisional operating envelope object is frozen in the receipt with the B10 v3 vocabulary and every unmeasurable field present as `null` + reason.
 - [ ] **F12** The single deterministic `ENVELOPE_MISMATCH` rule is frozen (B13 Step 10): it voids only the operational-cost comparison and cost-tier assignment, is not by itself an inconclusive outcome, and any selection made without the cost comparison requires a recorded non-cost justification. No second definition of the rule exists (S-03).
-- [ ] **F13** Every practical-equivalence band is frozen strictly wider than one query (`success5_band` = max(0.05, 2/N) at the frozen count); a band <= one query is invalid and must not be frozen (S-05, M-10).
+- [ ] **F13** The Success@5 and Success@1 practical-equivalence bands are frozen strictly wider than one query (`success5_band` and `success1_band` = max(0.05, 2/N) at the frozen counts); a Success@5 or Success@1 band <= one query is invalid and must not be frozen. The nDCG@10 band (`ndcg10_band` = 0.03) and the Turkish Success@5 guardrail band (`turkish_success5_guardrail_band` = max(0.05, 1/N)) keep exactly the floors B13 Step 3 defines and are not query-resolution bands (S-05, M-10).
 
 ## G. Performance Protocol Freeze
 
@@ -177,7 +177,7 @@ frame_extraction_manifest_digest:
 digest_algorithm:
 canonicalization_version:
 relevance_protocol_digest:
-annotation_min_independent_reviewers:
+min_independent_reviewers:
 annotation_staffing_receipt_digest:
 annotation_quality_status:
 iaa_metric:
@@ -228,16 +228,16 @@ common_success5_denominator_by_pair:
 common_success1_denominator_by_pair:
 common_turkish_denominator_by_pair:
 common_success5_query_count:
-success5_equivalence_band:
+success5_band:
 mde_success5:
 mde_method:
 mde_alpha:
 mde_power:
 common_success1_query_count:
-success1_equivalence_band:
-ndcg10_equivalence_band:
-editorial_usefulness_equivalence_band:
-irrelevant10_equivalence_band:
+success1_band:
+ndcg10_band:
+editorial_usefulness_band:
+irrelevant10_band:
 common_turkish_query_count:
 turkish_success5_guardrail_band:
 three_arm_ineligibility_rule:
@@ -309,7 +309,7 @@ Additional provisional parameters introduced by the R5 repair overlay (also `PRO
 Choose exactly one:
 
 - [ ] `FROZEN_AND_READY_FOR_AUTHORIZED_EXECUTION`
-- [x] `BLOCKED_DO_NOT_RUN` — checked by the r4 documentation-repair candidate: provisional Owner decisions
+- [x] `BLOCKED_DO_NOT_RUN` — checked by the r8 documentation-repair candidate (R5 docs-stream repair round): provisional Owner decisions
   remain pending, no pre-execution freeze is performed, and no execution is authorized.
 
 Any `PROVISIONAL_DESIGN`/`OWNER_DECISION_PENDING` field present forces `BLOCKED_DO_NOT_RUN`; a field may only be promoted out of that state by an explicit owner decision recorded before the freeze. Any substantive change to a frozen field after this point creates a new benchmark version and requires affected candidate arms to be rerun consistently.

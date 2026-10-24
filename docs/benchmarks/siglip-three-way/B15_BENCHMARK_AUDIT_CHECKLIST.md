@@ -83,7 +83,7 @@ Note: the `selected_stream` value domain is `PROVISIONAL_DESIGN` + `OWNER_DECISI
 - [ ] E12 annotation quality acceptance gate passed: `annotation_quality_status` = `GATE_PASSED`, Krippendorff alpha meets `iaa_acceptance_floor` overall and per language, `adjudicated_dispute_share` = 1.00, `adjudicated_pooled_item_share` meets `adjudicated_share_floor` (M-01, M-02).
 - [ ] E13 annotation staffing receipt present with minimum independent reviewer count, qualification/calibration, TR+EN language competence, independence attestation, and conflict-of-interest declarations (M-03).
 - [ ] E14 TR/EN intra-pair annotation-consistency diagnostic computed and compared with `pair_consistency_floor` (M-04).
-- [ ] E15 every matched pair used for the cross-language guardrail has a translation-equivalence attestation and pair-consistency evidence; unattested pairs are `NOT_APPLICABLE_UNATTESTED` and were not used (S-02).
+- [ ] E15 every matched pair used for the cross-language guardrail has a translation-equivalence attestation and computable pair-consistency evidence; pairs missing either are `NOT_APPLICABLE_UNATTESTED` and were not used, and measured agreement below `pair_consistency_floor` failed the annotation-quality gate (S-02).
 
 ## F. Metrics Integrity
 

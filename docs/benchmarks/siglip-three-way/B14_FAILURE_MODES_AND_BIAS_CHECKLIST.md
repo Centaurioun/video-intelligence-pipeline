@@ -66,7 +66,7 @@ Any unresolved Critical issue blocks a winner decision.
 - [ ] D11 The minimum independent reviewer count was met, and the adjudicated-share floor was applied (`adjudicated_dispute_share` = 1.00; `adjudicated_pooled_item_share` >= `adjudicated_share_floor`) (M-02).
 - [ ] D12 Every annotator's qualification/calibration, TR+EN language competence, independence attestation, and conflict-of-interest declaration is recorded in the staffing receipt (M-03).
 - [ ] D13 The TR/EN intra-pair annotation-consistency diagnostic was computed (`pair_binary_agreement` / graded mean absolute difference against `pair_consistency_floor`) (M-04).
-- [ ] D14 Translation equivalence is attested for every matched pair before any cross-language guardrail is used; unattested pairs are `NOT_APPLICABLE_UNATTESTED` (S-02).
+- [ ] D14 Translation equivalence is attested for every matched pair before any cross-language guardrail is used; pairs with missing or incomplete attestation/evidence are `NOT_APPLICABLE_UNATTESTED`, while measured pair agreement below `pair_consistency_floor` is an annotation-quality failure (`ANNOTATION_QUALITY_BLOCKED`, D10) (S-02).
 
 ## E. Metric Bias
 
@@ -81,7 +81,7 @@ Any unresolved Critical issue blocks a winner decision.
 - [ ] E09 Actual denominator-derived practical-equivalence/guardrail bands were frozen in B16 before comparative interpretation.
 - [ ] E10 Bootstrap resampling used `analysis_cluster_id`, preserving matched-language pairs within clusters.
 - [ ] E11 `mde_success5` was computed from the frozen counts and is <= `success5_band`; differences inside ±`mde_success5` are reported as `INDETERMINATE_PRECISION` (S-05).
-- [ ] E12 Practical-equivalence bands are reported as governance thresholds, never as statistical significance; every band is strictly wider than one query (S-05).
+- [ ] E12 Practical-equivalence bands are reported as governance thresholds, never as statistical significance. The Success@5 and Success@1 bands are strictly wider than one query (`success5_band` / `success1_band` = max(0.05, 2/N)); the nDCG@10 band (`ndcg10_band` = 0.03) and the Turkish guardrail band (`turkish_success5_guardrail_band` = max(0.05, 1/N)) keep exactly the floors B13 defines and are not query-resolution bands (S-05).
 
 ## F. Operational Benchmark Bias
 

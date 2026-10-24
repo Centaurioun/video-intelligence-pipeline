@@ -232,16 +232,16 @@ The matched Turkish/English concept pairs share one `analysis_cluster_id` (B03),
 - `pair_binary_agreement`: proportion of those items whose binary relevance (grade >= 2) agrees between the TR and EN judgments;
 - `pair_graded_mean_absolute_difference`: mean absolute difference between the two grades.
 
-The diagnostic is mandatory for every matched pair and is recorded in the judgment-set report and the B16 receipt. Each pair must meet `pair_consistency_floor` (the binary-agreement floor; `PROVISIONAL_DESIGN` + `OWNER_DECISION_PENDING`; proposed `0.80`; frozen at B16). A pair below the floor is `PAIR_CONSISTENCY_WARNING`; if that pair is used for the Turkish/English comparison, the run outcome is at minimum `QUALITY_CONFLICTED` (B13 Step 9), never a clean `SELECT_*`.
+The diagnostic is mandatory for every matched pair and is recorded in the judgment-set report and the B16 receipt. Each pair must meet `pair_consistency_floor` (the binary-agreement floor; `PROVISIONAL_DESIGN` + `OWNER_DECISION_PENDING`; proposed `0.80`; frozen at B16). This is an **annotation-quality condition, not a guardrail-applicability condition.** A measured `pair_binary_agreement` below `pair_consistency_floor` is recorded as `pair_consistency_status = PAIR_CONSISTENCY_WARNING` for that pair and fails the annotation-quality gate: `annotation_quality_status = ANNOTATION_QUALITY_BLOCKED`, with the same fail action as the agreement threshold above (no metric, no `SELECT_*`, B16 `BLOCKED_DO_NOT_RUN`). The warning status is the receipt record of that failure, not an alternative outcome. A pair whose attestation or pair-consistency evidence is *missing or incomplete* (rather than measured below floor) is the separate condition handled in the attestation section below: `NOT_APPLICABLE_UNATTESTED`.
 
 ### Translation-equivalence attestation for cross-language use
 
 No cross-language guardrail (B13 Step 9) and no Turkish-vs-English quality claim may be applied unless the freeze receipt contains both:
 
 1. `translation_equivalence_attestation` — a per-`concept_pair_id` attestation that the TR and EN wordings express the same visual intent, including translator role/identity, the forward translation, an independent back-translation, and the adjudicated equivalence resolution;
-2. `pair_consistency_evidence` — the paired-agreement evidence above, meeting `pair_consistency_floor`.
+2. `pair_consistency_evidence` — the paired-agreement evidence above, present and computable (the floor itself is enforced by the annotation-quality gate above).
 
-If either artifact is missing, incomplete, or below floor, the guardrail state is `NOT_APPLICABLE_UNATTESTED`: it may neither block nor promote any candidate, and if the guardrail would have been load-bearing for the selected outcome, the run outcome is `INCONCLUSIVE_NEW_BENCHMARK_REQUIRED`. Both artifacts are digested and frozen at B16.
+If either artifact is **missing or incomplete**, the guardrail state is `NOT_APPLICABLE_UNATTESTED`: it may neither block nor promote any candidate, and if the guardrail would have been load-bearing for the selected outcome, the run outcome is `INCONCLUSIVE_NEW_BENCHMARK_REQUIRED`. If the attestation and evidence are present but the measured paired agreement is below `pair_consistency_floor`, the annotation-quality gate above has already failed (`ANNOTATION_QUALITY_BLOCKED`), so the guardrail is unavailable and no winner metric is computable. Both artifacts are digested and frozen at B16.
 
 ## Adjudication
 

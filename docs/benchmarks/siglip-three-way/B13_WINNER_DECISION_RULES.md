@@ -93,8 +93,8 @@ If an eligible denominator is zero, the corresponding comparison is not computab
 
 Secondary metric guidance:
 
-- top-5 editorial usefulness mean on 0–3 scale: ±0.15;
-- Irrelevant@10: ±0.03;
+- top-5 editorial usefulness mean on 0–3 scale: `editorial_usefulness_band` = 0.15;
+- Irrelevant@10: `irrelevant10_band` = 0.03;
 - `Recall@5/10` (eligible query counts reported) and `Irrelevant@5` (fixed-denominator share of grade-0 results in the top 5) are reported as secondary/diagnostic metrics; no practical-equivalence band is fixed for them in this version and they never select a winner (`B07` §Recall@K; §Irrelevant-Result Burden).
 
 These are project governance thresholds, not universal scientific constants.
@@ -264,7 +264,9 @@ The Turkish Success@5 guardrail may be evaluated **only** when the freeze receip
 - `translation_equivalence_attestation` — the per-`concept_pair_id` TR/EN equivalence attestation (forward translation, independent back-translation, adjudicated resolution; B05), and
 - `pair_consistency_evidence` — the paired TR/EN annotation-agreement evidence meeting `pair_consistency_floor` (B05).
 
-If either artifact is missing, incomplete, or below floor, `guardrail_state = NOT_APPLICABLE_UNATTESTED`: the guardrail may neither block nor promote any candidate. If the guardrail would have been load-bearing for the selected outcome, the outcome is `INCONCLUSIVE_NEW_BENCHMARK_REQUIRED`; the run is never presented as a clean cross-language `SELECT_*`.
+If either artifact is **missing or incomplete**, `guardrail_state = NOT_APPLICABLE_UNATTESTED`: the guardrail may neither block nor promote any candidate. If the guardrail would have been load-bearing for the selected outcome, the outcome is `INCONCLUSIVE_NEW_BENCHMARK_REQUIRED`; the run is never presented as a clean cross-language `SELECT_*`.
+
+If the attestation and evidence are present but the measured paired agreement is below `pair_consistency_floor`, this is **not** an applicability failure: B05 has already failed the annotation-quality gate (`annotation_quality_status = ANNOTATION_QUALITY_BLOCKED`), so `B16` is `BLOCKED_DO_NOT_RUN`, no winner metric is computable, and this guardrail is not evaluated. The two conditions have one consequence each; `PAIR_CONSISTENCY_WARNING` is the B05 receipt status of the second and not a third outcome.
 
 ### Guardrail rule
 

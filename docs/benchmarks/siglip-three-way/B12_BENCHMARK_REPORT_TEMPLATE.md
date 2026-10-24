@@ -3,7 +3,7 @@
 **Report state:** `TEMPLATE` + `NOT_AUTHORIZED_FOR_EXECUTION`
 **Benchmark execution authorization:** not implied by this template.
 
-**Repair revision:** r2 documentation-repair candidate (BQ register run-20261020-root-d-gate1-prep-repair)
+**Repair revision:** r8 documentation-repair candidate (R5 docs-stream repair; BQ register run-20261020-root-d-gate1-prep-repair)
 **Repair overlay:** R5 DECISION_MATRIX docs-stream repair set (annotation-quality, disjointness/duplicate-control, MDE and sensitivity reporting); pack state `REPAIRED_PROPOSED`, still `NOT_AUTHORIZED_FOR_EXECUTION`
 
 ## 1. Executive Decision
@@ -63,7 +63,7 @@ A4 (samples per source), A5 (maximum source share), A6 (total sample count), and
 
 Record from the completed B16 receipt:
 
-- `annotation_min_independent_reviewers` and the actual annotator count;
+- `min_independent_reviewers` and the actual annotator count;
 - `annotation_staffing_receipt_digest` and a summary of qualification/calibration, TR+EN language competence, dance-domain familiarity, independence attestation, and conflict-of-interest declarations;
 - `annotation_quality_status` (`GATE_PASSED` / `ANNOTATION_QUALITY_BLOCKED`);
 - `iaa_metric` (Krippendorff alpha, ordinal), `iaa_acceptance_floor`, and observed alpha overall / TR / EN;
@@ -205,15 +205,6 @@ Summarize:
 - proportion of top-5 hits with usefulness >=2;
 - common reasons for semantically relevant but editorially weak results;
 - blinded reviewer limitations and adjudicator blinding.
-- the `NOT_APPLICABLE_UNATTESTED` pairs, if any, and confirm they were excluded from cross-language guardrail use.
-
-Summarize:
-
-- top-5 usefulness distribution;
-- top-5 usefulness median;
-- proportion of top-5 hits with usefulness >=2;
-- common reasons for semantically relevant but editorially weak results;
-- blinded reviewer limitations.
 
 ## 11. Performance / Resource Results
 
@@ -274,10 +265,10 @@ Do not omit failed attempts from the narrative.
 Record the mandatory B13 Step 11 sensitivity checks:
 
 - `leave_one_query_sensitivity_trigger` (`SENSITIVITY_TRIGGER_FIRED` / `SENSITIVITY_TRIGGER_NOT_FIRED` / `SENSITIVITY_NOT_RUN`);
-- `sensitivity_units[]` — every single source, query, category, language slice, and pooled-vs-exhaustive split tested;
-- `sensitivity_flip_count` and `sensitivity_flip_units[]`.
+- `sensitivity_units[]` — the units tested: every single `query_id` removal and every single `pseudonymous_source_id` removal (the trigger scope), plus the diagnostic category, language-slice and pooled-vs-exhaustive splits;
+- `sensitivity_flip_count` and `sensitivity_flip_units[]` — the query/source removals that changed the final outcome.
 
-A single-unit flip makes the final outcome `INCONCLUSIVE_NEW_BENCHMARK_REQUIRED`; `SENSITIVITY_NOT_RUN` is valid only when the outcome is already `INCONCLUSIVE_*`. State that reduced denominators used by the sensitivity checks were never written into the receipt.
+Trigger scope follows B13 Step 11 exactly: only a single-query or single-source removal can fire `SENSITIVITY_TRIGGER_FIRED`, and any such flip makes the final outcome `INCONCLUSIVE_NEW_BENCHMARK_REQUIRED`. Category, language-slice and pooled-vs-exhaustive sensitivity are reported diagnostics; they do not by themselves change the outcome. `SENSITIVITY_NOT_RUN` is valid only when the outcome is already `INCONCLUSIVE_*`. State that reduced denominators used by the sensitivity checks were never written into the receipt.
 
 ## 13. Bias / Failure Audit
 
@@ -300,7 +291,8 @@ Record:
 5. secondary/diagnostic evidence;
 6. final outcome;
 7. `ENVELOPE_MISMATCH` handling under the single B13 Step 10 rule (cost comparison voided only; not by itself inconclusive; any non-cost selection justification recorded);
-8. `leave_one_query_sensitivity_trigger` and whether any single-unit flip forced `INCONCLUSIVE_NEW_BENCHMARK_REQUIRED`.
+8. `leave_one_query_sensitivity_trigger` and whether any single query/source flip forced `INCONCLUSIVE_NEW_BENCHMARK_REQUIRED`;
+9. `guardrail_state = NOT_APPLICABLE_UNATTESTED` pairs, if any, and confirmation that they were excluded from cross-language guardrail use.
 
 Do not invent a new tie-breaker here. If the outcome depends on a comparison voided by `ENVELOPE_MISMATCH`, the outcome is `INCONCLUSIVE_NEW_BENCHMARK_REQUIRED`.
 
