@@ -1,0 +1,108 @@
+{
+  "schema_version": "execution-root-task-packet.v1",
+  "task_id": "ROOT-H-AUTHORIZED-FINAL-20261024",
+  "portfolio_id": "execution-portfolio-20260924-v1",
+  "root_id": "root-h-authorized-final-20261024",
+  "goal_id": "goal-20261024-root-h-authorized-final",
+  "branch": "implementation/deepseek-root-h-authorized-final-20261024",
+  "root_branch": "implementation/deepseek-root-h-authorized-final-20261024",
+  "base_sha": "17edacbe64983ae284f09a8386377200bf538ec3",
+  "root_base_sha": "17edacbe64983ae284f09a8386377200bf538ec3",
+  "substantive_base_sha": "17edacbe64983ae284f09a8386377200bf538ec3",
+  "initial_head_sha": "17edacbe64983ae284f09a8386377200bf538ec3",
+  "root_initial_head_sha": "17edacbe64983ae284f09a8386377200bf538ec3",
+  "implementation_base_sha": "17edacbe64983ae284f09a8386377200bf538ec3",
+  "mutation_base_sha": "17edacbe64983ae284f09a8386377200bf538ec3",
+  "mutation_base_schema": "root-h-mutation-base.v2",
+  "mutation_base_schema_path": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/schemas/root-h-mutation-task-packet.v2.schema.json",
+  "mutation_base_selection": {
+    "observation_id": "obs-root-h-authorized-final-20261024-canonical-main-v1",
+    "observation_record_path": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/root-h-mutation-base-observation-root-h-authorized-final-20261024-v1.json",
+    "observation_record_blob_sha": "fc66a16525bd3b79e5afd5c3672d14787f69d98f",
+    "observation_type": "CANONICAL_REF_SNAPSHOT",
+    "observed_at": "2026-10-24T16:54:14Z",
+    "source_ref": "refs/remotes/origin/main",
+    "commit_sha": "17edacbe64983ae284f09a8386377200bf538ec3",
+    "tree_sha": "2f44c4da3bb7b5fa68d1760d1a01d20988690417",
+    "issuer_id": "portfolio-worktree-admin",
+    "issuer_authority_path": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/root-expansion-root-h-authorized-final-20261024-v1.json",
+    "issuer_authority_blob_sha": "3e66c62bdb602b7ef95d24cde26fd976c3708414",
+    "accepted_record_path": null,
+    "accepted_record_blob_sha": null
+  },
+  "authorized_by_owner_on": "2026-10-24",
+  "authorization_ref": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/root-expansion-root-h-authorized-final-20261024-v1.json",
+  "implementation_authorized": true,
+  "current_implementation_write_authorized": true,
+  "direct_product_mutation_authorized": true,
+  "historical_source_presence_authorized": false,
+  "canonical_main_integration_authorized": false,
+  "gate_promotion_authorized": false,
+  "exclusive_write_paths_or_domains": [
+    "scripts/verify-workspace.sh",
+    "tests/scripts/test_verify_workspace_source_authorization.py"
+  ],
+  "exclusive_write_paths_or_domains_state": "EXACT_PATHS_ONLY",
+  "product_paths": [
+    "scripts/verify-workspace.sh"
+  ],
+  "test_paths": [
+    "tests/scripts/test_verify_workspace_source_authorization.py"
+  ],
+  "assigned_writer": {
+    "thread_id": "dfd98e56-b335-420f-ba4d-f9855eadedbd",
+    "host_id": "yusuf-macbook-pro.local",
+    "worktree_path": "/Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/rh-final-20261024",
+    "branch": "implementation/deepseek-root-h-authorized-final-20261024",
+    "base_sha": "17edacbe64983ae284f09a8386377200bf538ec3"
+  },
+  "worktree_binding_state": "VERIFIED_CLEAN_ISOLATED_WORKTREE",
+  "execution_scope": "LOCAL_SYNTHETIC_ROOT_H_IMPLEMENTATION_AND_VERIFICATION_ONLY",
+  "publication_policy": "NON_FORCE_OWN_EXECUTION_BRANCH_ONLY_AFTER_VERIFICATION",
+  "non_source_ownership": "scripts/ and tests/ are exact task-packet paths. No src/**, schema/, config/ or other path is granted; source mutation over src/** remains separately governed.",
+  "source_mutation_scope": "Enumerate changed src/ paths from mutation_base_sha=17edacbe; this packet grants no src/** write domain and asserts no historical source presence.",
+  "wildcard_source_grants_authorized": false,
+  "dependencies": [
+    {
+      "id": "root-h-design-spec",
+      "commit_sha": "17edacbe64983ae284f09a8386377200bf538ec3",
+      "path": "docs/superpowers/specs/2026-09-25-root-h-workspace-source-authorization-design.md",
+      "note": "OWNER-APPROVED FROZEN DESIGN; two implementation surfaces only."
+    },
+    {
+      "id": "root-h-implementation-plan",
+      "commit_sha": "17edacbe64983ae284f09a8386377200bf538ec3",
+      "path": "docs/superpowers/plans/2026-09-25-root-h-workspace-source-authorization-implementation-plan.md",
+      "note": "PLAN_APPROVAL_DOES_NOT_AUTHORIZE_IMPLEMENTATION; Task 0 gate satisfied by this prospective packet only after Owner merge."
+    },
+    {
+      "id": "authorized-v2-mutation-base",
+      "commit_sha": "9715d57fc898ef5ad35c17d2f14e99904c5b8be4",
+      "path": "scripts/verify-workspace.sh",
+      "note": "PR #131 head; candidate patch applies to this source generation."
+    }
+  ],
+  "acceptance_criteria": [
+    "Only the two exact Root-H implementation surfaces may be modified under this packet.",
+    "Preserve the frozen three-state source classification and PASS/FAIL overall vocabulary.",
+    "Preserve immutable source/provenance resolution and exhaustive tracked/untracked/staged inventory.",
+    "Preserve skip-worktree and assume-unchanged handling and NUL-safe enumeration.",
+    "Preserve strict JSON admission and independent denial of malformed authority records.",
+    "Preserve current-write versus historical-presence separation and fail-closed unknown trust.",
+    "Introduce no fourth successful source class and no silent accepted-dependency promotion.",
+    "Publish only by non-force push after verification; canonical-main merge remains Owner-reserved."
+  ],
+  "prohibited_scope": [
+    "historical authority rewrites",
+    "wildcard or directory source grants",
+    "canonical main integration",
+    "PR merge or closure",
+    "Gate promotion",
+    "accepted-dependency admission",
+    "production Owner trust activation",
+    "protected/archive media",
+    "provider/model calls",
+    "destructive Git operations",
+    "force push"
+  ]
+}

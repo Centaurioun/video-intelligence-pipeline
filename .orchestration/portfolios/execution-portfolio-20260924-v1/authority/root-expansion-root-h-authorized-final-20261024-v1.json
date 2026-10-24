@@ -1,0 +1,145 @@
+{
+  "schema_version": "portfolio-root-expansion-authorization.v1",
+  "portfolio_id": "execution-portfolio-20260924-v1",
+  "record_id": "root-expansion-root-h-authorized-final-20261024-v1",
+  "record_type": "OWNER_AUTHORIZED_ROOT_EXPANSION",
+  "recorded_on": "2026-10-24",
+  "authorization_source": "Direct Owner instruction - INSTANCE_NAME VIP-RootH-Authority-and-Closure, GOAL_ID VIP-20261024-ROOT-H-AUTHORITY-AND-FINAL-CLOSURE (2026-10-24). The Owner authorizes bounded synthetic repository development, isolated branches/worktrees, ordinary source and test implementation, commit, non-force push, and Pull Request creation under this Goal, and states explicitly that this authorization does NOT constitute an independently authenticated Owner Witness signature, does not permit fabricating administrative authority, and does not authorize production trust activation. This record is a PROSPECTIVE process-authorization proposal authored by the DeepSeek Root Orchestrator; it is effective only if the Owner merges it into the administrative bootstrap ref.",
+  "issuance_disclosure": {
+    "authored_by": "DeepSeek Root Orchestrator (DeepSeek v4.1 Flash, LOW reasoning)",
+    "authored_on": "2026-10-24",
+    "authenticated_owner_witness_present": false,
+    "prospective_only": true,
+    "effective_only_after_owner_merge_into_bootstrap_ref": true,
+    "not_effective_on_feature_branches": true,
+    "fabricated_authority": false,
+    "notes": "This is a proposed administrative record, not an executed Owner signature. It encodes the Owner's 2026-10-24 development instruction in the established root-expansion schema so that the Owner can merge it with a single review. It grants no historical source presence, no canonical-main integration, no Gate promotion, and no wildcard paths, and it revokes no existing grant."
+  },
+  "admin_base_sha": "621385b48d55e3dde9e5d823d7fdb07afffdd8c1",
+  "admin_branch": "execution/execution-portfolio-20260924-v1/bootstrap",
+  "additive": true,
+  "additive_record_policy": {
+    "supersedes": null,
+    "rewrites_previous_authority": false,
+    "previous_authority_disposition": "PRESERVED_UNCHANGED",
+    "revokes_existing_grants": false,
+    "exclusivity_claimed": false,
+    "exclusivity_note": "Six pre-existing Root-H slots retain their own grants over the same two paths. This record makes no exclusivity claim; reconciling overlapping writers remains an explicit Owner decision (OWNER_DECISIONS_REQUIRED OD-11)."
+  },
+  "authorization_flags": {
+    "IMPLEMENTATION_AUTHORIZED": true,
+    "CURRENT_IMPLEMENTATION_WRITE_AUTHORIZED": true,
+    "EXACT_SOURCE_PATHS_AUTHORIZED": true,
+    "HISTORICAL_SOURCE_PRESENCE_AUTHORIZED": false,
+    "CANONICAL_MAIN_INTEGRATION_AUTHORIZED": false,
+    "GATE_PROMOTION_AUTHORIZED": false,
+    "WILDCARD_SOURCE_GRANTS_AUTHORIZED": false,
+    "FORCE_PUSH_AUTHORIZED": false,
+    "DESTRUCTIVE_GIT_AUTHORIZED": false,
+    "ACCEPTED_DEPENDENCY_ADMISSION_AUTHORIZED": false,
+    "PRODUCTION_OWNER_TRUST_ACTIVATION_AUTHORIZED": false,
+    "ADMINISTRATIVE_SELF_PUBLICATION_AUTHORIZED": false
+  },
+  "administrative_write_authorization": {
+    "authorization_source": "Proposal only. The DeepSeek Root Orchestrator is not an authorized administrative publisher and possesses no authenticated Owner Witness. Publication is performed solely by the Owner merging this packet on the administrative bootstrap branch.",
+    "prospective": true,
+    "exact_paths": [
+      ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/root-expansion-root-h-authorized-final-20261024-v1.json",
+      ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/root-h-mutation-base-observation-root-h-authorized-final-20261024-v1.json",
+      ".orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20261024-root-h-authorized-final/task-packet.json",
+      ".orchestration/portfolios/execution-portfolio-20260924-v1/manifest.json",
+      ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/proposed-not-effective/pr139-source-snapshot-admission-proposal.json",
+      ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/proposed-not-effective/pr139-owner-witness-template.json",
+      "docs/agent-runs/2026-10-24-owner-approval-packet/OWNER_APPROVAL_PACKET.md",
+      "docs/agent-runs/2026-10-24-owner-approval-packet/PUBLISH_PROCEDURE.md"
+    ],
+    "wildcard_paths_authorized": false,
+    "actual_dependency_acceptance_issued": false
+  },
+  "roots": [
+    {
+      "root_id": "root-h-authorized-final-20261024",
+      "goal_id": "goal-20261024-root-h-authorized-final",
+      "branch": "implementation/deepseek-root-h-authorized-final-20261024",
+      "root_branch": "implementation/deepseek-root-h-authorized-final-20261024",
+      "root_base_sha": "17edacbe64983ae284f09a8386377200bf538ec3",
+      "base_sha": "17edacbe64983ae284f09a8386377200bf538ec3",
+      "implementation_base_sha": "17edacbe64983ae284f09a8386377200bf538ec3",
+      "mutation_base_sha": "17edacbe64983ae284f09a8386377200bf538ec3",
+      "mutation_base_schema": "root-h-mutation-base.v2",
+      "mutation_base_schema_path": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/schemas/root-h-mutation-task-packet.v2.schema.json",
+      "task_packet_path": ".orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20261024-root-h-authorized-final/task-packet.json",
+      "writer_thread_id": "dfd98e56-b335-420f-ba4d-f9855eadedbd",
+      "writer_host_id": "yusuf-macbook-pro.local",
+      "writer_worktree": "/Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/rh-final-20261024",
+      "writer_identity_source": "thread_id is the DSH runtime session UUID embedded in DSH_SESSION_ID=session-dfd98e56-b335-420f-ba4d-f9855eadedbd; no identity was invented.",
+      "current_implementation_write_authorized": true,
+      "implementation_authorized": true,
+      "historical_source_presence_authorized": false,
+      "exact_write_paths": [
+        "scripts/verify-workspace.sh",
+        "tests/scripts/test_verify_workspace_source_authorization.py"
+      ],
+      "product_paths": [
+        "scripts/verify-workspace.sh"
+      ],
+      "test_paths": [
+        "tests/scripts/test_verify_workspace_source_authorization.py"
+      ],
+      "wildcard_source_grants_authorized": false,
+      "canonical_main_integration_authorized": false,
+      "gate_promotion_authorized": false
+    }
+  ],
+  "trust_records": {
+    "canonical_snapshot_observation_schema": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/schemas/root-h-mutation-base-observation.v1.schema.json",
+    "accepted_mutation_base_schema": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/schemas/root-h-accepted-mutation-base.v2.schema.json",
+    "v2_task_packet_schema": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/schemas/root-h-mutation-task-packet.v2.schema.json",
+    "canonical_observation_record": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/root-h-mutation-base-observation-root-h-authorized-final-20261024-v1.json",
+    "accepted_mutation_base_registry": "manifest.root_h_mutation_base_v2.accepted_mutation_bases (unchanged; empty)",
+    "owner_decision_witness_schema": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/schemas/root-h-owner-decision-witness.v1.schema.json",
+    "owner_decision_witness_registry": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/root-h-owner-decision-witness-registry-20261023-v1.json",
+    "owner_decision_witness_registry_schema": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/schemas/root-h-owner-decision-witness-registry.v1.schema.json"
+  },
+  "lineage": {
+    "implementation_base_sha": "17edacbe64983ae284f09a8386377200bf538ec3",
+    "mutation_base_sha": "17edacbe64983ae284f09a8386377200bf538ec3",
+    "tree_sha": "2f44c4da3bb7b5fa68d1760d1a01d20988690417",
+    "authorized_mutation_base_chain": [
+      {
+        "sha": "17edacbe64983ae284f09a8386377200bf538ec3",
+        "role": "canonical_main_snapshot",
+        "source_ref": "refs/remotes/origin/main"
+      },
+      {
+        "sha": "9715d57fc898ef5ad35c17d2f14e99904c5b8be4",
+        "role": "owner_authorized_v2_mutation_base_branch_head",
+        "branch": "execution/root-h-mutation-base-v2-20261023-authorized-v1",
+        "note": "PR #131 head; ancestor of this implementation branch and the commit the candidate patch applies to."
+      },
+      {
+        "sha": "4ae2acf49d2d93d6fd9f47e9dd945943c049f900",
+        "role": "candidate_head_at_packet_authoring",
+        "branch": "implementation/deepseek-root-h-authorized-final-20261024",
+        "note": "Remote-verified candidate head at packet authoring time; the grant is branch-and-path scoped, not head-pinned."
+      }
+    ],
+    "accepted_dependency_candidates": [],
+    "pr128_accepted": false,
+    "pr130_accepted": false,
+    "pr139_accepted": false
+  },
+  "writer_rebinding": {
+    "effective_scope": "PROSPECTIVE_ONLY",
+    "from": null,
+    "to": {
+      "root_id": "root-h-authorized-final-20261024",
+      "goal_id": "goal-20261024-root-h-authorized-final",
+      "branch": "implementation/deepseek-root-h-authorized-final-20261024",
+      "thread_id": "dfd98e56-b335-420f-ba4d-f9855eadedbd",
+      "worktree_path": "/Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/rh-final-20261024"
+    },
+    "prior_wip_authorization": "NOT_GRANTED",
+    "reason": "New prospective root for the final Root-H implementation/verification Goal; no prior writer is displaced."
+  }
+}

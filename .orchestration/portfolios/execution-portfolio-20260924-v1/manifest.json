@@ -5427,6 +5427,48 @@
         "destructive Git"
       ],
       "no_main_merge_rule": true
+    },
+    {
+      "root_id": "root-h-authorized-final-20261024",
+      "goal_id": "goal-20261024-root-h-authorized-final",
+      "root_branch": "implementation/deepseek-root-h-authorized-final-20261024",
+      "branch": "implementation/deepseek-root-h-authorized-final-20261024",
+      "task_packet": ".orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20261024-root-h-authorized-final/task-packet.json",
+      "task_packet_path": ".orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20261024-root-h-authorized-final/task-packet.json",
+      "base_sha": "17edacbe64983ae284f09a8386377200bf538ec3",
+      "root_base_sha": "17edacbe64983ae284f09a8386377200bf538ec3",
+      "substantive_base_sha": "17edacbe64983ae284f09a8386377200bf538ec3",
+      "initial_head_sha": "17edacbe64983ae284f09a8386377200bf538ec3",
+      "root_initial_head_sha": "17edacbe64983ae284f09a8386377200bf538ec3",
+      "implementation_base_sha": "17edacbe64983ae284f09a8386377200bf538ec3",
+      "mutation_base_sha": "17edacbe64983ae284f09a8386377200bf538ec3",
+      "mutation_base_schema_path": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/schemas/root-h-mutation-task-packet.v2.schema.json",
+      "exclusive_write_paths_or_domains": [
+        "scripts/verify-workspace.sh",
+        "tests/scripts/test_verify_workspace_source_authorization.py"
+      ],
+      "exclusive_write_paths_or_domains_state": "EXACT_PATHS_ONLY",
+      "current_implementation_write_authorized": true,
+      "implementation_authorized": true,
+      "historical_source_presence_authorized": false,
+      "direct_product_mutation_authorized": true,
+      "canonical_main_integration_authorized": false,
+      "gate_promotion_authorized": false,
+      "product_paths": [
+        "scripts/verify-workspace.sh"
+      ],
+      "test_paths": [
+        "tests/scripts/test_verify_workspace_source_authorization.py"
+      ],
+      "wildcard_source_grants_authorized": false,
+      "owner_authorization_ref": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/root-expansion-root-h-authorized-final-20261024-v1.json",
+      "assigned_writer": {
+        "thread_id": "dfd98e56-b335-420f-ba4d-f9855eadedbd",
+        "host_id": "yusuf-macbook-pro.local",
+        "worktree_path": "/Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/rh-final-20261024",
+        "branch": "implementation/deepseek-root-h-authorized-final-20261024",
+        "base_sha": "17edacbe64983ae284f09a8386377200bf538ec3"
+      }
     }
   ],
   "root_topology": [
@@ -6905,6 +6947,18 @@
         "root_id": "root-h-owner-witness-synthetic-20261023-v1",
         "goal_id": "goal-20261023-root-h-owner-witness-synthetic",
         "branch": "execution/root-h-owner-witness-synthetic-20261023-v1"
+      },
+      {
+        "observation_id": "obs-root-h-authorized-final-20261024-canonical-main-v1",
+        "record_path": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/root-h-mutation-base-observation-root-h-authorized-final-20261024-v1.json",
+        "record_blob_sha": "fc66a16525bd3b79e5afd5c3672d14787f69d98f",
+        "record_type": "CANONICAL_REF_SNAPSHOT",
+        "commit_sha": "17edacbe64983ae284f09a8386377200bf538ec3",
+        "tree_sha": "2f44c4da3bb7b5fa68d1760d1a01d20988690417",
+        "issuer_id": "portfolio-worktree-admin",
+        "root_id": "root-h-authorized-final-20261024",
+        "goal_id": "goal-20261024-root-h-authorized-final",
+        "branch": "implementation/deepseek-root-h-authorized-final-20261024"
       }
     ],
     "accepted_mutation_bases": [],
@@ -6953,5 +7007,29 @@
     ],
     "published": false,
     "authorized_current_claimed": false
+  },
+  "root_h_authorized_final_20261024": {
+    "root_id": "root-h-authorized-final-20261024",
+    "goal_id": "goal-20261024-root-h-authorized-final",
+    "branch": "implementation/deepseek-root-h-authorized-final-20261024",
+    "authorization_source": "Direct Owner instruction - INSTANCE_NAME VIP-RootH-Authority-and-Closure, GOAL_ID VIP-20261024-ROOT-H-AUTHORITY-AND-FINAL-CLOSURE (2026-10-24). The Owner authorizes bounded synthetic repository development, isolated branches/worktrees, ordinary source and test implementation, commit, non-force push, and Pull Request creation under this Goal, and states explicitly that this authorization does NOT constitute an independently authenticated Owner Witness signature, does not permit fabricating administrative authority, and does not authorize production trust activation. This record is a PROSPECTIVE process-authorization proposal authored by the DeepSeek Root Orchestrator; it is effective only if the Owner merges it into the administrative bootstrap ref.",
+    "prospective": true,
+    "owner_merge_required": true,
+    "effective_only_on_administrative_bootstrap_ref": true,
+    "creates_root_slot": true,
+    "root_slot_index": 44,
+    "expansion_record_path": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/root-expansion-root-h-authorized-final-20261024-v1.json",
+    "expansion_record_blob_sha": "3e66c62bdb602b7ef95d24cde26fd976c3708414",
+    "observation_record_path": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/root-h-mutation-base-observation-root-h-authorized-final-20261024-v1.json",
+    "observation_record_blob_sha": "fc66a16525bd3b79e5afd5c3672d14787f69d98f",
+    "task_packet_path": ".orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20261024-root-h-authorized-final/task-packet.json",
+    "task_packet_blob_sha": "dcc58ef001dcd2b86b6fcf8bc95a7bf1bae5b7ae",
+    "exact_write_paths": [
+      "scripts/verify-workspace.sh",
+      "tests/scripts/test_verify_workspace_source_authorization.py"
+    ],
+    "revokes_existing_grant": false,
+    "exclusivity_claimed": false,
+    "no_real_dependency_acceptance_issued": true
   }
 }
