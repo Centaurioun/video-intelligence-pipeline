@@ -1,0 +1,1043 @@
+"""Executable local Gate-0 experiment pipeline over synthetic fixtures.
+
+The frozen Gate-0 experiment contract names eleven CLI stages.  Before this
+module existed the CLI only implemented ``repeat``: every other legal stage was
+an explicit ``NOT_OBSERVED`` stub and no code produced the closed thirteen
+artifact set.  This module makes the declared stage order actually executable:
+
+    prepare -> inventory -> split -> label -> preflight -> extract -> embed
+            -> rank -> evaluate -> report
+
+It deliberately does not invent evidence.  A run over the checked-in synthetic
+fixture is labelled ``SYNTHETIC_FIXTURE`` and the report stage returns
+``NOT_RUN``: the pipeline refuses to project a Gate-0 decision from synthetic
+data.  Real corpus, model and human label inputs remain prerequisites (see the
+execution report under ``docs/agent-runs``).
+
+The synthetic input surface is three local JSON files beneath ``--input-root``
+plus deterministic source bytes; no network, provider or model download is
+used.  The ranker never reads the labels file: query vectors live in a separate
+fake-embedding file so the label firewall is visible in ``stage_inputs``.
+"""
+from __future__ import annotations
+
+from dataclasses import replace
+from pathlib import Path
+import json
+import math
+import os
+import sys
+import tempfile
+from typing import Any, Iterable, Mapping, Sequence
+
+from gate0.adapters.decoder import DecodedFrame, SyntheticDecoder
+from gate0.adapters.embedding import FakeEmbeddingAdapter, normalize_vector
+from gate0.arms.metadata import metadata_score
+from gate0.arms.semantic import RepresentationRecord, _digest as vector_digest, embed_windows
+from gate0.canonical_json import canonical_bytes, canonical_jsonl_bytes
+from gate0.config import load_config
+from gate0.contracts.types import ArtifactEnvelope, ArtifactRef, payload_digest, record_digest
+from gate0.contracts.validator import ARTIFACT_FILENAMES
+from gate0.evaluation import EvaluationResult, Metric, evaluate, load_reviewer_input, reviewer_judgments
+from gate0.failure import AttemptRecord
+from gate0.identity import digest_bytes, digest_json, opaque_id
+from gate0.inventory import ProbeEvidence, RevisionRef, SourceOccurrence
+from gate0.labels import build_gold_events, build_queries, label_version_digest
+from gate0.policy import PolicyDecision
+from gate0.ranking import rank_candidates
+from gate0.repeat import frozen_input_digest
+from gate0.split import freeze_relation_split
+from gate0.stages.extract import extract
+from gate0.stages.inventory import inventory
+from gate0.stages.lifecycle import advance_stage
+from gate0.stages.report import render_gate_decision
+from gate0.temporal import Rational, SampleTarget
+
+FIXED_NOW = "1970-01-01T00:00:00Z"
+CORPUS_FILE = "synthetic-corpus.json"
+LABELS_FILE = "synthetic-labels.json"
+QUERY_VECTORS_FILE = "synthetic-query-vectors.json"
+MANIFEST_FILE = "run_manifest.json"
+LEDGER_FILE = "runtime_and_failure_ledger.json"
+MODEL_IDENTITY = "SYNTHETIC_FAKE_EMBEDDER_V1"
+EVIDENCE_CLASS = "SYNTHETIC_FIXTURE"
+METADATA_ARM = "metadata-floor"
+SEMANTIC_ARM = "offline-development-arm"
+FAMILIES = ("APPEARANCE", "VISIBLE_ACTION", "INTERACTION", "SCENE_COMPOSITION_CAMERA_MOVEMENT")
+
+
+# ---------------------------------------------------------------------------
+# small deterministic IO helpers
+# ---------------------------------------------------------------------------
+
+def _plain(value: Any) -> Any:
+    """Deep-copy frozen config views into JSON-serializable plain values."""
+    if isinstance(value, Mapping):
+        return {str(key): _plain(item) for key, item in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_plain(item) for item in value]
+    return value
+
+
+def _load_json(path: Path) -> Any:
+    return json.loads(Path(path).read_text(encoding="utf-8"))
+
+
+def _atomic_write(path: Path, data: bytes) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.NamedTemporaryFile("wb", dir=path.parent, prefix=f".{path.name}-", suffix=".tmp", delete=False) as handle:
+        handle.write(data)
+        handle.flush()
+        os.fsync(handle.fileno())
+        temporary = Path(handle.name)
+    os.replace(temporary, path)
+
+
+def _write_json_artifact(path: Path, value: Any) -> None:
+    _atomic_write(path, canonical_bytes(value))
+
+
+def _write_jsonl_artifact(path: Path, records: Sequence[Mapping[str, Any]]) -> None:
+    _atomic_write(path, canonical_jsonl_bytes(records))
+
+
+def _publish_manifest(run_dir: Path, manifest: dict[str, Any]) -> None:
+    _atomic_write(run_dir / MANIFEST_FILE, (json.dumps(manifest, sort_keys=True, indent=2) + "\n").encode("utf-8"))
+
+
+def _ledger(run_dir: Path) -> dict[str, Any]:
+    path = run_dir / LEDGER_FILE
+    if path.exists():
+        value = _load_json(path)
+        if isinstance(value, dict) and isinstance(value.get("events"), list):
+            return value
+    return {"schema_version": "gate0.runtime_and_failure_ledger.v1", "events": []}
+
+
+def _publish_ledger(run_dir: Path, ledger: dict[str, Any]) -> None:
+    _atomic_write(run_dir / LEDGER_FILE, canonical_bytes(ledger))
+
+
+def _record(record_type: str, payload: Mapping[str, Any], seed: Any) -> dict[str, Any]:
+    row = {
+        "record_id": opaque_id("record", seed),
+        "record_type": record_type,
+        "record_schema_version": "gate0.v1",
+        "record_digest": "",
+        "payload": dict(payload),
+    }
+    row["record_digest"] = record_digest(row)
+    return row
+
+
+def _sorted_records(rows: Iterable[Mapping[str, Any]]) -> list[dict[str, Any]]:
+    return sorted((dict(row) for row in rows), key=lambda row: row["record_id"])
+
+
+# ---------------------------------------------------------------------------
+# synthetic input contract
+# ---------------------------------------------------------------------------
+
+def has_synthetic_input(input_root: str | Path) -> bool:
+    return (Path(input_root) / CORPUS_FILE).is_file()
+
+
+def _load_inputs(input_root: Path) -> tuple[dict[str, Any], dict[str, Any], dict[str, Any]]:
+    corpus = _load_json(input_root / CORPUS_FILE)
+    labels = _load_json(input_root / LABELS_FILE)
+    query_vectors = _load_json(input_root / QUERY_VECTORS_FILE)
+    if not isinstance(corpus, dict) or not isinstance(labels, dict) or not isinstance(query_vectors, dict):
+        raise ValueError("SYNTHETIC_INPUT_INVALID")
+    return corpus, labels, query_vectors
+
+
+def _spec_digest(corpus: Mapping[str, Any], labels: Mapping[str, Any], query_vectors: Mapping[str, Any]) -> str:
+    return digest_json({"corpus": corpus, "labels": labels, "query_vectors": query_vectors})
+
+
+def _pixel_bytes(frame_id: str) -> bytes:
+    return b"pixels:" + frame_id.encode("utf-8")
+
+
+def _frames_for_revision(revision: Mapping[str, Any]) -> tuple[DecodedFrame, ...]:
+    frames = []
+    for frame in revision["frames"]:
+        frames.append(DecodedFrame(
+            raw_pts_ticks=int(frame["raw_pts_ticks"]),
+            time_base_num=int(frame["time_base_num"]),
+            time_base_den=int(frame["time_base_den"]),
+            decoder_ordinal=int(frame["decoder_ordinal"]),
+            presentation_order=int(frame["presentation_order"]),
+            selected_frame_id=str(frame["frame_id"]),
+            pixels=_pixel_bytes(str(frame["frame_id"])),
+            dts_ticks=frame.get("dts_ticks"),
+            frame_index=frame.get("frame_index"),
+        ))
+    return tuple(frames)
+
+
+def _revision_refs(manifest: Mapping[str, Any], corpus: Mapping[str, Any]) -> dict[str, RevisionRef]:
+    streams = {row["revision_id"]: row for row in manifest.get("selected_streams", [])}
+    refs: dict[str, RevisionRef] = {}
+    for revision in corpus["revisions"]:
+        revision_id = str(revision["revision_id"])
+        selected = streams.get(revision_id)
+        if selected is None:
+            raise ValueError("SELECTED_STREAM_NOT_OBSERVED")
+        refs[revision_id] = RevisionRef(revision_id, str(revision["content_id"]), str(revision["locator"]),
+                                        int(selected["stream_index"]), str(selected["selection_source"]))
+    return refs
+
+
+def _extract_rows(corpus: Mapping[str, Any], refs: Mapping[str, RevisionRef]) -> dict[str, tuple[SampleTarget, ...]]:
+    rows: dict[str, tuple[SampleTarget, ...]] = {}
+    for revision in corpus["revisions"]:
+        revision_id = str(revision["revision_id"])
+        rows[revision_id] = extract(
+            refs[revision_id],
+            SyntheticDecoder(_frames_for_revision(revision)),
+            window_count=int(revision.get("window_count", corpus.get("window_count", 1))),
+            origin_pts_ticks=int(revision.get("origin_pts_ticks", 0) or 0),
+        )
+    return rows
+
+
+def _sample_records(rows_by_revision: Mapping[str, Sequence[SampleTarget]]) -> list[dict[str, Any]]:
+    records = []
+    for revision_id in sorted(rows_by_revision):
+        for row in rows_by_revision[revision_id]:
+            records.append(_record("sample_target", row.to_dict(), row.target_id))
+    return _sorted_records(records)
+
+
+def _target_counts(rows_by_revision: Mapping[str, Sequence[SampleTarget]]) -> dict[str, int]:
+    counts = {"planned": 0, "succeeded": 0, "failed": 0, "omitted": 0, "quarantined": 0}
+    for rows in rows_by_revision.values():
+        for row in rows:
+            counts["planned"] += 1
+            status = row.coverage_status
+            if status == "SUCCEEDED":
+                counts["succeeded"] += 1
+            elif status in ("FAILED",):
+                counts["failed"] += 1
+            elif status in ("OMITTED",):
+                counts["omitted"] += 1
+            elif status in ("QUARANTINED",):
+                counts["quarantined"] += 1
+            else:
+                raise ValueError("UNCLASSIFIED_SAMPLE_TARGET")
+    return counts
+
+
+def _window_evidence(rows_by_revision: Mapping[str, Sequence[SampleTarget]]) -> list[dict[str, Any]]:
+    evidence: dict[str, dict[str, Any]] = {}
+    for revision_id in sorted(rows_by_revision):
+        for row in rows_by_revision[revision_id]:
+            if row.coverage_status != "SUCCEEDED" or row.raw_pts is None:
+                continue
+            window_index = int(row.window_id.rsplit("_", 1)[1])
+            evidence.setdefault(row.window_id, {
+                "window_id": row.window_id,
+                "revision_id": revision_id,
+                "window_index": window_index,
+                "start": {"numerator": window_index * 4, "denominator": 1},
+                "end": {"numerator": (window_index + 1) * 4, "denominator": 1},
+                "mapping_ref": row.mapping_ref,
+                "origin": {"numerator": 0, "denominator": 1},
+                "time_base": {"numerator": int(row.raw_pts["time_base_num"]), "denominator": int(row.raw_pts["time_base_den"])},
+            })
+    return [evidence[key] for key in sorted(evidence)]
+
+
+def _frame_vectors(corpus: Mapping[str, Any]) -> tuple[dict[str, bytes], dict[bytes, tuple[float, ...]]]:
+    pixels_by_frame: dict[str, bytes] = {}
+    vectors: dict[bytes, tuple[float, ...]] = {}
+    for revision in corpus["revisions"]:
+        for frame in revision["frames"]:
+            frame_id = str(frame["frame_id"])
+            pixel = _pixel_bytes(frame_id)
+            pixels_by_frame[frame_id] = pixel
+            vectors[pixel] = tuple(float(value) for value in frame["vector"])
+    return pixels_by_frame, vectors
+
+
+def _representations(corpus: Mapping[str, Any], rows_by_revision: Mapping[str, Sequence[SampleTarget]],
+                     sampling_manifest_digest: str, attempt_id: str,
+                     processor_digest: str) -> tuple[list[RepresentationRecord], dict[str, tuple[float, ...]]]:
+    pixels_by_frame, vectors = _frame_vectors(corpus)
+    adapter = FakeEmbeddingAdapter(vectors)
+    records: list[RepresentationRecord] = []
+    for revision_id in sorted(rows_by_revision):
+        records.extend(embed_windows(
+            rows_by_revision[revision_id], adapter,
+            pixels_by_frame=pixels_by_frame,
+            revision_id=revision_id,
+            sampling_manifest_digest=sampling_manifest_digest,
+            generation_attempt_id=attempt_id,
+            model_identity=MODEL_IDENTITY,
+            processor_digest=processor_digest,
+            preprocessing_digest=digest_json({"synthetic_preprocessing": "gate0.v1"}),
+        ))
+    window_vectors: dict[str, tuple[float, ...]] = {}
+    for record in records:
+        if record.representation_status != "SUCCEEDED":
+            continue
+        frame_values = []
+        for row in rows_by_revision[record.revision_id]:
+            if row.window_id != record.window_id:
+                continue
+            pixel = pixels_by_frame[row.selected_frame_id]
+            frame_values.append(tuple(normalize_vector(vectors[pixel])))
+        mean = [sum(values) / len(frame_values) for values in zip(*frame_values)]
+        pooled = tuple(normalize_vector(mean))
+        if vector_digest(pooled) != record.vector_digest:
+            raise ValueError("REPRESENTATION_DIGEST_MISMATCH")
+        window_vectors[record.window_id] = pooled
+    return records, window_vectors
+
+
+def _query_rows(labels: Mapping[str, Any]) -> list[tuple[str, str, tuple[str, str]]]:
+    return [(str(row["query_id"]), str(row["text"]), (str(row["family"]), str(row["presence"])))
+            for row in labels["queries"]]
+
+
+def _query_split(labels: Mapping[str, Any]) -> dict[str, str]:
+    return {str(row["query_id"]): str(row["split"]) for row in labels["queries"]}
+
+
+def _gold_inputs(labels: Mapping[str, Any]) -> list[dict[str, Any]]:
+    return [dict(row) for row in labels["gold_events"]]
+
+
+def _window_entries(manifest: Mapping[str, Any]) -> list[dict[str, Any]]:
+    return [dict(row) for row in manifest.get("windows", [])]
+
+
+def _metadata_rankings(corpus: Mapping[str, Any], queries: Sequence[Mapping[str, Any]],
+                       windows: Sequence[Mapping[str, Any]], sampling_ref: Mapping[str, Any]) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    basenames = {str(row["revision_id"]): (Path(str(row["locator"])).name, Path(str(row["locator"])).parent.name)
+                 for row in corpus["revisions"]}
+    windows_by_revision: dict[str, list[dict[str, Any]]] = {}
+    for window in windows:
+        windows_by_revision.setdefault(str(window["revision_id"]), []).append(window)
+    records: list[dict[str, Any]] = []
+    projection: list[dict[str, Any]] = []
+    for query in queries:
+        scored = []
+        for revision_id, rows in windows_by_revision.items():
+            basename, parent = basenames[revision_id]
+            score = metadata_score(str(query["text"]), basename, parent)
+            for window in rows:
+                candidate_id = opaque_id("candidate", {"query_id": query["query_id"], "arm": METADATA_ARM, "window_id": window["window_id"]})
+                start = (int(window["start"]["numerator"]), int(window["start"]["denominator"]))
+                tie_key = (-score, revision_id.encode("utf-8"), start, str(window["window_id"]).encode("utf-8"), candidate_id.encode("utf-8"))
+                scored.append((tie_key, score, candidate_id, revision_id, window))
+        scored.sort(key=lambda item: item[0])
+        for rank, (_, score, candidate_id, revision_id, window) in enumerate(scored, 1):
+            payload = {
+                "candidate_id": candidate_id,
+                "query_id": query["query_id"],
+                "arm_id": METADATA_ARM,
+                "representation_id": opaque_id("representation", {"arm": METADATA_ARM, "window_id": window["window_id"]}),
+                "revision_id": revision_id,
+                "window_id": window["window_id"],
+                "start": window["start"],
+                "end": window["end"],
+                "score": score,
+                "score_status": "FINITE",
+                "rank": rank,
+                "coverage_status": "SELECTED",
+                "gold_accessed": False,
+                "mapping_ref": window["mapping_ref"],
+                "origin": window["origin"],
+                "time_base": window["time_base"],
+                "input_artifact_refs": [dict(sampling_ref)],
+            }
+            records.append(_record("ranked_candidate", payload, {"query": query["query_id"], "arm": METADATA_ARM, "candidate": candidate_id}))
+            projection.append({"query_id": query["query_id"], "arm_id": METADATA_ARM, "candidate_id": candidate_id,
+                               "revision_id": revision_id, "window_id": window["window_id"], "score": score, "rank": rank})
+    return records, projection
+
+
+def _semantic_rankings(manifest: Mapping[str, Any], corpus: Mapping[str, Any], queries: Sequence[Mapping[str, Any]],
+                       query_vectors: Mapping[str, Any], representation_rows: Sequence[Mapping[str, Any]],
+                       windows: Sequence[Mapping[str, Any]], window_vectors: Mapping[str, tuple[float, ...]],
+                       sampling_ref: Mapping[str, Any]) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    from types import SimpleNamespace
+    window_by_id = {str(row["window_id"]): row for row in windows}
+    representations = []
+    vectors: dict[str, Sequence[float]] = {}
+    starts: dict[str, tuple[int, int]] = {}
+    for row in representation_rows:
+        representation_id = str(row["representation_id"])
+        if str(row.get("representation_status")) != "SUCCEEDED":
+            representations.append(SimpleNamespace(representation_id=representation_id, revision_id=str(row["revision_id"]),
+                                                   window_id=str(row["window_id"]), representation_status="FAILED"))
+            continue
+        if str(row["window_id"]) not in window_vectors:
+            raise ValueError("REPRESENTATION_VECTOR_MISSING")
+        representations.append(SimpleNamespace(representation_id=representation_id, revision_id=str(row["revision_id"]),
+                                               window_id=str(row["window_id"]), representation_status="SUCCEEDED"))
+        vectors[representation_id] = window_vectors[str(row["window_id"])]
+        window = window_by_id[str(row["window_id"])]
+        starts[representation_id] = (int(window["start"]["numerator"]), int(window["start"]["denominator"]))
+    records: list[dict[str, Any]] = []
+    projection: list[dict[str, Any]] = []
+    for query in queries:
+        query_id = str(query["query_id"])
+        query_vector = query_vectors.get(query_id)
+        if query_vector is None:
+            raise ValueError("QUERY_VECTOR_MISSING")
+        candidates = rank_candidates(query_vector, representations, query_id=query_id, vectors=vectors, window_starts=starts)
+        for candidate in candidates:
+            representation_id = candidate.representation_id
+            window_id = None
+            revision_id = None
+            for row in representation_rows:
+                if str(row["representation_id"]) == representation_id:
+                    window_id, revision_id = str(row["window_id"]), str(row["revision_id"])
+                    break
+            if window_id is None:
+                raise ValueError("REPRESENTATION_JOIN_FAILED")
+            window = window_by_id[window_id]
+            payload = {
+                "candidate_id": representation_id,
+                "query_id": query_id,
+                "arm_id": SEMANTIC_ARM,
+                "representation_id": representation_id,
+                "revision_id": revision_id,
+                "window_id": window_id,
+                "start": window["start"],
+                "end": window["end"],
+                "score": candidate.score,
+                "score_status": candidate.score_status,
+                "rank": candidate.rank,
+                "coverage_status": candidate.coverage_status,
+                "gold_accessed": False,
+                "mapping_ref": window["mapping_ref"],
+                "origin": window["origin"],
+                "time_base": window["time_base"],
+                "input_artifact_refs": [dict(sampling_ref)],
+            }
+            records.append(_record("ranked_candidate", payload, {"query": query_id, "arm": SEMANTIC_ARM, "candidate": representation_id}))
+            projection.append({"query_id": query_id, "arm_id": SEMANTIC_ARM, "candidate_id": representation_id,
+                               "revision_id": revision_id, "window_id": window_id,
+                               "score": candidate.score, "rank": candidate.rank})
+    return records, projection
+
+
+def _metrics_payload(result: EvaluationResult) -> dict[str, Any]:
+    return {"schema_version": "gate0.metrics.v1",
+            "metrics": [value.to_dict() for key, value in sorted(result.metrics.items())]}
+
+
+def _mapping_digest(token_map: Sequence[Mapping[str, str]], *, mapping_version: str, config_digest: str) -> str:
+    ordered = sorted((dict(row) for row in token_map), key=lambda row: str(row["blind_arm_token"]).encode())
+    return digest_json({"mapping_version": mapping_version, "config_digest": config_digest, "token_map": ordered})
+
+
+def _runtime(config: Mapping[str, Any], config_digest: str, dependency_lock_digest: str) -> dict[str, Any]:
+    import platform
+    return {
+        "python_version": str(config["runtime"]["python_version"]),
+        "os_release_digest": digest_bytes(platform.release().encode("utf-8")),
+        "runtime_executable_digest": digest_bytes(sys.executable.encode("utf-8")),
+        "dependency_lock_digest": dependency_lock_digest,
+        "config_digest": config_digest,
+        "blas_thread_control_digest": digest_json({"blas_thread_count": int(config["runtime"]["blas_thread_count"])}),
+        "tool_environment_digest": digest_json({
+            "python_version": str(config["runtime"]["python_version"]),
+            "dependency_lock_digest": dependency_lock_digest,
+            "execution_profile": "gate0-synthetic-local-execution.v1",
+        }),
+    }
+
+
+# ---------------------------------------------------------------------------
+# manifest / attempt bookkeeping
+# ---------------------------------------------------------------------------
+
+def _append_stage(manifest: dict[str, Any], *, run_id: str, stage: str, input_digest: str,
+                  output_refs: Sequence[Mapping[str, Any]] = (), policy_decision_id: str | None = None) -> None:
+    attempt_id = opaque_id("attempt", {"run_id": run_id, "stage": stage})
+    runtime = manifest["runtime"]
+    attempt = AttemptRecord.create(
+        run_id, stage, input_digest, manifest["config_digest"], runtime["tool_environment_digest"], input_digest,
+        attempt_id=attempt_id, stage_status="SUCCEEDED", exit_code=0,
+    )
+    if policy_decision_id is not None:
+        attempt = replace(attempt, policy_decision_id=policy_decision_id)
+    running = advance_stage(run_id, attempt_id, stage, "PLANNED", "RUNNING", input_digest, manifest["config_digest"],
+                            policy_decision_id=policy_decision_id, now=FIXED_NOW)
+    terminal = advance_stage(run_id, attempt_id, stage, "RUNNING", "SUCCEEDED", input_digest, manifest["config_digest"],
+                             policy_decision_id=policy_decision_id, now=FIXED_NOW)
+    manifest["attempts"] = [*manifest.get("attempts", []), attempt.to_dict()]
+    manifest["stage_transitions"] = [*manifest.get("stage_transitions", []), running.to_dict(), terminal.to_dict()]
+    manifest["status"] = "RUNNING"
+
+
+def _seal_failure(run_dir: Path, manifest: dict[str, Any], ledger: dict[str, Any], stage: str, reason: str) -> tuple[int, dict[str, Any]]:
+    attempt_id = opaque_id("attempt", {"run_id": manifest.get("run_id"), "stage": stage, "failure": reason})
+    ledger["events"] = [*ledger.get("events", []), {
+        "event_id": opaque_id("event", {"run_id": manifest.get("run_id"), "stage": stage, "reason": reason}),
+        "event_type": "FAILURE", "attempt_id": attempt_id, "affected_refs": [], "reason": reason,
+        "occurred_at": FIXED_NOW,
+    }]
+    manifest["status"] = "FAILED"
+    _publish_ledger(run_dir, ledger)
+    _publish_manifest(run_dir, manifest)
+    return 30, {"command": stage, "status": "INVALID_PROTOCOL", "reason": reason, "evidence_state": EVIDENCE_CLASS}
+
+
+# ---------------------------------------------------------------------------
+# stage implementations
+# ---------------------------------------------------------------------------
+
+def _stage_prepare(run_dir: Path, run_id: str, corpus: Mapping[str, Any], labels: Mapping[str, Any],
+                   query_vectors: Mapping[str, Any], config: Mapping[str, Any], config_digest: str,
+                   dependency_lock_digest: str) -> tuple[int, dict[str, Any]]:
+    run_dir.mkdir(parents=True, exist_ok=True)
+    revision_ids = [str(row["revision_id"]) for row in corpus["revisions"]]
+    token_map = _plain(config["blinding"]["token_map"])
+    blinding = _plain(config["blinding"])
+    blinding["blind_mapping_digest"] = _mapping_digest(token_map, mapping_version=str(config["blinding"]["mapping_version"]), config_digest="0" * 64)
+    blinding["reviewer_ids"] = list(config["policy"]["reviewer_ids"])
+    manifest: dict[str, Any] = {
+        "schema_version": "gate0.run_manifest.v1",
+        "run_id": run_id,
+        "gate_owner_id": str(config["policy"]["gate_owner_id"]),
+        "source_revision_ids": revision_ids,
+        "config_digest": config_digest,
+        "dependency_lock_digest": dependency_lock_digest,
+        "policy_decision_ids": [],
+        "thresholds": _plain(config["thresholds"]),
+        "runtime": _runtime(config, config_digest, dependency_lock_digest),
+        "sandbox": _plain(config["sandbox"]),
+        "invocations": [],
+        "blinding": blinding,
+        "stage_transitions": [],
+        "attempts": [],
+        "artifact_envelopes": [],
+        "representations": [],
+        "repeat_comparisons": [],
+        "status": "PLANNED",
+        # Execution-local projection fields (the frozen run_manifest schema is
+        # closed; these are retained for the CLI repeat/verifier surface and the
+        # schema-conformance follow-up is recorded in the execution report).
+        "spec_digest": _spec_digest(corpus, labels, query_vectors),
+        "evidence_class": EVIDENCE_CLASS,
+        "corpus_kind": "synthetic_fixture_not_experiment_evidence",
+        "synthetic_input": {"corpus": CORPUS_FILE, "labels": LABELS_FILE, "query_vectors": QUERY_VECTORS_FILE},
+        "selected_streams": [],
+        "stage_inputs": {
+            "prepare": [CORPUS_FILE, LABELS_FILE, QUERY_VECTORS_FILE],
+            "rank": [CORPUS_FILE, QUERY_VECTORS_FILE],
+            "evaluate": [LABELS_FILE],
+        },
+        "label_isolation": {
+            "ranker_inputs": [CORPUS_FILE, QUERY_VECTORS_FILE, "queries.jsonl"],
+            "ranker_excludes": [LABELS_FILE, "gold_events.jsonl", "window_judgments.jsonl"],
+        },
+        "host_sandbox_observation": "NOT_OBSERVED",
+    }
+    _atomic_write(run_dir / LEDGER_FILE, canonical_bytes({"schema_version": "gate0.runtime_and_failure_ledger.v1", "events": []}))
+    _append_stage(manifest, run_id=run_id, stage="prepare", input_digest=manifest["spec_digest"])
+    _publish_manifest(run_dir, manifest)
+    return 0, {"command": "prepare", "status": "SUCCEEDED", "evidence_state": EVIDENCE_CLASS, "run_id": run_id}
+
+
+def _decision(manifest: Mapping[str, Any], config: Mapping[str, Any], purpose: str, allowed: Sequence[str],
+              retention: str, revision_scope: Sequence[str]) -> PolicyDecision:
+    return PolicyDecision(
+        policy_decision_id=opaque_id("policy", {"run_id": manifest["run_id"], "purpose": purpose, "scope": list(revision_scope)}),
+        revision_scope=tuple(revision_scope), purpose=purpose, sensitivity_consent="INTERNAL",
+        allowed_artifact_types=tuple(allowed), provider_model_boundary=str(config["policy"]["provider_model_boundary"]),
+        retention_class=retention, expires_at="2999-01-01T00:00:00Z", revocation_ref=None,
+        egress_manifest_digest=str(config["policy"]["egress_manifest_digest"]), decision="ALLOW", effective_at_use=True,
+    )
+
+
+def _stage_inventory(run_dir: Path, manifest: dict[str, Any], corpus: Mapping[str, Any], config: Mapping[str, Any],
+                     input_root: Path, attempt_stage: str = "inventory") -> tuple[int, dict[str, Any]]:
+    revision_ids = [str(row["revision_id"]) for row in corpus["revisions"]]
+    discovery = _decision(manifest, config, "DISCOVER", ("source_manifest", "discovery_authorization"), "SOURCE_REFERENCE", revision_ids)
+    processing = _decision(manifest, config, "PROCESS",
+                           ("window_sample_manifest", "ranked_candidates", "window_judgments", "metrics.json", "gate_decision.md"),
+                           "DERIVED_REPLAYABLE", revision_ids)
+    occurrences = tuple(SourceOccurrence(str(row["occurrence_id"]), str(row["revision_id"]), str(row["content_id"]),
+                                         input_root / str(row["locator"]), tuple(row.get("relation_ids", ())))
+                        for row in corpus["revisions"])
+    probes = {str(row["revision_id"]): ProbeEvidence(dict(row["probe"])) for row in corpus["revisions"]}
+    result = inventory(occurrences=occurrences, probe_by_revision=probes, authorization=discovery,
+                       output_root=run_dir, attempt_id=opaque_id("attempt", {"run_id": manifest["run_id"], "stage": "inventory"}),
+                       selected_stream_index=config["windows"]["selected_stream_index"], now=FIXED_NOW)
+    # Serialize the processing decision beside the discovery decision so later
+    # stages cite an explicit PROCESS/ALLOW decision rather than reusing DISCOVER.
+    rows = []
+    text = (run_dir / "policy_decisions.jsonl").read_text(encoding="utf-8")
+    for line in text.splitlines():
+        if line.strip():
+            rows.append(json.loads(line))
+    rows.append({"record_id": processing.policy_decision_id, "record_type": "policy_decision",
+                 "record_schema_version": "gate0.v1", "record_digest": "", "payload": processing.to_dict()})
+    rows[-1]["record_digest"] = record_digest(rows[-1])
+    _write_jsonl_artifact(run_dir / "policy_decisions.jsonl", _sorted_records(rows))
+    manifest["policy_decision_ids"] = [discovery.policy_decision_id, processing.policy_decision_id]
+    manifest["selected_streams"] = [
+        {"revision_id": revision_id, "stream_index": int(index), "selection_source": source}
+        for revision_id, index, source in result.payload.selected_streams
+    ]
+    manifest["inventory_digest"] = result.payload.inventory_digest
+    _append_stage(manifest, run_id=manifest["run_id"], stage=attempt_stage, input_digest=manifest["spec_digest"],
+                  policy_decision_id=discovery.policy_decision_id)
+    _publish_manifest(run_dir, manifest)
+    return 0, {"command": attempt_stage, "status": "SUCCEEDED", "evidence_state": EVIDENCE_CLASS, "run_id": manifest["run_id"]}
+
+
+def _stage_split(run_dir: Path, manifest: dict[str, Any], corpus: Mapping[str, Any]) -> tuple[int, dict[str, Any]]:
+    revision_ids = [str(row["revision_id"]) for row in corpus["revisions"]]
+    edges = [(str(left), str(right)) for left, right in corpus.get("relations", ())]
+    evaluation_seeds = tuple(sorted(row["revision_id"] for row in corpus["revisions"] if row["split"] == "EVALUATION"))
+    development_seeds = tuple(sorted(row["revision_id"] for row in corpus["revisions"] if row["split"] == "DEVELOPMENT"))
+    rows = freeze_relation_split(revision_ids, edges, str(manifest["inventory_digest"]),
+                                 evaluation_components=evaluation_seeds, development_components=development_seeds)
+    _write_json_artifact(run_dir / "split_manifest.json", {"records": list(rows)})
+    manifest["split_version"] = "split-v1"
+    manifest["split_digest"] = payload_digest({"records": list(rows)}, "split_manifest.json")
+    _append_stage(manifest, run_id=manifest["run_id"], stage="split", input_digest=manifest["inventory_digest"],
+                  policy_decision_id=manifest["policy_decision_ids"][0])
+    _publish_manifest(run_dir, manifest)
+    return 0, {"command": "split", "status": "SUCCEEDED", "evidence_state": EVIDENCE_CLASS, "run_id": manifest["run_id"]}
+
+
+def _stage_label(run_dir: Path, manifest: dict[str, Any], labels: Mapping[str, Any]) -> tuple[int, dict[str, Any]]:
+    query_version = str(labels.get("query_version", "queries-synthetic-v1"))
+    queries = build_queries(_query_rows(labels), _query_split(labels), query_version)
+    label_version = label_version_digest([row["payload"] for row in queries])
+    gold = build_gold_events(_gold_inputs(labels), queries, label_version)
+    _write_jsonl_artifact(run_dir / "queries.jsonl", queries)
+    _write_jsonl_artifact(run_dir / "gold_events.jsonl", gold)
+    manifest["query_version"] = query_version
+    manifest["label_version"] = label_version
+    manifest["query_version_digest"] = label_version_digest([row["payload"] for row in queries])
+    manifest["gold_version_digest"] = label_version_digest([row["payload"] for row in gold])
+    _append_stage(manifest, run_id=manifest["run_id"], stage="label", input_digest=manifest["spec_digest"],
+                  policy_decision_id=manifest["policy_decision_ids"][1])
+    _publish_manifest(run_dir, manifest)
+    return 0, {"command": "label", "status": "SUCCEEDED", "evidence_state": EVIDENCE_CLASS, "run_id": manifest["run_id"]}
+
+
+def _stage_preflight(run_dir: Path, manifest: dict[str, Any], config: Mapping[str, Any]) -> tuple[int, dict[str, Any]]:
+    from gate0.launcher_attestation import sentinel_ledger_events
+    ledger = _ledger(run_dir)
+    attempt_id = opaque_id("attempt", {"run_id": manifest["run_id"], "stage": "preflight"})
+    policy_id = manifest["policy_decision_ids"][-1]
+    events = []
+    for event in sentinel_ledger_events(run_id=str(manifest["run_id"]), attempt_id=attempt_id,
+                                        policy_decision_id=policy_id,
+                                        egress_manifest_digest=str(config["policy"]["egress_manifest_digest"]),
+                                        now=FIXED_NOW):
+        row = dict(event)
+        row.setdefault("attempted_bytes", 1)
+        row.setdefault("transmitted_bytes", 0)
+        row.setdefault("payload", None)
+        row.update({"event_type": "EGRESS_BLOCKED", "affected_refs": [],
+                    "reason": "child network denied", "occurred_at": FIXED_NOW})
+        events.append(row)
+    ledger["events"] = [*ledger.get("events", []), *events]
+    _publish_ledger(run_dir, ledger)
+    # A synthetic execution has no host bwrap observation: the sandbox block
+    # stays config-bound and the evidence class records the missing observation.
+    manifest["host_sandbox_observation"] = "NOT_OBSERVED"
+    manifest["sandbox_observation_source"] = "config_bound_synthetic_fixture"
+    _append_stage(manifest, run_id=manifest["run_id"], stage="preflight", input_digest=manifest["spec_digest"],
+                  policy_decision_id=policy_id)
+    _publish_manifest(run_dir, manifest)
+    return 0, {"command": "preflight", "status": "SUCCEEDED", "evidence_state": EVIDENCE_CLASS,
+               "host_sandbox_observation": "NOT_OBSERVED", "run_id": manifest["run_id"]}
+
+
+def _stage_extract(run_dir: Path, manifest: dict[str, Any], corpus: Mapping[str, Any]) -> tuple[int, dict[str, Any]]:
+    refs = _revision_refs(manifest, corpus)
+    rows = _extract_rows(corpus, refs)
+    counts = _target_counts(rows)
+    if counts["succeeded"] != counts["planned"]:
+        raise ValueError("INVALID_TARGET_COVERAGE")
+    records = _sample_records(rows)
+    _write_jsonl_artifact(run_dir / "window_sample_manifest.jsonl", records)
+    manifest["sample_manifest_digest"] = payload_digest(list(records), "window_sample_manifest.jsonl")
+    manifest["target_counts"] = counts
+    manifest["windows"] = _window_evidence(rows)
+    _append_stage(manifest, run_id=manifest["run_id"], stage="extract", input_digest=manifest["sample_manifest_digest"],
+                  policy_decision_id=manifest["policy_decision_ids"][1])
+    _publish_manifest(run_dir, manifest)
+    return 0, {"command": "extract", "status": "SUCCEEDED", "evidence_state": EVIDENCE_CLASS, "run_id": manifest["run_id"]}
+
+
+def _stage_embed(run_dir: Path, manifest: dict[str, Any], corpus: Mapping[str, Any], config: Mapping[str, Any]) -> tuple[int, dict[str, Any]]:
+    refs = _revision_refs(manifest, corpus)
+    rows = _extract_rows(corpus, refs)
+    records = _sample_records(rows)
+    if payload_digest(list(records), "window_sample_manifest.jsonl") != manifest["sample_manifest_digest"]:
+        raise ValueError("SAMPLE_MANIFEST_DIGEST_MISMATCH")
+    attempt_id = opaque_id("attempt", {"run_id": manifest["run_id"], "stage": "embed"})
+    representations, window_vectors = _representations(
+        corpus, rows, str(manifest["sample_manifest_digest"]), attempt_id,
+        str(config["model"]["processor_digest"]),
+    )
+    projections = [record.to_dict() for record in representations]
+    manifest["representations"] = projections
+    manifest["representation_digests"] = sorted(record.vector_digest for record in representations
+                                                if record.representation_status == "SUCCEEDED")
+    if not manifest["representation_digests"]:
+        raise ValueError("NO_SUCCESSFUL_REPRESENTATION")
+    manifest["invocations"] = [*manifest.get("invocations", []), {
+        "invocation_id": opaque_id("invocation", {"run_id": manifest["run_id"], "stage": "embed"}),
+        "attempt_id": attempt_id, "runtime_digest": manifest["runtime"]["tool_environment_digest"],
+        "provider_status": "UNSUPPORTED", "requested_model": MODEL_IDENTITY, "resolved_model": MODEL_IDENTITY,
+        "processor_digest": str(config["model"]["processor_digest"]), "output_ref": None,
+    }]
+    _append_stage(manifest, run_id=manifest["run_id"], stage="embed", input_digest=manifest["sample_manifest_digest"],
+                  policy_decision_id=manifest["policy_decision_ids"][1])
+    _publish_manifest(run_dir, manifest)
+    return 0, {"command": "embed", "status": "SUCCEEDED", "evidence_state": EVIDENCE_CLASS, "run_id": manifest["run_id"]}
+
+
+def _stage_rank(run_dir: Path, manifest: dict[str, Any], corpus: Mapping[str, Any], config: Mapping[str, Any],
+                queries: Mapping[str, Any], query_vectors: Mapping[str, Any]) -> tuple[int, dict[str, Any]]:
+    refs = _revision_refs(manifest, corpus)
+    rows = _extract_rows(corpus, refs)
+    sampling_digest = payload_digest(list(_sample_records(rows)), "window_sample_manifest.jsonl")
+    if sampling_digest != manifest["sample_manifest_digest"]:
+        raise ValueError("SAMPLE_MANIFEST_DIGEST_MISMATCH")
+    representations, window_vectors = _representations(
+        corpus, rows, sampling_digest,
+        opaque_id("attempt", {"run_id": manifest["run_id"], "stage": "embed"}),
+        str(config["model"]["processor_digest"]),
+    )
+    declared = {str(record.representation_id): record for record in representations}
+    for row in manifest["representations"]:
+        record = declared.get(str(row["representation_id"]))
+        if record is None or record.vector_digest != row.get("vector_digest"):
+            raise ValueError("REPRESENTATION_DIGEST_MISMATCH")
+    evaluation_queries = [row for row in queries["queries"] if row["split"] == "EVALUATION"]
+    windows = _window_entries(manifest)
+    if not windows:
+        raise ValueError("WINDOW_EVIDENCE_MISSING")
+    sampling_ref = {"artifact_id": opaque_id("artifact", {"type": "window_sample_manifest.jsonl", "digest": manifest["sample_manifest_digest"]}),
+                    "payload_digest": manifest["sample_manifest_digest"], "artifact_type": "window_sample_manifest.jsonl"}
+    metadata_records, metadata_projection = _metadata_rankings(corpus, evaluation_queries, windows, sampling_ref)
+    semantic_records, _ = _semantic_rankings(manifest, corpus, evaluation_queries, query_vectors,
+                                             manifest["representations"], windows, window_vectors, sampling_ref)
+    records = _sorted_records([*metadata_records, *semantic_records])
+    _write_jsonl_artifact(run_dir / "ranked_candidates.jsonl", records)
+    manifest["ranking_digest"] = payload_digest(list(records), "ranked_candidates.jsonl")
+    manifest["baseline_digest"] = digest_json(sorted(metadata_projection, key=lambda row: (row["query_id"], row["rank"])))
+    _append_stage(manifest, run_id=manifest["run_id"], stage="rank", input_digest=manifest["ranking_digest"],
+                  policy_decision_id=manifest["policy_decision_ids"][1])
+    _publish_manifest(run_dir, manifest)
+    return 0, {"command": "rank", "status": "SUCCEEDED", "evidence_state": EVIDENCE_CLASS, "run_id": manifest["run_id"]}
+
+
+def _attach_uncertainty(gold_payloads: Sequence[Mapping[str, Any]], labels: Mapping[str, Any]) -> list[dict[str, Any]]:
+    declared = {}
+    for event in labels["gold_events"]:
+        key = (str(event["query_id"]), str(event["revision_id"]),
+               (int(event["start"]["numerator"]), int(event["start"]["denominator"])),
+               (int(event["end"]["numerator"]), int(event["end"]["denominator"])))
+        declared[key] = event.get("uncertainty")
+    rows = []
+    for payload in gold_payloads:
+        row = dict(payload)
+        key = (str(row["query_id"]), str(row["revision_id"]),
+               (int(row["start"]["numerator"]), int(row["start"]["denominator"])),
+               (int(row["end"]["numerator"]), int(row["end"]["denominator"])))
+        uncertainty = declared.get(key)
+        if uncertainty is None:
+            raise ValueError("GOLD_UNCERTAINTY_NOT_DECLARED")
+        row["uncertainty"] = dict(uncertainty)
+        rows.append(row)
+    return rows
+
+
+def _stage_evaluate(run_dir: Path, manifest: dict[str, Any], config: Mapping[str, Any], config_path: Path,
+                    labels: Mapping[str, Any], review_input: Path) -> tuple[int, dict[str, Any]]:
+    queries = [row["payload"] for row in _load_json(run_dir / "queries.jsonl") if False] if False else [
+        json.loads(line)["payload"] for line in (run_dir / "queries.jsonl").read_text(encoding="utf-8").splitlines() if line.strip()]
+    gold = [json.loads(line)["payload"] for line in (run_dir / "gold_events.jsonl").read_text(encoding="utf-8").splitlines() if line.strip()]
+    candidates = [json.loads(line)["payload"] for line in (run_dir / "ranked_candidates.jsonl").read_text(encoding="utf-8").splitlines() if line.strip()]
+    gold = _attach_uncertainty(gold, labels)
+    token_map = _plain(config["blinding"]["token_map"])
+    authorized_root = Path(str(config["policy"]["review_input"]["authorized_root"]))
+    if not authorized_root.is_absolute():
+        authorized_root = Path(config_path).resolve().parents[2] / authorized_root
+    if not config["policy"].get("local_only", False):
+        return 20, {"command": "evaluate", "status": "BLOCKED_PREREQUISITE", "reason": "REVIEW_INPUT_POLICY_DENIED"}
+    expected_mapping = _mapping_digest(token_map, mapping_version=str(config["blinding"]["mapping_version"]), config_digest="0" * 64)
+    try:
+        envelope = load_reviewer_input(review_input, authorized_root=authorized_root, token_map=token_map,
+                                       expected_mapping_digest=expected_mapping,
+                                       mapping_version=str(config["blinding"]["mapping_version"]))
+        judgments = reviewer_judgments(envelope, token_map=token_map)
+    except ValueError as exc:
+        return 30, {"command": "evaluate", "status": "INVALID_PROTOCOL", "reason": f"REVIEW_INPUT:{exc}", "evidence_state": EVIDENCE_CLASS}
+    try:
+        result = evaluate(queries, judgments,
+                          ranking_digest=manifest["ranking_digest"], baseline_digest=manifest["baseline_digest"],
+                          gold_version_digest=manifest["gold_version_digest"],
+                          query_version_digest=manifest["query_version_digest"], validity="VALID",
+                          ranked_candidates=candidates, gold_events=gold,
+                          coverage=manifest.get("target_counts"))
+    except ValueError as exc:
+        return 30, {"command": "evaluate", "status": "INVALID_PROTOCOL", "reason": f"EVALUATION:{exc}", "evidence_state": EVIDENCE_CLASS}
+    arm_by_token = {str(row["blind_arm_token"]): str(row["arm_id"]) for row in token_map}
+    judgment_records = []
+    for row in envelope.rows:
+        payload = {"judgment_id": opaque_id("judgment", {"query_id": row.query_id, "window_id": row.window_id,
+                                                          "token": row.blind_arm_token, "reviewer": row.reviewer_id}),
+                   "assertion_id": row.assertion_id, "query_id": row.query_id, "window_id": row.window_id,
+                   "arm_id": arm_by_token[row.blind_arm_token], "reviewer_id": row.reviewer_id,
+                   "grade": row.grade, "ambiguity": row.ambiguity, "review_status": row.review_status}
+        judgment_records.append(_record("window_judgment", payload, payload["judgment_id"]))
+    _write_jsonl_artifact(run_dir / "window_judgments.jsonl", _sorted_records(judgment_records))
+    metrics = _metrics_payload(result)
+    _write_json_artifact(run_dir / "metrics.json", metrics)
+    manifest["metrics_digest"] = payload_digest(metrics, "metrics.json")
+    manifest["judgments_digest"] = result.judgments_digest
+    manifest["review_input"] = {"path": str(review_input), "digest": envelope.input_digest}
+    manifest["metric_snapshot"] = {key: {"numerator": value.numerator, "denominator": value.denominator}
+                                   for key, value in result.metrics.items()}
+    _append_stage(manifest, run_id=manifest["run_id"], stage="evaluate", input_digest=manifest["metrics_digest"],
+                  policy_decision_id=manifest["policy_decision_ids"][1])
+    _publish_manifest(run_dir, manifest)
+    return 0, {"command": "evaluate", "status": "SUCCEEDED", "evidence_state": EVIDENCE_CLASS, "run_id": manifest["run_id"]}
+
+
+def _replay(run_dir: Path, manifest: Mapping[str, Any], corpus: Mapping[str, Any], labels: Mapping[str, Any],
+            query_vectors: Mapping[str, Any], config: Mapping[str, Any], config_path: Path) -> dict[str, Any]:
+    refs = _revision_refs(manifest, corpus)
+    rows = _extract_rows(corpus, refs)
+    records = _sample_records(rows)
+    sampling_digest = payload_digest(list(records), "window_sample_manifest.jsonl")
+    representations, window_vectors = _representations(
+        corpus, rows, sampling_digest, opaque_id("attempt", {"run_id": manifest["run_id"], "stage": "embed"}),
+        str(config["model"]["processor_digest"]),
+    )
+    representation_digests = sorted(record.vector_digest for record in representations if record.representation_status == "SUCCEEDED")
+    queries = [json.loads(line)["payload"] for line in (run_dir / "queries.jsonl").read_text(encoding="utf-8").splitlines() if line.strip()]
+    evaluation_queries = [row for row in queries if row["split"] == "EVALUATION"]
+    windows = _window_entries(manifest)
+    sampling_ref = {"artifact_id": opaque_id("artifact", {"type": "window_sample_manifest.jsonl", "digest": sampling_digest}),
+                    "payload_digest": sampling_digest, "artifact_type": "window_sample_manifest.jsonl"}
+    metadata_records, metadata_projection = _metadata_rankings(corpus, evaluation_queries, windows, sampling_ref)
+    semantic_records, _ = _semantic_rankings(manifest, corpus, evaluation_queries, query_vectors,
+                                             manifest["representations"], windows, window_vectors, sampling_ref)
+    ranked = _sorted_records([*metadata_records, *semantic_records])
+    ranking_digest = payload_digest(list(ranked), "ranked_candidates.jsonl")
+    baseline_digest = digest_json(sorted(metadata_projection, key=lambda row: (row["query_id"], row["rank"])))
+    differences = []
+    if sampling_digest != manifest["sample_manifest_digest"]:
+        differences.append("sample_manifest_digest")
+    if representation_digests != list(manifest["representation_digests"]):
+        differences.append("representation_digests")
+    if ranking_digest != manifest["ranking_digest"]:
+        differences.append("ranking_digest")
+    if baseline_digest != manifest["baseline_digest"]:
+        differences.append("baseline_digest")
+    frozen_index_equal = None
+    try:
+        metrics = _load_json(run_dir / "metrics.json")
+        stored_digest = payload_digest(metrics, "metrics.json")
+        frozen_index_equal = stored_digest == manifest.get("metrics_digest")
+    except (OSError, ValueError):
+        frozen_index_equal = False
+    if frozen_index_equal is False:
+        differences.append("metrics_digest")
+    status = "EQUAL" if not differences else "INVALID_PROTOCOL"
+    return {"status": status, "first_difference": differences[0] if differences else None,
+            "differences": differences,
+            "full_pipeline": {"sample_manifest_digest": sampling_digest,
+                              "representation_digests": representation_digests,
+                              "ranking_digest": ranking_digest,
+                              "baseline_digest": baseline_digest},
+            "frozen_index_equal": frozen_index_equal}
+
+
+def _stage_report(run_dir: Path, manifest: dict[str, Any], config: Mapping[str, Any], config_path: Path,
+                  input_root: Path, corpus: Mapping[str, Any], labels: Mapping[str, Any],
+                  query_vectors: Mapping[str, Any]) -> tuple[int, dict[str, Any]]:
+    metrics = _load_json(run_dir / "metrics.json")
+    metric_objects = {row["metric_id"]: Metric(**row) for row in metrics["metrics"]}
+    result = EvaluationResult(metrics=metric_objects, judgments_digest=str(manifest.get("judgments_digest", "0" * 64)),
+                              decision_status="VALID", per_query={})
+    replay = _replay(run_dir, manifest, corpus, labels, query_vectors, config, config_path)
+    repeat_status = str(replay["status"])
+    validity = "NOT_RUN" if manifest.get("evidence_class") == EVIDENCE_CLASS else "VALID"
+    threshold_digest = digest_json(dict(config["thresholds"]))
+    projection, payload_bytes, _digest = render_gate_decision(
+        result, run_id=str(manifest["run_id"]), authority=str(config["policy"]["gate_owner_id"]),
+        reviewers=list(config["policy"]["reviewer_ids"]), validity=validity, policy_status="ALLOW",
+        repeat_status=repeat_status, threshold_digest=threshold_digest,
+        gate_owner_id=str(manifest["gate_owner_id"]), decided_at=FIXED_NOW,
+    )
+    _atomic_write(run_dir / "gate_decision.md", payload_bytes)
+    manifest["replay_comparison"] = replay
+    manifest["threshold_digest"] = threshold_digest
+    manifest["run_decision"] = {"benchmark_status": projection.benchmark_status,
+                                "gate_decision": projection.gate_decision,
+                                "stop_reason": projection.stop_reason,
+                                "stop_reason_detail": "SYNTHETIC_FIXTURE_NOT_AUTHORIZED_CORPUS"
+                                if validity == "NOT_RUN" else "NONE"}
+    manifest["frozen_input"] = {
+        "source_revision_ids": list(manifest["source_revision_ids"]),
+        "sample_manifest_digest": manifest["sample_manifest_digest"],
+        "representation_digests": list(manifest["representation_digests"]),
+        "ranking_digest": manifest["ranking_digest"],
+        "metrics_digest": manifest["metrics_digest"],
+        "config_digest": manifest["config_digest"],
+    }
+    manifest["frozen_input_digests"] = {
+        mode: frozen_input_digest(mode, manifest) for mode in ("frozen-index", "full-pipeline")
+    }
+    manifest["status"] = "REPORTED"
+    _append_stage(manifest, run_id=manifest["run_id"], stage="report", input_digest=manifest["metrics_digest"],
+                  policy_decision_id=manifest["policy_decision_ids"][1])
+    manifest["status"] = "REPORTED"
+    _publish_artifact_envelopes(run_dir, manifest, config)
+    _publish_manifest(run_dir, manifest)
+    return 20, {"command": "report", "status": projection.benchmark_status,
+                "gate_decision": projection.gate_decision, "stop_reason": projection.stop_reason,
+                "evidence_state": EVIDENCE_CLASS, "run_id": manifest["run_id"]}
+
+
+# ---------------------------------------------------------------------------
+# artifact envelope closure (report owns the final thirteen-artifact closure)
+# ---------------------------------------------------------------------------
+
+def _read_payloads(run_dir: Path) -> dict[str, Any]:
+    payloads: dict[str, Any] = {}
+    for name in ARTIFACT_FILENAMES:
+        path = run_dir / name
+        if not path.exists():
+            continue
+        if name.endswith(".jsonl"):
+            payloads[name] = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
+        elif name == "gate_decision.md":
+            payloads[name] = path.read_bytes()
+        else:
+            payloads[name] = _load_json(path)
+    return payloads
+
+
+def _envelope(artifact_type: str, payload: Any, *, producer: str, policy_id: str, retention: str,
+              inputs: Sequence[ArtifactRef] = ()) -> ArtifactEnvelope:
+    envelope = ArtifactEnvelope.create(artifact_type, payload, producer_attempt_id=producer,
+                                       policy_decision_id=policy_id, created_at=FIXED_NOW,
+                                       retention_class=retention)
+    ordered = tuple(sorted(inputs, key=lambda ref: (ref.artifact_id, ref.artifact_type)))
+    return replace(envelope, input_artifact_refs=ordered)
+
+
+def _ref(envelope: ArtifactEnvelope) -> ArtifactRef:
+    return ArtifactRef(envelope.artifact_id, envelope.payload_digest, envelope.artifact_type)
+
+
+def _publish_artifact_envelopes(run_dir: Path, manifest: dict[str, Any], config: Mapping[str, Any]) -> None:
+    payloads = _read_payloads(run_dir)
+    missing = [name for name in ARTIFACT_FILENAMES if name not in payloads]
+    if missing:
+        raise ValueError(f"MISSING_ARTIFACT:{missing[0]}")
+    discovery_id, processing_id = manifest["policy_decision_ids"][0], manifest["policy_decision_ids"][1]
+    producer = opaque_id("attempt", {"run_id": manifest["run_id"], "stage": "report"})
+    envelopes: dict[str, ArtifactEnvelope] = {}
+    envelopes["source_manifest.json"] = _envelope("source_manifest.json", payloads["source_manifest.json"],
+                                                  producer=producer, policy_id=discovery_id, retention="SOURCE_REFERENCE")
+    envelopes["discovery_authorizations.jsonl"] = _envelope(
+        "discovery_authorizations.jsonl", payloads["discovery_authorizations.jsonl"], producer=producer,
+        policy_id=discovery_id, retention="AUDIT_MINIMUM", inputs=(_ref(envelopes["source_manifest.json"]),))
+    envelopes["policy_decisions.jsonl"] = _envelope("policy_decisions.jsonl", payloads["policy_decisions.jsonl"],
+                                                    producer=producer, policy_id=discovery_id, retention="AUDIT_MINIMUM")
+    envelopes["split_manifest.json"] = _envelope("split_manifest.json", payloads["split_manifest.json"],
+                                                 producer=producer, policy_id=processing_id, retention="DERIVED_REPLAYABLE",
+                                                 inputs=(_ref(envelopes["source_manifest.json"]),))
+    envelopes["queries.jsonl"] = _envelope("queries.jsonl", payloads["queries.jsonl"], producer=producer,
+                                           policy_id=processing_id, retention="DERIVED_RESTRICTED",
+                                           inputs=(_ref(envelopes["split_manifest.json"]),))
+    envelopes["gold_events.jsonl"] = _envelope("gold_events.jsonl", payloads["gold_events.jsonl"], producer=producer,
+                                               policy_id=processing_id, retention="DERIVED_RESTRICTED",
+                                               inputs=(_ref(envelopes["queries.jsonl"]),))
+    envelopes["window_sample_manifest.jsonl"] = _envelope(
+        "window_sample_manifest.jsonl", payloads["window_sample_manifest.jsonl"], producer=producer,
+        policy_id=processing_id, retention="DERIVED_REPLAYABLE", inputs=(_ref(envelopes["source_manifest.json"]),))
+    envelopes["ranked_candidates.jsonl"] = _envelope(
+        "ranked_candidates.jsonl", payloads["ranked_candidates.jsonl"], producer=producer, policy_id=processing_id,
+        retention="DERIVED_REPLAYABLE",
+        inputs=(_ref(envelopes["window_sample_manifest.jsonl"]), _ref(envelopes["queries.jsonl"])))
+    envelopes["window_judgments.jsonl"] = _envelope(
+        "window_judgments.jsonl", payloads["window_judgments.jsonl"], producer=producer, policy_id=processing_id,
+        retention="AUDIT_MINIMUM", inputs=(_ref(envelopes["queries.jsonl"]), _ref(envelopes["ranked_candidates.jsonl"])))
+    envelopes["metrics.json"] = _envelope(
+        "metrics.json", payloads["metrics.json"], producer=producer, policy_id=processing_id,
+        retention="DERIVED_REPLAYABLE",
+        inputs=(_ref(envelopes["gold_events.jsonl"]), _ref(envelopes["window_judgments.jsonl"]),
+                _ref(envelopes["ranked_candidates.jsonl"])))
+    envelopes["gate_decision.md"] = _envelope(
+        "gate_decision.md", payloads["gate_decision.md"], producer=producer, policy_id=processing_id,
+        retention="AUDIT_MINIMUM", inputs=(_ref(envelopes["metrics.json"]),))
+    envelopes["runtime_and_failure_ledger.json"] = _envelope(
+        "runtime_and_failure_ledger.json", payloads["runtime_and_failure_ledger.json"], producer=producer,
+        policy_id=processing_id, retention="AUDIT_MINIMUM")
+    other_refs = tuple(_ref(envelopes[name]) for name in sorted(envelopes))
+    manifest_payload = {key: value for key, value in manifest.items() if key != "artifact_envelopes"}
+    envelopes["run_manifest.json"] = _envelope("run_manifest.json", manifest_payload, producer=producer,
+                                               policy_id=processing_id, retention="AUDIT_MINIMUM", inputs=other_refs)
+    manifest["artifact_envelopes"] = [envelopes[name].to_dict() for name in ARTIFACT_FILENAMES]
+
+
+# ---------------------------------------------------------------------------
+# public stage entrypoint
+# ---------------------------------------------------------------------------
+
+def execute_stage(stage: str, *, run: Path, config_path: Path, input_root: Path, output_root: Path,
+                  run_id: str, review_input: Path | None = None) -> tuple[int, dict[str, Any]]:
+    run = Path(run).resolve()
+    input_root = Path(input_root).resolve()
+    if not has_synthetic_input(input_root):
+        raise FileNotFoundError("SYNTHETIC_INPUT_MISSING")
+    corpus, labels, query_vectors = _load_inputs(input_root)
+    loaded = load_config(Path(config_path))
+    config = loaded.config
+    if stage == "prepare":
+        return _stage_prepare(run, run_id, corpus, labels, query_vectors, config, loaded.config_digest, loaded.dependency_lock_digest)
+    try:
+        manifest = _load_json(run / MANIFEST_FILE)
+    except (OSError, ValueError) as exc:
+        raise ValueError("MALFORMED_MANIFEST") from exc
+    ledger = _ledger(run)
+    try:
+        if stage == "inventory":
+            return _stage_inventory(run, manifest, corpus, config, input_root)
+        if stage == "split":
+            return _stage_split(run, manifest, corpus)
+        if stage == "label":
+            return _stage_label(run, manifest, labels)
+        if stage == "preflight":
+            return _stage_preflight(run, manifest, config)
+        if stage == "extract":
+            return _stage_extract(run, manifest, corpus)
+        if stage == "embed":
+            manifest["model_processor_digest"] = str(config["model"]["processor_digest"])
+            return _stage_embed(run, manifest, corpus, config)
+        if stage == "rank":
+            queries = {"queries": [json.loads(line)["payload"] for line in
+                                   (run / "queries.jsonl").read_text(encoding="utf-8").splitlines() if line.strip()]}
+            return _stage_rank(run, manifest, corpus, config, queries, query_vectors)
+        if stage == "evaluate":
+            if review_input is None:
+                raise ValueError("REVIEW_INPUT_REQUIRED")
+            return _stage_evaluate(run, manifest, config, Path(config_path), labels, Path(review_input))
+        if stage == "report":
+            return _stage_report(run, manifest, config, Path(config_path), input_root, corpus, labels, query_vectors)
+    except ValueError as exc:
+        return _seal_failure(run, manifest, ledger, stage, str(exc))
+    raise ValueError("UNKNOWN_STAGE")

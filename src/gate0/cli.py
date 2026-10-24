@@ -111,6 +111,13 @@ def _stage_parser() -> argparse.ArgumentParser:
     return parser
 
 
+def _evaluate_parser() -> argparse.ArgumentParser:
+    """T08 evaluate contract: the reviewer input path is the only extra option."""
+    parser = _stage_parser()
+    parser.add_argument("--review-input", required=True)
+    return parser
+
+
 def _repeat(argv: list[str]) -> int:
     # argparse accepts repeated options; the exact contract permits each once.
     names = {"--mode", "--predecessor-run-id", "--frozen-input-digest", "--run", "--config", "--input-root", "--output-root", "--run-id"}
@@ -212,33 +219,58 @@ def main(argv: list[str] | None = None) -> int:
     if values[0] != "repeat":
         if any(flag in values[1:] for flag in ("--stage", "--repeat", "--mode")):
             return 40
-        try:
-            args = _stage_parser().parse_args(values[1:])
-        except SystemExit:
-            return 40
+        stage = values[0]
+        if stage == "evaluate":
+            # Reviewer input structure is contract-invalid protocol (30), not a
+            # generic usage error (40); repeated/missing/extra options are 30.
+            if values[1:].count("--review-input") != 1:
+                return 30
+            try:
+                args = _evaluate_parser().parse_args(values[1:])
+            except SystemExit:
+                return 30
+        else:
+            try:
+                args = _stage_parser().parse_args(values[1:])
+            except SystemExit:
+                return 40
         run = Path(args.run).resolve()
         output_root = Path(args.output_root).resolve()
         if run != output_root / args.run_id:
             return 20
         manifest = None
-        if values[0] != "prepare":
+        if stage != "prepare":
             try:
                 manifest = _load_json(run / "run_manifest.json")
             except ValueError:
                 return 20
         try:
-            decision = stage_order_decision(values[0], manifest)
+            decision = stage_order_decision(stage, manifest)
         except ValueError:
             return 40
         if not decision.allowed:
-            print(json.dumps({"command": values[0], "status": "BLOCKED_PREREQUISITE",
+            print(json.dumps({"command": stage, "status": "BLOCKED_PREREQUISITE",
                               "reason": decision.reason, "predecessor": decision.predecessor}, sort_keys=True))
             return 20
-        if values[0] == "preflight":
+        from gate0 import execution
+        input_root = Path(args.input_root)
+        if execution.has_synthetic_input(input_root):
+            try:
+                code, projection = execution.execute_stage(
+                    stage, run=run, config_path=Path(args.config), input_root=input_root,
+                    output_root=output_root, run_id=args.run_id,
+                    review_input=Path(args.review_input) if stage == "evaluate" else None,
+                )
+            except FileNotFoundError:
+                pass
+            else:
+                print(json.dumps(projection, sort_keys=True))
+                return code
+        if stage == "preflight":
             code, projection = _preflight_binding(run, Path(args.config), args.run_id)
             print(json.dumps(projection, sort_keys=True))
             return code
-        print(json.dumps({"command": values[0], "status": "NOT_OBSERVED", "evidence_state": "NOT_OBSERVED"}, sort_keys=True))
+        print(json.dumps({"command": stage, "status": "NOT_OBSERVED", "evidence_state": "NOT_OBSERVED"}, sort_keys=True))
         return 20
     return _repeat(values[1:])
 
