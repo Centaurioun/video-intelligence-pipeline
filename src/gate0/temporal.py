@@ -118,21 +118,26 @@ def sample_targets(revision: RevisionRef, frames: Iterable[DecodedFrame], *, win
                         break
                     selected = (frame, pts)
                     break
-            target_id = f"{revision.revision_id}:{window.index}:{tick}"
+            target_id = f"{revision.revision_id}_w{window.index}_t{tick}"
+            # Window identity is scoped by source revision: a run spans several
+            # sources, so a bare "window_0" would collide across revisions and
+            # violate the window_sample_manifest (window_id, tick) uniqueness
+            # rule that the artifact contract enforces.
+            window_id = f"{revision.revision_id}_window_{window.index}"
             if mixed_time_base:
-                rows.append(SampleTarget(target_id, f"window_{window.index}", interval_id, tick, target, None, None, "MIXED_TIME_BASE", "FAILED", stream_index=revision.selected_stream_index))
+                rows.append(SampleTarget(target_id, window_id, interval_id, tick, target, None, None, "MIXED_TIME_BASE", "FAILED", stream_index=revision.selected_stream_index))
                 continue
             if bad_tie:
-                rows.append(SampleTarget(target_id, f"window_{window.index}", interval_id, tick, target, None, None, "MISSING_TIE_EVIDENCE", "FAILED", stream_index=revision.selected_stream_index))
+                rows.append(SampleTarget(target_id, window_id, interval_id, tick, target, None, None, "MISSING_TIE_EVIDENCE", "FAILED", stream_index=revision.selected_stream_index))
                 continue
             if selected is None:
                 pts_status = "MISSING_PTS" if any(frame.raw_pts_ticks is None for frame in sequence) else "NO_COVERAGE"
-                rows.append(SampleTarget(target_id, f"window_{window.index}", interval_id, tick, target, None, None, pts_status, "FAILED", stream_index=revision.selected_stream_index))
+                rows.append(SampleTarget(target_id, window_id, interval_id, tick, target, None, None, pts_status, "FAILED", stream_index=revision.selected_stream_index))
                 continue
             frame, pts = selected
             duplicate = "REPEATED_SOURCE_FRAME" if sum(1 for x in sequence if x.source_frame_identity == frame.source_frame_identity) > 1 else None
             raw = {"ticks": frame.raw_pts_ticks, "time_base_num": frame.time_base_num, "time_base_den": frame.time_base_den}
-            rows.append(SampleTarget(target_id, f"window_{window.index}", interval_id, tick, target, raw, pts, "VALID", "SUCCEEDED", frame.selected_frame_id, frame.decoder_ordinal, frame.presentation_order, duplicate, f"{revision.revision_id}:{frame.selected_frame_id}", revision.selected_stream_index, frame.dts_ticks, frame.frame_index, frame.source_frame_identity))
+            rows.append(SampleTarget(target_id, window_id, interval_id, tick, target, raw, pts, "VALID", "SUCCEEDED", frame.selected_frame_id, frame.decoder_ordinal, frame.presentation_order, duplicate, f"{revision.revision_id}_map_{frame.selected_frame_id}", revision.selected_stream_index, frame.dts_ticks, frame.frame_index, frame.source_frame_identity))
     return tuple(rows)
 
 
