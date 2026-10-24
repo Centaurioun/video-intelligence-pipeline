@@ -543,6 +543,22 @@ def main(argv: Sequence[str] | None = None) -> int:
         from .coordinator import run_vertical_slice
         local_config = None
         authorization = args.pilot_authorization
+        if args.fake_embedder:
+            # An explicit fake run must not silently absorb real-mode inputs:
+            # a caller that passes authorization/model/snapshot evidence is
+            # asking for a real run, and a synthetic PASS is not that run.
+            real_mode_inputs = {
+                "--pilot-authorization": authorization,
+                "--model-root": args.model_root,
+                "--model-identity": args.model_identity,
+                "--model-revision": args.model_revision,
+                "--weights-sha256": args.weights_sha256,
+                "--source-snapshot-root": args.source_snapshot_root,
+                "--max-source-bytes": args.max_source_bytes,
+                "--max-store-bytes": args.max_store_bytes,
+            }
+            if any(value is not None for value in real_mode_inputs.values()) or args.device != "cpu":
+                raise ValueError("FAKE_AND_REAL_MODE_INPUTS_ARE_AMBIGUOUS")
         if not args.fake_embedder:
             required = {
                 "--pilot-authorization": authorization,
