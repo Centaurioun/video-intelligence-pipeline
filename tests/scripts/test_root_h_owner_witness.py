@@ -7,6 +7,7 @@ import base64
 import datetime
 import hashlib
 import os
+import struct
 import sys
 import unittest
 
@@ -179,6 +180,47 @@ class OwnerWitnessBehaviorTests(unittest.TestCase):
         for value, expected in vectors.items():
             with self.subTest(value=value):
                 self.assertEqual(helper.canonical_jcs({"n": value}), b'{"n":' + expected + b'}')
+
+    def test_pinned_upstream_es6_float_vectors(self):
+        helper = load_helper()
+        # Bounded vectors from Trail of Bits rfc8785.py test/test_impl.py,
+        # blob 292793f3b17b2a4d066818f466c77490c3b9af35 at commit
+        # 7e2d42399207b8ea760242974c5f21bb6d3606fa (Apache-2.0).
+        # The upstream 100M-case corpus is intentionally not included.
+        vectors = [
+            ("0000000000000000", b"0"), ("8000000000000000", b"0"),
+            ("0000000000000001", b"5e-324"), ("8000000000000001", b"-5e-324"),
+            ("7fefffffffffffff", b"1.7976931348623157e+308"),
+            ("ffefffffffffffff", b"-1.7976931348623157e+308"),
+            ("4340000000000000", b"9007199254740992"),
+            ("c340000000000000", b"-9007199254740992"),
+            ("4430000000000000", b"295147905179352830000"),
+            ("7fffffffffffffff", None), ("7ff0000000000000", None),
+            ("44b52d02c7e14af5", b"9.999999999999997e+22"),
+            ("44b52d02c7e14af6", b"1e+23"),
+            ("44b52d02c7e14af7", b"1.0000000000000001e+23"),
+            ("444b1ae4d6e2ef4e", b"999999999999999700000"),
+            ("444b1ae4d6e2ef4f", b"999999999999999900000"),
+            ("444b1ae4d6e2ef50", b"1e+21"),
+            ("3eb0c6f7a0b5ed8c", b"9.999999999999997e-7"),
+            ("3eb0c6f7a0b5ed8d", b"0.000001"),
+            ("41b3de4355555553", b"333333333.3333332"),
+            ("41b3de4355555554", b"333333333.33333325"),
+            ("41b3de4355555555", b"333333333.3333333"),
+            ("41b3de4355555556", b"333333333.3333334"),
+            ("41b3de4355555557", b"333333333.33333343"),
+            ("becbf647612f3696", b"-0.0000033333333333333333"),
+            ("43143ff3c1cb0959", b"1424953923781206.2"),
+        ]
+        for bits, expected in vectors:
+            (value,) = struct.unpack(">d", bytes.fromhex(bits))
+            with self.subTest(bits=bits):
+                if expected is None:
+                    with self.assertRaises(helper.WitnessError):
+                        helper.canonical_jcs({"n": value})
+                else:
+                    self.assertEqual(helper.canonical_jcs({"n": value}),
+                                     b'{"n":' + expected + b'}')
 
     def test_jcs_uses_utf16_property_key_order(self):
         helper = load_helper()
