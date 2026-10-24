@@ -173,6 +173,32 @@ def _fsync_dir(path: Path) -> None:
         os.close(fd)
 
 
+def _discard_published_snapshot(directory: Path) -> None:
+    """Best-effort removal of a snapshot directory created by this process.
+
+    Only regular files inside a non-symlink directory are unlinked, mirroring the
+    staging cleanup path; any unexpected entry is left in place rather than
+    followed.
+    """
+    try:
+        info = directory.lstat()
+    except OSError:
+        return
+    if not stat.S_ISDIR(info.st_mode) or stat.S_ISLNK(info.st_mode):
+        return
+    for child in directory.iterdir():
+        if child.is_file() and not child.is_symlink():
+            try:
+                child.chmod(0o600)
+                child.unlink()
+            except OSError:
+                pass
+    try:
+        directory.rmdir()
+    except OSError:
+        pass
+
+
 def _open_regular_nofollow(path: Path, *, writable: bool = False) -> int:
     flags = (os.O_RDWR if writable else os.O_RDONLY) | getattr(os, "O_NOFOLLOW", 0)
     try:
@@ -391,8 +417,16 @@ class SourceSnapshotStore:
                     max_source_bytes=self.max_source_bytes,
                     max_store_bytes=self.max_store_bytes,
                 )
-                self.verify(result)
-                return result
+                try:
+                    self.verify(result)
+                    return result
+                except BaseException:
+                    # A published-but-unverifiable snapshot is not evidence and
+                    # must not be retained: it would otherwise count toward the
+                    # store quota and be reported as a successful capture.
+                    _discard_published_snapshot(snapshot_dir)
+                    _fsync_dir(self.snapshots)
+                    raise
             except SourceSnapshotError:
                 raise
             except OSError as exc:
@@ -494,7 +528,7 @@ class SourceSnapshotStore:
                 or type(declared_reordering) is not bool
                 or type(snapshot.source_revision_id) is not str
                 or not snapshot.source_revision_id.strip()):
-            raise _error("TEMPORAL_DECLARATION_INVALID")
+            raise _error("SNAPSHOT_TEMPORAL_DECLARATION_INVALID")
         try:
             from gate3.container import parse_iso_bmff_timing
 
