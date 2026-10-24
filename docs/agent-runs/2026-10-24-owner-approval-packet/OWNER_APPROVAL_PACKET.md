@@ -16,7 +16,9 @@ Exactly two acts, both administrative-record additions on the bootstrap ref:
 | A1 | Add root slot `root-h-authorized-final-20261024` with an exact two-path write grant | Makes branch `implementation/deepseek-root-h-authorized-final-20261024` a resolvable Root-H writer for `scripts/verify-workspace.sh` and `tests/scripts/test_verify_workspace_source_authorization.py` |
 | A2 | Pin one canonical-main mutation-base observation for that root | Lets the v2 mutation gate resolve the same base the candidate was built on |
 
-Nothing else changes. No existing record is edited, deleted, revoked, or superseded.
+Nothing else changes. Of the pre-existing files, **only `manifest.json` is modified, and only additively**
+(78 insertions, 0 deletions: one new root slot, one new trust-index observation pin, one new top-level reference
+key). No pre-existing authority record is edited, deleted, revoked, or superseded.
 
 ## 2. Exact artifacts in this packet
 

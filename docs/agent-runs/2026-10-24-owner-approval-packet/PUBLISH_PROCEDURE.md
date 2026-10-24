@@ -9,6 +9,7 @@ rebases, or local ref rewriting at any step.
 gh auth status
 git fetch --prune origin
 git rev-parse origin/main                                    # expect 17edacbe64983ae284f09a8386377200bf538ec3
+git rev-parse 621385b48d55e3dde9e5d823d7fdb07afffdd8c1      # expected bootstrap parent of this packet
 git ls-remote origin refs/heads/execution/execution-portfolio-20260924-v1/bootstrap
                                                              # record BEFORE sha (expected 621385b48d55e3dde9e5d823d7fdb07afffdd8c1)
 ```
@@ -16,7 +17,10 @@ git ls-remote origin refs/heads/execution/execution-portfolio-20260924-v1/bootst
 ## Step 1 — Review the two administrative records
 
 ```bash
-git diff origin/main..HEAD -- .orchestration   # additive only; no existing record edited
+# CORRECT base is the ADMINISTRATIVE ref, not main; the bootstrap branch diverged from
+# main at b54f6e2d, so `origin/main..HEAD` also reports the whole divergence and is misleading.
+git diff 621385b48d55e3dde9e5d823d7fdb07afffdd8c1..HEAD -- .orchestration
+# expect: 7 files, 0 deletions (6 additions + an additive-only manifest.json edit)
 ```
 
 Confirm:
