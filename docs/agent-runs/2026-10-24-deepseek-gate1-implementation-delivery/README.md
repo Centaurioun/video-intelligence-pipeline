@@ -6,6 +6,8 @@
 **Pack under repair:** `docs/benchmarks/siglip-three-way/` (`B00`–`B18`)
 **Source commits:** PR #123 head `9fabe2d58c7fbd8c083d50d42d51d9eebcf4b159`; independent R5 review
 `40e8c1cfc6da8f0fa83d9dfc44caebb3025863be` (`docs/agent-runs/2026-10-24-deepseek-pr-convergence/R5/`).
+**Repair commit (r8):** `ce5febd94d4699dc79da0a3017fc3bd5e3b5db3a` / tree `93dc6ea62dc2ab21aea9928ca2a0c50cb9533d98`; benchmark-pack tree `044500db42264e6d6b4b217789a37217f39973aa`. The run-ledger files are updated by
+the ledger commit that follows.
 
 > **Documentation only. No execution authority.** This delivery changes Markdown and ledger artifacts
 > under `docs/` only. It authorizes no benchmark execution, model/media/provider access, threshold
@@ -76,7 +78,9 @@ python docs/agent-runs/run-20261020-root-d-gate1-prep-repair/attachments/validat
 python docs/agent-runs/run-20261020-root-d-gate1-prep-repair/attachments/validation/check_candidate_docs.py
 ```
 
-All five exit 0. These are structural/document-consistency checks; they are **not** benchmark evidence
+All five exit 0. Artifact digests at the repair commit: `check_candidate_docs.py`
+`837dba368d4698e15c708410fcd815f4905086b66de8e3308395dba5d8ab63d4`; this README
+`561b0ee6e9e077ccfa7ac9c470cdd47b5dc1c747fe239393e9551cd850b3db33`. These are structural/document-consistency checks; they are **not** benchmark evidence
 and do not authorize execution. `check_candidate_docs.py` was extended so the repaired scope is
 positively asserted (repair overlay, precedence sections, MDE target, consolidated decision table,
 receipt fields, B18 implementation reconciliation, withdrawn findings) and so the preserved-blob set now

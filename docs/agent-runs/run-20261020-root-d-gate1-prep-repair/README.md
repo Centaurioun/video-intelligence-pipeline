@@ -298,3 +298,47 @@ defect and three MINOR ledger inconsistencies were repaired in the following led
 §5). r7 therefore remains `REPAIRED_PROPOSED_REVIEW_OPEN`, not accepted, and `G1-DOCS-ADOPT` is not ready; the
 package is ready for the Owner's adoption decision. The 15 provisional Owner decisions are unchanged; `B16` remains
 `BLOCKED_DO_NOT_RUN`.
+
+---
+
+## 12. R5 docs-stream repair candidate (r8)
+
+**Source inputs:** PR #123 head `9fabe2d58c7fbd8c083d50d42d51d9eebcf4b159`; independent R5 review
+`40e8c1cfc6da8f0fa83d9dfc44caebb3025863be`
+(`docs/agent-runs/2026-10-24-deepseek-pr-convergence/R5/{DECISION_MATRIX.json,FINAL_REPORT.md,evidence/A_methodology_review.md}`),
+which dispositioned the pack `ADOPT_AS_NON_AUTHORITATIVE_DESIGN_REFERENCE_WITH_REPAIRS`.
+
+**Candidate (r8):** `ce5febd94d4699dc79da0a3017fc3bd5e3b5db3a` / tree `93dc6ea62dc2ab21aea9928ca2a0c50cb9533d98`; **benchmark-pack tree** `044500db42264e6d6b4b217789a37217f39973aa`, on branch
+`implementation/deepseek-pr-closure-20261024-gate1-docs`, based on `origin/main`
+`17edacbe64983ae284f09a8386377200bf538ec3`. The ledger commit that follows r8 records this section.
+
+**r8 artifact digests (sha256, from the r8 candidate commit):**
+
+| Artifact | sha256 |
+| --- | --- |
+| `attachments/validation/check_candidate_docs.py` | `837dba368d4698e15c708410fcd815f4905086b66de8e3308395dba5d8ab63d4` |
+| `2026-10-24-deepseek-gate1-implementation-delivery/README.md` | `561b0ee6e9e077ccfa7ac9c470cdd47b5dc1c747fe239393e9551cd850b3db33` |
+
+**Repair scope (documentation stream only):** twelve benchmark documents —
+`B00`, `B01`, `B02`, `B03`, `B05`, `B07`, `B12`, `B13`, `B14`, `B15`, `B16`, `B18` — plus
+`attachments/validation/check_candidate_docs.py` (assertions extended, never weakened) and ledger files
+`README.md`, `REPAIR_RECEIPT.md`, `REVIEW_RECORD.md`, `BQ_DISPOSITION_REGISTER.json` and
+`docs/agent-runs/run-20261020-root-d-gate1-frontier/gate1-frontier-state.json`. `B10` remains
+byte-identical to predecessor `338973ff3…`; `B04`/`B17` remain byte-identical to the r2 base. The
+full finding-by-finding mapping is in
+`docs/agent-runs/2026-10-24-deepseek-gate1-implementation-delivery/README.md` §2.
+
+**Applied repairs:** M-01, M-02, M-03, M-04, M-05, M-09, S-01, S-02, S-03, S-04, S-05, the B18
+implementation reconciliation, and the estimand distinctness cross-reference. `M-08` and `M-13` are
+recorded `WITHDRAWN_BY_R5` and not repaired. `M-06` stays an Owner decision with its `B02` placeholder
+open; `M-07` stays `PROVISIONAL_DESIGN`.
+
+**Validation:** all five scripts exit 0 from the r8 worktree root
+(`build_b10_v3.py`, `instance_test.py`, `c14n_check.py`, `join_check.py`,
+`check_candidate_docs.py`); the `check_candidate_docs.py` expected output is unchanged in text but its
+assertions now also require the repaired content and the `B10`-only preserved-blob set.
+
+**State:** `REPAIRED_PROPOSED` / `INFERRED_DESIGN`; every repaired document keeps
+`NOT_AUTHORIZED_FOR_EXECUTION`; `B16` remains `BLOCKED_DO_NOT_RUN`; the fifteen provisional Owner
+decisions remain pending in the consolidated `B16` table; no benchmark execution, no model/media/provider
+access, no winner, no Gate-1 promotion, no canonical-main merge and no PR.

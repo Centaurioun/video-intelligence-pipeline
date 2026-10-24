@@ -7,6 +7,11 @@ not empirical threshold adoption, not a final benchmark freeze).
 `e215b0615fd467bac2f2ac01956584dd5f07f694`.
 **Execution branch:** `root-d/gate1-repair-candidate-20261020` (fresh isolated successor worktree).
 **Documentation candidate commit (r7, current):** `b3321a3220831c671041442197e97353f117880a` / tree `06653f3785b7f8935590c24f88d5790bbc20be99`; benchmark-pack tree `641ed5b10af61c8cdf0c6316ecc5bd575a3b1b79`.
+**R5 docs-stream repair candidate (r8, current):** `ce5febd94d4699dc79da0a3017fc3bd5e3b5db3a` / tree `93dc6ea62dc2ab21aea9928ca2a0c50cb9533d98`; benchmark-pack tree
+`044500db42264e6d6b4b217789a37217f39973aa`, on branch `implementation/deepseek-pr-closure-20261024-gate1-docs` (`origin/main` base
+`17edacbe64983ae284f09a8386377200bf538ec3`). The r8 commit applies the R5 review's documentation-stream
+repairs on top of PR #123 head `9fabe2d58c7fbd8c083d50d42d51d9eebcf4b159`; the ledger commit that follows
+r8 records this receipt. Mapping: `docs/agent-runs/2026-10-24-deepseek-gate1-implementation-delivery/README.md`.
 **Reviewed predecessor candidate (r6):** `91a19397aadc1735add59c8624a703731c024540` / tree `9e1663e81d472f3456ac769cdefb508cd45541e3`; benchmark-pack tree `48dd00a0407601fb4aa9345c68d73988fb8e96d8`.
 **Earlier candidates preserved:** r5 `2ec314d5e20fd37800da2c51822f47ce293ec29a` (tree `852fbdb5bd5a18b98a0ec8bef67ef00ffaf54830`, pack `8501ddc2ea821e58d0d3b88d70e461a0c11c89c8`), r4 `c5f25f2b…` (tree `43823a47…`), r3 `bec21c64e…` (tree `49c6c17c4…`).
 Evidence-only commits after this one do not change any file under `docs/benchmarks/siglip-three-way/`.
@@ -20,6 +25,14 @@ Evidence-only commits after this one do not change any file under `docs/benchmar
 **Unchanged:** `B04_query-set-template.csv`, `B17_sample-plan-template.csv` (verified byte-identical to base).
 **Evidence/ledger:** this run directory only (`docs/agent-runs/run-20261020-root-d-gate1-prep-repair/`).
 **Nothing outside `docs/benchmarks/siglip-three-way/` and this run directory changed.**
+
+**r8 delta (R5 docs-stream repair, supersedes the r6/r7 scope):** twelve benchmark documents were repaired —
+`B00`, `B01`, `B02`, `B03`, `B05`, `B07`, `B12`, `B13`, `B14`, `B15`, `B16`, `B18` — plus
+`attachments/validation/check_candidate_docs.py` (assertions extended, never weakened) and the run-ledger
+files named in §8. `B10` remains byte-identical to predecessor `338973ff3…`; `B04`/`B17` remain
+byte-identical to the r2 base; `B06`, `B08`, `B09`, `B11` are unchanged relative to r7. `B07` and `B16`
+are no longer preserved blobs: they are legitimately within the R5 repair scope and the script's
+preserved-blob assertion now covers `B10` only.
 
 ## 2. What the candidate implements
 
@@ -72,6 +85,13 @@ Interpreter: project `.venv` Python 3.14.7, `jsonschema` 4.26.0. No network, no 
 | Scoped secret scan of changed files | high-confidence pattern scan | **PASS** (no matches) |
 | Unchanged-path proof (`B04`, `B17`) | byte compare to base commit | **PASS** |
 | `B16` decision state | text check | `BLOCKED_DO_NOT_RUN`, ready box unchecked |
+
+**r8 (R5 docs-stream repair) re-run** — same interpreter, same five scripts, all exit 0; the
+`check_candidate_docs.py` assertions were extended to positively require the repaired content
+(`Repair overlay:` + `REPAIRED_PROPOSED` in `B07`/`B16`, the M-09 precedence section, the estimand
+cross-reference, the MDE/precision target, the consolidated 15-row provisional-decision table, the new
+receipt fields, the `B18` implementation reconciliation, and `WITHDRAWN_BY_R5` in `B00`), while the
+preserved-blob check now covers `B10` only and the repairable set covers the twelve repaired documents.
 
 ## 5. B16 ↔ B01–B13 coverage map
 
@@ -176,6 +196,40 @@ the six-file repair set. It does **not** diff the candidate commit to assert the
 verified separately by git (`git diff --name-status 338973ff3fd711c1d137c6003d748fb8a1468dc1 91a19397aadc1735add59c8624a703731c024540` and `91a19397aadc1735add59c8624a703731c024540 b3321a3220831c671041442197e97353f117880a`) and recorded in
 `R6_REVIEW_EVIDENCE.md` §2. Earlier wording claiming the script asserts that set is corrected here.
 
+## 7.3 R5 docs-stream repair (r8)
+
+The independent R5 review (`40e8c1cfc6da8f0fa83d9dfc44caebb3025863be`) dispositioned PR #123's pack
+`ADOPT_AS_NON_AUTHORITATIVE_DESIGN_REFERENCE_WITH_REPAIRS` and issued a DECISION_MATRIX of exact
+documentation-stream repairs. r8 applies them: M-01 annotation acceptance threshold; M-02 minimum
+independent reviewer count plus adjudicated-share floor; M-03 annotator qualification, language-competence
+and independence attestation; M-04 TR/EN intra-pair consistency diagnostic; M-05 computed, mandatory
+near-duplicate media control recorded in the receipt; M-09 B07/B13 incomplete-arm precedence; S-01
+source-disjoint held-out pool; S-02 translation-equivalence attestation before any cross-language
+guardrail; S-03 single deterministic `ENVELOPE_MISMATCH` rule; S-04 operationalized leave-one-query
+sensitivity trigger and its freeze field; S-05 MDE/precision target with bands strictly wider than one
+query and an explicit "practical threshold is not statistical significance" statement; and the B18
+reconciliation with the authoritative `src/gate1/canonical_json.py`, which records the
+`IMPLEMENTATION_GAP` (domain separation, float-free payloads, depth cap and duplicate-key rejection are
+contract requirements the current product implementation does not enforce). `src/` was not edited.
+
+The false-positive estimand "unification" repair is replaced by a one-line cross-reference in `B07`
+(`ITT_FROZEN_DENOM` and `estimand_plan` are distinct and neither subsumes the other). The two withdrawn
+findings are marked `WITHDRAWN_BY_R5` with one-line reasons in `B00` and the register: `M-08`
+(false positive) and `M-13` (unsupported candidate-dependent nDCG pool claim). `M-06` is recorded as an
+Owner decision with its placeholder still open in `B02`; `M-07` stays `PROVISIONAL_DESIGN`.
+
+The fifteen provisional Owner decisions are consolidated in one table in `B16`
+(§Provisional Owner Decisions) with current provisional value, owning document(s) and
+"requires Owner decision before B16 freeze"; no value was chosen. Repair-introduced provisional
+parameters (`iaa_acceptance_floor` proposed 0.67, `adjudicated_share_floor` proposed 0.10,
+`pair_consistency_floor` proposed 0.80, the MDE method/alpha/power, and the duplicate-control
+thresholds) are labelled `PROVISIONAL_DESIGN` + `OWNER_DECISION_PENDING`.
+
+Every repaired document keeps `NOT_AUTHORIZED_FOR_EXECUTION`; `B16` remains `BLOCKED_DO_NOT_RUN`; the
+pack remains `REPAIRED_PROPOSED` / `INFERRED_DESIGN`, a proposed protocol and not the implemented
+system. No benchmark-ready, frozen, execution-authorized, model-evidence or Gate-1-promotion claim is
+made anywhere in r8.
+
 ## 8. Package state
 
 - Classification: r6 reviewed `ACCEPT_WITH_ISSUES` (two independent read-only reviews); r7 is a review-correction
@@ -201,6 +255,10 @@ verified separately by git (`git diff --name-status 338973ff3fd711c1d137c6003d74
   `G1-DOCS-ADOPT`.
 - No benchmark execution, no winner, no maturity/Gate promotion, no model/provider/media access, no canonical-main
   merge, no PR.
+- r8 (R5 docs-stream repair) candidate: `REPAIRED_PROPOSED` / `REPAIRED_PROPOSED_REVIEW_OPEN`; the R5
+  documentation-stream repairs are applied; `G1-DOCS-ADOPT` remains **not ready** and reserved to the Owner;
+  the fifteen provisional Owner decisions are consolidated in `B16` and remain unresolved; the delivery
+  summary is `docs/agent-runs/2026-10-24-deepseek-gate1-implementation-delivery/README.md`.
 - Hard stop before authentic V2 SigLIP2 Base validation remains in force.
 
 The exact candidate commit/tree is recorded above; independent review history and verdicts are in `REVIEW_RECORD.md`,

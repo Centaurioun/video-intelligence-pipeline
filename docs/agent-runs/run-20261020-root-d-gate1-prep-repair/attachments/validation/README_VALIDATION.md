@@ -3,11 +3,14 @@
 **Purpose:** make every validation claim of the Gate-1 benchmark documentation candidate reproducible with the exact
 commands and expected outputs.
 
-**Candidate identity:** reviewed candidate r7 `b3321a3220831c671041442197e97353f117880a` (benchmark-pack tree
-`641ed5b10af61c8cdf0c6316ecc5bd575a3b1b79`), on branch `root-d/gate1-repair-candidate-20261020`; run-ledger HEAD at the
-time of this revision is `f58fc5295955344938c5a778a425b0a406d1399d` (tree
-`ff64f5ac24df50c485e5093d4a6410cb6cc092ee`). Authorized r2 base: `0b312e8e325fa66614a80f64aa7c0a4cf5aa0824`. The
-three-arm contract repair reproduces against ledger-close predecessor `338973ff3fd711c1d137c6003d748fb8a1468dc1`.
+**Candidate identity:** r8 R5 docs-stream repair candidate `ce5febd94d4699dc79da0a3017fc3bd5e3b5db3a` (pack tree `044500db42264e6d6b4b217789a37217f39973aa`) on branch
+`implementation/deepseek-pr-closure-20261024-gate1-docs`, based on `origin/main`
+`17edacbe64983ae284f09a8386377200bf538ec3`; the ledger commit that follows r8 carries this file. The
+r8 pack builds on PR #123 head `9fabe2d58c7fbd8c083d50d42d51d9eebcf4b159` and applies the documentation-stream
+repairs of R5 review `40e8c1cfc6da8f0fa83d9dfc44caebb3025863be`. Historical identity: reviewed r7
+`b3321a3220831c671041442197e97353f117880a` (pack tree `641ed5b10af61c8cdf0c6316ecc5bd575a3b1b79`); authorized r2
+base `0b312e8e325fa66614a80f64aa7c0a4cf5aa0824`; three-arm contract repair predecessor
+`338973ff3fd711c1d137c6003d748fb8a1468dc1`.
 
 **Interpreter used:** `/Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python` — Python 3.14.7,
 `jsonschema` 4.26.0, `pytest` 8.3.3 available but **not** used by these scripts. `PyYAML` is **not** installed and is
@@ -87,7 +90,7 @@ join/identity synthetic fixture: PASS
   negative float control rejected: True
 ```
 
-`check_candidate_docs.py` (exit 0; it tolerates a dirty tree and rejects only uncommitted benchmark paths outside the six repairable files):
+`check_candidate_docs.py` (exit 0; it tolerates a dirty tree and rejects only uncommitted benchmark paths outside the R5-repair set):
 
 ```
 PASS candidate docs: artifacts present, predicate IDs unique/complete, provisional labels present, schema pins v3, cross-references present, B04/B17 unchanged, B16 decision blocked
@@ -101,13 +104,14 @@ PASS candidate docs: artifacts present, predicate IDs unique/complete, provision
 | `instance_test.py` | committed `B10` v3 and `B11` schema + template at predecessor `338973ff3…` and HEAD | draft 2020-12 meta-validity; a generated complete v3 instance validates; negative controls for wrong dimension, missing `sample_id`, bad `hit_id` alias, `schema_version=2`, missing `digest_algorithm`, float in an identity field; nullable metric + `unmeasured_fields` accepted; and the `THREE_ARM_FULL` RED/GREEN `estimand_plan` contract check |
 | `c14n_check.py` | inline fixtures only | insertion-order independence; domain separation; float rejection; non-string-key rejection; fixed 6-decimal string rule; Markdown projection normalization; CSV projection ordering |
 | `join_check.py` | inline synthetic B17 plan + B06 judgments | `hit_id == query_id + ":" + sample_id`; every judged sample resolves to exactly one B17 row; no conflicting effective grades; zero unjudged retrieved hits; order-normalized `sample_identity_table_digest` under domain `identity:sample-table`; reproducible `judgment_set_digest`; negative controls rejected |
-| `check_candidate_docs.py` | the committed document pack + git blobs at `0b312e8…` (r2 base) and `338973ff3…` (predecessor) | artifacts present; duplicate predicate IDs (B16); provisional labels on the 15 pending decisions; `B10` pins schema v3; cross-references resolve; `B04`/`B17` blobs unchanged versus the r2 base and `B07`/`B10`/`B16` blobs unchanged versus the predecessor; `B16` decision is `BLOCKED_DO_NOT_RUN`; the six repair documents keep scope-only `estimand_plan`, canonical `frame_extraction_manifest_digest`, `judgment_join_status` vocabulary, B13 secondary-metric vocabulary and B15 receipt mirror fields |
+| `check_candidate_docs.py` | the committed document pack + git blobs at `0b312e8…` (r2 base) and `338973ff3…` (predecessor) | artifacts present; duplicate predicate IDs (B16); provisional labels on the 15 pending decisions; `B10` pins schema v3; cross-references resolve; `B04`/`B17` blobs unchanged versus the r2 base and the `B10` blob unchanged versus the predecessor (`B07`/`B16` are now legitimately repaired by R5 and are no longer asserted byte-identical); `B16` decision is `BLOCKED_DO_NOT_RUN`; the contract documents keep scope-only `estimand_plan`, canonical `frame_extraction_manifest_digest`, `judgment_join_status` vocabulary, B13 secondary-metric vocabulary and B15 receipt mirror fields; and the R5 repairs are positively asserted — `B07`/`B16` repair overlay + `REPAIRED_PROPOSED`, B07 M-09 precedence + estimand cross-reference + MDE target, B16 consolidated 15-row provisional table + new receipt fields, B18 implementation reconciliation (`IMPLEMENTATION_GAP`), and `WITHDRAWN_BY_R5` in `B00` |
 
 Note: `check_candidate_docs.py` does **not** diff a commit to assert the exact changed set. That clause is verified
-separately by git: `git diff --name-status 338973ff3… f58fc5295…` lists the 14 reviewed candidate paths (six benchmark
-documents and two validation scripts modified, five run-ledger files modified, one evidence file added); the exact
-commit ranges are recorded in `R6_REVIEW_EVIDENCE.md` §2, and the script-coverage clarification is recorded in
-`REPAIR_RECEIPT.md` §7.
+separately by git: for the r8 candidate, `git diff --name-status 17edacbe64983ae284f09a8386377200bf538ec3 <r8-head>`
+must list only `docs/` paths (twelve benchmark documents, the validation script, the run-ledger files and the new
+delivery README). The r6/r7 ranges remain recorded in `R6_REVIEW_EVIDENCE.md` §2 and the script-coverage
+clarifications in `REPAIR_RECEIPT.md` §7; the earlier `README_VALIDATION.md` staleness note (r6 review MINOR 3) is
+resolved by this revision.
 
 ## Limits
 
@@ -120,4 +124,4 @@ commit ranges are recorded in `R6_REVIEW_EVIDENCE.md` §2, and the script-covera
 - `build_b10_v3.py` is a **delta auditor**, not a generator: it never overwrites the committed schema. Its earlier
   generator form drifted and was replaced during the r2→r3 review correction.
 - Fixtures are inline synthetic values and contain no protected identifiers or media.
-- This revision changes only this file; the benchmark-pack tree remains `641ed5b10af61c8cdf0c6316ecc5bd575a3b1b79`.
+- This revision additionally records the r8 R5 documentation-stream repair; the pack is `REPAIRED_PROPOSED` and `B16` stays `BLOCKED_DO_NOT_RUN`.

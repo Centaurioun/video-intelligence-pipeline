@@ -82,12 +82,39 @@ B10 v3 schema; B16 r4 label + N1 in H08; `c14n_check.py` composite CSV keys; rec
   `check_candidate_docs.py` coverage overstatement → corrected. MINOR 6 — chronological-RED wording → corrected.
 - Verdict for r7: `ACCEPT_WITH_ISSUES` (independent read-only delta review). The `B13:91` delta is contract-clean (existing `B07` citations, fixed-denominator `Irrelevant@5`, eligible counts only for `Recall@5/10`, no hierarchy/number change). One MATERIAL evidence-text defect (wrong r6→r7 range in `R6_REVIEW_EVIDENCE.md` §2) and three MINOR ledger inconsistencies were repaired in the following ledger commit; see `R6_REVIEW_EVIDENCE.md` §5.
 
+## r8 candidate: R5 docs-stream repair — current review state
+
+- **Source review:** independent R5 review `40e8c1cfc6da8f0fa83d9dfc44caebb3025863be` (`docs/agent-runs/2026-10-24-deepseek-pr-convergence/R5/`)
+  dispositioned PR #123's pack (`9fabe2d58c7fbd8c083d50d42d51d9eebcf4b159`) as
+  `ADOPT_AS_NON_AUTHORITATIVE_DESIGN_REFERENCE_WITH_REPAIRS` and issued a DECISION_MATRIX of required
+  documentation-stream repairs.
+- **r8 candidate:** `ce5febd94d4699dc79da0a3017fc3bd5e3b5db3a` / tree `93dc6ea62dc2ab21aea9928ca2a0c50cb9533d98` / pack tree `044500db42264e6d6b4b217789a37217f39973aa` (branch
+  `implementation/deepseek-pr-closure-20261024-gate1-docs`, base `17edacbe64983ae284f09a8386377200bf538ec3`).
+- **r8 change:** the R5 repairs are applied to `B00`, `B01`, `B02`, `B03`, `B05`, `B07`, `B12`, `B13`,
+  `B14`, `B15`, `B16`, `B18` — M-01, M-02, M-03, M-04, M-05, M-09, S-01, S-02, S-03, S-04, S-05, the
+  B18 reconciliation with `src/gate1/canonical_json.py`, and the estimand distinctness cross-reference.
+  `M-08` and `M-13` are recorded `WITHDRAWN_BY_R5` (false positive / unsupported claim) and were not
+  repaired. `M-06` remains an Owner decision with its `B02` placeholder open; `M-07` remains
+  `PROVISIONAL_DESIGN`. The fifteen provisional Owner decisions are consolidated in one `B16` table.
+- **Mandatory statuses kept:** every repaired document still carries `NOT_AUTHORIZED_FOR_EXECUTION`; `B16`
+  remains `BLOCKED_DO_NOT_RUN`; the pack is `REPAIRED_PROPOSED` / `INFERRED_DESIGN` — a proposed protocol,
+  not the implemented system. No benchmark-ready, frozen, execution-authorized, model-evidence or Gate-1
+  promotion claim is made.
+- **Validation:** all five scripts exit 0 from the r8 worktree root; `check_candidate_docs.py` assertions
+  were extended to require the repaired content positively (and never weakened). The mapping from R5
+  finding to file/line because of these changes is in
+  `docs/agent-runs/2026-10-24-deepseek-gate1-implementation-delivery/README.md`.
+- **Review state:** `REPAIRED_PROPOSED_REVIEW_OPEN` — r8 is **not accepted**; it awaits an independent
+  read-only review of the r8 delta. `G1-DOCS-ADOPT` remains **not ready for Owner review**.
+
 ## Disposition and limits
 
 **Disposition:** `REVIEW_COMPLETE_ACCEPT_WITH_ISSUES` — the r5 documentation candidate is **not accepted as-is**.
 r6 was independently reviewed `ACCEPT_WITH_ISSUES` (contract: no BLOCKING/MATERIAL, 3 MINOR; ledger: 2 MATERIAL +
 4 MINOR); its in-scope minors and ledger findings are corrected in r7 and the following ledger commit. `r7` is not
-accepted until its delta review verdict is recorded; `G1-DOCS-ADOPT` is **not ready for Owner review**. No benchmark
+accepted until its delta review verdict is recorded; `G1-DOCS-ADOPT` is **not ready for Owner review**. The r7 delta review verdict is recorded (`ACCEPT_WITH_ISSUES`; its ledger findings repaired).
+The current candidate is r8, which applies the separate R5 docs-stream repairs; r8 is
+`REPAIRED_PROPOSED_REVIEW_OPEN` and is not accepted, and `G1-DOCS-ADOPT` remains **not ready**. No benchmark
 document was modified by the r5 ledger-close grant.
 
 Any acceptance, if later granted, carries the durable reviewer's limits verbatim:
