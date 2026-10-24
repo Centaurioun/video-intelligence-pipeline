@@ -5,7 +5,9 @@
 > **Status:** Documentary guidance / example; **no task, source-writing, publication, or production authority is created by this file**  
 > **Primary case study:** Video Intelligence Pipeline (VIP), Coordinator #9 → Gate Coordinators #10/#11/#12 → independently created native workers  
 > **Scope:** Codex App native threads, nested delegation, Git worktree isolation, ownership, communication, scheduling, failure handling, and project portability  
-> **Related governing documents:** [Native Thread Operations Runbook](CODEX_NATIVE_THREAD_OPERATIONS_RUNBOOK.md), [Throughput-First Development Protocol](THROUGHPUT_FIRST_DEVELOPMENT_PROTOCOL.md), [Main-Agent Synchronization Protocol](MAIN_AGENT_SYNC_PROTOCOL.md), [Resource Policy v5](../portfolio/portfolio-v1/resource-policy-v5.yaml), and [AGENTS.md](../../AGENTS.md)
+> **Related governing documents:** [Native Thread Operations Runbook](CODEX_NATIVE_THREAD_OPERATIONS_RUNBOOK.md), [Subagent Lane Protocol](SUBAGENT_LANE_PROTOCOL.md), [Throughput-First Development Protocol](THROUGHPUT_FIRST_DEVELOPMENT_PROTOCOL.md), [Remote Durability and Torrent Orchestration Protocol](REMOTE_DURABILITY_AND_TORRENT_ORCHESTRATION_PROTOCOL.md), [Main-Agent Synchronization Protocol](MAIN_AGENT_SYNC_PROTOCOL.md), [Resource Policy v5](../portfolio/portfolio-v1/resource-policy-v5.yaml), [DeepSeek Harness Controller Profile](../portfolio/portfolio-v1/DEEPSEEK_HARNESS_CONTROLLER_PROFILE.md), and [AGENTS.md](../../AGENTS.md)
+
+**Ownership boundary:** the [Subagent Lane Protocol](SUBAGENT_LANE_PROTOCOL.md) is the normative owner of child isolation, write-scope, BASE_SHA/stale-base acceptance, and child lifecycle/closure rules. This runbook **illustrates** those rules for a nested native Codex hierarchy; where the two differ, the lane protocol and the exact task authority govern. Nothing here restates them as a competing authority.
 
 ## 1. Purpose and evidence discipline
 
@@ -15,8 +17,8 @@ The VIP read-only pilot reported on **2026-10-22** successfully exercised the hi
 
 This distinction matters:
 
-- **Observed in the reported pilot:** each Gate lead issued its *own* native `create_thread` request; each request initially returned a pending client identifier; later thread inventory resolved the native worker; three worker tasks completed; their results traveled worker → Gate lead → H0.
-- **Observed in the reported pilot:** six distinct, clean managed worktrees, detached at the same canonical commit; the three leads and, later, the three workers overlapped in execution.
+- **Reported in the pilot:** each Gate lead issued its *own* native `create_thread` request; each request initially returned a pending client identifier; later thread inventory resolved the native worker; three worker tasks completed; their results traveled worker → Gate lead → H0.
+- **Reported in the pilot:** six distinct, clean managed worktrees, detached at the same canonical commit; the three leads and, later, the three workers overlapped in execution.
 - **Not established by this pilot:** safe nested **source-writing**, normal branch publication, live administrative writer lease release, enduring background scheduling, model execution, Gate acceptance, or real-media workflow.
 - **Not portable as fixed API:** the exact tool signatures, project IDs, native IDs, supported model names, client-ID resolution behavior, or account permissions. Re-discover these at each new Goal.
 
@@ -31,7 +33,7 @@ The reliable principle is not “a title named Coordinator can delegate.” It i
 | **Native Worker (H3 execution root)** | Fresh native Codex thread with one self-contained packet | Work only within exact assigned rights; return Git/test evidence | Thread creation means valid branch/authority |
 | **H4 subagent** | In-process child agent inside an already owned bounded task | Assist with a permitted subtask | Substitute for mandatory fresh native H3 worker |
 | **Native thread ID** | Actual identifier accepted by read/message/wait operations | Address a verified thread | Pending client key equals thread ID |
-| **Pending client thread ID** | Provisional creation result | Track/resume only through a compatible resolver or independently attributable inventory | Worker definitely exists or is ready |
+| **Pending `clientThreadId` (client key)** | Provisional creation result returned in the actual runtime field `clientThreadId`; it is a *client-side creation key*, not a thread identity | Track/resume only through a compatible resolver or independently attributable inventory | Worker definitely exists or is ready; **never** treat it as a native thread ID |
 | **Worktree** | Git-linked separate working directory | Isolate filesystem edits and branch context | Exclusive logical ownership or source authorization |
 | **Execution branch** | Non-main Git branch for attributable candidate work | Retain verified commits/receipts | Permission to merge main or promote a Gate |
 | **Resource lease** | Portfolio-wide allocation for CPU, FFmpeg, environment, etc. | Bound expensive parallel operations | Every coordinator has its own full quota |
@@ -55,11 +57,11 @@ It does **not** automatically make blocked tasks READY, reduce every task's runt
 ~~~mermaid
 flowchart TD
   O[Owner: communicates only with H0]
-  H0[H0: Coordinator #9 / portfolio control plane]
+  H0["H0: Coordinator #9 / portfolio control plane"]
   G0[Gate 0 worker pool]
-  G1[Gate 1 Lead: #10]
-  G2[Gate 2 Lead: #11]
-  G3[Gate 3 Lead: #12]
+  G1["Gate 1 Lead: #10"]
+  G2["Gate 2 Lead: #11"]
+  G3["Gate 3 Lead: #12"]
   W1[Gate 1 worker worktree]
   W2[Gate 2 worker worktree]
   W3[Gate 3 worker worktree]
@@ -85,7 +87,7 @@ Arrows show **control and reporting relationships**, not blanket write access or
 
 1. Exactly **one accountable H0** within the same portfolio.
 2. Area leads own disjoint milestone responsibilities.
-3. Exactly **one active writer per worktree, branch and owned source path**; Git worktree separation alone is not sufficient.
+3. At most **one active writer per owned source path and shared contract surface**, and one active writer per worktree and branch **unless** the executor positively supports root-owned shared-worktree exclusive-path isolation (see [Subagent Lane Protocol](SUBAGENT_LANE_PROTOCOL.md) §6); Git worktree separation alone is not sufficient.
 4. Only one serialized administrator creates/binds shared worktree topology or mutates administrative authority.
 5. Only one controlled non-main integration owner for shared candidate convergence.
 6. A worker's write manifest, branch, base and contract fingerprints are fixed before its first write turn.
@@ -109,7 +111,9 @@ The pilot report stated that all six threads had **different managed project wor
 
 Their **individual worktree filesystem paths were not included in the pilot handoff**. Do not reconstruct them from the thread IDs.
 
-### What the pilot actually proved
+### What the pilot report claims the pilot demonstrated
+
+> **CODEX/OWNER-REPORTED.** The ten items below are the *claims of the Owner-relayed pilot report*, not independently verified runtime findings. No raw tool-call trace, per-turn packet log, or token/time receipt for this pilot was found in the repository. Read them as a historical claim set to be re-tested, not as a certification of the capability.
 
 1. H0 could launch three subordinate native Gate leads.
 2. Each lead could discover/use its own native thread tools.
@@ -119,12 +123,12 @@ Their **individual worktree filesystem paths were not included in the pilot hand
 6. Each worker did meaningful bounded read-only work.
 7. Each lead retrieved and independently checked its worker handoff.
 8. Each lead relayed a summary to H0 and acknowledged an H0 follow-up.
-9. The reported live inventory showed workers overlapping.
-10. No source edits, commits, remote pushes, PR changes, models or protected-media operations occurred.
+9. The reported live inventory showed workers overlapping — **report-only**: the durable closeout inventory records `actual_concurrency` as `NOT_OBSERVED`.
+10. No source edits, commits, remote pushes, PR changes, models or protected-media operations occurred — **report-only**: the report asserts non-occurrence, but no in-repo receipt of that non-occurrence exists.
 
 **Special incident:** the Gate-2 worker initially treated an otherwise permitted read-only binding as too strict; the same worker was resumed after identity and isolation verification. No duplicate replacement worker was created. This is an example of **recover in place after proving the original worker identity**, not “retry any failed creation.”
 
-**Cost as reported, not a universal benchmark:** approximately **104,350 tokens / 3 minutes 36 seconds**. A future project should target a much smaller and more economical pilot when the same capability is already supported by established evidence.
+**Cost as reported, not a universal benchmark:** approximately **104,350 tokens / 3 minutes 36 seconds**. This figure comes from the Owner-relayed report only; there is **no in-repo token/time receipt** for it, and the durable closeout inventory carries `tokens_time_utilization: NOT_OBSERVED`. A future project should target a much smaller and more economical pilot when the same capability is already supported by established evidence.
 
 ## 5. Preparation before creating any worker
 
@@ -132,11 +136,14 @@ Their **individual worktree filesystem paths were not included in the pilot hand
 
 For VIP, the relevant starting documents are:
 
-- `AGENTS.md`
+- `AGENTS.md` — item 21 model/reasoning policy, item 29 delegation depth and flatten rule, items 26–28 acceptance and closure.
 - `docs/architecture/THROUGHPUT_FIRST_DEVELOPMENT_PROTOCOL.md`
 - `docs/architecture/CODEX_NATIVE_THREAD_OPERATIONS_RUNBOOK.md`
+- `docs/architecture/SUBAGENT_LANE_PROTOCOL.md` — normative isolation, write-scope, BASE_SHA/stale-base (§11) and child lifecycle (§13) rules; this runbook illustrates them.
+- `docs/architecture/REMOTE_DURABILITY_AND_TORRENT_ORCHESTRATION_PROTOCOL.md`
 - `docs/architecture/MAIN_AGENT_SYNC_PROTOCOL.md`
 - `docs/portfolio/portfolio-v1/resource-policy-v5.yaml`
+- `docs/portfolio/portfolio-v1/DEEPSEEK_HARNESS_CONTROLLER_PROFILE.md` — the DeepSeek executor's model/reasoning policy when the executor is not Codex.
 - Current project handoffs, Gate specs, exact approved implementation plans, task packets and authority receipts.
 
 For another project, substitute its own governing contracts. This file is a **portable operating pattern**, not a license to bypass them.
@@ -159,6 +166,8 @@ Before requesting a worker, record:
 | Resource | Global lease class, owner and acquisition policy |
 | Completion | Tests, independent review, evidence, commit and final handoff |
 | Idempotency | Unique run/lane creation key and ambiguity policy |
+| Model / reasoning (`model_reasoning`) | Requested model **family** + the **frozen concrete model resolved for this Goal** + the **reasoning level**. Executor-specific: for Codex, family `LUNA`, one concrete currently supported Luna model resolved and frozen at Goal start, reasoning `medium` (`AGENTS.md` item 21); for DeepSeek Harness, the policy in `DEEPSEEK_HARNESS_CONTROLLER_PROFILE.md`. Record the *requested* values and, where the runtime exposes them, the *effective* values; never hard-code one environment's model names into a portable packet. |
+| Durable state (`durable_state_path`) | The repository-relative or absolute path to the child's file-backed execution state / handoff record, so the handoff survives context loss and does not live only in chat. |
 
 **Avoid generic task packets such as “finish Gate 1.”** A Gate lead can receive a broad *milestone Goal*, but each source-writing worker needs a narrow manifest and measurable acceptance predicates.
 
@@ -224,7 +233,7 @@ H0 / Gate lead
   |
   | create_thread(self-contained packet)
   v
-PENDING CLIENT KEY  -- not a native thread ID
+PENDING clientThreadId  -- client key, NOT a native thread ID
   |
   | compatible resolver, or attributable inventory + read verification
   v
@@ -238,6 +247,8 @@ VERIFIED native project + isolated worktree
   v
 READY to receive a bounded authorized turn
 ~~~
+
+Throughout this runbook the "pending client key" is the value the runtime returns in its **`clientThreadId`** response field on a `create_thread` request. It is a client-side correlation key, not a native thread identity; see `CODEX_NATIVE_THREAD_OPERATIONS_RUNBOOK.md` §4 for the concrete field and its denial behavior. Do not rename it to "thread ID" in packets, logs, or handoffs.
 
 The 2026-10-22 pilot **reported** pending client keys followed by native IDs resolved through `list_threads`. That observation does not prove a universal one-to-one mapping algorithm.
 
@@ -282,6 +293,18 @@ If the Gate lead lacks a trustworthy native creation capability:
 7. Report **MODE_B**; do not falsely claim the lead made the creation call.
 
 Do not use `fork_thread` or a local `spawn_agent` as a silent replacement for a required fresh native Portfolio worker. H4 helpers can still be used inside their own, independently authorized bounded work when the repository allows it.
+
+### 6.5 Executor and capability boundary
+
+Modes A and B describe the **Codex App native-thread surface**. They are **not** evidence that DeepSeek Harness or any other executor exposes native thread tools, pending `clientThreadId` keys, or native thread IDs. A different executor may expose only controller/task-based children (for example durable named teammates, a shared task board, or in-process subagents), in which case native `create_thread` / `read_thread` / `send_message_to_thread` discipline is simply **not applicable** and must not be simulated or reported as if observed.
+
+When compliant nested delegation is **unavailable or unverifiable** in the active executor:
+
+- flatten to `Root Orchestrator → Workers` per `AGENTS.md` item 29, [Subagent Lane Protocol](SUBAGENT_LANE_PROTOCOL.md) §0, and `resource-policy-v5.yaml` (`flatten_when_nested_delegation_unavailable`);
+- report `MODE_B` (if an approved broker was genuinely used) or the **actual blocker** — never an implied Mode A;
+- do **not** retain an unsupported Area-Lead role as a normative requirement; the Area-Lead layer is an optimization conditional on positively verified nesting, not a compliance obligation.
+
+This boundary changes no authority: it narrows what a reader may infer. A runbook describing nested native threads is a description of one executor's realized pattern, not a repository-wide capability claim.
 
 ## 7. Sending and receiving messages
 
@@ -353,7 +376,7 @@ sequenceDiagram
   L->>L: Verify tool and task admission
   L->>W: create_thread with read-only first turn
   W-->>L: Pending creation response
-  L->>W: Resolve native ID; verify binding
+  L->>W: Resolve native ID and then verify binding
   opt Task is write-authorized
     L->>G: Request exclusive branch/path/resource
     G-->>L: Verified binding and lease
@@ -449,16 +472,19 @@ while active_controller_goal:
 
 ### 9.1 Global resource arbitration
 
-For VIP's current resource policy, these are **portfolio-wide**, not coordinator-local:
+These are **repository-wide under the current v5 resource policy**, not coordinator-local:
 
 | Class | Initial concurrent leases | Constraints |
-|---|---:|---|
-| LIGHTWEIGHT_CPU_TEST | Adaptive | No arbitrary fixed root quota |
-| HEAVY_CPU | 2 | May calibrate to 3 after measured stability |
-| FFMPEG_HEAVY | 2 | May calibrate to 3; only authorized synthetic/unprotected data |
-| MODEL_MPS | 2 | Requires an already authorized model runtime; no automatic model download |
+|---|---|---|
+| LIGHTWEIGHT_CPU_TEST | Adaptive | No arbitrary fixed root quota; keep moving when a heavy class is saturated |
+| HEAVY_CPU | 2 (fallback 1) | May calibrate to 3 after measured stability |
+| FFMPEG_HEAVY | 2 (fallback 1) | May calibrate to 3 **only on authorized synthetic/unprotected inputs** |
+| MODEL_MPS | 2 (fallback 1) | Requires an already authorized model runtime; no automatic model download |
+| MIXED_HEAVY | `CALIBRATE_SEPARATELY` | No fixed initial number; calibrate the mix on measured evidence |
 | ENV_ADMIN | 1 | Serialized environment mutation |
 | Worktree/ref topology | 1 administrator | No sibling worktree administration |
+
+A measured class that fails falls back to **1** for that class only: `resource-policy-v5.yaml` sets `fail_soft_by_class: true` and `lower_only_affected_lease_class: true`, and a heavy-resource failure must **not** globally serialize lightweight work. The synthetic/unprotected-input qualifier applies to **calibration headroom**, not to ordinary authorized execution.
 
 A plan to start 12–20 threads is **capacity ambition**, not evidence that 12–20 source-writing tasks are READY. Keep lightweight work moving when a heavy resource is saturated.
 
@@ -489,6 +515,11 @@ parent_h0_native_id: <verified-native-id>
 area: Gate-1
 base_sha: <exact-commit>
 base_tree: <exact-tree>
+model_reasoning:
+  requested_family: "<executor-family: LUNA-for-Codex-or-controller-profile-for-DeepSeek>"
+  frozen_model: "<concrete-model-resolved-and-frozen-for-this-Goal>"
+  reasoning: "<reasoning-level-required-by-policy>"
+durable_state_path: "<repo-relative-or-absolute-state-file>"
 mission: >
   Schedule independently READY synthetic Gate-1 engineering tasks,
   review their candidate evidence, and report milestones to H0.
@@ -532,6 +563,11 @@ repository: <owner/repo>
 project_id: <resolved-codex-project-id>
 base_sha: <exact-commit-sha>
 base_tree: <exact-tree-sha>
+model_reasoning:
+  requested_family: "<executor-family: LUNA-for-Codex-or-controller-profile-for-DeepSeek>"
+  frozen_model: "<concrete-model-resolved-and-frozen-for-this-Goal>"
+  reasoning: "<reasoning-level-required-by-policy>"
+durable_state_path: "<repo-relative-or-absolute-state-file>"
 expected_worktree: <separate-isolated-worktree>
 expected_branch: <unique-non-main-branch-or-detached-for-read-only>
 task: Verify the generated harness' declared arm count.
@@ -579,7 +615,7 @@ These packets illustrate **content**, not guaranteed syntax for a native Codex A
 | Local commit not on GitHub | GitHub cannot certify its bytes | Preserve and list exact local location; publish only with admission |
 | Caller wants “synchronize everything” | Risks secrets, media and unauthorized refs | Publish only verified authorized refs; never bulk-push |
 
-**Prohibited recovery shortcuts:** hard reset, git clean, force push, fetch/prune, destructive worktree/branch removal or object pruning without a separately approved recovery and authority process.
+**Prohibited recovery shortcuts:** hard reset, git clean, force push, fetch/prune, destructive worktree/branch removal or object pruning without a separately approved recovery and authority process; **history rewrite or rebase of a candidate branch**; and **`git stash` or `git restore` on a shared or unowned checkout**.
 
 ## 12. Acceptance tests for the hierarchy itself
 
@@ -599,7 +635,7 @@ A reusable pilot for a new project should prove each capability **separately**.
 | Publication (**separate future test**) | Authorized non-force push and independent remote commit/tree/blob readback |
 | Recovery | Ambiguous creation does not create duplicates; failures preserve local state |
 
-For VIP, the reported 2026-10-22 pilot covered the read-only portion, **not** the last two write/publication rows.
+For VIP, the reported 2026-10-22 pilot covered the read-only portion, **not** the write-admission or publication rows.
 
 ## 13. Production-scale operating procedure
 
@@ -617,6 +653,24 @@ Once the nested read-only capability and real source-writing admission have each
 10. **Terminal Goal:** record actual accomplishments, remote/local split, unresolved worker operations, owner-only decisions, and next safe frontier.
 
 Never let the *pilot's success* stand in for these production engineering predicates.
+
+### 13.1 Acceptance and closure (non-delegable parent duties)
+
+A child's completion message is **not** acceptance. The parent — not the child, not the lead's optimism — owns the following steps, in order, and may not delegate them back to the child being accepted. These rules are owned by [Subagent Lane Protocol](SUBAGENT_LANE_PROTOCOL.md) §11–§13 and `AGENTS.md` items 26–28; this runbook only illustrates them.
+
+1. **Bind the exact `BASE_SHA`.** Every handoff must state the commit the child actually started from. A child may not rewrite its reported base to hide staleness.
+2. **Classify the base relation** against the current milestone HEAD, using the child's changed paths and any public/interface/contract deltas:
+
+   | Classification | Condition | Required action |
+   |---|---|---|
+   | `CURRENT_BASE` | Child base equals current milestone HEAD (or differs only by irrelevant commits) | Normal ownership/test/integration checks |
+   | `STALE_DISJOINT` | Child is behind, but implementation paths and contract/semantic surfaces are disjoint | Integrate only through a safe non-destructive method; run focused/regression verification |
+   | `STALE_OVERLAP` | Child is behind and paths, contracts, migrations, dependency semantics or assumptions overlap | Do **not** blindly cherry-pick or rebase; PARK the candidate; inspect the actual conflict; spawn fresh reconciliation/repair from current milestone HEAD when needed |
+
+3. **Handle consumed-contract drift.** A running child whose consumed contract or path delta changes is marked **`STALE_IN_FLIGHT`**; its result is historical/exploratory until explicitly reconciled against the new exact contract fingerprint, and may not be accepted merely because it reports success.
+4. **Record one explicit disposition:** `INTEGRATED`, `REJECTED`, `PARKED`, or `BLOCKED`. Silence, a green test, or an absent complaint is not a disposition.
+5. **Close or terminate the child.** After the handoff and disposition are durable, explicitly close/terminate the child where the executor supports it. If explicit closure is unavailable, mark it **`TERMINAL_INACTIVE`** and **never reuse it** for new work.
+6. **Recycle the slot.** The freed capacity is immediately eligible for genuine newly READY work; do not refill it with invented or duplicate tasks.
 
 ## 14. Porting this pattern to another repository
 
@@ -646,12 +700,30 @@ Use the following migration checklist:
 **Technical source of truth in this repository:**
 
 - [Codex Native Thread Operations Runbook](CODEX_NATIVE_THREAD_OPERATIONS_RUNBOOK.md) — current native tools and identity/binding pitfalls.
+- [Subagent Lane Protocol](SUBAGENT_LANE_PROTOCOL.md) — **normative owner** of lane identity, isolation, write-scope, BASE_SHA/stale-base acceptance (§11) and child lifecycle/closure (§13); this runbook only illustrates those rules.
 - [Throughput-First Development Protocol](THROUGHPUT_FIRST_DEVELOPMENT_PROTOCOL.md) — multi-root scheduler, dependency and exclusivity rules.
+- [Remote Durability and Torrent Orchestration Protocol](REMOTE_DURABILITY_AND_TORRENT_ORCHESTRATION_PROTOCOL.md) — milestone-sized Goals, durable state and bounded autonomous remediation.
 - [Main-Agent Synchronization Protocol](MAIN_AGENT_SYNC_PROTOCOL.md) — Git main vs execution refs, publish boundaries.
-- [Resource Policy v5](../portfolio/portfolio-v1/resource-policy-v5.yaml) — global leases and delegation routing.
+- [Resource Policy v5](../portfolio/portfolio-v1/resource-policy-v5.yaml) — repository-wide leases and delegation routing.
+- [DeepSeek Harness Controller Profile](../portfolio/portfolio-v1/DEEPSEEK_HARNESS_CONTROLLER_PROFILE.md) — executor-specific model/reasoning policy for DeepSeek Harness roots and children.
 - [Project State Maintenance Protocol](../project/STATE_MAINTENANCE_PROTOCOL.md) — durable handoff and independent reconciliation.
+- [AGENTS.md](../../AGENTS.md) — repository-wide executor, delegation, acceptance and closure policy.
+- `docs/INDEX.md` — repository documentation index (registration of this file is an Owner decision and is not claimed here).
 
-**Pilot provenance:** Owner-relayed `READ_ONLY_HIERARCHICAL_PILOT` terminal report of 2026-10-22, with native IDs listed in `4. That report is **not yet stored as an independently verified raw runtime trace in GitHub**. If a later governed run captures raw tool calls, per-thread first turns, acknowledged messages, worktree inventory, and process overlap, link the immutable receipt here; do not upgrade this historical evidence class silently.
+**Pilot provenance:** Owner-relayed `READ_ONLY_HIERARCHICAL_PILOT` terminal report of 2026-10-22, with native IDs tabulated in Section 4. That report is **not stored as an independently verified raw runtime trace in GitHub**.
+
+The durable corroborating record is the published **non-main** branch `origin/execution/2026-10-22-four-gate-controlled-closeout`, under `docs/agent-runs/2026-10-22-four-gate-controlled-closeout/`:
+
+- `PORTFOLIO_FINAL_HANDOFF.md`, `GATE1_HANDOFF.md`, `GATE2_HANDOFF.md`, `GATE3_HANDOFF.md`
+- `WORKER_AND_CANDIDATE_INVENTORY.json`, `REMOTE_PUBLICATION_INDEX.md`, `REMAINING_WORK_AND_BLOCKERS.md`
+
+Those records **corroborate** the six native IDs tabulated in Section 4 and the canonical HEAD/tree named in §4. They also **bound** what that evidence supports:
+
+- the three pilot **worker** native IDs are recorded **`notLoaded`**, with terminal state / worktree content **`NOT_OBSERVED`** — `notLoaded` is not terminal evidence;
+- `actual_concurrency: NOT_OBSERVED`;
+- `tokens_time_utilization: NOT_OBSERVED`.
+
+If a later governed run captures raw tool calls, per-thread first turns, acknowledged messages, worktree inventory, and process overlap, link the immutable receipt here; do not upgrade this historical evidence class silently.
 
 **Maintenance triggers:** update this document if the native tool schema, pending-ID resolver, controller messaging, worktree isolation mechanism, scheduler persistence, or resource governance materially changes. Preserve older reported observations rather than rewriting them as if they had used the newer API.
 
