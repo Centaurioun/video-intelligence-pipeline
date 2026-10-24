@@ -42,8 +42,18 @@ def binding(api, **updates):
     return api.RecoveryBinding(**fields)
 
 
-def test_default_binding_uses_accepted_f01_sha():
-    assert binding(recovery_api()).f01_sha == "345f9526d54f4fbd582c15f4f0b613bc8ab3996e"
+def test_binding_accepts_real_accepted_f01_digest_and_rejects_non_digest():
+    from gate2.verify import _ACCEPTED_DEPENDENCY_HEADS
+
+    accepted = _ACCEPTED_DEPENDENCY_HEADS["F01"]["sha"]
+    api = recovery_api()
+    assert binding(api, f01_sha=accepted).f01_sha == accepted
+    # A SHA-1 accepted generation is a 40-hex digest; an uppercase or truncated
+    # value must not be silently accepted as the same identity.
+    with pytest.raises(ValueError):
+        binding(api, f01_sha=accepted.upper())
+    with pytest.raises(ValueError):
+        binding(api, f01_sha=accepted[:-1])
 
 
 class FakeC04Adapter:
