@@ -132,6 +132,13 @@ the basis of a verifier PASS claim — none is made.
 
 ## 10. GitHub readback
 
-Populated after publication: branch head commit/tree, draft PR number and URL, and remote
-readback equivalence (local HEAD == `origin/<branch>` HEAD; PR head == branch head; PR base
-== `main` @ `17edacbe`).
+- Draft PR: **#139** — https://github.com/Centaurioun/video-intelligence-pipeline/pull/139
+- Head branch: `implementation/deepseek-pr-closure-20261024-source-gate3`
+- Base: `main` @ `17edacbe64983ae284f09a8386377200bf538ec3` (verified unchanged on origin)
+- Readback at publication checkpoint: PR state `OPEN`, `isDraft=true`, `mergeable=MERGEABLE`,
+  `changedFiles=37`; PR head `d603243cb611855a64ccbc23fb6889ec2033adf1`; branch tree
+  `989542fc232521bc8bce36b29539b96c80ef877b`; `git ls-remote` branch head equal to local HEAD.
+- Final publication commit is a docs-only update of this section; origin/branch head was
+  re-verified equal to local HEAD after the final push. Exact final HEAD/TREE are reported
+  in the session's final response and are readable from the PR head.
+- No canonical merge was performed; owner retains merge control.
