@@ -250,7 +250,9 @@ python3 - "$@" <<'SOURCE_AUTH_PY'
 """Root H source-boundary authorization resolver (embedded; stdlib only)."""
 
 import json
+import os
 import re
+import stat
 import subprocess
 import sys
 import datetime
@@ -302,7 +304,7 @@ def _commit_blob(commit, path):
 
 
 def _commit_text(commit, path):
-    p = _run(["cat-file", "blob", "%s:%s" % (commit, path)])
+    p = _run_bytes(["cat-file", "blob", "%s:%s" % (commit, path)])
     if p.returncode != 0:
         raise Deny("authority artifact unreadable: " + path)
     return p.stdout
@@ -313,17 +315,69 @@ def blob_exists(sha):
 
 
 def blob_text(sha):
-    p = _run(["cat-file", "blob", sha])
+    p = _run_bytes(["cat-file", "blob", sha])
     if p.returncode != 0:
         raise Deny("cited blob is not resolvable: " + sha)
     return p.stdout
 
 
+MAX_JSON_BYTES = 1 << 20
+
+
+def _strict_pairs(pairs):
+    out = {}
+    for key, value in pairs:
+        if key in out:
+            raise ValueError("duplicate JSON object key: %r" % (key,))
+        out[key] = value
+    return out
+
+
+def _strict_constant(token):
+    raise ValueError("non-finite JSON constant: %s" % token)
+
+
+def _reject_lone_surrogates(value):
+    if isinstance(value, str):
+        for char in value:
+            if 0xD800 <= ord(char) <= 0xDFFF:
+                raise ValueError("JSON string contains a lone surrogate")
+    elif isinstance(value, dict):
+        for key, item in value.items():
+            _reject_lone_surrogates(key)
+            _reject_lone_surrogates(item)
+    elif isinstance(value, list):
+        for item in value:
+            _reject_lone_surrogates(item)
+
+
 def load_json(text, what):
+    """P6 (WIT-05/FAIL-06): strict JSON admission for authority input.
+
+    Duplicate object keys, non-finite constants, lone surrogates, non-UTF-8
+    bytes, and documents over one MiB are denied. None of these shapes are
+    producible by the owner publication lane, so denying them can only remove
+    ambiguity an attacker could use to make different parsers disagree.
+    """
+    if isinstance(text, bytes):
+        if len(text) > MAX_JSON_BYTES:
+            raise Deny(what + " exceeds 1 MiB")
+        try:
+            text = text.decode("utf-8", "strict")
+        except UnicodeDecodeError:
+            raise Deny(what + " is not valid UTF-8")
+    elif isinstance(text, str):
+        if len(text.encode("utf-8")) > MAX_JSON_BYTES:
+            raise Deny(what + " exceeds 1 MiB")
+    else:
+        raise Deny(what + " is not JSON text")
     try:
-        return json.loads(text)
-    except json.JSONDecodeError:
-        raise Deny(what + " is not valid JSON")
+        value = json.loads(text, object_pairs_hook=_strict_pairs,
+                           parse_constant=_strict_constant)
+        _reject_lone_surrogates(value)
+    except (json.JSONDecodeError, ValueError) as exc:
+        raise Deny(what + " is not valid JSON: %s" % (exc,))
+    return value
 
 
 def load_authority(commit):
@@ -362,6 +416,7 @@ def load_authority(commit):
         raise Deny("manifest/record base status disagreement")
 
     amendments = []
+    amendment_denials = []
     seen_ordinals = []
     for index, entry in enumerate(
         manifest.get("authority_normalization_amendments_20260925") or []
@@ -372,10 +427,6 @@ def load_authority(commit):
         adeclared = entry.get("record_blob_sha")
         if not isinstance(apath, str) or not isinstance(adeclared, str):
             raise Deny("amendment declaration is incomplete")
-        actual = _commit_blob(commit, apath)
-        if actual != adeclared:
-            raise Deny("amendment digest mismatch")
-
         # H-P2-3: manifest amendment metadata is REQUIRED. `None` is never an
         # acceptable substitute for a declared schema, type, status, identity
         # or ordinal.
@@ -401,25 +452,39 @@ def load_authority(commit):
         if link != base_blob:
             raise Deny("amendment base link mismatch")
 
-        loaded = load_json(_commit_text(commit, apath), "amendment record")
-        if loaded.get("schema_version") != entry["record_schema_version"]:
-            raise Deny("manifest/record amendment schema disagreement")
-        if loaded.get("record_type") != entry["record_type"]:
-            raise Deny("manifest/record amendment type disagreement")
-        if loaded.get("status") != entry["status"]:
-            raise Deny("manifest/record amendment status disagreement")
-        if loaded.get("record_id") != declared_id:
-            raise Deny("manifest/record amendment record_id mismatch")
-        if loaded.get("amendment_ordinal") != declared_ordinal:
-            raise Deny("manifest/record amendment ordinal mismatch")
+        # P5 (FAIL-01/ADM-13): one malformed or forged record must not abort
+        # authority loading before later records are inspected. Each record is
+        # validated independently; the aggregate denial below still fails the
+        # whole admission closed and names the count.
+        try:
+            actual = _commit_blob(commit, apath)
+            if actual != adeclared:
+                raise Deny("amendment digest mismatch")
+            loaded = load_json(_commit_text(commit, apath), "amendment record")
+            if loaded.get("schema_version") != entry["record_schema_version"]:
+                raise Deny("manifest/record amendment schema disagreement")
+            if loaded.get("record_type") != entry["record_type"]:
+                raise Deny("manifest/record amendment type disagreement")
+            if loaded.get("status") != entry["status"]:
+                raise Deny("manifest/record amendment status disagreement")
+            if loaded.get("record_id") != declared_id:
+                raise Deny("manifest/record amendment record_id mismatch")
+            if loaded.get("amendment_ordinal") != declared_ordinal:
+                raise Deny("manifest/record amendment ordinal mismatch")
 
-        internal = (loaded.get("amends") or {}).get("amended_record_blob_sha")
-        if internal is None:
-            raise Deny("amendment record carries no base link")
-        if internal != base_blob:
-            raise Deny("amendment record base link mismatch")
+            internal = (loaded.get("amends") or {}).get("amended_record_blob_sha")
+            if internal is None:
+                raise Deny("amendment record carries no base link")
+            if internal != base_blob:
+                raise Deny("amendment record base link mismatch")
+        except Deny as denial:
+            amendment_denials.append("amendment %d: %s" % (index + 1, denial))
+            continue
 
         amendments.append({"index": index + 1, "blob": actual, "record": loaded})
+    if amendment_denials:
+        raise Deny("authority amendment records denied: %d (%s)"
+                   % (len(amendment_denials), "; ".join(amendment_denials)))
     return manifest, record, amendments
 
 
@@ -546,29 +611,42 @@ def post_baseline_authorized_paths(record):
     """
     presence = record.get("historical_source_presence") or {}
     authorized = set()
-    for source in presence.get("post_baseline_authority_sources") or []:
-        observed = set(source.get("observed_src_paths_beyond_baseline") or [])
-        citation = source.get("recorded_write_domain_citation")
-        if not isinstance(citation, dict):
-            if observed:
-                raise Deny("a post-baseline source cites no domain citation")
-            continue
-        cited_sha = citation.get("blob_sha")
-        if not isinstance(cited_sha, str) or not cited_sha:
-            raise Deny("cited write-domain preimage has no blob identity")
-        if not blob_exists(cited_sha):
-            raise Deny("cited write-domain preimage is not resolvable: " + cited_sha)
-        cited = load_json(blob_text(cited_sha), "cited write-domain preimage")
-        declared_values = citation.get("values_verbatim")
-        if not isinstance(declared_values, list) or not declared_values:
-            raise Deny("cited write-domain values are absent")
-        node = _resolve_pointer(cited, citation.get("json_pointer", ""))
-        if node is None or node != declared_values:
-            raise Deny("cited pointer/value mismatch")
-        domains = list(declared_values)
-        for path in observed:
-            if any(_domain_matches(path, d) for d in domains):
-                authorized.add(path)
+    source_denials = []
+    for index, source in enumerate(
+        presence.get("post_baseline_authority_sources") or []
+    ):
+        # P5 (FAIL-01/FAIL-07): a malformed post-baseline source denies only
+        # itself; later sources are still validated and a denied source never
+        # contributes partial authorization.
+        try:
+            observed = set(source.get("observed_src_paths_beyond_baseline") or [])
+            citation = source.get("recorded_write_domain_citation")
+            if not isinstance(citation, dict):
+                if observed:
+                    raise Deny("a post-baseline source cites no domain citation")
+                continue
+            cited_sha = citation.get("blob_sha")
+            if not isinstance(cited_sha, str) or not cited_sha:
+                raise Deny("cited write-domain preimage has no blob identity")
+            if not blob_exists(cited_sha):
+                raise Deny("cited write-domain preimage is not resolvable: "
+                           + cited_sha)
+            cited = load_json(blob_text(cited_sha), "cited write-domain preimage")
+            declared_values = citation.get("values_verbatim")
+            if not isinstance(declared_values, list) or not declared_values:
+                raise Deny("cited write-domain values are absent")
+            node = _resolve_pointer(cited, citation.get("json_pointer", ""))
+            if node is None or node != declared_values:
+                raise Deny("cited pointer/value mismatch")
+            domains = list(declared_values)
+            for path in observed:
+                if any(_domain_matches(path, d) for d in domains):
+                    authorized.add(path)
+        except Deny as denial:
+            source_denials.append("source %d: %s" % (index + 1, denial))
+    if source_denials:
+        raise Deny("post-baseline authority sources denied: %d (%s)"
+                   % (len(source_denials), "; ".join(source_denials)))
     return authorized
 
 
@@ -1997,6 +2075,72 @@ def _pinned_canonical_main_base(manifest, admin_commit):
     return pins.pop()
 
 
+CANDIDATE_CONTENT_CAP = 1 << 20
+CONFLICT_MARKER = re.compile(rb"(?m)^(?:<{7}|={7}|>{7})(?: |\r?$)")
+
+
+def _candidate_content_denials(paths, allowed_paths):
+    """P5 (ADM-13/FAIL-01): inspect content of unauthorized-path-free candidates.
+
+    Path authorization alone admitted a symlink escaping the repository and a
+    conflict-marker blob. Content, file type, symlink target containment, and
+    size are part of the write record, so an authorized path must still carry
+    admissible content.
+    """
+    root = _run(["rev-parse", "--show-toplevel"])
+    if root.returncode != 0:
+        raise Deny("candidate repository root is unresolvable")
+    repo_root = root.stdout.strip()
+    real_root = os.path.realpath(repo_root)
+    allowed_set = set(allowed_paths)
+    denials = []
+    for path in sorted(paths):
+        try:
+            recorded = _run(["ls-files", "-s", "--", path])
+            if recorded.returncode != 0:
+                raise Deny("candidate index entry is unreadable")
+            fields = recorded.stdout.split()
+            recorded_mode = fields[0] if fields else ""
+            full = os.path.join(repo_root, path)
+            if recorded_mode == "120000" or os.path.islink(full):
+                if os.path.islink(full):
+                    target = os.path.realpath(full)
+                else:
+                    blob = _run_bytes(["cat-file", "blob", ":" + path])
+                    if blob.returncode != 0:
+                        raise Deny("candidate symlink target is unreadable")
+                    target = os.path.realpath(
+                        os.path.join(os.path.dirname(full),
+                                     blob.stdout.decode("utf-8", "strict")))
+                if os.path.commonpath([real_root, target]) != real_root:
+                    raise Deny("candidate symlink escapes the repository")
+                relative = os.path.relpath(target, real_root)
+                if relative not in allowed_set:
+                    raise Deny("candidate symlink crosses the write domain")
+                continue
+            if not os.path.lexists(full):
+                continue
+            st = os.lstat(full)
+            if not stat.S_ISREG(st.st_mode):
+                raise Deny("candidate is not a regular file")
+            if st.st_size > CANDIDATE_CONTENT_CAP:
+                raise Deny("candidate exceeds 1 MiB")
+            with open(full, "rb") as handle:
+                data = handle.read(CANDIDATE_CONTENT_CAP + 1)
+            if len(data) > CANDIDATE_CONTENT_CAP:
+                raise Deny("candidate exceeds 1 MiB")
+            if b"\0" in data:
+                raise Deny("candidate content is binary")
+            if CONFLICT_MARKER.search(data):
+                raise Deny("candidate content contains conflict markers")
+        except Deny as denial:
+            denials.append("%s: %s" % (path, denial))
+        except (OSError, UnicodeDecodeError) as exc:
+            denials.append("%s: candidate content is uninspectable: %s"
+                           % (path, exc))
+    return denials
+
+
 def source_mutation_authorization(manifest, record, root_id, admin_commit,
                                   branch, transfers):
     if not root_id or not branch:
@@ -2049,15 +2193,25 @@ def source_mutation_authorization(manifest, record, root_id, admin_commit,
         _mutation_emit("path", "%s status=%s" % (json.dumps(path), status))
         if not allowed:
             unauthorized.append(path)
+    allowed_paths = [path for path in paths if path not in set(unauthorized)]
+    try:
+        content_denials = _candidate_content_denials(allowed_paths, allowed_paths)
+    except Deny as denial:
+        return _mutation_failure(denial, len(unauthorized))
     _mutation_emit("changed-path-count", len(paths))
-    _mutation_emit("unauthorized-change-count", len(unauthorized))
+    _mutation_emit("unauthorized-change-count",
+                   len(unauthorized) + len(content_denials))
     _mutation_emit("mutation-base-sha", base)
-    _mutation_emit("status", "FAIL" if unauthorized else "PASS")
-    if unauthorized:
+    if unauthorized or content_denials:
+        _mutation_emit("status", "FAIL")
         for path in unauthorized:
             sys.stderr.write("FAIL  unauthorized source mutation: %s\n"
                              % json.dumps(path))
-    return not unauthorized
+        for denial in content_denials:
+            sys.stderr.write("FAIL  unsafe candidate content: %s\n" % denial)
+        return False
+    _mutation_emit("status", "PASS")
+    return True
 
 
 def main():

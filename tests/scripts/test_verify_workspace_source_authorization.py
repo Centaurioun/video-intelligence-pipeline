@@ -379,6 +379,7 @@ def build_authority(
     amend_status=STATUS_OK,
     digest_mismatch_base=False,
     digest_mismatch_amendment=False,
+    amendment_entry_overrides=None,
     manifest_link_mismatch=False,
     record_link_mismatch=False,
     manifest_amend_schema_mismatch=False,
@@ -604,6 +605,7 @@ def build_authority(
     assert len(ordinals) == amendments, "amend_ordinals must cover every amendment"
 
     amendments_entries = []
+    entry_overrides = dict(amendment_entry_overrides or {})
     previous_transfer_blob = None
     for i in range(amendments):
         ordinal = ordinals[i]
@@ -651,6 +653,8 @@ def build_authority(
             entry["amendment_ordinal"] = ordinal + 7
         if manifest_amend_missing_ordinal and i == 0:
             del entry["amendment_ordinal"]
+        for key, value in entry_overrides.get(i, {}).items():
+            entry[key] = value
         amendments_entries.append(entry)
 
     manifest = {
@@ -859,6 +863,154 @@ def load_authority_for_test(repo):
     record = json.loads(run(repo, "cat-file", "blob",
                             f"{commit}:{base_path}").stdout)
     return manifest, record, commit
+
+
+
+# --------------------------------------------------------------------------
+# P6 - strict JSON admission for authority input (WIT-05 / FAIL-06)
+# --------------------------------------------------------------------------
+def _json_denial(payload, what="synthetic authority input"):
+    resolver = load_embedded_resolver()
+    try:
+        resolver["load_json"](payload, what)
+    except resolver["Deny"] as exc:
+        return str(exc)
+    raise AssertionError("strict JSON admission accepted %r" % (payload,))
+
+
+def test_strict_json_rejects_duplicate_object_keys():
+    """P6: last-key-wins JSON would let different parsers disagree."""
+    message = _json_denial('{"a": 1, "a": 2}')
+    assert "duplicate JSON object key" in message
+
+
+def test_strict_json_rejects_non_finite_constants():
+    """P6: NaN/Infinity are not canonical JSON."""
+    for token in ("NaN", "Infinity", "-Infinity"):
+        message = _json_denial('{"a": ' + token + '}')
+        assert "non-finite" in message
+
+
+def test_strict_json_rejects_lone_surrogate():
+    """P6: lone surrogates cannot be encoded as UTF-8 authority text."""
+    message = _json_denial('{"a": "\\ud800"}')
+    assert "lone surrogate" in message
+
+
+def test_strict_json_rejects_non_utf8_bytes():
+    """P6: invalid UTF-8 is a DENY, not an uncaught UnicodeDecodeError."""
+    message = _json_denial(b'{"a": "\xff"}')
+    assert "not valid UTF-8" in message
+
+
+def test_strict_json_rejects_oversized_document():
+    """P6: optional 1 MiB ceiling keeps authority input bounded."""
+    payload = '{"a": "' + ("x" * ((1 << 20) + 1)) + '"}'
+    message = _json_denial(payload)
+    assert "exceeds 1 MiB" in message
+
+
+def test_strict_json_still_parses_canonical_documents():
+    """P6 control: every legitimately published authority shape stays valid."""
+    resolver = load_embedded_resolver()
+    assert resolver["load_json"](b'{"a": [1, 2], "b": null}',
+                                 "synthetic") == {"a": [1, 2], "b": None}
+    assert resolver["load_json"]('{"a": "\u00e9"}', "synthetic") == {"a": "é"}
+
+
+# --------------------------------------------------------------------------
+# P5 - candidate content safety and per-record failure isolation
+# --------------------------------------------------------------------------
+def test_mutation_gate_denies_conflict_markers_in_authorized_candidate():
+    """P5: an authorized path still must not carry a merge-conflicted blob."""
+    repo, path, _ = mutation_fixture()
+    with open(os.path.join(repo, path), "w") as fh:
+        fh.write("<<<<<<< HEAD\n=======\n>>>>>>> other\n")
+    rc, out, err = run_script(repo)
+    assert "SOURCE-MUTATION-AUTH status=FAIL" in out
+    assert "candidate content contains conflict markers" in err
+    assert rc != 0
+
+
+def test_mutation_gate_denies_symlink_escaping_repository():
+    """P5: a symlink target outside the repository is never a source write."""
+    repo, path, _ = mutation_fixture()
+    full = os.path.join(repo, path)
+    os.remove(full)
+    os.symlink("../../../../outside-target", full)
+    rc, out, err = run_script(repo)
+    assert "SOURCE-MUTATION-AUTH status=FAIL" in out
+    assert "candidate symlink escapes the repository" in err
+    assert rc != 0
+
+
+def test_mutation_gate_allows_clean_regular_candidate():
+    """P5 control: clean regular content on an authorized path still PASSes."""
+    repo, path, _ = mutation_fixture()
+    with open(os.path.join(repo, path), "w") as fh:
+        fh.write("clean candidate\n")
+    rc, out, err = run_script(repo)
+    assert "SOURCE-MUTATION-AUTH status=PASS" in out
+    assert "unsafe candidate content" not in err
+
+
+def test_malformed_amendment_does_not_hide_later_records():
+    """P5/X1: per-amendment isolation reports every broken record, not one."""
+    repo = make_repo()
+    build_authority(
+        repo, amendments=3,
+        amendment_entry_overrides={
+            1: {"record_blob_sha": "4" * 40},
+            2: {"record_id": "some-other-amendment-id"},
+        })
+    rc, out, err = run_script(repo)
+    combined = out + err
+    assert "authority amendment records denied: 2" in combined
+    assert "amendment 2" in combined
+    assert "amendment 3" in combined
+    assert rc != 0
+
+
+def test_post_baseline_source_isolation_reports_all_bad_sources():
+    """P5: one bad post-baseline source denies itself without hiding others."""
+    resolver = load_embedded_resolver()
+    resolver["blob_exists"] = lambda sha: sha != "f" * 40
+    resolver["blob_text"] = lambda _sha: b'{"values": ["src/a.py"]}'
+    record = {"historical_source_presence": {"post_baseline_authority_sources": [
+        {"source_id": "BAD",
+         "observed_src_paths_beyond_baseline": ["src/b.py"],
+         "recorded_write_domain_citation": {
+             "blob_sha": "f" * 40, "json_pointer": "/values",
+             "values_verbatim": ["src/b.py"]}},
+        {"source_id": "GOOD",
+         "observed_src_paths_beyond_baseline": ["src/a.py"],
+         "recorded_write_domain_citation": {
+             "blob_sha": "a" * 40, "json_pointer": "/values",
+             "values_verbatim": ["src/a.py"]}},
+    ]}}
+    try:
+        resolver["post_baseline_authorized_paths"](record)
+    except resolver["Deny"] as exc:
+        message = str(exc)
+    else:
+        raise AssertionError("a malformed post-baseline source was accepted")
+    assert "post-baseline authority sources denied: 1" in message
+    assert "source 1" in message and "source 2" not in message
+
+
+def test_post_baseline_source_isolation_control_returns_authorized_paths():
+    """P5 control: a valid source still authorizes its exact observed path."""
+    resolver = load_embedded_resolver()
+    resolver["blob_exists"] = lambda _sha: True
+    resolver["blob_text"] = lambda _sha: b'{"values": ["src/a.py"]}'
+    record = {"historical_source_presence": {"post_baseline_authority_sources": [
+        {"source_id": "GOOD",
+         "observed_src_paths_beyond_baseline": ["src/a.py"],
+         "recorded_write_domain_citation": {
+             "blob_sha": "a" * 40, "json_pointer": "/values",
+             "values_verbatim": ["src/a.py"]}},
+    ]}}
+    assert resolver["post_baseline_authorized_paths"](record) == {"src/a.py"}
 
 
 def cleanup():
