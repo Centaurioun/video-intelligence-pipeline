@@ -15,7 +15,7 @@ provider, network, benchmark, MPS, or canonical-main work was performed.
 | Canonical `main` / branch base | `fe2e5352a284f0ce39012eb42f062cd3a47681e2` | `MEASURED` |
 | Execution branch | `implementation/g1-v2-representation-20261025` | — |
 | Execution worktree | `.worktrees/g1-v2-representation-20261025` | — |
-| Implementation head | `4815ff0ce` (2 commits, see §4) | `MEASURED` |
+| Implementation head | `4815ff0ce` (gaps closed) + `53d2872cd` (review follow-up) | `MEASURED` |
 | Report head | recorded in the PR body (docs commit on the same branch) | `MEASURED` |
 | V1 preservation anchor | `origin/preservation/vip-v1-post-v2-design-20261009` = `3586eeaa904fc5a2e6a2745078611886f482f3de` | `MEASURED` |
 | Backup branch | `origin/backup/OWNER-DO-NOT-MODIFY-main-20261024-17edacbe` = `17edacbe64983ae284f09a8386377200bf538ec3` (untouched) | `MEASURED` |
@@ -69,14 +69,16 @@ A corrupt commit with a row-aligned byte count that disagreed with the row count
 `committed_bytes < committed_rows * width` the memmap read past EOF instead of refusing.
 
 Fix: shared `storage.require_committed_geometry(committed_rows, committed_bytes, row_width_bytes)` raising
+`COMMITTED_COUNTS_NEGATIVE:rows=..:bytes=..` (a negative pair can satisfy the product),
 `COMMITTED_BYTES_NOT_ROW_ALIGNED:{bytes}:{width}` then
 `COMMITTED_ROWS_BYTES_DISAGREE:rows={rows}:bytes={bytes}`, now used by `reconcile_vector_tail()`,
-`memmap_committed_prefix()` and `open_generation_for_query()`.
+`append_source_segment()`, `memmap_committed_prefix()` and `open_generation_for_query()`.
 
-TDD: `tests/test_read_geometry_refusal.py` was RED before the fix (5 tests: 4 failed / 1 passed — the
-768 case returned a `(2,768)` memmap for `rows=2, bytes=3072`; the 1152 case failed later with
-`VECTOR_FILE_SHORTER_THAN_COMMITTED:4608<9216`) and GREEN after (5 passed). Valid generations are
-unaffected; the writer's error precedence is unchanged.
+TDD: the original `tests/test_read_geometry_refusal.py` (5 tests) was RED before the fix (4 failed / 1
+passed — the 768 case returned a `(2,768)` memmap for `rows=2, bytes=3072`; the 1152 case failed later with
+`VECTOR_FILE_SHORTER_THAN_COMMITTED:4608<9216`) and GREEN after. Valid generations are unaffected; the
+writer's error precedence is unchanged. Review follow-up added 3 more tests (negative-count refusal, valid
+1152 query read, empty-generation read), for 8 tests total.
 
 ### 4.2 Guarded SigLIP2 native session SOURCE boundary (commit `4815ff0ce`)
 
@@ -96,11 +98,14 @@ model-free** boundary:
   profile size/patch, pooled-layer contract, precision policy, device without silent CPU fallback,
   `local_files_only=True`/`trust_remote_code=False`/`use_safetensors=True`, identity bound before/after).
   None of them is claimed satisfied.
-- No torch/transformers import, no asset read, no cache access, no network: the tests monkeypatch
-  `Path.open`/`read_bytes`/`read_text` and prove no asset read occurs.
+- No torch/transformers import, no cache/network code: module imports are stdlib + numpy + local
+  `model_profile`, and tests monkeypatch `Path.open`/`read_bytes`/`read_text` so module code reads no asset.
+  An injected `loader`'s own I/O is outside this boundary (documented in §12).
 
-TDD: `tests/test_siglip2_session.py` (22 tests) was RED on the missing module interface, then GREEN; the
-tightened profile-declaration check was itself RED first (`DID NOT RAISE`), then GREEN.
+TDD: `tests/test_siglip2_session.py` was RED on the missing module interface, then GREEN; the tightened
+profile-declaration check was itself RED first (`DID NOT RAISE`), then GREEN. Review follow-up added 4 tests
+(loader not invoked on pre-validation failure, absent `authentic` accepted as non-claim, equal-value profile
+copy accepted, wrapper `authentic=False` + width checks), for 26 tests total.
 
 ## 5. Verification matrix
 
@@ -110,7 +115,7 @@ Run in the execution worktree with the project interpreter
 
 | # | Command | Result |
 | --- | --- | --- |
-| E1 | `python -m pytest -q experiments/persistent_local_index/tests` | `303 passed, 10 skipped` (baseline was `276 passed, 10 skipped`) |
+| E1 | `python -m pytest -q experiments/persistent_local_index/tests` | `310 passed, 10 skipped` (baseline was `276 passed, 10 skipped`; +34) |
 | E2 | `python -m pytest -q tests/vip_fvs` | `1019 passed` |
 | E3 | `python -m pytest -q tests/gate1` | `211 passed` |
 | E4 | `bash scripts/verify-workspace.sh` | exit 0; 4 pre-existing FAILs outside this change (§5.1); secret scan PASS |
@@ -123,6 +128,18 @@ source/map integrity, prototype `.env.local` absent or not ignored) are outside 
 did not cause or "fix" them. The push-relevant checks PASS: no tracked credential environment file, no
 high-confidence secret match in tracked files, private GitHub repository, source-authorization reported
 `DISABLED_BY_OWNER`.
+
+### 5.2 Independent review
+
+Two independent read-only reviews (one fresh subagent, one Team reviewer) reproduced the RED/GREEN evidence
+against the base tree and returned **ACCEPT_WITH_LIMITS** with no blocking defect. Their low-severity
+findings were addressed in follow-up commit `53d2872cd`:
+
+- `append_source_segment()` now shares `require_committed_geometry()` instead of duplicating the checks;
+- negative committed counts are refused (`COMMITTED_COUNTS_NEGATIVE`) rather than surfacing a numpy error;
+- added tests: negative counts, valid 1152 query read, empty-generation read, loader not invoked on
+  pre-validation failure, absent `authentic` attribute, equal-value profile copy.
+Remaining accepted limits are recorded in §12.
 
 ## 6. V1 preservation evidence
 
@@ -185,3 +202,18 @@ high-confidence secret match in tracked files, private GitHub repository, source
 This report does not claim: authentic SigLIP2 tokenizer/processor/preprocessing behavior, pooled-layer
 correctness, precision/device parity, MPS execution, model quality, any benchmark winner, Gate promotion,
 or production integration. The work is source-only, synthetic, and model-free; real gates remain open.
+
+## 12. Known limits (accepted, review-confirmed)
+
+- The session boundary validates **after** the injected `loader` returns; it cannot constrain what an
+  arbitrary future authentic loader does before returning. The model-free guarantee applies to module code
+  and test doubles.
+- `_validate_rows` enforces shape/rows/width/dtype/finiteness and float32 casting but **not** unit norm.
+  `normalization="l2"` is enforced later by the storage writer (`VECTOR_NOT_UNIT_NORM`), not at this boundary.
+- `AUTHENTIC_SESSION_REQUIREMENTS` is inert data (the native acceptance checklist), not an enforced gate.
+- `_InjectedSiglip2Session` is directly constructible; per-call output validation still applies and
+  `authentic` is always False.
+- The no-asset-read test monkeypatches `Path.open`/`read_bytes`/`read_text`; it is supplemental to static
+  import inspection, not proof over `os.open`/`importlib`/`torch`.
+- "Valid generations unaffected" is test-pinned for 0-row, 768 and 1152 reads and the read-only query path,
+  not for every possible generation state.
