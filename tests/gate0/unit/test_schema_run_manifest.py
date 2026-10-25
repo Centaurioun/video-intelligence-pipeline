@@ -204,6 +204,18 @@ EXTENSIONS = {
     "baseline_digest": "a" * 64,
     "metrics_digest": "b" * 64,
     "judgments_digest": "c" * 64,
+    "replay_comparison": {
+        "status": "EQUAL",
+        "first_difference": None,
+        "differences": [],
+        "full_pipeline": {
+            "sample_manifest_digest": "7" * 64,
+            "representation_digests": ["8" * 64],
+            "ranking_digest": "9" * 64,
+            "baseline_digest": "a" * 64,
+        },
+        "frozen_index_equal": True,
+    },
     "review_input": {"path": "/authorized/review-input/review.json", "digest": "d" * 64},
     "metric_snapshot": {key: {"numerator": 0, "denominator": 1} for key in METRIC_IDS},
     "threshold_digest": "e" * 64,
@@ -299,7 +311,8 @@ def test_top_level_required_surface_is_pinned_and_extensions_are_optional() -> N
         "representations", "repeat_comparisons", "status",
     }
     assert SCHEMA["additionalProperties"] is False
-    assert set(EXTENSIONS) <= set(SCHEMA["properties"])
+    assert len(EXTENSIONS) == 36, "every produced extension projection must be documented"
+    assert set(EXTENSIONS) == set(SCHEMA["properties"]) - set(SCHEMA["required"]) - {"stop_reason"}
     assert not (set(EXTENSIONS) & set(SCHEMA["required"]))
 
 

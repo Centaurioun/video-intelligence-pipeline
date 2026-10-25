@@ -21,6 +21,7 @@ from gate0.contracts.types import ARTIFACT_TYPES
 
 ROOT = Path(__file__).resolve().parents[3]
 SCHEMA = json.loads((ROOT / "schemas/gate0/ranked_candidates.json").read_text(encoding="utf-8"))
+PAYLOAD = SCHEMA["$defs"]["payload"]
 
 REQUIRED_PAYLOAD = {
     "candidate_id", "query_id", "arm_id", "representation_id", "revision_id",
@@ -65,13 +66,13 @@ def _payload(**overrides: object) -> dict:
 
 
 def _assert_valid(value: dict) -> None:
-    errors = list(_validator(SCHEMA["properties"]["payload"]).iter_errors(value))
+    errors = list(_validator(PAYLOAD).iter_errors(value))
     assert not errors, errors
 
 
 def _assert_invalid(value: dict) -> None:
     with pytest.raises(ValidationError):
-        _validator(SCHEMA["properties"]["payload"]).validate(value)
+        _validator(PAYLOAD).validate(value)
 
 
 def test_record_schema_version_is_the_governing_gate0_v1() -> None:
@@ -90,31 +91,31 @@ def test_record_schema_version_is_the_governing_gate0_v1() -> None:
 
 
 def test_payload_requires_arm_id_and_window_id() -> None:
-    assert REQUIRED_PAYLOAD <= set(SCHEMA["properties"]["payload"]["required"])
+    assert REQUIRED_PAYLOAD <= set(PAYLOAD["required"])
     _assert_valid(_payload())
     for key in ("arm_id", "window_id"):
         missing = _payload()
         missing.pop(key)
         _assert_invalid(missing)
     for key in ("arm_id", "window_id"):
-        assert SCHEMA["properties"]["payload"]["properties"][key] == {"$ref": "#/$defs/id"}
+        assert PAYLOAD["properties"][key] == {"$ref": "#/$defs/id"}
 
 
 def test_payload_closes_every_observed_producer_field_and_refuses_unknown_keys() -> None:
-    assert set(SCHEMA["properties"]["payload"]["required"]) == REQUIRED_PAYLOAD
-    assert SCHEMA["properties"]["payload"]["additionalProperties"] is False
-    assert set(SCHEMA["properties"]["payload"]["properties"]) >= REQUIRED_PAYLOAD
+    assert set(PAYLOAD["required"]) == REQUIRED_PAYLOAD
+    assert PAYLOAD["additionalProperties"] is False
+    assert set(PAYLOAD["properties"]) >= REQUIRED_PAYLOAD
     _assert_invalid(_payload(unknown_identity="x"))
     # The metadata arm must stay an explicit arm id, never a fabricated model
     # descriptor field on the ranking record.
-    assert "model_identity" not in SCHEMA["properties"]["payload"]["properties"]
+    assert "model_identity" not in PAYLOAD["properties"]
     _assert_invalid(_payload(arm_id="SYNTHETIC_FAKE_EMBEDDER_V1"))
     _assert_valid(_payload(arm_id="offline-development-arm"))
 
 
 def test_interval_ref_is_an_optional_id_reference() -> None:
-    assert "interval_ref" not in SCHEMA["properties"]["payload"]["required"]
-    assert SCHEMA["properties"]["payload"]["properties"]["interval_ref"] == {"$ref": "#/$defs/id"}
+    assert "interval_ref" not in PAYLOAD["required"]
+    assert PAYLOAD["properties"]["interval_ref"] == {"$ref": "#/$defs/id"}
     _assert_valid(_payload())
     _assert_valid(_payload(interval_ref="interval_rev_eval_sunrise_0"))
     _assert_invalid(_payload(interval_ref="INTERVAL#1"))
