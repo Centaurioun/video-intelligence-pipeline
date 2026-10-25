@@ -1,187 +1,163 @@
-# Lane A (P-08) — Gate-0 D-1 authorized-local source-only preparation
+# Lane A (G0-D1-A / P-08) — Gate-0 D-1 source-only preparation ledger
 
-- Task: `task-1` (claimed revision 2) — sole writer, Lane A
-- Worktree: `/Users/yusuf/Repos/video-intelligence-pipeline/.gate0-d1-worktrees/lane-a-p08`
-- Branch: `lane-a/p08-gate0-d1-source-only-prep-20261025`
-- Base SHA: `8808b3de5ea914526833276a0e3fb29439c14ab9`
-- Authority: `docs/decisions/2026-10-25-gate0-d1-source-only-preparation-approved.md`,
-  `docs/superpowers/plans/2026-10-25-gate0-d1-source-only-preparation.md`
-- Red→green log: `docs/agent-runs/run-20261025-gate0-d1-lane-a/lane-a-red-green.log`
-- Status: **D-1 preparation only. No real corpus execution, no model load, no evidence or
-  Gate verdict produced.**
+| Field | Value |
+| --- | --- |
+| Lane | Lane A (G0-D1-A / P-08), sole writer |
+| Authority | D-1 "source-only preparation" decision `docs/decisions/2026-10-25-gate0-d1-source-only-preparation-approved.md`; plan `docs/superpowers/plans/2026-10-25-gate0-d1-source-only-preparation.md` (A0–A4); contract `docs/architecture/GATE_0_EXPERIMENT_CONTRACT.md` |
+| Worktree | `/Users/yusuf/Repos/video-intelligence-pipeline/.gate0-d1-worktrees/lane-a-p08` |
+| Branch | `lane-a/p08-gate0-d1-source-only-prep-20261025` |
+| Base SHA | `8808b3de5ea914526833276a0e3fb29439c14ab9` |
+| Pre-remediation candidate | `c4e2ae3af1ade9f91654dbc51af9e304328c523f` (reviewed by R1/R2; superseded by the R1 re-cut in §2) |
+| HEAD | `9de356f07` + docs commit (see §1; final HEAD recorded by the handoff message) |
+| Python | `/Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python` (3.14.9, pytest 8.3.3) |
+| Write scope | `src/gate0/{cli,execution,media_experiment}.py`; `tests/gate0/unit/test_authorized_local_d1_*.py`; `tests/gate0/media/test_authorized_local_d1_*.py`; this ledger, the RED/GREEN log, the chronology script and the two reviewer memo directories |
+| Status | Source-only preparation complete; real execution remains `NOT_AUTHORIZED` |
 
-## What this lane implements (additive seams only)
+## 1. Commit chronology (post-rebase, RED→GREEN per slice)
 
-The existing synthetic/generated-fixture 10-stage path is untouched. A distinct,
-fail-closed `authorized_local` declaration mode is added:
-
-1. **Admission refusal gate (A1, S1)** — `media_experiment.AUTHORIZED_CORPUS_FILE` /
-   `..._SCHEMA_VERSION` / `..._KIND` / `AUTHORIZED_EVIDENCE_CLASS` /
-   `AUTHORIZED_PROVENANCE_STATUS` / `AUTHORIZED_EXECUTION_BLOCKERS`,
-   `AuthorizedLocalError(MediaInputError)`, declaration loader, filename-only
-   `execution.has_authorized_local_input`, never-raising
-   `execution.authorized_local_refusal`, `execute_stage` first-line defence-in-depth
-   refusal, and CLI refusal **before** any `run_manifest.json`/config read or
-   synthetic/media dispatch (exit 20, `status: BLOCKED_PREREQUISITE`,
-   `reason: AUTHORIZED_LOCAL_EXECUTION_NOT_AUTHORIZED`, `evidence_state: NOT_OBSERVED`,
-   `source_access_attempted: false`). Malformed declarations still refuse and never fall
-   back to synthetic/media.
-2. **Declaration identity and guarded assembly (A2, S2)** — lexical-only validation of
-   declared revision/occurrence/content identity, relative locators, split groups,
-   relations, window/stream counts, declared byte counts and lowercase sha256s;
-   forged generated-fixture provenance rejected; duplicate revision/locator/content,
-   absolute/`..` locators, non-int `window_count <= 0`, invalid stream index and
-   EVALUATION/DEVELOPMENT-crossing relations fail closed; provenance placeholders fail
-   closed. `AuthorizedLocalCorpus.preparation_record()` is non-executable and
-   source-free, `validate_authorized_local_declaration` reports the five pending
-   evidence identities plus D-2/D-3, `build_source_manifest_from_declaration` keeps
-   every record `NOT_OBSERVED` unless a *synthetic* observed seam matches the declared
-   identity (mismatch fails closed; nothing is derived that was not supplied), and
-   `validate_measured_window_extent` requires `measured >= window_count * 4 s` from the
-   exact integer rational `duration_ts * time_base_num / time_base_den` (never
-   `seconds * nominal_fps`).
-3. **Label seams (A3, S3)** — fail-closed `gate0.editor-queries.v1` and
-   `gate0.human-gold.v1` loaders, and `prepare_authorized_label_inputs`, which delegates
-   the frozen 40-query / 32 EVALUATION + 8 DEVELOPMENT / 24 EVALUATION positives
-   (6 per family) / two-distinct-reviewer / typed half-open interval rules to
-   `labels.build_queries` / `labels.build_gold_events` (their `ValueError` surfaces
-   unchanged). Gold may reference only declared EVALUATION revisions; the ranker
-   projection carries query text only (`gold_excluded_from_ranker: true`).
-4. **Model/decode seams (A4, S4)** — deterministic, config-only
-   `model_preconditions` (placeholders → `MODEL_*` blockers, `ready` reflects config
-   declarations only), `authorized_local_execution_gate_open` (closed for every
-   configuration under D-1), `decoder_capability` (always `BLOCKED_PREREQUISITE` while
-   the D-3 gate is closed; `decode_pixels=True` additionally records
-   `DECODE_PIXELS_NOT_AUTHORIZED`), and `build_deferred_siglip_seam` → frozen
-   `DeferredSiglipSeam` whose `load()` raises
-   `RuntimeError("AUTHORIZED_LOCAL_MODEL_LOAD_NOT_AUTHORIZED")`, `is_loaded` is always
-   `False`, and which never imports torch/transformers, never touches `model_root` on
-   disk and never calls `LocalSiglipEmbeddingAdapter.load_cpu`.
-
-## Commits (RED/GREEN pairs, local only — no push, no PR, no merge)
-
-| # | Commit | Subject |
-|---|--------|---------|
-| 1 | `90e7fee00` | test(gate0): RED - S1 authorized_local admission refusal before source/manifest/config access |
-| 2 | `52d860916` | feat(gate0): GREEN - S1 authorized_local admission refusal before source/manifest/config access |
-| 3 | `8d373432c` | test(gate0): RED - S2 authorized_local declaration identity, guarded manifest and measured extent |
-| 4 | `be06d57ce` | feat(gate0): GREEN - S2 authorized_local declaration identity, guarded manifest and measured extent |
-| 5 | `e60130562` | test(gate0): RED - S3 authorized_local editor-query/human-gold seams without ranker leakage |
-| 6 | `2e1997d9d` | feat(gate0): GREEN - S3 authorized_local editor-query/human-gold seams without ranker leakage |
-| 7 | `55e5e9a00` | test(gate0): RED - S4 authorized_local model preconditions and deferred SigLIP seam |
-| 8 | *(this commit)* | feat(gate0): GREEN - S4 authorized_local model preconditions and deferred SigLIP seam |
-
-`HEAD` after this lane is commit 8 above (self-referential SHA is quoted in the Lead
-handoff; `git rev-parse HEAD` on the lane branch reproduces it). No push, PR or merge was
-performed.
-
-## Changed files (relative to base)
+Every commit below is verified **at its own commit** by
+`bash docs/agent-runs/run-20261025-gate0-d1-lane-a/verify-chronology.sh`, which checks the
+commit out in this worktree, runs that slice's targeted test file(s), records the pytest
+result, and restores the worktree (`trap`). Command used at each commit:
 
 ```
- src/gate0/cli.py                                   |  10 +-
- src/gate0/execution.py                             | 499 +++++++++++++++++++-
- src/gate0/media_experiment.py                      | 503 ++++++++++++++++++++-
- .../media/test_authorized_local_d1_declaration.py  | 463 +++++++++++++++++++
- .../unit/test_authorized_local_d1_label_seams.py   | 329 ++++++++++++++
- .../unit/test_authorized_local_d1_model_seam.py    | 249 ++++++++++
- .../gate0/unit/test_authorized_local_d1_refusal.py | 377 +++++++++++++++
- 7 files changed, 2425 insertions(+), 5 deletions(-)
- (plus this ledger and lane-a-red-green.log, both documentation-only)
-
+PYTHONPATH=src:experiments:scripts /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python \
+  -m pytest <slice test file(s)> -q
 ```
 
-All changes are inside the assigned write scope. No new module was added under
-`src/gate0/`; `src/gate0/labels.py`, `src/gate0/adapters/siglip_local.py`,
-`docs/architecture/GATE_0_EXPERIMENT_CONTRACT.md`, other lanes' files, frozen
-contracts/schemas/thresholds/query cardinality/window profile and
-`requirements/gate0.lock` are unmodified.
+| SHA | Slice | Kind | Targeted test file(s) | At-commit result | Signature class |
+| --- | --- | --- | --- | --- | --- |
+| `90e7fee00` | S1 admission refusal | RED | `tests/gate0/unit/test_authorized_local_d1_refusal.py` | 11 failed | `ASSERTION_FAILURE` |
+| `52d860916` | S1 admission refusal | GREEN | same | 11 passed | `PASS` |
+| `8d373432c` | S2 declaration identity | RED | `tests/gate0/media/test_authorized_local_d1_declaration.py` | collection error | `COLLECTION_ERROR` |
+| `e60130562` | S3 label seams | RED | `tests/gate0/unit/test_authorized_local_d1_label_seams.py` | 24 failed | `ASSERTION_FAILURE` |
+| `3e8b06eba` | S2 declaration identity | GREEN | media declaration test | 40 passed | `PASS` |
+| `4191400f1` | S3 label seams | GREEN | label-seam test | 24 passed | `PASS` |
+| `1b77b84c1` | S4 model seam | RED | `tests/gate0/unit/test_authorized_local_d1_model_seam.py` | 14 failed, 1 passed | `ASSERTION_FAILURE` |
+| `2143dbe32` | S4 model seam | GREEN | model-seam test | 15 passed | `PASS` |
+| `c209430eb` | S5 evidence honesty | RED | media declaration test | collection error | `COLLECTION_ERROR` |
+| `b36cf5652` | S5 evidence honesty | GREEN | media declaration test | 51 passed | `PASS` |
+| `20d132942` | S6 closed vocabularies | RED | label-seam test | 13 failed, 25 passed | `ASSERTION_FAILURE` |
+| `bf220dfb0` | S6 closed vocabularies | GREEN | label-seam test | 38 passed | `PASS` |
+| `dfdfe6071` | S7 prep cardinality / honesty | RED | label-seam + model-seam tests | 11 failed, 48 passed | `ASSERTION_FAILURE` |
+| `9de356f07` | S7 prep cardinality / honesty | GREEN | label-seam + model-seam tests | 59 passed | `PASS` |
 
-## Test evidence
+The S2/S3 rows are interleaved in this order in the branch graph (S3 RED was authored
+before the S2 GREEN commit; this is unchanged from the pre-remediation series and every
+GREEN still passes its **own** targeted tests). The final docs commit is a docs-only
+commit after all slices.
 
-| Run | Command | Result |
-|-----|---------|--------|
-| A0 baseline | `PYTHONPATH=src:experiments:scripts /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest tests/gate0 -q` | 806 passed in 265.56s (0:04:25) |
-| S1 targeted | `... -m pytest tests/gate0/unit/test_authorized_local_d1_refusal.py -q` | 11 passed in 0.06s |
-| S1+S2 targeted | `... -m pytest tests/gate0/unit/test_authorized_local_d1_refusal.py tests/gate0/media/test_authorized_local_d1_declaration.py -q` | 51 passed in 0.07s |
-| Post-S2 full | `... -m pytest tests/gate0 -q` | 857 passed in 251.33s (0:04:11) |
-| S3 targeted | `... -m pytest tests/gate0/unit/test_authorized_local_d1_label_seams.py -q` | 24 passed in 0.07s |
-| Post-S3 full | `... -m pytest tests/gate0 -q --ignore=tests/gate0/unit/test_authorized_local_d1_model_seam.py` | 881 passed in 215.53s (0:03:35) |
-| S4 targeted | `... -m pytest tests/gate0/unit/test_authorized_local_d1_model_seam.py -q` | 15 passed in 0.04s |
-| Final full | `... -m pytest tests/gate0 -q` | 896 passed in 220.13s (0:03:40) [806 baseline + 11 S1 + 40 S2 + 24 S3 + 15 S4; 0 failed] |
+### 1.1 R1 chronology re-cut (item 8 FAIL → resolved)
 
-RED evidence for every slice is in `lane-a-red-green.log` (chronological, with commands
-and failure summaries). Tests that were green by construction were rejected: each new
-seam test uses spies/sentinels that raise `AssertionError` on any declared-source
-open/stat/lstat, `measure_revision`/`snapshot_source`/`decode_frames`/`FfprobeAdapter.probe`
-call, `LocalSiglipEmbeddingAdapter.load_cpu` call, torch/transformers import,
-`importlib.util.find_spec` probe, or outbound `socket` creation.
+The pre-remediation series had three S2 test-harness hunks in the S3 GREEN commit
+(`root.mkdir(parents=True, exist_ok=True)`, `sentinel = _guard_declared_sources(...)`,
+`assert [entry.name for entry in sentinel.iterdir()] == []`). Those three hunks were
+relocated into the S2 GREEN commit via `git rebase -i` (`edit <S2 GREEN>`, checkout the
+hunks, amend, continue). RED commits and final tree were untouched:
 
-## D-1 boundary attestation
+Verified immediately after the re-cut, with the branch tip then at `2143dbe32` (the
+last replayed S1–S4 commit, before the later S5–S7 content slices existed):
 
-- No real/declared source was opened, stat'ed, hashed, probed, decoded or indexed. The
-  declaration loader and the manifest assembler are lexical only; source paths are
-  strings and are never resolved.
-- No model weights were downloaded or loaded; no torch/transformers import was added
-  (`sys.modules` assertions and forbidden-import spies cover the seam calls).
-- No network, PyPI, cloud or provider call was made; no package was installed.
-- No Gate PASS, no experiment run, no evidence class above `NOT_OBSERVED` was produced
-  by this lane.
-- `src/gate0` module-level third-party imports remain zero. `git grep -nE
-  'torch|transformers|hf_hub|urllib|requests|socket' -- src/gate0` shows only the
-  pre-existing frozen lines in `src/gate0/adapters/siglip_local.py` (lazy imports inside
-  `load_cpu`, untouched) and `src/gate0/egress.py` (`urllib.parse`, untouched).
+```
+$ git diff --exit-code backup/pre-remediation-c4e2ae3a 2143dbe32 ; echo $?
+0
+```
 
-## Blockers (nothing executable is claimed)
+=> `TREE_IDENTICAL` to the reviewed candidate `c4e2ae3` at the re-cut point; only commit
+boundaries moved. The later S5–S7 commits intentionally add new source/tests on top.
+The backup branch was deleted after this proof was recorded. The per-commit matrix above
+is reproducible offline with the committed script.
 
-- `BLOCKED_DEPENDENCY_VERIFICATION: offline artifact/pin verification not possible under
-  D-1; no dependency downloads authorized`. `requirements/gate0.lock` is unchanged
-  (`pytest==8.3.3`). Local observation only: venv pytest 8.3.3, jsonschema 4.26.0,
-  numpy 2.5.3, pillow 12.3.0; torch 2.14.1 present, transformers absent; no
-  `*.safetensors` or model directory in the worktree.
-- `D2_AUTHORIZED_CORPUS_INPUTS_PENDING` — real corpus, rights attestation, retention
-  policy, reviewer assets and content sha256 declarations have not been supplied.
-- `D3_EXECUTION_NOT_AUTHORIZED` — real-mode execution gate is closed; every
-  authorized_local command refuses with `BLOCKED_PREREQUISITE` / exit 20.
-- Model identity/weights/processor/precision/licence and sandbox binding remain
-  placeholders in `config/gate0/default.json`, so `model_preconditions.ready` is
-  `false` and `decoder_capability` stays `BLOCKED_PREREQUISITE`.
+## 2. Slices and deliverables
 
-## Workspace verifier
+| Slice | Deliverable (all additive except the S7 key rename) |
+| --- | --- |
+| S1 | Refusal admission before any manifest/config/source access: `media_experiment.AUTHORIZED_*` constants, `AuthorizedLocalError`, declaration loader, pending-evidence blockers; `execution.has_authorized_local_input` (filename existence only), `authorized_local_refusal` (never raises), `execute_stage` first-line defence-in-depth; `cli.main` refusal block ordered before `run_manifest.json`/config/dispatch. |
+| S2 | `load_authorized_local_declaration` lexical validation (schema/kind, forged generated-fixture markers, locators, duplicate identity, split groups, relations, window/stream counts, placeholder provenance); `build_source_manifest_from_declaration`; `validate_measured_window_extent` (exact rational ticks, never `seconds × nominal_fps`). |
+| S3 | `load_editor_queries` (`gate0.editor-queries.v1`), `load_human_gold` (`gate0.human-gold.v1`), `prepare_authorized_label_inputs` projecting typed records via the **frozen** `labels.build_queries` / `labels.build_gold_events`; gold only for declared EVALUATION revisions; `ranker_inputs` carries no gold. |
+| S4 | `model_preconditions` (config-only, deterministic, no import/env/filesystem probing), `authorized_local_execution_gate_open` (always False under D-1), `decoder_capability` (closed, `DECODE_PIXELS_NOT_AUTHORIZED`), frozen `DeferredSiglipSeam` whose `.load()` raises `AUTHORIZED_LOCAL_MODEL_LOAD_NOT_AUTHORIZED`. |
+| S5 (R2 F2, R2 R1) | Manifest is a pure declaration projection: always `NOT_OBSERVED`; observation may only cross-check declared identity (`_OBSERVED_FIELD_UNKNOWN`, `_EVIDENCE_CLASS_NOT_OBSERVED`, `_IDENTITY_UNDECLARED`); locators reject backslash/control characters; declaration size quota 2 MiB before parse. |
+| S6 | Human-gold optional fields validated against the frozen `schemas/gate0/gold_events.json` closed vocabularies; label-input size quota 2 MiB before parse. |
+| S7 (R1 F3, honesty) | Prep-time query cardinality guard: 32 EVALUATION / 24 positive at 6 per family / 8 absent / 8 DEVELOPMENT, raising `AUTHORIZED_QUERY_CARDINALITY_INVALID` with precise counts after the frozen builders; `model_preconditions` reports `config_complete` + `gate_open` (no `ready`, config completeness is not authorization). |
 
-`bash scripts/verify-workspace.sh` → `Verification failed with 4 failure(s)`, all
-pre-existing workspace state in paths this lane never touched (`scripts/` bootstrap
-compile, `reference-pack/` source-map integrity, `prototypes/` `.env.local`, and
-"local branch is not main" which is expected in a lane worktree).
-`DEVELOPMENT_SOURCE_AUTH_ENFORCEMENT=DISABLED_BY_OWNER` is reported as `DISABLED`
-(expected under D-1, not a failure). Full detail in `lane-a-red-green.log`.
+New tests (121 total): `test_authorized_local_d1_refusal.py` (11),
+`test_authorized_local_d1_declaration.py` (51), `test_authorized_local_d1_label_seams.py`
+(43), `test_authorized_local_d1_model_seam.py` (16).
 
-## Decisions for Lead awareness / adjudication
+## 3. Review dispositions
 
-1. `tests/gate0/media/test_authorized_local_d1_declaration.py` required `git add -f`
-   because `.gitignore` line 26 (`media/`) ignores new files under that directory; the
-   existing tracked Gate-0 media tests are unaffected. This is a repo hygiene issue,
-   not a scope change.
-2. Extra UPPER_SNAKE reason identities were introduced beyond the examples in the Lead
-   ruling (all fail-closed, additive): `AUTHORIZED_CORPUS_DUPLICATE_LOCATOR`,
-   `..._DUPLICATE_CONTENT`, `..._INVALID_IDENTITY`, `..._INVALID_WINDOW_COUNT`,
-   `..._INVALID_STREAM_INDEX`, `..._RELATION_UNKNOWN`,
-   `..._OBSERVED_IDENTITY_MISMATCH`, `..._OBSERVED_UNKNOWN_REVISION`,
-   `..._DECLARATION_INVALID`, `AUTHORIZED_EDITOR_QUERIES_SCHEMA_MISMATCH` / `_INVALID`,
-   `AUTHORIZED_HUMAN_GOLD_SCHEMA_MISMATCH` / `_INVALID`,
-   `AUTHORIZED_GOLD_REVISION_UNKNOWN` / `_NOT_EVALUATION`,
-   `AUTHORIZED_LOCAL_MODEL_NOT_DECLARED`.
-3. The contract enumerates no dimension-specific blocker, so a non-positive
-   `dimension` reports `MODEL_IDENTITY_NOT_OBSERVED` (the identity is not observed).
-4. `DeferredSiglipSeam.weights_sha256` is sourced from the existing config key
-   `model.weights_digest` (the config has no `weights_sha256` key);
-   `preprocessing_digest` has no default-config value and is required at seam build.
-5. `authorized_local_execution_gate_open` is an explicit, documented
-   `return False` — D-3 is an Owner attestation, not a config value.
-6. `model_preconditions.ready` may be `true` for a fully declared synthetic config
-   while `decoder_capability` still reports `BLOCKED_PREREQUISITE`; this separation is
-   deliberate (config readiness vs. D-3 execution authorization) and covered by tests.
-7. S2's RED test file carried three test-side harness fixes that land in the S3 GREEN
-   commit (parent-dir creation, sentinel listing assertion, empty-locator reason);
-   product behaviour for S2 is entirely in commit 4.
-8. Untracked `docs/agent-runs/run-20261025-gate0-d1-lane-a/reviews/` appeared in the
-   worktree during this lane and is **not** mine; it is left untracked and uncommitted.
+### R1 contract review (`PASS_WITH_FINDINGS`, candidate `c4e2ae3`)
+
+| R1 item | Disposition after remediation |
+| --- | --- |
+| 1 Additivity | PASS, unchanged (no `_stage_*`/`_load_inputs` rewrite, no new modules) |
+| 2 Frozen contracts untouched | PASS, unchanged; final gate 3 re-proves it |
+| 3 Negative case 1 (refuse before source access) | PASS, unchanged |
+| 4 Negative case 2 (forgery never becomes evidence) | PASS; strengthened by S5 (observation can never promote evidence state) |
+| 5 Test efficacy (mutation) | PASS, unchanged; S5/S6/S7 add their own failing-first tests |
+| 6 Label isolation | PASS, unchanged; S7 adds the missing 6-per-family assertion |
+| 7 Synthetic/media golden path preserved | PASS, unchanged |
+| 8 Scope discipline + chronology | **FAIL → RESOLVED**: §1.1 re-cut makes S2 GREEN green for its own tests and makes every post-S2 count reproducible from its commit; `verify-chronology.sh` reproduces the matrix offline |
+| 9 Plan traceability A1–A4 | PASS with defect **F3 → FIXED**: S7a asserts 32/24/6-per-family/8/8 at preparation and refuses skew with a precise detail (labels.py has no family rule; the earlier ledger wording is corrected) |
+
+### R2 security review (`PASS_WITH_FINDINGS`, candidate `c4e2ae3`)
+
+| R2 item | Disposition after remediation |
+| --- | --- |
+| 1 Zero-precondition source access / fail-closed ordering | PASS, unchanged |
+| 2 No model/network surface added | PASS, unchanged; S4 keeps `sys.modules` free of torch/transformers |
+| 3 Dependency honesty | PASS; see §4 |
+| 4 Secrets / path leakage | PASS (F3 informational: absolute local paths in run transcripts pre-exist in `docs/agent-runs/**`; no credential) |
+| 5 Evidence-class honesty | PASS, hardened by **F2 → FIXED** in S5a |
+| 6 Path/identity defenses | PASS, hardened by S5b (backslash/control-character locators) |
+| 7 Blocker explicitness | PASS, unchanged |
+| 8 Adversarial mutation (six killed) | PASS, unchanged |
+| 9 Scope / process / chronology | FAIL (docs only, F1) → **RESOLVED** by the §1.1 re-cut + reproducible chronology script (§1) |
+
+R2 informational items: `R1` declaration size quota → added in S5c (2 MiB, before parse);
+`R2` hard-coded closed gate → intentional, mutation-tested; `R3` remote push status →
+this lane never pushes (Lead owns remote work).
+
+## 4. Dependency honesty
+
+`requirements/gate0.lock` is unchanged (`pytest==8.3.3` only):
+
+```
+$ git diff --stat 8808b3de..HEAD -- requirements   # (empty)
+```
+
+**BLOCKED_DEPENDENCY_VERIFICATION: offline artifact/pin verification not possible under
+D-1; no dependency downloads authorized.** No installs, no network, no registry access
+were attempted or performed by this lane. Locally observable runtime evidence only:
+venv pytest 8.3.3 / jsonschema 4.26.0 / numpy 2.5.3 / pillow 12.3.0; torch 2.14.1 present
+in the shared venv but never imported by `src/gate0`; transformers absent; no
+`*.safetensors` or model directory in the worktree. CI may install its own extras; this
+lane's verification used only the existing venv.
+
+## 5. Verification evidence
+
+| Gate | Command | Result |
+| --- | --- | --- |
+| Full Gate-0 suite | `PYTHONPATH=src:experiments:scripts /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest tests/gate0 -q` | `927 passed (0:04:46), 0 failed` |
+| New tests only | same, four `test_authorized_local_d1_*` files | `121 passed` |
+| Chronology | `bash docs/agent-runs/run-20261025-gate0-d1-lane-a/verify-chronology.sh` | every GREEN `PASS`, every RED expected signature (`CHRONOLOGY OK`) |
+| Workspace verifier (candidate) | `bash scripts/verify-workspace.sh` | same 4 pre-existing FAILs as base (branch-not-main, python compile, reference-pack integrity, prototype `.env.local`); secret scan PASS; `DEVELOPMENT_SOURCE_AUTH_ENFORCEMENT=DISABLED_BY_OWNER`; no new FAIL |
+| Workspace verifier (base control) | same script in detached base worktree `/tmp/g0d1-base-verify` @ `8808b3de` | identical 4 FAILs at base → pre-existing, not lane-caused |
+| Frozen paths | `git diff --name-only 8808b3de..HEAD -- src/gate0/labels.py src/gate0/adapters/siglip_local.py src/gate0/config.py src/gate0/evaluation.py src/gate0/policy.py requirements/gate0.lock config/gate0/default.json schemas/gate0 docs/architecture/GATE_0_EXPERIMENT_CONTRACT.md` | empty |
+| `src/` scope | `git diff --name-only 8808b3de..HEAD -- src/` | only `src/gate0/cli.py`, `src/gate0/execution.py`, `src/gate0/media_experiment.py` |
+| Import surface | `git grep -nE 'torch\|transformers\|hf_hub\|urllib\|requests\|socket' -- src/gate0` | only pre-existing frozen lines (`adapters/siglip_local.py` lazy `transformers`/`torch` inside `load_cpu`, `egress.py` `urllib.parse`) + docstrings; no new imports |
+
+## 6. Explicit non-claims (D-1 boundary)
+
+* No real media/source path was opened, stat'ed, hashed, decoded, indexed or touched; the
+  only file this lane stats/reads is the operator-provided declaration/label JSON and the
+  tests' synthetic fixtures.
+* No model weight was downloaded, loaded or inspected; no torch/transformers import; no
+  decoder or SigLIP adapter was constructed.
+* No network, PyPI, provider or cloud call was made; no outbound socket was created.
+* No Gate-0 verdict, PASS or verdict token was produced. Real-media path remains
+  `NOT_RUN`; evidence state for every authorized-local artifact is `NOT_OBSERVED`;
+  `execution_authorized` is false and the D-3 gate is closed.
+* The synthetic/generated 10-stage path retains its original `NOT_RUN`/exit-20 behavior
+  and `generated_synthetic_media_not_experiment_evidence` corpus kind; the authorized
+  path is additive and never falls back to it.
