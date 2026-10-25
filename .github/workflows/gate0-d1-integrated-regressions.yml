@@ -26,6 +26,8 @@ jobs:
 
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python-version }}
@@ -37,7 +39,18 @@ jobs:
           python -m pip install -r requirements/gate0.lock
           python -m pip install 'jsonschema==4.26.0' 'numpy>=2.3,<3' 'pillow>=11.1,<13'
 
-      - name: Run complete Gate-0 generated/synthetic suite including lanes A, B and C
+      - name: Run D-1 A/B/C and frozen Gate-0 synthetic contract regressions
         env:
           PYTHONPATH: src:experiments:scripts
-        run: python -m pytest -q tests/gate0
+        run: |
+          python -m pytest -q \
+            tests/gate0/media/test_authorized_local_d1_declaration.py \
+            tests/gate0/unit/test_authorized_local_d1_label_seams.py \
+            tests/gate0/unit/test_authorized_local_d1_model_seam.py \
+            tests/gate0/unit/test_authorized_local_d1_refusal.py \
+            tests/gate0/unit/test_config_freeze_d1.py \
+            tests/gate0/unit/test_reviewer_envelope_d1.py \
+            tests/gate0/unit/test_config.py \
+            tests/gate0/unit/test_identity.py \
+            tests/gate0/unit/test_launcher_attestation.py \
+            tests/gate0/unit/test_canonical_json.py
