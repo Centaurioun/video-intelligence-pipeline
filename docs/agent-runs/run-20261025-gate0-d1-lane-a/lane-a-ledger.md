@@ -9,7 +9,7 @@
 | Base SHA | `8808b3de5ea914526833276a0e3fb29439c14ab9` |
 | Pre-remediation candidate | `c4e2ae3af1ade9f91654dbc51af9e304328c523f` (reviewed by R1/R2; superseded by the R1 re-cut in §1.2) |
 | HEAD | docs-correction commit (immediate child of `72c3b99b4`) — its exact SHA is what `git rev-parse HEAD` returns on `lane-a/p08-gate0-d1-source-only-prep-20261025` and is reported verbatim in the R1 handoff; a commit cannot write its own SHA into its own tree |
-| Code candidate HEAD | `9de356f07` (last source/test commit; unchanged by the docs correction) |
+| Code candidate HEAD | `be91d5a4e` (last source/test commit; unchanged by the docs commits) |
 | Python | `/Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python` (3.14.9, pytest 8.3.3) |
 | Write scope | `src/gate0/{cli,execution,media_experiment}.py`; `tests/gate0/unit/test_authorized_local_d1_*.py`; `tests/gate0/media/test_authorized_local_d1_*.py`; this ledger, the RED/GREEN log, the chronology script and the two reviewer memo directories |
 | Status | Source-only preparation complete; real execution remains `NOT_AUTHORIZED` |
@@ -42,6 +42,12 @@ PYTHONPATH=src:experiments:scripts /Users/yusuf/Repos/video-intelligence-pipelin
 | `bf220dfb0` | S6 closed vocabularies | GREEN | label-seam test | 38 passed | `PASS` |
 | `dfdfe6071` | S7 prep cardinality / honesty | RED | label-seam + model-seam tests | 11 failed, 48 passed | `ASSERTION_FAILURE` |
 | `9de356f07` | S7 prep cardinality / honesty | GREEN | label-seam + model-seam tests | 59 passed | `PASS` |
+| `e8efcc6be` | S8 gold non-string vocab values (R2 F-D1 / R1 LOW-1) | RED | label-seam test | 16 failed, 51 passed | `ASSERTION_FAILURE` |
+| `074afd2c4` | S8 gold non-string vocab values | GREEN | label-seam test | 67 passed | `PASS` |
+| `2f7740b47` | S9 observed byte_count provenance (R2 F-D2) | RED | media declaration test | 1 failed, 55 passed | `ASSERTION_FAILURE` |
+| `d8f1e2ba8` | S9 observed byte_count provenance | GREEN | media declaration test | 56 passed | `PASS` |
+| `67378f65e` | S10 declaration local-only policy (R1 LOW-2) | RED | media declaration test | 7 failed, 59 passed | `ASSERTION_FAILURE` |
+| `be91d5a4e` | S10 declaration local-only policy | GREEN | media declaration test | 66 passed | `PASS` |
 
 ### 1.1 Slice adjacency (factual order, pre- and post-re-cut)
 
@@ -50,7 +56,8 @@ series and the current branch order the S2/S3 slices as:
 
 ```
 current:         90e7fee00 R-S1 -> 52d860916 G-S1 -> 8d373432c R-S2 -> e60130562 R-S3
-                 -> 3e8b06eba G-S2 -> 4191400f1 G-S3 -> (S4..S7 pairs) -> docs commit
+                 -> 3e8b06eba G-S2 -> 4191400f1 G-S3 -> (S4..S10 RED/GREEN pairs)
+                 -> docs commits
 
 pre-remediation: 90e7fee00 R-S1 -> 52d860916 G-S1 -> 8d373432c R-S2 -> e60130562 R-S3
                  -> be06d57ce G-S2 -> 2e1997d9d G-S3 -> 55e5e9a00 R-S4 -> c4e2ae3a G-S4
@@ -123,10 +130,13 @@ re-cut introduced it). Both are superseded here by the object-level evidence abo
 | S5 (R2 F2, R2 R1) | Manifest is a pure declaration projection: always `NOT_OBSERVED`; observation may only cross-check declared identity (`_OBSERVED_FIELD_UNKNOWN`, `_EVIDENCE_CLASS_NOT_OBSERVED`, `_IDENTITY_UNDECLARED`); locators reject backslash/control characters; declaration size quota 2 MiB before parse. |
 | S6 | Human-gold optional fields validated against the frozen `schemas/gate0/gold_events.json` closed vocabularies; label-input size quota 2 MiB before parse. |
 | S7 (R1 F3, honesty) | Prep-time query cardinality guard: 32 EVALUATION / 24 positive at 6 per family / 8 absent / 8 DEVELOPMENT, raising `AUTHORIZED_QUERY_CARDINALITY_INVALID` with precise counts after the frozen builders; `model_preconditions` reports `config_complete` + `gate_open` (no `ready`, config completeness is not authorization). |
+| S8 (R2 F-D1, R1 LOW-1) | Human-gold closed-vocabulary checks are type-gated: `isinstance(value, str)` before set membership, so valid-but-unhashable JSON (`["MEASURED"]`, `{"a":1}`, `[]`, `{}`) and numbers/`None` raise the canonical `AUTHORIZED_HUMAN_GOLD_*_UNKNOWN` reason instead of a raw `TypeError`. |
+| S9 (R2 F-D2) | Observed-seam provenance: the `byte_count` cross-check is covered (mismatch → `AUTHORIZED_CORPUS_OBSERVED_IDENTITY_MISMATCH`) and exact (`bool`/`float` are not integers even when `True == 1`/`10.0 == 10`); records stay pure declaration projections (`NOT_OBSERVED`, declared `byte_count`/`content_sha256` only). Kills R2 mutation M4. |
+| S10 (R1 LOW-2) | Declaration `policy` is enforced as exactly `{"local_only": true}`: extra keys refuse with `AUTHORIZED_CORPUS_POLICY_KEY_UNKNOWN` (sorted-first), missing/false/non-bool `local_only` refuses with `AUTHORIZED_CORPUS_POLICY_NOT_LOCAL_ONLY`. |
 
-New tests (121 total): `test_authorized_local_d1_refusal.py` (11),
-`test_authorized_local_d1_declaration.py` (51), `test_authorized_local_d1_label_seams.py`
-(43), `test_authorized_local_d1_model_seam.py` (16).
+New tests (160 total): `test_authorized_local_d1_refusal.py` (11),
+`test_authorized_local_d1_declaration.py` (66), `test_authorized_local_d1_label_seams.py`
+(67), `test_authorized_local_d1_model_seam.py` (16). S8 adds 24 cases, S9 5, S10 10.
 
 ## 3. Review dispositions
 
@@ -162,6 +172,41 @@ R2 informational items: `R1` declaration size quota → added in S5c (2 MiB, bef
 `R2` hard-coded closed gate → intentional, mutation-tested; `R3` remote push status →
 this lane never pushes (Lead owns remote work).
 
+### Delta reviews on `f012550f4` (R1 / R2) and R2 LOW closure
+
+Both delta reviews returned `PASS_WITH_FINDINGS`; the three LOW findings are closed by
+S8–S10 rather than merely documented.
+
+| Finding | Reviewer | Disposition |
+| --- | --- | --- |
+| item 8 (GREEN commits not green for their own tests) | R1 delta | **PASS** — re-verified via `verify-chronology.sh` (all slices EXPECTED) |
+| F3 query-cardinality skew | R1 delta | **PASS** — S7 guard verified (7/5, 8/4, 12/6/6/0, 9/9/6 refused) |
+| F1 ledger non-reproducibility | R2 delta | **PASS** — matrix regenerated from the committed verifier |
+| F2 manifest evidence honesty | R2 delta | **PASS** — S5 declaration projection holds |
+| LOW-1 / F-D1 unhashable values raise raw `TypeError` | R1 / R2 delta | **CLOSED by S8** — `isinstance(str)` gate, canonical reason codes |
+| LOW-2 declaration `policy` not enforced local-only | R1 delta | **CLOSED by S10** — exactly `{"local_only": true}` |
+| F-D2 `byte_count` provenance uncovered; mutation M4 survives | R2 delta | **CLOSED by S9** — mismatch + exactness + declaration-only projection tests; M4 now killed |
+
+R2 mutation M4 ("copy observed `byte_count` into the record + drop the byte mismatch
+check") was re-applied in a throwaway `git archive` copy under `/tmp/g0d1-r2-m4` and is now
+killed by two independent tests:
+
+```
+$ cd /tmp/g0d1-r2-m4
+$ PYTHONPATH=src:experiments:scripts /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python \
+    -m pytest tests/gate0/media/test_authorized_local_d1_declaration.py -q
+2 failed, 54 passed
+FAILED …::test_manifest_refuses_observed_byte_count_mismatch
+FAILED …::test_manifest_refuses_observed_byte_count_of_inexact_type
+```
+
+S9's RED additionally pinned an exactness gap found while writing the F-D2 tests:
+Python equality (`True == 1`, `10.0 == 10`) let a boolean/float observation cross-check an
+exact integer declaration. S9 GREEN makes the observed identity cross-check exact
+(`isinstance(int)` with `bool` excluded for `byte_count`, `isinstance(str)` for
+`content_sha256`); the record projection is unchanged (still declaration-only,
+`NOT_OBSERVED`).
+
 ## 4. Dependency honesty
 
 `requirements/gate0.lock` is unchanged (`pytest==8.3.3` only):
@@ -182,10 +227,10 @@ lane's verification used only the existing venv.
 
 | Gate | Command | Result |
 | --- | --- | --- |
-| Full Gate-0 suite | `PYTHONPATH=src:experiments:scripts /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest tests/gate0 -q` | `927 passed (0:04:46), 0 failed` |
-| New tests only | same, four `test_authorized_local_d1_*` files | `121 passed` |
-| Chronology | `bash docs/agent-runs/run-20261025-gate0-d1-lane-a/verify-chronology.sh` | every GREEN `PASS`, every RED expected signature (`CHRONOLOGY OK`) |
-| Workspace verifier (candidate) | `bash scripts/verify-workspace.sh` | same 4 pre-existing FAILs as base (branch-not-main, python compile, reference-pack integrity, prototype `.env.local`); secret scan PASS; `DEVELOPMENT_SOURCE_AUTH_ENFORCEMENT=DISABLED_BY_OWNER`; no new FAIL |
+| Full Gate-0 suite | `PYTHONPATH=src:experiments:scripts /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest tests/gate0 -q` | `966 passed in 277.47s (0:04:37), 0 failed` (927 before R2 remediation + 39 new) |
+| New tests only | same, four `test_authorized_local_d1_*` files | `160 passed` (refusal 11, declaration 66, label seams 67, model seam 16) |
+| Chronology | `bash docs/agent-runs/run-20261025-gate0-d1-lane-a/verify-chronology.sh` | 20 rows (S1–S10), every GREEN `PASS`, every RED expected signature, `CHRONOLOGY OK`, rc 0 — reproducible offline from the committed script |
+| Workspace verifier (candidate) | `bash scripts/verify-workspace.sh` at the code candidate `be91d5a4e` | same 4 pre-existing FAILs as base (branch-not-main, python compile, reference-pack integrity, prototype `.env.local`); secret scan PASS; `DEVELOPMENT_SOURCE_AUTH_ENFORCEMENT=DISABLED_BY_OWNER`; no new FAIL |
 | Workspace verifier (base control) | same script in detached base worktree `/tmp/g0d1-base-verify` @ `8808b3de` | identical 4 FAILs at base → pre-existing, not lane-caused |
 | Frozen paths | `git diff --name-only 8808b3de..HEAD -- src/gate0/labels.py src/gate0/adapters/siglip_local.py src/gate0/config.py src/gate0/evaluation.py src/gate0/policy.py requirements/gate0.lock config/gate0/default.json schemas/gate0 docs/architecture/GATE_0_EXPERIMENT_CONTRACT.md` | empty |
 | `src/` scope | `git diff --name-only 8808b3de..HEAD -- src/` | only `src/gate0/cli.py`, `src/gate0/execution.py`, `src/gate0/media_experiment.py` |
