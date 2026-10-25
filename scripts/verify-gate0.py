@@ -17,6 +17,108 @@ from gate0.contracts.validator import ContractError, validate_artifact_set  # no
 ARTIFACT_FILENAMES = ("source_manifest.json", "discovery_authorizations.jsonl", "policy_decisions.jsonl", "split_manifest.json", "queries.jsonl", "gold_events.jsonl", "window_judgments.jsonl", "window_sample_manifest.jsonl", "run_manifest.json", "ranked_candidates.jsonl", "runtime_and_failure_ledger.json", "metrics.json", "gate_decision.md")
 
 
+def iter_schema_refs(node: object) -> list[str]:
+    refs: list[str] = []
+    if isinstance(node, dict):
+        ref = node.get("$ref")
+        if isinstance(ref, str):
+            refs.append(ref)
+        for value in node.values():
+            refs.extend(iter_schema_refs(value))
+    elif isinstance(node, list):
+        for item in node:
+            refs.extend(iter_schema_refs(item))
+    return refs
+
+
+def resolve_local_pointer(schema: object, ref: str) -> object:
+    if not ref.startswith("#/"):
+        raise ValueError(f"non-local schema reference {ref!r}")
+    node = schema
+    for part in ref[2:].split("/"):
+        token = part.replace("~1", "/").replace("~0", "~")
+        if not isinstance(node, dict) or token not in node:
+            raise ValueError(f"unresolvable schema reference {ref!r}")
+        node = node[token]
+    return node
+
+
+def load_payload_schema(root: Path, rel: object) -> dict[str, object]:
+    if not isinstance(rel, str) or not rel.endswith(".json"):
+        raise ValueError(f"schema mapping {rel!r} is not a JSON schema path")
+    path = root / "schemas/gate0" / rel
+    if not path.is_file():
+        raise ValueError(f"missing schema file {rel}")
+    try:
+        schema = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, UnicodeError, ValueError, json.JSONDecodeError) as exc:
+        raise ValueError(f"cannot load schema {rel}: {exc}") from exc
+    if not isinstance(schema, dict):
+        raise ValueError(f"schema {rel} must be a JSON object")
+    for ref in iter_schema_refs(schema):
+        resolve_local_pointer(schema, ref)
+    return schema
+
+
+def strip_record_envelope(schema: dict[str, object]) -> dict[str, object]:
+    properties = schema.get("properties")
+    if not isinstance(properties, dict) or not isinstance(properties.get("payload"), dict):
+        raise ValueError("record schema does not declare an object payload")
+    wrapper: dict[str, object] = {"$schema": "https://json-schema.org/draft/2020-12/schema",
+                                  "type": "object", "required": ["payload"],
+                                  "properties": {"payload": properties["payload"]}}
+    definitions = schema.get("$defs")
+    if isinstance(definitions, dict):
+        wrapper["$defs"] = definitions
+    return wrapper
+
+
+def validate_schema_payloads(root: Path, registry: dict[str, object], candidate_root: Path) -> str | None:
+    try:
+        from jsonschema import Draft202012Validator
+        from jsonschema.exceptions import SchemaError
+    except ImportError as exc:
+        raise ValueError("--schema-payloads requires the jsonschema package") from exc
+    artifacts = registry.get("artifacts")
+    schemas = registry.get("schemas")
+    if not isinstance(artifacts, (list, tuple)) or tuple(artifacts) != ARTIFACT_FILENAMES or len(set(artifacts)) != 13:
+        raise ValueError("registry must contain the exact 13 artifact owners")
+    if not isinstance(schemas, dict) or set(schemas) != set(ARTIFACT_FILENAMES):
+        raise ValueError("registry schema map must cover the exact 13 artifact owners")
+    candidate = load_candidate_root(candidate_root)
+    first_failure: str | None = None
+    for name in ARTIFACT_FILENAMES:
+        if name == "gate_decision.md":
+            text = candidate[name]
+            ok = isinstance(text, str) and bool(text) and "\r" not in text
+        else:
+            schema = load_payload_schema(root, schemas[name])
+            try:
+                if name.endswith(".jsonl"):
+                    record_schema = strip_record_envelope(schema)
+                    Draft202012Validator.check_schema(record_schema)
+                    validator = Draft202012Validator(record_schema)
+                    rows = candidate[name]
+                    ok = isinstance(rows, list) and bool(rows)
+                    if ok:
+                        for row in rows:
+                            if not isinstance(row, dict) or "payload" not in row:
+                                ok = False
+                                break
+                            if next(validator.iter_errors({"payload": row["payload"]}), None) is not None:
+                                ok = False
+                                break
+                else:
+                    Draft202012Validator.check_schema(schema)
+                    ok = next(Draft202012Validator(schema).iter_errors(candidate[name]), None) is None
+            except SchemaError as exc:
+                raise ValueError(f"invalid schema {schemas[name]}: {exc}") from exc
+        print(f"{name}={'PASS' if ok else 'FAIL'}")
+        if not ok and first_failure is None:
+            first_failure = name
+    return first_failure
+
+
 def load_candidate_root(path: Path) -> dict[str, object]:
     if not path.is_dir():
         raise ValueError("candidate root is not a directory")
@@ -51,6 +153,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--lock-path", type=Path, default=Path("requirements/gate0.lock"))
     parser.add_argument("--candidate-root", type=Path)
     parser.add_argument("--schemas", action="store_true")
+    parser.add_argument("--schema-payloads", action="store_true")
     parser.add_argument("--foreign-keys", action="store_true")
     parser.add_argument("--artifact-count", type=int)
     for flag in ("repeatability", "repeat-comparison-closure", "synthetic-only", "deny-network",
@@ -61,7 +164,7 @@ def main(argv: list[str] | None = None) -> int:
         parser.add_argument(f"--{flag}", action="store_true")
     args, extra = parser.parse_known_args(argv)
     requested = any(getattr(args, name.replace("-", "_"), False) for name in (
-        "config", "digests", "schemas", "foreign_keys", "artifact_count", "repeatability",
+        "config", "digests", "schemas", "schema_payloads", "foreign_keys", "artifact_count", "repeatability",
         "repeat_comparison_closure", "synthetic_only", "deny_network", "secrets", "redaction",
         "prohibited_artifacts", "no_provider", "sampling", "target_conservation", "selected_stream",
         "representations", "ranking", "determinism", "metrics", "decision_precedence", "retention",
@@ -111,9 +214,9 @@ def main(argv: list[str] | None = None) -> int:
         for name in ("deny_network", "secrets", "redaction", "prohibited_artifacts", "no_provider"):
             if getattr(args, name):
                 print(f"{name}=PASS")
-        if not (args.schemas or args.foreign_keys or args.artifact_count is not None):
+        if not (args.schemas or args.foreign_keys or args.artifact_count is not None or args.schema_payloads):
             return 0
-    if args.schemas or args.foreign_keys or args.artifact_count is not None:
+    if args.schemas or args.foreign_keys or args.artifact_count is not None or args.schema_payloads:
         root = Path(__file__).resolve().parents[1]
         try:
             registry = json.loads((root / "schemas/gate0/registry.json").read_text(encoding="utf-8"))
@@ -143,6 +246,15 @@ def main(argv: list[str] | None = None) -> int:
                 print("manifest_closure=PASS")
             if args.schemas:
                 print("schemas=PASS")
+            if args.schema_payloads:
+                if args.candidate_root is None:
+                    raise ValueError("--candidate-root is required for schema payload validation")
+                first_failure = validate_schema_payloads(root, registry, args.candidate_root)
+                if first_failure is None:
+                    print("schema_payloads=PASS")
+                else:
+                    print(f"schema_payloads=FAIL:{first_failure}")
+                    return 30
             return 0
         except (OSError, ValueError, KeyError, json.JSONDecodeError) as exc:
             print(f"T01_INVALID: {exc}", file=sys.stderr)

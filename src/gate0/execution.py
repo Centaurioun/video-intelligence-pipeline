@@ -23,6 +23,7 @@ from __future__ import annotations
 
 from dataclasses import replace
 from pathlib import Path
+import hashlib
 import json
 import math
 import os
@@ -31,6 +32,17 @@ import tempfile
 from typing import Any, Iterable, Mapping, Sequence
 
 from gate0.adapters.decoder import DecodedFrame, SyntheticDecoder
+from gate0.media.decode import FfprobeFrameDecoder
+from gate0.media.tool_identity import ToolError, measure_tool
+from gate0.media_experiment import (
+    MEDIA_CORPUS_FILE,
+    MEDIA_CORPUS_KIND,
+    MEDIA_EVIDENCE_CLASS,
+    MediaInputError,
+    MediaMeasurement,
+    load_media_corpus,
+    measure_corpus,
+)
 from gate0.adapters.embedding import FakeEmbeddingAdapter, normalize_vector
 from gate0.arms.metadata import metadata_score
 from gate0.arms.semantic import RepresentationRecord, _digest as vector_digest, embed_windows
@@ -142,8 +154,31 @@ def has_synthetic_input(input_root: str | Path) -> bool:
     return (Path(input_root) / CORPUS_FILE).is_file()
 
 
+def has_media_input(input_root: str | Path) -> bool:
+    """True when the input root declares a generated local media corpus."""
+    return (Path(input_root) / MEDIA_CORPUS_FILE).is_file()
+
+
+def _is_media_corpus(corpus: Mapping[str, Any]) -> bool:
+    return corpus.get("corpus_mode") == "media"
+
+
+def _evidence_state(corpus: Mapping[str, Any]) -> str:
+    return MEDIA_EVIDENCE_CLASS if _is_media_corpus(corpus) else EVIDENCE_CLASS
+
+
+def _manifest_evidence_state(manifest: Mapping[str, Any]) -> str:
+    """Evidence state for non-corpus stages, derived from the sealed run manifest."""
+    state = manifest.get("evidence_class")
+    return str(state) if isinstance(state, str) and state else EVIDENCE_CLASS
+
+
 def _load_inputs(input_root: Path) -> tuple[dict[str, Any], dict[str, Any], dict[str, Any]]:
-    corpus = _load_json(input_root / CORPUS_FILE)
+    if has_media_input(input_root):
+        media = load_media_corpus(input_root / MEDIA_CORPUS_FILE)
+        corpus: Any = media.execution_corpus()
+    else:
+        corpus = _load_json(input_root / CORPUS_FILE)
     labels = _load_json(input_root / LABELS_FILE)
     query_vectors = _load_json(input_root / QUERY_VECTORS_FILE)
     if not isinstance(corpus, dict) or not isinstance(labels, dict) or not isinstance(query_vectors, dict):
@@ -189,8 +224,48 @@ def _revision_refs(manifest: Mapping[str, Any], corpus: Mapping[str, Any]) -> di
     return refs
 
 
-def _extract_rows(corpus: Mapping[str, Any], refs: Mapping[str, RevisionRef]) -> dict[str, tuple[SampleTarget, ...]]:
+def _media_measurements(corpus: Mapping[str, Any], config: Mapping[str, Any],
+                        input_root: Path) -> tuple[dict[str, MediaMeasurement], list[dict[str, Any]]]:
+    """Measure the declared generated media with the bounded local adapters."""
+    if not _is_media_corpus(corpus):
+        raise ValueError("MEDIA_INPUT_REQUIRED")
+    media = load_media_corpus(input_root / MEDIA_CORPUS_FILE)
+    runtime = config["runtime"]
+    window_seconds = int(config["windows"]["duration_seconds"])
+    try:
+        measurements = measure_corpus(
+            media,
+            input_root=input_root,
+            ffprobe_path=str(runtime["ffprobe_path"]),
+            ffmpeg_path=str(runtime["ffmpeg_path"]),
+            window_seconds=window_seconds,
+        )
+    except MediaInputError as exc:
+        raise ValueError(exc.reason) from exc
+    by_revision = {measurement.revision.revision_id: measurement for measurement in measurements}
+    if set(by_revision) != {str(row["revision_id"]) for row in corpus["revisions"]}:
+        raise ValueError("MEDIA_REVISION_SET_MISMATCH")
+    return by_revision, [measurement.to_record() for measurement in measurements]
+
+
+def _extract_rows(corpus: Mapping[str, Any], refs: Mapping[str, RevisionRef],
+                  config: Mapping[str, Any] | None = None,
+                  input_root: Path | None = None) -> dict[str, tuple[SampleTarget, ...]]:
     rows: dict[str, tuple[SampleTarget, ...]] = {}
+    if _is_media_corpus(corpus):
+        if config is None or input_root is None:
+            raise ValueError("MEDIA_INPUT_CONTEXT_MISSING")
+        measurements, _records = _media_measurements(corpus, config, input_root)
+        for revision in corpus["revisions"]:
+            revision_id = str(revision["revision_id"])
+            measurement = measurements[revision_id]
+            rows[revision_id] = extract(
+                refs[revision_id],
+                FfprobeFrameDecoder(measurement.sequence),
+                window_count=measurement.window_count,
+                origin_pts_ticks=measurement.origin_pts_ticks,
+            )
+        return rows
     for revision in corpus["revisions"]:
         revision_id = str(revision["revision_id"])
         rows[revision_id] = extract(
@@ -200,6 +275,25 @@ def _extract_rows(corpus: Mapping[str, Any], refs: Mapping[str, RevisionRef]) ->
             origin_pts_ticks=int(revision.get("origin_pts_ticks", 0) or 0),
         )
     return rows
+
+
+def _configured_ffmpeg_identity(config: Mapping[str, Any]) -> dict[str, Any] | None:
+    """Measure the configured ffmpeg identity without using it for sampling."""
+    executable = str(config["runtime"]["ffmpeg_path"])
+    try:
+        return measure_tool("ffmpeg", executable).to_dict()
+    except ToolError as exc:
+        return {"role": "ffmpeg", "executable": executable,
+                "status": "NOT_OBSERVED", "detail": str(exc)}
+
+
+def _media_frame_vector(revision_id: str, frame_id: str, *, dimension: int = 8) -> tuple[float, ...]:
+    """Deterministic stand-in embedding for generated media (NOT model inference)."""
+    raw = hashlib.sha256(f"media-frame:{revision_id}:{frame_id}".encode("utf-8")).digest()
+    values = [((int.from_bytes(raw[index * 2:index * 2 + 2], "big") % 2001) - 1000) / 1000.0
+              for index in range(dimension)]
+    norm = sum(value * value for value in values) ** 0.5
+    return tuple(value / norm for value in values)
 
 
 def _sample_records(rows_by_revision: Mapping[str, Sequence[SampleTarget]]) -> list[dict[str, Any]]:
@@ -249,9 +343,20 @@ def _window_evidence(rows_by_revision: Mapping[str, Sequence[SampleTarget]]) -> 
     return [evidence[key] for key in sorted(evidence)]
 
 
-def _frame_vectors(corpus: Mapping[str, Any]) -> tuple[dict[str, bytes], dict[bytes, tuple[float, ...]]]:
+def _frame_vectors(corpus: Mapping[str, Any],
+                   rows_by_revision: Mapping[str, Sequence[SampleTarget]] | None = None
+                   ) -> tuple[dict[str, bytes], dict[bytes, tuple[float, ...]]]:
     pixels_by_frame: dict[str, bytes] = {}
     vectors: dict[bytes, tuple[float, ...]] = {}
+    if _is_media_corpus(corpus):
+        for revision_id in sorted(rows_by_revision or {}):
+            for row in rows_by_revision[revision_id]:
+                if row.selected_frame_id is None:
+                    continue
+                pixel = _pixel_bytes(row.selected_frame_id)
+                pixels_by_frame[row.selected_frame_id] = pixel
+                vectors[pixel] = _media_frame_vector(revision_id, row.selected_frame_id)
+        return pixels_by_frame, vectors
     for revision in corpus["revisions"]:
         for frame in revision["frames"]:
             frame_id = str(frame["frame_id"])
@@ -264,7 +369,7 @@ def _frame_vectors(corpus: Mapping[str, Any]) -> tuple[dict[str, bytes], dict[by
 def _representations(corpus: Mapping[str, Any], rows_by_revision: Mapping[str, Sequence[SampleTarget]],
                      sampling_manifest_digest: str, attempt_id: str,
                      processor_digest: str) -> tuple[list[RepresentationRecord], dict[str, tuple[float, ...]]]:
-    pixels_by_frame, vectors = _frame_vectors(corpus)
+    pixels_by_frame, vectors = _frame_vectors(corpus, rows_by_revision)
     adapter = FakeEmbeddingAdapter(vectors)
     records: list[RepresentationRecord] = []
     for revision_id in sorted(rows_by_revision):
@@ -486,7 +591,7 @@ def _seal_failure(run_dir: Path, manifest: dict[str, Any], ledger: dict[str, Any
     manifest["status"] = "FAILED"
     _publish_ledger(run_dir, ledger)
     _publish_manifest(run_dir, manifest)
-    return 30, {"command": stage, "status": "INVALID_PROTOCOL", "reason": reason, "evidence_state": EVIDENCE_CLASS}
+    return 30, {"command": stage, "status": "INVALID_PROTOCOL", "reason": reason, "evidence_state": _manifest_evidence_state(manifest)}
 
 
 # ---------------------------------------------------------------------------
@@ -502,6 +607,9 @@ def _stage_prepare(run_dir: Path, run_id: str, corpus: Mapping[str, Any], labels
     blinding = _plain(config["blinding"])
     blinding["blind_mapping_digest"] = _mapping_digest(token_map, mapping_version=str(config["blinding"]["mapping_version"]), config_digest="0" * 64)
     blinding["reviewer_ids"] = list(config["policy"]["reviewer_ids"])
+    # Required by the frozen run_manifest schema; blinding scope is the T08
+    # evaluation surface only.
+    blinding["access_scope"] = "T08_only"
     manifest: dict[str, Any] = {
         "schema_version": "gate0.run_manifest.v1",
         "run_id": run_id,
@@ -525,9 +633,18 @@ def _stage_prepare(run_dir: Path, run_id: str, corpus: Mapping[str, Any], labels
         # closed; these are retained for the CLI repeat/verifier surface and the
         # schema-conformance follow-up is recorded in the execution report).
         "spec_digest": _spec_digest(corpus, labels, query_vectors),
-        "evidence_class": EVIDENCE_CLASS,
-        "corpus_kind": "synthetic_fixture_not_experiment_evidence",
-        "synthetic_input": {"corpus": CORPUS_FILE, "labels": LABELS_FILE, "query_vectors": QUERY_VECTORS_FILE},
+        "evidence_class": _evidence_state(corpus),
+        "corpus_kind": MEDIA_CORPUS_KIND if _is_media_corpus(corpus) else "synthetic_fixture_not_experiment_evidence",
+        # Assertion-level evidence boundary: measured generated-media sampling,
+        # synthetic embedding/labels, and NOT_OBSERVED experiment evidence stay distinct.
+        "evidence_class_boundary": {
+            "media_sampling": MEDIA_EVIDENCE_CLASS if _is_media_corpus(corpus) else "SYNTHETIC_FIXTURE",
+            "embedding": "SYNTHETIC_FIXTURE",
+            "ground_truth": "SYNTHETIC_FIXTURE",
+            "experiment_result": "NOT_OBSERVED",
+        },
+        "synthetic_input": {"corpus": MEDIA_CORPUS_FILE if _is_media_corpus(corpus) else CORPUS_FILE,
+                            "labels": LABELS_FILE, "query_vectors": QUERY_VECTORS_FILE},
         "selected_streams": [],
         "stage_inputs": {
             "prepare": [CORPUS_FILE, LABELS_FILE, QUERY_VECTORS_FILE],
@@ -543,7 +660,7 @@ def _stage_prepare(run_dir: Path, run_id: str, corpus: Mapping[str, Any], labels
     _atomic_write(run_dir / LEDGER_FILE, canonical_bytes({"schema_version": "gate0.runtime_and_failure_ledger.v1", "events": []}))
     _append_stage(manifest, run_id=run_id, stage="prepare", input_digest=manifest["spec_digest"])
     _publish_manifest(run_dir, manifest)
-    return 0, {"command": "prepare", "status": "SUCCEEDED", "evidence_state": EVIDENCE_CLASS, "run_id": run_id}
+    return 0, {"command": "prepare", "status": "SUCCEEDED", "evidence_state": _evidence_state(corpus), "run_id": run_id}
 
 
 def _decision(manifest: Mapping[str, Any], config: Mapping[str, Any], purpose: str, allowed: Sequence[str],
@@ -562,12 +679,18 @@ def _stage_inventory(run_dir: Path, manifest: dict[str, Any], corpus: Mapping[st
     revision_ids = [str(row["revision_id"]) for row in corpus["revisions"]]
     discovery = _decision(manifest, config, "DISCOVER", ("source_manifest", "discovery_authorization"), "SOURCE_REFERENCE", revision_ids)
     processing = _decision(manifest, config, "PROCESS",
-                           ("window_sample_manifest", "ranked_candidates", "window_judgments", "metrics.json", "gate_decision.md"),
+                           ("window_sample_manifest", "ranked_candidate", "window_judgment", "metrics", "gate_decision"),
                            "DERIVED_REPLAYABLE", revision_ids)
     occurrences = tuple(SourceOccurrence(str(row["occurrence_id"]), str(row["revision_id"]), str(row["content_id"]),
                                          input_root / str(row["locator"]), tuple(row.get("relation_ids", ())))
                         for row in corpus["revisions"])
-    probes = {str(row["revision_id"]): ProbeEvidence(dict(row["probe"])) for row in corpus["revisions"]}
+    media_mode = _is_media_corpus(corpus)
+    media_records: list[dict[str, Any]] = []
+    if media_mode:
+        measurements, media_records = _media_measurements(corpus, config, input_root)
+        probes = {revision_id: measurement.probe_evidence() for revision_id, measurement in measurements.items()}
+    else:
+        probes = {str(row["revision_id"]): ProbeEvidence(dict(row["probe"])) for row in corpus["revisions"]}
     result = inventory(occurrences=occurrences, probe_by_revision=probes, authorization=discovery,
                        output_root=run_dir, attempt_id=opaque_id("attempt", {"run_id": manifest["run_id"], "stage": "inventory"}),
                        selected_stream_index=config["windows"]["selected_stream_index"], now=FIXED_NOW)
@@ -588,10 +711,29 @@ def _stage_inventory(run_dir: Path, manifest: dict[str, Any], corpus: Mapping[st
         for revision_id, index, source in result.payload.selected_streams
     ]
     manifest["inventory_digest"] = result.payload.inventory_digest
+    if media_mode:
+        media_corpus = load_media_corpus(input_root / MEDIA_CORPUS_FILE)
+        for revision_id, stream_index, _source in result.payload.selected_streams:
+            declared = media_corpus.revision(str(revision_id)).selected_stream_index
+            if declared is not None and int(declared) != int(stream_index):
+                raise ValueError("SELECTED_STREAM_MISMATCH")
+        manifest["media_measurements"] = media_records
+        manifest["media_tools"] = {
+            # Identity of the probe / frame-evidence tools that actually produced
+            # the measured PTS records.
+            "ffprobe": media_records[0]["probe_tool"] if media_records else None,
+            "frame_evidence": media_records[0]["frame_evidence_tool"] if media_records else None,
+            # Configured ffmpeg identity, measured via ``-version`` only: sampling
+            # never invokes ffmpeg (no pixel decode, no rendering, no export).
+            "ffmpeg": _configured_ffmpeg_identity(config),
+            "ffmpeg_used_for_sampling": False,
+        }
+        manifest["media_measurement_origin"] = "LOCAL_GENERATED_MEDIA_NOT_AUTHORIZED_CORPUS"
     _append_stage(manifest, run_id=manifest["run_id"], stage=attempt_stage, input_digest=manifest["spec_digest"],
                   policy_decision_id=discovery.policy_decision_id)
     _publish_manifest(run_dir, manifest)
-    return 0, {"command": attempt_stage, "status": "SUCCEEDED", "evidence_state": EVIDENCE_CLASS, "run_id": manifest["run_id"]}
+    return 0, {"command": attempt_stage, "status": "SUCCEEDED", "evidence_state": _evidence_state(corpus),
+               "run_id": manifest["run_id"]}
 
 
 def _stage_split(run_dir: Path, manifest: dict[str, Any], corpus: Mapping[str, Any]) -> tuple[int, dict[str, Any]]:
@@ -607,7 +749,7 @@ def _stage_split(run_dir: Path, manifest: dict[str, Any], corpus: Mapping[str, A
     _append_stage(manifest, run_id=manifest["run_id"], stage="split", input_digest=manifest["inventory_digest"],
                   policy_decision_id=manifest["policy_decision_ids"][0])
     _publish_manifest(run_dir, manifest)
-    return 0, {"command": "split", "status": "SUCCEEDED", "evidence_state": EVIDENCE_CLASS, "run_id": manifest["run_id"]}
+    return 0, {"command": "split", "status": "SUCCEEDED", "evidence_state": _manifest_evidence_state(manifest), "run_id": manifest["run_id"]}
 
 
 def _stage_label(run_dir: Path, manifest: dict[str, Any], labels: Mapping[str, Any]) -> tuple[int, dict[str, Any]]:
@@ -624,7 +766,7 @@ def _stage_label(run_dir: Path, manifest: dict[str, Any], labels: Mapping[str, A
     _append_stage(manifest, run_id=manifest["run_id"], stage="label", input_digest=manifest["spec_digest"],
                   policy_decision_id=manifest["policy_decision_ids"][1])
     _publish_manifest(run_dir, manifest)
-    return 0, {"command": "label", "status": "SUCCEEDED", "evidence_state": EVIDENCE_CLASS, "run_id": manifest["run_id"]}
+    return 0, {"command": "label", "status": "SUCCEEDED", "evidence_state": _manifest_evidence_state(manifest), "run_id": manifest["run_id"]}
 
 
 def _stage_preflight(run_dir: Path, manifest: dict[str, Any], config: Mapping[str, Any]) -> tuple[int, dict[str, Any]]:
@@ -638,6 +780,9 @@ def _stage_preflight(run_dir: Path, manifest: dict[str, Any], config: Mapping[st
                                         egress_manifest_digest=str(config["policy"]["egress_manifest_digest"]),
                                         now=FIXED_NOW):
         row = dict(event)
+        # `occurred_at` is the canonical time field; the sentinel helper's extra
+        # `timestamp` would duplicate it in the closed ledger event schema.
+        row.pop("timestamp", None)
         row.setdefault("attempted_bytes", 1)
         row.setdefault("transmitted_bytes", 0)
         row.setdefault("payload", None)
@@ -653,13 +798,14 @@ def _stage_preflight(run_dir: Path, manifest: dict[str, Any], config: Mapping[st
     _append_stage(manifest, run_id=manifest["run_id"], stage="preflight", input_digest=manifest["spec_digest"],
                   policy_decision_id=policy_id)
     _publish_manifest(run_dir, manifest)
-    return 0, {"command": "preflight", "status": "SUCCEEDED", "evidence_state": EVIDENCE_CLASS,
+    return 0, {"command": "preflight", "status": "SUCCEEDED", "evidence_state": _manifest_evidence_state(manifest),
                "host_sandbox_observation": "NOT_OBSERVED", "run_id": manifest["run_id"]}
 
 
-def _stage_extract(run_dir: Path, manifest: dict[str, Any], corpus: Mapping[str, Any]) -> tuple[int, dict[str, Any]]:
+def _stage_extract(run_dir: Path, manifest: dict[str, Any], corpus: Mapping[str, Any],
+                   config: Mapping[str, Any], input_root: Path) -> tuple[int, dict[str, Any]]:
     refs = _revision_refs(manifest, corpus)
-    rows = _extract_rows(corpus, refs)
+    rows = _extract_rows(corpus, refs, config, input_root)
     counts = _target_counts(rows)
     if counts["succeeded"] != counts["planned"]:
         raise ValueError("INVALID_TARGET_COVERAGE")
@@ -671,12 +817,14 @@ def _stage_extract(run_dir: Path, manifest: dict[str, Any], corpus: Mapping[str,
     _append_stage(manifest, run_id=manifest["run_id"], stage="extract", input_digest=manifest["sample_manifest_digest"],
                   policy_decision_id=manifest["policy_decision_ids"][1])
     _publish_manifest(run_dir, manifest)
-    return 0, {"command": "extract", "status": "SUCCEEDED", "evidence_state": EVIDENCE_CLASS, "run_id": manifest["run_id"]}
+    return 0, {"command": "extract", "status": "SUCCEEDED", "evidence_state": _evidence_state(corpus),
+               "run_id": manifest["run_id"]}
 
 
-def _stage_embed(run_dir: Path, manifest: dict[str, Any], corpus: Mapping[str, Any], config: Mapping[str, Any]) -> tuple[int, dict[str, Any]]:
+def _stage_embed(run_dir: Path, manifest: dict[str, Any], corpus: Mapping[str, Any], config: Mapping[str, Any],
+                 input_root: Path) -> tuple[int, dict[str, Any]]:
     refs = _revision_refs(manifest, corpus)
-    rows = _extract_rows(corpus, refs)
+    rows = _extract_rows(corpus, refs, config, input_root)
     records = _sample_records(rows)
     if payload_digest(list(records), "window_sample_manifest.jsonl") != manifest["sample_manifest_digest"]:
         raise ValueError("SAMPLE_MANIFEST_DIGEST_MISMATCH")
@@ -700,13 +848,15 @@ def _stage_embed(run_dir: Path, manifest: dict[str, Any], corpus: Mapping[str, A
     _append_stage(manifest, run_id=manifest["run_id"], stage="embed", input_digest=manifest["sample_manifest_digest"],
                   policy_decision_id=manifest["policy_decision_ids"][1])
     _publish_manifest(run_dir, manifest)
-    return 0, {"command": "embed", "status": "SUCCEEDED", "evidence_state": EVIDENCE_CLASS, "run_id": manifest["run_id"]}
+    return 0, {"command": "embed", "status": "SUCCEEDED", "evidence_state": _evidence_state(corpus),
+               "run_id": manifest["run_id"]}
 
 
 def _stage_rank(run_dir: Path, manifest: dict[str, Any], corpus: Mapping[str, Any], config: Mapping[str, Any],
-                queries: Mapping[str, Any], query_vectors: Mapping[str, Any]) -> tuple[int, dict[str, Any]]:
+                queries: Mapping[str, Any], query_vectors: Mapping[str, Any],
+                input_root: Path) -> tuple[int, dict[str, Any]]:
     refs = _revision_refs(manifest, corpus)
-    rows = _extract_rows(corpus, refs)
+    rows = _extract_rows(corpus, refs, config, input_root)
     sampling_digest = payload_digest(list(_sample_records(rows)), "window_sample_manifest.jsonl")
     if sampling_digest != manifest["sample_manifest_digest"]:
         raise ValueError("SAMPLE_MANIFEST_DIGEST_MISMATCH")
@@ -736,37 +886,16 @@ def _stage_rank(run_dir: Path, manifest: dict[str, Any], corpus: Mapping[str, An
     _append_stage(manifest, run_id=manifest["run_id"], stage="rank", input_digest=manifest["ranking_digest"],
                   policy_decision_id=manifest["policy_decision_ids"][1])
     _publish_manifest(run_dir, manifest)
-    return 0, {"command": "rank", "status": "SUCCEEDED", "evidence_state": EVIDENCE_CLASS, "run_id": manifest["run_id"]}
-
-
-def _attach_uncertainty(gold_payloads: Sequence[Mapping[str, Any]], labels: Mapping[str, Any]) -> list[dict[str, Any]]:
-    declared = {}
-    for event in labels["gold_events"]:
-        key = (str(event["query_id"]), str(event["revision_id"]),
-               (int(event["start"]["numerator"]), int(event["start"]["denominator"])),
-               (int(event["end"]["numerator"]), int(event["end"]["denominator"])))
-        declared[key] = event.get("uncertainty")
-    rows = []
-    for payload in gold_payloads:
-        row = dict(payload)
-        key = (str(row["query_id"]), str(row["revision_id"]),
-               (int(row["start"]["numerator"]), int(row["start"]["denominator"])),
-               (int(row["end"]["numerator"]), int(row["end"]["denominator"])))
-        uncertainty = declared.get(key)
-        if uncertainty is None:
-            raise ValueError("GOLD_UNCERTAINTY_NOT_DECLARED")
-        row["uncertainty"] = dict(uncertainty)
-        rows.append(row)
-    return rows
+    return 0, {"command": "rank", "status": "SUCCEEDED", "evidence_state": _evidence_state(corpus),
+               "run_id": manifest["run_id"]}
 
 
 def _stage_evaluate(run_dir: Path, manifest: dict[str, Any], config: Mapping[str, Any], config_path: Path,
-                    labels: Mapping[str, Any], review_input: Path) -> tuple[int, dict[str, Any]]:
+                    review_input: Path) -> tuple[int, dict[str, Any]]:
     queries = [row["payload"] for row in _load_json(run_dir / "queries.jsonl") if False] if False else [
         json.loads(line)["payload"] for line in (run_dir / "queries.jsonl").read_text(encoding="utf-8").splitlines() if line.strip()]
     gold = [json.loads(line)["payload"] for line in (run_dir / "gold_events.jsonl").read_text(encoding="utf-8").splitlines() if line.strip()]
     candidates = [json.loads(line)["payload"] for line in (run_dir / "ranked_candidates.jsonl").read_text(encoding="utf-8").splitlines() if line.strip()]
-    gold = _attach_uncertainty(gold, labels)
     token_map = _plain(config["blinding"]["token_map"])
     authorized_root = Path(str(config["policy"]["review_input"]["authorized_root"]))
     if not authorized_root.is_absolute():
@@ -780,7 +909,7 @@ def _stage_evaluate(run_dir: Path, manifest: dict[str, Any], config: Mapping[str
                                        mapping_version=str(config["blinding"]["mapping_version"]))
         judgments = reviewer_judgments(envelope, token_map=token_map)
     except ValueError as exc:
-        return 30, {"command": "evaluate", "status": "INVALID_PROTOCOL", "reason": f"REVIEW_INPUT:{exc}", "evidence_state": EVIDENCE_CLASS}
+        return 30, {"command": "evaluate", "status": "INVALID_PROTOCOL", "reason": f"REVIEW_INPUT:{exc}", "evidence_state": _manifest_evidence_state(manifest)}
     try:
         result = evaluate(queries, judgments,
                           ranking_digest=manifest["ranking_digest"], baseline_digest=manifest["baseline_digest"],
@@ -789,7 +918,7 @@ def _stage_evaluate(run_dir: Path, manifest: dict[str, Any], config: Mapping[str
                           ranked_candidates=candidates, gold_events=gold,
                           coverage=manifest.get("target_counts"))
     except ValueError as exc:
-        return 30, {"command": "evaluate", "status": "INVALID_PROTOCOL", "reason": f"EVALUATION:{exc}", "evidence_state": EVIDENCE_CLASS}
+        return 30, {"command": "evaluate", "status": "INVALID_PROTOCOL", "reason": f"EVALUATION:{exc}", "evidence_state": _manifest_evidence_state(manifest)}
     arm_by_token = {str(row["blind_arm_token"]): str(row["arm_id"]) for row in token_map}
     judgment_records = []
     for row in envelope.rows:
@@ -810,13 +939,14 @@ def _stage_evaluate(run_dir: Path, manifest: dict[str, Any], config: Mapping[str
     _append_stage(manifest, run_id=manifest["run_id"], stage="evaluate", input_digest=manifest["metrics_digest"],
                   policy_decision_id=manifest["policy_decision_ids"][1])
     _publish_manifest(run_dir, manifest)
-    return 0, {"command": "evaluate", "status": "SUCCEEDED", "evidence_state": EVIDENCE_CLASS, "run_id": manifest["run_id"]}
+    return 0, {"command": "evaluate", "status": "SUCCEEDED", "evidence_state": _manifest_evidence_state(manifest), "run_id": manifest["run_id"]}
 
 
 def _replay(run_dir: Path, manifest: Mapping[str, Any], corpus: Mapping[str, Any], labels: Mapping[str, Any],
-            query_vectors: Mapping[str, Any], config: Mapping[str, Any], config_path: Path) -> dict[str, Any]:
+            query_vectors: Mapping[str, Any], config: Mapping[str, Any], config_path: Path,
+            input_root: Path) -> dict[str, Any]:
     refs = _revision_refs(manifest, corpus)
-    rows = _extract_rows(corpus, refs)
+    rows = _extract_rows(corpus, refs, config, input_root)
     records = _sample_records(rows)
     sampling_digest = payload_digest(list(records), "window_sample_manifest.jsonl")
     representations, window_vectors = _representations(
@@ -870,9 +1000,9 @@ def _stage_report(run_dir: Path, manifest: dict[str, Any], config: Mapping[str, 
     metric_objects = {row["metric_id"]: Metric(**row) for row in metrics["metrics"]}
     result = EvaluationResult(metrics=metric_objects, judgments_digest=str(manifest.get("judgments_digest", "0" * 64)),
                               decision_status="VALID", per_query={})
-    replay = _replay(run_dir, manifest, corpus, labels, query_vectors, config, config_path)
+    replay = _replay(run_dir, manifest, corpus, labels, query_vectors, config, config_path, input_root)
     repeat_status = str(replay["status"])
-    validity = "NOT_RUN" if manifest.get("evidence_class") == EVIDENCE_CLASS else "VALID"
+    validity = "NOT_RUN" if (_is_media_corpus(corpus) or manifest.get("evidence_class") == EVIDENCE_CLASS) else "VALID"
     threshold_digest = digest_json(dict(config["thresholds"]))
     projection, payload_bytes, _digest = render_gate_decision(
         result, run_id=str(manifest["run_id"]), authority=str(config["policy"]["gate_owner_id"]),
@@ -886,7 +1016,9 @@ def _stage_report(run_dir: Path, manifest: dict[str, Any], config: Mapping[str, 
     manifest["run_decision"] = {"benchmark_status": projection.benchmark_status,
                                 "gate_decision": projection.gate_decision,
                                 "stop_reason": projection.stop_reason,
-                                "stop_reason_detail": "SYNTHETIC_FIXTURE_NOT_AUTHORIZED_CORPUS"
+                                "stop_reason_detail": ("GENERATED_MEDIA_NOT_AUTHORIZED_CORPUS"
+                                                       if _is_media_corpus(corpus)
+                                                       else "SYNTHETIC_FIXTURE_NOT_AUTHORIZED_CORPUS")
                                 if validity == "NOT_RUN" else "NONE"}
     manifest["frozen_input"] = {
         "source_revision_ids": list(manifest["source_revision_ids"]),
@@ -907,7 +1039,7 @@ def _stage_report(run_dir: Path, manifest: dict[str, Any], config: Mapping[str, 
     _publish_manifest(run_dir, manifest)
     return 20, {"command": "report", "status": projection.benchmark_status,
                 "gate_decision": projection.gate_decision, "stop_reason": projection.stop_reason,
-                "evidence_state": EVIDENCE_CLASS, "run_id": manifest["run_id"]}
+                "evidence_state": _evidence_state(corpus), "run_id": manifest["run_id"]}
 
 
 # ---------------------------------------------------------------------------
@@ -1002,8 +1134,8 @@ def execute_stage(stage: str, *, run: Path, config_path: Path, input_root: Path,
                   run_id: str, review_input: Path | None = None) -> tuple[int, dict[str, Any]]:
     run = Path(run).resolve()
     input_root = Path(input_root).resolve()
-    if not has_synthetic_input(input_root):
-        raise FileNotFoundError("SYNTHETIC_INPUT_MISSING")
+    if not (has_synthetic_input(input_root) or has_media_input(input_root)):
+        raise FileNotFoundError("GENERATED_INPUT_MISSING")
     corpus, labels, query_vectors = _load_inputs(input_root)
     loaded = load_config(Path(config_path))
     config = loaded.config
@@ -1024,18 +1156,18 @@ def execute_stage(stage: str, *, run: Path, config_path: Path, input_root: Path,
         if stage == "preflight":
             return _stage_preflight(run, manifest, config)
         if stage == "extract":
-            return _stage_extract(run, manifest, corpus)
+            return _stage_extract(run, manifest, corpus, config, input_root)
         if stage == "embed":
             manifest["model_processor_digest"] = str(config["model"]["processor_digest"])
-            return _stage_embed(run, manifest, corpus, config)
+            return _stage_embed(run, manifest, corpus, config, input_root)
         if stage == "rank":
             queries = {"queries": [json.loads(line)["payload"] for line in
                                    (run / "queries.jsonl").read_text(encoding="utf-8").splitlines() if line.strip()]}
-            return _stage_rank(run, manifest, corpus, config, queries, query_vectors)
+            return _stage_rank(run, manifest, corpus, config, queries, query_vectors, input_root)
         if stage == "evaluate":
             if review_input is None:
                 raise ValueError("REVIEW_INPUT_REQUIRED")
-            return _stage_evaluate(run, manifest, config, Path(config_path), labels, Path(review_input))
+            return _stage_evaluate(run, manifest, config, Path(config_path), Path(review_input))
         if stage == "report":
             return _stage_report(run, manifest, config, Path(config_path), input_root, corpus, labels, query_vectors)
     except ValueError as exc:

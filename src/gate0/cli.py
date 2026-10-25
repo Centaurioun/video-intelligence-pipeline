@@ -254,7 +254,7 @@ def main(argv: list[str] | None = None) -> int:
             return 20
         from gate0 import execution
         input_root = Path(args.input_root)
-        if execution.has_synthetic_input(input_root):
+        if execution.has_synthetic_input(input_root) or execution.has_media_input(input_root):
             try:
                 code, projection = execution.execute_stage(
                     stage, run=run, config_path=Path(args.config), input_root=input_root,
