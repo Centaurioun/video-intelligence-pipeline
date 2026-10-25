@@ -89,7 +89,7 @@
       "lane": "BUILD",
       "native_create_client_id": "client-new-thread:6784877b-f12d-42c4-ba76-fa485b00f63c",
       "native_thread_id": null,
-      "status": "A02_MATERIALIZATION_PREPARED; A03_BUILD_BLOCKED_UNRESOLVED_THREAD_ID",
+      "status": "MATERIALIZATION_PREPARED; REQUIRES_EXACT_AUTHORITY_DISPOSITION",
       "reason": "No compatible client-thread resolver was exposed; inventory did not establish a native ID. Retrying could create a duplicate. No worker start, worktree binding, or writes observed.",
       "base_sha_requested": "02b7bb3b80aff301b657733155780b934fa70fba",
       "dependency": "H3-A02 candidate 49b62f27fa70f499fac3cab3c3c9dded1054bd2a (tree 88d420d9948929252dec740a4f0eeeca07d39856) is not an ancestor of the controller base; exact materialization is required before a build lane.",
@@ -98,7 +98,10 @@
         "tree": "01a17a500283c5f50f3545aba02ff3df49a064f2",
         "receipt": "primary checkout verification-batch008.json; local lineage not adopted",
         "reported_tests": "7 focused + 148 regression; receipt claims PASS",
-        "reported_review": "NO_FINDINGS; receipt claims PASS"
+        "reported_review": "NO_FINDINGS; receipt claims PASS",
+        "receipt_blob_at_primary_head": "a8125c6ea8d49050d9f031c14fe9cbc71fd82c23",
+        "review_blob_at_primary_head": "3f0faee76855d0bd7ca3ae120aca5fbbb037c094",
+        "adoption_status": "NOT_ADOPTED"
       },
       "materialization": {
         "dependency_candidate_sha": "49b62f27fa70f499fac3cab3c3c9dded1054bd2a",
@@ -108,7 +111,12 @@
         "status": "RAW_CANDIDATE_SNAPSHOT_ONLY",
         "existing_materialization_branch": "execution/h3-a03-a02-materialization-20261014",
         "existing_branch_head": "a3a7d5ef97fb74a5cccd4a427c6ae9c2cca47d7f",
-        "disposition": "NOT_REUSABLE_AS_A03_BASE; contains additional H3-A04 materialization; no exact launch-ready A03 binding prepared"
+        "disposition": "NOT_REUSABLE_AS_A03_BASE; contains additional H3-A04 materialization; no exact launch-ready A03 binding prepared",
+        "resolved_tree": "888e47866ec953bfd36fd65b60c1e60f40fb70ed",
+        "materialization_commit": "7c6e84ccd40b88f7172ee8969076824a738fe21c",
+        "preflight_branch": "execution/h3-a03-preflight-20261026",
+        "preflight_worktree": "/Users/yusuf/.codex/worktrees/vip-h3-a03-preflight-20261026/video-intelligence-pipeline",
+        "preflight_status": "CLEAN_EXACT_SHA; NO A03 WRITE GRANT"
       },
       "native_create_client_id_disposition": "UNRESOLVED_NO_RETRY; supported inventory/read did not establish native ID"
     },
@@ -289,7 +297,7 @@
     "gate_promotion": "NOT_AUTHORIZED"
   },
   "handoff": {
-    "next_action": "Keep PR #214 draft/unmerged. Reconcile local Batch-008 lineage under a separately scoped exact controller task; prepare A03 only after exact materialized base and supported identity/authority are established; version B04/B05 overlays after the exact dependency contract chain is approved. No READY BUILD exists.",
+    "next_action": "A03 exact A02 materialization is prepared at 7c6e84c on an isolated preflight branch; resolve the ambiguous native identity and exact task binding before any write grant. Preserve the existing Batch-008 candidate evidence as not adopted. B04 remains stale by contract delta; B05 and C05 remain blocked.",
     "no_background_scheduler": true,
     "canonical_main_merge": false,
     "execution_branch": "codex/portfolio-wave-20261026",
@@ -357,6 +365,10 @@
       "real_media": "NOT_ACCESSED",
       "gate_promotion": "NOT_AUTHORIZED",
       "primary_checkout": "PRESERVED_READ_ONLY"
-    }
+    },
+    "a03_preflight_ref": ".orchestration/remaining-work/runs/controller-wave-20261026/a03-materialization-preflight.json",
+    "a03_preflight_status": "REQUIRES_EXACT_AUTHORITY_DISPOSITION",
+    "a03_materialization_commit": "7c6e84ccd40b88f7172ee8969076824a738fe21c",
+    "a03_preflight_worktree": "/Users/yusuf/.codex/worktrees/vip-h3-a03-preflight-20261026/video-intelligence-pipeline"
   }
 }

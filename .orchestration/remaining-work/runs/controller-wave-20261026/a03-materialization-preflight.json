@@ -1,0 +1,131 @@
+{
+  "schema_version": "vip-h3-a03-materialization-preflight.v1",
+  "run_id": "vip-four-lane-blocker-resolution-20261026",
+  "status": "REQUIRES_EXACT_AUTHORITY_DISPOSITION",
+  "task_id": "H3-A03",
+  "canonical_main": {
+    "sha": "02b7bb3b80aff301b657733155780b934fa70fba",
+    "tree": "a5f21ff40cd1e40e94a29be41a2f08a12ee82d08",
+    "local_main_matches_origin_main": true
+  },
+  "dependency": {
+    "task_id": "H3-A02",
+    "candidate_sha": "49b62f27fa70f499fac3cab3c3c9dded1054bd2a",
+    "tree": "88d420d9948929252dec740a4f0eeeca07d39856",
+    "accepted_task3_candidate_ancestor": "a7075eb1bf8b7e7344f937e72d96cf573b3174a9",
+    "task3_owner_acceptance_ancestor": "06b86219f8f5a73d158f83d8a4453425ac58a35c",
+    "candidate_is_ancestor_of_main": false
+  },
+  "materialization": {
+    "controller_base_sha": "d6309b247a4336c65484d00c3c5a530aa7c3fe64",
+    "controller_winner_commit": "3fdbfcbaf39ba7c4bfa20b92d5eb5e4f76edcd55",
+    "dependency_parent_sha": "49b62f27fa70f499fac3cab3c3c9dded1054bd2a",
+    "auto_merge_tree": "af0f2309f62f42ea72e154a68390990e1fd712de",
+    "resolved_tree": "888e47866ec953bfd36fd65b60c1e60f40fb70ed",
+    "materialization_commit": "7c6e84ccd40b88f7172ee8969076824a738fe21c",
+    "parents": [
+      "d6309b247a4336c65484d00c3c5a530aa7c3fe64",
+      "49b62f27fa70f499fac3cab3c3c9dded1054bd2a"
+    ],
+    "conflicts": [
+      ".orchestration/remaining-work/runs/H3-A02/dispatch.json",
+      ".orchestration/remaining-work/runs/H3-A02/handoff.json"
+    ],
+    "resolution": "CURRENT_CONTROLLER_WHOLE_FILE",
+    "resolved_blobs": {
+      ".orchestration/remaining-work/runs/H3-A02/dispatch.json": "5a12803c3c606dd558f42447bde42d095e14ae3f",
+      ".orchestration/remaining-work/runs/H3-A02/handoff.json": "48511d206b97232f5b0ec575ec03e33636807ac6"
+    },
+    "other_merge_conflicts": 0,
+    "diff_paths_vs_execution_base": 459,
+    "safe_for_A03_worktree_preparation": true
+  },
+  "worktree": {
+    "path": "/Users/yusuf/.codex/worktrees/vip-h3-a03-preflight-20261026/video-intelligence-pipeline",
+    "branch": "execution/h3-a03-preflight-20261026",
+    "head": "7c6e84ccd40b88f7172ee8969076824a738fe21c",
+    "tree": "888e47866ec953bfd36fd65b60c1e60f40fb70ed",
+    "initial_mode": "READ_ONLY_PREFLIGHT",
+    "product_or_test_files_written": false,
+    "remote_pushed": false
+  },
+  "frozen_core": {
+    "path": ".orchestration/remaining-work/prompts/H3-A03/core.md",
+    "version": "h3-a03-core-v1.0.0",
+    "sha256": "17799539525c6f9c4f213ebbabe0e6cd77b636447259acfaf8bd0233456b54db"
+  },
+  "consumed_contracts": [
+    {
+      "id": "canonical_contracts",
+      "fingerprint": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b",
+      "verification": "MATCH at materialization commit"
+    },
+    {
+      "id": "gate0_task4_successor_amendment",
+      "fingerprint": "bb2a6ccb28ce6a09f3e6aa2481f20faa54d63d96",
+      "verification": "MATCH at materialization commit"
+    },
+    {
+      "id": "gate0_projection_successor_spec",
+      "fingerprint": "d3d7a4611e375317e651049bceb345fe0d879744",
+      "verification": "MATCH from pinned planning ref planning/g0-v7-task9-successor-spec-plan-v1"
+    },
+    {
+      "id": "gate0_projection_successor_plan",
+      "fingerprint": "5770a349b2b052e201d9c49b78092cb41bb38d39",
+      "verification": "MATCH from pinned planning ref planning/g0-v7-task9-successor-spec-plan-v1"
+    }
+  ],
+  "authorization": {
+    "path": "docs/agent-runs/run-20261003-gate0-successor-authority-v1/owner-implementation-authorization.json",
+    "sha256": "ce17ee6c3bc4952c48c308fbf6789a0a20bb329674e120c3b4e84c4aadecb6f6",
+    "scope_includes_H3_A03": true,
+    "new_grant_created": false,
+    "task_instance_write_grant_issued": false
+  },
+  "existing_candidate_evidence": {
+    "candidate_sha": "e37cdf509823add860fa2eb0d64b68a94ee1fba1",
+    "tree": "01a17a500283c5f50f3545aba02ff3df49a064f2",
+    "candidate_is_descendant_of_A02": true,
+    "candidate_is_ancestor_of_main": false,
+    "receipt_path": ".orchestration/remaining-work/runs/H3-A03/verification-batch008.json",
+    "receipt_blob_at_primary_head": "a8125c6ea8d49050d9f031c14fe9cbc71fd82c23",
+    "review_path": ".orchestration/remaining-work/runs/H3-A03/review/H3-A03-BATCH008-CODE-REVIEW.md",
+    "review_blob_at_primary_head": "3f0faee76855d0bd7ca3ae120aca5fbbb037c094",
+    "reported_exact_candidate_tests": {
+      "focused": "7 passed, 141 deselected",
+      "regression": "148 passed"
+    },
+    "reported_review": "NO_FINDINGS",
+    "evidence_disposition": "IMMUTABLE_PRIMARY_HEAD_EVIDENCE; not independently rerun in this continuation and not adopted into canonical main"
+  },
+  "native_identity": {
+    "ambiguous_client_key": "client-new-thread:6784877b-f12d-42c4-ba76-fa485b00f63c",
+    "native_thread_id": "NOT_ESTABLISHED_BY_SUPPORTED_INVENTORY_READ",
+    "retry_performed": false,
+    "new_thread_started": false
+  },
+  "stale_binding": {
+    "old_overlay_path": ".orchestration/remaining-work/prompts/H3-A03/overlay-authority-reconciliation-001.json",
+    "old_overlay_base": "d6309b247a4336c65484d00c3c5a530aa7c3fe64",
+    "old_overlay_branch": "execution/h3-a03-batch-006-20261003",
+    "existing_old_branch_head": "4e7528dd06669e10c63bf91d26f5f8a0c9676e8d",
+    "old_branch_worktree": "/Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/h3-a03-batch-006-20261003",
+    "disposition": "DO_NOT_OVERWRITE; prepare a new task binding/overlay only after resolving identity and authorization tuple"
+  },
+  "frontier": {
+    "eligible_new_build_nodes": [],
+    "H3_A03": "REQUIRES_EXACT_AUTHORITY_DISPOSITION",
+    "H3_B04": "STALE_BY_CONTRACT_DELTA",
+    "H3_B05": "BLOCKED_BY_B04_AND_CONTRACT_DRIFT",
+    "H3_C05": "BLOCKED_BY_HARD_DEPENDENCIES"
+  },
+  "safety": {
+    "primary_checkout_modified": false,
+    "provider_calls": false,
+    "model_calls_or_downloads": false,
+    "protected_archive_access": false,
+    "real_media_access": false,
+    "gate_promotion": false
+  }
+}
