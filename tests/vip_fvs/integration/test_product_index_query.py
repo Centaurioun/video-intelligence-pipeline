@@ -209,4 +209,42 @@ def test_real_index_cli_rejects_missing_authorization_file_before_runtime(
         "--model-root", str(tmp_path / "model"), "--model-identity", "model",
         "--model-revision", "revision", "--weights-sha256", "a" * 64,
     ]) == 1
-    assert "INDEX_LOCAL_AUTHORIZATION_INVALID:REAL_MEDIA_AUTHORIZATION_REQUIRED" in capsys.readouterr().out
+    output = capsys.readouterr().out
+    assert "INDEX_LOCAL_AUTHORIZATION_INVALID:" in output
+    assert "missing-authorization.json" in output
+
+
+def test_real_index_runtime_uses_same_file_authorization_loader_before_runtime(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path,
+) -> None:
+    from vip_fvs import cli
+
+    authorization_path = tmp_path / "invalid-authorization.json"
+    authorization_path.write_text('{"revoked":"yes"}', encoding="utf-8")
+    loaded_paths: list[Path] = []
+    runtime_opened: list[bool] = []
+    original_loader = coordinator.load_index_local_authorization
+
+    def tracked_loader(path: str | Path):
+        loaded_paths.append(Path(path))
+        return original_loader(path)
+
+    def forbidden_runtime(*args, **kwargs):
+        runtime_opened.append(True)
+        raise AssertionError("runtime opened before same-file authorization validation")
+
+    monkeypatch.setattr(coordinator, "load_index_local_authorization", tracked_loader)
+    monkeypatch.setattr(cli, "_real_runtime", forbidden_runtime)
+    args = SimpleNamespace(
+        model_root=str(tmp_path / "model"), model_identity="model",
+        model_revision="revision", weights_sha256="a" * 64, device="cpu",
+        fake_embedder=False, pilot_authorization=str(authorization_path),
+        output_root=str(tmp_path / "output"), source=str(tmp_path / "source.mp4"),
+        index_root=str(tmp_path / "index"),
+    )
+
+    with pytest.raises(ValueError, match="PILOT_AUTHORIZATION_REVOKED_FLAG_INVALID"):
+        cli._product_runtime(args, index_operation=True)
+
+    assert loaded_paths == [authorization_path]
+    assert runtime_opened == []
