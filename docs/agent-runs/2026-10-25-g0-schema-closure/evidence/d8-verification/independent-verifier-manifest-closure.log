@@ -1,0 +1,15 @@
+=== manifest-closure ALONE (dispatch probe) ===
+RC=0
+=== manifest-closure COMBINED with --foreign-keys ===
+foreign_keys=PASS
+manifest_closure=PASS
+RC=0
+=== boundary static checks ===
+VERIFY_INVALID: tracked secret pattern found
+RC=30
+=== boundary static checks (no --secrets) ===
+synthetic_only=PASS
+deny_network=PASS
+prohibited_artifacts=PASS
+no_provider=PASS
+RC=0

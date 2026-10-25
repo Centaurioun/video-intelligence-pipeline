@@ -95,10 +95,19 @@ and target intervals are canonical records in window_sample_manifest.jsonl;
 assertion/evidence envelopes are canonical in the claim-bearing record that
 creates them; space and representation descriptors are canonical in
 run_manifest.json; and invalidation, rollback, and tombstone records are
-canonical in the failure ledger. No logical record is duplicated as an
+canonical in the failure ledger. Split allocations are canonical records in
+split_manifest.json; queries in queries.jsonl; gold_event records in
+gold_events.jsonl; window judgments in window_judgments.jsonl; ranked candidates
+in ranked_candidates.jsonl; metrics in metrics.json; policy decisions in
+policy_decisions.jsonl; and discovery authorizations in
+discovery_authorizations.jsonl. No logical record is duplicated as an
 independent object in another file. A provider invocation is only a logical
 seam in Gate 0 and never implies a cloud provider. This is the complete
-persistence model: no fourteenth runtime artifact is permitted.
+persistence model: no fourteenth runtime artifact is permitted. A documented
+optional projection, such as run_manifest.windows restating technical windows,
+is a convenience view only and MUST NOT be read as the canonical owner of
+another artifact's record. run_manifest.json also MAY carry the optional closed
+`arms` registry described in Section 9.1.
 
 The canonicalized config.json is a run-input/control file, not a derived Gate-0
 artifact and not part of the 13-file result inventory; its digest is referenced
@@ -158,7 +167,11 @@ PTS satisfies target <= PTS < end from the declared stream/time base. The
 decoder/presentation order is authoritative; an adapter that reorders frames
 must record that ordering and cannot silently substitute a later minimum. Record
 decoder ordinal, presentation order, raw and normalized PTS, DTS/frame index
-when available, source-frame identity, time base, and reason. Equal-PTS frames
+when available, source-frame identity, time base, and reason. These
+source-frame identity fields are present exactly when a source frame was
+selected for the target; their absence is explained by coverage_status or
+duplicate_reason, never silently dropped. `precision` is a free-descriptor S
+string, not an enum. Equal-PTS frames
 use decoder ordinal first, then deterministic bytewise source identity. Deduplication is a target-to-frame observation, not silent row
 deletion: retain one auditable row per target, distinguish repeated pixels at
 different PTS from the same source frame, and declare whether aggregation is
@@ -241,7 +254,9 @@ Gate 0 uses a deny-by-default network boundary for process and children,
 including DNS/proxy behavior and forbidden cloud/provider/proxy destinations.
 An attempted call records destination, protocol, attempted bytes, decision,
 tool/attempt, timestamp, and outcome as EGRESS_BLOCKED, with no payload and
-zero bytes. Secret sources include environment/config, exceptions, ffprobe,
+zero bytes. These egress fields are the `EGRESS_BLOCKED` conditional of the
+Section 9.2 failure/control event row. Secret sources include
+environment/config, exceptions, ffprobe,
 locators, diagnostics, logs, manifests, and artifacts. Deterministic scans and
 redaction fail closed on uncertainty. No credential, token, key, model weight,
 large media, vector store, or secret enters source, artifact, log, bundle, or
@@ -301,32 +316,47 @@ carry both the opaque ID and referenced payload_digest where the referenced
 artifact is immutable. Missing data is omitted only when optional; required
 unavailable observations use the declared NOT_OBSERVED enum, never null-as-zero.
 
+Two artifact shapes are JSON documents rather than JSONL line streams and are
+closed: a record-collection artifact is exactly `{"records": [...]}`, and
+source_manifest.json additionally carries bytewise-sorted unique `revision_ids`.
+Each `records[]` item carries the record envelope. The term "record" is defined
+in Section 9.2.
+
+run_manifest.json MAY carry one optional root property `arms`: an array of closed
+objects `{arm_id S R, representation_kind E R}` whose enum is exactly
+`metadata_floor|embedding`, with unique arm_id, exactly the two D03 arms, and no
+additional properties. `arms` stays outside the frozen 18-key required root
+surface and requires no gate0.run_manifest.v2 bump. The cross-artifact validator
+requires the registry whenever ranked_candidates.jsonl or window_judgments.jsonl
+contains rows.
+
 ### 9.2 Required field matrix
 
 The following matrix is normative. Fields not listed are prohibited. Type
-suffixes mean S string, I non-negative integer, R exact rational object,
-B boolean, E namespaced enum, A array, and O object. Required fields are marked
-R; optional fields are marked O. Every record also has the record envelope.
+suffixes mean S string, I non-negative integer, Z signed integer, R exact
+rational object, B boolean, E namespaced enum, A array, and O object. Required
+fields are marked R; optional fields are marked O. Every record also has the
+record envelope.
 
-| Record type | Required fields |
-|---|---|
-| occurrence/revision | occurrence_id S, revision_id S, content_id S, locator S, custody O, byte_count I, digest_algorithm S, content_digest S, stream_refs A, probe_ref S, discovery_authorization_id S, source_status E, relation_ids A |
-| discovery_authorization | discovery_authorization_id S, occurrence_scope A, locator_scope A, authority S, custody O, purpose S, operations E[], expires_at S, decision E, decision_digest S |
-| policy_decision | policy_decision_id S, revision_scope A, purpose S, sensitivity_consent E, allowed_artifact_types A, provider_model_boundary O, retention_class E, expires_at S, revocation_ref O, egress_manifest_digest S, decision E, effective_at_use B |
-| relation | relation_id S, left_revision_id S, right_revision_id S, relation_kind E, method S, confidence O, uncertainty O, producer_attempt_id S, review_status E, relation_component_id S, relation_inventory_digest S |
-| split_allocation | split_version S, relation_component_id S, allocation E, frozen_at S, relation_inventory_digest S, leakage_status E |
-| query | query_id S, text S, family E, presence E, split E, query_version S, query_version_digest S |
-| gold_event | assertion_id S, interval_id S, query_id S, revision_id S, reviewer_id S, grade E, uncertainty O, rationale S, label_version S, review_status E, adjudication_ref O |
-| window_judgment | judgment_id S, assertion_id S, query_id S, window_id S, arm_id S, reviewer_id S, grade E, ambiguity E, review_status E, adjudication_ref O |
-| typed_interval | interval_id S, revision_id S, stream_index I, time_domain E, origin R, start R, end R, endpoint_semantics E, time_base R, mapping_ref O, precision E, producer_attempt_id S, refinement_eligibility E |
-| sample_target | target_id S, window_id S, interval_id S, tick I, target_offset R, selected_frame_id O, raw_pts O, normalized_pts O, decoder_ordinal O, presentation_order O, pts_status E, coverage_status E, duplicate_reason O |
-| attempt | attempt_id S, run_id S, stage E, idempotency_key S, input_digest S, config_digest S, policy_decision_id O, started_at S, ended_at O, exit_code I, stage_status E, output_artifact_refs A, retry_of O, failure_refs A |
-| invocation | invocation_id S, attempt_id S, requested_model O, resolved_model O, processor_digest O, runtime_digest S, provider_status E, output_ref O |
-| space/representation | space_id S, representation_id S, revision_id S, window_id S, sampling_manifest_digest S, model_identity O, processor_digest S, preprocessing_digest S, pooling E, dimension I, dtype E, normalization E, metric E, vector_digest O, generation_attempt_id S |
-| ranked_candidate | candidate_id S, query_id S, representation_id S, score O, score_status E, rank O, tie_key O, coverage_status E, gold_accessed B |
-| failure/control event | event_id S, event_type E, attempt_id S, affected_refs A, reason E, before_status O, after_status O, authority O, occurred_at S, idempotency_key O, membership_digest O, payload_ref O |
-| metric | metric_id S, query_version_digest S, gold_version_digest S, judgment_version_digest S, ranking_digest S, baseline_digest S, population_id S, numerator I, denominator I, calculation_version S, benchmark_status E, validity E |
-| gate decision | run_id S, benchmark_status E, gate_decision E, stop_reason E, metrics_digest S, threshold_digest S, authority S, reviewers A, decided_at S |
+| Record type | Required fields | Canonical artifact |
+|---|---|---|
+| occurrence/revision | occurrence_id S, revision_id S, content_id S, locator S, custody O, byte_count I, digest_algorithm S, content_digest S, stream_refs A, probe_ref S, discovery_authorization_id S, source_status E, relation_ids A | source_manifest.json |
+| discovery_authorization | discovery_authorization_id S, occurrence_scope A, locator_scope A, authority S, custody O, purpose S, operations E[], expires_at S, decision E, decision_digest S, policy_decision_id S R | discovery_authorizations.jsonl |
+| policy_decision | policy_decision_id S, revision_scope A, purpose S, sensitivity_consent E, allowed_artifact_types A, provider_model_boundary O, retention_class E, expires_at S, revocation_ref O, egress_manifest_digest S, decision E, effective_at_use B | policy_decisions.jsonl |
+| relation | relation_id S, left_revision_id S, right_revision_id S, relation_kind E, method S, confidence O, uncertainty O, producer_attempt_id S, review_status E, relation_component_id S, relation_inventory_digest S | source_manifest.json |
+| split_allocation | split_version S, relation_component_id S, allocation E, frozen_at S, relation_inventory_digest S, leakage_status E | split_manifest.json |
+| query | query_id S, text S, family E, presence E, split E, query_version S, query_version_digest S | queries.jsonl |
+| gold_event | assertion_id S, interval_id S, query_id S, revision_id S, reviewer_id S, grade E, uncertainty O, rationale S, label_version S, review_status E, adjudication_ref O | gold_events.jsonl |
+| window_judgment | judgment_id S, assertion_id S, query_id S, window_id S, arm_id S, reviewer_id S, grade E, ambiguity E, review_status E, adjudication_ref O | window_judgments.jsonl |
+| typed_interval | interval_id S, revision_id S, stream_index I, time_domain E, origin R, start R, end R, endpoint_semantics E, time_base R, mapping_ref O, precision S, producer_attempt_id S, refinement_eligibility E | gold_events.jsonl and window_sample_manifest.jsonl |
+| sample_target | target_id S, window_id S, interval_id S, tick I, target_offset R, selected_frame_id O, raw_pts O, normalized_pts O, decoder_ordinal O, presentation_order O, pts_status E, coverage_status E, duplicate_reason O, stream_index I O, mapping_ref O O, dts_ticks Z O, frame_index I O, source_frame_identity O O | window_sample_manifest.jsonl |
+| attempt | attempt_id S, run_id S, stage E, idempotency_key S, input_digest S, config_digest S, policy_decision_id O, started_at S, ended_at O, exit_code I, stage_status E, output_artifact_refs A, retry_of O, failure_refs A, tool_environment_digest S R | run_manifest.json |
+| invocation | invocation_id S, attempt_id S, requested_model O, resolved_model O, processor_digest O, runtime_digest S, provider_status E, output_ref O | run_manifest.json |
+| space/representation | space_id S, representation_id S, revision_id S, window_id S, sampling_manifest_digest S, model_identity R, processor_digest S, preprocessing_digest S, pooling E, dimension I, dtype E, normalization E, metric E, vector_digest O, generation_attempt_id S, representation_status E R, failure_reason O, vector_digest_algorithm O, vector_encoding O, vector_length I O, accumulation_order E O | run_manifest.json |
+| ranked_candidate | candidate_id S, query_id S, arm_id S R, window_id S R, representation_id S O†, score O, score_status E R, rank O, tie_key O, coverage_status E R, gold_accessed B R | ranked_candidates.jsonl |
+| failure/control event | event_id S, event_type E, attempt_id S, affected_refs A, reason S, before_status O, after_status O, authority O, occurred_at S, idempotency_key O, membership_digest O, payload_ref O, policy_decision_id S O, destination S O, protocol E O, attempted_bytes I O, transmitted_bytes I O, tool_identity O O, decision E O, outcome E O, payload O O | runtime_and_failure_ledger.json |
+| metric | metric_id S, query_version_digest S, gold_version_digest S, judgment_version_digest S, ranking_digest S, baseline_digest S, population_id S, numerator I, denominator I, calculation_version S, benchmark_status E, validity E | metrics.json |
+| gate decision | run_id S, benchmark_status E, gate_decision E, stop_reason E, metrics_digest S, threshold_digest S, authority S, reviewers A, decided_at S | gate_decision.md |
 
 Required enum values are the namespaces in Section 2 plus coverage_status
 PLANNED/SELECTED/FAILED/OMITTED/QUARANTINED/EMPTY, pts_status VALID/MISSING/
@@ -336,6 +366,41 @@ SECRET_SCAN. Cardinality is one-to-one for IDs ending in _id unless a field
 ends in _refs or _ids; arrays are unique and bytewise sorted. This matrix is
 the implementation contract; future machine-readable validators must encode it
 without widening it.
+
+Serialized enum values use the uppercase snake-case spelling written in this
+matrix. The lowercase forms in `CANONICAL_CONTRACTS.md` are display aliases,
+not serialized spellings. `reason` and `precision` are free-descriptor `S`
+strings; no new enum namespace is invented for them.
+
+The record types are closed per file: gold_events.jsonl is exactly the union
+`{gold_event, typed_interval}`; window_sample_manifest.jsonl is exactly
+`{sample_target, typed_interval}`; source_manifest.json is exactly
+`{occurrence_revision, relation}`; no other record type is permitted in those
+files. A "record" is one JSONL line or one `records[]` item; the nested arrays
+within run_manifest.json (attempts, invocations, representations,
+artifact_envelopes, stage_transitions, repeat_comparisons) are typed document
+members, not records.
+
+The gold_event row lists only gold_event fields: interval coordinates
+(stream_index, time_domain, origin, start, end, endpoint_semantics, time_base,
+precision, refinement_eligibility) belong to typed_interval and are not
+duplicated on gold_event. † representation_id is required if and only if the
+candidate's arm has representation_kind `embedding`, and is prohibited for
+`metadata_floor`. Every embedding-arm candidate, including non-FINITE status
+rows that carry no primary score or rank (Section 5), has a required,
+window-matched representation_id; representation_status MUST be SUCCEEDED when
+the candidate's score_status is FINITE, while non-FINITE status rows may
+reference a non-SUCCEEDED representation. These cross-artifact conditionals are
+enforced by the validator, not by JSON Schema alone. For
+`event_type = EGRESS_BLOCKED`, policy_decision_id, destination, protocol,
+attempted_bytes, transmitted_bytes, tool_identity, decision, outcome, and
+payload are required; transmitted_bytes MUST be 0 and payload MUST be null.
+Representation vocabulary is frozen: pooling `MEAN_TARGET_SLOTS`;
+accumulation_order `target_tick_ascending_serial`; representation_status
+`SUCCEEDED`, `FAILED`, `ZERO_VECTOR`, or `NON_FINITE`; dtype `float32` or
+`float64`; normalization `L2`; and metric `COSINE`. metric_id is a dotted
+identifier matching `^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)*$` with maximum
+length 128; the generic opaque-ID grammar above does not apply to metric_id.
 
 ### 9.3 Matching, coverage, status, and retention decisions
 

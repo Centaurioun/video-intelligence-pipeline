@@ -1,0 +1,31 @@
+=== verify-gate0.py --schemas ===
+schemas=PASS
+RC=0
+=== verify-gate0.py --schema-payloads ===
+source_manifest.json=PASS
+discovery_authorizations.jsonl=PASS
+policy_decisions.jsonl=PASS
+split_manifest.json=PASS
+queries.jsonl=PASS
+gold_events.jsonl=PASS
+window_judgments.jsonl=PASS
+window_sample_manifest.jsonl=PASS
+run_manifest.json=PASS
+ranked_candidates.jsonl=PASS
+runtime_and_failure_ledger.json=PASS
+metrics.json=PASS
+gate_decision.md=PASS
+schema_payloads=PASS
+RC=0
+=== verify-gate0.py --foreign-keys ===
+foreign_keys=PASS
+RC=0
+=== verify-gate0.py --manifest-closure ===
+RC=0
+=== verify-gate0.py --manifest-closure --foreign-keys ===
+foreign_keys=PASS
+manifest_closure=PASS
+RC=0
+=== verify-gate0.py --artifact-count 13 ===
+artifact_count=13
+RC=0

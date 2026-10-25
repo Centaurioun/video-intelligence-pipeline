@@ -1,0 +1,25 @@
+=== (a) old tautology grep in validator.py ===
+ABSENT: no 'ranked_ids or reps' tautology
+
+=== (b) opaque_id(representation) in execution.py ===
+ABSENT
+
+=== (b) opaque_id occurrences in src (all) ===
+
+=== (e) metric id/formula surface ===
+src/gate0/config.py:44:    "thresholds": ("semantic_hit_at_10_num", "semantic_hit_at_10_den", "paired_lift_num", "paired_lift_den", "family_hit_at_10_num", "family_hit_at_10_den"),
+src/gate0/stages/report.py:20:REQUIRED_METRICS = {"hit_at_10.metadata", "hit_at_10.semantic", "paired_lift.semantic_minus_metadata"}
+src/gate0/stages/report.py:21:REQUIRED_FAMILY_METRICS = {f"family_hit_at_10.semantic.{family.lower()}" for family in ("APPEARANCE", "VISIBLE_ACTION", "INTERACTION", "SCENE_COMPOSITION_CAMERA_MOVEMENT")}
+src/gate0/stages/report.py:30:    semantic = result.metrics["hit_at_10.semantic"].numerator >= t["semantic_num"]
+src/gate0/stages/report.py:31:    paired = result.metrics["paired_lift.semantic_minus_metadata"].numerator >= t["paired_num"]
+src/gate0/evaluation.py:250:    metrics["hit_at_10.metadata"] = _metric("hit_at_10.metadata", sum(metadata), 24, "evaluation_positive_24", "VALID" if validity == "VALID" else "INVALID_PROTOCOL", validity, args, calculation_version="hit_at_10.v1", arm_id="metadata-floor")
+src/gate0/evaluation.py:251:    metrics["hit_at_10.semantic"] = _metric("hit_at_10.semantic", sum(semantic), 24, "evaluation_positive_24", "VALID" if validity == "VALID" else "INVALID_PROTOCOL", validity, args, calculation_version="hit_at_10.v1", arm_id="offline-development-arm")
+src/gate0/evaluation.py:252:    metrics["paired_lift.semantic_minus_metadata"] = _metric("paired_lift.semantic_minus_metadata", sum(s - m for s, m in zip(semantic, metadata)), 24, "evaluation_positive_24", "VALID" if validity == "VALID" else "INVALID_PROTOCOL", validity, args, calculation_version="paired_lift.v1")
+src/gate0/evaluation.py:256:            metrics[f"family_hit_at_10.{metric_arm}.{family.lower()}"] = _metric(f"family_hit_at_10.{metric_arm}.{family.lower()}", sum(by_q.get((r["query_id"], arm), 0) for r in fam), len(fam), f"evaluation_family_{family.lower()}_6", "VALID", validity, args, calculation_version="hit_at_10.v1", arm_id=arm, family_id=family)
+src/gate0/evaluation.py:257:        metrics[f"absent_query_diagnostic.{metric_arm}"] = _metric(f"absent_query_diagnostic.{metric_arm}", sum(by_q.get((r["query_id"], arm), 0) for r in absent), len(absent) or 1, "evaluation_absent_8", "VALID", validity, args, calculation_version="absent_query.v1", arm_id=arm)
+
+=== (e) config thresholds ===
+5:  "thresholds": {"semantic_hit_at_10_num": 20, "semantic_hit_at_10_den": 24, "paired_lift_num": 5, "paired_lift_den": 24, "family_hit_at_10_num": 3, "family_hit_at_10_den": 6},
+6-  "model": {"semantic_arm_id": "offline-development-arm", "model_identity": "NOT_OBSERVED", "weights_digest": null, "processor_digest": "0000000000000000000000000000000000000000000000000000000000000000", "space_id": "NOT_OBSERVED", "dimension": 0, "dtype": "float64", "offline_only": true, "provider_model_boundary": "local_only"},
+7-  "runtime": {"python_path": "/usr/bin/python3.11", "python_version": "3.11.9", "dependency_lock_path": "requirements/gate0.lock", "ffmpeg_path": "ffmpeg", "ffprobe_path": "ffprobe", "blas_thread_count": 1, "cache_policy": "cleared_between_replays"},
+8-  "policy": {"reviewer_ids": ["reviewer-1", "reviewer-2"], "policy_authority": "gate0-owner", "gate_owner_id": "gate0-owner", "local_only": true, "egress_manifest_digest": "0000000000000000000000000000000000000000000000000000000000000000", "permitted_artifact_types": ["source_manifest", "discovery_authorization"], "provider_model_boundary": "local_only", "revalidation": "every_stage_boundary_and_cache_read", "review_input": {"authorized_root": "tests/gate0/fixtures/review-input"}},

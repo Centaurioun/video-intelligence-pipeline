@@ -1,5 +1,6 @@
 """Typed pre-ranking query/gold label construction with a blinded rank boundary."""
 from __future__ import annotations
+from fractions import Fraction
 from typing import Iterable, Mapping
 from gate0.canonical_json import canonical_bytes
 from gate0.contracts.types import record_digest
@@ -7,6 +8,20 @@ from gate0.identity import digest_bytes, digest_json, opaque_id
 
 FAMILIES = {"APPEARANCE", "VISIBLE_ACTION", "INTERACTION", "SCENE_COMPOSITION_CAMERA_MOVEMENT"}
 PRESENCE = {"POSITIVE", "ABSENT"}
+# CANONICAL_CONTRACTS.md §4: the eight typed time domains. Reviewer-declared
+# semantic intervals default to SEMANTIC_SECONDS; any other spelling (including
+# the non-canonical NORMALIZED_PTS) is rejected rather than coerced.
+CANONICAL_TIME_DOMAINS = frozenset({
+    "SEMANTIC_SECONDS",
+    "TECHNICAL_WINDOW",
+    "MATCHED_OFFSET",
+    "SOURCE_PTS",
+    "SOURCE_FRAME",
+    "PROXY_TIME",
+    "TIMELINE_TIME",
+    "RENDERED_OUTPUT",
+})
+DEFAULT_GOLD_TIME_DOMAIN = "SEMANTIC_SECONDS"
 
 def label_version_digest(records: Iterable[Mapping]) -> str:
     return digest_bytes(canonical_bytes(sorted((dict(row) for row in records), key=lambda row: str(row.get("query_id", row.get("assertion_id", ""))))))
@@ -33,6 +48,47 @@ def build_queries(specs: Iterable[tuple[str, str, tuple[str, str]]], split_by_id
 def _rational(value):
     if isinstance(value, Mapping): return {"numerator": int(value["numerator"]), "denominator": int(value["denominator"])}
     return {"numerator": int(value[0]), "denominator": int(value[1])}
+
+def _exact_rational(value, field: str) -> dict:
+    """Reduce a declared uncertainty endpoint to an exact rational pair.
+
+    Only integer components are accepted: ``float``/``bool`` inputs raise so no
+    binary floating point can leak into interval or uncertainty evidence
+    (CANONICAL_CONTRACTS.md §5).
+    """
+    if isinstance(value, Mapping):
+        if set(value) != {"numerator", "denominator"}: raise ValueError("GOLD_UNCERTAINTY_INVALID")
+        numerator, denominator = value["numerator"], value["denominator"]
+    elif isinstance(value, (tuple, list)):
+        if len(value) != 2: raise ValueError("GOLD_UNCERTAINTY_INVALID")
+        numerator, denominator = value[0], value[1]
+    else:
+        raise ValueError("GOLD_UNCERTAINTY_INVALID")
+    for component in (numerator, denominator):
+        if isinstance(component, bool) or not isinstance(component, int): raise ValueError("GOLD_UNCERTAINTY_INVALID")
+    if denominator == 0: raise ValueError("GOLD_UNCERTAINTY_INVALID")
+    reduced = Fraction(numerator, denominator)
+    return {"numerator": reduced.numerator, "denominator": reduced.denominator}
+
+def _declared_uncertainty(event: Mapping) -> dict:
+    declared = event.get("uncertainty")
+    if declared is None: raise ValueError("GOLD_UNCERTAINTY_NOT_DECLARED")
+    if not isinstance(declared, Mapping): raise ValueError("GOLD_UNCERTAINTY_INVALID")
+    keys = set(declared)
+    if keys == {"start", "end"}:
+        start, end = declared["start"], declared["end"]
+    elif keys == {"lower", "upper"}:
+        start, end = declared["lower"], declared["upper"]
+    else:
+        raise ValueError("GOLD_UNCERTAINTY_INVALID")
+    return {"start": _exact_rational(start, "start"), "end": _exact_rational(end, "end")}
+
+def _declared_time_domain(event: Mapping) -> str:
+    declared = event.get("time_domain")
+    if declared is None: return DEFAULT_GOLD_TIME_DOMAIN
+    if not isinstance(declared, str) or declared not in CANONICAL_TIME_DOMAINS:
+        raise ValueError("GOLD_TIME_DOMAIN_NOT_CANONICAL")
+    return declared
 
 def build_gold_events(events: Iterable[Mapping], queries: Iterable[dict], label_version: str, *, reviewer_count: int = 2) -> tuple[dict, ...]:
     query_map = {r["payload"]["query_id"]: r["payload"] for r in queries}
@@ -62,7 +118,7 @@ def build_gold_events(events: Iterable[Mapping], queries: Iterable[dict], label_
         if query is None: raise ValueError("typed query/gold join failed")
         if query["split"] != "EVALUATION": raise ValueError("gold labels require evaluation query")
         if event["grade"] not in (0, 1, 2): raise ValueError("invalid grade")
-        payload = {"assertion_id": opaque_id("assertion", event), "interval_id": opaque_id("interval", {"query_id": event["query_id"], "revision_id": event["revision_id"], "start": event["start"], "end": event["end"]}), "query_id": event["query_id"], "revision_id": event["revision_id"], "reviewer_id": event["reviewer_id"], "grade": int(event["grade"]), "rationale": str(event["rationale"]), "label_version": label_version, "review_status": event.get("review_status", "UNREVIEWED"), "evidence_class": event.get("evidence_class", "VISUALLY_OBSERVED"), "stream_index": int(event["stream_index"]), "time_domain": event.get("time_domain", "SOURCE_PTS"), "origin": _rational(event.get("origin", (0, 1))), "start": _rational(event["start"]), "end": _rational(event["end"]), "time_base": event.get("time_base", {"numerator": 1, "denominator": 1}), "endpoint_semantics": "HALF_OPEN", "precision": event.get("precision", "semantic-interval"), "producer_attempt_id": event.get("producer_attempt_id", opaque_id("attempt", label_version)), "refinement_eligibility": event.get("refinement_eligibility", "INELIGIBLE")}
+        payload = {"assertion_id": opaque_id("assertion", event), "interval_id": opaque_id("interval", {"query_id": event["query_id"], "revision_id": event["revision_id"], "start": event["start"], "end": event["end"]}), "query_id": event["query_id"], "revision_id": event["revision_id"], "reviewer_id": event["reviewer_id"], "grade": int(event["grade"]), "rationale": str(event["rationale"]), "label_version": label_version, "review_status": event.get("review_status", "UNREVIEWED"), "evidence_class": event.get("evidence_class", "VISUALLY_OBSERVED"), "stream_index": int(event["stream_index"]), "time_domain": _declared_time_domain(event), "origin": _rational(event.get("origin", (0, 1))), "start": _rational(event["start"]), "end": _rational(event["end"]), "uncertainty": _declared_uncertainty(event), "time_base": event.get("time_base", {"numerator": 1, "denominator": 1}), "endpoint_semantics": "HALF_OPEN", "precision": event.get("precision", "semantic-interval"), "producer_attempt_id": event.get("producer_attempt_id", opaque_id("attempt", label_version)), "refinement_eligibility": event.get("refinement_eligibility", "INELIGIBLE")}
         if event.get("adjudication_ref") is not None:
             payload["adjudication_ref"] = str(event["adjudication_ref"])
         rows.append(_record("gold_event", payload, "gold"))

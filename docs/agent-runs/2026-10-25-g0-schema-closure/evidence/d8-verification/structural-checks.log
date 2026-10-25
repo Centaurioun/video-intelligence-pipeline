@@ -1,0 +1,29 @@
+PASS | (c1) root additionalProperties is false | False
+PASS | (c2) payload additionalProperties is false | False
+PASS | (c3) payload required == exactly 7 fields | ['arm_id', 'candidate_id', 'coverage_status', 'gold_accessed', 'query_id', 'score_status', 'window_id']
+PASS | (c4) all rejected properties absent from payload properties | absent=['end', 'input_artifact_refs', 'interval_ref', 'mapping_ref', 'origin', 'revision_id', 'start', 'time_base'] present=[]
+PASS | (c5) representation_id is present but optional (not required) | 
+NOTE | ranked rows total=256 metadata=128 embedding=128 (verifier brief expected 512 = 256+256; observed 256 = 128+128)
+FAIL | (d1) ranked row count 512 (256+256) per verifier brief | observed total=256 metadata=128 embedding=128
+PASS | (d2) ranked row count is exactly 2x per-arm rows | 128/128
+PASS | (d3) all candidate_id unique | 256 ids, 256 unique
+PASS | (d4) metadata payload keys == 9 listed keys | observed=['arm_id', 'candidate_id', 'coverage_status', 'gold_accessed', 'query_id', 'rank', 'score', 'score_status', 'window_id']
+PASS | (d5) embedding payload keys == metadata keys + representation_id | observed=['arm_id', 'candidate_id', 'coverage_status', 'gold_accessed', 'query_id', 'rank', 'representation_id', 'score', 'score_status', 'window_id']
+PASS | (d6) every embedding representation_id resolves to exactly one manifest representation | 
+PASS | (d7) every resolved representation is SUCCEEDED | 
+PASS | (d8) every resolved representation window_id matches the candidate window_id | 
+PASS | (d9) registry has exactly two arms | [{'arm_id': 'metadata-floor', 'representation_kind': 'metadata_floor'}, {'arm_id': 'offline-development-arm', 'representation_kind': 'embedding'}]
+PASS | (d10) arm kinds == {metadata_floor, embedding} | [{'arm_id': 'metadata-floor', 'representation_kind': 'metadata_floor'}, {'arm_id': 'offline-development-arm', 'representation_kind': 'embedding'}]
+PASS | (e1) thresholds 20/24, 5/24, 3/6 | {'family_hit_at_10_den': 6, 'family_hit_at_10_num': 3, 'paired_lift_den': 24, 'paired_lift_num': 5, 'semantic_hit_at_10_den': 24, 'semantic_hit_at_10_num': 20}
+PASS | (e2) 13 metric ids | 13
+PASS | (e3) all 13 metric ids dotted | ['absent_query_diagnostic.metadata', 'absent_query_diagnostic.semantic', 'family_hit_at_10.metadata.appearance', 'family_hit_at_10.metadata.interaction', 'family_hit_at_10.metadata.scene_composition_camera_movement', 'family_hit_at_10.metadata.visible_action', 'family_hit_at_10.semantic.appearance', 'family_hit_at_10.semantic.interaction', 'family_hit_at_10.semantic.scene_composition_camera_movement', 'family_hit_at_10.semantic.visible_action', 'hit_at_10.metadata', 'hit_at_10.semantic', 'paired_lift.semantic_minus_metadata']
+PASS | (e4) metric id set equals frozen 13 | ids match
+PASS | (e5) gate_decision.md benchmark_status NOT_RUN | 
+PASS | (e6) gate_decision.md gate_decision NOT_RUN | 
+PASS | (e7) gate_decision.md makes no PASS claim | 
+PASS | (e8) run_decision.gate_decision == NOT_RUN | {'benchmark_status': 'NOT_RUN', 'gate_decision': 'NOT_RUN', 'stop_reason': 'NOT_RUN', 'stop_reason_detail': 'GENERATED_MEDIA_NOT_AUTHORIZED_CORPUS'}
+PASS | (e9) report rc == 20 previously observed (separate log) | report_returncode=20 in task7 evidence
+PASS | (e10) metric formula sources unchanged by candidate | evaluation.py + config/gate0/default.json absent from candidate diff
+PASS | (e11) evidence boundary: generated synthetic media, not authorized corpus | corpus_kind=generated_synthetic_media_not_experiment_evidence origin=LOCAL_GENERATED_MEDIA_NOT_AUTHORIZED_CORPUS
+
+FAILURES=1
