@@ -1,0 +1,494 @@
+{
+  "artifact_count": 13,
+  "base_commit": "a2e9886e060fc5d5a221db7e5ee7beb14e744fac",
+  "diagnoses": {
+    "discovery_authorizations.jsonl": {
+      "error_count": 0,
+      "errors": [],
+      "pass": true,
+      "rows": 4
+    },
+    "gate_decision.md": {
+      "errors": [],
+      "pass": true
+    },
+    "gold_events.jsonl": {
+      "error_count": 192,
+      "errors": [
+        {
+          "message": "Additional properties are not allowed ('end', 'start' were unexpected)",
+          "pointer": "/payload/uncertainty",
+          "row": 0
+        },
+        {
+          "message": "'lower' is a required property",
+          "pointer": "/payload/uncertainty",
+          "row": 0
+        },
+        {
+          "message": "'upper' is a required property",
+          "pointer": "/payload/uncertainty",
+          "row": 0
+        },
+        {
+          "message": "'SEMANTIC_SECONDS' is not one of ['SOURCE_PTS', 'NORMALIZED_PTS', 'TIMELINE', 'TECHNICAL_WINDOW']",
+          "pointer": "/payload/time_domain",
+          "row": 0
+        },
+        {
+          "message": "Additional properties are not allowed ('end', 'start' were unexpected)",
+          "pointer": "/payload/uncertainty",
+          "row": 1
+        },
+        {
+          "message": "'lower' is a required property",
+          "pointer": "/payload/uncertainty",
+          "row": 1
+        },
+        {
+          "message": "'upper' is a required property",
+          "pointer": "/payload/uncertainty",
+          "row": 1
+        },
+        {
+          "message": "'SEMANTIC_SECONDS' is not one of ['SOURCE_PTS', 'NORMALIZED_PTS', 'TIMELINE', 'TECHNICAL_WINDOW']",
+          "pointer": "/payload/time_domain",
+          "row": 1
+        },
+        {
+          "message": "Additional properties are not allowed ('end', 'start' were unexpected)",
+          "pointer": "/payload/uncertainty",
+          "row": 2
+        },
+        {
+          "message": "'lower' is a required property",
+          "pointer": "/payload/uncertainty",
+          "row": 2
+        },
+        {
+          "message": "'upper' is a required property",
+          "pointer": "/payload/uncertainty",
+          "row": 2
+        },
+        {
+          "message": "'SEMANTIC_SECONDS' is not one of ['SOURCE_PTS', 'NORMALIZED_PTS', 'TIMELINE', 'TECHNICAL_WINDOW']",
+          "pointer": "/payload/time_domain",
+          "row": 2
+        }
+      ],
+      "pass": false,
+      "rows": 48
+    },
+    "metrics.json": {
+      "error_count": 13,
+      "errors": [
+        {
+          "message": "'absent_query_diagnostic.metadata' does not match '^[a-z0-9][a-z0-9_-]{0,127}$'",
+          "pointer": "/metrics/0/metric_id"
+        },
+        {
+          "message": "'absent_query_diagnostic.semantic' does not match '^[a-z0-9][a-z0-9_-]{0,127}$'",
+          "pointer": "/metrics/1/metric_id"
+        },
+        {
+          "message": "'family_hit_at_10.metadata.appearance' does not match '^[a-z0-9][a-z0-9_-]{0,127}$'",
+          "pointer": "/metrics/2/metric_id"
+        },
+        {
+          "message": "'family_hit_at_10.metadata.interaction' does not match '^[a-z0-9][a-z0-9_-]{0,127}$'",
+          "pointer": "/metrics/3/metric_id"
+        },
+        {
+          "message": "'family_hit_at_10.metadata.scene_composition_camera_movement' does not match '^[a-z0-9][a-z0-9_-]{0,127}$'",
+          "pointer": "/metrics/4/metric_id"
+        },
+        {
+          "message": "'family_hit_at_10.metadata.visible_action' does not match '^[a-z0-9][a-z0-9_-]{0,127}$'",
+          "pointer": "/metrics/5/metric_id"
+        },
+        {
+          "message": "'family_hit_at_10.semantic.appearance' does not match '^[a-z0-9][a-z0-9_-]{0,127}$'",
+          "pointer": "/metrics/6/metric_id"
+        },
+        {
+          "message": "'family_hit_at_10.semantic.interaction' does not match '^[a-z0-9][a-z0-9_-]{0,127}$'",
+          "pointer": "/metrics/7/metric_id"
+        },
+        {
+          "message": "'family_hit_at_10.semantic.scene_composition_camera_movement' does not match '^[a-z0-9][a-z0-9_-]{0,127}$'",
+          "pointer": "/metrics/8/metric_id"
+        },
+        {
+          "message": "'family_hit_at_10.semantic.visible_action' does not match '^[a-z0-9][a-z0-9_-]{0,127}$'",
+          "pointer": "/metrics/9/metric_id"
+        },
+        {
+          "message": "'hit_at_10.metadata' does not match '^[a-z0-9][a-z0-9_-]{0,127}$'",
+          "pointer": "/metrics/10/metric_id"
+        },
+        {
+          "message": "'hit_at_10.semantic' does not match '^[a-z0-9][a-z0-9_-]{0,127}$'",
+          "pointer": "/metrics/11/metric_id"
+        }
+      ],
+      "pass": false
+    },
+    "policy_decisions.jsonl": {
+      "error_count": 0,
+      "errors": [],
+      "pass": true,
+      "rows": 2
+    },
+    "queries.jsonl": {
+      "error_count": 0,
+      "errors": [],
+      "pass": true,
+      "rows": 40
+    },
+    "ranked_candidates.jsonl": {
+      "error_count": 256,
+      "errors": [
+        {
+          "message": "Additional properties are not allowed ('arm_id', 'end', 'input_artifact_refs', 'mapping_ref', 'origin', 'revision_id', 'start', 'time_base', 'window_id' were unexpected)",
+          "pointer": "/payload",
+          "row": 0
+        },
+        {
+          "message": "Additional properties are not allowed ('arm_id', 'end', 'input_artifact_refs', 'mapping_ref', 'origin', 'revision_id', 'start', 'time_base', 'window_id' were unexpected)",
+          "pointer": "/payload",
+          "row": 1
+        },
+        {
+          "message": "Additional properties are not allowed ('arm_id', 'end', 'input_artifact_refs', 'mapping_ref', 'origin', 'revision_id', 'start', 'time_base', 'window_id' were unexpected)",
+          "pointer": "/payload",
+          "row": 2
+        },
+        {
+          "message": "Additional properties are not allowed ('arm_id', 'end', 'input_artifact_refs', 'mapping_ref', 'origin', 'revision_id', 'start', 'time_base', 'window_id' were unexpected)",
+          "pointer": "/payload",
+          "row": 3
+        },
+        {
+          "message": "Additional properties are not allowed ('arm_id', 'end', 'input_artifact_refs', 'mapping_ref', 'origin', 'revision_id', 'start', 'time_base', 'window_id' were unexpected)",
+          "pointer": "/payload",
+          "row": 4
+        },
+        {
+          "message": "Additional properties are not allowed ('arm_id', 'end', 'input_artifact_refs', 'mapping_ref', 'origin', 'revision_id', 'start', 'time_base', 'window_id' were unexpected)",
+          "pointer": "/payload",
+          "row": 5
+        },
+        {
+          "message": "Additional properties are not allowed ('arm_id', 'end', 'input_artifact_refs', 'mapping_ref', 'origin', 'revision_id', 'start', 'time_base', 'window_id' were unexpected)",
+          "pointer": "/payload",
+          "row": 6
+        },
+        {
+          "message": "Additional properties are not allowed ('arm_id', 'end', 'input_artifact_refs', 'mapping_ref', 'origin', 'revision_id', 'start', 'time_base', 'window_id' were unexpected)",
+          "pointer": "/payload",
+          "row": 7
+        },
+        {
+          "message": "Additional properties are not allowed ('arm_id', 'end', 'input_artifact_refs', 'mapping_ref', 'origin', 'revision_id', 'start', 'time_base', 'window_id' were unexpected)",
+          "pointer": "/payload",
+          "row": 8
+        },
+        {
+          "message": "Additional properties are not allowed ('arm_id', 'end', 'input_artifact_refs', 'mapping_ref', 'origin', 'revision_id', 'start', 'time_base', 'window_id' were unexpected)",
+          "pointer": "/payload",
+          "row": 9
+        },
+        {
+          "message": "Additional properties are not allowed ('arm_id', 'end', 'input_artifact_refs', 'mapping_ref', 'origin', 'revision_id', 'start', 'time_base', 'window_id' were unexpected)",
+          "pointer": "/payload",
+          "row": 10
+        },
+        {
+          "message": "Additional properties are not allowed ('arm_id', 'end', 'input_artifact_refs', 'mapping_ref', 'origin', 'revision_id', 'start', 'time_base', 'window_id' were unexpected)",
+          "pointer": "/payload",
+          "row": 11
+        }
+      ],
+      "pass": false,
+      "rows": 256
+    },
+    "run_manifest.json": {
+      "error_count": 56,
+      "errors": [
+        {
+          "message": "Additional properties are not allowed ('baseline_digest', 'corpus_kind', 'evidence_class', 'evidence_class_boundary', 'frozen_input', 'frozen_input_digests', 'gold_version_digest', 'host_sandbox_observation', 'inventory_digest', 'judgments_digest', 'label_isolation', 'label_version', 'media_measurement_origin', 'media_measurements', 'media_tools', 'metric_snapshot', 'metrics_digest', 'model_processor_digest', 'query_version', 'query_version_digest', 'ranking_digest', 'replay_comparison', 'representation_digests', 'review_input', 'run_decision', 'sample_manifest_digest', 'sandbox_observation_source', 'selected_streams', 'spec_digest', 'split_digest', 'split_version', 'stage_inputs', 'synthetic_input', 'target_counts', 'threshold_digest', 'windows' were unexpected)",
+          "pointer": "/"
+        },
+        {
+          "message": "Additional properties are not allowed ('reviewer_ids' was unexpected)",
+          "pointer": "/blinding"
+        },
+        {
+          "message": "'source_manifest.json' does not match '^[a-z0-9][a-z0-9_-]{0,127}$'",
+          "pointer": "/artifact_envelopes/0/artifact_type"
+        },
+        {
+          "message": "'discovery_authorizations.jsonl' does not match '^[a-z0-9][a-z0-9_-]{0,127}$'",
+          "pointer": "/artifact_envelopes/1/artifact_type"
+        },
+        {
+          "message": "'source_manifest.json' does not match '^[a-z0-9][a-z0-9_-]{0,127}$'",
+          "pointer": "/artifact_envelopes/1/input_artifact_refs/0/artifact_type"
+        },
+        {
+          "message": "'policy_decisions.jsonl' does not match '^[a-z0-9][a-z0-9_-]{0,127}$'",
+          "pointer": "/artifact_envelopes/2/artifact_type"
+        },
+        {
+          "message": "'split_manifest.json' does not match '^[a-z0-9][a-z0-9_-]{0,127}$'",
+          "pointer": "/artifact_envelopes/3/artifact_type"
+        },
+        {
+          "message": "'source_manifest.json' does not match '^[a-z0-9][a-z0-9_-]{0,127}$'",
+          "pointer": "/artifact_envelopes/3/input_artifact_refs/0/artifact_type"
+        },
+        {
+          "message": "'queries.jsonl' does not match '^[a-z0-9][a-z0-9_-]{0,127}$'",
+          "pointer": "/artifact_envelopes/4/artifact_type"
+        },
+        {
+          "message": "'split_manifest.json' does not match '^[a-z0-9][a-z0-9_-]{0,127}$'",
+          "pointer": "/artifact_envelopes/4/input_artifact_refs/0/artifact_type"
+        },
+        {
+          "message": "'gold_events.jsonl' does not match '^[a-z0-9][a-z0-9_-]{0,127}$'",
+          "pointer": "/artifact_envelopes/5/artifact_type"
+        },
+        {
+          "message": "'queries.jsonl' does not match '^[a-z0-9][a-z0-9_-]{0,127}$'",
+          "pointer": "/artifact_envelopes/5/input_artifact_refs/0/artifact_type"
+        }
+      ],
+      "pass": false
+    },
+    "runtime_and_failure_ledger.json": {
+      "error_count": 4,
+      "errors": [
+        {
+          "message": "Additional properties are not allowed ('decision', 'outcome' were unexpected)",
+          "pointer": "/events/0"
+        },
+        {
+          "message": "Additional properties are not allowed ('decision', 'outcome' were unexpected)",
+          "pointer": "/events/1"
+        },
+        {
+          "message": "Additional properties are not allowed ('decision', 'outcome' were unexpected)",
+          "pointer": "/events/2"
+        },
+        {
+          "message": "Additional properties are not allowed ('decision', 'outcome' were unexpected)",
+          "pointer": "/events/3"
+        }
+      ],
+      "pass": false
+    },
+    "source_manifest.json": {
+      "error_count": 6,
+      "errors": [
+        {
+          "message": "Additional properties are not allowed ('records', 'revision_ids' were unexpected)",
+          "pointer": "/"
+        },
+        {
+          "message": "'record_id' is a required property",
+          "pointer": "/"
+        },
+        {
+          "message": "'record_type' is a required property",
+          "pointer": "/"
+        },
+        {
+          "message": "'record_schema_version' is a required property",
+          "pointer": "/"
+        },
+        {
+          "message": "'record_digest' is a required property",
+          "pointer": "/"
+        },
+        {
+          "message": "'payload' is a required property",
+          "pointer": "/"
+        }
+      ],
+      "pass": false
+    },
+    "split_manifest.json": {
+      "error_count": 6,
+      "errors": [
+        {
+          "message": "Additional properties are not allowed ('records' was unexpected)",
+          "pointer": "/"
+        },
+        {
+          "message": "'record_id' is a required property",
+          "pointer": "/"
+        },
+        {
+          "message": "'record_type' is a required property",
+          "pointer": "/"
+        },
+        {
+          "message": "'record_schema_version' is a required property",
+          "pointer": "/"
+        },
+        {
+          "message": "'record_digest' is a required property",
+          "pointer": "/"
+        },
+        {
+          "message": "'payload' is a required property",
+          "pointer": "/"
+        }
+      ],
+      "pass": false
+    },
+    "window_judgments.jsonl": {
+      "error_count": 0,
+      "errors": [],
+      "pass": true,
+      "rows": 384
+    },
+    "window_sample_manifest.jsonl": {
+      "error_count": 64,
+      "errors": [
+        {
+          "message": "Additional properties are not allowed ('source_frame_identity', 'stream_index' were unexpected)",
+          "pointer": "/payload",
+          "row": 0
+        },
+        {
+          "message": "'SUCCEEDED' is not one of ['PLANNED', 'SELECTED', 'FAILED', 'OMITTED', 'QUARANTINED', 'EMPTY']",
+          "pointer": "/payload/coverage_status",
+          "row": 0
+        },
+        {
+          "message": "Additional properties are not allowed ('source_frame_identity', 'stream_index' were unexpected)",
+          "pointer": "/payload",
+          "row": 1
+        },
+        {
+          "message": "'SUCCEEDED' is not one of ['PLANNED', 'SELECTED', 'FAILED', 'OMITTED', 'QUARANTINED', 'EMPTY']",
+          "pointer": "/payload/coverage_status",
+          "row": 1
+        },
+        {
+          "message": "Additional properties are not allowed ('source_frame_identity', 'stream_index' were unexpected)",
+          "pointer": "/payload",
+          "row": 2
+        },
+        {
+          "message": "'SUCCEEDED' is not one of ['PLANNED', 'SELECTED', 'FAILED', 'OMITTED', 'QUARANTINED', 'EMPTY']",
+          "pointer": "/payload/coverage_status",
+          "row": 2
+        },
+        {
+          "message": "Additional properties are not allowed ('source_frame_identity', 'stream_index' were unexpected)",
+          "pointer": "/payload",
+          "row": 3
+        },
+        {
+          "message": "'SUCCEEDED' is not one of ['PLANNED', 'SELECTED', 'FAILED', 'OMITTED', 'QUARANTINED', 'EMPTY']",
+          "pointer": "/payload/coverage_status",
+          "row": 3
+        },
+        {
+          "message": "Additional properties are not allowed ('source_frame_identity', 'stream_index' were unexpected)",
+          "pointer": "/payload",
+          "row": 4
+        },
+        {
+          "message": "'SUCCEEDED' is not one of ['PLANNED', 'SELECTED', 'FAILED', 'OMITTED', 'QUARANTINED', 'EMPTY']",
+          "pointer": "/payload/coverage_status",
+          "row": 4
+        },
+        {
+          "message": "Additional properties are not allowed ('source_frame_identity', 'stream_index' were unexpected)",
+          "pointer": "/payload",
+          "row": 5
+        },
+        {
+          "message": "'SUCCEEDED' is not one of ['PLANNED', 'SELECTED', 'FAILED', 'OMITTED', 'QUARANTINED', 'EMPTY']",
+          "pointer": "/payload/coverage_status",
+          "row": 5
+        }
+      ],
+      "pass": false,
+      "rows": 32
+    }
+  },
+  "ffprobe": "ffprobe version 9.0.2 Copyright (c) 2007-2026 the FFmpeg developers",
+  "python": "3.11.9 (v3.11.9:de54cf5be3, Apr  2 2024, 07:12:50) [Clang 13.0.0 (clang-1300.0.29.30)]",
+  "report_returncode": 20,
+  "report_returncode_expected_20": true,
+  "stages": [
+    {
+      "returncode": 0,
+      "stage": "prepare",
+      "stderr_tail": "",
+      "stdout_tail": "{\"command\": \"prepare\", \"evidence_state\": \"MEASURED\", \"run_id\": \"run_media_schema_baseline\", \"status\": \"SUCCEEDED\"}\n"
+    },
+    {
+      "returncode": 0,
+      "stage": "inventory",
+      "stderr_tail": "",
+      "stdout_tail": "{\"command\": \"inventory\", \"evidence_state\": \"MEASURED\", \"run_id\": \"run_media_schema_baseline\", \"status\": \"SUCCEEDED\"}\n"
+    },
+    {
+      "returncode": 0,
+      "stage": "split",
+      "stderr_tail": "",
+      "stdout_tail": "{\"command\": \"split\", \"evidence_state\": \"MEASURED\", \"run_id\": \"run_media_schema_baseline\", \"status\": \"SUCCEEDED\"}\n"
+    },
+    {
+      "returncode": 0,
+      "stage": "label",
+      "stderr_tail": "",
+      "stdout_tail": "{\"command\": \"label\", \"evidence_state\": \"MEASURED\", \"run_id\": \"run_media_schema_baseline\", \"status\": \"SUCCEEDED\"}\n"
+    },
+    {
+      "returncode": 0,
+      "stage": "preflight",
+      "stderr_tail": "",
+      "stdout_tail": "{\"command\": \"preflight\", \"evidence_state\": \"MEASURED\", \"host_sandbox_observation\": \"NOT_OBSERVED\", \"run_id\": \"run_media_schema_baseline\", \"status\": \"SUCCEEDED\"}\n"
+    },
+    {
+      "returncode": 0,
+      "stage": "extract",
+      "stderr_tail": "",
+      "stdout_tail": "{\"command\": \"extract\", \"evidence_state\": \"MEASURED\", \"run_id\": \"run_media_schema_baseline\", \"status\": \"SUCCEEDED\"}\n"
+    },
+    {
+      "returncode": 0,
+      "stage": "embed",
+      "stderr_tail": "",
+      "stdout_tail": "{\"command\": \"embed\", \"evidence_state\": \"MEASURED\", \"run_id\": \"run_media_schema_baseline\", \"status\": \"SUCCEEDED\"}\n"
+    },
+    {
+      "returncode": 0,
+      "stage": "rank",
+      "stderr_tail": "",
+      "stdout_tail": "{\"command\": \"rank\", \"evidence_state\": \"MEASURED\", \"run_id\": \"run_media_schema_baseline\", \"status\": \"SUCCEEDED\"}\n"
+    },
+    {
+      "returncode": 0,
+      "stage": "evaluate",
+      "stderr_tail": "",
+      "stdout_tail": "{\"command\": \"evaluate\", \"evidence_state\": \"MEASURED\", \"run_id\": \"run_media_schema_baseline\", \"status\": \"SUCCEEDED\"}\n"
+    },
+    {
+      "returncode": 20,
+      "stage": "report",
+      "stderr_tail": "",
+      "stdout_tail": "{\"command\": \"report\", \"evidence_state\": \"MEASURED\", \"gate_decision\": \"NOT_RUN\", \"run_id\": \"run_media_schema_baseline\", \"status\": \"NOT_RUN\", \"stop_reason\": \"NOT_RUN\"}\n"
+    }
+  ],
+  "verifier_returncode": 30,
+  "verifier_stderr": "",
+  "verifier_stdout": "source_manifest.json=FAIL\ndiscovery_authorizations.jsonl=PASS\npolicy_decisions.jsonl=PASS\nsplit_manifest.json=FAIL\nqueries.jsonl=PASS\ngold_events.jsonl=FAIL\nwindow_judgments.jsonl=PASS\nwindow_sample_manifest.jsonl=FAIL\nrun_manifest.json=FAIL\nranked_candidates.jsonl=FAIL\nruntime_and_failure_ledger.json=FAIL\nmetrics.json=FAIL\ngate_decision.md=PASS\nschema_payloads=FAIL:source_manifest.json\n"
+}
