@@ -201,3 +201,18 @@ execution.py are docstrings stating that torch/transformers are never imported.
 CMD: git status --porcelain
 RESULT: only "?? docs/agent-runs/run-20261025-gate0-d1-lane-a/reviews/" — not created by
 this lane; left untracked and uncommitted.
+
+## S5 RED — manifest evidence honesty / locator hardening / declaration quota (R2 F2)
+
+Added to tests/gate0/media/test_authorized_local_d1_declaration.py: closed observed-field
+vocabulary, refusal of non-NOT_OBSERVED observed evidence_state, refusal of observed
+identity that the declaration did not declare, unknown observed field refusal, declared
+identity projection without observation (observation copies nothing), backslash/control
+character locator refusal, and >2 MiB declaration refusal before JSON parse. The existing
+observed-seam test was corrected: a matched observation only cross-checks declared
+identity and never promotes evidence_state or copies observed values.
+
+CMD: PYTHONPATH=src:experiments:scripts /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest tests/gate0/media/test_authorized_local_d1_declaration.py -q
+RESULT: collection error (expected RED signature: COLLECTION_ERROR)
+  ImportError: cannot import name 'AUTHORIZED_MANIFEST_OBSERVED_FIELDS' from
+  'gate0.media_experiment'

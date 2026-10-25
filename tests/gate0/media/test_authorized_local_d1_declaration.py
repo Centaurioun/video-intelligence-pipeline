@@ -29,6 +29,7 @@ from gate0.media_experiment import (
     AUTHORIZED_CORPUS_KIND,
     AUTHORIZED_CORPUS_SCHEMA_VERSION,
     AUTHORIZED_EXECUTION_BLOCKERS,
+    AUTHORIZED_MANIFEST_OBSERVED_FIELDS,
     AuthorizedLocalError,
     build_source_manifest_from_declaration,
     load_authorized_local_declaration,
@@ -378,13 +379,18 @@ def test_manifest_observed_seam_requires_matching_declared_identity(tmp_path):
     records = build_source_manifest_from_declaration(
         corpus=corpus,
         observed=[{"revision_id": "rev_eval_alpha", "content_id": "content_rev_eval_alpha",
-                   "byte_count": 10, "content_sha256": digest, "evidence_state": "MEASURED"}],
+                   "byte_count": 10, "content_sha256": digest,
+                   "evidence_state": "NOT_OBSERVED"}],
     )
     first = records[0]
-    assert first["evidence_state"] == "MEASURED"
+    # A matched observation may only cross-check the declared identity; the
+    # manifest remains a declaration projection and is never promoted.
+    assert first["evidence_state"] == "NOT_OBSERVED"
     assert first["byte_count"] == 10
     assert first["content_sha256"] == digest
     assert records[1]["evidence_state"] == "NOT_OBSERVED"
+    # Identical to the no-observation projection: observation copies nothing.
+    assert records == build_source_manifest_from_declaration(corpus=corpus)
 
     with pytest.raises(AuthorizedLocalError) as excinfo:
         build_source_manifest_from_declaration(
@@ -461,3 +467,98 @@ def test_invalid_capture_fails_closed(captured, tmp_path):
     with pytest.raises(media_experiment.MediaInputError) as excinfo:
         validate_measured_window_extent(revision=revision, captured=captured)
     assert excinfo.value.reason == "INVALID_WINDOW_COVERAGE"
+
+# ---------------------------------------------------------------------------
+# S5: manifest evidence honesty, locator hardening, declaration size quota
+# ---------------------------------------------------------------------------
+
+def test_manifest_observed_fields_are_a_closed_vocabulary():
+    assert AUTHORIZED_MANIFEST_OBSERVED_FIELDS == frozenset(
+        {"revision_id", "content_id", "byte_count", "content_sha256", "evidence_state"})
+
+
+def test_manifest_refuses_observed_evidence_state_other_than_not_observed(tmp_path):
+    corpus = load_authorized_local_declaration(_write(tmp_path, _declaration()))
+    with pytest.raises(AuthorizedLocalError) as excinfo:
+        build_source_manifest_from_declaration(
+            corpus=corpus,
+            observed=[{"revision_id": "rev_eval_alpha", "evidence_state": "MEASURED"}])
+    assert excinfo.value.reason == "AUTHORIZED_CORPUS_OBSERVED_EVIDENCE_CLASS_NOT_OBSERVED"
+
+    with pytest.raises(AuthorizedLocalError) as excinfo:
+        build_source_manifest_from_declaration(
+            corpus=corpus,
+            observed=[{"revision_id": "rev_eval_alpha", "evidence_state": "VISUALLY_OBSERVED"}])
+    assert excinfo.value.reason == "AUTHORIZED_CORPUS_OBSERVED_EVIDENCE_CLASS_NOT_OBSERVED"
+
+
+def test_manifest_refuses_observed_identity_that_was_not_declared(tmp_path):
+    corpus = load_authorized_local_declaration(_write(tmp_path, _declaration()))
+    with pytest.raises(AuthorizedLocalError) as excinfo:
+        build_source_manifest_from_declaration(
+            corpus=corpus,
+            observed=[{"revision_id": "rev_eval_alpha", "byte_count": 12}])
+    assert excinfo.value.reason == "AUTHORIZED_CORPUS_OBSERVED_IDENTITY_UNDECLARED"
+
+    with pytest.raises(AuthorizedLocalError) as excinfo:
+        build_source_manifest_from_declaration(
+            corpus=corpus,
+            observed=[{"revision_id": "rev_eval_alpha", "content_sha256": "a" * 64}])
+    assert excinfo.value.reason == "AUTHORIZED_CORPUS_OBSERVED_IDENTITY_UNDECLARED"
+
+
+def test_manifest_refuses_unknown_observed_field(tmp_path):
+    corpus = load_authorized_local_declaration(_write(tmp_path, _declaration()))
+    with pytest.raises(AuthorizedLocalError) as excinfo:
+        build_source_manifest_from_declaration(
+            corpus=corpus,
+            observed=[{"revision_id": "rev_eval_alpha", "duration_seconds": 4.0}])
+    assert excinfo.value.reason == "AUTHORIZED_CORPUS_OBSERVED_FIELD_UNKNOWN"
+
+
+def test_manifest_declared_identity_is_projected_without_observation(tmp_path, monkeypatch):
+    _guard_declared_sources(tmp_path, monkeypatch)
+    digest = "c" * 64
+    document = _declaration()
+    document["revisions"][0]["declared_byte_count"] = 4096
+    document["revisions"][0]["declared_content_sha256"] = digest
+    corpus = load_authorized_local_declaration(_write(tmp_path, document))
+
+    records = build_source_manifest_from_declaration(corpus=corpus)
+    assert records[0]["byte_count"] == 4096
+    assert records[0]["content_sha256"] == digest
+    assert all(record["evidence_state"] == "NOT_OBSERVED" for record in records)
+    assert records[1]["byte_count"] is None
+    assert records[1]["content_sha256"] is None
+
+
+@pytest.mark.parametrize("locator", [
+    "media\\alpha.mp4",
+    "media/alpha.mp4\x00",
+    "media/alpha.mp4\n",
+    "media/alpha.mp4\t",
+    "media/alpha.mp4\r",
+])
+def test_locator_rejects_backslash_and_control_characters(tmp_path, locator):
+    path = _write(tmp_path, _declaration(revisions=[
+        _revision("rev_eval_alpha", locator=locator),
+        _revision("rev_eval_beta"),
+        _revision("rev_dev_probe", split="DEVELOPMENT", window_count=1),
+    ]))
+    with pytest.raises(AuthorizedLocalError) as excinfo:
+        load_authorized_local_declaration(path)
+    assert excinfo.value.reason == "AUTHORIZED_CORPUS_LOCATOR_INVALID"
+
+
+def test_declaration_size_quota_fails_closed_before_json_parse(tmp_path, monkeypatch):
+    path = _write(tmp_path, b"{" + b" " * (media_experiment.AUTHORIZED_DECLARATION_MAX_BYTES + 1))
+    size = path.stat().st_size
+
+    def forbidden_loads(*args, **kwargs):
+        raise AssertionError("declaration over quota must not be parsed")
+
+    monkeypatch.setattr(media_experiment.json, "loads", forbidden_loads)
+    with pytest.raises(AuthorizedLocalError) as excinfo:
+        load_authorized_local_declaration(path)
+    assert excinfo.value.reason == "AUTHORIZED_CORPUS_DECLARATION_TOO_LARGE"
+    assert excinfo.value.detail == str(size)
