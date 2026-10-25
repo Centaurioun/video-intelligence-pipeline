@@ -141,6 +141,20 @@
           "tests/gate0/unit/test_evidence_boundary.py",
           "tests/gate0/unit/test_evidence_projection.py"
         ],
+        "read_only_conflict_audit": {
+          "disposition": "KEEP_UNRECONCILED; seven source/test paths are contract-coupled; no evidence-backed whole-file winner or clean composition; focused contract review and controller disposition required before A03 write grant.",
+          "conflict_blobs": {
+            "src/gate0/feasibility/macos_stage_b_evidence_boundary.py": {"main": "309fa7436d61ff3c48bbc532280ccf2577bb82ce", "candidate": "bbf0f5b95bf6c21bda7cbda6850c222b67d68f83"},
+            "src/gate0/feasibility/macos_stage_b_evidence_constants.py": {"main": "ae684e98223c5de3c13da3f8aa9d47659af546f7", "candidate": "26fa8c71ed754af0a946bc119b5a49a0009445bf"},
+            "src/gate0/feasibility/macos_stage_b_evidence_projection.py": {"main": "a4c00ba984d0950a0686a6fbcc0bd8ef28598ce2", "candidate": "fb370349d2e1652adc1eb56ccd9f1dedbe41fbd0"},
+            "tests/gate0/unit/evidence_dag_fixtures.py": {"main": "dd5666c369acafdef9ffd18280e80be0bd88b4b5", "candidate": "42f9d1ce2e5b29a7e0081acab4f24937a24c0638"},
+            "tests/gate0/unit/evidence_dag_interface_manifest.py": {"main": "00feb4740b6d21e49b4340bf4b4b3443a9e2020c", "candidate": "d9faf16241ea92bb0c3d3e45d4c9700bba651845"},
+            "tests/gate0/unit/test_evidence_boundary.py": {"main": "9113a6ee14cb7f2a8b3235da74f86dee71690649", "candidate": "35b7091f4771d725dfb5710d53c5600a757d5bc1"},
+            "tests/gate0/unit/test_evidence_projection.py": {"main": "b6fd06d73d8ef9984d105402793598a7b160e052", "candidate": "6a8c001eda81cc7dd395fe1dbc0952f62b9b47cc"}
+          },
+          "observed_themes": "Candidate projection drops SignedImageProjection-related fields and evidence handling while current main retains richer types and imports the boundary interface.",
+          "source": "read-only conflict audit; no files edited and no tests or merges performed"
+        },
         "prior_preflight_base": "d6309b247a4336c65484d00c3c5a530aa7c3fe64",
         "prior_materialization_commit": "7c6e84ccd40b88f7172ee8969076824a738fe21c",
         "prior_materialization_is_current_main_descendant": false,

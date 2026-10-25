@@ -73,6 +73,18 @@
     "C04_candidate_is_ancestor_of_B05_candidate": false,
     "disposition": "No automatic merge or source-path resolution. Reconcile each exact conflict and B05 coordinator output before C05 write grant."
   },
+  "read_only_conflict_audit": {
+    "disposition": "Do not assign these semantic conflict resolutions to C05. The branches differ in source snapshot and mutation safeguards, vector sizing/storage, CLI scope, coordinator authorization/orchestration, retrieval interfaces, and test coverage. Establish a controlled contract/base successor and authorized integrator, then rederive conflicts.",
+    "conflict_blobs": {
+      "experiments/persistent_local_index/indexer.py": {"main": "c2a9b0a0aa028e33ece1437c4880b0bfb9fb7f69", "candidate": "f5c936dc039890ad6411cde7218a82e0a2879dd7"},
+      "experiments/persistent_local_index/tests/test_storage.py": {"main": "14cb9182a7009efcf0768af1fb9083842f87b4b6", "candidate": "c15d54d605c9ad6bdcca29f8c34c230003378bba"},
+      "src/vip_fvs/cli.py": {"main": "c1d0581734ba3bb58248739cd8b8a5524079b507", "candidate": "ac9a0fecd8b1c9ac85001bfa0ef0c4eca1508fb3"},
+      "src/vip_fvs/coordinator.py": {"main": "1696b31afc58d83269389f025759b2ef7dba7670", "candidate": "e8c2144935770b642baca22f1ef9a8e688ceba2f"},
+      "src/vip_fvs/retrieval_adapter.py": {"main": "0f0268d83da4ff6c06c45ad54d85070071d6e155", "candidate": "348bf9979e5c2e0a77e338e7cb5ff84910db2ad6"},
+      "tests/vip_fvs/integration/test_product_index_query.py": {"main": "2fa63118647fc733e191e3878f7bdc3c326e2376", "candidate": "d3be19666773cfce910dc343f30fd4605bd48809"}
+    },
+    "source": "read-only conflict audit; no files edited and no tests or merges performed"
+  },
   "launch_bindings": {
     "overlay_ref": null,
     "branch": null,
