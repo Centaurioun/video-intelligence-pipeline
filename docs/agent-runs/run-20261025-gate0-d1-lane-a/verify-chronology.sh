@@ -31,6 +31,9 @@ S4_FILES="tests/gate0/unit/test_authorized_local_d1_model_seam.py"
 S5_FILES="$S2_FILES"
 S6_FILES="$S3_FILES"
 S7_FILES="$S3_FILES $S4_FILES"
+S8_FILES="$S3_FILES"
+S9_FILES="$S2_FILES"
+S10_FILES="$S2_FILES"
 
 failures=0
 printf '%-11s %-5s %-6s %-3s %-7s %-7s %-18s %s\n' SHA SLICE KIND RC PASSED FAILED SIGNATURE VERDICT
@@ -53,6 +56,12 @@ for sha in $(git rev-list --reverse --topo-order "$BASE..HEAD"); do
     *"GREEN - S6"*) slice=S6; kind=GREEN; files="$S6_FILES" ;;
     *"RED - S7"*)   slice=S7; kind=RED;   files="$S7_FILES" ;;
     *"GREEN - S7"*) slice=S7; kind=GREEN; files="$S7_FILES" ;;
+    *"RED - S8"*)   slice=S8; kind=RED;   files="$S8_FILES" ;;
+    *"GREEN - S8"*) slice=S8; kind=GREEN; files="$S8_FILES" ;;
+    *"RED - S9"*)   slice=S9; kind=RED;   files="$S9_FILES" ;;
+    *"GREEN - S9"*) slice=S9; kind=GREEN; files="$S9_FILES" ;;
+    *"RED - S10"*)  slice=S10; kind=RED;  files="$S10_FILES" ;;
+    *"GREEN - S10"*) slice=S10; kind=GREEN; files="$S10_FILES" ;;
     *) continue ;;
   esac
   git checkout -q --detach "$sha" || { echo "FATAL: checkout $sha failed" >&2; exit 2; }
