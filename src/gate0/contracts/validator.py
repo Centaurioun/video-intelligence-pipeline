@@ -171,6 +171,18 @@ def _validate_envelope_refs(candidate: Mapping[str, Any], envs: Mapping[str, Map
                 _fail("unresolved or wrong-digest artifact reference")
 
 
+def _source_revision_ids(source: Mapping[str, Any]) -> tuple[str, ...]:
+    """Resolve the canonical source revision inventory (source_manifest owner)."""
+    revisions = _get(source, "revision_ids")
+    if revisions is None and isinstance(source.get("source_records"), Sequence):
+        revisions = [_get(_record_payload(row), "revision_id") for row in source["source_records"]]
+    if revisions is None:
+        revisions = [r.get("revision_id") for r in _rows(source.get("records", source))] if "records" in source else [source.get("revision_id")]
+    if not isinstance(revisions, Sequence) or isinstance(revisions, (str, bytes, bytearray)) or not revisions:
+        _fail("source manifest revision inventory is empty")
+    return tuple(_id(v, "revision_id") for v in revisions)
+
+
 def _validate_discovery(candidate: Mapping[str, Any]) -> None:
     source = _record_payload(candidate["source_manifest.json"])
     policies = _rows(candidate["policy_decisions.jsonl"])
@@ -198,14 +210,7 @@ def _validate_discovery(candidate: Mapping[str, Any]) -> None:
     if tuple(allowed or ()) != DISCOVERY_TYPES:
         _fail("discovery policy allowed artifact types mismatch")
 
-    revisions = _get(source, "revision_ids")
-    if revisions is None and isinstance(source.get("source_records"), Sequence):
-        revisions = [_get(_record_payload(row), "revision_id") for row in source["source_records"]]
-    if revisions is None:
-        revisions = [r.get("revision_id") for r in _rows(source.get("records", source))] if "records" in source else [source.get("revision_id")]
-    if not isinstance(revisions, Sequence) or isinstance(revisions, (str, bytes, bytearray)) or not revisions:
-        _fail("source manifest revision inventory is empty")
-    revision_tuple = tuple(_id(v, "revision_id") for v in revisions)
+    revision_tuple = _source_revision_ids(source)
     scope = _get(decision, "revision_scope")
     if tuple(scope or ()) != revision_tuple:
         _fail("discovery policy revision scope mismatch")
@@ -306,13 +311,17 @@ def _validate_semantic_closure(candidate: Mapping[str, Any], envs: Mapping[str, 
 
     sampling = _rows(candidate["window_sample_manifest.jsonl"])
     slots: set[str] = set(); ticks: set[tuple[Any, Any]] = set()
+    sampling_windows: set[str] = set()
     for row in sampling:
         target = _id(row.get("target_id"), "target_id")
         key = (row.get("window_id"), row.get("tick"))
         if target in slots or key in ticks:
             _fail("duplicate target slot")
         slots.add(target); ticks.add(key)
+        if row.get("window_id") is not None:
+            sampling_windows.add(_id(row.get("window_id"), "sample_target window_id"))
     run = _record_payload(candidate["run_manifest.json"])
+    source_revisions = set(_source_revision_ids(_record_payload(candidate["source_manifest.json"])))
     reps = run.get("representations", [])
     ranked = _rows(candidate["ranked_candidates.jsonl"])
     judgments = _rows(candidate["window_judgments.jsonl"])
@@ -348,6 +357,10 @@ def _validate_semantic_closure(candidate: Mapping[str, Any], envs: Mapping[str, 
         if representation_id in rep_by_id:
             _fail("duplicate representation id")
         rep_by_id[representation_id] = rep
+        # A representation joins a source revision, a technical window and the
+        # sampling manifest.  The revision identity is owned by source_manifest.
+        if _id(rep.get("revision_id"), "representation revision_id") not in source_revisions:
+            _fail("representation revision_id does not resolve to source_manifest")
         if rep.get("pooling") != "MEAN_TARGET_SLOTS" or rep.get("accumulation_order") != "target_tick_ascending_serial":
             _fail("representation target-slot declaration mismatch")
         if rep.get("sampling_manifest_digest") != sampling_digest:
@@ -359,11 +372,20 @@ def _validate_semantic_closure(candidate: Mapping[str, Any], envs: Mapping[str, 
         if candidate_id in candidate_ids:
             _fail("duplicate ranked candidate id")
         candidate_ids.add(candidate_id)
+    ranked_arms: set[str] = set()
     for row in ranked:
         arm_id = _id(row.get("arm_id"), "arm_id")
         kind = arms.get(arm_id)
         if kind is None:
             _fail("unknown arm id")
+        ranked_arms.add(arm_id)
+        # F2/D8-3: window_id is the sole technical-coordinate join.  The
+        # canonical owner is window_sample_manifest.jsonl, not run_manifest.windows
+        # (an optional projection of SUCCEEDED rows only).  Any coverage_status
+        # makes a window valid, so failed/omitted sampling still resolves here.
+        window_id = _id(row.get("window_id"), "ranked candidate window_id")
+        if window_id not in sampling_windows:
+            _fail("ranked candidate window_id does not resolve to window_sample_manifest")
         if kind == "embedding":
             representation_id = _id(row.get("representation_id"), "ranked candidate representation_id")
             rep = rep_by_id.get(representation_id)
@@ -379,11 +401,22 @@ def _validate_semantic_closure(candidate: Mapping[str, Any], envs: Mapping[str, 
                 _fail("ranked candidate representation is not SUCCEEDED")
         elif "representation_id" in row or row.get("representation_id") is not None:
             _fail("metadata-floor candidate must not declare representation_id")
+    # F3/D8-1: the producer emits both configured D03 arms at prepare time and
+    # the rank stage always scores both, so a non-empty ranked artifact must
+    # carry at least one row per declared arm.  Pre-ranking runs (empty
+    # ranked_candidates and window_judgments) are exempt.
+    if ranked:
+        missing_arms = sorted(set(arms) - ranked_arms)
+        if missing_arms:
+            _fail("ranked candidates must include every declared arm; missing: " + ", ".join(missing_arms))
 
     for judgment in judgments:
         arm_id = _id(judgment.get("arm_id"), "window_judgment arm_id")
         if arm_id not in arms:
             _fail("window judgment arm is not declared")
+        window_id = _id(judgment.get("window_id"), "window_judgment window_id")
+        if window_id not in sampling_windows:
+            _fail("window judgment window_id does not resolve to window_sample_manifest")
     sandbox = run.get("sandbox")
     sandbox_fields = {"bwrap_path", "bwrap_version", "bwrap_digest", "interpreter_path",
                       "interpreter_version", "interpreter_digest", "read_only_mounts",

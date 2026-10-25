@@ -1,0 +1,11 @@
+# GREEN transcript — F2/F3 implementation
+
+HEAD_SHA: da4d39ae8bb59e5cec3f54403a05513408028741
+Python: Python 3.11.9
+
+$ PYTHONPATH=src .venv-gate0/bin/python -m pytest tests/gate0/integration/test_verifier_window_arm_integrity.py tests/gate0/unit/test_schemas.py -q -p no:cacheprovider
+....................................................                     [100%]
+52 passed in 0.12s
+
+## F2-only intermediate state (commit 3db524130) before F3
+50 passed, 2 failed (both F3 presence tests)

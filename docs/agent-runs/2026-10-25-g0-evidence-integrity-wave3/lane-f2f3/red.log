@@ -1,0 +1,30 @@
+# RED transcript — F2/F3 (Gate-0 wave3, lane-f2f3)
+
+Python: Python 3.11.9
+BASE_SHA: 5439bfcc0624d3cb0ceba81bd54e923f0fe95075
+
+## Phase-1 false-green probe (pre-implementation)
+```
+F2-a metadata row window_nonexistent: ACCEPTED (no ContractError) | expected_fail=True
+F2-b judgment window_nonexistent: ACCEPTED (no ContractError) | expected_fail=True
+F2-c representation revision not in source_manifest: ACCEPTED (no ContractError) | expected_fail=True
+F3-a both arms declared, metadata-only ranked rows: ACCEPTED (no ContractError) | expected_fail=True
+F3-b both arms declared, embedding-only ranked rows: ACCEPTED (no ContractError) | expected_fail=True
+```
+
+## RED test run (pre-implementation)
+```
+$ PYTHONPATH=src /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest tests/gate0/integration/test_verifier_window_arm_integrity.py -q -p no:cacheprovider
+E       Failed: DID NOT RAISE <class 'gate0.contracts.validator.ContractError'>
+E       Failed: DID NOT RAISE <class 'gate0.contracts.validator.ContractError'>
+E       Failed: DID NOT RAISE <class 'gate0.contracts.validator.ContractError'>
+E       Failed: DID NOT RAISE <class 'gate0.contracts.validator.ContractError'>
+E       Failed: DID NOT RAISE <class 'gate0.contracts.validator.ContractError'>
+FAILED tests/gate0/integration/test_verifier_window_arm_integrity.py::test_metadata_ranked_row_with_unknown_window_id_fails
+FAILED tests/gate0/integration/test_verifier_window_arm_integrity.py::test_window_judgment_with_unknown_window_id_fails
+FAILED tests/gate0/integration/test_verifier_window_arm_integrity.py::test_representation_revision_must_resolve_to_source_manifest
+FAILED tests/gate0/integration/test_verifier_window_arm_integrity.py::test_cli_foreign_keys_rejects_unresolved_window_id
+FAILED tests/gate0/integration/test_verifier_window_arm_integrity.py::test_both_arms_declared_metadata_only_ranked_rows_fail
+FAILED tests/gate0/integration/test_verifier_window_arm_integrity.py::test_both_arms_declared_embedding_only_ranked_rows_fail
+6 failed, 5 passed in 0.07s
+```

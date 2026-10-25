@@ -22,6 +22,7 @@ def test_complete_candidate_is_semantically_closed(tmp_path):
     result = run(clone(tmp_path), "--foreign-keys", "--manifest-closure", "--synthetic-only")
     assert result.returncode == 0, result.stderr
     assert "foreign_keys=PASS" in result.stdout
+    assert "manifest_closure=PASS" in result.stdout
     assert "structural gate" not in result.stdout
 
 

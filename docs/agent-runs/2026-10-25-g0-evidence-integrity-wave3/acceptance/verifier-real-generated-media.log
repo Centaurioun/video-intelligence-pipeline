@@ -1,0 +1,25 @@
+### --manifest-closure
+manifest_closure=PASS
+rc=0
+### --artifact-count
+artifact_count=13
+rc=0
+### --foreign-keys
+foreign_keys=PASS
+rc=0
+### --schema-payloads
+source_manifest.json=PASS
+discovery_authorizations.jsonl=PASS
+policy_decisions.jsonl=PASS
+split_manifest.json=PASS
+queries.jsonl=PASS
+gold_events.jsonl=PASS
+window_judgments.jsonl=PASS
+window_sample_manifest.jsonl=PASS
+run_manifest.json=PASS
+ranked_candidates.jsonl=PASS
+runtime_and_failure_ledger.json=PASS
+metrics.json=PASS
+gate_decision.md=PASS
+schema_payloads=PASS
+rc=0

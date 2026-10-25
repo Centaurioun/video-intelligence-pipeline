@@ -1,0 +1,125 @@
+{
+  "failures": [],
+  "ok": true,
+  "results": [
+    {
+      "case": "positive_control_fixture",
+      "detail": "",
+      "expected": "ACCEPT",
+      "ok": true,
+      "outcome": "ACCEPTED"
+    },
+    {
+      "case": "F2_ranked_unknown_window_id",
+      "detail": "ranked candidate window_id does not resolve to window_sample_manifest",
+      "expected": "REJECT[window_id]",
+      "ok": true,
+      "outcome": "REJECTED"
+    },
+    {
+      "case": "F2_judgment_unknown_window_id",
+      "detail": "window judgment window_id does not resolve to window_sample_manifest",
+      "expected": "REJECT[window_id]",
+      "ok": true,
+      "outcome": "REJECTED"
+    },
+    {
+      "case": "F2_missing_sampling_evidence_for_referenced_window",
+      "detail": "ranked candidate window_id does not resolve to window_sample_manifest",
+      "expected": "REJECT[window_id]",
+      "ok": true,
+      "outcome": "REJECTED"
+    },
+    {
+      "case": "F2_valid_failed_sampling_state_accepted",
+      "detail": "",
+      "expected": "ACCEPT",
+      "ok": true,
+      "outcome": "ACCEPTED"
+    },
+    {
+      "case": "F2_valid_omitted_sampling_state_accepted",
+      "detail": "",
+      "expected": "ACCEPT",
+      "ok": true,
+      "outcome": "ACCEPTED"
+    },
+    {
+      "case": "F3_embedding_arm_rows_absent",
+      "detail": "ranked candidates must include every declared arm; missing: offline-development-arm",
+      "expected": "REJECT[offline-development-arm]",
+      "ok": true,
+      "outcome": "REJECTED"
+    },
+    {
+      "case": "F3_metadata_arm_rows_absent",
+      "detail": "ranked candidates must include every declared arm; missing: metadata-floor",
+      "expected": "REJECT[metadata-floor]",
+      "ok": true,
+      "outcome": "REJECTED"
+    },
+    {
+      "case": "F3_preranking_no_ranked_rows_exempt",
+      "detail": "",
+      "expected": "ACCEPT",
+      "ok": true,
+      "outcome": "ACCEPTED"
+    },
+    {
+      "case": "F3_zero_vector_status_row_counts_and_accepted",
+      "detail": "",
+      "expected": "ACCEPT",
+      "ok": true,
+      "outcome": "ACCEPTED"
+    },
+    {
+      "case": "F4_standalone_manifest_closure_on_fixture",
+      "detail": "manifest_closure=PASS",
+      "expected": "rc0",
+      "ok": true,
+      "outcome": "rc0"
+    },
+    {
+      "case": "F4_manifest_closure_requires_candidate_root",
+      "detail": "T01_INVALID: --candidate-root is required for manifest closure validation",
+      "expected": "nonzero[candidate-root]",
+      "ok": true,
+      "outcome": "rc30"
+    },
+    {
+      "case": "F4_foreign_keys_still_semantic",
+      "detail": "foreign_keys=PASS",
+      "expected": "rc0",
+      "ok": true,
+      "outcome": "rc0"
+    },
+    {
+      "case": "F4_manifest_closure_unknown_producer_attempt",
+      "detail": "T01_INVALID: unresolved artifact producer attempt for source_manifest.json",
+      "expected": "nonzero[producer attempt]",
+      "ok": true,
+      "outcome": "rc30"
+    },
+    {
+      "case": "F4_manifest_closure_duplicate_artifact_id",
+      "detail": "T01_INVALID: duplicate artifact envelope id",
+      "expected": "nonzero[duplicate]",
+      "ok": true,
+      "outcome": "rc30"
+    },
+    {
+      "case": "F4_manifest_closure_malformed_payload_digest",
+      "detail": "T01_INVALID: invalid envelope payload digest for source_manifest.json",
+      "expected": "nonzero[payload digest]",
+      "ok": true,
+      "outcome": "rc30"
+    },
+    {
+      "case": "F4_manifest_closure_unknown_producer_attempt_inproc",
+      "detail": "REJECTED: unresolved artifact producer attempt for source_manifest.json",
+      "expected": "REJECT",
+      "ok": true,
+      "outcome": "REJECTED: unresolved artifact producer attempt for source_ma"
+    }
+  ]
+}

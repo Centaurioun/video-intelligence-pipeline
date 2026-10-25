@@ -1,0 +1,123 @@
+=== F4 ACCEPTANCE PROBES (post-fix) ===
+HEAD: 43f9c3a5e17e86954098435b94dceaea6a01d6b9
+PYTHON: Python 3.11.9
+REAL RUN ROOT: <real-run>
+
+--- $ verify-gate0.py --manifest-closure --candidate-root <real-run> ---
+rc=0
+[stdout]
+  manifest_closure=PASS
+[stderr]
+
+--- $ verify-gate0.py --manifest-closure ---
+rc=30
+[stdout]
+[stderr]
+  T01_INVALID: --candidate-root is required for manifest closure validation
+
+--- $ verify-gate0.py --foreign-keys --candidate-root <real-run> ---
+rc=0
+[stdout]
+  foreign_keys=PASS
+[stderr]
+
+--- $ verify-gate0.py --manifest-closure --foreign-keys --candidate-root <real-run> ---
+rc=0
+[stdout]
+  foreign_keys=PASS
+  manifest_closure=PASS
+[stderr]
+
+--- $ verify-gate0.py --manifest-closure --artifact-count 13 --candidate-root <real-run> ---
+rc=0
+[stdout]
+  artifact_count=13
+  manifest_closure=PASS
+[stderr]
+
+--- $ verify-gate0.py --artifact-count 13 ---
+rc=0
+[stdout]
+  artifact_count=13
+[stderr]
+
+--- $ verify-gate0.py --schemas ---
+rc=0
+[stdout]
+  schemas=PASS
+[stderr]
+
+--- $ verify-gate0.py --schema-payloads --candidate-root <real-run> ---
+rc=0
+[stdout]
+  source_manifest.json=PASS
+  discovery_authorizations.jsonl=PASS
+  policy_decisions.jsonl=PASS
+  split_manifest.json=PASS
+  queries.jsonl=PASS
+  gold_events.jsonl=PASS
+  window_judgments.jsonl=PASS
+  window_sample_manifest.jsonl=PASS
+  run_manifest.json=PASS
+  ranked_candidates.jsonl=PASS
+  runtime_and_failure_ledger.json=PASS
+  metrics.json=PASS
+  gate_decision.md=PASS
+  schema_payloads=PASS
+[stderr]
+
+--- $ verify-gate0.py --manifest-closure --synthetic-only ---
+rc=30
+[stdout]
+  synthetic_only=PASS
+[stderr]
+  T01_INVALID: --candidate-root is required for manifest closure validation
+
+### negative: corrupted dependency digest (manifest closure)
+
+--- $ verify-gate0.py --manifest-closure --candidate-root <corrupt-digest> ---
+rc=30
+[stdout]
+[stderr]
+  T01_INVALID: unresolved or wrong-digest artifact reference in ranked_candidates.jsonl
+
+--- $ verify-gate0.py --foreign-keys --candidate-root <corrupt-digest> ---
+rc=30
+[stdout]
+[stderr]
+  T01_INVALID: unresolved or wrong-digest artifact reference
+
+### boundary: schema-valid semantic-FK corruption is schema-payloads PASS, semantic FAIL
+
+--- $ verify-gate0.py --schema-payloads --candidate-root <corrupt-semantic> ---
+rc=0
+[stdout]
+  source_manifest.json=PASS
+  discovery_authorizations.jsonl=PASS
+  policy_decisions.jsonl=PASS
+  split_manifest.json=PASS
+  queries.jsonl=PASS
+  gold_events.jsonl=PASS
+  window_judgments.jsonl=PASS
+  window_sample_manifest.jsonl=PASS
+  run_manifest.json=PASS
+  ranked_candidates.jsonl=PASS
+  runtime_and_failure_ledger.json=PASS
+  metrics.json=PASS
+  gate_decision.md=PASS
+  schema_payloads=PASS
+[stderr]
+
+--- $ verify-gate0.py --foreign-keys --candidate-root <corrupt-semantic> ---
+rc=30
+[stdout]
+[stderr]
+  T01_INVALID: unresolved or wrong-digest artifact reference
+
+### negative: invalid JSON-Schema payload (metrics schema_version tampered)
+--- $ verify-gate0.py --schema-payloads --candidate-root <corrupt-schema> ---
+rc=30
+[stdout]
+  metrics.json=FAIL
+  schema_payloads=FAIL:metrics.json
+[stderr]

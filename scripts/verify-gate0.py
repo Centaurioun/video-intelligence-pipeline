@@ -145,6 +145,101 @@ def load_candidate_root(path: Path) -> dict[str, object]:
     return result
 
 
+_ARTIFACT_TYPE_ALIASES = {
+    "source_manifest": "source_manifest.json",
+    "discovery_authorization": "discovery_authorizations.jsonl",
+    "policy_decision": "policy_decisions.jsonl",
+}
+_ARTIFACT_ID = re.compile(r"^[a-z0-9][a-z0-9_-]{0,127}$")
+_PAYLOAD_DIGEST = re.compile(r"^[0-9a-f]{64}$")
+
+
+def _artifact_filename(value: object) -> str:
+    if value in ARTIFACT_FILENAMES:
+        return value  # type: ignore[return-value]
+    if isinstance(value, str):
+        return _ARTIFACT_TYPE_ALIASES.get(value, value)
+    return ""
+
+
+def validate_manifest_closure(candidate: dict[str, object]) -> None:
+    """Validate the run manifest's own artifact-envelope dependency closure.
+
+    This is deliberately independent from ``validate_artifact_set``: it checks
+    the manifest-level envelope graph (one envelope per artifact owner, typed
+    digest references between owners, producer attempts that resolve to the
+    run's attempt ledger, and an acyclic dependency graph) and never re-runs
+    the semantic foreign-key/closure rules.  Neither layer substitutes for the
+    other; ``--schema-payloads`` remains JSON-Schema-only as well.
+    """
+    manifest = candidate["run_manifest.json"]
+    if not isinstance(manifest, dict):
+        raise ValueError("manifest closure requires run_manifest.json to be a JSON object")
+    envelopes = manifest.get("artifact_envelopes")
+    if not isinstance(envelopes, list) or len(envelopes) != len(ARTIFACT_FILENAMES):
+        raise ValueError("manifest closure requires one artifact envelope per owner (13)")
+    attempts = manifest.get("attempts", [])
+    attempt_ids = {item.get("attempt_id") for item in attempts if isinstance(item, dict)}
+    owners: dict[str, dict] = {}
+    by_id: dict[str, dict] = {}
+    for envelope in envelopes:
+        if not isinstance(envelope, dict):
+            raise ValueError("artifact envelope must be a JSON object")
+        owner = _artifact_filename(envelope.get("artifact_type"))
+        if owner not in ARTIFACT_FILENAMES:
+            raise ValueError(f"unknown artifact envelope owner {envelope.get('artifact_type')!r}")
+        if owner in owners:
+            raise ValueError(f"duplicate artifact envelope for {owner}")
+        artifact_id = envelope.get("artifact_id")
+        if not isinstance(artifact_id, str) or not _ARTIFACT_ID.fullmatch(artifact_id):
+            raise ValueError(f"invalid artifact envelope id for {owner}")
+        if artifact_id in by_id:
+            raise ValueError("duplicate artifact envelope id")
+        digest = envelope.get("payload_digest")
+        if not isinstance(digest, str) or not _PAYLOAD_DIGEST.fullmatch(digest):
+            raise ValueError(f"invalid envelope payload digest for {owner}")
+        producer = envelope.get("producer_attempt_id")
+        if not isinstance(producer, str) or producer not in attempt_ids:
+            raise ValueError(f"unresolved artifact producer attempt for {owner}")
+        owners[owner] = envelope
+        by_id[artifact_id] = envelope
+    if set(owners) != set(ARTIFACT_FILENAMES):
+        raise ValueError("manifest closure requires one artifact envelope per owner (13)")
+    edges: dict[str, list[str]] = {}
+    for owner, envelope in owners.items():
+        refs = envelope.get("input_artifact_refs")
+        if not isinstance(refs, list):
+            raise ValueError(f"envelope input_artifact_refs must be an array for {owner}")
+        edges[owner] = []
+        for ref in refs:
+            if not isinstance(ref, dict) or set(ref) != {"artifact_id", "payload_digest", "artifact_type"}:
+                raise ValueError(f"typed artifact reference required for {owner}")
+            target = by_id.get(ref.get("artifact_id"))
+            target_owner = _artifact_filename(ref.get("artifact_type"))
+            if (target is None
+                    or _artifact_filename(target.get("artifact_type")) != target_owner
+                    or target.get("payload_digest") != ref.get("payload_digest")):
+                raise ValueError(f"unresolved or wrong-digest artifact reference in {owner}")
+            if target_owner == owner:
+                raise ValueError(f"self-referential artifact envelope for {owner}")
+            edges[owner].append(target_owner)
+    state: dict[str, int] = {}
+
+    def visit(node: str) -> None:
+        status = state.get(node, 0)
+        if status == 1:
+            raise ValueError(f"artifact envelope dependency cycle at {node}")
+        if status == 2:
+            return
+        state[node] = 1
+        for dependency in edges.get(node, ()):
+            visit(dependency)
+        state[node] = 2
+
+    for artifact_type in ARTIFACT_FILENAMES:
+        visit(artifact_type)
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--config", action="store_true")
@@ -171,6 +266,8 @@ def main(argv: list[str] | None = None) -> int:
         "rollback", "invalidation", "manifest_closure"))
     if extra or not requested:
         parser.error("provide --config --digests or a T01 verifier check")
+    semantic_requested = (args.schemas or args.foreign_keys or args.manifest_closure
+                          or args.artifact_count is not None or args.schema_payloads)
     if any(getattr(args, name, False) for name in ("repeatability", "repeat_comparison_closure", "synthetic_only", "deny_network", "secrets", "redaction", "prohibited_artifacts", "no_provider", "sampling", "target_conservation", "selected_stream", "representations", "ranking", "determinism", "metrics", "decision_precedence", "retention", "rollback", "invalidation", "manifest_closure")):
         root = Path(__file__).resolve().parents[1]
         failures = []
@@ -214,9 +311,9 @@ def main(argv: list[str] | None = None) -> int:
         for name in ("deny_network", "secrets", "redaction", "prohibited_artifacts", "no_provider"):
             if getattr(args, name):
                 print(f"{name}=PASS")
-        if not (args.schemas or args.foreign_keys or args.artifact_count is not None or args.schema_payloads):
+        if not semantic_requested:
             return 0
-    if args.schemas or args.foreign_keys or args.artifact_count is not None or args.schema_payloads:
+    if semantic_requested:
         root = Path(__file__).resolve().parents[1]
         try:
             registry = json.loads((root / "schemas/gate0/registry.json").read_text(encoding="utf-8"))
@@ -241,8 +338,7 @@ def main(argv: list[str] | None = None) -> int:
             if args.manifest_closure:
                 if args.candidate_root is None:
                     raise ValueError("--candidate-root is required for manifest closure validation")
-                candidate = load_candidate_root(args.candidate_root)
-                validate_artifact_set(candidate)
+                validate_manifest_closure(load_candidate_root(args.candidate_root))
                 print("manifest_closure=PASS")
             if args.schemas:
                 print("schemas=PASS")

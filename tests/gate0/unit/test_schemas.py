@@ -218,6 +218,12 @@ def test_metadata_candidate_carrying_representation_id_fails():
 
 def test_metadata_candidate_without_representation_identity_passes():
     candidate = _fixture_candidate()
+    # The registry always declares both D03 arms, so keep an embedding row too;
+    # per-kind presence (F3) would otherwise reject a metadata-only ranking.
+    embedding = json.loads(json.dumps(_ranked_records(candidate)[0]))
+    embedding["record_id"] = "record_embedding_keep"
+    embedding["payload"]["candidate_id"] = "candidate_embedding_keep"
+    _ranked_records(candidate).append(embedding)
     payload = _ranked(candidate)[0]
     payload["arm_id"] = "metadata-floor"
     payload.pop("representation_id")

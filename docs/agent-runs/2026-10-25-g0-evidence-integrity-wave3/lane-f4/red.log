@@ -1,0 +1,20 @@
+# RED (pre-fix) — F4 verifier dispatch
+# command: cd <worktree> && PYTHONPATH=src .venv-gate0/bin/python -m pytest tests/gate0/integration/test_verifier_dispatch.py -q -p no:cacheprovider
+# observed: 8 failed, 8 passed; the 8 failures are exactly the defect assertions (bare --manifest-closure rc0/no output, missing-root rc0, corruption tests never run, combined-static rc0)
+
+E       AssertionError: 0 != 30 :
+E       AssertionError: 0 != 30 :
+E       AssertionError: 0 != 30 :
+E       AssertionError: 0 != 30 :
+E       AssertionError: 0 != 30 :
+E       AssertionError: 0 != 30 :
+E       AssertionError: 0 != 30 : synthetic_only=PASS
+FAILED tests/gate0/integration/test_verifier_dispatch.py::ManifestClosureDispatchTest::test_bare_manifest_closure_runs_validation_and_reports_pass
+FAILED tests/gate0/integration/test_verifier_dispatch.py::ManifestClosureDispatchTest::test_manifest_closure_is_independent_of_foreign_keys
+FAILED tests/gate0/integration/test_verifier_dispatch.py::ManifestClosureDispatchTest::test_manifest_closure_rejects_dependency_cycle
+FAILED tests/gate0/integration/test_verifier_dispatch.py::ManifestClosureDispatchTest::test_manifest_closure_rejects_incomplete_envelope_set
+FAILED tests/gate0/integration/test_verifier_dispatch.py::ManifestClosureDispatchTest::test_manifest_closure_rejects_unresolvable_producer_attempt
+FAILED tests/gate0/integration/test_verifier_dispatch.py::ManifestClosureDispatchTest::test_manifest_closure_rejects_wrong_dependency_digest
+FAILED tests/gate0/integration/test_verifier_dispatch.py::ManifestClosureDispatchTest::test_manifest_closure_without_candidate_root_fails_closed
+FAILED tests/gate0/integration/test_verifier_dispatch.py::VerifierDispatchSurfaceUnchangedTest::test_manifest_closure_fails_closed_when_combined_with_static_flags
+8 failed, 8 passed in 1.87s
