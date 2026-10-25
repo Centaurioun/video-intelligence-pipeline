@@ -66,4 +66,21 @@ python -m pytest tests/gate3 tests/vip_fvs -q -p no:cacheprovider
 1150 passed, 3 xfailed in 5.74s
 ```
 
-Delta vs the pre-existing baseline (`1122 passed, 2 xfailed`): `+28 passed`, `+1 xfailed` — exactly the new module's 28 green nodes and its one intended strict-xfail tripwire. Existing assertions were not modified or weakened. Re-run on `dc9d44eab`: `1150 passed, 3 xfailed in 5.69s` (identical counts).
+Numbering, stated explicitly so the figures are not misread:
+
+- **Wave base** `5439bfcc` (pristine): `1109 passed`, **0 xfailed**.
+- **`1122 passed, 2 xfailed`** is the state after the three evidence-only commits that precede this module in the
+  integration branch (`3779cad05` A-9 +7 nodes → 1116, `b790488aa` IT-2 +6 green/+2 xfail → 1122/2). It is *not*
+  the wave base.
+- **`1150 passed, 3 xfailed`** is the **integration branch** figure (`dc9d44eab` + this module). The figures above
+  were obtained with this module present in the working tree before it was committed, so they name a state that
+  never existed as a commit on that branch. Committed-tree figures, measured per PR branch:
+
+| Tree | `tests/gate3 tests/vip_fvs` |
+|---|---|
+| `implementation/g3-a9-origin-enforcement-20261025` (PR #176) | `1116 passed` |
+| `implementation/g3-temporal-binding-evidence-20261025` (PR #177, this module) | `1143 passed, 3 xfailed` |
+| integration `implementation/g3-temporal-binding-wave3-20261025` | `1150 passed, 3 xfailed` |
+
+Delta attributable to this module in every tree above: `+28 passed`, `+1 xfailed` — exactly its 28 green nodes and
+its one intended strict-xfail tripwire. Existing assertions were not modified or weakened.

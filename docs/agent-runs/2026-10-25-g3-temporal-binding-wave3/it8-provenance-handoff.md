@@ -143,7 +143,7 @@ snapshot-manifest bindings; a full re-measurement would require the store root a
 
 ## Serialization
 
-**(a) v1 temporal binding evidence object.** Exact 15-key canonical shape (from `bind_temporal_authority:614-625` and
+**(a) v1 temporal binding evidence object.** Exact 14-key canonical shape (from `bind_temporal_authority:614-625` and
 `as_evidence:73-86`), JSON lists for tick tuples:
 
 ```json
@@ -227,7 +227,7 @@ object (IT-8 scope) or the producer plants a probe-shaped object carrying all fo
 
 ## Historical compatibility
 
-- **v1 temporal binding evidence**: `verify_temporal_authority` requires the exact 15-key set, so adding v2 keys to the
+- **v1 temporal binding evidence**: `verify_temporal_authority` requires the exact 14-key set, so adding v2 keys to the
   same object makes v1 evidence unverifiable (`SNAPSHOT_TEMPORAL_EVIDENCE_FIELDS_INVALID`). Design §13(2) requires
   dual-version verification (v1 accepted, v2 accepted, mixed refused); that dual acceptance is **not implemented**
   (`NOT_OBSERVED`).

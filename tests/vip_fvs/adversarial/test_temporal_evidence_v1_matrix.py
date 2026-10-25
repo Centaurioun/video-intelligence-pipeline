@@ -21,7 +21,8 @@ an invented contract.
 Every fixture is synthetic bytes built in-process by ``gate3.fixturegen`` and
 captured through ``SourceSnapshotStore`` under ``tmp_path``; no real media,
 network, provider, model or ffmpeg dependency is involved.  Refusal codes below
-are *measured* on this branch (HEAD ``6b186644d``), not guessed.
+are *measured* on this branch before this module was committed (working-tree run in
+``.worktrees/g3-temporal-binding-wave3``), not guessed.
 
 Case 10 is the load-bearing defect capture.  The parser emits
 ``duration_consistency == "MISMATCH"`` when ``mdhd`` duration disagrees with

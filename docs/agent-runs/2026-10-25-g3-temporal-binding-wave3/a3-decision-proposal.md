@@ -5,6 +5,10 @@
   `docs/agent-runs/2026-10-25-g3-cprime-v1/authority-disposition-matrix.md:25`; decision owner = contract owner
   (evidence schema). `IT-1` = PENDING on A-3 (matrix `:36`).
 - Wave-3 base: `5439bfcc0624d3cb0ceba81bd54e923f0fe95075`.
+- **Line-numbering convention:** `src/vip_fvs/source_snapshot.py` citations use **base** (`5439bfcc`)
+  numbering unless marked otherwise; the A-9 enforcement commit (`3779cad05`, a separate PR) inserts 7 lines
+  inside `bind_temporal_authority`, so on that branch the same statements are 7 lines lower. Test and
+  `src/gate3/` citations are identical on both.
 - Supporting analysis (independent lane): `a3-alternatives-analysis.md`; measured v1 baseline:
   `v1-evidence-baseline.md`; IT-8 dependency: `it8-provenance-handoff.md`.
 - Nothing here is a new Owner approval, and the working branch deliberately contains **no** v2 schema change.
@@ -48,8 +52,8 @@ does not block the v2 producer itself.
 
 ### 3.1 API surface (exact)
 
-```python
-# unchanged, byte-for-byte behaviour and signature
+```text
+# signature sketch (not runnable); unchanged, byte-for-byte behaviour and signature
 SourceSnapshotStore.bind_temporal_authority(snapshot, *, selected_stream_index,
                                             declared_vfr, declared_reordering)  -> VerifiedSourceTemporalBinding  # schema_version 1
 
@@ -127,7 +131,7 @@ input; this is stated explicitly so no consumer reads it as an independent measu
 |---|---|---|
 | `schema_version` | `1` | `2` |
 | Body keys | 13 + digest | 19 + digest |
-| VFR basis | `stts` decode deltas **+ tail**, exact set inequality (`source_snapshot.py:599-600`) | **presentation** deltas only, exact set inequality |
+| VFR basis | `stts` decode deltas **+ tail**, exact set inequality (`source_snapshot.py:599-600`, base numbering) | **presentation** deltas only, exact set inequality |
 | Reordering basis | `sorted(pts) != dts` | identical (unchanged) |
 | Origin | refused if measured `!= 0` (A-9, this branch) | refused if `!= 0`; `0` also sealed |
 | Duration/tail | used only inside the VFR tuple, never sealed | `duration_ts`, `duration_consistency`, `tail_duration_ticks` sealed, not enforced |
@@ -177,25 +181,63 @@ sealed.
 
 ## 6. Pinned-invariant amendments required (exactly one)
 
-`tests/vip_fvs/adversarial/test_source_snapshot_temporal_safety.py:276-282` asserts that the tokens
-`nb_frames` and `duration_ts` **never appear in `vip_fvs/source_snapshot.py` at all**, on the rationale that
-they are measured container facts that must not become a nominal-rate substitute. Any v2 sealing `duration_ts`
-trips it by construction. Renaming the field to dodge a source-token invariant would be test evasion, so the
-request is for a **narrow, stronger** replacement:
+`tests/vip_fvs/adversarial/test_source_snapshot_temporal_safety.py:280-282` (the loop over three modules:
+`vip_fvs.source_snapshot`, `vip_fvs.real_source_probe`, `vip_fvs.refinement_adapter`) asserts that the tokens
+`nb_frames` and `duration_ts` **never appear in those module sources at all**, on the rationale that they are
+measured container facts that must not become a nominal-rate substitute. Any v2 sealing `duration_ts` trips it
+by construction. Renaming the field to dodge a source-token invariant would be test evasion, so the request is
+for a **narrow, stronger, structurally checked** replacement — not a looser substring grep.
+
+A line-text rule of the form "the line contains `measured` or `facts`" would be *weaker* than the ban it
+replaces: a future author satisfies it with a variable name or a comment. The replacement must assert
+**syntactic position**, which is exactly checkable with `ast`:
 
 ```python
-# proposed replacement for the module-token ban
-for name in ("vip_fvs.source_snapshot", "vip_fvs.real_source_probe", "vip_fvs.refinement_adapter"):
-    for line in sources[name].splitlines():
-        if "nb_frames" in line or "duration_ts" in line:
-            # admitted only as a value read from the measured parser result
-            assert "measured" in line or "facts" in line or "duration_ts" in "schema", line
+# proposed replacement: measured-provenance by AST position, not by substring
+import ast
+
+FACTS = {"nb_frames", "duration_ts"}
+
+def _assert_measured_fact_provenance(module_name: str, source: str) -> None:
+    tree = ast.parse(source)
+
+    # (1) The token may never be a bare identifier/attribute: it cannot be a local,
+    #     parameter, or attribute, so it cannot participate in any computation --
+    #     in particular it can never be a multiplicand.
+    names = {n.id for n in ast.walk(tree) if isinstance(n, ast.Name)}
+    names |= {n.attr for n in ast.walk(tree) if isinstance(n, ast.Attribute)}
+    assert not (FACTS & names), f"{module_name}: measured fact used as an identifier"
+
+    # (2) No arithmetic or comparison node may contain the token at all.
+    for node in ast.walk(tree):
+        if isinstance(node, (ast.BinOp, ast.UnaryOp, ast.Compare, ast.IfExp)):
+            for sub in ast.walk(node):
+                if isinstance(sub, ast.Constant) and sub.value in FACTS:
+                    raise AssertionError(f"{module_name}: measured fact used as an operand")
+
+    # (3) Where it legitimately appears it is either a measured-mapping read
+    #     (measured.get("duration_ts") / measured["duration_ts"]) or nowhere else.
+    allowed = set()
+    for node in ast.walk(tree):
+        if (isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)
+                and node.func.attr == "get" and node.args
+                and isinstance(node.args[0], ast.Constant) and node.args[0].value in FACTS):
+            allowed.add(id(node.args[0]))
+        elif (isinstance(node, ast.Subscript) and isinstance(node.slice, ast.Constant)
+              and node.slice.value in FACTS):
+            allowed.add(id(node.slice))
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Constant) and node.value in FACTS:
+            assert id(node) in allowed, f"{module_name}: unprovenanced measured fact {node.value!r}"
 ```
 
-i.e. keep the *nominal-rate* prohibition (the test's real target, already expressed for `gate3.refinement` at
-`:286-289`) and replace the blanket ban with a provenance requirement that every occurrence is a direct read
-from the measured parser result. This preserves the invariant's intent, admits the sealed fact, and is strictly
-checkable.
+This keeps the invariant's real target — a measured container fact must never become a nominal-rate substitute —
+and makes it *stronger* than the current ban in the direction that matters: the token cannot be an identifier or
+an arithmetic operand anywhere, and a string occurrence outside a measured read is a failure. The existing
+provenance-marker loop for `gate3.refinement` (`:284-289`) is unchanged by this request.
+
+The concrete assertion is to be written in the same PR that adds v2, so the invariant and the field it admits
+land together instead of pre-loosening the check.
 
 Under A′ no other committed test needs amendment: the bind-signature pin (`:181-184`) is satisfied because v1's
 signature does not change, and the VFR-success pin (`:187-202`) keeps its v1 meaning.
