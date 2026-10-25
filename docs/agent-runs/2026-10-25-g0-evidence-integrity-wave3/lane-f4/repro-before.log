@@ -1,0 +1,46 @@
+=== F4 REPRODUCTION (pre-fix) ===
+BASE: 5439bfcc0624d3cb0ceba81bd54e923f0fe95075
+PYTHON: Python 3.11.9
+
+--- $ verify-gate0.py --manifest-closure ---
+rc=0
+[stdout]
+[stderr]
+
+--- $ verify-gate0.py --manifest-closure --candidate-root /tmp/f4-repro2.r55ZcY/candidate ---
+rc=0
+[stdout]
+[stderr]
+
+--- $ verify-gate0.py --foreign-keys --candidate-root /tmp/f4-repro2.r55ZcY/candidate ---
+rc=0
+[stdout]
+  foreign_keys=PASS
+[stderr]
+
+--- $ verify-gate0.py --artifact-count 13 ---
+rc=0
+[stdout]
+  artifact_count=13
+[stderr]
+
+--- $ verify-gate0.py --schema-payloads --candidate-root /tmp/f4-repro2.r55ZcY/candidate ---
+rc=30
+[stdout]
+  source_manifest.json=FAIL
+  discovery_authorizations.jsonl=FAIL
+  policy_decisions.jsonl=FAIL
+  split_manifest.json=FAIL
+  queries.jsonl=FAIL
+  gold_events.jsonl=FAIL
+  window_judgments.jsonl=FAIL
+  window_sample_manifest.jsonl=FAIL
+  run_manifest.json=FAIL
+  ranked_candidates.jsonl=PASS
+  runtime_and_failure_ledger.json=FAIL
+  metrics.json=FAIL
+  gate_decision.md=PASS
+  schema_payloads=FAIL:source_manifest.json
+[stderr]
+
+=== end ===

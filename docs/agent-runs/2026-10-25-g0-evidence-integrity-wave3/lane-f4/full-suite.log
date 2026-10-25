@@ -1,0 +1,5 @@
+# FULL GATE-0 SUITE (post-fix)
+# command: cd <worktree> && PYTHONPATH=src .venv-gate0/bin/python -m pytest tests/gate0 -q -p no:cacheprovider
+
+795 passed in 226.78s (0:03:46)
+failed: 0, skipped: 0, errors: 0 (pytest -q summary line)
