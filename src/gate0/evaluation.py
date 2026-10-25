@@ -91,15 +91,20 @@ class EvaluationResult:
     per_query: Mapping[str, Mapping[str, int]]
 
 
-def _mapping_digest(token_map: Sequence[Mapping[str, str]]) -> str:
-    ordered = sorted((dict(row) for row in token_map), key=lambda row: row["blind_arm_token"].encode())
-    return _digest({"mapping_version": "gate0-v1", "config_digest": "0" * 64, "token_map": ordered})
-
-
 def load_reviewer_input(path: str | Path, *, authorized_root: str | Path,
                         token_map: Sequence[Mapping[str, str]], expected_mapping_digest: str,
                         expected_input_digest: str | None = None,
+                        expected_reviewer_ids: Iterable[str] | None = None,
                         mapping_version: str = "gate0-v1", config_digest: str = "0" * 64) -> ReviewerInputEnvelope:
+    """Load and validate one blinded reviewer-input envelope.
+
+    ``config_digest`` binds the envelope's blinding mapping to one configuration;
+    the explicit executable path always supplies the run's canonical digest.
+    ``expected_reviewer_ids``, when supplied, additionally requires the envelope's
+    reviewer-identity set to equal the configured declared reviewer set (``None``
+    preserves the legacy shape-only check for direct callers).  The zero-digest
+    defaults are compatibility-only and must never be used as run authority.
+    """
     candidate = Path(path).resolve(); root = Path(authorized_root).resolve()
     if not candidate.is_file() or root not in candidate.parents:
         raise ValueError("review input must be a regular file beneath authorized root")
@@ -132,6 +137,17 @@ def load_reviewer_input(path: str | Path, *, authorized_root: str | Path,
         keys.add(key)
         rows.append(ReviewerJudgmentInput(*(str(item[k]) for k in ("assertion_id","query_id","window_id","blind_arm_token","reviewer_id")), int(item["grade"]), str(item["ambiguity"]), str(item["review_status"]), assertion, item.get("adjudication_ref")))
     if len({row.blind_arm_token for row in rows}) != 2: raise ValueError("exactly two blind arm tokens required")
+    if expected_reviewer_ids is not None:
+        if isinstance(expected_reviewer_ids, (str, bytes, Mapping)):
+            raise ValueError("expected_reviewer_ids must be an iterable of identifiers")
+        try:
+            declared_ids = tuple(expected_reviewer_ids)
+        except TypeError as exc:  # pragma: no cover - defensive
+            raise ValueError("expected_reviewer_ids must be an iterable of identifiers") from exc
+        if any(not isinstance(reviewer_id, str) for reviewer_id in declared_ids):
+            raise ValueError("expected_reviewer_ids must contain only strings")
+        if {row.reviewer_id for row in rows} != frozenset(declared_ids):
+            raise ValueError("reviewer identities do not match the declared reviewer set")
     computed_input = _input_digest_for(str(raw["schema_version"]), raw["rows"])
     if str(raw["input_digest"]) != computed_input: raise ValueError("wrong reviewer input digest")
     return ReviewerInputEnvelope(str(raw["schema_version"]), str(raw["input_digest"]), str(raw["blind_mapping_digest"]), tuple(rows))

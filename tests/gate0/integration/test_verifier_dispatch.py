@@ -86,8 +86,12 @@ def _build_candidate_root(tmp: Path) -> Path:
     corpus = generate.load_json(input_root / generate.CORPUS_FILE)
     labels = generate.load_json(input_root / generate.LABELS_FILE)
     config = json.loads(CONFIG_PATH.read_text(encoding="utf-8"))
+    # PKT-D2-2: bind the envelope to the run's canonical config digest.
+    run_config_digest = json.loads(
+        (run_dir / "run_manifest.json").read_text(encoding="utf-8")
+    )["config_digest"]
     generate.write_review_input(review_input, labels, generate.evaluation_windows(corpus),
-                                config["blinding"]["token_map"])
+                                config["blinding"]["token_map"], config_digest=run_config_digest)
     result = _run("-m", "gate0.cli", "evaluate", "--run", str(run_dir),
                   "--config", "config/gate0/default.json",
                   "--input-root", str(input_root), "--output-root", str(output_root),

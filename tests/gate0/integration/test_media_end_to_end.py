@@ -197,7 +197,8 @@ class MediaEndToEndTest(unittest.TestCase):
                     }
                 )
         generate.write_review_input(
-            self.review_path, labels, windows, self.config["blinding"]["token_map"]
+            self.review_path, labels, windows, self.config["blinding"]["token_map"],
+            config_digest=self._manifest()["config_digest"],
         )
 
     def _ffprobe_pts(self, locator: str) -> list[int]:

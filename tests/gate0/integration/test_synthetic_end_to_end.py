@@ -81,8 +81,11 @@ class SyntheticEndToEndTest(unittest.TestCase):
     def _write_review_input(self) -> None:
         corpus = generate.load_json(self.input_root / generate.CORPUS_FILE)
         labels = generate.load_json(self.input_root / generate.LABELS_FILE)
+        # PKT-D2-2: bind the synthetic reviewer envelope to the run's canonical
+        # config digest (published by prepare), never the legacy zero placeholder.
         generate.write_review_input(self.review_path, labels, generate.evaluation_windows(corpus),
-                                    self.config["blinding"]["token_map"])
+                                    self.config["blinding"]["token_map"],
+                                    config_digest=self._manifest()["config_digest"])
 
     # -- full synthetic experiment --------------------------------------
     def test_synthetic_experiment_runs_end_to_end_and_refuses_gate_pass(self) -> None:
