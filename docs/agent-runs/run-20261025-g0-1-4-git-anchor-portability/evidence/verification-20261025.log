@@ -1,0 +1,104 @@
+== verification run 2026-10-25T15:12:57Z base 078fd6f4b25cc1f684b16e249700e241b79cbe1c ==
+-- anchor module blob at base
+5e479ab5b3ebfed33562284db246181f6d483810
+-- Rev18 spec blob at base
+21e651503bff6dc2b369ad45923d16a3af8adf1c
+-- V7 plan blob at base
+aad90adfedd616eee25b8302ce4f937130462bd6
+-- commit 3598c8e4f
+3598c8e4f20ea53db6597402d3c2c8dd1dfeaa12 2026-10-08 04:34:12 +0300 Checkpoint authorized A07 closure hard stop
+-- 3598c8e4f parent
+1bdf57b423ae84034184b8c4d2c441616c78301f
+-- test file on base / 3598c8e4f / off-main 3683eaf25
+base_rc=0
+c3598_rc=0
+100644 blob 18c3f189f767330e04878215e228930993707fef	tests/gate0/unit/test_evidence_anchor.py
+-- 3683eaf25 commit
+3683eaf259aa8974a3e0d8666a9c196754bb503e 2026-09-27 18:13:08 +0300 4c1e39b4c fix(gate0): retry nonblocking anchor stdin writes
+-- successor auth base ancestor of main?
+bd8ddce_ancestor_rc=1
+-- successor spec commit ancestor of main?
+e717030a_ancestor_rc=1
+-- PREBUILD_ANCHOR_NOT_FROZEN producer grep (expect only constants)
+src/gate0/feasibility/macos_stage_b_evidence_constants.py:9:EvidenceFailureCode = Enum('EvidenceFailureCode', {'AUTHORITY_ECHO_MISMATCH': 'AUTHORITY_ECHO_MISMATCH', 'AUTHORITY_CONSUMPTION_NOT_RECORDED': 'AUTHORITY_CONSUMPTION_NOT_RECORDED', 'GENERATION_IDENTITY_COLLISION': 'GENERATION_IDENTITY_COLLISION', 'RENDER_INPUT_NOT_FROZEN': 'RENDER_INPUT_NOT_FROZEN', 'OUTPUT_ROOT_AMBIGUOUS': 'OUTPUT_ROOT_AMBIGUOUS', 'PREBUILD_ANCHOR_NOT_FROZEN': 'PREBUILD_ANCHOR_NOT_FROZEN', 'FROZEN_EVIDENCE_MUTATED_BY_BUILD': 'FROZEN_EVIDENCE_MUTATED_BY_BUILD', 'ANCHOR_DIGEST_NOT_RECORDED': 'ANCHOR_DIGEST_NOT_RECORDED', 'BUILD_OUTPUT_SEAL_NOT_FROZEN': 'BUILD_OUTPUT_SEAL_NOT_FROZEN', 'SEAL_IDENTITY_HOME_INCOMPLETE': 'SEAL_IDENTITY_HOME_INCOMPLETE', 'SIGNING_ENTITLEMENTS_NOT_FROZEN': 'SIGNING_ENTITLEMENTS_NOT_FROZEN', 'SIGNING_IDENTITY_DRIFT': 'SIGNING_IDENTITY_DRIFT', 'SIGNED_BYTES_NOT_VERIFIER_DERIVED': 'SIGNED_BYTES_NOT_VERIFIER_DERIVED', 'ENTITLEMENT_ALLOWLIST_VIOLATION': 'ENTITLEMENT_ALLOWLIST_VIOLATION', 'ENTITLEMENT_POLICY_CLOSURE_DIVERGENCE': 'ENTITLEMENT_POLICY_CLOSURE_DIVERGENCE', 'S8_NOT_RETAINED_EXACTLY': 'S8_NOT_RETAINED_EXACTLY', 'POLICY_CLOSURE_RESULT_NOT_RECORDED': 'POLICY_CLOSURE_RESULT_NOT_RECORDED', 'SEAL_PROJECTION_ELISION_INVALID': 'SEAL_PROJECTION_ELISION_INVALID', 'SEAL_PROJECTION_PRIVACY_VIOLATION': 'SEAL_PROJECTION_PRIVACY_VIOLATION', 'RENDER_NOT_BYTE_REPRODUCIBLE': 'RENDER_NOT_BYTE_REPRODUCIBLE', 'REPRODUCIBILITY_PROOF_VACUOUS': 'REPRODUCIBILITY_PROOF_VACUOUS', 'RESULT_MANIFEST_NOT_FINAL': 'RESULT_MANIFEST_NOT_FINAL', 'EVIDENCE_PACKAGE_NOT_ADDITIVE': 'EVIDENCE_PACKAGE_NOT_ADDITIVE', 'EVIDENCE_NOT_RETAINED': 'EVIDENCE_NOT_RETAINED', 'EVIDENCE_REFERENCE_UNRESOLVED': 'EVIDENCE_REFERENCE_UNRESOLVED', 'DEPENDENCY_INVENTORY_DERIVATION_INVALID': 'DEPENDENCY_INVENTORY_DERIVATION_INVALID', 'GENERATION_B_TIER1_GATE_UNMET': 'GENERATION_B_TIER1_GATE_UNMET', 'GATE_COVERAGE_INCOMPLETE': 'GATE_COVERAGE_INCOMPLETE', 'ENVELOPE_REFERENCE_NOT_ACCEPTED': 'ENVELOPE_REFERENCE_NOT_ACCEPTED'})
+Binary file src/gate0/feasibility/__pycache__/macos_stage_b_evidence_constants.cpython-311.pyc matches
+-- identity requirement grep in governing docs (expect no matches)
+docs/superpowers/specs/2026-09-20-gate0-recovery-evidence-dag-design.md:1029:| `COMMIT_OBJECT_REFERENCE` | commit identity or such a commit's tree identity | object-database type check plus reachability from a durable ref; never `git ls-files` |
+docs/superpowers/specs/2026-09-20-gate0-recovery-evidence-dag-design.md:1122:resolves by its own object type: a commit identity, and the tree identity of such a commit, as a
+-- anchor commit objects in DB (message grep)
+       0
+-- worktree clean except docs deliverables
+?? docs/agent-runs/run-20261025-g0-1-4-git-anchor-portability/
+?? docs/superpowers/specs/2026-10-25-g0-stageb-git-anchor-identity-portability-design.md
+
+# ===== Post-review re-execution (2026-10-25T15:3xZ), exact commands + return codes =====
+# NOTE: earlier unlabeled lines in this log that end with 'base_rc=0'/'c3598_rc=0' were shell
+# pipeline artifacts (tail of a pipeline), not existence-test results. The authoritative
+# existence/absence and grep checks are the labeled rc values below.
+
+$ git -C . rev-parse 078fd6f4b:src/gate0/feasibility/macos_stage_b_evidence_anchor.py
+5e479ab5b3ebfed33562284db246181f6d483810
+rc=0
+$ git rev-parse 078fd6f4b:docs/superpowers/specs/2026-09-20-gate0-recovery-evidence-dag-design.md
+21e651503bff6dc2b369ad45923d16a3af8adf1c
+rc=0
+$ git rev-parse 078fd6f4b:docs/superpowers/plans/2026-09-23-gate0-rev18-evidence-dag-implementation-plan-v7.md
+aad90adfedd616eee25b8302ce4f937130462bd6
+rc=0
+$ git cat-file -e 078fd6f4b:tests/gate0/unit/test_evidence_anchor.py   # expect rc=128 (absent at base)
+fatal: path 'tests/gate0/unit/test_evidence_anchor.py' does not exist in '078fd6f4b'
+rc=128
+$ git cat-file -e 3683eaf25:tests/gate0/unit/test_evidence_anchor.py   # expect rc=0 (off-main)
+rc=0
+$ git rev-parse 3683eaf25:tests/gate0/unit/test_evidence_anchor.py
+18c3f189f767330e04878215e228930993707fef
+rc=0
+$ git grep -c "_git_input" 078fd6f4b -- tests/gate0/unit/evidence_dag_interface_manifest.py   # expect rc=1, no matches
+rc=1
+$ git grep -nE "GIT_AUTHOR|GIT_COMMITTER|commit-tree|author identity|committer identity|user\\.email|git identity" 078fd6f4b -- <Rev-18 design> <Rev-18 spec> <V7 plan>   # expect rc=1
+rc=1
+$ git grep -nE "commit identity|committer identity" 078fd6f4b -- <Rev-18 design>   # broader pattern; hits denote commit-OBJECT identity
+078fd6f4b:docs/superpowers/specs/2026-09-20-gate0-recovery-evidence-dag-design.md:1029:| `COMMIT_OBJECT_REFERENCE` | commit identity or such a commit's tree identity | object-database type check plus reachability from a durable ref; never `git ls-files` |
+078fd6f4b:docs/superpowers/specs/2026-09-20-gate0-recovery-evidence-dag-design.md:1122:resolves by its own object type: a commit identity, and the tree identity of such a commit, as a
+rc=0
+$ git grep -n "PREBUILD_ANCHOR_NOT_FROZEN" 078fd6f4b -- src/   # expect constants.py:9 only
+078fd6f4b:src/gate0/feasibility/macos_stage_b_evidence_constants.py:9:EvidenceFailureCode = Enum('EvidenceFailureCode', {'AUTHORITY_ECHO_MISMATCH': 'AUTHORITY_ECHO_MISMATCH', 'AUTHORITY_CONSUMPTION_NOT_RECORDED': 'AUTHORITY_CONSUMPTION_NOT_RECORDED', 'GENERATION_IDENTITY_COLLISION': 'GENERATION_IDENTITY_COLLISION', 'RENDER_INPUT_NOT_FROZEN': 'RENDER_INPUT_NOT_FROZEN', 'OUTPUT_ROOT_AMBIGUOUS': 'OUTPUT_ROOT_AMBIGUOUS', 'PREBUILD_ANCHOR_NOT_FROZEN': 'PREBUILD_ANCHOR_NOT_FROZEN', 'FROZEN_EVIDENCE_MUTATED_BY_BUILD': 'FROZEN_EVIDENCE_MUTATED_BY_BUILD', 'ANCHOR_DIGEST_NOT_RECORDED': 'ANCHOR_DIGEST_NOT_RECORDED', 'BUILD_OUTPUT_SEAL_NOT_FROZEN': 'BUILD_OUTPUT_SEAL_NOT_FROZEN', 'SEAL_IDENTITY_HOME_INCOMPLETE': 'SEAL_IDENTITY_HOME_INCOMPLETE', 'SIGNING_ENTITLEMENTS_NOT_FROZEN': 'SIGNING_ENTITLEMENTS_NOT_FROZEN', 'SIGNING_IDENTITY_DRIFT': 'SIGNING_IDENTITY_DRIFT', 'SIGNED_BYTES_NOT_VERIFIER_DERIVED': 'SIGNED_BYTES_NOT_VERIFIER_DERIVED', 'ENTITLEMENT_ALLOWLIST_VIOLATION': 'ENTITLEMENT_ALLOWLIST_VIOLATION', 'ENTITLEMENT_POLICY_CLOSURE_DIVERGENCE': 'ENTITLEMENT_POLICY_CLOSURE_DIVERGENCE', 'S8_NOT_RETAINED_EXACTLY': 'S8_NOT_RETAINED_EXACTLY', 'POLICY_CLOSURE_RESULT_NOT_RECORDED': 'POLICY_CLOSURE_RESULT_NOT_RECORDED', 'SEAL_PROJECTION_ELISION_INVALID': 'SEAL_PROJECTION_ELISION_INVALID', 'SEAL_PROJECTION_PRIVACY_VIOLATION': 'SEAL_PROJECTION_PRIVACY_VIOLATION', 'RENDER_NOT_BYTE_REPRODUCIBLE': 'RENDER_NOT_BYTE_REPRODUCIBLE', 'REPRODUCIBILITY_PROOF_VACUOUS': 'REPRODUCIBILITY_PROOF_VACUOUS', 'RESULT_MANIFEST_NOT_FINAL': 'RESULT_MANIFEST_NOT_FINAL', 'EVIDENCE_PACKAGE_NOT_ADDITIVE': 'EVIDENCE_PACKAGE_NOT_ADDITIVE', 'EVIDENCE_NOT_RETAINED': 'EVIDENCE_NOT_RETAINED', 'EVIDENCE_REFERENCE_UNRESOLVED': 'EVIDENCE_REFERENCE_UNRESOLVED', 'DEPENDENCY_INVENTORY_DERIVATION_INVALID': 'DEPENDENCY_INVENTORY_DERIVATION_INVALID', 'GENERATION_B_TIER1_GATE_UNMET': 'GENERATION_B_TIER1_GATE_UNMET', 'GATE_COVERAGE_INCOMPLETE': 'GATE_COVERAGE_INCOMPLETE', 'ENVELOPE_REFERENCE_NOT_ACCEPTED': 'ENVELOPE_REFERENCE_NOT_ACCEPTED'})
+rc=0
+$ git log --all --oneline -S"Gate-0 S7 evidence anchor" --max-count=5   # anchor-message commits
+6bb2f1660 docs(gate0): record G0.1.4 broad CI root-cause matrix and independent review
+872cd6754 ci(gate0): temporary broad Gate-0 Linux baseline reproduction workflow
+f445866ea Codex worktree snapshot: startup-cleanup
+3598c8e4f Checkpoint authorized A07 closure hard stop
+424496b90 Record G02 A07 closure hard stop
+rc=0
+$ git status --porcelain | grep -v "^?? docs/" ; echo "non-docs-dirty rc=$?"
+non-docs-dirty rc=1
+
+# Annotation: the -S output above lists commits whose DIFFS touched the literal (source-checkpoint
+# commits: 3598c8e4f, 424496b90, 6bb2f1660, ...), not commits whose MESSAGE is the anchor message.
+# Commit-MESSAGE scan (expect 0):
+$ git log --all --format=%H | while read c; do git log -1 --format=%B $c; done | grep -c "Gate-0 S7 evidence anchor"
+0
+rc=1
+$ git cat-file --batch-all-objects --batch-check="%(objecttype)" | grep -c "^commit$"
+9477
+rc=0
+
+# ===== Workspace verifier (scripts/verify-workspace.sh) attribution =====
+# Same script, two checkouts, identical result:
+#  - design worktree (docs staged): 4 FAIL, secret scan PASS   -> evidence/verify-workspace-design-20261025.log
+#  - pristine detached base 078fd6f4b (no docs from this lane): 4 FAIL, secret scan PASS
+#    -> evidence/verify-workspace-base-20261025.log
+# PASS lines include: high-confidence secret scan has no tracked-file matches; no tracked credential
+# environment file; external/ ignored; no external checkout tracked; development source authorization
+# DISABLED_BY_OWNER; GitHub repository visibility private.
+# Attribution of the 4 pre-existing failures:
+#  1. "local branch is not main": the verifier assumes a main checkout; this lane runs on a topic branch.
+#  2. "Python bootstrap or curation script does not compile": system python3 3.9.6 tries to write pycache
+#     under ~/Library/Caches/com.apple.python and the sandbox refuses ("Operation not permitted");
+#     `.venv-gate0/bin/python -m py_compile scripts/bootstrap-references.py scripts/build-reference-pack.py` = OK (3.11.9).
+#  3. "reference-pack source/map integrity check failed": external/ source checkouts are not materialized in a
+#     fresh worktree (`scripts/build-reference-pack.py --check` -> 132 missing external sources).
+#  4. "prototype .env.local is absent or not ignored": the file is an owner-local ignored file
+#     (prototypes/google-video-analyzer/.gitignore:13 `*.local` matches) and is absent in a fresh worktree.
+# None is caused by this docs-only change: the same 4 FAIL occur at the pristine base.

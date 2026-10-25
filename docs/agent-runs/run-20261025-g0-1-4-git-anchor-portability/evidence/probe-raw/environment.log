@@ -1,0 +1,14 @@
+=== baseline environment (sanitized) ===
+Python 3.11.9 (v3.11.9:de54cf5be3, Apr  2 2024, 07:12:50) [Clang 13.0.0 (clang-1300.0.29.30)]
+python_executable: $HOME/Repos/video-intelligence-pipeline/.venv-gate0/bin/python
+git version 2.55.0
+Darwin <hostname>.local 27.0.0 Darwin Kernel Version 27.0.0: Tue Aug 11 21:06:40 PDT 2026; root:xnu-13432.1.9~1/RELEASE_ARM64_T6050 arm64
+ProductName:		macOS
+ProductVersion:		27.0.1
+BuildVersion:		26A434
+worktree: $HOME/Repos/video-intelligence-pipeline/.git-anchor-worktrees/design
+branch: docs/g0-stageb-git-anchor-portability-design-20261025
+head: 078fd6f4b25cc1f684b16e249700e241b79cbe1c
+status_porcelain_lines: 1
+user_name_config_present_rc: 0
+user_email_config_present_rc: 0
