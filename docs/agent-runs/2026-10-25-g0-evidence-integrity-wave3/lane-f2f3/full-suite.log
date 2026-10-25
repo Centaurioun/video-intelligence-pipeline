@@ -1,0 +1,8 @@
+# Full Gate-0 suite — post-implementation
+
+HEAD_SHA: da4d39ae8bb59e5cec3f54403a05513408028741
+Python: Python 3.11.9
+pytest: pytest 8.3.3
+
+$ cd <worktree> && PYTHONPATH=src /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest tests/gate0 -q -p no:cacheprovider
+790 passed in 191.31s (0:03:11)  [exit code 0; 0 failed, 0 skipped]
