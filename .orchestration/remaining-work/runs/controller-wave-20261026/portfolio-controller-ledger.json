@@ -453,10 +453,10 @@
       "H3-B04": "Candidate contract verification passed; exact consumed search delta reconciled by versioned overlay 003.",
       "H3-B05": "BUILD_GREEN and review ACCEPT; PR #215 open draft/unmerged, stacked on exact B04 candidate branch. Do not merge until dependency stack is reconciled onto current main.",
       "H3-C05": "No dispatch: B05 coordinator output differs from frozen C05 input and current-main plus exact B05 candidate merge has six conflicts.",
-      "H3-A04": "VERIFY_READY current-main candidate 02b7bb3; prior read-only preflight on canonical-main checkout correctly blocked because that checkout lacked controller A03 adoption state. Fresh review must bind controller branch with A03 VERIFIED metadata."
+      "H3-A04": "Read-only equivalence review active on exact controller-branch worktree f6dd5b081b1d76753477fbfda36cb86348dfa17f; project binding and clean detached state confirmed; no write grant."
     },
     "batch_006_replay": false,
-    "new_workers_dispatched": 2,
+    "new_workers_dispatched": 3,
     "write_grants_issued": 1,
     "product_source_changes": 2,
     "prs_created": 1
@@ -568,6 +568,25 @@
         "reasoning": "medium",
         "write_grant": false,
         "disposition": "No tests or changes; reviewer stopped because base main lacked the controller A03 VERIFIED state, A04 overlay and candidate run record."
+      },
+      "F": {
+        "task_id": "H3-A04-VERIFY-CURRENT-MAIN-02",
+        "thread_id": "01a17580-8cfc-79f2-aec2-bc4ff93cc7ea",
+        "status": "ACTIVE_READ_ONLY_REVIEW_EXACT_BINDING_CONFIRMED",
+        "host_id": "local",
+        "project_id": "1c15c3b9-5df2-46fb-9d3b-285b8c2189ee",
+        "worktree": "/Users/yusuf/.codex/worktrees/da66/video-intelligence-pipeline",
+        "branch": "DETACHED",
+        "base_sha": "f6dd5b081b1d76753477fbfda36cb86348dfa17f",
+        "base_tree": "ca5fe7f2ffd27d806aace765b63f0904de2365a0",
+        "product_candidate_sha": "02b7bb3b80aff301b657733155780b934fa70fba",
+        "model": "gpt-6-luna",
+        "reasoning": "medium",
+        "lease": {
+          "class": "LIGHTWEIGHT_CPU_TEST",
+          "slots": 1
+        },
+        "write_grant": false
       }
     },
     "actual_overlap": {
