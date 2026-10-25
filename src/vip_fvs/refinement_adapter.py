@@ -153,6 +153,7 @@ def refine_requested_candidate(
     if not isinstance(request, RefinementRequest):
         raise TypeError("request must be a RefinementRequest")
 
+    from gate3 import container as container_module
     from gate3.container import parse_iso_bmff_timing
     from gate3.ingress import validate_candidate
     from gate3.pts import PtsTable
@@ -190,6 +191,30 @@ def refine_requested_candidate(
         # Older test seams omit the parser's byte digest. Require a stable named
         # file across that measurement boundary; production parsing supplies it.
         raise RefinementRefusal("source changed during refinement")
+    # A-7 is (c) PENDING: the FFprobe global stream index and the ISO-BMFF
+    # all-trak ordinal are distinct namespaces, and no mapping rule has been
+    # authorized.  ``stream_identity_derivation`` is the only provenance the
+    # parser records for *how* the trak was chosen; once it records ordinal
+    # resolution, equality with the caller-supplied FFprobe index is not
+    # identity evidence -- any preceding non-video trak (or a second video
+    # trak) shifts one namespace against the other.  Interim rule is refusal
+    # only: never accept an unproven stream mapping.
+    explicit_ordinal = getattr(
+        container_module,
+        "EXPLICIT_SELECTION_DERIVATION",
+        "explicitly_selected_trak_ordinal",
+    )
+    measured_stream_count = measured.get("stream_count")
+    if (
+        measured.get("stream_identity_derivation") == explicit_ordinal
+        and isinstance(measured_stream_count, int)
+        and not isinstance(measured_stream_count, bool)
+        and measured_stream_count > 1
+    ):
+        raise RefinementRefusal(
+            "stream identity is unproven: a container trak ordinal is not an "
+            "FFprobe stream index"
+        )
     measured_stream = measured.get("stream_index")
     if (
         not isinstance(measured_stream, int)
