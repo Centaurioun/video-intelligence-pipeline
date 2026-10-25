@@ -16,7 +16,7 @@ concurrency:
 
 jobs:
   gate0-d1:
-    name: Gate-0 D1 full synthetic / Python ${{ matrix.python-version }}
+    name: Gate-0 D1 targeted synthetic / Python ${{ matrix.python-version }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     strategy:
