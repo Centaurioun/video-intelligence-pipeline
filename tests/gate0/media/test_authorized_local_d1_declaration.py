@@ -416,6 +416,113 @@ def test_manifest_observed_seam_rejects_unknown_or_cross_identity(tmp_path):
 
 
 # ---------------------------------------------------------------------------
+# S9 (R2 F-D2): observed byte_count provenance
+#
+# R2's mutation M4 ("copy the observed byte_count into the record and drop the
+# byte mismatch check") survived the earlier suite because only the
+# content_sha256 mismatch branch was exercised.  These tests pin the
+# byte_count branch and the declaration-only projection so the mutation is
+# killed: an observation may cross-check the declared identity, but a record can
+# only ever carry the DECLARED byte_count/content_sha256 and stays NOT_OBSERVED.
+# ---------------------------------------------------------------------------
+
+MANIFEST_RECORD_FIELDS = frozenset({
+    "revision_id", "occurrence_id", "content_id", "locator", "relation_ids",
+    "split", "window_count", "selected_stream_index", "byte_count",
+    "content_sha256", "evidence_state",
+})
+
+
+def _declaration_with_identity(tmp_path: Path, *, byte_count: int, digest: str):
+    document = _declaration()
+    document["revisions"][0]["declared_byte_count"] = byte_count
+    document["revisions"][0]["declared_content_sha256"] = digest
+    return load_authorized_local_declaration(_write(tmp_path / "decl", document))
+
+
+def test_manifest_refuses_observed_byte_count_mismatch(tmp_path):
+    corpus = _declaration_with_identity(tmp_path, byte_count=10, digest="a" * 64)
+    with pytest.raises(AuthorizedLocalError) as excinfo:
+        build_source_manifest_from_declaration(
+            corpus=corpus,
+            observed=[{"revision_id": "rev_eval_alpha", "byte_count": 11}])
+    assert excinfo.value.reason == "AUTHORIZED_CORPUS_OBSERVED_IDENTITY_MISMATCH"
+    assert "byte_count" in excinfo.value.detail
+
+
+def test_manifest_refuses_observed_byte_count_of_inexact_type(tmp_path):
+    """An observation must match the declared identity exactly.
+
+    ``True == 1`` and ``10.0 == 10`` in Python, so a plain equality check would
+    let a boolean/float observation cross-check an integer declaration.  The
+    observed seam is exact: inexact types are an identity mismatch.
+    """
+    corpus = _declaration_with_identity(tmp_path, byte_count=1, digest="a" * 64)
+    with pytest.raises(AuthorizedLocalError) as excinfo:
+        build_source_manifest_from_declaration(
+            corpus=corpus,
+            observed=[{"revision_id": "rev_eval_alpha", "byte_count": True}])
+    assert excinfo.value.reason == "AUTHORIZED_CORPUS_OBSERVED_IDENTITY_MISMATCH"
+
+    corpus = _declaration_with_identity(tmp_path, byte_count=10, digest="a" * 64)
+    with pytest.raises(AuthorizedLocalError) as excinfo:
+        build_source_manifest_from_declaration(
+            corpus=corpus,
+            observed=[{"revision_id": "rev_eval_alpha", "byte_count": 10.0}])
+    assert excinfo.value.reason == "AUTHORIZED_CORPUS_OBSERVED_IDENTITY_MISMATCH"
+
+
+def test_manifest_matched_observation_projects_declared_byte_count_only(tmp_path):
+    digest = "a" * 64
+    corpus = _declaration_with_identity(tmp_path, byte_count=10, digest=digest)
+    observed = {"revision_id": "rev_eval_alpha", "content_id": "content_rev_eval_alpha",
+                "byte_count": 10, "content_sha256": digest}
+    records = build_source_manifest_from_declaration(corpus=corpus, observed=[observed])
+
+    first = records[0]
+    assert first["byte_count"] == 10
+    assert type(first["byte_count"]) is int
+    assert first["content_sha256"] == digest
+    assert first["evidence_state"] == "NOT_OBSERVED"
+    assert set(first) == MANIFEST_RECORD_FIELDS
+    # The observation is a cross-check, never a record source: the projection is
+    # byte-identical to the no-observation projection and no observed field is
+    # copied into the record.
+    assert records == build_source_manifest_from_declaration(corpus=corpus)
+    for field, value in observed.items():
+        if field == "revision_id":
+            continue
+        assert first[field] == value  # equal by declaration, not by copy
+    serialized = json.dumps(first, sort_keys=True)
+    assert '"MEASURED"' not in serialized
+    assert str(observed["byte_count"] + 1) not in serialized
+
+
+def test_manifest_refuses_observed_content_sha256_mismatch(tmp_path):
+    corpus = _declaration_with_identity(tmp_path, byte_count=10, digest="a" * 64)
+    with pytest.raises(AuthorizedLocalError) as excinfo:
+        build_source_manifest_from_declaration(
+            corpus=corpus,
+            observed=[{"revision_id": "rev_eval_alpha", "content_sha256": "b" * 64}])
+    assert excinfo.value.reason == "AUTHORIZED_CORPUS_OBSERVED_IDENTITY_MISMATCH"
+
+
+def test_manifest_matched_observation_projects_declared_content_sha256_only(tmp_path):
+    digest = "d" * 64
+    corpus = _declaration_with_identity(tmp_path, byte_count=4096, digest=digest)
+    records = build_source_manifest_from_declaration(
+        corpus=corpus,
+        observed=[{"revision_id": "rev_eval_alpha", "byte_count": 4096,
+                   "content_sha256": digest}])
+    first = records[0]
+    assert first["byte_count"] == 4096
+    assert first["content_sha256"] == digest
+    assert first["evidence_state"] == "NOT_OBSERVED"
+    assert records == build_source_manifest_from_declaration(corpus=corpus)
+
+
+
+# ---------------------------------------------------------------------------
 # measured window extent (exact rational arithmetic)
 # ---------------------------------------------------------------------------
 

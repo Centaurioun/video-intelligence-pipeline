@@ -36,3 +36,9 @@ Command: PYTHONPATH=src:experiments:scripts /Users/yusuf/Repos/video-intelligenc
 Result: 67 passed (43 prior + 24 S8 cases), 0 failed
 Fix: src/gate0/execution.py _load_human_gold_document now requires isinstance(value, str) before membership in HUMAN_GOLD_EVIDENCE_CLASSES / HUMAN_GOLD_REVIEW_STATUSES / HUMAN_GOLD_REFINEMENT_ELIGIBILITY / LABEL_TIME_DOMAINS; unhashable JSON values raise the canonical AUTHORIZED_HUMAN_GOLD_*_UNKNOWN reason instead of TypeError.
 
+## S9 RED (R2 F-D2) — observed byte_count provenance and exact identity
+
+Command: PYTHONPATH=src:experiments:scripts /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest tests/gate0/media/test_authorized_local_d1_declaration.py -q -k 'byte_count or sha256'
+Result: 1 failed, 5 passed, 50 deselected
+Signature: ASSERTION_FAILURE — test_manifest_refuses_observed_byte_count_of_inexact_type: observed byte_count True vs declared 1 (and 10.0 vs 10) was accepted because Python equality (True == 1, 10.0 == 10) let a non-integer observation cross-check an exact integer declaration (DID NOT RAISE AuthorizedLocalError). The four F-D2 regression tests (byte_count/content_sha256 mismatch + declaration-only projection) pass on the current guard; the exactness case is the genuine RED.
+
