@@ -124,3 +124,13 @@ RESULT: 881 passed in 215.53s (0:03:35)  [806 baseline + 11 S1 + 40 S2 + 24 S3; 
 Note: tests/gate0/media/test_authorized_local_d1_declaration.py was committed RED in S2 and its
 test-side harness fixes land here (parent-dir creation, sentinel listing assertion, empty
 locator reason); the product change they exercise was already in the S2 GREEN commit.
+
+## S4 RED — model preconditions / deferred SigLIP seam / decoder capability (A4)
+
+Added: tests/gate0/unit/test_authorized_local_d1_model_seam.py (15 tests)
+
+CMD: PYTHONPATH=src:experiments:scripts /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest tests/gate0/unit/test_authorized_local_d1_model_seam.py -q
+RESULT: 14 failed, 1 passed — AttributeError: module 'gate0.execution' has no attribute
+  'model_preconditions' / 'decoder_capability' / 'authorized_local_execution_gate_open' /
+  'build_deferred_siglip_seam'. The one passing test asserts torch/transformers are not
+  imported today; it exists to keep that invariant honest after GREEN.
