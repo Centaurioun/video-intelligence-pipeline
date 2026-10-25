@@ -134,3 +134,70 @@ RESULT: 14 failed, 1 passed — AttributeError: module 'gate0.execution' has no 
   'model_preconditions' / 'decoder_capability' / 'authorized_local_execution_gate_open' /
   'build_deferred_siglip_seam'. The one passing test asserts torch/transformers are not
   imported today; it exists to keep that invariant honest after GREEN.
+
+## S4 GREEN — model preconditions / deferred SigLIP seam / decoder capability (A4)
+
+Changed (additive only, src/gate0/execution.py):
+  + model_preconditions(config): deterministic, config-mapping-only projection
+    {ready, blockers, model_identity, weights_digest, processor_digest, dimension,
+    runtime_precision, decode_pixels=False}. Placeholder identity / null weights /
+    all-zero processor digest / non-positive dimension / missing runtime precision /
+    missing licence / missing sandbox binding each add their MODEL_* blocker. It never
+    consults the installed-package environment or the filesystem.
+  + authorized_local_execution_gate_open(config) -> False (explicit, documented D-1
+    closure; D-3 is an Owner attestation, not a config value).
+  + decoder_capability(*, config, decode_pixels=False): status BLOCKED_PREREQUISITE
+    while the D-3 gate is closed; decode_pixels=True additionally records
+    DECODE_PIXELS_NOT_AUTHORIZED. No decoder is constructed.
+  + build_deferred_siglip_seam(config) -> frozen DeferredSiglipSeam (model_root,
+    revision, weights_sha256, processor_digest, preprocessing_digest, dimension,
+    runtime_precision, licence). Incomplete identity -> AuthorizedLocalError
+    AUTHORIZED_LOCAL_MODEL_NOT_DECLARED; is_loaded is always False; load() raises
+    RuntimeError("AUTHORIZED_LOCAL_MODEL_LOAD_NOT_AUTHORIZED"). It never imports
+    torch/transformers, never calls LocalSiglipEmbeddingAdapter.load_cpu and never
+    touches model_root on disk.
+  Fix during GREEN: seam weights_sha256 is mapped from the real config key
+  model.weights_digest (the config has no weights_sha256 key).
+
+CMD: PYTHONPATH=src:experiments:scripts /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest tests/gate0/unit/test_authorized_local_d1_model_seam.py -q
+RESULT: 15 passed in 0.04s
+
+CMD (S4 GREEN, full suite): PYTHONPATH=src:experiments:scripts /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest tests/gate0 -q
+RESULT: 896 passed in 220.13s (0:03:40)  [806 baseline + 11 S1 + 40 S2 + 24 S3 + 15 S4; 0 failed]
+
+## Final verification (before handoff)
+
+NOTE: branch lane-a/p08-gate0-d1-source-only-prep-20261025, base
+8808b3de5ea914526833276a0e3fb29439c14ab9. This slice's GREEN commit was amended once to
+append this verification section, so a SHA cannot be embedded here without changing it
+again; the exact final HEAD SHA is quoted in the Lead handoff and reproduced by
+`git rev-parse HEAD`.
+
+CMD: PYTHONPATH=src:experiments:scripts /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest tests/gate0 -q
+RESULT: 896 passed in 220.13s (0:03:40); 0 failed (806 baseline + 11 S1 + 40 S2 + 24 S3 + 15 S4)
+
+CMD: bash scripts/verify-workspace.sh
+RESULT: "Verification failed with 4 failure(s)." All four are pre-existing workspace state
+outside this lane's diff (my commits touch none of scripts/, reference-pack/, prototypes/,
+.gitignore):
+  FAIL local branch is not main                        (expected: lane worktree, by design)
+  FAIL Python bootstrap or curation script does not compile   (scripts/ unchanged by lane)
+  FAIL reference-pack source/map integrity check failed       (reference-pack/ unchanged)
+  FAIL prototype .env.local is absent or not ignored          (prototypes/ unchanged)
+  DISABLED development source authorization: DEVELOPMENT_SOURCE_AUTH_ENFORCEMENT=DISABLED_BY_OWNER
+  (expected under D-1, not a failure)
+
+CMD: git diff --stat 8808b3de5..HEAD -- requirements
+RESULT: empty — requirements/gate0.lock unchanged (pytest==8.3.3)
+
+CMD: git diff --name-status 8808b3de5..HEAD -- src/gate0
+RESULT: only M cli.py / M execution.py / M media_experiment.py — no new modules under src/gate0
+
+CMD: git grep -nE 'torch|transformers|hf_hub|urllib|requests|socket' -- src/gate0
+RESULT: only pre-existing lines: adapters/siglip_local.py:58/135 (lazy imports inside
+load_cpu, untouched) and egress.py:5 (urllib.parse, untouched). The word occurrences in
+execution.py are docstrings stating that torch/transformers are never imported.
+
+CMD: git status --porcelain
+RESULT: only "?? docs/agent-runs/run-20261025-gate0-d1-lane-a/reviews/" — not created by
+this lane; left untracked and uncommitted.

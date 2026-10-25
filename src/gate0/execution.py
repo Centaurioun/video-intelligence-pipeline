@@ -27,6 +27,7 @@ import hashlib
 import json
 import math
 import os
+from dataclasses import dataclass
 import sys
 import tempfile
 from typing import Any, Iterable, Mapping, Sequence
@@ -60,7 +61,13 @@ from gate0.contracts.types import ArtifactEnvelope, ArtifactRef, payload_digest,
 from gate0.contracts.validator import ARTIFACT_FILENAMES
 from gate0.evaluation import EvaluationResult, Metric, evaluate, load_reviewer_input, reviewer_judgments
 from gate0.failure import AttemptRecord
-from gate0.identity import digest_bytes, digest_json, opaque_id, validate_opaque_id
+from gate0.identity import (
+    digest_bytes,
+    digest_json,
+    opaque_id,
+    validate_digest,
+    validate_opaque_id,
+)
 from gate0.inventory import ProbeEvidence, RevisionRef, SourceOccurrence
 from gate0.labels import (
     FAMILIES as LABEL_FAMILIES,
@@ -1387,6 +1394,206 @@ def prepare_authorized_label_inputs(*, declaration: Any, editor_queries_path: st
         "ranker_inputs": ranking_inputs(queries),
         "gold_excluded_from_ranker": True,
     }
+
+
+MODEL_PLACEHOLDER_VALUES = frozenset(
+    {"", "NOT_OBSERVED", "TODO", "TBD", "PLACEHOLDER", "UNKNOWN", "NONE", "N/A", "PENDING"}
+)
+MODEL_BLOCKER_IDENTITY = "MODEL_IDENTITY_NOT_OBSERVED"
+MODEL_BLOCKER_WEIGHTS = "MODEL_WEIGHTS_DIGEST_MISSING"
+MODEL_BLOCKER_PROCESSOR = "MODEL_PROCESSOR_DIGEST_PLACEHOLDER"
+MODEL_BLOCKER_LICENCE = "MODEL_LICENCE_MISSING"
+MODEL_BLOCKER_PRECISION = "MODEL_RUNTIME_PRECISION_MISSING"
+MODEL_BLOCKER_SANDBOX = "MODEL_SANDBOX_BINDING_MISSING"
+DECODE_PIXELS_BLOCKER = "DECODE_PIXELS_NOT_AUTHORIZED"
+_ZERO_SHA256 = "0" * 64
+
+
+def _placeholder_string(value: Any) -> bool:
+    return (not isinstance(value, str)) or value.strip().upper() in MODEL_PLACEHOLDER_VALUES
+
+
+def _declared_sha256(value: Any) -> bool:
+    if not isinstance(value, str):
+        return False
+    try:
+        validate_digest(value)
+    except ValueError:
+        return False
+    return value != _ZERO_SHA256
+
+
+def _config_section(config: Any, name: str) -> Mapping[str, Any]:
+    if not isinstance(config, Mapping):
+        return {}
+    section = config.get(name)
+    return section if isinstance(section, Mapping) else {}
+
+
+def _sandbox_binding_present(sandbox: Mapping[str, Any]) -> bool:
+    """A sandbox binding is declared only by a fully observed execution sandbox."""
+    sandbox_id = sandbox.get("sandbox_id")
+    bwrap_version = sandbox.get("bwrap_version")
+    return (
+        not _placeholder_string(sandbox_id)
+        and not _placeholder_string(bwrap_version)
+        and _declared_sha256(sandbox.get("bwrap_digest"))
+        and _declared_sha256(sandbox.get("interpreter_digest"))
+    )
+
+
+def model_preconditions(config: Mapping[str, Any]) -> dict[str, Any]:
+    """Deterministic, config-only view of the semantic-arm model preconditions.
+
+    D-1 must not consult installed packages, environment variables, filesystem
+    model directories or import probing: the answer is identical whether or not
+    torch/transformers exist.  Every placeholder in the config is reported as a
+    blocker identity; nothing is inferred.
+    """
+    model = _config_section(config, "model")
+    sandbox = _config_section(config, "sandbox")
+    blockers: list[str] = []
+
+    model_identity = model.get("model_identity")
+    if _placeholder_string(model_identity):
+        blockers.append(MODEL_BLOCKER_IDENTITY)
+    weights_digest = model.get("weights_digest")
+    if not _declared_sha256(weights_digest):
+        blockers.append(MODEL_BLOCKER_WEIGHTS)
+    processor_digest = model.get("processor_digest")
+    if not _declared_sha256(processor_digest):
+        blockers.append(MODEL_BLOCKER_PROCESSOR)
+    dimension = model.get("dimension")
+    if not isinstance(dimension, int) or isinstance(dimension, bool) or dimension <= 0:
+        if MODEL_BLOCKER_IDENTITY not in blockers:
+            blockers.append(MODEL_BLOCKER_IDENTITY)
+    runtime_precision = model.get("runtime_precision")
+    if _placeholder_string(runtime_precision):
+        blockers.append(MODEL_BLOCKER_PRECISION)
+    licence = model.get("licence")
+    if _placeholder_string(licence):
+        blockers.append(MODEL_BLOCKER_LICENCE)
+    if not _sandbox_binding_present(sandbox):
+        blockers.append(MODEL_BLOCKER_SANDBOX)
+
+    return {
+        "ready": not blockers,
+        "blockers": tuple(blockers),
+        "model_identity": model_identity if isinstance(model_identity, str) else "NOT_OBSERVED",
+        "weights_digest": weights_digest if isinstance(weights_digest, str) else None,
+        "processor_digest": processor_digest if isinstance(processor_digest, str) else None,
+        "dimension": dimension if isinstance(dimension, int) and not isinstance(dimension, bool) else 0,
+        "runtime_precision": runtime_precision if isinstance(runtime_precision, str) else None,
+        "decode_pixels": False,
+    }
+
+
+def authorized_local_execution_gate_open(config: Mapping[str, Any]) -> bool:
+    """The real-mode (D-3) operational gate.
+
+    D-1 authorizes source-only preparation, so this gate is closed for every
+    configuration.  Opening it requires an explicit Owner D-3 authorization in
+    an authorized change — no config value can open it today.
+    """
+    return False
+
+
+def decoder_capability(*, config: Mapping[str, Any], decode_pixels: bool = False) -> dict[str, Any]:
+    """Report whether real decoding/pixel access would be permitted.
+
+    Under D-1 it never is: the D-3 gate is closed, so the status stays
+    ``BLOCKED_PREREQUISITE`` even when the model preconditions are declared.
+    ``decode_pixels=True`` additionally records ``DECODE_PIXELS_NOT_AUTHORIZED``.
+    No decoder is constructed and no source is touched.
+    """
+    model = model_preconditions(config)
+    gate_open = authorized_local_execution_gate_open(config)
+    blockers = list(model["blockers"])
+    if decode_pixels and not gate_open:
+        blockers.append(DECODE_PIXELS_BLOCKER)
+    status = "BLOCKED_PREREQUISITE" if (blockers or not gate_open) else "READY"
+    return {
+        "status": status,
+        "decode_pixels": bool(decode_pixels),
+        "gate_open": gate_open,
+        "model_ready": model["ready"],
+        "blockers": tuple(blockers),
+    }
+
+
+@dataclass(frozen=True)
+class DeferredSiglipSeam:
+    """A declared-only SigLIP asset seam.
+
+    It names the assets a future authorized load would need and refuses to load
+    them.  It never imports torch/transformers, never touches ``model_root`` on
+    disk and never calls ``LocalSiglipEmbeddingAdapter.load_cpu``.
+    """
+
+    model_root: str
+    revision: str
+    weights_sha256: str
+    processor_digest: str
+    preprocessing_digest: str
+    dimension: int
+    runtime_precision: str
+    licence: str
+
+    @property
+    def is_loaded(self) -> bool:
+        return False
+
+    def load(self) -> Any:
+        raise RuntimeError("AUTHORIZED_LOCAL_MODEL_LOAD_NOT_AUTHORIZED")
+
+
+def _deferred_siglip_identity(config: Mapping[str, Any]) -> dict[str, Any]:
+    model = _config_section(config, "model")
+    missing: list[str] = []
+
+    model_root = model.get("model_root")
+    if _placeholder_string(model_root):
+        missing.append("model_root")
+    revision = model.get("revision")
+    if _placeholder_string(revision):
+        missing.append("revision")
+    weights_sha256 = model.get("weights_digest")
+    if not _declared_sha256(weights_sha256):
+        missing.append("weights_digest")
+    processor_digest = model.get("processor_digest")
+    if not _declared_sha256(processor_digest):
+        missing.append("processor_digest")
+    preprocessing_digest = model.get("preprocessing_digest")
+    if not _declared_sha256(preprocessing_digest):
+        missing.append("preprocessing_digest")
+    dimension = model.get("dimension")
+    if not isinstance(dimension, int) or isinstance(dimension, bool) or dimension <= 0:
+        missing.append("dimension")
+    runtime_precision = model.get("runtime_precision")
+    if _placeholder_string(runtime_precision):
+        missing.append("runtime_precision")
+    licence = model.get("licence")
+    if _placeholder_string(licence):
+        missing.append("licence")
+
+    if missing:
+        raise AuthorizedLocalError("AUTHORIZED_LOCAL_MODEL_NOT_DECLARED",
+                                   "incomplete model identity: " + ", ".join(missing))
+    return {
+        "model_root": model_root,
+        "revision": revision,
+        "weights_sha256": weights_sha256,
+        "processor_digest": processor_digest,
+        "preprocessing_digest": preprocessing_digest,
+        "dimension": dimension,
+        "runtime_precision": runtime_precision,
+        "licence": licence,
+    }
+
+
+def build_deferred_siglip_seam(config: Mapping[str, Any]) -> DeferredSiglipSeam:
+    """Build the declared-only SigLIP seam; loading stays deferred/refused."""
+    return DeferredSiglipSeam(**_deferred_siglip_identity(config))
 
 
 def has_authorized_local_input(input_root: str | Path) -> bool:
