@@ -17,6 +17,25 @@
 > preregistered bound") and **no additional architecture is justified**.
 > Archive, model, provider, and production behaviour remain **NOT_OBSERVED**.
 
+> **ERRATUM — G-12 (2026-10-25).** The §3B measured-value table, the derived
+> bullets in §3B, the final column of the §4 table, and three incidental
+> arithmetic statements in this report were transcribed from an invocation whose
+> bundle was never committed. They are corrected in place below from the
+> committed digest-bound carriers: `evidence/run-v2/receipt.json`,
+> `evidence/run-v2-confirmation/receipt.json`, and the nine raw
+> `evidence/*.raw.json` carriers per run, all 28 files verifying against
+> `evidence/BUNDLE_MANIFEST.json`. Every superseded value is preserved verbatim
+> in the "original (superseded) values" tables below and in
+> `docs/agent-runs/2026-10-25-g2-12-receipt-report-reconciliation/G2_12_RECEIPT_REPORT_RECONCILIATION.md`,
+> which holds the full before/after discrepancy matrix, the per-number
+> derivation and units, the root-cause analysis, and the new CI check
+> `tests/gate2/integration/test_report_receipt_reconciliation.py`. Evidence
+> files, receipts, preregistrations and the frozen decision were not modified.
+> Scope is unchanged: local synthetic apparatus observations only.
+>
+> **Do not quote a superseded value as a measurement.** Carrier/receipt values
+> are the only quotable numbers.
+
 ## 1. What was executed
 
 Exact commands (worktree `.gate2-worktrees/g2-reliability-20261025`,
@@ -59,8 +78,11 @@ statistics):
 }
 ```
 
-Identity digests (stable across code/host changes by construction — the
-workload configuration contains workload semantics only, not the base commit):
+Identity digests (stable across code/host changes by construction for the v2
+runner — `gate2.runner._configuration()` contains workload semantics only, not
+the base commit; the earlier baseline lane's `WorkloadSpec.config_digest` did
+embed `base_sha`, so this stability claim is scoped to the frozen v2
+configuration):
 
 ```
 config_digest        a2e3e050ee6663d6259f12eae2c23e9c201537e7d239c3468067ea6461c283fb
@@ -87,33 +109,76 @@ fault_schedule_digest (preregistration) + preregistration digest in receipt.json
 **A. Generated fixture properties** (deterministic, reproducible identity):
 6 jobs × 4 stages × 65,536 B = 1,572,864 B payload; per-stage synthetic work
 `cost_units × (stage_index+1)` = 400/800/1200/1600 hash iterations; fault
-schedule `[[0,2,2],[1,3,2],[2,1,2]]`; fixture digest identical across
-repetitions, private preview invocations, and both committed runs.
+schedule `[[0,2,2],[1,3,2],[2,1,2]]`; fixture digest identical across the three
+repetitions of each committed run and across both committed runs (the earlier
+private-preview invocations are not part of the committed bundle and are
+**NOT_OBSERVED** here).
 
 **B. Actually measured local synthetic-run results (MEASURED, this host only)** —
-from `evidence/run-v2/receipt.json` (values in parentheses are the independent
-`run-v2-confirmation` invocation):
+**corrected 2026-10-25 from the committed carriers (G-12; see the erratum banner
+and `docs/agent-runs/2026-10-25-g2-12-receipt-report-reconciliation/`)**. Values
+are `evidence/run-v2/receipt.json`; values in parentheses are the independent
+`run-v2-confirmation` invocation:
 
 | Metric | Unit | run-v2 values (median) | confirmation values (median) | Bound |
 | --- | --- | --- | --- | --- |
-| `fixture_generation_wall_time` | ms | 187.3550, 185.3045, 186.3842 (186.38) | 181.5020, 181.5604, 177.8449 (181.50) | 30000 |
-| `stage_execution_wall_time` | ms | 8.0790, 6.2807, 7.0960 (7.096) | 6.7047, 6.0439, 6.0935 (6.094) | 30000 |
-| `restart_recovery_wall_time` | ms | 9.3874, 6.0862, 11.3645 (9.387) | 8.5380, 6.0218, 10.9440 (8.538) | 30000 |
-| `peak_rss_bytes` | bytes | 42,762,240 | 42,352,640 | 200,000,000 |
-| `disk_space_growth_bytes` | bytes | 1,579,263 ×3 | 1,579,263 ×3 | 8,000,000 |
+| `fixture_generation_wall_time` | ms | 178.02525, 173.118959, 174.831208 (174.83) | 173.872375, 170.37925, 172.724417 (172.72) | 30000 |
+| `stage_execution_wall_time` | ms | 8.662125, 5.844167, 5.757084 (5.84) | 6.122415, 5.615254, 5.444832 (5.62) | 30000 |
+| `restart_recovery_wall_time` | ms | 11.472125, 5.746333, 10.42075 (10.42) | 8.461917, 5.449, 10.253209 (8.46) | 30000 |
+| `peak_rss_bytes` | bytes | 42,532,864 | 44,433,408 | 200,000,000 |
+| `disk_space_growth_bytes` | bytes (apparent) | 1,579,263 ×3 (1,581,056 allocated; 25 files) | 1,579,263 ×3 (same) | 8,000,000 |
 | `artifact_integrity_mismatches` | artifacts | 0, 0, 0 | 0, 0, 0 | 0 |
 | `restart_duplicate_writes` | writes | 0, 0, 0 | 0, 0, 0 | 0 |
 | `restart_idempotent_replays` | applications | 1, 1, 1 | 1, 1, 1 | 24 |
 | `repeatability_digest_mismatches` | digests | 0 | 0 | 0 |
 
-Derived run observations (descriptive, not identity):
+Original (superseded) §3B values — preserved verbatim for audit history. These
+values are **not** in the committed carriers, are not traceable to
+`evidence/run-v2*/`, and must not be quoted. See
+`docs/agent-runs/2026-10-25-g2-12-receipt-report-reconciliation/G2_12_RECEIPT_REPORT_RECONCILIATION.md`
+for every superseded → carrier value pair.
+
+| Metric | run-v2 values as originally reported | confirmation values as originally reported |
+| --- | --- | --- |
+| `fixture_generation_wall_time` (ms) | 187.3550, 185.3045, 186.3842 (186.38) | 181.5020, 181.5604, 177.8449 (181.50) |
+| `stage_execution_wall_time` (ms) | 8.0790, 6.2807, 7.0960 (7.096) | 6.7047, 6.0439, 6.0935 (6.094) |
+| `restart_recovery_wall_time` (ms) | 9.3874, 6.0862, 11.3645 (9.387) | 8.5380, 6.0218, 10.9440 (8.538) |
+| `peak_rss_bytes` | 42,762,240 | 42,352,640 |
+| `disk_space_growth_bytes` | 1,579,263 ×3 | 1,579,263 ×3 |
+| `artifact_integrity_mismatches` | 0, 0, 0 | 0, 0, 0 |
+| `restart_duplicate_writes` | 0, 0, 0 | 0, 0, 0 |
+| `restart_idempotent_replays` | 1, 1, 1 | 1, 1, 1 |
+| `repeatability_digest_mismatches` | 0 | 0 |
+
+Derived run observations (descriptive, not identity; recomputed from the raw
+carriers and receipts, with the exact formula and aggregation semantics recorded
+in the reconciliation document):
 
 - Job completion: 6/6 jobs, 24/24 stages per repetition, 0 failure outcomes.
-- Stage throughput: 2,971 / 3,821 / 3,382 stages·s⁻¹ (per repetition, run-v2).
-- Artifact write throughput: 194.7 / 250.4 / 221.7 MB·s⁻¹ (per repetition, run-v2).
-- Stage latency distribution (all repetitions): n=75, min ≈ 0.46 ms, median ≈ 0.24 ms, max ≈ 0.92 ms per stage application.
-- Process RSS before run 42,647,552 B → peak 42,762,240 B (growth ≈ 112 KiB; the baseline is the interpreter, not the workload).
-- Disk growth 1,579,263 B = 1,572,864 B payload + 6,399 B of journal (3 × 48 fsynced records).
+- Stage throughput: 2,770.68 / 4,106.66 / 4,168.78 stages·s⁻¹ (per repetition,
+  run-v2); confirmation 3,920.02 / 4,274.07 / 4,407.85 stages·s⁻¹. Formula:
+  24 completed stages ÷ per-repetition busy time; the 1,572,864 B payload is per
+  repetition, not per run.
+- Artifact write throughput: 181,579,462.31 / 269,133,992.92 / 273,204,976.69
+  B·s⁻¹ = 181.58 / 269.13 / 273.20 MB·s⁻¹ at MB = 10⁶ bytes (per repetition,
+  run-v2); confirmation 256.90 / 280.11 / 288.87 MB·s⁻¹. Native B·s⁻¹ is given
+  so the unit basis is unambiguous.
+- Stage latency distribution (all repetitions): n=75, min 0.044917 ms, median
+  0.210167 ms, max 2.93025 ms (run-v2); confirmation n=75, min 0.045875 ms,
+  median 0.215041 ms, max 0.654708 ms. The min and max are pooled extremes over
+  the 75 stage applications; the median is `statistics.median` of the three
+  per-repetition medians (`derived_observations.stage_latency_ms_all`), not a
+  pooled 75-sample median.
+- Process RSS before run 42,401,792 B → peak 42,532,864 B (growth 131,072 B =
+  128 KiB; run-v2). Confirmation: 44,318,720 B → 44,433,408 B (growth 114,688 B
+  = 112 KiB). The "before" baseline is the interpreter plus the in-memory
+  fixture, not the workload alone.
+- Disk growth 1,579,263 B (apparent) = 1,572,864 B payload (24 × 65,536 B) +
+  6,399 B of journal for **one repetition** (48 fsynced records: one per stage
+  application start and completion). Three separate 6,399 B journals exist, one
+  per repetition; the measured `disk_space_growth_bytes` metric is per
+  repetition.
+
 - Interruption/recovery: every repetition interrupted after the durable
   artifact write and before the completion record, then resumed in a fresh
   executor that rebuilt state from the journal only: `recovered_stages=1`,
@@ -148,6 +213,20 @@ reproduction lane (commit `47bf2f2be`, pre-change code, same test host) give the
 
 | Observation | historical `metrics-003` @ `17edacbe` | baseline @ `fe2e5352` (2 invocations) | final @ `4453430a9` (2 invocations) |
 | --- | --- | --- | --- |
+| fixture generation (ms) | 0.135, 0.101041 (median 0.1180) | 0.1328 / 0.1238 | 174.83 / 172.72 (medians) |
+| restart recovery (ms) | 1.097417, 1.026208 (median 1.0618) | 1.2985 / 1.1369 | 10.42 / 8.46 (medians) |
+| duplicate applications | 1.0, 1.0 | 1.0, 1.0 | 1.0, 1.0 |
+| peak RSS (bytes) | NOT_OBSERVED | 27,066,368 | 42,532,864 / 44,433,408 |
+| disk growth | NOT_OBSERVED | NOT_OBSERVED | 1,579,263 B (apparent; 1,581,056 B allocated) |
+| throughput | NOT_OBSERVED | NOT_OBSERVED | 2,770.68–4,168.78 stages·s⁻¹; 181.58–273.20 MB·s⁻¹ (run-v2); 3,920.02–4,407.85 stages·s⁻¹; 256.90–288.87 MB·s⁻¹ (confirmation) |
+| decision | BR-7 (missing carrier) | BR-7 | BR-1 |
+
+Original (superseded) §4 values — preserved verbatim for audit history; the
+"final" column below is the generation that was **not** in the committed
+bundle and must not be quoted:
+
+| Observation | historical `metrics-003` @ `17edacbe` | baseline @ `fe2e5352` | final @ `4453430a9` (as originally reported) |
+| --- | --- | --- | --- |
 | fixture generation (ms) | 0.135, 0.101041 (median 0.1180) | 0.1328 / 0.1238 | 186.38 / 181.50 |
 | restart recovery (ms) | 1.097417, 1.026208 (median 1.0618) | 1.2985 / 1.1369 | 9.387 / 8.538 |
 | duplicate applications | 1.0, 1.0 | 1.0, 1.0 | 1.0, 1.0 |
@@ -158,12 +237,15 @@ reproduction lane (commit `47bf2f2be`, pre-change code, same test host) give the
 
 Interpretation: the historical numbers are **not comparable** to the new run —
 they measure a 4-job × 3-stage × 64 B workload through the in-memory adapter,
-while the new run executes a 6 × 4 × 65,536 B workload (≈ 819× more payload)
-against the real filesystem with a durable journal. The larger fixture
-generation cost (~181–186 ms) is the Python-level byte generation for 1.5 MiB,
-not an execution bottleneck, and both bounds (30 s) are met by >160× margin. Peak
-RSS is dominated by the CPython interpreter baseline. Nothing in these
-observations indicates a capacity, latency, durability, concurrency,
+while the new run executes a 6 × 4 × 65,536 B workload (**2,048× more payload**:
+768 B historical vs 1,572,864 B per repetition) against the real filesystem with
+a durable journal. The larger fixture generation cost (~170.4–178.0 ms observed;
+medians 172.72 / 174.83 ms) is the Python-level byte generation for 1.5 MiB per
+repetition (4.5 MiB total across the three repetitions), not an execution
+bottleneck, and both bounds (30 s) are met by >168× margin (fixture generation
+30,000 / 178.02525 = 168.5×; stage execution 3,463× and restart recovery
+2,615×). Peak RSS is dominated by the CPython interpreter baseline. Nothing in
+these observations indicates a capacity, latency, durability, concurrency,
 recovery-time, amplification, or observability deficit at this bounded scale.
 
 **Two distinct comparability properties were proven deliberately:**
@@ -190,8 +272,14 @@ recovery-time, amplification, or observability deficit at this bounded scale.
 TDD evidence for the new capability: `tests/gate2/integration/test_synthetic_run_execution.py`
 was written against a signature-only stub and failed 7/7 with
 `NotImplementedError: gate2.runner.execute_and_emit is not implemented`
-(behavioral RED), then passed after implementation (GREEN). Regression:
-`pytest tests/gate2 -q` → 828 passed (815 pre-existing + 13 new).
+(behavioral RED), then passed after implementation (GREEN). **Evidence-class
+caveat (G-12):** that RED phase is process narration — the stub was never
+committed (`git show 4e77c9da4^:src/gate2/runner.py` does not exist) and the
+string appears only in this report — so it is not independently verifiable from
+repository history and is not cited here as committed evidence. Regression:
+`pytest tests/gate2 -q` → 829 passed (815 pre-existing + 14 new: 7 in
+`test_synthetic_run_execution.py` plus 7 in
+`test_synthetic_run_evidence_bundle.py`).
 
 ## 6. VERIFIED_NO_CHANGE outcomes
 
@@ -283,9 +371,10 @@ Committed, digest-pinned and CI-verifiable:
 - Lane memos: `lanes/host-and-real-v1-prerequisites.md`,
   `lanes/existing-execution-paths.md`, `lanes/baseline-current-base.md`.
 
-Artifact payload bytes (72 × 64 KiB per run ≈ 1.5 MiB) were verified in-run and
-then discarded to keep the repository compact; the journals and artifact
-manifest preserve the digests that were verified.
+Artifact payload bytes (72 stage payload writes × 64 KiB = 4,718,592 B ≈ 4.5 MiB
+in total across the three repetitions; 1.5 MiB per repetition) were verified
+in-run and then discarded to keep the repository compact; the journals and
+artifact manifest preserve the digests that were verified.
 
 ## 11. Next READY tasks
 
