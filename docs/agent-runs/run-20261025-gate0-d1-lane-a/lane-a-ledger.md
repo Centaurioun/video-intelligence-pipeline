@@ -7,8 +7,9 @@
 | Worktree | `/Users/yusuf/Repos/video-intelligence-pipeline/.gate0-d1-worktrees/lane-a-p08` |
 | Branch | `lane-a/p08-gate0-d1-source-only-prep-20261025` |
 | Base SHA | `8808b3de5ea914526833276a0e3fb29439c14ab9` |
-| Pre-remediation candidate | `c4e2ae3af1ade9f91654dbc51af9e304328c523f` (reviewed by R1/R2; superseded by the R1 re-cut in §2) |
-| HEAD | `9de356f07` + docs commit (see §1; final HEAD recorded by the handoff message) |
+| Pre-remediation candidate | `c4e2ae3af1ade9f91654dbc51af9e304328c523f` (reviewed by R1/R2; superseded by the R1 re-cut in §1.2) |
+| HEAD | docs-correction commit (immediate child of `72c3b99b4`) — its exact SHA is what `git rev-parse HEAD` returns on `lane-a/p08-gate0-d1-source-only-prep-20261025` and is reported verbatim in the R1 handoff; a commit cannot write its own SHA into its own tree |
+| Code candidate HEAD | `9de356f07` (last source/test commit; unchanged by the docs correction) |
 | Python | `/Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python` (3.14.9, pytest 8.3.3) |
 | Write scope | `src/gate0/{cli,execution,media_experiment}.py`; `tests/gate0/unit/test_authorized_local_d1_*.py`; `tests/gate0/media/test_authorized_local_d1_*.py`; this ledger, the RED/GREEN log, the chronology script and the two reviewer memo directories |
 | Status | Source-only preparation complete; real execution remains `NOT_AUTHORIZED` |
@@ -42,12 +43,49 @@ PYTHONPATH=src:experiments:scripts /Users/yusuf/Repos/video-intelligence-pipelin
 | `dfdfe6071` | S7 prep cardinality / honesty | RED | label-seam + model-seam tests | 11 failed, 48 passed | `ASSERTION_FAILURE` |
 | `9de356f07` | S7 prep cardinality / honesty | GREEN | label-seam + model-seam tests | 59 passed | `PASS` |
 
-The S2/S3 rows are interleaved in this order in the branch graph (S3 RED was authored
-before the S2 GREEN commit; this is unchanged from the pre-remediation series and every
-GREEN still passes its **own** targeted tests). The final docs commit is a docs-only
-commit after all slices.
+### 1.1 Slice adjacency (factual order, pre- and post-re-cut)
 
-### 1.1 R1 chronology re-cut (item 8 FAIL → resolved)
+The rows above are **not** strictly `RED, GREEN, RED, GREEN`. Both the pre-remediation
+series and the current branch order the S2/S3 slices as:
+
+```
+current:         90e7fee00 R-S1 -> 52d860916 G-S1 -> 8d373432c R-S2 -> e60130562 R-S3
+                 -> 3e8b06eba G-S2 -> 4191400f1 G-S3 -> (S4..S7 pairs) -> docs commit
+
+pre-remediation: 90e7fee00 R-S1 -> 52d860916 G-S1 -> 8d373432c R-S2 -> e60130562 R-S3
+                 -> be06d57ce G-S2 -> 2e1997d9d G-S3 -> 55e5e9a00 R-S4 -> c4e2ae3a G-S4
+```
+
+Both orders are recoverable from the repository objects and reflog, e.g.
+`git log --format='%h %p %s' 8808b3de..c4e2ae3a` (the pre-remediation chain) and
+`git log --format='%h %p %s' 8808b3de..HEAD` (the current chain).
+
+Facts about how this order arose:
+
+* In the original session the S2 and S3 test files were both authored before their
+  implementations landed; the S2 GREEN commit (`be06d57ce`, only
+  `src/gate0/media_experiment.py` + log) was created after the S3 RED commit
+  (`e60130562`), so the pre-remediation graph already had RED S2 -> RED S3 -> GREEN S2
+  -> GREEN S3.
+* The R1 re-cut did **not** introduce the interleaving and did not reorder commits: it
+  ran `git rebase -i <base>` with `edit` on the S2 GREEN commit (`be06d57ce`) and applied
+  the three relocated S2 test-harness hunks on
+  `tests/gate0/media/test_authorized_local_d1_declaration.py` at that stop. Because that
+  commit is a descendant of both RED commits, amending it rewrote only S2 GREEN and the
+  commits after it; `8d373432c` and `e60130562` keep their exact SHAs, parents and trees,
+  so the inherited adjacency is preserved unchanged.
+* Unchanged by the re-cut: every slice's RED commit precedes **its own** GREEN commit
+  (S1, S2, S3, S4, S5, S6, S7); every GREEN passes its own slice's targeted tests at its
+  own commit (the matrix above, reproducible with `verify-chronology.sh`); and
+  `git diff --exit-code <pre-remediation candidate> 2143dbe32` was 0, i.e. the re-cut
+  moved commit boundaries only and changed no content.
+* Residual limitation, stated plainly: the branch graph is not strictly
+  RED, GREEN, RED, GREEN — it is RED S2, RED S3, GREEN S2, GREEN S3. That is still valid
+  TDD evidence at slice granularity (each slice's failing test predates that slice's
+  implementation commit, and the matrix proves the at-commit pass/fail state for every
+  slice), but a reviewer looking for a pairwise alternating graph will not find one.
+
+### 1.2 R1 chronology re-cut (item 8 FAIL → resolved)
 
 The pre-remediation series had three S2 test-harness hunks in the S3 GREEN commit
 (`root.mkdir(parents=True, exist_ok=True)`, `sentinel = _guard_declared_sources(...)`,
@@ -67,6 +105,12 @@ $ git diff --exit-code backup/pre-remediation-c4e2ae3a 2143dbe32 ; echo $?
 boundaries moved. The later S5–S7 commits intentionally add new source/tests on top.
 The backup branch was deleted after this proof was recorded. The per-commit matrix above
 is reproducible offline with the committed script.
+
+R1's item-8 re-check was performed against the corrected §1.1 wording in this commit: the
+earlier version wrongly claimed the S2/S3 interleaving was "unchanged from the
+pre-remediation series" while a subsequent R1 reading asserted the opposite (that the
+re-cut introduced it). Both are superseded here by the object-level evidence above
+(`8d373432c -> e60130562 -> be06d57ce -> 2e1997d9d` pre-remediation).
 
 ## 2. Slices and deliverables
 
@@ -97,7 +141,7 @@ New tests (121 total): `test_authorized_local_d1_refusal.py` (11),
 | 5 Test efficacy (mutation) | PASS, unchanged; S5/S6/S7 add their own failing-first tests |
 | 6 Label isolation | PASS, unchanged; S7 adds the missing 6-per-family assertion |
 | 7 Synthetic/media golden path preserved | PASS, unchanged |
-| 8 Scope discipline + chronology | **FAIL → RESOLVED**: §1.1 re-cut makes S2 GREEN green for its own tests and makes every post-S2 count reproducible from its commit; `verify-chronology.sh` reproduces the matrix offline |
+| 8 Scope discipline + chronology | **FAIL → RESOLVED**: §1.2 re-cut makes S2 GREEN green for its own tests and makes every post-S2 count reproducible from its commit; `verify-chronology.sh` reproduces the matrix offline |
 | 9 Plan traceability A1–A4 | PASS with defect **F3 → FIXED**: S7a asserts 32/24/6-per-family/8/8 at preparation and refuses skew with a precise detail (labels.py has no family rule; the earlier ledger wording is corrected) |
 
 ### R2 security review (`PASS_WITH_FINDINGS`, candidate `c4e2ae3`)
@@ -112,7 +156,7 @@ New tests (121 total): `test_authorized_local_d1_refusal.py` (11),
 | 6 Path/identity defenses | PASS, hardened by S5b (backslash/control-character locators) |
 | 7 Blocker explicitness | PASS, unchanged |
 | 8 Adversarial mutation (six killed) | PASS, unchanged |
-| 9 Scope / process / chronology | FAIL (docs only, F1) → **RESOLVED** by the §1.1 re-cut + reproducible chronology script (§1) |
+| 9 Scope / process / chronology | FAIL (docs only, F1) → **RESOLVED** by the §1.2 re-cut + reproducible chronology script (§1) |
 
 R2 informational items: `R1` declaration size quota → added in S5c (2 MiB, before parse);
 `R2` hard-coded closed gate → intentional, mutation-tested; `R3` remote push status →
