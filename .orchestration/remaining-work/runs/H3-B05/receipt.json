@@ -14,9 +14,13 @@
     "H3-B04": "73959e08ce962d9d21d294b29a703afc69e54009"
   },
   "candidate_generation": {
+    "sha": "150b3a91286cd59a9d50226f3d2975cc9a72ab48",
+    "tree": "f7e9ccdcd11f44dafe957b41a4a5dcca7586cdb6",
+    "commit_message": "fix(vip-fvs): validate index authorization from one file handle"
+  },
+  "prior_candidate_generation": {
     "sha": "6cfde12c4fbeb9809ecc904dd0bd0b4e3bfd19902",
-    "tree": "9e5466f6c0c639e3b212a48041ede9d3a59c9756",
-    "commit_message": "feat(vip-fvs): add separate local index and query operations"
+    "tree": "9e5466f6c0c639e3b212a48041ede9d3a59c9756"
   },
   "changed_paths": [
     "src/vip_fvs/cli.py",
@@ -26,7 +30,7 @@
   ],
   "produced_contracts": {
     "vip_fvs_coordinator": "e8c2144935770b642baca22f1ef9a8e688ceba2f",
-    "vip_fvs_cli": "f26f43fe0df41fad6894a2dd23a183691c6e35e6"
+    "vip_fvs_cli": "ac9a0fecd8b1c9ac85001bfa0ef0c4eca1508fb3"
   },
   "unchanged_consumed_contracts": {
     "vip_fvs_retrieval_adapter": "348bf9979e5c2e0a77e338e7cb5ff84910db2ad6",
@@ -71,6 +75,28 @@
       "verification": "All 11 focused tests passed on the exact candidate generation."
     }
   ],
+  "review_remediation": {
+    "repair_generation": 1,
+    "reviewed_candidate": "04cb3a9571f86ffb22b3bdb0355a44cafaa69ca3",
+    "finding": "CLI real index-local used load_pilot_authorization(Path(...)) instead of coordinator.load_index_local_authorization(path), bypassing the same-opened-regular-file validation boundary.",
+    "problem_id": null,
+    "red": {
+      "command": "PYTHONPATH=experiments:src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest -q tests/vip_fvs/integration/test_product_index_query.py::test_real_index_runtime_uses_same_file_authorization_loader_before_runtime",
+      "result": "1 failed: generic loader returned PILOT_AUTHORIZATION_SCHEMA_INVALID; coordinator same-file loader was not invoked",
+      "candidate_sha": "04cb3a9571f86ffb22b3bdb0355a44cafaa69ca3"
+    },
+    "repair": "CLI now loads authorization through coordinator.load_index_local_authorization, then retains require_index_local_authorization before constructing the real runtime.",
+    "regression_test": "Invalid regular-file JSON with a non-boolean revoked value is rejected by the same-file loader; the test confirms the loader receives the authorization path and the real runtime is never opened.",
+    "green": {
+      "targeted_command": "PYTHONPATH=experiments:src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest -q tests/vip_fvs/integration/test_product_index_query.py::test_real_index_runtime_uses_same_file_authorization_loader_before_runtime",
+      "targeted_result": "1 passed",
+      "core_regression_command": "PYTHONPATH=experiments:src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest -q tests/vip_fvs/unit/test_coordinator.py tests/vip_fvs/integration/test_cli_acceptance.py tests/vip_fvs/integration/test_product_index_query.py",
+      "core_regression_result": "12 passed",
+      "compileall": "PASS: PYTHONPATH=experiments:src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m compileall -q src/vip_fvs",
+      "diff_check": "PASS: git diff --check"
+    },
+    "remaining_findings": []
+  },
   "contract_deltas": [],
   "reconciled_contract_deltas": [
     {
