@@ -157,6 +157,10 @@ def _build_lineage(root: Path, state: dict, *, ordinal: int, observed_payload: b
     roots = dict(_DEFAULT_ROOTS if roots is None else roots)
     root.mkdir(parents=True)
     _git(root, "init", "-q")
+    # Repo-local identity keeps anchor subprocesses hermetic: the anchor runs Git
+    # with a scrubbed env, so host/user identity auto-detection must not be needed.
+    _git(root, "config", "user.name", "test")
+    _git(root, "config", "user.email", "test@example.invalid")
     _git(root, "checkout", "-q", "-b", "main")
     (root / "controller.json").write_bytes(b"{}")
     _git(root, "add", "controller.json")

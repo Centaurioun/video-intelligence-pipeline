@@ -38,9 +38,27 @@ def test_resolve_executable_rejects_unknown_bare_name():
         resolve_executable("gate0-definitely-not-a-tool")
 
 
-def test_resolve_executable_returns_absolute_path_for_bare_name():
+def test_resolve_executable_returns_absolute_path_for_bare_name(tmp_path, monkeypatch):
+    # Hermetic by construction: bare-name resolution is exercised against a
+    # disposable PATH holding exactly one executable, so the test never
+    # depends on ffprobe being installed on the host running the suite.
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    executable = bin_dir / "ffprobe"
+    executable.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
+    executable.chmod(0o755)
+    monkeypatch.setenv("PATH", str(bin_dir))
+
     resolved = resolve_executable("ffprobe")
-    assert os.path.isabs(resolved) and os.path.isfile(resolved)
+
+    assert os.path.isabs(resolved)
+    assert resolved == os.path.realpath(str(executable))
+    assert os.path.isfile(resolved)
+    assert os.access(resolved, os.X_OK)
+    # The isolated PATH is the only source of resolution: any other bare name
+    # must still fail closed rather than falling back to the host PATH.
+    with pytest.raises(ToolNotFound):
+        resolve_executable("ffprobe-absent-from-isolated-path")
 
 
 def test_run_bounded_captures_exact_streams_and_exit_code():
