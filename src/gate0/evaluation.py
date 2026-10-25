@@ -95,6 +95,8 @@ def load_reviewer_input(path: str | Path, *, authorized_root: str | Path,
                         token_map: Sequence[Mapping[str, str]], expected_mapping_digest: str,
                         expected_input_digest: str | None = None,
                         expected_reviewer_ids: Iterable[str] | None = None,
+                        expected_query_ids: Iterable[str] | None = None,
+                        expected_window_ids: Iterable[str] | None = None,
                         mapping_version: str = "gate0-v1", config_digest: str = "0" * 64) -> ReviewerInputEnvelope:
     """Load and validate one blinded reviewer-input envelope.
 
@@ -102,8 +104,10 @@ def load_reviewer_input(path: str | Path, *, authorized_root: str | Path,
     the explicit executable path always supplies the run's canonical digest.
     ``expected_reviewer_ids``, when supplied, additionally requires the envelope's
     reviewer-identity set to equal the configured declared reviewer set (``None``
-    preserves the legacy shape-only check for direct callers).  The zero-digest
-    defaults are compatibility-only and must never be used as run authority.
+    preserves the legacy shape-only check for direct callers). ``expected_query_ids``
+    and ``expected_window_ids``, when supplied, reject row references outside those
+    run artifact identity sets without imposing coverage. The zero-digest defaults
+    are compatibility-only and must never be used as run authority.
     """
     candidate = Path(path).resolve(); root = Path(authorized_root).resolve()
     if not candidate.is_file() or root not in candidate.parents:
@@ -137,6 +141,23 @@ def load_reviewer_input(path: str | Path, *, authorized_root: str | Path,
         keys.add(key)
         rows.append(ReviewerJudgmentInput(*(str(item[k]) for k in ("assertion_id","query_id","window_id","blind_arm_token","reviewer_id")), int(item["grade"]), str(item["ambiguity"]), str(item["review_status"]), assertion, item.get("adjudication_ref")))
     if len({row.blind_arm_token for row in rows}) != 2: raise ValueError("exactly two blind arm tokens required")
+    for parameter, values, attribute in (
+        ("expected_query_ids", expected_query_ids, "query_id"),
+        ("expected_window_ids", expected_window_ids, "window_id"),
+    ):
+        if values is None:
+            continue
+        if isinstance(values, (str, bytes, Mapping)):
+            raise ValueError(f"{parameter} must be an iterable of identifiers")
+        try:
+            declared_values = tuple(values)
+        except TypeError as exc:  # pragma: no cover - defensive
+            raise ValueError(f"{parameter} must be an iterable of identifiers") from exc
+        if any(not isinstance(value, str) for value in declared_values):
+            raise ValueError(f"{parameter} must contain only strings")
+        allowed_values = frozenset(declared_values)
+        if any(getattr(row, attribute) not in allowed_values for row in rows):
+            raise ValueError(f"unknown reviewer {attribute}")
     if expected_reviewer_ids is not None:
         if isinstance(expected_reviewer_ids, (str, bytes, Mapping)):
             raise ValueError("expected_reviewer_ids must be an iterable of identifiers")
