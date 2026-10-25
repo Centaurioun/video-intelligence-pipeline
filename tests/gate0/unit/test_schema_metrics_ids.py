@@ -156,6 +156,22 @@ def test_non_dotted_metric_ids_remain_admissible() -> None:
     assert _errors(_document("hit_at_10")) == []
 
 
+@pytest.mark.parametrize(
+    "metric_id",
+    [
+        "hit_at_10.",  # trailing dot
+        "hit..at_10",  # empty segment
+        "1hit_at_10",  # leading digit
+        "hit-at_10",  # dash outside the frozen identity grammar
+        "hit_at_10.-metadata",  # segment starts with a non-letter
+    ],
+)
+def test_dot_grammar_is_narrow_not_a_generic_passthrough(metric_id: str) -> None:
+    """F3: the metric-id relaxation stays a frozen-identity grammar, so
+    malformed dotted names are refused instead of silently admitted."""
+    assert _errors(_document(metric_id))
+
+
 def test_metric_payload_shape_is_unchanged() -> None:
     schema = _schema()
     assert schema["required"] == ["schema_version", "metrics"]

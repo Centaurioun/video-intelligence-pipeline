@@ -23,11 +23,22 @@ ROOT = Path(__file__).resolve().parents[3]
 SCHEMA = json.loads((ROOT / "schemas/gate0/ranked_candidates.json").read_text(encoding="utf-8"))
 PAYLOAD = SCHEMA["$defs"]["payload"]
 
+# Contract-mandated payload fields: spec §9.2 ranked_candidate (candidate_id,
+# query_id, representation_id, score_status, coverage_status, gold_accessed;
+# score/rank/tie_key are optional there) plus the Owner-approved explicit
+# identity additions arm_id/window_id (plan D1).  The duplicated interval
+# coordinates the producer also emits (revision_id, start, end, mapping_ref,
+# origin, time_base, input_artifact_refs) are §9.2-unlisted implementation
+# extras: they stay accepted for provenance but are NOT required, because
+# requiring them would freeze an unapproved contract delta (independent review
+# F2, 2026-10-25).
 REQUIRED_PAYLOAD = {
-    "candidate_id", "query_id", "arm_id", "representation_id", "revision_id",
-    "window_id", "start", "end", "score", "score_status", "rank",
-    "coverage_status", "gold_accessed", "mapping_ref", "origin", "time_base",
-    "input_artifact_refs",
+    "candidate_id", "query_id", "arm_id", "representation_id", "window_id",
+    "score_status", "coverage_status", "gold_accessed",
+}
+OPTIONAL_OBSERVED_PAYLOAD = {
+    "score", "rank", "tie_key", "interval_ref", "revision_id", "start", "end",
+    "mapping_ref", "origin", "time_base", "input_artifact_refs",
 }
 
 
@@ -93,7 +104,7 @@ def test_record_schema_version_is_the_governing_gate0_v1() -> None:
 def test_payload_requires_arm_id_and_window_id() -> None:
     assert REQUIRED_PAYLOAD <= set(PAYLOAD["required"])
     _assert_valid(_payload())
-    for key in ("arm_id", "window_id"):
+    for key in REQUIRED_PAYLOAD:
         missing = _payload()
         missing.pop(key)
         _assert_invalid(missing)
@@ -101,8 +112,19 @@ def test_payload_requires_arm_id_and_window_id() -> None:
         assert PAYLOAD["properties"][key] == {"$ref": "#/$defs/id"}
 
 
+def test_unapproved_duplicate_coordinates_are_optional_but_still_closed() -> None:
+    """F2: producer extras stay validated without becoming contract requirements."""
+    assert set(PAYLOAD["required"]) == REQUIRED_PAYLOAD
+    for key in OPTIONAL_OBSERVED_PAYLOAD:
+        assert key in PAYLOAD["properties"], key
+        reduced = _payload()
+        reduced.pop(key, None)
+        _assert_valid(reduced)
+
+
 def test_payload_closes_every_observed_producer_field_and_refuses_unknown_keys() -> None:
     assert set(PAYLOAD["required"]) == REQUIRED_PAYLOAD
+    assert OPTIONAL_OBSERVED_PAYLOAD <= set(PAYLOAD["properties"])
     assert PAYLOAD["additionalProperties"] is False
     assert set(PAYLOAD["properties"]) >= REQUIRED_PAYLOAD
     _assert_invalid(_payload(unknown_identity="x"))

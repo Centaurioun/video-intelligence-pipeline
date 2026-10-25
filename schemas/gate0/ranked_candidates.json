@@ -94,19 +94,10 @@
         "query_id",
         "arm_id",
         "representation_id",
-        "revision_id",
         "window_id",
-        "start",
-        "end",
-        "score",
         "score_status",
-        "rank",
         "coverage_status",
-        "gold_accessed",
-        "mapping_ref",
-        "origin",
-        "time_base",
-        "input_artifact_refs"
+        "gold_accessed"
       ],
       "properties": {
         "candidate_id": {

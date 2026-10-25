@@ -244,6 +244,20 @@ def test_payload_branches_are_mutually_exclusive_and_refuse_a_merged_shape():
     assert _errors(_record("typed_interval", merged))
 
 
+def test_record_type_is_bound_to_its_payload_branch():
+    """F4: ``record_type`` and the payload union must agree.
+
+    JSON Schema cannot couple a sibling ``const`` to ``oneOf`` directly, but an
+    ``allOf`` if/then guard does bind them: a ``sample_target`` record may not
+    carry the typed-interval envelope and a ``typed_interval`` record may not
+    carry the sample-target wire shape.
+    """
+    assert _errors(_record("sample_target", _sample_target_payloads()[0])) == []
+    assert _errors(_record("typed_interval", typed_interval_payload())) == []
+    assert _errors(_record("sample_target", typed_interval_payload()))
+    assert _errors(_record("typed_interval", _sample_target_payloads()[0]))
+
+
 def test_pts_status_and_coverage_status_vocabulary_is_exact():
     properties = SCHEMA["$defs"]["sample_target_payload"]["properties"]
     assert tuple(properties["pts_status"]["enum"]) == EXPECTED_PTS_STATUSES

@@ -19,7 +19,13 @@ def _assert_closed(node, path="schema"):
     if isinstance(node, dict):
         if node.get("type") == "object" or "properties" in node:
             assert node.get("additionalProperties") is False, path
-        for key, value in node.items(): _assert_closed(value, f"{path}.{key}")
+        for key, value in node.items():
+            # ``if``/``then``/``else`` hold partial applicator conditions (e.g.
+            # record_type -> payload branch binding), not closed object shapes;
+            # their property maps intentionally omit additionalProperties.
+            if key in {"if", "then", "else"}:
+                continue
+            _assert_closed(value, f"{path}.{key}")
     elif isinstance(node, list):
         for index, value in enumerate(node): _assert_closed(value, f"{path}[{index}]")
 

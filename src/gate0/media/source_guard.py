@@ -116,6 +116,8 @@ def _resolved_root(root: Path) -> Path:
 def _locator_parts(locator: str) -> tuple[str, ...]:
     if not isinstance(locator, str) or not locator.strip():
         raise SourceGuardError("MEDIA_CORPUS_INVALID", "locator is not a non-empty string")
+    if "\x00" in locator:
+        raise SourceGuardError("MEDIA_CORPUS_INVALID", "locator contains a NUL byte")
     path = PurePosixPath(locator)
     if path.is_absolute():
         raise SourceGuardError("MEDIA_CORPUS_INVALID", f"locator must be relative: {locator!r}")
@@ -167,20 +169,43 @@ def _open_regular_beneath(root: Path, parts: Sequence[str], display: str) -> int
     return leaf
 
 
+def _absolute_leaf_parts(path: str | Path) -> tuple[tuple[str, ...], Path]:
+    """Split an absolute path into protected parent components plus the leaf name.
+
+    Only the *directory* part is resolved: the leaf itself is never resolved,
+    because ``Path.resolve()`` follows a leaf symlink and would defeat the
+    no-follow guarantee for the absolute-path entry points (independent review
+    F5, 2026-10-25).  The leaf is opened with ``O_NOFOLLOW`` below.
+    """
+    text = os.fspath(path)
+    if "\x00" in text:
+        raise SourceGuardError("SOURCE_UNREADABLE", "source path contains a NUL byte")
+    raw = Path(text)
+    if not raw.is_absolute():
+        raise SourceGuardError("SOURCE_UNREADABLE", f"source path is not absolute: {text!r}")
+    name = raw.name
+    if name in {"", ".", ".."}:
+        raise SourceGuardError("SOURCE_UNREADABLE", f"source path has no file name: {text!r}")
+    try:
+        parent = raw.parent.resolve()
+    except (OSError, ValueError) as exc:
+        raise SourceGuardError("SOURCE_UNREADABLE", f"cannot resolve source parent: {text!r}") from exc
+    if not parent.is_dir():
+        raise SourceGuardError("SOURCE_ROOT_UNREADABLE", f"source parent is not a directory: {text!r}")
+    return parent.parts[1:] + (name,), raw
+
+
 def read_path_bytes(path: str | Path, *, max_bytes: int = DEFAULT_MAX_SOURCE_BYTES) -> bytes:
     """Read one absolute file through the same bounded, no-follow handle.
 
     Used for small metadata (e.g. the fixture manifest); never for media
     payloads that can be streamed instead.
     """
-    resolved = Path(path).resolve()
-    parts = resolved.parts
-    if not parts or parts[0] != os.sep:
-        raise SourceGuardError("SOURCE_UNREADABLE", f"source path is not absolute: {path!r}")
-    descriptor = _open_regular_beneath(Path(os.sep), parts[1:], str(resolved))
+    parts, raw = _absolute_leaf_parts(path)
+    descriptor = _open_regular_beneath(Path(os.sep), parts, str(raw))
     try:
         _, _, _, payload = _read_descriptor(
-            descriptor, str(resolved), max_bytes=max_bytes, keep_bytes=True
+            descriptor, str(raw), max_bytes=max_bytes, keep_bytes=True
         )
     finally:
         os.close(descriptor)
@@ -321,19 +346,16 @@ def verify_source(
 
 def snapshot_path(path: str | Path, *, max_bytes: int = DEFAULT_MAX_SOURCE_BYTES) -> SourceSnapshot:
     """Snapshot an absolute source path (resolved once, then opened no-follow)."""
-    resolved = Path(path).resolve()
-    parts = resolved.parts
-    if not parts or parts[0] != os.sep:
-        raise SourceGuardError("SOURCE_UNREADABLE", f"source path is not absolute: {path!r}")
-    descriptor = _open_regular_beneath(Path(os.sep), parts[1:], str(resolved))
+    parts, raw = _absolute_leaf_parts(path)
+    descriptor = _open_regular_beneath(Path(os.sep), parts, str(raw))
     try:
         byte_count, digest, identity, _ = _read_descriptor(
-            descriptor, str(resolved), max_bytes=max_bytes
+            descriptor, str(raw), max_bytes=max_bytes
         )
     finally:
         os.close(descriptor)
     return SourceSnapshot(
-        path=str(resolved),
+        path=str(raw),
         relative_locator=None,
         byte_count=byte_count,
         digest=digest,

@@ -33,6 +33,12 @@ for _path in (
 import build_media_corpus  # noqa: E402
 from generated_media import tool_available  # noqa: E402
 from gate0.media.probe import FfprobeAdapter, ProbeFailure  # noqa: E402
+from gate0.media.source_guard import (  # noqa: E402
+    DEFAULT_MAX_SOURCE_BYTES,
+    SourceGuardError,
+    read_path_bytes,
+    snapshot_path,
+)
 from gate0.media_experiment import (  # noqa: E402
     MEDIA_CORPUS_FILE,
     MediaInputError,
@@ -281,3 +287,33 @@ def test_mtime_change_during_probe_is_refused(
         adapter.probe(source)
 
     assert excinfo.value.reason == "SOURCE_MUTATED"
+
+
+def test_absolute_path_entry_point_refuses_a_leaf_symlink(tmp_path: Path) -> None:
+    """F5: ``snapshot_path``/``read_path_bytes`` must no-follow the leaf.
+
+    Resolving the whole path first would follow a leaf symlink and silently read
+    the target outside the caller's expected location; the guard must refuse it.
+    """
+    target = tmp_path / "outside.bin"
+    target.write_bytes(b"media-bytes")
+    link = tmp_path / "linked.bin"
+    link.symlink_to(target)
+    for call in (snapshot_path, read_path_bytes):
+        with pytest.raises(SourceGuardError):
+            call(link, max_bytes=DEFAULT_MAX_SOURCE_BYTES)
+
+
+def test_absolute_path_entry_point_accepts_regular_parents_without_leaf_resolution(
+    tmp_path: Path,
+) -> None:
+    real = tmp_path / "real.bin"
+    real.write_bytes(b"media-bytes")
+    assert read_path_bytes(tmp_path / "real.bin") == b"media-bytes"
+    snapshot = snapshot_path(real)
+    assert snapshot.byte_count == len(b"media-bytes")
+
+
+def test_locator_with_embedded_nul_byte_is_a_guard_error(input_root: Path) -> None:
+    with pytest.raises(SourceGuardError):
+        read_path_bytes(str(input_root) + "/bad\x00name", max_bytes=DEFAULT_MAX_SOURCE_BYTES)

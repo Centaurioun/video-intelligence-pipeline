@@ -288,5 +288,45 @@
         }
       }
     }
-  }
+  },
+  "allOf": [
+    {
+      "if": {
+        "required": [
+          "record_type"
+        ],
+        "properties": {
+          "record_type": {
+            "const": "sample_target"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "payload": {
+            "$ref": "#/$defs/sample_target_payload"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "record_type"
+        ],
+        "properties": {
+          "record_type": {
+            "const": "typed_interval"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "payload": {
+            "$ref": "#/$defs/typed_interval_payload"
+          }
+        }
+      }
+    }
+  ]
 }
