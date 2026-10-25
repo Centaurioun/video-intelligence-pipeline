@@ -45,8 +45,3 @@ prototypes/google-video-analyzer/dist/
 
 # Disposable exact bootstrap artifacts.
 .gate0-bootstrap/
-
-# Gate-0 `media` source/test packages are tracked implementation code, not generated media.
-# (Re-include them after the generic generated-media `media/` rule above.)
-!src/gate0/media/
-!tests/gate0/media/
