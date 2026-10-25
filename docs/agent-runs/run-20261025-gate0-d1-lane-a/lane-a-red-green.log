@@ -59,3 +59,12 @@ RESULT: collection error — ImportError: cannot import name 'build_source_manif
   from 'gate0.media_experiment'; also missing validate_measured_window_extent,
   corpus.preparation_record, and the semantic declaration validation the tests assert.
   RED for the right reason: the S2 preparation seams do not exist yet.
+
+## S3 RED — editor-query / human-gold seams through frozen labels builders (A3)
+
+Added: tests/gate0/unit/test_authorized_local_d1_label_seams.py (24 tests)
+
+CMD: PYTHONPATH=src:experiments:scripts /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest tests/gate0/unit/test_authorized_local_d1_label_seams.py -q
+RESULT: 24 failed — AttributeError: module 'gate0.execution' has no attribute
+  'load_editor_queries' (and load_human_gold / prepare_authorized_label_inputs absent).
+  RED for the right reason: the A3 seam does not exist yet.
