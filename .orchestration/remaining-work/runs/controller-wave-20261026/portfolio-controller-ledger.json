@@ -1,7 +1,7 @@
 {
   "schema_version": "vip-portfolio-controller-ledger.v1",
   "run_id": "controller-wave-20261026",
-  "status": "B05_BUILD_RUNNING; A03_CURRENT_MAIN_MATERIALIZATION_BLOCKED",
+  "status": "B05_BUILD_GREEN_VERIFY_PENDING; A03_CURRENT_MAIN_MATERIALIZATION_BLOCKED",
   "repository": "https://github.com/Centaurioun/video-intelligence-pipeline",
   "canonical_main": {
     "sha": "02b7bb3b80aff301b657733155780b934fa70fba",
@@ -200,7 +200,7 @@
       "worktree": "/Users/yusuf/.codex/worktrees/dae8/video-intelligence-pipeline",
       "branch": "execution/h3-b05-controller-wave-20261026",
       "base_sha": "73959e08ce962d9d21d294b29a703afc69e54009",
-      "status": "BUILD_READY_BOUND_DISPATCHED",
+      "status": "BUILD_GREEN_VERIFY_PENDING",
       "requested_model": "gpt-6-luna",
       "requested_reasoning": "medium",
       "effective_model_identity": "NOT_OBSERVED",
@@ -244,7 +244,40 @@
         "src/vip_fvs/coordinator.py",
         "tests/vip_fvs/integration/test_product_index_query.py",
         ".orchestration/remaining-work/runs/H3-B05/"
-      ]
+      ],
+      "code_candidate_sha": "6cfde12c4fbeb9809ecc904ddbd0b4e3bfd19902",
+      "code_candidate_tree": "9e5466f6c0c639e3b212a48041ede9d3a59c9756",
+      "head_sha": "04cb3a9571f86ffb22b3bdb0355a44cafaa69ca3",
+      "head_tree": "ae199ab7dd121cc89aeb36cb85ca9c2f0fe59ed3",
+      "receipt_ref": ".orchestration/remaining-work/runs/H3-B05/receipt.json",
+      "receipt_sha": "b8a446a394409c068052bff96f376d92cdf78583",
+      "focused_test_results": {
+        "behavioral_red": "4 failed on exact base (missing API/CLI behavior)",
+        "focused_green": "11 passed on code candidate",
+        "compileall": "PASS",
+        "diff_check": "PASS"
+      },
+      "test_environment": {
+        "python": "existing primary project venv",
+        "python_version": "3.14.9",
+        "pytest_version": "8.3.3",
+        "numpy_version": "2.5.3",
+        "install_or_download": "NONE"
+      },
+      "review_status": "QUEUED_ASYNC_VERIFY_FRONTIER",
+      "review_lane": {
+        "agent_task": "/root/h3_b05_verify",
+        "worktree": "/Users/yusuf/.codex/worktrees/b05-feature-review-20261026/video-intelligence-pipeline",
+        "head_sha": "04cb3a9571f86ffb22b3bdb0355a44cafaa69ca3",
+        "mode": "READ_ONLY"
+      },
+      "changed_paths": [
+        "src/vip_fvs/cli.py",
+        "src/vip_fvs/coordinator.py",
+        "tests/vip_fvs/integration/test_product_index_query.py",
+        ".orchestration/remaining-work/runs/H3-B05/receipt.json"
+      ],
+      "candidate_summary": "Separate index_local_source/query_local_index coordinator methods and index-local/query-local CLI commands; fake engine/runtime path; real-mode indexing authorization checked before runtime creation; no B05 overlay drift reported."
     },
     {
       "task_id": "H3-C05",
@@ -333,7 +366,7 @@
     "batch_006_replay": false,
     "new_workers_dispatched": 1,
     "write_grants_issued": 1,
-    "product_source_changes": 0,
+    "product_source_changes": 2,
     "prs_created": 0
   },
   "wbs_checkbox_proposals": [],
@@ -346,7 +379,7 @@
     "gate_promotion": "NOT_AUTHORIZED"
   },
   "handoff": {
-    "next_action": "B05 BUILD is active on exact B04 candidate base 73959e08ce962d9d21d294b29a703afc69e54009. A03 is held after exact current-main plus A02 merge simulation reported nine add/add conflicts; preserve all branch snapshots, obtain conflict inventory and explicit per-path reconciliation before any A03 write grant.",
+    "next_action": "B05 candidate 04cb3a9571f86ffb22b3bdb0355a44cafaa69ca3 is BUILD_GREEN and in asynchronous read-only feature review. Do not push or open a PR until the review disposition and exact candidate evidence are recorded. A03 remains blocked on nine current-main/A02 add-add conflicts.",
     "no_background_scheduler": true,
     "canonical_main_merge": false,
     "execution_branch": "codex/portfolio-wave-20261026",
@@ -382,7 +415,7 @@
       "C": {
         "thread_id": "01a17536-942a-7540-a0e6-3eb4c19c4f75",
         "turn_id": "01a1754b-e957-7863-87f2-0dd0a8aa99e7",
-        "status": "BUILD_RUNNING",
+        "status": "BUILD_GREEN_VERIFY_PENDING",
         "branch": "execution/h3-b05-controller-wave-20261026",
         "base_sha": "73959e08ce962d9d21d294b29a703afc69e54009",
         "worktree": "/Users/yusuf/.codex/worktrees/dae8/video-intelligence-pipeline",
@@ -402,7 +435,12 @@
             "tests/vip_fvs/integration/test_product_index_query.py",
             ".orchestration/remaining-work/runs/H3-B05/"
           ]
-        }
+        },
+        "candidate_sha": "04cb3a9571f86ffb22b3bdb0355a44cafaa69ca3",
+        "candidate_tree": "ae199ab7dd121cc89aeb36cb85ca9c2f0fe59ed3",
+        "review_status": "QUEUED_ASYNC_VERIFY_FRONTIER",
+        "review_worktree": "/Users/yusuf/.codex/worktrees/b05-feature-review-20261026/video-intelligence-pipeline",
+        "receipt_ref": ".orchestration/remaining-work/runs/H3-B05/receipt.json"
       },
       "D": {
         "thread_id": "01a1754b-f10c-77f3-9958-7c7acd6848b2",
@@ -429,14 +467,12 @@
       "batch008_disposition": "PRESERVE; do not replace with PR Batch-007"
     },
     "pr214_disposition": "KEEP_DRAFT_UNMERGED; PR pointers are internally coherent against canonical main but do not reconcile dirty primary Batch-008 state; its A03 local-state assertion is stale/inaccurate",
-    "ready_build_nodes": [
-      "H3-B05"
-    ],
+    "ready_build_nodes": [],
     "write_grants_issued": 1,
     "source_changes": 0,
     "next_blockers": [
       "A03 current-main plus exact A02 candidate has nine add/add conflicts; no A03 write grant until safely reconciled.",
-      "B05 BUILD is running; exact candidate review and contract verification remain pending.",
+      "B05 code candidate passed focused BUILD checks; asynchronous feature review is pending before push/PR.",
       "C05 hard dependencies C04 and B05 remain unsatisfied."
     ],
     "safety": {

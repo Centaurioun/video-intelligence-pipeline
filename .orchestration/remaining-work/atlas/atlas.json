@@ -1277,8 +1277,11 @@
       "title": "Complete product-facing local index/query orchestration without assuming daemon or remote service infrastructure",
       "parent_id": "H2-B2",
       "weight": 3,
-      "state": "READY",
-      "candidate_generation": null,
+      "state": "BUILDING",
+      "candidate_generation": {
+        "sha": "04cb3a9571f86ffb22b3bdb0355a44cafaa69ca3",
+        "tree": "ae199ab7dd121cc89aeb36cb85ca9c2f0fe59ed3"
+      },
       "dependencies": [
         {
           "node_id": "H3-B04",
