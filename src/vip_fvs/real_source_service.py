@@ -16,6 +16,11 @@ from typing import Any, Mapping
 
 import gate3.authority as _gate3_authority
 
+from .ffprobe_frame_rows import (
+    FfprobePayloadShapeError,
+    normalized_frame_rows,
+    normalized_packet_rows,
+)
 from .local_semantic import CheckedLocalSemanticRuntime, retrieve_local_semantic
 from persistent_local_index.model_space import semantic_space_id
 from .real_source_probe import RealSourceProbeBinding, assert_source_unchanged, probe_real_source
@@ -271,29 +276,31 @@ def _observed_pts(probe: RealSourceProbeBinding) -> tuple[int, ...]:
             return int(value.strip())
         return None
 
-    for key in ("pts_ticks", "frames", "packets"):
-        candidate = payload.get(key) if isinstance(payload, Mapping) else None
-        if key == "pts_ticks" and isinstance(candidate, (list, tuple)):
-            if payload.get("stream_index") == probe.selected_stream_index:
-                values.extend(candidate)
-        elif key in ("frames", "packets") and isinstance(candidate, list):
-            for item in candidate:
-                if not isinstance(item, Mapping):
+    if isinstance(payload, Mapping):
+        pts_ticks = payload.get("pts_ticks")
+        if isinstance(pts_ticks, (list, tuple)) and payload.get("stream_index") == probe.selected_stream_index:
+            values.extend(pts_ticks)
+    # The payload layout (legacy arrays or ffprobe-9 ``packets_and_frames``) is
+    # resolved in one place; a malformed/ambiguous layout is a fail-closed
+    # error, never an empty inventory.
+    for rows, fields in (
+        (normalized_frame_rows(payload), ("best_effort_timestamp", "pts", "pkt_pts")),
+        (normalized_packet_rows(payload), ("pts",)),
+    ):
+        for item in rows:
+            stream_index = item.get("stream_index")
+            if stream_index is None:
+                continue
+            try:
+                if int(stream_index) != probe.selected_stream_index:
                     continue
-                stream_index = item.get("stream_index")
-                if stream_index is None:
-                    continue
-                try:
-                    if int(stream_index) != probe.selected_stream_index:
-                        continue
-                except (TypeError, ValueError):
-                    continue
-                # Frames prefer best_effort_timestamp, which is ffprobe's
-                # presentation-order timestamp; packets use pts.  The other
-                # explicit presentation aliases are retained for injected
-                # probe contracts and older ffprobe versions.
-                fields = ("best_effort_timestamp", "pts", "pkt_pts") if key == "frames" else ("pts",)
-                values.extend(item.get(field) for field in fields)
+            except (TypeError, ValueError):
+                continue
+            # Frames prefer best_effort_timestamp, which is ffprobe's
+            # presentation-order timestamp; packets use pts.  The other
+            # explicit presentation aliases are retained for injected probe
+            # contracts and older ffprobe versions.
+            values.extend(item.get(field) for field in fields)
     ticks = sorted({tick for value in values if (tick := as_tick(value)) is not None})
     return tuple(ticks)
 
@@ -313,9 +320,12 @@ def _frame_presentation_pts(probe: RealSourceProbeBinding) -> tuple[int, ...]:
     Packets and a top-level ``pts_ticks`` key are never consulted here.
     """
     payload = probe.ffprobe_json
-    frames = payload.get("frames") if isinstance(payload, Mapping) else None
-    if not isinstance(frames, list):
-        return ()
+    try:
+        frames = normalized_frame_rows(payload)
+    except FfprobePayloadShapeError as exc:
+        # An unreadable payload and an absent one are the same missing endpoint
+        # evidence at this boundary; neither may fall through as "measured".
+        raise _refuse("SOURCE_FRAME_PRESENTATION_PTS_NOT_OBSERVED") from exc
 
     def as_tick(value: Any) -> int | None:
         if isinstance(value, int) and not isinstance(value, bool):
@@ -326,8 +336,6 @@ def _frame_presentation_pts(probe: RealSourceProbeBinding) -> tuple[int, ...]:
 
     ticks: list[int] = []
     for item in frames:
-        if not isinstance(item, Mapping):
-            continue
         stream_index = item.get("stream_index")
         if stream_index is None:
             continue

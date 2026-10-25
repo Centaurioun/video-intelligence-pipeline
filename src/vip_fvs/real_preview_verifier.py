@@ -15,6 +15,11 @@ import subprocess
 from pathlib import Path
 from typing import Any, Mapping, Sequence
 
+from .ffprobe_frame_rows import (
+    FfprobePayloadShapeError,
+    normalized_frame_rows,
+    normalized_packet_rows,
+)
 from .local_preview import PreviewArtifact
 
 
@@ -108,24 +113,27 @@ def _evidence_facts(path: Path, expected_digest: str, selected_stream: int | Non
         if selected_stream is not None and payload.get("stream_index") != selected_stream:
             raise ValueError("SOURCE_PTS_EVIDENCE_INVALID")
         values.extend(v for v in (as_tick(item) for item in payload["pts_ticks"]) if v is not None)
-    for key, fields in (("frames", ("best_effort_timestamp", "pts", "pkt_pts")), ("packets", ("pts",))):
-        rows = payload.get(key, [])
-        if isinstance(rows, list):
-            for item in rows:
-                if not isinstance(item, Mapping):
+    try:
+        row_groups = (
+            (("best_effort_timestamp", "pts", "pkt_pts"), normalized_frame_rows(payload)),
+            (("pts",), normalized_packet_rows(payload)),
+        )
+    except FfprobePayloadShapeError as exc:
+        raise ValueError("SOURCE_PTS_EVIDENCE_INVALID") from exc
+    for fields, rows in row_groups:
+        for item in rows:
+            if selected_stream is not None:
+                if "stream_index" not in item:
+                    if any(as_tick(item.get(field)) is not None for field in fields):
+                        raise ValueError("SOURCE_PTS_EVIDENCE_INVALID")
                     continue
-                if selected_stream is not None:
-                    if "stream_index" not in item:
-                        if any(as_tick(item.get(field)) is not None for field in fields):
-                            raise ValueError("SOURCE_PTS_EVIDENCE_INVALID")
-                        continue
-                    if item.get("stream_index") != selected_stream:
-                        continue
-                for field in fields:
-                    value = item.get(field)
-                    tick = as_tick(value)
-                    if tick is not None:
-                        values.append(tick)
+                if item.get("stream_index") != selected_stream:
+                    continue
+            for field in fields:
+                value = item.get(field)
+                tick = as_tick(value)
+                if tick is not None:
+                    values.append(tick)
     pts = tuple(sorted(set(values)))
     if not pts:
         raise ValueError("SOURCE_PTS_EVIDENCE_INVALID")

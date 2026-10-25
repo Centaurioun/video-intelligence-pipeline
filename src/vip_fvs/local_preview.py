@@ -21,6 +21,7 @@ import tempfile
 from datetime import datetime, timezone
 from typing import Any, Callable, Mapping
 
+from .ffprobe_frame_rows import normalized_frame_rows, normalized_packet_rows
 from .real_plan import (RealPlanArtifacts, RealPlanSelection,
                         rebind_real_plan_selections)
 from .review_bundle import ReviewBundle
@@ -646,9 +647,11 @@ class LocalPreviewAdapter:
                     raise ValueError("evidence digest mismatch")
                 evidence = json.loads(evidence_bytes.decode("utf-8"))
                 pts: set[int] = set()
-                for key, fields in (("frames", ("best_effort_timestamp", "pts", "pkt_pts")), ("packets", ("pts",))):
-                    for frame in evidence.get(key, ()):
-                        if isinstance(frame, Mapping) and frame.get("stream_index") is not None and int(frame["stream_index"]) == refinement["selected_stream_index"]:
+                for rows, fields in (
+                        (normalized_frame_rows(evidence), ("best_effort_timestamp", "pts", "pkt_pts")),
+                        (normalized_packet_rows(evidence), ("pts",))):
+                    for frame in rows:
+                        if frame.get("stream_index") is not None and int(frame["stream_index"]) == refinement["selected_stream_index"]:
                             for field_name in fields:
                                 value = frame.get(field_name)
                                 if type(value) is int: pts.add(value)
@@ -872,11 +875,10 @@ class LocalPreviewAdapter:
                     if isinstance(value, str) and value.strip().lstrip("-").isdigit():
                         return int(value.strip())
                     return None
-                for key, fields in (("frames", ("best_effort_timestamp", "pts", "pkt_pts")),
-                                    ("packets", ("pts",))):
-                    for item in evidence.get(key, []) if isinstance(evidence, Mapping) else ():
-                        if not isinstance(item, Mapping):
-                            continue
+                for rows, fields in (
+                        (normalized_frame_rows(evidence), ("best_effort_timestamp", "pts", "pkt_pts")),
+                        (normalized_packet_rows(evidence), ("pts",))):
+                    for item in rows:
                         if item.get("stream_index") is None:
                             continue
                         if int(item["stream_index"]) != int(refinement["selected_stream_index"]):
