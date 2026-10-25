@@ -1,7 +1,7 @@
 {
   "schema_version": "vip-portfolio-controller-ledger.v1",
   "run_id": "controller-wave-20261026",
-  "status": "FOUR_LANE_RECONCILED_NO_SAFE_BUILD",
+  "status": "B05_BUILD_RUNNING; A03 BLOCKED",
   "repository": "https://github.com/Centaurioun/video-intelligence-pipeline",
   "canonical_main": {
     "sha": "02b7bb3b80aff301b657733155780b934fa70fba",
@@ -130,7 +130,7 @@
       "base_sha": "02b7bb3b80aff301b657733155780b934fa70fba",
       "candidate_sha": "73959e08ce962d9d21d294b29a703afc69e54009",
       "candidate_tree": "aeed9823c3adc66f8ce6c5d2b2f4bfc0fe4b04df",
-      "status": "STALE_BY_CONTRACT_DELTA",
+      "status": "VERIFIED_PASS_WITH_VERSIONED_CONSUMED_SEARCH_CONTRACT_RECONCILIATION",
       "requested_model": "gpt-6-luna",
       "requested_reasoning": "medium",
       "effective_model_identity": "NOT_OBSERVED",
@@ -146,12 +146,14 @@
         "disposition": "test evidence observed; does not cure stale overlay binding"
       },
       "contract_disposition": {
-        "producer": "accepted B03 successor search blob",
-        "candidate_search_blob": "c6159ddd1ddecd79948c7a8d858b52bf2e505c87",
-        "frozen_consumed_search_blob": "f44443703acd5fa2be30b99460bd4dfaf8e2c9d2",
-        "interpretation": "accepted successor requires versioned B04 overlay; no semantic incompatibility established",
-        "repair": "versioned overlay proposal only; not materialized or granted"
-      }
+        "persistent_index_search_frozen": "f44443703acd5fa2be30b99460bd4dfaf8e2c9d2",
+        "candidate_blob": "c6159ddd1ddecd79948c7a8d858b52bf2e505c87",
+        "disposition": "RECONCILED_BY_VERSIONED_OVERLAY_003; frozen core and shared registry preserved",
+        "exact_tests": "13 passed on candidate 73959e08ce962d9d21d294b29a703afc69e54009",
+        "independent_review": "ACCEPTED; product code unchanged after reviewed c99 candidate; final diff test-only"
+      },
+      "overlay_ref": ".orchestration/remaining-work/prompts/H3-B04/overlay-authority-reconciliation-003.json",
+      "verification_ref": ".orchestration/remaining-work/runs/H3-B04/contract-consumed-verification-20261026.json"
     },
     {
       "task_id": "H3-B05",
@@ -162,20 +164,19 @@
         "01a17539-fc31-73b1-be2b-3dbce1a052d6"
       ],
       "worktree": "/Users/yusuf/.codex/worktrees/dae8/video-intelligence-pipeline",
-      "branch": "DETACHED",
-      "base_sha": "02b7bb3b80aff301b657733155780b934fa70fba",
-      "status": "BLOCKED_NO_BUILD_READY",
+      "branch": "execution/h3-b05-controller-wave-20261026",
+      "base_sha": "73959e08ce962d9d21d294b29a703afc69e54009",
+      "status": "BUILD_READY_BOUND_DISPATCHED",
       "requested_model": "gpt-6-luna",
       "requested_reasoning": "medium",
       "effective_model_identity": "NOT_OBSERVED",
       "findings": [
-        "Overlay expects base d6309b247a4336c65484d00c3c5a530aa7c3fe64 and branch execution/h3-b05-batch-006-20261003; worker checkout was detached at canonical main.",
-        "Current main coordinator blob 1696b31afc58d83269389f025759b2ef7dba7670 differs from consumed a4ed02c92cb03aa4e56ab600e34f4f1cb4fc416e.",
-        "Current main retrieval_adapter blob 0f0268d83da4ff6c06c45ad54d85070071d6e155 differs from consumed 348bf9979e5c2e0a77e338e7cb5ff84910db2ad6.",
-        "Current main CLI blob c1d0581734ba3bb58248739cd8b8a5524079b507 differs from consumed 821bcd239baa60d5feae77bf55db2aa8489a07c3.",
-        "Semantic-index and resource-policy fingerprints match, but the B04 candidate contract does not match this candidate's consumed retrieval seam."
+        "B04 exact candidate and consumed search-contract reconciliation verified at 73959e08ce962d9d21d294b29a703afc69e54009.",
+        "All five H3-B05 frozen consumed fingerprints match exact blobs at the B04 base candidate.",
+        "The previous canonical-main checkout was detached and fingerprint-drifted; it was rebound to an isolated branch at the exact B04 candidate before the write grant.",
+        "Effective model identity remains NOT_OBSERVED; requested Luna medium is explicit in the native follow-up."
       ],
-      "write_mode": "READ_ONLY_PREFLIGHT_ONLY",
+      "write_mode": "AUTHORIZED_EXCLUSIVE_PATHS_ONLY; CONDITIONAL USER GOAL AUTHORITY",
       "current_main_focused_test": {
         "command": "PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=experiments:src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest -p no:cacheprovider -q tests/vip_fvs/integration/test_product_index_query.py",
         "result": "28 passed in 0.29s",
@@ -198,7 +199,18 @@
         },
         "semantic_index": "MATCH e81fd15ee243b59b02bace14131c9d6b39b66701",
         "resource_policy": "MATCH 4e6f887a5b1e6b9855736adfe63fc6ac93ea5da9"
-      }
+      },
+      "overlay_ref": ".orchestration/remaining-work/prompts/H3-B05/overlay-controller-wave-003.json",
+      "resource_lease": {
+        "class": "LIGHTWEIGHT_CPU_TEST",
+        "slots": 1
+      },
+      "write_scope": [
+        "src/vip_fvs/cli.py",
+        "src/vip_fvs/coordinator.py",
+        "tests/vip_fvs/integration/test_product_index_query.py",
+        ".orchestration/remaining-work/runs/H3-B05/"
+      ]
     },
     {
       "task_id": "H3-C05",
@@ -256,34 +268,37 @@
   ],
   "repository_verification": {
     "atlas_and_empty_launch_pack": {
-      "command": "PYTHONPATH=src:experiments /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python scripts/verify-remaining-work-atlas.py --root . --launch-pack .orchestration/remaining-work/launch-packs/batch-007/manifest.json",
-      "result": "PASS; ATLAS-VERIFY status=PASS",
+      "command": "PYTHONPATH=src:experiments python3 scripts/verify-remaining-work-atlas.py --root . --launch-pack .orchestration/remaining-work/launch-packs/batch-007/manifest.json",
+      "result": "PASS; ATLAS-VERIFY status=PASS after B04/B05 overlay binding",
       "exit_code": 0
     },
     "workspace_verifier": {
       "command": "bash scripts/verify-workspace.sh",
-      "result": "FAIL with 3 failures; secret scan PASS; development source authorization DISABLED_BY_OWNER",
+      "result": "FAIL with 3 conditions; secret scan PASS; development source authorization DISABLED_BY_OWNER",
       "exit_code": 1,
       "failures": [
-        "local branch is not main (expected on this isolated execution branch)",
-        "reference-pack source/map integrity check failed (worktree input condition; pristine-base comparison not run)",
-        "prototype .env.local is absent or not ignored (worktree input condition; pristine-base comparison not run)"
+        "local branch is not main",
+        "reference-pack source/map integrity check failed",
+        "prototype .env.local is absent or not ignored"
       ],
-      "tracked_credential_file": "NOT_FOUND"
+      "tracked_credential_file": "NOT_FOUND",
+      "scope": "verifier executed after controller metadata changes; exact conditions are outside modified source paths; pristine-base comparison not run"
     },
-    "workspace_verifier_on_pristine_base": "NOT_RUN during this wave; these failures are reported as observed, not certified as baseline-only"
+    "workspace_verifier_on_pristine_base": "NOT_RUN; failures are observed and not declared baseline-only"
   },
   "launch_delta": {
-    "eligible_roots": [],
+    "eligible_roots": [
+      "H3-B05"
+    ],
     "held_tasks": {
-      "H3-A03": "Do not duplicate unresolved create; exact A02 materialization and launch overlay reconciliation required.",
-      "H3-B04": "Exact historical candidate/overlay ancestry and consumed search-contract mismatch unresolved.",
-      "H3-B05": "Consumed coordinator/retrieval/CLI contracts and assigned base/branch stale; B04 hard dependency candidate mismatch unresolved.",
+      "H3-A03": "A02 materialization prepared; native identity unresolved, no A03 write grant.",
+      "H3-B04": "Candidate contract verification passed; exact consumed search delta reconciled by versioned overlay 003.",
+      "H3-B05": "Dispatched BUILD on exact B04 candidate base after consumed fingerprint and exclusive worktree binding.",
       "H3-C05": "Hard C04 and B05 dependencies not verified against this candidate lineage."
     },
     "batch_006_replay": false,
-    "new_workers_dispatched": 0,
-    "write_grants_issued": 0,
+    "new_workers_dispatched": 1,
+    "write_grants_issued": 1,
     "product_source_changes": 0,
     "prs_created": 0
   },
@@ -297,11 +312,11 @@
     "gate_promotion": "NOT_AUTHORIZED"
   },
   "handoff": {
-    "next_action": "A03 exact A02 materialization is prepared at 7c6e84c on an isolated preflight branch; resolve the ambiguous native identity and exact task binding before any write grant. Preserve the existing Batch-008 candidate evidence as not adopted. B04 remains stale by contract delta; B05 and C05 remain blocked.",
+    "next_action": "B05 BUILD is active on branch execution/h3-b05-controller-wave-20261026 at exact B04 candidate 73959e08ce962d9d21d294b29a703afc69e54009. Review the worker receipt and candidate before any durable checkpoint or PR update. Continue A03 identity/authority resolution without duplicate creation.",
     "no_background_scheduler": true,
     "canonical_main_merge": false,
     "execution_branch": "codex/portfolio-wave-20261026",
-    "execution_branch_remote_sync": "PUSHED_FAST_FORWARD",
+    "execution_branch_remote_sync": "PENDING_CONTROLLER_CHECKPOINT",
     "pushed_commit": "b59c5da7547231401e5e4bdfd57b93eecba58056",
     "pull_request": "https://github.com/Centaurioun/video-intelligence-pipeline/pull/214 (OPEN_DRAFT_UNMERGED)"
   },
@@ -318,12 +333,33 @@
       "B": {
         "thread_id": "01a17536-942a-7540-a0e6-3e8fdc55b130",
         "turn_id": "01a1754b-e80d-7230-abe3-b119709aa3a5",
-        "status": "STALE_BY_CONTRACT_DELTA"
+        "status": "VERIFIED_PASS_WITH_VERSIONED_CONTRACT_RECONCILIATION",
+        "overlay_ref": ".orchestration/remaining-work/prompts/H3-B04/overlay-authority-reconciliation-003.json"
       },
       "C": {
         "thread_id": "01a17536-942a-7540-a0e6-3eb4c19c4f75",
         "turn_id": "01a1754b-e957-7863-87f2-0dd0a8aa99e7",
-        "status": "BLOCKED_NO_BUILD_READY"
+        "status": "BUILD_RUNNING",
+        "branch": "execution/h3-b05-controller-wave-20261026",
+        "base_sha": "73959e08ce962d9d21d294b29a703afc69e54009",
+        "worktree": "/Users/yusuf/.codex/worktrees/dae8/video-intelligence-pipeline",
+        "overlay_ref": ".orchestration/remaining-work/prompts/H3-B05/overlay-controller-wave-003.json",
+        "write_grant": {
+          "sent_to_native_thread": "01a17536-942a-7540-a0e6-3eb4c19c4f75",
+          "model": "gpt-6-luna",
+          "reasoning": "medium",
+          "effective_identity": "NOT_OBSERVED",
+          "lease": {
+            "class": "LIGHTWEIGHT_CPU_TEST",
+            "slots": 1
+          },
+          "write_scope": [
+            "src/vip_fvs/cli.py",
+            "src/vip_fvs/coordinator.py",
+            "tests/vip_fvs/integration/test_product_index_query.py",
+            ".orchestration/remaining-work/runs/H3-B05/"
+          ]
+        }
       },
       "D": {
         "thread_id": "01a1754b-f10c-77f3-9958-7c7acd6848b2",
@@ -350,8 +386,10 @@
       "batch008_disposition": "PRESERVE; do not replace with PR Batch-007"
     },
     "pr214_disposition": "KEEP_DRAFT_UNMERGED; PR pointers are internally coherent against canonical main but do not reconcile dirty primary Batch-008 state; its A03 local-state assertion is stale/inaccurate",
-    "ready_build_nodes": [],
-    "write_grants_issued": 0,
+    "ready_build_nodes": [
+      "H3-B05"
+    ],
+    "write_grants_issued": 1,
     "source_changes": 0,
     "next_blockers": [
       "A03 native thread identity remains unresolved; exact materialized overlay/worktree binding and grant absent",
@@ -369,6 +407,7 @@
     "a03_preflight_ref": ".orchestration/remaining-work/runs/controller-wave-20261026/a03-materialization-preflight.json",
     "a03_preflight_status": "REQUIRES_EXACT_AUTHORITY_DISPOSITION",
     "a03_materialization_commit": "7c6e84ccd40b88f7172ee8969076824a738fe21c",
-    "a03_preflight_worktree": "/Users/yusuf/.codex/worktrees/vip-h3-a03-preflight-20261026/video-intelligence-pipeline"
+    "a03_preflight_worktree": "/Users/yusuf/.codex/worktrees/vip-h3-a03-preflight-20261026/video-intelligence-pipeline",
+    "no_loss_matrix_ref": ".orchestration/remaining-work/runs/controller-wave-20261026/no-loss-matrix.json"
   }
 }

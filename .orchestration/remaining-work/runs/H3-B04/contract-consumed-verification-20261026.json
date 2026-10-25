@@ -1,0 +1,52 @@
+{
+  "schema_version": "h3-b04-consumed-contract-verification.v1",
+  "task_id": "H3-B04",
+  "status": "VERIFIED_PASS",
+  "candidate_generation": {
+    "sha": "73959e08ce962d9d21d294b29a703afc69e54009",
+    "tree": "aeed9823c3adc66f8ce6c5d2b2f4bfc0fe4b04df",
+    "receipt_base": "2aa473ce8b7fa73ff686bffa93faa3e8fcd7381b",
+    "dependency_heads": {
+      "H3-B01": "4bbb267c654dbe3c251041da4b297d7ef1f48556",
+      "H3-B03": "b73416b731b5332d780c56692ee5f42911d1fae8"
+    }
+  },
+  "overlay_ref": ".orchestration/remaining-work/prompts/H3-B04/overlay-authority-reconciliation-003.json",
+  "frozen_core_ref": ".orchestration/remaining-work/prompts/H3-B04/core.json",
+  "consumed_contract_delta": {
+    "id": "persistent_index_search",
+    "frozen_fingerprint": "f44443703acd5fa2be30b99460bd4dfaf8e2c9d2",
+    "reconciled_candidate_blob": "c6159ddd1ddecd79948c7a8d858b52bf2e505c87",
+    "producer_head": "b73416b731b5332d780c56692ee5f42911d1fae8",
+    "candidate_blob_at_h3_b03": "c6159ddd1ddecd79948c7a8d858b52bf2e505c87",
+    "candidate_blob_at_h3_b04": "c6159ddd1ddecd79948c7a8d858b52bf2e505c87",
+    "registry_mutated": false,
+    "frozen_core_mutated": false
+  },
+  "exact_candidate_verification": {
+    "thread_id": "01a17536-942a-7540-a0e6-3e8fdc55b130",
+    "turn_id": "01a1754b-e80d-7230-abe3-b119709aa3a5",
+    "focused_tests": "13 passed",
+    "execution": "candidate-scoped temporary archive from exact immutable candidate; no repository file/ref writes",
+    "effective_model_identity": "NOT_OBSERVED"
+  },
+  "independent_review": {
+    "receipt_ref": ".orchestration/remaining-work/runs/H3-B04/receipt.json",
+    "receipt_blob": "5d225957245ee84eb1efe5c602c6866e74e7b6ab",
+    "review_memo_ref": ".orchestration/remaining-work/runs/H3-B04/review/H3-B04-VERIFY-01.md",
+    "review_memo_blob": "0ffca079440b1b4b158c6ece1aac8470e02bdb22",
+    "reviewed_product_candidate": "c99b29d60aad945593ac160991f6d9b250460dbb",
+    "review_disposition": "ACCEPTED; no Critical or Important findings",
+    "post_review_candidate_delta": {
+      "candidate": "73959e08ce962d9d21d294b29a703afc69e54009",
+      "changed_path": "tests/vip_fvs/unit/test_retrieval_adapter.py",
+      "effect": "additional provenance assertions; exact candidate tests passed"
+    },
+    "scope_note": "Product implementation files reviewed at c99 are unchanged through 739; final test-only delta is candidate-bound to the 13-pass exact run."
+  },
+  "contract_transition_record_ref": ".orchestration/remaining-work/runs/H3-B04/contract-transition-reconciliation.json",
+  "contract_transition_record_disposition": "CLOSED for produced adapter/local-semantic/semantic-index outputs; search input mismatch is separately reconciled by overlay 003 above.",
+  "authority_disposition": "ACCEPT_CANDIDATE_EVIDENCE_WITH_VERSIONED_CONSUMED_CONTRACT_RECONCILIATION; no source or shared contract registry mutation",
+  "product_source_changes_in_this_controller_wave": 0,
+  "wbs_or_gate_promotion": false
+}

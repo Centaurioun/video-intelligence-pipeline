@@ -1,0 +1,45 @@
+{
+  "base_sha": "73959e08ce962d9d21d294b29a703afc69e54009",
+  "branch": "execution/h3-b05-controller-wave-20261026",
+  "contract_deltas": [],
+  "dependency_heads": {
+    "H3-B04": "73959e08ce962d9d21d294b29a703afc69e54009"
+  },
+  "open_problem_ids": [],
+  "reconciled_at_head": "5d787d8e36df58e08c6f91006ae5afe34bb8f16f",
+  "reconciled_contract_deltas": [
+    {
+      "contract_ids": [
+        "persistent_index_search"
+      ],
+      "problem_id": "H3-B04-CD-001",
+      "status": "RECONCILED_BY_H3-B04_OVERLAY_003; frozen consumed fingerprint preserved; exact candidate source bound"
+    },
+    {
+      "contract_ids": [
+        "vip_fvs_local_semantic",
+        "vip_fvs_retrieval_adapter",
+        "vip_fvs_semantic_index"
+      ],
+      "problem_id": "H3-B04-CD-001",
+      "status": "CLOSED_BY_EXACT_H3-B04_CANDIDATE_AND_CONSUMED_CONTRACT_VERIFICATION"
+    }
+  ],
+  "resolved_model_identity": "gpt-6-luna | reasoning=medium | family=LUNA",
+  "resource_leases": {
+    "LIGHTWEIGHT_CPU_TEST": 16
+  },
+  "schema_version": "remaining-work-launch-overlay.v1",
+  "task_id": "H3-B05",
+  "version": "h3-b05-build-overlay-b04-candidate-v1.0.0-20261026",
+  "worktree": "/Users/yusuf/.codex/worktrees/dae8/video-intelligence-pipeline",
+  "authority_basis": "OWNER_PROMPT_CONDITIONAL_BUILD_AUTHORITY; H3-B04 HARD_BUILD_DEPENDENCY VERIFIED AT EXACT BASE; Atlas write domain and LIGHTWEIGHT_CPU_TEST lease",
+  "requested_model": "gpt-6-luna",
+  "requested_reasoning": "medium",
+  "effective_model_identity": "NOT_OBSERVED",
+  "assigned_lease": {
+    "class": "LIGHTWEIGHT_CPU_TEST",
+    "slots": 1
+  },
+  "verification_evidence_ref": ".orchestration/remaining-work/runs/H3-B04/contract-consumed-verification-20261026.json"
+}
