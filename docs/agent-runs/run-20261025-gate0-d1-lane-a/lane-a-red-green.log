@@ -42,3 +42,9 @@ Command: PYTHONPATH=src:experiments:scripts /Users/yusuf/Repos/video-intelligenc
 Result: 1 failed, 5 passed, 50 deselected
 Signature: ASSERTION_FAILURE — test_manifest_refuses_observed_byte_count_of_inexact_type: observed byte_count True vs declared 1 (and 10.0 vs 10) was accepted because Python equality (True == 1, 10.0 == 10) let a non-integer observation cross-check an exact integer declaration (DID NOT RAISE AuthorizedLocalError). The four F-D2 regression tests (byte_count/content_sha256 mismatch + declaration-only projection) pass on the current guard; the exactness case is the genuine RED.
 
+## S9 GREEN (R2 F-D2) — observed identity cross-check is exact
+
+Command: PYTHONPATH=src:experiments:scripts /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest tests/gate0/media/test_authorized_local_d1_declaration.py -q
+Result: 56 passed (51 prior + 5 S9 cases), 0 failed
+Fix: src/gate0/media_experiment.py build_source_manifest_from_declaration requires an observed byte_count to be an exact int (bool excluded) and content_sha256 to be a str before equality cross-check. Records remain pure declaration projections (evidence_state NOT_OBSERVED; declared byte_count/content_sha256 only). This kills R2 mutation M4 (copy observed byte_count into record + drop byte mismatch check) — evidence recorded in the R2 step.
+

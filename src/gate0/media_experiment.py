@@ -532,16 +532,19 @@ def build_source_manifest_from_declaration(
             if declared.declared_byte_count is None:
                 raise AuthorizedLocalError("AUTHORIZED_CORPUS_OBSERVED_IDENTITY_UNDECLARED",
                                            f"{revision_id}: byte_count")
-            _authorized_require(byte_count == declared.declared_byte_count,
-                                "AUTHORIZED_CORPUS_OBSERVED_IDENTITY_MISMATCH",
-                                f"{revision_id}: byte_count {byte_count!r} != "
-                                f"{declared.declared_byte_count!r}")
+            _authorized_require(
+                isinstance(byte_count, int) and not isinstance(byte_count, bool)
+                and byte_count == declared.declared_byte_count,
+                "AUTHORIZED_CORPUS_OBSERVED_IDENTITY_MISMATCH",
+                f"{revision_id}: byte_count {byte_count!r} != "
+                f"{declared.declared_byte_count!r}")
         content_sha256 = row.get("content_sha256")
         if content_sha256 is not None:
             if declared.declared_content_sha256 is None:
                 raise AuthorizedLocalError("AUTHORIZED_CORPUS_OBSERVED_IDENTITY_UNDECLARED",
                                            f"{revision_id}: content_sha256")
-            _authorized_require(content_sha256 == declared.declared_content_sha256,
+            _authorized_require(isinstance(content_sha256, str)
+                                and content_sha256 == declared.declared_content_sha256,
                                 "AUTHORIZED_CORPUS_OBSERVED_IDENTITY_MISMATCH",
                                 f"{revision_id}: content_sha256 mismatch")
         observed_by_id[revision_id] = row
