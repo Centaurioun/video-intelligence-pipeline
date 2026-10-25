@@ -138,3 +138,9 @@ These results are synthetic-input behaviour of the validator. They are **not** O
 input, **not** Owner approval, **not** D-2 completeness in reality, and **not** a D-3
 authorization. No real corpus, media, model, protected archive, network, or provider
 call was touched.
+
+## Integrator evidence-vocabulary review (post-PR, same branch)
+
+The integration review independently identified an **assertion-level evidence vocabulary collision** in the original D-2 report output: the noncanonical values `SYNTHETIC_FIXTURE` and `DECLARED_NOT_AUTHENTICATED` were emitted under `evidence_class`. Neither is an admissible project evidence class (`MEASURED`, `MATCHED`, `VISUALLY_OBSERVED`, `AUDIO_OBSERVED`, `EDITORIAL_INFERENCE`). This is a D-2 *input attestation* state and never assertion evidence.
+
+The integrator added an explicit RED test commit `1cb7371e3f80c4df0d84075d44019ee6f87cd77d`, then corrected the not-yet-merged module/report key to `attestation_state`, updated test assertions and regenerated-equivalent synthetic report examples without changing underlying row values, statuses, artifact identities, media safeguards or original historical RED/GREEN logs. `authenticity` remains `DECLARED_NOT_AUTHENTICATED`; genuine approval is never asserted. CI on the post-repair head is required before integration; old green runs do not certify this correction.
