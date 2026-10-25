@@ -1,9 +1,10 @@
 {
   "artifact_count": 13,
+  "failures": [],
   "ffprobe": "ffprobe version 9.0.2 Copyright (c) 2007-2026 the FFmpeg developers",
   "gate_decision_claims_pass": false,
   "gate_decision_head": "run_id: run_media_task7_closure\nbenchmark_status: NOT_RUN\ngate_decision: NOT_RUN\nstop_reason: NOT_RUN\nmetrics_digest: d926a7704be01d6845a27bf9f741cdd8dd0e6335b757afdec7949e4edd2a4952\nthreshold_digest: 9a463616a60fbf387fe501113a248676915b6c0b4a37913951e2588df1424f65\nauthority: gate0-owner\nreviewers: reviewer-1,reviewer-2\ndecided_at: 1970-01-01T00:00:00Z",
-  "head_commit": "7247c080c199a1fb662f861d7e7b66a5e6bf68fa",
+  "head_commit": "11132ffee0c20314355ba307ca2781502e70cdca",
   "metric_ids": [
     "absent_query_diagnostic.metadata",
     "absent_query_diagnostic.semantic",
@@ -128,6 +129,7 @@
       "stdout_tail": "{\"command\": \"report\", \"evidence_state\": \"MEASURED\", \"gate_decision\": \"NOT_RUN\", \"run_id\": \"run_media_task7_closure\", \"status\": \"NOT_RUN\", \"stop_reason\": \"NOT_RUN\"}\n"
     }
   ],
+  "verification_ok": true,
   "verifier": {
     "artifact_count_returncode": 0,
     "artifact_count_stdout": "artifact_count=13\n",
@@ -136,5 +138,5 @@
     "schema_payloads_returncode": 0,
     "schema_payloads_stdout": "source_manifest.json=PASS\ndiscovery_authorizations.jsonl=PASS\npolicy_decisions.jsonl=PASS\nsplit_manifest.json=PASS\nqueries.jsonl=PASS\ngold_events.jsonl=PASS\nwindow_judgments.jsonl=PASS\nwindow_sample_manifest.jsonl=PASS\nrun_manifest.json=PASS\nranked_candidates.jsonl=PASS\nruntime_and_failure_ledger.json=PASS\nmetrics.json=PASS\ngate_decision.md=PASS\nschema_payloads=PASS\n"
   },
-  "worktree_status_clean": false
+  "worktree_status_clean": true
 }
