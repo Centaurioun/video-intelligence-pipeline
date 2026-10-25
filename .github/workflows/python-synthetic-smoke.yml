@@ -49,6 +49,7 @@ jobs:
             tests/gate1/compat/test_three_arm_compat.py \
             tests/gate2/unit/test_faults.py \
             tests/gate3/test_fvs_synthetic.py \
+            tests/gate3/test_stream_namespace_safety.py \
             tests/vip_fvs/unit/test_source_snapshot_temporal_single_read.py \
             tests/vip_fvs/unit/test_source_snapshot_temporal_v2.py \
             tests/vip_fvs/adversarial/test_source_snapshot_temporal_safety.py \
