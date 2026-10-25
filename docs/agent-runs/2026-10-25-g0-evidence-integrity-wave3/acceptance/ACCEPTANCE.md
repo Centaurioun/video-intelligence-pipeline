@@ -27,7 +27,7 @@ authorized paths, base `5439bfcc0`.
 | Baseline at `5439bfcc0` | 779 passed, 242.08s | (job bash-55db69f1b01b48ce) |
 | lane-f4 full `tests/gate0` | 795 passed, 226.78s | `../lane-f4/full-suite.log` |
 | lane-f2f3 full `tests/gate0` | 790 passed, 191.31s | `../lane-f2f3/full-suite.log` |
-| **integrated full `tests/gate0`** | **806 passed, 0 failed, 0 skipped, 204.25s** | `full-suite-integrated.log` |
+| **integrated full `tests/gate0`** | **806 passed, 0 failed, 0 skipped** (204.25s at `02b1c705c`; 186.09s at review-addressed HEAD) | `full-suite-integrated.log`, `full-suite-final.log` |
 | focused F2/F3/F4 suites | 104 passed, 4.42s | `focused-suites.log` |
 
 806 = 779 baseline + 16 F4 dispatch tests + 11 F2/F3 tests.
