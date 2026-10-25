@@ -54,3 +54,9 @@ Command: PYTHONPATH=src:experiments:scripts /Users/yusuf/Repos/video-intelligenc
 Result: 7 failed, 3 passed, 56 deselected
 Signature: ASSERTION_FAILURE (DID NOT RAISE) — {"local_only": False}, {"local_only": "true"}, {"local_only": 1}, {} and extra-key policies ({"local_only": True, "cloud": True} / "provider"+"network" / "egress") all loaded; non-mapping policies already refuse with AUTHORIZED_CORPUS_SCHEMA_MISMATCH.
 
+## S10 GREEN (R1 LOW-2) — declaration policy enforced as exactly {"local_only": true}
+
+Command: PYTHONPATH=src:experiments:scripts /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest tests/gate0/media/test_authorized_local_d1_declaration.py -q
+Result: 66 passed (56 prior + 10 S10 cases), 0 failed
+Fix: src/gate0/media_experiment.py load_authorized_local_declaration raises AUTHORIZED_CORPUS_POLICY_KEY_UNKNOWN (sorted-first extra key) for any policy key beyond local_only, and AUTHORIZED_CORPUS_POLICY_NOT_LOCAL_ONLY unless local_only is exactly True. The default {"local_only": true} fixture is unchanged and still accepted.
+

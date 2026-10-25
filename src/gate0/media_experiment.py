@@ -446,6 +446,16 @@ def load_authorized_local_declaration(path: str | Path) -> AuthorizedLocalCorpus
                                                  "development_revision_id")
     provenance = _authorized_mapping(document.get("provenance"), "provenance")
     policy = _authorized_mapping(document.get("policy"), "policy")
+    # D-1 is local-only: the declaration may carry nothing else.  A declaration
+    # claiming a non-local or extended policy is refused at load time for
+    # honesty, even though loading alone grants no capability.
+    unknown_policy_keys = sorted(set(policy) - {"local_only"})
+    if unknown_policy_keys:
+        raise AuthorizedLocalError("AUTHORIZED_CORPUS_POLICY_KEY_UNKNOWN",
+                                   unknown_policy_keys[0])
+    if policy.get("local_only") is not True:
+        raise AuthorizedLocalError("AUTHORIZED_CORPUS_POLICY_NOT_LOCAL_ONLY",
+                                   f"local_only {policy.get('local_only')!r}")
     _authorized_semantics(
         revisions=revisions,
         relations=tuple(relations),
