@@ -1,0 +1,140 @@
+{
+  "artifact_count": 13,
+  "ffprobe": "ffprobe version 9.0.2 Copyright (c) 2007-2026 the FFmpeg developers",
+  "gate_decision_claims_pass": false,
+  "gate_decision_head": "run_id: run_media_task7_closure\nbenchmark_status: NOT_RUN\ngate_decision: NOT_RUN\nstop_reason: NOT_RUN\nmetrics_digest: d926a7704be01d6845a27bf9f741cdd8dd0e6335b757afdec7949e4edd2a4952\nthreshold_digest: 9a463616a60fbf387fe501113a248676915b6c0b4a37913951e2588df1424f65\nauthority: gate0-owner\nreviewers: reviewer-1,reviewer-2\ndecided_at: 1970-01-01T00:00:00Z",
+  "head_commit": "7247c080c199a1fb662f861d7e7b66a5e6bf68fa",
+  "metric_ids": [
+    "absent_query_diagnostic.metadata",
+    "absent_query_diagnostic.semantic",
+    "family_hit_at_10.metadata.appearance",
+    "family_hit_at_10.metadata.interaction",
+    "family_hit_at_10.metadata.scene_composition_camera_movement",
+    "family_hit_at_10.metadata.visible_action",
+    "family_hit_at_10.semantic.appearance",
+    "family_hit_at_10.semantic.interaction",
+    "family_hit_at_10.semantic.scene_composition_camera_movement",
+    "family_hit_at_10.semantic.visible_action",
+    "hit_at_10.metadata",
+    "hit_at_10.semantic",
+    "paired_lift.semantic_minus_metadata"
+  ],
+  "python": "3.11.9 (v3.11.9:de54cf5be3, Apr  2 2024, 07:12:50) [Clang 13.0.0 (clang-1300.0.29.30)]",
+  "report_returncode": 20,
+  "report_returncode_expected_20": true,
+  "row_counts": {
+    "discovery_authorizations.jsonl": 4,
+    "gold_events.jsonl": 48,
+    "policy_decisions.jsonl": 2,
+    "queries.jsonl": 40,
+    "ranked_candidates.jsonl": 256,
+    "window_judgments.jsonl": 384,
+    "window_sample_manifest.jsonl": 32
+  },
+  "run_id": "run_media_task7_closure",
+  "run_manifest_boundary": {
+    "blinding": {
+      "access_scope": "T08_only",
+      "reviewer_ids": [
+        "reviewer-1",
+        "reviewer-2"
+      ]
+    },
+    "corpus_kind": "generated_synthetic_media_not_experiment_evidence",
+    "evidence_class": "MEASURED",
+    "evidence_class_boundary": {
+      "embedding": "SYNTHETIC_FIXTURE",
+      "experiment_result": "NOT_OBSERVED",
+      "ground_truth": "SYNTHETIC_FIXTURE",
+      "media_sampling": "MEASURED"
+    },
+    "media_measurement_origin": "LOCAL_GENERATED_MEDIA_NOT_AUTHORIZED_CORPUS",
+    "run_decision": {
+      "benchmark_status": "NOT_RUN",
+      "gate_decision": "NOT_RUN",
+      "stop_reason": "NOT_RUN",
+      "stop_reason_detail": "GENERATED_MEDIA_NOT_AUTHORIZED_CORPUS"
+    },
+    "status": "REPORTED",
+    "synthetic_input_generator": null,
+    "thresholds": {
+      "family_hit_at_10_den": 6,
+      "family_hit_at_10_num": 3,
+      "paired_lift_den": 24,
+      "paired_lift_num": 5,
+      "semantic_hit_at_10_den": 24,
+      "semantic_hit_at_10_num": 20
+    }
+  },
+  "stages": [
+    {
+      "returncode": 0,
+      "stage": "prepare",
+      "stderr_tail": "",
+      "stdout_tail": "{\"command\": \"prepare\", \"evidence_state\": \"MEASURED\", \"run_id\": \"run_media_task7_closure\", \"status\": \"SUCCEEDED\"}\n"
+    },
+    {
+      "returncode": 0,
+      "stage": "inventory",
+      "stderr_tail": "",
+      "stdout_tail": "{\"command\": \"inventory\", \"evidence_state\": \"MEASURED\", \"run_id\": \"run_media_task7_closure\", \"status\": \"SUCCEEDED\"}\n"
+    },
+    {
+      "returncode": 0,
+      "stage": "split",
+      "stderr_tail": "",
+      "stdout_tail": "{\"command\": \"split\", \"evidence_state\": \"MEASURED\", \"run_id\": \"run_media_task7_closure\", \"status\": \"SUCCEEDED\"}\n"
+    },
+    {
+      "returncode": 0,
+      "stage": "label",
+      "stderr_tail": "",
+      "stdout_tail": "{\"command\": \"label\", \"evidence_state\": \"MEASURED\", \"run_id\": \"run_media_task7_closure\", \"status\": \"SUCCEEDED\"}\n"
+    },
+    {
+      "returncode": 0,
+      "stage": "preflight",
+      "stderr_tail": "",
+      "stdout_tail": "{\"command\": \"preflight\", \"evidence_state\": \"MEASURED\", \"host_sandbox_observation\": \"NOT_OBSERVED\", \"run_id\": \"run_media_task7_closure\", \"status\": \"SUCCEEDED\"}\n"
+    },
+    {
+      "returncode": 0,
+      "stage": "extract",
+      "stderr_tail": "",
+      "stdout_tail": "{\"command\": \"extract\", \"evidence_state\": \"MEASURED\", \"run_id\": \"run_media_task7_closure\", \"status\": \"SUCCEEDED\"}\n"
+    },
+    {
+      "returncode": 0,
+      "stage": "embed",
+      "stderr_tail": "",
+      "stdout_tail": "{\"command\": \"embed\", \"evidence_state\": \"MEASURED\", \"run_id\": \"run_media_task7_closure\", \"status\": \"SUCCEEDED\"}\n"
+    },
+    {
+      "returncode": 0,
+      "stage": "rank",
+      "stderr_tail": "",
+      "stdout_tail": "{\"command\": \"rank\", \"evidence_state\": \"MEASURED\", \"run_id\": \"run_media_task7_closure\", \"status\": \"SUCCEEDED\"}\n"
+    },
+    {
+      "returncode": 0,
+      "stage": "evaluate",
+      "stderr_tail": "",
+      "stdout_tail": "{\"command\": \"evaluate\", \"evidence_state\": \"MEASURED\", \"run_id\": \"run_media_task7_closure\", \"status\": \"SUCCEEDED\"}\n"
+    },
+    {
+      "returncode": 20,
+      "stage": "report",
+      "stderr_tail": "",
+      "stdout_tail": "{\"command\": \"report\", \"evidence_state\": \"MEASURED\", \"gate_decision\": \"NOT_RUN\", \"run_id\": \"run_media_task7_closure\", \"status\": \"NOT_RUN\", \"stop_reason\": \"NOT_RUN\"}\n"
+    }
+  ],
+  "verifier": {
+    "artifact_count_returncode": 0,
+    "artifact_count_stdout": "artifact_count=13\n",
+    "foreign_keys_returncode": 0,
+    "foreign_keys_stdout": "foreign_keys=PASS\n",
+    "schema_payloads_returncode": 0,
+    "schema_payloads_stdout": "source_manifest.json=PASS\ndiscovery_authorizations.jsonl=PASS\npolicy_decisions.jsonl=PASS\nsplit_manifest.json=PASS\nqueries.jsonl=PASS\ngold_events.jsonl=PASS\nwindow_judgments.jsonl=PASS\nwindow_sample_manifest.jsonl=PASS\nrun_manifest.json=PASS\nranked_candidates.jsonl=PASS\nruntime_and_failure_ledger.json=PASS\nmetrics.json=PASS\ngate_decision.md=PASS\nschema_payloads=PASS\n"
+  },
+  "worktree_status_clean": false
+}
