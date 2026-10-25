@@ -1,0 +1,463 @@
+"""D-1 Lane A / S2: authorized-local declaration identity, splits and manifest.
+
+The authorized-local declaration is the only accepted input for the future real
+corpus path.  D-1 authorizes software preparation only, so these tests pin:
+
+* lexical validation of declared revision/occurrence/content identity, locators,
+  split groups and relations — no declared source is ever opened/stat'ed;
+* a *guarded* source-manifest assembly that carries ``NOT_OBSERVED`` until a
+  synthetic observation is supplied explicitly (test seam only) and never
+  fabricates digests/durations;
+* measured window extent from exact rational capture arithmetic, never
+  ``seconds * nominal_fps``;
+* a non-executable preparation record and the D-2/D-3 blocker identities.
+
+Every test runs against a disposable input root; the "declared source" tree is a
+sentinel that raises on any open/stat.
+"""
+from __future__ import annotations
+
+import io
+import json
+import os
+from pathlib import Path
+
+import pytest
+
+from gate0 import media_experiment
+from gate0.media_experiment import (
+    AUTHORIZED_CORPUS_KIND,
+    AUTHORIZED_CORPUS_SCHEMA_VERSION,
+    AUTHORIZED_EXECUTION_BLOCKERS,
+    AuthorizedLocalError,
+    build_source_manifest_from_declaration,
+    load_authorized_local_declaration,
+    validate_authorized_local_declaration,
+    validate_measured_window_extent,
+)
+
+REVISION_KEYS = (
+    "revision_id",
+    "occurrence_id",
+    "content_id",
+    "locator",
+    "relation_ids",
+    "split",
+    "window_count",
+    "selected_stream_index",
+    "declared_byte_count",
+    "declared_content_sha256",
+)
+
+
+def _revision(revision_id: str, *, locator: str | None = None, split: str = "EVALUATION",
+              content_id: str | None = None, occurrence_id: str | None = None,
+              window_count: int = 2, relation_ids=(), stream_index: int = 0,
+              declared_byte_count=None, declared_content_sha256=None) -> dict:
+    return {
+        "revision_id": revision_id,
+        "occurrence_id": occurrence_id or f"occ_{revision_id}",
+        "content_id": content_id or f"content_{revision_id}",
+        "locator": locator or f"media/{revision_id}.mp4",
+        "relation_ids": list(relation_ids),
+        "split": split,
+        "window_count": window_count,
+        "selected_stream_index": stream_index,
+        "declared_byte_count": declared_byte_count,
+        "declared_content_sha256": declared_content_sha256,
+    }
+
+
+def _declaration(*, revisions=None, relations=(), evaluation_ids=None,
+                 development_id="rev_dev_probe", provenance=None, policy=None) -> dict:
+    revisions = revisions if revisions is not None else [
+        _revision("rev_eval_alpha"),
+        _revision("rev_eval_beta"),
+        _revision("rev_dev_probe", split="DEVELOPMENT", window_count=1),
+    ]
+    if evaluation_ids is None:
+        evaluation_ids = [row["revision_id"] for row in revisions if row["split"] == "EVALUATION"]
+    return {
+        "schema_version": AUTHORIZED_CORPUS_SCHEMA_VERSION,
+        "corpus_kind": AUTHORIZED_CORPUS_KIND,
+        "revisions": revisions,
+        "relations": [list(pair) for pair in relations],
+        "evaluation_revision_ids": list(evaluation_ids),
+        "development_revision_id": development_id,
+        "provenance": provenance if provenance is not None else {"declaration_authority": "gate0-owner"},
+        "policy": policy if policy is not None else {"local_only": True},
+    }
+
+
+def _write(tmp_path: Path, document) -> Path:
+    root = tmp_path / "inputs"
+    root.mkdir(exist_ok=True)
+    path = root / media_experiment.AUTHORIZED_CORPUS_FILE
+    if isinstance(document, bytes):
+        path.write_bytes(document)
+    else:
+        path.write_text(json.dumps(document), encoding="utf-8")
+    return path
+
+
+def _install_source_guard(monkeypatch, sentinel: Path) -> None:
+    prefix = str(sentinel) + os.sep
+    for name in ("stat", "lstat", "open"):
+        real = getattr(os, name)
+
+        def guarded(path, *args, __real=real, __prefix=prefix, __name=name, **kwargs):
+            if str(path).startswith(__prefix):
+                raise AssertionError(f"forbidden source {__name}: {path}")
+            return __real(path, *args, **kwargs)
+
+        monkeypatch.setattr(os, name, guarded)
+    real_io_open = io.open
+
+    def guarded_io_open(file, *args, **kwargs):
+        if str(file).startswith(prefix):
+            raise AssertionError(f"forbidden source open: {file}")
+        return real_io_open(file, *args, **kwargs)
+
+    monkeypatch.setattr(io, "open", guarded_io_open)
+
+
+def _guard_declared_sources(tmp_path: Path, monkeypatch) -> Path:
+    """Declared locators under a sentinel tree that does not exist on disk."""
+    sentinel = tmp_path / "declared-sources"
+    sentinel.mkdir()
+    _install_source_guard(monkeypatch, sentinel)
+    return sentinel
+
+
+# ---------------------------------------------------------------------------
+# identity / locator / duplicate validation
+# ---------------------------------------------------------------------------
+
+def test_declaration_is_lexical_only_even_when_declared_sources_absent(tmp_path, monkeypatch):
+    _guard_declared_sources(tmp_path, monkeypatch)
+    revision = _revision("rev_eval_alpha", locator="media/does-not-exist.mp4")
+    path = _write(tmp_path, _declaration(revisions=[
+        revision,
+        _revision("rev_eval_beta"),
+        _revision("rev_dev_probe", split="DEVELOPMENT", window_count=1),
+    ]))
+    corpus = load_authorized_local_declaration(path)
+    assert corpus.revision("rev_eval_alpha").locator == "media/does-not-exist.mp4"
+    assert corpus.revision("rev_eval_alpha").declared_byte_count is None
+    assert corpus.revision("rev_eval_alpha").declared_content_sha256 is None
+    assert not (tmp_path / "declared-sources" / "media").exists()
+
+
+@pytest.mark.parametrize("locator", ["/abs/alpha.mp4", "../alpha.mp4", "media/../../alpha.mp4", ""])
+def test_invalid_locators_fail_closed(locator, tmp_path):
+    document = _declaration()
+    document["revisions"][0]["locator"] = locator
+    with pytest.raises(AuthorizedLocalError) as excinfo:
+        load_authorized_local_declaration(_write(tmp_path, document))
+    assert excinfo.value.reason == "AUTHORIZED_CORPUS_INVALID_LOCATOR"
+
+
+def test_duplicate_revision_locator_and_content_identity_fail_closed(tmp_path):
+    duplicate_revision = _declaration()
+    duplicate_revision["revisions"].append(dict(duplicate_revision["revisions"][0]))
+    with pytest.raises(AuthorizedLocalError) as excinfo:
+        load_authorized_local_declaration(_write(tmp_path, duplicate_revision))
+    assert excinfo.value.reason == "AUTHORIZED_CORPUS_DUPLICATE_REVISION"
+
+    duplicate_locator = _declaration()
+    duplicate_locator["revisions"][1]["locator"] = duplicate_locator["revisions"][0]["locator"]
+    with pytest.raises(AuthorizedLocalError) as excinfo:
+        load_authorized_local_declaration(_write(tmp_path, duplicate_locator))
+    assert excinfo.value.reason == "AUTHORIZED_CORPUS_DUPLICATE_LOCATOR"
+
+    duplicate_content = _declaration()
+    duplicate_content["revisions"][1]["content_id"] = duplicate_content["revisions"][0]["content_id"]
+    with pytest.raises(AuthorizedLocalError) as excinfo:
+        load_authorized_local_declaration(_write(tmp_path, duplicate_content))
+    assert excinfo.value.reason == "AUTHORIZED_CORPUS_DUPLICATE_CONTENT"
+
+
+def test_malformed_opaque_identities_fail_closed(tmp_path):
+    document = _declaration()
+    document["revisions"][0]["revision_id"] = "Not A Valid Id!"
+    with pytest.raises(AuthorizedLocalError) as excinfo:
+        load_authorized_local_declaration(_write(tmp_path, document))
+    assert excinfo.value.reason == "AUTHORIZED_CORPUS_INVALID_IDENTITY"
+
+
+# ---------------------------------------------------------------------------
+# split-group and window/stream validation
+# ---------------------------------------------------------------------------
+
+def test_unknown_split_fails_closed(tmp_path):
+    document = _declaration()
+    document["revisions"][0]["split"] = "TRAINING"
+    with pytest.raises(AuthorizedLocalError) as excinfo:
+        load_authorized_local_declaration(_write(tmp_path, document))
+    assert excinfo.value.reason == "AUTHORIZED_CORPUS_SPLIT_VIOLATION"
+
+
+def test_evaluation_must_reference_evaluation_revisions_only(tmp_path):
+    document = _declaration()
+    document["evaluation_revision_ids"].append("rev_dev_probe")
+    with pytest.raises(AuthorizedLocalError) as excinfo:
+        load_authorized_local_declaration(_write(tmp_path, document))
+    assert excinfo.value.reason == "AUTHORIZED_CORPUS_SPLIT_VIOLATION"
+
+
+def test_development_must_reference_development_revision_only(tmp_path):
+    document = _declaration(development_id="rev_eval_alpha")
+    with pytest.raises(AuthorizedLocalError) as excinfo:
+        load_authorized_local_declaration(_write(tmp_path, document))
+    assert excinfo.value.reason == "AUTHORIZED_CORPUS_SPLIT_VIOLATION"
+
+
+def test_every_revision_must_belong_to_exactly_one_group(tmp_path):
+    document = _declaration()
+    document["revisions"].append(_revision("rev_eval_orphan"))
+    with pytest.raises(AuthorizedLocalError) as excinfo:
+        load_authorized_local_declaration(_write(tmp_path, document))
+    assert excinfo.value.reason == "AUTHORIZED_CORPUS_SPLIT_VIOLATION"
+
+
+def test_unknown_group_references_fail_closed(tmp_path):
+    document = _declaration(evaluation_ids=["rev_eval_alpha", "rev_eval_unknown"])
+    with pytest.raises(AuthorizedLocalError) as excinfo:
+        load_authorized_local_declaration(_write(tmp_path, document))
+    assert excinfo.value.reason == "AUTHORIZED_CORPUS_SPLIT_VIOLATION"
+
+
+def test_relation_crossing_split_groups_fails_closed(tmp_path):
+    document = _declaration(relations=[("rev_eval_alpha", "rev_dev_probe")])
+    with pytest.raises(AuthorizedLocalError) as excinfo:
+        load_authorized_local_declaration(_write(tmp_path, document))
+    assert excinfo.value.reason == "AUTHORIZED_CORPUS_SPLIT_VIOLATION"
+
+
+def test_same_group_relation_is_admitted(tmp_path):
+    document = _declaration(relations=[("rev_eval_alpha", "rev_eval_beta")])
+    corpus = load_authorized_local_declaration(_write(tmp_path, document))
+    assert corpus.relations == (("rev_eval_alpha", "rev_eval_beta"),)
+
+
+def test_unknown_relation_reference_fails_closed(tmp_path):
+    document = _declaration(relations=[("rev_eval_alpha", "rev_unknown")])
+    with pytest.raises(AuthorizedLocalError) as excinfo:
+        load_authorized_local_declaration(_write(tmp_path, document))
+    assert excinfo.value.reason == "AUTHORIZED_CORPUS_RELATION_UNKNOWN"
+
+
+@pytest.mark.parametrize("window_count", [0, -1, "2", 2.5, True])
+def test_non_positive_or_non_integer_window_count_fails_closed(window_count, tmp_path):
+    document = _declaration()
+    document["revisions"][0]["window_count"] = window_count
+    with pytest.raises(AuthorizedLocalError) as excinfo:
+        load_authorized_local_declaration(_write(tmp_path, document))
+    assert excinfo.value.reason == "AUTHORIZED_CORPUS_INVALID_WINDOW_COUNT"
+
+
+@pytest.mark.parametrize("stream_index", [-1, "0", None, True])
+def test_invalid_stream_index_fails_closed(stream_index, tmp_path):
+    document = _declaration()
+    document["revisions"][0]["selected_stream_index"] = stream_index
+    with pytest.raises(AuthorizedLocalError) as excinfo:
+        load_authorized_local_declaration(_write(tmp_path, document))
+    assert excinfo.value.reason == "AUTHORIZED_CORPUS_INVALID_STREAM_INDEX"
+
+
+def test_provenance_placeholders_fail_closed(tmp_path):
+    document = _declaration(provenance={"declaration_authority": "NOT_OBSERVED"})
+    with pytest.raises(AuthorizedLocalError) as excinfo:
+        load_authorized_local_declaration(_write(tmp_path, document))
+    assert excinfo.value.reason == "AUTHORIZED_CORPUS_PROVENANCE_PLACEHOLDER"
+
+    empty = _declaration(provenance={})
+    with pytest.raises(AuthorizedLocalError) as excinfo:
+        load_authorized_local_declaration(_write(tmp_path, empty))
+    assert excinfo.value.reason == "AUTHORIZED_CORPUS_PROVENANCE_PLACEHOLDER"
+
+
+def test_declared_content_sha256_must_be_lowercase_sha256(tmp_path):
+    document = _declaration()
+    document["revisions"][0]["declared_content_sha256"] = "A" * 64
+    with pytest.raises(AuthorizedLocalError) as excinfo:
+        load_authorized_local_declaration(_write(tmp_path, document))
+    assert excinfo.value.reason == "AUTHORIZED_CORPUS_SCHEMA_MISMATCH"
+
+    negative = _declaration()
+    negative["revisions"][0]["declared_byte_count"] = -5
+    with pytest.raises(AuthorizedLocalError) as excinfo:
+        load_authorized_local_declaration(_write(tmp_path, negative))
+    assert excinfo.value.reason == "AUTHORIZED_CORPUS_SCHEMA_MISMATCH"
+
+
+# ---------------------------------------------------------------------------
+# preparation record + blocker identities
+# ---------------------------------------------------------------------------
+
+def test_preparation_record_is_non_executable_and_source_free(tmp_path, monkeypatch):
+    monkeypatch.setattr(media_experiment, "measure_corpus",
+                        lambda *a, **k: (_ for _ in ()).throw(AssertionError("measure_corpus")))
+    corpus = load_authorized_local_declaration(_write(tmp_path, _declaration()))
+    record = corpus.preparation_record()
+    assert record == {
+        "schema_version": "gate0.authorized-local-preparation.v1",
+        "corpus_kind": AUTHORIZED_CORPUS_KIND,
+        "evidence_class": "NOT_OBSERVED",
+        "execution_authorized": False,
+        "declaration_digest": corpus.declaration_digest,
+        "source_access_attempted": False,
+        "revision_count": 3,
+    }
+    serialized = json.dumps(record)
+    assert "sha256" not in serialized.lower()
+    assert "duration" not in serialized.lower()
+
+
+def test_validate_declaration_reports_missing_evidence_blockers(tmp_path):
+    corpus = load_authorized_local_declaration(_write(tmp_path, _declaration()))
+    blockers = validate_authorized_local_declaration(corpus)
+    for blocker in (*AUTHORIZED_EXECUTION_BLOCKERS,
+                    "AUTHORIZED_CORPUS_RIGHTS_ATTESTATION_PENDING",
+                    "AUTHORIZED_CORPUS_CONTENT_SHA256_PENDING",
+                    "AUTHORIZED_CORPUS_RETENTION_POLICY_PENDING",
+                    "AUTHORIZED_CORPUS_MODEL_LICENCE_PENDING",
+                    "AUTHORIZED_CORPUS_SANDBOX_BINDING_PENDING"):
+        assert blocker in blockers
+    assert all(blocker.isupper() or "_" in blocker for blocker in blockers)
+
+
+def test_revision_lookup_and_unknown_revision(tmp_path):
+    corpus = load_authorized_local_declaration(_write(tmp_path, _declaration()))
+    assert corpus.revision("rev_dev_probe").split == "DEVELOPMENT"
+    with pytest.raises(AuthorizedLocalError) as excinfo:
+        corpus.revision("rev_missing")
+    assert excinfo.value.reason == "AUTHORIZED_CORPUS_REVISION_UNKNOWN"
+
+
+def test_digest_is_stable_and_document_sensitive(tmp_path):
+    path = _write(tmp_path, _declaration())
+    first = load_authorized_local_declaration(path).declaration_digest
+    second = load_authorized_local_declaration(path).declaration_digest
+    assert first == second
+    document = _declaration()
+    document["revisions"][0]["window_count"] = 3
+    changed = load_authorized_local_declaration(_write(tmp_path / "changed", document)).declaration_digest
+    assert changed != first
+
+
+# ---------------------------------------------------------------------------
+# guarded source-manifest assembly
+# ---------------------------------------------------------------------------
+
+def test_manifest_is_not_observed_and_fabricates_nothing(tmp_path, monkeypatch):
+    _guard_declared_sources(tmp_path, monkeypatch)
+    corpus = load_authorized_local_declaration(_write(tmp_path, _declaration()))
+    records = build_source_manifest_from_declaration(corpus=corpus)
+    assert [record["revision_id"] for record in records] == [
+        "rev_eval_alpha", "rev_eval_beta", "rev_dev_probe"]
+    for record in records:
+        assert record["evidence_state"] == "NOT_OBSERVED"
+        assert record["split"] in ("EVALUATION", "DEVELOPMENT")
+        assert record["locator"].startswith("media/")
+        assert "content_sha256" not in record or record["content_sha256"] is None
+        assert "duration" not in record
+        assert "byte_count" not in record or record["byte_count"] is None
+    assert records[0]["window_count"] == 2
+    assert records[2]["window_count"] == 1
+
+
+def test_manifest_observed_seam_requires_matching_declared_identity(tmp_path):
+    corpus = load_authorized_local_declaration(_write(tmp_path, _declaration()))
+    digest = "a" * 64
+    document = _declaration()
+    document["revisions"][0]["declared_byte_count"] = 10
+    document["revisions"][0]["declared_content_sha256"] = digest
+    corpus = load_authorized_local_declaration(_write(tmp_path / "decl", document))
+
+    records = build_source_manifest_from_declaration(
+        corpus=corpus,
+        observed=[{"revision_id": "rev_eval_alpha", "content_id": "content_rev_eval_alpha",
+                   "byte_count": 10, "content_sha256": digest, "evidence_state": "MEASURED"}],
+    )
+    first = records[0]
+    assert first["evidence_state"] == "MEASURED"
+    assert first["byte_count"] == 10
+    assert first["content_sha256"] == digest
+    assert records[1]["evidence_state"] == "NOT_OBSERVED"
+
+    with pytest.raises(AuthorizedLocalError) as excinfo:
+        build_source_manifest_from_declaration(
+            corpus=corpus,
+            observed=[{"revision_id": "rev_eval_alpha", "content_id": "content_rev_eval_alpha",
+                       "byte_count": 10, "content_sha256": "b" * 64}],
+        )
+    assert excinfo.value.reason == "AUTHORIZED_CORPUS_OBSERVED_IDENTITY_MISMATCH"
+
+
+def test_manifest_observed_seam_rejects_unknown_or_cross_identity(tmp_path):
+    corpus = load_authorized_local_declaration(_write(tmp_path, _declaration()))
+    with pytest.raises(AuthorizedLocalError) as excinfo:
+        build_source_manifest_from_declaration(
+            corpus=corpus, observed=[{"revision_id": "rev_unknown", "content_id": "content_x"}])
+    assert excinfo.value.reason == "AUTHORIZED_CORPUS_OBSERVED_UNKNOWN_REVISION"
+
+    with pytest.raises(AuthorizedLocalError) as excinfo:
+        build_source_manifest_from_declaration(
+            corpus=corpus,
+            observed=[{"revision_id": "rev_eval_alpha", "content_id": "content_rev_eval_beta"}])
+    assert excinfo.value.reason == "AUTHORIZED_CORPUS_OBSERVED_IDENTITY_MISMATCH"
+
+
+# ---------------------------------------------------------------------------
+# measured window extent (exact rational arithmetic)
+# ---------------------------------------------------------------------------
+
+def test_measured_extent_uses_exact_rational_capture(tmp_path):
+    corpus = load_authorized_local_declaration(_write(tmp_path, _declaration()))
+    revision = corpus.revision("rev_dev_probe")  # window_count == 1
+    # 4000 ticks / 1000 = exactly 4.0 s -> covered.
+    validate_measured_window_extent(
+        revision=revision,
+        captured={"duration_ts": 4000, "time_base_num": 1, "time_base_den": 1000},
+    )
+    # 3999/1000 is strictly below the 4 s window -> fail closed.
+    with pytest.raises(media_experiment.MediaInputError) as excinfo:
+        validate_measured_window_extent(
+            revision=revision,
+            captured={"duration_ts": 3999, "time_base_num": 1, "time_base_den": 1000},
+        )
+    assert excinfo.value.reason == "INVALID_WINDOW_COVERAGE"
+
+
+def test_measured_extent_multi_window_and_rational_timebase(tmp_path):
+    document = _declaration()
+    document["revisions"][0]["window_count"] = 3
+    corpus = load_authorized_local_declaration(_write(tmp_path, document))
+    revision = corpus.revision("rev_eval_alpha")
+    # 1001/300 s per unit: 3603 ticks covers 12.018 s >= 12 s.
+    validate_measured_window_extent(
+        revision=revision,
+        captured={"duration_ts": 3603, "time_base_num": 1, "time_base_den": 300},
+    )
+    with pytest.raises(media_experiment.MediaInputError) as excinfo:
+        validate_measured_window_extent(
+            revision=revision,
+            captured={"duration_ts": 3599, "time_base_num": 1, "time_base_den": 300},
+        )
+    assert excinfo.value.reason == "INVALID_WINDOW_COVERAGE"
+
+
+@pytest.mark.parametrize("captured", [
+    {},
+    {"duration_ts": 4000.0, "time_base_num": 1, "time_base_den": 1000},
+    {"duration_ts": 4000, "time_base_num": 1},
+    {"duration_ts": 0, "time_base_num": 1, "time_base_den": 1000},
+    {"duration_ts": 4000, "time_base_num": 1, "time_base_den": 0},
+])
+def test_invalid_capture_fails_closed(captured, tmp_path):
+    corpus = load_authorized_local_declaration(_write(tmp_path, _declaration()))
+    revision = corpus.revision("rev_dev_probe")
+    with pytest.raises(media_experiment.MediaInputError) as excinfo:
+        validate_measured_window_extent(revision=revision, captured=captured)
+    assert excinfo.value.reason == "INVALID_WINDOW_COVERAGE"

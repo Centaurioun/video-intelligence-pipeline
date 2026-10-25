@@ -49,3 +49,13 @@ RESULT: 11 passed in 0.06s
 
 CMD: PYTHONPATH=src:experiments:scripts /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest tests/gate0 -q
 RESULT: 817 passed in 255.30s (0:04:15)  [806 baseline + 11 new; 0 failed]
+
+## S2 RED — declaration identity/split validation + guarded manifest + measured extent (A2)
+
+Added: tests/gate0/media/test_authorized_local_d1_declaration.py (27 tests)
+
+CMD: PYTHONPATH=src:experiments:scripts /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest tests/gate0/media/test_authorized_local_d1_declaration.py -q
+RESULT: collection error — ImportError: cannot import name 'build_source_manifest_from_declaration'
+  from 'gate0.media_experiment'; also missing validate_measured_window_extent,
+  corpus.preparation_record, and the semantic declaration validation the tests assert.
+  RED for the right reason: the S2 preparation seams do not exist yet.
