@@ -247,3 +247,23 @@ origin/time_base, non-empty precision, opaque adjudication_ref/producer_attempt_
 CMD: PYTHONPATH=src:experiments:scripts /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest tests/gate0/unit/test_authorized_local_d1_label_seams.py -q
 RESULT: 13 failed, 25 passed (expected RED signature: ASSERTION_FAILURE — the loader
   currently accepts unknown optional values and has no size quota)
+
+## S6 GREEN — human-gold closed option vocabularies / label-input quota
+
+Changed (src/gate0/execution.py, additive):
+  + HUMAN_GOLD_EVIDENCE_CLASSES / HUMAN_GOLD_REVIEW_STATUSES /
+    HUMAN_GOLD_REFINEMENT_ELIGIBILITY constants mirroring the frozen
+    schemas/gate0/gold_events.json enums, LABEL_TIME_DOMAINS imported from
+    gate0.labels (CANONICAL_TIME_DOMAINS, not duplicated), LABEL_INPUT_MAX_BYTES = 2 MiB.
+  + _load_human_gold_document validates optional fields only when present: evidence_class,
+    review_status, refinement_eligibility, time_domain closed sets; integer
+    adjudicated_grade; exact-rational origin/time_base; non-empty precision; opaque
+    producer_attempt_id/adjudication_ref. Unsynchronised rejections:
+    AUTHORIZED_HUMAN_GOLD_EVIDENCE_CLASS_UNKNOWN / _REVIEW_STATUS_UNKNOWN /
+    _REFINEMENT_ELIGIBILITY_UNKNOWN / _TIME_DOMAIN_UNKNOWN / _INVALID.
+  + _authorized_input_document stats the label input and refuses > 2 MiB with
+    AUTHORIZED_LABEL_INPUT_TOO_LARGE before any JSON parse (editor queries and human
+    gold share the quota).
+
+CMD: PYTHONPATH=src:experiments:scripts /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest tests/gate0/unit/test_authorized_local_d1_label_seams.py -q
+RESULT: 38 passed in 0.07s

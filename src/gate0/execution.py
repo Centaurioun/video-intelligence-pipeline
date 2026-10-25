@@ -70,6 +70,7 @@ from gate0.identity import (
 )
 from gate0.inventory import ProbeEvidence, RevisionRef, SourceOccurrence
 from gate0.labels import (
+    CANONICAL_TIME_DOMAINS as LABEL_TIME_DOMAINS,
     FAMILIES as LABEL_FAMILIES,
     PRESENCE as LABEL_PRESENCE,
     build_gold_events,
@@ -1194,6 +1195,12 @@ HUMAN_GOLD_OPTIONAL_FIELDS = frozenset({
     "adjudication_ref", "adjudicated_grade", "time_domain", "time_base", "review_status",
     "evidence_class", "origin", "precision", "refinement_eligibility", "producer_attempt_id",
 })
+# Closed vocabularies copied from the frozen schemas/gate0/gold_events.json enums.
+HUMAN_GOLD_EVIDENCE_CLASSES = frozenset({
+    "MEASURED", "MATCHED", "VISUALLY_OBSERVED", "AUDIO_OBSERVED", "EDITORIAL_INFERENCE"})
+HUMAN_GOLD_REVIEW_STATUSES = frozenset({"UNREVIEWED", "ACCEPTED", "REJECTED", "AMBIGUOUS"})
+HUMAN_GOLD_REFINEMENT_ELIGIBILITY = frozenset({"ELIGIBLE", "INELIGIBLE"})
+LABEL_INPUT_MAX_BYTES = 2 * 1024 * 1024
 
 
 def _authorized_input_require(condition: bool, reason: str, detail: str = "") -> None:
@@ -1203,8 +1210,15 @@ def _authorized_input_require(condition: bool, reason: str, detail: str = "") ->
 
 def _authorized_input_document(path: str | Path, reason: str) -> Mapping[str, Any]:
     """Read a *label input* file (never a declared source path)."""
+    label_path = Path(path)
     try:
-        raw = Path(path).read_bytes()
+        input_size = label_path.stat().st_size
+    except OSError as exc:
+        raise AuthorizedLocalError(reason, type(exc).__name__) from exc
+    _authorized_input_require(input_size <= LABEL_INPUT_MAX_BYTES,
+                              "AUTHORIZED_LABEL_INPUT_TOO_LARGE", str(input_size))
+    try:
+        raw = label_path.read_bytes()
         document = json.loads(raw.decode("utf-8"))
     except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
         raise AuthorizedLocalError(reason, type(exc).__name__) from exc
@@ -1311,6 +1325,43 @@ def _load_human_gold_document(path: str | Path) -> tuple[str, tuple[dict[str, An
         unknown = set(row) - set(HUMAN_GOLD_REQUIRED_FIELDS) - HUMAN_GOLD_OPTIONAL_FIELDS
         _authorized_input_require(not unknown, "AUTHORIZED_HUMAN_GOLD_INVALID",
                                   f"events[{index}] unknown {sorted(unknown)}")
+        if "evidence_class" in row:
+            _authorized_input_require(row["evidence_class"] in HUMAN_GOLD_EVIDENCE_CLASSES,
+                                      "AUTHORIZED_HUMAN_GOLD_EVIDENCE_CLASS_UNKNOWN",
+                                      f"events[{index}].evidence_class {row['evidence_class']!r}")
+        if "review_status" in row:
+            _authorized_input_require(row["review_status"] in HUMAN_GOLD_REVIEW_STATUSES,
+                                      "AUTHORIZED_HUMAN_GOLD_REVIEW_STATUS_UNKNOWN",
+                                      f"events[{index}].review_status {row['review_status']!r}")
+        if "refinement_eligibility" in row:
+            _authorized_input_require(
+                row["refinement_eligibility"] in HUMAN_GOLD_REFINEMENT_ELIGIBILITY,
+                "AUTHORIZED_HUMAN_GOLD_REFINEMENT_ELIGIBILITY_UNKNOWN",
+                f"events[{index}].refinement_eligibility {row['refinement_eligibility']!r}")
+        if "time_domain" in row:
+            _authorized_input_require(row["time_domain"] in LABEL_TIME_DOMAINS,
+                                      "AUTHORIZED_HUMAN_GOLD_TIME_DOMAIN_UNKNOWN",
+                                      f"events[{index}].time_domain {row['time_domain']!r}")
+        if "adjudicated_grade" in row:
+            adjudicated = row["adjudicated_grade"]
+            _authorized_input_require(isinstance(adjudicated, int)
+                                      and not isinstance(adjudicated, bool)
+                                      and adjudicated in (0, 1, 2),
+                                      "AUTHORIZED_HUMAN_GOLD_INVALID",
+                                      f"events[{index}].adjudicated_grade {adjudicated!r}")
+        if "origin" in row:
+            _authorized_input_rational(row["origin"], "origin", "AUTHORIZED_HUMAN_GOLD_INVALID")
+        if "time_base" in row:
+            _authorized_input_rational(row["time_base"], "time_base",
+                                       "AUTHORIZED_HUMAN_GOLD_INVALID")
+        if "precision" in row:
+            _authorized_input_string(row["precision"], "precision", "AUTHORIZED_HUMAN_GOLD_INVALID")
+        if "producer_attempt_id" in row:
+            _authorized_input_opaque(row["producer_attempt_id"], "producer_attempt_id",
+                                     "AUTHORIZED_HUMAN_GOLD_INVALID")
+        if "adjudication_ref" in row:
+            _authorized_input_opaque(row["adjudication_ref"], "adjudication_ref",
+                                     "AUTHORIZED_HUMAN_GOLD_INVALID")
         query_id = _authorized_input_opaque(row["query_id"], "query_id", "AUTHORIZED_HUMAN_GOLD_INVALID")
         revision_id = _authorized_input_opaque(row["revision_id"], "revision_id",
                                                "AUTHORIZED_HUMAN_GOLD_INVALID")
