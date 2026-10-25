@@ -2,7 +2,7 @@
 
 - Package: `d2p_fixture_package`
 - Package digest: `8a84f12a05a74741fe3bc0148b577f9c8e99f22a6ae86cca7c8de0020d689037`
-- Evidence class: `SYNTHETIC_FIXTURE`
+- Input attestation state: `SYNTHETIC_FIXTURE`
 - Authenticity: `DECLARED_NOT_AUTHENTICATED`
 - Owner approval claimed: `false`
 - Execution authorized: `false`
