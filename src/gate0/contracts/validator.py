@@ -372,11 +372,13 @@ def _validate_semantic_closure(candidate: Mapping[str, Any], envs: Mapping[str, 
         if candidate_id in candidate_ids:
             _fail("duplicate ranked candidate id")
         candidate_ids.add(candidate_id)
+    ranked_arms: set[str] = set()
     for row in ranked:
         arm_id = _id(row.get("arm_id"), "arm_id")
         kind = arms.get(arm_id)
         if kind is None:
             _fail("unknown arm id")
+        ranked_arms.add(arm_id)
         # F2/D8-3: window_id is the sole technical-coordinate join.  The
         # canonical owner is window_sample_manifest.jsonl, not run_manifest.windows
         # (an optional projection of SUCCEEDED rows only).  Any coverage_status
@@ -399,6 +401,14 @@ def _validate_semantic_closure(candidate: Mapping[str, Any], envs: Mapping[str, 
                 _fail("ranked candidate representation is not SUCCEEDED")
         elif "representation_id" in row or row.get("representation_id") is not None:
             _fail("metadata-floor candidate must not declare representation_id")
+    # F3/D8-1: the producer emits both configured D03 arms at prepare time and
+    # the rank stage always scores both, so a non-empty ranked artifact must
+    # carry at least one row per declared arm.  Pre-ranking runs (empty
+    # ranked_candidates and window_judgments) are exempt.
+    if ranked:
+        missing_arms = sorted(set(arms) - ranked_arms)
+        if missing_arms:
+            _fail("ranked candidates must include every declared arm; missing: " + ", ".join(missing_arms))
 
     for judgment in judgments:
         arm_id = _id(judgment.get("arm_id"), "window_judgment arm_id")
