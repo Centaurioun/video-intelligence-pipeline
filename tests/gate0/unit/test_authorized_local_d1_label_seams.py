@@ -219,6 +219,31 @@ def test_human_gold_loads_declared_rows(tmp_path):
      "AUTHORIZED_HUMAN_GOLD_INVALID"),
     (lambda doc: doc["events"][0].__setitem__("reviewer_id", ""),
      "AUTHORIZED_HUMAN_GOLD_INVALID"),
+    # S6: optional fields carry the frozen closed vocabularies.
+    (lambda doc: doc["events"][0].__setitem__("evidence_class", "AUTHENTIC"),
+     "AUTHORIZED_HUMAN_GOLD_EVIDENCE_CLASS_UNKNOWN"),
+    (lambda doc: doc["events"][0].__setitem__("evidence_class", "NOT_OBSERVED"),
+     "AUTHORIZED_HUMAN_GOLD_EVIDENCE_CLASS_UNKNOWN"),
+    (lambda doc: doc["events"][0].__setitem__("review_status", "MAYBE"),
+     "AUTHORIZED_HUMAN_GOLD_REVIEW_STATUS_UNKNOWN"),
+    (lambda doc: doc["events"][0].__setitem__("refinement_eligibility", "MAYBE"),
+     "AUTHORIZED_HUMAN_GOLD_REFINEMENT_ELIGIBILITY_UNKNOWN"),
+    (lambda doc: doc["events"][0].__setitem__("time_domain", "NOMINAL_FPS"),
+     "AUTHORIZED_HUMAN_GOLD_TIME_DOMAIN_UNKNOWN"),
+    (lambda doc: doc["events"][0].__setitem__("adjudicated_grade", 3),
+     "AUTHORIZED_HUMAN_GOLD_INVALID"),
+    (lambda doc: doc["events"][0].__setitem__("adjudicated_grade", True),
+     "AUTHORIZED_HUMAN_GOLD_INVALID"),
+    (lambda doc: doc["events"][0].__setitem__("origin", (0.5, 1)),
+     "AUTHORIZED_HUMAN_GOLD_INVALID"),
+    (lambda doc: doc["events"][0].__setitem__("time_base", {"numerator": 1}),
+     "AUTHORIZED_HUMAN_GOLD_INVALID"),
+    (lambda doc: doc["events"][0].__setitem__("precision", ""),
+     "AUTHORIZED_HUMAN_GOLD_INVALID"),
+    (lambda doc: doc["events"][0].__setitem__("producer_attempt_id", "Not Valid!"),
+     "AUTHORIZED_HUMAN_GOLD_INVALID"),
+    (lambda doc: doc["events"][0].__setitem__("adjudication_ref", "Not Valid!"),
+     "AUTHORIZED_HUMAN_GOLD_INVALID"),
 ])
 def test_human_gold_fail_closed(corruption, reason, tmp_path):
     document = _gold_document()
@@ -327,3 +352,55 @@ def test_label_seams_never_touch_declared_sources(tmp_path, monkeypatch):
     _install_source_guard(monkeypatch, sentinel)
     projection = _prepare(tmp_path)
     assert len(projection["queries"]) == 40
+
+# ---------------------------------------------------------------------------
+# S6: closed human-gold option vocabularies + label-input size quota
+# ---------------------------------------------------------------------------
+
+def test_human_gold_accepts_every_closed_optional_value(tmp_path):
+    document = _gold_document()
+    document["events"][0].update({
+        "evidence_class": "VISUALLY_OBSERVED",
+        "review_status": "ACCEPTED",
+        "refinement_eligibility": "ELIGIBLE",
+        "time_domain": "SOURCE_PTS",
+        "adjudicated_grade": 2,
+        "adjudication_ref": "adjudication_round_1",
+        "origin": {"numerator": 0, "denominator": 1},
+        "time_base": {"numerator": 1, "denominator": 1000},
+        "precision": "exact rational declared by reviewer",
+        "producer_attempt_id": "attempt_reviewer_a_1",
+    })
+    path = _write(tmp_path, "human-gold.json", document)
+    rows = execution.load_human_gold(path)
+    first = next(row for row in rows if row["reviewer_id"] == "reviewer_a")
+    assert first["evidence_class"] == "VISUALLY_OBSERVED"
+    assert first["review_status"] == "ACCEPTED"
+    assert first["refinement_eligibility"] == "ELIGIBLE"
+    assert first["time_domain"] == "SOURCE_PTS"
+    assert first["adjudicated_grade"] == 2
+    assert first["adjudication_ref"] == "adjudication_round_1"
+    assert first["origin"] == {"numerator": 0, "denominator": 1}
+    assert first["time_base"] == {"numerator": 1, "denominator": 1000}
+    assert first["precision"] == "exact rational declared by reviewer"
+    assert first["producer_attempt_id"] == "attempt_reviewer_a_1"
+
+
+def test_label_input_size_quota_fails_closed_before_json_parse(tmp_path, monkeypatch):
+    pad = "x" * (execution.LABEL_INPUT_MAX_BYTES + 1)
+    path = _write(tmp_path, "human-gold-huge.json", {"schema_version": HUMAN_GOLD_SCHEMA,
+                                                     "label_version": "v1", "pad": pad})
+    size = path.stat().st_size
+
+    def forbidden_loads(*args, **kwargs):
+        raise AssertionError("label input over quota must not be parsed")
+
+    monkeypatch.setattr(execution.json, "loads", forbidden_loads)
+    with pytest.raises(AuthorizedLocalError) as excinfo:
+        execution.load_human_gold(path)
+    assert excinfo.value.reason == "AUTHORIZED_LABEL_INPUT_TOO_LARGE"
+    assert excinfo.value.detail == str(size)
+
+    with pytest.raises(AuthorizedLocalError) as excinfo:
+        execution.load_editor_queries(path)
+    assert excinfo.value.reason == "AUTHORIZED_LABEL_INPUT_TOO_LARGE"

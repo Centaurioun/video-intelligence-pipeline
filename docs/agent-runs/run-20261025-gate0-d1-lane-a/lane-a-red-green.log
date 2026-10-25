@@ -235,3 +235,15 @@ Changed (src/gate0/media_experiment.py, additive):
 
 CMD: PYTHONPATH=src:experiments:scripts /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest tests/gate0/media/test_authorized_local_d1_declaration.py -q
 RESULT: 51 passed in 0.05s
+
+## S6 RED — human-gold closed option vocabularies / label-input quota (R2 hygiene)
+
+Extended tests/gate0/unit/test_authorized_local_d1_label_seams.py: the frozen
+schemas/gate0/gold_events.json closed vocabularies for evidence_class, review_status,
+refinement_eligibility and time_domain, integer adjudicated_grade, exact-rational
+origin/time_base, non-empty precision, opaque adjudication_ref/producer_attempt_id, and a
+2 MiB label-input quota refusing before JSON parse.
+
+CMD: PYTHONPATH=src:experiments:scripts /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest tests/gate0/unit/test_authorized_local_d1_label_seams.py -q
+RESULT: 13 failed, 25 passed (expected RED signature: ASSERTION_FAILURE — the loader
+  currently accepts unknown optional values and has no size quota)
