@@ -1,0 +1,4 @@
+=== GREEN @ 48d33345b 2026-10-25T19:30:56Z ===
+cmd: PYTHONPATH=src:experiments:scripts .venv/bin/python -m pytest -q tests/gate0/unit/test_verify_gate0_d2_inputs.py
+....................................................                     [100%]
+52 passed in 0.14s

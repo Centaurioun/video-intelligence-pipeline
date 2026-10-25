@@ -90,6 +90,24 @@ def _declared_time_domain(event: Mapping) -> str:
         raise ValueError("GOLD_TIME_DOMAIN_NOT_CANONICAL")
     return declared
 
+def _assertion_coordinate(value) -> tuple:
+    """Reduce a declared coordinate to an exact rational identity pair.
+
+    The gold schema's canonical rational is the ``{numerator, denominator}``
+    mapping, while callers may also pass a 2-sequence.  Grouping assertions on
+    ``tuple(value)`` conflates every mapping-form interval (the tuple of an
+    object is its key names), which could bypass the frozen two-distinct-
+    reviewers-per-assertion rule.  Both representations reduce to one exact
+    pair; unparsable values keep a distinct raw identity and are still rejected
+    by the typed per-event checks below.
+    """
+    try:
+        rational = _exact_rational(value, "coordinate")
+    except (TypeError, ValueError, KeyError):
+        return ("UNPARSED", repr(value))
+    return (rational["numerator"], rational["denominator"])
+
+
 def build_gold_events(events: Iterable[Mapping], queries: Iterable[dict], label_version: str, *, reviewer_count: int = 2) -> tuple[dict, ...]:
     query_map = {r["payload"]["query_id"]: r["payload"] for r in queries}
     if reviewer_count != 2: raise ValueError("exactly two independent reviewers required")
@@ -98,7 +116,12 @@ def build_gold_events(events: Iterable[Mapping], queries: Iterable[dict], label_
         raise ValueError("gold event set cannot be empty")
     groups = {}
     for event in events:
-        key = (event.get("query_id"), event.get("revision_id"), tuple(event.get("start", ())), tuple(event.get("end", ())))
+        key = (
+            event.get("query_id"),
+            event.get("revision_id"),
+            _assertion_coordinate(event.get("start")),
+            _assertion_coordinate(event.get("end")),
+        )
         groups.setdefault(key, []).append(event)
     for key, group in groups.items():
         reviewers = {str(event.get("reviewer_id")) for event in group if event.get("reviewer_id")}
@@ -118,7 +141,7 @@ def build_gold_events(events: Iterable[Mapping], queries: Iterable[dict], label_
         if query is None: raise ValueError("typed query/gold join failed")
         if query["split"] != "EVALUATION": raise ValueError("gold labels require evaluation query")
         if event["grade"] not in (0, 1, 2): raise ValueError("invalid grade")
-        payload = {"assertion_id": opaque_id("assertion", event), "interval_id": opaque_id("interval", {"query_id": event["query_id"], "revision_id": event["revision_id"], "start": event["start"], "end": event["end"]}), "query_id": event["query_id"], "revision_id": event["revision_id"], "reviewer_id": event["reviewer_id"], "grade": int(event["grade"]), "rationale": str(event["rationale"]), "label_version": label_version, "review_status": event.get("review_status", "UNREVIEWED"), "evidence_class": event.get("evidence_class", "VISUALLY_OBSERVED"), "stream_index": int(event["stream_index"]), "time_domain": _declared_time_domain(event), "origin": _rational(event.get("origin", (0, 1))), "start": _rational(event["start"]), "end": _rational(event["end"]), "uncertainty": _declared_uncertainty(event), "time_base": event.get("time_base", {"numerator": 1, "denominator": 1}), "endpoint_semantics": "HALF_OPEN", "precision": event.get("precision", "semantic-interval"), "producer_attempt_id": event.get("producer_attempt_id", opaque_id("attempt", label_version)), "refinement_eligibility": event.get("refinement_eligibility", "INELIGIBLE")}
+        payload = {"assertion_id": opaque_id("assertion", event), "interval_id": opaque_id("interval", {"query_id": event["query_id"], "revision_id": event["revision_id"], "start": _assertion_coordinate(event["start"]), "end": _assertion_coordinate(event["end"])}), "query_id": event["query_id"], "revision_id": event["revision_id"], "reviewer_id": event["reviewer_id"], "grade": int(event["grade"]), "rationale": str(event["rationale"]), "label_version": label_version, "review_status": event.get("review_status", "UNREVIEWED"), "evidence_class": event.get("evidence_class", "VISUALLY_OBSERVED"), "stream_index": int(event["stream_index"]), "time_domain": _declared_time_domain(event), "origin": _rational(event.get("origin", (0, 1))), "start": _rational(event["start"]), "end": _rational(event["end"]), "uncertainty": _declared_uncertainty(event), "time_base": event.get("time_base", {"numerator": 1, "denominator": 1}), "endpoint_semantics": "HALF_OPEN", "precision": event.get("precision", "semantic-interval"), "producer_attempt_id": event.get("producer_attempt_id", opaque_id("attempt", label_version)), "refinement_eligibility": event.get("refinement_eligibility", "INELIGIBLE")}
         if event.get("adjudication_ref") is not None:
             payload["adjudication_ref"] = str(event["adjudication_ref"])
         rows.append(_record("gold_event", payload, "gold"))

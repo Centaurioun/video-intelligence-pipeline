@@ -1,0 +1,8 @@
+=== GREEN after labels.py narrow fix 2026-10-25T19:32:49Z ===
+cmd: pytest -q tests/gate0/unit/test_editor_and_gold_loader_conformance_d1.py tests/gate0/unit/test_verify_gate0_d2_inputs.py
+......................                                                   [100%]
+94 passed in 0.14s
+
+=== affected existing suites (gold/labels/seams/envelope) ===
+.....................................................                    [100%]
+197 passed in 0.20s
