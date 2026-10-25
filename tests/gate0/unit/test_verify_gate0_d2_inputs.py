@@ -321,7 +321,8 @@ def test_empty_package_reproduces_checklist_baseline(tmp_path):
     assert {row.field_id: row.state for row in report.results} == BASELINE
     assert report.complete is False
     assert report.exit_code == 1
-    assert report.evidence_class == d2_intake.EVIDENCE_SYNTHETIC
+    assert report.attestation_state == d2_intake.ATTESTATION_SYNTHETIC
+    assert "evidence_class" not in report.as_dict()
 
 
 def test_missing_package_directory_is_refused(tmp_path):
@@ -448,7 +449,8 @@ def test_complete_synthetic_package_passes_checks_but_never_verifies(tmp_path):
     assert report.counts["VERIFIED"] == 0
     assert report.complete is False
     assert report.exit_code == 1
-    assert report.evidence_class == d2_intake.EVIDENCE_SYNTHETIC
+    assert report.attestation_state == d2_intake.ATTESTATION_SYNTHETIC
+    assert "evidence_class" not in report.as_dict()
     assert report.owner_approval_claimed is False
 
 
@@ -457,7 +459,7 @@ def test_owner_signed_declaration_can_validate_but_is_never_authenticated(tmp_pa
     report = d2_intake.evaluate_d2_package(package_dir)
     by_id = {row.field_id: row for row in report.results}
     assert by_id["G0-D2-10"].state == "VERIFIED"
-    assert report.evidence_class == d2_intake.EVIDENCE_DECLARED
+    assert report.attestation_state == d2_intake.ATTESTATION_DECLARED
     assert report.authenticity == "DECLARED_NOT_AUTHENTICATED"
     assert report.complete is False  # 21 BLOCKED + 2 NOT_OBSERVED remain
     assert report.exit_code == 1
