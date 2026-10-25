@@ -929,6 +929,10 @@ def _stage_evaluate(run_dir: Path, manifest: dict[str, Any], config: Mapping[str
                     review_input: Path) -> tuple[int, dict[str, Any]]:
     queries = [row["payload"] for row in _load_json(run_dir / "queries.jsonl") if False] if False else [
         json.loads(line)["payload"] for line in (run_dir / "queries.jsonl").read_text(encoding="utf-8").splitlines() if line.strip()]
+    if queries and label_version_digest(queries) != manifest.get("query_version_digest"):
+        return 30, {"command": "evaluate", "status": "INVALID_PROTOCOL",
+                    "reason": "QUERY_VERSION_DIGEST_MISMATCH",
+                    "evidence_state": _manifest_evidence_state(manifest)}
     gold = [json.loads(line)["payload"] for line in (run_dir / "gold_events.jsonl").read_text(encoding="utf-8").splitlines() if line.strip()]
     candidates = [json.loads(line)["payload"] for line in (run_dir / "ranked_candidates.jsonl").read_text(encoding="utf-8").splitlines() if line.strip()]
     # The published ranked record carries no duplicate window coordinates (the

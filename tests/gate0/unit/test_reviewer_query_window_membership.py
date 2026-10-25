@@ -8,6 +8,7 @@ from gate0.config_freeze import canonical_config_digest
 from gate0.contracts.types import payload_digest
 from gate0.evaluation import _input_digest_for, _mapping_digest_for
 from gate0.execution import _stage_evaluate
+from gate0.labels import label_version_digest
 
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
@@ -75,7 +76,7 @@ def _fixture(tmp_path: Path, *, unknown: str | None, reviewed_count: int = 24,
     manifest = {
         "run_id": "run_synthetic_membership", "config_digest": config_digest,
         "ranking_digest": "1" * 64, "baseline_digest": "2" * 64,
-        "gold_version_digest": "3" * 64, "query_version_digest": "4" * 64,
+        "gold_version_digest": "3" * 64, "query_version_digest": label_version_digest(queries),
         "windows": windows, "policy_decision_ids": ["policy-a", "policy-b"],
         "runtime": {"tool_environment_digest": "5" * 64},
         "sample_manifest_digest": payload_digest(sample_records, "window_sample_manifest.jsonl"),
@@ -84,9 +85,15 @@ def _fixture(tmp_path: Path, *, unknown: str | None, reviewed_count: int = 24,
 
 
 def _evaluate(tmp_path: Path, *, unknown: str | None, reviewed_count: int = 24,
-              sample_window_count: int = 24):
+              sample_window_count: int = 24, tamper_queries: bool = False):
     run_dir, config, context = _fixture(tmp_path, unknown=unknown, reviewed_count=reviewed_count,
                                        sample_window_count=sample_window_count)
+    if tamper_queries:
+        lines = (run_dir / "queries.jsonl").read_text(encoding="utf-8").splitlines()
+        first = json.loads(lines[0])
+        first["payload"]["query_id"] = "q_substituted"
+        lines[0] = json.dumps(first)
+        (run_dir / "queries.jsonl").write_text("\n".join(lines) + "\n", encoding="utf-8")
     return _stage_evaluate(run_dir, context["manifest"], config, context["config_path"], context["review_path"])
 
 
@@ -117,3 +124,10 @@ def test_evaluation_refuses_window_when_canonical_sample_manifest_is_empty(tmp_p
     assert code == 30
     assert projection["status"] == "INVALID_PROTOCOL"
     assert projection["reason"] == "REVIEW_INPUT:unknown reviewer window_id"
+
+
+def test_evaluation_refuses_queries_that_do_not_match_frozen_digest(tmp_path: Path) -> None:
+    code, projection = _evaluate(tmp_path, unknown=None, tamper_queries=True)
+    assert code == 30
+    assert projection["status"] == "INVALID_PROTOCOL"
+    assert projection["reason"] == "QUERY_VERSION_DIGEST_MISMATCH"
