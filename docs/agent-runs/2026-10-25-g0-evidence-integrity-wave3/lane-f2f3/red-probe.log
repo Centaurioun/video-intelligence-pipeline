@@ -1,0 +1,5 @@
+F2-a metadata row window_nonexistent: ACCEPTED (no ContractError) | expected_fail=True
+F2-b judgment window_nonexistent: ACCEPTED (no ContractError) | expected_fail=True
+F2-c representation revision not in source_manifest: ACCEPTED (no ContractError) | expected_fail=True
+F3-a both arms declared, metadata-only ranked rows: ACCEPTED (no ContractError) | expected_fail=True
+F3-b both arms declared, embedding-only ranked rows: ACCEPTED (no ContractError) | expected_fail=True
