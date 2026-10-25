@@ -175,6 +175,21 @@ def _dataflow_sets(tree: ast.AST) -> tuple[set[str], set[str]]:
     return tainted, parser_names
 
 
+_COLLECTION_CTORS = frozenset({"frozenset", "set", "tuple", "list", "dict"})
+
+
+def _is_closed_field_set(node: ast.AST) -> bool:
+    """True for a collection literal/constructor that may name fact keys."""
+
+    if isinstance(node, (ast.Dict, ast.List, ast.Tuple, ast.Set)):
+        return True
+    return (
+        isinstance(node, ast.Call)
+        and isinstance(node.func, ast.Name)
+        and node.func.id in _COLLECTION_CTORS
+    )
+
+
 def _assert_measured_facts_never_nominal_rate_derived(module_name: str, source: str) -> None:
     """Bounded AST/dataflow gate for read/serialize-only use of measured facts.
 
@@ -226,9 +241,11 @@ def _assert_measured_facts_never_nominal_rate_derived(module_name: str, source: 
                         and key.value in _FACT_KEYS):
                     allowed_literal_ids.add(id(key))
         if isinstance(node, ast.Assign):
-            # The module-level closed field-set declarations are the one place a
-            # bare fact-key string literal legitimately stands alone.
-            if any(isinstance(t, ast.Name) and t.id.isupper() for t in node.targets):
+            # A module-level closed field-set declaration is the one place a bare
+            # fact-key string literal legitimately stands alone.  It must be a
+            # collection literal/constructor, not a scalar alias of the key.
+            if (any(isinstance(t, ast.Name) and t.id.isupper() for t in node.targets)
+                    and _is_closed_field_set(node.value)):
                 for sub in ast.walk(node.value):
                     if (isinstance(sub, ast.Constant) and isinstance(sub.value, str)
                             and sub.value in _FACT_KEYS):
@@ -646,6 +663,9 @@ def test_structural_gate_is_fail_closed_on_unrecognized_fact_key_roles() -> None
         # Concatenated fact key: fail closed rather than guess the value.
         'measured_duration = facts["duration_" + "ts"]\n'
         'source_endpoint = measured_duration * fps\n',
+        # An all-caps scalar alias of the key is not a closed field-set declaration.
+        'DURATION_KEY = "duration_ts"\n'
+        'source_endpoint = facts[DURATION_KEY] * fps\n',
         # Unparseable source is never assumed safe.
         'def broken(:\n',
     ):
