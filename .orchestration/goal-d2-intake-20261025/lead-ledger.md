@@ -59,6 +59,48 @@ Not modified: `src/gate0/execution.py`, `src/gate0/evaluation.py`, `schemas/`, `
    absence of interval/uncertainty coherence, gold authenticity/editor-authorship
    surfaces.
 
+## Independent review rounds
+
+- **Round 1 (adversarial, separate lane, read-only code, scratch-only packages):**
+  verdict `FIX_REQUIRED` — F1 blocker (D-3 claims/absolute media roots in free-text
+  `notes` and inside referenced JSON artifacts were not refused), F2 major (symlink
+  artifact escape followed and read), F3/F4/F5/F6/F7 minor, F8/F9 nits. Confirmed
+  clean: 30/30 field fidelity, synthetic cap, BLOCKED precedence, determinism,
+  scope, and the minimality of the `labels.py` fix.
+- **Fixes (tests first, chronological RED recorded):** `_scan_text_claims` /
+  `_scan_document_claims` refuse D-3 tokens, claim verbs, absolute roots and media
+  suffixes in manifest members, notes and referenced artifact values; artifacts are
+  resolved strict with `is_relative_to(package)` + `is_file` (symlink escape ->
+  `D2_PACKAGE_PATH_ESCAPE`); directory/invalid/duplicate-member artifacts ->
+  `D2_ARTIFACT_INVALID`; `load_d2_package` prefetches referenced artifacts so those
+  refusals are package-level exit 2 while a genuinely missing artifact stays a
+  per-row PENDING condition; `ABSENT` + evidence -> PENDING
+  `DECLARED_ABSENT_BUT_EVIDENCE_PRESENT`; `labels.interval_id` now derives from
+  reduced coordinates. F5 docstring relabelled; F8 claim scoped to state values;
+  F9 accepted without change.
+- **Round 2 (same lane, re-review of e614783):** verdict `FIX_REQUIRED` with
+  narrow residuals N1-N6. Fixed tests-first (`review-round2-red.log` ->
+  `review-round2-green.log`, 111 + 197 passed): grant-claim scanning now applies to
+  free-text values and requires an authorization *verb plus target* (N1/N6);
+  absolute/media paths are refused as mapping keys (N2); glued absolute paths
+  (`root=/Users/x`) are detected (N3); duplicate artifact members are detected
+  recursively (N4); N5 closed by the completed full regression.
+- **Round 3 (re-review of 78b0805):** verdict `ACCEPT_WITH_FIXES`; N7 (D-3 token as
+  mapping key) and N8 (over-refusal of benign "approved the execution ..." prose)
+  fixed tests-first (`review-round3-red.log` -> `review-round3-green.log`,
+  113 + 197 passed), claim targets narrowed to authorization objects (D-3,
+  "execution/processing/discovery authorization", corpus access, authorized root).
+  N9 accepted as documented residual heuristic limits: a sufficiently paraphrased
+  claim (synonym verb, >~60-character gap, spaced D-3 token) may not be refused by
+  text heuristics; this cannot grant anything because no state value is ever
+  AUTHORIZED/GRANTED/FROZEN/PASS and no declared media/root is resolved or read.
+- **N5 evidence:** full Gate-0 regression on the fixed tree =
+  `1199 passed in 206.53s`, exit 0, recorded in
+  `evidence/gate0-full-regression-after-review-fixes.log`.
+- **Isolation-guard note:** the package-only test guard allows ancestor directories
+  because `Path.resolve` legitimately stats them; it remains lexical (`abspath`) and
+  symlink escape is covered by its own module-level test.
+
 ## Evidence
 
 - `.orchestration/goal-d2-intake-20261025/evidence/lead-red.log` — ImportError
@@ -76,7 +118,15 @@ Not modified: `src/gate0/execution.py`, `src/gate0/evaluation.py`, `schemas/`, `
 - `.../empty-baseline-report.json` — checklist Part B baseline reproduced exactly.
 - `.../synthetic-complete-thirty-field-table.md` — the 30-row deliverable table.
 - `.../lanes/B-conformance.md` — PKT-D2-3 lane verdicts.
-- `.../lanes/L-review.md` — independent adversarial review memo.
+- `.../lanes/L-review.md` — independent adversarial review memo (round 1 findings and
+  round 2 re-review).
+- `.../review-fix-red.log` — 9 failed / 6 passed: the RED for the review fixes.
+- `.../review-fix-green.log` — 106 passed (both new suites) / 197 passed (affected
+  suites) after the review fixes.
+- `.../gate0-full-regression-after-review-fixes.log` — full `tests/gate0/` rerun on
+  the fixed tree: 1199 passed in 206.53s, exit 0.
+- `.../review-round2-{red,green}.log`, `.../review-round3-{red,green}.log` — RED/
+  GREEN for the round-2 (N1-N4, N6) and round-3 (N7, N8) review fixes.
 
 ## Claim discipline
 

@@ -78,3 +78,60 @@ Regression: **197 passed** = `test_schema_gold_events.py` 6 + `test_authorized_l
 | PKT-D2-3 42-test characterization, gaps accurate | SUPPORTED | 42 passed + code spot-checks |
 | labels.py fix minimal and correct; pre-fix bypass/false-rejection proven | SUPPORTED (new F6 interval_id side effect) | pre/post scratch + red log |
 | Not wired into Gate-0 run CLI/stages | SUPPORTED | grep rc=1; diff empty |
+
+## Re-review (task-4) — commit e614783de786217aa426e58ad178ffea83e987d1
+Same independent lane; target tree at `e614783` (code/tests committed; only `.orchestration` ledger/evidence uncommitted). Read-only; all probes in fresh `tempfile.mkdtemp()` dirs; only this memo written.
+Commands: `git rev-parse HEAD` = `e614783…`; `git diff --name-only 48d3334..HEAD` shows only `src/gate0/d2_intake.py`, `src/gate0/labels.py`, `scripts/verify_gate0_d2_inputs.py`, the two test files + `.orchestration` evidence/ledger — no frozen-surface edits. `PYTHONPATH=src:experiments:scripts <venv>/python -m pytest -p no:cacheprovider -q <files>`.
+
+**Test counts observed:** new suites **106 passed** (`test_verify_gate0_d2_inputs.py` 63 + `test_editor_and_gold_loader_conformance_d1.py` 43); affected existing **197 passed** (6/67/30/5/89); `evidence/review-fix-red.log` = 9 targeted failures pre-fix, green log counts match observed.
+
+| ID | Verdict | Evidence |
+|---|---|---|
+| F1 | **FAIL (partial)** | Top-level notes and per-field notes now refuse (`D2_PACKAGE_PATH_ESCAPE`/`D2_AUTHORIZATION_CLAIMED`, rc 2, no traceback); artifact values for non-free-text keys and suspicious artifact keys refuse. Residual bypasses: free-text artifact values (`text`/`title`/`rationale`/`description`/`summary`) are exempt from claim-verb scanning, so `{"text":"the owner has granted D-3 execution authorization for the real corpus"}` → rc 1; absolute/media paths used as artifact **mapping keys** (`{"/Users/owner/clip.mp4": true}`) → rc 1; absolute paths glued to other text (`"root=/Users/x/y"`) → rc 1. See N1–N3. |
+| F2 | PASS | escaping symlink artifact → rc 2 `D2_PACKAGE_PATH_ESCAPE`, target not read; in-package symlink accepted; `artifact_path` resolves strict + `is_relative_to(root)` + `is_file`. |
+| F3 | PASS | directory / invalid-JSON / invalid-UTF-8 artifacts → rc 2 `D2_ARTIFACT_INVALID` (no traceback); genuinely missing artifact stays per-row `PENDING` `EVIDENCE_ARTIFACT_MISSING` exit 1; manifest invalid JSON → `D2_PACKAGE_INVALID` rc 2. |
+| F4 | **PASS (partial)** | top-level duplicate members in artifact → rc 2 `D2_ARTIFACT_INVALID`; **nested** duplicate members remain silently last-wins (row VERIFIED, rc 1) — N4. |
+| F5 | PASS | conformance test relabelled `CHARACTERIZATION: pre-existing loader asymmetry` (`...:417`), docstring accurate, still asserts the builder refusal; the two genuine pre-fix RED tests remain labelled FIXED. |
+| F6 | PASS | mapping-vs-sequence same interval with two reviewers → 2 rows, **one unique `interval_id`** (probe); `interval_id` derives from reduced coordinates (`labels.py:144`). |
+| F7 | PASS | `ABSENT` + valid evidence → `PENDING` / `DECLARED_ABSENT_BUT_EVIDENCE_PRESENT`; `COMPLETE`+valid → `VERIFIED`; baseline counts unchanged, exit 1. |
+| F8 | PASS | docstring now says "No output state value may ever be …"; report JSON bare-token count 0; markdown's 5 occurrences are the negated warning examples only; no row/state value forbidden. |
+| F9 | PASS (accepted, no change) | self-reference remains harmless (`PENDING` `EVIDENCE_DIGEST_MISMATCH`, exit 1); no wiring; stale pyc ignored. |
+
+**New findings**
+| ID | Sev | file:line | Finding |
+|---|---|---|---|
+| N1 | MAJOR | `src/gate0/d2_intake.py:113,:414` (claim docstring `:24-28`) | `_FREE_TEXT_KEYS` exempts free-text artifact values from claim-verb scanning: an explicit D-3 grant claim in `text`/`rationale` (e.g. "the owner has granted D-3 execution authorization for the real corpus") is accepted exit 1, while the module docstring claims authorization claims in referenced artifact values are refused. Fix: context-aware claim scan for free text (grant/approve/authorize near authorization/access/execution/corpus/D-3/media nouns) and add exit-2 tests. |
+| N2 | MINOR | `src/gate0/d2_intake.py:397-415` (key check `:406-407`) | Artifact mapping keys are only checked against `_SUSPICIOUS_KEY_FRAGMENTS`; an absolute/media path used as a key (`{"/Users/owner/clip.mp4": true}`) is accepted (rc 1). Fix: run `_scan_text_claims(str(key), …, claim_verbs=True)` on every key. |
+| N3 | MINOR | `src/gate0/d2_intake.py:372-377,:380-394` | Absolute-path detection is whitespace-token `startswith` only: `"root=/Users/x/y"` (and similarly glued in artifact values) is accepted (rc 1). Fix: regex-search path-like substrings (`(?:^|[\s=:(])(?:/|~/|[A-Za-z]:[\\/])\S+`) inside text, not just token prefixes. |
+| N4 | MINOR | `src/gate0/d2_intake.py:491-503` | Artifact duplicate detection checks only top-level `duplicate_keys`; nested duplicate members are last-wins and can reach VERIFIED. Fix: recursive duplicate scan over `_StrictObject` nodes (same walk as `_load_strict_json`). |
+| N5 | NIT | `.orchestration/.../evidence/gate0-full-regression-after-review-fixes.log` | Log is truncated mid-run (689 dots ≈ 54%, no summary line): the "full regression" claim is not verifiable from the artifact; affected suites are independently green. |
+| N6 | NIT | `src/gate0/d2_intake.py:380-394` | Claim-verb scan over-refuses benign prose in non-free-text artifact values/notes (e.g. "corpus approved for use", "authorized local corpus declaration" → rc 2). Fail-closed trade-off; document or narrow with context words. |
+
+**Re-checked clean:** synthetic cap (7 rows `PENDING`/`VALID` + `SYNTHETIC_EVIDENCE_CANNOT_VERIFY`; counts 0/7/21/2), all-30-`COMPLETE` owner package max 7 `VERIFIED` + 21 `BLOCKED` + 2 `NOT_OBSERVED` (exit 1; exit 0 still structurally unreachable), byte-identical determinism, non-fixture `DECLARED_NOT_AUTHENTICATED`/`owner_approval_claimed=false`/`execution_authorized=false`/D-3 `NOT_AUTHORIZED`, no frozen-surface edits, `d2_intake` not imported/wired by `execution.py`/`cli.py`/`stages/` (grep rc=1), tests synthetic tmp_path only. Isolation-guard change (ancestors of package root allowed): production code never converts note/declared text into a filesystem path (`notes` only scanned/stored; paths only from lexically-validated artifact names), and the new notes/media-root refusal happens before any filesystem op — so "never resolve a declared media root" is not weakened; the guard is only slightly less strict for ancestor-directory stats required by `Path.resolve`.
+
+**Overall: FIX_REQUIRED** — narrow follow-up: N1 (free-text claim scan) + N2/N3 (key & embedded-path scanning), N4 (recursive artifact duplicate scan), N5 (evidence log). F2/F3/F5/F6/F7/F8/F9 verified fixed; no regression observed (106 + 197 green).
+
+## Round-3 verification (task-5) — commit 78b0805f3690bd53b332f3eda7cfa3ef4f4af4fa
+Read-only lane; fresh `tempfile.mkdtemp()` scratch packages; only this memo written. `git diff e614783..HEAD` = `src/gate0/d2_intake.py` (+88/-26), `tests/gate0/unit/test_verify_gate0_d2_inputs.py` (+70) + evidence logs; frozen-surface diff (`execution.py`, `evaluation.py`, `cli.py`, `schemas`, `config`, `docs`, `AGENTS.md`) = 0 files; no `d2_intake`/CLI wiring in `execution.py`/`cli.py`/`stages` (grep 0).
+
+**Test counts observed:** new suites **111 passed**; affected existing **197 passed**; `review-round2-red.log` 5 failures → green matches.
+
+| Item | Verdict | Fresh-probe evidence |
+|---|---|---|
+| N1 | **PASS** | free-text value, nested value, notes on BLOCKED row, split-line and long-gap notes all refuse `D2_AUTHORIZATION_CLAIMED`/`D2_PACKAGE_PATH_ESCAPE` exit 2; residual heuristic evasions → N9. |
+| N2 | **PASS** | absolute/media mapping keys refuse: trailing space, glued `root=/Users/x`, and array-of-mapping keys (`D2_PACKAGE_PATH_ESCAPE`); fullwidth key caught via media suffix. |
+| N3 | **PASS** | glued/token paths (`root=`, `prefix=`, `(`) refuse `D2_PACKAGE_PATH_ESCAPE`; fullwidth and single-backslash forms not refused (N9). |
+| N4 | **PASS** | nested-object and array-object duplicate members → `D2_ARTIFACT_INVALID` exit 2; top-level unchanged. |
+| N6 | **PASS** | pinned benign prose ("corpus approved for use; authorized local corpus declaration"; "authorized visitor approved the room layout") accepted; broader over-refusal → N8. |
+
+**Re-confirmed fixed:** F1 (notes/artifact keys/values refuse exit 2; refusal stdout is clean JSON, stderr empty), F2 (symlink escape refused, target not read), F3 (directory/invalid-JSON artifact → `D2_ARTIFACT_INVALID`; missing artifact stays per-row `PENDING` `EVIDENCE_ARTIFACT_MISSING`), F4 (nested duplicates now refused). Unchanged invariants: synthetic cap 7 `PENDING`/`VALID` + `SYNTHETIC_EVIDENCE_CANNOT_VERIFY` (0/7/21/2), all-30-`COMPLETE` owner max 7 `VERIFIED` + 21 `BLOCKED` + 2 `NOT_OBSERVED` (exit 1; exit 0 unreachable), D-3 `NOT_AUTHORIZED`/`DECLARED_NOT_AUTHENTICATED`/`owner_approval_claimed=false`/`execution_authorized=false`, no frozen-surface edits, no wiring.
+
+**Residual / new findings**
+| ID | Sev | file:line | Finding |
+|---|---|---|---|
+| N7 | MINOR | `src/gate0/d2_intake.py:421-429` | Artifact mapping keys are checked for suspicious fragments/absolute/media but **not** `_D3_CLAIM_TOKEN`/`_is_grant_claim`: `{"d-3-auth-1":"GRANTED"}` accepted exit 1 (package still carries a D-3 token claim). Fix: run the D-3-token + grant-pair scan on `key_text`. |
+| N8 | MINOR | `src/gate0/d2_intake.py:109-113,:392-411` | Target nouns too broad for free text: legitimate content refused `D2_AUTHORIZATION_CLAIMED` exit 2 — e.g. editor query text "the authorized stunt coordinator approved the execution of the jump", notes "owner approved the execution environment"/"processing approved by owner". Fail-closed, but valid D-2 query/evidence wording is rejected; narrow target for free-text leaves or document the trade-off. |
+| N9 | NIT | `src/gate0/d2_intake.py:121-124,:382-411` | Heuristic evasions accepted exit 1: claim split across newlines ("owner granted\nthe real corpus"), verb synonyms outside `_CLAIM_VERB` ("cleared", "permits"), verb→target gap >~60 chars, spaced token ("D 3 AUTH 2"), fullwidth-slash and single-backslash paths. No real media/root becomes reachable (media suffix still caught); textual-bypass note, not a revocation. |
+| N5 | NIT (open) | `.orchestration/.../evidence/gate0-full-regression-after-review-fixes.log` | Still truncated: 744 bytes ending at 54%, no summary line — "full regression" remains unverifiable from the artifact; affected suites green independently. |
+
+**Overall: ACCEPT_WITH_FIXES** — N1/N2/N3/N4/N6 PASS and F1–F4 re-confirmed fixed, no regression (111 + 197 green). Recommend before merge: N7 (D-3 tokens/claim pairs in artifact keys), N8 (free-text target narrowing), append final summary for N5. No safety-critical bypass found: no declared root/media path is read or resolved; every explicit standard grant phrasing refuses exit 2.

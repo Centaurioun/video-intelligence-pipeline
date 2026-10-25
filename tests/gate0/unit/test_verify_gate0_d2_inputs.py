@@ -929,3 +929,33 @@ def test_benign_prose_with_authorization_words_is_not_refused(tmp_path):
     report = d2_intake.evaluate_d2_package(package_dir)
     assert report.counts["BLOCKED"] == 21
     assert report.counts["PENDING"] == 7
+
+
+def test_d3_token_as_artifact_mapping_key_is_refused(tmp_path):
+    """N7: a D-3 token used as a mapping key is still an authorization claim."""
+
+    reviewers = _reviewers()
+    reviewers["d-3-auth-1"] = "GRANTED"
+    artifacts = dict(ARTIFACTS)
+    artifacts["reviewers.json"] = reviewers
+    package_dir = _write_package(tmp_path, records=_complete_records(), artifacts=artifacts)
+    assert _refused_reason(package_dir) == "D2_AUTHORIZATION_CLAIMED"
+
+
+def test_execution_worded_benign_prose_is_not_refused(tmp_path):
+    """N8: operation words in ordinary prose are not an authorization claim."""
+
+    editor = _editor_queries()
+    editor["queries"][0]["text"] = (
+        "the authorized stunt coordinator approved the execution of the jump"
+    )
+    artifacts = dict(ARTIFACTS)
+    artifacts["editor-queries.json"] = editor
+    records = {"G0-D2-02": {
+        "declared_status": "PARTIAL",
+        "notes": "owner approved the execution environment",
+    }}
+    package_dir = _write_package(tmp_path, records=records, artifacts=artifacts)
+    report = d2_intake.evaluate_d2_package(package_dir)
+    assert report.counts["BLOCKED"] == 21
+    assert report.counts["PENDING"] == 7

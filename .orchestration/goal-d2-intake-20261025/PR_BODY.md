@@ -122,7 +122,11 @@ PYTHONPATH=src:experiments:scripts ... scripts/verify_gate0_d2_inputs.py --packa
 # exit 1, 0/7/21/2
 ```
 
-Full Gate-0 regression: `pytest -q tests/gate0/` — 1182 passed (local, Python 3.14.9, `pytest -q tests/gate0/`, 0 failed, 0 skipped) — see `evidence/gate0-full-regression.log`.
+Full Gate-0 regression (local, Python 3.14.9): `pytest -q tests/gate0/` — **1199 passed,
+0 failed, 0 skipped in 206.53s** on the final fixed tree (exit 0) — see
+`evidence/gate0-full-regression-after-review-fixes.log`. The pre-review baseline run
+was 1182 passed (`evidence/gate0-full-regression.log`); the +17 are the new
+round-1/2/3 hardening tests.
 
 Local testing is not GitHub CI coverage; CI on this PR is the authoritative
 cross-version run (Python 3.11 / 3.14).
@@ -163,7 +167,29 @@ fixed with failing tests first (see `evidence/review-fix-red.log` then
 | F8 | NIT | "never emits tokens" claim was broader than the machine output | **SCOPED** — documentation and claims now say no *state value* may be `AUTHORIZED`/`GRANTED`/`FROZEN`/`PASS`; the only occurrences of such words are the negated warnings (`NOT_AUTHORIZED`, `NOT_YET_AUTHORIZED`, "AUTHORIZED is not an allowed state"). |
 | F9 | NIT | Self-referential artifact path / `__pycache__` | **ACCEPTED, no change** — self-reference is harmless (same-file digest binding) and `__pycache__` is git-ignored; no behaviour risk. |
 
-Reviewer-confirmed clean on the previous round and re-checked on the fixed tree: exact
+Round 2 (re-review of `e614783`) returned `FIX_REQUIRED` on narrow residuals; all were
+fixed tests-first (`evidence/review-round2-red.log` -> `review-round2-green.log`):
+
+| ID | Severity | Finding | Disposition |
+| --- | --- | --- | --- |
+| N1 | MAJOR | Grant claims in free-text artifact values were exempt from the verb scan | **FIXED** — the scan applies to every string leaf; a claim now requires an authorization verb *and* a nearby authorization target (D-3, execution/processing/discovery authorization, corpus access, authorized root), so real claims refuse while benign prose does not (also N6). |
+| N2 | MINOR | Absolute/media path used as a JSON mapping key was accepted | **FIXED** — mapping keys go through the full claim/path/media scan. |
+| N3 | MINOR | Glued absolute paths (`root=/Users/x`) were not detected | **FIXED** — absolute-path regex matches glued, quoted, parenthesised and whitespace-delimited forms. |
+| N4 | MINOR | Only top-level artifact duplicate members were detected | **FIXED** — duplicate detection recurses through the whole parsed artifact. |
+| N5 | NIT | Full-regression evidence log was truncated mid-run | **FIXED** — rerun to completion on the fixed tree: 1199 passed, exit 0. |
+| N6 | NIT | Over-refusal of benign prose | **FIXED** — narrowed claim targets; pinned by a test. |
+
+Round 3 (re-review of `78b0805`) returned `ACCEPT_WITH_FIXES`; the remaining two
+findings were fixed tests-first (`evidence/review-round3-red.log` ->
+`review-round3-green.log`):
+
+| ID | Severity | Finding | Disposition |
+| --- | --- | --- | --- |
+| N7 | MINOR | D-3 token used as an artifact mapping key was accepted | **FIXED** — keys now go through `_scan_text_claims`, which includes the D-3 token and grant-pair scan. |
+| N8 | MINOR | Operation words in ordinary prose (e.g. "approved the execution of the jump") were refused | **FIXED** — claim targets narrowed to authorization objects; benign execution wording accepted and pinned by a test. |
+| N9 | NIT | Heuristic evasions accepted (synonym verb, split token, >~60-character gap, fullwidth/single-backslash path) | **ACCEPTED, documented limitation** — a sufficiently paraphrased claim can evade text heuristics. This cannot grant anything: no state value is ever `AUTHORIZED`/`GRANTED`/`FROZEN`/`PASS`, D-3 authority is never representable, and no declared media/root is resolved or read. |
+
+Reviewer-confirmed clean on the previous rounds and re-checked on the fixed tree: exact
 30/30 field fidelity against checklist Part B (`0 / 7 / 21 / 2`), synthetic cap
 cannot produce `VERIFIED` real-Owner evidence, exit 0 structurally unreachable
 today, BLOCKED precedence over declarations, structural smuggling/path escapes

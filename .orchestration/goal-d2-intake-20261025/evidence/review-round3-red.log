@@ -1,0 +1,7 @@
+# Round-3 review-fix RED 2026-10-25T19:52:16Z
+
+src/gate0/d2_intake.py:410: D2IntakeError
+=========================== short test summary info ============================
+FAILED tests/gate0/unit/test_verify_gate0_d2_inputs.py::test_d3_token_as_artifact_mapping_key_is_refused
+FAILED tests/gate0/unit/test_verify_gate0_d2_inputs.py::test_execution_worded_benign_prose_is_not_refused
+2 failed, 68 deselected in 0.10s

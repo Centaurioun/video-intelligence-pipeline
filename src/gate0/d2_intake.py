@@ -109,9 +109,17 @@ _D3_CLAIM_TOKEN = re.compile(r"(?i)\bd-?3[-_ ]?auth")
 _CLAIM_VERB = re.compile(
     r"(?i)\b(?:grants?|granted|granting|authori[sz]\w*|permission|approved|frozen|promoted?)\b"
 )
+#: Targets that turn an authorization verb into a *claim*.  They are
+#: authorization objects (``execution authorization``, ``D-3``, corpus access,
+#: authorized root), not bare operation nouns, so ordinary prose such as
+#: "approved the execution of the jump" is not misread as a grant (round-3 N8).
 _CLAIM_TARGET = re.compile(
-    r"(?i)\b(?:d-?3|execution|processing|discovery|real[- ]corpus)\b"
-    r"|\bcorpus\s+access\b|\baccess\s+to\b"
+    r"(?i)\bd-?3(?:[-_ ]?auth\w*)?\b"
+    r"|\b(?:execution|processing|discovery)\s+authori[sz]\w*"
+    r"|\bcorpus\s+access\b"
+    r"|\baccess\s+to\s+(?:the\s+)?(?:real\s+)?corpus\b"
+    r"|\bauthori[sz]ed\s+root\b"
+    r"|\broot\s+discovery\b"
 )
 _MEDIA_MENTION = re.compile(
     r"(?i)(?:" + "|".join(re.escape(suffix) for suffix in sorted(_MEDIA_SUFFIXES)) + r")\b"
@@ -421,11 +429,10 @@ def _scan_document_claims(document: Any, where: str) -> None:
                 key_text = str(key)
                 if any(fragment in key_text.lower() for fragment in _SUSPICIOUS_KEY_FRAGMENTS):
                     raise D2IntakeError("D2_AUTHORIZATION_CLAIMED", f"{where}{path}/{key_text}")
-                # Keys are data too: an absolute/media path cannot be a key.
-                if _ABSOLUTE_PATH_ANYWHERE.search(key_text):
-                    raise D2IntakeError("D2_PACKAGE_PATH_ESCAPE", f"{where}{path}/{key_text}")
-                if _MEDIA_MENTION.search(key_text):
-                    raise D2IntakeError("D2_MEDIA_PATH_DECLARED", f"{where}{path}/{key_text}")
+                # Keys are data too: the full claim/path/media scan applies, so
+                # a D-3 token, absolute/media path or grant wording cannot be a
+                # key (round-3 N2/N7).
+                _scan_text_claims(key_text, f"{where}{path}/{key_text}")
                 stack.append((f"{path}/{key_text}", value))
         elif isinstance(node, list):
             for item in node:
