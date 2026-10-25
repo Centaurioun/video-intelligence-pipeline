@@ -26,6 +26,7 @@ import hashlib
 import io
 import json
 import os
+import random
 from pathlib import Path
 
 import pytest
@@ -49,6 +50,7 @@ REQUIRED_OBSERVED_IDENTITIES = (
     "blinding.blind_mapping_digest",
 )
 PLACEHOLDER_IDENTITIES = REQUIRED_OBSERVED_IDENTITIES + (
+    "corpus.source_root",
     "model.model_identity",
     "model.space_id",
     "model.dimension",
@@ -191,14 +193,20 @@ def test_generated_fixture_freeze_audit_is_deterministic() -> None:
     config = _synthetic_ready_config()
     observed = _observed_for(config)
     first = inspect_freeze_readiness(config, observed_digests=observed)
-    reordered = dict(reversed(list(observed.items())))
-    second = inspect_freeze_readiness(copy.deepcopy(config), observed_digests=reordered)
+    expected_bytes = canonical_json_bytes(first)
 
-    assert first == second
-    assert canonical_json_bytes(first) == canonical_json_bytes(second)
+    items = list(observed.items())
+    rng = random.Random(20261025)
+    for _ in range(25):
+        rng.shuffle(items)
+        candidate = inspect_freeze_readiness(copy.deepcopy(config), observed_digests=dict(items))
+        assert canonical_json_bytes(candidate) == expected_bytes
+
     assert [entry["identity"] for entry in first["digest_entries"]] == sorted(
         entry["identity"] for entry in first["digest_entries"]
     )
+    assert first["failures"] == []
+    assert first["missing_inputs"] == []
 
 
 def test_execution_authorized_flag_is_not_a_trust_grant() -> None:
@@ -328,6 +336,11 @@ def test_digest_tampering_fails_closed(tampered: object) -> None:
 
     assert report["status"] == "BLOCKED_PREREQUISITE"
     assert "OBSERVED_DIGEST_INVALID" in _codes(report)
+    # A supplied-but-invalid observation must not be re-diagnosed as "absent".
+    assert "MISSING_OBSERVED" not in _codes(report)
+    entry = _entry(report, "model.processor_digest")
+    assert entry["observed_supplied"] is True
+    assert entry["verification"] == "INVALID_OBSERVED"
     assert report["authentic"] is False
 
 
@@ -397,6 +410,7 @@ def test_observed_digest_sources_and_stages_are_reported() -> None:
         "model.weights_digest": "model",
         "model.processor_digest": "model",
         "policy.egress_manifest_digest": "policy",
+        "policy.review_input.authorized_root": "policy",
         "sandbox.bwrap_digest": "sandbox",
         "sandbox.interpreter_digest": "sandbox",
         "blinding.blind_mapping_digest": "blinding",
@@ -407,6 +421,12 @@ def test_observed_digest_sources_and_stages_are_reported() -> None:
         entry = _entry(report, identity)
         assert entry["stage"] == stage
         assert isinstance(entry["config_path"], str)
+        if identity in ("sandbox.argv_digest", "sandbox.mount_policy_digest"):
+            # Locally derived identities are verified, not merely observed.
+            assert entry["observed_supplied"] is False
+            assert entry["locally_derived"] is True
+        else:
+            assert entry["observed_supplied"] is True
         if entry["observed"] is not None:
             assert entry["observed_source"] == "caller_supplied_metadata"
             assert entry["observed_authenticity"] == "UNVERIFIED"
@@ -415,6 +435,7 @@ def test_observed_digest_sources_and_stages_are_reported() -> None:
     assert provenance["observed_digest_authenticity"] == "UNVERIFIED"
     assert provenance["model_assets_opened"] is False
     assert provenance["network_used"] is False
+    assert provenance["dependency_lock_validation"] == "NOT_VALIDATED_CONFIG_ONLY"
     roots = {item["identity"]: item for item in provenance["configured_roots"]}
     assert roots["corpus.source_root"]["declared"] == SENTINEL_INPUT_ROOT
     assert all(item["opened"] is False for item in provenance["configured_roots"])
@@ -424,25 +445,143 @@ def test_configured_roots_and_model_assets_are_never_opened(monkeypatch: pytest.
     config = _synthetic_ready_config()
     observed = _observed_for(config)
 
+    def _is_forbidden(path: object) -> bool:
+        if not isinstance(path, (str, bytes, os.PathLike)):
+            return False
+        text = os.fspath(path)
+        text = text.decode() if isinstance(text, bytes) else text
+        return bool(
+            isinstance(text, str)
+            and (
+                SENTINEL_INPUT_ROOT in text
+                or "review-input" in text
+                or "model" in Path(text).name.lower()
+            )
+        )
+
     def _guard(real):
-        def guarded(file, *args, **kwargs):
-            name = os.fspath(file) if isinstance(file, (str, bytes, os.PathLike)) else file
-            text = name.decode() if isinstance(name, bytes) else name
-            if isinstance(text, str) and (
-                SENTINEL_INPUT_ROOT in text or "review-input" in text or "model" in Path(text).name.lower()
-            ):
-                raise AssertionError(f"configured root/model asset opened: {text}")
-            return real(file, *args, **kwargs)
+        def guarded(path, *args, **kwargs):
+            if _is_forbidden(path):
+                raise AssertionError(f"configured root/model asset opened: {path!r}")
+            return real(path, *args, **kwargs)
 
         return guarded
 
+    # Positive control: the guard really can fire (so a silent no-op patch would
+    # not masquerade as evidence).
+    with pytest.raises(AssertionError, match="configured root/model asset opened"):
+        _guard(lambda *args, **kwargs: None)(SENTINEL_INPUT_ROOT)
+
     monkeypatch.setattr(builtins, "open", _guard(builtins.open))
     monkeypatch.setattr(io, "open", _guard(io.open))
+    monkeypatch.setattr(os, "open", _guard(os.open))
+    monkeypatch.setattr(os, "listdir", _guard(os.listdir))
+    monkeypatch.setattr(os, "scandir", _guard(os.scandir))
+    monkeypatch.setattr(Path, "stat", _guard(Path.stat))
+    monkeypatch.setattr(Path, "exists", _guard(Path.exists))
+    monkeypatch.setattr(Path, "iterdir", _guard(Path.iterdir))
 
     report = inspect_freeze_readiness(config, observed_digests=observed)
 
     assert report["status"] == "READY_FOR_FREEZE_REVIEW"
     assert report["provenance"]["model_assets_opened"] is False
+
+
+def test_relative_template_source_root_cannot_be_ready() -> None:
+    config = _synthetic_ready_config()
+    observed = _observed_for(config)
+    # The frozen template value "inputs" is not a concrete authorized root.
+    config["corpus"]["source_root"] = "inputs"
+
+    report = inspect_freeze_readiness(config, observed_digests=observed)
+
+    assert report["status"] == "BLOCKED_PREREQUISITE"
+    assert "PLACEHOLDER_DECLARED" in _codes(report)
+    assert "corpus.source_root" in report["missing_inputs"]
+    assert report["config_is_placeholder"] is True
+
+
+def test_missing_policy_root_observation_fails_closed() -> None:
+    config = _synthetic_ready_config()
+    observed = _observed_for(config)
+    del observed["policy:policy.review_input.authorized_root"]
+
+    report = inspect_freeze_readiness(config, observed_digests=observed)
+
+    assert report["status"] == "BLOCKED_PREREQUISITE"
+    assert _codes(report) == {"MISSING_OBSERVED"}
+    assert "policy.review_input.authorized_root" in report["missing_inputs"]
+    entry = _entry(report, "policy.review_input.authorized_root")
+    assert entry["observed_supplied"] is False
+    assert entry["verification"] == "MISSING_OBSERVED"
+    assert entry["locally_derived"] is True
+
+
+def test_placeholder_policy_root_sets_placeholder_flag() -> None:
+    config = _synthetic_ready_config()
+    observed = _observed_for(config)
+    config["policy"]["review_input"]["authorized_root"] = "   "
+
+    report = inspect_freeze_readiness(config, observed_digests=observed)
+
+    assert report["status"] == "BLOCKED_PREREQUISITE"
+    assert "PLACEHOLDER_DECLARED" in _codes(report)
+    assert "policy.review_input.authorized_root" in _failure_identities(report)
+    assert report["config_is_placeholder"] is True
+    entry = _entry(report, "policy.review_input.authorized_root")
+    assert entry["declared_state"] != "DECLARED"
+    assert entry["observed_supplied"] is True
+
+
+def test_invalid_observed_digest_on_derived_identity_keeps_provenance() -> None:
+    config = _synthetic_ready_config()
+    observed = _observed_for(config)
+    observed["sandbox:sandbox.argv_digest"] = "not-a-digest"
+
+    report = inspect_freeze_readiness(config, observed_digests=observed)
+
+    assert report["status"] == "BLOCKED_PREREQUISITE"
+    assert "OBSERVED_DIGEST_INVALID" in _codes(report)
+    assert "MISSING_OBSERVED" not in _codes(report)
+    entry = _entry(report, "sandbox.argv_digest")
+    assert entry["observed_supplied"] is True
+    assert entry["verification"] == "INVALID_OBSERVED"
+
+
+def test_mount_lists_must_match_the_frozen_launcher_policy() -> None:
+    config = _synthetic_ready_config()
+    observed = _observed_for(config)
+    config["sandbox"]["read_only_mounts"].append("/etc")
+
+    report = inspect_freeze_readiness(config, observed_digests=observed)
+
+    assert report["status"] == "BLOCKED_PREREQUISITE"
+    assert "MOUNT_POLICY_MISMATCH" in _codes(report)
+
+    config = _synthetic_ready_config()
+    config["sandbox"]["writable_mounts"].append("/tmp")
+    report = inspect_freeze_readiness(config, observed_digests=_observed_for(config))
+
+    assert report["status"] == "BLOCKED_PREREQUISITE"
+    assert "MOUNT_POLICY_MISMATCH" in _codes(report)
+
+
+def test_non_bool_execution_authorized_is_rejected() -> None:
+    config = _synthetic_ready_config()
+    with pytest.raises(TypeError, match="execution_authorized must be a bool"):
+        inspect_freeze_readiness(
+            config,
+            observed_digests=_observed_for(config),
+            execution_authorized="false",  # type: ignore[arg-type]
+        )
+
+
+def test_non_mapping_inputs_are_rejected() -> None:
+    config = _synthetic_ready_config()
+    with pytest.raises(ConfigError, match="config must be an object"):
+        inspect_freeze_readiness([], observed_digests={})  # type: ignore[arg-type]
+    with pytest.raises(TypeError, match="observed_digests must be a mapping"):
+        inspect_freeze_readiness(config, observed_digests=[])  # type: ignore[arg-type]
 
 
 def test_inspection_does_not_mutate_the_frozen_config() -> None:

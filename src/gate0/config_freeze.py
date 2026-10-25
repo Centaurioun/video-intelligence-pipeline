@@ -22,9 +22,10 @@ Observed-digest input contract
 ------------------------------
 ``observed_digests`` maps ``"<stage>:<identity>"`` to a caller-supplied
 lowercase SHA-256 hex digest.  ``<identity>`` must be one of the canonical digest
-identities reported in ``digest_entries`` (or the policy-root consistency
-identity ``policy.review_input.authorized_root``).  ``<stage>`` is the freeze
-stage at which that digest may legitimately be computed:
+identities reported in ``digest_entries``, including the required policy-root
+identity ``policy.review_input.authorized_root`` (the digest of the declared
+review-root path).  ``<stage>`` is the freeze stage at which that digest may
+legitimately be computed:
 
 * ``pre_inventory``  - declared roots/identities before inventory
 * ``post_inventory`` - source-manifest digest (never before inventory)
@@ -34,10 +35,21 @@ stage at which that digest may legitimately be computed:
 * ``blinding``       - blind mapping digest
 
 Every observed value is unverified caller metadata; the inspector reports that
-source explicitly.  Unknown keys, duplicate/ambiguous freeze points, wrong-stage
+source explicitly and distinguishes "never supplied" from "supplied but
+invalid".  Unknown keys, duplicate/ambiguous freeze points, wrong-stage
 observations, non-lowercase or all-zero digests, substitutes, mismatched policy
 roots and source-manifest revisions all fail closed into a deterministic,
 sorted failure/need list.
+
+Additional fail-closed preparation rules
+----------------------------------------
+* ``corpus.source_root`` must be a concrete absolute path; the frozen template
+  value (``inputs``) is a placeholder, not an authorized corpus root.
+* ``sandbox.read_only_mounts`` / ``sandbox.writable_mounts`` must match the
+  frozen launcher mount policy exactly.
+* Readiness is configuration-metadata-only: the dependency lock is not
+  validated here (see ``provenance.dependency_lock_validation``), and
+  ``approval`` is always ``NOT_GRANTED``.
 
 The frozen schema and invariants are validated through the existing
 ``gate0.config`` loader validators (read-only) so this tool cannot drift from the
@@ -49,6 +61,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import re
 from collections.abc import Mapping
 from dataclasses import dataclass
@@ -57,7 +70,11 @@ from typing import Any, Callable
 
 from . import config as _config
 from .identity import SHA256_PATTERN, digest_bytes
-from .launcher_attestation import expected_argv_digest, expected_mount_policy_digest
+from .launcher_attestation import (
+    MOUNT_POLICY,
+    expected_argv_digest,
+    expected_mount_policy_digest,
+)
 
 SCHEMA_VERSION = "gate0.config-freeze-readiness.v1"
 POLICY_ROOT_IDENTITY = "policy.review_input.authorized_root"
@@ -69,6 +86,12 @@ _REPO_ROOT = Path(__file__).resolve().parents[2]
 _SCHEMA_PATH = _REPO_ROOT / "schemas/gate0/config.json"
 _SCHEMA_RELATIVE_PATH = "schemas/gate0/config.json"
 _MISSING = object()
+
+# The frozen launcher defines the only legitimate sandbox mount shape; the
+# config's declared mount lists must agree with it (a mount-policy mismatch is a
+# sandbox-boundary mismatch, not a cosmetic difference).
+_EXPECTED_RO_MOUNTS = tuple(item["source"] for item in MOUNT_POLICY if item["mode"] == "ro")
+_EXPECTED_RW_MOUNTS = tuple(item["source"] for item in MOUNT_POLICY if item["mode"] == "rw")
 
 
 @dataclass(frozen=True)
@@ -162,6 +185,8 @@ def inspect_freeze_readiness(
         raise _config.ConfigError("config must be an object")
     if not isinstance(observed_digests, Mapping):
         raise TypeError("observed_digests must be a mapping")
+    if not isinstance(execution_authorized, bool):
+        raise TypeError("execution_authorized must be a bool")
 
     plain = _plain(config)
     _validate_against_frozen_schema(plain)
@@ -169,17 +194,19 @@ def inspect_freeze_readiness(
     failures: list[dict[str, str]] = []
     missing_inputs: set[str] = set()
 
-    observations_by_identity = _collect_observations(observed_digests, failures)
+    observations_by_identity, invalid_observations = _collect_observations(observed_digests, failures)
 
     digest_entries = [
-        _inspect_digest_entity(entity, plain, observations_by_identity, failures, missing_inputs)
+        _inspect_digest_entity(
+            entity,
+            plain,
+            observations_by_identity,
+            invalid_observations,
+            failures,
+            missing_inputs,
+        )
         for entity in _DIGEST_ENTITIES
     ]
-    digest_entries.sort(key=lambda entry: entry["identity"])
-
-    config_is_placeholder = any(
-        entry["declared_state"] not in {"DECLARED", "LOCALLY_DERIVED"} for entry in digest_entries
-    )
 
     for entity in _INPUT_ENTITIES:
         declared = _lookup(plain, entity.config_path)
@@ -192,9 +219,20 @@ def inspect_freeze_readiness(
                 )
             )
             missing_inputs.add(entity.identity)
-            config_is_placeholder = True
 
-    _inspect_policy_root(plain, observations_by_identity, failures, missing_inputs)
+    digest_entries.append(
+        _inspect_policy_root(plain, observations_by_identity, invalid_observations, failures, missing_inputs)
+    )
+    digest_entries.sort(key=lambda entry: entry["identity"])
+
+    _inspect_mount_lists(plain, failures)
+
+    config_is_placeholder = any(
+        entry["declared_state"] not in {"DECLARED", "LOCALLY_DERIVED"} for entry in digest_entries
+    ) or any(
+        _input_state(_lookup(plain, entity.config_path), entity.identity) != "DECLARED"
+        for entity in _INPUT_ENTITIES
+    )
 
     policy_root = _lookup(plain, ("policy", "review_input", "authorized_root"))
     source_root = _lookup(plain, ("corpus", "source_root"))
@@ -222,8 +260,9 @@ def inspect_freeze_readiness(
         "freeze_state": "NOT_FROZEN",
         "preparation_only": True,
         "authentic": False,
+        "approval": "NOT_GRANTED",
         "gate_verdict": "NOT_RUN",
-        "execution_authorized": bool(execution_authorized),
+        "execution_authorized": execution_authorized,
         "execution_activation": "NOT_AVAILABLE_IN_D1_SOFTWARE",
         "config_digest": canonical_config_digest(plain),
         "config_is_placeholder": config_is_placeholder,
@@ -235,6 +274,8 @@ def inspect_freeze_readiness(
             "observed_digest_source": "caller_supplied_metadata",
             "observed_digest_authenticity": "UNVERIFIED",
             "schema_validation": "gate0.config loader schema/invariant validators (read-only)",
+            "dependency_lock_validation": "NOT_VALIDATED_CONFIG_ONLY",
+            "readiness_scope": "configuration-metadata-only",
             "filesystem_reads": [_SCHEMA_RELATIVE_PATH],
             "configured_roots": list(configured_roots),
             "model_assets_opened": False,
@@ -302,7 +343,13 @@ def _input_state(value: Any, identity: str) -> str:
     if identity.endswith(".dimension"):
         return "DECLARED" if isinstance(value, int) and not isinstance(value, bool) and value > 0 else "PLACEHOLDER"
     if isinstance(value, str):
-        return "PLACEHOLDER" if value.strip() in _PLACEHOLDER_STRINGS else "DECLARED"
+        if value.strip() in _PLACEHOLDER_STRINGS:
+            return "PLACEHOLDER"
+        if identity == "corpus.source_root":
+            # A template-relative generic root is not a concrete authorized
+            # corpus location; require an absolute declared path.
+            return "DECLARED" if value == value.strip() and os.path.isabs(value) else "PLACEHOLDER"
+        return "DECLARED"
     return "DECLARED"
 
 
@@ -322,7 +369,7 @@ def _failure(code: str, identity: str, detail: str) -> dict[str, str]:
 def _collect_observations(
     observed_digests: Mapping[Any, Any],
     failures: list[dict[str, str]],
-) -> dict[str, dict[str, str]]:
+) -> tuple[dict[str, dict[str, str]], dict[str, Any]]:
     raw: dict[str, list[tuple[str, Any, str]]] = {}
     for raw_key in sorted(observed_digests, key=str):
         key = str(raw_key)
@@ -346,10 +393,11 @@ def _collect_observations(
         raw.setdefault(identity, []).append((stage, observed_digests[raw_key], key))
 
     accepted: dict[str, dict[str, str]] = {}
+    invalid: dict[str, Any] = {}
     for identity, items in raw.items():
         valid = [(stage, value) for stage, value, _key in items if _is_valid_observed_digest(value)]
-        for _stage, _value, _key in items:
-            if not _is_valid_observed_digest(_value):
+        for _stage, value, _key in items:
+            if not _is_valid_observed_digest(value):
                 failures.append(
                     _failure(
                         "OBSERVED_DIGEST_INVALID",
@@ -357,6 +405,7 @@ def _collect_observations(
                         "observed digest is not a non-zero lowercase SHA-256 hex value",
                     )
                 )
+                invalid.setdefault(identity, value)
         if len(items) > 1:
             failures.append(
                 _failure(
@@ -367,7 +416,7 @@ def _collect_observations(
             )
         elif len(valid) == 1:
             accepted[identity] = {"stage": valid[0][0], "value": valid[0][1]}
-    return accepted
+    return accepted, invalid
 
 
 # ---------------------------------------------------------------------------
@@ -379,12 +428,15 @@ def _inspect_digest_entity(
     entity: _DigestEntity,
     config: Mapping[str, Any],
     observations: Mapping[str, Mapping[str, str]],
+    invalid_observations: Mapping[str, Any],
     failures: list[dict[str, str]],
     missing_inputs: set[str],
 ) -> dict[str, Any]:
     declared = _lookup(config, entity.config_path)
     declared_state = _digest_state(declared)
     observed = observations.get(entity.identity)
+    invalid_value = invalid_observations.get(entity.identity, _MISSING) if observed is None else _MISSING
+    observed_supplied = observed is not None or entity.identity in invalid_observations
     derived_digest = entity.derive() if entity.derive is not None else None
 
     verification = "UNKNOWN"
@@ -394,6 +446,7 @@ def _inspect_digest_entity(
             declared,
             declared_state,
             observed,
+            invalid_value,
             derived_digest,
             failures,
         )
@@ -405,6 +458,11 @@ def _inspect_digest_entity(
         _add_declared_failure(entity.identity, declared_state, failures)
         missing_inputs.add(entity.identity)
         verification = "PLACEHOLDER" if declared_state != "INVALID" else "INVALID"
+    elif observed is None and observed_supplied:
+        # A supplied-but-invalid observation is a tampering/format failure, not
+        # an absent digest; keep the provenance and do not misreport it.
+        missing_inputs.add(entity.identity)
+        verification = "INVALID_OBSERVED"
     elif observed is None:
         failures.append(
             _failure(
@@ -445,10 +503,13 @@ def _inspect_digest_entity(
         "derived_digest": derived_digest,
         "declared": _json_value(declared),
         "declared_state": declared_state,
-        "observed": observed["value"] if observed is not None else None,
+        "observed": observed["value"] if observed is not None else (
+            None if invalid_value is _MISSING else invalid_value
+        ),
         "observed_stage": observed["stage"] if observed is not None else None,
-        "observed_source": "caller_supplied_metadata" if observed is not None else None,
-        "observed_authenticity": "UNVERIFIED" if observed is not None else None,
+        "observed_supplied": observed_supplied,
+        "observed_source": "caller_supplied_metadata" if observed_supplied else None,
+        "observed_authenticity": "UNVERIFIED" if observed_supplied else None,
         "verification": verification,
     }
 
@@ -458,6 +519,7 @@ def _inspect_derived_entity(
     declared: Any,
     declared_state: str,
     observed: Mapping[str, str] | None,
+    invalid_value: Any,
     derived_digest: str | None,
     failures: list[dict[str, str]],
 ) -> str:
@@ -490,6 +552,8 @@ def _inspect_derived_entity(
                 )
             )
             verification = "MISMATCH"
+    elif invalid_value is not _MISSING and declared_state == "DECLARED":
+        verification = "INVALID_OBSERVED"
     return verification
 
 
@@ -519,11 +583,25 @@ def _add_declared_failure(
 def _inspect_policy_root(
     config: Mapping[str, Any],
     observations: Mapping[str, Mapping[str, str]],
+    invalid_observations: Mapping[str, Any],
     failures: list[dict[str, str]],
     missing_inputs: set[str],
-) -> None:
+) -> dict[str, Any]:
+    """Inspect the policy review-root identity (a derived digest, not a config digest).
+
+    The observation is required: reporting the declared root without proving the
+    caller's rooted identity would leave a silent gap in the fail-closed
+    contract.
+    """
+
     root = _lookup(config, ("policy", "review_input", "authorized_root"))
-    if _input_state(root, POLICY_ROOT_IDENTITY) != "DECLARED":
+    root_state = _input_state(root, POLICY_ROOT_IDENTITY)
+    observed = observations.get(POLICY_ROOT_IDENTITY)
+    invalid_value = invalid_observations.get(POLICY_ROOT_IDENTITY) if observed is None else None
+    observed_supplied = observed is not None or POLICY_ROOT_IDENTITY in invalid_observations
+    derived: str | None = None
+
+    if root_state != "DECLARED":
         failures.append(
             _failure(
                 "PLACEHOLDER_DECLARED",
@@ -532,25 +610,86 @@ def _inspect_policy_root(
             )
         )
         missing_inputs.add(POLICY_ROOT_IDENTITY)
-        return
-    observed = observations.get(POLICY_ROOT_IDENTITY)
-    if observed is None:
-        return
-    if observed["stage"] != "policy":
+        verification = "PLACEHOLDER" if root_state != "INVALID" else "INVALID"
+    else:
+        derived = digest_bytes(str(root).encode("utf-8"))
+        if observed is not None:
+            if observed["stage"] != "policy":
+                failures.append(
+                    _failure(
+                        "STAGE_MISMATCH",
+                        POLICY_ROOT_IDENTITY,
+                        "policy root identity may only be observed at stage policy",
+                    )
+                )
+                verification = "MISMATCH"
+            elif observed["value"] != derived:
+                failures.append(
+                    _failure(
+                        "POLICY_ROOT_MISMATCH",
+                        POLICY_ROOT_IDENTITY,
+                        "observed policy root identity does not match the declared review root",
+                    )
+                )
+                verification = "MISMATCH"
+            else:
+                verification = "MATCHED"
+        elif observed_supplied:
+            missing_inputs.add(POLICY_ROOT_IDENTITY)
+            verification = "INVALID_OBSERVED"
+        else:
+            failures.append(
+                _failure(
+                    "MISSING_OBSERVED",
+                    POLICY_ROOT_IDENTITY,
+                    "no observed identity supplied for the declared policy review root",
+                )
+            )
+            missing_inputs.add(POLICY_ROOT_IDENTITY)
+            verification = "MISSING_OBSERVED"
+
+    return {
+        "identity": POLICY_ROOT_IDENTITY,
+        "config_path": "policy.review_input.authorized_root",
+        "stage": "policy",
+        "required_observed": True,
+        "locally_derived": True,
+        "derived_digest": derived,
+        "declared": _json_value(root),
+        "declared_state": root_state,
+        "observed": observed["value"] if observed is not None else invalid_value,
+        "observed_stage": observed["stage"] if observed is not None else None,
+        "observed_supplied": observed_supplied,
+        "observed_source": "caller_supplied_metadata" if observed_supplied else None,
+        "observed_authenticity": "UNVERIFIED" if observed_supplied else None,
+        "verification": verification,
+    }
+
+
+def _inspect_mount_lists(config: Mapping[str, Any], failures: list[dict[str, str]]) -> None:
+    """Refuse a config whose declared mount lists disagree with the frozen launcher."""
+
+    declared_ro = _lookup(config, ("sandbox", "read_only_mounts"))
+    declared_rw = _lookup(config, ("sandbox", "writable_mounts"))
+
+    def _as_tuple(value: Any) -> tuple[Any, ...] | None:
+        if isinstance(value, (list, tuple)):
+            return tuple(value)
+        return None
+
+    if _as_tuple(declared_ro) != _EXPECTED_RO_MOUNTS:
         failures.append(
             _failure(
-                "STAGE_MISMATCH",
-                POLICY_ROOT_IDENTITY,
-                "policy root identity may only be observed at stage policy",
+                "MOUNT_POLICY_MISMATCH",
+                "sandbox.read_only_mounts",
+                "declared read-only mounts do not match the frozen launcher mount policy",
             )
         )
-        return
-    expected = digest_bytes(str(root).encode("utf-8"))
-    if observed["value"] != expected:
+    if _as_tuple(declared_rw) != _EXPECTED_RW_MOUNTS:
         failures.append(
             _failure(
-                "POLICY_ROOT_MISMATCH",
-                POLICY_ROOT_IDENTITY,
-                "observed policy root identity does not match the declared review root",
+                "MOUNT_POLICY_MISMATCH",
+                "sandbox.writable_mounts",
+                "declared writable mounts do not match the frozen launcher mount policy",
             )
         )
