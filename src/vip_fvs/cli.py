@@ -100,6 +100,29 @@ def _parser() -> argparse.ArgumentParser:
     run.add_argument("--model-revision", default=None)
     run.add_argument("--weights-sha256", default=None)
     run.add_argument("--device", default="cpu", choices=["cpu", "mps"])
+    index_local = subparsers.add_parser("index-local", help="index one explicitly local source")
+    index_local.add_argument("--source", required=True, help="local source path")
+    index_local.add_argument("--index-root", required=True, help="local semantic index root")
+    index_local.add_argument("--fake-embedder", action="store_true", help="use deterministic test embeddings")
+    index_local.add_argument("--pilot-authorization", default=None,
+                             help="exact owner authorization artifact (required for real mode)")
+    index_local.add_argument("--output-root", default=None,
+                             help="authorization-bound local output root (required for real mode)")
+    index_local.add_argument("--model-root", default=None)
+    index_local.add_argument("--model-identity", default=None)
+    index_local.add_argument("--model-revision", default=None)
+    index_local.add_argument("--weights-sha256", default=None)
+    index_local.add_argument("--device", default="cpu", choices=["cpu", "mps"])
+    query_local = subparsers.add_parser("query-local", help="query an existing local semantic generation")
+    query_local.add_argument("--query", required=True, help="natural-language query")
+    query_local.add_argument("--index-root", required=True, help="local semantic index root")
+    query_local.add_argument("--top-k", type=_positive_int, default=5)
+    query_local.add_argument("--fake-embedder", action="store_true", help="use deterministic test embeddings")
+    query_local.add_argument("--model-root", default=None)
+    query_local.add_argument("--model-identity", default=None)
+    query_local.add_argument("--model-revision", default=None)
+    query_local.add_argument("--weights-sha256", default=None)
+    query_local.add_argument("--device", default="cpu", choices=["cpu", "mps"])
     prepare = subparsers.add_parser("prepare-real", help="prepare one explicitly local REAL source")
     prepare.add_argument("--source", required=True)
     prepare.add_argument("--query", required=True)
@@ -135,6 +158,76 @@ def _parser() -> argparse.ArgumentParser:
     preview.add_argument("--attempt-id", required=True)
     preview.add_argument("--receipt-path", default=None)
     return parser
+
+
+def _positive_int(value: str) -> int:
+    """Parse a bounded positive count used by read-only query requests."""
+    parsed = int(value)
+    if parsed < 1 or parsed > 1000:
+        raise argparse.ArgumentTypeError("must be between 1 and 1000")
+    return parsed
+
+
+def _fake_runtime() -> Any:
+    """Construct the explicitly selected deterministic synthetic runtime."""
+    from .local_semantic import fake_runtime
+    return fake_runtime()
+
+
+def _product_runtime(args: Any, *, index_operation: bool) -> Any:
+    """Resolve an explicit fake runtime or a fully specified local real one."""
+    real_values = {
+        "--model-root": args.model_root,
+        "--model-identity": args.model_identity,
+        "--model-revision": args.model_revision,
+        "--weights-sha256": args.weights_sha256,
+    }
+    authorization = getattr(args, "pilot_authorization", None)
+    output_root = getattr(args, "output_root", None)
+    if args.fake_embedder:
+        if any(real_values.values()) or authorization or output_root:
+            raise ValueError("FAKE_AND_REAL_MODE_INPUTS_ARE_AMBIGUOUS")
+        runtime = _fake_runtime()
+        if not runtime.fake:
+            raise ValueError("EXPLICIT_FAKE_RUNTIME_REQUIRED")
+        return runtime, None
+
+    required = dict(real_values)
+    owner_authorization = None
+    if index_operation:
+        required.update({"--pilot-authorization": authorization, "--output-root": output_root})
+    missing = [name for name, value in required.items() if not value]
+    if missing:
+        raise ValueError("REAL_MODE_EXPLICIT_INPUTS_REQUIRED:" + ",".join(missing))
+
+    model_contract = SimpleNamespace(
+        model_root=Path(args.model_root).resolve(),
+        model_revision=args.model_revision,
+        weights_sha256=args.weights_sha256,
+    )
+    if index_operation:
+        # Validate the source-use envelope before opening the model runtime.
+        from .pilot_authorization import PilotAuthorizationError, load_pilot_authorization
+        from .coordinator import require_index_local_authorization
+        try:
+            owner_authorization = load_pilot_authorization(Path(authorization))
+            require_index_local_authorization(
+                owner_authorization, source_path=Path(args.source),
+                model_contract=model_contract, index_root=Path(args.index_root),
+                output_root=Path(output_root),
+            )
+        except (OSError, ValueError, PilotAuthorizationError) as exc:
+            raise ValueError(f"INDEX_LOCAL_AUTHORIZATION_INVALID:{exc}") from exc
+
+    runtime = _real_runtime(args)
+    if runtime.fake:
+        raise ValueError("REAL_RUNTIME_MUST_NOT_BE_FAKE")
+    space = runtime.semantic_space
+    if (space.model_identity != args.model_identity
+            or space.frozen_revision != args.model_revision
+            or space.weights_sha256 != args.weights_sha256):
+        raise ValueError("LOCAL_RUNTIME_IDENTITY_MISMATCH")
+    return runtime, owner_authorization
 
 
 def _real_runtime(args: Any) -> Any:
@@ -260,6 +353,41 @@ def main(argv: Sequence[str] | None = None) -> int:
             result = _preview_real(args)
             print(json.dumps(result, sort_keys=True, separators=(",", ":")))
             return 0 if result.get("status") == "PASS" else 1
+        if args.command in {"index-local", "query-local"}:
+            from . import coordinator
+            from .semantic_index import PersistentLocalSemanticIndexEngine
+            index_operation = args.command == "index-local"
+            runtime, owner_authorization = _product_runtime(args, index_operation=index_operation)
+            engine = PersistentLocalSemanticIndexEngine()
+            if index_operation:
+                kwargs: dict[str, Any] = {
+                    "runtime": runtime,
+                    "semantic_space": runtime.semantic_space,
+                    "engine": engine,
+                }
+                if owner_authorization is not None:
+                    kwargs.update(
+                        pilot_authorization=owner_authorization,
+                        model_contract=SimpleNamespace(
+                            model_root=Path(args.model_root).resolve(),
+                            model_revision=args.model_revision,
+                            weights_sha256=args.weights_sha256,
+                        ),
+                        output_root=Path(args.output_root),
+                    )
+                result = coordinator.index_local_source(
+                    Path(args.source), Path(args.index_root), **kwargs,
+                )
+            else:
+                result = coordinator.query_local_index(
+                    Path(args.index_root), args.query, runtime=runtime,
+                    semantic_space=runtime.semantic_space, engine=engine,
+                    top_k=args.top_k,
+                )
+            summary = dict(result)
+            summary["runtime_mode"] = "fake" if runtime.fake else "real"
+            print(json.dumps(summary, sort_keys=True, separators=(",", ":")))
+            return 0
         if args.command != "run":  # pragma: no cover - argparse enforces this
             return 2
         from .coordinator import run_vertical_slice
