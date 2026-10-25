@@ -164,7 +164,11 @@ def _build_lineage(root: Path, state: dict, *, ordinal: int, observed_payload: b
     _git(root, "checkout", "-q", "-b", "main")
     (root / "controller.json").write_bytes(b"{}")
     _git(root, "add", "controller.json")
-    _git(root, "commit", "-q", "-m", "base")
+    # A lineage-unique base commit keeps independently built synthetic lineages
+    # distinct even when the product anchor commits them within the same
+    # wall-clock second (Git commit timestamps have one-second resolution, and
+    # a fast runner can build two lineages inside the same second).
+    _git(root, "commit", "-q", "-m", f"base {root.name} {ordinal}")
     base = _git(root, "rev-parse", "HEAD")
     blob = _git(root, "hash-object", "controller.json")
     authority = AuthorityTuple(base, blob, blob, blob, ordinal)
@@ -217,6 +221,34 @@ def harness(tmp_path, monkeypatch):
 
     state["build"] = build
     return state
+
+
+def test_independent_synthetic_lineages_are_distinct_without_wall_clock_seconds(harness):
+    # Two synthetic lineages built back-to-back must never be the same
+    # generation. Git commit timestamps have one-second resolution, so a fast
+    # runner previously produced identical base and anchor commit ids when two
+    # lineages were built inside the same wall-clock second; the splice refusal
+    # then observed "identical" generations and silently accepted the pair.
+    payload = _policy_payload()
+    first = harness["build"](name="distinct-a", ordinal=32, observed_payload=payload)
+    second = harness["build"](name="distinct-b", ordinal=33, observed_payload=payload)
+    assert first["anchor"].commit_sha != second["anchor"].commit_sha
+
+    # Splice refusal still reports the S7-parent divergence rather than silently
+    # accepting two "identical" generations.
+    with pytest.raises(EvidenceDagError) as cross_seal:
+        s8_mod.capture_and_evaluate_s8(first["application"], second["s1"], second["seal"])
+    assert cross_seal.value.code is EvidenceFailureCode.SIGNED_BYTES_NOT_VERIFIER_DERIVED
+    assert "S7 parent" in cross_seal.value.reason
+    assert not harness["leaf_calls"]
+
+    third = harness["build"](name="distinct-c", ordinal=34, observed_payload=payload)
+    anchors = [lineage["anchor"].commit_sha for lineage in (first, second, third)]
+    evaluations = [lineage["context"].evaluation_commit for lineage in (first, second, third)]
+    generations = [lineage["generation"] for lineage in (first, second, third)]
+    assert len(set(anchors)) == 3
+    assert len(set(evaluations)) == 3
+    assert len(set(generations)) == 3
 
 
 def test_n5_stdout_is_retained_without_decode_trim_or_reserialize(harness):
