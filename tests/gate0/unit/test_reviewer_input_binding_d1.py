@@ -454,3 +454,24 @@ def test_loader_identity_binding_is_order_insensitive(tmp_path: Path) -> None:
     )
 
     assert {row.reviewer_id for row in loaded.rows} == set(REVIEWERS)
+
+def test_loader_rejects_unhashable_expected_reviewer_id_element(tmp_path: Path) -> None:
+    """Non-string identity elements are refused with ValueError, not TypeError."""
+    config, authorized = _config(tmp_path)
+    digest = canonical_config_digest(config)
+    token_map = _token_map(config)
+    mapping_version = _mapping_version(config)
+    envelope = _write_envelope(authorized / "review.json", _rows(), config, config_digest=digest)
+
+    with pytest.raises(ValueError, match="expected_reviewer_ids must contain only strings"):
+        load_reviewer_input(
+            envelope,
+            authorized_root=authorized,
+            token_map=token_map,
+            expected_mapping_digest=_mapping_digest_for(
+                token_map, mapping_version=mapping_version, config_digest=digest
+            ),
+            expected_reviewer_ids=(['reviewer-1'], 'reviewer-2'),
+            mapping_version=mapping_version,
+            config_digest=digest,
+        )

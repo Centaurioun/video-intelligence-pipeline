@@ -140,10 +140,13 @@ def load_reviewer_input(path: str | Path, *, authorized_root: str | Path,
     if expected_reviewer_ids is not None:
         if isinstance(expected_reviewer_ids, (str, bytes, Mapping)):
             raise ValueError("expected_reviewer_ids must be an iterable of identifiers")
-        declared = frozenset(expected_reviewer_ids)
-        if any(not isinstance(reviewer_id, str) for reviewer_id in declared):
+        try:
+            declared_ids = tuple(expected_reviewer_ids)
+        except TypeError as exc:  # pragma: no cover - defensive
+            raise ValueError("expected_reviewer_ids must be an iterable of identifiers") from exc
+        if any(not isinstance(reviewer_id, str) for reviewer_id in declared_ids):
             raise ValueError("expected_reviewer_ids must contain only strings")
-        if {row.reviewer_id for row in rows} != declared:
+        if {row.reviewer_id for row in rows} != frozenset(declared_ids):
             raise ValueError("reviewer identities do not match the declared reviewer set")
     computed_input = _input_digest_for(str(raw["schema_version"]), raw["rows"])
     if str(raw["input_digest"]) != computed_input: raise ValueError("wrong reviewer input digest")
