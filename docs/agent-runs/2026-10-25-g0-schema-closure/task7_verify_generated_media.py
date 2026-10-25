@@ -105,6 +105,7 @@ def main() -> int:
     generate.write_review_input(review_path, labels, windows, config["blinding"]["token_map"])
 
     stages = []
+    failures: list[str] = []
     ok = True
     for stage in STAGES:
         result = run_stage(stage)
@@ -112,6 +113,7 @@ def main() -> int:
                        "stdout_tail": result.stdout[-300:], "stderr_tail": result.stderr[-300:]})
         if result.returncode != 0:
             ok = False
+            failures.append(f"stage={stage} rc={result.returncode}")
             print(f"STAGE_FAILED {stage} rc={result.returncode}\n{result.stdout}\n{result.stderr}")
             break
     report_result = None
@@ -120,6 +122,8 @@ def main() -> int:
         stages.append({"stage": "evaluate", "returncode": result.returncode,
                        "stdout_tail": result.stdout[-300:], "stderr_tail": result.stderr[-300:]})
         ok = result.returncode == 0
+        if not ok:
+            failures.append(f"stage=evaluate rc={result.returncode}")
     if ok:
         report_result = run_stage("report")
         stages.append({"stage": "report", "returncode": report_result.returncode,
@@ -172,6 +176,20 @@ def main() -> int:
         "gate_decision_head": "\n".join(gate_decision.splitlines()[:12]),
         "gate_decision_claims_pass": "PASS" in gate_decision and "NOT_RUN" not in gate_decision,
     }
+    if report_result is None or report_result.returncode != 20:
+        failures.append("report did not return the expected rc 20 (NOT_RUN intent)")
+    if schema_payloads.returncode != 0 or "schema_payloads=PASS" not in schema_payloads.stdout:
+        failures.append("schema_payloads did not pass 13/13")
+    if foreign_keys.returncode != 0:
+        failures.append("foreign_keys did not pass")
+    if artifact_count.returncode != 0:
+        failures.append("artifact_count did not confirm 13")
+    if (run_manifest.get("run_decision") or {}).get("gate_decision") != "NOT_RUN":
+        failures.append("run_decision.gate_decision is not NOT_RUN")
+    if summary["gate_decision_claims_pass"]:
+        failures.append("gate_decision.md appears to claim PASS")
+    summary["failures"] = failures
+    summary["verification_ok"] = not failures
     (evidence_dir / "task7-generated-media-closure.json").write_text(
         json.dumps(summary, indent=2, sort_keys=True) + "\n", encoding="utf-8"
     )
@@ -179,7 +197,7 @@ def main() -> int:
         "report_returncode", "artifact_count", "verifier", "run_manifest_boundary")}, indent=2))
     if not args.keep:
         shutil.rmtree(tmp, ignore_errors=True)
-    return 0
+    return 0 if not failures else 1
 
 
 if __name__ == "__main__":
