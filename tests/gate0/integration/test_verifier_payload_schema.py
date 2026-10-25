@@ -177,11 +177,15 @@ def _run_pipeline(tmp: Path) -> Path:
     corpus = generate.load_json(input_root / generate.CORPUS_FILE)
     labels = generate.load_json(input_root / generate.LABELS_FILE)
     review_input = REVIEW_ROOT / f"__payload-schema-{os.getpid()}.json"
+    # PKT-D2-2: bind the envelope to the run's canonical config digest.
+    run_config_digest = json.loads(
+        (run_dir / "run_manifest.json").read_text(encoding="utf-8")
+    )["config_digest"]
     global _REVIEW_INPUT
     _REVIEW_INPUT = review_input
     try:
         generate.write_review_input(review_input, labels, generate.evaluation_windows(corpus),
-                                    config["blinding"]["token_map"])
+                                    config["blinding"]["token_map"], config_digest=run_config_digest)
         code, projection = execution.execute_stage(
             "evaluate", run=run_dir, config_path=config_path, input_root=input_root,
             output_root=output_root, run_id=RUN_ID, review_input=review_input,
