@@ -12,12 +12,12 @@
 - **Review remediation (2026-10-25):** revised in response to the independent review in PR #196
   (review head `b3ca7168174a24b08214fa153e2a182ed66dbb67`). All citations remain anchored to the
   canonical base above. Live `origin/main` at revision time was
-  `1cf13a3ff7ad4f9e5af5527fe8d19063a001cec0`; no cited path changed between the base and that
-  main (the Gate-1 citation surface — cited source, tests, decisions, migration/plan docs, pilot
-  receipt, snapshot — is byte-identical; among the cited `docs/project/` narrative files only WBS
-  Gate-1 line offsets moved, +6 at main). The full base→main diff is broader than the citation
-  surface: it also contains unrelated CI-workflow, gate0/gate2 run-record, spec and test additions
-  that this report does not cite. S-1…S-8 disposition, verification and residual statuses: §16.
+  `1cf13a3ff7ad4f9e5af5527fe8d19063a001cec0`. The cited Gate-1 citation surface — source, tests,
+  decisions, migration/plan docs, pilot receipt, snapshot — is byte-identical between base and that
+  main. Only the cited WBS narrative file moved in line position
+  (Gate-1 offsets +6 at main, checkmark policy `:339`→`:348`, recorded in `WBS_DELTA.md`). The full
+  base→main diff is broader than the citation surface: it also contains unrelated CI-workflow,
+  gate0/gate2 run-record, spec and test additions/changes that this report does not cite.
   S-1…S-8 disposition, verification and residual statuses: §16.
 
 **Citation convention:** line numbers refer to the base commit above. Full paths are used on first mention; a bare `model_profile.py`, `model_space.py`, `storage.py`, `search.py`, `indexer.py`, `siglip2_native.py`, `embedding.py` or `local_model.py` refers to `experiments/persistent_local_index/<name>`; a bare `cli.py`, `local_semantic.py` or `retrieval_adapter.py` refers to `src/vip_fvs/<name>`; bare test filenames refer to the directory given for them in `SOURCE_TEST_MAP.md`. The 40-hex value `7fd15f0689c79d79e38b1c2e2e2370a7bf2761ed` is a model revision, not a Git commit.
@@ -402,9 +402,10 @@ Do not packetize authentic G1.2.3/G1.2.4 work until the authority in §8 changes
   `tests/gate1` 211 passed, `tests/vip_fvs` 1217 passed/1 xfailed; `scripts/verify-workspace.sh`
   exit 1 with the same four pre-existing baseline FAILs, `PASS high-confidence secret scan has no
   tracked-file matches` and `DEVELOPMENT_SOURCE_AUTH_ENFORCEMENT=DISABLED_BY_OWNER`; live
-  `origin/main` `1cf13a3ff…`: no cited path changed from base; the only cited `docs/project/`
-  narrative changes are WBS Gate-1 line offsets +6, while the full base→main diff also contains
-  unrelated CI-workflow, gate0/gate2 run-record, spec and test additions.
+  `origin/main` `1cf13a3ff…`: the cited Gate-1 citation surface is byte-identical to base; only
+  the cited WBS narrative file moved in line position (Gate-1 offsets +6, checkmark policy
+  `:339`→`:348`), while the full base→main diff also contains unrelated CI-workflow, gate0/gate2
+  run-record, spec and test additions/changes.
 
 ## 14. Six-cycle iterative refinement record
 
@@ -467,11 +468,12 @@ fresh-context, read-only verification lanes (no model load, no download, no netw
   passed, `tests/vip_fvs` 1217 passed/1 xfailed; `scripts/verify-workspace.sh` exit 1 with the
   same four pre-existing baseline FAILs and `DEVELOPMENT_SOURCE_AUTH_ENFORCEMENT=DISABLED_BY_OWNER`;
   high-confidence secret scan PASS.
-- Live-main check: `origin/main` = `1cf13a3ff…`; no cited path changed from base (all cited
-  source/test/decision/migration/pilot/snapshot files are byte-identical at base and current main;
-  among cited `docs/project/` narrative files only WBS Gate-1 line offsets are +6 and the Gate-1
-  block text is unchanged). The full base→main diff also contains unrelated CI-workflow,
-  gate0/gate2 run-record, spec and test additions outside this citation surface.
+- Live-main check: `origin/main` = `1cf13a3ff…`; the cited Gate-1 citation surface is byte-identical
+  between base and current main (all cited source/test/decision/migration/pilot/snapshot files
+  match). Only the cited WBS narrative file moved in line position (Gate-1 offsets +6; checkmark
+  policy `:339`→`:348`; Gate-1 block text unchanged). The full base→main diff also contains
+  unrelated CI-workflow, gate0/gate2 run-record, spec and test additions/changes outside this
+  citation surface.
 
 ### 16.2 Second six-cycle pass (remediation)
 
