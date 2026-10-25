@@ -189,6 +189,12 @@ findings were fixed tests-first (`evidence/review-round3-red.log` ->
 | N8 | MINOR | Operation words in ordinary prose (e.g. "approved the execution of the jump") were refused | **FIXED** — claim targets narrowed to authorization objects; benign execution wording accepted and pinned by a test. |
 | N9 | NIT | Heuristic evasions accepted (synonym verb, split token, >~60-character gap, fullwidth/single-backslash path) | **ACCEPTED, documented limitation** — a sufficiently paraphrased claim can evade text heuristics. This cannot grant anything: no state value is ever `AUTHORIZED`/`GRANTED`/`FROZEN`/`PASS`, D-3 authority is never representable, and no declared media/root is resolved or read. |
 
+Round 4 (final verification of `62e094e`) returned **ACCEPT**, cleared to push and open
+the PR: N7/N8/N9/N5 PASS; no new safety-relevant findings; no state or authority
+change. One expectation caveat was recorded by the reviewer: the bare paraphrase
+"owner approved execution" (no authorization noun) is still accepted, which belongs
+to the documented N9 heuristic-scope residual rather than to a claim of refusal.
+
 Reviewer-confirmed clean on the previous rounds and re-checked on the fixed tree: exact
 30/30 field fidelity against checklist Part B (`0 / 7 / 21 / 2`), synthetic cap
 cannot produce `VERIFIED` real-Owner evidence, exit 0 structurally unreachable
@@ -198,6 +204,20 @@ minimal and provably closes the two-reviewer bypass without touching
 `execution.py`/`evaluation.py`.
 
 
+
+## Local verification notes
+
+- Focused RED/GREEN logs are chronological and kept under
+  `.orchestration/goal-d2-intake-20261025/evidence/`; the full run above is local
+  (Python 3.14.9, `pytest 8.3.3`) — GitHub Actions results are reported separately on
+  the PR and are not claimed here before they exist.
+- `scripts/verify-workspace.sh` was also run in this worktree: high-confidence secret
+  scan PASS, tracked-credential scan PASS, architecture/reference checks PASS except
+  three environment-only failures that are not content regressions: (a) it requires
+  the branch to be `main` (this is a feature worktree by design), (b) it needs the
+  `external/` sparse checkouts, which exist only in the primary checkout, and
+  (c) it expects the local-only ignored `prototypes/google-video-analyzer/.env.local`,
+  which also exists only in the primary checkout.
 
 ## Boundaries
 

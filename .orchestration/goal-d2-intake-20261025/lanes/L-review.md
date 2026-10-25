@@ -135,3 +135,16 @@ Read-only lane; fresh `tempfile.mkdtemp()` scratch packages; only this memo writ
 | N5 | NIT (open) | `.orchestration/.../evidence/gate0-full-regression-after-review-fixes.log` | Still truncated: 744 bytes ending at 54%, no summary line — "full regression" remains unverifiable from the artifact; affected suites green independently. |
 
 **Overall: ACCEPT_WITH_FIXES** — N1/N2/N3/N4/N6 PASS and F1–F4 re-confirmed fixed, no regression (111 + 197 green). Recommend before merge: N7 (D-3 tokens/claim pairs in artifact keys), N8 (free-text target narrowing), append final summary for N5. No safety-critical bypass found: no declared root/media path is read or resolved; every explicit standard grant phrasing refuses exit 2.
+
+## Round-4 final verification (task-6) — commit 62e094e4483057259357d9bff922db6630c6f13e
+Scope: read-only; only this memo edited. `git diff 78b0805..HEAD` = `src/gate0/d2_intake.py` (+21/-10), test (+30), evidence/ledger/PR_BODY; frozen-surface diff = 0 files; no wiring (grep 0). **Tests observed: new suites 113 passed; affected existing 197 passed.** Full-regression log now complete: `1199 passed in 206.53s` + `exit=0` (N5 closed).
+
+| Item | Verdict | Evidence |
+|---|---|---|
+| N7 | **PASS** | Mapping keys now run the full `_scan_text_claims`: `{"d-3-auth-1":"GRANTED"}`, `{"owner granted execution":…}`, `{"d3_authorization":…}` → `D2_AUTHORIZATION_CLAIMED`, absolute key → `D2_PACKAGE_PATH_ESCAPE`, all exit 2, clean JSON stdout / empty stderr. |
+| N8 | **PASS** (one caveat) | Stated benign probes accepted: editor text "the authorized stunt coordinator approved the execution of the jump", notes "owner approved the execution environment", "corpus approved for use" (exit 1); genuine claims refuse: "granted execution authorization for the real corpus", "approved corpus access", "approved access to the real corpus", "authorized root", "processing/discovery authorization", "D-3 approved" (exit 2). Caveat: notes "owner approved execution" (bare noun, no "authorization") is **accepted** — not pinned by the new test and belongs to N9's paraphrase residual; the round-4 request's "must still be refused" wording is not met, but the PR body makes no such claim. |
+| N9 | **PASS (documented)** | Residual heuristic limitation recorded in `PR_BODY.md:190` (split/synonym/spaced-token/paraphrase evasion; cannot grant authority, no media/root resolution). No safety-relevant new finding. |
+| N5 | **PASS (closed)** | Log now 1400 bytes ending `1199 passed in 206.53s` / `exit=0`; full Gate-0 regression verified complete. |
+
+**Invariants re-checked:** synthetic cap 7 `PENDING`/`VALID` + `SYNTHETIC_EVIDENCE_CANNOT_VERIFY` (0/7/21/2); all-30-`COMPLETE` owner max 7 `VERIFIED` + 21 `BLOCKED` + 2 `NOT_OBSERVED` (exit 1; exit 0 unreachable); D-3 `NOT_AUTHORIZED`, `owner_approval_claimed=false`, `execution_authorized=false`; no frozen-surface edits; no execution/cli/stage wiring; F1–F4/N1–N4/N6 no regression.
+**Overall: ACCEPT** — N7/N8/N5 verified fixed, N9 documented; no new safety-relevant finding. The only inaccuracy is the round-4 request's claim that "owner approved execution" is still refused: it is accepted (heuristic paraphrase class), which grants nothing and changes no report state.

@@ -94,6 +94,10 @@ Not modified: `src/gate0/execution.py`, `src/gate0/evaluation.py`, `schemas/`, `
   claim (synonym verb, >~60-character gap, spaced D-3 token) may not be refused by
   text heuristics; this cannot grant anything because no state value is ever
   AUTHORIZED/GRANTED/FROZEN/PASS and no declared media/root is resolved or read.
+- **Round 4 (final verification of 62e094e):** verdict `ACCEPT` — N7/N8/N9/N5 PASS,
+  no new safety-relevant finding, no state/authority change. Reviewer caveat: bare
+  "owner approved execution" (no authorization noun) remains accepted and belongs to
+  the documented N9 heuristic residual. Cleared to push and open the PR.
 - **N5 evidence:** full Gate-0 regression on the fixed tree =
   `1199 passed in 206.53s`, exit 0, recorded in
   `evidence/gate0-full-regression-after-review-fixes.log`.
