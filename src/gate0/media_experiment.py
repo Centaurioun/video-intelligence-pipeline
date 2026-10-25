@@ -45,7 +45,7 @@ import json
 from pathlib import Path
 from typing import Any, Mapping, Sequence
 
-from gate0.identity import validate_digest
+from gate0.identity import validate_digest, validate_opaque_id
 from gate0.inventory import ProbeEvidence, RevisionRef
 from gate0.media.decode import FrameSequence, decode_frames
 from gate0.media.probe import FfprobeAdapter, ProbeCapture
@@ -172,6 +172,23 @@ class AuthorizedLocalCorpus:
                 return row
         raise AuthorizedLocalError("AUTHORIZED_CORPUS_REVISION_UNKNOWN", revision_id)
 
+    def preparation_record(self) -> dict[str, Any]:
+        """Non-executable preparation projection.
+
+        Deliberately carries no source-derived identity: no byte counts, no
+        content digests, no durations.  ``source_access_attempted`` is a constant
+        ``False`` because this path never touches a declared source.
+        """
+        return {
+            "schema_version": AUTHORIZED_PREPARATION_SCHEMA_VERSION,
+            "corpus_kind": AUTHORIZED_CORPUS_KIND,
+            "evidence_class": AUTHORIZED_EVIDENCE_CLASS,
+            "execution_authorized": False,
+            "declaration_digest": self.declaration_digest,
+            "source_access_attempted": False,
+            "revision_count": len(self.revisions),
+        }
+
 
 def _authorized_require(condition: bool, reason: str, detail: str = "") -> None:
     if not condition:
@@ -206,6 +223,31 @@ def _authorized_optional_int(value: Any, field: str) -> int | None:
     return value
 
 
+def _authorized_identity(value: Any, field: str) -> str:
+    """Declared identity is lexical only: opaque syntax, never a content digest."""
+    text = _authorized_string(value, field)
+    try:
+        validate_opaque_id(text)
+    except ValueError as exc:
+        raise AuthorizedLocalError("AUTHORIZED_CORPUS_INVALID_IDENTITY", f"{field}: {exc}") from exc
+    return text
+
+
+def _authorized_locator(value: Any) -> str:
+    """A locator is a relative, portable string; it is never resolved or opened."""
+    _authorized_require(isinstance(value, str), "AUTHORIZED_CORPUS_SCHEMA_MISMATCH",
+                        "locator must be a string")
+    locator = value
+    _authorized_require(bool(locator.strip()), "AUTHORIZED_CORPUS_INVALID_LOCATOR", "empty locator")
+    pure = Path(locator)
+    if pure.is_absolute() or locator.startswith("/") or locator.startswith("~"):
+        raise AuthorizedLocalError("AUTHORIZED_CORPUS_INVALID_LOCATOR", locator)
+    parts = pure.parts
+    if not parts or any(part in ("..", "") for part in parts) or ":" in locator.split("/")[0]:
+        raise AuthorizedLocalError("AUTHORIZED_CORPUS_INVALID_LOCATOR", locator)
+    return locator
+
+
 def _authorized_revision(row: Any, index: int) -> AuthorizedLocalRevision:
     _authorized_require(isinstance(row, Mapping), "AUTHORIZED_CORPUS_SCHEMA_MISMATCH",
                         f"revisions[{index}] must be an object")
@@ -216,21 +258,123 @@ def _authorized_revision(row: Any, index: int) -> AuthorizedLocalRevision:
     relation_ids = row["relation_ids"]
     _authorized_require(isinstance(relation_ids, Sequence) and not isinstance(relation_ids, str),
                         "AUTHORIZED_CORPUS_SCHEMA_MISMATCH", "relation_ids must be a list")
+    split = _authorized_string(row["split"], "split")
+    _authorized_require(split in _SPLITS, "AUTHORIZED_CORPUS_SPLIT_VIOLATION", split)
+
+    window_count = row["window_count"]
+    _authorized_require(isinstance(window_count, int) and not isinstance(window_count, bool)
+                        and window_count > 0,
+                        "AUTHORIZED_CORPUS_INVALID_WINDOW_COUNT", repr(window_count))
+    stream_index = row["selected_stream_index"]
+    _authorized_require(isinstance(stream_index, int) and not isinstance(stream_index, bool)
+                        and stream_index >= 0,
+                        "AUTHORIZED_CORPUS_INVALID_STREAM_INDEX", repr(stream_index))
+
+    declared_byte_count = _authorized_optional_int(row["declared_byte_count"], "declared_byte_count")
+    _authorized_require(declared_byte_count is None or declared_byte_count >= 0,
+                        "AUTHORIZED_CORPUS_SCHEMA_MISMATCH", "declared_byte_count must be >= 0")
+
     declared_sha256 = row["declared_content_sha256"]
     _authorized_require(declared_sha256 is None or isinstance(declared_sha256, str),
-                        "AUTHORIZED_CORPUS_SCHEMA_MISMATCH", "declared_content_sha256 must be a string or null")
+                        "AUTHORIZED_CORPUS_SCHEMA_MISMATCH",
+                        "declared_content_sha256 must be a string or null")
+    if declared_sha256 is not None:
+        try:
+            validate_digest(declared_sha256)
+        except ValueError as exc:
+            raise AuthorizedLocalError("AUTHORIZED_CORPUS_SCHEMA_MISMATCH", str(exc)) from exc
+
     return AuthorizedLocalRevision(
-        revision_id=_authorized_string(row["revision_id"], "revision_id"),
-        occurrence_id=_authorized_string(row["occurrence_id"], "occurrence_id"),
-        content_id=_authorized_string(row["content_id"], "content_id"),
-        locator=_authorized_string(row["locator"], "locator"),
-        relation_ids=tuple(_authorized_string(item, "relation_ids[]") for item in relation_ids),
-        split=_authorized_string(row["split"], "split"),
-        window_count=row["window_count"],
-        selected_stream_index=row["selected_stream_index"],
-        declared_byte_count=_authorized_optional_int(row["declared_byte_count"], "declared_byte_count"),
+        revision_id=_authorized_identity(row["revision_id"], "revision_id"),
+        occurrence_id=_authorized_identity(row["occurrence_id"], "occurrence_id"),
+        content_id=_authorized_identity(row["content_id"], "content_id"),
+        locator=_authorized_locator(row["locator"]),
+        relation_ids=tuple(_authorized_identity(item, "relation_ids[]") for item in relation_ids),
+        split=split,
+        window_count=window_count,
+        selected_stream_index=stream_index,
+        declared_byte_count=declared_byte_count,
         declared_content_sha256=declared_sha256,
     )
+
+
+_AUTHORIZED_PENDING_EVIDENCE = (
+    "AUTHORIZED_CORPUS_RIGHTS_ATTESTATION_PENDING",
+    "AUTHORIZED_CORPUS_CONTENT_SHA256_PENDING",
+    "AUTHORIZED_CORPUS_RETENTION_POLICY_PENDING",
+    "AUTHORIZED_CORPUS_MODEL_LICENCE_PENDING",
+    "AUTHORIZED_CORPUS_SANDBOX_BINDING_PENDING",
+)
+
+_AUTHORIZED_PROVENANCE_PLACEHOLDERS = frozenset(
+    {"NOT_OBSERVED", "TODO", "TBD", "PLACEHOLDER", "UNKNOWN", "N/A", "NONE", "PENDING"}
+)
+
+
+def _authorized_require_non_placeholder(value: Any) -> None:
+    if isinstance(value, Mapping):
+        for item in value.values():
+            _authorized_require_non_placeholder(item)
+    elif isinstance(value, (list, tuple)):
+        for item in value:
+            _authorized_require_non_placeholder(item)
+    elif isinstance(value, str):
+        text = value.strip()
+        _authorized_require(bool(text) and text.upper() not in _AUTHORIZED_PROVENANCE_PLACEHOLDERS,
+                            "AUTHORIZED_CORPUS_PROVENANCE_PLACEHOLDER", value)
+
+
+def _authorized_semantics(
+    *,
+    revisions: tuple[AuthorizedLocalRevision, ...],
+    relations: tuple[tuple[str, str], ...],
+    evaluation_revision_ids: tuple[str, ...],
+    development_revision_id: str,
+    provenance: Mapping[str, Any],
+) -> None:
+    """Split-group, duplicate and provenance checks over a lexical declaration."""
+    revision_ids = [row.revision_id for row in revisions]
+    _authorized_require(len(set(revision_ids)) == len(revision_ids),
+                        "AUTHORIZED_CORPUS_DUPLICATE_REVISION", "revision_id repeated")
+    locators = [row.locator for row in revisions]
+    _authorized_require(len(set(locators)) == len(locators),
+                        "AUTHORIZED_CORPUS_DUPLICATE_LOCATOR", "locator repeated")
+    content_ids = [row.content_id for row in revisions]
+    _authorized_require(len(set(content_ids)) == len(content_ids),
+                        "AUTHORIZED_CORPUS_DUPLICATE_CONTENT", "content_id repeated")
+
+    by_id = {row.revision_id: row for row in revisions}
+    _authorized_require(len(set(evaluation_revision_ids)) == len(evaluation_revision_ids),
+                        "AUTHORIZED_CORPUS_SPLIT_VIOLATION", "duplicate evaluation revision id")
+    evaluation_ids = set(evaluation_revision_ids)
+    for revision_id in evaluation_ids:
+        row = by_id.get(revision_id)
+        _authorized_require(row is not None and row.split == "EVALUATION",
+                            "AUTHORIZED_CORPUS_SPLIT_VIOLATION", revision_id)
+    development = by_id.get(development_revision_id)
+    _authorized_require(development is not None and development.split == "DEVELOPMENT",
+                        "AUTHORIZED_CORPUS_SPLIT_VIOLATION", development_revision_id)
+    covered = evaluation_ids | {development_revision_id}
+    _authorized_require(covered == set(revision_ids),
+                        "AUTHORIZED_CORPUS_SPLIT_VIOLATION",
+                        "revisions must belong to exactly one declared group")
+
+    relation_members: set[str] = set()
+    for left, right in relations:
+        _authorized_require(left in by_id and right in by_id,
+                            "AUTHORIZED_CORPUS_RELATION_UNKNOWN", f"{left} <-> {right}")
+        _authorized_require(left != right, "AUTHORIZED_CORPUS_SPLIT_VIOLATION", "self relation")
+        _authorized_require(by_id[left].split == by_id[right].split,
+                            "AUTHORIZED_CORPUS_SPLIT_VIOLATION", f"{left} <-> {right}")
+        relation_members.update((left, right))
+    for row in revisions:
+        for relation_id in row.relation_ids:
+            _authorized_require(relation_id in relation_members,
+                                "AUTHORIZED_CORPUS_RELATION_UNKNOWN", relation_id)
+
+    _authorized_require(bool(provenance), "AUTHORIZED_CORPUS_PROVENANCE_PLACEHOLDER",
+                        "provenance must not be empty")
+    _authorized_require_non_placeholder(provenance)
 
 
 def load_authorized_local_declaration(path: str | Path) -> AuthorizedLocalCorpus:
@@ -285,16 +429,27 @@ def load_authorized_local_declaration(path: str | Path) -> AuthorizedLocalCorpus
     evaluation_revision_ids = tuple(
         _authorized_string(item, "evaluation_revision_ids[]") for item in raw_evaluation_ids)
 
+    development_revision_id = _authorized_string(document.get("development_revision_id"),
+                                                 "development_revision_id")
+    provenance = _authorized_mapping(document.get("provenance"), "provenance")
+    policy = _authorized_mapping(document.get("policy"), "policy")
+    _authorized_semantics(
+        revisions=revisions,
+        relations=tuple(relations),
+        evaluation_revision_ids=evaluation_revision_ids,
+        development_revision_id=development_revision_id,
+        provenance=provenance,
+    )
+
     return AuthorizedLocalCorpus(
         schema_version=AUTHORIZED_CORPUS_SCHEMA_VERSION,
         corpus_kind=AUTHORIZED_CORPUS_KIND,
         revisions=revisions,
         relations=tuple(relations),
         evaluation_revision_ids=evaluation_revision_ids,
-        development_revision_id=_authorized_string(document.get("development_revision_id"),
-                                                   "development_revision_id"),
-        provenance=_authorized_mapping(document.get("provenance"), "provenance"),
-        policy=_authorized_mapping(document.get("policy"), "policy"),
+        development_revision_id=development_revision_id,
+        provenance=provenance,
+        policy=policy,
         declaration_digest=_authorized_digest(document),
     )
 
@@ -303,12 +458,131 @@ def validate_authorized_local_declaration(corpus: AuthorizedLocalCorpus) -> tupl
     """Missing-evidence blocker identities for D-2/D-3.
 
     Nothing here can be cleared by software: each identity names an Owner
-    attestation that has not been observed.  Additional declaration-specific
-    identities are appended in the semantic-validation slice.
+    attestation that has not been observed.  A declaration may be structurally
+    valid and still be non-executable.
     """
     blockers: list[str] = []
+    blockers.extend(_AUTHORIZED_PENDING_EVIDENCE)
     blockers.extend(AUTHORIZED_EXECUTION_BLOCKERS)
     return tuple(blockers)
+
+
+def build_source_manifest_from_declaration(
+    *,
+    corpus: AuthorizedLocalCorpus,
+    observed: Sequence[Mapping[str, Any]] = (),
+) -> list[dict[str, Any]]:
+    """Assemble a *guarded* source manifest keyed by declared identity.
+
+    Every record starts ``NOT_OBSERVED``.  An ``observed`` record may only raise
+    the state for its own revision when the caller explicitly supplies a
+    synthetic observation (a test seam, never a real source observation here).
+    Declared/observed identity conflicts fail closed; nothing is derived that
+    was not supplied.
+    """
+    _authorized_require(isinstance(corpus, AuthorizedLocalCorpus),
+                        "AUTHORIZED_CORPUS_SCHEMA_MISMATCH", "corpus must be a declaration")
+    observed_by_id: dict[str, Mapping[str, Any]] = {}
+    for index, row in enumerate(observed):
+        _authorized_require(isinstance(row, Mapping), "AUTHORIZED_CORPUS_SCHEMA_MISMATCH",
+                            f"observed[{index}] must be an object")
+        revision_id = row.get("revision_id")
+        _authorized_require(isinstance(revision_id, str) and revision_id,
+                            "AUTHORIZED_CORPUS_SCHEMA_MISMATCH",
+                            f"observed[{index}].revision_id must be a string")
+        _authorized_require(revision_id not in observed_by_id,
+                            "AUTHORIZED_CORPUS_OBSERVED_IDENTITY_MISMATCH",
+                            f"observed revision repeated: {revision_id}")
+        try:
+            declared = corpus.revision(revision_id)
+        except AuthorizedLocalError as exc:
+            raise AuthorizedLocalError("AUTHORIZED_CORPUS_OBSERVED_UNKNOWN_REVISION",
+                                       revision_id) from exc
+        content_id = row.get("content_id")
+        if content_id is not None:
+            _authorized_require(content_id == declared.content_id,
+                                "AUTHORIZED_CORPUS_OBSERVED_IDENTITY_MISMATCH",
+                                f"{revision_id}: content_id {content_id!r} != {declared.content_id!r}")
+        byte_count = row.get("byte_count")
+        if declared.declared_byte_count is not None:
+            _authorized_require(byte_count == declared.declared_byte_count,
+                                "AUTHORIZED_CORPUS_OBSERVED_IDENTITY_MISMATCH",
+                                f"{revision_id}: byte_count {byte_count!r} != "
+                                f"{declared.declared_byte_count!r}")
+        content_sha256 = row.get("content_sha256")
+        if declared.declared_content_sha256 is not None:
+            _authorized_require(content_sha256 == declared.declared_content_sha256,
+                                "AUTHORIZED_CORPUS_OBSERVED_IDENTITY_MISMATCH",
+                                f"{revision_id}: content_sha256 mismatch")
+        observed_by_id[revision_id] = row
+
+    records: list[dict[str, Any]] = []
+    for revision in corpus.revisions:
+        record: dict[str, Any] = {
+            "revision_id": revision.revision_id,
+            "occurrence_id": revision.occurrence_id,
+            "content_id": revision.content_id,
+            "locator": revision.locator,
+            "relation_ids": list(revision.relation_ids),
+            "split": revision.split,
+            "window_count": revision.window_count,
+            "selected_stream_index": revision.selected_stream_index,
+            "byte_count": revision.declared_byte_count,
+            "content_sha256": revision.declared_content_sha256,
+            "evidence_state": AUTHORIZED_EVIDENCE_CLASS,
+        }
+        observation = observed_by_id.get(revision.revision_id)
+        if observation is not None:
+            record["evidence_state"] = str(observation.get("evidence_state", "MEASURED"))
+            if "byte_count" in observation:
+                record["byte_count"] = observation["byte_count"]
+            if "content_sha256" in observation:
+                record["content_sha256"] = observation["content_sha256"]
+        records.append(record)
+    return records
+
+
+def validate_measured_window_extent(
+    *,
+    revision: AuthorizedLocalRevision,
+    captured: Mapping[str, Any],
+    window_seconds: int = 4,
+) -> None:
+    """Require *measured* extent to cover the declared technical windows.
+
+    Extent is computed from the capture's exact integer rational
+    ``duration_ts * time_base_num / time_base_den``.  Nominal-FPS arithmetic
+    (``seconds * fps``) is never used, so VFR/non-member sample PTS cannot fake
+    coverage.
+    """
+
+    def _reject(detail: str) -> None:
+        raise MediaInputError("INVALID_WINDOW_COVERAGE", detail)
+
+    if not isinstance(captured, Mapping):
+        _reject("captured must be a mapping")
+
+    def _positive_int(field: str) -> int:
+        value = captured.get(field)
+        if not isinstance(value, int) or isinstance(value, bool) or value <= 0:
+            _reject(f"{field} must be a positive integer")
+        return value
+
+    duration_ts = _positive_int("duration_ts")
+    time_base_num = _positive_int("time_base_num")
+    time_base_den = _positive_int("time_base_den")
+    window_count = (revision.window_count if isinstance(revision, AuthorizedLocalRevision)
+                    else revision.get("window_count"))
+    if not isinstance(window_count, int) or isinstance(window_count, bool) or window_count <= 0:
+        _reject("window_count must be a positive integer")
+    if not isinstance(window_seconds, int) or isinstance(window_seconds, bool) or window_seconds <= 0:
+        _reject("window_seconds must be a positive integer")
+
+    measured = Fraction(duration_ts * time_base_num, time_base_den)
+    required = Fraction(window_count * window_seconds)
+    if measured < required:
+        _reject(f"measured {measured} s < required {required} s "
+                f"for {window_count} x {window_seconds} s window(s)")
 
 
 @dataclass(frozen=True)

@@ -91,7 +91,7 @@ def _declaration(*, revisions=None, relations=(), evaluation_ids=None,
 
 def _write(tmp_path: Path, document) -> Path:
     root = tmp_path / "inputs"
-    root.mkdir(exist_ok=True)
+    root.mkdir(parents=True, exist_ok=True)
     path = root / media_experiment.AUTHORIZED_CORPUS_FILE
     if isinstance(document, bytes):
         path.write_bytes(document)
@@ -134,7 +134,7 @@ def _guard_declared_sources(tmp_path: Path, monkeypatch) -> Path:
 # ---------------------------------------------------------------------------
 
 def test_declaration_is_lexical_only_even_when_declared_sources_absent(tmp_path, monkeypatch):
-    _guard_declared_sources(tmp_path, monkeypatch)
+    sentinel = _guard_declared_sources(tmp_path, monkeypatch)
     revision = _revision("rev_eval_alpha", locator="media/does-not-exist.mp4")
     path = _write(tmp_path, _declaration(revisions=[
         revision,
@@ -145,7 +145,7 @@ def test_declaration_is_lexical_only_even_when_declared_sources_absent(tmp_path,
     assert corpus.revision("rev_eval_alpha").locator == "media/does-not-exist.mp4"
     assert corpus.revision("rev_eval_alpha").declared_byte_count is None
     assert corpus.revision("rev_eval_alpha").declared_content_sha256 is None
-    assert not (tmp_path / "declared-sources" / "media").exists()
+    assert [entry.name for entry in sentinel.iterdir()] == []
 
 
 @pytest.mark.parametrize("locator", ["/abs/alpha.mp4", "../alpha.mp4", "media/../../alpha.mp4", ""])

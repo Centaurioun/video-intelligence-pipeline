@@ -68,3 +68,34 @@ CMD: PYTHONPATH=src:experiments:scripts /Users/yusuf/Repos/video-intelligence-pi
 RESULT: 24 failed — AttributeError: module 'gate0.execution' has no attribute
   'load_editor_queries' (and load_human_gold / prepare_authorized_label_inputs absent).
   RED for the right reason: the A3 seam does not exist yet.
+
+## S2 GREEN — declaration identity/splits + guarded manifest + measured extent (A2)
+
+Changed (additive only, src/gate0/media_experiment.py):
+  + validate_opaque_id-based declared identity (_authorized_identity), lexical locator
+    validation (_authorized_locator: absolute/traversal/empty rejected, path string never
+    resolved), positive non-bool window_count / non-negative stream index, lowercase
+    sha256 + non-negative byte count validation.
+  + _authorized_semantics: duplicate revision_id/locator/content_id, EVALUATION/DEVELOPMENT
+    group membership and exact partition, relation unknown/cross-split/self checks,
+    provenance non-empty + placeholder scan (NOT_OBSERVED/TODO/PLACEHOLDER/...).
+  + AuthorizedLocalCorpus.preparation_record() (non-executable, source-free, no digests
+    fabricated); validate_authorized_local_declaration returns the five pending evidence
+    identities + AUTHORIZED_EXECUTION_BLOCKERS.
+  + build_source_manifest_from_declaration(*, corpus, observed=()): NOT_OBSERVED records
+    keyed by declared identity; synthetic observed seam must match declared content
+    identity (byte_count/content_sha256) else AUTHORIZED_CORPUS_OBSERVED_IDENTITY_MISMATCH;
+    unknown observed revision fails closed; nothing derived that was not supplied.
+  + validate_measured_window_extent(*, revision, captured, window_seconds=4): extent from
+    exact integer rational duration_ts*time_base_num/time_base_den; non-integer/missing/
+    zero capture fails closed; never seconds*nominal_fps.
+
+Test-harness corrections inside GREEN (test-side, not product behaviour): _write creates
+parent dirs; the "no source materialized" assertion uses directory listing instead of
+stat'ing the guarded sentinel; empty locator maps to AUTHORIZED_CORPUS_INVALID_LOCATOR.
+
+CMD: PYTHONPATH=src:experiments:scripts /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest tests/gate0/unit/test_authorized_local_d1_refusal.py tests/gate0/media/test_authorized_local_d1_declaration.py -q
+RESULT: 51 passed in 0.07s  [11 S1 + 40 S2]
+
+CMD: PYTHONPATH=src:experiments:scripts /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest tests/gate0 -q
+RESULT: 857 passed in 251.33s (0:04:11)  [806 baseline + 11 S1 + 40 S2; 0 failed]
