@@ -1,0 +1,92 @@
+{
+  "schema_version": "remaining-work-execution-receipt.v1",
+  "task_id": "H3-B05",
+  "run_id": "vip-four-lane-blocker-resolution-20261026",
+  "lane": "C",
+  "status": "BUILD_GREEN",
+  "base_sha": "73959e08ce962d9d21d294b29a703afc69e54009",
+  "base_tree": "aeed9823c3adc66f8ce6c5d2b2f4bfc0fe4b04df",
+  "branch": "execution/h3-b05-controller-wave-20261026",
+  "worktree": "/Users/yusuf/.codex/worktrees/dae8/video-intelligence-pipeline",
+  "project_id": "1c15c3b9-5df2-46fb-9d3b-285b8c2189ee",
+  "overlay_ref": ".orchestration/remaining-work/prompts/H3-B05/overlay-controller-wave-003.json@8e98fba6cc84f5726fa9a07bf7f92cc1f7bfc3f8",
+  "dependency_heads": {
+    "H3-B04": "73959e08ce962d9d21d294b29a703afc69e54009"
+  },
+  "candidate_generation": {
+    "sha": "6cfde12c4fbeb9809ecc904dd0bd0b4e3bfd19902",
+    "tree": "9e5466f6c0c639e3b212a48041ede9d3a59c9756",
+    "commit_message": "feat(vip-fvs): add separate local index and query operations"
+  },
+  "changed_paths": [
+    "src/vip_fvs/cli.py",
+    "src/vip_fvs/coordinator.py",
+    "tests/vip_fvs/integration/test_product_index_query.py",
+    ".orchestration/remaining-work/runs/H3-B05/receipt.json"
+  ],
+  "produced_contracts": {
+    "vip_fvs_coordinator": "e8c2144935770b642baca22f1ef9a8e688ceba2f",
+    "vip_fvs_cli": "f26f43fe0df41fad6894a2dd23a183691c6e35e6"
+  },
+  "unchanged_consumed_contracts": {
+    "vip_fvs_retrieval_adapter": "348bf9979e5c2e0a77e338e7cb5ff84910db2ad6",
+    "vip_fvs_semantic_index": "e81fd15ee243b59b02bace14131c9d6b39b66701",
+    "resource_policy_v5": "4e6f887a5b1e6b9855736adfe63fc6ac93ea5da9"
+  },
+  "focused_tests": {
+    "red": {
+      "command": "PYTHONPATH=experiments:src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest -q tests/vip_fvs/integration/test_product_index_query.py",
+      "result": "4 failed; 0 passed",
+      "classification": "BEHAVIORAL_RED: coordinator operations absent and index-local/query-local CLI commands absent",
+      "candidate_sha": "73959e08ce962d9d21d294b29a703afc69e54009"
+    },
+    "green": {
+      "command": "PYTHONPATH=experiments:src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest -q tests/vip_fvs/unit/test_coordinator.py tests/vip_fvs/integration/test_cli_acceptance.py tests/vip_fvs/integration/test_product_index_query.py",
+      "result": "11 passed",
+      "candidate_sha": "6cfde12c4fbeb9809ecc904dd0bd0b4e3bfd19902"
+    },
+    "static_checks": {
+      "compileall": "PASS: PYTHONPATH=experiments:src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m compileall -q src/vip_fvs",
+      "diff_check": "PASS: git diff --cached --check (source and test changes staged before candidate commit)"
+    }
+  },
+  "test_environment": {
+    "python": "/Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python",
+    "python_version": "3.14.9",
+    "pytest_version": "8.3.3",
+    "numpy_version": "2.5.3",
+    "environment_change": "NONE; reused existing project environment; no package installation or download"
+  },
+  "implementation_summary": [
+    "Added coordinator index_local_source and query_local_index operations using explicit checked runtime and semantic-space inputs through the B04 SemanticIndexEngine seam.",
+    "Added index-local and query-local CLI commands with explicit fake selection, complete local real-mode inputs, and authorization checks before runtime creation.",
+    "Index summaries include generation/space IDs, counts, result provenance, and runtime provenance; query summaries include generation/space IDs, hit provenance, and query count.",
+    "Synthetic tests verify index/query separation, repeated read-only queries without source-path input, deterministic summaries, explicit runtime wiring, and fail-closed real indexing."
+  ],
+  "resolved_diagnostics": [
+    {
+      "symptom": "First implementation pass failed 3 product tests with ModuleNotFoundError for vip_fvs.query_modality.",
+      "cause": "A historical coordinator helper imported a query-modality module absent from the exact B04 base; H3-B05 requires text queries and does not authorize that later interface dependency.",
+      "repair": "Removed the out-of-scope import and retained non-empty text/list query validation.",
+      "verification": "All 11 focused tests passed on the exact candidate generation."
+    }
+  ],
+  "contract_deltas": [],
+  "reconciled_contract_deltas": [
+    {
+      "problem_id": "H3-B04-CD-001",
+      "contract_ids": [
+        "persistent_index_search",
+        "vip_fvs_local_semantic",
+        "vip_fvs_retrieval_adapter",
+        "vip_fvs_semantic_index"
+      ],
+      "status": "RECONCILED_BY_H3-B04_OVERLAY_003_AND_EXACT_CANDIDATE_VERIFICATION"
+    }
+  ],
+  "problems": [],
+  "effective_model_identity": "NOT_OBSERVED",
+  "push_status": "NOT_PUSHED_PENDING_CONTROLLER_REVIEW",
+  "canonical_main_status": "UNCHANGED; local main and origin/main were synchronized at 02b7bb3b80aff301b657733155780b934fa70fba at start",
+  "source_commit_status": "LOCAL_EXECUTION_BRANCH_COMMIT"
+}
