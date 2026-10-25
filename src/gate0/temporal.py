@@ -56,6 +56,16 @@ def _wire_rational(value: Rational) -> dict[str, int]:
     return {"numerator": value.numerator, "denominator": value.denominator}
 
 
+# The persisted window_sample_manifest vocabulary is frozen by
+# docs/implementation-spec-v1.1.md §9.2:331-333 (coverage_status includes
+# SELECTED; pts_status includes MISSING) and the canonical status namespaces in
+# docs/architecture/CANONICAL_CONTRACTS.md §3.  In-process selection keeps the
+# historical tokens because the execution owner classifies targets on them;
+# only the serialized artifact is normalized here.
+_WIRE_COVERAGE_STATUS = {"SUCCEEDED": "SELECTED"}
+_WIRE_PTS_STATUS = {"MISSING_PTS": "MISSING"}
+
+
 @dataclass(frozen=True)
 class SampleTarget:
     target_id: str
@@ -80,8 +90,9 @@ class SampleTarget:
     def to_dict(self) -> dict[str, object]:
         out: dict[str, object] = {
             "target_id": self.target_id, "window_id": self.window_id, "interval_id": self.interval_id,
-            "tick": self.tick, "target_offset": _wire_rational(self.target_offset), "pts_status": self.pts_status,
-            "coverage_status": self.coverage_status,
+            "tick": self.tick, "target_offset": _wire_rational(self.target_offset),
+            "pts_status": _WIRE_PTS_STATUS.get(self.pts_status, self.pts_status),
+            "coverage_status": _WIRE_COVERAGE_STATUS.get(self.coverage_status, self.coverage_status),
         }
         if self.raw_pts is not None: out["raw_pts"] = self.raw_pts
         if self.normalized_pts is not None: out["normalized_pts"] = _wire_rational(self.normalized_pts)
