@@ -49,7 +49,8 @@
 
 - Design + authority assessment: **COMPLETE (docs-only)**.
 - Implementation: **NOT STARTED / NOT AUTHORIZED**. Next executable packet: design doc §10.4 (`G0_1_4_ANCHOR_IDENTITY_PORTABILITY_REPAIR`), pending a bounded Owner authorization.
-- PR: opened after this docs-only commit is pushed, **deliberately left OPEN and unmerged** (no auto-merge, no Gate promotion, no WBS checkbox change). This commit predates the PR number; a follow-up docs-only commit records the PR number and head SHA, and the PR body repeats that design authorizes nothing.
+- PR: **#198** — https://github.com/Centaurioun/video-intelligence-pipeline/pull/198 — state **OPEN**, head `4c51765ce8d009c9a10917e8ca31a5e44b0b44c7`, base `078fd6f4b25cc1f684b16e249700e241b79cbe1c`, 15 docs-only files, `MERGEABLE`, **no auto-merge**, deliberately **OPEN and unmerged** (no Gate promotion, no WBS checkbox change). The PR body repeats that this design authorizes nothing.
+- This run record was committed as `4c51765c`; a follow-up docs-only commit adds the PR reference above and changes no claim about verification.
 - WBS: no edit in this PR; implication recorded in design doc §10.5 (G0.1.4 line 70 inventory entry; checkbox stays `[ ]`).
 
 ## NOT_OBSERVED
