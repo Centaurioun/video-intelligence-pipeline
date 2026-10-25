@@ -57,6 +57,7 @@ from gate0.arms.metadata import metadata_score
 from gate0.arms.semantic import RepresentationRecord, _digest as vector_digest, embed_windows
 from gate0.canonical_json import canonical_bytes, canonical_jsonl_bytes
 from gate0.config import load_config
+from gate0.config_freeze import canonical_config_digest
 from gate0.contracts.types import ArtifactEnvelope, ArtifactRef, payload_digest, record_digest
 from gate0.contracts.validator import ARTIFACT_FILENAMES
 from gate0.evaluation import EvaluationResult, Metric, evaluate, load_reviewer_input, reviewer_judgments
@@ -636,7 +637,7 @@ def _stage_prepare(run_dir: Path, run_id: str, corpus: Mapping[str, Any], labels
     revision_ids = [str(row["revision_id"]) for row in corpus["revisions"]]
     token_map = _plain(config["blinding"]["token_map"])
     blinding = _plain(config["blinding"])
-    blinding["blind_mapping_digest"] = _mapping_digest(token_map, mapping_version=str(config["blinding"]["mapping_version"]), config_digest="0" * 64)
+    blinding["blind_mapping_digest"] = _mapping_digest(token_map, mapping_version=str(config["blinding"]["mapping_version"]), config_digest=config_digest)
     blinding["reviewer_ids"] = list(config["policy"]["reviewer_ids"])
     # Required by the frozen run_manifest schema; blinding scope is the T08
     # evaluation surface only.
@@ -951,11 +952,21 @@ def _stage_evaluate(run_dir: Path, manifest: dict[str, Any], config: Mapping[str
         authorized_root = Path(config_path).resolve().parents[2] / authorized_root
     if not config["policy"].get("local_only", False):
         return 20, {"command": "evaluate", "status": "BLOCKED_PREREQUISITE", "reason": "REVIEW_INPUT_POLICY_DENIED"}
-    expected_mapping = _mapping_digest(token_map, mapping_version=str(config["blinding"]["mapping_version"]), config_digest="0" * 64)
+    # The envelope must be blind-bound to this run's canonical configuration.
+    # The run manifest carries the digest the frozen loader computed at prepare
+    # time; the loaded configuration must agree before that manifest evidence is
+    # treated as authority.  Never bind to the placeholder zero digest.
+    config_digest = str(manifest.get("config_digest", ""))
+    if config_digest != canonical_config_digest(config):
+        return 30, {"command": "evaluate", "status": "INVALID_PROTOCOL", "reason": "CONFIG_DIGEST_MISMATCH",
+                    "evidence_state": _manifest_evidence_state(manifest)}
+    expected_mapping = _mapping_digest(token_map, mapping_version=str(config["blinding"]["mapping_version"]), config_digest=config_digest)
     try:
         envelope = load_reviewer_input(review_input, authorized_root=authorized_root, token_map=token_map,
                                        expected_mapping_digest=expected_mapping,
-                                       mapping_version=str(config["blinding"]["mapping_version"]))
+                                       expected_reviewer_ids=list(config["policy"]["reviewer_ids"]),
+                                       mapping_version=str(config["blinding"]["mapping_version"]),
+                                       config_digest=config_digest)
         judgments = reviewer_judgments(envelope, token_map=token_map)
     except ValueError as exc:
         return 30, {"command": "evaluate", "status": "INVALID_PROTOCOL", "reason": f"REVIEW_INPUT:{exc}", "evidence_state": _manifest_evidence_state(manifest)}
