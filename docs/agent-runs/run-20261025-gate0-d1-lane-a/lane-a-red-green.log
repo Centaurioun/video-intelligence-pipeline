@@ -1,0 +1,25 @@
+# Lane A / G0-D1-A — chronological RED → GREEN log
+# Worktree: /Users/yusuf/Repos/video-intelligence-pipeline/.gate0-d1-worktrees/lane-a-p08
+# Branch: lane-a/p08-gate0-d1-source-only-prep-20261025
+# Base SHA: 8808b3de5ea914526833276a0e3fb29439c14ab9 (HEAD verified == base before first commit)
+# Python: /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python (3.14.9, pytest 8.3.3)
+# Env: PYTHONPATH=src:experiments:scripts
+# Scope: D-1 source-only preparation. No real media/source access, no model
+#        load/download, no torch/transformers, no network, no Gate PASS.
+
+## A0 — baseline (pre-change)
+
+CMD: PYTHONPATH=src:experiments:scripts /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest tests/gate0 -q
+RESULT: __A0_RESULT__
+
+## S1 RED — admission refusal gate + ordering (A1)
+
+Added: tests/gate0/unit/test_authorized_local_d1_refusal.py (11 tests)
+
+CMD: PYTHONPATH=src:experiments:scripts /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest tests/gate0/unit/test_authorized_local_d1_refusal.py -q
+RESULT: 11 failed in 0.10s
+REASON (expected, load-bearing): the authorized_local seam does not exist yet —
+  `AttributeError: module 'gate0.media_experiment' has no attribute 'AUTHORIZED_CORPUS_FILE'`
+  and missing `execution.has_authorized_local_input` / `execution.authorized_local_refusal` /
+  `media_experiment.AuthorizedLocalError`. All 11 failures are attribute-level, i.e. the
+  tests are RED for the right reason (missing fail-closed seam), not environment errors.
