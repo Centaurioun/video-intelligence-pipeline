@@ -216,3 +216,22 @@ CMD: PYTHONPATH=src:experiments:scripts /Users/yusuf/Repos/video-intelligence-pi
 RESULT: collection error (expected RED signature: COLLECTION_ERROR)
   ImportError: cannot import name 'AUTHORIZED_MANIFEST_OBSERVED_FIELDS' from
   'gate0.media_experiment'
+
+## S5 GREEN — manifest evidence honesty / locator hardening / declaration quota
+
+Changed (src/gate0/media_experiment.py, additive):
+  + AUTHORIZED_MANIFEST_OBSERVED_FIELDS closed vocabulary and
+    AUTHORIZED_DECLARATION_MAX_BYTES = 2 MiB.
+  + build_source_manifest_from_declaration is now a declaration projection: every record
+    is NOT_OBSERVED and byte_count/content_sha256 come only from the declaration. An
+    observed row may only cross-check declared identity: unknown field ->
+    AUTHORIZED_CORPUS_OBSERVED_FIELD_UNKNOWN, non-NOT_OBSERVED evidence_state ->
+    AUTHORIZED_CORPUS_OBSERVED_EVIDENCE_CLASS_NOT_OBSERVED, observed identity that was
+    not declared -> AUTHORIZED_CORPUS_OBSERVED_IDENTITY_UNDECLARED.
+  + locators containing a backslash or control character (< 0x20) ->
+    AUTHORIZED_CORPUS_LOCATOR_INVALID.
+  + declaration file size stat'ed before read; > 2 MiB ->
+    AUTHORIZED_CORPUS_DECLARATION_TOO_LARGE (no JSON parse attempted).
+
+CMD: PYTHONPATH=src:experiments:scripts /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest tests/gate0/media/test_authorized_local_d1_declaration.py -q
+RESULT: 51 passed in 0.05s

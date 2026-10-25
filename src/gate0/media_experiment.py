@@ -92,6 +92,9 @@ AUTHORIZED_CORPUS_FILE = "authorized-corpus.json"
 AUTHORIZED_CORPUS_SCHEMA_VERSION = "gate0.authorized-corpus.v1"
 AUTHORIZED_CORPUS_KIND = "authorized_local_corpus_not_experiment_evidence"
 AUTHORIZED_EVIDENCE_CLASS = "NOT_OBSERVED"
+AUTHORIZED_MANIFEST_OBSERVED_FIELDS = frozenset(
+    {"revision_id", "content_id", "byte_count", "content_sha256", "evidence_state"})
+AUTHORIZED_DECLARATION_MAX_BYTES = 2 * 1024 * 1024
 AUTHORIZED_PROVENANCE_STATUS = "AUTHORIZED_LOCAL_DECLARED_NOT_OBSERVED"
 AUTHORIZED_PREPARATION_SCHEMA_VERSION = "gate0.authorized-local-preparation.v1"
 #: D-2/D-3 blockers that are always present until the Owner attests the inputs
@@ -239,6 +242,8 @@ def _authorized_locator(value: Any) -> str:
                         "locator must be a string")
     locator = value
     _authorized_require(bool(locator.strip()), "AUTHORIZED_CORPUS_INVALID_LOCATOR", "empty locator")
+    if "\\" in locator or any(ord(char) < 0x20 for char in locator):
+        raise AuthorizedLocalError("AUTHORIZED_CORPUS_LOCATOR_INVALID", locator)
     pure = Path(locator)
     if pure.is_absolute() or locator.startswith("/") or locator.startswith("~"):
         raise AuthorizedLocalError("AUTHORIZED_CORPUS_INVALID_LOCATOR", locator)
@@ -386,8 +391,16 @@ def load_authorized_local_declaration(path: str | Path) -> AuthorizedLocalCorpus
     closed.  Being loadable grants no execution authority: D-2 inputs and D-3
     execution authorization remain separate Owner attestations.
     """
+    declaration_path = Path(path)
     try:
-        raw = Path(path).read_bytes()
+        declaration_size = declaration_path.stat().st_size
+    except OSError as exc:
+        raise AuthorizedLocalError("AUTHORIZED_CORPUS_DECLARATION_INVALID",
+                                   type(exc).__name__) from exc
+    _authorized_require(declaration_size <= AUTHORIZED_DECLARATION_MAX_BYTES,
+                        "AUTHORIZED_CORPUS_DECLARATION_TOO_LARGE", str(declaration_size))
+    try:
+        raw = declaration_path.read_bytes()
         document = json.loads(raw.decode("utf-8"))
     except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
         raise AuthorizedLocalError("AUTHORIZED_CORPUS_DECLARATION_INVALID", type(exc).__name__) from exc
@@ -472,13 +485,16 @@ def build_source_manifest_from_declaration(
     corpus: AuthorizedLocalCorpus,
     observed: Sequence[Mapping[str, Any]] = (),
 ) -> list[dict[str, Any]]:
-    """Assemble a *guarded* source manifest keyed by declared identity.
+    """Project the declaration into a *guarded* source manifest.
 
-    Every record starts ``NOT_OBSERVED``.  An ``observed`` record may only raise
-    the state for its own revision when the caller explicitly supplies a
-    synthetic observation (a test seam, never a real source observation here).
-    Declared/observed identity conflicts fail closed; nothing is derived that
-    was not supplied.
+    The manifest is a declaration projection: every record carries
+    ``evidence_state = NOT_OBSERVED`` and ``byte_count``/``content_sha256`` come
+    only from the declaration itself (``None`` when not declared).  An
+    ``observed`` row is a synthetic test seam that may only *cross-check* the
+    declared identity (``content_id``, and ``byte_count``/``content_sha256``
+    where declared); it can never promote the record's evidence state, supply
+    an identity the declaration did not declare, or copy observed values.  Under
+    D-1 nothing is measured: no declared source is opened, stat'ed or hashed.
     """
     _authorized_require(isinstance(corpus, AuthorizedLocalCorpus),
                         "AUTHORIZED_CORPUS_SCHEMA_MISMATCH", "corpus must be a declaration")
@@ -486,6 +502,10 @@ def build_source_manifest_from_declaration(
     for index, row in enumerate(observed):
         _authorized_require(isinstance(row, Mapping), "AUTHORIZED_CORPUS_SCHEMA_MISMATCH",
                             f"observed[{index}] must be an object")
+        unknown = set(row) - AUTHORIZED_MANIFEST_OBSERVED_FIELDS
+        if unknown:
+            raise AuthorizedLocalError("AUTHORIZED_CORPUS_OBSERVED_FIELD_UNKNOWN",
+                                       sorted(unknown)[0])
         revision_id = row.get("revision_id")
         _authorized_require(isinstance(revision_id, str) and revision_id,
                             "AUTHORIZED_CORPUS_SCHEMA_MISMATCH",
@@ -493,6 +513,10 @@ def build_source_manifest_from_declaration(
         _authorized_require(revision_id not in observed_by_id,
                             "AUTHORIZED_CORPUS_OBSERVED_IDENTITY_MISMATCH",
                             f"observed revision repeated: {revision_id}")
+        evidence_state = row.get("evidence_state")
+        if evidence_state is not None and evidence_state != AUTHORIZED_EVIDENCE_CLASS:
+            raise AuthorizedLocalError("AUTHORIZED_CORPUS_OBSERVED_EVIDENCE_CLASS_NOT_OBSERVED",
+                                       f"{revision_id}: {evidence_state!r}")
         try:
             declared = corpus.revision(revision_id)
         except AuthorizedLocalError as exc:
@@ -504,13 +528,19 @@ def build_source_manifest_from_declaration(
                                 "AUTHORIZED_CORPUS_OBSERVED_IDENTITY_MISMATCH",
                                 f"{revision_id}: content_id {content_id!r} != {declared.content_id!r}")
         byte_count = row.get("byte_count")
-        if declared.declared_byte_count is not None:
+        if byte_count is not None:
+            if declared.declared_byte_count is None:
+                raise AuthorizedLocalError("AUTHORIZED_CORPUS_OBSERVED_IDENTITY_UNDECLARED",
+                                           f"{revision_id}: byte_count")
             _authorized_require(byte_count == declared.declared_byte_count,
                                 "AUTHORIZED_CORPUS_OBSERVED_IDENTITY_MISMATCH",
                                 f"{revision_id}: byte_count {byte_count!r} != "
                                 f"{declared.declared_byte_count!r}")
         content_sha256 = row.get("content_sha256")
-        if declared.declared_content_sha256 is not None:
+        if content_sha256 is not None:
+            if declared.declared_content_sha256 is None:
+                raise AuthorizedLocalError("AUTHORIZED_CORPUS_OBSERVED_IDENTITY_UNDECLARED",
+                                           f"{revision_id}: content_sha256")
             _authorized_require(content_sha256 == declared.declared_content_sha256,
                                 "AUTHORIZED_CORPUS_OBSERVED_IDENTITY_MISMATCH",
                                 f"{revision_id}: content_sha256 mismatch")
@@ -518,7 +548,7 @@ def build_source_manifest_from_declaration(
 
     records: list[dict[str, Any]] = []
     for revision in corpus.revisions:
-        record: dict[str, Any] = {
+        records.append({
             "revision_id": revision.revision_id,
             "occurrence_id": revision.occurrence_id,
             "content_id": revision.content_id,
@@ -530,15 +560,7 @@ def build_source_manifest_from_declaration(
             "byte_count": revision.declared_byte_count,
             "content_sha256": revision.declared_content_sha256,
             "evidence_state": AUTHORIZED_EVIDENCE_CLASS,
-        }
-        observation = observed_by_id.get(revision.revision_id)
-        if observation is not None:
-            record["evidence_state"] = str(observation.get("evidence_state", "MEASURED"))
-            if "byte_count" in observation:
-                record["byte_count"] = observation["byte_count"]
-            if "content_sha256" in observation:
-                record["content_sha256"] = observation["content_sha256"]
-        records.append(record)
+        })
     return records
 
 
