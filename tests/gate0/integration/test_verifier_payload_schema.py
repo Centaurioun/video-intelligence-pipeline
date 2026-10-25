@@ -7,15 +7,20 @@ artifact payload against its checked-in closed schema.
 These tests drive the real deterministic synthetic pipeline once (module
 fixture, in-process ``gate0.execution.execute_stage``), then prove:
 
-* today's produced artifact set fails exactly the set predicted by an
-  independent ``jsonschema`` oracle over the same run (so the verifier is not
-  silently skipping validation, and product/schema drift is reported as the
-  real observed set rather than a hard-coded list);
-* a schema-minimal payload set (built from the same run) has no payload
-  failures, so the check is not vacuously red;
-* flipping one required field fails only the named artifact;
+* the produced artifact set is payload-schema clean (13/13 PASS) and agrees
+  exactly with an independent ``jsonschema`` oracle over the same run, so the
+  verifier is not silently skipping validation;
+* a schema-minimal payload set synthesized from the *schemas alone* also
+  passes, so the closure above is not an artifact of copying produced files;
+* a flipped required field, an unknown property, an unknown ledger event type,
+  a malformed payload and a duplicated manifest record each fail exactly the
+  named artifact;
+* a candidate root carrying an extra/unknown file is refused;
 * ``--schemas`` and the existing verifier surface are unchanged.
 
+The Gate-0 schema/media closure (2026-10-25) replaced the contract-audit
+failure set recorded here historically.  The audited closed set is now empty;
+that is an explicit recorded expectation, not a blanket relaxation.
 No real corpus, model, network or provider call is used.
 """
 from __future__ import annotations
@@ -53,15 +58,12 @@ ARTIFACT_FILENAMES = (
 STAGES = ("prepare", "inventory", "split", "label", "preflight", "extract", "embed", "rank")
 RUN_ID = "run_synthetic_e2e"
 
-# Observed failure set at contract-audit time (temp/contract-analysis/REPORT.md):
-# the executable synthetic path was closure-green yet these eight payloads
-# violated their own closed schemas.  This is documentation only: the expected
-# failure set is derived independently at runtime below, because payload/schema
-# drift legitimately moves artifacts between PASS and FAIL (policy_decisions.jsonl
-# was fixed, gold_events.jsonl was invalidated by exact-rational uncertainty).
-# If a contract-owner fix makes one of these pass, record the audited new set
-# here rather than weakening the assertion silently.
-AUDIT_VERIFIED_FAILURES = frozenset({
+# Historical contract-audit evidence (temp/contract-analysis/REPORT.md) named
+# these artifacts as closure-red on the executable path.  The 2026-10-25
+# Gate-0 closure (D1-D8) fixed every producer/schema delta, so the audited
+# set is now empty.  Movement is reported by the test log, never asserted
+# silently: if a future change reintroduces drift this comparison fails.
+AUDIT_CONTRACT_AUDIT_FAILURES = frozenset({
     "source_manifest.json",
     "split_manifest.json",
     "policy_decisions.jsonl",
@@ -71,9 +73,11 @@ AUDIT_VERIFIED_FAILURES = frozenset({
     "runtime_and_failure_ledger.json",
     "metrics.json",
 })
+AUDITED_CLOSED_FAILURES: frozenset[str] = frozenset()
 
 _PATTERN_SAMPLES = {
     r"^[a-z0-9][a-z0-9_-]{0,127}$": "a",
+    r"^[a-z0-9][a-z0-9_.-]{0,127}$": "a",
     r"^[0-9a-f]{64}$": "0" * 64,
     r"^[a-f0-9]{64}$": "0" * 64,
     r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?Z$": "2026-01-01T00:00:00Z",
@@ -81,9 +85,9 @@ _PATTERN_SAMPLES = {
 
 _TMP: Path
 _RUN_DIR: Path
-_VALID_ROOT: Path
-_REVIEW_INPUT: Path
+_MINIMAL_ROOT: Path
 _ORACLE_FAILURES: set[str]
+_REVIEW_INPUT: Path
 
 
 # ---------------------------------------------------------------------------
@@ -153,7 +157,7 @@ def _oracle_payload_failures(run_dir: Path) -> set[str]:
 
 
 # ---------------------------------------------------------------------------
-# module fixture: one real deterministic synthetic run + one valid control root
+# module fixture: one real deterministic synthetic run + one schema-minimal root
 # ---------------------------------------------------------------------------
 
 def _run_pipeline(tmp: Path) -> Path:
@@ -256,14 +260,22 @@ def _minimal_instance(root_schema: dict, schema: dict) -> object:
     raise ValueError(f"unsupported schema fragment: {schema!r}")
 
 
+def _envelope_literal(schema: dict, field: str) -> str:
+    """Resolve a JSONL envelope field that may be pinned by const or by enum."""
+    node = schema.get("properties", {}).get(field, {})
+    if isinstance(node.get("const"), str):
+        return node["const"]
+    enum = node.get("enum")
+    if isinstance(enum, list) and enum and all(isinstance(value, str) for value in enum):
+        return enum[0]
+    raise ValueError(f"record schema does not pin {field!r} strongly enough")
+
+
 def _write_schema_minimal_artifact(target: Path, name: str, schema: dict) -> None:
     if name.endswith(".jsonl"):
-        properties = schema.get("properties", {})
-        record_type = properties.get("record_type", {}).get("const")
-        version = properties.get("record_schema_version", {}).get("const")
-        if not isinstance(record_type, str) or not isinstance(version, str):
-            raise ValueError(f"record schema for {name} does not pin envelope consts")
-        payload = _minimal_instance(schema, properties["payload"])
+        record_type = _envelope_literal(schema, "record_type")
+        version = _envelope_literal(schema, "record_schema_version")
+        payload = _minimal_instance(schema, schema["properties"]["payload"])
         record = {
             "record_id": "a",
             "record_type": record_type,
@@ -277,25 +289,26 @@ def _write_schema_minimal_artifact(target: Path, name: str, schema: dict) -> Non
         (target / name).write_text(json.dumps(document, indent=2, sort_keys=True) + "\n", encoding="utf-8")
 
 
-def _build_schema_valid_root(source: Path, target: Path, failures: set[str]) -> None:
+def _build_schema_minimal_root(target: Path) -> None:
+    """Synthesize a candidate root from the schemas alone (no produced files)."""
     target.mkdir(parents=True)
     registry = json.loads((SCHEMA_ROOT / "registry.json").read_text(encoding="utf-8"))
     for name in ARTIFACT_FILENAMES:
-        if name in failures:
-            schema = json.loads((SCHEMA_ROOT / registry["schemas"][name]).read_text(encoding="utf-8"))
-            _write_schema_minimal_artifact(target, name, schema)
-        else:
-            shutil.copyfile(source / name, target / name)
+        if name == "gate_decision.md":
+            (target / name).write_text("schema-minimal control\n", encoding="utf-8")
+            continue
+        schema = json.loads((SCHEMA_ROOT / registry["schemas"][name]).read_text(encoding="utf-8"))
+        _write_schema_minimal_artifact(target, name, schema)
 
 
 def setUpModule() -> None:  # noqa: N802 - unittest hook
-    global _TMP, _RUN_DIR, _VALID_ROOT, _ORACLE_FAILURES
+    global _TMP, _RUN_DIR, _MINIMAL_ROOT, _ORACLE_FAILURES
     _TMP = Path(tempfile.mkdtemp(prefix="gate0-payload-schema-"))
     _RUN_DIR = _run_pipeline(_TMP)
     _ORACLE_FAILURES = _oracle_payload_failures(_RUN_DIR)
     print(f"\n[payload-schema] observed oracle payload failures: {sorted(_ORACLE_FAILURES)}")
-    _VALID_ROOT = _TMP / "valid-root"
-    _build_schema_valid_root(_RUN_DIR, _VALID_ROOT, _ORACLE_FAILURES)
+    _MINIMAL_ROOT = _TMP / "schema-minimal-root"
+    _build_schema_minimal_root(_MINIMAL_ROOT)
 
 
 def tearDownModule() -> None:  # noqa: N802 - unittest hook
@@ -304,37 +317,34 @@ def tearDownModule() -> None:  # noqa: N802 - unittest hook
     shutil.rmtree(_TMP, ignore_errors=True)
 
 
+def _copy_run_root(name: str) -> Path:
+    target = _TMP / name
+    shutil.rmtree(target, ignore_errors=True)
+    shutil.copytree(_RUN_DIR, target)
+    return target
+
+
 class VerifierSchemaPayloadsTest(unittest.TestCase):
     def test_current_synthetic_run_matches_independent_payload_oracle(self) -> None:
         failures = _ORACLE_FAILURES
-        self.assertTrue(failures, "expected the executable synthetic path to drift from closed schemas")
-        # The audit date evidence is documentation, not a frozen expectation:
-        # product/schema remediation can legitimately move artifacts between
-        # PASS and FAIL.  Report any movement so drift is visible in the run log.
-        if failures != AUDIT_VERIFIED_FAILURES:
+        if failures != AUDITED_CLOSED_FAILURES:
             print(
-                "\n[payload-schema] failure set differs from contract-audit evidence: "
-                f"now_valid={sorted(AUDIT_VERIFIED_FAILURES - failures)} "
-                f"newly_failing={sorted(failures - AUDIT_VERIFIED_FAILURES)}"
+                "\n[payload-schema] failure set differs from audited closed set: "
+                f"newly_failing={sorted(failures)} "
+                f"historically_failing={sorted(AUDIT_CONTRACT_AUDIT_FAILURES)}"
             )
-        first = next(name for name in ARTIFACT_FILENAMES if name in failures)
+        self.assertEqual(failures, AUDITED_CLOSED_FAILURES)
         result = _verifier("--schema-payloads", "--candidate-root", str(_RUN_DIR))
-        self.assertEqual(result.returncode, 30, result.stderr)
+        self.assertEqual(result.returncode, 0, result.stderr)
         statuses = _artifact_statuses(result.stdout)
         self.assertEqual(tuple(statuses), ARTIFACT_FILENAMES,
                          "verifier must report one line per artifact in registry order")
-        reported = {name for name, status in statuses.items() if status == "FAIL"}
-        self.assertEqual(reported, failures)
-        for name in ARTIFACT_FILENAMES:
-            self.assertIn(statuses[name], {"PASS", "FAIL"})
-            if name not in failures:
-                self.assertEqual(statuses[name], "PASS", f"{name} unexpectedly fails its schema")
-        self.assertEqual(statuses[first], "FAIL")
-        self.assertEqual(_final_line(result.stdout), f"schema_payloads=FAIL:{first}")
-        print(f"\n[payload-schema] first failing artifact: {first}; FAIL set: {sorted(failures)}")
+        self.assertEqual(set(statuses.values()), {"PASS"})
+        self.assertEqual(_final_line(result.stdout), "schema_payloads=PASS")
+        print("\n[payload-schema] produced synthetic artifacts: 13/13 PASS")
 
     def test_schema_minimal_candidate_root_passes_payload_validation(self) -> None:
-        result = _verifier("--schema-payloads", "--candidate-root", str(_VALID_ROOT))
+        result = _verifier("--schema-payloads", "--candidate-root", str(_MINIMAL_ROOT))
         self.assertEqual(result.returncode, 0, result.stderr)
         statuses = _artifact_statuses(result.stdout)
         self.assertEqual(tuple(statuses), ARTIFACT_FILENAMES)
@@ -342,9 +352,7 @@ class VerifierSchemaPayloadsTest(unittest.TestCase):
         self.assertEqual(_final_line(result.stdout), "schema_payloads=PASS")
 
     def test_flipped_required_field_fails_only_named_artifact(self) -> None:
-        negative = _TMP / "negative-root"
-        shutil.rmtree(negative, ignore_errors=True)
-        shutil.copytree(_VALID_ROOT, negative)
+        negative = _copy_run_root("negative-metrics-version")
         metrics_path = negative / "metrics.json"
         metrics = json.loads(metrics_path.read_text(encoding="utf-8"))
         metrics["schema_version"] = "gate0.metrics.tampered"
@@ -356,6 +364,61 @@ class VerifierSchemaPayloadsTest(unittest.TestCase):
         self.assertEqual(failures, {"metrics.json"})
         self.assertEqual(_final_line(result.stdout), "schema_payloads=FAIL:metrics.json")
 
+    def test_unknown_property_is_refused(self) -> None:
+        negative = _copy_run_root("negative-unknown-property")
+        path = negative / "metrics.json"
+        document = json.loads(path.read_text(encoding="utf-8"))
+        document["unexpected_property"] = 1
+        path.write_text(json.dumps(document), encoding="utf-8")
+        result = _verifier("--schema-payloads", "--candidate-root", str(negative))
+        self.assertEqual(result.returncode, 30, result.stderr)
+        failures = {name for name, status in _artifact_statuses(result.stdout).items() if status == "FAIL"}
+        self.assertEqual(failures, {"metrics.json"})
+
+    def test_unknown_event_type_is_refused(self) -> None:
+        negative = _copy_run_root("negative-unknown-event")
+        path = negative / "runtime_and_failure_ledger.json"
+        document = json.loads(path.read_text(encoding="utf-8"))
+        self.assertTrue(document["events"], "fixture run should carry ledger events")
+        document["events"][0]["event_type"] = "TELEPORT"
+        path.write_text(json.dumps(document), encoding="utf-8")
+        result = _verifier("--schema-payloads", "--candidate-root", str(negative))
+        self.assertEqual(result.returncode, 30, result.stderr)
+        failures = {name for name, status in _artifact_statuses(result.stdout).items() if status == "FAIL"}
+        self.assertEqual(failures, {"runtime_and_failure_ledger.json"})
+
+    def test_malformed_payload_is_refused(self) -> None:
+        negative = _copy_run_root("negative-malformed-payload")
+        path = negative / "ranked_candidates.jsonl"
+        rows = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
+        self.assertTrue(rows)
+        rows[0]["payload"].pop("arm_id", None)
+        path.write_text("".join(json.dumps(row, sort_keys=True) + "\n" for row in rows), encoding="utf-8")
+        result = _verifier("--schema-payloads", "--candidate-root", str(negative))
+        self.assertEqual(result.returncode, 30, result.stderr)
+        failures = {name for name, status in _artifact_statuses(result.stdout).items() if status == "FAIL"}
+        self.assertEqual(failures, {"ranked_candidates.jsonl"})
+
+    def test_duplicate_source_manifest_record_is_refused(self) -> None:
+        negative = _copy_run_root("negative-duplicate-record")
+        path = negative / "source_manifest.json"
+        document = json.loads(path.read_text(encoding="utf-8"))
+        self.assertTrue(document["records"])
+        document["records"].append(json.loads(json.dumps(document["records"][0])))
+        path.write_text(json.dumps(document), encoding="utf-8")
+        result = _verifier("--schema-payloads", "--candidate-root", str(negative))
+        self.assertEqual(result.returncode, 30, result.stderr)
+        failures = {name for name, status in _artifact_statuses(result.stdout).items() if status == "FAIL"}
+        self.assertEqual(failures, {"source_manifest.json"})
+
+    def test_candidate_root_with_extra_file_is_refused(self) -> None:
+        negative = _copy_run_root("negative-extra-file")
+        (negative / "extra_artifact.json").write_text("{}\n", encoding="utf-8")
+        result = _verifier("--schema-payloads", "--candidate-root", str(negative))
+        self.assertEqual(result.returncode, 30)
+        self.assertIn("T01_INVALID:", result.stderr)
+        self.assertIn("exactly 13", result.stderr)
+
     def test_schemas_flag_alone_still_passes_without_payload_checks(self) -> None:
         result = _verifier("--schemas")
         self.assertEqual(result.returncode, 0, result.stderr)
@@ -363,7 +426,7 @@ class VerifierSchemaPayloadsTest(unittest.TestCase):
         self.assertNotIn("schema_payloads=", result.stdout)
 
     def test_schema_payloads_combines_with_schemas(self) -> None:
-        result = _verifier("--schemas", "--schema-payloads", "--candidate-root", str(_VALID_ROOT))
+        result = _verifier("--schemas", "--schema-payloads", "--candidate-root", str(_RUN_DIR))
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("schemas=PASS", result.stdout)
         self.assertEqual(_final_line(result.stdout), "schema_payloads=PASS")
