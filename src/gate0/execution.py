@@ -961,10 +961,14 @@ def _stage_evaluate(run_dir: Path, manifest: dict[str, Any], config: Mapping[str
         return 30, {"command": "evaluate", "status": "INVALID_PROTOCOL", "reason": "CONFIG_DIGEST_MISMATCH",
                     "evidence_state": _manifest_evidence_state(manifest)}
     expected_mapping = _mapping_digest(token_map, mapping_version=str(config["blinding"]["mapping_version"]), config_digest=config_digest)
+    measured_windows = manifest.get("windows", [])
     try:
         envelope = load_reviewer_input(review_input, authorized_root=authorized_root, token_map=token_map,
                                        expected_mapping_digest=expected_mapping,
                                        expected_reviewer_ids=list(config["policy"]["reviewer_ids"]),
+                                       expected_query_ids=({str(row["query_id"]) for row in queries} if queries else None),
+                                       expected_window_ids=({str(row["window_id"]) for row in measured_windows}
+                                                            if measured_windows else None),
                                        mapping_version=str(config["blinding"]["mapping_version"]),
                                        config_digest=config_digest)
         judgments = reviewer_judgments(envelope, token_map=token_map)
