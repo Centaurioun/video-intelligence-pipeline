@@ -1,0 +1,242 @@
+{
+  "run": "run-20261025-g0-1-4-broad-ci",
+  "milestone": "G0.1.4 broad Gate-0 CI baseline repair",
+  "base_sha": "eaa90f3b984bae84f97f0cb229521378b24b7717",
+  "branch": "repair/g0-1-4-broad-ci-baseline-20261025",
+  "analysis_date": "2026-10-25",
+  "analyst": "contract-scoper",
+  "write_scope": ["docs/agent-runs/run-20261025-g0-1-4-broad-ci/"],
+  "non_actions": [
+    "no source/test/.github/WBS edits",
+    "no commit, no push",
+    "no network access"
+  ],
+  "authorized_new_workflow": {
+    "authorized": true,
+    "basis": [
+      "task packet write scope: 'CI workflow and dedicated test-infrastructure files needed for this goal only'",
+      "docs/project/PYTHON_TEST_MATRIX_AND_CI.md:3 dev-only, model-free, protected-media-free CI scope",
+      "docs/project/PYTHON_TEST_MATRIX_AND_CI.md:7 CPython 3.11/3.14 ubuntu GitHub-hosted matrix",
+      "docs/project/PYTHON_TEST_MATRIX_AND_CI.md:8 exact dependency inputs (requirements/gate0.lock pytest==8.3.3; jsonschema==4.26.0; numpy>=2.3,<3; pillow>=11.1,<13)",
+      "docs/project/PYTHON_TEST_MATRIX_AND_CI.md:10 full-history checkout to avoid false provenance-object failures",
+      "no authority document prohibits additional workflows (repo-wide grep found none); second Gate-0 workflow .github/workflows/gate0-d1-integrated-regressions.yml already exists as precedent without doc amendment"
+    ],
+    "conditions": [
+      "no new external dependency and no apt/brew/system mutation (AGENTS.md:189); install only gate0.lock + the three documented pins",
+      "no required-check/ruleset change (PYTHON_TEST_MATRIX_AND_CI.md:13-14)",
+      "green may be claimed only from an actual run on the exact candidate commit; blocked/unavailable runner is NOT_OBSERVED (PYTHON_TEST_MATRIX_AND_CI.md:13)",
+      "no Gate-0 acceptance / macOS Stage-B attestation / merge authorization claim (MAIN_AGENT_SYNC_PROTOCOL.md:115; GATE_0_EXPERIMENT_CONTRACT.md untouched)",
+      "broad Linux execution of macOS Stage-B evidence tests is a portability observation, not host certification (integrated-ci-disposition-20261025.md:17,19)",
+      "PYTHON_TEST_MATRIX_AND_CI.md:5 still names only python-synthetic-smoke.yml; documenting the new workflow is a separate Lead decision (outside this worker's write scope)"
+    ],
+    "independently_verified_claims": {
+      "frozen_objects": {
+        "d3d7a4611e375317e651049bceb345fe0d879744": "blob; reachable from archive/history/branch-preservation-v3-20261008 but NOT from main",
+        "bf7e68e856cc64ddc5ca86be8172331320f77e74": "commit; reachable from archive/history/branch-preservation-v3-20261008 but NOT from main"
+      },
+      "shallow_checkout_simulation": "git clone --depth=1 --single-branch --branch main => both objects absent (cat-file -e exit 1); all-branch+tags fetch => both objects present",
+      "dependency_claim": "workflow installs only requirements/gate0.lock plus the three pins documented at PYTHON_TEST_MATRIX_AND_CI.md:8",
+      "residual_risk": "if origin deletes the archive/history branch the broad workflow cannot run; the workflow's git cat-file -e pre-flight surfaces this loudly"
+    },
+    "workflow_file_at_analysis_time": {
+      "path": ".github/workflows/gate0-broad-synthetic-regressions.yml",
+      "state": "untracked in-flight, authored by another worker; read-only here",
+      "lines": 73,
+      "matrix": ["3.11", "3.14"],
+      "checkout": "actions/checkout@v4 fetch-depth: 0",
+      "command": "PYTHONPATH=src:experiments:scripts python -m pytest -q tests/gate0",
+      "triggers": ["pull_request:main", "push:main", "workflow_dispatch"],
+      "yaml_schema_validated_locally": false,
+      "yaml_validation_note": "PyYAML not installed in repo venv; CI/Lead verifier must confirm"
+    },
+    "cite": [
+      "docs/project/PYTHON_TEST_MATRIX_AND_CI.md:3",
+      "docs/project/PYTHON_TEST_MATRIX_AND_CI.md:7-8",
+      "docs/project/PYTHON_TEST_MATRIX_AND_CI.md:10",
+      "docs/project/PYTHON_TEST_MATRIX_AND_CI.md:13-14",
+      "docs/architecture/MAIN_AGENT_SYNC_PROTOCOL.md:100,115",
+      "AGENTS.md:189"
+    ]
+  },
+  "fixture_edits_authorized": {
+    "authorized": true,
+    "files": [
+      "tests/gate0/unit/test_evidence_boundary.py",
+      "tests/gate0/unit/test_evidence_s8.py",
+      "tests/gate0/media/test_bounded_process.py"
+    ],
+    "basis": [
+      "no freeze manifest / contract registry / interface manifest / atlas fingerprint pins these test files (repo-wide grep: only Remaining-Work-Atlas/orchestration records and the V7 plan name them)",
+      "docs/superpowers/plans/2026-09-23-gate0-rev18-evidence-dag-implementation-plan-v7.md:24215 lists test_evidence_boundary.py (Task 8) and test_evidence_s8.py (Task 10) as writer paths inside the phase-exact changed-path envelope",
+      ".orchestration/remaining-work/atlas/atlas.json nodes[27] (H3-A04) write_domain includes tests/gate0/unit/test_evidence_boundary.py",
+      "milestone write scope includes dedicated test-infrastructure files needed for this goal only"
+    ],
+    "mechanism_proven_sufficient": [
+      "repo-local git config user.name/user.email in the synthetic repo makes git commit-tree succeed under the product's scrubbed env (GIT_CONFIG_NOSYSTEM=1, GIT_CONFIG_GLOBAL=/dev/null) - independently verified",
+      "constructor PATH isolation makes the bare-name resolve_executable test hermetic without weakening assertions"
+    ],
+    "hard_limits": [
+      "no assertion weakening, no added skip/xfail (test-strengthening is the accepted precedent: docs/agent-runs/2026-10-25-g0-evidence-integrity-wave3/acceptance/ACCEPTANCE.md:138-139)",
+      "do not edit tests/gate0/unit/evidence_dag_interface_manifest.py (self-declared plan-owned: header lines 1-3)",
+      "do not edit the V7 plan or the immutable protected doc blobs (plan:24004-24012)",
+      "keep test names/ids stable (selector surface for targeted workflows and recorded failure counts)"
+    ],
+    "cite": [
+      "docs/superpowers/plans/2026-09-23-gate0-rev18-evidence-dag-implementation-plan-v7.md:24215,24226,983,23995",
+      ".orchestration/remaining-work/atlas/atlas.json nodes[27].write_domain",
+      "tests/gate0/unit/evidence_dag_interface_manifest.py:1-3",
+      "docs/agent-runs/2026-10-25-g0-evidence-integrity-wave3/acceptance/ACCEPTANCE.md:138-139"
+    ]
+  },
+  "anchor_product_fix_authorized": {
+    "authorized": false,
+    "finding_reproduced": true,
+    "finding": "src/gate0/feasibility/macos_stage_b_evidence_anchor.py:39 _git_input scrubs the environment (L46-55: PATH, HOME, GIT_CONFIG_NOSYSTEM=1, GIT_CONFIG_GLOBAL=os.devnull, GIT_TERMINAL_PROMPT=0, LC_ALL=C) with no git identity, so the create_s7_anchor commit-tree (L171-173) depends on host identity auto-detection; any non-zero exit maps to _fail('Git anchor operation failed') (L110-112) under _FAILURE = EVIDENCE_REFERENCE_UNRESOLVED (L18). macOS succeeds only because hostname contains a dot; a dotless Linux runner hostname fails in the same code.",
+    "not_authorized_because": [
+      "product code is outside this milestone's write scope",
+      "the module is phase-exactly owned by the approved plan: plan-v7.md:983 T07_GIT_ADD adds src/gate0/feasibility/macos_stage_b_evidence_anchor.py to Task 7's exact path set",
+      "not needed for the milestone: fixture-local git identity proves hermeticity works without product edits"
+    ],
+    "recommendation": "record as a latent host-identity portability finding with disposition requirement (separate bounded packet + V7-plan/T-07 disposition); do not repair inside the CI milestone",
+    "boundary_text": [
+      "AGENTS.md:69 narrow authorization; AGENTS.md:191 explicit narrower Gate/task/plan authority overrides general prerequisite-recovery policy",
+      "docs/superpowers/plans/2026-09-23-gate0-rev18-evidence-dag-implementation-plan-v7.md:983",
+      "docs/superpowers/plans/2026-09-23-gate0-rev18-evidence-dag-implementation-plan-v7.md:24215"
+    ],
+    "frozeninstanceerror_mechanism": {
+      "status": "NOT_REPRODUCED",
+      "source_claim": "docs/agent-runs/run-20261025-gate0-d1-lane-a/reviews/integrated-ci-disposition-20261025.md:12",
+      "probes": "real @dataclass(frozen=True) EvidenceDagError (src/gate0/feasibility/macos_stage_b_evidence_constants.py:37-49) propagates cleanly on CPython 3.14.9 and 3.9.6 through bare raise, contextlib.suppress, in-except chaining, raise-from, explicit re-raise, bare re-raise, and same-instance repeat raises; only a direct setattr(exc,'__traceback__',None) produces FrozenInstanceError; no repo code, _pytest or pluggy assigns __traceback__",
+      "instruction": "quote the CI log string, do not restate the frozen-dataclass mechanism as fact"
+    },
+    "cite": [
+      "src/gate0/feasibility/macos_stage_b_evidence_anchor.py:18,25,39,46-55,110-114,167-173",
+      "src/gate0/feasibility/macos_stage_b_evidence_constants.py:37-49",
+      "docs/superpowers/plans/2026-09-23-gate0-rev18-evidence-dag-implementation-plan-v7.md:983"
+    ]
+  },
+  "eligible_wbs_checkitems": [
+    {
+      "line": 66,
+      "text": "- [ ] **G0.1.4 — Current experiment readiness reconciliation [P]**",
+      "eligible": false,
+      "evidence_required": "all child bullets evidenced plus real-corpus/host prerequisites; stays unchecked"
+    },
+    {
+      "line": 67,
+      "text": "- [ ] Match executable code/configuration to current Gate-0 contract without altering its thresholds or evaluation protocol.",
+      "eligible": false,
+      "evidence_required": "a code/config-to-contract reconciliation artifact (symbol/config mapping plus explicit statement that Gate-0 thresholds and evaluation protocol are unaltered); this milestone changes no executable code or configuration"
+    },
+    {
+      "line": 68,
+      "text": "- [ ] Inventory only actual missing behavior, incomplete macOS Stage-B prerequisites and source-use blockers.",
+      "eligible": true,
+      "qualifier": "evidence-backed inventory of Linux-CI/Stage-B host prerequisites (git identity auto-detection, archive-history Git object availability, host ffprobe); no macOS Stage-B prerequisite is added or retired by this milestone, so the tracker wording must say the inventory is extended rather than re-satisfied",
+      "evidence_required": "run root-cause matrix with reproduced mechanisms + explicit macOS-scope qualifier"
+    },
+    {
+      "line": 69,
+      "text": "- [ ] Record exact symbol/test/host-evidence status and `NOT_OBSERVED` separately.",
+      "eligible": true,
+      "evidence_required": "run evidence recording exact symbol (_git_input, create_s7_anchor, EVIDENCE_REFERENCE_UNRESOLVED), exact test names/counts, exact host evidence (macOS local green vs Linux run), with NOT_OBSERVED separate (Linux baseline equivalence, sufficiency of the repairs, FrozenInstanceError mechanism, runner tool state)"
+    },
+    {
+      "line": 72,
+      "text": "- [x] **D-1 P-08 preparation-only software [G0.1.4 partial]:** ... broad Linux CI failure remains recorded.",
+      "eligible": false,
+      "evidence_required": "already checked; must not be rewritten by this milestone (its 'broad Linux CI failure remains recorded' clause must stay)"
+    }
+  ],
+  "eligible_wbs_parent": false,
+  "checkmark_application_rule": "only on canonical main after the evidence is merged and an exact candidate SHA is recorded; integrator applies, not this milestone",
+  "wbs_edit_permitted": {
+    "permitted": false,
+    "basis": [
+      "docs/project/12_2026-10-25_FOUR_GATE_PRODUCT_COMPLETION_WBS.md:7 'track ongoing work in this file on canonical main, verifying source/commit/test evidence before setting a checkmark'",
+      "docs/project/12_2026-10-25_FOUR_GATE_PRODUCT_COMPLETION_WBS.md:36 '[x] = implementation or scoped existing artifact verified on main at the checkpoint'",
+      "docs/project/STATE_MAINTENANCE_PROTOCOL.md:27,36 execution controller owns task-local evidence only and SHOULD NOT update global state/handoff as part of its own success claim (self-attestation avoidance)",
+      "docs/architecture/MAIN_AGENT_SYNC_PROTOCOL.md:100,119-126 canonical main mutation requires owner authorization; normal flow is child -> milestone execution branch, never child -> main",
+      "docs/agent-runs/2026-10-25-four-gate-first-wave/ROOT_EXECUTION_LAUNCH_PROMPT.md:3,72 is a prompt, 'not ... new execution authority'",
+      "task packet: do NOT edit the WBS"
+    ],
+    "cite": [
+      "docs/project/12_2026-10-25_FOUR_GATE_PRODUCT_COMPLETION_WBS.md:7,36",
+      "docs/project/STATE_MAINTENANCE_PROTOCOL.md:27,36",
+      "docs/architecture/MAIN_AGENT_SYNC_PROTOCOL.md:100"
+    ]
+  },
+  "preexisting_contradictions": [
+    {
+      "path": "docs/agent-runs/run-20261025-gate0-d1-lane-a/reviews/integrated-ci-disposition-20261025.md",
+      "lines": "9,12",
+      "claim": "the three named causes include the anchor failure 'surfacing as FrozenInstanceError: cannot assign to field __traceback__ when a frozen dataclass exception is propagated through contextlib'",
+      "resolution": "NOT_REPRODUCED on CPython 3.14.9/3.9.6 (all raise/propagation patterns clean; only a direct attribute assignment reproduces it); quote the log string, do not restate the mechanism"
+    },
+    {
+      "path": "docs/agent-runs/run-20261025-gate0-d1-lane-a/reviews/integrated-ci-disposition-20261025.md",
+      "lines": "12",
+      "claim": "frozen Git blob d3d7a46... 'missing in a shallow checkout'",
+      "resolution": "REPRODUCED as a workflow-configuration cause, not a product cause: --depth=1 --single-branch lacks both objects; all-branch full fetch has both; the policy already required full history (docs/project/PYTHON_TEST_MATRIX_AND_CI.md:10) and both existing workflows already set fetch-depth: 0"
+    },
+    {
+      "path": "docs/project/01_CURRENT_STATE_AND_HANDOFF.md",
+      "lines": "3",
+      "claim": "local executor claims A tests/gate0: 966 passed; B 895; C 838, plus 'DO NOT CLAIM full Gate-0 suite green on merged main'",
+      "resolution": "reconcilable (not contradictory): base collects 1087 tests now; the six D-1 test files merged in PR #187/#188/#189 postdate the 966 claim. Any 'N passed' number must name its base SHA, and the no-green claim stands"
+    },
+    {
+      "path": "docs/project/12_2026-10-25_FOUR_GATE_PRODUCT_COMPLETION_WBS.md",
+      "lines": "7",
+      "claim": "probable runner/platform dependencies include absent ffprobe, missing historical Git fixture object and macOS Stage-B evidence anchor problems; matched pristine-main Linux baseline remains NOT_OBSERVED",
+      "resolution": "corroborated for the reproduced mechanisms (git identity, archive-ref object availability) and refined for ffprobe: absent ffprobe can explain at most the single unguarded bare-name resolution test (tests/gate0/media/test_bounded_process.py:41-43 at HEAD); all other real-media modules carry module-level skips. Linux outcome itself stays NOT_OBSERVED until the new run"
+    },
+    {
+      "path": "docs/project/PYTHON_TEST_MATRIX_AND_CI.md",
+      "lines": "5",
+      "claim": "'GitHub Actions workflow: python-synthetic-smoke.yml' is the only named workflow",
+      "resolution": "pre-existing doc drift, not a contradiction: .github/workflows/gate0-d1-integrated-regressions.yml already exists unreferenced and the new broad workflow will make the drift larger; whether to amend the doc is a separate Lead/Owner decision",
+      "inflight_note": "while this memo was written, an uncommitted edit by ci-repair-worker was observed at this path replacing the single-workflow line with a three-workflow list plus a git cat-file -e sentence; that edit is not mine, not relied on here, and only makes the doc descriptive of the workflow set"
+    },
+    {
+      "path": "docs/agent-runs/run-20261025-gate0-d1-lane-a/reviews/integrated-ci-disposition-20261025.md",
+      "lines": "17,19",
+      "claim": "the targeted matrix runs 'without trying to certify unrelated macOS Stage-B resource-dependent tests on Linux' and 'do not silently call Linux broad green'",
+      "resolution": "not contradicted, but binding on the new broad workflow's framing: a Linux result on those tests is a portability observation, and it must not be used to mask/retire the recorded broad-suite red (WBS:72)"
+    }
+  ],
+  "local_evidence_ledger": {
+    "base_collection": {
+      "command": "pytest --collect-only tests/gate0",
+      "result": "1087 tests collected",
+      "reconciles_with": "13 failed + 842 passed + 64 skipped + 168 errors = 1087 (integrated-ci-disposition-20261025.md:9)"
+    },
+    "module_collection": {
+      "tests/gate0/unit/test_evidence_boundary.py": 140,
+      "tests/gate0/unit/test_evidence_s8.py": 10,
+      "tests/gate0/unit/test_evidence_seal.py": 7,
+      "tests/gate0/unit/test_evidence_projection.py": 151
+    },
+    "local_run": {
+      "command": "PYTHONPATH=src:experiments:scripts python -m pytest -q -p no:cacheprovider tests/gate0/unit/test_evidence_boundary.py tests/gate0/unit/test_evidence_s8.py",
+      "python": "3.14.9 (repo venv)",
+      "result": "150 passed in 85.33s",
+      "interpretation": "macOS platform contrast only; not Linux evidence"
+    },
+    "not_observed": [
+      "Linux/Actions outcome for the repaired suite",
+      "matched pristine-main Linux baseline",
+      "whether the three repairs exhaust the 181 non-pass outcomes",
+      "FrozenInstanceError mechanism",
+      "GitHub runner preinstalled ffmpeg/ffprobe state",
+      "macOS Stage-B attestation / real corpus / model execution / Gate-0 acceptance"
+    ]
+  },
+  "handoff_notes": [
+    "PR authority citations: PYTHON_TEST_MATRIX_AND_CI.md:3,8,10,13-14 for the workflow; plan-v7.md:24215 for fixture write ownership; state explicitly that no product code changed",
+    "do not claim Gate-0 acceptance, macOS Stage-B attestation, broad-suite green before the run, or a frozen-dataclass root cause",
+    "record in run evidence: exact candidate SHA, both job URLs, both outcome lines, the two guarded Git SHAs, the NOT_OBSERVED list",
+    "separate Lead decisions: amend PYTHON_TEST_MATRIX_AND_CI.md to name the new workflow and archive-ref dependency; open a bounded packet for host-identity-independent S7/S9 anchoring",
+    "do not touch WBS checkmarks, 01_CURRENT_STATE_AND_HANDOFF.md, the owner-frozen backup (WBS:15), the V7 plan/interface manifest, or the archive history refs"
+  ]
+}
