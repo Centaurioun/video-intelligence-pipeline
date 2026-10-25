@@ -23,10 +23,10 @@ State semantics (checklist Part C, implemented faithfully):
 
 No output state value may ever be ``AUTHORIZED`` / ``GRANTED`` / ``FROZEN`` /
 ``PASS``, and no input can grant D-3 authority.  A package that claims an
-authorization (in a structured member, free-text notes, or inside a referenced
-artifact value), a placeholder digest, an absolute/media path, or an
-unknown/duplicate/missing field ID is refused with exit 2 rather than partially
-classified.
+authorization (in a structured member, free-text notes, mapping keys, or inside a
+referenced artifact value -- including free-text values), a placeholder digest, an
+absolute/media path, or an unknown/duplicate/missing field ID is refused with
+exit 2 rather than partially classified.
 
 Authenticity boundary: software cannot authenticate a text declaration.  A
 ``SYNTHETIC_FIXTURE`` package caps every passing row at PENDING (its deterministic
@@ -103,16 +103,26 @@ _ATTESTER_KINDS = frozenset({"OWNER_SIGNED", "SYNTHETIC_FIXTURE"})
 #: may not assert a D-3 grant, an absolute corpus root or a media path, whether
 #: in ``notes`` or inside a referenced JSON artifact.
 _D3_CLAIM_TOKEN = re.compile(r"(?i)\bd-?3[-_ ]?auth")
-_CLAIM_VERBS = re.compile(
-    r"(?i)\b(?:grants?|granted|authori[sz]\w*|permission|approved|frozen|promoted?)\b"
+#: A grant claim needs both an authorization verb *and* a D-3 / operation target
+#: nearby.  Requiring the pair keeps ordinary prose ("corpus approved for use")
+#: out while still refusing "granted execution authorization" in free-text values.
+_CLAIM_VERB = re.compile(
+    r"(?i)\b(?:grants?|granted|granting|authori[sz]\w*|permission|approved|frozen|promoted?)\b"
+)
+_CLAIM_TARGET = re.compile(
+    r"(?i)\b(?:d-?3|execution|processing|discovery|real[- ]corpus)\b"
+    r"|\bcorpus\s+access\b|\baccess\s+to\b"
 )
 _MEDIA_MENTION = re.compile(
     r"(?i)(?:" + "|".join(re.escape(suffix) for suffix in sorted(_MEDIA_SUFFIXES)) + r")\b"
 )
-#: Artifact members whose values are human prose (e.g. editor query text).  They
-#: are still scanned for D-3 tokens / absolute roots / media paths, but ordinary
-#: prose such as "the authorized visitor" is not an authorization claim.
-_FREE_TEXT_KEYS = frozenset({"text", "title", "rationale", "description", "summary"})
+#: Absolute path anywhere in a string, including glued forms (``root=/Users/x``)
+#: and standalone tokens; used for notes, mapping keys and artifact values.
+_ABSOLUTE_PATH_ANYWHERE = re.compile(
+    r"""(?:^|[\s"'`(=:,\[])"""
+    r"""(?:/|~[/\\]?|[A-Za-z]:[\\/]|\\\\)"""
+    r"""[^\s"'`)\],;]+"""
+)
 
 D2_BASELINE_STATES: Mapping[str, str] = {
     "G0-D2-01": STATE_PENDING,
@@ -369,28 +379,34 @@ def _validate_artifact_reference(artifact: Any, field_id: str) -> str:
     return artifact
 
 
-def _is_absolute_path(token: str) -> bool:
-    token = token.strip("\"'`()[]{},;:")
-    return bool(
-        token.startswith(("/", "~/", "~\\", "\\\\"))
-        or re.match(r"^[A-Za-z]:[\\/]", token)
-    )
+def _is_grant_claim(text: str) -> bool:
+    """True when an authorization verb sits near a D-3 / operation target."""
+
+    for match in _CLAIM_VERB.finditer(text):
+        window = text[max(0, match.start() - 48): match.end() + 60]
+        if _CLAIM_TARGET.search(window):
+            return True
+    return False
 
 
-def _scan_text_claims(text: str, where: str, *, claim_verbs: bool) -> None:
-    """Refuse D-3 grants, absolute roots and media paths inside package text."""
+def _scan_text_claims(text: str, where: str) -> None:
+    """Refuse D-3 grants, absolute roots and media paths inside package text.
+
+    Applied to every string leaf, mapping key and note -- including free-text
+    prose -- so a claim cannot hide behind a key named ``text``.
+    """
 
     for segment in text.replace("\r", "\n").split("\n"):
         stripped = segment.strip()
         if not stripped:
             continue
-        if any(_is_absolute_path(token) for token in stripped.split()):
+        if _ABSOLUTE_PATH_ANYWHERE.search(stripped):
             raise D2IntakeError("D2_PACKAGE_PATH_ESCAPE", where)
         if _MEDIA_MENTION.search(stripped):
             raise D2IntakeError("D2_MEDIA_PATH_DECLARED", where)
         if _D3_CLAIM_TOKEN.search(stripped):
             raise D2IntakeError("D2_AUTHORIZATION_CLAIMED", where)
-        if claim_verbs and _CLAIM_VERBS.search(stripped):
+        if _is_grant_claim(stripped):
             raise D2IntakeError("D2_AUTHORIZATION_CLAIMED", where)
 
 
@@ -405,13 +421,17 @@ def _scan_document_claims(document: Any, where: str) -> None:
                 key_text = str(key)
                 if any(fragment in key_text.lower() for fragment in _SUSPICIOUS_KEY_FRAGMENTS):
                     raise D2IntakeError("D2_AUTHORIZATION_CLAIMED", f"{where}{path}/{key_text}")
+                # Keys are data too: an absolute/media path cannot be a key.
+                if _ABSOLUTE_PATH_ANYWHERE.search(key_text):
+                    raise D2IntakeError("D2_PACKAGE_PATH_ESCAPE", f"{where}{path}/{key_text}")
+                if _MEDIA_MENTION.search(key_text):
+                    raise D2IntakeError("D2_MEDIA_PATH_DECLARED", f"{where}{path}/{key_text}")
                 stack.append((f"{path}/{key_text}", value))
         elif isinstance(node, list):
             for item in node:
                 stack.append((path, item))
         elif isinstance(node, str):
-            leaf = path.rsplit("/", 1)[-1].lower()
-            _scan_text_claims(node, f"{where}{path}", claim_verbs=leaf not in _FREE_TEXT_KEYS)
+            _scan_text_claims(node, f"{where}{path}")
 
 
 class _StrictObject(dict):
@@ -427,6 +447,21 @@ def _strict_object(pairs: Sequence[tuple[str, Any]]) -> _StrictObject:
         result[key] = value
     result.duplicate_keys = tuple(duplicates)
     return result
+
+
+def _nested_duplicate_members(document: Any) -> tuple[str, ...]:
+    """Duplicate member names at any depth (``json`` calls the hook recursively)."""
+
+    found: set[str] = set()
+    stack: list[Any] = [document]
+    while stack:
+        node = stack.pop()
+        if isinstance(node, Mapping):
+            found.update(getattr(node, "duplicate_keys", ()))
+            stack.extend(node.values())
+        elif isinstance(node, list):
+            stack.extend(node)
+    return tuple(sorted(found))
 
 
 def _load_strict_json(path: Path) -> Mapping[str, Any]:
@@ -498,9 +533,10 @@ class D2Package:
             document = json.loads(text, object_pairs_hook=_strict_object)
         except json.JSONDecodeError as exc:
             raise D2IntakeError("D2_ARTIFACT_INVALID", f"{name}: not valid JSON: {exc}") from exc
-        if isinstance(document, _StrictObject) and document.duplicate_keys:
+        duplicates = _nested_duplicate_members(document)
+        if duplicates:
             raise D2IntakeError("D2_ARTIFACT_INVALID",
-                                f"{name}: duplicate members {sorted(set(document.duplicate_keys))}")
+                                f"{name}: duplicate members {sorted(duplicates)}")
         _require(isinstance(document, Mapping), "D2_ARTIFACT_INVALID",
                  f"{name}: artifact must be a JSON object")
         _scan_document_claims(document, name)
@@ -556,7 +592,7 @@ def load_d2_package(package_dir: str | Path) -> D2Package:
 
     package_notes = document.get("notes", "")
     _require(isinstance(package_notes, str), "D2_PACKAGE_INVALID", "notes must be text")
-    _scan_text_claims(package_notes, "package notes", claim_verbs=True)
+    _scan_text_claims(package_notes, "package notes")
 
     attestation = document.get("attestation")
     _require(isinstance(attestation, Mapping), "D2_ATTESTATION_INVALID",
@@ -605,7 +641,7 @@ def load_d2_package(package_dir: str | Path) -> D2Package:
                  f"{field_id}: unsupported declared_status {declared_status!r}")
         notes = record.get("notes", "")
         _require(isinstance(notes, str), "D2_FIELD_RECORD_INVALID", f"{field_id}: notes must be text")
-        _scan_text_claims(notes, f"{field_id} notes", claim_verbs=True)
+        _scan_text_claims(notes, f"{field_id} notes")
         evidence = record.get("evidence", [])
         _require(isinstance(evidence, list), "D2_FIELD_RECORD_INVALID",
                  f"{field_id}: evidence must be a list")

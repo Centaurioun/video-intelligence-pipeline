@@ -859,3 +859,73 @@ def test_absent_declaration_with_evidence_stays_pending(tmp_path):
     row = {r.field_id: r for r in d2_intake.evaluate_d2_package(package_dir).results}["G0-D2-14"]
     assert row.state == "PENDING"
     assert d2_intake.D2_REASON_DECLARATION_INCONSISTENT in row.reasons
+
+
+# --- Round 2 re-review hardening (N1-N4, N6) ---------------------------------
+
+
+def test_grant_claim_in_free_text_artifact_value_is_refused(tmp_path):
+    """N1: free-text prose cannot smuggle an explicit D-3 grant claim."""
+
+    editor = _editor_queries()
+    editor["queries"][0]["text"] = (
+        "the owner has granted execution authorization for the real corpus"
+    )
+    artifacts = dict(ARTIFACTS)
+    artifacts["editor-queries.json"] = editor
+    package_dir = _write_package(tmp_path, records=_complete_records(), artifacts=artifacts)
+    assert _refused_reason(package_dir) == "D2_AUTHORIZATION_CLAIMED"
+
+
+def test_absolute_media_path_as_artifact_mapping_key_is_refused(tmp_path):
+    """N2: a mapping *key* may not be an absolute media path."""
+
+    reviewers = _reviewers()
+    reviewers["/Users/owner/secret-corpus/interview.mp4"] = True
+    artifacts = dict(ARTIFACTS)
+    artifacts["reviewers.json"] = reviewers
+    package_dir = _write_package(tmp_path, records=_complete_records(), artifacts=artifacts)
+    assert _refused_reason(package_dir) == "D2_PACKAGE_PATH_ESCAPE"
+
+
+def test_glued_absolute_path_in_notes_is_refused(tmp_path):
+    """N3: ``root=/Users/x/y`` is still an absolute path."""
+
+    records = {"G0-D2-28": {
+        "declared_status": "PARTIAL",
+        "notes": "root=/Users/owner/secret-corpus",
+    }}
+    package_dir = _write_package(tmp_path, records=records)
+    assert _refused_reason(package_dir) == "D2_PACKAGE_PATH_ESCAPE"
+
+
+def test_nested_duplicate_members_in_artifact_json_are_refused(tmp_path):
+    """N4: duplicate detection must recurse into nested objects."""
+
+    package_dir = _write_package(tmp_path, records={"G0-D2-01": _record("corpus-designation.json")})
+    artifact = package_dir / "corpus-designation.json"
+    text = artifact.read_text(encoding="utf-8").replace(
+        '"session_id": "sess_0",',
+        '"session_id": "sess_0", "session_id": "sess_1",',
+        1,
+    )
+    artifact.write_text(text, encoding="utf-8")
+    assert _refused_reason(package_dir) == "D2_ARTIFACT_INVALID"
+
+
+def test_benign_prose_with_authorization_words_is_not_refused(tmp_path):
+    """N6: narrowing keeps ordinary prose from being treated as a grant claim."""
+
+    records = {"G0-D2-02": {
+        "declared_status": "PARTIAL",
+        "notes": "corpus approved for use; authorized local corpus declaration",
+    }}
+    editor = _editor_queries()
+    editor["queries"][0]["text"] = "the authorized visitor approved the room layout"
+    artifacts = dict(ARTIFACTS)
+    artifacts["editor-queries.json"] = editor
+    package_dir = _write_package(tmp_path, records=records, artifacts=artifacts,
+                                 fixture=True)
+    report = d2_intake.evaluate_d2_package(package_dir)
+    assert report.counts["BLOCKED"] == 21
+    assert report.counts["PENDING"] == 7
