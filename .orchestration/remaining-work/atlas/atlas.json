@@ -1277,10 +1277,19 @@
       "title": "Complete product-facing local index/query orchestration without assuming daemon or remote service infrastructure",
       "parent_id": "H2-B2",
       "weight": 3,
-      "state": "BUILDING",
+      "state": "VERIFIED",
       "candidate_generation": {
-        "sha": "04cb3a9571f86ffb22b3bdb0355a44cafaa69ca3",
-        "tree": "ae199ab7dd121cc89aeb36cb85ca9c2f0fe59ed3"
+        "sha": "2210b8de049dff989767b6375f8415184fdc1dd2",
+        "tree": "c7a7e1c273c49be439a2ecf40b9527553ccaddc1",
+        "prompt_core_version": "h3-b05-core-v1.0.1",
+        "overlay_version": "h3-b05-build-overlay-b04-candidate-v1.0.0-20261026",
+        "contract_fingerprints": {
+          "vip_fvs_coordinator": "a4ed02c92cb03aa4e56ab600e34f4f1cb4fc416e",
+          "vip_fvs_retrieval_adapter": "348bf9979e5c2e0a77e338e7cb5ff84910db2ad6",
+          "vip_fvs_semantic_index": "e81fd15ee243b59b02bace14131c9d6b39b66701",
+          "vip_fvs_cli": "821bcd239baa60d5feae77bf55db2aa8489a07c3",
+          "resource_policy_v5": "4e6f887a5b1e6b9855736adfe63fc6ac93ea5da9"
+        }
       },
       "dependencies": [
         {
@@ -1322,10 +1331,8 @@
       "prompt_core_ref": ".orchestration/remaining-work/prompts/H3-B05/v1.0.1/core.md",
       "prompt_core_sha256": "2e7f7cd2562118169875aa11563b1026f96deee5e30f73d871de501f4a890a63",
       "overlay_ref": ".orchestration/remaining-work/prompts/H3-B05/overlay-controller-wave-003.json",
-      "verification_ref": ".orchestration/remaining-work/runs/controller-wave-20261026/b05-feature-review.json",
-      "problem_ids": [
-        "H3-B05-VERIFY-01"
-      ],
+      "verification_ref": ".orchestration/remaining-work/runs/controller-wave-20261026/b05-feature-rereview.json",
+      "problem_ids": [],
       "unlocks": [
         "H3-C05",
         "H3-G01",

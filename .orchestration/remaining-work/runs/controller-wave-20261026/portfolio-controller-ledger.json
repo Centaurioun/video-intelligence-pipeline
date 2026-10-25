@@ -1,7 +1,7 @@
 {
   "schema_version": "vip-portfolio-controller-ledger.v1",
   "run_id": "controller-wave-20261026",
-  "status": "B05_REPAIR_GEN1_RUNNING_AFTER_REVIEW_FINDING; A03_CURRENT_MAIN_MATERIALIZATION_BLOCKED",
+  "status": "B05_VERIFIED_PR215_DRAFT; C05_BLOCKED_PREBUILD; A03_BLOCKED",
   "repository": "https://github.com/Centaurioun/video-intelligence-pipeline",
   "canonical_main": {
     "sha": "02b7bb3b80aff301b657733155780b934fa70fba",
@@ -200,7 +200,7 @@
       "worktree": "/Users/yusuf/.codex/worktrees/dae8/video-intelligence-pipeline",
       "branch": "execution/h3-b05-controller-wave-20261026",
       "base_sha": "73959e08ce962d9d21d294b29a703afc69e54009",
-      "status": "REPAIR_REQUIRED_GEN1_RUNNING",
+      "status": "VERIFIED_PASS_REPAIR_GENERATION_1_PR_OPEN_DRAFT",
       "requested_model": "gpt-6-luna",
       "requested_reasoning": "medium",
       "effective_model_identity": "NOT_OBSERVED",
@@ -246,15 +246,17 @@
         "tests/vip_fvs/integration/test_product_index_query.py",
         ".orchestration/remaining-work/runs/H3-B05/"
       ],
-      "code_candidate_sha": "6cfde12c4fbeb9809ecc904ddbd0b4e3bfd19902",
-      "code_candidate_tree": "9e5466f6c0c639e3b212a48041ede9d3a59c9756",
-      "head_sha": "04cb3a9571f86ffb22b3bdb0355a44cafaa69ca3",
-      "head_tree": "ae199ab7dd121cc89aeb36cb85ca9c2f0fe59ed3",
+      "code_candidate_sha": "150b3a91286cd59a9d50226f3d2975cc9a72ab48",
+      "code_candidate_tree": "f7e9ccdcd11f44dafe957b41a4a5dcca7586cdb6",
+      "head_sha": "2210b8de049dff989767b6375f8415184fdc1dd2",
+      "head_tree": "c7a7e1c273c49be439a2ecf40b9527553ccaddc1",
       "receipt_ref": ".orchestration/remaining-work/runs/H3-B05/receipt.json",
-      "receipt_sha": "b8a446a394409c068052bff96f376d92cdf78583",
+      "receipt_sha": "3d6730548a46cf885214107a520a5be7c2dd1221",
       "focused_test_results": {
-        "behavioral_red": "4 failed on exact base (missing API/CLI behavior)",
-        "focused_green": "11 passed on code candidate",
+        "original_red": "4 failed on exact base 73959e08ce962d9d21d294b29a703afc69e54009 (missing B05 operations and commands)",
+        "original_green": "11 passed on 6cfde12c4fbeb9809ecc904ddbd0b4e3bfd19902",
+        "review_remediation_red": "1 failed on 04cb3a9571f86ffb22b3bdb0355a44cafaa69ca3; generic authorization loader bypassed same-file coordinator loader",
+        "review_remediation_green": "1 passed targeted; 12 passed frozen-core regression suite on repaired candidate",
         "compileall": "PASS",
         "diff_check": "PASS"
       },
@@ -265,7 +267,7 @@
         "numpy_version": "2.5.3",
         "install_or_download": "NONE"
       },
-      "review_status": "REPAIR_REQUIRED",
+      "review_status": "ACCEPT",
       "review_lane": {
         "agent_task": "/root/h3_b05_verify",
         "worktree": "/Users/yusuf/.codex/worktrees/b05-feature-review-20261026/video-intelligence-pipeline",
@@ -287,10 +289,54 @@
         "path": ".orchestration/remaining-work/prompts/H3-B05/v1.0.1/core.md",
         "sha256": "2e7f7cd2562118169875aa11563b1026f96deee5e30f73d871de501f4a890a63",
         "blob": "93c2f2a5059e8f11dc28923732a3556a36a040f6",
-        "available_in_candidate_tree": false,
-        "controller_source_commit": "cbd6cd634e91696fd5b951b7db8bd205414d0b70"
+        "controller_commit": "cbd6cd634e91696fd5b951b7db8bd205414d0b70"
       },
-      "remediation_generation": 1
+      "remediation_generation": 1,
+      "previous_candidate_sha": "04cb3a9571f86ffb22b3bdb0355a44cafaa69ca3",
+      "problem_state": "CLOSED_BY_ACCEPTED_REPAIR_GENERATION_1",
+      "review_remediation_generation": 1,
+      "push_status": "PUSHED_FAST_FORWARD_VERIFIED",
+      "rerereview": {
+        "agent_task": "/root/h3_b05_verify_final",
+        "worktree": "/Users/yusuf/.codex/worktrees/b05-final-review-20261026/video-intelligence-pipeline",
+        "head_sha": "2210b8de049dff989767b6375f8415184fdc1dd2",
+        "mode": "READ_ONLY"
+      },
+      "remediation_summary": "Real index-local now uses load_index_local_authorization before real runtime opening; regression test rejects invalid revoked field and verifies runtime is not opened.",
+      "rereview_ref": ".orchestration/remaining-work/runs/controller-wave-20261026/b05-feature-rereview.json",
+      "problem_ids_closed": [
+        "H3-B05-VERIFY-01"
+      ],
+      "remote_head": "2210b8de049dff989767b6375f8415184fdc1dd2",
+      "remote_tree": "c7a7e1c273c49be439a2ecf40b9527553ccaddc1",
+      "base_branch_for_pr": "execution/h3-b04-candidate-73959e8-20261026",
+      "base_branch_sha": "73959e08ce962d9d21d294b29a703afc69e54009",
+      "dependency_branch": "execution/h3-b04-candidate-73959e8-20261026",
+      "pull_request": {
+        "number": 215,
+        "url": "https://github.com/Centaurioun/video-intelligence-pipeline/pull/215",
+        "status": "OPEN_DRAFT_UNMERGED",
+        "draft": true,
+        "merged": false,
+        "mergeable": true,
+        "changed_paths": [
+          ".orchestration/remaining-work/runs/H3-B05/receipt.json",
+          "src/vip_fvs/cli.py",
+          "src/vip_fvs/coordinator.py",
+          "tests/vip_fvs/integration/test_product_index_query.py"
+        ]
+      },
+      "tests_controller_rerun": "12 passed on exact HEAD 2210b8de049dff989767b6375f8415184fdc1dd2",
+      "workspace_verification": {
+        "overall": "FAIL_3_EXISTING_CONDITIONS",
+        "high_confidence_secret_scan": "PASS",
+        "source_authorization_unauthorized_count": 0,
+        "failures": [
+          "local branch is not main",
+          "reference-pack source/map integrity check failed",
+          "prototype .env.local is absent or not ignored"
+        ]
+      }
     },
     {
       "task_id": "H3-C05",
@@ -367,20 +413,18 @@
     "workspace_verifier_on_pristine_base": "NOT_RUN; failures are observed and not declared baseline-only"
   },
   "launch_delta": {
-    "eligible_roots": [
-      "H3-B05"
-    ],
+    "eligible_roots": [],
     "held_tasks": {
-      "H3-A03": "A02 materialization prepared; native identity unresolved, no A03 write grant.",
+      "H3-A03": "Current-main plus exact A02 merge simulation has nine add/add conflicts; no source integration or A03 write grant.",
       "H3-B04": "Candidate contract verification passed; exact consumed search delta reconciled by versioned overlay 003.",
-      "H3-B05": "Dispatched BUILD on exact B04 candidate base after consumed fingerprint and exclusive worktree binding.",
-      "H3-C05": "Hard C04 and B05 dependencies not verified against this candidate lineage."
+      "H3-B05": "BUILD_GREEN and review ACCEPT; PR #215 open draft/unmerged, stacked on exact B04 candidate branch. Do not merge until dependency stack is reconciled onto current main.",
+      "H3-C05": "No dispatch: B05 coordinator output differs from frozen C05 input and current-main plus exact B05 candidate merge has six conflicts."
     },
     "batch_006_replay": false,
     "new_workers_dispatched": 1,
     "write_grants_issued": 1,
     "product_source_changes": 2,
-    "prs_created": 0
+    "prs_created": 1
   },
   "wbs_checkbox_proposals": [],
   "gate_boundaries": {
@@ -392,12 +436,12 @@
     "gate_promotion": "NOT_AUTHORIZED"
   },
   "handoff": {
-    "next_action": "B05 is in bounded repair generation 1 for H3-B05-VERIFY-01. Await exact-candidate RED/GREEN receipt and re-review. No B05 push/PR until accepted. A03 remains blocked on nine current-main/A02 add/add conflicts.",
+    "next_action": "B05 exact candidate 2210b8de049dff989767b6375f8415184fdc1dd2 is pushed and accepted, with draft PR #215 stacked on exact B04 candidate branch 73959e08ce962d9d21d294b29a703afc69e54009. Do not merge. Continue resolving C05 dependency materialization/contract delta and A03 current-main/A02 conflicts.",
     "no_background_scheduler": true,
     "canonical_main_merge": false,
     "execution_branch": "codex/portfolio-wave-20261026",
-    "execution_branch_remote_sync": "PENDING_CONTROLLER_CHECKPOINT",
-    "pushed_commit": "b59c5da7547231401e5e4bdfd57b93eecba58056",
+    "execution_branch_remote_sync": "PUSHED_FAST_FORWARD",
+    "pushed_commit": "6de28c07d8e59f95f5ade05bb8192b4165ca6c5a",
     "pull_request": "https://github.com/Centaurioun/video-intelligence-pipeline/pull/214 (OPEN_DRAFT_UNMERGED)"
   },
   "four_lane_continuation": {
@@ -428,7 +472,7 @@
       "C": {
         "thread_id": "01a17536-942a-7540-a0e6-3eb4c19c4f75",
         "turn_id": "01a1754b-e957-7863-87f2-0dd0a8aa99e7",
-        "status": "REPAIR_REQUIRED_GEN1_RUNNING",
+        "status": "VERIFIED_PASS_REPAIR_GENERATION_1_PR_OPEN_DRAFT",
         "branch": "execution/h3-b05-controller-wave-20261026",
         "base_sha": "73959e08ce962d9d21d294b29a703afc69e54009",
         "worktree": "/Users/yusuf/.codex/worktrees/dae8/video-intelligence-pipeline",
@@ -449,15 +493,23 @@
             ".orchestration/remaining-work/runs/H3-B05/"
           ]
         },
-        "candidate_sha": "04cb3a9571f86ffb22b3bdb0355a44cafaa69ca3",
-        "candidate_tree": "ae199ab7dd121cc89aeb36cb85ca9c2f0fe59ed3",
-        "review_status": "QUEUED_ASYNC_VERIFY_FRONTIER",
-        "review_worktree": "/Users/yusuf/.codex/worktrees/b05-feature-review-20261026/video-intelligence-pipeline",
+        "candidate_sha": "2210b8de049dff989767b6375f8415184fdc1dd2",
+        "candidate_tree": "c7a7e1c273c49be439a2ecf40b9527553ccaddc1",
+        "review_status": "ACCEPT",
+        "review_worktree": "/Users/yusuf/.codex/worktrees/b05-final-review-20261026/video-intelligence-pipeline",
         "receipt_ref": ".orchestration/remaining-work/runs/H3-B05/receipt.json",
         "review_ref": ".orchestration/remaining-work/runs/controller-wave-20261026/b05-feature-review.json",
         "problem_ids": [
+          "H3-B05-VERIFY-01 (fixed; rereview pending)"
+        ],
+        "previous_candidate_sha": "04cb3a9571f86ffb22b3bdb0355a44cafaa69ca3",
+        "rereview_ref": ".orchestration/remaining-work/runs/controller-wave-20261026/b05-feature-rereview.json",
+        "problem_ids_closed": [
           "H3-B05-VERIFY-01"
-        ]
+        ],
+        "push_status": "PUSHED_FAST_FORWARD_VERIFIED",
+        "pull_request": "https://github.com/Centaurioun/video-intelligence-pipeline/pull/215",
+        "base_branch_for_pr": "execution/h3-b04-candidate-73959e8-20261026"
       },
       "D": {
         "thread_id": "01a1754b-f10c-77f3-9958-7c7acd6848b2",
@@ -488,9 +540,9 @@
     "write_grants_issued": 1,
     "source_changes": 0,
     "next_blockers": [
-      "A03 current-main plus exact A02 candidate has nine add/add conflicts; no A03 write grant until safely reconciled.",
-      "B05 async review found an authorization-loader bypass; bounded repair generation 1 is active.",
-      "C05 hard dependencies C04 and B05 remain unsatisfied."
+      "A03 current-main plus exact A02 candidate has nine add/add conflicts; no A03 write grant until exact path resolution.",
+      "C05 has an H3-B05 coordinator consumed-contract delta and six exact current-main/B05 candidate merge conflicts; no overlay or worker binding.",
+      "B05 is verified and pushed as PR #215 but stacked on unmerged B04 dependency branch; current-main reconciliation is still separate."
     ],
     "safety": {
       "protected_archive": "NOT_ACCESSED",
@@ -503,6 +555,13 @@
     "a03_preflight_status": "REQUIRES_EXACT_AUTHORITY_DISPOSITION",
     "a03_materialization_commit": "7c6e84ccd40b88f7172ee8969076824a738fe21c",
     "a03_preflight_worktree": "/Users/yusuf/.codex/worktrees/vip-h3-a03-preflight-20261026/video-intelligence-pipeline",
-    "no_loss_matrix_ref": ".orchestration/remaining-work/runs/controller-wave-20261026/no-loss-matrix.json"
+    "no_loss_matrix_ref": ".orchestration/remaining-work/runs/controller-wave-20261026/no-loss-matrix.json",
+    "c05_preflight_ref": ".orchestration/remaining-work/runs/controller-wave-20261026/c05-readiness-preflight.json",
+    "b04_candidate_dependency_branch": {
+      "branch": "execution/h3-b04-candidate-73959e8-20261026",
+      "sha": "73959e08ce962d9d21d294b29a703afc69e54009",
+      "purpose": "Exact B04 candidate ancestry base for the stacked B05 PR; no B04 PR opened."
+    },
+    "c05_preflight_status": "BLOCKED_NOT_BUILD_READY"
   }
 }

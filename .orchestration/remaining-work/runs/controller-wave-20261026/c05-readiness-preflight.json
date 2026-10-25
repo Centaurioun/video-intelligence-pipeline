@@ -1,0 +1,87 @@
+{
+  "schema_version": "vip-c05-readiness-preflight.v1",
+  "run_id": "vip-four-lane-blocker-resolution-20261026",
+  "task_id": "H3-C05",
+  "disposition": "BLOCKED_NOT_BUILD_READY; READ_ONLY_ONLY",
+  "core": {
+    "path": ".orchestration/remaining-work/prompts/H3-C05/v1.0.1/core.md",
+    "sha256": "f1bf779439bb640a2411e73b11bbd35958371504922b4089e68495e196e38843",
+    "blob": "cfca61b9d548fedb292fb69893291543a25938ea"
+  },
+  "current_main": {
+    "sha": "02b7bb3b80aff301b657733155780b934fa70fba",
+    "tree": "a5f21ff40cd1e40e94a29be41a2f08a12ee82d08"
+  },
+  "hard_dependencies": {
+    "H3-C04": {
+      "status": "VERIFIED",
+      "sha": "5d482a1016b97d663c57ad31d8bac21c19c8c799",
+      "tree": "07d6fbb8480240147b4a71a894d2f28d83ab5399",
+      "is_ancestor_of_main": true
+    },
+    "H3-B05": {
+      "status": "VERIFIED_REVIEW_ACCEPTED",
+      "sha": "2210b8de049dff989767b6375f8415184fdc1dd2",
+      "tree": "c7a7e1c273c49be439a2ecf40b9527553ccaddc1",
+      "is_ancestor_of_main": false,
+      "branch": "execution/h3-b05-controller-wave-20261026",
+      "remote_head": "2210b8de049dff989767b6375f8415184fdc1dd2"
+    }
+  },
+  "consumed_contracts": [
+    {
+      "id": "vip_fvs_retrieval_adapter",
+      "frozen": "348bf9979e5c2e0a77e338e7cb5ff84910db2ad6",
+      "at_B05_candidate": "348bf9979e5c2e0a77e338e7cb5ff84910db2ad6",
+      "at_current_main": "0f0268d83da4ff6c06c45ad54d85070071d6e155",
+      "status": "candidate_matches_frozen; current-main delta must be reconciled with materialization"
+    },
+    {
+      "id": "vip_fvs_coordinator",
+      "frozen": "a4ed02c92cb03aa4e56ab600e34f4f1cb4fc416e",
+      "at_B05_base": "a4ed02c92cb03aa4e56ab600e34f4f1cb4fc416e",
+      "at_B05_candidate": "e8c2144935770b642baca22f1ef9a8e688ceba2f",
+      "status": "CONSUMED_CONTRACT_DELTA_REQUIRES_VERSIONED_C05_OVERLAY"
+    },
+    {
+      "id": "canonical_contracts",
+      "frozen": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b",
+      "at_current_main": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b",
+      "status": "MATCH"
+    },
+    {
+      "id": "vip_fvs_semantic_index",
+      "frozen": "e81fd15ee243b59b02bace14131c9d6b39b66701",
+      "at_B05_candidate": "e81fd15ee243b59b02bace14131c9d6b39b66701",
+      "status": "MATCH"
+    }
+  ],
+  "materialization_check": {
+    "command": "git merge-tree --write-tree 02b7bb3b80aff301b657733155780b934fa70fba 2210b8de049dff989767b6375f8415184fdc1dd2",
+    "merge_tree": "27d6a7aa15492fe2dd253494f55190e8bd7db116",
+    "exit_code": 1,
+    "conflict_paths": [
+      "experiments/persistent_local_index/indexer.py",
+      "experiments/persistent_local_index/tests/test_storage.py",
+      "src/vip_fvs/cli.py",
+      "src/vip_fvs/coordinator.py",
+      "src/vip_fvs/retrieval_adapter.py",
+      "tests/vip_fvs/integration/test_product_index_query.py"
+    ],
+    "current_main_is_ancestor_of_B05_candidate": false,
+    "B05_candidate_is_ancestor_of_current_main": false,
+    "C04_candidate_is_ancestor_of_B05_candidate": false,
+    "disposition": "No automatic merge or source-path resolution. Reconcile each exact conflict and B05 coordinator output before C05 write grant."
+  },
+  "launch_bindings": {
+    "overlay_ref": null,
+    "branch": null,
+    "worktree": null,
+    "write_grant": null,
+    "resource_lease": "LIGHTWEIGHT_CPU_TEST available but not allocated"
+  },
+  "other_ready_H3_nodes": [
+    "H3-A03 (Atlas READY but held by nine current-main/A02 conflicts)"
+  ],
+  "no_worker_dispatched": true
+}
