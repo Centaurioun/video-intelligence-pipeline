@@ -8,7 +8,7 @@
 
 **Tech Stack:** Existing Python 3.11/3.14 codebase, integer rational PTS/timebases, FFprobe/FFmpeg on locally **generated** disposable MP4s, ISO-BMFF `stts/ctts/elst/mdhd` parsing, pytest, current `SourceSnapshotStore` and `gate3.refinement` interfaces.
 
-**Spec:** `docs/superpowers/specs/2026-10-25-gate3-dual-temporal-authority-composition-design.md` from design PR #165 at immutable head `91461b69f24461540235cddb49a7d176f2180bbf`, §§1–19, especially §17. **Owner decision:** PR #165 review comment 6391314845 (C′ / strict origin-zero V1). Treat the proposed spec and Owner decision together, not the outdated PR body claiming approval is pending.
+**Spec:** `docs/superpowers/specs/2026-10-25-gate3-dual-temporal-authority-composition-design.md` from design PR #165 at immutable head `91461b69f24461540235cddb49a7d176f2180bbf`, §§1–19, especially §17. **Owner-approved design direction:** C′ with strict origin-zero V1. The PR discussion contains an initial proposed interpretation (comment 6391314845); the subsequent scope clarification governs: approval of the architectural direction does **not** automatically decide every A-1…A-12 low-level change. Treat undetermined spec deltas as `PENDING_DECISION` until disposition is recorded.
 
 ## Global Constraints
 
@@ -48,7 +48,7 @@ Dependency graph: Task 1 and Task 2 begin independently; Task 3 after Task 2's i
 **Files:** No product-code changes.
 
 - [ ] **Step 1:** Fetch `origin/main`; read approved design from PR #165 immutable SHA and Owner decision; verify current backup head equals expected hash. Record `BASE_SHA` and all current file ownership before work.
-- [ ] **Step 2:** Ensure design/plan are available as immutable references in the implementation worktree; if spec is not merged, request controlled integration first, **do not implement from an unsigned handoff copy**.
+- [ ] **Step 2:** Ensure design/plan are available as immutable references in the implementation worktree; if spec is not merged, request controlled integration first, **do not implement from an unsigned handoff copy**. Review §17 A-1…A-12 against the Owner's *actual* C′/strict-V1 approval and explicitly log which detailed choices are already dictated by higher authority versus require further Owner/contract decisions.
 - [ ] **Step 3:** Create isolated branch/worktree through Superpowers using-git-worktrees, and assign exactly one writer per touched module. Confirm no pending unrelated local changes.
 - [ ] **Step 4:** Reproduce baseline `PYTHONPATH=src:experiments:scripts python -m pytest tests/gate3 tests/vip_fvs -q` and capture actual count/environment. Do not assume historic 1072 is the current baseline.
 
@@ -136,6 +136,8 @@ Dependency graph: Task 1 and Task 2 begin independently; Task 3 after Task 2's i
 
 ## Approval and result discipline
 
-- **APPROVED DESIGN:** C′ strict V1, IT-0 bug repair, v2 binding, necessary source/stream refusal and consumption-time rechecks as recorded on PR #165. **NOT APPROVED:** origin-shifting V2 `elst`, real media/model/provider/export, Gate promotion, unproven track mapping, corpus-separation registry, audio rendering subsystem.
-- **PENDING:** any newly encountered deviation from this design, specific production/pilot operations, and Gate-independent corpus/audio policy decisions. Do not convert PENDING to DONE merely to unblock a slot.
+- **APPROVED DESIGN DIRECTION:** C′ composed authority, exact per-fact corroboration, and **strict origin-zero V1**. The earlier Owner-facing recommendation also prioritized addressing FFprobe 9.x shape defects, proven stream mapping or refusal, and consumption-time verification. These are design goals, **not** blanket authority for every implementation signature, failure-code name, evidence-schema version or cross-contract change in §17.
+- **DETAILED DECISION GATE:** Before implementing a task that changes an existing frozen Root-G contract or evidence schema, resolve the applicable §17 A-1…A-12 item through an explicit owner/contract-owner disposition. In particular A-1 (scope/placement), A-2/3 (v2 semantics/schema), A-4/5/6 (mandatory path, codes/module), A-7 (mapping basis), A-8/11 (standalone verifier fixes) and A-12 (consumption-time semantics) must not be silently marked owner-approved solely from the user's high-level C′/V1 acceptance. A-9's **strict V1 vs origin-shifting V2 choice** is settled in favor of strict V1; V2 remains outside scope. If a detailed item follows unambiguously from preexisting higher-authority spec, cite that authority explicitly.
+- **NOT APPROVED:** origin-shifting V2 `elst`, real media/model/provider/export, Gate promotion, unproven track mapping, corpus-separation registry, audio rendering subsystem.
+- **PENDING:** any detailed A-item still needing a decision, newly encountered deviation from this design, specific production/pilot operations, and Gate-independent corpus/audio policy decisions. Do not convert PENDING to DONE merely to unblock a slot.
 - Distinguish `IMPLEMENTED`, `VERIFIED_NO_CHANGE`, `DESIGNED_PENDING_APPROVAL`, `BLOCKED`, `NOT_OBSERVED`. One PR may contain independent owner-approved source tasks only with exact owner/test/evidence boundaries.
