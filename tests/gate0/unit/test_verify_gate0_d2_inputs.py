@@ -458,7 +458,11 @@ def test_owner_signed_declaration_can_validate_but_is_never_authenticated(tmp_pa
     package_dir = _write_package(tmp_path, records=_complete_records(), fixture=False)
     report = d2_intake.evaluate_d2_package(package_dir)
     by_id = {row.field_id: row for row in report.results}
-    assert by_id["G0-D2-10"].state == "VERIFIED"
+    assert by_id["G0-D2-10"].validator_check == "VALID"
+    assert by_id["G0-D2-10"].state == "PENDING"
+    assert "DECLARED_EVIDENCE_NOT_AUTHENTICATED" in by_id["G0-D2-10"].reasons
+    assert report.counts == {"VERIFIED": 0, "PENDING": 7, "BLOCKED": 21, "NOT_OBSERVED": 2}
+    assert all(row.state != "VERIFIED" for row in report.results)
     assert report.attestation_state == d2_intake.ATTESTATION_DECLARED
     assert report.authenticity == "DECLARED_NOT_AUTHENTICATED"
     assert report.complete is False  # 21 BLOCKED + 2 NOT_OBSERVED remain

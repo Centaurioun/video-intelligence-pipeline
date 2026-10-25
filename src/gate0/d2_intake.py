@@ -23,8 +23,10 @@ State semantics (checklist Part C, implemented faithfully):
   outranks PENDING and cannot be overridden by any declaration.
 * ``PENDING`` -- no evidence, incomplete evidence, a failed deterministic check,
   or evidence that is deterministically valid but only synthetically attested.
-* ``VERIFIED`` -- the deterministic check passed and digest-bound evidence is
-  recorded under a non-synthetic Owner-signed declaration.
+* ``VERIFIED`` -- the deterministic check passed, digest-bound evidence is
+  present and Owner authenticity is independently confirmed by a trusted
+  external attestation. This source-only validator has no such trust boundary
+  and therefore cannot presently emit VERIFIED for an input row.
 
 No output state value may ever be ``AUTHORIZED`` / ``GRANTED`` / ``FROZEN`` /
 ``PASS``, and no input can grant D-3 authority.  A package that claims an
@@ -33,12 +35,12 @@ referenced artifact value -- including free-text values), a placeholder digest, 
 absolute/media path, or an unknown/duplicate/missing field ID is refused with
 exit 2 rather than partially classified.
 
-Authenticity boundary: software cannot authenticate a text declaration.  A
-``SYNTHETIC_FIXTURE`` package caps every passing row at PENDING (its deterministic
-check result is still reported) and a ``OWNER_SIGNED`` package is reported as
-``DECLARED_NOT_AUTHENTICATED`` with ``owner_approval_claimed`` False.  Genuine
-Owner approval is an external, out-of-band trust decision; this validator never
-manufactures it.
+Authenticity boundary: software cannot authenticate a text declaration.
+Both ``SYNTHETIC_FIXTURE`` and untrusted ``OWNER_SIGNED`` package claims cap
+passing rows at PENDING (deterministic checks are reported as VALID). The latter
+is ``DECLARED_NOT_AUTHENTICATED``, with ``owner_approval_claimed`` False.
+Genuine Owner approval requires a separate independently authenticated
+evidence/authority boundary; this validator never manufactures it.
 """
 from __future__ import annotations
 
@@ -73,6 +75,7 @@ ATTESTATION_DECLARED = "DECLARED_NOT_AUTHENTICATED"
 AUTHENTICITY_DECLARED = "DECLARED_NOT_AUTHENTICATED"
 
 D2_REASON_SYNTHETIC = "SYNTHETIC_EVIDENCE_CANNOT_VERIFY"
+D2_REASON_UNAUTHENTICATED = "DECLARED_EVIDENCE_NOT_AUTHENTICATED"
 D2_REASON_OBSERVATION = "OBSERVATION_ONLY_NOT_YET_AUTHORIZED"
 D2_REASON_EVIDENCE_MISSING = "EVIDENCE_MISSING"
 D2_REASON_ARTIFACT_MISSING = "EVIDENCE_ARTIFACT_MISSING"
@@ -1055,7 +1058,11 @@ def _evaluate_field(package: D2Package, spec: D2FieldSpec) -> D2FieldResult:
         return result(STATE_PENDING, "INVALID", reasons, digests)
     if package.fixture:
         return result(STATE_PENDING, "VALID", (D2_REASON_SYNTHETIC,), digests)
-    return result(STATE_VERIFIED, "VALID", (), digests)
+    # A text-only "OWNER_SIGNED" string is a claim, not authenticated evidence.
+    # Part C permits VERIFIED only once a trusted, external attestation boundary
+    # has authenticated the Owner artifact; this validator has no such boundary.
+    # Never silently promote a caller-authored string to assertion authority.
+    return result(STATE_PENDING, "VALID", (D2_REASON_UNAUTHENTICATED,), digests)
 
 
 def evaluate_d2_package(package_dir: str | Path) -> D2IntakeReport:
