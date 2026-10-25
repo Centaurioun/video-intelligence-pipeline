@@ -127,16 +127,20 @@ def _contains_parser_series(node: ast.AST, parser_names: set[str]) -> bool:
     return _reads_parser_series(node) or _contains_name(node, parser_names)
 
 
-def _dataflow_sets(tree: ast.AST) -> tuple[set[str], set[str]]:
-    """Return ``(tainted, parser_names)`` by a fail-closed def-use fixpoint.
+def _dataflow_sets(tree: ast.AST) -> tuple[set[str], set[str], set[str]]:
+    """Return ``(tainted, parser_names, field_set_names)`` by a fail-closed fixpoint.
 
     ``tainted`` names hold a value derived from a sealed measured fact (directly
     or through another alias); ``parser_names`` hold authenticated parser output
     (necessarily broader, and used only to allow measured↔parser validation
-    arithmetic).  A comprehension/loop target over tainted input is itself tainted.
+    arithmetic); ``field_set_names`` hold closed field-set declarations whose
+    members are fact keys, so iterating one yields fact-key names (a loop/comp
+    target over such a set is itself tainted).  A comprehension/loop target over
+    tainted input is itself tainted.
     """
     tainted: set[str] = set()
     parser_names: set[str] = set()
+    field_set_names: set[str] = set()
 
     def add(name: str, into: set[str]) -> bool:
         if name in into:
@@ -144,25 +148,51 @@ def _dataflow_sets(tree: ast.AST) -> tuple[set[str], set[str]]:
         into.add(name)
         return True
 
+    def is_field_set_declaration(node: ast.Assign) -> bool:
+        targets = [t for t in node.targets if isinstance(t, ast.Name) and t.id.isupper()]
+        if not targets:
+            return False
+        if _is_closed_field_set(node.value):
+            return any(
+                isinstance(sub, ast.Constant) and isinstance(sub.value, str)
+                and sub.value in _FACT_KEYS
+                for sub in ast.walk(node.value)
+            )
+        if isinstance(node.value, ast.BinOp) and isinstance(node.value.op, ast.BitOr):
+            return _contains_name(node.value, field_set_names)
+        return False
+
     changed = True
     while changed:
         changed = False
         for node in ast.walk(tree):
             targets: list[ast.AST] = []
             value: ast.AST | None = None
+            iter_all_caps = False
             if isinstance(node, ast.Assign):
                 targets, value = list(node.targets), node.value
+                if is_field_set_declaration(node):
+                    for target in targets:
+                        changed = add(target.id, field_set_names) or changed
             elif isinstance(node, (ast.AnnAssign, ast.NamedExpr)):
                 if node.value is not None:
                     targets, value = [node.target], node.value
             elif isinstance(node, (ast.For, ast.AsyncFor, ast.comprehension)):
                 targets, value = [node.target], node.iter
+                # A loop over a module-level constant may be yielding fact keys
+                # (e.g. iterating a field-set declaration); fail closed and treat
+                # the loop target as fact-derived.
+                iter_all_caps = isinstance(node.iter, ast.Name) and node.iter.id.isupper()
             elif isinstance(node, ast.withitem):
                 if node.optional_vars is not None:
                     targets, value = [node.optional_vars], node.context_expr
             if value is None:
                 continue
-            fact_value = _expr_derives_from_fact(value, tainted)
+            fact_value = (
+                _expr_derives_from_fact(value, tainted)
+                or _contains_name(value, field_set_names)
+                or iter_all_caps
+            )
             parser_value = _reads_parser_series(value) or _contains_name(value, parser_names)
             for target in targets:
                 for sub in ast.walk(target):
@@ -172,7 +202,7 @@ def _dataflow_sets(tree: ast.AST) -> tuple[set[str], set[str]]:
                         changed = add(sub.id, tainted) or changed
                     if parser_value:
                         changed = add(sub.id, parser_names) or changed
-    return tainted, parser_names
+    return tainted, parser_names, field_set_names
 
 
 _COLLECTION_CTORS = frozenset({"frozenset", "set", "tuple", "list", "dict"})
@@ -199,10 +229,11 @@ def _assert_measured_facts_never_nominal_rate_derived(module_name: str, source: 
     shapes a nominal-rate derivation takes -- unit-scaling arithmetic on a tainted
     value, subtraction of a tainted value, addition of a tainted value to anything
     that is not authenticated parser output, a nominal-rate token in the same
-    expression as a tainted value, dynamic construction of a fact key, or a fact
-    key literal used outside a recognised read/serialization role.  Aliases,
-    annotations, renames, and comments are all handled, so the two-step bypass the
-    previous line scanner accepted cannot survive a rename.
+    expression as a tainted value, dynamic construction of a fact key, iteration
+    over a module-level constant that may hold fact keys, or a fact key literal
+    used outside a recognised read/serialization role.  Aliases, annotations,
+    renames, and comments are all handled, so the two-step bypass the previous
+    line scanner accepted cannot survive a rename.
 
     It does not and cannot prove where a value came from.  Provenance rests on the
     sealed re-measurement in ``vip_fvs.source_snapshot`` and on the behavioral
@@ -216,7 +247,7 @@ def _assert_measured_facts_never_nominal_rate_derived(module_name: str, source: 
             f"{module_name}: source is not parseable as Python, refusing to certify it: {exc}"
         ) from exc
 
-    tainted, parser_names = _dataflow_sets(tree)
+    tainted, parser_names, field_set_names = _dataflow_sets(tree)
 
     # A fact key is only a fact key literal in a recognised role.  Anything else
     # (a variable assignment, getattr dispatch, ...) is refused rather than guessed.
@@ -645,6 +676,12 @@ def test_structural_gate_rejects_multi_step_aliased_nominal_rate_derivation() ->
         'measured_duration = facts["duration_ts"]\n'
         'bundle = {"v": measured_duration}\n'
         'endpoint = bundle["v"] * fps\n',
+        # Iterating the closed field-set must not launder the keys either.
+        'for key in _V2_ADDITIONAL_EVIDENCE_FIELDS:\n'
+        '    source_endpoint = facts[key] * fps\n',
+        'KEYS = frozenset({"duration_ts"})\n'
+        'for key in KEYS:\n'
+        '    source_endpoint = facts[key] * fps\n',
     ):
         with pytest.raises(AssertionError):
             _assert_measured_facts_never_nominal_rate_derived("synthetic.aliased", bad)
