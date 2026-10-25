@@ -556,6 +556,9 @@ class SourceSnapshotStore:
 
         Timing facts are recomputed from the retained snapshot. Caller-supplied PTS or
         stream metadata is never accepted as the measurement basis.
+
+        A-9 strict V1: a nonzero ``elst`` media time (presentation origin) is
+        refused as ``EDIT_LIST_ORIGIN_NOT_APPLIED``; it is never normalized.
         """
         self.verify(snapshot)
         if (type(selected_stream_index) is not int or selected_stream_index < 0
@@ -585,6 +588,7 @@ class SourceSnapshotStore:
         timescale = measured.get("media_timescale")
         stream_count = measured.get("stream_count")
         tail = measured.get("tail_duration_ticks")
+        origin = measured.get("presentation_origin_ticks")
         if (not isinstance(pts, tuple) or not pts
                 or any(type(tick) is not int for tick in pts)
                 or not isinstance(dts, tuple) or len(dts) != len(pts)
@@ -592,8 +596,11 @@ class SourceSnapshotStore:
                 or type(timescale) is not int or timescale <= 0
                 or type(stream_count) is not int or stream_count <= 0
                 or selected_stream_index >= stream_count
-                or type(tail) is not int or tail <= 0):
+                or type(tail) is not int or tail <= 0
+                or type(origin) is not int):
             raise _error("SNAPSHOT_TEMPORAL_FACTS_INVALID")
+        if origin != 0:
+            raise _error("EDIT_LIST_ORIGIN_NOT_APPLIED")
         if any(later <= earlier for earlier, later in zip(dts, dts[1:])):
             raise _error("SNAPSHOT_DECODE_TIMESTAMPS_INVALID")
         durations = tuple(b - a for a, b in zip(dts, dts[1:])) + (tail,)
