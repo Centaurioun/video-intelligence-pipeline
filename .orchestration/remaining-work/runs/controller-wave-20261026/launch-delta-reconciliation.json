@@ -1,0 +1,54 @@
+{
+  "schema_version": "remaining-work-launch-delta-reconciliation.v1",
+  "run_id": "controller-wave-20261026",
+  "base_sha": "02b7bb3b80aff301b657733155780b934fa70fba",
+  "source_launch_pack": ".orchestration/remaining-work/launch-packs/batch-006/manifest.json",
+  "source_launch_pack_generated_at": "d6309b247a4336c65484d00c3c5a530aa7c3fe64",
+  "reconciled_at_head": "02b7bb3b80aff301b657733155780b934fa70fba",
+  "roster_disposition": {
+    "batch-006": "PRESERVED_HISTORICAL_NOT_REPLAYABLE",
+    "batch-007": "GENERATED_EMPTY_NO_EXACT_PACKET_CURRENTLY_LAUNCHABLE"
+  },
+  "entries": [],
+  "candidate_dispositions": [
+    {
+      "task_id": "H3-A03",
+      "atlas_state_retained": "READY",
+      "launchable": false,
+      "reason": "A02 exact candidate is not an ancestor of the controller base and requires controlled materialization; the fresh thread create remains unresolved with no native ID, so a retry risks duplicate execution."
+    },
+    {
+      "task_id": "H3-B04",
+      "atlas_state_retained": "VERIFY_READY",
+      "launchable": false,
+      "reason": "Pinned candidate ancestry does not match the frozen launch base and its search source blob differs from the consumed contract. Focused current-main seam tests are not a substitute for exact-candidate verification."
+    },
+    {
+      "task_id": "H3-B05",
+      "atlas_state_retained": "READY",
+      "launchable": false,
+      "reason": "Frozen overlay branch/base and three consumed source fingerprints are stale against current main; the B04 candidate contract also differs. The 28 passing current-main tests establish present synthetic behavior only, not this packet's exact authority."
+    },
+    {
+      "task_id": "H3-C05",
+      "atlas_state_retained": "PLANNED",
+      "launchable": false,
+      "reason": "Hard dependencies C04 and B05 are not reconciled to an accepted candidate lineage."
+    }
+  ],
+  "wbs_review": {
+    "checked_product_subitems_changed": false,
+    "gate_acceptance_changed": false,
+    "checkbox_proposals": [],
+    "reason": "The observed test runs use synthetic/fake-engine fixtures or current-main source and do not prove real corpus execution, authentic provider runtime, human editorial evidence, or Gate acceptance."
+  },
+  "resource_review": {
+    "candidate_resource_class": "LIGHTWEIGHT_CPU_TEST",
+    "atlas_lease_limit": 16,
+    "simultaneous_read_only_preflights_observed": 2,
+    "heavy_or_model_resources_used": false,
+    "ownership_overlap": "NONE; no writers were authorized"
+  },
+  "canonical_main_merge": false,
+  "write_grants_issued": 0
+}

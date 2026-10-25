@@ -1,0 +1,221 @@
+{
+  "schema_version": "vip-portfolio-controller-ledger.v1",
+  "run_id": "controller-wave-20261026",
+  "status": "RECONCILED_NO_SAFE_LAUNCH",
+  "repository": "https://github.com/Centaurioun/video-intelligence-pipeline",
+  "canonical_main": {
+    "sha": "02b7bb3b80aff301b657733155780b934fa70fba",
+    "tree": "a5f21ff40cd1e40e94a29be41a2f08a12ee82d08",
+    "origin_main_observed_after_fetch": "02b7bb3b80aff301b657733155780b934fa70fba",
+    "local_main_observed_after_fetch": "02b7bb3b80aff301b657733155780b934fa70fba"
+  },
+  "controller_lane": {
+    "branch": "codex/portfolio-wave-20261026",
+    "worktree": "/Users/yusuf/.codex/worktrees/portfolio-wave-20261026/video-intelligence-pipeline",
+    "base_sha": "02b7bb3b80aff301b657733155780b934fa70fba",
+    "tree_at_start": "a5f21ff40cd1e40e94a29be41a2f08a12ee82d08",
+    "write_scope": [".orchestration/remaining-work/runs/controller-wave-20261026/"]
+  },
+  "workspace_preservation": {
+    "primary_checkout": "/Users/yusuf/Repos/video-intelligence-pipeline",
+    "branch": "integration/h3-a07-verified-adoption",
+    "head": "98ce26c71cb0776027a3431d18df27bedcb3ffff",
+    "dirty_entry_count_observed": 407,
+    "action": "PRESERVED_UNCHANGED",
+    "conflicting_local_control_plane_evidence": {
+      "atlas_and_progress_are_modified_or_untracked": true,
+      "controller_state_points_to_batch": "batch-008",
+      "local_atlas_declares_h3_b05": "VERIFIED",
+      "local_atlas_declares_h3_a03": "VERIFY_READY",
+      "local_controller_state": "NO_READY_H3_OWNER_BOUNDARIES_REMAIN",
+      "authority": "UNCOMMITTED_LOCAL_STATE; NOT ADOPTED INTO CANONICAL MAIN"
+    }
+  },
+  "wbs_crosswalk": [
+    {
+      "atlas_id": "H3-A03",
+      "product_scope": "Gate 0 Stage-B SignedImageProjection materialization; preparation-only software evidence",
+      "wbs_disposition": "G0.1.4 remains partial/open; no real experiment, D-2 acceptance, D-3 authority, or Gate promotion"
+    },
+    {
+      "atlas_id": "H3-B04",
+      "product_scope": "Gate 1 product-facing retrieval/local-semantic seam",
+      "wbs_disposition": "G1.2.4 remains unchecked/partial; no authentic V2 runtime or Gate B acceptance"
+    },
+    {
+      "atlas_id": "H3-B05",
+      "product_scope": "Gate 1 single-source local index/query orchestration",
+      "wbs_disposition": "G1.2.4 remains unchecked/partial; fake-engine tests do not establish authentic runtime completion"
+    },
+    {
+      "atlas_id": "H3-C05",
+      "product_scope": "Multi-source retrieval successor",
+      "wbs_disposition": "PLANNED; hard dependencies C04 and B05 prevent dispatch"
+    }
+  ],
+  "historical_batch_006": {
+    "generated_at_head": "d6309b247a4336c65484d00c3c5a530aa7c3fe64",
+    "disposition": "STALE_EXECUTION_ROSTER",
+    "stale_entries": ["H3-C02", "H3-E02"],
+    "current_atlas_candidate_entries": ["H3-A03", "H3-B04", "H3-B05"],
+    "reconciliation": "See launch-delta-reconciliation.json; do not replay batch-006."
+  },
+  "lanes": [
+    {
+      "task_id": "H3-A03",
+      "lane": "BUILD",
+      "native_create_client_id": "client-new-thread:6784877b-f12d-42c4-ba76-fa485b00f63c",
+      "native_thread_id": null,
+      "status": "CREATE_UNRESOLVED_NO_RETRY",
+      "reason": "No compatible client-thread resolver was exposed; inventory did not establish a native ID. Retrying could create a duplicate. No worker start, worktree binding, or writes observed.",
+      "base_sha_requested": "02b7bb3b80aff301b657733155780b934fa70fba",
+      "dependency": "H3-A02 candidate 49b62f27fa70f499fac3cab3c3c9dded1054bd2a (tree 88d420d9948929252dec740a4f0eeeca07d39856) is not an ancestor of the controller base; exact materialization is required before a build lane."
+    },
+    {
+      "task_id": "H3-B04",
+      "lane": "VERIFY",
+      "native_thread_id": "01a17536-942a-7540-a0e6-3e8fdc55b130",
+      "native_turn_id": "01a17536-9ee5-7461-ab6f-8e0dd702ba53",
+      "worktree": "/Users/yusuf/.codex/worktrees/6c3d/video-intelligence-pipeline",
+      "branch": "DETACHED",
+      "base_sha": "02b7bb3b80aff301b657733155780b934fa70fba",
+      "candidate_sha": "73959e08ce962d9d21d294b29a703afc69e54009",
+      "candidate_tree": "aeed9823c3adc66f8ce6c5d2b2f4bfc0fe4b04df",
+      "status": "BLOCKED_STALE_BASE_AND_CONTRACT",
+      "requested_model": "gpt-6-luna",
+      "requested_reasoning": "medium",
+      "effective_model_identity": "NOT_OBSERVED",
+      "findings": [
+        "Candidate is not descended from frozen overlay base d6309b247a4336c65484d00c3c5a530aa7c3fe64.",
+        "Candidate persistent-index search blob c6159ddd1ddecd79948c7a8d858b52bf2e505c87 differs from consumed contract f44443703acd5fa2be30b99460bd4dfaf8e2c9d2."
+      ],
+      "write_mode": "READ_ONLY",
+      "candidate_exact_test_receipt": "Historical 13-pass receipt cited by worker; not re-run on the exact candidate during this wave."
+    },
+    {
+      "task_id": "H3-B05",
+      "lane": "BUILD",
+      "native_thread_id": "01a17536-942a-7540-a0e6-3eb4c19c4f75",
+      "native_turn_ids": ["01a17536-9f6f-7531-a7b8-320c92ccb3a7", "01a17539-fc31-73b1-be2b-3dbce1a052d6"],
+      "worktree": "/Users/yusuf/.codex/worktrees/dae8/video-intelligence-pipeline",
+      "branch": "DETACHED",
+      "base_sha": "02b7bb3b80aff301b657733155780b934fa70fba",
+      "status": "BLOCKED_STALE_OVERLAY_AND_CONSUMED_CONTRACTS",
+      "requested_model": "gpt-6-luna",
+      "requested_reasoning": "medium",
+      "effective_model_identity": "NOT_OBSERVED",
+      "findings": [
+        "Overlay expects base d6309b247a4336c65484d00c3c5a530aa7c3fe64 and branch execution/h3-b05-batch-006-20261003; worker checkout was detached at canonical main.",
+        "Current main coordinator blob 1696b31afc58d83269389f025759b2ef7dba7670 differs from consumed a4ed02c92cb03aa4e56ab600e34f4f1cb4fc416e.",
+        "Current main retrieval_adapter blob 0f0268d83da4ff6c06c45ad54d85070071d6e155 differs from consumed 348bf9979e5c2e0a77e338e7cb5ff84910db2ad6.",
+        "Current main CLI blob c1d0581734ba3bb58248739cd8b8a5524079b507 differs from consumed 821bcd239baa60d5feae77bf55db2aa8489a07c3.",
+        "Semantic-index and resource-policy fingerprints match, but the B04 candidate contract does not match this candidate's consumed retrieval seam."
+      ],
+      "write_mode": "READ_ONLY_PREFLIGHT_ONLY",
+      "current_main_focused_test": {
+        "command": "PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=experiments:src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest -p no:cacheprovider -q tests/vip_fvs/integration/test_product_index_query.py",
+        "result": "28 passed in 0.29s",
+        "tested_sha": "02b7bb3b80aff301b657733155780b934fa70fba",
+        "test_blob": "2fa63118647fc733e191e3878f7bdc3c326e2376"
+      }
+    },
+    {
+      "task_id": "H3-C05",
+      "lane": "READ_ONLY_SUCCESSOR_INSPECTION",
+      "native_thread_id": null,
+      "status": "NOT_DISPATCHED_HARD_DEPENDENCIES_NOT_SATISFIED",
+      "dependencies": ["H3-C04 VERIFIED", "H3-B05 VERIFIED"],
+      "current_main_focused_test": {
+        "command": "PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=experiments:src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest -p no:cacheprovider -q tests/vip_fvs/integration/test_multi_source_retrieval.py",
+        "result": "11 passed in 0.15s",
+        "tested_sha": "02b7bb3b80aff301b657733155780b934fa70fba",
+        "source_blob": "0e0487815de35efb4050bde6577c6db324148c2e",
+        "test_blob": "cd741a5aa16fda3c6551f082ab95fee16c0c9865"
+      }
+    }
+  ],
+  "actual_overlap": {
+    "observed": true,
+    "concurrent_native_turns": [
+      "01a17536-9ee5-7461-ab6f-8e0dd702ba53",
+      "01a17536-9f6f-7531-a7b8-320c92ccb3a7"
+    ],
+    "start_epoch_seconds": 1792967876,
+    "completion_epoch_seconds": {
+      "01a17536-9ee5-7461-ab6f-8e0dd702ba53": 1792967922,
+      "01a17536-9f6f-7531-a7b8-320c92ccb3a7": 1792967901
+    },
+    "a03_overlap": "NOT_OBSERVED"
+  },
+  "resource_leases": {
+    "LIGHTWEIGHT_CPU_TEST": {
+      "atlas_limit": 16,
+      "observed_parallel_native_preflights": 2,
+      "heavy_resource_use": "NONE"
+    }
+  },
+  "current_main_verification": [
+    {
+      "task": "A03 evidence projection",
+      "command": "PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=experiments:src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest -p no:cacheprovider -q tests/gate0/unit/test_evidence_projection.py",
+      "result": "151 passed in 176.19s",
+      "sha": "02b7bb3b80aff301b657733155780b934fa70fba",
+      "source_blob": "a4c00ba984d0950a0686a6fbcc0bd8ef28598ce2",
+      "test_blob": "b6fd06d73d8ef9984d105402793598a7b160e052"
+    },
+    {
+      "task": "B04 retrieval seam unit suite",
+      "command": "PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=experiments:src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest -p no:cacheprovider -q tests/vip_fvs/unit/test_retrieval_adapter.py tests/vip_fvs/unit/test_local_semantic.py tests/vip_fvs/unit/test_semantic_index.py",
+      "result": "13 passed in 0.10s",
+      "sha": "02b7bb3b80aff301b657733155780b934fa70fba"
+    }
+  ],
+  "repository_verification": {
+    "atlas_and_empty_launch_pack": {
+      "command": "PYTHONPATH=src:experiments /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python scripts/verify-remaining-work-atlas.py --root . --launch-pack .orchestration/remaining-work/launch-packs/batch-007/manifest.json",
+      "result": "PASS; ATLAS-VERIFY status=PASS",
+      "exit_code": 0
+    },
+    "workspace_verifier": {
+      "command": "bash scripts/verify-workspace.sh",
+      "result": "FAIL with 3 failures; secret scan PASS; development source authorization DISABLED_BY_OWNER",
+      "exit_code": 1,
+      "failures": [
+        "local branch is not main (expected on this isolated execution branch)",
+        "reference-pack source/map integrity check failed (worktree input condition; pristine-base comparison not run)",
+        "prototype .env.local is absent or not ignored (worktree input condition; pristine-base comparison not run)"
+      ],
+      "tracked_credential_file": "NOT_FOUND"
+    },
+    "workspace_verifier_on_pristine_base": "NOT_RUN during this wave; these failures are reported as observed, not certified as baseline-only"
+  },
+  "launch_delta": {
+    "eligible_roots": [],
+    "held_tasks": {
+      "H3-A03": "Do not duplicate unresolved create; exact A02 materialization and launch overlay reconciliation required.",
+      "H3-B04": "Exact historical candidate/overlay ancestry and consumed search-contract mismatch unresolved.",
+      "H3-B05": "Consumed coordinator/retrieval/CLI contracts and assigned base/branch stale; B04 hard dependency candidate mismatch unresolved.",
+      "H3-C05": "Hard C04 and B05 dependencies not verified against this candidate lineage."
+    },
+    "batch_006_replay": false,
+    "new_workers_dispatched": 0,
+    "write_grants_issued": 0,
+    "product_source_changes": 0,
+    "prs_created": 0
+  },
+  "wbs_checkbox_proposals": [],
+  "gate_boundaries": {
+    "gate0_real_experiment": "NOT_RUN",
+    "gate0_d3": "NOT_AUTHORIZED",
+    "gate1_authentic_v2_runtime": "NOT_OBSERVED",
+    "gate1_gate_b": "NO_GO_BLOCKED",
+    "gate3_a7_positive_mapping": "PENDING",
+    "gate_promotion": "NOT_AUTHORIZED"
+  },
+  "handoff": {
+    "next_action": "Resolve the local-vs-canonical controller-state conflict under an authorized exact task packet; materialize exact A02 and reconcile B04/B05 contracts before any fresh writes.",
+    "no_background_scheduler": true,
+    "canonical_main_merge": false,
+    "execution_branch_remote_sync": "NOT_OBSERVED; no push attempted"
+  }
+}
