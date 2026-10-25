@@ -66,6 +66,10 @@ def n4a_lineage(tmp_path, monkeypatch):
         return subprocess.run(("git", *args), cwd=root, env=env, input=input, check=True,
                               stdout=subprocess.PIPE, stderr=subprocess.PIPE).stdout.decode().strip()
     git("init", "-q")
+    # Repo-local identity keeps anchor subprocesses hermetic: the anchor runs Git
+    # with a scrubbed env, so host/user identity auto-detection must not be needed.
+    git("config", "user.name", "test")
+    git("config", "user.email", "test@example.invalid")
     git("checkout", "-q", "-b", "main")
     (root / "controller.json").write_bytes(b"{}")
     git("add", "controller.json")
