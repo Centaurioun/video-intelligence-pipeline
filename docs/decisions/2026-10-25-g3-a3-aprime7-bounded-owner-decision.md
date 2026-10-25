@@ -53,3 +53,14 @@ Result: **20 body keys + `evidence_sha256` = 21 total evidence keys**, closed ex
 Follow `docs/superpowers/plans/2026-10-25-g3-a3-aprime7-snapshot-v2-implementation.md` **after plan review** in a distinct exclusive-writer worktree. TDD RED→GREEN against generated disposable ISO-BMFF fixtures; verified compatibility, negative mutations, relevant full suites and PR CI. Commit to an isolated source branch and open a PR; do **not** auto-merge into canonical main. Keep the two independently running Owner-launched Gate-3 A-7 and Gate-0 preparation lanes untouched.
 
 **Six-cycle disposition:** live source/contract evidence → owner authority delta → three alternatives (A′-7 selected; six-field A′ narrower; separate-artifact B deferred) → bounded plan → adversarial v1/PTS/AST tests → independently verified PR before any integration claim.
+
+## Addendum 2026-10-25 (label-only clarification; approved text above unchanged)
+
+This addendum corrects an identifier alias introduced after this decision was recorded. It changes no
+authorization, no schema and no behaviour.
+
+- The decision item labelled `A-12/IT-6` above is the **terminal-duration / stream-tail policy question**, whose canonical governing identifier is **`IT-6 (G-4)`** (design `:394`; authority matrix verdict (c), `PENDING`).
+- **`A-12`** in the design §17 / authority-matrix numbering is a *different* item: consumption-time re-verification of composed evidence (IT-5) plus the Dv-13 rule that composition never hands `refine()` a non-member end. `A-12` is **not** renumbered and is **not** the tail policy.
+- The third `xfail(strict=True)` referenced above is the **`DC-BIND`** tripwire (`tests/vip_fvs/adversarial/test_temporal_evidence_v1_matrix.py:376-400`); it remains deliberately RED.
+- Lane-C owner items are referenced as `LC-A-*` to avoid collision with the C′ matrix `A-1…A-12` numbering.
+- The disposition packet for `IT-6` is `docs/decisions/2026-10-25-g3-g4-terminal-tail-disposition.md`. Nothing above is relaxed by it: strict V1 origin-zero stays in force, the v2 `"MISMATCH"` status remains **sealed and not automatically refused**, and no tail acceptance is authorized here.
