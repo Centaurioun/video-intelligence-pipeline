@@ -24,15 +24,20 @@ Because ``build_mp4``/``stts`` deltas are exactly the decode-order sample deltas
 that predicate reduces to ``len(set(sample_deltas)) > 1`` and is blind to any
 ``ctts`` composition offsets that change the *presentation* tick spacing.
 
-The tests below are of two kinds:
+The tests below are of three kinds:
 
 1. **Measurement evidence (green).** Exact integer vectors measured from synthetic
    ISO-BMFF fixtures, both interval sets, and the two agreement controls.
-2. **RED capture (``xfail(strict=True)``).** The corrected, presentation-basis
-   expectation. These fail today (the current predicate never refuses the
-   decode-only declaration) and become ``XPASS(strict)`` failures the moment the
-   predicate is fixed -- the intended tripwire. The fix itself is PENDING A-3 and
-   is deliberately not implemented here.
+2. **Corrected presentation-basis expectation (green, schema v2).** IT-2 is now
+   implemented by the additive ``SourceSnapshotStore.bind_temporal_authority_v2``
+   entry point (Owner-approved bounded A′-7 decision D-1..D-3), which classifies
+   VFR from measured presentation PTS deltas only.  These assertions were captured
+   as ``xfail(strict=True)`` while the correction was PENDING A-3/IT-2; they are now
+   satisfied and must stay satisfied.
+3. **Historical v1 refusal (green, preserved).** The schema-v1 entry point keeps its
+   decode-order predicate byte-for-byte.  Under the same fixtures it still refuses
+   the presentation-correct declaration and binds the decode-order one.  That
+   historical behavior is preserved deliberately and must not be "fixed" for v1.
 
 All input bytes are synthetic and deterministic (``gate3.fixturegen.build_mp4``);
 no real media, network, model, or ffmpeg dependency is involved.
@@ -65,12 +70,6 @@ CASE_II_OFFSETS = (0, 50, -40, 0)
 # Agreement controls: no composition offsets, so both bases must agree.
 CFR_DELTAS = (40, 40, 40, 40)
 VFR_DELTAS = (30, 50, 40, 40)
-
-RED_REASON = (
-    "A-3/IT-2 PENDING: v1 snapshot VFR predicate is decode-order-based; "
-    "presentation-basis VFR cannot ship in schema_version 1"
-)
-
 
 def _fixture_bytes(*, sample_deltas, ctts_offsets=None) -> bytes:
     return build_mp4(
@@ -242,19 +241,17 @@ def test_control_agreeing_declarations_bind_and_persist_declaration(
 
 
 # ---------------------------------------------------------------------------
-# RED capture: the corrected presentation-basis expectation (PENDING A-3).
+# IT-2 correction: presentation PTS deltas govern schema-v2 VFR classification.
 # ---------------------------------------------------------------------------
 
 
-@pytest.mark.xfail(strict=True, reason=RED_REASON)
-def test_presentation_basis_vfr_must_govern_when_decode_basis_is_cfr(tmp_path: Path) -> None:
-    """A declaration that only agrees with decode order must not bind.
+def test_presentation_basis_vfr_governs_when_decode_basis_is_cfr(tmp_path: Path) -> None:
+    """A declaration that only agrees with decode order must not bind in v2.
 
     Measured facts: decode intervals ``(40,40,40,40)`` (CFR) but presentation
-    intervals ``(60,40,20,40)`` (VFR).  Under Root G section 3.5 the binding must
-    classify VFR from presentation ticks, so ``declared_vfr=False`` must be
-    refused and ``declared_vfr=True`` must be accepted.  Today the decode-order
-    predicate accepts ``False`` and refuses ``True``.
+    intervals ``(60,40,20,40)`` (VFR).  Root G section 3.5 requires the binding to
+    classify VFR from presentation ticks, so ``declared_vfr=False`` is refused and
+    ``declared_vfr=True`` binds -- in the additive schema-v2 entry point.
     """
     blob = _fixture_bytes(sample_deltas=CASE_I_DELTAS, ctts_offsets=CASE_I_OFFSETS)
     facts = _measure(blob)
@@ -262,38 +259,88 @@ def test_presentation_basis_vfr_must_govern_when_decode_basis_is_cfr(tmp_path: P
     assert _is_vfr(_decode_basis_intervals(facts)) is False
     assert _is_vfr(_presentation_basis_intervals(facts)) is True
 
-    store, snapshot = _capture(tmp_path, blob, name="red-presentation-vfr")
+    store, snapshot = _capture(tmp_path, blob, name="presentation-vfr")
     with pytest.raises(SourceSnapshotError, match="SNAPSHOT_VFR_DECLARATION_MISMATCH"):
-        store.bind_temporal_authority(
+        store.bind_temporal_authority_v2(
             snapshot,
             selected_stream_index=0,
             declared_vfr=False,
             declared_reordering=True,
         )
-    binding = store.bind_temporal_authority(
+    binding = store.bind_temporal_authority_v2(
         snapshot,
         selected_stream_index=0,
         declared_vfr=True,
         declared_reordering=True,
     )
     assert binding.declared_vfr is True
+    assert binding.as_evidence()["schema_version"] == 2
+    assert binding.pts_ticks == facts["pts_ticks"] == (0, 60, 100, 120)
+    assert binding.dts_ticks == facts["dts_ticks"] == (0, 40, 80, 120)
+    assert binding.composition_offsets == CASE_I_OFFSETS
 
 
-@pytest.mark.xfail(strict=True, reason=RED_REASON)
-def test_presentation_basis_cfr_must_govern_when_decode_basis_is_vfr(tmp_path: Path) -> None:
+def test_presentation_basis_cfr_governs_when_decode_basis_is_vfr(tmp_path: Path) -> None:
     """The symmetric direction: presentation CFR must not inherit decode-order VFR.
 
     Measured facts: decode intervals ``(30,50,40,40)`` (VFR) but presentation
-    intervals ``(40,40,40,40)`` (CFR).  ``declared_vfr=True`` must be refused and
-    ``declared_vfr=False`` accepted.  Today the decode-order predicate does the
-    opposite.
+    intervals ``(40,40,40,40)`` (CFR).  ``declared_vfr=True`` is refused and
+    ``declared_vfr=False`` binds in schema v2.
     """
     blob = _fixture_bytes(sample_deltas=CASE_II_DELTAS, ctts_offsets=CASE_II_OFFSETS)
     facts = _measure(blob)
     assert _is_vfr(_decode_basis_intervals(facts)) is True
     assert _is_vfr(_presentation_basis_intervals(facts)) is False
 
-    store, snapshot = _capture(tmp_path, blob, name="red-presentation-cfr")
+    store, snapshot = _capture(tmp_path, blob, name="presentation-cfr")
+    with pytest.raises(SourceSnapshotError, match="SNAPSHOT_VFR_DECLARATION_MISMATCH"):
+        store.bind_temporal_authority_v2(
+            snapshot,
+            selected_stream_index=0,
+            declared_vfr=True,
+            declared_reordering=True,
+        )
+    binding = store.bind_temporal_authority_v2(
+        snapshot,
+        selected_stream_index=0,
+        declared_vfr=False,
+        declared_reordering=True,
+    )
+    assert binding.declared_vfr is False
+    assert binding.as_evidence()["schema_version"] == 2
+    assert binding.pts_ticks == facts["pts_ticks"] == (0, 40, 80, 120)
+    assert binding.dts_ticks == facts["dts_ticks"] == (0, 30, 80, 120)
+    assert binding.composition_offsets == CASE_II_OFFSETS
+
+
+# ---------------------------------------------------------------------------
+# Historical v1 refusal behavior is preserved, not "fixed".
+# ---------------------------------------------------------------------------
+
+
+def test_legacy_v1_predicate_still_uses_decode_order_and_tail(tmp_path: Path) -> None:
+    """Schema v1 keeps its historical decode-order VFR predicate byte-for-byte.
+
+    ``bind_temporal_authority`` must remain usable by existing v1 consumers, so it
+    still classifies from ``dts`` deltas plus the last ``stts`` delta.  Under case
+    (i) that means the decode-only declaration binds and the presentation-correct
+    declaration is refused; a future v2-only consumer refuses v1 explicitly under
+    its own PENDING A-5 refusal-code decision.
+    """
+    blob = _fixture_bytes(sample_deltas=CASE_I_DELTAS, ctts_offsets=CASE_I_OFFSETS)
+    facts = _measure(blob)
+    assert _is_vfr(_decode_basis_intervals(facts)) is False
+    assert _is_vfr(_presentation_basis_intervals(facts)) is True
+
+    store, snapshot = _capture(tmp_path, blob, name="legacy-v1-decode-basis")
+    legacy = store.bind_temporal_authority(
+        snapshot,
+        selected_stream_index=0,
+        declared_vfr=False,
+        declared_reordering=True,
+    )
+    assert legacy.declared_vfr is False
+    assert legacy.as_evidence()["schema_version"] == 1
     with pytest.raises(SourceSnapshotError, match="SNAPSHOT_VFR_DECLARATION_MISMATCH"):
         store.bind_temporal_authority(
             snapshot,
@@ -301,10 +348,7 @@ def test_presentation_basis_cfr_must_govern_when_decode_basis_is_vfr(tmp_path: P
             declared_vfr=True,
             declared_reordering=True,
         )
-    binding = store.bind_temporal_authority(
-        snapshot,
-        selected_stream_index=0,
-        declared_vfr=False,
-        declared_reordering=True,
-    )
-    assert binding.declared_vfr is False
+    # The v1 receipt still verifies: the historical behavior is internally consistent.
+    assert store.verify_temporal_authority(
+        snapshot, legacy.as_evidence()
+    ).as_evidence() == legacy.as_evidence()

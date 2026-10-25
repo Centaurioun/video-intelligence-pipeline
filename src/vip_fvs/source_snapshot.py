@@ -90,8 +90,101 @@ class VerifiedSourceTemporalBinding:
         return body
 
 
+@dataclass(frozen=True)
+class VerifiedSourceTemporalBindingV2:
+    """Schema-v2 measured temporal identity for one verified source snapshot.
+
+    Owner-approved bounded A'-7 decision D-1/D-2: this is an additive receipt.  It
+    keeps the whole historical v1 body and seals exactly seven additional measured
+    container facts measured from the retained snapshot bytes, including signed
+    per-sample composition offsets aligned one-to-one with the decode-order
+    enumeration.  Declarations are never measurements: VFR is classified from the
+    measured presentation deltas only.
+    """
+
+    snapshot_id: str
+    snapshot_manifest_sha256: str
+    source_revision_id: str
+    source_sha256: str
+    source_byte_count: int
+    selected_stream_index: int
+    stream_count: int
+    timebase_num: int
+    timebase_den: int
+    pts_ticks: tuple[int, ...]
+    dts_ticks: tuple[int, ...]
+    declared_vfr: bool
+    declared_reordering: bool
+    duration_ts: int
+    duration_consistency: str
+    tail_duration_ticks: int
+    presentation_origin_ticks: int
+    stream_handler: str
+    stream_identity_derivation: str
+    composition_offsets: tuple[int, ...]
+    evidence_sha256: str
+
+    def as_evidence(self) -> dict[str, Any]:
+        body = {
+            "schema_version": 2,
+            "snapshot_id": self.snapshot_id,
+            "snapshot_manifest_sha256": self.snapshot_manifest_sha256,
+            "source_revision_id": self.source_revision_id,
+            "source_sha256": self.source_sha256,
+            "source_byte_count": self.source_byte_count,
+            "selected_stream_index": self.selected_stream_index,
+            "stream_count": self.stream_count,
+            "timebase": {"num": self.timebase_num, "den": self.timebase_den},
+            "pts_ticks": list(self.pts_ticks),
+            "dts_ticks": list(self.dts_ticks),
+            "declared_vfr": self.declared_vfr,
+            "declared_reordering": self.declared_reordering,
+            "duration_ts": self.duration_ts,
+            "duration_consistency": self.duration_consistency,
+            "tail_duration_ticks": self.tail_duration_ticks,
+            "presentation_origin_ticks": self.presentation_origin_ticks,
+            "stream_handler": self.stream_handler,
+            "stream_identity_derivation": self.stream_identity_derivation,
+            "composition_offsets": list(self.composition_offsets),
+        }
+        body["evidence_sha256"] = self.evidence_sha256
+        return body
+
+
 def _error(code: str) -> SourceSnapshotError:
     return SourceSnapshotError(code)
+
+
+_V1_EVIDENCE_FIELDS = frozenset({
+    "schema_version", "snapshot_id", "snapshot_manifest_sha256", "source_revision_id",
+    "source_sha256", "source_byte_count", "selected_stream_index", "stream_count",
+    "timebase", "pts_ticks", "dts_ticks", "declared_vfr", "declared_reordering",
+    "evidence_sha256",
+})
+
+# Owner-approved bounded A'-7 decision D-2: exactly seven additional measured
+# container facts, and nothing else, extend the v1 body.  The frame-count fact the
+# parser also reports stays excluded because it is derivable from the enumeration.
+_V2_ADDITIONAL_EVIDENCE_FIELDS = frozenset({
+    "duration_ts",
+    "duration_consistency",
+    "tail_duration_ticks",
+    "presentation_origin_ticks",
+    "stream_handler",
+    "stream_identity_derivation",
+    "composition_offsets",
+})
+
+_V2_EVIDENCE_FIELDS = _V1_EVIDENCE_FIELDS | _V2_ADDITIONAL_EVIDENCE_FIELDS
+
+_DURATION_CONSISTENCY_STATES = ("MATCH", "MISMATCH")
+
+# D-2: the only stream handler admissible for a timing-bearing video trak.
+_VIDEO_STREAM_HANDLER = "vide"
+
+
+def _canonical_json(value: Any) -> str:
+    return json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
 
 
 def _positive_limit(value: int, name: str) -> int:
@@ -646,17 +739,184 @@ class SourceSnapshotStore:
             evidence_sha256=evidence_sha256,
         )
 
+    def bind_temporal_authority_v2(
+        self,
+        snapshot: VerifiedSourceSnapshot,
+        *,
+        selected_stream_index: int,
+        declared_vfr: bool,
+        declared_reordering: bool,
+    ) -> VerifiedSourceTemporalBindingV2:
+        """Measure and bind schema-v2 temporal authority from the retained snapshot.
+
+        Owner-approved bounded A'-7: this additive entry point keeps the exact v1
+        call contract and measures every temporal fact itself.  No caller-supplied
+        position, duration, composition, or stream metadata is accepted, and the
+        retained bytes are digest-verified before and after measurement.
+
+        A-9 strict V1 still holds: a nonzero edit-list presentation origin is
+        refused as ``EDIT_LIST_ORIGIN_NOT_APPLIED`` and is never normalized.
+
+        VFR is classified from the measured presentation deltas only.  The
+        duration/presentation disagreement is sealed as a measured fact; deciding
+        it is the separately authorized A-12 policy and is not implemented here.
+        """
+        self.verify(snapshot)
+        if (type(selected_stream_index) is not int or selected_stream_index < 0
+                or type(declared_vfr) is not bool
+                or type(declared_reordering) is not bool
+                or type(snapshot.source_revision_id) is not str
+                or not snapshot.source_revision_id.strip()):
+            raise _error("SNAPSHOT_TEMPORAL_DECLARATION_INVALID")
+        try:
+            from gate3.container import parse_iso_bmff_timing_bytes
+
+            raw = _read_snapshot_bytes(
+                snapshot.snapshot_path, limit=snapshot.max_source_bytes,
+            )
+            _validate_iso_bmff_timing_bounds(raw)
+            measured = parse_iso_bmff_timing_bytes(
+                raw, selected_stream_index=selected_stream_index,
+            )
+        except (OSError, ValueError, struct.error) as exc:
+            raise _error("SNAPSHOT_TEMPORAL_MEASUREMENT_REFUSED") from exc
+        if measured.get("source_bytes_sha256") != snapshot.sha256:
+            raise _error("SNAPSHOT_TEMPORAL_DIGEST_MISMATCH")
+        if measured.get("stream_index") != selected_stream_index:
+            raise _error("SNAPSHOT_TEMPORAL_STREAM_MISMATCH")
+        pts = measured.get("pts_ticks")
+        dts = measured.get("dts_ticks")
+        timescale = measured.get("media_timescale")
+        stream_count = measured.get("stream_count")
+        tail = measured.get("tail_duration_ticks")
+        origin = measured.get("presentation_origin_ticks")
+        duration = measured.get("duration_ts")
+        consistency = measured.get("duration_consistency")
+        handler = measured.get("stream_handler")
+        identity = measured.get("stream_identity_derivation")
+        offsets = measured.get("composition_offsets")
+        if (not isinstance(pts, tuple) or not pts
+                or any(type(tick) is not int for tick in pts)
+                or not isinstance(dts, tuple) or len(dts) != len(pts)
+                or any(type(tick) is not int for tick in dts)
+                or type(timescale) is not int or timescale <= 0
+                or type(stream_count) is not int or stream_count <= 0
+                or selected_stream_index >= stream_count
+                or type(tail) is not int or tail <= 0
+                or type(origin) is not int
+                or type(duration) is not int or duration < 0
+                or type(consistency) is not str
+                or consistency not in _DURATION_CONSISTENCY_STATES
+                or handler != _VIDEO_STREAM_HANDLER
+                or not isinstance(identity, str) or not identity.strip()
+                or not isinstance(offsets, tuple) or len(offsets) != len(dts)
+                or any(type(offset) is not int for offset in offsets)):
+            raise _error("SNAPSHOT_TEMPORAL_FACTS_INVALID")
+        # The consistency label is a derived comparison, never an independent
+        # observation: it must agree with the measured duration and presentation span.
+        expected_consistency = "MATCH" if duration == pts[-1] + tail else "MISMATCH"
+        if consistency != expected_consistency:
+            raise _error("SNAPSHOT_TEMPORAL_FACTS_INVALID")
+        # Signed composition is exact in decode order and preserves duplicate
+        # presentation ticks; no set, dedupe, or nominal-rate reconstruction.
+        composed = tuple(sorted(tick + offset for tick, offset in zip(dts, offsets)))
+        if composed != pts:
+            raise _error("SNAPSHOT_TEMPORAL_FACTS_INVALID")
+        if origin != 0:
+            raise _error("EDIT_LIST_ORIGIN_NOT_APPLIED")
+        if any(later <= earlier for earlier, later in zip(dts, dts[1:])):
+            raise _error("SNAPSHOT_DECODE_TIMESTAMPS_INVALID")
+        presentation_deltas = tuple(later - earlier for earlier, later in zip(pts, pts[1:]))
+        observed_vfr = len(set(presentation_deltas)) > 1
+        observed_reordering = pts != dts
+        if declared_vfr != observed_vfr:
+            raise _error("SNAPSHOT_VFR_DECLARATION_MISMATCH")
+        if declared_reordering != observed_reordering:
+            raise _error("SNAPSHOT_REORDERING_DECLARATION_MISMATCH")
+        self.verify(snapshot)
+        body = {
+            "schema_version": 2,
+            "snapshot_id": snapshot.snapshot_path.parent.name,
+            "snapshot_manifest_sha256": snapshot.manifest_sha256,
+            "source_revision_id": snapshot.source_revision_id,
+            "source_sha256": snapshot.sha256,
+            "source_byte_count": snapshot.byte_count,
+            "selected_stream_index": selected_stream_index,
+            "stream_count": stream_count,
+            "timebase": {"num": 1, "den": timescale},
+            "pts_ticks": list(pts),
+            "dts_ticks": list(dts),
+            "declared_vfr": declared_vfr,
+            "declared_reordering": declared_reordering,
+            "duration_ts": duration,
+            "duration_consistency": consistency,
+            "tail_duration_ticks": tail,
+            "presentation_origin_ticks": origin,
+            "stream_handler": handler,
+            "stream_identity_derivation": identity,
+            "composition_offsets": list(offsets),
+        }
+        evidence_sha256 = hashlib.sha256(_canonical_json(body).encode("utf-8")).hexdigest()
+        return VerifiedSourceTemporalBindingV2(
+            snapshot_id=body["snapshot_id"],
+            snapshot_manifest_sha256=snapshot.manifest_sha256,
+            source_revision_id=snapshot.source_revision_id,
+            source_sha256=snapshot.sha256,
+            source_byte_count=snapshot.byte_count,
+            selected_stream_index=selected_stream_index,
+            stream_count=stream_count,
+            timebase_num=1,
+            timebase_den=timescale,
+            pts_ticks=pts,
+            dts_ticks=dts,
+            declared_vfr=declared_vfr,
+            declared_reordering=declared_reordering,
+            duration_ts=duration,
+            duration_consistency=consistency,
+            tail_duration_ticks=tail,
+            presentation_origin_ticks=origin,
+            stream_handler=handler,
+            stream_identity_derivation=identity,
+            composition_offsets=offsets,
+            evidence_sha256=evidence_sha256,
+        )
+
     def verify_temporal_authority(
         self, snapshot: VerifiedSourceSnapshot, evidence: Any,
+    ) -> VerifiedSourceTemporalBinding | VerifiedSourceTemporalBindingV2:
+        """Recompute and compare a temporal binding before a consumer uses it.
+
+        Owner-approved bounded A'-7 D-3: the receipt's version pins the measurement
+        and the closed field set.  Versions are dispatched *before* any
+        version-specific field gate, so a v1 receipt relabelled as v2 can never be
+        silently upgraded, and a v2 receipt can never be downgraded to v1.
+        """
+        if not isinstance(evidence, dict) or "schema_version" not in evidence:
+            raise _error("SNAPSHOT_TEMPORAL_EVIDENCE_FIELDS_INVALID")
+        version = evidence["schema_version"]
+        if type(version) is not int:
+            # Historical type-layer refusal is preserved for a malformed version label.
+            raise _error("SNAPSHOT_TEMPORAL_EVIDENCE_TYPES_INVALID")
+        if version == 1:
+            binding = self._verify_temporal_evidence_v1(snapshot, evidence)
+        elif version == 2:
+            if set(evidence) == _V1_EVIDENCE_FIELDS:
+                # A v1 receipt with only its version label changed is not v2 evidence.
+                raise _error("SNAPSHOT_TEMPORAL_EVIDENCE_BINDING_MISMATCH")
+            binding = self._verify_temporal_evidence_v2(snapshot, evidence)
+        else:
+            if set(evidence) == _V1_EVIDENCE_FIELDS:
+                raise _error("SNAPSHOT_TEMPORAL_EVIDENCE_BINDING_MISMATCH")
+            raise _error("SNAPSHOT_TEMPORAL_EVIDENCE_FIELDS_INVALID")
+        if _canonical_json(binding.as_evidence()) != _canonical_json(evidence):
+            raise _error("SNAPSHOT_TEMPORAL_EVIDENCE_BINDING_MISMATCH")
+        return binding
+
+    def _verify_temporal_evidence_v1(
+        self, snapshot: VerifiedSourceSnapshot, evidence: dict[str, Any],
     ) -> VerifiedSourceTemporalBinding:
-        """Recompute and compare a temporal binding before a consumer uses it."""
-        required = {
-            "schema_version", "snapshot_id", "snapshot_manifest_sha256", "source_revision_id",
-            "source_sha256", "source_byte_count", "selected_stream_index", "stream_count",
-            "timebase", "pts_ticks", "dts_ticks", "declared_vfr", "declared_reordering",
-            "evidence_sha256",
-        }
-        if not isinstance(evidence, dict) or set(evidence) != required:
+        """Schema-v1 field/type/declaration gates plus a v1 re-measurement."""
+        if set(evidence) != _V1_EVIDENCE_FIELDS:
             raise _error("SNAPSHOT_TEMPORAL_EVIDENCE_FIELDS_INVALID")
         if (type(evidence.get("schema_version")) is not int
                 or type(evidence.get("selected_stream_index")) is not int
@@ -672,16 +932,49 @@ class SourceSnapshotStore:
             raise _error("SNAPSHOT_TEMPORAL_EVIDENCE_TYPES_INVALID")
         if type(evidence.get("declared_vfr")) is not bool or type(evidence.get("declared_reordering")) is not bool:
             raise _error("SNAPSHOT_TEMPORAL_EVIDENCE_DECLARATION_INVALID")
-        binding = self.bind_temporal_authority(
+        return self.bind_temporal_authority(
             snapshot,
             selected_stream_index=evidence.get("selected_stream_index"),
             declared_vfr=evidence["declared_vfr"],
             declared_reordering=evidence["declared_reordering"],
         )
-        canonical = lambda value: json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
-        if canonical(binding.as_evidence()) != canonical(evidence):
-            raise _error("SNAPSHOT_TEMPORAL_EVIDENCE_BINDING_MISMATCH")
-        return binding
+
+    def _verify_temporal_evidence_v2(
+        self, snapshot: VerifiedSourceSnapshot, evidence: dict[str, Any],
+    ) -> VerifiedSourceTemporalBindingV2:
+        """Schema-v2 closed field/type/declaration gates plus a v2 re-measurement."""
+        if set(evidence) != _V2_EVIDENCE_FIELDS:
+            raise _error("SNAPSHOT_TEMPORAL_EVIDENCE_FIELDS_INVALID")
+        pts = evidence.get("pts_ticks")
+        dts = evidence.get("dts_ticks")
+        offsets = evidence.get("composition_offsets")
+        timebase = evidence.get("timebase")
+        if (type(evidence.get("selected_stream_index")) is not int
+                or type(evidence.get("stream_count")) is not int
+                or type(evidence.get("source_byte_count")) is not int
+                or not isinstance(timebase, dict)
+                or set(timebase) != {"num", "den"}
+                or any(type(value) is not int for value in timebase.values())
+                or not isinstance(pts, list)
+                or not isinstance(dts, list)
+                or not isinstance(offsets, list)
+                or any(type(value) is not int for value in (*pts, *dts, *offsets))
+                or type(evidence.get("duration_ts")) is not int
+                or type(evidence.get("duration_consistency")) is not str
+                or type(evidence.get("tail_duration_ticks")) is not int
+                or type(evidence.get("presentation_origin_ticks")) is not int
+                or not isinstance(evidence.get("stream_handler"), str)
+                or not isinstance(evidence.get("stream_identity_derivation"), str)
+                or not _digest(evidence.get("evidence_sha256"))):
+            raise _error("SNAPSHOT_TEMPORAL_EVIDENCE_TYPES_INVALID")
+        if type(evidence.get("declared_vfr")) is not bool or type(evidence.get("declared_reordering")) is not bool:
+            raise _error("SNAPSHOT_TEMPORAL_EVIDENCE_DECLARATION_INVALID")
+        return self.bind_temporal_authority_v2(
+            snapshot,
+            selected_stream_index=evidence.get("selected_stream_index"),
+            declared_vfr=evidence["declared_vfr"],
+            declared_reordering=evidence["declared_reordering"],
+        )
 
 
 def verify_snapshot_evidence(evidence: Any) -> None:

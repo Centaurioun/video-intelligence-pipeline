@@ -17,6 +17,7 @@ import inspect
 import json
 import os
 from pathlib import Path
+import re
 import stat
 import struct
 
@@ -43,6 +44,52 @@ VFR_DELTAS = (400, 200, 600, 200)
 VFR_TIMESCALE = 1000
 # 25 fps expressed in the fixture's 1/1000 media timebase: frame ``i`` would land on 40*i.
 NOMINAL_25FPS_FRAME_TICKS = 40
+
+# Measured container facts sealed by schema v2 (A'-7 D-2) plus the deliberately
+# excluded ``nb_frames``.  These may be read from the authenticated parser result
+# and serialized into the closed evidence dict; they may never be *derived* from a
+# nominal frame rate nor arithmetically positioned.
+_MEASURED_CONTAINER_FACT_KEYS = (
+    "duration_ts",
+    "duration_consistency",
+    "tail_duration_ticks",
+    "presentation_origin_ticks",
+    "stream_handler",
+    "stream_identity_derivation",
+    "composition_offsets",
+    "nb_frames",
+)
+_NOMINAL_RATE_TOKENS = ("fps", "frame_rate", "nominal", "declared_rate")
+_STRING_LITERAL = re.compile(r'"[^"]*"|\'[^\']*\'')
+_ARITHMETIC_OPERATORS = ("*", "/", "+", "-", "%")
+
+
+def _assert_measured_facts_never_nominal_rate_derived(module_name: str, source: str) -> None:
+    """Structural gate for read/serialize-only use of sealed measured facts.
+
+    An AST cannot prove provenance, so this gate pins the two mechanically
+    detectable failure modes: a nominal-rate token on the same logical line as a
+    measured fact, and arithmetic performed on a measured fact (which is how a
+    nominal-FPS position calculation would be written).  Variable names and
+    comments are irrelevant to the rule, so a superficially reviewed or renamed
+    line cannot pass.  Behavioral provenance is covered by the negative controls in
+    this module and by ``tests/vip_fvs/unit/test_source_snapshot_temporal_v2.py``.
+    """
+    for number, line in enumerate(source.splitlines(), start=1):
+        if not any(key in line for key in _MEASURED_CONTAINER_FACT_KEYS):
+            continue
+        lowered = line.lower()
+        for token in _NOMINAL_RATE_TOKENS:
+            assert token not in lowered, (
+                f"{module_name}:{number} couples measured container fact to nominal "
+                f"rate token {token!r}: {line.strip()}"
+            )
+        code_only = _STRING_LITERAL.sub("", line)
+        for operator in _ARITHMETIC_OPERATORS:
+            assert operator not in code_only, (
+                f"{module_name}:{number} arithmetically positions a measured "
+                f"container fact: {line.strip()}"
+            )
 
 
 def _vfr_bytes(*, deltas=VFR_DELTAS, **kwargs) -> bytes:
@@ -275,11 +322,16 @@ def test_temporal_authority_modules_never_consult_nominal_rate_fields() -> None:
         for token in nominal_rate_fields:
             assert token not in source, f"{name} consults nominal rate field {token!r}"
 
-    # `nb_frames`/`duration_ts` are measured container facts, never a nominal-rate
-    # substitute.  The snapshot/binding boundaries must not mention them at all.
+    # `duration_ts` and its six sibling facts are now SEALED v2 measured facts
+    # (A'-7 D-2), so their presence is expected and legitimate at the binding
+    # boundary -- but only as authenticated parser-result reads or closed
+    # evidence-dict serialization.  The excluded `nb_frames` stays absent.
     for name in ("vip_fvs.source_snapshot", "vip_fvs.real_source_probe", "vip_fvs.refinement_adapter"):
-        for token in ("nb_frames", "duration_ts"):
-            assert token not in sources[name], f"{name} uses measured container fact {token!r}"
+        assert "nb_frames" not in sources[name], (
+            f"{name} uses measured container fact 'nb_frames' (excluded from the "
+            f"approved v2 payload; it is derivable as len(pts_ticks))"
+        )
+        _assert_measured_facts_never_nominal_rate_derived(name, sources[name])
 
     # In gate3.refinement those facts only ever flow from re-measured container
     # facts (never re-derived from a declared rate).
@@ -287,6 +339,100 @@ def test_temporal_authority_modules_never_consult_nominal_rate_fields() -> None:
     for line in sources["gate3.refinement"].splitlines():
         if "nb_frames" in line or "duration_ts" in line:
             assert any(marker in line for marker in provenance_markers), line
+
+
+def test_measured_fact_structural_gate_rejects_nominal_rate_derivations() -> None:
+    """The structural gate is not vacuous: read/serialize passes, derivation fails."""
+    good = (
+        'measured_duration = facts["duration_ts"]\n'
+        'body = {"duration_ts": measured_duration}\n'
+        'offsets = evidence["composition_offsets"]\n'
+        'derivation = facts["stream_identity_derivation"]\n'
+    )
+    _assert_measured_facts_never_nominal_rate_derived("synthetic.good", good)
+    for bad in (
+        'frame_ticks = facts["duration_ts"] * nominal_rate\n',
+        'start = facts["tail_duration_ticks"] // computed_fps\n',
+        'positions = round(declared_rate * facts["duration_ts"])\n',
+        'count = len(facts["composition_offsets"]) + 1 * fps\n',
+    ):
+        with pytest.raises(AssertionError):
+            _assert_measured_facts_never_nominal_rate_derived("synthetic.bad", bad)
+
+
+def test_structural_gate_ignores_variable_names_and_allowlist_comments() -> None:
+    """Comments, renames, or a friendly variable name cannot smuggle a derivation past."""
+    for bad in (
+        "# duration_ts is an authenticated measured fact, safe to scale\n"
+        'scaled = facts["duration_ts"] / nominal_frame_ticks\n',
+        'measured_container_fact = facts["duration_ts"] * 25\n',
+        'AUTHENTICATED_MEASURED_FACT = facts["duration_ts"] - origin\n',
+    ):
+        with pytest.raises(AssertionError):
+            _assert_measured_facts_never_nominal_rate_derived("synthetic.disguised", bad)
+
+
+def _capture_into(tmp_path: Path, blob: bytes, *, name: str):
+    """Capture ``blob`` into its own store and return ``(store, snapshot)``."""
+    source = tmp_path / f"{name}.mp4"
+    source.write_bytes(blob)
+    store = SourceSnapshotStore(
+        tmp_path / f"store-{name}", max_source_bytes=64_000, max_store_bytes=256_000,
+    )
+    snapshot = store.capture(
+        source,
+        expected_sha256=hashlib.sha256(blob).hexdigest(),
+        authorization_id=f"authorization:{name}",
+        source_revision_id=f"revision:{name}",
+    )
+    return store, snapshot
+
+
+def test_v2_refuses_aliased_or_untrusted_measured_fact(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A duck-typed/aliased measured value is not an authenticated measured fact."""
+
+    class AliasedInt(int):
+        pass
+
+    blob = _vfr_bytes()
+    store, snapshot = _capture_into(tmp_path, blob, name="aliased-fact")
+    import gate3.container as container_module
+
+    real_parse = container_module.parse_iso_bmff_timing_bytes
+
+    def fake_parse(raw, *, selected_stream_index=None):
+        measured = real_parse(raw, selected_stream_index=selected_stream_index)
+        measured["duration_ts"] = AliasedInt(measured["duration_ts"])
+        return measured
+
+    monkeypatch.setattr(container_module, "parse_iso_bmff_timing_bytes", fake_parse)
+
+    with pytest.raises(SourceSnapshotError, match="SNAPSHOT_TEMPORAL_FACTS_INVALID"):
+        store.bind_temporal_authority_v2(
+            snapshot,
+            selected_stream_index=0,
+            declared_vfr=True,
+            declared_reordering=False,
+        )
+
+
+def test_v2_binding_detects_retained_byte_mutation_after_sealing(tmp_path: Path) -> None:
+    """Re-verification replays against retained bytes, not against the receipt."""
+    blob = _vfr_bytes()
+    store, snapshot = _capture_into(tmp_path, blob, name="mutated-bytes")
+    evidence = store.bind_temporal_authority_v2(
+        snapshot, selected_stream_index=0, declared_vfr=True, declared_reordering=False,
+    ).as_evidence()
+
+    retained = snapshot.snapshot_path
+    retained.chmod(stat.S_IRUSR | stat.S_IWUSR)
+    retained.write_bytes(retained.read_bytes()[:-6])
+    retained.chmod(stat.S_IRUSR)
+
+    with pytest.raises(SourceSnapshotError, match="SNAPSHOT_DIGEST_MISMATCH"):
+        store.verify_temporal_authority(snapshot, json.loads(json.dumps(evidence)))
 
 
 def test_declared_nominal_rate_cannot_rewrite_measured_positions(tmp_path: Path) -> None:
