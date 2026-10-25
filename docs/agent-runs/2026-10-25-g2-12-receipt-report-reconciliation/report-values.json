@@ -145,11 +145,13 @@
     "report": "docs/agent-runs/2026-10-25-gate2-reliability-execution/gate2-reliability-execution-report.md"
   },
   "tests": {
-    "gate2_total_passed": 829,
-    "new_report_related": 14,
+    "prior_gate2_passed": 829,
+    "current_gate2_passed": 837,
     "pre_existing": 815,
-    "synthetic_run_evidence_bundle": 7,
-    "synthetic_run_execution": 7
+    "new_report_related": 14,
+    "new_reconciliation_tests": 8,
+    "synthetic_run_execution": 7,
+    "synthetic_run_evidence_bundle": 7
   },
   "units": {
     "median": "statistics.median of the three per-repetition values",

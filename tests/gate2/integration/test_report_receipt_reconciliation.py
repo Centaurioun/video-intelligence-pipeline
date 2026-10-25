@@ -23,6 +23,7 @@ import ast
 import hashlib
 import json
 import shutil
+import statistics
 from pathlib import Path
 
 import pytest
@@ -113,36 +114,65 @@ def _recompute() -> dict:
         repetitions = receipt["repetitions"]
         derived = receipt["derived_observations"]
 
-        def column(key: str) -> dict:
-            values = [row[key] for row in repetitions]
-            return {"repetitions": values, "median": sorted(values)[1]}
+        def carrier(metric: str) -> list[float]:
+            """Read one metric's raw carrier rows for this run."""
+            path = BUNDLE_ROOT / name / "evidence" / f"{metric}.raw.json"
+            rows = json.loads(path.read_text())
+            assert [row["repetition"] for row in rows] == list(
+                range(1, len(rows) + 1)
+            ), f"{path} repetition order drift"
+            return [row["value"] for row in rows]
 
-        latency = derived["stage_latency_ms_all"]
-        peak = derived["peak_rss_bytes"]
+        fixture_ms = carrier("fixture_generation_wall_time")
+        stage_ms = carrier("stage_execution_wall_time")
+        restart_ms = carrier("restart_recovery_wall_time")
+        peak = carrier("peak_rss_bytes")[0]
+        disk_apparent = carrier("disk_space_growth_bytes")
+        latency_runs = [row["stage_latency_ms"] for row in repetitions]
+        latency = {
+            "n": sum(item["n"] for item in latency_runs),
+            "min": min(item["min"] for item in latency_runs),
+            "median": statistics.median([item["median"] for item in latency_runs]),
+            "max": max(item["max"] for item in latency_runs),
+        }
+        stage_throughput = [
+            STAGES_PER_REPETITION / (value / 1000.0) for value in stage_ms
+        ]
+        write_throughput = [PAYLOAD_BYTES / (value / 1000.0) for value in stage_ms]
         before = derived["rss_before_bytes"]
         disk = repetitions[0]["disk"]
+
+        # the receipt's own derived block must agree with the carrier recompute
+        assert derived["peak_rss_bytes"] == peak
+        assert derived["stage_latency_ms_all"] == latency
+        assert derived["stage_throughput_stages_per_second"] == stage_throughput
+        assert (
+            derived["artifact_write_throughput_bytes_per_second"]
+            == write_throughput
+        )
+        assert [row["stage_busy_wall_time_ms"] for row in repetitions] == stage_ms
+        assert [row["fixture_generation_wall_time_ms"] for row in repetitions] == (
+            fixture_ms
+        )
+        assert [row["resume_wall_time_ms"] for row in repetitions] == restart_ms
+
+        def column(values: list[float]) -> dict:
+            return {"repetitions": values, "median": statistics.median(values)}
         runs[name] = {
-            "fixture_generation_wall_time_ms": column(
-                "fixture_generation_wall_time_ms"
-            ),
-            "stage_execution_wall_time_ms": column("stage_busy_wall_time_ms"),
-            "restart_recovery_wall_time_ms": column("resume_wall_time_ms"),
+            "fixture_generation_wall_time_ms": column(fixture_ms),
+            "stage_execution_wall_time_ms": column(stage_ms),
+            "restart_recovery_wall_time_ms": column(restart_ms),
             "peak_rss_bytes": peak,
             "rss_before_bytes": before,
             "rss_growth_bytes": peak - before,
-            "disk_space_growth_bytes": disk["apparent_bytes"],
+            "disk_space_growth_bytes": disk_apparent[0],
             "disk_allocated_bytes": disk["allocated_bytes"],
             "disk_files": disk["files"],
-            "journal_bytes": disk["apparent_bytes"] - PAYLOAD_BYTES,
-            "stage_throughput_stages_per_second": derived[
-                "stage_throughput_stages_per_second"
-            ],
-            "artifact_write_throughput_bytes_per_second": derived[
-                "artifact_write_throughput_bytes_per_second"
-            ],
+            "journal_bytes": disk_apparent[0] - PAYLOAD_BYTES,
+            "stage_throughput_stages_per_second": stage_throughput,
+            "artifact_write_throughput_bytes_per_second": write_throughput,
             "artifact_write_throughput_megabytes_per_second": [
-                value / 1_000_000
-                for value in derived["artifact_write_throughput_bytes_per_second"]
+                value / 1_000_000 for value in write_throughput
             ],
             "stage_latency_ms_all": {
                 "n": latency["n"],
@@ -410,12 +440,23 @@ def _check_report(report_text: str, values: dict) -> list[str]:
             problems.append(f"preserved §4 row {row_key}: {row} != {expected}")
 
     # --- headline claims -----------------------------------------------------
+    fixture_first = run_v2["fixture_generation_wall_time_ms"]["repetitions"][0]
+    stage_first = run_v2["stage_execution_wall_time_ms"]["repetitions"][0]
+    restart_first = run_v2["restart_recovery_wall_time_ms"]["repetitions"][0]
     for required in (
         "ERRATUM — G-12 (2026-10-25)",
         "2,048× more payload",
         "829 passed (815 pre-existing + 14 new",
+        "837 passed",
         "4.5 MiB",
+        "4,718,592 B ≈ 4.5 MiB",
+        "1.5 MiB",
+        "128 KiB",
+        "112 KiB",
         ">168× margin",
+        f"{30_000 / fixture_first:.1f}×",  # 168.5×
+        f"{30_000 / stage_first:,.0f}×",  # 3,463×
+        f"{30_000 / restart_first:,.0f}×",  # 2,615×
         "pooled 75-sample median",
     ):
         if required not in report_text:
@@ -454,12 +495,18 @@ def test_report_values_match_receipts_and_carriers() -> None:
     assert values["derived"] == recomputed["derived"]
     # frozen report facts recorded alongside the numbers
     assert values["tests"] == {
-        "gate2_total_passed": 829,
+        "prior_gate2_passed": 829,
+        "current_gate2_passed": 837,
         "pre_existing": 815,
         "new_report_related": 14,
+        "new_reconciliation_tests": 8,
         "synthetic_run_execution": 7,
         "synthetic_run_evidence_bundle": 7,
     }
+    assert values["tests"]["current_gate2_passed"] == (
+        values["tests"]["prior_gate2_passed"]
+        + values["tests"]["new_reconciliation_tests"]
+    )
 
 
 def test_receipts_are_the_committed_ones() -> None:

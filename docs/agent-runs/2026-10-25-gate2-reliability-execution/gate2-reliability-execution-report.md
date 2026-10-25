@@ -17,10 +17,11 @@
 > preregistered bound") and **no additional architecture is justified**.
 > Archive, model, provider, and production behaviour remain **NOT_OBSERVED**.
 
-> **ERRATUM — G-12 (2026-10-25).** The §3B measured-value table, the derived
-> bullets in §3B, the final column of the §4 table, and three incidental
-> arithmetic statements in this report were transcribed from an invocation whose
-> bundle was never committed. They are corrected in place below from the
+> **ERRATUM — G-12 (2026-10-25).** The §3B measured-value table, the §3B
+> derived bullets, the final column of the §4 table, the §4 payload ratio,
+> fixture-cost range and bound margin, the §3A preview-invocation fixture-digest
+> scope, the §5 regression count, and the §10 artifact-payload bytes were
+> transcribed from an invocation whose bundle was never committed. They are corrected in place below from the
 > committed digest-bound carriers: `evidence/run-v2/receipt.json`,
 > `evidence/run-v2-confirmation/receipt.json`, and the nine raw
 > `evidence/*.raw.json` carriers per run, all 28 files verifying against
@@ -30,7 +31,8 @@
 > which holds the full before/after discrepancy matrix, the per-number
 > derivation and units, the root-cause analysis, and the new CI check
 > `tests/gate2/integration/test_report_receipt_reconciliation.py`. Evidence
-> files, receipts, preregistrations and the frozen decision were not modified.
+> files, receipts, preregistrations, and the decision block embedded in each
+> receipt (`receipt.json → decision`, digest `b80c9ec5…`) were not modified.
 > Scope is unchanged: local synthetic apparatus observations only.
 >
 > **Do not quote a superseded value as a measurement.** Carrier/receipt values
@@ -58,7 +60,7 @@ PYTHONPATH=src:experiments:scripts .venv/bin/python -m gate2.cli run \
 # behavioral + regression verification
 PYTHONPATH=src:experiments:scripts .venv/bin/python -m pytest \
   tests/gate2/integration/test_synthetic_run_execution.py -q      # 7 passed
-PYTHONPATH=src:experiments:scripts .venv/bin/python -m pytest tests/gate2 -q  # 829 passed
+PYTHONPATH=src:experiments:scripts .venv/bin/python -m pytest tests/gate2 -q  # 829 passed (pre-G-12 suite)
 ```
 
 Frozen workload input (inside `src/gate2/runner.py`, no invented archive
@@ -279,7 +281,9 @@ string appears only in this report — so it is not independently verifiable fro
 repository history and is not cited here as committed evidence. Regression:
 `pytest tests/gate2 -q` → 829 passed (815 pre-existing + 14 new: 7 in
 `test_synthetic_run_execution.py` plus 7 in
-`test_synthetic_run_evidence_bundle.py`).
+`test_synthetic_run_evidence_bundle.py`). That is the count at this commit; the
+suite is **837 passed** after the 8 G-12 reconciliation tests in
+`test_report_receipt_reconciliation.py` were added.
 
 ## 6. VERIFIED_NO_CHANGE outcomes
 

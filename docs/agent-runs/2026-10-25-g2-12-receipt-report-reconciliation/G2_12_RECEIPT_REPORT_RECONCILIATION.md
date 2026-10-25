@@ -15,7 +15,8 @@ discrepancy found (inside and outside §3B/§4), the correction now applied to t
 the reproducible check that prevents recurrence, and the WBS/state text that a
 WBS-owning controller should apply. The narrative report itself was amended in place
 with an erratum banner and preserved superseded-value tables; the raw carriers, the
-receipts, `BUNDLE_MANIFEST.json`, the preregistrations, and the frozen decision file were
+receipts, `BUNDLE_MANIFEST.json`, the preregistrations, and the decision block embedded in
+each receipt were
 not modified.
 
 ## 1. Authority and scope
@@ -46,7 +47,7 @@ Every number below is traceable to one of these primary artifacts.
 | `evidence/*/preregistration.json` | sha256 `340ea19e08a0bcd8961d36b4e4815d30d9bf53a4f0fd3925dfa600ed2176b1c7` (both); `recorded_before_observations: true` |
 | `evidence/*/evidence/*.raw.json` | nine carriers per run; per-carrier sha256 bound in the manifest and row-bound in the receipt |
 | `evidence/*/repetitions/rep-*/journal.jsonl` | 48 records each (24 stage applications × start+complete); 6,399 B; sha256 `1256bbf76220d07202b8287795fa719601169c95d6362a1350e57eef9de3063a` for all six journals |
-| `evidence/*/decision.json` | disposition `BR-1`; `mechanism_adopted: false`; digest `b80c9ec5f3214abc28fa1f5ea84a8fcb6135abec05e0a54fa06770d60dc87859` |
+| `evidence/*/receipt.json` → `decision` | disposition `BR-1`; `mechanism_adopted: false`; decision digest `b80c9ec5f3214abc28fa1f5ea84a8fcb6135abec05e0a54fa06770d60dc87859` (no separate `decision.json` file exists; the block is embedded in each receipt) |
 | identity digests (both receipts/manifest) | config `a2e3e050…283fb`, workload `ccb38bfd…abcf7`, fixture `b5a83917…fe4b`, fault schedule `db283f36…548e` — identical across both runs, as the report claims |
 | source binding (both receipts) | `head_sha 4453430a9be0edd21d89ccaa389bd662f48219f6`, `head_tree 2a7423d5b6…`, `merge_base_origin_main fe2e5352a2…`, `worktree_clean true`, `expect_head_enforced true`, `source_file_count 10`, `source_digest a20ffdbb61…` |
 
@@ -74,10 +75,12 @@ pair, latency aggregate) is wrong together.
 
 Commit `53d8a3c1d` ("rebind executed synthetic evidence to the current code head")
 regenerated both bundles at `4453430a9` and rewrote the report's numeric tables from an
-**earlier invocation whose bundle was never committed**. `git log --all -S '187.3550'`
-returns only `53d8a3c1d`; no committed carrier anywhere contains the report's values. The
-commit message repeated the same stale profile, so the defect propagated into the
-headline evidence narrative as well.
+**earlier invocation whose bundle was never committed**. `git log --all -S '187.3550'
+-- '*evidence*'` is empty: no committed carrier anywhere contains the report's values.
+The value survives in repository text only at `53d8a3c1d` (report and commit message), in
+the later independent-audit memo that quotes the stale report (`73f2af2bb`), and in this
+reconciliation record itself. The commit message repeated the same stale profile, so the
+defect propagated into the headline evidence narrative as well.
 
 **Phase 3 — hypothesis.** The report's numbers were produced from a run instance other
 than the one whose bundle was committed, and no automated check compared report values
@@ -221,8 +224,8 @@ New test: `tests/gate2/integration/test_report_receipt_reconciliation.py`.
 
 ## 8. Verification evidence
 
-- `pytest tests/gate2 -q` → **829 passed** (recorded count; the new test is inside
-  `tests/gate2`, so the suite count grows by the new test functions).
+- `pytest tests/gate2 -q` → **837 passed** (829 before this change plus the 8 new
+  reconciliation tests).
 - `pytest tests/gate2/integration/test_report_receipt_reconciliation.py -q` → green.
 - `pytest tests/gate2/integration/test_synthetic_run_execution.py -q` → **7 passed**.
 - `pytest tests/gate2/integration/test_synthetic_run_evidence_bundle.py -q` → **7 passed**.
