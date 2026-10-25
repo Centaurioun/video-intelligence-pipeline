@@ -72,13 +72,12 @@ No task promotes its own evidence class. Allowed assertion classes: `MEASURED`, 
   - [x] **Generated-fixture Wave-2 substrate and D8 semantic identity (synthetic scope only):** local FFprobe presentation-PTS, bounded no-follow media evidence, 13/13 schema closure and metadata-versus-embedding arm foreign keys merged via PR #173; real corpus, labels, licensed weights and Gate-0 experiment remain unchecked.
   - [x] **Wave-3 F2/F3/F4 integrity (synthetic scope only):** required ranked/judged technical window foreign keys, ranked-arm minimum and stand-alone fail-closed manifest closure integrated in PR #178; no authorized real-corpus/Gate PASS, remaining DR decisions still pending.
   - [x] **D-1 P-08 preparation-only software [G0.1.4 partial]:** PR #189 implemented `authorized-corpus.json` declaration/lexical provenance checks and closed `authorized_local` admission; `authorized_local_execution_gate_open() = False`, CLI exit 20 and no declared source access. Integrated at `main@3bccc4ee235110133735a6c5633b1cc2c9cdbe61`, six-file cross-lane GitHub CI 320 PASS on each Python 3.11/3.14. **Not an authorized real corpus, frozen source manifest or full G0.1.4 closure**; historical broad Linux CI failure remains recorded with #194's later repair evidence.
+  - [x] **G0.1.4 broad synthetic CI regression infrastructure only:** #194 main@83753c0a0c145eaede3d07ae0452f4f769d4439c, candidate 6bb2f1660fedb35c8014d0d264d13f52a787d8f7; run 40201413236 on both Python 3.11 and 3.14 = 1,024 passed, 64 platform skips, zero fail/error. Existing frozen contract and production code unchanged; full G0.1.4 and actual authorized experiment remain [ ].
 - [ ] **G0.1.5 — Authorized evaluation corpus [A]**
   - [ ] Identify 60–120 minutes, >=3 sessions, >=6 revisions, with visual-family coverage recorded.
   - [ ] Bind source occurrence/revision/hash/stream/probe/policy identities; preserve immutable media.
   - [ ] Freeze nonleaking development/evaluation partition and source grouping; development subset 10–15 minutes only if used.
   - [ ] Produce a valid, frozen source manifest, or `BLOCKED_PREREQUISITE` without inventing media evidence.
-
-  - [x] **G0.1.4 broad synthetic CI regression infrastructure only:** #194 main@83753c0a0c145eaede3d07ae0452f4f769d4439c, candidate 6bb2f1660fedb35c8014d0d264d13f52a787d8f7; run 40201413236 on both Python 3.11 and 3.14 = 1,024 passed, 64 platform skips, zero fail/error. Existing frozen contract and production code unchanged; full G0.1.4 and actual authorized experiment remain [ ].
 
 ### G0.2 — Queries and Human Labels
 - [x] **G0.2.1** — Query families, grade-0/1/2 rubric and evaluation metrics are specified in the Gate-0 contract.
