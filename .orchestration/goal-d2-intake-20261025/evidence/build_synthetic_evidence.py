@@ -87,7 +87,7 @@ def main() -> int:
             code, output = _run_cli(package_dir, fmt)
             (HERE / f"{name}-report.json").write_text(output, encoding="utf-8")
             report = json.loads(output)
-            summary.append((name, code, report["counts"], report["evidence_class"],
+            summary.append((name, code, report["counts"], report["attestation_state"],
                             report["authenticity"], report["complete"]))
             if also == "md":
                 _, markdown = _run_cli(package_dir, "markdown")
@@ -96,8 +96,8 @@ def main() -> int:
                 (HERE / "synthetic-complete-thirty-field-table.md").write_text(
                     table + "\n", encoding="utf-8")
 
-    for name, code, counts, evidence_class, authenticity, complete in summary:
-        print(f"{name}: exit={code} counts={counts} evidence_class={evidence_class} "
+    for name, code, counts, attestation_state, authenticity, complete in summary:
+        print(f"{name}: exit={code} counts={counts} attestation_state={attestation_state} "
               f"authenticity={authenticity} complete={complete}")
     return 0
 
