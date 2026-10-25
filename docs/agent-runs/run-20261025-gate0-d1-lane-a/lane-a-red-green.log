@@ -280,3 +280,21 @@ test_model_preconditions_never_report_authorized.
 CMD: PYTHONPATH=src:experiments:scripts /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest tests/gate0/unit/test_authorized_local_d1_label_seams.py tests/gate0/unit/test_authorized_local_d1_model_seam.py -q
 RESULT: 11 failed, 48 passed (expected RED signature: ASSERTION_FAILURE + missing
   `_authorized_query_cardinality` / missing `config_complete`)
+
+## S7 GREEN — prep-time query cardinality / config-completeness honesty
+
+Changed (src/gate0/execution.py, additive/rename):
+  + contract-A3 constants EVALUATION_QUERY_COUNT=32, EVALUATION_POSITIVE_COUNT=24,
+    EVALUATION_ABSENT_COUNT=8, POSITIVE_PER_FAMILY=6, DEVELOPMENT_QUERY_COUNT=8 and
+    _authorized_query_cardinality(queries) raising
+    AUTHORIZED_QUERY_CARDINALITY_INVALID with a precise detail (e.g.
+    "family APPEARANCE POSITIVE 7 != 6", "EVALUATION ABSENT 9 != 8",
+    "DEVELOPMENT 9 != 8"). Called in prepare_authorized_label_inputs after the frozen
+    labels.build_queries and before labels.build_gold_events.
+  + model_preconditions now returns "config_complete" (renamed from "ready") plus
+    "gate_open": authorized_local_execution_gate_open(config) (always False).
+    decoder_capability reports "model_config_complete". Config completeness is not
+    authorization; no "ready" key survives.
+
+CMD: PYTHONPATH=src:experiments:scripts /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest tests/gate0/unit/test_authorized_local_d1_label_seams.py tests/gate0/unit/test_authorized_local_d1_model_seam.py -q
+RESULT: 59 passed in 0.08s

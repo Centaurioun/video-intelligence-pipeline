@@ -1409,6 +1409,49 @@ def load_human_gold(path: str | Path) -> tuple[dict[str, Any], ...]:
     return events
 
 
+# Contract A3 (docs/architecture/GATE_0_EXPERIMENT_CONTRACT.md and
+# docs/superpowers/plans/2026-10-25-gate0-d1-source-only-preparation.md): forty
+# editor queries = 32 EVALUATION (24 positive at six per family + 8 absent) and
+# 8 DEVELOPMENT.  The frozen builders enforce the totals; this guard pins the
+# per-family distribution they do not see.
+EVALUATION_QUERY_COUNT = 32
+EVALUATION_POSITIVE_COUNT = 24
+EVALUATION_ABSENT_COUNT = 8
+POSITIVE_PER_FAMILY = 6
+DEVELOPMENT_QUERY_COUNT = 8
+
+
+def _authorized_query_cardinality(queries: Iterable[Mapping[str, Any]]) -> None:
+    """Pin the per-family/absent/development distribution of the 40 queries."""
+    rows = list(queries)
+    evaluation = [row for row in rows if row.get("split") == "EVALUATION"]
+    development = [row for row in rows if row.get("split") == "DEVELOPMENT"]
+    positives = [row for row in evaluation if row.get("presence") == "POSITIVE"]
+    absent = [row for row in evaluation if row.get("presence") == "ABSENT"]
+    for family in sorted({row.get("family") for row in positives}):
+        count = sum(1 for row in positives if row.get("family") == family)
+        if count != POSITIVE_PER_FAMILY:
+            raise AuthorizedLocalError(
+                "AUTHORIZED_QUERY_CARDINALITY_INVALID",
+                f"family {family} POSITIVE {count} != {POSITIVE_PER_FAMILY}")
+    if len(positives) != EVALUATION_POSITIVE_COUNT:
+        raise AuthorizedLocalError(
+            "AUTHORIZED_QUERY_CARDINALITY_INVALID",
+            f"EVALUATION POSITIVE {len(positives)} != {EVALUATION_POSITIVE_COUNT}")
+    if len(absent) != EVALUATION_ABSENT_COUNT:
+        raise AuthorizedLocalError(
+            "AUTHORIZED_QUERY_CARDINALITY_INVALID",
+            f"EVALUATION ABSENT {len(absent)} != {EVALUATION_ABSENT_COUNT}")
+    if len(development) != DEVELOPMENT_QUERY_COUNT:
+        raise AuthorizedLocalError(
+            "AUTHORIZED_QUERY_CARDINALITY_INVALID",
+            f"DEVELOPMENT {len(development)} != {DEVELOPMENT_QUERY_COUNT}")
+    if len(evaluation) != EVALUATION_QUERY_COUNT:
+        raise AuthorizedLocalError(
+            "AUTHORIZED_QUERY_CARDINALITY_INVALID",
+            f"EVALUATION {len(evaluation)} != {EVALUATION_QUERY_COUNT}")
+
+
 def prepare_authorized_label_inputs(*, declaration: Any, editor_queries_path: str | Path,
                                     human_gold_path: str | Path) -> dict[str, Any]:
     """Build typed label projections for the future real-corpus run.
@@ -1438,6 +1481,7 @@ def prepare_authorized_label_inputs(*, declaration: Any, editor_queries_path: st
              for row in editor_rows]
     split_by_id = {row["query_id"]: row["split"] for row in editor_rows}
     queries = build_queries(specs, split_by_id, query_version)
+    _authorized_query_cardinality([record["payload"] for record in queries])
     gold_events = build_gold_events(gold_rows, queries, label_version)
     return {
         "queries": list(queries),
@@ -1528,7 +1572,8 @@ def model_preconditions(config: Mapping[str, Any]) -> dict[str, Any]:
         blockers.append(MODEL_BLOCKER_SANDBOX)
 
     return {
-        "ready": not blockers,
+        "config_complete": not blockers,
+        "gate_open": authorized_local_execution_gate_open(config),
         "blockers": tuple(blockers),
         "model_identity": model_identity if isinstance(model_identity, str) else "NOT_OBSERVED",
         "weights_digest": weights_digest if isinstance(weights_digest, str) else None,
@@ -1567,7 +1612,7 @@ def decoder_capability(*, config: Mapping[str, Any], decode_pixels: bool = False
         "status": status,
         "decode_pixels": bool(decode_pixels),
         "gate_open": gate_open,
-        "model_ready": model["ready"],
+        "model_config_complete": model["config_complete"],
         "blockers": tuple(blockers),
     }
 
