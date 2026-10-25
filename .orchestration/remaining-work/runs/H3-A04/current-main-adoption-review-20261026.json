@@ -1,0 +1,47 @@
+{
+  "schema_version": "h3-a04-current-main-review-dispatch.v1",
+  "run_id": "vip-four-lane-blocker-resolution-20261026",
+  "task_id": "H3-A04",
+  "status": "READ_ONLY_NATIVE_REVIEW_PENDING_BINDING_PREFLIGHT",
+  "candidate": {
+    "sha": "02b7bb3b80aff301b657733155780b934fa70fba",
+    "tree": "a5f21ff40cd1e40e94a29be41a2f08a12ee82d08"
+  },
+  "dependency": {
+    "task_id": "H3-A03",
+    "status": "VERIFIED_CURRENT_MAIN_ADOPTION",
+    "candidate_sha": "02b7bb3b80aff301b657733155780b934fa70fba"
+  },
+  "frozen_core": {
+    "path": ".orchestration/remaining-work/prompts/H3-A04/core.md",
+    "version": "h3-a04-core-v1.0.0",
+    "sha256": "39c408208c547b03c2b997310c573e748a2bf285b3fc24aa473d99b5eadf5eca"
+  },
+  "historical_candidate": {
+    "sha": "56e6b975840a067c9ee66e15086d24d1a660d78e",
+    "reviewed_candidate_blobs_differ_from_current_main": true
+  },
+  "current_main_test_evidence": {
+    "focused_boundary": "5 passed, 135 deselected in 0.91s",
+    "full_boundary_suite": "140 passed in 21.93s",
+    "executed_before_current_controller_commit": true,
+    "candidate_sha": "02b7bb3b80aff301b657733155780b934fa70fba"
+  },
+  "native_thread": {
+    "thread_id": null,
+    "client_key": "PENDING_CREATE",
+    "project_id": "1c15c3b9-5df2-46fb-9d3b-285b8c2189ee",
+    "expected_controller_branch_head": "439a35ef6402c3c7e7147df1a2d8bb2cbd98c227",
+    "write_grant_issued": false
+  },
+  "disposition_limits": [
+    "Historical A04 code review does not transfer to current-main blobs.",
+    "No product files or tests changed in this review dispatch.",
+    "No real Stage-B host execution, protected media, model/provider activity, or Gate promotion."
+  ],
+  "prior_preflight": {
+    "thread_id": "01a1757d-34ed-7603-a58d-d25778fac252",
+    "disposition": "BLOCKED",
+    "reason": "Canonical-main worktree had exact product base but lacked the controller A03 VERIFIED state and A04 launch overlay; no tests or changes."
+  }
+}

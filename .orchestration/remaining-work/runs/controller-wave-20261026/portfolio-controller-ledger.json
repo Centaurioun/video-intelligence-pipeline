@@ -1,7 +1,7 @@
 {
   "schema_version": "vip-portfolio-controller-ledger.v1",
   "run_id": "controller-wave-20261026",
-  "status": "A03_VERIFIED_CURRENT_MAIN_ADOPTION; A04_VERIFY_ACTIVE; B05_VERIFIED_PR215_DRAFT; C05_BLOCKED_PREBUILD",
+  "status": "A03_VERIFIED_CURRENT_MAIN_ADOPTION; A04_VERIFY_READY; B05_VERIFIED_PR215_DRAFT; C05_BLOCKED_PREBUILD",
   "repository": "https://github.com/Centaurioun/video-intelligence-pipeline",
   "canonical_main": {
     "sha": "02b7bb3b80aff301b657733155780b934fa70fba",
@@ -453,7 +453,7 @@
       "H3-B04": "Candidate contract verification passed; exact consumed search delta reconciled by versioned overlay 003.",
       "H3-B05": "BUILD_GREEN and review ACCEPT; PR #215 open draft/unmerged, stacked on exact B04 candidate branch. Do not merge until dependency stack is reconciled onto current main.",
       "H3-C05": "No dispatch: B05 coordinator output differs from frozen C05 input and current-main plus exact B05 candidate merge has six conflicts.",
-      "H3-A04": "Read-only current-main equivalence review active on fresh native thread 01a1757d-34ed-7603-a58d-d25778fac252 at exact main SHA/tree; no write grant issued."
+      "H3-A04": "VERIFY_READY current-main candidate 02b7bb3; prior read-only preflight on canonical-main checkout correctly blocked because that checkout lacked controller A03 adoption state. Fresh review must bind controller branch with A03 VERIFIED metadata."
     },
     "batch_006_replay": false,
     "new_workers_dispatched": 2,
@@ -555,9 +555,9 @@
         "status": "READ_ONLY_RECONCILED"
       },
       "E": {
-        "task_id": "H3-A04-VERIFY-CURRENT-MAIN",
+        "task_id": "H3-A04-VERIFY-CURRENT-MAIN-ATTEMPT-1",
         "thread_id": "01a1757d-34ed-7603-a58d-d25778fac252",
-        "status": "ACTIVE_READ_ONLY_PREFLIGHT_EXACT_MAIN_BINDING_CONFIRMED",
+        "status": "BLOCKED_STALE_CONTROL_PLANE_ON_CANONICAL_MAIN_CHECKOUT",
         "host_id": "local",
         "project_id": "1c15c3b9-5df2-46fb-9d3b-285b8c2189ee",
         "worktree": "/Users/yusuf/.codex/worktrees/18cc/video-intelligence-pipeline",
@@ -566,7 +566,8 @@
         "base_tree": "a5f21ff40cd1e40e94a29be41a2f08a12ee82d08",
         "model": "gpt-6-luna",
         "reasoning": "medium",
-        "write_grant": false
+        "write_grant": false,
+        "disposition": "No tests or changes; reviewer stopped because base main lacked the controller A03 VERIFIED state, A04 overlay and candidate run record."
       }
     },
     "actual_overlap": {
@@ -617,7 +618,7 @@
     "c05_preflight_status": "BLOCKED_NOT_BUILD_READY"
   },
   "verification_summary": {
-    "atlas_verifier": "PASS",
+    "atlas_verifier": "PASS with H3-A04 VERIFY_READY and exact adoption-review overlay/run record",
     "json_parse": "PASS",
     "diff_check": "PASS",
     "staged_secret_audit": {

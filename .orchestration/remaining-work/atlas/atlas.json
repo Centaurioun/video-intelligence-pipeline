@@ -790,8 +790,19 @@
       "title": "Implement Task-6 verifier-controlled same-flow association and N4A handoff wiring",
       "parent_id": "H2-A2",
       "weight": 4,
-      "state": "PLANNED",
-      "candidate_generation": null,
+      "state": "VERIFY_READY",
+      "candidate_generation": {
+        "sha": "02b7bb3b80aff301b657733155780b934fa70fba",
+        "tree": "a5f21ff40cd1e40e94a29be41a2f08a12ee82d08",
+        "prompt_core_version": "h3-a04-core-v1.0.0",
+        "overlay_version": "h3-a04-current-main-adoption-review-20261026-v1",
+        "contract_fingerprints": {
+          "canonical_contracts": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b",
+          "gate0_task4_successor_amendment": "bb2a6ccb28ce6a09f3e6aa2481f20faa54d63d96",
+          "gate0_projection_successor_spec": "d3d7a4611e375317e651049bceb345fe0d879744",
+          "gate0_projection_successor_plan": "5770a349b2b052e201d9c49b78092cb41bb38d39"
+        }
+      },
       "dependencies": [
         {
           "node_id": "H3-A03",
@@ -828,7 +839,7 @@
       "executor_mode": "PARALLEL_PORTFOLIO",
       "prompt_core_ref": ".orchestration/remaining-work/prompts/H3-A04/core.md",
       "prompt_core_sha256": "39c408208c547b03c2b997310c573e748a2bf285b3fc24aa473d99b5eadf5eca",
-      "overlay_ref": null,
+      "overlay_ref": ".orchestration/remaining-work/prompts/H3-A04/overlay-current-main-adoption-review-20261026.json",
       "verification_ref": null,
       "problem_ids": [],
       "unlocks": [
