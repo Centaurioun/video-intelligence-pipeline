@@ -373,3 +373,128 @@ def test_verifier_rejects_tampered_pinned_evidence_digest(tmp_path: Path):
                        plan_artifacts=plan, authorization=auth, source_evidence_path=evidence_path,
                        source_probe_runner=lambda *a, **k: SimpleNamespace(
                            returncode=0, stdout=b'{"streams":[{"index":2,"codec_type":"video","time_base":"1/1000"}]}'))
+
+
+# --- IT-7: multiplicity preservation and one-admission-rule (Root G §3.2) ---
+
+
+def _sealed_verify(artifact, source: Path, plan, auth, evidence_path: Path):
+    return verify_preview(
+        artifact, source_path=source, attempt_id="attempt-1",
+        plan_artifacts=plan, authorization=auth, source_evidence_path=evidence_path,
+        source_probe_runner=lambda *a, **k: SimpleNamespace(
+            returncode=0,
+            stdout=b'{"streams":[{"index":2,"codec_type":"video","time_base":"1/1000"}]}',
+        ),
+    )
+
+
+def _rewrite_evidence(plan, evidence_path: Path, payload) -> None:
+    evidence_path.write_text(json.dumps(payload, sort_keys=True, separators=(",", ":")) + "\n")
+    plan.plan.pinned_refinements["ref-1"]["evidence_digest"] = hashlib.sha256(evidence_path.read_bytes()).hexdigest()
+
+
+def _probe_tools(tmp_path: Path, auth):
+    probe, ffmpeg = tmp_path / "ffprobe", tmp_path / "ffmpeg"
+    probe.write_bytes(b"probe"); ffmpeg.write_bytes(b"ffmpeg")
+    probe_digest = hashlib.sha256(probe.read_bytes()).hexdigest()
+    ffmpeg_digest = hashlib.sha256(ffmpeg.read_bytes()).hexdigest()
+    auth.ffprobe_tool_digest = probe_digest
+    auth.ffmpeg_tool_digest = ffmpeg_digest
+    return ({"path": str(probe), "sha256": probe_digest},
+            {"path": str(ffmpeg), "sha256": ffmpeg_digest})
+
+
+def _sealed_artifact_for_interval(source: Path, output: Path, plan, auth, **changes):
+    probe_tool, ffmpeg_tool = _probe_tools(source.parent, auth)
+    return replace(
+        _sealed_artifact(source, output, plan, auth, attempt="producer-attempt"),
+        source_revision_id="rev-sealed", selected_stream_index=2,
+        source_timebase_num=1, source_timebase_den=1000,
+        source_start_pts=100, source_end_pts=137,
+        ffprobe_tool=probe_tool, ffmpeg_tool=ffmpeg_tool, **changes,
+    )
+
+
+def test_verifier_preserves_duplicate_presentation_tick_multiplicity(tmp_path: Path):
+    """A producer that collapses duplicate presentation ticks must be refused.
+
+    Before IT-7 both sides collapsed to ``sorted(set(...))``, so a duplicated
+    observed tick silently compared equal to a collapsed producer projection.
+    """
+    source, output = tmp_path / "source.mp4", tmp_path / "preview.mp4"
+    source.write_bytes(b"source"); output.write_bytes(b"preview")
+    plan, auth, evidence_path = _authority(tmp_path, source)
+    _rewrite_evidence(plan, evidence_path, {
+        "source_bytes_sha256": auth.source_sha256,
+        "stream_index": 2, "media_timescale": 1000,
+        "frames": [
+            {"stream_index": 2, "best_effort_timestamp": 100},
+            {"stream_index": 2, "best_effort_timestamp": 100},
+            {"stream_index": 2, "best_effort_timestamp": 137},
+        ],
+    })
+    artifact = _sealed_artifact_for_interval(source, output, plan, auth, measured_source_pts=(100, 137))
+    with pytest.raises(ValueError, match="PTS_NOT_MEASURED"):
+        _sealed_verify(artifact, source, plan, auth, evidence_path)
+
+
+def test_verifier_accepts_multiplicity_preserving_producer_projection(tmp_path: Path):
+    source, output = tmp_path / "source.mp4", tmp_path / "preview.mp4"
+    source.write_bytes(b"source"); output.write_bytes(b"preview")
+    plan, auth, evidence_path = _authority(tmp_path, source)
+    _rewrite_evidence(plan, evidence_path, {
+        "source_bytes_sha256": auth.source_sha256,
+        "stream_index": 2, "media_timescale": 1000,
+        "frames": [
+            {"stream_index": 2, "best_effort_timestamp": 100},
+            {"stream_index": 2, "best_effort_timestamp": 100},
+            {"stream_index": 2, "best_effort_timestamp": 137},
+        ],
+    })
+    artifact = _sealed_artifact_for_interval(source, output, plan, auth, measured_source_pts=(100, 100, 137))
+    assert _sealed_verify(artifact, source, plan, auth, evidence_path).status == "PASS"
+
+
+def test_verifier_counts_one_presentation_tick_per_frame_row(tmp_path: Path):
+    """``best_effort_timestamp`` and ``pts`` are aliases of one observation.
+
+    A row carrying both must contribute one tick (Root G §3.2(3)); a naive
+    multiset over every alias would double-count and refuse this evidence.
+    """
+    source, output = tmp_path / "source.mp4", tmp_path / "preview.mp4"
+    source.write_bytes(b"source"); output.write_bytes(b"preview")
+    plan, auth, evidence_path = _authority(tmp_path, source)
+    _rewrite_evidence(plan, evidence_path, {
+        "source_bytes_sha256": auth.source_sha256,
+        "stream_index": 2, "media_timescale": 1000,
+        "frames": [
+            {"stream_index": 2, "best_effort_timestamp": 100, "pts": 100},
+            {"stream_index": 2, "best_effort_timestamp": 137, "pts": 137},
+            {"stream_index": 2, "best_effort_timestamp": 191, "pts": 191},
+        ],
+    })
+    artifact = _sealed_artifact_for_interval(source, output, plan, auth, measured_source_pts=(100, 137, 191))
+    assert _sealed_verify(artifact, source, plan, auth, evidence_path).status == "PASS"
+
+
+def test_verifier_excludes_rows_without_stream_scope_like_preview(tmp_path: Path):
+    """Root G §3.2(1): absent stream identity is excluded, never guessed.
+
+    The preview projection already skipped such rows; the verifier used to
+    raise, so render-admitted evidence was verify-refused (Dv-11).
+    """
+    source, output = tmp_path / "source.mp4", tmp_path / "preview.mp4"
+    source.write_bytes(b"source"); output.write_bytes(b"preview")
+    plan, auth, evidence_path = _authority(tmp_path, source)
+    _rewrite_evidence(plan, evidence_path, {
+        "source_bytes_sha256": auth.source_sha256,
+        "stream_index": 2, "media_timescale": 1000,
+        "frames": [
+            {"best_effort_timestamp": 191},
+            {"stream_index": 2, "best_effort_timestamp": 100},
+            {"stream_index": 2, "best_effort_timestamp": 137},
+        ],
+    })
+    artifact = _sealed_artifact_for_interval(source, output, plan, auth, measured_source_pts=(100, 137))
+    assert _sealed_verify(artifact, source, plan, auth, evidence_path).status == "PASS"

@@ -122,19 +122,23 @@ def _evidence_facts(path: Path, expected_digest: str, selected_stream: int | Non
         raise ValueError("SOURCE_PTS_EVIDENCE_INVALID") from exc
     for fields, rows in row_groups:
         for item in rows:
-            if selected_stream is not None:
-                if "stream_index" not in item:
-                    if any(as_tick(item.get(field)) is not None for field in fields):
-                        raise ValueError("SOURCE_PTS_EVIDENCE_INVALID")
-                    continue
-                if item.get("stream_index") != selected_stream:
-                    continue
-            for field in fields:
-                value = item.get(field)
-                tick = as_tick(value)
-                if tick is not None:
-                    values.append(tick)
-    pts = tuple(sorted(set(values)))
+            # Root G §3.2(1): entries whose stream identity is absent are
+            # excluded, never guessed.  The preview projection applies the same
+            # rule, so render-admitted evidence stays verify-admissible.
+            stream_index = item.get("stream_index")
+            if stream_index is None:
+                continue
+            if selected_stream is not None and stream_index != selected_stream:
+                continue
+            # Root G §3.2(2)(3): the first valid presentation alias contributes
+            # exactly one tick per row; aliases are not additive evidence.
+            tick = next((value for value in (as_tick(item.get(field)) for field in fields)
+                         if value is not None), None)
+            if tick is not None:
+                values.append(tick)
+    # Root G §3.2(7): duplicate presentation ticks are preserved with their
+    # multiplicity; a value set alone would destroy evidence.
+    pts = tuple(sorted(values))
     if not pts:
         raise ValueError("SOURCE_PTS_EVIDENCE_INVALID")
     return payload, pts
@@ -394,7 +398,7 @@ def verify_preview(artifact: PreviewArtifact, *, source_path: str | Path,
             # measured presentation PTS.  A terminal interval requires the
             # full Gate-3 duration_ts tail contract and is not accepted here.
             raise ValueError("STREAM_TAIL_NOT_SUPPORTED")
-        if artifact.measured_source_pts and tuple(sorted(set(artifact.measured_source_pts))) != independent_pts:
+        if artifact.measured_source_pts and tuple(sorted(artifact.measured_source_pts)) != independent_pts:
             raise ValueError("PTS_NOT_MEASURED")
     elif expected_stream_index is not None and artifact.selected_stream_index != expected_stream_index:
         raise ValueError("STREAM_MISMATCH")
