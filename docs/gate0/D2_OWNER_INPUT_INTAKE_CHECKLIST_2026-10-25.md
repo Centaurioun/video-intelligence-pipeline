@@ -4,8 +4,8 @@
 **Baseline:** `main@813f1982416fda7cb5619c903a607df148df2140`.
 **Owner packet:** PR #182 at pinned commit `4a65bff0904c60163bf501014e07fbe5d4239cfc` — `docs/gate0/OWNER_AUTHORIZATION_INPUT_PACKET_2026-10-25.md`. This checklist references that packet; it does not replace it, replace its P-01…P-11 ledger, or supersede its disposition.
 **Companion report:** `docs/gate0/D2_OWNER_INPUT_READINESS_2026-10-25.md`.
-**Status:** `D2_INTAKE_PARTIALLY_READY` · `D2_INPUTS_PENDING` · `D3_NOT_AUTHORIZED`.
-**This document grants nothing.** It is a text-only intake form and status matrix. It cannot authorize reading, probing, hashing, decoding or loading any real media, model or provider. A completed form remains `PENDING` until a separate D-3 authorization exists for any operation it names.
+**Status:** `D2_INTAKE_PARTIALLY_READY` · `D2_INPUTS_PENDING` · `D3_EXECUTION_NOT_AUTHORIZED`.
+**This document grants nothing.** It is a text-only intake form and status matrix. It cannot authorize reading, probing, hashing, decoding or loading any real media, model or provider. A completed form never authorizes any operation it names, and every such operation still requires a separate D-3 grant; completion is assessed per Part C independently of D-3.
 
 ---
 
@@ -31,7 +31,7 @@
 
 ### A.1 Owner decisions (text-only)
 
-| Ref | Decision to supply | Fill | Evidence to attach | Closes field(s) |
+| Ref | Decision to supply | Fill | Evidence to attach | Contributes to field(s) |
 |---|---|---|---|---|
 | D2-A1 | Authorized corpus designation: sessions, revisions, durations, selected stream, family coverage (≥3 sessions, ≥6 revisions, 60–120 min total) | `sessions =`<br>`revisions =`<br>`total_minutes =`<br>`families =` | D-2 decision record; table of identities only | G0-D2-01, 09 |
 | D2-A2 | Rights/ownership basis and attesting authority | `basis =`<br>`attestor =`<br>`scope/constraints =` | Signed statement (format awaiting R-03) | G0-D2-02 |
@@ -47,7 +47,7 @@
 
 ### A.2 Editorial and human-review decisions
 
-| Ref | Decision to supply | Fill | Evidence to attach | Closes field(s) |
+| Ref | Decision to supply | Fill | Evidence to attach | Contributes to field(s) |
 |---|---|---|---|---|
 | D2-B1 | 24 positive queries, exactly 6 per family, in the editor's own language (no translation/rewrite/model derivation) | 24 rows | `queries.jsonl`-compatible rows + family tags + language | G0-D2-10 |
 | D2-B2 | 8 plausible-absent queries, same editorial language rules | 8 rows | rows | G0-D2-11 |
@@ -63,7 +63,7 @@
 
 ## Part B — Field-by-field completeness matrix
 
-States are computed per Part C, not chosen. Baseline counts: `VERIFIED 0 · PENDING 11 · BLOCKED 17 · NOT_OBSERVED 2`.
+States are computed per Part C, not chosen. Baseline counts: `VERIFIED 0 · PENDING 7 · BLOCKED 21 · NOT_OBSERVED 2`.
 
 ### B.1 Corpus, rights and policy (G0-D2-01…09)
 
@@ -72,12 +72,12 @@ States are computed per Part C, not chosen. Baseline counts: `VERIFIED 0 · PEND
 | G0-D2-01 | Authorized corpus: 60–120 min, ≥3 sessions, ≥6 revisions, family coverage | `PENDING` | Owner | Text table of session/revision identities + durations + families | Counts and totals computed from text; no media contact. Declaration accepts per-revision identities only (`src/gate0/media_experiment.py:91-106`) | A1 + validator exit 0 |
 | G0-D2-02 | Rights/ownership basis and attesting authority | `BLOCKED` | Owner + contract-owner | Signed statement; **format undefined** | No schema/field; declaration policy permits only `local_only`; blocker identity exists (`src/gate0/media_experiment.py:306-312`). Needs R-03 | Ruling + statement + digest |
 | G0-D2-03 | Source-use + retention policy binding | `BLOCKED` | Owner + contract-owner | Per-class config values + per-revision mapping | Config schema requires five classes × nine fields, but no per-revision binding field; declaration cannot express it. Needs R-04 | Ruling + policy record + config |
-| G0-D2-04 | Sensitivity/consent state | `PENDING` | Owner | Enum value + note in policy text | Enum exists in runtime schema; no D-2 artifact. Rule awaits R-16 | Policy record |
+| G0-D2-04 | Sensitivity/consent state | `BLOCKED` | Owner | Enum value + note in policy text | Enum exists in runtime schema; no D-2 artifact. Rule awaits R-16 | Policy record |
 | G0-D2-05 | Purpose-scoped ALLOW separating discovery and processing | `BLOCKED` | Owner + contract-owner | **No Owner-authored artifact format**; runtime PDP emits decisions (`src/gate0/execution.py:702-710`) | `PolicyDecision` 12 required fields validated at runtime only (`src/gate0/policy.py:18-31`); no D-2 record. Needs R-09/R-10 | Ruling + authorization format |
 | G0-D2-06 | Egress-manifest content + digest / no-egress policy | `BLOCKED` | Owner + contract-owner | Policy text + manifest rows + digest; **manifest format undefined** | Only a 64-hex digest is carried/echoed (`src/gate0/execution.py:709,816`); no manifest schema. Needs R-05 | Ruling + manifest |
-| G0-D2-07 | Inclusion/exclusion decisions per revision | `PENDING` | Owner | Per-revision reason table (prose) | No declaration field; source manifest later requires a reason (`docs/implementation-spec-v1.1.md:75`). Prose accepted, machine-binding pending | A5 + validator |
-| G0-D2-08 | Relation grouping (exact-byte/transformed/partial-copy/same-session) | `PENDING` | Owner | Relation pairs + kind labels | Declaration checks pairs are declared, same-split, no self; `relation_kind` enum undefined (R-16) | A6 + validator |
-| G0-D2-09 | Source-disjoint dev/eval partition (dev 10–15 min) | `PENDING` | Owner | Split table; exactly one development revision | Structural checks only; no measured duration/disjointness proof (needs inventory + D-3) | A1/A6 + validator |
+| G0-D2-07 | Inclusion/exclusion decisions per revision | `BLOCKED` | Owner + contract-owner | Per-revision reason table (prose) | No declaration field; the contract requires the reason at `docs/architecture/GATE_0_EXPERIMENT_CONTRACT.md:26-27`, but the source-manifest surface has no reason field, so a prose-only value cannot be machine-bound (`docs/implementation-spec-v1.1.md:75`). Needs R-14 | Ruling + schema field + validator |
+| G0-D2-08 | Relation grouping (exact-byte/transformed/partial-copy/same-session) | `BLOCKED` | Owner + contract-owner | Relation pairs + kind labels | Declaration checks pairs are declared, same-split, no self, but `relation_kind` enum is undefined (R-16), so kind labels cannot be validated | Ruling + enum + validator |
+| G0-D2-09 | Source-disjoint dev/eval partition (dev 10–15 min) | `BLOCKED` | Owner + contract-owner | Split table; exactly one development revision | Structural declaration checks only; measured duration/disjointness proof needs an authorized inventory read (D-3) and measurement ruling (R-14) | Ruling + D-3 measurement + validator |
 
 ### B.2 Queries and freeze (G0-D2-10…13)
 
@@ -92,12 +92,12 @@ States are computed per Part C, not chosen. Baseline counts: `VERIFIED 0 · PEND
 
 | ID | Requirement | State | Owner | Accepted format | Deterministic validation rule / existing coverage | Closure evidence |
 |---|---|---|---|---|---|---|
-| G0-D2-14 | Two named reviewers | `PENDING` | Owner | Two identities | Exactly 2 distinct reviewer ids; config `reviewer_ids`; envelope requires 2 identities but evaluate does not pass expected ids (`src/gate0/execution.py:954-957`) | B4 + PKT-D2-2 |
+| G0-D2-14 | Two named reviewers | `PENDING` | Owner | Two identities | Exactly 2 distinct reviewer ids; config `reviewer_ids`; envelope enforces 2 identities but evaluate does not pass expected ids (`src/gate0/execution.py:954-957`; binding defect tracked separately as PKT-D2-2) | B4 + validator |
 | G0-D2-15 | Reviewer independence criteria/declaration | `BLOCKED` | Owner + contract-owner | Per-reviewer declaration; **criteria undefined** | No field/criteria; editor-as-reviewer indistinguishable. Needs R-01 | Ruling + declarations |
-| G0-D2-16 | Adjudicator appointment + procedure | `BLOCKED` | Owner + contract-owner | Appointment + procedure + record; **no schema field** | Envelope requires one `adjudication_ref` and equal final grades; provenance discarded. Needs R-02 | Ruling + procedure |
-| G0-D2-17 | Blinding values (visible/hidden/token map/access scope) | `PENDING` | Owner | Table | Exactly 2 tokens, frozen arm tokens, 2 distinct arm ids, mapping digest binds config; real access scope unmodeled | B7 + validator |
+| G0-D2-16 | Adjudicator appointment + procedure | `BLOCKED` | Owner + contract-owner | Appointment + procedure + record; **no schema field** | Envelope accepts an optional `adjudication_ref`; when present both reviewers must record the same value and both may omit it; equal final grades are required, and adjudication provenance is otherwise discarded. Needs R-02 | Ruling + procedure |
+| G0-D2-17 | Blinding values (visible/hidden/token map/access scope) | `PENDING` | Owner | Table | Exactly 2 tokens, frozen arm tokens, 2 distinct arm ids; the mapping digest is checked at execution against a hard-coded zero config digest (`src/gate0/execution.py:954`), so it does not bind the real run config; real access scope unmodeled | B7 + validator |
 | G0-D2-18 | Two-reviewer full-corpus event catalog, grades 0/1/2, interval uncertainty, label version | `NOT_OBSERVED` | Reviewers | Human-gold schema rows after corpus freeze | Catalog format exists (`src/gate0/execution.py:1192-1194`), but no genuine judgment exists and real-media access is ungranted; interval uncertainty is currently unusable in the envelope (`UNCERTAIN` refused) | Real review + freeze |
-| G0-D2-19 | Post-ranking blinded top-ten-union audit | `NOT_OBSERVED` | Reviewers + contract-owner | **Format undefined**; requires a scored run | No artifact format; cannot exist before experiment. Needs R-15 | Run + audit record |
+| G0-D2-19 | Post-ranking blinded top-ten-union audit | `NOT_OBSERVED` | Reviewers + contract-owner | **Format undefined**; requires a scored run | No artifact format; cannot exist before a scored run. Needs R-18 | Run + audit record |
 
 ### B.4 Model, runtime, host and dependencies (G0-D2-20…23)
 
@@ -105,7 +105,7 @@ States are computed per Part C, not chosen. Baseline counts: `VERIFIED 0 · PEND
 |---|---|---|---|---|---|---|
 | G0-D2-20 | Offline model identity/weights/processor/dimension + public licence | `BLOCKED` | Owner + contract-owner | Identity table + digest + licence evidence | `model_preconditions` blocks on licence and precision (`src/gate0/execution.py:1548-1592`), but the frozen model schema has no `licence` attribute and `additionalProperties:false` (`schemas/gate0/config.json:10`). Needs R-06 | Ruling + schema + licence evidence |
 | G0-D2-21 | Runtime precision, preprocessing, pooling, space ID, tie rule frozen | `BLOCKED` | Owner + contract-owner | Definitions + digests | `runtime_precision`, `preprocessing_digest`, `model_root`, `revision` are unrepresentable in the frozen schema; run manifest expects preprocessing. Needs R-06 | Ruling + config |
-| G0-D2-22 | Host + sandbox/child-boundary attestation inputs | `BLOCKED` | Owner + contract-owner | Host choice + paths/versions/digests | Linux-only scripts (`scripts/gate0-run.sh:11-17`); `_sandbox_binding_present` requires `sandbox.sandbox_id` (`src/gate0/execution.py:1536-1546`) which the schema forbids (`schemas/gate0/config.json:15`); CLI preflight always exits 20 (`src/gate0/cli.py:52-91`). Needs R-07/R-08 | Ruling + host evidence |
+| G0-D2-22 | Host + sandbox/child-boundary attestation inputs | `BLOCKED` | Owner + contract-owner | Host choice + paths/versions/digests | Linux-only scripts (`scripts/gate0-run.sh:11-17`); `_sandbox_binding_present` requires `sandbox.sandbox_id` (`src/gate0/execution.py:1536-1546`) which the schema forbids (`schemas/gate0/config.json:15`); `_preflight_binding` exits 20 on both branches (`src/gate0/cli.py:52-91`), and no real host binding is representable. Needs R-07/R-08 | Ruling + host evidence |
 | G0-D2-23 | Dependency lock, no-install, BLAS/cache discipline | `BLOCKED` | Owner + contract-owner | Pinned lock with hashes/transitive closure | `requirements/gate0.lock` is `pytest==8.3.3` only; torch/transformers undeclared; D-1 forbids installs/downloads | Separate dependency authorization |
 
 ### B.5 Freeze, authorization, acceptance, discovery (G0-D2-24…30)
@@ -118,7 +118,7 @@ States are computed per Part C, not chosen. Baseline counts: `VERIFIED 0 · PEND
 | G0-D2-27 | Post-run Owner acceptance + signed promotion record | `BLOCKED` | Owner + contract-owner | **No signature/record format** | Cannot exist before a run; format undefined. Needs R-15 | Ruling + acceptance record |
 | G0-D2-28 | Real `review_input.authorized_root` + file digest | `BLOCKED` | Owner + contract-owner | Absolute root + file digest (D-3 scope) | Current root is a test fixture (`config/gate0/default.json`); real root access unauthorized; format erratum-only | Ruling + D-3 grant |
 | G0-D2-29 | Retention/cleanup/tombstone execution authority | `BLOCKED` | Owner | Policy authority + cleanup record | Spec defines retention/tombstone content (`docs/implementation-spec-v1.1.md:237-251`), but no execution authority exists | Ruling + D-3 grant |
-| G0-D2-30 | Discovery authorization scope (`DISCOVER/HASH/PROBE` only) | `BLOCKED` | Owner + contract-owner | Authorization record with authority, occurrence/locator scope, custody, purpose, expiry, decision; **format undefined** | Contract requires it (`docs/implementation-spec-v1.1.md:76`; `docs/architecture/CANONICAL_CONTRACTS.md:127-133`); PDP currently emits from config, not an Owner record | Ruling + D-3-AUTH-1 |
+| G0-D2-30 | Discovery authorization scope (`DISCOVER/HASH/PROBE` only) | `BLOCKED` | Owner + contract-owner | Authorization record with authority, occurrence/locator scope, custody, purpose, expiry, decision | Runtime schema exists and is enforced (`schemas/gate0/discovery_authorizations.json`; `src/gate0/contracts/validator.py:129,189,226`), but the record is PDP-emitted and needs runtime `policy_decision_id`/`decision_digest`; there is no Owner-authored intake/loader, and the contract still requires it (`docs/implementation-spec-v1.1.md:76`; `docs/architecture/CANONICAL_CONTRACTS.md:127-133`) | Ruling + intake/loader + D-3-AUTH-1 |
 
 ---
 
@@ -146,6 +146,8 @@ Precedence and invariants:
 5. A placeholder digest (`"0"*64`), `null` where a value is required, `TBD`, empty relation list, or zero byte count is not evidence.
 6. Duplicate IDs, missing required IDs, or a field ID not in the 30-row set are invalid input, not partial completion.
 7. Recompute the counts by state after every submission; do not hand-edit the summary.
+
+`validator` in these rules means the field-level acceptance check available at baseline (loader, schema validation, or declared equality rule); the aggregate `scripts/verify_gate0_d2_inputs.py` (PKT-D2-1) is not a prerequisite for classifying fields. A field whose acceptance requires a code/schema change or an unratified ruling is `BLOCKED`.
 
 Suggested machine entrypoint once PKT-D2-1 exists:
 
@@ -201,12 +203,12 @@ Fill nothing here as part of Part A/B. Each is a separate explicit grant with it
 | Reviewer/adjudicator appointments + independence declarations |  |  |  |  |
 | Model licence/model-card + identity table |  |  |  |  |
 | Host decision + egress statement |  |  |  |  |
-| Contract-owner rulings R-01…R-17 |  |  |  |  |
+| Contract-owner rulings R-01…R-18 |  |  |  |  |
 | D-2 completeness validator output (PKT-D2-1) |  |  |  |  |
 
 **Acceptance statement (to be signed only after all non-BLOCKED rows are `VERIFIED` and all BLOCKED rulings are recorded):**
 
-> I confirm the D-2 package above is complete for the fields marked `VERIFIED`, that missing fields are listed, and that this package does **not** authorize any real-media, model, network or execution operation. Operational authorization is requested separately in Part D.
+> I confirm the D-2 package above is complete for the fields marked `VERIFIED`, that missing fields are listed, and that this package does **not** authorize any real-media, model, network or execution operation. Operational authorization is requested separately in Part D. Completing or signing this page creates no authority by itself.
 
 `Owner signature/identity:` ________________ `Date:` ____________ `Package digest:` ________________
 
@@ -214,4 +216,4 @@ Fill nothing here as part of Part A/B. Each is a separate explicit grant with it
 
 ## Appendix — Required contract-owner rulings
 
-R-01 reviewer independence; R-02 adjudication provenance/format; R-03 rights-basis format; R-04 retention binding point; R-05 egress-manifest contents; R-06 model licence/precision/root/revision/preprocessing representation; R-07 `sandbox_id` representation; R-08 host choice; R-09 discovery authorization format/ownership; R-10 execution authorization format/authority; R-11 freeze approval format + `config_digest` anchor; R-12 reviewer-access boundary; R-13 query-family certification/absent semantics; R-14 coverage/dev-duration measurement; R-15 promotion/acceptance record; R-16 `sensitivity_consent`/`relation_kind`; R-17 discovery `purpose` spelling. See report §7 for why each blocks acceptance.
+R-01 reviewer independence; R-02 adjudication provenance/format; R-03 rights-basis format; R-04 retention binding point; R-05 egress-manifest contents; R-06 model licence/precision/root/revision/preprocessing representation; R-07 `sandbox_id` representation; R-08 host choice; R-09 discovery authorization format/ownership; R-10 execution authorization format/authority; R-11 freeze approval format + `config_digest` anchor; R-12 reviewer-access boundary; R-13 query-family certification/absent semantics; R-14 coverage/dev-duration measurement; R-15 promotion/acceptance record; R-16 `sensitivity_consent`/`relation_kind`; R-17 discovery `purpose` spelling; R-18 post-ranking top-ten-union audit format. See report §7 for why each blocks acceptance.
