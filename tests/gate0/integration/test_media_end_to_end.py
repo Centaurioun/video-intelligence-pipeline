@@ -396,5 +396,39 @@ class MediaEndToEndTest(unittest.TestCase):
         self.assertIn("PARTIAL_STREAM_EVIDENCE", json.dumps(body))
 
 
+    # -- source-integrity (Task 6) fail-closed tests ----------------------
+    def test_relabelled_corpus_pointing_at_arbitrary_file_fails_closed(self) -> None:
+        arbitrary = self.input_root / "media" / "arbitrary.txt"
+        arbitrary.write_bytes(b"not a generated media fixture\n")
+        self._rewrite_revision("rev_eval_office", locator="media/arbitrary.txt")
+        self.assertEqual(self._stage("prepare").returncode, 0)
+        body = self._fail("inventory")
+        payload = json.dumps(body)
+        self.assertTrue(
+            "MEDIA_PROVENANCE_UNVERIFIED" in payload or "SOURCE_DIGEST_MISMATCH" in payload,
+            payload,
+        )
+
+    def test_symlink_locator_fails_closed(self) -> None:
+        target = self.input_root / "media" / "cfr_25.mp4"
+        link = self.input_root / "media" / "office_link.mp4"
+        link.symlink_to(target)
+        self._rewrite_revision("rev_eval_office", locator="media/office_link.mp4")
+        self.assertEqual(self._stage("prepare").returncode, 0)
+        body = self._fail("inventory")
+        self.assertIn("SOURCE_SYMLINK", json.dumps(body))
+
+    def test_mutated_fixture_bytes_fail_closed_digest_mismatch(self) -> None:
+        source = self.input_root / "media" / "cfr_25.mp4"
+        source.write_bytes(source.read_bytes() + b"\x00")
+        self.assertEqual(self._stage("prepare").returncode, 0)
+        body = self._fail("inventory")
+        payload = json.dumps(body)
+        self.assertTrue(
+            "SOURCE_DIGEST_MISMATCH" in payload or "MEDIA_PROVENANCE_UNVERIFIED" in payload,
+            payload,
+        )
+
+
 if __name__ == "__main__":
     unittest.main()
