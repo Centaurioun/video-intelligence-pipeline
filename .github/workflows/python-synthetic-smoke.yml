@@ -51,4 +51,5 @@ jobs:
             tests/gate3/test_fvs_synthetic.py \
             tests/vip_fvs/unit/test_source_snapshot_temporal_single_read.py \
             tests/vip_fvs/unit/test_source_snapshot_temporal_v2.py \
+            tests/vip_fvs/adversarial/test_source_snapshot_temporal_safety.py \
             tests/scripts/test_preflight_remaining_work_launch.py
