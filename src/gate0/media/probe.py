@@ -25,6 +25,13 @@ from typing import Any, Mapping, NoReturn
 from gate0.identity import digest_bytes, opaque_id
 from gate0.inventory import ProbeEvidence
 from gate0.media.proc import run_bounded
+from gate0.media.source_guard import (
+    DEFAULT_MAX_SOURCE_BYTES,
+    SourceGuardError,
+    SourceSnapshot,
+    snapshot_path,
+    verify_path,
+)
 from gate0.media.tool_identity import ToolIdentity, measure_tool
 
 PROBE_ROLE = "ffprobe"
@@ -101,6 +108,18 @@ class ProbeCapture:
     exit_code: int
     duration_ms: int
     streams: tuple[ProbeStream, ...]
+
+
+def _probe_reason(exc: SourceGuardError) -> str:
+    """Map source-guard refusals onto this adapter's stable reason vocabulary.
+
+    A directory/device is reported as an unreadable source (the long-standing
+    probe contract); every other refusal keeps its own code so callers can
+    distinguish symlink/hardlink/quota/mutation attacks.
+    """
+    if exc.reason == "SOURCE_NOT_REGULAR":
+        return "SOURCE_UNREADABLE"
+    return exc.reason
 
 
 def _fail(reason: str, detail: str = "") -> NoReturn:
@@ -195,10 +214,12 @@ class FfprobeAdapter:
         ffprobe_path: str = "ffprobe",
         timeout_seconds: float = DEFAULT_TIMEOUT_SECONDS,
         max_stdout_bytes: int = DEFAULT_MAX_STDOUT_BYTES,
+        max_source_bytes: int = DEFAULT_MAX_SOURCE_BYTES,
     ) -> None:
         self._ffprobe_path = str(ffprobe_path)
         self._timeout_seconds = float(timeout_seconds)
         self._max_stdout_bytes = int(max_stdout_bytes)
+        self._max_source_bytes = int(max_source_bytes)
         self._tool: ToolIdentity | None = None
 
     @property
@@ -207,6 +228,18 @@ class FfprobeAdapter:
         if self._tool is None:
             self._tool = measure_tool(PROBE_ROLE, self._ffprobe_path)
         return self._tool
+
+    def _snapshot(self, source: Path) -> SourceSnapshot:
+        try:
+            return snapshot_path(source, max_bytes=self._max_source_bytes)
+        except SourceGuardError as exc:
+            _fail(_probe_reason(exc), exc.detail)
+
+    def _verify_unchanged(self, source: Path, snapshot: SourceSnapshot) -> None:
+        try:
+            verify_path(source, snapshot, max_bytes=self._max_source_bytes)
+        except SourceGuardError as exc:
+            _fail("SOURCE_MUTATED", exc.detail or exc.reason)
 
     def probe(
         self,
@@ -219,24 +252,19 @@ class FfprobeAdapter:
         """Probe one source and return measured, digest-bound evidence."""
         tool = self.tool
         source = Path(path)
-        try:
-            if not source.is_file():
-                _fail("SOURCE_UNREADABLE", f"not a readable file: {source}")
-            initial = source.read_bytes()
-        except OSError as exc:
-            _fail("SOURCE_UNREADABLE", f"cannot read {source}: {exc}")
-        if not initial:
+        snapshot = self._snapshot(source)
+        if snapshot.byte_count == 0:
             _fail("SOURCE_UNREADABLE", f"empty source: {source}")
-        source_digest = digest_bytes(initial)
+        source_digest = snapshot.digest
         if expected_digest is not None and source_digest != expected_digest:
             _fail("SOURCE_MUTATED", "source digest does not match the expected digest")
-        if expected_byte_count is not None and len(initial) != expected_byte_count:
+        if expected_byte_count is not None and snapshot.byte_count != expected_byte_count:
             _fail(
                 "SOURCE_MUTATED",
-                f"source byte count {len(initial)} does not match expected {expected_byte_count}",
+                f"source byte count {snapshot.byte_count} does not match expected {expected_byte_count}",
             )
 
-        resolved = source.resolve()
+        resolved = Path(snapshot.path)
         argv = (tool.executable, *PROBE_COMMAND_OPTIONS, "-i", str(resolved))
         run = run_bounded(
             argv,
@@ -244,14 +272,10 @@ class FfprobeAdapter:
             max_stdout_bytes=self._max_stdout_bytes,
         )
 
-        # The source must be byte-identical after the run: a probe that observed
-        # a changing file is not evidence for any revision.
-        try:
-            after = resolved.read_bytes()
-        except OSError as exc:
-            _fail("SOURCE_MUTATED", f"source became unreadable during the probe: {exc}")
-        if len(after) != len(initial) or digest_bytes(after) != source_digest:
-            _fail("SOURCE_MUTATED", "source bytes changed during the probe")
+        # The source must keep the same identity and bytes after the run: a
+        # probe that observed a changing (or swapped) file is not evidence for
+        # any revision, even when the replacement bytes are identical.
+        self._verify_unchanged(resolved, snapshot)
 
         if run.timed_out:
             _fail("PROBE_TOOL_TIMEOUT", f"ffprobe exceeded {self._timeout_seconds}s")
@@ -294,7 +318,7 @@ class FfprobeAdapter:
             evidence=evidence,
             tool=tool,
             source_path=str(resolved),
-            source_byte_count=len(initial),
+            source_byte_count=snapshot.byte_count,
             source_digest=source_digest,
             raw_output_digest=raw_output_digest,
             exit_code=run.exit_code,

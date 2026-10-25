@@ -19,8 +19,18 @@ Guarantees (all enforced here, not inferred downstream):
   is ever substituted for a presentation timestamp;
 * a window plan is accepted only when the measured stream duration actually
   covers ``window_count * window_seconds``; otherwise the run fails closed;
-* the source bytes are digest-checked before *and* after each measurement, so a
-  mutated source cannot become evidence.
+* source access is quota-bounded and ``O_NOFOLLOW`` (see
+  :mod:`gate0.media.source_guard`): the declared locator must resolve to a
+  regular single-link file under the accepted root, is hashed while streamed,
+  and its identity/size/digest are bound before and after each measurement;
+* a corpus is only accepted as generated-fixture provenance when its declared
+  locator digests belong to the digest-bound fixture manifest written by the
+  local generation operation.  A generator *name* in the corpus JSON is
+  recorded as ``UNVERIFIED_DECLARATIVE`` and never grants trust on its own.
+
+Memory/safety envelope: this resists path, symlink/hardlink, quota, digest, and
+inode/mtime tampering around a measurement.  It is *not* a hostile-media parser
+and makes no claim about malicious bitstreams.
 
 Anything this module measures is ``MEASURED`` evidence about generated media.
 It is not authorized-corpus experiment evidence and it never promotes a Gate-0
@@ -28,14 +38,27 @@ decision.
 """
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from fractions import Fraction
+import json
 from pathlib import Path
 from typing import Any, Mapping
 
+from gate0.identity import validate_digest
 from gate0.inventory import ProbeEvidence, RevisionRef
 from gate0.media.decode import FrameSequence, decode_frames
 from gate0.media.probe import FfprobeAdapter, ProbeCapture
+from gate0.media.source_guard import (
+    DEFAULT_MAX_SOURCE_BYTES,
+    FIXTURE_MANIFEST_FILE,
+    FIXTURE_MANIFEST_SCHEMA_VERSION,
+    SourceGuardError,
+    SourceSnapshot,
+    fixture_manifest_digest,
+    read_path_bytes,
+    snapshot_source,
+    verify_source,
+)
 from gate0.media.tool_identity import ToolIdentity
 
 MEDIA_CORPUS_FILE = "media-corpus.json"
@@ -43,6 +66,12 @@ MEDIA_CORPUS_SCHEMA_VERSION = "gate0.media-corpus.v1"
 MEDIA_CORPUS_KIND = "generated_synthetic_media_not_experiment_evidence"
 MEDIA_EVIDENCE_CLASS = "MEASURED"
 MEDIA_MEASUREMENT_ORIGIN = "LOCAL_GENERATED_MEDIA"
+MEDIA_PROVENANCE_GENERATOR_STATUS = "UNVERIFIED_DECLARATIVE"
+MEDIA_PROVENANCE_BOUND = "GENERATED_FIXTURE_SET_DIGEST_BOUND"
+MEDIA_PROVENANCE_UNVERIFIED = "UNVERIFIED_GENERATED_FIXTURE_PROVENANCE"
+#: Locations searched for the generated-fixture manifest, relative to the
+#: accepted input root.  The fixture builder writes it beside the media.
+_FIXTURE_MANIFEST_LOCATIONS = (("media", FIXTURE_MANIFEST_FILE), (FIXTURE_MANIFEST_FILE,))
 
 _SPLITS = ("EVALUATION", "DEVELOPMENT")
 _STREAM_TYPES = ("video", "audio", "data", "subtitle")
@@ -72,6 +101,27 @@ class MediaRevision:
 
 
 @dataclass(frozen=True)
+class MediaProvenance:
+    """Digest-bound generated-fixture provenance for one corpus path.
+
+    ``generator_identity_status`` is always ``UNVERIFIED_DECLARATIVE``: a name
+    in the manifest is not evidence that bytes were generated on this host.
+    What *is* checked is that every declared locator resolves to a regular,
+    no-follow, quota-bounded file whose digest belongs to the fixture set the
+    generator wrote, and that the same digest set is recorded across probes.
+    """
+
+    status: str
+    fixture_manifest: str
+    fixture_set_digest: str
+    generator_module: str | None
+    generator_identity_status: str
+    fixture_digests: tuple[str, ...]
+    refusal_reason: str | None = None
+    refusal_detail: str = ""
+
+
+@dataclass(frozen=True)
 class MediaCorpus:
     """Validated declaration of the generated-media corpus for one run."""
 
@@ -82,6 +132,7 @@ class MediaCorpus:
     revisions: tuple[MediaRevision, ...]
     generation: Mapping[str, Any]
     document: Mapping[str, Any]
+    provenance: MediaProvenance | None = None
 
     def revision(self, revision_id: str) -> MediaRevision:
         for row in self.revisions:
@@ -218,6 +269,7 @@ def _relative_locator(value: Any) -> str:
     path = Path(value)
     _require(not path.is_absolute(), "MEDIA_CORPUS_INVALID", f"locator must be relative: {value!r}")
     parts = path.parts
+    _require(bool(parts), "MEDIA_CORPUS_INVALID", f"locator must name a file inside the input root: {value!r}")
     _require(all(part not in ("..",) for part in parts), "MEDIA_CORPUS_INVALID", f"locator escapes the input root: {value!r}")
     _require(not any(part.startswith("/") for part in parts), "MEDIA_CORPUS_INVALID", f"locator is absolute: {value!r}")
     return path.as_posix()
@@ -225,12 +277,11 @@ def _relative_locator(value: Any) -> str:
 
 def load_media_corpus(document: Mapping[str, Any] | Path | str) -> MediaCorpus:
     """Validate a ``media-corpus.json`` document (or path) fail-closed."""
+    corpus_path: Path | None = None
     if isinstance(document, (str, Path)):
-        import json
-
-        path = Path(document)
+        corpus_path = Path(document)
         try:
-            text = path.read_text(encoding="utf-8")
+            text = corpus_path.read_text(encoding="utf-8")
         except OSError as exc:
             raise MediaInputError("MEDIA_CORPUS_UNREADABLE", str(exc)) from exc
         try:
@@ -303,7 +354,7 @@ def load_media_corpus(document: Mapping[str, Any] | Path | str) -> MediaCorpus:
     generation = document.get("generation", {})
     _require(isinstance(generation, Mapping), "MEDIA_CORPUS_INVALID", "generation must be an object")
 
-    return MediaCorpus(
+    corpus = MediaCorpus(
         schema_version=MEDIA_CORPUS_SCHEMA_VERSION,
         evaluation_revisions=tuple(sorted(evaluation_ids)),
         development_revision=development_id,
@@ -312,6 +363,12 @@ def load_media_corpus(document: Mapping[str, Any] | Path | str) -> MediaCorpus:
         generation=dict(generation),
         document=dict(document),
     )
+    if corpus_path is None:
+        return corpus
+    # The manifest is parsed and digest-checked here, but declared locators are
+    # bound to the fixture digest set at measurement time (measure_revision),
+    # where a refusal is already surfaced as a fail-closed stage body.
+    return replace(corpus, provenance=_load_fixture_provenance(corpus_path.parent))
 
 
 def _selection_source(declared: int | None) -> str:
@@ -336,6 +393,152 @@ def _measured_duration(capture: ProbeCapture, selected_index: int, time_base: tu
                           f"{capture.source_path}: no integer stream duration_ts or exact format duration")
 
 
+def _refusal(exc: SourceGuardError) -> MediaInputError:
+    return MediaInputError(exc.reason, exc.detail)
+
+
+def _fixture_manifest_payload(input_root: Path) -> tuple[Path, Mapping[str, Any]]:
+    """Locate and read the generated-fixture manifest through a bounded handle."""
+    root = input_root.resolve()
+    for relative_parts in _FIXTURE_MANIFEST_LOCATIONS:
+        candidate = root.joinpath(*relative_parts)
+        try:
+            raw = read_path_bytes(candidate)
+        except SourceGuardError as exc:
+            if exc.reason == "SOURCE_UNREADABLE":
+                continue
+            raise MediaInputError("MEDIA_PROVENANCE_UNVERIFIED", f"{candidate}: {exc.detail}") from exc
+        try:
+            document = json.loads(raw.decode("utf-8"))
+        except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+            raise MediaInputError(
+                "MEDIA_PROVENANCE_UNVERIFIED", f"{candidate} is not a JSON document: {exc}"
+            ) from exc
+        _require(isinstance(document, Mapping), "MEDIA_PROVENANCE_UNVERIFIED",
+                 f"{candidate} is not a JSON object")
+        return candidate, document
+    raise MediaInputError(
+        "MEDIA_PROVENANCE_UNVERIFIED",
+        f"no {FIXTURE_MANIFEST_FILE} beside the declared media: a declarative corpus cannot "
+        "prove its locators are generated fixtures",
+    )
+
+
+def _load_fixture_provenance(input_root: Path) -> MediaProvenance:
+    """Load the digest-bound generated-fixture provenance without raising.
+
+    A corpus JSON that merely *declares* a generator is not evidence.  This
+    function records ``MEDIA_PROVENANCE_UNVERIFIED`` (with the refusal reason)
+    when no valid fixture manifest can be bound; callers that publish evidence
+    must refuse rather than proceed on an unverified provenance.
+    """
+    root = Path(input_root).resolve()
+    try:
+        manifest_path, document = _fixture_manifest_payload(root)
+        return _provenance_from_manifest(root, manifest_path, document)
+    except MediaInputError as exc:
+        return MediaProvenance(
+            status=MEDIA_PROVENANCE_UNVERIFIED,
+            fixture_manifest="",
+            fixture_set_digest="",
+            generator_module=None,
+            generator_identity_status=MEDIA_PROVENANCE_GENERATOR_STATUS,
+            fixture_digests=(),
+            refusal_reason=exc.reason,
+            refusal_detail=exc.detail or str(exc),
+        )
+
+
+def _provenance_from_manifest(
+    root: Path, manifest_path: Path, document: Mapping[str, Any]
+) -> MediaProvenance:
+    """Validate one fixture manifest and record its digest-bound fixture set.
+
+    The ``generation`` block is declarative and is recorded as
+    ``UNVERIFIED_DECLARATIVE``; it never grants trust by itself.  Trust comes
+    from the manifest body matching its own canonical digest and from declared
+    locators matching the recorded fixture digests.
+    """
+    _require(document.get("schema_version") == FIXTURE_MANIFEST_SCHEMA_VERSION,
+             "MEDIA_PROVENANCE_UNVERIFIED",
+             f"fixture manifest schema_version must be {FIXTURE_MANIFEST_SCHEMA_VERSION}")
+    generation = document.get("generation")
+    _require(isinstance(generation, Mapping), "MEDIA_PROVENANCE_UNVERIFIED",
+             "fixture manifest generation must be an object")
+    _require(generation.get("identity_status") == MEDIA_PROVENANCE_GENERATOR_STATUS,
+             "MEDIA_PROVENANCE_UNVERIFIED",
+             f"generator identity_status must be {MEDIA_PROVENANCE_GENERATOR_STATUS}")
+    generator_module = generation.get("module")
+    _require(isinstance(generator_module, str) and generator_module.strip(),
+             "MEDIA_PROVENANCE_UNVERIFIED", "fixture manifest generator module is missing")
+
+    fixtures = document.get("fixtures")
+    _require(isinstance(fixtures, list) and fixtures, "MEDIA_PROVENANCE_UNVERIFIED",
+             "fixture manifest fixtures must be a non-empty array")
+    digest_to_file: dict[str, str] = {}
+    for row in fixtures:
+        _require(isinstance(row, Mapping), "MEDIA_PROVENANCE_UNVERIFIED",
+                 "fixture manifest row is not an object")
+        digest = row.get("digest")
+        try:
+            validate_digest(digest)
+        except ValueError as exc:
+            raise MediaInputError("MEDIA_PROVENANCE_UNVERIFIED",
+                                  f"fixture manifest digest is invalid: {exc}") from exc
+        byte_count = row.get("byte_count")
+        _require(isinstance(byte_count, int) and not isinstance(byte_count, bool) and byte_count >= 0,
+                 "MEDIA_PROVENANCE_UNVERIFIED", "fixture manifest byte_count must be a non-negative integer")
+        file_name = row.get("file")
+        _require(isinstance(file_name, str) and file_name.strip() and "/" not in file_name,
+                 "MEDIA_PROVENANCE_UNVERIFIED", "fixture manifest file must be a plain file name")
+        digest_to_file.setdefault(str(digest), file_name)
+    recorded_set_digest = document.get("fixture_set_digest")
+    _require(isinstance(recorded_set_digest, str)
+             and recorded_set_digest == fixture_manifest_digest(document),
+             "MEDIA_PROVENANCE_UNVERIFIED",
+             "fixture manifest digest does not match its body")
+
+    try:
+        manifest_relative = str(manifest_path.relative_to(root))
+    except ValueError:  # pragma: no cover - manifest is always searched under root
+        manifest_relative = str(manifest_path)
+    return MediaProvenance(
+        status=MEDIA_PROVENANCE_BOUND,
+        fixture_manifest=manifest_relative,
+        fixture_set_digest=str(recorded_set_digest),
+        generator_module=str(generator_module),
+        generator_identity_status=MEDIA_PROVENANCE_GENERATOR_STATUS,
+        fixture_digests=tuple(sorted(digest_to_file)),
+    )
+
+
+def _require_source_provenance(
+    input_root: Path, revision: MediaRevision, snapshot: SourceSnapshot
+) -> MediaProvenance:
+    """Refuse a declared locator that is not part of the generated fixture set."""
+    provenance = _load_fixture_provenance(input_root)
+    if provenance.status != MEDIA_PROVENANCE_BOUND:
+        raise MediaInputError(
+            provenance.refusal_reason or "MEDIA_PROVENANCE_UNVERIFIED",
+            provenance.refusal_detail or "generated-fixture provenance could not be bound",
+        )
+    if snapshot.digest not in provenance.fixture_digests:
+        raise MediaInputError(
+            "SOURCE_DIGEST_MISMATCH",
+            f"{revision.locator} digest {snapshot.digest} is not part of the generated fixture set",
+        )
+    return provenance
+
+
+def _verify_bound_source(
+    input_root: Path, locator: str, snapshot: SourceSnapshot, max_source_bytes: int
+) -> None:
+    try:
+        verify_source(input_root, locator, snapshot, max_bytes=max_source_bytes)
+    except SourceGuardError as exc:
+        raise _refusal(exc) from exc
+
+
 def measure_revision(
     revision: MediaRevision,
     *,
@@ -346,16 +549,35 @@ def measure_revision(
     probe_timeout_seconds: float = 20.0,
     decode_timeout_seconds: float = 60.0,
     adapter: FfprobeAdapter | None = None,
+    max_source_bytes: int = DEFAULT_MAX_SOURCE_BYTES,
 ) -> MediaMeasurement:
-    """Probe and decode one declared revision into measured, digest-bound evidence."""
-    input_root = Path(input_root)
-    source_path = (input_root / revision.locator).resolve()
-    _require(_is_within(source_path, input_root.resolve()), "MEDIA_CORPUS_INVALID",
-             f"{revision.locator} resolves outside the input root")
-    _require(source_path.is_file(), "SOURCE_UNREADABLE", f"{source_path} is not a readable file")
+    """Probe and decode one declared revision into measured, digest-bound evidence.
 
-    probe_adapter = adapter or FfprobeAdapter(ffprobe_path=ffprobe_path, timeout_seconds=probe_timeout_seconds)
-    capture = probe_adapter.probe(source_path, selected_stream_index=revision.selected_stream_index)
+    The source is opened through the bounded no-follow guard, its digest is
+    matched against the generated-fixture manifest, and its identity/digest are
+    re-verified after the probe and after the decode.  ``max_source_bytes`` may
+    only tighten the default quota.
+    """
+    input_root = Path(input_root)
+    try:
+        snapshot = snapshot_source(input_root, revision.locator, max_bytes=max_source_bytes)
+    except SourceGuardError as exc:
+        raise _refusal(exc) from exc
+    _require_source_provenance(input_root, revision, snapshot)
+    source_path = Path(snapshot.path)
+
+    probe_adapter = adapter or FfprobeAdapter(
+        ffprobe_path=ffprobe_path,
+        timeout_seconds=probe_timeout_seconds,
+        max_source_bytes=max_source_bytes,
+    )
+    capture = probe_adapter.probe(
+        source_path,
+        selected_stream_index=revision.selected_stream_index,
+        expected_digest=snapshot.digest,
+        expected_byte_count=snapshot.byte_count,
+    )
+    _verify_bound_source(input_root, revision.locator, snapshot, max_source_bytes)
     declared = revision.selected_stream_index
     videos = [stream for stream in capture.streams if stream.stream_type == "video"]
     if declared is None:
@@ -373,7 +595,9 @@ def measure_revision(
         ffmpeg_path=ffmpeg_path,
         timeout_seconds=decode_timeout_seconds,
         expected_source_digest=capture.source_digest,
+        max_source_bytes=max_source_bytes,
     )
+    _verify_bound_source(input_root, revision.locator, snapshot, max_source_bytes)
     _require(sequence.stream_index == selected_index, "SELECTED_STREAM_MISMATCH",
              f"{source_path}: decoded stream {sequence.stream_index} != selected {selected_index}")
     _require(tuple(sequence.time_base) == tuple(time_base), "TIME_BASE_MISMATCH",
@@ -404,14 +628,6 @@ def measure_revision(
     )
 
 
-def _is_within(path: Path, root: Path) -> bool:
-    try:
-        path.relative_to(root)
-    except ValueError:
-        return False
-    return True
-
-
 def measure_corpus(
     corpus: MediaCorpus,
     *,
@@ -419,11 +635,13 @@ def measure_corpus(
     ffprobe_path: str = "ffprobe",
     ffmpeg_path: str = "ffmpeg",
     window_seconds: int = 4,
+    max_source_bytes: int = DEFAULT_MAX_SOURCE_BYTES,
 ) -> tuple[MediaMeasurement, ...]:
     """Measure every declared revision, failing closed on the first bad source."""
-    adapter = FfprobeAdapter(ffprobe_path=ffprobe_path)
+    adapter = FfprobeAdapter(ffprobe_path=ffprobe_path, max_source_bytes=max_source_bytes)
     return tuple(
         measure_revision(row, input_root=input_root, ffprobe_path=ffprobe_path, ffmpeg_path=ffmpeg_path,
-                         window_seconds=window_seconds, adapter=adapter)
+                         window_seconds=window_seconds, adapter=adapter,
+                         max_source_bytes=max_source_bytes)
         for row in corpus.revisions
     )

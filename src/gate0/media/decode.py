@@ -35,6 +35,13 @@ from typing import Any, Iterator, Mapping, Sequence
 from gate0.adapters.decoder import DecodedFrame, DecoderAdapter
 from gate0.identity import digest_bytes
 from gate0.inventory import RevisionRef
+from gate0.media.source_guard import (
+    DEFAULT_MAX_SOURCE_BYTES,
+    SourceGuardError,
+    SourceSnapshot,
+    snapshot_path,
+    verify_path,
+)
 from gate0.media.proc import (
     DEFAULT_MAX_STDERR_BYTES,
     DEFAULT_MAX_STDOUT_BYTES,
@@ -137,6 +144,7 @@ def decode_frames(
     decode_pixels: bool = False,
     expected_source_digest: str | None = None,
     allow_equal_pts_ties: bool = False,
+    max_source_bytes: int = DEFAULT_MAX_SOURCE_BYTES,
 ) -> FrameSequence:
     """Measure one explicitly selected video stream into a frame sequence.
 
@@ -157,10 +165,10 @@ def decode_frames(
         )
 
     # ---- source identity / immutability guard ---------------------------
-    initial_bytes = _read_source(source_path)
-    if not initial_bytes:
+    initial = _snapshot_source(source_path, max_source_bytes)
+    if initial.byte_count == 0:
         raise DecodeFailure("SOURCE_UNREADABLE", f"{source_path} is empty")
-    source_digest = digest_bytes(initial_bytes)
+    source_digest = initial.digest
     if expected_source_digest is not None:
         if not isinstance(expected_source_digest, str) or (
             expected_source_digest != source_digest
@@ -340,17 +348,11 @@ def decode_frames(
 
     # ---- immutability re-check ------------------------------------------
     try:
-        final_bytes = _read_source(source_path)
-    except DecodeFailure as exc:
+        verify_path(source_path, initial, max_bytes=max_source_bytes)
+    except SourceGuardError as exc:
         raise DecodeFailure(
-            "SOURCE_MUTATED", f"source changed during measurement: {exc.detail}"
+            "SOURCE_MUTATED", f"source changed during measurement: {exc.detail or exc.reason}"
         ) from exc
-    if len(final_bytes) != len(initial_bytes) or (
-        digest_bytes(final_bytes) != source_digest
-    ):
-        raise DecodeFailure(
-            "SOURCE_MUTATED", "source bytes changed during measurement"
-        )
 
     return FrameSequence(
         frames=frames,
@@ -371,12 +373,12 @@ def decode_frames(
 # ---------------------------------------------------------------------------
 
 
-def _read_source(path: str) -> bytes:
+def _snapshot_source(path: str, max_source_bytes: int) -> SourceSnapshot:
     try:
-        with open(path, "rb") as handle:
-            return handle.read()
-    except OSError as exc:
-        raise DecodeFailure("SOURCE_UNREADABLE", f"{path}: {exc}") from exc
+        return snapshot_path(path, max_bytes=max_source_bytes)
+    except SourceGuardError as exc:
+        reason = "SOURCE_UNREADABLE" if exc.reason == "SOURCE_NOT_REGULAR" else exc.reason
+        raise DecodeFailure(reason, exc.detail) from exc
 
 
 def _measure_tool_identity(role: str, executable: str) -> ToolIdentity:

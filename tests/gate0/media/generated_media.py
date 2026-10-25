@@ -17,6 +17,13 @@ from pathlib import Path
 import shutil
 
 from gate0.media.proc import ToolError, resolve_executable, run_bounded
+from gate0.media.source_guard import (
+    FIXTURE_MANIFEST_FILE,
+    FIXTURE_MANIFEST_GENERATOR_MODULE,
+    FIXTURE_MANIFEST_SCHEMA_VERSION,
+    fixture_manifest_digest,
+    snapshot_path,
+)
 
 GENERATION_TIMEOUT_SECONDS = 120.0
 
@@ -239,13 +246,55 @@ def _make_corrupt(destination: Path, name: str) -> GeneratedFixture:
     return GeneratedFixture(spec=spec, path=path)
 
 
+def _write_fixture_manifest(destination: Path, fixtures: dict[str, GeneratedFixture]) -> Path:
+    """Record the digest-bound provenance of the fixture set just generated.
+
+    The manifest is produced by the same in-process generation operation that
+    wrote the bytes, so consumers can bind declared locators to the actual
+    generated fixture set.  The ``generation`` block is declarative: it names
+    the generator module but is recorded as ``UNVERIFIED_DECLARATIVE`` and never
+    grants trust on its own.
+    """
+    rows = []
+    for name in sorted(fixtures):
+        snapshot = snapshot_path(fixtures[name].path)
+        rows.append(
+            {
+                "name": name,
+                "file": fixtures[name].path.name,
+                "byte_count": snapshot.byte_count,
+                "digest": snapshot.digest,
+            }
+        )
+    document = {
+        "schema_version": FIXTURE_MANIFEST_SCHEMA_VERSION,
+        "generation": {
+            "module": FIXTURE_MANIFEST_GENERATOR_MODULE,
+            "identity_status": "UNVERIFIED_DECLARATIVE",
+        },
+        "fixtures": rows,
+    }
+    document["fixture_set_digest"] = fixture_manifest_digest(document)
+    path = destination / FIXTURE_MANIFEST_FILE
+    import json
+
+    path.write_text(json.dumps(document, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    return path
+
+
 def generate_all(destination: Path) -> dict[str, GeneratedFixture]:
-    """Generate every fixture (valid and corrupt) into one directory."""
+    """Generate every fixture (valid and corrupt) into one directory.
+
+    A digest-bound fixture manifest is written alongside the media so that the
+    media corpus loader can prove its declared locators point at this generated
+    fixture set instead of an arbitrary file.
+    """
     destination = destination.resolve()
     destination.mkdir(parents=True, exist_ok=True)
     fixtures = {name: generate(destination, name) for name in SPECS}
     for name in CORRUPT_FIXTURES:
         fixtures[name] = _make_corrupt(destination, name)
+    _write_fixture_manifest(destination, fixtures)
     return fixtures
 
 
