@@ -1,0 +1,30 @@
+{
+  "schema_version": "remaining-work-launch-overlay.v1",
+  "task_id": "H3-A03",
+  "version": "h3-a03-current-main-adoption-20261026-v1",
+  "operation_mode": "EXISTING_MAIN_IMPLEMENTATION_ADOPTION_READ_ONLY",
+  "base_sha": "02b7bb3b80aff301b657733155780b934fa70fba",
+  "candidate_sha": "02b7bb3b80aff301b657733155780b934fa70fba",
+  "dependency_heads": {
+    "H3-A02": "49b62f27fa70f499fac3cab3c3c9dded1054bd2a"
+  },
+  "branch": "origin/main",
+  "worktree": "/Users/yusuf/.codex/worktrees/vip-integration-conflict-audit-20261026/video-intelligence-pipeline",
+  "open_problem_ids": [],
+  "contract_deltas": [],
+  "resource_leases": {
+    "LIGHTWEIGHT_CPU_TEST": 1
+  },
+  "resolved_model_identity": "NOT_APPLICABLE_NO_WORKER_EXECUTED",
+  "reconciled_at_head": "02b7bb3b80aff301b657733155780b934fa70fba",
+  "contract_fingerprints": {
+    "canonical_contracts": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b",
+    "gate0_task4_successor_amendment": "bb2a6ccb28ce6a09f3e6aa2481f20faa54d63d96",
+    "gate0_projection_successor_spec": "d3d7a4611e375317e651049bceb345fe0d879744",
+    "gate0_projection_successor_plan": "5770a349b2b052e201d9c49b78092cb41bb38d39"
+  },
+  "dependency_tree": "88d420d9948929252dec740a4f0eeeca07d39856",
+  "implementation_authorization_sha256": "ce17ee6c3bc4952c48c308fbf6789a0a20bb329674e120c3b4e84c4aadecb6f6",
+  "native_worker_thread": null,
+  "write_grant_issued": false
+}

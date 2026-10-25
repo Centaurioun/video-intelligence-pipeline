@@ -127,5 +127,9 @@
     "protected_archive_access": false,
     "real_media_access": false,
     "gate_promotion": false
+  },
+  "superseded_by": {
+    "record": ".orchestration/remaining-work/runs/H3-A03/current-main-verification-20261026.json",
+    "disposition": "H3-A03 adopted from exact current-main implementation. Historical A02/main merge conflict audit retained as separate convergence evidence."
   }
 }

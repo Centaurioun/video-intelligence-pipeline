@@ -1,0 +1,75 @@
+{
+  "schema_version": "h3-a03-current-main-verification.v1",
+  "run_id": "vip-four-lane-blocker-resolution-20261026",
+  "task_id": "H3-A03",
+  "status": "VERIFIED_CURRENT_MAIN_ADOPTION",
+  "verification_kind": "EXISTING_MAIN_IMPLEMENTATION_ADOPTION",
+  "current_main": {
+    "sha": "02b7bb3b80aff301b657733155780b934fa70fba",
+    "tree": "a5f21ff40cd1e40e94a29be41a2f08a12ee82d08",
+    "origin_main_match": true
+  },
+  "dependency": {
+    "task_id": "H3-A02",
+    "candidate_sha": "49b62f27fa70f499fac3cab3c3c9dded1054bd2a",
+    "tree": "88d420d9948929252dec740a4f0eeeca07d39856",
+    "state": "VERIFIED"
+  },
+  "frozen_core": {
+    "path": ".orchestration/remaining-work/prompts/H3-A03/core.md",
+    "version": "h3-a03-core-v1.0.0",
+    "sha256": "17799539525c6f9c4f213ebbabe0e6cd77b636447259acfaf8bd0233456b54db"
+  },
+  "consumed_contracts": {
+    "canonical_contracts": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b",
+    "gate0_task4_successor_amendment": "bb2a6ccb28ce6a09f3e6aa2481f20faa54d63d96",
+    "gate0_projection_successor_spec": "d3d7a4611e375317e651049bceb345fe0d879744",
+    "gate0_projection_successor_plan": "5770a349b2b052e201d9c49b78092cb41bb38d39"
+  },
+  "implementation_authorization_sha256": "ce17ee6c3bc4952c48c308fbf6789a0a20bb329674e120c3b4e84c4aadecb6f6",
+  "current_main_blobs": {
+    "src/gate0/feasibility/macos_stage_b_evidence_projection.py": "a4c00ba984d0950a0686a6fbcc0bd8ef28598ce2",
+    "tests/gate0/unit/evidence_dag_fixtures.py": "dd5666c369acafdef9ffd18280e80be0bd88b4b5",
+    "tests/gate0/unit/test_evidence_projection.py": "b6fd06d73d8ef9984d105402793598a7b160e052"
+  },
+  "independent_review": {
+    "commit": "283efca3364191a1745392f129342a4666d34aba",
+    "remote_branch": "origin/evidence/h3-a03-f42c0d41-20261016",
+    "path": ".orchestration/remaining-work/runs/H3-A03/verification/current-main-f42c0d41-20261016.json",
+    "candidate_sha": "f42c0d411620e412f52ec070676ce507d3a8cdc1",
+    "candidate_tree": "d2d763641050877958558e19ea8a2433075448af",
+    "disposition": "ACCEPT_WITH_LIMITS",
+    "reviewer_thread": "01a14390-30bc-72c3-b6ed-02c7b7bad1cd",
+    "same_task_blobs": true,
+    "limits": [
+      "Historical review does not itself update Atlas or prove current controller adoption.",
+      "Current controller adoption is based on exact source/test/fixture blob identity plus the fresh current-main test rerun below."
+    ]
+  },
+  "test_execution": {
+    "working_directory": "/Users/yusuf/.codex/worktrees/vip-integration-conflict-audit-20261026/video-intelligence-pipeline",
+    "python_environment": "/Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0",
+    "environment_mutated": false,
+    "bytecode_writes_disabled": true,
+    "focused": {
+      "command": "PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=.:src /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/pytest -q tests/gate0/unit/test_evidence_projection.py -k 'identity_json_ or projected_members or projected_requirements_and_cms_preimages'",
+      "result": "7 passed, 144 deselected in 4.48s"
+    },
+    "full_projection_module": {
+      "command": "PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=.:src /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/pytest -q tests/gate0/unit/test_evidence_projection.py",
+      "result": "151 passed in 118.17s",
+      "candidate_sha": "02b7bb3b80aff301b657733155780b934fa70fba",
+      "candidate_tree": "a5f21ff40cd1e40e94a29be41a2f08a12ee82d08"
+    }
+  },
+  "adoption_disposition": {
+    "decision": "ADOPT_CURRENT_MAIN_IMPLEMENTATION_FOR_H3_A03",
+    "basis": "Frozen Task-5 source, independent literal fixture, and projection test blobs match the independently reviewed A03 evidence candidate; fresh complete projection module passed on exact current main. H3-A02 is independently VERIFIED at the exact hard-dependency candidate SHA.",
+    "A02_to_main_source_convergence": "STILL_UNRESOLVED_SEPARATELY; nine add/add paths remain a convergence issue and are not silently merged or discarded.",
+    "prior_A03_candidate_e37": "NOT_ADOPTED; its primary-checkout receipt/review remains separate evidence.",
+    "ambiguous_create_client_key": "PRESERVED_UNRESOLVED; not retried; no new A03 build worker was created.",
+    "write_grant_issued": false,
+    "primary_checkout_modified": false,
+    "provider_model_protected_media_or_gate_actions": "NONE"
+  }
+}

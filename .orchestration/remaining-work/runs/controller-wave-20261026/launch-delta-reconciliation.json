@@ -9,14 +9,19 @@
     "batch-006": "PRESERVED_HISTORICAL_NOT_REPLAYABLE",
     "batch-007": "GENERATED_EMPTY_NO_EXACT_PACKET_CURRENTLY_LAUNCHABLE"
   },
-  "entries": [],
-  "candidate_dispositions": [
+  "entries": [
     {
-      "task_id": "H3-A03",
-      "atlas_state_retained": "READY",
-      "launchable": false,
-      "reason": "A02 exact candidate is not an ancestor of the controller base and requires controlled materialization; the fresh thread create remains unresolved with no native ID, so a retry risks duplicate execution."
-    },
+      "task_id": "H3-A04-VERIFY-CURRENT-MAIN",
+      "disposition": "FRESH_NATIVE_READ_ONLY_REVIEW_ACTIVE",
+      "thread_id": "01a1757d-34ed-7603-a58d-d25778fac252",
+      "project_id": "1c15c3b9-5df2-46fb-9d3b-285b8c2189ee",
+      "base_sha": "02b7bb3b80aff301b657733155780b934fa70fba",
+      "base_tree": "a5f21ff40cd1e40e94a29be41a2f08a12ee82d08",
+      "worktree": "/Users/yusuf/.codex/worktrees/18cc/video-intelligence-pipeline",
+      "write_grant": false
+    }
+  ],
+  "candidate_dispositions": [
     {
       "task_id": "H3-B04",
       "atlas_state_retained": "VERIFY_READY",
@@ -34,13 +39,19 @@
       "atlas_state_retained": "PLANNED",
       "launchable": false,
       "reason": "Hard dependencies C04 and B05 are not reconciled to an accepted candidate lineage."
+    },
+    {
+      "task_id": "H3-A03",
+      "atlas_state_retained": "VERIFIED",
+      "launchable": false,
+      "reason": "Existing exact current-main implementation adopted after source/test/fixture blob comparison, independent ACCEPT_WITH_LIMITS review evidence, and fresh 151-test module run. No worker required. A02/main nine-path convergence is separately unresolved."
     }
   ],
   "wbs_review": {
     "checked_product_subitems_changed": false,
     "gate_acceptance_changed": false,
     "checkbox_proposals": [],
-    "reason": "The observed test runs use synthetic/fake-engine fixtures or current-main source and do not prove real corpus execution, authentic provider runtime, human editorial evidence, or Gate acceptance."
+    "reason": "Synthetic/fake-engine and current-main software tests do not prove real corpus execution, authentic provider runtime, human editorial evidence, or Gate acceptance; no product WBS checkboxes changed."
   },
   "resource_review": {
     "candidate_resource_class": "LIGHTWEIGHT_CPU_TEST",
