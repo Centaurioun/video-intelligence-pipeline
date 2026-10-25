@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 
 from gate0.config_freeze import canonical_config_digest
+from gate0.contracts.types import payload_digest
 from gate0.evaluation import _input_digest_for, _mapping_digest_for
 from gate0.execution import _stage_evaluate
 
@@ -16,7 +17,8 @@ TOKENS = ("arm-a", "arm-b")
 FAMILIES = ("APPEARANCE", "VISIBLE_ACTION", "INTERACTION", "SCENE_COMPOSITION_CAMERA_MOVEMENT")
 
 
-def _fixture(tmp_path: Path, *, unknown: str | None, reviewed_count: int = 24) -> tuple[Path, dict, dict]:
+def _fixture(tmp_path: Path, *, unknown: str | None, reviewed_count: int = 24,
+             sample_window_count: int = 24) -> tuple[Path, dict, dict]:
     config = json.loads(DEFAULT_CONFIG.read_text(encoding="utf-8"))
     authorized = tmp_path / "authorized"
     authorized.mkdir()
@@ -39,6 +41,13 @@ def _fixture(tmp_path: Path, *, unknown: str | None, reviewed_count: int = 24) -
     (run_dir / "queries.jsonl").write_text("".join(json.dumps({"payload": q}) + "\n" for q in queries), encoding="utf-8")
     (run_dir / "gold_events.jsonl").write_text("", encoding="utf-8")
     (run_dir / "ranked_candidates.jsonl").write_text("", encoding="utf-8")
+    sample_records = sorted([
+        {"record_id": f"sample-{i}", "record_type": "sample_target", "record_schema_version": "gate0.v1",
+         "record_digest": "a" * 64, "payload": {"window_id": f"w{i}"}}
+        for i in range(sample_window_count)
+    ], key=lambda record: record["record_id"])
+    (run_dir / "window_sample_manifest.jsonl").write_text(
+        "".join(json.dumps(record) + "\n" for record in sample_records), encoding="utf-8")
 
     token_map = [dict(row) for row in config["blinding"]["token_map"]]
     rows = []
@@ -69,12 +78,15 @@ def _fixture(tmp_path: Path, *, unknown: str | None, reviewed_count: int = 24) -
         "gold_version_digest": "3" * 64, "query_version_digest": "4" * 64,
         "windows": windows, "policy_decision_ids": ["policy-a", "policy-b"],
         "runtime": {"tool_environment_digest": "5" * 64},
+        "sample_manifest_digest": payload_digest(sample_records, "window_sample_manifest.jsonl"),
     }
     return run_dir, config, {"review_path": review_path, "manifest": manifest, "config_path": tmp_path / "config.json"}
 
 
-def _evaluate(tmp_path: Path, *, unknown: str | None, reviewed_count: int = 24):
-    run_dir, config, context = _fixture(tmp_path, unknown=unknown, reviewed_count=reviewed_count)
+def _evaluate(tmp_path: Path, *, unknown: str | None, reviewed_count: int = 24,
+              sample_window_count: int = 24):
+    run_dir, config, context = _fixture(tmp_path, unknown=unknown, reviewed_count=reviewed_count,
+                                       sample_window_count=sample_window_count)
     return _stage_evaluate(run_dir, context["manifest"], config, context["config_path"], context["review_path"])
 
 
@@ -98,3 +110,10 @@ def test_evaluation_does_not_require_every_measured_window_to_be_judged(tmp_path
     code, projection = _evaluate(tmp_path, unknown=None, reviewed_count=1)
     assert code == 0
     assert projection["status"] == "SUCCEEDED"
+
+
+def test_evaluation_refuses_window_when_canonical_sample_manifest_is_empty(tmp_path: Path) -> None:
+    code, projection = _evaluate(tmp_path, unknown=None, sample_window_count=0)
+    assert code == 30
+    assert projection["status"] == "INVALID_PROTOCOL"
+    assert projection["reason"] == "REVIEW_INPUT:unknown reviewer window_id"

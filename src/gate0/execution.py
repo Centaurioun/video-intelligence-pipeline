@@ -961,14 +961,36 @@ def _stage_evaluate(run_dir: Path, manifest: dict[str, Any], config: Mapping[str
         return 30, {"command": "evaluate", "status": "INVALID_PROTOCOL", "reason": "CONFIG_DIGEST_MISMATCH",
                     "evidence_state": _manifest_evidence_state(manifest)}
     expected_mapping = _mapping_digest(token_map, mapping_version=str(config["blinding"]["mapping_version"]), config_digest=config_digest)
-    measured_windows = manifest.get("windows", [])
+    # The sample manifest owns technical window identity; run_manifest.windows
+    # is only a projection of successfully sampled rows and can omit windows
+    # whose sampling failed or was otherwise classified.
+    expected_window_ids = None
+    if queries:
+        sample_path = run_dir / "window_sample_manifest.jsonl"
+        if not sample_path.is_file():
+            return 30, {"command": "evaluate", "status": "INVALID_PROTOCOL",
+                        "reason": "WINDOW_IDENTITY_EVIDENCE_MISSING",
+                        "evidence_state": _manifest_evidence_state(manifest)}
+        try:
+            sample_records = [json.loads(line) for line in sample_path.read_text(encoding="utf-8").splitlines()
+                              if line.strip()]
+            sample_digest = payload_digest(sample_records, "window_sample_manifest.jsonl")
+            sample_ids = {str(record["payload"]["window_id"]) for record in sample_records}
+        except (OSError, UnicodeError, json.JSONDecodeError, KeyError, TypeError, ValueError) as exc:
+            return 30, {"command": "evaluate", "status": "INVALID_PROTOCOL",
+                        "reason": f"WINDOW_IDENTITY_EVIDENCE_INVALID:{type(exc).__name__}",
+                        "evidence_state": _manifest_evidence_state(manifest)}
+        if sample_digest != manifest.get("sample_manifest_digest"):
+            return 30, {"command": "evaluate", "status": "INVALID_PROTOCOL",
+                        "reason": "SAMPLE_MANIFEST_DIGEST_MISMATCH",
+                        "evidence_state": _manifest_evidence_state(manifest)}
+        expected_window_ids = sample_ids
     try:
         envelope = load_reviewer_input(review_input, authorized_root=authorized_root, token_map=token_map,
                                        expected_mapping_digest=expected_mapping,
                                        expected_reviewer_ids=list(config["policy"]["reviewer_ids"]),
                                        expected_query_ids=({str(row["query_id"]) for row in queries} if queries else None),
-                                       expected_window_ids=({str(row["window_id"]) for row in measured_windows}
-                                                            if measured_windows else None),
+                                       expected_window_ids=expected_window_ids,
                                        mapping_version=str(config["blinding"]["mapping_version"]),
                                        config_digest=config_digest)
         judgments = reviewer_judgments(envelope, token_map=token_map)
