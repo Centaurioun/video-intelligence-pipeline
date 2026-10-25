@@ -20,7 +20,8 @@
 > **ERRATUM — G-12 (2026-10-25).** The §3B measured-value table, the §3B
 > derived bullets, the final column of the §4 table, the §4 payload ratio,
 > fixture-cost range and bound margin, the §3A preview-invocation fixture-digest
-> scope, the §5 regression count, and the §10 artifact-payload bytes were
+> scope, the §5 RED-phase evidence-class caveat and regression count, the §2
+> identity-digest "by construction" scope, and the §10 artifact-payload bytes were
 > transcribed from an invocation whose bundle was never committed. They are corrected in place below from the
 > committed digest-bound carriers: `evidence/run-v2/receipt.json`,
 > `evidence/run-v2-confirmation/receipt.json`, and the nine raw
@@ -140,17 +141,17 @@ values are **not** in the committed carriers, are not traceable to
 `docs/agent-runs/2026-10-25-g2-12-receipt-report-reconciliation/G2_12_RECEIPT_REPORT_RECONCILIATION.md`
 for every superseded → carrier value pair.
 
-| Metric | run-v2 values as originally reported | confirmation values as originally reported |
-| --- | --- | --- |
-| `fixture_generation_wall_time` (ms) | 187.3550, 185.3045, 186.3842 (186.38) | 181.5020, 181.5604, 177.8449 (181.50) |
-| `stage_execution_wall_time` (ms) | 8.0790, 6.2807, 7.0960 (7.096) | 6.7047, 6.0439, 6.0935 (6.094) |
-| `restart_recovery_wall_time` (ms) | 9.3874, 6.0862, 11.3645 (9.387) | 8.5380, 6.0218, 10.9440 (8.538) |
-| `peak_rss_bytes` | 42,762,240 | 42,352,640 |
-| `disk_space_growth_bytes` | 1,579,263 ×3 | 1,579,263 ×3 |
-| `artifact_integrity_mismatches` | 0, 0, 0 | 0, 0, 0 |
-| `restart_duplicate_writes` | 0, 0, 0 | 0, 0, 0 |
-| `restart_idempotent_replays` | 1, 1, 1 | 1, 1, 1 |
-| `repeatability_digest_mismatches` | 0 | 0 |
+| Metric | Unit | run-v2 values (median) | confirmation values (median) | Bound |
+| --- | --- | --- | --- | --- |
+| `fixture_generation_wall_time` | ms | 187.3550, 185.3045, 186.3842 (186.38) | 181.5020, 181.5604, 177.8449 (181.50) | 30000 |
+| `stage_execution_wall_time` | ms | 8.0790, 6.2807, 7.0960 (7.096) | 6.7047, 6.0439, 6.0935 (6.094) | 30000 |
+| `restart_recovery_wall_time` | ms | 9.3874, 6.0862, 11.3645 (9.387) | 8.5380, 6.0218, 10.9440 (8.538) | 30000 |
+| `peak_rss_bytes` | bytes | 42,762,240 | 42,352,640 | 200,000,000 |
+| `disk_space_growth_bytes` | bytes | 1,579,263 ×3 | 1,579,263 ×3 | 8,000,000 |
+| `artifact_integrity_mismatches` | artifacts | 0, 0, 0 | 0, 0, 0 | 0 |
+| `restart_duplicate_writes` | writes | 0, 0, 0 | 0, 0, 0 | 0 |
+| `restart_idempotent_replays` | applications | 1, 1, 1 | 1, 1, 1 | 24 |
+| `repeatability_digest_mismatches` | digests | 0 | 0 | 0 |
 
 Derived run observations (descriptive, not identity; recomputed from the raw
 carriers and receipts, with the exact formula and aggregation semantics recorded

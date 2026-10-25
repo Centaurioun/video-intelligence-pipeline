@@ -76,11 +76,13 @@ pair, latency aggregate) is wrong together.
 Commit `53d8a3c1d` ("rebind executed synthetic evidence to the current code head")
 regenerated both bundles at `4453430a9` and rewrote the report's numeric tables from an
 **earlier invocation whose bundle was never committed**. `git log --all -S '187.3550'
--- '*evidence*'` is empty: no committed carrier anywhere contains the report's values.
-The value survives in repository text only at `53d8a3c1d` (report and commit message), in
-the later independent-audit memo that quotes the stale report (`73f2af2bb`), and in this
-reconciliation record itself. The commit message repeated the same stale profile, so the
-defect propagated into the headline evidence narrative as well.
+-- '*/evidence/*'` is empty, and a direct search of the committed evidence tree finds
+nothing: no committed carrier contains the report's values. The literal survives only in
+documents that quote the stale report — the `53d8a3c1d` report and commit message, the
+later independent-audit memo at `73f2af2bb`, the preserved superseded table in the
+corrected report, and this reconciliation record — never as committed measurement
+evidence. The commit message repeated the same stale profile, so the defect propagated
+into the headline evidence narrative as well.
 
 **Phase 3 — hypothesis.** The report's numbers were produced from a run instance other
 than the one whose bundle was committed, and no automated check compared report values
@@ -132,7 +134,7 @@ The "truth" column cites the exact artifact: `R` = receipt (both runs unless nam
 | M-24 | §4 line 161, payload ratio | "≈ 819× more payload" | 1,572,864 B / 768 B = **2,048×** (768 B = 4 jobs × 3 stages × 64 B, from G-13) | A | corrected |
 | M-25 | §4 line 163, fixture cost | "~181–186 ms" | 170.379–178.025 ms observed; medians 172.72 / 174.83 ms — C/R | T | corrected |
 | M-26 | §4 line 164, bound margin | ">160× margin" | 30,000 / 178.02525 = 168.52× for fixture generation; bounds still met by >160× (stage 30,000/8.662 = 3,463×; restart 2,615×) — derived | C | corrected to >168× |
-| M-27 | §5 line 194, test count | "828 passed (815 pre-existing + 13 new)" | 829 passed; 815 pre-existing + **14** new (7 + 7 test functions) — `pytest tests/gate2 -q` and AST count | C | corrected |
+| M-27 | §5 line 194, test count | "828 passed (815 pre-existing + 13 new)" | 829 passed at that commit; 815 pre-existing + **14** new (7 + 7 test functions); 837 after this reconciliation test was added — `pytest tests/gate2 -q` and AST count | C | corrected |
 | M-28 | §10 line 286, artifact bytes | "72 × 64 KiB per run ≈ 1.5 MiB" | 72 writes × 65,536 B = 4,718,592 B = 4.5 MiB **in total across three repetitions**; 1.5 MiB per repetition — derived | A | corrected |
 | M-29 | §3A line 90, fixture-digest stability | "…private preview invocations, and both committed runs" | Committed bundle supports only the three repetitions per run and equality across the two committed runs; the preview invocations are not committed and are `NOT_OBSERVED` in this bundle — E | E | claim scoped to committed evidence |
 | M-30 | §5 line 194, TDD RED | "failed 7/7 with `NotImplementedError`" | No committed RED artifact; `git show 4e77c9da4^:src/gate2/runner.py` → path absent from `4e77c9da4^`; the string exists only in report prose. RED is historical narration, not independently verifiable from git — E | E | evidence-class caveat added |
@@ -183,9 +185,10 @@ rather than trusting the receipt's derived block.
    sources, this reconciliation record, and the new test, and stating that superseded
    values remain visible below and must not be quoted.
 2. §3B: corrected the four timing rows, the peak-RSS row, added confirmation throughputs,
-   and added unit/aggregation notes. The complete original §3B table is preserved
-   immediately below the corrected table, labelled "original (superseded) values —
-   not from the committed carriers; do not quote".
+   and added unit/aggregation notes. The complete original §3B table, including its
+   `Unit` and `Bound` columns, is preserved verbatim immediately below the corrected
+   table, labelled "original (superseded) values — not from the committed carriers; do
+   not quote".
 3. §3B derived bullets: corrected stage throughput, write throughput (with B·s⁻¹ basis),
    latency aggregate (with median-of-medians semantics), RSS before/peak/growth, and the
    journal decomposition (one 6,399 B journal per repetition, 48 records).

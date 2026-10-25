@@ -220,8 +220,10 @@ def _test_function_count(path: Path) -> int:
 # --------------------------------------------------------------------------- #
 # report parsing
 # --------------------------------------------------------------------------- #
-def _table_rows(text: str, header: str, end_marker: str) -> list[list[str]]:
-    start = text.index(header)
+def _table_rows(
+    text: str, header: str, end_marker: str, start_marker: str | None = None
+) -> list[list[str]]:
+    start = text.index(start_marker) if start_marker else text.index(header)
     stop = text.index(end_marker, start)
     rows: list[list[str]] = []
     for line in text[start:stop].splitlines():
@@ -391,29 +393,78 @@ def _check_report(report_text: str, values: dict) -> list[str]:
     preserved_3b = _by_first_cell(
         _table_rows(
             report_text,
-            "| Metric | run-v2 values as originally reported | "
-            "confirmation values as originally reported |",
+            "| Metric | Unit | run-v2 values (median) | "
+            "confirmation values (median) | Bound |",
             "\nDerived run observations",
+            start_marker="\nOriginal (superseded) §3B values",
         )
     )
     expected_preserved_3b = {
-        "fixture_generation_wall_time (ms)": [
-            "fixture_generation_wall_time (ms)",
+        "fixture_generation_wall_time": [
+            "fixture_generation_wall_time",
+            "ms",
             "187.3550, 185.3045, 186.3842 (186.38)",
             "181.5020, 181.5604, 177.8449 (181.50)",
+            "30000",
         ],
-        "stage_execution_wall_time (ms)": [
-            "stage_execution_wall_time (ms)",
+        "stage_execution_wall_time": [
+            "stage_execution_wall_time",
+            "ms",
             "8.0790, 6.2807, 7.0960 (7.096)",
             "6.7047, 6.0439, 6.0935 (6.094)",
+            "30000",
         ],
-        "restart_recovery_wall_time (ms)": [
-            "restart_recovery_wall_time (ms)",
+        "restart_recovery_wall_time": [
+            "restart_recovery_wall_time",
+            "ms",
             "9.3874, 6.0862, 11.3645 (9.387)",
             "8.5380, 6.0218, 10.9440 (8.538)",
+            "30000",
         ],
-        "peak_rss_bytes": ["peak_rss_bytes", "42,762,240", "42,352,640"],
+        "peak_rss_bytes": [
+            "peak_rss_bytes",
+            "bytes",
+            "42,762,240",
+            "42,352,640",
+            "200,000,000",
+        ],
+        "disk_space_growth_bytes": [
+            "disk_space_growth_bytes",
+            "bytes",
+            "1,579,263 ×3",
+            "1,579,263 ×3",
+            "8,000,000",
+        ],
+        "artifact_integrity_mismatches": [
+            "artifact_integrity_mismatches",
+            "artifacts",
+            "0, 0, 0",
+            "0, 0, 0",
+            "0",
+        ],
+        "restart_duplicate_writes": [
+            "restart_duplicate_writes",
+            "writes",
+            "0, 0, 0",
+            "0, 0, 0",
+            "0",
+        ],
+        "restart_idempotent_replays": [
+            "restart_idempotent_replays",
+            "applications",
+            "1, 1, 1",
+            "1, 1, 1",
+            "24",
+        ],
+        "repeatability_digest_mismatches": [
+            "repeatability_digest_mismatches",
+            "digests",
+            "0",
+            "0",
+            "0",
+        ],
     }
+    assert len(preserved_3b) == 9, f"expected 9 preserved §3B rows, found {len(preserved_3b)}"
     for row_key, expected in expected_preserved_3b.items():
         row = preserved_3b.get(row_key)
         if row != expected:
