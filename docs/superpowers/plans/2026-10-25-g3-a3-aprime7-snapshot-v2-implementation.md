@@ -13,6 +13,7 @@
 ## Global Constraints
 
 - Frozen planning base: `main@cb5468b320f554aa08cc767c5cfe45e63126416a`; re-fetch main and compare exact tree/ownership before starting; never assume it has not moved.
+- This decision/plan lives on the isolated `docs/g3-a3-a-prime-7-decision-plan-20261025` branch until reviewed/integrated. If absent on current `main`, the executor must fetch it **read-only from a controller-pinned immutable planning commit**, verify its two blobs/contents, and implement on a separate clean source branch from current approved main. Do not silently merge the planning branch as setup.
 - Owned production path: **only** `src/vip_fvs/source_snapshot.py`. Owned tests: new `tests/vip_fvs/unit/test_source_snapshot_temporal_v2.py`; focused modifications to `tests/vip_fvs/adversarial/test_temporal_vfr_basis_divergence.py`, `test_source_snapshot_temporal_safety.py`, and when strictly necessary `test_temporal_evidence_v1_matrix.py`. Coordinate other test writers; do not edit shared Gate-3 verifier/producer files.
 - Do not touch `src/gate3/container.py`, `src/gate3/refinement.py`, `src/gate3/temporal.py`, `src/vip_fvs/real_source_service.py`, preview/verifier, Gate-0, frozen reference packs, or canonical main.
 - No archive, real/protected media, model/provider/network/MPS work, real preview/export, Gate promotion, backup mutation, unsafe cleanup or force operations.
