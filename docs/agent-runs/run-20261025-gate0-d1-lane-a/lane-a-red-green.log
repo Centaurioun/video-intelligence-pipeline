@@ -48,3 +48,9 @@ Command: PYTHONPATH=src:experiments:scripts /Users/yusuf/Repos/video-intelligenc
 Result: 56 passed (51 prior + 5 S9 cases), 0 failed
 Fix: src/gate0/media_experiment.py build_source_manifest_from_declaration requires an observed byte_count to be an exact int (bool excluded) and content_sha256 to be a str before equality cross-check. Records remain pure declaration projections (evidence_state NOT_OBSERVED; declared byte_count/content_sha256 only). This kills R2 mutation M4 (copy observed byte_count into record + drop byte mismatch check) — evidence recorded in the R2 step.
 
+## S10 RED (R1 LOW-2) — declaration policy must be exactly {"local_only": true}
+
+Command: PYTHONPATH=src:experiments:scripts /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest tests/gate0/media/test_authorized_local_d1_declaration.py -q -k policy
+Result: 7 failed, 3 passed, 56 deselected
+Signature: ASSERTION_FAILURE (DID NOT RAISE) — {"local_only": False}, {"local_only": "true"}, {"local_only": 1}, {} and extra-key policies ({"local_only": True, "cloud": True} / "provider"+"network" / "egress") all loaded; non-mapping policies already refuse with AUTHORIZED_CORPUS_SCHEMA_MISMATCH.
+

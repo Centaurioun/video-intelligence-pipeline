@@ -669,3 +669,48 @@ def test_declaration_size_quota_fails_closed_before_json_parse(tmp_path, monkeyp
         load_authorized_local_declaration(path)
     assert excinfo.value.reason == "AUTHORIZED_CORPUS_DECLARATION_TOO_LARGE"
     assert excinfo.value.detail == str(size)
+
+
+# ---------------------------------------------------------------------------
+# S10 (R1 LOW-2): declaration policy must be exactly the D-1 local-only shape
+# ---------------------------------------------------------------------------
+
+def test_declaration_accepts_the_local_only_policy(tmp_path):
+    corpus = load_authorized_local_declaration(
+        _write(tmp_path, _declaration(policy={"local_only": True})))
+    assert dict(corpus.policy) == {"local_only": True}
+
+
+@pytest.mark.parametrize("policy", [
+    {"local_only": False},
+    {"local_only": "true"},
+    {"local_only": 1},
+    {},
+    [],
+    "local_only",
+])
+def test_declaration_refuses_non_local_only_policy(tmp_path, policy):
+    if isinstance(policy, dict):
+        path = _write(tmp_path, _declaration(policy=policy))
+    else:
+        document = _declaration()
+        document["policy"] = policy
+        path = _write(tmp_path, document)
+    with pytest.raises(AuthorizedLocalError) as excinfo:
+        load_authorized_local_declaration(path)
+    if isinstance(policy, dict):
+        assert excinfo.value.reason == "AUTHORIZED_CORPUS_POLICY_NOT_LOCAL_ONLY"
+    else:
+        assert excinfo.value.reason == "AUTHORIZED_CORPUS_SCHEMA_MISMATCH"
+
+
+@pytest.mark.parametrize("policy, first_unknown", [
+    ({"local_only": True, "cloud": True}, "cloud"),
+    ({"local_only": True, "provider": "x", "network": True}, "network"),
+    ({"local_only": True, "egress": {"allow": False}}, "egress"),
+])
+def test_declaration_refuses_unknown_policy_keys(tmp_path, policy, first_unknown):
+    with pytest.raises(AuthorizedLocalError) as excinfo:
+        load_authorized_local_declaration(_write(tmp_path, _declaration(policy=policy)))
+    assert excinfo.value.reason == "AUTHORIZED_CORPUS_POLICY_KEY_UNKNOWN"
+    assert excinfo.value.detail == first_unknown
