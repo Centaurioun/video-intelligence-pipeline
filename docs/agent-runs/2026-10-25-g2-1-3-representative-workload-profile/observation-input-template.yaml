@@ -1,0 +1,140 @@
+# G2.1.3 representative-workload observation input — PROPOSED_NOT_ADOPTED.
+# Baseline: eaa90f3b984bae84f97f0cb229521378b24b7717
+# Scope: measurement-readiness input for G2.1.3 / G2.2.2 prerequisites. Owner-fillable; NOT adopted.
+# Blank == NOT_OBSERVED, never zero. A null leaf + inline "# NOT_OBSERVED: <reason>" is the only
+# admissible unfilled state; fill enums only from listed values. State latency_quantile_convention;
+# never average cold/warm; operator_* are human operators, never agent/worker orchestration quotas.
+
+run:  # A. run block
+  run_id: null  # NOT_OBSERVED: no run executed
+  attempt_id: null  # NOT_OBSERVED: no attempt executed
+  scope: null  # enum SYNTHETIC|AUTHORIZED_LOCAL_REAL; NOT_OBSERVED: no scope selected
+  evidence_class: null  # enum MEASURED|MATCHED|VISUALLY_OBSERVED|AUDIO_OBSERVED|EDITORIAL_INFERENCE; NOT_OBSERVED: no assertion
+  source_set_digest: null  # sha256 64-hex; NOT_OBSERVED: no source set frozen
+  workload_config_digest: null  # 64-hex; NOT_OBSERVED: no workload config frozen
+  model_space_id: null  # NOT_OBSERVED: no representation frozen for this run
+  started_at_utc: null  # ISO-8601 UTC; NOT_OBSERVED: no run executed
+  finished_at_utc: null  # ISO-8601 UTC; NOT_OBSERVED: no run executed
+  policy_authority_ref: null  # docs/authorizations/ path, referenced only, never created here; NOT_OBSERVED: no grant cited
+  resource_policy: {resource_class: null, max_concurrent: null}  # resource_class enum HEAVY_CPU|FFMPEG_HEAVY|MODEL_MPS|MIXED_HEAVY|LIGHTWEIGHT_CPU_TEST|ENV_ADMIN; NOT_OBSERVED: no lease taken
+  operator_or_owner: null  # role string only, no personal data; NOT_OBSERVED: no operator recorded
+
+host:  # B. host block
+  host_id_label: null  # label only (no hostname/username); NOT_OBSERVED: no host captured
+  cpu_model: null  # NOT_OBSERVED: host not inspected
+  physical_cores: null  # count; NOT_OBSERVED: host not inspected
+  logical_cores: null  # count; NOT_OBSERVED: host not inspected
+  memory_bytes: null  # bytes; NOT_OBSERVED: host not inspected
+  os_name_version: null  # NOT_OBSERVED: host not inspected
+  filesystem: null  # NOT_OBSERVED: host not inspected
+  storage_device: null  # NOT_OBSERVED: host not inspected
+  free_bytes_at_start: null  # bytes (os.statvfs); NOT_OBSERVED: not sampled at start
+  measurement_primitive_notes: null  # how RSS and monotonic time are obtained; NOT_OBSERVED: no method stated
+  thermal_power_state: null  # often NOT_OBSERVED: no stdlib thermal/power telemetry
+
+inventory:  # C. inventory profile (W1)
+  source_count_total: null  # count; NOT_OBSERVED: no inventory read (do not guess)
+  source_count_by_container: {}  # map container->count; NOT_OBSERVED: no inventory read
+  source_count_by_codec: {}  # map codec->count; NOT_OBSERVED: no inventory read
+  total_apparent_bytes: null  # bytes (st_size sum); NOT_OBSERVED: no inventory read
+  total_allocated_bytes: null  # bytes (st_blocks*512 sum); NOT_OBSERVED: no inventory read
+  total_duration_seconds: null  # s; NOT_OBSERVED: no inventory read
+  duration_stats: {sample_size: null, p50_s: null, p90_s: null, p99_s: null, max_s: null}  # count+s; NOT_OBSERVED: no duration samples
+  resolution_mix: {}  # map resolution->count; NOT_OBSERVED: no inventory read
+  frame_rate_mix: {}  # map fps->count; NOT_OBSERVED: no inventory read
+  variable_frame_rate_count: null  # count; NOT_OBSERVED: VFR prevalence must be measured, not guessed
+  audio_stream_presence: null  # text/bool; NOT_OBSERVED: no stream inventory
+  camera_or_device_sources: null  # text; NOT_OBSERVED: no source inventory
+  proxy_present: null  # bool; NOT_OBSERVED: no proxy inventory
+  dedupe_group_count: null  # count; NOT_OBSERVED: no dedupe run
+  storage_tiering_notes: null  # text; NOT_OBSERVED: no storage observation
+  operator_count: null  # count; NOT_OBSERVED: no operator observation
+  operator_sessions_per_day: null  # count/day; NOT_OBSERVED: no operator observation
+  max_concurrent_operators: null  # count; NOT_OBSERVED: human operators only, never agent slots
+  operator_workflow_steps: []  # list of {step_id, description, typical_duration_s}; NOT_OBSERVED: no operator workflow observed
+
+indexing:  # D. indexing profile (W2)
+  items_per_run: null  # count; NOT_OBSERVED: no indexing run
+  batch_size: null  # count; NOT_OBSERVED: no indexing run
+  index_build_mode: null  # enum COLD|WARM|UNKNOWN; NOT_OBSERVED: no build observed (UNKNOWN is not a measurement)
+  wall_time_seconds: null  # s (perf_counter); NOT_OBSERVED: no run executed
+  items_per_minute: null  # items/min; NOT_OBSERVED: only from measured wall time
+  cpu_user_seconds: null  # s (ru_utime); NOT_OBSERVED: no child measured
+  cpu_system_seconds: null  # s (ru_stime); NOT_OBSERVED: no child measured
+  peak_rss_bytes: null  # bytes; state self-vs-child method in measurement_primitive_notes; NOT_OBSERVED: no child measured
+  index_bytes_apparent: null  # bytes; NOT_OBSERVED: no index written
+  index_bytes_allocated: null  # bytes; NOT_OBSERVED: no index written
+  vector_bytes: null  # bytes; NOT_OBSERVED: no vectors written
+  failure_count_by_reason: {}  # map reason->count; NOT_OBSERVED: no run
+  retry_count: null  # count; NOT_OBSERVED: no run
+
+retrieval:  # E. retrieval profile (W3)
+  query_set_id: null  # text; NOT_OBSERVED: no query set frozen
+  query_set_digest: null  # sha256; NOT_OBSERVED: no query set frozen
+  query_count: null  # count; NOT_OBSERVED: no query run
+  top_k: null  # count; NOT_OBSERVED: no query run
+  search_mode: null  # enum EXACT|ANN|UNKNOWN; NOT_OBSERVED: no search observed
+  latency_ms_stats: {sample_size: null, p50_ms: null, p95_ms: null, p99_ms: null}  # count+ms; NOT_OBSERVED: no latency samples
+  latency_quantile_convention: null  # required string (e.g. nearest-rank); NOT_OBSERVED: no convention stated
+  result_digest: null  # sha256; NOT_OBSERVED: no query run
+  zero_result_count: null  # count; NOT_OBSERVED: no query run
+  concurrent_query_count: null  # count; NOT_OBSERVED: no query run
+
+interruption_resume:  # F. interruption/resume profile (W4)
+  interruption_mode: null  # enum e.g. after_side_effect_before_completion; NOT_OBSERVED: no fault injected
+  interruption_position: null  # text/index; NOT_OBSERVED: no fault injected
+  journal_format_id: null  # text; NOT_OBSERVED: no journal written
+  recovery_wall_time_seconds: null  # s; NOT_OBSERVED: no recovery run
+  recovered_stage_count: null  # count; NOT_OBSERVED: no recovery run
+  recovered_job_count: null  # count; NOT_OBSERVED: no recovery run
+  idempotent_replay_count: null  # count; NOT_OBSERVED: no recovery run
+  duplicate_write_count: null  # count; NOT_OBSERVED: no recovery run
+  repair_count: null  # count; NOT_OBSERVED: no recovery run
+  integrity_mismatch_count: null  # count; NOT_OBSERVED: no recovery run
+  post_recovery_result_digest: null  # sha256; NOT_OBSERVED: no recovery run
+
+start_state:  # G. start-state profile (W5/W6)
+  cold_start_definition: null  # text, written before measuring; NOT_OBSERVED: no definition frozen
+  warm_start_definition: null  # text, written before measuring; NOT_OBSERVED: no definition frozen
+  os_cache_state: null  # enum DROPPED|WARM|UNKNOWN; NOT_OBSERVED: cache state not observed
+  process_state: null  # enum FRESH|WARM; NOT_OBSERVED: process state not observed
+  index_present_before_run: null  # bool; NOT_OBSERVED: no run
+  cold_measurement_ref: null  # text ref; NOT_OBSERVED: no cold run
+  warm_measurement_ref: null  # text ref, never averaged with cold; NOT_OBSERVED: no warm run
+
+storage_growth:  # H. storage growth profile (W7)
+  payload_bytes_written: null  # bytes; NOT_OBSERVED: no run
+  index_growth_bytes_apparent: null  # bytes; NOT_OBSERVED: no run
+  index_growth_bytes_allocated: null  # bytes; NOT_OBSERVED: no run
+  journal_bytes: null  # bytes; NOT_OBSERVED: no run
+  growth_per_item_bytes: null  # bytes/item; NOT_OBSERVED: only from measured values
+  growth_per_hour_bytes: null  # bytes/h; NOT_OBSERVED: only from measured values
+  free_bytes_before: null  # bytes (statvfs); NOT_OBSERVED: not sampled
+  free_bytes_after: null  # bytes (statvfs); NOT_OBSERVED: not sampled
+
+cpu_mps_memory:  # I. CPU/MPS/memory profile (W8)
+  cpu_seconds_per_item: null  # s/item; NOT_OBSERVED: only from measured values
+  peak_rss_bytes: null  # bytes; NOT_OBSERVED: no child measured
+  model_resident_bytes: null  # bytes; NOT_OBSERVED: no model load observed
+  mps_device_memory_bytes: null  # bytes; often NOT_OBSERVED: no stdlib primitive
+  measured_on: null  # enum CPU|MPS|CPU_AND_MPS; NOT_OBSERVED: nothing measured
+
+cache_behavior:  # J. cache-behavior profile (W9)
+  repeated_work_share: null  # ratio; NOT_OBSERVED: no run
+  identical_idempotency_key_count: null  # count; NOT_OBSERVED: no run
+  repeated_work_seconds: null  # s; NOT_OBSERVED: no run
+  cache_layer_present: null  # bool, expected false at this baseline; NOT_OBSERVED: not inspected
+  measured_deficit_ref: null  # text ref; must stay empty unless a preregistered bound was exceeded; NOT_OBSERVED: no bound exceeded
+
+failure_classification:  # K. failure classification
+  fault_classes_attempted: []  # subset of a–m; NOT_OBSERVED: no injection attempted
+  harnessed_capability: {}  # map class a–m -> HARNESSED|NOT_YET_HARNESSED|UNREACHABLE; NOT_OBSERVED: no run
+  detection_observed: {}  # map class a–m -> bool; NOT_OBSERVED: no run
+  deficit_classes_observed: []  # subset of C1..C7; NOT_OBSERVED: no deficit observed
+  disposition: null  # enum BR-1..BR-9; NOT_OBSERVED: no decision taken
+  rebuildable: null  # bool; NOT_OBSERVED: no failure classified
+
+unresolved:  # L. unresolved block
+  not_observed: []  # list of {metric_id, reason}; NOT_OBSERVED: nothing recorded yet
+  open_questions: []  # list of text; NOT_OBSERVED: none listed yet
+  provenance_note: null  # owner-supplied vs inferred, per value; NOT_OBSERVED: no entries yet
