@@ -35,13 +35,20 @@ from gate0.adapters.decoder import DecodedFrame, SyntheticDecoder
 from gate0.media.decode import FfprobeFrameDecoder
 from gate0.media.tool_identity import ToolError, measure_tool
 from gate0.media_experiment import (
+    AUTHORIZED_CORPUS_FILE,
+    AUTHORIZED_EVIDENCE_CLASS,
+    AUTHORIZED_EXECUTION_BLOCKERS,
+    AUTHORIZED_PROVENANCE_STATUS,
+    AuthorizedLocalError,
     MEDIA_CORPUS_FILE,
     MEDIA_CORPUS_KIND,
     MEDIA_EVIDENCE_CLASS,
     MediaInputError,
     MediaMeasurement,
+    load_authorized_local_declaration,
     load_media_corpus,
     measure_corpus,
+    validate_authorized_local_declaration,
 )
 from gate0.adapters.embedding import FakeEmbeddingAdapter, normalize_vector
 from gate0.arms.metadata import metadata_score
@@ -1151,6 +1158,62 @@ def _publish_artifact_envelopes(run_dir: Path, manifest: dict[str, Any], config:
 
 
 # ---------------------------------------------------------------------------
+# authorized-local admission (Gate-0 D-1 preparation only)
+#
+# Gate-0 D-1 authorizes a *separate* fail-closed preparation path for a real,
+# owner-authorized local corpus.  D-2 (genuine inputs/rights) and D-3 (execution)
+# are unattested, so admission can only ever produce an explicit
+# BLOCKED_PREREQUISITE refusal.  Admission itself is a filename existence check:
+# the declaration is never parsed, and no declared source is opened/stat'ed.
+# ---------------------------------------------------------------------------
+
+AUTHORIZED_LOCAL_REASON = "AUTHORIZED_LOCAL_EXECUTION_NOT_AUTHORIZED"
+
+
+def has_authorized_local_input(input_root: str | Path) -> bool:
+    """True only when the authorized-local declaration file is present.
+
+    Filename existence only: no JSON parse, no policy decision, no source access.
+    """
+    return (Path(input_root) / AUTHORIZED_CORPUS_FILE).is_file()
+
+
+def authorized_local_refusal(*, stage: str, input_root: str | Path) -> dict[str, Any]:
+    """The explicit non-executable projection for an authorized-local attempt.
+
+    Loading the declaration is best-effort so that a malformed declaration is
+    still refused (never silently downgraded to the synthetic/media paths).  It
+    must never raise and it must never read run_manifest/config/media.
+    """
+    input_root = Path(input_root)
+    declaration_digest: str | None = None
+    declaration_error: str | None = None
+    blockers: list[str] = list(AUTHORIZED_EXECUTION_BLOCKERS)
+    try:
+        corpus = load_authorized_local_declaration(input_root / AUTHORIZED_CORPUS_FILE)
+    except AuthorizedLocalError as exc:
+        declaration_error = str(exc)
+    except Exception as exc:  # refusal must never raise, whatever the declaration
+        declaration_error = f"{type(exc).__name__}: {exc}"
+    else:
+        declaration_digest = corpus.declaration_digest
+        blockers = list(validate_authorized_local_declaration(corpus))
+    for blocker in AUTHORIZED_EXECUTION_BLOCKERS:
+        if blocker not in blockers:
+            blockers.append(blocker)
+    return {
+        "command": stage,
+        "status": "BLOCKED_PREREQUISITE",
+        "reason": AUTHORIZED_LOCAL_REASON,
+        "evidence_state": AUTHORIZED_EVIDENCE_CLASS,
+        "source_access_attempted": False,
+        "declaration_digest": declaration_digest,
+        "blockers": blockers,
+        "declaration_error": declaration_error,
+    }
+
+
+# ---------------------------------------------------------------------------
 # public stage entrypoint
 # ---------------------------------------------------------------------------
 
@@ -1158,6 +1221,12 @@ def execute_stage(stage: str, *, run: Path, config_path: Path, input_root: Path,
                   run_id: str, review_input: Path | None = None) -> tuple[int, dict[str, Any]]:
     run = Path(run).resolve()
     input_root = Path(input_root).resolve()
+    if has_authorized_local_input(input_root):
+        # Defence in depth: a caller that bypasses the CLI still cannot execute.
+        raise AuthorizedLocalError(
+            AUTHORIZED_LOCAL_REASON,
+            "D-2 authorized corpus inputs pending; D-3 execution not authorized",
+        )
     if not (has_synthetic_input(input_root) or has_media_input(input_root)):
         raise FileNotFoundError("GENERATED_INPUT_MISSING")
     corpus, labels, query_vectors = _load_inputs(input_root)

@@ -10,7 +10,7 @@
 ## A0 — baseline (pre-change)
 
 CMD: PYTHONPATH=src:experiments:scripts /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest tests/gate0 -q
-RESULT: __A0_RESULT__
+RESULT: 806 passed in 265.56s (0:04:25) — matches the Lead-captured baseline; 0 failed.
 
 ## S1 RED — admission refusal gate + ordering (A1)
 
@@ -23,3 +23,29 @@ REASON (expected, load-bearing): the authorized_local seam does not exist yet �
   and missing `execution.has_authorized_local_input` / `execution.authorized_local_refusal` /
   `media_experiment.AuthorizedLocalError`. All 11 failures are attribute-level, i.e. the
   tests are RED for the right reason (missing fail-closed seam), not environment errors.
+
+## S1 GREEN — admission refusal gate + ordering (A1)
+
+Changed (additive only):
+  src/gate0/media_experiment.py  + constants AUTHORIZED_CORPUS_FILE/SCHEMA_VERSION/KIND,
+    AUTHORIZED_EVIDENCE_CLASS, AUTHORIZED_PROVENANCE_STATUS, AUTHORIZED_EXECUTION_BLOCKERS,
+    AuthorizedLocalError(MediaInputError), AuthorizedLocalRevision, AuthorizedLocalCorpus,
+    load_authorized_local_declaration (declaration-only, lexical; no source access),
+    validate_authorized_local_declaration (D-2/D-3 blocker identities).
+  src/gate0/execution.py  + has_authorized_local_input (filename existence only),
+    authorized_local_refusal (never raises; malformed -> declaration_error while still
+    refusing), execute_stage first-line defence-in-depth AuthorizedLocalError.
+  src/gate0/cli.py  + authorized_local refusal BEFORE run_manifest/config read and BEFORE
+    has_synthetic_input/has_media_input dispatch; prints BLOCKED_PREREQUISITE projection,
+    returns 20. Existing synthetic/media/repeat behaviour untouched.
+
+Test-harness correction inside GREEN (both were green-by-construction issues, not product
+behaviour): source guard prefix now keyed on the sentinel directory separator so an
+`inputs/media-corpus.json` fallback fixture is not misclassified as a declared source,
+and the execute_stage test no longer forbids the very entrypoint it must exercise.
+
+CMD: pytest tests/gate0/unit/test_authorized_local_d1_refusal.py -q
+RESULT: 11 passed in 0.06s
+
+CMD: PYTHONPATH=src:experiments:scripts /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest tests/gate0 -q
+RESULT: 817 passed in 255.30s (0:04:15)  [806 baseline + 11 new; 0 failed]

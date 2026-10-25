@@ -114,7 +114,7 @@ def _boom(label: str):
 
 def _install_source_guard(monkeypatch, sentinel: Path) -> None:
     """Raise if any declared-source path is opened/stat'ed/created by name."""
-    prefix = str(sentinel)
+    prefix = str(sentinel) + os.sep
     replacements = {
         "stat": os.stat,
         "lstat": os.lstat,
@@ -138,9 +138,10 @@ def _install_source_guard(monkeypatch, sentinel: Path) -> None:
     monkeypatch.setattr(io, "open", guarded_io_open)
 
 
-def _install_dispatch_guards(monkeypatch) -> None:
+def _install_dispatch_guards(monkeypatch, *, forbid_execute_stage: bool = True) -> None:
     """No stage dispatch, probe, decode, model load or network may occur."""
-    monkeypatch.setattr(execution, "execute_stage", _boom("execution.execute_stage"))
+    if forbid_execute_stage:
+        monkeypatch.setattr(execution, "execute_stage", _boom("execution.execute_stage"))
     monkeypatch.setattr(execution, "has_synthetic_input", _boom("execution.has_synthetic_input"))
     monkeypatch.setattr(execution, "has_media_input", _boom("execution.has_media_input"))
     monkeypatch.setattr(execution, "_load_inputs", _boom("execution._load_inputs"))
@@ -325,7 +326,7 @@ def test_execute_stage_refuses_authorized_local_before_loading_inputs(
     output_root.mkdir()
     run = output_root / RUN_ID
 
-    _install_dispatch_guards(monkeypatch)
+    _install_dispatch_guards(monkeypatch, forbid_execute_stage=False)
     _install_source_guard(monkeypatch, sentinel)
     import gate0.config as config_module
 
