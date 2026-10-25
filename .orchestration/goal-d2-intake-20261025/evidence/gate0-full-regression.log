@@ -1,0 +1,6 @@
+=== Full Gate-0 regression, local, branch goal/d2-intake-validator-20261025 ===
+recorded: 2026-10-25T19:37Z
+cmd: PYTHONPATH=src:experiments:scripts /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest -p no:cacheprovider -q tests/gate0/
+python: 3.14.9 (repo venv .venv), pytest 8.3.3
+result: 1182 passed in 241.19s (0:04:01), exit 0
+note: LOCAL run only; GitHub CI coverage is the authoritative cross-version (3.11/3.14) run on the PR.

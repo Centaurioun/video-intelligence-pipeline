@@ -1,0 +1,27 @@
+=== RED: independent-review hardening tests, before implementation 2026-10-25T19:41:41Z ===
+cmd: pytest -q tests/gate0/unit/test_verify_gate0_d2_inputs.py -k 'claim or absolute or media_suffix or symlink or directory_artifact or duplicate_members_in_artifact or absent_declaration'
+
+    def test_absent_declaration_with_evidence_stays_pending(tmp_path):
+        package_dir = _write_package(tmp_path, artifacts=None, fixture=False, records={"G0-D2-14": {
+            "declared_status": "ABSENT",
+            "evidence": [{"artifact": "reviewers.json", "digest": "<computed>"}],
+        }})
+        row = {r.field_id: r for r in d2_intake.evaluate_d2_package(package_dir).results}["G0-D2-14"]
+>       assert row.state == "PENDING"
+E       AssertionError: assert 'VERIFIED' == 'PENDING'
+E         
+E         - PENDING
+E         + VERIFIED
+
+tests/gate0/unit/test_verify_gate0_d2_inputs.py:846: AssertionError
+=========================== short test summary info ============================
+FAILED tests/gate0/unit/test_verify_gate0_d2_inputs.py::test_authorization_claim_in_notes_is_refused
+FAILED tests/gate0/unit/test_verify_gate0_d2_inputs.py::test_absolute_media_root_in_notes_is_refused
+FAILED tests/gate0/unit/test_verify_gate0_d2_inputs.py::test_d3_claim_inside_referenced_artifact_key_is_refused
+FAILED tests/gate0/unit/test_verify_gate0_d2_inputs.py::test_absolute_root_inside_referenced_artifact_value_is_refused
+FAILED tests/gate0/unit/test_verify_gate0_d2_inputs.py::test_media_suffix_inside_referenced_artifact_value_is_refused
+FAILED tests/gate0/unit/test_verify_gate0_d2_inputs.py::test_symlink_artifact_escaping_package_is_refused
+FAILED tests/gate0/unit/test_verify_gate0_d2_inputs.py::test_directory_artifact_is_refused_with_specific_reason
+FAILED tests/gate0/unit/test_verify_gate0_d2_inputs.py::test_duplicate_members_in_artifact_json_are_refused
+FAILED tests/gate0/unit/test_verify_gate0_d2_inputs.py::test_absent_declaration_with_evidence_stays_pending
+9 failed, 6 passed, 48 deselected in 0.17s

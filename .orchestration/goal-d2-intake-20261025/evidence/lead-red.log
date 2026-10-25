@@ -1,0 +1,8 @@
+=== RED @ 48d33345b 2026-10-25T19:29:05Z ===
+cmd: PYTHONPATH=src:experiments:scripts .venv/bin/python -m pytest -q tests/gate0/unit/test_verify_gate0_d2_inputs.py
+    from gate0 import d2_intake
+E   ImportError: cannot import name 'd2_intake' from 'gate0' (unknown location)
+=========================== short test summary info ============================
+ERROR tests/gate0/unit/test_verify_gate0_d2_inputs.py
+!!!!!!!!!!!!!!!!!!!! Interrupted: 1 error during collection !!!!!!!!!!!!!!!!!!!!
+1 error in 0.04s

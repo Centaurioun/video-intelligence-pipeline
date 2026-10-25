@@ -1,0 +1,9 @@
+# Round-2 re-review RED 2026-10-25T19:48:56Z (new tests added before implementation)
+src/gate0/d2_intake.py:394: D2IntakeError
+=========================== short test summary info ============================
+FAILED tests/gate0/unit/test_verify_gate0_d2_inputs.py::test_grant_claim_in_free_text_artifact_value_is_refused
+FAILED tests/gate0/unit/test_verify_gate0_d2_inputs.py::test_absolute_media_path_as_artifact_mapping_key_is_refused
+FAILED tests/gate0/unit/test_verify_gate0_d2_inputs.py::test_glued_absolute_path_in_notes_is_refused
+FAILED tests/gate0/unit/test_verify_gate0_d2_inputs.py::test_nested_duplicate_members_in_artifact_json_are_refused
+FAILED tests/gate0/unit/test_verify_gate0_d2_inputs.py::test_benign_prose_with_authorization_words_is_not_refused
+5 failed, 63 deselected in 0.10s

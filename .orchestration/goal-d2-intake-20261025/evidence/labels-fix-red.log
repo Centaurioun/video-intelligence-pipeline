@@ -1,0 +1,5 @@
+=== RED (labels.build_gold_events grouping defect) 2026-10-25T19:32:32Z ===
+=========================== short test summary info ============================
+FAILED tests/gate0/unit/test_editor_and_gold_loader_conformance_d1.py::test_mapping_form_distinct_intervals_are_not_conflated
+FAILED tests/gate0/unit/test_editor_and_gold_loader_conformance_d1.py::test_mapping_form_two_valid_assertions_are_accepted
+2 failed, 40 passed in 0.11s
