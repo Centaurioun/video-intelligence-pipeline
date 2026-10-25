@@ -221,18 +221,27 @@ def test_typed_interval_time_domain_is_the_canonical_eight():
         assert _errors(_record("typed_interval", typed_interval_payload(time_domain=legacy))), legacy
 
 
-def test_typed_interval_refuses_the_duplicated_sample_target_payload_shape():
-    """A record cannot be typed as an interval while carrying target slots.
+def _matching_branches(payload: dict) -> list[str]:
+    wrapper = {"$defs": SCHEMA["$defs"], "oneOf": SCHEMA["properties"]["payload"]["oneOf"]}
+    names = ("sample_target_payload", "typed_interval_payload")
+    return [
+        name
+        for name, branch in zip(names, wrapper["oneOf"])
+        if not list(jsonschema.Draft202012Validator({"$defs": SCHEMA["$defs"], "$ref": branch["$ref"]}).iter_errors(payload))
+    ]
 
-    The payload branches are mutually exclusive, so the union refuses a second
-    invented interval identity that is really a sample target row.
-    """
+
+def test_payload_branches_are_mutually_exclusive_and_refuse_a_merged_shape():
+    """One payload shape, one branch: a target slot row cannot also claim the
+    typed-interval envelope (or vice versa), so a merged/invented interval
+    identity is refused by the closed union."""
     sample_payload = _sample_target_payloads()[0]
-    assert _errors(_record("typed_interval", sample_payload))
-    assert _errors(_record("sample_target", typed_interval_payload()))
-    mismatched = {**sample_payload, **typed_interval_payload()}
-    assert _errors(_record("sample_target", mismatched))
-    assert _errors(_record("typed_interval", mismatched))
+    assert _matching_branches(sample_payload) == ["sample_target_payload"]
+    assert _matching_branches(typed_interval_payload()) == ["typed_interval_payload"]
+    merged = {**sample_payload, **typed_interval_payload()}
+    assert _matching_branches(merged) == []
+    assert _errors(_record("sample_target", merged))
+    assert _errors(_record("typed_interval", merged))
 
 
 def test_pts_status_and_coverage_status_vocabulary_is_exact():
