@@ -1,5 +1,9 @@
 # G2.1.3 Gap Register — Representative Workload Profile
 
+> **2026-10-25 — G-12 CLOSURE OVERLAY, NOT A REWRITE OF THE ORIGINAL GAP RECORD.** The G-12 row below is historical as written at its 2026-10-25 source-only profile baseline. Since that snapshot, PR #197 merged `main@3b16da198764abde8c1651016ebe94bfea69cd3f`: a marked erratum plus preserved historical tables now reconciles `gate2-reliability-execution-report.md` to all 28 digest-bound manifest files, and `tests/gate2/integration/test_report_receipt_reconciliation.py` runs in a new Python 3.11/3.14 GitHub CI workflow ([run 40207701571](https://github.com/Centaurioun/video-intelligence-pipeline/actions/runs/40207701571): **837 passed on each**). **G-12 narrative/report correspondence: CLOSED in bounded synthetic scope.** Underlying carrier, manifest and receipt bytes were not rewritten. Other gaps (G-01/G-02 authentic archive/operations inputs, G-13 comparability, G-13a historical grep-citation defect, and all scope-specific BLOCKER entries) remain OPEN/NOT_OBSERVED. Neither Gate-2 reliability/scale acceptance nor a representative real measurement is implied.
+
+
+
 **Run ID:** `2026-10-25-g2-1-3-representative-workload-profile`
 **Baseline:** `eaa90f3b984bae84f97f0cb229521378b24b7717`
 **Status:** `OPEN_GAPS_RECORDED` — none of these gaps is closed by this packet; it makes them explicit and input-ready.
