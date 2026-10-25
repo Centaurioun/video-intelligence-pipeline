@@ -1326,22 +1326,30 @@ def _load_human_gold_document(path: str | Path) -> tuple[str, tuple[dict[str, An
         _authorized_input_require(not unknown, "AUTHORIZED_HUMAN_GOLD_INVALID",
                                   f"events[{index}] unknown {sorted(unknown)}")
         if "evidence_class" in row:
-            _authorized_input_require(row["evidence_class"] in HUMAN_GOLD_EVIDENCE_CLASSES,
-                                      "AUTHORIZED_HUMAN_GOLD_EVIDENCE_CLASS_UNKNOWN",
-                                      f"events[{index}].evidence_class {row['evidence_class']!r}")
-        if "review_status" in row:
-            _authorized_input_require(row["review_status"] in HUMAN_GOLD_REVIEW_STATUSES,
-                                      "AUTHORIZED_HUMAN_GOLD_REVIEW_STATUS_UNKNOWN",
-                                      f"events[{index}].review_status {row['review_status']!r}")
-        if "refinement_eligibility" in row:
+            evidence_class = row["evidence_class"]
             _authorized_input_require(
-                row["refinement_eligibility"] in HUMAN_GOLD_REFINEMENT_ELIGIBILITY,
+                isinstance(evidence_class, str) and evidence_class in HUMAN_GOLD_EVIDENCE_CLASSES,
+                "AUTHORIZED_HUMAN_GOLD_EVIDENCE_CLASS_UNKNOWN",
+                f"events[{index}].evidence_class {evidence_class!r}")
+        if "review_status" in row:
+            review_status = row["review_status"]
+            _authorized_input_require(
+                isinstance(review_status, str) and review_status in HUMAN_GOLD_REVIEW_STATUSES,
+                "AUTHORIZED_HUMAN_GOLD_REVIEW_STATUS_UNKNOWN",
+                f"events[{index}].review_status {review_status!r}")
+        if "refinement_eligibility" in row:
+            refinement_eligibility = row["refinement_eligibility"]
+            _authorized_input_require(
+                isinstance(refinement_eligibility, str)
+                and refinement_eligibility in HUMAN_GOLD_REFINEMENT_ELIGIBILITY,
                 "AUTHORIZED_HUMAN_GOLD_REFINEMENT_ELIGIBILITY_UNKNOWN",
-                f"events[{index}].refinement_eligibility {row['refinement_eligibility']!r}")
+                f"events[{index}].refinement_eligibility {refinement_eligibility!r}")
         if "time_domain" in row:
-            _authorized_input_require(row["time_domain"] in LABEL_TIME_DOMAINS,
-                                      "AUTHORIZED_HUMAN_GOLD_TIME_DOMAIN_UNKNOWN",
-                                      f"events[{index}].time_domain {row['time_domain']!r}")
+            time_domain = row["time_domain"]
+            _authorized_input_require(
+                isinstance(time_domain, str) and time_domain in LABEL_TIME_DOMAINS,
+                "AUTHORIZED_HUMAN_GOLD_TIME_DOMAIN_UNKNOWN",
+                f"events[{index}].time_domain {time_domain!r}")
         if "adjudicated_grade" in row:
             adjudicated = row["adjudicated_grade"]
             _authorized_input_require(isinstance(adjudicated, int)

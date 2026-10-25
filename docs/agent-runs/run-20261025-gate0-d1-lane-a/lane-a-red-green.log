@@ -30,3 +30,9 @@ Command: PYTHONPATH=src:experiments:scripts /Users/yusuf/Repos/video-intelligenc
 Result: 16 failed, 8 passed, 43 deselected
 Signature: ASSERTION_FAILURE -> pytest.fail("raw TypeError for <field>=<value>: cannot use 'list'/'dict' as a set element (unhashable type)") on the 4 unhashable values x 4 vocabulary fields. 1.5 / None already refused with the canonical reason.
 
+## S8 GREEN (R2 F-D1 / R1 LOW-1) — isinstance(str) gate before closed-set membership
+
+Command: PYTHONPATH=src:experiments:scripts /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest tests/gate0/unit/test_authorized_local_d1_label_seams.py -q
+Result: 67 passed (43 prior + 24 S8 cases), 0 failed
+Fix: src/gate0/execution.py _load_human_gold_document now requires isinstance(value, str) before membership in HUMAN_GOLD_EVIDENCE_CLASSES / HUMAN_GOLD_REVIEW_STATUSES / HUMAN_GOLD_REFINEMENT_ELIGIBILITY / LABEL_TIME_DOMAINS; unhashable JSON values raise the canonical AUTHORIZED_HUMAN_GOLD_*_UNKNOWN reason instead of TypeError.
+
