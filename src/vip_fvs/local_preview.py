@@ -646,7 +646,9 @@ class LocalPreviewAdapter:
                 if _sha(evidence_bytes) != evidence_digest:
                     raise ValueError("evidence digest mismatch")
                 evidence = json.loads(evidence_bytes.decode("utf-8"))
-                pts: set[int] = set()
+                # Root G §3.2(7): keep duplicate presentation ticks; membership
+                # checks are defined over the multiset, not a collapsed set.
+                pts: list[int] = []
                 for rows, fields in (
                         (normalized_frame_rows(evidence), ("best_effort_timestamp", "pts", "pkt_pts")),
                         (normalized_packet_rows(evidence), ("pts",))):
@@ -654,8 +656,8 @@ class LocalPreviewAdapter:
                         if frame.get("stream_index") is not None and int(frame["stream_index"]) == refinement["selected_stream_index"]:
                             for field_name in fields:
                                 value = frame.get(field_name)
-                                if type(value) is int: pts.add(value)
-                                elif isinstance(value, str) and value.strip().lstrip("-").isdigit(): pts.add(int(value))
+                                if type(value) is int: pts.append(value)
+                                elif isinstance(value, str) and value.strip().lstrip("-").isdigit(): pts.append(int(value))
                 if interval["start"] not in pts or interval["end"] not in pts:
                     raise ValueError("source PTS endpoints were not observed")
             except (OSError, TypeError, ValueError, KeyError, json.JSONDecodeError) as exc:
@@ -888,7 +890,8 @@ class LocalPreviewAdapter:
                             tick = as_tick(value)
                             if tick is not None:
                                 values.append(tick)
-                measured_pts = tuple(sorted(set(values)))
+                                break
+                measured_pts = tuple(sorted(values))
                 if start not in measured_pts or end not in measured_pts:
                     raise _refuse("SOURCE_PTS_NOT_OBSERVED")
             except PreviewRefusal:
