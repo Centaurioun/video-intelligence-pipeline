@@ -146,6 +146,11 @@ BLINDING = {
     "access_scope": "T08_only",
 }
 
+ARMS = [
+    {"arm_id": "metadata-floor", "representation_kind": "metadata_floor"},
+    {"arm_id": "offline-development-arm", "representation_kind": "embedding"},
+]
+
 #: Every extension key the executable producer actually projects onto the
 #: frozen manifest document.  These are modelled explicitly and stay optional.
 EXTENSIONS = {
@@ -235,6 +240,7 @@ EXTENSIONS = {
     },
     "frozen_input_digests": {"frozen-index": "f" * 64, "full-pipeline": "1" * 64},
     "model_processor_digest": D,
+    "arms": ARMS,
 }
 
 BASE = {
@@ -311,7 +317,7 @@ def test_top_level_required_surface_is_pinned_and_extensions_are_optional() -> N
         "representations", "repeat_comparisons", "status",
     }
     assert SCHEMA["additionalProperties"] is False
-    assert len(EXTENSIONS) == 36, "every produced extension projection must be documented"
+    assert len(EXTENSIONS) == 37, "every produced extension projection must be documented"
     assert set(EXTENSIONS) == set(SCHEMA["properties"]) - set(SCHEMA["required"]) - {"stop_reason"}
     assert not (set(EXTENSIONS) & set(SCHEMA["required"]))
 
@@ -339,6 +345,35 @@ def test_artifact_type_vocabulary_is_exactly_thirteen_registered_filenames() -> 
         **ENVELOPE,
         "input_artifact_refs": [{**ENVELOPE["input_artifact_refs"][0], "artifact_type": "summary.md"}],
     }]))
+
+
+def test_arms_registry_is_an_optional_closed_two_field_shape() -> None:
+    """D8: closed per-run arm registry; the 18-key required set is unchanged."""
+    assert "arms" not in SCHEMA["required"]
+    validator = _sub("#/$defs/arm")
+    validator.validate(ARMS[0])
+    validator.validate(ARMS[1])
+    with pytest.raises(ValidationError):
+        validator.validate({"arm_id": "metadata-floor", "representation_kind": "METADATA"})
+    with pytest.raises(ValidationError):
+        validator.validate({"arm_id": "metadata-floor"})
+    with pytest.raises(ValidationError):
+        validator.validate({"arm_id": "metadata-floor", "representation_kind": "embedding", "note": "x"})
+    with pytest.raises(ValidationError):
+        validator.validate({"arm_id": "METADATA-FLOOR", "representation_kind": "metadata_floor"})
+    array_validator = _validator({**SCHEMA["properties"]["arms"], "$defs": SCHEMA["$defs"]})
+    array_validator.validate(ARMS)
+    with pytest.raises(ValidationError):
+        array_validator.validate([])
+    with pytest.raises(ValidationError):
+        array_validator.validate([ARMS[0], ARMS[0]])
+    with pytest.raises(ValidationError):
+        array_validator.validate([{"arm_id": "a", "representation_kind": "unknown"}])
+    _assert_valid(_manifest())
+    without_arms = _manifest()
+    without_arms.pop("arms")
+    _assert_valid(without_arms)
+    _assert_invalid(_manifest(arms=[ARMS[0], ARMS[0]]))
 
 
 def test_blinding_reviewer_ids_is_an_optional_unique_id_array() -> None:

@@ -1,0 +1,46 @@
+{
+  "report_returncode": 20,
+  "artifact_count": 13,
+  "verifier": {
+    "schema_payloads_returncode": 0,
+    "schema_payloads_stdout": "source_manifest.json=PASS\ndiscovery_authorizations.jsonl=PASS\npolicy_decisions.jsonl=PASS\nsplit_manifest.json=PASS\nqueries.jsonl=PASS\ngold_events.jsonl=PASS\nwindow_judgments.jsonl=PASS\nwindow_sample_manifest.jsonl=PASS\nrun_manifest.json=PASS\nranked_candidates.jsonl=PASS\nruntime_and_failure_ledger.json=PASS\nmetrics.json=PASS\ngate_decision.md=PASS\nschema_payloads=PASS\n",
+    "foreign_keys_returncode": 0,
+    "foreign_keys_stdout": "foreign_keys=PASS\n",
+    "artifact_count_returncode": 0,
+    "artifact_count_stdout": "artifact_count=13\n"
+  },
+  "run_manifest_boundary": {
+    "status": "REPORTED",
+    "corpus_kind": "generated_synthetic_media_not_experiment_evidence",
+    "evidence_class": "MEASURED",
+    "evidence_class_boundary": {
+      "embedding": "SYNTHETIC_FIXTURE",
+      "experiment_result": "NOT_OBSERVED",
+      "ground_truth": "SYNTHETIC_FIXTURE",
+      "media_sampling": "MEASURED"
+    },
+    "media_measurement_origin": "LOCAL_GENERATED_MEDIA_NOT_AUTHORIZED_CORPUS",
+    "run_decision": {
+      "benchmark_status": "NOT_RUN",
+      "gate_decision": "NOT_RUN",
+      "stop_reason": "NOT_RUN",
+      "stop_reason_detail": "GENERATED_MEDIA_NOT_AUTHORIZED_CORPUS"
+    },
+    "thresholds": {
+      "family_hit_at_10_den": 6,
+      "family_hit_at_10_num": 3,
+      "paired_lift_den": 24,
+      "paired_lift_num": 5,
+      "semantic_hit_at_10_den": 24,
+      "semantic_hit_at_10_num": 20
+    },
+    "synthetic_input_generator": null,
+    "blinding": {
+      "access_scope": "T08_only",
+      "reviewer_ids": [
+        "reviewer-1",
+        "reviewer-2"
+      ]
+    }
+  }
+}

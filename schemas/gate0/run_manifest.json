@@ -230,6 +230,15 @@
     },
     "model_processor_digest": {
       "$ref": "#/$defs/digest"
+    },
+    "arms": {
+      "description": "Closed per-run arm registry (D8). Declared at prepare time for every scored arm; not part of the frozen 18-key required surface. Duplicate arm ids or unknown representation kinds are contract violations.",
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "$ref": "#/$defs/arm"
+      }
     }
   },
   "$defs": {
@@ -1636,6 +1645,25 @@
         "stop_reason_detail": {
           "type": "string",
           "minLength": 1
+        }
+      }
+    },
+    "arm": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "arm_id",
+        "representation_kind"
+      ],
+      "properties": {
+        "arm_id": {
+          "$ref": "#/$defs/id"
+        },
+        "representation_kind": {
+          "enum": [
+            "metadata_floor",
+            "embedding"
+          ]
         }
       }
     }

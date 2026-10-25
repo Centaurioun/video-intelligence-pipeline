@@ -1,0 +1,65 @@
+BASELINE schema rc=0 semantic=PASS
+M01 schema=pass semantic='metadata-floor candidate must not declare representation_id' layers=['semantic-validator'] -> PASS
+M02 schema=pass semantic='invalid ranked candidate representation_id' layers=['semantic-validator'] -> PASS
+M03 schema=pass semantic='unknown representation id' layers=['semantic-validator'] -> PASS
+M04 schema=pass semantic='representation window mismatch' layers=['semantic-validator'] -> PASS
+M05 schema=pass semantic='ranked candidate representation is not SUCCEEDED' layers=['semantic-validator'] -> PASS
+M06 schema=pass semantic='arm registry must declare exactly the frozen two-arm set' layers=['semantic-validator'] -> PASS
+M07 schema=pass semantic='arm registry must declare exactly the frozen two-arm set' layers=['semantic-validator'] -> PASS
+M08 schema=run_manifest.json=FAIL semantic='unknown arm representation kind' layers=['json-schema', 'semantic-validator'] -> PASS
+M09 schema=pass semantic='unknown arm id' layers=['semantic-validator'] -> PASS
+M10 schema=pass semantic='duplicate ranked candidate id' layers=['semantic-validator'] -> PASS
+M11 schema=pass semantic='duplicate representation id' layers=['semantic-validator'] -> PASS
+M12 schema=pass semantic='representation sampling manifest digest mismatch' layers=['semantic-validator'] -> PASS
+M13 schema=pass semantic='window judgment arm is not declared' layers=['semantic-validator'] -> PASS
+M14 schema=runtime_and_failure_ledger.json=FAIL semantic='ranked candidate consumes tombstoned artifact' layers=['json-schema', 'semantic-validator'] -> PASS
+M15 schema=pass semantic='arm registry is required when ranked candidates or window judgments exist' layers=['semantic-validator'] -> PASS
+M16 schema=ranked_candidates.jsonl=FAIL semantic='metadata-floor candidate must not declare representation_id' layers=['json-schema', 'semantic-validator'] -> PASS
+P1: schema_rc=0 semantic=PASS -> PASS
+P2: schema_rc=0 semantic=PASS -> PASS
+P3: schema_rc=0 semantic=PASS -> PASS
+P4: schema_rc=0 semantic=rejected:ranked candidate representation is not SUCCEEDED -> PASS
+
+SUMMARY {
+ "baseline_pass": true,
+ "total_mutations": 16,
+ "rejected": 16,
+ "bypasses": [],
+ "layers": {
+  "json-schema": 3,
+  "semantic-validator": 16,
+  "schema-only": 0,
+  "validator-only": 13,
+  "both": 3
+ },
+ "positive_checks": [
+  {
+   "id": "P1",
+   "description": "unmodified metadata_floor row (no representation_id) passes",
+   "schema_rc": 0,
+   "semantic_rejected": false,
+   "verdict": "PASS"
+  },
+  {
+   "id": "P2",
+   "description": "unmodified embedding row passes",
+   "schema_rc": 0,
+   "semantic_rejected": false,
+   "verdict": "PASS"
+  },
+  {
+   "id": "P3",
+   "description": "embedding status row (score/rank null, score_status FAILED, coverage FAILED) joining FAILED representation is ACCEPTED",
+   "schema_rc": 0,
+   "semantic_rejected": false,
+   "verdict": "PASS"
+  },
+  {
+   "id": "P4",
+   "description": "FINITE row joining FAILED representation is REJECTED with unchanged message",
+   "schema_rc": 0,
+   "semantic_rejected": true,
+   "verdict": "PASS"
+  }
+ ]
+}

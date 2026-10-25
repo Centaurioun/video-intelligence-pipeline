@@ -1,0 +1,30 @@
+PASS row_counts ranked=256 (128 metadata+128 embedding) | ranked=256 meta=128 emb=128
+PASS candidate_id unique | 256/256
+PASS metadata payload keys exactly 9
+PASS embedding payload keys exactly 10
+PASS metadata rows carry no forbidden coord/representation props
+PASS embedding rows carry no forbidden coord props
+PASS every embedding representation_id resolves to exactly one manifest representation
+PASS every pointed representation is SUCCEEDED
+PASS every pointed representation window matches row window
+PASS arms registry exactly two arms with kinds {metadata_floor, embedding} | [{"arm_id": "metadata-floor", "representation_kind": "metadata_floor"}, {"arm_id": "offline-development-arm", "representation_kind": "embedding"}]
+PASS thresholds are the frozen 20/24, 5/24, 3/6 | {"family_hit_at_10_den": 6, "family_hit_at_10_num": 3, "paired_lift_den": 24, "paired_lift_num": 5, "semantic_hit_at_10_den": 24, "semantic_hit_at_10_num": 20}
+PASS 13 dotted metric ids match frozen set
+PASS all metric ids dotted
+PASS every representation sampling_manifest_digest matches a window_sample_manifest payload digest
+PASS gate_decision.md uses NOT_RUN and never claims PASS
+PASS run_decision is NOT_RUN / GENERATED_MEDIA_NOT_AUTHORIZED_CORPUS
+PASS old tautology 'in ranked_ids or reps' absent
+PASS validator gates SUCCEEDED on score_status == FINITE
+PASS no opaque_id("representation") synthesis anywhere in src
+PASS only real embedding path builds representation_ ids
+PASS spec §9.2 representation vocab includes SUCCEEDED/FAILED/ZERO_VECTOR/NON_FINITE
+PASS spec FINITE-only footnote present and matches validator
+PASS spec states representation_id iff embedding arm and prohibited for metadata_floor
+PASS ranked payload additionalProperties=false
+PASS ranked payload required exactly 7 closed fields | ["candidate_id", "query_id", "arm_id", "window_id", "score_status", "coverage_status", "gold_accessed"]
+PASS rejected properties absent from ranked payload properties
+PASS evaluation.py and config/gate0/default.json NOT in candidate diff
+PASS registry inventory test reads schema files independently (not registry payload)
+
+FAILURES: none

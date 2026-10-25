@@ -419,7 +419,7 @@ def _window_entries(manifest: Mapping[str, Any]) -> list[dict[str, Any]]:
 
 
 def _metadata_rankings(corpus: Mapping[str, Any], queries: Sequence[Mapping[str, Any]],
-                       windows: Sequence[Mapping[str, Any]], sampling_ref: Mapping[str, Any]) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+                       windows: Sequence[Mapping[str, Any]]) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
     basenames = {str(row["revision_id"]): (Path(str(row["locator"])).name, Path(str(row["locator"])).parent.name)
                  for row in corpus["revisions"]}
     windows_by_revision: dict[str, list[dict[str, Any]]] = {}
@@ -439,24 +439,20 @@ def _metadata_rankings(corpus: Mapping[str, Any], queries: Sequence[Mapping[str,
                 scored.append((tie_key, score, candidate_id, revision_id, window))
         scored.sort(key=lambda item: item[0])
         for rank, (_, score, candidate_id, revision_id, window) in enumerate(scored, 1):
+            # D8/Q1=A: the metadata floor has no embedding or model descriptor,
+            # so it never declares a representation identity.  The technical
+            # window record is the coordinate surface and provenance lives on
+            # the artifact envelope; no duplicate coordinates are re-emitted.
             payload = {
                 "candidate_id": candidate_id,
                 "query_id": query["query_id"],
                 "arm_id": METADATA_ARM,
-                "representation_id": opaque_id("representation", {"arm": METADATA_ARM, "window_id": window["window_id"]}),
-                "revision_id": revision_id,
                 "window_id": window["window_id"],
-                "start": window["start"],
-                "end": window["end"],
                 "score": score,
                 "score_status": "FINITE",
                 "rank": rank,
                 "coverage_status": "SELECTED",
                 "gold_accessed": False,
-                "mapping_ref": window["mapping_ref"],
-                "origin": window["origin"],
-                "time_base": window["time_base"],
-                "input_artifact_refs": [dict(sampling_ref)],
             }
             records.append(_record("ranked_candidate", payload, {"query": query["query_id"], "arm": METADATA_ARM, "candidate": candidate_id}))
             projection.append({"query_id": query["query_id"], "arm_id": METADATA_ARM, "candidate_id": candidate_id,
@@ -466,8 +462,7 @@ def _metadata_rankings(corpus: Mapping[str, Any], queries: Sequence[Mapping[str,
 
 def _semantic_rankings(manifest: Mapping[str, Any], corpus: Mapping[str, Any], queries: Sequence[Mapping[str, Any]],
                        query_vectors: Mapping[str, Any], representation_rows: Sequence[Mapping[str, Any]],
-                       windows: Sequence[Mapping[str, Any]], window_vectors: Mapping[str, tuple[float, ...]],
-                       sampling_ref: Mapping[str, Any]) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+                       windows: Sequence[Mapping[str, Any]], window_vectors: Mapping[str, tuple[float, ...]]) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
     from types import SimpleNamespace
     window_by_id = {str(row["window_id"]): row for row in windows}
     representations = []
@@ -504,28 +499,25 @@ def _semantic_rankings(manifest: Mapping[str, Any], corpus: Mapping[str, Any], q
                     break
             if window_id is None:
                 raise ValueError("REPRESENTATION_JOIN_FAILED")
-            window = window_by_id[window_id]
+            # Candidate identity is query+arm+window; the representation is a
+            # distinct identity with one-to-one ID cardinality (§9.2).  Keeping
+            # them separate prevents the same candidate_id repeating across
+            # query rows.  The real representation_id is the cross-artifact FK.
+            candidate_id = opaque_id("candidate", {"query_id": query_id, "arm": SEMANTIC_ARM, "window_id": window_id})
             payload = {
-                "candidate_id": representation_id,
+                "candidate_id": candidate_id,
                 "query_id": query_id,
                 "arm_id": SEMANTIC_ARM,
                 "representation_id": representation_id,
-                "revision_id": revision_id,
                 "window_id": window_id,
-                "start": window["start"],
-                "end": window["end"],
                 "score": candidate.score,
                 "score_status": candidate.score_status,
                 "rank": candidate.rank,
                 "coverage_status": candidate.coverage_status,
                 "gold_accessed": False,
-                "mapping_ref": window["mapping_ref"],
-                "origin": window["origin"],
-                "time_base": window["time_base"],
-                "input_artifact_refs": [dict(sampling_ref)],
             }
-            records.append(_record("ranked_candidate", payload, {"query": query_id, "arm": SEMANTIC_ARM, "candidate": representation_id}))
-            projection.append({"query_id": query_id, "arm_id": SEMANTIC_ARM, "candidate_id": representation_id,
+            records.append(_record("ranked_candidate", payload, {"query": query_id, "arm": SEMANTIC_ARM, "candidate": candidate_id}))
+            projection.append({"query_id": query_id, "arm_id": SEMANTIC_ARM, "candidate_id": candidate_id,
                                "revision_id": revision_id, "window_id": window_id,
                                "score": candidate.score, "rank": candidate.rank})
     return records, projection
@@ -598,6 +590,22 @@ def _seal_failure(run_dir: Path, manifest: dict[str, Any], ledger: dict[str, Any
 # stage implementations
 # ---------------------------------------------------------------------------
 
+def _arm_registry(config: Mapping[str, Any]) -> list[dict[str, str]]:
+    """Return the closed two-arm registry for this run (D8/Q1=A).
+
+    The semantic arm id is the configured ``model.semantic_arm_id``; if the
+    configuration diverges from the frozen ``SEMANTIC_ARM`` constant the run is
+    refused rather than silently emitting two competing identities.
+    """
+    semantic_arm_id = str(config["model"]["semantic_arm_id"])
+    if semantic_arm_id != SEMANTIC_ARM:
+        raise ValueError(f"SEMANTIC_ARM_ID_MISMATCH:{semantic_arm_id}")
+    return [
+        {"arm_id": METADATA_ARM, "representation_kind": "metadata_floor"},
+        {"arm_id": semantic_arm_id, "representation_kind": "embedding"},
+    ]
+
+
 def _stage_prepare(run_dir: Path, run_id: str, corpus: Mapping[str, Any], labels: Mapping[str, Any],
                    query_vectors: Mapping[str, Any], config: Mapping[str, Any], config_digest: str,
                    dependency_lock_digest: str) -> tuple[int, dict[str, Any]]:
@@ -656,6 +664,11 @@ def _stage_prepare(run_dir: Path, run_id: str, corpus: Mapping[str, Any], labels
             "ranker_excludes": [LABELS_FILE, "gold_events.jsonl", "window_judgments.jsonl"],
         },
         "host_sandbox_observation": "NOT_OBSERVED",
+        # D8: the closed per-run arm registry is declared at prepare time. Both
+        # configured arms are always scored by the rank stage, so the registry
+        # is static for the run; representation_kind keeps the metadata floor
+        # free of any fabricated embedding/model descriptor.
+        "arms": _arm_registry(config),
     }
     _atomic_write(run_dir / LEDGER_FILE, canonical_bytes({"schema_version": "gate0.runtime_and_failure_ledger.v1", "events": []}))
     _append_stage(manifest, run_id=run_id, stage="prepare", input_digest=manifest["spec_digest"])
@@ -874,11 +887,9 @@ def _stage_rank(run_dir: Path, manifest: dict[str, Any], corpus: Mapping[str, An
     windows = _window_entries(manifest)
     if not windows:
         raise ValueError("WINDOW_EVIDENCE_MISSING")
-    sampling_ref = {"artifact_id": opaque_id("artifact", {"type": "window_sample_manifest.jsonl", "digest": manifest["sample_manifest_digest"]}),
-                    "payload_digest": manifest["sample_manifest_digest"], "artifact_type": "window_sample_manifest.jsonl"}
-    metadata_records, metadata_projection = _metadata_rankings(corpus, evaluation_queries, windows, sampling_ref)
+    metadata_records, metadata_projection = _metadata_rankings(corpus, evaluation_queries, windows)
     semantic_records, _ = _semantic_rankings(manifest, corpus, evaluation_queries, query_vectors,
-                                             manifest["representations"], windows, window_vectors, sampling_ref)
+                                             manifest["representations"], windows, window_vectors)
     records = _sorted_records([*metadata_records, *semantic_records])
     _write_jsonl_artifact(run_dir / "ranked_candidates.jsonl", records)
     manifest["ranking_digest"] = payload_digest(list(records), "ranked_candidates.jsonl")
@@ -896,6 +907,21 @@ def _stage_evaluate(run_dir: Path, manifest: dict[str, Any], config: Mapping[str
         json.loads(line)["payload"] for line in (run_dir / "queries.jsonl").read_text(encoding="utf-8").splitlines() if line.strip()]
     gold = [json.loads(line)["payload"] for line in (run_dir / "gold_events.jsonl").read_text(encoding="utf-8").splitlines() if line.strip()]
     candidates = [json.loads(line)["payload"] for line in (run_dir / "ranked_candidates.jsonl").read_text(encoding="utf-8").splitlines() if line.strip()]
+    # The published ranked record carries no duplicate window coordinates (the
+    # typed window record is canonical), so re-join them here for the metric
+    # protocol, which evaluates technical coordinates, not the artifact surface.
+    windows_by_id = {str(row["window_id"]): row for row in manifest.get("windows", [])}
+    for candidate in candidates:
+        window = windows_by_id.get(str(candidate.get("window_id")))
+        if window is None:
+            return 30, {"command": "evaluate", "status": "INVALID_PROTOCOL", "reason": "WINDOW_EVIDENCE_MISSING",
+                        "evidence_state": _manifest_evidence_state(manifest)}
+        candidate["revision_id"] = window["revision_id"]
+        candidate["start"] = window["start"]
+        candidate["end"] = window["end"]
+        candidate["mapping_ref"] = window["mapping_ref"]
+        candidate["origin"] = window["origin"]
+        candidate["time_base"] = window["time_base"]
     token_map = _plain(config["blinding"]["token_map"])
     authorized_root = Path(str(config["policy"]["review_input"]["authorized_root"]))
     if not authorized_root.is_absolute():
@@ -957,11 +983,9 @@ def _replay(run_dir: Path, manifest: Mapping[str, Any], corpus: Mapping[str, Any
     queries = [json.loads(line)["payload"] for line in (run_dir / "queries.jsonl").read_text(encoding="utf-8").splitlines() if line.strip()]
     evaluation_queries = [row for row in queries if row["split"] == "EVALUATION"]
     windows = _window_entries(manifest)
-    sampling_ref = {"artifact_id": opaque_id("artifact", {"type": "window_sample_manifest.jsonl", "digest": sampling_digest}),
-                    "payload_digest": sampling_digest, "artifact_type": "window_sample_manifest.jsonl"}
-    metadata_records, metadata_projection = _metadata_rankings(corpus, evaluation_queries, windows, sampling_ref)
+    metadata_records, metadata_projection = _metadata_rankings(corpus, evaluation_queries, windows)
     semantic_records, _ = _semantic_rankings(manifest, corpus, evaluation_queries, query_vectors,
-                                             manifest["representations"], windows, window_vectors, sampling_ref)
+                                             manifest["representations"], windows, window_vectors)
     ranked = _sorted_records([*metadata_records, *semantic_records])
     ranking_digest = payload_digest(list(ranked), "ranked_candidates.jsonl")
     baseline_digest = digest_json(sorted(metadata_projection, key=lambda row: (row["query_id"], row["rank"])))

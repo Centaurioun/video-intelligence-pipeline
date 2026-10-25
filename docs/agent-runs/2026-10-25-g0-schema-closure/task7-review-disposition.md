@@ -43,3 +43,49 @@ and does not upgrade or downgrade the reviewer's verdict.
 - F1's deferred semantics are **known** gaps, not resolved ones; the closure is
   "the produced payloads validate against the closed schemas", not "every frozen
   semantic ambiguity is decided".
+
+## D8 resolution addendum (2026-10-25)
+
+Authority: adopted decision `D8-REPRESENTATION-IDENTITY`
+(`D8-representation-identity-decision.md`), inventory `D8-field-inventory.md`,
+and the contract text sync recorded in `D8-closure.md` (same directory). This
+addendum is appended only; it does not rewrite the findings or dispositions
+above, which remain the record for reviewed head `9fe623ccc…`.
+
+- **F1 — resolved by decision; code follow-through pending integrator
+  verification.** D8 adopts the conditional contract: `representation_id` is
+  required iff the candidate's arm declares
+  `representation_kind = embedding`, and is prohibited for `metadata_floor`; no
+  synthetic metadata representation descriptor is created. The §9.2
+  ranked_candidate row and footnote now state this (E9), and the arm identity is
+  the optional closed `run_manifest.json` root `arms` registry (E19). The impl
+  lane reports the producer and validator sides implemented; that claim is not
+  re-verified here.
+- **F1 cross-file referential integrity (deferred item 2) — resolved by decision,
+  pending verification.** The tautological
+  `if rep.get("representation_id") in ranked_ids or reps:` check is reported
+  replaced by arm-registry resolution: an embedding candidate's
+  `representation_id` must resolve to exactly one
+  `run_manifest.representations` row with the same `window_id` and
+  `representation_status = SUCCEEDED`, and a `metadata_floor` candidate must not
+  carry one.
+- **F2 duplicate-coordinate re-emission (deferred item 3) — carried by D8 and
+  reported removed.** The duplicate coordinate properties and `interval_ref` are
+  gone from `schemas/gate0/ranked_candidates.json`; the producer re-emission
+  change is owned by D8 and reported done by the impl lane.
+
+Carried / deferred items and their current disposition:
+
+| Item | Disposition |
+|---|---|
+| Metadata-arm representation semantics | **resolved by D8** — conditional `representation_id`; no metadata descriptor. |
+| Cross-file representation referential integrity | **resolved by D8** contract; code reported implemented; integrator verification outstanding. |
+| Ranked-candidate duplicate coordinates | **resolved by D8** §D8-3; schema/producer change reported implemented; integrator verification outstanding. |
+| `reason`/`precision` enum ambiguity | **closed in text** as free-descriptor `S` strings; no new enum namespace (E5, E10, E17). |
+| Lowercase enum spellings in `CANONICAL_CONTRACTS.md` | **deferred** (E18); spec now declares uppercase snake case the serialized spelling and lowercase forms display aliases. |
+| Registry/inventory staleness | **carried by D8 §D8-6**; registry synced with an inventory-equality test reported by the impl lane. |
+| Deduplicated provenance coordinates in `run_manifest.windows`; relation record; `typed_interval` producer; `gold_events` union split | **not closed by D8** — open owner decisions D2/D3; see `D8-closure.md` §3. |
+
+Pointer: contract dispositions, implemented follow-through, and open deltas are
+in `D8-closure.md`; the binding decision is
+`D8-representation-identity-decision.md`.

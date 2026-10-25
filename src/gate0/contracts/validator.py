@@ -226,6 +226,36 @@ def _validate_discovery(candidate: Mapping[str, Any]) -> None:
                 _fail("discovery envelopes must reference the same policy decision")
 
 
+ARM_REPRESENTATION_KINDS = ("metadata_floor", "embedding")
+
+
+def _validate_arm_registry(run: Mapping[str, Any]) -> dict[str, str]:
+    """Resolve the closed per-run arm registry (D8/Q1=A).
+
+    The run manifest declares every scored arm with an explicit representation
+    kind.  Duplicate arm ids, unknown kinds or a malformed entry are contract
+    violations; an absent registry is reported separately because it is only
+    required once an arm-scoped artifact exists.
+    """
+    raw = run.get("arms", [])
+    if raw is None:
+        raw = []
+    if not isinstance(raw, Sequence) or isinstance(raw, (str, bytes, bytearray)):
+        _fail("arm registry must be an array")
+    arms: dict[str, str] = {}
+    for entry in raw:
+        if not isinstance(entry, Mapping):
+            _fail("arm registry entry must be an object")
+        arm_id = _id(entry.get("arm_id"), "arm_id")
+        kind = entry.get("representation_kind")
+        if kind not in ARM_REPRESENTATION_KINDS:
+            _fail("unknown arm representation kind")
+        if arm_id in arms:
+            _fail("duplicate arm id")
+        arms[arm_id] = kind
+    return arms
+
+
 def _validate_semantic_closure(candidate: Mapping[str, Any], envs: Mapping[str, Mapping[str, Any]]) -> None:
     """Validate the closed candidate graph beyond JSON Schema structure."""
     if len(envs) != len(ARTIFACT_FILENAMES) or set(envs) != set(ARTIFACT_FILENAMES):
@@ -282,19 +312,78 @@ def _validate_semantic_closure(candidate: Mapping[str, Any], envs: Mapping[str, 
         if target in slots or key in ticks:
             _fail("duplicate target slot")
         slots.add(target); ticks.add(key)
-    reps = _record_payload(candidate["run_manifest.json"]).get("representations", [])
-    ranked = _rows(candidate["ranked_candidates.jsonl"])
-    ranked_ids = {ref.get("artifact_id") for row in ranked for ref in row.get("input_artifact_refs", []) if isinstance(ref, Mapping)}
-    if ranked_ids & tombstoned:
-        _fail("ranked candidate consumes tombstoned artifact")
-    sampling_digest = _digest(envs["window_sample_manifest.jsonl"].get("payload_digest"), "sampling payload_digest")
-    for rep in reps:
-        if rep.get("representation_id") in ranked_ids or reps:
-            if rep.get("pooling") != "MEAN_TARGET_SLOTS" or rep.get("accumulation_order") != "target_tick_ascending_serial":
-                _fail("representation target-slot declaration mismatch")
-            if rep.get("sampling_manifest_digest") != sampling_digest:
-                _fail("representation sampling manifest digest mismatch")
     run = _record_payload(candidate["run_manifest.json"])
+    reps = run.get("representations", [])
+    ranked = _rows(candidate["ranked_candidates.jsonl"])
+    judgments = _rows(candidate["window_judgments.jsonl"])
+
+    # The closed per-run arm registry is the arm/representation identity surface.
+    arms = _validate_arm_registry(run)
+    if ranked or judgments:
+        if not arms:
+            _fail("arm registry is required when ranked candidates or window judgments exist")
+        # ADR/D03 freezes exactly one local semantic (embedding) arm and one
+        # transparent metadata baseline.  The rank stage always scores both, so
+        # a closed registry carries exactly that multiset of representation
+        # kinds.  Kinds/counts are enforced, not hardcoded arm ids.
+        if sorted(arms.values()) != sorted(ARM_REPRESENTATION_KINDS):
+            _fail("arm registry must declare exactly the frozen two-arm set")
+
+    # Provenance for ranked candidates lives on the artifact envelope, not in
+    # duplicated row coordinates; a tombstoned dependency is still fatal.
+    ranked_consumed = {
+        ref.get("artifact_id")
+        for ref in envs["ranked_candidates.jsonl"].get("input_artifact_refs", ())
+        if isinstance(ref, Mapping)
+    }
+    if ranked_consumed & tombstoned:
+        _fail("ranked candidate consumes tombstoned artifact")
+
+    sampling_digest = _digest(envs["window_sample_manifest.jsonl"].get("payload_digest"), "sampling payload_digest")
+    rep_by_id: dict[str, Mapping[str, Any]] = {}
+    for rep in reps:
+        if not isinstance(rep, Mapping):
+            _fail("representation record must be an object")
+        representation_id = _id(rep.get("representation_id"), "representation_id")
+        if representation_id in rep_by_id:
+            _fail("duplicate representation id")
+        rep_by_id[representation_id] = rep
+        if rep.get("pooling") != "MEAN_TARGET_SLOTS" or rep.get("accumulation_order") != "target_tick_ascending_serial":
+            _fail("representation target-slot declaration mismatch")
+        if rep.get("sampling_manifest_digest") != sampling_digest:
+            _fail("representation sampling manifest digest mismatch")
+
+    candidate_ids: set[str] = set()
+    for row in ranked:
+        candidate_id = _id(row.get("candidate_id"), "candidate_id")
+        if candidate_id in candidate_ids:
+            _fail("duplicate ranked candidate id")
+        candidate_ids.add(candidate_id)
+    for row in ranked:
+        arm_id = _id(row.get("arm_id"), "arm_id")
+        kind = arms.get(arm_id)
+        if kind is None:
+            _fail("unknown arm id")
+        if kind == "embedding":
+            representation_id = _id(row.get("representation_id"), "ranked candidate representation_id")
+            rep = rep_by_id.get(representation_id)
+            if rep is None:
+                _fail("unknown representation id")
+            if rep.get("window_id") != row.get("window_id"):
+                _fail("representation window mismatch")
+            # Spec §5: failed/non-finite/zero vectors remain status rows.  Only
+            # a primary FINITE ranking asserts that the space it ranks in is
+            # well-formed, so only FINITE rows require a SUCCEEDED encoding.
+            if (row.get("score_status") == "FINITE"
+                    and rep.get("representation_status") != "SUCCEEDED"):
+                _fail("ranked candidate representation is not SUCCEEDED")
+        elif "representation_id" in row or row.get("representation_id") is not None:
+            _fail("metadata-floor candidate must not declare representation_id")
+
+    for judgment in judgments:
+        arm_id = _id(judgment.get("arm_id"), "window_judgment arm_id")
+        if arm_id not in arms:
+            _fail("window judgment arm is not declared")
     sandbox = run.get("sandbox")
     sandbox_fields = {"bwrap_path", "bwrap_version", "bwrap_digest", "interpreter_path",
                       "interpreter_version", "interpreter_digest", "read_only_mounts",
