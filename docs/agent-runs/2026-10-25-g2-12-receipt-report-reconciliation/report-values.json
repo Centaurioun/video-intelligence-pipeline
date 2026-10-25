@@ -1,0 +1,165 @@
+{
+  "derived": {
+    "artifact_payload_total_bytes": 4718592,
+    "artifact_payload_total_mib": 4.5,
+    "artifact_writes_total": 72,
+    "bound_margin_fixture": 168.51542126748873,
+    "bytes_per_artifact": 65536,
+    "executed_payload_bytes_per_repetition": 1572864,
+    "historical_payload_bytes": 768,
+    "payload_ratio": 2048.0,
+    "stage_applications_per_repetition": 24
+  },
+  "runs": {
+    "run-v2": {
+      "artifact_write_throughput_bytes_per_second": [
+        181579462.31438592,
+        269133992.919778,
+        273204976.686114
+      ],
+      "artifact_write_throughput_megabytes_per_second": [
+        181.57946231438592,
+        269.133992919778,
+        273.20497668611404
+      ],
+      "disk_allocated_bytes": 1581056,
+      "disk_files": 25,
+      "disk_space_growth_bytes": 1579263,
+      "fixture_generation_wall_time_ms": {
+        "median": 174.831208,
+        "repetitions": [
+          178.02525,
+          173.118959,
+          174.831208
+        ]
+      },
+      "integrity": {
+        "artifacts_verified": 72,
+        "duplicate_writes_total": 0,
+        "idempotent_replays_total": 3,
+        "journal_records": 144,
+        "mismatches": 0
+      },
+      "journal_bytes": 6399,
+      "peak_rss_bytes": 42532864,
+      "receipt_digest": "c88f241e6589c19b9c1440d648d4651b00fc7747b810e638db734747fb9e0ef3",
+      "restart_recovery_wall_time_ms": {
+        "median": 10.42075,
+        "repetitions": [
+          11.472125,
+          5.746333,
+          10.42075
+        ]
+      },
+      "rss_before_bytes": 42401792,
+      "rss_growth_bytes": 131072,
+      "stage_execution_wall_time_ms": {
+        "median": 5.844167,
+        "repetitions": [
+          8.662125,
+          5.844167,
+          5.757084
+        ]
+      },
+      "stage_latency_ms_all": {
+        "max": 2.93025,
+        "median": 0.210167,
+        "min": 0.044917,
+        "n": 75
+      },
+      "stage_throughput_stages_per_second": [
+        2770.682713537383,
+        4106.658827511261,
+        4168.777110078644
+      ]
+    },
+    "run-v2-confirmation": {
+      "artifact_write_throughput_bytes_per_second": [
+        256902545.80912924,
+        280105583.82577175,
+        288872824.7262725
+      ],
+      "artifact_write_throughput_megabytes_per_second": [
+        256.90254580912926,
+        280.10558382577176,
+        288.87282472627254
+      ],
+      "disk_allocated_bytes": 1581056,
+      "disk_files": 25,
+      "disk_space_growth_bytes": 1579263,
+      "fixture_generation_wall_time_ms": {
+        "median": 172.724417,
+        "repetitions": [
+          173.872375,
+          170.37925,
+          172.724417
+        ]
+      },
+      "integrity": {
+        "artifacts_verified": 72,
+        "duplicate_writes_total": 0,
+        "idempotent_replays_total": 3,
+        "journal_records": 144,
+        "mismatches": 0
+      },
+      "journal_bytes": 6399,
+      "peak_rss_bytes": 44433408,
+      "receipt_digest": "58c86367bb31ac0adf4b61d7d38d8b46463868d88bc7984c45f53434f5b857b0",
+      "restart_recovery_wall_time_ms": {
+        "median": 8.461917,
+        "repetitions": [
+          8.461917,
+          5.449,
+          10.253209
+        ]
+      },
+      "rss_before_bytes": 44318720,
+      "rss_growth_bytes": 114688,
+      "stage_execution_wall_time_ms": {
+        "median": 5.615254,
+        "repetitions": [
+          6.122415,
+          5.615254,
+          5.444832
+        ]
+      },
+      "stage_latency_ms_all": {
+        "max": 0.654708,
+        "median": 0.215041,
+        "min": 0.045875,
+        "n": 75
+      },
+      "stage_throughput_stages_per_second": [
+        3920.0217561207464,
+        4274.072018825863,
+        4407.849498386727
+      ]
+    }
+  },
+  "schema": "gate2.report-reconciliation-values.v1",
+  "scope": "synthetic_generated_only",
+  "source": {
+    "evidence_bundle": "docs/agent-runs/2026-10-25-gate2-reliability-execution/evidence",
+    "manifest": "BUNDLE_MANIFEST.json",
+    "receipt_head_sha": "4453430a9be0edd21d89ccaa389bd662f48219f6",
+    "report": "docs/agent-runs/2026-10-25-gate2-reliability-execution/gate2-reliability-execution-report.md"
+  },
+  "tests": {
+    "prior_gate2_passed": 829,
+    "current_gate2_passed": 837,
+    "pre_existing": 815,
+    "new_report_related": 14,
+    "new_reconciliation_tests": 8,
+    "synthetic_run_execution": 7,
+    "synthetic_run_evidence_bundle": 7
+  },
+  "units": {
+    "median": "statistics.median of the three per-repetition values",
+    "rss_disk": "bytes",
+    "stage_latency_median": "statistics.median of the three per-repetition medians (NOT a pooled 75-sample median)",
+    "throughput": "stages_per_second",
+    "wall_time": "milliseconds",
+    "write_throughput_native": "bytes_per_second",
+    "write_throughput_reported": "megabytes_per_second where MB = 1,000,000 bytes"
+  }
+}
