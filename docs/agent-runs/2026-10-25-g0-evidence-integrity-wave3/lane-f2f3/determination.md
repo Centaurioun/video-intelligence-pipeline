@@ -46,10 +46,13 @@ Confirmed:
   exempt because the registry is only required once rows exist (spec :325-331).
 
 Corrections / non-authoritative items (NOT implemented as contract rules):
-1. Producer `src/gate0/temporal.py` emits `coverage_status: "SUCCEEDED"`, which
-   is **not** in the frozen `window_sample_manifest` schema enum. Pre-existing
-   producer/schema mismatch, outside this lane's write scope (schemas frozen;
-   producer not in lane scope). Reported for the Lead; not touched.
+1. **RETRACTED by Lead/independent review (2026-10-25).** An earlier version of
+   this item claimed the producer emits `coverage_status: "SUCCEEDED"` outside
+   the frozen schema enum. That is a misread: `src/gate0/temporal.py:65` defines
+   `_WIRE_COVERAGE_STATUS = {"SUCCEEDED": "SELECTED"}` and `SampleTarget.to_dict()`
+   (`src/gate0/temporal.py:94-95`) maps the in-process token to `SELECTED` before
+   writing `window_sample_manifest.jsonl`; the mapping exists at BASE
+   `5439bfcc0`. There is **no producer/schema mismatch**. Code unaffected.
 2. A **revision↔window consistency** rule (representation `revision_id` vs the
    window's owning revision) is not authorized: `sample_target` rows carry no
    `revision_id`, and `window_id = f"{revision_id}_window_{index}"` is a

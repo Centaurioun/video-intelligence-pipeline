@@ -116,3 +116,38 @@ semantic FK); `--foreign-keys` is `validate_artifact_set` (semantic FK);
   `../lane-f2f3/determination.md` §5): DR-F2-c revision↔window rule,
   DR-F2-d FINITE⇒decoded-sample rule, DR-F3-judgments judgment per-kind minimum.
   These are not needed for the implemented F2/F3 claims and were not invented.
+
+## 7. Independent adversarial review (shared task-3)
+
+- Reviewer: `review-g0-wave3`, memo commit `f287f115b`, merged here as `5880a1748`.
+- Verdict: **ACCEPT_WITH_FINDINGS, 0 blocking** (`../review/g0-wave3-independent-review.md`).
+- Independently reproduced BASE (`5439bfcc0`) false greens: bare `--manifest-closure`
+  rc 0 silent; fixture accepted with unknown ranked/judgment window, unknown revision,
+  one-arm-only ranked rows. Confirms test efficacy of the new RED tests.
+- Independently re-ran: focused 6 files = 88 passed; full `tests/gate0` = 806 passed
+  (two runs, 185.40s / 209.80s); real deterministic synthetic run gives 13/13
+  schema-payload PASS and `manifest_closure=PASS`.
+- Findings and Lead dispositions:
+  1. LOW doc error in `lane-f2f3/determination.md` (false producer/schema-mismatch
+     claim) → retracted in place with an explicit erratum; code unaffected.
+  2. LOW orphan representation `window_id` is not FK-checked (only ranked/judgment
+     windows are; out of D8 F2 stated scope) → accepted as remaining residual, no
+     contract rule invented.
+  3. INFO pre-existing: neither closure layer rehashes artifact bytes against the
+     declared `payload_digest`; BASE behaves identically → out of scope, recorded.
+  4. INFO test gap: `test_verifier_semantic_closure.py` did not assert
+     `manifest_closure=PASS` → assertion added (test-strengthening commit).
+  5. INFO brief oracle error: the synthetic fixture is deliberately non-schema-valid,
+     so 13/13 `--schema-payloads` evidence must come from the real generated run
+     (as in §3/§4 here) — already documented in §6.
+
+## 8. GitHub synthetic CI applicability (local pre-run)
+
+`.github/workflows/python-synthetic-smoke.yml` runs on every PR to `main`
+(Python 3.11 and 3.14). Its exact pytest selection was run locally at this HEAD:
+
+`PYTHONPATH=src:experiments:scripts pytest -q tests/gate0/unit/test_canonical_json.py
+tests/gate1/compat/test_three_arm_compat.py tests/gate2/unit/test_faults.py
+tests/gate3/test_fvs_synthetic.py tests/vip_fvs/unit/test_source_snapshot_temporal_single_read.py
+tests/scripts/test_preflight_remaining_work_launch.py` → **78 passed** (15.06s),
+log `ci-synthetic-smoke-local.log`. Remote CI status is observed on the PR.
