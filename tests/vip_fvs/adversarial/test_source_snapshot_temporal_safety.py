@@ -12,11 +12,13 @@ no real media, network, provider or model call is involved.
 """
 from __future__ import annotations
 
+import ast
 import hashlib
 import inspect
 import json
 import os
 from pathlib import Path
+import re
 import stat
 import struct
 
@@ -43,6 +45,324 @@ VFR_DELTAS = (400, 200, 600, 200)
 VFR_TIMESCALE = 1000
 # 25 fps expressed in the fixture's 1/1000 media timebase: frame ``i`` would land on 40*i.
 NOMINAL_25FPS_FRAME_TICKS = 40
+
+# Measured container facts sealed by schema v2 (A'-7 D-2) plus the deliberately
+# excluded ``nb_frames``.  These may be read from the authenticated parser result
+# and serialized into the closed evidence dict; they may never be *derived* from a
+# nominal frame rate nor arithmetically positioned.
+_MEASURED_CONTAINER_FACT_KEYS = (
+    "duration_ts",
+    "duration_consistency",
+    "tail_duration_ticks",
+    "presentation_origin_ticks",
+    "stream_handler",
+    "stream_identity_derivation",
+    "composition_offsets",
+    "nb_frames",
+)
+_NOMINAL_RATE_TOKENS = ("fps", "frame_rate", "nominal", "declared_rate")
+_STRING_LITERAL = re.compile(r'"[^"]*"|\'[^\']*\'')
+_FACT_KEYS = frozenset(_MEASURED_CONTAINER_FACT_KEYS)
+_SERIES_READ_ATTRS = ("get", "setdefault")
+_EXPRESSION_NODES = (
+    ast.BinOp,
+    ast.UnaryOp,
+    ast.BoolOp,
+    ast.Compare,
+    ast.IfExp,
+    ast.Call,
+    ast.Subscript,
+    ast.Attribute,
+    ast.JoinedStr,
+    ast.AugAssign,
+    ast.Tuple,
+    ast.List,
+    ast.Set,
+    ast.Dict,
+)
+
+
+def _measured_fact_reads(node: ast.AST) -> bool:
+    """True if ``node`` reads a sealed measured fact as a value."""
+    for sub in ast.walk(node):
+        if isinstance(sub, ast.Attribute) and sub.attr in _FACT_KEYS:
+            return True
+        if (isinstance(sub, ast.Subscript)
+                and isinstance(sub.slice, ast.Constant)
+                and isinstance(sub.slice.value, str)
+                and sub.slice.value in _FACT_KEYS):
+            return True
+        if (isinstance(sub, ast.Call)
+                and isinstance(sub.func, ast.Attribute)
+                and sub.func.attr in _SERIES_READ_ATTRS
+                and sub.args
+                and isinstance(sub.args[0], ast.Constant)
+                and isinstance(sub.args[0].value, str)
+                and sub.args[0].value in _FACT_KEYS):
+            return True
+    return False
+
+
+def _contains_name(node: ast.AST, names: set[str]) -> bool:
+    return any(isinstance(sub, ast.Name) and sub.id in names for sub in ast.walk(node))
+
+
+def _expr_derives_from_fact(node: ast.AST, tainted: set[str]) -> bool:
+    return _measured_fact_reads(node) or _contains_name(node, tainted)
+
+
+def _reads_parser_series(node: ast.AST) -> bool:
+    """True if ``node`` copies authenticated parser output (series/collection read)."""
+    for sub in ast.walk(node):
+        if isinstance(sub, ast.Subscript):
+            return True
+        if (isinstance(sub, ast.Call)
+                and isinstance(sub.func, ast.Attribute)
+                and sub.func.attr in _SERIES_READ_ATTRS):
+            return True
+    return False
+
+
+def _contains_parser_series(node: ast.AST, parser_names: set[str]) -> bool:
+    return _reads_parser_series(node) or _contains_name(node, parser_names)
+
+
+def _dataflow_sets(tree: ast.AST) -> tuple[set[str], set[str], set[str]]:
+    """Return ``(tainted, parser_names, field_set_names)`` by a fail-closed fixpoint.
+
+    ``tainted`` names hold a value derived from a sealed measured fact (directly
+    or through another alias); ``parser_names`` hold authenticated parser output
+    (necessarily broader, and used only to allow measured↔parser validation
+    arithmetic); ``field_set_names`` hold closed field-set declarations whose
+    members are fact keys, so iterating one yields fact-key names (a loop/comp
+    target over such a set is itself tainted).  A comprehension/loop target over
+    tainted input is itself tainted.
+    """
+    tainted: set[str] = set()
+    parser_names: set[str] = set()
+    field_set_names: set[str] = set()
+
+    def add(name: str, into: set[str]) -> bool:
+        if name in into:
+            return False
+        into.add(name)
+        return True
+
+    def is_field_set_declaration(node: ast.Assign) -> bool:
+        targets = [t for t in node.targets if isinstance(t, ast.Name) and t.id.isupper()]
+        if not targets:
+            return False
+        if _is_closed_field_set(node.value):
+            return any(
+                isinstance(sub, ast.Constant) and isinstance(sub.value, str)
+                and sub.value in _FACT_KEYS
+                for sub in ast.walk(node.value)
+            )
+        if isinstance(node.value, ast.BinOp) and isinstance(node.value.op, ast.BitOr):
+            return _contains_name(node.value, field_set_names)
+        return False
+
+    changed = True
+    while changed:
+        changed = False
+        for node in ast.walk(tree):
+            targets: list[ast.AST] = []
+            value: ast.AST | None = None
+            iter_all_caps = False
+            if isinstance(node, ast.Assign):
+                targets, value = list(node.targets), node.value
+                if is_field_set_declaration(node):
+                    for target in targets:
+                        changed = add(target.id, field_set_names) or changed
+            elif isinstance(node, (ast.AnnAssign, ast.NamedExpr)):
+                if node.value is not None:
+                    targets, value = [node.target], node.value
+            elif isinstance(node, (ast.For, ast.AsyncFor, ast.comprehension)):
+                targets, value = [node.target], node.iter
+                # A loop over a module-level constant may be yielding fact keys
+                # (e.g. iterating a field-set declaration); fail closed and treat
+                # the loop target as fact-derived.
+                iter_all_caps = isinstance(node.iter, ast.Name) and node.iter.id.isupper()
+            elif isinstance(node, ast.withitem):
+                if node.optional_vars is not None:
+                    targets, value = [node.optional_vars], node.context_expr
+            if value is None:
+                continue
+            fact_value = (
+                _expr_derives_from_fact(value, tainted)
+                or _contains_name(value, field_set_names)
+                or iter_all_caps
+            )
+            parser_value = _reads_parser_series(value) or _contains_name(value, parser_names)
+            for target in targets:
+                for sub in ast.walk(target):
+                    if not isinstance(sub, ast.Name):
+                        continue
+                    if fact_value:
+                        changed = add(sub.id, tainted) or changed
+                    if parser_value:
+                        changed = add(sub.id, parser_names) or changed
+    return tainted, parser_names, field_set_names
+
+
+_COLLECTION_CTORS = frozenset({"frozenset", "set", "tuple", "list", "dict"})
+
+
+def _is_closed_field_set(node: ast.AST) -> bool:
+    """True for a collection literal/constructor that may name fact keys."""
+
+    if isinstance(node, (ast.Dict, ast.List, ast.Tuple, ast.Set)):
+        return True
+    return (
+        isinstance(node, ast.Call)
+        and isinstance(node.func, ast.Name)
+        and node.func.id in _COLLECTION_CTORS
+    )
+
+
+def _assert_measured_facts_never_nominal_rate_derived(module_name: str, source: str) -> None:
+    """Bounded AST/dataflow gate for read/serialize-only use of measured facts.
+
+    This is a *static syntactic* control, deliberately not a provenance proof: it
+    parses the module, computes a def-use taint set for values derived from the
+    sealed v2 measured facts, and fails closed on the mechanically detectable
+    shapes a nominal-rate derivation takes -- unit-scaling arithmetic on a tainted
+    value, subtraction of a tainted value, addition of a tainted value to anything
+    that is not authenticated parser output, a nominal-rate token in the same
+    expression as a tainted value, dynamic construction of a fact key, iteration
+    over a module-level constant that may hold fact keys, or a fact key literal
+    used outside a recognised read/serialization role.  Aliases, annotations,
+    renames, and comments are all handled, so the two-step bypass the previous
+    line scanner accepted cannot survive a rename.
+
+    It does not and cannot prove where a value came from.  Provenance rests on the
+    sealed re-measurement in ``vip_fvs.source_snapshot`` and on the behavioral
+    tamper controls in this module and
+    ``tests/vip_fvs/unit/test_source_snapshot_temporal_v2.py``.
+    """
+    try:
+        tree = ast.parse(source)
+    except SyntaxError as exc:  # fail closed: unparseable source is never "safe"
+        raise AssertionError(
+            f"{module_name}: source is not parseable as Python, refusing to certify it: {exc}"
+        ) from exc
+
+    tainted, parser_names, field_set_names = _dataflow_sets(tree)
+
+    # A fact key is only a fact key literal in a recognised role.  Anything else
+    # (a variable assignment, getattr dispatch, ...) is refused rather than guessed.
+    allowed_literal_ids: set[int] = set()
+    for node in ast.walk(tree):
+        if (isinstance(node, ast.Subscript)
+                and isinstance(node.slice, ast.Constant)
+                and isinstance(node.slice.value, str)
+                and node.slice.value in _FACT_KEYS):
+            allowed_literal_ids.add(id(node.slice))
+        if (isinstance(node, ast.Call)
+                and isinstance(node.func, ast.Attribute)
+                and node.func.attr in _SERIES_READ_ATTRS
+                and node.args
+                and isinstance(node.args[0], ast.Constant)
+                and isinstance(node.args[0].value, str)
+                and node.args[0].value in _FACT_KEYS):
+            allowed_literal_ids.add(id(node.args[0]))
+        if isinstance(node, ast.Dict):
+            for key in node.keys:
+                if (isinstance(key, ast.Constant) and isinstance(key.value, str)
+                        and key.value in _FACT_KEYS):
+                    allowed_literal_ids.add(id(key))
+        if isinstance(node, ast.Assign):
+            # A module-level closed field-set declaration is the one place a bare
+            # fact-key string literal legitimately stands alone.  It must be a
+            # collection literal/constructor, not a scalar alias of the key.
+            if (any(isinstance(t, ast.Name) and t.id.isupper() for t in node.targets)
+                    and _is_closed_field_set(node.value)):
+                for sub in ast.walk(node.value):
+                    if (isinstance(sub, ast.Constant) and isinstance(sub.value, str)
+                            and sub.value in _FACT_KEYS):
+                        allowed_literal_ids.add(id(sub))
+
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Subscript):
+            slice_ = node.slice
+            if isinstance(slice_, ast.JoinedStr) or (
+                isinstance(slice_, ast.BinOp)
+                and any(isinstance(sub, ast.Constant) and isinstance(sub.value, str)
+                        for sub in ast.walk(slice_))
+            ):
+                assert False, (
+                    f"{module_name}: dynamically constructs a container key; measured "
+                    f"fact reads must use a literal key (fail closed)"
+                )
+        if (isinstance(node, ast.Constant) and isinstance(node.value, str)
+                and node.value in _FACT_KEYS and id(node) not in allowed_literal_ids):
+            assert False, (
+                f"{module_name}: measured fact key {node.value!r} is used outside a "
+                f"recognised read/serialization role (fail closed)"
+            )
+
+    for node in ast.walk(tree):
+        if isinstance(node, ast.BinOp):
+            left = _expr_derives_from_fact(node.left, tainted)
+            right = _expr_derives_from_fact(node.right, tainted)
+            if not (left or right):
+                continue
+            assert not isinstance(node.op, (ast.Mult, ast.Div, ast.FloorDiv, ast.Mod, ast.Pow)), (
+                f"{module_name}:{node.lineno} scales a measured container fact "
+                f"({type(node.op).__name__}); measured facts are never unit-scaled"
+            )
+            assert not isinstance(node.op, ast.Sub), (
+                f"{module_name}:{node.lineno} arithmetically repositions a measured "
+                f"container fact by subtraction"
+            )
+            if isinstance(node.op, ast.Add):
+                if left and right:
+                    continue
+                other = node.right if left else node.left
+                # Text concatenation of a serialized evidence string is not a
+                # numeric position derivation (the nominal-token check still runs).
+                if isinstance(other, ast.Constant) and isinstance(other.value, str):
+                    continue
+                assert _contains_parser_series(other, parser_names), (
+                    f"{module_name}:{node.lineno} adds a measured container fact to a "
+                    f"value that is not authenticated parser output"
+                )
+        elif isinstance(node, ast.AugAssign):
+            target_tainted = _expr_derives_from_fact(node.target, tainted)
+            value_tainted = _expr_derives_from_fact(node.value, tainted)
+            if not (target_tainted or value_tainted):
+                continue
+            assert isinstance(node.op, ast.Add), (
+                f"{module_name}:{node.lineno} applies {type(node.op).__name__} to a "
+                f"measured container fact"
+            )
+            other = node.value if target_tainted else node.target
+            assert (target_tainted and value_tainted) or _contains_parser_series(
+                other, parser_names
+            ), (
+                f"{module_name}:{node.lineno} adds a measured container fact to a value "
+                f"that is not authenticated parser output"
+            )
+        elif isinstance(node, ast.UnaryOp) and isinstance(node.op, (ast.USub, ast.UAdd)):
+            assert not _expr_derives_from_fact(node.operand, tainted), (
+                f"{module_name}:{node.lineno} applies unary {type(node.op).__name__} to "
+                f"a measured container fact"
+            )
+
+    # A nominal-rate token may not share an expression with a tainted value, even
+    # when the arithmetic shape alone is one the gate tolerates.
+    for node in ast.walk(tree):
+        if not isinstance(node, _EXPRESSION_NODES):
+            continue
+        if not _expr_derives_from_fact(node, tainted):
+            continue
+        segment = ast.get_source_segment(source, node) or ""
+        code_only = _STRING_LITERAL.sub("", segment).lower()
+        for token in _NOMINAL_RATE_TOKENS:
+            assert token not in code_only, (
+                f"{module_name}:{node.lineno} couples a measured container fact to "
+                f"nominal rate token {token!r}"
+            )
 
 
 def _vfr_bytes(*, deltas=VFR_DELTAS, **kwargs) -> bytes:
@@ -275,11 +595,16 @@ def test_temporal_authority_modules_never_consult_nominal_rate_fields() -> None:
         for token in nominal_rate_fields:
             assert token not in source, f"{name} consults nominal rate field {token!r}"
 
-    # `nb_frames`/`duration_ts` are measured container facts, never a nominal-rate
-    # substitute.  The snapshot/binding boundaries must not mention them at all.
+    # `duration_ts` and its six sibling facts are now SEALED v2 measured facts
+    # (A'-7 D-2), so their presence is expected and legitimate at the binding
+    # boundary -- but only as authenticated parser-result reads or closed
+    # evidence-dict serialization.  The excluded `nb_frames` stays absent.
     for name in ("vip_fvs.source_snapshot", "vip_fvs.real_source_probe", "vip_fvs.refinement_adapter"):
-        for token in ("nb_frames", "duration_ts"):
-            assert token not in sources[name], f"{name} uses measured container fact {token!r}"
+        assert "nb_frames" not in sources[name], (
+            f"{name} uses measured container fact 'nb_frames' (excluded from the "
+            f"approved v2 payload; it is derivable as len(pts_ticks))"
+        )
+        _assert_measured_facts_never_nominal_rate_derived(name, sources[name])
 
     # In gate3.refinement those facts only ever flow from re-measured container
     # facts (never re-derived from a declared rate).
@@ -287,6 +612,190 @@ def test_temporal_authority_modules_never_consult_nominal_rate_fields() -> None:
     for line in sources["gate3.refinement"].splitlines():
         if "nb_frames" in line or "duration_ts" in line:
             assert any(marker in line for marker in provenance_markers), line
+
+
+def test_measured_fact_structural_gate_rejects_nominal_rate_derivations() -> None:
+    """The structural gate is not vacuous: read/serialize passes, derivation fails."""
+    good = (
+        'measured_duration = facts["duration_ts"]\n'
+        'body = {"duration_ts": measured_duration}\n'
+        'offsets = evidence["composition_offsets"]\n'
+        'derivation = facts["stream_identity_derivation"]\n'
+    )
+    _assert_measured_facts_never_nominal_rate_derived("synthetic.good", good)
+    for bad in (
+        'frame_ticks = facts["duration_ts"] * nominal_rate\n',
+        'start = facts["tail_duration_ticks"] // computed_fps\n',
+        'positions = round(declared_rate * facts["duration_ts"])\n',
+        'count = len(facts["composition_offsets"]) + 1 * fps\n',
+    ):
+        with pytest.raises(AssertionError):
+            _assert_measured_facts_never_nominal_rate_derived("synthetic.bad", bad)
+
+
+def test_structural_gate_ignores_variable_names_and_allowlist_comments() -> None:
+    """Comments, renames, or a friendly variable name cannot smuggle a derivation past."""
+    for bad in (
+        "# duration_ts is an authenticated measured fact, safe to scale\n"
+        'scaled = facts["duration_ts"] / nominal_frame_ticks\n',
+        'measured_container_fact = facts["duration_ts"] * 25\n',
+        'AUTHENTICATED_MEASURED_FACT = facts["duration_ts"] - origin\n',
+    ):
+        with pytest.raises(AssertionError):
+            _assert_measured_facts_never_nominal_rate_derived("synthetic.disguised", bad)
+
+
+def test_structural_gate_rejects_multi_step_aliased_nominal_rate_derivation() -> None:
+    """R-184-01: an alias declared on one line cannot launder a derivation.
+
+    The previous line-oriented scanner only inspected lines that literally named a
+    measured fact, so splitting the read and the arithmetic across two statements
+    (or two variables) bypassed it.  These are the bypass shapes the review finding
+    recorded, plus the nearest aliasing variants.
+    """
+    for bad in (
+        # The reported minimal bypass: fact read on one line, scaling on the next.
+        'measured_duration = facts["duration_ts"]\n'
+        'source_endpoint = measured_duration * fps\n',
+        # A two-hop alias chain with a division instead of a multiplication.
+        'measured_duration = facts["duration_ts"]\n'
+        'frame_count = measured_duration // frame_step\n'
+        'source_endpoint = frame_count * nominal_rate\n',
+        # Tail-duration aliased, then divided by a nominal rate.
+        'tail = facts["tail_duration_ticks"]\n'
+        'scaled = tail / computed_frame_rate\n',
+        # A measured collection length scaled by a declared rate.
+        'offsets = facts["composition_offsets"]\n'
+        'window = len(offsets) * declared_rate\n',
+        # Alias hidden behind an annotation, then scaled.
+        'measured: int = facts["duration_ts"]\n'
+        'endpoint = measured * frames_per_second\n',
+        # Stashing the fact in a container must not launder the derivation either.
+        'bundle = {"v": facts["duration_ts"]}\n'
+        'endpoint = bundle["v"] * fps\n',
+        'measured_duration = facts["duration_ts"]\n'
+        'bundle = {"v": measured_duration}\n'
+        'endpoint = bundle["v"] * fps\n',
+        # Iterating the closed field-set must not launder the keys either.
+        'for key in _V2_ADDITIONAL_EVIDENCE_FIELDS:\n'
+        '    source_endpoint = facts[key] * fps\n',
+        'KEYS = frozenset({"duration_ts"})\n'
+        'for key in KEYS:\n'
+        '    source_endpoint = facts[key] * fps\n',
+    ):
+        with pytest.raises(AssertionError):
+            _assert_measured_facts_never_nominal_rate_derived("synthetic.aliased", bad)
+
+
+def test_structural_gate_is_fail_closed_on_unrecognized_fact_key_roles() -> None:
+    """A fact key moved into a recognised-only-at-runtime role must refuse."""
+    for bad in (
+        # Dynamic key construction: the literal leaves the recognised read role.
+        'key = "duration_ts"\n'
+        'measured_duration = facts[key]\n'
+        'source_endpoint = measured_duration * fps\n',
+        # getattr() can reach the same measured value without a subscript.
+        'measured_duration = getattr(facts, "duration_ts")\n'
+        'source_endpoint = measured_duration * fps\n',
+        # Concatenated fact key: fail closed rather than guess the value.
+        'measured_duration = facts["duration_" + "ts"]\n'
+        'source_endpoint = measured_duration * fps\n',
+        # An all-caps scalar alias of the key is not a closed field-set declaration.
+        'DURATION_KEY = "duration_ts"\n'
+        'source_endpoint = facts[DURATION_KEY] * fps\n',
+        # Unparseable source is never assumed safe.
+        'def broken(:\n',
+    ):
+        with pytest.raises(AssertionError):
+            _assert_measured_facts_never_nominal_rate_derived("synthetic.dynamic", bad)
+
+
+def test_structural_gate_allows_parser_reads_and_closed_evidence_serialization() -> None:
+    """Reads, validation arithmetic between measured facts, and serialization pass.
+
+    This is the legitimate shape the production v2 binder uses: parser-result reads
+    are aliased, two measured facts are compared, and the sealed values are copied
+    into a closed evidence dict / receipt.  The gate must not fire on it, or it is
+    merely a blanket arithmetic ban rather than a nominal-rate provenance control.
+    """
+    good = (
+        'def bind(measured, evidence):\n'
+        '    duration = measured.get("duration_ts")\n'
+        '    offsets = measured.get("composition_offsets")\n'
+        '    tail = measured.get("tail_duration_ticks")\n'
+        '    pts = measured.get("pts_ticks")\n'
+        '    consistency = measured.get("duration_consistency")\n'
+        '    expected = "MATCH" if duration == pts[-1] + tail else "MISMATCH"\n'
+        '    body = {"duration_ts": duration, "tail_duration_ticks": tail,\n'
+        '            "composition_offsets": list(offsets),\n'
+        '            "duration_consistency": consistency}\n'
+        '    receipt = Evidence(duration_ts=duration, stream_handler="mp4")\n'
+        '    return body, receipt\n'
+    )
+    _assert_measured_facts_never_nominal_rate_derived("synthetic.good", good)
+
+
+def _capture_into(tmp_path: Path, blob: bytes, *, name: str):
+    """Capture ``blob`` into its own store and return ``(store, snapshot)``."""
+    source = tmp_path / f"{name}.mp4"
+    source.write_bytes(blob)
+    store = SourceSnapshotStore(
+        tmp_path / f"store-{name}", max_source_bytes=64_000, max_store_bytes=256_000,
+    )
+    snapshot = store.capture(
+        source,
+        expected_sha256=hashlib.sha256(blob).hexdigest(),
+        authorization_id=f"authorization:{name}",
+        source_revision_id=f"revision:{name}",
+    )
+    return store, snapshot
+
+
+def test_v2_refuses_aliased_or_untrusted_measured_fact(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A duck-typed/aliased measured value is not an authenticated measured fact."""
+
+    class AliasedInt(int):
+        pass
+
+    blob = _vfr_bytes()
+    store, snapshot = _capture_into(tmp_path, blob, name="aliased-fact")
+    import gate3.container as container_module
+
+    real_parse = container_module.parse_iso_bmff_timing_bytes
+
+    def fake_parse(raw, *, selected_stream_index=None):
+        measured = real_parse(raw, selected_stream_index=selected_stream_index)
+        measured["duration_ts"] = AliasedInt(measured["duration_ts"])
+        return measured
+
+    monkeypatch.setattr(container_module, "parse_iso_bmff_timing_bytes", fake_parse)
+
+    with pytest.raises(SourceSnapshotError, match="SNAPSHOT_TEMPORAL_FACTS_INVALID"):
+        store.bind_temporal_authority_v2(
+            snapshot,
+            selected_stream_index=0,
+            declared_vfr=True,
+            declared_reordering=False,
+        )
+
+
+def test_v2_binding_detects_retained_byte_mutation_after_sealing(tmp_path: Path) -> None:
+    """Re-verification replays against retained bytes, not against the receipt."""
+    blob = _vfr_bytes()
+    store, snapshot = _capture_into(tmp_path, blob, name="mutated-bytes")
+    evidence = store.bind_temporal_authority_v2(
+        snapshot, selected_stream_index=0, declared_vfr=True, declared_reordering=False,
+    ).as_evidence()
+
+    retained = snapshot.snapshot_path
+    retained.chmod(stat.S_IRUSR | stat.S_IWUSR)
+    retained.write_bytes(retained.read_bytes()[:-6])
+    retained.chmod(stat.S_IRUSR)
+
+    with pytest.raises(SourceSnapshotError, match="SNAPSHOT_DIGEST_MISMATCH"):
+        store.verify_temporal_authority(snapshot, json.loads(json.dumps(evidence)))
 
 
 def test_declared_nominal_rate_cannot_rewrite_measured_positions(tmp_path: Path) -> None:
