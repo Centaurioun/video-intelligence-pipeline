@@ -1,0 +1,51 @@
+# Lane A (G0-D1-A / P-08) — RED/GREEN chronology log
+
+Branch: lane-a/p08-gate0-d1-source-only-prep-20261025
+Base:   8808b3de5ea914526833276a0e3fb29439c14ab9
+Code candidate: be91d5a4e (last source/test commit)
+
+Generated from the committed verifier, not hand-edited:
+  bash docs/agent-runs/run-20261025-gate0-d1-lane-a/verify-chronology.sh
+
+The script checks out every commit in `git rev-list --reverse --topo-order BASE..HEAD`,
+runs that commit's slice test file(s) with the frozen venv, classifies the pytest
+result, and restores the worktree with a trap. EXPECTED = GREEN commits pass with zero
+failures and RED commits fail with an assertion/collection signature. Exit code 0 means
+every row is EXPECTED.
+
+SHA         SLICE KIND   RC  PASSED  FAILED  SIGNATURE          VERDICT
+90e7fee00   S1    RED    1   0       11      ASSERTION_FAILURE  EXPECTED
+52d860916   S1    GREEN  0   11      0       PASS               EXPECTED
+8d373432c   S2    RED    2   0       0       COLLECTION_ERROR   EXPECTED
+e60130562   S3    RED    1   0       24      ASSERTION_FAILURE  EXPECTED
+3e8b06eba   S2    GREEN  0   40      0       PASS               EXPECTED
+4191400f1   S3    GREEN  0   24      0       PASS               EXPECTED
+1b77b84c1   S4    RED    1   1       14      ASSERTION_FAILURE  EXPECTED
+2143dbe32   S4    GREEN  0   15      0       PASS               EXPECTED
+c209430eb   S5    RED    2   0       0       COLLECTION_ERROR   EXPECTED
+b36cf5652   S5    GREEN  0   51      0       PASS               EXPECTED
+20d132942   S6    RED    1   25      13      ASSERTION_FAILURE  EXPECTED
+bf220dfb0   S6    GREEN  0   38      0       PASS               EXPECTED
+dfdfe6071   S7    RED    1   48      11      ASSERTION_FAILURE  EXPECTED
+9de356f07   S7    GREEN  0   59      0       PASS               EXPECTED
+e8efcc6be   S8    RED    1   51      16      ASSERTION_FAILURE  EXPECTED
+074afd2c4   S8    GREEN  0   67      0       PASS               EXPECTED
+2f7740b47   S9    RED    1   55      1       ASSERTION_FAILURE  EXPECTED
+d8f1e2ba8   S9    GREEN  0   56      0       PASS               EXPECTED
+67378f65e   S10   RED    1   59      7       ASSERTION_FAILURE  EXPECTED
+be91d5a4e   S10   GREEN  0   66      0       PASS               EXPECTED
+CHRONOLOGY OK: every GREEN commit passes its slice tests; every RED commit fails with an expected signature
+
+Full Gate-0 suite at the code candidate:
+  PYTHONPATH=src:experiments:scripts /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest tests/gate0 -q
+  => 966 passed in 277.47s (0:04:37), 0 failed
+     (927 before R2 remediation + 39 new: S8 24, S9 5, S10 10)
+
+R2 mutation M4 (must be killed by S9):
+  cd /tmp/g0d1-r2-m4   # throwaway copy of the code candidate
+  # mutation: drop the observed byte_count mismatch check; copy observed byte_count into the record
+  PYTHONPATH=src:experiments:scripts /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python \
+    -m pytest tests/gate0/media/test_authorized_local_d1_declaration.py -q
+  => 2 failed, 54 passed
+     FAILED test_manifest_refuses_observed_byte_count_mismatch
+     FAILED test_manifest_refuses_observed_byte_count_of_inexact_type

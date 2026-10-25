@@ -27,6 +27,7 @@ import hashlib
 import json
 import math
 import os
+from dataclasses import dataclass
 import sys
 import tempfile
 from typing import Any, Iterable, Mapping, Sequence
@@ -35,13 +36,21 @@ from gate0.adapters.decoder import DecodedFrame, SyntheticDecoder
 from gate0.media.decode import FfprobeFrameDecoder
 from gate0.media.tool_identity import ToolError, measure_tool
 from gate0.media_experiment import (
+    AUTHORIZED_CORPUS_FILE,
+    AUTHORIZED_EVIDENCE_CLASS,
+    AUTHORIZED_EXECUTION_BLOCKERS,
+    AUTHORIZED_PROVENANCE_STATUS,
+    AuthorizedLocalCorpus,
+    AuthorizedLocalError,
     MEDIA_CORPUS_FILE,
     MEDIA_CORPUS_KIND,
     MEDIA_EVIDENCE_CLASS,
     MediaInputError,
     MediaMeasurement,
+    load_authorized_local_declaration,
     load_media_corpus,
     measure_corpus,
+    validate_authorized_local_declaration,
 )
 from gate0.adapters.embedding import FakeEmbeddingAdapter, normalize_vector
 from gate0.arms.metadata import metadata_score
@@ -52,9 +61,23 @@ from gate0.contracts.types import ArtifactEnvelope, ArtifactRef, payload_digest,
 from gate0.contracts.validator import ARTIFACT_FILENAMES
 from gate0.evaluation import EvaluationResult, Metric, evaluate, load_reviewer_input, reviewer_judgments
 from gate0.failure import AttemptRecord
-from gate0.identity import digest_bytes, digest_json, opaque_id
+from gate0.identity import (
+    digest_bytes,
+    digest_json,
+    opaque_id,
+    validate_digest,
+    validate_opaque_id,
+)
 from gate0.inventory import ProbeEvidence, RevisionRef, SourceOccurrence
-from gate0.labels import build_gold_events, build_queries, label_version_digest
+from gate0.labels import (
+    CANONICAL_TIME_DOMAINS as LABEL_TIME_DOMAINS,
+    FAMILIES as LABEL_FAMILIES,
+    PRESENCE as LABEL_PRESENCE,
+    build_gold_events,
+    build_queries,
+    label_version_digest,
+    ranking_inputs,
+)
 from gate0.policy import PolicyDecision
 from gate0.ranking import rank_candidates
 from gate0.repeat import frozen_input_digest
@@ -1151,6 +1174,576 @@ def _publish_artifact_envelopes(run_dir: Path, manifest: dict[str, Any], config:
 
 
 # ---------------------------------------------------------------------------
+# authorized-local admission (Gate-0 D-1 preparation only)
+#
+# Gate-0 D-1 authorizes a *separate* fail-closed preparation path for a real,
+# owner-authorized local corpus.  D-2 (genuine inputs/rights) and D-3 (execution)
+# are unattested, so admission can only ever produce an explicit
+# BLOCKED_PREREQUISITE refusal.  Admission itself is a filename existence check:
+# the declaration is never parsed, and no declared source is opened/stat'ed.
+# ---------------------------------------------------------------------------
+
+AUTHORIZED_LOCAL_REASON = "AUTHORIZED_LOCAL_EXECUTION_NOT_AUTHORIZED"
+
+
+EDITOR_QUERIES_SCHEMA_VERSION = "gate0.editor-queries.v1"
+HUMAN_GOLD_SCHEMA_VERSION = "gate0.human-gold.v1"
+EDITOR_QUERY_FIELDS = frozenset({"query_id", "text", "family", "presence", "split"})
+HUMAN_GOLD_REQUIRED_FIELDS = ("query_id", "revision_id", "reviewer_id", "grade", "rationale",
+                              "stream_index", "start", "end", "uncertainty")
+HUMAN_GOLD_OPTIONAL_FIELDS = frozenset({
+    "adjudication_ref", "adjudicated_grade", "time_domain", "time_base", "review_status",
+    "evidence_class", "origin", "precision", "refinement_eligibility", "producer_attempt_id",
+})
+# Closed vocabularies copied from the frozen schemas/gate0/gold_events.json enums.
+HUMAN_GOLD_EVIDENCE_CLASSES = frozenset({
+    "MEASURED", "MATCHED", "VISUALLY_OBSERVED", "AUDIO_OBSERVED", "EDITORIAL_INFERENCE"})
+HUMAN_GOLD_REVIEW_STATUSES = frozenset({"UNREVIEWED", "ACCEPTED", "REJECTED", "AMBIGUOUS"})
+HUMAN_GOLD_REFINEMENT_ELIGIBILITY = frozenset({"ELIGIBLE", "INELIGIBLE"})
+LABEL_INPUT_MAX_BYTES = 2 * 1024 * 1024
+
+
+def _authorized_input_require(condition: bool, reason: str, detail: str = "") -> None:
+    if not condition:
+        raise AuthorizedLocalError(reason, detail)
+
+
+def _authorized_input_document(path: str | Path, reason: str) -> Mapping[str, Any]:
+    """Read a *label input* file (never a declared source path)."""
+    label_path = Path(path)
+    try:
+        input_size = label_path.stat().st_size
+    except OSError as exc:
+        raise AuthorizedLocalError(reason, type(exc).__name__) from exc
+    _authorized_input_require(input_size <= LABEL_INPUT_MAX_BYTES,
+                              "AUTHORIZED_LABEL_INPUT_TOO_LARGE", str(input_size))
+    try:
+        raw = label_path.read_bytes()
+        document = json.loads(raw.decode("utf-8"))
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise AuthorizedLocalError(reason, type(exc).__name__) from exc
+    _authorized_input_require(isinstance(document, Mapping), reason, "document must be an object")
+    return document
+
+
+def _authorized_input_string(value: Any, field: str, reason: str) -> str:
+    _authorized_input_require(isinstance(value, str) and bool(value.strip()), reason, field)
+    return value
+
+
+def _authorized_input_opaque(value: Any, field: str, reason: str) -> str:
+    text = _authorized_input_string(value, field, reason)
+    try:
+        validate_opaque_id(text)
+    except ValueError as exc:
+        raise AuthorizedLocalError(reason, f"{field}: {exc}") from exc
+    return text
+
+
+def _authorized_input_rational(value: Any, field: str, reason: str) -> Any:
+    """Validate — but do not rewrite — an exact rational (reduced later by labels)."""
+    if isinstance(value, Mapping):
+        if set(value) != {"numerator", "denominator"}:
+            _authorized_input_require(False, reason, f"{field}: not an exact rational")
+        numerator, denominator = value["numerator"], value["denominator"]
+    elif isinstance(value, (tuple, list)):
+        if len(value) != 2:
+            _authorized_input_require(False, reason, f"{field}: not an exact rational pair")
+        numerator, denominator = value[0], value[1]
+    else:
+        _authorized_input_require(False, reason, f"{field}: not an exact rational")
+    for component in (numerator, denominator):
+        _authorized_input_require(isinstance(component, int) and not isinstance(component, bool),
+                                  reason, f"{field}: components must be integers")
+    _authorized_input_require(denominator != 0, reason, f"{field}: zero denominator")
+    return value
+
+
+def _load_editor_queries_document(path: str | Path) -> tuple[str, tuple[dict[str, Any], ...]]:
+    document = _authorized_input_document(path, "AUTHORIZED_EDITOR_QUERIES_INVALID")
+    _authorized_input_require(document.get("schema_version") == EDITOR_QUERIES_SCHEMA_VERSION,
+                              "AUTHORIZED_EDITOR_QUERIES_SCHEMA_MISMATCH",
+                              f"expected {EDITOR_QUERIES_SCHEMA_VERSION}")
+    query_version = _authorized_input_string(document.get("query_version"), "query_version",
+                                             "AUTHORIZED_EDITOR_QUERIES_INVALID")
+    raw_queries = document.get("queries")
+    _authorized_input_require(isinstance(raw_queries, Sequence) and not isinstance(raw_queries, str)
+                              and len(raw_queries) > 0,
+                              "AUTHORIZED_EDITOR_QUERIES_INVALID", "queries must be a non-empty list")
+    rows: list[dict[str, Any]] = []
+    seen: set[str] = set()
+    for index, row in enumerate(raw_queries):
+        _authorized_input_require(isinstance(row, Mapping), "AUTHORIZED_EDITOR_QUERIES_INVALID",
+                                  f"queries[{index}]")
+        _authorized_input_require(set(row) == EDITOR_QUERY_FIELDS, "AUTHORIZED_EDITOR_QUERIES_INVALID",
+                                  f"queries[{index}] fields {sorted(row)}")
+        query_id = _authorized_input_opaque(row["query_id"], "query_id",
+                                           "AUTHORIZED_EDITOR_QUERIES_INVALID")
+        text = _authorized_input_string(row["text"], "text", "AUTHORIZED_EDITOR_QUERIES_INVALID")
+        family = row["family"]
+        presence = row["presence"]
+        split = row["split"]
+        _authorized_input_require(family in LABEL_FAMILIES, "AUTHORIZED_EDITOR_QUERIES_INVALID",
+                                  f"queries[{index}].family {family!r}")
+        _authorized_input_require(presence in LABEL_PRESENCE, "AUTHORIZED_EDITOR_QUERIES_INVALID",
+                                  f"queries[{index}].presence {presence!r}")
+        _authorized_input_require(split in ("EVALUATION", "DEVELOPMENT"),
+                                  "AUTHORIZED_EDITOR_QUERIES_INVALID", f"queries[{index}].split {split!r}")
+        _authorized_input_require(query_id not in seen, "AUTHORIZED_EDITOR_QUERIES_INVALID",
+                                  f"duplicate query_id {query_id}")
+        seen.add(query_id)
+        rows.append({"query_id": query_id, "text": text, "family": family,
+                     "presence": presence, "split": split})
+    return query_version, tuple(rows)
+
+
+def load_editor_queries(path: str | Path) -> tuple[dict[str, Any], ...]:
+    """Load the declared editor-query set; cardinality is enforced by ``labels``."""
+    _, rows = _load_editor_queries_document(path)
+    return rows
+
+
+def _load_human_gold_document(path: str | Path) -> tuple[str, tuple[dict[str, Any], ...]]:
+    document = _authorized_input_document(path, "AUTHORIZED_HUMAN_GOLD_INVALID")
+    _authorized_input_require(document.get("schema_version") == HUMAN_GOLD_SCHEMA_VERSION,
+                              "AUTHORIZED_HUMAN_GOLD_SCHEMA_MISMATCH",
+                              f"expected {HUMAN_GOLD_SCHEMA_VERSION}")
+    label_version = _authorized_input_string(document.get("label_version"), "label_version",
+                                             "AUTHORIZED_HUMAN_GOLD_INVALID")
+    raw_events = document.get("events")
+    _authorized_input_require(isinstance(raw_events, Sequence) and not isinstance(raw_events, str)
+                              and len(raw_events) > 0,
+                              "AUTHORIZED_HUMAN_GOLD_INVALID", "events must be a non-empty list")
+    events: list[dict[str, Any]] = []
+    seen: set[tuple] = set()
+    for index, row in enumerate(raw_events):
+        _authorized_input_require(isinstance(row, Mapping), "AUTHORIZED_HUMAN_GOLD_INVALID",
+                                  f"events[{index}]")
+        missing = [field for field in HUMAN_GOLD_REQUIRED_FIELDS if field not in row]
+        _authorized_input_require(not missing, "AUTHORIZED_HUMAN_GOLD_INVALID",
+                                  f"events[{index}] missing {missing}")
+        unknown = set(row) - set(HUMAN_GOLD_REQUIRED_FIELDS) - HUMAN_GOLD_OPTIONAL_FIELDS
+        _authorized_input_require(not unknown, "AUTHORIZED_HUMAN_GOLD_INVALID",
+                                  f"events[{index}] unknown {sorted(unknown)}")
+        if "evidence_class" in row:
+            evidence_class = row["evidence_class"]
+            _authorized_input_require(
+                isinstance(evidence_class, str) and evidence_class in HUMAN_GOLD_EVIDENCE_CLASSES,
+                "AUTHORIZED_HUMAN_GOLD_EVIDENCE_CLASS_UNKNOWN",
+                f"events[{index}].evidence_class {evidence_class!r}")
+        if "review_status" in row:
+            review_status = row["review_status"]
+            _authorized_input_require(
+                isinstance(review_status, str) and review_status in HUMAN_GOLD_REVIEW_STATUSES,
+                "AUTHORIZED_HUMAN_GOLD_REVIEW_STATUS_UNKNOWN",
+                f"events[{index}].review_status {review_status!r}")
+        if "refinement_eligibility" in row:
+            refinement_eligibility = row["refinement_eligibility"]
+            _authorized_input_require(
+                isinstance(refinement_eligibility, str)
+                and refinement_eligibility in HUMAN_GOLD_REFINEMENT_ELIGIBILITY,
+                "AUTHORIZED_HUMAN_GOLD_REFINEMENT_ELIGIBILITY_UNKNOWN",
+                f"events[{index}].refinement_eligibility {refinement_eligibility!r}")
+        if "time_domain" in row:
+            time_domain = row["time_domain"]
+            _authorized_input_require(
+                isinstance(time_domain, str) and time_domain in LABEL_TIME_DOMAINS,
+                "AUTHORIZED_HUMAN_GOLD_TIME_DOMAIN_UNKNOWN",
+                f"events[{index}].time_domain {time_domain!r}")
+        if "adjudicated_grade" in row:
+            adjudicated = row["adjudicated_grade"]
+            _authorized_input_require(isinstance(adjudicated, int)
+                                      and not isinstance(adjudicated, bool)
+                                      and adjudicated in (0, 1, 2),
+                                      "AUTHORIZED_HUMAN_GOLD_INVALID",
+                                      f"events[{index}].adjudicated_grade {adjudicated!r}")
+        if "origin" in row:
+            _authorized_input_rational(row["origin"], "origin", "AUTHORIZED_HUMAN_GOLD_INVALID")
+        if "time_base" in row:
+            _authorized_input_rational(row["time_base"], "time_base",
+                                       "AUTHORIZED_HUMAN_GOLD_INVALID")
+        if "precision" in row:
+            _authorized_input_string(row["precision"], "precision", "AUTHORIZED_HUMAN_GOLD_INVALID")
+        if "producer_attempt_id" in row:
+            _authorized_input_opaque(row["producer_attempt_id"], "producer_attempt_id",
+                                     "AUTHORIZED_HUMAN_GOLD_INVALID")
+        if "adjudication_ref" in row:
+            _authorized_input_opaque(row["adjudication_ref"], "adjudication_ref",
+                                     "AUTHORIZED_HUMAN_GOLD_INVALID")
+        query_id = _authorized_input_opaque(row["query_id"], "query_id", "AUTHORIZED_HUMAN_GOLD_INVALID")
+        revision_id = _authorized_input_opaque(row["revision_id"], "revision_id",
+                                               "AUTHORIZED_HUMAN_GOLD_INVALID")
+        reviewer_id = _authorized_input_opaque(row["reviewer_id"], "reviewer_id",
+                                               "AUTHORIZED_HUMAN_GOLD_INVALID")
+        rationale = _authorized_input_string(row["rationale"], "rationale",
+                                             "AUTHORIZED_HUMAN_GOLD_INVALID")
+        grade = row["grade"]
+        _authorized_input_require(isinstance(grade, int) and not isinstance(grade, bool)
+                                  and grade in (0, 1, 2),
+                                  "AUTHORIZED_HUMAN_GOLD_INVALID", f"events[{index}].grade {grade!r}")
+        stream_index = row["stream_index"]
+        _authorized_input_require(isinstance(stream_index, int) and not isinstance(stream_index, bool)
+                                  and stream_index >= 0,
+                                  "AUTHORIZED_HUMAN_GOLD_INVALID",
+                                  f"events[{index}].stream_index {stream_index!r}")
+        start = _authorized_input_rational(row["start"], "start", "AUTHORIZED_HUMAN_GOLD_INVALID")
+        end = _authorized_input_rational(row["end"], "end", "AUTHORIZED_HUMAN_GOLD_INVALID")
+        uncertainty = row["uncertainty"]
+        _authorized_input_require(isinstance(uncertainty, Mapping), "AUTHORIZED_HUMAN_GOLD_INVALID",
+                                  f"events[{index}].uncertainty")
+        uncertainty_keys = set(uncertainty)
+        _authorized_input_require(uncertainty_keys == {"start", "end"}
+                                  or uncertainty_keys == {"lower", "upper"},
+                                  "AUTHORIZED_HUMAN_GOLD_INVALID",
+                                  f"events[{index}].uncertainty keys {sorted(uncertainty_keys)}")
+        for key, value in uncertainty.items():
+            _authorized_input_rational(value, f"uncertainty.{key}", "AUTHORIZED_HUMAN_GOLD_INVALID")
+        key = (query_id, revision_id, reviewer_id, tuple(start) if isinstance(start, (list, tuple)) else repr(start),
+               tuple(end) if isinstance(end, (list, tuple)) else repr(end))
+        _authorized_input_require(key not in seen, "AUTHORIZED_HUMAN_GOLD_INVALID",
+                                  f"duplicate gold event at events[{index}]")
+        seen.add(key)
+        events.append({"query_id": query_id, "revision_id": revision_id,
+                       "reviewer_id": reviewer_id, "grade": grade, "rationale": rationale,
+                       "stream_index": stream_index, "start": start, "end": end,
+                       "uncertainty": dict(uncertainty),
+                       **{field: row[field] for field in HUMAN_GOLD_OPTIONAL_FIELDS if field in row}})
+    return label_version, tuple(events)
+
+
+def load_human_gold(path: str | Path) -> tuple[dict[str, Any], ...]:
+    """Load the declared human-gold rows; two-reviewer/join rules stay in ``labels``."""
+    _, events = _load_human_gold_document(path)
+    return events
+
+
+# Contract A3 (docs/architecture/GATE_0_EXPERIMENT_CONTRACT.md and
+# docs/superpowers/plans/2026-10-25-gate0-d1-source-only-preparation.md): forty
+# editor queries = 32 EVALUATION (24 positive at six per family + 8 absent) and
+# 8 DEVELOPMENT.  The frozen builders enforce the totals; this guard pins the
+# per-family distribution they do not see.
+EVALUATION_QUERY_COUNT = 32
+EVALUATION_POSITIVE_COUNT = 24
+EVALUATION_ABSENT_COUNT = 8
+POSITIVE_PER_FAMILY = 6
+DEVELOPMENT_QUERY_COUNT = 8
+
+
+def _authorized_query_cardinality(queries: Iterable[Mapping[str, Any]]) -> None:
+    """Pin the per-family/absent/development distribution of the 40 queries."""
+    rows = list(queries)
+    evaluation = [row for row in rows if row.get("split") == "EVALUATION"]
+    development = [row for row in rows if row.get("split") == "DEVELOPMENT"]
+    positives = [row for row in evaluation if row.get("presence") == "POSITIVE"]
+    absent = [row for row in evaluation if row.get("presence") == "ABSENT"]
+    for family in sorted({row.get("family") for row in positives}):
+        count = sum(1 for row in positives if row.get("family") == family)
+        if count != POSITIVE_PER_FAMILY:
+            raise AuthorizedLocalError(
+                "AUTHORIZED_QUERY_CARDINALITY_INVALID",
+                f"family {family} POSITIVE {count} != {POSITIVE_PER_FAMILY}")
+    if len(positives) != EVALUATION_POSITIVE_COUNT:
+        raise AuthorizedLocalError(
+            "AUTHORIZED_QUERY_CARDINALITY_INVALID",
+            f"EVALUATION POSITIVE {len(positives)} != {EVALUATION_POSITIVE_COUNT}")
+    if len(absent) != EVALUATION_ABSENT_COUNT:
+        raise AuthorizedLocalError(
+            "AUTHORIZED_QUERY_CARDINALITY_INVALID",
+            f"EVALUATION ABSENT {len(absent)} != {EVALUATION_ABSENT_COUNT}")
+    if len(development) != DEVELOPMENT_QUERY_COUNT:
+        raise AuthorizedLocalError(
+            "AUTHORIZED_QUERY_CARDINALITY_INVALID",
+            f"DEVELOPMENT {len(development)} != {DEVELOPMENT_QUERY_COUNT}")
+    if len(evaluation) != EVALUATION_QUERY_COUNT:
+        raise AuthorizedLocalError(
+            "AUTHORIZED_QUERY_CARDINALITY_INVALID",
+            f"EVALUATION {len(evaluation)} != {EVALUATION_QUERY_COUNT}")
+
+
+def prepare_authorized_label_inputs(*, declaration: Any, editor_queries_path: str | Path,
+                                    human_gold_path: str | Path) -> dict[str, Any]:
+    """Build typed label projections for the future real-corpus run.
+
+    Gold assertions may only reference EVALUATION revisions declared in this
+    corpus.  The frozen ``labels`` builders remain the single authority for
+    cardinality, reviewer independence and join rules; their ``ValueError``
+    surfaces unchanged.  Human judgements never enter the ranker projection.
+    """
+    if not isinstance(declaration, AuthorizedLocalCorpus):
+        raise AuthorizedLocalError("AUTHORIZED_CORPUS_SCHEMA_MISMATCH",
+                                   "declaration must be an AuthorizedLocalCorpus")
+    query_version, editor_rows = _load_editor_queries_document(editor_queries_path)
+    label_version, gold_rows = _load_human_gold_document(human_gold_path)
+
+    evaluation_ids = set(declaration.evaluation_revision_ids)
+    for event in gold_rows:
+        revision_id = event["revision_id"]
+        try:
+            revision = declaration.revision(revision_id)
+        except AuthorizedLocalError as exc:
+            raise AuthorizedLocalError("AUTHORIZED_GOLD_REVISION_UNKNOWN", revision_id) from exc
+        if revision.split != "EVALUATION" or revision_id not in evaluation_ids:
+            raise AuthorizedLocalError("AUTHORIZED_GOLD_REVISION_NOT_EVALUATION", revision_id)
+
+    specs = [(row["query_id"], row["text"], (row["family"], row["presence"]))
+             for row in editor_rows]
+    split_by_id = {row["query_id"]: row["split"] for row in editor_rows}
+    queries = build_queries(specs, split_by_id, query_version)
+    _authorized_query_cardinality([record["payload"] for record in queries])
+    gold_events = build_gold_events(gold_rows, queries, label_version)
+    return {
+        "queries": list(queries),
+        "gold_events": list(gold_events),
+        "ranker_inputs": ranking_inputs(queries),
+        "gold_excluded_from_ranker": True,
+    }
+
+
+MODEL_PLACEHOLDER_VALUES = frozenset(
+    {"", "NOT_OBSERVED", "TODO", "TBD", "PLACEHOLDER", "UNKNOWN", "NONE", "N/A", "PENDING"}
+)
+MODEL_BLOCKER_IDENTITY = "MODEL_IDENTITY_NOT_OBSERVED"
+MODEL_BLOCKER_WEIGHTS = "MODEL_WEIGHTS_DIGEST_MISSING"
+MODEL_BLOCKER_PROCESSOR = "MODEL_PROCESSOR_DIGEST_PLACEHOLDER"
+MODEL_BLOCKER_LICENCE = "MODEL_LICENCE_MISSING"
+MODEL_BLOCKER_PRECISION = "MODEL_RUNTIME_PRECISION_MISSING"
+MODEL_BLOCKER_SANDBOX = "MODEL_SANDBOX_BINDING_MISSING"
+DECODE_PIXELS_BLOCKER = "DECODE_PIXELS_NOT_AUTHORIZED"
+_ZERO_SHA256 = "0" * 64
+
+
+def _placeholder_string(value: Any) -> bool:
+    return (not isinstance(value, str)) or value.strip().upper() in MODEL_PLACEHOLDER_VALUES
+
+
+def _declared_sha256(value: Any) -> bool:
+    if not isinstance(value, str):
+        return False
+    try:
+        validate_digest(value)
+    except ValueError:
+        return False
+    return value != _ZERO_SHA256
+
+
+def _config_section(config: Any, name: str) -> Mapping[str, Any]:
+    if not isinstance(config, Mapping):
+        return {}
+    section = config.get(name)
+    return section if isinstance(section, Mapping) else {}
+
+
+def _sandbox_binding_present(sandbox: Mapping[str, Any]) -> bool:
+    """A sandbox binding is declared only by a fully observed execution sandbox."""
+    sandbox_id = sandbox.get("sandbox_id")
+    bwrap_version = sandbox.get("bwrap_version")
+    return (
+        not _placeholder_string(sandbox_id)
+        and not _placeholder_string(bwrap_version)
+        and _declared_sha256(sandbox.get("bwrap_digest"))
+        and _declared_sha256(sandbox.get("interpreter_digest"))
+    )
+
+
+def model_preconditions(config: Mapping[str, Any]) -> dict[str, Any]:
+    """Deterministic, config-only view of the semantic-arm model preconditions.
+
+    D-1 must not consult installed packages, environment variables, filesystem
+    model directories or import probing: the answer is identical whether or not
+    torch/transformers exist.  Every placeholder in the config is reported as a
+    blocker identity; nothing is inferred.
+    """
+    model = _config_section(config, "model")
+    sandbox = _config_section(config, "sandbox")
+    blockers: list[str] = []
+
+    model_identity = model.get("model_identity")
+    if _placeholder_string(model_identity):
+        blockers.append(MODEL_BLOCKER_IDENTITY)
+    weights_digest = model.get("weights_digest")
+    if not _declared_sha256(weights_digest):
+        blockers.append(MODEL_BLOCKER_WEIGHTS)
+    processor_digest = model.get("processor_digest")
+    if not _declared_sha256(processor_digest):
+        blockers.append(MODEL_BLOCKER_PROCESSOR)
+    dimension = model.get("dimension")
+    if not isinstance(dimension, int) or isinstance(dimension, bool) or dimension <= 0:
+        if MODEL_BLOCKER_IDENTITY not in blockers:
+            blockers.append(MODEL_BLOCKER_IDENTITY)
+    runtime_precision = model.get("runtime_precision")
+    if _placeholder_string(runtime_precision):
+        blockers.append(MODEL_BLOCKER_PRECISION)
+    licence = model.get("licence")
+    if _placeholder_string(licence):
+        blockers.append(MODEL_BLOCKER_LICENCE)
+    if not _sandbox_binding_present(sandbox):
+        blockers.append(MODEL_BLOCKER_SANDBOX)
+
+    return {
+        "config_complete": not blockers,
+        "gate_open": authorized_local_execution_gate_open(config),
+        "blockers": tuple(blockers),
+        "model_identity": model_identity if isinstance(model_identity, str) else "NOT_OBSERVED",
+        "weights_digest": weights_digest if isinstance(weights_digest, str) else None,
+        "processor_digest": processor_digest if isinstance(processor_digest, str) else None,
+        "dimension": dimension if isinstance(dimension, int) and not isinstance(dimension, bool) else 0,
+        "runtime_precision": runtime_precision if isinstance(runtime_precision, str) else None,
+        "decode_pixels": False,
+    }
+
+
+def authorized_local_execution_gate_open(config: Mapping[str, Any]) -> bool:
+    """The real-mode (D-3) operational gate.
+
+    D-1 authorizes source-only preparation, so this gate is closed for every
+    configuration.  Opening it requires an explicit Owner D-3 authorization in
+    an authorized change — no config value can open it today.
+    """
+    return False
+
+
+def decoder_capability(*, config: Mapping[str, Any], decode_pixels: bool = False) -> dict[str, Any]:
+    """Report whether real decoding/pixel access would be permitted.
+
+    Under D-1 it never is: the D-3 gate is closed, so the status stays
+    ``BLOCKED_PREREQUISITE`` even when the model preconditions are declared.
+    ``decode_pixels=True`` additionally records ``DECODE_PIXELS_NOT_AUTHORIZED``.
+    No decoder is constructed and no source is touched.
+    """
+    model = model_preconditions(config)
+    gate_open = authorized_local_execution_gate_open(config)
+    blockers = list(model["blockers"])
+    if decode_pixels and not gate_open:
+        blockers.append(DECODE_PIXELS_BLOCKER)
+    status = "BLOCKED_PREREQUISITE" if (blockers or not gate_open) else "READY"
+    return {
+        "status": status,
+        "decode_pixels": bool(decode_pixels),
+        "gate_open": gate_open,
+        "model_config_complete": model["config_complete"],
+        "blockers": tuple(blockers),
+    }
+
+
+@dataclass(frozen=True)
+class DeferredSiglipSeam:
+    """A declared-only SigLIP asset seam.
+
+    It names the assets a future authorized load would need and refuses to load
+    them.  It never imports torch/transformers, never touches ``model_root`` on
+    disk and never calls ``LocalSiglipEmbeddingAdapter.load_cpu``.
+    """
+
+    model_root: str
+    revision: str
+    weights_sha256: str
+    processor_digest: str
+    preprocessing_digest: str
+    dimension: int
+    runtime_precision: str
+    licence: str
+
+    @property
+    def is_loaded(self) -> bool:
+        return False
+
+    def load(self) -> Any:
+        raise RuntimeError("AUTHORIZED_LOCAL_MODEL_LOAD_NOT_AUTHORIZED")
+
+
+def _deferred_siglip_identity(config: Mapping[str, Any]) -> dict[str, Any]:
+    model = _config_section(config, "model")
+    missing: list[str] = []
+
+    model_root = model.get("model_root")
+    if _placeholder_string(model_root):
+        missing.append("model_root")
+    revision = model.get("revision")
+    if _placeholder_string(revision):
+        missing.append("revision")
+    weights_sha256 = model.get("weights_digest")
+    if not _declared_sha256(weights_sha256):
+        missing.append("weights_digest")
+    processor_digest = model.get("processor_digest")
+    if not _declared_sha256(processor_digest):
+        missing.append("processor_digest")
+    preprocessing_digest = model.get("preprocessing_digest")
+    if not _declared_sha256(preprocessing_digest):
+        missing.append("preprocessing_digest")
+    dimension = model.get("dimension")
+    if not isinstance(dimension, int) or isinstance(dimension, bool) or dimension <= 0:
+        missing.append("dimension")
+    runtime_precision = model.get("runtime_precision")
+    if _placeholder_string(runtime_precision):
+        missing.append("runtime_precision")
+    licence = model.get("licence")
+    if _placeholder_string(licence):
+        missing.append("licence")
+
+    if missing:
+        raise AuthorizedLocalError("AUTHORIZED_LOCAL_MODEL_NOT_DECLARED",
+                                   "incomplete model identity: " + ", ".join(missing))
+    return {
+        "model_root": model_root,
+        "revision": revision,
+        "weights_sha256": weights_sha256,
+        "processor_digest": processor_digest,
+        "preprocessing_digest": preprocessing_digest,
+        "dimension": dimension,
+        "runtime_precision": runtime_precision,
+        "licence": licence,
+    }
+
+
+def build_deferred_siglip_seam(config: Mapping[str, Any]) -> DeferredSiglipSeam:
+    """Build the declared-only SigLIP seam; loading stays deferred/refused."""
+    return DeferredSiglipSeam(**_deferred_siglip_identity(config))
+
+
+def has_authorized_local_input(input_root: str | Path) -> bool:
+    """True only when the authorized-local declaration file is present.
+
+    Filename existence only: no JSON parse, no policy decision, no source access.
+    """
+    return (Path(input_root) / AUTHORIZED_CORPUS_FILE).is_file()
+
+
+def authorized_local_refusal(*, stage: str, input_root: str | Path) -> dict[str, Any]:
+    """The explicit non-executable projection for an authorized-local attempt.
+
+    Loading the declaration is best-effort so that a malformed declaration is
+    still refused (never silently downgraded to the synthetic/media paths).  It
+    must never raise and it must never read run_manifest/config/media.
+    """
+    input_root = Path(input_root)
+    declaration_digest: str | None = None
+    declaration_error: str | None = None
+    blockers: list[str] = list(AUTHORIZED_EXECUTION_BLOCKERS)
+    try:
+        corpus = load_authorized_local_declaration(input_root / AUTHORIZED_CORPUS_FILE)
+    except AuthorizedLocalError as exc:
+        declaration_error = str(exc)
+    except Exception as exc:  # refusal must never raise, whatever the declaration
+        declaration_error = f"{type(exc).__name__}: {exc}"
+    else:
+        declaration_digest = corpus.declaration_digest
+        blockers = list(validate_authorized_local_declaration(corpus))
+    for blocker in AUTHORIZED_EXECUTION_BLOCKERS:
+        if blocker not in blockers:
+            blockers.append(blocker)
+    return {
+        "command": stage,
+        "status": "BLOCKED_PREREQUISITE",
+        "reason": AUTHORIZED_LOCAL_REASON,
+        "evidence_state": AUTHORIZED_EVIDENCE_CLASS,
+        "source_access_attempted": False,
+        "declaration_digest": declaration_digest,
+        "blockers": blockers,
+        "declaration_error": declaration_error,
+    }
+
+
+# ---------------------------------------------------------------------------
 # public stage entrypoint
 # ---------------------------------------------------------------------------
 
@@ -1158,6 +1751,12 @@ def execute_stage(stage: str, *, run: Path, config_path: Path, input_root: Path,
                   run_id: str, review_input: Path | None = None) -> tuple[int, dict[str, Any]]:
     run = Path(run).resolve()
     input_root = Path(input_root).resolve()
+    if has_authorized_local_input(input_root):
+        # Defence in depth: a caller that bypasses the CLI still cannot execute.
+        raise AuthorizedLocalError(
+            AUTHORIZED_LOCAL_REASON,
+            "D-2 authorized corpus inputs pending; D-3 execution not authorized",
+        )
     if not (has_synthetic_input(input_root) or has_media_input(input_root)):
         raise FileNotFoundError("GENERATED_INPUT_MISSING")
     corpus, labels, query_vectors = _load_inputs(input_root)

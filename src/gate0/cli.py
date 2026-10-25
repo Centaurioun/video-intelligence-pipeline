@@ -238,6 +238,15 @@ def main(argv: list[str] | None = None) -> int:
         output_root = Path(args.output_root).resolve()
         if run != output_root / args.run_id:
             return 20
+        # Gate-0 D-1: an authorized-local declaration is a distinct, explicitly
+        # non-executable mode.  Refuse it before reading the run manifest, the
+        # config, or dispatching a stage, and never fall back to synthetic/media.
+        from gate0 import execution
+        input_root = Path(args.input_root)
+        if execution.has_authorized_local_input(input_root):
+            print(json.dumps(execution.authorized_local_refusal(stage=stage, input_root=input_root),
+                             sort_keys=True))
+            return 20
         manifest = None
         if stage != "prepare":
             try:
@@ -253,7 +262,6 @@ def main(argv: list[str] | None = None) -> int:
                               "reason": decision.reason, "predecessor": decision.predecessor}, sort_keys=True))
             return 20
         from gate0 import execution
-        input_root = Path(args.input_root)
         if execution.has_synthetic_input(input_root) or execution.has_media_input(input_root):
             try:
                 code, projection = execution.execute_stage(
