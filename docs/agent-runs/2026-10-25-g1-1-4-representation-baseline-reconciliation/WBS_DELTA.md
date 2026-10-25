@@ -142,7 +142,8 @@ precision, device and failure semantics.` Proposed: append "PARTIAL — source s
   tokenizer contract is unresolved: the recorded special IDs `49406`/`49407` sit against a
   historical `0..31999` warning
   (`docs/superpowers/specs/2026-10-09-vip-v2-siglip2-integration-design.md:112`) and repository
-  records of `vocab_size=256000` (`12_V2_BASE_TO_SO400M_RUNBOOK.md:17`,
+  records of a 256,000-entry vocabulary (`12_V2_BASE_TO_SO400M_RUNBOOK.md:17` prose; literal
+  `vocab_size=256000` at `20_EXTERNAL_EVIDENCE_AND_SOURCE_PACK.md:202`;
   `20_EXTERNAL_EVIDENCE_AND_SOURCE_PACK.md:202`); no fixture declares a vocabulary range."
 
 ### D9 — `:143` note the existing synthetic seam

@@ -49,11 +49,14 @@ above and records the remediation disposition:
 
 - The residual set was audited symbol-by-symbol against base `eaa90f3b…` (270 line-reference
   tokens across the four documents; 31 cited source/test files; 0 phantom files or symbols).
-- Corrected here and in `SOURCE_TEST_MAP.md`/`README.md`: `SOURCE_TEST_MAP.md:14` (`:46-66`),
+- Corrected in the remediation to `SOURCE_TEST_MAP.md`/`README.md` (this record updates only its
+  own disposition): `SOURCE_TEST_MAP.md:14` (`:46-66`),
   `:15` (`:73-161`), `:22` (`:107-123`), `:42` (`:483-485`, `:582-586`), `:51` (`:88-102`), `:71`
   (`:152-196`), `:80` (fixture `:19-97`; V1 `:28-53`; V2 `:54-97`); `README.md:98`/`:99`
   (`:483-485`/`:582-586`), `:140` (768-D attribution), `:198` (`:457-459`, `:582-586`), `:203`
-  (absence wording), `:271-272` (validator name).
+  (absence wording), `:271-272` (validator name). The `SOURCE_TEST_MAP.md` coordinates are final-
+  head line numbers; the `README.md` coordinates are pre-remediation draft (`3b62824d7`) numbers,
+  retained for historical traceability.
 - The finding table above is retained as the historical record of the first review; it is not
   rewritten to look correct in hindsight.
 - Scope: citation accuracy only. This addendum changes no Gate state and does not lift

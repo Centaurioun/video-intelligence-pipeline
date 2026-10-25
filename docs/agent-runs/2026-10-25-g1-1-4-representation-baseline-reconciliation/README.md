@@ -12,9 +12,12 @@
 - **Review remediation (2026-10-25):** revised in response to the independent review in PR #196
   (review head `b3ca7168174a24b08214fa153e2a182ed66dbb67`). All citations remain anchored to the
   canonical base above. Live `origin/main` at revision time was
-  `1cf13a3ff7ad4f9e5af5527fe8d19063a001cec0`; the Gate-1 citation surface (cited source, tests,
-  decisions, migration/plan docs, pilot receipt, snapshot) is byte-identical between the base and
-  that main — only `docs/project/` narrative files advanced (WBS Gate-1 line offsets +6 at main).
+  `1cf13a3ff7ad4f9e5af5527fe8d19063a001cec0`; no cited path changed between the base and that
+  main (the Gate-1 citation surface — cited source, tests, decisions, migration/plan docs, pilot
+  receipt, snapshot — is byte-identical; among the cited `docs/project/` narrative files only WBS
+  Gate-1 line offsets moved, +6 at main). The full base→main diff is broader than the citation
+  surface: it also contains unrelated CI-workflow, gate0/gate2 run-record, spec and test additions
+  that this report does not cite. S-1…S-8 disposition, verification and residual statuses: §16.
   S-1…S-8 disposition, verification and residual statuses: §16.
 
 **Citation convention:** line numbers refer to the base commit above. Full paths are used on first mention; a bare `model_profile.py`, `model_space.py`, `storage.py`, `search.py`, `indexer.py`, `siglip2_native.py`, `embedding.py` or `local_model.py` refers to `experiments/persistent_local_index/<name>`; a bare `cli.py`, `local_semantic.py` or `retrieval_adapter.py` refers to `src/vip_fvs/<name>`; bare test filenames refer to the directory given for them in `SOURCE_TEST_MAP.md`. The 40-hex value `7fd15f0689c79d79e38b1c2e2e2370a7bf2761ed` is a model revision, not a Git commit.
@@ -144,7 +147,7 @@ and, for the weights and processor aggregates, the base-traceable records: weigh
 `c6e405cb…`, tokenizer_config `d6423dae…`, special_tokens_map `2b6a1ff6…`, spiece
 `1e5036be…`; 7-file byte sum 815,871,927 (the acquisition directory's 815,887,399-byte total
 also includes `README.md` and `BIG_VISION_LICENSE.txt`). The five per-file digests other than
-the preprocessor are **not base-traceable**: they occur nowhere at the canonical base or current
+the weights and the preprocessor are **not base-traceable**: they occur nowhere at the canonical base or current
 `main`, and are recorded only in the unmerged artifact
 `docs/agent-runs/run-20261011-vip-v1-artifact-identity/artifact-identity.json` (blob
 `d08174dd7f913cb6f66e217b32843e4c03cf1864`; producing commit
@@ -222,9 +225,10 @@ present-day production inference `NOT_OBSERVED`. Those belong to `G1.2.3`/`G1.3.
   fixture vocabulary** in the repository: V2 text contracts are synthetic literal labels
   (`model_profile.py:38-42`); the historical design warning records a `0..31999` token range
   (`docs/superpowers/specs/2026-10-09-vip-v2-siglip2-integration-design.md:112`), while other
-  repository records report `vocab_size=256000`
-  (`docs/migrations/siglip2-post-completion/12_V2_BASE_TO_SO400M_RUNBOOK.md:17`,
-  `20_EXTERNAL_EVIDENCE_AND_SOURCE_PACK.md:202`). The recorded special IDs `49406`/`49407` are in
+  repository records report a 256,000-entry vocabulary
+  (`docs/migrations/siglip2-post-completion/12_V2_BASE_TO_SO400M_RUNBOOK.md:17`, prose
+  "vocabulary size 256000"; `20_EXTERNAL_EVIDENCE_AND_SOURCE_PACK.md:202`, literal
+  `vocab_size=256000`). The recorded special IDs `49406`/`49407` are in
   range under the 256,000-entry vocabulary, so the unresolved question is not an out-of-range ID:
   it is **which upstream tokenizer family/vocabulary each authentic arm uses, and what its
   BOS/EOS/padding/pooling contract is**. The checklist item
@@ -275,10 +279,12 @@ report.
 | Migration plan | `docs/superpowers/plans/2026-10-09-vip-v2-siglip2-migration-implementation-plan.md:14` `OWNER_APPROVED_FOR_PLANNING; IMPLEMENTATION NOT AUTHORIZED` (owner accepted the exact reviewed plan blob `78127a9199a912531d5b2240eed66e93814d83f3` through PR #69 at `7f4a5ce1…`; the successor text is not the reviewed blob). Stale-but-unrewritten records: `INDEX.md:53` says the plan is "pending owner plan review and execution method selection" and "no source-code/model/real-media execution is approved"; checklist 26 `:29` still says `PENDING_OWNER_PLAN_REVIEW` (the only such line; `:32`/`:40` are the `NO_GO_BLOCKED` lines) | unresolved doc-vs-doc tension; in every reading implementation is NOT authorized; neither record grants execution |
 | ADR-0003 | `DISABLED_BY_OWNER` (verifier must report `DEVELOPMENT_SOURCE_AUTH_ENFORCEMENT=DISABLED_BY_OWNER`) | enforcement disabled is **not** a grant; do not fabricate `AUTHORIZED_CURRENT`/`PASS`/Owner Witness |
 
-Amendment 2 (`ADR-0002:519`) and Proposed Amendment 3 (`ADR-0002:545`) are both H3 subsections of
-the H2 `## Proposed Amendment 1` (`ADR-0002:493`). Cite the H3 heading and its status line, never
-the H2, when asserting Amendment 2's adoption scope. The native Task-4/5 exception (`:535`) is a
-third, separate instrument.
+Adopted Amendment 2 (`ADR-0002:519`) is an H3 subsection of the H2 `## Proposed Amendment 1`
+(`ADR-0002:493`). Proposed Amendment 3 (`ADR-0002:545`) is **not** a child of that H2: it is an H3
+subsection of the separate H2 `## Proposed residual native-Base Task 4/5 source-only exception —
+not active` (`ADR-0002:535`), whose status line is `:537`. Cite each H3 heading and its status
+line, never the H2, when asserting an amendment's adoption scope; the native Task-4/5 exception is
+the instrument at `:535`/`:537`.
 
 ## 9. Genuine gaps vs already-complete functionality
 
@@ -364,7 +370,8 @@ Do not packetize authentic G1.2.3/G1.2.4 work until the authority in §8 changes
 
 ## 13. Verification performed
 
-- Git: `origin/main` == worktree HEAD == `eaa90f3b9…`; clean tree; PR #160 ancestry verified;
+- Git (base-time initial pass; the final live-main state is recorded later in this section and in
+  §16.1): `origin/main` == worktree HEAD == `eaa90f3b9…`; clean tree; PR #160 ancestry verified;
   preserved-anchor ancestry verified; Owner backup untouched; evidence branches confirmed
   non-ancestors of `main`.
 - Read-only hashing at base: all seven V1 asset files match the unmerged `artifact-identity.json`
@@ -395,7 +402,9 @@ Do not packetize authentic G1.2.3/G1.2.4 work until the authority in §8 changes
   `tests/gate1` 211 passed, `tests/vip_fvs` 1217 passed/1 xfailed; `scripts/verify-workspace.sh`
   exit 1 with the same four pre-existing baseline FAILs, `PASS high-confidence secret scan has no
   tracked-file matches` and `DEVELOPMENT_SOURCE_AUTH_ENFORCEMENT=DISABLED_BY_OWNER`; live
-  `origin/main` `1cf13a3ff…` scoped diff from base = three `docs/project/` narrative files only.
+  `origin/main` `1cf13a3ff…`: no cited path changed from base; the only cited `docs/project/`
+  narrative changes are WBS Gate-1 line offsets +6, while the full base→main diff also contains
+  unrelated CI-workflow, gate0/gate2 run-record, spec and test additions.
 
 ## 14. Six-cycle iterative refinement record
 
@@ -429,14 +438,14 @@ status, and grants no authority. PR #196's own record is untouched.
 
 | # | Review finding | Resolution in this revision | Where |
 | --- | --- | --- | --- |
-| S-1 | Adopted-Amendment-2 row folded T9-SYN into Amendment 2 | Split into three rows: Adopted Amendment 2 = `ADR-0002:519` model-free synthetic Tasks 2–5 (`:521` `OWNER_ACCEPTED — CANONICALLY_ADOPTED — NOT_AUTHORIZED_FOR_EXECUTION`; `:525` "No Task 2–5 work is READY from adoption alone"); Amendment 3/T9-SYN = separate H3 `ADR-0002:545`, status `:547` incl. PR #86 governance merge at `dab471b7…` **without** execution grant and the explicit `PREPARED_FOR_EXACT_OWNER_ADOPTION` mismatch; native Task-4/5 exception = `:535`/`:537` `PROPOSED_NOT_ADOPTED`. Structural note added (both amendments are H3 under H2 `:493`). | §8 |
+| S-1 | Adopted-Amendment-2 row folded T9-SYN into Amendment 2 | Split into three rows: Adopted Amendment 2 = `ADR-0002:519` model-free synthetic Tasks 2–5 (`:521` `OWNER_ACCEPTED — CANONICALLY_ADOPTED — NOT_AUTHORIZED_FOR_EXECUTION`; `:525` "No Task 2–5 work is READY from adoption alone"); Amendment 3/T9-SYN = separate H3 `ADR-0002:545`, status `:547` incl. PR #86 governance merge at `dab471b7…` **without** execution grant and the explicit `PREPARED_FOR_EXACT_OWNER_ADOPTION` mismatch; native Task-4/5 exception = `:535`/`:537` `PROPOSED_NOT_ADOPTED`. Structural note added (Amendment 2 is an H3 under H2 `:493`; Amendment 3 is an H3 under the separate H2 `:535`, not under `:493`). | §8 |
 | S-2 | Migration-plan row overstated approval and hid the doc conflict | Replaced with a two-record composite: plan `:14` `OWNER_APPROVED_FOR_PLANNING; IMPLEMENTATION NOT AUTHORIZED` + accepted blob `78127a91…` via PR #69; stale-but-unrewritten `INDEX.md:53` "pending owner plan review and execution method selection" and checklist 26 `:29` `PENDING_OWNER_PLAN_REVIEW` (the only such line; `:32`/`:40` are the `NO_GO_BLOCKED` lines). Net: implementation is not authorized in any reading. | §8 |
 | S-3 | Historical Gate-2 lane says the bundle "has not been re-hashed — `NOT_OBSERVED`" while this report claims a re-hash | Added an explicit reconciliation paragraph: this report is a **later, separate read-only measurement**; the dated lane line (`host-and-real-v1-prerequisites.md:76`, blob `aa9c3789…`, same line at base and current main) remains unedited and correct for its checkpoint; scope is local asset identity only; `:154` `BLOCKED` is not lifted. | §5 |
 | S-4 | Five per-file digests attributed to a "published" identity not traceable at base | Re-attributed: they come only from the unmerged `docs/agent-runs/run-20261011-vip-v1-artifact-identity/artifact-identity.json` (blob `d08174dd…`; producing `f8361c9b…`, review tip `989c1bc6…`; non-ancestor) and this run's own re-hash; earliest unmerged occurrence noted (`artifact-manifest.json`, `fd72fe2ad`); **base-traceable binding is the aggregates** (`03…:152`, `owner-review-packet.md:32`, `test_model_profile.py:35-38`), which were recomputed equal. | §5 |
 | S-5 | "absent repo-wide" false for the planned refusal test | Replaced in README §7 and WBS_DELTA D10 with "no test definition or file exists; the identifier appears only as a future-test name at `GATE3_CLI_HANDOFF.md:81`,`:98` and the migration plan `:38`,`:145`". `SOURCE_TEST_MAP.md:88` already had this wording. | §7; WBS_DELTA D10 |
-| S-6 | "BOS/EOS exceed the fixture vocabulary range" — no fixture vocabulary exists | Replaced with the precise unresolved-contract statement: checklist item `text_special_token_ids_resolved_49406_49407_discrepancy`; historical `0..31999` warning (`docs/superpowers/specs/2026-10-09-vip-v2-siglip2-integration-design.md:112`); repository records of `vocab_size=256000` (`12_V2_BASE_TO_SO400M_RUNBOOK.md:17`, `20_EXTERNAL_EVIDENCE_AND_SOURCE_PACK.md:202`); real question = tokenizer family/vocabulary plus BOS/EOS/padding/pooling per authentic arm. | §6; WBS_DELTA D8 |
+| S-6 | "BOS/EOS exceed the fixture vocabulary range" — no fixture vocabulary exists | Replaced with the precise unresolved-contract statement: checklist item `text_special_token_ids_resolved_49406_49407_discrepancy`; historical `0..31999` warning (`docs/superpowers/specs/2026-10-09-vip-v2-siglip2-integration-design.md:112`); repository records of a 256,000-entry vocabulary (`12_V2_BASE_TO_SO400M_RUNBOOK.md:17` prose; `20_EXTERNAL_EVIDENCE_AND_SOURCE_PACK.md:202` literal `vocab_size=256000`); real question = tokenizer family/vocabulary plus BOS/EOS/padding/pooling per authentic arm. | §6; WBS_DELTA D8 |
 | S-7 | SO400M digest wrongly described as `NOT_VERIFIED` | The plan **pins** `9f4f4a49…` as the frozen SO400M spike identity (`plan:26`); that line marks only **Q8 real inference** `NOT_VERIFIED`; tokenizer semantics are separately unresolved (`plan:45`,`:188`); no SO400M bundle exists locally. | §3 |
-| S-8 | `INDEPENDENT_REVIEW.md:23` claimed all NIT range drift corrected; five ranges still wrong and two over-extended ranges unlisted | The historical review row is corrected (residual list recorded; `:21` ranges fixed) and a post-review addendum records PR #196's reclassification; every residual range was then audited and fixed: `SOURCE_TEST_MAP.md:14/:15/:22/:42/:51/:71/:80`, `README.md:98/:99/:140/:198/:203/:271-272`, `WBS_DELTA.md:62/:131-132/:145/:150`. | §13; `INDEPENDENT_REVIEW.md` |
+| S-8 | `INDEPENDENT_REVIEW.md:23` claimed all NIT range drift corrected; five ranges still wrong and two over-extended ranges unlisted | The historical review row is corrected (residual list recorded; `:21` ranges fixed) and a post-review addendum records PR #196's reclassification; every residual range was then audited and fixed: `SOURCE_TEST_MAP.md:14/:15/:22/:42/:51/:71/:80`, `README.md:98/:99/:140/:198/:203/:271-272`, `WBS_DELTA.md:62/:131-132/:145/:150`. **Those `README.md`/`WBS_DELTA.md` coordinates are pre-remediation draft (`3b62824d7`) line numbers, kept for historical traceability; the cited constructs were corrected at the final head.** | §13; `INDEPENDENT_REVIEW.md` |
 
 ### 16.1 Independent verification of the remediation
 
@@ -458,9 +467,11 @@ fresh-context, read-only verification lanes (no model load, no download, no netw
   passed, `tests/vip_fvs` 1217 passed/1 xfailed; `scripts/verify-workspace.sh` exit 1 with the
   same four pre-existing baseline FAILs and `DEVELOPMENT_SOURCE_AUTH_ENFORCEMENT=DISABLED_BY_OWNER`;
   high-confidence secret scan PASS.
-- Live-main check: `origin/main` = `1cf13a3ff…`; scoped diff from base = three `docs/project/`
-  narrative files only (WBS Gate-1 line offsets +6; Gate-1 block text unchanged). All cited
-  source/test/decision/migration/pilot/snapshot files are byte-identical at base and current main.
+- Live-main check: `origin/main` = `1cf13a3ff…`; no cited path changed from base (all cited
+  source/test/decision/migration/pilot/snapshot files are byte-identical at base and current main;
+  among cited `docs/project/` narrative files only WBS Gate-1 line offsets are +6 and the Gate-1
+  block text is unchanged). The full base→main diff also contains unrelated CI-workflow,
+  gate0/gate2 run-record, spec and test additions outside this citation surface.
 
 ### 16.2 Second six-cycle pass (remediation)
 
