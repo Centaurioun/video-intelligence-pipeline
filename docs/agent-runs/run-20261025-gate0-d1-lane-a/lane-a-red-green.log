@@ -99,3 +99,28 @@ RESULT: 51 passed in 0.07s  [11 S1 + 40 S2]
 
 CMD: PYTHONPATH=src:experiments:scripts /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest tests/gate0 -q
 RESULT: 857 passed in 251.33s (0:04:11)  [806 baseline + 11 S1 + 40 S2; 0 failed]
+
+## S3 GREEN — editor-query / human-gold seams (A3)
+
+Changed (additive only, src/gate0/execution.py):
+  + load_editor_queries / load_human_gold fail-closed loaders for the declared
+    gate0.editor-queries.v1 and gate0.human-gold.v1 documents (exact field sets, opaque
+    identities, families/presence/splits, integer grades in 0..2, non-negative stream
+    index, non-empty rationale, exact rational start/end/uncertainty, duplicate-event
+    refusal). Readers read the label input file only — never a declared source path.
+  + prepare_authorized_label_inputs(*, declaration, editor_queries_path, human_gold_path):
+    builds the typed projection, refuses gold on non-EVALUATION/undeclared revisions,
+    delegates the frozen 40-query / 32+8 split / 24-positive-6-per-family / two-reviewer
+    / join rules to labels.build_queries and labels.build_gold_events (their ValueError
+    surfaces unchanged), and returns ranker_inputs containing query text only with
+    gold_excluded_from_ranker=True.
+
+CMD: PYTHONPATH=src:experiments:scripts /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest tests/gate0/unit/test_authorized_local_d1_label_seams.py -q
+RESULT: 24 passed in 0.07s
+
+CMD (S3 GREEN, full suite; S4 RED file excluded because it is the next slice's failing test): PYTHONPATH=src:experiments:scripts /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest tests/gate0 -q --ignore=tests/gate0/unit/test_authorized_local_d1_model_seam.py
+RESULT: 881 passed in 215.53s (0:03:35)  [806 baseline + 11 S1 + 40 S2 + 24 S3; 0 failed]
+
+Note: tests/gate0/media/test_authorized_local_d1_declaration.py was committed RED in S2 and its
+test-side harness fixes land here (parent-dir creation, sentinel listing assertion, empty
+locator reason); the product change they exercise was already in the S2 GREEN commit.
