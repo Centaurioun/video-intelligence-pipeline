@@ -1,7 +1,7 @@
 {
   "schema_version": "vip-portfolio-controller-ledger.v1",
   "run_id": "controller-wave-20261026",
-  "status": "B05_BUILD_GREEN_VERIFY_PENDING; A03_CURRENT_MAIN_MATERIALIZATION_BLOCKED",
+  "status": "B05_REPAIR_GEN1_RUNNING_AFTER_REVIEW_FINDING; A03_CURRENT_MAIN_MATERIALIZATION_BLOCKED",
   "repository": "https://github.com/Centaurioun/video-intelligence-pipeline",
   "canonical_main": {
     "sha": "02b7bb3b80aff301b657733155780b934fa70fba",
@@ -200,7 +200,7 @@
       "worktree": "/Users/yusuf/.codex/worktrees/dae8/video-intelligence-pipeline",
       "branch": "execution/h3-b05-controller-wave-20261026",
       "base_sha": "73959e08ce962d9d21d294b29a703afc69e54009",
-      "status": "BUILD_GREEN_VERIFY_PENDING",
+      "status": "REPAIR_REQUIRED_GEN1_RUNNING",
       "requested_model": "gpt-6-luna",
       "requested_reasoning": "medium",
       "effective_model_identity": "NOT_OBSERVED",
@@ -208,7 +208,8 @@
         "B04 exact candidate and consumed search-contract reconciliation verified at 73959e08ce962d9d21d294b29a703afc69e54009.",
         "All five H3-B05 frozen consumed fingerprints match exact blobs at the B04 base candidate.",
         "The previous canonical-main checkout was detached and fingerprint-drifted; it was rebound to an isolated branch at the exact B04 candidate before the write grant.",
-        "Effective model identity remains NOT_OBSERVED; requested Luna medium is explicit in the native follow-up."
+        "Effective model identity remains NOT_OBSERVED; requested Luna medium is explicit in the native follow-up.",
+        "Async feature review H3-B05-VERIFY-01 found real index-local CLI bypasses load_index_local_authorization; repair is in progress, no candidate accepted."
       ],
       "write_mode": "AUTHORIZED_EXCLUSIVE_PATHS_ONLY; CONDITIONAL USER GOAL AUTHORITY",
       "current_main_focused_test": {
@@ -264,7 +265,7 @@
         "numpy_version": "2.5.3",
         "install_or_download": "NONE"
       },
-      "review_status": "QUEUED_ASYNC_VERIFY_FRONTIER",
+      "review_status": "REPAIR_REQUIRED",
       "review_lane": {
         "agent_task": "/root/h3_b05_verify",
         "worktree": "/Users/yusuf/.codex/worktrees/b05-feature-review-20261026/video-intelligence-pipeline",
@@ -277,7 +278,19 @@
         "tests/vip_fvs/integration/test_product_index_query.py",
         ".orchestration/remaining-work/runs/H3-B05/receipt.json"
       ],
-      "candidate_summary": "Separate index_local_source/query_local_index coordinator methods and index-local/query-local CLI commands; fake engine/runtime path; real-mode indexing authorization checked before runtime creation; no B05 overlay drift reported."
+      "candidate_summary": "Separate index_local_source/query_local_index coordinator methods and index-local/query-local CLI commands; fake engine/runtime path; real-mode indexing authorization checked before runtime creation; no B05 overlay drift reported.",
+      "review_ref": ".orchestration/remaining-work/runs/controller-wave-20261026/b05-feature-review.json",
+      "open_problem_ids": [
+        "H3-B05-VERIFY-01"
+      ],
+      "effective_core_binding": {
+        "path": ".orchestration/remaining-work/prompts/H3-B05/v1.0.1/core.md",
+        "sha256": "2e7f7cd2562118169875aa11563b1026f96deee5e30f73d871de501f4a890a63",
+        "blob": "93c2f2a5059e8f11dc28923732a3556a36a040f6",
+        "available_in_candidate_tree": false,
+        "controller_source_commit": "cbd6cd634e91696fd5b951b7db8bd205414d0b70"
+      },
+      "remediation_generation": 1
     },
     {
       "task_id": "H3-C05",
@@ -379,7 +392,7 @@
     "gate_promotion": "NOT_AUTHORIZED"
   },
   "handoff": {
-    "next_action": "B05 candidate 04cb3a9571f86ffb22b3bdb0355a44cafaa69ca3 is BUILD_GREEN and in asynchronous read-only feature review. Do not push or open a PR until the review disposition and exact candidate evidence are recorded. A03 remains blocked on nine current-main/A02 add-add conflicts.",
+    "next_action": "B05 is in bounded repair generation 1 for H3-B05-VERIFY-01. Await exact-candidate RED/GREEN receipt and re-review. No B05 push/PR until accepted. A03 remains blocked on nine current-main/A02 add/add conflicts.",
     "no_background_scheduler": true,
     "canonical_main_merge": false,
     "execution_branch": "codex/portfolio-wave-20261026",
@@ -415,7 +428,7 @@
       "C": {
         "thread_id": "01a17536-942a-7540-a0e6-3eb4c19c4f75",
         "turn_id": "01a1754b-e957-7863-87f2-0dd0a8aa99e7",
-        "status": "BUILD_GREEN_VERIFY_PENDING",
+        "status": "REPAIR_REQUIRED_GEN1_RUNNING",
         "branch": "execution/h3-b05-controller-wave-20261026",
         "base_sha": "73959e08ce962d9d21d294b29a703afc69e54009",
         "worktree": "/Users/yusuf/.codex/worktrees/dae8/video-intelligence-pipeline",
@@ -440,7 +453,11 @@
         "candidate_tree": "ae199ab7dd121cc89aeb36cb85ca9c2f0fe59ed3",
         "review_status": "QUEUED_ASYNC_VERIFY_FRONTIER",
         "review_worktree": "/Users/yusuf/.codex/worktrees/b05-feature-review-20261026/video-intelligence-pipeline",
-        "receipt_ref": ".orchestration/remaining-work/runs/H3-B05/receipt.json"
+        "receipt_ref": ".orchestration/remaining-work/runs/H3-B05/receipt.json",
+        "review_ref": ".orchestration/remaining-work/runs/controller-wave-20261026/b05-feature-review.json",
+        "problem_ids": [
+          "H3-B05-VERIFY-01"
+        ]
       },
       "D": {
         "thread_id": "01a1754b-f10c-77f3-9958-7c7acd6848b2",
@@ -472,7 +489,7 @@
     "source_changes": 0,
     "next_blockers": [
       "A03 current-main plus exact A02 candidate has nine add/add conflicts; no A03 write grant until safely reconciled.",
-      "B05 code candidate passed focused BUILD checks; asynchronous feature review is pending before push/PR.",
+      "B05 async review found an authorization-loader bypass; bounded repair generation 1 is active.",
       "C05 hard dependencies C04 and B05 remain unsatisfied."
     ],
     "safety": {

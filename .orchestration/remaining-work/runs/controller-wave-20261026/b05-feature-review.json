@@ -1,0 +1,35 @@
+{
+  "schema_version": "vip-feature-review.v1",
+  "run_id": "vip-four-lane-blocker-resolution-20261026",
+  "task_id": "H3-B05",
+  "review_lane": "asynchronous VERIFY frontier",
+  "reviewer": "/root/h3_b05_verify (GPT-6 Luna / medium requested; effective identity NOT_OBSERVED)",
+  "review_worktree": "/Users/yusuf/.codex/worktrees/b05-feature-review-20261026/video-intelligence-pipeline",
+  "base": {
+    "sha": "73959e08ce962d9d21d294b29a703afc69e54009",
+    "tree": "aeed9823c3adc66f8ce6c5d2b2f4bfc0fe4b04df"
+  },
+  "candidate": {
+    "sha": "04cb3a9571f86ffb22b3bdb0355a44cafaa69ca3",
+    "tree": "ae199ab7dd121cc89aeb36cb85ca9c2f0fe59ed3"
+  },
+  "disposition": "REPAIR_REQUIRED",
+  "findings": [
+    {
+      "id": "H3-B05-VERIFY-01",
+      "severity": "IMPORTANT",
+      "path": "src/vip_fvs/cli.py",
+      "line": 213,
+      "finding": "The real index-local path calls load_pilot_authorization(Path(authorization)) directly although coordinator.py provides load_index_local_authorization(path), which reads from one opened regular file. The CLI passes the parsed object downstream and later coordinator checks validate that same object; the intended same-file authorization binding is bypassed.",
+      "recommended_repair": "Use load_index_local_authorization for real index-local before runtime opening and retain require_index_local_authorization checks; add a focused regression assertion in tests/vip_fvs/integration/test_product_index_query.py.",
+      "code_review_status": "ACTIONABLE; candidate not accepted"
+    }
+  ],
+  "limitations": [
+    "The exact v1.0.1 Frozen Core path is not present in the candidate tree; it is controller-pinned at SHA-256 2e7f7cd2562118169875aa11563b1026f96deee5e30f73d871de501f4a890a63 and blob 93c2f2a5059e8f11dc28923732a3556a36a040f6.",
+    "The reviewer did not rerun pytest because the referenced virtual environment is absent from the isolated review worktree.",
+    "The reviewed candidate receipt reports 11 focused tests passing; root has independently inspected the exact receipt blob and candidate commit."
+  ],
+  "product_source_mutations_by_reviewer": 0,
+  "push_or_pr": false
+}

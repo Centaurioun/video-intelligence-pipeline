@@ -1322,8 +1322,10 @@
       "prompt_core_ref": ".orchestration/remaining-work/prompts/H3-B05/v1.0.1/core.md",
       "prompt_core_sha256": "2e7f7cd2562118169875aa11563b1026f96deee5e30f73d871de501f4a890a63",
       "overlay_ref": ".orchestration/remaining-work/prompts/H3-B05/overlay-controller-wave-003.json",
-      "verification_ref": null,
-      "problem_ids": [],
+      "verification_ref": ".orchestration/remaining-work/runs/controller-wave-20261026/b05-feature-review.json",
+      "problem_ids": [
+        "H3-B05-VERIFY-01"
+      ],
       "unlocks": [
         "H3-C05",
         "H3-G01",
