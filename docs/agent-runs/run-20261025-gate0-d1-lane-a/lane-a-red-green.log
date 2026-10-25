@@ -23,3 +23,10 @@ dfdfe6071   S7    RED    1   48      11      ASSERTION_FAILURE  EXPECTED
 CHRONOLOGY OK: every GREEN commit passes its slice tests; every RED commit fails with an expected signature
 
 # Full suite at final HEAD: 927 passed (0:04:46), 0 failed
+
+## S8 RED (R2 F-D1 / R1 LOW-1) — human-gold closed vocabularies refuse non-strings
+
+Command: PYTHONPATH=src:experiments:scripts /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest tests/gate0/unit/test_authorized_local_d1_label_seams.py -q -k non_strings
+Result: 16 failed, 8 passed, 43 deselected
+Signature: ASSERTION_FAILURE -> pytest.fail("raw TypeError for <field>=<value>: cannot use 'list'/'dict' as a set element (unhashable type)") on the 4 unhashable values x 4 vocabulary fields. 1.5 / None already refused with the canonical reason.
+

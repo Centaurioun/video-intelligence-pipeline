@@ -254,6 +254,37 @@ def test_human_gold_fail_closed(corruption, reason, tmp_path):
     assert excinfo.value.reason == reason
 
 
+# S8 / F-D1: closed-vocabulary fields must refuse non-string JSON values with the
+# canonical reason code, never with a bare ``TypeError`` from set membership.
+# ``["MEASURED"]``/``{"a": 1}``/``[]``/``{}`` are valid JSON but unhashable, so a
+# raw ``value in frozenset`` raises ``TypeError: unhashable type``; the seam's
+# contract is a typed ``AuthorizedLocalError``.
+S8_OPTIONAL_VOCABULARY_FIELDS = (
+    ("evidence_class", "AUTHORIZED_HUMAN_GOLD_EVIDENCE_CLASS_UNKNOWN"),
+    ("review_status", "AUTHORIZED_HUMAN_GOLD_REVIEW_STATUS_UNKNOWN"),
+    ("refinement_eligibility", "AUTHORIZED_HUMAN_GOLD_REFINEMENT_ELIGIBILITY_UNKNOWN"),
+    ("time_domain", "AUTHORIZED_HUMAN_GOLD_TIME_DOMAIN_UNKNOWN"),
+)
+S8_NON_STRING_VALUES = (["MEASURED"], {"a": 1}, [], {}, 1.5, None)
+
+
+@pytest.mark.parametrize("field, reason", S8_OPTIONAL_VOCABULARY_FIELDS)
+@pytest.mark.parametrize("value", S8_NON_STRING_VALUES)
+def test_gold_optional_vocabulary_fields_refuse_non_strings_without_typeerror(
+        field, reason, value, tmp_path):
+    document = _gold_document()
+    document["events"][0][field] = value
+    path = _write(tmp_path, "human-gold.json", document)
+    try:
+        execution.load_human_gold(path)
+    except AuthorizedLocalError as exc:
+        assert exc.reason == reason
+    except TypeError as exc:  # F-D1: refuse, never crash the seam
+        pytest.fail(f"raw TypeError for {field}={value!r}: {exc}")
+    else:
+        pytest.fail(f"{field}={value!r} was accepted by the closed vocabulary")
+
+
 # ---------------------------------------------------------------------------
 # typed preparation projection, no ranker leakage
 # ---------------------------------------------------------------------------
