@@ -267,3 +267,16 @@ Changed (src/gate0/execution.py, additive):
 
 CMD: PYTHONPATH=src:experiments:scripts /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest tests/gate0/unit/test_authorized_local_d1_label_seams.py -q
 RESULT: 38 passed in 0.07s
+
+## S7 RED — prep-time query cardinality (R1 F3) / config-completeness honesty
+
+Tests: tests/gate0/unit/test_authorized_local_d1_label_seams.py gains family
+distribution tests (7/5 positives keeps 24 total so the frozen builder passes), an
+absent/development skew refusal, direct `_authorized_query_cardinality` detail tests and
+the accepted contract set. tests/gate0/unit/test_authorized_local_d1_model_seam.py
+switches `ready` to `config_complete`, asserts `gate_open is False`, and adds
+test_model_preconditions_never_report_authorized.
+
+CMD: PYTHONPATH=src:experiments:scripts /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest tests/gate0/unit/test_authorized_local_d1_label_seams.py tests/gate0/unit/test_authorized_local_d1_model_seam.py -q
+RESULT: 11 failed, 48 passed (expected RED signature: ASSERTION_FAILURE + missing
+  `_authorized_query_cardinality` / missing `config_complete`)

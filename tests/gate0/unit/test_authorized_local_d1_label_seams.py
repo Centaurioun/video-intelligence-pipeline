@@ -404,3 +404,91 @@ def test_label_input_size_quota_fails_closed_before_json_parse(tmp_path, monkeyp
     with pytest.raises(AuthorizedLocalError) as excinfo:
         execution.load_editor_queries(path)
     assert excinfo.value.reason == "AUTHORIZED_LABEL_INPUT_TOO_LARGE"
+
+
+# ---------------------------------------------------------------------------
+# S7: prep-time query cardinality (contract A3: 32 eval = 24 positive + 8 absent,
+# 6 positives per family, 8 development; GATE_0_EXPERIMENT_CONTRACT.md)
+# ---------------------------------------------------------------------------
+
+def _skew_positive_families(*, appearance: int, visible: int) -> dict:
+    document = _queries_document()
+    kept = [row for row in document["queries"]
+            if not (row["split"] == "EVALUATION" and row["presence"] == "POSITIVE"
+                    and row["family"] in ("APPEARANCE", "VISIBLE_ACTION"))]
+    for family, count in (("APPEARANCE", appearance), ("VISIBLE_ACTION", visible)):
+        for index in range(count):
+            kept.append({"query_id": f"q_eval_{family.lower()}_{index}",
+                         "text": f"editor query {family} {index}", "family": family,
+                         "presence": "POSITIVE", "split": "EVALUATION"})
+    document["queries"] = kept
+    return document
+
+
+def _cardinality_rows(*, parents_per_family=6, absent=8, development=8) -> list[dict]:
+    rows = []
+    for family in FAMILIES:
+        for index in range(parents_per_family if not isinstance(parents_per_family, dict)
+                           else parents_per_family[family]):
+            rows.append({"family": family, "presence": "POSITIVE", "split": "EVALUATION"})
+    for _ in range(absent):
+        rows.append({"family": FAMILIES[0], "presence": "ABSENT", "split": "EVALUATION"})
+    for _ in range(development):
+        rows.append({"family": FAMILIES[0], "presence": "POSITIVE", "split": "DEVELOPMENT"})
+    return rows
+
+
+def test_prepare_rejects_family_positive_skew(tmp_path):
+    document = _skew_positive_families(appearance=7, visible=5)
+    with pytest.raises(AuthorizedLocalError) as excinfo:
+        _prepare(tmp_path, queries=document)
+    assert excinfo.value.reason == "AUTHORIZED_QUERY_CARDINALITY_INVALID"
+    assert "APPEARANCE" in excinfo.value.detail or "VISIBLE_ACTION" in excinfo.value.detail
+
+
+def test_prepare_rejects_absent_and_development_skew(tmp_path):
+    absent = _queries_document()
+    absent["queries"].append({"query_id": "q_eval_absent_extra", "text": "extra absent",
+                              "family": FAMILIES[0], "presence": "ABSENT",
+                              "split": "EVALUATION"})
+    with pytest.raises(ValueError):
+        _prepare(tmp_path, queries=absent)
+    development = _queries_document()
+    development["queries"].append({"query_id": "q_dev_extra", "text": "extra dev",
+                                   "family": FAMILIES[0], "presence": "POSITIVE",
+                                   "split": "DEVELOPMENT"})
+    with pytest.raises(ValueError):
+        _prepare(tmp_path, queries=development)
+
+
+def test_query_cardinality_guard_reports_precise_counts():
+    rows = _cardinality_rows(parents_per_family={
+        "APPEARANCE": 7, "VISIBLE_ACTION": 5,
+        "INTERACTION": 6, "SCENE_COMPOSITION_CAMERA_MOVEMENT": 6})
+    with pytest.raises(AuthorizedLocalError) as excinfo:
+        execution._authorized_query_cardinality(rows)
+    assert excinfo.value.reason == "AUTHORIZED_QUERY_CARDINALITY_INVALID"
+    assert "APPEARANCE POSITIVE 7 != 6" in excinfo.value.detail
+
+    with pytest.raises(AuthorizedLocalError) as excinfo:
+        execution._authorized_query_cardinality(_cardinality_rows(absent=9))
+    assert "EVALUATION ABSENT 9 != 8" in excinfo.value.detail
+
+    with pytest.raises(AuthorizedLocalError) as excinfo:
+        execution._authorized_query_cardinality(_cardinality_rows(development=9))
+    assert "DEVELOPMENT 9 != 8" in excinfo.value.detail
+
+
+def test_query_cardinality_guard_accepts_the_contract_set():
+    execution._authorized_query_cardinality(_cardinality_rows())
+
+
+def test_prepare_accepts_contract_cardinality(tmp_path):
+    projection = _prepare(tmp_path)
+    payloads = [record["payload"] for record in projection["queries"]]
+    assert len(payloads) == 40
+    assert sum(p["split"] == "EVALUATION" and p["presence"] == "POSITIVE"
+               for p in payloads) == 24
+    assert sum(p["split"] == "EVALUATION" and p["presence"] == "ABSENT"
+               for p in payloads) == 8
+    assert sum(p["split"] == "DEVELOPMENT" for p in payloads) == 8

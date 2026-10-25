@@ -106,7 +106,8 @@ def test_no_model_libraries_are_imported():
 
 def test_model_preconditions_report_placeholders_as_blockers(hostile_environment):
     result = execution.model_preconditions(_default_config())
-    assert result["ready"] is False
+    assert result["config_complete"] is False
+    assert result["gate_open"] is False
     assert result["model_identity"] == "NOT_OBSERVED"
     assert result["weights_digest"] is None
     assert result["processor_digest"] == "0" * 64
@@ -131,7 +132,8 @@ def test_model_preconditions_are_deterministic_and_do_not_mutate_config(hostile_
     second = execution.model_preconditions(config)
     assert first == second
     assert json.dumps(config, sort_keys=True) == before
-    assert first["ready"] is True
+    assert first["config_complete"] is True
+    assert first["gate_open"] is False
     assert first["blockers"] == ()
     assert first["model_identity"] == "siglip-base-patch16-384"
     assert first["weights_digest"] == "a" * 64
@@ -150,7 +152,8 @@ def test_model_preconditions_isolated_blockers(field, blocker, hostile_environme
     config = _complete_model_config()
     config["model"][field] = None if field != "dimension" else 0
     result = execution.model_preconditions(config)
-    assert result["ready"] is False
+    assert result["config_complete"] is False
+    assert result["gate_open"] is False
     assert blocker in result["blockers"]
 
 
@@ -247,3 +250,17 @@ def test_deferred_siglip_seam_never_calls_local_adapter_load_cpu(hostile_environ
         seam.load()
     assert calls == []
     assert "transformers" not in sys.modules
+
+
+# ---------------------------------------------------------------------------
+# S7: config completeness is not authorization
+# ---------------------------------------------------------------------------
+
+def test_model_preconditions_never_report_authorized(hostile_environment):
+    for config in (_default_config(), _complete_model_config()):
+        result = execution.model_preconditions(config)
+        assert "ready" not in result
+        assert result["gate_open"] is False
+        assert execution.authorized_local_execution_gate_open(config) is False
+        capability = execution.decoder_capability(config=config)
+        assert capability["status"] == "BLOCKED_PREREQUISITE"
