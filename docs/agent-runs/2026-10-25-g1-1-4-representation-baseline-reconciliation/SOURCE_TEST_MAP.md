@@ -11,15 +11,15 @@ otherwise. Paths are repository-relative. This map exists so the reconciliation'
 | Symbol / file | Lines | What it does | Status |
 | --- | --- | --- | --- |
 | `experiments/persistent_local_index/model_profile.py` — `_PROFILE_SPECS` | `:16-26` | Exactly three closed profile ids: `vip-v1-siglip-base-224`, `vip-v2-siglip2-base-224`, `vip-v2-siglip2-so400m-384` | IMPLEMENTED |
-| `model_profile.py` — `ModelProfile` dataclass | `:46-71` | Immutable profile: model id, revision, weights digest, processor assets, image size, patch size, dim, dtype, normalization, device backend, precision policy, text contract, loader family | IMPLEMENTED |
-| `model_profile.py` — `validate_model_profile` | `:73-162` | Rejects unknown family/loader, non-40-hex revision, non-64-hex digest, invalid dim, unsupported V1 representation policy, malformed asset map | IMPLEMENTED |
+| `model_profile.py` — `ModelProfile` dataclass | `:46-66` | Immutable profile: model id, revision, weights digest, processor assets, image size, patch size, dim, dtype, normalization, device backend, precision policy, text contract, loader family | IMPLEMENTED |
+| `model_profile.py` — `validate_model_profile` | `:73-161` | Rejects unknown family/loader, non-40-hex revision, non-64-hex digest, invalid dim, unsupported V1 representation policy, malformed asset map | IMPLEMENTED |
 | `model_profile.py` — `_TEXT_CONTRACT_IDENTITIES` | `:38-42` | V1 `padding=max_length`; both V2 ids literally `"<profile>:text-synthetic:v1"` | SYNTHETIC (V2) |
 | `model_profile.py` — `_effective_image_preprocessing_digest` | `:164-182` | V1 digest raw byte-for-byte; V2 hashes identity mapping `vip-model-profile-semantic-identity-v1` + profile id + digest + device + precision | IMPLEMENTED |
 | `model_profile.py` — `profile_semantic_space` | `:185-198` | Maps a validated profile to the persisted 9-field `SemanticSpace` | IMPLEMENTED |
 | `model_profile.py` — `profile_row_width_bytes` | `:201-204` | `embedding_dim * 4` (3072 / 4608) | IMPLEMENTED |
 | `model_space.py` — `SemanticSpace` | `:52-64` | 9 frozen identity fields; space id is a pure function of them | FROZEN CONTRACT |
 | `model_space.py` — `semantic_space_id` | `:139-141` | `sha256(canonical_json(asdict(space)))` | IMPLEMENTED |
-| `model_space.py` — `digest_processor_assets` | `:107-124` | Aggregate over six required processor assets | IMPLEMENTED |
+| `model_space.py` — `digest_processor_assets` | `:107-123` | Aggregate over six required processor assets | IMPLEMENTED |
 | `model_space.py` — `digest_image_preprocessing_assets` | `:126-131` | Image-preprocessing identity digest | IMPLEMENTED |
 | `model_space.py` — `TEXT_PREPROCESSING_CONTRACT` / `EMBEDDING_DIM` | `:32` / `:34-36` | V1 text contract; V1 default dimension/dtype/normalization | V1 POLICY |
 | `model_space.py` — `build_generation_spec` | `:168-…` | Builds the committed generation spec from a `SemanticSpace` | IMPLEMENTED |
@@ -39,8 +39,8 @@ otherwise. Paths are repository-relative. This map exists so the reconciliation'
 | Symbol / file | Lines | What it does | Status |
 | --- | --- | --- | --- |
 | `experiments/persistent_local_index/search.py` — `open_generation_for_query` | `:421-…` | Query-open; calls `require_committed_geometry(..., live_spec.space.embedding_dim * 4)` at `:457-459`; manifest-ahead and short-file refusals `:461-471` | IMPLEMENTED (PR #160) |
-| `search.py` — committed-prefix read | `:473-474`, `:482-485`, `:582-585` | Live width derived `:473-474`; memmap at exact shape `(committed_rows, columns)` `:482-485`; query-dimension re-check `:582-585` | IMPLEMENTED |
-| `src/vip_fvs/semantic_index.py` / `src/vip_fvs/coordinator.py` | `:46`,`:52` / `:168`,`:201` | Index/query consume the checked runtime's embedders, not globals | VERIFIED_NO_CHANGE |
+| `search.py` — committed-prefix read | `:473-474`, `:483-485`, `:582-586` | Live width derived `:473-474`; committed-prefix read block `:483-485` (opened `:483`, `np.memmap` `:485`); query-dimension re-check block `:582-586` | IMPLEMENTED |
+| `src/vip_fvs/semantic_index.py` / `src/vip_fvs/coordinator.py` | `:46`,`:52` / `:168`,`:201` | `coordinator.py:168`,`:201` bind index/query to the checked runtime's embedders rather than globals; the `semantic_index.py:46`,`:52` lines are one-line delegations to that runtime | VERIFIED_NO_CHANGE |
 
 ## 4. V2 session source boundary (no authentic runtime)
 
@@ -48,7 +48,7 @@ otherwise. Paths are repository-relative. This map exists so the reconciliation'
 | --- | --- | --- | --- |
 | `experiments/persistent_local_index/siglip2_native.py` — module docstring/imports | `:1-26` | Declares source-only scope; imports only stdlib + numpy + `model_profile`; no torch/transformers | IMPLEMENTED |
 | `siglip2_native.py` — `AUTHENTIC_SESSION_REQUIREMENTS` | `:39-48` | Eight-item acceptance checklist (tokenizer ids, preprocessing binding, pooling, precision, device, offline flags, before/after digest binding); inert data, not enforcement | ACCEPTANCE CHECKLIST |
-| `siglip2_native.py` — `create_adapter` | `:88-109` | Injected-factory adapter for synthetic sessions; rejects non-`siglip2` profile (`SIGLIP2_PROFILE_REQUIRED`) | IMPLEMENTED |
+| `siglip2_native.py` — `create_adapter` | `:88-102` | Injected-factory adapter for synthetic sessions; rejects non-`siglip2` profile (`SIGLIP2_PROFILE_REQUIRED`) | IMPLEMENTED |
 | `siglip2_native.py` — `Siglip2Session` Protocol | `:111-…` | `profile`, `runtime_identity`, `authentic`, `encode_image_paths`, `encode_texts` | IMPLEMENTED |
 | `siglip2_native.py` — `open_siglip2_session` | `:167-229` | Validates profile/root/device; no default loader (`SIGLIP2_AUTHENTIC_RUNTIME_UNAVAILABLE:source_only_loader_required`, `:200-203`); `authentic=True` refused (`SIGLIP2_AUTHENTIC_HANDOFF_REQUIRES_NATIVE_ACCEPTANCE`, `:223-226`) | IMPLEMENTED |
 | `siglip2_native.py` — device map | `:28-32`, `:158-164` | Profile-declared device; no silent CPU fallback | IMPLEMENTED (source) |
@@ -68,7 +68,7 @@ otherwise. Paths are repository-relative. This map exists so the reconciliation'
 | `experiments/persistent_local_index/local_model.py` — `LocalModelSpec` / `validate_local_model` | `:25` / `:100-147` | V1 model root validation, digest and revision checks | IMPLEMENTED |
 | `local_model.py` — `open_local_model` / `_load_runtime` | `:150-165` / `:177-185` | Loads only via injected loader; compat API always raises `LOCAL_MODEL_RUNTIME_UNAVAILABLE` | IMPLEMENTED |
 | `experiments/persistent_local_index/embedding.py` — `load_session` | `:82-109` | Verifies checkpoint SHA-256 before load; explicit MPS with no silent CPU fallback | IMPLEMENTED (V1) |
-| `embedding.py` — `build_fake_profile_runtime` | `:152-197` | Synthetic vectors + `runtime_identity = vip-profile-fake/v1:<profile_id>`, `fake=True` | SYNTHETIC |
+| `embedding.py` — `build_fake_profile_runtime` | `:152-196` | Synthetic vectors + `runtime_identity = vip-profile-fake/v1:<profile_id>`, `fake=True` | SYNTHETIC |
 
 ## 6. Test map
 
@@ -77,7 +77,7 @@ otherwise. Paths are repository-relative. This map exists so the reconciliation'
 | `experiments/persistent_local_index/tests/test_read_geometry_refusal.py` | 8 | `:106` memmap rows/bytes disagreement; `:128` 1152 wider rows; `:152` query-open disagreement; `:178` query-open 1152; `:205` negative committed counts; `:227` valid 768 exact prefix; `:256` valid 1152 exact prefix; `:282` empty generation | PASS (PR #160 `8bfa4b54e`, `53d2872cd`) |
 | `experiments/persistent_local_index/tests/test_siglip2_session.py` | 26 | No default loader (`:135`), non-siglip2 profile (`:167`), relative/missing root, device disagreement, non-callable loader, incomplete session, missing identity, authentic refusal, profile declaration mismatch | PASS (PR #160 `4815ff0ce`) |
 | `experiments/persistent_local_index/tests/test_siglip2_native.py` | 15 | Pre-existing synthetic adapter contract (T4-SYN) | PASS |
-| `experiments/persistent_local_index/tests/test_model_profile.py` | 42 | `:19-72` authentic V1 identity fixture (V1 branch `:28-72`); `:100` V1 space recreation = `3840a0f4…`; `:127` V1 vs V2-Base 768 never match; V2 fixtures are synthetic placeholders | PASS |
+| `experiments/persistent_local_index/tests/test_model_profile.py` | 42 | `:19-97` `_profile` fixture (V1 branch `:28-53`; V2 synthetic branch `:54-97`); `:100` V1 space recreation node = `3840a0f4…` (space-id equality assertion at `:124`); `:127` V1 vs V2-Base 768 never match (non-equality assertion at `:131`); V2 fixtures are synthetic placeholders | PASS |
 | `experiments/persistent_local_index/tests/test_storage.py` | 33 | Committed-geometry invariant incl. `:534`,`:551`,`:568`,`:588` | PASS |
 | `experiments/persistent_local_index/tests/test_search.py` | 28 | Query-open and search behavior | PASS |
 | `experiments/persistent_local_index/tests/test_indexer.py` | (suite) | `:76` 1152-D indexing uses profile-derived row geometry | PASS |

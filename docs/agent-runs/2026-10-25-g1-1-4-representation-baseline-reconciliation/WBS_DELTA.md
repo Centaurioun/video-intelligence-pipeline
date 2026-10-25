@@ -11,6 +11,13 @@ is applied automatically, and none of it changes authority, contracts, or Gate s
 - Applying packet: **P-C (docs-only WBS reconcile)**, which may write only the WBS file. It should
   cite this reconciliation's **merge commit** plus the immutable SHAs below. It must not touch
   `main`, Gate-0 files, frozen contracts, or the Owner backup.
+- **Live-main re-anchoring (2026-10-25):** the WBS advanced after the target base
+  (`d38d5a9f…` at `eaa90f3b…`; blob `c4c0022e…` at `1cf13a3ff…`, `+12/−3` via commits
+  `80fdcb774`, `2dc73b675`, `32036d83a`). Gate-1 line offsets at current `main` are **+6**
+  (`:126`→`:132`, `:127`→`:133`, `:128`→`:134`, `:129`→`:135`, `:133-135`→`:139-141`,
+  `:136-137`→`:142-143`, `:138-141`→`:144-147`, `:142-144`→`:148-150`); the checkmark-policy
+  line `:339` is `:348` at main. Apply D1–D10 against the current WBS text, not blind line
+  numbers.
 
 **Citation convention:** line numbers refer to the base commit above. Full paths are used on first mention; a bare `model_profile.py`, `model_space.py`, `storage.py`, `search.py`, `indexer.py`, `siglip2_native.py`, `embedding.py` or `local_model.py` refers to `experiments/persistent_local_index/<name>`; a bare `cli.py`, `local_semantic.py` or `retrieval_adapter.py` refers to `src/vip_fvs/<name>`; bare test filenames refer to the directory given for them in `SOURCE_TEST_MAP.md`. The 40-hex value `7fd15f0689c79d79e38b1c2e2e2370a7bf2761ed` is a model revision, not a Git commit.
 
@@ -59,7 +66,8 @@ Proposed replacement (three lines, because the current line conjoins three indep
     `docs/INDEX.md:53`.
   - [x] Verify local model/runtime provenance at bounded scope. Evidence: pilot receipt
     `docs/agent-runs/run-20260921-local-semantic-real-pilot/normalized-results.json` (identity,
-    MPS, 59 rows × 768-D, generation `648dd739…`); `03_V1_BASELINE_SNAPSHOT.md:150` (byte-identical
+    MPS, 59 rows (`index.rows`; the 768-D width is from `model_space.py:34`/`owner-review-packet.md:32`,
+    not a field of this JSON), generation `648dd739…`); `03_V1_BASELINE_SNAPSHOT.md:150` (byte-identical
     surface), `:152` (pilot identity), `:158` (post-adoption receipts); artifact-identity content
     `f8361c9ba39b924d8e41f7653289e9b57e9ff443` (review `989c1bc6923833a11cfd11b7b756ef1f4ffbe192`,
     `ACCEPT`) and bounded native runtime content `7356a1ee3ea2778ea1485c6c66f5cc9bc4a60672`
@@ -98,8 +106,9 @@ Current ends with: `Evidence: merged PR #160; native Task 4/5 exception still PR
 Proposed: cite PR #160 merge `226cd3efa3fba35011d68553914fcb26316fd460` + `GATE3_CLI_HANDOFF.md` at
 `4815ff0ce401f9d21d9a02ba92f9e8ad8fd7fff6` + ADR-0002 statuses verbatim (base `ACCEPTED`, Amendment 1
 `PROPOSED_…NOT AUTHORIZED`, Adopted Amendment 2 `…NOT_AUTHORIZED_FOR_EXECUTION`, native Task-4/5
-exception `PROPOSED_NOT_ADOPTED`, Amendment 3 merged at `dab471b7…` without execution grant) + this
-report §8.
+exception `PROPOSED_NOT_ADOPTED`, Amendment 3/T9-SYN — a **separate H3 instrument, not part of
+Amendment 2** — merged at `dab471b7…` without execution grant and with the pre-adoption
+`PREPARED_FOR_EXACT_OWNER_ADOPTION` mismatch explicit) + this report §8.
 
 ### D5 — `:133-135` G1.2.1 citation hardening
 
@@ -128,9 +137,13 @@ Proposed: add `226cd3efa…` / `4815ff0ce401f9d21d9a02ba92f9e8ad8fd7fff6`;
 
 Current second sub-bullet is `[ ] Specify authentic tokenizer/processor/pooling, model identity,
 precision, device and failure semantics.` Proposed: append "PARTIAL — source seams exist
-(`AUTHENTIC_SESSION_REQUIREMENTS`, `siglip2_native.py:39-48`; precision ids
-`model_profile.py:29-36`; device map `:28-32`), but the contract is inert and BOS/EOS `49406`/`49407`
-remain unresolved."
+  (`AUTHENTIC_SESSION_REQUIREMENTS`, `siglip2_native.py:39-48`; precision ids
+  `model_profile.py:32-37`; device map `siglip2_native.py:28-32`), but the contract is inert and the
+  tokenizer contract is unresolved: the recorded special IDs `49406`/`49407` sit against a
+  historical `0..31999` warning
+  (`docs/superpowers/specs/2026-10-09-vip-v2-siglip2-integration-design.md:112`) and repository
+  records of `vocab_size=256000` (`12_V2_BASE_TO_SO400M_RUNBOOK.md:17`,
+  `20_EXTERNAL_EVIDENCE_AND_SOURCE_PACK.md:202`); no fixture declares a vocabulary range."
 
 ### D9 — `:143` note the existing synthetic seam
 
@@ -142,12 +155,14 @@ V2 branch does not exist (`cli.py:689-706`)."
 ### D10 — new gap note under G1.2.4 `:144`
 
 Proposed: append "V2 half NOT_OBSERVED: planned refusal test
-`test_rejected_source_does_not_open_v2_model` is absent repo-wide; V1 source-check ordering exists at
-`cli.py:689-706`."
+`test_rejected_source_does_not_open_v2_model` has no test definition or file (the identifier appears
+only at `GATE3_CLI_HANDOFF.md:81`,`:98` and the migration plan `:38`,`:145`); V1 source-check
+ordering exists at `cli.py:689-706`."
 
 ## 2. Deltas that are NOT proposed (evidence does not support a flip)
 
-Do **not** check `:138` (G1.2.3), `:139`, `:142`, `:143`, `:144`, or any G1.3/G1.4 row:
+Do **not** check the G1.2.3 heading `:138` or its unchecked task rows `:139`/`:140`, nor `:142`,
+`:143`, `:144`, or any G1.3/G1.4 row:
 
 - `:139` native adapter completion is blocked by the unadopted native Task-4/5 exception and Gate B
   `NO_GO_BLOCKED`.
