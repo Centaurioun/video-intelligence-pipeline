@@ -35,7 +35,7 @@ jobs:
       - name: Install existing project Gate-2 test prerequisites
         run: |
           python -m pip install -r requirements/gate0.lock
-          python -m pip install jsonschema==4.26.0
+          python -m pip install 'jsonschema==4.26.0' 'numpy>=2.3,<3' 'pillow>=11.1,<13'
       - name: Validate frozen synthetic carriers, narrative erratum and full Gate-2 tests
         env:
           PYTHONPATH: src:experiments:scripts
