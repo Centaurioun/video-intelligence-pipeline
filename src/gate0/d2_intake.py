@@ -9,6 +9,11 @@ declared corpus/media path.  Only files that resolve (symlinks included) inside
 the package directory are read at all.  The package it consumes contains
 identifiers, digests, declared values and evidence references only.
 
+Evidence vocabulary: this report describes **input attestation state**, never an
+assertion-level evidence class. The only canonical assertion evidence classes
+remain MEASURED, MATCHED, VISUALLY_OBSERVED, AUDIO_OBSERVED and
+EDITORIAL_INFERENCE. These are not populated or strengthened by this tool.
+
 State semantics (checklist Part C, implemented faithfully):
 
 * ``NOT_OBSERVED`` -- the row requires human judgement or a post-run outcome and
@@ -63,8 +68,8 @@ RULE_EVIDENCE = "EVIDENCE"
 RULE_RULING = "RULING"
 RULE_OBSERVATION = "OBSERVATION"
 
-EVIDENCE_SYNTHETIC = "SYNTHETIC_FIXTURE"
-EVIDENCE_DECLARED = "DECLARED_NOT_AUTHENTICATED"
+ATTESTATION_SYNTHETIC = "SYNTHETIC_FIXTURE"
+ATTESTATION_DECLARED = "DECLARED_NOT_AUTHENTICATED"
 AUTHENTICITY_DECLARED = "DECLARED_NOT_AUTHENTICATED"
 
 D2_REASON_SYNTHETIC = "SYNTHETIC_EVIDENCE_CANNOT_VERIFY"
@@ -955,7 +960,7 @@ class D2FieldResult:
 class D2IntakeReport:
     package_id: str
     package_digest: str
-    evidence_class: str
+    attestation_state: str
     authenticity: str
     owner_approval_claimed: bool
     execution_authorized: bool
@@ -974,7 +979,7 @@ class D2IntakeReport:
             ),
             "package_id": self.package_id,
             "package_digest": self.package_digest,
-            "evidence_class": self.evidence_class,
+            "attestation_state": self.attestation_state,
             "authenticity": self.authenticity,
             "owner_approval_claimed": self.owner_approval_claimed,
             "execution_authorized": self.execution_authorized,
@@ -1069,7 +1074,7 @@ def evaluate_d2_package(package_dir: str | Path) -> D2IntakeReport:
     return D2IntakeReport(
         package_id=package.package_id,
         package_digest=package.package_digest,
-        evidence_class=EVIDENCE_SYNTHETIC if package.fixture else EVIDENCE_DECLARED,
+        attestation_state=ATTESTATION_SYNTHETIC if package.fixture else ATTESTATION_DECLARED,
         authenticity=AUTHENTICITY_DECLARED,
         owner_approval_claimed=False,
         execution_authorized=False,
@@ -1094,7 +1099,7 @@ def render_report_markdown(report: D2IntakeReport) -> str:
         "",
         f"- Package: `{report.package_id}`",
         f"- Package digest: `{report.package_digest}`",
-        f"- Evidence class: `{report.evidence_class}`",
+        f"- Input attestation state: `{report.attestation_state}`",
         f"- Authenticity: `{report.authenticity}`",
         f"- Owner approval claimed: `{'true' if report.owner_approval_claimed else 'false'}`",
         f"- Execution authorized: `{'true' if report.execution_authorized else 'false'}`",
