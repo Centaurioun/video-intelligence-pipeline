@@ -41,7 +41,11 @@ printf '%-11s %-5s %-6s %-3s %-7s %-7s %-18s %s\n' SHA SLICE KIND RC PASSED FAIL
 for sha in $(git rev-list --reverse --topo-order "$BASE..HEAD"); do
   subject="$(git log -1 --format=%s "$sha")"
   slice=""; kind=""; files=""
+  # NOTE: S10 must precede S1 — the S1 glob would otherwise match
+  # "RED - S10"/"GREEN - S10" first.
   case "$subject" in
+    *"RED - S10"*)  slice=S10; kind=RED;  files="$S10_FILES" ;;
+    *"GREEN - S10"*) slice=S10; kind=GREEN; files="$S10_FILES" ;;
     *"RED - S1"*)   slice=S1; kind=RED;   files="$S1_FILES" ;;
     *"GREEN - S1"*) slice=S1; kind=GREEN; files="$S1_FILES" ;;
     *"RED - S2"*)   slice=S2; kind=RED;   files="$S2_FILES" ;;
@@ -60,8 +64,6 @@ for sha in $(git rev-list --reverse --topo-order "$BASE..HEAD"); do
     *"GREEN - S8"*) slice=S8; kind=GREEN; files="$S8_FILES" ;;
     *"RED - S9"*)   slice=S9; kind=RED;   files="$S9_FILES" ;;
     *"GREEN - S9"*) slice=S9; kind=GREEN; files="$S9_FILES" ;;
-    *"RED - S10"*)  slice=S10; kind=RED;  files="$S10_FILES" ;;
-    *"GREEN - S10"*) slice=S10; kind=GREEN; files="$S10_FILES" ;;
     *) continue ;;
   esac
   git checkout -q --detach "$sha" || { echo "FATAL: checkout $sha failed" >&2; exit 2; }
