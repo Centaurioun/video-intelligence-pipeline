@@ -2,7 +2,11 @@
 
 **Scope:** development-only, model-free / protected-media-free regression checks. This document does **not** authorize real archive execution, model downloads, provider calls, production editing, or Gate promotion.
 
-GitHub Actions workflow: [`python-synthetic-smoke.yml`](../../.github/workflows/python-synthetic-smoke.yml).
+GitHub Actions workflows:
+
+- [`python-synthetic-smoke.yml`](../../.github/workflows/python-synthetic-smoke.yml) — the selected smoke subset summarized below.
+- [`gate0-d1-integrated-regressions.yml`](../../.github/workflows/gate0-d1-integrated-regressions.yml) — targeted D-1 A/B/C and frozen Gate-0 synthetic contract regressions.
+- [`gate0-broad-synthetic-regressions.yml`](../../.github/workflows/gate0-broad-synthetic-regressions.yml) — the complete `tests/gate0` selection (the broad Gate-0 regression surface). It installs only the already locked Gate-0 test prerequisites and pre-flights the frozen historical Git objects with `git cat-file -e`, so a checkout without preserved history fails loudly instead of surfacing as an opaque test error.
 
 - **CI interpreter matrix:** CPython **3.11** and **3.14** (Ubuntu GitHub-hosted runner).
 - **Dependency inputs:** `requirements/gate0.lock` pins `pytest==8.3.3`; smoke workflow additionally installs `jsonschema==4.26.0` and `numpy>=2.3,<3` / `pillow>=11.1,<13` (VIP-FVS and persistent-index import graph). Neither downloads models or archive media.

@@ -1,0 +1,73 @@
+name: Gate-0 broad synthetic regressions (3.11 / 3.14)
+
+# Broad Gate-0 regression surface. The existing Gate-0 workflows cover the
+# targeted D-1 A/B/C lane and a synthetic smoke subset; this workflow runs the
+# complete Gate-0 test selection so broad regressions cannot pass unnoticed.
+#
+# Checkout depth is load-bearing: the frozen Gate-0 evidence tests read exact
+# historical Git objects that are reachable only through the preserved archive
+# history ref `archive/history/branch-preservation-v3-20261008`, never from a
+# shallow or single-branch checkout of `main`. A shallow checkout makes those
+# tests fail with `git cat-file`/`git show` exit status 128.
+#
+# No new external dependency is introduced: the step installs only the already
+# locked Gate-0 test prerequisites recorded in `requirements/gate0.lock` plus
+# the exact versions already used by the other Gate-0 workflows.
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: gate0-broad-regressions-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  gate0-broad:
+    name: Gate-0 broad synthetic suite / Python ${{ matrix.python-version }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ['3.11', '3.14']
+
+    steps:
+      - name: Check out the repository with complete preserved history
+        uses: actions/checkout@v4
+        with:
+          # Full history (all branches, including the preserved archive history
+          # ref) is required by the frozen historical-object evidence tests.
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+          cache-dependency-path: requirements/gate0.lock
+
+      - name: Install test prerequisites only (no model assets)
+        run: |
+          python -m pip install -r requirements/gate0.lock
+          python -m pip install 'jsonschema==4.26.0' 'numpy>=2.3,<3' 'pillow>=11.1,<13'
+
+      - name: Verify preserved-history evidence objects are present
+        run: |
+          set -euo pipefail
+          # These two frozen objects are read by the Gate-0 evidence tests. They
+          # are reachable only from the preserved archive history ref, so this
+          # check fails loudly (instead of surfacing as an opaque pytest error)
+          # if a future checkout configuration stops fetching that ref.
+          git cat-file -e d3d7a4611e375317e651049bceb345fe0d879744
+          git cat-file -e bf7e68e856cc64ddc5ca86be8172331320f77e74
+
+      - name: Run the complete broad Gate-0 synthetic suite
+        env:
+          PYTHONPATH: src:experiments:scripts
+        run: |
+          python -m pytest -q tests/gate0
