@@ -22,7 +22,9 @@
 > fixture-cost range and bound margin, the §3A preview-invocation fixture-digest
 > scope, the §5 RED-phase evidence-class caveat and regression count, the §2
 > identity-digest "by construction" scope, and the §10 artifact-payload bytes were
-> transcribed from an invocation whose bundle was never committed. They are corrected in place below from the
+> derived from an earlier invocation whose bundle was never committed (the §2 and §5
+> items are scope/wording clarifications, not transcribed numbers). They are corrected
+> in place below from the
 > committed digest-bound carriers: `evidence/run-v2/receipt.json`,
 > `evidence/run-v2-confirmation/receipt.json`, and the nine raw
 > `evidence/*.raw.json` carriers per run, all 28 files verifying against

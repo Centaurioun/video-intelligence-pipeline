@@ -77,11 +77,10 @@ Commit `53d8a3c1d` ("rebind executed synthetic evidence to the current code head
 regenerated both bundles at `4453430a9` and rewrote the report's numeric tables from an
 **earlier invocation whose bundle was never committed**. `git log --all -S '187.3550'
 -- '*/evidence/*'` is empty, and a direct search of the committed evidence tree finds
-nothing: no committed carrier contains the report's values. The literal survives only in
-documents that quote the stale report — the `53d8a3c1d` report and commit message, the
-later independent-audit memo at `73f2af2bb`, the preserved superseded table in the
-corrected report, and this reconciliation record — never as committed measurement
-evidence. The commit message repeated the same stale profile, so the defect propagated
+nothing: no committed carrier contains the report's values. The literal also appears in
+documents that quote the stale report — for example the `53d8a3c1d` report and commit
+message, the later audit packet at `73f2af2bb`, and the preserved superseded table in the
+corrected report — but never as committed measurement evidence. The commit message repeated the same stale profile, so the defect propagated
 into the headline evidence narrative as well.
 
 **Phase 3 — hypothesis.** The report's numbers were produced from a run instance other
