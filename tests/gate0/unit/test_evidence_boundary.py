@@ -1296,6 +1296,16 @@ def test_seal_n4b_builds_exact_additive_tree(n4a_lineage, monkeypatch):
     assert seen == [result.transient_application]
     from gate0.feasibility import macos_stage_b_evidence_git as seal_git
     assert seal_git.commit_parent(sealed.commit_sha) == n4a_lineage["anchor"].commit_sha
+    inherited = seal_mod._tree_entries(n4a_lineage["anchor"].commit_sha)
+    committed = seal_mod._tree_entries(sealed.commit_sha)
+    inherited_map = {name: (mode, oid) for name, mode, oid in inherited}
+    committed_map = {name: (mode, oid) for name, mode, oid in committed}
+    expected_s9 = {f"S9/{name}" for name in (
+        "executable-code-region.bin", "Info.plist", "CodeResources", "superblob-index.bin",
+        "CodeDirectory", "Entitlements.blob", "DER-Entitlements.blob", "identity.json")}
+    assert {name for name, _, _ in committed} == set(inherited_map) | expected_s9
+    assert all(committed_map[name] == entry for name, entry in inherited_map.items())
+    assert all(committed_map[name][0] == "100644" for name in expected_s9)
     expected = (
         result.n4b_handoff.projection.executable_code_region_bytes,
         result.n4b_handoff.projection.info_plist_bytes,
@@ -1308,6 +1318,38 @@ def test_seal_n4b_builds_exact_additive_tree(n4a_lineage, monkeypatch):
     )
     for path, data in zip(sealed.projection_members, expected):
         assert seal_git.read_blob_at(sealed.commit_sha, path) == data
+    identity = seal_git.read_blob_at(sealed.commit_sha, "S9/identity.json")
+    assert sealed.commit_sha.encode("ascii") not in identity
+    assert sealed.tree_sha.encode("ascii") not in identity
+
+
+def test_refused_n4b_anchor_mismatch_leaves_no_partial_b(n4a_lineage, monkeypatch):
+    boundary, seal_mod, result = _produce_registered_n4a_handoff(n4a_lineage, monkeypatch)
+    before_refs = subprocess.run(
+        ("git", "show-ref"), cwd=n4a_lineage["root"], check=True,
+        stdout=subprocess.PIPE, text=True,
+    ).stdout
+    git_calls = []
+    original_git_input = seal_mod._git_input
+
+    def record_git_input(argv, input_bytes=None):
+        git_calls.append(argv)
+        return original_git_input(argv, input_bytes)
+
+    monkeypatch.setattr(seal_mod, "_git_input", record_git_input)
+    mismatched_s7 = replace(n4a_lineage["anchor"], parent_commit_sha="0" * 40)
+    with pytest.raises(EvidenceDagError, match="S7 anchor does not match"):
+        seal_mod.seal_n4b(mismatched_s7, result.n4b_handoff)
+    assert git_calls == []
+    after_refs = subprocess.run(
+        ("git", "show-ref"), cwd=n4a_lineage["root"], check=True,
+        stdout=subprocess.PIPE, text=True,
+    ).stdout
+    assert after_refs == before_refs
+    assert not any("N4B additive seal" in line for line in subprocess.run(
+        ("git", "log", "--all", "--format=%s"), cwd=n4a_lineage["root"], check=True,
+        stdout=subprocess.PIPE, text=True,
+    ).stdout.splitlines())
 
 
 def _produce_registered_n4a_handoff(n4a_lineage, monkeypatch):
