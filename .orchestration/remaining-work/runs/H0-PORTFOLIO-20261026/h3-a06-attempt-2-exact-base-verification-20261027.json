@@ -1,0 +1,107 @@
+{
+  "schema_version": "h0-h3-a06-exact-base-verification.v1",
+  "run_id": "H0-PORTFOLIO-20261026",
+  "task_id": "H3-A06",
+  "attempt": 2,
+  "observed_at": "2026-10-27",
+  "status": "VERIFIED_EXACT_BASE_TEST_COVERAGE",
+  "native_thread_reconciliation": {
+    "thread_id": "01a17990-31c5-70d3-b8c7-0ca9e6473630",
+    "host_id": "local",
+    "project_id": "1c15c3b9-5df2-46fb-9d3b-285b8c2189ee",
+    "terminal_status": "notLoaded; latest turn completed",
+    "prior_attempt_commit": "bbdc07bfaff875fb5d047e177d19708407789117",
+    "prior_attempt_parent": "011bf10315372cc59c6b74af73e2aecd7aa1d22e",
+    "finding": "The prior worktree's parent was not the required H3-A05 candidate cd639b0bfbea7ad3bc1c0fee42f8113f8cda3d44. Its tree differed from that candidate only by the projection-fallback regression test; the prior worktree and branch were preserved."
+  },
+  "authority_and_contract": {
+    "launch_overlay": ".orchestration/remaining-work/runs/H0-PORTFOLIO-20261026/H3-A06-launch-overlay-attempt-1.json",
+    "launch_overlay_sha256": "d3f42915eec656995deee00c7803bbacc50e29d959d10da9c59abc67e3144b8a",
+    "frozen_core": "h3-a06-core-v1.0.0",
+    "frozen_core_sha256": "4d716726a0861332d0bc21b24b36692a0a48d8d1e8adf22df28abfb3ae9277e9",
+    "metadata_sha256": "55ad49ebfb57191265b2301dbe70fd0b197ff397527dae7ac9e877871bbb2dca",
+    "owner_authorization": "docs/agent-runs/run-20261003-gate0-successor-authority-v1/owner-implementation-authorization.json",
+    "owner_authorization_sha256": "ce17ee6c3bc4952c48c308fbf6789a0a20bb329674e120c3b4e84c4aadecb6f6",
+    "scope": "Task-9 test-only coverage for no_projection_or_primitive_byte_fallback; product source unchanged",
+    "consumed_contracts": {
+      "canonical_contracts": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b",
+      "gate0_rev18_plan_v7": "aad90adfedd616eee25b8302ce4f937130462bd6",
+      "gate0_projection_successor_spec": "d3d7a4611e375317e651049bceb345fe0d879744",
+      "gate0_projection_successor_plan": "5770a349b2b052e201d9c49b78092cb41bb38d39",
+      "gate0_task4_successor_amendment": "bb2a6ccb28ce6a09f3e6aa2481f20faa54d63d96"
+    },
+    "hard_build_dependency": {
+      "task_id": "H3-A05",
+      "candidate_sha": "cd639b0bfbea7ad3bc1c0fee42f8113f8cda3d44",
+      "candidate_tree": "190fde970341417fb7216280152a29df965591fe",
+      "state": "VERIFIED"
+    }
+  },
+  "candidate": {
+    "branch": "codex/h3-a06-exact-base-attempt-2-20261027",
+    "worktree": "/Users/yusuf/.codex/worktrees/h3-a06-exact-base-20261027/video-intelligence-pipeline",
+    "base_sha": "cd639b0bfbea7ad3bc1c0fee42f8113f8cda3d44",
+    "base_tree": "190fde970341417fb7216280152a29df965591fe",
+    "commit_sha": "a59ce92a2813c5db804697c8be0f4b0234250a13",
+    "tree": "f6c646fff266618cc8d0f358654fa70aa0cd7130",
+    "signature": "SSH signature verified locally with temporary allowed-signers file",
+    "changed_paths": [
+      "tests/gate0/unit/test_evidence_boundary.py"
+    ],
+    "test_file_sha256": "9563a005beac54b30ed501278cb9e95a14a6477ee9cb86fe8863f7bcb3b0fbd4",
+    "test_description": "Missing explicit projection is refused while the compatibility primitive accessor is poisoned; the test asserts no seal Git writes occur."
+  },
+  "verification": {
+    "command": "PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=.:src /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -p no:cacheprovider -q tests/gate0/unit/test_evidence_boundary.py tests/gate0/unit/test_evidence_projection.py tests/gate0/unit/test_evidence_seal.py",
+    "result": "300 passed in 134.34s",
+    "diff_check": "PASS",
+    "gitleaks": "gitleaks 8.30.1 on the changed test file: no leaks found",
+    "independent_review": {
+      "lane": "H4-H3-A06-ATTEMPT2-REVIEW",
+      "reviewer": "Code Reviewer, GPT-6 Luna Medium",
+      "result": "PASS_NO_FINDINGS",
+      "candidate_sha": "a59ce92a2813c5db804697c8be0f4b0234250a13",
+      "candidate_tree": "f6c646fff266618cc8d0f358654fa70aa0cd7130",
+      "reviewed_paths": [
+        "tests/gate0/unit/test_evidence_boundary.py"
+      ],
+      "reviewer_edits": "none"
+    },
+    "workspace_verifier": {
+      "result": "FAIL_WITH_3_EXISTING_CONTEXT_FINDINGS",
+      "findings": [
+        "local branch is not main",
+        "reference-pack source/map integrity check failed",
+        "prototype .env.local is absent or not ignored"
+      ],
+      "development_source_authorization": "DISABLED_BY_OWNER"
+    }
+  },
+  "historical_and_registry_disposition": {
+    "prior_a06_branch_preserved": true,
+    "existing_a06_verified_candidate_sha_preserved": "011bf10315372cc59c6b74af73e2aecd7aa1d22e",
+    "existing_a06_candidate_tree": "f6c646fff266618cc8d0f358654fa70aa0cd7130",
+    "a07_candidate_sha_preserved": "be17a69c9d22692401ffecfb2152c6f97dad0c1a",
+    "a07_candidate_tree_preserved": "52776b782170aaac5b671269d948f39af72dfe2a",
+    "atlas_state_changed": false,
+    "prompt_index_changed": false,
+    "wbs_changed": false,
+    "gate_changed": false,
+    "product_source_changed": false,
+    "main_changed": false
+  },
+  "delivery": {
+    "remote_branch": "codex/h3-a06-exact-base-attempt-2-20261027",
+    "remote_head": "a59ce92a2813c5db804697c8be0f4b0234250a13",
+    "local_remote_equal": true,
+    "pull_request_url": "https://github.com/Centaurioun/video-intelligence-pipeline/pull/229",
+    "pull_request_state": "OPEN_DRAFT",
+    "pull_request_base_branch": "codex/h3-a05-task7-8-r2-20261026",
+    "pull_request_head_sha": "a59ce92a2813c5db804697c8be0f4b0234250a13",
+    "github_checks_observed": {
+      "GitGuardian Security Checks": "SUCCESS; one commit scanned, no secrets detected",
+      "other_actions": "NOT_YET_RETURNED_BY_CHECK_DIAGNOSTICS"
+    },
+    "merge_main": false
+  }
+}
