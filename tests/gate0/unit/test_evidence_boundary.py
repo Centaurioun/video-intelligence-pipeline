@@ -1317,10 +1317,10 @@ def test_seal_n4b_builds_exact_additive_tree(n4a_lineage, monkeypatch):
         result.n4b_handoff.projection.canonical_identity_json_bytes,
     )
     for path, data in zip(sealed.projection_members, expected):
-        assert seal_git.read_blob_at(sealed.commit_sha, path) == data
-    identity = seal_git.read_blob_at(sealed.commit_sha, "S9/identity.json")
-    assert sealed.commit_sha.encode("ascii") not in identity
-    assert sealed.tree_sha.encode("ascii") not in identity
+        committed_blob = seal_git.read_blob_at(sealed.commit_sha, path)
+        assert committed_blob == data
+        assert sealed.commit_sha.encode("ascii") not in committed_blob
+        assert sealed.tree_sha.encode("ascii") not in committed_blob
 
 
 def test_refused_n4b_anchor_mismatch_leaves_no_partial_b(n4a_lineage, monkeypatch):
