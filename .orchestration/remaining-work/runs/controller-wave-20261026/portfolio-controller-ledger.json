@@ -721,7 +721,7 @@
     },
     "c05_preflight_status": "BLOCKED_NOT_BUILD_READY",
     "latest_frontier_audit": {
-      "observed_at_utc": "2026-10-26 00:14 UTC",
+      "observed_at_utc": "2026-10-26 00:19 UTC",
       "atlas_state_counts": {
         "VERIFIED": 23,
         "PLANNED": 32,
@@ -815,6 +815,40 @@
           "disposition": "PRESERVE_AS_SEPARATE_PRIMARY_LINEAGE; do not state or imply e37 is integrated or identical to current main"
         },
         "conclusion": "A03 behavior is verified on exact current main by current-main source/fixture/test blobs matching the separately reviewed f42 evidence and fresh tests. Primary e37 remains distinct evidence; its client key is unresolved and was not retried."
+      },
+      "independent_gate_frontier_check": {
+        "atlas_result": "NO_READY_GATE1_GATE2_GATE3_SOURCE_ONLY_NODE",
+        "H3-D02": {
+          "state": "PLANNED",
+          "hard_build_dependencies": {
+            "H3-C05": "PLANNED"
+          },
+          "disposition": "NOT_READY"
+        },
+        "H3-D05": {
+          "state": "PLANNED",
+          "hard_build_dependencies": {
+            "H3-D02": "PLANNED",
+            "H3-D03": "VERIFIED",
+            "H3-D04": "VERIFIED"
+          },
+          "disposition": "NOT_READY"
+        },
+        "H3-F01_to_F03": "VERIFIED; no remaining source-only build node in this lane",
+        "H3-E01_to_E05": "VERIFIED; no remaining source-only build node in this lane",
+        "H3-G01": {
+          "state": "PLANNED",
+          "hard_build_dependencies": {
+            "H3-A07": "PLANNED",
+            "H3-B05": "VERIFIED",
+            "H3-C05": "PLANNED",
+            "H3-D05": "PLANNED",
+            "H3-E05": "VERIFIED",
+            "H3-F03": "VERIFIED"
+          },
+          "disposition": "NOT_READY; convergence remains downstream of A07/C05/D05"
+        },
+        "source": ".orchestration/remaining-work/atlas/atlas.json@64696c709a326f2021bf1522315c2310c0b3ad93 on controller branch base head 18c77da49218f9363d2307ce52285d17cb5763d7"
       }
     },
     "launch_delta_summary": "No H3 READY. A03 current-main code-level adoption is verified against f42 blob identity; primary e37 remains separate. A02/main convergence and unresolved native client key remain separately recorded."
@@ -826,8 +860,8 @@
     "staged_secret_audit": {
       "tool": "gitleaks git --staged --pre-commit --redact --no-banner",
       "result": "PASS_NO_LEAKS",
-      "approx_bytes_scanned": 3982,
-      "scope": "two controller reconciliation records"
+      "approx_bytes_scanned": 1355,
+      "scope": "portfolio controller ledger"
     },
     "workspace_verifier": {
       "execution_worktree": "FAIL_3",
