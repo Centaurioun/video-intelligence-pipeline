@@ -1,0 +1,55 @@
+{
+  "schema_version": 1,
+  "record_type": "H0_GITGUARDIAN_INCIDENT_TRIAGE",
+  "observed_at": "2026-10-27",
+  "scope": "evidence-backed classification of two open GitGuardian incidents; no incident state mutation",
+  "incidents": [
+    {
+      "id": 39051249,
+      "dashboard_state": "Triggered",
+      "finding": "Generic High Entropy Secret; checker: No checker; label: Apikey",
+      "occurrence": {
+        "commit": "0147e95790e6308ada96a18426b96fed5dd5a48",
+        "path": ".orchestration/remaining-work/runs/H0-PORTFOLIO-20261026/H3-A05-attempt-3-launch-overlay.json",
+        "line": 28,
+        "file_sha256": "602e31fdaa2703be36d1ee4e4738864ae2cbc48a05876403c20be19362390817",
+        "field": "implementation_authority.authorized_frozen_core"
+      },
+      "classification": "VERIFIED_NON_SECRET_METADATA",
+      "evidence": [
+        "The field value exactly matches the H3-A05 frozen-core version in the prompt core metadata and prompt index.",
+        "The same version is repeated in historical launch overlays and the owner authorization scope.",
+        "The value is a version identifier; this receipt deliberately omits the value itself."
+      ],
+      "action": "No source or history rewrite; incident remains open pending authorized dashboard disposition."
+    },
+    {
+      "id": 39059740,
+      "dashboard_state": "Triggered",
+      "finding": "Generic High Entropy Secret; checker: No checker",
+      "occurrence": {
+        "commit": "f84df86a59f4521e5666061932ecb60e7d8389cf",
+        "path": ".orchestration/remaining-work/runs/H0-PORTFOLIO-20261026/h3-a05-attempt-1-launch-disposition.json",
+        "line": 15,
+        "file_sha256": "4f5b1ee4147e69278607f5766f41b4ac1ddc14691e929fab1f9805b61d8d3292",
+        "field": "contract_delta.owner_authorization_plan_blob"
+      },
+      "classification": "VERIFIED_NON_SECRET_METADATA",
+      "evidence": [
+        "The field value resolves to a Git blob object.",
+        "The blob maps to docs/superpowers/plans/2026-09-27-g0-v7-task9-projection-dataflow-successor-implementation-plan.md.",
+        "The value is a source-control object identifier; this receipt deliberately omits the value itself."
+      ],
+      "action": "No source or history rewrite; incident remains open pending authorized dashboard disposition."
+    }
+  ],
+  "security_check": {
+    "github_check": "GitGuardian Security Checks",
+    "observed_result": "FAILURE",
+    "observed_head": "593b53178cf8f0c356a7138c6d2adbdeddc20bfc",
+    "interpretation": "These two occurrences are evidenced non-secret metadata, but the hosted check remains failed and no clean pass is claimed.",
+    "history_rewritten": false,
+    "scanner_weakened": false,
+    "dashboard_incidents_resolved": false
+  }
+}
