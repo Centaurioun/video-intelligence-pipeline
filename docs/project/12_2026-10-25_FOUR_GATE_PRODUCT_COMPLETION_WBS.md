@@ -24,6 +24,16 @@
 
 # Video Intelligence Pipeline — Four-Gate Product Completion Work Tree (WBS)
 
+## 2026-10-26 — H3-C05/H3-A04 CONTRACT-ONLY OWNER ADOPTION (supporting checklist, NOT product completion)
+
+Two explicit Repository Owner decisions (2026-10-26) authorize only versioned governing Core/contract documents, related Atlas/prompt references and synthetic contract tests. PRs **[#222](https://github.com/Centaurioun/video-intelligence-pipeline/pull/222)** (C05 v1.0.2), **[#223](https://github.com/Centaurioun/video-intelligence-pipeline/pull/223)** (A04 Option B v1.0.1) and **[#224](https://github.com/Centaurioun/video-intelligence-pipeline/pull/224)** (single-writer shared references + fail-first synthetic regression) are verified merged at `main@137077f2301879ca282e86b488b3e0a648adf9f9`. The adopted successor Markdown hashes are C05 `2cb46d97623d344504d290e880b3c90c7a608b34fb6f2dbe0b8a4d14b421e466` and A04 `04e13d9659a389d3ee32e8de308aeebb86435c4c4c68da771745c136fcfdc2df`. The original C05 v1.0.1 and A04 v1.0.0 Cores remain byte-identical. PR #224 recorded true cross-reference drift RED (one failed, 1165 passed, 64 skipped before sync) and final dual-Python GitHub broad CI **1166 passed, 64 skipped per version**, with nine PR-head checks successful.
+
+- [x] **H3-C05 contract-only version adoption (supporting WBS evidence):** v1.0.2 read-only existing-generation `query-multi` and manifest occurrence/MATCHED nonbinding contract adopted; immutable Core MD/JSON, Owner decision, metadata digest, Atlas/prompt-index pointers and synthetic regression synchronized. **This does NOT check H3-C05 product implementation or certify either historical dependency candidate.**
+- [x] **H3-A04 contract-only version adoption (supporting WBS evidence):** v1.0.1 Option B one `CompletedProcess[bytes]` signer observation + exactly one boundary `N4ABoundaryPrimitive` same-instance flow adopted; immutable Core MD/JSON, Owner decision, metadata digest, Atlas/prompt-index pointers and synthetic regression synchronized. **This does NOT check H3-A04 Task-6 implementation or real codesign evidence.**
+- [ ] **Post-adoption implementation readiness and acceptance:** run fresh controller ancestry/lease/grant/contract checks on the current main; keep `H3-C05` and `H3-A04` **PLANNED**, no candidate generation or launch overlay; allow any product code/test changes only under a separately scoped authorization. Gate-0 real experiment **NOT_RUN**, D-3 **NOT_AUTHORIZED**, genuine model/runtime and real-media editing **NOT_OBSERVED**, Gate promotion **NOT_GRANTED**. Existing Four-Gate product parents/checkboxes elsewhere in this tree remain unchanged.
+
+
+
 **Date:** 2026-10-25 (Europe/Istanbul)  
 **Decision:** **OWNER-APPROVED DESIGN** — owner approved the revised English Gate 0–3 work-breakdown tree and its adaptive rolling-frontier parallel execution approach.  
 **Status of implementation:** This file is the approved **product-completion design and tracking tree**, not evidence that unchecked work was executed or authorized. Follow scoped executable task plans/packets before product writes.  
