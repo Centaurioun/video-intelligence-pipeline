@@ -1,3 +1,5 @@
+> **SUPERSEDED ENTRYPOINT — 2026-10-26:** The complete latest onboarding handoff is [2026-10-26_CHATGPT_HANDOFF_POST_H3_CONTRACT_ADOPTION.md](2026-10-26_CHATGPT_HANDOFF_POST_H3_CONTRACT_ADOPTION.md). This 2026-10-25 record remains a preserved dated snapshot; its `main`, open-PR and next-task claims are historical. Verify current GitHub before continuing; do not revert already adopted H3-C05 v1.0.2 or H3-A04 v1.0.1 to `NOT_ADOPTED`.
+
 # ChatGPT Continuity — START HERE: Video Intelligence Pipeline
 
 **Snapshot date:** 2026-10-25 (Europe/Istanbul)  
