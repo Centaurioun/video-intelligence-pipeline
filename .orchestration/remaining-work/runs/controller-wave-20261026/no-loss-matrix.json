@@ -34,6 +34,13 @@
       "status_count_explanation": "Git default status collapses untracked directories (234 records); --untracked-files=all expands 173 descendants (407 records total).",
       "disposition": "PRESERVED_READ_ONLY; 407 file-level records confirmed; count difference explained by default untracked-directory collapsing; no files adopted",
       "prior_controller_count_407_reproduced": true
+    },
+    "status_count_semantics": {
+      "default_collapsed_records": 234,
+      "expanded_file_level_records": 407,
+      "expanded_untracked_descendants": 173,
+      "command": "git status --porcelain=v1 --untracked-files=all -z",
+      "interpretation": "same worktree state; default collapses untracked directories"
     }
   },
   "canonical_main": {
@@ -135,5 +142,46 @@
       "disposition": "EMPTY PACK; NOT A SUBSTITUTE FOR PRIMARY BATCH008"
     }
   ],
-  "scope_note": "Hashes are retained from direct reads of the primary checkout and git objects; current filesystem/ref state must be rechecked before any later adoption decision."
+  "scope_note": "Hashes are retained from direct reads of the primary checkout and git objects; current filesystem/ref state must be rechecked before any later adoption decision.",
+  "lineage_dispositions": [
+    {
+      "record": "launch_pack_pointer",
+      "canonical_main": "Batch-006",
+      "pr_214": "Batch-007 empty (GENERATED_EMPTY_NO_SAFE_LAUNCH)",
+      "primary_checkout": "Batch-008 present; GENERATED_NOT_DISPATCHED; local controller says NO_READY_H3_OWNER_BOUNDARIES_REMAIN",
+      "evidence": "Batch-008 manifest blob 459a1042ede272ee5e0b6124b4fa980463309a2a; primary bytes SHA-256 d5ad1139ec68f09ea7ab6662f08b94c2e27c959b13f103c2e58a142699a4d62b",
+      "disposition": "KEEP_PR_POINTERS_WITHIN_PR; DO_NOT_TRANSPLANT_BATCH-007_OVER_BATCH-008"
+    },
+    {
+      "record": "H3-A03_candidate_lineage",
+      "canonical_main": "READY/no candidate in canonical Atlas",
+      "controller_pr": "VERIFIED via exact current-main implementation/adoption at 02b7bb3b80aff301b657733155780b934fa70fba",
+      "primary_HEAD_and_worktree": "VERIFIED at e37cdf509823add860fa2eb0d64b68a94ee1fba1",
+      "evidence": "primary receipts report 7 focused + 148 regression tests and review NO_FINDINGS; candidate exists but is absent from canonical ancestry",
+      "disposition": "CANDIDATE_EVIDENCE_ONLY_FOR_PRIMARY_STATE; preserve separate lineage; do not infer main integration"
+    },
+    {
+      "record": "H3-B05_primary_lineage",
+      "canonical_main": "READY/no candidate",
+      "controller_pr": "BUILD_GREEN candidate 2210b8de049dff989767b6375f8415184fdc1dd2 with exact tests/review; PR #215 stacked on B04 candidate",
+      "primary_HEAD": "VERIFY_READY at b9e81b72142754d253ea845201eab243fbea46a7",
+      "primary_worktree": "VERIFIED at 31c195f1437815b351a5a555927c9edf7a2fc4f1",
+      "evidence": "primary B05 27-test/review receipts are worktree-only; adoption receipt says verifier constraint unresolved",
+      "disposition": "DO_NOT_ADOPT_PRIMARY_B05_CLAIM; retain separate exact candidate lineage"
+    },
+    {
+      "record": "H3-C02",
+      "canonical_main": "VERIFIED at 44a7d4d931d5219efc781f8da54fab850ba8bcc1",
+      "primary_HEAD_and_worktree": "same status/candidate",
+      "evidence": "canonical receipt and adoption record; candidate commit itself absent from canonical ancestry",
+      "disposition": "NO_BATCH-008_REDISPATCH; preserve recorded verification evidence"
+    },
+    {
+      "record": "progress_summary",
+      "canonical_main_and_pr": "baseline summary",
+      "primary_worktree": "text says A03/B05 VERIFY_READY while Atlas differs; Atlas says A03 VERIFIED and dirty Atlas says B05 VERIFIED",
+      "evidence": "direct record disagreement; status files alone are not candidate verification",
+      "disposition": "PENDING_LINEAGE_RECONCILIATION"
+    }
+  ]
 }

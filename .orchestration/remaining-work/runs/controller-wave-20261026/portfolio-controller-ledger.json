@@ -46,9 +46,8 @@
       "dirty_local_controller_state": "NO_READY_H3_OWNER_BOUNDARIES_REMAIN",
       "authority": "UNCOMMITTED_LOCAL_STATE; A03 CANDIDATE EVIDENCE ACCEPTED AS EVIDENCE ONLY; B05 ADOPTION PENDING; NOT ADOPTED INTO CANONICAL MAIN"
     },
-    "prior_dirty_entry_count_observed": 234,
     "latest_read_only_observation": {
-      "observed_at_utc": "2026-10-26 00:12 UTC",
+      "observed_at_utc": "2026-10-26 00:14 UTC",
       "command": "git status --porcelain=v1 --untracked-files=all -z",
       "porcelain_records_nul_delimited": 407,
       "default_collapsed_porcelain_records": 234,
@@ -65,10 +64,11 @@
       "head": "98ce26c71cb0776027a3431d18df27bedcb3ffff",
       "tree": "156527275f859c0089d8d4197e5f71b4325c3952",
       "selected_control_and_batch008_hashes": "ALL_MATCH_PRIOR_NO_LOSS_MATRIX",
-      "status_count_explanation": "Git default status collapses untracked directories (234 records); --untracked-files=all expands 173 descendants (407 records total).",
+      "status_count_explanation": "Default Git status collapses untracked directories (234 records); --untracked-files=all expands 173 descendants (407 records total).",
       "disposition": "PRESERVED_READ_ONLY; 407 file-level records confirmed; count difference explained by default untracked-directory collapsing; no files adopted",
       "prior_controller_count_407_reproduced": true
-    }
+    },
+    "prior_default_collapsed_entry_count_observed": 234
   },
   "wbs_crosswalk": [
     {
@@ -666,7 +666,7 @@
       "batch008_disposition": "PRESERVE; do not replace with PR Batch-007",
       "prior_dirty_entries_observed": 407,
       "current_observation": {
-        "observed_at_utc": "2026-10-26 00:12 UTC",
+        "observed_at_utc": "2026-10-26 00:14 UTC",
         "command": "git status --porcelain=v1 --untracked-files=all -z",
         "porcelain_records_nul_delimited": 407,
         "default_collapsed_porcelain_records": 234,
@@ -683,15 +683,16 @@
         "head": "98ce26c71cb0776027a3431d18df27bedcb3ffff",
         "tree": "156527275f859c0089d8d4197e5f71b4325c3952",
         "selected_control_and_batch008_hashes": "ALL_MATCH_PRIOR_NO_LOSS_MATRIX",
-        "status_count_explanation": "Git default status collapses untracked directories (234 records); --untracked-files=all expands 173 descendants (407 records total).",
+        "status_count_explanation": "Default Git status collapses untracked directories (234 records); --untracked-files=all expands 173 descendants (407 records total).",
         "disposition": "PRESERVED_READ_ONLY; 407 file-level records confirmed; count difference explained by default untracked-directory collapsing; no files adopted",
         "prior_controller_count_407_reproduced": true
       },
       "default_collapsed_status_records": 234,
       "untracked_descendant_records_hidden_by_default_collapse": 173,
-      "pr_head_before_controller_update": "1c296b7f032668cda42dae87922b2be917ea3dbc"
+      "pr_head_before_controller_update": "1c296b7f032668cda42dae87922b2be917ea3dbc",
+      "prior_default_collapsed_status_records": 234
     },
-    "pr214_disposition": "KEEP_DRAFT_UNMERGED; current head a8516b1041b2a3c98beea193f710866102e48c1f is synchronized to controller branch; Batch-007 pointers are internally coherent against canonical main but must not overwrite primary Batch-008; local A03 assertion corrected in PR narrative",
+    "pr214_disposition": "KEEP_DRAFT_UNMERGED; current controller branch remains isolated from primary Batch-008 lineage; no primary pointers adopted.",
     "ready_build_nodes": [],
     "write_grants_issued": 1,
     "source_changes": 0,
@@ -718,7 +719,71 @@
       "sha": "73959e08ce962d9d21d294b29a703afc69e54009",
       "purpose": "Exact B04 candidate ancestry base for the stacked B05 PR; no B04 PR opened."
     },
-    "c05_preflight_status": "BLOCKED_NOT_BUILD_READY"
+    "c05_preflight_status": "BLOCKED_NOT_BUILD_READY",
+    "latest_frontier_audit": {
+      "observed_at_utc": "2026-10-26 00:14 UTC",
+      "atlas_state_counts": {
+        "VERIFIED": 23,
+        "PLANNED": 32,
+        "BUILDING": 1,
+        "PARKED": 1
+      },
+      "building_node": "H0 (Remaining authorized local-first engineering + verification)",
+      "ready_h3_nodes": [],
+      "ready_gate1_gate2_gate3_source_only_nodes": [],
+      "h3_c05": {
+        "atlas_state": "PLANNED",
+        "preflight": "BLOCKED_NOT_BUILD_READY",
+        "hard_dependencies": {
+          "H3-C04": "VERIFIED at 5d482a1016b97d663c57ad31d8bac21c19c8c799; ancestor of main",
+          "H3-B05": "VERIFIED/REVIEW_ACCEPTED at 2210b8de049dff989767b6375f8415184fdc1dd2; not ancestor of main"
+        },
+        "blockers": [
+          "B05 coordinator output e8c2144935770b642baca22f1ef9a8e688ceba2f differs from frozen C05 input a4ed02c92cb03aa4e56ab600e34f4f1cb4fc416e",
+          "six semantic current-main/B05 candidate conflicts in indexer, storage tests, CLI, coordinator, retrieval adapter, and product integration test",
+          "no C05 replacement overlay, isolated branch/worktree, write grant, or lease allocated"
+        ],
+        "disposition": "DO_NOT_DISPATCH"
+      },
+      "a03_client_identity": {
+        "client_key": "client-new-thread:6784877b-f12d-42c4-ba76-fa485b00f63c",
+        "active_thread_inventory": "list_threads(limit=50); no match",
+        "archived_thread_inventory": "newest archived page (50 threads, through 2026-10-06); no match",
+        "operation_status_tool": "NOT_AVAILABLE_IN_CURRENT_THREAD_TOOLSET",
+        "retry": "NOT_ATTEMPTED_AS_REQUIRED",
+        "disposition": "UNRESOLVED; no identity inferred"
+      },
+      "isolated_worktrees": {
+        "A02_raw_candidate": {
+          "path": "/Users/yusuf/.codex/worktrees/vip-h3-a02-materialized-20261026/video-intelligence-pipeline",
+          "head": "49b62f27fa70f499fac3cab3c3c9dded1054bd2a",
+          "tree": "88d420d9948929252dec740a4f0eeeca07d39856",
+          "status": "CLEAN_DETACHED"
+        },
+        "A03_preflight": {
+          "path": "/Users/yusuf/.codex/worktrees/vip-h3-a03-preflight-20261026/video-intelligence-pipeline",
+          "head": "7c6e84ccd40b88f7172ee8969076824a738fe21c",
+          "tree": "888e47866ec953bfd36fd65b60c1e60f40fb70ed",
+          "branch": "execution/h3-a03-preflight-20261026",
+          "status": "CLEAN; PREVIOUS MATERIALIZATION NOT A CURRENT MAIN DESCENDANT"
+        },
+        "B04_review": {
+          "path": "/Users/yusuf/.codex/worktrees/6c3d/video-intelligence-pipeline",
+          "head": "02b7bb3b80aff301b657733155780b934fa70fba",
+          "tree": "a5f21ff40cd1e40e94a29be41a2f08a12ee82d08",
+          "status": "CLEAN_DETACHED; candidate tests separately recorded against exact B04 SHA"
+        },
+        "B05_build": {
+          "path": "/Users/yusuf/.codex/worktrees/dae8/video-intelligence-pipeline",
+          "head": "2210b8de049dff989767b6375f8415184fdc1dd2",
+          "tree": "c7a7e1c273c49be439a2ecf40b9527553ccaddc1",
+          "branch": "execution/h3-b05-controller-wave-20261026",
+          "status": "CLEAN"
+        }
+      },
+      "live_workers": "All three discoverable lane threads (B04, B05, D) are idle/terminal; no worker turn currently running.",
+      "effective_model_identity": "NOT_OBSERVED"
+    }
   },
   "verification_summary": {
     "atlas_verifier": "PASS (PYTHONPATH=src python3 scripts/verify-remaining-work-atlas.py)",
@@ -727,19 +792,19 @@
     "staged_secret_audit": {
       "tool": "gitleaks git --staged --pre-commit --redact --no-banner",
       "result": "PASS_NO_LEAKS",
-      "approx_bytes_scanned": 3534,
+      "approx_bytes_scanned": 7574,
       "scope": "two controller no-loss records"
     },
     "workspace_verifier": {
       "execution_worktree": "FAIL_3",
-      "clean_exact_main_worktree": "FAIL_SAME_3 (prior matched baseline)",
+      "clean_exact_main_worktree": "FAIL_SAME_3 (previously matched clean-main baseline)",
       "baseline_match": true,
       "failures": [
         "local branch is not main",
         "reference-pack source/map integrity check failed",
         "prototype .env.local is absent or not ignored"
       ],
-      "disposition": "Reobserved unchanged three repository baseline failures; no new failure from this control-plane update. DEVELOPMENT_SOURCE_AUTH_ENFORCEMENT=DISABLED_BY_OWNER."
+      "disposition": "Reobserved repository baseline failures; no control-plane-specific failure. DEVELOPMENT_SOURCE_AUTH_ENFORCEMENT=DISABLED_BY_OWNER."
     }
   }
 }
