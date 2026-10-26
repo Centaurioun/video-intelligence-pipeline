@@ -51,7 +51,7 @@
       "task_id": "H3-A04",
       "chapter_id": "H1-A",
       "version": "h3-a04-core-v1.0.1",
-      "sha256": "04e13d9659a389d3ee32e8de308aeebb86435c4c68da771745c136fcfdc2df",
+      "sha256": "04e13d9659a389d3ee32e8de308aeebb86435c4c4c68da771745c136fcfdc2df",
       "core_ref": ".orchestration/remaining-work/prompts/H3-A04/v1.0.1/core.md",
       "metadata_ref": ".orchestration/remaining-work/prompts/H3-A04/v1.0.1/core.json",
       "atlas_state": "PLANNED",
