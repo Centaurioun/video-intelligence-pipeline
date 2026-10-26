@@ -1,0 +1,59 @@
+{
+  "schema_version": 1,
+  "record_type": "H0_GITGUARDIAN_VALUE_IDENTITY_VERIFICATION",
+  "observed_at": "2026-10-27",
+  "repository_snapshot": {
+    "branch": "codex/h0-b04-verifier-fix-20261026",
+    "head": "26ecafbc3b86ae31a9a3ade49971f7b22180dcbc",
+    "canonical_main": "e98660b32078ac163b7b74655651bc55ad8315d3"
+  },
+  "method": "Read-only comparisons of each finding field against the exact source commit and Git object database. No occurrence values were printed or copied into this record.",
+  "incidents": [
+    {
+      "id": 39051249,
+      "finding_commit": "0147e95790e6308ada96a18426b96fed5dd5a48",
+      "finding_path": ".orchestration/remaining-work/runs/H0-PORTFOLIO-20261026/H3-A05-attempt-3-launch-overlay.json",
+      "field": "implementation_authority.authorized_frozen_core",
+      "line": 28,
+      "checks": {
+        "version_identifier_shape": "PASS",
+        "matches_source_commit_h3_a05_core": "PASS",
+        "matches_source_commit_prompt_index": "PASS"
+      },
+      "classification": "FROZEN_CORE_VERSION_METADATA"
+    },
+    {
+      "id": 39059740,
+      "finding_commit": "f84df86a59f4521e5666061932ecb60e7d8389cf",
+      "finding_path": ".orchestration/remaining-work/runs/H0-PORTFOLIO-20261026/h3-a05-attempt-1-launch-disposition.json",
+      "field": "contract_delta.owner_authorization_plan_blob",
+      "line": 15,
+      "checks": {
+        "git_blob_object_id_shape": "PASS",
+        "git_object_type_is_blob": "PASS",
+        "matches_historical_plan_path": "PASS",
+        "matching_historical_commit": "e717030ad11c214dce6620938a3950ae9e12eef3",
+        "plan_path_present_in_finding_commit": false,
+        "plan_path_present_in_canonical_main": false
+      },
+      "classification": "HISTORICAL_GIT_BLOB_METADATA",
+      "provenance_limit": "The plan path/blob match is historical at the stated commit; the file is absent from the finding commit tree and current canonical main. This does not claim the path exists in either tree."
+    }
+  ],
+  "current_hosted_check": {
+    "pr_number": 227,
+    "head": "26ecafbc3b86ae31a9a3ade49971f7b22180dcbc",
+    "check_run_id": 121891296070,
+    "check_name": "GitGuardian Security Checks",
+    "conclusion": "failure",
+    "reported_incidents": [39051249, 39059740]
+  },
+  "limits_and_integrity": {
+    "dashboard_incident_state_reverified": false,
+    "incidents_resolved": false,
+    "gitguardian_check_passed": false,
+    "history_rewritten": false,
+    "scanner_weakened": false,
+    "secret_values_copied": false
+  }
+}
