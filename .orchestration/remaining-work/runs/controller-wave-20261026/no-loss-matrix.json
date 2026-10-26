@@ -14,7 +14,7 @@
       "timestamp": "prior controller observation; now independently reproduced with --untracked-files=all"
     },
     "current_observation": {
-      "observed_at_utc": "2026-10-26 00:12 UTC",
+      "observed_at_utc": "2026-10-26T00:29:23Z",
       "command": "git status --porcelain=v1 --untracked-files=all -z",
       "porcelain_records_nul_delimited": 407,
       "default_collapsed_porcelain_records": 234,
@@ -30,10 +30,36 @@
       "branch_upstream": "origin/integration/h3-a07-verified-adoption-20261005 [gone]",
       "head": "98ce26c71cb0776027a3431d18df27bedcb3ffff",
       "tree": "156527275f859c0089d8d4197e5f71b4325c3952",
-      "selected_control_and_batch008_hashes": "ALL_MATCH_PRIOR_NO_LOSS_MATRIX",
+      "selected_control_and_batch008_hashes": "CONTROL/BATCH008 hashes match; three evidence records reconciled to present paths by exact SHA-256.",
       "status_count_explanation": "Git default status collapses untracked directories (234 records); --untracked-files=all expands 173 descendants (407 records total).",
       "disposition": "PRESERVED_READ_ONLY; 407 file-level records confirmed; count difference explained by default untracked-directory collapsing; no files adopted",
-      "prior_controller_count_407_reproduced": true
+      "prior_controller_count_407_reproduced": true,
+      "path_reconciliation": {
+        "result": "3 prior evidence paths are absent; exact content hashes were found at current paths (1 tracked, 2 untracked). Names were corrected in this matrix without modifying the primary checkout.",
+        "records": [
+          {
+            "previously_recorded_path": ".orchestration/remaining-work/runs/H3-A03/review/H3-A03-VERIFY-01.md",
+            "current_path": ".orchestration/remaining-work/runs/H3-A03/review/H3-A03-BATCH008-CODE-REVIEW.md",
+            "git_state": "TRACKED_CLEAN",
+            "sha256": "700608cbfc156516464cf4a77895f438bfc187c515350fcb958b57ae9b4e5bea",
+            "result": "SAME_CONTENT_HASH_AT_CURRENT_PATH; prior path absent; no primary files changed"
+          },
+          {
+            "previously_recorded_path": ".orchestration/remaining-work/runs/H3-B05/primary-top-k-receipt.json",
+            "current_path": ".orchestration/remaining-work/runs/H3-B05/primary-top-k-exact-verification/receipt.json",
+            "git_state": "UNTRACKED",
+            "sha256": "269a0cac188f027a1c4f8b3ab5465437307cc1c2494e5b8cedb9dade6d212e84",
+            "result": "SAME_CONTENT_HASH_AT_CURRENT_PATH; prior path absent; no primary files changed"
+          },
+          {
+            "previously_recorded_path": ".orchestration/remaining-work/runs/H3-B05/primary-top-k-adoption.json",
+            "current_path": ".orchestration/remaining-work/runs/H3-B05/primary-controller-adoption-verified-20261005.json",
+            "git_state": "UNTRACKED",
+            "sha256": "7b8656d55e4056e14aac6f4c7f8bdbaccbc28623ce6754df0037b09731d6ec17",
+            "result": "SAME_CONTENT_HASH_AT_CURRENT_PATH; prior path absent; no primary files changed"
+          }
+        ]
+      }
     },
     "status_count_semantics": {
       "default_collapsed_records": 234,
@@ -103,11 +129,20 @@
       "disposition": "CANDIDATE RECEIPT EVIDENCE ONLY; NOT ADOPTED"
     },
     {
-      "path": ".orchestration/remaining-work/runs/H3-A03/review/H3-A03-VERIFY-01.md",
+      "path": ".orchestration/remaining-work/runs/H3-A03/review/H3-A03-BATCH008-CODE-REVIEW.md",
       "primary_head_blob": "3f0faee76855d0bd7ca3ae120aca5fbbb037c094",
       "primary_dirty_sha256": "700608cbfc156516464cf4a77895f438bfc187c515350fcb958b57ae9b4e5bea",
       "strength": "DIRECT_GIT_BLOB_AND_FILE_SHA",
-      "disposition": "REVIEW EVIDENCE ONLY; NOT ADOPTED"
+      "disposition": "REVIEW EVIDENCE ONLY; NOT ADOPTED",
+      "previously_recorded_path": ".orchestration/remaining-work/runs/H3-A03/review/H3-A03-VERIFY-01.md",
+      "current_path_observation": {
+        "observed_at_utc": "2026-10-26T00:29:23Z",
+        "git_state": "TRACKED_CLEAN",
+        "sha256": "700608cbfc156516464cf4a77895f438bfc187c515350fcb958b57ae9b4e5bea",
+        "content_hash_matches_prior_record": true,
+        "old_recorded_path_present": false,
+        "path_relationship": "same content hash at current path; filesystem rename/copy history not inferred"
+      }
     },
     {
       "path": ".orchestration/remaining-work/runs/H3-C02/receipt.json",
@@ -124,16 +159,34 @@
       "disposition": "C02 ADOPTED; NO REDISPATCH"
     },
     {
-      "path": ".orchestration/remaining-work/runs/H3-B05/primary-top-k-receipt.json",
+      "path": ".orchestration/remaining-work/runs/H3-B05/primary-top-k-exact-verification/receipt.json",
       "primary_dirty_sha256": "269a0cac188f027a1c4f8b3ab5465437307cc1c2494e5b8cedb9dade6d212e84",
       "strength": "DIRECT_LOCAL_SHA256",
-      "disposition": "UNCOMMITTED PRIMARY EVIDENCE; NOT ADOPTED"
+      "disposition": "UNCOMMITTED PRIMARY EVIDENCE; NOT ADOPTED",
+      "previously_recorded_path": ".orchestration/remaining-work/runs/H3-B05/primary-top-k-receipt.json",
+      "current_path_observation": {
+        "observed_at_utc": "2026-10-26T00:29:23Z",
+        "git_state": "UNTRACKED",
+        "sha256": "269a0cac188f027a1c4f8b3ab5465437307cc1c2494e5b8cedb9dade6d212e84",
+        "content_hash_matches_prior_record": true,
+        "old_recorded_path_present": false,
+        "path_relationship": "same content hash at current path; filesystem rename/copy history not inferred"
+      }
     },
     {
-      "path": ".orchestration/remaining-work/runs/H3-B05/primary-top-k-adoption.json",
+      "path": ".orchestration/remaining-work/runs/H3-B05/primary-controller-adoption-verified-20261005.json",
       "primary_dirty_sha256": "7b8656d55e4056e14aac6f4c7f8bdbaccbc28623ce6754df0037b09731d6ec17",
       "strength": "DIRECT_LOCAL_SHA256",
-      "disposition": "UNCOMMITTED PRIMARY ADOPTION CLAIM; NOT ADOPTED"
+      "disposition": "UNCOMMITTED PRIMARY ADOPTION CLAIM; NOT ADOPTED",
+      "previously_recorded_path": ".orchestration/remaining-work/runs/H3-B05/primary-top-k-adoption.json",
+      "current_path_observation": {
+        "observed_at_utc": "2026-10-26T00:29:23Z",
+        "git_state": "UNTRACKED",
+        "sha256": "7b8656d55e4056e14aac6f4c7f8bdbaccbc28623ce6754df0037b09731d6ec17",
+        "content_hash_matches_prior_record": true,
+        "old_recorded_path_present": false,
+        "path_relationship": "same content hash at current path; filesystem rename/copy history not inferred"
+      }
     },
     {
       "path": ".orchestration/remaining-work/launch-packs/batch-007/manifest.json",

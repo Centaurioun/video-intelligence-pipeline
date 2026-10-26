@@ -711,7 +711,12 @@
       "default_collapsed_status_records": 234,
       "untracked_descendant_records_hidden_by_default_collapse": 173,
       "pr_head_before_controller_update": "1c296b7f032668cda42dae87922b2be917ea3dbc",
-      "prior_default_collapsed_status_records": 234
+      "prior_default_collapsed_status_records": 234,
+      "latest_path_lineage_audit": {
+        "observed_at_utc": "2026-10-26T00:29:23Z",
+        "source": ".orchestration/remaining-work/runs/controller-wave-20261026/no-loss-matrix.json#primary_checkout.current_observation.path_reconciliation",
+        "result": "3/3 content hashes matched at current paths; 407 expanded status entries, HEAD/tree unchanged; primary checkout remains read-only; no file adoption."
+      }
     },
     "pr214_disposition": "KEEP_DRAFT_UNMERGED; current controller branch remains isolated from primary Batch-008 lineage; no primary pointers adopted.",
     "ready_build_nodes": [],
