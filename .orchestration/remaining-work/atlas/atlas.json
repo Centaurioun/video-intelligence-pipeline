@@ -997,7 +997,7 @@
       "title": "Complete Tasks 11–12 terminal reference arms, retention, serializers, and reproducibility package",
       "parent_id": "H2-A3",
       "weight": 3,
-      "state": "BUILD_GREEN",
+      "state": "VERIFIED",
       "candidate_generation": {
         "sha": "be17a69c9d22692401ffecfb2152c6f97dad0c1a",
         "tree": "52776b782170aaac5b671269d948f39af72dfe2a",

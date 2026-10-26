@@ -2,9 +2,9 @@
   "schema_version": "h0-h3-controller-verification.v1",
   "run_id": "H0-PORTFOLIO-20261026",
   "task_id": "H3-A07",
-  "status": "BUILD_GREEN",
+  "status": "VERIFIED",
   "before_state": "READY",
-  "after_state": "BUILD_GREEN",
+  "after_state": "VERIFIED",
   "base_sha": "011bf10315372cc59c6b74af73e2aecd7aa1d22e",
   "base_tree": "f6c646fff266618cc8d0f358654fa70aa0cd7130",
   "candidate_sha": "be17a69c9d22692401ffecfb2152c6f97dad0c1a",
@@ -68,5 +68,17 @@
   "problems": [],
   "wbs_or_gate_changed": false,
   "other_atlas_states_changed": false,
-  "unlocks": []
+  "unlocks": [
+    "H3-G01 HARD_BUILD and H3-G03 HARD_VERIFY dependencies on H3-A07 are satisfied; neither downstream task is READY because other hard dependencies remain unmet."
+  ],
+  "verification_basis": {
+    "exact_candidate": "Candidate be17a69c9d22692401ffecfb2152c6f97dad0c1a, tree 52776b782170aaac5b671269d948f39af72dfe2a; product/test path unchanged after candidate freeze.",
+    "four_named_task11_false_green_regressions": "4 passed in 0.87s on A07 branch head 023c7b616e033a4da76f728fa5c009c230049dcf; exact test blobs equal candidate test blobs.",
+    "candidate_acceptance_suites": "300 focused boundary/projection/seal tests and 959 tests/gate0/unit recorded against exact candidate; no skips or xfails.",
+    "interface_manifest": "Both named manifest assertions passed on exact candidate; independently rerun on handoff head with matching candidate test blob.",
+    "independent_feature_review": "PASS_NO_FINDINGS for exact candidate SHA/tree; review thread 01a17a2f-8eed-7dd3-b0f7-69f7319a5b7e.",
+    "candidate_signature": "git verify-commit PASS and GitHub commit verification valid.",
+    "handoff_signature": "git verify-commit PASS and GitHub commit verification valid for parent handoff commit 023c7b616e033a4da76f728fa5c009c230049dcf.",
+    "integration_and_gate": "No canonical-main integration, WBS change, or Gate promotion."
+  }
 }
