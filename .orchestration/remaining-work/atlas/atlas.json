@@ -19,8 +19,8 @@
     "persistent_index_search": "f44443703acd5fa2be30b99460bd4dfaf8e2c9d2",
     "persistent_index_storage": "c95c180dc44abc59590249880d3162cc8aab7b56",
     "vip_fvs_local_semantic": "a00fd25861358a022f1fcfc97eae434f5bd62bc8",
-    "vip_fvs_retrieval_adapter": "348bf9979e5c2e0a77e338e7cb5ff84910db2ad6",
-    "vip_fvs_coordinator": "a4ed02c92cb03aa4e56ab600e34f4f1cb4fc416e",
+    "vip_fvs_retrieval_adapter": "0f0268d83da4ff6c06c45ad54d85070071d6e155",
+    "vip_fvs_coordinator": "1696b31afc58d83269389f025759b2ef7dba7670",
     "vip_fvs_real_source_service": "f90ec1430a83e125f42e88d8a76e7c9d4910fb0f",
     "vip_fvs_editorial_plan": "5471eebcbf817d5f0bf0bde28355356154ea74f1",
     "gate3_refinement": "78d6c3b26ee877e11cfadc94a4ba0643a4ad8044",
@@ -1201,7 +1201,7 @@
       "title": "Decouple FVS retrieval/local-semantic adapters from experiment-shaped coupling through a stable product seam",
       "parent_id": "H2-B2",
       "weight": 3,
-      "state": "VERIFY_READY",
+      "state": "DIRTY_BY_CONTRACT_DELTA",
       "candidate_generation": {
         "sha": "73959e08ce962d9d21d294b29a703afc69e54009",
         "tree": "aeed9823c3adc66f8ce6c5d2b2f4bfc0fe4b04df",
@@ -1288,7 +1288,7 @@
       "title": "Complete product-facing local index/query orchestration without assuming daemon or remote service infrastructure",
       "parent_id": "H2-B2",
       "weight": 3,
-      "state": "READY",
+      "state": "DIRTY_BY_CONTRACT_DELTA",
       "candidate_generation": null,
       "dependencies": [
         {
@@ -1401,7 +1401,7 @@
       "title": "Implement multi-source indexing orchestration with duplicate-byte reuse and per-source isolation",
       "parent_id": "H2-C1",
       "weight": 4,
-      "state": "VERIFIED",
+      "state": "DIRTY_BY_CONTRACT_DELTA",
       "candidate_generation": {
         "sha": "44a7d4d931d5219efc781f8da54fab850ba8bcc1",
         "tree": "5206b1f5c326596a02ec2295202db374f8d42ce5",
@@ -2625,7 +2625,7 @@
       "title": "Add an explicit retrieval query-modality envelope and future image/video-reference seams without provider/model expansion",
       "parent_id": "H2-D1",
       "weight": 2,
-      "state": "PLANNED",
+      "state": "DIRTY_BY_CONTRACT_DELTA",
       "candidate_generation": null,
       "dependencies": [
         {
@@ -2815,7 +2815,7 @@
       "title": "Build benchmark-ready local harness on synthetic/generated fixtures only; no real benchmark or winner claim",
       "parent_id": "H2-D2",
       "weight": 3,
-      "state": "PLANNED",
+      "state": "DIRTY_BY_CONTRACT_DELTA",
       "candidate_generation": null,
       "dependencies": [
         {

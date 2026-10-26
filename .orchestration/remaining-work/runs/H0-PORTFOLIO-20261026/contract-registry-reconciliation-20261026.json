@@ -1,0 +1,166 @@
+{
+  "schema_version": "vip-h0-contract-registry-reconciliation.v1",
+  "run_id": "H0-PORTFOLIO-20261026",
+  "owner_authorization": "Direct user reply in the active Codex conversation authorized one H0-exclusive adapter/coordinator fingerprint and consumer-disposition reconciliation for H3-B04, H3-B05, H3-C02, H3-C05, H3-D02, and H3-D05, with immutable Cores, historical receipts, source code, and new source-write grants excluded.",
+  "base": {
+    "canonical_main_sha": "e98660b32078ac163b7b74655651bc55ad8315d3",
+    "tree": "d13a71821f6bf0fd116635918c0a26457c5b58df"
+  },
+  "registry_transition": {
+    "vip_fvs_retrieval_adapter": {
+      "before": "348bf9979e5c2e0a77e338e7cb5ff84910db2ad6",
+      "after": "0f0268d83da4ff6c06c45ad54d85070071d6e155",
+      "kind": "GIT_BLOB",
+      "source": "src/vip_fvs/retrieval_adapter.py@e98660b32078ac163b7b74655651bc55ad8315d3"
+    },
+    "vip_fvs_coordinator": {
+      "before": "a4ed02c92cb03aa4e56ab600e34f4f1cb4fc416e",
+      "after": "1696b31afc58d83269389f025759b2ef7dba7670",
+      "kind": "GIT_BLOB",
+      "source": "src/vip_fvs/coordinator.py@e98660b32078ac163b7b74655651bc55ad8315d3"
+    }
+  },
+  "source_blob_verification": {
+    "src/vip_fvs/retrieval_adapter.py": "0f0268d83da4ff6c06c45ad54d85070071d6e155",
+    "src/vip_fvs/coordinator.py": "1696b31afc58d83269389f025759b2ef7dba7670",
+    "src/vip_fvs/cli.py": "c1d0581734ba3bb58248739cd8b8a5524079b507"
+  },
+  "consumers": [
+    {
+      "task_id": "H3-B04",
+      "state_before": "VERIFY_READY",
+      "state_after": "DIRTY_BY_CONTRACT_DELTA",
+      "consumed_fingerprints_before": {
+        "vip_fvs_retrieval_adapter": "473948ce43ecc41f1b5e68a0208f58b217457fd0"
+      },
+      "consumed_fingerprints_after": {
+        "vip_fvs_retrieval_adapter": "473948ce43ecc41f1b5e68a0208f58b217457fd0"
+      },
+      "state_reason": "no direct adapter/coordinator fingerprint mismatch; remains planned due dependency"
+    },
+    {
+      "task_id": "H3-B05",
+      "state_before": "READY",
+      "state_after": "DIRTY_BY_CONTRACT_DELTA",
+      "consumed_fingerprints_before": {
+        "vip_fvs_coordinator": "a4ed02c92cb03aa4e56ab600e34f4f1cb4fc416e",
+        "vip_fvs_retrieval_adapter": "348bf9979e5c2e0a77e338e7cb5ff84910db2ad6"
+      },
+      "consumed_fingerprints_after": {
+        "vip_fvs_coordinator": "a4ed02c92cb03aa4e56ab600e34f4f1cb4fc416e",
+        "vip_fvs_retrieval_adapter": "348bf9979e5c2e0a77e338e7cb5ff84910db2ad6"
+      },
+      "state_reason": "adapter/coordinator contract inputs no longer match current main; preserve frozen consumed values and candidate/history"
+    },
+    {
+      "task_id": "H3-C02",
+      "state_before": "VERIFIED",
+      "state_after": "DIRTY_BY_CONTRACT_DELTA",
+      "consumed_fingerprints_before": {
+        "vip_fvs_retrieval_adapter": "348bf9979e5c2e0a77e338e7cb5ff84910db2ad6"
+      },
+      "consumed_fingerprints_after": {
+        "vip_fvs_retrieval_adapter": "348bf9979e5c2e0a77e338e7cb5ff84910db2ad6"
+      },
+      "state_reason": "adapter/coordinator contract inputs no longer match current main; preserve frozen consumed values and candidate/history"
+    },
+    {
+      "task_id": "H3-C05",
+      "state_before": "PLANNED",
+      "state_after": "PLANNED",
+      "consumed_fingerprints_before": {
+        "vip_fvs_retrieval_adapter": "0f0268d83da4ff6c06c45ad54d85070071d6e155",
+        "vip_fvs_coordinator": "1696b31afc58d83269389f025759b2ef7dba7670"
+      },
+      "consumed_fingerprints_after": {
+        "vip_fvs_retrieval_adapter": "0f0268d83da4ff6c06c45ad54d85070071d6e155",
+        "vip_fvs_coordinator": "1696b31afc58d83269389f025759b2ef7dba7670"
+      },
+      "state_reason": "current adopted Core already consumes current-main producer identities; hard dependency H3-B05 is dirty"
+    },
+    {
+      "task_id": "H3-D02",
+      "state_before": "PLANNED",
+      "state_after": "DIRTY_BY_CONTRACT_DELTA",
+      "consumed_fingerprints_before": {
+        "vip_fvs_retrieval_adapter": "348bf9979e5c2e0a77e338e7cb5ff84910db2ad6"
+      },
+      "consumed_fingerprints_after": {
+        "vip_fvs_retrieval_adapter": "348bf9979e5c2e0a77e338e7cb5ff84910db2ad6"
+      },
+      "state_reason": "adapter/coordinator contract inputs no longer match current main; preserve frozen consumed values and candidate/history"
+    },
+    {
+      "task_id": "H3-D05",
+      "state_before": "PLANNED",
+      "state_after": "DIRTY_BY_CONTRACT_DELTA",
+      "consumed_fingerprints_before": {
+        "vip_fvs_retrieval_adapter": "348bf9979e5c2e0a77e338e7cb5ff84910db2ad6"
+      },
+      "consumed_fingerprints_after": {
+        "vip_fvs_retrieval_adapter": "348bf9979e5c2e0a77e338e7cb5ff84910db2ad6"
+      },
+      "state_reason": "adapter/coordinator contract inputs no longer match current main; preserve frozen consumed values and candidate/history"
+    }
+  ],
+  "unchanged_contracts": [
+    "vip_fvs_cli",
+    "vip_fvs_semantic_index"
+  ],
+  "boundary": {
+    "frozen_cores_modified": false,
+    "historical_receipts_modified": false,
+    "product_source_modified": false,
+    "new_source_write_permissions_granted": false,
+    "wbs_modified": false,
+    "gate_states_modified": false,
+    "canonical_main_modified": false
+  },
+  "wbs_sha256_before_after": "f0eae829bdaa7f275ca8341ee45aa400b31daf8256435b2be9b7b4892f204511",
+  "tests": {
+    "first_attempt": {
+      "command": "PYTHONPATH=experiments:src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/scripts/test_verify_remaining_work_atlas.py tests/scripts/test_remaining_work_contracts.py",
+      "result": "COLLECTION_ERROR",
+      "detail": "ModuleNotFoundError: No module named remaining_work_contracts; rerun corrected PYTHONPATH with scripts."
+    },
+    "contract_registry_regressions": {
+      "command": "PYTHONPATH=experiments:src:.:scripts /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/scripts/test_verify_remaining_work_atlas.py tests/scripts/test_remaining_work_contracts.py",
+      "result": "107 passed, 3 failed, exit 1",
+      "failures": [
+        "test_concrete_b04_transition_and_batch005_are_candidate_bound",
+        "test_concrete_b04_old_snapshot_and_ready_old_consumer_are_rejected",
+        "test_historical_b04_launch_snapshot_stays_immutable_during_current_verification"
+      ],
+      "failure_classification": "These baseline tests assert the pre-reconciliation global adapter/coordinator registry and pre-reconciliation B04/B05 states; they also expose that the current verifier still treats the preserved historical B04 produced_contracts output as current after DIRTY_BY_CONTRACT_DELTA.",
+      "test_harness_note": "The three tests clone the current committed repository with git clone --shared, so while the registry delta is uncommitted they evaluated base HEAD d361c5b4232dbc7475ced3c1f58046a2d6ba9496 rather than the working-tree candidate. Their failures therefore reproduce baseline historical B04/C05 assertions and are not candidate-green evidence."
+    },
+    "atlas_verifier": {
+      "command": "PYTHONPATH=experiments:src:.:scripts /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python scripts/verify-remaining-work-atlas.py --require-prompt-metadata",
+      "result": "exit 2",
+      "findings": [
+        "produced contract fingerprint does not match candidate blob for H3-B04: vip_fvs_retrieval_adapter",
+        "implementation_authorization_core_mismatch for H3-A04"
+      ],
+      "baseline_delta": "Prior to registry reconciliation the verifier reported C05 adapter and coordinator mismatches plus the A04 authorization mismatch. Registry update removed both C05 findings; current H3-B04 historical-output and A04 legacy-grant findings remain."
+    }
+  },
+  "notes": [
+    "H3-B04 and H3-C02 historical candidate/verification evidence is preserved; their consumers are stale under the new adapter contract fingerprint.",
+    "H3-B05 remains non-READY because its adapter/coordinator inputs are stale and its CLI input is independently stale; the CLI registry was not changed.",
+    "H3-C05 remains PLANNED and its consumed adapter/coordinator references already match current main; hard dependency H3-B05 remains DIRTY_BY_CONTRACT_DELTA.",
+    "H3-D02 and H3-D05 remain blocked downstream; only scheduling state changed to expose the adapter contract delta."
+  ],
+  "review": {
+    "status": "PENDING_OR_IDENTITY_UNRESOLVED",
+    "finding_for_review": "Determine whether a bounded registry-only disposition can satisfy the atlas verifier without rewriting historical producer evidence, receipts, Frozen Cores, tests, or product source; review exact registry and six-node before/after values.",
+    "dispatch": "create_thread returned clientThreadId client-new-thread:349bdaa3-5e0a-45bc-8e69-86fbc8858686; list_threads did not resolve it during bounded checks; do not pass clientThreadId to native thread APIs and do not retry creation to avoid a duplicate."
+  },
+  "a04_followup": {
+    "thread_id": "01a17941-8e80-7062-a2ef-dd02ad28de17",
+    "classification": "VERIFIED_NO_CHANGE",
+    "receipt": ".orchestration/remaining-work/runs/H0-PORTFOLIO-20261026/H3-A04-v1.0.1-verified-no-change-20261026.json",
+    "receipt_sha256": "8e94f0b93c90453434dd30e97521d9dfd7f5641d9e9c6663668ec320bcf05171",
+    "result": "291 focused synthetic tests passed; no source/test changes; exact main source/test blobs; no live signing or codesign.",
+    "atlas_and_wbs": "unchanged; H3-A04 remains PLANNED; H3-A05 hard dependency remains blocked because no A04 BUILD_GREEN candidate exists."
+  }
+}
