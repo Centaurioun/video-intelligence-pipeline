@@ -860,7 +860,7 @@
     "staged_secret_audit": {
       "tool": "gitleaks git --staged --pre-commit --redact --no-banner",
       "result": "PASS_NO_LEAKS",
-      "approx_bytes_scanned": 1355,
+      "approx_bytes_scanned": 1436,
       "scope": "portfolio controller ledger"
     },
     "workspace_verifier": {
