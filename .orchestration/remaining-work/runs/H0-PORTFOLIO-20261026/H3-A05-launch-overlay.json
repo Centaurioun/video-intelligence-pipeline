@@ -1,0 +1,98 @@
+{
+  "schema_version": "h0-h3-launch-overlay.v1",
+  "run_id": "H0-PORTFOLIO-20261026",
+  "lane_id": "H3-A05-TASK7-8",
+  "task_id": "H3-A05",
+  "execution_classification": "READY_FOR_BUILD",
+  "canonical_atlas_state_before_launch": "PLANNED",
+  "base_sha": "e98660b32078ac163b7b74655651bc55ad8315d3",
+  "base_tree": "d13a71821f6bf0fd116635918c0a26457c5b58df",
+  "source_branch": "main",
+  "candidate_branch": "codex/h3-a05-task7-8-r2-20261026",
+  "project_id": "1c15c3b9-5df2-46fb-9d3b-285b8c2189ee",
+  "host_id": "local",
+  "model": "gpt-6-luna",
+  "reasoning": "medium",
+  "frozen_core": {
+    "path": ".orchestration/remaining-work/prompts/H3-A05/core.md",
+    "version": "h3-a05-core-v1.0.0",
+    "sha256": "e50bebd47d9af0c5bc080c36b354235518f48990de679d260c2b8330b0698dae",
+    "metadata_path": ".orchestration/remaining-work/prompts/H3-A05/core.json",
+    "metadata_sha256": "1d2b77d3fe5fa304d65053d0416797f29d103d85bde780e006bfec0903331bbb"
+  },
+  "implementation_authority": {
+    "path": "docs/agent-runs/run-20261003-gate0-successor-authority-v1/owner-implementation-authorization.json",
+    "sha256": "ce17ee6c3bc4952c48c308fbf6789a0a20bb329674e120c3b4e84c4aadecb6f6",
+    "status": "AUTHORIZED_FOR_IMPLEMENTATION_AND_TEST_EXECUTION",
+    "authorized_task": "H3-A05",
+    "scope": "successor Tasks 7 and 8; exact H3-A05 v1.0.0 Frozen Core and its declared source/test/run write domain"
+  },
+  "dependencies": [
+    {
+      "task_id": "H3-A03",
+      "kind": "HARD_BUILD_DEPENDENCY",
+      "disposition": "VERIFIED_NO_CHANGE",
+      "basis": "current-main source/test evidence and exact matching current-main blobs"
+    },
+    {
+      "task_id": "H3-A04",
+      "kind": "HARD_BUILD_DEPENDENCY",
+      "disposition": "VERIFIED_NO_CHANGE",
+      "basis": "adopted Option B v1.0.1 behavior matches current source; prior 291-pass synthetic boundary/projection run at 02b7bb3; all seven relevant source/test blobs are byte-identical at e98660b"
+    }
+  ],
+  "consumed_contracts": {
+    "canonical_contracts": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b",
+    "gate0_rev18_plan_v7": "aad90adfedd616eee25b8302ce4f937130462bd6",
+    "gate0_projection_successor_spec": "d3d7a4611e375317e651049bceb345fe0d879744",
+    "gate0_projection_successor_plan": "5770a349b2b052e201d9c49b78092cb41bb38d39",
+    "gate0_task4_successor_amendment": "bb2a6ccb28ce6a09f3e6aa2481f20faa54d63d96"
+  },
+  "exclusive_writer": {
+    "owner": "H3-A05-TASK7-8",
+    "allowed_product_paths": [
+      "src/gate0/feasibility/macos_stage_b_evidence_seal.py",
+      "tests/gate0/unit/test_evidence_seal.py",
+      "tests/gate0/unit/test_evidence_boundary.py"
+    ],
+    "shared_state_owner": "H0 controller",
+    "forbidden_paths": [
+      "src/gate0/feasibility/macos_stage_b_evidence_boundary.py",
+      "src/gate0/feasibility/macos_stage_b_evidence_projection.py",
+      "tests/gate0/unit/test_evidence_projection.py",
+      ".orchestration/remaining-work/atlas/atlas.json",
+      ".orchestration/remaining-work/atlas/progress.json",
+      "docs/project/12_2026-10-25_FOUR_GATE_PRODUCT_COMPLETION_WBS.md"
+    ]
+  },
+  "resource_lease": {
+    "class": "LIGHTWEIGHT_CPU_TEST",
+    "lease": 1,
+    "available": true,
+    "runtime": "existing project-scoped .venv-gate0 pytest 8.3.3; no environment mutation or dependency installation"
+  },
+  "test_entrypoint": "PYTHONPATH=.:src /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/pytest -q tests/gate0/unit/test_evidence_seal.py tests/gate0/unit/test_evidence_boundary.py",
+  "required_order": [
+    "read-only preflight and contract/authority/dependency/lease revalidation",
+    "current-code focused baseline, including meaningful behavioral RED classification",
+    "Task-7 only, then focused GREEN",
+    "Task-8 only after Task-7 GREEN, then focused GREEN",
+    "candidate handoff for independent VERIFY review; no canonical main integration"
+  ],
+  "prohibitions": [
+    "no live signing/codesign or Stage-B execution",
+    "no protected media/archive access",
+    "no model/provider/cloud execution",
+    "no package installation/download",
+    "no Gate/WBS/Atlas promotion",
+    "no force push, reset, clean, stash, or history rewrite"
+  ],
+  "reconciliation_evidence": {
+    "path": ".orchestration/remaining-work/runs/H0-PORTFOLIO-20261026/launch-delta-reconciliation-20261026.md"
+  },
+  "review": {
+    "required": true,
+    "owner": "H0 controller",
+    "phase": "VERIFY after BUILD_GREEN"
+  }
+}

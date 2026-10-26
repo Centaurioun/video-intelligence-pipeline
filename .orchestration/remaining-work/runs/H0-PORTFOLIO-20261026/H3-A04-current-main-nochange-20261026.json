@@ -1,0 +1,40 @@
+{
+  "schema_version": "h0-current-main-nochange-verification.v1",
+  "run_id": "H0-PORTFOLIO-20261026",
+  "task_id": "H3-A04",
+  "classification": "VERIFIED_NO_CHANGE",
+  "classification_scope": "H0 execution evidence only; canonical Atlas and WBS are unchanged",
+  "base_sha": "e98660b32078ac163b7b74655651bc55ad8315d3",
+  "base_tree": "d13a71821f6bf0fd116635918c0a26457c5b58df",
+  "adopted_core": {
+    "version": "h3-a04-core-v1.0.1",
+    "sha256": "04e13d9659a389d3ee32e8de308aeebb86435c4c4c68da771745c136fcfdc2df",
+    "atlas_state": "PLANNED"
+  },
+  "current_main_blobs": {
+    "src/gate0/feasibility/macos_stage_b_evidence_boundary.py": "309fa7436d61ff3c48bbc532280ccf2577bb82ce",
+    "src/gate0/feasibility/macos_stage_b_evidence_projection.py": "a4c00ba984d0950a0686a6fbcc0bd8ef28598ce2",
+    "src/gate0/feasibility/macos_stage_b_evidence_constants.py": "ae684e98223c5de3c13da3f8aa9d47659af546f7",
+    "src/gate0/feasibility/macos_stage_b_evidence_s8.py": "fd2f08de9ffaa5cd38cd6f078a452fa85709b1e2",
+    "tests/gate0/unit/test_evidence_boundary.py": "9113a6ee14cb7f2a8b3235da74f86dee71690649",
+    "tests/gate0/unit/test_evidence_projection.py": "b6fd06d73d8ef9984d105402793598a7b160e052",
+    "tests/gate0/unit/test_evidence_s8.py": "08f60d522f0df29a1b0d4289d78bf6c76170eddf"
+  },
+  "verification": {
+    "command": "PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=.:src /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -p no:cacheprovider -q tests/gate0/unit/test_evidence_seal.py tests/gate0/unit/test_evidence_boundary.py",
+    "result": "147 passed in 22.19s",
+    "scope": "synthetic local unit tests; codesign and build calls were replaced by test doubles",
+    "environment_mutation": false,
+    "real_signing_or_host_operation": false
+  },
+  "authority_boundary": {
+    "implementation_grant": "The extant H3-A04 grant binds Core v1.0.0, not adopted Core v1.0.1; no source changes or Atlas/WBS promotion are made.",
+    "decision": "Current-main behavior satisfies the adopted Option B assertions on the tested exact source/test blobs; classify H3-A04 VERIFIED_NO_CHANGE for H0 dependency evaluation only. H3-A04 remains PLANNED in canonical Atlas until separately governed task completion is recorded."
+  },
+  "hard_dependency_disposition": {
+    "consumer": "H3-A05",
+    "result": "Current-main behavior evidence is supplied as a no-change dependency receipt; no A04 candidate branch or new implementation grant is inferred.",
+    "receipt_role": "H0 controller evidence, not an H3-A04 BUILD_GREEN candidate receipt"
+  },
+  "wbs_or_gate_changes": false
+}

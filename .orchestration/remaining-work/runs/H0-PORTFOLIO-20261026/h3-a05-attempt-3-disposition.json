@@ -1,0 +1,33 @@
+{
+  "schema_version": "h0-native-preflight-disposition.v1",
+  "run_id": "H0-PORTFOLIO-20261026",
+  "task_id": "H3-A05",
+  "attempt": 3,
+  "thread_id": "01a1790d-3eeb-7e32-9984-532c18b9a2d7",
+  "host_id": "local",
+  "model": "gpt-6-luna",
+  "reasoning": "medium",
+  "worktree": "/Users/yusuf/.codex/worktrees/2570/video-intelligence-pipeline",
+  "head_sha": "e98660b32078ac163b7b74655651bc55ad8315d3",
+  "tree_sha": "d13a71821f6bf0fd116635918c0a26457c5b58df",
+  "status": "BLOCKED_BEFORE_PRODUCT_SOURCE_OR_TEST_INSPECTION",
+  "changed_paths": [],
+  "tests_run": [],
+  "commit_created": false,
+  "push_status": "NOT_PUSHED",
+  "findings": [
+    {
+      "predicate": "named_branch_binding",
+      "expected": "H3-A05 task branch codex/h3-a05-task7-8-20261026",
+      "observed": "attempt-3 worktree was detached; the expected branch was attached to /Users/yusuf/.codex/worktrees/43f1/video-intelligence-pipeline",
+      "disposition": "BLOCKED"
+    },
+    {
+      "predicate": "H3-A04 hard build dependency",
+      "observed": "The H3-A05 Core declares HARD_BUILD_DEPENDENCY H3-A04. The supplied H0 current-main no-change receipt is hash-valid but is not an H3-A04 BUILD_GREEN candidate receipt.",
+      "disposition": "BLOCKED"
+    }
+  ],
+  "evidence_source": "Native thread final handoff; read-only thread status and worktree inspection by H0",
+  "authority_effect": "No change to the H3-A05 Core, owner grant, Atlas, WBS, or Gate state. This attempt is terminal and not reused."
+}

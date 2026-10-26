@@ -1,0 +1,40 @@
+{
+  "schema_version": "h3-a05-preflight-receipt.v1",
+  "task": "H3-A05",
+  "attempt": 2,
+  "status": "BLOCKED",
+  "base_sha": "e98660b32078ac163b7b74655651bc55ad8315d3",
+  "base_tree": "d13a71821f6bf0fd116635918c0a26457c5b58df",
+  "origin_main_sha_at_start_and_end": "e98660b32078ac163b7b74655651bc55ad8315d3",
+  "worktree_state": "clean_detached_at_exact_requested_base",
+  "core": {
+    "version": "h3-a05-core-v1.0.0",
+    "sha256": "e50bebd47d9af0c5bc080c36b354235518f48990de679d260c2b8330b0698dae",
+    "json_sha256": "1d2b77d3fe5fa304d65053d0416797f29d103d85bde780e006bfec0903331bbb"
+  },
+  "owner_authorization_sha256": "ce17ee6c3bc4952c48c308fbf6789a0a20bb329674e120c3b4e84c4aadecb6f6",
+  "successor_plan_blob": "5770a349b2b052e201d9c49b78092cb41bb38d39",
+  "successor_plan_blob_available": true,
+  "successor_plan_in_current_main_tree": false,
+  "dependency": {
+    "node": "H3-A04",
+    "kind": "HARD_BUILD_DEPENDENCY",
+    "atlas_state": "PLANNED",
+    "candidate_generation": null,
+    "run_receipt_found_in_current_tree": false,
+    "disposition": "NOT_READY"
+  },
+  "contract_fingerprints": {
+    "canonical_contracts": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b",
+    "gate0_rev18_plan_v7": "aad90adfedd616eee25b8302ce4f937130462bd6",
+    "gate0_projection_successor_spec": "d3d7a4611e375317e651049bceb345fe0d879744",
+    "gate0_projection_successor_plan": "5770a349b2b052e201d9c49b78092cb41bb38d39",
+    "gate0_task4_successor_amendment": "bb2a6ccb28ce6a09f3e6aa2481f20faa54d63d96"
+  },
+  "product_source_inspected": false,
+  "tests_run": [],
+  "changed_product_paths": [],
+  "commit_created": false,
+  "push_status": "NOT_PUSHED",
+  "blocker": "H3-A05 HARD_BUILD_DEPENDENCY H3-A04 is PLANNED with no candidate generation or current-tree run receipt; the frozen core requires H3-A04 GREEN before H3-A05 execution."
+}
