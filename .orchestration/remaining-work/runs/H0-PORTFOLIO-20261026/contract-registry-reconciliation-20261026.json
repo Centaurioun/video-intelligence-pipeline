@@ -142,6 +142,49 @@
         "implementation_authorization_core_mismatch for H3-A04"
       ],
       "baseline_delta": "Prior to registry reconciliation the verifier reported C05 adapter and coordinator mismatches plus the A04 authorization mismatch. Registry update removed both C05 findings; current H3-B04 historical-output and A04 legacy-grant findings remain."
+    },
+    "candidate_contract_registry_regressions": {
+      "commit": "d2ccdd8122f6e2f7e7c90c154bf433bc09cf827d",
+      "command": "PYTHONPATH=experiments:src:.:scripts /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/scripts/test_verify_remaining_work_atlas.py tests/scripts/test_remaining_work_contracts.py",
+      "result": "107 passed, 3 failed in 63.08s",
+      "failures": [
+        {
+          "test": "test_concrete_b04_transition_and_batch005_are_candidate_bound",
+          "reason": "Existing test expects H3-B04 VERIFY_READY; reconciled node is DIRTY_BY_CONTRACT_DELTA."
+        },
+        {
+          "test": "test_concrete_b04_old_snapshot_and_ready_old_consumer_are_rejected",
+          "reason": "Existing test expects a B05 consumed-adapter mismatch diagnostic; preserved H3-B04 produced-output mismatch is reported first."
+        },
+        {
+          "test": "test_historical_b04_launch_snapshot_stays_immutable_during_current_verification",
+          "reason": "Current verifier rejects the historical B04 produced adapter blob after registry advances to current main."
+        }
+      ],
+      "scope": "Tests ran against the committed candidate (the test helper clones current HEAD)."
+    },
+    "atlas_verifier_candidate": {
+      "command": "PYTHONPATH=experiments:src:.:scripts /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python scripts/verify-remaining-work-atlas.py --require-prompt-metadata",
+      "result": "exit 2",
+      "findings": [
+        "produced contract fingerprint does not match candidate blob for H3-B04: vip_fvs_retrieval_adapter",
+        "implementation_authorization_core_mismatch for H3-A04"
+      ]
+    },
+    "workspace_verifier": {
+      "command": "scripts/verify-workspace.sh",
+      "result": "FAIL with 3 existing workspace findings",
+      "findings": [
+        "local branch is not main",
+        "reference-pack source/map integrity check failed",
+        "prototype .env.local is absent or not ignored"
+      ],
+      "development_source_authorization": "DISABLED_BY_OWNER"
+    },
+    "secret_audit": {
+      "tool": "gitleaks 8.30.1",
+      "command": "gitleaks git --log-opts=origin/codex/four-gate-portfolio-wave-20261026..HEAD --redact=100",
+      "result": "PASS: 1 commit scanned; no leaks"
     }
   },
   "notes": [
@@ -151,9 +194,9 @@
     "H3-D02 and H3-D05 remain blocked downstream; only scheduling state changed to expose the adapter contract delta."
   ],
   "review": {
-    "status": "PENDING_OR_IDENTITY_UNRESOLVED",
+    "status": "NOT_OBSERVED",
     "finding_for_review": "Determine whether a bounded registry-only disposition can satisfy the atlas verifier without rewriting historical producer evidence, receipts, Frozen Cores, tests, or product source; review exact registry and six-node before/after values.",
-    "dispatch": "create_thread returned clientThreadId client-new-thread:349bdaa3-5e0a-45bc-8e69-86fbc8858686; list_threads did not resolve it during bounded checks; do not pass clientThreadId to native thread APIs and do not retry creation to avoid a duplicate."
+    "dispatch": "Fresh independent review creation returned only clientThreadId client-new-thread:349bdaa3-5e0a-45bc-8e69-86fbc8858686. Native thread inventory calls exceeded bounded waits; runbook prohibits passing a clientThreadId to thread APIs or blindly retrying. No reviewer finding is claimed."
   },
   "a04_followup": {
     "thread_id": "01a17941-8e80-7062-a2ef-dd02ad28de17",
@@ -162,5 +205,25 @@
     "receipt_sha256": "8e94f0b93c90453434dd30e97521d9dfd7f5641d9e9c6663668ec320bcf05171",
     "result": "291 focused synthetic tests passed; no source/test changes; exact main source/test blobs; no live signing or codesign.",
     "atlas_and_wbs": "unchanged; H3-A04 remains PLANNED; H3-A05 hard dependency remains blocked because no A04 BUILD_GREEN candidate exists."
-  }
+  },
+  "signature": {
+    "commit": "d2ccdd8122f6e2f7e7c90c154bf433bc09cf827d",
+    "format": "SSH",
+    "signature_header_present": true,
+    "verification": "PASS using a temporary allowed-signers file derived from the already configured public signing key; repository signing configuration was not changed",
+    "interactive_1password_prompt": "NOT_OBSERVED"
+  },
+  "delivery": {
+    "branch": "codex/four-gate-portfolio-wave-20261026",
+    "local_head": "d2ccdd8122f6e2f7e7c90c154bf433bc09cf827d",
+    "observed_remote_head": "d361c5b4232dbc7475ced3c1f58046a2d6ba9496",
+    "ahead_commits": 1,
+    "push": "HELD pending contract-regression disposition and independent review",
+    "pr": "https://github.com/Centaurioun/video-intelligence-pipeline/pull/227 remains open draft at the prior remote head; candidate CI has not run"
+  },
+  "blocking_decisions": [
+    "Bounded authority to reconcile the Atlas verifier and its regression tests so stale candidate-produced adapter outputs can remain preserved as historical evidence while their consumers are DIRTY_BY_CONTRACT_DELTA; alternatively define an evidence-backed registry representation that passes existing verifier/tests without rewriting historical receipts, Cores or product source.",
+    "Resolve whether H3-A04 VERIFIED_NO_CHANGE satisfies H3-A05 frozen HARD_BUILD_DEPENDENCY, which currently requires an H3-A04 candidate generation; current user scope and receipt do not create a BUILD_GREEN candidate."
+  ],
+  "next_frontier": "No software BUILD root is READY: H3-A05 hard dependency is unmet, B05/C02/D02/D05 are dirty by contract delta, and C05 remains PLANNED behind dirty B05. Continue only after the two bounded control-plane decisions and independent review."
 }
