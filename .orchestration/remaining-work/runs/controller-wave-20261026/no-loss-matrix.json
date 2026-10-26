@@ -154,11 +154,11 @@
     },
     {
       "record": "H3-A03_candidate_lineage",
-      "canonical_main": "READY/no candidate in canonical Atlas",
-      "controller_pr": "VERIFIED via exact current-main implementation/adoption at 02b7bb3b80aff301b657733155780b934fa70fba",
-      "primary_HEAD_and_worktree": "VERIFIED at e37cdf509823add860fa2eb0d64b68a94ee1fba1",
-      "evidence": "primary receipts report 7 focused + 148 regression tests and review NO_FINDINGS; candidate exists but is absent from canonical ancestry",
-      "disposition": "CANDIDATE_EVIDENCE_ONLY_FOR_PRIMARY_STATE; preserve separate lineage; do not infer main integration"
+      "canonical_main": "Atlas READY at 02b7bb3b80aff301b657733155780b934fa70fba; source/fixture/test blobs a4c00ba984d0950a0686a6fbcc0bd8ef28598ce2 / dd5666c369acafdef9ffd18280e80be0bd88b4b5 / b6fd06d73d8ef9984d105402793598a7b160e052; 7 focused and 151 full projection tests recorded",
+      "controller_pr": "VERIFIED_CURRENT_MAIN_ADOPTION using reviewed f42c0d411620e412f52ec070676ce507d3a8cdc1 (ACCEPT_WITH_LIMITS); exact source/fixture/test blobs match current main; f42 second-parent lineage reaches historical candidate db7b5c665e985727913f991621b105f5ac5a615e whose parent is exact H3-A02 candidate 49b62f27fa70f499fac3cab3c3c9dded1054bd2a",
+      "primary_HEAD_and_worktree": "Atlas says VERIFIED at separate candidate e37cdf509823add860fa2eb0d64b68a94ee1fba1; e37 is not an ancestor of main and its source/fixture/test blobs differ from current main",
+      "evidence": "e37 commit changes only test_evidence_projection.py relative to its parent; primary branch holds its test receipt/review separately. Current-main 151-test evidence is bound to 02b7bb3b80aff301b657733155780b934fa70fba.",
+      "disposition": "A03 current-main implementation accepted by blob-matched f42 evidence and exact-main tests; preserve e37 receipt lineage separately and do not claim e37 integration; unresolved create client key remains unretried"
     },
     {
       "record": "H3-B05_primary_lineage",

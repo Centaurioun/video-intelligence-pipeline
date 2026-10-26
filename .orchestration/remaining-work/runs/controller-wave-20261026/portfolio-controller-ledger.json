@@ -782,8 +782,42 @@
         }
       },
       "live_workers": "All three discoverable lane threads (B04, B05, D) are idle/terminal; no worker turn currently running.",
-      "effective_model_identity": "NOT_OBSERVED"
-    }
+      "effective_model_identity": "NOT_OBSERVED",
+      "a03_candidate_lineage_reconciliation": {
+        "current_main": {
+          "sha": "02b7bb3b80aff301b657733155780b934fa70fba",
+          "atlas_state": "READY",
+          "source_blob": "a4c00ba984d0950a0686a6fbcc0bd8ef28598ce2",
+          "fixture_blob": "dd5666c369acafdef9ffd18280e80be0bd88b4b5",
+          "test_blob": "b6fd06d73d8ef9984d105402793598a7b160e052",
+          "verification": "7 focused passed; 151 full projection-module tests passed on exact current main"
+        },
+        "accepted_blob_match_evidence_candidate": {
+          "sha": "f42c0d411620e412f52ec070676ce507d3a8cdc1",
+          "tree": "d2d763641050877958558e19ea8a2433075448af",
+          "review": "ACCEPT_WITH_LIMITS",
+          "second_parent_historical_candidate": "db7b5c665e985727913f991621b105f5ac5a615e",
+          "second_parent_parent_H3_A02": "49b62f27fa70f499fac3cab3c3c9dded1054bd2a",
+          "exact_current_main_blobs_match": true
+        },
+        "separate_primary_candidate_e37": {
+          "sha": "e37cdf509823add860fa2eb0d64b68a94ee1fba1",
+          "tree": "01a17a500283c5f50f3545aba02ff3df49a064f2",
+          "parent": "7071b5d65109fb8c0af568fbabc84d4a675675ec",
+          "ancestor_of_current_main": false,
+          "changed_paths": [
+            "tests/gate0/unit/test_evidence_projection.py"
+          ],
+          "source_blob": "24784abd5e4aba6a77dc95c6047103056d0500b0",
+          "fixture_blob": "42f9d1ce2e5b29a7e0081acab4f24937a24c0638",
+          "test_blob": "cbe033918c46c1d756ac6f56a2daa5824fe1c50c",
+          "current_main_source_fixture_test_blobs_match": false,
+          "disposition": "PRESERVE_AS_SEPARATE_PRIMARY_LINEAGE; do not state or imply e37 is integrated or identical to current main"
+        },
+        "conclusion": "A03 behavior is verified on exact current main by current-main source/fixture/test blobs matching the separately reviewed f42 evidence and fresh tests. Primary e37 remains distinct evidence; its client key is unresolved and was not retried."
+      }
+    },
+    "launch_delta_summary": "No H3 READY. A03 current-main code-level adoption is verified against f42 blob identity; primary e37 remains separate. A02/main convergence and unresolved native client key remain separately recorded."
   },
   "verification_summary": {
     "atlas_verifier": "PASS (PYTHONPATH=src python3 scripts/verify-remaining-work-atlas.py)",
@@ -792,19 +826,19 @@
     "staged_secret_audit": {
       "tool": "gitleaks git --staged --pre-commit --redact --no-banner",
       "result": "PASS_NO_LEAKS",
-      "approx_bytes_scanned": 7574,
-      "scope": "two controller no-loss records"
+      "approx_bytes_scanned": 3982,
+      "scope": "two controller reconciliation records"
     },
     "workspace_verifier": {
       "execution_worktree": "FAIL_3",
-      "clean_exact_main_worktree": "FAIL_SAME_3 (previously matched clean-main baseline)",
+      "clean_exact_main_worktree": "FAIL_SAME_3 (prior matched baseline)",
       "baseline_match": true,
       "failures": [
         "local branch is not main",
         "reference-pack source/map integrity check failed",
         "prototype .env.local is absent or not ignored"
       ],
-      "disposition": "Reobserved repository baseline failures; no control-plane-specific failure. DEVELOPMENT_SOURCE_AUTH_ENFORCEMENT=DISABLED_BY_OWNER."
+      "disposition": "Reobserved same three repository baseline failures; none is specific to this control-plane update. DEVELOPMENT_SOURCE_AUTH_ENFORCEMENT=DISABLED_BY_OWNER."
     }
   }
 }
