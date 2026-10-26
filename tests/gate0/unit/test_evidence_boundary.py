@@ -1394,6 +1394,32 @@ def test_slot_poisoning_does_not_change_n4b_primitive_bytes(n4a_lineage, monkeyp
     }
 
 
+def test_missing_explicit_projection_refuses_without_primitive_fallback(
+    n4a_lineage, monkeypatch,
+):
+    from gate0.feasibility import macos_stage_b_evidence_projection as projection_mod
+
+    monkeypatch.setattr(projection_mod, "project_signed_image", lambda *_: None)
+    boundary, seal_mod, result = _produce_registered_n4a_handoff(n4a_lineage, monkeypatch)
+    assert result.n4b_handoff.projection is None
+
+    def poisoned_compatibility_slot(_record):
+        raise AssertionError("N4B fell back to the compatibility primitive slot")
+
+    monkeypatch.setattr(boundary, "_take_compatibility_primitive", poisoned_compatibility_slot)
+    seal_writes = []
+    original_git_input = seal_mod._git_input
+
+    def record_seal_write(argv, input_bytes=None):
+        seal_writes.append(argv)
+        return original_git_input(argv, input_bytes)
+
+    monkeypatch.setattr(seal_mod, "_git_input", record_seal_write)
+    with pytest.raises(EvidenceDagError, match="handoff projection has invalid type"):
+        seal_mod.seal_n4b(n4a_lineage["anchor"], result.n4b_handoff)
+    assert seal_writes == []
+
+
 def test_cross_context_application_projection_pair_refuses(n4a_lineage, monkeypatch):
     _, seal_mod, result = _produce_registered_n4a_handoff(n4a_lineage, monkeypatch)
     foreign_application = replace(
