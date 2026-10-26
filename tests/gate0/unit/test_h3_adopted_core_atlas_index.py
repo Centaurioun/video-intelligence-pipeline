@@ -18,6 +18,29 @@ EXPECTED = {
     "H3-A04": ("h3-a04-core-v1.0.1", "H3-A04/v1.0.1", {}),
 }
 
+EXPECTED_EXECUTION_STATE = {
+    "H3-C05": ("PLANNED", "PLANNED", None),
+    # H0 records Atlas verification while the prompt-index row remains PLANNED.
+    # Keep those observed values independent; this test does not claim that the
+    # registries' state fields are synchronized.
+    "H3-A04": (
+        "VERIFIED",
+        "PLANNED",
+        {
+            "sha": "e98660b32078ac163b7b74655651bc55ad8315d3",
+            "tree": "d13a71821f6bf0fd116635918c0a26457c5b58df",
+            "prompt_core_version": "h3-a04-core-v1.0.1",
+            "overlay_version": "h0-current-main-nochange-20261026",
+            "contract_fingerprints": {
+                "canonical_contracts": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b",
+                "gate0_task4_successor_amendment": "bb2a6ccb28ce6a09f3e6aa2481f20faa54d63d96",
+                "gate0_projection_successor_spec": "d3d7a4611e375317e651049bceb345fe0d879744",
+                "gate0_projection_successor_plan": "5770a349b2b052e201d9c49b78092cb41bb38d39",
+            },
+        },
+    ),
+}
+
 def test_owner_adopted_cores_are_exactly_bound_in_atlas_and_prompt_index():
     atlas = {item["id"]: item for item in json.loads((WORK / "atlas/atlas.json").read_text())["nodes"]}
     index = {item["task_id"]: item for item in json.loads((PROMPTS / "index.json").read_text())["entries"]}
@@ -41,8 +64,9 @@ def test_owner_adopted_cores_are_exactly_bound_in_atlas_and_prompt_index():
             c["id"]: c["fingerprint"] for c in meta["prompt_core"]["consumed_contracts"]}
         for ident, fingerprint in fingerprints.items():
             assert {c["id"]: c["fingerprint"] for c in task["consumed_contracts"]}[ident] == fingerprint
-        # Contract adoption does not promote product, workers or Gate state.
-        assert task["state"] == "PLANNED"
-        assert entry["atlas_state"] == "PLANNED"
-        assert task["candidate_generation"] is None
+        # Assert the observed Atlas and prompt-index values independently.
+        atlas_state, index_state, generation = EXPECTED_EXECUTION_STATE[task_id]
+        assert task["state"] == atlas_state
+        assert entry["atlas_state"] == index_state
+        assert task["candidate_generation"] == generation
         assert task["overlay_ref"] is None
