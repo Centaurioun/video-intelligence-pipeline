@@ -88,11 +88,12 @@
   },
   "native_thread_setup": {
     "operation": "mcp__codex_app__create_thread",
-    "attempts": 4,
-    "result": "invalid arguments returned for exact project/branch target; no native threadId or worktree returned",
+    "attempts": 5,
+    "result": "accepted; clientThreadId returned; isolated worktree/thread binding pending",
+    "client_thread_id": "client-new-thread:b65bed1e-a302-4faf-aea5-9df740e7a604",
     "thread_id": null,
     "worktree_path": null,
-    "disposition": "Stop H3-A07 write and test lane until the native thread/worktree binding tool accepts the exact target; do not fall back to the shared checkout or an unbound worktree."
+    "disposition": "Do not pass clientThreadId to thread-only tools. Native binding remains pending; do not start writes, create a duplicate worker, or fall back to a shared or unbound worktree. Resolve the accepted request through native thread inventory when available."
   },
   "wbs_or_gate_changed": false
 }
