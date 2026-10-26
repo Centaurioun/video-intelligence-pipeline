@@ -816,7 +816,7 @@
       "resource_class": "LIGHTWEIGHT_CPU_TEST",
       "executor_mode": "PARALLEL_PORTFOLIO",
       "prompt_core_ref": ".orchestration/remaining-work/prompts/H3-A04/v1.0.1/core.md",
-      "prompt_core_sha256": "04e13d9659a389d3ee32e8de308aeebb86435c4c68da771745c136fcfdc2df",
+      "prompt_core_sha256": "04e13d9659a389d3ee32e8de308aeebb86435c4c4c68da771745c136fcfdc2df",
       "overlay_ref": null,
       "verification_ref": null,
       "problem_ids": [],
