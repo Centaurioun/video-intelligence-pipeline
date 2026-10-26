@@ -3,12 +3,12 @@
   "run_id": "H0-PORTFOLIO-20261026",
   "lane_id": "H3-A06-Tasks9-10-current-A05-candidate-attempt-1",
   "task_id": "H3-A06",
-  "execution_classification": "NATIVE_THREAD_SETUP_PENDING",
+  "execution_classification": "H0_VERIFIED_CANDIDATE",
   "canonical_atlas_state_before_launch": "PLANNED",
   "base_sha": "cd639b0bfbea7ad3bc1c0fee42f8113f8cda3d44",
   "base_tree": "190fde970341417fb7216280152a29df965591fe",
   "source_branch": "codex/h3-a05-task7-8-r2-20261026",
-  "candidate_branch": "codex/h3-a06-task9-10-current-a05-20261026",
+  "candidate_branch": "codex/h3-a06-task9-10-projection-fallback-20261026",
   "project_id": "1c15c3b9-5df2-46fb-9d3b-285b8c2189ee",
   "host_id": "local",
   "model": "gpt-6-luna",
@@ -30,7 +30,7 @@
   "dependency": {
     "task_id": "H3-A05",
     "kind": "HARD_BUILD_DEPENDENCY",
-    "atlas_state": "VERIFY_READY",
+    "atlas_state": "VERIFIED",
     "candidate_sha": "cd639b0bfbea7ad3bc1c0fee42f8113f8cda3d44",
     "candidate_tree": "190fde970341417fb7216280152a29df965591fe",
     "controller_verification_ref": ".orchestration/remaining-work/runs/H0-PORTFOLIO-20261026/h3-a05-attempt-4-controller-snapshot-verification.json"
@@ -73,6 +73,18 @@
     "candidate_branch_ref_created_without_checkout_or_files": "codex/h3-a06-task9-10-current-a05-20261026",
     "branch_ref_sha": "cd639b0bfbea7ad3bc1c0fee42f8113f8cda3d44",
     "branch_ref_tree": "190fde970341417fb7216280152a29df965591fe",
-    "disposition": "Do not pass clientThreadId to thread-only tools. No exact native worktree binding or preflight has been observed yet; retain H3-A06 as PLANNED."
+    "disposition": "Initial clientThreadId-only setup request was reconciled to native thread 01a17990-31c5-70d3-b8c7-0ca9e6473630 and its exact isolated worktree; terminal handoff is recorded by H0."
+  },
+  "h0_reconciliation": {
+    "native_thread_id": "01a17990-31c5-70d3-b8c7-0ca9e6473630",
+    "native_thread_status": "idle after completed final handoff; terminal and not reusable",
+    "worktree_path": "/Users/yusuf/.codex/worktrees/91d8/video-intelligence-pipeline",
+    "branch": "codex/h3-a06-task9-10-projection-fallback-20261026",
+    "candidate_sha": "011bf10315372cc59c6b74af73e2aecd7aa1d22e",
+    "candidate_tree": "f6c646fff266618cc8d0f358654fa70aa0cd7130",
+    "durable_branch_head": "bbdc07bfaff875fb5d047e177d19708407789117",
+    "verification_ref": ".orchestration/remaining-work/runs/H0-PORTFOLIO-20261026/h3-a06-attempt-1-controller-verification.json",
+    "atlas_state": "VERIFIED",
+    "unlocks": ["H3-A07"]
   }
 }
