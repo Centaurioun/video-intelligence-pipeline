@@ -970,6 +970,26 @@
       },
       "a03_build_disposition": "BLOCKED_PENDING_NATIVE_THREAD_IDENTITY_AND_CURRENT_MAIN_MATERIALIZATION_AUTHORITY",
       "source_writes_or_grants": "NONE"
+    },
+    "b04_integration_scope_disposition": {
+      "observed_at_utc": "2026-10-26T00:33:03Z",
+      "authority_source": ".orchestration/remaining-work/prompts/H3-B04/core.md",
+      "authority_text": "Prohibited scope: canonical-main integration or merge.",
+      "candidate_sha": "73959e08ce962d9d21d294b29a703afc69e54009",
+      "pr_216": {
+        "url": "https://github.com/Centaurioun/video-intelligence-pipeline/pull/216",
+        "state": "OPEN_DRAFT_CONFLICTING",
+        "head": "73959e08ce962d9d21d294b29a703afc69e54009",
+        "base": "main@02b7bb3b80aff301b657733155780b934fa70fba",
+        "conflicts": [
+          "experiments/persistent_local_index/indexer.py",
+          "experiments/persistent_local_index/tests/test_storage.py",
+          "src/vip_fvs/retrieval_adapter.py"
+        ]
+      },
+      "source_write_authority_for_conflict_resolution": "NONE_IN_H3_B04_OR_CONTROLLER_LANE",
+      "disposition": "KEEP_PR_DRAFT_UNMERGED; no rebase/replay onto canonical main under H3-B04. A separately authorized integration task/contract is required before source-level conflict resolution.",
+      "pr_description_updated": "Explains frozen-core restriction and separate task requirement; no PR state changed."
     }
   },
   "verification_summary": {
