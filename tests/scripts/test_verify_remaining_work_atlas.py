@@ -459,6 +459,32 @@ def test_dirty_b04_produced_output_must_still_match_candidate_blob(tmp_path):
     ) in p.stderr
 
 
+def test_dirty_b04_registry_identity_must_match_its_declared_source(tmp_path):
+    root = _clone_current_repository(tmp_path)
+    atlas, nodes, registry = _b04_records(root)
+    adapter_fingerprint = "0000000000000000000000000000000000000000"
+    atlas["contract_registry"]["vip_fvs_retrieval_adapter"] = adapter_fingerprint
+    write_json(root, ATLAS_REL, atlas)
+    provenance_path = ".orchestration/remaining-work/atlas/contract-registry.json"
+    provenance = json.loads((root / provenance_path).read_text(encoding="utf-8"))
+    for entry in provenance["entries"]:
+        if entry["id"] == "vip_fvs_retrieval_adapter":
+            entry["fingerprint"] = adapter_fingerprint
+            break
+    registry["vip_fvs_retrieval_adapter"]["fingerprint"] = adapter_fingerprint
+    write_json(
+        root,
+        provenance_path,
+        provenance,
+    )
+
+    from remaining_work_contracts import produced_blob_mismatches
+
+    assert "vip_fvs_retrieval_adapter" in produced_blob_mismatches(
+        root, nodes["H3-B04"], registry
+    )
+
+
 def test_concrete_b04_old_snapshot_and_ready_old_consumer_are_rejected(tmp_path):
     root = _clone_current_repository(tmp_path)
     atlas, nodes, _ = _b04_records(root)

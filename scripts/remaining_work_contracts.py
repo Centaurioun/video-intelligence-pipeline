@@ -845,6 +845,18 @@ def produced_blob_mismatches(
             continue
         source = registry_entry.get("source")
         source_revision = source.rsplit("@", 1)[-1] if isinstance(source, str) and "@" in source else None
+        if node.get("state") == "DIRTY_BY_CONTRACT_DELTA":
+            if (
+                not isinstance(source_revision, str)
+                or not GIT_COMMIT.fullmatch(source_revision)
+                or _git_object_text(root, f"{source_revision}^{{commit}}") != source_revision
+            ):
+                mismatches.append(item["id"])
+                continue
+            registry_blob = _candidate_blob(root, source_revision, registry_entry)
+            if registry_blob is None or registry_blob != registry_entry.get("fingerprint"):
+                mismatches.append(item["id"])
+                continue
         if source_revision != candidate["sha"]:
             if node.get("state") == "DIRTY_BY_CONTRACT_DELTA":
                 # A dirty candidate keeps historical outputs while the global
