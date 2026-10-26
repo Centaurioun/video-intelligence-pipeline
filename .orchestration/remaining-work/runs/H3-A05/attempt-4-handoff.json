@@ -7,8 +7,8 @@
   "base_sha": "e98660b32078ac163b7b74655651bc55ad8315d3",
   "base_tree": "d13a71821f6bf0fd116635918c0a26457c5b58df",
   "candidate_branch": "codex/h3-a05-task7-8-r2-20261026",
-  "candidate_head_sha": null,
-  "candidate_tree": null,
+  "candidate_head_sha": "236e426b59d75df86bf09d53e4bf9d4e8c273e03",
+  "candidate_tree": "46cee1fc0c27552ea2b4382a955da670da844870",
   "changed_paths": [
     "tests/gate0/unit/test_evidence_boundary.py",
     ".orchestration/remaining-work/runs/H3-A05/attempt-4-handoff.json"
@@ -69,7 +69,7 @@
   "review_need": "H0 independent review required; H3 feature review remains required on VERIFY frontier before integration.",
   "unlocks": [],
   "push_status": "NOT_PUSHED",
-  "worktree_status": "One authorized product test file modified before commit; cleanliness will be reported after local commit.",
+  "worktree_status": "Clean following local candidate commit; no push performed.",
   "prohibitions_observed": [
     "No live codesign/host signing, media/archive, provider/model/cloud, package installation, Gate promotion, push, or canonical-main integration."
   ]
