@@ -49,5 +49,31 @@
     ],
     "development_source_authorization": "DISABLED_BY_OWNER"
   },
-  "push_status": "NOT_PUSHED"
+  "push_status": "NOT_PUSHED",
+  "post_b04_verifier_fix_retest": {
+    "recorded_on": "2026-10-27",
+    "verification_head_sha": "c1e2593fa253b18c6bc22078841302c29b47a3eb",
+    "verification_head_tree": "540cbc6d05f78b7d3145d471082bb024297444c3",
+    "verifier_source_blob": "scripts/remaining_work_contracts.py@dc24896235aaf81eadee6b83f58b72a7714979f7",
+    "regression_test_blobs": {
+      "tests/scripts/test_verify_remaining_work_atlas.py": "c6ac56e328269be6874d52ad2cb08ac6b771c2ae",
+      "tests/scripts/test_remaining_work_contracts.py": "72ab3938a1d0899fc58309be7d6bb4aef0e02da6"
+    },
+    "historical_b04_candidate": {
+      "sha": "73959e08ce962d9d21d294b29a703afc69e54009",
+      "tree": "aeed9823c3adc66f8ce6c5d2b2f4bfc0fe4b04df",
+      "historical_produced_adapter_fingerprint": "473948ce43ecc41f1b5e68a0208f58b217457fd0",
+      "current_main_adapter_fingerprint": "0f0268d83da4ff6c06c45ad54d85070071d6e155"
+    },
+    "regression_command": "PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=experiments:src:.:scripts /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -p no:cacheprovider -q tests/scripts/test_verify_remaining_work_atlas.py tests/scripts/test_remaining_work_contracts.py",
+    "regression_result": "112 passed in 65.43s; exit 0",
+    "previously_failing_regressions": [
+      "test_concrete_b04_transition_and_batch005_are_candidate_bound",
+      "test_concrete_b04_old_snapshot_and_ready_old_consumer_are_rejected",
+      "test_historical_b04_launch_snapshot_stays_immutable_during_current_verification"
+    ],
+    "atlas_verifier_command": "PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=experiments:src:. python3 scripts/verify-remaining-work-atlas.py --require-prompt-metadata",
+    "atlas_verifier_result": "PASS; exit 0",
+    "disposition": "The current verifier distinguishes historical produced adapter identity from current registry source identity while retaining fail-closed dirty-consumer and historical-snapshot checks. Historical candidate SHA/tree, produced fingerprint, consumed fingerprints, Frozen Cores, and receipts remain unchanged. H3-C05 remains PLANNED behind dirty H3-B05; no READY promotion was made."
+  }
 }
