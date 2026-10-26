@@ -1,0 +1,51 @@
+{
+  "schema_version": "h0-current-main-nochange-adjudication.v1",
+  "run_id": "H0-PORTFOLIO-20261026",
+  "task_id": "H3-A04",
+  "classification": "VERIFIED_NO_CHANGE",
+  "verification_target": {
+    "kind": "CURRENT_MAIN_SNAPSHOT",
+    "sha": "e98660b32078ac163b7b74655651bc55ad8315d3",
+    "tree": "d13a71821f6bf0fd116635918c0a26457c5b58df"
+  },
+  "adopted_core": {
+    "version": "h3-a04-core-v1.0.1",
+    "sha256": "04e13d9659a389d3ee32e8de308aeebb86435c4c4c68da771745c136fcfdc2df"
+  },
+  "predecessor": {
+    "task_id": "H3-A03",
+    "state": "VERIFIED",
+    "verification_ref": ".orchestration/remaining-work/runs/H0-PORTFOLIO-20261026/H3-A03-current-main-nochange-20261026.json"
+  },
+  "evidence_ref": ".orchestration/remaining-work/runs/H0-PORTFOLIO-20261026/H3-A04-current-main-nochange-20261026.json",
+  "evidence_sha256": "0d012f221c7cf4f96042836c2f2302ae673117e9c40a0228b270ee826799f0c0",
+  "verification": {
+    "result": "147 passed in 22.19s",
+    "exact_source_and_test_blobs": [
+      "309fa7436d61ff3c48bbc532280ccf2577bb82ce",
+      "a4c00ba984d0950a0686a6fbcc0bd8ef28598ce2",
+      "ae684e98223c5de3c13da3f8aa9d47659af546f7",
+      "fd2f08de9ffaa5cd38cd6f078a452fa85709b1e2",
+      "9113a6ee14cb7f2a8b3235da74f86dee71690649",
+      "b6fd06d73d8ef9984d105402793598a7b160e052",
+      "08f60d522f0df29a1b0d4289d78bf6c76170eddf"
+    ],
+    "assertions": "adopted Option B single observation, sole boundary primitive construction, same-object aliasing, and preserved Task-3 lifecycle",
+    "synthetic_only": true
+  },
+  "authority_boundary": {
+    "owner_grant_sha256": "ce17ee6c3bc4952c48c308fbf6789a0a20bb329674e120c3b4e84c4aadecb6f6",
+    "operation_class": "VERIFICATION_AND_EVIDENCE_ADOPTION",
+    "implementation_grant_for_core_v1_0_1": false,
+    "source_changed": false,
+    "decision": "The current-main implementation satisfies the adopted v1.0.1 assertions on the exact tested blobs. This verification does not authorize an A04 source edit under v1.0.1."
+  },
+  "atlas_disposition": {
+    "state": "PLANNED",
+    "promotion": "NOT_APPLIED",
+    "blocker": "PYTHONPATH=src python3 scripts/verify-remaining-work-atlas.py --require-prompt-metadata reports implementation_authorization_core_mismatch for H3-A04 because the extant implementation grant binds Core v1.0.0 while the adopted task Core is v1.0.1.",
+    "reason": "Current-main behavior matches the tested adopted Option B assertions, but the exact adopted Core has no matching Atlas implementation authorization record. The H0 verification receipt cannot satisfy this canonical authority predicate."
+  },
+  "execution_classification": "VERIFIED_NO_CHANGE",
+  "task_state_disposition": "BLOCKED_BY_AUTHORITY"
+}

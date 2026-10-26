@@ -1,0 +1,49 @@
+{
+  "schema_version": "h0-current-main-nochange-verification.v1",
+  "run_id": "H0-PORTFOLIO-20261026",
+  "task_id": "H3-A03",
+  "classification": "VERIFIED_NO_CHANGE",
+  "classification_scope": "H0 execution evidence and current-main task verification; no source or test changes",
+  "verification_target": {
+    "kind": "CURRENT_MAIN_SNAPSHOT",
+    "sha": "e98660b32078ac163b7b74655651bc55ad8315d3",
+    "tree": "d13a71821f6bf0fd116635918c0a26457c5b58df"
+  },
+  "adopted_core": {
+    "version": "h3-a03-core-v1.0.0",
+    "sha256": "17799539525c6f9c4f213ebbabe0e6cd77b636447259acfaf8bd0233456b54db"
+  },
+  "implementation_authorization": {
+    "path": "docs/agent-runs/run-20261003-gate0-successor-authority-v1/owner-implementation-authorization.json",
+    "sha256": "ce17ee6c3bc4952c48c308fbf6789a0a20bb329674e120c3b4e84c4aadecb6f6",
+    "operation_class": "VERIFICATION_AND_EVIDENCE_ADOPTION",
+    "source_changed": false
+  },
+  "historical_candidate": {
+    "sha": "f42c0d411620e412f52ec070676ce507d3a8cdc1",
+    "tree": "d2d763641050877958558e19ea8a2433075448af",
+    "ancestry_to_verification_target": false,
+    "use": "provenance only; no candidate ancestry or wholesale adoption claimed"
+  },
+  "exact_current_main_blobs": {
+    "src/gate0/feasibility/macos_stage_b_evidence_projection.py": "a4c00ba984d0950a0686a6fbcc0bd8ef28598ce2",
+    "tests/gate0/unit/evidence_dag_fixtures.py": "dd5666c369acafdef9ffd18280e80be0bd88b4b5",
+    "tests/gate0/unit/test_evidence_projection.py": "b6fd06d73d8ef9984d105402793598a7b160e052"
+  },
+  "historical_review_evidence": {
+    "candidate_review_thread": "01a14390-30bc-72c3-b6ed-02c7b7bad1cd",
+    "disposition": "ACCEPT_WITH_LIMITS",
+    "candidate_bound_source_and_fixture_blobs_match_current_main": true
+  },
+  "verification": {
+    "command": "PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=.:src /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -p no:cacheprovider -q tests/gate0/unit/test_evidence_projection.py",
+    "exit_code": 0,
+    "result": "151 passed in 131.68s",
+    "scope": "complete synthetic H3-A03 projection test module; no real media, signer, host, model, or provider operation"
+  },
+  "atlas_disposition": {
+    "state": "VERIFIED",
+    "candidate_generation_representation": "the exact current-main snapshot above is the verification target; no new implementation candidate was produced",
+    "wbs_or_gate_promotion": false
+  }
+}
