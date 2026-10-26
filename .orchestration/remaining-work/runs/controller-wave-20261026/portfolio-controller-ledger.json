@@ -916,6 +916,36 @@
       "mergeable": false,
       "no_source_changes": true,
       "basis": "exact-candidate 13-pass receipt and independent ACCEPT review; three current-main conflicts explicitly disclosed"
+    },
+    "live_pr_snapshot": {
+      "observed_at_utc": "2026-10-26T00:27:02Z",
+      "source": "gh pr view --json state,isDraft,mergeable,headRefOid,baseRefName,url",
+      "prs": {
+        "214": {
+          "state": "OPEN",
+          "draft": true,
+          "mergeable": "MERGEABLE",
+          "head": "0cdb5e114f140f5e8f33e45803360c900aed6b93",
+          "base": "main",
+          "disposition": "KEEP_DRAFT_UNMERGED"
+        },
+        "215": {
+          "state": "OPEN",
+          "draft": true,
+          "mergeable": "MERGEABLE",
+          "head": "2210b8de049dff989767b6375f8415184fdc1dd2",
+          "base": "execution/h3-b04-candidate-73959e8-20261026",
+          "disposition": "KEEP_DRAFT_UNMERGED"
+        },
+        "216": {
+          "state": "OPEN",
+          "draft": true,
+          "mergeable": "CONFLICTING",
+          "head": "73959e08ce962d9d21d294b29a703afc69e54009",
+          "base": "main",
+          "disposition": "KEEP_DRAFT_UNMERGED; three-way conflict resolution requires separate source-write authority"
+        }
+      }
     }
   }
 }
