@@ -815,8 +815,8 @@
       ],
       "resource_class": "LIGHTWEIGHT_CPU_TEST",
       "executor_mode": "PARALLEL_PORTFOLIO",
-      "prompt_core_ref": ".orchestration/remaining-work/prompts/H3-A04/core.md",
-      "prompt_core_sha256": "39c408208c547b03c2b997310c573e748a2bf285b3fc24aa473d99b5eadf5eca",
+      "prompt_core_ref": ".orchestration/remaining-work/prompts/H3-A04/v1.0.1/core.md",
+      "prompt_core_sha256": "04e13d9659a389d3ee32e8de308aeebb86435c4c68da771745c136fcfdc2df",
       "overlay_ref": null,
       "verification_ref": null,
       "problem_ids": [],
@@ -1621,11 +1621,11 @@
       "consumed_contracts": [
         {
           "id": "vip_fvs_retrieval_adapter",
-          "fingerprint": "348bf9979e5c2e0a77e338e7cb5ff84910db2ad6"
+          "fingerprint": "0f0268d83da4ff6c06c45ad54d85070071d6e155"
         },
         {
           "id": "vip_fvs_coordinator",
-          "fingerprint": "a4ed02c92cb03aa4e56ab600e34f4f1cb4fc416e"
+          "fingerprint": "1696b31afc58d83269389f025759b2ef7dba7670"
         },
         {
           "id": "canonical_contracts",
@@ -1646,8 +1646,8 @@
       ],
       "resource_class": "LIGHTWEIGHT_CPU_TEST",
       "executor_mode": "PARALLEL_PORTFOLIO",
-      "prompt_core_ref": ".orchestration/remaining-work/prompts/H3-C05/v1.0.1/core.md",
-      "prompt_core_sha256": "f1bf779439bb640a2411e73b11bbd35958371504922b4089e68495e196e38843",
+      "prompt_core_ref": ".orchestration/remaining-work/prompts/H3-C05/v1.0.2/core.md",
+      "prompt_core_sha256": "2cb46d97623d344504d290e880b3c90c7a608b34fb6f2dbe0b8a4d14b421e466",
       "overlay_ref": null,
       "verification_ref": null,
       "problem_ids": [],
