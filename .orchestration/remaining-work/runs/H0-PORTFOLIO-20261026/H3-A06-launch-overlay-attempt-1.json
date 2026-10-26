@@ -3,7 +3,7 @@
   "run_id": "H0-PORTFOLIO-20261026",
   "lane_id": "H3-A06-Tasks9-10-current-A05-candidate-attempt-1",
   "task_id": "H3-A06",
-  "execution_classification": "PREFLIGHT_BLOCKED_NATIVE_THREAD_BINDING",
+  "execution_classification": "NATIVE_THREAD_SETUP_PENDING",
   "canonical_atlas_state_before_launch": "PLANNED",
   "base_sha": "cd639b0bfbea7ad3bc1c0fee42f8113f8cda3d44",
   "base_tree": "190fde970341417fb7216280152a29df965591fe",
@@ -63,13 +63,16 @@
     "report whether Task 9 and Task 10 assertions already satisfy the exact Core on this candidate",
     "do not edit source, tests, Atlas, WBS, or run-directory files; do not run protected/live behavior"
   ],
-  "preflight_blocker": {
-    "operation": "mcp__codex_app__create_thread for a fresh native H3-A06 root on exact candidate branch",
-    "observed_error": "create_thread received invalid arguments.",
-    "attempts": 4,
-    "branch_ref_created_without_checkout_or_files": "codex/h3-a06-task9-10-current-a05-20261026",
+  "native_thread_setup": {
+    "operation": "mcp__codex_app__create_thread",
+    "attempts": 5,
+    "result": "accepted; clientThreadId returned; isolated worktree/thread binding is pending",
+    "client_thread_id": "client-new-thread:4f8bb72b-8706-4e3a-b557-ec473cdd5308",
+    "thread_id": null,
+    "worktree_path": null,
+    "candidate_branch_ref_created_without_checkout_or_files": "codex/h3-a06-task9-10-current-a05-20261026",
     "branch_ref_sha": "cd639b0bfbea7ad3bc1c0fee42f8113f8cda3d44",
     "branch_ref_tree": "190fde970341417fb7216280152a29df965591fe",
-    "disposition": "No worker turn was launched; no source/test/Atlas/WBS write and no push. Preserve H3-A06 as PLANNED pending native binding."
+    "disposition": "Do not pass clientThreadId to thread-only tools. No exact native worktree binding or preflight has been observed yet; retain H3-A06 as PLANNED."
   }
 }

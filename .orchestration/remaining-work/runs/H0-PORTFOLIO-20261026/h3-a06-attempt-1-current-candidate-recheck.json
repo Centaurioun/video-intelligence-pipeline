@@ -3,7 +3,7 @@
   "run_id": "H0-PORTFOLIO-20261026",
   "task_id": "H3-A06",
   "attempt": 1,
-  "status": "BLOCKED_NATIVE_THREAD_BINDING",
+  "status": "NATIVE_THREAD_SETUP_PENDING",
   "overlay_ref": ".orchestration/remaining-work/runs/H0-PORTFOLIO-20261026/H3-A06-launch-overlay-attempt-1.json",
   "frozen_core": {
     "version": "h3-a06-core-v1.0.0",
@@ -37,9 +37,13 @@
   "current_coverage_observation": "The exact current candidate includes the named Task-9 lifecycle/replay/context/invocation/concurrency/slot-poisoning tests and Task-10 transient-app, P19/P20, exact inventory, and Task15 assertions. This is a targeted source inventory and successful suite result; no fresh H3-A06 adjudication is claimed.",
   "native_thread_attempt": {
     "operation": "mcp__codex_app__create_thread",
-    "result": "create_thread received invalid arguments.",
-    "attempts": 4,
-    "candidate_branch_ref_created": "codex/h3-a06-task9-10-current-a05-20261026",
+    "rejected_attempts": "4 calls with incorrectly shaped target arguments returned \"create_thread received invalid arguments.\"",
+    "accepted_attempt": 5,
+    "result": "accepted; clientThreadId returned; setup not yet complete",
+    "client_thread_id": "client-new-thread:4f8bb72b-8706-4e3a-b557-ec473cdd5308",
+    "thread_id": null,
+    "worktree_path": null,
+    "candidate_branch_ref_created_without_checkout_or_files": "codex/h3-a06-task9-10-current-a05-20261026",
     "branch_sha": "cd639b0bfbea7ad3bc1c0fee42f8113f8cda3d44",
     "branch_tree": "190fde970341417fb7216280152a29df965591fe"
   },
@@ -49,5 +53,5 @@
     "push": false,
     "main_integration": false
   },
-  "next_action": "Reattempt fresh native H3-A06 binding only after create_thread accepts the exact project/worktree/branch; then H0 verifies preflight before any write-capable turn. Keep Atlas H3-A06 PLANNED until that lane is adjudicated."
+  "next_action": "Wait for native thread/worktree binding, then verify exact project, branch, HEAD/tree, clean state, grant and contracts before any H3-A06 turn beyond read-only preflight. Keep Atlas H3-A06 PLANNED until the lane is adjudicated."
 }
