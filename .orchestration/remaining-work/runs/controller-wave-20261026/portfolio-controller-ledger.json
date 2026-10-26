@@ -990,6 +990,44 @@
       "source_write_authority_for_conflict_resolution": "NONE_IN_H3_B04_OR_CONTROLLER_LANE",
       "disposition": "KEEP_PR_DRAFT_UNMERGED; no rebase/replay onto canonical main under H3-B04. A separately authorized integration task/contract is required before source-level conflict resolution.",
       "pr_description_updated": "Explains frozen-core restriction and separate task requirement; no PR state changed."
+    },
+    "latest_frontier_observation": {
+      "observed_at_utc": "2026-10-26T00:34:39Z",
+      "atlas": {
+        "path": ".orchestration/remaining-work/atlas/atlas.json",
+        "blob": "64696c709a326f2021bf1522315c2310c0b3ad93",
+        "ready_h3_nodes": [],
+        "progress_ready_weight": 0,
+        "ready_h3_ids": []
+      },
+      "native_threads": [
+        {
+          "lane": "A02/A03 lineage audit",
+          "thread_id": "01a1754b-f142-73e1-85ab-20ba004fa450",
+          "status": "IDLE_AFTER_COMPLETED_READ_ONLY_TURN",
+          "cwd": "/Users/yusuf/.codex/worktrees/e4bc/video-intelligence-pipeline"
+        },
+        {
+          "lane": "B04 candidate verification",
+          "thread_id": "01a17536-942a-7540-a0e6-3e8fdc55b130",
+          "status": "IDLE_AFTER_COMPLETED_TURNS",
+          "cwd": "/Users/yusuf/.codex/worktrees/6c3d/video-intelligence-pipeline"
+        },
+        {
+          "lane": "B05 product index/query",
+          "thread_id": "01a17536-942a-7540-a0e6-3eb4c19c4f75",
+          "status": "IDLE_AFTER_COMPLETED_TURNS",
+          "cwd": "/Users/yusuf/.codex/worktrees/dae8/video-intelligence-pipeline"
+        },
+        {
+          "lane": "D Batch-008 reconciliation",
+          "thread_id": "01a1754b-f10c-77f3-9958-7c7acd6848b2",
+          "status": "IDLE_AFTER_COMPLETED_READ_ONLY_TURN",
+          "cwd": "/Users/yusuf/.codex/worktrees/eee4/video-intelligence-pipeline"
+        }
+      ],
+      "disposition": "NO_H3_READY; no filler task or duplicate dispatch created; wait for owner disposition or a governing contract/dependency change.",
+      "effective_model_identity": "NOT_OBSERVED"
     }
   },
   "verification_summary": {
