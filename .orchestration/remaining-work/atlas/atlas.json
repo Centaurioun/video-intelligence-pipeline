@@ -16,7 +16,7 @@
     "persistent_index_terminal": "3a799fdc1c928a7b04a8f55c05ad098a80878bcd",
     "persistent_index_attempt4": "279c585d62becee5d369077c063d634fe54524a5",
     "persistent_index_indexer": "875122c70f9b35bd6fae2a68d734f602bb7aeb84",
-    "persistent_index_search": "f44443703acd5fa2be30b99460bd4dfaf8e2c9d2",
+    "persistent_index_search": "c0c4732797e8e5b619eba8b41882f5459bad703b",
     "persistent_index_storage": "c95c180dc44abc59590249880d3162cc8aab7b56",
     "vip_fvs_local_semantic": "a00fd25861358a022f1fcfc97eae434f5bd62bc8",
     "vip_fvs_retrieval_adapter": "0f0268d83da4ff6c06c45ad54d85070071d6e155",
@@ -1180,7 +1180,7 @@
       "title": "Preserve Attempt-4 exact Top-K/materialization behavior behind a stable search contract",
       "parent_id": "H2-B2",
       "weight": 4,
-      "state": "VERIFIED",
+      "state": "DIRTY_BY_CONTRACT_DELTA",
       "candidate_generation": {
         "sha": "b73416b731b5332d780c56692ee5f42911d1fae8",
         "tree": "7ba284887657461793c249de16a263838d295d0c",
