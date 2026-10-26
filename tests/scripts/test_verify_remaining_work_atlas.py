@@ -393,7 +393,9 @@ def test_concrete_b04_transition_and_batch005_are_candidate_bound(tmp_path):
         "vip_fvs_semantic_index": "e81fd15ee243b59b02bace14131c9d6b39b66701",
     }
 
-    assert producer["state"] == "VERIFY_READY"
+    # The registry now points at current-main producer identities; the old
+    # candidate remains immutable evidence and is explicitly dirty by delta.
+    assert producer["state"] == "DIRTY_BY_CONTRACT_DELTA"
     consumed = {
         item["id"]: item["fingerprint"] for item in producer["consumed_contracts"]
     }
@@ -412,13 +414,12 @@ def test_concrete_b04_transition_and_batch005_are_candidate_bound(tmp_path):
         path, revision = entry["source"].rsplit("@", 1)
         assert entry["kind"] == "GIT_BLOB"
         assert path == expected_paths[contract_id]
-        assert revision == candidate_sha
-        assert entry["fingerprint"] == fingerprint
         assert _git(root, "rev-parse", f"{candidate_sha}:{path}") == fingerprint
-        assert atlas["contract_registry"][contract_id] == fingerprint
+        assert entry["fingerprint"] == atlas["contract_registry"][contract_id]
+        assert _git(root, "rev-parse", f"{revision}:{path}") == entry["fingerprint"]
 
     consumer = nodes["H3-B05"]
-    assert consumer["state"] == "READY"
+    assert consumer["state"] == "DIRTY_BY_CONTRACT_DELTA"
     assert consumer["prompt_core_ref"].endswith("/v1.0.1/core.md")
     assert {item["id"]: item["fingerprint"] for item in consumer["consumed_contracts"]}[
         "vip_fvs_retrieval_adapter"
@@ -434,6 +435,28 @@ def test_concrete_b04_transition_and_batch005_are_candidate_bound(tmp_path):
         "--historical-launch-pack",
     )
     assert p.returncode == 0, p.stderr + p.stdout
+
+
+def test_dirty_b04_produced_output_must_still_match_candidate_blob(tmp_path):
+    root = _clone_current_repository(tmp_path)
+    atlas, nodes, _ = _b04_records(root)
+    producer = nodes["H3-B04"]
+    assert producer["state"] == "DIRTY_BY_CONTRACT_DELTA"
+    producer["produced_contracts"] = [
+        {**item, "fingerprint": "0000000000000000000000000000000000000000"}
+        if item["id"] == "vip_fvs_retrieval_adapter"
+        else item
+        for item in producer["produced_contracts"]
+    ]
+    write_json(root, ATLAS_REL, atlas)
+
+    p = run_verify(root)
+
+    assert p.returncode == 2
+    assert (
+        "produced contract fingerprint does not match candidate blob "
+        "for H3-B04: vip_fvs_retrieval_adapter"
+    ) in p.stderr
 
 
 def test_concrete_b04_old_snapshot_and_ready_old_consumer_are_rejected(tmp_path):
@@ -465,6 +488,8 @@ def test_concrete_b04_old_snapshot_and_ready_old_consumer_are_rejected(tmp_path)
     root = _clone_current_repository(tmp_path / "second")
     atlas, nodes, _ = _b04_records(root)
     consumer = nodes["H3-B05"]
+    # Exercise a consumer that still claims READY despite its stale input.
+    consumer["state"] = "READY"
     consumer["consumed_contracts"] = [
         {**item, "fingerprint": old}
         if item["id"] == "vip_fvs_retrieval_adapter"

@@ -522,13 +522,22 @@ def validate_transition_ledger(
     return list(dict.fromkeys(errors))
 
 
-def _candidate_blob(root: Path, candidate_sha: str, entry: dict) -> str | None:
-    """Resolve a contract's exact source blob only when provenance pins this candidate."""
+def _candidate_blob(
+    root: Path,
+    candidate_sha: str,
+    entry: dict,
+    *,
+    allow_registry_revision_mismatch: bool = False,
+) -> str | None:
+    """Resolve an exact candidate source blob, optionally via a current registry path."""
     source = entry.get("source")
     if not isinstance(source, str) or "@" not in source:
         return None
     path, revision = source.rsplit("@", 1)
-    if revision != candidate_sha or not path or path.startswith("/") or ".." in Path(path).parts:
+    if (
+        (revision != candidate_sha and not allow_registry_revision_mismatch)
+        or not _safe_source_path(path)
+    ):
         return None
     result = subprocess.run(
         ["git", "-C", str(root), "rev-parse", "--verify", f"{candidate_sha}:{path}"],
@@ -837,6 +846,20 @@ def produced_blob_mismatches(
         source = registry_entry.get("source")
         source_revision = source.rsplit("@", 1)[-1] if isinstance(source, str) and "@" in source else None
         if source_revision != candidate["sha"]:
+            if node.get("state") == "DIRTY_BY_CONTRACT_DELTA":
+                # A dirty candidate keeps historical outputs while the global
+                # registry names the current producer. Compare the output with
+                # the exact candidate blob at the registry's validated path;
+                # never accept the fingerprint merely because the node is dirty.
+                candidate_blob = _candidate_blob(
+                    root,
+                    candidate["sha"],
+                    registry_entry,
+                    allow_registry_revision_mismatch=True,
+                )
+                if candidate_blob is None or candidate_blob != item.get("fingerprint"):
+                    mismatches.append(item["id"])
+                continue
             if (
                 isinstance(transition_ledger, dict)
                 and transition_ledger.get("contract_id") == item["id"]
