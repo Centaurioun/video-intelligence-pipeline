@@ -16,6 +16,9 @@
 
 Lane A and B independently ran the focused 48-test model-free command on the exact base, each with exit 0. The controller did not rerun these tests. No authentic media/runtime/provider behavior was observed. No WBS completion checkbox, Atlas state, Gate status, source implementation, historical PR or canonical main was changed.
 
-## Publication state
+## Publication checkpoints
 
-To be completed after commit and push: signed commit SHA, remote branch/head equality, draft PR URL and GitHub CI conclusion. If a signer authorization prompt appears, wait for the user's approval and continue with the existing signing identity.
+- Initial evidence packet was committed with the existing SSH signing configuration as `2478a3f450643d296c07141a137b380ecfed1773`. `git verify-commit` succeeded when supplied a temporary allowed-signers file derived from the already configured public key and commit email; no signing configuration was changed.
+- The branch was pushed without force. A post-push fetch confirmed local `HEAD == origin/codex/four-lane-contract-resolution-20261027 == 2478a3f450643d296c07141a137b380ecfed1773`; remote `main` remained `eb3478d18d6aecced486f492b6962ab8a4e7e2c9`.
+- Draft PR #220 targets `main`: https://github.com/Centaurioun/video-intelligence-pipeline/pull/220. It is open, unmerged and contains only these documentation records.
+- GitHub CI for `2478a3f450643d296c07141a137b380ecfed1773` completed successfully: GitGuardian Security Checks; Gate-0 broad synthetic suite on Python 3.11 and 3.14; Gate-0 D1 targeted synthetic on Python 3.11 and 3.14; Gate-2 report/receipt suite on Python 3.11 and 3.14; Synthetic smoke on Python 3.11 and 3.14. All nine checks concluded `success`.
