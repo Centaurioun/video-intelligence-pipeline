@@ -22,7 +22,7 @@
     "primary_checkout": "/Users/yusuf/Repos/video-intelligence-pipeline",
     "branch": "integration/h3-a07-verified-adoption",
     "head": "98ce26c71cb0776027a3431d18df27bedcb3ffff",
-    "dirty_entry_count_observed": 234,
+    "dirty_entry_count_observed": 407,
     "action": "PRESERVED_UNCHANGED",
     "conflicting_local_control_plane_evidence": {
       "atlas_and_progress_are_modified_or_untracked": true,
@@ -46,13 +46,16 @@
       "dirty_local_controller_state": "NO_READY_H3_OWNER_BOUNDARIES_REMAIN",
       "authority": "UNCOMMITTED_LOCAL_STATE; A03 CANDIDATE EVIDENCE ACCEPTED AS EVIDENCE ONLY; B05 ADOPTION PENDING; NOT ADOPTED INTO CANONICAL MAIN"
     },
-    "prior_dirty_entry_count_observed": 407,
+    "prior_dirty_entry_count_observed": 234,
     "latest_read_only_observation": {
-      "observed_at_utc": "2026-10-26",
-      "porcelain_records_nul_delimited": 234,
+      "observed_at_utc": "2026-10-26 00:12 UTC",
+      "command": "git status --porcelain=v1 --untracked-files=all -z",
+      "porcelain_records_nul_delimited": 407,
+      "default_collapsed_porcelain_records": 234,
+      "untracked_descendant_records_hidden_by_default_collapse": 173,
       "porcelain_status_counts": {
         " M": 4,
-        "??": 75,
+        "??": 248,
         "AD": 103,
         "AM": 4,
         "M ": 1,
@@ -62,7 +65,9 @@
       "head": "98ce26c71cb0776027a3431d18df27bedcb3ffff",
       "tree": "156527275f859c0089d8d4197e5f71b4325c3952",
       "selected_control_and_batch008_hashes": "ALL_MATCH_PRIOR_NO_LOSS_MATRIX",
-      "disposition": "PRESERVED_READ_ONLY; 407 WAS PRIOR OBSERVATION; CURRENT 234 STATUS RECORDS; CAUSE OF COUNT CHANGE NOT ATTRIBUTED; NO FILES ADOPTED"
+      "status_count_explanation": "Git default status collapses untracked directories (234 records); --untracked-files=all expands 173 descendants (407 records total).",
+      "disposition": "PRESERVED_READ_ONLY; 407 file-level records confirmed; count difference explained by default untracked-directory collapsing; no files adopted",
+      "prior_controller_count_407_reproduced": true
     }
   },
   "wbs_crosswalk": [
@@ -654,18 +659,21 @@
     "lane_d_primary_checkout": {
       "head": "98ce26c71cb0776027a3431d18df27bedcb3ffff",
       "tree": "156527275f859c0089d8d4197e5f71b4325c3952",
-      "dirty_entries": 234,
-      "pr_head": "1c296b7f032668cda42dae87922b2be917ea3dbc",
+      "dirty_entries": 407,
+      "pr_head": "a8516b1041b2a3c98beea193f710866102e48c1f",
       "pr_status": "OPEN_DRAFT_UNMERGED",
       "batch008_manifest_sha256": "d5ad1139 (receipt reports; exact full value retained in lane report)",
       "batch008_disposition": "PRESERVE; do not replace with PR Batch-007",
       "prior_dirty_entries_observed": 407,
       "current_observation": {
-        "observed_at_utc": "2026-10-26 00:08 UTC",
-        "porcelain_records_nul_delimited": 234,
+        "observed_at_utc": "2026-10-26 00:12 UTC",
+        "command": "git status --porcelain=v1 --untracked-files=all -z",
+        "porcelain_records_nul_delimited": 407,
+        "default_collapsed_porcelain_records": 234,
+        "untracked_descendant_records_hidden_by_default_collapse": 173,
         "porcelain_status_counts": {
           " M": 4,
-          "??": 75,
+          "??": 248,
           "AD": 103,
           "AM": 4,
           "M ": 1,
@@ -675,10 +683,15 @@
         "head": "98ce26c71cb0776027a3431d18df27bedcb3ffff",
         "tree": "156527275f859c0089d8d4197e5f71b4325c3952",
         "selected_control_and_batch008_hashes": "ALL_MATCH_PRIOR_NO_LOSS_MATRIX",
-        "disposition": "PRESERVED_READ_ONLY; 407 WAS PRIOR OBSERVATION; CURRENT 234 STATUS RECORDS; CAUSE OF COUNT CHANGE NOT ATTRIBUTED; NO FILES ADOPTED"
-      }
+        "status_count_explanation": "Git default status collapses untracked directories (234 records); --untracked-files=all expands 173 descendants (407 records total).",
+        "disposition": "PRESERVED_READ_ONLY; 407 file-level records confirmed; count difference explained by default untracked-directory collapsing; no files adopted",
+        "prior_controller_count_407_reproduced": true
+      },
+      "default_collapsed_status_records": 234,
+      "untracked_descendant_records_hidden_by_default_collapse": 173,
+      "pr_head_before_controller_update": "1c296b7f032668cda42dae87922b2be917ea3dbc"
     },
-    "pr214_disposition": "KEEP_DRAFT_UNMERGED; PR pointers are internally coherent against canonical main but do not reconcile dirty primary Batch-008 state; its A03 local-state assertion is stale/inaccurate",
+    "pr214_disposition": "KEEP_DRAFT_UNMERGED; current head a8516b1041b2a3c98beea193f710866102e48c1f is synchronized to controller branch; Batch-007 pointers are internally coherent against canonical main but must not overwrite primary Batch-008; local A03 assertion corrected in PR narrative",
     "ready_build_nodes": [],
     "write_grants_issued": 1,
     "source_changes": 0,
@@ -708,25 +721,25 @@
     "c05_preflight_status": "BLOCKED_NOT_BUILD_READY"
   },
   "verification_summary": {
-    "atlas_verifier": "PASS (PYTHONPATH=src python3 scripts/verify-remaining-work-atlas.py; corrected invocation after bare invocation lacked src import path)",
-    "json_parse": "PASS (python3 -m json.tool on ledger and no-loss matrix)",
+    "atlas_verifier": "PASS (PYTHONPATH=src python3 scripts/verify-remaining-work-atlas.py)",
+    "json_parse": "PASS on updated ledger and no-loss matrix",
     "diff_check": "PASS (git diff --check)",
     "staged_secret_audit": {
       "tool": "gitleaks git --staged --pre-commit --redact --no-banner",
       "result": "PASS_NO_LEAKS",
-      "approx_bytes_scanned": 2765,
-      "scope": "two authorized controller control-plane records"
+      "approx_bytes_scanned": 3534,
+      "scope": "two controller no-loss records"
     },
     "workspace_verifier": {
       "execution_worktree": "FAIL_3",
-      "clean_exact_main_worktree": "FAIL_SAME_3 (prior observed baseline)",
+      "clean_exact_main_worktree": "FAIL_SAME_3 (prior matched baseline)",
       "baseline_match": true,
       "failures": [
-        "local branch is not named main",
+        "local branch is not main",
         "reference-pack source/map integrity check failed",
         "prototype .env.local is absent or not ignored"
       ],
-      "disposition": "Matched previously recorded clean exact-main baseline; no control-plane-diff-specific failure. DEVELOPMENT_SOURCE_AUTH_ENFORCEMENT=DISABLED_BY_OWNER."
+      "disposition": "Reobserved unchanged three repository baseline failures; no new failure from this control-plane update. DEVELOPMENT_SOURCE_AUTH_ENFORCEMENT=DISABLED_BY_OWNER."
     }
   }
 }

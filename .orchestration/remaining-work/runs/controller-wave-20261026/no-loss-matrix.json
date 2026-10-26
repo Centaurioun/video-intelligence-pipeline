@@ -7,18 +7,21 @@
     "branch": "integration/h3-a07-verified-adoption",
     "head": "98ce26c71cb0776027a3431d18df27bedcb3ffff",
     "tree": "156527275f859c0089d8d4197e5f71b4325c3952",
-    "dirty_entries": 234,
-    "disposition": "PRESERVED_READ_ONLY; prior recorded count 407, current NUL-delimited porcelain records 234; selected control/B008 SHA-256 values unchanged; reason for count delta NOT_OBSERVED; no adoption",
+    "dirty_entries": 407,
+    "disposition": "PRESERVED_READ_ONLY; 407 file-level records with --untracked-files=all; default collapsed status is 234; selected control/B008 hashes match; no adoption",
     "prior_observation": {
       "dirty_entries": 407,
-      "timestamp": "prior controller observation"
+      "timestamp": "prior controller observation; now independently reproduced with --untracked-files=all"
     },
     "current_observation": {
-      "observed_at_utc": "2026-10-26 00:08 UTC",
-      "porcelain_records_nul_delimited": 234,
+      "observed_at_utc": "2026-10-26 00:12 UTC",
+      "command": "git status --porcelain=v1 --untracked-files=all -z",
+      "porcelain_records_nul_delimited": 407,
+      "default_collapsed_porcelain_records": 234,
+      "untracked_descendant_records_hidden_by_default_collapse": 173,
       "porcelain_status_counts": {
         " M": 4,
-        "??": 75,
+        "??": 248,
         "AD": 103,
         "AM": 4,
         "M ": 1,
@@ -28,7 +31,9 @@
       "head": "98ce26c71cb0776027a3431d18df27bedcb3ffff",
       "tree": "156527275f859c0089d8d4197e5f71b4325c3952",
       "selected_control_and_batch008_hashes": "ALL_MATCH_PRIOR_NO_LOSS_MATRIX",
-      "disposition": "PRESERVED_READ_ONLY; 407 WAS PRIOR OBSERVATION; CURRENT 234 STATUS RECORDS; CAUSE OF COUNT CHANGE NOT ATTRIBUTED; NO FILES ADOPTED"
+      "status_count_explanation": "Git default status collapses untracked directories (234 records); --untracked-files=all expands 173 descendants (407 records total).",
+      "disposition": "PRESERVED_READ_ONLY; 407 file-level records confirmed; count difference explained by default untracked-directory collapsing; no files adopted",
+      "prior_controller_count_407_reproduced": true
     }
   },
   "canonical_main": {
