@@ -1,0 +1,109 @@
+{
+  "schema_version": "owner-implementation-authorization.v1",
+  "record_id": "OWNER-AUTHORIZATION-H3-A04-V1.0.1-2026-10-26",
+  "effective_date": "2026-10-26",
+  "status": "AUTHORIZED_FOR_IMPLEMENTATION_AND_TEST_EXECUTION",
+  "owner_ruling": {
+    "source": "Direct Owner authorization reply in the active Codex task conversation on 2026-10-26; this is not an Owner Witness.",
+    "scope_summary": "Authorize the bounded H3-A04 v1.0.1 lane: first verify an actual gap against adopted Core; if none, report VERIFIED_NO_CHANGE; if present, use behavioral RED/GREEN and independent review.",
+    "writable_paths": [
+      "src/gate0/feasibility/macos_stage_b_evidence_boundary.py",
+      "src/gate0/feasibility/macos_stage_b_evidence_projection.py",
+      "tests/gate0/unit/test_evidence_boundary.py",
+      "tests/gate0/unit/test_evidence_projection.py",
+      ".orchestration/remaining-work/runs/H3-A04/"
+    ],
+    "excluded_actions": [
+      "live codesign",
+      "host signing",
+      "protected media",
+      "unrelated source changes",
+      "automatic canonical main merge"
+    ]
+  },
+  "authority_inputs": {
+    "task4_amendment": {
+      "path": "docs/superpowers/specs/2026-10-02-g0-task4-post-task3-successor-amendment.md",
+      "blob": "bb2a6ccb28ce6a09f3e6aa2481f20faa54d63d96",
+      "verified_at_commit": "2ffcf162f24580fcaed458a7bab397fd8c15c853"
+    },
+    "successor_spec": {
+      "path": "docs/superpowers/specs/2026-09-27-g0-v7-task9-projection-dataflow-successor-spec.md",
+      "blob": "d3d7a4611e375317e651049bceb345fe0d879744",
+      "verified_at_commit": "e717030ad11c214dce6620938a3950ae9e12eef3"
+    },
+    "successor_implementation_plan": {
+      "path": "docs/superpowers/plans/2026-09-27-g0-v7-task9-projection-dataflow-successor-implementation-plan.md",
+      "blob": "5770a349b2b052e201d9c49b78092cb41bb38d39",
+      "verified_at_commit": "e717030ad11c214dce6620938a3950ae9e12eef3"
+    },
+    "task3_owner_acceptance": {
+      "path": "docs/agent-runs/run-20261002-g0-task3-capture-semantics/final-owner-acceptance.json",
+      "blob": "6d28c207ce16a8f01dbe798dbd642d9ba0e87c48",
+      "commit": "06b86219f8f5a73d158f83d8a4453425ac58a35c"
+    },
+    "historical_precedent": {
+      "path": "docs/agent-runs/run-20260923-gate0-rev18-implementation-authorization-v1/owner-implementation-authorization.md",
+      "blob": "470d39c734e71aa32b7c82804e8ed5d73847bdf7",
+      "verified_at_commit": "3fdbfcbaf39ba7c4bfa20b92d5eb5e4f76edcd55"
+    },
+    "prior_task4_owner_rulings": {
+      "path": "docs/agent-runs/run-20261002-g0-task4-successor-spec/owner-ruling-remediation.json",
+      "blob": "922b16bfdd9db3d4af63a7217fa7612c5e706665",
+      "verified_at_commit": "886c5cda875f51c5ab21a981614c3d876d23831a"
+    },
+    "prior_task4_run_state": {
+      "path": "docs/agent-runs/run-20261002-g0-task4-successor-spec/state.json",
+      "blob": "7ce60974caaf9f559ca6a6ed0f39f2b5ac2abc04",
+      "verified_at_commit": "886c5cda875f51c5ab21a981614c3d876d23831a"
+    }
+  },
+  "historical_state": "Tasks 4–12 were PARKED / NOT AUTHORIZED before this ruling.",
+  "current_state": "Only H3-A04 Core v1.0.1 is authorized under the exact current Owner ruling; no retroactive authorization and no extension to other tasks or paths.",
+  "supersession": {
+    "forward_only": true,
+    "non_retroactive": true,
+    "supersedes_prior_execution_authority_state_for_exact_chain": false,
+    "does_not_rewrite_historical_records": true
+  },
+  "scope": {
+    "task_ids": [
+      "H3-A04"
+    ],
+    "successor_task_ids": [
+      6
+    ],
+    "operation_classes": [
+      "IMPLEMENTATION_AND_TEST_EXECUTION",
+      "VERIFICATION_AND_EVIDENCE_ADOPTION"
+    ],
+    "frozen_cores": {
+      "H3-A04": {
+        "successor_tasks": [
+          6
+        ],
+        "version": "h3-a04-core-v1.0.1",
+        "core_md_sha256": "04e13d9659a389d3ee32e8de308aeebb86435c4c4c68da771745c136fcfdc2df",
+        "core_json_sha256": "637c952d1f6a2164ca95037ff80e3b3c16ad313bed93b6b51700a2e25a5cad58"
+      }
+    }
+  },
+  "exclusions": [
+    "protected or real archive execution",
+    "provider or cloud calls",
+    "model downloads",
+    "network egress not already allowed by repository policy",
+    "destructive Git operations",
+    "canonical main integration absent the existing controller/convergence process",
+    "production promotion or export",
+    "Gate promotion",
+    "real-media editing",
+    "semantic/model timestamps as exact edit boundaries",
+    "nominal-FPS multiplication for VFR exact temporal work",
+    "live codesign",
+    "host signing",
+    "protected media",
+    "unrelated source changes",
+    "automatic canonical main merge"
+  ]
+}

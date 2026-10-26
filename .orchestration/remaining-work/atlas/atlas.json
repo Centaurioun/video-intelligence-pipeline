@@ -836,8 +836,8 @@
       ],
       "implementation_authorization_required": true,
       "implementation_authorization_ref": {
-        "path": "docs/agent-runs/run-20261003-gate0-successor-authority-v1/owner-implementation-authorization.json",
-        "sha256": "ce17ee6c3bc4952c48c308fbf6789a0a20bb329674e120c3b4e84c4aadecb6f6"
+        "path": ".orchestration/remaining-work/runs/H3-A04/owner-authorization-v1.0.1-20261026.json",
+        "sha256": "d2aeb69ad72cfb2f6ec1fdd2250040b2d8c53f748ebe939b3e87619e03ff169c"
       }
     },
     {

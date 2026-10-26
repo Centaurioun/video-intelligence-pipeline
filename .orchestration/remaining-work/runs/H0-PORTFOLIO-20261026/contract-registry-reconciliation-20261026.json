@@ -169,7 +169,8 @@
       "findings": [
         "produced contract fingerprint does not match candidate blob for H3-B04: vip_fvs_retrieval_adapter",
         "implementation_authorization_core_mismatch for H3-A04"
-      ]
+      ],
+      "working_tree_result": "exit 2; only remaining finding: produced contract fingerprint does not match candidate blob for H3-B04: vip_fvs_retrieval_adapter. H3-A04 legacy grant mismatch cleared by the additive user-authorized v1.0.1 record."
     },
     "workspace_verifier": {
       "command": "scripts/verify-workspace.sh",
@@ -225,5 +226,15 @@
     "Bounded authority to reconcile the Atlas verifier and its regression tests so stale candidate-produced adapter outputs can remain preserved as historical evidence while their consumers are DIRTY_BY_CONTRACT_DELTA; alternatively define an evidence-backed registry representation that passes existing verifier/tests without rewriting historical receipts, Cores or product source.",
     "Resolve whether H3-A04 VERIFIED_NO_CHANGE satisfies H3-A05 frozen HARD_BUILD_DEPENDENCY, which currently requires an H3-A04 candidate generation; current user scope and receipt do not create a BUILD_GREEN candidate."
   ],
-  "next_frontier": "No software BUILD root is READY: H3-A05 hard dependency is unmet, B05/C02/D02/D05 are dirty by contract delta, and C05 remains PLANNED behind dirty B05. Continue only after the two bounded control-plane decisions and independent review."
+  "next_frontier": "No software BUILD root is READY: H3-A05 hard dependency is unmet, B05/C02/D02/D05 are dirty by contract delta, and C05 remains PLANNED behind dirty B05. Continue only after the two bounded control-plane decisions and independent review.",
+  "a04_authority_reconciliation": {
+    "record_path": ".orchestration/remaining-work/runs/H3-A04/owner-authorization-v1.0.1-20261026.json",
+    "record_sha256": "d2aeb69ad72cfb2f6ec1fdd2250040b2d8c53f748ebe939b3e87619e03ff169c",
+    "authority_source": "Direct owner message in the active Codex conversation; not an Owner Witness.",
+    "scope": "H3-A04 v1.0.1 and only its two implementation files, two unit test files, and H3-A04 run directory.",
+    "atlas_ref_updated": true,
+    "atlas_state": "PLANNED",
+    "authorization_verifier": "PASS; legacy v1.0.0 pointer replaced with an additive exact v1.0.1 record without modifying the historical grant.",
+    "no_new_registry_source_grant": true
+  }
 }
