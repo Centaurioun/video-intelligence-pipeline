@@ -1,0 +1,53 @@
+{
+  "schema_version": "h0-registry-regression-retest.v1",
+  "run_id": "H0-PORTFOLIO-20261026",
+  "source_head": "89ff15bffda06425a10dc48d90b3b442ff31f5df",
+  "working_tree_scope": [
+    ".orchestration/remaining-work/atlas/atlas.json",
+    ".orchestration/remaining-work/runs/H0-PORTFOLIO-20261026/a04-nochange-atlas-adjudication-20261026.md"
+  ],
+  "atlas_working_tree_sha256": "c386478f33f4d1eb851e777544aa924167608932d22d0ee888c9e8e368a76baa",
+  "contract_registry_regressions": {
+    "command": "PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=experiments:src:.:scripts /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -p no:cacheprovider -q tests/scripts/test_verify_remaining_work_atlas.py tests/scripts/test_remaining_work_contracts.py",
+    "exit_status": 1,
+    "result": "107 passed, 3 failed in 59.84s",
+    "failing_cases": [
+      {
+        "test": "tests/scripts/test_verify_remaining_work_atlas.py::test_concrete_b04_transition_and_batch005_are_candidate_bound",
+        "failure": "asserts H3-B04 state VERIFY_READY; current evidence-backed reconciliation sets DIRTY_BY_CONTRACT_DELTA"
+      },
+      {
+        "test": "tests/scripts/test_verify_remaining_work_atlas.py::test_concrete_b04_old_snapshot_and_ready_old_consumer_are_rejected",
+        "failure": "expected H3-B05 consumed-contract mismatch; verifier stops first on H3-B04 historical produced adapter fingerprint versus current candidate blob"
+      },
+      {
+        "test": "tests/scripts/test_verify_remaining_work_atlas.py::test_historical_b04_launch_snapshot_stays_immutable_during_current_verification",
+        "failure": "historical Batch-005 verifier invocation is rejected by the same H3-B04 produced adapter fingerprint mismatch"
+      }
+    ],
+    "authority_boundary": "The authorized H0 registry scope permits current-main identities, compatible consumed-contract references, and evidence-backed scheduling dispositions. It does not permit changing product source, verifier behavior, regression assertions, or immutable historical receipts. The three failures remain recorded for separate bounded disposition."
+  },
+  "atlas_verifier": {
+    "command": "PYTHONPATH=experiments:src:. python3 scripts/verify-remaining-work-atlas.py --require-prompt-metadata",
+    "exit_status": 2,
+    "sole_finding": "produced contract fingerprint does not match candidate blob for H3-B04: vip_fvs_retrieval_adapter",
+    "h3_a04_authorization_finding": "cleared; current Atlas H3-A04 authorization reference matches the exact v1.0.1 owner record"
+  },
+  "diff_check": "PASS",
+  "secret_scan": {
+    "command": "gitleaks dir --no-banner --redact --exit-code 1 <each changed evidence file>",
+    "exit_status": 0,
+    "result": "no leaks found"
+  },
+  "workspace_verifier": {
+    "command": "scripts/verify-workspace.sh",
+    "exit_status": 1,
+    "failures": [
+      "local branch is not main",
+      "reference-pack source/map integrity check failed",
+      "prototype .env.local is absent or not ignored"
+    ],
+    "development_source_authorization": "DISABLED_BY_OWNER"
+  },
+  "push_status": "NOT_PUSHED"
+}

@@ -790,8 +790,19 @@
       "title": "Implement Task-6 verifier-controlled same-flow association and N4A handoff wiring",
       "parent_id": "H2-A2",
       "weight": 4,
-      "state": "PLANNED",
-      "candidate_generation": null,
+      "state": "VERIFIED",
+      "candidate_generation": {
+        "sha": "e98660b32078ac163b7b74655651bc55ad8315d3",
+        "tree": "d13a71821f6bf0fd116635918c0a26457c5b58df",
+        "prompt_core_version": "h3-a04-core-v1.0.1",
+        "overlay_version": "h0-current-main-nochange-20261026",
+        "contract_fingerprints": {
+          "canonical_contracts": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b",
+          "gate0_task4_successor_amendment": "bb2a6ccb28ce6a09f3e6aa2481f20faa54d63d96",
+          "gate0_projection_successor_spec": "d3d7a4611e375317e651049bceb345fe0d879744",
+          "gate0_projection_successor_plan": "5770a349b2b052e201d9c49b78092cb41bb38d39"
+        }
+      },
       "dependencies": [
         {
           "node_id": "H3-A03",
@@ -829,7 +840,7 @@
       "prompt_core_ref": ".orchestration/remaining-work/prompts/H3-A04/v1.0.1/core.md",
       "prompt_core_sha256": "04e13d9659a389d3ee32e8de308aeebb86435c4c4c68da771745c136fcfdc2df",
       "overlay_ref": null,
-      "verification_ref": null,
+      "verification_ref": ".orchestration/remaining-work/runs/H0-PORTFOLIO-20261026/H3-A04-v1.0.1-verified-no-change-20261026.json",
       "problem_ids": [],
       "unlocks": [
         "H3-A05"

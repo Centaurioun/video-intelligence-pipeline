@@ -1,0 +1,33 @@
+{
+  "task_id": "H3-A05",
+  "run_id": "H0-PORTFOLIO-20261026",
+  "lane_id": "H3-A05-TASK7-8",
+  "status": "DIRTY_BY_CONTRACT_DELTA",
+  "base_sha": "e98660b32078ac163b7b74655651bc55ad8315d3",
+  "base_tree": "d13a71821f6bf0fd116635918c0a26457c5b58df",
+  "candidate_branch": "codex/h3-a05-task7-8-20261026",
+  "candidate_head": "e98660b32078ac163b7b74655651bc55ad8315d3",
+  "contract_delta": {
+    "contract": "gate0_projection_successor_plan",
+    "launch_overlay": "5770a3491e375317e651049bceb345fe0d879744",
+    "frozen_core": "5770a349b2b052e201d9c49b78092cb41bb38d39",
+    "atlas": "5770a349b2b052e201d9c49b78092cb41bb38d39",
+    "owner_authorization_plan_blob": "5770a349b2b052e201d9c49b78092cb41bb38d39",
+    "reconciliation_record": ".orchestration/remaining-work/runs/H0-PORTFOLIO-20261026/launch-delta-reconciliation-20261026.md",
+    "reconciliation_record_observed": "NOT_FOUND"
+  },
+  "changed_paths": [
+    ".orchestration/remaining-work/runs/H3-A05/launch-disposition.json"
+  ],
+  "focused_tests": [],
+  "h4_lanes": {
+    "dispatched": [],
+    "disposition": "NOT_DISPATCHED; mandatory stop/reconcile condition arose before product-source inspection or test execution"
+  },
+  "candidate_generation": "NONE",
+  "contract_deltas": ["launch overlay successor-plan fingerprint differs from Frozen Core, Atlas, and owner authorization"],
+  "problems": ["PLANNED: reconcile the launch overlay fingerprint and missing referenced H0 reconciliation record before relaunch"],
+  "durable_handoff": ".orchestration/remaining-work/runs/H3-A05/launch-disposition.json",
+  "unlocks": [],
+  "push_status": "NOT_PUSHED"
+}
