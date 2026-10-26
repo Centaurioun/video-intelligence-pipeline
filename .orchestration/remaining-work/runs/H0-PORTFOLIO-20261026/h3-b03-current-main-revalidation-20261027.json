@@ -1,0 +1,79 @@
+{
+  "schema_version": "h0-h3-current-main-revalidation.v1",
+  "run_id": "H0-PORTFOLIO-20261026",
+  "task_id": "H3-B03",
+  "observed_at": "2026-10-27",
+  "status": "REVALIDATION_EVIDENCE_COMPLETE_CONTRACT_DELTA_REMAINS",
+  "canonical_main": {
+    "commit": "e98660b32078ac163b7b74655651bc55ad8315d3",
+    "tree": "d13a71821f6bf0fd116635918c0a26457c5b58df",
+    "producer_path": "experiments/persistent_local_index/search.py",
+    "producer_blob": "c0c4732797e8e5b619eba8b41882f5459bad703b",
+    "producer_change_commit": "8bfa4b54edc7a82fe9d1c4e344d545b265611d70"
+  },
+  "historical_evidence_preserved": {
+    "candidate_sha": "b73416b731b5332d780c56692ee5f42911d1fae8",
+    "candidate_tree": "7ba284887657461793c249de16a263838d295d0c",
+    "frozen_core": "h3-b03-core-v1.0.0",
+    "core_consumed_persistent_index_search": "f44443703acd5fa2be30b99460bd4dfaf8e2c9d2",
+    "historical_verification_ref": ".orchestration/remaining-work/reconciliation/batch-002-reconciliation-20261003.json#H3-B03",
+    "rewritten": false
+  },
+  "current_source_delta": {
+    "change": "Commit 8bfa4b54 fails closed when committed vector bytes disagree with committed row count times row width on read paths; prior alignment-only validation could expose rows beyond committed count or read beyond EOF.",
+    "scope": "Read geometry refusal; no ranking, ordering, provenance, metadata-bounds, or query-purity behavior was changed by this commit.",
+    "relationship_to_core": "Consistent with B03 fail-closed generation/refusal requirements, but producer blob identity differs from the frozen consumed fingerprint."
+  },
+  "test_result": {
+    "checkout_main_identity": "Source/test paths were byte-identical to origin/main e98660b32078ac163b7b74655651bc55ad8315d3; verified by git diff --exit-code origin/main HEAD -- scoped paths.",
+    "command": "PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=experiments:src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -p no:cacheprovider -q experiments/persistent_local_index/tests/test_search.py experiments/persistent_local_index/tests/test_search_materialization.py experiments/persistent_local_index/tests/test_read_geometry_refusal.py",
+    "result": "59 passed in 1.44s",
+    "scope": "Frozen B03 exact-search/materialization suites plus current read-geometry refusal regressions."
+  },
+  "contract_disposition": {
+    "historical_consumed_fingerprint": "f44443703acd5fa2be30b99460bd4dfaf8e2c9d2",
+    "current_registry_fingerprint": "c0c4732797e8e5b619eba8b41882f5459bad703b",
+    "identities_equal": false,
+    "verified_no_change_supported_now": false,
+    "reason": "Behavioral tests pass and the producer change is fail-closed, but the immutable B03 Core and historical candidate consumed the prior producer identity. Without an adopted versioned successor, marking VERIFIED or claiming the historical candidate consumed the current blob would misstate contract provenance.",
+    "required_next_authority": "Owner adoption of a versioned B03 successor contract consuming persistent_index_search@c0c4732797e8e5b619eba8b41882f5459bad703b is required before B03 can leave DIRTY_BY_CONTRACT_DELTA. B04 has the same frozen consumed fingerprint and requires a separately accurate successor/current-main disposition before its hard descendants can be released."
+  },
+  "independent_review": {
+    "status": "PASS",
+    "lane": "H4-B03-CURRENT-PRODUCER-REVALIDATION-REVIEW",
+    "reviewer": "Code Reviewer subagent, read-only",
+    "reviewed_at": "2026-10-27",
+    "review_checkout_head": "d655559d610d7811e0ff54b4ecf3c258607f770d",
+    "findings": [
+      "59 passing tests support current-source behavioral evidence but do not reconcile the immutable Core fingerprint f44443703acd5fa2be30b99460bd4dfaf8e2c9d2 with current producer c0c4732797e8e5b619eba8b41882f5459bad703b.",
+      "VERIFIED_NO_CHANGE is unsupported; B03 remains DIRTY_BY_CONTRACT_DELTA pending explicit Owner adoption of a versioned successor contract/current producer identity.",
+      "Historical candidate/Core/receipts must remain unchanged.",
+      "B04 requires its own accurate successor/current-main disposition; B03 adoption alone cannot automatically clear B04."
+    ],
+    "reviewer_edits": "none"
+  },
+  "atlas_state_changed": false,
+  "wbs_changed": false,
+  "gate_changed": false,
+  "frozen_core_changed": false,
+  "historical_receipts_changed": false,
+  "product_source_changed": false,
+  "canonical_main_changed": false,
+  "current_atlas_frontier": {
+    "H3_state_counts": {
+      "VERIFIED": 23,
+      "DIRTY_BY_CONTRACT_DELTA": 6,
+      "PLANNED": 4
+    },
+    "READY": [],
+    "dependency_chain_blockers": {
+      "H3-B04": "HARD_BUILD dependency H3-B03 remains DIRTY_BY_CONTRACT_DELTA.",
+      "H3-B05": "HARD_BUILD dependency H3-B04 remains DIRTY_BY_CONTRACT_DELTA.",
+      "H3-C02": "HARD_BUILD dependency H3-B04 remains DIRTY_BY_CONTRACT_DELTA.",
+      "H3-C05": "HARD_BUILD dependency H3-B05 remains DIRTY_BY_CONTRACT_DELTA.",
+      "H3-G01": "HARD_BUILD dependencies H3-B05, H3-C05, H3-D05 remain unmet.",
+      "H3-G03": "HARD_BUILD H3-G02 and HARD_VERIFY H3-B05, H3-C05, H3-D05 remain unmet."
+    },
+    "blocker_summary_scope": "Summary of the unresolved chain predicates, not an exhaustive list of every dependency; see atlas.json for the full DAG."
+  }
+}
