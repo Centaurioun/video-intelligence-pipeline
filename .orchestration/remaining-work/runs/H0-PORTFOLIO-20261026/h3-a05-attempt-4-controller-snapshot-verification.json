@@ -1,0 +1,76 @@
+{
+  "schema_version": "h0-h3-candidate-snapshot-verification.v1",
+  "run_id": "H0-PORTFOLIO-20261026",
+  "task_id": "H3-A05",
+  "attempt": 4,
+  "status": "VERIFIED",
+  "native_thread_id": "01a17973-507d-7932-ad97-a1e37761b410",
+  "candidate_branch": "codex/h3-a05-task7-8-r2-20261026",
+  "base": {
+    "sha": "e98660b32078ac163b7b74655651bc55ad8315d3",
+    "tree": "d13a71821f6bf0fd116635918c0a26457c5b58df"
+  },
+  "product_test_generation": {
+    "sha": "5a4c4cd07e652a92e59ca42fcd53eb5a1e553cec",
+    "tree": "9db637e75e339cbf35aebed28e1aa9175b96e096",
+    "changed_paths": [
+      "tests/gate0/unit/test_evidence_boundary.py",
+      ".orchestration/remaining-work/runs/H3-A05/attempt-4-handoff.json"
+    ]
+  },
+  "final_branch_snapshot": {
+    "sha": "cd639b0bfbea7ad3bc1c0fee42f8113f8cda3d44",
+    "tree": "190fde970341417fb7216280152a29df965591fe",
+    "changed_paths_from_base": [
+      "tests/gate0/unit/test_evidence_boundary.py",
+      ".orchestration/remaining-work/runs/H3-A05/attempt-4-handoff.json"
+    ],
+    "worktree_clean": true,
+    "remote_delivery": "PUSHED_AND_FETCH_VERIFIED",
+    "github_ci": {
+      "pull_request": "https://github.com/Centaurioun/video-intelligence-pipeline/pull/228",
+      "number": 228,
+      "state": "OPEN_DRAFT_UNMERGED",
+      "head_sha": "cd639b0bfbea7ad3bc1c0fee42f8113f8cda3d44",
+      "checks": "ALL_9_COMPLETED_SUCCESS"
+    }
+  },
+  "authority": {
+    "frozen_core": ".orchestration/remaining-work/prompts/H3-A05/core.md",
+    "frozen_core_version": "h3-a05-core-v1.0.0",
+    "frozen_core_sha256": "e50bebd47d9af0c5bc080c36b354235518f48990de679d260c2b8330b0698dae",
+    "launch_overlay": ".orchestration/remaining-work/runs/H0-PORTFOLIO-20261026/H3-A05-launch-overlay-attempt-4.json",
+    "launch_overlay_sha256": "b7e151c2e8ec09390096ddb7d5c2352aae0c9678e8e838e9733d232c7fa8a3ec",
+    "implementation_authorization_sha256": "ce17ee6c3bc4952c48c308fbf6789a0a20bb329674e120c3b4e84c4aadecb6f6",
+    "consumed_contract_fingerprints": {
+      "canonical_contracts": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b",
+      "gate0_rev18_plan_v7": "aad90adfedd616eee25b8302ce4f937130462bd6",
+      "gate0_projection_successor_spec": "d3d7a4611e375317e651049bceb345fe0d879744",
+      "gate0_projection_successor_plan": "5770a349b2b052e201d9c49b78092cb41bb38d39",
+      "gate0_task4_successor_amendment": "bb2a6ccb28ce6a09f3e6aa2481f20faa54d63d96"
+    }
+  },
+  "verification": {
+    "tests": "PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=.:src /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/pytest -p no:cacheprovider -q tests/gate0/unit/test_evidence_seal.py tests/gate0/unit/test_evidence_boundary.py",
+    "result": "148 passed in 31.50s",
+    "executed_by": "H0 controller on the exact final branch snapshot",
+    "git_diff_check": "PASS",
+    "behavioral_red": "NOT_OBSERVED; baseline suite was green before additions",
+    "live_host_or_codesign": "NOT_RUN"
+  },
+  "independent_review": {
+    "first_review": {
+      "path": ".orchestration/remaining-work/runs/H0-PORTFOLIO-20261026/h3-a05-attempt4-independent-review.md",
+      "sha256": "07c1863caced7d854ea7ed9eb60aa006bdfd6b0d460931d71bc4ed6854a7a733",
+      "result": "PASS_WITH_LOW_SUGGESTION",
+      "suggestion_disposition": "addressed in product_test_generation: all eight S9 blobs are checked for the B commit and tree identities"
+    },
+    "followup_review": {
+      "path": ".orchestration/remaining-work/runs/H0-PORTFOLIO-20261026/h3-a05-attempt4-independent-review-followup.md",
+      "result": "CONDITIONAL_PASS",
+      "condition": "H0 record and Atlas must bind the final branch snapshot separately from the product/test generation",
+      "condition_disposition": "verified by H0 durable record and Atlas final-snapshot binding; independent reviewer confirmed PASS"
+    }
+  },
+  "disposition": "candidate independently verified at exact final snapshot; draft PR #228 remains unmerged; no Gate promotion or canonical-main integration"
+}

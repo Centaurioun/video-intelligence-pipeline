@@ -1,0 +1,53 @@
+{
+  "schema_version": "h0-h3-a06-current-candidate-recheck.v1",
+  "run_id": "H0-PORTFOLIO-20261026",
+  "task_id": "H3-A06",
+  "attempt": 1,
+  "status": "BLOCKED_NATIVE_THREAD_BINDING",
+  "overlay_ref": ".orchestration/remaining-work/runs/H0-PORTFOLIO-20261026/H3-A06-launch-overlay-attempt-1.json",
+  "frozen_core": {
+    "version": "h3-a06-core-v1.0.0",
+    "sha256": "4d716726a0861332d0bc21b24b36692a0a48d8d1e8adf22df28abfb3ae9277e9",
+    "metadata_sha256": "55ad49ebfb57191265b2301dbe70fd0b197ff397527dae7ac9e877871bbb2dca"
+  },
+  "base_candidate": {
+    "branch": "codex/h3-a05-task7-8-r2-20261026",
+    "sha": "cd639b0bfbea7ad3bc1c0fee42f8113f8cda3d44",
+    "tree": "190fde970341417fb7216280152a29df965591fe",
+    "atlas_state": "VERIFIED",
+    "pull_request": "https://github.com/Centaurioun/video-intelligence-pipeline/pull/228"
+  },
+  "test_snapshot": {
+    "checkout_branch": "codex/h3-a05-task7-8-r2-20261026",
+    "head": "cd639b0bfbea7ad3bc1c0fee42f8113f8cda3d44",
+    "tree": "190fde970341417fb7216280152a29df965591fe",
+    "worktree_clean_before_test": true,
+    "source_test_blobs": {
+      "tests/gate0/unit/test_evidence_boundary.py": "0ab342cc68aa5eb0d5c7ee2d6d9129563d333870",
+      "tests/gate0/unit/test_evidence_projection.py": "b6fd06d73d8ef9984d105402793598a7b160e052",
+      "tests/gate0/unit/test_evidence_seal.py": "e79a4c126bcd27c793ec5f65d5e57885034c829a",
+      "tests/gate0/unit/evidence_dag_interface_manifest.py": "00feb4740b6d21e49b4340bf4b4b3443a9e2020c"
+    }
+  },
+  "tests": {
+    "command": "PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=.:src /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/pytest -p no:cacheprovider -q tests/gate0/unit/test_evidence_boundary.py tests/gate0/unit/test_evidence_projection.py tests/gate0/unit/test_evidence_seal.py",
+    "result": "299 passed in 137.90s",
+    "executor": "H0 controller; exact H3-A05 final candidate snapshot"
+  },
+  "current_coverage_observation": "The exact current candidate includes the named Task-9 lifecycle/replay/context/invocation/concurrency/slot-poisoning tests and Task-10 transient-app, P19/P20, exact inventory, and Task15 assertions. This is a targeted source inventory and successful suite result; no fresh H3-A06 adjudication is claimed.",
+  "native_thread_attempt": {
+    "operation": "mcp__codex_app__create_thread",
+    "result": "create_thread received invalid arguments.",
+    "attempts": 4,
+    "candidate_branch_ref_created": "codex/h3-a06-task9-10-current-a05-20261026",
+    "branch_sha": "cd639b0bfbea7ad3bc1c0fee42f8113f8cda3d44",
+    "branch_tree": "190fde970341417fb7216280152a29df965591fe"
+  },
+  "writes_and_delivery": {
+    "product_source_or_test_edits": false,
+    "atlas_or_wbs_edit_for_a06": false,
+    "push": false,
+    "main_integration": false
+  },
+  "next_action": "Reattempt fresh native H3-A06 binding only after create_thread accepts the exact project/worktree/branch; then H0 verifies preflight before any write-capable turn. Keep Atlas H3-A06 PLANNED until that lane is adjudicated."
+}

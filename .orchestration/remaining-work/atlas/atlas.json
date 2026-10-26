@@ -857,8 +857,20 @@
       "title": "Complete Tasks 7–8 seal/capability binding and compatibility surface",
       "parent_id": "H2-A3",
       "weight": 3,
-      "state": "BUILDING",
-      "candidate_generation": null,
+      "state": "VERIFIED",
+      "candidate_generation": {
+        "sha": "cd639b0bfbea7ad3bc1c0fee42f8113f8cda3d44",
+        "tree": "190fde970341417fb7216280152a29df965591fe",
+        "prompt_core_version": "h3-a05-core-v1.0.0",
+        "overlay_version": "h3-a05-task7-8-attempt-4-20261026",
+        "contract_fingerprints": {
+          "canonical_contracts": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b",
+          "gate0_rev18_plan_v7": "aad90adfedd616eee25b8302ce4f937130462bd6",
+          "gate0_projection_successor_spec": "d3d7a4611e375317e651049bceb345fe0d879744",
+          "gate0_projection_successor_plan": "5770a349b2b052e201d9c49b78092cb41bb38d39",
+          "gate0_task4_successor_amendment": "bb2a6ccb28ce6a09f3e6aa2481f20faa54d63d96"
+        }
+      },
       "dependencies": [
         {
           "node_id": "H3-A04",
@@ -898,7 +910,7 @@
       "prompt_core_ref": ".orchestration/remaining-work/prompts/H3-A05/core.md",
       "prompt_core_sha256": "e50bebd47d9af0c5bc080c36b354235518f48990de679d260c2b8330b0698dae",
       "overlay_ref": ".orchestration/remaining-work/runs/H0-PORTFOLIO-20261026/H3-A05-launch-overlay-attempt-4.json",
-      "verification_ref": null,
+      "verification_ref": ".orchestration/remaining-work/runs/H0-PORTFOLIO-20261026/h3-a05-attempt-4-controller-snapshot-verification.json",
       "problem_ids": [],
       "unlocks": [
         "H3-A06"
