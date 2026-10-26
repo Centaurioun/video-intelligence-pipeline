@@ -7,8 +7,8 @@
   "base_sha": "e98660b32078ac163b7b74655651bc55ad8315d3",
   "base_tree": "d13a71821f6bf0fd116635918c0a26457c5b58df",
   "candidate_branch": "codex/h3-a05-task7-8-r2-20261026",
-  "candidate_head_sha": "236e426b59d75df86bf09d53e4bf9d4e8c273e03",
-  "candidate_tree": "46cee1fc0c27552ea2b4382a955da670da844870",
+  "candidate_head_sha": "5a4c4cd07e652a92e59ca42fcd53eb5a1e553cec",
+  "candidate_tree": "9db637e75e339cbf35aebed28e1aa9175b96e096",
   "changed_paths": [
     "tests/gate0/unit/test_evidence_boundary.py",
     ".orchestration/remaining-work/runs/H3-A05/attempt-4-handoff.json"
@@ -27,9 +27,14 @@
       "phase": "post-change focused"
     },
     {
+      "command": "PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=.:src /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/pytest -p no:cacheprovider -q tests/gate0/unit/test_evidence_boundary.py::test_seal_n4b_builds_exact_additive_tree",
+      "result": "1 passed in 2.68s",
+      "phase": "h0-suggestion regression"
+    },
+    {
       "command": "PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=.:src /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/pytest -p no:cacheprovider -q tests/gate0/unit/test_evidence_seal.py tests/gate0/unit/test_evidence_boundary.py",
-      "result": "148 passed in 31.30s",
-      "phase": "final focused"
+      "result": "148 passed in 32.19s",
+      "phase": "final focused after H0 suggestion"
     },
     {
       "command": "git diff --check",
@@ -67,6 +72,11 @@
   "contract_deltas": [],
   "problems": [],
   "review_need": "H0 independent review required; H3 feature review remains required on VERIFY frontier before integration.",
+  "h0_review_disposition": {
+    "result": "PASS_WITH_LOW_SUGGESTION",
+    "suggestion": "Check both B commit and tree identifiers against every committed S9 blob, not only identity.json.",
+    "disposition": "ADDRESSED: test_seal_n4b_builds_exact_additive_tree now performs both checks inside the loop that verifies byte-exact contents for all eight S9 blobs."
+  },
   "unlocks": [],
   "push_status": "NOT_PUSHED",
   "worktree_status": "Clean following local candidate commit; no push performed.",
