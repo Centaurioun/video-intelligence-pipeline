@@ -7,8 +7,29 @@
     "branch": "integration/h3-a07-verified-adoption",
     "head": "98ce26c71cb0776027a3431d18df27bedcb3ffff",
     "tree": "156527275f859c0089d8d4197e5f71b4325c3952",
-    "dirty_entries": 407,
-    "disposition": "PRESERVED_READ_ONLY"
+    "dirty_entries": 234,
+    "disposition": "PRESERVED_READ_ONLY; prior recorded count 407, current NUL-delimited porcelain records 234; selected control/B008 SHA-256 values unchanged; reason for count delta NOT_OBSERVED; no adoption",
+    "prior_observation": {
+      "dirty_entries": 407,
+      "timestamp": "prior controller observation"
+    },
+    "current_observation": {
+      "observed_at_utc": "2026-10-26 00:08 UTC",
+      "porcelain_records_nul_delimited": 234,
+      "porcelain_status_counts": {
+        " M": 4,
+        "??": 75,
+        "AD": 103,
+        "AM": 4,
+        "M ": 1,
+        "MM": 47
+      },
+      "branch_upstream": "origin/integration/h3-a07-verified-adoption-20261005 [gone]",
+      "head": "98ce26c71cb0776027a3431d18df27bedcb3ffff",
+      "tree": "156527275f859c0089d8d4197e5f71b4325c3952",
+      "selected_control_and_batch008_hashes": "ALL_MATCH_PRIOR_NO_LOSS_MATRIX",
+      "disposition": "PRESERVED_READ_ONLY; 407 WAS PRIOR OBSERVATION; CURRENT 234 STATUS RECORDS; CAUSE OF COUNT CHANGE NOT ATTRIBUTED; NO FILES ADOPTED"
+    }
   },
   "canonical_main": {
     "head": "02b7bb3b80aff301b657733155780b934fa70fba",
