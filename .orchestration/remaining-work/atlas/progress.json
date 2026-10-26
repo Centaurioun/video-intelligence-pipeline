@@ -2,14 +2,12 @@
   "schema_version": "remaining-work-progress.v1",
   "frozen_at": "2026-10-26",
   "baseline_total_weight": 100,
-  "build_green_weight": 78,
+  "build_green_weight": 74,
   "verified_weight": 74,
-  "ready_weight": 4,
-  "planned_or_blocked_weight": 22,
-  "ready_h3_ids": [
-    "H3-A04"
-  ],
-  "build_progress_percent": 78.0,
+  "ready_weight": 0,
+  "planned_or_blocked_weight": 26,
+  "ready_h3_ids": [],
+  "build_progress_percent": 74.0,
   "verification_progress_percent": 74.0,
-  "note": "Recomputed from controller Atlas on 2026-10-26. H3-A03 is VERIFIED by exact current-main Task-5 blobs, independent ACCEPT_WITH_LIMITS review evidence, and fresh 151-test projection-module run. H3-A04 current-main is VERIFY_READY for read-only existing-implementation adoption review; focused boundary tests (5) and full boundary suite (140) passed, but source/test blobs differ from the historical reviewed candidate. H3-B04 and H3-B05 are VERIFIED on exact candidates; H3-C05 remains blocked by its coordinator contract delta and six current-main/B05 conflicts. H3-A02/current-main nine-path convergence remains separately unreconciled. Gate-2 historical generation metadata remains registered from H0 acceptance evidence; unrelated H0 Gate-1/Gate-B transitions remain unadopted. D6 successor-generation decision remains OPEN."
+  "note": "Recomputed from controller Atlas on 2026-10-26. H3-A03 is VERIFIED by exact current-main Task-5 blobs, independent ACCEPT_WITH_LIMITS review evidence, and fresh 151-test projection-module run. H3-A04 is PARKED with H3-A04-LEAF-CONTRACT-01: frozen core/spec require the fixed leaf to produce and return the exact primitive, but plan and implementation do not identify a compatible producer/signature; no repair authority/design was inferred. H3-B04 and H3-B05 are VERIFIED on exact candidates; H3-C05 remains blocked by its coordinator contract delta and six current-main/B05 conflicts. H3-A02/current-main nine-path convergence remains separately unreconciled. Gate-2 historical generation metadata remains registered from H0 acceptance evidence; unrelated H0 Gate-1/Gate-B transitions remain unadopted. D6 successor-generation decision remains OPEN."
 }

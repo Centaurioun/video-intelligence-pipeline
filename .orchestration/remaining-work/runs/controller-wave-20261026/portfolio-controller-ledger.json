@@ -1,7 +1,7 @@
 {
   "schema_version": "vip-portfolio-controller-ledger.v1",
   "run_id": "controller-wave-20261026",
-  "status": "A03_VERIFIED_CURRENT_MAIN_ADOPTION; A04_VERIFY_READY; B05_VERIFIED_PR215_DRAFT; C05_BLOCKED_PREBUILD",
+  "status": "A03_VERIFIED_CURRENT_MAIN_ADOPTION; A04_PARKED_CONTRACT_AMBIGUITY; B05_VERIFIED_PR215_DRAFT; C05_BLOCKED_PREBUILD",
   "repository": "https://github.com/Centaurioun/video-intelligence-pipeline",
   "canonical_main": {
     "sha": "02b7bb3b80aff301b657733155780b934fa70fba",
@@ -386,6 +386,20 @@
         "source_blob": "0e0487815de35efb4050bde6577c6db324148c2e",
         "test_blob": "cd741a5aa16fda3c6551f082ab95fee16c0c9865"
       }
+    },
+    {
+      "task_id": "H3-A04",
+      "lane": "VERIFY",
+      "native_thread_id": "01a17581-492e-74d3-b32d-52b3ce8f350a",
+      "status": "PARKED_CONTRACT_AMBIGUITY",
+      "candidate_sha": "02b7bb3b80aff301b657733155780b934fa70fba",
+      "candidate_tree": "a5f21ff40cd1e40e94a29be41a2f08a12ee82d08",
+      "overlay_ref": ".orchestration/remaining-work/prompts/H3-A04/overlay-current-main-adoption-review-20261026.json",
+      "verification_ref": ".orchestration/remaining-work/runs/H3-A04/current-main-adoption-review-20261026.json",
+      "problem_ids": [
+        "H3-A04-LEAF-CONTRACT-01"
+      ],
+      "write_grant": false
     }
   ],
   "actual_overlap": {
@@ -445,21 +459,37 @@
     "workspace_verifier_on_pristine_base": "NOT_RUN; failures are observed and not declared baseline-only"
   },
   "launch_delta": {
-    "eligible_roots": [
-      "H3-A04-VERIFY-CURRENT-MAIN"
-    ],
+    "eligible_roots": [],
     "held_tasks": {
       "H3-A03": "VERIFIED by exact current-main implementation adoption; A02/main nine-path convergence remains separately unresolved.",
       "H3-B04": "Candidate contract verification passed; exact consumed search delta reconciled by versioned overlay 003.",
       "H3-B05": "BUILD_GREEN and review ACCEPT; PR #215 open draft/unmerged, stacked on exact B04 candidate branch. Do not merge until dependency stack is reconciled onto current main.",
       "H3-C05": "No dispatch: B05 coordinator output differs from frozen C05 input and current-main plus exact B05 candidate merge has six conflicts.",
-      "H3-A04": "Read-only current-main adoption review active after exact detached binding correction; worker is on c3fb76b at tree 1efe52e, and current records will supersede stale metadata in that detached snapshot."
+      "H3-A04": "PARKED: frozen core/spec require exact primitive-return identity from a fixed leaf, while implementation/plan do not identify a compatible callable/signature. No repair generation or write grant."
     },
     "batch_006_replay": false,
     "new_workers_dispatched": 4,
     "write_grants_issued": 1,
     "product_source_changes": 2,
-    "prs_created": 1
+    "prs_created": 1,
+    "a04_read_only_threads_created": 3,
+    "a04_h4_parallel_lanes": [
+      {
+        "lane": "H3-A04-H4-INTERFACE-01",
+        "agent": "/root/a04_interface_audit",
+        "status": "COMPLETE_READ_ONLY"
+      },
+      {
+        "lane": "H3-A04-H4-LEAF-02",
+        "agent": "/root/a04_leaf_audit",
+        "status": "COMPLETE_READ_ONLY"
+      },
+      {
+        "lane": "H3-A04-H4-REGRESSION-03",
+        "agent": "/root/a04_regression_audit",
+        "status": "COMPLETE_READ_ONLY_CORRECTED_SCOPE"
+      }
+    ]
   },
   "wbs_checkbox_proposals": [],
   "gate_boundaries": {
@@ -572,7 +602,7 @@
       "F": {
         "task_id": "H3-A04-VERIFY-CURRENT-MAIN-03",
         "thread_id": "01a17581-492e-74d3-b32d-52b3ce8f350a",
-        "status": "ACTIVE_READ_ONLY_REVIEW_BINDING_RECHECK_REQUESTED",
+        "status": "PARKED_CONTRACT_AMBIGUITY",
         "host_id": "local",
         "project_id": "1c15c3b9-5df2-46fb-9d3b-285b8c2189ee",
         "worktree": "/Users/yusuf/.codex/worktrees/a2b2/video-intelligence-pipeline",
@@ -587,7 +617,11 @@
           "slots": 1
         },
         "write_grant": false,
-        "note": "Initial packet expected previous branch HEAD f6dd5b; reviewer stopped. Follow-up corrects expected detached HEAD/tree."
+        "note": "Initial packet expected previous branch HEAD f6dd5b; reviewer stopped. Follow-up corrects expected detached HEAD/tree.",
+        "review_disposition": "REPAIR_REQUIRED",
+        "problem_ids": [
+          "H3-A04-LEAF-CONTRACT-01"
+        ]
       }
     },
     "actual_overlap": {
@@ -638,7 +672,7 @@
     "c05_preflight_status": "BLOCKED_NOT_BUILD_READY"
   },
   "verification_summary": {
-    "atlas_verifier": "PASS with H3-A04 VERIFY_READY and exact adoption-review overlay/run record",
+    "atlas_verifier": "PASS with H3-A04 parked and Problem H3-A04-LEAF-CONTRACT-01 registered",
     "json_parse": "PASS",
     "diff_check": "PASS",
     "staged_secret_audit": {

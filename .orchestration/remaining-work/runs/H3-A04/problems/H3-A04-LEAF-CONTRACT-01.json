@@ -1,0 +1,81 @@
+{
+  "schema_version": "remaining-work-problem.v1",
+  "problem_id": "H3-A04-LEAF-CONTRACT-01",
+  "task_id": "H3-A04",
+  "status": "OPEN_PARKED_CONTRACT_AMBIGUITY",
+  "root_cause_family": "FIXED_MEASUREMENT_LEAF_PRIMITIVE_OWNERSHIP",
+  "severity": "LOAD_BEARING_CONTRACT_AMBIGUITY",
+  "base_sha": "02b7bb3b80aff301b657733155780b934fa70fba",
+  "base_tree": "a5f21ff40cd1e40e94a29be41a2f08a12ee82d08",
+  "contract_evidence": [
+    {
+      "source": ".orchestration/remaining-work/prompts/H3-A04/core.md",
+      "claim": "The fixed measurement leaf is the sole N4ABoundaryPrimitive producer and executes once."
+    },
+    {
+      "source_blob": "d3d7a4611e375317e651049bceb345fe0d879744",
+      "section": "\u00a72, \u00a74",
+      "claim": "The fixed measurement leaf is the sole producer of the existing five-field primitive and its exact returned object is forwarded unchanged."
+    },
+    {
+      "source_blob": "5770a349b2b052e201d9c49b78092cb41bb38d39",
+      "section": "Task 6",
+      "claim": "Task 6 consumes the unchanged fixed measurement leaf, calls it once, then captures/projects and constructs the handoff; it does not define how that leaf produces/returns the primitive."
+    },
+    {
+      "source_blob": "bb2a6ccb28ce6a09f3e6aa2481f20faa54d63d96",
+      "section": "\u00a7\u00a73.2\u20133.3, 9",
+      "claim": "Task 6 obtains one measured primitive; no specific leaf signature or producer is named."
+    }
+  ],
+  "observed_implementation": [
+    {
+      "path": "src/gate0/feasibility/macos_stage_b_evidence_boundary.py",
+      "lines": "572-600",
+      "claim": "measure_and_handoff_n4a calls _run_codesign_entitlements once; it returns a subprocess.CompletedProcess, after which the boundary constructs N4ABoundaryPrimitive inline and forwards that object to registration, projection, handoff, and result."
+    },
+    {
+      "path": "src/gate0/feasibility/macos_stage_b_evidence_s8.py",
+      "lines": "76-81",
+      "claim": "The S8 codesign observation returns entitlements bytes from a CompletedProcess and documents that the interface cannot prove exact N4A handoff identity."
+    },
+    {
+      "path": "tests/gate0/unit/test_evidence_boundary.py",
+      "lines": "736-775",
+      "claim": "The leaf-call test mocks _run_codesign_entitlements, checks one invocation, then checks primitive/handoff aliases; it does not assert that the CompletedProcess itself is the primitive."
+    },
+    {
+      "path": "src/gate0/feasibility/macos_stage_b_evidence_boundary.py",
+      "lines": "267-293",
+      "claim": "The registration helper verifies exact primitive and handoff identities once a primitive object already exists."
+    }
+  ],
+  "independent_review": {
+    "native_thread": "01a17581-492e-74d3-b32d-52b3ce8f350a",
+    "disposition": "REPAIR_REQUIRED",
+    "finding": "The current call path constructs the primitive in the boundary after the codesign measurement leaf returns; the tests do not prove the leaf returned the exact primitive object."
+  },
+  "parallel_read_only_audits": [
+    {
+      "lane": "H3-A04-H4-INTERFACE-01",
+      "agent": "/root/a04_interface_audit",
+      "finding": "Five-field result, required handoff, exact three aliases, and registered handoff identity are implemented and synthetically covered."
+    },
+    {
+      "lane": "H3-A04-H4-LEAF-02",
+      "agent": "/root/a04_leaf_audit",
+      "finding": "No distinct primitive-producing leaf callable exists; current contract does not define whether inline constructor or codesign leaf is the fixed measurement leaf."
+    },
+    {
+      "lane": "H3-A04-H4-REGRESSION-03",
+      "agent": "/root/a04_regression_audit",
+      "finding": "Task-3 descriptor-anchored source, refusal/cleanup, write-free capture, exact app/context identity, and one-shot capability invariants have synthetic/static coverage; no baseline defect found."
+    }
+  ],
+  "disposition": "PARKED_UNTIL_LEAF_PRODUCER_CONTRACT_IS_UNAMBIGUOUS",
+  "repair_generation_started": false,
+  "product_files_modified": false,
+  "test_execution_by_controller": "NOT_RUN; prior current-main test evidence is recorded in dispatch record; fresh reviewer lacked pytest and task core forbids package installation.",
+  "forbidden_actions_performed": false,
+  "required_resolution": "Clarify whether the primitive-producing leaf is a separate fixed callable (and identify its exact signature/authorized owner), or the sole N4ABoundaryPrimitive constructor at the N4A boundary. Do not change the frozen core, measurement API, or evidence semantics without a versioned contract disposition."
+}

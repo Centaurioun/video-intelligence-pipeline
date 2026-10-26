@@ -7,17 +7,14 @@
   "reconciled_at_head": "02b7bb3b80aff301b657733155780b934fa70fba",
   "roster_disposition": {
     "batch-006": "PRESERVED_HISTORICAL_NOT_REPLAYABLE",
-    "batch-007": "GENERATED_EMPTY_NO_EXACT_PACKET_CURRENTLY_LAUNCHABLE"
+    "batch-007": "SUPERSEDED_BY_CONTROLLER_FRONTIER_UPDATE; NO_READY_H3_REMAINS"
   },
   "entries": [
     {
-      "task_id": "H3-A04-VERIFY-CURRENT-MAIN",
-      "disposition": "FRESH_NATIVE_READ_ONLY_REVIEW_ACTIVE",
-      "thread_id": "01a1757d-34ed-7603-a58d-d25778fac252",
-      "project_id": "1c15c3b9-5df2-46fb-9d3b-285b8c2189ee",
-      "base_sha": "02b7bb3b80aff301b657733155780b934fa70fba",
-      "base_tree": "a5f21ff40cd1e40e94a29be41a2f08a12ee82d08",
-      "worktree": "/Users/yusuf/.codex/worktrees/18cc/video-intelligence-pipeline",
+      "task_id": "H3-A04",
+      "disposition": "PARKED_CONTRACT_AMBIGUITY",
+      "problem_id": "H3-A04-LEAF-CONTRACT-01",
+      "verification_ref": ".orchestration/remaining-work/runs/H3-A04/current-main-adoption-review-20261026.json",
       "write_grant": false
     }
   ],
@@ -44,7 +41,13 @@
       "task_id": "H3-A03",
       "atlas_state_retained": "VERIFIED",
       "launchable": false,
-      "reason": "Existing exact current-main implementation adopted after source/test/fixture blob comparison, independent ACCEPT_WITH_LIMITS review evidence, and fresh 151-test module run. No worker required. A02/main nine-path convergence is separately unresolved."
+      "reason": "Existing exact current-main implementation adopted after exact source/test/fixture comparison, independent ACCEPT_WITH_LIMITS evidence, and fresh 151-test projection-module run; A02/main convergence is separate."
+    },
+    {
+      "task_id": "H3-A04",
+      "atlas_state_retained": "PARKED",
+      "launchable": false,
+      "reason": "Fixed measurement leaf / primitive ownership is unresolved between frozen core/spec, Task-6 plan and actual callable return type; see H3-A04-LEAF-CONTRACT-01."
     }
   ],
   "wbs_review": {

@@ -2,7 +2,7 @@
   "schema_version": "h3-a04-current-main-review-dispatch.v1",
   "run_id": "vip-four-lane-blocker-resolution-20261026",
   "task_id": "H3-A04",
-  "status": "READ_ONLY_REVIEW_IN_PROGRESS_AFTER_BINDING_CORRECTION",
+  "status": "PARKED_CONTRACT_AMBIGUITY",
   "candidate": {
     "sha": "02b7bb3b80aff301b657733155780b934fa70fba",
     "tree": "a5f21ff40cd1e40e94a29be41a2f08a12ee82d08"
@@ -48,5 +48,21 @@
     "thread_id": "01a1757d-34ed-7603-a58d-d25778fac252",
     "disposition": "BLOCKED",
     "reason": "Canonical-main worktree had exact product base but lacked the controller A03 VERIFIED state and A04 launch overlay; no tests or changes."
+  },
+  "review_disposition": {
+    "native_review_thread": "01a17581-492e-74d3-b32d-52b3ce8f350a",
+    "native_disposition": "REPAIR_REQUIRED",
+    "candidate_sha": "02b7bb3b80aff301b657733155780b934fa70fba",
+    "candidate_tree": "a5f21ff40cd1e40e94a29be41a2f08a12ee82d08",
+    "finding": "The N4A boundary invokes _run_codesign_entitlements once; that leaf returns CompletedProcess. The boundary then constructs N4ABoundaryPrimitive and forwards that exact constructed object through registry, projection, handoff, and result. Frozen core/spec say the fixed measurement leaf itself is the sole primitive producer and its exact returned object is forwarded unchanged, but neither the task core nor successor plan defines a distinct callable/signature that returns this primitive. The interface and Task-3 regression audits found no other failure.",
+    "h4_findings": {
+      "interface": "Five-field result, mandatory handoff, exact aliases, and exact weakref registration verified by static inspection and existing synthetic tests.",
+      "measurement_leaf": "No distinct primitive-producing callable exists; ambiguity between _run_codesign_entitlements and inline constructor prevents an evidence-backed correction.",
+      "task3_regression": "Descriptor-anchored capture, no-follow reads, exact application/context identity, refusal/cleanup and one-shot capability are covered synthetically; no baseline defect found."
+    },
+    "test_evidence": "Current-main focused 5 and full boundary 140 tests are historical recorded results at exact candidate SHA; native reviewer could not rerun because pytest is absent in its worktree. No package was installed.",
+    "repair_generation_started": false,
+    "product_files_modified": false,
+    "disposition": "PARKED_UNTIL_VERSIONED_CONTRACT_CLARIFICATION"
   }
 }
