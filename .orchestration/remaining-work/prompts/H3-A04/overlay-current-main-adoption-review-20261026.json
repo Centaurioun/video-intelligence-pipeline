@@ -10,7 +10,7 @@
   },
   "branch": "codex/portfolio-wave-20261026",
   "controller_branch_head": "439a35ef6402c3c7e7147df1a2d8bb2cbd98c227",
-  "worktree": "/Users/yusuf/.codex/worktrees/da66/video-intelligence-pipeline",
+  "worktree": "/Users/yusuf/.codex/worktrees/a2b2/video-intelligence-pipeline",
   "open_problem_ids": [],
   "contract_deltas": [],
   "resource_leases": {
@@ -24,7 +24,8 @@
     "gate0_projection_successor_plan": "5770a349b2b052e201d9c49b78092cb41bb38d39"
   },
   "implementation_authorization_sha256": "ce17ee6c3bc4952c48c308fbf6789a0a20bb329674e120c3b4e84c4aadecb6f6",
-  "native_worker_thread": "01a17580-8cfc-79f2-aec2-bc4ff93cc7ea",
+  "native_worker_thread": "01a17581-492e-74d3-b32d-52b3ce8f350a",
   "write_grant_issued": false,
-  "native_binding_verified_at_head": "f6dd5b081b1d76753477fbfda36cb86348dfa17f"
+  "native_binding_verified_at_head": "c3fb76bff703202149c921360aec667a83e4b6ca",
+  "controller_branch_head_at_dispatch": "c3fb76bff703202149c921360aec667a83e4b6ca"
 }

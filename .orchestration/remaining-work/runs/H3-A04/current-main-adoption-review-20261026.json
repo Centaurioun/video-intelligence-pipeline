@@ -2,7 +2,7 @@
   "schema_version": "h3-a04-current-main-review-dispatch.v1",
   "run_id": "vip-four-lane-blocker-resolution-20261026",
   "task_id": "H3-A04",
-  "status": "READ_ONLY_REVIEW_IN_PROGRESS_EXACT_BINDING_CONFIRMED",
+  "status": "READ_ONLY_REVIEW_IN_PROGRESS_AFTER_BINDING_CORRECTION",
   "candidate": {
     "sha": "02b7bb3b80aff301b657733155780b934fa70fba",
     "tree": "a5f21ff40cd1e40e94a29be41a2f08a12ee82d08"
@@ -28,16 +28,16 @@
     "candidate_sha": "02b7bb3b80aff301b657733155780b934fa70fba"
   },
   "native_thread": {
-    "thread_id": "01a17580-8cfc-79f2-aec2-bc4ff93cc7ea",
+    "thread_id": "01a17581-492e-74d3-b32d-52b3ce8f350a",
     "client_key": "PENDING_CREATE",
     "project_id": "1c15c3b9-5df2-46fb-9d3b-285b8c2189ee",
     "expected_controller_branch_head": "439a35ef6402c3c7e7147df1a2d8bb2cbd98c227",
     "write_grant_issued": false,
-    "worktree": "/Users/yusuf/.codex/worktrees/da66/video-intelligence-pipeline",
-    "branch": "DETACHED_AT_EXACT_EXECUTION_BRANCH_HEAD",
-    "observed_head": "f6dd5b081b1d76753477fbfda36cb86348dfa17f",
-    "observed_tree": "ca5fe7f2ffd27d806aace765b63f0904de2365a0",
-    "binding_status": "PASS"
+    "worktree": "/Users/yusuf/.codex/worktrees/a2b2/video-intelligence-pipeline",
+    "branch": "DETACHED_EXPECTED",
+    "observed_head": "c3fb76bff703202149c921360aec667a83e4b6ca",
+    "observed_tree": "1efe52eafb4e1ed411e513fbbb20ad6dbb3d18f7",
+    "binding_status": "RECHECK_REQUESTED_AFTER_INITIAL_PACKET_EXPECTATION_MISMATCH"
   },
   "disposition_limits": [
     "Historical A04 code review does not transfer to current-main blobs.",
