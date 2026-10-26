@@ -1,0 +1,47 @@
+{
+  "schema_version": 1,
+  "record_type": "H0_GITGUARDIAN_DASHBOARD_ACCESS_AND_OWNER_ACTION",
+  "observed_at": "2026-10-27",
+  "scope": "read-only access attempt for the two GitGuardian incidents on PR #227; no dashboard state mutation",
+  "source_triage": ".orchestration/remaining-work/runs/H0-PORTFOLIO-20261026/gitguardian-incident-triage-20261027.json",
+  "dashboard_access": {
+    "method": "Opened the exact incident occurrence URL in the Codex in-app browser.",
+    "observed_page": "GitGuardian sign-in page",
+    "authentication_required": true,
+    "incident_details_visible": false,
+    "dashboard_state_currently_verified": false,
+    "credentials_entered": false,
+    "state_changed": false
+  },
+  "incidents": [
+    {
+      "id": 39051249,
+      "url": "https://dashboard.gitguardian.com/workspace/627221/incidents/39051249?occurrence=307224947",
+      "prior_triage_classification": "VERIFIED_NON_SECRET_METADATA",
+      "prior_triage_basis": "The occurrence is a frozen Core version identifier matching H3-A05 prompt metadata; the prior receipt omits the value itself.",
+      "dashboard_state": "NOT_OBSERVED_AUTHENTICATION_REQUIRED"
+    },
+    {
+      "id": 39059740,
+      "url": "https://dashboard.gitguardian.com/workspace/627221/incidents/39059740?occurrence=307252580",
+      "prior_triage_classification": "VERIFIED_NON_SECRET_METADATA",
+      "prior_triage_basis": "The occurrence is a Git blob object identifier resolving to the recorded implementation plan path; the prior receipt omits the value itself.",
+      "dashboard_state": "NOT_OBSERVED_NOT_OPENED"
+    }
+  ],
+  "owner_action_packet": {
+    "required": true,
+    "actions": [
+      "Open each exact incident URL in an authenticated GitGuardian session and inspect the occurrence and current incident state.",
+      "Confirm the first value is only the frozen Core version identifier and the second is only the Git blob identifier for the cited plan.",
+      "If both are confirmed non-secret metadata, apply the dashboard's permitted false-positive resolution for each incident; if either differs from the recorded evidence, leave it open and provide the actual finding for reassessment."
+    ],
+    "until_owner_action": "Do not claim the GitGuardian check passed or either incident resolved. PR #227's hosted GitGuardian check remains failed at head 777eb0b6a5979ebc33eedadc7dd94ad127ab80c5."
+  },
+  "integrity": {
+    "history_rewritten": false,
+    "scanner_weakened": false,
+    "incidents_dismissed": false,
+    "atlas_wbs_gate_changed": false
+  }
+}
