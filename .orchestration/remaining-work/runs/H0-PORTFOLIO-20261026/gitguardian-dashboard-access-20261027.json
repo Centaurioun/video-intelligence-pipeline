@@ -36,7 +36,7 @@
       "Confirm the first value is only the frozen Core version identifier and the second is only the Git blob identifier for the cited plan.",
       "If both are confirmed non-secret metadata, apply the dashboard's permitted false-positive resolution for each incident; if either differs from the recorded evidence, leave it open and provide the actual finding for reassessment."
     ],
-    "until_owner_action": "Do not claim the GitGuardian check passed or either incident resolved. PR #227's hosted GitGuardian check remains failed at head 777eb0b6a5979ebc33eedadc7dd94ad127ab80c5."
+    "until_owner_action": "Do not claim the GitGuardian check passed or either incident resolved. At the time of the access attempt, PR #227 was at head 777eb0b6a5979ebc33eedadc7dd94ad127ab80c5 and its GitGuardian check was failed; later PR-head check results must be read from GitHub's current check rollup."
   },
   "integrity": {
     "history_rewritten": false,
