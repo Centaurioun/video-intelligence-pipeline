@@ -1,0 +1,52 @@
+# H0 Live Frontier Revalidation — 2026-10-26
+
+Run: `H0-PORTFOLIO-20261026`
+Mode: controller-owned, read-only live frontier reconciliation
+Repository: `Centaurioun/video-intelligence-pipeline`
+Project: `1c15c3b9-5df2-46fb-9d3b-285b8c2189ee` (local)
+
+## Bound repository state
+
+- `git fetch --prune origin` completed before inspection.
+- Canonical `main` and `origin/main`: `e98660b32078ac163b7b74655651bc55ad8315d3`; tree `d13a71821f6bf0fd116635918c0a26457c5b58df`.
+- Controlled H0 branch and remote: `codex/four-gate-portfolio-wave-20261026` at `fb98cb69be5dd0505857eedc3b000505bc5af84b`.
+- H0 worktree was clean and synchronized. No main, branch, source, test, WBS, or Gate state was changed during this revalidation.
+- The primary checkout remains dirty at `integration/h3-a07-verified-adoption-20261005`, HEAD `98ce26c71cb0776027a3431d18df27bedcb3ffff`; its 235 porcelain status lines were preserved. The H3-A05 worktree remains at `e98660b…` on `codex/h3-a05-task7-8-20261026`, with its existing untracked `.orchestration/remaining-work/runs/H3-A05/launch-disposition.json` preserved.
+- Protected backup remote ref remains `17edacbe64983ae284f09a8386377200bf538ec3`.
+
+## Current execution classifications
+
+| Task | Atlas state | H0 classification | Current disposition |
+|---|---|---|---|
+| H3-A03 | `VERIFIED` | `VERIFIED_NO_CHANGE` | Exact current-main behavior and source/test identity are recorded in the existing H0 receipt. No reimplementation. |
+| H3-A04 | `PLANNED` | `BLOCKED_BY_AUTHORITY` | Adopted Core v1.0.1 is SHA-256 `04e13d9659a389d3ee32e8de308aeebb86435c4c68da771745c136fcfdc2df`; current implementation grant binds v1.0.0. Current-main no-change evidence does not satisfy Atlas authorization. |
+| H3-A05 | `PLANNED` | `BLOCKED_BY_DEPENDENCY` | Hard dependency H3-A04 remains `PLANNED`. Attempt 3 stopped before product-source/test inspection on this dependency and branch-binding failures. No fourth attempt launched. |
+| H3-B04 | `VERIFY_READY` | `SUPERSEDED_HISTORICAL_CANDIDATE` for integration planning | Candidate `73959e08ce962d9d21d294b29a703afc69e54009` is not current-main ancestry; its recorded adapter output is not the current-main adapter blob. Do not transplant it. |
+| H3-B05 | `READY` | `BLOCKED_BY_CONTRACT` | Its frozen record consumes coordinator `a4ed02c92cb03aa4e56ab600e34f4f1cb4fc416e` and adapter `348bf9979e5c2e0a77e338e7cb5ff84910db2ad6`; current main is `1696b31afc58d83269389f025759b2ef7dba7670` and `0f0268d83da4ff6c06c45ad54d85070071d6e155`. The stale Atlas `READY` value is not launch authority. |
+| H3-C04 | `VERIFIED` | `VERIFIED` only for bounded recorded evidence | Candidate `5d482a1016b97d663c57ad31d8bac21c19c8c799` is not an ancestor of main. Preserve the distinction between its candidate evidence and narrow current-main source/test matches. |
+| H3-C05 | `PLANNED` | `BLOCKED_BY_DEPENDENCY` | Adopted Core v1.0.2 binds the current-main adapter/coordinator blobs above; hard B05 dependency and shared registry transition are unresolved. No C05 launch overlay or source grant is inferred from adoption. |
+| H3-D02 / H3-D05 | `PLANNED` | `BLOCKED_BY_DEPENDENCY` / `PLANNED` | Both remain downstream of the unresolved C05/B05 contract path. No overlay or implementation authority was created. |
+
+The other four-Gate WBS eligibility recheck remains applicable: no additional exact current task grant was found for the reviewed Gate-0/1/2/3 work. Authentic corpus/reviewer inputs, model/runtime evidence, real workload observations, and named A-7/IT-6 decisions remain absent or separately authorized. WBS checkboxes and Gate states remain unchanged.
+
+## Shared contract-registry impact
+
+The Atlas contract registry currently records adapter `348bf9979e5c2e0a77e338e7cb5ff84910db2ad6` and coordinator `a4ed02c92cb03aa4e56ab600e34f4f1cb4fc416e`; the adopted C05 v1.0.2 Core consumes current-main adapter `0f0268d83da4ff6c06c45ad54d85070071d6e155` and coordinator `1696b31afc58d83269389f025759b2ef7dba7670`. Advancing the shared registry would affect H3-B04, H3-B05, H3-C02, H3-C05, H3-D02, and H3-D05, including currently `VERIFIED` H3-C02. This is broader than C05’s own adopted Core. The transition was not applied: C05 adoption does not alone authorize changing the shared producer registry or reclassifying all its consumers. Preserve the exact old/new blobs and obtain one cross-consumer disposition before the registry transition.
+
+Using the existing project environment and repository `PYTHONPATH`, `scripts/verify-remaining-work-atlas.py --require-prompt-metadata` exited 2 with exactly three findings: H3-C05 retrieval-adapter registry mismatch, H3-C05 coordinator registry mismatch, and H3-A04 `implementation_authorization_core_mismatch`. No verifier rule or authority field was weakened.
+
+## Native execution and capacity
+
+The latest turns of known native threads were directly read and are complete:
+
+- H3-A04 post-adoption verifier: `01a178e6-d4d1-71b1-b9de-f54d2ea0eae5`.
+- H3-C05 post-adoption verifier: `01a178e6-d4d1-71b1-b9de-f55c51dec2e8`.
+- H3-A05 attempt 3: `01a1790d-3eeb-7e32-9984-532c18b9a2d7`, blocked before source/test inspection.
+
+No fresh H3 root was launched: the only Atlas `READY`/`VERIFY_READY` labels are invalidated by the contract/dependency facts above, and the remaining WBS work lacks current grants or Owner inputs. No H4 worker or overlapping writer was started. The `list_threads` inventory call exceeded its wait window in the prior turn; this revalidation directly inspected the three known native task records and makes no claim about unseen threads.
+
+## Delivery and next frontier
+
+- PR #227 remains open and draft, head `fb98cb69…`, base `main@e98660b…`, merge state `UNSTABLE`.
+- Its eight GitHub Actions jobs (Gate-0 D1, Gate-0 broad, Gate-2 receipt/report, synthetic smoke on Python 3.11 and 3.14) pass. GitGuardian Security Checks fails; the failure has not been dismissed or suppressed.
+- The next executable H3 frontier is empty under current evidence. The minimum Owner decisions are: (1) issue H3-A04 v1.0.1-scoped path-bound verification/adoption authority, or a matching implementation/test grant if a code delta is found; and (2) disposition the shared adapter/coordinator registry transition and its B04/B05/C02/C05/D02/D05 consumers. H3-A05 can be reevaluated only after H3-A04’s hard dependency is canonically closed. No canonical-main merge is authorized.
