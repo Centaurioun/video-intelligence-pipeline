@@ -21,6 +21,8 @@ from .ffprobe_frame_rows import (
     normalized_frame_rows,
     normalized_packet_rows,
 )
+from .corpus_admission import (AdmissionBinding, CorpusAdmissionError,
+                               SyntheticPreflightContext, require_synthetic_preflight)
 from .local_semantic import CheckedLocalSemanticRuntime, retrieve_local_semantic
 from persistent_local_index.model_space import semantic_space_id
 from .real_source_probe import RealSourceProbeBinding, assert_source_unchanged, probe_real_source
@@ -58,6 +60,10 @@ class RealSourceRequest:
     probe_runner: Any = None
     # Optional explicit adapter seam for deterministic generated-fixture tests.
     refinement_adapter: Any = None
+    # Synthetic P1 evidence is an opt-in refusal signal at this REAL boundary;
+    # it is never authority to read or prepare real media.
+    synthetic_preflight: SyntheticPreflightContext | None = None
+    admission_bindings: tuple[AdmissionBinding, ...] | None = None
 
 
 @dataclass(frozen=True)
@@ -452,6 +458,14 @@ def _canonical_refinement_bytes(record: Mapping[str, Any]) -> bytes:
 
 def prepare_real_source(request: RealSourceRequest) -> RealSourcePreparationResult:
     """Probe, retrieve, and prepare one sealed editorial-review bundle."""
+    if request.synthetic_preflight is not None or request.admission_bindings is not None:
+        if request.synthetic_preflight is None or not request.admission_bindings:
+            raise CorpusAdmissionError("CORPUS_SEPARATION_DECLARATION_INVALID")
+        require_synthetic_preflight(
+            request.synthetic_preflight, bindings=request.admission_bindings,
+            operation="prepare-real", output_root=request.output_root,
+        )
+        raise CorpusAdmissionError("CORPUS_SEPARATION_REAL_ADMISSION_FORBIDDEN")
     if request.authorization is None or isinstance(request.authorization, (str, bytes, Path)):
         raise _refuse("AUTHORIZATION_REQUIRED")
     if not isinstance(request.query, str) or not request.query.strip():

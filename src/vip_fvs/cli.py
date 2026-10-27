@@ -13,6 +13,9 @@ from types import SimpleNamespace
 from typing import Any
 
 from .human_decision import load_human_decision
+from .corpus_admission import (AdmissionBinding, CorpusAdmissionError,
+                               SyntheticPreflightContext, check_synthetic_preflight,
+                               require_synthetic_preflight)
 from .real_plan import build_fixture_plan_artifacts, build_real_edit_plan, save_real_plan
 from .real_receipt import (build_decision_receipt, build_preparation_receipt,
                            load_real_receipt, save_real_receipt)
@@ -35,7 +38,10 @@ def _load_preview_authorization(path: Path, *, output_root: Path):
     return PreviewAuthorization(**record)
 
 
-def _preview_real(args: Any) -> dict[str, Any]:
+def _preview_real(
+    args: Any, *, synthetic_preflight: SyntheticPreflightContext | None = None,
+    admission_bindings: Sequence[AdmissionBinding] | None = None,
+) -> dict[str, Any]:
     """Run the explicitly authorized local REAL preview chain."""
     from .local_preview import LocalPreviewAdapter
     from .real_plan import load_real_plan
@@ -55,12 +61,38 @@ def _preview_real(args: Any) -> dict[str, Any]:
     authorization = _load_preview_authorization(Path(args.authorization).resolve(), output_root=output_root)
     if authorization.output_root != output_root:
         raise ValueError("preview authorization output root mismatch")
-    artifact = LocalPreviewAdapter().render_preview(
-        artifacts, authorization=authorization, source_path=source,
-        output_root=output_root, ffprobe_executable=Path(args.ffprobe_executable).resolve(),
-        ffmpeg_executable=Path(args.ffmpeg_executable).resolve(),
-        producer_attempt_id=f"{args.attempt_id}:producer",
-    )
+    if synthetic_preflight is not None or admission_bindings is not None:
+        if synthetic_preflight is None or admission_bindings is None or len(admission_bindings) != 1:
+            raise CorpusAdmissionError("CORPUS_SEPARATION_DECLARATION_INVALID")
+        binding = admission_bindings[0]
+        require_synthetic_preflight(
+            synthetic_preflight, bindings=admission_bindings,
+            operation="local_preview.render_preview", output_root=output_root,
+            plan_digest=artifacts.plan.digest,
+        )
+        if (not isinstance(binding.authorization, Mapping)
+                or binding.revision_id != authorization.source_revision_id
+                or binding.source_sha256 != authorization.source_sha256
+                or binding.locator != str(source)
+                or binding.authorization.get("source_revision_id", binding.revision_id) != binding.revision_id
+                or binding.authorization.get("source_sha256", binding.source_sha256) != binding.source_sha256
+                or binding.authorization.get("output_root", str(output_root)) != str(output_root)):
+            raise CorpusAdmissionError("CORPUS_SEPARATION_DECLARATION_INVALID")
+    preview_kwargs = {
+        "authorization": authorization, "source_path": source, "output_root": output_root,
+        "ffprobe_executable": Path(args.ffprobe_executable).resolve(),
+        "ffmpeg_executable": Path(args.ffmpeg_executable).resolve(),
+        "producer_attempt_id": f"{args.attempt_id}:producer",
+    }
+    if synthetic_preflight is None:
+        artifact = LocalPreviewAdapter().render_preview(artifacts, **preview_kwargs)
+    else:
+        artifact = LocalPreviewAdapter().render_preview(
+            artifacts, **preview_kwargs, synthetic_opt_in=True,
+            synthetic_preflight=synthetic_preflight,
+            synthetic_binding=(admission_bindings[0]
+                               if admission_bindings and len(admission_bindings) == 1 else None),
+        )
     verification = verify_preview(
         artifact, source_path=source, attempt_id=args.attempt_id,
         plan_artifacts=artifacts, authorization=authorization,
@@ -404,6 +436,7 @@ def _parser() -> argparse.ArgumentParser:
     run.add_argument("--max-source-bytes", type=int, default=None)
     run.add_argument("--max-store-bytes", type=int, default=None)
     run.add_argument("--device", default="cpu", choices=["cpu", "mps"])
+    _add_synthetic_admission_arguments(run)
     index_local = subparsers.add_parser("index-local", help="index one explicitly local source")
     index_local.add_argument("--source", required=True, help="local source path")
     index_local.add_argument("--index-root", required=True, help="local semantic index root")
@@ -422,6 +455,7 @@ def _parser() -> argparse.ArgumentParser:
     index_local.add_argument("--max-source-bytes", type=int, default=None)
     index_local.add_argument("--max-store-bytes", type=int, default=None)
     index_local.add_argument("--device", default="cpu", choices=["cpu", "mps"])
+    _add_synthetic_admission_arguments(index_local)
     query_local = subparsers.add_parser("query-local", help="query an existing local semantic generation")
     query_local.add_argument("--query", default=None, help="natural-language query (required for text modality)")
     _add_query_modality_arguments(query_local)
@@ -468,6 +502,7 @@ def _parser() -> argparse.ArgumentParser:
     prepare.add_argument("--max-source-bytes", type=int, required=True)
     prepare.add_argument("--max-store-bytes", type=int, required=True)
     prepare.add_argument("--device", default="cpu", choices=["cpu", "mps"])
+    _add_synthetic_admission_arguments(prepare)
     resume = subparsers.add_parser("resume-real", help="resume a sealed REAL editorial decision")
     resume.add_argument("--bundle", required=True)
     resume.add_argument("--decision", required=True)
@@ -486,6 +521,7 @@ def _parser() -> argparse.ArgumentParser:
     preview.add_argument("--run-id", required=True)
     preview.add_argument("--attempt-id", required=True)
     preview.add_argument("--receipt-path", default=None)
+    _add_synthetic_admission_arguments(preview)
     fixture = subparsers.add_parser("preview-fixture", help="run one generated-synthetic fixture preview chain")
     fixture.add_argument("--source", required=True, help="local generated synthetic source path")
     fixture.add_argument("--provenance", required=True, help="generated-media provenance sidecar JSON")
@@ -520,6 +556,67 @@ def _add_query_modality_arguments(parser: argparse.ArgumentParser) -> None:
                         help="optional coarse reference interval start; not a source timestamp")
     parser.add_argument("--interval-end-seconds", type=float, default=None,
                         help="optional coarse reference interval end; not a source timestamp")
+
+
+def _add_synthetic_admission_arguments(parser: argparse.ArgumentParser) -> None:
+    """Expose opt-in P1 synthetic attestations and their source bindings."""
+    parser.add_argument("--synthetic-attestation", action="append", default=None,
+                        help="P1 synthetic attestation JSON (repeat once per candidate)")
+    parser.add_argument("--synthetic-binding", action="append", default=None,
+                        help="JSON AdmissionBinding record matching each attestation")
+
+
+def _load_cli_synthetic_preflight(
+    args: Any,
+) -> tuple[SyntheticPreflightContext | None, tuple[AdmissionBinding, ...] | None]:
+    attestation_paths = getattr(args, "synthetic_attestation", None)
+    binding_paths = getattr(args, "synthetic_binding", None)
+    if not attestation_paths and not binding_paths:
+        return None, None
+    if not attestation_paths or not binding_paths or len(attestation_paths) != len(binding_paths):
+        raise CorpusAdmissionError("CORPUS_SEPARATION_DECLARATION_INVALID")
+    try:
+        attestations = tuple(json.loads(Path(path).read_text(encoding="utf-8"))
+                             for path in attestation_paths)
+        bindings = tuple(AdmissionBinding(**json.loads(Path(path).read_text(encoding="utf-8")))
+                         for path in binding_paths)
+    except (OSError, TypeError, ValueError) as exc:
+        raise CorpusAdmissionError("CORPUS_SEPARATION_DECLARATION_INVALID") from exc
+    if args.command == "run":
+        output_root = (Path(args.run_dir) if args.run_dir is not None else
+                       Path(args.index_root) / "runs" / str(args.scenario))
+    elif args.command == "index-local":
+        output_root = Path(args.output_root) if args.output_root else Path(args.index_root)
+    else:
+        output_root = Path(args.output_root)
+    plan_digest = None
+    operation = args.command
+    if args.command == "preview-real":
+        from .real_plan import load_real_plan
+        artifacts = load_real_plan(Path(args.plan).resolve())
+        authorization = _load_preview_authorization(Path(args.authorization).resolve(),
+                                                    output_root=Path(args.output_root).resolve())
+        if artifacts.plan.plan_scope != "REAL":
+            raise CorpusAdmissionError("CORPUS_SEPARATION_REAL_ADMISSION_FORBIDDEN")
+        plan_digest = artifacts.plan.digest
+        operation = "local_preview.render_preview"
+        if len(bindings) != 1:
+            raise CorpusAdmissionError("CORPUS_SEPARATION_DECLARATION_INVALID")
+        binding = bindings[0]
+        if (not isinstance(binding.authorization, Mapping)
+                or binding.revision_id != authorization.source_revision_id
+                or binding.source_sha256 != authorization.source_sha256
+                or binding.locator != str(Path(args.source).resolve())
+                or authorization.output_root != Path(args.output_root).resolve()
+                or binding.authorization.get("source_revision_id", binding.revision_id) != binding.revision_id
+                or binding.authorization.get("source_sha256", binding.source_sha256) != binding.source_sha256
+                or binding.authorization.get("output_root", str(authorization.output_root)) != str(authorization.output_root)):
+            raise CorpusAdmissionError("CORPUS_SEPARATION_DECLARATION_INVALID")
+    context = check_synthetic_preflight(
+        attestations, bindings=bindings, operation=operation,
+        output_root=output_root, plan_digest=plan_digest,
+    )
+    return context, bindings
 
 
 def _query_envelope(args: Any) -> Any:
@@ -706,7 +803,18 @@ def _real_runtime(args: Any) -> Any:
                            semantic_space=space, runtime_identity=args.model_identity)
 
 
-def _prepare_real(args: Any) -> dict[str, Any]:
+def _prepare_real(
+    args: Any, *, synthetic_preflight: SyntheticPreflightContext | None = None,
+    admission_bindings: Sequence[AdmissionBinding] | None = None,
+) -> dict[str, Any]:
+    if synthetic_preflight is not None or admission_bindings is not None:
+        if synthetic_preflight is None or admission_bindings is None:
+            raise CorpusAdmissionError("CORPUS_SEPARATION_DECLARATION_INVALID")
+        require_synthetic_preflight(
+            synthetic_preflight, bindings=admission_bindings, operation="prepare-real",
+            output_root=Path(args.output_root),
+        )
+        raise CorpusAdmissionError("CORPUS_SEPARATION_REAL_ADMISSION_FORBIDDEN")
     from .pilot_authorization import (PilotAuthorizationError, load_pilot_authorization,
                                       require_prepare_authorization)
     authorization_path = Path(args.pilot_authorization)
@@ -791,8 +899,13 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     args = _parser().parse_args(argv)
     try:
+        synthetic_preflight, admission_bindings = _load_cli_synthetic_preflight(args)
         if args.command == "prepare-real":
-            result = _prepare_real(args)
+            if synthetic_preflight is None:
+                result = _prepare_real(args)
+            else:
+                result = _prepare_real(args, synthetic_preflight=synthetic_preflight,
+                                       admission_bindings=admission_bindings)
             print(json.dumps(result, sort_keys=True, separators=(",", ":")))
             return 0
         if args.command == "resume-real":
@@ -800,7 +913,11 @@ def main(argv: Sequence[str] | None = None) -> int:
             print(json.dumps(result, sort_keys=True, separators=(",", ":")))
             return 0
         if args.command == "preview-real":
-            result = _preview_real(args)
+            if synthetic_preflight is None:
+                result = _preview_real(args)
+            else:
+                result = _preview_real(args, synthetic_preflight=synthetic_preflight,
+                                       admission_bindings=admission_bindings)
             print(json.dumps(result, sort_keys=True, separators=(",", ":")))
             return 0 if result.get("status") == "PASS" else 1
         if args.command == "preview-fixture":
@@ -815,6 +932,15 @@ def main(argv: Sequence[str] | None = None) -> int:
             from . import coordinator
             from .semantic_index import PersistentLocalSemanticIndexEngine
             index_operation = args.command == "index-local"
+            if index_operation and synthetic_preflight is not None and not args.fake_embedder:
+                if (admission_bindings is None or len(admission_bindings) != 1
+                        or admission_bindings[0].locator != str(Path(args.source).expanduser().absolute())):
+                    raise CorpusAdmissionError("CORPUS_SEPARATION_DECLARATION_INVALID")
+                require_synthetic_preflight(
+                    synthetic_preflight, bindings=admission_bindings, operation="index-local",
+                    output_root=Path(args.output_root) if args.output_root else Path(args.index_root),
+                )
+                raise CorpusAdmissionError("CORPUS_SEPARATION_REAL_ADMISSION_FORBIDDEN")
             runtime, owner_authorization = _product_runtime(args, index_operation=index_operation)
             engine = PersistentLocalSemanticIndexEngine()
             if index_operation:
@@ -837,9 +963,13 @@ def main(argv: Sequence[str] | None = None) -> int:
                         max_store_bytes=args.max_store_bytes,
                         preverified_snapshot=getattr(args, "_preverified_source_snapshot", None),
                     )
-                result = coordinator.index_local_source(
-                    Path(args.source), Path(args.index_root), **kwargs,
-                )
+                if synthetic_preflight is None:
+                    result = coordinator.index_local_source(Path(args.source), Path(args.index_root), **kwargs)
+                else:
+                    result = coordinator.index_local_source(
+                        Path(args.source), Path(args.index_root), synthetic_preflight=synthetic_preflight,
+                        admission_bindings=admission_bindings, **kwargs,
+                    )
             elif args.command == "query-local":
                 result = coordinator.query_local_index(
                     Path(args.index_root), query_envelope.text, runtime=runtime,
@@ -919,6 +1049,9 @@ def main(argv: Sequence[str] | None = None) -> int:
                                        semantic_space=space, runtime_identity=args.model_identity)
             model_contract = SimpleNamespace(model_root=Path(args.model_root).resolve(), model_revision=args.model_revision, weights_sha256=args.weights_sha256)
             local_config = SimpleNamespace(runtime_factory=runtime_factory, model_contract=model_contract)
+        preflight_kwargs = ({"synthetic_preflight": synthetic_preflight,
+                             "admission_bindings": admission_bindings}
+                            if synthetic_preflight is not None else {})
         result: dict[str, Any] = run_vertical_slice(
             args.source,
             args.query,
@@ -931,6 +1064,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             source_snapshot_root=args.source_snapshot_root,
             max_source_bytes=args.max_source_bytes,
             max_store_bytes=args.max_store_bytes,
+            **preflight_kwargs,
         )
     except (OSError, TypeError, ValueError, RuntimeError) as exc:
         print(json.dumps({"all_checks_passed": False, "error": str(exc)}, sort_keys=True))
