@@ -40,7 +40,14 @@ def _require_synthetic_preflight(
         if (len(ordered) != 1 or not isinstance(ordered[0], AdmissionBinding)
                 or ordered[0].locator != source_locator):
             raise CorpusAdmissionError("CORPUS_SEPARATION_DECLARATION_INVALID")
-        digest = hashlib.sha256(source_path.read_bytes()).hexdigest()
+        digest_state = hashlib.sha256()
+        try:
+            with source_path.open("rb") as source_file:
+                for chunk in iter(lambda: source_file.read(1024 * 1024), b""):
+                    digest_state.update(chunk)
+        except OSError as exc:
+            raise CorpusAdmissionError("CORPUS_SEPARATION_DECLARATION_INVALID") from exc
+        digest = digest_state.hexdigest()
         if digest != ordered[0].source_sha256:
             raise CorpusAdmissionError("CORPUS_SEPARATION_CANDIDATE_DIGEST_MISMATCH")
 

@@ -38,15 +38,18 @@ def _synthetic_preview_preflight(monkeypatch, tmp_path: Path, *, authorization=N
         "declared_relations_status": "VERIFIED_DISJOINT_SYNTHETIC",
     }
     plan_digest = "c" * 64
+    preview_authorization_digest = "e" * 64
     output_root = tmp_path / "preview-output"
     context = check_synthetic_preflight(
         [attestation], bindings=[binding], operation="local_preview.render_preview",
         output_root=output_root, plan_digest=plan_digest,
+        preview_authorization_digest=preview_authorization_digest,
     )
-    return context, binding, plan_digest, output_root
+    return context, binding, plan_digest, output_root, preview_authorization_digest
 
 
 def _synthetic_preview_request(adapter, *, context, binding, plan_digest, output_root,
+                               preview_authorization_digest="e" * 64,
                                authorization=None):
     from types import SimpleNamespace
 
@@ -56,6 +59,8 @@ def _synthetic_preview_request(adapter, *, context, binding, plan_digest, output
     preview_authorization = authorization or SimpleNamespace(
         source_revision_id=source_revision_id,
         source_sha256=source_sha256,
+        record_digest=preview_authorization_digest,
+        compute_digest=lambda: preview_authorization_digest,
     )
     return adapter.render_preview(
         artifacts, authorization=preview_authorization,
@@ -67,7 +72,7 @@ def _synthetic_preview_request(adapter, *, context, binding, plan_digest, output
 
 
 def test_synthetic_preview_preflight_validates_then_refuses_before_any_effect(monkeypatch, tmp_path: Path):
-    context, binding, plan_digest, output_root = _synthetic_preview_preflight(monkeypatch, tmp_path)
+    context, binding, plan_digest, output_root, preview_authorization_digest = _synthetic_preview_preflight(monkeypatch, tmp_path)
     calls = []
     adapter = LocalPreviewAdapter(runner=lambda *a, **k: calls.append((a, k)))
 
@@ -81,7 +86,7 @@ def test_synthetic_preview_preflight_validates_then_refuses_before_any_effect(mo
 
 @pytest.mark.parametrize("missing", ["context", "binding"])
 def test_synthetic_preview_opt_in_requires_both_ephemeral_inputs(monkeypatch, tmp_path: Path, missing):
-    context, binding, plan_digest, output_root = _synthetic_preview_preflight(monkeypatch, tmp_path)
+    context, binding, plan_digest, output_root, preview_authorization_digest = _synthetic_preview_preflight(monkeypatch, tmp_path)
     if missing == "context":
         context = None
     else:
@@ -96,10 +101,12 @@ def test_synthetic_preview_opt_in_requires_both_ephemeral_inputs(monkeypatch, tm
 
 
 def test_synthetic_preview_preflight_rejects_mismatched_preview_authorization_before_effect(monkeypatch, tmp_path: Path):
-    context, binding, plan_digest, output_root = _synthetic_preview_preflight(monkeypatch, tmp_path)
+    context, binding, plan_digest, output_root, preview_authorization_digest = _synthetic_preview_preflight(monkeypatch, tmp_path)
     from types import SimpleNamespace
 
-    wrong_authorization = SimpleNamespace(source_revision_id="other-revision", source_sha256="d" * 64)
+    wrong_authorization = SimpleNamespace(source_revision_id="other-revision", source_sha256="d" * 64,
+                                          record_digest=preview_authorization_digest,
+                                          compute_digest=lambda: preview_authorization_digest)
     adapter = LocalPreviewAdapter(runner=lambda *a, **k: pytest.fail("tool must not run"))
 
     with pytest.raises(CorpusAdmissionError, match="CORPUS_SEPARATION"):
@@ -110,10 +117,30 @@ def test_synthetic_preview_preflight_rejects_mismatched_preview_authorization_be
     assert not output_root.exists()
 
 
+def test_synthetic_preview_preflight_rejects_changed_preview_authorization_digest(monkeypatch, tmp_path: Path):
+    context, binding, plan_digest, output_root, _ = _synthetic_preview_preflight(monkeypatch, tmp_path)
+    from types import SimpleNamespace
+
+    changed_authorization = SimpleNamespace(
+        source_revision_id=binding.revision_id,
+        source_sha256=binding.source_sha256,
+        record_digest="f" * 64,
+        compute_digest=lambda: "f" * 64,
+    )
+    adapter = LocalPreviewAdapter(runner=lambda *a, **k: pytest.fail("tool must not run"))
+
+    with pytest.raises(CorpusAdmissionError, match="CORPUS_SEPARATION"):
+        _synthetic_preview_request(adapter, context=context, binding=binding,
+                                   plan_digest=plan_digest, output_root=output_root,
+                                   authorization=changed_authorization)
+
+    assert not output_root.exists()
+
+
 @pytest.mark.parametrize("mismatch", ["plan", "output", "binding", "forged-context"])
 def test_synthetic_preview_preflight_rejects_stale_or_forged_binding_before_effect(
         monkeypatch, tmp_path: Path, mismatch):
-    context, binding, plan_digest, output_root = _synthetic_preview_preflight(monkeypatch, tmp_path)
+    context, binding, plan_digest, output_root, preview_authorization_digest = _synthetic_preview_preflight(monkeypatch, tmp_path)
     if mismatch == "plan":
         plan_digest = "e" * 64
     elif mismatch == "output":
@@ -133,7 +160,7 @@ def test_synthetic_preview_preflight_rejects_stale_or_forged_binding_before_effe
 
 
 def test_preflight_data_cannot_be_silently_ignored_without_opt_in(monkeypatch, tmp_path: Path):
-    context, binding, plan_digest, output_root = _synthetic_preview_preflight(monkeypatch, tmp_path)
+    context, binding, plan_digest, output_root, preview_authorization_digest = _synthetic_preview_preflight(monkeypatch, tmp_path)
     adapter = LocalPreviewAdapter(runner=lambda *a, **k: pytest.fail("tool must not run"))
 
     with pytest.raises(CorpusAdmissionError, match="CORPUS_SEPARATION"):

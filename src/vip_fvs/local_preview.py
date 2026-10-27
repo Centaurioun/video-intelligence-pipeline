@@ -822,10 +822,14 @@ class LocalPreviewAdapter:
             if synthetic_preflight is None or synthetic_binding is None:
                 raise CorpusAdmissionError("CORPUS_SEPARATION_DECLARATION_INVALID")
             try:
+                preview_authorization_digest = authorization.compute_digest()
+                if authorization.record_digest != preview_authorization_digest:
+                    raise CorpusAdmissionError("CORPUS_SEPARATION_ATTESTATION_DIGEST_MISMATCH")
                 require_synthetic_preflight(
                     synthetic_preflight, bindings=(synthetic_binding,),
                     operation="local_preview.render_preview", output_root=output_root,
                     plan_digest=artifacts.plan.digest,
+                    preview_authorization_digest=preview_authorization_digest,
                 )
             except CorpusAdmissionError:
                 raise

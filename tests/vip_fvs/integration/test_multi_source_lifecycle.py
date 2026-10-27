@@ -251,7 +251,9 @@ def test_repeated_real_index_removal_reports_already_absent(tmp_path, monkeypatc
 
 def test_opt_in_reconciliation_checks_all_source_bytes_before_spec_or_removal(tmp_path, monkeypatch):
     from vip_fvs import multi_source_lifecycle as lifecycle
-    from vip_fvs.source_adapter import MultiSourceManifest
+    from vip_fvs.source_adapter import (
+        MultiSourceManifest, _canonical_manifest_bytes, _manifest_body,
+    )
 
     unit_path = str(Path(__file__).resolve().parents[1] / "unit")
     inserted = unit_path not in sys.path
@@ -276,7 +278,9 @@ def test_opt_in_reconciliation_checks_all_source_bytes_before_spec_or_removal(tm
         inventory_digest="1" * 64, policy_decision_ref="fixture-policy", custody_state="PRESERVED",
     )
     previous = MultiSourceManifest((previous_entry,), "3" * 64)
-    current = MultiSourceManifest((candidate,), "4" * 64)
+    candidate_entries = (candidate,)
+    current_digest = hashlib.sha256(_canonical_manifest_bytes(_manifest_body(candidate_entries))).hexdigest()
+    current = MultiSourceManifest(candidate_entries, current_digest)
     calls = []
     class Engine:
         def build_generation_spec(self, _space):

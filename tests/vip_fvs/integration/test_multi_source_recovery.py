@@ -228,13 +228,29 @@ def _admission_fixture():
             sys.path.remove(unit_path)
 
 
+def _canonical_candidate_manifest(source: Path, digest: str, revision: str):
+    from vip_fvs.source_adapter import (
+        MultiSourceManifest, SourceManifestEntry, _canonical_manifest_bytes, _manifest_body,
+    )
+
+    entry = SourceManifestEntry(
+        revision_id=revision, content_id=f"content:{revision}", source_path=source,
+        source_sha256=digest, selected_stream_index=0, selection_source="generated-fixture",
+        inventory_digest="1" * 64, policy_decision_ref="synthetic-policy",
+        custody_state="PRESERVED",
+    )
+    entries = (entry,)
+    manifest_digest = hashlib.sha256(_canonical_manifest_bytes(_manifest_body(entries))).hexdigest()
+    return MultiSourceManifest(entries, manifest_digest)
+
+
 def test_opt_in_resume_refuses_stale_batch_before_journal_creation(tmp_path):
     recovery = api()
     attestation, authorization = _admission_fixture()
     source = tmp_path / "candidate.bin"
     source.write_bytes(b"stale bytes")
     old = Manifest("old", Entry("removed", "a" * 64, "old-revision"))
-    current = Manifest("new", Entry(str(source), "d" * 64, "candidate-c"))
+    current = _canonical_candidate_manifest(source, "d" * 64, "candidate-c")
     journal_path = tmp_path / "journal.json"
     with pytest.raises(ValueError, match="CORPUS_SEPARATION_"):
         recovery.start_or_resume(
@@ -252,7 +268,7 @@ def test_opt_in_replay_rechecks_digest_before_journal_or_callbacks(tmp_path, mon
     source = tmp_path / "candidate.bin"
     source.write_bytes(b"fixture")
     old = Manifest("old", Entry("removed", "a" * 64, "old-revision"))
-    current = Manifest("new", Entry(str(source), "d" * 64, "candidate-c"))
+    current = _canonical_candidate_manifest(source, "d" * 64, "candidate-c")
     monkeypatch.setattr("vip_fvs.multi_source_index._digest_file", lambda _path: "d" * 64)
     kwargs = dict(
         generation_id="g", space_id="s", synthetic_attestations=(attestation,),

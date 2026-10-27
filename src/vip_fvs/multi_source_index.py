@@ -13,6 +13,7 @@ from typing import Callable, Mapping, Sequence, Any
 
 from .semantic_index import ImageEmbedder, SemanticIndexEngine, SemanticSpace
 from .source_adapter import MultiSourceManifest, SourceManifestEntry
+from .source_adapter import _canonical_manifest_bytes, _manifest_body
 from .corpus_admission import (
     AdmissionBinding, SyntheticPreflightContext, check_synthetic_preflight,
     require_synthetic_preflight,
@@ -56,17 +57,30 @@ def _preflight_batch(
     if attestations is None or authorizations is None or len(entries) != len(authorizations):
         from .corpus_admission import CorpusAdmissionError
         raise CorpusAdmissionError("CORPUS_SEPARATION_DECLARATION_INVALID")
+    if not entries or any(not isinstance(entry, SourceManifestEntry) for entry in entries):
+        from .corpus_admission import CorpusAdmissionError
+        raise CorpusAdmissionError("CORPUS_SEPARATION_DECLARATION_INVALID")
+    try:
+        expected_manifest_digest = hashlib.sha256(
+            _canonical_manifest_bytes(_manifest_body(tuple(entries)))
+        ).hexdigest()
+    except (TypeError, ValueError, AttributeError) as exc:
+        from .corpus_admission import CorpusAdmissionError
+        raise CorpusAdmissionError("CORPUS_SEPARATION_DECLARATION_INVALID") from exc
+    if manifest_digest != expected_manifest_digest:
+        from .corpus_admission import CorpusAdmissionError
+        raise CorpusAdmissionError("CORPUS_SEPARATION_DECLARATION_INVALID")
     bindings = tuple(AdmissionBinding(
         revision_id=entry.revision_id, source_sha256=entry.source_sha256,
         authorization=authorization, locator=str(entry.source_path),
     ) for entry, authorization in zip(entries, authorizations))
     context = check_synthetic_preflight(
         attestations, bindings=bindings, operation=operation, output_root=output_root,
-        plan_digest=plan_digest, manifest_digest=manifest_digest,
+        plan_digest=plan_digest, manifest_digest=expected_manifest_digest,
     )
     require_synthetic_preflight(
         context, bindings=bindings, operation=operation, output_root=output_root,
-        plan_digest=plan_digest, manifest_digest=manifest_digest,
+        plan_digest=plan_digest, manifest_digest=expected_manifest_digest,
     )
     return context
 
@@ -168,6 +182,11 @@ def index_multi_source_manifest(
         _preflight_source_bytes(manifest.entries, authorize_source)
 
     spec = engine.build_generation_spec(semantic_space)
+    if opted_in:
+        # Generation setup is caller controlled. Recheck the complete batch
+        # after it returns so a source change during setup cannot reach the
+        # first index write or leave a partially indexed generation.
+        _preflight_source_bytes(manifest.entries, authorize_source)
     generation_id = getattr(spec, "generation_id", None)
     space_id = getattr(spec, "space_id", None)
     if not isinstance(generation_id, str) or not generation_id:

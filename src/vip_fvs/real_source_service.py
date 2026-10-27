@@ -465,6 +465,18 @@ def prepare_real_source(request: RealSourceRequest) -> RealSourcePreparationResu
             request.synthetic_preflight, bindings=request.admission_bindings,
             operation="prepare-real", output_root=request.output_root,
         )
+        binding = request.admission_bindings[0]
+        authorization = request.authorization
+        authorized_digest = (authorization.get("source_sha256") if isinstance(authorization, Mapping)
+                             else getattr(authorization, "source_sha256", None))
+        if (len(request.admission_bindings) != 1
+                or not isinstance(binding.authorization, Mapping)
+                or binding.locator != str(Path(request.source_path).expanduser().absolute())
+                or binding.revision_id != request.source_revision_id
+                or binding.source_sha256 != authorized_digest
+                or binding.authorization.get("source_revision_id") != request.source_revision_id
+                or binding.authorization.get("source_sha256") != binding.source_sha256):
+            raise CorpusAdmissionError("CORPUS_SEPARATION_DECLARATION_INVALID")
         raise CorpusAdmissionError("CORPUS_SEPARATION_REAL_ADMISSION_FORBIDDEN")
     if request.authorization is None or isinstance(request.authorization, (str, bytes, Path)):
         raise _refuse("AUTHORIZATION_REQUIRED")

@@ -65,10 +65,17 @@ def _preview_real(
         if synthetic_preflight is None or admission_bindings is None or len(admission_bindings) != 1:
             raise CorpusAdmissionError("CORPUS_SEPARATION_DECLARATION_INVALID")
         binding = admission_bindings[0]
+        try:
+            preview_authorization_digest = authorization.compute_digest()
+        except (AttributeError, TypeError, ValueError) as exc:
+            raise CorpusAdmissionError("CORPUS_SEPARATION_DECLARATION_INVALID") from exc
+        if authorization.record_digest != preview_authorization_digest:
+            raise CorpusAdmissionError("CORPUS_SEPARATION_ATTESTATION_DIGEST_MISMATCH")
         require_synthetic_preflight(
             synthetic_preflight, bindings=admission_bindings,
             operation="local_preview.render_preview", output_root=output_root,
             plan_digest=artifacts.plan.digest,
+            preview_authorization_digest=preview_authorization_digest,
         )
         if (not isinstance(binding.authorization, Mapping)
                 or binding.revision_id != authorization.source_revision_id
@@ -612,9 +619,18 @@ def _load_cli_synthetic_preflight(
                 or binding.authorization.get("source_sha256", binding.source_sha256) != binding.source_sha256
                 or binding.authorization.get("output_root", str(authorization.output_root)) != str(authorization.output_root)):
             raise CorpusAdmissionError("CORPUS_SEPARATION_DECLARATION_INVALID")
+    preview_authorization_digest = None
+    if args.command == "preview-real":
+        try:
+            preview_authorization_digest = authorization.compute_digest()
+        except (AttributeError, TypeError, ValueError) as exc:
+            raise CorpusAdmissionError("CORPUS_SEPARATION_DECLARATION_INVALID") from exc
+        if authorization.record_digest != preview_authorization_digest:
+            raise CorpusAdmissionError("CORPUS_SEPARATION_ATTESTATION_DIGEST_MISMATCH")
     context = check_synthetic_preflight(
         attestations, bindings=bindings, operation=operation,
         output_root=output_root, plan_digest=plan_digest,
+        preview_authorization_digest=preview_authorization_digest,
     )
     return context, bindings
 

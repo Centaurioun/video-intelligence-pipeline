@@ -15,17 +15,18 @@ from vip_fvs.corpus_admission import (
 )
 
 
-def _valid_synthetic_attestation():
+def _valid_synthetic_attestation(*, source_sha256: str = "d" * 64):
     # Reuse only the frozen P1 synthetic fixture builder; all admission assertions
     # below target the P2 contract, not P1 implementation internals.
     import test_corpus_separation as p1
 
     evidence = p1._fixture()
+    evidence["candidate"]["source_sha256"] = source_sha256
     reference = p1._ref()
     authorization = {
         "schema_version": "vip_fvs.pilot_authorization.v2",
         "source_revision_id": "candidate-c",
-        "source_sha256": "d" * 64,
+        "source_sha256": source_sha256,
         "corpus_separation_ref": reference,
     }
     for key, expected in (
@@ -49,7 +50,7 @@ def _valid_synthetic_attestation():
 def test_missing_opt_in_evidence_refuses_with_stable_error_before_any_work(tmp_path: Path) -> None:
     effects: list[str] = []
     binding = AdmissionBinding("synthetic:revision", "a" * 64, {})
-    with pytest.raises(CorpusAdmissionError, match="CORPUS_SEPARATION_"):
+    with pytest.raises(CorpusAdmissionError, match="CORPUS_SEPARATION_ATTESTATION_REQUIRED"):
         context = check_synthetic_preflight(
             (), bindings=(binding,), operation="index-local", output_root=tmp_path / "out"
         )
@@ -59,6 +60,10 @@ def test_missing_opt_in_evidence_refuses_with_stable_error_before_any_work(tmp_p
         )
     assert effects == []
     assert not (tmp_path / "out").exists()
+    with pytest.raises(CorpusAdmissionError, match="CORPUS_SEPARATION_"):
+        check_synthetic_preflight(
+            None, bindings=(binding,), operation="index-local", output_root=tmp_path / "out"
+        )
 
 
 def test_caller_constructed_context_cannot_bypass_checked_preflight(tmp_path: Path) -> None:
@@ -91,4 +96,35 @@ def test_checked_attestation_is_bound_to_exact_operation_authorization_and_outpu
         require_synthetic_preflight(
             context, bindings=(binding,), operation="prepare-real", output_root=output,
             manifest_digest="b" * 64,
+        )
+    with pytest.raises(CorpusAdmissionError, match="CORPUS_SEPARATION_"):
+        require_synthetic_preflight(
+            context, bindings=(binding,), operation="index-local", output_root=tmp_path / "other",
+            manifest_digest="b" * 64,
+        )
+    with pytest.raises(CorpusAdmissionError, match="CORPUS_SEPARATION_"):
+        require_synthetic_preflight(
+            context, bindings=(binding,), operation="index-local", output_root=output,
+            manifest_digest="c" * 64,
+        )
+
+
+def test_preview_authorization_digest_is_part_of_the_ephemeral_binding(tmp_path: Path) -> None:
+    attestation, authorization = _valid_synthetic_attestation()
+    binding = AdmissionBinding("candidate-c", "d" * 64, authorization, "fixture://one")
+    context = check_synthetic_preflight(
+        (attestation,), bindings=(binding,), operation="local_preview.render_preview",
+        output_root=tmp_path / "out", plan_digest="c" * 64,
+        preview_authorization_digest="e" * 64,
+    )
+    require_synthetic_preflight(
+        context, bindings=(binding,), operation="local_preview.render_preview",
+        output_root=tmp_path / "out", plan_digest="c" * 64,
+        preview_authorization_digest="e" * 64,
+    )
+    with pytest.raises(CorpusAdmissionError, match="CORPUS_SEPARATION_"):
+        require_synthetic_preflight(
+            context, bindings=(binding,), operation="local_preview.render_preview",
+            output_root=tmp_path / "out", plan_digest="c" * 64,
+            preview_authorization_digest="f" * 64,
         )

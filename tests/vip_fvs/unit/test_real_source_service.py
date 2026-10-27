@@ -157,10 +157,9 @@ def test_real_service_never_treats_synthetic_preflight_as_real_admission(tmp_pat
         (attestation,), bindings=(binding,), operation="prepare-real", output_root=tmp_path / "out",
     )
     request = RealSourceRequest(
-        source_path=source, query="target phrase", authorization=_auth(
-            source, tmp_path / "index", tmp_path / "out", runtime),
+        source_path=source, query="target phrase", authorization={"source_sha256": "d" * 64},
         runtime=runtime, index_root=tmp_path / "index", output_root=tmp_path / "out",
-        run_dir=tmp_path / "run", source_revision_id="rev-generated-1", attempt_id="attempt-1",
+        run_dir=tmp_path / "run", source_revision_id="candidate-c", attempt_id="attempt-1",
         model_root=tmp_path / "model", source_snapshot_root=tmp_path / "snapshot-store",
         max_source_bytes=1_000_000, max_store_bytes=2_000_000,
         synthetic_preflight=preflight, admission_bindings=(binding,),

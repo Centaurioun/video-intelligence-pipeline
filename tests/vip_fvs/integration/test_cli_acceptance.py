@@ -286,7 +286,8 @@ def test_preview_real_cli_forwards_plan_bound_synthetic_context_before_adapter(
     plan = SimpleNamespace(plan_scope="REAL", digest="c" * 64)
     artifacts = SimpleNamespace(plan=plan)
     preview_authorization = SimpleNamespace(source_revision_id="candidate-c", source_sha256="d" * 64,
-                                            output_root=output_root.resolve())
+                                            output_root=output_root.resolve(), record_digest="e" * 64,
+                                            compute_digest=lambda: "e" * 64)
     monkeypatch.setattr(real_plan, "load_real_plan", lambda _path: artifacts)
     monkeypatch.setattr(cli, "_load_preview_authorization", lambda _path, output_root: preview_authorization)
     context, bindings = cli._load_cli_synthetic_preflight(args)
@@ -302,6 +303,12 @@ def test_preview_real_cli_forwards_plan_bound_synthetic_context_before_adapter(
             raise RuntimeError("adapter dispatch observed")
 
     monkeypatch.setattr("vip_fvs.local_preview.LocalPreviewAdapter", Adapter)
+    from vip_fvs.corpus_admission import CorpusAdmissionError
+    preview_authorization.record_digest = "f" * 64
+    with pytest.raises(CorpusAdmissionError, match="CORPUS_SEPARATION_"):
+        cli._preview_real(args, synthetic_preflight=context, admission_bindings=bindings)
+    assert seen == {}
+    preview_authorization.record_digest = "e" * 64
     with pytest.raises(RuntimeError, match="adapter dispatch observed"):
         cli._preview_real(args, synthetic_preflight=context, admission_bindings=bindings)
     assert seen["synthetic_opt_in"] is True
