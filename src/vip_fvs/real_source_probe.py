@@ -80,6 +80,22 @@ def _read_source(path: Path) -> tuple[bytes, str]:
     return data, _sha256(data)
 
 
+def _run_probe_process(argv: list[str], *, timeout_seconds: float | None) -> subprocess.CompletedProcess:
+    """Kill and wait for FFprobe after a timeout or interruption while communicating."""
+    process = subprocess.Popen(argv, shell=False, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    try:
+        stdout, stderr = process.communicate(timeout=timeout_seconds)
+    except subprocess.TimeoutExpired:
+        process.kill()
+        process.communicate()
+        raise
+    except BaseException:
+        process.kill()
+        process.communicate()
+        raise
+    return subprocess.CompletedProcess(argv, process.returncode, stdout, stderr)
+
+
 def _timebase(value: Any) -> tuple[int, int]:
     if isinstance(value, str):
         match = re.fullmatch(r"([0-9]+)\/([0-9]+)", value.strip())
@@ -174,9 +190,15 @@ def probe_real_source(
         "-show_streams", "-show_format", "-show_frames", "-show_packets",
         str(path),
     ]
-    invoke = runner or subprocess.run
     try:
-        completed = invoke(argv, shell=False, capture_output=True, check=False, timeout=timeout_seconds)
+        if runner is not None:
+            completed = runner(argv, shell=False, capture_output=True, check=False, timeout=timeout_seconds)
+        elif timeout_seconds is None:
+            completed = _run_probe_process(argv, timeout_seconds=timeout_seconds)
+        else:
+            completed = subprocess.run(
+                argv, shell=False, capture_output=True, check=False, timeout=timeout_seconds
+            )
     except (OSError, subprocess.SubprocessError, TimeoutError) as exc:
         raise _refusal("PROBE_NONZERO_EXIT", str(exc)) from exc
     if getattr(completed, "returncode", 1) != 0:
