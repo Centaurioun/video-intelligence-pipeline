@@ -16,7 +16,7 @@ The revised packet proposes 9 Owner decision items (A-1 through A-9), 11 refusal
 - **Candidate / relations:** a real candidate requires authorization-bound revision identity and authoritative relation coverage. Build the transitive graph from complete, provenance-bound evidence; caller-supplied edges or no edges are not proof of no relationship.
 - **Attestation:** separate byte comparison, declared-relation checks, issuer authenticity, transform equivalence and judgment-isolation statuses. A self-digest is integrity only. Preserve the five repository evidence classes. Pinned timestamp yields reproducible bytes; changing `checked_at` changes full artifact bytes while the deterministic input projection can remain stable.
 - **Judgments:** propose a Gate-0 consumption-time origin/domain refusal, but require a separate Owner decision and exact Gate-0 source/schema grant before any implementation.
-- **Hooks:** grant must name the pure module/tests, coordinator execution path/tests, CLI preparation path/tests, report linkage and (if selected) authorization schema/path changes. Admission must run before candidate byte hashing/re-read, snapshot capture, model load or FFmpeg; both pathways and atomic multi-source behavior need tests.
+- **Hooks:** a later grant must name the pure module/tests, CLI index/prepare/run, direct coordinator/service, multi-source index/reconcile/recovery, downstream `preview-real`, report/receipt linkage and (if selected) authorization/preview schema paths. Admission must run before candidate content read, snapshot, model/FFmpeg, index mutation or output write; batch refusal must be atomic. Prebuilt runtimes/snapshots cannot support a pre-construction/pre-capture claim.
 
 ## Verification boundary
 

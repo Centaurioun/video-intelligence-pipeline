@@ -11,11 +11,11 @@ This amends the original 28-test proposal. It is a design acceptance matrix only
 | Code | Required refusal condition | Cases |
 |---|---|---|
 | `CORPUS_SEPARATION_ATTESTATION_REQUIRED` | Real admission lacks either Gate-0 corpus set | 14, 15 |
-| `CORPUS_SEPARATION_EVIDENCE_INCOMPLETE` | Membership/provenance chain is missing, untrusted, stale or inconsistent | 16, 17, 29–32 |
-| `CORPUS_SEPARATION_CANDIDATE_IDENTITY_REQUIRED` | Real candidate lacks authorization-bound revision identity | 18 |
+| `CORPUS_SEPARATION_EVIDENCE_INCOMPLETE` | Membership/provenance chain is missing, untrusted, stale or inconsistent | 12, 13, 16, 17, 29–32 |
+| `CORPUS_SEPARATION_CANDIDATE_IDENTITY_REQUIRED` | Real candidate lacks authorization-bound revision identity | 11 (missing/blank/unbound), 18 |
 | `CORPUS_SEPARATION_RELATION_COVERAGE_UNVERIFIED` | Candidate or frozen graph is incomplete/untrusted | 19, 33, 35 |
 | `CORPUS_SEPARATION_OUTPUT_PATH_INVALID` | Output would enter protected Gate-0 data/label roots | 25 |
-| `CORPUS_SEPARATION_DECLARATION_INVALID` | Declaration has invalid role, corpus ID or exclusions; malformed candidate digest is rejected before processing | 10, 20 |
+| `CORPUS_SEPARATION_DECLARATION_INVALID` | Declaration has invalid role, corpus ID or exclusions; malformed candidate digest or wrong-typed revision is rejected before processing | 10, 11 (wrong type), 20 |
 | `CORPUS_SEPARATION_LABEL_VERSION_UNBOUND` | Authoritative held-out label version is not bound | 21 |
 | `CORPUS_SEPARATION_DIGEST_COLLISION` | Candidate digest intersects an authoritative Gate-0 set | 2, 3, 5 |
 | `CORPUS_SEPARATION_GROUP_COLLISION` | Combined complete relation graph has a cross-set component | 6, 7, 34 |
@@ -36,7 +36,7 @@ This amends the original 28-test proposal. It is a design acceptance matrix only
 | 8 | Cyclic but fully covered graph with no shared component | Stable finite result; cycle does not bypass coverage validation. |
 | 9 | Duplicate/reordered relation rows | Canonical projection and component result remain stable. |
 | 10 | Candidate digest malformed | `CORPUS_SEPARATION_DECLARATION_INVALID` before content processing. |
-| 11 | Revision ID blank, wrong type or not bound to candidate authorization | `CORPUS_SEPARATION_CANDIDATE_IDENTITY_REQUIRED`. |
+| 11 | Revision ID blank/missing/unbound or wrong-typed | Missing, blank or unbound identity yields `CORPUS_SEPARATION_CANDIDATE_IDENTITY_REQUIRED`; wrong type yields `CORPUS_SEPARATION_DECLARATION_INVALID`. |
 | 12 | Gate-0 set has malformed digest or duplicate conflicting revision binding | `CORPUS_SEPARATION_EVIDENCE_INCOMPLETE`. |
 | 13 | Empty evaluation or development set | `CORPUS_SEPARATION_EVIDENCE_INCOMPLETE`. |
 | 14 | Real path has no Gate-0 evaluation set | `CORPUS_SEPARATION_ATTESTATION_REQUIRED`. |
@@ -51,9 +51,9 @@ This amends the original 28-test proposal. It is a design acceptance matrix only
 | 23 | Same semantic input at different `checked_at` values | Same deterministic-input projection; full bytes and artifact digest differ. |
 | 24 | Structurally valid Gate-3-origin judgment passed to actual Gate-0 gold consumer | `CORPUS_SEPARATION_GOLD_PROVENANCE_FORBIDDEN`; schema mismatch alone is not a pass. **Not executable without separate A-9 grant.** |
 | 25 | Output path is inside or aliases Gate-0 data/label root | `CORPUS_SEPARATION_OUTPUT_PATH_INVALID`. |
-| 26 | Metadata refusal occurs before source read, snapshot, model, or FFmpeg | All counters remain zero on refusal. |
-| 27 | CLI index and prepare refusal occur before model construction and FFmpeg; coordinator API refusal precedes snapshot/processing but makes no pre-load claim for a runtime supplied by its caller. |
-| 28 | Metadata check passes but candidate bytes no longer match authorized digest | Snapshot capture refuses before accepting a snapshot or loading a model. |
+| 26 | Metadata refusal occurs before candidate content read, snapshot, model, FFmpeg, index, report/attestation or output write on every granted route | All spy counters remain zero on refusal; path metadata probes such as `is_file()` are not described as content reads. |
+| 27 | CLI index/prepare/run; direct coordinator and `prepare_real_source`; direct multi-source index/reconcile/recovery; downstream `preview-real` | Refusal precedes each route's first content read or side effect. A runtime or snapshot already constructed by an external caller is outside the callee's pre-construction guarantee; preview requires a checked preparation capability or a separately approved typed reference. |
+| 28 | Metadata check passes but candidate bytes change before capture/index/preview | Capture, multi-source digest check, or preview's bound-source check refuses before snapshot acceptance, index mutation or render; no stale pass-shaped receipt. |
 | 29 | Eval and dev manifests each exactly match the same frozen run's split allocation | Complete fixture passes membership validation. |
 | 30 | Inventory reference absent, wrong run, wrong role or wrong digest | `CORPUS_SEPARATION_EVIDENCE_INCOMPLETE`. |
 | 31 | Split allocation omits an inventory revision or assigns one revision to both sets | `CORPUS_SEPARATION_EVIDENCE_INCOMPLETE`. |
@@ -65,4 +65,4 @@ This amends the original 28-test proposal. It is a design acceptance matrix only
 
 ## TDD and path conditions for a future Goal
 
-These cases are not permission to implement. After exact Owner adoption, a later Goal must first obtain an executable plan and explicit exclusive path grants. Cases 1–23, 25–28, and 29–36 belong to the granted pure module/tests and explicitly granted coordinator/CLI/direct-service/report/auth paths. Case 24 additionally requires the independent A-9 Gate-0 decision and exact grants for `src/gate0/labels.py`, `src/gate0/execution.py`, `src/gate0/evaluation.py`, relevant named tests, and any affected schema/fixture. Hook tests must cover CLI preparation and index, coordinator, and direct `prepare_real_source` entry paths, before capture/processing/writes to the extent each boundary controls them; a prebuilt runtime supplied by a caller cannot support a pre-construction claim. Any test that cannot be run under granted scope remains `NOT_RUN`, not passed.
+These cases are not permission to implement. After exact Owner adoption, a later Goal must first obtain an executable plan and explicit exclusive path grants. Cases 1–23, 25–28, and 29–36 belong to the granted pure module/tests and explicitly granted coordinator/CLI/direct-service/multi-source/preview/report/auth paths. Case 24 additionally requires the independent A-9 Gate-0 decision and exact grants for `src/gate0/labels.py`, `src/gate0/execution.py`, `src/gate0/evaluation.py`, relevant named tests, and any affected schema/fixture. Hook tests must cover every route named in case 27 before capture/processing/writes to the extent each boundary controls them; a prebuilt runtime or caller-created snapshot cannot support a pre-construction/pre-capture claim. Any test that cannot be run under granted scope remains `NOT_RUN`, not passed.
