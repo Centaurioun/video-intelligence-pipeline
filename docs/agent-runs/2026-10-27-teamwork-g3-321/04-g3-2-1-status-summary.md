@@ -2,7 +2,7 @@
 
 **Status:** `CONTRACT_BLOCKED — PROPOSED_NOT_ADOPTED`
 **Proposal base:** `main@e98660b32078ac163b7b74655651bc55ad8315d3`
-**Current work:** documentation-only hardening of draft PR #231 after an independent reviewer returned `REVISE` on published head `e0d6eec590ef945c2ca17852e28c5caa51cde061`. The cited path/mapping/semantics findings are corrected in this revision; final independent review of the corrected published head remains outstanding. No product implementation or tests, schema, Gate-0, WBS or real-pilot activity occurred in this revision.
+**Goal 5 publication receipt:** the documentation-only proposal candidate at tree `be56cae187ac28b21fb134a9ceffdfa6cd408153` received a native independent technical `PASS` in reviewer thread `01a17db7-e2b7-7c93-a0ca-39b45fec9a38` and was published as SSH-signed commit `547ba860fd3c47b87133e4aee992db7e70dd4f5e` on draft PR #231. GitHub verified the signature as valid; all eight Actions checks and GitGuardian succeeded on that exact head. The reviewer ran no tests. No product implementation or tests, schema, Gate-0, WBS or real-pilot activity occurred for Goal 5. The historical 92-test receipt is not evidence for this proposal.
 
 ## Decision state
 
@@ -20,8 +20,8 @@ The revised packet proposes 9 Owner decision items (A-1 through A-9), 11 refusal
 
 ## Verification boundary
 
-The baseline receipt in `03-reference-baseline-receipt.md` is historical evidence from the earlier proposal at its recorded commit and environment. It is not a test of these revised documents, proposed tests, current main, or implementation. Current PR #231 check results apply only to the exact head SHA reported by GitHub; no new CI result is claimed until a new head is published and checks complete.
+The baseline receipt in `03-reference-baseline-receipt.md` is historical evidence from the earlier proposal at its recorded commit and environment. It is not a test of these revised documents, proposed tests, current main, or implementation. The check results above apply only to published head `547ba860fd3c47b87133e4aee992db7e70dd4f5e`; any later documentation-only head requires its own exact-head status check before its results are stated.
 
 ## Next
 
-The Repository Owner must decide the exact A-1…A-9 matrix version at the current PR head. The final independent exact-head review and applicable new-head checks must be recorded before this proposal-review Goal concludes. Even approval of this proposal requires a separate implementation Goal, an executable plan, and exact exclusive write grants. Until then G3.2.1 stays blocked; no WBS checkmark or Gate promotion is warranted.
+The proposal-review Goal's exact candidate received independent review and publication checks as recorded above; the current PR description carries the exact publication handoff. The Repository Owner must decide the A-1…A-9 proposal before any implementation Goal. Even approval of this proposal requires a separate implementation Goal, an executable plan, and exact exclusive write grants. Until then G3.2.1 stays blocked; no WBS checkmark or Gate promotion is warranted.
