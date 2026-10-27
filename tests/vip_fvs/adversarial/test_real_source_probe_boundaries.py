@@ -93,6 +93,28 @@ def test_probe_uses_explicit_argv_and_persists_raw_and_canonical_evidence(tmp_pa
     assert any(path.is_file() and "canonical" in path.name for path in artifact_root.iterdir())
 
 
+def test_probe_default_timeout_matches_authorized_per_command_ceiling(tmp_path, monkeypatch):
+    source = _source(tmp_path)
+    observed: dict[str, object] = {"streams": [_video()]}
+    calls: list[dict[str, object]] = []
+
+    def fake_run(argv, **kwargs):
+        calls.append({"argv": argv, **kwargs})
+        return _completed(json.dumps(observed))
+
+    monkeypatch.setattr("vip_fvs.real_source_probe.subprocess.run", fake_run)
+    probe_real_source(
+        source,
+        executable=tmp_path / "ffprobe-test-double",
+        source_revision_id="rev-synthetic-default-timeout",
+        policy_identity="policy-synthetic-default-timeout",
+        run_dir=tmp_path / "run",
+    )
+
+    assert len(calls) == 1
+    assert calls[0]["timeout"] == 600
+
+
 def test_probe_retains_measured_frame_and_packet_pts_evidence(tmp_path, monkeypatch):
     source = _source(tmp_path)
     executable = tmp_path / "ffprobe-test-double"

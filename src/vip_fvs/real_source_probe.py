@@ -15,6 +15,8 @@ import re
 import subprocess
 from typing import Any, Callable, Mapping
 
+DEFAULT_PROBE_TIMEOUT_SECONDS = 600.0
+
 
 class ProbeFailure(RuntimeError):
     """A measured probe failed in the compatibility/unit contract."""
@@ -121,7 +123,7 @@ def probe_real_source(
     source_path: str | Path,
     *,
     executable: str | Path,
-    timeout_seconds: float = 30.0,
+    timeout_seconds: float = DEFAULT_PROBE_TIMEOUT_SECONDS,
     selected_stream_index: int | None = None,
     source_revision_id: str,
     policy_identity: str,
