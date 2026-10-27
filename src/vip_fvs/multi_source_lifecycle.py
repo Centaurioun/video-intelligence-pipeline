@@ -207,6 +207,11 @@ def reconcile_multi_source_index(
         _preflight_source_bytes(current.entries, authorize_source)
 
     spec = engine.build_generation_spec(semantic_space)
+    if opted_in:
+        # Generation setup is caller-controlled and may change a bound source.
+        # Revalidate the full current batch before indexing or removals begin.
+        from .multi_source_index import _preflight_source_bytes
+        _preflight_source_bytes(current.entries, authorize_source)
 
     def index_entry(entry: Any) -> Any:
         # The C02 API consumes a closed manifest snapshot. Preserve the exact
