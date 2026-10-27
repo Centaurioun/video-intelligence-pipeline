@@ -10,8 +10,12 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import subprocess
 from pathlib import Path
+import sys
+import textwrap
+import time
 
 import pytest
 
@@ -158,6 +162,56 @@ def test_probe_manual_cancellation_publishes_no_evidence_and_preserves_source(tm
 
     assert source.read_bytes() == before
     assert not run_dir.exists()
+
+
+@pytest.mark.skipif(os.name != "posix", reason="synthetic child cancellation test requires POSIX signals")
+def test_probe_manual_interrupt_kills_and_reaps_ffprobe_child(tmp_path):
+    source = _source(tmp_path)
+    pid_file = tmp_path / "fake-ffprobe.pid"
+    executable = tmp_path / "slow-ffprobe"
+    executable.write_text(
+        f"#!{sys.executable}\n"
+        "import os, signal, time\n"
+        "signal.signal(signal.SIGINT, signal.SIG_IGN)\n"
+        "open(os.environ['VIP_TEST_CHILD_PID_FILE'], 'w').write(str(os.getpid()))\n"
+        "time.sleep(30)\n",
+        encoding="utf-8",
+    )
+    executable.chmod(0o700)
+    caller = textwrap.dedent("""\
+        import os, signal, sys, threading, time
+        from pathlib import Path
+        from vip_fvs.real_source_probe import probe_real_source
+        source, executable, pid_file = map(Path, sys.argv[1:])
+        def interrupt_after_child_starts():
+            deadline = time.monotonic() + 5
+            while not pid_file.exists() and time.monotonic() < deadline:
+                time.sleep(0.01)
+            os.kill(os.getpid(), signal.SIGINT)
+        threading.Thread(target=interrupt_after_child_starts, daemon=True).start()
+        try:
+            probe_real_source(source, executable=executable, timeout_seconds=None,
+                source_revision_id="rev-test-interrupt", policy_identity="policy-test-interrupt")
+        except KeyboardInterrupt:
+            raise SystemExit(23)
+        raise SystemExit(0)
+    """)
+    environment = dict(os.environ, VIP_TEST_CHILD_PID_FILE=str(pid_file))
+    completed = subprocess.run(
+        [sys.executable, "-c", caller, str(source), str(executable), str(pid_file)],
+        env=environment, capture_output=True, text=True, timeout=8,
+    )
+    assert completed.returncode == 23, completed.stderr
+    assert pid_file.exists(), "the synthetic FFprobe child did not start"
+    child_pid = int(pid_file.read_text(encoding="utf-8"))
+    try:
+        os.kill(child_pid, 0)
+    except ProcessLookupError:
+        child_alive = False
+    else:
+        child_alive = True
+        os.kill(child_pid, 9)
+    assert not child_alive, "manual interruption left the synthetic FFprobe child running"
 
 
 def test_probe_retains_measured_frame_and_packet_pts_evidence(tmp_path, monkeypatch):
