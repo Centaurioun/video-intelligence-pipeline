@@ -3,13 +3,160 @@ from __future__ import annotations
 
 import json
 import inspect
+from dataclasses import replace
 from pathlib import Path
 import hashlib
 import os
 import stat
+import pytest
 
 from vip_fvs import cli
+from vip_fvs.corpus_admission import (
+    AdmissionBinding,
+    CorpusAdmissionError,
+    check_synthetic_preflight,
+)
+from vip_fvs.corpus_separation import authorization_scope_digest
+from vip_fvs.local_preview import LocalPreviewAdapter, PreviewRefusal
 from persistent_local_index.model_space import semantic_space_id
+
+
+def _synthetic_preview_preflight(monkeypatch, tmp_path: Path, *, authorization=None):
+    """Build sealed plumbing context without asserting a P1 trust decision."""
+    import vip_fvs.corpus_admission as admission
+
+    monkeypatch.setattr(admission.cs, "validate_attestation", lambda _value: None)
+    p1_authorization = authorization or {"authorization_id": "synthetic-test-authorization"}
+    binding = AdmissionBinding("synthetic-revision", "a" * 64, p1_authorization, "candidate.json")
+    attestation = {
+        "attestation_digest": "b" * 64,
+        "authenticity_status": "SYNTHETIC_TRUST_DOUBLE_ONLY",
+        "candidate_revision_id": binding.revision_id,
+        "candidate_source_sha256": binding.source_sha256,
+        "candidate_authorization_digest": authorization_scope_digest(p1_authorization),
+        "byte_disjoint_status": "VERIFIED_DISJOINT_SYNTHETIC",
+        "declared_relations_status": "VERIFIED_DISJOINT_SYNTHETIC",
+    }
+    plan_digest = "c" * 64
+    output_root = tmp_path / "preview-output"
+    context = check_synthetic_preflight(
+        [attestation], bindings=[binding], operation="local_preview.render_preview",
+        output_root=output_root, plan_digest=plan_digest,
+    )
+    return context, binding, plan_digest, output_root
+
+
+def _synthetic_preview_request(adapter, *, context, binding, plan_digest, output_root,
+                               authorization=None):
+    from types import SimpleNamespace
+
+    artifacts = SimpleNamespace(plan=SimpleNamespace(digest=plan_digest))
+    source_revision_id = "synthetic-revision" if binding is None else binding.revision_id
+    source_sha256 = "a" * 64 if binding is None else binding.source_sha256
+    preview_authorization = authorization or SimpleNamespace(
+        source_revision_id=source_revision_id,
+        source_sha256=source_sha256,
+    )
+    return adapter.render_preview(
+        artifacts, authorization=preview_authorization,
+        source_path=output_root.parent / "must-not-read.mp4", output_root=output_root,
+        ffprobe_executable=output_root.parent / "must-not-probe",
+        ffmpeg_executable=output_root.parent / "must-not-render",
+        synthetic_opt_in=True, synthetic_preflight=context, synthetic_binding=binding,
+    )
+
+
+def test_synthetic_preview_preflight_validates_then_refuses_before_any_effect(monkeypatch, tmp_path: Path):
+    context, binding, plan_digest, output_root = _synthetic_preview_preflight(monkeypatch, tmp_path)
+    calls = []
+    adapter = LocalPreviewAdapter(runner=lambda *a, **k: calls.append((a, k)))
+
+    with pytest.raises(CorpusAdmissionError, match="CORPUS_SEPARATION_SYNTHETIC_PREFLIGHT_ONLY"):
+        _synthetic_preview_request(adapter, context=context, binding=binding,
+                                   plan_digest=plan_digest, output_root=output_root)
+
+    assert calls == []
+    assert not output_root.exists()
+
+
+@pytest.mark.parametrize("missing", ["context", "binding"])
+def test_synthetic_preview_opt_in_requires_both_ephemeral_inputs(monkeypatch, tmp_path: Path, missing):
+    context, binding, plan_digest, output_root = _synthetic_preview_preflight(monkeypatch, tmp_path)
+    if missing == "context":
+        context = None
+    else:
+        binding = None
+    adapter = LocalPreviewAdapter(runner=lambda *a, **k: pytest.fail("tool must not run"))
+
+    with pytest.raises(CorpusAdmissionError, match="CORPUS_SEPARATION"):
+        _synthetic_preview_request(adapter, context=context, binding=binding,
+                                   plan_digest=plan_digest, output_root=output_root)
+
+    assert not output_root.exists()
+
+
+def test_synthetic_preview_preflight_rejects_mismatched_preview_authorization_before_effect(monkeypatch, tmp_path: Path):
+    context, binding, plan_digest, output_root = _synthetic_preview_preflight(monkeypatch, tmp_path)
+    from types import SimpleNamespace
+
+    wrong_authorization = SimpleNamespace(source_revision_id="other-revision", source_sha256="d" * 64)
+    adapter = LocalPreviewAdapter(runner=lambda *a, **k: pytest.fail("tool must not run"))
+
+    with pytest.raises(CorpusAdmissionError, match="CORPUS_SEPARATION"):
+        _synthetic_preview_request(adapter, context=context, binding=binding,
+                                   plan_digest=plan_digest, output_root=output_root,
+                                   authorization=wrong_authorization)
+
+    assert not output_root.exists()
+
+
+@pytest.mark.parametrize("mismatch", ["plan", "output", "binding", "forged-context"])
+def test_synthetic_preview_preflight_rejects_stale_or_forged_binding_before_effect(
+        monkeypatch, tmp_path: Path, mismatch):
+    context, binding, plan_digest, output_root = _synthetic_preview_preflight(monkeypatch, tmp_path)
+    if mismatch == "plan":
+        plan_digest = "e" * 64
+    elif mismatch == "output":
+        output_root = tmp_path / "different-output"
+    elif mismatch == "binding":
+        binding = AdmissionBinding("other-revision", "f" * 64, binding.authorization, "candidate.json")
+    else:
+        context = replace(context, _seal=None)
+    adapter = LocalPreviewAdapter(runner=lambda *a, **k: pytest.fail("tool must not run"))
+
+    with pytest.raises(CorpusAdmissionError, match="CORPUS_SEPARATION"):
+        _synthetic_preview_request(adapter, context=context, binding=binding,
+                                   plan_digest=plan_digest, output_root=output_root)
+
+    assert not (tmp_path / "preview-output").exists()
+    assert not (tmp_path / "different-output").exists()
+
+
+def test_preflight_data_cannot_be_silently_ignored_without_opt_in(monkeypatch, tmp_path: Path):
+    context, binding, plan_digest, output_root = _synthetic_preview_preflight(monkeypatch, tmp_path)
+    adapter = LocalPreviewAdapter(runner=lambda *a, **k: pytest.fail("tool must not run"))
+
+    with pytest.raises(CorpusAdmissionError, match="CORPUS_SEPARATION"):
+        adapter.render_preview(
+            None, authorization=None, source_path=tmp_path / "source.mp4", output_root=output_root,
+            ffprobe_executable=tmp_path / "ffprobe", ffmpeg_executable=tmp_path / "ffmpeg",
+            synthetic_preflight=context, synthetic_binding=binding,
+        )
+
+    assert not output_root.exists()
+
+
+def test_legacy_preview_adapter_opt_out_keeps_missing_authorization_refusal(tmp_path: Path):
+    output_root = tmp_path / "legacy-output"
+    adapter = LocalPreviewAdapter(runner=lambda *a, **k: pytest.fail("tool must not run"))
+
+    with pytest.raises(PreviewRefusal, match="MISSING_AUTHORIZATION"):
+        adapter.render_preview(
+            None, authorization=None, source_path=tmp_path / "source.mp4", output_root=output_root,
+            ffprobe_executable=tmp_path / "ffprobe", ffmpeg_executable=tmp_path / "ffmpeg",
+        )
+
+    assert not output_root.exists()
 
 
 def test_preview_real_dispatches_to_sealed_preview_chain(monkeypatch, tmp_path: Path, capsys):
