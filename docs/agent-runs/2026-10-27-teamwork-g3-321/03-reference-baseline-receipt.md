@@ -1,11 +1,11 @@
 # G3.2.1 Cross-Gate Corpus Separation: Reference Baseline Verification Receipt
 
-**Document ID:** `docs/agent-runs/2026-10-27-teamwork-g3-321/03-reference-baseline-receipt.md`  
-**Goal Reference:** G3.2.1 — Cross-Gate Corpus Separation Baseline Verification  
-**Base Commit:** Canonical `main` (`e98660b32078ac163b7b74655651bc55ad8315d3`)  
-**Worktree Path:** `.worktrees/g3-321-corpus-separation-20261027`  
-**Execution Timestamp:** `2026-10-27T12:34:00Z`  
-**Overall Result:** **PASS (92 passed, 0 failed, 0 skipped in 0.24s)**  
+**Document ID:** `docs/agent-runs/2026-10-27-teamwork-g3-321/03-reference-baseline-receipt.md`
+**Goal Reference:** G3.2.1 — Cross-Gate Corpus Separation Baseline Verification
+**Base Commit:** Canonical `main` (`e98660b32078ac163b7b74655651bc55ad8315d3`)
+**Worktree Path:** `.worktrees/g3-321-corpus-separation-20261027`
+**Execution Timestamp:** `2026-10-27T12:34:00Z`
+**Overall Result:** **PASS (92 passed, 0 failed, 0 skipped in 0.24s)**
 
 ---
 
@@ -47,7 +47,7 @@ $ PYTHONPATH=src /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/pytest
 ============================= test session starts ==============================
 platform darwin -- Python 3.14.9, pytest-8.3.3, pluggy-1.6.0
 rootdir: /Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/g3-321-corpus-separation-20261027
-collecting ... collected 30 items                                                             
+collecting ... collected 30 items
 
 tests/gate0/unit/test_split_labels.py ..............................     [100%]
 
@@ -66,7 +66,7 @@ $ PYTHONPATH=src /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/pytest
 ============================= test session starts ==============================
 platform darwin -- Python 3.14.9, pytest-8.3.3, pluggy-1.6.0
 rootdir: /Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/g3-321-corpus-separation-20261027
-collecting ... collected 9 items                                                              
+collecting ... collected 9 items
 
 tests/gate0/integration/test_inventory_policy.py .........               [100%]
 
@@ -85,7 +85,7 @@ $ PYTHONPATH=src:experiments /Users/yusuf/Repos/video-intelligence-pipeline/.ven
 ============================= test session starts ==============================
 platform darwin -- Python 3.14.9, pytest-8.3.3, pluggy-1.6.0
 rootdir: /Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/g3-321-corpus-separation-20261027
-collecting ... collected 16 items                                                             
+collecting ... collected 16 items
 
 tests/vip_fvs/unit/test_source_adapter.py ................               [100%]
 
@@ -104,7 +104,7 @@ $ PYTHONPATH=src:experiments /Users/yusuf/Repos/video-intelligence-pipeline/.ven
 ============================= test session starts ==============================
 platform darwin -- Python 3.14.9, pytest-8.3.3, pluggy-1.6.0
 rootdir: /Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/g3-321-corpus-separation-20261027
-collecting ... collected 26 items                                                             
+collecting ... collected 26 items
 
 tests/vip_fvs/unit/test_pilot_authorization.py ......................... [ 96%]
 .                                                                        [100%]
@@ -124,7 +124,7 @@ $ PYTHONPATH=src:experiments /Users/yusuf/Repos/video-intelligence-pipeline/.ven
 ============================= test session starts ==============================
 platform darwin -- Python 3.14.9, pytest-8.3.3, pluggy-1.6.0
 rootdir: /Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/g3-321-corpus-separation-20261027
-collecting ... collected 11 items                                                             
+collecting ... collected 11 items
 
 tests/vip_fvs/unit/test_source_snapshot.py ...........                   [100%]
 
@@ -148,7 +148,7 @@ $ PYTHONPATH=src:experiments /Users/yusuf/Repos/video-intelligence-pipeline/.ven
 ============================= test session starts ==============================
 platform darwin -- Python 3.14.9, pytest-8.3.3, pluggy-1.6.0
 rootdir: /Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/g3-321-corpus-separation-20261027
-collecting ... collected 92 items                                                             
+collecting ... collected 92 items
 
 tests/gate0/unit/test_split_labels.py ..............................     [ 32%]
 tests/gate0/integration/test_inventory_policy.py .........               [ 42%]
@@ -170,3 +170,9 @@ This receipt is invalidated if:
 1. Any of the 92 baseline tests fail on canonical `main`.
 2. `persistent_local_index` is removed without updating `vip_fvs.semantic_index`.
 3. Changes to `gate0.split` break `relation_components` determinism.
+
+---
+
+## 5. Historical scope clarification for the revised proposal
+
+This receipt records the earlier reference suites and remains historical evidence only. Those 92 passes predate the revised A-1…A-9 decision packet and do not execute any of its 36 proposed acceptance cases, validate the revised trust/completeness chain, or establish Gate-3/Gate-0 separation. The current proposal files and their acceptance matrix remain `PROPOSED_NOT_ADOPTED` and `NOT_EXECUTED`. Do not reuse this receipt as evidence that the revised contract or any implementation is verified.

@@ -1,308 +1,94 @@
-# G3.2.1 Cross-Gate Corpus Separation: Decision-Ready Owner Contract-Authorization Packet
+# G3.2.1 Cross-Gate Corpus Separation: Owner Decision Packet
 
-**Document ID:** `docs/agent-runs/2026-10-27-teamwork-g3-321/01-corpus-separation-contract-packet.md`  
-**Goal Reference:** G3.2.1 — Bounded Real V1 Editorial Pilot: Pilot Specification and Corpus Separation  
-**Base Commit:** Canonical `main` (`e98660b32078ac163b7b74655651bc55ad8315d3`)  
-**Status:** `CONTRACT_BLOCKED` (Decision-Ready Proposal Awaiting Owner Authorization)  
-**Governing Authority:** `docs/agent-runs/2026-10-25-g3-dual-temporal-authority/03-corpus-separation-decision.md`  
+**Document ID:** `docs/agent-runs/2026-10-27-teamwork-g3-321/01-corpus-separation-contract-packet.md`
+**Goal:** G3.2.1 — bounded Gate-3 pilot corpus separation
+**Proposal base:** `main@e98660b32078ac163b7b74655651bc55ad8315d3`
+**Status:** `CONTRACT_BLOCKED — PROPOSED_NOT_ADOPTED`
+**Scope of this revision:** documentation only. No product code, tests, schemas, Gate-0 artifacts, WBS state, or frozen contract changed.
 
----
+## 1. Decision requested
 
-## 1. Executive Summary & Context
+Adopt, revise, reject, or defer each row in the decision matrix below. Adoption of this packet would authorize only the exact paths and decisions explicitly accepted by the Owner. It would not itself implement the check, authorize a real pilot, grant access to protected media, modify frozen Gate-0 schemas, or promote G3.2.1.
 
-Goal G3.2.1 of the repository Work Breakdown Structure (`docs/project/12_2026-10-25_FOUR_GATE_PRODUCT_COMPLETION_WBS.md:283-289`) comprises two subitems:
-1. **Subitem 1 (Pilot Specification):** Choose bounded local V1 source/scenarios and required reviewer decision artifacts (`docs/agent-runs/2026-10-25-four-gate-first-wave/gate3-pilot-input-spec.md`, 310 lines) — **Status: `SPECIFIED_NOT_OBSERVED`**.
-2. **Subitem 2 (Corpus Separation):** Separate Gate-3 pilot media and human judgments from Gate-0 held-out evaluation sources and label evidence — **Status: `CONTRACT_BLOCKED`**.
+The earlier decision memo, [03-corpus-separation-decision.md](../2026-10-25-g3-dual-temporal-authority/03-corpus-separation-decision.md), found no approved executable cross-Gate contract. The current Gate-0 experiment contract requires evaluation/development separation within Gate 0; it does not define a Gate-3 admission predicate. The current Gate-3 WBS entry remains open.
 
-In `docs/agent-runs/2026-10-25-g3-dual-temporal-authority/03-corpus-separation-decision.md`, Lane B evaluated existing contracts and conclusively determined:
-> **Outcome (b): No approved contract defines an executable cross-gate separation check. Bounded interface/design proposal below. No code change is authorized by an existing approved contract.**
+## 2. Verified source behavior and design consequences
 
-Neither `docs/architecture/GATE_0_EXPERIMENT_CONTRACT.md` (which governs only internal Gate-0 development vs. evaluation splits), `docs/architecture/CANONICAL_CONTRACTS.md` (which defines identity primitives), nor `src/gate3/AGENTS.md` authorizes an autonomous cross-gate separation implementation. Per `AGENTS.md` Rule 14, architectural changes outside the narrow Gate-0 v1.1.1 erratum require explicit Owner approval.
+| Question | Verified current behavior | Risk / proposed contract wording | Acceptance and refusal evidence | Owner decision |
+|---|---|---|---|---|
+| **D1. Gate-0 membership and authority** | `MultiSourceManifest` in `src/vip_fvs/source_adapter.py` canonically hashes the entries it receives and the loader checks persisted content. The builder accepts caller-provided bindings. Its digest does not prove that both frozen Gate-0 evaluation and development memberships are complete or authoritative. `src/gate0/inventory.py` records inventory occurrences, content digests, relation IDs, and policy-decision references; `src/gate0/split.py` freezes the revision set it is given, not an independently proven complete corpus. | Require two explicit sets (`gate0-eval`, `gate0-dev`) derived from the same frozen run's accepted inventory and split-allocation artifacts. Bind each set to exact inventory, membership/allocation, relation-coverage, label-version and policy/rights artifact digests and counts. Recompute digests from canonical artifact bytes; verify record digests, cross-references, exact revision membership and split role. Require an Owner-approved trusted provenance anchor for the source artifacts. A well-shaped SHA or self-digest alone is insufficient. If an accepted artifact or trust link is absent, incomplete, inconsistent, or untrusted, refuse with `CORPUS_SEPARATION_EVIDENCE_INCOMPLETE`. Do not add a global registry. | Synthetic fixtures: one complete eval+dev chain passes; missing set/artifact, wrong role, stale hash, count/membership mismatch, broken reference, invalid record digest, or missing trusted anchor refuses before candidate bytes are read. | **A-2: REJECT AS PROPOSED; replace through A-7. A-7: PROPOSED_NOT_ADOPTED** |
+| **D2. Anonymous real candidate** | Proposed test #14 permits `candidate_revision_id=None` with no relation claims. No relation claim is not proof of no relation. `PilotAuthorization.source_revision_id` is optional in the current type. | A real candidate must have a nonempty, authorization-bound revision identity and authoritative relation-coverage evidence. Missing identity refuses with `CORPUS_SEPARATION_CANDIDATE_IDENTITY_REQUIRED`; synthetic fixtures cannot produce an acceptable real attestation. | Test both missing ID and missing/empty coverage on the real path; assert refusal and zero snapshot/model/FFmpeg calls. Synthetic-only helper tests may cover `None`, but must not emit a pass-shaped real attestation. | **A-3: REVISE. A-4: ACCEPT (real path fail-closed)** |
+| **D3. Relation graph completeness and provenance** | `relation_components` in `src/gate0/split.py` groups supplied edges transitively. Supplying intermediate endpoints prevents an unknown-node exception; it does not prove edge completeness or trust. Current Gate-0 inventory carries relation IDs, while callers supply edges to split operations. | Accept relation edges only from an identified, digest-bound, provenance-bearing relation inventory covering every revision in both Gate-0 sets and the candidate. Bind relation method, source artifact, source revision, assessor/producer and coverage count/digest. Merge the candidate and both Gate-0 graphs before computing transitive components. Missing, unknown, stale, or untrusted relation coverage refuses with `CORPUS_SEPARATION_RELATION_COVERAGE_UNVERIFIED`; any shared component refuses with `CORPUS_SEPARATION_GROUP_COLLISION`. Caller-provided edges alone cannot prove disjointness. | Synthetic: complete graph with an intermediate node finds cross-set transitive overlap; incomplete coverage, unregistered endpoint or untrusted edge source refuses; disjoint complete components pass only the declared-relation check. | **A-5: REVISE. A-8: PROPOSED_NOT_ADOPTED** |
+| **D4. Attestation claims and time** | Canonical JSON plus SHA-256 detects changes relative to the digest, but not issuer authenticity, corpus completeness, media equivalence, or judgment isolation. The current proposed `checked_at` is fixed in the signature/example. | The attestation must reference verified inputs and an Owner-ratified trust anchor. Report byte-digest comparison separately from declared-relation comparison. Use `AUTHENTICITY_NOT_VERIFIED`, `TRANSFORM_EQUIVALENCE_NOT_OBSERVED`, and `JUDGMENT_SEPARATION_NOT_OBSERVED` only as explicitly defined **status values**, never as evidence classes. Preserve the repository's five evidence classes. `checked_at` is runtime metadata; fixed-input bytes are deterministic only when the timestamp is pinned. The deterministic projection excluding `checked_at` may be stable across run times; the full artifact and its self-digest are not. | Test body digest recomputation and tampering; same fixed inputs plus fixed time serialize identically; changing `checked_at` changes full bytes/digest but not the deterministic input projection. A valid self-digest without the trusted anchor must not yield an authenticated status. | **A-5: REVISE. A-7: PROPOSED_NOT_ADOPTED** |
+| **D5. Gate-3 judgments at Gate-0 consumption** | `gate0.labels.build_gold_events` constructs Gate-0 gold rows. Its schema validation is not a durable origin/domain check that binds a judgment's Gate-3 role to the consumer. A test that only passes the wrong shape does not establish provenance enforcement. | Propose a consumption-time rule: Gate-0 gold/label consumers reject a judgment whose verified provenance identifies Gate-3 origin/domain or a Gate-3 label version. Bind origin, dataset role and label version at the actual consumer boundary. This is **not implemented or authorized by this packet**. Any such Gate-0 change requires a separate Owner decision and explicit path grant for `src/gate0/labels.py`, its tests, and any affected Gate-0 schema/fixture. | Future synthetic test feeds structurally valid Gate-3-origin judgment evidence through the actual Gate-0 consumer and asserts refusal. A schema mismatch alone does not pass this test. | **A-9: PROPOSED_NOT_ADOPTED; separate Gate-0 decision/grant required** |
+| **D6. Admission hooks and ownership** | `cli.py` validates authorization metadata and captures/verifies the source snapshot before `_real_runtime` for both its index and prepare routes. Its metadata helpers pass `verify_source_digest=False`; snapshot capture is the first candidate-content read. `coordinator.index_local_source` also receives a runtime object that its caller may already have constructed, so that function alone cannot prove refusal happened before model construction. `pilot_report.py` records report data. A pure verifier that is not wired into every entry route is not an admission gate. | For both CLI index and prepare routes: validate non-content authorization/scope, run corpus separation using the authorization-bound candidate digest and trusted metadata, let snapshot capture read and verify current bytes before accepting a snapshot, and only then construct/use the model, decode, or invoke FFmpeg. Cover both routes and atomic multi-source admission. The coordinator API needs a pre-processing gate too, but a prebuilt runtime supplied by an external caller cannot be claimed as “not loaded on refusal”; either constrain supported real use to the gated CLI route or add a separately granted lazy-runtime boundary and test it. Report generation records the resulting attestation reference, not a substitute for admission. | Spy tests assert CLI refusal makes no candidate-byte, accepted snapshot, model-construction, or FFmpeg call on both CLI index and prepare routes; coordinator refusal occurs before snapshot or processing. For a prebuilt-runtime direct caller, the test and contract must not claim the runtime was never loaded before entry. Changed candidate bytes refuse during capture before snapshot acceptance. | **A-1: REVISE; A-6: REJECT AS PROPOSED. Explicit path matrix below** |
+| **D7. Internal consistency** | The existing PR description still says six refusal codes and 20 tests, while the proposed files define seven codes and 28 tests. The proposal also says manifest digest is authoritative, permits the anonymous real candidate, describes hooks outside A-1's write paths, and overstates the gold-builder shape rejection. | This revision defines **11 proposed refusal codes**, **36 proposed synthetic acceptance cases**, and a **28-key** example attestation shape; all remain unimplemented. The PR description must match these exact counts and the documentation-only / `CONTRACT_BLOCKED` status. | Cross-document count scan, closed-key count validation, every refusal code mapped to at least one proposed test, and exact-head PR metadata/check verification. | **A-1 through A-9 dispositions below** |
 
-This packet provides the **decision-ready Owner authorization items (A-1 through A-6)**, complete Python interface definitions, 7 fail-closed refusal codes, bounded hook sites, and safety invariants needed to unblock G3.2.1 implementation upon Owner adoption.
+### Rejected alternatives and reconsideration triggers
 
----
+- **D1:** Rejected: treating one manifest's valid digest as proof of both complete Gate-0 sets. Reconsider the shorter chain only if an Owner-approved frozen artifact already binds both exact set memberships, provenance, and trust anchor.
+- **D2:** Rejected: allowing a real anonymous candidate when no edges were submitted. Reconsider only if an approved admission step creates and binds a stable revision identity before separation runs.
+- **D3:** Rejected: caller-supplied edges or a dynamically expanded node universe as proof of graph completeness. Reconsider a narrower graph only if an accepted relation artifact proves full coverage for all included revisions and the candidate.
+- **D4:** Rejected: treating a self-hash as issuer authentication, or a fixed timestamp as cross-run deterministic output. Reconsider stronger authenticity claims only after the Owner names a verifiable trust anchor and an accepted evidence method.
+- **D5:** Rejected: relying on a Gate-0 schema mismatch as protection against future Gate-3 judgment consumption. Reconsider deferral only if an existing authenticated consumer-boundary rule is demonstrated; otherwise A-9 needs its own decision and grant.
+- **D6:** Rejected: module-only approval or a report-only digest hook as end-to-end enforcement. Reconsider fewer hooks only if a current call-graph check proves every prepare and execute route passes through one mandatory, pre-capture seam.
+- **D7:** Rejected: preserving incompatible counts or overwriting the historical baseline receipt. The receipt remains historical; reconsider count changes only by updating all four proposed files and the PR description together.
 
-## 2. Owner Decision Items (A-1 through A-6)
+### Proposed attestation projection (not an adopted schema)
 
-To authorize implementation of G3.2.1 corpus separation without introducing a new global database or altering frozen schemas, the Owner must adopt the following six discrete decisions:
+The proposed closed object has **exactly 28 top-level keys**: `schema_version`, `corpus_id`, `corpus_role`, `excluded_corpus_ids`, `excluded_label_versions`, `gate0_eval_manifest_digest`, `gate0_dev_manifest_digest`, `gate0_inventory_digest`, `gate0_split_allocation_digest`, `gate0_eval_relation_digest`, `gate0_dev_relation_digest`, `gate0_label_version_digest`, `source_authority_refs`, `candidate_source_sha256`, `candidate_revision_id`, `candidate_authorization_digest`, `candidate_relation_manifest_digest`, `candidate_relation_coverage`, `digest_intersection`, `relation_component_intersection`, `byte_disjoint_status`, `declared_relations_status`, `authenticity_status`, `transform_equivalence_status`, `judgment_separation_status`, `checked_at`, `deterministic_input_digest`, `attestation_digest`.
 
-| Item | Decision Scope | Recommendation | Technical Rationale |
+Each referenced artifact digest must be recomputed from canonical content and resolved through the accepted source chain. Counts and exact membership must be cross-checked; they are not accepted as completeness evidence by themselves. The self-digest is an integrity check under the independently verified authority anchor. No field may claim that perceptual/transcode equivalence or judgment isolation was measured unless a separately approved method actually measured it.
+
+### Proposed refusal codes (11; not implemented)
+
+1. `CORPUS_SEPARATION_ATTESTATION_REQUIRED` — real path lacks Gate-0 evidence.
+2. `CORPUS_SEPARATION_EVIDENCE_INCOMPLETE` — missing/untrusted/inconsistent source-of-truth chain or membership.
+3. `CORPUS_SEPARATION_CANDIDATE_IDENTITY_REQUIRED` — real candidate lacks authorized revision identity.
+4. `CORPUS_SEPARATION_RELATION_COVERAGE_UNVERIFIED` — relation evidence lacks trusted provenance or complete coverage.
+5. `CORPUS_SEPARATION_OUTPUT_PATH_INVALID` — proposed output path violates corpus storage boundaries.
+6. `CORPUS_SEPARATION_DECLARATION_INVALID` — malformed role, IDs, exclusions, or values.
+7. `CORPUS_SEPARATION_LABEL_VERSION_UNBOUND` — Gate-0 held-out label version is not bound.
+8. `CORPUS_SEPARATION_DIGEST_COLLISION` — exact source digest intersection is nonempty.
+9. `CORPUS_SEPARATION_GROUP_COLLISION` — transitive relation components intersect.
+10. `CORPUS_SEPARATION_ATTESTATION_DIGEST_MISMATCH` — attestation body does not reproduce its digest.
+11. `CORPUS_SEPARATION_GOLD_PROVENANCE_FORBIDDEN` — future Gate-0 consumer rejects Gate-3-origin judgments (only if separately adopted/granted).
+
+## 3. Owner decision matrix
+
+`PROPOSED_NOT_ADOPTED` applies to every recommendation below. Choices are `ACCEPT_AS_PROPOSED | REVISE | REJECT | DEFER`.
+
+| Item | Proposed disposition | Decision and rationale | Exact authority / later paths |
 |---|---|---|---|
-| **A-1** | **Approve New Module and Test Paths**<br>Approve creation of `src/vip_fvs/corpus_separation.py` and `tests/vip_fvs/unit/test_corpus_separation.py`. | **APPROVE** | Scoped strictly to `src/vip_fvs/`. Zero schema modifications, zero changes to frozen Gate-0 cores, and sealed attestation artifact is written solely under the existing authorized `<output_root>/corpus-separation.json`. |
-| **A-2** | **Designate Authoritative Gate-0 Digest-Set Source**<br>Choose between persisted `MultiSourceManifest` (`src/vip_fvs/source_adapter.py:240`) vs `InventoryPayload` (`src/gate0/inventory.py:75`). | **APPROVE `MultiSourceManifest`** | `MultiSourceManifest` already computes and seals `manifest_digest` (64-hex SHA-256), enforces canonical lexicographical sorting, and prevents duplicate locators/revisions without requiring runtime re-inventorying. |
-| **A-3** | **Fix Corpus ID Literals and Label Version Exclusions**<br>Fix corpus ID literals `gate0-eval` and `gate0-dev`, and require `excluded_label_versions` matching held-out label-version digests. | **APPROVE** | Eliminates ambiguity in pilot declarations. Guarantees that any real pilot explicitly binds and excludes both Gate-0 evaluation and development corpora, as well as all active held-out label versions. |
-| **A-4** | **Adopt Fail-Closed Posture on Missing Gate-0 Manifest**<br>Decide whether a REAL Gate-3 pilot run blocks (`CORPUS_SEPARATION_ATTESTATION_REQUIRED`) if no Gate-0 digest set exists. | **APPROVE (FAIL-CLOSED)** | A separation check that silently passes when baseline data is missing provides zero protection against contamination. Real pilot execution must refuse unless Gate-0 baseline evidence is supplied. Synthetic test paths remain permitted via `required_real=False`. |
-| **A-5** | **Accept Residual Risk G-1 (Transcodes) as `NOT_OBSERVED`**<br>Accept that digest-set disjointness establishes byte inequality only, and require `transform_equivalence: "NOT_OBSERVED"` unless the Owner declares `transcode_equivalence_claims`. | **APPROVE** | Preserves integrity per `AGENTS.md` Rule 6 & 13. Perceptual hashing and transcode detection are unbuilt. Byte hashing cannot prove absence of re-encoded media; claiming separation would fabricate evidence. |
-| **A-6** | **Maintain Existing Authorization Envelope Schemas**<br>Keep `_FIELDS` and `_PREPARE_FIELDS` unchanged in `src/vip_fvs/pilot_authorization.py`; carry corpus declaration in existing `purpose` field and sealed attestation file. | **APPROVE** | Avoids authorization envelope schema churn, prevents API breaks in `coordinator.py` and `cli.py`, and avoids requiring a new schema erratum. |
+| **A-1 — new module/test and hook scope** | **REVISE** | Limit pure module/test to new files, but explicitly include every integration hook and its focused tests in the later grant; a pure function is not end-to-end enforcement. | New: `src/vip_fvs/corpus_separation.py`, `tests/vip_fvs/unit/test_corpus_separation.py`. Existing: `src/vip_fvs/coordinator.py`, `tests/vip_fvs/unit/test_coordinator.py`, `src/vip_fvs/cli.py`, `tests/vip_fvs/integration/test_cli_acceptance.py`, `tests/vip_fvs/integration/test_real_source_prepare.py`, `tests/vip_fvs/integration/test_real_preview_cli.py`, `tests/vip_fvs/adversarial/test_real_cli_isolation.py`, `src/vip_fvs/pilot_report.py`, `tests/vip_fvs/unit/test_pilot_report.py`. Separate Gate-0 grant as A-9. |
+| **A-2 — authoritative Gate-0 source** | **REJECT as proposed; replace with A-7** | `MultiSourceManifest` is a useful derived identity projection, not proof that evaluation and development corpora are complete or authoritative. Require a frozen run → accepted inventory → exact split membership → eval/dev manifests → relation/label/policy provenance chain. | `src/vip_fvs/source_adapter.py`, `src/gate0/inventory.py`, `src/gate0/split.py` and their artifacts are read-only sources for this design; no Gate-0 writes. |
+| **A-3 — corpus IDs and label versions** | **REVISE** | Require both roles and exact label-version artifact bindings from the authoritative chain. Do not treat a submitted exclusion list as proof that it was consumed or complete. | New module/tests; any authorization field/schema changes require separate paths in A-6. |
+| **A-4 — absent baseline** | **ACCEPT AS PROPOSED** | A real pilot must refuse if either Gate-0 set, provenance anchor, or completeness check is absent. Synthetic unit fixtures may exercise the verifier but cannot produce an admissible real-run status. | New module/tests and the A-1 granted hooks only. |
+| **A-5 — residual transformation risk** | **REVISE** | Byte equality and declared relations can be checked; perceptual/transcode equivalence remains `NOT_OBSERVED` unless a separately adopted measurement exists. Caller-supplied transcode claims do not establish graph completeness. | New module/tests; no perceptual hashing, media traversal, or Gate promotion. |
+| **A-6 — use `purpose` and keep auth schema unchanged** | **REJECT as proposed** | `purpose` is a free-form string and cannot carry a validated, versioned candidate revision, relation coverage, or Gate-0 artifact binding. Decide whether a new typed authorization reference is needed; no encoding is adopted here. | If schema change is chosen: `pilot_authorization.py`, its tests, and any exact schema/fixtures the Owner grants. Otherwise specify a separately authenticated referenced artifact and consumer verification paths. |
+| **A-7 — completeness and trusted source chain** | **PROPOSED_NOT_ADOPTED** | Ratify the authoritative frozen artifacts, exact cross-reference checks, trust anchor, membership-completeness rule and fail-closed result in D1. No new global registry. | Future design/implementation grant must identify all artifact producers/consumers; this packet does not grant writes. |
+| **A-8 — relation graph authority and coverage** | **PROPOSED_NOT_ADOPTED** | Ratify accepted relation sources, coverage binding, edge provenance and transitive cross-corpus evaluation. Empty caller-supplied edges cannot mean “no relations.” | Future grant must identify relation artifact producer and the candidate relation-evidence source. |
+| **A-9 — Gate-0 judgment consumption rule** | **PROPOSED_NOT_ADOPTED; separate decision required** | Ratify whether Gate-0 consumers must reject Gate-3-origin judgments and define the provenance fields before changing any Gate-0 path/schema. | Separate grant required for `src/gate0/labels.py`, its tests, and any affected frozen schema/fixture. |
 
----
+### Proposed per-path grant and writer matrix for a later implementation Goal
 
-## 3. Proposed Python Interface Contracts
+| Path | Proposed purpose | Owner decision / writer condition |
+|---|---|---|
+| `src/vip_fvs/corpus_separation.py` | Pure verifier and attestation | A-1 plus A-2/A-3/A-4/A-5/A-7/A-8 adopted; one named writer. |
+| `tests/vip_fvs/unit/test_corpus_separation.py` | Synthetic contract tests | Same grant, same writer. |
+| `src/vip_fvs/coordinator.py`; `tests/vip_fvs/unit/test_coordinator.py` | Coordinator API admission before snapshot/processing; a prebuilt runtime is not evidence of pre-load refusal | Explicit A-1 path grant; same serialized writer. If direct library callers need a pre-model guarantee, add and grant a lazy-runtime entry boundary. |
+| `src/vip_fvs/cli.py`; `tests/vip_fvs/integration/test_cli_acceptance.py`; `tests/vip_fvs/integration/test_real_source_prepare.py`; `tests/vip_fvs/integration/test_real_preview_cli.py`; `tests/vip_fvs/adversarial/test_real_cli_isolation.py` | CLI index/prepare admission ordering and spy checks | Exact A-1 path grant; same serialized writer. |
+| `src/vip_fvs/pilot_report.py`; `tests/vip_fvs/unit/test_pilot_report.py` | Report verified attestation reference/status | Explicit A-1 path grant; same serialized writer. |
+| `src/vip_fvs/pilot_authorization.py`; `tests/vip_fvs/unit/test_pilot_authorization.py`; any named auth schema/fixtures | Typed candidate identity/attestation reference if A-6 selects schema change | Separate explicit A-6 grant; no inferred schema authority. |
+| `src/gate0/labels.py`; named Gate-0 tests; any affected Gate-0 schema/fixture | Consumption-time Gate-3 provenance refusal | Separate explicit A-9 decision and exact path grant; Gate-0 contract owner must resolve frozen-schema implications first. |
 
-The implementation in `src/vip_fvs/corpus_separation.py` requires zero external dependencies, reusing standard library `dataclasses`, `json`, `pathlib`, `typing`, and existing internal primitives (`gate0.canonical_json`, `gate0.split.relation_components`, and `gate0.contracts.types`).
+All checks must run before source snapshot capture, candidate content hashing/re-read, model loading, FFmpeg, or real-pilot execution. The candidate's already authorized digest may be compared as metadata first; current bytes are revalidated only after the metadata checks pass and before snapshot/use. Verify both prepare and execute seams and reject partial multi-source admission atomically. One implementation writer owns the full overlapping hook set; no source/test writes are authorized by this document.
 
-### 3.1 Constants and Exception Types
+## 4. Boundaries and remaining blockers
 
-```python
-SCHEMA_VERSION: str = "vip_fvs.corpus_separation.v1"
-CORPUS_ROLE_GATE3_PILOT: str = "GATE3_PILOT"
-REQUIRED_EXCLUDED_CORPUS_IDS: tuple[str, ...] = ("gate0-eval", "gate0-dev")
-TRANSFORM_EQUIVALENCE_NOT_OBSERVED: str = "NOT_OBSERVED"
-TRANSFORM_EQUIVALENCE_NOT_OBSERVED_REASON: str = (
-    "digest-set disjointness establishes byte inequality only; "
-    "no transcode/content-equivalence observation is performed"
-)
-JUDGMENT_SEPARATION_DECLARED_ONLY: str = "declared_exclusion_only"
-JUDGMENT_SEPARATION_NOT_OBSERVED: str = "NOT_OBSERVED"
+- `G3.2.1 = CONTRACT_BLOCKED` until the Owner adopts an exact contract version, the separate write grants exist, and later implementation/verification passes.
+- No protected media, model, provider, cloud, Gate-0 schema, WBS, source, test, or real-pilot operation is authorized here.
+- Digest integrity is not issuer authenticity; source hashes are not perceptual identity; declared exclusions are not consumption-time enforcement.
+- The actual frozen artifacts that instantiate complete evaluation and development memberships, and the trusted authority anchor for them, must be named and verified before implementation can claim an exhaustive corpus set. If those artifacts do not exist in an acceptable form, this design remains blocked pending an Owner decision on the minimum metadata artifact to add.
 
-class CorpusSeparationError(ValueError):
-    """Raised when corpus separation verification fails or is refused."""
-    def __init__(self, message: str, *, code: str):
-        super().__init__(f"[{code}] {message}")
-        self.code = code
-```
-
-### 3.2 `Gate0CorpusDigestSet` Dataclass
-
-```python
-@dataclass(frozen=True)
-class Gate0CorpusDigestSet:
-    """Immutable, digest-bound representation of Gate-0 media assets and relations."""
-    corpus_id: str
-    manifest_digest: str
-    source_sha256: frozenset[str]
-    revision_ids: frozenset[str]
-    relation_edges: tuple[tuple[str, str], ...]
-    held_out_label_versions: frozenset[str]
-
-    def __post_init__(self) -> None:
-        if not self.corpus_id or not self.corpus_id.strip():
-            raise CorpusSeparationError(
-                "corpus_id must be non-empty",
-                code="CORPUS_SEPARATION_DECLARATION_INVALID",
-            )
-        if not re.fullmatch(r"[0-9a-f]{64}", self.manifest_digest):
-            raise CorpusSeparationError(
-                "manifest_digest must be a 64-character lowercase hex string",
-                code="CORPUS_SEPARATION_DECLARATION_INVALID",
-            )
-        if not self.source_sha256:
-            raise CorpusSeparationError(
-                "source_sha256 must be non-empty",
-                code="CORPUS_SEPARATION_DECLARATION_INVALID",
-            )
-        for h in self.source_sha256:
-            if not isinstance(h, str) or not re.fullmatch(r"[0-9a-f]{64}", h):
-                raise CorpusSeparationError(
-                    f"source_sha256 entry '{h}' must be a 64-character lowercase hex string",
-                    code="CORPUS_SEPARATION_DECLARATION_INVALID",
-                )
-        if not self.revision_ids:
-            raise CorpusSeparationError(
-                "revision_ids must be non-empty",
-                code="CORPUS_SEPARATION_DECLARATION_INVALID",
-            )
-        for r in self.revision_ids:
-            if not isinstance(r, str) or not r.strip():
-                raise CorpusSeparationError(
-                    "revision_ids entries must be non-empty strings",
-                    code="CORPUS_SEPARATION_DECLARATION_INVALID",
-                )
-        for edge in self.relation_edges:
-            if not isinstance(edge, tuple) or len(edge) != 2 or not edge[0] or not edge[1]:
-                raise CorpusSeparationError(
-                    f"relation_edge '{edge}' must be a 2-tuple of non-empty strings",
-                    code="CORPUS_SEPARATION_DECLARATION_INVALID",
-                )
-```
-
-### 3.3 Factory Function: `build_gate0_corpus_digest_set`
-
-```python
-def build_gate0_corpus_digest_set(
-    *,
-    corpus_id: str,
-    manifest: MultiSourceManifest,
-    relation_edges: Iterable[tuple[str, str]] = (),
-    held_out_label_versions: Iterable[str] = (),
-) -> Gate0CorpusDigestSet:
-    """Materializes a Gate0CorpusDigestSet from a validated MultiSourceManifest.
-    
-    Verifies that the manifest's entries and digests are non-empty and well-formed.
-    Extracts all source_sha256 hashes and revision_ids without modifying manifest state.
-    """
-```
-
-### 3.4 Core Verifier: `require_corpus_separation`
-
-```python
-def require_corpus_separation(
-    *,
-    candidate_source_sha256: str,
-    candidate_revision_id: str | None,
-    candidate_relation_edges: Iterable[tuple[str, str]] = (),
-    candidate_relation_ids: Iterable[str] = (),
-    gate0: Gate0CorpusDigestSet | None,
-    declaration: Mapping[str, Any],
-    required_real: bool = True,
-    output_root: Path | None = None,
-    checked_at: str = "2026-10-27T12:00:00Z",
-) -> dict[str, Any]:
-    """Verifies disjointness of a Gate-3 pilot candidate against Gate-0 held-out corpora.
-    
-    Executes fail-closed validation ordering across 7 discrete checks:
-      1. Baseline existence check (fail closed if required_real and gate0 is None)
-      2. Output path containment check (fail closed if output_root inside Gate-0 data/labels)
-      3. Declaration schema and exclusion fields check (and anonymous relation guard)
-      4. Held-out label version coverage check
-      5. Exact byte SHA-256 intersection check
-      6. Transitive relational component intersection check (via gate0.split.relation_components)
-      7. Re-verification attestation seal integrity check
-    
-    Returns the sealed attestation dictionary and optionally persists to <output_root>/corpus-separation.json.
-    Raises CorpusSeparationError on any violation.
-    """
-```
-
----
-
-## 4. Complete Fail-Closed Refusal Codes (7 Refusal Codes)
-
-Verification strictly adheres to the established non-content-first, content-last discipline:
-
-```
-Step 1: Check Baseline Evidence (Real vs Synthetic)
-  └─> [CORPUS_SEPARATION_ATTESTATION_REQUIRED]
-Step 2: Check Output Root Containment (Filesystem Isolation)
-  └─> [CORPUS_SEPARATION_OUTPUT_PATH_INVALID]
-Step 3: Check Declaration Metadata, Excluded Corpora & Anonymous Relations
-  └─> [CORPUS_SEPARATION_DECLARATION_INVALID]
-Step 4: Check Held-Out Label Version Coverage
-  └─> [CORPUS_SEPARATION_LABEL_VERSION_UNBOUND]
-Step 5: Check Exact Content Byte Digest Equality
-  └─> [CORPUS_SEPARATION_DIGEST_COLLISION]
-Step 6: Check Relational Graph Components (Same-Session, Partial-Copy, Transcode)
-  └─> [CORPUS_SEPARATION_GROUP_COLLISION]
-Step 7: (Re-verification) Check Attestation Seal Integrity
-  └─> [CORPUS_SEPARATION_ATTESTATION_DIGEST_MISMATCH]
-```
-
-### Refusal Code Specifications:
-
-1. **`CORPUS_SEPARATION_ATTESTATION_REQUIRED`**
-   - **Condition:** `required_real is True` and `gate0 is None`.
-   - **Rationale:** A real pilot run cannot proceed without authoritative Gate-0 baseline evidence.
-   - **Error Message:** `"Real Gate-3 pilot execution requires an authoritative Gate-0 corpus digest set."`
-
-2. **`CORPUS_SEPARATION_OUTPUT_PATH_INVALID`**
-   - **Condition:** `output_root` resolves to or inside Gate-0 data or label directories (`data/gate0/`, `labels/gate0/`).
-   - **Rationale:** Strict filesystem isolation guarantees that Gate-3 pilot outputs can never overwrite, contaminate, or intermingle with Gate-0 ground truth data or label directories.
-   - **Error Message:** `"output_root '{output_root}' violates Gate-0 isolation boundary: cannot write into Gate-0 data or label directories."`
-
-3. **`CORPUS_SEPARATION_DECLARATION_INVALID`**
-   - **Condition:** 
-     - `declaration["corpus_role"] != "GATE3_PILOT"`
-     - `declaration["corpus_id"]` is empty or whitespace
-     - `{"gate0-eval", "gate0-dev"}` is not a subset of `declaration["excluded_corpus_ids"]`
-     - `candidate_revision_id is None` and caller/declaration provides non-empty `candidate_relation_edges`, `candidate_relation_ids`, or `transcode_equivalence_claims`
-     - `Gate0CorpusDigestSet` initialized with empty `source_sha256`, empty `revision_ids`, or malformed strings/digests
-   - **Rationale:** Pilot runs must explicitly declare their role and formally exclude Gate-0 evaluation and development corpora. Furthermore, anonymous candidates (`candidate_revision_id is None`) cannot anchor relation edges or equivalence claims; attempting to do so must fail closed. When `candidate_revision_id is None` and no relation edges/claims are provided, union-find is safely bypassed without adding `None` to the node universe (preventing `TypeError`).
-   - **Error Message:** `"Pilot declaration invalid: corpus_role must be GATE3_PILOT and excluded_corpus_ids must include gate0-eval and gate0-dev."` or `"candidate_revision_id is required when relation edges or claims are supplied."`
-
-4. **`CORPUS_SEPARATION_LABEL_VERSION_UNBOUND`**
-   - **Condition:** Any version hash in `gate0.held_out_label_versions` is missing from `declaration["excluded_label_versions"]`.
-   - **Rationale:** Prevents unverified judgment separation. All active held-out label versions must be explicitly bound.
-   - **Error Message:** `"Held-out label version '{version}' is not covered by declaration excluded_label_versions."`
-
-5. **`CORPUS_SEPARATION_DIGEST_COLLISION`**
-   - **Condition:** `candidate_source_sha256 in gate0.source_sha256`.
-   - **Rationale:** Absolute prohibition on byte reuse between Gate-3 pilot and Gate-0 evaluation/dev sources.
-   - **Error Message:** `"Candidate source SHA-256 '{candidate_source_sha256}' collides with Gate-0 corpus."`
-
-6. **`CORPUS_SEPARATION_GROUP_COLLISION`**
-   - **Condition:** The transitive component of `candidate_revision_id` intersects any Gate-0 revision in `gate0.revision_ids`.
-   - **Graph Construction & Mechanics:**
-     - **Transcode Claims Transformation:** For each claim in `declaration.get("transcode_equivalence_claims", [])`, verify required keys and filter to claims where `claim.get("candidate_sha256") == candidate_source_sha256`. Transform matching claims into edge tuples: `(candidate_revision_id, str(claim["gate0_revision_id"]))`.
-     - **Bipartite Mapping:** If `candidate_relation_ids` are supplied with string IDs, expand into bipartite edges: `(candidate_revision_id, str(rel_id))`.
-     - **Unified Edge Set:** Combine all edges: `all_edges = tuple(candidate_relation_edges) + tuple(bipartite_edges) + tuple(gate0.relation_edges) + tuple(transcode_edges)`.
-     - **Complete Dynamic Node Universe:** Construct the full node universe including all Gate-0 revisions, candidate revision (if non-None), and all intermediate edge endpoints:
-       ```python
-       all_nodes = (
-           set(gate0.revision_ids)
-           | ({candidate_revision_id} if candidate_revision_id else set())
-           | {n for edge in all_edges for n in edge}
-       )
-       ```
-     - **Component Evaluation:** Run `relation_components(all_nodes, all_edges)` (reusing `src/gate0/split.py`). Because all edge endpoints are in `all_nodes`, intermediate nodes never trigger `ValueError("relation references unknown revision")`, and `None` is never in `all_nodes` avoiding `TypeError`.
-     - **Collision Detection:** Locate `candidate_revision_id`'s component. If `set(candidate_component) & set(gate0.revision_ids)` is non-empty, raise `CORPUS_SEPARATION_GROUP_COLLISION`.
-   - **Rationale:** Prevents same-session, partial-copy, transformed, multi-hop transitive, or declared-transcode leakage.
-   - **Error Message:** `"Candidate revision '{candidate_revision_id}' belongs to relational component connected to Gate-0 revision(s): {colliding_revisions}."`
-
-7. **`CORPUS_SEPARATION_ATTESTATION_DIGEST_MISMATCH`**
-   - **Condition:** On re-verifying a persisted `corpus-separation.json`, re-hashing the canonical JSON of the body (excluding `no_reuse_attestation_digest`) does not match the stored `no_reuse_attestation_digest`.
-   - **Rationale:** Detects tampering, bit rot, or corruption in saved attestation artifacts.
-   - **Error Message:** `"Corpus separation attestation digest mismatch: recorded '{stored}', calculated '{computed}'."`
-
----
-
-## 5. Evidence Artifact Shape: `<output_root>/corpus-separation.json`
-
-The attestation is saved as a single canonical JSON file (`sort_keys=True, separators=(',', ':')`) with a closed key schema:
-
-```json
-{
-  "schema_version": "vip_fvs.corpus_separation.v1",
-  "corpus_id": "gate3-pilot-owner-v1",
-  "corpus_role": "GATE3_PILOT",
-  "excluded_corpus_ids": [
-    "gate0-dev",
-    "gate0-eval"
-  ],
-  "excluded_label_versions": [
-    "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
-  ],
-  "gate0_corpus_id": "gate0-eval+gate0-dev",
-  "gate0_manifest_digest": "4a5b6c7d8e9f00112233445566778899aabbccddeeff00112233445566778899",
-  "gate0_source_sha256_count": 42,
-  "gate0_revision_count": 42,
-  "candidate_source_sha256": "abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789",
-  "candidate_revision_id": "rev_pilot_001",
-  "digest_intersection": [],
-  "group_intersection": [],
-  "transform_equivalence": "NOT_OBSERVED",
-  "transform_equivalence_not_observed_reason": "digest-set disjointness establishes byte inequality only; no transcode/content-equivalence observation is performed",
-  "judgment_separation_basis": "declared_exclusion_only",
-  "checked_at": "2026-10-27T12:00:00Z",
-  "no_reuse_attestation_digest": "789abc0123456789abcdef0123456789abcdef0123456789abcdef0123456789"
-}
-```
-
-The self-digest `no_reuse_attestation_digest` seals all other fields, matching the pattern in `src/vip_fvs/source_snapshot.py` and `src/gate0/canonical_json.py`.
-
----
-
-## 6. Owned Files and Bounded Hook Sites
-
-### 6.1 Owned Files (Exclusive Write Grants Required)
-- `src/vip_fvs/corpus_separation.py` (New implementation module)
-- `tests/vip_fvs/unit/test_corpus_separation.py` (New synthetic test suite)
-
-### 6.2 Bounded Hook Sites (Read-Only Seams)
-1. **`src/vip_fvs/coordinator.py:93-108`**
-   - Inside `require_index_local_authorization`, immediately after `require_pilot_authorization(...)`.
-   - Runs **before** `SourceSnapshotStore.capture` (`coordinator.py:151-156` / `623-626`). If separation fails, snapshot capture never occurs.
-2. **`src/vip_fvs/cli.py:718-744`**
-   - In CLI prepare command, immediately after `require_prepare_authorization(...)` and before `snapshot_store.capture(...)`.
-3. **`src/vip_fvs/pilot_report.py:93-110`**
-   - In `build_pilot_report`, records `corpus_separation_attestation_digest` under `source_identity` and reflects `"NOT_OBSERVED"` status for transform equivalence.
-
----
-
-## 7. Safety Invariants & Execution Boundaries
-
-1. **Fail-Closed by Default:** Any missing baseline, malformed declaration, unbound label version, byte collision, or group collision raises `CorpusSeparationError` and halts execution.
-2. **Zero Mutation of Gate-0 Frozen Artifacts:** Zero edits to `src/gate0/**`, `tests/gate0/**`, manifests, split records, or gold event catalogs. Gate-0 primitives (`relation_components`) are imported read-only.
-3. **Zero Protected Media Access:** The check is purely set-arithmetic over hex SHA-256 digests and logical revision strings. Zero media bytes are decoded, zero models loaded, zero FFmpeg commands spawned, and zero network calls made.
-4. **Deterministic Canonical Provenance:** All JSON serialization uses sorted keys and no whitespace (`canonical_bytes`). Provenance explicitly records `transform_equivalence: "NOT_OBSERVED"` and `judgment_separation_basis: "declared_exclusion_only"`, preventing false claims of semantic verification.
-5. **No Media Deletion or Alteration:** Per `AGENTS.md` Rule 8, collision refusal halts the pilot workflow; it never deletes, renames, demotes, or skips media files.
+**Next Owner action:** decide the exact matrix version at the current PR head, including whether to adopt, revise, reject, or defer A-1 through A-9. Only after that decision may a separate implementation Goal prepare its plan and request the listed path grants.
