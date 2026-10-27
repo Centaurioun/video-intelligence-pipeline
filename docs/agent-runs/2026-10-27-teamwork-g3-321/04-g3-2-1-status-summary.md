@@ -2,7 +2,7 @@
 
 **Status:** `CONTRACT_BLOCKED — PROPOSED_NOT_ADOPTED`
 **Proposal base:** `main@e98660b32078ac163b7b74655651bc55ad8315d3`
-**Goal 5 publication receipt:** the documentation-only proposal candidate at tree `be56cae187ac28b21fb134a9ceffdfa6cd408153` received a native independent technical `PASS` in reviewer thread `01a17db7-e2b7-7c93-a0ca-39b45fec9a38` and was published as SSH-signed commit `547ba860fd3c47b87133e4aee992db7e70dd4f5e` on draft PR #231. GitHub verified the signature as valid; all eight Actions checks and GitGuardian succeeded on that exact head. The reviewer ran no tests. No product implementation or tests, schema, Gate-0, WBS or real-pilot activity occurred for Goal 5. The historical 92-test receipt is not evidence for this proposal.
+**Goal 5 publication receipt:** the documentation-only proposal candidate at tree `be56cae187ac28b21fb134a9ceffdfa6cd408153` received a native independent technical `PASS` in reviewer thread `01a17db7-e2b7-7c93-a0ca-39b45fec9a38` and was published as SSH-signed commit `547ba860fd3c47b87133e4aee992db7e70dd4f5e` on draft PR #231. GitHub verified the signature as valid; all eight Actions checks and GitGuardian succeeded on that exact head. The reviewer ran no tests. No product implementation or Goal 5 acceptance tests were added or explicitly run; automatic PR CI ran existing synthetic suites on the published head, as recorded in the PR handoff. No schema, Gate-0, WBS or real-pilot activity occurred for Goal 5. The historical 92-test receipt is not evidence for this proposal.
 
 ## Decision state
 
