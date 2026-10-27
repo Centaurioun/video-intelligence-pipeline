@@ -21,6 +21,8 @@ from .ffprobe_frame_rows import (
     normalized_frame_rows,
     normalized_packet_rows,
 )
+from .corpus_admission import (AdmissionBinding, CorpusAdmissionError,
+                               SyntheticPreflightContext, require_synthetic_preflight)
 from .local_semantic import CheckedLocalSemanticRuntime, retrieve_local_semantic
 from persistent_local_index.model_space import semantic_space_id
 from .real_source_probe import RealSourceProbeBinding, assert_source_unchanged, probe_real_source
@@ -58,6 +60,10 @@ class RealSourceRequest:
     probe_runner: Any = None
     # Optional explicit adapter seam for deterministic generated-fixture tests.
     refinement_adapter: Any = None
+    # Synthetic P1 evidence is an opt-in refusal signal at this REAL boundary;
+    # it is never authority to read or prepare real media.
+    synthetic_preflight: SyntheticPreflightContext | None = None
+    admission_bindings: tuple[AdmissionBinding, ...] | None = None
 
 
 @dataclass(frozen=True)
@@ -452,6 +458,26 @@ def _canonical_refinement_bytes(record: Mapping[str, Any]) -> bytes:
 
 def prepare_real_source(request: RealSourceRequest) -> RealSourcePreparationResult:
     """Probe, retrieve, and prepare one sealed editorial-review bundle."""
+    if request.synthetic_preflight is not None or request.admission_bindings is not None:
+        if request.synthetic_preflight is None or not request.admission_bindings:
+            raise CorpusAdmissionError("CORPUS_SEPARATION_DECLARATION_INVALID")
+        require_synthetic_preflight(
+            request.synthetic_preflight, bindings=request.admission_bindings,
+            operation="prepare-real", output_root=request.output_root,
+        )
+        binding = request.admission_bindings[0]
+        authorization = request.authorization
+        authorized_digest = (authorization.get("source_sha256") if isinstance(authorization, Mapping)
+                             else getattr(authorization, "source_sha256", None))
+        if (len(request.admission_bindings) != 1
+                or not isinstance(binding.authorization, Mapping)
+                or binding.locator != str(Path(request.source_path).expanduser().absolute())
+                or binding.revision_id != request.source_revision_id
+                or binding.source_sha256 != authorized_digest
+                or binding.authorization.get("source_revision_id") != request.source_revision_id
+                or binding.authorization.get("source_sha256") != binding.source_sha256):
+            raise CorpusAdmissionError("CORPUS_SEPARATION_DECLARATION_INVALID")
+        raise CorpusAdmissionError("CORPUS_SEPARATION_REAL_ADMISSION_FORBIDDEN")
     if request.authorization is None or isinstance(request.authorization, (str, bytes, Path)):
         raise _refuse("AUTHORIZATION_REQUIRED")
     if not isinstance(request.query, str) or not request.query.strip():

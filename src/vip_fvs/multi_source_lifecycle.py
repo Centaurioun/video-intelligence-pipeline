@@ -9,7 +9,7 @@ from dataclasses import dataclass
 import hashlib
 import json
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any, Callable, Mapping, Sequence
 
 
 @dataclass(frozen=True)
@@ -84,6 +84,10 @@ def reconcile_multi_source_manifests(
     remove_location: Callable[[str], Any],
     generation_id: str,
     space_id: str,
+    synthetic_attestations: Sequence[Mapping[str, Any]] | None = None,
+    synthetic_authorizations: Sequence[Mapping[str, Any]] | None = None,
+    authorize_source: Callable[[Any], bool] | None = None,
+    preflight_output_root: str | Path | None = None,
 ) -> MultiSourceReconciliationResult:
     """Apply a plan with add/change-before-remove ordering and move protection.
 
@@ -94,6 +98,26 @@ def reconcile_multi_source_manifests(
     if not callable(index_entry) or not callable(remove_location):
         raise ValueError("index_entry and remove_location callbacks are required")
     plan = plan_multi_source_reconciliation(previous, current)
+    opted_in = synthetic_attestations is not None or synthetic_authorizations is not None
+    if opted_in:
+        if authorize_source is None or preflight_output_root is None:
+            from .corpus_admission import CorpusAdmissionError
+            raise CorpusAdmissionError("CORPUS_SEPARATION_DECLARATION_INVALID")
+        from .multi_source_index import _preflight_batch, _preflight_source_bytes
+        plan_body = [{"locator": op.locator, "kind": op.kind,
+                      "old_revision": getattr(op.previous_entry, "revision_id", None),
+                      "old_digest": getattr(op.previous_entry, "source_sha256", None),
+                      "new_revision": getattr(op.current_entry, "revision_id", None),
+                      "new_digest": getattr(op.current_entry, "source_sha256", None)}
+                     for op in plan.operations]
+        plan_digest = hashlib.sha256(json.dumps(plan_body, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+        _preflight_batch(
+            current.entries, attestations=synthetic_attestations,
+            authorizations=synthetic_authorizations, operation="multi-source-reconcile",
+            output_root=Path(preflight_output_root), manifest_digest=current.manifest_digest,
+            plan_digest=plan_digest,
+        )
+        _preflight_source_bytes(current.entries, authorize_source)
     indexed: dict[str, bool] = {}
     outcomes: list[OperationDisposition] = []
     deferred: list[str] = []
@@ -155,13 +179,39 @@ def reconcile_multi_source_index(
     semantic_space: Any,
     image_embedder: Any,
     authorize_source: Callable[[Any], bool],
+    synthetic_attestations: Sequence[Mapping[str, Any]] | None = None,
+    synthetic_authorizations: Sequence[Mapping[str, Any]] | None = None,
 ) -> MultiSourceReconciliationResult:
     """Bind reconciliation to the accepted H3-C02 and H3-B02 APIs."""
     from persistent_local_index.indexer import remove_source_location
     from .multi_source_index import index_multi_source_manifest
     from .source_adapter import MultiSourceManifest
 
+    opted_in = synthetic_attestations is not None or synthetic_authorizations is not None
+    if opted_in:
+        from .multi_source_index import _preflight_batch, _preflight_source_bytes
+        plan = plan_multi_source_reconciliation(previous, current)
+        plan_body = [{"locator": op.locator, "kind": op.kind,
+                      "old_revision": getattr(op.previous_entry, "revision_id", None),
+                      "old_digest": getattr(op.previous_entry, "source_sha256", None),
+                      "new_revision": getattr(op.current_entry, "revision_id", None),
+                      "new_digest": getattr(op.current_entry, "source_sha256", None)}
+                     for op in plan.operations]
+        plan_digest = hashlib.sha256(json.dumps(plan_body, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+        _preflight_batch(
+            current.entries, attestations=synthetic_attestations,
+            authorizations=synthetic_authorizations, operation="multi-source-reconcile",
+            output_root=Path(index_root), manifest_digest=current.manifest_digest,
+            plan_digest=plan_digest,
+        )
+        _preflight_source_bytes(current.entries, authorize_source)
+
     spec = engine.build_generation_spec(semantic_space)
+    if opted_in:
+        # Generation setup is caller-controlled and may change a bound source.
+        # Revalidate the full current batch before indexing or removals begin.
+        from .multi_source_index import _preflight_source_bytes
+        _preflight_source_bytes(current.entries, authorize_source)
 
     def index_entry(entry: Any) -> Any:
         # The C02 API consumes a closed manifest snapshot. Preserve the exact

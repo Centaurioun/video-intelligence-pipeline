@@ -6,8 +6,50 @@ from pathlib import Path
 from typing import Any, Callable, Mapping, Protocol, Sequence
 
 from . import local_semantic
+from .corpus_admission import (AdmissionBinding, CorpusAdmissionError,
+                               SyntheticPreflightContext, require_synthetic_preflight)
 from .pilot_authorization import PilotAuthorizationError, load_pilot_authorization, require_pilot_authorization
 from .semantic_index import SemanticIndexEngine, SemanticSpace
+
+
+def _require_synthetic_preflight(
+    context: SyntheticPreflightContext | None, bindings: Sequence[AdmissionBinding] | None, *, operation: str,
+    output_root: Path, source_path: Path | None = None, allow_synthetic: bool,
+) -> None:
+    """Rebind optional synthetic evidence before source access or service effects."""
+    if context is None and bindings is None:
+        return
+    if context is None or bindings is None or not bindings:
+        raise CorpusAdmissionError("CORPUS_SEPARATION_DECLARATION_INVALID")
+    ordered = tuple(bindings)
+    require_synthetic_preflight(context, bindings=ordered, operation=operation,
+                                output_root=output_root)
+    if not allow_synthetic:
+        raise CorpusAdmissionError("CORPUS_SEPARATION_REAL_ADMISSION_FORBIDDEN")
+    for binding in ordered:
+        if not isinstance(binding.authorization, Mapping):
+            raise CorpusAdmissionError("CORPUS_SEPARATION_DECLARATION_INVALID")
+        if (binding.authorization.get("source_revision_id", binding.revision_id) != binding.revision_id
+                or binding.authorization.get("source_sha256", binding.source_sha256) != binding.source_sha256):
+            raise CorpusAdmissionError("CORPUS_SEPARATION_DECLARATION_INVALID")
+        declared_output = binding.authorization.get("output_root")
+        if declared_output is not None and str(Path(declared_output).resolve()) != str(output_root.resolve()):
+            raise CorpusAdmissionError("CORPUS_SEPARATION_DECLARATION_INVALID")
+    if source_path is not None:
+        source_locator = str(source_path.expanduser().absolute())
+        if (len(ordered) != 1 or not isinstance(ordered[0], AdmissionBinding)
+                or ordered[0].locator != source_locator):
+            raise CorpusAdmissionError("CORPUS_SEPARATION_DECLARATION_INVALID")
+        digest_state = hashlib.sha256()
+        try:
+            with source_path.open("rb") as source_file:
+                for chunk in iter(lambda: source_file.read(1024 * 1024), b""):
+                    digest_state.update(chunk)
+        except OSError as exc:
+            raise CorpusAdmissionError("CORPUS_SEPARATION_DECLARATION_INVALID") from exc
+        digest = digest_state.hexdigest()
+        if digest != ordered[0].source_sha256:
+            raise CorpusAdmissionError("CORPUS_SEPARATION_CANDIDATE_DIGEST_MISMATCH")
 
 class CoordinatorNotConfigured(RuntimeError):
     """Invocation before integration services are installed."""
@@ -122,14 +164,22 @@ def index_local_source(
     max_source_bytes: int | None = None,
     max_store_bytes: int | None = None,
     preverified_snapshot: Any = None,
+    synthetic_preflight: SyntheticPreflightContext | None = None,
+    admission_bindings: Sequence[AdmissionBinding] | None = None,
 ) -> dict[str, Any]:
     """Index one local source through the checked, single-source engine seam.
 
     Real indexing is gated by the existing source-bound pilot authorization
     contract. Fake runtimes are explicit synthetic/test executions.
     """
-    checked = _checked_product_inputs(runtime, semantic_space)
     source_path, root = Path(source).expanduser().absolute(), Path(index_root)
+    checked = _checked_product_inputs(runtime, semantic_space)
+    _require_synthetic_preflight(
+        synthetic_preflight, admission_bindings, operation="index-local",
+        output_root=Path(output_root) if output_root is not None else root,
+        source_path=source_path if synthetic_preflight is not None or admission_bindings is not None else None,
+        allow_synthetic=checked.fake,
+    )
     source_locator = str(source_path)
     snapshot_evidence = None
     if not checked.fake:
@@ -577,7 +627,9 @@ def run_vertical_slice(source: str | Path, query: str, index_root: str | Path, *
                        output_root: str | Path | None = None,
                        source_snapshot_root: str | Path | None = None,
                        max_source_bytes: int | None = None,
-                       max_store_bytes: int | None = None) -> dict[str, Any]:
+                       max_store_bytes: int | None = None,
+                       synthetic_preflight: SyntheticPreflightContext | None = None,
+                       admission_bindings: Sequence[AdmissionBinding] | None = None) -> dict[str, Any]:
     # Resolve and authorize real-mode inputs before _validate_config checks
     # source existence.  A missing/invalid owner authorization is the outer
     # boundary and must not be masked by a filesystem check (or reach model,
@@ -585,6 +637,17 @@ def run_vertical_slice(source: str | Path, query: str, index_root: str | Path, *
     source_locator = None
     snapshot_evidence = None
     execution_source = Path(source).expanduser()
+    if synthetic_preflight is not None or admission_bindings is not None:
+        if not str(query).strip():
+            raise ValueError("query must not be empty")
+        preflight_output = (Path(output_root).expanduser() if output_root is not None else
+                            Path(run_dir).expanduser() if run_dir is not None else
+                            Path(index_root).expanduser() / "runs" / str(scenario))
+        _require_synthetic_preflight(
+            synthetic_preflight, admission_bindings, operation="run",
+            output_root=preflight_output, source_path=execution_source,
+            allow_synthetic=bool(fake_embedder),
+        )
     if not bool(fake_embedder):
         source_path = execution_source
         index_path = Path(index_root).expanduser()

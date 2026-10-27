@@ -21,6 +21,12 @@ import tempfile
 from datetime import datetime, timezone
 from typing import Any, Callable, Mapping
 
+from .corpus_admission import (
+    AdmissionBinding,
+    CorpusAdmissionError,
+    SyntheticPreflightContext,
+    require_synthetic_preflight,
+)
 from .ffprobe_frame_rows import normalized_frame_rows, normalized_packet_rows
 from .real_plan import (RealPlanArtifacts, RealPlanSelection,
                         rebind_real_plan_selections)
@@ -801,7 +807,43 @@ class LocalPreviewAdapter:
                        ffprobe_executable: str | os.PathLike[str],
                        ffmpeg_executable: str | os.PathLike[str],
                        timeout_seconds: float | None = None,
-                       producer_attempt_id: str = "") -> PreviewArtifact:
+                       producer_attempt_id: str = "",
+                       synthetic_opt_in: bool = False,
+                       synthetic_preflight: SyntheticPreflightContext | None = None,
+                       synthetic_binding: AdmissionBinding | None = None) -> PreviewArtifact:
+        if not isinstance(synthetic_opt_in, bool):
+            raise CorpusAdmissionError("CORPUS_SEPARATION_DECLARATION_INVALID")
+        if synthetic_opt_in:
+            if not isinstance(artifacts, RealPlanArtifacts) and not hasattr(getattr(artifacts, "plan", None), "digest"):
+                raise CorpusAdmissionError("CORPUS_SEPARATION_DECLARATION_INVALID")
+            if not isinstance(authorization, PreviewAuthorization) and not all(
+                    hasattr(authorization, name) for name in ("source_revision_id", "source_sha256")):
+                raise CorpusAdmissionError("CORPUS_SEPARATION_DECLARATION_INVALID")
+            if synthetic_preflight is None or synthetic_binding is None:
+                raise CorpusAdmissionError("CORPUS_SEPARATION_DECLARATION_INVALID")
+            try:
+                preview_authorization_digest = authorization.compute_digest()
+                if authorization.record_digest != preview_authorization_digest:
+                    raise CorpusAdmissionError("CORPUS_SEPARATION_ATTESTATION_DIGEST_MISMATCH")
+                require_synthetic_preflight(
+                    synthetic_preflight, bindings=(synthetic_binding,),
+                    operation="local_preview.render_preview", output_root=output_root,
+                    plan_digest=artifacts.plan.digest,
+                    preview_authorization_digest=preview_authorization_digest,
+                )
+            except CorpusAdmissionError:
+                raise
+            except (AttributeError, TypeError, ValueError) as exc:
+                raise CorpusAdmissionError("CORPUS_SEPARATION_DECLARATION_INVALID") from exc
+            if (synthetic_binding.revision_id != authorization.source_revision_id
+                    or synthetic_binding.source_sha256 != authorization.source_sha256):
+                raise CorpusAdmissionError("CORPUS_SEPARATION_BINDING_MISMATCH")
+            # P1's verifier is synthetic-only.  A valid result can check that a
+            # requested boundary is consistently bound, but it cannot authorize
+            # REAL media rendering or produce REAL preview/QC evidence.
+            raise CorpusAdmissionError("CORPUS_SEPARATION_SYNTHETIC_PREFLIGHT_ONLY")
+        if synthetic_preflight is not None or synthetic_binding is not None:
+            raise CorpusAdmissionError("CORPUS_SEPARATION_DECLARATION_INVALID")
         if not isinstance(artifacts, RealPlanArtifacts) or not isinstance(authorization, PreviewAuthorization):
             raise _refuse("MISSING_AUTHORIZATION")
         if authorization.record_digest != authorization.compute_digest():

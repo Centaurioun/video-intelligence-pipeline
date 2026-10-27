@@ -117,3 +117,200 @@ def test_index_local_cli_rejects_snapshot_digest_drift_before_runtime(
 
     with pytest.raises(ValueError, match="SOURCE_DIGEST_MISMATCH"):
         cli._product_runtime(args, index_operation=True)
+
+
+def test_index_local_cli_rejects_invalid_synthetic_preflight_before_runtime_or_source_read(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str],
+) -> None:
+    from vip_fvs import cli
+
+    source = tmp_path / "controlled-source.bin"
+    source.write_bytes(b"controlled bytes")
+    attestation = tmp_path / "attestation.json"
+    attestation.write_text("{}", encoding="utf-8")
+    binding = tmp_path / "binding.json"
+    binding.write_text(json.dumps({"revision_id": "candidate", "source_sha256": "a" * 64,
+                                   "authorization": {}, "locator": str(source.resolve())}), encoding="utf-8")
+    original_read_bytes = Path.read_bytes
+
+    def guarded_read_bytes(path: Path) -> bytes:
+        if path == source:
+            pytest.fail("controlled source was read before P1 metadata validation")
+        return original_read_bytes(path)
+
+    monkeypatch.setattr(Path, "read_bytes", guarded_read_bytes)
+    monkeypatch.setattr(cli, "_product_runtime", lambda *a, **k: pytest.fail("runtime opened before P1 validation"))
+    result = cli.main(["index-local", "--source", str(source), "--index-root", str(tmp_path / "index"),
+                       "--fake-embedder", "--synthetic-attestation", str(attestation),
+                       "--synthetic-binding", str(binding)])
+    assert result == 1
+    assert "CORPUS_SEPARATION_" in capsys.readouterr().out
+    assert not (tmp_path / "index").exists()
+
+
+def test_run_cli_rejects_invalid_synthetic_preflight_before_service_or_output(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str],
+) -> None:
+    from vip_fvs import coordinator, cli
+
+    source = tmp_path / "controlled-source.bin"
+    source.write_bytes(b"controlled bytes")
+    attestation = tmp_path / "attestation.json"
+    attestation.write_text("{}", encoding="utf-8")
+    binding = tmp_path / "binding.json"
+    binding.write_text(json.dumps({"revision_id": "candidate", "source_sha256": "a" * 64,
+                                   "authorization": {}, "locator": str(source.resolve())}), encoding="utf-8")
+    original_read_bytes = Path.read_bytes
+
+    def guarded_read_bytes(path: Path) -> bytes:
+        if path == source:
+            pytest.fail("controlled source was read before P1 metadata validation")
+        return original_read_bytes(path)
+
+    monkeypatch.setattr(Path, "read_bytes", guarded_read_bytes)
+    monkeypatch.setattr(coordinator, "run_vertical_slice", lambda *a, **k: pytest.fail("service reached before P1 validation"))
+    run_dir = tmp_path / "run"
+    result = cli.main(["run", "--source", str(source), "--query", "target", "--index-root", str(tmp_path / "index"),
+                       "--fake-embedder", "--run-dir", str(run_dir),
+                       "--synthetic-attestation", str(attestation), "--synthetic-binding", str(binding)])
+    assert result == 1
+    assert "CORPUS_SEPARATION_" in capsys.readouterr().out
+    assert not run_dir.exists()
+
+
+def test_prepare_real_cli_rejects_invalid_synthetic_preflight_before_real_dispatch(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str],
+) -> None:
+    from vip_fvs import cli
+
+    source = tmp_path / "controlled-source.bin"
+    source.write_bytes(b"controlled bytes")
+    attestation = tmp_path / "attestation.json"
+    attestation.write_text("{}", encoding="utf-8")
+    binding = tmp_path / "binding.json"
+    binding.write_text(json.dumps({"revision_id": "candidate", "source_sha256": "a" * 64,
+                                   "authorization": {}, "locator": str(source.resolve())}), encoding="utf-8")
+    original_read_bytes = Path.read_bytes
+
+    def guarded_read_bytes(path: Path) -> bytes:
+        if path == source:
+            pytest.fail("controlled source was read before P1 metadata validation")
+        return original_read_bytes(path)
+
+    monkeypatch.setattr(Path, "read_bytes", guarded_read_bytes)
+    monkeypatch.setattr(cli, "_prepare_real", lambda *a, **k: pytest.fail("real dispatch reached before P1 validation"))
+    output_root = tmp_path / "out"
+    argv = ["prepare-real", "--source", str(source), "--query", "target", "--index-root", str(tmp_path / "index"),
+            "--output-root", str(output_root), "--run-dir", str(tmp_path / "run"),
+            "--source-revision-id", "candidate", "--attempt-id", "attempt", "--pilot-authorization", "auth",
+            "--model-root", "model", "--model-identity", "model", "--model-revision", "revision",
+            "--weights-sha256", "a" * 64, "--probe-executable", "ffprobe",
+            "--source-snapshot-root", str(tmp_path / "snapshots"), "--max-source-bytes", "1000",
+            "--max-store-bytes", "10000", "--synthetic-attestation", str(attestation),
+            "--synthetic-binding", str(binding)]
+    result = cli.main(argv)
+    assert result == 1
+    assert "CORPUS_SEPARATION_" in capsys.readouterr().out
+    assert not output_root.exists()
+
+
+def test_checked_synthetic_attestation_cannot_admit_real_index_cli_before_runtime(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str],
+) -> None:
+    import sys
+    unit_dir = str(Path(__file__).resolve().parents[1] / "unit")
+    sys.path.insert(0, unit_dir)
+    try:
+        from test_corpus_admission import _valid_synthetic_attestation
+        attestation_record, authorization = _valid_synthetic_attestation()
+    finally:
+        sys.path.remove(unit_dir)
+    from vip_fvs import cli
+
+    source = tmp_path / "controlled-source.bin"
+    source.write_bytes(b"controlled bytes")
+    attestation = tmp_path / "attestation.json"
+    attestation.write_text(json.dumps(attestation_record), encoding="utf-8")
+    binding = tmp_path / "binding.json"
+    binding.write_text(json.dumps({"revision_id": "candidate-c", "source_sha256": "d" * 64,
+                                   "authorization": authorization, "locator": str(source.resolve())}),
+                      encoding="utf-8")
+    original_read_bytes = Path.read_bytes
+
+    def guarded_read_bytes(path: Path) -> bytes:
+        if path == source:
+            pytest.fail("real branch read source despite synthetic-only preflight")
+        return original_read_bytes(path)
+
+    monkeypatch.setattr(Path, "read_bytes", guarded_read_bytes)
+    monkeypatch.setattr(cli, "_product_runtime", lambda *a, **k: pytest.fail("real runtime opened"))
+    result = cli.main(["index-local", "--source", str(source), "--index-root", str(tmp_path / "index"),
+                       "--model-root", "model", "--model-identity", "model", "--model-revision", "r1",
+                       "--weights-sha256", "a" * 64, "--pilot-authorization", "authorization",
+                       "--output-root", str(tmp_path / "out"), "--source-snapshot-root", str(tmp_path / "snapshots"),
+                       "--max-source-bytes", "1000", "--max-store-bytes", "10000",
+                       "--synthetic-attestation", str(attestation), "--synthetic-binding", str(binding)])
+    assert result == 1
+    assert "CORPUS_SEPARATION_REAL_ADMISSION_FORBIDDEN" in capsys.readouterr().out
+    assert not (tmp_path / "out").exists()
+
+
+def test_preview_real_cli_forwards_plan_bound_synthetic_context_before_adapter(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import sys
+    from types import SimpleNamespace
+    unit_dir = str(Path(__file__).resolve().parents[1] / "unit")
+    sys.path.insert(0, unit_dir)
+    try:
+        from test_corpus_admission import _valid_synthetic_attestation
+        attestation_record, authorization_record = _valid_synthetic_attestation()
+    finally:
+        sys.path.remove(unit_dir)
+    from vip_fvs import cli, real_plan
+
+    source = tmp_path / "source.mp4"
+    plan_path = tmp_path / "plan.json"
+    auth_path = tmp_path / "preview-auth.json"
+    output_root = tmp_path / "preview-out"
+    attestation_path = tmp_path / "attestation.json"
+    binding_path = tmp_path / "binding.json"
+    attestation_path.write_text(json.dumps(attestation_record), encoding="utf-8")
+    binding_path.write_text(json.dumps({"revision_id": "candidate-c", "source_sha256": "d" * 64,
+                                        "authorization": authorization_record, "locator": str(source.resolve())}),
+                            encoding="utf-8")
+    args = cli._parser().parse_args(["preview-real", "--plan", str(plan_path), "--authorization", str(auth_path),
+        "--source", str(source), "--output-root", str(output_root), "--ffprobe", "ffprobe", "--ffmpeg", "ffmpeg",
+        "--run-id", "run", "--attempt-id", "attempt", "--synthetic-attestation", str(attestation_path),
+        "--synthetic-binding", str(binding_path)])
+    plan = SimpleNamespace(plan_scope="REAL", digest="c" * 64)
+    artifacts = SimpleNamespace(plan=plan)
+    preview_authorization = SimpleNamespace(source_revision_id="candidate-c", source_sha256="d" * 64,
+                                            output_root=output_root.resolve(), record_digest="e" * 64,
+                                            compute_digest=lambda: "e" * 64)
+    monkeypatch.setattr(real_plan, "load_real_plan", lambda _path: artifacts)
+    monkeypatch.setattr(cli, "_load_preview_authorization", lambda _path, output_root: preview_authorization)
+    context, bindings = cli._load_cli_synthetic_preflight(args)
+    assert context is not None
+    assert context.operation == "local_preview.render_preview"
+    assert context.plan_digest == plan.digest
+
+    seen: dict[str, object] = {}
+
+    class Adapter:
+        def render_preview(self, _artifacts, **kwargs):
+            seen.update(kwargs)
+            raise RuntimeError("adapter dispatch observed")
+
+    monkeypatch.setattr("vip_fvs.local_preview.LocalPreviewAdapter", Adapter)
+    from vip_fvs.corpus_admission import CorpusAdmissionError
+    preview_authorization.record_digest = "f" * 64
+    with pytest.raises(CorpusAdmissionError, match="CORPUS_SEPARATION_"):
+        cli._preview_real(args, synthetic_preflight=context, admission_bindings=bindings)
+    assert seen == {}
+    preview_authorization.record_digest = "e" * 64
+    with pytest.raises(RuntimeError, match="adapter dispatch observed"):
+        cli._preview_real(args, synthetic_preflight=context, admission_bindings=bindings)
+    assert seen["synthetic_opt_in"] is True
+    assert seen["synthetic_preflight"] is context
+    assert seen["synthetic_binding"] == bindings[0]

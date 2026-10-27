@@ -1,9 +1,12 @@
 from dataclasses import dataclass
 import hashlib
+import importlib
 from pathlib import Path
+import sys
 from types import SimpleNamespace
 
 import numpy as np
+import pytest
 
 import persistent_local_index.indexer as persistent_indexer
 from persistent_local_index.media import SampledFrame, StreamInfo
@@ -244,3 +247,118 @@ def test_repeated_real_index_removal_reports_already_absent(tmp_path, monkeypatc
         for result in (first, second)
     ]
     assert removal_dispositions == ["REMOVED", "ALREADY_ABSENT"]
+
+
+def test_opt_in_reconciliation_checks_all_source_bytes_before_spec_or_removal(tmp_path, monkeypatch):
+    from vip_fvs import multi_source_lifecycle as lifecycle
+    from vip_fvs.source_adapter import (
+        MultiSourceManifest, _canonical_manifest_bytes, _manifest_body,
+    )
+
+    unit_path = str(Path(__file__).resolve().parents[1] / "unit")
+    inserted = unit_path not in sys.path
+    if inserted:
+        sys.path.insert(0, unit_path)
+    try:
+        p2_fixture = importlib.import_module("test_corpus_admission")
+        attestation, authorization = p2_fixture._valid_synthetic_attestation()
+    finally:
+        if inserted:
+            sys.path.remove(unit_path)
+    source = tmp_path / "candidate.bin"
+    source.write_bytes(b"not the attested digest")
+    candidate = SourceManifestEntry(
+        revision_id="candidate-c", content_id="content-c", source_path=source,
+        source_sha256="d" * 64, selected_stream_index=0, selection_source="generated-fixture",
+        inventory_digest="1" * 64, policy_decision_ref="discovery-policy-fixture", custody_state="PRESERVED",
+    )
+    previous_entry = SourceManifestEntry(
+        revision_id="previous", content_id="previous-content", source_path=tmp_path / "removed.bin",
+        source_sha256="a" * 64, selected_stream_index=0, selection_source="generated-fixture",
+        inventory_digest="1" * 64, policy_decision_ref="fixture-policy", custody_state="PRESERVED",
+    )
+    previous = MultiSourceManifest((previous_entry,), "3" * 64)
+    candidate_entries = (candidate,)
+    current_digest = hashlib.sha256(_canonical_manifest_bytes(_manifest_body(candidate_entries))).hexdigest()
+    current = MultiSourceManifest(candidate_entries, current_digest)
+    calls = []
+    class Engine:
+        def build_generation_spec(self, _space):
+            calls.append("spec")
+            return SimpleNamespace(generation_id="g", space_id="s")
+        def index_source(self, *_args):
+            calls.append("index")
+    monkeypatch.setattr("persistent_local_index.indexer.remove_source_location", lambda *_args: calls.append("remove"))
+    with pytest.raises(ValueError, match="CORPUS_SEPARATION_"):
+        lifecycle.reconcile_multi_source_index(
+            previous, current, index_root=tmp_path / "index", engine=Engine(), semantic_space=object(),
+            image_embedder=lambda _paths: None, authorize_source=lambda _entry: True,
+            synthetic_attestations=(attestation,), synthetic_authorizations=(authorization,),
+        )
+    assert calls == []
+    assert not (tmp_path / "index").exists()
+
+
+def test_opt_in_reconciliation_rechecks_batch_after_generation_spec_before_removal(tmp_path, monkeypatch):
+    from vip_fvs import multi_source_lifecycle as lifecycle
+    from vip_fvs.corpus_admission import CorpusAdmissionError
+    from vip_fvs.source_adapter import (
+        MultiSourceManifest, _canonical_manifest_bytes, _manifest_body,
+    )
+
+    unit_path = str(Path(__file__).resolve().parents[1] / "unit")
+    inserted = unit_path not in sys.path
+    if inserted:
+        sys.path.insert(0, unit_path)
+    try:
+        p2_fixture = importlib.import_module("test_corpus_admission")
+        original = b"bound reconciliation source"
+        source_digest = hashlib.sha256(original).hexdigest()
+        attestation, authorization = p2_fixture._valid_synthetic_attestation(source_sha256=source_digest)
+    finally:
+        if inserted:
+            sys.path.remove(unit_path)
+
+    source = tmp_path / "candidate.bin"
+    source.write_bytes(original)
+    candidate = SourceManifestEntry(
+        revision_id="candidate-c", content_id="content-c", source_path=source,
+        source_sha256=source_digest, selected_stream_index=0, selection_source="generated-fixture",
+        inventory_digest="1" * 64, policy_decision_ref="discovery-policy-fixture", custody_state="PRESERVED",
+    )
+    removed_entry = SourceManifestEntry(
+        revision_id="previous", content_id="previous-content", source_path=tmp_path / "removed.bin",
+        source_sha256="a" * 64, selected_stream_index=0, selection_source="generated-fixture",
+        inventory_digest="1" * 64, policy_decision_ref="fixture-policy", custody_state="PRESERVED",
+    )
+    previous_entries = (removed_entry,)
+    current_entries = (candidate,)
+    previous_digest = hashlib.sha256(_canonical_manifest_bytes(_manifest_body(previous_entries))).hexdigest()
+    current_digest = hashlib.sha256(_canonical_manifest_bytes(_manifest_body(current_entries))).hexdigest()
+    previous = MultiSourceManifest(previous_entries, previous_digest)
+    current = MultiSourceManifest(current_entries, current_digest)
+    calls = []
+
+    class MutatingEngine:
+        def build_generation_spec(self, _space):
+            calls.append("spec")
+            if calls.count("spec") == 1:
+                source.write_bytes(b"changed during generation setup")
+            return SimpleNamespace(generation_id="g", space_id="s")
+
+        def index_source(self, *_args):
+            calls.append("index")
+            raise AssertionError("changed batch must not reach index")
+
+    monkeypatch.setattr("persistent_local_index.indexer.remove_source_location",
+                        lambda *_args: calls.append("remove"))
+    with pytest.raises(CorpusAdmissionError, match="CORPUS_SEPARATION_"):
+        lifecycle.reconcile_multi_source_index(
+            previous, current, index_root=tmp_path / "index", engine=MutatingEngine(),
+            semantic_space=object(), image_embedder=lambda _paths: None,
+            authorize_source=lambda _entry: True,
+            synthetic_attestations=(attestation,), synthetic_authorizations=(authorization,),
+        )
+
+    assert calls == ["spec"]
+    assert not (tmp_path / "index").exists()

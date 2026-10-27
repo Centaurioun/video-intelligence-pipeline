@@ -7,7 +7,7 @@ import json
 import os
 from pathlib import Path
 import tempfile
-from typing import Any, Callable
+from typing import Any, Callable, Mapping, Sequence
 
 from .multi_source_lifecycle import plan_multi_source_reconciliation
 
@@ -61,6 +61,34 @@ class MultiSourceRunJournal:
     operations: list[OperationRecord]
     _previous: Any = field(repr=False)
     _current: Any = field(repr=False)
+    _synthetic_attestations: Sequence[Mapping[str, Any]] | None = field(default=None, repr=False)
+    _synthetic_authorizations: Sequence[Mapping[str, Any]] | None = field(default=None, repr=False)
+    _authorize_source: Callable[[Any], bool] | None = field(default=None, repr=False)
+    _preflight_output_root: Path | None = field(default=None, repr=False)
+
+    def _require_fresh_preflight(self) -> None:
+        opted_in = self._synthetic_attestations is not None or self._synthetic_authorizations is not None
+        if not opted_in:
+            return
+        if self._authorize_source is None or self._preflight_output_root is None:
+            from .corpus_admission import CorpusAdmissionError
+            raise CorpusAdmissionError("CORPUS_SEPARATION_DECLARATION_INVALID")
+        from .multi_source_index import _preflight_batch, _preflight_source_bytes
+        plan = plan_multi_source_reconciliation(self._previous, self._current)
+        body = [{"locator": op.locator, "kind": op.kind,
+                 "old_revision": getattr(op.previous_entry, "revision_id", None),
+                 "old_digest": getattr(op.previous_entry, "source_sha256", None),
+                 "new_revision": getattr(op.current_entry, "revision_id", None),
+                 "new_digest": getattr(op.current_entry, "source_sha256", None)}
+                for op in plan.operations]
+        plan_digest = hashlib.sha256(_canonical(body)).hexdigest()
+        _preflight_batch(
+            self._current.entries, attestations=self._synthetic_attestations,
+            authorizations=self._synthetic_authorizations, operation="multi-source-reconcile",
+            output_root=self._preflight_output_root,
+            manifest_digest=self._current.manifest_digest, plan_digest=plan_digest,
+        )
+        _preflight_source_bytes(self._current.entries, self._authorize_source)
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -97,6 +125,7 @@ class MultiSourceRunJournal:
     def run(self, index_entry: Callable[[Any], Any], remove_location: Callable[[str], Any]) -> "MultiSourceRunJournal":
         if not callable(index_entry) or not callable(remove_location):
             raise ValueError("index_entry and remove_location callbacks are required")
+        self._require_fresh_preflight()
         prior = {str(item.source_path): item for item in self._previous.entries}
         current = {str(item.source_path): item for item in self._current.entries}
         errors: list[Exception] = []
@@ -160,13 +189,37 @@ class MultiSourceRunJournal:
         return self
 
 
-def start_or_resume(path: str | Path, previous: Any, current: Any, *, generation_id: str, space_id: str) -> MultiSourceRunJournal:
+def start_or_resume(path: str | Path, previous: Any, current: Any, *, generation_id: str, space_id: str,
+                    synthetic_attestations: Sequence[Mapping[str, Any]] | None = None,
+                    synthetic_authorizations: Sequence[Mapping[str, Any]] | None = None,
+                    authorize_source: Callable[[Any], bool] | None = None,
+                    preflight_output_root: str | Path | None = None) -> MultiSourceRunJournal:
     """Load only a closed, exact-input journal or atomically create one."""
     target = Path(path)
     old_digest, new_digest = previous.manifest_digest, current.manifest_digest
     if not all(isinstance(value, str) and value for value in (old_digest, new_digest, generation_id, space_id)):
         raise JournalRefusal("manifest, generation, and space identities are required")
     plan = plan_multi_source_reconciliation(previous, current)
+    opted_in = synthetic_attestations is not None or synthetic_authorizations is not None
+    if opted_in:
+        if authorize_source is None or preflight_output_root is None:
+            from .corpus_admission import CorpusAdmissionError
+            raise CorpusAdmissionError("CORPUS_SEPARATION_DECLARATION_INVALID")
+        from .multi_source_index import _preflight_batch, _preflight_source_bytes
+        body = [{"locator": op.locator, "kind": op.kind,
+                 "old_revision": getattr(op.previous_entry, "revision_id", None),
+                 "old_digest": getattr(op.previous_entry, "source_sha256", None),
+                 "new_revision": getattr(op.current_entry, "revision_id", None),
+                 "new_digest": getattr(op.current_entry, "source_sha256", None)}
+                for op in plan.operations]
+        plan_digest = hashlib.sha256(_canonical(body)).hexdigest()
+        _preflight_batch(
+            current.entries, attestations=synthetic_attestations,
+            authorizations=synthetic_authorizations, operation="multi-source-reconcile",
+            output_root=Path(preflight_output_root), manifest_digest=current.manifest_digest,
+            plan_digest=plan_digest,
+        )
+        _preflight_source_bytes(current.entries, authorize_source)
     expected = []
     for item in plan.operations:
         payload = _operation_payload(item.kind, item.locator, item.previous_entry, item.current_entry)
@@ -195,7 +248,11 @@ def start_or_resume(path: str | Path, previous: Any, current: Any, *, generation
             raise JournalRefusal(f"invalid journal: {exc}") from exc
     else:
         operations = expected
-    journal = MultiSourceRunJournal(target, old_digest, new_digest, generation_id, space_id, operations, previous, current)
+    journal = MultiSourceRunJournal(
+        target, old_digest, new_digest, generation_id, space_id, operations, previous, current,
+        synthetic_attestations, synthetic_authorizations, authorize_source,
+        Path(preflight_output_root) if preflight_output_root is not None else None,
+    )
     if not target.exists():
         journal._persist()
     return journal
