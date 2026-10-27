@@ -352,6 +352,22 @@ def test_existing_cli_commands_remain_parseable() -> None:
                               "--model-identity", "id", "--model-revision", "r1", "--weights-sha256", "0" * 64,
                               "--probe-executable", "probe", "--source-snapshot-root", "snapshots",
                               "--max-source-bytes", "1024", "--max-store-bytes", "8192"]).command == "prepare-real"
+    pilot_args = parser.parse_args(["prepare-real", "--source", "s", "--query", "q", "--index-root", "i",
+                                    "--output-root", "o", "--run-dir", "r", "--source-revision-id", "rev",
+                                    "--attempt-id", "a", "--pilot-authorization", "auth", "--model-root", "m",
+                                    "--model-identity", "id", "--model-revision", "r1", "--weights-sha256", "0" * 64,
+                                    "--probe-executable", "probe", "--source-snapshot-root", "snapshots",
+                                    "--max-source-bytes", "1024", "--max-store-bytes", "8192",
+                                    "--allow-unbounded-local-pilot"])
+    assert pilot_args.allow_unbounded_local_pilot is True
+    assert parser.parse_args(["prepare-real", "--source", "s", "--query", "q", "--index-root", "i",
+                              "--output-root", "o", "--run-dir", "r", "--source-revision-id", "rev",
+                              "--attempt-id", "a", "--pilot-authorization", "auth", "--model-root", "m",
+                              "--model-identity", "id", "--model-revision", "r1", "--weights-sha256", "0" * 64,
+                              "--probe-executable", "probe", "--source-snapshot-root", "snapshots",
+                              "--max-source-bytes", "1024", "--max-store-bytes", "8192"]).allow_unbounded_local_pilot is False
+    with pytest.raises(SystemExit):
+        parser.parse_args(["query-local", "--index-root", "i", "--allow-unbounded-local-pilot"])
     assert parser.parse_args(["resume-real", "--bundle", "b", "--decision", "d", "--output-root", "o",
                               "--run-id", "r", "--attempt-id", "a"]).command == "resume-real"
     assert parser.parse_args(["preview-real", "--plan", "p", "--authorization", "a", "--source", "s",

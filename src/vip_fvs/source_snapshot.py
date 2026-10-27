@@ -12,6 +12,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import re
 import stat
 import struct
 import uuid
@@ -636,6 +637,81 @@ class SourceSnapshotStore:
         ).hexdigest()
         if supplied_manifest_digest != calculated:
             raise _error("SNAPSHOT_MANIFEST_DIGEST_MISMATCH")
+
+    def load_verified_snapshot(self, snapshot_id: str) -> VerifiedSourceSnapshot:
+        """Load and revalidate one existing snapshot without capturing another copy."""
+        if not isinstance(snapshot_id, str) or re.fullmatch(r"[0-9a-f]{32}", snapshot_id) is None:
+            raise _error("SNAPSHOT_ID_INVALID")
+        snapshot_dir = self.snapshots / snapshot_id
+        _owned_private_dir(snapshot_dir, create=False)
+        manifest_path = snapshot_dir / "manifest.json"
+        try:
+            manifest_fd = _open_regular_nofollow(manifest_path)
+            try:
+                manifest_count, manifest_sha256 = _digest_fd(manifest_fd, limit=1024 * 1024)
+                if manifest_count > 1024 * 1024:
+                    raise _error("SNAPSHOT_MANIFEST_TOO_LARGE")
+                os.lseek(manifest_fd, 0, os.SEEK_SET)
+                manifest_bytes = os.read(manifest_fd, manifest_count + 1)
+            finally:
+                os.close(manifest_fd)
+            manifest = json.loads(manifest_bytes)
+            entries = list(snapshot_dir.iterdir())
+        except SourceSnapshotError:
+            raise
+        except (OSError, UnicodeError, json.JSONDecodeError) as exc:
+            raise _error("SNAPSHOT_EVIDENCE_UNREADABLE") from exc
+
+        required = {
+            "schema_version", "snapshot_id", "source_locator", "source_revision_id",
+            "authorization_id", "snapshot_sha256", "source_byte_count",
+            "max_source_bytes", "max_store_bytes", "retention", "threat_model",
+            "manifest_sha256",
+        }
+        if (not isinstance(manifest, dict) or set(manifest) != required
+                or type(manifest.get("schema_version")) is not int or manifest["schema_version"] != 1
+                or manifest.get("snapshot_id") != snapshot_id
+                or manifest.get("retention") != "retain_while_evidence_replayable"
+                or manifest.get("threat_model") != "protects_against_other_users_and_accidental_changes_not_malicious_same_user_processes"
+                or not isinstance(manifest.get("source_locator"), str)
+                or not Path(manifest["source_locator"]).is_absolute()
+                or not isinstance(manifest.get("authorization_id"), str)
+                or not manifest["authorization_id"].strip()
+                or (manifest.get("source_revision_id") is not None
+                    and (not isinstance(manifest.get("source_revision_id"), str)
+                         or not manifest["source_revision_id"].strip()))
+                or not _digest(manifest.get("snapshot_sha256"))
+                or type(manifest.get("source_byte_count")) is not int
+                or manifest["source_byte_count"] < 0
+                or type(manifest.get("max_source_bytes")) is not int
+                or manifest["max_source_bytes"] <= 0
+                or type(manifest.get("max_store_bytes")) is not int
+                or manifest["max_store_bytes"] <= 0
+                or not _digest(manifest.get("manifest_sha256"))):
+            raise _error("SNAPSHOT_MANIFEST_MISMATCH")
+        if (manifest["source_byte_count"] > self.max_source_bytes
+                or manifest["max_source_bytes"] > self.max_source_bytes
+                or manifest["max_store_bytes"] > self.max_store_bytes
+                or self._retained_bytes() > self.max_store_bytes):
+            raise _error("SOURCE_QUOTA_EXCEEDED" if manifest["source_byte_count"] > self.max_source_bytes
+                         or manifest["max_source_bytes"] > self.max_source_bytes
+                         else "STORE_QUOTA_EXCEEDED")
+        source_files = [item for item in entries if item.name != "manifest.json"]
+        if (len(source_files) != 1 or not source_files[0].name.startswith("source")
+                or source_files[0].is_symlink() or not source_files[0].is_file()):
+            raise _error("SNAPSHOT_ENTRY_INVALID")
+        snapshot = VerifiedSourceSnapshot(
+            source_locator=manifest["source_locator"],
+            snapshot_path=source_files[0], manifest_path=manifest_path,
+            sha256=manifest["snapshot_sha256"], byte_count=manifest["source_byte_count"],
+            authorization_id=manifest["authorization_id"],
+            source_revision_id=manifest["source_revision_id"],
+            manifest_sha256=manifest_sha256,
+            max_source_bytes=manifest["max_source_bytes"],
+            max_store_bytes=manifest["max_store_bytes"],
+        )
+        self.verify(snapshot)
+        return snapshot
 
     def bind_temporal_authority(
         self,

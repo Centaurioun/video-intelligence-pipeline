@@ -20,6 +20,7 @@ from .real_plan import build_fixture_plan_artifacts, build_real_edit_plan, save_
 from .real_receipt import (build_decision_receipt, build_preparation_receipt,
                            load_real_receipt, save_real_receipt)
 from .real_source_service import RealSourceRequest, prepare_real_source
+from .real_source_probe import DEFAULT_PROBE_TIMEOUT_SECONDS
 from .review_bundle import load_review_bundle
 
 
@@ -505,7 +506,16 @@ def _parser() -> argparse.ArgumentParser:
     prepare.add_argument("--weights-sha256", required=True)
     prepare.add_argument("--selected-stream-index", type=int, default=None)
     prepare.add_argument("--probe-executable", required=True)
+    prepare.add_argument(
+        "--allow-unbounded-local-pilot",
+        action="store_true",
+        help=("disable only the FFprobe elapsed-time limit for this authorized local preparation; "
+              "launch in an interactive foreground terminal without an enclosing timeout; "
+              "cancel manually with Ctrl-C"),
+    )
     prepare.add_argument("--source-snapshot-root", required=True)
+    prepare.add_argument("--preverified-snapshot-id", default=None,
+                         help="reuse an existing snapshot ID after verifying its manifest and bytes")
     prepare.add_argument("--max-source-bytes", type=int, required=True)
     prepare.add_argument("--max-store-bytes", type=int, required=True)
     prepare.add_argument("--device", default="cpu", choices=["cpu", "mps"])
@@ -831,6 +841,8 @@ def _prepare_real(
             output_root=Path(args.output_root),
         )
         raise CorpusAdmissionError("CORPUS_SEPARATION_REAL_ADMISSION_FORBIDDEN")
+    if getattr(args, "allow_unbounded_local_pilot", False) and not getattr(args, "preverified_snapshot_id", None):
+        raise SystemExit("UNBOUNDED_LOCAL_PILOT_REQUIRES_PREVERIFIED_SNAPSHOT_ID")
     from .pilot_authorization import (PilotAuthorizationError, load_pilot_authorization,
                                       require_prepare_authorization)
     authorization_path = Path(args.pilot_authorization)
@@ -854,11 +866,19 @@ def _prepare_real(
             Path(args.source_snapshot_root), max_source_bytes=args.max_source_bytes,
             max_store_bytes=args.max_store_bytes,
         )
-        preverified_snapshot = snapshot_store.capture(
-            Path(args.source).expanduser().absolute(), expected_sha256=owner_authorization.source_sha256,
-            authorization_id=str(owner_authorization.authorization_id),
-            source_revision_id=owner_authorization.source_revision_id,
-        )
+        if getattr(args, "preverified_snapshot_id", None):
+            preverified_snapshot = snapshot_store.load_verified_snapshot(args.preverified_snapshot_id)
+            if (preverified_snapshot.source_locator != str(Path(args.source).expanduser().absolute())
+                    or preverified_snapshot.sha256 != owner_authorization.source_sha256
+                    or preverified_snapshot.authorization_id != str(owner_authorization.authorization_id)
+                    or preverified_snapshot.source_revision_id != owner_authorization.source_revision_id):
+                raise ValueError("PREVERIFIED_SNAPSHOT_AUTHORIZATION_BINDING_MISMATCH")
+        else:
+            preverified_snapshot = snapshot_store.capture(
+                Path(args.source).expanduser().absolute(), expected_sha256=owner_authorization.source_sha256,
+                authorization_id=str(owner_authorization.authorization_id),
+                source_revision_id=owner_authorization.source_revision_id,
+            )
     except (OSError, TypeError, ValueError) as exc:
         raise SystemExit(f"PREPARE_SOURCE_SNAPSHOT_REFUSED:{exc}") from exc
     runtime = _real_runtime(args)
@@ -881,6 +901,8 @@ def _prepare_real(
         model_root=Path(args.model_root), source_snapshot_root=Path(args.source_snapshot_root),
         max_source_bytes=args.max_source_bytes, max_store_bytes=args.max_store_bytes,
         preverified_snapshot=preverified_snapshot,
+        probe_timeout_seconds=(None if getattr(args, "allow_unbounded_local_pilot", False)
+                               else DEFAULT_PROBE_TIMEOUT_SECONDS),
         selected_stream_index=getattr(args, "selected_stream_index", None) if getattr(args, "selected_stream_index", None) is not None else owner_authorization.selected_stream_index,
         attempt_id=args.attempt_id, probe_executable=Path(args.probe_executable))
     result = prepare_real_source(request)

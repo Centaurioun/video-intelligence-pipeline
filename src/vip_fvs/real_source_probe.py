@@ -10,10 +10,13 @@ from __future__ import annotations
 from dataclasses import dataclass
 import hashlib
 import json
+import math
 from pathlib import Path
 import re
 import subprocess
 from typing import Any, Callable, Mapping
+
+DEFAULT_PROBE_TIMEOUT_SECONDS = 600.0
 
 
 class ProbeFailure(RuntimeError):
@@ -77,6 +80,22 @@ def _read_source(path: Path) -> tuple[bytes, str]:
     return data, _sha256(data)
 
 
+def _run_probe_process(argv: list[str], *, timeout_seconds: float | None) -> subprocess.CompletedProcess:
+    """Kill and wait for FFprobe after a timeout or interruption while communicating."""
+    process = subprocess.Popen(argv, shell=False, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    try:
+        stdout, stderr = process.communicate(timeout=timeout_seconds)
+    except subprocess.TimeoutExpired:
+        process.kill()
+        process.communicate()
+        raise
+    except BaseException:
+        process.kill()
+        process.communicate()
+        raise
+    return subprocess.CompletedProcess(argv, process.returncode, stdout, stderr)
+
+
 def _timebase(value: Any) -> tuple[int, int]:
     if isinstance(value, str):
         match = re.fullmatch(r"([0-9]+)\/([0-9]+)", value.strip())
@@ -121,7 +140,7 @@ def probe_real_source(
     source_path: str | Path,
     *,
     executable: str | Path,
-    timeout_seconds: float = 30.0,
+    timeout_seconds: float | None = DEFAULT_PROBE_TIMEOUT_SECONDS,
     selected_stream_index: int | None = None,
     source_revision_id: str,
     policy_identity: str,
@@ -152,8 +171,14 @@ def probe_real_source(
         raise _refusal("SOURCE_REVISION_REQUIRED")
     if not isinstance(policy_identity, str) or not policy_identity.strip():
         raise _refusal("POLICY_IDENTITY_REQUIRED")
-    if timeout_seconds <= 0:
-        raise _refusal("INVALID_PROBE_TIMEOUT")
+    if timeout_seconds is not None:
+        valid_timeout = False
+        if type(timeout_seconds) is int:
+            valid_timeout = timeout_seconds > 0
+        elif type(timeout_seconds) is float:
+            valid_timeout = math.isfinite(timeout_seconds) and timeout_seconds > 0
+        if not valid_timeout:
+            raise _refusal("INVALID_PROBE_TIMEOUT")
 
     before, source_digest = _read_source(path)
     # Stream metadata alone cannot support a source-native interval.  Request
@@ -165,9 +190,15 @@ def probe_real_source(
         "-show_streams", "-show_format", "-show_frames", "-show_packets",
         str(path),
     ]
-    invoke = runner or subprocess.run
     try:
-        completed = invoke(argv, shell=False, capture_output=True, check=False, timeout=timeout_seconds)
+        if runner is not None:
+            completed = runner(argv, shell=False, capture_output=True, check=False, timeout=timeout_seconds)
+        elif timeout_seconds is None:
+            completed = _run_probe_process(argv, timeout_seconds=timeout_seconds)
+        else:
+            completed = subprocess.run(
+                argv, shell=False, capture_output=True, check=False, timeout=timeout_seconds
+            )
     except (OSError, subprocess.SubprocessError, TimeoutError) as exc:
         raise _refusal("PROBE_NONZERO_EXIT", str(exc)) from exc
     if getattr(completed, "returncode", 1) != 0:

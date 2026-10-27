@@ -40,6 +40,27 @@ def test_capture_publishes_digest_bound_private_snapshot_and_provenance(tmp_path
     assert manifest["authorization_id"] == "auth:test-001"
 
 
+def test_load_verified_snapshot_reuses_existing_object_without_copy(tmp_path: Path) -> None:
+    source = tmp_path / "source.bin"
+    source.write_bytes(b"synthetic-source-bytes")
+    store = SourceSnapshotStore(
+        tmp_path / "private-store", max_source_bytes=128, max_store_bytes=8192
+    )
+    original = store.capture(
+        source,
+        expected_sha256=hashlib.sha256(source.read_bytes()).hexdigest(),
+        authorization_id="auth:test-reuse",
+        source_revision_id="revision-reuse",
+    )
+    before = sorted(path.name for path in store.snapshots.iterdir())
+
+    reused = store.load_verified_snapshot(original.snapshot_path.parent.name)
+
+    assert reused == original
+    assert sorted(path.name for path in store.snapshots.iterdir()) == before
+    assert reused.snapshot_path == original.snapshot_path
+
+
 @pytest.mark.parametrize(("field", "value"), [
     ("schema_version", 2),
     ("schema_version", True),

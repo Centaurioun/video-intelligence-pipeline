@@ -10,8 +10,12 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import subprocess
 from pathlib import Path
+import sys
+import textwrap
+import time
 
 import pytest
 
@@ -91,6 +95,124 @@ def test_probe_uses_explicit_argv_and_persists_raw_and_canonical_evidence(tmp_pa
     artifact_root = Path(binding.probe_artifact_ref).parent
     assert any(path.is_file() and "raw" in path.name for path in artifact_root.iterdir())
     assert any(path.is_file() and "canonical" in path.name for path in artifact_root.iterdir())
+
+
+def test_probe_default_timeout_matches_authorized_per_command_ceiling(tmp_path, monkeypatch):
+    source = _source(tmp_path)
+    observed: dict[str, object] = {"streams": [_video()]}
+    calls: list[dict[str, object]] = []
+
+    def fake_run(argv, **kwargs):
+        calls.append({"argv": argv, **kwargs})
+        return _completed(json.dumps(observed))
+
+    monkeypatch.setattr("vip_fvs.real_source_probe.subprocess.run", fake_run)
+    probe_real_source(
+        source,
+        executable=tmp_path / "ffprobe-test-double",
+        source_revision_id="rev-synthetic-default-timeout",
+        policy_identity="policy-synthetic-default-timeout",
+        run_dir=tmp_path / "run",
+    )
+
+    assert len(calls) == 1
+    assert calls[0]["timeout"] == 600
+
+
+def test_probe_explicit_none_disables_only_the_subprocess_deadline(tmp_path, monkeypatch):
+    source = _source(tmp_path)
+    calls: list[dict[str, object]] = []
+
+    def fake_run(argv, **kwargs):
+        calls.append({"argv": argv, **kwargs})
+        return _completed(_probe_json(_video()))
+
+    monkeypatch.setattr("vip_fvs.real_source_probe._run_probe_process", fake_run)
+    probe_real_source(
+        source,
+        executable=tmp_path / "ffprobe-test-double",
+        timeout_seconds=None,
+        source_revision_id="rev-synthetic-unbounded-probe",
+        policy_identity="policy-synthetic-unbounded-probe",
+        run_dir=tmp_path / "run",
+    )
+
+    assert len(calls) == 1
+    assert calls[0]["timeout_seconds"] is None
+
+
+def test_probe_manual_cancellation_publishes_no_evidence_and_preserves_source(tmp_path):
+    source = _source(tmp_path)
+    before = source.read_bytes()
+    run_dir = tmp_path / "run"
+
+    def interrupted(*args, **kwargs):
+        raise KeyboardInterrupt
+
+    with pytest.raises(KeyboardInterrupt):
+        probe_real_source(
+            source,
+            executable=tmp_path / "ffprobe-test-double",
+            timeout_seconds=None,
+            source_revision_id="rev-synthetic-cancelled-probe",
+            policy_identity="policy-synthetic-cancelled-probe",
+            run_dir=run_dir,
+            runner=interrupted,
+        )
+
+    assert source.read_bytes() == before
+    assert not run_dir.exists()
+
+
+@pytest.mark.skipif(os.name != "posix", reason="synthetic child cancellation test requires POSIX signals")
+def test_probe_manual_interrupt_kills_and_reaps_ffprobe_child(tmp_path):
+    source = _source(tmp_path)
+    pid_file = tmp_path / "fake-ffprobe.pid"
+    executable = tmp_path / "slow-ffprobe"
+    executable.write_text(
+        f"#!{sys.executable}\n"
+        "import os, signal, time\n"
+        "signal.signal(signal.SIGINT, signal.SIG_IGN)\n"
+        "open(os.environ['VIP_TEST_CHILD_PID_FILE'], 'w').write(str(os.getpid()))\n"
+        "time.sleep(30)\n",
+        encoding="utf-8",
+    )
+    executable.chmod(0o700)
+    caller = textwrap.dedent("""\
+        import os, signal, sys, threading, time
+        from pathlib import Path
+        from vip_fvs.real_source_probe import probe_real_source
+        source, executable, pid_file = map(Path, sys.argv[1:])
+        def interrupt_after_child_starts():
+            deadline = time.monotonic() + 5
+            while not pid_file.exists() and time.monotonic() < deadline:
+                time.sleep(0.01)
+            time.sleep(0.1)
+            os.kill(os.getpid(), signal.SIGINT)
+        threading.Thread(target=interrupt_after_child_starts, daemon=True).start()
+        try:
+            probe_real_source(source, executable=executable, timeout_seconds=None,
+                source_revision_id="rev-test-interrupt", policy_identity="policy-test-interrupt")
+        except KeyboardInterrupt:
+            child_pid = int(pid_file.read_text(encoding="utf-8"))
+            try:
+                waited_pid, _ = os.waitpid(child_pid, os.WNOHANG)
+            except ChildProcessError:
+                raise SystemExit(23)
+            if waited_pid == child_pid:
+                raise SystemExit(24)
+            os.kill(child_pid, 9)
+            os.waitpid(child_pid, 0)
+            raise SystemExit(25)
+        raise SystemExit(0)
+    """)
+    environment = dict(os.environ, VIP_TEST_CHILD_PID_FILE=str(pid_file))
+    completed = subprocess.run(
+        [sys.executable, "-c", caller, str(source), str(executable), str(pid_file)],
+        env=environment, capture_output=True, text=True, timeout=8,
+    )
+    assert completed.returncode == 23, completed.stderr
+    assert pid_file.exists(), "the synthetic FFprobe child did not start"
 
 
 def test_probe_retains_measured_frame_and_packet_pts_evidence(tmp_path, monkeypatch):

@@ -214,6 +214,97 @@ def test_prepare_real_cli_rejects_invalid_synthetic_preflight_before_real_dispat
     assert not output_root.exists()
 
 
+@pytest.mark.parametrize("unbounded", [False, True])
+def test_prepare_real_cli_scopes_unbounded_probe_to_explicit_local_opt_in(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, unbounded: bool,
+) -> None:
+    from types import SimpleNamespace
+    from vip_fvs import cli
+    from vip_fvs.real_source_probe import DEFAULT_PROBE_TIMEOUT_SECONDS
+
+    authorization = SimpleNamespace(
+        source_sha256="a" * 64, authorization_id="authorization-test",
+        source_revision_id="revision-test", selected_stream_index=0,
+    )
+    snapshot = SimpleNamespace(
+        snapshot_path=tmp_path / "snapshot.mp4", sha256="a" * 64,
+        source_locator=str((tmp_path / "source.mp4").absolute()),
+        authorization_id="authorization-test", source_revision_id="revision-test",
+    )
+    runtime = SimpleNamespace(semantic_space=SimpleNamespace(
+        model_identity="model", frozen_revision="revision", weights_sha256="b" * 64,
+    ))
+    monkeypatch.setattr("vip_fvs.pilot_authorization.load_pilot_authorization", lambda _path: authorization)
+    monkeypatch.setattr("vip_fvs.pilot_authorization.require_prepare_authorization", lambda *a, **k: None)
+    store_calls = []
+    monkeypatch.setattr("vip_fvs.source_snapshot.SourceSnapshotStore", lambda *a, **kwargs: SimpleNamespace(
+        capture=lambda *a, **k: store_calls.append("capture"),
+        load_verified_snapshot=lambda snapshot_id: store_calls.append(("load", snapshot_id)) or snapshot,
+    ))
+    monkeypatch.setattr(cli, "_real_runtime", lambda _args: runtime)
+    monkeypatch.setattr("persistent_local_index.model_space.semantic_space_id", lambda _space: "space-test")
+
+    class CapturedRequest(Exception):
+        pass
+
+    observed = {}
+
+    def capture_request(request):
+        observed["request"] = request
+        raise CapturedRequest
+
+    monkeypatch.setattr(cli, "prepare_real_source", capture_request)
+    args = cli._parser().parse_args([
+        "prepare-real", "--source", str(tmp_path / "source.mp4"), "--query", "query",
+        "--index-root", str(tmp_path / "index"), "--output-root", str(tmp_path / "out"),
+        "--run-dir", str(tmp_path / "run"), "--source-revision-id", "revision-test",
+        "--attempt-id", "attempt-test", "--pilot-authorization", str(tmp_path / "auth.json"),
+        "--model-root", str(tmp_path / "model"), "--model-identity", "model",
+        "--model-revision", "revision", "--weights-sha256", "b" * 64,
+        "--probe-executable", "/usr/bin/ffprobe", "--source-snapshot-root", str(tmp_path / "snapshots"),
+        "--preverified-snapshot-id", "1" * 32,
+        "--max-source-bytes", "1000000", "--max-store-bytes", "2000000",
+        *( ["--allow-unbounded-local-pilot"] if unbounded else [] ),
+    ])
+    with pytest.raises(CapturedRequest):
+        cli._prepare_real(args)
+    assert observed["request"].probe_timeout_seconds == (
+        None if unbounded else DEFAULT_PROBE_TIMEOUT_SECONDS
+    )
+    assert observed["request"].preverified_snapshot is snapshot
+    assert store_calls == [("load", "1" * 32)]
+
+
+def test_unbounded_local_pilot_requires_reused_snapshot_id(tmp_path: Path) -> None:
+    from vip_fvs import cli
+
+    args = cli._parser().parse_args([
+        "prepare-real", "--source", str(tmp_path / "source.mp4"), "--query", "query",
+        "--index-root", str(tmp_path / "index"), "--output-root", str(tmp_path / "out"),
+        "--run-dir", str(tmp_path / "run"), "--source-revision-id", "revision-test",
+        "--attempt-id", "attempt-test", "--pilot-authorization", str(tmp_path / "auth.json"),
+        "--model-root", str(tmp_path / "model"), "--model-identity", "model",
+        "--model-revision", "revision", "--weights-sha256", "b" * 64,
+        "--probe-executable", "/usr/bin/ffprobe", "--source-snapshot-root", str(tmp_path / "snapshots"),
+        "--max-source-bytes", "1000000", "--max-store-bytes", "2000000",
+        "--allow-unbounded-local-pilot",
+    ])
+    with pytest.raises(SystemExit, match="UNBOUNDED_LOCAL_PILOT_REQUIRES_PREVERIFIED_SNAPSHOT_ID"):
+        cli._prepare_real(args)
+
+
+def test_unbounded_local_pilot_help_requires_manual_cancellation_without_outer_timeout() -> None:
+    import argparse
+    from vip_fvs import cli
+
+    parser = cli._parser()
+    subparsers = next(action for action in parser._actions if isinstance(action, argparse._SubParsersAction))
+    help_text = " ".join(subparsers.choices["prepare-real"].format_help().split())
+    assert "interactive foreground terminal" in help_text
+    assert "without an enclosing timeout" in help_text
+    assert "Ctrl-C" in help_text
+
+
 def test_checked_synthetic_attestation_cannot_admit_real_index_cli_before_runtime(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str],
 ) -> None:
