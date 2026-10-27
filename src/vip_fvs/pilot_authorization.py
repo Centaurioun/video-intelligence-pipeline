@@ -10,6 +10,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 import hashlib
 import json
+import re
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Mapping
@@ -40,6 +41,7 @@ _SHA256 = 64
 _REQUIRED_STAGES = frozenset({"decode", "embed", "index"})
 _CORPUS_REF_FIELD = "corpus_separation_ref"
 _AUTHORIZATION_V2 = "vip_fvs.pilot_authorization.v2"
+_RFC3339_DATETIME = re.compile(r"^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\.[0-9]+)?(?:Z|[+-][0-9]{2}:[0-9]{2})$")
 
 
 def _fail(reason: str) -> PilotAuthorizationError:
@@ -134,9 +136,22 @@ class PilotAuthorization:
                 raise _fail("PILOT_AUTHORIZATION_SCHEMA_INVALID")
             from .corpus_separation import parse_reference
             object.__setattr__(self, "corpus_separation_ref", parse_reference(self.corpus_separation_ref))
+        for name in ("authorization_id", "source_revision_id", "model_identity", "semantic_space_id"):
+            value = getattr(self, name)
+            if value is not None and (not isinstance(value, str) or not value.strip()):
+                raise _fail(f"PILOT_AUTHORIZATION_{name.upper()}_INVALID")
+        if self.expires_at is not None:
+            if not isinstance(self.expires_at, str) or not _RFC3339_DATETIME.fullmatch(self.expires_at):
+                raise _fail("PILOT_AUTHORIZATION_EXPIRY_INVALID")
+            try:
+                expiry = datetime.fromisoformat(self.expires_at.replace("Z", "+00:00"))
+            except ValueError as exc:
+                raise _fail("PILOT_AUTHORIZATION_EXPIRY_INVALID") from exc
+            if expiry.tzinfo is None or expiry.utcoffset() is None:
+                raise _fail("PILOT_AUTHORIZATION_EXPIRY_INVALID")
         if self.local_only is not None and self.local_only is not True:
             raise _fail("PILOT_AUTHORIZATION_LOCAL_ONLY_REQUIRED")
-        if self.selected_stream_index is not None and (isinstance(self.selected_stream_index, bool) or self.selected_stream_index < 0):
+        if self.selected_stream_index is not None and (type(self.selected_stream_index) is not int or self.selected_stream_index < 0):
             raise _fail("PILOT_AUTHORIZATION_STREAM_INVALID")
 
 

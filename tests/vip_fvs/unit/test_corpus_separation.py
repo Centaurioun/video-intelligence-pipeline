@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 
 import pytest
+from jsonschema import Draft202012Validator
 
 from vip_fvs import corpus_separation as cs
 from gate0.identity import opaque_id
@@ -170,6 +171,27 @@ def test_option_r_reference_is_closed_and_duplicate_json_keys_refuse() -> None:
         cs.parse_json(b'{ "a":1}')
 
 
+def test_reference_and_evidence_schema_instances_match_parser_shape() -> None:
+    schema_dir = Path(__file__).resolve().parents[3] / "schemas" / "vip_fvs"
+    ref_schema = json.loads((schema_dir / "corpus_separation_ref.v1.json").read_text())
+    evidence_schema = json.loads((schema_dir / "corpus_separation_evidence.v1.json").read_text())
+    Draft202012Validator.check_schema(ref_schema)
+    Draft202012Validator.check_schema(evidence_schema)
+    reference = _ref()
+    evidence = _fixture()
+    assert not list(Draft202012Validator(ref_schema).iter_errors(reference))
+    assert not list(Draft202012Validator(evidence_schema).iter_errors(evidence))
+    assert cs.parse_reference(reference) == reference
+    assert _verify(evidence, {"source_revision_id": "candidate-c", "source_sha256": "d" * 64})
+    malformed_ref = {**reference, "artifact_id": " "}
+    assert list(Draft202012Validator(ref_schema).iter_errors(malformed_ref))
+    with pytest.raises(cs.CorpusSeparationError, match="DECLARATION_INVALID"):
+        cs.parse_reference(malformed_ref)
+    malformed_evidence = _fixture()
+    malformed_evidence["relation_inventory"]["nodes"] = [["nested"]]
+    assert list(Draft202012Validator(evidence_schema).iter_errors(malformed_evidence))
+
+
 def test_v2_authorization_must_bind_exact_option_r_reference() -> None:
     evidence = _fixture()
     authorization = {"schema_version": "vip_fvs.pilot_authorization.v2",
@@ -260,6 +282,74 @@ def test_attestation_tampering_and_changed_time_are_distinguished() -> None:
         cs.validate_attestation(first)
 
 
+@pytest.mark.parametrize("missing", [
+    "declared_universe_digest", "declared_node_count", "claimed_coverage_status", "method_ref",
+])
+def test_attestation_missing_coverage_projection_key_is_stable_refusal(missing: str) -> None:
+    attestation = _verify(_fixture(), {"source_revision_id": "candidate-c", "source_sha256": "d" * 64})
+    attestation["candidate_relation_coverage"].pop(missing)
+    body = dict(attestation)
+    body.pop("attestation_digest")
+    attestation["attestation_digest"] = _digest(body)
+    with pytest.raises(cs.CorpusSeparationError, match="ATTESTATION_DIGEST_MISMATCH"):
+        cs.validate_attestation(attestation)
+
+
+@pytest.mark.parametrize(("field", "value"), [
+    ("declared_universe_digest", ["nested"]),
+    ("declared_node_count", True),
+    ("claimed_coverage_status", {"nested": True}),
+    ("method_ref", ["nested"]),
+])
+def test_attestation_wrong_coverage_types_are_stable_refusals(field: str, value: object) -> None:
+    attestation = _verify(_fixture(), {"source_revision_id": "candidate-c", "source_sha256": "d" * 64})
+    attestation["candidate_relation_coverage"][field] = value
+    body = dict(attestation)
+    body.pop("attestation_digest")
+    attestation["attestation_digest"] = _digest(body)
+    with pytest.raises(cs.CorpusSeparationError, match="ATTESTATION_DIGEST_MISMATCH"):
+        cs.validate_attestation(attestation)
+
+
+@pytest.mark.parametrize(
+    ("path", "replacement", "refusal"),
+    [
+        (("relation_inventory", "nodes"), [["nested"]], "EVIDENCE_INCOMPLETE"),
+        (("relation_inventory", "edges"), [[{"nested": "node"}, "eval-a"]], "EVIDENCE_INCOMPLETE"),
+        (("candidate_relation", "nodes"), [["nested"]], "RELATION_COVERAGE_UNVERIFIED"),
+        (("candidate_relation", "edges"), [[{"nested": "node"}, "candidate-c"]], "RELATION_COVERAGE_UNVERIFIED"),
+    ],
+)
+def test_nested_json_graph_values_refuse_without_leaking_typeerror(
+    path: tuple[str, str], replacement: list[object], refusal: str,
+) -> None:
+    evidence = _fixture()
+    evidence[path[0]][path[1]] = replacement
+    if path == ("relation_inventory", "edges"):
+        rel = evidence["relation_inventory"]
+        rel["digest"] = _digest({"nodes": rel["nodes"], "edges": rel["edges"]})
+    with pytest.raises(cs.CorpusSeparationError, match=refusal):
+        _verify(evidence, {"source_revision_id": "candidate-c", "source_sha256": "d" * 64})
+
+
+def test_nested_membership_values_and_boolean_counts_refuse() -> None:
+    evidence = _fixture()
+    evidence["evaluation_membership"]["revision_ids"] = [["eval-a"]]
+    with pytest.raises(cs.CorpusSeparationError, match="EVIDENCE_INCOMPLETE"):
+        _verify(evidence, {"source_revision_id": "candidate-c", "source_sha256": "d" * 64})
+
+    evidence = _fixture()
+    component_id = opaque_id("component", ("eval-a",))
+    evidence["split"]["allocations"][component_id] = ["EVALUATION"]
+    with pytest.raises(cs.CorpusSeparationError, match="EVIDENCE_INCOMPLETE"):
+        _verify(evidence, {"source_revision_id": "candidate-c", "source_sha256": "d" * 64})
+
+    evidence = _fixture()
+    evidence["evaluation_membership"]["count"] = True
+    with pytest.raises(cs.CorpusSeparationError, match="EVIDENCE_INCOMPLETE"):
+        _verify(evidence, {"source_revision_id": "candidate-c", "source_sha256": "d" * 64})
+
+
 def test_resolver_rejects_escape_and_symlink(tmp_path: Path) -> None:
     root = tmp_path / "root"; root.mkdir()
     outside = tmp_path / "outside.json"; outside.write_text("{}", encoding="utf-8")
@@ -295,6 +385,37 @@ def test_configured_root_resolver_checks_canonical_metadata_digest(tmp_path: Pat
     ref["canonical_content_sha256"] = hashlib.sha256(noncanonical_bytes).hexdigest()
     with pytest.raises(cs.CorpusSeparationError, match="DECLARATION_INVALID"):
         cs.load_referenced_metadata(ref, {"synthetic-root": root}, "noncanonical.json", protected_roots=(protected,))
+
+
+def test_metadata_root_failures_size_bound_and_in_root_hardlink(tmp_path: Path) -> None:
+    root = tmp_path / "root"
+    root.mkdir()
+    protected = tmp_path / "protected"
+    protected.mkdir()
+    evidence = _fixture()
+    metadata = root / "evidence.json"
+    raw = cs.canonical_bytes(evidence)
+    metadata.write_bytes(raw)
+    ref = _ref()
+    ref["canonical_content_sha256"] = hashlib.sha256(raw).hexdigest()
+    alias = root / "alias.json"
+    alias.hardlink_to(metadata)
+    _, loaded = cs.load_referenced_metadata(ref, {"synthetic-root": root}, "alias.json", protected_roots=(protected,))
+    assert loaded == evidence
+
+    with pytest.raises(cs.CorpusSeparationError, match="EVIDENCE_INCOMPLETE"):
+        cs.load_referenced_metadata(ref, {"synthetic-root": root}, "evidence.json", protected_roots=())
+
+    regular_file = tmp_path / "not-a-directory"
+    regular_file.write_bytes(b"synthetic")
+    with pytest.raises(cs.CorpusSeparationError, match="EVIDENCE_INCOMPLETE"):
+        cs.load_referenced_metadata(ref, {"synthetic-root": regular_file}, "evidence.json", protected_roots=(protected,))
+
+    oversized = root / "oversized.json"
+    oversized.write_bytes(b" " * (4 * 1024 * 1024 + 1))
+    ref["canonical_content_sha256"] = hashlib.sha256(oversized.read_bytes()).hexdigest()
+    with pytest.raises(cs.CorpusSeparationError, match="EVIDENCE_INCOMPLETE"):
+        cs.load_referenced_metadata(ref, {"synthetic-root": root}, "oversized.json", protected_roots=(protected,))
 
 
 def test_path_replacement_after_resolution_cannot_swap_the_opened_root(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

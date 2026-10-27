@@ -245,13 +245,27 @@ def _attestation_digest(value: Mapping[str, Any]) -> str:
 def validate_attestation(attestation: Mapping[str, Any]) -> None:
     if not isinstance(attestation, Mapping) or set(attestation) != _ATTESTATION_FIELDS or attestation.get("schema_version") != "vip_fvs.corpus_separation_attestation.v1":
         raise _refuse("ATTESTATION_DIGEST_MISMATCH")
-    if attestation.get("attestation_digest") != _attestation_digest(attestation):
+    try:
+        expected_digest = _attestation_digest(attestation)
+    except CorpusSeparationError as exc:
+        raise _refuse("ATTESTATION_DIGEST_MISMATCH") from exc
+    if attestation.get("attestation_digest") != expected_digest:
         raise _refuse("ATTESTATION_DIGEST_MISMATCH")
     if not set(_ATTESTATION_INPUT_KEYS).issubset(attestation):
         raise _refuse("ATTESTATION_DIGEST_MISMATCH")
     projection = {key: attestation[key] for key in _ATTESTATION_INPUT_KEYS}
     coverage = attestation.get("candidate_relation_coverage")
-    if not isinstance(coverage, Mapping):
+    projection_keys = {"declared_universe_digest", "declared_node_count", "claimed_coverage_status", "method_ref"}
+    coverage_keys = projection_keys | {"verified_coverage_status"}
+    if not isinstance(coverage, Mapping) or set(coverage) != coverage_keys:
+        raise _refuse("ATTESTATION_DIGEST_MISMATCH")
+    if (not _sha(coverage.get("declared_universe_digest"))
+            or isinstance(coverage.get("declared_node_count"), bool)
+            or not isinstance(coverage.get("declared_node_count"), int)
+            or coverage["declared_node_count"] < 0
+            or coverage.get("claimed_coverage_status") != "COMPLETE"
+            or not _id(coverage.get("method_ref"))
+            or coverage.get("verified_coverage_status") != "VERIFIED_SYNTHETIC"):
         raise _refuse("ATTESTATION_DIGEST_MISMATCH")
     projection["candidate_relation_coverage"] = {key: coverage[key] for key in ("declared_universe_digest", "declared_node_count", "claimed_coverage_status", "method_ref")}
     if attestation.get("deterministic_input_digest") != _digest(projection):
@@ -351,6 +365,8 @@ def verify_synthetic(
     rel = evidence.get("relation_inventory")
     _require(isinstance(rel, Mapping) and isinstance(rel.get("nodes"), list) and isinstance(rel.get("edges"), list), "EVIDENCE_INCOMPLETE")
     _require(set(rel) == {"nodes", "edges", "digest", "run_id", "producer_id"}, "DECLARATION_INVALID")
+    _require(all(_id(node) for node in rel["nodes"]) and len(rel["nodes"]) == len(set(rel["nodes"])), "EVIDENCE_INCOMPLETE")
+    _require(all(isinstance(edge, list) and len(edge) == 2 and all(_id(node) for node in edge) for edge in rel["edges"]), "EVIDENCE_INCOMPLETE")
     _require(set(rel["nodes"]) == set(ids) and rel.get("digest") == _digest({"nodes": rel["nodes"], "edges": rel["edges"]}), "EVIDENCE_INCOMPLETE")
     try:
         components = relation_components(ids, [tuple(edge) for edge in rel["edges"]])
@@ -369,6 +385,7 @@ def verify_synthetic(
     role_ids = {"EVALUATION": set(), "DEVELOPMENT": set()}
     for revision, component_id in comp_id_for.items():
         role = allocations.get(component_id)
+        _require(isinstance(role, str), "EVIDENCE_INCOMPLETE")
         _require(role in role_ids, "EVIDENCE_INCOMPLETE")
         role_ids[role].add(revision)
     _require(role_ids["EVALUATION"] and role_ids["DEVELOPMENT"] and role_ids["EVALUATION"].isdisjoint(role_ids["DEVELOPMENT"]), "EVIDENCE_INCOMPLETE")
@@ -379,7 +396,9 @@ def verify_synthetic(
         _require(isinstance(membership, Mapping) and isinstance(membership.get("revision_ids"), list), "EVIDENCE_INCOMPLETE")
         _require(set(membership) == {"revision_ids", "count", "run_id", "producer_id"}, "DECLARATION_INVALID")
         values = membership["revision_ids"]
-        _require(len(values) == len(set(values)) and set(values) == role_ids[role] and membership.get("count") == len(values), "EVIDENCE_INCOMPLETE")
+        _require(all(_id(value) for value in values), "EVIDENCE_INCOMPLETE")
+        _require(len(values) == len(set(values)) and set(values) == role_ids[role]
+                 and type(membership.get("count")) is int and membership["count"] == len(values), "EVIDENCE_INCOMPLETE")
 
     labels = evidence.get("label_version_refs")
     rights = evidence.get("policy_rights_refs")
@@ -395,8 +414,11 @@ def verify_synthetic(
              and candidate_relation.get("split_digest") == _digest(split)
              and candidate_relation.get("gate0_relation_digest") == rel["digest"], "RELATION_COVERAGE_UNVERIFIED")
     cr_nodes, cr_edges = candidate_relation.get("nodes"), candidate_relation.get("edges")
-    _require(isinstance(cr_nodes, list) and isinstance(cr_edges, list) and len(cr_nodes) == len(set(cr_nodes)) and set(cr_nodes).issuperset(set(ids) | {candidate["revision_id"]}), "RELATION_COVERAGE_UNVERIFIED")
-    _require(all(isinstance(edge, list) and len(edge) == 2 and set(edge).issubset(set(cr_nodes)) for edge in cr_edges), "RELATION_COVERAGE_UNVERIFIED")
+    _require(isinstance(cr_nodes, list) and isinstance(cr_edges, list), "RELATION_COVERAGE_UNVERIFIED")
+    _require(all(_id(node) for node in cr_nodes) and len(cr_nodes) == len(set(cr_nodes)), "RELATION_COVERAGE_UNVERIFIED")
+    _require(all(isinstance(edge, list) and len(edge) == 2 and all(_id(node) for node in edge) for edge in cr_edges), "RELATION_COVERAGE_UNVERIFIED")
+    _require(set(cr_nodes).issuperset(set(ids) | {candidate["revision_id"]}), "RELATION_COVERAGE_UNVERIFIED")
+    _require(all(set(edge).issubset(set(cr_nodes)) for edge in cr_edges), "RELATION_COVERAGE_UNVERIFIED")
     for row in inventory:
         if row["status"] == "INCLUDED" and row["source_sha256"] == candidate["source_sha256"]:
             raise _refuse("DIGEST_COLLISION")

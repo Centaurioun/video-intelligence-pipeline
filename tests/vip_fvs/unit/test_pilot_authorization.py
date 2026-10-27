@@ -13,8 +13,62 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
+from jsonschema import Draft202012Validator, FormatChecker
 
 from vip_fvs import coordinator, local_semantic, pilot_authorization
+
+
+def test_authorization_schema_rejects_partial_v2_extension(tmp_path: Path) -> None:
+    schema_path = Path(__file__).resolve().parents[3] / "schemas" / "vip_fvs" / "pilot_authorization.v2.json"
+    schema = json.loads(schema_path.read_text(encoding="utf-8"))
+    Draft202012Validator.check_schema(schema)
+    validator = Draft202012Validator(schema, format_checker=FormatChecker())
+
+    path, legacy = _write_authorization(tmp_path)
+    assert validator.is_valid(legacy)
+    assert pilot_authorization.load_pilot_authorization(path)
+
+    partial_v2 = {**legacy, "schema_version": "vip_fvs.pilot_authorization.v2"}
+    path.write_text(json.dumps(partial_v2), encoding="utf-8")
+    assert not validator.is_valid(partial_v2)
+    with pytest.raises(pilot_authorization.PilotAuthorizationError, match="SCHEMA_INVALID"):
+        pilot_authorization.load_pilot_authorization(path)
+
+
+@pytest.mark.parametrize(("field", "value", "reason"), [
+    ("authorization_id", 7, "AUTHORIZATION_ID_INVALID"),
+    ("source_revision_id", [], "SOURCE_REVISION_ID_INVALID"),
+    ("model_identity", {"nested": True}, "MODEL_IDENTITY_INVALID"),
+    ("semantic_space_id", False, "SEMANTIC_SPACE_ID_INVALID"),
+    ("selected_stream_index", 1.5, "STREAM_INVALID"),
+    ("source_revision_id", " ", "SOURCE_REVISION_ID_INVALID"),
+    ("expires_at", "not-a-date", "EXPIRY_INVALID"),
+    ("expires_at", "2099-01-01T00:00+00:00", "EXPIRY_INVALID"),
+])
+def test_prepare_authorization_parser_rejects_schema_invalid_field_types(
+    tmp_path: Path, field: str, value: object, reason: str,
+) -> None:
+    payload = _authorization_payload(tmp_path)
+    payload.update({
+        "authorization_id": "auth:type-check", "source_revision_id": "revision:type-check",
+        "query_digest": "1" * 64, "semantic_space_id": "2" * 64,
+        "model_identity": "model:type-check", "index_digest": "3" * 64,
+        "local_only": True, "expires_at": "2099-01-01T00:00:00+00:00",
+        "revoked": False, "selected_stream_index": 0,
+        "policy_digest": "4" * 64, "scope_digest": "5" * 64,
+    })
+    payload[field] = value
+    payload["record_digest"] = hashlib.sha256(
+        json.dumps({key: item for key, item in payload.items() if key != "record_digest"},
+                   sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode()
+    ).hexdigest()
+    schema_path = Path(__file__).resolve().parents[3] / "schemas" / "vip_fvs" / "pilot_authorization.v2.json"
+    schema = json.loads(schema_path.read_text(encoding="utf-8"))
+    assert not Draft202012Validator(schema, format_checker=FormatChecker()).is_valid(payload)
+    path = tmp_path / "typed-authorization.json"
+    path.write_text(json.dumps(payload), encoding="utf-8")
+    with pytest.raises(pilot_authorization.PilotAuthorizationError, match=reason):
+        pilot_authorization.load_pilot_authorization(path)
 
 
 def _authorization_payload(tmp_path: Path, *, source: Path | None = None) -> dict[str, object]:
@@ -190,12 +244,21 @@ def test_revoked_or_expired_authorization_fails_before_source_content_hash(
 ) -> None:
     payload = _authorization_payload(tmp_path)
     payload.update({
+        "schema_version": "vip_fvs.pilot_authorization.v2",
         "authorization_id": "auth:lifecycle-test", "source_revision_id": "revision:lifecycle-test",
         "query_digest": "1" * 64, "semantic_space_id": "2" * 64,
         "model_identity": "model:lifecycle-test", "index_digest": "3" * 64,
         "local_only": True, "expires_at": "2099-01-01T00:00:00+00:00",
         "revoked": False, "selected_stream_index": 0,
         "policy_digest": "4" * 64, "scope_digest": "5" * 64,
+        "corpus_separation_ref": {
+            "schema_version": "vip_fvs.corpus_separation_ref.v1",
+            "artifact_id": "synthetic:untrusted-evidence",
+            "artifact_schema_version": "vip_fvs.corpus_separation_evidence.v1",
+            "canonical_content_sha256": "6" * 64,
+            "authorized_root_id": "synthetic-root",
+            "issuer_policy_ref": "synthetic-policy:v1",
+        },
         "allowed_stages": ["decode", "embed", "index", "probe", "retrieve", "refine"],
     })
     payload.update(changes)
