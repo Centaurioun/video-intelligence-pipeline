@@ -5,6 +5,7 @@ import hashlib
 import importlib
 import json
 from pathlib import Path
+import sys
 from types import SimpleNamespace
 
 import pytest
@@ -212,3 +213,57 @@ def test_failed_and_deferred_operations_remain_explicit_and_resumable(tmp_path):
     assert any(item.state == "DEFERRED" for item in observed.operations)
     observed.run(lambda entry: "INDEXED", lambda _: None)
     assert all(item.state == "COMPLETE" for item in observed.operations)
+
+
+def _admission_fixture():
+    unit_path = str(Path(__file__).resolve().parents[1] / "unit")
+    inserted = unit_path not in sys.path
+    if inserted:
+        sys.path.insert(0, unit_path)
+    try:
+        p2_fixture = importlib.import_module("test_corpus_admission")
+        return p2_fixture._valid_synthetic_attestation()
+    finally:
+        if inserted:
+            sys.path.remove(unit_path)
+
+
+def test_opt_in_resume_refuses_stale_batch_before_journal_creation(tmp_path):
+    recovery = api()
+    attestation, authorization = _admission_fixture()
+    source = tmp_path / "candidate.bin"
+    source.write_bytes(b"stale bytes")
+    old = Manifest("old", Entry("removed", "a" * 64, "old-revision"))
+    current = Manifest("new", Entry(str(source), "d" * 64, "candidate-c"))
+    journal_path = tmp_path / "journal.json"
+    with pytest.raises(ValueError, match="CORPUS_SEPARATION_"):
+        recovery.start_or_resume(
+            journal_path, old, current, generation_id="g", space_id="s",
+            synthetic_attestations=(attestation,), synthetic_authorizations=(authorization,),
+            authorize_source=lambda _entry: True, preflight_output_root=tmp_path / "index",
+        )
+    assert not journal_path.exists()
+    assert not (tmp_path / "index").exists()
+
+
+def test_opt_in_replay_rechecks_digest_before_journal_or_callbacks(tmp_path, monkeypatch):
+    recovery = api()
+    attestation, authorization = _admission_fixture()
+    source = tmp_path / "candidate.bin"
+    source.write_bytes(b"fixture")
+    old = Manifest("old", Entry("removed", "a" * 64, "old-revision"))
+    current = Manifest("new", Entry(str(source), "d" * 64, "candidate-c"))
+    monkeypatch.setattr("vip_fvs.multi_source_index._digest_file", lambda _path: "d" * 64)
+    kwargs = dict(
+        generation_id="g", space_id="s", synthetic_attestations=(attestation,),
+        synthetic_authorizations=(authorization,), authorize_source=lambda _entry: True,
+        preflight_output_root=tmp_path / "index",
+    )
+    journal = recovery.start_or_resume(tmp_path / "journal.json", old, current, **kwargs)
+    before = journal.path.read_bytes()
+    monkeypatch.setattr("vip_fvs.multi_source_index._digest_file", lambda _path: "f" * 64)
+    calls = []
+    with pytest.raises(ValueError, match="CORPUS_SEPARATION_"):
+        journal.run(lambda _entry: calls.append("index"), lambda _locator: calls.append("remove"))
+    assert calls == []
+    assert journal.path.read_bytes() == before

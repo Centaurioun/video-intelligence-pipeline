@@ -7,8 +7,10 @@ loading a model or invoking a media decoder.
 from __future__ import annotations
 
 import hashlib
+import importlib
 import os
 from pathlib import Path
+import sys
 from types import SimpleNamespace
 
 import numpy as np
@@ -127,6 +129,72 @@ def test_multi_source_index_requires_explicit_authorizer_before_source_read_or_i
     result = _invoke(_manifest((entry,)), engine, tmp_path / "index", lambda _entry: False)
     assert not [call for call in engine.calls if call[0] == "index"]
     assert result.results[0].disposition in {"REFUSED", "FAILED"}
+
+
+def _admission_fixture():
+    # Frozen synthetic P1 fixture; never represents real admission.
+    unit_path = str(Path(__file__).resolve().parents[1] / "unit")
+    inserted = unit_path not in sys.path
+    if inserted:
+        sys.path.insert(0, unit_path)
+    try:
+        p2_fixture = importlib.import_module("test_corpus_admission")
+        return p2_fixture._valid_synthetic_attestation()
+    finally:
+        if inserted:
+            sys.path.remove(unit_path)
+
+
+def test_opt_in_preflight_rejects_late_binding_before_spec_source_read_or_index(tmp_path: Path, monkeypatch):
+    from vip_fvs import multi_source_index as module
+    attestation, authorization = _admission_fixture()
+    first, second = tmp_path / "first.bin", tmp_path / "second.bin"
+    first.write_bytes(b"first")
+    second.write_bytes(b"second")
+    entry_type = type(_entry(first, "candidate-c", b"first"))
+    entries = (entry_type(
+        revision_id="candidate-c", content_id="content-c", source_path=first,
+        source_sha256="d" * 64, selected_stream_index=0, selection_source="generated-fixture",
+        inventory_digest="1" * 64, policy_decision_ref="discovery-policy-fixture", custody_state="PRESERVED",
+    ), entry_type(
+        revision_id="rev-second", content_id="content-second", source_path=second,
+        source_sha256="e" * 64, selected_stream_index=0, selection_source="generated-fixture",
+        inventory_digest="1" * 64, policy_decision_ref="discovery-policy-fixture", custody_state="PRESERVED",
+    ))
+    engine = _Engine()
+    reads = []
+    monkeypatch.setattr(module, "_digest_file", lambda path: reads.append(path) or "0" * 64)
+    with pytest.raises(ValueError, match="CORPUS_SEPARATION_"):
+        module.index_multi_source_manifest(
+            _manifest(entries), index_root=tmp_path / "index", engine=engine, semantic_space=object(),
+            image_embedder=lambda paths: None, authorize_source=lambda _entry: True,
+            synthetic_attestations=(attestation, attestation),
+            synthetic_authorizations=(authorization, authorization),
+        )
+    assert engine.calls == []
+    assert reads == []
+
+
+def test_opt_in_preflight_digest_checks_whole_batch_before_engine_spec(tmp_path: Path):
+    from vip_fvs import multi_source_index as module
+    attestation, authorization = _admission_fixture()
+    source = tmp_path / "candidate.bin"
+    source.write_bytes(b"changed since synthetic evidence")
+    entry = type(_entry(source, "candidate-c", b"unused"))(
+        revision_id="candidate-c", content_id="content-c", source_path=source,
+        source_sha256="d" * 64, selected_stream_index=0, selection_source="generated-fixture",
+        inventory_digest="1" * 64, policy_decision_ref="discovery-policy-fixture", custody_state="PRESERVED",
+    )
+    manifest = _manifest((entry,))
+    engine = _Engine()
+    with pytest.raises(ValueError, match="CORPUS_SEPARATION_"):
+        module.index_multi_source_manifest(
+            manifest, index_root=tmp_path / "index", engine=engine, semantic_space=object(),
+            image_embedder=lambda paths: None, authorize_source=lambda _entry: True,
+            synthetic_attestations=(attestation,), synthetic_authorizations=(authorization,),
+        )
+    assert engine.calls == []
+    assert not (tmp_path / "index").exists()
 
 
 def test_source_digest_change_refuses_that_entry_without_touching_unrelated_complete_entries(tmp_path: Path):
