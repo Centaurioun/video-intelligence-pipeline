@@ -10,6 +10,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 import hashlib
 import json
+import math
 from pathlib import Path
 import re
 import subprocess
@@ -123,7 +124,7 @@ def probe_real_source(
     source_path: str | Path,
     *,
     executable: str | Path,
-    timeout_seconds: float = DEFAULT_PROBE_TIMEOUT_SECONDS,
+    timeout_seconds: float | None = DEFAULT_PROBE_TIMEOUT_SECONDS,
     selected_stream_index: int | None = None,
     source_revision_id: str,
     policy_identity: str,
@@ -154,8 +155,14 @@ def probe_real_source(
         raise _refusal("SOURCE_REVISION_REQUIRED")
     if not isinstance(policy_identity, str) or not policy_identity.strip():
         raise _refusal("POLICY_IDENTITY_REQUIRED")
-    if timeout_seconds <= 0:
-        raise _refusal("INVALID_PROBE_TIMEOUT")
+    if timeout_seconds is not None:
+        valid_timeout = False
+        if type(timeout_seconds) is int:
+            valid_timeout = timeout_seconds > 0
+        elif type(timeout_seconds) is float:
+            valid_timeout = math.isfinite(timeout_seconds) and timeout_seconds > 0
+        if not valid_timeout:
+            raise _refusal("INVALID_PROBE_TIMEOUT")
 
     before, source_digest = _read_source(path)
     # Stream metadata alone cannot support a source-native interval.  Request

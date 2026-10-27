@@ -322,12 +322,14 @@ def test_service_passes_explicit_probe_executable(tmp_path, monkeypatch):
         source_path=source, query="target phrase", authorization=_auth(source, tmp_path / "index", tmp_path / "out", runtime), runtime=runtime,
         index_root=tmp_path / "index", output_root=tmp_path / "out", run_dir=tmp_path / "run",
         source_revision_id="rev-generated-1", attempt_id="attempt-1", probe_executable=Path("/opt/tools/ffprobe"),
+        probe_timeout_seconds=None,
         model_root=tmp_path / "model", source_snapshot_root=tmp_path / "snapshot-store",
         max_source_bytes=1_000_000, max_store_bytes=2_000_000,
     )
     with pytest.raises(RealSourcePreparationRefusal, match="NO_SEMANTIC_MATCH"):
         prepare_real_source(request)
     assert observed["executable"] == Path("/opt/tools/ffprobe")
+    assert observed["timeout_seconds"] is None
 
 
 def test_service_rejects_retrieval_space_mismatch(tmp_path, monkeypatch):

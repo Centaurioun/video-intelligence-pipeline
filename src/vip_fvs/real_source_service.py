@@ -25,7 +25,8 @@ from .corpus_admission import (AdmissionBinding, CorpusAdmissionError,
                                SyntheticPreflightContext, require_synthetic_preflight)
 from .local_semantic import CheckedLocalSemanticRuntime, retrieve_local_semantic
 from persistent_local_index.model_space import semantic_space_id
-from .real_source_probe import RealSourceProbeBinding, assert_source_unchanged, probe_real_source
+from .real_source_probe import (DEFAULT_PROBE_TIMEOUT_SECONDS, RealSourceProbeBinding,
+                                assert_source_unchanged, probe_real_source)
 from .refinement_adapter import refine_retrieval_candidate
 from .review_bundle import ReviewBundle, save_review_bundle
 from .source_snapshot import SourceSnapshotStore, VerifiedSourceSnapshot
@@ -57,6 +58,9 @@ class RealSourceRequest:
     # The measured probe boundary deliberately does not resolve PATH.  Callers
     # must provide the executable identity (and may inject a runner in tests).
     probe_executable: Path = Path("/usr/bin/ffprobe")
+    # `None` is reserved for the explicit local-pilot CLI opt-in. Ordinary
+    # service callers retain the finite FFprobe deadline.
+    probe_timeout_seconds: float | None = DEFAULT_PROBE_TIMEOUT_SECONDS
     probe_runner: Any = None
     # Optional explicit adapter seam for deterministic generated-fixture tests.
     refinement_adapter: Any = None
@@ -522,6 +526,7 @@ def prepare_real_source(request: RealSourceRequest) -> RealSourcePreparationResu
             source_revision_id=request.source_revision_id, policy_identity=request.policy_identity,
             run_dir=request.run_dir,
             executable=request.probe_executable, runner=request.probe_runner,
+            timeout_seconds=request.probe_timeout_seconds,
         )
         if (probe.source_path != snapshot.snapshot_path
                 or probe.source_sha256 != snapshot.sha256

@@ -115,6 +115,51 @@ def test_probe_default_timeout_matches_authorized_per_command_ceiling(tmp_path, 
     assert calls[0]["timeout"] == 600
 
 
+def test_probe_explicit_none_disables_only_the_subprocess_deadline(tmp_path, monkeypatch):
+    source = _source(tmp_path)
+    calls: list[dict[str, object]] = []
+
+    def fake_run(argv, **kwargs):
+        calls.append({"argv": argv, **kwargs})
+        return _completed(_probe_json(_video()))
+
+    monkeypatch.setattr("vip_fvs.real_source_probe.subprocess.run", fake_run)
+    probe_real_source(
+        source,
+        executable=tmp_path / "ffprobe-test-double",
+        timeout_seconds=None,
+        source_revision_id="rev-synthetic-unbounded-probe",
+        policy_identity="policy-synthetic-unbounded-probe",
+        run_dir=tmp_path / "run",
+    )
+
+    assert len(calls) == 1
+    assert calls[0]["timeout"] is None
+
+
+def test_probe_manual_cancellation_publishes_no_evidence_and_preserves_source(tmp_path):
+    source = _source(tmp_path)
+    before = source.read_bytes()
+    run_dir = tmp_path / "run"
+
+    def interrupted(*args, **kwargs):
+        raise KeyboardInterrupt
+
+    with pytest.raises(KeyboardInterrupt):
+        probe_real_source(
+            source,
+            executable=tmp_path / "ffprobe-test-double",
+            timeout_seconds=None,
+            source_revision_id="rev-synthetic-cancelled-probe",
+            policy_identity="policy-synthetic-cancelled-probe",
+            run_dir=run_dir,
+            runner=interrupted,
+        )
+
+    assert source.read_bytes() == before
+    assert not run_dir.exists()
+
+
 def test_probe_retains_measured_frame_and_packet_pts_evidence(tmp_path, monkeypatch):
     source = _source(tmp_path)
     executable = tmp_path / "ffprobe-test-double"
