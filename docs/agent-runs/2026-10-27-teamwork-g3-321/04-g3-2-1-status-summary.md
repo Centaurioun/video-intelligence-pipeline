@@ -2,7 +2,7 @@
 
 **Status:** `CONTRACT_BLOCKED — PROPOSED_NOT_ADOPTED`
 **Proposal base:** `main@e98660b32078ac163b7b74655651bc55ad8315d3`
-**Current work:** documentation-only hardening of draft PR #231. No implementation, tests, schema, Gate-0, WBS or real-pilot activity occurred in this revision.
+**Current work:** documentation-only hardening of draft PR #231 after an independent reviewer returned `REVISE` on published head `e0d6eec590ef945c2ca17852e28c5caa51cde061`. The cited path/mapping/semantics findings are corrected in this revision; final independent review of the corrected published head remains outstanding. No product implementation or tests, schema, Gate-0, WBS or real-pilot activity occurred in this revision.
 
 ## Decision state
 
@@ -24,4 +24,4 @@ The baseline receipt in `03-reference-baseline-receipt.md` is historical evidenc
 
 ## Next
 
-The Repository Owner must decide the exact A-1…A-9 matrix version at the current PR head. Even approval of this proposal requires a separate implementation Goal, an executable plan, and exact exclusive write grants. Until then G3.2.1 stays blocked; no WBS checkmark or Gate promotion is warranted.
+The Repository Owner must decide the exact A-1…A-9 matrix version at the current PR head. The final independent exact-head review and applicable new-head checks must be recorded before this proposal-review Goal concludes. Even approval of this proposal requires a separate implementation Goal, an executable plan, and exact exclusive write grants. Until then G3.2.1 stays blocked; no WBS checkmark or Gate promotion is warranted.
