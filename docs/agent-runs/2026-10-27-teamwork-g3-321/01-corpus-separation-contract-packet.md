@@ -19,7 +19,7 @@ In `docs/agent-runs/2026-10-25-g3-dual-temporal-authority/03-corpus-separation-d
 
 Neither `docs/architecture/GATE_0_EXPERIMENT_CONTRACT.md` (which governs only internal Gate-0 development vs. evaluation splits), `docs/architecture/CANONICAL_CONTRACTS.md` (which defines identity primitives), nor `src/gate3/AGENTS.md` authorizes an autonomous cross-gate separation implementation. Per `AGENTS.md` Rule 14, architectural changes outside the narrow Gate-0 v1.1.1 erratum require explicit Owner approval.
 
-This packet provides the **decision-ready Owner authorization items (A-1 through A-6)**, complete Python interface definitions, fail-closed refusal codes, bounded hook sites, and safety invariants needed to unblock G3.2.1 implementation upon Owner adoption.
+This packet provides the **decision-ready Owner authorization items (A-1 through A-6)**, complete Python interface definitions, 7 fail-closed refusal codes, bounded hook sites, and safety invariants needed to unblock G3.2.1 implementation upon Owner adoption.
 
 ---
 
@@ -87,10 +87,32 @@ class Gate0CorpusDigestSet:
                 "manifest_digest must be a 64-character lowercase hex string",
                 code="CORPUS_SEPARATION_DECLARATION_INVALID",
             )
+        if not self.source_sha256:
+            raise CorpusSeparationError(
+                "source_sha256 must be non-empty",
+                code="CORPUS_SEPARATION_DECLARATION_INVALID",
+            )
         for h in self.source_sha256:
-            if not re.fullmatch(r"[0-9a-f]{64}", h):
+            if not isinstance(h, str) or not re.fullmatch(r"[0-9a-f]{64}", h):
                 raise CorpusSeparationError(
                     f"source_sha256 entry '{h}' must be a 64-character lowercase hex string",
+                    code="CORPUS_SEPARATION_DECLARATION_INVALID",
+                )
+        if not self.revision_ids:
+            raise CorpusSeparationError(
+                "revision_ids must be non-empty",
+                code="CORPUS_SEPARATION_DECLARATION_INVALID",
+            )
+        for r in self.revision_ids:
+            if not isinstance(r, str) or not r.strip():
+                raise CorpusSeparationError(
+                    "revision_ids entries must be non-empty strings",
+                    code="CORPUS_SEPARATION_DECLARATION_INVALID",
+                )
+        for edge in self.relation_edges:
+            if not isinstance(edge, tuple) or len(edge) != 2 or not edge[0] or not edge[1]:
+                raise CorpusSeparationError(
+                    f"relation_edge '{edge}' must be a 2-tuple of non-empty strings",
                     code="CORPUS_SEPARATION_DECLARATION_INVALID",
                 )
 ```
@@ -119,20 +141,24 @@ def require_corpus_separation(
     *,
     candidate_source_sha256: str,
     candidate_revision_id: str | None,
+    candidate_relation_edges: Iterable[tuple[str, str]] = (),
     candidate_relation_ids: Iterable[str] = (),
     gate0: Gate0CorpusDigestSet | None,
     declaration: Mapping[str, Any],
     required_real: bool = True,
     output_root: Path | None = None,
+    checked_at: str = "2026-10-27T12:00:00Z",
 ) -> dict[str, Any]:
     """Verifies disjointness of a Gate-3 pilot candidate against Gate-0 held-out corpora.
     
-    Executes fail-closed validation ordering:
+    Executes fail-closed validation ordering across 7 discrete checks:
       1. Baseline existence check (fail closed if required_real and gate0 is None)
-      2. Declaration schema and exclusion fields check
-      3. Held-out label version coverage check
-      4. Exact byte SHA-256 intersection check
-      5. Transitive relational component intersection check (via gate0.split.relation_components)
+      2. Output path containment check (fail closed if output_root inside Gate-0 data/labels)
+      3. Declaration schema and exclusion fields check (and anonymous relation guard)
+      4. Held-out label version coverage check
+      5. Exact byte SHA-256 intersection check
+      6. Transitive relational component intersection check (via gate0.split.relation_components)
+      7. Re-verification attestation seal integrity check
     
     Returns the sealed attestation dictionary and optionally persists to <output_root>/corpus-separation.json.
     Raises CorpusSeparationError on any violation.
@@ -141,22 +167,24 @@ def require_corpus_separation(
 
 ---
 
-## 4. Complete Fail-Closed Refusal Codes
+## 4. Complete Fail-Closed Refusal Codes (7 Refusal Codes)
 
 Verification strictly adheres to the established non-content-first, content-last discipline:
 
 ```
 Step 1: Check Baseline Evidence (Real vs Synthetic)
   └─> [CORPUS_SEPARATION_ATTESTATION_REQUIRED]
-Step 2: Check Declaration Metadata & Excluded Corpora
+Step 2: Check Output Root Containment (Filesystem Isolation)
+  └─> [CORPUS_SEPARATION_OUTPUT_PATH_INVALID]
+Step 3: Check Declaration Metadata, Excluded Corpora & Anonymous Relations
   └─> [CORPUS_SEPARATION_DECLARATION_INVALID]
-Step 3: Check Held-Out Label Version Coverage
+Step 4: Check Held-Out Label Version Coverage
   └─> [CORPUS_SEPARATION_LABEL_VERSION_UNBOUND]
-Step 4: Check Exact Content Byte Digest Equality
+Step 5: Check Exact Content Byte Digest Equality
   └─> [CORPUS_SEPARATION_DIGEST_COLLISION]
-Step 5: Check Relational Graph Components (Same-Session, Partial-Copy, Transcode)
+Step 6: Check Relational Graph Components (Same-Session, Partial-Copy, Transcode)
   └─> [CORPUS_SEPARATION_GROUP_COLLISION]
-Step 6: (Re-verification) Check Attestation Seal Integrity
+Step 7: (Re-verification) Check Attestation Seal Integrity
   └─> [CORPUS_SEPARATION_ATTESTATION_DIGEST_MISMATCH]
 ```
 
@@ -167,27 +195,51 @@ Step 6: (Re-verification) Check Attestation Seal Integrity
    - **Rationale:** A real pilot run cannot proceed without authoritative Gate-0 baseline evidence.
    - **Error Message:** `"Real Gate-3 pilot execution requires an authoritative Gate-0 corpus digest set."`
 
-2. **`CORPUS_SEPARATION_DECLARATION_INVALID`**
-   - **Condition:** `declaration["corpus_role"] != "GATE3_PILOT"`, `declaration["corpus_id"]` is empty, or `{"gate0-eval", "gate0-dev"}` is not a subset of `declaration["excluded_corpus_ids"]`.
-   - **Rationale:** Pilot runs must explicitly declare their role and formally exclude Gate-0 evaluation and development corpora.
-   - **Error Message:** `"Pilot declaration invalid: corpus_role must be GATE3_PILOT and excluded_corpus_ids must include gate0-eval and gate0-dev."`
+2. **`CORPUS_SEPARATION_OUTPUT_PATH_INVALID`**
+   - **Condition:** `output_root` resolves to or inside Gate-0 data or label directories (`data/gate0/`, `labels/gate0/`).
+   - **Rationale:** Strict filesystem isolation guarantees that Gate-3 pilot outputs can never overwrite, contaminate, or intermingle with Gate-0 ground truth data or label directories.
+   - **Error Message:** `"output_root '{output_root}' violates Gate-0 isolation boundary: cannot write into Gate-0 data or label directories."`
 
-3. **`CORPUS_SEPARATION_LABEL_VERSION_UNBOUND`**
+3. **`CORPUS_SEPARATION_DECLARATION_INVALID`**
+   - **Condition:** 
+     - `declaration["corpus_role"] != "GATE3_PILOT"`
+     - `declaration["corpus_id"]` is empty or whitespace
+     - `{"gate0-eval", "gate0-dev"}` is not a subset of `declaration["excluded_corpus_ids"]`
+     - `candidate_revision_id is None` and caller/declaration provides non-empty `candidate_relation_edges`, `candidate_relation_ids`, or `transcode_equivalence_claims`
+     - `Gate0CorpusDigestSet` initialized with empty `source_sha256`, empty `revision_ids`, or malformed strings/digests
+   - **Rationale:** Pilot runs must explicitly declare their role and formally exclude Gate-0 evaluation and development corpora. Furthermore, anonymous candidates (`candidate_revision_id is None`) cannot anchor relation edges or equivalence claims; attempting to do so must fail closed. When `candidate_revision_id is None` and no relation edges/claims are provided, union-find is safely bypassed without adding `None` to the node universe (preventing `TypeError`).
+   - **Error Message:** `"Pilot declaration invalid: corpus_role must be GATE3_PILOT and excluded_corpus_ids must include gate0-eval and gate0-dev."` or `"candidate_revision_id is required when relation edges or claims are supplied."`
+
+4. **`CORPUS_SEPARATION_LABEL_VERSION_UNBOUND`**
    - **Condition:** Any version hash in `gate0.held_out_label_versions` is missing from `declaration["excluded_label_versions"]`.
    - **Rationale:** Prevents unverified judgment separation. All active held-out label versions must be explicitly bound.
    - **Error Message:** `"Held-out label version '{version}' is not covered by declaration excluded_label_versions."`
 
-4. **`CORPUS_SEPARATION_DIGEST_COLLISION`**
+5. **`CORPUS_SEPARATION_DIGEST_COLLISION`**
    - **Condition:** `candidate_source_sha256 in gate0.source_sha256`.
    - **Rationale:** Absolute prohibition on byte reuse between Gate-3 pilot and Gate-0 evaluation/dev sources.
    - **Error Message:** `"Candidate source SHA-256 '{candidate_source_sha256}' collides with Gate-0 corpus."`
 
-5. **`CORPUS_SEPARATION_GROUP_COLLISION`**
-   - **Condition:** The transitive component of `candidate_revision_id` (computed over `candidate_relation_ids` + `gate0.relation_edges` + `transcode_equivalence_claims` using `relation_components`) intersects any Gate-0 revision component.
-   - **Rationale:** Prevents same-session, partial-copy, transformed, or declared-transcode leakage.
+6. **`CORPUS_SEPARATION_GROUP_COLLISION`**
+   - **Condition:** The transitive component of `candidate_revision_id` intersects any Gate-0 revision in `gate0.revision_ids`.
+   - **Graph Construction & Mechanics:**
+     - **Transcode Claims Transformation:** For each claim in `declaration.get("transcode_equivalence_claims", [])`, verify required keys and filter to claims where `claim.get("candidate_sha256") == candidate_source_sha256`. Transform matching claims into edge tuples: `(candidate_revision_id, str(claim["gate0_revision_id"]))`.
+     - **Bipartite Mapping:** If `candidate_relation_ids` are supplied with string IDs, expand into bipartite edges: `(candidate_revision_id, str(rel_id))`.
+     - **Unified Edge Set:** Combine all edges: `all_edges = tuple(candidate_relation_edges) + tuple(bipartite_edges) + tuple(gate0.relation_edges) + tuple(transcode_edges)`.
+     - **Complete Dynamic Node Universe:** Construct the full node universe including all Gate-0 revisions, candidate revision (if non-None), and all intermediate edge endpoints:
+       ```python
+       all_nodes = (
+           set(gate0.revision_ids)
+           | ({candidate_revision_id} if candidate_revision_id else set())
+           | {n for edge in all_edges for n in edge}
+       )
+       ```
+     - **Component Evaluation:** Run `relation_components(all_nodes, all_edges)` (reusing `src/gate0/split.py`). Because all edge endpoints are in `all_nodes`, intermediate nodes never trigger `ValueError("relation references unknown revision")`, and `None` is never in `all_nodes` avoiding `TypeError`.
+     - **Collision Detection:** Locate `candidate_revision_id`'s component. If `set(candidate_component) & set(gate0.revision_ids)` is non-empty, raise `CORPUS_SEPARATION_GROUP_COLLISION`.
+   - **Rationale:** Prevents same-session, partial-copy, transformed, multi-hop transitive, or declared-transcode leakage.
    - **Error Message:** `"Candidate revision '{candidate_revision_id}' belongs to relational component connected to Gate-0 revision(s): {colliding_revisions}."`
 
-6. **`CORPUS_SEPARATION_ATTESTATION_DIGEST_MISMATCH`**
+7. **`CORPUS_SEPARATION_ATTESTATION_DIGEST_MISMATCH`**
    - **Condition:** On re-verifying a persisted `corpus-separation.json`, re-hashing the canonical JSON of the body (excluding `no_reuse_attestation_digest`) does not match the stored `no_reuse_attestation_digest`.
    - **Rationale:** Detects tampering, bit rot, or corruption in saved attestation artifacts.
    - **Error Message:** `"Corpus separation attestation digest mismatch: recorded '{stored}', calculated '{computed}'."`
