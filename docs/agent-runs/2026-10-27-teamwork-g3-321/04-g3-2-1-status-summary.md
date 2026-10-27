@@ -8,7 +8,7 @@
 
 The current source has identity and grouping primitives, but no approved cross-Gate admission contract. `MultiSourceManifest` can bind the entries it receives; it does not prove eval+dev corpus completeness, trusted issuance, complete relation coverage or label isolation. `relation_components` groups supplied relations; it does not authenticate or complete them. Gate-0 gold construction validates Gate-0 record shape; it does not establish consumption-time rejection of Gate-3 origin.
 
-The revised packet proposes 9 Owner decision items (A-1 through A-9), 11 refusal codes, 36 synthetic acceptance cases and a 28-key proposed attestation projection. All are `PROPOSED_NOT_ADOPTED`; none is an implementation result.
+The revised packet proposes 9 Owner decision items (A-1 through A-9), 11 refusal codes, 36 synthetic acceptance cases and a 28-key proposed attestation projection. The contract recommendations remain `PROPOSED_NOT_ADOPTED` except the previously accepted A-4 fail-closed policy principle only; none is an implementation result.
 
 ## Resolutions proposed
 
