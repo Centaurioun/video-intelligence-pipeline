@@ -1,0 +1,50 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "vip_fvs.pilot_authorization.v2",
+  "title": "VIP FVS opt-in pilot authorization v2",
+  "description": "Versioned extension shape. Existing legacy and prepare authorization records remain accepted by their existing parser path.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["source_path", "source_sha256", "purpose", "model_root", "model_revision", "weights_sha256", "runtime_root", "index_root", "output_root", "allowed_stages"],
+  "properties": {
+    "schema_version": {"const": "vip_fvs.pilot_authorization.v2"},
+    "source_path": {"type": "string", "minLength": 1},
+    "source_sha256": {"$ref": "#/$defs/sha256"},
+    "purpose": {"type": "string", "minLength": 1},
+    "model_root": {"type": "string", "minLength": 1},
+    "model_revision": {"type": "string", "minLength": 1},
+    "weights_sha256": {"$ref": "#/$defs/sha256"},
+    "runtime_root": {"type": "string", "minLength": 1},
+    "index_root": {"type": "string", "minLength": 1},
+    "output_root": {"type": "string", "minLength": 1},
+    "allowed_stages": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"type": "string", "minLength": 1}},
+    "authorization_id": {"type": "string", "minLength": 1},
+    "source_revision_id": {"type": "string", "minLength": 1},
+    "model_identity": {"type": "string", "minLength": 1},
+    "query_digest": {"$ref": "#/$defs/sha256"},
+    "semantic_space_id": {"type": "string", "minLength": 1},
+    "index_digest": {"$ref": "#/$defs/sha256"},
+    "local_only": {"const": true},
+    "expires_at": {"type": "string", "format": "date-time"},
+    "revoked": {"type": "boolean"},
+    "selected_stream_index": {"type": "integer", "minimum": 0},
+    "record_digest": {"$ref": "#/$defs/sha256"},
+    "policy_digest": {"$ref": "#/$defs/sha256"},
+    "scope_digest": {"$ref": "#/$defs/sha256"},
+    "corpus_separation_ref": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["schema_version", "artifact_id", "artifact_schema_version", "canonical_content_sha256", "authorized_root_id", "issuer_policy_ref"],
+      "properties": {
+        "schema_version": {"const": "vip_fvs.corpus_separation_ref.v1"},
+        "artifact_id": {"type": "string", "minLength": 1},
+        "artifact_schema_version": {"const": "vip_fvs.corpus_separation_evidence.v1"},
+        "canonical_content_sha256": {"$ref": "#/$defs/sha256"},
+        "authorized_root_id": {"type": "string", "minLength": 1},
+        "issuer_policy_ref": {"type": "string", "minLength": 1}
+      }
+    }
+  },
+  "allOf": [{"if": {"required": ["corpus_separation_ref"]}, "then": {"required": ["schema_version", "authorization_id", "source_revision_id", "query_digest", "semantic_space_id", "model_identity", "index_digest", "local_only", "expires_at", "revoked", "record_digest", "policy_digest", "scope_digest"]}}],
+  "$defs": {"sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"}}
+}

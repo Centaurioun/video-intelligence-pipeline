@@ -38,6 +38,8 @@ _PREPARE_FIELDS = frozenset({"authorization_id", "source_revision_id", "query_di
                              "record_digest", "policy_digest", "scope_digest"})
 _SHA256 = 64
 _REQUIRED_STAGES = frozenset({"decode", "embed", "index"})
+_CORPUS_REF_FIELD = "corpus_separation_ref"
+_AUTHORIZATION_V2 = "vip_fvs.pilot_authorization.v2"
 
 
 def _fail(reason: str) -> PilotAuthorizationError:
@@ -59,6 +61,15 @@ def _digest(value: Any, field: str) -> str:
     if any(char not in "0123456789abcdef" for char in value):
         raise _fail(f"PILOT_AUTHORIZATION_{field.upper()}_INVALID")
     return value
+
+
+def _unique_json_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    result: dict[str, Any] = {}
+    for key, value in pairs:
+        if key in result:
+            raise _fail("PILOT_AUTHORIZATION_SCHEMA_INVALID")
+        result[key] = value
+    return result
 
 
 @dataclass(frozen=True)
@@ -88,8 +99,12 @@ class PilotAuthorization:
     record_digest: str | None = None
     policy_digest: str | None = None
     scope_digest: str | None = None
+    corpus_separation_ref: Mapping[str, Any] | None = None
+    schema_version: str | None = None
 
     def __post_init__(self) -> None:
+        if self.schema_version is not None and self.schema_version != _AUTHORIZATION_V2:
+            raise _fail("PILOT_AUTHORIZATION_SCHEMA_INVALID")
         if type(self.revoked) is not bool:
             raise _fail("PILOT_AUTHORIZATION_REVOCATION_FLAG_INVALID")
         for name in ("source_path", "model_root", "runtime_root", "index_root", "output_root"):
@@ -114,6 +129,11 @@ class PilotAuthorization:
         if self.index_digest is not None: _digest(self.index_digest, "index_digest")
         if self.policy_digest is not None: _digest(self.policy_digest, "policy_digest")
         if self.scope_digest is not None: _digest(self.scope_digest, "scope_digest")
+        if self.corpus_separation_ref is not None:
+            if self.schema_version != _AUTHORIZATION_V2:
+                raise _fail("PILOT_AUTHORIZATION_SCHEMA_INVALID")
+            from .corpus_separation import parse_reference
+            object.__setattr__(self, "corpus_separation_ref", parse_reference(self.corpus_separation_ref))
         if self.local_only is not None and self.local_only is not True:
             raise _fail("PILOT_AUTHORIZATION_LOCAL_ONLY_REQUIRED")
         if self.selected_stream_index is not None and (isinstance(self.selected_stream_index, bool) or self.selected_stream_index < 0):
@@ -127,11 +147,16 @@ def load_pilot_authorization(path: Path) -> PilotAuthorization:
     if not candidate.is_file():
         raise _fail("REAL_MEDIA_AUTHORIZATION_REQUIRED")
     try:
-        raw = json.loads(candidate.read_text(encoding="utf-8"))
+        raw = json.loads(candidate.read_text(encoding="utf-8"), object_pairs_hook=_unique_json_object)
+    except PilotAuthorizationError:
+        raise
     except (OSError, UnicodeError, json.JSONDecodeError) as exc:
         raise _fail("PILOT_AUTHORIZATION_UNREADABLE") from exc
-    extended = isinstance(raw, Mapping) and set(raw) == (_FIELDS | _PREPARE_FIELDS)
-    if not isinstance(raw, Mapping) or set(raw) not in (_FIELDS, _FIELDS | _PREPARE_FIELDS):
+    base_fields = _FIELDS
+    prepare_fields = _FIELDS | _PREPARE_FIELDS
+    prepare_with_ref = prepare_fields | {_CORPUS_REF_FIELD, "schema_version"}
+    extended = isinstance(raw, Mapping) and set(raw) in (prepare_fields, prepare_with_ref)
+    if not isinstance(raw, Mapping) or set(raw) not in (base_fields, prepare_fields, prepare_with_ref):
         raise _fail("PILOT_AUTHORIZATION_SCHEMA_INVALID")
     if extended:
         if type(raw.get("revoked")) is not bool:
@@ -141,6 +166,8 @@ def load_pilot_authorization(path: Path) -> PilotAuthorization:
         expected = hashlib.sha256(json.dumps(body, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode()).hexdigest()
         if supplied != expected:
             raise _fail("PILOT_AUTHORIZATION_RECORD_DIGEST_MISMATCH")
+        if _CORPUS_REF_FIELD in raw and raw.get("schema_version") != _AUTHORIZATION_V2:
+            raise _fail("PILOT_AUTHORIZATION_SCHEMA_INVALID")
     stages = raw["allowed_stages"]
     if not isinstance(stages, list) or any(not isinstance(item, str) for item in stages):
         raise _fail("PILOT_AUTHORIZATION_ALLOWED_STAGES_INVALID")
@@ -162,6 +189,8 @@ def load_pilot_authorization(path: Path) -> PilotAuthorization:
         expires_at=raw.get("expires_at"), revoked=raw.get("revoked", False),
         selected_stream_index=raw.get("selected_stream_index"), record_digest=raw.get("record_digest"),
         policy_digest=raw.get("policy_digest"), scope_digest=raw.get("scope_digest"),
+        corpus_separation_ref=raw.get(_CORPUS_REF_FIELD),
+        schema_version=raw.get("schema_version"),
     )
 
 

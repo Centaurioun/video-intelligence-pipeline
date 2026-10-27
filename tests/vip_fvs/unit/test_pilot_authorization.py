@@ -325,3 +325,51 @@ def test_directory_source_artifact_is_rejected_at_load_before_processing(
         pilot_authorization.load_pilot_authorization(authorization_path)
 
     assert calls == []
+
+
+def test_opt_in_corpus_separation_reference_is_validated_and_legacy_omission_remains_valid(tmp_path: Path) -> None:
+    legacy_path, _ = _write_authorization(tmp_path)
+    assert pilot_authorization.load_pilot_authorization(legacy_path).corpus_separation_ref is None
+
+    payload = _authorization_payload(tmp_path)
+    payload.update({
+        "schema_version": "vip_fvs.pilot_authorization.v2",
+        "authorization_id": "auth:corpus-test", "source_revision_id": "synthetic:candidate",
+        "query_digest": "1" * 64, "semantic_space_id": "2" * 64,
+        "model_identity": "model:synthetic", "index_digest": "3" * 64,
+        "local_only": True, "expires_at": "2099-01-01T00:00:00+00:00",
+        "revoked": False, "selected_stream_index": 0,
+        "policy_digest": "4" * 64, "scope_digest": "5" * 64,
+        "allowed_stages": ["decode", "embed", "index"],
+        "corpus_separation_ref": {
+            "schema_version": "vip_fvs.corpus_separation_ref.v1", "artifact_id": "synthetic:evidence",
+            "artifact_schema_version": "vip_fvs.corpus_separation_evidence.v1",
+            "canonical_content_sha256": "a" * 64, "authorized_root_id": "synthetic-root",
+            "issuer_policy_ref": "synthetic-policy:v1",
+        },
+    })
+    payload["record_digest"] = hashlib.sha256(
+        json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode()
+    ).hexdigest()
+    path = tmp_path / "auth-with-corpus-ref.json"
+    path.write_text(json.dumps(payload), encoding="utf-8")
+    authorization = pilot_authorization.load_pilot_authorization(path)
+    assert authorization.corpus_separation_ref == payload["corpus_separation_ref"]
+
+    payload["corpus_separation_ref"] = {**payload["corpus_separation_ref"], "unexpected": True}
+    payload["record_digest"] = hashlib.sha256(
+        json.dumps({k: v for k, v in payload.items() if k != "record_digest"}, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode()
+    ).hexdigest()
+    path.write_text(json.dumps(payload), encoding="utf-8")
+    with pytest.raises(ValueError, match="DECLARATION_INVALID"):
+        pilot_authorization.load_pilot_authorization(path)
+
+
+def test_pilot_authorization_duplicate_json_key_refuses(tmp_path: Path) -> None:
+    payload = _authorization_payload(tmp_path)
+    encoded = json.dumps(payload)
+    encoded = encoded.replace('"source_sha256":', '"source_sha256":"' + "0" * 64 + '","source_sha256":', 1)
+    path = tmp_path / "duplicate-key.json"
+    path.write_text(encoded, encoding="utf-8")
+    with pytest.raises(ValueError, match="PILOT_AUTHORIZATION_SCHEMA_INVALID"):
+        pilot_authorization.load_pilot_authorization(path)
