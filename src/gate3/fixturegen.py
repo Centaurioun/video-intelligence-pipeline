@@ -18,7 +18,7 @@ def _box(k,p):return struct.pack(">I",8+len(p))+k+p
 def _full(k,v,f,p):return _box(k,struct.pack(">B",v)+f.to_bytes(3,"big")+p)
 def _ftyp():return _box(b"ftyp",b"isom"+struct.pack(">I",0x200)+b"isomiso2mp41")
 def _mvhd(ts,d):return _full(b"mvhd",0,0,struct.pack(">IIII",0,0,ts,d)+b"\0"*80)
-def _tkhd(track,d):return _full(b"tkhd",0,3,struct.pack(">II",0,track)+b"\0"*4+struct.pack(">I",d)+b"\0"*64)
+def _tkhd(track,d):return _full(b"tkhd",0,3,struct.pack(">IIIII",0,0,track,0,d)+b"\0"*60)
 def _elst(mt):return _full(b"elst",0,0,struct.pack(">I",1)+struct.pack(">IiHH",0,mt,1,0))
 def _elst_entries(media_times):
     p=struct.pack(">I",len(media_times))
@@ -51,7 +51,7 @@ def sample_deltas_from_pts(pts,tail):
     ds=[b-a for a,b in zip(pts,pts[1:])]
     if any(x<=0 for x in ds):raise ValueError("PTS must increase")
     return tuple(ds+[tail])
-def _trak_bytes(*,media_timescale,sample_deltas,track=1,handler=b"vide",media_time_offset=0,
+def _trak_bytes(*,media_timescale,sample_deltas,track=1,track_id=None,handler=b"vide",media_time_offset=0,
                 edit_media_times=None,ctts_offsets=None,declared_duration=None):
     duration=sum(sample_deltas);declared=duration if declared_duration is None else declared_duration
     children=_stsd()+_stts(sample_deltas)
@@ -62,7 +62,7 @@ def _trak_bytes(*,media_timescale,sample_deltas,track=1,handler=b"vide",media_ti
     if edit_media_times is not None:edts=_box(b"edts",_elst_entries(list(edit_media_times)))
     elif media_time_offset:edts=_box(b"edts",_elst(media_time_offset))
     else:edts=b""
-    return _box(b"trak",_tkhd(track,declared)+edts+mdia)
+    return _box(b"trak",_tkhd(track if track_id is None else track_id,declared)+edts+mdia)
 def build_mp4(*,media_timescale,sample_deltas,media_time_offset=0,variant_tag=b"",declared_duration=None,
               ctts_offsets=None,handler=b"vide",edit_media_times=None):
     trak=_trak_bytes(media_timescale=media_timescale,sample_deltas=sample_deltas,handler=handler,
@@ -75,6 +75,44 @@ def build_multi_trak_mp4(*,media_timescale,traks):
     duration=sum(sum(t["sample_deltas"]) for t in traks)
     boxes=b"".join(_trak_bytes(track=i+1,**t) for i,t in enumerate(traks))
     return _ftyp()+_box(b"moov",_mvhd(media_timescale,duration)+boxes)+_box(b"mdat",b"\0"*8)
+def _single_track_blob():
+    return build_mp4(media_timescale=1000,sample_deltas=(40,40))
+def _replace_tkhd(blob, replacement):
+    at=blob.index(b"tkhd")-4
+    size=struct.unpack_from(">I",blob,at)[0]
+    delta=len(replacement)-size
+    result=bytearray(blob[:at]+replacement+blob[at+size:])
+    for kind in (b"trak",b"moov"):
+        parent=result.index(kind)-4
+        parent_size=struct.unpack_from(">I",result,parent)[0]
+        struct.pack_into(">I",result,parent,parent_size+delta)
+    return bytes(result)
+def build_no_tkhd_mp4():
+    return _replace_tkhd(_single_track_blob(),b"")
+def build_short_tkhd_mp4():
+    return _replace_tkhd(_single_track_blob(),struct.pack(">I4s",80,b"tkhd")+b"\0"*72)
+def build_zero_size_tkhd_mp4():
+    blob=_single_track_blob();at=blob.index(b"tkhd")-4
+    return blob[:at]+b"\0\0\0\0"+blob[at+4:]
+def build_large_size_tkhd_mp4():
+    blob=_single_track_blob();at=blob.index(b"tkhd")-4
+    size=struct.unpack_from(">I",blob,at)[0];payload=blob[at+8:at+size]
+    replacement=struct.pack(">I4sQ",1,b"tkhd",16+len(payload))+payload
+    return _replace_tkhd(blob,replacement)
+def build_tkhd_version_2_mp4():
+    blob=_single_track_blob();at=blob.index(b"tkhd")+4
+    return blob[:at]+b"\x02"+blob[at+1:]
+def build_duplicate_track_id_mp4():
+    traks=[dict(media_timescale=1000,sample_deltas=(40,),track_id=1),dict(media_timescale=48000,sample_deltas=(1024,),track_id=1,handler=b"soun")]
+    return build_multi_trak_mp4(media_timescale=1000,traks=traks)
+def build_reversed_track_ids_mp4():
+    traks=[dict(media_timescale=1000,sample_deltas=(40,),track_id=2,handler=b"vide"),dict(media_timescale=48000,sample_deltas=(1024,),track_id=1,handler=b"soun")]
+    return build_multi_trak_mp4(media_timescale=1000,traks=traks)
+def build_timingless_trak_mp4():
+    mdia=_box(b"mdia",_mdhd(1000,80)+_hdlr(b"vide")+_box(b"minf",_box(b"stbl",_stsd()+_tables(2))))
+    trak=_box(b"trak",_tkhd(1,80)+mdia)
+    return _ftyp()+_box(b"moov",_mvhd(1000,80)+trak)+_box(b"mdat",b"\0"*8)
+
 RECIPES={
  "cfr_4s_shape":{"media_timescale":25,"pts_ticks":(0,13,25,38,50,63,75,88),"tail_duration_ticks":12,"check_in_method":"recipe + oracle metadata only"},
  "cfr_30000_1001":{"media_timescale":30000,"pts_ticks":(0,1001,2002),"tail_duration_ticks":1001,"check_in_method":"recipe + oracle metadata only"},
@@ -89,6 +127,14 @@ RECIPES={
  "elst_empty":{"media_timescale":25,"pts_ticks":(0,13,25,38,50,63,75,88),"tail_duration_ticks":12,"edit_media_times":(),"check_in_method":"recipe + oracle metadata only","expected_properties":["unsupported-empty-edit-list"]},
  "elst_multi_segment":{"media_timescale":25,"pts_ticks":(0,13,25,38,50,63,75,88),"tail_duration_ticks":12,"edit_media_times":(125,250),"check_in_method":"recipe + oracle metadata only","expected_properties":["unsupported-multi-segment-edit-list"]},
  "elst_negative_origin":{"media_timescale":25,"pts_ticks":(0,13,25,38,50,63,75,88),"tail_duration_ticks":12,"edit_media_times":(-1,),"check_in_method":"recipe + oracle metadata only","expected_properties":["unsupported-negative-edit-list-origin"]},
+ "no_tkhd":{"builder":"build_no_tkhd_mp4","media_timescale":1000,"sample_deltas":(40,40),"media_timescale":1000,"sample_deltas":(40,40),"check_in_method":"recipe + oracle metadata only"},
+ "short_tkhd":{"builder":"build_short_tkhd_mp4","media_timescale":1000,"sample_deltas":(40,40),"check_in_method":"recipe + oracle metadata only"},
+ "zero_size_tkhd":{"builder":"build_zero_size_tkhd_mp4","media_timescale":1000,"sample_deltas":(40,40),"check_in_method":"recipe + oracle metadata only"},
+ "large_size_tkhd":{"builder":"build_large_size_tkhd_mp4","media_timescale":1000,"sample_deltas":(40,40),"check_in_method":"recipe + oracle metadata only"},
+ "tkhd_version_2":{"builder":"build_tkhd_version_2_mp4","media_timescale":1000,"sample_deltas":(40,40),"check_in_method":"recipe + oracle metadata only"},
+ "duplicate_track_id":{"builder":"build_duplicate_track_id_mp4","media_timescale":1000,"sample_deltas":(40,),"check_in_method":"recipe + oracle metadata only"},
+ "reversed_track_ids":{"builder":"build_reversed_track_ids_mp4","media_timescale":1000,"sample_deltas":(40,),"check_in_method":"recipe + oracle metadata only"},
+ "timingless_trak":{"builder":"build_timingless_trak_mp4","media_timescale":1000,"sample_deltas":(),"declared_duration":80,"timingless":True,"check_in_method":"recipe + oracle metadata only"},
 }
 def _traks_for_recipe(recipe):
     if "traks" in recipe:
@@ -101,7 +147,9 @@ def _traks_for_recipe(recipe):
              "handler":recipe.get("handler",b"vide"),"media_time_offset":recipe.get("media_time_offset",0),
              "edit_media_times":recipe.get("edit_media_times"),"ctts_offsets":recipe.get("ctts_offsets")}]
 def build_recipe(recipe_name):
-    r=RECIPES[recipe_name];traks=_traks_for_recipe(r)
+    r=RECIPES[recipe_name]
+    if "builder" in r:return globals()[r["builder"]]()
+    traks=_traks_for_recipe(r)
     if len(traks)==1:
         t=traks[0];deltas=t["sample_deltas"]
         return build_mp4(media_timescale=t["media_timescale"],sample_deltas=deltas,
@@ -113,4 +161,8 @@ def generate_fixture(recipe_name,out_dir,*,out_name):
     r=RECIPES[recipe_name];blob=build_recipe(recipe_name)
     first=_traks_for_recipe(r)[0];ds=tuple(first["sample_deltas"])
     p=pathlib.Path(out_dir)/out_name;p.write_bytes(blob)
-    return {"fixture":recipe_name,"path":str(p),"sha256":hashlib.sha256(blob).hexdigest(),"container_sha256_of_stts":hashlib.sha256(_stts(ds)+_mdhd(first["media_timescale"],sum(ds))).hexdigest(),"byte_count":len(blob)}
+    mdhd_duration=r.get("declared_duration",sum(ds))
+    timing_bytes=_mdhd(first["media_timescale"],mdhd_duration)
+    if not r.get("timingless"):
+        timing_bytes=_stts(ds)+timing_bytes
+    return {"fixture":recipe_name,"path":str(p),"sha256":hashlib.sha256(blob).hexdigest(),"container_sha256_of_stts":hashlib.sha256(timing_bytes).hexdigest(),"byte_count":len(blob)}
