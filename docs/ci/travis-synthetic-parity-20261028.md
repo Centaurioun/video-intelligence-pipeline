@@ -1,6 +1,6 @@
 # Travis synthetic CI parity candidate
 
-**State:** candidate implementation; Travis/Linux parity is verified on code candidate `7571c830edc67e72b5f90e3ba575bbb5097cf0a9`. The documentation closeout commit that records this result will receive its own exact-head Travis build before draft delivery. This is not a cutover, merge, required-check, or A-7 decision.
+**State:** Travis/Linux parity was verified on code candidate `7571c830edc67e72b5f90e3ba575bbb5097cf0a9` and documentation closeout `749eee7412de61335440f508f0de8733dc2c2bee`. CodeScene then flagged the original combined test module's complexity/duplication. Its tests are split into selector, configuration, and runner modules; the new exact head requires fresh Travis and CodeScene results before this revision is ready. This is not a cutover, merge, required-check, or A-7 decision.
 
 ## Immutable starting references
 
@@ -40,17 +40,23 @@ The source baseline is the four workflow files at canonical main SHA `f59657db3a
 
 ## Candidate verification record
 
-- Test harness command: `/tmp/travis-synthetic-parity-py314/bin/python -m pytest -q tests/scripts/test_travis_synthetic_ci.py` — **7 passed**. It checks exact source selector equivalence, two-version config/dependencies, preserved-history command and IDs, aggregate failure behavior, and history-failure refusal.
+- Test harness command: `/tmp/travis-synthetic-parity-py314/bin/python -m pytest -q tests/scripts/test_travis_ci_selectors.py tests/scripts/test_travis_ci_configuration.py tests/scripts/test_travis_ci_runner.py` — **8 passed**. The split modules check exact source selector equivalence, two-version config/dependencies, preserved-history command and IDs, aggregate failure behavior, and history-failure refusal.
 - Full candidate selection command: `PYTHONPATH=src:experiments:scripts /tmp/travis-synthetic-parity-py314/bin/python scripts/ci/run_travis_synthetic_suites.py`.
 - Local result (Python 3.14.9, macOS arm64): smoke **308 passed**; D1 **320 passed**; Gate-0 broad **1230 passed**; Gate-2 **837 passed**; aggregate **PASS**. Both historical objects were present in the local clone. This is not the requested Ubuntu runtime evidence.
 - Travis build [#279074074](https://app.travis-ci.com/github/Centaurioun/video-intelligence-pipeline/builds/279074074) ran on code candidate `7571c830edc67e72b5f90e3ba575bbb5097cf0a9`; GitHub check `Travis CI - Branch` is **SUCCESS** on that exact SHA.
 - Travis Python 3.11/Linux Noble/AMD64: **PASS**, job `641335065`.
 - Travis Python 3.14/Linux Noble/AMD64: **PASS**, job `641335066`.
 - GitHub's aggregate check confirms both jobs passed. Individual Travis suite pass counts are **NOT_OBSERVED**: GitHub's check summary exposes job states, while the private Travis log endpoint returned `not_found (or insufficient access)` and the browser surface was unavailable. The runner returns success only after all four selectors pass in each version.
-- Final documentation closeout SHA and its exact-head Travis build: **PENDING**.
+- Documentation closeout `749eee7412de61335440f508f0de8733dc2c2bee`: Travis build [#279074101](https://app.travis-ci.com/github/Centaurioun/video-intelligence-pipeline/builds/279074101) and `Travis CI - Branch` check **SUCCESS**, both Python jobs PASS.
 - Existing pilot build #1 remains immutable and is not being replayed: [Travis build 279073902](https://app.travis-ci.com/github/Centaurioun/video-intelligence-pipeline/builds/279073902), pilot SHA `bdad3c0f0d1c10a7b3179ea5953910e9fa37b4d0`.
 - GitHub Actions status effect: no workflow was changed. Historical failures remain failures; candidate PR targets PR #240's branch, while the four workflows continue to target `main`.
 - Owner decisions still required: any merge, GitHub Actions cutover, required-status mapping/rules changes, or effect on PR #239/A-7.
+
+### CodeScene quality-gate remediation
+
+- CodeScene on PR #242 head `749eee7412de61335440f508f0de8733dc2c2bee` failed two code-health gates for `tests/scripts/test_travis_synthetic_ci.py`: score below 10, duplicate code, and a `Bumpy Road Ahead` finding on `selectors_from_workflow`.
+- Root cause was the combined test module's branching selector parser and repeated fake subprocess setup. The test-only change replaces the parser with a selector-line regex and splits selection, configuration, and runner checks into three modules. The synthetic CI runner and Travis configuration are unchanged by this remediation.
+- New-head Travis and CodeScene checks: **PENDING**.
 
 ## Separate recommended cutover plan (not authorized here)
 
