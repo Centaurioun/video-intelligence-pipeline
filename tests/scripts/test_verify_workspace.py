@@ -104,7 +104,7 @@ def test_02_valid_isolated_feature_worktree(isolated_worktree):
 
 
 def test_03_wrong_repository_or_invalid_worktree_context(base_test_repo: Path, isolated_worktree, tmp_path: Path):
-    wt_dir, _ = isolated_worktree
+    wt_dir, branch_name = isolated_worktree
 
     # Negative 1: Wrong origin remote
     orig_url = run_git(wt_dir, "remote", "get-url", "origin").stdout.strip()
@@ -130,6 +130,33 @@ def test_03_wrong_repository_or_invalid_worktree_context(base_test_repo: Path, i
     assert proc_canonical.returncode != 0
     assert "feature-worktree mode requires an isolated feature worktree" in (proc_canonical.stdout + proc_canonical.stderr)
 
+    # Negative 4: Spoofed worktree (forward pointer to real worktree gitdir, but backlink mismatch)
+    spoof_dir = tmp_path / "spoof-wt"
+    spoof_dir.mkdir(parents=True)
+    git_dir_out = run_git(wt_dir, "rev-parse", "--git-dir").stdout.strip()
+    (spoof_dir / ".git").write_text(f"gitdir: {git_dir_out}\n")
+    (spoof_dir / "scripts").mkdir(parents=True)
+    shutil.copy2(VERIFY_SCRIPT, spoof_dir / "scripts" / "verify-workspace.sh")
+    proc_spoof = run_verifier(spoof_dir, "--feature-worktree")
+    assert proc_spoof.returncode != 0
+    assert "bidirectional worktree link verification failed" in (proc_spoof.stdout + proc_spoof.stderr)
+
+    # Negative 5: Worktree checking out branch 'main' rejects --feature-worktree mode
+    # Feature-worktree mode is explicitly for feature branches, not main
+    wt_main_dir = tmp_path / "wt-main"
+    # Create temporary detached branch or switch base to allow checkout of main
+    run_git(base_test_repo, "checkout", "-b", "temp-switch-branch")
+    try:
+        run_git(base_test_repo, "worktree", "add", str(wt_main_dir), "main")
+        shutil.copy2(VERIFY_SCRIPT, wt_main_dir / "scripts" / "verify-workspace.sh")
+        proc_main_wt = run_verifier(wt_main_dir, "--feature-worktree")
+        assert proc_main_wt.returncode != 0
+        assert "feature-worktree mode cannot be used on branch main" in (proc_main_wt.stdout + proc_main_wt.stderr)
+    finally:
+        run_git(base_test_repo, "worktree", "remove", "--force", str(wt_main_dir), check=False)
+        run_git(base_test_repo, "checkout", "main")
+        run_git(base_test_repo, "branch", "-D", "temp-switch-branch", check=False)
+
 
 def test_04_detached_head_with_and_without_identity_evidence(isolated_worktree):
     wt_dir, _ = isolated_worktree
@@ -143,16 +170,28 @@ def test_04_detached_head_with_and_without_identity_evidence(isolated_worktree):
     assert proc_no_id.returncode != 0
     assert "lacks required identity evidence" in (proc_no_id.stdout + proc_no_id.stderr)
 
-    # With mismatched identity evidence: MUST fail closed
+    # With non-existent commit sha: MUST fail closed
     proc_bad_id = run_verifier(wt_dir, "--feature-worktree", "--expected-head", "0" * 40)
     assert proc_bad_id.returncode != 0
-    assert ("does not match expected" in (proc_bad_id.stdout + proc_bad_id.stderr) or
-            "does not exist" in (proc_bad_id.stdout + proc_bad_id.stderr))
+    assert "expected HEAD commit does not exist" in (proc_bad_id.stdout + proc_bad_id.stderr)
 
-    # With correct identity evidence: MUST pass
+    # With correct identity evidence via CLI flag: MUST pass
     proc_good_id = run_verifier(wt_dir, "--feature-worktree", "--expected-head", head_sha)
     assert proc_good_id.returncode == 0
     assert f"PASS  isolated feature worktree has verified detached HEAD: {head_sha}" in proc_good_id.stdout
+
+    # With correct identity evidence via EXPECTED_HEAD environment variable: MUST pass
+    env_override = os.environ.copy()
+    env_override["EXPECTED_HEAD"] = head_sha
+    proc_env = subprocess.run(
+        [str(wt_dir / "scripts" / "verify-workspace.sh"), "--feature-worktree"],
+        cwd=str(wt_dir),
+        text=True,
+        capture_output=True,
+        env=env_override,
+    )
+    assert proc_env.returncode == 0
+    assert f"PASS  isolated feature worktree has verified detached HEAD: {head_sha}" in proc_env.stdout
 
 
 def test_05_entire_external_reference_set_absent(isolated_worktree):
@@ -175,18 +214,41 @@ def test_05_entire_external_reference_set_absent(isolated_worktree):
     assert "check(s) SKIPPED / NOT_OBSERVED" in proc_feature.stdout
     assert proc_feature.returncode == 0
 
+    # Negative: Empty manifest (references: []) must fail closed, NOT skip
+    selection_file = wt_dir / "reference-pack" / "selection-manifest.json"
+    orig_text = selection_file.read_text(encoding="utf-8")
+    try:
+        selection_file.write_text(json.dumps({"version": 1, "references": []}))
+        proc_empty = run_verifier(wt_dir, "--feature-worktree")
+        assert proc_empty.returncode != 0
+        assert "reference-pack selection manifest contains no files" in (proc_empty.stdout + proc_empty.stderr)
+    finally:
+        selection_file.write_text(orig_text)
+
 
 def test_06_partial_external_source_availability(isolated_worktree):
     wt_dir, _ = isolated_worktree
-    # Create only 1 external source file out of 132
+    # Case A: Partial reference sources (1 out of 132 files)
     one_file = wt_dir / "external" / "videoduplicatefinder" / "README.md"
     one_file.parent.mkdir(parents=True, exist_ok=True)
     one_file.write_text("partial test content\n")
 
-    # Both modes must fail closed on partial external source availability
     proc = run_verifier(wt_dir, "--feature-worktree")
     assert proc.returncode != 0
     assert "partially available" in (proc.stdout + proc.stderr)
+
+    # Clean up
+    shutil.rmtree(wt_dir / "external")
+
+    # Case B: Inconsistent external directory (contains files/dirs but 0 reference sources match)
+    unrelated_file = wt_dir / "external" / "unrelated_pkg" / "dummy.txt"
+    unrelated_file.parent.mkdir(parents=True, exist_ok=True)
+    unrelated_file.write_text("unrelated file\n")
+
+    proc_inconsistent = run_verifier(wt_dir, "--feature-worktree")
+    assert proc_inconsistent.returncode != 0
+    assert "external reference set is inconsistent" in (proc_inconsistent.stdout + proc_inconsistent.stderr)
+    shutil.rmtree(wt_dir / "external")
 
 
 def test_07_reference_source_curated_file_mismatch(isolated_worktree):
@@ -258,6 +320,25 @@ def test_09_env_local_present_but_tracked_or_not_ignored(isolated_worktree):
     proc_not_ignored = run_verifier(wt_dir, "--feature-worktree")
     assert proc_not_ignored.returncode != 0
     assert "FAIL  prototype .env.local is not covered by gitignore" in (proc_not_ignored.stdout + proc_not_ignored.stderr)
+
+    # Restore gitignore
+    gitignore.write_text(gitignore_content)
+    run_git(wt_dir, "checkout", "HEAD", "--", ".gitignore", "prototypes/google-video-analyzer/.gitignore", check=False)
+
+    # Case C: Symbolic link at .env.local must fail closed
+    env_local.unlink()
+    env_local.symlink_to("/nonexistent/target")
+    proc_symlink = run_verifier(wt_dir, "--feature-worktree")
+    assert proc_symlink.returncode != 0
+    assert "must not be a symbolic link" in (proc_symlink.stdout + proc_symlink.stderr)
+    env_local.unlink()
+
+    # Case D: Directory at .env.local must fail closed
+    env_local.mkdir()
+    proc_dir = run_verifier(wt_dir, "--feature-worktree")
+    assert proc_dir.returncode != 0
+    assert "is a directory" in (proc_dir.stdout + proc_dir.stderr)
+    env_local.rmdir()
 
 
 def test_10_preservation_of_existing_require_pushed_behavior(isolated_worktree):

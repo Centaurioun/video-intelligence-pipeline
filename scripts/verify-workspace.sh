@@ -3,7 +3,7 @@
 # media, or remote mutation occurs.
 set -uo pipefail
 
-workspace_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+workspace_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
 require_pushed=0
 verification_mode="canonical-main"
 expected_head="${EXPECTED_HEAD:-}"
@@ -131,13 +131,26 @@ else
       canonical_gitfile="$(pwd -P)/.git"
       if [[ -f "$canonical_gitfile" ]]; then
         recorded_gitdir="$(sed -n 's/^gitdir: //p' "$canonical_gitfile" | tr -d '\r\n')"
-        abs_recorded_gitdir="$(cd "$(dirname "$canonical_gitfile")" && cd "$recorded_gitdir" 2>/dev/null && pwd -P)"
+        if [[ "$recorded_gitdir" = /* ]]; then
+          abs_recorded_gitdir="$(cd "$recorded_gitdir" 2>/dev/null && pwd -P)"
+        else
+          abs_recorded_gitdir="$(cd "$(dirname "$canonical_gitfile")" 2>/dev/null && cd "$recorded_gitdir" 2>/dev/null && pwd -P)"
+        fi
       else
         abs_recorded_gitdir=""
       fi
 
-      if [[ "$abs_recorded_gitdir" != "$abs_git_dir" ]]; then
-        fail 'bidirectional worktree link verification failed'
+      recorded_backlink="$(cat "$abs_git_dir/gitdir" 2>/dev/null | tr -d '\r\n')"
+      if [[ "$recorded_backlink" = /* ]]; then
+        abs_backlink="$(cd "$(dirname "$recorded_backlink")" 2>/dev/null && pwd -P)/$(basename "$recorded_backlink")"
+      else
+        abs_backlink="$(cd "$abs_git_dir" 2>/dev/null && cd "$(dirname "$recorded_backlink")" 2>/dev/null && pwd -P)/$(basename "$recorded_backlink")"
+      fi
+
+      if [[ -z "$abs_recorded_gitdir" || "$abs_recorded_gitdir" != "$abs_git_dir" ]]; then
+        fail 'bidirectional worktree link verification failed (worktree gitdir pointer mismatch)'
+      elif [[ -z "$recorded_backlink" || ("$abs_backlink" != "$canonical_gitfile" && "$abs_backlink" != "$(pwd -P)") ]]; then
+        fail 'bidirectional worktree link verification failed (common gitdir backlink mismatch)'
       else
         actual_head="$(git rev-parse --verify HEAD 2>/dev/null || true)"
         if [[ -z "$actual_head" ]] || ! git cat-file -e "${actual_head}^{commit}" 2>/dev/null; then
@@ -145,11 +158,15 @@ else
         else
           current_branch="$(git branch --show-current 2>/dev/null || true)"
           if [[ -n "$current_branch" ]]; then
-            if ! git show-ref --verify --quiet "refs/heads/$current_branch"; then
+            if [[ "$current_branch" == "main" ]]; then
+              fail 'feature-worktree mode cannot be used on branch main; use canonical-main mode'
+            elif ! git show-ref --verify --quiet "refs/heads/$current_branch"; then
               fail "worktree branch ref is invalid: refs/heads/$current_branch"
             elif [[ -n "$expected_head" ]]; then
               expected_sha="$(git rev-parse --verify "${expected_head}^{commit}" 2>/dev/null || true)"
-              if [[ -z "$expected_sha" || "$actual_head" != "$expected_sha" ]]; then
+              if [[ -z "$expected_sha" ]]; then
+                fail "expected HEAD commit does not exist: $expected_head"
+              elif [[ "$actual_head" != "$expected_sha" ]]; then
                 fail "feature branch HEAD ($actual_head) does not match expected-head ($expected_head)"
               else
                 pass 'isolated feature worktree context and HEAD verified'
@@ -275,6 +292,10 @@ if not selection_file.is_file():
 
 try:
     selection = json.loads(selection_file.read_text(encoding="utf-8"))
+    references = selection.get("references")
+    if not isinstance(references, list):
+        print("CORRUPT_MANIFEST")
+        sys.exit(0)
 except Exception:
     print("CORRUPT_MANIFEST")
     sys.exit(0)
@@ -283,22 +304,63 @@ external_root = root / "external"
 total = 0
 found = 0
 
-for ref in selection.get("references", []):
+for ref in references:
+    if not isinstance(ref, dict):
+        print("CORRUPT_MANIFEST")
+        sys.exit(0)
     ref_id = ref.get("id")
-    for f in ref.get("files", []):
+    files = ref.get("files")
+    if not isinstance(ref_id, str) or not isinstance(files, list):
+        print("CORRUPT_MANIFEST")
+        sys.exit(0)
+    ref_dir = external_root / ref_id
+    for f in files:
+        if not isinstance(f, dict):
+            print("CORRUPT_MANIFEST")
+            sys.exit(0)
+        source_path = f.get("source_path")
+        if not isinstance(source_path, str) or not source_path or source_path.startswith("/"):
+            print("CORRUPT_MANIFEST")
+            sys.exit(0)
         total += 1
-        src = external_root / ref_id / f["source_path"]
-        if src.is_file():
+        try:
+            cand = (ref_dir / source_path).resolve()
+            cand.relative_to(ref_dir.resolve())
+        except (ValueError, RuntimeError):
+            print("CORRUPT_MANIFEST")
+            sys.exit(0)
+        if cand.is_file():
             found += 1
 
-print(f"{found}/{total}")
+has_extraneous = False
+if external_root.exists():
+    allowed_ignored = {".phase0-ignore-sentinel", ".DS_Store"}
+    for item in external_root.iterdir():
+        if item.name not in allowed_ignored:
+            has_extraneous = True
+            break
+
+if total == 0:
+    print("EMPTY_MANIFEST")
+elif has_extraneous and found == 0:
+    print("INCONSISTENT_EXTERNAL")
+else:
+    print(f"{found}/{total}")
 ' 2>/dev/null || echo "ERROR")"
 
 ref_found="$(cut -d'/' -f1 <<<"$ref_stats" 2>/dev/null || true)"
 ref_total="$(cut -d'/' -f2 <<<"$ref_stats" 2>/dev/null || true)"
 
-if [[ "$ref_stats" == "NO_MANIFEST" || "$ref_stats" == "CORRUPT_MANIFEST" || "$ref_stats" == "ERROR" || -z "$ref_total" ]]; then
-  fail 'reference-pack selection manifest could not be read'
+if [[ "$ref_stats" == "NO_MANIFEST" || "$ref_stats" == "CORRUPT_MANIFEST" || "$ref_stats" == "ERROR" ]]; then
+  fail 'reference-pack selection manifest could not be read or is corrupt'
+elif [[ "$ref_stats" == "EMPTY_MANIFEST" ]]; then
+  fail 'reference-pack selection manifest contains no files'
+elif [[ "$ref_stats" == "INCONSISTENT_EXTERNAL" ]]; then
+  fail 'external directory contains files or directories, but no reference sources were found; external reference set is inconsistent'
+elif [[ ! "$ref_found" =~ ^[0-9]+$ || ! "$ref_total" =~ ^[0-9]+$ ]]; then
+  fail 'reference-pack source statistics could not be parsed'
+elif [[ "$ref_total" -eq 0 ]]; then
+  fail 'reference-pack selection manifest contains no files'
 elif [[ "$ref_found" -eq 0 ]]; then
   if [[ "$verification_mode" == "feature-worktree" ]]; then
     skip 'reference-pack source/map integrity: SKIPPED / NOT_OBSERVED (external reference sources unavailable in isolated worktree)'
@@ -369,10 +431,16 @@ if git ls-files --error-unmatch "$prototype_env" >/dev/null 2>&1; then
   fail 'prototype .env.local is tracked in Git'
 elif ! git check-ignore -q "$prototype_env"; then
   fail 'prototype .env.local is not covered by gitignore'
-elif [[ -e "$prototype_env" ]]; then
+elif [[ -L "$prototype_env" ]]; then
+  fail 'prototype .env.local must not be a symbolic link'
+elif [[ -d "$prototype_env" ]]; then
+  fail 'prototype .env.local is a directory, expected regular file'
+elif [[ -f "$prototype_env" ]]; then
   pass 'prototype .env.local remains local and ignored'
-else
+elif [[ ! -e "$prototype_env" ]]; then
   pass 'prototype .env.local is absent and properly ignored'
+else
+  fail 'prototype .env.local exists but is not a regular file'
 fi
 
 if rg -q "gemini-2\.5-flash" prototypes/google-video-analyzer/api.ts \
