@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import struct
 from collections.abc import Mapping
 from pathlib import Path
 
@@ -26,7 +27,6 @@ def _refusal(
     container_sha256: str,
     probe_digest: str = "",
     probe_provenance: str = "",
-    producer_sealed: bool = False,
 ) -> StreamIdentityUnproven:
     evidence = StreamIdentityEvidence(
         state="REFUSED",
@@ -38,21 +38,21 @@ def _refusal(
         container_sha256=container_sha256,
         probe_digest=probe_digest,
         probe_provenance=probe_provenance,
-        probe_source_binding="PRODUCER_SEALED" if producer_sealed else "",
+        probe_source_binding="",
         demuxer_build_state="NOT_OBSERVED",
     )
     return StreamIdentityUnproven(reason, evidence)
 
 
 def _legacy_single_track_evidence(
-    *, container_bytes: bytes, trak, container_sha256: str, selected_stream_index: object
+    *, container_sha256: str, selected_stream_index: object, handler
 ) -> StreamIdentityEvidence:
     if type(selected_stream_index) is not int or selected_stream_index != 0:
         raise _refusal(
             reason=REASON_SELECTION_AMBIGUOUS,
             container_sha256=container_sha256,
         )
-    if _track_handler(container_bytes, trak) != b"vide":
+    if handler != b"vide":
         raise _refusal(
             reason=REASON_SELECTED_NOT_VIDEO,
             container_sha256=container_sha256,
@@ -99,8 +99,24 @@ def require_bound_stream_identity(
         )
 
     # Reuse S2's existing direct-child reader; do not duplicate its box walk.
-    moov = _single_moov_box(container_bytes)
-    traks = _track_children(container_bytes, moov) if moov is not None else None
+    try:
+        moov = _single_moov_box(container_bytes)
+        traks = _track_children(container_bytes, moov) if moov is not None else None
+        single_tkhds = (
+            _single_tkhd_per_track(container_bytes, traks)
+            if traks is not None and len(traks) == 1
+            else None
+        )
+        single_handler = (
+            _track_handler(container_bytes, traks[0])
+            if traks is not None and len(traks) == 1 and single_tkhds is not None
+            else None
+        )
+    except (LookupError, ValueError, IndexError, struct.error, TypeError, BufferError) as exc:
+        raise _refusal(
+            reason=REASON_BOUND_EVIDENCE_UNAVAILABLE,
+            container_sha256=actual_container_sha256,
+        ) from exc
     if not traks:
         raise _refusal(
             reason=REASON_BOUND_EVIDENCE_UNAVAILABLE,
@@ -108,16 +124,15 @@ def require_bound_stream_identity(
         )
 
     if len(traks) == 1:
-        if _single_tkhd_per_track(container_bytes, traks) is None:
+        if single_tkhds is None:
             raise _refusal(
                 reason=REASON_BOUND_EVIDENCE_UNAVAILABLE,
                 container_sha256=actual_container_sha256,
             )
         return _legacy_single_track_evidence(
-            container_bytes=container_bytes,
-            trak=traks[0],
             container_sha256=actual_container_sha256,
             selected_stream_index=selected_stream_index,
+            handler=single_handler,
         )
 
     probe_provenance = str(probe_artifact_path) if probe_artifact_path is not None else ""
@@ -129,7 +144,6 @@ def require_bound_stream_identity(
             container_sha256=actual_container_sha256,
             probe_digest=probe_digest if isinstance(probe_digest, str) else "",
             probe_provenance=probe_provenance,
-            producer_sealed=bool(probe_provenance),
         ) from exc
 
     actual_probe_digest = hashlib.sha256(probe_bytes).hexdigest()
@@ -139,7 +153,6 @@ def require_bound_stream_identity(
             container_sha256=actual_container_sha256,
             probe_digest=probe_digest if isinstance(probe_digest, str) else "",
             probe_provenance=probe_provenance,
-            producer_sealed=True,
         )
 
     try:
@@ -150,7 +163,6 @@ def require_bound_stream_identity(
             container_sha256=actual_container_sha256,
             probe_digest=actual_probe_digest,
             probe_provenance=probe_provenance,
-            producer_sealed=True,
         ) from exc
 
     probe_streams = payload.get("streams") if isinstance(payload, Mapping) else None
