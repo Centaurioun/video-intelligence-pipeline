@@ -128,23 +128,36 @@ def _probe_provenance_is_usable(probe_provenance):
 
 def _enumerate_tracks_and_tkhds(raw):
     try:
-        top_level = list(container._boxes(raw))
-        moovs = [box for box in top_level if box[0] == b"moov"]
-        if len(moovs) != 1:
+        moov = _single_moov_box(raw)
+        if moov is None:
             return None, None
-        traks = _track_children(raw, moovs[0])
+        traks = _track_children(raw, moov)
         if not traks:
             return None, None
-        tkhd_by_trak = []
-        for trak in traks:
-            tkhds = [box for box in container._boxes(raw, trak[1], trak[2])
-                     if box[0] == b"tkhd"]
-            if len(tkhds) != 1:
-                return None, None
-            tkhd_by_trak.append(tkhds[0])
+        tkhd_by_trak = _single_tkhd_per_track(raw, traks)
+        if tkhd_by_trak is None:
+            return None, None
         return traks, tkhd_by_trak
     except (LookupError, ValueError, IndexError, struct.error, TypeError, BufferError):
         return None, None
+
+
+def _single_moov_box(raw):
+    moovs = [box for box in container._boxes(raw) if box[0] == b"moov"]
+    if len(moovs) != 1:
+        return None
+    return moovs[0]
+
+
+def _single_tkhd_per_track(raw, traks):
+    tkhd_by_trak = []
+    for trak in traks:
+        tkhds = [box for box in container._boxes(raw, trak[1], trak[2])
+                 if box[0] == b"tkhd"]
+        if len(tkhds) != 1:
+            return None
+        tkhd_by_trak.append(tkhds[0])
+    return tkhd_by_trak
 
 
 def _read_track_ids(raw, tkhd_by_trak):
@@ -155,11 +168,15 @@ def _read_track_ids(raw, tkhd_by_trak):
 
 
 def _track_id_refusal(track_ids):
-    if any(track_id <= 0 or track_id >= _TRACK_ID_LIMIT for track_id in track_ids):
+    if not _track_ids_are_usable(track_ids):
         return REASON_TRACK_ID_UNUSABLE
     if len(set(track_ids)) != len(track_ids):
         return REASON_TRACK_ID_DUPLICATE
     return None
+
+
+def _track_ids_are_usable(track_ids):
+    return all(0 < track_id < _TRACK_ID_LIMIT for track_id in track_ids)
 
 
 def _parse_probe_ids(probe_streams):
