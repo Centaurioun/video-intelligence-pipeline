@@ -254,8 +254,19 @@ def _open_regular_file(
         raise AdmissionError("SYMLINK_REFUSED")
     if not stat.S_ISREG(before.st_mode):
         raise AdmissionError("NOT_REGULAR")
+    fd = _open_file_descriptor(parent_fd, leaf)
     try:
-        fd = os.open(
+        initial = os.fstat(fd)
+        _validate_open_file(before, initial, max_bytes)
+        return fd, initial
+    except BaseException:
+        os.close(fd)
+        raise
+
+
+def _open_file_descriptor(parent_fd: int, leaf: str) -> int:
+    try:
+        return os.open(
             leaf,
             os.O_RDONLY | os.O_NOFOLLOW | getattr(os, "O_NONBLOCK", 0),
             dir_fd=parent_fd,
@@ -264,22 +275,21 @@ def _open_regular_file(
         if exc.errno == errno.ELOOP:
             raise AdmissionError("SYMLINK_REFUSED") from exc
         raise AdmissionError("FILE_UNAVAILABLE") from exc
-    try:
-        initial = os.fstat(fd)
-        if not stat.S_ISREG(initial.st_mode):
-            raise AdmissionError("NOT_REGULAR")
-        if (before.st_dev, before.st_ino) != (initial.st_dev, initial.st_ino):
-            raise AdmissionError("PATH_IDENTITY_CHANGED")
-        if _fingerprint(before) != _fingerprint(initial):
-            raise AdmissionError("FILE_CHANGED")
-        if initial.st_size < 0:
-            raise AdmissionError("FILE_SIZE_INVALID")
-        if initial.st_size > max_bytes:
-            raise AdmissionError("FILE_TOO_LARGE")
-        return fd, initial
-    except BaseException:
-        os.close(fd)
-        raise
+
+
+def _validate_open_file(
+    before: os.stat_result, initial: os.stat_result, max_bytes: int,
+) -> None:
+    if not stat.S_ISREG(initial.st_mode):
+        raise AdmissionError("NOT_REGULAR")
+    if (before.st_dev, before.st_ino) != (initial.st_dev, initial.st_ino):
+        raise AdmissionError("PATH_IDENTITY_CHANGED")
+    if _fingerprint(before) != _fingerprint(initial):
+        raise AdmissionError("FILE_CHANGED")
+    if initial.st_size < 0:
+        raise AdmissionError("FILE_SIZE_INVALID")
+    if initial.st_size > max_bytes:
+        raise AdmissionError("FILE_TOO_LARGE")
 
 
 def _read_bounded_bytes(fd: int, size: int, chunk_limit: int) -> bytearray:
