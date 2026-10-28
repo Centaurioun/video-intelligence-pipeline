@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -122,28 +123,24 @@ def test_r_b4_duplicate_track_identity_keeps_a_distinct_refusal(tmp_path: Path) 
     assert "BOUND-EVIDENCE-UNAVAILABLE" not in str(exc.value)
 
 
-def test_service_forwards_probe_binding_reference_and_digest(monkeypatch, tmp_path: Path) -> None:
+def _service_runtime():
     from vip_fvs.local_semantic import checked_runtime
-    from vip_fvs.real_source_probe import RealSourceProbeBinding
-    from vip_fvs.real_source_service import RealSourceRequest, prepare_real_source
-    from vip_fvs.refinement_adapter import refine_retrieval_candidate as refine
     from vip_fvs.retrieval_adapter import fake_semantic_space
-    from persistent_local_index.model_space import semantic_space_id
 
-    source = tmp_path / "service-source.mp4"
-    source.write_bytes(build_mp4(media_timescale=1000, sample_deltas=(40, 40, 40)))
-    source_digest = hashlib.sha256(source.read_bytes()).hexdigest()
-    run_dir = tmp_path / "run"
-    runtime = checked_runtime(
+    return checked_runtime(
         image_embedder=lambda paths: np.ones((len(paths), 768), dtype=np.float32),
         text_embedder=lambda texts: np.ones((len(texts), 768), dtype=np.float32),
         semantic_space=fake_semantic_space(),
         fake=False,
         runtime_identity="test-injected-semantic-runtime/v1",
     )
-    canonical_ref = run_dir / "probe-canonical.json"
-    canonical_digest = "a" * 64
-    probe = RealSourceProbeBinding(
+
+
+def _service_probe_binding(source: Path, source_digest: str, run_dir: Path):
+    from vip_fvs.real_source_probe import RealSourceProbeBinding
+
+    canonical_ref = str(run_dir / "probe-canonical.json")
+    return RealSourceProbeBinding(
         source_path=source,
         source_revision_id="revision:synthetic-s4",
         source_sha256=source_digest,
@@ -159,48 +156,18 @@ def test_service_forwards_probe_binding_reference_and_digest(monkeypatch, tmp_pa
                 {"stream_index": 0, "best_effort_timestamp": "80"},
             ],
         },
-        probe_digest=canonical_digest,
-        probe_artifact_ref=str(canonical_ref),
+        probe_digest="a" * 64,
+        probe_artifact_ref=canonical_ref,
         raw_probe_artifact_ref=str(run_dir / "probe-raw.json"),
-        canonical_probe_artifact_ref=str(canonical_ref),
+        canonical_probe_artifact_ref=canonical_ref,
         policy_identity="synthetic-s4-policy",
     )
-    monkeypatch.setattr(
-        "vip_fvs.real_source_service.probe_real_source",
-        lambda path, **kwargs: __import__("dataclasses").replace(
-            probe,
-            source_path=Path(path),
-            source_locator=kwargs["source_locator"],
-            snapshot_evidence=kwargs["snapshot_evidence"],
-        ),
-    )
-    monkeypatch.setattr(
-        "vip_fvs.real_source_service.retrieve_local_semantic",
-        lambda measured, *args, **kwargs: SimpleNamespace(
-            space_id=semantic_space_id(runtime.semantic_space),
-            generation_id="synthetic-generation-s4",
-            hits=(SimpleNamespace(
-                source_sha256=source_digest,
-                source_path=str(measured.source_path),
-                rank=1,
-                score=0.9,
-                pts=40,
-                timebase_num=1,
-                timebase_den=1000,
-            ),),
-        ),
-    )
 
-    calls = []
 
-    def adapter(*args, **kwargs):
-        calls.append(kwargs)
-        return refine(*args, **kwargs)
+def _service_authorization(source, runtime, index_root, output_root, model_root, query):
+    from persistent_local_index.model_space import semantic_space_id
 
-    model_root = tmp_path / "model"
-    index_root = tmp_path / "index"
-    output_root = tmp_path / "output"
-    query = "synthetic identity query"
+    source_digest = hashlib.sha256(source.read_bytes()).hexdigest()
     space = runtime.semantic_space
     authorization = {
         "source_path": str(source.resolve()),
@@ -209,7 +176,7 @@ def test_service_forwards_probe_binding_reference_and_digest(monkeypatch, tmp_pa
         "model_root": str(model_root.resolve()),
         "model_revision": space.frozen_revision,
         "weights_sha256": space.weights_sha256,
-        "runtime_root": str((tmp_path / "runtime").resolve()),
+        "runtime_root": str((source.parent / "runtime").resolve()),
         "index_root": str(index_root.resolve()),
         "output_root": str(output_root.resolve()),
         "allowed_stages": ["decode", "embed", "index", "probe", "retrieve", "refine"],
@@ -233,10 +200,48 @@ def test_service_forwards_probe_binding_reference_and_digest(monkeypatch, tmp_pa
     authorization["record_digest"] = hashlib.sha256(
         json.dumps(authorization, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode()
     ).hexdigest()
-    request = RealSourceRequest(
+    return authorization
+
+
+def _patch_service_producers(monkeypatch, probe, runtime, source_digest):
+    from persistent_local_index.model_space import semantic_space_id
+
+    monkeypatch.setattr(
+        "vip_fvs.real_source_service.probe_real_source",
+        lambda path, **kwargs: replace(
+            probe,
+            source_path=Path(path),
+            source_locator=kwargs["source_locator"],
+            snapshot_evidence=kwargs["snapshot_evidence"],
+        ),
+    )
+    monkeypatch.setattr(
+        "vip_fvs.real_source_service.retrieve_local_semantic",
+        lambda measured, *args, **kwargs: SimpleNamespace(
+            space_id=semantic_space_id(runtime.semantic_space),
+            generation_id="synthetic-generation-s4",
+            hits=(SimpleNamespace(source_sha256=source_digest,
+                                  source_path=str(measured.source_path), rank=1,
+                                  score=0.9, pts=40, timebase_num=1,
+                                  timebase_den=1000),),
+        ),
+    )
+
+
+
+def _service_request(tmp_path, source, runtime, run_dir, adapter):
+    from vip_fvs.real_source_service import RealSourceRequest
+
+    model_root = tmp_path / "model"
+    index_root = tmp_path / "index"
+    output_root = tmp_path / "output"
+    query = "synthetic identity query"
+    return RealSourceRequest(
         source_path=source,
         query=query,
-        authorization=authorization,
+        authorization=_service_authorization(
+            source, runtime, index_root, output_root, model_root, query
+        ),
         runtime=runtime,
         index_root=index_root,
         output_root=output_root,
@@ -250,7 +255,26 @@ def test_service_forwards_probe_binding_reference_and_digest(monkeypatch, tmp_pa
         refinement_adapter=adapter,
     )
 
-    prepare_real_source(request)
+
+def test_service_forwards_probe_binding_reference_and_digest(monkeypatch, tmp_path: Path) -> None:
+    from vip_fvs.real_source_service import prepare_real_source
+    from vip_fvs.refinement_adapter import refine_retrieval_candidate as refine
+
+    source = tmp_path / "service-source.mp4"
+    source.write_bytes(build_mp4(media_timescale=1000, sample_deltas=(40, 40, 40)))
+    source_digest = hashlib.sha256(source.read_bytes()).hexdigest()
+    run_dir = tmp_path / "run"
+    runtime = _service_runtime()
+    probe = _service_probe_binding(source, source_digest, run_dir)
+    _patch_service_producers(monkeypatch, probe, runtime, source_digest)
+
+    calls = []
+
+    def adapter(*args, **kwargs):
+        calls.append(kwargs)
+        return refine(*args, **kwargs)
+
+    prepare_real_source(_service_request(tmp_path, source, runtime, run_dir, adapter))
 
     assert calls
     assert calls[0]["probe_artifact_path"] == probe.canonical_probe_artifact_ref
