@@ -74,6 +74,96 @@ def _legacy_single_track_evidence(
     )
 
 
+def _read_verified_container(container_path, expected_sha256):
+    try:
+        container_bytes = Path(container_path).read_bytes()
+    except (OSError, TypeError, ValueError) as exc:
+        raise _refusal(
+            reason=REASON_BOUND_EVIDENCE_UNAVAILABLE,
+            container_sha256=expected_sha256 if isinstance(expected_sha256, str) else "",
+        ) from exc
+
+    actual_sha256 = hashlib.sha256(container_bytes).hexdigest()
+    if expected_sha256 != actual_sha256:
+        raise _refusal(
+            reason=REASON_BOUND_EVIDENCE_UNAVAILABLE,
+            container_sha256=expected_sha256 if isinstance(expected_sha256, str) else "",
+        )
+    return container_bytes, actual_sha256
+
+
+def _direct_tracks(container_bytes, container_sha256):
+    try:
+        moov = _single_moov_box(container_bytes)
+        traks = _track_children(container_bytes, moov) if moov is not None else None
+    except (LookupError, ValueError, IndexError, struct.error, TypeError, BufferError) as exc:
+        raise _refusal(
+            reason=REASON_BOUND_EVIDENCE_UNAVAILABLE,
+            container_sha256=container_sha256,
+        ) from exc
+    if not traks:
+        raise _refusal(
+            reason=REASON_BOUND_EVIDENCE_UNAVAILABLE,
+            container_sha256=container_sha256,
+        )
+    return traks
+
+
+def _single_track_result(container_bytes, container_sha256, trak, selected_stream_index):
+    try:
+        tkhds = _single_tkhd_per_track(container_bytes, [trak])
+        handler = _track_handler(container_bytes, trak) if tkhds is not None else None
+    except (LookupError, ValueError, IndexError, struct.error, TypeError, BufferError) as exc:
+        raise _refusal(
+            reason=REASON_BOUND_EVIDENCE_UNAVAILABLE,
+            container_sha256=container_sha256,
+        ) from exc
+    if tkhds is None:
+        raise _refusal(
+            reason=REASON_BOUND_EVIDENCE_UNAVAILABLE,
+            container_sha256=container_sha256,
+        )
+    return _legacy_single_track_evidence(
+        container_sha256=container_sha256,
+        selected_stream_index=selected_stream_index,
+        handler=handler,
+    )
+
+
+def _verified_probe_streams(probe_artifact_path, probe_digest, container_sha256):
+    provenance = str(probe_artifact_path) if probe_artifact_path is not None else ""
+    try:
+        probe_bytes = Path(probe_artifact_path).read_bytes()
+    except (OSError, TypeError, ValueError) as exc:
+        raise _refusal(
+            reason=REASON_BOUND_EVIDENCE_UNAVAILABLE,
+            container_sha256=container_sha256,
+            probe_digest=probe_digest if isinstance(probe_digest, str) else "",
+            probe_provenance=provenance,
+        ) from exc
+
+    actual_digest = hashlib.sha256(probe_bytes).hexdigest()
+    if probe_digest != actual_digest:
+        raise _refusal(
+            reason=REASON_BOUND_EVIDENCE_UNAVAILABLE,
+            container_sha256=container_sha256,
+            probe_digest=probe_digest if isinstance(probe_digest, str) else "",
+            probe_provenance=provenance,
+        )
+
+    try:
+        payload = json.loads(probe_bytes)
+    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise _refusal(
+            reason=REASON_BOUND_EVIDENCE_UNAVAILABLE,
+            container_sha256=container_sha256,
+            probe_digest=actual_digest,
+            probe_provenance=provenance,
+        ) from exc
+    streams = payload.get("streams") if isinstance(payload, Mapping) else None
+    return streams, actual_digest, provenance
+
+
 def require_bound_stream_identity(
     *,
     container_path,
@@ -83,89 +173,21 @@ def require_bound_stream_identity(
     selected_stream_index,
 ) -> StreamIdentityEvidence:
     """Verify named bytes, preserve sole-track compatibility, or require S2 proof."""
-    try:
-        container_bytes = Path(container_path).read_bytes()
-    except (OSError, TypeError, ValueError) as exc:
-        raise _refusal(
-            reason=REASON_BOUND_EVIDENCE_UNAVAILABLE,
-            container_sha256=container_sha256 if isinstance(container_sha256, str) else "",
-        ) from exc
-
-    actual_container_sha256 = hashlib.sha256(container_bytes).hexdigest()
-    if container_sha256 != actual_container_sha256:
-        raise _refusal(
-            reason=REASON_BOUND_EVIDENCE_UNAVAILABLE,
-            container_sha256=container_sha256 if isinstance(container_sha256, str) else "",
-        )
-
-    # Reuse S2's existing direct-child reader; do not duplicate its box walk.
-    try:
-        moov = _single_moov_box(container_bytes)
-        traks = _track_children(container_bytes, moov) if moov is not None else None
-        single_tkhds = (
-            _single_tkhd_per_track(container_bytes, traks)
-            if traks is not None and len(traks) == 1
-            else None
-        )
-        single_handler = (
-            _track_handler(container_bytes, traks[0])
-            if traks is not None and len(traks) == 1 and single_tkhds is not None
-            else None
-        )
-    except (LookupError, ValueError, IndexError, struct.error, TypeError, BufferError) as exc:
-        raise _refusal(
-            reason=REASON_BOUND_EVIDENCE_UNAVAILABLE,
-            container_sha256=actual_container_sha256,
-        ) from exc
-    if not traks:
-        raise _refusal(
-            reason=REASON_BOUND_EVIDENCE_UNAVAILABLE,
-            container_sha256=actual_container_sha256,
-        )
-
+    container_bytes, actual_container_sha256 = _read_verified_container(
+        container_path, container_sha256
+    )
+    traks = _direct_tracks(container_bytes, actual_container_sha256)
     if len(traks) == 1:
-        if single_tkhds is None:
-            raise _refusal(
-                reason=REASON_BOUND_EVIDENCE_UNAVAILABLE,
-                container_sha256=actual_container_sha256,
-            )
-        return _legacy_single_track_evidence(
-            container_sha256=actual_container_sha256,
-            selected_stream_index=selected_stream_index,
-            handler=single_handler,
+        return _single_track_result(
+            container_bytes,
+            actual_container_sha256,
+            traks[0],
+            selected_stream_index,
         )
 
-    probe_provenance = str(probe_artifact_path) if probe_artifact_path is not None else ""
-    try:
-        probe_bytes = Path(probe_artifact_path).read_bytes()
-    except (OSError, TypeError, ValueError) as exc:
-        raise _refusal(
-            reason=REASON_BOUND_EVIDENCE_UNAVAILABLE,
-            container_sha256=actual_container_sha256,
-            probe_digest=probe_digest if isinstance(probe_digest, str) else "",
-            probe_provenance=probe_provenance,
-        ) from exc
-
-    actual_probe_digest = hashlib.sha256(probe_bytes).hexdigest()
-    if probe_digest != actual_probe_digest:
-        raise _refusal(
-            reason=REASON_BOUND_EVIDENCE_UNAVAILABLE,
-            container_sha256=actual_container_sha256,
-            probe_digest=probe_digest if isinstance(probe_digest, str) else "",
-            probe_provenance=probe_provenance,
-        )
-
-    try:
-        payload = json.loads(probe_bytes)
-    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
-        raise _refusal(
-            reason=REASON_BOUND_EVIDENCE_UNAVAILABLE,
-            container_sha256=actual_container_sha256,
-            probe_digest=actual_probe_digest,
-            probe_provenance=probe_provenance,
-        ) from exc
-
-    probe_streams = payload.get("streams") if isinstance(payload, Mapping) else None
+    probe_streams, actual_probe_digest, probe_provenance = _verified_probe_streams(
+        probe_artifact_path, probe_digest, actual_container_sha256
+    )
     return require_stream_identity(
         container_bytes=container_bytes,
         container_sha256=actual_container_sha256,

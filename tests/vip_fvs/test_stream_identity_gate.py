@@ -64,6 +64,23 @@ def _write_container(tmp_path, raw, name="source.mp4"):
     return path, hashlib.sha256(raw).hexdigest()
 
 
+def _invoke(
+    container_path,
+    container_sha256,
+    probe_artifact_path,
+    probe_digest,
+    *,
+    selected_stream_index,
+):
+    return _gate()(
+        container_path=container_path,
+        container_sha256=container_sha256,
+        probe_artifact_path=probe_artifact_path,
+        probe_digest=probe_digest,
+        selected_stream_index=selected_stream_index,
+    )
+
+
 def _require_refusal(container_path, container_sha256, probe_path, probe_digest):
     from gate3.stream_identity import (
         REASON_BOUND_EVIDENCE_UNAVAILABLE,
@@ -71,11 +88,11 @@ def _require_refusal(container_path, container_sha256, probe_path, probe_digest)
     )
 
     with pytest.raises(StreamIdentityUnproven) as exc:
-        _gate()(
-            container_path=container_path,
-            container_sha256=container_sha256,
-            probe_artifact_path=probe_path,
-            probe_digest=probe_digest,
+        _invoke(
+            container_path,
+            container_sha256,
+            probe_path,
+            probe_digest,
             selected_stream_index=1,
         )
     assert exc.value.reason == REASON_BOUND_EVIDENCE_UNAVAILABLE
@@ -90,11 +107,11 @@ def test_r_g1_two_track_audio_first_persisted_probe_proves_identity(tmp_path):
         tmp_path, _rows(("audio", "0x1"), ("video", "0x2"))
     )
 
-    evidence = _gate()(
-        container_path=container_path,
-        container_sha256=container_digest,
-        probe_artifact_path=probe_path,
-        probe_digest=probe_digest,
+    evidence = _invoke(
+        container_path,
+        container_digest,
+        probe_path,
+        probe_digest,
         selected_stream_index=1,
     )
 
@@ -157,11 +174,11 @@ def test_r_g5_single_track_uses_legacy_success_without_probe_artifact(tmp_path):
     raw = _fixturegen().build_mp4(media_timescale=1000, sample_deltas=(40, 40))
     container_path, container_digest = _write_container(tmp_path, raw)
 
-    evidence = _gate()(
-        container_path=container_path,
-        container_sha256=container_digest,
-        probe_artifact_path=None,
-        probe_digest=None,
+    evidence = _invoke(
+        container_path,
+        container_digest,
+        None,
+        None,
         selected_stream_index=0,
     )
 
@@ -184,11 +201,11 @@ def test_single_audio_track_does_not_gain_video_selection_authority(tmp_path):
     container_path, container_digest = _write_container(tmp_path, raw)
 
     with pytest.raises(StreamIdentityUnproven) as exc:
-        _gate()(
-            container_path=container_path,
-            container_sha256=container_digest,
-            probe_artifact_path=None,
-            probe_digest=None,
+        _invoke(
+            container_path,
+            container_digest,
+            None,
+            None,
             selected_stream_index=0,
         )
 
@@ -213,11 +230,11 @@ def test_multi_track_s2_refusal_reason_and_evidence_are_preserved(tmp_path):
     )
 
     with pytest.raises(StreamIdentityUnproven) as exc:
-        _gate()(
-            container_path=container_path,
-            container_sha256=container_digest,
-            probe_artifact_path=probe_path,
-            probe_digest=probe_digest,
+        _invoke(
+            container_path,
+            container_digest,
+            probe_path,
+            probe_digest,
             selected_stream_index=1,
         )
 
@@ -233,11 +250,11 @@ def test_r_g7_three_track_video_audio_video_proves_selected_video(tmp_path):
         _rows(("video", "0x1"), ("audio", "0x2"), ("video", "0x3")),
     )
 
-    evidence = _gate()(
-        container_path=container_path,
-        container_sha256=container_digest,
-        probe_artifact_path=probe_path,
-        probe_digest=probe_digest,
+    evidence = _invoke(
+        container_path,
+        container_digest,
+        probe_path,
+        probe_digest,
         selected_stream_index=2,
     )
 
@@ -269,11 +286,11 @@ def test_unreadable_container_fails_closed(tmp_path):
     )
 
     with pytest.raises(StreamIdentityUnproven) as exc:
-        _gate()(
-            container_path=tmp_path / "missing.mp4",
-            container_sha256="a" * 64,
-            probe_artifact_path=None,
-            probe_digest=None,
+        _invoke(
+            tmp_path / "missing.mp4",
+            "a" * 64,
+            None,
+            None,
             selected_stream_index=0,
         )
     assert exc.value.reason == REASON_BOUND_EVIDENCE_UNAVAILABLE
@@ -291,11 +308,11 @@ def test_malformed_container_boxes_fail_with_typed_refusal(tmp_path):
     )
 
     with pytest.raises(StreamIdentityUnproven) as exc:
-        _gate()(
-            container_path=container_path,
-            container_sha256=container_digest,
-            probe_artifact_path=None,
-            probe_digest=None,
+        _invoke(
+            container_path,
+            container_digest,
+            None,
+            None,
             selected_stream_index=0,
         )
 
@@ -310,11 +327,11 @@ def test_unreadable_probe_does_not_claim_producer_sealed_binding(tmp_path):
     probe_path = tmp_path / "missing-probe.json"
 
     with pytest.raises(StreamIdentityUnproven) as exc:
-        _gate()(
-            container_path=container_path,
-            container_sha256=container_digest,
-            probe_artifact_path=probe_path,
-            probe_digest="a" * 64,
+        _invoke(
+            container_path,
+            container_digest,
+            probe_path,
+            "a" * 64,
             selected_stream_index=1,
         )
 
@@ -334,11 +351,11 @@ def test_digest_mismatch_does_not_claim_producer_sealed_binding(tmp_path):
     probe_path.write_bytes(tampered)
 
     with pytest.raises(StreamIdentityUnproven) as exc:
-        _gate()(
-            container_path=container_path,
-            container_sha256=container_digest,
-            probe_artifact_path=probe_path,
-            probe_digest=probe_digest,
+        _invoke(
+            container_path,
+            container_digest,
+            probe_path,
+            probe_digest,
             selected_stream_index=1,
         )
 
@@ -354,11 +371,11 @@ def test_malformed_multi_track_probe_json_fails_closed(tmp_path):
     probe_path.write_bytes(b"{not-json\n")
 
     with pytest.raises(StreamIdentityUnproven) as exc:
-        _gate()(
-            container_path=container_path,
-            container_sha256=container_digest,
-            probe_artifact_path=probe_path,
-            probe_digest=hashlib.sha256(probe_path.read_bytes()).hexdigest(),
+        _invoke(
+            container_path,
+            container_digest,
+            probe_path,
+            hashlib.sha256(probe_path.read_bytes()).hexdigest(),
             selected_stream_index=1,
         )
     assert exc.value.evidence.probe_source_binding == ""
