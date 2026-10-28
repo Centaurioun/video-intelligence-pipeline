@@ -1,6 +1,6 @@
 # Travis synthetic CI parity candidate
 
-**State:** Travis/Linux parity was verified on code candidate `7571c830edc67e72b5f90e3ba575bbb5097cf0a9` and documentation closeout `749eee7412de61335440f508f0de8733dc2c2bee`. CodeScene then flagged the original combined test module's complexity/duplication. Its tests are split into selector, configuration, and runner modules; the new exact head requires fresh Travis and CodeScene results before this revision is ready. This is not a cutover, merge, required-check, or A-7 decision.
+**State:** Travis/Linux parity was verified on code candidate `7571c830edc67e72b5f90e3ba575bbb5097cf0a9`, documentation closeout `749eee7412de61335440f508f0de8733dc2c2bee`, and split-test head `5c1c6ef43a0e787c373085c35485dd80dacdcde6`. A subsequent test-only precision improvement restores anchored Python-matrix and exact pip-command assertions after independent review. The latest revision requires a fresh exact-head Travis and CodeScene result. This is not a cutover, merge, required-check, or A-7 decision.
 
 ## Immutable starting references
 
@@ -56,7 +56,8 @@ The source baseline is the four workflow files at canonical main SHA `f59657db3a
 
 - CodeScene on PR #242 head `749eee7412de61335440f508f0de8733dc2c2bee` failed two code-health gates for `tests/scripts/test_travis_synthetic_ci.py`: score below 10, duplicate code, and a `Bumpy Road Ahead` finding on `selectors_from_workflow`.
 - Root cause was the combined test module's branching selector parser and repeated fake subprocess setup. The test-only change replaces the parser with a selector-line regex and splits selection, configuration, and runner checks into three modules. The synthetic CI runner and Travis configuration are unchanged by this remediation.
-- New-head Travis and CodeScene checks: **PENDING**.
+- CodeScene passed all three quality gates on split-test head `5c1c6ef43a0e787c373085c35485dd80dacdcde6` (run 8161492); both Travis Branch and PR builds passed on that head (runs 279074135 and 279074136).
+- Independent review of `749eee7..5c1c6ef` found no Critical/Important issues and recommended restoring anchored matrix and exact dependency-command assertions. Those assertions have been tightened in the latest test-only delta; its exact-head CI remains pending.
 
 ## Separate recommended cutover plan (not authorized here)
 

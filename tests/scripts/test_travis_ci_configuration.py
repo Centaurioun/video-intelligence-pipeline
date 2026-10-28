@@ -1,3 +1,4 @@
+import re
 import unittest
 from pathlib import Path
 
@@ -11,23 +12,24 @@ class TravisConfigurationTests(unittest.TestCase):
     def test_matrix_dependencies_environment_and_branch_scope(self):
         config = (ROOT / ".travis.yml").read_text()
         self.assertIn("depth: false", config)
+        self.assertRegex(config, r'(?m)^python:\n  - "3\.11"\n  - "3\.14"$')
         expected = (
-            'python:\n  - "3.11"\n  - "3.14"',
             "dist: noble",
             "arch: amd64",
             "depth: false",
             "- main",
             "- /^ci\\/travis-/",
             "- python -m pip install -r requirements/gate0.lock",
-            "jsonschema==4.26.0",
-            "numpy>=2.3,<3",
-            "pillow>=11.1,<13",
             "PYTHONPATH=src:experiments:scripts",
             "python scripts/ci/run_travis_synthetic_suites.py",
         )
         for item in expected:
             with self.subTest(item=item):
                 self.assertIn(item, config)
+        self.assertIn(
+            "- python -m pip install 'jsonschema==4.26.0' 'numpy>=2.3,<3' 'pillow>=11.1,<13'",
+            config,
+        )
         self.assertNotIn("allow_failures", config)
 
     def test_full_depth_and_exact_preserved_history_ref_are_guarded(self):
