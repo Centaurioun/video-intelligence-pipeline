@@ -209,6 +209,8 @@ No task promotes its own evidence class. Allowed assertion classes: `MEASURED`, 
 
 **Outcome:** measure realistic indexing/search/restart workloads, then introduce *only proven necessary* reliability and scale mechanisms.
 
+**Deferred, non-blocking architecture candidate:** optional Sentry observability is recorded in [§10](#10-optional-architecture-roadmap--sentry-observability-deferred-non-gate). It is outside Gate-2 acceptance, the active execution frontier, and all current implementation authority.
+
 ### G2.1 — Workload and Observation Preparation
 - [x] **G2.1.1** — Existing synthetic workload/fault/recovery substrate.
 - [x] **G2.1.2** — Gate-2 synthetic evidence-to-mechanism decision logic.
@@ -398,3 +400,26 @@ Do not turn every checkbox into an agent. Assign each root one accountable coord
 - `docs/portfolio/portfolio-v1/resource-policy-v5.yaml`
 
 This WBS is a living, evidence-controlled product-completion tracker. The Owner will consider out-of-scope remaining product ideas only after Gate 0–3 work is substantively complete.
+
+## 10. Optional architecture roadmap — Sentry observability (DEFERRED; non-Gate)
+
+**Recorded at the Owner's request on 2026-10-28.** Consider Sentry as an **optional, opt-in, selectively hybrid observability integration** for future Video Intelligence Pipeline runtime diagnostics. The Owner requested a roadmap entry, **not** SDK installation, telemetry activation, a production-provider decision, or external-network authorization.
+
+**Status:** `BACKLOG / OPTIONAL / DESIGN_NOT_ADOPTED / RUNTIME_NOT_AUTHORIZED`. No Gate 0–3 dependency, delivery deadline, WBS checkmark, Atlas `READY` transition, or production obligation is created. The Sentry project's existence in the Owner's browser is not evidence of a configured or transmitting VIP SDK; runtime telemetry remains `NOT_OBSERVED`.
+
+**Potential value, conditional on observed need:**
+- **First candidate:** errors and operational failure grouping (e.g., job/attempt failures and restart/recovery diagnostics); only allowlisted operational metadata.
+- **Second candidate:** low-cardinality metrics for queue depth, retries, duration, workload failures, and resource use if measured Gate-2 workloads justify remote inspection.
+- **Later, separately justified:** tracing for multi-stage latency, filtered logs, and narrowly scoped profiling. Do not enable all signals or 100% tracing/profiling by default.
+
+**Pre-adoption decision and acceptance gates:**
+1. Establish a measured debugging/reliability need and compare **local structured logging/metrics** against an external Sentry adapter. Do not require cloud observability when local evidence suffices.
+2. Produce an Owner-reviewed design covering data flow, host and network-egress boundaries, data residency, retention, sampling, operational cost/quotas, failure modes, and an explicit per-environment opt-in policy. Any SaaS/provider use or outbound event transmission needs **separate current authorization**.
+3. Default to **disabled/offline**. Never initialize the SDK, set outbound DSN, upload events, or install/activate a provider dependency merely because this backlog item exists. Keep credentials/configuration out of tracked source and recorded evidence.
+4. Use a strict payload allowlist plus redaction verified by tests: **no source media bytes, decoded frames, audio, raw queries/prompts, human editorial material, private paths/file names, access tokens, identifiers that expose private provenance, or raw exception context containing such data**. Disable automatic collection of sensitive request/local context unless explicitly justified and verified.
+5. If later authorized, implement a separately owned, reversible adapter with synthetic/offline tests proving `disabled => zero egress`, safe payload serialization, bounded sampling, resilient failure behavior, and no impact on source immutability or deterministic evidence.
+6. Keep the pipeline's evidence contract authoritative: telemetry is **diagnostic**, never a replacement for `MEASURED` source-native PTS/timebase, `MATCHED` candidates, provenance/digest receipts, signed decisions, edit boundaries, or Gate acceptance.
+
+**Reconsideration trigger:** an independently verified Gate-2 workload, authorized hybrid-runtime investigation, or repeatable failure demonstrates material operational value beyond local diagnostics **and** a separately approved privacy/egress design exists. Until then, no implementation or runtime action is scheduled.
+
+**Out of scope:** changes to active A-7 S4/S5 plans, CI/CodeScene exceptions, protected/archive media, model/provider calls, Gate promotion, production render/export, and historical Gate evidence. This future option does not override existing authorization restrictions.
