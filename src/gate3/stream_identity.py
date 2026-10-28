@@ -68,6 +68,14 @@ class _IdentityObservation:
     probe_ids: tuple[int, ...] | None = None
 
 
+@dataclass(frozen=True)
+class _SelectionInputs:
+    container_bytes: object
+    traks: Sequence
+    probe_streams: Sequence
+    selected_stream_index: object
+
+
 def _record(context: _IdentityContext, state: str, reason: str | None,
             observation: _IdentityObservation) -> StreamIdentityEvidence:
     return StreamIdentityEvidence(
@@ -91,16 +99,31 @@ def _refuse(context: _IdentityContext, reason: str,
 
 
 def _probe_evidence_is_usable(probe_streams, probe_digest, probe_provenance) -> bool:
+    if not _probe_digest_is_usable(probe_digest):
+        return False
+    if not _probe_stream_rows_are_usable(probe_streams):
+        return False
+    return _probe_provenance_is_usable(probe_provenance)
+
+
+def _probe_digest_is_usable(probe_digest):
     return (
         isinstance(probe_digest, str)
         and _PROBE_DIGEST.fullmatch(probe_digest) is not None
-        and isinstance(probe_streams, Sequence)
+    )
+
+
+def _probe_stream_rows_are_usable(probe_streams):
+    return (
+        isinstance(probe_streams, Sequence)
         and not isinstance(probe_streams, (str, bytes, bytearray, memoryview))
         and bool(probe_streams)
         and all(isinstance(row, Mapping) for row in probe_streams)
-        and isinstance(probe_provenance, str)
-        and bool(probe_provenance)
     )
+
+
+def _probe_provenance_is_usable(probe_provenance):
+    return isinstance(probe_provenance, str) and bool(probe_provenance)
 
 
 def _enumerate_tracks_and_tkhds(raw):
@@ -143,17 +166,34 @@ def _parse_probe_ids(probe_streams):
     probe_ids = []
     for position, row in enumerate(probe_streams):
         stream_id = row.get("id")
-        if ("index" not in row or "codec_type" not in row or "id" not in row
-                or type(row["index"]) is not int or row["index"] != position
-                or not isinstance(stream_id, str)
-                or _PROBE_ID.fullmatch(stream_id) is None):
+        if not _probe_row_has_canonical_identity(row, position, stream_id):
             return None
-        parsed_id = int(stream_id[2:], 16)
-        if (parsed_id <= 0 or parsed_id >= _TRACK_ID_LIMIT
-                or stream_id != f"0x{parsed_id:x}"):
+        parsed_id = _parse_canonical_probe_id(stream_id)
+        if parsed_id is None:
             return None
         probe_ids.append(parsed_id)
     return tuple(probe_ids)
+
+
+def _probe_row_has_canonical_identity(row, position, stream_id):
+    return (
+        "index" in row
+        and "codec_type" in row
+        and "id" in row
+        and type(row["index"]) is int
+        and row["index"] == position
+        and isinstance(stream_id, str)
+        and _PROBE_ID.fullmatch(stream_id) is not None
+    )
+
+
+def _parse_canonical_probe_id(stream_id):
+    parsed_id = int(stream_id[2:], 16)
+    if parsed_id <= 0 or parsed_id >= _TRACK_ID_LIMIT:
+        return None
+    if stream_id != f"0x{parsed_id:x}":
+        return None
+    return parsed_id
 
 
 def _selected_stream_refusal(raw, traks, probe_streams, selected_stream_index):
@@ -164,10 +204,17 @@ def _selected_stream_refusal(raw, traks, probe_streams, selected_stream_index):
     except (IndexError, struct.error, TypeError, ValueError, BufferError):
         handler = None
     row = probe_streams[selected_stream_index]
-    if (handler != b"vide" or row["codec_type"] != "video"
-            or row["index"] != selected_stream_index):
+    if not _selected_probe_and_container_are_video(handler, row, selected_stream_index):
         return REASON_SELECTED_NOT_VIDEO
     return None
+
+
+def _selected_probe_and_container_are_video(handler, row, selected_stream_index):
+    return (
+        handler == b"vide"
+        and row["codec_type"] == "video"
+        and row["index"] == selected_stream_index
+    )
 
 
 def _track_children(raw, moov_box):
@@ -184,6 +231,13 @@ def _read_track_header(raw, tkhd_box):
         raise ValueError("unsupported tkhd size form")
     if raw_size != box_size or payload_start > box_end:
         raise ValueError("tkhd size does not match its bounds")
+    track_id_at = _track_id_field_offset(raw, payload_start, box_end, box_size)
+    if track_id_at + 4 > box_end:
+        raise ValueError("tkhd track_ID field is outside its box")
+    return struct.unpack_from(">I", raw, track_id_at)[0]
+
+
+def _track_id_field_offset(raw, payload_start, box_end, box_size):
     if payload_start + 4 > box_end:
         raise ValueError("tkhd full-box header is truncated")
     version = raw[payload_start]
@@ -191,10 +245,7 @@ def _read_track_header(raw, tkhd_box):
         raise ValueError("unsupported tkhd version")
     if box_size < _TKHD_MIN_SIZES[version]:
         raise ValueError("tkhd is shorter than the supported header")
-    track_id_at = payload_start + _TKHD_TRACK_ID_OFFSETS[version]
-    if track_id_at + 4 > box_end:
-        raise ValueError("tkhd track_ID field is outside its box")
-    return struct.unpack_from(">I", raw, track_id_at)[0]
+    return payload_start + _TKHD_TRACK_ID_OFFSETS[version]
 
 
 def _track_handler(raw, trak_box):
@@ -233,6 +284,13 @@ def evaluate_stream_identity(*, container_bytes, container_sha256, probe_streams
     if not _probe_evidence_is_usable(probe_streams, probe_digest, probe_provenance):
         return _refuse(context, REASON_BOUND_EVIDENCE_UNAVAILABLE)
 
+    return _evaluate_bound_identity(
+        context, container_bytes, probe_streams, selected_stream_index,
+    )
+
+
+def _evaluate_bound_identity(context, container_bytes, probe_streams,
+                             selected_stream_index):
     # Keep the fail-closed order explicit: structure before IDs, count, and selection.
     traks, tkhd_by_trak = _enumerate_tracks_and_tkhds(container_bytes)
     if traks is None:
@@ -250,25 +308,41 @@ def evaluate_stream_identity(*, container_bytes, container_sha256, probe_streams
     if len(probe_streams) != len(traks):
         return _refuse(context, REASON_COUNT_MISMATCH, observation)
 
-    probe_ids = _parse_probe_ids(probe_streams)
+    return _evaluate_probe_identity(
+        context,
+        _SelectionInputs(container_bytes, traks, probe_streams, selected_stream_index),
+        observation,
+    )
+
+
+def _evaluate_probe_identity(context, selection, observation):
+    probe_ids = _parse_probe_ids(selection.probe_streams)
     if probe_ids is None:
         return _refuse(context, REASON_PROBE_ID_UNUSABLE, observation)
-    observation = _IdentityObservation(track_ids=track_ids, probe_ids=probe_ids)
+    observation = _IdentityObservation(track_ids=observation.track_ids, probe_ids=probe_ids)
 
-    if any(track_id != probe_id for track_id, probe_id in zip(track_ids, probe_ids)):
+    if any(
+        track_id != probe_id
+        for track_id, probe_id in zip(observation.track_ids, probe_ids)
+    ):
         return _refuse(context, REASON_POSITIONAL_MISMATCH, observation)
 
     reason = _selected_stream_refusal(
-        container_bytes, traks, probe_streams, selected_stream_index,
+        selection.container_bytes, selection.traks, selection.probe_streams,
+        selection.selected_stream_index,
     )
     if reason is not None:
         if reason == REASON_SELECTION_AMBIGUOUS:
             return _refuse(context, reason, observation)
-        observation = _IdentityObservation(selected_stream_index, track_ids, probe_ids)
+        observation = _IdentityObservation(
+            selection.selected_stream_index, observation.track_ids, probe_ids,
+        )
         return _refuse(context, reason, observation)
     return _record(
         context, "PROVEN", None,
-        _IdentityObservation(selected_stream_index, track_ids, probe_ids),
+        _IdentityObservation(
+            selection.selected_stream_index, observation.track_ids, probe_ids,
+        ),
     )
 
 

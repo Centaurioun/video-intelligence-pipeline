@@ -245,6 +245,50 @@ def test_r19_probe_video_label_cannot_override_audio_handler():
     _refused(api, _args(raw, _rows(ids, ["video", "video"]), selected=0), api["REASON_SELECTED_NOT_VIDEO"])
 
 
+def test_refusal_precedence_bound_evidence_before_container_structure():
+    api = _api()
+    raw = api["fixturegen"].build_no_tkhd_mp4()
+    kwargs = _args(raw, _rows(["not-an-id"], ["video"]))
+    kwargs["probe_digest"] = "invalid"
+    _refused(api, kwargs, api["REASON_BOUND_EVIDENCE_UNAVAILABLE"])
+
+
+def test_refusal_precedence_missing_tkhd_before_probe_id_and_selection_checks():
+    api = _api()
+    raw = api["fixturegen"].build_no_tkhd_mp4()
+    kwargs = _args(raw, [{"index": 0, "codec_type": "video", "id": "not-an-id"}], selected=True)
+    _refused(api, kwargs, api["REASON_NO_TKHD"])
+
+
+def test_refusal_precedence_unsupported_tkhd_before_probe_id_checks():
+    api = _api()
+    raw = api["fixturegen"].build_tkhd_version_2_mp4()
+    _refused(api, _args(raw, _rows(["not-an-id"], ["video"])), api["REASON_TKHD_HEADER_UNSUPPORTED"])
+
+
+def test_refusal_precedence_duplicate_track_ids_before_count_mismatch():
+    api = _api()
+    raw = api["fixturegen"].build_duplicate_track_id_mp4()
+    _refused(api, _args(raw, _rows(["0x1"], ["video"])), api["REASON_TRACK_ID_DUPLICATE"])
+
+
+def test_refusal_precedence_count_mismatch_before_probe_id_parsing():
+    api, raw, _ids, _kinds = _two_tracks()
+    _refused(api, _args(raw, [{"index": 0, "codec_type": "video", "id": "not-an-id"}]), api["REASON_COUNT_MISMATCH"])
+
+
+def test_refusal_precedence_probe_id_validation_before_positional_comparison():
+    api, raw, _ids, kinds = _two_tracks()
+    rows = _rows(["0x9", "0x2"], kinds)
+    del rows[1]["id"]
+    _refused(api, _args(raw, rows, selected=1), api["REASON_PROBE_ID_UNUSABLE"])
+
+
+def test_refusal_precedence_positional_mismatch_before_selection_validation():
+    api, raw, _ids, kinds = _two_tracks()
+    _refused(api, _args(raw, _rows(["0x2", "0x1"], kinds), selected=True), api["REASON_POSITIONAL_MISMATCH"])
+
+
 def test_r20_valid_track_identity_does_not_require_timing_tables():
     api = _api()
     raw = api["fixturegen"].build_timingless_trak_mp4()
