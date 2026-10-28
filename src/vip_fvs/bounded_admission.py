@@ -105,8 +105,9 @@ def open_trusted_root(root: str | os.PathLike[str]) -> TrustedRoot:
     components = [component for component in components if component]
     nofollow = os.O_NOFOLLOW
     directory = os.O_DIRECTORY
-    descriptor = os.open("/", os.O_RDONLY | directory | nofollow)
+    descriptor: int | None = None
     try:
+        descriptor = os.open("/", os.O_RDONLY | directory | nofollow)
         _require_directory(descriptor)
         for component in components:
             before = _stat_at(descriptor, component)
@@ -135,12 +136,12 @@ def open_trusted_root(root: str | os.PathLike[str]) -> TrustedRoot:
             descriptor = child
         root_path = Path(text)
         capability = TrustedRoot(root_path, descriptor, _token=_TRUSTED_ROOT_TOKEN)
-        descriptor = -1
+        descriptor = None
         return capability
     except OSError as exc:
         raise AdmissionError("ROOT_PATH_UNAVAILABLE") from exc
     finally:
-        if descriptor >= 0:
+        if descriptor is not None:
             os.close(descriptor)
 
 
@@ -152,6 +153,10 @@ def admit_relative_file_bytes(
     expected_sha256: str | None = None,
 ) -> AdmittedFileBytes:
     """Read one bounded regular file and bind the digest to the returned bytes."""
+    if not isinstance(root, TrustedRoot):
+        raise AdmissionError("ROOT_CAPABILITY_UNVALIDATED")
+    if not isinstance(limits, AdmissionLimits):
+        raise AdmissionError("LIMITS_INVALID")
     root_fd = root._require_open()
     _require_capabilities()
     relative = _relative_components(relative_path)
@@ -313,12 +318,15 @@ def _relative_components(value: str | os.PathLike[str]) -> list[str]:
 
 
 def _require_capabilities() -> None:
-    if (os.name != "posix" or not hasattr(os, "O_NOFOLLOW")
-            or not hasattr(os, "O_DIRECTORY")
-            or not hasattr(os, "O_NONBLOCK")
-            or os.open not in os.supports_dir_fd
-            or os.stat not in os.supports_dir_fd
-            or os.stat not in os.supports_follow_symlinks):
+    nofollow = getattr(os, "O_NOFOLLOW", 0)
+    directory = getattr(os, "O_DIRECTORY", 0)
+    nonblock = getattr(os, "O_NONBLOCK", 0)
+    supports_dir_fd = getattr(os, "supports_dir_fd", ())
+    supports_follow_symlinks = getattr(os, "supports_follow_symlinks", ())
+    if (os.name != "posix" or not nofollow or not directory or not nonblock
+            or os.open not in supports_dir_fd
+            or os.stat not in supports_dir_fd
+            or os.stat not in supports_follow_symlinks):
         raise AdmissionError("NOFOLLOW_UNAVAILABLE")
 
 

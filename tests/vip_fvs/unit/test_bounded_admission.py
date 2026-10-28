@@ -157,6 +157,37 @@ def test_missing_nofollow_capability_refuses_without_fallback(
         open_trusted_root(synthetic_root)
 
 
+def test_root_descriptor_open_failure_is_a_typed_refusal(
+    synthetic_root: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    original_open = os.open
+
+    def deny_root(path: object, flags: int, *args: object, **kwargs: object) -> int:
+        if path == "/":
+            raise PermissionError("synthetic root-open refusal")
+        return original_open(path, flags, *args, **kwargs)
+
+    monkeypatch.setattr(os, "open", deny_root)
+    monkeypatch.setattr(os, "supports_dir_fd", set(os.supports_dir_fd) | {deny_root})
+    with pytest.raises(AdmissionError, match="ROOT_PATH_UNAVAILABLE"):
+        open_trusted_root(synthetic_root)
+
+
+def test_invalid_limits_are_a_typed_refusal_before_file_access(
+    synthetic_root: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    (synthetic_root / "source.bin").write_bytes(b"synthetic")
+    from vip_fvs import bounded_admission
+
+    def forbidden_metadata_access(*_args: object, **_kwargs: object) -> os.stat_result:
+        raise AssertionError("invalid limits must refuse before file access")
+
+    with open_trusted_root(synthetic_root) as root:
+        monkeypatch.setattr(bounded_admission, "_stat_at", forbidden_metadata_access)
+        with pytest.raises(AdmissionError, match="LIMITS_INVALID"):
+            admit_relative_file_bytes(root, "source.bin", limits=object())  # type: ignore[arg-type]
+
+
 def test_fifo_refuses_without_blocking(
     synthetic_root: Path, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
