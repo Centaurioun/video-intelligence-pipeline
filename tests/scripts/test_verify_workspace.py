@@ -10,7 +10,8 @@ Covers V-1, V-2, and V-3 requirements:
 7. Reference source/curated file mismatch.
 8. .env.local absent and properly ignored.
 9. .env.local present but tracked or not ignored.
-10. Preservation of existing --require-pushed behavior.
+10. Invalid-option rejection and preservation of --require-pushed behavior
+    across focused tests 11–17.
 """
 
 from __future__ import annotations
@@ -66,6 +67,9 @@ def mock_github_env(tmp_path: Path) -> dict[str, str]:
         "#!/usr/bin/env bash\n"
         "if [[ -n \"${MOCK_GH_FAIL:-}\" ]]; then\n"
         "  exit 1\n"
+        "fi\n"
+        "if [[ -n \"${MOCK_GH_EMPTY:-}\" ]]; then\n"
+        "  exit 0\n"
         "fi\n"
         "case \"$*\" in\n"
         "  *\"repo view\"*)\n"
@@ -494,100 +498,130 @@ def test_09_env_local_present_but_tracked_or_not_ignored(isolated_worktree):
     env_local.rmdir()
 
 
-def test_10_preservation_of_existing_require_pushed_behavior(base_test_repo: Path, isolated_worktree, mock_github_env):
+def github_metadata_env(
+    mock_github_env: dict[str, str], metadata: dict[str, object]
+) -> dict[str, str]:
+    env = dict(mock_github_env)
+    env["MOCK_GH_JSON"] = json.dumps(metadata)
+    return env
+
+
+def verifier_output(proc: subprocess.CompletedProcess[str]) -> str:
+    return proc.stdout + proc.stderr
+
+
+def test_10_invalid_option_rejection_is_preserved(isolated_worktree):
     wt_dir, _ = isolated_worktree
+    proc = run_verifier(wt_dir, "--bogus-flag")
 
-    # 1. Invalid option rejection preserved
-    proc_invalid = run_verifier(wt_dir, "--bogus-flag")
-    assert proc_invalid.returncode == 2
-    assert "usage:" in (proc_invalid.stdout + proc_invalid.stderr)
+    assert proc.returncode == 2
+    assert "usage:" in verifier_output(proc)
 
-    # 2. Positive test in canonical-main mode: --require-pushed validates remote default branch and private visibility
-    proc_main_pushed = run_verifier(base_test_repo, "--require-pushed", env=mock_github_env)
-    assert "PASS  remote main exists and is the GitHub default branch" in proc_main_pushed.stdout
-    assert "PASS  GitHub repository visibility is private" in proc_main_pushed.stdout
-    assert "FAIL  remote main/default-branch verification failed" not in (proc_main_pushed.stdout + proc_main_pushed.stderr)
 
-    # 3. Negative test in canonical-main mode: remote main check fails if ls-remote fails
-    env_ls_fail = dict(mock_github_env)
-    env_ls_fail["MOCK_GIT_LS_REMOTE_FAIL"] = "1"
-    proc_main_ls_fail = run_verifier(base_test_repo, "--require-pushed", env=env_ls_fail)
-    assert proc_main_ls_fail.returncode != 0
-    assert "FAIL  remote main/default-branch verification failed" in (proc_main_ls_fail.stdout + proc_main_ls_fail.stderr)
-
-    # 4. Canonical-main verification without --require-pushed does not enforce remote main validation
-    proc_main_no_pushed = run_verifier(base_test_repo, env=env_ls_fail)
-    assert "remote main exists and is the GitHub default branch" not in proc_main_no_pushed.stdout
-    assert "FAIL  remote main/default-branch verification failed" not in (proc_main_no_pushed.stdout + proc_main_no_pushed.stderr)
-
-    # 5. Positive test in feature-worktree mode: --require-pushed succeeds when remote default branch is main and exists
-    proc_pushed = run_verifier(wt_dir, "--feature-worktree", "--require-pushed", env=mock_github_env)
-    assert proc_pushed.returncode == 0
+def test_11_require_pushed_canonical_main_behavior(base_test_repo: Path, mock_github_env):
+    proc_pushed = run_verifier(base_test_repo, "--require-pushed", env=mock_github_env)
     assert "PASS  remote main exists and is the GitHub default branch" in proc_pushed.stdout
     assert "PASS  GitHub repository visibility is private" in proc_pushed.stdout
-    assert "Verification passed with 1 check(s) SKIPPED / NOT_OBSERVED" in proc_pushed.stdout
+    assert "FAIL  remote main/default-branch verification failed" not in verifier_output(proc_pushed)
 
-    # 6. Negative test A: Remote default branch is NOT main (e.g. develop)
-    env_develop = dict(mock_github_env)
-    env_develop["MOCK_GH_JSON"] = json.dumps({
-        "isPrivate": True,
-        "visibility": "PRIVATE",
-        "defaultBranchRef": {"name": "develop"},
-        "url": "https://github.com/Centaurioun/video-intelligence-pipeline",
-    })
-    proc_develop = run_verifier(wt_dir, "--feature-worktree", "--require-pushed", env=env_develop)
-    assert proc_develop.returncode != 0
-    assert "FAIL  remote main/default-branch verification failed" in (proc_develop.stdout + proc_develop.stderr)
+    env_ls_fail = dict(mock_github_env)
+    env_ls_fail["MOCK_GIT_LS_REMOTE_FAIL"] = "1"
+    proc_remote_missing = run_verifier(base_test_repo, "--require-pushed", env=env_ls_fail)
+    assert proc_remote_missing.returncode != 0
+    assert "FAIL  remote main/default-branch verification failed" in verifier_output(proc_remote_missing)
 
-    # 7. Negative test B: Remote default branch ref is missing/empty
-    env_no_ref = dict(mock_github_env)
-    env_no_ref["MOCK_GH_JSON"] = json.dumps({
-        "isPrivate": True,
-        "visibility": "PRIVATE",
-        "defaultBranchRef": None,
-        "url": "https://github.com/Centaurioun/video-intelligence-pipeline",
-    })
-    proc_no_ref = run_verifier(wt_dir, "--feature-worktree", "--require-pushed", env=env_no_ref)
-    assert proc_no_ref.returncode != 0
-    assert "FAIL  remote main/default-branch verification failed" in (proc_no_ref.stdout + proc_no_ref.stderr)
+    proc_without_requirement = run_verifier(base_test_repo, env=env_ls_fail)
+    assert "remote main exists and is the GitHub default branch" not in proc_without_requirement.stdout
+    assert "FAIL  remote main/default-branch verification failed" not in verifier_output(proc_without_requirement)
 
-    # 8. Negative test C: git ls-remote fails (remote main does not exist on origin)
-    proc_ls_fail = run_verifier(wt_dir, "--feature-worktree", "--require-pushed", env=env_ls_fail)
-    assert proc_ls_fail.returncode != 0
-    assert "FAIL  remote main/default-branch verification failed" in (proc_ls_fail.stdout + proc_ls_fail.stderr)
 
-    # 9. Negative test D: GitHub repository visibility is NOT private
-    env_public = dict(mock_github_env)
-    env_public["MOCK_GH_JSON"] = json.dumps({
+def test_12_require_pushed_succeeds_in_feature_worktree(isolated_worktree, mock_github_env):
+    wt_dir, _ = isolated_worktree
+    proc = run_verifier(wt_dir, "--feature-worktree", "--require-pushed", env=mock_github_env)
+
+    assert proc.returncode == 0
+    assert "PASS  remote main exists and is the GitHub default branch" in proc.stdout
+    assert "PASS  GitHub repository visibility is private" in proc.stdout
+    assert "Verification passed with 1 check(s) SKIPPED / NOT_OBSERVED" in proc.stdout
+
+
+def test_13_require_pushed_rejects_non_main_or_missing_default_branch(
+    isolated_worktree, mock_github_env
+):
+    wt_dir, _ = isolated_worktree
+    default_branches = (
+        {"name": "develop"},
+        None,
+    )
+
+    for default_branch in default_branches:
+        env = github_metadata_env(mock_github_env, {
+            "isPrivate": True,
+            "visibility": "PRIVATE",
+            "defaultBranchRef": default_branch,
+            "url": "https://github.com/Centaurioun/video-intelligence-pipeline",
+        })
+        proc = run_verifier(wt_dir, "--feature-worktree", "--require-pushed", env=env)
+
+        assert proc.returncode != 0
+        assert "FAIL  remote main/default-branch verification failed" in verifier_output(proc)
+
+
+def test_14_require_pushed_rejects_unavailable_remote_main(isolated_worktree, mock_github_env):
+    wt_dir, _ = isolated_worktree
+    env = dict(mock_github_env)
+    env["MOCK_GIT_LS_REMOTE_FAIL"] = "1"
+    proc = run_verifier(wt_dir, "--feature-worktree", "--require-pushed", env=env)
+
+    assert proc.returncode != 0
+    assert "FAIL  remote main/default-branch verification failed" in verifier_output(proc)
+
+
+def test_15_require_pushed_rejects_public_repository(isolated_worktree, mock_github_env):
+    wt_dir, _ = isolated_worktree
+    env = github_metadata_env(mock_github_env, {
         "isPrivate": False,
         "visibility": "PUBLIC",
         "defaultBranchRef": {"name": "main"},
         "url": "https://github.com/Centaurioun/video-intelligence-pipeline",
     })
-    proc_public = run_verifier(wt_dir, "--feature-worktree", "--require-pushed", env=env_public)
-    assert proc_public.returncode != 0
-    assert "FAIL  GitHub repository privacy could not be verified" in (proc_public.stdout + proc_public.stderr)
+    proc = run_verifier(wt_dir, "--feature-worktree", "--require-pushed", env=env)
 
-    # 10. Negative test E: GitHub CLI execution fails (e.g. auth/network error)
-    env_gh_fail = dict(mock_github_env)
-    env_gh_fail["MOCK_GH_FAIL"] = "1"
-    proc_gh_fail = run_verifier(wt_dir, "--feature-worktree", "--require-pushed", env=env_gh_fail)
-    assert proc_gh_fail.returncode != 0
-    assert "FAIL  GitHub repository privacy could not be verified" in (proc_gh_fail.stdout + proc_gh_fail.stderr)
-    assert "FAIL  remote main/default-branch verification failed" in (proc_gh_fail.stdout + proc_gh_fail.stderr)
-    assert "JSONDecodeError" not in (proc_gh_fail.stdout + proc_gh_fail.stderr)
+    assert proc.returncode != 0
+    assert "FAIL  GitHub repository privacy could not be verified" in verifier_output(proc)
 
-    # 11. Negative test F: GitHub CLI outputs malformed non-JSON data
-    env_bad_json = dict(mock_github_env)
-    env_bad_json["MOCK_GH_JSON"] = "{invalid json content"
-    proc_bad_json = run_verifier(wt_dir, "--feature-worktree", "--require-pushed", env=env_bad_json)
-    assert proc_bad_json.returncode != 0
-    assert "FAIL  GitHub repository privacy could not be verified" in (proc_bad_json.stdout + proc_bad_json.stderr)
-    assert "FAIL  remote main/default-branch verification failed" in (proc_bad_json.stdout + proc_bad_json.stderr)
-    assert "JSONDecodeError" not in (proc_bad_json.stdout + proc_bad_json.stderr)
 
-    # 12. Verification without --require-pushed does NOT enforce remote main validation
-    # Even if git ls-remote would fail, standard verification passes without checking remote main
-    proc_no_pushed = run_verifier(wt_dir, "--feature-worktree", env=env_ls_fail)
-    assert proc_no_pushed.returncode == 0
-    assert "remote main exists and is the GitHub default branch" not in proc_no_pushed.stdout
+@pytest.mark.parametrize("metadata_case", ("cli failure", "empty output", "malformed JSON", "invalid shape"))
+def test_16_require_pushed_fails_closed_on_invalid_github_metadata(
+    isolated_worktree, mock_github_env, metadata_case: str
+):
+    wt_dir, _ = isolated_worktree
+    env = dict(mock_github_env)
+    if metadata_case == "cli failure":
+        env["MOCK_GH_FAIL"] = "1"
+    elif metadata_case == "empty output":
+        env["MOCK_GH_EMPTY"] = "1"
+    elif metadata_case == "malformed JSON":
+        env["MOCK_GH_JSON"] = "{invalid json content"
+    else:
+        env["MOCK_GH_JSON"] = "[]"
+
+    proc = run_verifier(wt_dir, "--feature-worktree", "--require-pushed", env=env)
+    output = verifier_output(proc)
+
+    assert proc.returncode != 0
+    assert "FAIL  GitHub repository privacy could not be verified" in output
+    assert "FAIL  remote main/default-branch verification failed" in output
+    assert "Traceback" not in output
+    assert "JSONDecodeError" not in output
+    assert "AttributeError" not in output
+
+
+def test_17_require_pushed_is_optional_in_feature_worktree(isolated_worktree, mock_github_env):
+    wt_dir, _ = isolated_worktree
+    env = dict(mock_github_env)
+    env["MOCK_GIT_LS_REMOTE_FAIL"] = "1"
+    proc = run_verifier(wt_dir, "--feature-worktree", env=env)
+
+    assert proc.returncode == 0
+    assert "remote main exists and is the GitHub default branch" not in proc.stdout
