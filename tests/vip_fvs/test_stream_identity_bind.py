@@ -60,18 +60,19 @@ def _refine(path: Path, *, probe=None, selected_stream_index: int = 1):
         "score": 0.9,
     }
     probe_path, probe_digest = probe if probe is not None else (None, None)
-    return refine_retrieval_candidate(
-        hit,
-        source_revision_id="revision:synthetic-s4",
-        requested_pts=(int(measured["pts_ticks"][0]), int(measured["pts_ticks"][-1])),
-        stream_index=selected_stream_index,
-        selected_stream_index=selected_stream_index,
-        attempt_id="attempt:synthetic-s4",
-        stage_idempotency_key="real-source:synthetic-s4",
-        tool_identity={"name": "vip_fvs.real_source_service", "version": "v3"},
-        probe_artifact_path=probe_path,
-        probe_digest=probe_digest,
-    )
+    kwargs = {
+        "source_revision_id": "revision:synthetic-s4",
+        "requested_pts": (int(measured["pts_ticks"][0]), int(measured["pts_ticks"][-1])),
+        "stream_index": selected_stream_index,
+        "selected_stream_index": selected_stream_index,
+        "attempt_id": "attempt:synthetic-s4",
+        "stage_idempotency_key": "real-source:synthetic-s4",
+        "tool_identity": {"name": "vip_fvs.real_source_service", "version": "v3"},
+    }
+    if probe is not None:
+        kwargs["probe_artifact_path"] = probe_path
+        kwargs["probe_digest"] = probe_digest
+    return refine_retrieval_candidate(hit, **kwargs)
 
 
 def _missing_probe_refusal(path: Path, *, selected_stream_index: int = 1) -> str:
