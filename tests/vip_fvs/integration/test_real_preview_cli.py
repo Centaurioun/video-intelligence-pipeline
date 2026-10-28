@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import json
-import inspect
 from dataclasses import replace
 from pathlib import Path
 import hashlib
@@ -217,11 +216,131 @@ def test_preview_real_is_not_synthetic_run(monkeypatch, tmp_path: Path):
     ]) == 0
 
 
-def test_preview_real_implementation_uses_distinct_receipt_and_no_synthetic_claims():
-    source = inspect.getsource(cli._preview_real)
-    assert "save_real_preview_receipt" in source
-    assert "synthetic" not in source.lower()
-    assert "gate3" not in source.lower()
+def test_preview_real_implementation_uses_distinct_receipt_without_synthetic_opt_in(
+        monkeypatch, tmp_path: Path):
+    from types import SimpleNamespace
+    import vip_fvs.local_preview as local_preview
+    import vip_fvs.real_plan as real_plan
+    import vip_fvs.real_preview_qc as real_preview_qc
+    import vip_fvs.real_preview_receipt as real_preview_receipt
+    import vip_fvs.real_preview_verifier as real_preview_verifier
+
+    output_root = tmp_path / "real-output"
+    output_root.mkdir()
+    artifacts = SimpleNamespace(plan=SimpleNamespace(plan_scope="REAL", digest="plan-digest"))
+    authorization = SimpleNamespace(output_root=output_root)
+    preview_artifact = SimpleNamespace(output_path=tmp_path / "preview.mp4")
+    verification = SimpleNamespace(status="PASS", to_record=lambda: {"status": "PASS"})
+    qc_report = SimpleNamespace(status="PASS", to_record=lambda: {"status": "PASS"})
+    receipt = SimpleNamespace(
+        record={"scope": "LOCAL_REAL_NON_PRODUCTION_PREVIEW", "status": "SUCCEEDED"},
+        record_digest="d" * 64,
+    )
+    calls = {"render": [], "receipt": [], "saved": []}
+
+    class PreviewAdapterDouble:
+        def render_preview(self, rendered_artifacts, **kwargs):
+            calls["render"].append((rendered_artifacts, kwargs))
+            return preview_artifact
+
+    class TechnicalQCDouble:
+        @staticmethod
+        def evaluate(result):
+            assert result is verification
+            return qc_report
+
+    monkeypatch.setattr(real_plan, "load_real_plan", lambda _path: artifacts)
+    monkeypatch.setattr(cli, "_load_preview_authorization", lambda _path, *, output_root: authorization)
+    monkeypatch.setattr(local_preview, "LocalPreviewAdapter", PreviewAdapterDouble)
+    monkeypatch.setattr(real_preview_verifier, "verify_preview", lambda *_a, **_k: verification)
+    monkeypatch.setattr(real_preview_qc, "TechnicalQC", TechnicalQCDouble)
+    monkeypatch.setattr(real_preview_receipt, "build_real_preview_receipt",
+                        lambda **_kwargs: calls["receipt"].append(_kwargs) or receipt)
+    monkeypatch.setattr(real_preview_receipt, "save_real_preview_receipt",
+                        lambda saved, path, *, authorized_output_root:
+                        calls["saved"].append((saved, path, authorized_output_root)) or path)
+
+    args = SimpleNamespace(
+        plan=str(tmp_path / "plan.json"), source=str(tmp_path / "source.mp4"),
+        output_root=str(output_root), authorization=str(tmp_path / "authorization.json"),
+        ffprobe_executable="ffprobe", ffmpeg_executable="ffmpeg", attempt_id="attempt-1",
+        run_id="run-1", receipt_path=None,
+    )
+    result = cli._preview_real(args)
+
+    assert result["scope"] == "LOCAL_REAL_NON_PRODUCTION_PREVIEW"
+    assert result["status"] == "PASS"
+    assert result["receipt_path"] == str(output_root / "preview-receipt.json")
+    assert len(calls["receipt"]) == 1 and calls["saved"][0][0] is receipt
+    assert calls["saved"][0][2] == output_root
+    assert len(calls["render"]) == 1
+    render_kwargs = calls["render"][0][1]
+    assert not {"synthetic_opt_in", "synthetic_preflight", "synthetic_binding"} & render_kwargs.keys()
+
+
+def test_preview_real_rejects_missing_or_mismatched_synthetic_bindings_before_render(
+        monkeypatch, tmp_path: Path):
+    from types import SimpleNamespace
+    import vip_fvs.corpus_admission as admission
+    import vip_fvs.local_preview as local_preview
+    import vip_fvs.real_plan as real_plan
+
+    output_root = tmp_path / "preview-output"
+    output_root.mkdir()
+    source = tmp_path / "source.mp4"
+    artifacts = SimpleNamespace(plan=SimpleNamespace(plan_scope="REAL", digest="c" * 64))
+    authorization_record = {
+        "authorization_id": "synthetic-test-authorization",
+        "source_revision_id": "revision-1",
+        "source_sha256": "a" * 64,
+        "output_root": str(output_root),
+    }
+    authorization_digest = "e" * 64
+    authorization = SimpleNamespace(
+        output_root=output_root, source_revision_id="revision-1", source_sha256="a" * 64,
+        record_digest=authorization_digest, compute_digest=lambda: authorization_digest,
+    )
+    binding = AdmissionBinding("revision-1", "a" * 64, authorization_record, str(source.resolve()))
+    monkeypatch.setattr(admission.cs, "validate_attestation", lambda _attestation: None)
+    attestation = {
+        "attestation_digest": "b" * 64,
+        "authenticity_status": "SYNTHETIC_TRUST_DOUBLE_ONLY",
+        "candidate_revision_id": binding.revision_id,
+        "candidate_source_sha256": binding.source_sha256,
+        "candidate_authorization_digest": authorization_scope_digest(authorization_record),
+        "byte_disjoint_status": "VERIFIED_DISJOINT_SYNTHETIC",
+        "declared_relations_status": "VERIFIED_DISJOINT_SYNTHETIC",
+    }
+    context = check_synthetic_preflight(
+        [attestation], bindings=[binding], operation="local_preview.render_preview",
+        output_root=output_root, plan_digest=artifacts.plan.digest,
+        preview_authorization_digest=authorization_digest,
+    )
+    calls = []
+
+    class PreviewAdapterDouble(local_preview.LocalPreviewAdapter):
+        def __init__(self):
+            super().__init__(runner=lambda *_args, **_kwargs:
+                             pytest.fail("preview tools must not run for synthetic preflight"))
+
+    monkeypatch.setattr(real_plan, "load_real_plan", lambda _path: artifacts)
+    monkeypatch.setattr(cli, "_load_preview_authorization", lambda _path, *, output_root: authorization)
+    monkeypatch.setattr(local_preview, "LocalPreviewAdapter", PreviewAdapterDouble)
+    args = SimpleNamespace(
+        plan=str(tmp_path / "plan.json"), source=str(source), output_root=str(output_root),
+        authorization=str(tmp_path / "authorization.json"), ffprobe_executable="ffprobe",
+        ffmpeg_executable="ffmpeg", attempt_id="attempt-1", run_id="run-1", receipt_path=None,
+    )
+
+    with pytest.raises(CorpusAdmissionError, match="CORPUS_SEPARATION_DECLARATION_INVALID"):
+        cli._preview_real(args, synthetic_preflight=context, admission_bindings=None)
+    mismatched = AdmissionBinding("other-revision", "f" * 64, authorization_record, str(source.resolve()))
+    with pytest.raises(CorpusAdmissionError, match="CORPUS_SEPARATION_DECLARATION_INVALID"):
+        cli._preview_real(args, synthetic_preflight=context, admission_bindings=[mismatched])
+    with pytest.raises(CorpusAdmissionError, match="CORPUS_SEPARATION_SYNTHETIC_PREFLIGHT_ONLY"):
+        cli._preview_real(args, synthetic_preflight=context, admission_bindings=[binding])
+    assert calls == []
+    assert list(output_root.iterdir()) == []
 
 
 def test_public_preview_real_executes_full_generated_fixture_chain(monkeypatch, tmp_path: Path, capsys):

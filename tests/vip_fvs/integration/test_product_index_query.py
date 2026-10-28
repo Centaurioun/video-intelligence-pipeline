@@ -386,7 +386,7 @@ def test_existing_cli_commands_remain_parseable() -> None:
 def test_index_local_rejects_revoked_or_invalid_expiry_before_engine_use(tmp_path: Path, changes) -> None:
     from types import SimpleNamespace
     from vip_fvs.local_semantic import checked_runtime
-    from vip_fvs.pilot_authorization import PilotAuthorization
+    from vip_fvs.pilot_authorization import PilotAuthorization, PilotAuthorizationError
     import hashlib
     import vip_fvs.coordinator as coordinator
 
@@ -395,9 +395,6 @@ def test_index_local_rejects_revoked_or_invalid_expiry_before_engine_use(tmp_pat
     index_root, output_root, model_root, runtime_root = (
         tmp_path / name for name in ("index", "output", "model", "runtime")
     )
-    runtime = checked_runtime(image_embedder=lambda paths: np.ones((len(paths), 2), dtype=np.float32),
-                              text_embedder=lambda texts: np.ones((len(texts), 2), dtype=np.float32),
-                              semantic_space=_space(), fake=False)
     contract = SimpleNamespace(model_root=model_root, model_revision="r1", weights_sha256="4" * 64)
     fields = dict(source_path=source, source_sha256=hashlib.sha256(source.read_bytes()).hexdigest(),
                   purpose="synthetic test", model_root=model_root, model_revision="r1",
@@ -408,10 +405,17 @@ def test_index_local_rejects_revoked_or_invalid_expiry_before_engine_use(tmp_pat
                   expires_at="2999-01-01T00:00:00+00:00", revoked=False)
     fields.update(changes)
     if type(fields["revoked"]) is not bool:
-        with pytest.raises(ValueError, match="PILOT_AUTHORIZATION_REVOCATION_FLAG_INVALID"):
+        with pytest.raises(PilotAuthorizationError, match="PILOT_AUTHORIZATION_REVOCATION_FLAG_INVALID"):
+            PilotAuthorization(**fields)
+        return
+    if fields["expires_at"] in {"not-a-time", "2999-01-01T00:00:00"}:
+        with pytest.raises(PilotAuthorizationError, match="PILOT_AUTHORIZATION_EXPIRY_INVALID"):
             PilotAuthorization(**fields)
         return
     authorization = PilotAuthorization(**fields)
+    runtime = checked_runtime(image_embedder=lambda paths: np.ones((len(paths), 2), dtype=np.float32),
+                              text_embedder=lambda texts: np.ones((len(texts), 2), dtype=np.float32),
+                              semantic_space=_space(), fake=False)
     engine = CountingEngine()
     with pytest.raises(ValueError, match="PILOT_AUTHORIZATION_(REVOKED|EXPIRED|EXPIRY_INVALID)"):
         coordinator.index_local_source(source, index_root, runtime=runtime,
