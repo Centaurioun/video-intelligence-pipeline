@@ -1,12 +1,13 @@
 # Travis synthetic CI parity candidate
 
-**State:** candidate implementation; Travis/Linux parity is pending. This is a draft-PR evidence record, not a cutover, merge, required-check, or A-7 decision.
+**State:** candidate implementation; Travis/Linux parity is verified on code candidate `7571c830edc67e72b5f90e3ba575bbb5097cf0a9`. The documentation closeout commit that records this result will receive its own exact-head Travis build before draft delivery. This is not a cutover, merge, required-check, or A-7 decision.
 
 ## Immutable starting references
 
 - Canonical `origin/main` observed at bootstrap: `f59657db3a52b09f3988b8144c11bc1a0ada4854`.
 - Existing feasibility PR: [#240](https://github.com/Centaurioun/video-intelligence-pipeline/pull/240), head `bdad3c0f0d1c10a7b3179ea5953910e9fa37b4d0`.
 - Candidate branch: `ci/travis-synthetic-parity-20261028`, created from the exact PR #240 head above.
+- Signed code candidate: `7571c830edc67e72b5f90e3ba575bbb5097cf0a9`; parent/base `bdad3c0f0d1c10a7b3179ea5953910e9fa37b4d0`.
 - Draft delivery target: PR #240's feasibility branch, not `main`.
 - Historical archive ref: `refs/heads/archive/history/branch-preservation-v3-20261008`.
 - Required object IDs: `d3d7a4611e375317e651049bceb345fe0d879744` (blob) and `bf7e68e856cc64ddc5ca86be8172331320f77e74` (commit). The object type matters: checks intentionally use the source workflows' type-agnostic `git cat-file -e <sha>` contract.
@@ -42,9 +43,11 @@ The source baseline is the four workflow files at canonical main SHA `f59657db3a
 - Test harness command: `/tmp/travis-synthetic-parity-py314/bin/python -m pytest -q tests/scripts/test_travis_synthetic_ci.py` — **7 passed**. It checks exact source selector equivalence, two-version config/dependencies, preserved-history command and IDs, aggregate failure behavior, and history-failure refusal.
 - Full candidate selection command: `PYTHONPATH=src:experiments:scripts /tmp/travis-synthetic-parity-py314/bin/python scripts/ci/run_travis_synthetic_suites.py`.
 - Local result (Python 3.14.9, macOS arm64): smoke **308 passed**; D1 **320 passed**; Gate-0 broad **1230 passed**; Gate-2 **837 passed**; aggregate **PASS**. Both historical objects were present in the local clone. This is not the requested Ubuntu runtime evidence.
-- Travis Python 3.11/Linux AMD64: **PENDING**.
-- Travis Python 3.14/Linux AMD64: **PENDING**.
-- Candidate Travis build URL/check and exact tested final SHA: **PENDING**.
+- Travis build [#279074074](https://app.travis-ci.com/github/Centaurioun/video-intelligence-pipeline/builds/279074074) ran on code candidate `7571c830edc67e72b5f90e3ba575bbb5097cf0a9`; GitHub check `Travis CI - Branch` is **SUCCESS** on that exact SHA.
+- Travis Python 3.11/Linux Noble/AMD64: **PASS**, job `641335065`.
+- Travis Python 3.14/Linux Noble/AMD64: **PASS**, job `641335066`.
+- GitHub's aggregate check confirms both jobs passed. Individual Travis suite pass counts are **NOT_OBSERVED**: GitHub's check summary exposes job states, while the private Travis log endpoint returned `not_found (or insufficient access)` and the browser surface was unavailable. The runner returns success only after all four selectors pass in each version.
+- Final documentation closeout SHA and its exact-head Travis build: **PENDING**.
 - Existing pilot build #1 remains immutable and is not being replayed: [Travis build 279073902](https://app.travis-ci.com/github/Centaurioun/video-intelligence-pipeline/builds/279073902), pilot SHA `bdad3c0f0d1c10a7b3179ea5953910e9fa37b4d0`.
 - GitHub Actions status effect: no workflow was changed. Historical failures remain failures; candidate PR targets PR #240's branch, while the four workflows continue to target `main`.
 - Owner decisions still required: any merge, GitHub Actions cutover, required-status mapping/rules changes, or effect on PR #239/A-7.
