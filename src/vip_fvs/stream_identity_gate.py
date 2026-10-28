@@ -130,7 +130,7 @@ def _single_track_result(container_bytes, container_sha256, trak, selected_strea
     )
 
 
-def _verified_probe_streams(probe_artifact_path, probe_digest, container_sha256):
+def _read_verified_probe_bytes(probe_artifact_path, probe_digest, container_sha256):
     provenance = str(probe_artifact_path) if probe_artifact_path is not None else ""
     try:
         probe_bytes = Path(probe_artifact_path).read_bytes()
@@ -150,18 +150,21 @@ def _verified_probe_streams(probe_artifact_path, probe_digest, container_sha256)
             probe_digest=probe_digest if isinstance(probe_digest, str) else "",
             probe_provenance=provenance,
         )
+    return probe_bytes, actual_digest, provenance
 
+
+def _parse_probe_streams(probe_bytes, probe_digest, probe_provenance, container_sha256):
     try:
         payload = json.loads(probe_bytes)
     except (UnicodeDecodeError, json.JSONDecodeError) as exc:
         raise _refusal(
             reason=REASON_BOUND_EVIDENCE_UNAVAILABLE,
             container_sha256=container_sha256,
-            probe_digest=actual_digest,
-            probe_provenance=provenance,
+            probe_digest=probe_digest,
+            probe_provenance=probe_provenance,
         ) from exc
     streams = payload.get("streams") if isinstance(payload, Mapping) else None
-    return streams, actual_digest, provenance
+    return streams
 
 
 def require_bound_stream_identity(
@@ -185,8 +188,11 @@ def require_bound_stream_identity(
             selected_stream_index,
         )
 
-    probe_streams, actual_probe_digest, probe_provenance = _verified_probe_streams(
+    probe_bytes, actual_probe_digest, probe_provenance = _read_verified_probe_bytes(
         probe_artifact_path, probe_digest, actual_container_sha256
+    )
+    probe_streams = _parse_probe_streams(
+        probe_bytes, actual_probe_digest, probe_provenance, actual_container_sha256
     )
     return require_stream_identity(
         container_bytes=container_bytes,
