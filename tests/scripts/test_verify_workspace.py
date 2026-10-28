@@ -147,6 +147,52 @@ def test_01_canonical_main_verification(base_test_repo: Path, isolated_worktree)
     assert proc_feature.returncode != 0
     assert "FAIL  local branch is not main" in (proc_feature.stdout + proc_feature.stderr)
 
+    # Expected-HEAD identity checks on canonical-main:
+    main_head = run_git(base_test_repo, "rev-parse", "HEAD").stdout.strip()
+    main_parent = run_git(base_test_repo, "rev-parse", "HEAD~1").stdout.strip()
+
+    # 1. Matching exact SHA via flag passes
+    proc_head_good = run_verifier(base_test_repo, "--expected-head", main_head)
+    assert f"PASS  canonical main HEAD matches expected: {main_head}" in proc_head_good.stdout
+    assert "does not match expected-head" not in (proc_head_good.stdout + proc_head_good.stderr)
+    assert "expected HEAD must be an exact 40-character" not in (proc_head_good.stdout + proc_head_good.stderr)
+
+    # 2. Matching exact SHA via explicit --mode canonical-main passes
+    proc_mode_good = run_verifier(base_test_repo, "--mode", "canonical-main", "--expected-head", main_head)
+    assert f"PASS  canonical main HEAD matches expected: {main_head}" in proc_mode_good.stdout
+    assert "does not match expected-head" not in (proc_mode_good.stdout + proc_mode_good.stderr)
+    assert "expected HEAD must be an exact 40-character" not in (proc_mode_good.stdout + proc_mode_good.stderr)
+
+    # 3. Non-SHA or malformed revision expressions fail closed
+    for bad_head in ("HEAD", "main", "HEAD~1", main_head[:7], main_head.upper(), main_head[:39], main_head + "0", main_head[:-1] + "g"):
+        proc_bad = run_verifier(base_test_repo, "--expected-head", bad_head)
+        assert proc_bad.returncode != 0
+        assert "expected HEAD must be an exact 40-character lowercase hexadecimal commit SHA" in (proc_bad.stdout + proc_bad.stderr)
+
+    # 4. Non-existent 40-character hexadecimal SHA fails closed
+    proc_nonexist = run_verifier(base_test_repo, "--expected-head", "0" * 40)
+    assert proc_nonexist.returncode != 0
+    assert "expected HEAD commit does not exist" in (proc_nonexist.stdout + proc_nonexist.stderr)
+
+    # 5. Mismatched commit SHA fails closed
+    proc_mismatch = run_verifier(base_test_repo, "--expected-head", main_parent)
+    assert proc_mismatch.returncode != 0
+    assert "does not match expected-head" in (proc_mismatch.stdout + proc_mismatch.stderr)
+
+    # 6. EXPECTED_HEAD environment variable in canonical-main mode
+    env_good = os.environ.copy()
+    env_good["EXPECTED_HEAD"] = main_head
+    proc_env_good = run_verifier(base_test_repo, env=env_good)
+    assert f"PASS  canonical main HEAD matches expected: {main_head}" in proc_env_good.stdout
+    assert "does not match expected-head" not in (proc_env_good.stdout + proc_env_good.stderr)
+    assert "expected HEAD must be an exact 40-character" not in (proc_env_good.stdout + proc_env_good.stderr)
+
+    env_bad = os.environ.copy()
+    env_bad["EXPECTED_HEAD"] = "HEAD"
+    proc_env_bad = run_verifier(base_test_repo, env=env_bad)
+    assert proc_env_bad.returncode != 0
+    assert "expected HEAD must be an exact 40-character lowercase hexadecimal commit SHA" in (proc_env_bad.stdout + proc_env_bad.stderr)
+
 
 def test_02_valid_isolated_feature_worktree(isolated_worktree):
     wt_dir, branch_name = isolated_worktree
@@ -221,7 +267,11 @@ def test_04_detached_head_with_and_without_identity_evidence(isolated_worktree):
 
     # Part A: Feature branch mode (attached branch)
     # Reject revision expressions, branch names, malformed SHAs
-    for bad_expr in ("HEAD", "main", branch_name, "HEAD~1", "HEAD^0", head_sha[:7], head_sha.upper(), head_sha + "a", "not-a-sha"):
+    for bad_expr in (
+        "HEAD", "main", branch_name, "HEAD~1", "HEAD^0",
+        head_sha[:7], head_sha.upper(), head_sha[:39], head_sha + "a",
+        head_sha[:-1] + "g", "g" * 40, "not-a-sha",
+    ):
         proc_bad = run_verifier(wt_dir, "--feature-worktree", "--expected-head", bad_expr)
         assert proc_bad.returncode != 0
         assert "expected HEAD must be an exact 40-character lowercase hexadecimal commit SHA" in (proc_bad.stdout + proc_bad.stderr)
@@ -230,6 +280,18 @@ def test_04_detached_head_with_and_without_identity_evidence(isolated_worktree):
     proc_branch_good = run_verifier(wt_dir, "--feature-worktree", "--expected-head", head_sha)
     assert proc_branch_good.returncode == 0
     assert f"PASS  feature worktree branch is {branch_name} (HEAD matches expected: {head_sha})" in proc_branch_good.stdout
+
+    # Valid matching SHA via EXPECTED_HEAD environment variable in feature branch mode: passes
+    env_branch = os.environ.copy()
+    env_branch["EXPECTED_HEAD"] = head_sha
+    proc_env_branch = run_verifier(wt_dir, "--feature-worktree", env=env_branch)
+    assert proc_env_branch.returncode == 0
+    assert f"PASS  feature worktree branch is {branch_name} (HEAD matches expected: {head_sha})" in proc_env_branch.stdout
+
+    # Non-existent 40-character hexadecimal SHA on feature branch: fails closed
+    proc_branch_nonexist = run_verifier(wt_dir, "--feature-worktree", "--expected-head", "0" * 40)
+    assert proc_branch_nonexist.returncode != 0
+    assert "expected HEAD commit does not exist" in (proc_branch_nonexist.stdout + proc_branch_nonexist.stderr)
 
     # Valid SHA on feature branch that exists but does not match HEAD: fails closed
     proc_branch_mismatch = run_verifier(wt_dir, "--feature-worktree", "--expected-head", parent_sha)
@@ -246,7 +308,11 @@ def test_04_detached_head_with_and_without_identity_evidence(isolated_worktree):
     assert "lacks required identity evidence" in (proc_no_id.stdout + proc_no_id.stderr)
 
     # Reject revision expressions and invalid SHAs in detached HEAD mode
-    for bad_expr in ("HEAD", "main", branch_name, "HEAD~1", head_sha[:7], head_sha.upper(), "g" * 40):
+    for bad_expr in (
+        "HEAD", "main", branch_name, "HEAD~1", "HEAD^0",
+        head_sha[:7], head_sha.upper(), head_sha[:39], head_sha + "a",
+        head_sha[:-1] + "g", "g" * 40, "not-a-sha",
+    ):
         proc_bad = run_verifier(wt_dir, "--feature-worktree", "--expected-head", bad_expr)
         assert proc_bad.returncode != 0
         assert "expected HEAD must be an exact 40-character lowercase hexadecimal commit SHA" in (proc_bad.stdout + proc_bad.stderr)
@@ -428,7 +494,7 @@ def test_09_env_local_present_but_tracked_or_not_ignored(isolated_worktree):
     env_local.rmdir()
 
 
-def test_10_preservation_of_existing_require_pushed_behavior(isolated_worktree, mock_github_env):
+def test_10_preservation_of_existing_require_pushed_behavior(base_test_repo: Path, isolated_worktree, mock_github_env):
     wt_dir, _ = isolated_worktree
 
     # 1. Invalid option rejection preserved
@@ -436,14 +502,32 @@ def test_10_preservation_of_existing_require_pushed_behavior(isolated_worktree, 
     assert proc_invalid.returncode == 2
     assert "usage:" in (proc_invalid.stdout + proc_invalid.stderr)
 
-    # 2. Positive test: --require-pushed succeeds when remote default branch is main and exists
+    # 2. Positive test in canonical-main mode: --require-pushed validates remote default branch and private visibility
+    proc_main_pushed = run_verifier(base_test_repo, "--require-pushed", env=mock_github_env)
+    assert "PASS  remote main exists and is the GitHub default branch" in proc_main_pushed.stdout
+    assert "PASS  GitHub repository visibility is private" in proc_main_pushed.stdout
+    assert "FAIL  remote main/default-branch verification failed" not in (proc_main_pushed.stdout + proc_main_pushed.stderr)
+
+    # 3. Negative test in canonical-main mode: remote main check fails if ls-remote fails
+    env_ls_fail = dict(mock_github_env)
+    env_ls_fail["MOCK_GIT_LS_REMOTE_FAIL"] = "1"
+    proc_main_ls_fail = run_verifier(base_test_repo, "--require-pushed", env=env_ls_fail)
+    assert proc_main_ls_fail.returncode != 0
+    assert "FAIL  remote main/default-branch verification failed" in (proc_main_ls_fail.stdout + proc_main_ls_fail.stderr)
+
+    # 4. Canonical-main verification without --require-pushed does not enforce remote main validation
+    proc_main_no_pushed = run_verifier(base_test_repo, env=env_ls_fail)
+    assert "remote main exists and is the GitHub default branch" not in proc_main_no_pushed.stdout
+    assert "FAIL  remote main/default-branch verification failed" not in (proc_main_no_pushed.stdout + proc_main_no_pushed.stderr)
+
+    # 5. Positive test in feature-worktree mode: --require-pushed succeeds when remote default branch is main and exists
     proc_pushed = run_verifier(wt_dir, "--feature-worktree", "--require-pushed", env=mock_github_env)
     assert proc_pushed.returncode == 0
     assert "PASS  remote main exists and is the GitHub default branch" in proc_pushed.stdout
     assert "PASS  GitHub repository visibility is private" in proc_pushed.stdout
     assert "Verification passed with 1 check(s) SKIPPED / NOT_OBSERVED" in proc_pushed.stdout
 
-    # 3. Negative test A: Remote default branch is NOT main (e.g. develop)
+    # 6. Negative test A: Remote default branch is NOT main (e.g. develop)
     env_develop = dict(mock_github_env)
     env_develop["MOCK_GH_JSON"] = json.dumps({
         "isPrivate": True,
@@ -455,7 +539,7 @@ def test_10_preservation_of_existing_require_pushed_behavior(isolated_worktree, 
     assert proc_develop.returncode != 0
     assert "FAIL  remote main/default-branch verification failed" in (proc_develop.stdout + proc_develop.stderr)
 
-    # 4. Negative test B: Remote default branch ref is missing/empty
+    # 7. Negative test B: Remote default branch ref is missing/empty
     env_no_ref = dict(mock_github_env)
     env_no_ref["MOCK_GH_JSON"] = json.dumps({
         "isPrivate": True,
@@ -467,14 +551,12 @@ def test_10_preservation_of_existing_require_pushed_behavior(isolated_worktree, 
     assert proc_no_ref.returncode != 0
     assert "FAIL  remote main/default-branch verification failed" in (proc_no_ref.stdout + proc_no_ref.stderr)
 
-    # 5. Negative test C: git ls-remote fails (remote main does not exist on origin)
-    env_ls_fail = dict(mock_github_env)
-    env_ls_fail["MOCK_GIT_LS_REMOTE_FAIL"] = "1"
+    # 8. Negative test C: git ls-remote fails (remote main does not exist on origin)
     proc_ls_fail = run_verifier(wt_dir, "--feature-worktree", "--require-pushed", env=env_ls_fail)
     assert proc_ls_fail.returncode != 0
     assert "FAIL  remote main/default-branch verification failed" in (proc_ls_fail.stdout + proc_ls_fail.stderr)
 
-    # 6. Negative test D: GitHub repository visibility is NOT private
+    # 9. Negative test D: GitHub repository visibility is NOT private
     env_public = dict(mock_github_env)
     env_public["MOCK_GH_JSON"] = json.dumps({
         "isPrivate": False,
@@ -486,7 +568,25 @@ def test_10_preservation_of_existing_require_pushed_behavior(isolated_worktree, 
     assert proc_public.returncode != 0
     assert "FAIL  GitHub repository privacy could not be verified" in (proc_public.stdout + proc_public.stderr)
 
-    # 7. Verification without --require-pushed does NOT enforce remote main validation
+    # 10. Negative test E: GitHub CLI execution fails (e.g. auth/network error)
+    env_gh_fail = dict(mock_github_env)
+    env_gh_fail["MOCK_GH_FAIL"] = "1"
+    proc_gh_fail = run_verifier(wt_dir, "--feature-worktree", "--require-pushed", env=env_gh_fail)
+    assert proc_gh_fail.returncode != 0
+    assert "FAIL  GitHub repository privacy could not be verified" in (proc_gh_fail.stdout + proc_gh_fail.stderr)
+    assert "FAIL  remote main/default-branch verification failed" in (proc_gh_fail.stdout + proc_gh_fail.stderr)
+    assert "JSONDecodeError" not in (proc_gh_fail.stdout + proc_gh_fail.stderr)
+
+    # 11. Negative test F: GitHub CLI outputs malformed non-JSON data
+    env_bad_json = dict(mock_github_env)
+    env_bad_json["MOCK_GH_JSON"] = "{invalid json content"
+    proc_bad_json = run_verifier(wt_dir, "--feature-worktree", "--require-pushed", env=env_bad_json)
+    assert proc_bad_json.returncode != 0
+    assert "FAIL  GitHub repository privacy could not be verified" in (proc_bad_json.stdout + proc_bad_json.stderr)
+    assert "FAIL  remote main/default-branch verification failed" in (proc_bad_json.stdout + proc_bad_json.stderr)
+    assert "JSONDecodeError" not in (proc_bad_json.stdout + proc_bad_json.stderr)
+
+    # 12. Verification without --require-pushed does NOT enforce remote main validation
     # Even if git ls-remote would fail, standard verification passes without checking remote main
     proc_no_pushed = run_verifier(wt_dir, "--feature-worktree", env=env_ls_fail)
     assert proc_no_pushed.returncode == 0
