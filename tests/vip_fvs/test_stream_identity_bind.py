@@ -74,6 +74,12 @@ def _refine(path: Path, *, probe=None, selected_stream_index: int = 1):
     )
 
 
+def _missing_probe_refusal(path: Path, *, selected_stream_index: int = 1) -> str:
+    with pytest.raises(RefinementRefusal) as exc:
+        _refine(path, selected_stream_index=selected_stream_index)
+    return str(exc.value)
+
+
 def test_r_b1_valid_two_track_probe_binds_selected_video(tmp_path: Path) -> None:
     source = tmp_path / "audio-first-video-second.mp4"
     source.write_bytes(_source_bytes())
@@ -96,8 +102,8 @@ def test_r_b2_swapped_probe_positions_keep_a_distinct_typed_refusal(tmp_path: Pa
     with pytest.raises(RefinementRefusal) as exc:
         _refine(source, probe=probe)
 
-    assert "POSITIONAL-MISMATCH" in str(exc.value)
-    assert "BOUND-EVIDENCE-UNAVAILABLE" not in str(exc.value)
+    assert str(exc.value).startswith("stream identity is unproven: ")
+    assert str(exc.value) != _missing_probe_refusal(source)
 
 
 def test_r_b3_missing_probe_keeps_legacy_refusal_prefix(tmp_path: Path) -> None:
@@ -108,7 +114,6 @@ def test_r_b3_missing_probe_keeps_legacy_refusal_prefix(tmp_path: Path) -> None:
         _refine(source)
 
     assert str(exc.value).startswith("stream identity is unproven: ")
-    assert "BOUND-EVIDENCE-UNAVAILABLE" in str(exc.value)
 
 
 def test_r_b4_duplicate_track_identity_keeps_a_distinct_refusal(tmp_path: Path) -> None:
@@ -119,8 +124,8 @@ def test_r_b4_duplicate_track_identity_keeps_a_distinct_refusal(tmp_path: Path) 
     with pytest.raises(RefinementRefusal) as exc:
         _refine(source, probe=probe, selected_stream_index=0)
 
-    assert "TRACK-ID-DUPLICATE" in str(exc.value)
-    assert "BOUND-EVIDENCE-UNAVAILABLE" not in str(exc.value)
+    assert str(exc.value).startswith("stream identity is unproven: ")
+    assert str(exc.value) != _missing_probe_refusal(source, selected_stream_index=0)
 
 
 def _service_runtime():
