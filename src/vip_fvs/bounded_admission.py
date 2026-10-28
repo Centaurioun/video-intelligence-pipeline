@@ -167,12 +167,46 @@ def admit_relative_file_bytes(
                 or re.fullmatch(r"[0-9a-f]{64}", expected_sha256) is None):
             raise AdmissionError("EXPECTED_DIGEST_INVALID")
 
-    parent_fd = root_fd
-    owned_parent_fds: list[int] = []
-    parent_components: list[str] = []
+    relative_parents, owned_parent_fds = _open_parent_chain(root_fd, relative[:-1])
+    parent_fd = owned_parent_fds[-1] if owned_parent_fds else root_fd
     file_fd: int | None = None
+    staging: bytearray | None = None
     try:
-        for component in relative[:-1]:
+        leaf = relative[-1]
+        file_fd, initial = _open_regular_file(parent_fd, leaf, limits.max_bytes)
+        staging = _read_bounded_bytes(file_fd, initial.st_size, limits.chunk_bytes)
+        _verify_read_path(
+            root_fd, parent_fd, relative_parents, owned_parent_fds, leaf, file_fd, initial
+        )
+        immutable = bytes(staging)
+        del staging
+        staging = None
+        digest = hashlib.sha256(immutable).hexdigest()
+        if expected_sha256 is not None and digest != expected_sha256:
+            raise AdmissionError("DIGEST_MISMATCH")
+        source_locator = "/".join(relative)
+        return AdmittedFileBytes(
+            source_locator=source_locator,
+            data=immutable,
+            sha256=digest,
+            expected_sha256=expected_sha256,
+            device=initial.st_dev,
+            inode=initial.st_ino,
+            _token=_ADMITTED_BYTES_TOKEN,
+        )
+    finally:
+        if file_fd is not None:
+            os.close(file_fd)
+        for descriptor in reversed(owned_parent_fds):
+            os.close(descriptor)
+
+
+def _open_parent_chain(root_fd: int, components: list[str]) -> tuple[list[str], list[int]]:
+    owned: list[int] = []
+    names: list[str] = []
+    parent_fd = root_fd
+    try:
+        for component in components:
             before = _stat_at(parent_fd, component)
             if stat.S_ISLNK(before.st_mode):
                 raise AdmissionError("SYMLINK_REFUSED")
@@ -190,111 +224,109 @@ def admit_relative_file_bytes(
                 raise AdmissionError("FILE_UNAVAILABLE") from exc
             try:
                 child_info = os.fstat(child_fd)
-            except OSError:
+                if (not stat.S_ISDIR(child_info.st_mode)
+                        or (before.st_dev, before.st_ino)
+                        != (child_info.st_dev, child_info.st_ino)):
+                    raise AdmissionError("PATH_COMPONENT_CHANGED")
+            except BaseException:
                 os.close(child_fd)
                 raise
-            if (not stat.S_ISDIR(child_info.st_mode)
-                    or (before.st_dev, before.st_ino)
-                    != (child_info.st_dev, child_info.st_ino)):
-                os.close(child_fd)
-                raise AdmissionError("PATH_COMPONENT_CHANGED")
-            owned_parent_fds.append(child_fd)
-            parent_components.append(component)
+            owned.append(child_fd)
+            names.append(component)
             parent_fd = child_fd
+        return names, owned
+    except BaseException:
+        for descriptor in reversed(owned):
+            os.close(descriptor)
+        raise
 
-        leaf = relative[-1]
-        leaf_before = _stat_at(parent_fd, leaf)
-        if stat.S_ISLNK(leaf_before.st_mode):
-            raise AdmissionError("SYMLINK_REFUSED")
-        if not stat.S_ISREG(leaf_before.st_mode):
-            raise AdmissionError("NOT_REGULAR")
-        try:
-            file_fd = os.open(
-                leaf,
-                os.O_RDONLY | os.O_NOFOLLOW | getattr(os, "O_NONBLOCK", 0),
-                dir_fd=parent_fd,
-            )
-        except OSError as exc:
-            if exc.errno == errno.ELOOP:
-                raise AdmissionError("SYMLINK_REFUSED") from exc
-            raise AdmissionError("FILE_UNAVAILABLE") from exc
-        initial = os.fstat(file_fd)
+
+def _open_regular_file(
+    parent_fd: int, leaf: str, max_bytes: int,
+) -> tuple[int, os.stat_result]:
+    before = _stat_at(parent_fd, leaf)
+    if stat.S_ISLNK(before.st_mode):
+        raise AdmissionError("SYMLINK_REFUSED")
+    if not stat.S_ISREG(before.st_mode):
+        raise AdmissionError("NOT_REGULAR")
+    try:
+        fd = os.open(
+            leaf,
+            os.O_RDONLY | os.O_NOFOLLOW | getattr(os, "O_NONBLOCK", 0),
+            dir_fd=parent_fd,
+        )
+    except OSError as exc:
+        if exc.errno == errno.ELOOP:
+            raise AdmissionError("SYMLINK_REFUSED") from exc
+        raise AdmissionError("FILE_UNAVAILABLE") from exc
+    try:
+        initial = os.fstat(fd)
         if not stat.S_ISREG(initial.st_mode):
             raise AdmissionError("NOT_REGULAR")
-        if ((leaf_before.st_dev, leaf_before.st_ino)
-                != (initial.st_dev, initial.st_ino)):
+        if (before.st_dev, before.st_ino) != (initial.st_dev, initial.st_ino):
             raise AdmissionError("PATH_IDENTITY_CHANGED")
-        if _fingerprint(leaf_before) != _fingerprint(initial):
+        if _fingerprint(before) != _fingerprint(initial):
             raise AdmissionError("FILE_CHANGED")
-        size = initial.st_size
-        if size < 0:
+        if initial.st_size < 0:
             raise AdmissionError("FILE_SIZE_INVALID")
-        if size > limits.max_bytes:
+        if initial.st_size > max_bytes:
             raise AdmissionError("FILE_TOO_LARGE")
+        return fd, initial
+    except BaseException:
+        os.close(fd)
+        raise
+
+
+def _read_bounded_bytes(fd: int, size: int, chunk_limit: int) -> bytearray:
+    try:
+        staging = _allocate_staging_buffer(size)
+    except MemoryError as exc:
+        raise AdmissionError("BUFFER_ALLOCATION_FAILED") from exc
+    total = 0
+    while total < size:
+        request_size = min(chunk_limit, size - total)
         try:
-            staging = _allocate_staging_buffer(size)
-        except MemoryError as exc:
-            raise AdmissionError("BUFFER_ALLOCATION_FAILED") from exc
+            chunk = os.read(fd, request_size)
+        except OSError as exc:
+            raise AdmissionError("FILE_READ_FAILED") from exc
+        if not chunk:
+            raise AdmissionError("READ_INCOMPLETE")
+        if len(chunk) > request_size:
+            raise AdmissionError("READ_OVERSIZED")
+        staging[total:total + len(chunk)] = chunk
+        total += len(chunk)
+    return staging
 
-        total = 0
-        while total < size:
-            request_size = min(limits.chunk_bytes, size - total)
-            try:
-                chunk = os.read(file_fd, request_size)
-            except OSError as exc:
-                raise AdmissionError("FILE_READ_FAILED") from exc
-            if not chunk:
-                raise AdmissionError("READ_INCOMPLETE")
-            if len(chunk) > request_size:
-                raise AdmissionError("READ_OVERSIZED")
-            staging[total:total + len(chunk)] = chunk
-            total += len(chunk)
 
-        final_descriptor_info = os.fstat(file_fd)
-        ancestor_fd = root_fd
-        for component, child_fd in zip(parent_components, owned_parent_fds):
-            child_info = os.fstat(child_fd)
-            path_info = _stat_at(ancestor_fd, component)
-            if (stat.S_ISLNK(path_info.st_mode)
-                    or not stat.S_ISDIR(path_info.st_mode)
-                    or (path_info.st_dev, path_info.st_ino)
-                    != (child_info.st_dev, child_info.st_ino)):
-                raise AdmissionError("PATH_IDENTITY_CHANGED")
-            ancestor_fd = child_fd
-        final_path_info = _stat_at(parent_fd, leaf)
-        if (stat.S_ISLNK(final_path_info.st_mode)
-                or not stat.S_ISREG(final_path_info.st_mode)
-                or (final_path_info.st_dev, final_path_info.st_ino)
-                != (initial.st_dev, initial.st_ino)):
+def _verify_read_path(
+    root_fd: int,
+    parent_fd: int,
+    parent_names: list[str],
+    parent_fds: list[int],
+    leaf: str,
+    file_fd: int,
+    initial: os.stat_result,
+) -> None:
+    final_descriptor_info = os.fstat(file_fd)
+    ancestor_fd = root_fd
+    for component, child_fd in zip(parent_names, parent_fds):
+        child_info = os.fstat(child_fd)
+        path_info = _stat_at(ancestor_fd, component)
+        if (stat.S_ISLNK(path_info.st_mode)
+                or not stat.S_ISDIR(path_info.st_mode)
+                or (path_info.st_dev, path_info.st_ino)
+                != (child_info.st_dev, child_info.st_ino)):
             raise AdmissionError("PATH_IDENTITY_CHANGED")
-        if (_fingerprint(final_descriptor_info) != _fingerprint(initial)
-                or _fingerprint(final_path_info) != _fingerprint(initial)):
-            raise AdmissionError("FILE_CHANGED")
-
-        immutable = bytes(staging)
-        del staging
-        digest = hashlib.sha256(immutable).hexdigest()
-        if expected_sha256 is not None and digest != expected_sha256:
-            raise AdmissionError("DIGEST_MISMATCH")
-        source_locator = "/".join(relative)
-        return AdmittedFileBytes(
-            source_locator=source_locator,
-            data=immutable,
-            sha256=digest,
-            expected_sha256=expected_sha256,
-            device=initial.st_dev,
-            inode=initial.st_ino,
-            _token=_ADMITTED_BYTES_TOKEN,
-        )
-    except FileNotFoundError as exc:
-        raise AdmissionError("FILE_UNAVAILABLE") from exc
-    except OSError as exc:
-        raise AdmissionError("FILE_METADATA_FAILED") from exc
-    finally:
-        if file_fd is not None:
-            os.close(file_fd)
-        for descriptor in reversed(owned_parent_fds):
-            os.close(descriptor)
+        ancestor_fd = child_fd
+    final_path_info = _stat_at(parent_fd, leaf)
+    if (stat.S_ISLNK(final_path_info.st_mode)
+            or not stat.S_ISREG(final_path_info.st_mode)
+            or (final_path_info.st_dev, final_path_info.st_ino)
+            != (initial.st_dev, initial.st_ino)):
+        raise AdmissionError("PATH_IDENTITY_CHANGED")
+    if (_fingerprint(final_descriptor_info) != _fingerprint(initial)
+            or _fingerprint(final_path_info) != _fingerprint(initial)):
+        raise AdmissionError("FILE_CHANGED")
 
 
 def _path_text(value: str | os.PathLike[str]) -> str:
