@@ -3,20 +3,61 @@
 # media, or remote mutation occurs.
 set -uo pipefail
 
-workspace_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+workspace_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
 require_pushed=0
-if [[ "${1:-}" == "--require-pushed" ]]; then
-  require_pushed=1
-elif [[ $# -ne 0 ]]; then
-  printf 'usage: %s [--require-pushed]\n' "$0" >&2
-  exit 2
-fi
+verification_mode="canonical-main"
+expected_head="${EXPECTED_HEAD:-}"
+
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --require-pushed)
+      require_pushed=1
+      shift
+      ;;
+    --feature-worktree)
+      verification_mode="feature-worktree"
+      shift
+      ;;
+    --mode)
+      if [[ $# -lt 2 || -z "$2" ]]; then
+        printf 'usage: %s [--require-pushed] [--feature-worktree] [--expected-head <commit>] [--mode canonical-main|feature-worktree]\n' "$0" >&2
+        exit 2
+      fi
+      case "$2" in
+        canonical-main|feature-worktree)
+          verification_mode="$2"
+          ;;
+        *)
+          printf 'usage: %s [--require-pushed] [--feature-worktree] [--expected-head <commit>] [--mode canonical-main|feature-worktree]\n' "$0" >&2
+          exit 2
+          ;;
+      esac
+      shift 2
+      ;;
+    --expected-head)
+      if [[ $# -lt 2 || -z "$2" ]]; then
+        printf 'usage: %s [--require-pushed] [--feature-worktree] [--expected-head <commit>] [--mode canonical-main|feature-worktree]\n' "$0" >&2
+        exit 2
+      fi
+      expected_head="$2"
+      shift 2
+      ;;
+    *)
+      printf 'usage: %s [--require-pushed] [--feature-worktree] [--expected-head <commit>] [--mode canonical-main|feature-worktree]\n' "$0" >&2
+      exit 2
+      ;;
+  esac
+done
 cd "$workspace_root"
 
 failures=0
+skipped=0
 
 pass() { printf 'PASS  %s\n' "$1"; }
 fail() { printf 'FAIL  %s\n' "$1" >&2; failures=$((failures + 1)); }
+skip() { printf 'SKIPPED  %s\n' "$1"; skipped=$((skipped + 1)); }
+
+pass "verification mode: $verification_mode"
 
 check_file() {
   local check_path="$1"
@@ -67,7 +108,110 @@ else
   fail 'not a valid local Git repository'
 fi
 
-[[ "$(git branch --show-current 2>/dev/null)" == "main" ]] && pass 'local branch is main' || fail 'local branch is not main'
+if [[ "$verification_mode" == "canonical-main" ]]; then
+  [[ "$(git branch --show-current 2>/dev/null)" == "main" ]] && pass 'local branch is main' || fail 'local branch is not main'
+  if [[ -n "$expected_head" ]]; then
+    if [[ ! "$expected_head" =~ ^[0-9a-f]{40}$ ]]; then
+      fail "expected HEAD must be an exact 40-character lowercase hexadecimal commit SHA: $expected_head"
+    elif ! git cat-file -e "${expected_head}^{commit}" 2>/dev/null; then
+      fail "expected HEAD commit does not exist: $expected_head"
+    else
+      actual_head="$(git rev-parse --verify HEAD 2>/dev/null || true)"
+      if [[ "$actual_head" != "$expected_head" ]]; then
+        fail "canonical main HEAD ($actual_head) does not match expected-head ($expected_head)"
+      else
+        pass "canonical main HEAD matches expected: $expected_head"
+      fi
+    fi
+  fi
+else
+  git_dir="$(git rev-parse --git-dir 2>/dev/null || true)"
+  git_common_dir="$(git rev-parse --git-common-dir 2>/dev/null || true)"
+  is_inside="$(git rev-parse --is-inside-work-tree 2>/dev/null || true)"
+
+  if [[ "$is_inside" != "true" || -z "$git_dir" || -z "$git_common_dir" ]]; then
+    fail 'current directory is not a valid Git worktree'
+  else
+    abs_git_dir="$(cd "$git_dir" 2>/dev/null && pwd -P)"
+    abs_common_dir="$(cd "$git_common_dir" 2>/dev/null && pwd -P)"
+
+    if [[ "$abs_git_dir" == "$abs_common_dir" ]]; then
+      fail 'feature-worktree mode requires an isolated feature worktree, but current directory is the canonical main worktree'
+    elif [[ "$abs_git_dir" != "$abs_common_dir"/worktrees/* ]]; then
+      fail 'current directory is not a registered linked Git worktree'
+    elif [[ ! -f "$abs_git_dir/gitdir" ]]; then
+      fail 'worktree gitdir metadata is missing or corrupted'
+    else
+      canonical_gitfile="$(pwd -P)/.git"
+      if [[ -f "$canonical_gitfile" ]]; then
+        recorded_gitdir="$(sed -n 's/^gitdir: //p' "$canonical_gitfile" | tr -d '\r\n')"
+        if [[ "$recorded_gitdir" = /* ]]; then
+          abs_recorded_gitdir="$(cd "$recorded_gitdir" 2>/dev/null && pwd -P)"
+        else
+          abs_recorded_gitdir="$(cd "$(dirname "$canonical_gitfile")" 2>/dev/null && cd "$recorded_gitdir" 2>/dev/null && pwd -P)"
+        fi
+      else
+        abs_recorded_gitdir=""
+      fi
+
+      recorded_backlink="$(cat "$abs_git_dir/gitdir" 2>/dev/null | tr -d '\r\n')"
+      if [[ "$recorded_backlink" = /* ]]; then
+        abs_backlink="$(cd "$(dirname "$recorded_backlink")" 2>/dev/null && pwd -P)/$(basename "$recorded_backlink")"
+      else
+        abs_backlink="$(cd "$abs_git_dir" 2>/dev/null && cd "$(dirname "$recorded_backlink")" 2>/dev/null && pwd -P)/$(basename "$recorded_backlink")"
+      fi
+
+      if [[ -z "$abs_recorded_gitdir" || "$abs_recorded_gitdir" != "$abs_git_dir" ]]; then
+        fail 'bidirectional worktree link verification failed (worktree gitdir pointer mismatch)'
+      elif [[ -z "$recorded_backlink" || ("$abs_backlink" != "$canonical_gitfile" && "$abs_backlink" != "$(pwd -P)") ]]; then
+        fail 'bidirectional worktree link verification failed (common gitdir backlink mismatch)'
+      else
+        actual_head="$(git rev-parse --verify HEAD 2>/dev/null || true)"
+        if [[ -z "$actual_head" ]] || ! git cat-file -e "${actual_head}^{commit}" 2>/dev/null; then
+          fail "worktree HEAD commit object is missing or corrupted: ${actual_head:-<empty>}"
+        else
+          current_branch="$(git branch --show-current 2>/dev/null || true)"
+          if [[ -n "$current_branch" ]]; then
+            if [[ "$current_branch" == "main" ]]; then
+              fail 'feature-worktree mode cannot be used on branch main; use canonical-main mode'
+            elif ! git show-ref --verify --quiet "refs/heads/$current_branch"; then
+              fail "worktree branch ref is invalid: refs/heads/$current_branch"
+            elif [[ -n "$expected_head" ]]; then
+              if [[ ! "$expected_head" =~ ^[0-9a-f]{40}$ ]]; then
+                fail "expected HEAD must be an exact 40-character lowercase hexadecimal commit SHA: $expected_head"
+              elif ! git cat-file -e "${expected_head}^{commit}" 2>/dev/null; then
+                fail "expected HEAD commit does not exist: $expected_head"
+              elif [[ "$actual_head" != "$expected_head" ]]; then
+                fail "feature branch HEAD ($actual_head) does not match expected-head ($expected_head)"
+              else
+                pass 'isolated feature worktree context and HEAD verified'
+                pass "feature worktree branch is $current_branch (HEAD matches expected: $expected_head)"
+              fi
+            else
+              pass 'isolated feature worktree context and HEAD verified'
+              pass "feature worktree branch is $current_branch"
+            fi
+          else
+            if git symbolic-ref -q HEAD >/dev/null 2>&1; then
+              fail 'worktree branch state is inconsistent'
+            elif [[ -z "$expected_head" ]]; then
+              fail 'detached HEAD in feature worktree lacks required identity evidence (supply --expected-head <commit>)'
+            elif [[ ! "$expected_head" =~ ^[0-9a-f]{40}$ ]]; then
+              fail "expected HEAD must be an exact 40-character lowercase hexadecimal commit SHA: $expected_head"
+            elif ! git cat-file -e "${expected_head}^{commit}" 2>/dev/null; then
+              fail "expected HEAD commit does not exist: $expected_head"
+            elif [[ "$actual_head" != "$expected_head" ]]; then
+              fail "detached HEAD ($actual_head) does not match expected identity evidence ($expected_head)"
+            else
+              pass 'isolated feature worktree context and HEAD verified'
+              pass "isolated feature worktree has verified detached HEAD: $actual_head"
+            fi
+          fi
+        fi
+      fi
+    fi
+  fi
+fi
 
 origin_url="$(git remote get-url origin 2>/dev/null || true)"
 case "$origin_url" in
@@ -150,10 +294,101 @@ else
   fail 'reference bootstrap re-verification failed'
 fi
 
-if python3 scripts/build-reference-pack.py --check >/dev/null 2>&1; then
-  pass 'reference-pack source/map integrity check passes'
+ref_stats="$(python3 -c '
+import json, sys
+from pathlib import Path
+
+root = Path(".")
+selection_file = root / "reference-pack" / "selection-manifest.json"
+if not selection_file.is_file():
+    print("NO_MANIFEST")
+    sys.exit(0)
+
+try:
+    selection = json.loads(selection_file.read_text(encoding="utf-8"))
+    references = selection.get("references")
+    if not isinstance(references, list):
+        print("CORRUPT_MANIFEST")
+        sys.exit(0)
+except Exception:
+    print("CORRUPT_MANIFEST")
+    sys.exit(0)
+
+external_root = root / "external"
+total = 0
+found = 0
+
+for ref in references:
+    if not isinstance(ref, dict):
+        print("CORRUPT_MANIFEST")
+        sys.exit(0)
+    ref_id = ref.get("id")
+    files = ref.get("files")
+    if not isinstance(ref_id, str) or not isinstance(files, list):
+        print("CORRUPT_MANIFEST")
+        sys.exit(0)
+    ref_dir = external_root / ref_id
+    for f in files:
+        if not isinstance(f, dict):
+            print("CORRUPT_MANIFEST")
+            sys.exit(0)
+        source_path = f.get("source_path")
+        if not isinstance(source_path, str) or not source_path or source_path.startswith("/"):
+            print("CORRUPT_MANIFEST")
+            sys.exit(0)
+        total += 1
+        try:
+            cand = (ref_dir / source_path).resolve()
+            cand.relative_to(ref_dir.resolve())
+        except (ValueError, RuntimeError):
+            print("CORRUPT_MANIFEST")
+            sys.exit(0)
+        if cand.is_file():
+            found += 1
+
+has_extraneous = False
+if external_root.exists():
+    allowed_ignored = {".phase0-ignore-sentinel", ".DS_Store"}
+    for item in external_root.iterdir():
+        if item.name not in allowed_ignored:
+            has_extraneous = True
+            break
+
+if total == 0:
+    print("EMPTY_MANIFEST")
+elif has_extraneous and found == 0:
+    print("INCONSISTENT_EXTERNAL")
+else:
+    print(f"{found}/{total}")
+' 2>/dev/null || echo "ERROR")"
+
+ref_found="$(cut -d'/' -f1 <<<"$ref_stats" 2>/dev/null || true)"
+ref_total="$(cut -d'/' -f2 <<<"$ref_stats" 2>/dev/null || true)"
+
+if [[ "$ref_stats" == "NO_MANIFEST" || "$ref_stats" == "CORRUPT_MANIFEST" || "$ref_stats" == "ERROR" ]]; then
+  fail 'reference-pack selection manifest could not be read or is corrupt'
+elif [[ "$ref_stats" == "EMPTY_MANIFEST" ]]; then
+  fail 'reference-pack selection manifest contains no files'
+elif [[ "$ref_stats" == "INCONSISTENT_EXTERNAL" ]]; then
+  fail 'external directory contains files or directories, but no reference sources were found; external reference set is inconsistent'
+elif [[ ! "$ref_found" =~ ^[0-9]+$ || ! "$ref_total" =~ ^[0-9]+$ ]]; then
+  fail 'reference-pack source statistics could not be parsed'
+elif [[ "$ref_total" -eq 0 ]]; then
+  fail 'reference-pack selection manifest contains no files'
+elif [[ "$ref_found" -eq 0 ]]; then
+  if [[ "$verification_mode" == "feature-worktree" ]]; then
+    skip 'reference-pack source/map integrity: SKIPPED / NOT_OBSERVED (external reference sources unavailable in isolated worktree)'
+  else
+    fail 'reference-pack source/map integrity check failed (external reference sources are absent in canonical main)'
+  fi
+elif [[ "$ref_found" -gt 0 && "$ref_found" -lt "$ref_total" ]]; then
+  fail "reference sources partially available (${ref_found}/${ref_total}); external reference set is incomplete or inconsistent"
 else
-  fail 'reference-pack source/map integrity check failed'
+  if python3 scripts/build-reference-pack.py --check >/dev/null 2>&1; then
+    pass 'reference-pack source/map integrity check passes'
+  else
+    fail 'reference-pack source/map integrity check failed'
+  fi
 fi
 
 if git check-ignore -q external/.phase0-ignore-sentinel; then
@@ -205,10 +440,21 @@ else
   fail 'Google Video Analyzer source is duplicated or missing'
 fi
 
-if [[ -f prototypes/google-video-analyzer/.env.local ]] && git check-ignore -q prototypes/google-video-analyzer/.env.local; then
+prototype_env="prototypes/google-video-analyzer/.env.local"
+if git ls-files --error-unmatch "$prototype_env" >/dev/null 2>&1; then
+  fail 'prototype .env.local is tracked in Git'
+elif ! git check-ignore -q "$prototype_env"; then
+  fail 'prototype .env.local is not covered by gitignore'
+elif [[ -L "$prototype_env" ]]; then
+  fail 'prototype .env.local must not be a symbolic link'
+elif [[ -d "$prototype_env" ]]; then
+  fail 'prototype .env.local is a directory, expected regular file'
+elif [[ -f "$prototype_env" ]]; then
   pass 'prototype .env.local remains local and ignored'
+elif [[ ! -e "$prototype_env" ]]; then
+  pass 'prototype .env.local is absent and properly ignored'
 else
-  fail 'prototype .env.local is absent or not ignored'
+  fail 'prototype .env.local exists but is not a regular file'
 fi
 
 if rg -q "gemini-2\.5-flash" prototypes/google-video-analyzer/api.ts \
@@ -252,13 +498,13 @@ printf 'DISABLED  development source authorization: DEVELOPMENT_SOURCE_AUTH_ENFO
 
 if command -v gh >/dev/null 2>&1; then
   github_meta="$(gh repo view Centaurioun/video-intelligence-pipeline --json isPrivate,visibility,defaultBranchRef,url 2>/dev/null || true)"
-  if [[ -n "$github_meta" ]] && python3 -c 'import json,sys; d=json.load(sys.stdin); raise SystemExit(0 if d.get("isPrivate") and d.get("visibility")=="PRIVATE" else 1)' <<<"$github_meta"; then
+  if [[ -n "$github_meta" ]] && python3 -c 'import json,sys; d=json.load(sys.stdin); raise SystemExit(0 if d.get("isPrivate") and d.get("visibility")=="PRIVATE" else 1)' <<<"$github_meta" 2>/dev/null; then
     pass 'GitHub repository visibility is private'
   else
     fail 'GitHub repository privacy could not be verified'
   fi
   if [[ $require_pushed -eq 1 ]]; then
-    if python3 -c 'import json,sys; d=json.load(sys.stdin); b=d.get("defaultBranchRef") or {}; raise SystemExit(0 if b.get("name")=="main" else 1)' <<<"$github_meta" \
+    if [[ -n "$github_meta" ]] && python3 -c 'import json,sys; d=json.load(sys.stdin); b=d.get("defaultBranchRef") or {}; raise SystemExit(0 if b.get("name")=="main" else 1)' <<<"$github_meta" 2>/dev/null \
       && git ls-remote --exit-code --heads origin main >/dev/null 2>&1; then
       pass 'remote main exists and is the GitHub default branch'
     else
@@ -270,7 +516,16 @@ else
 fi
 
 if [[ $failures -gt 0 ]]; then
-  printf 'Verification failed with %d failure(s).\n' "$failures" >&2
+  if [[ $skipped -gt 0 ]]; then
+    printf 'Verification failed with %d failure(s) (%d check(s) skipped).\n' "$failures" "$skipped" >&2
+  else
+    printf 'Verification failed with %d failure(s).\n' "$failures" >&2
+  fi
   exit 1
 fi
-printf 'Verification passed.\n'
+
+if [[ $skipped -gt 0 ]]; then
+  printf 'Verification passed with %d check(s) SKIPPED / NOT_OBSERVED.\n' "$skipped"
+else
+  printf 'Verification passed.\n'
+fi
