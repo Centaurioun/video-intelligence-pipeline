@@ -127,7 +127,7 @@ RECIPES={
  "elst_empty":{"media_timescale":25,"pts_ticks":(0,13,25,38,50,63,75,88),"tail_duration_ticks":12,"edit_media_times":(),"check_in_method":"recipe + oracle metadata only","expected_properties":["unsupported-empty-edit-list"]},
  "elst_multi_segment":{"media_timescale":25,"pts_ticks":(0,13,25,38,50,63,75,88),"tail_duration_ticks":12,"edit_media_times":(125,250),"check_in_method":"recipe + oracle metadata only","expected_properties":["unsupported-multi-segment-edit-list"]},
  "elst_negative_origin":{"media_timescale":25,"pts_ticks":(0,13,25,38,50,63,75,88),"tail_duration_ticks":12,"edit_media_times":(-1,),"check_in_method":"recipe + oracle metadata only","expected_properties":["unsupported-negative-edit-list-origin"]},
- "no_tkhd":{"builder":"build_no_tkhd_mp4","media_timescale":1000,"sample_deltas":(40,40),"media_timescale":1000,"sample_deltas":(40,40),"check_in_method":"recipe + oracle metadata only"},
+ "no_tkhd":{"builder":"build_no_tkhd_mp4","media_timescale":1000,"sample_deltas":(40,40),"check_in_method":"recipe + oracle metadata only"},
  "short_tkhd":{"builder":"build_short_tkhd_mp4","media_timescale":1000,"sample_deltas":(40,40),"check_in_method":"recipe + oracle metadata only"},
  "zero_size_tkhd":{"builder":"build_zero_size_tkhd_mp4","media_timescale":1000,"sample_deltas":(40,40),"check_in_method":"recipe + oracle metadata only"},
  "large_size_tkhd":{"builder":"build_large_size_tkhd_mp4","media_timescale":1000,"sample_deltas":(40,40),"check_in_method":"recipe + oracle metadata only"},
