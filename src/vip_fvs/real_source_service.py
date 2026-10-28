@@ -580,6 +580,8 @@ def prepare_real_source(request: RealSourceRequest) -> RealSourcePreparationResu
             stage_idempotency_key=f"real-source:{request.attempt_id}",
             tool_identity={"name": "vip_fvs.real_source_service", "version": "v3"},
             snapshot_evidence=snapshot.as_evidence(),
+            probe_artifact_path=probe.canonical_probe_artifact_ref,
+            probe_digest=probe.probe_digest,
         )
     except Exception as exc:
         raise _refuse(f"AUTHORITATIVE_REFINEMENT_FAILED:{type(exc).__name__}:{exc}") from exc
