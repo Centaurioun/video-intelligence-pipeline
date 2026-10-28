@@ -1,11 +1,17 @@
-# Bounded, one-job GitHub Education / Travis CI feasibility smoke.
-# Does not replace the repository's four GitHub Actions workflows or their required checks.
-# Activate only after Travis confirms a usable no-cost Education plan for this private repo.
+# Synthetic CI parity candidate. Retains GitHub Actions and their required checks.
+# Runs four independently attributed suites in two Python-version jobs.
 language: python
 os: linux
 dist: noble
 arch: amd64
-python: "3.11"
+python:
+  - "3.11"
+  - "3.14"
+
+branches:
+  only:
+    - main
+    - /^ci\/travis-/
 
 git:
   depth: false
@@ -22,10 +28,13 @@ env:
 before_install:
   - python --version
   - git rev-parse HEAD
+  - git fetch --no-tags origin refs/heads/archive/history/branch-preservation-v3-20261008:refs/remotes/origin/archive/history/branch-preservation-v3-20261008
+  - git rev-parse refs/remotes/origin/archive/history/branch-preservation-v3-20261008
+  - python scripts/ci/verify_travis_history.py
 
 install:
   - python -m pip install -r requirements/gate0.lock
   - python -m pip install 'jsonschema==4.26.0' 'numpy>=2.3,<3' 'pillow>=11.1,<13'
 
 script:
-  - python -m pytest -q tests/gate0/unit/test_canonical_json.py tests/gate2/unit/test_faults.py tests/gate3/test_stream_namespace_safety.py tests/vip_fvs/unit/test_pilot_authorization.py tests/vip_fvs/unit/test_source_snapshot_temporal_v2.py
+  - python scripts/ci/run_travis_synthetic_suites.py
