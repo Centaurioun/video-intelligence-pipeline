@@ -148,6 +148,8 @@ def refine_requested_candidate(
     tool_identity: Mapping[str, Any] | None = None,
     declared_rate: Any = None,
     snapshot_evidence: Mapping[str, Any] | None = None,
+    probe_artifact_path: str | Path | None = None,
+    probe_digest: str | None = None,
 ) -> RefinementResult:
     """Measure and bind a request against the exact named source bytes."""
     if not isinstance(request, RefinementRequest):
@@ -159,6 +161,8 @@ def refine_requested_candidate(
     from gate3.pts import PtsTable
     from gate3.rational import TimeBase
     from gate3.refinement import refine, is_binding_eligible
+    from gate3.stream_identity import StreamIdentityUnproven
+    from vip_fvs.stream_identity_gate import require_bound_stream_identity
 
     path = Path(request.source_locator)
     source_digest_before = _sha256(path)
@@ -191,14 +195,8 @@ def refine_requested_candidate(
         # Older test seams omit the parser's byte digest. Require a stable named
         # file across that measurement boundary; production parsing supplies it.
         raise RefinementRefusal("source changed during refinement")
-    # A-7 is (c) PENDING: the FFprobe global stream index and the ISO-BMFF
-    # all-trak ordinal are distinct namespaces, and no mapping rule has been
-    # authorized.  ``stream_identity_derivation`` is the only provenance the
-    # parser records for *how* the trak was chosen; once it records ordinal
-    # resolution, equality with the caller-supplied FFprobe index is not
-    # identity evidence -- any preceding non-video trak (or a second video
-    # trak) shifts one namespace against the other.  Interim rule is refusal
-    # only: never accept an unproven stream mapping.
+    # Explicit container ordinals require the integrated S2/S3 identity proof
+    # before they can bind to the FFprobe stream namespace.
     explicit_ordinal = getattr(
         container_module,
         "EXPLICIT_SELECTION_DERIVATION",
@@ -211,10 +209,21 @@ def refine_requested_candidate(
         and not isinstance(measured_stream_count, bool)
         and measured_stream_count > 1
     ):
-        raise RefinementRefusal(
-            "stream identity is unproven: a container trak ordinal is not an "
-            "FFprobe stream index"
-        )
+        try:
+            identity = require_bound_stream_identity(
+                container_path=request.source_locator,
+                container_sha256=request.expected_source_sha256,
+                probe_artifact_path=probe_artifact_path,
+                probe_digest=probe_digest,
+                selected_stream_index=request.selected_stream_index,
+            )
+        except StreamIdentityUnproven as exc:
+            raise RefinementRefusal(
+                f"stream identity is unproven: {exc.reason}"
+            ) from exc
+        if identity.state != "PROVEN":
+            reason = identity.reason or "BOUND-EVIDENCE-UNAVAILABLE"
+            raise RefinementRefusal(f"stream identity is unproven: {reason}")
     measured_stream = measured.get("stream_index")
     if (
         not isinstance(measured_stream, int)
@@ -291,6 +300,8 @@ def refine_retrieval_candidate(
     selected_stream_index: int | None = None,
     declared_rate: Any = None,
     snapshot_evidence: Mapping[str, Any] | None = None,
+    probe_artifact_path: str | Path | None = None,
+    probe_digest: str | None = None,
 ) -> RefinementResult:
     """Compatibility wrapper; all authority work goes through RefinementRequest."""
     path_value = source_path if source_path is not None else _get(hit, "source_path")
@@ -326,7 +337,8 @@ def refine_retrieval_candidate(
         raise RefinementRefusal(str(exc)) from exc
     return refine_requested_candidate(
         request, hit, tool_identity=tool_identity, declared_rate=declared_rate,
-        snapshot_evidence=snapshot_evidence,
+        snapshot_evidence=snapshot_evidence, probe_artifact_path=probe_artifact_path,
+        probe_digest=probe_digest,
     )
 
 
