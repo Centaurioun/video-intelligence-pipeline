@@ -110,6 +110,20 @@ fi
 
 if [[ "$verification_mode" == "canonical-main" ]]; then
   [[ "$(git branch --show-current 2>/dev/null)" == "main" ]] && pass 'local branch is main' || fail 'local branch is not main'
+  if [[ -n "$expected_head" ]]; then
+    if [[ ! "$expected_head" =~ ^[0-9a-f]{40}$ ]]; then
+      fail "expected HEAD must be an exact 40-character lowercase hexadecimal commit SHA: $expected_head"
+    elif ! git cat-file -e "${expected_head}^{commit}" 2>/dev/null; then
+      fail "expected HEAD commit does not exist: $expected_head"
+    else
+      actual_head="$(git rev-parse --verify HEAD 2>/dev/null || true)"
+      if [[ "$actual_head" != "$expected_head" ]]; then
+        fail "canonical main HEAD ($actual_head) does not match expected-head ($expected_head)"
+      else
+        pass "canonical main HEAD matches expected: $expected_head"
+      fi
+    fi
+  fi
 else
   git_dir="$(git rev-parse --git-dir 2>/dev/null || true)"
   git_common_dir="$(git rev-parse --git-common-dir 2>/dev/null || true)"
@@ -163,14 +177,15 @@ else
             elif ! git show-ref --verify --quiet "refs/heads/$current_branch"; then
               fail "worktree branch ref is invalid: refs/heads/$current_branch"
             elif [[ -n "$expected_head" ]]; then
-              expected_sha="$(git rev-parse --verify "${expected_head}^{commit}" 2>/dev/null || true)"
-              if [[ -z "$expected_sha" ]]; then
+              if [[ ! "$expected_head" =~ ^[0-9a-f]{40}$ ]]; then
+                fail "expected HEAD must be an exact 40-character lowercase hexadecimal commit SHA: $expected_head"
+              elif ! git cat-file -e "${expected_head}^{commit}" 2>/dev/null; then
                 fail "expected HEAD commit does not exist: $expected_head"
-              elif [[ "$actual_head" != "$expected_sha" ]]; then
+              elif [[ "$actual_head" != "$expected_head" ]]; then
                 fail "feature branch HEAD ($actual_head) does not match expected-head ($expected_head)"
               else
                 pass 'isolated feature worktree context and HEAD verified'
-                pass "feature worktree branch is $current_branch (HEAD matches expected: $expected_sha)"
+                pass "feature worktree branch is $current_branch (HEAD matches expected: $expected_head)"
               fi
             else
               pass 'isolated feature worktree context and HEAD verified'
@@ -181,16 +196,15 @@ else
               fail 'worktree branch state is inconsistent'
             elif [[ -z "$expected_head" ]]; then
               fail 'detached HEAD in feature worktree lacks required identity evidence (supply --expected-head <commit>)'
+            elif [[ ! "$expected_head" =~ ^[0-9a-f]{40}$ ]]; then
+              fail "expected HEAD must be an exact 40-character lowercase hexadecimal commit SHA: $expected_head"
+            elif ! git cat-file -e "${expected_head}^{commit}" 2>/dev/null; then
+              fail "expected HEAD commit does not exist: $expected_head"
+            elif [[ "$actual_head" != "$expected_head" ]]; then
+              fail "detached HEAD ($actual_head) does not match expected identity evidence ($expected_head)"
             else
-              expected_sha="$(git rev-parse --verify "${expected_head}^{commit}" 2>/dev/null || true)"
-              if [[ -z "$expected_sha" ]]; then
-                fail "expected HEAD commit does not exist: $expected_head"
-              elif [[ "$actual_head" != "$expected_sha" ]]; then
-                fail "detached HEAD ($actual_head) does not match expected identity evidence ($expected_sha)"
-              else
-                pass 'isolated feature worktree context and HEAD verified'
-                pass "isolated feature worktree has verified detached HEAD: $actual_head"
-              fi
+              pass 'isolated feature worktree context and HEAD verified'
+              pass "isolated feature worktree has verified detached HEAD: $actual_head"
             fi
           fi
         fi

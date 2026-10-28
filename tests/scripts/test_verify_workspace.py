@@ -36,18 +36,74 @@ def run_git(cwd: Path, *args: str, check: bool = True) -> subprocess.CompletedPr
     )
 
 
-def run_verifier(cwd: Path, *args: str) -> subprocess.CompletedProcess[str]:
+def run_verifier(cwd: Path, *args: str, env: dict[str, str] | None = None) -> subprocess.CompletedProcess[str]:
     script = cwd / "scripts" / "verify-workspace.sh"
     if not script.is_file():
         script = VERIFY_SCRIPT
-    env = os.environ.copy()
+    run_env = os.environ.copy()
+    if env is not None:
+        run_env.update(env)
     return subprocess.run(
         [str(script), *args],
         cwd=str(cwd),
         text=True,
         capture_output=True,
-        env=env,
+        env=run_env,
     )
+
+
+@pytest.fixture
+def mock_github_env(tmp_path: Path) -> dict[str, str]:
+    """Provide a mock bin directory isolating gh and git ls-remote from network calls."""
+    bin_dir = tmp_path / "mock-bin"
+    bin_dir.mkdir(parents=True, exist_ok=True)
+
+    real_git = shutil.which("git")
+    assert real_git, "Real git binary not found in PATH"
+
+    gh_script = bin_dir / "gh"
+    gh_script.write_text(
+        "#!/usr/bin/env bash\n"
+        "if [[ -n \"${MOCK_GH_FAIL:-}\" ]]; then\n"
+        "  exit 1\n"
+        "fi\n"
+        "case \"$*\" in\n"
+        "  *\"repo view\"*)\n"
+        "    if [[ -n \"${MOCK_GH_JSON:-}\" ]]; then\n"
+        "      printf '%s\\n' \"$MOCK_GH_JSON\"\n"
+        "    else\n"
+        "      printf '%s\\n' '{\"isPrivate\":true,\"visibility\":\"PRIVATE\",\"defaultBranchRef\":{\"name\":\"main\"},\"url\":\"https://github.com/Centaurioun/video-intelligence-pipeline\"}'\n"
+        "    fi\n"
+        "    exit 0\n"
+        "    ;;\n"
+        "  *)\n"
+        "    exit 1\n"
+        "    ;;\n"
+        "esac\n"
+    )
+    gh_script.chmod(0o755)
+
+    git_script = bin_dir / "git"
+    git_script.write_text(
+        "#!/usr/bin/env bash\n"
+        "if [[ \"$1\" == \"ls-remote\" ]]; then\n"
+        "  if [[ -n \"${MOCK_GIT_LS_REMOTE_FAIL:-}\" ]]; then\n"
+        "    exit 2\n"
+        "  fi\n"
+        "  if [[ -n \"${MOCK_GIT_LS_REMOTE_OUT:-}\" ]]; then\n"
+        "    printf '%s\\n' \"$MOCK_GIT_LS_REMOTE_OUT\"\n"
+        "  else\n"
+        "    printf '18e909dc99e8e229496485b8ab69dc71fa1db9df\\trefs/heads/main\\n'\n"
+        "  fi\n"
+        "  exit 0\n"
+        "fi\n"
+        f"exec \"{real_git}\" \"$@\"\n"
+    )
+    git_script.chmod(0o755)
+
+    return {
+        "PATH": f"{bin_dir}:{os.environ.get('PATH', '')}",
+    }
 
 
 @pytest.fixture(scope="module")
@@ -159,9 +215,28 @@ def test_03_wrong_repository_or_invalid_worktree_context(base_test_repo: Path, i
 
 
 def test_04_detached_head_with_and_without_identity_evidence(isolated_worktree):
-    wt_dir, _ = isolated_worktree
+    wt_dir, branch_name = isolated_worktree
     head_sha = run_git(wt_dir, "rev-parse", "HEAD").stdout.strip()
+    parent_sha = run_git(wt_dir, "rev-parse", "HEAD~1").stdout.strip()
 
+    # Part A: Feature branch mode (attached branch)
+    # Reject revision expressions, branch names, malformed SHAs
+    for bad_expr in ("HEAD", "main", branch_name, "HEAD~1", "HEAD^0", head_sha[:7], head_sha.upper(), head_sha + "a", "not-a-sha"):
+        proc_bad = run_verifier(wt_dir, "--feature-worktree", "--expected-head", bad_expr)
+        assert proc_bad.returncode != 0
+        assert "expected HEAD must be an exact 40-character lowercase hexadecimal commit SHA" in (proc_bad.stdout + proc_bad.stderr)
+
+    # Valid SHA on feature branch that matches HEAD: passes
+    proc_branch_good = run_verifier(wt_dir, "--feature-worktree", "--expected-head", head_sha)
+    assert proc_branch_good.returncode == 0
+    assert f"PASS  feature worktree branch is {branch_name} (HEAD matches expected: {head_sha})" in proc_branch_good.stdout
+
+    # Valid SHA on feature branch that exists but does not match HEAD: fails closed
+    proc_branch_mismatch = run_verifier(wt_dir, "--feature-worktree", "--expected-head", parent_sha)
+    assert proc_branch_mismatch.returncode != 0
+    assert "does not match expected-head" in (proc_branch_mismatch.stdout + proc_branch_mismatch.stderr)
+
+    # Part B: Detached HEAD mode
     # Detach HEAD in worktree
     run_git(wt_dir, "checkout", "--detach", head_sha)
 
@@ -170,10 +245,21 @@ def test_04_detached_head_with_and_without_identity_evidence(isolated_worktree):
     assert proc_no_id.returncode != 0
     assert "lacks required identity evidence" in (proc_no_id.stdout + proc_no_id.stderr)
 
-    # With non-existent commit sha: MUST fail closed
+    # Reject revision expressions and invalid SHAs in detached HEAD mode
+    for bad_expr in ("HEAD", "main", branch_name, "HEAD~1", head_sha[:7], head_sha.upper(), "g" * 40):
+        proc_bad = run_verifier(wt_dir, "--feature-worktree", "--expected-head", bad_expr)
+        assert proc_bad.returncode != 0
+        assert "expected HEAD must be an exact 40-character lowercase hexadecimal commit SHA" in (proc_bad.stdout + proc_bad.stderr)
+
+    # With non-existent commit sha (40 hex chars but non-existent): MUST fail closed
     proc_bad_id = run_verifier(wt_dir, "--feature-worktree", "--expected-head", "0" * 40)
     assert proc_bad_id.returncode != 0
     assert "expected HEAD commit does not exist" in (proc_bad_id.stdout + proc_bad_id.stderr)
+
+    # With mismatched commit sha (exists in repo, but not HEAD): MUST fail closed
+    proc_detached_mismatch = run_verifier(wt_dir, "--feature-worktree", "--expected-head", parent_sha)
+    assert proc_detached_mismatch.returncode != 0
+    assert "does not match expected identity evidence" in (proc_detached_mismatch.stdout + proc_detached_mismatch.stderr)
 
     # With correct identity evidence via CLI flag: MUST pass
     proc_good_id = run_verifier(wt_dir, "--feature-worktree", "--expected-head", head_sha)
@@ -183,15 +269,16 @@ def test_04_detached_head_with_and_without_identity_evidence(isolated_worktree):
     # With correct identity evidence via EXPECTED_HEAD environment variable: MUST pass
     env_override = os.environ.copy()
     env_override["EXPECTED_HEAD"] = head_sha
-    proc_env = subprocess.run(
-        [str(wt_dir / "scripts" / "verify-workspace.sh"), "--feature-worktree"],
-        cwd=str(wt_dir),
-        text=True,
-        capture_output=True,
-        env=env_override,
-    )
+    proc_env = run_verifier(wt_dir, "--feature-worktree", env=env_override)
     assert proc_env.returncode == 0
     assert f"PASS  isolated feature worktree has verified detached HEAD: {head_sha}" in proc_env.stdout
+
+    # With invalid EXPECTED_HEAD environment variable (e.g. HEAD): MUST fail closed
+    env_bad = os.environ.copy()
+    env_bad["EXPECTED_HEAD"] = "HEAD"
+    proc_bad_env = run_verifier(wt_dir, "--feature-worktree", env=env_bad)
+    assert proc_bad_env.returncode != 0
+    assert "expected HEAD must be an exact 40-character lowercase hexadecimal commit SHA" in (proc_bad_env.stdout + proc_bad_env.stderr)
 
 
 def test_05_entire_external_reference_set_absent(isolated_worktree):
@@ -341,14 +428,66 @@ def test_09_env_local_present_but_tracked_or_not_ignored(isolated_worktree):
     env_local.rmdir()
 
 
-def test_10_preservation_of_existing_require_pushed_behavior(isolated_worktree):
+def test_10_preservation_of_existing_require_pushed_behavior(isolated_worktree, mock_github_env):
     wt_dir, _ = isolated_worktree
 
-    # Invalid option rejection
+    # 1. Invalid option rejection preserved
     proc_invalid = run_verifier(wt_dir, "--bogus-flag")
     assert proc_invalid.returncode == 2
     assert "usage:" in (proc_invalid.stdout + proc_invalid.stderr)
 
-    # --require-pushed preserved
-    proc_pushed = run_verifier(wt_dir, "--feature-worktree", "--require-pushed")
-    assert "usage:" not in (proc_pushed.stdout + proc_pushed.stderr)
+    # 2. Positive test: --require-pushed succeeds when remote default branch is main and exists
+    proc_pushed = run_verifier(wt_dir, "--feature-worktree", "--require-pushed", env=mock_github_env)
+    assert proc_pushed.returncode == 0
+    assert "PASS  remote main exists and is the GitHub default branch" in proc_pushed.stdout
+    assert "PASS  GitHub repository visibility is private" in proc_pushed.stdout
+    assert "Verification passed with 1 check(s) SKIPPED / NOT_OBSERVED" in proc_pushed.stdout
+
+    # 3. Negative test A: Remote default branch is NOT main (e.g. develop)
+    env_develop = dict(mock_github_env)
+    env_develop["MOCK_GH_JSON"] = json.dumps({
+        "isPrivate": True,
+        "visibility": "PRIVATE",
+        "defaultBranchRef": {"name": "develop"},
+        "url": "https://github.com/Centaurioun/video-intelligence-pipeline",
+    })
+    proc_develop = run_verifier(wt_dir, "--feature-worktree", "--require-pushed", env=env_develop)
+    assert proc_develop.returncode != 0
+    assert "FAIL  remote main/default-branch verification failed" in (proc_develop.stdout + proc_develop.stderr)
+
+    # 4. Negative test B: Remote default branch ref is missing/empty
+    env_no_ref = dict(mock_github_env)
+    env_no_ref["MOCK_GH_JSON"] = json.dumps({
+        "isPrivate": True,
+        "visibility": "PRIVATE",
+        "defaultBranchRef": None,
+        "url": "https://github.com/Centaurioun/video-intelligence-pipeline",
+    })
+    proc_no_ref = run_verifier(wt_dir, "--feature-worktree", "--require-pushed", env=env_no_ref)
+    assert proc_no_ref.returncode != 0
+    assert "FAIL  remote main/default-branch verification failed" in (proc_no_ref.stdout + proc_no_ref.stderr)
+
+    # 5. Negative test C: git ls-remote fails (remote main does not exist on origin)
+    env_ls_fail = dict(mock_github_env)
+    env_ls_fail["MOCK_GIT_LS_REMOTE_FAIL"] = "1"
+    proc_ls_fail = run_verifier(wt_dir, "--feature-worktree", "--require-pushed", env=env_ls_fail)
+    assert proc_ls_fail.returncode != 0
+    assert "FAIL  remote main/default-branch verification failed" in (proc_ls_fail.stdout + proc_ls_fail.stderr)
+
+    # 6. Negative test D: GitHub repository visibility is NOT private
+    env_public = dict(mock_github_env)
+    env_public["MOCK_GH_JSON"] = json.dumps({
+        "isPrivate": False,
+        "visibility": "PUBLIC",
+        "defaultBranchRef": {"name": "main"},
+        "url": "https://github.com/Centaurioun/video-intelligence-pipeline",
+    })
+    proc_public = run_verifier(wt_dir, "--feature-worktree", "--require-pushed", env=env_public)
+    assert proc_public.returncode != 0
+    assert "FAIL  GitHub repository privacy could not be verified" in (proc_public.stdout + proc_public.stderr)
+
+    # 7. Verification without --require-pushed does NOT enforce remote main validation
+    # Even if git ls-remote would fail, standard verification passes without checking remote main
+    proc_no_pushed = run_verifier(wt_dir, "--feature-worktree", env=env_ls_fail)
+    assert proc_no_pushed.returncode == 0
+    assert "remote main exists and is the GitHub default branch" not in proc_no_pushed.stdout
