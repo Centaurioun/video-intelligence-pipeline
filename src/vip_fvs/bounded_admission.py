@@ -94,47 +94,15 @@ def _allocate_staging_buffer(size: int) -> bytearray:
 def open_trusted_root(root: str | os.PathLike[str]) -> TrustedRoot:
     """Open and validate a trusted directory root from the filesystem anchor."""
     _require_capabilities()
-    text = _path_text(root)
-    if not text.startswith("/") or "\\" in text or "\x00" in text:
-        raise AdmissionError("ROOT_PATH_INVALID")
-    components = [] if text == "/" else text.split("/")[1:]
-    if any(component in ("", ".", "..") for component in components[:-1]) or (
-        components and components[-1] in ("", ".", "..")
-    ):
-        raise AdmissionError("ROOT_PATH_INVALID")
-    components = [component for component in components if component]
-    nofollow = os.O_NOFOLLOW
-    directory = os.O_DIRECTORY
+    root_path, components = _root_components(root)
     descriptor: int | None = None
     try:
-        descriptor = os.open("/", os.O_RDONLY | directory | nofollow)
+        descriptor = os.open("/", os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
         _require_directory(descriptor)
         for component in components:
-            before = _stat_at(descriptor, component)
-            if stat.S_ISLNK(before.st_mode):
-                raise AdmissionError("SYMLINK_REFUSED")
-            if not stat.S_ISDIR(before.st_mode):
-                raise AdmissionError("ROOT_COMPONENT_NOT_DIRECTORY")
-            try:
-                child = os.open(
-                    component, os.O_RDONLY | directory | nofollow, dir_fd=descriptor
-                )
-            except OSError as exc:
-                if exc.errno == errno.ELOOP:
-                    raise AdmissionError("SYMLINK_REFUSED") from exc
-                raise AdmissionError("ROOT_PATH_UNAVAILABLE") from exc
-            try:
-                after = os.fstat(child)
-            except OSError:
-                os.close(child)
-                raise
-            if (not stat.S_ISDIR(after.st_mode)
-                    or (before.st_dev, before.st_ino) != (after.st_dev, after.st_ino)):
-                os.close(child)
-                raise AdmissionError("ROOT_COMPONENT_CHANGED")
+            child = _open_root_component(descriptor, component)
             os.close(descriptor)
             descriptor = child
-        root_path = Path(text)
         capability = TrustedRoot(root_path, descriptor, _token=_TRUSTED_ROOT_TOKEN)
         descriptor = None
         return capability
@@ -143,6 +111,43 @@ def open_trusted_root(root: str | os.PathLike[str]) -> TrustedRoot:
     finally:
         if descriptor is not None:
             os.close(descriptor)
+
+
+def _root_components(root: str | os.PathLike[str]) -> tuple[Path, list[str]]:
+    text = _path_text(root)
+    if not text.startswith("/") or "\\" in text or "\x00" in text:
+        raise AdmissionError("ROOT_PATH_INVALID")
+    components = [] if text == "/" else text.split("/")[1:]
+    if any(component in ("", ".", "..") for component in components):
+        raise AdmissionError("ROOT_PATH_INVALID")
+    return Path(text), components
+
+
+def _open_root_component(parent_fd: int, component: str) -> int:
+    before = _stat_at(parent_fd, component)
+    if stat.S_ISLNK(before.st_mode):
+        raise AdmissionError("SYMLINK_REFUSED")
+    if not stat.S_ISDIR(before.st_mode):
+        raise AdmissionError("ROOT_COMPONENT_NOT_DIRECTORY")
+    try:
+        child_fd = os.open(
+            component,
+            os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW,
+            dir_fd=parent_fd,
+        )
+    except OSError as exc:
+        if exc.errno == errno.ELOOP:
+            raise AdmissionError("SYMLINK_REFUSED") from exc
+        raise AdmissionError("ROOT_PATH_UNAVAILABLE") from exc
+    try:
+        after = os.fstat(child_fd)
+        if (not stat.S_ISDIR(after.st_mode)
+                or (before.st_dev, before.st_ino) != (after.st_dev, after.st_ino)):
+            raise AdmissionError("ROOT_COMPONENT_CHANGED")
+        return child_fd
+    except BaseException:
+        os.close(child_fd)
+        raise
 
 
 def admit_relative_file_bytes(
