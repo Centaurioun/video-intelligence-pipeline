@@ -348,15 +348,31 @@ def _open_file_descriptor(parent_fd: int, leaf: str) -> int:
 def _validate_open_file(
     before: os.stat_result, initial: os.stat_result, max_bytes: int,
 ) -> None:
+    _validate_open_file_type(before, initial)
+    _validate_open_file_snapshot(before, initial)
+    _validate_file_size(initial.st_size, max_bytes)
+
+
+def _validate_open_file_type(
+    before: os.stat_result, initial: os.stat_result,
+) -> None:
     if not stat.S_ISREG(initial.st_mode):
         raise AdmissionError("NOT_REGULAR")
     if (before.st_dev, before.st_ino) != (initial.st_dev, initial.st_ino):
         raise AdmissionError("PATH_IDENTITY_CHANGED")
+
+
+def _validate_open_file_snapshot(
+    before: os.stat_result, initial: os.stat_result,
+) -> None:
     if _fingerprint(before) != _fingerprint(initial):
         raise AdmissionError("FILE_CHANGED")
-    if initial.st_size < 0:
+
+
+def _validate_file_size(size: int, max_bytes: int) -> None:
+    if size < 0:
         raise AdmissionError("FILE_SIZE_INVALID")
-    if initial.st_size > max_bytes:
+    if size > max_bytes:
         raise AdmissionError("FILE_TOO_LARGE")
 
 
