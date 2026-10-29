@@ -28,8 +28,7 @@ class AdmissionLimits:
     chunk_bytes: int
 
     def __post_init__(self) -> None:
-        if (type(self.max_bytes) is not int or self.max_bytes <= 0
-                or type(self.chunk_bytes) is not int or self.chunk_bytes <= 0):
+        if not all(_is_positive_integer(value) for value in (self.max_bytes, self.chunk_bytes)):
             raise AdmissionError("LIMITS_INVALID")
 
 
@@ -41,11 +40,13 @@ class AdmittedFileBytes:
     expected_sha256: str | None
     device: int
     inode: int
-    _token: object | None = field(default=None, repr=False, compare=False)
+    _token: object | None = field(default=None, init=False, repr=False, compare=False)
 
     def __post_init__(self) -> None:
         if self._token is not _ADMITTED_BYTES_TOKEN:
             raise AdmissionError("ADMISSION_OBJECT_UNVALIDATED")
+        if type(self.data) is not bytes:
+            raise AdmissionError("ADMISSION_DATA_NOT_IMMUTABLE")
 
     @property
     def byte_count(self) -> int:
@@ -57,7 +58,12 @@ class AdmittedFileBytes:
 
     @property
     def digest_verified(self) -> bool:
-        return self.expected_sha256 is not None
+        return (
+            self._token is _ADMITTED_BYTES_TOKEN
+            and type(self.data) is bytes
+            and self.expected_sha256 is not None
+            and self.sha256 == self.expected_sha256
+        )
 
 
 class TrustedRoot:
@@ -78,7 +84,7 @@ class TrustedRoot:
     def close(self) -> None:
         if not self._closed:
             self._closed = True
-            os.close(self._fd)
+            _close_descriptor(self._fd)
 
     def __enter__(self) -> TrustedRoot:
         return self
@@ -91,6 +97,36 @@ def _allocate_staging_buffer(size: int) -> bytearray:
     return bytearray(size)
 
 
+def _is_positive_integer(value: object) -> bool:
+    return type(value) is int and value > 0
+
+
+def _new_admitted_file_bytes(
+    *,
+    source_locator: str,
+    data: bytes,
+    sha256: str,
+    expected_sha256: str | None,
+    device: int,
+    inode: int,
+) -> AdmittedFileBytes:
+    # The init=False token is omitted by dataclasses.replace. This blocks
+    # accidental reconstruction, not hostile code using object.__setattr__.
+    admitted = object.__new__(AdmittedFileBytes)
+    for name, value in (
+        ("source_locator", source_locator),
+        ("data", data),
+        ("sha256", sha256),
+        ("expected_sha256", expected_sha256),
+        ("device", device),
+        ("inode", inode),
+        ("_token", _ADMITTED_BYTES_TOKEN),
+    ):
+        object.__setattr__(admitted, name, value)
+    admitted.__post_init__()
+    return admitted
+
+
 def open_trusted_root(root: str | os.PathLike[str]) -> TrustedRoot:
     """Open and validate a trusted directory root from the filesystem anchor."""
     _require_capabilities()
@@ -101,7 +137,11 @@ def open_trusted_root(root: str | os.PathLike[str]) -> TrustedRoot:
         _require_directory(descriptor)
         for component in components:
             child = _open_root_component(descriptor, component)
-            os.close(descriptor)
+            try:
+                _close_descriptor(descriptor)
+            except AdmissionError:
+                _close_descriptor(child)
+                raise
             descriptor = child
         capability = TrustedRoot(root_path, descriptor, _token=_TRUSTED_ROOT_TOKEN)
         descriptor = None
@@ -110,7 +150,7 @@ def open_trusted_root(root: str | os.PathLike[str]) -> TrustedRoot:
         raise AdmissionError("ROOT_PATH_UNAVAILABLE") from exc
     finally:
         if descriptor is not None:
-            os.close(descriptor)
+            _close_descriptor(descriptor)
 
 
 def _root_components(root: str | os.PathLike[str]) -> tuple[Path, list[str]]:
@@ -146,7 +186,7 @@ def _open_root_component(parent_fd: int, component: str) -> int:
             raise AdmissionError("ROOT_COMPONENT_CHANGED")
         return child_fd
     except BaseException:
-        os.close(child_fd)
+        _close_descriptor(child_fd)
         raise
 
 
@@ -158,6 +198,45 @@ def admit_relative_file_bytes(
     expected_sha256: str | None = None,
 ) -> AdmittedFileBytes:
     """Read one bounded regular file and bind the digest to the returned bytes."""
+    root_fd, relative = _validate_admission_request(
+        root, relative_path, limits, expected_sha256
+    )
+    owned_parent_fds = _open_parent_chain(root_fd, relative[:-1])
+    parent_fd = owned_parent_fds[-1] if owned_parent_fds else root_fd
+    file_fd: int | None = None
+    staging: bytearray | None = None
+    try:
+        leaf = relative[-1]
+        file_fd, initial = _open_regular_file(parent_fd, leaf, limits.max_bytes)
+        staging = _read_bounded_bytes(file_fd, initial.st_size, limits.chunk_bytes)
+        _verify_read_path(root_fd, relative, owned_parent_fds, file_fd, initial)
+        immutable = bytes(staging)
+        del staging
+        staging = None
+        digest = hashlib.sha256(immutable).hexdigest()
+        if expected_sha256 is not None and digest != expected_sha256:
+            raise AdmissionError("DIGEST_MISMATCH")
+        return _new_admitted_file_bytes(
+            source_locator="/".join(relative),
+            data=immutable,
+            sha256=digest,
+            expected_sha256=expected_sha256,
+            device=initial.st_dev,
+            inode=initial.st_ino,
+        )
+    finally:
+        descriptors = ([file_fd] if file_fd is not None else []) + list(
+            reversed(owned_parent_fds)
+        )
+        _close_descriptors(descriptors)
+
+
+def _validate_admission_request(
+    root: TrustedRoot,
+    relative_path: str | os.PathLike[str],
+    limits: AdmissionLimits,
+    expected_sha256: str | None,
+) -> tuple[int, list[str]]:
     if not isinstance(root, TrustedRoot):
         raise AdmissionError("ROOT_CAPABILITY_UNVALIDATED")
     if not isinstance(limits, AdmissionLimits):
@@ -171,79 +250,53 @@ def admit_relative_file_bytes(
         if (not isinstance(expected_sha256, str)
                 or re.fullmatch(r"[0-9a-f]{64}", expected_sha256) is None):
             raise AdmissionError("EXPECTED_DIGEST_INVALID")
-
-    relative_parents, owned_parent_fds = _open_parent_chain(root_fd, relative[:-1])
-    parent_fd = owned_parent_fds[-1] if owned_parent_fds else root_fd
-    file_fd: int | None = None
-    staging: bytearray | None = None
-    try:
-        leaf = relative[-1]
-        file_fd, initial = _open_regular_file(parent_fd, leaf, limits.max_bytes)
-        staging = _read_bounded_bytes(file_fd, initial.st_size, limits.chunk_bytes)
-        _verify_read_path(
-            root_fd, parent_fd, relative_parents, owned_parent_fds, leaf, file_fd, initial
-        )
-        immutable = bytes(staging)
-        del staging
-        staging = None
-        digest = hashlib.sha256(immutable).hexdigest()
-        if expected_sha256 is not None and digest != expected_sha256:
-            raise AdmissionError("DIGEST_MISMATCH")
-        source_locator = "/".join(relative)
-        return AdmittedFileBytes(
-            source_locator=source_locator,
-            data=immutable,
-            sha256=digest,
-            expected_sha256=expected_sha256,
-            device=initial.st_dev,
-            inode=initial.st_ino,
-            _token=_ADMITTED_BYTES_TOKEN,
-        )
-    finally:
-        if file_fd is not None:
-            os.close(file_fd)
-        for descriptor in reversed(owned_parent_fds):
-            os.close(descriptor)
+    return root_fd, relative
 
 
-def _open_parent_chain(root_fd: int, components: list[str]) -> tuple[list[str], list[int]]:
+def _open_parent_chain(root_fd: int, components: list[str]) -> list[int]:
     owned: list[int] = []
-    names: list[str] = []
     parent_fd = root_fd
     try:
         for component in components:
-            before = _stat_at(parent_fd, component)
-            if stat.S_ISLNK(before.st_mode):
-                raise AdmissionError("SYMLINK_REFUSED")
-            if not stat.S_ISDIR(before.st_mode):
-                raise AdmissionError("PATH_COMPONENT_NOT_DIRECTORY")
-            try:
-                child_fd = os.open(
-                    component,
-                    os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW,
-                    dir_fd=parent_fd,
-                )
-            except OSError as exc:
-                if exc.errno == errno.ELOOP:
-                    raise AdmissionError("SYMLINK_REFUSED") from exc
-                raise AdmissionError("FILE_UNAVAILABLE") from exc
-            try:
-                child_info = os.fstat(child_fd)
-                if (not stat.S_ISDIR(child_info.st_mode)
-                        or (before.st_dev, before.st_ino)
-                        != (child_info.st_dev, child_info.st_ino)):
-                    raise AdmissionError("PATH_COMPONENT_CHANGED")
-            except BaseException:
-                os.close(child_fd)
-                raise
+            child_fd = _open_parent_directory(parent_fd, component)
             owned.append(child_fd)
-            names.append(component)
             parent_fd = child_fd
-        return names, owned
+        return owned
     except BaseException:
-        for descriptor in reversed(owned):
-            os.close(descriptor)
+        _close_descriptors(list(reversed(owned)))
         raise
+
+
+def _open_parent_directory(parent_fd: int, component: str) -> int:
+    before = _stat_at(parent_fd, component)
+    if stat.S_ISLNK(before.st_mode):
+        raise AdmissionError("SYMLINK_REFUSED")
+    if not stat.S_ISDIR(before.st_mode):
+        raise AdmissionError("PATH_COMPONENT_NOT_DIRECTORY")
+    child_fd = _open_directory_descriptor(parent_fd, component)
+    try:
+        child_info = _fstat_descriptor(child_fd)
+        if not stat.S_ISDIR(child_info.st_mode):
+            raise AdmissionError("PATH_COMPONENT_CHANGED")
+        if (before.st_dev, before.st_ino) != (child_info.st_dev, child_info.st_ino):
+            raise AdmissionError("PATH_COMPONENT_CHANGED")
+        return child_fd
+    except BaseException:
+        _close_descriptor(child_fd)
+        raise
+
+
+def _open_directory_descriptor(parent_fd: int, component: str) -> int:
+    try:
+        return os.open(
+            component,
+            os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW,
+            dir_fd=parent_fd,
+        )
+    except OSError as exc:
+        if exc.errno == errno.ELOOP:
+            raise AdmissionError("SYMLINK_REFUSED") from exc
+        raise AdmissionError("FILE_UNAVAILABLE") from exc
 
 
 def _open_regular_file(
@@ -256,11 +309,11 @@ def _open_regular_file(
         raise AdmissionError("NOT_REGULAR")
     fd = _open_file_descriptor(parent_fd, leaf)
     try:
-        initial = os.fstat(fd)
+        initial = _fstat_descriptor(fd)
         _validate_open_file(before, initial, max_bytes)
         return fd, initial
     except BaseException:
-        os.close(fd)
+        _close_descriptor(fd)
         raise
 
 
@@ -315,32 +368,44 @@ def _read_bounded_bytes(fd: int, size: int, chunk_limit: int) -> bytearray:
 
 def _verify_read_path(
     root_fd: int,
-    parent_fd: int,
-    parent_names: list[str],
+    relative: list[str],
     parent_fds: list[int],
-    leaf: str,
     file_fd: int,
     initial: os.stat_result,
 ) -> None:
-    final_descriptor_info = os.fstat(file_fd)
+    final_descriptor_info = _fstat_descriptor(file_fd)
+    parent_fd = parent_fds[-1] if parent_fds else root_fd
+    _verify_parent_path(root_fd, relative[:-1], parent_fds)
+    final_path_info = _stat_at(parent_fd, relative[-1])
+    _verify_final_path(initial, final_descriptor_info, final_path_info)
+
+
+def _verify_parent_path(
+    root_fd: int, parent_names: list[str], parent_fds: list[int],
+) -> None:
     ancestor_fd = root_fd
     for component, child_fd in zip(parent_names, parent_fds):
-        child_info = os.fstat(child_fd)
+        child_info = _fstat_descriptor(child_fd)
         path_info = _stat_at(ancestor_fd, component)
-        if (stat.S_ISLNK(path_info.st_mode)
-                or not stat.S_ISDIR(path_info.st_mode)
-                or (path_info.st_dev, path_info.st_ino)
-                != (child_info.st_dev, child_info.st_ino)):
+        if stat.S_ISLNK(path_info.st_mode) or not stat.S_ISDIR(path_info.st_mode):
+            raise AdmissionError("PATH_IDENTITY_CHANGED")
+        if (path_info.st_dev, path_info.st_ino) != (child_info.st_dev, child_info.st_ino):
             raise AdmissionError("PATH_IDENTITY_CHANGED")
         ancestor_fd = child_fd
-    final_path_info = _stat_at(parent_fd, leaf)
-    if (stat.S_ISLNK(final_path_info.st_mode)
-            or not stat.S_ISREG(final_path_info.st_mode)
-            or (final_path_info.st_dev, final_path_info.st_ino)
-            != (initial.st_dev, initial.st_ino)):
+
+
+def _verify_final_path(
+    initial: os.stat_result,
+    descriptor_info: os.stat_result,
+    path_info: os.stat_result,
+) -> None:
+    if stat.S_ISLNK(path_info.st_mode) or not stat.S_ISREG(path_info.st_mode):
         raise AdmissionError("PATH_IDENTITY_CHANGED")
-    if (_fingerprint(final_descriptor_info) != _fingerprint(initial)
-            or _fingerprint(final_path_info) != _fingerprint(initial)):
+    if (path_info.st_dev, path_info.st_ino) != (initial.st_dev, initial.st_ino):
+        raise AdmissionError("PATH_IDENTITY_CHANGED")
+    if _fingerprint(descriptor_info) != _fingerprint(initial):
+        raise AdmissionError("FILE_CHANGED")
+    if _fingerprint(path_info) != _fingerprint(initial):
         raise AdmissionError("FILE_CHANGED")
 
 
@@ -356,30 +421,61 @@ def _path_text(value: str | os.PathLike[str]) -> str:
 
 def _relative_components(value: str | os.PathLike[str]) -> list[str]:
     text = _path_text(value)
-    if (not text or text.startswith("/") or "\\" in text or "\x00" in text):
+    if _invalid_relative_text(text):
         raise AdmissionError("INVALID_RELATIVE_PATH")
-    components = text.split("/")
-    if any(component in ("", ".", "..") for component in components):
-        raise AdmissionError("INVALID_RELATIVE_PATH")
-    return components
+    return text.split("/")
+
+
+def _invalid_relative_text(text: str) -> bool:
+    if not text or text.startswith("/") or "\\" in text or "\x00" in text:
+        return True
+    return any(component in ("", ".", "..") for component in text.split("/"))
 
 
 def _require_capabilities() -> None:
-    nofollow = getattr(os, "O_NOFOLLOW", 0)
-    directory = getattr(os, "O_DIRECTORY", 0)
-    nonblock = getattr(os, "O_NONBLOCK", 0)
-    supports_dir_fd = getattr(os, "supports_dir_fd", ())
-    supports_follow_symlinks = getattr(os, "supports_follow_symlinks", ())
-    if (os.name != "posix" or not nofollow or not directory or not nonblock
-            or os.open not in supports_dir_fd
-            or os.stat not in supports_dir_fd
-            or os.stat not in supports_follow_symlinks):
+    if not _has_descriptor_capabilities():
         raise AdmissionError("NOFOLLOW_UNAVAILABLE")
 
 
+def _has_descriptor_capabilities() -> bool:
+    flags = ("O_NOFOLLOW", "O_DIRECTORY", "O_NONBLOCK")
+    if os.name != "posix" or any(not getattr(os, flag, 0) for flag in flags):
+        return False
+    return (
+        os.open in getattr(os, "supports_dir_fd", ())
+        and os.stat in getattr(os, "supports_dir_fd", ())
+        and os.stat in getattr(os, "supports_follow_symlinks", ())
+    )
+
+
 def _require_directory(fd: int) -> None:
-    if not stat.S_ISDIR(os.fstat(fd).st_mode):
+    if not stat.S_ISDIR(_fstat_descriptor(fd, "ROOT_PATH_UNAVAILABLE").st_mode):
         raise AdmissionError("ROOT_NOT_DIRECTORY")
+
+
+def _fstat_descriptor(fd: int, reason: str = "FILE_METADATA_FAILED") -> os.stat_result:
+    try:
+        return os.fstat(fd)
+    except OSError as exc:
+        raise AdmissionError(reason) from exc
+
+
+def _close_descriptor(fd: int) -> None:
+    try:
+        os.close(fd)
+    except OSError as exc:
+        raise AdmissionError("DESCRIPTOR_CLOSE_FAILED") from exc
+
+
+def _close_descriptors(descriptors: list[int]) -> None:
+    first_error: OSError | None = None
+    for descriptor in descriptors:
+        try:
+            os.close(descriptor)
+        except OSError as exc:
+            first_error = first_error or exc
+    if first_error is not None:
+        raise AdmissionError("DESCRIPTOR_CLOSE_FAILED") from first_error
 
 
 def _stat_at(parent_fd: int, name: str) -> os.stat_result:

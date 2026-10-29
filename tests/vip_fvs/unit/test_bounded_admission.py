@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import hashlib
 import os
+from dataclasses import replace
 from pathlib import Path
 import tempfile
 
@@ -62,6 +63,38 @@ def test_admits_regular_file_as_immutable_digest_bound_bytes(
     assert result.source_locator == "source.bin"
     assert result.byte_count == len(content)
     assert result.file_identity == (result.device, result.inode)
+
+
+def test_admitted_bytes_replace_cannot_forge_digest(synthetic_root: Path) -> None:
+    content = b"verified synthetic bytes"
+    original = _admit(
+        synthetic_root, "source.bin", content, hashlib.sha256(content).hexdigest()
+    )
+
+    with pytest.raises(AdmissionError, match="ADMISSION_OBJECT_UNVALIDATED"):
+        replace(original, sha256=hashlib.sha256(b"forged").hexdigest())
+
+
+def test_admitted_bytes_replace_cannot_introduce_mutable_data(
+    synthetic_root: Path,
+) -> None:
+    content = b"verified synthetic bytes"
+    original = _admit(
+        synthetic_root, "source.bin", content, hashlib.sha256(content).hexdigest()
+    )
+
+    with pytest.raises(AdmissionError, match="ADMISSION_OBJECT_UNVALIDATED"):
+        replace(original, data=bytearray(b"tampered"))
+
+
+def test_digest_verified_requires_actual_authoritative_binding(
+    synthetic_root: Path,
+) -> None:
+    unbound = _admit(synthetic_root, "source.bin", b"structural only")
+    assert unbound.digest_verified is False
+
+    with pytest.raises(AdmissionError, match="ADMISSION_OBJECT_UNVALIDATED"):
+        replace(unbound, expected_sha256=unbound.sha256)
 
 
 def test_oversize_refuses_before_read_or_allocation(
@@ -171,6 +204,75 @@ def test_root_descriptor_open_failure_is_a_typed_refusal(
     monkeypatch.setattr(os, "supports_dir_fd", set(os.supports_dir_fd) | {deny_root})
     with pytest.raises(AdmissionError, match="ROOT_PATH_UNAVAILABLE"):
         open_trusted_root(synthetic_root)
+
+
+def test_post_read_fstat_failure_is_a_typed_refusal(
+    synthetic_root: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    (synthetic_root / "source.bin").write_bytes(b"synthetic")
+    original_fstat = os.fstat
+    original_open = os.open
+    file_fd: int | None = None
+    calls = 0
+
+    def capture_file_open(
+        path: str | bytes, flags: int, *args: object, **kwargs: object,
+    ) -> int:
+        nonlocal file_fd
+        fd = original_open(path, flags, *args, **kwargs)
+        if path == "source.bin":
+            file_fd = fd
+        return fd
+
+    def fail_post_read(fd: int) -> os.stat_result:
+        nonlocal calls
+        calls += 1
+        if calls == 2:
+            raise PermissionError("synthetic post-read metadata refusal")
+        return original_fstat(fd)
+
+    with open_trusted_root(synthetic_root) as root:
+        monkeypatch.setattr(os, "open", capture_file_open)
+        monkeypatch.setattr(os, "supports_dir_fd", set(os.supports_dir_fd) | {capture_file_open})
+        monkeypatch.setattr(os, "fstat", fail_post_read)
+        with pytest.raises(AdmissionError, match="FILE_METADATA_FAILED"):
+            admit_relative_file_bytes(root, "source.bin", limits=LIMITS)
+    assert calls == 2
+    assert file_fd is not None
+    with pytest.raises(OSError):
+        original_fstat(file_fd)
+
+
+def test_descriptor_close_failure_is_a_typed_refusal(
+    synthetic_root: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    (synthetic_root / "source.bin").write_bytes(b"synthetic")
+    original_open = os.open
+    original_close = os.close
+    admitted_fd: int | None = None
+
+    def capture_file_open(
+        path: str | bytes, flags: int, *args: object, **kwargs: object,
+    ) -> int:
+        nonlocal admitted_fd
+        fd = original_open(path, flags, *args, **kwargs)
+        if path == "source.bin":
+            admitted_fd = fd
+        return fd
+
+    def fail_file_close(fd: int) -> None:
+        if fd == admitted_fd:
+            raise PermissionError("synthetic descriptor-close refusal")
+        original_close(fd)
+
+    with open_trusted_root(synthetic_root) as root:
+        monkeypatch.setattr(os, "open", capture_file_open)
+        monkeypatch.setattr(os, "supports_dir_fd", set(os.supports_dir_fd) | {capture_file_open})
+        monkeypatch.setattr(os, "close", fail_file_close)
+        with pytest.raises(AdmissionError, match="DESCRIPTOR_CLOSE_FAILED"):
+            admit_relative_file_bytes(root, "source.bin", limits=LIMITS)
+    assert admitted_fd is not None
+    original_close(admitted_fd)
 
 
 def test_invalid_limits_are_a_typed_refusal_before_file_access(
