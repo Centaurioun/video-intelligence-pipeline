@@ -165,12 +165,27 @@ def _root_components(root: str | os.PathLike[str]) -> tuple[Path, list[str]]:
 
 def _open_root_component(parent_fd: int, component: str) -> int:
     before = _stat_at(parent_fd, component)
-    if stat.S_ISLNK(before.st_mode):
-        raise AdmissionError("SYMLINK_REFUSED")
-    if not stat.S_ISDIR(before.st_mode):
-        raise AdmissionError("ROOT_COMPONENT_NOT_DIRECTORY")
+    _validate_root_directory_entry(before)
+    child_fd = _open_root_directory_descriptor(parent_fd, component)
     try:
-        child_fd = os.open(
+        after = _fstat_descriptor(child_fd, "ROOT_PATH_UNAVAILABLE")
+        _validate_root_directory_identity(before, after)
+        return child_fd
+    except BaseException:
+        _close_descriptor(child_fd)
+        raise
+
+
+def _validate_root_directory_entry(info: os.stat_result) -> None:
+    if stat.S_ISLNK(info.st_mode):
+        raise AdmissionError("SYMLINK_REFUSED")
+    if not stat.S_ISDIR(info.st_mode):
+        raise AdmissionError("ROOT_COMPONENT_NOT_DIRECTORY")
+
+
+def _open_root_directory_descriptor(parent_fd: int, component: str) -> int:
+    try:
+        return os.open(
             component,
             os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW,
             dir_fd=parent_fd,
@@ -179,15 +194,15 @@ def _open_root_component(parent_fd: int, component: str) -> int:
         if exc.errno == errno.ELOOP:
             raise AdmissionError("SYMLINK_REFUSED") from exc
         raise AdmissionError("ROOT_PATH_UNAVAILABLE") from exc
-    try:
-        after = os.fstat(child_fd)
-        if (not stat.S_ISDIR(after.st_mode)
-                or (before.st_dev, before.st_ino) != (after.st_dev, after.st_ino)):
-            raise AdmissionError("ROOT_COMPONENT_CHANGED")
-        return child_fd
-    except BaseException:
-        _close_descriptor(child_fd)
-        raise
+
+
+def _validate_root_directory_identity(
+    before: os.stat_result, after: os.stat_result,
+) -> None:
+    if not stat.S_ISDIR(after.st_mode):
+        raise AdmissionError("ROOT_COMPONENT_CHANGED")
+    if (before.st_dev, before.st_ino) != (after.st_dev, after.st_ino):
+        raise AdmissionError("ROOT_COMPONENT_CHANGED")
 
 
 def admit_relative_file_bytes(
