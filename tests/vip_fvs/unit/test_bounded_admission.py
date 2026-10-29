@@ -109,11 +109,11 @@ def test_oversize_refuses_before_read_or_allocation(
         reads.append(count)
         return original_read(fd, count)
 
-    from vip_fvs import bounded_admission
+    from vip_fvs import _bounded_admission_fs as bounded_fs
 
     monkeypatch.setattr(os, "read", tracked_read)
     monkeypatch.setattr(
-        bounded_admission, "_allocate_staging_buffer",
+        bounded_fs, "_allocate_staging_buffer",
         lambda size: allocations.append(size) or bytearray(size),
     )
     with open_trusted_root(synthetic_root) as root:
@@ -279,13 +279,13 @@ def test_invalid_limits_are_a_typed_refusal_before_file_access(
     synthetic_root: Path, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     (synthetic_root / "source.bin").write_bytes(b"synthetic")
-    from vip_fvs import bounded_admission
+    from vip_fvs import _bounded_admission_fs as bounded_fs
 
     def forbidden_metadata_access(*_args: object, **_kwargs: object) -> os.stat_result:
         raise AssertionError("invalid limits must refuse before file access")
 
     with open_trusted_root(synthetic_root) as root:
-        monkeypatch.setattr(bounded_admission, "_stat_at", forbidden_metadata_access)
+        monkeypatch.setattr(bounded_fs, "_stat_at", forbidden_metadata_access)
         with pytest.raises(AdmissionError, match="LIMITS_INVALID"):
             admit_relative_file_bytes(root, "source.bin", limits=object())  # type: ignore[arg-type]
 
@@ -297,9 +297,9 @@ def test_fifo_refuses_without_blocking(
     os.mkfifo(fifo)
     (synthetic_root / "pretend-regular").write_bytes(b"x")
     original_open = os.open
-    from vip_fvs import bounded_admission
+    from vip_fvs import _bounded_admission_fs as bounded_fs
 
-    original_stat_at = bounded_admission._stat_at
+    original_stat_at = bounded_fs._stat_at
     regular_info = os.stat(synthetic_root / "pretend-regular")
     observed = False
 
@@ -317,7 +317,7 @@ def test_fifo_refuses_without_blocking(
 
     monkeypatch.setattr(os, "open", checked_open)
     monkeypatch.setattr(os, "supports_dir_fd", set(os.supports_dir_fd) | {checked_open})
-    monkeypatch.setattr(bounded_admission, "_stat_at", report_regular_before_fifo_swap)
+    monkeypatch.setattr(bounded_fs, "_stat_at", report_regular_before_fifo_swap)
     with open_trusted_root(synthetic_root) as root:
         with pytest.raises(AdmissionError, match="NOT_REGULAR"):
             admit_relative_file_bytes(root, "pipe", limits=LIMITS)
