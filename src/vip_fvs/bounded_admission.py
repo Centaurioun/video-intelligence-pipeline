@@ -23,6 +23,28 @@ _ADMITTED_BYTES_TOKEN = object()
 
 
 @dataclass(frozen=True)
+class _DirectoryPolicy:
+    not_directory: str
+    changed: str
+    unavailable: str
+    metadata_failed: str
+
+
+_ROOT_DIRECTORY_POLICY = _DirectoryPolicy(
+    not_directory="ROOT_COMPONENT_NOT_DIRECTORY",
+    changed="ROOT_COMPONENT_CHANGED",
+    unavailable="ROOT_PATH_UNAVAILABLE",
+    metadata_failed="ROOT_PATH_UNAVAILABLE",
+)
+_PARENT_DIRECTORY_POLICY = _DirectoryPolicy(
+    not_directory="PATH_COMPONENT_NOT_DIRECTORY",
+    changed="PATH_COMPONENT_CHANGED",
+    unavailable="FILE_UNAVAILABLE",
+    metadata_failed="FILE_METADATA_FAILED",
+)
+
+
+@dataclass(frozen=True)
 class AdmissionLimits:
     max_bytes: int
     chunk_bytes: int
@@ -164,26 +186,34 @@ def _root_components(root: str | os.PathLike[str]) -> tuple[Path, list[str]]:
 
 
 def _open_root_component(parent_fd: int, component: str) -> int:
+    return _open_directory_component(parent_fd, component, _ROOT_DIRECTORY_POLICY)
+
+
+def _validate_directory_entry(info: os.stat_result, policy: _DirectoryPolicy) -> None:
+    if stat.S_ISLNK(info.st_mode):
+        raise AdmissionError("SYMLINK_REFUSED")
+    if not stat.S_ISDIR(info.st_mode):
+        raise AdmissionError(policy.not_directory)
+
+
+def _open_directory_component(
+    parent_fd: int, component: str, policy: _DirectoryPolicy,
+) -> int:
     before = _stat_at(parent_fd, component)
-    _validate_root_directory_entry(before)
-    child_fd = _open_root_directory_descriptor(parent_fd, component)
+    _validate_directory_entry(before, policy)
+    child_fd = _open_directory_descriptor(parent_fd, component, policy.unavailable)
     try:
-        after = _fstat_descriptor(child_fd, "ROOT_PATH_UNAVAILABLE")
-        _validate_root_directory_identity(before, after)
+        after = _fstat_descriptor(child_fd, policy.metadata_failed)
+        _validate_directory_identity(before, after, policy.changed)
         return child_fd
     except BaseException:
         _close_descriptor(child_fd)
         raise
 
 
-def _validate_root_directory_entry(info: os.stat_result) -> None:
-    if stat.S_ISLNK(info.st_mode):
-        raise AdmissionError("SYMLINK_REFUSED")
-    if not stat.S_ISDIR(info.st_mode):
-        raise AdmissionError("ROOT_COMPONENT_NOT_DIRECTORY")
-
-
-def _open_root_directory_descriptor(parent_fd: int, component: str) -> int:
+def _open_directory_descriptor(
+    parent_fd: int, component: str, unavailable_reason: str,
+) -> int:
     try:
         return os.open(
             component,
@@ -193,16 +223,16 @@ def _open_root_directory_descriptor(parent_fd: int, component: str) -> int:
     except OSError as exc:
         if exc.errno == errno.ELOOP:
             raise AdmissionError("SYMLINK_REFUSED") from exc
-        raise AdmissionError("ROOT_PATH_UNAVAILABLE") from exc
+        raise AdmissionError(unavailable_reason) from exc
 
 
-def _validate_root_directory_identity(
-    before: os.stat_result, after: os.stat_result,
+def _validate_directory_identity(
+    before: os.stat_result, after: os.stat_result, changed_reason: str,
 ) -> None:
     if not stat.S_ISDIR(after.st_mode):
-        raise AdmissionError("ROOT_COMPONENT_CHANGED")
+        raise AdmissionError(changed_reason)
     if (before.st_dev, before.st_ino) != (after.st_dev, after.st_ino):
-        raise AdmissionError("ROOT_COMPONENT_CHANGED")
+        raise AdmissionError(changed_reason)
 
 
 def admit_relative_file_bytes(
@@ -283,35 +313,7 @@ def _open_parent_chain(root_fd: int, components: list[str]) -> list[int]:
 
 
 def _open_parent_directory(parent_fd: int, component: str) -> int:
-    before = _stat_at(parent_fd, component)
-    if stat.S_ISLNK(before.st_mode):
-        raise AdmissionError("SYMLINK_REFUSED")
-    if not stat.S_ISDIR(before.st_mode):
-        raise AdmissionError("PATH_COMPONENT_NOT_DIRECTORY")
-    child_fd = _open_directory_descriptor(parent_fd, component)
-    try:
-        child_info = _fstat_descriptor(child_fd)
-        if not stat.S_ISDIR(child_info.st_mode):
-            raise AdmissionError("PATH_COMPONENT_CHANGED")
-        if (before.st_dev, before.st_ino) != (child_info.st_dev, child_info.st_ino):
-            raise AdmissionError("PATH_COMPONENT_CHANGED")
-        return child_fd
-    except BaseException:
-        _close_descriptor(child_fd)
-        raise
-
-
-def _open_directory_descriptor(parent_fd: int, component: str) -> int:
-    try:
-        return os.open(
-            component,
-            os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW,
-            dir_fd=parent_fd,
-        )
-    except OSError as exc:
-        if exc.errno == errno.ELOOP:
-            raise AdmissionError("SYMLINK_REFUSED") from exc
-        raise AdmissionError("FILE_UNAVAILABLE") from exc
+    return _open_directory_component(parent_fd, component, _PARENT_DIRECTORY_POLICY)
 
 
 def _open_regular_file(
