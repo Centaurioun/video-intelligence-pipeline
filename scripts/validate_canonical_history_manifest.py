@@ -9,6 +9,7 @@ import os
 import re
 import subprocess
 import sys
+from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 from typing import Any
 
@@ -110,26 +111,34 @@ def _ids(path: str, names: tuple[str, ...]) -> tuple[str, ...]:
 # Explicit node-to-dependency ownership is independent of the manifest payload.
 _NODE_REQUIREMENTS: dict[str, tuple[tuple[str, ...], tuple[str, ...], tuple[str, ...]]] = {}
 
-def _assign(path: str, names: tuple[str, ...], *, artifacts: tuple[str, ...] = (), objects: tuple[str, ...] = (), refs: tuple[str, ...] = ()) -> None:
+
+@dataclass(frozen=True)
+class NodeRequirements:
+    artifacts: tuple[str, ...] = ()
+    objects: tuple[str, ...] = ()
+    refs: tuple[str, ...] = ()
+
+
+def _assign(path: str, names: tuple[str, ...], requirements: NodeRequirements) -> None:
     for node_id in _ids(path, names):
-        _NODE_REQUIREMENTS[node_id] = (artifacts, objects, refs)
+        _NODE_REQUIREMENTS[node_id] = (requirements.artifacts, requirements.objects, requirements.refs)
 
 
-_assign("tests/gate0/unit/test_evidence_projection.py", ("test_capture_frozen_fixture_and_guarantee_limits",), objects=(ARCHIVE_COMMIT, ARCHIVE_BLOB), refs=(ARCHIVE_REF,))
-_assign("tests/gate0/unit/test_evidence_seal.py", ("test_tasks12_13_14_16_s9_inventory_is_exact", "test_task15_has_no_successor_behavior_delta"), objects=(ARCHIVE_COMMIT, ARCHIVE_BLOB), refs=(ARCHIVE_REF,))
-_assign("tests/gate0/unit/test_h3_a04_governing_core_v101.py", ("test_a04_old_frozen_core_remains_byte_identical",), artifacts=("A04-BASE",))
-_assign("tests/gate0/unit/test_h3_a04_governing_core_v101.py", ("test_a04_option_b_core_integrity_and_exact_one_shot_semantics",), artifacts=("A04-V101",))
-_assign("tests/gate0/unit/test_h3_adopted_core_atlas_index.py", ("test_owner_adopted_cores_are_exactly_bound_in_atlas_and_prompt_index",), artifacts=("A04-V101", "C05-V102", "ATLAS-INDEX"))
-_assign("tests/gate0/unit/test_h3_c05_governing_core_v102.py", ("test_c05_old_frozen_core_remains_byte_identical",), artifacts=("C05-V101",))
-_assign("tests/gate0/unit/test_h3_c05_governing_core_v102.py", ("test_c05_adopted_core_is_digest_bound_and_consistent_with_producers",), artifacts=("C05-V102",))
-_assign("tests/gate0/unit/test_h3_c05_governing_core_v102.py", ("test_c05_read_only_contract_and_restricted_authority",), artifacts=("C05-V102", "DECISIONS"))
-_assign("tests/gate2/integration/test_report_receipt_reconciliation.py", ("test_evidence_manifest_still_verifies", "test_check_rejects_mutated_carrier_copy"), artifacts=("G2-EVIDENCE",))
-_assign("tests/gate2/integration/test_report_receipt_reconciliation.py", ("test_report_values_match_receipts_and_carriers", "test_report_tables_match_carriers", "test_new_report_related_test_count_matches_report", "test_check_rejects_reverted_report_value"), artifacts=("G2-EXEC", "G2-RECON"))
-_assign("tests/gate2/integration/test_report_receipt_reconciliation.py", ("test_receipts_are_the_committed_ones", "test_reconciliation_record_is_complete"), artifacts=("G2-EVIDENCE", "G2-RECON"))
-_assign("tests/gate2/integration/test_scale_restart_decision.py", ("test_receipt_binds_exact_dependencies_and_synthetic_scope", "test_only_carried_metrics_are_measured_and_unavailable_metrics_are_explicit", "test_workload_bounds_and_freeze_are_recorded_before_measurements"), artifacts=("G2-M001",))
-_assign("tests/gate2/integration/test_scale_restart_decision.py", ("test_rebuilt_metrics_003_binds_git_objects_frozen_preregistration_and_exact_carriers",), artifacts=("G2-M003", "G2-SOURCE"), objects=("345f9526d54f4fbd582c15f4b0f613bc8ab3996e", "daea7e43cfae051a56927daaf51da5e2a221759d", "d8c42ba7c276e8df86991904efaf0dc09ed5fd01", "720459d545f387688bd1eae1c9a5656d39b75aee"))
-_assign("tests/gate2/integration/test_synthetic_run_execution.py", ("test_bounded_run_measures_every_preregistered_metric", "test_interruption_resumes_from_journal_without_duplicate_writes", "test_integrity_verification_detects_tampered_artifacts", "test_repeated_runs_reproduce_identity_but_not_wall_clock", "test_cli_run_executes_and_reports_disposition"), objects=("345f9526d54f4fbd582c15f4b0f613bc8ab3996e", "daea7e43cfae051a56927daaf51da5e2a221759d", "d8c42ba7c276e8df86991904efaf0dc09ed5fd01", "720459d545f387688bd1eae1c9a5656d39b75aee"))
-_assign("tests/gate2/integration/test_synthetic_run_evidence_bundle.py", ("test_both_runs_self_verified_at_execution_time", "test_fault_injection_evidence_was_derived_from_executed_observations", "test_every_preregistered_metric_has_a_matching_committed_carrier", "test_identity_is_reproducible_across_independent_invocations", "test_durable_journals_are_complete_and_ordered", "test_disposition_justifies_no_additional_mechanism", "test_real_scale_evidence_remains_not_observed"), artifacts=("G2-EVIDENCE",))
+_assign("tests/gate0/unit/test_evidence_projection.py", ("test_capture_frozen_fixture_and_guarantee_limits",), NodeRequirements(objects=(ARCHIVE_COMMIT, ARCHIVE_BLOB), refs=(ARCHIVE_REF,)))
+_assign("tests/gate0/unit/test_evidence_seal.py", ("test_tasks12_13_14_16_s9_inventory_is_exact", "test_task15_has_no_successor_behavior_delta"), NodeRequirements(objects=(ARCHIVE_COMMIT, ARCHIVE_BLOB), refs=(ARCHIVE_REF,)))
+_assign("tests/gate0/unit/test_h3_a04_governing_core_v101.py", ("test_a04_old_frozen_core_remains_byte_identical",), NodeRequirements(artifacts=("A04-BASE",)))
+_assign("tests/gate0/unit/test_h3_a04_governing_core_v101.py", ("test_a04_option_b_core_integrity_and_exact_one_shot_semantics",), NodeRequirements(artifacts=("A04-V101",)))
+_assign("tests/gate0/unit/test_h3_adopted_core_atlas_index.py", ("test_owner_adopted_cores_are_exactly_bound_in_atlas_and_prompt_index",), NodeRequirements(artifacts=("A04-V101", "C05-V102", "ATLAS-INDEX")))
+_assign("tests/gate0/unit/test_h3_c05_governing_core_v102.py", ("test_c05_old_frozen_core_remains_byte_identical",), NodeRequirements(artifacts=("C05-V101",)))
+_assign("tests/gate0/unit/test_h3_c05_governing_core_v102.py", ("test_c05_adopted_core_is_digest_bound_and_consistent_with_producers",), NodeRequirements(artifacts=("C05-V102",)))
+_assign("tests/gate0/unit/test_h3_c05_governing_core_v102.py", ("test_c05_read_only_contract_and_restricted_authority",), NodeRequirements(artifacts=("C05-V102", "DECISIONS")))
+_assign("tests/gate2/integration/test_report_receipt_reconciliation.py", ("test_evidence_manifest_still_verifies", "test_check_rejects_mutated_carrier_copy"), NodeRequirements(artifacts=("G2-EVIDENCE",)))
+_assign("tests/gate2/integration/test_report_receipt_reconciliation.py", ("test_report_values_match_receipts_and_carriers", "test_report_tables_match_carriers", "test_new_report_related_test_count_matches_report", "test_check_rejects_reverted_report_value"), NodeRequirements(artifacts=("G2-EXEC", "G2-RECON")))
+_assign("tests/gate2/integration/test_report_receipt_reconciliation.py", ("test_receipts_are_the_committed_ones", "test_reconciliation_record_is_complete"), NodeRequirements(artifacts=("G2-EVIDENCE", "G2-RECON")))
+_assign("tests/gate2/integration/test_scale_restart_decision.py", ("test_receipt_binds_exact_dependencies_and_synthetic_scope", "test_only_carried_metrics_are_measured_and_unavailable_metrics_are_explicit", "test_workload_bounds_and_freeze_are_recorded_before_measurements"), NodeRequirements(artifacts=("G2-M001",)))
+_assign("tests/gate2/integration/test_scale_restart_decision.py", ("test_rebuilt_metrics_003_binds_git_objects_frozen_preregistration_and_exact_carriers",), NodeRequirements(artifacts=("G2-M003", "G2-SOURCE"), objects=("345f9526d54f4fbd582c15f4b0f613bc8ab3996e", "daea7e43cfae051a56927daaf51da5e2a221759d", "d8c42ba7c276e8df86991904efaf0dc09ed5fd01", "720459d545f387688bd1eae1c9a5656d39b75aee")))
+_assign("tests/gate2/integration/test_synthetic_run_execution.py", ("test_bounded_run_measures_every_preregistered_metric", "test_interruption_resumes_from_journal_without_duplicate_writes", "test_integrity_verification_detects_tampered_artifacts", "test_repeated_runs_reproduce_identity_but_not_wall_clock", "test_cli_run_executes_and_reports_disposition"), NodeRequirements(objects=("345f9526d54f4fbd582c15f4b0f613bc8ab3996e", "daea7e43cfae051a56927daaf51da5e2a221759d", "d8c42ba7c276e8df86991904efaf0dc09ed5fd01", "720459d545f387688bd1eae1c9a5656d39b75aee")))
+_assign("tests/gate2/integration/test_synthetic_run_evidence_bundle.py", ("test_both_runs_self_verified_at_execution_time", "test_fault_injection_evidence_was_derived_from_executed_observations", "test_every_preregistered_metric_has_a_matching_committed_carrier", "test_identity_is_reproducible_across_independent_invocations", "test_durable_journals_are_complete_and_ordered", "test_disposition_justifies_no_additional_mechanism", "test_real_scale_evidence_remains_not_observed"), NodeRequirements(artifacts=("G2-EVIDENCE",)))
 
 
 EXPECTED_TEST_SOURCE_BLOBS = {
@@ -169,11 +178,16 @@ def _safe_relative_path(value: Any, *, label: str) -> tuple[str, ...]:
     if not isinstance(value, str) or not value or "\\" in value or "\x00" in value:
         _fail(f"{label}: invalid relative path")
     path = PurePosixPath(value)
-    if not path.parts or path.is_absolute() or ":" in path.parts[0] or any(part in {"", ".", ".."} for part in path.parts):
+    if path.is_absolute():
+        _fail(f"{label}: unsafe relative path {value!r}")
+    parts = path.parts
+    if not parts or ":" in parts[0]:
+        _fail(f"{label}: unsafe relative path {value!r}")
+    if any(part in {"", ".", ".."} for part in parts):
         _fail(f"{label}: unsafe relative path {value!r}")
     if path.as_posix() != value:
         _fail(f"{label}: non-canonical relative path {value!r}")
-    return path.parts
+    return parts
 
 
 def _run_git(repo_root: Path, *args: str) -> bytes:
@@ -206,48 +220,64 @@ def _object_type(repo_root: Path, object_id: str, expected_type: str, *, label: 
         _fail(f"{label}: expected {expected_type}, found {actual!r}")
 
 
+def _parse_tree_entry(record: bytes, *, label: str) -> tuple[str, str, str, str]:
+    try:
+        metadata, name = record.split(b"\t", 1)
+        mode, kind, object_id = metadata.split(b" ", 2)
+        return (mode.decode("ascii"), kind.decode("ascii"), object_id.decode("ascii"), name.decode("utf-8"))
+    except (ValueError, UnicodeDecodeError):
+        _fail(f"{label}: malformed Git tree entry")
+
+
+def _tree_child(repo_root: Path, tree_oid: str, name: str, *, label: str) -> tuple[str, str, str]:
+    listing = _run_git(repo_root, "ls-tree", "-z", tree_oid, "--", name)
+    entries = [_parse_tree_entry(row, label=label) for row in listing.split(b"\0") if row]
+    matches = [entry for entry in entries if entry[3] == name]
+    if len(matches) != 1:
+        _fail(f"{label}: path component is missing or ambiguous: {name!r}")
+    mode, kind, object_id, _ = matches[0]
+    return mode, kind, object_id
+
+
 def _tree_path_object(repo_root: Path, base_tree: str, path_value: Any, *, label: str) -> tuple[str, str]:
     parts = _safe_relative_path(path_value, label=label)
     tree_oid = base_tree
     for index, part in enumerate(parts):
-        listing = _run_git(repo_root, "ls-tree", "-z", tree_oid, "--", part)
-        entries = []
-        for record in listing.split(b"\0"):
-            if not record:
-                continue
-            try:
-                metadata, name = record.split(b"\t", 1)
-                mode_b, kind_b, oid_b = metadata.split(b" ", 2)
-                entries.append((mode_b.decode("ascii"), kind_b.decode("ascii"), oid_b.decode("ascii"), name.decode("utf-8")))
-            except (ValueError, UnicodeDecodeError):
-                _fail(f"{label}: malformed Git tree entry")
-        matches = [entry for entry in entries if entry[3] == part]
-        if len(matches) != 1:
-            _fail(f"{label}: path component is missing or ambiguous: {part!r}")
-        mode, kind, oid, _ = matches[0]
-        final = index == len(parts) - 1
-        if not final:
-            if kind != "tree" or mode != "040000":
-                _fail(f"{label}: non-tree or symlink path component: {part!r}")
-            tree_oid = oid
-        else:
-            if mode == "120000" or kind not in {"blob", "tree"}:
-                _fail(f"{label}: symlink or unsupported Git entry")
-            return kind, oid
+        mode, kind, object_id = _tree_child(repo_root, tree_oid, part, label=label)
+        is_final = index == len(parts) - 1
+        if is_final:
+            return _final_tree_object(mode, kind, object_id, label=label)
+        tree_oid = _child_tree_object(mode, kind, object_id, part=part, label=label)
     _fail(f"{label}: empty path")
 
 
+def _final_tree_object(mode: str, kind: str, object_id: str, *, label: str) -> tuple[str, str]:
+    if mode == "120000" or kind not in {"blob", "tree"}:
+        _fail(f"{label}: symlink or unsupported Git entry")
+    return kind, object_id
+
+
+def _child_tree_object(mode: str, kind: str, object_id: str, *, part: str, label: str) -> str:
+    if kind != "tree" or mode != "040000":
+        _fail(f"{label}: non-tree or symlink path component: {part!r}")
+    return object_id
+
+
 def _read_oracle(path: Path) -> list[str]:
+    _reject_symlink_path(path)
+    value = _load_json(path, label="independent oracle")
+    return _validate_oracle_value(value)
+
+
+def _reject_symlink_path(path: Path) -> None:
     current = path
     while current != current.parent:
         if current.is_symlink():
             _fail("independent oracle path contains a symlink")
         current = current.parent
-    try:
-        payload = path.read_bytes()
-        value = json.loads(payload.decode("utf-8"))
-    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
-        _fail(f"independent oracle unavailable or invalid: {exc}")
+
+
+def _validate_oracle_value(value: Any) -> list[str]:
     if not isinstance(value, list) or len(value) != EXPECTED_NODE_COUNT:
         _fail("independent oracle must be a 33-item JSON array")
     if any(not isinstance(item, str) or not item for item in value):
@@ -277,26 +307,40 @@ def _assert_fields(value: Any, expected: set[str], *, label: str) -> None:
 
 
 def _catalog_entries(catalog: Any) -> dict[str, tuple[tuple[str, str, str], ...]]:
-    if not isinstance(catalog, dict) or set(catalog) != set(EXPECTED_ARTIFACTS):
+    if not isinstance(catalog, dict):
+        _fail("artifact catalog must be an object")
+    if set(catalog) != set(EXPECTED_ARTIFACTS):
         _fail("artifact catalog keys differ from pinned contract")
-    result = {}
+    result: dict[str, tuple[tuple[str, str, str], ...]] = {}
     for group, raw_entries in catalog.items():
-        if not isinstance(raw_entries, list):
-            _fail(f"artifact catalog {group}: expected list")
-        entries = []
-        for index, raw in enumerate(raw_entries):
-            _assert_fields(raw, {"path", "object_type", "object_id"}, label=f"artifact {group}[{index}]")
-            path = raw["path"]
-            _safe_relative_path(path, label=f"artifact {group}[{index}]")
-            object_type = raw["object_type"]
-            object_id = raw["object_id"]
-            if object_type not in {"blob", "tree"} or not isinstance(object_id, str) or not OID_RE.fullmatch(object_id):
-                _fail(f"artifact {group}[{index}]: invalid object type or ID")
-            entries.append((path, object_type, object_id))
-        if len(entries) != len(set(entries)) or tuple(sorted(entries)) != tuple(sorted(EXPECTED_ARTIFACTS[group])):
-            _fail(f"artifact catalog {group}: pinned path/object set mismatch")
-        result[group] = tuple(entries)
+        result[group] = _catalog_group_entries(group, raw_entries)
     return result
+
+
+def _catalog_group_entries(group: str, raw_entries: Any) -> tuple[tuple[str, str, str], ...]:
+    if not isinstance(raw_entries, list):
+        _fail(f"artifact catalog {group}: expected list")
+    entries = [_artifact_entry(group, index, raw) for index, raw in enumerate(raw_entries)]
+    if len(entries) != len(set(entries)):
+        _fail(f"artifact catalog {group}: duplicate pinned path")
+    expected_entries = tuple(sorted(EXPECTED_ARTIFACTS[group]))
+    if tuple(sorted(entries)) != expected_entries:
+        _fail(f"artifact catalog {group}: pinned path/object set mismatch")
+    return tuple(entries)
+
+
+def _artifact_entry(group: str, index: int, raw: Any) -> tuple[str, str, str]:
+    label = f"artifact {group}[{index}]"
+    _assert_fields(raw, {"path", "object_type", "object_id"}, label=label)
+    path = raw["path"]
+    _safe_relative_path(path, label=label)
+    object_type = raw["object_type"]
+    object_id = raw["object_id"]
+    if object_type not in {"blob", "tree"}:
+        _fail(f"{label}: invalid object type")
+    if not isinstance(object_id, str) or not OID_RE.fullmatch(object_id):
+        _fail(f"{label}: invalid object ID")
+    return path, object_type, object_id
 
 
 def _catalog_objects(catalog: Any) -> dict[str, str]:
@@ -304,14 +348,24 @@ def _catalog_objects(catalog: Any) -> dict[str, str]:
         _fail("Git object catalog must be a list")
     result: dict[str, str] = {}
     for index, item in enumerate(catalog):
-        _assert_fields(item, {"object_id", "object_type"}, label=f"Git object catalog[{index}]")
-        oid, kind = item["object_id"], item["object_type"]
-        if not isinstance(oid, str) or not OID_RE.fullmatch(oid) or kind not in {"blob", "tree", "commit"} or oid in result:
-            _fail(f"Git object catalog[{index}]: invalid or duplicate object")
+        oid, kind = _object_catalog_entry(index, item)
+        if oid in result:
+            _fail(f"Git object catalog[{index}]: duplicate object")
         result[oid] = kind
     if result != EXPECTED_GIT_OBJECTS:
         _fail("Git object catalog differs from pinned contract")
     return result
+
+
+def _object_catalog_entry(index: int, item: Any) -> tuple[str, str]:
+    label = f"Git object catalog[{index}]"
+    _assert_fields(item, {"object_id", "object_type"}, label=label)
+    oid, kind = item["object_id"], item["object_type"]
+    if not isinstance(oid, str) or not OID_RE.fullmatch(oid):
+        _fail(f"{label}: invalid object ID")
+    if kind not in {"blob", "tree", "commit"}:
+        _fail(f"{label}: invalid object type")
+    return oid, kind
 
 
 def _catalog_refs(catalog: Any) -> dict[str, tuple[str, str]]:
@@ -319,14 +373,26 @@ def _catalog_refs(catalog: Any) -> dict[str, tuple[str, str]]:
         _fail("ref catalog must be a list")
     result = {}
     for index, item in enumerate(catalog):
-        _assert_fields(item, {"name", "canonical_ref", "object_id"}, label=f"ref catalog[{index}]")
-        name, full_ref, oid = item["name"], item["canonical_ref"], item["object_id"]
-        if not all(isinstance(value, str) and value for value in (name, full_ref)) or not isinstance(oid, str) or not OID_RE.fullmatch(oid) or name in result:
-            _fail(f"ref catalog[{index}]: invalid or duplicate ref")
+        name, full_ref, oid = _ref_catalog_entry(index, item)
+        if name in result:
+            _fail(f"ref catalog[{index}]: duplicate ref")
         result[name] = (full_ref, oid)
     if result != EXPECTED_REFS:
         _fail("ref catalog differs from pinned contract")
     return result
+
+
+def _ref_catalog_entry(index: int, item: Any) -> tuple[str, str, str]:
+    label = f"ref catalog[{index}]"
+    _assert_fields(item, {"name", "canonical_ref", "object_id"}, label=label)
+    name, full_ref, oid = item["name"], item["canonical_ref"], item["object_id"]
+    if not isinstance(name, str) or not name or not isinstance(full_ref, str) or not full_ref:
+        _fail(f"{label}: invalid ref names")
+    if not isinstance(oid, str) or not OID_RE.fullmatch(oid):
+        _fail(f"{label}: invalid object ID")
+    if full_ref.startswith("-") or ".." in full_ref.split("/"):
+        _fail(f"{label}: unsafe canonical ref")
+    return name, full_ref, oid
 
 
 def _validate_node_requirements(node: dict[str, Any], node_id: str) -> None:
@@ -346,17 +412,18 @@ def _validate_node_requirements(node: dict[str, Any], node_id: str) -> None:
             _fail(f"node {node_id}: {field} differs from pinned dependency contract")
 
 
-def validate_manifest(manifest_path: str | Path, repo_root: str | Path) -> list[str]:
-    """Validate exact node ownership and every pinned dependency; return sorted IDs."""
-    root = Path(repo_root).resolve(strict=True)
+def _resolve_repo_root(repo_root: str | Path) -> Path:
     try:
+        root = Path(repo_root).resolve(strict=True)
         top = Path(_run_git(root, "rev-parse", "--show-toplevel").decode("utf-8").strip()).resolve(strict=True)
-    except OSError as exc:
+    except (OSError, ManifestValidationError) as exc:
         _fail(f"repo root unavailable: {exc}")
     if top != root:
         _fail("repo-root must be the Git worktree root")
+    return root
 
-    manifest = _load_json(Path(manifest_path), label="manifest")
+
+def _validate_manifest_header(manifest: Any) -> None:
     _assert_fields(manifest, ROOT_FIELDS, label="manifest")
     if manifest["schema_version"] != 1 or manifest["lane_id"] != "canonical-history":
         _fail("manifest schema or lane identity mismatch")
@@ -371,70 +438,115 @@ def validate_manifest(manifest_path: str | Path, repo_root: str | Path) -> list[
     if manifest["oracle_provenance"] != ORACLE_PROVENANCE:
         _fail("manifest oracle provenance mismatch")
 
-    oracle = _read_oracle(root / ORACLE_PATH)
-    nodes = manifest["nodes"]
+
+def _validate_nodes(nodes: Any, oracle: list[str]) -> dict[str, dict[str, Any]]:
     if not isinstance(nodes, list):
         _fail("manifest nodes must be an array")
-    node_ids = []
     by_id: dict[str, dict[str, Any]] = {}
     for index, node in enumerate(nodes):
-        _assert_fields(node, NODE_FIELDS, label=f"nodes[{index}]")
-        node_id = node["node_id"]
-        if not isinstance(node_id, str) or node_id in by_id:
-            _fail(f"nodes[{index}]: invalid or duplicate node ID")
-        if node["owner_repository"] != OWNER_REPOSITORY or node["prior_status"] != "UNRESOLVED":
-            _fail(f"node {node_id}: owner or unresolved status mismatch")
-        if not isinstance(node["test_source_blob"], str) or not OID_RE.fullmatch(node["test_source_blob"]):
-            _fail(f"node {node_id}: invalid test-source blob ID")
-        separator = node_id.find("::")
-        if separator <= 0 or separator == len(node_id) - 2:
-            _fail(f"node {node_id}: invalid pytest node ID")
-        test_path = node_id[:separator]
-        if node["test_path"] != test_path:
-            _fail(f"node {node_id}: source path does not match node ID")
-        _safe_relative_path(test_path, label=f"node {node_id} source")
-        expected_blob = EXPECTED_TEST_SOURCE_BLOBS.get(test_path)
-        if expected_blob is None or node["test_source_blob"] != expected_blob:
-            _fail(f"node {node_id}: test-source blob differs from pinned contract")
-        _validate_node_requirements(node, node_id)
-        node_ids.append(node_id)
+        node_id = _validate_node_record(index, node)
+        if node_id in by_id:
+            _fail(f"nodes[{index}]: duplicate node ID")
         by_id[node_id] = node
 
-    if len(node_ids) != EXPECTED_NODE_COUNT or set(node_ids) != set(oracle):
+    node_ids = set(by_id)
+    if len(node_ids) != EXPECTED_NODE_COUNT or node_ids != set(oracle):
         _fail("manifest node IDs are not exactly equal to the independent oracle")
     if set(by_id) != set(_NODE_REQUIREMENTS):
         _fail("oracle node set differs from the pinned ownership/dependency contract")
+    return by_id
 
-    _object_type(root, CANONICAL_BASE_SHA, "commit", label="canonical base")
-    base_tree = _run_git(root, "rev-parse", "--verify", f"{CANONICAL_BASE_SHA}^{{tree}}").decode("ascii").strip()
-    _object_type(root, base_tree, "tree", label="canonical base tree")
 
-    for node_id, node in by_id.items():
-        actual_type, actual_id = _tree_path_object(root, base_tree, node["test_path"], label=f"node {node_id} source")
+def _validate_node_record(index: int, node: Any) -> str:
+    _assert_fields(node, NODE_FIELDS, label=f"nodes[{index}]")
+    node_id = node["node_id"]
+    if not isinstance(node_id, str) or not node_id:
+        _fail(f"nodes[{index}]: invalid node ID")
+    _validate_node_owner_status(node, node_id)
+    test_path = _validate_node_path(node, node_id)
+    _validate_node_source_pin(node, node_id, test_path)
+    _validate_node_requirements(node, node_id)
+    return node_id
+
+
+def _validate_node_owner_status(node: dict[str, Any], node_id: str) -> None:
+    if node["owner_repository"] != OWNER_REPOSITORY:
+        _fail(f"node {node_id}: owner repository mismatch")
+    if node["prior_status"] != "UNRESOLVED":
+        _fail(f"node {node_id}: prior status must remain UNRESOLVED")
+
+
+def _validate_node_path(node: dict[str, Any], node_id: str) -> str:
+    separator = node_id.find("::")
+    if separator <= 0 or separator == len(node_id) - 2:
+        _fail(f"node {node_id}: invalid pytest node ID")
+    test_path = node_id[:separator]
+    if node["test_path"] != test_path:
+        _fail(f"node {node_id}: source path does not match node ID")
+    _safe_relative_path(test_path, label=f"node {node_id} source")
+    return test_path
+
+
+def _validate_node_source_pin(node: dict[str, Any], node_id: str, test_path: str) -> None:
+    source_blob = node["test_source_blob"]
+    if not isinstance(source_blob, str) or not OID_RE.fullmatch(source_blob):
+        _fail(f"node {node_id}: invalid test-source blob ID")
+    expected_blob = EXPECTED_TEST_SOURCE_BLOBS.get(test_path)
+    if expected_blob is None or source_blob != expected_blob:
+        _fail(f"node {node_id}: test-source blob differs from pinned contract")
+
+
+def _resolve_base_tree(repo_root: Path) -> str:
+    _object_type(repo_root, CANONICAL_BASE_SHA, "commit", label="canonical base")
+    base_tree = _run_git(repo_root, "rev-parse", "--verify", f"{CANONICAL_BASE_SHA}^{{tree}}").decode("ascii").strip()
+    _object_type(repo_root, base_tree, "tree", label="canonical base tree")
+    return base_tree
+
+
+def _validate_source_blobs(repo_root: Path, base_tree: str, nodes: dict[str, dict[str, Any]]) -> None:
+    for node_id, node in nodes.items():
+        actual_type, actual_id = _tree_path_object(repo_root, base_tree, node["test_path"], label=f"node {node_id} source")
         if actual_type != "blob" or actual_id != node["test_source_blob"]:
             _fail(f"node {node_id}: source path does not match pinned Git blob")
 
-    artifacts = _catalog_entries(manifest["artifact_catalog"])
+
+def _validate_artifacts(repo_root: Path, base_tree: str, catalog: Any) -> None:
+    artifacts = _catalog_entries(catalog)
     for group, entries in artifacts.items():
         for path, expected_type, expected_id in entries:
-            actual_type, actual_id = _tree_path_object(root, base_tree, path, label=f"artifact {group}")
+            actual_type, actual_id = _tree_path_object(repo_root, base_tree, path, label=f"artifact {group}")
             if (actual_type, actual_id) != (expected_type, expected_id):
                 _fail(f"artifact {group}: pinned path identity mismatch for {path}")
 
-    objects = _catalog_objects(manifest["git_object_catalog"])
-    for object_id, object_type in objects.items():
-        _object_type(root, object_id, object_type, label="pinned Git object")
 
-    refs = _catalog_refs(manifest["ref_catalog"])
+def _validate_git_objects(repo_root: Path, catalog: Any) -> None:
+    objects = _catalog_objects(catalog)
+    for object_id, object_type in objects.items():
+        _object_type(repo_root, object_id, object_type, label="pinned Git object")
+
+
+def _validate_refs(repo_root: Path, catalog: Any) -> None:
+    refs = _catalog_refs(catalog)
     for name, (full_ref, expected_id) in refs.items():
-        if full_ref.startswith("-") or ".." in full_ref.split("/"):
-            _fail(f"required ref {name}: unsafe full ref")
-        actual_id = _run_git(root, "show-ref", "--verify", "--hash", full_ref).decode("ascii").strip()
+        actual_id = _run_git(repo_root, "show-ref", "--verify", "--hash", full_ref).decode("ascii").strip()
         if actual_id != expected_id:
             _fail(f"required ref {name}: missing or resolves to a different object")
-        _object_type(root, actual_id, "commit", label=f"required ref {name}")
+        _object_type(repo_root, actual_id, "commit", label=f"required ref {name}")
 
-    return sorted(node_ids)
+
+def validate_manifest(manifest_path: str | Path, repo_root: str | Path) -> list[str]:
+    """Validate exact node ownership and every pinned dependency; return sorted IDs."""
+    root = _resolve_repo_root(repo_root)
+    manifest = _load_json(Path(manifest_path), label="manifest")
+    _validate_manifest_header(manifest)
+    oracle = _read_oracle(root / ORACLE_PATH)
+    nodes = _validate_nodes(manifest["nodes"], oracle)
+    base_tree = _resolve_base_tree(root)
+    _validate_source_blobs(root, base_tree, nodes)
+    _validate_artifacts(root, base_tree, manifest["artifact_catalog"])
+    _validate_git_objects(root, manifest["git_object_catalog"])
+    _validate_refs(root, manifest["ref_catalog"])
+    return sorted(nodes)
 
 
 def _parse_args(argv: list[str]) -> argparse.Namespace:
