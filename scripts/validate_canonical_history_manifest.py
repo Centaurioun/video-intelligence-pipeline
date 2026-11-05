@@ -307,75 +307,96 @@ def pull_request_event_identity() -> dict[str, Any] | None:
     }
 
 
-def _validate_run_identity(receipt: dict[str, Any], root: Path | None = None) -> list[str]:
+def _validate_pr_event_binding(receipt: dict[str, Any]) -> list[str]:
     blockers: list[str] = []
-    if receipt.get("event_name") == "pull_request":
-        root = root or Path(__file__).resolve().parents[1]
-        for field in ("pr_base_sha", "pr_head_sha", "pr_merge_sha", "candidate_sha"):
-            if not isinstance(receipt.get(field), str) or re.fullmatch(r"[0-9a-f]{40}", receipt[field]) is None:
-                blockers.append(f"{field} missing or malformed")
-        if receipt.get("pr_base_sha") != EXPECTED_PULL_REQUEST_BASE_SHA:
-            blockers.append("stale or mismatched PR base SHA")
+    event_identity = pull_request_event_identity()
+    if event_identity is None:
+        return ["GitHub pull_request event identity unavailable"]
 
-        event_identity = pull_request_event_identity()
-        if event_identity is None:
-            blockers.append("GitHub pull_request event identity unavailable")
-        else:
-            for field, event_value in event_identity.items():
-                receipt_value = receipt.get(field)
-                if type(receipt_value) is not type(event_value) or receipt_value != event_value:
-                    blockers.append("pull_request receipt differs from GitHub event identity")
-                    break
-            expected_event_identity = {
-                "pr_number": TASK2_PULL_REQUEST_NUMBER,
-                "pr_base_repository": OWNER_REPOSITORY,
-                "pr_base_ref": "main",
-                "pr_base_sha": EXPECTED_PULL_REQUEST_BASE_SHA,
-                "pr_head_repository": OWNER_REPOSITORY,
-                "pr_head_ref": TASK2_HEAD_REF,
-            }
-            for field, expected_value in expected_event_identity.items():
-                event_value = event_identity.get(field)
-                if type(event_value) is not type(expected_value) or event_value != expected_value:
-                    blockers.append(f"unauthorized pull_request {field}")
-            if event_identity.get("pr_head_sha") != receipt.get("candidate_sha"):
-                blockers.append("PR head and candidate SHA mismatch")
+    for field, event_value in event_identity.items():
+        receipt_value = receipt.get(field)
+        if type(receipt_value) is not type(event_value) or receipt_value != event_value:
+            blockers.append("pull_request receipt differs from GitHub event identity")
+            break
 
-        workflow_run_id = os.environ.get("GITHUB_RUN_ID")
-        if not workflow_run_id or receipt.get("run_id") != workflow_run_id:
-            blockers.append("receipt run ID does not match current GitHub run")
-        if receipt.get("pr_head_sha") != receipt.get("candidate_sha"):
-            blockers.append("PR head and candidate SHA mismatch")
-        if not receipt.get("pr_merge_sha") or receipt.get("checkout_sha") != receipt.get("pr_merge_sha"):
-            blockers.append("PR merge checkout identity mismatch")
-        expected_merge_sha = os.environ.get("GITHUB_EVENT_PULL_REQUEST_MERGE_SHA")
-        if not expected_merge_sha or receipt.get("pr_merge_sha") != expected_merge_sha:
-            blockers.append("PR merge SHA does not match current GitHub checkout")
-        merge_sha = receipt.get("pr_merge_sha")
-        if isinstance(merge_sha, str) and re.fullmatch(r"[0-9a-f]{40}", merge_sha):
-            try:
-                actual_checkout_tree = _run_git(root, "rev-parse", f"{merge_sha}^{{tree}}").decode("ascii").strip()
-                parents = _run_git(root, "rev-list", "--parents", "-n", "1", merge_sha).decode("ascii").split()
-            except ManifestValidationError:
-                actual_checkout_tree = None
-                parents = []
-        else:
-            actual_checkout_tree = None
+    expected_identity = {
+        "pr_number": TASK2_PULL_REQUEST_NUMBER,
+        "pr_base_repository": OWNER_REPOSITORY,
+        "pr_base_ref": "main",
+        "pr_base_sha": EXPECTED_PULL_REQUEST_BASE_SHA,
+        "pr_head_repository": OWNER_REPOSITORY,
+        "pr_head_ref": TASK2_HEAD_REF,
+    }
+    for field, expected_value in expected_identity.items():
+        event_value = event_identity.get(field)
+        if type(event_value) is not type(expected_value) or event_value != expected_value:
+            blockers.append(f"unauthorized pull_request {field}")
+    if event_identity.get("pr_head_sha") != receipt.get("candidate_sha"):
+        blockers.append("PR head and candidate SHA mismatch")
+    return blockers
+
+
+def _validate_pr_merge_checkout(receipt: dict[str, Any], root: Path) -> list[str]:
+    blockers: list[str] = []
+    merge_sha = receipt.get("pr_merge_sha")
+    if not isinstance(merge_sha, str) or re.fullmatch(r"[0-9a-f]{40}", merge_sha) is None:
+        actual_tree = None
+        parents: list[str] = []
+    else:
+        try:
+            actual_tree = _run_git(root, "rev-parse", f"{merge_sha}^{{tree}}").decode("ascii").strip()
+            parents = _run_git(root, "rev-list", "--parents", "-n", "1", merge_sha).decode("ascii").split()
+        except ManifestValidationError:
+            actual_tree = None
             parents = []
-        if actual_checkout_tree != receipt.get("checkout_tree_sha"):
-            blockers.append("PR merge checkout tree identity mismatch")
-        if parents != [receipt.get("pr_merge_sha"), receipt.get("pr_base_sha"), receipt.get("pr_head_sha")]:
-            blockers.append("PR merge commit parents do not match base and head")
-        base_sha = receipt.get("pr_base_sha")
-        if isinstance(base_sha, str) and re.fullmatch(r"[0-9a-f]{40}", base_sha):
-            try:
-                _run_git(root, "merge-base", "--is-ancestor", TASK1_HEAD_SHA, base_sha)
-            except ManifestValidationError:
-                blockers.append("Task 1 HEAD is not an ancestor of PR base")
-        else:
-            blockers.append("Task 1 HEAD is not an ancestor of PR base")
-    elif receipt.get("candidate_sha") != receipt.get("checkout_sha"):
-        blockers.append("workflow-dispatch candidate and checkout SHA mismatch")
+
+    if actual_tree != receipt.get("checkout_tree_sha"):
+        blockers.append("PR merge checkout tree identity mismatch")
+    expected_parents = [merge_sha, receipt.get("pr_base_sha"), receipt.get("pr_head_sha")]
+    if parents != expected_parents:
+        blockers.append("PR merge commit parents do not match base and head")
+    return blockers
+
+
+def _validate_task1_base_ancestry(receipt: dict[str, Any], root: Path) -> list[str]:
+    base_sha = receipt.get("pr_base_sha")
+    if not isinstance(base_sha, str) or re.fullmatch(r"[0-9a-f]{40}", base_sha) is None:
+        return ["Task 1 HEAD is not an ancestor of PR base"]
+    try:
+        _run_git(root, "merge-base", "--is-ancestor", TASK1_HEAD_SHA, base_sha)
+    except ManifestValidationError:
+        return ["Task 1 HEAD is not an ancestor of PR base"]
+    return []
+
+
+def _validate_run_identity(receipt: dict[str, Any], root: Path | None = None) -> list[str]:
+    if receipt.get("event_name") != "pull_request":
+        if receipt.get("candidate_sha") != receipt.get("checkout_sha"):
+            return ["workflow-dispatch candidate and checkout SHA mismatch"]
+        return []
+
+    root = root or Path(__file__).resolve().parents[1]
+    blockers = []
+    for field in ("pr_base_sha", "pr_head_sha", "pr_merge_sha", "candidate_sha"):
+        if not isinstance(receipt.get(field), str) or re.fullmatch(r"[0-9a-f]{40}", receipt[field]) is None:
+            blockers.append(f"{field} missing or malformed")
+    if receipt.get("pr_base_sha") != EXPECTED_PULL_REQUEST_BASE_SHA:
+        blockers.append("stale or mismatched PR base SHA")
+    blockers.extend(_validate_pr_event_binding(receipt))
+
+    workflow_run_id = os.environ.get("GITHUB_RUN_ID")
+    if not workflow_run_id or receipt.get("run_id") != workflow_run_id:
+        blockers.append("receipt run ID does not match current GitHub run")
+    if receipt.get("pr_head_sha") != receipt.get("candidate_sha"):
+        blockers.append("PR head and candidate SHA mismatch")
+    if not receipt.get("pr_merge_sha") or receipt.get("checkout_sha") != receipt.get("pr_merge_sha"):
+        blockers.append("PR merge checkout identity mismatch")
+    expected_merge_sha = os.environ.get("GITHUB_EVENT_PULL_REQUEST_MERGE_SHA")
+    if not expected_merge_sha or receipt.get("pr_merge_sha") != expected_merge_sha:
+        blockers.append("PR merge SHA does not match current GitHub checkout")
+
+    blockers.extend(_validate_pr_merge_checkout(receipt, root))
+    blockers.extend(_validate_task1_base_ancestry(receipt, root))
     return blockers
 
 
