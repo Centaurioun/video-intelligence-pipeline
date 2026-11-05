@@ -9,6 +9,7 @@ import pytest
 
 from bounded_admission_receipt import (
     ReceiptValidationError,
+    _parse_collect_output,
     load_expected_nodes,
     required_file_blockers,
     run_receipt,
@@ -145,6 +146,13 @@ def test_replaced_or_additional_collected_node_is_rejected() -> None:
     receipt["collected_node_ids"] = [NODES[0], "tests/example.py::substitute"]
     with pytest.raises(ReceiptValidationError):
         _validate(receipt)
+
+
+def test_collection_parser_retains_unexpected_plugin_collected_nodes() -> None:
+    expected = "tests/vip_fvs/unit/test_bounded_admission.py::test_a"
+    injected = "tests/other.py::test_injected"
+    output = f"{expected}\n{injected}\n2 tests collected in 0.01s\n"
+    assert _parse_collect_output(output) == sorted((expected, injected))
 
 
 def test_duplicate_junit_node_is_rejected() -> None:

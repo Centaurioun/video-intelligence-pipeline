@@ -353,7 +353,10 @@ def _is_sha(value: Any) -> bool:
 
 
 def _parse_collect_output(output: str) -> list[str]:
-    return sorted(line.strip() for line in output.splitlines() if line.strip().startswith(f"{TEST_PATH}::"))
+    # Pytest emits each collected item as a node ID. Keep every node, including
+    # plugin-injected or otherwise unexpected paths, so exact-set validation
+    # can reject unauthorized additions instead of silently filtering them.
+    return sorted(line.strip() for line in output.splitlines() if "::" in line)
 
 
 def _empty_junit() -> bytes:
