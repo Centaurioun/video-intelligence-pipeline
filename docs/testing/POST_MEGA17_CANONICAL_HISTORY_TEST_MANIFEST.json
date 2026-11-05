@@ -1,0 +1,666 @@
+{
+  "schema_version": 1,
+  "lane_id": "canonical-history",
+  "owner_repository": "Centaurioun/video-intelligence-pipeline",
+  "canonical_base_sha": "bee314b92981b9ae7ea38d83fe2dbae120c474e4",
+  "python_versions": [
+    3.11,
+    3.14
+  ],
+  "expected_node_count": 33,
+  "expected_nodeids_sha256": "8248fbf704f0ebba5e877a26106ab9e8b77a9b7a92fd5695a7f4e2820002b016",
+  "oracle_path": "tests/contracts/canonical_history_expected_nodeids.json",
+  "oracle_provenance": {
+    "repository": "Centaurioun/video-intelligence-pipeline-2",
+    "design_path": "docs/ai-studio-tasks/POST_MEGA17_TEST_LANE_SEPARATION_DESIGN.md",
+    "design_commit": "5b713e9452e447701af49fa04cca89dffe473b5a",
+    "design_blob": "7fae19f14c03e09e838a79b3837f6eee86f64722",
+    "section": "5.3"
+  },
+  "artifact_catalog": {
+    "A04-BASE": [
+      {
+        "path": ".orchestration/remaining-work/prompts/H3-A04",
+        "object_type": "tree",
+        "object_id": "ea057c01b346821affa7c7034e70301b4b58d586"
+      },
+      {
+        "path": ".orchestration/remaining-work/prompts/H3-A04/core.md",
+        "object_type": "blob",
+        "object_id": "e8d9627ca904df95c0f92f901bd7af7ae1a81e0e"
+      },
+      {
+        "path": ".orchestration/remaining-work/prompts/H3-A04/core.json",
+        "object_type": "blob",
+        "object_id": "67e10666b23f00ae5c2537dd49a76f45b5909c8e"
+      }
+    ],
+    "A04-V101": [
+      {
+        "path": ".orchestration/remaining-work/prompts/H3-A04/v1.0.1",
+        "object_type": "tree",
+        "object_id": "5cbcf60cde84f497b2b11c0c86cd0354e972882c"
+      },
+      {
+        "path": ".orchestration/remaining-work/prompts/H3-A04/v1.0.1/core.md",
+        "object_type": "blob",
+        "object_id": "5692c46bb742ba4189e84178f1d52872f4078c23"
+      },
+      {
+        "path": ".orchestration/remaining-work/prompts/H3-A04/v1.0.1/core.json",
+        "object_type": "blob",
+        "object_id": "2c0266784cc794ba8faa364e7851b48b5dd29c67"
+      }
+    ],
+    "C05-V101": [
+      {
+        "path": ".orchestration/remaining-work/prompts/H3-C05/v1.0.1",
+        "object_type": "tree",
+        "object_id": "ff5861bdd2a5bf5cebdcb2fdce16a482c27a6fa1"
+      },
+      {
+        "path": ".orchestration/remaining-work/prompts/H3-C05/v1.0.1/core.md",
+        "object_type": "blob",
+        "object_id": "cfca61b9d548fedb292fb69893291543a25938ea"
+      },
+      {
+        "path": ".orchestration/remaining-work/prompts/H3-C05/v1.0.1/core.json",
+        "object_type": "blob",
+        "object_id": "567229f5dfd1c70672669d3f17920b1eab855dfb"
+      }
+    ],
+    "C05-V102": [
+      {
+        "path": ".orchestration/remaining-work/prompts/H3-C05/v1.0.2",
+        "object_type": "tree",
+        "object_id": "3cd44414f5f11f4628ebe2f5d5b22853d4526110"
+      },
+      {
+        "path": ".orchestration/remaining-work/prompts/H3-C05/v1.0.2/core.md",
+        "object_type": "blob",
+        "object_id": "0d87e024234488232f161773f314b73ac1db0a33"
+      },
+      {
+        "path": ".orchestration/remaining-work/prompts/H3-C05/v1.0.2/core.json",
+        "object_type": "blob",
+        "object_id": "b4ad22ada8b9f88acfd4c10a9dfebfe5edb3a5b0"
+      }
+    ],
+    "ATLAS-INDEX": [
+      {
+        "path": ".orchestration/remaining-work/atlas/atlas.json",
+        "object_type": "blob",
+        "object_id": "29565bc63cb4e2d107b56ebd071f4744912dab35"
+      },
+      {
+        "path": ".orchestration/remaining-work/prompts/index.json",
+        "object_type": "blob",
+        "object_id": "bfa809a6f5d4cf1b72a35cc28b11c392554dad23"
+      }
+    ],
+    "DECISIONS": [
+      {
+        "path": "docs/decisions/2026-10-26-h3-a04-option-b-owner-adoption-v101.md",
+        "object_type": "blob",
+        "object_id": "9ea3f9e62412fdab0bc871ed581f2b7e1facfc4a"
+      },
+      {
+        "path": "docs/decisions/2026-10-26-h3-c05-owner-adoption-v102.md",
+        "object_type": "blob",
+        "object_id": "34ff5db4dbcf6891c4380d87000bb0ce2dc8b20f"
+      }
+    ],
+    "G2-EXEC": [
+      {
+        "path": "docs/agent-runs/2026-10-25-gate2-reliability-execution",
+        "object_type": "tree",
+        "object_id": "053323754451385be73381ed5e80f9f90b17b97d"
+      }
+    ],
+    "G2-EVIDENCE": [
+      {
+        "path": "docs/agent-runs/2026-10-25-gate2-reliability-execution/evidence",
+        "object_type": "tree",
+        "object_id": "d5a6ad5fa24395094b2ff62e2a5a38504e9bb670"
+      },
+      {
+        "path": "docs/agent-runs/2026-10-25-gate2-reliability-execution/evidence/BUNDLE_MANIFEST.json",
+        "object_type": "blob",
+        "object_id": "5cba3ec6c9de424aef985f6bb4bdae6e55166e67"
+      },
+      {
+        "path": "docs/agent-runs/2026-10-25-gate2-reliability-execution/evidence/run-v2/receipt.json",
+        "object_type": "blob",
+        "object_id": "927188590b3153f9cfbbba7071ce7f210a5e8274"
+      },
+      {
+        "path": "docs/agent-runs/2026-10-25-gate2-reliability-execution/evidence/run-v2-confirmation/receipt.json",
+        "object_type": "blob",
+        "object_id": "b51a7ef7bf277aed03620b11cd861e9684789a5f"
+      }
+    ],
+    "G2-RECON": [
+      {
+        "path": "docs/agent-runs/2026-10-25-g2-12-receipt-report-reconciliation",
+        "object_type": "tree",
+        "object_id": "a614db4f4514488c0e276a788c2d70eefd54f4fc"
+      },
+      {
+        "path": "docs/agent-runs/2026-10-25-g2-12-receipt-report-reconciliation/G2_12_RECEIPT_REPORT_RECONCILIATION.md",
+        "object_type": "blob",
+        "object_id": "7a2fa4ed519e99477b4747c319853e7b164a688f"
+      },
+      {
+        "path": "docs/agent-runs/2026-10-25-g2-12-receipt-report-reconciliation/report-values.json",
+        "object_type": "blob",
+        "object_id": "69d45bda990d50d79a13ec2c3e77f31e287086cd"
+      }
+    ],
+    "G2-M001": [
+      {
+        "path": ".orchestration/remaining-work/runs/H3-F03/measurement/metrics-001",
+        "object_type": "tree",
+        "object_id": "f51dbadbb4a9245df0a38c94669ab1bf7e63a7c2"
+      },
+      {
+        "path": ".orchestration/remaining-work/runs/H3-F03/measurement/metrics-001/measurement.json",
+        "object_type": "blob",
+        "object_id": "67d76bdbff95c3f785bf16e08e8b32884fcd8b90"
+      }
+    ],
+    "G2-M003": [
+      {
+        "path": ".orchestration/remaining-work/runs/H3-F03/measurement/metrics-003",
+        "object_type": "tree",
+        "object_id": "746781310f92f54c5a8ae6142e5b52f1dbdee8a2"
+      },
+      {
+        "path": ".orchestration/remaining-work/runs/H3-F03/measurement/metrics-003/measurement.json",
+        "object_type": "blob",
+        "object_id": "92b7a55dbe16740ab337309f20bc3fdccdc9681b"
+      }
+    ],
+    "G2-SOURCE": [
+      {
+        "path": "src/gate2/measure.py",
+        "object_type": "blob",
+        "object_id": "c8d68e019d7b4340346f02162fd2e0cc8c7c936d"
+      },
+      {
+        "path": "src/gate2/verify.py",
+        "object_type": "blob",
+        "object_id": "dd997e3977a8665ec8d5ce63e012e6eb4fa89444"
+      }
+    ]
+  },
+  "git_object_catalog": [
+    {
+      "object_id": "0dce7a2a4c5b429fac94ebba0088b85e99c6296c",
+      "object_type": "commit"
+    },
+    {
+      "object_id": "d3d7a4611e375317e651049bceb345fe0d879744",
+      "object_type": "blob"
+    },
+    {
+      "object_id": "345f9526d54f4fbd582c15f4b0f613bc8ab3996e",
+      "object_type": "commit"
+    },
+    {
+      "object_id": "daea7e43cfae051a56927daaf51da5e2a221759d",
+      "object_type": "tree"
+    },
+    {
+      "object_id": "d8c42ba7c276e8df86991904efaf0dc09ed5fd01",
+      "object_type": "commit"
+    },
+    {
+      "object_id": "720459d545f387688bd1eae1c9a5656d39b75aee",
+      "object_type": "tree"
+    }
+  ],
+  "ref_catalog": [
+    {
+      "name": "archive/history/branch-preservation-v3-20261008",
+      "canonical_ref": "refs/remotes/origin/archive/history/branch-preservation-v3-20261008",
+      "object_id": "0dce7a2a4c5b429fac94ebba0088b85e99c6296c"
+    }
+  ],
+  "nodes": [
+    {
+      "node_id": "tests/gate0/unit/test_evidence_projection.py::test_capture_frozen_fixture_and_guarantee_limits",
+      "owner_repository": "Centaurioun/video-intelligence-pipeline",
+      "test_path": "tests/gate0/unit/test_evidence_projection.py",
+      "test_source_blob": "b6fd06d73d8ef9984d105402793598a7b160e052",
+      "required_artifacts": [],
+      "required_git_objects": [
+        "0dce7a2a4c5b429fac94ebba0088b85e99c6296c",
+        "d3d7a4611e375317e651049bceb345fe0d879744"
+      ],
+      "required_refs": [
+        "archive/history/branch-preservation-v3-20261008"
+      ],
+      "prior_status": "UNRESOLVED"
+    },
+    {
+      "node_id": "tests/gate0/unit/test_evidence_seal.py::test_task15_has_no_successor_behavior_delta",
+      "owner_repository": "Centaurioun/video-intelligence-pipeline",
+      "test_path": "tests/gate0/unit/test_evidence_seal.py",
+      "test_source_blob": "e79a4c126bcd27c793ec5f65d5e57885034c829a",
+      "required_artifacts": [],
+      "required_git_objects": [
+        "0dce7a2a4c5b429fac94ebba0088b85e99c6296c",
+        "d3d7a4611e375317e651049bceb345fe0d879744"
+      ],
+      "required_refs": [
+        "archive/history/branch-preservation-v3-20261008"
+      ],
+      "prior_status": "UNRESOLVED"
+    },
+    {
+      "node_id": "tests/gate0/unit/test_evidence_seal.py::test_tasks12_13_14_16_s9_inventory_is_exact",
+      "owner_repository": "Centaurioun/video-intelligence-pipeline",
+      "test_path": "tests/gate0/unit/test_evidence_seal.py",
+      "test_source_blob": "e79a4c126bcd27c793ec5f65d5e57885034c829a",
+      "required_artifacts": [],
+      "required_git_objects": [
+        "0dce7a2a4c5b429fac94ebba0088b85e99c6296c",
+        "d3d7a4611e375317e651049bceb345fe0d879744"
+      ],
+      "required_refs": [
+        "archive/history/branch-preservation-v3-20261008"
+      ],
+      "prior_status": "UNRESOLVED"
+    },
+    {
+      "node_id": "tests/gate0/unit/test_h3_a04_governing_core_v101.py::test_a04_old_frozen_core_remains_byte_identical",
+      "owner_repository": "Centaurioun/video-intelligence-pipeline",
+      "test_path": "tests/gate0/unit/test_h3_a04_governing_core_v101.py",
+      "test_source_blob": "35e06f421d7ceeabaa68e433b675b7f9f57be481",
+      "required_artifacts": [
+        "A04-BASE"
+      ],
+      "required_git_objects": [],
+      "required_refs": [],
+      "prior_status": "UNRESOLVED"
+    },
+    {
+      "node_id": "tests/gate0/unit/test_h3_a04_governing_core_v101.py::test_a04_option_b_core_integrity_and_exact_one_shot_semantics",
+      "owner_repository": "Centaurioun/video-intelligence-pipeline",
+      "test_path": "tests/gate0/unit/test_h3_a04_governing_core_v101.py",
+      "test_source_blob": "35e06f421d7ceeabaa68e433b675b7f9f57be481",
+      "required_artifacts": [
+        "A04-V101"
+      ],
+      "required_git_objects": [],
+      "required_refs": [],
+      "prior_status": "UNRESOLVED"
+    },
+    {
+      "node_id": "tests/gate0/unit/test_h3_adopted_core_atlas_index.py::test_owner_adopted_cores_are_exactly_bound_in_atlas_and_prompt_index",
+      "owner_repository": "Centaurioun/video-intelligence-pipeline",
+      "test_path": "tests/gate0/unit/test_h3_adopted_core_atlas_index.py",
+      "test_source_blob": "2624ba19b788aa904c71ec994dbe0cede2ca5adf",
+      "required_artifacts": [
+        "A04-V101",
+        "C05-V102",
+        "ATLAS-INDEX"
+      ],
+      "required_git_objects": [],
+      "required_refs": [],
+      "prior_status": "UNRESOLVED"
+    },
+    {
+      "node_id": "tests/gate0/unit/test_h3_c05_governing_core_v102.py::test_c05_adopted_core_is_digest_bound_and_consistent_with_producers",
+      "owner_repository": "Centaurioun/video-intelligence-pipeline",
+      "test_path": "tests/gate0/unit/test_h3_c05_governing_core_v102.py",
+      "test_source_blob": "cd0196e03e289758dd1baa1f758f0bce9814a9ba",
+      "required_artifacts": [
+        "C05-V102"
+      ],
+      "required_git_objects": [],
+      "required_refs": [],
+      "prior_status": "UNRESOLVED"
+    },
+    {
+      "node_id": "tests/gate0/unit/test_h3_c05_governing_core_v102.py::test_c05_old_frozen_core_remains_byte_identical",
+      "owner_repository": "Centaurioun/video-intelligence-pipeline",
+      "test_path": "tests/gate0/unit/test_h3_c05_governing_core_v102.py",
+      "test_source_blob": "cd0196e03e289758dd1baa1f758f0bce9814a9ba",
+      "required_artifacts": [
+        "C05-V101"
+      ],
+      "required_git_objects": [],
+      "required_refs": [],
+      "prior_status": "UNRESOLVED"
+    },
+    {
+      "node_id": "tests/gate0/unit/test_h3_c05_governing_core_v102.py::test_c05_read_only_contract_and_restricted_authority",
+      "owner_repository": "Centaurioun/video-intelligence-pipeline",
+      "test_path": "tests/gate0/unit/test_h3_c05_governing_core_v102.py",
+      "test_source_blob": "cd0196e03e289758dd1baa1f758f0bce9814a9ba",
+      "required_artifacts": [
+        "C05-V102",
+        "DECISIONS"
+      ],
+      "required_git_objects": [],
+      "required_refs": [],
+      "prior_status": "UNRESOLVED"
+    },
+    {
+      "node_id": "tests/gate2/integration/test_report_receipt_reconciliation.py::test_check_rejects_mutated_carrier_copy",
+      "owner_repository": "Centaurioun/video-intelligence-pipeline",
+      "test_path": "tests/gate2/integration/test_report_receipt_reconciliation.py",
+      "test_source_blob": "d1159f47fc071725ed0161c5c18d07122b8571c2",
+      "required_artifacts": [
+        "G2-EVIDENCE"
+      ],
+      "required_git_objects": [],
+      "required_refs": [],
+      "prior_status": "UNRESOLVED"
+    },
+    {
+      "node_id": "tests/gate2/integration/test_report_receipt_reconciliation.py::test_check_rejects_reverted_report_value",
+      "owner_repository": "Centaurioun/video-intelligence-pipeline",
+      "test_path": "tests/gate2/integration/test_report_receipt_reconciliation.py",
+      "test_source_blob": "d1159f47fc071725ed0161c5c18d07122b8571c2",
+      "required_artifacts": [
+        "G2-EXEC",
+        "G2-RECON"
+      ],
+      "required_git_objects": [],
+      "required_refs": [],
+      "prior_status": "UNRESOLVED"
+    },
+    {
+      "node_id": "tests/gate2/integration/test_report_receipt_reconciliation.py::test_evidence_manifest_still_verifies",
+      "owner_repository": "Centaurioun/video-intelligence-pipeline",
+      "test_path": "tests/gate2/integration/test_report_receipt_reconciliation.py",
+      "test_source_blob": "d1159f47fc071725ed0161c5c18d07122b8571c2",
+      "required_artifacts": [
+        "G2-EVIDENCE"
+      ],
+      "required_git_objects": [],
+      "required_refs": [],
+      "prior_status": "UNRESOLVED"
+    },
+    {
+      "node_id": "tests/gate2/integration/test_report_receipt_reconciliation.py::test_new_report_related_test_count_matches_report",
+      "owner_repository": "Centaurioun/video-intelligence-pipeline",
+      "test_path": "tests/gate2/integration/test_report_receipt_reconciliation.py",
+      "test_source_blob": "d1159f47fc071725ed0161c5c18d07122b8571c2",
+      "required_artifacts": [
+        "G2-EXEC",
+        "G2-RECON"
+      ],
+      "required_git_objects": [],
+      "required_refs": [],
+      "prior_status": "UNRESOLVED"
+    },
+    {
+      "node_id": "tests/gate2/integration/test_report_receipt_reconciliation.py::test_receipts_are_the_committed_ones",
+      "owner_repository": "Centaurioun/video-intelligence-pipeline",
+      "test_path": "tests/gate2/integration/test_report_receipt_reconciliation.py",
+      "test_source_blob": "d1159f47fc071725ed0161c5c18d07122b8571c2",
+      "required_artifacts": [
+        "G2-EVIDENCE",
+        "G2-RECON"
+      ],
+      "required_git_objects": [],
+      "required_refs": [],
+      "prior_status": "UNRESOLVED"
+    },
+    {
+      "node_id": "tests/gate2/integration/test_report_receipt_reconciliation.py::test_reconciliation_record_is_complete",
+      "owner_repository": "Centaurioun/video-intelligence-pipeline",
+      "test_path": "tests/gate2/integration/test_report_receipt_reconciliation.py",
+      "test_source_blob": "d1159f47fc071725ed0161c5c18d07122b8571c2",
+      "required_artifacts": [
+        "G2-EVIDENCE",
+        "G2-RECON"
+      ],
+      "required_git_objects": [],
+      "required_refs": [],
+      "prior_status": "UNRESOLVED"
+    },
+    {
+      "node_id": "tests/gate2/integration/test_report_receipt_reconciliation.py::test_report_tables_match_carriers",
+      "owner_repository": "Centaurioun/video-intelligence-pipeline",
+      "test_path": "tests/gate2/integration/test_report_receipt_reconciliation.py",
+      "test_source_blob": "d1159f47fc071725ed0161c5c18d07122b8571c2",
+      "required_artifacts": [
+        "G2-EXEC",
+        "G2-RECON"
+      ],
+      "required_git_objects": [],
+      "required_refs": [],
+      "prior_status": "UNRESOLVED"
+    },
+    {
+      "node_id": "tests/gate2/integration/test_report_receipt_reconciliation.py::test_report_values_match_receipts_and_carriers",
+      "owner_repository": "Centaurioun/video-intelligence-pipeline",
+      "test_path": "tests/gate2/integration/test_report_receipt_reconciliation.py",
+      "test_source_blob": "d1159f47fc071725ed0161c5c18d07122b8571c2",
+      "required_artifacts": [
+        "G2-EXEC",
+        "G2-RECON"
+      ],
+      "required_git_objects": [],
+      "required_refs": [],
+      "prior_status": "UNRESOLVED"
+    },
+    {
+      "node_id": "tests/gate2/integration/test_scale_restart_decision.py::test_only_carried_metrics_are_measured_and_unavailable_metrics_are_explicit",
+      "owner_repository": "Centaurioun/video-intelligence-pipeline",
+      "test_path": "tests/gate2/integration/test_scale_restart_decision.py",
+      "test_source_blob": "d40fe01f9a6f671c529377e87b3e860eed6bba71",
+      "required_artifacts": [
+        "G2-M001"
+      ],
+      "required_git_objects": [],
+      "required_refs": [],
+      "prior_status": "UNRESOLVED"
+    },
+    {
+      "node_id": "tests/gate2/integration/test_scale_restart_decision.py::test_rebuilt_metrics_003_binds_git_objects_frozen_preregistration_and_exact_carriers",
+      "owner_repository": "Centaurioun/video-intelligence-pipeline",
+      "test_path": "tests/gate2/integration/test_scale_restart_decision.py",
+      "test_source_blob": "d40fe01f9a6f671c529377e87b3e860eed6bba71",
+      "required_artifacts": [
+        "G2-M003",
+        "G2-SOURCE"
+      ],
+      "required_git_objects": [
+        "345f9526d54f4fbd582c15f4b0f613bc8ab3996e",
+        "daea7e43cfae051a56927daaf51da5e2a221759d",
+        "d8c42ba7c276e8df86991904efaf0dc09ed5fd01",
+        "720459d545f387688bd1eae1c9a5656d39b75aee"
+      ],
+      "required_refs": [],
+      "prior_status": "UNRESOLVED"
+    },
+    {
+      "node_id": "tests/gate2/integration/test_scale_restart_decision.py::test_receipt_binds_exact_dependencies_and_synthetic_scope",
+      "owner_repository": "Centaurioun/video-intelligence-pipeline",
+      "test_path": "tests/gate2/integration/test_scale_restart_decision.py",
+      "test_source_blob": "d40fe01f9a6f671c529377e87b3e860eed6bba71",
+      "required_artifacts": [
+        "G2-M001"
+      ],
+      "required_git_objects": [],
+      "required_refs": [],
+      "prior_status": "UNRESOLVED"
+    },
+    {
+      "node_id": "tests/gate2/integration/test_scale_restart_decision.py::test_workload_bounds_and_freeze_are_recorded_before_measurements",
+      "owner_repository": "Centaurioun/video-intelligence-pipeline",
+      "test_path": "tests/gate2/integration/test_scale_restart_decision.py",
+      "test_source_blob": "d40fe01f9a6f671c529377e87b3e860eed6bba71",
+      "required_artifacts": [
+        "G2-M001"
+      ],
+      "required_git_objects": [],
+      "required_refs": [],
+      "prior_status": "UNRESOLVED"
+    },
+    {
+      "node_id": "tests/gate2/integration/test_synthetic_run_evidence_bundle.py::test_both_runs_self_verified_at_execution_time",
+      "owner_repository": "Centaurioun/video-intelligence-pipeline",
+      "test_path": "tests/gate2/integration/test_synthetic_run_evidence_bundle.py",
+      "test_source_blob": "47cfdd410379a15bb7fe04a1a89de178d8c87325",
+      "required_artifacts": [
+        "G2-EVIDENCE"
+      ],
+      "required_git_objects": [],
+      "required_refs": [],
+      "prior_status": "UNRESOLVED"
+    },
+    {
+      "node_id": "tests/gate2/integration/test_synthetic_run_evidence_bundle.py::test_disposition_justifies_no_additional_mechanism",
+      "owner_repository": "Centaurioun/video-intelligence-pipeline",
+      "test_path": "tests/gate2/integration/test_synthetic_run_evidence_bundle.py",
+      "test_source_blob": "47cfdd410379a15bb7fe04a1a89de178d8c87325",
+      "required_artifacts": [
+        "G2-EVIDENCE"
+      ],
+      "required_git_objects": [],
+      "required_refs": [],
+      "prior_status": "UNRESOLVED"
+    },
+    {
+      "node_id": "tests/gate2/integration/test_synthetic_run_evidence_bundle.py::test_durable_journals_are_complete_and_ordered",
+      "owner_repository": "Centaurioun/video-intelligence-pipeline",
+      "test_path": "tests/gate2/integration/test_synthetic_run_evidence_bundle.py",
+      "test_source_blob": "47cfdd410379a15bb7fe04a1a89de178d8c87325",
+      "required_artifacts": [
+        "G2-EVIDENCE"
+      ],
+      "required_git_objects": [],
+      "required_refs": [],
+      "prior_status": "UNRESOLVED"
+    },
+    {
+      "node_id": "tests/gate2/integration/test_synthetic_run_evidence_bundle.py::test_every_preregistered_metric_has_a_matching_committed_carrier",
+      "owner_repository": "Centaurioun/video-intelligence-pipeline",
+      "test_path": "tests/gate2/integration/test_synthetic_run_evidence_bundle.py",
+      "test_source_blob": "47cfdd410379a15bb7fe04a1a89de178d8c87325",
+      "required_artifacts": [
+        "G2-EVIDENCE"
+      ],
+      "required_git_objects": [],
+      "required_refs": [],
+      "prior_status": "UNRESOLVED"
+    },
+    {
+      "node_id": "tests/gate2/integration/test_synthetic_run_evidence_bundle.py::test_fault_injection_evidence_was_derived_from_executed_observations",
+      "owner_repository": "Centaurioun/video-intelligence-pipeline",
+      "test_path": "tests/gate2/integration/test_synthetic_run_evidence_bundle.py",
+      "test_source_blob": "47cfdd410379a15bb7fe04a1a89de178d8c87325",
+      "required_artifacts": [
+        "G2-EVIDENCE"
+      ],
+      "required_git_objects": [],
+      "required_refs": [],
+      "prior_status": "UNRESOLVED"
+    },
+    {
+      "node_id": "tests/gate2/integration/test_synthetic_run_evidence_bundle.py::test_identity_is_reproducible_across_independent_invocations",
+      "owner_repository": "Centaurioun/video-intelligence-pipeline",
+      "test_path": "tests/gate2/integration/test_synthetic_run_evidence_bundle.py",
+      "test_source_blob": "47cfdd410379a15bb7fe04a1a89de178d8c87325",
+      "required_artifacts": [
+        "G2-EVIDENCE"
+      ],
+      "required_git_objects": [],
+      "required_refs": [],
+      "prior_status": "UNRESOLVED"
+    },
+    {
+      "node_id": "tests/gate2/integration/test_synthetic_run_evidence_bundle.py::test_real_scale_evidence_remains_not_observed",
+      "owner_repository": "Centaurioun/video-intelligence-pipeline",
+      "test_path": "tests/gate2/integration/test_synthetic_run_evidence_bundle.py",
+      "test_source_blob": "47cfdd410379a15bb7fe04a1a89de178d8c87325",
+      "required_artifacts": [
+        "G2-EVIDENCE"
+      ],
+      "required_git_objects": [],
+      "required_refs": [],
+      "prior_status": "UNRESOLVED"
+    },
+    {
+      "node_id": "tests/gate2/integration/test_synthetic_run_execution.py::test_bounded_run_measures_every_preregistered_metric",
+      "owner_repository": "Centaurioun/video-intelligence-pipeline",
+      "test_path": "tests/gate2/integration/test_synthetic_run_execution.py",
+      "test_source_blob": "e336697d4a8c7d81d3efb1dc9b8796dbad53613c",
+      "required_artifacts": [],
+      "required_git_objects": [
+        "345f9526d54f4fbd582c15f4b0f613bc8ab3996e",
+        "daea7e43cfae051a56927daaf51da5e2a221759d",
+        "d8c42ba7c276e8df86991904efaf0dc09ed5fd01",
+        "720459d545f387688bd1eae1c9a5656d39b75aee"
+      ],
+      "required_refs": [],
+      "prior_status": "UNRESOLVED"
+    },
+    {
+      "node_id": "tests/gate2/integration/test_synthetic_run_execution.py::test_cli_run_executes_and_reports_disposition",
+      "owner_repository": "Centaurioun/video-intelligence-pipeline",
+      "test_path": "tests/gate2/integration/test_synthetic_run_execution.py",
+      "test_source_blob": "e336697d4a8c7d81d3efb1dc9b8796dbad53613c",
+      "required_artifacts": [],
+      "required_git_objects": [
+        "345f9526d54f4fbd582c15f4b0f613bc8ab3996e",
+        "daea7e43cfae051a56927daaf51da5e2a221759d",
+        "d8c42ba7c276e8df86991904efaf0dc09ed5fd01",
+        "720459d545f387688bd1eae1c9a5656d39b75aee"
+      ],
+      "required_refs": [],
+      "prior_status": "UNRESOLVED"
+    },
+    {
+      "node_id": "tests/gate2/integration/test_synthetic_run_execution.py::test_integrity_verification_detects_tampered_artifacts",
+      "owner_repository": "Centaurioun/video-intelligence-pipeline",
+      "test_path": "tests/gate2/integration/test_synthetic_run_execution.py",
+      "test_source_blob": "e336697d4a8c7d81d3efb1dc9b8796dbad53613c",
+      "required_artifacts": [],
+      "required_git_objects": [
+        "345f9526d54f4fbd582c15f4b0f613bc8ab3996e",
+        "daea7e43cfae051a56927daaf51da5e2a221759d",
+        "d8c42ba7c276e8df86991904efaf0dc09ed5fd01",
+        "720459d545f387688bd1eae1c9a5656d39b75aee"
+      ],
+      "required_refs": [],
+      "prior_status": "UNRESOLVED"
+    },
+    {
+      "node_id": "tests/gate2/integration/test_synthetic_run_execution.py::test_interruption_resumes_from_journal_without_duplicate_writes",
+      "owner_repository": "Centaurioun/video-intelligence-pipeline",
+      "test_path": "tests/gate2/integration/test_synthetic_run_execution.py",
+      "test_source_blob": "e336697d4a8c7d81d3efb1dc9b8796dbad53613c",
+      "required_artifacts": [],
+      "required_git_objects": [
+        "345f9526d54f4fbd582c15f4b0f613bc8ab3996e",
+        "daea7e43cfae051a56927daaf51da5e2a221759d",
+        "d8c42ba7c276e8df86991904efaf0dc09ed5fd01",
+        "720459d545f387688bd1eae1c9a5656d39b75aee"
+      ],
+      "required_refs": [],
+      "prior_status": "UNRESOLVED"
+    },
+    {
+      "node_id": "tests/gate2/integration/test_synthetic_run_execution.py::test_repeated_runs_reproduce_identity_but_not_wall_clock",
+      "owner_repository": "Centaurioun/video-intelligence-pipeline",
+      "test_path": "tests/gate2/integration/test_synthetic_run_execution.py",
+      "test_source_blob": "e336697d4a8c7d81d3efb1dc9b8796dbad53613c",
+      "required_artifacts": [],
+      "required_git_objects": [
+        "345f9526d54f4fbd582c15f4b0f613bc8ab3996e",
+        "daea7e43cfae051a56927daaf51da5e2a221759d",
+        "d8c42ba7c276e8df86991904efaf0dc09ed5fd01",
+        "720459d545f387688bd1eae1c9a5656d39b75aee"
+      ],
+      "required_refs": [],
+      "prior_status": "UNRESOLVED"
+    }
+  ]
+}
