@@ -561,11 +561,50 @@ def test_execution_receipt_rejects_missing_receipt_and_pr_head_mismatch(monkeypa
         "run_id": "1234", "job_id": "5678", "failures": 0, "errors": 0, "skips": 0,
         "deselected": 0, "executed_count": 33, "pytest_exit_code": 0, "junit_present": True,
         "junit_consistent": True, "collection_error": False, "runner_started": True,
-        "event_name": "pull_request", "pr_base_sha": "34f7854af967dc343893ba6e91128bde327d16c3",
+        "event_name": "pull_request", "pr_base_sha": "5acfc076287555d669de7da9ccb044d48c132301",
         "pr_head_sha": "a" * 40, "candidate_sha": "b" * 40, "pr_merge_sha": "c" * 40,
     }
     result = validator.validate_execution_receipt(receipt, expected_python="3.11")
+    assert "stale or mismatched PR base SHA" not in result.blockers
     assert "PR head and candidate SHA mismatch" in result.blockers
+
+
+def test_runner_blocks_replaced_missing_object_before_pytest(tmp_path: Path, monkeypatch) -> None:
+    runner = _runner_module()
+    validator = sys.modules["validate_canonical_history_manifest"]
+    fixture_root, commit = _git_fixture_commit(tmp_path)
+    missing_oid = "f" * 40
+    subprocess.run(
+        ["git", "-C", str(fixture_root), "update-ref", f"refs/replace/{missing_oid}", commit],
+        check=True,
+        capture_output=True,
+    )
+    monkeypatch.setattr(validator, "EXPECTED_GIT_OBJECTS", {missing_oid: "commit"})
+
+    def validate_replaced_dependency(_manifest, _repo_root):
+        validator._validate_git_objects(fixture_root, [{"object_id": missing_oid, "object_type": "commit"}])
+        return []
+
+    pytest_was_run = False
+
+    def record_pytest_invocation(_execution):
+        nonlocal pytest_was_run
+        pytest_was_run = True
+
+    monkeypatch.setattr(runner, "validate_manifest", validate_replaced_dependency)
+    monkeypatch.setattr(runner, "_run_selected_nodes", record_pytest_invocation)
+    junit = tmp_path / "blocked" / "canonical-history-junit.xml"
+    receipt_path = tmp_path / "blocked" / "canonical-history-receipt.json"
+
+    status = runner.execute(REPO_ROOT, MANIFEST_PATH, junit, receipt_path)
+
+    receipt = json.loads(receipt_path.read_text(encoding="utf-8"))
+    assert status == 2
+    assert pytest_was_run is False
+    assert receipt["disposition"] == "BLOCKED"
+    assert receipt["runner_started"] is False
+    assert "manifest/dependency preflight failed" in receipt["blockers"][0]
+    assert ET_parse(junit).get("tests") == "0"
 
 
 def test_runner_writes_blocked_receipt_and_junit_before_pytest_on_dependency_failure(tmp_path: Path, monkeypatch) -> None:

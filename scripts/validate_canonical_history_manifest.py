@@ -278,7 +278,7 @@ def _validate_run_identity(receipt: dict[str, Any]) -> list[str]:
         for field in ("pr_base_sha", "pr_head_sha", "pr_merge_sha", "candidate_sha"):
             if not isinstance(receipt.get(field), str) or re.fullmatch(r"[0-9a-f]{40}", receipt[field]) is None:
                 blockers.append(f"{field} missing or malformed")
-        if receipt.get("pr_base_sha") != "34f7854af967dc343893ba6e91128bde327d16c3":
+        if receipt.get("pr_base_sha") != "5acfc076287555d669de7da9ccb044d48c132301":
             blockers.append("stale or mismatched PR base SHA")
         if receipt.get("pr_head_sha") != receipt.get("candidate_sha"):
             blockers.append("PR head and candidate SHA mismatch")
