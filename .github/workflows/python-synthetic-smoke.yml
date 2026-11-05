@@ -82,3 +82,57 @@ jobs:
             tests/vip_fvs/integration/test_real_preview_cli.py::test_synthetic_preview_preflight_rejects_stale_or_forged_binding_before_effect \
             tests/vip_fvs/integration/test_real_preview_cli.py::test_preflight_data_cannot_be_silently_ignored_without_opt_in \
             tests/vip_fvs/integration/test_real_preview_cli.py::test_legacy_preview_adapter_opt_out_keeps_missing_authorization_refusal
+
+      - name: Verify PR #258 bounded-admission workflow contract
+        if: ${{ github.event_name == 'pull_request' && github.event.pull_request.number == 258 }}
+        env:
+          PYTHONPATH: src:experiments:scripts
+        run: |
+          python -m pytest -q \
+            tests/scripts/test_bounded_admission_workflow_contract.py \
+            tests/scripts/test_bounded_admission_receipt.py
+
+      - name: Generate PR #258 bounded-admission evidence
+        if: ${{ github.event_name == 'pull_request' && github.event.pull_request.number == 258 }}
+        env:
+          EXPECTED_PYTHON_VERSION: ${{ matrix.python-version }}
+          LOGICAL_JOB_KEY: synthetic-smoke-python-${{ matrix.python-version }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR_MERGE_SHA: ${{ github.sha }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_SOURCE_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PYTHONPATH: src:experiments:scripts
+        run: |
+          python scripts/bounded_admission_receipt.py run \
+            --repo-root . \
+            --test-file tests/vip_fvs/unit/test_bounded_admission.py \
+            --junit bounded-admission-junit.xml \
+            --receipt bounded-admission-receipt.json
+
+      - name: Verify PR #258 bounded-admission receipt
+        if: ${{ always() && github.event_name == 'pull_request' && github.event.pull_request.number == 258 }}
+        env:
+          EXPECTED_PYTHON_VERSION: ${{ matrix.python-version }}
+          LOGICAL_JOB_KEY: synthetic-smoke-python-${{ matrix.python-version }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR_MERGE_SHA: ${{ github.sha }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_SOURCE_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PYTHONPATH: src:experiments:scripts
+        run: |
+          python scripts/bounded_admission_receipt.py verify \
+            --repo-root . \
+            --test-file tests/vip_fvs/unit/test_bounded_admission.py \
+            --junit bounded-admission-junit.xml \
+            --receipt bounded-admission-receipt.json
+
+      - name: Upload PR #258 bounded-admission evidence
+        if: ${{ always() && github.event_name == 'pull_request' && github.event.pull_request.number == 258 }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: bounded-admission-python-${{ matrix.python-version }}
+          path: |
+            bounded-admission-junit.xml
+            bounded-admission-receipt.json
+          if-no-files-found: error
+          retention-days: 14

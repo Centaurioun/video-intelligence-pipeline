@@ -1,0 +1,330 @@
+from __future__ import annotations
+
+import copy
+import hashlib
+import json
+from pathlib import Path
+
+import pytest
+
+from bounded_admission_receipt import (
+    ReceiptValidationError,
+    load_expected_nodes,
+    required_file_blockers,
+    run_receipt,
+    validate_artifact_files,
+    validate_receipt_payload,
+)
+
+
+NODES = ["tests/example.py::test_a", "tests/example.py::test_b"]
+NODE_DIGEST = hashlib.sha256((json.dumps(NODES, separators=(",", ":")) + "\n").encode()).hexdigest()
+IDENTITY = {
+    "repository": "Centaurioun/video-intelligence-pipeline",
+    "checkout_commit_sha": "a" * 40,
+    "checkout_tree_sha": "b" * 40,
+    "pr_source_head_sha": "c" * 40,
+    "pr_base_sha": "d" * 40,
+    "pr_merge_sha": "a" * 40,
+    "workflow_path": ".github/workflows/python-synthetic-smoke.yml",
+    "workflow_blob_sha": "f" * 40,
+    "implementation_blobs": {"src/a.py": "1" * 40, "src/b.py": "2" * 40},
+    "test_blob_sha": "3" * 40,
+    "dependency_lock_sha256": "4" * 64,
+    "python_version": "3.14",
+    "pytest_version": "8.3.3",
+    "github_run_id": 123456,
+    "github_job_id": None,
+    "logical_job_key": "synthetic-smoke-python-3.14",
+}
+
+
+def _junit(nodes: list[str] = NODES, *, skipped: int = 0, failed: int = 0) -> bytes:
+    cases = []
+    for index, node in enumerate(nodes):
+        module, name = node.split("::", 1)
+        classname = module.removesuffix(".py").replace("/", ".")
+        extra = "<skipped/>" if index < skipped else "<failure/>" if index < failed else ""
+        cases.append(
+            f'<testcase classname="{classname}" name="{name}">{extra}</testcase>'
+        )
+    failures = min(failed, len(nodes))
+    skips = min(skipped, len(nodes))
+    return (
+        f'<testsuites tests="{len(nodes)}" failures="{failures}" errors="0" skipped="{skips}">'
+        f'<testsuite tests="{len(nodes)}" failures="{failures}" errors="0" skipped="{skips}">'
+        + "".join(cases)
+        + "</testsuite></testsuites>"
+    ).encode()
+
+
+def _valid(junit: bytes | None = None) -> dict:
+    raw = junit if junit is not None else _junit()
+    return {
+        "schema_version": "bounded-admission-receipt.v1",
+        "lane": "canonical",
+        "scope": "PR258_BOUNDED_ADMISSION",
+        "status": "PASS",
+        "test_execution_status": "PASS",
+        **copy.deepcopy(IDENTITY),
+        "expected_nodes_sha256": NODE_DIGEST,
+        "expected_node_ids": NODES.copy(),
+        "focused_test_path": "tests/vip_fvs/unit/test_bounded_admission.py",
+        "collected_node_ids": NODES.copy(),
+        "executed_node_ids": NODES.copy(),
+        "counts": {
+            "collected": 2, "executed": 2, "passed": 2, "failed": 0,
+            "errors": 0, "skipped": 0, "deselected": 0,
+        },
+        "collection_exit_code": 0,
+        "pytest_exit_code": 0,
+        "junit_sha256": hashlib.sha256(raw).hexdigest(),
+        "blockers": [],
+        "not_run_node_ids": [],
+        "required_artifacts": ["bounded-admission-junit.xml", "bounded-admission-receipt.json"],
+        "authorization": {
+            "scope": "SYNTHETIC_ONLY",
+            "trusted_root_is_independent_source_authorization": False,
+            "source_authorization": "CALLER_POLICY_REQUIRED",
+            "source_occurrence_id": "NOT_FABRICATED",
+            "source_revision_id": "NOT_FABRICATED",
+            "real_media_provenance": "NOT_OBSERVED",
+            "human_editorial_approval": "NOT_OBSERVED",
+            "source_native_pts": "NOT_MEASURED",
+            "gate_acceptance": "NOT_CLAIMED",
+            "production_export_approval": "NOT_AUTHORIZED",
+        },
+        "evidence_attribution": {
+            "canonical_history": "NOT_INCLUDED",
+            "lab_results": "NOT_INCLUDED",
+            "combined_pass": False,
+        },
+    }
+
+
+def _validate(receipt: dict, junit: bytes | None = None) -> None:
+    raw = junit if junit is not None else _junit()
+    validate_receipt_payload(
+        receipt,
+        raw,
+        expected_node_ids=NODES,
+        expected_node_ids_sha256=NODE_DIGEST,
+        expected_identity=IDENTITY,
+    )
+
+
+def test_valid_receipt_requires_exact_identity_nodes_and_junit_agreement() -> None:
+    _validate(_valid())
+
+
+def test_missing_required_source_is_a_blocker(tmp_path: Path) -> None:
+    (tmp_path / "src/vip_fvs").mkdir(parents=True)
+    (tmp_path / "src/vip_fvs/bounded_admission.py").write_text("pass\n")
+    blockers = required_file_blockers(tmp_path)
+    assert any("_bounded_admission_fs.py" in blocker for blocker in blockers)
+
+
+def test_missing_focused_test_source_is_a_blocker(tmp_path: Path) -> None:
+    for relative in ("src/vip_fvs/_bounded_admission_fs.py", "src/vip_fvs/bounded_admission.py"):
+        path = tmp_path / relative
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("pass\n")
+    blockers = required_file_blockers(tmp_path)
+    assert any("test_bounded_admission.py" in blocker for blocker in blockers)
+
+
+def test_wrong_expected_node_digest_is_rejected() -> None:
+    receipt = _valid()
+    receipt["expected_nodes_sha256"] = "0" * 64
+    with pytest.raises(ReceiptValidationError):
+        _validate(receipt)
+
+
+def test_replaced_or_additional_collected_node_is_rejected() -> None:
+    receipt = _valid()
+    receipt["collected_node_ids"] = [NODES[0], "tests/example.py::substitute"]
+    with pytest.raises(ReceiptValidationError):
+        _validate(receipt)
+
+
+def test_duplicate_junit_node_is_rejected() -> None:
+    raw = _junit([NODES[0], NODES[0]])
+    receipt = _valid(raw)
+    receipt["expected_node_ids"] = [NODES[0], NODES[0]]
+    with pytest.raises(ReceiptValidationError):
+        _validate(receipt, raw)
+
+
+def test_partial_execution_is_rejected() -> None:
+    receipt = _valid()
+    receipt["executed_node_ids"] = NODES[:1]
+    receipt["counts"]["executed"] = 1
+    receipt["counts"]["passed"] = 1
+    with pytest.raises(ReceiptValidationError):
+        _validate(receipt)
+
+
+def test_collection_error_cannot_be_reported_as_pass() -> None:
+    receipt = _valid()
+    receipt["blockers"] = ["COLLECTION_ERROR"]
+    receipt["status"] = "BLOCKED"
+    receipt["test_execution_status"] = "NOT RUN"
+    receipt["collection_exit_code"] = 2
+    receipt["pytest_exit_code"] = None
+    receipt["collected_node_ids"] = []
+    receipt["executed_node_ids"] = []
+    receipt["counts"] = {key: 0 for key in receipt["counts"]}
+    receipt["not_run_node_ids"] = NODES.copy()
+    with pytest.raises(ReceiptValidationError):
+        _validate(receipt)
+
+
+def test_skip_and_deselection_cannot_be_reported_as_pass() -> None:
+    raw = _junit(skipped=1)
+    receipt = _valid(raw)
+    receipt["counts"]["skipped"] = 1
+    receipt["counts"]["passed"] = 1
+    with pytest.raises(ReceiptValidationError):
+        _validate(receipt, raw)
+    receipt = _valid()
+    receipt["counts"]["deselected"] = 1
+    with pytest.raises(ReceiptValidationError):
+        _validate(receipt)
+
+
+def test_contradictory_receipt_counts_are_rejected() -> None:
+    receipt = _valid()
+    receipt["counts"]["passed"] = 3
+    with pytest.raises(ReceiptValidationError):
+        _validate(receipt)
+
+
+def test_contradictory_junit_counters_are_rejected() -> None:
+    raw = _junit().replace(b'tests="2"', b'tests="3"', 1)
+    receipt = _valid(raw)
+    with pytest.raises(ReceiptValidationError):
+        _validate(receipt, raw)
+
+
+def test_boolean_pytest_exit_code_cannot_impersonate_zero() -> None:
+    receipt = _valid()
+    receipt["pytest_exit_code"] = False
+    with pytest.raises(ReceiptValidationError):
+        _validate(receipt)
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        ("pr_source_head_sha", "9" * 40),
+        ("pr_merge_sha", "c" * 40),
+        ("checkout_tree_sha", "8" * 40),
+        ("workflow_blob_sha", "8" * 40),
+        ("implementation_blobs", {"src/a.py": "7" * 40, "src/b.py": "2" * 40}),
+        ("test_blob_sha", "6" * 40),
+        ("python_version", "3.11"),
+    ],
+)
+def test_wrong_identity_is_rejected(field: str, value: object) -> None:
+    receipt = _valid()
+    receipt[field] = value
+    with pytest.raises(ReceiptValidationError):
+        _validate(receipt)
+
+
+def test_failed_tests_reported_as_pass_are_rejected() -> None:
+    raw = _junit(failed=1)
+    receipt = _valid(raw)
+    receipt["counts"]["failed"] = 1
+    receipt["counts"]["passed"] = 1
+    with pytest.raises(ReceiptValidationError):
+        _validate(receipt, raw)
+
+
+def test_missing_or_promoted_authorization_evidence_is_rejected() -> None:
+    receipt = _valid()
+    del receipt["authorization"]
+    with pytest.raises(ReceiptValidationError):
+        _validate(receipt)
+    receipt = _valid()
+    receipt["authorization"]["trusted_root_is_independent_source_authorization"] = True
+    with pytest.raises(ReceiptValidationError):
+        _validate(receipt)
+
+
+def test_canonical_history_or_lab_results_cannot_be_attributed_to_this_slice() -> None:
+    receipt = _valid()
+    receipt["evidence_attribution"]["canonical_history"] = "PASS"
+    with pytest.raises(ReceiptValidationError):
+        _validate(receipt)
+    receipt = _valid()
+    receipt["evidence_attribution"]["lab_results"] = "PASS"
+    with pytest.raises(ReceiptValidationError):
+        _validate(receipt)
+
+
+def test_missing_required_artifact_fails_validation(tmp_path: Path) -> None:
+    receipt_path = tmp_path / "bounded-admission-receipt.json"
+    junit_path = tmp_path / "bounded-admission-junit.xml"
+    receipt_path.write_text("{}\n")
+    with pytest.raises(ReceiptValidationError):
+        validate_artifact_files(receipt_path, junit_path)
+
+
+def test_local_receipt_generation_records_not_run_without_hosted_context(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from bounded_admission_receipt import validate_artifact_files
+
+    for name in (
+        "GITHUB_REPOSITORY", "GITHUB_EVENT_NAME", "PR_NUMBER", "PR_SOURCE_HEAD_SHA",
+        "PR_BASE_SHA", "PR_MERGE_SHA", "GITHUB_SHA", "GITHUB_REF", "GITHUB_RUN_ID",
+        "GITHUB_JOB_ID", "LOGICAL_JOB_KEY", "EXPECTED_PYTHON_VERSION",
+    ):
+        monkeypatch.delenv(name, raising=False)
+    junit = tmp_path / "bounded-admission-junit.xml"
+    receipt_path = tmp_path / "bounded-admission-receipt.json"
+    result = run_receipt(Path(__file__).resolve().parents[2], junit, receipt_path)
+    receipt = json.loads(receipt_path.read_text(encoding="utf-8"))
+    validate_artifact_files(receipt_path, junit)
+    assert result != 0
+    assert receipt["status"] == "BLOCKED"
+    assert receipt["test_execution_status"] == "NOT RUN"
+    assert receipt["pytest_exit_code"] is None
+    assert receipt["collection_exit_code"] is None
+    assert receipt["executed_node_ids"] == []
+    assert receipt["not_run_node_ids"] == load_expected_nodes(Path(__file__).resolve().parents[2])
+
+
+def test_missing_receipt_field_is_rejected() -> None:
+    receipt = _valid()
+    del receipt["logical_job_key"]
+    with pytest.raises(ReceiptValidationError):
+        _validate(receipt)
+
+
+def test_wrong_repository_identity_is_rejected() -> None:
+    receipt = _valid()
+    receipt["repository"] = "Centaurioun/video-intelligence-pipeline-2"
+    with pytest.raises(ReceiptValidationError):
+        _validate(receipt)
+
+
+def test_wrong_focused_test_selection_is_rejected() -> None:
+    receipt = _valid()
+    receipt["focused_test_path"] = "tests/other.py"
+    with pytest.raises(ReceiptValidationError):
+        _validate(receipt)
+
+
+def test_invalid_junit_is_rejected() -> None:
+    receipt = _valid(b"<not-xml")
+    with pytest.raises(ReceiptValidationError):
+        _validate(receipt, b"<not-xml")
+
+
+def test_missing_dependency_identity_is_rejected() -> None:
+    receipt = _valid()
+    del receipt["dependency_lock_sha256"]
+    with pytest.raises(ReceiptValidationError):
+        _validate(receipt)
