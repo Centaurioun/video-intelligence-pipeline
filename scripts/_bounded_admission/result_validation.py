@@ -43,8 +43,8 @@ def _validate_counter_totals(
 def _validate_all_nodes_passed(counts: dict[str, int], expected_count: int) -> None:
     if counts["deselected"] != 0:
         raise ReceiptValidationError("deselected nodes are not accepted")
-    failures = ("failed", "errors", "skipped")
-    if counts["passed"] != expected_count or any(counts[name] for name in failures):
+    failure_total = counts["failed"] + counts["errors"] + counts["skipped"]
+    if counts["passed"] != expected_count or failure_total != 0:
         raise ReceiptValidationError("PASS requires every expected node to pass without skip or deselection")
 
 
