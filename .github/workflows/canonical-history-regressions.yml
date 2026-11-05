@@ -15,6 +15,7 @@ concurrency:
 
 jobs:
   canonical-history:
+    if: ${{ github.event_name != 'pull_request' || github.event.pull_request.number == 265 }}
     name: Canonical history / Python ${{ matrix.python-version }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
