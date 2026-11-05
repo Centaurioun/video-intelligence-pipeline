@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import copy
 import hashlib
+import inspect
 import json
 from pathlib import Path
 import subprocess
@@ -20,6 +21,7 @@ from bounded_admission_receipt import (
     validate_receipt_payload,
 )
 from _bounded_admission.execution import _receipt_status
+from _bounded_admission.junit import _validate_expected_node_population
 
 
 NODES = ["tests/example.py::test_a", "tests/example.py::test_b"]
@@ -148,6 +150,17 @@ def test_valid_receipt_requires_exact_identity_nodes_and_junit_agreement() -> No
     _validate(_valid())
 
 
+def test_validate_receipt_payload_preserves_public_call_signature() -> None:
+    parameters = inspect.signature(validate_receipt_payload).parameters
+    assert list(parameters) == [
+        "receipt", "junit_bytes", "expected_node_ids",
+        "expected_node_ids_sha256", "expected_identity",
+    ]
+    assert parameters["expected_node_ids"].kind is inspect.Parameter.KEYWORD_ONLY
+    assert parameters["expected_node_ids_sha256"].kind is inspect.Parameter.KEYWORD_ONLY
+    assert parameters["expected_identity"].kind is inspect.Parameter.KEYWORD_ONLY
+
+
 def test_receipt_validation_preserves_header_before_identity_error_order() -> None:
     receipt = _valid()
     receipt["status"] = "BLOCKED"
@@ -187,6 +200,20 @@ def test_missing_required_source_is_a_blocker(tmp_path: Path) -> None:
 def test_missing_expected_node_baseline_fails_closed(tmp_path: Path) -> None:
     with pytest.raises(ReceiptValidationError, match="expected node baseline is missing or invalid"):
         load_expected_nodes(tmp_path)
+
+
+@pytest.mark.parametrize(
+    ("value", "reason"),
+    [
+        ([], "expected node baseline must be a nonempty string list"),
+        (["tests/x.py::test_b", 1], "expected node baseline must be a nonempty string list"),
+        (["tests/x.py::test_b", "tests/x.py::test_a"], "expected node baseline must be sorted and unique"),
+        (["tests/x.py::test_a", "tests/x.py::test_a"], "expected node baseline must be sorted and unique"),
+    ],
+)
+def test_expected_node_population_rejections_are_specific(value: object, reason: str) -> None:
+    with pytest.raises(ReceiptValidationError, match=reason):
+        _validate_expected_node_population(value)
 
 
 def test_missing_github_identity_is_blocked_without_trusted_defaults(

@@ -31,9 +31,25 @@ def _decode_expected_nodes(path: Path) -> Any:
 
 
 def _validate_expected_node_population(node_ids: Any) -> None:
-    if not isinstance(node_ids, list) or not node_ids or any(not isinstance(item, str) for item in node_ids):
+    if not isinstance(node_ids, list) or not node_ids:
         raise ReceiptValidationError("expected node baseline must be a nonempty string list")
-    if node_ids != sorted(node_ids) or len(node_ids) != len(set(node_ids)):
+    _validate_string_nodes(node_ids)
+    _validate_sorted_nodes(node_ids)
+    _validate_unique_nodes(node_ids)
+
+
+def _validate_string_nodes(node_ids: list[Any]) -> None:
+    if any(not isinstance(item, str) for item in node_ids):
+        raise ReceiptValidationError("expected node baseline must be a nonempty string list")
+
+
+def _validate_sorted_nodes(node_ids: list[str]) -> None:
+    if node_ids != sorted(node_ids):
+        raise ReceiptValidationError("expected node baseline must be sorted and unique")
+
+
+def _validate_unique_nodes(node_ids: list[str]) -> None:
+    if len(node_ids) != len(set(node_ids)):
         raise ReceiptValidationError("expected node baseline must be sorted and unique")
 
 

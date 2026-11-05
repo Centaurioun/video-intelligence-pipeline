@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import hashlib
 import re
+from dataclasses import dataclass
 from typing import Any
 
 from .contract import (
@@ -10,6 +11,13 @@ from .contract import (
     REQUIRED_ARTIFACTS, SCHEMA, SCOPE, TEST_PATH, WORKFLOW, ReceiptValidationError,
 )
 from .junit import _junit_population
+
+
+@dataclass(frozen=True)
+class _ReceiptValidationContext:
+    expected_node_ids: list[str]
+    expected_node_ids_sha256: str
+    expected_identity: dict[str, Any]
 
 
 def _strict_int(value: Any, field: str) -> int:
@@ -29,8 +37,11 @@ def _validate_receipt_header(receipt: dict[str, Any]) -> None:
 
 
 def _validate_contract_identity(receipt: dict[str, Any]) -> None:
-    if (receipt["schema_version"] != SCHEMA or receipt["scope"] != SCOPE
-            or receipt["lane"] != "canonical"):
+    if receipt["schema_version"] != SCHEMA:
+        raise ReceiptValidationError("receipt schema, scope, or owner lane mismatch")
+    if receipt["scope"] != SCOPE:
+        raise ReceiptValidationError("receipt schema, scope, or owner lane mismatch")
+    if receipt["lane"] != "canonical":
         raise ReceiptValidationError("receipt schema, scope, or owner lane mismatch")
 
 
@@ -42,12 +53,23 @@ def _validate_repository_and_selection(receipt: dict[str, Any]) -> None:
 
 
 def _validate_job_identity(receipt: dict[str, Any]) -> None:
-    if not isinstance(receipt["logical_job_key"], str) or not receipt["logical_job_key"]:
+    _validate_logical_job_key(receipt["logical_job_key"])
+    _validate_numeric_job_id(receipt["github_job_id"])
+    _validate_run_id(receipt["github_run_id"])
+
+
+def _validate_logical_job_key(value: Any) -> None:
+    if not isinstance(value, str) or not value:
         raise ReceiptValidationError("logical job key is required independently of numeric job ID")
-    job_id = receipt["github_job_id"]
-    if not _valid_optional_positive_int(job_id):
+
+
+def _validate_numeric_job_id(value: Any) -> None:
+    if not _valid_optional_positive_int(value):
         raise ReceiptValidationError("numeric job ID must be a positive observed integer or null")
-    if type(receipt["github_run_id"]) is not int or receipt["github_run_id"] <= 0:
+
+
+def _validate_run_id(value: Any) -> None:
+    if type(value) is not int or value <= 0:
         raise ReceiptValidationError("GitHub run ID must be a positive integer")
 
 
@@ -107,14 +129,25 @@ def _validate_unique_node_list(values: Any, field: str) -> None:
 
 
 def _validate_node_evidence(
-    receipt: dict[str, Any], junit_bytes: bytes, *, expected_node_ids: list[str],
-    expected_node_ids_sha256: str,
+    receipt: dict[str, Any], junit_bytes: bytes, context: _ReceiptValidationContext,
 ) -> dict[str, int]:
+    _validate_junit_digest(receipt, junit_bytes)
+    _validate_node_digest(receipt, context.expected_node_ids_sha256)
+    _validate_node_lists(receipt, context.expected_node_ids)
+    return _validate_junit_nodes(junit_bytes, context.expected_node_ids)
+
+
+def _validate_junit_digest(receipt: dict[str, Any], junit_bytes: bytes) -> None:
     if hashlib.sha256(junit_bytes).hexdigest() != receipt["junit_sha256"]:
         raise ReceiptValidationError("JUnit SHA-256 mismatch")
+
+
+def _validate_node_digest(receipt: dict[str, Any], expected_node_ids_sha256: str) -> None:
     if receipt["expected_nodes_sha256"] != expected_node_ids_sha256:
         raise ReceiptValidationError("pinned expected-node digest mismatch")
-    _validate_node_lists(receipt, expected_node_ids)
+
+
+def _validate_junit_nodes(junit_bytes: bytes, expected_node_ids: list[str]) -> dict[str, int]:
     junit_nodes, junit_counts = _junit_population(junit_bytes)
     if len(junit_nodes) != len(set(junit_nodes)):
         raise ReceiptValidationError("JUnit contains duplicate node IDs")
@@ -184,11 +217,17 @@ def validate_receipt_payload(
     receipt: dict[str, Any], junit_bytes: bytes, *, expected_node_ids: list[str],
     expected_node_ids_sha256: str, expected_identity: dict[str, Any],
 ) -> None:
-    _validate_receipt_header(receipt)
-    _validate_receipt_identity(receipt, expected_identity)
-    junit_counts = _validate_node_evidence(
-        receipt, junit_bytes, expected_node_ids=expected_node_ids,
-        expected_node_ids_sha256=expected_node_ids_sha256,
+    context = _ReceiptValidationContext(
+        expected_node_ids, expected_node_ids_sha256, expected_identity,
     )
-    _validate_execution_results(receipt, expected_node_ids, junit_counts)
+    _validate_receipt(receipt, junit_bytes, context)
+
+
+def _validate_receipt(
+    receipt: dict[str, Any], junit_bytes: bytes, context: _ReceiptValidationContext,
+) -> None:
+    _validate_receipt_header(receipt)
+    _validate_receipt_identity(receipt, context.expected_identity)
+    junit_counts = _validate_node_evidence(receipt, junit_bytes, context)
+    _validate_execution_results(receipt, context.expected_node_ids, junit_counts)
     _validate_receipt_boundaries(receipt)
