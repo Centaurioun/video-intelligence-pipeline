@@ -1,6 +1,8 @@
 """Fixed identities and authorization boundaries for PR #258 evidence."""
 from __future__ import annotations
 
+from typing import Any
+
 
 REPOSITORY = "Centaurioun/video-intelligence-pipeline"
 SCOPE = "PR258_BOUNDED_ADMISSION"
@@ -53,3 +55,12 @@ COUNT_FIELDS = {"collected", "executed", "passed", "failed", "errors", "skipped"
 
 class ReceiptValidationError(ValueError):
     """The receipt cannot support a fail-closed PASS."""
+
+
+def _validate_receipt_boundaries(receipt: dict[str, Any]) -> None:
+    if receipt["required_artifacts"] != REQUIRED_ARTIFACTS:
+        raise ReceiptValidationError("required evidence artifact list mismatch")
+    if receipt["authorization"] != AUTHORIZATION:
+        raise ReceiptValidationError("authorization boundary is missing or promoted")
+    if receipt["evidence_attribution"] != ATTRIBUTION:
+        raise ReceiptValidationError("receipt incorrectly attributes another evidence lane")

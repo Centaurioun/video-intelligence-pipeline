@@ -3,10 +3,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from .contract import (
-    AUTHORIZATION, ATTRIBUTION, COUNT_FIELDS, REQUIRED_ARTIFACTS,
-    ReceiptValidationError,
-)
+from .contract import COUNT_FIELDS, ReceiptValidationError
 
 
 def _strict_int(value: Any, field: str) -> int:
@@ -46,7 +43,7 @@ def _validate_counter_totals(
 def _validate_all_nodes_passed(counts: dict[str, int], expected_count: int) -> None:
     if counts["deselected"] != 0:
         raise ReceiptValidationError("deselected nodes are not accepted")
-    failures = ("failed", "errors", "skipped", "deselected")
+    failures = ("failed", "errors", "skipped")
     if counts["passed"] != expected_count or any(counts[name] for name in failures):
         raise ReceiptValidationError("PASS requires every expected node to pass without skip or deselection")
 
@@ -61,12 +58,3 @@ def _validate_success_exit_codes(receipt: dict[str, Any]) -> None:
 def _validate_no_blockers_or_unrun(receipt: dict[str, Any]) -> None:
     if receipt["blockers"] != [] or receipt["not_run_node_ids"] != []:
         raise ReceiptValidationError("PASS cannot contain blockers or NOT RUN nodes")
-
-
-def _validate_receipt_boundaries(receipt: dict[str, Any]) -> None:
-    if receipt["required_artifacts"] != REQUIRED_ARTIFACTS:
-        raise ReceiptValidationError("required evidence artifact list mismatch")
-    if receipt["authorization"] != AUTHORIZATION:
-        raise ReceiptValidationError("authorization boundary is missing or promoted")
-    if receipt["evidence_attribution"] != ATTRIBUTION:
-        raise ReceiptValidationError("receipt incorrectly attributes another evidence lane")

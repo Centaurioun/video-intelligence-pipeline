@@ -4,11 +4,10 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any
 
+from .contract import _validate_receipt_boundaries
 from .identity_validation import _validate_receipt_header, _validate_receipt_identity
 from .node_validation import _validate_node_evidence
-from .result_validation import (
-    _strict_int, _validate_execution_results, _validate_receipt_boundaries,
-)
+from .result_validation import _strict_int, _validate_execution_results
 
 
 @dataclass(frozen=True)

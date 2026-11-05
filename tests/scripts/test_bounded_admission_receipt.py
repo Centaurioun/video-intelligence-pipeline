@@ -341,7 +341,7 @@ def test_skip_and_deselection_cannot_be_reported_as_pass() -> None:
         _validate(receipt, raw)
     receipt = _valid()
     receipt["counts"]["deselected"] = 1
-    with pytest.raises(ReceiptValidationError):
+    with pytest.raises(ReceiptValidationError, match="deselected nodes are not accepted"):
         _validate(receipt)
 
 
@@ -416,6 +416,26 @@ def test_canonical_history_or_lab_results_cannot_be_attributed_to_this_slice() -
     receipt = _valid()
     receipt["evidence_attribution"]["lab_results"] = "PASS"
     with pytest.raises(ReceiptValidationError):
+        _validate(receipt)
+
+
+def test_receipt_boundary_errors_preserve_validation_order() -> None:
+    receipt = _valid()
+    receipt["required_artifacts"] = ["wrong.json"]
+    receipt["authorization"]["trusted_root_is_independent_source_authorization"] = True
+    receipt["evidence_attribution"]["canonical_history"] = "PASS"
+    with pytest.raises(ReceiptValidationError, match="required evidence artifact list mismatch"):
+        _validate(receipt)
+
+    receipt = _valid()
+    receipt["authorization"]["trusted_root_is_independent_source_authorization"] = True
+    receipt["evidence_attribution"]["canonical_history"] = "PASS"
+    with pytest.raises(ReceiptValidationError, match="authorization boundary is missing or promoted"):
+        _validate(receipt)
+
+    receipt = _valid()
+    receipt["evidence_attribution"]["canonical_history"] = "PASS"
+    with pytest.raises(ReceiptValidationError, match="receipt incorrectly attributes another evidence lane"):
         _validate(receipt)
 
 
