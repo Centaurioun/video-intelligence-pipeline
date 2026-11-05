@@ -37,11 +37,8 @@ def _validate_receipt_header(receipt: dict[str, Any]) -> None:
 
 
 def _validate_contract_identity(receipt: dict[str, Any]) -> None:
-    if receipt["schema_version"] != SCHEMA:
-        raise ReceiptValidationError("receipt schema, scope, or owner lane mismatch")
-    if receipt["scope"] != SCOPE:
-        raise ReceiptValidationError("receipt schema, scope, or owner lane mismatch")
-    if receipt["lane"] != "canonical":
+    identity = (receipt["schema_version"], receipt["scope"], receipt["lane"])
+    if identity != (SCHEMA, SCOPE, "canonical"):
         raise ReceiptValidationError("receipt schema, scope, or owner lane mismatch")
 
 
@@ -115,10 +112,12 @@ def _validate_node_lists(receipt: dict[str, Any], expected_node_ids: list[str]) 
         raise ReceiptValidationError("receipt expected nodes differ from the pinned baseline")
     for field in ("expected_node_ids", "collected_node_ids", "executed_node_ids"):
         _validate_unique_node_list(receipt[field], field)
-    if receipt["collected_node_ids"] != expected_node_ids:
-        raise ReceiptValidationError("collected nodes differ from exact expected set")
-    if receipt["executed_node_ids"] != expected_node_ids:
-        raise ReceiptValidationError("executed nodes differ from exact expected set")
+    for field, description in (
+        ("collected_node_ids", "collected nodes"),
+        ("executed_node_ids", "executed nodes"),
+    ):
+        if receipt[field] != expected_node_ids:
+            raise ReceiptValidationError(f"{description} differ from exact expected set")
 
 
 def _validate_unique_node_list(values: Any, field: str) -> None:
