@@ -183,7 +183,13 @@ def _safe_relative_path(value: Any, *, label: str) -> tuple[str, ...]:
 
 
 def _validate_path_text(value: Any, label: str) -> None:
-    if not isinstance(value, str) or not value or "\\" in value or "\x00" in value:
+    if not isinstance(value, str):
+        _fail(f"{label}: invalid relative path")
+    if not value:
+        _fail(f"{label}: invalid relative path")
+    if "\\" in value:
+        _fail(f"{label}: invalid relative path")
+    if "\x00" in value:
         _fail(f"{label}: invalid relative path")
 
 
