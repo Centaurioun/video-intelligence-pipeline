@@ -175,20 +175,34 @@ def _canonical_json_bytes(value: Any) -> bytes:
 
 
 def _safe_relative_path(value: Any, *, label: str) -> tuple[str, ...]:
-    if not isinstance(value, str) or not value or "\\" in value or "\x00" in value:
-        _fail(f"{label}: invalid relative path")
+    _validate_path_text(value, label)
     path = PurePosixPath(value)
     _validate_relative_parts(path, value, label)
+    _validate_canonical_path(path, value, label)
+    return path.parts
+
+
+def _validate_path_text(value: Any, label: str) -> None:
+    if not isinstance(value, str) or not value or "\\" in value or "\x00" in value:
+        _fail(f"{label}: invalid relative path")
+
+
+def _validate_canonical_path(path: PurePosixPath, value: str, label: str) -> None:
     if path.as_posix() != value:
         _fail(f"{label}: non-canonical relative path {value!r}")
-    return path.parts
 
 
 def _validate_relative_parts(path: PurePosixPath, value: str, label: str) -> None:
     if path.is_absolute():
         _fail(f"{label}: unsafe relative path {value!r}")
     parts = path.parts
-    if not parts or ":" in parts[0] or any(part in {"", ".", ".."} for part in parts):
+    _validate_relative_components(parts, value, label)
+
+
+def _validate_relative_components(parts: tuple[str, ...], value: str, label: str) -> None:
+    if not parts:
+        _fail(f"{label}: unsafe relative path {value!r}")
+    if ":" in parts[0] or any(part in {"", ".", ".."} for part in parts):
         _fail(f"{label}: unsafe relative path {value!r}")
 
 
@@ -404,8 +418,18 @@ def _ref_catalog_entry(index: int, item: Any) -> tuple[str, str, str]:
 
 
 def _validate_ref_names(label: str, name: Any, full_ref: Any) -> None:
-    if not isinstance(name, str) or not name or not isinstance(full_ref, str) or not full_ref:
-        _fail(f"{label}: invalid ref names")
+    _validate_ref_name(label, name)
+    _validate_canonical_ref(label, full_ref)
+
+
+def _validate_ref_name(label: str, name: Any) -> None:
+    if not isinstance(name, str) or not name:
+        _fail(f"{label}: invalid ref name")
+
+
+def _validate_canonical_ref(label: str, full_ref: Any) -> None:
+    if not isinstance(full_ref, str) or not full_ref:
+        _fail(f"{label}: invalid canonical ref")
     if full_ref.startswith("-") or ".." in full_ref.split("/"):
         _fail(f"{label}: unsafe canonical ref")
 
