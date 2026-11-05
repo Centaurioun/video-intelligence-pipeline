@@ -18,7 +18,7 @@ from .junit import (
     _empty_junit, _junit_population, _parse_collect_output, _sha256,
     load_expected_nodes, required_file_blockers, validate_artifact_files,
 )
-from .validation import validate_receipt_payload
+from .validation import ReceiptValidationContext, validate_receipt_payload
 
 
 @dataclass
@@ -160,8 +160,10 @@ def _self_validate_pass(
 ) -> bool:
     try:
         validate_receipt_payload(
-            receipt, junit_path.read_bytes(), expected_node_ids=state.expected_node_ids,
-            expected_node_ids_sha256=EXPECTED_NODE_IDS_SHA256, expected_identity=state.identity,
+            receipt, junit_path.read_bytes(),
+            ReceiptValidationContext(
+                state.expected_node_ids, EXPECTED_NODE_IDS_SHA256, state.identity,
+            ),
         )
     except ReceiptValidationError as exc:
         receipt["status"] = "FAIL"
@@ -211,6 +213,6 @@ def verify_receipt(repo_root: Path, junit_path: Path, receipt_path: Path) -> Non
         raise ReceiptValidationError("verification context blocked: " + ", ".join(sorted(set(blockers))))
     expected = load_expected_nodes(repo_root.resolve())
     validate_receipt_payload(
-        receipt, junit_path.read_bytes(), expected_node_ids=expected,
-        expected_node_ids_sha256=EXPECTED_NODE_IDS_SHA256, expected_identity=identity,
+        receipt, junit_path.read_bytes(),
+        ReceiptValidationContext(expected, EXPECTED_NODE_IDS_SHA256, identity),
     )

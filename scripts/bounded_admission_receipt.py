@@ -24,7 +24,7 @@ from _bounded_admission.junit import (
 from _bounded_admission.validation import (
     _validate_execution_results, _validate_node_evidence, _validate_receipt_boundaries,
     _validate_receipt_header, _validate_receipt_identity, _strict_int,
-    validate_receipt_payload,
+    ReceiptValidationContext, validate_receipt_payload,
 )
 
 

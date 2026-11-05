@@ -17,6 +17,7 @@ from bounded_admission_receipt import (
     load_expected_nodes,
     required_file_blockers,
     run_receipt,
+    ReceiptValidationContext,
     validate_artifact_files,
     validate_receipt_payload,
 )
@@ -115,9 +116,7 @@ def _validate(receipt: dict, junit: bytes | None = None) -> None:
     validate_receipt_payload(
         receipt,
         raw,
-        expected_node_ids=NODES,
-        expected_node_ids_sha256=NODE_DIGEST,
-        expected_identity=IDENTITY,
+        ReceiptValidationContext(NODES, NODE_DIGEST, IDENTITY),
     )
 
 
@@ -150,15 +149,14 @@ def test_valid_receipt_requires_exact_identity_nodes_and_junit_agreement() -> No
     _validate(_valid())
 
 
-def test_validate_receipt_payload_preserves_public_call_signature() -> None:
+def test_validate_receipt_payload_uses_context_call_signature() -> None:
     parameters = inspect.signature(validate_receipt_payload).parameters
-    assert list(parameters) == [
-        "receipt", "junit_bytes", "expected_node_ids",
-        "expected_node_ids_sha256", "expected_identity",
-    ]
-    assert parameters["expected_node_ids"].kind is inspect.Parameter.KEYWORD_ONLY
-    assert parameters["expected_node_ids_sha256"].kind is inspect.Parameter.KEYWORD_ONLY
-    assert parameters["expected_identity"].kind is inspect.Parameter.KEYWORD_ONLY
+    assert list(parameters) == ["receipt", "junit_bytes", "context"]
+
+
+def test_validate_receipt_payload_accepts_cohesive_validation_context() -> None:
+    context = ReceiptValidationContext(NODES, NODE_DIGEST, IDENTITY)
+    validate_receipt_payload(_valid(), _junit(), context)
 
 
 def test_receipt_validation_preserves_header_before_identity_error_order() -> None:
