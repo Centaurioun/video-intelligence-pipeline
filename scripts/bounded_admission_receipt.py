@@ -163,10 +163,7 @@ def _xml_int(value: str, field: str) -> int:
     return int(value)
 
 
-def validate_receipt_payload(
-    receipt: dict[str, Any], junit_bytes: bytes, *, expected_node_ids: list[str],
-    expected_node_ids_sha256: str, expected_identity: dict[str, Any],
-) -> None:
+def _validate_receipt_header(receipt: dict[str, Any]) -> None:
     if not isinstance(receipt, dict) or set(receipt) != RECEIPT_FIELDS:
         raise ReceiptValidationError("receipt fields are missing or unexpected")
     if receipt["schema_version"] != SCHEMA or receipt["scope"] != SCOPE or receipt["lane"] != "canonical":
@@ -175,6 +172,9 @@ def validate_receipt_payload(
         raise ReceiptValidationError("receipt status is not PASS")
     if receipt["test_execution_status"] != "PASS":
         raise ReceiptValidationError("test execution status is not PASS")
+
+
+def _validate_receipt_identity(receipt: dict[str, Any], expected_identity: dict[str, Any]) -> None:
     for field, value in expected_identity.items():
         if receipt.get(field) != value:
             raise ReceiptValidationError(f"receipt identity mismatch: {field}")
@@ -201,6 +201,12 @@ def validate_receipt_payload(
         raise ReceiptValidationError("PR merge SHA cannot be substituted with source head SHA")
     if receipt["implementation_blobs"] != expected_identity.get("implementation_blobs"):
         raise ReceiptValidationError("implementation blob identity mismatch")
+
+
+def _validate_node_evidence(
+    receipt: dict[str, Any], junit_bytes: bytes, *, expected_node_ids: list[str],
+    expected_node_ids_sha256: str,
+) -> dict[str, int]:
     if hashlib.sha256(junit_bytes).hexdigest() != receipt["junit_sha256"]:
         raise ReceiptValidationError("JUnit SHA-256 mismatch")
     if receipt["expected_nodes_sha256"] != expected_node_ids_sha256:
@@ -222,6 +228,12 @@ def validate_receipt_payload(
         raise ReceiptValidationError("JUnit contains duplicate node IDs")
     if junit_nodes != expected_node_ids:
         raise ReceiptValidationError("JUnit population differs from exact expected node set")
+    return junit_counts
+
+
+def _validate_execution_results(
+    receipt: dict[str, Any], expected_node_ids: list[str], junit_counts: dict[str, int],
+) -> None:
     counts = receipt["counts"]
     if not isinstance(counts, dict) or set(counts) != COUNT_FIELDS:
         raise ReceiptValidationError("receipt counter fields are missing or unexpected")
@@ -242,12 +254,29 @@ def validate_receipt_payload(
         raise ReceiptValidationError("PASS requires a zero pytest collection exit code")
     if receipt["blockers"] != [] or receipt["not_run_node_ids"] != []:
         raise ReceiptValidationError("PASS cannot contain blockers or NOT RUN nodes")
+
+
+def _validate_receipt_boundaries(receipt: dict[str, Any]) -> None:
     if receipt["required_artifacts"] != REQUIRED_ARTIFACTS:
         raise ReceiptValidationError("required evidence artifact list mismatch")
     if receipt["authorization"] != AUTHORIZATION:
         raise ReceiptValidationError("authorization boundary is missing or promoted")
     if receipt["evidence_attribution"] != ATTRIBUTION:
         raise ReceiptValidationError("receipt incorrectly attributes another evidence lane")
+
+
+def validate_receipt_payload(
+    receipt: dict[str, Any], junit_bytes: bytes, *, expected_node_ids: list[str],
+    expected_node_ids_sha256: str, expected_identity: dict[str, Any],
+) -> None:
+    _validate_receipt_header(receipt)
+    _validate_receipt_identity(receipt, expected_identity)
+    junit_counts = _validate_node_evidence(
+        receipt, junit_bytes, expected_node_ids=expected_node_ids,
+        expected_node_ids_sha256=expected_node_ids_sha256,
+    )
+    _validate_execution_results(receipt, expected_node_ids, junit_counts)
+    _validate_receipt_boundaries(receipt)
 
 
 def _git(repo_root: Path, *args: str) -> str:

@@ -75,3 +75,9 @@ def test_focused_admission_job_does_not_mask_failures_or_skip_missing_source() -
     text = _workflow_text()
     for forbidden in ("continue-on-error", "xfail", "if [ -f", "|| true", "--ignore="):
         assert forbidden not in text
+
+
+def test_task2_canonical_history_job_is_scoped_to_its_own_pull_request() -> None:
+    text = (ROOT / ".github/workflows/canonical-history-regressions.yml").read_text(encoding="utf-8")
+    assert "if: ${{ github.event_name != 'pull_request' || github.event.pull_request.number == 265 }}" in text
+    assert "  workflow_dispatch:\n" in text
