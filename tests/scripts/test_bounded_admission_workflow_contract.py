@@ -26,6 +26,12 @@ def test_candidate_contains_bounded_admission_source_and_expected_node_baseline(
         "tests/vip_fvs/unit/test_bounded_admission.py",
         "tests/contracts/bounded_admission_expected_nodeids.json",
         "scripts/bounded_admission_receipt.py",
+        "scripts/_bounded_admission/__init__.py",
+        "scripts/_bounded_admission/contract.py",
+        "scripts/_bounded_admission/junit.py",
+        "scripts/_bounded_admission/identity.py",
+        "scripts/_bounded_admission/validation.py",
+        "scripts/_bounded_admission/execution.py",
     )
     missing = [path for path in required if not (ROOT / path).is_file()]
     assert not missing, f"PR #258 candidate is missing required paths: {missing}"
@@ -81,3 +87,39 @@ def test_task2_canonical_history_job_is_scoped_to_its_own_pull_request() -> None
     text = (ROOT / ".github/workflows/canonical-history-regressions.yml").read_text(encoding="utf-8")
     assert "if: ${{ github.event_name != 'pull_request' || github.event.pull_request.number == 265 }}" in text
     assert "  workflow_dispatch:\n" in text
+
+
+def test_receipt_facade_keeps_run_and_verify_cli_actions(tmp_path: Path) -> None:
+    import json
+    import os
+    import subprocess
+    import sys
+
+    script = ROOT / "scripts/bounded_admission_receipt.py"
+    junit = tmp_path / "bounded-admission-junit.xml"
+    receipt_path = tmp_path / "bounded-admission-receipt.json"
+    env = os.environ.copy()
+    for name in (
+        "GITHUB_REPOSITORY", "GITHUB_EVENT_NAME", "PR_NUMBER", "PR_SOURCE_HEAD_SHA",
+        "PR_BASE_SHA", "PR_MERGE_SHA", "GITHUB_SHA", "GITHUB_REF",
+        "EXPECTED_PYTHON_VERSION", "GITHUB_RUN_ID", "GITHUB_JOB_ID", "LOGICAL_JOB_KEY",
+    ):
+        env.pop(name, None)
+
+    run = subprocess.run(
+        [sys.executable, str(script), "run", "--repo-root", str(ROOT), "--junit", str(junit),
+         "--receipt", str(receipt_path)],
+        env=env, capture_output=True, text=True, check=False,
+    )
+    assert run.returncode == 1
+    payload = json.loads(receipt_path.read_text(encoding="utf-8"))
+    assert payload["status"] == "BLOCKED"
+    assert payload["test_execution_status"] == "NOT RUN"
+
+    verify = subprocess.run(
+        [sys.executable, str(script), "verify", "--repo-root", str(ROOT), "--junit", str(junit),
+         "--receipt", str(receipt_path)],
+        env=env, capture_output=True, text=True, check=False,
+    )
+    assert verify.returncode == 1
+    assert "verification context blocked" in verify.stderr

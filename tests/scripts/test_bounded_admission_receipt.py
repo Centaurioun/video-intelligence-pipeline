@@ -4,11 +4,14 @@ import copy
 import hashlib
 import json
 from pathlib import Path
+import subprocess
+import sys
 
 import pytest
 
 from bounded_admission_receipt import (
     ReceiptValidationError,
+    _identity,
     _parse_collect_output,
     load_expected_nodes,
     required_file_blockers,
@@ -16,9 +19,11 @@ from bounded_admission_receipt import (
     validate_artifact_files,
     validate_receipt_payload,
 )
+from _bounded_admission.execution import _receipt_status
 
 
 NODES = ["tests/example.py::test_a", "tests/example.py::test_b"]
+ROOT = Path(__file__).resolve().parents[2]
 NODE_DIGEST = hashlib.sha256((json.dumps(NODES, separators=(",", ":")) + "\n").encode()).hexdigest()
 IDENTITY = {
     "repository": "Centaurioun/video-intelligence-pipeline",
@@ -114,8 +119,62 @@ def _validate(receipt: dict, junit: bytes | None = None) -> None:
     )
 
 
+def _set_valid_github_context(monkeypatch: pytest.MonkeyPatch) -> None:
+    checkout = subprocess.run(
+        ["git", "-C", str(ROOT), "rev-parse", "HEAD"], check=True, text=True, capture_output=True,
+    ).stdout.strip()
+    source_head = subprocess.run(
+        ["git", "-C", str(ROOT), "rev-parse", "HEAD^"], check=True, text=True, capture_output=True,
+    ).stdout.strip()
+    values = {
+        "GITHUB_REPOSITORY": "Centaurioun/video-intelligence-pipeline",
+        "GITHUB_EVENT_NAME": "pull_request",
+        "PR_NUMBER": "258",
+        "GITHUB_REF": "refs/pull/258/merge",
+        "PR_SOURCE_HEAD_SHA": source_head,
+        "PR_BASE_SHA": "c9d0daffbe8c599a8c65891e69d108c3169f8eb9",
+        "PR_MERGE_SHA": checkout,
+        "GITHUB_SHA": checkout,
+        "EXPECTED_PYTHON_VERSION": f"{sys.version_info.major}.{sys.version_info.minor}",
+        "GITHUB_RUN_ID": "123456",
+        "GITHUB_JOB_ID": "654321",
+        "LOGICAL_JOB_KEY": "synthetic-smoke-python-test",
+    }
+    for name, value in values.items():
+        monkeypatch.setenv(name, value)
+
+
 def test_valid_receipt_requires_exact_identity_nodes_and_junit_agreement() -> None:
     _validate(_valid())
+
+
+def test_receipt_validation_preserves_header_before_identity_error_order() -> None:
+    receipt = _valid()
+    receipt["status"] = "BLOCKED"
+    receipt["repository"] = "Centaurioun/other"
+    with pytest.raises(ReceiptValidationError, match="receipt status is not PASS"):
+        _validate(receipt)
+
+
+@pytest.mark.parametrize(
+    ("blockers", "pytest_exit_code", "counts_complete", "expected"),
+    [
+        ([], None, False, ("NOT RUN", "NOT RUN")),
+        (["WRONG_PULL_REQUEST_CONTEXT"], None, False, ("BLOCKED", "NOT RUN")),
+        (["COLLECTION_ERROR"], None, False, ("BLOCKED", "NOT RUN")),
+        (["COLLECTED_NODE_SET_MISMATCH"], None, False, ("FAIL", "NOT RUN")),
+        (["JUNIT_INVALID"], 0, False, ("FAIL", "FAIL")),
+        (["PYTEST_EXIT_CODE:1"], 1, False, ("FAIL", "FAIL")),
+        ([], 0, False, ("FAIL", "FAIL")),
+        (["EXECUTION_COUNTS_NOT_ACCEPTABLE"], 0, False, ("FAIL", "FAIL")),
+        ([], 0, True, ("PASS", "PASS")),
+    ],
+)
+def test_status_transitions_preserve_fail_blocked_and_not_run(
+    blockers: list[str], pytest_exit_code: int | None, counts_complete: bool,
+    expected: tuple[str, str],
+) -> None:
+    assert _receipt_status(blockers, pytest_exit_code, counts_complete) == expected
 
 
 def test_missing_required_source_is_a_blocker(tmp_path: Path) -> None:
@@ -123,6 +182,67 @@ def test_missing_required_source_is_a_blocker(tmp_path: Path) -> None:
     (tmp_path / "src/vip_fvs/bounded_admission.py").write_text("pass\n")
     blockers = required_file_blockers(tmp_path)
     assert any("_bounded_admission_fs.py" in blocker for blocker in blockers)
+
+
+def test_missing_expected_node_baseline_fails_closed(tmp_path: Path) -> None:
+    with pytest.raises(ReceiptValidationError, match="expected node baseline is missing or invalid"):
+        load_expected_nodes(tmp_path)
+
+
+def test_missing_github_identity_is_blocked_without_trusted_defaults(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    names = (
+        "GITHUB_REPOSITORY", "GITHUB_EVENT_NAME", "PR_NUMBER", "PR_SOURCE_HEAD_SHA",
+        "PR_BASE_SHA", "PR_MERGE_SHA", "GITHUB_SHA", "GITHUB_REF",
+        "EXPECTED_PYTHON_VERSION", "GITHUB_RUN_ID", "GITHUB_JOB_ID", "LOGICAL_JOB_KEY",
+    )
+    for name in names:
+        monkeypatch.delenv(name, raising=False)
+    identity, blockers = _identity(Path(__file__).resolve().parents[2])
+    assert identity["repository"] == "NOT_OBSERVED"
+    assert "WRONG_REPOSITORY" in blockers
+    assert "WRONG_PULL_REQUEST_CONTEXT" in blockers
+    assert "WRONG_PULL_REQUEST_REF" in blockers
+    assert "PR_SOURCE_OR_BASE_SHA_NOT_OBSERVED" in blockers
+    assert "PR_MERGE_SHA_NOT_OBSERVED" in blockers
+    assert "CHECKOUT_SHA_MISMATCH" in blockers
+    assert "GITHUB_RUN_ID_NOT_OBSERVED" in blockers
+    assert "LOGICAL_JOB_KEY_NOT_OBSERVED" in blockers
+    assert not any(blocker.startswith("ORIGINAL_SOURCE_BLOB_CHANGED:") for blocker in blockers)
+
+
+def test_complete_github_identity_has_no_context_blockers(monkeypatch: pytest.MonkeyPatch) -> None:
+    _set_valid_github_context(monkeypatch)
+    _, blockers = _identity(ROOT)
+    assert blockers == []
+
+
+def test_wrong_repository_and_pull_request_context_are_blocked(monkeypatch: pytest.MonkeyPatch) -> None:
+    _set_valid_github_context(monkeypatch)
+    monkeypatch.setenv("GITHUB_REPOSITORY", "Centaurioun/video-intelligence-pipeline-2")
+    monkeypatch.setenv("PR_NUMBER", "259")
+    monkeypatch.setenv("GITHUB_REF", "refs/pull/259/merge")
+    _, blockers = _identity(ROOT)
+    assert "WRONG_REPOSITORY" in blockers
+    assert "WRONG_PULL_REQUEST_CONTEXT" in blockers
+    assert "WRONG_PULL_REQUEST_REF" in blockers
+
+
+@pytest.mark.parametrize(
+    ("name", "value", "expected_blocker"),
+    [
+        ("GITHUB_RUN_ID", "0", "GITHUB_RUN_ID_NOT_OBSERVED"),
+        ("GITHUB_JOB_ID", "not-an-id", "GITHUB_JOB_ID_INVALID"),
+    ],
+)
+def test_invalid_run_or_job_identity_is_blocked(
+    monkeypatch: pytest.MonkeyPatch, name: str, value: str, expected_blocker: str,
+) -> None:
+    _set_valid_github_context(monkeypatch)
+    monkeypatch.setenv(name, value)
+    _, blockers = _identity(ROOT)
+    assert expected_blocker in blockers
 
 
 def test_missing_focused_test_source_is_a_blocker(tmp_path: Path) -> None:
@@ -210,7 +330,10 @@ def test_contradictory_receipt_counts_are_rejected() -> None:
 def test_contradictory_junit_counters_are_rejected() -> None:
     raw = _junit().replace(b'tests="2"', b'tests="3"', 1)
     receipt = _valid(raw)
-    with pytest.raises(ReceiptValidationError):
+    with pytest.raises(
+        ReceiptValidationError,
+        match="JUnit declared tests count contradicts testcase population",
+    ):
         _validate(receipt, raw)
 
 
