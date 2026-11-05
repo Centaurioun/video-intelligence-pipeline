@@ -473,6 +473,7 @@ def _run_git(repo_root: Path, *args: str) -> bytes:
         "GIT_OPTIONAL_LOCKS": "0",
         "GIT_TERMINAL_PROMPT": "0",
         "GIT_CONFIG_NOSYSTEM": "1",
+        "GIT_NO_REPLACE_OBJECTS": "1",
     })
     try:
         result = subprocess.run(
@@ -733,7 +734,9 @@ def _validate_manifest_header(manifest: Any) -> None:
 
 
 def _validate_manifest_identity(manifest: dict[str, Any]) -> None:
-    if manifest["schema_version"] != 1 or manifest["lane_id"] != "canonical-history":
+    if type(manifest["schema_version"]) is not int or manifest["schema_version"] != 1:
+        _fail("manifest schema version must be integer 1")
+    if manifest["lane_id"] != "canonical-history":
         _fail("manifest schema or lane identity mismatch")
     if manifest["owner_repository"] != OWNER_REPOSITORY or manifest["canonical_base_sha"] != CANONICAL_BASE_SHA:
         _fail("manifest owner repository or canonical base mismatch")

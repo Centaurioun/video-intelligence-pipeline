@@ -4,6 +4,7 @@ import hashlib
 import importlib.metadata
 import importlib.util
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -102,6 +103,30 @@ def _copy_manifest(tmp_path: Path, manifest: dict[str, Any]) -> Path:
     return path
 
 
+def _git_fixture_commit(tmp_path: Path) -> tuple[Path, str]:
+    root = tmp_path / "git-fixture"
+    root.mkdir()
+    commands = [
+        ["git", "init", "--quiet", str(root)],
+        ["git", "-C", str(root), "config", "user.name", "Test Fixture"],
+        ["git", "-C", str(root), "config", "user.email", "fixture@example.invalid"],
+    ]
+    for command in commands:
+        subprocess.run(command, check=True, capture_output=True, text=True)
+    (root / "fixture.txt").write_text("fixture\n", encoding="utf-8")
+    subprocess.run(["git", "-C", str(root), "add", "fixture.txt"], check=True, capture_output=True)
+    subprocess.run(
+        ["git", "-C", str(root), "commit", "--quiet", "-m", "fixture"],
+        check=True,
+        capture_output=True,
+        env={**os.environ, "GIT_AUTHOR_DATE": "2000-01-01T00:00:00Z", "GIT_COMMITTER_DATE": "2000-01-01T00:00:00Z"},
+    )
+    commit = subprocess.run(
+        ["git", "-C", str(root), "rev-parse", "HEAD"], check=True, capture_output=True, text=True
+    ).stdout.strip()
+    return root, commit
+
+
 def _validation_error(manifest: dict[str, Any], tmp_path: Path) -> None:
     validator = _module()
     with pytest.raises(validator.ManifestValidationError):
@@ -191,11 +216,94 @@ def test_git_object_preflight_rejects_an_object_absent_from_local_database() -> 
         validator._object_type(REPO_ROOT, "f" * 40, "blob", label="missing-object-test")
 
 
-def test_manifest_rejects_wrong_pinned_object_type(tmp_path: Path) -> None:
+def test_manifest_rejects_non_string_required_git_object_entry(tmp_path: Path) -> None:
     manifest = _manifest()
     manifest["nodes"][0]["required_git_objects"].append(
         {"object_id": manifest["canonical_base_sha"], "object_type": "blob"}
     )
+    _validation_error(manifest, tmp_path)
+
+
+def test_git_object_type_check_rejects_actual_commit_as_blob() -> None:
+    validator = _module()
+    with pytest.raises(validator.ManifestValidationError, match="expected blob, found 'commit'"):
+        validator._object_type(REPO_ROOT, validator.CANONICAL_BASE_SHA, "blob", label="wrong-type-test")
+
+
+def test_git_object_type_check_ignores_replacement_for_missing_object(tmp_path: Path) -> None:
+    validator = _module()
+    fixture_root, commit = _git_fixture_commit(tmp_path)
+    missing_oid = "f" * 40
+    subprocess.run(
+        ["git", "-C", str(fixture_root), "update-ref", f"refs/replace/{missing_oid}", commit],
+        check=True,
+        capture_output=True,
+    )
+    raw_git_env = os.environ.copy()
+    raw_git_env.pop("GIT_NO_REPLACE_OBJECTS", None)
+    pre_fix = subprocess.run(
+        ["git", "-C", str(fixture_root), "cat-file", "-t", missing_oid],
+        check=True,
+        capture_output=True,
+        text=True,
+        env=raw_git_env,
+    )
+    assert pre_fix.stdout.strip() == "commit"
+
+    with pytest.raises(validator.ManifestValidationError, match="git cat-file -t"):
+        validator._object_type(fixture_root, missing_oid, "commit", label="missing-object-test")
+    validator._object_type(fixture_root, commit, "commit", label="legitimate-object-test")
+
+
+def test_git_tree_lookup_ignores_replacement_for_missing_tree(tmp_path: Path) -> None:
+    validator = _module()
+    fixture_root, commit = _git_fixture_commit(tmp_path)
+    tree_oid = subprocess.run(
+        ["git", "-C", str(fixture_root), "rev-parse", "HEAD^{tree}"],
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout.strip()
+    missing_tree_oid = "e" * 40
+    subprocess.run(
+        ["git", "-C", str(fixture_root), "update-ref", f"refs/replace/{missing_tree_oid}", tree_oid],
+        check=True,
+        capture_output=True,
+    )
+    raw_git_env = os.environ.copy()
+    raw_git_env.pop("GIT_NO_REPLACE_OBJECTS", None)
+    pre_fix = subprocess.run(
+        ["git", "-C", str(fixture_root), "ls-tree", "-z", missing_tree_oid, "--", "fixture.txt"],
+        check=True,
+        capture_output=True,
+        env=raw_git_env,
+    )
+    assert b"fixture.txt" in pre_fix.stdout
+
+    with pytest.raises(validator.ManifestValidationError, match="git ls-tree"):
+        validator._tree_child(fixture_root, missing_tree_oid, "fixture.txt", label="missing-tree-test")
+    validator._tree_child(fixture_root, tree_oid, "fixture.txt", label="legitimate-tree-test")
+
+
+def test_git_dependency_preflight_rejects_replaced_missing_object(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    validator = _module()
+    fixture_root, commit = _git_fixture_commit(tmp_path)
+    missing_oid = "f" * 40
+    subprocess.run(
+        ["git", "-C", str(fixture_root), "update-ref", f"refs/replace/{missing_oid}", commit],
+        check=True,
+        capture_output=True,
+    )
+    monkeypatch.setattr(validator, "EXPECTED_GIT_OBJECTS", {missing_oid: "commit"})
+
+    with pytest.raises(validator.ManifestValidationError, match="git cat-file -t"):
+        validator._validate_git_objects(fixture_root, [{"object_id": missing_oid, "object_type": "commit"}])
+
+
+@pytest.mark.parametrize("schema_version", [True, False, 1.0, "1", None, -1, 2])
+def test_manifest_rejects_non_exact_schema_version_type_or_value(schema_version: Any, tmp_path: Path) -> None:
+    manifest = _manifest()
+    manifest["schema_version"] = schema_version
     _validation_error(manifest, tmp_path)
 
 
