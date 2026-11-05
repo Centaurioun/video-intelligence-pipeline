@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import hashlib
+import importlib.metadata
 import importlib.util
 import json
 import subprocess
@@ -16,12 +17,38 @@ SCRIPT_PATH = REPO_ROOT / "scripts" / "validate_canonical_history_manifest.py"
 MANIFEST_PATH = REPO_ROOT / "docs" / "testing" / "POST_MEGA17_CANONICAL_HISTORY_TEST_MANIFEST.json"
 ORACLE_PATH = REPO_ROOT / "tests" / "contracts" / "canonical_history_expected_nodeids.json"
 EXPECTED_ORACLE_SHA256 = "8248fbf704f0ebba5e877a26106ab9e8b77a9b7a92fd5695a7f4e2820002b016"
+WORKFLOW_PATH = REPO_ROOT / ".github" / "workflows" / "canonical-history-regressions.yml"
+GATE0_WORKFLOW_PATH = REPO_ROOT / ".github" / "workflows" / "gate0-broad-synthetic-regressions.yml"
+GATE2_WORKFLOW_PATH = REPO_ROOT / ".github" / "workflows" / "gate2-receipt-report-regressions.yml"
 
 
 def _module():
     if not SCRIPT_PATH.is_file():
         pytest.fail("canonical history validator CLI has not been implemented")
     spec = importlib.util.spec_from_file_location("canonical_history_manifest_validator", SCRIPT_PATH)
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+def _bind_workflow_blob(monkeypatch, validator, blob: str) -> None:
+    original = validator._run_git
+    head = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=REPO_ROOT, text=True).strip()
+    target = f"{head}:.github/workflows/canonical-history-regressions.yml"
+
+    def run_git(root, *args):
+        if args == ("rev-parse", target):
+            return blob.encode("ascii")
+        return original(root, *args)
+
+    monkeypatch.setattr(validator, "_run_git", run_git)
+
+
+def _runner_module():
+    path = REPO_ROOT / "scripts" / "run_canonical_history_lane.py"
+    spec = importlib.util.spec_from_file_location("canonical_history_lane_runner", path)
     assert spec is not None and spec.loader is not None
     module = importlib.util.module_from_spec(spec)
     sys.modules[spec.name] = module
@@ -39,6 +66,17 @@ def _oracle_node_ids() -> list[str]:
     assert isinstance(node_ids, list)
     assert all(isinstance(node_id, str) for node_id in node_ids)
     return node_ids
+
+
+def _dependency_facts() -> dict[str, Any]:
+    packages = sorted({
+        f"{dist.metadata['Name'].lower().replace('_', '-')}=={dist.version}"
+        for dist in importlib.metadata.distributions()
+        if dist.metadata.get("Name")
+    })
+    digest = hashlib.sha256((json.dumps(packages, separators=(",", ":")) + "\n").encode("utf-8")).hexdigest()
+    pytest_version = next(item.partition("==")[2] for item in packages if item.startswith("pytest=="))
+    return {"installed_dependencies": packages, "installed_dependencies_sha256": digest, "pytest_version": f"pytest {pytest_version}"}
 
 
 def _manifest() -> dict[str, Any]:
@@ -242,3 +280,225 @@ def test_manifest_cli_fails_closed_without_emitting_selection(tmp_path: Path) ->
     assert result.returncode != 0
     assert result.stdout == ""
     assert result.stderr
+
+
+def test_history_workflow_contract() -> None:
+    assert WORKFLOW_PATH.is_file(), "canonical-history workflow has not been implemented"
+    workflow = WORKFLOW_PATH.read_text(encoding="utf-8")
+    assert "pull_request:" in workflow and "workflow_dispatch:" in workflow
+    assert "actions: read" in workflow and "contents: read" in workflow
+    assert "github.event_name == 'pull_request' && github.sha || ''" in workflow
+    assert "fetch-depth: 0" in workflow
+    assert "python-version: ['3.11', '3.14']" in workflow
+    runner = (REPO_ROOT / "scripts" / "run_canonical_history_lane.py").read_text(encoding="utf-8")
+    assert "validate_manifest" in runner and "validate_canonical_history_manifest" in runner
+    assert "canonical-history-junit.xml" in workflow
+    assert "canonical-history-receipt.json" in workflow
+    assert "canonical-history-junit.xml" in workflow
+    assert "shell: bash" in workflow
+    assert "subprocess.run(args" in runner
+    assert "pytest -q tests/gate0" not in workflow
+    assert "pytest -q tests/gate2" not in workflow
+    assert "fetch-depth: 0" in workflow
+    assert GATE0_WORKFLOW_PATH.read_bytes() == subprocess.check_output(
+        ["git", "show", "HEAD:.github/workflows/gate0-broad-synthetic-regressions.yml"], cwd=REPO_ROOT
+    )
+    assert GATE2_WORKFLOW_PATH.read_bytes() == subprocess.check_output(
+        ["git", "show", "HEAD:.github/workflows/gate2-receipt-report-regressions.yml"], cwd=REPO_ROOT
+    )
+
+
+def test_execution_receipt_requires_exact_interpreter_bound_results(monkeypatch) -> None:
+    validator = _module()
+    expected = _oracle_node_ids()
+    workflow_sha = subprocess.check_output(["git", "hash-object", str(WORKFLOW_PATH)], cwd=REPO_ROOT, text=True).strip()
+    checkout_sha = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=REPO_ROOT, text=True).strip()
+    checkout_tree_sha = subprocess.check_output(["git", "rev-parse", "HEAD^{tree}"], cwd=REPO_ROOT, text=True).strip()
+    _bind_workflow_blob(monkeypatch, validator, workflow_sha)
+    receipt = {
+        "workflow_path": ".github/workflows/canonical-history-regressions.yml",
+        "repository": "Centaurioun/video-intelligence-pipeline",
+        "canonical_base_sha": "bee314b92981b9ae7ea38d83fe2dbae120c474e4",
+        "python_version": "3.14.9",
+        "expected_nodeids": expected,
+        "collected_nodeids": expected,
+        "node_results": {node_id: "PASS" for node_id in expected},
+        "workflow_sha": workflow_sha,
+        "checkout_sha": checkout_sha,
+        "checkout_tree_sha": checkout_tree_sha,
+        "manifest_sha256": hashlib.sha256(MANIFEST_PATH.read_bytes()).hexdigest(),
+        "oracle_sha256": hashlib.sha256(ORACLE_PATH.read_bytes()).hexdigest(),
+        "lockfile_sha256": hashlib.sha256((REPO_ROOT / "requirements/gate0.lock").read_bytes()).hexdigest(),
+        **_dependency_facts(),
+        "run_id": "1234",
+        "job_id": "5678",
+        "failures": 0,
+        "errors": 0,
+        "skips": 0,
+        "deselected": 0,
+        "executed_count": 33,
+        "pytest_exit_code": 0,
+        "junit_present": True,
+        "junit_consistent": True,
+        "collection_error": False,
+        "runner_started": True,
+        "event_name": "workflow_dispatch",
+        "candidate_sha": checkout_sha,
+    }
+    assert validator.validate_execution_receipt(receipt, expected_python="3.14").disposition == "PASS"
+
+    receipt["workflow_sha"] = "f" * 40
+    _bind_workflow_blob(monkeypatch, validator, receipt["workflow_sha"])
+    mismatch = validator.validate_execution_receipt(receipt, expected_python="3.14")
+    assert "working-tree workflow differs from checkout commit" in mismatch.blockers
+    receipt["workflow_sha"] = workflow_sha
+    _bind_workflow_blob(monkeypatch, validator, workflow_sha)
+
+    for field, value in (
+        ("collected_nodeids", expected[:-1]),
+        ("node_results", {**receipt["node_results"], expected[0]: "SKIP"}),
+        ("skips", 1),
+        ("deselected", 1),
+        ("failures", 1),
+        ("errors", 1),
+        ("pytest_exit_code", 1),
+        ("workflow_sha", None),
+        ("workflow_sha", "f" * 40),
+        ("installed_dependencies_sha256", "0" * 64),
+        ("workflow_path", ".github/workflows/gate0-broad-synthetic-regressions.yml"),
+        ("repository", "Centaurioun/video-intelligence-pipeline-2"),
+        ("junit_present", False),
+        ("junit_consistent", False),
+        ("collection_error", True),
+        ("runner_started", False),
+        ("executed_count", 32),
+    ):
+        invalid = {**receipt, field: value}
+        assert validator.validate_execution_receipt(invalid, expected_python="3.14").disposition != "PASS", field
+
+    assert validator.validate_execution_receipt(receipt, expected_python="3.11").disposition != "PASS"
+
+
+def test_execution_receipt_rejects_stale_pr_and_unexecuted_nodes(monkeypatch) -> None:
+    validator = _module()
+    expected = _oracle_node_ids()
+    _bind_workflow_blob(monkeypatch, validator, subprocess.check_output(["git", "hash-object", str(WORKFLOW_PATH)], cwd=REPO_ROOT, text=True).strip())
+    receipt = {
+        "workflow_path": ".github/workflows/canonical-history-regressions.yml",
+        "repository": "Centaurioun/video-intelligence-pipeline",
+        "canonical_base_sha": "bee314b92981b9ae7ea38d83fe2dbae120c474e4",
+        "python_version": "3.11.15",
+        "expected_nodeids": expected,
+        "collected_nodeids": expected,
+        "node_results": {node_id: "PASS" for node_id in expected},
+        "workflow_sha": subprocess.check_output(["git", "hash-object", str(WORKFLOW_PATH)], cwd=REPO_ROOT, text=True).strip(),
+        "checkout_sha": subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=REPO_ROOT, text=True).strip(),
+        "checkout_tree_sha": subprocess.check_output(["git", "rev-parse", "HEAD^{tree}"], cwd=REPO_ROOT, text=True).strip(),
+        "manifest_sha256": hashlib.sha256(MANIFEST_PATH.read_bytes()).hexdigest(),
+        "oracle_sha256": hashlib.sha256(ORACLE_PATH.read_bytes()).hexdigest(),
+        "lockfile_sha256": hashlib.sha256((REPO_ROOT / "requirements/gate0.lock").read_bytes()).hexdigest(),
+        **_dependency_facts(),
+        "run_id": "1234", "job_id": "5678", "failures": 0, "errors": 0,
+        "skips": 0, "deselected": 0, "executed_count": 33, "pytest_exit_code": 0,
+        "junit_present": True, "junit_consistent": True, "collection_error": False,
+        "runner_started": True, "event_name": "pull_request",
+        "pr_base_sha": "a" * 40, "pr_head_sha": "b" * 40, "candidate_sha": "b" * 40,
+        "pr_merge_sha": "c" * 40,
+    }
+    result = validator.validate_execution_receipt(receipt, expected_python="3.11")
+    assert result.disposition == "BLOCKED"
+    assert "stale or mismatched PR base SHA" in result.blockers
+    assert "PR merge checkout identity mismatch" in result.blockers
+
+
+def test_execution_receipt_rejects_missing_or_duplicate_node_ids() -> None:
+    validator = _module()
+    expected = _oracle_node_ids()
+    assert validator.validate_execution_receipt({"expected_nodeids": expected[:-1]}, expected_python="3.11").disposition != "PASS"
+    assert validator.validate_execution_receipt({"collected_nodeids": [*expected, expected[0]]}, expected_python="3.11").disposition != "PASS"
+    assert validator.validate_execution_receipt({"installed_dependencies": ["pytest==8.3.3", "pytest==8.3.3"]}, expected_python="3.11").disposition != "PASS"
+
+
+def test_execution_receipt_rejects_missing_receipt_and_pr_head_mismatch(monkeypatch) -> None:
+    validator = _module()
+    assert validator.validate_execution_receipt(None, expected_python="3.11").disposition == "BLOCKED"
+    expected = _oracle_node_ids()
+    _bind_workflow_blob(monkeypatch, validator, subprocess.check_output(["git", "hash-object", str(WORKFLOW_PATH)], cwd=REPO_ROOT, text=True).strip())
+    receipt = {
+        "workflow_path": ".github/workflows/canonical-history-regressions.yml",
+        "repository": "Centaurioun/video-intelligence-pipeline", "python_version": "3.11.15",
+        "canonical_base_sha": "bee314b92981b9ae7ea38d83fe2dbae120c474e4",
+        "expected_nodeids": expected, "collected_nodeids": expected,
+        "node_results": {node_id: "PASS" for node_id in expected},
+        "workflow_sha": subprocess.check_output(["git", "hash-object", str(WORKFLOW_PATH)], cwd=REPO_ROOT, text=True).strip(),
+        "checkout_sha": subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=REPO_ROOT, text=True).strip(),
+        "checkout_tree_sha": subprocess.check_output(["git", "rev-parse", "HEAD^{tree}"], cwd=REPO_ROOT, text=True).strip(),
+        "manifest_sha256": hashlib.sha256(MANIFEST_PATH.read_bytes()).hexdigest(),
+        "oracle_sha256": hashlib.sha256(ORACLE_PATH.read_bytes()).hexdigest(),
+        "lockfile_sha256": hashlib.sha256((REPO_ROOT / "requirements/gate0.lock").read_bytes()).hexdigest(),
+        **_dependency_facts(),
+        "run_id": "1234", "job_id": "5678", "failures": 0, "errors": 0, "skips": 0,
+        "deselected": 0, "executed_count": 33, "pytest_exit_code": 0, "junit_present": True,
+        "junit_consistent": True, "collection_error": False, "runner_started": True,
+        "event_name": "pull_request", "pr_base_sha": "34f7854af967dc343893ba6e91128bde327d16c3",
+        "pr_head_sha": "a" * 40, "candidate_sha": "b" * 40, "pr_merge_sha": "c" * 40,
+    }
+    result = validator.validate_execution_receipt(receipt, expected_python="3.11")
+    assert "PR head and candidate SHA mismatch" in result.blockers
+
+
+def test_runner_writes_blocked_receipt_and_junit_before_pytest_on_dependency_failure(tmp_path: Path, monkeypatch) -> None:
+    runner = _runner_module()
+    monkeypatch.setenv("CANONICAL_HISTORY_INSTALL_OUTCOME", "failure")
+    junit = tmp_path / "canonical-history-junit.xml"
+    receipt = tmp_path / "canonical-history-receipt.json"
+    status = runner.execute(REPO_ROOT, MANIFEST_PATH, junit, receipt)
+    payload = json.loads(receipt.read_text(encoding="utf-8"))
+    assert status != 0
+    assert payload["disposition"] == "BLOCKED"
+    assert payload["runner_started"] is False
+    assert "pytest was not invoked" in payload["blockers"][0]
+    assert junit.is_file()
+    assert ET_parse(junit).get("tests") == "0"
+
+
+def ET_parse(path: Path):
+    import xml.etree.ElementTree as ET
+
+    return ET.parse(path).getroot()
+
+
+def test_junit_node_results_are_reconciled_by_exact_node_id(tmp_path: Path) -> None:
+    runner = _runner_module()
+    node_ids = _oracle_node_ids()
+    entries = []
+    for node_id in node_ids:
+        test_path, name = node_id.split("::", 1)
+        classname = test_path.removesuffix(".py").replace("/", ".")
+        entries.append(f'<testcase classname="{classname}" name="{name}" />')
+    junit = tmp_path / "results.xml"
+    junit.write_text(
+        f'<testsuite tests="33" failures="0" errors="0" skipped="0">{"".join(entries)}</testsuite>',
+        encoding="utf-8",
+    )
+    present, results, failures, errors, skips, consistent = runner._parse_junit(junit)
+    assert present and results == {node_id: "PASS" for node_id in node_ids}
+    assert (failures, errors, skips, consistent) == (0, 0, 0, True)
+    junit.write_text(
+        f'<testsuite tests="34" failures="0" errors="0" skipped="0">{"".join(entries)}{entries[0]}</testsuite>',
+        encoding="utf-8",
+    )
+    present, results, failures, errors, skips, consistent = runner._parse_junit(junit)
+    assert present and not consistent
+    junit.write_text(
+        f'<testsuite tests="33" failures="1" errors="0" skipped="0">{"".join(entries)}</testsuite>',
+        encoding="utf-8",
+    )
+    present, results, failures, errors, skips, consistent = runner._parse_junit(junit)
+    assert present and not consistent
+    junit.write_text(
+        f'<testsuite tests="33" failures="0" errors="0" skipped="1">{"".join(entries[:-1])}{entries[-1].replace(" />", "><skipped /></testcase>")}</testsuite>',
+        encoding="utf-8",
+    )
+    present, results, failures, errors, skips, consistent = runner._parse_junit(junit)
+    assert present and results[node_ids[-1]] == "SKIP" and skips == 1 and consistent

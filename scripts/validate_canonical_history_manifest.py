@@ -36,6 +36,118 @@ class ManifestValidationError(ValueError):
     """Raised when manifest identity, ownership, or pinned dependencies fail."""
 
 
+@dataclass(frozen=True)
+class ReceiptValidation:
+    disposition: str
+    blockers: tuple[str, ...]
+
+
+def validate_execution_receipt(receipt: Any, *, expected_python: str) -> ReceiptValidation:
+    """Fail closed unless a run receipt proves the exact canonical-history execution."""
+    if not isinstance(receipt, dict):
+        return ReceiptValidation("BLOCKED", ("receipt is not an object",))
+    blockers: list[str] = []
+    expected = _read_oracle(Path(__file__).resolve().parents[1] / ORACLE_PATH)
+    expected_fields = {
+        "workflow_path": ".github/workflows/canonical-history-regressions.yml",
+        "repository": OWNER_REPOSITORY,
+        "canonical_base_sha": CANONICAL_BASE_SHA,
+        "expected_nodeids": expected,
+        "collected_nodeids": expected,
+    }
+    for field, value in expected_fields.items():
+        if receipt.get(field) != value:
+            blockers.append(f"{field} mismatch")
+    root = Path(__file__).resolve().parents[1]
+    actual_checkout = _run_git(root, "rev-parse", "HEAD").decode("ascii", errors="replace").strip()
+    actual_tree = _run_git(root, "rev-parse", "HEAD^{tree}").decode("ascii", errors="replace").strip()
+    if receipt.get("checkout_sha") != actual_checkout:
+        blockers.append("checkout_sha identity mismatch")
+    if receipt.get("checkout_tree_sha") != actual_tree:
+        blockers.append("checkout_tree_sha identity mismatch")
+    try:
+        workflow_blob = _run_git(root, "rev-parse", f"{actual_checkout}:{expected_fields['workflow_path']}").decode("ascii", errors="replace").strip()
+        working_tree_blob = _run_git(root, "hash-object", expected_fields["workflow_path"]).decode("ascii", errors="replace").strip()
+    except ManifestValidationError:
+        workflow_blob = working_tree_blob = None
+    if receipt.get("workflow_sha") != workflow_blob or workflow_blob is None:
+        blockers.append("workflow blob identity mismatch")
+    if working_tree_blob != workflow_blob:
+        blockers.append("working-tree workflow differs from checkout commit")
+    for field, relative_path in (
+        ("manifest_sha256", "docs/testing/POST_MEGA17_CANONICAL_HISTORY_TEST_MANIFEST.json"),
+        ("oracle_sha256", ORACLE_PATH),
+        ("lockfile_sha256", "requirements/gate0.lock"),
+    ):
+        try:
+            actual_digest = hashlib.sha256((root / relative_path).read_bytes()).hexdigest()
+        except OSError:
+            actual_digest = None
+        if receipt.get(field) != actual_digest:
+            blockers.append(f"{field} identity mismatch")
+    version = receipt.get("python_version")
+    if not isinstance(version, str) or not (version == expected_python or version.startswith(expected_python + ".")):
+        blockers.append("Python interpreter identity mismatch")
+    for field in ("workflow_sha", "checkout_sha", "checkout_tree_sha"):
+        value = receipt.get(field)
+        if not isinstance(value, str) or re.fullmatch(r"[0-9a-f]{40}", value) is None:
+            blockers.append(f"{field} missing or malformed")
+    for field in ("manifest_sha256", "oracle_sha256", "lockfile_sha256"):
+        value = receipt.get(field)
+        if not isinstance(value, str) or re.fullmatch(r"[0-9a-f]{64}", value) is None:
+            blockers.append(f"{field} missing or malformed")
+    dependencies = receipt.get("installed_dependencies")
+    if not isinstance(dependencies, list) or any(not isinstance(item, str) for item in dependencies):
+        blockers.append("installed dependency inventory missing, duplicated, or unsorted")
+    else:
+        if dependencies != sorted(set(dependencies)):
+            blockers.append("installed dependency inventory missing, duplicated, or unsorted")
+        dependency_bytes = (json.dumps(dependencies, separators=(",", ":")) + "\n").encode("utf-8")
+        if hashlib.sha256(dependency_bytes).hexdigest() != receipt.get("installed_dependencies_sha256"):
+            blockers.append("installed dependency inventory digest mismatch")
+        versions = {item.partition("==")[0]: item.partition("==")[2] for item in dependencies if "==" in item}
+        for name in ("pytest", "jsonschema", "numpy", "pillow"):
+            if not versions.get(name):
+                blockers.append(f"installed dependency missing: {name}")
+        if versions.get("pytest") and receipt.get("pytest_version") != f"pytest {versions['pytest']}":
+            blockers.append("pytest version and installed dependency inventory disagree")
+    installed_digest = receipt.get("installed_dependencies_sha256")
+    if not isinstance(installed_digest, str) or re.fullmatch(r"[0-9a-f]{64}", installed_digest) is None:
+        blockers.append("installed dependency digest missing or malformed")
+    for field in ("run_id", "job_id"):
+        if not isinstance(receipt.get(field), str) or re.fullmatch(r"[0-9]+", receipt[field]) is None:
+            blockers.append(f"{field} missing")
+    if not isinstance(receipt.get("pytest_version"), str) or not receipt["pytest_version"].startswith("pytest "):
+        blockers.append("pytest version missing")
+    if receipt.get("event_name") not in {"pull_request", "workflow_dispatch"}:
+        blockers.append("run does not belong to an authorized workflow event")
+    results = receipt.get("node_results")
+    if not isinstance(results, dict) or set(results) != set(expected) or any(value != "PASS" for value in results.values()):
+        blockers.append("node-level execution results mismatch or contain non-PASS result")
+    if receipt.get("collection_error") is not False or receipt.get("runner_started") is not True:
+        blockers.append("collection error or runner did not start")
+    if receipt.get("junit_present") is not True or receipt.get("junit_consistent") is not True:
+        blockers.append("JUnit evidence missing or inconsistent")
+    for field in ("failures", "errors", "skips", "deselected"):
+        if receipt.get(field) != 0:
+            blockers.append(f"{field} is not zero")
+    if receipt.get("pytest_exit_code") != 0 or receipt.get("executed_count") != EXPECTED_NODE_COUNT:
+        blockers.append("pytest did not execute all 33 nodes successfully")
+    if receipt.get("event_name") == "pull_request":
+        for field in ("pr_base_sha", "pr_head_sha", "pr_merge_sha", "candidate_sha"):
+            if not isinstance(receipt.get(field), str) or re.fullmatch(r"[0-9a-f]{40}", receipt[field]) is None:
+                blockers.append(f"{field} missing or malformed")
+        if receipt.get("pr_base_sha") != "34f7854af967dc343893ba6e91128bde327d16c3":
+            blockers.append("stale or mismatched PR base SHA")
+        if receipt.get("pr_head_sha") != receipt.get("candidate_sha"):
+            blockers.append("PR head and candidate SHA mismatch")
+        if not receipt.get("pr_merge_sha") or receipt.get("checkout_sha") != receipt.get("pr_merge_sha"):
+            blockers.append("PR merge checkout identity mismatch")
+    elif receipt.get("candidate_sha") != receipt.get("checkout_sha"):
+        blockers.append("workflow-dispatch candidate and checkout SHA mismatch")
+    return ReceiptValidation("PASS" if not blockers else "BLOCKED", tuple(blockers))
+
+
 # Each catalog entry is (repository-relative path, Git object type, full object ID).
 EXPECTED_ARTIFACTS: dict[str, tuple[tuple[str, str, str], ...]] = {
     "A04-BASE": (
@@ -603,6 +715,11 @@ def validate_manifest(manifest_path: str | Path, repo_root: str | Path) -> list[
     _validate_git_objects(root, manifest["git_object_catalog"])
     _validate_refs(root, manifest["ref_catalog"])
     return sorted(nodes)
+
+
+def pinned_node_ids() -> list[str]:
+    """Return the independent node-ID contract for informative blocked receipts."""
+    return sorted(_NODE_REQUIREMENTS)
 
 
 def _parse_args(argv: list[str]) -> argparse.Namespace:
