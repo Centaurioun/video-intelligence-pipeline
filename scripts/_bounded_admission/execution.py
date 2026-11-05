@@ -111,21 +111,26 @@ def _complete_execution(state: _RunState) -> tuple[list[str], bool]:
 def _receipt_status(
     blockers: list[str], pytest_exit_code: int | None, execution_counts_complete: bool,
 ) -> tuple[str, str]:
-    if not blockers and pytest_exit_code == 0 and execution_counts_complete:
-        status = "PASS"
-    elif "COLLECTED_NODE_SET_MISMATCH" in blockers or pytest_exit_code is not None:
-        status = "FAIL"
-    else:
-        status = "BLOCKED"
-    if pytest_exit_code is None and not blockers:
-        status = "NOT RUN"
-    if pytest_exit_code == 0 and not blockers and execution_counts_complete:
-        execution_status = "PASS"
-    elif pytest_exit_code is not None:
-        execution_status = "FAIL"
-    else:
-        execution_status = "NOT RUN"
-    return status, execution_status
+    if pytest_exit_code is None:
+        return _not_run_status(blockers)
+    return _completed_status(blockers, pytest_exit_code, execution_counts_complete)
+
+
+def _not_run_status(blockers: list[str]) -> tuple[str, str]:
+    if not blockers:
+        return "NOT RUN", "NOT RUN"
+    if "COLLECTED_NODE_SET_MISMATCH" in blockers:
+        return "FAIL", "NOT RUN"
+    return "BLOCKED", "NOT RUN"
+
+
+def _completed_status(
+    blockers: list[str], pytest_exit_code: int, execution_counts_complete: bool,
+) -> tuple[str, str]:
+    execution_passed = pytest_exit_code == 0 and execution_counts_complete and not blockers
+    if execution_passed:
+        return "PASS", "PASS"
+    return "FAIL", "FAIL"
 
 
 def _receipt_payload(state: _RunState, not_run: list[str], status: str, execution_status: str) -> dict[str, Any]:

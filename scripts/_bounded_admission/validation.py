@@ -21,12 +21,17 @@ def _strict_int(value: Any, field: str) -> int:
 def _validate_receipt_header(receipt: dict[str, Any]) -> None:
     if not isinstance(receipt, dict) or set(receipt) != RECEIPT_FIELDS:
         raise ReceiptValidationError("receipt fields are missing or unexpected")
-    if receipt["schema_version"] != SCHEMA or receipt["scope"] != SCOPE or receipt["lane"] != "canonical":
-        raise ReceiptValidationError("receipt schema, scope, or owner lane mismatch")
+    _validate_contract_identity(receipt)
     if receipt["status"] != "PASS":
         raise ReceiptValidationError("receipt status is not PASS")
     if receipt["test_execution_status"] != "PASS":
         raise ReceiptValidationError("test execution status is not PASS")
+
+
+def _validate_contract_identity(receipt: dict[str, Any]) -> None:
+    if (receipt["schema_version"] != SCHEMA or receipt["scope"] != SCOPE
+            or receipt["lane"] != "canonical"):
+        raise ReceiptValidationError("receipt schema, scope, or owner lane mismatch")
 
 
 def _validate_repository_and_selection(receipt: dict[str, Any]) -> None:
@@ -40,24 +45,36 @@ def _validate_job_identity(receipt: dict[str, Any]) -> None:
     if not isinstance(receipt["logical_job_key"], str) or not receipt["logical_job_key"]:
         raise ReceiptValidationError("logical job key is required independently of numeric job ID")
     job_id = receipt["github_job_id"]
-    if job_id is not None and (type(job_id) is not int or job_id <= 0):
+    if not _valid_optional_positive_int(job_id):
         raise ReceiptValidationError("numeric job ID must be a positive observed integer or null")
     if type(receipt["github_run_id"]) is not int or receipt["github_run_id"] <= 0:
         raise ReceiptValidationError("GitHub run ID must be a positive integer")
 
 
+def _valid_optional_positive_int(value: Any) -> bool:
+    return value is None or (type(value) is int and value > 0)
+
+
 def _validate_git_identity(receipt: dict[str, Any]) -> None:
     fields = ("checkout_commit_sha", "checkout_tree_sha", "pr_source_head_sha", "pr_base_sha", "workflow_blob_sha", "test_blob_sha")
-    for field in fields:
-        if not isinstance(receipt[field], str) or re.fullmatch(r"[0-9a-f]{40}", receipt[field]) is None:
-            raise ReceiptValidationError(f"invalid Git SHA: {field}")
+    _validate_sha_fields(receipt, fields)
     merge_sha = receipt["pr_merge_sha"]
-    if not isinstance(merge_sha, str) or re.fullmatch(r"[0-9a-f]{40}", merge_sha) is None:
+    if not _valid_sha(merge_sha):
         raise ReceiptValidationError("invalid PR merge SHA")
     if merge_sha != receipt["checkout_commit_sha"]:
         raise ReceiptValidationError("PR merge SHA differs from actual checkout commit")
     if merge_sha == receipt["pr_source_head_sha"]:
         raise ReceiptValidationError("PR merge SHA cannot be substituted with source head SHA")
+
+
+def _valid_sha(value: Any) -> bool:
+    return isinstance(value, str) and re.fullmatch(r"[0-9a-f]{40}", value) is not None
+
+
+def _validate_sha_fields(receipt: dict[str, Any], fields: tuple[str, ...]) -> None:
+    for field in fields:
+        if not _valid_sha(receipt[field]):
+            raise ReceiptValidationError(f"invalid Git SHA: {field}")
 
 
 def _validate_receipt_identity(receipt: dict[str, Any], expected_identity: dict[str, Any]) -> None:
@@ -75,15 +92,18 @@ def _validate_node_lists(receipt: dict[str, Any], expected_node_ids: list[str]) 
     if receipt["expected_node_ids"] != expected_node_ids:
         raise ReceiptValidationError("receipt expected nodes differ from the pinned baseline")
     for field in ("expected_node_ids", "collected_node_ids", "executed_node_ids"):
-        values = receipt[field]
-        if not isinstance(values, list) or any(not isinstance(node, str) for node in values):
-            raise ReceiptValidationError(f"{field} must be a list of node IDs")
-        if len(values) != len(set(values)):
-            raise ReceiptValidationError(f"{field} contains duplicate nodes")
+        _validate_unique_node_list(receipt[field], field)
     if receipt["collected_node_ids"] != expected_node_ids:
         raise ReceiptValidationError("collected nodes differ from exact expected set")
     if receipt["executed_node_ids"] != expected_node_ids:
         raise ReceiptValidationError("executed nodes differ from exact expected set")
+
+
+def _validate_unique_node_list(values: Any, field: str) -> None:
+    if not isinstance(values, list) or any(not isinstance(node, str) for node in values):
+        raise ReceiptValidationError(f"{field} must be a list of node IDs")
+    if len(values) != len(set(values)):
+        raise ReceiptValidationError(f"{field} contains duplicate nodes")
 
 
 def _validate_node_evidence(
@@ -107,24 +127,46 @@ def _validate_execution_results(
     receipt: dict[str, Any], expected_node_ids: list[str], junit_counts: dict[str, int],
 ) -> None:
     counts = receipt["counts"]
+    _validate_counter_shape(counts)
+    _validate_counter_totals(counts, expected_node_ids, junit_counts)
+    _validate_all_nodes_passed(counts, len(expected_node_ids))
+    _validate_success_exit_codes(receipt)
+    _validate_no_blockers_or_unrun(receipt)
+
+
+def _validate_counter_shape(counts: Any) -> None:
     if not isinstance(counts, dict) or set(counts) != COUNT_FIELDS:
         raise ReceiptValidationError("receipt counter fields are missing or unexpected")
     for name, count in counts.items():
         _strict_int(count, f"count {name}")
+
+
+def _validate_counter_totals(
+    counts: dict[str, int], expected_node_ids: list[str], junit_counts: dict[str, int],
+) -> None:
     if counts["collected"] != len(expected_node_ids) or counts["executed"] != len(expected_node_ids):
         raise ReceiptValidationError("receipt collected/executed totals are incomplete")
     for name in ("passed", "failed", "errors", "skipped"):
         if counts[name] != junit_counts[name]:
             raise ReceiptValidationError(f"JUnit/receipt counter mismatch: {name}")
+
+
+def _validate_all_nodes_passed(counts: dict[str, int], expected_count: int) -> None:
     if counts["deselected"] != 0:
         raise ReceiptValidationError("deselected nodes are not accepted")
-    failed = any(counts[name] for name in ("failed", "errors", "skipped", "deselected"))
-    if counts["passed"] != len(expected_node_ids) or failed:
+    failures = ("failed", "errors", "skipped", "deselected")
+    if counts["passed"] != expected_count or any(counts[name] for name in failures):
         raise ReceiptValidationError("PASS requires every expected node to pass without skip or deselection")
+
+
+def _validate_success_exit_codes(receipt: dict[str, Any]) -> None:
     if type(receipt["pytest_exit_code"]) is not int or receipt["pytest_exit_code"] != 0:
         raise ReceiptValidationError("PASS requires a zero pytest exit code")
     if type(receipt["collection_exit_code"]) is not int or receipt["collection_exit_code"] != 0:
         raise ReceiptValidationError("PASS requires a zero pytest collection exit code")
+
+
+def _validate_no_blockers_or_unrun(receipt: dict[str, Any]) -> None:
     if receipt["blockers"] != [] or receipt["not_run_node_ids"] != []:
         raise ReceiptValidationError("PASS cannot contain blockers or NOT RUN nodes")
 

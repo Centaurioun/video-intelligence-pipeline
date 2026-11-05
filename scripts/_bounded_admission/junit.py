@@ -5,6 +5,7 @@ import hashlib
 import json
 import re
 from pathlib import Path
+from typing import Any
 import xml.etree.ElementTree as ET
 
 from .contract import EXPECTED_NODE_IDS_SHA256, NODE_BASELINE_PATH, LOCK_PATH, SOURCE_PATHS, TEST_PATH, WORKFLOW, ReceiptValidationError
@@ -17,17 +18,28 @@ def _canonical_nodes(node_ids: list[str]) -> bytes:
 def load_expected_nodes(repo_root: Path) -> list[str]:
     path = repo_root / NODE_BASELINE_PATH
     try:
-        raw = path.read_bytes()
-        node_ids = json.loads(raw)
+        node_ids = _decode_expected_nodes(path)
     except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
         raise ReceiptValidationError("expected node baseline is missing or invalid") from exc
+    _validate_expected_node_population(node_ids)
+    _validate_expected_node_digest(node_ids)
+    return node_ids
+
+
+def _decode_expected_nodes(path: Path) -> Any:
+    return json.loads(path.read_bytes())
+
+
+def _validate_expected_node_population(node_ids: Any) -> None:
     if not isinstance(node_ids, list) or not node_ids or any(not isinstance(item, str) for item in node_ids):
         raise ReceiptValidationError("expected node baseline must be a nonempty string list")
     if node_ids != sorted(node_ids) or len(node_ids) != len(set(node_ids)):
         raise ReceiptValidationError("expected node baseline must be sorted and unique")
+
+
+def _validate_expected_node_digest(node_ids: list[str]) -> None:
     if hashlib.sha256(_canonical_nodes(node_ids)).hexdigest() != EXPECTED_NODE_IDS_SHA256:
         raise ReceiptValidationError("expected node baseline digest mismatch")
-    return node_ids
 
 
 def required_file_blockers(repo_root: Path) -> list[str]:

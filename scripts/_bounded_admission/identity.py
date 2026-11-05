@@ -74,10 +74,24 @@ def _pull_request_blockers(identity: dict[str, Any]) -> list[str]:
 
 
 def _merge_identity_blockers(identity: dict[str, Any]) -> list[str]:
-    blockers: list[str] = []
+    return _pr_merge_blockers(identity) + _checkout_identity_blockers(identity)
+
+
+def _pr_merge_blockers(identity: dict[str, Any]) -> list[str]:
+    blockers = _pr_endpoint_sha_blockers(identity)
+    blockers.extend(_merge_sha_blockers(identity))
+    return blockers
+
+
+def _pr_endpoint_sha_blockers(identity: dict[str, Any]) -> list[str]:
     if not _is_sha(identity["pr_source_head_sha"]) or not _is_sha(identity["pr_base_sha"]):
-        blockers.append("PR_SOURCE_OR_BASE_SHA_NOT_OBSERVED")
+        return ["PR_SOURCE_OR_BASE_SHA_NOT_OBSERVED"]
+    return []
+
+
+def _merge_sha_blockers(identity: dict[str, Any]) -> list[str]:
     merge_sha = identity["pr_merge_sha"]
+    blockers: list[str] = []
     if merge_sha is not None and not _is_sha(merge_sha):
         blockers.append("PR_MERGE_SHA_INVALID")
     if merge_sha is None:
@@ -86,9 +100,13 @@ def _merge_identity_blockers(identity: dict[str, Any]) -> list[str]:
         blockers.append("PR_MERGE_SHA_CHECKOUT_MISMATCH")
     if merge_sha == identity["pr_source_head_sha"]:
         blockers.append("PR_MERGE_SHA_CONFUSED_WITH_SOURCE_HEAD")
-    if os.environ.get("GITHUB_SHA") != identity["checkout_commit_sha"]:
-        blockers.append("CHECKOUT_SHA_MISMATCH")
     return blockers
+
+
+def _checkout_identity_blockers(identity: dict[str, Any]) -> list[str]:
+    if os.environ.get("GITHUB_SHA") != identity["checkout_commit_sha"]:
+        return ["CHECKOUT_SHA_MISMATCH"]
+    return []
 
 
 def _ancestry_blockers(repo_root: Path, identity: dict[str, Any]) -> list[str]:
