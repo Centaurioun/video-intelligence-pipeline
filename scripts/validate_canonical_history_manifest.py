@@ -178,16 +178,18 @@ def _safe_relative_path(value: Any, *, label: str) -> tuple[str, ...]:
     if not isinstance(value, str) or not value or "\\" in value or "\x00" in value:
         _fail(f"{label}: invalid relative path")
     path = PurePosixPath(value)
+    _validate_relative_parts(path, value, label)
+    if path.as_posix() != value:
+        _fail(f"{label}: non-canonical relative path {value!r}")
+    return path.parts
+
+
+def _validate_relative_parts(path: PurePosixPath, value: str, label: str) -> None:
     if path.is_absolute():
         _fail(f"{label}: unsafe relative path {value!r}")
     parts = path.parts
-    if not parts or ":" in parts[0]:
+    if not parts or ":" in parts[0] or any(part in {"", ".", ".."} for part in parts):
         _fail(f"{label}: unsafe relative path {value!r}")
-    if any(part in {"", ".", ".."} for part in parts):
-        _fail(f"{label}: unsafe relative path {value!r}")
-    if path.as_posix() != value:
-        _fail(f"{label}: non-canonical relative path {value!r}")
-    return parts
 
 
 def _run_git(repo_root: Path, *args: str) -> bytes:
@@ -247,7 +249,7 @@ def _tree_path_object(repo_root: Path, base_tree: str, path_value: Any, *, label
         is_final = index == len(parts) - 1
         if is_final:
             return _final_tree_object(mode, kind, object_id, label=label)
-        tree_oid = _child_tree_object(mode, kind, object_id, part=part, label=label)
+        tree_oid = _child_tree_object((mode, kind, object_id), part=part, label=label)
     _fail(f"{label}: empty path")
 
 
@@ -257,7 +259,8 @@ def _final_tree_object(mode: str, kind: str, object_id: str, *, label: str) -> t
     return kind, object_id
 
 
-def _child_tree_object(mode: str, kind: str, object_id: str, *, part: str, label: str) -> str:
+def _child_tree_object(entry: tuple[str, str, str], *, part: str, label: str) -> str:
+    mode, kind, object_id = entry
     if kind != "tree" or mode != "040000":
         _fail(f"{label}: non-tree or symlink path component: {part!r}")
     return object_id
@@ -278,15 +281,24 @@ def _reject_symlink_path(path: Path) -> None:
 
 
 def _validate_oracle_value(value: Any) -> list[str]:
+    _validate_oracle_shape(value)
+    _validate_oracle_identity(value)
+    return value
+
+
+def _validate_oracle_shape(value: Any) -> None:
     if not isinstance(value, list) or len(value) != EXPECTED_NODE_COUNT:
         _fail("independent oracle must be a 33-item JSON array")
     if any(not isinstance(item, str) or not item for item in value):
         _fail("independent oracle contains an invalid node ID")
+
+
+def _validate_oracle_identity(value: list[str]) -> None:
     if value != sorted(value) or len(value) != len(set(value)):
         _fail("independent oracle must be sorted and unique")
-    if hashlib.sha256(_canonical_json_bytes(value)).hexdigest() != EXPECTED_NODEIDS_SHA256:
+    actual_digest = hashlib.sha256(_canonical_json_bytes(value)).hexdigest()
+    if actual_digest != EXPECTED_NODEIDS_SHA256:
         _fail("independent oracle digest mismatch")
-    return value
 
 
 def _load_json(path: Path, *, label: str) -> Any:
@@ -386,13 +398,21 @@ def _ref_catalog_entry(index: int, item: Any) -> tuple[str, str, str]:
     label = f"ref catalog[{index}]"
     _assert_fields(item, {"name", "canonical_ref", "object_id"}, label=label)
     name, full_ref, oid = item["name"], item["canonical_ref"], item["object_id"]
+    _validate_ref_names(label, name, full_ref)
+    _validate_ref_oid(label, oid)
+    return name, full_ref, oid
+
+
+def _validate_ref_names(label: str, name: Any, full_ref: Any) -> None:
     if not isinstance(name, str) or not name or not isinstance(full_ref, str) or not full_ref:
         _fail(f"{label}: invalid ref names")
-    if not isinstance(oid, str) or not OID_RE.fullmatch(oid):
-        _fail(f"{label}: invalid object ID")
     if full_ref.startswith("-") or ".." in full_ref.split("/"):
         _fail(f"{label}: unsafe canonical ref")
-    return name, full_ref, oid
+
+
+def _validate_ref_oid(label: str, oid: Any) -> None:
+    if not isinstance(oid, str) or not OID_RE.fullmatch(oid):
+        _fail(f"{label}: invalid object ID")
 
 
 def _validate_node_requirements(node: dict[str, Any], node_id: str) -> None:
@@ -425,14 +445,20 @@ def _resolve_repo_root(repo_root: str | Path) -> Path:
 
 def _validate_manifest_header(manifest: Any) -> None:
     _assert_fields(manifest, ROOT_FIELDS, label="manifest")
+    _validate_manifest_identity(manifest)
+    _validate_manifest_oracle(manifest)
+
+
+def _validate_manifest_identity(manifest: dict[str, Any]) -> None:
     if manifest["schema_version"] != 1 or manifest["lane_id"] != "canonical-history":
         _fail("manifest schema or lane identity mismatch")
-    if manifest["owner_repository"] != OWNER_REPOSITORY:
-        _fail("manifest owner repository mismatch")
-    if manifest["canonical_base_sha"] != CANONICAL_BASE_SHA:
-        _fail("canonical base SHA mismatch")
+    if manifest["owner_repository"] != OWNER_REPOSITORY or manifest["canonical_base_sha"] != CANONICAL_BASE_SHA:
+        _fail("manifest owner repository or canonical base mismatch")
     if manifest["python_versions"] != [3.11, 3.14] or manifest["expected_node_count"] != EXPECTED_NODE_COUNT:
         _fail("manifest interpreter or expected node count mismatch")
+
+
+def _validate_manifest_oracle(manifest: dict[str, Any]) -> None:
     if manifest["expected_nodeids_sha256"] != EXPECTED_NODEIDS_SHA256 or manifest["oracle_path"] != ORACLE_PATH:
         _fail("manifest oracle identity mismatch")
     if manifest["oracle_provenance"] != ORACLE_PROVENANCE:
