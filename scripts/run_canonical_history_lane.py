@@ -19,6 +19,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from validate_canonical_history_manifest import (
     EXPECTED_NODE_COUNT,
     ManifestValidationError,
+    pull_request_event_identity,
     validate_execution_receipt,
     validate_manifest,
     pinned_node_ids,
@@ -210,6 +211,7 @@ def _metadata(root: Path, python_version: str) -> dict:
     checkout = _git(root, "rev-parse", "HEAD")
     dependencies = _dependency_inventory()
     dependency_bytes = (json.dumps(dependencies, separators=(",", ":")) + "\n").encode("utf-8")
+    pull_request_identity = pull_request_event_identity() or {}
     return {
         "repository": os.environ.get("GITHUB_REPOSITORY", "Centaurioun/video-intelligence-pipeline"),
         "canonical_base_sha": "bee314b92981b9ae7ea38d83fe2dbae120c474e4",
@@ -219,6 +221,11 @@ def _metadata(root: Path, python_version: str) -> dict:
         "pr_base_sha": os.environ.get("GITHUB_EVENT_PULL_REQUEST_BASE_SHA"),
         "pr_head_sha": os.environ.get("GITHUB_EVENT_PULL_REQUEST_HEAD_SHA"),
         "pr_merge_sha": os.environ.get("GITHUB_EVENT_PULL_REQUEST_MERGE_SHA"),
+        "pr_number": pull_request_identity.get("pr_number"),
+        "pr_base_repository": pull_request_identity.get("pr_base_repository"),
+        "pr_base_ref": pull_request_identity.get("pr_base_ref"),
+        "pr_head_repository": pull_request_identity.get("pr_head_repository"),
+        "pr_head_ref": pull_request_identity.get("pr_head_ref"),
         "workflow_path": WORKFLOW_PATH,
         "workflow_sha": _git(root, "rev-parse", f"{checkout}:{WORKFLOW_PATH}") if checkout else None,
         "run_id": os.environ.get("GITHUB_RUN_ID"),

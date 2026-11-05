@@ -19,6 +19,7 @@ SCRIPT_PATH = REPO_ROOT / "scripts" / "validate_canonical_history_manifest.py"
 MANIFEST_PATH = REPO_ROOT / "docs" / "testing" / "POST_MEGA17_CANONICAL_HISTORY_TEST_MANIFEST.json"
 ORACLE_PATH = REPO_ROOT / "tests" / "contracts" / "canonical_history_expected_nodeids.json"
 EXPECTED_ORACLE_SHA256 = "8248fbf704f0ebba5e877a26106ab9e8b77a9b7a92fd5695a7f4e2820002b016"
+EXPECTED_POST_TASK1_MAIN_SHA = "269cbaacfb8e5dfb1689025372c148c6b615aed8"
 WORKFLOW_PATH = REPO_ROOT / ".github" / "workflows" / "canonical-history-regressions.yml"
 GATE0_WORKFLOW_PATH = REPO_ROOT / ".github" / "workflows" / "gate0-broad-synthetic-regressions.yml"
 GATE2_WORKFLOW_PATH = REPO_ROOT / ".github" / "workflows" / "gate2-receipt-report-regressions.yml"
@@ -464,7 +465,8 @@ def test_execution_receipt_requires_exact_interpreter_bound_results(monkeypatch)
         "event_name": "workflow_dispatch",
         "candidate_sha": checkout_sha,
     }
-    assert validator.validate_execution_receipt(receipt, expected_python="3.14").disposition == "PASS"
+    result = validator.validate_execution_receipt(receipt, expected_python="3.14")
+    assert result.disposition == "PASS", result.blockers
 
     receipt["workflow_sha"] = "f" * 40
     _bind_workflow_blob(monkeypatch, validator, receipt["workflow_sha"])
@@ -532,6 +534,271 @@ def test_execution_receipt_rejects_stale_pr_and_unexecuted_nodes(monkeypatch) ->
     assert "PR merge checkout identity mismatch" in result.blockers
 
 
+def test_run_identity_accepts_exact_post_task1_main_base(tmp_path: Path, monkeypatch) -> None:
+    validator = _module()
+    root, head_sha, merge_sha, tree_sha = _synthetic_pr_merge(tmp_path)
+    _write_pull_request_event(tmp_path, _pull_request_event(head_sha), monkeypatch)
+    monkeypatch.setenv("GITHUB_EVENT_PULL_REQUEST_MERGE_SHA", merge_sha)
+    receipt = {
+        "event_name": "pull_request", "run_id": "1234",
+        "pr_number": 265,
+        "pr_base_repository": "Centaurioun/video-intelligence-pipeline", "pr_base_ref": "main",
+        "pr_base_sha": EXPECTED_POST_TASK1_MAIN_SHA,
+        "pr_head_repository": "Centaurioun/video-intelligence-pipeline",
+        "pr_head_ref": "codex/canonical-history-task2-20261105",
+        "pr_head_sha": head_sha, "candidate_sha": head_sha,
+        "pr_merge_sha": merge_sha, "checkout_sha": merge_sha, "checkout_tree_sha": tree_sha,
+    }
+
+    assert validator._validate_run_identity(receipt, root) == []
+
+
+def _pull_request_event(head_sha: str, *, base_sha: str = EXPECTED_POST_TASK1_MAIN_SHA) -> dict[str, Any]:
+    return {
+        "number": 265,
+        "pull_request": {
+            "base": {
+                "sha": base_sha,
+                "ref": "main",
+                "repo": {"full_name": "Centaurioun/video-intelligence-pipeline"},
+            },
+            "head": {
+                "sha": head_sha,
+                "ref": "codex/canonical-history-task2-20261105",
+                "repo": {"full_name": "Centaurioun/video-intelligence-pipeline"},
+            },
+        },
+    }
+
+
+def _write_pull_request_event(tmp_path: Path, payload: dict[str, Any], monkeypatch) -> None:
+    event_path = tmp_path / "pull_request_event.json"
+    event_path.write_text(json.dumps(payload), encoding="utf-8")
+    monkeypatch.setenv("GITHUB_EVENT_PATH", str(event_path))
+    monkeypatch.setenv("GITHUB_RUN_ID", "1234")
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        ("pr_number", 264),
+        ("pr_base_repository", "attacker/fork"),
+        ("pr_base_ref", "codex/canonical-history-task1-20261105"),
+        ("pr_head_repository", "attacker/fork"),
+        ("pr_head_ref", "attacker-branch"),
+    ],
+)
+def test_run_identity_rejects_forged_pull_request_context(
+    field: str, value: Any, tmp_path: Path, monkeypatch
+) -> None:
+    validator = _module()
+    head_sha = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=REPO_ROOT, text=True).strip()
+    _write_pull_request_event(tmp_path, _pull_request_event(head_sha), monkeypatch)
+    receipt = {
+        "event_name": "pull_request",
+        "run_id": "1234",
+        "pr_number": 265,
+        "pr_base_repository": "Centaurioun/video-intelligence-pipeline",
+        "pr_base_ref": "main",
+        "pr_base_sha": EXPECTED_POST_TASK1_MAIN_SHA,
+        "pr_head_repository": "Centaurioun/video-intelligence-pipeline",
+        "pr_head_ref": "codex/canonical-history-task2-20261105",
+        "pr_head_sha": head_sha,
+        "candidate_sha": head_sha,
+        "pr_merge_sha": head_sha,
+        "checkout_sha": head_sha,
+    }
+    receipt[field] = value
+
+    blockers = validator._validate_run_identity(receipt, REPO_ROOT)
+
+    assert "pull_request receipt differs from GitHub event identity" in blockers
+
+
+def _synthetic_pr_merge(tmp_path: Path, *, reverse_parents: bool = False) -> tuple[Path, str, str, str]:
+    root = tmp_path / ("pr-merge-reversed" if reverse_parents else "pr-merge")
+    root.mkdir()
+    subprocess.run(["git", "init", "--quiet", str(root)], check=True, capture_output=True)
+    for revision in (EXPECTED_POST_TASK1_MAIN_SHA, "5acfc076287555d669de7da9ccb044d48c132301"):
+        subprocess.run(
+            ["git", "-C", str(root), "fetch", "--quiet", "--no-tags", str(REPO_ROOT), revision],
+            check=True,
+            capture_output=True,
+        )
+    head_sha = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=REPO_ROOT, text=True).strip()
+    subprocess.run(
+        ["git", "-C", str(root), "fetch", "--quiet", "--no-tags", str(REPO_ROOT), head_sha],
+        check=True,
+        capture_output=True,
+    )
+    subprocess.run(["git", "-C", str(root), "config", "user.name", "Receipt Fixture"], check=True)
+    subprocess.run(["git", "-C", str(root), "config", "user.email", "receipt-fixture@example.invalid"], check=True)
+    tree_sha = subprocess.check_output(["git", "-C", str(root), "rev-parse", f"{head_sha}^{{tree}}"], text=True).strip()
+    parents = (head_sha, EXPECTED_POST_TASK1_MAIN_SHA) if reverse_parents else (EXPECTED_POST_TASK1_MAIN_SHA, head_sha)
+    merge_sha = subprocess.check_output(
+        ["git", "-C", str(root), "commit-tree", tree_sha, "-p", parents[0], "-p", parents[1], "-m", "synthetic pull request merge"],
+        text=True,
+        env={**os.environ, "GIT_AUTHOR_NAME": "Receipt Fixture", "GIT_AUTHOR_EMAIL": "receipt-fixture@example.invalid", "GIT_COMMITTER_NAME": "Receipt Fixture", "GIT_COMMITTER_EMAIL": "receipt-fixture@example.invalid"},
+    ).strip()
+    return root, head_sha, merge_sha, tree_sha
+
+
+@pytest.mark.parametrize("reverse_parents", [False, True])
+def test_run_identity_checks_actual_pull_request_merge_parents(
+    reverse_parents: bool, tmp_path: Path, monkeypatch
+) -> None:
+    validator = _module()
+    root, head_sha, merge_sha, tree_sha = _synthetic_pr_merge(tmp_path, reverse_parents=reverse_parents)
+    _write_pull_request_event(tmp_path, _pull_request_event(head_sha), monkeypatch)
+    monkeypatch.setenv("GITHUB_EVENT_PULL_REQUEST_MERGE_SHA", merge_sha)
+    receipt = {
+        "event_name": "pull_request",
+        "run_id": "1234",
+        "pr_number": 265,
+        "pr_base_repository": "Centaurioun/video-intelligence-pipeline",
+        "pr_base_ref": "main",
+        "pr_base_sha": EXPECTED_POST_TASK1_MAIN_SHA,
+        "pr_head_repository": "Centaurioun/video-intelligence-pipeline",
+        "pr_head_ref": "codex/canonical-history-task2-20261105",
+        "pr_head_sha": head_sha,
+        "candidate_sha": head_sha,
+        "pr_merge_sha": merge_sha,
+        "checkout_sha": merge_sha,
+        "checkout_tree_sha": tree_sha,
+    }
+
+    blockers = validator._validate_run_identity(receipt, root)
+
+    if reverse_parents:
+        assert "PR merge commit parents do not match base and head" in blockers
+    else:
+        assert blockers == []
+
+
+def test_run_identity_rejects_reused_stale_base_receipt(tmp_path: Path, monkeypatch) -> None:
+    validator = _module()
+    root, head_sha, merge_sha, tree_sha = _synthetic_pr_merge(tmp_path)
+    old_base = "5acfc076287555d669de7da9ccb044d48c132301"
+    _write_pull_request_event(tmp_path, _pull_request_event(head_sha, base_sha=old_base), monkeypatch)
+    monkeypatch.setenv("GITHUB_EVENT_PULL_REQUEST_MERGE_SHA", merge_sha)
+    receipt = {
+        "event_name": "pull_request", "run_id": "1234",
+        "pr_number": 265,
+        "pr_base_repository": "Centaurioun/video-intelligence-pipeline", "pr_base_ref": "main",
+        "pr_base_sha": old_base,
+        "pr_head_repository": "Centaurioun/video-intelligence-pipeline",
+        "pr_head_ref": "codex/canonical-history-task2-20261105",
+        "pr_head_sha": head_sha, "candidate_sha": head_sha,
+        "pr_merge_sha": merge_sha, "checkout_sha": merge_sha, "checkout_tree_sha": tree_sha,
+    }
+
+    blockers = validator._validate_run_identity(receipt, root)
+
+    assert "stale or mismatched PR base SHA" in blockers
+
+
+@pytest.mark.parametrize(
+    ("field", "value", "expected_blocker"),
+    [
+        ("checkout_sha", "5acfc076287555d669de7da9ccb044d48c132301", "PR merge checkout identity mismatch"),
+        ("checkout_tree_sha", "f" * 40, "PR merge checkout tree identity mismatch"),
+    ],
+)
+def test_run_identity_rejects_wrong_checkout_identity(
+    field: str, value: str, expected_blocker: str, tmp_path: Path, monkeypatch
+) -> None:
+    validator = _module()
+    root, head_sha, merge_sha, tree_sha = _synthetic_pr_merge(tmp_path)
+    _write_pull_request_event(tmp_path, _pull_request_event(head_sha), monkeypatch)
+    monkeypatch.setenv("GITHUB_EVENT_PULL_REQUEST_MERGE_SHA", merge_sha)
+    receipt = {
+        "event_name": "pull_request", "run_id": "1234",
+        "pr_number": 265,
+        "pr_base_repository": "Centaurioun/video-intelligence-pipeline", "pr_base_ref": "main",
+        "pr_base_sha": EXPECTED_POST_TASK1_MAIN_SHA,
+        "pr_head_repository": "Centaurioun/video-intelligence-pipeline",
+        "pr_head_ref": "codex/canonical-history-task2-20261105",
+        "pr_head_sha": head_sha, "candidate_sha": head_sha,
+        "pr_merge_sha": merge_sha, "checkout_sha": merge_sha, "checkout_tree_sha": tree_sha,
+    }
+    receipt[field] = value
+
+    blockers = validator._validate_run_identity(receipt, root)
+
+    assert expected_blocker in blockers
+
+
+def test_run_identity_rejects_reused_workflow_run_id(tmp_path: Path, monkeypatch) -> None:
+    validator = _module()
+    root, head_sha, merge_sha, tree_sha = _synthetic_pr_merge(tmp_path)
+    _write_pull_request_event(tmp_path, _pull_request_event(head_sha), monkeypatch)
+    monkeypatch.setenv("GITHUB_EVENT_PULL_REQUEST_MERGE_SHA", merge_sha)
+    monkeypatch.setenv("GITHUB_RUN_ID", "9876")
+    receipt = {
+        "event_name": "pull_request", "run_id": "1234",
+        "pr_number": 265,
+        "pr_base_repository": "Centaurioun/video-intelligence-pipeline", "pr_base_ref": "main",
+        "pr_base_sha": EXPECTED_POST_TASK1_MAIN_SHA,
+        "pr_head_repository": "Centaurioun/video-intelligence-pipeline",
+        "pr_head_ref": "codex/canonical-history-task2-20261105",
+        "pr_head_sha": head_sha, "candidate_sha": head_sha,
+        "pr_merge_sha": merge_sha, "checkout_sha": merge_sha, "checkout_tree_sha": tree_sha,
+    }
+
+    blockers = validator._validate_run_identity(receipt, root)
+
+    assert "receipt run ID does not match current GitHub run" in blockers
+
+
+@pytest.mark.parametrize("field", ["pr_base_sha", "pr_merge_sha"])
+def test_run_identity_blocks_non_string_object_ids_without_crashing(
+    field: str, tmp_path: Path, monkeypatch
+) -> None:
+    validator = _module()
+    root, head_sha, merge_sha, tree_sha = _synthetic_pr_merge(tmp_path)
+    _write_pull_request_event(tmp_path, _pull_request_event(head_sha), monkeypatch)
+    monkeypatch.setenv("GITHUB_EVENT_PULL_REQUEST_MERGE_SHA", merge_sha)
+    receipt = {
+        "event_name": "pull_request", "run_id": "1234",
+        "pr_number": 265,
+        "pr_base_repository": "Centaurioun/video-intelligence-pipeline", "pr_base_ref": "main",
+        "pr_base_sha": EXPECTED_POST_TASK1_MAIN_SHA,
+        "pr_head_repository": "Centaurioun/video-intelligence-pipeline",
+        "pr_head_ref": "codex/canonical-history-task2-20261105",
+        "pr_head_sha": head_sha, "candidate_sha": head_sha,
+        "pr_merge_sha": merge_sha, "checkout_sha": merge_sha, "checkout_tree_sha": tree_sha,
+    }
+    receipt[field] = 7
+
+    blockers = validator._validate_run_identity(receipt, root)
+
+    assert f"{field} missing or malformed" in blockers
+
+
+def test_runner_receipt_copies_github_pull_request_identity(tmp_path: Path, monkeypatch) -> None:
+    runner = _runner_module()
+    head_sha = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=REPO_ROOT, text=True).strip()
+    merge_sha = "d" * 40
+    _write_pull_request_event(tmp_path, _pull_request_event(head_sha), monkeypatch)
+    monkeypatch.setenv("GITHUB_REPOSITORY", "Centaurioun/video-intelligence-pipeline")
+    monkeypatch.setenv("GITHUB_EVENT_NAME", "pull_request")
+    monkeypatch.setenv("GITHUB_EVENT_PULL_REQUEST_BASE_SHA", EXPECTED_POST_TASK1_MAIN_SHA)
+    monkeypatch.setenv("GITHUB_EVENT_PULL_REQUEST_HEAD_SHA", head_sha)
+    monkeypatch.setenv("GITHUB_EVENT_PULL_REQUEST_MERGE_SHA", merge_sha)
+    monkeypatch.setattr(runner, "_github_job_id", lambda: "5678")
+
+    receipt = runner._metadata(REPO_ROOT, "3.11.15")
+
+    assert receipt["pr_number"] == 265
+    assert receipt["pr_base_repository"] == "Centaurioun/video-intelligence-pipeline"
+    assert receipt["pr_base_ref"] == "main"
+    assert receipt["pr_base_sha"] == EXPECTED_POST_TASK1_MAIN_SHA
+    assert receipt["pr_head_repository"] == "Centaurioun/video-intelligence-pipeline"
+    assert receipt["pr_head_ref"] == "codex/canonical-history-task2-20261105"
+    assert receipt["pr_head_sha"] == head_sha
+    assert receipt["pr_merge_sha"] == merge_sha
+
+
 def test_execution_receipt_rejects_missing_or_duplicate_node_ids() -> None:
     validator = _module()
     expected = _oracle_node_ids()
@@ -561,7 +828,7 @@ def test_execution_receipt_rejects_missing_receipt_and_pr_head_mismatch(monkeypa
         "run_id": "1234", "job_id": "5678", "failures": 0, "errors": 0, "skips": 0,
         "deselected": 0, "executed_count": 33, "pytest_exit_code": 0, "junit_present": True,
         "junit_consistent": True, "collection_error": False, "runner_started": True,
-        "event_name": "pull_request", "pr_base_sha": "5acfc076287555d669de7da9ccb044d48c132301",
+        "event_name": "pull_request", "pr_base_sha": EXPECTED_POST_TASK1_MAIN_SHA,
         "pr_head_sha": "a" * 40, "candidate_sha": "b" * 40, "pr_merge_sha": "c" * 40,
     }
     result = validator.validate_execution_receipt(receipt, expected_python="3.11")
