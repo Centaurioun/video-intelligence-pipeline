@@ -134,69 +134,141 @@ def _validate_python_version(receipt: dict[str, Any], expected_python: str) -> l
 
 
 def _validate_digest_formats(receipt: dict[str, Any]) -> list[str]:
-    blockers: list[str] = []
-    for field in ("workflow_sha", "checkout_sha", "checkout_tree_sha"):
-        value = receipt.get(field)
-        if not isinstance(value, str) or re.fullmatch(r"[0-9a-f]{40}", value) is None:
-            blockers.append(f"{field} missing or malformed")
-    for field in ("manifest_sha256", "oracle_sha256", "lockfile_sha256"):
-        value = receipt.get(field)
-        if not isinstance(value, str) or re.fullmatch(r"[0-9a-f]{64}", value) is None:
-            blockers.append(f"{field} missing or malformed")
+    return _invalid_digest_fields(
+        receipt,
+        ("workflow_sha", "checkout_sha", "checkout_tree_sha"),
+        40,
+    ) + _invalid_digest_fields(
+        receipt,
+        ("manifest_sha256", "oracle_sha256", "lockfile_sha256"),
+        64,
+    )
 
+
+def _invalid_digest_fields(receipt: dict[str, Any], fields: tuple[str, ...], length: int) -> list[str]:
+    return [
+        f"{field} missing or malformed"
+        for field in fields
+        if not _is_hex_digest(receipt.get(field), length)
+    ]
+
+
+def _is_hex_digest(value: Any, length: int) -> bool:
+    return isinstance(value, str) and re.fullmatch(rf"[0-9a-f]{{{length}}}", value) is not None
+
+
+def _dependency_inventory_shape_error(dependencies: Any) -> str | None:
+    error = "installed dependency inventory missing, duplicated, or unsorted"
+    if not isinstance(dependencies, list):
+        return error
+    if any(not isinstance(item, str) for item in dependencies):
+        return error
+    if dependencies != sorted(set(dependencies)):
+        return error
+    return None
+
+
+def _dependency_consistency_blockers(receipt: dict[str, Any], dependencies: list[str]) -> list[str]:
+    blockers: list[str] = []
+    dependency_bytes = (json.dumps(dependencies, separators=(",", ":")) + "\n").encode("utf-8")
+    if hashlib.sha256(dependency_bytes).hexdigest() != receipt.get("installed_dependencies_sha256"):
+        blockers.append("installed dependency inventory digest mismatch")
+    versions = {
+        item.partition("==")[0]: item.partition("==")[2]
+        for item in dependencies
+        if "==" in item
+    }
+    blockers.extend(_missing_required_dependencies(versions))
+    if versions.get("pytest") and receipt.get("pytest_version") != f"pytest {versions['pytest']}":
+        blockers.append("pytest version and installed dependency inventory disagree")
     return blockers
 
 
-def _validate_dependency_inventory(receipt: dict[str, Any]) -> list[str]:
-    blockers: list[str] = []
-    dependencies = receipt.get("installed_dependencies")
-    if not isinstance(dependencies, list) or any(not isinstance(item, str) for item in dependencies):
-        blockers.append("installed dependency inventory missing, duplicated, or unsorted")
-    else:
-        if dependencies != sorted(set(dependencies)):
-            blockers.append("installed dependency inventory missing, duplicated, or unsorted")
-        dependency_bytes = (json.dumps(dependencies, separators=(",", ":")) + "\n").encode("utf-8")
-        if hashlib.sha256(dependency_bytes).hexdigest() != receipt.get("installed_dependencies_sha256"):
-            blockers.append("installed dependency inventory digest mismatch")
-        versions = {item.partition("==")[0]: item.partition("==")[2] for item in dependencies if "==" in item}
-        for name in ("pytest", "jsonschema", "numpy", "pillow"):
-            if not versions.get(name):
-                blockers.append(f"installed dependency missing: {name}")
-        if versions.get("pytest") and receipt.get("pytest_version") != f"pytest {versions['pytest']}":
-            blockers.append("pytest version and installed dependency inventory disagree")
-    installed_digest = receipt.get("installed_dependencies_sha256")
-    if not isinstance(installed_digest, str) or re.fullmatch(r"[0-9a-f]{64}", installed_digest) is None:
-        blockers.append("installed dependency digest missing or malformed")
+def _missing_required_dependencies(versions: dict[str, str]) -> list[str]:
+    required = ("pytest", "jsonschema", "numpy", "pillow")
+    return [f"installed dependency missing: {name}" for name in required if not versions.get(name)]
 
+
+def _dependency_digest_format_error(receipt: dict[str, Any]) -> str | None:
+    if not _is_hex_digest(receipt.get("installed_dependencies_sha256"), 64):
+        return "installed dependency digest missing or malformed"
+    return None
+
+
+def _validate_dependency_inventory(receipt: dict[str, Any]) -> list[str]:
+    dependencies = receipt.get("installed_dependencies")
+    shape_error = _dependency_inventory_shape_error(dependencies)
+    blockers = [shape_error] if shape_error else _dependency_consistency_blockers(receipt, dependencies)
+    digest_error = _dependency_digest_format_error(receipt)
+    if digest_error:
+        blockers.append(digest_error)
     return blockers
 
 
 def _validate_execution_evidence(receipt: dict[str, Any], expected_nodeids: list[str]) -> list[str]:
+    return (
+        _validate_run_id_fields(receipt)
+        + _validate_run_configuration(receipt)
+        + _validate_node_results(receipt, expected_nodeids)
+        + _validate_runner_state(receipt)
+        + _validate_zero_test_counts(receipt)
+        + _validate_execution_counts(receipt)
+    )
+
+
+def _validate_run_id_fields(receipt: dict[str, Any]) -> list[str]:
     blockers: list[str] = []
     for field in ("run_id", "job_id"):
         if not isinstance(receipt.get(field), str) or re.fullmatch(r"[0-9]+", receipt[field]) is None:
             blockers.append(f"{field} missing")
+
+    return blockers
+
+
+def _validate_run_configuration(receipt: dict[str, Any]) -> list[str]:
+    blockers: list[str] = []
     if not isinstance(receipt.get("pytest_version"), str) or not receipt["pytest_version"].startswith("pytest "):
         blockers.append("pytest version missing")
     if receipt.get("event_name") not in {"pull_request", "workflow_dispatch"}:
         blockers.append("run does not belong to an authorized workflow event")
+
+    return blockers
+
+
+def _validate_node_results(receipt: dict[str, Any], expected_nodeids: list[str]) -> list[str]:
     results = receipt.get("node_results")
-    if (
-        not isinstance(results, dict)
-        or set(results) != set(expected_nodeids)
-        or any(value != "PASS" for value in results.values())
-    ):
-        blockers.append("node-level execution results mismatch or contain non-PASS result")
+    if not isinstance(results, dict):
+        return ["node-level execution results mismatch or contain non-PASS result"]
+    if set(results) != set(expected_nodeids):
+        return ["node-level execution results mismatch or contain non-PASS result"]
+    if any(value != "PASS" for value in results.values()):
+        return ["node-level execution results mismatch or contain non-PASS result"]
+    return []
+
+
+def _validate_runner_state(receipt: dict[str, Any]) -> list[str]:
+    blockers: list[str] = []
     if receipt.get("collection_error") is not False or receipt.get("runner_started") is not True:
         blockers.append("collection error or runner did not start")
     if receipt.get("junit_present") is not True or receipt.get("junit_consistent") is not True:
         blockers.append("JUnit evidence missing or inconsistent")
+
+    return blockers
+
+
+def _validate_zero_test_counts(receipt: dict[str, Any]) -> list[str]:
+    blockers: list[str] = []
     for field in ("failures", "errors", "skips", "deselected"):
         if receipt.get(field) != 0:
             blockers.append(f"{field} is not zero")
+
+    return blockers
+
+
+def _validate_execution_counts(receipt: dict[str, Any]) -> list[str]:
+    blockers: list[str] = []
     if receipt.get("pytest_exit_code") != 0 or receipt.get("executed_count") != EXPECTED_NODE_COUNT:
         blockers.append("pytest did not execute all 33 nodes successfully")
-
     return blockers
 
 

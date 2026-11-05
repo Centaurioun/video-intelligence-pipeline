@@ -12,6 +12,7 @@ import sys
 import tempfile
 import urllib.request
 import xml.etree.ElementTree as ET
+from dataclasses import dataclass
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -25,6 +26,32 @@ from validate_canonical_history_manifest import (
 
 
 WORKFLOW_PATH = ".github/workflows/canonical-history-regressions.yml"
+
+
+@dataclass(frozen=True)
+class _ReceiptPaths:
+    junit: Path
+    receipt: Path
+
+
+@dataclass(frozen=True)
+class _ParsedJUnitCases:
+    results: dict[str, str]
+    failures: int
+    errors: int
+    skips: int
+    duplicate_cases: bool
+    testcase_count: int
+
+
+@dataclass
+class _SelectedTests:
+    root: Path
+    node_ids: list[str]
+    execution_json: Path
+    junit_path: Path
+    env: dict[str, str]
+    receipt: dict
 
 
 def _sha256(path: Path) -> str | None:
@@ -105,11 +132,13 @@ def _matching_in_progress_job_ids(payload: dict, job_name: str) -> list[int | st
     ]
 
 
-def _parse_junit_cases(root: ET.Element) -> tuple[dict[str, str], int, int, int, bool]:
+def _parse_junit_cases(root: ET.Element) -> _ParsedJUnitCases:
     cases: dict[str, str] = {}
     duplicate = False
+    testcase_count = 0
     failures = errors = skips = 0
     for case in root.iter("testcase"):
+        testcase_count += 1
         node_id = _junit_node_id(case)
         if node_id in cases:
             duplicate = True
@@ -120,7 +149,7 @@ def _parse_junit_cases(root: ET.Element) -> tuple[dict[str, str], int, int, int,
         errors += case_errors
         skips += case_skips
         cases[node_id] = _junit_case_status(case_errors, case_failures, case_skips)
-    return cases, failures, errors, skips, duplicate
+    return _ParsedJUnitCases(cases, failures, errors, skips, duplicate, testcase_count)
 
 
 def _junit_node_id(case: ET.Element) -> str:
@@ -151,21 +180,15 @@ def _declared_junit_summaries(root: ET.Element) -> dict[str, int | None]:
 
 
 def _junit_summary_is_consistent(
-    root: ET.Element,
-    cases: dict[str, str],
-    failures: int,
-    errors: int,
-    skips: int,
+    parsed: _ParsedJUnitCases,
     declared: dict[str, int | None],
-    duplicate: bool,
 ) -> bool:
-    testcase_count = len(list(root.iter("testcase")))
     return (
-        declared["tests"] == testcase_count == len(cases) == EXPECTED_NODE_COUNT
-        and declared["failures"] == failures
-        and declared["errors"] == errors
-        and declared["skipped"] == skips
-        and not duplicate
+        declared["tests"] == parsed.testcase_count == len(parsed.results) == EXPECTED_NODE_COUNT
+        and declared["failures"] == parsed.failures
+        and declared["errors"] == parsed.errors
+        and declared["skipped"] == parsed.skips
+        and not parsed.duplicate_cases
     )
 
 
@@ -176,13 +199,11 @@ def _parse_junit(path: Path) -> tuple[bool, dict[str, str], int, int, int, bool]
         root = ET.parse(path).getroot()
     except (ET.ParseError, OSError):
         return False, {}, 0, 0, 0, False
-    cases, failures, errors, skips, duplicate = _parse_junit_cases(root)
+    parsed = _parse_junit_cases(root)
     declared = _declared_junit_summaries(root)
     # Pytest emits one testsuite root; reject malformed/missing summary metadata and duplicates.
-    summary_consistent = _junit_summary_is_consistent(
-        root, cases, failures, errors, skips, declared, duplicate
-    )
-    return True, cases, failures, errors, skips, summary_consistent
+    summary_consistent = _junit_summary_is_consistent(parsed, declared)
+    return True, parsed.results, parsed.failures, parsed.errors, parsed.skips, summary_consistent
 
 
 def _metadata(root: Path, python_version: str) -> dict:
@@ -229,14 +250,13 @@ def _write_blocked_before_tests(
     receipt: dict,
     node_ids: list[str],
     blocker: str,
-    junit_path: Path,
-    receipt_path: Path,
+    outputs: _ReceiptPaths,
 ) -> int:
     receipt["expected_nodeids"] = node_ids
     receipt["blockers"] = [blocker]
-    _write_empty_junit(junit_path, blocker)
-    receipt_path.parent.mkdir(parents=True, exist_ok=True)
-    receipt_path.write_text(json.dumps(receipt, indent=2) + "\n", encoding="utf-8")
+    _write_empty_junit(outputs.junit, blocker)
+    outputs.receipt.parent.mkdir(parents=True, exist_ok=True)
+    outputs.receipt.write_text(json.dumps(receipt, indent=2) + "\n", encoding="utf-8")
     return 2
 
 
@@ -249,25 +269,18 @@ def _pytest_version(root: Path) -> subprocess.CompletedProcess:
     )
 
 
-def _run_selected_nodes(
-    root: Path,
-    node_ids: list[str],
-    execution_json: Path,
-    junit_path: Path,
-    env: dict[str, str],
-    receipt: dict,
-) -> None:
+def _run_selected_nodes(execution: _SelectedTests) -> None:
     with tempfile.TemporaryDirectory(prefix="canonical-history-") as temp_dir:
         temp_junit = Path(temp_dir) / "canonical-history-junit.xml"
         args = [
             sys.executable, "-m", "pytest", "-q", "--import-mode=importlib",
-            f"--junitxml={temp_junit}", "-p", "canonical_history_pytest_plugin", *node_ids,
+            f"--junitxml={temp_junit}", "-p", "canonical_history_pytest_plugin", *execution.node_ids,
         ]
-        receipt["runner_started"] = True
-        result = subprocess.run(args, cwd=root, env=env, check=False)
-        receipt["pytest_exit_code"] = result.returncode
-        _copy_or_explain_junit(temp_junit, junit_path)
-        _merge_execution_results(execution_json, receipt)
+        execution.receipt["runner_started"] = True
+        result = subprocess.run(args, cwd=execution.root, env=execution.env, check=False)
+        execution.receipt["pytest_exit_code"] = result.returncode
+        _copy_or_explain_junit(temp_junit, execution.junit_path)
+        _merge_execution_results(execution.execution_json, execution.receipt)
 
 
 def _copy_or_explain_junit(temp_junit: Path, junit_path: Path) -> None:
@@ -314,6 +327,7 @@ def execute(root: Path, manifest: Path, junit_path: Path, receipt_path: Path) ->
     python_version = ".".join(map(str, sys.version_info[:3]))
     metadata = _metadata(root, python_version)
     receipt = _new_receipt(metadata)
+    outputs = _ReceiptPaths(junit_path, receipt_path)
     try:
         node_ids = validate_manifest(manifest, root)
     except ManifestValidationError as exc:
@@ -321,8 +335,7 @@ def execute(root: Path, manifest: Path, junit_path: Path, receipt_path: Path) ->
             receipt,
             pinned_node_ids(),
             f"manifest/dependency preflight failed: {exc}",
-            junit_path,
-            receipt_path,
+            outputs,
         )
     receipt["expected_nodeids"] = node_ids
 
@@ -331,21 +344,21 @@ def execute(root: Path, manifest: Path, junit_path: Path, receipt_path: Path) ->
             receipt,
             node_ids,
             "test dependency installation did not succeed; pytest was not invoked",
-            junit_path,
-            receipt_path,
+            outputs,
         )
 
     version = _pytest_version(root)
     receipt["pytest_version"] = version.stdout.strip() if version.returncode == 0 else None
     if version.returncode != 0:
         return _write_blocked_before_tests(
-            receipt, node_ids, "pytest unavailable; pytest was not invoked", junit_path, receipt_path
+            receipt, node_ids, "pytest unavailable; pytest was not invoked", outputs
         )
     execution_json = receipt_path.with_name("canonical-history-execution.json")
     env = os.environ.copy()
     env["CANONICAL_HISTORY_EXECUTION_JSON"] = str(execution_json)
     env["PYTHONPATH"] = os.pathsep.join(["src", "experiments", "scripts", env.get("PYTHONPATH", "")]).rstrip(os.pathsep)
-    _run_selected_nodes(root, node_ids, execution_json, junit_path, env, receipt)
+    execution = _SelectedTests(root, node_ids, execution_json, junit_path, env, receipt)
+    _run_selected_nodes(execution)
     _record_junit_validation(junit_path, receipt)
     return _finish_receipt(
         receipt,

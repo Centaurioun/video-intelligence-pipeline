@@ -6,22 +6,33 @@ import os
 from pathlib import Path
 
 
-def _result_for_report(report) -> str | None:
-    if report.when == "call":
-        if report.passed:
-            return "PASS"
-        if report.skipped:
-            return "SKIP"
-        return "FAIL"
-    if report.when == "setup":
-        if report.failed:
-            return "ERROR"
-        if report.skipped:
-            return "SKIP"
-        return None
-    if report.when == "teardown" and report.failed:
+def _call_report_result(report) -> str:
+    if report.passed:
+        return "PASS"
+    return "SKIP" if report.skipped else "FAIL"
+
+
+def _setup_report_result(report) -> str | None:
+    if report.failed:
         return "ERROR"
+    if report.skipped:
+        return "SKIP"
     return None
+
+
+def _teardown_report_result(report) -> str | None:
+    return "ERROR" if report.failed else None
+
+
+def _result_for_report(report) -> str | None:
+    result_for_phase = {
+        "call": _call_report_result,
+        "setup": _setup_report_result,
+        "teardown": _teardown_report_result,
+    }.get(report.when)
+    if result_for_phase is None:
+        return None
+    return result_for_phase(report)
 
 
 class CanonicalHistoryPlugin:
