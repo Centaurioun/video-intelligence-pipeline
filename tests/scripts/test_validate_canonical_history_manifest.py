@@ -7,6 +7,7 @@ import json
 import subprocess
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -49,6 +50,16 @@ def _bind_workflow_blob(monkeypatch, validator, blob: str) -> None:
 def _runner_module():
     path = REPO_ROOT / "scripts" / "run_canonical_history_lane.py"
     spec = importlib.util.spec_from_file_location("canonical_history_lane_runner", path)
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+def _plugin_module():
+    path = REPO_ROOT / "scripts" / "canonical_history_pytest_plugin.py"
+    spec = importlib.util.spec_from_file_location("canonical_history_pytest_plugin_under_test", path)
     assert spec is not None and spec.loader is not None
     module = importlib.util.module_from_spec(spec)
     sys.modules[spec.name] = module
@@ -372,6 +383,8 @@ def test_execution_receipt_requires_exact_interpreter_bound_results(monkeypatch)
         ("collection_error", True),
         ("runner_started", False),
         ("executed_count", 32),
+        ("run_id", None),
+        ("installed_dependencies", [item for item in receipt["installed_dependencies"] if not item.startswith("pillow==")]),
     ):
         invalid = {**receipt, field: value}
         assert validator.validate_execution_receipt(invalid, expected_python="3.14").disposition != "PASS", field
@@ -460,6 +473,104 @@ def test_runner_writes_blocked_receipt_and_junit_before_pytest_on_dependency_fai
     assert "pytest was not invoked" in payload["blockers"][0]
     assert junit.is_file()
     assert ET_parse(junit).get("tests") == "0"
+
+
+def test_runner_keeps_failed_pytest_execution_blocked(tmp_path: Path, monkeypatch) -> None:
+    runner = _runner_module()
+    original_run = subprocess.run
+
+    def run(args, *positional, **options):
+        if args[:3] == [sys.executable, "-m", "pytest"] and "--version" in args:
+            return subprocess.CompletedProcess(args, 0, stdout="pytest 8.3.3\n", stderr="")
+        if args[:3] == [sys.executable, "-m", "pytest"]:
+            return subprocess.CompletedProcess(args, 1, stdout="", stderr="test failure")
+        return original_run(args, *positional, **options)
+
+    monkeypatch.setattr(runner.subprocess, "run", run)
+    monkeypatch.setenv("CANONICAL_HISTORY_INSTALL_OUTCOME", "success")
+    junit = tmp_path / "failed-run" / "canonical-history-junit.xml"
+    receipt_path = tmp_path / "failed-run" / "canonical-history-receipt.json"
+
+    status = runner.execute(REPO_ROOT, MANIFEST_PATH, junit, receipt_path)
+
+    receipt = json.loads(receipt_path.read_text(encoding="utf-8"))
+    assert status != 0
+    assert receipt["expected_nodeids"] == _oracle_node_ids()
+    assert receipt["runner_started"] is True
+    assert receipt["pytest_exit_code"] == 1
+    assert receipt["disposition"] == "BLOCKED"
+    assert receipt["junit_consistent"] is False
+
+
+def test_pytest_plugin_preserves_collection_and_phase_failures() -> None:
+    plugin = _plugin_module().CanonicalHistoryPlugin()
+    node_id = "tests/example.py::test_example"
+    plugin.pytest_collection_finish(SimpleNamespace(items=[SimpleNamespace(nodeid=node_id)]))
+    plugin.pytest_deselected([object(), object()])
+    plugin.pytest_collectreport(SimpleNamespace(failed=True))
+
+    reports = (
+        SimpleNamespace(nodeid=node_id, when="call", passed=True, skipped=False, failed=False),
+        SimpleNamespace(nodeid=node_id, when="teardown", passed=False, skipped=False, failed=True),
+    )
+    for report in reports:
+        plugin.pytest_runtest_logreport(report)
+
+    assert plugin.collected == [node_id]
+    assert plugin.results == {node_id: "ERROR"}
+    assert plugin.deselected == 2
+    assert plugin.collection_error is True
+
+
+@pytest.mark.parametrize(
+    ("phase", "passed", "skipped", "failed", "expected"),
+    (
+        ("call", True, False, False, "PASS"),
+        ("call", False, True, False, "SKIP"),
+        ("call", False, False, True, "FAIL"),
+        ("setup", False, True, False, "SKIP"),
+        ("setup", False, False, True, "ERROR"),
+        ("teardown", False, False, True, "ERROR"),
+    ),
+)
+def test_pytest_plugin_maps_each_report_phase_to_its_outcome(
+    phase: str, passed: bool, skipped: bool, failed: bool, expected: str
+) -> None:
+    plugin = _plugin_module().CanonicalHistoryPlugin()
+    node_id = "tests/example.py::test_example"
+
+    plugin.pytest_runtest_logreport(
+        SimpleNamespace(nodeid=node_id, when=phase, passed=passed, skipped=skipped, failed=failed)
+    )
+
+    assert plugin.results == {node_id: expected}
+
+
+def test_junit_parser_rejects_missing_malformed_and_incomplete_reports(tmp_path: Path) -> None:
+    runner = _runner_module()
+    missing = runner._parse_junit(tmp_path / "missing.xml")
+    assert missing == (False, {}, 0, 0, 0, False)
+
+    malformed_path = tmp_path / "malformed.xml"
+    malformed_path.write_text("<testsuite>", encoding="utf-8")
+    malformed = runner._parse_junit(malformed_path)
+    assert malformed == (False, {}, 0, 0, 0, False)
+
+    node_ids = _oracle_node_ids()
+    entries = []
+    for node_id in node_ids:
+        test_path, name = node_id.split("::", 1)
+        classname = test_path.removesuffix(".py").replace("/", ".")
+        entries.append(f'<testcase classname="{classname}" name="{name}" />')
+    incomplete_path = tmp_path / "incomplete-summary.xml"
+    incomplete_path.write_text(
+        f'<testsuite tests="33" failures="0" errors="0">{"".join(entries)}</testsuite>',
+        encoding="utf-8",
+    )
+    present, results, failures, errors, skips, consistent = runner._parse_junit(incomplete_path)
+    assert present is True
+    assert len(results) == 33
+    assert (failures, errors, skips, consistent) == (0, 0, 0, False)
 
 
 def ET_parse(path: Path):

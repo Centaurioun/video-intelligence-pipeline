@@ -19,6 +19,7 @@ CANONICAL_BASE_SHA = "bee314b92981b9ae7ea38d83fe2dbae120c474e4"
 EXPECTED_NODE_COUNT = 33
 EXPECTED_NODEIDS_SHA256 = "8248fbf704f0ebba5e877a26106ab9e8b77a9b7a92fd5695a7f4e2820002b016"
 ORACLE_PATH = "tests/contracts/canonical_history_expected_nodeids.json"
+WORKFLOW_PATH = ".github/workflows/canonical-history-regressions.yml"
 ORACLE_PROVENANCE = {
     "repository": "Centaurioun/video-intelligence-pipeline-2",
     "design_path": "docs/ai-studio-tasks/POST_MEGA17_TEST_LANE_SEPARATION_DESIGN.md",
@@ -46,19 +47,47 @@ def validate_execution_receipt(receipt: Any, *, expected_python: str) -> Receipt
     """Fail closed unless a run receipt proves the exact canonical-history execution."""
     if not isinstance(receipt, dict):
         return ReceiptValidation("BLOCKED", ("receipt is not an object",))
-    blockers: list[str] = []
     expected = _read_oracle(Path(__file__).resolve().parents[1] / ORACLE_PATH)
+    root = Path(__file__).resolve().parents[1]
+    blockers = _validate_receipt_identity(receipt, expected, expected_python, root)
+    blockers.extend(_validate_dependency_inventory(receipt))
+    blockers.extend(_validate_execution_evidence(receipt, expected))
+    blockers.extend(_validate_run_identity(receipt))
+    return ReceiptValidation("PASS" if not blockers else "BLOCKED", tuple(blockers))
+
+
+def _validate_receipt_identity(
+    receipt: dict[str, Any],
+    expected_nodeids: list[str],
+    expected_python: str,
+    root: Path,
+) -> list[str]:
+    blockers = _validate_expected_context(receipt, expected_nodeids)
+    blockers.extend(_validate_checkout_workflow(receipt, root))
+    blockers.extend(_validate_artifact_digests(receipt, root))
+    blockers.extend(_validate_python_version(receipt, expected_python))
+    blockers.extend(_validate_digest_formats(receipt))
+    return blockers
+
+
+def _validate_expected_context(receipt: dict[str, Any], expected_nodeids: list[str]) -> list[str]:
+    blockers: list[str] = []
     expected_fields = {
-        "workflow_path": ".github/workflows/canonical-history-regressions.yml",
+        "workflow_path": WORKFLOW_PATH,
         "repository": OWNER_REPOSITORY,
         "canonical_base_sha": CANONICAL_BASE_SHA,
-        "expected_nodeids": expected,
-        "collected_nodeids": expected,
+        "expected_nodeids": expected_nodeids,
+        "collected_nodeids": expected_nodeids,
     }
     for field, value in expected_fields.items():
         if receipt.get(field) != value:
             blockers.append(f"{field} mismatch")
-    root = Path(__file__).resolve().parents[1]
+
+    return blockers
+
+
+def _validate_checkout_workflow(receipt: dict[str, Any], root: Path) -> list[str]:
+    blockers: list[str] = []
     actual_checkout = _run_git(root, "rev-parse", "HEAD").decode("ascii", errors="replace").strip()
     actual_tree = _run_git(root, "rev-parse", "HEAD^{tree}").decode("ascii", errors="replace").strip()
     if receipt.get("checkout_sha") != actual_checkout:
@@ -66,14 +95,20 @@ def validate_execution_receipt(receipt: Any, *, expected_python: str) -> Receipt
     if receipt.get("checkout_tree_sha") != actual_tree:
         blockers.append("checkout_tree_sha identity mismatch")
     try:
-        workflow_blob = _run_git(root, "rev-parse", f"{actual_checkout}:{expected_fields['workflow_path']}").decode("ascii", errors="replace").strip()
-        working_tree_blob = _run_git(root, "hash-object", expected_fields["workflow_path"]).decode("ascii", errors="replace").strip()
+        workflow_blob = _run_git(root, "rev-parse", f"{actual_checkout}:{WORKFLOW_PATH}").decode("ascii", errors="replace").strip()
+        working_tree_blob = _run_git(root, "hash-object", WORKFLOW_PATH).decode("ascii", errors="replace").strip()
     except ManifestValidationError:
         workflow_blob = working_tree_blob = None
     if receipt.get("workflow_sha") != workflow_blob or workflow_blob is None:
         blockers.append("workflow blob identity mismatch")
     if working_tree_blob != workflow_blob:
         blockers.append("working-tree workflow differs from checkout commit")
+
+    return blockers
+
+
+def _validate_artifact_digests(receipt: dict[str, Any], root: Path) -> list[str]:
+    blockers: list[str] = []
     for field, relative_path in (
         ("manifest_sha256", "docs/testing/POST_MEGA17_CANONICAL_HISTORY_TEST_MANIFEST.json"),
         ("oracle_sha256", ORACLE_PATH),
@@ -85,9 +120,21 @@ def validate_execution_receipt(receipt: Any, *, expected_python: str) -> Receipt
             actual_digest = None
         if receipt.get(field) != actual_digest:
             blockers.append(f"{field} identity mismatch")
+
+    return blockers
+
+
+def _validate_python_version(receipt: dict[str, Any], expected_python: str) -> list[str]:
+    blockers: list[str] = []
     version = receipt.get("python_version")
     if not isinstance(version, str) or not (version == expected_python or version.startswith(expected_python + ".")):
         blockers.append("Python interpreter identity mismatch")
+
+    return blockers
+
+
+def _validate_digest_formats(receipt: dict[str, Any]) -> list[str]:
+    blockers: list[str] = []
     for field in ("workflow_sha", "checkout_sha", "checkout_tree_sha"):
         value = receipt.get(field)
         if not isinstance(value, str) or re.fullmatch(r"[0-9a-f]{40}", value) is None:
@@ -96,6 +143,12 @@ def validate_execution_receipt(receipt: Any, *, expected_python: str) -> Receipt
         value = receipt.get(field)
         if not isinstance(value, str) or re.fullmatch(r"[0-9a-f]{64}", value) is None:
             blockers.append(f"{field} missing or malformed")
+
+    return blockers
+
+
+def _validate_dependency_inventory(receipt: dict[str, Any]) -> list[str]:
+    blockers: list[str] = []
     dependencies = receipt.get("installed_dependencies")
     if not isinstance(dependencies, list) or any(not isinstance(item, str) for item in dependencies):
         blockers.append("installed dependency inventory missing, duplicated, or unsorted")
@@ -114,6 +167,12 @@ def validate_execution_receipt(receipt: Any, *, expected_python: str) -> Receipt
     installed_digest = receipt.get("installed_dependencies_sha256")
     if not isinstance(installed_digest, str) or re.fullmatch(r"[0-9a-f]{64}", installed_digest) is None:
         blockers.append("installed dependency digest missing or malformed")
+
+    return blockers
+
+
+def _validate_execution_evidence(receipt: dict[str, Any], expected_nodeids: list[str]) -> list[str]:
+    blockers: list[str] = []
     for field in ("run_id", "job_id"):
         if not isinstance(receipt.get(field), str) or re.fullmatch(r"[0-9]+", receipt[field]) is None:
             blockers.append(f"{field} missing")
@@ -122,7 +181,11 @@ def validate_execution_receipt(receipt: Any, *, expected_python: str) -> Receipt
     if receipt.get("event_name") not in {"pull_request", "workflow_dispatch"}:
         blockers.append("run does not belong to an authorized workflow event")
     results = receipt.get("node_results")
-    if not isinstance(results, dict) or set(results) != set(expected) or any(value != "PASS" for value in results.values()):
+    if (
+        not isinstance(results, dict)
+        or set(results) != set(expected_nodeids)
+        or any(value != "PASS" for value in results.values())
+    ):
         blockers.append("node-level execution results mismatch or contain non-PASS result")
     if receipt.get("collection_error") is not False or receipt.get("runner_started") is not True:
         blockers.append("collection error or runner did not start")
@@ -133,6 +196,12 @@ def validate_execution_receipt(receipt: Any, *, expected_python: str) -> Receipt
             blockers.append(f"{field} is not zero")
     if receipt.get("pytest_exit_code") != 0 or receipt.get("executed_count") != EXPECTED_NODE_COUNT:
         blockers.append("pytest did not execute all 33 nodes successfully")
+
+    return blockers
+
+
+def _validate_run_identity(receipt: dict[str, Any]) -> list[str]:
+    blockers: list[str] = []
     if receipt.get("event_name") == "pull_request":
         for field in ("pr_base_sha", "pr_head_sha", "pr_merge_sha", "candidate_sha"):
             if not isinstance(receipt.get(field), str) or re.fullmatch(r"[0-9a-f]{40}", receipt[field]) is None:
@@ -145,7 +214,7 @@ def validate_execution_receipt(receipt: Any, *, expected_python: str) -> Receipt
             blockers.append("PR merge checkout identity mismatch")
     elif receipt.get("candidate_sha") != receipt.get("checkout_sha"):
         blockers.append("workflow-dispatch candidate and checkout SHA mismatch")
-    return ReceiptValidation("PASS" if not blockers else "BLOCKED", tuple(blockers))
+    return blockers
 
 
 # Each catalog entry is (repository-relative path, Git object type, full object ID).

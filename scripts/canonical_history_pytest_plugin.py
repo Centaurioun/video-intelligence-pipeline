@@ -6,6 +6,24 @@ import os
 from pathlib import Path
 
 
+def _result_for_report(report) -> str | None:
+    if report.when == "call":
+        if report.passed:
+            return "PASS"
+        if report.skipped:
+            return "SKIP"
+        return "FAIL"
+    if report.when == "setup":
+        if report.failed:
+            return "ERROR"
+        if report.skipped:
+            return "SKIP"
+        return None
+    if report.when == "teardown" and report.failed:
+        return "ERROR"
+    return None
+
+
 class CanonicalHistoryPlugin:
     def __init__(self) -> None:
         self.collected: list[str] = []
@@ -24,12 +42,9 @@ class CanonicalHistoryPlugin:
         self.deselected += len(items)
 
     def pytest_runtest_logreport(self, report) -> None:
-        if report.when == "call":
-            self.results[report.nodeid] = "PASS" if report.passed else "SKIP" if report.skipped else "FAIL"
-        elif report.when == "setup" and (report.failed or report.skipped):
-            self.results[report.nodeid] = "ERROR" if report.failed else "SKIP"
-        elif report.when == "teardown" and report.failed:
-            self.results[report.nodeid] = "ERROR"
+        result = _result_for_report(report)
+        if result is not None:
+            self.results[report.nodeid] = result
 
     def pytest_sessionfinish(self, session, exitstatus) -> None:
         target = os.environ.get("CANONICAL_HISTORY_EXECUTION_JSON")
