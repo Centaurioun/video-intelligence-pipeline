@@ -195,6 +195,36 @@ def _fixture_provenance(source: Path, provenance: Path) -> None:
         raise ValueError("FIXTURE_PROVENANCE_MISMATCH: provenance sha256 does not match the source bytes")
 
 
+def _probe_synthetic_analysis_source(args: Any, source: Path) -> Any:
+    """Measure only an explicitly generated synthetic source with FFprobe."""
+    from .real_source_probe import probe_real_source
+
+    return probe_real_source(
+        source,
+        executable=Path(args.ffprobe_executable).resolve(),
+        selected_stream_index=args.selected_stream_index,
+        source_revision_id=args.source_revision_id,
+        policy_identity="vip-fvs-analyze-local-synthetic-v1",
+        run_dir=Path(args.output_root).resolve() / ".probe",
+        source_locator=str(source),
+    )
+
+
+def _run_core_analysis(args: Any, runtime: Any, probe_binding: Any) -> Any:
+    from .core_analysis import CoreAnalysisRequest, analyze_local_video
+    from .semantic_index import PersistentLocalSemanticIndexEngine
+
+    return analyze_local_video(CoreAnalysisRequest(
+        source_path=Path(args.source).expanduser().absolute(), query=args.query,
+        index_root=Path(args.index_root), output_root=Path(args.output_root),
+        report_path=Path(args.report_path), attempt_id=args.attempt_id,
+        source_revision_id=args.source_revision_id, runtime=runtime,
+        semantic_space=runtime.semantic_space, engine=PersistentLocalSemanticIndexEngine(),
+        selected_stream_index=args.selected_stream_index, top_k=args.top_k,
+        real_mode=False, probe_binding=probe_binding,
+    ))
+
+
 def _write_fixture_bytes(path: Path, data: bytes) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     try:
@@ -428,6 +458,19 @@ def _preview_fixture(args: Any) -> dict[str, Any]:
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="vip-fvs")
     subparsers = parser.add_subparsers(dest="command", required=True)
+    analyze = subparsers.add_parser("analyze-local", help="analyze one generated synthetic video with one text query")
+    analyze.add_argument("--source", required=True, help="generated synthetic source path")
+    analyze.add_argument("--query", required=True, help="one natural-language text query")
+    analyze.add_argument("--index-root", required=True, help="local persistent semantic index root")
+    analyze.add_argument("--output-root", required=True, help="existing output directory for report and probe evidence")
+    analyze.add_argument("--attempt-id", required=True)
+    analyze.add_argument("--source-revision-id", required=True, help="explicit synthetic source revision identity")
+    analyze.add_argument("--report-path", required=True, help="new report path inside output root")
+    analyze.add_argument("--top-k", type=_positive_int, default=5)
+    analyze.add_argument("--selected-stream-index", type=int, default=None)
+    analyze.add_argument("--fake-embedder", action="store_true", help="required: deterministic synthetic embeddings only")
+    analyze.add_argument("--provenance", required=True, help="generated-media provenance sidecar JSON")
+    analyze.add_argument("--ffprobe-executable", required=True, help="explicit local ffprobe executable path")
     run = subparsers.add_parser("run", help="run one local/synthetic slice")
     run.add_argument("--source", required=True, help="local source path")
     run.add_argument("--query", required=True, help="natural-language query")
@@ -939,6 +982,24 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = _parser().parse_args(argv)
     try:
         synthetic_preflight, admission_bindings = _load_cli_synthetic_preflight(args)
+        if args.command == "analyze-local":
+            from .core_analysis import CoreAnalysisRefusal, _preflight_report_target
+            if not args.fake_embedder:
+                raise CoreAnalysisRefusal("QUERY_ANALYSIS_REAL_SCOPE_NOT_AUTHORIZED")
+            source = Path(args.source).expanduser().absolute()
+            if source.is_symlink():
+                raise CoreAnalysisRefusal("LOCAL_SOURCE_SYMLINK_REFUSED")
+            _preflight_report_target(args.report_path, args.output_root)
+            output_root = Path(args.output_root).expanduser().resolve(strict=True)
+            _fixture_provenance(source, Path(args.provenance))
+            runtime = _fake_runtime()
+            probe_binding = _probe_synthetic_analysis_source(args, source)
+            outcome = _run_core_analysis(args, runtime, probe_binding)
+            summary = dict(outcome.summary)
+            summary.update({"command": "analyze-local", "runtime_mode": "SYNTHETIC",
+                            "report_path": str(outcome.report_path)})
+            print(json.dumps(summary, sort_keys=True, separators=(",", ":")))
+            return 0 if summary.get("stage_status") == "SUCCEEDED" else 1
         if args.command == "prepare-real":
             if synthetic_preflight is None:
                 result = _prepare_real(args)
@@ -1125,10 +1186,11 @@ def main(argv: Sequence[str] | None = None) -> int:
             **preflight_kwargs,
         )
     except (OSError, TypeError, ValueError, RuntimeError) as exc:
-        if args.command in {"index-local", "query-local", "query-multi"}:
+        if args.command in {"analyze-local", "index-local", "query-local", "query-multi"}:
             message = str(exc)
             safe_code = message if re.fullmatch(r"[A-Z][A-Z0-9_:-]{0,119}", message) else "PRODUCT_COMMAND_FAILED"
-            print(json.dumps({"command": args.command, "error_code": "PRODUCT_COMMAND_FAILED",
+            error_code = safe_code if args.command == "analyze-local" else "PRODUCT_COMMAND_FAILED"
+            print(json.dumps({"command": args.command, "error_code": error_code,
                               "error_type": type(exc).__name__, "error": safe_code}, sort_keys=True))
         else:
             print(json.dumps({"all_checks_passed": False, "error": str(exc)}, sort_keys=True))

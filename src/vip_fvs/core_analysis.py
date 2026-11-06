@@ -58,6 +58,24 @@ def _summary_count(summary: Any, key: str) -> int:
     return value
 
 
+def _preflight_report_target(report_path: str | Path, output_root: str | Path) -> Path:
+    root = Path(output_root).expanduser().resolve(strict=True)
+    if not root.is_dir():
+        raise _refuse("REPORT_OUTPUT_ROOT_INVALID")
+    requested = Path(report_path).expanduser()
+    target = requested if requested.is_absolute() else root / requested
+    try:
+        parent = target.parent.resolve(strict=True)
+    except OSError as exc:
+        raise _refuse("REPORT_OUTPUT_PATH_INVALID") from exc
+    if parent != root and root not in parent.parents:
+        raise _refuse("REPORT_OUTPUT_PATH_ESCAPE")
+    target = parent / target.name
+    if target.exists() or target.is_symlink():
+        raise _refuse("REPORT_OUTPUT_EXISTS")
+    return target
+
+
 def analyze_local_video(request: CoreAnalysisRequest) -> CoreAnalysisOutcome:
     """Index and query one explicitly synthetic source; REAL is hard-disabled."""
     if request.real_mode:
@@ -72,6 +90,7 @@ def analyze_local_video(request: CoreAnalysisRequest) -> CoreAnalysisOutcome:
         raise _refuse("QUERY_REQUIRED")
     if not isinstance(request.attempt_id, str) or not request.attempt_id.strip() or not isinstance(request.source_revision_id, str) or not request.source_revision_id.strip():
         raise _refuse("SOURCE_REVISION_OR_ATTEMPT_REQUIRED")
+    _preflight_report_target(request.report_path, request.output_root)
     source_path = Path(request.source_path).expanduser().absolute()
     if source_path.is_symlink() or not source_path.is_file():
         raise _refuse("LOCAL_SOURCE_REQUIRED")
