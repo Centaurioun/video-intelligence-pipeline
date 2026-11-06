@@ -652,6 +652,37 @@ def test_persisted_sample_refuses_source_object_stream_mismatch(tmp_path: Path):
         fetch_sample_metadata(generation, 1, [0])
 
 
+def test_persisted_query_refuses_ambiguous_source_occurrences(tmp_path: Path):
+    index_root, spec, generation = _synthetic_index(tmp_path, rows=1)
+    conn = connect_db(generation)
+    try:
+        with conn:
+            conn.execute(
+                "INSERT INTO source_locations (path,source_sha256,last_observed_size,"
+                "last_observed_mtime_ns,last_observed_at) VALUES (?,?,?,?,?)",
+                ("/synthetic-fixture/second-occurrence.mp4", "a" * 64, 1234, 0,
+                 "2026-09-15T00:00:00+00:00"),
+            )
+    finally:
+        conn.close()
+
+    with pytest.raises(ValueError, match="SOURCE_OCCURRENCE_AMBIGUOUS"):
+        query_generation(index_root, spec, ["q"], _fixed_query(), top_k=1)
+
+
+def test_persisted_query_refuses_missing_source_occurrence(tmp_path: Path):
+    index_root, spec, generation = _synthetic_index(tmp_path, rows=1)
+    conn = connect_db(generation)
+    try:
+        with conn:
+            conn.execute("DELETE FROM source_locations WHERE source_sha256=?", ("a" * 64,))
+    finally:
+        conn.close()
+
+    with pytest.raises(ValueError, match="SOURCE_LOCATION_MISSING"):
+        query_generation(index_root, spec, ["q"], _fixed_query(), top_k=1)
+
+
 def test_inactive_row_excluded_without_full_metadata_map(tmp_path: Path, monkeypatch):
     """An inactive row holding the query vector must not win, still bounded."""
     index_root, spec, _ = _synthetic_index(tmp_path, active_from=COMMITTED_ROWS - 1)

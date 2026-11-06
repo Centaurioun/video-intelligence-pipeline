@@ -188,6 +188,12 @@ def test_prepare_real_source_carries_persisted_audio_first_video_stream(
             )
             timebase_num = probe_binding.timebase_num
             timebase_den = probe_binding.timebase_den
+            persisted_sample.update(
+                pts=pts,
+                timebase_num=timebase_num,
+                timebase_den=timebase_den,
+                stream_index=probe_binding.selected_stream_index,
+            )
             vector = np.zeros((1, spec.space.embedding_dim), dtype=np.float32)
             vector[0, 0] = 1.0
             stage = tmp_path / "thumbnail.stage"
@@ -236,11 +242,13 @@ def test_prepare_real_source_carries_persisted_audio_first_video_stream(
 
     engine = PersistedSyntheticEngine()
     probe_binding = None
+    persisted_sample = {}
+    product_hits = []
 
     def retrieve_from_persisted_index(binding, query, root, *, runtime, top_k, invocation_ref):
         nonlocal probe_binding
         probe_binding = binding
-        return product_retrieve(
+        retrieval = product_retrieve(
             binding,
             query,
             root,
@@ -252,6 +260,8 @@ def test_prepare_real_source_carries_persisted_audio_first_video_stream(
             invocation_ref=invocation_ref,
             engine=engine,
         )
+        product_hits.extend(retrieval.hits)
+        return retrieval
 
     from vip_fvs import real_source_service
     monkeypatch.setattr(
@@ -281,6 +291,11 @@ def test_prepare_real_source_carries_persisted_audio_first_video_stream(
         )
     )
     payload = result.bundle.payload
+    assert len(product_hits) == 1
+    assert product_hits[0].pts == persisted_sample["pts"]
+    assert product_hits[0].timebase_num == persisted_sample["timebase_num"]
+    assert product_hits[0].timebase_den == persisted_sample["timebase_den"]
+    assert product_hits[0].stream_index == persisted_sample["stream_index"] == 1
     assert payload["source"]["selected_stream_index"] == 1
     assert payload["refinement"]["selected_stream_index"] == 1
     assert payload["refinement"]["timebase"]["num"] > 0

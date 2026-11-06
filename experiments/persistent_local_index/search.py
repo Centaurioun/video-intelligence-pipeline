@@ -345,7 +345,9 @@ _ROW_METADATA_SQL = (
     " s.pts, s.timebase_num, s.timebase_den,"
     " s.timestamp_human, s.thumbnail_relpath, s.active,"
     " (SELECT path FROM source_locations WHERE source_sha256=s.source_sha256"
-    "  ORDER BY path LIMIT 1) AS source_path"
+    "  ORDER BY path LIMIT 1) AS source_path,"
+    " (SELECT COUNT(*) FROM source_locations WHERE source_sha256=s.source_sha256)"
+    "  AS source_location_count"
     " FROM samples s LEFT JOIN source_objects o ON o.source_sha256=s.source_sha256"
     " WHERE s.row_id < ? AND s.row_id IN ({placeholders})"
 )
@@ -362,6 +364,16 @@ def _sample_meta_from_row(generation: GenerationPaths, row) -> SampleMeta:
         or source_stream_index != stream_index
     ):
         raise ValueError("SAMPLE_SOURCE_STREAM_MISMATCH")
+    source_location_count = row["source_location_count"]
+    if type(source_location_count) is not int:
+        raise ValueError("SOURCE_LOCATION_COUNT_INVALID")
+    if source_location_count == 0:
+        raise ValueError("SOURCE_LOCATION_MISSING")
+    if source_location_count != 1:
+        raise ValueError("SOURCE_OCCURRENCE_AMBIGUOUS")
+    source_path = row["source_path"]
+    if not isinstance(source_path, str) or not source_path:
+        raise ValueError("SOURCE_LOCATION_MISSING")
     relpath = row["thumbnail_relpath"]
     thumbnail = generation.root / relpath if relpath else None
     status = (
@@ -372,7 +384,7 @@ def _sample_meta_from_row(generation: GenerationPaths, row) -> SampleMeta:
     return SampleMeta(
         row_id=int(row["row_id"]),
         source_sha256=str(row["source_sha256"]),
-        source_path=row["source_path"],
+        source_path=source_path,
         pts=int(row["pts"]),
         timebase_num=int(row["timebase_num"]),
         timebase_den=int(row["timebase_den"]),
