@@ -227,7 +227,7 @@ def _patch_service_producers(monkeypatch, case):
             generation_id="synthetic-generation-s4",
             hits=(SimpleNamespace(source_sha256=case.source_digest,
                                   source_path=str(measured.source_path), rank=1,
-                                  score=0.9, pts=40, timebase_num=1,
+                                  score=0.9, pts=40, stream_index=0, timebase_num=1,
                                   timebase_den=1000),),
         ),
     )

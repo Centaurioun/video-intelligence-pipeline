@@ -580,7 +580,7 @@ def _probe(source: Path, run_dir: Path, *, frames=(), packets=(), pts_ticks=None
 def _hit(*, pts: int, tb_num=_MISSING, tb_den=_MISSING) -> SimpleNamespace:
     fields = {
         "source_sha256": None, "source_path": None, "rank": 1, "score": 0.9,
-        "pts": pts, "timestamp_human": "00:00:00.040",
+        "pts": pts, "stream_index": 0, "timestamp_human": "00:00:00.040",
     }
     if tb_num is not _MISSING:
         fields["timebase_num"] = tb_num
@@ -897,7 +897,7 @@ def _prepare(monkeypatch, tmp_path: Path, *, probe, measured: dict | None,
             generation_id="tb-generation",
             hits=(SimpleNamespace(
             source_sha256=observed_probe[0].source_sha256, source_path=str(observed_probe[0].source_path),
-                rank=1, score=0.9, pts=40, timebase_num=1, timebase_den=1000,
+                rank=1, score=0.9, pts=40, stream_index=0, timebase_num=1, timebase_den=1000,
                 timestamp_human="00:00:00.040",
             ),),
         ),

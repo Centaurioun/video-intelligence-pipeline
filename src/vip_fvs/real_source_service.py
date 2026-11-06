@@ -252,8 +252,10 @@ def _candidate_from_hit(hit: Any, probe: RealSourceProbeBinding, attempt_id: str
     if source_sha != probe.source_sha256 or Path(source_path).resolve() != probe.source_path.resolve():
         raise _refuse("RETRIEVAL_SOURCE_IDENTITY_MISMATCH")
     stream_index = _value(hit, "stream_index", _value(hit, "selected_stream_index", None))
-    if stream_index is not None and (
-        isinstance(stream_index, bool) or not isinstance(stream_index, int)
+    if (
+        stream_index is None
+        or isinstance(stream_index, bool)
+        or not isinstance(stream_index, int)
         or stream_index != probe.selected_stream_index
     ):
         raise _refuse("RETRIEVAL_SOURCE_IDENTITY_MISMATCH")

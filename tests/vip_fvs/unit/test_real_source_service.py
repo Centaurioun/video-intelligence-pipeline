@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+from dataclasses import replace
 from pathlib import Path
 
 import numpy as np
@@ -120,6 +121,14 @@ def test_candidate_refuses_foreign_source_or_stream(tmp_path):
                              "timebase_num": 1, "timebase_den": 1000}, probe, "a")
 
 
+def test_candidate_refuses_hit_without_stream_identity(tmp_path):
+    probe = replace(_probe(_source(tmp_path), tmp_path / "run"), selected_stream_index=2)
+    with pytest.raises(RealSourcePreparationRefusal, match="SOURCE_IDENTITY_MISMATCH"):
+        _candidate_from_hit(
+            {"pts": 40, "timebase_num": 1, "timebase_den": 1000}, probe, "a"
+        )
+
+
 @pytest.mark.parametrize("hit", [
     {"pts": None, "timebase_num": 1, "timebase_den": 1000},
     {"pts": -1, "timebase_num": 1, "timebase_den": 1000},
@@ -148,7 +157,7 @@ def test_candidate_refuses_nonfinite_score_and_invalid_rank(tmp_path, field, val
 def test_candidate_retains_match_semantics_and_pts_digest(tmp_path):
     probe = _probe(_source(tmp_path), tmp_path / "run")
     hit = {"pts": 40, "timebase_num": 1, "timebase_den": 1000,
-           "timestamp_human": "01:02:03.000", "rank": 1, "score": 0.5}
+           "stream_index": 0, "timestamp_human": "01:02:03.000", "rank": 1, "score": 0.5}
     candidate = _candidate_from_hit(hit, probe, "a")
     assert candidate["evidence_class"] == "MATCHED"
     assert candidate["binding_eligible"] is False

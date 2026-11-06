@@ -77,7 +77,7 @@ def test_prepare_calls_refinement_adapter_and_persists_full_record(tmp_path: Pat
             probe, source_path=Path(path), source_locator=kwargs["source_locator"],
             snapshot_evidence=kwargs["snapshot_evidence"]))
     monkeypatch.setattr("vip_fvs.real_source_service.retrieve_local_semantic",
-        lambda measured, *a, **k: SimpleNamespace(space_id=semantic_space_id(runtime.semantic_space), generation_id="generation-v3", hits=(SimpleNamespace(source_sha256=digest, source_path=str(measured.source_path), rank=1, score=.9, pts=40, timebase_num=1, timebase_den=1000),)))
+        lambda measured, *a, **k: SimpleNamespace(space_id=semantic_space_id(runtime.semantic_space), generation_id="generation-v3", hits=(SimpleNamespace(source_sha256=digest, source_path=str(measured.source_path), rank=1, score=.9, pts=40, stream_index=0, timebase_num=1, timebase_den=1000),)))
     calls = []
     def adapter(*args, **kwargs):
         calls.append(kwargs)

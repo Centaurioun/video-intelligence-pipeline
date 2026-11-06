@@ -81,7 +81,7 @@ def test_prepare_real_source_seals_awaiting_editorial_bundle_without_synthetic_p
     monkeypatch.setattr(
         "vip_fvs.real_source_service.retrieve_local_semantic",
         lambda measured, *a, **k: SimpleNamespace(space_id=semantic_space_id(request_runtime.semantic_space), generation_id="generated-generation-v5", hits=(SimpleNamespace(
-            source_sha256=source_digest, source_path=str(measured.source_path), rank=1, score=0.9, pts=40,
+            source_sha256=source_digest, source_path=str(measured.source_path), rank=1, score=0.9, pts=40, stream_index=0,
             timebase_num=1, timebase_den=1000,
             timestamp_human="00:00:00.040",
         ),)),
