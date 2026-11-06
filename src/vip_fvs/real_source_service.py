@@ -247,15 +247,25 @@ def _validate_prepare_authorization(request: RealSourceRequest, source: Path) ->
 
 
 def _candidate_from_hit(hit: Any, probe: RealSourceProbeBinding, attempt_id: str) -> dict[str, Any]:
-    source_sha = _value(hit, "source_sha256", probe.source_sha256)
-    source_path = _value(hit, "source_path", str(probe.source_path))
-    if source_sha != probe.source_sha256 or Path(source_path).resolve() != probe.source_path.resolve():
-        raise _refuse("RETRIEVAL_SOURCE_IDENTITY_MISMATCH")
-    stream_index = _value(hit, "stream_index", _value(hit, "selected_stream_index", None))
+    source_sha = _value(hit, "source_sha256", None)
+    source_path = _value(hit, "source_path", None)
+    stream_index = _value(hit, "stream_index", None)
     if (
-        stream_index is None
-        or isinstance(stream_index, bool)
-        or not isinstance(stream_index, int)
+        not isinstance(source_sha, str)
+        or re.fullmatch(r"[0-9a-f]{64}", source_sha) is None
+        or not isinstance(source_path, str)
+        or not source_path.strip()
+        or type(stream_index) is not int
+        or stream_index < 0
+    ):
+        raise _refuse("RETRIEVAL_SOURCE_IDENTITY_MISSING")
+    try:
+        source_path_matches = Path(source_path).resolve() == probe.source_path.resolve()
+    except (OSError, RuntimeError, ValueError):
+        source_path_matches = False
+    if (
+        source_sha != probe.source_sha256
+        or not source_path_matches
         or stream_index != probe.selected_stream_index
     ):
         raise _refuse("RETRIEVAL_SOURCE_IDENTITY_MISMATCH")

@@ -114,10 +114,14 @@ def test_observed_pts_accepts_ffprobe_frame_and_packet_presentation_fields(tmp_p
 def test_candidate_refuses_foreign_source_or_stream(tmp_path):
     probe = _probe(_source(tmp_path), tmp_path / "run")
     with pytest.raises(RealSourcePreparationRefusal, match="SOURCE_IDENTITY_MISMATCH"):
-        _candidate_from_hit({"source_sha256": "f" * 64, "pts": 40,
+        _candidate_from_hit({"source_sha256": "f" * 64,
+                             "source_path": str(probe.source_path),
+                             "stream_index": probe.selected_stream_index, "pts": 40,
                              "timebase_num": 1, "timebase_den": 1000}, probe, "a")
     with pytest.raises(RealSourcePreparationRefusal, match="SOURCE_IDENTITY_MISMATCH"):
-        _candidate_from_hit({"stream_index": 1, "pts": 40,
+        _candidate_from_hit({"source_sha256": probe.source_sha256,
+                             "source_path": str(probe.source_path),
+                             "stream_index": 1, "pts": 40,
                              "timebase_num": 1, "timebase_den": 1000}, probe, "a")
 
 
@@ -143,10 +147,33 @@ def test_candidate_refuses_same_digest_from_a_different_occurrence_path(tmp_path
 
 def test_candidate_refuses_hit_without_stream_identity(tmp_path):
     probe = replace(_probe(_source(tmp_path), tmp_path / "run"), selected_stream_index=2)
-    with pytest.raises(RealSourcePreparationRefusal, match="SOURCE_IDENTITY_MISMATCH"):
+    with pytest.raises(RealSourcePreparationRefusal, match="RETRIEVAL_SOURCE_IDENTITY_MISSING"):
         _candidate_from_hit(
-            {"pts": 40, "timebase_num": 1, "timebase_den": 1000}, probe, "a"
+            {"source_sha256": probe.source_sha256,
+             "source_path": str(probe.source_path),
+             "pts": 40, "timebase_num": 1, "timebase_den": 1000}, probe, "a"
         )
+
+
+@pytest.mark.parametrize("missing_field", ["source_sha256", "source_path", "stream_index"])
+def test_candidate_refuses_missing_persisted_source_identity(tmp_path, missing_field):
+    source = _source(tmp_path)
+    probe = _probe(source, tmp_path / "run")
+    hit = {
+        "source_sha256": probe.source_sha256,
+        "source_path": str(probe.source_path),
+        "stream_index": probe.selected_stream_index,
+        "selected_stream_index": probe.selected_stream_index,
+        "pts": 40,
+        "timebase_num": 1,
+        "timebase_den": 1000,
+        "rank": 1,
+        "score": 0.5,
+    }
+    del hit[missing_field]
+
+    with pytest.raises(RealSourcePreparationRefusal, match="RETRIEVAL_SOURCE_IDENTITY_MISSING"):
+        _candidate_from_hit(hit, probe, "a")
 
 
 @pytest.mark.parametrize("hit", [
@@ -158,6 +185,12 @@ def test_candidate_refuses_hit_without_stream_identity(tmp_path):
 ])
 def test_candidate_refuses_missing_or_invalid_pts_timebase(tmp_path, hit):
     probe = _probe(_source(tmp_path), tmp_path / "run")
+    hit = {
+        "source_sha256": probe.source_sha256,
+        "source_path": str(probe.source_path),
+        "stream_index": probe.selected_stream_index,
+        **hit,
+    }
     with pytest.raises(RealSourcePreparationRefusal):
         _candidate_from_hit(hit, probe, "a")
 
@@ -168,7 +201,10 @@ def test_candidate_refuses_missing_or_invalid_pts_timebase(tmp_path, hit):
 ])
 def test_candidate_refuses_nonfinite_score_and_invalid_rank(tmp_path, field, value):
     probe = _probe(_source(tmp_path), tmp_path / "run")
-    hit = {"pts": 40, "timebase_num": 1, "timebase_den": 1000,
+    hit = {"source_sha256": probe.source_sha256,
+           "source_path": str(probe.source_path),
+           "stream_index": probe.selected_stream_index,
+           "pts": 40, "timebase_num": 1, "timebase_den": 1000,
            "score": 0.5, "rank": 1, field: value}
     with pytest.raises(RealSourcePreparationRefusal):
         _candidate_from_hit(hit, probe, "a")
@@ -176,7 +212,8 @@ def test_candidate_refuses_nonfinite_score_and_invalid_rank(tmp_path, field, val
 
 def test_candidate_retains_match_semantics_and_pts_digest(tmp_path):
     probe = _probe(_source(tmp_path), tmp_path / "run")
-    hit = {"pts": 40, "timebase_num": 1, "timebase_den": 1000,
+    hit = {"source_sha256": probe.source_sha256, "source_path": str(probe.source_path),
+           "pts": 40, "timebase_num": 1, "timebase_den": 1000,
            "stream_index": 0, "timestamp_human": "01:02:03.000", "rank": 1, "score": 0.5}
     candidate = _candidate_from_hit(hit, probe, "a")
     assert candidate["evidence_class"] == "MATCHED"
