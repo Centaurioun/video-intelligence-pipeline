@@ -44,31 +44,46 @@ class FixturePolicyEntry:
     sha256: str
     byte_count: int
     artifact_kind: str
-    occurrence_id: str
     allowed_operations: frozenset[str]
     allowed_purposes: frozenset[str]
 
 
 @dataclass(frozen=True)
+class PinnedPolicyFixtureReference:
+    commit: str
+    tree: str
+    path: str
+    blob_oid: str
+    evidence: str = "MATCHED"
+
+
+@dataclass(frozen=True)
 class AdmittedTimingRecipe:
     fixture_id: str
-    occurrence_id: str
     relative_path: str
     artifact_kind: str
-    policy_commit: str
-    policy_tree: str
-    blob_oid: str
+    policy_fixture_ref: PinnedPolicyFixtureReference
     data: bytes
     sha256: str
     byte_count: int
     device: int
     inode: int
-    policy_evidence: str = "MATCHED"
+    source_occurrence_id: str | None = None
+    source_occurrence_status: str = "NOT_OBSERVED"
+    file_identity_evidence: str = "MEASURED"
     byte_evidence: str = "MEASURED"
 
     @property
     def file_identity(self) -> tuple[int, int]:
         return self.device, self.inode
+
+    @property
+    def policy_evidence(self) -> str:
+        return self.policy_fixture_ref.evidence
+
+    @property
+    def blob_oid(self) -> str:
+        return self.policy_fixture_ref.blob_oid
 
 
 _fixture_rows = {
@@ -79,7 +94,6 @@ _fixture_rows = {
         sha256="b1fdef7c7232e1e96f2bc3faff062ffdaa5755af5492c0b351f745cb32e1b975",
         byte_count=1834,
         artifact_kind="timing_recipe_json",
-        occurrence_id=f"git:{SOURCE_COMMIT}:{FIXTURE_ROOT_RELATIVE}/cfr_4s_shape.json",
         allowed_operations=frozenset({_ALLOWED_OPERATION}),
         allowed_purposes=frozenset({_ALLOWED_PURPOSE}),
     ),
@@ -90,7 +104,6 @@ _fixture_rows = {
         sha256="0c966865b3b881319658a30a6dfb062dc00b467fc71cc2a0f41499969d72261e",
         byte_count=1294,
         artifact_kind="timing_recipe_json",
-        occurrence_id=f"git:{SOURCE_COMMIT}:{FIXTURE_ROOT_RELATIVE}/vfr_nonuniform.json",
         allowed_operations=frozenset({_ALLOWED_OPERATION}),
         allowed_purposes=frozenset({_ALLOWED_PURPOSE}),
     ),
@@ -123,9 +136,11 @@ def admit_fixture(
 ) -> AdmittedTimingRecipe:
     """Authorize a known fixture ID, then measure its pinned bytes safely.
 
-    The allowlist fixes the occurrence and repository-relative path. User grants,
-    roots, locators, policy digests, and arbitrary source paths are not accepted.
-    Authorization and scope checks happen before opening the source file.
+    The allowlist fixes the policy fixture reference and repository-relative path.
+    User grants, roots, locators, policy digests, and arbitrary source paths are
+    not accepted. A caller-supplied occurrence ID is refused because this
+    admission cannot establish a unique physical source occurrence. Authorization
+    and scope checks happen before opening the source file.
     """
     if not isinstance(fixture_id, str) or fixture_id not in FIXTURES:
         raise _refuse("FIXTURE_ID_UNKNOWN")
@@ -136,8 +151,8 @@ def admit_fixture(
             or purpose not in entry.allowed_purposes
             or entry.artifact_kind != "timing_recipe_json"):
         raise _refuse("FIXTURE_SCOPE_REFUSED")
-    if occurrence_id is not None and occurrence_id != entry.occurrence_id:
-        raise _refuse("FIXTURE_OCCURRENCE_MISMATCH")
+    if occurrence_id is not None:
+        raise _refuse("FIXTURE_OCCURRENCE_NOT_OBSERVED")
 
     try:
         with open_trusted_root(_repository_fixture_root()) as root:
@@ -170,12 +185,14 @@ def admit_fixture(
         raise _refuse("FIXTURE_OCCURRENCE_LINKED")
     return AdmittedTimingRecipe(
         fixture_id=entry.fixture_id,
-        occurrence_id=entry.occurrence_id,
         relative_path=entry.relative_path,
         artifact_kind=entry.artifact_kind,
-        policy_commit=SOURCE_COMMIT,
-        policy_tree=SOURCE_TREE,
-        blob_oid=entry.blob_oid,
+        policy_fixture_ref=PinnedPolicyFixtureReference(
+            commit=SOURCE_COMMIT,
+            tree=SOURCE_TREE,
+            path=f"{FIXTURE_ROOT_RELATIVE}/{entry.relative_path}",
+            blob_oid=entry.blob_oid,
+        ),
         data=measured.data,
         sha256=measured.sha256,
         byte_count=measured.byte_count,

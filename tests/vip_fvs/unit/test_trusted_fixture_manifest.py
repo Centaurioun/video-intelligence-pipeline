@@ -25,7 +25,8 @@ def test_pinned_fixture_is_authorized_before_bounded_source_read() -> None:
     )
 
     assert admitted.fixture_id == "cfr_4s_shape"
-    assert admitted.occurrence_id == manifest.FIXTURES["cfr_4s_shape"].occurrence_id
+    assert admitted.source_occurrence_id is None
+    assert admitted.source_occurrence_status == "NOT_OBSERVED"
     assert admitted.artifact_kind == "timing_recipe_json"
     assert admitted.policy_evidence == "MATCHED"
     assert admitted.byte_evidence == "MEASURED"
@@ -124,12 +125,56 @@ def test_foreign_occurrence_replay_refuses_before_source_read(
     monkeypatch.setattr(manifest, "_repository_fixture_root", lambda: local_root)
     monkeypatch.setattr(os, "read", tracked_read)
 
-    with pytest.raises(manifest.FixtureManifestError, match="FIXTURE_OCCURRENCE_MISMATCH"):
+    with pytest.raises(manifest.FixtureManifestError, match="FIXTURE_OCCURRENCE_NOT_OBSERVED"):
         manifest.admit_fixture(
             "cfr_4s_shape", operation="read_timing_recipe", purpose="synthetic_test",
             occurrence_id="foreign-copy",
         )
     assert reads == []
+
+
+def test_identical_fixture_bytes_in_two_roots_have_distinct_observed_file_identity(
+    local_root: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    entry = manifest.FIXTURES["cfr_4s_shape"]
+    source = manifest._repository_fixture_root() / entry.relative_path
+    roots = (local_root / "root-a", local_root / "root-b")
+    admitted = []
+    for root in roots:
+        root.mkdir()
+        (root / entry.relative_path).write_bytes(source.read_bytes())
+        monkeypatch.setattr(manifest, "_repository_fixture_root", lambda root=root: root)
+        admitted.append(manifest.admit_fixture(
+            "cfr_4s_shape", operation="read_timing_recipe", purpose="synthetic_test"
+        ))
+
+    first, second = admitted
+    assert first.policy_fixture_ref == second.policy_fixture_ref
+    assert first.policy_fixture_ref.commit == manifest.SOURCE_COMMIT
+    assert first.policy_fixture_ref.path == f"{manifest.FIXTURE_ROOT_RELATIVE}/{entry.relative_path}"
+    assert first.policy_fixture_ref.blob_oid == entry.blob_oid
+    assert first.policy_fixture_ref.evidence == "MATCHED"
+    assert first.file_identity != second.file_identity
+    assert first.file_identity_evidence == second.file_identity_evidence == "MEASURED"
+    assert first.source_occurrence_id is second.source_occurrence_id is None
+    assert first.source_occurrence_status == second.source_occurrence_status == "NOT_OBSERVED"
+    assert first.data == second.data
+    assert first.sha256 == second.sha256 == entry.sha256
+
+
+def test_caller_policy_reference_claim_is_not_accepted_as_observed_occurrence(
+    local_root: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    entry = manifest.FIXTURES["cfr_4s_shape"]
+    source = manifest._repository_fixture_root() / entry.relative_path
+    (local_root / entry.relative_path).write_bytes(source.read_bytes())
+    monkeypatch.setattr(manifest, "_repository_fixture_root", lambda: local_root)
+
+    with pytest.raises(manifest.FixtureManifestError, match="FIXTURE_OCCURRENCE_NOT_OBSERVED"):
+        manifest.admit_fixture(
+            "cfr_4s_shape", operation="read_timing_recipe", purpose="synthetic_test",
+            occurrence_id=f"git:{manifest.SOURCE_COMMIT}:{manifest.FIXTURE_ROOT_RELATIVE}/{entry.relative_path}",
+        )
 
 
 def test_fixture_leaf_with_second_hardlink_refuses_after_byte_verification(
