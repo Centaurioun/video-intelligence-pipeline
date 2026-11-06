@@ -18,6 +18,13 @@ from .pilot_authorization import PilotAuthorization, PilotAuthorizationError
 
 _SHA256 = re.compile(r"^[0-9a-f]{64}$")
 _QUERY_STAGES = frozenset({"decode", "embed", "index", "probe", "retrieve"})
+_SYNTHETIC_FIXTURE_FIELDS = frozenset({
+    "schema_version", "grant_kind", "source_kind", "generator", "operation", "occurrence_id", "authorization_id",
+    "source_locator", "source_revision_id", "source_sha256", "source_byte_count",
+    "selected_stream_index", "timebase_num", "timebase_den", "query_digest",
+    "model_identity", "model_revision", "weights_sha256", "semantic_space_id",
+    "output_root", "expires_at", "revoked",
+})
 
 
 @dataclass(frozen=True)
@@ -36,6 +43,115 @@ class QueryAnalysisScope:
     selected_stream_index: int | None
 
 
+@dataclass(frozen=True)
+class SyntheticFixtureGrant:
+    """Explicit test-fixture scope; this type is never REAL authorization."""
+
+    occurrence_id: str
+    authorization_id: str
+    generator: str
+    source_locator: str
+    source_revision_id: str
+    source_sha256: str
+    source_byte_count: int
+    selected_stream_index: int
+    timebase_num: int
+    timebase_den: int
+    query_digest: str
+    model_identity: str
+    model_revision: str
+    weights_sha256: str
+    semantic_space_id: str
+    output_root: str
+    expires_at: str
+    record_digest: str
+
+
+def load_synthetic_fixture_grant(path: str | Path) -> SyntheticFixtureGrant:
+    """Load a canonical, explicit synthetic-only fixture grant record."""
+    try:
+        raw = Path(path).read_bytes()
+        payload = json.loads(raw.decode("utf-8"))
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise _refuse("SYNTHETIC_FIXTURE_GRANT_INVALID") from exc
+    if (not isinstance(payload, dict) or set(payload) != _SYNTHETIC_FIXTURE_FIELDS
+            or raw not in (json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8"),
+                           json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8") + b"\n")):
+        raise _refuse("SYNTHETIC_FIXTURE_GRANT_INVALID")
+    for key in ("occurrence_id", "authorization_id", "generator", "source_locator", "source_revision_id", "model_identity", "model_revision", "semantic_space_id", "output_root", "expires_at"):
+        if not isinstance(payload[key], str) or not payload[key].strip():
+            raise _refuse("SYNTHETIC_FIXTURE_GRANT_INVALID")
+    for key in ("source_sha256", "query_digest", "weights_sha256"):
+        if not isinstance(payload[key], str) or not _SHA256.fullmatch(payload[key]):
+            raise _refuse("SYNTHETIC_FIXTURE_GRANT_INVALID")
+    for key in ("source_byte_count", "selected_stream_index", "timebase_num", "timebase_den"):
+        if type(payload[key]) is not int or payload[key] < 0:
+            raise _refuse("SYNTHETIC_FIXTURE_GRANT_INVALID")
+    if payload["revoked"] is True:
+        raise _refuse("SYNTHETIC_FIXTURE_GRANT_REVOKED")
+    if (type(payload["schema_version"]) is not int or payload["schema_version"] != 1
+            or payload["grant_kind"] != "SYNTHETIC_FIXTURE_ONLY"
+            or payload["source_kind"] != "synthetic"
+            or payload["operation"] != "analyze-local" or type(payload["revoked"]) is not bool
+            or payload["revoked"] is not False
+            or payload["timebase_num"] <= 0 or payload["timebase_den"] <= 0
+            or not Path(payload["source_locator"]).is_absolute() or not Path(payload["output_root"]).is_absolute()):
+        raise _refuse("SYNTHETIC_FIXTURE_GRANT_INVALID")
+    try:
+        expiry = datetime.fromisoformat(payload["expires_at"].replace("Z", "+00:00"))
+    except ValueError as exc:
+        raise _refuse("SYNTHETIC_FIXTURE_GRANT_INVALID") from exc
+    if expiry.tzinfo is None or expiry.utcoffset() is None:
+        raise _refuse("SYNTHETIC_FIXTURE_GRANT_INVALID")
+    if expiry <= datetime.now(timezone.utc):
+        raise _refuse("SYNTHETIC_FIXTURE_GRANT_EXPIRED")
+    return SyntheticFixtureGrant(
+        occurrence_id=payload["occurrence_id"], authorization_id=payload["authorization_id"], generator=payload["generator"],
+        source_locator=payload["source_locator"], source_revision_id=payload["source_revision_id"],
+        source_sha256=payload["source_sha256"], source_byte_count=payload["source_byte_count"],
+        selected_stream_index=payload["selected_stream_index"], timebase_num=payload["timebase_num"],
+        timebase_den=payload["timebase_den"], query_digest=payload["query_digest"],
+        model_identity=payload["model_identity"], model_revision=payload["model_revision"],
+        weights_sha256=payload["weights_sha256"],
+        semantic_space_id=payload["semantic_space_id"], output_root=payload["output_root"],
+        expires_at=payload["expires_at"], record_digest=hashlib.sha256(raw.rstrip(b"\n")).hexdigest(),
+    )
+
+
+def require_synthetic_fixture_grant(
+    grant: SyntheticFixtureGrant | None,
+    scope: Mapping[str, Any],
+    *,
+    now: datetime | None = None,
+    real_mode: bool = False,
+) -> None:
+    """Rebind an explicit fixture grant; it can never authorize REAL mode."""
+    if real_mode or not isinstance(grant, SyntheticFixtureGrant):
+        raise _refuse("QUERY_ANALYSIS_REAL_SCOPE_NOT_AUTHORIZED")
+    if grant.expires_at is None:
+        raise _refuse("SYNTHETIC_FIXTURE_GRANT_INVALID")
+    try:
+        expiry = datetime.fromisoformat(grant.expires_at.replace("Z", "+00:00"))
+    except (TypeError, ValueError) as exc:
+        raise _refuse("SYNTHETIC_FIXTURE_GRANT_INVALID") from exc
+    instant = now or datetime.now(timezone.utc)
+    if expiry.tzinfo is None or expiry.utcoffset() is None or expiry <= instant:
+        raise _refuse("SYNTHETIC_FIXTURE_GRANT_EXPIRED")
+    expected = {
+        "occurrence_id": grant.occurrence_id, "authorization_id": grant.authorization_id,
+        "source_locator": grant.source_locator, "source_revision_id": grant.source_revision_id,
+        "source_sha256": grant.source_sha256, "source_byte_count": grant.source_byte_count,
+        "selected_stream_index": grant.selected_stream_index, "timebase_num": grant.timebase_num,
+        "timebase_den": grant.timebase_den, "query_digest": grant.query_digest,
+        "model_identity": grant.model_identity, "model_revision": grant.model_revision,
+        "weights_sha256": grant.weights_sha256,
+        "semantic_space_id": grant.semantic_space_id, "output_root": grant.output_root,
+        "operation": "analyze-local",
+    }
+    if any(scope.get(key) != value for key, value in expected.items()):
+        raise _refuse("SYNTHETIC_FIXTURE_GRANT_SCOPE_MISMATCH")
+
+
 def _same_path(left: Path, right: Path) -> bool:
     return Path(left).expanduser().resolve(strict=False) == Path(right).expanduser().resolve(strict=False)
 
@@ -44,17 +160,50 @@ def _refuse(code: str) -> PilotAuthorizationError:
     return PilotAuthorizationError(code)
 
 
+def _loaded_authorization_record_digest(authorization: PilotAuthorization) -> str:
+    """Reconstruct the canonical extended record before trusting its loader claim."""
+    body: dict[str, Any] = {
+        "source_path": str(authorization.source_path),
+        "source_sha256": authorization.source_sha256,
+        "purpose": authorization.purpose,
+        "model_root": str(authorization.model_root),
+        "model_revision": authorization.model_revision,
+        "weights_sha256": authorization.weights_sha256,
+        "runtime_root": str(authorization.runtime_root),
+        "index_root": str(authorization.index_root),
+        "output_root": str(authorization.output_root),
+        "allowed_stages": list(authorization.allowed_stages),
+        "authorization_id": authorization.authorization_id,
+        "source_revision_id": authorization.source_revision_id,
+        "query_digest": authorization.query_digest,
+        "semantic_space_id": authorization.semantic_space_id,
+        "model_identity": authorization.model_identity,
+        "index_digest": authorization.index_digest,
+        "local_only": authorization.local_only,
+        "expires_at": authorization.expires_at,
+        "revoked": authorization.revoked,
+        "selected_stream_index": authorization.selected_stream_index,
+        "policy_digest": authorization.policy_digest,
+        "scope_digest": authorization.scope_digest,
+    }
+    if authorization.corpus_separation_ref is not None or authorization.schema_version is not None:
+        body["corpus_separation_ref"] = authorization.corpus_separation_ref
+        body["schema_version"] = authorization.schema_version
+    return hashlib.sha256(json.dumps(body, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")).hexdigest()
+
+
 def require_query_analysis_authorization(
     authorization: PilotAuthorization | None,
     scope: QueryAnalysisScope,
     *,
     now: datetime | None = None,
 ) -> None:
-    """Validate an exact, non-refinement query grant without opening source bytes.
+    """Check scope on an already loaded record without opening source bytes.
 
-    The record must have been created by ``load_pilot_authorization`` so its
-    canonical record digest was checked before this boundary. No REAL operation
-    is authorized by this helper alone.
+    This adapter independently recomputes the canonical extended record
+    digest, but remains only a scope validator. The current ``analyze-local``
+    product path rejects REAL mode before this helper can be called; passing a
+    structurally valid object here never enables execution.
     """
     if not isinstance(authorization, PilotAuthorization):
         raise _refuse("QUERY_ANALYSIS_REAL_SCOPE_NOT_AUTHORIZED")
@@ -62,6 +211,8 @@ def require_query_analysis_authorization(
              "index_digest", "local_only", "expires_at", "policy_digest", "scope_digest", "record_digest")
     if any(getattr(authorization, name, None) is None for name in exact):
         raise _refuse("QUERY_ANALYSIS_EXACT_SCOPE_REQUIRED")
+    if authorization.record_digest != _loaded_authorization_record_digest(authorization):
+        raise _refuse("QUERY_ANALYSIS_RECORD_DIGEST_MISMATCH")
     if authorization.revoked:
         raise _refuse("QUERY_ANALYSIS_AUTHORIZATION_REVOKED")
     if authorization.local_only is not True:
@@ -108,4 +259,7 @@ def require_query_analysis_authorization(
         raise _refuse("QUERY_ANALYSIS_INDEX_DIGEST_MISMATCH")
 
 
-__all__ = ["QueryAnalysisScope", "require_query_analysis_authorization"]
+__all__ = [
+    "QueryAnalysisScope", "SyntheticFixtureGrant", "load_synthetic_fixture_grant",
+    "require_query_analysis_authorization", "require_synthetic_fixture_grant",
+]

@@ -11,7 +11,13 @@ from typing import Any, Mapping
 from .core_generation_evidence import SourceGenerationExpectation, inspect_single_source_generation
 from .core_report import build_point_semantic_location, publish_core_semantic_report
 from .local_semantic import CheckedLocalSemanticRuntime
+from .query_analysis_authorization import (
+    SyntheticFixtureGrant,
+    load_synthetic_fixture_grant,
+    require_synthetic_fixture_grant,
+)
 from .semantic_index import SemanticSpace
+from .source_snapshot import VerifiedSourceSnapshot, verify_snapshot_evidence
 
 
 @dataclass(frozen=True)
@@ -30,6 +36,9 @@ class CoreAnalysisRequest:
     top_k: int = 5
     real_mode: bool = False
     probe_binding: Any = None
+    fixture_grant: SyntheticFixtureGrant | None = None
+    fixture_grant_path: Path | None = None
+    source_snapshot: VerifiedSourceSnapshot | None = None
 
 
 @dataclass(frozen=True)
@@ -56,6 +65,11 @@ def _summary_count(summary: Any, key: str) -> int:
     if type(value) is not int or value < 0:
         raise _refuse("INDEX_SUMMARY_UNPROVABLE")
     return value
+
+
+def _query_digest(query: str) -> str:
+    canonical = json.dumps(query.strip(), ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+    return hashlib.sha256(canonical).hexdigest()
 
 
 def _preflight_report_target(report_path: str | Path, output_root: str | Path) -> Path:
@@ -92,6 +106,42 @@ def analyze_local_video(request: CoreAnalysisRequest) -> CoreAnalysisOutcome:
         raise _refuse("SOURCE_REVISION_OR_ATTEMPT_REQUIRED")
     _preflight_report_target(request.report_path, request.output_root)
     source_path = Path(request.source_path).expanduser().absolute()
+    grant = request.fixture_grant
+    if request.fixture_grant_path is not None:
+        try:
+            grant = load_synthetic_fixture_grant(request.fixture_grant_path)
+        except ValueError as exc:
+            raise _refuse(str(exc)) from exc
+    if not isinstance(grant, SyntheticFixtureGrant) or request.source_snapshot is None:
+        raise _refuse("SYNTHETIC_FIXTURE_GRANT_REQUIRED")
+    if request.selected_stream_index is None:
+        raise _refuse("SYNTHETIC_FIXTURE_GRANT_SCOPE_MISMATCH")
+    from persistent_local_index.model_space import semantic_space_id
+    initial_scope = {
+        "occurrence_id": grant.occurrence_id, "authorization_id": grant.authorization_id,
+        "source_locator": str(source_path), "source_revision_id": request.source_revision_id,
+        "source_sha256": grant.source_sha256, "source_byte_count": grant.source_byte_count,
+        "selected_stream_index": request.selected_stream_index,
+        "timebase_num": grant.timebase_num, "timebase_den": grant.timebase_den,
+        "query_digest": _query_digest(request.query),
+        "model_identity": request.semantic_space.model_identity,
+        "model_revision": request.semantic_space.frozen_revision,
+        "weights_sha256": request.semantic_space.weights_sha256,
+        "semantic_space_id": semantic_space_id(request.semantic_space),
+        "output_root": str(Path(request.output_root).expanduser().resolve(strict=True)),
+        "operation": "analyze-local",
+    }
+    try:
+        require_synthetic_fixture_grant(grant, initial_scope, real_mode=request.real_mode)
+        snapshot_evidence = request.source_snapshot.as_evidence()
+        verify_snapshot_evidence(snapshot_evidence)
+    except Exception as exc:
+        raise _refuse(str(exc) if str(exc).isupper() else "SYNTHETIC_FIXTURE_GRANT_INVALID") from exc
+    snapshot = request.source_snapshot
+    if (snapshot.source_locator != str(source_path) or snapshot.source_revision_id != grant.source_revision_id
+            or snapshot.sha256 != grant.source_sha256 or snapshot.byte_count != grant.source_byte_count
+            or snapshot.authorization_id != grant.authorization_id):
+        raise _refuse("SYNTHETIC_FIXTURE_SNAPSHOT_BINDING_MISMATCH")
     if source_path.is_symlink() or not source_path.is_file():
         raise _refuse("LOCAL_SOURCE_REQUIRED")
     try:
@@ -103,6 +153,8 @@ def analyze_local_video(request: CoreAnalysisRequest) -> CoreAnalysisOutcome:
         source_byte_count = source_path.stat().st_size
     except OSError as exc:
         raise _refuse("LOCAL_SOURCE_UNREADABLE") from exc
+    if source_sha256 != grant.source_sha256 or source_byte_count != grant.source_byte_count:
+        raise _refuse("SYNTHETIC_FIXTURE_GRANT_SOURCE_MISMATCH")
     probe = request.probe_binding
     if probe is None:
         raise _refuse("SYNTHETIC_PROBE_BINDING_REQUIRED")
@@ -110,7 +162,8 @@ def analyze_local_video(request: CoreAnalysisRequest) -> CoreAnalysisOutcome:
     selected_stream_index = request.selected_stream_index
     if selected_stream_index is None:
         selected_stream_index = _field(probe, "selected_stream_index")
-    if (probe_path.resolve(strict=False) != source_path.resolve(strict=False)
+    if (probe_path.resolve(strict=False) != snapshot.snapshot_path.resolve(strict=False)
+            or _field(probe, "source_locator", str(source_path)) != str(source_path)
             or _field(probe, "source_revision_id") != request.source_revision_id
             or _field(probe, "source_sha256") != source_sha256
             or _field(probe, "source_byte_count") != source_byte_count
@@ -120,12 +173,15 @@ def analyze_local_video(request: CoreAnalysisRequest) -> CoreAnalysisOutcome:
     timebase_num, timebase_den = _field(probe, "timebase_num"), _field(probe, "timebase_den")
     if type(timebase_num) is not int or timebase_num <= 0 or type(timebase_den) is not int or timebase_den <= 0:
         raise _refuse("FILTER_TIMEBASE_MISSING")
+    if (timebase_num != grant.timebase_num or timebase_den != grant.timebase_den
+            or selected_stream_index != grant.selected_stream_index):
+        raise _refuse("SYNTHETIC_FIXTURE_GRANT_PROBE_MISMATCH")
     spec = request.engine.build_generation_spec(request.semantic_space)
     if _field(spec, "space") != request.semantic_space or not _field(spec, "generation_id") or not _field(spec, "space_id"):
         raise _refuse("GENERATION_IDENTITY_UNPROVABLE")
     index_root = Path(request.index_root)
     try:
-        index_summary = request.engine.index_source(source_path, index_root, spec, request.runtime.image_embedder)
+        index_summary = request.engine.index_source(snapshot.snapshot_path, index_root, spec, request.runtime.image_embedder)
     except Exception as exc:
         raise _refuse("INDEXING_FAILED") from exc
     failed = _summary_count(index_summary, "failed")
@@ -138,13 +194,14 @@ def analyze_local_video(request: CoreAnalysisRequest) -> CoreAnalysisOutcome:
     expectation = SourceGenerationExpectation(
         generation_id=spec.generation_id,
         semantic_space_id=spec.space_id,
-        source_locator=str(source_path),
+        source_locator=str(snapshot.snapshot_path),
         source_revision_id=request.source_revision_id,
         source_sha256=source_sha256,
         source_byte_count=source_byte_count,
         selected_stream_index=selected_stream_index,
         timebase_num=timebase_num,
         timebase_den=timebase_den,
+        snapshot_evidence=snapshot_evidence,
     )
     evidence = inspect_single_source_generation(generation_root / "index.sqlite", generation_root / "manifest.json", expected=expectation)
     if evidence.eligibility_state != "SINGLE_SOURCE_VERIFIED":
@@ -188,12 +245,18 @@ def analyze_local_video(request: CoreAnalysisRequest) -> CoreAnalysisOutcome:
         "schema_version": 1, "report_kind": "vip_fvs.query_driven_semantic_report.v1",
         "analysis_kind": "semantic_retrieval", "attempt_id": request.attempt_id,
         "stage_status": "SUCCEEDED", "result_kind": result_kind, "runtime_mode": "SYNTHETIC",
-        "source": {"source_locator": str(source_path), "source_revision_id": request.source_revision_id,
+        "source": {"source_locator": str(source_path), "source_revision_id": grant.source_revision_id,
+                   "occurrence_id": grant.occurrence_id,
+                   "synthetic_fixture_grant_digest": grant.record_digest,
+                   "synthetic_fixture_generator": grant.generator,
                    "source_sha256": source_sha256, "source_byte_count": source_byte_count,
                    "stream_index": selected_stream_index,
                    "timebase": {"num": timebase_num, "den": timebase_den},
                    "probe_digest": _field(probe, "probe_digest", "NOT_OBSERVED"),
-                   "snapshot_identity": "NOT_OBSERVED"},
+                   "snapshot_identity": {"snapshot_id": snapshot_evidence["snapshot_id"],
+                                         "manifest_sha256": snapshot_evidence["snapshot_manifest_sha256"],
+                                         "authorization_id": grant.authorization_id,
+                                         "evidence_state": "SYNTHETIC_VERIFIED"}},
         "model": {"identity": request.semantic_space.model_identity,
                   "revision": request.semantic_space.frozen_revision,
                   "weights_sha256": request.semantic_space.weights_sha256,
@@ -210,11 +273,20 @@ def analyze_local_video(request: CoreAnalysisRequest) -> CoreAnalysisOutcome:
                   "digest": hashlib.sha256(json.dumps(request.query.strip(), ensure_ascii=False, separators=(",", ":")).encode()).hexdigest()},
         "matches": report_hits, "match_count": count,
         "limitations": ["semantic similarity is not a probability, event boundary, or editorial instruction", "CORE01 legacy interval remains BLOCKED_BY_CONTRACT"],
-        "NOT_OBSERVED": ["authentic model inference", "source snapshot identity", "semantic event bounds", "editorial suitability"],
+        "NOT_OBSERVED": ["authentic model inference", "semantic event bounds", "editorial suitability"],
     }
     # Recheck exact synthetic source bytes before publishing its report.
     if hashlib.sha256(source_path.read_bytes()).hexdigest() != source_sha256:
         raise _refuse("SOURCE_CHANGED_BEFORE_PUBLICATION")
+    try:
+        if request.fixture_grant_path is not None:
+            current_grant = load_synthetic_fixture_grant(request.fixture_grant_path)
+            require_synthetic_fixture_grant(current_grant, initial_scope, real_mode=request.real_mode)
+        else:
+            require_synthetic_fixture_grant(grant, initial_scope, real_mode=request.real_mode)
+        verify_snapshot_evidence(snapshot_evidence)
+    except Exception as exc:
+        raise _refuse("SYNTHETIC_FIXTURE_GRANT_RECHECK_FAILED") from exc
     try:
         report_path = publish_core_semantic_report(report, request.report_path, output_root=request.output_root)
     except Exception as exc:

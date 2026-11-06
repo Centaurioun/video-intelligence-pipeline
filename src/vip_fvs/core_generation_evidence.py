@@ -6,8 +6,10 @@ import hashlib
 import json
 from pathlib import Path
 import sqlite3
+from typing import Any, Mapping
 
 from persistent_local_index.model_space import generation_id_for, generation_spec_from_manifest, semantic_space_id
+from .source_snapshot import SourceSnapshotError, verify_snapshot_evidence
 
 
 @dataclass(frozen=True)
@@ -21,6 +23,7 @@ class SourceGenerationExpectation:
     selected_stream_index: int
     timebase_num: int
     timebase_den: int
+    snapshot_evidence: Mapping[str, Any] | None = None
 
 
 @dataclass(frozen=True)
@@ -41,6 +44,17 @@ def inspect_single_source_generation(db_path: Path, manifest_path: Path, *, expe
             or not isinstance(expected.source_sha256, str) or len(expected.source_sha256) != 64
             or any(char not in "0123456789abcdef" for char in expected.source_sha256)):
         raise ValueError("SOURCE_SCOPE_UNPROVABLE")
+    snapshot_evidence = getattr(expected, "snapshot_evidence", None)
+    if snapshot_evidence is not None:
+        try:
+            verify_snapshot_evidence(dict(snapshot_evidence))
+        except (SourceSnapshotError, TypeError, ValueError) as exc:
+            raise ValueError("SOURCE_SCOPE_UNPROVABLE") from exc
+        if (snapshot_evidence.get("snapshot_path") != expected.source_locator
+                or snapshot_evidence.get("snapshot_sha256") != expected.source_sha256
+                or snapshot_evidence.get("source_byte_count") != expected.source_byte_count
+                or snapshot_evidence.get("source_revision_id") != expected.source_revision_id):
+            raise ValueError("SOURCE_SCOPE_UNPROVABLE")
     db_file, manifest_file = Path(db_path), Path(manifest_path)
     try:
         db_real, manifest_real = db_file.resolve(strict=True), manifest_file.resolve(strict=True)
@@ -101,7 +115,10 @@ def inspect_single_source_generation(db_path: Path, manifest_path: Path, *, expe
             source = active_sources[0]
             if source["source_sha256"] != expected.source_sha256:
                 raise ValueError("SOURCE_SCOPE_UNPROVABLE")
-            if (source["source_revision"] != expected.source_revision_id
+            revision_matches = (source["source_revision"] == expected.source_revision_id)
+            if snapshot_evidence is not None:
+                revision_matches = source["source_revision"] in (None, expected.source_revision_id)
+            if (not revision_matches
                     or int(source["size_bytes"]) != expected.source_byte_count
                     or int(source["stream_index"]) != expected.selected_stream_index
                     or int(source["timebase_num"]) != expected.timebase_num

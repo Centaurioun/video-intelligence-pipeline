@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import hashlib
+from fractions import Fraction
 import os
 import subprocess
 import sys
@@ -9,6 +10,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
+from datetime import datetime, timedelta, timezone
 
 from vip_fvs import cli
 
@@ -21,26 +23,52 @@ def test_analyze_local_help_and_parser(capsys):
         cli.main(["analyze-local", "--help"])
     assert exited.value.code == 0
     help_text = capsys.readouterr().out
-    for flag in ("--source", "--query", "--index-root", "--output-root", "--attempt-id", "--source-revision-id", "--report-path", "--top-k", "--fake-embedder"):
+    for flag in ("--source", "--query", "--index-root", "--output-root", "--attempt-id", "--source-revision-id", "--report-path", "--top-k", "--selected-stream-index", "--provenance", "--fake-embedder"):
         assert flag in help_text
     assert "prepare-real" in cli._parser().format_help()
 
 
+def _write_fixture_grant(source, query, output, runtime, *, revision, timebase_num, timebase_den, occurrence="fixture-occurrence-cli-01"):
+    from persistent_local_index.model_space import semantic_space_id
+
+    payload = {
+        "schema_version": 1, "grant_kind": "SYNTHETIC_FIXTURE_ONLY", "source_kind": "synthetic",
+        "generator": "pytest-generated-synthetic-fixture", "operation": "analyze-local",
+        "occurrence_id": occurrence, "authorization_id": "fixture-grant-cli-01",
+        "source_locator": str(source.resolve()), "source_revision_id": revision,
+        "source_sha256": hashlib.sha256(source.read_bytes()).hexdigest(),
+        "source_byte_count": source.stat().st_size, "selected_stream_index": 0,
+        "timebase_num": timebase_num, "timebase_den": timebase_den,
+        "query_digest": hashlib.sha256(json.dumps(query.strip(), ensure_ascii=False, separators=(",", ":")).encode("utf-8")).hexdigest(),
+        "model_identity": runtime.semantic_space.model_identity,
+        "model_revision": runtime.semantic_space.frozen_revision,
+        "weights_sha256": runtime.semantic_space.weights_sha256,
+        "semantic_space_id": semantic_space_id(runtime.semantic_space),
+        "output_root": str(output.resolve()),
+        "expires_at": (datetime.now(timezone.utc) + timedelta(hours=1)).isoformat(), "revoked": False,
+    }
+    path = source.parent / "fixture.grant.json"
+    path.write_text(json.dumps(payload, sort_keys=True, separators=(",", ":")) + "\n", encoding="utf-8")
+    return path
+
+
 def test_synthetic_cli_dispatch_emits_one_json_summary(tmp_path, monkeypatch, capsys):
     source = tmp_path / "fixture.mp4"; source.write_bytes(b"generated synthetic bytes")
-    provenance = tmp_path / "fixture.provenance.json"; provenance.write_text("{}", encoding="utf-8")
     output = tmp_path / "output"; output.mkdir()
+    runtime = cli._fake_runtime()
+    provenance = _write_fixture_grant(source, "a query", output, runtime, revision="revision-synthetic", timebase_num=1, timebase_den=5)
     outcome = SimpleNamespace(report={"stage_status": "SUCCEEDED", "result_kind": "ZERO_MATCH"},
                               report_path=output / "report.json",
                               summary={"stage_status": "SUCCEEDED", "result_kind": "ZERO_MATCH"})
     monkeypatch.setattr(cli, "_fixture_provenance", lambda *_: None)
-    monkeypatch.setattr(cli, "_probe_synthetic_analysis_source", lambda *_: SimpleNamespace())
-    monkeypatch.setattr(cli, "_product_runtime", lambda *_a, **_k: (SimpleNamespace(fake=True), None))
-    monkeypatch.setattr(cli, "_run_core_analysis", lambda _args, _runtime, _probe: outcome)
+    monkeypatch.setattr(cli, "_probe_synthetic_analysis_source", lambda *_a, **_k: SimpleNamespace())
+    monkeypatch.setattr(cli, "_fake_runtime", lambda: runtime)
+    monkeypatch.setattr(cli, "_run_core_analysis", lambda _args, _runtime, _probe, _grant, _snapshot: outcome)
     status = cli.main(["analyze-local", "--source", str(source), "--query", "a query",
                        "--index-root", str(tmp_path / "index"), "--output-root", str(output),
                        "--attempt-id", "attempt-synthetic", "--source-revision-id", "revision-synthetic",
                        "--report-path", "report.json", "--top-k", "5", "--fake-embedder",
+                       "--selected-stream-index", "0",
                        "--provenance", str(provenance), "--ffprobe-executable", "/usr/bin/ffprobe"])
     captured = capsys.readouterr()
     assert status == 0
@@ -65,32 +93,101 @@ def test_real_without_fake_refuses_before_media_or_model_access_in_fresh_process
     assert summary["error_code"] == "QUERY_ANALYSIS_REAL_SCOPE_NOT_AUTHORIZED"
 
 
-def test_generated_media_cli_fails_closed_when_index_drops_source_revision(tmp_path):
+def test_generated_media_cli_publishes_snapshot_bound_multihit_report_and_topk_saturation(tmp_path):
     ffmpeg = "/opt/homebrew/bin/ffmpeg"
     ffprobe = "/opt/homebrew/bin/ffprobe"
     if not Path(ffmpeg).is_file() or not Path(ffprobe).is_file():
         pytest.skip("generated synthetic media verification requires installed FFmpeg/ffprobe")
     source = tmp_path / "synthetic.mp4"
-    subprocess.run([ffmpeg, "-v", "error", "-f", "lavfi", "-i", "color=c=red:s=64x64:d=2:r=5",
+    subprocess.run([ffmpeg, "-v", "error", "-f", "lavfi", "-i", "color=c=red:s=64x64:d=20:r=5",
                     "-an", "-c:v", "mpeg4", str(source)], check=True, capture_output=True)
-    provenance = tmp_path / "source-provenance.json"
-    provenance.write_text(json.dumps({"source_kind": "synthetic",
-                                      "sha256": hashlib.sha256(source.read_bytes()).hexdigest(),
-                                      "generator": "ffmpeg-lavfi-color"}, sort_keys=True, separators=(",", ":")) + "\n", encoding="utf-8")
+    measured = subprocess.run([ffprobe, "-v", "error", "-select_streams", "v:0", "-show_entries",
+                               "stream=index,time_base", "-of", "json", str(source)],
+                              check=True, capture_output=True, text=True)
+    stream = json.loads(measured.stdout)["streams"][0]
+    timebase_num, timebase_den = map(int, stream["time_base"].split("/"))
+    runtime = cli._fake_runtime()
+    query = "red frame"
     output = tmp_path / "out"; output.mkdir()
+    grant_path = _write_fixture_grant(source, query, output, runtime, revision="revision-generated-synthetic",
+                                      timebase_num=timebase_num, timebase_den=timebase_den)
     command = [sys.executable, "-m", "vip_fvs.cli", "analyze-local", "--source", str(source),
-               "--query", "red frame", "--index-root", str(tmp_path / "index"), "--output-root", str(output),
+               "--query", query, "--index-root", str(tmp_path / "index"), "--output-root", str(output),
                "--attempt-id", "attempt-generated-synthetic", "--source-revision-id", "revision-generated-synthetic",
-               "--report-path", "report.json", "--fake-embedder", "--provenance", str(provenance),
-               "--ffprobe-executable", ffprobe]
+               "--selected-stream-index", str(stream["index"]), "--report-path", "report.json", "--top-k", "4",
+               "--fake-embedder", "--provenance", str(grant_path), "--ffprobe-executable", ffprobe]
     environment = os.environ.copy(); environment["PYTHONPATH"] = os.pathsep.join(["src", "experiments", "."])
     completed = subprocess.run(command, cwd=ROOT, env=environment, capture_output=True, text=True, check=False)
-    assert completed.returncode == 1
+    assert completed.returncode == 0, completed.stdout + completed.stderr
     assert completed.stderr == ""
     summaries = [json.loads(line) for line in completed.stdout.splitlines() if line.strip()]
     assert len(summaries) == 1
-    assert summaries[0]["error_code"] == "SOURCE_SCOPE_UNPROVABLE"
-    assert not (output / "report.json").exists()
+    report = json.loads((output / "report.json").read_text(encoding="utf-8"))
+    assert report["result_kind"] == "MATCHES_FOUND"
+    assert len(report["matches"]) >= 2
+    assert report["source"]["occurrence_id"] == "fixture-occurrence-cli-01"
+    assert report["source"]["snapshot_identity"]["evidence_state"] == "SYNTHETIC_VERIFIED"
+    assert report["matches"][0]["approx_semantic_location"]["location_kind"] == "POINT"
+    exact_position = Fraction(report["matches"][0]["source_pts"] * timebase_num, timebase_den)
+    assert report["matches"][0]["approx_semantic_location"]["position_seconds"] == {
+        "num": exact_position.numerator, "den": exact_position.denominator,
+        "canonical": f"{exact_position.numerator}/{exact_position.denominator}",
+    }
+    assert report["matches"][0]["timebase"] == {"num": timebase_num, "den": timebase_den}
+    assert report["matches"][0]["timing"] == {"evidence_class": "MEASURED", "availability": "OBSERVED"}
+
+    saturated = output / "saturated"; saturated.mkdir()
+    saturated_grant = _write_fixture_grant(source, query, saturated, runtime, revision="revision-generated-synthetic",
+                                           timebase_num=timebase_num, timebase_den=timebase_den,
+                                           occurrence="fixture-occurrence-cli-topk")
+    saturated_command = [sys.executable, "-m", "vip_fvs.cli", "analyze-local", "--source", str(source),
+                         "--query", query, "--index-root", str(tmp_path / "index-topk"),
+                         "--output-root", str(saturated), "--attempt-id", "attempt-generated-topk",
+                         "--source-revision-id", "revision-generated-synthetic", "--selected-stream-index", str(stream["index"]),
+                         "--report-path", "report.json", "--top-k", "1", "--fake-embedder",
+                         "--provenance", str(saturated_grant), "--ffprobe-executable", ffprobe]
+    saturated_result = subprocess.run(saturated_command, cwd=ROOT, env=environment, capture_output=True, text=True, check=False)
+    assert saturated_result.returncode == 0, saturated_result.stdout + saturated_result.stderr
+    saturated_report = json.loads((saturated / "report.json").read_text(encoding="utf-8"))
+    assert saturated_report["match_count"] == {"returned": 1, "total_eligible": "NOT_OBSERVED", "total_eligible_state": "NOT_OBSERVED"}
+    previous = (output / "report.json").read_bytes()
+    collision = subprocess.run(command, cwd=ROOT, env=environment, capture_output=True, text=True, check=False)
+    assert collision.returncode == 1
+    assert json.loads(collision.stdout)["error_code"] == "REPORT_OUTPUT_EXISTS"
+    assert (output / "report.json").read_bytes() == previous
+
+
+def test_generated_media_cli_publishes_zero_match_for_empty_injected_query(tmp_path, monkeypatch, capsys):
+    ffmpeg = "/opt/homebrew/bin/ffmpeg"
+    ffprobe = "/opt/homebrew/bin/ffprobe"
+    if not Path(ffmpeg).is_file() or not Path(ffprobe).is_file():
+        pytest.skip("generated synthetic media verification requires installed FFmpeg/ffprobe")
+    source = tmp_path / "synthetic.mp4"
+    subprocess.run([ffmpeg, "-v", "error", "-f", "lavfi", "-i", "color=c=blue:s=64x64:d=2:r=5",
+                    "-an", "-c:v", "mpeg4", str(source)], check=True, capture_output=True)
+    measured = subprocess.run([ffprobe, "-v", "error", "-select_streams", "v:0", "-show_entries",
+                               "stream=index,time_base", "-of", "json", str(source)],
+                              check=True, capture_output=True, text=True)
+    stream = json.loads(measured.stdout)["streams"][0]
+    timebase_num, timebase_den = map(int, stream["time_base"].split("/"))
+    runtime = cli._fake_runtime()
+    query = "not present"
+    output = tmp_path / "out"; output.mkdir()
+    grant_path = _write_fixture_grant(source, query, output, runtime, revision="revision-zero-match",
+                                      timebase_num=timebase_num, timebase_den=timebase_den)
+    from vip_fvs.semantic_index import PersistentLocalSemanticIndexEngine
+    monkeypatch.setattr(PersistentLocalSemanticIndexEngine, "query", lambda _self, _root, _spec, texts, _embedder, *, top_k: {texts[0]: ()})
+    status = cli.main(["analyze-local", "--source", str(source), "--query", query,
+                       "--index-root", str(tmp_path / "index"), "--output-root", str(output),
+                       "--attempt-id", "attempt-zero", "--source-revision-id", "revision-zero-match",
+                       "--selected-stream-index", str(stream["index"]), "--report-path", "report.json",
+                       "--top-k", "5", "--fake-embedder", "--provenance", str(grant_path),
+                       "--ffprobe-executable", ffprobe])
+    captured = capsys.readouterr()
+    assert status == 0, captured.out + captured.err
+    report = json.loads((output / "report.json").read_text(encoding="utf-8"))
+    assert report["result_kind"] == "ZERO_MATCH"
+    assert report["match_count"] == {"returned": 0, "total_eligible": 0, "total_eligible_state": "OBSERVED"}
 
 
 @pytest.mark.parametrize(("report_path", "expected"), [("report.json", "REPORT_OUTPUT_EXISTS"), ("../escape.json", "REPORT_OUTPUT_PATH_ESCAPE")])

@@ -170,8 +170,19 @@ def _json_ready(value: Any) -> Any:
     return value
 
 
+def _fixture_grant_source(source: Path, grant: Any) -> None:
+    """Bind explicit synthetic grant bytes to the generated source before probing."""
+    try:
+        digest = hashlib.sha256(source.read_bytes()).hexdigest()
+        size = source.stat().st_size
+    except OSError as exc:
+        raise ValueError("FIXTURE_PROVENANCE_REQUIRED") from exc
+    if digest != grant.source_sha256 or size != grant.source_byte_count:
+        raise ValueError("SYNTHETIC_FIXTURE_GRANT_SOURCE_MISMATCH")
+
+
 def _fixture_provenance(source: Path, provenance: Path) -> None:
-    """Require an explicit generated-synthetic provenance sidecar before any work."""
+    """Preserve the existing generated-media provenance contract for fixture preview."""
     try:
         raw = provenance.read_bytes()
         payload = json.loads(raw.decode("utf-8"))
@@ -195,7 +206,7 @@ def _fixture_provenance(source: Path, provenance: Path) -> None:
         raise ValueError("FIXTURE_PROVENANCE_MISMATCH: provenance sha256 does not match the source bytes")
 
 
-def _probe_synthetic_analysis_source(args: Any, source: Path) -> Any:
+def _probe_synthetic_analysis_source(args: Any, source: Path, *, source_locator: str) -> Any:
     """Measure only an explicitly generated synthetic source with FFprobe."""
     from .real_source_probe import probe_real_source
 
@@ -206,11 +217,11 @@ def _probe_synthetic_analysis_source(args: Any, source: Path) -> Any:
         source_revision_id=args.source_revision_id,
         policy_identity="vip-fvs-analyze-local-synthetic-v1",
         run_dir=Path(args.output_root).resolve() / ".probe",
-        source_locator=str(source),
+        source_locator=source_locator,
     )
 
 
-def _run_core_analysis(args: Any, runtime: Any, probe_binding: Any) -> Any:
+def _run_core_analysis(args: Any, runtime: Any, probe_binding: Any, grant: Any, snapshot: Any) -> Any:
     from .core_analysis import CoreAnalysisRequest, analyze_local_video
     from .semantic_index import PersistentLocalSemanticIndexEngine
 
@@ -222,6 +233,7 @@ def _run_core_analysis(args: Any, runtime: Any, probe_binding: Any) -> Any:
         semantic_space=runtime.semantic_space, engine=PersistentLocalSemanticIndexEngine(),
         selected_stream_index=args.selected_stream_index, top_k=args.top_k,
         real_mode=False, probe_binding=probe_binding,
+        fixture_grant=grant, fixture_grant_path=Path(args.provenance), source_snapshot=snapshot,
     ))
 
 
@@ -469,7 +481,7 @@ def _parser() -> argparse.ArgumentParser:
     analyze.add_argument("--top-k", type=_positive_int, default=5)
     analyze.add_argument("--selected-stream-index", type=int, default=None)
     analyze.add_argument("--fake-embedder", action="store_true", help="required: deterministic synthetic embeddings only")
-    analyze.add_argument("--provenance", required=True, help="generated-media provenance sidecar JSON")
+    analyze.add_argument("--provenance", required=True, help="explicit synthetic-only fixture grant JSON")
     analyze.add_argument("--ffprobe-executable", required=True, help="explicit local ffprobe executable path")
     run = subparsers.add_parser("run", help="run one local/synthetic slice")
     run.add_argument("--source", required=True, help="local source path")
@@ -984,6 +996,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         synthetic_preflight, admission_bindings = _load_cli_synthetic_preflight(args)
         if args.command == "analyze-local":
             from .core_analysis import CoreAnalysisRefusal, _preflight_report_target
+            from .query_analysis_authorization import load_synthetic_fixture_grant, require_synthetic_fixture_grant
             if not args.fake_embedder:
                 raise CoreAnalysisRefusal("QUERY_ANALYSIS_REAL_SCOPE_NOT_AUTHORIZED")
             source = Path(args.source).expanduser().absolute()
@@ -991,10 +1004,39 @@ def main(argv: Sequence[str] | None = None) -> int:
                 raise CoreAnalysisRefusal("LOCAL_SOURCE_SYMLINK_REFUSED")
             _preflight_report_target(args.report_path, args.output_root)
             output_root = Path(args.output_root).expanduser().resolve(strict=True)
-            _fixture_provenance(source, Path(args.provenance))
             runtime = _fake_runtime()
-            probe_binding = _probe_synthetic_analysis_source(args, source)
-            outcome = _run_core_analysis(args, runtime, probe_binding)
+            grant = load_synthetic_fixture_grant(Path(args.provenance))
+            from persistent_local_index.model_space import semantic_space_id
+            query_digest = hashlib.sha256(json.dumps(args.query.strip(), ensure_ascii=False, separators=(",", ":")).encode("utf-8")).hexdigest()
+            grant_scope = {
+                "occurrence_id": grant.occurrence_id, "authorization_id": grant.authorization_id,
+                "source_locator": str(source), "source_revision_id": args.source_revision_id,
+                "source_sha256": grant.source_sha256, "source_byte_count": grant.source_byte_count,
+                "selected_stream_index": args.selected_stream_index,
+                "timebase_num": grant.timebase_num, "timebase_den": grant.timebase_den,
+                "query_digest": query_digest,
+                "model_identity": runtime.semantic_space.model_identity,
+                "model_revision": runtime.semantic_space.frozen_revision,
+                "weights_sha256": runtime.semantic_space.weights_sha256,
+                "semantic_space_id": semantic_space_id(runtime.semantic_space),
+                "output_root": str(output_root), "operation": "analyze-local",
+            }
+            require_synthetic_fixture_grant(grant, grant_scope)
+            _fixture_grant_source(source, grant)
+            from .source_snapshot import SourceSnapshotStore
+            snapshot_store = SourceSnapshotStore(
+                output_root / ".core02-snapshots",
+                max_source_bytes=max(1, grant.source_byte_count),
+                max_store_bytes=max(64 * 1024 * 1024, grant.source_byte_count + 16384),
+            )
+            snapshot = snapshot_store.capture(
+                source, expected_sha256=grant.source_sha256,
+                authorization_id=grant.authorization_id, source_revision_id=grant.source_revision_id,
+            )
+            probe_binding = _probe_synthetic_analysis_source(
+                args, snapshot.snapshot_path, source_locator=grant.source_locator,
+            )
+            outcome = _run_core_analysis(args, runtime, probe_binding, grant, snapshot)
             summary = dict(outcome.summary)
             summary.update({"command": "analyze-local", "runtime_mode": "SYNTHETIC",
                             "report_path": str(outcome.report_path)})

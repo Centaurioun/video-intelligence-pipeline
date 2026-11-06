@@ -14,6 +14,8 @@ from persistent_local_index.model_space import SemanticSpace, build_generation_s
 from persistent_local_index.storage import SCHEMA_SQL
 from vip_fvs.core_analysis import CoreAnalysisRefusal, CoreAnalysisRequest, analyze_local_video
 from vip_fvs.local_semantic import checked_runtime
+from vip_fvs.query_analysis_authorization import SyntheticFixtureGrant
+from vip_fvs.source_snapshot import SourceSnapshotStore
 
 
 def _setup(tmp_path: Path, *, hit_count=2, sample_count=2, fail=0):
@@ -22,6 +24,11 @@ def _setup(tmp_path: Path, *, hit_count=2, sample_count=2, fail=0):
     source.write_bytes(b"generated synthetic fixture bytes")
     digest = hashlib.sha256(source.read_bytes()).hexdigest()
     out = tmp_path / "output"; out.mkdir()
+    revision = "rev-synth-1"
+    store = SourceSnapshotStore(tmp_path / "snapshot-store", max_source_bytes=1024,
+                                max_store_bytes=16 * 1024 * 1024)
+    snapshot = store.capture(source, expected_sha256=digest, authorization_id="fixture-grant-1",
+                             source_revision_id=revision)
     index_root = tmp_path / "index"
     space = SemanticSpace("fixture-model", "fixture-rev", "a" * 64, "b" * 64, "c" * 64, "padding=max_length", 2, "float32", "l2")
     runtime = checked_runtime(image_embedder=lambda imgs: np.ones((len(imgs), 2), dtype=np.float32),
@@ -42,9 +49,9 @@ def _setup(tmp_path: Path, *, hit_count=2, sample_count=2, fail=0):
     conn.execute("INSERT INTO generation_state VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?)",
                   (spec.generation_id, spec.schema_version, spec.space_id, spec.sampling_policy_id,
                    spec.sampling_policy_version, spec.sampling_interval_seconds, sample_count, sample_count * 8))
-    conn.execute("INSERT INTO source_objects VALUES (?, 'rev-synth-1', ?, 2, 'fixture', 2, 2, 1, 90000, NULL, 'COMPLETE', 0, ?, 'fixture', 1)",
+    conn.execute("INSERT INTO source_objects VALUES (?, NULL, ?, 2, 'fixture', 2, 2, 1, 90000, NULL, 'COMPLETE', 0, ?, 'fixture', 1)",
                   (digest, source.stat().st_size, sample_count))
-    conn.execute("INSERT INTO source_locations VALUES (?, ?, ?, 1, 'fixture')", (str(source), digest, source.stat().st_size))
+    conn.execute("INSERT INTO source_locations VALUES (?, ?, ?, 1, 'fixture')", (str(snapshot.snapshot_path), digest, source.stat().st_size))
     for row_id in range(sample_count):
         pts = (row_id + 1) * 9000
         conn.execute("INSERT INTO samples VALUES (?, ?, 2, ?, 1, 90000, ?, ?, ?, 1)",
@@ -59,11 +66,23 @@ def _setup(tmp_path: Path, *, hit_count=2, sample_count=2, fail=0):
         def index_source(self, *_args): return SimpleNamespace(indexed=1, skipped=0, reused=0, failed=fail)
         def query(self, _root, _spec, texts, _embedder, *, top_k): return {texts[0]: tuple(hits[:top_k])}
 
-    probe = SimpleNamespace(source_path=source, source_revision_id="rev-synth-1", source_sha256=digest,
+    probe = SimpleNamespace(source_path=snapshot.snapshot_path, source_locator=str(source), source_revision_id=revision, source_sha256=digest,
                             source_byte_count=source.stat().st_size, selected_stream_index=2,
                             timebase_num=1, timebase_den=90000, probe_digest="d" * 64)
+    from persistent_local_index.model_space import semantic_space_id
+    query_digest = hashlib.sha256(json.dumps("red kite", ensure_ascii=False, separators=(",", ":")).encode("utf-8")).hexdigest()
+    grant = SyntheticFixtureGrant(
+        occurrence_id="fixture-occurrence-1", authorization_id="fixture-grant-1", generator="core-analysis-test-fixture",
+        source_locator=str(source), source_revision_id=revision, source_sha256=digest,
+        source_byte_count=source.stat().st_size, selected_stream_index=2,
+        timebase_num=1, timebase_den=90000, query_digest=query_digest,
+        model_identity=space.model_identity, model_revision=space.frozen_revision,
+        weights_sha256=space.weights_sha256, semantic_space_id=semantic_space_id(space),
+        output_root=str(out.resolve()), expires_at="2099-01-01T00:00:00+00:00", record_digest="e" * 64,
+    )
     request = CoreAnalysisRequest(source, "red kite", index_root, out, Path("report.json"), "attempt-synth-1",
-                                  "rev-synth-1", runtime, space, Engine(), 2, 5, False, probe)
+                                  revision, runtime, space, Engine(), 2, 5, False, probe,
+                                  fixture_grant=grant, source_snapshot=snapshot)
     return request, hits, out
 
 
@@ -110,6 +129,17 @@ def test_wrong_revision_or_stream_refuses(tmp_path):
 def test_real_mode_stops_before_source_or_probe_access(tmp_path):
     request, _, _ = _setup(tmp_path)
     request = CoreAnalysisRequest(**{**request.__dict__, "source_path": tmp_path / "missing-protected.mp4", "real_mode": True, "probe_binding": None})
+    with pytest.raises(CoreAnalysisRefusal, match="QUERY_ANALYSIS_REAL_SCOPE_NOT_AUTHORIZED"):
+        analyze_local_video(request)
+
+
+def test_real_product_path_refuses_before_query_authorization_adapter(monkeypatch, tmp_path):
+    import vip_fvs.query_analysis_authorization as query_authorization
+
+    request, _, _ = _setup(tmp_path)
+    request = CoreAnalysisRequest(**{**request.__dict__, "real_mode": True})
+    monkeypatch.setattr(query_authorization, "require_query_analysis_authorization",
+                        lambda *_args, **_kwargs: (_ for _ in ()).throw(AssertionError("REAL authorization adapter called")))
     with pytest.raises(CoreAnalysisRefusal, match="QUERY_ANALYSIS_REAL_SCOPE_NOT_AUTHORIZED"):
         analyze_local_video(request)
 

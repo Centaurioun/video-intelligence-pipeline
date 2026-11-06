@@ -5,20 +5,34 @@ import json
 import sqlite3
 from dataclasses import asdict
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
 from persistent_local_index.storage import SCHEMA_SQL
 from persistent_local_index.model_space import SemanticSpace, build_generation_spec
 from vip_fvs.core_generation_evidence import SourceGenerationExpectation, VerifiedGenerationEvidence, inspect_single_source_generation
+from vip_fvs.source_snapshot import SourceSnapshotStore
 
 
-def _generation(tmp_path: Path, *, revision="revision-1", extra_source=False, wrong_stream=False):
+def _generation(tmp_path: Path, *, revision="revision-1", expected_revision=None, extra_source=False, wrong_stream=False, snapshot_bound=False):
     root = tmp_path / "generation"
     root.mkdir()
     source = tmp_path / "fixture.mp4"
     source.write_bytes(b"generated synthetic fixture")
     digest = hashlib.sha256(source.read_bytes()).hexdigest()
+    snapshot_evidence = None
+    indexed_path = source
+    indexed_revision = revision
+    if snapshot_bound:
+        snapshot_root = tmp_path / "snapshot-store"
+        snapshot_root.parent.mkdir(parents=True, exist_ok=True)
+        store = SourceSnapshotStore(snapshot_root, max_source_bytes=1024, max_store_bytes=16384)
+        snapshot = store.capture(source, expected_sha256=digest, authorization_id="fixture-grant-01",
+                                 source_revision_id=revision)
+        snapshot_evidence = snapshot.as_evidence()
+        indexed_path = snapshot.snapshot_path
+        indexed_revision = None
     space = SemanticSpace("fake", "fixture-revision", "0" * 64, "1" * 64, "2" * 64, "padding=max_length", 2, "float32", "l2")
     spec = build_generation_spec(space)
     manifest = {
@@ -38,8 +52,8 @@ def _generation(tmp_path: Path, *, revision="revision-1", extra_source=False, wr
                 spec.sampling_policy_version, spec.sampling_interval_seconds))
     stream = 1 if wrong_stream else 2
     db.execute("INSERT INTO source_objects VALUES (?, ?, ?, ?, 'codec', 10, 10, 1, 90000, NULL, 'COMPLETE', 0, 2, 'now', 1)",
-               (digest, revision, source.stat().st_size, stream))
-    db.execute("INSERT INTO source_locations VALUES (?, ?, ?, ?, 'now')", (str(source), digest, source.stat().st_size, source.stat().st_mtime_ns))
+               (digest, indexed_revision, source.stat().st_size, stream))
+    db.execute("INSERT INTO source_locations VALUES (?, ?, ?, ?, 'now')", (str(indexed_path), digest, source.stat().st_size, source.stat().st_mtime_ns))
     for row_id, pts in ((0, 9000), (1, 45000)):
         db.execute("INSERT INTO samples VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1)",
                    (row_id, digest, stream, pts, 1, 90000, pts / 90000, str(pts / 90000), f"thumbs/{row_id}.jpg"))
@@ -54,8 +68,12 @@ def _generation(tmp_path: Path, *, revision="revision-1", extra_source=False, wr
     (root / "vectors.f32").write_bytes(b"\0" * (24 if extra_source else 16))
     db.commit()
     db.close()
-    expected = SourceGenerationExpectation(spec.generation_id, spec.space_id, str(source), "revision-1", digest,
-                                           source.stat().st_size, 2, 1, 90000)
+    expected_values = dict(generation_id=spec.generation_id, semantic_space_id=spec.space_id,
+                           source_locator=str(indexed_path), source_revision_id=expected_revision or revision, source_sha256=digest,
+                           source_byte_count=source.stat().st_size, selected_stream_index=2,
+                           timebase_num=1, timebase_den=90000)
+    expected = (SimpleNamespace(**expected_values, snapshot_evidence=snapshot_evidence) if snapshot_bound
+                else SourceGenerationExpectation(**expected_values))
     return root / "index.sqlite", manifest_path, expected
 
 
@@ -83,6 +101,22 @@ def test_verified_sample_binds_absolute_stream_and_rational_pts(tmp_path):
     assert evidence.sample_rows[0]["timebase_den"] == 90000
 
 
+def test_verified_snapshot_binds_external_revision_to_retained_generation_path(tmp_path):
+    db, manifest, expected = _generation(tmp_path, snapshot_bound=True)
+    evidence = inspect_single_source_generation(db, manifest, expected=expected)
+    assert evidence.eligibility_state == "SINGLE_SOURCE_VERIFIED"
+    assert expected.snapshot_evidence["snapshot_path"] == expected.source_locator
+    assert expected.snapshot_evidence["source_revision_id"] == expected.source_revision_id
+    assert evidence.sample_rows[0]["pts"] == 9000
+
+
+def test_snapshot_binding_rejects_wrong_explicit_revision_even_when_digest_matches(tmp_path):
+    db, manifest, expected = _generation(tmp_path, snapshot_bound=True)
+    wrong = SourceGenerationExpectation(**{**expected.__dict__, "source_revision_id": "other-revision"})
+    with pytest.raises(ValueError, match="SOURCE_SCOPE_UNPROVABLE"):
+        inspect_single_source_generation(db, manifest, expected=wrong)
+
+
 def test_missing_sample_row_does_not_infer_stream_from_hit(tmp_path):
     db, manifest, expected = _generation(tmp_path)
     con = sqlite3.connect(db)
@@ -96,7 +130,8 @@ def test_missing_sample_row_does_not_infer_stream_from_hit(tmp_path):
 
 @pytest.mark.parametrize("damage", ["manifest", "database", "generation", "revision", "stream"])
 def test_invalid_or_stale_generation_refuses(tmp_path, damage):
-    db, manifest, expected = _generation(tmp_path, revision="wrong" if damage == "revision" else "revision-1", wrong_stream=damage == "stream")
+    db, manifest, expected = _generation(tmp_path, revision="wrong" if damage == "revision" else "revision-1",
+                                         expected_revision="revision-1", wrong_stream=damage == "stream")
     if damage == "manifest":
         manifest.write_text("{}", encoding="utf-8")
     elif damage == "database":
