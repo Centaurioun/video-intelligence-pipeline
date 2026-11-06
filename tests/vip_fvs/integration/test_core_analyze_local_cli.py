@@ -13,6 +13,7 @@ import pytest
 from datetime import datetime, timedelta, timezone
 
 from vip_fvs import cli
+from vip_fvs.core_report import compute_core_report_digest
 
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -123,6 +124,7 @@ def test_generated_media_cli_publishes_snapshot_bound_multihit_report_and_topk_s
     summaries = [json.loads(line) for line in completed.stdout.splitlines() if line.strip()]
     assert len(summaries) == 1
     report = json.loads((output / "report.json").read_text(encoding="utf-8"))
+    assert compute_core_report_digest(report) == report["report_digest"]
     assert report["result_kind"] == "MATCHES_FOUND"
     assert len(report["matches"]) >= 2
     assert report["source"]["occurrence_id"] == "fixture-occurrence-cli-01"

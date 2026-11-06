@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import pytest
+import json
+import re
 
 from vip_fvs.core_report import (
     build_point_semantic_location,
@@ -100,6 +102,42 @@ def test_report_digest_recomputed_without_self_field():
     assert compute_core_report_digest(report) != digest
 
 
+def test_published_report_contains_verifiable_digest(tmp_path):
+    target = tmp_path / "published" / "report.json"
+    target.parent.mkdir()
+    publish_core_semantic_report(_report(), target, output_root=tmp_path)
+
+    persisted = json.loads(target.read_text(encoding="utf-8"))
+    digest = persisted.get("report_digest")
+    assert isinstance(digest, str)
+    assert re.fullmatch(r"[0-9a-f]{64}", digest)
+    assert compute_core_report_digest(persisted) == digest
+    validate_core_semantic_report(persisted)
+
+
+def test_published_bytes_are_deterministic_across_destinations(tmp_path):
+    destinations = [tmp_path / "first", tmp_path / "second"]
+    for destination in destinations:
+        destination.mkdir()
+        publish_core_semantic_report(_report(), destination / "report.json", output_root=destination)
+
+    first, second = (destination.joinpath("report.json").read_bytes() for destination in destinations)
+    assert first == second
+    for payload in (first, second):
+        persisted = json.loads(payload)
+        assert compute_core_report_digest(persisted) == persisted["report_digest"]
+
+
+def test_published_report_tampering_is_refused(tmp_path):
+    target = tmp_path / "report.json"
+    publish_core_semantic_report(_report(), target, output_root=tmp_path)
+    persisted = json.loads(target.read_text(encoding="utf-8"))
+    persisted["attempt_id"] = "tampered"
+
+    with pytest.raises(ValueError, match="CORE_REPORT_DIGEST_MISMATCH"):
+        validate_core_semantic_report(persisted)
+
+
 def test_zero_match_is_success_without_fake_hits():
     report = _report()
     report.update(result_kind="ZERO_MATCH", matches=[])
@@ -125,10 +163,14 @@ def test_existing_report_refuses_without_clobber(tmp_path):
 def test_symlink_escape_refuses(tmp_path):
     outside = tmp_path.parent / (tmp_path.name + "-outside")
     outside.mkdir()
+    outside_target = outside / "report.json"
+    outside_target.write_bytes(b"prior symlink target bytes")
     target = tmp_path / "report.json"
-    target.symlink_to(outside / "report.json")
+    target.symlink_to(outside_target)
     with pytest.raises(ValueError):
         publish_core_semantic_report(_report(), target, output_root=tmp_path)
+    assert target.is_symlink()
+    assert outside_target.read_bytes() == b"prior symlink target bytes"
 
 
 def test_partial_publish_does_not_clobber(tmp_path, monkeypatch):
@@ -141,3 +183,29 @@ def test_partial_publish_does_not_clobber(tmp_path, monkeypatch):
     with pytest.raises(OSError):
         publish_core_semantic_report(_report(), tmp_path / "report.json", output_root=tmp_path)
     assert not (tmp_path / "report.json").exists()
+    assert not list(tmp_path.glob(".core-report-*.tmp"))
+
+
+def test_parent_fsync_failure_may_leave_digest_verified_target(tmp_path, monkeypatch):
+    import os
+    from vip_fvs import core_report
+
+    real_fsync = os.fsync
+    calls = 0
+
+    def fail_second_fsync(fd):
+        nonlocal calls
+        calls += 1
+        if calls == 2:
+            raise OSError("injected parent directory fsync failure")
+        return real_fsync(fd)
+
+    monkeypatch.setattr(core_report.os, "fsync", fail_second_fsync)
+    target = tmp_path / "report.json"
+    with pytest.raises(OSError, match="injected parent directory fsync failure"):
+        publish_core_semantic_report(_report(), target, output_root=tmp_path)
+
+    assert target.exists()
+    persisted = json.loads(target.read_text(encoding="utf-8"))
+    assert compute_core_report_digest(persisted) == persisted["report_digest"]
+    assert not list(tmp_path.glob(".core-report-*.tmp"))

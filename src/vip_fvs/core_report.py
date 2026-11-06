@@ -41,13 +41,17 @@ def build_point_semantic_location(pts: int, timebase_num: int, timebase_den: int
     }
 
 
-def _canonical_bytes(report: Mapping[str, Any]) -> bytes:
-    payload = dict(report)
-    payload.pop("report_digest", None)
+def _json_bytes(payload: Mapping[str, Any]) -> bytes:
     try:
         return (json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False) + "\n").encode("utf-8")
     except (TypeError, ValueError) as exc:
         raise ValueError("CORE_REPORT_NOT_JSON_SAFE") from exc
+
+
+def _canonical_bytes(report: Mapping[str, Any]) -> bytes:
+    payload = dict(report)
+    payload.pop("report_digest", None)
+    return _json_bytes(payload)
 
 
 def compute_core_report_digest(report: Mapping[str, Any]) -> str:
@@ -164,7 +168,7 @@ def publish_core_semantic_report(report: Mapping[str, Any], report_path: str | P
     payload_report = dict(report)
     payload_report["report_digest"] = compute_core_report_digest(payload_report)
     validate_core_semantic_report(payload_report)
-    payload = _canonical_bytes(payload_report)
+    payload = _json_bytes(payload_report)
     parent_fd = os.open(parent, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_NOFOLLOW", 0))
     temporary_name = ""
     try:
