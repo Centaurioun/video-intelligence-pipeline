@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import re
 import subprocess
 import sys
 from collections.abc import Mapping, Sequence
@@ -1027,9 +1028,28 @@ def main(argv: Sequence[str] | None = None) -> int:
                     engine=engine, top_k=args.top_k,
                 ))
                 result["operation"] = "query-multi"
+            if not isinstance(result, Mapping):
+                raise ValueError("INDEX_LOCAL_INVALID_SUMMARY_SHAPE")
             summary = dict(result)
             summary["runtime_mode"] = "fake" if runtime.fake else "real"
             print(json.dumps(summary, sort_keys=True, separators=(",", ":")))
+            if index_operation:
+                if (type(summary.get("generation_id")) is not str
+                        or not summary["generation_id"].strip()
+                        or type(summary.get("space_id")) is not str
+                        or not summary["space_id"].strip()
+                        or type(summary.get("failed", 0)) is not int
+                        or summary.get("failed", 0) != 0):
+                    return 1
+                dispositions = 0
+                for key in ("indexed", "skipped", "reused"):
+                    if key in summary:
+                        count = summary[key]
+                        if type(count) is not int or count < 0:
+                            return 1
+                        dispositions += count
+                if dispositions == 0 and not any(key in summary for key in ("indexed", "skipped", "reused")):
+                    return 1
             return 0
         if args.command != "run":  # pragma: no cover - argparse enforces this
             return 2
@@ -1105,7 +1125,13 @@ def main(argv: Sequence[str] | None = None) -> int:
             **preflight_kwargs,
         )
     except (OSError, TypeError, ValueError, RuntimeError) as exc:
-        print(json.dumps({"all_checks_passed": False, "error": str(exc)}, sort_keys=True))
+        if args.command in {"index-local", "query-local", "query-multi"}:
+            message = str(exc)
+            safe_code = message if re.fullmatch(r"[A-Z][A-Z0-9_:-]{0,119}", message) else "PRODUCT_COMMAND_FAILED"
+            print(json.dumps({"command": args.command, "error_code": "PRODUCT_COMMAND_FAILED",
+                              "error_type": type(exc).__name__, "error": safe_code}, sort_keys=True))
+        else:
+            print(json.dumps({"all_checks_passed": False, "error": str(exc)}, sort_keys=True))
         return 1
     print(json.dumps(result, sort_keys=True, separators=(",", ":")))
     return 0 if result.get("all_checks_passed") is True else 1

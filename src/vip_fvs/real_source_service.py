@@ -9,6 +9,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 import hashlib
 import json
+import math
 import re
 from datetime import datetime, timezone
 from pathlib import Path
@@ -250,14 +251,29 @@ def _candidate_from_hit(hit: Any, probe: RealSourceProbeBinding, attempt_id: str
     source_path = _value(hit, "source_path", str(probe.source_path))
     if source_sha != probe.source_sha256 or Path(source_path).resolve() != probe.source_path.resolve():
         raise _refuse("RETRIEVAL_SOURCE_IDENTITY_MISMATCH")
+    stream_index = _value(hit, "stream_index", _value(hit, "selected_stream_index", None))
+    if stream_index is not None and (
+        isinstance(stream_index, bool) or not isinstance(stream_index, int)
+        or stream_index != probe.selected_stream_index
+    ):
+        raise _refuse("RETRIEVAL_SOURCE_IDENTITY_MISMATCH")
+    _locator_timebase(hit, probe)
+    pts = _value(hit, "pts", None)
+    if isinstance(pts, bool) or not isinstance(pts, int) or pts < 0:
+        raise _refuse("SOURCE_PTS_NOT_OBSERVED")
     rank = _value(hit, "rank", 1)
+    if isinstance(rank, bool) or not isinstance(rank, int) or rank < 1:
+        raise _refuse("CANDIDATE_RANK_INVALID")
     score = _value(hit, "score", 0.0)
-    pts = _value(hit, "pts", 0)
-    # A semantic interval is deliberately coarse and never source-cut authority.
+    if isinstance(score, bool) or not isinstance(score, (int, float)) or not math.isfinite(score):
+        raise _refuse("CANDIDATE_SCORE_INVALID")
+    # Legacy review-bundle schema requires a semantic interval.  Its width
+    # semantics are unresolved; Task 3 audit therefore preserves this legacy
+    # field unchanged and reports BLOCKED_BY_CONTRACT instead of adapting it.
     start = float(_value(hit, "timestamp_human", 0.0) or 0.0) if not isinstance(_value(hit, "timestamp_human", 0.0), str) else 0.0
     interval = {"start": start, "end": start + 1.0, "time_domain": "semantic_seconds", "endpoint_semantics": "half_open"}
     return {
-        "candidate_id": f"candidate:{attempt_id}", "rank": int(rank), "score": float(score),
+        "candidate_id": f"candidate:{attempt_id}", "rank": rank, "score": float(score),
         "evidence_class": "MATCHED", "binding_eligible": False,
         "assertion_digest": _sha({"source": source_sha, "rank": rank, "score": score, "pts": pts}),
         "semantic_interval": interval,
