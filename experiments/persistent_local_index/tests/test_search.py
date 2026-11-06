@@ -53,7 +53,8 @@ ROW_WIDTH = 768 * 4
 
 
 def _meta(row_id: int, *, active: bool = True, sha: str = "a" * 64,
-          pts: int = 0, num: int = 1, den: int = 1000) -> SampleMeta:
+          pts: int = 0, num: int = 1, den: int = 1000,
+          stream_index: int | None = None) -> SampleMeta:
     return SampleMeta(
         row_id=row_id,
         source_sha256=sha,
@@ -64,6 +65,7 @@ def _meta(row_id: int, *, active: bool = True, sha: str = "a" * 64,
         timestamp_human=f"00:00:{pts * num / den:06.3f}",
         thumbnail_path=f"thumbs/{row_id}.jpg",
         active=active,
+        stream_index=stream_index,
     )
 
 
@@ -246,6 +248,27 @@ def test_hit_carries_full_provenance():
     assert hit.thumbnail_path == "thumbs/0.jpg"
     assert hit.thumbnail_status == "PRESENT"
     assert hit.query != "" or hit.query == ""
+
+
+def test_reference_and_optimized_topk_preserve_persisted_stream_metadata():
+    vectors = _matrix(_axis(0), _axis(0) * 0.5)
+    metadata = {0: _meta(0, stream_index=2), 1: _meta(1, stream_index=1)}
+    reference = exact_top_k(vectors, _axis(0), metadata, 2)
+    requested = []
+
+    def fetch(rows):
+        requested.extend(rows)
+        return {row: metadata[row] for row in rows}
+
+    optimized = exact_top_k_indexed(
+        vectors, _axis(0), np.ones(2, dtype=bool), fetch, 2
+    )
+    assert [(hit.row_id, hit.rank, hit.score, hit.pts, hit.timebase_num,
+             hit.timebase_den, hit.stream_index) for hit in optimized] == [
+        (hit.row_id, hit.rank, hit.score, hit.pts, hit.timebase_num,
+         hit.timebase_den, hit.stream_index) for hit in reference
+    ]
+    assert [hit.stream_index for hit in reference] == [2, 1]
 
 
 # --- query surface non-actions --------------------------------------------

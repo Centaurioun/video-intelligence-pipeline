@@ -111,6 +111,7 @@ def _assert_same_hits(indexed, reference) -> None:
         assert left.timestamp_human == right.timestamp_human
         assert left.thumbnail_path == right.thumbnail_path
         assert left.thumbnail_status == right.thumbnail_status
+        assert left.stream_index == right.stream_index
 
 
 def _synthetic_index(
@@ -119,6 +120,7 @@ def _synthetic_index(
     *,
     active_from: int | None = None,
     embedding_dim: int = 768,
+    stream_index: int = 0,
 ):
     """Write a real generation through the storage contract. No media involved.
 
@@ -162,7 +164,7 @@ def _synthetic_index(
             source_metadata={
                 "source_revision": None,
                 "size_bytes": 1234,
-                "stream_index": 0,
+                "stream_index": stream_index,
                 "codec": "synthetic",
                 "width": 64,
                 "height": 48,
@@ -173,7 +175,7 @@ def _synthetic_index(
             samples=samples,
             normalized_vectors=vectors,
             expected_dim=embedding_dim,
-            stream_index=0,
+            stream_index=stream_index,
         )
         with conn:
             conn.execute(
@@ -609,6 +611,45 @@ def test_multi_query_metadata_fetch_is_bounded_by_union_of_winners(tmp_path: Pat
         f"over {COMMITTED_ROWS} committed rows"
     )
     assert len(built) < COMMITTED_ROWS
+
+
+def test_persisted_nonzero_video_stream_survives_sql_reference_and_multi_query(tmp_path: Path):
+    index_root, spec, generation = _synthetic_index(
+        tmp_path, rows=4, stream_index=2
+    )
+    persisted = fetch_sample_metadata(generation, 4, [0, 1, 2, 3])
+    assert [persisted[row].stream_index for row in range(4)] == [2, 2, 2, 2]
+
+    vectors = np.stack([_deterministic_vector(f"synthetic-row-{i}", 768)
+                        for i in range(4)])
+    query = _deterministic_vector("synthetic-row-1", 768)
+    reference = exact_top_k(vectors, query, persisted, 4)
+    results = query_generation(
+        index_root,
+        spec,
+        ["one", "two"],
+        lambda texts: np.repeat(query[None, :], len(texts), axis=0),
+        top_k=4,
+    )
+    _assert_same_hits(results["one"], reference)
+    _assert_same_hits(results["two"], reference)
+    assert [hit.stream_index for hit in results["one"]] == [2] * 4
+
+
+def test_persisted_sample_refuses_source_object_stream_mismatch(tmp_path: Path):
+    _, _, generation = _synthetic_index(tmp_path, rows=1, stream_index=2)
+    conn = connect_db(generation)
+    try:
+        with conn:
+            conn.execute(
+                "UPDATE source_objects SET stream_index=1 WHERE source_sha256=?",
+                ("a" * 64,),
+            )
+    finally:
+        conn.close()
+
+    with pytest.raises(ValueError, match="SAMPLE_SOURCE_STREAM_MISMATCH"):
+        fetch_sample_metadata(generation, 1, [0])
 
 
 def test_inactive_row_excluded_without_full_metadata_map(tmp_path: Path, monkeypatch):

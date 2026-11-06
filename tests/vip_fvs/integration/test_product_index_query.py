@@ -41,7 +41,7 @@ class CountingEngine:
             source_path="fixture://source-a", source_sha256="a" * 64,
             pts=9000, timebase_num=1, timebase_den=90000,
             timestamp_human="00:00:00.100", thumbnail_path=None,
-            thumbnail_status="MISSING",
+            thumbnail_status="MISSING", stream_index=2,
         )
 
     def build_generation_spec(self, space: SemanticSpace) -> GenerationSpec:
@@ -221,6 +221,7 @@ def test_index_and_query_are_separate_and_queries_reuse_generation(tmp_path: Pat
         assert result["hits"][0]["row_id"] == 7
         assert result["hits"][0]["score"] == 0.875
         assert result["hits"][0]["pts"] == 9000
+        assert result["hits"][0]["stream_index"] == 2
 
 
 def test_product_summaries_are_compact_deterministic_json(tmp_path: Path) -> None:

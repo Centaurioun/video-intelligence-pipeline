@@ -67,6 +67,7 @@ class SampleMeta:
     thumbnail_path: str | None
     active: bool
     thumbnail_status: str = THUMBNAIL_PRESENT
+    stream_index: int | None = None
 
 
 @dataclass(frozen=True)
@@ -83,6 +84,7 @@ class SearchHit:
     timestamp_human: str
     thumbnail_path: str | None
     thumbnail_status: str
+    stream_index: int | None = None
 
 
 def pts_instant(pts: int, timebase_num: int, timebase_den: int) -> Fraction:
@@ -154,6 +156,7 @@ def exact_top_k(
                 timestamp_human=meta.timestamp_human,
                 thumbnail_path=meta.thumbnail_path,
                 thumbnail_status=meta.thumbnail_status,
+                stream_index=meta.stream_index,
             )
         )
 
@@ -173,6 +176,7 @@ def exact_top_k(
             timestamp_human=hit.timestamp_human,
             thumbnail_path=hit.thumbnail_path,
             thumbnail_status=hit.thumbnail_status,
+            stream_index=hit.stream_index,
         )
         for index, hit in enumerate(ordered, start=1)
     )
@@ -272,6 +276,7 @@ def exact_top_k_indexed(
                     timestamp_human=meta.timestamp_human,
                     thumbnail_path=meta.thumbnail_path,
                     thumbnail_status=meta.thumbnail_status,
+                    stream_index=meta.stream_index,
                 )
             )
         if len(candidates) >= top_k:
@@ -293,6 +298,7 @@ def exact_top_k_indexed(
             timestamp_human=hit.timestamp_human,
             thumbnail_path=hit.thumbnail_path,
             thumbnail_status=hit.thumbnail_status,
+            stream_index=hit.stream_index,
         )
         for index, hit in enumerate(ordered, start=1)
     )
@@ -335,16 +341,27 @@ def _select_candidate_rows(
 
 
 _ROW_METADATA_SQL = (
-    "SELECT s.row_id, s.source_sha256, s.pts, s.timebase_num, s.timebase_den,"
+    "SELECT s.row_id, s.source_sha256, s.stream_index, o.stream_index AS source_stream_index,"
+    " s.pts, s.timebase_num, s.timebase_den,"
     " s.timestamp_human, s.thumbnail_relpath, s.active,"
     " (SELECT path FROM source_locations WHERE source_sha256=s.source_sha256"
     "  ORDER BY path LIMIT 1) AS source_path"
-    " FROM samples s WHERE s.row_id < ? AND s.row_id IN ({placeholders})"
+    " FROM samples s LEFT JOIN source_objects o ON o.source_sha256=s.source_sha256"
+    " WHERE s.row_id < ? AND s.row_id IN ({placeholders})"
 )
 
 
 def _sample_meta_from_row(generation: GenerationPaths, row) -> SampleMeta:
     """Build one SampleMeta, including the on-disk thumbnail presence check."""
+    stream_index = row["stream_index"]
+    source_stream_index = row["source_stream_index"]
+    if (
+        type(stream_index) is not int
+        or stream_index < 0
+        or type(source_stream_index) is not int
+        or source_stream_index != stream_index
+    ):
+        raise ValueError("SAMPLE_SOURCE_STREAM_MISMATCH")
     relpath = row["thumbnail_relpath"]
     thumbnail = generation.root / relpath if relpath else None
     status = (
@@ -363,6 +380,7 @@ def _sample_meta_from_row(generation: GenerationPaths, row) -> SampleMeta:
         thumbnail_path=relpath if status == THUMBNAIL_PRESENT else None,
         active=bool(row["active"]),
         thumbnail_status=status,
+        stream_index=stream_index,
     )
 
 
@@ -638,6 +656,7 @@ def query_generation(
                     timestamp_human=hit.timestamp_human,
                     thumbnail_path=hit.thumbnail_path,
                     thumbnail_status=hit.thumbnail_status,
+                    stream_index=hit.stream_index,
                 )
                 for hit in hits
             )

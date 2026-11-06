@@ -121,6 +121,26 @@ def test_candidate_refuses_foreign_source_or_stream(tmp_path):
                              "timebase_num": 1, "timebase_den": 1000}, probe, "a")
 
 
+def test_candidate_refuses_same_digest_from_a_different_occurrence_path(tmp_path):
+    source = _source(tmp_path)
+    probe = _probe(source, tmp_path / "run")
+    foreign_occurrence = tmp_path / "other-occurrence.mp4"
+    foreign_occurrence.write_bytes(source.read_bytes())
+    with pytest.raises(RealSourcePreparationRefusal, match="RETRIEVAL_SOURCE_IDENTITY_MISMATCH"):
+        _candidate_from_hit(
+            {
+                "source_sha256": probe.source_sha256,
+                "source_path": str(foreign_occurrence),
+                "stream_index": probe.selected_stream_index,
+                "pts": 40,
+                "timebase_num": 1,
+                "timebase_den": 1000,
+            },
+            probe,
+            "a",
+        )
+
+
 def test_candidate_refuses_hit_without_stream_identity(tmp_path):
     probe = replace(_probe(_source(tmp_path), tmp_path / "run"), selected_stream_index=2)
     with pytest.raises(RealSourcePreparationRefusal, match="SOURCE_IDENTITY_MISMATCH"):
