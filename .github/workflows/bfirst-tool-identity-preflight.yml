@@ -1,0 +1,101 @@
+name: B-first tool identity preflight
+
+on:
+  push:
+    branches:
+      - design/bfirst-a2-tool-identity-preflight-20261107
+    paths:
+      - .github/workflows/bfirst-tool-identity-preflight.yml
+
+permissions: {}
+
+jobs:
+  measure-tool-bytes:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Refuse unauthorized workflow context
+        shell: bash
+        env:
+          ACTUAL_REPOSITORY: ${{ github.repository }}
+          ACTUAL_EVENT_NAME: ${{ github.event_name }}
+          ACTUAL_REF: ${{ github.ref }}
+          ACTUAL_WORKFLOW_REF: ${{ github.workflow_ref }}
+          ACTUAL_SOURCE_SHA: ${{ github.sha }}
+          ACTUAL_WORKFLOW_SHA: ${{ github.workflow_sha }}
+          ACTUAL_RUN_ATTEMPT: ${{ github.run_attempt }}
+          EXPECTED_SOURCE_SHA: ${{ vars.BFIRST_B2_TOOL_PREFLIGHT_EXPECTED_SHA }}
+        run: |
+          set -euo pipefail
+          refuse() { echo "REFUSED: $1" >&2; exit 1; }
+          [[ "$ACTUAL_REPOSITORY" == "Centaurioun/video-intelligence-pipeline" ]] || refuse "repository mismatch"
+          [[ "$ACTUAL_EVENT_NAME" == "push" ]] || refuse "event mismatch"
+          [[ "$ACTUAL_REF" == "refs/heads/design/bfirst-a2-tool-identity-preflight-20261107" ]] || refuse "ref mismatch"
+          [[ "$ACTUAL_WORKFLOW_REF" == "Centaurioun/video-intelligence-pipeline/.github/workflows/bfirst-tool-identity-preflight.yml@refs/heads/design/bfirst-a2-tool-identity-preflight-20261107" ]] || refuse "workflow_ref mismatch"
+          [[ "$EXPECTED_SOURCE_SHA" =~ ^[0-9a-f]{40}$ ]] || refuse "expected source SHA is absent or malformed"
+          [[ "$ACTUAL_SOURCE_SHA" == "$EXPECTED_SOURCE_SHA" ]] || refuse "source SHA mismatch"
+          [[ "$ACTUAL_WORKFLOW_SHA" == "$EXPECTED_SOURCE_SHA" ]] || refuse "workflow SHA mismatch"
+          [[ "$ACTUAL_RUN_ATTEMPT" == "1" ]] || refuse "run attempt is not 1"
+          echo "Workflow context accepted for the single authorized first attempt."
+
+      - name: Hash local tool executable bytes without executing tools
+        shell: bash
+        run: |
+          set -euo pipefail
+          max_bytes=536870912
+          summary="$RUNNER_TEMP/bfirst-tool-preflight-summary.md"
+          {
+            echo '# B-first tool identity preflight'
+            echo
+            echo "- UTC: $(date -u +'%Y-%m-%dT%H:%M:%SZ')"
+            echo "- Architecture: $(uname -m)"
+            echo "- ImageOS: ${ImageOS:-NOT_OBSERVED}"
+            echo "- ImageVersion: ${ImageVersion:-NOT_OBSERVED}"
+            os_name="NOT_OBSERVED"
+            if [[ -r /etc/os-release ]]; then
+              os_name="$(sed -n 's/^PRETTY_NAME="\(.*\)"$/\1/p' /etc/os-release | head -n 1)"
+              [[ -n "$os_name" ]] || os_name="NOT_OBSERVED"
+            fi
+            echo "- OS: $os_name"
+            echo '- mpeg4 capability: NOT_OBSERVED (tool executables were not run)'
+            echo
+            echo '## Tool byte measurements'
+          } > "$summary"
+          for tool in ffmpeg ffprobe; do
+            path="$(command -v "$tool" || true)"
+            [[ -n "$path" ]] || { echo "Required tool not found: $tool" >&2; exit 1; }
+            if [[ -L "$path" ]]; then
+              link_target="$(readlink -- "$path")"
+            else
+              link_target="NOT_A_SYMLINK"
+            fi
+            real_path="$(readlink -f -- "$path")"
+            [[ -f "$real_path" && -r "$real_path" ]] || { echo "Tool is not a readable regular file: $tool" >&2; exit 1; }
+            size="$(stat -c '%s' -- "$real_path")"
+            [[ "$size" =~ ^[0-9]+$ ]] || { echo "Invalid file size for $tool" >&2; exit 1; }
+            (( size > 0 && size <= max_bytes )) || { echo "Tool size outside 1..${max_bytes} byte limit: $tool ($size)" >&2; exit 1; }
+            digest="$(sha256sum -- "$real_path" | cut -d ' ' -f 1)"
+            [[ "$digest" =~ ^[0-9a-f]{64}$ ]] || { echo "Invalid digest for $tool" >&2; exit 1; }
+            package="NOT_OBSERVED"
+            if command -v dpkg-query >/dev/null 2>&1; then
+              owner="$(dpkg-query -S "$real_path" 2>/dev/null | head -n 1 | cut -d: -f1 || true)"
+              if [[ -n "$owner" ]]; then
+                version="$(dpkg-query -W -f='${Version}' "$owner" 2>/dev/null || true)"
+                [[ -n "$version" ]] && package="$owner $version"
+              fi
+            fi
+            {
+              echo
+              echo "### $tool"
+              echo "- PATH result: $path"
+              echo "- Symlink target: $link_target"
+              echo "- Resolved path: $real_path"
+              echo "- File type: regular file"
+              echo "- Size bytes: $size"
+              echo "- SHA-256: $digest"
+              echo "- Package origin/version: $package"
+            } >> "$summary"
+          done
+          cat "$summary" >> "$GITHUB_STEP_SUMMARY"
+          cat "$summary"
