@@ -62,40 +62,126 @@ jobs:
             echo
             echo '## Tool byte measurements'
           } > "$summary"
-          for tool in ffmpeg ffprobe; do
-            path="$(command -v "$tool" || true)"
-            [[ -n "$path" ]] || { echo "Required tool not found: $tool" >&2; exit 1; }
-            if [[ -L "$path" ]]; then
-              link_target="$(readlink -- "$path")"
-            else
-              link_target="NOT_A_SYMLINK"
-            fi
-            real_path="$(readlink -f -- "$path")"
-            [[ -f "$real_path" && -r "$real_path" ]] || { echo "Tool is not a readable regular file: $tool" >&2; exit 1; }
-            size="$(stat -c '%s' -- "$real_path")"
-            [[ "$size" =~ ^[0-9]+$ ]] || { echo "Invalid file size for $tool" >&2; exit 1; }
-            (( size > 0 && size <= max_bytes )) || { echo "Tool size outside 1..${max_bytes} byte limit: $tool ($size)" >&2; exit 1; }
-            digest="$(sha256sum -- "$real_path" | cut -d ' ' -f 1)"
-            [[ "$digest" =~ ^[0-9a-f]{64}$ ]] || { echo "Invalid digest for $tool" >&2; exit 1; }
-            package="NOT_OBSERVED"
-            if command -v dpkg-query >/dev/null 2>&1; then
-              owner="$(dpkg-query -S "$real_path" 2>/dev/null | head -n 1 | cut -d: -f1 || true)"
-              if [[ -n "$owner" ]]; then
-                version="$(dpkg-query -W -f='${Version}' "$owner" 2>/dev/null || true)"
-                [[ -n "$version" ]] && package="$owner $version"
-              fi
-            fi
-            {
-              echo
-              echo "### $tool"
-              echo "- PATH result: $path"
-              echo "- Symlink target: $link_target"
-              echo "- Resolved path: $real_path"
-              echo "- File type: regular file"
-              echo "- Size bytes: $size"
-              echo "- SHA-256: $digest"
-              echo "- Package origin/version: $package"
-            } >> "$summary"
-          done
+          python3 - "$summary" <<'PYTHON'
+          import hashlib
+          import os
+          import pathlib
+          import stat
+          import subprocess
+          import sys
+
+          summary = pathlib.Path(sys.argv[1])
+          max_bytes = 536870912
+          runner_uid = os.getuid()
+          path_text = os.environ.get("PATH", "")
+          entries = path_text.split(":")
+          if not entries or len(entries) > 256:
+              raise SystemExit("REFUSED: PATH entry count outside 1..256")
+          if any(not entry or not os.path.isabs(entry) or len(entry) > 4096 or ".." in pathlib.Path(entry).parts for entry in entries):
+              raise SystemExit("REFUSED: PATH contains an empty, non-absolute, parent-traversing, or oversized entry")
+
+          def check_directory_chain(path):
+              current = pathlib.Path(path)
+              parts = current.parts
+              prefix = pathlib.Path(parts[0])
+              for part in parts[1:]:
+                  prefix = prefix / part
+                  info = os.stat(prefix)
+                  if not stat.S_ISDIR(info.st_mode):
+                      raise SystemExit(f"REFUSED: non-directory path component: {prefix}")
+                  if info.st_uid not in (0, runner_uid) or info.st_mode & (stat.S_IWGRP | stat.S_IWOTH):
+                      raise SystemExit(f"REFUSED: unsafe directory ownership or permissions: {prefix}")
+
+          def resolve_with_links(path):
+              pending = os.path.abspath(path)
+              links = []
+              for _ in range(41):
+                  parts = pathlib.Path(pending).parts
+                  prefix = pathlib.Path(parts[0])
+                  followed = False
+                  for index, part in enumerate(parts[1:], 1):
+                      prefix = prefix / part
+                      info = os.lstat(prefix)
+                      if stat.S_ISLNK(info.st_mode):
+                          if info.st_uid not in (0, runner_uid):
+                              raise SystemExit(f"REFUSED: unsafe symlink owner: {prefix}")
+                          target = os.readlink(prefix)
+                          links.append((str(prefix), target))
+                          remainder = parts[index + 1:]
+                          base = pathlib.Path(target) if os.path.isabs(target) else prefix.parent / target
+                          pending = os.path.normpath(str(base.joinpath(*remainder)))
+                          followed = True
+                          break
+                  if not followed:
+                      return str(pathlib.Path(pending).resolve(strict=True)), links
+              raise SystemExit(f"REFUSED: symlink loop/depth exceeded: {path}")
+
+          reports = []
+          for tool in ("ffmpeg", "ffprobe"):
+              candidates = []
+              for entry in entries:
+                  check_directory_chain(entry)
+                  directory = str(pathlib.Path(entry).resolve(strict=True))
+                  check_directory_chain(directory)
+                  candidate = os.path.join(entry, tool)
+                  if not os.path.lexists(candidate):
+                      continue
+                  if len(candidates) >= 32:
+                      raise SystemExit(f"REFUSED: too many PATH candidates for {tool}")
+                  resolved, links = resolve_with_links(candidate)
+                  check_directory_chain(os.path.dirname(resolved))
+                  info = os.stat(resolved, follow_symlinks=False)
+                  if not stat.S_ISREG(info.st_mode) or not os.access(resolved, os.R_OK | os.X_OK):
+                      raise SystemExit(f"REFUSED: candidate is not a readable executable regular file: {candidate}")
+                  if info.st_uid not in (0, runner_uid) or info.st_mode & (stat.S_IWGRP | stat.S_IWOTH):
+                      raise SystemExit(f"REFUSED: unsafe executable ownership or permissions: {resolved}")
+                  if info.st_size <= 0 or info.st_size > max_bytes:
+                      raise SystemExit(f"REFUSED: executable size outside 1..{max_bytes} bytes: {resolved}")
+                  candidates.append((entry, candidate, resolved, links, info))
+              unique_targets = sorted({candidate[2] for candidate in candidates})
+              if not unique_targets:
+                  raise SystemExit(f"REFUSED: no PATH candidate for {tool}")
+              if len(unique_targets) != 1:
+                  raise SystemExit(f"REFUSED: ambiguous PATH candidates for {tool}: {unique_targets}")
+              selected = unique_targets[0]
+              fd = os.open(selected, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
+              try:
+                  before = os.fstat(fd)
+                  digest = hashlib.sha256()
+                  read_bytes = 0
+                  while True:
+                      chunk = os.read(fd, 1024 * 1024)
+                      if not chunk:
+                          break
+                      read_bytes += len(chunk)
+                      if read_bytes > max_bytes:
+                          raise SystemExit(f"REFUSED: executable grew beyond {max_bytes} byte limit: {selected}")
+                      digest.update(chunk)
+                  after = os.fstat(fd)
+              finally:
+                  os.close(fd)
+              identity_before = (before.st_dev, before.st_ino, before.st_size, before.st_mtime_ns)
+              identity_after = (after.st_dev, after.st_ino, after.st_size, after.st_mtime_ns)
+              identity_checked = (info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns)
+              if identity_before != identity_after or identity_before != identity_checked:
+                  raise SystemExit(f"REFUSED: executable changed during validation or hashing: {selected}")
+              package = "NOT_OBSERVED"
+              try:
+                  owner = subprocess.run(["dpkg-query", "-S", selected], check=False, capture_output=True, text=True, timeout=2).stdout.splitlines()
+                  package_name = owner[0].split(":", 1)[0] if owner else ""
+                  if package_name:
+                      version = subprocess.run(["dpkg-query", "-W", "-f=${Version}", package_name], check=False, capture_output=True, text=True, timeout=2).stdout.strip()
+                      if version:
+                          package = f"{package_name} {version}"
+              except (OSError, subprocess.TimeoutExpired):
+                  pass
+              reports.append(f"\n### {tool}\n- Selected executable: {selected}\n- SHA-256: {digest.hexdigest()}\n- Size bytes: {after.st_size}\n- Package origin/version: {package}\n- PATH candidates resolving to selected executable: {len(candidates)}")
+              for entry, candidate, resolved, links, _ in candidates:
+                  reports.append(f"- Candidate: {candidate} (PATH entry {entry}; resolved {resolved})")
+                  for link_path, target in links:
+                      reports.append(f"  - Symlink: {link_path} -> {target}")
+          with summary.open("a", encoding="utf-8") as output:
+              output.write("\n".join(reports) + "\n")
+          PYTHON
           cat "$summary" >> "$GITHUB_STEP_SUMMARY"
           cat "$summary"
