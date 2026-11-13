@@ -831,11 +831,13 @@ def _runtime():
     )
 
 
-def _authorization(source: Path, index: Path, output: Path, runtime, query: str = "target") -> dict:
+def _authorization(source: Path, index: Path, output: Path, runtime, query: str = "target") -> Any:
     import json as _json
     from persistent_local_index.model_space import semantic_space_id
+    from vip_fvs.pilot_authorization import PilotAuthorization
 
     space = runtime.semantic_space
+    resolved_index = str(Path(index).resolve())
     body = {
         "authorization_id": "auth-tb", "source_path": str(source.resolve()),
         "source_revision_id": "rev-tb-1",
@@ -845,11 +847,11 @@ def _authorization(source: Path, index: Path, output: Path, runtime, query: str 
         "model_revision": space.frozen_revision,
         "weights_sha256": space.weights_sha256,
         "runtime_root": str((output.parent / "runtime").resolve()),
-        "query_digest": hashlib.sha256(_json.dumps(query).encode()).hexdigest(),
-        "model_identity": space.model_identity, "model_revision": space.frozen_revision,
-        "weights_sha256": space.weights_sha256, "semantic_space_id": semantic_space_id(space),
-        "index_root": str(index.resolve()),
-        "index_digest": hashlib.sha256(_json.dumps(str(index)).encode()).hexdigest(),
+        "query_digest": hashlib.sha256(_json.dumps(query, sort_keys=True, separators=(",", ":")).encode()).hexdigest(),
+        "model_identity": space.model_identity,
+        "semantic_space_id": semantic_space_id(space),
+        "index_root": resolved_index,
+        "index_digest": hashlib.sha256(_json.dumps(resolved_index, sort_keys=True, separators=(",", ":")).encode()).hexdigest(),
         "output_root": str(output.resolve()),
         "allowed_stages": ["decode", "embed", "index", "probe", "retrieve", "refine"],
         "local_only": True,
@@ -857,10 +859,34 @@ def _authorization(source: Path, index: Path, output: Path, runtime, query: str 
         "expires_at": "2099-01-01T00:00:00+00:00", "revoked": False,
         "selected_stream_index": 0,
     }
-    body["record_digest"] = hashlib.sha256(
+    record_digest = hashlib.sha256(
         _json.dumps(body, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode()
     ).hexdigest()
-    return body
+    return PilotAuthorization(
+        source_path=Path(body["source_path"]),
+        source_sha256=body["source_sha256"],
+        purpose=body["purpose"],
+        model_root=Path(body["model_root"]),
+        model_revision=body["model_revision"],
+        weights_sha256=body["weights_sha256"],
+        runtime_root=Path(body["runtime_root"]),
+        index_root=Path(body["index_root"]),
+        output_root=Path(body["output_root"]),
+        allowed_stages=tuple(body["allowed_stages"]),
+        authorization_id=body["authorization_id"],
+        source_revision_id=body["source_revision_id"],
+        query_digest=body["query_digest"],
+        semantic_space_id=body["semantic_space_id"],
+        model_identity=body["model_identity"],
+        index_digest=body["index_digest"],
+        local_only=body["local_only"],
+        expires_at=body["expires_at"],
+        revoked=body["revoked"],
+        selected_stream_index=body["selected_stream_index"],
+        policy_digest=body["policy_digest"],
+        scope_digest=body["scope_digest"],
+        record_digest=record_digest,
+    )
 
 
 def _prepare(monkeypatch, tmp_path: Path, *, probe, measured: dict | None,

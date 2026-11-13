@@ -9,6 +9,7 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 from persistent_local_index.model_space import semantic_space_id
+from vip_fvs.pilot_authorization import PilotAuthorization
 
 from vip_fvs.real_source_probe import RealSourceProbeBinding
 from vip_fvs.real_source_service import RealSourcePreparationRefusal, RealSourceRequest, prepare_real_source
@@ -24,7 +25,7 @@ def _runtime():
     )
 
 
-def _auth(source: Path, index: Path, query: str, revision: str, runtime, model_root: Path) -> dict:
+def _auth(source: Path, index: Path, query: str, revision: str, runtime, model_root: Path) -> PilotAuthorization:
     space = runtime.semantic_space
     body = {
         "source_path": str(source.resolve()),
@@ -45,10 +46,34 @@ def _auth(source: Path, index: Path, query: str, revision: str, runtime, model_r
         "selected_stream_index": 0,
         "policy_digest": "1" * 64, "scope_digest": "2" * 64,
     }
-    body["record_digest"] = hashlib.sha256(
+    record_digest = hashlib.sha256(
         json.dumps(body, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode()
     ).hexdigest()
-    return body
+    return PilotAuthorization(
+        source_path=Path(body["source_path"]),
+        source_sha256=body["source_sha256"],
+        purpose=body["purpose"],
+        model_root=Path(body["model_root"]),
+        model_revision=body["model_revision"],
+        weights_sha256=body["weights_sha256"],
+        runtime_root=Path(body["runtime_root"]),
+        index_root=Path(body["index_root"]),
+        output_root=Path(body["output_root"]),
+        allowed_stages=tuple(body["allowed_stages"]),
+        authorization_id=body["authorization_id"],
+        source_revision_id=body["source_revision_id"],
+        query_digest=body["query_digest"],
+        semantic_space_id=body["semantic_space_id"],
+        model_identity=body["model_identity"],
+        index_digest=body["index_digest"],
+        local_only=body["local_only"],
+        expires_at=body["expires_at"],
+        revoked=body["revoked"],
+        selected_stream_index=body["selected_stream_index"],
+        policy_digest=body["policy_digest"],
+        scope_digest=body["scope_digest"],
+        record_digest=record_digest,
+    )
 
 
 def test_prepare_rejects_opaque_authorization_before_probe(tmp_path: Path, monkeypatch):

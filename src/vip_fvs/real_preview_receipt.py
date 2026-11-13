@@ -17,6 +17,10 @@ from .human_decision import load_human_decision
 from .real_plan import load_real_plan
 from .review_bundle import load_review_bundle
 
+class RealPreviewReceiptError(ValueError):
+    """Raised when real preview receipt verification fails closed."""
+
+
 SCHEMA = "vip_fvs.real_preview_receipt.v1"
 SCOPE = "LOCAL_REAL_NON_PRODUCTION_PREVIEW"
 _FIELDS = {"schema", "receipt_id", "run_id", "attempt_id", "status", "scope", "source", "lifecycle", "authorization", "preview", "verifier", "technical_qc", "tooling", "production_eligible", "export_eligible", "NOT_OBSERVED"}
@@ -156,6 +160,7 @@ class RealPreviewReceipt:
             _success_artifact_boundary(value, authorized_output_root=authorized_output_root)
             # The digest proves bytes are unchanged; these checks prove those
             # bytes attest to this exact successful attempt.
+            evidences: dict[str, Any] = {}
             for name in ("verifier", "technical_qc"):
                 try:
                     evidence = json.loads(Path(value[name]["artifact_ref"]).read_text(encoding="utf-8"))
@@ -166,6 +171,15 @@ class RealPreviewReceipt:
                         or not evidence.get("attempt_id").strip()
                         or evidence.get("attempt_id") != value["attempt_id"]):
                     raise ValueError(f"SUCCEEDED preview {name} attempt/status mismatch")
+                evidences[name] = evidence
+            verifier_evidence = evidences["verifier"]
+            qc_evidence = evidences["technical_qc"]
+            if "independent_of_producer" in verifier_evidence and verifier_evidence["independent_of_producer"] is not True:
+                raise RealPreviewReceiptError("REAL_PREVIEW_RECEIPT_NON_PASS_EVIDENCE")
+            if ("artifact_id" in verifier_evidence
+                    and "verification_artifact_id" in qc_evidence
+                    and qc_evidence["verification_artifact_id"] != verifier_evidence["artifact_id"]):
+                raise RealPreviewReceiptError("REAL_PREVIEW_RECEIPT_UPSTREAM_LINEAGE_MISMATCH")
         _scan(value)
         return cls(value, receipt_digest(value))
 
@@ -600,7 +614,7 @@ def build_fixture_preview_receipt(*, plan_artifacts: Any, authorization: Any, pr
     return FixturePreviewReceipt.create(record, authorized_output_root=authorization.output_root)
 
 
-__all__ = ["RealPreviewReceipt", "receipt_digest", "save_real_preview_receipt", "load_real_preview_receipt",
+__all__ = ["RealPreviewReceipt", "RealPreviewReceiptError", "receipt_digest", "save_real_preview_receipt", "load_real_preview_receipt",
            "build_real_preview_receipt", "FixturePreviewReceipt", "FIXTURE_SCHEMA", "FIXTURE_SCOPE",
            "FIXTURE_NOT_OBSERVED_REQUIRED", "fixture_receipt_digest", "save_fixture_preview_receipt",
            "load_fixture_preview_receipt", "build_fixture_preview_receipt"]

@@ -172,6 +172,7 @@ def _service_probe_binding(source: Path, source_digest: str, run_dir: Path):
 
 def _service_authorization(case):
     from persistent_local_index.model_space import semantic_space_id
+    from vip_fvs.pilot_authorization import PilotAuthorization
 
     space = case.runtime.semantic_space
     authorization = {
@@ -202,10 +203,34 @@ def _service_authorization(case):
         "policy_digest": "1" * 64,
         "scope_digest": "2" * 64,
     }
-    authorization["record_digest"] = hashlib.sha256(
+    record_digest = hashlib.sha256(
         json.dumps(authorization, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode()
     ).hexdigest()
-    return authorization
+    return PilotAuthorization(
+        source_path=Path(authorization["source_path"]),
+        source_sha256=authorization["source_sha256"],
+        purpose=authorization["purpose"],
+        model_root=Path(authorization["model_root"]),
+        model_revision=authorization["model_revision"],
+        weights_sha256=authorization["weights_sha256"],
+        runtime_root=Path(authorization["runtime_root"]),
+        index_root=Path(authorization["index_root"]),
+        output_root=Path(authorization["output_root"]),
+        allowed_stages=tuple(authorization["allowed_stages"]),
+        authorization_id=authorization["authorization_id"],
+        source_revision_id=authorization["source_revision_id"],
+        query_digest=authorization["query_digest"],
+        semantic_space_id=authorization["semantic_space_id"],
+        model_identity=authorization["model_identity"],
+        index_digest=authorization["index_digest"],
+        local_only=authorization["local_only"],
+        expires_at=authorization["expires_at"],
+        revoked=authorization["revoked"],
+        selected_stream_index=authorization["selected_stream_index"],
+        policy_digest=authorization["policy_digest"],
+        scope_digest=authorization["scope_digest"],
+        record_digest=record_digest,
+    )
 
 
 def _patch_service_producers(monkeypatch, case):

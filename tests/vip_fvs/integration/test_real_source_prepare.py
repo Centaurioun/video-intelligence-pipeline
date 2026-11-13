@@ -13,6 +13,7 @@ import pytest
 
 from vip_fvs.local_semantic import checked_runtime
 from persistent_local_index.model_space import semantic_space_id
+from vip_fvs.pilot_authorization import PilotAuthorization
 from vip_fvs.real_source_probe import RealSourceProbeBinding
 from vip_fvs.real_source_service import RealSourcePreparationRefusal, RealSourceRequest, prepare_real_source
 from vip_fvs.review_bundle import ReviewBundle
@@ -31,7 +32,7 @@ def _runtime():
 
 
 def _auth(source: Path, index: Path, output: Path, runtime, query: str = "target phrase",
-          selected_stream_index: int = 0) -> dict:
+          selected_stream_index: int = 0) -> PilotAuthorization:
     space = runtime.semantic_space
     body = {"source_path": str(source.resolve()), "source_sha256": hashlib.sha256(source.read_bytes()).hexdigest(),
             "purpose": "generated-test-only", "model_root": str((output.parent / "model").resolve()),
@@ -46,8 +47,32 @@ def _auth(source: Path, index: Path, output: Path, runtime, query: str = "target
             "local_only": True, "expires_at": "2099-01-01T00:00:00+00:00", "revoked": False,
             "selected_stream_index": selected_stream_index,
             "policy_digest": "1" * 64, "scope_digest": "2" * 64}
-    body["record_digest"] = hashlib.sha256(json.dumps(body, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode()).hexdigest()
-    return body
+    record_digest = hashlib.sha256(json.dumps(body, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode()).hexdigest()
+    return PilotAuthorization(
+        source_path=Path(body["source_path"]),
+        source_sha256=body["source_sha256"],
+        purpose=body["purpose"],
+        model_root=Path(body["model_root"]),
+        model_revision=body["model_revision"],
+        weights_sha256=body["weights_sha256"],
+        runtime_root=Path(body["runtime_root"]),
+        index_root=Path(body["index_root"]),
+        output_root=Path(body["output_root"]),
+        allowed_stages=tuple(body["allowed_stages"]),
+        authorization_id=body["authorization_id"],
+        source_revision_id=body["source_revision_id"],
+        query_digest=body["query_digest"],
+        semantic_space_id=body["semantic_space_id"],
+        model_identity=body["model_identity"],
+        index_digest=body["index_digest"],
+        local_only=body["local_only"],
+        expires_at=body["expires_at"],
+        revoked=body["revoked"],
+        selected_stream_index=body["selected_stream_index"],
+        policy_digest=body["policy_digest"],
+        scope_digest=body["scope_digest"],
+        record_digest=record_digest,
+    )
 
 
 def test_prepare_real_source_seals_awaiting_editorial_bundle_without_synthetic_probe(

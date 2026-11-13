@@ -147,6 +147,40 @@ def _refuse(reason: str) -> RealSourcePreparationRefusal:
     return RealSourcePreparationRefusal(reason)
 
 
+def _loaded_authorization_record_digest(auth: Any) -> str:
+    """Reconstruct canonical SHA-256 record digest over PilotAuthorization fields."""
+    body: dict[str, Any] = {
+        "source_path": str(auth.source_path),
+        "source_sha256": auth.source_sha256,
+        "purpose": auth.purpose,
+        "model_root": str(auth.model_root),
+        "model_revision": auth.model_revision,
+        "weights_sha256": auth.weights_sha256,
+        "runtime_root": str(auth.runtime_root),
+        "index_root": str(auth.index_root),
+        "output_root": str(auth.output_root),
+        "allowed_stages": list(auth.allowed_stages),
+        "authorization_id": auth.authorization_id,
+        "source_revision_id": auth.source_revision_id,
+        "query_digest": auth.query_digest,
+        "semantic_space_id": auth.semantic_space_id,
+        "model_identity": auth.model_identity,
+        "index_digest": auth.index_digest,
+        "local_only": auth.local_only,
+        "expires_at": auth.expires_at,
+        "revoked": auth.revoked,
+        "selected_stream_index": auth.selected_stream_index,
+        "policy_digest": auth.policy_digest,
+        "scope_digest": auth.scope_digest,
+    }
+    if getattr(auth, "corpus_separation_ref", None) is not None or getattr(auth, "schema_version", None) is not None:
+        body["corpus_separation_ref"] = auth.corpus_separation_ref
+        body["schema_version"] = auth.schema_version
+    return hashlib.sha256(
+        json.dumps(body, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+    ).hexdigest()
+
+
 def _validate_prepare_authorization(request: RealSourceRequest, source: Path) -> None:
     auth = request.authorization
     from .pilot_authorization import (
@@ -155,28 +189,19 @@ def _validate_prepare_authorization(request: RealSourceRequest, source: Path) ->
         require_prepare_authorization,
     )
 
-    if isinstance(auth, Mapping):
-        from .pilot_authorization import _FIELDS, _PREPARE_FIELDS
-        if set(auth) != (_FIELDS | _PREPARE_FIELDS):
-            raise _refuse("PREPARE_AUTHORIZATION_EXACT_ENVELOPE_REQUIRED")
-        supplied = auth.get("record_digest")
-        body = dict(auth)
-        body.pop("record_digest", None)
-        calculated = hashlib.sha256(
-            json.dumps(body, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
-        ).hexdigest()
-        if supplied != calculated:
-            raise _refuse("PREPARE_AUTHORIZATION_RECORD_DIGEST_MISMATCH")
-        try:
-            auth = PilotAuthorization(
-                **{key: Path(auth[key]) if key in {"source_path", "model_root", "runtime_root", "index_root", "output_root"} else tuple(auth[key]) if key == "allowed_stages" else auth[key]
-                   for key in (_FIELDS | _PREPARE_FIELDS) if key != "record_digest"},
-                record_digest=supplied,
-            )
-        except (TypeError, ValueError, KeyError) as exc:
-            raise _refuse("PREPARE_AUTHORIZATION_EXACT_ENVELOPE_INVALID") from exc
     if not isinstance(auth, PilotAuthorization):
         raise _refuse("PREPARE_AUTHORIZATION_EXACT_ENVELOPE_REQUIRED")
+
+    # Structural PilotAuthorization type and SHA-256 record_digest verification
+    # is a local structural integrity guard, NOT cryptographic proof of external
+    # Owner origin (DECLARED_NOT_AUTHENTICATED).
+    expected_digest = _loaded_authorization_record_digest(auth)
+    if auth.record_digest != expected_digest:
+        raise _refuse("PREPARE_AUTHORIZATION_RECORD_DIGEST_MISMATCH")
+
+    if type(auth.revoked) is not bool:
+        raise _refuse("PREPARE_AUTHORIZATION_EXACT_ENVELOPE_INVALID")
+
     if request.model_root is None:
         raise _refuse("PREPARE_AUTHORIZATION_MODEL_ROOT_REQUIRED")
     try:
