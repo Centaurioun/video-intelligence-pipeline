@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import hashlib
 import json
-from dataclasses import replace
+from dataclasses import asdict, replace
 from pathlib import Path
 
 import pytest
@@ -11,7 +11,11 @@ from types import SimpleNamespace
 
 from persistent_local_index.model_space import semantic_space_id
 from persistent_local_index.model_space import build_generation_spec
-from vip_fvs.pilot_authorization import PilotAuthorizationError, require_prepare_authorization
+from vip_fvs.pilot_authorization import (
+    PilotAuthorization,
+    PilotAuthorizationError,
+    require_prepare_authorization,
+)
 from vip_fvs.review_bundle import ReviewBundle
 from vip_fvs.real_source_service import RealSourceRequest, _validate_prepare_authorization
 
@@ -50,8 +54,6 @@ def _request(tmp_path: Path, space, *, semantic_id: str | None = None) -> RealSo
         "output_root": str(output_root.resolve()),
         "local_only": True,
         "model_identity": space.model_identity,
-        "model_revision": space.frozen_revision,
-        "weights_sha256": space.weights_sha256,
         "semantic_space_id": semantic_id if semantic_id is not None else semantic_space_id(space),
         "allowed_stages": ["decode", "embed", "index", "probe", "retrieve", "refine"],
         "expires_at": "2099-01-01T00:00:00+00:00",
@@ -63,10 +65,18 @@ def _request(tmp_path: Path, space, *, semantic_id: str | None = None) -> RealSo
     auth["record_digest"] = hashlib.sha256(
         json.dumps(auth, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode()
     ).hexdigest()
+    auth_fields = dict(auth)
+    auth_fields["source_path"] = Path(auth_fields["source_path"])
+    auth_fields["model_root"] = Path(auth_fields["model_root"])
+    auth_fields["runtime_root"] = Path(auth_fields["runtime_root"])
+    auth_fields["index_root"] = Path(auth_fields["index_root"])
+    auth_fields["output_root"] = Path(auth_fields["output_root"])
+    auth_fields["allowed_stages"] = tuple(auth_fields["allowed_stages"])
+    authorization = PilotAuthorization(**auth_fields)
     return RealSourceRequest(
         source_path=source,
         query=query,
-        authorization=auth,
+        authorization=authorization,
         runtime=type("Runtime", (), {"semantic_space": space})(),
         index_root=index_root,
         output_root=output_root,
@@ -104,7 +114,7 @@ def test_service_rejects_revision_alias_and_accepts_canonical_id(tmp_path: Path)
 def test_post_runtime_owner_check_requires_canonical_semantic_space_id(tmp_path: Path):
     space = _runtime_space()
     request = _request(tmp_path, space)
-    values = dict(request.authorization)
+    values = asdict(request.authorization)
     values["source_path"] = request.source_path
     values["model_root"] = tmp_path / "model"
     values["runtime_root"] = tmp_path / "runtime"
