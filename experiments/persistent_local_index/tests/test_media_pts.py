@@ -245,3 +245,83 @@ def test_sampler_never_modifies_source_media(tmp_path: Path):
     before = sha256_file(video)
     sample_one_pass(video, 4.5, tmp_path / "out")
     assert sha256_file(video) == before, "SOURCE_MEDIA_MUTATED"
+
+
+def test_audio_first_stream_uses_absolute_ffprobe_index(monkeypatch, tmp_path: Path):
+    from types import SimpleNamespace
+
+    calls = []
+    def run(cmd, **kwargs):
+        calls.append(cmd)
+        if cmd[0] == "ffprobe":
+            return SimpleNamespace(stdout=json.dumps({"streams": [
+                {"index": 1, "codec_type": "video", "time_base": "1/1000",
+                 "codec_name": "h264", "width": 16, "height": 16}
+            ]}), stderr="")
+        (tmp_path / "stage" / "s_000001.png").write_bytes(b"generated pixel")
+        return SimpleNamespace(stdout="", stderr=(
+            "[Parsed_showinfo_1] config in time_base: 1/1000, frame_rate: 25/1\n"
+            "[Parsed_showinfo_1] n: 0 pts: 0 pts_time:0\n"), returncode=0)
+    monkeypatch.setattr(subprocess, "run", run)
+    frames = sample_one_pass(tmp_path / "fixture.mp4", 1, tmp_path / "stage", stream_index=1)
+    assert frames[0].pts == 0
+    assert any("0:1" in cmd for cmd in calls if cmd[0] == "ffmpeg")
+    assert calls[0][calls[0].index("-select_streams") + 1] == "v"
+
+
+@pytest.mark.parametrize("stderr,code", [
+    ("[Parsed_showinfo_1] n: 0 pts: 4 pts_time:0.004\n", "FILTER_TIMEBASE_MISSING"),
+    ("[Parsed_showinfo_1] config in time_base: 1/25\n[Parsed_showinfo_1] n: 0 pts: 4 pts_time:0.004\n", "FILTER_TIMEBASE_MISMATCH"),
+])
+def test_filter_timebase_missing_or_inconsistent_refuses(monkeypatch, tmp_path: Path, stderr, code):
+    from types import SimpleNamespace
+    def run(cmd, **kwargs):
+        if cmd[0] == "ffprobe":
+            return SimpleNamespace(stdout=json.dumps({"streams": [{"index": 0, "codec_type": "video", "time_base": "1/1000"}]}))
+        (tmp_path / "stage" / "s_000001.png").write_bytes(b"generated pixel")
+        return SimpleNamespace(stdout="", stderr=stderr, returncode=0)
+    monkeypatch.setattr(subprocess, "run", run)
+    with pytest.raises(ValueError, match=code):
+        sample_one_pass(tmp_path / "fixture.mp4", 1, tmp_path / "stage")
+
+
+def test_nonuniform_vfr_pts_never_uses_nominal_fps(monkeypatch, tmp_path: Path):
+    from types import SimpleNamespace
+    pts_times = ("0", "0.04", "0.12")
+    stderr = "[Parsed_showinfo_1] config in time_base: 1/1000\n" + "".join(
+        f"[Parsed_showinfo_1] n: {i} pts: {pts} pts_time:{time}\n"
+        for i, (pts, time) in enumerate(zip((0, 40, 120), pts_times))
+    )
+    def run(cmd, **kwargs):
+        if cmd[0] == "ffprobe":
+            return SimpleNamespace(stdout=json.dumps({"streams": [{"index": 0, "codec_type": "video", "time_base": "1/1000"}]}))
+        for i in range(1, 4):
+            (tmp_path / "stage" / f"s_{i:06d}.png").write_bytes(b"generated pixel")
+        return SimpleNamespace(stdout="", stderr=stderr, returncode=0)
+    monkeypatch.setattr(subprocess, "run", run)
+    frames = sample_one_pass(tmp_path / "vfr.mp4", 1, tmp_path / "stage")
+    assert [frame.pts for frame in frames] == [0, 40, 120]
+    assert [frame.timebase_num / frame.timebase_den for frame in frames] == [0.001] * 3
+
+
+@pytest.mark.parametrize("vfr", [False, True])
+def test_generated_audio_first_video_stream_binds_sample_pts_to_selected_pixels(tmp_path: Path, vfr: bool):
+    video = tmp_path / ("generated-vfr.mp4" if vfr else "generated-cfr.mp4")
+    command = ["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "sine=frequency=440:duration=1",
+               "-f", "lavfi", "-i", "testsrc=size=32x32:rate=25:duration=1"]
+    if vfr:
+        command += ["-vf", "setpts='if(lt(N,5),N,5+(N-5)*2)'", "-fps_mode", "vfr"]
+    command += ["-map", "0:a", "-map", "1:v", "-c:a", "aac", "-c:v", "mpeg4", str(video)]
+    subprocess.run(command, capture_output=True, text=True, check=True)
+    before = sha256_file(video)
+    info = probe_stream(video, stream_index=1)
+    assert info.stream_index == 1
+    frames = sample_one_pass(video, 0.2, tmp_path / "samples", stream_index=1)
+    assert frames
+    assert all(type(frame.pts) is int and frame.pts >= 0 for frame in frames)
+    assert all((frame.timebase_num, frame.timebase_den) == (info.timebase_num, info.timebase_den)
+               for frame in frames)
+    assert all(frame.image_path.is_file() for frame in frames)
+    assert sha256_file(video) == before
+    if vfr:
+        assert len({frame.pts for frame in frames}) == len(frames)

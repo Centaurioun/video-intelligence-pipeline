@@ -22,15 +22,20 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 import re
 import subprocess
 from dataclasses import dataclass
+from decimal import Decimal, InvalidOperation
+from fractions import Fraction
 from pathlib import Path
 
 from PIL import Image
 
 #: `showinfo` emits source-native presentation times; capture them in order.
 SHOWINFO_PTS_TIME = re.compile(r"pts_time:([0-9]+(?:\.[0-9]+)?)")
+SHOWINFO_CONFIG_TIMEBASE = re.compile(r"config in time_base:\s*([^\s,]+)")
+SHOWINFO_FRAME_TIMING = re.compile(r"(?:(?<!\w)pts:\s*(?P<pts>[^\s]+)\s+)?(?<!\w)pts_time:\s*(?P<pts_time>[^\s]+)")
 
 #: Full-frame enumeration is a *test-only* ground truth, never an operational path.
 FORBIDDEN_ENUMERATION_FLAG = "-show_frames"
@@ -80,12 +85,14 @@ def readable_timestamp(pts: int, timebase_num: int, timebase_den: int) -> str:
     return f"{int(hours):02d}:{int(minutes):02d}:{seconds:06.3f}"
 
 
-def probe_stream(video: Path) -> StreamInfo:
+def probe_stream(video: Path, *, stream_index: int | None = None) -> StreamInfo:
     """Cheap stream-metadata probe.  Never enumerates frames."""
     video = Path(video)
+    if stream_index is not None and (isinstance(stream_index, bool) or not isinstance(stream_index, int) or stream_index < 0):
+        raise ValueError(f"INVALID_STREAM_INDEX:{stream_index!r}")
     completed = subprocess.run(
-        ["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries",
-         "stream=time_base,width,height,codec_name,duration",
+        ["ffprobe", "-v", "error", "-select_streams", "v" if stream_index is not None else "v:0", "-show_entries",
+         "stream=index,codec_type,time_base,width,height,codec_name,duration",
          "-of", "json", str(video)],
         capture_output=True, text=True, check=True,
     )
@@ -93,7 +100,19 @@ def probe_stream(video: Path) -> StreamInfo:
     streams = payload.get("streams") or []
     if not streams:
         raise ValueError("NO_VIDEO_STREAM")
-    stream = streams[0]
+    if not isinstance(payload, dict) or not isinstance(streams, list) or not streams:
+        raise ValueError("NO_VIDEO_STREAM")
+    stream = None
+    for candidate in streams:
+        if not isinstance(candidate, dict) or type(candidate.get("index")) is not int or candidate["index"] < 0:
+            raise ValueError("INVALID_STREAM_INDEX")
+        if candidate.get("codec_type") not in (None, "video"):
+            continue
+        if stream_index is None or candidate["index"] == stream_index:
+            stream = candidate
+            break
+    if stream is None:
+        raise ValueError(f"STREAM_INDEX_NOT_FOUND:{stream_index}" if stream_index is not None else "NO_VIDEO_STREAM")
     raw_timebase = str(stream.get("time_base") or "")
     if "/" not in raw_timebase:
         raise ValueError(f"UNSUPPORTED_TIMEBASE:{raw_timebase!r}")
@@ -107,7 +126,7 @@ def probe_stream(video: Path) -> StreamInfo:
     except (TypeError, ValueError):
         duration_seconds = None
     return StreamInfo(
-        stream_index=0,
+        stream_index=stream["index"],
         codec=str(stream.get("codec_name") or "UNKNOWN"),
         width=int(stream.get("width") or 0),
         height=int(stream.get("height") or 0),
@@ -118,7 +137,7 @@ def probe_stream(video: Path) -> StreamInfo:
 
 
 def sample_one_pass(
-    video: Path, every_seconds: float, staging_dir: Path
+    video: Path, every_seconds: float, staging_dir: Path, *, stream_index: int | None = None
 ) -> list[SampledFrame]:
     """ONE sequential decode: select ~one real frame per interval and measure its PTS.
 
@@ -128,8 +147,10 @@ def sample_one_pass(
     """
     video = Path(video)
     staging_dir = Path(staging_dir)
-    if not (isinstance(every_seconds, (int, float)) and every_seconds > 0):
+    if (isinstance(every_seconds, bool) or not isinstance(every_seconds, (int, float))
+            or not math.isfinite(every_seconds) or every_seconds <= 0):
         raise ValueError(f"INVALID_SAMPLING_INTERVAL:{every_seconds!r}")
+    info = probe_stream(video, stream_index=stream_index) if stream_index is not None else probe_stream(video)
     staging_dir.mkdir(parents=True, exist_ok=True)
     for stale in staging_dir.glob("s_*.png"):
         stale.unlink()
@@ -139,30 +160,56 @@ def sample_one_pass(
         % every_seconds
     )
     completed = subprocess.run(
-        ["ffmpeg", "-v", "info", "-i", str(video), "-vf", expression,
+        ["ffmpeg", "-v", "info", "-i", str(video), "-map", f"0:{info.stream_index}", "-vf", expression,
          "-fps_mode", "passthrough", "-y", str(staging_dir / "s_%06d.png")],
         capture_output=True, text=True, check=True,
     )
-    # PTS is read back from the SAME decode pass that wrote the pixels, so the
-    # measured PTS and the persisted pixels provably come from one frame.
-    pts_times = [float(value) for value in SHOWINFO_PTS_TIME.findall(completed.stderr)]
     images = sorted(staging_dir.glob("s_*.png"))
     if not images:
         raise ValueError("NO_SAMPLES")
 
-    info = probe_stream(video)
-    if len(pts_times) != len(images):
-        raise ValueError(f"SAMPLE_PTS_MISMATCH:{len(images)}!={len(pts_times)}")
+    filter_timebases = SHOWINFO_CONFIG_TIMEBASE.findall(completed.stderr)
+    if not filter_timebases:
+        raise ValueError("FILTER_TIMEBASE_MISSING")
+    for raw_timebase in filter_timebases:
+        try:
+            n, d = (int(value) for value in raw_timebase.split("/", 1))
+        except (ValueError, TypeError):
+            raise ValueError(f"FILTER_TIMEBASE_INVALID:{raw_timebase!r}")
+        if n <= 0 or d <= 0:
+            raise ValueError(f"FILTER_TIMEBASE_INVALID:{raw_timebase!r}")
+        if n * info.timebase_den != info.timebase_num * d:
+            raise ValueError(f"FILTER_TIMEBASE_MISMATCH:{n}/{d}!={info.timebase_num}/{info.timebase_den}")
+    matches = list(SHOWINFO_FRAME_TIMING.finditer(completed.stderr))
+    if len(matches) != len(images):
+        raise ValueError(f"SAMPLE_PTS_MISMATCH:{len(images)}!={len(matches)}")
 
     frames: list[SampledFrame] = []
-    for image_path, pts_time in zip(images, pts_times):
-        pts = int(round(pts_time * info.timebase_den))
-        # round trip: measured time must be reproducible from the integer PTS
-        if abs(pts * info.timebase_num / info.timebase_den - pts_time) > 1e-6:
+    for image_path, match in zip(images, matches):
+        raw_pts_time = match.group("pts_time")
+        try:
+            pts_time = float(raw_pts_time)
+            exact_time = Fraction(Decimal(raw_pts_time))
+        except (ValueError, InvalidOperation, ZeroDivisionError) as exc:
+            raise ValueError(f"INVALID_PTS_TIME:{raw_pts_time!r}") from exc
+        if not math.isfinite(pts_time) or pts_time < 0:
+            raise ValueError(f"INVALID_PTS_TIME:{raw_pts_time!r}")
+        raw_pts = match.group("pts")
+        if raw_pts is None:
+            raise ValueError("SAMPLE_PTS_NOT_OBSERVED")
+        if not re.fullmatch(r"[0-9]+", raw_pts):
+            raise ValueError(f"INVALID_PTS:{raw_pts!r}")
+        pts = int(raw_pts)
+        reconstructed = Fraction(pts * info.timebase_num, info.timebase_den)
+        tolerance = min(max(1e-6, abs(pts_time) * 1e-5),
+                        0.49 * info.timebase_num / info.timebase_den)
+        if pts < 0 or abs(float(reconstructed - exact_time)) > tolerance:
             raise ValueError(
                 f"SAMPLE_PTS_ROUNDTRIP_FAILED:{pts_time}:{pts}:"
                 f"{info.timebase_num}/{info.timebase_den}"
             )
+        if frames and pts < frames[-1].pts:
+            raise ValueError(f"NON_MONOTONIC_PTS:{pts}<{frames[-1].pts}")
         frames.append(
             SampledFrame(
                 pts=pts,

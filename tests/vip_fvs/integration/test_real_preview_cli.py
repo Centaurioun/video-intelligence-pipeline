@@ -376,7 +376,7 @@ def test_generated_prepare_to_preview_chain_has_no_authority_monkeypatch(monkeyp
         return SimpleNamespace(returncode=0, stdout=json.dumps(probe_payload).encode(), stderr=b"")
     monkeypatch.setattr(
         "vip_fvs.real_source_service.retrieve_local_semantic",
-        lambda measured, *a, **k: SimpleNamespace(space_id=semantic_space_id(runtime.semantic_space), generation_id="generated-generation", hits=(SimpleNamespace(source_sha256=source_sha, source_path=str(measured.source_path), rank=1, score=.9, pts=0, timebase_num=1, timebase_den=25),)),
+        lambda measured, *a, **k: SimpleNamespace(space_id=semantic_space_id(runtime.semantic_space), generation_id="generated-generation", hits=(SimpleNamespace(source_sha256=source_sha, source_path=str(measured.source_path), rank=1, score=.9, pts=0, stream_index=0, timebase_num=1, timebase_den=25),)),
     )
     model_root = tmp_path / "model"
     auth_body = {
@@ -398,7 +398,32 @@ def test_generated_prepare_to_preview_chain_has_no_authority_monkeypatch(monkeyp
     auth_body["record_digest"] = hashlib.sha256(
         json.dumps(auth_body, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode()
     ).hexdigest()
-    auth = auth_body
+    from vip_fvs.pilot_authorization import PilotAuthorization
+    auth = PilotAuthorization(
+        source_path=Path(auth_body["source_path"]),
+        source_sha256=auth_body["source_sha256"],
+        purpose=auth_body["purpose"],
+        model_root=Path(auth_body["model_root"]),
+        model_revision=auth_body["model_revision"],
+        weights_sha256=auth_body["weights_sha256"],
+        runtime_root=Path(auth_body["runtime_root"]),
+        index_root=Path(auth_body["index_root"]),
+        output_root=Path(auth_body["output_root"]),
+        allowed_stages=tuple(auth_body["allowed_stages"]),
+        authorization_id=auth_body["authorization_id"],
+        source_revision_id=auth_body["source_revision_id"],
+        query_digest=auth_body["query_digest"],
+        semantic_space_id=auth_body["semantic_space_id"],
+        model_identity=auth_body["model_identity"],
+        index_digest=auth_body["index_digest"],
+        local_only=auth_body["local_only"],
+        expires_at=auth_body["expires_at"],
+        revoked=auth_body["revoked"],
+        selected_stream_index=auth_body["selected_stream_index"],
+        policy_digest=auth_body["policy_digest"],
+        scope_digest=auth_body["scope_digest"],
+        record_digest=auth_body["record_digest"],
+    )
     result = prepare_real_source(RealSourceRequest(
         source_path=source, query="target", authorization=auth, runtime=runtime,
         index_root=index_root, output_root=output_root, run_dir=run_dir,

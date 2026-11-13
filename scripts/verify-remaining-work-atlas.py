@@ -20,6 +20,7 @@ from remaining_work_contracts import (
     authorized_self_transition,
     ledger_authorizes_historical_input,
     ledger_authorizes_historical_output,
+    owner_adopted_planned_contract_only,
     produced_blob_mismatches,
     validate_transition_ledger,
 )
@@ -437,6 +438,7 @@ def verify_atlas(root: Path, atlas_path: Path, problems: Problems):
                     )
                 )
                 and not self_transition_allowed
+                and not owner_adopted_planned_contract_only(root, node, item)
             ):
                 problems.add(
                     f"contract fingerprint mismatch for {node_id}: {item['id']}"

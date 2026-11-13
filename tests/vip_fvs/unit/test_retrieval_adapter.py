@@ -21,7 +21,7 @@ def test_retrieve_preserves_raw_hit_fields_and_provenance(monkeypatch, tmp_path)
         source_path="/tmp/synthetic.mp4", source_sha256="a" * 64,
         pts=123, timebase_num=1, timebase_den=90000,
         timestamp_human="00:00:01.366", thumbnail_path="thumbs/7.jpg",
-        thumbnail_status="PRESENT",
+        thumbnail_status="PRESENT", stream_index=2,
     )
     calls = {}
 
@@ -59,6 +59,7 @@ def test_retrieve_preserves_raw_hit_fields_and_provenance(monkeypatch, tmp_path)
         preserved_hit.timestamp_human,
         preserved_hit.thumbnail_path,
         preserved_hit.thumbnail_status,
+        preserved_hit.stream_index,
     ) == (
         "target phrase",
         0,
@@ -71,6 +72,7 @@ def test_retrieve_preserves_raw_hit_fields_and_provenance(monkeypatch, tmp_path)
         "00:00:01.366",
         "thumbs/7.jpg",
         "PRESENT",
+        2,
     )
     assert result.generation_id == calls["index"][2].generation_id
     assert result.space_id == calls["index"][2].space_id

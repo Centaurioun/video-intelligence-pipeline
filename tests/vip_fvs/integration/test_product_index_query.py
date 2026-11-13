@@ -41,7 +41,7 @@ class CountingEngine:
             source_path="fixture://source-a", source_sha256="a" * 64,
             pts=9000, timebase_num=1, timebase_den=90000,
             timestamp_human="00:00:00.100", thumbnail_path=None,
-            thumbnail_status="MISSING",
+            thumbnail_status="MISSING", stream_index=2,
         )
 
     def build_generation_spec(self, space: SemanticSpace) -> GenerationSpec:
@@ -221,6 +221,7 @@ def test_index_and_query_are_separate_and_queries_reuse_generation(tmp_path: Pat
         assert result["hits"][0]["row_id"] == 7
         assert result["hits"][0]["score"] == 0.875
         assert result["hits"][0]["pts"] == 9000
+        assert result["hits"][0]["stream_index"] == 2
 
 
 def test_product_summaries_are_compact_deterministic_json(tmp_path: Path) -> None:
@@ -338,6 +339,40 @@ def test_product_cli_fake_dispatch_and_fail_closed_real_mode(monkeypatch, capsys
     error_output = json.loads(capsys.readouterr().out)
     assert error_output.get("error")
     assert calls == [], "missing real-mode authorization/runtime inputs must fail before dispatch"
+
+
+def test_index_local_failure_summary_is_nonzero_and_not_success(monkeypatch, capsys, tmp_path: Path) -> None:
+    import vip_fvs.cli as cli
+    import vip_fvs.coordinator as coordinator
+
+    runtime = _runtime()
+    monkeypatch.setattr(cli, "_fake_runtime", lambda: runtime, raising=False)
+    monkeypatch.setattr(coordinator, "index_local_source", lambda *a, **k: {
+        "generation_id": "g", "space_id": "s", "indexed": 0, "skipped": 0,
+        "reused": 0, "failed": 1,
+    }, raising=False)
+    result = cli.main(["index-local", "--source", str(tmp_path / "source"),
+                       "--index-root", str(tmp_path / "index"), "--fake-embedder"])
+    summary = json.loads(capsys.readouterr().out)
+    assert result != 0
+    assert summary["failed"] == 1
+
+
+def test_product_cli_failure_does_not_echo_secret_or_source_path(monkeypatch, capsys, tmp_path: Path) -> None:
+    import vip_fvs.cli as cli
+    import vip_fvs.coordinator as coordinator
+
+    runtime = _runtime()
+    secret = "DO_NOT_ECHO_THIS_SECRET"
+    source_path = str(tmp_path / "private-source.mp4")
+    monkeypatch.setattr(cli, "_fake_runtime", lambda: runtime, raising=False)
+    monkeypatch.setattr(coordinator, "index_local_source",
+                        lambda *a, **k: (_ for _ in ()).throw(ValueError(f"{secret} {source_path}")), raising=False)
+    result = cli.main(["index-local", "--source", source_path,
+                       "--index-root", str(tmp_path / "index"), "--fake-embedder"])
+    output = capsys.readouterr().out
+    assert result != 0
+    assert secret not in output and source_path not in output
 
 
 def test_existing_cli_commands_remain_parseable() -> None:

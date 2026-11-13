@@ -4,7 +4,8 @@ from pathlib import Path
 import pytest
 from types import SimpleNamespace
 
-from vip_fvs.real_preview_receipt import (RealPreviewReceipt, build_real_preview_receipt,
+from vip_fvs.real_preview_receipt import (RealPreviewReceipt, RealPreviewReceiptError,
+                                          build_real_preview_receipt,
                                           load_real_preview_receipt, save_real_preview_receipt)
 
 
@@ -162,3 +163,62 @@ def test_failed_and_refused_receipts_remain_loadable_without_success_artifacts(t
     receipt = RealPreviewReceipt.create(record)
     path = save_real_preview_receipt(receipt, tmp_path / f"{status.lower()}.json")
     assert load_real_preview_receipt(path).record["status"] == status
+
+
+def test_receipt_refuses_non_independent_verifier_artifact(tmp_path: Path):
+    verifier = tmp_path / "verifier.json"
+    qc = tmp_path / "technical-qc.json"
+    output = tmp_path / "preview.mp4"
+    verifier.write_bytes(b'{"status":"PASS","attempt_id":"attempt:a","independent_of_producer":false}\n')
+    qc.write_bytes(b'{"status":"PASS","attempt_id":"attempt:a"}\n')
+    output.write_bytes(b"preview")
+    record = valid_record()
+    record["status"] = "SUCCEEDED"
+    import hashlib
+    record["preview"].update({
+        "output_ref": str(output),
+        "output_sha256": hashlib.sha256(output.read_bytes()).hexdigest(),
+        "output_byte_count": output.stat().st_size,
+    })
+    record["verifier"].update({
+        "attempt_id": record["attempt_id"],
+        "artifact_ref": str(verifier),
+        "digest": hashlib.sha256(verifier.read_bytes()).hexdigest(),
+    })
+    record["technical_qc"].update({
+        "attempt_id": record["attempt_id"],
+        "artifact_ref": str(qc),
+        "digest": hashlib.sha256(qc.read_bytes()).hexdigest(),
+    })
+    with pytest.raises(RealPreviewReceiptError, match="REAL_PREVIEW_RECEIPT_NON_PASS_EVIDENCE"):
+        RealPreviewReceipt.create(record, authorized_output_root=tmp_path)
+
+
+def test_receipt_refuses_verification_artifact_lineage_mismatch(tmp_path: Path):
+    verifier = tmp_path / "verifier.json"
+    qc = tmp_path / "technical-qc.json"
+    output = tmp_path / "preview.mp4"
+    verifier.write_bytes(b'{"status":"PASS","attempt_id":"attempt:a","independent_of_producer":true,"artifact_id":"verifier-artifact-1"}\n')
+    qc.write_bytes(b'{"status":"PASS","attempt_id":"attempt:a","verification_artifact_id":"verifier-artifact-2"}\n')
+    output.write_bytes(b"preview")
+    record = valid_record()
+    record["status"] = "SUCCEEDED"
+    import hashlib
+    record["preview"].update({
+        "output_ref": str(output),
+        "output_sha256": hashlib.sha256(output.read_bytes()).hexdigest(),
+        "output_byte_count": output.stat().st_size,
+    })
+    record["verifier"].update({
+        "attempt_id": record["attempt_id"],
+        "artifact_ref": str(verifier),
+        "digest": hashlib.sha256(verifier.read_bytes()).hexdigest(),
+    })
+    record["technical_qc"].update({
+        "attempt_id": record["attempt_id"],
+        "artifact_ref": str(qc),
+        "digest": hashlib.sha256(qc.read_bytes()).hexdigest(),
+    })
+    with pytest.raises(RealPreviewReceiptError, match="REAL_PREVIEW_RECEIPT_UPSTREAM_LINEAGE_MISMATCH"):
+        RealPreviewReceipt.create(record, authorized_output_root=tmp_path)
+

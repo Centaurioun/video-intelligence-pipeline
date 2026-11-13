@@ -9,6 +9,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 import hashlib
 import json
+import math
 import re
 from datetime import datetime, timezone
 from pathlib import Path
@@ -146,6 +147,40 @@ def _refuse(reason: str) -> RealSourcePreparationRefusal:
     return RealSourcePreparationRefusal(reason)
 
 
+def _loaded_authorization_record_digest(auth: Any) -> str:
+    """Reconstruct canonical SHA-256 record digest over PilotAuthorization fields."""
+    body: dict[str, Any] = {
+        "source_path": str(auth.source_path),
+        "source_sha256": auth.source_sha256,
+        "purpose": auth.purpose,
+        "model_root": str(auth.model_root),
+        "model_revision": auth.model_revision,
+        "weights_sha256": auth.weights_sha256,
+        "runtime_root": str(auth.runtime_root),
+        "index_root": str(auth.index_root),
+        "output_root": str(auth.output_root),
+        "allowed_stages": list(auth.allowed_stages),
+        "authorization_id": auth.authorization_id,
+        "source_revision_id": auth.source_revision_id,
+        "query_digest": auth.query_digest,
+        "semantic_space_id": auth.semantic_space_id,
+        "model_identity": auth.model_identity,
+        "index_digest": auth.index_digest,
+        "local_only": auth.local_only,
+        "expires_at": auth.expires_at,
+        "revoked": auth.revoked,
+        "selected_stream_index": auth.selected_stream_index,
+        "policy_digest": auth.policy_digest,
+        "scope_digest": auth.scope_digest,
+    }
+    if getattr(auth, "corpus_separation_ref", None) is not None or getattr(auth, "schema_version", None) is not None:
+        body["corpus_separation_ref"] = auth.corpus_separation_ref
+        body["schema_version"] = auth.schema_version
+    return hashlib.sha256(
+        json.dumps(body, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+    ).hexdigest()
+
+
 def _validate_prepare_authorization(request: RealSourceRequest, source: Path) -> None:
     auth = request.authorization
     from .pilot_authorization import (
@@ -154,28 +189,19 @@ def _validate_prepare_authorization(request: RealSourceRequest, source: Path) ->
         require_prepare_authorization,
     )
 
-    if isinstance(auth, Mapping):
-        from .pilot_authorization import _FIELDS, _PREPARE_FIELDS
-        if set(auth) != (_FIELDS | _PREPARE_FIELDS):
-            raise _refuse("PREPARE_AUTHORIZATION_EXACT_ENVELOPE_REQUIRED")
-        supplied = auth.get("record_digest")
-        body = dict(auth)
-        body.pop("record_digest", None)
-        calculated = hashlib.sha256(
-            json.dumps(body, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
-        ).hexdigest()
-        if supplied != calculated:
-            raise _refuse("PREPARE_AUTHORIZATION_RECORD_DIGEST_MISMATCH")
-        try:
-            auth = PilotAuthorization(
-                **{key: Path(auth[key]) if key in {"source_path", "model_root", "runtime_root", "index_root", "output_root"} else tuple(auth[key]) if key == "allowed_stages" else auth[key]
-                   for key in (_FIELDS | _PREPARE_FIELDS) if key != "record_digest"},
-                record_digest=supplied,
-            )
-        except (TypeError, ValueError, KeyError) as exc:
-            raise _refuse("PREPARE_AUTHORIZATION_EXACT_ENVELOPE_INVALID") from exc
     if not isinstance(auth, PilotAuthorization):
         raise _refuse("PREPARE_AUTHORIZATION_EXACT_ENVELOPE_REQUIRED")
+
+    # Structural PilotAuthorization type and SHA-256 record_digest verification
+    # is a local structural integrity guard, NOT cryptographic proof of external
+    # Owner origin (DECLARED_NOT_AUTHENTICATED).
+    expected_digest = _loaded_authorization_record_digest(auth)
+    if auth.record_digest != expected_digest:
+        raise _refuse("PREPARE_AUTHORIZATION_RECORD_DIGEST_MISMATCH")
+
+    if type(auth.revoked) is not bool:
+        raise _refuse("PREPARE_AUTHORIZATION_EXACT_ENVELOPE_INVALID")
+
     if request.model_root is None:
         raise _refuse("PREPARE_AUTHORIZATION_MODEL_ROOT_REQUIRED")
     try:
@@ -246,18 +272,45 @@ def _validate_prepare_authorization(request: RealSourceRequest, source: Path) ->
 
 
 def _candidate_from_hit(hit: Any, probe: RealSourceProbeBinding, attempt_id: str) -> dict[str, Any]:
-    source_sha = _value(hit, "source_sha256", probe.source_sha256)
-    source_path = _value(hit, "source_path", str(probe.source_path))
-    if source_sha != probe.source_sha256 or Path(source_path).resolve() != probe.source_path.resolve():
+    source_sha = _value(hit, "source_sha256", None)
+    source_path = _value(hit, "source_path", None)
+    stream_index = _value(hit, "stream_index", None)
+    if (
+        not isinstance(source_sha, str)
+        or re.fullmatch(r"[0-9a-f]{64}", source_sha) is None
+        or not isinstance(source_path, str)
+        or not source_path.strip()
+        or type(stream_index) is not int
+        or stream_index < 0
+    ):
+        raise _refuse("RETRIEVAL_SOURCE_IDENTITY_MISSING")
+    try:
+        source_path_matches = Path(source_path).resolve() == probe.source_path.resolve()
+    except (OSError, RuntimeError, ValueError):
+        source_path_matches = False
+    if (
+        source_sha != probe.source_sha256
+        or not source_path_matches
+        or stream_index != probe.selected_stream_index
+    ):
         raise _refuse("RETRIEVAL_SOURCE_IDENTITY_MISMATCH")
+    _locator_timebase(hit, probe)
+    pts = _value(hit, "pts", None)
+    if isinstance(pts, bool) or not isinstance(pts, int) or pts < 0:
+        raise _refuse("SOURCE_PTS_NOT_OBSERVED")
     rank = _value(hit, "rank", 1)
+    if isinstance(rank, bool) or not isinstance(rank, int) or rank < 1:
+        raise _refuse("CANDIDATE_RANK_INVALID")
     score = _value(hit, "score", 0.0)
-    pts = _value(hit, "pts", 0)
-    # A semantic interval is deliberately coarse and never source-cut authority.
+    if isinstance(score, bool) or not isinstance(score, (int, float)) or not math.isfinite(score):
+        raise _refuse("CANDIDATE_SCORE_INVALID")
+    # Legacy review-bundle schema requires a semantic interval.  Its width
+    # semantics are unresolved; Task 3 audit therefore preserves this legacy
+    # field unchanged and reports BLOCKED_BY_CONTRACT instead of adapting it.
     start = float(_value(hit, "timestamp_human", 0.0) or 0.0) if not isinstance(_value(hit, "timestamp_human", 0.0), str) else 0.0
     interval = {"start": start, "end": start + 1.0, "time_domain": "semantic_seconds", "endpoint_semantics": "half_open"}
     return {
-        "candidate_id": f"candidate:{attempt_id}", "rank": int(rank), "score": float(score),
+        "candidate_id": f"candidate:{attempt_id}", "rank": rank, "score": float(score),
         "evidence_class": "MATCHED", "binding_eligible": False,
         "assertion_digest": _sha({"source": source_sha, "rank": rank, "score": score, "pts": pts}),
         "semantic_interval": interval,

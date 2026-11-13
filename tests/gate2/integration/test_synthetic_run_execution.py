@@ -12,7 +12,9 @@ It is never production performance and never archive scale evidence.
 import hashlib
 import json
 import math
+import os
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -35,7 +37,22 @@ def _head():
 
 
 def _run(tmp_path, name="run", **kwargs):
-    return runner.execute_and_emit(tmp_path / name, expect_head=_head(), **kwargs)
+    completed = subprocess.run(
+        [sys.executable, "-c", (
+            "import json,sys; from gate2 import runner; "
+            "print(json.dumps(runner.execute_and_emit(sys.argv[1], "
+            "expect_head=sys.argv[2], **json.loads(sys.argv[3]))))"
+        ), str(tmp_path / name), _head(), json.dumps(kwargs)],
+        cwd=REPO_ROOT,
+        env={**os.environ, "PYTHONPATH": os.pathsep.join((
+            str(REPO_ROOT / "src"), str(REPO_ROOT / "experiments"),
+            str(REPO_ROOT / "scripts"), str(REPO_ROOT), os.environ.get("PYTHONPATH", ""),
+        ))},
+        capture_output=True,
+        text=True,
+    )
+    assert completed.returncode == 0, completed.stderr
+    return json.loads(completed.stdout)
 
 
 def test_bounded_run_measures_every_preregistered_metric(tmp_path):
@@ -153,13 +170,22 @@ def test_repeated_runs_reproduce_identity_but_not_wall_clock(tmp_path):
     assert first["repeatability"]["fixture_digest_identical"] is True
 
 
-def test_cli_run_executes_and_reports_disposition(tmp_path, capsys):
-    from gate2.cli import main
-
+def test_cli_run_executes_and_reports_disposition(tmp_path):
     out = tmp_path / "cli-run"
-    assert main(["run", "--out", str(out), "--expect-head", _head(),
-                 "--discard-artifacts"]) == 0
-    printed = json.loads(capsys.readouterr().out)
+    completed = subprocess.run(
+        [sys.executable, "-c", (
+            "import sys; from gate2.cli import main; raise SystemExit(main(sys.argv[1:]))"
+        ), "run", "--out", str(out), "--expect-head", _head(), "--discard-artifacts"],
+        cwd=REPO_ROOT,
+        env={**os.environ, "PYTHONPATH": os.pathsep.join((
+            str(REPO_ROOT / "src"), str(REPO_ROOT / "experiments"),
+            str(REPO_ROOT / "scripts"), str(REPO_ROOT), os.environ.get("PYTHONPATH", ""),
+        ))},
+        capture_output=True,
+        text=True,
+    )
+    assert completed.returncode == 0, completed.stderr
+    printed = json.loads(completed.stdout)
     assert printed["schema"] == runner.RUN_SCHEMA
     assert printed["decision"]["disposition"] == "BR-1"
     assert printed["security_verification"]["verified"] is True

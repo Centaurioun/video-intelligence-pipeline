@@ -83,6 +83,18 @@ jobs:
             tests/vip_fvs/integration/test_real_preview_cli.py::test_preflight_data_cannot_be_silently_ignored_without_opt_in \
             tests/vip_fvs/integration/test_real_preview_cli.py::test_legacy_preview_adapter_opt_out_keeps_missing_authorization_refusal
 
+      - name: Run core analyze-local and trusted fixture synthetic smoke tests
+        env:
+          PYTHONPATH: src:experiments:scripts
+        run: |
+          python -m pytest -q \
+            tests/vip_fvs/unit/test_core_report.py \
+            tests/vip_fvs/unit/test_core_analysis.py \
+            tests/vip_fvs/unit/test_core_generation_evidence.py \
+            tests/vip_fvs/unit/test_query_analysis_authorization.py \
+            tests/vip_fvs/unit/test_trusted_fixture_manifest.py \
+            tests/vip_fvs/integration/test_core_analyze_local_cli.py
+
       - name: Verify PR #258 bounded-admission workflow contract
         if: ${{ github.event_name == 'pull_request' && github.event.pull_request.number == 258 }}
         env:

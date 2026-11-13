@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import re
 import subprocess
 import sys
 from collections.abc import Mapping, Sequence
@@ -169,8 +170,19 @@ def _json_ready(value: Any) -> Any:
     return value
 
 
+def _fixture_grant_source(source: Path, grant: Any) -> None:
+    """Bind explicit synthetic grant bytes to the generated source before probing."""
+    try:
+        digest = hashlib.sha256(source.read_bytes()).hexdigest()
+        size = source.stat().st_size
+    except OSError as exc:
+        raise ValueError("FIXTURE_PROVENANCE_REQUIRED") from exc
+    if digest != grant.source_sha256 or size != grant.source_byte_count:
+        raise ValueError("SYNTHETIC_FIXTURE_GRANT_SOURCE_MISMATCH")
+
+
 def _fixture_provenance(source: Path, provenance: Path) -> None:
-    """Require an explicit generated-synthetic provenance sidecar before any work."""
+    """Preserve the existing generated-media provenance contract for fixture preview."""
     try:
         raw = provenance.read_bytes()
         payload = json.loads(raw.decode("utf-8"))
@@ -192,6 +204,97 @@ def _fixture_provenance(source: Path, provenance: Path) -> None:
         raise ValueError("FIXTURE_PROVENANCE_MISMATCH: provenance source_kind must be synthetic")
     if recorded_sha != hashlib.sha256(source.read_bytes()).hexdigest():
         raise ValueError("FIXTURE_PROVENANCE_MISMATCH: provenance sha256 does not match the source bytes")
+
+
+def _probe_synthetic_analysis_source(args: Any, source: Path, *, source_locator: str) -> Any:
+    """Measure only an explicitly generated synthetic source with FFprobe."""
+    from .real_source_probe import probe_real_source
+
+    return probe_real_source(
+        source,
+        executable=Path(args.ffprobe_executable).resolve(),
+        selected_stream_index=args.selected_stream_index,
+        source_revision_id=args.source_revision_id,
+        policy_identity="vip-fvs-analyze-local-synthetic-v1",
+        run_dir=Path(args.output_root).resolve() / ".probe",
+        source_locator=source_locator,
+    )
+
+
+def _run_core_analysis(args: Any, runtime: Any, probe_binding: Any, grant: Any, snapshot: Any) -> Any:
+    from .core_analysis import CoreAnalysisRequest, analyze_local_video
+    from .semantic_index import PersistentLocalSemanticIndexEngine
+
+    return analyze_local_video(CoreAnalysisRequest(
+        source_path=Path(args.source).expanduser().absolute(), query=args.query,
+        index_root=Path(args.index_root), output_root=Path(args.output_root),
+        report_path=Path(args.report_path), attempt_id=args.attempt_id,
+        source_revision_id=args.source_revision_id, runtime=runtime,
+        semantic_space=runtime.semantic_space, engine=PersistentLocalSemanticIndexEngine(),
+        selected_stream_index=args.selected_stream_index, top_k=args.top_k,
+        real_mode=False, probe_binding=probe_binding,
+        fixture_grant=grant, fixture_grant_path=Path(args.provenance) if args.provenance else None,
+        source_snapshot=snapshot,
+    ))
+
+
+def _probe_real_analysis_source(
+    args: Any,
+    source: Path,
+    *,
+    source_locator: str,
+    selected_stream_index: int | None = None,
+) -> Any:
+    """Measure an authorized real source with FFprobe."""
+    from .real_source_probe import probe_real_source
+
+    resolved_stream = args.selected_stream_index if selected_stream_index is None else selected_stream_index
+    return probe_real_source(
+        source,
+        executable=Path(args.ffprobe_executable).resolve(),
+        selected_stream_index=resolved_stream,
+        source_revision_id=args.source_revision_id,
+        policy_identity="vip-fvs-analyze-local-real-v1",
+        run_dir=Path(args.output_root).resolve() / ".probe",
+        source_locator=source_locator,
+    )
+
+
+def _run_real_core_analysis(
+    args: Any,
+    runtime: Any,
+    probe_binding: Any,
+    auth: Any,
+    snapshot: Any,
+    *,
+    selected_stream_index: int | None = None,
+) -> Any:
+    from .core_analysis import CoreAnalysisRequest, analyze_local_video
+    from .semantic_index import PersistentLocalSemanticIndexEngine
+
+    resolved_stream = args.selected_stream_index if selected_stream_index is None else selected_stream_index
+    return analyze_local_video(CoreAnalysisRequest(
+        source_path=Path(args.source).expanduser().absolute(),
+        query=args.query,
+        index_root=Path(args.index_root),
+        output_root=Path(args.output_root),
+        report_path=Path(args.report_path),
+        attempt_id=args.attempt_id,
+        source_revision_id=args.source_revision_id,
+        runtime=runtime,
+        semantic_space=runtime.semantic_space,
+        engine=PersistentLocalSemanticIndexEngine(),
+        selected_stream_index=resolved_stream,
+        top_k=args.top_k,
+        real_mode=True,
+        probe_binding=probe_binding,
+        fixture_grant=None,
+        fixture_grant_path=None,
+        source_snapshot=snapshot,
+        authorization=auth,
+        authorization_path=Path(args.authorization) if args.authorization else None,
+        model_root=Path(args.model_root) if args.model_root else None,
+    ))
 
 
 def _write_fixture_bytes(path: Path, data: bytes) -> None:
@@ -424,9 +527,38 @@ def _preview_fixture(args: Any) -> dict[str, Any]:
             "production_eligible": False, "export_eligible": False}
 
 
+def _add_analyze_local_subparser(subparsers: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+    """Register the ``analyze-local`` subcommand and its arguments."""
+    analyze = subparsers.add_parser("analyze-local", help="analyze one generated synthetic video with one text query")
+    analyze.add_argument("--source", required=True, help="generated synthetic source path")
+    analyze.add_argument("--query", required=True, help="one natural-language text query")
+    analyze.add_argument("--index-root", required=True, help="local persistent semantic index root")
+    analyze.add_argument("--output-root", required=True, help="existing output directory for report and probe evidence")
+    analyze.add_argument("--attempt-id", required=True)
+    analyze.add_argument("--source-revision-id", required=True, help="explicit synthetic source revision identity")
+    analyze.add_argument("--report-path", required=True, help="new report path inside output root")
+    analyze.add_argument("--top-k", type=_positive_int, default=5)
+    analyze.add_argument("--selected-stream-index", type=int, default=None)
+    analyze.add_argument("--fake-embedder", action="store_true", help="required: deterministic synthetic embeddings only")
+    analyze.add_argument("--real-mode", action="store_true", help="run with authorized real local source and runtime")
+    analyze.add_argument("--provenance", default=None, help="explicit synthetic-only fixture grant JSON")
+    analyze.add_argument("--authorization", "--pilot-authorization", dest="authorization", default=None,
+                         help="exact owner authorization artifact (required for real mode)")
+    analyze.add_argument("--model-root", default=None)
+    analyze.add_argument("--model-identity", default=None)
+    analyze.add_argument("--model-revision", default=None)
+    analyze.add_argument("--weights-sha256", default=None)
+    analyze.add_argument("--source-snapshot-root", default=None)
+    analyze.add_argument("--max-source-bytes", type=int, default=None)
+    analyze.add_argument("--max-store-bytes", type=int, default=None)
+    analyze.add_argument("--device", default="cpu", choices=["cpu", "mps"])
+    analyze.add_argument("--ffprobe-executable", required=True, help="explicit local ffprobe executable path")
+
+
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="vip-fvs")
     subparsers = parser.add_subparsers(dest="command", required=True)
+    _add_analyze_local_subparser(subparsers)
     run = subparsers.add_parser("run", help="run one local/synthetic slice")
     run.add_argument("--source", required=True, help="local source path")
     run.add_argument("--query", required=True, help="natural-language query")
@@ -809,24 +941,56 @@ def _product_runtime(args: Any, *, index_operation: bool) -> Any:
     return runtime, owner_authorization
 
 
-def _real_runtime(args: Any) -> Any:
+def _validate_real_model_space(args: Any) -> tuple[Any, Any]:
+    """Validate on-disk model weights, processor assets, and revision before load."""
+    from persistent_local_index.local_model import LocalModelSpec, validate_local_model
+    from persistent_local_index.model_space import (
+        EMBEDDING_DIM, EMBEDDING_DTYPE, TEXT_PREPROCESSING_CONTRACT,
+        SemanticSpace, digest_image_preprocessing_assets, digest_processor_assets,
+    )
+
+    root = Path(args.model_root).resolve(strict=False)
+    if not root.is_dir():
+        raise ValueError("MODEL_ROOT_NOT_FOUND")
+    try:
+        processor_digest = digest_processor_assets(root)
+    except ValueError as exc:
+        raise ValueError(str(exc).replace("PROCESSOR_ASSET_MISSING", "MODEL_PROCESSOR_ASSET_MISSING", 1)) from exc
+    spec = LocalModelSpec(root, args.weights_sha256, processor_digest, args.model_revision, device=args.device)
+    validate_local_model(spec)
+    space = SemanticSpace(
+        args.model_identity,
+        args.model_revision,
+        args.weights_sha256,
+        processor_digest,
+        digest_image_preprocessing_assets(root),
+        TEXT_PREPROCESSING_CONTRACT,
+        EMBEDDING_DIM,
+        EMBEDDING_DTYPE,
+        "l2",
+    )
+    return spec, space
+
+
+def _real_runtime(args: Any, *, verified_model: tuple[Any, Any] | None = None) -> Any:
     """Open the already-authorized local runtime; never a fake fallback."""
     from persistent_local_index.embedding import embed_images, embed_texts, load_session
-    from persistent_local_index.local_model import LocalModelSpec, open_local_model
-    from persistent_local_index.model_space import (EMBEDDING_DIM, EMBEDDING_DTYPE,
-        TEXT_PREPROCESSING_CONTRACT, SemanticSpace, digest_image_preprocessing_assets,
-        digest_processor_assets)
-    root = Path(args.model_root).resolve()
-    processor_digest = digest_processor_assets(root)
-    spec = LocalModelSpec(root, args.weights_sha256, processor_digest, args.model_revision, device=args.device)
-    handle = open_local_model(spec, loader=lambda checked_root, checked_device: load_session(checked_root, args.weights_sha256, device=checked_device))
-    space = SemanticSpace(args.model_identity, args.model_revision, args.weights_sha256,
-                          processor_digest, digest_image_preprocessing_assets(root),
-                          TEXT_PREPROCESSING_CONTRACT, EMBEDDING_DIM, EMBEDDING_DTYPE, "l2")
+    from persistent_local_index.local_model import open_local_model
+
+    spec, space = verified_model if verified_model is not None else _validate_real_model_space(args)
+    handle = open_local_model(
+        spec,
+        loader=lambda checked_root, checked_device: load_session(
+            checked_root, args.weights_sha256, device=checked_device
+        ),
+    )
     from .local_semantic import checked_runtime
-    return checked_runtime(image_embedder=lambda paths: embed_images(handle.runtime, paths),
-                           text_embedder=lambda texts: embed_texts(handle.runtime, texts),
-                           semantic_space=space, runtime_identity=args.model_identity)
+    return checked_runtime(
+        image_embedder=lambda paths: embed_images(handle.runtime, paths),
+        text_embedder=lambda texts: embed_texts(handle.runtime, texts),
+        semantic_space=space,
+        runtime_identity=args.model_identity,
+    )
 
 
 def _prepare_real(
@@ -932,12 +1096,274 @@ def _resume_real(args: Any) -> dict[str, Any]:
             "plan_path": str(plan_path) if plan_path else None}
 
 
+def _validate_analyze_local_mode(args: Any) -> bool:
+    """Validate fake vs real mode flags for ``analyze-local`` and return ``True`` for real mode."""
+    from .core_analysis import CoreAnalysisRefusal
+
+    real_flags_present = any(getattr(args, name, None) is not None for name in (
+        "authorization", "model_root", "model_identity", "model_revision",
+        "weights_sha256", "source_snapshot_root", "max_source_bytes", "max_store_bytes",
+    )) or (getattr(args, "device", "cpu") != "cpu")
+    if args.fake_embedder and (args.real_mode or real_flags_present):
+        raise CoreAnalysisRefusal("FAKE_AND_REAL_MODE_INPUTS_ARE_AMBIGUOUS")
+    if args.real_mode and (args.provenance is not None or args.fake_embedder):
+        raise CoreAnalysisRefusal("FAKE_AND_REAL_MODE_INPUTS_ARE_AMBIGUOUS")
+    if not args.fake_embedder and not args.real_mode:
+        raise CoreAnalysisRefusal("QUERY_ANALYSIS_REAL_SCOPE_NOT_AUTHORIZED")
+    return bool(args.real_mode)
+
+
+def _validate_real_analyze_local_request(args: Any) -> tuple[Path, Path, Path, Path]:
+    """Validate required REAL-mode CLI arguments and preflight filesystem paths."""
+    from .core_analysis import CoreAnalysisRefusal, _preflight_report_target
+
+    required_real = (
+        args.authorization, args.model_root, args.model_identity, args.model_revision,
+        args.weights_sha256, args.source_snapshot_root, args.max_source_bytes, args.max_store_bytes,
+    )
+    if any(value is None for value in required_real):
+        raise CoreAnalysisRefusal("QUERY_ANALYSIS_EXACT_SCOPE_REQUIRED")
+    if type(args.top_k) is not int or args.top_k <= 0:
+        raise CoreAnalysisRefusal("INVALID_TOP_K")
+    if not isinstance(args.query, str) or not args.query.strip():
+        raise CoreAnalysisRefusal("QUERY_REQUIRED")
+    if (
+        not isinstance(args.attempt_id, str)
+        or not args.attempt_id.strip()
+        or not isinstance(args.source_revision_id, str)
+        or not args.source_revision_id.strip()
+    ):
+        raise CoreAnalysisRefusal("SOURCE_REVISION_OR_ATTEMPT_REQUIRED")
+
+    source = Path(args.source).expanduser().absolute()
+    if source.is_symlink():
+        raise CoreAnalysisRefusal("LOCAL_SOURCE_SYMLINK_REFUSED")
+    _preflight_report_target(args.report_path, args.output_root)
+    output_root = Path(args.output_root).expanduser().resolve(strict=True)
+    model_root = Path(args.model_root).expanduser().resolve(strict=False)
+    index_root = Path(args.index_root).expanduser().resolve(strict=False)
+    return source, output_root, model_root, index_root
+
+
+def _authorize_and_capture_real_source(
+    args: Any,
+    source: Path,
+    model_root: Path,
+    index_root: Path,
+    output_root: Path,
+) -> tuple[Any, Any, Any, Any, Any, int | None]:
+    """Execute Gates 1-3 for REAL ``analyze-local`` before loading the model."""
+    from dataclasses import replace
+    from persistent_local_index.model_space import semantic_space_id
+    from .core_analysis import CoreAnalysisRefusal, _query_digest
+    from .pilot_authorization import PilotAuthorization, PilotAuthorizationError, load_pilot_authorization
+    from .query_analysis_authorization import (
+        QueryAnalysisPreflightScope,
+        QueryAnalysisScope,
+        preflight_query_analysis_authorization,
+        require_query_analysis_authorization,
+    )
+    from .source_snapshot import SourceSnapshotStore
+
+    # Gate 1 (Access Class 1): load authorization and verify request/envelope
+    # scope before reading local model assets, creating snapshot storage,
+    # opening source video bytes, probing with FFprobe, or loading a model.
+    try:
+        auth = load_pilot_authorization(Path(args.authorization))
+    except (OSError, ValueError, PilotAuthorizationError) as exc:
+        raise CoreAnalysisRefusal(str(exc)) from exc
+    if not isinstance(auth, PilotAuthorization):
+        raise CoreAnalysisRefusal("QUERY_ANALYSIS_REAL_SCOPE_NOT_AUTHORIZED")
+
+    selected_stream_index = (
+        args.selected_stream_index
+        if args.selected_stream_index is not None
+        else auth.selected_stream_index
+    )
+    query_digest = _query_digest(args.query)
+    preflight_scope = QueryAnalysisPreflightScope(
+        source_path=source,
+        source_revision_id=args.source_revision_id,
+        query_digest=query_digest,
+        model_root=model_root,
+        model_identity=args.model_identity,
+        model_revision=args.model_revision,
+        weights_sha256=args.weights_sha256,
+        index_root=index_root,
+        output_root=output_root,
+        selected_stream_index=selected_stream_index,
+    )
+    try:
+        preflight_query_analysis_authorization(auth, preflight_scope)
+    except PilotAuthorizationError as exc:
+        raise CoreAnalysisRefusal(str(exc)) from exc
+
+    # Gate 2 (Access Class 2): independently validate on-disk model assets
+    # and derive SemanticSpace before reading source video bytes or
+    # loading the model into memory.
+    try:
+        verified_spec, verified_space = _validate_real_model_space(args)
+    except (OSError, ValueError) as exc:
+        raise CoreAnalysisRefusal(str(exc)) from exc
+
+    model_verified_scope = QueryAnalysisScope(
+        source_path=source,
+        source_revision_id=args.source_revision_id,
+        source_sha256=auth.source_sha256,
+        query_digest=query_digest,
+        model_root=model_root,
+        model_identity=verified_space.model_identity,
+        model_revision=verified_space.frozen_revision,
+        weights_sha256=verified_space.weights_sha256,
+        semantic_space_id=semantic_space_id(verified_space),
+        index_root=index_root,
+        output_root=output_root,
+        selected_stream_index=selected_stream_index,
+    )
+    try:
+        require_query_analysis_authorization(auth, model_verified_scope)
+    except PilotAuthorizationError as exc:
+        raise CoreAnalysisRefusal(str(exc)) from exc
+
+    # Gate 3 (Access Class 3): capture verified source bytes into immutable
+    # snapshot storage and run FFprobe binding before loading the model.
+    try:
+        snapshot_store = SourceSnapshotStore(
+            Path(args.source_snapshot_root).expanduser().resolve(strict=False),
+            max_source_bytes=args.max_source_bytes,
+            max_store_bytes=args.max_store_bytes,
+        )
+        snapshot = snapshot_store.capture(
+            source,
+            expected_sha256=auth.source_sha256,
+            authorization_id=str(auth.authorization_id),
+            source_revision_id=auth.source_revision_id,
+        )
+        require_query_analysis_authorization(
+            auth, replace(model_verified_scope, source_sha256=snapshot.sha256),
+        )
+    except Exception as exc:
+        raise CoreAnalysisRefusal(str(exc)) from exc
+
+    probe_binding = _probe_real_analysis_source(
+        args,
+        snapshot.snapshot_path,
+        source_locator=str(source),
+        selected_stream_index=selected_stream_index,
+    )
+    return auth, verified_spec, verified_space, snapshot, probe_binding, selected_stream_index
+
+
+def _handle_real_analyze_local(args: Any) -> int:
+    """Execute REAL-mode ``analyze-local`` through Gates 1-4 and emit one JSON line."""
+    from .core_analysis import CoreAnalysisRefusal
+
+    source, output_root, model_root, index_root = _validate_real_analyze_local_request(args)
+    auth, verified_spec, verified_space, snapshot, probe_binding, selected_stream_index = (
+        _authorize_and_capture_real_source(args, source, model_root, index_root, output_root)
+    )
+
+    # Gate 4 (Access Class 4): open model session with before/after TOCTOU
+    # validation and execute core indexing, retrieval, and publication.
+    runtime = _real_runtime(args, verified_model=(verified_spec, verified_space))
+    if runtime.fake:
+        raise CoreAnalysisRefusal("QUERY_ANALYSIS_REAL_SCOPE_NOT_AUTHORIZED")
+    if runtime.semantic_space != verified_space:
+        raise CoreAnalysisRefusal("SEMANTIC_SPACE_RUNTIME_MISMATCH")
+    outcome = _run_real_core_analysis(
+        args,
+        runtime,
+        probe_binding,
+        auth,
+        snapshot,
+        selected_stream_index=selected_stream_index,
+    )
+    summary = dict(outcome.summary)
+    summary.update({
+        "command": "analyze-local",
+        "runtime_mode": "REAL",
+        "report_path": str(outcome.report_path),
+    })
+    print(json.dumps(summary, sort_keys=True, separators=(",", ":")))
+    return 0 if summary.get("stage_status") == "SUCCEEDED" else 1
+
+
+def _handle_synthetic_analyze_local(args: Any) -> int:
+    """Execute SYNTHETIC-mode ``analyze-local`` and emit one JSON line."""
+    from persistent_local_index.model_space import semantic_space_id
+    from .core_analysis import CoreAnalysisRefusal, _preflight_report_target
+    from .query_analysis_authorization import (
+        load_synthetic_fixture_grant,
+        require_synthetic_fixture_grant,
+    )
+    from .source_snapshot import SourceSnapshotStore
+
+    source = Path(args.source).expanduser().absolute()
+    if source.is_symlink():
+        raise CoreAnalysisRefusal("LOCAL_SOURCE_SYMLINK_REFUSED")
+    _preflight_report_target(args.report_path, args.output_root)
+    output_root = Path(args.output_root).expanduser().resolve(strict=True)
+
+    if args.provenance is None:
+        raise CoreAnalysisRefusal("SYNTHETIC_FIXTURE_GRANT_REQUIRED")
+    runtime = _fake_runtime()
+    grant = load_synthetic_fixture_grant(Path(args.provenance))
+    query_digest = hashlib.sha256(
+        json.dumps(args.query.strip(), ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+    ).hexdigest()
+    grant_scope = {
+        "occurrence_id": grant.occurrence_id, "authorization_id": grant.authorization_id,
+        "source_locator": str(source), "source_revision_id": args.source_revision_id,
+        "source_sha256": grant.source_sha256, "source_byte_count": grant.source_byte_count,
+        "selected_stream_index": args.selected_stream_index,
+        "timebase_num": grant.timebase_num, "timebase_den": grant.timebase_den,
+        "query_digest": query_digest,
+        "model_identity": runtime.semantic_space.model_identity,
+        "model_revision": runtime.semantic_space.frozen_revision,
+        "weights_sha256": runtime.semantic_space.weights_sha256,
+        "semantic_space_id": semantic_space_id(runtime.semantic_space),
+        "output_root": str(output_root), "operation": "analyze-local",
+    }
+    require_synthetic_fixture_grant(grant, grant_scope)
+    _fixture_grant_source(source, grant)
+    snapshot_store = SourceSnapshotStore(
+        output_root / ".core02-snapshots",
+        max_source_bytes=max(1, grant.source_byte_count),
+        max_store_bytes=max(64 * 1024 * 1024, grant.source_byte_count + 16384),
+    )
+    snapshot = snapshot_store.capture(
+        source, expected_sha256=grant.source_sha256,
+        authorization_id=grant.authorization_id, source_revision_id=grant.source_revision_id,
+    )
+    probe_binding = _probe_synthetic_analysis_source(
+        args, snapshot.snapshot_path, source_locator=grant.source_locator,
+    )
+    outcome = _run_core_analysis(args, runtime, probe_binding, grant, snapshot)
+    summary = dict(outcome.summary)
+    summary.update({
+        "command": "analyze-local",
+        "runtime_mode": "SYNTHETIC",
+        "report_path": str(outcome.report_path),
+    })
+    print(json.dumps(summary, sort_keys=True, separators=(",", ":")))
+    return 0 if summary.get("stage_status") == "SUCCEEDED" else 1
+
+
+def _handle_analyze_local(args: Any) -> int:
+    """Dispatch ``analyze-local`` to REAL or SYNTHETIC execution."""
+    if _validate_analyze_local_mode(args):
+        return _handle_real_analyze_local(args)
+    return _handle_synthetic_analyze_local(args)
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     """Parse ``argv``, run the slice, and emit exactly one JSON summary."""
 
     args = _parser().parse_args(argv)
     try:
         synthetic_preflight, admission_bindings = _load_cli_synthetic_preflight(args)
+        if args.command == "analyze-local":
+            return _handle_analyze_local(args)
         if args.command == "prepare-real":
             if synthetic_preflight is None:
                 result = _prepare_real(args)
@@ -1027,9 +1453,28 @@ def main(argv: Sequence[str] | None = None) -> int:
                     engine=engine, top_k=args.top_k,
                 ))
                 result["operation"] = "query-multi"
+            if not isinstance(result, Mapping):
+                raise ValueError("INDEX_LOCAL_INVALID_SUMMARY_SHAPE")
             summary = dict(result)
             summary["runtime_mode"] = "fake" if runtime.fake else "real"
             print(json.dumps(summary, sort_keys=True, separators=(",", ":")))
+            if index_operation:
+                if (type(summary.get("generation_id")) is not str
+                        or not summary["generation_id"].strip()
+                        or type(summary.get("space_id")) is not str
+                        or not summary["space_id"].strip()
+                        or type(summary.get("failed", 0)) is not int
+                        or summary.get("failed", 0) != 0):
+                    return 1
+                dispositions = 0
+                for key in ("indexed", "skipped", "reused"):
+                    if key in summary:
+                        count = summary[key]
+                        if type(count) is not int or count < 0:
+                            return 1
+                        dispositions += count
+                if dispositions == 0 and not any(key in summary for key in ("indexed", "skipped", "reused")):
+                    return 1
             return 0
         if args.command != "run":  # pragma: no cover - argparse enforces this
             return 2
@@ -1105,8 +1550,15 @@ def main(argv: Sequence[str] | None = None) -> int:
             **preflight_kwargs,
         )
     except (OSError, TypeError, ValueError, RuntimeError) as exc:
-        print(json.dumps({"all_checks_passed": False, "error": str(exc)}, sort_keys=True))
-        return 1
+        if args.command in {"analyze-local", "index-local", "query-local", "query-multi"}:
+            message = str(exc)
+            safe_code = message if re.fullmatch(r"[A-Z][A-Z0-9_:-]{0,119}", message) else "PRODUCT_COMMAND_FAILED"
+            error_code = safe_code if args.command == "analyze-local" else "PRODUCT_COMMAND_FAILED"
+            print(json.dumps({"command": args.command, "error_code": error_code,
+                              "error_type": type(exc).__name__, "error": safe_code}, sort_keys=True))
+        else:
+            print(json.dumps({"all_checks_passed": False, "error": str(exc)}, sort_keys=True))
+        return getattr(exc, "exit_code", 2 if args.command == "analyze-local" else 1)
     print(json.dumps(result, sort_keys=True, separators=(",", ":")))
     return 0 if result.get("all_checks_passed") is True else 1
 

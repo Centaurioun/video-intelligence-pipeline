@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+from dataclasses import replace
 from pathlib import Path
 
 import numpy as np
@@ -16,11 +17,13 @@ import pytest
 
 from vip_fvs.local_semantic import checked_runtime
 from persistent_local_index.model_space import semantic_space_id
+from vip_fvs.pilot_authorization import PilotAuthorization
 from vip_fvs.real_source_probe import RealSourceProbeBinding
 from vip_fvs.real_source_service import (
     RealSourcePreparationRefusal,
     RealSourceRequest,
     _observed_pts,
+    _candidate_from_hit,
     prepare_real_source,
 )
 
@@ -51,7 +54,7 @@ def _runtime():
     )
 
 
-def _auth(source: Path, index: Path, output: Path, runtime, query: str = "target phrase") -> dict:
+def _auth(source: Path, index: Path, output: Path, runtime, query: str = "target phrase") -> PilotAuthorization:
     space = runtime.semantic_space
     body = {"source_path": str(source.resolve()), "source_sha256": hashlib.sha256(source.read_bytes()).hexdigest(),
             "purpose": "generated-test-only", "model_root": str((output.parent / "model").resolve()),
@@ -66,8 +69,32 @@ def _auth(source: Path, index: Path, output: Path, runtime, query: str = "target
             "local_only": True, "expires_at": "2099-01-01T00:00:00+00:00", "revoked": False,
             "selected_stream_index": 0,
             "policy_digest": "1" * 64, "scope_digest": "2" * 64}
-    body["record_digest"] = hashlib.sha256(json.dumps(body, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode()).hexdigest()
-    return body
+    record_digest = hashlib.sha256(json.dumps(body, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode()).hexdigest()
+    return PilotAuthorization(
+        source_path=Path(body["source_path"]),
+        source_sha256=body["source_sha256"],
+        purpose=body["purpose"],
+        model_root=Path(body["model_root"]),
+        model_revision=body["model_revision"],
+        weights_sha256=body["weights_sha256"],
+        runtime_root=Path(body["runtime_root"]),
+        index_root=Path(body["index_root"]),
+        output_root=Path(body["output_root"]),
+        allowed_stages=tuple(body["allowed_stages"]),
+        authorization_id=body["authorization_id"],
+        source_revision_id=body["source_revision_id"],
+        query_digest=body["query_digest"],
+        semantic_space_id=body["semantic_space_id"],
+        model_identity=body["model_identity"],
+        index_digest=body["index_digest"],
+        local_only=body["local_only"],
+        expires_at=body["expires_at"],
+        revoked=body["revoked"],
+        selected_stream_index=body["selected_stream_index"],
+        policy_digest=body["policy_digest"],
+        scope_digest=body["scope_digest"],
+        record_digest=record_digest,
+    )
 
 
 def _probe(source: Path, run_dir: Path) -> RealSourceProbeBinding:
@@ -107,6 +134,118 @@ def test_observed_pts_accepts_ffprobe_frame_and_packet_presentation_fields(tmp_p
         }
     )
     assert _observed_pts(probe) == (40, 80, 120)
+
+
+def test_candidate_refuses_foreign_source_or_stream(tmp_path):
+    probe = _probe(_source(tmp_path), tmp_path / "run")
+    with pytest.raises(RealSourcePreparationRefusal, match="SOURCE_IDENTITY_MISMATCH"):
+        _candidate_from_hit({"source_sha256": "f" * 64,
+                             "source_path": str(probe.source_path),
+                             "stream_index": probe.selected_stream_index, "pts": 40,
+                             "timebase_num": 1, "timebase_den": 1000}, probe, "a")
+    with pytest.raises(RealSourcePreparationRefusal, match="SOURCE_IDENTITY_MISMATCH"):
+        _candidate_from_hit({"source_sha256": probe.source_sha256,
+                             "source_path": str(probe.source_path),
+                             "stream_index": 1, "pts": 40,
+                             "timebase_num": 1, "timebase_den": 1000}, probe, "a")
+
+
+def test_candidate_refuses_same_digest_from_a_different_occurrence_path(tmp_path):
+    source = _source(tmp_path)
+    probe = _probe(source, tmp_path / "run")
+    foreign_occurrence = tmp_path / "other-occurrence.mp4"
+    foreign_occurrence.write_bytes(source.read_bytes())
+    with pytest.raises(RealSourcePreparationRefusal, match="RETRIEVAL_SOURCE_IDENTITY_MISMATCH"):
+        _candidate_from_hit(
+            {
+                "source_sha256": probe.source_sha256,
+                "source_path": str(foreign_occurrence),
+                "stream_index": probe.selected_stream_index,
+                "pts": 40,
+                "timebase_num": 1,
+                "timebase_den": 1000,
+            },
+            probe,
+            "a",
+        )
+
+
+def test_candidate_refuses_hit_without_stream_identity(tmp_path):
+    probe = replace(_probe(_source(tmp_path), tmp_path / "run"), selected_stream_index=2)
+    with pytest.raises(RealSourcePreparationRefusal, match="RETRIEVAL_SOURCE_IDENTITY_MISSING"):
+        _candidate_from_hit(
+            {"source_sha256": probe.source_sha256,
+             "source_path": str(probe.source_path),
+             "pts": 40, "timebase_num": 1, "timebase_den": 1000}, probe, "a"
+        )
+
+
+@pytest.mark.parametrize("missing_field", ["source_sha256", "source_path", "stream_index"])
+def test_candidate_refuses_missing_persisted_source_identity(tmp_path, missing_field):
+    source = _source(tmp_path)
+    probe = _probe(source, tmp_path / "run")
+    hit = {
+        "source_sha256": probe.source_sha256,
+        "source_path": str(probe.source_path),
+        "stream_index": probe.selected_stream_index,
+        "selected_stream_index": probe.selected_stream_index,
+        "pts": 40,
+        "timebase_num": 1,
+        "timebase_den": 1000,
+        "rank": 1,
+        "score": 0.5,
+    }
+    del hit[missing_field]
+
+    with pytest.raises(RealSourcePreparationRefusal, match="RETRIEVAL_SOURCE_IDENTITY_MISSING"):
+        _candidate_from_hit(hit, probe, "a")
+
+
+@pytest.mark.parametrize("hit", [
+    {"pts": None, "timebase_num": 1, "timebase_den": 1000},
+    {"pts": -1, "timebase_num": 1, "timebase_den": 1000},
+    {"pts": 40.0, "timebase_num": 1, "timebase_den": 1000},
+    {"pts": 40, "timebase_num": 0, "timebase_den": 1000},
+    {"pts": 40, "timebase_num": 1, "timebase_den": 1001},
+])
+def test_candidate_refuses_missing_or_invalid_pts_timebase(tmp_path, hit):
+    probe = _probe(_source(tmp_path), tmp_path / "run")
+    hit = {
+        "source_sha256": probe.source_sha256,
+        "source_path": str(probe.source_path),
+        "stream_index": probe.selected_stream_index,
+        **hit,
+    }
+    with pytest.raises(RealSourcePreparationRefusal):
+        _candidate_from_hit(hit, probe, "a")
+
+
+@pytest.mark.parametrize("field,value", [
+    ("score", float("nan")), ("score", float("inf")), ("score", True),
+    ("rank", 0), ("rank", True), ("rank", 1.5),
+])
+def test_candidate_refuses_nonfinite_score_and_invalid_rank(tmp_path, field, value):
+    probe = _probe(_source(tmp_path), tmp_path / "run")
+    hit = {"source_sha256": probe.source_sha256,
+           "source_path": str(probe.source_path),
+           "stream_index": probe.selected_stream_index,
+           "pts": 40, "timebase_num": 1, "timebase_den": 1000,
+           "score": 0.5, "rank": 1, field: value}
+    with pytest.raises(RealSourcePreparationRefusal):
+        _candidate_from_hit(hit, probe, "a")
+
+
+def test_candidate_retains_match_semantics_and_pts_digest(tmp_path):
+    probe = _probe(_source(tmp_path), tmp_path / "run")
+    hit = {"source_sha256": probe.source_sha256, "source_path": str(probe.source_path),
+           "pts": 40, "timebase_num": 1, "timebase_den": 1000,
+           "stream_index": 0, "timestamp_human": "01:02:03.000", "rank": 1, "score": 0.5}
+    candidate = _candidate_from_hit(hit, probe, "a")
+    assert candidate["evidence_class"] == "MATCHED"
+    assert candidate["binding_eligible"] is False
+    assert candidate["assertion_digest"] != _candidate_from_hit(
+        {**hit, "pts": 41}, probe, "a"
+    )["assertion_digest"]
 
 
 def test_real_service_refuses_missing_or_fake_authorization_before_runtime(tmp_path, monkeypatch):
@@ -178,16 +317,89 @@ def test_real_service_never_treats_synthetic_preflight_as_real_admission(tmp_pat
         prepare_real_source(request)
 
 
+def test_prepare_refuses_raw_mapping_authorization_envelope(tmp_path):
+    source = _source(tmp_path)
+    runtime = _runtime()
+    space = runtime.semantic_space
+    index = tmp_path / "index"
+    output = tmp_path / "out"
+    raw_auth = {
+        "source_path": str(source.resolve()),
+        "source_sha256": hashlib.sha256(source.read_bytes()).hexdigest(),
+        "purpose": "generated-test-only",
+        "model_root": str((output.parent / "model").resolve()),
+        "model_revision": space.frozen_revision,
+        "weights_sha256": space.weights_sha256,
+        "runtime_root": str((output.parent / "runtime").resolve()),
+        "index_root": str(index.resolve()),
+        "output_root": str(output.resolve()),
+        "allowed_stages": ["decode", "embed", "index", "probe", "retrieve", "refine"],
+        "authorization_id": "auth-test",
+        "source_revision_id": "rev-generated-1",
+        "query_digest": hashlib.sha256(json.dumps("target phrase", sort_keys=True, separators=(",", ":")).encode()).hexdigest(),
+        "model_identity": space.model_identity,
+        "semantic_space_id": semantic_space_id(space),
+        "index_digest": hashlib.sha256(json.dumps(str(index.resolve()), sort_keys=True, separators=(",", ":")).encode()).hexdigest(),
+        "local_only": True,
+        "expires_at": "2099-01-01T00:00:00+00:00",
+        "revoked": False,
+        "selected_stream_index": 0,
+        "policy_digest": "1" * 64,
+        "scope_digest": "2" * 64,
+    }
+    raw_auth["record_digest"] = hashlib.sha256(json.dumps(raw_auth, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode()).hexdigest()
+    request = RealSourceRequest(
+        source_path=source,
+        query="target phrase",
+        authorization=raw_auth,
+        runtime=runtime,
+        index_root=index,
+        output_root=output,
+        run_dir=tmp_path / "run",
+        source_revision_id="rev-generated-1",
+        attempt_id="attempt-1",
+        model_root=tmp_path / "model",
+        source_snapshot_root=tmp_path / "snapshot-store",
+        max_source_bytes=1_000_000,
+        max_store_bytes=2_000_000,
+    )
+    with pytest.raises(RealSourcePreparationRefusal, match="PREPARE_AUTHORIZATION_EXACT_ENVELOPE_REQUIRED"):
+        prepare_real_source(request)
+
+
+def test_prepare_refuses_tampered_pilot_authorization_record_digest(tmp_path):
+    source = _source(tmp_path)
+    runtime = _runtime()
+    index = tmp_path / "index"
+    output = tmp_path / "out"
+    auth = _auth(source, index, output, runtime)
+    tampered_auth = replace(auth, record_digest="0" * 64)
+    request = RealSourceRequest(
+        source_path=source,
+        query="target phrase",
+        authorization=tampered_auth,
+        runtime=runtime,
+        index_root=index,
+        output_root=output,
+        run_dir=tmp_path / "run",
+        source_revision_id="rev-generated-1",
+        attempt_id="attempt-1",
+        model_root=tmp_path / "model",
+        source_snapshot_root=tmp_path / "snapshot-store",
+        max_source_bytes=1_000_000,
+        max_store_bytes=2_000_000,
+    )
+    with pytest.raises(RealSourcePreparationRefusal, match="PREPARE_AUTHORIZATION_RECORD_DIGEST_MISMATCH"):
+        prepare_real_source(request)
+
+
 def test_real_service_rejects_nonboolean_revocation_before_snapshot_capture(tmp_path, monkeypatch):
+    from vip_fvs.query_analysis_authorization import _loaded_authorization_record_digest
     source = _source(tmp_path)
     runtime = _runtime()
     authorization = _auth(source, tmp_path / "index", tmp_path / "out", runtime)
-    authorization["revoked"] = 0
-    body = dict(authorization)
-    body.pop("record_digest")
-    authorization["record_digest"] = hashlib.sha256(
-        json.dumps(body, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode()
-    ).hexdigest()
+    object.__setattr__(authorization, "revoked", 0)
+    object.__setattr__(authorization, "record_digest", _loaded_authorization_record_digest(authorization))
     monkeypatch.setattr(
         "vip_fvs.source_snapshot.SourceSnapshotStore.capture",
         lambda *args, **kwargs: pytest.fail("snapshot capture reached with malformed authorization"),

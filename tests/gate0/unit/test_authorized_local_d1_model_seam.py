@@ -19,6 +19,7 @@ import importlib.util
 import io
 import json
 import os
+import subprocess
 import sys
 from pathlib import Path
 
@@ -100,11 +101,29 @@ def hostile_environment(monkeypatch):
 
 
 def test_no_model_libraries_are_imported():
-    assert "torch" not in sys.modules
-    assert "transformers" not in sys.modules
+    root = Path(__file__).resolve().parents[3]
+    env = {
+        **os.environ,
+        "PYTHONPATH": os.pathsep.join((
+            str(root / "src"), os.environ.get("PYTHONPATH", ""),
+        )),
+    }
+    completed = subprocess.run(
+        [sys.executable, "-c", (
+            "import sys; from gate0 import execution; "
+            "forbidden = {'torch', 'transformers', 'hf_hub', 'sentence_transformers'}; "
+            "assert not any(name.split('.')[0] in forbidden for name in sys.modules)"
+        )],
+        cwd=root,
+        env=env,
+        capture_output=True,
+        text=True,
+    )
+    assert completed.returncode == 0, completed.stderr
 
 
 def test_model_preconditions_report_placeholders_as_blockers(hostile_environment):
+    loaded_before = {name for name in sys.modules if name.split(".")[0] in FORBIDDEN_IMPORTS}
     result = execution.model_preconditions(_default_config())
     assert result["config_complete"] is False
     assert result["gate_open"] is False
@@ -122,7 +141,8 @@ def test_model_preconditions_report_placeholders_as_blockers(hostile_environment
         "MODEL_SANDBOX_BINDING_MISSING",
     ):
         assert blocker in result["blockers"]
-    assert "torch" not in sys.modules and "transformers" not in sys.modules
+    loaded_after = {name for name in sys.modules if name.split(".")[0] in FORBIDDEN_IMPORTS}
+    assert loaded_after == loaded_before
 
 
 def test_model_preconditions_are_deterministic_and_do_not_mutate_config(hostile_environment):
