@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import asdict
+from datetime import datetime, timedelta, timezone
 import hashlib
 import json
 from pathlib import Path
@@ -10,10 +11,11 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
-from persistent_local_index.model_space import SemanticSpace, build_generation_spec
+from persistent_local_index.model_space import SemanticSpace, build_generation_spec, semantic_space_id
 from persistent_local_index.storage import SCHEMA_SQL
 from vip_fvs.core_analysis import CoreAnalysisRefusal, CoreAnalysisRequest, analyze_local_video
 from vip_fvs.local_semantic import checked_runtime
+from vip_fvs.pilot_authorization import PilotAuthorization
 from vip_fvs.query_analysis_authorization import SyntheticFixtureGrant
 from vip_fvs.source_snapshot import SourceSnapshotStore
 
@@ -161,3 +163,277 @@ def test_output_report_has_no_caption_or_editorial_action(tmp_path):
     assert "caption" not in json.dumps(outcome.report).lower()
     assert "editorial_plan" not in outcome.report
     assert "render" not in outcome.report
+
+
+def _setup_real(tmp_path: Path, *, hit_count=2, sample_count=2, fail=0,
+                wrong_query=False, wrong_model=False, wrong_weights=False,
+                missing_op=False, snapshot_mismatch=False, alter_source=False):
+    tmp_path.mkdir(parents=True, exist_ok=True)
+    source = (tmp_path / "real-video.bin").resolve()
+    source.write_bytes(b"authorized real video fixture bytes")
+    digest = hashlib.sha256(source.read_bytes()).hexdigest()
+    out = (tmp_path / "output").resolve()
+    out.mkdir(exist_ok=True)
+    model_root = (tmp_path / "model").resolve()
+    model_root.mkdir(exist_ok=True)
+    revision = "rev-real-1"
+    auth_id = "pilot-auth-real-01"
+
+    store = SourceSnapshotStore(tmp_path / "snapshot-store", max_source_bytes=1024,
+                                max_store_bytes=16 * 1024 * 1024)
+    snapshot = store.capture(source, expected_sha256=digest, authorization_id=auth_id,
+                             source_revision_id=revision)
+    if snapshot_mismatch:
+        snapshot = SourceSnapshotStore(tmp_path / "other-store", max_source_bytes=1024,
+                                       max_store_bytes=16 * 1024 * 1024).capture(
+            source, expected_sha256=digest, authorization_id="different-auth-id",
+            source_revision_id=revision,
+        )
+
+    index_root = (tmp_path / "index").resolve()
+    space = SemanticSpace("fixture-model", "fixture-rev", "a" * 64, "b" * 64, "c" * 64, "padding=max_length", 2, "float32", "l2")
+    runtime = checked_runtime(
+        image_embedder=lambda imgs: np.ones((len(imgs), 2), dtype=np.float32),
+        text_embedder=lambda texts: np.ones((len(texts), 2), dtype=np.float32),
+        semantic_space=space, fake=False, runtime_identity="real-runtime",
+    )
+    spec = build_generation_spec(space)
+    gen = index_root / "generations" / spec.generation_id
+    gen.mkdir(parents=True, exist_ok=True)
+    manifest = {
+        "schema_version": spec.schema_version, "generation_id": spec.generation_id,
+        "space_id": spec.space_id, "space": asdict(space),
+        "sampling_policy_id": spec.sampling_policy_id,
+        "sampling_policy_version": spec.sampling_policy_version,
+        "sampling_interval_seconds": spec.sampling_interval_seconds,
+        "selected_stream_policy": spec.selected_stream_policy, "embedding_dim": 2,
+        "dtype": "float32", "normalization": "l2", "committed_rows": sample_count,
+    }
+    manifest_path = gen / "manifest.json"
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+    conn = sqlite3.connect(gen / "index.sqlite")
+    conn.row_factory = sqlite3.Row
+    conn.executescript(SCHEMA_SQL)
+    conn.execute(
+        "INSERT INTO generation_state VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?)",
+        (spec.generation_id, spec.schema_version, spec.space_id, spec.sampling_policy_id,
+         spec.sampling_policy_version, spec.sampling_interval_seconds, sample_count, sample_count * 8),
+    )
+    conn.execute(
+        "INSERT INTO source_objects VALUES (?, NULL, ?, 2, 'real-fixture', 2, 2, 1, 90000, NULL, 'COMPLETE', 0, ?, 'real-fixture', 1)",
+        (digest, source.stat().st_size, sample_count),
+    )
+    conn.execute(
+        "INSERT INTO source_locations VALUES (?, ?, ?, 1, 'real-fixture')",
+        (str(snapshot.snapshot_path), digest, source.stat().st_size),
+    )
+    for row_id in range(sample_count):
+        pts = (row_id + 1) * 9000
+        conn.execute(
+            "INSERT INTO samples VALUES (?, ?, 2, ?, 1, 90000, ?, ?, ?, 1)",
+            (row_id, digest, pts, pts / 90000, str(pts / 90000), f"thumbs/{row_id}.jpg"),
+        )
+    conn.commit()
+    conn.close()
+    (gen / "vectors.f32").write_bytes(b"\0" * (sample_count * 8))
+
+    hits = [
+        SimpleNamespace(row_id=i, rank=i + 1, score=0.9 - i * 0.1, source_sha256=digest,
+                        source_revision_id=revision, stream_index=2, pts=(i + 1) * 9000,
+                        timebase_num=1, timebase_den=90000)
+        for i in range(hit_count)
+    ]
+
+    class RealEngine:
+        def build_generation_spec(self, _space):
+            return spec
+
+        def index_source(self, *_args):
+            if alter_source:
+                source.write_bytes(b"tampered bytes after index")
+            return SimpleNamespace(indexed=1, skipped=0, reused=0, failed=fail)
+
+        def query(self, _root, _spec, texts, _embedder, *, top_k):
+            return {texts[0]: tuple(hits[:top_k])}
+
+    probe = SimpleNamespace(
+        source_path=snapshot.snapshot_path, source_locator=str(source),
+        source_revision_id=revision, source_sha256=digest,
+        source_byte_count=source.stat().st_size, selected_stream_index=2,
+        timebase_num=1, timebase_den=90000, probe_digest="d" * 64,
+    )
+    query_str = "red kite"
+    query_digest = hashlib.sha256(json.dumps(query_str, ensure_ascii=False, separators=(",", ":")).encode("utf-8")).hexdigest()
+    if wrong_query:
+        query_digest = "f" * 64
+
+    allowed_stages = ["decode", "embed", "index", "probe", "retrieve"]
+    if missing_op:
+        allowed_stages = ["decode", "embed", "index", "probe"]
+
+    auth_model_root = (tmp_path / "wrong-model").resolve() if wrong_model else model_root
+    auth_weights = "9" * 64 if wrong_weights else space.weights_sha256
+
+    body = {
+        "source_path": str(source),
+        "source_sha256": digest,
+        "purpose": "developer-local real semantic query analysis",
+        "model_root": str(auth_model_root),
+        "model_revision": space.frozen_revision,
+        "weights_sha256": auth_weights,
+        "runtime_root": str(model_root),
+        "index_root": str(index_root),
+        "output_root": str(out),
+        "allowed_stages": allowed_stages,
+        "authorization_id": auth_id,
+        "source_revision_id": revision,
+        "query_digest": query_digest,
+        "semantic_space_id": semantic_space_id(space),
+        "model_identity": space.model_identity,
+        "index_digest": hashlib.sha256(json.dumps(str(index_root.resolve()), sort_keys=True, separators=(",", ":")).encode()).hexdigest(),
+        "local_only": True,
+        "expires_at": (datetime.now(timezone.utc) + timedelta(hours=1)).isoformat(),
+        "revoked": False,
+        "selected_stream_index": 2,
+        "policy_digest": "1" * 64,
+        "scope_digest": "2" * 64,
+    }
+    record_digest = hashlib.sha256(json.dumps(body, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")).hexdigest()
+    auth = PilotAuthorization(
+        source_path=source,
+        source_sha256=digest,
+        purpose=body["purpose"],
+        model_root=auth_model_root,
+        model_revision=body["model_revision"],
+        weights_sha256=auth_weights,
+        runtime_root=model_root,
+        index_root=index_root,
+        output_root=out,
+        allowed_stages=tuple(allowed_stages),
+        authorization_id=auth_id,
+        source_revision_id=revision,
+        query_digest=query_digest,
+        semantic_space_id=body["semantic_space_id"],
+        model_identity=body["model_identity"],
+        index_digest=body["index_digest"],
+        local_only=True,
+        expires_at=body["expires_at"],
+        revoked=False,
+        selected_stream_index=2,
+        policy_digest="1" * 64,
+        scope_digest="2" * 64,
+        record_digest=record_digest,
+    )
+
+    request = CoreAnalysisRequest(
+        source_path=source,
+        query=query_str,
+        index_root=index_root,
+        output_root=out,
+        report_path=Path("report.json"),
+        attempt_id="attempt-real-1",
+        source_revision_id=revision,
+        runtime=runtime,
+        semantic_space=space,
+        engine=RealEngine(),
+        selected_stream_index=2,
+        top_k=5,
+        real_mode=True,
+        probe_binding=probe,
+        fixture_grant=None,
+        source_snapshot=snapshot,
+        authorization=auth,
+        model_root=model_root,
+    )
+    return request, auth, out
+
+
+def test_authorized_real_mode_execution(tmp_path):
+    request, auth, out = _setup_real(tmp_path)
+    outcome = analyze_local_video(request)
+    assert outcome is not None
+    assert outcome.report["stage_status"] == "SUCCEEDED"
+    assert outcome.report["runtime_mode"] == "REAL"
+    assert outcome.report["source"]["pilot_authorization_digest"] == auth.record_digest
+    assert outcome.report["source"]["authorization_id"] == str(auth.authorization_id)
+    assert outcome.report["source"]["snapshot_identity"]["evidence_state"] == "REAL_SNAPSHOT_VERIFIED"
+    assert "structural PilotAuthorization validation does not by itself prove external Owner origin" in outcome.report["limitations"]
+    assert "cryptographic external owner signature" in outcome.report["NOT_OBSERVED"]
+    assert (out / "report.json").exists()
+
+
+def test_real_mode_refuses_when_missing_authorization(tmp_path):
+    request, _, out = _setup_real(tmp_path)
+    request = CoreAnalysisRequest(**{**request.__dict__, "authorization": None, "authorization_path": None})
+    with pytest.raises(CoreAnalysisRefusal, match="QUERY_ANALYSIS_REAL_SCOPE_NOT_AUTHORIZED") as exc_info:
+        analyze_local_video(request)
+    assert exc_info.value.exit_code == 2
+    assert not (out / "report.json").exists()
+
+
+def test_real_mode_refuses_when_fixture_grant_present(tmp_path):
+    request, _, out = _setup_real(tmp_path)
+    grant = SimpleNamespace(record_digest="1" * 64)
+    request = CoreAnalysisRequest(**{**request.__dict__, "fixture_grant": grant})
+    with pytest.raises(CoreAnalysisRefusal, match="QUERY_ANALYSIS_REAL_SCOPE_NOT_AUTHORIZED") as exc_info:
+        analyze_local_video(request)
+    assert exc_info.value.exit_code == 2
+    assert not (out / "report.json").exists()
+
+
+def test_synthetic_mode_refuses_when_real_authorization_present(tmp_path):
+    request, _, out = _setup(tmp_path)
+    auth = SimpleNamespace(record_digest="2" * 64)
+    request = CoreAnalysisRequest(**{**request.__dict__, "authorization": auth})
+    with pytest.raises(CoreAnalysisRefusal, match="FAKE_AND_REAL_MODE_INPUTS_ARE_AMBIGUOUS") as exc_info:
+        analyze_local_video(request)
+    assert exc_info.value.exit_code == 2
+    assert not (out / "report.json").exists()
+
+
+def test_real_mode_refuses_wrong_query_digest(tmp_path):
+    request, _, out = _setup_real(tmp_path, wrong_query=True)
+    with pytest.raises(CoreAnalysisRefusal, match="QUERY_ANALYSIS_QUERY_DIGEST_SCOPE_MISMATCH") as exc_info:
+        analyze_local_video(request)
+    assert exc_info.value.exit_code == 2
+    assert not (out / "report.json").exists()
+
+
+def test_real_mode_refuses_wrong_model_root(tmp_path):
+    request, _, out = _setup_real(tmp_path, wrong_model=True)
+    with pytest.raises(CoreAnalysisRefusal, match="QUERY_ANALYSIS_MODEL_ROOT_SCOPE_MISMATCH") as exc_info:
+        analyze_local_video(request)
+    assert exc_info.value.exit_code == 2
+    assert not (out / "report.json").exists()
+
+
+def test_real_mode_refuses_wrong_weights_digest(tmp_path):
+    request, _, out = _setup_real(tmp_path, wrong_weights=True)
+    with pytest.raises(CoreAnalysisRefusal, match="QUERY_ANALYSIS_WEIGHTS_DIGEST_SCOPE_MISMATCH") as exc_info:
+        analyze_local_video(request)
+    assert exc_info.value.exit_code == 2
+    assert not (out / "report.json").exists()
+
+
+def test_real_mode_refuses_missing_query_analysis_op(tmp_path):
+    request, _, out = _setup_real(tmp_path, missing_op=True)
+    with pytest.raises(CoreAnalysisRefusal, match="QUERY_ANALYSIS_OPERATION_SCOPE_MISMATCH") as exc_info:
+        analyze_local_video(request)
+    assert exc_info.value.exit_code == 2
+    assert not (out / "report.json").exists()
+
+
+def test_real_mode_refuses_snapshot_binding_mismatch(tmp_path):
+    request, _, out = _setup_real(tmp_path, snapshot_mismatch=True)
+    with pytest.raises(CoreAnalysisRefusal, match="QUERY_ANALYSIS_SNAPSHOT_BINDING_MISMATCH") as exc_info:
+        analyze_local_video(request)
+    assert exc_info.value.exit_code == 2
+    assert not (out / "report.json").exists()
+
+
+def test_real_mode_refuses_when_source_mutated_before_publication(tmp_path):
+    request, _, out = _setup_real(tmp_path, alter_source=True)
+    with pytest.raises(CoreAnalysisRefusal, match="SOURCE_CHANGED_BEFORE_PUBLICATION") as exc_info:
+        analyze_local_video(request)
+    assert exc_info.value.exit_code == 2
+    assert not (out / "report.json").exists()

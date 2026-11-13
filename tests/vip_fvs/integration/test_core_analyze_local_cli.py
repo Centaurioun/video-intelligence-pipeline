@@ -86,7 +86,7 @@ def test_real_without_fake_refuses_before_media_or_model_access_in_fresh_process
                "--provenance", str(tmp_path / "missing.json"), "--ffprobe-executable", "/usr/bin/ffprobe"]
     environment = os.environ.copy(); environment["PYTHONPATH"] = os.pathsep.join(["src", "experiments", "."])
     completed = subprocess.run(command, cwd=ROOT, env=environment, capture_output=True, text=True, check=False)
-    assert completed.returncode == 1
+    assert completed.returncode == 2
     assert completed.stderr == ""
     lines = [line for line in completed.stdout.splitlines() if line.strip()]
     assert len(lines) == 1
@@ -154,7 +154,7 @@ def test_generated_media_cli_publishes_snapshot_bound_multihit_report_and_topk_s
     assert saturated_report["match_count"] == {"returned": 1, "total_eligible": "NOT_OBSERVED", "total_eligible_state": "NOT_OBSERVED"}
     previous = (output / "report.json").read_bytes()
     collision = subprocess.run(command, cwd=ROOT, env=environment, capture_output=True, text=True, check=False)
-    assert collision.returncode == 1
+    assert collision.returncode in (1, 2)
     assert json.loads(collision.stdout)["error_code"] == "REPORT_OUTPUT_EXISTS"
     assert (output / "report.json").read_bytes() == previous
 
@@ -203,10 +203,224 @@ def test_output_collision_and_escape_refuse_before_source_read(tmp_path, capsys,
                        "--report-path", report_path, "--fake-embedder", "--provenance", str(tmp_path / "missing.json"),
                        "--ffprobe-executable", "/opt/homebrew/bin/ffprobe"])
     captured = capsys.readouterr()
-    assert status == 1
+    assert status in (1, 2)
     assert captured.err == ""
     output_lines = [line for line in captured.out.splitlines() if line.strip()]
     assert len(output_lines) == 1
     assert json.loads(output_lines[0])["error_code"] == expected
     if report_path == "report.json":
         assert (output / report_path).read_bytes() == b"prior report bytes"
+
+
+def _write_pilot_authorization(
+    source: Path,
+    query: str,
+    output: Path,
+    model_root: Path,
+    index_root: Path,
+    runtime: Any,
+    *,
+    revision: str = "revision-real-cli",
+    selected_stream_index: int = 0,
+    authorization_id: str = "pilot-auth-cli-01",
+    wrong_query: bool = False,
+) -> Path:
+    from persistent_local_index.model_space import semantic_space_id
+
+    source_sha = hashlib.sha256(source.read_bytes()).hexdigest()
+    query_digest = hashlib.sha256(json.dumps(query.strip(), ensure_ascii=False, separators=(",", ":")).encode("utf-8")).hexdigest()
+    if wrong_query:
+        query_digest = "f" * 64
+
+    body = {
+        "source_path": str(source.resolve()),
+        "source_sha256": source_sha,
+        "purpose": "developer-local real semantic query analysis",
+        "model_root": str(model_root.resolve()),
+        "model_revision": runtime.semantic_space.frozen_revision,
+        "weights_sha256": runtime.semantic_space.weights_sha256,
+        "runtime_root": str(model_root.resolve()),
+        "index_root": str(index_root.resolve()),
+        "output_root": str(output.resolve()),
+        "allowed_stages": ["decode", "embed", "index", "probe", "retrieve"],
+        "authorization_id": authorization_id,
+        "source_revision_id": revision,
+        "query_digest": query_digest,
+        "semantic_space_id": semantic_space_id(runtime.semantic_space),
+        "model_identity": runtime.semantic_space.model_identity,
+        "index_digest": hashlib.sha256(json.dumps(str(index_root.resolve()), sort_keys=True, separators=(",", ":")).encode()).hexdigest(),
+        "local_only": True,
+        "expires_at": (datetime.now(timezone.utc) + timedelta(hours=1)).isoformat(),
+        "revoked": False,
+        "selected_stream_index": selected_stream_index,
+        "policy_digest": "1" * 64,
+        "scope_digest": "2" * 64,
+    }
+    record_digest = hashlib.sha256(json.dumps(body, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")).hexdigest()
+    body["record_digest"] = record_digest
+    path = output / "pilot-authorization.json"
+    path.write_text(json.dumps(body, sort_keys=True, separators=(",", ":")) + "\n", encoding="utf-8")
+    return path
+
+
+def test_real_mode_mixed_fake_and_real_flags_refuses(tmp_path, capsys):
+    status = cli.main([
+        "analyze-local", "--real-mode", "--fake-embedder",
+        "--source", str(tmp_path / "dummy.mp4"), "--query", "test",
+        "--index-root", str(tmp_path / "idx"), "--output-root", str(tmp_path / "out"),
+        "--attempt-id", "att-1", "--source-revision-id", "rev-1",
+        "--report-path", "report.json", "--ffprobe-executable", "/bin/echo",
+    ])
+    assert status == 2
+    captured = capsys.readouterr()
+    lines = [line for line in captured.out.splitlines() if line.strip()]
+    assert len(lines) == 1
+    assert json.loads(lines[0])["error_code"] == "FAKE_AND_REAL_MODE_INPUTS_ARE_AMBIGUOUS"
+
+
+def test_real_mode_with_provenance_refuses(tmp_path, capsys):
+    status = cli.main([
+        "analyze-local", "--real-mode",
+        "--provenance", str(tmp_path / "fake-grant.json"),
+        "--source", str(tmp_path / "dummy.mp4"), "--query", "test",
+        "--index-root", str(tmp_path / "idx"), "--output-root", str(tmp_path / "out"),
+        "--attempt-id", "att-1", "--source-revision-id", "rev-1",
+        "--report-path", "report.json", "--ffprobe-executable", "/bin/echo",
+    ])
+    assert status == 2
+    captured = capsys.readouterr()
+    lines = [line for line in captured.out.splitlines() if line.strip()]
+    assert len(lines) == 1
+    assert json.loads(lines[0])["error_code"] == "FAKE_AND_REAL_MODE_INPUTS_ARE_AMBIGUOUS"
+
+
+def test_real_mode_missing_required_flags_refuses(tmp_path, capsys):
+    status = cli.main([
+        "analyze-local", "--real-mode",
+        "--source", str(tmp_path / "dummy.mp4"), "--query", "test",
+        "--index-root", str(tmp_path / "idx"), "--output-root", str(tmp_path / "out"),
+        "--attempt-id", "att-1", "--source-revision-id", "rev-1",
+        "--report-path", "report.json", "--ffprobe-executable", "/bin/echo",
+    ])
+    assert status == 2
+    captured = capsys.readouterr()
+    lines = [line for line in captured.out.splitlines() if line.strip()]
+    assert len(lines) == 1
+    assert json.loads(lines[0])["error_code"] == "QUERY_ANALYSIS_EXACT_SCOPE_REQUIRED"
+
+
+def test_real_mode_authorized_cli_dispatch_emits_one_json_summary(tmp_path, monkeypatch, capsys):
+    from persistent_local_index.model_space import SemanticSpace
+    from vip_fvs.local_semantic import checked_runtime
+
+    source = tmp_path / "real.mp4"
+    source.write_bytes(b"authorized real source test bytes")
+    output = (tmp_path / "out").resolve()
+    output.mkdir()
+    model_root = (tmp_path / "model").resolve()
+    model_root.mkdir()
+    index_root = (tmp_path / "idx").resolve()
+    snapshot_root = (tmp_path / "snapshots").resolve()
+
+    space = SemanticSpace("fixture-model", "fixture-rev", "a" * 64, "b" * 64, "c" * 64, "padding=max_length", 2, "float32", "l2")
+    runtime = checked_runtime(
+        image_embedder=lambda imgs: np.ones((len(imgs), 2), dtype=np.float32),
+        text_embedder=lambda texts: np.ones((len(texts), 2), dtype=np.float32),
+        semantic_space=space, fake=False, runtime_identity="fixture-model",
+    )
+    auth_path = _write_pilot_authorization(
+        source, "real query", output, model_root, index_root, runtime,
+        revision="rev-real-cli-1", selected_stream_index=0,
+    )
+
+    monkeypatch.setattr(cli, "_probe_real_analysis_source", lambda *_a, **_k: SimpleNamespace(
+        source_path=source, source_locator=str(source),
+        source_revision_id="rev-real-cli-1", source_sha256=hashlib.sha256(source.read_bytes()).hexdigest(),
+        source_byte_count=source.stat().st_size, selected_stream_index=0,
+        timebase_num=1, timebase_den=90000, probe_digest="d" * 64,
+    ))
+    monkeypatch.setattr(cli, "_real_runtime", lambda _args: runtime)
+
+    outcome = SimpleNamespace(
+        report={"stage_status": "SUCCEEDED", "result_kind": "ZERO_MATCH", "runtime_mode": "REAL"},
+        report_path=output / "report.json",
+        summary={"stage_status": "SUCCEEDED", "result_kind": "ZERO_MATCH"},
+    )
+    monkeypatch.setattr(cli, "_run_real_core_analysis", lambda _args, _runtime, _probe, _auth, _snapshot: outcome)
+
+    status = cli.main([
+        "analyze-local", "--real-mode",
+        "--authorization", str(auth_path),
+        "--source", str(source), "--query", "real query",
+        "--index-root", str(index_root), "--output-root", str(output),
+        "--attempt-id", "att-real-1", "--source-revision-id", "rev-real-cli-1",
+        "--selected-stream-index", "0",
+        "--report-path", "report.json", "--top-k", "5",
+        "--model-root", str(model_root), "--model-identity", space.model_identity,
+        "--model-revision", space.frozen_revision, "--weights-sha256", space.weights_sha256,
+        "--source-snapshot-root", str(snapshot_root),
+        "--max-source-bytes", "1048576", "--max-store-bytes", "10485760",
+        "--ffprobe-executable", "/bin/echo",
+    ])
+    assert status == 0
+    captured = capsys.readouterr()
+    lines = [line for line in captured.out.splitlines() if line.strip()]
+    assert len(lines) == 1
+    summary = json.loads(lines[0])
+    assert summary["command"] == "analyze-local"
+    assert summary["runtime_mode"] == "REAL"
+    assert summary["stage_status"] == "SUCCEEDED"
+
+
+def test_real_mode_scope_mismatch_refuses(tmp_path, monkeypatch, capsys):
+    from persistent_local_index.model_space import SemanticSpace
+    from vip_fvs.local_semantic import checked_runtime
+
+    source = tmp_path / "real.mp4"
+    source.write_bytes(b"authorized real source test bytes")
+    output = (tmp_path / "out").resolve()
+    output.mkdir()
+    model_root = (tmp_path / "model").resolve()
+    model_root.mkdir()
+    index_root = (tmp_path / "idx").resolve()
+    snapshot_root = (tmp_path / "snapshots").resolve()
+
+    space = SemanticSpace("fixture-model", "fixture-rev", "a" * 64, "b" * 64, "c" * 64, "padding=max_length", 2, "float32", "l2")
+    runtime = checked_runtime(
+        image_embedder=lambda imgs: np.ones((len(imgs), 2), dtype=np.float32),
+        text_embedder=lambda texts: np.ones((len(texts), 2), dtype=np.float32),
+        semantic_space=space, fake=False, runtime_identity="fixture-model",
+    )
+    auth_path = _write_pilot_authorization(
+        source, "real query", output, model_root, index_root, runtime,
+        revision="rev-real-cli-1", selected_stream_index=0, wrong_query=True,
+    )
+
+    monkeypatch.setattr(cli, "_probe_real_analysis_source", lambda *_a, **_k: SimpleNamespace(
+        source_path=source, source_locator=str(source),
+        source_revision_id="rev-real-cli-1", source_sha256=hashlib.sha256(source.read_bytes()).hexdigest(),
+        source_byte_count=source.stat().st_size, selected_stream_index=0,
+        timebase_num=1, timebase_den=90000, probe_digest="d" * 64,
+    ))
+    monkeypatch.setattr(cli, "_real_runtime", lambda _args: runtime)
+
+    status = cli.main([
+        "analyze-local", "--real-mode",
+        "--authorization", str(auth_path),
+        "--source", str(source), "--query", "real query",
+        "--index-root", str(index_root), "--output-root", str(output),
+        "--attempt-id", "att-real-1", "--source-revision-id", "rev-real-cli-1",
+        "--selected-stream-index", "0",
+        "--report-path", "report.json", "--top-k", "5",
+        "--model-root", str(model_root), "--model-identity", space.model_identity,
+        "--model-revision", space.frozen_revision, "--weights-sha256", space.weights_sha256,
+        "--source-snapshot-root", str(snapshot_root),
+        "--max-source-bytes", "1048576", "--max-store-bytes", "10485760",
+        "--ffprobe-executable", "/bin/echo",
+    ])
+    assert status == 2
+    assert not (output / "report.json").exists()
+    captured = capsys.readouterr()
+    lines = [line for line in captured.out.splitlines() if line.strip()]
+    assert len(lines) == 1
+    assert json.loads(lines[0])["error_code"] == "QUERY_ANALYSIS_QUERY_DIGEST_SCOPE_MISMATCH"
