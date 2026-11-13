@@ -1,0 +1,205 @@
+{
+  "schema_version": 1,
+  "receipt_kind": "vip_fvs.m3_real_single_video_acceptance_receipt.v1",
+  "acceptance_verdict": "PASS_WITH_LIMITATIONS",
+  "campaign": {
+    "repository": "Centaurioun/video-intelligence-pipeline",
+    "branch": "antigravity/teamwork-product-completion-20261113",
+    "canonical_main_base": "3bfcc2ba221b36df6773e630b44479ec961d630a",
+    "verified_code_head_sha": "5e5006f628569a79bbef6a972f2e8ffe77e3a6c3",
+    "github_actions_run_id": "43439606573",
+    "github_actions_url": "https://github.com/Centaurioun/video-intelligence-pipeline/actions/runs/43439606573",
+    "github_actions_conclusion": "success",
+    "exact_sha_code_review_status": "PASS"
+  },
+  "scope": {
+    "goal": "QUERY_DRIVEN_SEMANTIC_REPORT_V1",
+    "command": "vip_fvs.cli analyze-local --real-mode",
+    "runtime_mode": "REAL",
+    "stage_status": "SUCCEEDED",
+    "result_kind": "MATCHES_FOUND",
+    "offline_flags": {
+      "HF_HUB_OFFLINE": "1",
+      "TRANSFORMERS_OFFLINE": "1"
+    },
+    "device": "mps",
+    "single_video_only": true,
+    "siglip_v1_only": true
+  },
+  "authorization": {
+    "authorization_id": "pilot-auth-m3-20261113-01",
+    "record_digest": "8c315010526bcc0b5a9196a21a5b3117993a03a5222f7820a2edffa9224b7f56",
+    "policy_digest": "2aef9a3739cf87a85f98a725b5e3a3037c08dc6d85f25c3113161d77ed96d6f4",
+    "scope_digest": "28144ccdd431da872167561658f9d813af805ad38ae97a0098f0f55afdaddd26",
+    "index_digest": "78287fa326571e16ec1ea5b06ed22399e9dca3698d0a5d1b245dc32185494ee8",
+    "expires_at": "2026-11-13T16:32:33Z",
+    "revoked": false,
+    "authority_note": "Structural PilotAuthorization validation; explicit authorization derives from Repository Owner M3 GO directive."
+  },
+  "execution_window_utc": {
+    "evidence_basis": "session_transcript_and_artifact_mtime_logs",
+    "attempt_1_halted_at_gate_3": {
+      "timestamp": "2026-11-13T14:32:43Z",
+      "exit_code": 2,
+      "error_code": "SNAPSHOT_STORE_PERMISSIONS_UNSAFE",
+      "cause": "pre-created snapshots directory had 0o755 instead of 0o700; halted before source IO, probe, or model load"
+    },
+    "attempt_2_authorized_retry": {
+      "started_at": "2026-11-13T14:44:36Z",
+      "snapshot_manifest_mtime": "2026-11-13T14:44:39Z",
+      "probe_canonical_mtime": "2026-11-13T14:49:09Z",
+      "index_manifest_mtime": "2026-11-13T14:50:03Z",
+      "report_json_mtime": "2026-11-13T14:50:05Z",
+      "finished_at": "2026-11-13T14:50:05Z",
+      "exit_code": 0,
+      "completed_before_expires_at": true
+    }
+  },
+  "source": {
+    "source_revision_id": "real-source-acceptance:kolaj-1-uzun:3834a376ecdb0358",
+    "source_sha256": "3834a376ecdb0358377fbc62f914f651a21e8486f9a23c179b22a1b889fae139",
+    "source_byte_count": 841521389,
+    "stream_index": 0,
+    "timebase": {
+      "num": 1,
+      "den": 600
+    },
+    "snapshot_identity": {
+      "snapshot_id": "130ed4eb6b4f4fdba8821ae0919cd918",
+      "manifest_sha256": "3685a5a6a58b4a312d0cfaa38cba917677d4def5ea23353df53d92c116910a38",
+      "evidence_state": "REAL_SNAPSHOT_VERIFIED"
+    },
+    "probe_digest": "349836edb218ef114cf2c8a2678b22c5fb727c24e8bf2ee1f26377518e27baa6"
+  },
+  "model": {
+    "identity": "google/siglip-base-patch16-224",
+    "model_family": "SigLIP v1",
+    "revision": "7fd15f0689c79d79e38b1c2e2e2370a7bf2761ed",
+    "weights_sha256": "2c63cb7d1f2e95ba501893cbb8faeb4ea9a3af295498d35097126228659c2af8",
+    "weights_bytes": 812672320,
+    "processor_digest": "4806b21bbf8b71362f21a021f2be993f6339e67c212f776f73b03b8f12ea7980",
+    "image_preprocessing_digest": "d11ccb80f15d358a11bdb070e92e2d889005874b7db15823d5f10d9b2533b14a",
+    "semantic_space_id": "3840a0f423fa3ef6c273e61160131dd8c698c83873e9db99ee1917750e5cfe5a"
+  },
+  "generation": {
+    "generation_id": "648dd7391ec2a92e51aacdd20d11c4bd5c1a5c3ce88755066c819e0faa852508",
+    "manifest_digest": "ad03716e65c9a80a24d6839d849e9119296d664c8833cbcdb42119150ca10067",
+    "sampling_policy_id": "coarse-pts-4.5s",
+    "sampling_policy_version": 1,
+    "sampling_interval_seconds": 4.5,
+    "selected_stream_policy": "first-video-stream",
+    "source_sample_count": 59,
+    "committed_vector_bytes": 181248
+  },
+  "query": {
+    "text": "a line of ballet students standing in a dance studio",
+    "digest": "432c54d25d964e15b80f2c79d93df73d0682530eaaed2986096abd9be7def71d",
+    "top_k": 5
+  },
+  "report": {
+    "attempt_id": "m3-real-accept-01",
+    "report_kind": "vip_fvs.query_driven_semantic_report.v1",
+    "schema_version": 1,
+    "report_file_sha256": "27441de41f5eed2cd72acd81208bcaada447afd4a285709e33d7b1b4c366ffe9",
+    "canonical_report_digest": "876dacda1c87dd037eee78c1a68b1f66a88600100101db53d302d4339590e3ef",
+    "match_count": {
+      "returned": 5,
+      "total_eligible": "NOT_OBSERVED",
+      "total_eligible_state": "NOT_OBSERVED"
+    }
+  },
+  "top5_results_and_q2_pilot_comparison": [
+    {
+      "rank": 1,
+      "row_id": 13,
+      "source_pts": 35110,
+      "timebase": {"num": 1, "den": 600},
+      "point_position_seconds_canonical": "3511/60",
+      "m3_score": 0.15959517657756805,
+      "pilot_20260921_q2_score": 0.15959513,
+      "score_abs_diff": 4.657756805248603e-08,
+      "row_and_pts_match_q2_pilot": true
+    },
+    {
+      "rank": 2,
+      "row_id": 18,
+      "source_pts": 48620,
+      "timebase": {"num": 1, "den": 600},
+      "point_position_seconds_canonical": "2431/30",
+      "m3_score": 0.15234974026679993,
+      "pilot_20260921_q2_score": 0.15234974,
+      "score_abs_diff": 2.667999154937206e-10,
+      "row_and_pts_match_q2_pilot": true
+    },
+    {
+      "rank": 3,
+      "row_id": 14,
+      "source_pts": 37810,
+      "timebase": {"num": 1, "den": 600},
+      "point_position_seconds_canonical": "3781/60",
+      "m3_score": 0.15101352334022522,
+      "pilot_20260921_q2_score": 0.15101351,
+      "score_abs_diff": 1.3340225230029645e-08,
+      "row_and_pts_match_q2_pilot": true
+    },
+    {
+      "rank": 4,
+      "row_id": 31,
+      "source_pts": 83730,
+      "timebase": {"num": 1, "den": 600},
+      "point_position_seconds_canonical": "2791/20",
+      "m3_score": 0.135158970952034,
+      "pilot_20260921_q2_score": 0.13515894,
+      "score_abs_diff": 3.095203399139379e-08,
+      "row_and_pts_match_q2_pilot": true
+    },
+    {
+      "rank": 5,
+      "row_id": 29,
+      "source_pts": 78330,
+      "timebase": {"num": 1, "den": 600},
+      "point_position_seconds_canonical": "2611/20",
+      "m3_score": 0.13404837250709534,
+      "pilot_20260921_q2_score": 0.13404834,
+      "score_abs_diff": 3.2507095348854875e-08,
+      "row_and_pts_match_q2_pilot": true
+    }
+  ],
+  "evidence_classification": {
+    "MEASURED": [
+      "report_file_sha256",
+      "canonical_report_digest",
+      "manifest_sha256",
+      "snapshot_manifest_sha256",
+      "probe_digest",
+      "source_pts_and_timebase_1_over_600",
+      "sqlite_generation_state_and_59_active_samples"
+    ],
+    "MATCHED": [
+      "top5_semantic_retrieval_candidates_with_binding_eligible_false",
+      "top5_row_id_and_pts_parity_with_2026_09_21_q2_pilot"
+    ],
+    "AGENT_REPORTED": [
+      "cli_exit_code_0_and_mps_offline_inference_execution_from_prior_run_turn",
+      "post_run_source_and_weights_sha256_immutability_checks_not_rehashed_during_readonly_audit"
+    ],
+    "NOT_OBSERVED": [
+      "total_eligible_matches_due_to_top_k_5_saturation",
+      "cryptographic_external_owner_signature",
+      "semantic_event_bounds",
+      "editorial_suitability",
+      "visual_inspection_VISUALLY_OBSERVED",
+      "siglip2_model_execution",
+      "full_archive_scale",
+      "real_edit_cut_boundaries",
+      "gate_promotion"
+    ]
+  },
+  "non_claims": [
+    "Does not validate SigLIP2 or any model other than frozen SigLIP v1 google/siglip-base-patch16-224",
+    "Does not establish full-archive indexing scale or multi-source corpus generalization",
+    "Does not establish visual correctness (VISUALLY_OBSERVED) or editorial suitability",
+    "Does not establish real frame-accurate edit cut boundaries or CORE01 interval refinement",
+    "Does not authorize Gate promotion, production render/export, or cloud/provider inference"
+  ]
+}
