@@ -42,6 +42,12 @@ LEDGER_ANCHOR_BLOBS = {
     LEDGER_B02_OVERLAY_PATH: LEDGER_B02_OVERLAY_BLOB,
     LEDGER_SOURCE_PATH: LEDGER_V1_BLOB,
 }
+H3_C05_ADOPTION_DOC = "docs/decisions/2026-10-26-h3-c05-owner-adoption-v102.md"
+H3_C05_ADOPTION_STATUS = "ADOPTED — GOVERNING CONTRACT INTERPRETATION ONLY; SOURCE EXECUTION NOT_AUTHORIZED"
+H3_C05_V102_CORE_REF = ".orchestration/remaining-work/prompts/H3-C05/v1.0.2/core.md"
+H3_C05_V102_CORE_JSON_REF = ".orchestration/remaining-work/prompts/H3-C05/v1.0.2/core.json"
+H3_C05_V102_CORE_SHA256 = "2cb46d97623d344504d290e880b3c90c7a608b34fb6f2dbe0b8a4d14b421e466"
+
 
 
 def canonical_transition_ledger_bytes(ledger: dict) -> bytes:
@@ -588,6 +594,58 @@ def authorized_self_transition(
         return False
     candidate_blob = _candidate_blob(root, candidate_sha, registry_entry)
     return candidate_blob is not None and candidate_blob == new_fingerprint
+
+
+def owner_adopted_planned_contract_only(root: Path, node: dict, item: dict) -> bool:
+    """Allow Owner-adopted contract-only PLANNED state for H3-C05 without source authorization."""
+    if not isinstance(node, dict) or not isinstance(item, dict):
+        return False
+    if (
+        node.get("id") != "H3-C05"
+        or node.get("state") != "PLANNED"
+        or node.get("candidate_generation") is not None
+        or node.get("overlay_ref") is not None
+    ):
+        return False
+    if (
+        node.get("prompt_core_ref") != H3_C05_V102_CORE_REF
+        or node.get("prompt_core_sha256") != H3_C05_V102_CORE_SHA256
+    ):
+        return False
+
+    core_json_path = root / H3_C05_V102_CORE_JSON_REF
+    if not core_json_path.is_file():
+        return False
+    try:
+        core_data = json.loads(core_json_path.read_text(encoding="utf-8"))
+    except Exception:
+        return False
+    if core_data.get("prompt_core", {}).get("consumed_contracts") != node.get("consumed_contracts"):
+        return False
+
+    decision_path = root / H3_C05_ADOPTION_DOC
+    if not decision_path.is_file():
+        return False
+    decision_text = decision_path.read_text(encoding="utf-8")
+    fingerprint = str(item.get("fingerprint") or "")
+    if not fingerprint or H3_C05_ADOPTION_STATUS not in decision_text or fingerprint not in decision_text:
+        return False
+
+    if (root / ".git").exists():
+        if _git_object_text(root, f"{fingerprint}^{{blob}}") != fingerprint:
+            return False
+    else:
+        if (
+            fingerprint not in {
+                "0f0268d83da4ff6c06c45ad54d85070071d6e155",
+                "1696b31afc58d83269389f025759b2ef7dba7670",
+            }
+            or fingerprint not in decision_text
+        ):
+            return False
+
+    return True
+
 
 
 def ledger_authorizes_historical_input(

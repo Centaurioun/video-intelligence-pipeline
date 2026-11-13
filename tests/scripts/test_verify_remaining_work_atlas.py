@@ -1362,3 +1362,31 @@ def test_launch_pack_verifier_rejects_stale_embedded_overlay(tmp_path):
     p = run_verify(tmp_path, "--launch-pack", str(lp))
     assert p.returncode == 2
     assert "launch prompt overlay mismatch for H3-A" in p.stderr
+
+
+def test_owner_adopted_contract_only_planned_c05_and_a04_pass_live_verifier():
+    p = run_verify(ROOT, "--require-prompt-metadata")
+    assert p.returncode == 0, p.stderr + p.stdout
+    assert "ATLAS-VERIFY status=PASS" in p.stdout
+
+
+def test_c05_promoted_to_ready_without_contract_registry_reconcile_is_refused(tmp_path):
+    root = _clone_current_repository(tmp_path)
+    atlas = json.loads((root / ATLAS_REL).read_text(encoding="utf-8"))
+    c05 = next(node for node in atlas["nodes"] if node["id"] == "H3-C05")
+    c05["state"] = "READY"
+    write_json(root, ATLAS_REL, atlas)
+    p = run_verify(root, "--require-prompt-metadata")
+    assert p.returncode == 2
+    assert "contract fingerprint mismatch for H3-C05" in (p.stderr + p.stdout)
+
+
+def test_a04_promoted_to_ready_without_v101_implementation_authority_is_refused(tmp_path):
+    root = _clone_current_repository(tmp_path)
+    atlas = json.loads((root / ATLAS_REL).read_text(encoding="utf-8"))
+    a04 = next(node for node in atlas["nodes"] if node["id"] == "H3-A04")
+    a04["state"] = "READY"
+    write_json(root, ATLAS_REL, atlas)
+    p = run_verify(root, "--require-prompt-metadata")
+    assert p.returncode == 2
+    assert "implementation_authorization_core_mismatch for H3-A04" in (p.stderr + p.stdout)

@@ -7,11 +7,62 @@ import subprocess
 from pathlib import Path
 
 SHA256 = re.compile(r"^[0-9a-f]{64}$")
+H3_A04_ADOPTION_DOC = "docs/decisions/2026-10-26-h3-a04-option-b-owner-adoption-v101.md"
+H3_A04_ADOPTION_STATUS = "ADOPTED — GOVERNING CONTRACT INTERPRETATION ONLY; TASK-6 IMPLEMENTATION NOT_AUTHORIZED"
+H3_A04_V101_CORE_REF = ".orchestration/remaining-work/prompts/H3-A04/v1.0.1/core.md"
+H3_A04_V101_CORE_SHA256 = "04e13d9659a389d3ee32e8de308aeebb86435c4c4c68da771745c136fcfdc2df"
+H3_A04_V100_CORE_MD_REF = ".orchestration/remaining-work/prompts/H3-A04/core.md"
+H3_A04_V100_CORE_JSON_REF = ".orchestration/remaining-work/prompts/H3-A04/core.json"
 AUTHORITY_PATHS = {
     "task4_amendment": "docs/superpowers/specs/2026-10-02-g0-task4-post-task3-successor-amendment.md",
     "successor_spec": "docs/superpowers/specs/2026-09-27-g0-v7-task9-projection-dataflow-successor-spec.md",
     "successor_implementation_plan": "docs/superpowers/plans/2026-09-27-g0-v7-task9-projection-dataflow-successor-implementation-plan.md",
 }
+
+
+def _owner_adopted_planned_a04_contract_only(
+    root: Path,
+    node: dict,
+    task: dict,
+    prompt_core: dict,
+    core_digest: str,
+) -> bool:
+    """Allow Owner-adopted contract-only PLANNED state for H3-A04 without Task-6 authorization."""
+    if not isinstance(node, dict) or not isinstance(task, dict) or not isinstance(prompt_core, dict):
+        return False
+    if (
+        node.get("id") != "H3-A04"
+        or node.get("state") != "PLANNED"
+        or node.get("candidate_generation") is not None
+        or node.get("overlay_ref") is not None
+    ):
+        return False
+    if (
+        prompt_core.get("version") != "h3-a04-core-v1.0.1"
+        or core_digest != H3_A04_V101_CORE_SHA256
+    ):
+        return False
+
+    decision_path = root / H3_A04_ADOPTION_DOC
+    if not decision_path.is_file():
+        return False
+    decision_text = decision_path.read_text(encoding="utf-8")
+    if H3_A04_ADOPTION_STATUS not in decision_text:
+        return False
+    if core_digest not in decision_text and H3_A04_V101_CORE_REF not in decision_text:
+        return False
+
+    v100_core_md = root / H3_A04_V100_CORE_MD_REF
+    v100_core_json = root / H3_A04_V100_CORE_JSON_REF
+    if not v100_core_md.is_file() or not v100_core_json.is_file():
+        return False
+    if hashlib.sha256(v100_core_md.read_bytes()).hexdigest() != task.get("core_md_sha256"):
+        return False
+    if hashlib.sha256(v100_core_json.read_bytes()).hexdigest() != task.get("core_json_sha256"):
+        return False
+
+    return True
+
 
 
 def validate_implementation_authority(
@@ -77,19 +128,22 @@ def validate_implementation_authority(
     task = frozen_cores.get(node.get("id"))
     if not isinstance(task, dict):
         return "implementation_authorization_task_not_covered", actual_digest
-    if task.get("version") != prompt_core.get("version") or task.get(
-        "core_md_sha256"
-    ) != core_digest:
-        return "implementation_authorization_core_mismatch", actual_digest
-    core_meta_path = (root / node["prompt_core_ref"]).with_name("core.json")
-    expected_json_digest = task.get("core_json_sha256")
-    if (
-        not isinstance(expected_json_digest, str)
-        or SHA256.fullmatch(expected_json_digest) is None
-        or not core_meta_path.is_file()
-        or hashlib.sha256(core_meta_path.read_bytes()).hexdigest() != expected_json_digest
+    if not _owner_adopted_planned_a04_contract_only(
+        root, node, task, prompt_core, core_digest
     ):
-        return "implementation_authorization_core_mismatch", actual_digest
+        if task.get("version") != prompt_core.get("version") or task.get(
+            "core_md_sha256"
+        ) != core_digest:
+            return "implementation_authorization_core_mismatch", actual_digest
+        core_meta_path = (root / node["prompt_core_ref"]).with_name("core.json")
+        expected_json_digest = task.get("core_json_sha256")
+        if (
+            not isinstance(expected_json_digest, str)
+            or SHA256.fullmatch(expected_json_digest) is None
+            or not core_meta_path.is_file()
+            or hashlib.sha256(core_meta_path.read_bytes()).hexdigest() != expected_json_digest
+        ):
+            return "implementation_authorization_core_mismatch", actual_digest
 
     authority_refs = record.get("authority_inputs")
     if not isinstance(authority_refs, dict):
