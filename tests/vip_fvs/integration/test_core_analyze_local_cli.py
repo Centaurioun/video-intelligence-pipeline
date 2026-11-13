@@ -890,3 +890,111 @@ def test_real_mode_gate3_source_digest_mismatch_refuses_before_probe_or_model_lo
     lines = [line for line in captured.out.splitlines() if line.strip()]
     assert len(lines) == 1
     assert json.loads(lines[0])["error_code"] == "SOURCE_DIGEST_MISMATCH"
+
+
+@pytest.mark.parametrize("overrides,expected_code", [
+    ({"query": "   "}, "QUERY_REQUIRED"),
+    ({"attempt_id": "   "}, "SOURCE_REVISION_OR_ATTEMPT_REQUIRED"),
+])
+def test_analyze_local_real_mode_rejects_invalid_request_inputs_before_auth_read(
+    tmp_path, capsys, overrides, expected_code,
+):
+    source = tmp_path / "real.mp4"
+    source.write_bytes(b"source bytes")
+    output = (tmp_path / "out").resolve()
+    output.mkdir()
+    model_root = (tmp_path / "model").resolve()
+    index_root = (tmp_path / "idx").resolve()
+    snapshot_root = (tmp_path / "snapshots").resolve()
+    _, space = _write_synthetic_model_bundle(model_root)
+    missing_auth = tmp_path / "does-not-exist-auth.json"
+    argv = _real_cli_argv(
+        auth_path=missing_auth, source=source, query=overrides.get("query", "real query"),
+        index_root=index_root, output=output, model_root=model_root, space=space,
+        snapshot_root=snapshot_root, selected_stream_index=0,
+    )
+    if "attempt_id" in overrides:
+        idx = argv.index("--attempt-id") + 1
+        argv[idx] = overrides["attempt_id"]
+    status = cli.main(argv)
+    assert status == 2
+    captured = capsys.readouterr()
+    lines = [line for line in captured.out.splitlines() if line.strip()]
+    assert len(lines) == 1
+    payload = json.loads(lines[0])
+    assert payload["command"] == "analyze-local"
+    assert payload["error_code"] == expected_code
+
+
+def test_analyze_local_rejects_non_positive_top_k_at_parser(tmp_path):
+    source = tmp_path / "real.mp4"
+    source.write_bytes(b"source bytes")
+    output = (tmp_path / "out").resolve()
+    output.mkdir()
+    model_root = (tmp_path / "model").resolve()
+    _, space = _write_synthetic_model_bundle(model_root)
+    argv = _real_cli_argv(
+        auth_path=tmp_path / "missing-auth.json", source=source, query="real query",
+        index_root=tmp_path / "idx", output=output, model_root=model_root, space=space,
+        snapshot_root=tmp_path / "snapshots", selected_stream_index=0,
+    )
+    argv[argv.index("--top-k") + 1] = "0"
+    with pytest.raises(SystemExit) as exc:
+        cli.main(argv)
+    assert exc.value.code == 2
+
+
+def test_analyze_local_real_mode_rejects_symlink_source_before_auth_read(tmp_path, capsys):
+    target = tmp_path / "target.mp4"
+    target.write_bytes(b"source bytes")
+    link = tmp_path / "link.mp4"
+    link.symlink_to(target)
+    output = (tmp_path / "out").resolve()
+    output.mkdir()
+    model_root = (tmp_path / "model").resolve()
+    index_root = (tmp_path / "idx").resolve()
+    snapshot_root = (tmp_path / "snapshots").resolve()
+    _, space = _write_synthetic_model_bundle(model_root)
+    status = cli.main(_real_cli_argv(
+        auth_path=tmp_path / "missing-auth.json", source=link, query="real query",
+        index_root=index_root, output=output, model_root=model_root, space=space,
+        snapshot_root=snapshot_root, selected_stream_index=0,
+    ))
+    assert status == 2
+    payload = json.loads(capsys.readouterr().out.strip())
+    assert payload["error_code"] == "LOCAL_SOURCE_SYMLINK_REFUSED"
+
+
+def test_handle_analyze_local_helper_dispatches_real_mode(tmp_path, monkeypatch, capsys):
+    assert hasattr(cli, "_handle_analyze_local")
+    source = tmp_path / "real.mp4"
+    source.write_bytes(b"authorized source bytes")
+    output = (tmp_path / "out").resolve()
+    output.mkdir()
+    model_root = (tmp_path / "model").resolve()
+    index_root = (tmp_path / "idx").resolve()
+    snapshot_root = (tmp_path / "snapshots").resolve()
+    _, space = _write_synthetic_model_bundle(model_root)
+    auth_path = _write_pilot_authorization(
+        source, "real query", output, model_root, index_root, space,
+        revision="rev-real-cli-1", selected_stream_index=0,
+    )
+    events = _install_real_mode_guards(monkeypatch, source, model_root)
+    monkeypatch.setattr(
+        cli,
+        "_run_real_core_analysis",
+        lambda *_a, **_kw: SimpleNamespace(
+            report_path=output / "report.json",
+            summary={"stage_status": "SUCCEEDED", "result_kind": "ZERO_MATCH"},
+        ),
+    )
+    args = cli._parser().parse_args(_real_cli_argv(
+        auth_path=auth_path, source=source, query="real query", index_root=index_root,
+        output=output, model_root=model_root, space=space, snapshot_root=snapshot_root,
+        selected_stream_index=0,
+    ))
+    status = cli._handle_analyze_local(args)
+    assert status == 0
+    assert events["probe_calls"] == 1
+    assert events["model_loads"] == 1
+    assert json.loads(capsys.readouterr().out.strip())["runtime_mode"] == "REAL"
