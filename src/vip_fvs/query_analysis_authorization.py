@@ -28,6 +28,22 @@ _SYNTHETIC_FIXTURE_FIELDS = frozenset({
 
 
 @dataclass(frozen=True)
+class QueryAnalysisPreflightScope:
+    """Pre-model, pre-source-content scope checked at Gate 1 before model or source IO."""
+
+    source_path: Path
+    source_revision_id: str
+    query_digest: str
+    model_root: Path
+    model_identity: str
+    model_revision: str
+    weights_sha256: str
+    index_root: Path
+    output_root: Path
+    selected_stream_index: int | None
+
+
+@dataclass(frozen=True)
 class QueryAnalysisScope:
     source_path: Path
     source_revision_id: str
@@ -192,24 +208,25 @@ def _loaded_authorization_record_digest(authorization: PilotAuthorization) -> st
     return hashlib.sha256(json.dumps(body, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")).hexdigest()
 
 
-def require_query_analysis_authorization(
+def _valid_stream_index(value: Any) -> bool:
+    return type(value) is int and value >= 0
+
+
+def _validate_authorization_common(
     authorization: PilotAuthorization | None,
-    scope: QueryAnalysisScope,
+    scope: QueryAnalysisPreflightScope | QueryAnalysisScope,
     *,
     now: datetime | None = None,
-) -> None:
-    """Check scope on an already loaded record without opening source bytes.
-
-    This adapter independently recomputes the canonical extended record
-    digest, but remains only a scope validator. The current ``analyze-local``
-    product path rejects REAL mode before this helper can be called; passing a
-    structurally valid object here never enables execution.
-    """
+    full_scope: bool,
+) -> PilotAuthorization:
+    """Validate envelope integrity, lifecycle state, stages, streams, and scope."""
     if not isinstance(authorization, PilotAuthorization):
         raise _refuse("QUERY_ANALYSIS_REAL_SCOPE_NOT_AUTHORIZED")
     exact = ("authorization_id", "source_revision_id", "query_digest", "semantic_space_id", "model_identity",
              "index_digest", "local_only", "expires_at", "policy_digest", "scope_digest", "record_digest")
     if any(getattr(authorization, name, None) is None for name in exact):
+        raise _refuse("QUERY_ANALYSIS_EXACT_SCOPE_REQUIRED")
+    if not isinstance(authorization.semantic_space_id, str) or not authorization.semantic_space_id.strip():
         raise _refuse("QUERY_ANALYSIS_EXACT_SCOPE_REQUIRED")
     if authorization.record_digest != _loaded_authorization_record_digest(authorization):
         raise _refuse("QUERY_ANALYSIS_RECORD_DIGEST_MISMATCH")
@@ -229,26 +246,40 @@ def require_query_analysis_authorization(
     for value in (scope.query_digest, scope.weights_sha256, authorization.policy_digest, authorization.scope_digest):
         if not isinstance(value, str) or not _SHA256.fullmatch(value):
             raise _refuse("QUERY_ANALYSIS_EXACT_SCOPE_REQUIRED")
+    if full_scope:
+        assert isinstance(scope, QueryAnalysisScope)
+        if not isinstance(scope.source_sha256, str) or not _SHA256.fullmatch(scope.source_sha256):
+            raise _refuse("QUERY_ANALYSIS_EXACT_SCOPE_REQUIRED")
+        if not isinstance(scope.semantic_space_id, str) or not scope.semantic_space_id.strip():
+            raise _refuse("QUERY_ANALYSIS_EXACT_SCOPE_REQUIRED")
     if set(authorization.allowed_stages) != _QUERY_STAGES:
         raise _refuse("QUERY_ANALYSIS_OPERATION_SCOPE_MISMATCH")
     if "refine" in authorization.allowed_stages:
         raise _refuse("QUERY_ANALYSIS_OPERATION_SCOPE_MISMATCH")
-    if scope.selected_stream_index is None or type(scope.selected_stream_index) is not int or scope.selected_stream_index < 0:
+    if not _valid_stream_index(scope.selected_stream_index) or not _valid_stream_index(authorization.selected_stream_index):
         raise _refuse("QUERY_ANALYSIS_STREAM_SCOPE_REQUIRED")
-    checks = (
+    checks: list[tuple[bool, str]] = [
         (_same_path(authorization.source_path, scope.source_path), "SOURCE_PATH"),
         (authorization.source_revision_id == scope.source_revision_id, "SOURCE_REVISION"),
-        (authorization.source_sha256 == scope.source_sha256, "SOURCE_DIGEST"),
+    ]
+    if full_scope:
+        assert isinstance(scope, QueryAnalysisScope)
+        checks.append((authorization.source_sha256 == scope.source_sha256, "SOURCE_DIGEST"))
+    checks.extend([
         (authorization.query_digest == scope.query_digest, "QUERY_DIGEST"),
         (_same_path(authorization.model_root, scope.model_root), "MODEL_ROOT"),
         (authorization.model_identity == scope.model_identity, "MODEL_IDENTITY"),
         (authorization.model_revision == scope.model_revision, "MODEL_REVISION"),
         (authorization.weights_sha256 == scope.weights_sha256, "WEIGHTS_DIGEST"),
-        (authorization.semantic_space_id == scope.semantic_space_id, "SEMANTIC_SPACE"),
+    ])
+    if full_scope:
+        assert isinstance(scope, QueryAnalysisScope)
+        checks.append((authorization.semantic_space_id == scope.semantic_space_id, "SEMANTIC_SPACE"))
+    checks.extend([
         (_same_path(authorization.index_root, scope.index_root), "INDEX_ROOT"),
         (_same_path(authorization.output_root, scope.output_root), "OUTPUT_ROOT"),
         (authorization.selected_stream_index == scope.selected_stream_index, "STREAM"),
-    )
+    ])
     for matched, name in checks:
         if not matched:
             raise _refuse(f"QUERY_ANALYSIS_{name}_SCOPE_MISMATCH")
@@ -257,9 +288,41 @@ def require_query_analysis_authorization(
     ).hexdigest()
     if authorization.index_digest != expected_index_digest:
         raise _refuse("QUERY_ANALYSIS_INDEX_DIGEST_MISMATCH")
+    return authorization
+
+
+def preflight_query_analysis_authorization(
+    authorization: PilotAuthorization | None,
+    scope: QueryAnalysisPreflightScope,
+    *,
+    now: datetime | None = None,
+) -> None:
+    """Gate-1 preflight check before local model asset hashing or source IO.
+
+    Passing preflight checks only confirms the CLI request aligns with the
+    declared envelope; it neither verifies on-disk model assets nor proves
+    cryptographic Owner identity. Full ``require_query_analysis_authorization``
+    remains mandatory once model assets and source bytes are verified.
+    """
+    if not isinstance(scope, QueryAnalysisPreflightScope):
+        raise _refuse("QUERY_ANALYSIS_EXACT_SCOPE_REQUIRED")
+    _validate_authorization_common(authorization, scope, now=now, full_scope=False)
+
+
+def require_query_analysis_authorization(
+    authorization: PilotAuthorization | None,
+    scope: QueryAnalysisScope,
+    *,
+    now: datetime | None = None,
+) -> None:
+    """Verify full query-analysis scope including semantic space and source SHA-256."""
+    if not isinstance(scope, QueryAnalysisScope):
+        raise _refuse("QUERY_ANALYSIS_EXACT_SCOPE_REQUIRED")
+    _validate_authorization_common(authorization, scope, now=now, full_scope=True)
 
 
 __all__ = [
-    "QueryAnalysisScope", "SyntheticFixtureGrant", "load_synthetic_fixture_grant",
+    "QueryAnalysisPreflightScope", "QueryAnalysisScope", "SyntheticFixtureGrant",
+    "load_synthetic_fixture_grant", "preflight_query_analysis_authorization",
     "require_query_analysis_authorization", "require_synthetic_fixture_grant",
 ]

@@ -238,14 +238,21 @@ def _run_core_analysis(args: Any, runtime: Any, probe_binding: Any, grant: Any, 
     ))
 
 
-def _probe_real_analysis_source(args: Any, source: Path, *, source_locator: str) -> Any:
+def _probe_real_analysis_source(
+    args: Any,
+    source: Path,
+    *,
+    source_locator: str,
+    selected_stream_index: int | None = None,
+) -> Any:
     """Measure an authorized real source with FFprobe."""
     from .real_source_probe import probe_real_source
 
+    resolved_stream = args.selected_stream_index if selected_stream_index is None else selected_stream_index
     return probe_real_source(
         source,
         executable=Path(args.ffprobe_executable).resolve(),
-        selected_stream_index=args.selected_stream_index,
+        selected_stream_index=resolved_stream,
         source_revision_id=args.source_revision_id,
         policy_identity="vip-fvs-analyze-local-real-v1",
         run_dir=Path(args.output_root).resolve() / ".probe",
@@ -253,10 +260,19 @@ def _probe_real_analysis_source(args: Any, source: Path, *, source_locator: str)
     )
 
 
-def _run_real_core_analysis(args: Any, runtime: Any, probe_binding: Any, auth: Any, snapshot: Any) -> Any:
+def _run_real_core_analysis(
+    args: Any,
+    runtime: Any,
+    probe_binding: Any,
+    auth: Any,
+    snapshot: Any,
+    *,
+    selected_stream_index: int | None = None,
+) -> Any:
     from .core_analysis import CoreAnalysisRequest, analyze_local_video
     from .semantic_index import PersistentLocalSemanticIndexEngine
 
+    resolved_stream = args.selected_stream_index if selected_stream_index is None else selected_stream_index
     return analyze_local_video(CoreAnalysisRequest(
         source_path=Path(args.source).expanduser().absolute(),
         query=args.query,
@@ -268,7 +284,7 @@ def _run_real_core_analysis(args: Any, runtime: Any, probe_binding: Any, auth: A
         runtime=runtime,
         semantic_space=runtime.semantic_space,
         engine=PersistentLocalSemanticIndexEngine(),
-        selected_stream_index=args.selected_stream_index,
+        selected_stream_index=resolved_stream,
         top_k=args.top_k,
         real_mode=True,
         probe_binding=probe_binding,
@@ -920,24 +936,56 @@ def _product_runtime(args: Any, *, index_operation: bool) -> Any:
     return runtime, owner_authorization
 
 
-def _real_runtime(args: Any) -> Any:
+def _validate_real_model_space(args: Any) -> tuple[Any, Any]:
+    """Validate on-disk model weights, processor assets, and revision before load."""
+    from persistent_local_index.local_model import LocalModelSpec, validate_local_model
+    from persistent_local_index.model_space import (
+        EMBEDDING_DIM, EMBEDDING_DTYPE, TEXT_PREPROCESSING_CONTRACT,
+        SemanticSpace, digest_image_preprocessing_assets, digest_processor_assets,
+    )
+
+    root = Path(args.model_root).resolve(strict=False)
+    if not root.is_dir():
+        raise ValueError("MODEL_ROOT_NOT_FOUND")
+    try:
+        processor_digest = digest_processor_assets(root)
+    except ValueError as exc:
+        raise ValueError(str(exc).replace("PROCESSOR_ASSET_MISSING", "MODEL_PROCESSOR_ASSET_MISSING", 1)) from exc
+    spec = LocalModelSpec(root, args.weights_sha256, processor_digest, args.model_revision, device=args.device)
+    validate_local_model(spec)
+    space = SemanticSpace(
+        args.model_identity,
+        args.model_revision,
+        args.weights_sha256,
+        processor_digest,
+        digest_image_preprocessing_assets(root),
+        TEXT_PREPROCESSING_CONTRACT,
+        EMBEDDING_DIM,
+        EMBEDDING_DTYPE,
+        "l2",
+    )
+    return spec, space
+
+
+def _real_runtime(args: Any, *, verified_model: tuple[Any, Any] | None = None) -> Any:
     """Open the already-authorized local runtime; never a fake fallback."""
     from persistent_local_index.embedding import embed_images, embed_texts, load_session
-    from persistent_local_index.local_model import LocalModelSpec, open_local_model
-    from persistent_local_index.model_space import (EMBEDDING_DIM, EMBEDDING_DTYPE,
-        TEXT_PREPROCESSING_CONTRACT, SemanticSpace, digest_image_preprocessing_assets,
-        digest_processor_assets)
-    root = Path(args.model_root).resolve()
-    processor_digest = digest_processor_assets(root)
-    spec = LocalModelSpec(root, args.weights_sha256, processor_digest, args.model_revision, device=args.device)
-    handle = open_local_model(spec, loader=lambda checked_root, checked_device: load_session(checked_root, args.weights_sha256, device=checked_device))
-    space = SemanticSpace(args.model_identity, args.model_revision, args.weights_sha256,
-                          processor_digest, digest_image_preprocessing_assets(root),
-                          TEXT_PREPROCESSING_CONTRACT, EMBEDDING_DIM, EMBEDDING_DTYPE, "l2")
+    from persistent_local_index.local_model import open_local_model
+
+    spec, space = verified_model if verified_model is not None else _validate_real_model_space(args)
+    handle = open_local_model(
+        spec,
+        loader=lambda checked_root, checked_device: load_session(
+            checked_root, args.weights_sha256, device=checked_device
+        ),
+    )
     from .local_semantic import checked_runtime
-    return checked_runtime(image_embedder=lambda paths: embed_images(handle.runtime, paths),
-                           text_embedder=lambda texts: embed_texts(handle.runtime, texts),
-                           semantic_space=space, runtime_identity=args.model_identity)
+    return checked_runtime(
+        image_embedder=lambda paths: embed_images(handle.runtime, paths),
+        text_embedder=lambda texts: embed_texts(handle.runtime, texts),
+        semantic_space=space,
+        runtime_identity=args.model_identity,
+    )
 
 
 def _prepare_real(
@@ -1070,6 +1118,21 @@ def main(argv: Sequence[str] | None = None) -> int:
                 raise CoreAnalysisRefusal("QUERY_ANALYSIS_REAL_SCOPE_NOT_AUTHORIZED")
 
             if args.real_mode:
+                from dataclasses import replace
+                from persistent_local_index.model_space import semantic_space_id
+                from .core_analysis import _query_digest
+                from .pilot_authorization import (
+                    PilotAuthorization,
+                    PilotAuthorizationError,
+                    load_pilot_authorization,
+                )
+                from .query_analysis_authorization import (
+                    QueryAnalysisPreflightScope,
+                    QueryAnalysisScope,
+                    preflight_query_analysis_authorization,
+                    require_query_analysis_authorization,
+                )
+
                 required_real = {
                     "--authorization": args.authorization,
                     "--model-root": args.model_root,
@@ -1083,18 +1146,29 @@ def main(argv: Sequence[str] | None = None) -> int:
                 missing_real = [k for k, v in required_real.items() if v is None]
                 if missing_real:
                     raise CoreAnalysisRefusal("QUERY_ANALYSIS_EXACT_SCOPE_REQUIRED")
+                if type(args.top_k) is not int or args.top_k <= 0:
+                    raise CoreAnalysisRefusal("INVALID_TOP_K")
+                if not isinstance(args.query, str) or not args.query.strip():
+                    raise CoreAnalysisRefusal("QUERY_REQUIRED")
+                if (
+                    not isinstance(args.attempt_id, str)
+                    or not args.attempt_id.strip()
+                    or not isinstance(args.source_revision_id, str)
+                    or not args.source_revision_id.strip()
+                ):
+                    raise CoreAnalysisRefusal("SOURCE_REVISION_OR_ATTEMPT_REQUIRED")
 
                 source = Path(args.source).expanduser().absolute()
                 if source.is_symlink():
                     raise CoreAnalysisRefusal("LOCAL_SOURCE_SYMLINK_REFUSED")
                 _preflight_report_target(args.report_path, args.output_root)
                 output_root = Path(args.output_root).expanduser().resolve(strict=True)
+                model_root = Path(args.model_root).expanduser().resolve(strict=False)
+                index_root = Path(args.index_root).expanduser().resolve(strict=False)
 
-                from .pilot_authorization import (
-                    PilotAuthorization,
-                    PilotAuthorizationError,
-                    load_pilot_authorization,
-                )
+                # Gate 1 (Access Class 1): load authorization and verify request/envelope
+                # scope before reading local model assets, creating snapshot storage,
+                # opening source video bytes, probing with FFprobe, or loading a model.
                 try:
                     auth = load_pilot_authorization(Path(args.authorization))
                 except (OSError, ValueError, PilotAuthorizationError) as exc:
@@ -1107,9 +1181,53 @@ def main(argv: Sequence[str] | None = None) -> int:
                     if args.selected_stream_index is not None
                     else auth.selected_stream_index
                 )
-                if selected_stream_index is None:
-                    raise CoreAnalysisRefusal("QUERY_ANALYSIS_EXACT_SCOPE_REQUIRED")
+                query_digest = _query_digest(args.query)
+                preflight_scope = QueryAnalysisPreflightScope(
+                    source_path=source,
+                    source_revision_id=args.source_revision_id,
+                    query_digest=query_digest,
+                    model_root=model_root,
+                    model_identity=args.model_identity,
+                    model_revision=args.model_revision,
+                    weights_sha256=args.weights_sha256,
+                    index_root=index_root,
+                    output_root=output_root,
+                    selected_stream_index=selected_stream_index,
+                )
+                try:
+                    preflight_query_analysis_authorization(auth, preflight_scope)
+                except PilotAuthorizationError as exc:
+                    raise CoreAnalysisRefusal(str(exc)) from exc
 
+                # Gate 2 (Access Class 2): independently validate on-disk model assets
+                # and derive SemanticSpace before reading source video bytes or
+                # loading the model into memory.
+                try:
+                    verified_spec, verified_space = _validate_real_model_space(args)
+                except (OSError, ValueError) as exc:
+                    raise CoreAnalysisRefusal(str(exc)) from exc
+
+                model_verified_scope = QueryAnalysisScope(
+                    source_path=source,
+                    source_revision_id=args.source_revision_id,
+                    source_sha256=auth.source_sha256,
+                    query_digest=query_digest,
+                    model_root=model_root,
+                    model_identity=verified_space.model_identity,
+                    model_revision=verified_space.frozen_revision,
+                    weights_sha256=verified_space.weights_sha256,
+                    semantic_space_id=semantic_space_id(verified_space),
+                    index_root=index_root,
+                    output_root=output_root,
+                    selected_stream_index=selected_stream_index,
+                )
+                try:
+                    require_query_analysis_authorization(auth, model_verified_scope)
+                except PilotAuthorizationError as exc:
+                    raise CoreAnalysisRefusal(str(exc)) from exc
+
+                # Gate 3 (Access Class 3): capture verified source bytes into immutable
+                # snapshot storage and run FFprobe binding before loading the model.
                 from .source_snapshot import SourceSnapshotStore
                 try:
                     snapshot_store = SourceSnapshotStore(
@@ -1123,14 +1241,34 @@ def main(argv: Sequence[str] | None = None) -> int:
                         authorization_id=str(auth.authorization_id),
                         source_revision_id=auth.source_revision_id,
                     )
+                    require_query_analysis_authorization(
+                        auth, replace(model_verified_scope, source_sha256=snapshot.sha256),
+                    )
                 except Exception as exc:
                     raise CoreAnalysisRefusal(str(exc)) from exc
 
                 probe_binding = _probe_real_analysis_source(
-                    args, snapshot.snapshot_path, source_locator=str(source),
+                    args,
+                    snapshot.snapshot_path,
+                    source_locator=str(source),
+                    selected_stream_index=selected_stream_index,
                 )
-                runtime = _real_runtime(args)
-                outcome = _run_real_core_analysis(args, runtime, probe_binding, auth, snapshot)
+
+                # Gate 4 (Access Class 4): open model session with before/after TOCTOU
+                # validation and execute core indexing, retrieval, and publication.
+                runtime = _real_runtime(args, verified_model=(verified_spec, verified_space))
+                if runtime.fake:
+                    raise CoreAnalysisRefusal("QUERY_ANALYSIS_REAL_SCOPE_NOT_AUTHORIZED")
+                if runtime.semantic_space != verified_space:
+                    raise CoreAnalysisRefusal("SEMANTIC_SPACE_RUNTIME_MISMATCH")
+                outcome = _run_real_core_analysis(
+                    args,
+                    runtime,
+                    probe_binding,
+                    auth,
+                    snapshot,
+                    selected_stream_index=selected_stream_index,
+                )
                 summary = dict(outcome.summary)
                 summary.update({
                     "command": "analyze-local",

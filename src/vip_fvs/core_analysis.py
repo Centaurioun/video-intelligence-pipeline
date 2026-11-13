@@ -114,12 +114,26 @@ def _analyze_real_local_video(request: CoreAnalysisRequest) -> CoreAnalysisOutco
         raise _refuse("SOURCE_REVISION_OR_ATTEMPT_REQUIRED")
     _preflight_report_target(request.report_path, request.output_root)
 
-    auth = request.authorization
+    auth_from_obj = request.authorization
+    if auth_from_obj is not None and not isinstance(auth_from_obj, PilotAuthorization):
+        raise _refuse("QUERY_ANALYSIS_REAL_SCOPE_NOT_AUTHORIZED")
+    auth_from_path: PilotAuthorization | None = None
     if request.authorization_path is not None:
         try:
-            auth = load_pilot_authorization(request.authorization_path)
+            auth_from_path = load_pilot_authorization(request.authorization_path)
         except (OSError, ValueError, PilotAuthorizationError) as exc:
             raise _refuse(str(exc)) from exc
+        if not isinstance(auth_from_path, PilotAuthorization):
+            raise _refuse("QUERY_ANALYSIS_REAL_SCOPE_NOT_AUTHORIZED")
+    if auth_from_obj is not None and auth_from_path is not None:
+        if (
+            auth_from_obj != auth_from_path
+            or auth_from_obj.record_digest is None
+            or auth_from_path.record_digest is None
+            or auth_from_obj.record_digest != auth_from_path.record_digest
+        ):
+            raise _refuse("QUERY_ANALYSIS_AUTHORIZATION_CONFLICT")
+    auth = auth_from_path if auth_from_path is not None else auth_from_obj
     if not isinstance(auth, PilotAuthorization):
         raise _refuse("QUERY_ANALYSIS_REAL_SCOPE_NOT_AUTHORIZED")
 
@@ -127,7 +141,7 @@ def _analyze_real_local_video(request: CoreAnalysisRequest) -> CoreAnalysisOutco
         raise _refuse("QUERY_ANALYSIS_EXACT_SCOPE_REQUIRED")
 
     source_path = Path(request.source_path).expanduser().absolute()
-    if source_path.is_symlink() or not source_path.is_file():
+    if source_path.is_symlink():
         raise _refuse("LOCAL_SOURCE_REQUIRED")
 
     from persistent_local_index.model_space import semantic_space_id
@@ -149,6 +163,9 @@ def _analyze_real_local_video(request: CoreAnalysisRequest) -> CoreAnalysisOutco
         require_query_analysis_authorization(auth, real_scope)
     except PilotAuthorizationError as exc:
         raise _refuse(str(exc)) from exc
+
+    if not source_path.is_file():
+        raise _refuse("LOCAL_SOURCE_REQUIRED")
 
     snapshot = request.source_snapshot
     try:
@@ -316,6 +333,8 @@ def _analyze_real_local_video(request: CoreAnalysisRequest) -> CoreAnalysisOutco
     try:
         if request.authorization_path is not None:
             current_auth = load_pilot_authorization(request.authorization_path)
+            if current_auth != auth or current_auth.record_digest != auth.record_digest:
+                raise ValueError("AUTHORIZATION_CHANGED_BEFORE_PUBLICATION")
             require_query_analysis_authorization(current_auth, real_scope)
         else:
             require_query_analysis_authorization(auth, real_scope)

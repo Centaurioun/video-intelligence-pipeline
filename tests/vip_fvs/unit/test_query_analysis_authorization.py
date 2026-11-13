@@ -202,3 +202,138 @@ def test_synthetic_fixture_grant_rechecks_expiry_and_revocation(tmp_path, change
     grant_path, scope = _synthetic_fixture_grant(tmp_path, **changes)
     with pytest.raises(ValueError, match=code):
         _require_synthetic_fixture_grant(grant_path, scope)
+
+
+def _preflight_scope(scope: QueryAnalysisScope):
+    return authorization_module.QueryAnalysisPreflightScope(
+        source_path=scope.source_path,
+        source_revision_id=scope.source_revision_id,
+        query_digest=scope.query_digest,
+        model_root=scope.model_root,
+        model_identity=scope.model_identity,
+        model_revision=scope.model_revision,
+        weights_sha256=scope.weights_sha256,
+        index_root=scope.index_root,
+        output_root=scope.output_root,
+        selected_stream_index=scope.selected_stream_index,
+    )
+
+
+def test_preflight_authorization_symbol_and_valid_path(tmp_path):
+    assert hasattr(authorization_module, "QueryAnalysisPreflightScope")
+    assert hasattr(authorization_module, "preflight_query_analysis_authorization")
+    assert "QueryAnalysisPreflightScope" in authorization_module.__all__
+    assert "preflight_query_analysis_authorization" in authorization_module.__all__
+    scope = _scope(tmp_path)
+    auth = _authorization(scope)
+    authorization_module.preflight_query_analysis_authorization(auth, _preflight_scope(scope))
+
+
+def test_preflight_authorization_rejects_missing_tampered_revoked_expired_locality_and_stages(tmp_path):
+    scope = _scope(tmp_path)
+    preflight = _preflight_scope(scope)
+    with pytest.raises(ValueError, match="QUERY_ANALYSIS_REAL_SCOPE_NOT_AUTHORIZED"):
+        authorization_module.preflight_query_analysis_authorization(None, preflight)
+
+    missing_sem = _authorization(scope, semantic_space_id=None)
+    with pytest.raises(ValueError, match="QUERY_ANALYSIS_EXACT_SCOPE_REQUIRED"):
+        authorization_module.preflight_query_analysis_authorization(missing_sem, preflight)
+
+    whitespace_sem = _authorization(scope)
+    object.__setattr__(whitespace_sem, "semantic_space_id", "   ")
+    with pytest.raises(ValueError, match="QUERY_ANALYSIS_EXACT_SCOPE_REQUIRED"):
+        authorization_module.preflight_query_analysis_authorization(whitespace_sem, preflight)
+
+    tampered = replace(_authorization(scope), record_digest="d" * 64)
+    with pytest.raises(ValueError, match="QUERY_ANALYSIS_RECORD_DIGEST_MISMATCH"):
+        authorization_module.preflight_query_analysis_authorization(tampered, preflight)
+
+    for fields, code in [
+        ({"revoked": True}, "QUERY_ANALYSIS_AUTHORIZATION_REVOKED"),
+        ({"local_only": None}, "QUERY_ANALYSIS_EXACT_SCOPE_REQUIRED"),
+        ({"expires_at": "2020-01-01T00:00:00+00:00"}, "QUERY_ANALYSIS_AUTHORIZATION_EXPIRED"),
+        ({"allowed_stages": ("decode", "embed", "index", "probe")}, "QUERY_ANALYSIS_OPERATION_SCOPE_MISMATCH"),
+        ({"allowed_stages": ("decode", "embed", "index", "probe", "retrieve", "refine")}, "QUERY_ANALYSIS_OPERATION_SCOPE_MISMATCH"),
+    ]:
+        auth = _authorization(scope, **fields)
+        with pytest.raises(ValueError, match=code):
+            authorization_module.preflight_query_analysis_authorization(auth, preflight)
+
+    local_false = _authorization(scope)
+    object.__setattr__(local_false, "local_only", False)
+    body_local_false = {
+        "source_path": str(local_false.source_path), "source_sha256": local_false.source_sha256,
+        "purpose": local_false.purpose, "model_root": str(local_false.model_root),
+        "model_revision": local_false.model_revision, "weights_sha256": local_false.weights_sha256,
+        "runtime_root": str(local_false.runtime_root), "index_root": str(local_false.index_root),
+        "output_root": str(local_false.output_root), "allowed_stages": list(local_false.allowed_stages),
+        "authorization_id": local_false.authorization_id, "source_revision_id": local_false.source_revision_id,
+        "query_digest": local_false.query_digest, "semantic_space_id": local_false.semantic_space_id,
+        "model_identity": local_false.model_identity, "index_digest": local_false.index_digest,
+        "local_only": False, "expires_at": local_false.expires_at,
+        "revoked": local_false.revoked, "selected_stream_index": local_false.selected_stream_index,
+        "policy_digest": local_false.policy_digest, "scope_digest": local_false.scope_digest,
+    }
+    object.__setattr__(local_false, "record_digest", hashlib.sha256(json.dumps(body_local_false, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode()).hexdigest())
+    with pytest.raises(ValueError, match="QUERY_ANALYSIS_LOCAL_ONLY_REQUIRED"):
+        authorization_module.preflight_query_analysis_authorization(local_false, preflight)
+
+
+def test_preflight_and_full_authorization_require_nonnegative_stream_on_both_sides(tmp_path):
+    scope = _scope(tmp_path)
+    preflight = _preflight_scope(scope)
+    auth_no_stream = _authorization(scope, selected_stream_index=None)
+    with pytest.raises(ValueError, match="QUERY_ANALYSIS_STREAM_SCOPE_REQUIRED"):
+        authorization_module.preflight_query_analysis_authorization(auth_no_stream, preflight)
+    with pytest.raises(ValueError, match="QUERY_ANALYSIS_STREAM_SCOPE_REQUIRED"):
+        require_query_analysis_authorization(auth_no_stream, scope)
+
+    auth_valid = _authorization(scope)
+    with pytest.raises(ValueError, match="QUERY_ANALYSIS_STREAM_SCOPE_REQUIRED"):
+        authorization_module.preflight_query_analysis_authorization(auth_valid, replace(preflight, selected_stream_index=None))
+
+
+@pytest.mark.parametrize(
+    ("field", "wrong_value", "expected_code"),
+    [
+        ("source_path", Path("/other/source.mp4"), "QUERY_ANALYSIS_SOURCE_PATH_SCOPE_MISMATCH"),
+        ("source_revision_id", "revision-other", "QUERY_ANALYSIS_SOURCE_REVISION_SCOPE_MISMATCH"),
+        ("query_digest", "9" * 64, "QUERY_ANALYSIS_QUERY_DIGEST_SCOPE_MISMATCH"),
+        ("model_root", Path("/other/model"), "QUERY_ANALYSIS_MODEL_ROOT_SCOPE_MISMATCH"),
+        ("model_identity", "other-model", "QUERY_ANALYSIS_MODEL_IDENTITY_SCOPE_MISMATCH"),
+        ("model_revision", "other-rev", "QUERY_ANALYSIS_MODEL_REVISION_SCOPE_MISMATCH"),
+        ("weights_sha256", "9" * 64, "QUERY_ANALYSIS_WEIGHTS_DIGEST_SCOPE_MISMATCH"),
+        ("index_root", Path("/other/index"), "QUERY_ANALYSIS_INDEX_ROOT_SCOPE_MISMATCH"),
+        ("output_root", Path("/other/output"), "QUERY_ANALYSIS_OUTPUT_ROOT_SCOPE_MISMATCH"),
+        ("selected_stream_index", 1, "QUERY_ANALYSIS_STREAM_SCOPE_MISMATCH"),
+    ],
+)
+def test_preflight_authorization_rejects_scope_mismatches(tmp_path, field, wrong_value, expected_code):
+    scope = _scope(tmp_path)
+    auth = _authorization(scope)
+    preflight = replace(_preflight_scope(scope), **{field: wrong_value})
+    with pytest.raises(ValueError, match=expected_code):
+        authorization_module.preflight_query_analysis_authorization(auth, preflight)
+
+
+def test_preflight_authorization_rejects_index_digest_mismatch(tmp_path):
+    scope = _scope(tmp_path)
+    auth = _authorization(scope, index_digest="0" * 64)
+    with pytest.raises(ValueError, match="QUERY_ANALYSIS_INDEX_DIGEST_MISMATCH"):
+        authorization_module.preflight_query_analysis_authorization(auth, _preflight_scope(scope))
+
+
+def test_full_authorization_rejects_empty_or_mismatched_semantic_space_and_source_digest(tmp_path):
+    import inspect
+
+    assert "verify_semantic_space" not in inspect.signature(require_query_analysis_authorization).parameters
+    scope = _scope(tmp_path)
+    auth = _authorization(scope)
+    with pytest.raises(ValueError, match="QUERY_ANALYSIS_EXACT_SCOPE_REQUIRED"):
+        require_query_analysis_authorization(auth, replace(scope, semantic_space_id=""))
+    with pytest.raises(ValueError, match="QUERY_ANALYSIS_EXACT_SCOPE_REQUIRED"):
+        require_query_analysis_authorization(auth, replace(scope, source_sha256="not-a-digest"))
+    with pytest.raises(ValueError, match="QUERY_ANALYSIS_SEMANTIC_SPACE_SCOPE_MISMATCH"):
+        require_query_analysis_authorization(auth, replace(scope, semantic_space_id="wrong-space"))
+    with pytest.raises(ValueError, match="QUERY_ANALYSIS_SOURCE_DIGEST_SCOPE_MISMATCH"):
+        require_query_analysis_authorization(auth, replace(scope, source_sha256="9" * 64))

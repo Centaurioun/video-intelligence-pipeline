@@ -437,3 +437,122 @@ def test_real_mode_refuses_when_source_mutated_before_publication(tmp_path):
         analyze_local_video(request)
     assert exc_info.value.exit_code == 2
     assert not (out / "report.json").exists()
+
+
+def _write_auth_file(path: Path, auth: PilotAuthorization) -> Path:
+    payload = {
+        "source_path": str(auth.source_path),
+        "source_sha256": auth.source_sha256,
+        "purpose": auth.purpose,
+        "model_root": str(auth.model_root),
+        "model_revision": auth.model_revision,
+        "weights_sha256": auth.weights_sha256,
+        "runtime_root": str(auth.runtime_root),
+        "index_root": str(auth.index_root),
+        "output_root": str(auth.output_root),
+        "allowed_stages": list(auth.allowed_stages),
+        "authorization_id": auth.authorization_id,
+        "source_revision_id": auth.source_revision_id,
+        "query_digest": auth.query_digest,
+        "semantic_space_id": auth.semantic_space_id,
+        "model_identity": auth.model_identity,
+        "index_digest": auth.index_digest,
+        "local_only": auth.local_only,
+        "expires_at": auth.expires_at,
+        "revoked": auth.revoked,
+        "selected_stream_index": auth.selected_stream_index,
+        "policy_digest": auth.policy_digest,
+        "scope_digest": auth.scope_digest,
+        "record_digest": auth.record_digest,
+    }
+    path.write_text(json.dumps(payload, sort_keys=True, separators=(",", ":")), encoding="utf-8")
+    return path
+
+
+def test_real_mode_refuses_conflicting_dual_authorization_envelopes_before_source_or_snapshot(tmp_path, monkeypatch):
+    request, auth, out = _setup_real(tmp_path)
+    other_body = {
+        "source_path": str(auth.source_path),
+        "source_sha256": auth.source_sha256,
+        "purpose": auth.purpose,
+        "model_root": str(auth.model_root),
+        "model_revision": auth.model_revision,
+        "weights_sha256": auth.weights_sha256,
+        "runtime_root": str(auth.runtime_root),
+        "index_root": str(auth.index_root),
+        "output_root": str(auth.output_root),
+        "allowed_stages": list(auth.allowed_stages),
+        "authorization_id": "conflicting-auth-id",
+        "source_revision_id": auth.source_revision_id,
+        "query_digest": auth.query_digest,
+        "semantic_space_id": auth.semantic_space_id,
+        "model_identity": auth.model_identity,
+        "index_digest": auth.index_digest,
+        "local_only": True,
+        "expires_at": auth.expires_at,
+        "revoked": False,
+        "selected_stream_index": auth.selected_stream_index,
+        "policy_digest": auth.policy_digest,
+        "scope_digest": auth.scope_digest,
+    }
+    other_digest = hashlib.sha256(json.dumps(other_body, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")).hexdigest()
+    other_body["record_digest"] = other_digest
+    other_path = tmp_path / "other-auth.json"
+    other_path.write_text(json.dumps(other_body, sort_keys=True, separators=(",", ":")), encoding="utf-8")
+
+    # Also spy on source reads, snapshot.as_evidence, and engine methods AFTER fixture setup.
+    source_reads = []
+    snapshot_checks = []
+    engine_calls = []
+    orig_open = Path.open
+    source_resolved = Path(request.source_path).resolve()
+
+    def guarded_open(self, *args, **kwargs):
+        if self.resolve(strict=False) == source_resolved:
+            source_reads.append(self)
+        return orig_open(self, *args, **kwargs)
+
+    from vip_fvs.source_snapshot import VerifiedSourceSnapshot
+
+    monkeypatch.setattr(Path, "open", guarded_open)
+    monkeypatch.setattr(VerifiedSourceSnapshot, "as_evidence", lambda self: snapshot_checks.append("as_evidence") or {})
+    monkeypatch.setattr(request.engine, "index_source", lambda *_a, **_k: engine_calls.append("index_source"))
+    monkeypatch.setattr(request.engine, "query", lambda *_a, **_k: engine_calls.append("query"))
+
+    conflicting_request = CoreAnalysisRequest(**{**request.__dict__, "authorization": auth, "authorization_path": other_path})
+    with pytest.raises(CoreAnalysisRefusal, match="QUERY_ANALYSIS_AUTHORIZATION_CONFLICT") as exc_info:
+        analyze_local_video(conflicting_request)
+    assert exc_info.value.exit_code == 2
+    assert source_reads == []
+    assert snapshot_checks == []
+    assert engine_calls == []
+    assert not (out / "report.json").exists()
+
+
+def test_real_mode_matching_dual_authorization_envelopes_succeeds(tmp_path):
+    request, auth, out = _setup_real(tmp_path)
+    matching_path = _write_auth_file(tmp_path / "matching-auth.json", auth)
+    matching_request = CoreAnalysisRequest(**{**request.__dict__, "authorization": auth, "authorization_path": matching_path})
+    outcome = analyze_local_video(matching_request)
+    assert outcome.report["stage_status"] == "SUCCEEDED"
+    assert (out / "report.json").exists()
+
+
+def test_real_mode_authorization_runs_before_source_file_or_snapshot_access(tmp_path, monkeypatch):
+    from vip_fvs.source_snapshot import VerifiedSourceSnapshot
+
+    request, _, out = _setup_real(tmp_path, wrong_query=True)
+    # Remove source file AFTER fixture setup to prove authorization runs before source file IO/existence check.
+    Path(request.source_path).unlink()
+    snapshot_checks = []
+    engine_calls = []
+    monkeypatch.setattr(VerifiedSourceSnapshot, "as_evidence", lambda self: snapshot_checks.append("as_evidence") or {})
+    monkeypatch.setattr(request.engine, "index_source", lambda *_a, **_k: engine_calls.append("index_source"))
+    monkeypatch.setattr(request.engine, "query", lambda *_a, **_k: engine_calls.append("query"))
+
+    with pytest.raises(CoreAnalysisRefusal, match="QUERY_ANALYSIS_QUERY_DIGEST_SCOPE_MISMATCH") as exc_info:
+        analyze_local_video(request)
+    assert exc_info.value.exit_code == 2
+    assert snapshot_checks == []
+    assert engine_calls == []
+    assert not (out / "report.json").exists()
