@@ -111,6 +111,8 @@ python3 -m vip_fvs.cli index-local \
 }
 ```
 
+> **Note on Idempotency:** If `index-local` is executed again against an already populated generation directory, the pipeline detects the complete existing generation and safely reports `"indexed": 0, "skipped": 1` instead of `"indexed": 1, "skipped": 0`.
+
 ---
 
 ## Step 3: Process Exit Verification
@@ -256,6 +258,12 @@ python3 -m vip_fvs.cli query-local \
 }
 ```
 
+### Query Latency & Integrity Verification Note
+
+- **Cold Process Query Latency**: ~6.3s to 6.4s total elapsed time. This is due to defense-in-depth security passes where the 1.43GB weights file (`model.safetensors`) is SHA-256 hashed sequentially across model discovery, session open, and profile checks (totaling ~8.6GB of SHA-256 data hashed across the checks) to guarantee TOCTOU safety and fail-closed integrity offline.
+- **Warm Model / Retrieval Latency**: Once loaded in memory, text embedding requires only 7–11ms, and exact vector dot-product ranking across all 59 samples takes < 0.05ms (total warm retrieval latency < 12ms).
+- **Zero Video Decode / Re-embedding**: The query process touches only `vectors.f32` and SQLite; the source video `/Users/yusuf/Movies/kolaj-1-uzun.mp4` is never opened, decoded, or transcoded during search.
+
 Query for classical dancers practicing at the barre:
 
 ```bash
@@ -287,7 +295,7 @@ INDEX_GEN="/Users/yusuf/.local/share/video-intelligence-pipeline/alpha/siglip2-b
 ls -la "$INDEX_GEN/thumbs/"
 
 # 2. SQLite metadata database
-sqlite3 "$INDEX_GEN/index.sqlite" "SELECT row_id, pts, pts_time, timestamp_human, thumbnail_path FROM samples LIMIT 5;"
+sqlite3 "$INDEX_GEN/index.sqlite" "SELECT row_id, pts, pts_time, timestamp_human, thumbnail_relpath FROM samples LIMIT 5;"
 
 # 3. Flat binary vector file (181,248 bytes)
 ls -la "$INDEX_GEN/vectors.f32"
@@ -341,8 +349,8 @@ import json, tempfile, subprocess, sys, hashlib
 with open('docs/authorizations/pilot-auth-siglip2-base-alpha-20261114-01.json') as f:
     d = json.load(f)
 d['expires_at'] = '2020-01-01T00:00:00Z'
-# Recalculate digest to isolate the expiration check
-rec_str = json.dumps({k: v for k, v in d.items() if k != 'record_digest'}, sort_keys=True)
+# Recalculate digest to isolate the expiration check (canonical compact separators required)
+rec_str = json.dumps({k: v for k, v in d.items() if k != 'record_digest'}, sort_keys=True, separators=(',', ':'), ensure_ascii=False)
 d['record_digest'] = hashlib.sha256(rec_str.encode()).hexdigest()
 with tempfile.NamedTemporaryFile('w', suffix='.json') as tmp:
     json.dump(d, tmp)
