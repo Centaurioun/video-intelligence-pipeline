@@ -11,7 +11,7 @@
     "canonical_main_baseline_sha": "7d906c92993a51592d60467db7bfd3d215d1b3d9",
     "initial_campaign_head_sha": "e2f8f0423af7d5a9faf59ba9505ee5792db853c7",
     "authority_commit_sha": "0351fdfab5052d7956002d9a8f94c0c155d1da58",
-    "candidate_commit_sha": "58cc9ead17910da454e450f72af98b1b168d098e",
+    "candidate_commit_sha": "2d6427f0cbfcb72869da3500b6a435d73c2ca842",
     "platform": {
       "system": "Darwin",
       "release": "25.1.0",
@@ -57,6 +57,7 @@
     "model_identity": "google/siglip2-base-patch16-224",
     "frozen_revision": "75de2d55ec2d0b4efc50b3e9ad70dba96a7b2fa2",
     "weights_sha256": "612923381c76ec5a9bed335d1c48827e3f2e506ac31b044b63b2031fadee6a0b",
+    "weights_size_bytes": 1500800904,
     "processor_assets": [
       {
         "name": "config.json",
@@ -240,8 +241,8 @@
     },
     "AC-05": {
       "criterion": "Known-moment semantic sanity (dance studio, classical dancers), visual evidence, bounded OOD contrast",
-      "verdict": "PASS",
-      "evidence": "alpha-known-moment-receipt-20261114.json records genuine studio moments at ranks 3, 5, 7, 8, 9, 10; spurious rank 1 candidly reported"
+      "verdict": "PASS_WITH_LIMITATIONS",
+      "evidence": "Real search results candidly reported: Q1 ('a line of ballet students standing in a dance studio') top 5 contain no confirmed studio formation hits (ranks 1-5: row 46 cathedral square, row 58 auditorium stage, row 43 cathedral, row 39 castle gate, row 57 stage; confirmed dance studio formation hits appear at ranks 7-10: rows 37, 33, 21, 23). Q2 ('close up of classical dancers practicing at the barre') genuine studio rehearsal moments appear at ranks 3 (row 37, score 0.06999) and 5 (row 33, score 0.06497); rank 1 is an irrelevant cathedral scene (row 43, score 0.07482). Real ranks, scores, and PTS strictly preserved without artificial query changes or manufactured success; reflects genuine zero-shot baseline characteristics."
     },
     "AC-06": {
       "criterion": "Fail-closed negative paths (tampered auth, expired auth, missing tokenizer.model, corrupted db, unauthorized network)",
