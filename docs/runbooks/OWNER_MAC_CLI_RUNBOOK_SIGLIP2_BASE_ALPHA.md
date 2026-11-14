@@ -1,7 +1,7 @@
 # SigLIP2 Base Single-Video Alpha: Owner Mac CLI Runbook
 
 **Campaign ID:** `SIGLIP2_BASE_SINGLE_VIDEO_ALPHA_20261114`  
-**Candidate Commit SHA:** `2d6427f0cbfcb72869da3500b6a435d73c2ca842`  
+**Tested Code Commit SHA:** `addb7aa78ceb0a20582af286ef8824ca6022b20a` (M6 initial documentation commit: `2d6427f0cbfcb72869da3500b6a435d73c2ca842`)  
 **Target Video:** `/Users/yusuf/Movies/kolaj-1-uzun.mp4` (SHA-256 `3834a376ecdb0358377fbc62f914f651a21e8486f9a23c179b22a1b889fae139`)  
 **Target Model:** `google/siglip2-base-patch16-224` (Weights size: `1,500,800,904 bytes (1.50 GB)`, Weights SHA-256 `612923381c76ec5a9bed335d1c48827e3f2e506ac31b044b63b2031fadee6a0b`)  
 **Governing Authority:** `ODR-20261114-SIGLIP2-BASE-ALPHA-01`  
@@ -380,10 +380,10 @@ The search results exhibit genuine zero-shot multi-modal behavior on un-finetune
      - Rank 4: Row 39 (PTS 105330, 00:02:55.550, score 0.0527) — Castle gate sightseeing.
      - Rank 5: Row 57 (PTS 153930, 00:04:16.550, score 0.0511) — Darkened auditorium stage.
    - **Quality Finding:** The top 5 contains no confirmed dance studio formation hits. Confirmed dance studio moments appear at ranks 7–10:
-     - Rank 7: Row 37 (PTS 99930, 00:02:46.550, score 0.0478) — Dance studio choreography group pose.
-     - Rank 8: Row 33 (PTS 89130, 00:02:28.550, score 0.0463) — Dance studio group rehearsal with instructor.
-     - Rank 9: Row 21 (PTS 56710, 00:01:34.517, score 0.0441) — Ballet studio barre practice (dancers in leotards).
-     - Rank 10: Row 23 (PTS 62120, 00:01:43.533, score 0.0425) — Ballet studio barre practice.
+     - Rank 7: Row 37 (PTS 99930, 00:02:46.550, score 0.050836) — Dance studio choreography group pose.
+     - Rank 8: Row 33 (PTS 89130, 00:02:28.550, score 0.049071) — Dance studio group rehearsal with instructor.
+     - Rank 9: Row 21 (PTS 56720, 00:01:34.533, score 0.048970) — Ballet studio barre practice (dancers in leotards).
+     - Rank 10: Row 23 (PTS 62120, 00:01:43.533, score 0.048224) — Ballet studio barre practice.
    - **Semantic Interpretation:** SigLIP2 Base strongly matches the phrase "students standing in a line" to outdoor tourists/students lined up in cathedral square (row 46) rather than grounding the compound "dance studio" modifier inside the top 5.
 
 2. **Query 2 (`"close up of classical dancers practicing at the barre"`):**

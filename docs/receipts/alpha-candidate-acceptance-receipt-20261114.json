@@ -11,7 +11,9 @@
     "canonical_main_baseline_sha": "7d906c92993a51592d60467db7bfd3d215d1b3d9",
     "initial_campaign_head_sha": "e2f8f0423af7d5a9faf59ba9505ee5792db853c7",
     "authority_commit_sha": "0351fdfab5052d7956002d9a8f94c0c155d1da58",
-    "candidate_commit_sha": "2d6427f0cbfcb72869da3500b6a435d73c2ca842",
+    "candidate_commit_sha": "addb7aa78ceb0a20582af286ef8824ca6022b20a",
+    "tested_code_commit_sha": "addb7aa78ceb0a20582af286ef8824ca6022b20a",
+    "m6_reviewed_doc_commit_sha": "2d6427f0cbfcb72869da3500b6a435d73c2ca842",
     "platform": {
       "system": "Darwin",
       "release": "25.1.0",
@@ -352,9 +354,13 @@
       "observed_socket_calls": 0
     },
     "test_suite": {
-      "tests_vip_fvs": "1545 passed, 1 xfailed in 21.90s",
-      "tests_persistent_local_index": "353 passed, 10 skipped in 29.92s",
-      "targeted_regression_suite": "273 passed, 0 failed in 35.17s"
+      "tests_vip_fvs": "1546 passed, 1 xfailed in 21.54s",
+      "tests_persistent_local_index": "353 passed, 10 skipped in 28.54s",
+      "targeted_regression_suite": "248 passed, 0 failed in 34.16s (10-module alpha/snapshot/model/CLI selection on addb7aa78)"
+    },
+    "github_ci": {
+      "status": "NOT_OBSERVED",
+      "detail": "GitHub Actions workflows in .github/workflows/ trigger only on main pushes/PRs and workflow_dispatch, so GitHub CI did not run on alpha/siglip2-base-single-video-20261114."
     }
   },
   "non_claims": [
