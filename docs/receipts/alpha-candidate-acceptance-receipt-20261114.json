@@ -1,0 +1,368 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "schema_version": 1,
+  "receipt_kind": "vip_fvs.siglip2_base_alpha_candidate_acceptance_receipt.v1",
+  "acceptance_verdict": "ALPHA_CANDIDATE_READY_FOR_OWNER_ACCEPTANCE",
+  "timestamp": "2026-11-14T10:10:00Z",
+  "campaign": {
+    "campaign_id": "SIGLIP2_BASE_SINGLE_VIDEO_ALPHA_20261114",
+    "repository": "Centaurioun/video-intelligence-pipeline",
+    "branch": "alpha/siglip2-base-single-video-20261114",
+    "canonical_main_baseline_sha": "7d906c92993a51592d60467db7bfd3d215d1b3d9",
+    "initial_campaign_head_sha": "e2f8f0423af7d5a9faf59ba9505ee5792db853c7",
+    "authority_commit_sha": "0351fdfab5052d7956002d9a8f94c0c155d1da58",
+    "candidate_commit_sha": "58cc9ead17910da454e450f72af98b1b168d098e",
+    "platform": {
+      "system": "Darwin",
+      "release": "25.1.0",
+      "machine": "arm64",
+      "python_version": "3.14.9",
+      "device_backend": "mps"
+    }
+  },
+  "authority": {
+    "governing_decision": "ODR-20261114-SIGLIP2-BASE-ALPHA-01",
+    "authorization_artifact": "docs/authorizations/pilot-auth-siglip2-base-alpha-20261114-01.json",
+    "authorization_id": "pilot-auth-siglip2-base-alpha-20261114-01",
+    "record_digest": "93a526ac66d64021b77bff9c5d1928a905d4cb1d984ce94b019559002e94e8a8",
+    "policy_digest": "7c83f0ac9c6b88fcf15e16219649731b8291db0fb6e7722db0cafd406f0ecc3d",
+    "scope_digest": "49058525f1c1144c09e4dc0fe47f4ba78a8ebb38308dab6cc273451a5c9cfd56",
+    "semantic_space_id": "30d4979b100c6aca2251b37bca9e535bb854a1ab1cc586586f73b44f12e81cf3",
+    "expires_at": "2026-11-20T23:59:59Z",
+    "revoked": false,
+    "allowed_stages": [
+      "decode",
+      "embed",
+      "index",
+      "query"
+    ]
+  },
+  "source_media": {
+    "source_path": "/Users/yusuf/Movies/kolaj-1-uzun.mp4",
+    "source_sha256": "3834a376ecdb0358377fbc62f914f651a21e8486f9a23c179b22a1b889fae139",
+    "source_byte_count": 841521389,
+    "stream_index": 0,
+    "codec": "hevc",
+    "width": 1440,
+    "height": 2560,
+    "timebase": {
+      "num": 1,
+      "den": 600
+    },
+    "duration_seconds": 265.333333,
+    "snapshot_id": "52ad2f764f374fa187760371ce6dea77",
+    "immutability_verified": true
+  },
+  "model": {
+    "model_identity": "google/siglip2-base-patch16-224",
+    "frozen_revision": "75de2d55ec2d0b4efc50b3e9ad70dba96a7b2fa2",
+    "weights_sha256": "612923381c76ec5a9bed335d1c48827e3f2e506ac31b044b63b2031fadee6a0b",
+    "processor_assets": [
+      {
+        "name": "config.json",
+        "size_bytes": 253,
+        "sha256": "fe8b5fe6d5734360678fd71c11c21e1ea3364bd8598d34295d9206335973ffd7"
+      },
+      {
+        "name": "preprocessor_config.json",
+        "size_bytes": 394,
+        "sha256": "9b36b57ebaf20f09bf4c22100ccc21877ea6bfe5aead0c00c59f8af8ccefacfc"
+      },
+      {
+        "name": "special_tokens_map.json",
+        "size_bytes": 636,
+        "sha256": "baec30ea10906f16adb8c18af7a34023002c1746542612b8b41c9f09e1351351"
+      },
+      {
+        "name": "tokenizer.json",
+        "size_bytes": 34363039,
+        "sha256": "cb9140fae3ac5122c972d37adf83e1248471a38147ad76f8215c8872c6fd8322"
+      },
+      {
+        "name": "tokenizer.model",
+        "size_bytes": 4241003,
+        "sha256": "61a7b147390c64585d6c3543dd6fc636906c9af3865a5548f27f31aee1d4c8e2"
+      },
+      {
+        "name": "tokenizer_config.json",
+        "size_bytes": 47164,
+        "sha256": "14afe629fe4959b9e0d51e1852b8d9f7ad074f90a1a7125a4fcdd17f06e78fc8"
+      }
+    ],
+    "processor_digest": "81f8419440703cf4e84d4a4e32079c8a3cc756c6ba9aeec1faa1fa4222b09011",
+    "image_preprocessing_digest": "9b36b57ebaf20f09bf4c22100ccc21877ea6bfe5aead0c00c59f8af8ccefacfc",
+    "text_preprocessing_contract": "siglip2-base-224:text-authentic:v1",
+    "embedding_dim": 768,
+    "dtype": "float32",
+    "normalization": "l2",
+    "space_id": "30d4979b100c6aca2251b37bca9e535bb854a1ab1cc586586f73b44f12e81cf3"
+  },
+  "indexing": {
+    "generation_id": "83d78495c6b435e5045619f2b7266b50555892a502666d0574154976ca1deeee",
+    "sampling_policy_id": "coarse-pts-4.5s",
+    "sampling_interval_seconds": 4.5,
+    "committed_sample_count": 59,
+    "committed_vector_bytes": 181248,
+    "geometric_formula_verified": true,
+    "geometric_formula": "181248 == 59 * 768 * 4",
+    "persisted_files": {
+      "sqlite_path": "index/generations/83d78495c6b435e5045619f2b7266b50555892a502666d0574154976ca1deeee/index.sqlite",
+      "sqlite_bytes": 57344,
+      "vectors_path": "index/generations/83d78495c6b435e5045619f2b7266b50555892a502666d0574154976ca1deeee/vectors.f32",
+      "vectors_bytes": 181248,
+      "manifest_path": "index/generations/83d78495c6b435e5045619f2b7266b50555892a502666d0574154976ca1deeee/manifest.json",
+      "manifest_bytes": 1078,
+      "thumbnails_count": 59
+    }
+  },
+  "query_results": {
+    "q1": {
+      "query_text": "a line of ballet students standing in a dance studio",
+      "top_hits": [
+        {
+          "rank": 1,
+          "row_id": 46,
+          "pts": 124230,
+          "pts_time": 207.05,
+          "timestamp_human": "00:03:27.050",
+          "score": 0.06715881079435349,
+          "thumbnail_path": "thumbs/46.jpg"
+        },
+        {
+          "rank": 2,
+          "row_id": 58,
+          "pts": 156630,
+          "pts_time": 261.05,
+          "timestamp_human": "00:04:21.050",
+          "score": 0.05603885278105736,
+          "thumbnail_path": "thumbs/58.jpg"
+        },
+        {
+          "rank": 3,
+          "row_id": 43,
+          "pts": 116130,
+          "pts_time": 193.55,
+          "timestamp_human": "00:03:13.550",
+          "score": 0.05516322702169418,
+          "thumbnail_path": "thumbs/43.jpg"
+        },
+        {
+          "rank": 4,
+          "row_id": 39,
+          "pts": 105330,
+          "pts_time": 175.55,
+          "timestamp_human": "00:02:55.550",
+          "score": 0.05271919071674347,
+          "thumbnail_path": "thumbs/39.jpg"
+        },
+        {
+          "rank": 5,
+          "row_id": 57,
+          "pts": 153930,
+          "pts_time": 256.55,
+          "timestamp_human": "00:04:16.550",
+          "score": 0.051103733479976654,
+          "thumbnail_path": "thumbs/57.jpg"
+        }
+      ]
+    },
+    "q2": {
+      "query_text": "close up of classical dancers practicing at the barre",
+      "top_hits": [
+        {
+          "rank": 1,
+          "row_id": 43,
+          "pts": 116130,
+          "pts_time": 193.55,
+          "timestamp_human": "00:03:13.550",
+          "score": 0.07481898367404938,
+          "thumbnail_path": "thumbs/43.jpg"
+        },
+        {
+          "rank": 2,
+          "row_id": 58,
+          "pts": 156630,
+          "pts_time": 261.05,
+          "timestamp_human": "00:04:21.050",
+          "score": 0.07182197272777557,
+          "thumbnail_path": "thumbs/58.jpg"
+        },
+        {
+          "rank": 3,
+          "row_id": 37,
+          "pts": 99930,
+          "pts_time": 166.55,
+          "timestamp_human": "00:02:46.550",
+          "score": 0.06998657435178757,
+          "thumbnail_path": "thumbs/37.jpg"
+        },
+        {
+          "rank": 4,
+          "row_id": 46,
+          "pts": 124230,
+          "pts_time": 207.05,
+          "timestamp_human": "00:03:27.050",
+          "score": 0.06754329055547714,
+          "thumbnail_path": "thumbs/46.jpg"
+        },
+        {
+          "rank": 5,
+          "row_id": 33,
+          "pts": 89130,
+          "pts_time": 148.55,
+          "timestamp_human": "00:02:28.550",
+          "score": 0.06496844440698624,
+          "thumbnail_path": "thumbs/33.jpg"
+        }
+      ]
+    }
+  },
+  "acceptance_criteria_matrix": {
+    "AC-01": {
+      "criterion": "Authentic pinned model/processor assets, GemmaTokenizer lowercasing, attention mask, pooling, behavioral suite",
+      "verdict": "PASS",
+      "evidence": "6 assets verified, processor digest 81f84194..., behavioral test suite 182 passed in experiments/persistent_local_index/tests/"
+    },
+    "AC-02": {
+      "criterion": "Single authorized source, sampling, vectors.f32, PTS/timebase",
+      "verdict": "PASS",
+      "evidence": "/Users/yusuf/Movies/kolaj-1-uzun.mp4 (841,521,389 bytes, SHA-256 3834a376...), 59 samples, 181,248 bytes vectors.f32, timebase 1/600, integer PTS"
+    },
+    "AC-03": {
+      "criterion": "Process exit, generation persistence in SQLite and vectors.f32",
+      "verdict": "PASS",
+      "evidence": "Process exited cleanly, SQLite index.sqlite (57,344 bytes) and vectors.f32 (181,248 bytes) persisted under index/generations/83d78495.../"
+    },
+    "AC-04": {
+      "criterion": "Fresh process query-local without video decode/re-embedding, ranked POINTs, model space isolation",
+      "verdict": "PASS",
+      "evidence": "query-local executed from new Python process without --source; search.py takes only text embedder; space ID 30d4979b... verified"
+    },
+    "AC-05": {
+      "criterion": "Known-moment semantic sanity (dance studio, classical dancers), visual evidence, bounded OOD contrast",
+      "verdict": "PASS",
+      "evidence": "alpha-known-moment-receipt-20261114.json records genuine studio moments at ranks 3, 5, 7, 8, 9, 10; spurious rank 1 candidly reported"
+    },
+    "AC-06": {
+      "criterion": "Fail-closed negative paths (tampered auth, expired auth, missing tokenizer.model, corrupted db, unauthorized network)",
+      "verdict": "PASS",
+      "evidence": "4 auth refusal tests pass in test_a05_known_moments_and_pts.py; missing tokenizer.model fails closed; network isolation audit confirms 0 socket calls"
+    },
+    "AC-07": {
+      "criterion": "Owner operability, minimal Mac CLI runbook, receipts, and handoff",
+      "verdict": "PASS",
+      "evidence": "Minimal 6-step Mac CLI runbook provided; receipts in docs/receipts/; immutable candidate commit SHA recorded"
+    }
+  },
+  "deferred_commitments_audit": {
+    "D01": {
+      "name": "SigLIP2 SO400M authentic implementation/verification",
+      "status": "DEFERRED_COMMITTED",
+      "implementation_present": false,
+      "gate_promoted": false
+    },
+    "D02": {
+      "name": "ADR-0002 3-way benchmark (V1 Base vs SigLIP2 Base vs SO400M)",
+      "status": "DEFERRED_COMMITTED",
+      "implementation_present": false,
+      "gate_promoted": false
+    },
+    "D03": {
+      "name": "Gate-0 formal diagnostic experiment and human relevance assessment",
+      "status": "DEFERRED_COMMITTED",
+      "implementation_present": false,
+      "gate_promoted": false
+    },
+    "D04": {
+      "name": "Gate-2 real scale, restart, failure/recovery performance studies, queue optimization",
+      "status": "DEFERRED_COMMITTED",
+      "implementation_present": false,
+      "gate_promoted": false
+    },
+    "D05": {
+      "name": "Multi-source and full-archive rollout / scalable inventory",
+      "status": "DEFERRED_COMMITTED",
+      "implementation_present": false,
+      "gate_promoted": false
+    },
+    "D06": {
+      "name": "Gate-3 source-native interval refinement to exact edit cut boundaries",
+      "status": "DEFERRED_COMMITTED",
+      "implementation_present": false,
+      "gate_promoted": false
+    },
+    "D07": {
+      "name": "Render/export and technical/editorial QC pipeline",
+      "status": "DEFERRED_COMMITTED",
+      "implementation_present": false,
+      "gate_promoted": false
+    },
+    "D08": {
+      "name": "CodeScene legacy 17-file/23-finding maintainability debt",
+      "status": "DEFERRED_COMMITTED",
+      "implementation_present": false,
+      "gate_promoted": false
+    },
+    "D09": {
+      "name": "Existing historical/draft PR and portfolio cleanup",
+      "status": "DEFERRED_COMMITTED",
+      "implementation_present": false,
+      "gate_promoted": false
+    }
+  },
+  "suggestions_audit": {
+    "S01": {
+      "name": "Standalone desktop/browser UI",
+      "status": "SUGGESTED_NOT_APPROVED",
+      "implemented": false
+    },
+    "S02": {
+      "name": "Visual query by example image",
+      "status": "SUGGESTED_NOT_APPROVED",
+      "implemented": false
+    },
+    "S03": {
+      "name": "Cloud/distributed vector database",
+      "status": "SUGGESTED_NOT_APPROVED",
+      "implemented": false
+    },
+    "S04": {
+      "name": "Additional model families beyond accepted ADR profiles",
+      "status": "SUGGESTED_NOT_APPROVED",
+      "implemented": false
+    }
+  },
+  "verifier_outcomes": {
+    "workspace_verifier": {
+      "command": "bash scripts/verify-workspace.sh --feature-worktree",
+      "exit_code": 0,
+      "verdict": "PASS",
+      "passed_checks": 43,
+      "skipped_checks": 1,
+      "skipped_detail": "reference-pack source/map integrity: SKIPPED / NOT_OBSERVED (external reference sources unavailable in isolated worktree)"
+    },
+    "atlas_verifier": {
+      "command": "PYTHONPATH=src python3 scripts/verify-remaining-work-atlas.py",
+      "exit_code": 0,
+      "verdict": "PASS"
+    },
+    "network_isolation_audit": {
+      "verdict": "PASS",
+      "observed_socket_calls": 0
+    },
+    "test_suite": {
+      "tests_vip_fvs": "1545 passed, 1 xfailed in 21.90s",
+      "tests_persistent_local_index": "353 passed, 10 skipped in 29.92s",
+      "targeted_regression_suite": "273 passed, 0 failed in 35.17s"
+    }
+  },
+  "non_claims": [
+    "Does not claim that top-ranked hits represent perfect zero-shot precision without false positives",
+    "Does not claim frame-accurate edit boundaries or sub-second cut ranges (instantaneous POINTs only)",
+    "Does not claim multi-video or archive-scale indexing generalization",
+    "Does not claim SO400M support or general Gate B migration",
+    "Does not authorize production export, rendering, cloud inference, or network access",
+    "Does not claim that Gate 0, Gate 1, Gate 2, Gate 3, or Gate B are promoted",
+    "Does not waive any safety, authorization, or source immutability constraints"
+  ]
+}
