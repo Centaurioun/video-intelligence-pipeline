@@ -1,5 +1,8 @@
 # Project Reading Order
 
+> **2026-11-14 — CURRENT OWNER ALPHA FEATURE FREEZE:** New/optional product features are paused until the single-real-video, offline SigLIP2 Base indexing/query alpha is accepted. Read [Owner alpha release scope](project/13_2026-11-14_OWNER_ALPHA_FEATURE_FREEZE.md) and [ordered MUST/deferred/suggested ledger](project/14_2026-11-14_ALPHA_MUST_DO_AND_BACKLOG.md) before dispatching work. This priority freeze does not override Gate/operation authorization or permit model/media operations.
+
+
 This workspace intentionally separates current project state, architecture/specification,
 repository process contracts, historical design/evidence context, curated references,
 and complete external source trees.
