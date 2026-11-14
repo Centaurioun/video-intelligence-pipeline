@@ -104,3 +104,6 @@ NEXT_OWNER_DECISION:
 ```
 
 **Do not label alpha `ACCEPTED` while a MUST criterion lacks actual evidence or an authorization remains blocked.**
+## F. Owner ratification for alternatives and suggestions (2026-11-14)
+
+The Owner accepts the **inclusion, categorization and documentation** of all suggestions and alternative approaches in this ledger and the accompanying scope-freeze decision. This is an approval of planning recommendations, **not** an instruction to build S01–S04, and **not** automatic promotion of `SUGGESTED_NOT_APPROVED` to `DEFERRED_COMMITTED`. A suggestion remains unapproved **for feature implementation** unless the Owner later issues a distinct post-alpha feature decision. The Owner reaffirms that none may interrupt or delay `A00`–`A06`. Only causally proven alpha MUST fixes, within separately applicable execution authority, may be added to this campaign. Antigravity is to review and propose an execution plan first, with no automatic BUILD launch.
