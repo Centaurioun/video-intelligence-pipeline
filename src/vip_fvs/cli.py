@@ -953,12 +953,21 @@ def _product_runtime(args: Any, *, index_operation: bool) -> Any:
             # Establish the authorized bytes before any model/runtime access.
             # The coordinator receives this exact verified object and must not
             # recapture the mutable source locator after runtime construction.
-            args._preverified_source_snapshot = snapshot_store.capture(
+            existing_snapshot = snapshot_store.find_verified_snapshot(
                 Path(args.source).expanduser().absolute(),
                 expected_sha256=owner_authorization.source_sha256,
                 authorization_id=str(owner_authorization.authorization_id),
                 source_revision_id=owner_authorization.source_revision_id,
             )
+            if existing_snapshot is not None:
+                args._preverified_source_snapshot = existing_snapshot
+            else:
+                args._preverified_source_snapshot = snapshot_store.capture(
+                    Path(args.source).expanduser().absolute(),
+                    expected_sha256=owner_authorization.source_sha256,
+                    authorization_id=str(owner_authorization.authorization_id),
+                    source_revision_id=owner_authorization.source_revision_id,
+                )
         except (OSError, ValueError, PilotAuthorizationError) as exc:
             raise ValueError(f"INDEX_LOCAL_AUTHORIZATION_INVALID:{exc}") from exc
     elif owner_authorization is not None:

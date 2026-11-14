@@ -203,6 +203,13 @@ def index_local_source(
                                     max_store_bytes=max_store_bytes)
         snapshot = preverified_snapshot
         if snapshot is None:
+            snapshot = store.find_verified_snapshot(
+                source_path,
+                expected_sha256=pilot_authorization.source_sha256,
+                authorization_id=str(pilot_authorization.authorization_id),
+                source_revision_id=pilot_authorization.source_revision_id,
+            )
+        if snapshot is None:
             snapshot = store.capture(source_path, expected_sha256=pilot_authorization.source_sha256,
                                      authorization_id=str(pilot_authorization.authorization_id),
                                      source_revision_id=pilot_authorization.source_revision_id)

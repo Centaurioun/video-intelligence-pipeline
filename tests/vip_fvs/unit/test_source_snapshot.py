@@ -61,6 +61,35 @@ def test_load_verified_snapshot_reuses_existing_object_without_copy(tmp_path: Pa
     assert reused.snapshot_path == original.snapshot_path
 
 
+def test_find_verified_snapshot_reuses_existing_without_copy(tmp_path: Path) -> None:
+    source = tmp_path / "source.bin"
+    source.write_bytes(b"synthetic-source-bytes")
+    store = SourceSnapshotStore(
+        tmp_path / "private-store", max_source_bytes=128, max_store_bytes=8192
+    )
+    original = store.capture(
+        source,
+        expected_sha256=hashlib.sha256(source.read_bytes()).hexdigest(),
+        authorization_id="auth:test-find",
+        source_revision_id="revision-find",
+    )
+    found = store.find_verified_snapshot(
+        source,
+        expected_sha256=hashlib.sha256(source.read_bytes()).hexdigest(),
+        authorization_id="auth:test-find",
+        source_revision_id="revision-find",
+    )
+    assert found == original
+    # Mismatch returns None without error
+    not_found = store.find_verified_snapshot(
+        source,
+        expected_sha256=hashlib.sha256(source.read_bytes()).hexdigest(),
+        authorization_id="auth:other-id",
+        source_revision_id="revision-find",
+    )
+    assert not_found is None
+
+
 @pytest.mark.parametrize(("field", "value"), [
     ("schema_version", 2),
     ("schema_version", True),
