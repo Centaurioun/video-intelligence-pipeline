@@ -14,7 +14,12 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable, Mapping
 
-from .model_space import PROCESSOR_ASSETS, digest_processor_assets
+from .model_space import (
+    PROCESSOR_ASSETS,
+    SIGLIP2_BASE_PROCESSOR_ASSETS,
+    V1_PROCESSOR_ASSETS,
+    digest_processor_assets,
+)
 
 _SHA256 = re.compile(r"^[0-9a-f]{64}$")
 _REVISION = re.compile(r"^[0-9a-f]{40}$")
@@ -32,6 +37,7 @@ class LocalModelSpec:
     device: str = "cpu"
     offline_only: bool = True
     weights_name: str = "model.safetensors"
+    processor_assets: tuple[str, ...] | None = None
 
 
 @dataclass(frozen=True)
@@ -128,7 +134,10 @@ def validate_local_model(spec: LocalModelSpec) -> tuple[str, str, str]:
     if observed_weights != spec.weights_sha256:
         raise ValueError("MODEL_WEIGHTS_DIGEST_MISMATCH")
     try:
-        observed_processor = digest_processor_assets(root)
+        if spec.processor_assets is not None:
+            observed_processor = digest_processor_assets(root, asset_names=spec.processor_assets)
+        else:
+            observed_processor = digest_processor_assets(root)
     except ValueError as exc:
         raise ValueError(str(exc).replace("PROCESSOR_ASSET_MISSING", "MODEL_PROCESSOR_ASSET_MISSING", 1)) from exc
     if observed_processor != spec.processor_digest:
@@ -293,6 +302,9 @@ open_model = open_local_model
 __all__ = [
     "LocalModelHandle",
     "LocalModelSpec",
+    "PROCESSOR_ASSETS",
+    "SIGLIP2_BASE_PROCESSOR_ASSETS",
+    "V1_PROCESSOR_ASSETS",
     "open_local_model",
     "open_model",
     "load_local_model",

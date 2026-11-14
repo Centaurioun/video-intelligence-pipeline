@@ -21,7 +21,7 @@
   "authorization_id": "pilot-auth-siglip2-base-alpha-20261114-01",
   "source_revision_id": "real-source-acceptance:kolaj-1-uzun:3834a376ecdb0358",
   "query_digest": "432c54d25d964e15b80f2c79d93df73d0682530eaaed2986096abd9be7def71d",
-  "semantic_space_id": "4af8b6c5c403ba54540f4923a170f7dbbabb871280cea7e5321f3b321fe864d2",
+  "semantic_space_id": "30d4979b100c6aca2251b37bca9e535bb854a1ab1cc586586f73b44f12e81cf3",
   "model_identity": "google/siglip2-base-patch16-224",
   "index_digest": "4e780dd8cea546b22db1b6ab26dc62eb6b529348864e512da4e7273d0ff31d9c",
   "local_only": true,
@@ -30,5 +30,5 @@
   "selected_stream_index": 0,
   "policy_digest": "7c83f0ac9c6b88fcf15e16219649731b8291db0fb6e7722db0cafd406f0ecc3d",
   "scope_digest": "49058525f1c1144c09e4dc0fe47f4ba78a8ebb38308dab6cc273451a5c9cfd56",
-  "record_digest": "a0a5cc100f27b078cd6d0e6e4fbe2287a5c47ff7bc360266b993cf35565ea7a8"
+  "record_digest": "93a526ac66d64021b77bff9c5d1928a905d4cb1d984ce94b019559002e94e8a8"
 }

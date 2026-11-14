@@ -459,3 +459,62 @@ def test_cli_manifest_mirror_tracks_sqlite_after_index(synthetic_media, tmp_path
     rows, _ = read_committed_counts(conn)
     conn.close()
     assert load_manifest(generation.manifest)["committed_rows"] == rows
+
+
+def test_cli_index_and_query_with_siglip2_base_assets(synthetic_media, tmp_path, capsys):
+    import hashlib
+    from persistent_local_index.model_space import SIGLIP2_BASE_PROCESSOR_ASSETS
+
+    model_root = tmp_path / "siglip2_base_model"
+    model_root.mkdir(parents=True, exist_ok=True)
+    weights = b"fake-siglip2-base-weights-content"
+    (model_root / "model.safetensors").write_bytes(weights)
+    weights_sha256 = hashlib.sha256(weights).hexdigest()
+    (model_root / "revision.txt").write_text("75de2d55ec2d0b4efc50b3e9ad70dba96a7b2fa2\n", encoding="utf-8")
+    for name in SIGLIP2_BASE_PROCESSOR_ASSETS:
+        (model_root / name).write_text(f'{{"asset": "{name}"}}\n', encoding="utf-8")
+
+    index_root = tmp_path / "siglip2_idx"
+
+    # Index
+    exit_code_idx = main([
+        "index",
+        "--input", str(synthetic_media),
+        "--index-root", str(index_root),
+        "--model-root", str(model_root),
+        "--weights-sha256", weights_sha256,
+        "--model-identity", "google/siglip2-base-patch16-224",
+        "--model-revision", "75de2d55ec2d0b4efc50b3e9ad70dba96a7b2fa2",
+        "--device", "cpu",
+        "--fake-embedder",
+    ])
+    assert exit_code_idx == 0
+    idx_payload = json.loads(capsys.readouterr().out)
+    assert idx_payload["ok"] is True
+    assert idx_payload["indexed"] == 2
+
+    # Verify manifest text_preprocessing_contract is authentic
+    manifest_files = list(index_root.glob("generations/*/manifest.json"))
+    assert len(manifest_files) == 1
+    manifest_data = json.loads(manifest_files[0].read_text(encoding="utf-8"))
+    assert manifest_data["space"]["text_preprocessing_contract"] == "siglip2-base-224:text-authentic:v1"
+
+    # Query
+    exit_code_qry = main([
+        "query",
+        "--index-root", str(index_root),
+        "--model-root", str(model_root),
+        "--weights-sha256", weights_sha256,
+        "--model-identity", "google/siglip2-base-patch16-224",
+        "--model-revision", "75de2d55ec2d0b4efc50b3e9ad70dba96a7b2fa2",
+        "--query", "a blue scene",
+        "--top-k", "3",
+        "--device", "cpu",
+        "--fake-embedder",
+    ])
+    assert exit_code_qry == 0
+    qry_payload = json.loads(capsys.readouterr().out)
+    assert qry_payload["ok"] is True
+    assert "a blue scene" in qry_payload["queries"]
+    assert len(qry_payload["queries"]["a blue scene"]["hits"]) > 0
+

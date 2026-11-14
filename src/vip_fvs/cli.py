@@ -604,6 +604,10 @@ def _parser() -> argparse.ArgumentParser:
     query_local.add_argument("--fake-embedder", action="store_true", help="use deterministic test embeddings")
     query_local.add_argument("--model-profile-json", default=None,
                              help="closed profile identity for an explicitly fake synthetic query")
+    query_local.add_argument("--pilot-authorization", default=None,
+                             help="exact owner authorization artifact")
+    query_local.add_argument("--output-root", default=None,
+                             help="authorization-bound local output root")
     query_local.add_argument("--model-root", default=None)
     query_local.add_argument("--model-identity", default=None)
     query_local.add_argument("--model-revision", default=None)
@@ -876,8 +880,38 @@ def _product_runtime(args: Any, *, index_operation: bool) -> Any:
             raise ValueError("EXPLICIT_FAKE_RUNTIME_REQUIRED")
         return runtime, None
 
-    required = dict(real_values)
     owner_authorization = None
+    if authorization:
+        from .pilot_authorization import (
+            PilotAuthorizationError,
+            _same_path,
+            require_snapshot_lifecycle,
+        )
+        from .coordinator import load_index_local_authorization
+        try:
+            owner_authorization = load_index_local_authorization(Path(authorization))
+        except (OSError, ValueError, PilotAuthorizationError) as exc:
+            raise ValueError(f"INDEX_LOCAL_AUTHORIZATION_INVALID:{exc}") from exc
+
+        # Populate omitted model contract parameters from the authorization record:
+        if not args.model_root and getattr(owner_authorization, "model_root", None):
+            args.model_root = str(owner_authorization.model_root)
+        if not args.model_identity and getattr(owner_authorization, "model_identity", None):
+            args.model_identity = owner_authorization.model_identity
+        if not args.model_revision and getattr(owner_authorization, "model_revision", None):
+            args.model_revision = owner_authorization.model_revision
+        if not args.weights_sha256 and getattr(owner_authorization, "weights_sha256", None):
+            args.weights_sha256 = owner_authorization.weights_sha256
+        if not output_root and getattr(owner_authorization, "output_root", None):
+            args.output_root = str(owner_authorization.output_root)
+            output_root = args.output_root
+
+        real_values["--model-root"] = args.model_root
+        real_values["--model-identity"] = args.model_identity
+        real_values["--model-revision"] = args.model_revision
+        real_values["--weights-sha256"] = args.weights_sha256
+
+    required = dict(real_values)
     if index_operation:
         required.update({
             "--pilot-authorization": authorization,
@@ -895,10 +929,8 @@ def _product_runtime(args: Any, *, index_operation: bool) -> Any:
     if index_operation:
         # Validate the source-use envelope before opening the model runtime.
         from .pilot_authorization import PilotAuthorizationError
-        from .coordinator import (load_index_local_authorization,
-                                  require_index_local_authorization)
+        from .coordinator import require_index_local_authorization
         try:
-            owner_authorization = load_index_local_authorization(Path(authorization))
             require_index_local_authorization(
                 owner_authorization, source_path=Path(args.source),
                 model_contract=model_contract, index_root=Path(args.index_root),
@@ -929,6 +961,26 @@ def _product_runtime(args: Any, *, index_operation: bool) -> Any:
             )
         except (OSError, ValueError, PilotAuthorizationError) as exc:
             raise ValueError(f"INDEX_LOCAL_AUTHORIZATION_INVALID:{exc}") from exc
+    elif owner_authorization is not None:
+        from .pilot_authorization import (
+            PilotAuthorizationError,
+            _same_path,
+            require_snapshot_lifecycle,
+        )
+        try:
+            require_snapshot_lifecycle(owner_authorization, required_stages={"query"})
+            if getattr(args, "index_root", None) and not _same_path(owner_authorization.index_root, Path(args.index_root)):
+                raise ValueError("PILOT_AUTHORIZATION_INDEX_ROOT_MISMATCH")
+            if output_root and not _same_path(owner_authorization.output_root, Path(output_root)):
+                raise ValueError("PILOT_AUTHORIZATION_OUTPUT_ROOT_MISMATCH")
+            if not _same_path(owner_authorization.model_root, model_contract.model_root):
+                raise ValueError("PILOT_AUTHORIZATION_MODEL_ROOT_MISMATCH")
+            if model_contract.model_revision != owner_authorization.model_revision:
+                raise ValueError("PILOT_AUTHORIZATION_MODEL_REVISION_MISMATCH")
+            if model_contract.weights_sha256 != owner_authorization.weights_sha256:
+                raise ValueError("PILOT_AUTHORIZATION_WEIGHTS_DIGEST_MISMATCH")
+        except (OSError, ValueError, PilotAuthorizationError) as exc:
+            raise ValueError(f"INDEX_LOCAL_AUTHORIZATION_INVALID:{exc}") from exc
 
     runtime = _real_runtime(args)
     if runtime.fake:
@@ -945,26 +997,56 @@ def _validate_real_model_space(args: Any) -> tuple[Any, Any]:
     """Validate on-disk model weights, processor assets, and revision before load."""
     from persistent_local_index.local_model import LocalModelSpec, validate_local_model
     from persistent_local_index.model_space import (
-        EMBEDDING_DIM, EMBEDDING_DTYPE, TEXT_PREPROCESSING_CONTRACT,
-        SemanticSpace, digest_image_preprocessing_assets, digest_processor_assets,
+        EMBEDDING_DIM,
+        EMBEDDING_DTYPE,
+        SIGLIP2_BASE_PROCESSOR_ASSETS,
+        TEXT_PREPROCESSING_CONTRACT,
+        SemanticSpace,
+        digest_image_preprocessing_assets,
+        digest_processor_assets,
+    )
+    from persistent_local_index.siglip2_native import (
+        AUTHENTIC_TEXT_CONTRACT,
+        PINNED_SIGLIP2_BASE_WEIGHTS_SHA256,
     )
 
     root = Path(args.model_root).resolve(strict=False)
     if not root.is_dir():
         raise ValueError("MODEL_ROOT_NOT_FOUND")
+
+    is_siglip2 = (
+        getattr(args, "model_identity", None) == "google/siglip2-base-patch16-224"
+        or getattr(args, "weights_sha256", None) == PINNED_SIGLIP2_BASE_WEIGHTS_SHA256
+        or (root / "tokenizer.model").is_file()
+    )
+
+    processor_assets = SIGLIP2_BASE_PROCESSOR_ASSETS if is_siglip2 else None
     try:
-        processor_digest = digest_processor_assets(root)
+        if processor_assets is not None:
+            processor_digest = digest_processor_assets(root, asset_names=processor_assets)
+        else:
+            processor_digest = digest_processor_assets(root)
     except ValueError as exc:
         raise ValueError(str(exc).replace("PROCESSOR_ASSET_MISSING", "MODEL_PROCESSOR_ASSET_MISSING", 1)) from exc
-    spec = LocalModelSpec(root, args.weights_sha256, processor_digest, args.model_revision, device=args.device)
+
+    spec = LocalModelSpec(
+        root,
+        args.weights_sha256,
+        processor_digest,
+        args.model_revision,
+        device=args.device,
+        processor_assets=processor_assets,
+    )
     validate_local_model(spec)
+
+    text_contract = AUTHENTIC_TEXT_CONTRACT if is_siglip2 else TEXT_PREPROCESSING_CONTRACT
     space = SemanticSpace(
         args.model_identity,
         args.model_revision,
         args.weights_sha256,
         processor_digest,
         digest_image_preprocessing_assets(root),
-        TEXT_PREPROCESSING_CONTRACT,
+        text_contract,
         EMBEDDING_DIM,
         EMBEDDING_DTYPE,
         "l2",
@@ -1517,19 +1599,59 @@ def main(argv: Sequence[str] | None = None) -> int:
             def runtime_factory():
                 from persistent_local_index.embedding import embed_images, embed_texts, load_session
                 from persistent_local_index.local_model import LocalModelSpec, open_local_model
-                from persistent_local_index.model_space import SemanticSpace, TEXT_PREPROCESSING_CONTRACT, EMBEDDING_DIM, EMBEDDING_DTYPE, digest_processor_assets, digest_image_preprocessing_assets
+                from persistent_local_index.model_space import (
+                    EMBEDDING_DIM,
+                    EMBEDDING_DTYPE,
+                    SIGLIP2_BASE_PROCESSOR_ASSETS,
+                    TEXT_PREPROCESSING_CONTRACT,
+                    SemanticSpace,
+                    digest_image_preprocessing_assets,
+                    digest_processor_assets,
+                )
+                from persistent_local_index.siglip2_native import (
+                    AUTHENTIC_TEXT_CONTRACT,
+                    PINNED_SIGLIP2_BASE_WEIGHTS_SHA256,
+                )
                 root = Path(args.model_root).resolve()
-                processor_digest = digest_processor_assets(root)
-                spec = LocalModelSpec(root, args.weights_sha256, processor_digest, args.model_revision, device=args.device)
+                is_siglip2 = (
+                    getattr(args, "model_identity", None) == "google/siglip2-base-patch16-224"
+                    or getattr(args, "weights_sha256", None) == PINNED_SIGLIP2_BASE_WEIGHTS_SHA256
+                    or (root / "tokenizer.model").is_file()
+                )
+                processor_assets = SIGLIP2_BASE_PROCESSOR_ASSETS if is_siglip2 else None
+                if processor_assets is not None:
+                    processor_digest = digest_processor_assets(root, asset_names=processor_assets)
+                else:
+                    processor_digest = digest_processor_assets(root)
+                spec = LocalModelSpec(
+                    root,
+                    args.weights_sha256,
+                    processor_digest,
+                    args.model_revision,
+                    device=args.device,
+                    processor_assets=processor_assets,
+                )
                 handle = open_local_model(spec, loader=lambda checked_root, checked_device: load_session(checked_root, args.weights_sha256, device=checked_device))
                 session = handle.runtime
-                space = SemanticSpace(args.model_identity, args.model_revision, args.weights_sha256,
-                                      processor_digest, digest_image_preprocessing_assets(root),
-                                      TEXT_PREPROCESSING_CONTRACT, EMBEDDING_DIM, EMBEDDING_DTYPE, "l2")
+                text_contract = AUTHENTIC_TEXT_CONTRACT if is_siglip2 else TEXT_PREPROCESSING_CONTRACT
+                space = SemanticSpace(
+                    args.model_identity,
+                    args.model_revision,
+                    args.weights_sha256,
+                    processor_digest,
+                    digest_image_preprocessing_assets(root),
+                    text_contract,
+                    EMBEDDING_DIM,
+                    EMBEDDING_DTYPE,
+                    "l2",
+                )
                 from .local_semantic import checked_runtime
-                return checked_runtime(image_embedder=lambda paths: embed_images(session, paths),
-                                       text_embedder=lambda texts: embed_texts(session, texts),
-                                       semantic_space=space, runtime_identity=args.model_identity)
+                return checked_runtime(
+                    image_embedder=lambda paths: embed_images(session, paths),
+                    text_embedder=lambda texts: embed_texts(session, texts),
+                    semantic_space=space,
+                    runtime_identity=args.model_identity,
+                )
             model_contract = SimpleNamespace(model_root=Path(args.model_root).resolve(), model_revision=args.model_revision, weights_sha256=args.weights_sha256)
             local_config = SimpleNamespace(runtime_factory=runtime_factory, model_contract=model_contract)
         preflight_kwargs = ({"synthetic_preflight": synthetic_preflight,

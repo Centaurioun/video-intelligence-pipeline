@@ -303,3 +303,86 @@ def test_load_session_moves_model_to_requested_device(monkeypatch, tmp_path: Pat
 def test_load_session_rejects_relative_model_root():
     with pytest.raises(ValueError, match="MODEL_PATH_MUST_BE_ABSOLUTE"):
         load_session(Path("relative/model"), "0" * 64, device="cpu")
+
+
+# --- authentic siglip2 integration tests ------------------------------------
+
+
+def test_load_session_loads_authentic_siglip2():
+    from persistent_local_index.siglip2_native import (
+        PINNED_SIGLIP2_BASE_ROOT,
+        PINNED_SIGLIP2_BASE_WEIGHTS_SHA256,
+        AuthenticSiglip2Session,
+    )
+
+    if not PINNED_SIGLIP2_BASE_ROOT.is_dir():
+        pytest.skip("Pinned SigLIP2 Base checkpoint not found")
+
+    session = load_session(
+        PINNED_SIGLIP2_BASE_ROOT,
+        PINNED_SIGLIP2_BASE_WEIGHTS_SHA256,
+        device="cpu",
+    )
+    assert isinstance(session, AuthenticSiglip2Session)
+    assert session.authentic is True
+    assert session.dimension == 768
+
+
+def test_embed_texts_and_images_via_authentic_session(tmp_path: Path):
+    from PIL import Image
+    from persistent_local_index.siglip2_native import (
+        PINNED_SIGLIP2_BASE_ROOT,
+        PINNED_SIGLIP2_BASE_WEIGHTS_SHA256,
+    )
+
+    if not PINNED_SIGLIP2_BASE_ROOT.is_dir():
+        pytest.skip("Pinned SigLIP2 Base checkpoint not found")
+
+    session = load_session(
+        PINNED_SIGLIP2_BASE_ROOT,
+        PINNED_SIGLIP2_BASE_WEIGHTS_SHA256,
+        device="cpu",
+    )
+
+    # Test embed_texts with case invariance
+    txt_out = embed_texts(session, ["A photo of a dog", "a photo of a dog"])
+    assert txt_out.shape == (2, 768)
+    assert txt_out.dtype == np.float32
+    np.testing.assert_allclose(txt_out[0], txt_out[1], atol=1e-5)
+    np.testing.assert_allclose(np.linalg.norm(txt_out, axis=1), [1.0, 1.0], atol=1e-5)
+
+    # Test embed_images
+    img1 = tmp_path / "img1.png"
+    img2 = tmp_path / "img2.png"
+    Image.new("RGB", (224, 224), (200, 50, 50)).save(img1)
+    Image.new("RGB", (224, 224), (50, 50, 200)).save(img2)
+
+    img_out = embed_images(session, [img1, img2], batch_size=2)
+    assert img_out.shape == (2, 768)
+    assert img_out.dtype == np.float32
+    np.testing.assert_allclose(np.linalg.norm(img_out, axis=1), [1.0, 1.0], atol=1e-5)
+
+
+def test_load_session_with_explicit_siglip2_profile():
+    from persistent_local_index.siglip2_native import (
+        PINNED_SIGLIP2_BASE_ROOT,
+        PINNED_SIGLIP2_BASE_WEIGHTS_SHA256,
+        AuthenticSiglip2Session,
+        build_authentic_siglip2_base_profile,
+    )
+
+    if not PINNED_SIGLIP2_BASE_ROOT.is_dir():
+        pytest.skip("Pinned SigLIP2 Base checkpoint not found")
+
+    profile = build_authentic_siglip2_base_profile(
+        PINNED_SIGLIP2_BASE_ROOT, device_backend="pytorch-cpu"
+    )
+    session = load_session(
+        PINNED_SIGLIP2_BASE_ROOT,
+        PINNED_SIGLIP2_BASE_WEIGHTS_SHA256,
+        device="cpu",
+        profile=profile,
+    )
+    assert isinstance(session, AuthenticSiglip2Session)
+    assert session.profile == profile
+

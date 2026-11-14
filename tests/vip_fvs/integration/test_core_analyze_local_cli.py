@@ -316,9 +316,9 @@ def _install_real_mode_guards(monkeypatch, source_path: Path, model_root: Path):
 
     orig_digest_proc = model_space_mod.digest_processor_assets
 
-    def spied_digest_proc(root):
+    def spied_digest_proc(root, *args, **kwargs):
         events["model_asset_digest_calls"] += 1
-        return orig_digest_proc(root)
+        return orig_digest_proc(root, *args, **kwargs)
 
     monkeypatch.setattr(model_space_mod, "digest_processor_assets", spied_digest_proc)
 

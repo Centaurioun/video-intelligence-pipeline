@@ -144,3 +144,85 @@ def test_missing_weights_fails_closed_before_runtime(monkeypatch, tmp_path: Path
             expected_revision="rev-local-1", device="cpu", offline=True,
         )
     assert calls == []
+
+
+def _siglip2_base_bundle(
+    root: Path,
+    *,
+    revision: str = "75de2d55ec2d0b4efc50b3e9ad70dba96a7b2fa2",
+    weights: bytes = b"weights-siglip2-base",
+) -> tuple[Path, str, str]:
+    root.mkdir(parents=True)
+    for name in local_model.SIGLIP2_BASE_PROCESSOR_ASSETS:
+        (root / name).write_bytes(("asset:" + name).encode())
+    (root / "revision.txt").write_text(revision, encoding="utf-8")
+    (root / "model.safetensors").write_bytes(weights)
+    weights_digest = hashlib.sha256(weights).hexdigest()
+    proc_digest = local_model.digest_processor_assets(
+        root, asset_names=local_model.SIGLIP2_BASE_PROCESSOR_ASSETS
+    )
+    return root, weights_digest, proc_digest
+
+
+def test_validate_local_model_siglip2_base_assets(tmp_path: Path):
+    root, weights_digest, proc_digest = _siglip2_base_bundle(tmp_path / "model")
+    spec = local_model.LocalModelSpec(
+        model_root=root.resolve(),
+        weights_sha256=weights_digest,
+        processor_digest=proc_digest,
+        frozen_revision="75de2d55ec2d0b4efc50b3e9ad70dba96a7b2fa2",
+        processor_assets=local_model.SIGLIP2_BASE_PROCESSOR_ASSETS,
+    )
+    observed = local_model.validate_local_model(spec)
+    assert observed == (weights_digest, proc_digest, "75de2d55ec2d0b4efc50b3e9ad70dba96a7b2fa2")
+
+
+def test_validate_local_model_missing_tokenizer_model_fails_closed(tmp_path: Path):
+    root, weights_digest, proc_digest = _siglip2_base_bundle(tmp_path / "model")
+    (root / "tokenizer.model").unlink()
+    spec = local_model.LocalModelSpec(
+        model_root=root.resolve(),
+        weights_sha256=weights_digest,
+        processor_digest=proc_digest,
+        frozen_revision="75de2d55ec2d0b4efc50b3e9ad70dba96a7b2fa2",
+        processor_assets=local_model.SIGLIP2_BASE_PROCESSOR_ASSETS,
+    )
+    with pytest.raises(ValueError, match="MODEL_PROCESSOR_ASSET_MISSING:tokenizer.model"):
+        local_model.validate_local_model(spec)
+
+
+def test_open_local_model_siglip2_base(tmp_path: Path):
+    root, weights_digest, proc_digest = _siglip2_base_bundle(tmp_path / "model")
+    spec = local_model.LocalModelSpec(
+        model_root=root.resolve(),
+        weights_sha256=weights_digest,
+        processor_digest=proc_digest,
+        frozen_revision="75de2d55ec2d0b4efc50b3e9ad70dba96a7b2fa2",
+        processor_assets=local_model.SIGLIP2_BASE_PROCESSOR_ASSETS,
+    )
+    calls = []
+    handle = local_model.open_local_model(
+        spec,
+        loader=lambda path, dev: calls.append((path, dev)) or "runtime-stub",
+    )
+    assert handle.runtime == "runtime-stub"
+    assert handle.spec.processor_assets == local_model.SIGLIP2_BASE_PROCESSOR_ASSETS
+    assert len(calls) == 1
+
+
+def test_validate_local_model_on_real_checkpoint_if_present():
+    real_root = Path(
+        "/Users/yusuf/Library/Application Support/VideoIntelligencePipeline/models/siglip2-base-patch16-224/75de2d55ec2d0b4efc50b3e9ad70dba96a7b2fa2"
+    )
+    if real_root.is_dir():
+        spec = local_model.LocalModelSpec(
+            model_root=real_root,
+            weights_sha256="612923381c76ec5a9bed335d1c48827e3f2e506ac31b044b63b2031fadee6a0b",
+            processor_digest="81f8419440703cf4e84d4a4e32079c8a3cc756c6ba9aeec1faa1fa4222b09011",
+            frozen_revision="75de2d55ec2d0b4efc50b3e9ad70dba96a7b2fa2",
+            processor_assets=local_model.SIGLIP2_BASE_PROCESSOR_ASSETS,
+        )
+        observed = local_model.validate_local_model(spec)
+        assert observed[0] == "612923381c76ec5a9bed335d1c48827e3f2e506ac31b044b63b2031fadee6a0b"
+        assert observed[1] == "81f8419440703cf4e84d4a4e32079c8a3cc756c6ba9aeec1faa1fa4222b09011"
+        assert observed[2] == "75de2d55ec2d0b4efc50b3e9ad70dba96a7b2fa2"

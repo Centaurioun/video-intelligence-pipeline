@@ -20,7 +20,12 @@ import pytest
 
 from persistent_local_index.model_profile import ModelProfile
 from persistent_local_index.siglip2_native import (
+    AuthenticSiglip2Session,
+    PINNED_SIGLIP2_BASE_ROOT,
     Siglip2Session,
+    build_authentic_siglip2_base_profile,
+    load_authentic_siglip2,
+    open_authentic_siglip2_session,
     open_siglip2_session,
 )
 
@@ -484,3 +489,80 @@ def test_open_wrapper_reports_non_authentic_and_validates_width(tmp_path: Path):
     assert session.authentic is False
     assert session.encode_image_paths([Path("a.jpg")]).shape == (1, 768)
     assert session.encode_texts(["a", "b"]).shape == (2, 768)
+
+
+# --------------------------------------------------------------------------
+# Authentic Native Session Tests
+# --------------------------------------------------------------------------
+
+
+def test_open_authentic_session_success():
+    if not PINNED_SIGLIP2_BASE_ROOT.is_dir():
+        pytest.skip("Pinned SigLIP2 Base checkpoint not found")
+    session = open_authentic_siglip2_session(model_root=PINNED_SIGLIP2_BASE_ROOT, device="cpu")
+    assert isinstance(session, AuthenticSiglip2Session)
+    assert isinstance(session, Siglip2Session)
+    assert session.authentic is True
+    assert session.device == "cpu"
+    assert session.dimension == 768
+    assert session.profile.profile_id == "vip-v2-siglip2-base-224"
+    assert session.profile.text_preprocessing_contract == "siglip2-base-224:text-authentic:v1"
+
+    # Verify both interface methods
+    texts = session.encode_texts(["test authentic query"])
+    assert texts.shape == (1, 768)
+    assert session.embed_texts(["test authentic query"]).shape == (1, 768)
+
+
+def test_open_authentic_session_rejects_relative_root():
+    with pytest.raises(ValueError, match="SIGLIP2_MODEL_ROOT_MUST_BE_ABSOLUTE"):
+        open_authentic_siglip2_session(model_root=Path("relative/path"), device="cpu")
+
+
+def test_open_authentic_session_rejects_missing_root(tmp_path: Path):
+    with pytest.raises(ValueError, match="SIGLIP2_MODEL_ROOT_NOT_FOUND"):
+        open_authentic_siglip2_session(model_root=tmp_path / "nonexistent", device="cpu")
+
+
+def test_open_authentic_session_rejects_device_mismatch():
+    if not PINNED_SIGLIP2_BASE_ROOT.is_dir():
+        pytest.skip("Pinned SigLIP2 Base checkpoint not found")
+    profile_mps = build_authentic_siglip2_base_profile(PINNED_SIGLIP2_BASE_ROOT, device_backend="pytorch-mps")
+    with pytest.raises(ValueError, match="SIGLIP2_DEVICE_PROFILE_MISMATCH"):
+        open_authentic_siglip2_session(profile=profile_mps, model_root=PINNED_SIGLIP2_BASE_ROOT, device="cpu")
+
+
+def test_open_authentic_session_rejects_non_siglip2_profile():
+    with pytest.raises(ValueError, match="SIGLIP2_PROFILE_REQUIRED"):
+        open_authentic_siglip2_session(profile=_v1_profile(), model_root=PINNED_SIGLIP2_BASE_ROOT, device="cpu")
+
+
+def test_open_authentic_session_rejects_unsupported_v2_profile():
+    so400m = _siglip2_profile("vip-v2-siglip2-so400m-384")
+    with pytest.raises(ValueError, match="UNSUPPORTED_SIGLIP2_PROFILE"):
+        open_authentic_siglip2_session(profile=so400m, model_root=PINNED_SIGLIP2_BASE_ROOT, device="mps")
+
+
+def test_open_authentic_session_rejects_tampered_weights(tmp_path: Path):
+    model_dir = tmp_path / "tampered_model"
+    model_dir.mkdir()
+    (model_dir / "model.safetensors").write_bytes(b"tampered weights content")
+    # Copy processor assets from pinned root if available or create dummy
+    for name in ("config.json", "preprocessor_config.json", "special_tokens_map.json", "tokenizer.json", "tokenizer.model", "tokenizer_config.json"):
+        src = PINNED_SIGLIP2_BASE_ROOT / name
+        if src.is_file():
+            (model_dir / name).write_bytes(src.read_bytes())
+        else:
+            (model_dir / name).write_bytes(b"dummy")
+
+    with pytest.raises(ValueError, match="MODEL_WEIGHTS_DIGEST_MISMATCH"):
+        open_authentic_siglip2_session(model_root=model_dir, device="cpu")
+
+
+def test_load_authentic_siglip2_loader_function():
+    if not PINNED_SIGLIP2_BASE_ROOT.is_dir():
+        pytest.skip("Pinned SigLIP2 Base checkpoint not found")
+    session = load_authentic_siglip2(PINNED_SIGLIP2_BASE_ROOT, device="cpu")
+    assert isinstance(session, AuthenticSiglip2Session)
+    assert session.authentic is True
+

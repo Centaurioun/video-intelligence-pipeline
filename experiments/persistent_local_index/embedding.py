@@ -3,9 +3,9 @@
 Authority: approved design sections 2.2, 11 and plan Task 4.
 
 This is a thin experimental wrapper around the existing Gate-0 adapter
-(``src/gate0/adapters/siglip_local.py``).  It deliberately reuses the existing
-weights-digest verification and the proven ``padding="max_length"`` text
-contract instead of introducing a second, divergent model path.
+(``src/gate0/adapters/siglip_local.py``) and the authentic SigLIP2 native session.
+It deliberately reuses the existing weights-digest verification and the proven
+``padding="max_length"`` text contract instead of introducing a second, divergent model path.
 
 Device discipline: ``mps`` must be explicitly available, otherwise the call
 fails loudly with ``MPS_REQUESTED_BUT_UNAVAILABLE``.  There is no silent CPU
@@ -16,7 +16,7 @@ from __future__ import annotations
 import hashlib
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Sequence
+from typing import Any, Sequence
 
 import numpy as np
 
@@ -80,12 +80,20 @@ def _load_adapter(model_root: Path, expected_weights_sha256: str):
 
 
 def load_session(
-    model_root: Path, expected_weights_sha256: str, *, device: str
-) -> LocalSiglipSession:
+    model_root: Path,
+    expected_weights_sha256: str,
+    *,
+    device: str,
+    profile: Any = None,
+) -> LocalSiglipSession | Any:
     """Load the frozen local model for an explicitly requested device.
 
     The weights digest is verified *before* any model load is attempted, so a
     wrong or substituted checkpoint fails closed and cheaply.
+
+    Supports loading via authentic SigLIP2 session when requested or when
+    model_root / profile / weights indicate SigLIP2 Base, while preserving
+    existing V1 LocalSiglipSession and Gate-0 adapter loading.
     """
     device = require_device(device)
     model_root = Path(model_root)
@@ -96,6 +104,24 @@ def load_session(
         raise ValueError("MODEL_WEIGHTS_NOT_FOUND")
     if _digest_file(weights) != expected_weights_sha256:
         raise ValueError("MODEL_WEIGHTS_DIGEST_MISMATCH")
+
+    from .siglip2_native import (
+        PINNED_SIGLIP2_BASE_WEIGHTS_SHA256,
+        open_authentic_siglip2_session,
+    )
+
+    is_siglip2 = False
+    if profile is not None and getattr(profile, "family", None) == "siglip2":
+        is_siglip2 = True
+    elif expected_weights_sha256 == PINNED_SIGLIP2_BASE_WEIGHTS_SHA256:
+        is_siglip2 = True
+    elif (model_root / "tokenizer.model").is_file():
+        is_siglip2 = True
+
+    if is_siglip2:
+        return open_authentic_siglip2_session(
+            profile=profile, model_root=model_root, device=device
+        )
 
     adapter = _load_adapter(model_root, expected_weights_sha256)
     if device == "mps":
@@ -112,7 +138,10 @@ def load_session(
 def _pooled_rows(output) -> np.ndarray:
     pooled = getattr(output, "pooler_output", None)
     if pooled is None:
-        raise ValueError("MISSING_POOLER_OUTPUT")
+        if hasattr(output, "detach") and hasattr(output, "numpy"):
+            pooled = output
+        else:
+            raise ValueError("MISSING_POOLER_OUTPUT")
     array = pooled.detach().to("cpu").float().numpy()
     if array.ndim == 1:
         array = array.reshape(1, -1)
@@ -197,9 +226,12 @@ def build_fake_profile_runtime(profile):
 
 
 def embed_images(
-    session: LocalSiglipSession, image_paths: Sequence[Path], *, batch_size: int = 8
+    session: Any, image_paths: Sequence[Path | str], *, batch_size: int = 8
 ) -> np.ndarray:
     """Embed images in batches, preserving input row order, L2-normalized."""
+    if hasattr(session, "encode_image_paths") and getattr(session, "authentic", False):
+        return session.encode_image_paths(image_paths, batch_size=batch_size)
+
     paths = [Path(p) for p in image_paths]
     if not paths:
         raise ValueError("NO_IMAGES")
@@ -236,8 +268,11 @@ def embed_images(
     return l2_normalize(stacked)
 
 
-def embed_texts(session: LocalSiglipSession, texts: Sequence[str]) -> np.ndarray:
+def embed_texts(session: Any, texts: Sequence[str]) -> np.ndarray:
     """Embed text queries once, with the proven max-length padding contract."""
+    if hasattr(session, "encode_texts") and getattr(session, "authentic", False):
+        return session.encode_texts(texts)
+
     values = [str(text) for text in texts]
     if not values:
         raise ValueError("NO_TEXTS")

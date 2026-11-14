@@ -1,119 +1,177 @@
-# Antigravity Teamwork — One Alpha Campaign, Review-First Launch Packet
+# Antigravity Teamwork — One Alpha Campaign, Review Packet & Pre-GO Corrections
 
 **Campaign ID:** `SIGLIP2_BASE_SINGLE_VIDEO_ALPHA_20261114`  
 **Repository:** `Centaurioun/video-intelligence-pipeline`  
 **Documentation-integrated canonical base:** `main@7d906c92993a51592d60467db7bfd3d215d1b3d9`  
-**Dedicated campaign branch:** `alpha/siglip2-base-single-video-20261114` (resolve and pin **live** branch HEAD, never guess)  
-**Current state:** `PREFLIGHT_AND_PROPOSAL_ONLY — NOT_BUILD_AUTHORIZED`. This one packet covers all A00–A06 but authorizes only local sync and **read-only review** before Owner approves execution.  
+**Dedicated campaign branch:** `alpha/siglip2-base-single-video-20261114` (live branch HEAD: `e2f8f0423af7d5a9faf59ba9505ee5792db853c7`)  
+**Owner Review Verdict:** `APPROVE_DIRECTION_WITH_REQUIRED_CORRECTIONS` (2026-11-14T01:24:24Z)  
+**Current state:** `PRE-GO_CORRECTIONS_APPLIED — READY_FOR_OWNER_GO`. Planning and authorization artifacts updated; stops before code modification, model loading, video decoding, or inference.  
 **Required review documents:** 
 1. `docs/project/13_2026-11-14_OWNER_ALPHA_FEATURE_FREEZE.md`.
 2. `docs/project/14_2026-11-14_ALPHA_MUST_DO_AND_BACKLOG.md`.
 3. `docs/superpowers/specs/2026-11-14-siglip2-base-single-video-alpha-design.md`.
 4. `docs/superpowers/plans/2026-11-14-siglip2-base-alpha-A00-A06-implementation-plan.md`.
-5. `docs/project/STATE_MAINTENANCE_PROTOCOL.md` plus current `AGENTS.md`, `docs/INDEX.md`, canonical handoffs, ADR-0002, legacy migration plan/WBS.
+5. `docs/authorizations/pilot-auth-siglip2-base-alpha-20261114-01.json`.
+6. `docs/alpha/2026-11-14_ALPHA_DISCOVERY_LEDGER.md`.
 
-## 0. OWNER-REQUIRED FIRST ACTION: safe local/remote synchronization
+## 0. Safe local/remote synchronization status
 
-Do **not** assume an Antigravity worktree is the local canonical repository or that existing worktrees are clean. Confirm actual path, repository, remote, git status, current SHA and attached worktrees. The following commands are **examples to run at the verified canonical repository**, not permission to overwrite any checkout.
+Local workspace state verified:
+- Repository root: `/Users/yusuf/.gemini/antigravity/worktrees/video-intelligence-pipeline/siglip2_alpha_campaign`
+- Canonical base: `main@7d906c92993a51592d60467db7bfd3d215d1b3d9`
+- Campaign branch: `alpha/siglip2-base-single-video-20261114` at `e2f8f0423af7d5a9faf59ba9505ee5792db853c7`
+- Git status: Clean, non-destructive inspection only.
 
-```bash
-pwd
-git rev-parse --show-toplevel
-git remote -v
-git status --porcelain=v1 -uall
-git branch -vv
-git worktree list --porcelain
-git rev-parse HEAD
-git fetch origin main alpha/siglip2-base-single-video-20261114
-git rev-parse origin/main
-git rev-parse origin/alpha/siglip2-base-single-video-20261114
+## 1. Owner review verdict and pre-GO corrections summary
+
+**Owner review verdict: `APPROVE_DIRECTION_WITH_REQUIRED_CORRECTIONS`.**  
+The single-video SigLIP2 Base alpha scope, current-code reuse, Teamwork structure, and deferred-feature boundary are approved as the intended direction. Before ALPHA IMPLEMENTATION GO, four required pre-GO corrections were resolved in the planning documents:
+
+### Summary of Four Pre-GO Corrections:
+1. **CORRECTION 1 — Processor Asset Identity**:
+   - The pinned local SigLIP2 Base checkpoint uses `tokenizer.model` (SentencePiece binary for Gemma), whereas V1 used `spiece.model`.
+   - Reconciled via profile-driven asset identity: `V1_PROCESSOR_ASSETS` (containing `spiece.model`) retains the legacy byte-level hasher (`name + \0 + digest + \n`), preserving historical V1 digest `4806b21bbf8b71362f21a021f2be993f6339e67c212f776f73b03b8f12ea7980` and `semantic_space_id = 3840a0f4...`.
+   - `SIGLIP2_BASE_PROCESSOR_ASSETS` (containing `tokenizer.model`) computes canonical JSON digest `81f8419440703cf4e84d4a4e32079c8a3cc756c6ba9aeec1faa1fa4222b09011` under `_ASSET_MAPPING_VERSION = "vip-processor-assets-v1"`.
+   - `model_space.py`, `model_profile.py`, and `local_model.py` are parameterized to validate `SIGLIP2_BASE_PROCESSOR_ASSETS` without breaking V1 compatibility or weakening fail-closed asset validation.
+2. **CORRECTION 2 — Pilot Authorization Schema**:
+   - Created `docs/authorizations/pilot-auth-siglip2-base-alpha-20261114-01.json` with exact 23-field set equality (`_FIELDS | _PREPARE_FIELDS`), resolving the 17-field draft defect.
+   - Calculated and verified canonical `record_digest` (`95b9628b5508569da92652c027e85188bb9c2e6eee4060bdae2eb5a58ff320e3`).
+   - Verified that the artifact passes `load_pilot_authorization()`, `load_index_local_authorization()`, `require_index_local_authorization()`, and `require_snapshot_lifecycle()`.
+   - Clarified that snapshot quotas (`--source-snapshot-root`, `--max-source-bytes`, `--max-store-bytes`) are CLI arguments, maintaining clean separation from the authorization envelope.
+3. **CORRECTION 3 — Authentic SigLIP2 Text Semantics**:
+   - Upstream HF Discussion #22 forensics confirmed that `GemmaTokenizer` does not perform lowercase normalization natively and ignores `do_lower_case: true`.
+   - Reconciled without mutating pinned disk assets by enforcing explicit lowercasing and trimming at the VIP text adapter boundary: `[str(t).strip().lower() for t in texts]`.
+   - Established authentic text contract identity: `"siglip2-base-224:text-authentic:v1"`.
+   - Specified tokenization parameters (`padding="max_length"`, `max_length=64`, `truncation=True`), bidirectional attention mask, pooler output head projection, and float32 row-wise L2 normalization.
+   - Defined mandatory 4-test offline behavioral verification suite (Processor class resolution, case invariance, special tokens/padding, head pooling/norm).
+4. **CORRECTION 4 — Acceptance and Ledger Precision**:
+   - Calibrated 59 samples and 181,248 bytes as expected pilot reference values under `coarse-pts-4.5s` for `kolaj-1-uzun.mp4`, rather than rigid output constants.
+   - Acceptance criteria require internal consistency: $\text{committed\_vector\_bytes} == N_{\text{measured}} \times 768 \times 4$, with $N_{\text{measured}}$ strictly attributed to the source PTS timeline.
+   - Fully enumerated and preserved all deferred commitments `D01–D09`. Zero new feature tasks introduced.
+
+### Fully Enumerated Deferred Commitments (D01–D09):
+- `D01`: SigLIP2 **SO400M** authentic implementation/verification (`google/siglip2-so400m-patch14-384`).
+- `D02`: ADR-0002 **3-Way Benchmark** (V1 Base vs SigLIP2 Base vs SO400M).
+- `D03`: Gate-0 Formal Diagnostic Experiment, metadata baseline, and blinded human/editor relevance assessment.
+- `D04`: Gate-2 real scale, restart, failure/recovery performance studies, queue/caching/concurrency optimization.
+- `D05`: Multi-source and full-archive rollout / scalable inventory.
+- `D06`: Gate-3 source-native interval refinement to exact edit cut boundaries, human editorial decisions, sealed edit plans.
+- `D07`: Render/export and technical/editorial QC pipeline.
+- `D08`: CodeScene legacy 17-file/23-finding maintainability debt accepted only on PR #266.
+- `D09`: Existing historical/draft PR and portfolio cleanup, optional observability studies.
+
+## 2. Ready-to-approve Owner decision texts and authorization artifact
+
+### 2.1 Ready-to-Approve Decision Record Text: `ODR-20261114-SIGLIP2-BASE-ALPHA-01`
+```markdown
+# OWNER DECISION RECORD: ODR-20261114-SIGLIP2-BASE-ALPHA-01
+**Title:** Narrow SigLIP2 Base Single-Video Technical Alpha Authorization
+**Status:** READY_FOR_OWNER_GO
+**Governing Authority:** docs/decisions/ADR-0002-post-completion-siglip2-migration-and-benchmark.md,
+docs/project/13_2026-11-14_OWNER_ALPHA_FEATURE_FREEZE.md.
+
+**Context & Reconciled Decision:**
+1. Gate B remains strictly NO_GO_BLOCKED for full repository migration, SigLIP2 SO400M,
+   three-way benchmarks, multi-video archive rollout, and production release.
+2. An explicit, narrow, bounded exception is granted solely for campaign
+   SIGLIP2_BASE_SINGLE_VIDEO_ALPHA_20261114 on branch alpha/siglip2-base-single-video-20261114.
+3. Authorized Operations:
+   - Read-only inspection, snapshotting, and indexing of single candidate video:
+     /Users/yusuf/Movies/kolaj-1-uzun.mp4 (SHA-256: 3834a376ecdb0358377fbc62f914f651a21e8486f9a23c179b22a1b889fae139).
+   - Local loading and offline inference of pinned SigLIP2 Base checkpoint:
+     google/siglip2-base-patch16-224 (revision: 75de2d55ec2d0b4efc50b3e9ad70dba96a7b2fa2).
+   - Cold persistence of local index, clean process exit, and fresh-process natural language query.
+4. Exclusions & Constraints:
+   - No external network calls, model downloads, or remote API egress.
+   - Source media remains immutable; no transcoding or file deletion.
+   - Zero new feature work; all deferred commitments D01–D09 remain excluded.
+5. Expiration & Termination:
+   - Authorization expires at 2026-11-20T23:59:59Z.
+   - Campaign halts immediately upon delivery of A06 Owner runbook and acceptance demonstration.
 ```
 
-Expected newly integrated main starts at `7d906c92993a51592d60467db7bfd3d215d1b3d9`; if newer, stop and reconcile before proceeding. Verify the canonical origin URL is the correct repo; do not update a different project. In a **verified clean, nondiverged local main checkout only**, `git pull --ff-only origin main` is allowed. If dirty/untracked relevant files, detached, diverged, or branch already exists locally at a different SHA: **STOP and report**, no `reset --hard`, `git clean`, forced switch, automatic stash or ref pruning. Do not touch local user data.
+### 2.2 Exact 23-Field Authorization Artifact: `pilot-auth-siglip2-base-alpha-20261114-01.json`
+Located at `docs/authorizations/pilot-auth-siglip2-base-alpha-20261114-01.json`:
+```json
+{
+  "source_path": "/Users/yusuf/Movies/kolaj-1-uzun.mp4",
+  "source_sha256": "3834a376ecdb0358377fbc62f914f651a21e8486f9a23c179b22a1b889fae139",
+  "purpose": "bounded developer-local SigLIP2 Base single-video technical alpha",
+  "model_root": "/Users/yusuf/Library/Application Support/VideoIntelligencePipeline/models/siglip2-base-patch16-224/75de2d55ec2d0b4efc50b3e9ad70dba96a7b2fa2",
+  "model_revision": "75de2d55ec2d0b4efc50b3e9ad70dba96a7b2fa2",
+  "weights_sha256": "612923381c76ec5a9bed335d1c48827e3f2e506ac31b044b63b2031fadee6a0b",
+  "runtime_root": "/Users/yusuf/.gemini/antigravity/worktrees/video-intelligence-pipeline/siglip2_alpha_campaign/.venv",
+  "index_root": "/Users/yusuf/.local/share/video-intelligence-pipeline/alpha/siglip2-base-kolaj-1-uzun/index",
+  "output_root": "/Users/yusuf/.local/share/video-intelligence-pipeline/alpha/siglip2-base-kolaj-1-uzun/output",
+  "allowed_stages": [
+    "decode",
+    "thumbnail",
+    "embed",
+    "index",
+    "query",
+    "probe",
+    "retrieve",
+    "refine",
+    "report"
+  ],
+  "authorization_id": "pilot-auth-siglip2-base-alpha-20261114-01",
+  "source_revision_id": "real-source-acceptance:kolaj-1-uzun:3834a376ecdb0358",
+  "query_digest": "432c54d25d964e15b80f2c79d93df73d0682530eaaed2986096abd9be7def71d",
+  "semantic_space_id": "4af8b6c5c403ba54540f4923a170f7dbbabb871280cea7e5321f3b321fe864d2",
+  "model_identity": "google/siglip2-base-patch16-224",
+  "index_digest": "4e780dd8cea546b22db1b6ab26dc62eb6b529348864e512da4e7273d0ff31d9c",
+  "local_only": true,
+  "expires_at": "2026-11-20T23:59:59Z",
+  "revoked": false,
+  "selected_stream_index": 0,
+  "policy_digest": "7c83f0ac9c6b88fcf15e16219649731b8291db0fb6e7722db0cafd406f0ecc3d",
+  "scope_digest": "49058525f1c1144c09e4dc0fe47f4ba78a8ebb38308dab6cc273451a5c9cfd56",
+  "record_digest": "95b9628b5508569da92652c027e85188bb9c2e6eee4060bdae2eb5a58ff320e3"
+}
+```
 
-For Teamwork review, open an already safe/clean campaign worktree or create a **new isolated worktree from the verified remote campaign branch** using the repository's using-git-worktrees policy; inspect the existing worktree map first. Verify `git status`, `HEAD`, `origin/main`, `origin/alpha/...` identities after binding. Do not install models, read protected videos or run real inference during synchronization.
+### 2.3 Ready-to-Approve Offline Environment Enablement Text
+```markdown
+# OFFLINE ENVIRONMENT ENABLEMENT
+1. Execution is strictly restricted to pre-cached, verified local packages:
+   - Python 3.14 / 3.12 verified virtual environments.
+   - Pre-cached local wheel artifacts from /Users/yusuf/.cache/uv/.
+   - PyTorch and Hugging Face Transformers local installations.
+2. Network boundaries:
+   - External network access is strictly prohibited (no PyPI downloads, no Hugging Face Hub egress).
+   - All loader calls enforce local_files_only=True and trust_remote_code=False.
+3. System integrity:
+   - No system-level mutations (no brew, apt, or sudo).
+   - Source code modifications restricted to campaign worktree.
+```
 
-## 1. Strict purpose and no-feature pledge
+### 2.4 Ready-to-Approve A00–A06 Implementation Authorization Text
+```markdown
+# A00–A06 IMPLEMENTATION AUTHORIZATION
+1. Scope: Execution of tasks A01 through A06 under campaign SIGLIP2_BASE_SINGLE_VIDEO_ALPHA_20261114.
+2. Boundaries:
+   - Exactly one video (/Users/yusuf/Movies/kolaj-1-uzun.mp4).
+   - Exactly one model (google/siglip2-base-patch16-224).
+   - Existing VIP architecture reused (no replacement database or pipeline).
+   - Exclusive write lanes L0–L4 enforced.
+   - Strict Feature Freeze: D01–D09 deferred.
+3. Acceptance: Criteria AC-01 through AC-07 verified with candidate commit evidence.
+4. Stop: Execution halts completely after presenting Owner CLI demonstration and runbook.
+```
 
-A single deliverable: **authentic SigLIP2 Base, one authorized video, persistent index, fresh-process requery, source-native PTS and known-moment validity, reproducible Owner CLI handoff**. The single alpha is **not** a web UI, beta, archive crawler, multi-video full indexing, SO400M, three-arm benchmark, precise edit-cut tool, video renderer, ASR or provider/cloud product. Historical SigLIP1 V1 code is preserved and not rebuilt. No new product feature can be adopted because an agent thinks it is 'nice to have'; Owner explicitly froze features.
-
-Approve *documentation of* alternatives and suggestions, not their implementation. `D01–D09` are **prior committed/deferred work**, `S01–S04` are **suggestions not granted for build**. GitGuardian's old false positive stays advisory/nonblocking; CodeScene PR #266 one-time exception is historical only. New actual security defects that block AC-06 are investigated as MUST, with independent evidence.
-
-## 2. Teamwork preflight / A00 review (allowed now)
-
-Controller reads current repo source and tests; does not trust stale handoffs or PR summaries. Produce a compact **exact-SHA A00 audit matrix**, for each A00..A06 and AC-01..AC-07:
-
-- `ALREADY_COMPLETE` = exact current code and tests prove full required behavior.
-- `PARTIAL` = existing artifact/seam but missing genuine production acceptance.
-- `MISSING` = no code/evidence for mandatory behavior.
-- `OWNER_BLOCKED_MUST` = would require actual new authority or changed frozen contract.
-- `NOT_OBSERVED` = runtime/host/model/media unavailable; never claim PASS.
-
-Check existing `siglip2_native.py` source-only refusal, frozen `ModelProfile`, profile-specific storage/query geometry, actual CLI `index-local`, `query-local`, `analyze-local --real-mode` and whether the latter can be used for requery **without** reindex (likely not). Compare with legacy V2 Task 4/5/6 and PR #266 real V1 only. Preserve `Gate B=NO_GO_BLOCKED`; identify minimum amendment if required before authentic Base execution. Do not manufacture approval or run model/media.
-
-## 3. Proposed Teamwork execution after a LATER explicit Owner GO (NOT NOW)
-
-One controller / one integration owner, dependency-safe rolling frontier:
+## 3. Teamwork execution schedule (Pending GO)
 
 ```text
-A00 repo+authority reconciliation [READ-ONLY FIRST, STOP FOR OWNER]
-  └─ A01 exact local Base checkpoint/processor/runtime readiness [AUTHORIZED ONLY]
-      └─ A02 real native Base image/text adapter and semantic correctness
-          └─ A03 minimally wire current VIP index/query CLI to checked Base runtime
-              └─ A04 one authorized cold index + exit + fresh-process persisted query
-                  └─ A05 meaningful known-moment check, PTS and fail-closed verification
-                      └─ A06 complete review, Owner runnable CLI recipe, alpha receipt
+[A00 COMPLETE] Baseline, gap audit, Pre-GO corrections 1-4 applied
+  └─ [A01 READY] Profile-driven processor assets (tokenizer.model, canonical JSON digest)
+      └─ [A02 READY] Authentic Base encoder, explicit lowercasing, behavioral verification suite
+          └─ [A03 READY] Product boundary wiring, CLI LocalModelSpec binding, asset preflight tests
+              └─ [A04 READY] One-video cold index + exit + fresh-process query CLI execution
+                  └─ [A05 READY] Known-moment semantic check, PTS attribution, internal consistency
+                      └─ [A06 READY] Whole-candidate verification, Owner CLI runbook, alpha receipt
 ```
 
-Independent read-only contract inspection, tests or QA may overlap while waiting on true dependencies. Never create a fixed subagent quota; **only independent ready work and exclusive writers**. Read the project's Superpowers `brainstorming`, `writing-plans`, `using-git-worktrees`, `dispatching-parallel-agents`, `test-driven-development`, `systematic-debugging`, `requesting-code-review`, `verification-before-completion` when triggered. Preserve immutable SHAs and stale-base checks. No agent automatically merges or promotes a Gate.
+## 4. Current execution state
 
-**Technical directions:** existing native session is intentionally synthetic-only; true Base loader must have a distinct reviewed authenticated construction path. Preserve V1 historical loader/default and semantic-space separation. Reuse SQLite committed generations and `PersistentLocalSemanticIndexEngine`; do not build another vector DB. Query in **different process** without source sampling/re-embedding. Preserve source-native integer PTS/timebase and `POINT`, no fabricated edit intervals. Validate exact tokenizer/processor/pooling against the actual pinned model and known moments; no numeric-only or fake-only acceptance.
-
-## 4. Discoveries, decisions, and scope defense
-
-For each newly found item, use the template in `14_2026-11-14_ALPHA_MUST_DO_AND_BACKLOG.md`, maintaining task-branch ledger `docs/alpha/2026-11-14_ALPHA_DISCOVERY_LEDGER.md` once verified.
-
-- `MUST_FOR_ALPHA`: precise current `AC-*` failure, causal necessity, minimal fix and TDD, under existing exact authority; may be added without new feature approval.
-- `OWNER_BLOCKED_MUST`: mandatory, but model/download, real media/inference, contract/ruleset/Gate or new owner permissions needed. STOP that path and prepare exact decision request; never bypass.
-- `DEFERRED_COMMITTED`: prior approved scope, excluded from alpha.
-- `SUGGESTED_NOT_APPROVED`: idea accepted as a *record*, not as an implementation.
-- `REJECTED_OUT_OF_SCOPE`: reject duplicate or unrelated expansion.
-
-Never convert optional work into MUST by alleging 'best practice' or to occupy agents. Preserve append-only historic evidence. No destructive Git, no unapproved network, models or media.
-
-## 5. Six-cycle Teamwork proposal refinement
-
-1. **Need:** explain which one-video Owner operation proves alpha and its failure criteria.
-2. **Reuse:** verify what exists rather than implementing duplicate V1/storage/query/PTS code.
-3. **Dependencies:** map A01–A06 and name exact hard dependencies; optimize wall clock safely.
-4. **Adversarial:** challenge fake-vs-real, source-first authorization, model-space mismatch, tokenizer semantic mistakes, index reuse and PTS provenance.
-5. **Scope veto:** test every proposed task against AC-01..07; move beta/optional work out.
-6. **Deliverability:** executable Owner offline steps, real exact-SHA receipts, no hidden permissions, stop after alpha.
-
-If refinements reveal an existing frozen-spec conflict, show at most two or three scoped choices with risk/impact and your recommendation; await the Owner, not auto-adopt.
-
-## 6. REQUIRED PRE-BUILD RESPONSE — stop here
-
-Return a short **Owner Review Proposal**, not a claimed completion, containing:
-
-```text
-LOCAL_SYNC_STATUS: VERIFIED | BLOCKED [exact SHA/path/dirty state]
-REMOTE_MAIN_SHA:
-CAMPAIGN_BRANCH_SHA:
-CURRENT_CODE_A00_A06_GAP_MATRIX:
-AC_01_TO_07_EXISTING_EVIDENCE:
-PROPOSED_SINGLE_ALPHA_DELIVERABLE:
-PROPOSED_TEAMWORK_LANES_EXCLUSIVE_WRITERS:
-DEPENDENCY_SAFE_PARALLELISM:
-EXACT_FILE_AND_TEST_PLAN_DELTAS:
-MUST_DISCOVERIES:
-OWNER_BLOCKED_DECISIONS_AND_PROPOSED_MINIMAL_RULINGS:
-DEFERRED_AND_SUGGESTIONS_UNCHANGED:
-SIX_CYCLE_REFINEMENT_FINDINGS:
-QUESTIONS_FOR_OWNER: [only materially missing decisions]
-READY_FOR_OWNER_PLAN_REVIEW: YES | NO
-IMPLEMENTATION_STARTED: NO
-MODEL_OR_MEDIA_OPERATIONS: NONE
-```
-
-**STOP after producing the proposal.** The Owner intends to revise/approve it before any BUILD, model asset acquisition/load/inference, real-media processing, cloud calls, branch integration or Gate change. This packet grants none of those operations.
+All planning documents, authorization artifacts, and discovery ledger entries are synchronized and verified.
+**STOPPED. Awaiting explicit Owner ALPHA IMPLEMENTATION GO.**

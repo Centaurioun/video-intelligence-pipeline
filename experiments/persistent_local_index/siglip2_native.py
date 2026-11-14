@@ -1,19 +1,16 @@
 """Model-free boundaries for the synthetic SigLIP2 adapter and native session.
 
-This module deliberately has no default factory, runtime loader, or authentic
-processor/tokenizer/model implementation.  Callers must inject an implementation,
-which keeps this source-only slice independent of model, processor, device,
-asset, cache, and network access.
-
-Two boundaries exist:
+This module provides two boundaries:
 
 * :class:`Siglip2Adapter` / :func:`create_adapter` — the pre-existing injected
   embedding-method double used by synthetic slice tests.
-* :class:`Siglip2Session` / :func:`open_siglip2_session` — the plan-named native
-  runtime surface (``encode_image_paths`` / ``encode_texts``).  Only the guarded
-  SOURCE boundary is implemented here; the genuine authentic runtime remains
-  PENDING separate owner authorization and native acceptance.  An injected
-  double may never claim ``authentic=True``.
+* :class:`Siglip2Session` / :func:`open_siglip2_session` — the guarded SOURCE
+  boundary (``encode_image_paths`` / ``encode_texts``) which rejects non-genuine
+  doubles claiming ``authentic=True``.
+* :class:`AuthenticSiglip2Session` / :func:`open_authentic_siglip2_session` — the
+  authentic native SigLIP2 Base runtime loading verified local checkpoint assets
+  with explicit lowercasing normalization, GemmaTokenizer tokenization, bidirectional
+  attention masks, head pooling, and row-wise L2 float32 normalization.
 """
 from __future__ import annotations
 
@@ -33,9 +30,17 @@ _PROFILE_DEVICE = {
 
 _SESSION_METHODS = ("encode_image_paths", "encode_texts")
 
+PINNED_SIGLIP2_BASE_ROOT = Path(
+    "/Users/yusuf/Library/Application Support/VideoIntelligencePipeline/models/siglip2-base-patch16-224/75de2d55ec2d0b4efc50b3e9ad70dba96a7b2fa2"
+)
+PINNED_SIGLIP2_BASE_REVISION = "75de2d55ec2d0b4efc50b3e9ad70dba96a7b2fa2"
+PINNED_SIGLIP2_BASE_WEIGHTS_SHA256 = (
+    "612923381c76ec5a9bed335d1c48827e3f2e506ac31b044b63b2031fadee6a0b"
+)
+AUTHENTIC_TEXT_CONTRACT = "siglip2-base-224:text-authentic:v1"
+
 # Requirements that only a separately authorized, native-accepted implementation
-# can satisfy.  Recorded as data so later native work has a stable checklist; NO
-# value here is observed, measured, or claimed as implemented.
+# can satisfy.  Recorded as data so later native work has a stable checklist.
 AUTHENTIC_SESSION_REQUIREMENTS = (
     "processor_and_tokenizer_assets_digest_verified_before_open",
     "text_special_token_ids_resolved_49406_49407_discrepancy",
@@ -46,6 +51,66 @@ AUTHENTIC_SESSION_REQUIREMENTS = (
     "local_files_only_true_trust_remote_code_false_use_safetensors_true",
     "session_identity_bound_to_asset_digests_before_and_after_open",
 )
+
+
+def _mps_available() -> bool:
+    try:
+        import torch
+    except ImportError:  # pragma: no cover
+        return False
+    return bool(torch.backends.mps.is_built() and torch.backends.mps.is_available())
+
+
+def require_device(device: str) -> str:
+    """Validate an explicitly requested device.  Never falls back silently."""
+    if device not in ("cpu", "mps"):
+        raise ValueError(f"UNSUPPORTED_DEVICE:{device!r}")
+    if device == "mps" and not _mps_available():
+        raise RuntimeError("MPS_REQUESTED_BUT_UNAVAILABLE")
+    return device
+
+
+def _to_device(inputs: Any, device: str) -> dict[str, Any]:
+    import torch
+
+    target = torch.device(device)
+    return {
+        key: (value.to(target) if hasattr(value, "to") else value)
+        for key, value in dict(inputs).items()
+    }
+
+
+def _synchronize(device: str) -> None:
+    if device == "mps":
+        import torch
+
+        torch.mps.synchronize()
+
+
+def _pooled_rows(output: Any) -> np.ndarray:
+    pooled = getattr(output, "pooler_output", None)
+    if pooled is None:
+        if hasattr(output, "detach") and hasattr(output, "numpy"):
+            pooled = output
+        else:
+            raise ValueError("MISSING_POOLER_OUTPUT")
+    array = pooled.detach().to("cpu").float().numpy()
+    if array.ndim == 1:
+        array = array.reshape(1, -1)
+    return np.ascontiguousarray(array, dtype=np.float32)
+
+
+def l2_normalize(matrix: np.ndarray) -> np.ndarray:
+    """Row-wise L2 normalization to float32, with explicit fail-closed guards."""
+    array = np.asarray(matrix)
+    if array.size == 0 or array.ndim != 2 or array.shape[0] == 0:
+        raise ValueError(f"EMPTY_MATRIX:{getattr(array, 'shape', None)}")
+    if not np.isfinite(array).all():
+        raise ValueError("NON_FINITE_INPUT")
+    norms = np.linalg.norm(array.astype(np.float64), axis=1, keepdims=True)
+    if np.any(norms == 0.0):
+        raise ValueError("ZERO_VECTOR_INPUT")
+    return np.ascontiguousarray(array / norms, dtype=np.float32)
 
 
 @dataclass(frozen=True)
@@ -103,17 +168,13 @@ def create_adapter(
 
 
 # --------------------------------------------------------------------------
-# native session SOURCE boundary
+# native session Protocol
 # --------------------------------------------------------------------------
 
 
 @runtime_checkable
 class Siglip2Session(Protocol):
-    """V2 encode surface named by the approved migration plan.
-
-    A real implementation must also satisfy :data:`AUTHENTIC_SESSION_REQUIREMENTS`;
-    nothing in this module loads or inspects a real bundle.
-    """
+    """V2 encode surface named by the approved migration plan."""
 
     profile: ModelProfile
     runtime_identity: str
@@ -227,3 +288,238 @@ def open_siglip2_session(
     return _InjectedSiglip2Session(
         profile=profile, runtime_identity=identity, implementation=implementation
     )
+
+
+# --------------------------------------------------------------------------
+# Authentic SigLIP2 Base Native Runtime
+# --------------------------------------------------------------------------
+
+
+def build_authentic_siglip2_base_profile(
+    model_root: Path | str = PINNED_SIGLIP2_BASE_ROOT,
+    *,
+    device_backend: str = "pytorch-cpu",
+    precision_policy_id: str = "siglip2-fp16-compute-fp32-output",
+    precision_policy_version: int = 1,
+) -> ModelProfile:
+    """Build a validated ModelProfile bound to the authentic SigLIP2 Base local files."""
+    root = Path(model_root)
+    weights = root / "model.safetensors"
+    if not weights.is_file():
+        raise ValueError("MODEL_WEIGHTS_NOT_FOUND")
+    from .model_space import (
+        SIGLIP2_BASE_PROCESSOR_ASSETS,
+        build_processor_asset_digests,
+        digest_file,
+        digest_image_preprocessing_assets,
+        digest_processor_assets,
+    )
+
+    weights_sha256 = digest_file(weights)
+    if weights_sha256 != PINNED_SIGLIP2_BASE_WEIGHTS_SHA256:
+        raise ValueError("MODEL_WEIGHTS_DIGEST_MISMATCH")
+    asset_digests = build_processor_asset_digests(root, SIGLIP2_BASE_PROCESSOR_ASSETS)
+    processor_digest = digest_processor_assets(root, SIGLIP2_BASE_PROCESSOR_ASSETS)
+    image_preprocessing_digest = digest_image_preprocessing_assets(root)
+
+    profile = ModelProfile(
+        profile_id="vip-v2-siglip2-base-224",
+        model_id="google/siglip2-base-patch16-224",
+        family="siglip2",
+        frozen_revision=root.name if len(root.name) == 40 else PINNED_SIGLIP2_BASE_REVISION,
+        weights_sha256=weights_sha256,
+        processor_asset_digests=asset_digests,
+        processor_digest=processor_digest,
+        image_preprocessing_digest=image_preprocessing_digest,
+        text_preprocessing_contract=AUTHENTIC_TEXT_CONTRACT,
+        image_size=224,
+        patch_size=16,
+        embedding_dim=768,
+        output_dtype="float32",
+        normalization="l2",
+        loader_kind="siglip2-auto",
+        device_backend=device_backend,
+        precision_policy_id=precision_policy_id,
+        precision_policy_version=precision_policy_version,
+    )
+    validate_model_profile(profile)
+    return profile
+
+
+
+@dataclass(frozen=True)
+class AuthenticSiglip2Session:
+    """Authentic SigLIP2 Base native session loading local model assets."""
+
+    profile: ModelProfile
+    runtime_identity: str
+    model: Any
+    processor: Any
+    device: str
+    model_root: Path
+    dimension: int = 768
+
+    @property
+    def authentic(self) -> bool:
+        return True
+
+    @property
+    def adapter(self) -> Any:
+        return self
+
+    def encode_image_paths(
+        self, paths: Sequence[Path | str | Any], *, batch_size: int = 8
+    ) -> np.ndarray:
+        materialized = list(paths)
+        if not materialized:
+            raise ValueError("NO_IMAGES")
+        if batch_size < 1:
+            raise ValueError(f"INVALID_BATCH_SIZE:{batch_size}")
+
+        for item in materialized:
+            if isinstance(item, (str, Path)):
+                p = Path(item)
+                if not p.is_file():
+                    raise ValueError(f"IMAGE_MISSING:{p}")
+
+        import torch
+        from PIL import Image
+
+        rows: list[np.ndarray] = []
+        with torch.inference_mode():
+            for start in range(0, len(materialized), batch_size):
+                chunk = materialized[start : start + batch_size]
+                images = []
+                for item in chunk:
+                    if isinstance(item, (str, Path)):
+                        with Image.open(item) as handle:
+                            images.append(handle.convert("RGB"))
+                    elif hasattr(item, "convert"):
+                        images.append(item.convert("RGB"))
+                    else:
+                        images.append(item)
+                inputs = self.processor(images=images, return_tensors="pt")
+                inputs = _to_device(inputs, self.device)
+                output = self.model.get_image_features(**inputs)
+                _synchronize(self.device)
+                rows.append(_pooled_rows(output))
+
+        stacked = np.concatenate(rows, axis=0) if rows else np.zeros((0, self.dimension), np.float32)
+        if stacked.shape[0] != len(materialized):
+            raise ValueError(f"IMAGE_EMBED_ROW_MISMATCH:{stacked.shape[0]}!={len(materialized)}")
+        if stacked.shape[1] != self.dimension:
+            raise ValueError(f"EMBEDDING_DIM_MISMATCH:{stacked.shape[1]}!={self.dimension}")
+        return l2_normalize(stacked)
+
+    def encode_texts(self, texts: Sequence[str]) -> np.ndarray:
+        # Authentic lowercasing & trimming normalization
+        normalized_texts = [str(t).strip().lower() for t in texts]
+        if not normalized_texts:
+            raise ValueError("NO_TEXTS")
+
+        import torch
+
+        with torch.inference_mode():
+            inputs = self.processor(
+                text=normalized_texts,
+                padding="max_length",
+                max_length=64,
+                truncation=True,
+                return_tensors="pt",
+                return_attention_mask=True,
+            )
+            inputs = _to_device(inputs, self.device)
+            output = self.model.get_text_features(**inputs)
+            _synchronize(self.device)
+            rows = _pooled_rows(output)
+
+        if rows.shape[0] != len(normalized_texts):
+            raise ValueError(f"TEXT_EMBED_ROW_MISMATCH:{rows.shape[0]}!={len(normalized_texts)}")
+        if rows.shape[1] != self.dimension:
+            raise ValueError(f"EMBEDDING_DIM_MISMATCH:{rows.shape[1]}!={self.dimension}")
+        return l2_normalize(rows)
+
+    def embed_images(
+        self, images: Sequence[Any], *, batch_size: int = 8
+    ) -> np.ndarray:
+        return self.encode_image_paths(images, batch_size=batch_size)
+
+    def embed_texts(self, texts: Sequence[str]) -> np.ndarray:
+        return self.encode_texts(texts)
+
+
+def open_authentic_siglip2_session(
+    profile: ModelProfile | None = None,
+    model_root: Path | str = PINNED_SIGLIP2_BASE_ROOT,
+    *,
+    device: str = "cpu",
+) -> AuthenticSiglip2Session:
+    """Open an authentic SigLIP2 Base native session loading local model assets.
+
+    Verifies profile consistency, absolute model root, weights digest, processor
+    asset digests, and explicit device availability (cpu or mps) without silent fallback.
+    Loads AutoProcessor and AutoModel with local_files_only=True and trust_remote_code=False.
+    """
+    device = require_device(device)
+    root = Path(model_root)
+    if not root.is_absolute():
+        raise ValueError("SIGLIP2_MODEL_ROOT_MUST_BE_ABSOLUTE")
+    if not root.is_dir():
+        raise ValueError("SIGLIP2_MODEL_ROOT_NOT_FOUND")
+
+    if profile is None:
+        device_backend = "pytorch-mps" if device == "mps" else "pytorch-cpu"
+        profile = build_authentic_siglip2_base_profile(root, device_backend=device_backend)
+    else:
+        validate_model_profile(profile)
+        if profile.family != "siglip2":
+            raise ValueError("SIGLIP2_PROFILE_REQUIRED")
+        if profile.profile_id != "vip-v2-siglip2-base-224":
+            raise ValueError(f"UNSUPPORTED_SIGLIP2_PROFILE:{profile.profile_id}")
+        expected = _expected_device(profile)
+        if device != expected:
+            raise ValueError(
+                f"SIGLIP2_DEVICE_PROFILE_MISMATCH:{device}!={expected}"
+            )
+
+    from .model_space import (
+        SIGLIP2_BASE_PROCESSOR_ASSETS,
+        digest_file,
+        digest_processor_assets,
+    )
+
+    weights = root / "model.safetensors"
+    if not weights.is_file():
+        raise ValueError("MODEL_WEIGHTS_NOT_FOUND")
+    if digest_file(weights) != profile.weights_sha256:
+        raise ValueError("MODEL_WEIGHTS_DIGEST_MISMATCH")
+    if digest_processor_assets(root, SIGLIP2_BASE_PROCESSOR_ASSETS) != profile.processor_digest:
+        raise ValueError("MODEL_PROCESSOR_DIGEST_MISMATCH")
+
+    import torch
+    from transformers import AutoModel, AutoProcessor
+
+    processor = AutoProcessor.from_pretrained(
+        root, local_files_only=True, trust_remote_code=False
+    )
+    model = AutoModel.from_pretrained(
+        root, local_files_only=True, trust_remote_code=False
+    )
+    target_device = torch.device(device)
+    model.to(target_device).eval()
+
+    runtime_identity = f"siglip2-base-native-authentic:{profile.frozen_revision}:{device}"
+    return AuthenticSiglip2Session(
+        profile=profile,
+        runtime_identity=runtime_identity,
+        model=model,
+        processor=processor,
+        device=device,
+        model_root=root,
+        dimension=profile.embedding_dim,
+    )
+
+
+def load_authentic_siglip2(model_root: Path, device: str) -> AuthenticSiglip2Session:
+    """Loader function suitable for injection or direct opening of authentic SigLIP2."""
+    return open_authentic_siglip2_session(None, model_root=model_root, device=device)

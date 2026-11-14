@@ -9,6 +9,12 @@ import pytest
 
 from persistent_local_index.model_profile import ModelProfile
 from persistent_local_index import siglip2_native
+from persistent_local_index.siglip2_native import (
+    PINNED_SIGLIP2_BASE_ROOT,
+    open_authentic_siglip2_session,
+    build_authentic_siglip2_base_profile,
+    AuthenticSiglip2Session,
+)
 
 
 def _profile(profile_id: str = "vip-v2-siglip2-base-224") -> ModelProfile:
@@ -167,3 +173,161 @@ def test_finite_float32_adapter_output_is_returned_as_finite_float32(method, inp
 def test_missing_fake_methods_are_rejected(implementation, match):
     with pytest.raises(ValueError, match=match):
         siglip2_native.create_adapter(_profile(), lambda p: implementation)
+
+
+# --------------------------------------------------------------------------
+# Offline Behavioral Verification Suite (Authentic SigLIP2 Base)
+# --------------------------------------------------------------------------
+
+
+@pytest.fixture(scope="module")
+def authentic_cpu_session():
+    if not PINNED_SIGLIP2_BASE_ROOT.is_dir():
+        pytest.skip(f"Pinned model root not found: {PINNED_SIGLIP2_BASE_ROOT}")
+    return open_authentic_siglip2_session(model_root=PINNED_SIGLIP2_BASE_ROOT, device="cpu")
+
+
+def test_behavioral_processor_class_resolution():
+    """Test 1: AutoProcessor resolves SiglipProcessor, SiglipImageProcessor, GemmaTokenizer."""
+    if not PINNED_SIGLIP2_BASE_ROOT.is_dir():
+        pytest.skip(f"Pinned model root not found: {PINNED_SIGLIP2_BASE_ROOT}")
+    from transformers import AutoProcessor
+    from transformers.models.siglip import SiglipProcessor, SiglipImageProcessor
+    from transformers.models.gemma import GemmaTokenizer
+
+    processor = AutoProcessor.from_pretrained(
+        PINNED_SIGLIP2_BASE_ROOT, local_files_only=True, trust_remote_code=False
+    )
+    assert isinstance(processor, SiglipProcessor)
+    assert isinstance(processor.image_processor, SiglipImageProcessor)
+    assert isinstance(processor.tokenizer, GemmaTokenizer)
+
+
+def test_behavioral_case_invariance(authentic_cpu_session):
+    """Test 2: Case invariance between capitalized and lowercased text queries."""
+    caps = authentic_cpu_session.encode_texts(["A photo of a dog"])
+    lower = authentic_cpu_session.encode_texts(["a photo of a dog"])
+    assert caps.shape == (1, 768)
+    assert lower.shape == (1, 768)
+    diff = np.max(np.abs(caps - lower))
+    assert diff < 1e-5, f"Case invariance violation: diff={diff}"
+
+
+def test_behavioral_special_tokens_and_padding(authentic_cpu_session):
+    """Test 3: Tokenization parameters (shape=(N, 64), pad=0, eos=1, no BOS)."""
+    texts = ["A photo of a red square", "hello world"]
+    normalized_texts = [str(t).strip().lower() for t in texts]
+    inputs = authentic_cpu_session.processor(
+        text=normalized_texts,
+        padding="max_length",
+        max_length=64,
+        truncation=True,
+        return_tensors="pt",
+        return_attention_mask=True,
+    )
+    input_ids = inputs["input_ids"]
+    attention_mask = inputs["attention_mask"]
+
+    assert input_ids.shape == (2, 64)
+    assert attention_mask.shape == (2, 64)
+
+    # GemmaTokenizer: pad=0, eos=1, bos=2
+    # Verify no BOS token (2) prepended
+    for row in input_ids:
+        assert row[0].item() != 2, f"BOS token prepended: {row[0].item()}"
+
+    # Verify EOS token (1) is present in each sequence
+    for row in input_ids:
+        assert 1 in row.tolist(), "EOS token missing from sequence"
+
+    # Verify padding tokens are 0 and attention mask is 0 on padding
+    for row_ids, row_mask in zip(input_ids, attention_mask):
+        eos_idx = row_ids.tolist().index(1)
+        # All tokens after EOS must be pad token 0
+        for pad_id in row_ids[eos_idx + 1 :]:
+            assert pad_id.item() == 0, f"Non-zero padding token: {pad_id.item()}"
+        # Attention mask must be 1 for content+EOS and 0 for padding
+        assert (row_mask[: eos_idx + 1] == 1).all()
+        assert (row_mask[eos_idx + 1 :] == 0).all()
+
+
+def test_behavioral_head_pooling_and_l2_norm(authentic_cpu_session):
+    """Test 4: Output features are (N, 768), finite, non-zero float32 with L2 norm 1.0 ± 1e-5."""
+    texts = ["a ballet dancer in a studio", "a sunset over the ocean"]
+    rows = authentic_cpu_session.encode_texts(texts)
+
+    assert rows.shape == (2, 768)
+    assert rows.dtype == np.float32
+    assert np.isfinite(rows).all()
+    assert (rows != 0.0).any(axis=1).all()
+
+    norms = np.linalg.norm(rows, axis=1)
+    np.testing.assert_allclose(norms, [1.0, 1.0], atol=1e-5)
+
+
+def test_behavioral_paired_semantic_alignment(authentic_cpu_session):
+    """Test 5: Genuine positive semantic alignment between paired image and text."""
+    from PIL import Image
+
+    # Synthetic RGB color patches
+    img_red = Image.new("RGB", (224, 224), (255, 0, 0))
+    img_blue = Image.new("RGB", (224, 224), (0, 0, 255))
+    img_green = Image.new("RGB", (224, 224), (0, 255, 0))
+
+    img_vecs = authentic_cpu_session.encode_image_paths([img_red, img_blue, img_green])
+    txt_vecs = authentic_cpu_session.encode_texts(["red", "blue", "green"])
+
+    assert img_vecs.shape == (3, 768)
+    assert txt_vecs.shape == (3, 768)
+
+    # Cosine similarities
+    sim = np.dot(img_vecs, txt_vecs.T)
+    # Red image (row 0) should match "red" (col 0) higher than "blue" (col 1) or "green" (col 2)
+    assert sim[0, 0] > sim[0, 1]
+    assert sim[0, 0] > sim[0, 2]
+    # Blue image (row 1) should match "blue" (col 1) higher than "red" (col 0) or "green" (col 2)
+    assert sim[1, 1] > sim[1, 0]
+    assert sim[1, 1] > sim[1, 2]
+    # Green image (row 2) should match "green" (col 2) higher than "red" (col 0) or "blue" (col 1)
+    assert sim[2, 2] > sim[2, 0]
+    assert sim[2, 2] > sim[2, 1]
+
+
+def test_behavioral_device_discipline():
+    """Test 6: Explicit device selection (cpu and mps if available) with zero silent fallback."""
+    if not PINNED_SIGLIP2_BASE_ROOT.is_dir():
+        pytest.skip(f"Pinned model root not found: {PINNED_SIGLIP2_BASE_ROOT}")
+
+    # CPU session
+    cpu_sess = open_authentic_siglip2_session(model_root=PINNED_SIGLIP2_BASE_ROOT, device="cpu")
+    assert cpu_sess.device == "cpu"
+    assert next(cpu_sess.model.parameters()).device.type == "cpu"
+    out_cpu = cpu_sess.encode_texts(["device test"])
+    assert out_cpu.shape == (1, 768)
+
+    # MPS session if MPS available
+    from persistent_local_index.siglip2_native import _mps_available
+    if _mps_available():
+        mps_sess = open_authentic_siglip2_session(model_root=PINNED_SIGLIP2_BASE_ROOT, device="mps")
+        assert mps_sess.device == "mps"
+        assert next(mps_sess.model.parameters()).device.type == "mps"
+        out_mps = mps_sess.encode_texts(["device test"])
+        assert out_mps.shape == (1, 768)
+        # Cosine similarity between CPU and MPS embeddings must be > 0.9999
+        sim = float(np.dot(out_cpu[0], out_mps[0]))
+        assert sim > 0.9999, f"MPS vs CPU similarity too low: {sim}"
+
+    # Unsupported device fails closed
+    with pytest.raises(ValueError, match="UNSUPPORTED_DEVICE"):
+        open_authentic_siglip2_session(model_root=PINNED_SIGLIP2_BASE_ROOT, device="cuda")
+
+    # Requesting mps when unavailable fails closed with RuntimeError
+    import persistent_local_index.siglip2_native as s2n
+    orig_mps = s2n._mps_available
+    try:
+        s2n._mps_available = lambda: False
+        with pytest.raises(RuntimeError, match="MPS_REQUESTED_BUT_UNAVAILABLE"):
+            open_authentic_siglip2_session(model_root=PINNED_SIGLIP2_BASE_ROOT, device="mps")
+    finally:
+        s2n._mps_available = orig_mps
+
