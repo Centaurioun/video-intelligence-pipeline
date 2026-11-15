@@ -770,10 +770,26 @@ def _load_cli_admission_files(
 ) -> tuple[tuple[Mapping[str, Any], ...], tuple[AdmissionBinding, ...]] | None:
     attestation_paths = getattr(args, "synthetic_attestation", None)
     binding_paths = getattr(args, "synthetic_binding", None)
+    paths = _validated_cli_admission_paths(attestation_paths, binding_paths)
+    if paths is None:
+        return None
+    return _parse_cli_admission_files(*paths)
+
+
+def _validated_cli_admission_paths(
+    attestation_paths: Sequence[str] | None, binding_paths: Sequence[str] | None,
+) -> tuple[Sequence[str], Sequence[str]] | None:
     if not attestation_paths and not binding_paths:
         return None
     if len(attestation_paths or ()) != len(binding_paths or ()):
         raise CorpusAdmissionError("CORPUS_SEPARATION_DECLARATION_INVALID")
+
+    return attestation_paths or (), binding_paths or ()
+
+
+def _parse_cli_admission_files(
+    attestation_paths: Sequence[str], binding_paths: Sequence[str],
+) -> tuple[tuple[Mapping[str, Any], ...], tuple[AdmissionBinding, ...]]:
     try:
         attestations = _load_cli_attestations(attestation_paths or ())
         bindings = _load_cli_bindings(binding_paths or ())
