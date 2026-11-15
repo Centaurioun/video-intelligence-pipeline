@@ -1,0 +1,35 @@
+{
+  "schema_version": 1,
+  "observed_date": "2026-11-15",
+  "scope": "DOCS_ONLY_STATIC_RESEARCH",
+  "vip_base_sha": "7d906c92993a51592d60467db7bfd3d215d1b3d9",
+  "vdf_historical_sha": "657605427548d37f4b49402cd57b152588671c0a",
+  "vdf_current_upstream_sha": "4ab0e821e941acebffefcc18484e9e1ca406e6cb",
+  "vdf_owner_fork_master_sha": "4ab0e821e941acebffefcc18484e9e1ca406e6cb",
+  "pr269_state_at_initial_inspection": "OPEN_NOT_MERGED",
+  "historical_source_count": 15,
+  "source_delta": {
+    "vdf_commits_ahead": 35,
+    "video_deepresearch_commits_ahead": 3,
+    "other_original_upstreams_unchanged": 13
+  },
+  "evidence": {
+    "source_tree_and_symbols": "VERIFIED_STATIC",
+    "code_tests_exist": "VERIFIED_STATIC",
+    "runtime_test_execution": "NOT_OBSERVED",
+    "live_archive_scan": "NOT_OBSERVED",
+    "gates_promoted": false
+  },
+  "disallowed_operations_performed": {
+    "app_source_edits": false,
+    "main_edits": false,
+    "pr269_edits": false,
+    "media_scan": false,
+    "model_download": false,
+    "provider_call": false,
+    "benchmark_run": false,
+    "render_export": false
+  },
+  "publication_check": "REQUIRES_SEPARATE_POST_PUSH_REMOTE_INSPECTION",
+  "notes": "Publication commit and PR verification will be reported in final assistant delivery; this JSON records pre-publication and code/permissions checks, not self-certifying current remote state."
+}
