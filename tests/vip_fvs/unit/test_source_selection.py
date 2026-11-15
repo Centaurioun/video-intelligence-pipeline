@@ -104,6 +104,26 @@ def test_symlink_sensitive_names_are_preserved_without_target_checks(
     assert proposal.to_dict()["source_observation"] == "NOT_OBSERVED"
 
 
+def test_shared_source_io_guard_rejects_link_and_access_probes(
+    monkeypatch, tmp_path, guard_selected_source_io,
+):
+    root = str(tmp_path / "unobserved-source")
+    guard_selected_source_io(monkeypatch, ((root, "clip.mp4"),))
+    probes = [
+        lambda: Path(root).lstat(),
+        lambda: Path(root).is_symlink(),
+        lambda: os.readlink(root),
+        lambda: os.access(root, os.F_OK),
+        lambda: os.path.islink(root),
+    ]
+    if hasattr(Path, "readlink"):
+        probes.append(lambda: Path(root).readlink())
+
+    for probe in probes:
+        with pytest.raises(AssertionError, match="source"):
+            probe()
+
+
 def test_save_load_round_trip_is_canonical_and_tampering_is_refused(tmp_path):
     api = _api()
     sources = _sources(str(tmp_path / "never-touch-source"))

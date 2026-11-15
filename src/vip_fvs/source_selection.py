@@ -66,8 +66,14 @@ class SelectionProposal:
 
 
 def _check_text(value: object, label: str) -> str:
-    if not isinstance(value, str) or not value or "\x00" in value:
+    if not isinstance(value, str):
         raise ValueError(f"{label} must be a non-empty string")
+    if not value or "\x00" in value:
+        raise ValueError(f"{label} must be a non-empty string")
+    return _validate_text_value(value, label)
+
+
+def _validate_text_value(value: str, label: str) -> str:
     try:
         encoded = value.encode("utf-8")
     except UnicodeEncodeError as exc:
@@ -119,32 +125,39 @@ def _body(pairs: tuple[tuple[str, str], ...]) -> dict[str, object]:
     }
 
 
-def build_selection_proposal(sources: Sequence[tuple[str, str]]) -> SelectionProposal:
-    """Validate ordered literal root/relative pairs without inspecting them."""
+def _validate_source_pairs(sources: Sequence[tuple[str, str]]) -> tuple[tuple[str, str], ...]:
     if not isinstance(sources, Sequence) or isinstance(sources, (str, bytes)):
         raise ValueError("sources must be an ordered sequence of root/relative pairs")
     if not sources or len(sources) > _MAX_ENTRIES:
         raise ValueError(f"sources must contain between 1 and {_MAX_ENTRIES} entries")
-    pairs: list[tuple[str, str]] = []
-    for pair in sources:
-        if not isinstance(pair, (tuple, list)) or len(pair) != 2:
-            raise ValueError("each source must be a (root, relative locator) pair")
-        pairs.append((_validate_root(pair[0]), _validate_relative(pair[1])))
+    pairs = tuple(_validate_source_pair(pair) for pair in sources)
     if len(set(pairs)) != len(pairs):
         raise ValueError("duplicate root/relative source pair")
+    return pairs
 
-    normalized_pairs = tuple(pairs)
-    body = _body(normalized_pairs)
-    digest = hashlib.sha256(canonical_bytes(body)).hexdigest()
-    entries = tuple(
-        SelectionEntry(
-            ordinal,
-            root,
-            relative,
-            f"proposal_occurrence_{digest[:16]}_{ordinal:04d}",
-        )
-        for ordinal, (root, relative) in enumerate(normalized_pairs)
+
+def _validate_source_pair(pair: object) -> tuple[str, str]:
+    if not isinstance(pair, (tuple, list)) or len(pair) != 2:
+        raise ValueError("each source must be a (root, relative locator) pair")
+    return _validate_root(pair[0]), _validate_relative(pair[1])
+
+
+def _selection_digest(pairs: tuple[tuple[str, str], ...]) -> str:
+    return hashlib.sha256(canonical_bytes(_body(pairs))).hexdigest()
+
+
+def _selection_entries(pairs: tuple[tuple[str, str], ...], digest: str) -> tuple[SelectionEntry, ...]:
+    return tuple(
+        SelectionEntry(ordinal, root, relative, f"proposal_occurrence_{digest[:16]}_{ordinal:04d}")
+        for ordinal, (root, relative) in enumerate(pairs)
     )
+
+
+def build_selection_proposal(sources: Sequence[tuple[str, str]]) -> SelectionProposal:
+    """Validate ordered literal root/relative pairs without inspecting them."""
+    pairs = _validate_source_pairs(sources)
+    digest = _selection_digest(pairs)
+    entries = _selection_entries(pairs, digest)
     proposal = SelectionProposal(entries, digest, f"proposal_{digest}")
     if len(proposal.to_bytes()) > _MAX_DOCUMENT_BYTES:
         raise ValueError(f"serialized proposal exceeds {_MAX_DOCUMENT_BYTES} bytes")
@@ -234,15 +247,16 @@ def _validate_output_directory(directory_fd: int) -> None:
         raise ValueError("output parent must be private or sticky-protected")
 
 
-def _proposal_payload(proposal: SelectionProposal) -> bytes:
+def _proposal_source_pairs(proposal: SelectionProposal) -> tuple[tuple[str, str], ...]:
     if type(proposal) is not SelectionProposal:
         raise TypeError("proposal must be a SelectionProposal")
     if not isinstance(proposal.entries, tuple) or any(type(entry) is not SelectionEntry for entry in proposal.entries):
         raise ValueError("invalid proposal entries")
-    verified = build_selection_proposal(
-        tuple((entry.root, entry.relative_locator) for entry in proposal.entries)
-    )
-    if verified != proposal:
+    return tuple((entry.root, entry.relative_locator) for entry in proposal.entries)
+
+
+def _proposal_payload(proposal: SelectionProposal) -> bytes:
+    if build_selection_proposal(_proposal_source_pairs(proposal)) != proposal:
         raise ValueError("proposal identity or digest mismatch")
     payload = proposal.to_bytes()
     if len(payload) > _MAX_DOCUMENT_BYTES:
@@ -343,7 +357,7 @@ def _read_proposal_document(source: str | os.PathLike[str]) -> tuple[dict[str, A
     return document, raw
 
 
-def _proposal_pairs(document: dict[str, Any]) -> list[tuple[str, str]]:
+def _document_source_pairs(document: dict[str, Any]) -> list[tuple[str, str]]:
     entries = document.get("entries")
     if not isinstance(entries, list):
         raise ValueError("invalid proposal entries")
@@ -358,7 +372,7 @@ def _proposal_pairs(document: dict[str, Any]) -> list[tuple[str, str]]:
 def load_selection_proposal(source: str | os.PathLike[str]) -> SelectionProposal:
     """Read and strictly verify only an explicitly named proposal artifact."""
     document, raw = _read_proposal_document(source)
-    pairs = _proposal_pairs(document)
+    pairs = _document_source_pairs(document)
     proposal = build_selection_proposal(pairs)
     if proposal.to_bytes() != raw or proposal.to_dict() != document:
         raise ValueError("proposal canonical bytes, digest, or identity mismatch")
