@@ -20,20 +20,23 @@ def _load_cli_admission_files(
 ) -> tuple[tuple[Mapping[str, Any], ...], tuple[AdmissionBinding, ...]] | None:
     attestation_paths = getattr(args, "synthetic_attestation", None)
     binding_paths = getattr(args, "synthetic_binding", None)
-    paths = _validated_cli_admission_paths(attestation_paths, binding_paths)
-    if paths is None:
+    if not attestation_paths and not binding_paths:
         return None
-    return _parse_cli_admission_files(*paths)
+    return _parse_cli_admission_files(
+        *_validated_cli_admission_paths(attestation_paths, binding_paths)
+    )
 
 
 def _validated_cli_admission_paths(
     attestation_paths: Sequence[str] | None, binding_paths: Sequence[str] | None,
 ) -> tuple[Sequence[str], Sequence[str]] | None:
-    if not attestation_paths and not binding_paths:
-        return None
-    if len(attestation_paths or ()) != len(binding_paths or ()):
+    try:
+        pairs = tuple(zip(
+            attestation_paths or (), binding_paths or (), strict=True,
+        ))
+        return tuple(tuple(column) for column in zip(*pairs))
+    except ValueError:
         raise CorpusAdmissionError("CORPUS_SEPARATION_DECLARATION_INVALID")
-    return attestation_paths or (), binding_paths or ()
 
 
 def _parse_cli_admission_files(
@@ -60,13 +63,16 @@ def _bind_cli_multi_source_manifest(args: Any, bindings: tuple[AdmissionBinding,
     from .source_adapter import load_multi_source_manifest
 
     manifest = load_multi_source_manifest(Path(args.manifest))
-    if len(bindings) != len(manifest.entries):
+    expected_bindings = tuple(
+        (entry.revision_id, entry.source_sha256, str(entry.source_path))
+        for entry in manifest.entries
+    )
+    actual_bindings = tuple(
+        (binding.revision_id, binding.source_sha256, binding.locator)
+        for binding in bindings
+    )
+    if actual_bindings != expected_bindings:
         raise CorpusAdmissionError("CORPUS_SEPARATION_DECLARATION_INVALID")
-    for entry, binding in zip(manifest.entries, bindings):
-        if (binding.revision_id != entry.revision_id
-                or binding.source_sha256 != entry.source_sha256
-                or binding.locator != str(entry.source_path)):
-            raise CorpusAdmissionError("CORPUS_SEPARATION_DECLARATION_INVALID")
     return manifest.manifest_digest
 
 
