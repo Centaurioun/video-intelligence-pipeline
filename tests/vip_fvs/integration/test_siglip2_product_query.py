@@ -34,6 +34,13 @@ class _QueryAuthorizationContext:
     weights_sha256: str
 
 
+@dataclass(frozen=True)
+class _QueryAuthorizationOptions:
+    revoked: bool = False
+    expires_at: str = "2999-01-01T00:00:00+00:00"
+    allowed_stages: tuple[str, ...] | None = None
+
+
 def _query_authorization_context(tmp_path: Path) -> _QueryAuthorizationContext:
     source = tmp_path / "source.mp4"
     source.write_bytes(b"source-content-for-auth")
@@ -50,15 +57,13 @@ def _query_authorization_context(tmp_path: Path) -> _QueryAuthorizationContext:
 def _write_siglip2_query_auth(
     path: Path,
     context: _QueryAuthorizationContext,
-    *,
-    revoked: bool = False,
-    expires_at: str = "2999-01-01T00:00:00+00:00",
-    allowed_stages: list[str] | None = None,
+    options: _QueryAuthorizationOptions = _QueryAuthorizationOptions(),
 ) -> None:
     from vip_fvs.pilot_authorization import _FIELDS, _PREPARE_FIELDS
 
+    allowed_stages = options.allowed_stages
     if allowed_stages is None:
-        allowed_stages = ["decode", "embed", "index", "query"]
+        allowed_stages = ("decode", "embed", "index", "query")
     record = {
         "source_path": str(context.source.resolve()),
         "source_sha256": hashlib.sha256(context.source.read_bytes()).hexdigest(),
@@ -77,8 +82,8 @@ def _write_siglip2_query_auth(
         "model_identity": "google/siglip2-base-patch16-224",
         "index_digest": "2" * 64,
         "local_only": True,
-        "expires_at": expires_at,
-        "revoked": revoked,
+        "expires_at": options.expires_at,
+        "revoked": options.revoked,
         "selected_stream_index": 0,
         "policy_digest": "3" * 64,
         "scope_digest": "5" * 64,
@@ -203,7 +208,9 @@ def test_query_local_cli_rejects_revoked_or_expired_pilot_authorization(
 
     # Revoked authorization
     revoked_auth = tmp_path / "revoked_auth.json"
-    _write_siglip2_query_auth(revoked_auth, context, revoked=True)
+    _write_siglip2_query_auth(
+        revoked_auth, context, _QueryAuthorizationOptions(revoked=True)
+    )
 
     exit_code_rev = cli.main([
         "query-local",
@@ -221,7 +228,7 @@ def test_query_local_cli_rejects_revoked_or_expired_pilot_authorization(
     expired_auth = tmp_path / "expired_auth.json"
     _write_siglip2_query_auth(
         expired_auth, context,
-        expires_at="2020-01-01T00:00:00+00:00",
+        _QueryAuthorizationOptions(expires_at="2020-01-01T00:00:00+00:00"),
     )
 
     exit_code_exp = cli.main([

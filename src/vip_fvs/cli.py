@@ -559,144 +559,175 @@ def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="vip-fvs")
     subparsers = parser.add_subparsers(dest="command", required=True)
     _add_analyze_local_subparser(subparsers)
-    run = subparsers.add_parser("run", help="run one local/synthetic slice")
-    run.add_argument("--source", required=True, help="local source path")
-    run.add_argument("--query", required=True, help="natural-language query")
-    run.add_argument("--index-root", required=True, help="local index root")
-    run.add_argument("--fake-embedder", action="store_true", help="use deterministic test embeddings")
-    run.add_argument("--scenario", default="cfr_4s_shape")
-    run.add_argument("--run-dir", default=None)
-    run.add_argument("--pilot-authorization", default=None,
-                     help="exact owner authorization artifact (required for real mode)")
-    run.add_argument("--model-root", default=None)
-    run.add_argument("--model-identity", default=None)
-    run.add_argument("--model-revision", default=None)
-    run.add_argument("--weights-sha256", default=None)
-    run.add_argument("--source-snapshot-root", default=None)
-    run.add_argument("--max-source-bytes", type=int, default=None)
-    run.add_argument("--max-store-bytes", type=int, default=None)
-    run.add_argument("--device", default="cpu", choices=["cpu", "mps"])
-    _add_synthetic_admission_arguments(run)
-    index_local = subparsers.add_parser("index-local", help="index one explicitly local source")
-    index_local.add_argument("--source", required=True, help="local source path")
-    index_local.add_argument("--index-root", required=True, help="local semantic index root")
-    index_local.add_argument("--fake-embedder", action="store_true", help="use deterministic test embeddings")
-    index_local.add_argument("--model-profile-json", default=None,
-                             help="closed profile identity for an explicitly fake synthetic run")
-    index_local.add_argument("--pilot-authorization", default=None,
-                             help="exact owner authorization artifact (required for real mode)")
-    index_local.add_argument("--output-root", default=None,
-                             help="authorization-bound local output root (required for real mode)")
-    index_local.add_argument("--model-root", default=None)
-    index_local.add_argument("--model-identity", default=None)
-    index_local.add_argument("--model-revision", default=None)
-    index_local.add_argument("--weights-sha256", default=None)
-    index_local.add_argument("--source-snapshot-root", default=None)
-    index_local.add_argument("--max-source-bytes", type=int, default=None)
-    index_local.add_argument("--max-store-bytes", type=int, default=None)
-    index_local.add_argument("--device", default="cpu", choices=["cpu", "mps"])
-    _add_synthetic_admission_arguments(index_local)
-    query_local = subparsers.add_parser("query-local", help="query an existing local semantic generation")
-    query_local.add_argument("--query", default=None, help="natural-language query (required for text modality)")
-    _add_query_modality_arguments(query_local)
-    query_local.add_argument("--index-root", required=True, help="local semantic index root")
-    query_local.add_argument("--top-k", type=_positive_int, default=5)
-    query_local.add_argument("--fake-embedder", action="store_true", help="use deterministic test embeddings")
-    query_local.add_argument("--model-profile-json", default=None,
-                             help="closed profile identity for an explicitly fake synthetic query")
-    query_local.add_argument("--pilot-authorization", default=None,
-                             help="exact owner authorization artifact")
-    query_local.add_argument("--output-root", default=None,
-                             help="authorization-bound local output root")
-    query_local.add_argument("--model-root", default=None)
-    query_local.add_argument("--model-identity", default=None)
-    query_local.add_argument("--model-revision", default=None)
-    query_local.add_argument("--weights-sha256", default=None)
-    query_local.add_argument("--device", default="cpu", choices=["cpu", "mps"])
-    query_multi = subparsers.add_parser("query-multi", help="query an existing multi-source generation")
-    query_multi.add_argument("--manifest", required=True, help="persisted multi-source manifest JSON")
-    query_multi.add_argument("--query", default=None, help="natural-language query (required for text modality)")
-    _add_query_modality_arguments(query_multi)
-    query_multi.add_argument("--index-root", required=True, help="existing local semantic index root")
-    query_multi.add_argument("--top-k", type=_positive_int, default=5)
-    query_multi.add_argument("--fake-embedder", action="store_true", help="use deterministic test embeddings")
-    query_multi.add_argument("--model-profile-json", default=None,
-                             help="closed profile identity for an explicitly fake synthetic query")
-    query_multi.add_argument("--model-root", default=None)
-    query_multi.add_argument("--model-identity", default=None)
-    query_multi.add_argument("--model-revision", default=None)
-    query_multi.add_argument("--weights-sha256", default=None)
-    query_multi.add_argument("--device", default="cpu", choices=["cpu", "mps"])
-    prepare = subparsers.add_parser("prepare-real", help="prepare one explicitly local REAL source")
-    prepare.add_argument("--source", required=True)
-    prepare.add_argument("--query", required=True)
-    prepare.add_argument("--index-root", required=True)
-    prepare.add_argument("--output-root", required=True)
-    prepare.add_argument("--run-dir", required=True)
-    prepare.add_argument("--source-revision-id", required=True)
-    prepare.add_argument("--attempt-id", required=True)
-    prepare.add_argument("--pilot-authorization", required=True)
-    prepare.add_argument("--model-root", required=True)
-    prepare.add_argument("--model-identity", required=True)
-    prepare.add_argument("--model-revision", required=True)
-    prepare.add_argument("--weights-sha256", required=True)
-    prepare.add_argument("--selected-stream-index", type=int, default=None)
-    prepare.add_argument("--probe-executable", required=True)
-    prepare.add_argument(
-        "--allow-unbounded-local-pilot",
-        action="store_true",
-        help=("disable only the FFprobe elapsed-time limit for this authorized local preparation; "
-              "launch in an interactive foreground terminal without an enclosing timeout; "
-              "cancel manually with Ctrl-C"),
-    )
-    prepare.add_argument("--source-snapshot-root", required=True)
-    prepare.add_argument("--preverified-snapshot-id", default=None,
-                         help="reuse an existing snapshot ID after verifying its manifest and bytes")
-    prepare.add_argument("--max-source-bytes", type=int, required=True)
-    prepare.add_argument("--max-store-bytes", type=int, required=True)
-    prepare.add_argument("--device", default="cpu", choices=["cpu", "mps"])
-    _add_synthetic_admission_arguments(prepare)
-    resume = subparsers.add_parser("resume-real", help="resume a sealed REAL editorial decision")
-    resume.add_argument("--bundle", required=True)
-    resume.add_argument("--decision", required=True)
-    resume.add_argument("--output-root", required=True)
-    resume.add_argument("--run-id", required=True)
-    resume.add_argument("--attempt-id", required=True)
-    resume.add_argument("--plan-id", default=None)
-    resume.add_argument("--plan-revision", type=int, default=1)
-    preview = subparsers.add_parser("preview-real", help="materialize one authorized local REAL preview")
-    preview.add_argument("--plan", required=True, help="sealed REAL plan JSON")
-    preview.add_argument("--authorization", "--preview-authorization", required=True, help="exact preview authorization JSON")
-    preview.add_argument("--source", required=True, help="local source path")
-    preview.add_argument("--output-root", required=True, help="authorized preview output root")
-    preview.add_argument("--ffprobe-executable", "--ffprobe", required=True)
-    preview.add_argument("--ffmpeg-executable", "--ffmpeg", required=True)
-    preview.add_argument("--run-id", required=True)
-    preview.add_argument("--attempt-id", required=True)
-    preview.add_argument("--receipt-path", default=None)
-    _add_synthetic_admission_arguments(preview)
-    fixture = subparsers.add_parser("preview-fixture", help="run one generated-synthetic fixture preview chain")
-    fixture.add_argument("--source", required=True, help="local generated synthetic source path")
-    fixture.add_argument("--provenance", required=True, help="generated-media provenance sidecar JSON")
-    fixture.add_argument("--output-root", required=True, help="fixture preview output root")
-    fixture.add_argument("--ffprobe-executable", "--ffprobe", required=True)
-    fixture.add_argument("--ffmpeg-executable", "--ffmpeg", required=True)
-    fixture.add_argument("--run-id", required=True)
-    fixture.add_argument("--attempt-id", required=True)
-    fixture.add_argument("--receipt-path", default=None)
-    # Real-model/pilot inputs are declared only so this fixture command can refuse them.
-    fixture.add_argument("--pilot-authorization", default=None)
-    fixture.add_argument("--model-root", default=None)
-    fixture.add_argument("--model-identity", default=None)
-    fixture.add_argument("--model-revision", default=None)
-    fixture.add_argument("--weights-sha256", default=None)
-    fixture.add_argument("--source-snapshot-root", default=None)
-    fixture.add_argument("--max-source-bytes", type=int, default=None)
-    fixture.add_argument("--max-store-bytes", type=int, default=None)
-    fixture.add_argument("--device", default=None)
-    fixture.add_argument("--fake-embedder", action="store_true", default=False)
+    _add_run_subparser(subparsers)
+    _add_index_local_subparser(subparsers)
+    _add_query_local_subparser(subparsers)
+    _add_query_multi_subparser(subparsers)
+    _add_prepare_real_subparser(subparsers)
+    _add_resume_real_subparser(subparsers)
+    _add_preview_real_subparser(subparsers)
+    _add_preview_fixture_subparser(subparsers)
     return parser
 
+
+def _add_run_subparser(subparsers: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+        run = subparsers.add_parser("run", help="run one local/synthetic slice")
+        run.add_argument("--source", required=True, help="local source path")
+        run.add_argument("--query", required=True, help="natural-language query")
+        run.add_argument("--index-root", required=True, help="local index root")
+        run.add_argument("--fake-embedder", action="store_true", help="use deterministic test embeddings")
+        run.add_argument("--scenario", default="cfr_4s_shape")
+        run.add_argument("--run-dir", default=None)
+        run.add_argument("--pilot-authorization", default=None,
+                         help="exact owner authorization artifact (required for real mode)")
+        run.add_argument("--model-root", default=None)
+        run.add_argument("--model-identity", default=None)
+        run.add_argument("--model-revision", default=None)
+        run.add_argument("--weights-sha256", default=None)
+        run.add_argument("--source-snapshot-root", default=None)
+        run.add_argument("--max-source-bytes", type=int, default=None)
+        run.add_argument("--max-store-bytes", type=int, default=None)
+        run.add_argument("--device", default="cpu", choices=["cpu", "mps"])
+        _add_synthetic_admission_arguments(run)
+
+
+def _add_index_local_subparser(subparsers: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+        index_local = subparsers.add_parser("index-local", help="index one explicitly local source")
+        index_local.add_argument("--source", required=True, help="local source path")
+        index_local.add_argument("--index-root", required=True, help="local semantic index root")
+        index_local.add_argument("--fake-embedder", action="store_true", help="use deterministic test embeddings")
+        index_local.add_argument("--model-profile-json", default=None,
+                                 help="closed profile identity for an explicitly fake synthetic run")
+        index_local.add_argument("--pilot-authorization", default=None,
+                                 help="exact owner authorization artifact (required for real mode)")
+        index_local.add_argument("--output-root", default=None,
+                                 help="authorization-bound local output root (required for real mode)")
+        index_local.add_argument("--model-root", default=None)
+        index_local.add_argument("--model-identity", default=None)
+        index_local.add_argument("--model-revision", default=None)
+        index_local.add_argument("--weights-sha256", default=None)
+        index_local.add_argument("--source-snapshot-root", default=None)
+        index_local.add_argument("--max-source-bytes", type=int, default=None)
+        index_local.add_argument("--max-store-bytes", type=int, default=None)
+        index_local.add_argument("--device", default="cpu", choices=["cpu", "mps"])
+        _add_synthetic_admission_arguments(index_local)
+
+
+def _add_query_local_subparser(subparsers: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+        query_local = subparsers.add_parser("query-local", help="query an existing local semantic generation")
+        query_local.add_argument("--query", default=None, help="natural-language query (required for text modality)")
+        _add_query_modality_arguments(query_local)
+        query_local.add_argument("--index-root", required=True, help="local semantic index root")
+        query_local.add_argument("--top-k", type=_positive_int, default=5)
+        query_local.add_argument("--fake-embedder", action="store_true", help="use deterministic test embeddings")
+        query_local.add_argument("--model-profile-json", default=None,
+                                 help="closed profile identity for an explicitly fake synthetic query")
+        query_local.add_argument("--pilot-authorization", default=None,
+                                 help="exact owner authorization artifact")
+        query_local.add_argument("--output-root", default=None,
+                                 help="authorization-bound local output root")
+        query_local.add_argument("--model-root", default=None)
+        query_local.add_argument("--model-identity", default=None)
+        query_local.add_argument("--model-revision", default=None)
+        query_local.add_argument("--weights-sha256", default=None)
+        query_local.add_argument("--device", default="cpu", choices=["cpu", "mps"])
+
+
+def _add_query_multi_subparser(subparsers: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+        query_multi = subparsers.add_parser("query-multi", help="query an existing multi-source generation")
+        query_multi.add_argument("--manifest", required=True, help="persisted multi-source manifest JSON")
+        query_multi.add_argument("--query", default=None, help="natural-language query (required for text modality)")
+        _add_query_modality_arguments(query_multi)
+        query_multi.add_argument("--index-root", required=True, help="existing local semantic index root")
+        query_multi.add_argument("--top-k", type=_positive_int, default=5)
+        query_multi.add_argument("--fake-embedder", action="store_true", help="use deterministic test embeddings")
+        query_multi.add_argument("--model-profile-json", default=None,
+                                 help="closed profile identity for an explicitly fake synthetic query")
+        query_multi.add_argument("--model-root", default=None)
+        query_multi.add_argument("--model-identity", default=None)
+        query_multi.add_argument("--model-revision", default=None)
+        query_multi.add_argument("--weights-sha256", default=None)
+        query_multi.add_argument("--device", default="cpu", choices=["cpu", "mps"])
+
+
+def _add_prepare_real_subparser(subparsers: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+        prepare = subparsers.add_parser("prepare-real", help="prepare one explicitly local REAL source")
+        prepare.add_argument("--source", required=True)
+        prepare.add_argument("--query", required=True)
+        prepare.add_argument("--index-root", required=True)
+        prepare.add_argument("--output-root", required=True)
+        prepare.add_argument("--run-dir", required=True)
+        prepare.add_argument("--source-revision-id", required=True)
+        prepare.add_argument("--attempt-id", required=True)
+        prepare.add_argument("--pilot-authorization", required=True)
+        prepare.add_argument("--model-root", required=True)
+        prepare.add_argument("--model-identity", required=True)
+        prepare.add_argument("--model-revision", required=True)
+        prepare.add_argument("--weights-sha256", required=True)
+        prepare.add_argument("--selected-stream-index", type=int, default=None)
+        prepare.add_argument("--probe-executable", required=True)
+        prepare.add_argument(
+            "--allow-unbounded-local-pilot",
+            action="store_true",
+            help=("disable only the FFprobe elapsed-time limit for this authorized local preparation; "
+                  "launch in an interactive foreground terminal without an enclosing timeout; "
+                  "cancel manually with Ctrl-C"),
+        )
+        prepare.add_argument("--source-snapshot-root", required=True)
+        prepare.add_argument("--preverified-snapshot-id", default=None,
+                             help="reuse an existing snapshot ID after verifying its manifest and bytes")
+        prepare.add_argument("--max-source-bytes", type=int, required=True)
+        prepare.add_argument("--max-store-bytes", type=int, required=True)
+        prepare.add_argument("--device", default="cpu", choices=["cpu", "mps"])
+        _add_synthetic_admission_arguments(prepare)
+
+
+def _add_resume_real_subparser(subparsers: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+        resume = subparsers.add_parser("resume-real", help="resume a sealed REAL editorial decision")
+        resume.add_argument("--bundle", required=True)
+        resume.add_argument("--decision", required=True)
+        resume.add_argument("--output-root", required=True)
+        resume.add_argument("--run-id", required=True)
+        resume.add_argument("--attempt-id", required=True)
+        resume.add_argument("--plan-id", default=None)
+        resume.add_argument("--plan-revision", type=int, default=1)
+
+
+def _add_preview_real_subparser(subparsers: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+        preview = subparsers.add_parser("preview-real", help="materialize one authorized local REAL preview")
+        preview.add_argument("--plan", required=True, help="sealed REAL plan JSON")
+        preview.add_argument("--authorization", "--preview-authorization", required=True, help="exact preview authorization JSON")
+        preview.add_argument("--source", required=True, help="local source path")
+        preview.add_argument("--output-root", required=True, help="authorized preview output root")
+        preview.add_argument("--ffprobe-executable", "--ffprobe", required=True)
+        preview.add_argument("--ffmpeg-executable", "--ffmpeg", required=True)
+        preview.add_argument("--run-id", required=True)
+        preview.add_argument("--attempt-id", required=True)
+        preview.add_argument("--receipt-path", default=None)
+        _add_synthetic_admission_arguments(preview)
+
+
+def _add_preview_fixture_subparser(subparsers: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+        fixture = subparsers.add_parser("preview-fixture", help="run one generated-synthetic fixture preview chain")
+        fixture.add_argument("--source", required=True, help="local generated synthetic source path")
+        fixture.add_argument("--provenance", required=True, help="generated-media provenance sidecar JSON")
+        fixture.add_argument("--output-root", required=True, help="fixture preview output root")
+        fixture.add_argument("--ffprobe-executable", "--ffprobe", required=True)
+        fixture.add_argument("--ffmpeg-executable", "--ffmpeg", required=True)
+        fixture.add_argument("--run-id", required=True)
+        fixture.add_argument("--attempt-id", required=True)
+        fixture.add_argument("--receipt-path", default=None)
+        # Real-model/pilot inputs are declared only so this fixture command can refuse them.
+        fixture.add_argument("--pilot-authorization", default=None)
+        fixture.add_argument("--model-root", default=None)
+        fixture.add_argument("--model-identity", default=None)
+        fixture.add_argument("--model-revision", default=None)
+        fixture.add_argument("--weights-sha256", default=None)
+        fixture.add_argument("--source-snapshot-root", default=None)
+        fixture.add_argument("--max-source-bytes", type=int, default=None)
+        fixture.add_argument("--max-store-bytes", type=int, default=None)
+        fixture.add_argument("--device", default=None)
+        fixture.add_argument("--fake-embedder", action="store_true", default=False)
 
 def _add_query_modality_arguments(parser: argparse.ArgumentParser) -> None:
     """Add the closed query envelope inputs to read-only query commands."""
@@ -1605,7 +1636,9 @@ def _validate_run_inputs(args: Any) -> str | None:
     return authorization
 
 
-def _run_local_model_identity(args: Any, root: Path) -> tuple[Any, str, bool]:
+def _run_local_model_identity(
+    args: Any, root: Path
+) -> tuple[tuple[str, ...] | None, str, str]:
     from persistent_local_index.model_space import (
         SIGLIP2_BASE_PROCESSOR_ASSETS,
         TEXT_PREPROCESSING_CONTRACT,

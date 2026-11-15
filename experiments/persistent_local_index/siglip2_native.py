@@ -510,19 +510,24 @@ def _validate_authentic_open_profile(
 ) -> ModelProfile:
     if profile is None:
         device_backend = "pytorch-mps" if device == "mps" else "pytorch-cpu"
-        profile = build_authentic_siglip2_base_profile(root, device_backend=device_backend)
-    else:
-        validate_model_profile(profile)
-        if profile.family != "siglip2":
-            raise ValueError("SIGLIP2_PROFILE_REQUIRED")
-        if profile.profile_id != "vip-v2-siglip2-base-224":
-            raise ValueError(f"UNSUPPORTED_SIGLIP2_PROFILE:{profile.profile_id}")
-        expected = _expected_device(profile)
-        if device != expected:
-            raise ValueError(
-                f"SIGLIP2_DEVICE_PROFILE_MISMATCH:{device}!={expected}"
-            )
+        return build_authentic_siglip2_base_profile(root, device_backend=device_backend)
+    validate_model_profile(profile)
+    _validate_siglip2_base_profile(profile)
+    _validate_profile_device(profile, device)
     return profile
+
+
+def _validate_siglip2_base_profile(profile: ModelProfile) -> None:
+    if profile.family != "siglip2":
+        raise ValueError("SIGLIP2_PROFILE_REQUIRED")
+    if profile.profile_id != "vip-v2-siglip2-base-224":
+        raise ValueError(f"UNSUPPORTED_SIGLIP2_PROFILE:{profile.profile_id}")
+
+
+def _validate_profile_device(profile: ModelProfile, device: str) -> None:
+    expected = _expected_device(profile)
+    if device != expected:
+        raise ValueError(f"SIGLIP2_DEVICE_PROFILE_MISMATCH:{device}!={expected}")
 
 
 def _validate_authentic_local_assets(profile: ModelProfile, root: Path) -> None:
