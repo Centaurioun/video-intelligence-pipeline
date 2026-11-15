@@ -15,8 +15,8 @@ from typing import Any
 
 from .human_decision import load_human_decision
 from .corpus_admission import (AdmissionBinding, CorpusAdmissionError,
-                               SyntheticPreflightContext, check_synthetic_preflight,
-                               require_synthetic_preflight)
+                               SyntheticPreflightContext, require_synthetic_preflight)
+from .cli_admission import load_cli_synthetic_preflight as _load_cli_synthetic_preflight_impl
 from .real_plan import build_fixture_plan_artifacts, build_real_edit_plan, save_real_plan
 from .real_receipt import (build_decision_receipt, build_preparation_receipt,
                            load_real_receipt, save_real_receipt)
@@ -38,6 +38,12 @@ def _load_preview_authorization(path: Path, *, output_root: Path):
     record = dict(record)
     record["output_root"] = Path(record.get("output_root", output_root))
     return PreviewAuthorization(**record)
+
+
+def _load_cli_synthetic_preflight(args: Any):
+    return _load_cli_synthetic_preflight_impl(
+        args, load_preview_authorization=_load_preview_authorization,
+    )
 
 
 def _preview_real(
@@ -763,161 +769,6 @@ def _add_synthetic_admission_arguments(parser: argparse.ArgumentParser) -> None:
                         help="P1 synthetic attestation JSON (repeat once per candidate)")
     parser.add_argument("--synthetic-binding", action="append", default=None,
                         help="JSON AdmissionBinding record matching each attestation")
-
-
-def _load_cli_admission_files(
-    args: Any,
-) -> tuple[tuple[Mapping[str, Any], ...], tuple[AdmissionBinding, ...]] | None:
-    attestation_paths = getattr(args, "synthetic_attestation", None)
-    binding_paths = getattr(args, "synthetic_binding", None)
-    paths = _validated_cli_admission_paths(attestation_paths, binding_paths)
-    if paths is None:
-        return None
-    return _parse_cli_admission_files(*paths)
-
-
-def _validated_cli_admission_paths(
-    attestation_paths: Sequence[str] | None, binding_paths: Sequence[str] | None,
-) -> tuple[Sequence[str], Sequence[str]] | None:
-    if not attestation_paths and not binding_paths:
-        return None
-    if len(attestation_paths or ()) != len(binding_paths or ()):
-        raise CorpusAdmissionError("CORPUS_SEPARATION_DECLARATION_INVALID")
-
-    return attestation_paths or (), binding_paths or ()
-
-
-def _parse_cli_admission_files(
-    attestation_paths: Sequence[str], binding_paths: Sequence[str],
-) -> tuple[tuple[Mapping[str, Any], ...], tuple[AdmissionBinding, ...]]:
-    try:
-        attestations = _load_cli_attestations(attestation_paths or ())
-        bindings = _load_cli_bindings(binding_paths or ())
-    except (OSError, TypeError, ValueError) as exc:
-        raise CorpusAdmissionError("CORPUS_SEPARATION_DECLARATION_INVALID") from exc
-
-    return attestations, bindings
-
-
-def _load_cli_attestations(paths: Sequence[str]) -> tuple[Mapping[str, Any], ...]:
-    return tuple(json.loads(Path(path).read_text(encoding="utf-8")) for path in paths)
-
-
-def _load_cli_bindings(paths: Sequence[str]) -> tuple[AdmissionBinding, ...]:
-    return tuple(AdmissionBinding(**json.loads(Path(path).read_text(encoding="utf-8")))
-                 for path in paths)
-
-
-def _bind_cli_multi_source_manifest(args: Any, bindings: tuple[AdmissionBinding, ...]) -> str:
-    from .source_adapter import load_multi_source_manifest
-
-    manifest = load_multi_source_manifest(Path(args.manifest))
-    if len(bindings) != len(manifest.entries):
-        raise CorpusAdmissionError("CORPUS_SEPARATION_DECLARATION_INVALID")
-    for entry, binding in zip(manifest.entries, bindings):
-        if (binding.revision_id != entry.revision_id
-                or binding.source_sha256 != entry.source_sha256
-                or binding.locator != str(entry.source_path)):
-            raise CorpusAdmissionError("CORPUS_SEPARATION_DECLARATION_INVALID")
-    return manifest.manifest_digest
-
-
-def _cli_synthetic_output_root(args: Any) -> Path:
-    if args.command == "run":
-        return (Path(args.run_dir) if args.run_dir is not None else
-                Path(args.index_root) / "runs" / str(args.scenario))
-    if args.command == "index-local":
-        return Path(args.output_root) if args.output_root else Path(args.index_root)
-    if args.command == "index-multi":
-        return Path(args.index_root)
-    return Path(args.output_root)
-
-
-def _load_cli_preview_plan_authorization(args: Any) -> tuple[str, Any, Path]:
-    from .real_plan import load_real_plan
-
-    artifacts = load_real_plan(Path(args.plan).resolve())
-    output_root = Path(args.output_root).resolve()
-    authorization = _load_preview_authorization(
-        Path(args.authorization).resolve(), output_root=output_root
-    )
-    if artifacts.plan.plan_scope != "REAL":
-        raise CorpusAdmissionError("CORPUS_SEPARATION_REAL_ADMISSION_FORBIDDEN")
-    return artifacts.plan.digest, authorization, output_root
-
-
-def _validate_cli_preview_binding(
-    args: Any, bindings: tuple[AdmissionBinding, ...], authorization: Any, output_root: Path,
-) -> None:
-    if len(bindings) != 1:
-        raise CorpusAdmissionError("CORPUS_SEPARATION_DECLARATION_INVALID")
-    binding = bindings[0]
-    if not isinstance(binding.authorization, Mapping):
-        raise CorpusAdmissionError("CORPUS_SEPARATION_DECLARATION_INVALID")
-    source_identity = (
-        binding.revision_id, binding.source_sha256, binding.locator, authorization.output_root,
-    )
-    expected_identity = (
-        authorization.source_revision_id, authorization.source_sha256,
-        str(Path(args.source).resolve()), output_root,
-    )
-    authorized_identity = (
-        binding.authorization.get("source_revision_id", binding.revision_id),
-        binding.authorization.get("source_sha256", binding.source_sha256),
-        binding.authorization.get("output_root", str(authorization.output_root)),
-    )
-    expected_authorized_identity = (
-        binding.revision_id, binding.source_sha256, str(authorization.output_root),
-    )
-    if source_identity != expected_identity or authorized_identity != expected_authorized_identity:
-        raise CorpusAdmissionError("CORPUS_SEPARATION_DECLARATION_INVALID")
-
-
-def _validate_cli_preview_authorization_digest(authorization: Any) -> str:
-    try:
-        authorization_digest = authorization.compute_digest()
-    except (AttributeError, TypeError, ValueError) as exc:
-        raise CorpusAdmissionError("CORPUS_SEPARATION_DECLARATION_INVALID") from exc
-    if authorization.record_digest != authorization_digest:
-        raise CorpusAdmissionError("CORPUS_SEPARATION_ATTESTATION_DIGEST_MISMATCH")
-    return authorization_digest
-
-
-def _validate_cli_preview_preflight(
-    args: Any, bindings: tuple[AdmissionBinding, ...],
-) -> tuple[str, str]:
-    plan_digest, authorization, output_root = _load_cli_preview_plan_authorization(args)
-    _validate_cli_preview_binding(args, bindings, authorization, output_root)
-    return plan_digest, _validate_cli_preview_authorization_digest(authorization)
-
-
-def _load_cli_synthetic_preflight(
-    args: Any,
-) -> tuple[SyntheticPreflightContext | None, tuple[AdmissionBinding, ...] | None]:
-    loaded = _load_cli_admission_files(args)
-    if loaded is None:
-        return None, None
-    attestations, bindings = loaded
-    if args.command == "index-multi":
-        args._synthetic_attestations = attestations
-        args._synthetic_authorizations = tuple(binding.authorization for binding in bindings)
-    plan_digest = None
-    preview_authorization_digest = None
-    operation = args.command
-    manifest_digest = None
-    if args.command == "index-multi":
-        manifest_digest = _bind_cli_multi_source_manifest(args, bindings)
-        operation = "multi-source-index"
-    elif args.command == "preview-real":
-        plan_digest, preview_authorization_digest = _validate_cli_preview_preflight(args, bindings)
-        operation = "local_preview.render_preview"
-    context = check_synthetic_preflight(
-        attestations, bindings=bindings, operation=operation,
-        output_root=_cli_synthetic_output_root(args), plan_digest=plan_digest,
-        manifest_digest=manifest_digest,
-        preview_authorization_digest=preview_authorization_digest,
-    )
-    return context, bindings
 
 
 def _query_envelope(args: Any) -> Any:
