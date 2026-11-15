@@ -2,15 +2,16 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+import errno
 import hashlib
 import json
 import os
 from pathlib import Path
 import posixpath
 import re
-import tempfile
-from typing import Any, Sequence
+import secrets
 import unicodedata
+from typing import Any, Sequence
 
 from gate0.canonical_json import canonical_bytes
 
@@ -23,6 +24,11 @@ _MAX_DOCUMENT_BYTES = 1024 * 1024
 _BODY_KEYS = ("authority", "entries", "next_step", "schema_version", "source_observation", "status")
 _ENTRY_KEYS = ("ordinal", "root", "relative_locator")
 _PROPOSAL_KEYS = (*_BODY_KEYS, "proposal_digest", "proposal_id")
+_DIR_FD_OUTPUT_SUPPORTED = all(
+    function in getattr(os, "supports_dir_fd", ())
+    for function in (os.open, os.mkdir, os.link, os.unlink)
+)
+_NOFOLLOW_LINK_SUPPORTED = os.link in getattr(os, "supports_follow_symlinks", ())
 
 
 @dataclass(frozen=True)
@@ -165,6 +171,43 @@ def _validate_output_destination(destination: str | os.PathLike[str], proposal: 
     return target
 
 
+def _open_output_parent(target: Path) -> int:
+    if not all(callable(getattr(os, name, None)) for name in ("open", "mkdir", "link", "unlink")):
+        raise RuntimeError("safe output publication is unavailable")
+    if not hasattr(os, "O_NOFOLLOW") or not hasattr(os, "O_DIRECTORY"):
+        raise RuntimeError("safe no-follow output publication is unavailable")
+    if not _DIR_FD_OUTPUT_SUPPORTED or not _NOFOLLOW_LINK_SUPPORTED:
+        raise RuntimeError("safe descriptor-relative output publication is unavailable")
+
+    flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
+    parent_fd = os.open("/", flags)
+    try:
+        for component in target.parts[1:-1]:
+            try:
+                child_fd = os.open(component, flags, dir_fd=parent_fd)
+            except FileNotFoundError:
+                try:
+                    os.mkdir(component, 0o700, dir_fd=parent_fd)
+                except FileExistsError:
+                    pass
+                try:
+                    child_fd = os.open(component, flags, dir_fd=parent_fd)
+                except OSError as exc:
+                    if exc.errno in {errno.ELOOP, errno.ENOTDIR}:
+                        raise ValueError("output parent must contain only non-symlink directories") from exc
+                    raise
+            except OSError as exc:
+                if exc.errno in {errno.ELOOP, errno.ENOTDIR}:
+                    raise ValueError("output parent must contain only non-symlink directories") from exc
+                raise
+            os.close(parent_fd)
+            parent_fd = child_fd
+        return parent_fd
+    except BaseException:
+        os.close(parent_fd)
+        raise
+
+
 def save_selection_proposal(proposal: SelectionProposal, destination: str | os.PathLike[str]) -> None:
     """Atomically publish a private proposal file without overwriting output."""
     if type(proposal) is not SelectionProposal:
@@ -180,20 +223,43 @@ def save_selection_proposal(proposal: SelectionProposal, destination: str | os.P
     payload = proposal.to_bytes()
     if len(payload) > _MAX_DOCUMENT_BYTES:
         raise ValueError(f"serialized proposal exceeds {_MAX_DOCUMENT_BYTES} bytes")
-    target.parent.mkdir(parents=True, exist_ok=True)
-    descriptor, temporary_name = tempfile.mkstemp(prefix=f".{target.name}.", dir=target.parent)
+    parent_fd = _open_output_parent(target)
+    temporary_name = ""
+    created_temp = False
     try:
+        for _ in range(16):
+            temporary_name = f".{target.name}.{secrets.token_hex(16)}.tmp"
+            try:
+                descriptor = os.open(
+                    temporary_name,
+                    os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW,
+                    0o600,
+                    dir_fd=parent_fd,
+                )
+                created_temp = True
+                break
+            except FileExistsError:
+                continue
+        else:
+            raise FileExistsError("could not reserve a private proposal temp file")
         with os.fdopen(descriptor, "wb") as stream:
-            os.fchmod(stream.fileno(), 0o600)
             stream.write(payload)
             stream.flush()
             os.fsync(stream.fileno())
-        os.link(temporary_name, target)
+        os.link(
+            temporary_name,
+            target.name,
+            src_dir_fd=parent_fd,
+            dst_dir_fd=parent_fd,
+            follow_symlinks=False,
+        )
     finally:
-        try:
-            os.unlink(temporary_name)
-        except FileNotFoundError:
-            pass
+        if created_temp:
+            try:
+                os.unlink(temporary_name, dir_fd=parent_fd)
+            except FileNotFoundError:
+                pass
+        os.close(parent_fd)
 
 
 def _unique_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:

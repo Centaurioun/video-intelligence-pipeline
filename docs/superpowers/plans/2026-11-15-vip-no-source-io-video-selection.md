@@ -24,7 +24,7 @@
 - CLI admission preflight must not run for `source-select`; test it with a sentinel that fails if called.
 - Source I/O guards must include metadata, path resolution, directory enumeration, open, and byte reads.
 - Duplicate locator pairs must be refused without reordering or deduplication.
-- Atomic exclusive publication must not read/overwrite an existing output or leave a partial destination.
+- Atomic exclusive publication must not read/overwrite an existing output, follow symlinked output ancestors, or leave a partial destination.
 - A proposal file must fail existing multi-source manifest validation and never carry authenticated identity fields.
 
 ---
@@ -44,7 +44,7 @@
 - [x] **Step 1: Write failing tests** for deterministic three-pair identity/order, repeated shared-root acceptance, exact duplicate-pair refusal, malformed/absolute/traversal/scheme locators, bounds, source/output lexical collision, and source-I/O guards. Add save/load canonical round-trip and tamper/duplicate-key refusal cases.
 - [x] **Step 2: Run the new tests** and confirm failures are due to the missing API or violated behavior.
 - [x] **Step 3: Implement the pure module** using string-only lexical validation; use `canonical_bytes`; atomically publish with a private same-directory temp file and exclusive link, never reading an existing destination.
-- [x] **Step 4: Re-run the module tests**; require all pass and verify temp cleanup on write failures.
+- [x] **Step 4: Re-run the module tests**; require all pass and verify temp cleanup on write failures, including a symlinked output-parent refusal.
 - [ ] **Step 5: Commit the model/persistence change.**
 
 ### Task 2: Operator CLI

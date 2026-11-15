@@ -205,6 +205,26 @@ def test_save_refuses_a_manually_constructed_invalid_proposal(tmp_path):
     assert not output.exists()
 
 
+def test_save_refuses_symlinked_output_parent_without_touching_selected_root(monkeypatch, tmp_path):
+    api = _api()
+    source_root = tmp_path / "selected-source-root"
+    source_root.mkdir()
+    sentinel = source_root / "untouched.txt"
+    sentinel.write_bytes(b"synthetic source sentinel")
+    output_alias = tmp_path / "output-alias"
+    output_alias.symlink_to(source_root, target_is_directory=True)
+    sources = ((str(source_root), "clip.mp4"),)
+    proposal = api.build_selection_proposal(sources)
+
+    with monkeypatch.context() as scoped:
+        _guard_source_inspection(scoped, sources)
+        with pytest.raises((OSError, ValueError), match="symlink|directory|output"):
+            api.save_selection_proposal(proposal, output_alias / "proposal.json")
+
+    assert list(source_root.iterdir()) == [sentinel]
+    assert sentinel.read_bytes() == b"synthetic source sentinel"
+
+
 def test_proposal_cannot_load_as_authorized_multi_source_manifest(tmp_path):
     api = _api()
     output = tmp_path / "proposal.json"

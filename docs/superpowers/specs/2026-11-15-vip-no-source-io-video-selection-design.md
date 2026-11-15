@@ -22,7 +22,7 @@ The strict versioned JSON contains `UNVERIFIED_SELECTION_PROPOSAL`, `authority: 
 
 Lexical validation preserves accepted strings exactly and performs no filesystem operation. Require a bounded non-empty list (maximum 128), a specific absolute local root for every entry, and normalized relative POSIX locators; reject NUL/control bytes, URI/drive forms, absolute relative-locators, empty/dot/dot-dot components, backslashes, and exact duplicate root/relative pairs. Symlink components are not followed and remain `NOT_OBSERVED`; existence, target identity, rights, and content remain unclaimed. Each root or locator is limited to 4,096 UTF-8 bytes; serialized proposal size is limited to 1 MiB.
 
-The explicit output path and every proposed root must be lexically disjoint. This keeps output-directory creation away from proposed source roots without inspecting them. Publication uses a restrictive temporary file in the output directory and an atomic exclusive link; an existing destination is refused without reading it. No path resolution or same-file check is performed on a proposed source. Loading reads only the explicitly named proposal artifact.
+The explicit output path and every proposed root must be lexically disjoint. Output parents are traversed one component at a time through directory descriptors with no-follow flags; symlinked ancestors are refused, so output setup cannot follow a lexical alias into a selected root. Missing output directories are created with mode `0700`. Publication uses a private temporary file and an atomic exclusive link; an existing destination is refused without reading it. No path resolution or same-file check is performed on a proposed source. Loading reads only the explicitly named proposal artifact.
 
 ## CLI integration
 
