@@ -569,6 +569,7 @@ def _parser() -> argparse.ArgumentParser:
     _add_run_subparser(subparsers)
     _add_index_local_subparser(subparsers)
     _add_index_multi_subparser(subparsers)
+    _add_source_select_subparser(subparsers)
     _add_query_local_subparser(subparsers)
     _add_query_multi_subparser(subparsers)
     _add_prepare_real_subparser(subparsers)
@@ -633,6 +634,17 @@ def _add_index_multi_subparser(subparsers: argparse._SubParsersAction[argparse.A
                              help="closed SigLIP profile identity for the synthetic run")
     index_multi.add_argument("--device", default="cpu", choices=["cpu", "mps"])
     _add_synthetic_admission_arguments(index_multi)
+
+
+def _add_source_select_subparser(subparsers: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+    source_select = subparsers.add_parser(
+        "source-select", help="record literal source locators without inspecting them"
+    )
+    source_select.add_argument(
+        "--source", action="append", nargs=2, required=True, metavar=("ROOT", "RELATIVE"),
+        help="one literal root and relative locator pair; repeat to add a source",
+    )
+    source_select.add_argument("--output", required=True, help="new local proposal JSON path")
 
 
 def _add_query_local_subparser(subparsers: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
@@ -1714,6 +1726,29 @@ def main(argv: Sequence[str] | None = None) -> int:
     """Parse ``argv``, dispatch one command, and emit its JSON summary."""
 
     args = _parser().parse_args(argv)
+    if args.command == "source-select":
+        from .source_selection import build_selection_proposal, save_selection_proposal
+
+        try:
+            proposal = build_selection_proposal(args.source)
+            save_selection_proposal(proposal, args.output)
+        except (OSError, TypeError, ValueError, RuntimeError) as exc:
+            print(json.dumps({
+                "command": args.command,
+                "error_code": "SOURCE_SELECTION_FAILED",
+                "error_type": type(exc).__name__,
+                "error": str(exc),
+            }, sort_keys=True))
+            return 1
+        print(json.dumps({
+            "command": args.command,
+            "status": "UNVERIFIED_SELECTION_PROPOSAL",
+            "proposal_id": proposal.proposal_id,
+            "proposal_digest": proposal.proposal_digest,
+            "entry_count": len(proposal.entries),
+            "next_step": "AUTHENTICATED_DISCOVER_AUTHORITY_REQUIRED",
+        }, sort_keys=True, separators=(",", ":")))
+        return 0
     try:
         synthetic_preflight, admission_bindings = _load_cli_synthetic_preflight(args)
         if args.command in {"analyze-local", "prepare-real", "resume-real", "preview-real", "preview-fixture"}:
