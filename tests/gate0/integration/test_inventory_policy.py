@@ -68,6 +68,39 @@ def test_inventory_denies_invalid_discovery_authorization(tmp_path, bad):
         build_inventory((SourceOccurrence("occ_1", "rev_1", "content_1", source),), {"rev_1": ProbeEvidence({"streams": [{"index": 0, "codec_type": "video"}]}, (1, 25))}, auth, selected_stream_index=0, now=NOW)
 
 
+def test_inventory_omitted_use_time_uses_current_time_and_denies_expired_before_source_read(tmp_path, monkeypatch):
+    source = tmp_path / "clip.bin"
+    source.write_bytes(b"synthetic media")
+    original_read_bytes = Path.read_bytes
+
+    def guarded_read_bytes(path):
+        if path == source:
+            raise AssertionError("expired inventory read the source")
+        return original_read_bytes(path)
+
+    monkeypatch.setattr(Path, "read_bytes", guarded_read_bytes)
+
+    with pytest.raises(PolicyDenied, match="expired"):
+        build_inventory(
+            (SourceOccurrence("occ_1", "rev_1", "content_1", source),),
+            {"rev_1": ProbeEvidence({"streams": [{"index": 0, "codec_type": "video"}]}, (1, 25))},
+            decision(("rev_1",), expires="2000-01-01T00:00:00Z"),
+            selected_stream_index=0,
+        )
+
+
+@pytest.mark.parametrize("invalid_now", ["2026-09-12T12:00:00", "not-a-timestamp"])
+def test_require_allow_rejects_naive_or_malformed_use_time(invalid_now):
+    discover = decision(("rev_1",))
+    context = PolicyUseContext(
+        "rev_1", "HASH", "DISCOVER", "source_manifest", "local_only", "SOURCE_REFERENCE",
+        invalid_now, EGRESS, discover, None,
+    )
+
+    with pytest.raises(PolicyDenied, match="timezone-aware"):
+        require_allow(context)
+
+
 def test_selected_stream_requires_unique_or_configured(tmp_path):
     source = tmp_path / "clip.bin"
     source.write_bytes(b"x")

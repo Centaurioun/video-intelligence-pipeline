@@ -9,7 +9,13 @@ import json
 from gate0.canonical_json import canonical_bytes
 from gate0.contracts.types import record_digest
 from gate0.identity import digest_bytes, digest_json, opaque_id
-from gate0.policy import PolicyDecision, PolicyDenied, PolicyUseContext, require_allow
+from gate0.policy import (
+    PolicyDecision,
+    PolicyDenied,
+    PolicyUseContext,
+    require_allow,
+    resolve_policy_use_time,
+)
 
 
 @dataclass(frozen=True)
@@ -72,18 +78,56 @@ def _selected_stream(probe: ProbeEvidence, configured: int | None) -> tuple[int,
     return eligible[0], "unique_probe"
 
 
-def build_inventory(occurrences: tuple[SourceOccurrence, ...] | list[SourceOccurrence], probe_by_revision: Mapping[str, ProbeEvidence], authorization: PolicyDecision, selected_stream_index: int | None = None, *, now: str = "1970-01-01T00:00:00Z", expected_egress_manifest_digest: str | None = None) -> InventoryPayload:
-    occurrences = tuple(occurrences)
-    revisions = tuple(o.revision_id for o in occurrences)
-    if not occurrences or len(set(revisions)) != len(revisions):
+def validate_inventory_authorization(
+    revisions: tuple[str, ...] | list[str],
+    authorization: PolicyDecision,
+    *,
+    now: str,
+    expected_egress_manifest_digest: str | None = None,
+    provider_model_boundary: str | None = None,
+    retention_class: str | None = None,
+) -> None:
+    """Validate Gate-0 discovery scope before any source access."""
+    revisions = tuple(revisions)
+    if not revisions or len(set(revisions)) != len(revisions):
         raise ValueError("inventory requires unique non-empty revisions")
     if authorization.purpose != "DISCOVER":
         raise PolicyDenied("discovery policy purpose mismatch")
     if authorization.allowed_artifact_types != ("source_manifest", "discovery_authorization"):
         raise PolicyDenied("allowed artifact types mismatch")
-    require_allow(PolicyUseContext(revisions[0], "DISCOVER", "DISCOVER", "source_manifest", authorization.provider_model_boundary, authorization.retention_class, now, expected_egress_manifest_digest or authorization.egress_manifest_digest, authorization, None))
+    expected_egress = (
+        authorization.egress_manifest_digest
+        if expected_egress_manifest_digest is None
+        else expected_egress_manifest_digest
+    )
+    require_allow(
+        PolicyUseContext(
+            revisions[0],
+            "DISCOVER",
+            "DISCOVER",
+            "source_manifest",
+            authorization.provider_model_boundary if provider_model_boundary is None else provider_model_boundary,
+            authorization.retention_class if retention_class is None else retention_class,
+            now,
+            expected_egress,
+            authorization,
+            None,
+        )
+    )
     if tuple(authorization.revision_scope) != revisions:
         raise PolicyDenied("discovery policy scope mismatch")
+
+
+def build_inventory(occurrences: tuple[SourceOccurrence, ...] | list[SourceOccurrence], probe_by_revision: Mapping[str, ProbeEvidence], authorization: PolicyDecision, selected_stream_index: int | None = None, *, now: str | None = None, expected_egress_manifest_digest: str | None = None) -> InventoryPayload:
+    now = resolve_policy_use_time(now)
+    occurrences = tuple(occurrences)
+    revisions = tuple(o.revision_id for o in occurrences)
+    validate_inventory_authorization(
+        revisions,
+        authorization,
+        now=now,
+        expected_egress_manifest_digest=expected_egress_manifest_digest,
+    )
     source_records: list[dict[str, Any]] = []
     auth_rows: list[dict[str, Any]] = []
     selected_streams: list[tuple[str, int, str]] = []
