@@ -1,0 +1,26 @@
+metric,value
+run_id,"""2026-11-15-provenance-resolution-01"""
+archive_file_count,130
+unique_archive_sha256_revisions,130
+source_revision_identity_status,"""VERIFIED_CURRENT_ARCHIVE_OBJECTS"""
+upstream_camera_original_lineage,"""NOT_OBSERVED"""
+owner_distinct_recordings_assertion,"""PRESERVED"""
+prior_exact_byte_duplicate_scan_count,0
+common_postprocessor_metadata_present,true
+embedded_creation_time_tags,0
+timestamped_sequence_family_count,59
+fujifilm_xh2s_sequence_family_count,59
+fujifilm_xh2_sequence_family_count,12
+verified_recording_sessions,0
+candidate_capture_series_groups,3
+cross_camera_event_links,"""NOT_OBSERVED"""
+gate0_duration_minutes,107.7696
+gate0_revision_minimum,"""MET (130 > 6)"""
+gate0_status,"""BLOCKED_PREREQUISITE_SESSION_COUNT"""
+gate0_conditional_candidate,"""all 130 archive revisions; requires >=3 human-adjudicated recording sessions"""
+gate0_two_independent_full_corpus_relevance_reviewers,"""REQUIRED_NOT_PERFORMED"""
+gate1_candidate_count,18
+gate1_candidate_family_distribution,"{""DJI"": 10, ""FUJIFILM DIGITAL CAMERA X-H2S"": 5, ""FUJIFILM DIGITAL CAMERA X-H2"": 3}"
+gate1_partition,"""UNASSIGNED_PENDING_SESSION_AND_EVENT_FAMILY_ADJUDICATION"""
+images_published,0
+per_file_mapping_published,0
