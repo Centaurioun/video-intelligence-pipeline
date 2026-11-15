@@ -19,6 +19,10 @@ Unrelated protections (media integrity, PTS/timebase, evidence integrity,
 secrets, providers, protected archives, production Owner trust activation, and
 canonical-main merge authorization) remain in force.
 
+## 2026-11-15 — Post-alpha evidence registry
+
+The [video retrieval evidence registry](experiments/video-retrieval-evidence/INDEX.md) preserves the owner alpha first-use results, exploratory three-track diagnostic, and archive/benchmark preparation. Treat each study by its stated status; this pointer does not imply benchmark validation or Gate promotion.
+
 ## Fresh-session entry point
 
 Every fresh repo-capable ChatGPT/Codex session should begin with:

@@ -1,0 +1,10 @@
+{
+  "run_id": "2026-11-15-archive-inventory-01",
+  "method": "recursive read-only file inventory without following symlinks; FFprobe metadata only; SHA-256 for byte-identity check",
+  "ffprobe_arguments": "-v error -show_entries format=format_name,duration,size,bit_rate:stream=index,codec_type,codec_name,width,height,display_aspect_ratio,r_frame_rate,avg_frame_rate,time_base,duration -of json",
+  "decoded_video_frames": 0,
+  "models_loaded": 0,
+  "embeddings_created": 0,
+  "source_file_map": "local-only; excluded from repository",
+  "per_file_sha256_manifest": "local-only; excluded from repository"
+}

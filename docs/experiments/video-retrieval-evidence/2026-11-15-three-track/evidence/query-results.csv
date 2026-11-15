@@ -1,0 +1,55 @@
+query_id,hypothesis_id,target_concept,query_text,strict_P@1,strict_P@5,strict_P@10,strict_nP@10,strict_Recall@10,strict_Hits@10,strict_R1,strict_RR,broad_P@1,broad_P@5,broad_P@10,broad_nP@10,broad_Recall@10,broad_Hits@10,broad_R1,broad_RR,top1_row,top1_score,top1_is_strict_hit,top1_is_broad_hit
+BASE_STUDIO,BASELINE,dance_studio,classical dancers rehearsing in a dance studio,1.0,1.0,1.0,1.0,0.4,10,1,1.0,1.0,1.0,1.0,1.0,0.4,10,1,1.0,32,0.08035941421985626,True,True
+BASE_STAGE,BASELINE,theater_stage,ballet dancers performing on a theater stage,0.0,0.0,0.0,0.0,0.0,0,15,0.06666666666666667,0.0,0.0,0.0,0.0,0.0,0,12,0.08333333333333333,36,0.08709793537855148,False,False
+BASE_SQUARE,BASELINE,city_square,people walking in a European city square,0.0,0.6,0.3,0.5,0.5,3,2,0.5,0.0,0.8,0.5,0.5555555555555556,0.5555555555555556,5,2,0.5,0,0.0508718378841877,False,False
+Y2_S1_STUDIO_01,Y2.S1,dance_studio,dance studio,0.0,0.6,0.5,0.5,0.2,5,2,0.5,0.0,0.6,0.5,0.5,0.2,5,2,0.5,58,0.053777460008859634,False,False
+Y2_S1_STUDIO_02,Y2.S1,dance_studio,studio,0.0,0.0,0.0,0.0,0.0,0,12,0.08333333333333333,0.0,0.0,0.0,0.0,0.0,0,12,0.08333333333333333,54,0.05453973263502121,False,False
+Y2_S1_STUDIO_03,Y2.S1,dance_studio,"spacious ballet rehearsal studio with mirrors, wooden barres, and grey dance floor",1.0,0.8,0.8,0.8,0.32,8,1,1.0,1.0,0.8,0.8,0.8,0.32,8,1,1.0,37,0.061201002448797226,True,True
+Y2_S1_STUDIO_04,Y2.S1,dance_studio,interior of a dance practice hall with classical dancers practicing ballet positions at wall barres in front of mirrors,0.0,0.6,0.5,0.5,0.2,5,2,0.5,0.0,0.6,0.5,0.5,0.2,5,2,0.5,58,0.0654655396938324,False,False
+Y2_S1_STAGE_01,Y2.S1,theater_stage,theater stage,1.0,0.8,0.8,1.0,1.0,8,1,1.0,1.0,1.0,1.0,1.0,1.0,10,1,1.0,57,0.06890210509300232,True,True
+Y2_S1_STAGE_02,Y2.S1,theater_stage,stage,1.0,0.8,0.7,0.8749999999999999,0.875,7,1,1.0,1.0,1.0,0.8,0.8,0.8,8,1,1.0,54,0.05155577510595322,True,True
+Y2_S1_STAGE_03,Y2.S1,theater_stage,live performance on a brightly lit theater proscenium stage viewed from a dark auditorium,1.0,0.6,0.6,0.7499999999999999,0.75,6,1,1.0,1.0,0.8,0.7,0.7,0.7,7,1,1.0,57,0.04472019895911217,True,True
+Y2_S1_STAGE_04,Y2.S1,theater_stage,distant view of an illuminated theater stage surrounded by pitch black auditorium shadows during a live ballet recital,0.0,0.6,0.4,0.5,0.5,4,2,0.5,0.0,0.6,0.4,0.4,0.4,4,2,0.5,21,0.07458477467298508,False,False
+Y2_S1_SQUARE_01,Y2.S1,city_square,city square,0.0,0.0,0.2,0.33333333333333337,0.3333333333333333,2,8,0.125,0.0,0.0,0.2,0.22222222222222224,0.2222222222222222,2,8,0.125,54,0.04039819538593292,False,False
+Y2_S1_SQUARE_02,Y2.S1,city_square,piazza,0.0,0.2,0.2,0.33333333333333337,0.3333333333333333,2,2,0.5,0.0,0.2,0.3,0.3333333333333333,0.3333333333333333,3,2,0.5,58,0.02745368517935276,False,False
+Y2_S1_SQUARE_03,Y2.S1,city_square,"wide open European public plaza with historic cathedral architecture, fountain, and pedestrians walking under sunny sky",1.0,0.8,0.6,1.0,1.0,6,1,1.0,1.0,1.0,0.7,0.7777777777777777,0.7777777777777778,7,1,1.0,46,0.06654784828424454,True,True
+Y2_S1_SQUARE_04,Y2.S1,city_square,"panoramic view of a sunny Italian city square with landmark historical monument, cathedral facade, and walking crowds",1.0,0.4,0.3,0.5,0.5,3,1,1.0,1.0,0.4,0.3,0.3333333333333333,0.3333333333333333,3,1,1.0,46,0.06678766012191772,True,True
+Y2_S2_STUDIO_01,Y2.S2,dance_studio,ballet rehearsal room,0.0,0.2,0.3,0.3,0.12,3,2,0.5,0.0,0.2,0.3,0.3,0.12,3,2,0.5,54,0.03889285773038864,False,False
+Y2_S2_STUDIO_02,Y2.S2,dance_studio,dance practice hall,0.0,0.4,0.4,0.4,0.16,4,2,0.5,0.0,0.4,0.4,0.4,0.16,4,2,0.5,58,0.07996605336666107,False,False
+Y2_S2_STUDIO_03,Y2.S2,dance_studio,ballet academy class,0.0,0.2,0.3,0.3,0.12,3,5,0.2,0.0,0.2,0.3,0.3,0.12,3,5,0.2,46,0.045487020164728165,False,False
+Y2_S2_STUDIO_04,Y2.S2,dance_studio,choreography studio with barres,0.0,0.2,0.3,0.3,0.12,3,5,0.2,0.0,0.2,0.3,0.3,0.12,3,5,0.2,58,0.051934752613306046,False,False
+Y2_S2_STAGE_01,Y2.S2,theater_stage,auditorium stage,0.0,0.4,0.5,0.625,0.625,5,3,0.3333333333333333,0.0,0.6,0.6,0.6,0.6,6,2,0.5,39,0.05077226087450981,False,False
+Y2_S2_STAGE_02,Y2.S2,theater_stage,proscenium stage,1.0,0.8,0.7,0.8749999999999999,0.875,7,1,1.0,1.0,1.0,0.8,0.8,0.8,8,1,1.0,54,0.059580471366643906,True,True
+Y2_S2_STAGE_03,Y2.S2,theater_stage,live theater performance,0.0,0.8,0.8,1.0,1.0,8,2,0.5,1.0,1.0,0.9,0.9,0.9,9,1,1.0,58,0.06192835420370102,False,True
+Y2_S2_STAGE_04,Y2.S2,theater_stage,opera house stage,1.0,0.8,0.8,1.0,1.0,8,1,1.0,1.0,1.0,0.9,0.9,0.9,9,1,1.0,54,0.058518510311841965,True,True
+Y2_S2_STAGE_05,Y2.S2,theater_stage,spotlight on theater stage,1.0,0.8,0.8,1.0,1.0,8,1,1.0,1.0,1.0,0.9,0.9,0.9,9,1,1.0,54,0.052048902958631516,True,True
+Y2_S2_SQUARE_01,Y2.S2,city_square,historic European town square,1.0,0.4,0.3,0.5,0.5,3,1,1.0,1.0,0.6,0.5,0.5555555555555556,0.5555555555555556,5,1,1.0,43,0.04217547923326492,True,True
+Y2_S2_SQUARE_02,Y2.S2,city_square,piazza with cathedral,1.0,0.4,0.3,0.5,0.5,3,1,1.0,1.0,0.4,0.3,0.3333333333333333,0.3333333333333333,3,1,1.0,46,0.042782749980688095,True,True
+Y2_S2_SQUARE_03,Y2.S2,city_square,public plaza surrounded by historic buildings,0.0,0.4,0.4,0.6666666666666667,0.6666666666666666,4,2,0.5,0.0,0.4,0.4,0.4444444444444445,0.4444444444444444,4,2,0.5,58,0.07506045699119568,False,False
+Y2_S2_SQUARE_04,Y2.S2,city_square,Italian piazza with Duomo,1.0,0.4,0.3,0.5,0.5,3,1,1.0,1.0,0.8,0.5,0.5555555555555556,0.5555555555555556,5,1,1.0,46,0.06549864262342453,True,True
+Y2_S2_SQUARE_05,Y2.S2,city_square,cobblestone urban square with monument,1.0,0.8,0.5,0.8333333333333334,0.8333333333333334,5,1,1.0,1.0,0.8,0.6,0.6666666666666666,0.6666666666666666,6,1,1.0,46,0.07441847026348114,True,True
+Y2_S3_STUDIO_01,Y2.S3,dance_studio,empty dance studio with wall mirrors and ballet barre,0.0,0.2,0.5,0.5,0.2,5,4,0.25,0.0,0.2,0.5,0.5,0.2,5,4,0.25,58,0.06007998809218407,False,False
+Y2_S3_STUDIO_02,Y2.S3,dance_studio,dance studio interior with mirrors and marley floor,0.0,0.4,0.3,0.3,0.12,3,2,0.5,0.0,0.4,0.3,0.3,0.12,3,2,0.5,58,0.045482538640499115,False,False
+Y2_S3_STUDIO_03,Y2.S3,dance_studio,dancers practicing ballet choreography port de bras,1.0,1.0,0.6,0.6,0.24,6,1,1.0,1.0,1.0,0.6,0.6,0.24,6,1,1.0,21,0.05070601776242256,True,True
+Y2_S3_STUDIO_04,Y2.S3,dance_studio,group of dancers rehearsing steps in formation,1.0,1.0,1.0,1.0,0.4,10,1,1.0,1.0,1.0,1.0,1.0,0.4,10,1,1.0,37,0.09330560266971588,True,True
+Y2_S3_STUDIO_05,Y2.S3,dance_studio,ballerinas wearing leotards,0.0,0.0,0.0,0.0,0.0,0,13,0.07692307692307693,0.0,0.0,0.0,0.0,0.0,0,13,0.07692307692307693,58,0.046403881162405014,False,False
+Y2_S3_STAGE_01,Y2.S3,theater_stage,dark theater auditorium looking at illuminated stage,0.0,0.6,0.8,1.0,1.0,8,2,0.5,1.0,0.8,0.9,0.9,0.9,9,1,1.0,58,0.07160758972167969,False,True
+Y2_S3_STAGE_02,Y2.S3,theater_stage,proscenium arch with bright stage lights in dark theater,1.0,0.8,0.8,1.0,1.0,8,1,1.0,1.0,0.8,0.9,0.9,0.9,9,1,1.0,57,0.06779477000236511,True,True
+Y2_S3_STAGE_03,Y2.S3,theater_stage,stage lighting and empty auditorium seats,1.0,0.8,0.8,1.0,1.0,8,1,1.0,1.0,1.0,0.9,0.9,0.9,9,1,1.0,57,0.06158366799354553,True,True
+Y2_S3_STAGE_04,Y2.S3,theater_stage,dancer leaping under spotlight,0.0,0.0,0.0,0.0,0.0,0,14,0.07142857142857142,0.0,0.0,0.0,0.0,0.0,0,13,0.07692307692307693,32,0.07389534264802933,False,False
+Y2_S3_STAGE_05,Y2.S3,theater_stage,solo ballerina performing dramatic dance routine,0.0,0.0,0.0,0.0,0.0,0,29,0.034482758620689655,0.0,0.0,0.0,0.0,0.0,0,27,0.037037037037037035,16,0.08615569025278091,False,False
+Y2_S3_SQUARE_01,Y2.S3,city_square,historic cathedral and fountain in open European plaza,1.0,0.6,0.4,0.6666666666666667,0.6666666666666666,4,1,1.0,1.0,0.6,0.5,0.5555555555555556,0.5555555555555556,5,1,1.0,46,0.05879490077495575,True,True
+Y2_S3_SQUARE_02,Y2.S3,city_square,architecture of Milan Piazza del Duomo,1.0,0.8,0.5,0.8333333333333334,0.8333333333333334,5,1,1.0,1.0,0.8,0.7,0.7777777777777777,0.7777777777777778,7,1,1.0,46,0.08292344212532043,True,True
+Y2_S3_SQUARE_03,Y2.S3,city_square,people walking and sightseeing outdoors,0.0,0.4,0.5,0.8333333333333334,0.8333333333333334,5,3,0.3333333333333333,1.0,0.6,0.8,0.888888888888889,0.8888888888888888,8,1,1.0,40,0.061291277408599854,False,True
+Y2_S3_SQUARE_04,Y2.S3,city_square,tourists gathered taking photos outside,1.0,0.6,0.4,0.6666666666666667,0.6666666666666666,4,1,1.0,1.0,0.6,0.6,0.6666666666666666,0.6666666666666666,6,1,1.0,46,0.07109750062227249,True,True
+Y2_S3_SQUARE_05,Y2.S3,city_square,crowd of pedestrians in casual summer clothes,1.0,0.8,0.5,0.8333333333333334,0.8333333333333334,5,1,1.0,1.0,0.8,0.5,0.5555555555555556,0.5555555555555556,5,1,1.0,46,0.06421715021133423,True,True
+Y2_S4_STUDIO_01,Y2.S4,dance_studio,"dance studio rehearsal room, brightly lit indoor space, not a theater stage",0.0,0.4,0.5,0.5,0.2,5,2,0.5,0.0,0.4,0.5,0.5,0.2,5,2,0.5,58,0.060625139623880386,False,False
+Y2_S4_STUDIO_02,Y2.S4,dance_studio,"rehearsal hall with mirrors and practice barres, daylit practice session, not a live performance",0.0,0.2,0.2,0.2,0.08,2,4,0.25,0.0,0.2,0.2,0.2,0.08,2,4,0.25,58,0.06819421052932739,False,False
+Y2_S4_STUDIO_03,Y2.S4,dance_studio,dance studio without dark auditorium or stage lighting,0.0,0.0,0.0,0.0,0.0,0,11,0.09090909090909091,0.0,0.0,0.0,0.0,0.0,0,11,0.09090909090909091,57,0.05926712602376938,False,False
+Y2_S4_STAGE_01,Y2.S4,theater_stage,"live performance on a theater stage, dark auditorium, not a rehearsal studio, no practice mirrors",0.0,0.6,0.6,0.7499999999999999,0.75,6,3,0.3333333333333333,1.0,0.8,0.7,0.7,0.7,7,1,1.0,58,0.05229944363236427,False,True
+Y2_S4_STAGE_02,Y2.S4,theater_stage,"dark auditorium with distant illuminated proscenium stage, no ballet barre, no studio wall mirrors",0.0,0.8,0.7,0.8749999999999999,0.875,7,2,0.5,1.0,1.0,0.8,0.8,0.8,8,1,1.0,58,0.0855657234787941,False,True
+Y2_S4_STAGE_03,Y2.S4,theater_stage,theater stage performance without practice clothes or rehearsal room,0.0,0.8,0.8,1.0,1.0,8,2,0.5,0.0,0.8,0.9,0.9,0.9,9,2,0.5,46,0.05983901023864746,False,False
+Y2_S4_STAGE_04,Y2.S4,theater_stage,"solitary dancer on stage in darkness, live show, not a rehearsal",0.0,0.4,0.3,0.37499999999999994,0.375,3,3,0.3333333333333333,0.0,0.4,0.3,0.3,0.3,3,3,0.3333333333333333,37,0.08776573836803436,False,False
+Y2_S4_SQUARE_01,Y2.S4,city_square,"outdoor European city square under blue sky, outdoor plaza, not an airport terminal, not indoors",0.0,0.2,0.1,0.16666666666666669,0.16666666666666666,1,2,0.5,0.0,0.2,0.1,0.11111111111111112,0.1111111111111111,1,2,0.5,44,0.04304458573460579,False,False
+Y2_S4_SQUARE_02,Y2.S4,city_square,"open-air historic Italian piazza, sunny outdoor street, not inside a building or airport",1.0,0.4,0.2,0.33333333333333337,0.3333333333333333,2,1,1.0,1.0,0.4,0.3,0.3333333333333333,0.3333333333333333,3,1,1.0,46,0.07679114490747452,True,True
+Y2_S4_SQUARE_03,Y2.S4,city_square,outdoor urban landmark plaza without airport gates or indoor hallways,1.0,0.4,0.3,0.5,0.5,3,1,1.0,1.0,0.4,0.4,0.4444444444444445,0.4444444444444444,4,1,1.0,46,0.05908053368330002,True,True
