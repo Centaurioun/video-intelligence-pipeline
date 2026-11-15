@@ -12,7 +12,7 @@
   "recorded_owner_forks_rechecked": 5,
   "direct_source_code_targeted_read": true,
   "reference_pack_third_party_snapshot_count": 34,
-  "report_files_requested": 24,
+  "report_files_requested": 25,
   "source_code_modified": false,
   "protected_archive_scanned": false,
   "model_downloaded": false,
@@ -21,7 +21,15 @@
   "gate_promotions": false,
   "main_direct_write": false,
   "original_prs_changed": false,
-  "remote_pub_verification": "PENDING_REMOTE_CHECK_AFTER_COMMIT",
+  "remote_pub_verification": "SOURCE_BRANCH_FILES_VERIFIED; PR_CHECK_PENDING",
   "runtime_accuracy": "NOT_OBSERVED",
-  "exhaustive_historical_pr_review": "NOT_OBSERVED"
+  "exhaustive_historical_pr_review": "NOT_OBSERVED",
+  "markdown_files": 25,
+  "json_files": 2,
+  "csv_files": 1,
+  "total_files": 28,
+  "index_relative_links_verified": true,
+  "source_dossiers": 14,
+  "matrix_data_rows": 14,
+  "github_diff_only_new_research_path": true
 }
