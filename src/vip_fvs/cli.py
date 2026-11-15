@@ -772,17 +772,24 @@ def _load_cli_admission_files(
     binding_paths = getattr(args, "synthetic_binding", None)
     if not attestation_paths and not binding_paths:
         return None
-    if not attestation_paths or not binding_paths or len(attestation_paths) != len(binding_paths):
+    if len(attestation_paths or ()) != len(binding_paths or ()):
         raise CorpusAdmissionError("CORPUS_SEPARATION_DECLARATION_INVALID")
     try:
-        attestations = tuple(json.loads(Path(path).read_text(encoding="utf-8"))
-                             for path in attestation_paths)
-        bindings = tuple(AdmissionBinding(**json.loads(Path(path).read_text(encoding="utf-8")))
-                         for path in binding_paths)
+        attestations = _load_cli_attestations(attestation_paths or ())
+        bindings = _load_cli_bindings(binding_paths or ())
     except (OSError, TypeError, ValueError) as exc:
         raise CorpusAdmissionError("CORPUS_SEPARATION_DECLARATION_INVALID") from exc
 
     return attestations, bindings
+
+
+def _load_cli_attestations(paths: Sequence[str]) -> tuple[Mapping[str, Any], ...]:
+    return tuple(json.loads(Path(path).read_text(encoding="utf-8")) for path in paths)
+
+
+def _load_cli_bindings(paths: Sequence[str]) -> tuple[AdmissionBinding, ...]:
+    return tuple(AdmissionBinding(**json.loads(Path(path).read_text(encoding="utf-8")))
+                 for path in paths)
 
 
 def _bind_cli_multi_source_manifest(args: Any, bindings: tuple[AdmissionBinding, ...]) -> str:
