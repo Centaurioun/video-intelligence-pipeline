@@ -7,7 +7,7 @@ from dataclasses import FrozenInstanceError, replace
 
 import pytest
 
-from gate0.policy import PolicyDecision
+from gate0.policy import PolicyDecision, PolicyDenied
 from vip_fvs import source_adapter
 
 SourceBinding = source_adapter.SourceBinding
@@ -35,6 +35,125 @@ def _policy(revision: str = "rev_synthetic") -> PolicyDecision:
         decision="ALLOW",
         effective_at_use=True,
     )
+
+
+def _deny_source_io(monkeypatch, source):
+    source_type = type(source)
+    original_stat = source_type.stat
+    original_read_bytes = source_type.read_bytes
+
+    def guarded_stat(path, *args, **kwargs):
+        if path == source:
+            raise AssertionError("source metadata accessed before policy validation")
+        return original_stat(path, *args, **kwargs)
+
+    def guarded_read_bytes(path):
+        if path == source:
+            raise AssertionError("source bytes read before policy validation")
+        return original_read_bytes(path)
+
+    monkeypatch.setattr(source_type, "stat", guarded_stat)
+    monkeypatch.setattr(source_type, "read_bytes", guarded_read_bytes)
+    return original_read_bytes
+
+
+@pytest.mark.parametrize(
+    ("field", "value", "revision_id", "now"),
+    [
+        ("purpose", "PROCESS", None, "2026-11-15T12:00:00Z"),
+        ("decision", "DENY", None, "2026-11-15T12:00:00Z"),
+        ("effective_at_use", False, None, "2026-11-15T12:00:00Z"),
+        ("revocation_ref", "revocation_1", None, "2026-11-15T12:00:00Z"),
+        ("expires_at", "2000-01-01T00:00:00Z", None, None),
+        ("allowed_artifact_types", ("window_sample_manifest",), None, "2026-11-15T12:00:00Z"),
+        ("provider_model_boundary", "remote_provider", None, "2026-11-15T12:00:00Z"),
+        ("retention_class", "DERIVED_REPLAYABLE", None, "2026-11-15T12:00:00Z"),
+        ("revision_scope", ("rev_other",), "rev_synthetic", "2026-11-15T12:00:00Z"),
+    ],
+)
+def test_invalid_discovery_policy_is_refused_before_source_io(tmp_path, monkeypatch, field, value, revision_id, now):
+    source = tmp_path / "synthetic.mp4"
+    source.write_bytes(b"synthetic source bytes")
+    original_read_bytes = _deny_source_io(monkeypatch, source)
+    policy = replace(_policy(), **{field: value})
+
+    with pytest.raises((PolicyDenied, ValueError)):
+        inventory_source(
+            source,
+            tmp_path / "run",
+            policy,
+            revision_id=revision_id,
+            now=now,
+        )
+
+    assert not (tmp_path / "run").exists()
+    assert original_read_bytes(source) == b"synthetic source bytes"
+
+
+def test_naive_use_time_is_refused_before_source_io(tmp_path, monkeypatch):
+    source = tmp_path / "synthetic.mp4"
+    source.write_bytes(b"synthetic source bytes")
+    _deny_source_io(monkeypatch, source)
+
+    with pytest.raises(PolicyDenied, match="timezone-aware"):
+        inventory_source(source, tmp_path / "run", _policy(), now="2026-11-15T12:00:00")
+
+    assert not (tmp_path / "run").exists()
+
+
+def test_egress_digest_mismatch_is_refused_before_source_io(tmp_path, monkeypatch):
+    source = tmp_path / "synthetic.mp4"
+    source.write_bytes(b"synthetic source bytes")
+    _deny_source_io(monkeypatch, source)
+
+    with pytest.raises(PolicyDenied, match="egress manifest mismatch"):
+        inventory_source(
+            source,
+            tmp_path / "run",
+            _policy(),
+            expected_egress_manifest_digest="b" * 64,
+        )
+
+    assert not (tmp_path / "run").exists()
+
+
+def test_missing_discovery_policy_is_refused_before_source_io(tmp_path, monkeypatch):
+    source = tmp_path / "synthetic.mp4"
+    source.write_bytes(b"synthetic source bytes")
+    _deny_source_io(monkeypatch, source)
+
+    with pytest.raises(PolicyDenied, match="missing discovery policy"):
+        inventory_source(source, tmp_path / "run", None)  # type: ignore[arg-type]
+
+    assert not (tmp_path / "run").exists()
+
+
+def test_naive_expiry_is_refused_at_use_before_source_io(tmp_path, monkeypatch):
+    source = tmp_path / "synthetic.mp4"
+    source.write_bytes(b"synthetic source bytes")
+    _deny_source_io(monkeypatch, source)
+    policy = replace(_policy(), expires_at="2099-01-01T00:00:00")
+
+    with pytest.raises(PolicyDenied, match="timezone-aware"):
+        inventory_source(source, tmp_path / "run", policy)
+
+    assert not (tmp_path / "run").exists()
+
+
+def test_explicit_fixture_time_remains_deterministic_for_synthetic_inventory(tmp_path):
+    source = tmp_path / "synthetic.mp4"
+    source.write_bytes(b"synthetic source bytes")
+    policy = replace(_policy(), expires_at="2026-01-02T00:00:00Z")
+
+    binding = inventory_source(
+        source,
+        tmp_path / "run",
+        policy,
+        now="2026-01-01T00:00:00Z",
+    )
+
+    assert binding.inventory.source_records[0]["payload"]["custody"]["recorded_at"] == "2026-01-01T00:00:00Z"
+    assert binding.inventory_envelope.created_at == "2026-01-01T00:00:00Z"
 
 
 def test_inventory_source_records_digest_and_preserves_bytes(tmp_path):

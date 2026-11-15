@@ -11,8 +11,8 @@ from gate0.inventory import InventoryPayload, SourceOccurrence, ProbeEvidence, b
 from gate0.policy import PolicyDecision
 
 
-def inventory(*, occurrences: tuple[SourceOccurrence, ...] | list[SourceOccurrence], probe_by_revision: Mapping[str, ProbeEvidence], authorization: PolicyDecision, output_root: Path | None = None, attempt_id: str = "attempt_inventory", selected_stream_index: int | None = None, now: str = "1970-01-01T00:00:00Z") -> "InventoryResult":
-    payload = build_inventory(occurrences, probe_by_revision, authorization, selected_stream_index, now=now)
+def inventory(*, occurrences: tuple[SourceOccurrence, ...] | list[SourceOccurrence], probe_by_revision: Mapping[str, ProbeEvidence], authorization: PolicyDecision, output_root: Path | None = None, attempt_id: str = "attempt_inventory", selected_stream_index: int | None = None, now: str | None = None, expected_egress_manifest_digest: str | None = None) -> "InventoryResult":
+    payload = build_inventory(occurrences, probe_by_revision, authorization, selected_stream_index, now=now, expected_egress_manifest_digest=expected_egress_manifest_digest)
     if output_root is not None:
         output_root = Path(output_root)
         output_root.parent.mkdir(parents=True, exist_ok=True)

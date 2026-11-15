@@ -17,8 +17,14 @@ from typing import Any
 from gate0.canonical_json import canonical_bytes
 from gate0.contracts.types import ArtifactEnvelope, record_digest
 from gate0.identity import digest_bytes, opaque_id
-from gate0.inventory import InventoryPayload, ProbeEvidence, RevisionRef, SourceOccurrence
-from gate0.policy import PolicyDecision
+from gate0.inventory import (
+    InventoryPayload,
+    ProbeEvidence,
+    RevisionRef,
+    SourceOccurrence,
+    validate_inventory_authorization,
+)
+from gate0.policy import PolicyDecision, PolicyDenied, resolve_policy_use_time
 from gate0.stages.inventory import inventory
 from .real_source_probe import ProbeFailure, probe_real_source
 
@@ -331,17 +337,18 @@ def inventory_source(
     revision_id: str | None = None,
     content_id: str | None = None,
     selected_stream_index: int = 0,
-    now: str = "1970-01-01T00:00:00Z",
+    now: str | None = None,
+    expected_egress_manifest_digest: str | None = None,
 ) -> SourceBinding:
     """Inventory one local source under an already-issued discovery policy.
 
     The source is opened only for hashing and Gate-0 inventory.  No copy,
     rewrite, canonicalization, or deletion is performed on the source path.
     """
+    if not isinstance(policy, PolicyDecision):
+        raise PolicyDenied("missing discovery policy")
+    now = resolve_policy_use_time(now)
     path = Path(source_path)
-    if not path.is_file():
-        raise ValueError("SOURCE_UNREADABLE")
-    source_sha256 = digest_bytes(path.read_bytes())
 
     if revision_id is None:
         if len(policy.revision_scope) != 1:
@@ -351,6 +358,19 @@ def inventory_source(
         raise ValueError("revision identifier must remain a logical revision, not a content digest")
     if revision_id not in policy.revision_scope:
         raise ValueError("REVISION_OUTSIDE_POLICY_SCOPE")
+
+    validate_inventory_authorization(
+        (revision_id,),
+        policy,
+        now=now,
+        expected_egress_manifest_digest=expected_egress_manifest_digest,
+        provider_model_boundary="local_only",
+        retention_class="SOURCE_REFERENCE",
+    )
+
+    if not path.is_file():
+        raise ValueError("SOURCE_UNREADABLE")
+    source_sha256 = digest_bytes(path.read_bytes())
     content_id = content_id or opaque_id("content", {"path": str(path), "digest": source_sha256})
     occurrence_id = occurrence_id or opaque_id("occurrence", {"revision": revision_id, "path": str(path)})
     occurrence = SourceOccurrence(occurrence_id, revision_id, content_id, path)
@@ -361,6 +381,7 @@ def inventory_source(
         output_root=Path(run_dir),
         selected_stream_index=selected_stream_index,
         now=now,
+        expected_egress_manifest_digest=expected_egress_manifest_digest,
     ).payload
     revision_ref = payload.revision_refs[0]
     manifest_payload = {"records": list(payload.source_records), "revision_ids": [revision_id]}
