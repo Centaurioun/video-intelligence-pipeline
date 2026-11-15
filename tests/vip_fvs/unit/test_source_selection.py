@@ -238,6 +238,15 @@ def test_save_refuses_replaceable_shared_output_parent(tmp_path):
     assert list(output_parent.iterdir()) == []
 
 
+def test_output_capability_is_checked_when_saving(monkeypatch, tmp_path):
+    api = _api()
+    proposal = api.build_selection_proposal(((str(tmp_path / "source-root"), "clip.mp4"),))
+    monkeypatch.setattr(os, "geteuid", None)
+
+    with pytest.raises(RuntimeError, match="descriptor-relative"):
+        api.save_selection_proposal(proposal, tmp_path / "output" / "proposal.json")
+
+
 def test_proposal_cannot_load_as_authorized_multi_source_manifest(tmp_path):
     api = _api()
     output = tmp_path / "proposal.json"

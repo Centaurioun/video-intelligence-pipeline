@@ -25,7 +25,6 @@ _MAX_DOCUMENT_BYTES = 1024 * 1024
 _BODY_KEYS = ("authority", "entries", "next_step", "schema_version", "source_observation", "status")
 _ENTRY_KEYS = ("ordinal", "root", "relative_locator")
 _PROPOSAL_KEYS = (*_BODY_KEYS, "proposal_digest", "proposal_id")
-_EFFECTIVE_UID_SUPPORTED = callable(getattr(os, "geteuid", None))
 
 
 @dataclass(frozen=True)
@@ -173,7 +172,7 @@ def _open_output_parent(target: Path) -> int:
         raise RuntimeError("safe output publication is unavailable")
     if not hasattr(os, "O_NOFOLLOW") or not hasattr(os, "O_DIRECTORY"):
         raise RuntimeError("safe no-follow output publication is unavailable")
-    if not _EFFECTIVE_UID_SUPPORTED:
+    if not callable(getattr(os, "geteuid", None)):
         raise RuntimeError("safe descriptor-relative output publication is unavailable")
 
     flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
