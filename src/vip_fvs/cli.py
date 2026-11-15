@@ -17,6 +17,7 @@ from .human_decision import load_human_decision
 from .corpus_admission import (AdmissionBinding, CorpusAdmissionError,
                                SyntheticPreflightContext, require_synthetic_preflight)
 from .cli_admission import load_cli_synthetic_preflight as _load_cli_synthetic_preflight_impl
+from .cli_multi_source import index_multi_product as _index_multi_product
 from .real_plan import build_fixture_plan_artifacts, build_real_edit_plan, save_real_plan
 from .real_receipt import (build_decision_receipt, build_preparation_receipt,
                            load_real_receipt, save_real_receipt)
@@ -1502,42 +1503,6 @@ def _index_local_product(args: Any, runtime: Any, owner_authorization: Any, engi
         Path(args.source), Path(args.index_root), synthetic_preflight=synthetic_preflight,
         admission_bindings=admission_bindings, **kwargs,
     )
-
-
-def _index_multi_product(args: Any, runtime: Any, engine: Any) -> Mapping[str, Any]:
-    if not args.fake_embedder:
-        raise ValueError("MULTI_SOURCE_REAL_AUTHORIZATION_NOT_SUPPORTED")
-    if not getattr(args, "_synthetic_attestations", None):
-        raise CorpusAdmissionError("CORPUS_SEPARATION_DECLARATION_INVALID")
-    from dataclasses import asdict
-    from .multi_source_index import index_multi_source_manifest
-    from .source_adapter import load_multi_source_manifest
-
-    manifest = load_multi_source_manifest(Path(args.manifest))
-    result = index_multi_source_manifest(
-        manifest,
-        index_root=Path(args.index_root),
-        engine=engine,
-        semantic_space=runtime.semantic_space,
-        image_embedder=runtime.image_embedder,
-        authorize_source=lambda _entry: True,
-        synthetic_attestations=args._synthetic_attestations,
-        synthetic_authorizations=args._synthetic_authorizations,
-    )
-    return {
-        "operation": "index-multi",
-        "manifest_digest": result.manifest_digest,
-        "generation_id": result.generation_id,
-        "space_id": result.space_id,
-        "indexed": sum(item.disposition == "INDEXED" for item in result.results),
-        "skipped": sum(item.disposition == "SKIPPED_UNCHANGED" for item in result.results),
-        "reused": sum(item.disposition == "REUSED_DUPLICATE" for item in result.results),
-        "failed": sum(item.disposition == "FAILED" for item in result.results),
-        "results": [
-            {**asdict(item), "source_path": str(item.source_path)}
-            for item in result.results
-        ],
-    }
 
 
 def _query_local_product(args: Any, runtime: Any, envelope: Any, engine: Any) -> Mapping[str, Any]:
