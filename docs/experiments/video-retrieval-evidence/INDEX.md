@@ -7,6 +7,8 @@ Chronological permanent record of alpha and post-alpha retrieval research. The r
 | [2026-11-15 Alpha first use](2026-11-15-alpha-first-use/README.md) | Historical, owner evaluation | Original 3 query result tables and JSON, per-query stderr, source archive digest. |
 | [2026-11-15 Three-track study](2026-11-15-three-track/README.md) | Exploratory diagnostic, not independent benchmark validation | Y1/Y2/Y3 reports, six-cycle record, integrity audit, 54 predeclared query results and labels. |
 | [Archive inventory and benchmark preparation](post-alpha-archive-inventory/README.md) | Preparation only; corpus selection provisional | Sanitized aggregate inventory and benchmark design; sensitive per-file mapping remains local. |
+| [2026-11-15 Visual corpus triage](2026-11-15-corpus-triage/README.md) | Sparse-frame, PTS-attributed inspection; NOT a pairwise similarity or Gate validation study | 130 current videos, 390 sampled frames, 18 provisional candidates, session identities unresolved. |
+| [2026-11-15 Source/session provenance resolution](2026-11-15-provenance-resolution/README.md) | Current archive revisions verified; session attribution NOT_OBSERVED | 130 distinct current MP4 revisions; 3 plausible capture series, no verified independent sessions; includes the dated Owner transcoding clarification. |
 
 ## Evidence and decision boundaries
 
