@@ -765,13 +765,13 @@ def _add_synthetic_admission_arguments(parser: argparse.ArgumentParser) -> None:
                         help="JSON AdmissionBinding record matching each attestation")
 
 
-def _load_cli_synthetic_preflight(
+def _load_cli_admission_files(
     args: Any,
-) -> tuple[SyntheticPreflightContext | None, tuple[AdmissionBinding, ...] | None]:
+) -> tuple[tuple[Mapping[str, Any], ...], tuple[AdmissionBinding, ...]] | None:
     attestation_paths = getattr(args, "synthetic_attestation", None)
     binding_paths = getattr(args, "synthetic_binding", None)
     if not attestation_paths and not binding_paths:
-        return None, None
+        return None
     if not attestation_paths or not binding_paths or len(attestation_paths) != len(binding_paths):
         raise CorpusAdmissionError("CORPUS_SEPARATION_DECLARATION_INVALID")
     try:
@@ -781,66 +781,91 @@ def _load_cli_synthetic_preflight(
                          for path in binding_paths)
     except (OSError, TypeError, ValueError) as exc:
         raise CorpusAdmissionError("CORPUS_SEPARATION_DECLARATION_INVALID") from exc
+
+    return attestations, bindings
+
+
+def _bind_cli_multi_source_manifest(args: Any, bindings: tuple[AdmissionBinding, ...]) -> str:
+    from .source_adapter import load_multi_source_manifest
+
+    manifest = load_multi_source_manifest(Path(args.manifest))
+    if len(bindings) != len(manifest.entries):
+        raise CorpusAdmissionError("CORPUS_SEPARATION_DECLARATION_INVALID")
+    for entry, binding in zip(manifest.entries, bindings):
+        if (binding.revision_id != entry.revision_id
+                or binding.source_sha256 != entry.source_sha256
+                or binding.locator != str(entry.source_path)):
+            raise CorpusAdmissionError("CORPUS_SEPARATION_DECLARATION_INVALID")
+    return manifest.manifest_digest
+
+
+def _cli_synthetic_output_root(args: Any) -> Path:
+    if args.command == "run":
+        return (Path(args.run_dir) if args.run_dir is not None else
+                Path(args.index_root) / "runs" / str(args.scenario))
+    if args.command == "index-local":
+        return Path(args.output_root) if args.output_root else Path(args.index_root)
+    if args.command == "index-multi":
+        return Path(args.index_root)
+    return Path(args.output_root)
+
+
+def _validate_cli_preview_preflight(
+    args: Any, bindings: tuple[AdmissionBinding, ...],
+) -> tuple[str, str]:
+    from .real_plan import load_real_plan
+
+    artifacts = load_real_plan(Path(args.plan).resolve())
+    output_root = Path(args.output_root).resolve()
+    authorization = _load_preview_authorization(
+        Path(args.authorization).resolve(), output_root=output_root
+    )
+    if artifacts.plan.plan_scope != "REAL":
+        raise CorpusAdmissionError("CORPUS_SEPARATION_REAL_ADMISSION_FORBIDDEN")
+    if len(bindings) != 1:
+        raise CorpusAdmissionError("CORPUS_SEPARATION_DECLARATION_INVALID")
+    binding = bindings[0]
+    if (not isinstance(binding.authorization, Mapping)
+            or binding.revision_id != authorization.source_revision_id
+            or binding.source_sha256 != authorization.source_sha256
+            or binding.locator != str(Path(args.source).resolve())
+            or authorization.output_root != output_root
+            or binding.authorization.get("source_revision_id", binding.revision_id) != binding.revision_id
+            or binding.authorization.get("source_sha256", binding.source_sha256) != binding.source_sha256
+            or binding.authorization.get("output_root", str(authorization.output_root)) != str(authorization.output_root)):
+        raise CorpusAdmissionError("CORPUS_SEPARATION_DECLARATION_INVALID")
+    try:
+        authorization_digest = authorization.compute_digest()
+    except (AttributeError, TypeError, ValueError) as exc:
+        raise CorpusAdmissionError("CORPUS_SEPARATION_DECLARATION_INVALID") from exc
+    if authorization.record_digest != authorization_digest:
+        raise CorpusAdmissionError("CORPUS_SEPARATION_ATTESTATION_DIGEST_MISMATCH")
+    return artifacts.plan.digest, authorization_digest
+
+
+def _load_cli_synthetic_preflight(
+    args: Any,
+) -> tuple[SyntheticPreflightContext | None, tuple[AdmissionBinding, ...] | None]:
+    loaded = _load_cli_admission_files(args)
+    if loaded is None:
+        return None, None
+    attestations, bindings = loaded
     if args.command == "index-multi":
         args._synthetic_attestations = attestations
         args._synthetic_authorizations = tuple(binding.authorization for binding in bindings)
-    if args.command == "run":
-        output_root = (Path(args.run_dir) if args.run_dir is not None else
-                       Path(args.index_root) / "runs" / str(args.scenario))
-    elif args.command == "index-local":
-        output_root = Path(args.output_root) if args.output_root else Path(args.index_root)
-    elif args.command == "index-multi":
-        from .source_adapter import load_multi_source_manifest
-        manifest = load_multi_source_manifest(Path(args.manifest))
-        if len(bindings) != len(manifest.entries):
-            raise CorpusAdmissionError("CORPUS_SEPARATION_DECLARATION_INVALID")
-        for entry, binding in zip(manifest.entries, bindings):
-            if (binding.revision_id != entry.revision_id
-                    or binding.source_sha256 != entry.source_sha256
-                    or binding.locator != str(entry.source_path)):
-                raise CorpusAdmissionError("CORPUS_SEPARATION_DECLARATION_INVALID")
-        output_root = Path(args.index_root)
-    else:
-        output_root = Path(args.output_root)
     plan_digest = None
-    operation = args.command
-    if args.command == "index-multi":
-        operation = "multi-source-index"
-        manifest_digest = manifest.manifest_digest
-    else:
-        manifest_digest = None
-    if args.command == "preview-real":
-        from .real_plan import load_real_plan
-        artifacts = load_real_plan(Path(args.plan).resolve())
-        authorization = _load_preview_authorization(Path(args.authorization).resolve(),
-                                                    output_root=Path(args.output_root).resolve())
-        if artifacts.plan.plan_scope != "REAL":
-            raise CorpusAdmissionError("CORPUS_SEPARATION_REAL_ADMISSION_FORBIDDEN")
-        plan_digest = artifacts.plan.digest
-        operation = "local_preview.render_preview"
-        if len(bindings) != 1:
-            raise CorpusAdmissionError("CORPUS_SEPARATION_DECLARATION_INVALID")
-        binding = bindings[0]
-        if (not isinstance(binding.authorization, Mapping)
-                or binding.revision_id != authorization.source_revision_id
-                or binding.source_sha256 != authorization.source_sha256
-                or binding.locator != str(Path(args.source).resolve())
-                or authorization.output_root != Path(args.output_root).resolve()
-                or binding.authorization.get("source_revision_id", binding.revision_id) != binding.revision_id
-                or binding.authorization.get("source_sha256", binding.source_sha256) != binding.source_sha256
-                or binding.authorization.get("output_root", str(authorization.output_root)) != str(authorization.output_root)):
-            raise CorpusAdmissionError("CORPUS_SEPARATION_DECLARATION_INVALID")
     preview_authorization_digest = None
-    if args.command == "preview-real":
-        try:
-            preview_authorization_digest = authorization.compute_digest()
-        except (AttributeError, TypeError, ValueError) as exc:
-            raise CorpusAdmissionError("CORPUS_SEPARATION_DECLARATION_INVALID") from exc
-        if authorization.record_digest != preview_authorization_digest:
-            raise CorpusAdmissionError("CORPUS_SEPARATION_ATTESTATION_DIGEST_MISMATCH")
+    operation = args.command
+    manifest_digest = None
+    if args.command == "index-multi":
+        manifest_digest = _bind_cli_multi_source_manifest(args, bindings)
+        operation = "multi-source-index"
+    elif args.command == "preview-real":
+        plan_digest, preview_authorization_digest = _validate_cli_preview_preflight(args, bindings)
+        operation = "local_preview.render_preview"
     context = check_synthetic_preflight(
         attestations, bindings=bindings, operation=operation,
-        output_root=output_root, plan_digest=plan_digest,
+        output_root=_cli_synthetic_output_root(args), plan_digest=plan_digest,
         manifest_digest=manifest_digest,
         preview_authorization_digest=preview_authorization_digest,
     )
