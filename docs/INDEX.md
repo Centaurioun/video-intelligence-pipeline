@@ -1,5 +1,7 @@
 # Project Reading Order
 
+> **2026-11-15 — FRESH CHATGPT CONTINUITY (current GitHub snapshot).** Start with [post-alpha / VDF / PR-integration handoff](project/2026-11-15_CHATGPT_HANDOFF_POST_ALPHA_VDF_CONTINUITY.md) and its [authorized VDF 130-video empirical execution brief](project/2026-11-15_VDF_130_VIDEO_EMPIRICAL_EXPERIMENT_BRIEF.md). PR #269 and #270 have **merged**, superseding earlier blocked-review narratives. Current snapshot main cbf07d575e12eb39765d8e5b7cbe758021c130fe; always reverify live GitHub. Owner has accepted SigLIP2 Base single-video alpha, whose tested application commit remains on a separate alpha branch. This handoff is orientation, not automatic Gate or code execution authority.
+
 > **2026-11-14 — CURRENT OWNER ALPHA FEATURE FREEZE:** New/optional product features are paused until the single-real-video, offline SigLIP2 Base indexing/query alpha is accepted. Read [Owner alpha release scope](project/13_2026-11-14_OWNER_ALPHA_FEATURE_FREEZE.md) and [ordered MUST/deferred/suggested ledger](project/14_2026-11-14_ALPHA_MUST_DO_AND_BACKLOG.md) before dispatching work. This priority freeze does not override Gate/operation authorization or permit model/media operations.
 
 
