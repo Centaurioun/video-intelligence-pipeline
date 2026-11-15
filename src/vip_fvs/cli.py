@@ -561,6 +561,7 @@ def _parser() -> argparse.ArgumentParser:
     _add_analyze_local_subparser(subparsers)
     _add_run_subparser(subparsers)
     _add_index_local_subparser(subparsers)
+    _add_index_multi_subparser(subparsers)
     _add_query_local_subparser(subparsers)
     _add_query_multi_subparser(subparsers)
     _add_prepare_real_subparser(subparsers)
@@ -611,6 +612,20 @@ def _add_index_local_subparser(subparsers: argparse._SubParsersAction[argparse.A
     index_local.add_argument("--max-store-bytes", type=int, default=None)
     index_local.add_argument("--device", default="cpu", choices=["cpu", "mps"])
     _add_synthetic_admission_arguments(index_local)
+
+
+def _add_index_multi_subparser(subparsers: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+    index_multi = subparsers.add_parser(
+        "index-multi", help="index a bound multi-source manifest (synthetic mode only)"
+    )
+    index_multi.add_argument("--manifest", required=True, help="canonical multi-source manifest JSON")
+    index_multi.add_argument("--index-root", required=True, help="local semantic index root")
+    index_multi.add_argument("--fake-embedder", action="store_true",
+                             help="use deterministic test embeddings; required for this command")
+    index_multi.add_argument("--model-profile-json", default=None,
+                             help="closed SigLIP profile identity for the synthetic run")
+    index_multi.add_argument("--device", default="cpu", choices=["cpu", "mps"])
+    _add_synthetic_admission_arguments(index_multi)
 
 
 def _add_query_local_subparser(subparsers: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
@@ -766,15 +781,34 @@ def _load_cli_synthetic_preflight(
                          for path in binding_paths)
     except (OSError, TypeError, ValueError) as exc:
         raise CorpusAdmissionError("CORPUS_SEPARATION_DECLARATION_INVALID") from exc
+    if args.command == "index-multi":
+        args._synthetic_attestations = attestations
+        args._synthetic_authorizations = tuple(binding.authorization for binding in bindings)
     if args.command == "run":
         output_root = (Path(args.run_dir) if args.run_dir is not None else
                        Path(args.index_root) / "runs" / str(args.scenario))
     elif args.command == "index-local":
         output_root = Path(args.output_root) if args.output_root else Path(args.index_root)
+    elif args.command == "index-multi":
+        from .source_adapter import load_multi_source_manifest
+        manifest = load_multi_source_manifest(Path(args.manifest))
+        if len(bindings) != len(manifest.entries):
+            raise CorpusAdmissionError("CORPUS_SEPARATION_DECLARATION_INVALID")
+        for entry, binding in zip(manifest.entries, bindings):
+            if (binding.revision_id != entry.revision_id
+                    or binding.source_sha256 != entry.source_sha256
+                    or binding.locator != str(entry.source_path)):
+                raise CorpusAdmissionError("CORPUS_SEPARATION_DECLARATION_INVALID")
+        output_root = Path(args.index_root)
     else:
         output_root = Path(args.output_root)
     plan_digest = None
     operation = args.command
+    if args.command == "index-multi":
+        operation = "multi-source-index"
+        manifest_digest = manifest.manifest_digest
+    else:
+        manifest_digest = None
     if args.command == "preview-real":
         from .real_plan import load_real_plan
         artifacts = load_real_plan(Path(args.plan).resolve())
@@ -807,6 +841,7 @@ def _load_cli_synthetic_preflight(
     context = check_synthetic_preflight(
         attestations, bindings=bindings, operation=operation,
         output_root=output_root, plan_digest=plan_digest,
+        manifest_digest=manifest_digest,
         preview_authorization_digest=preview_authorization_digest,
     )
     return context, bindings
@@ -1544,6 +1579,42 @@ def _index_local_product(args: Any, runtime: Any, owner_authorization: Any, engi
     )
 
 
+def _index_multi_product(args: Any, runtime: Any, engine: Any) -> Mapping[str, Any]:
+    if not args.fake_embedder:
+        raise ValueError("MULTI_SOURCE_REAL_AUTHORIZATION_NOT_SUPPORTED")
+    if not getattr(args, "_synthetic_attestations", None):
+        raise CorpusAdmissionError("CORPUS_SEPARATION_DECLARATION_INVALID")
+    from dataclasses import asdict
+    from .multi_source_index import index_multi_source_manifest
+    from .source_adapter import load_multi_source_manifest
+
+    manifest = load_multi_source_manifest(Path(args.manifest))
+    result = index_multi_source_manifest(
+        manifest,
+        index_root=Path(args.index_root),
+        engine=engine,
+        semantic_space=runtime.semantic_space,
+        image_embedder=runtime.image_embedder,
+        authorize_source=lambda _entry: True,
+        synthetic_attestations=args._synthetic_attestations,
+        synthetic_authorizations=args._synthetic_authorizations,
+    )
+    return {
+        "operation": "index-multi",
+        "manifest_digest": result.manifest_digest,
+        "generation_id": result.generation_id,
+        "space_id": result.space_id,
+        "indexed": sum(item.disposition == "INDEXED" for item in result.results),
+        "skipped": sum(item.disposition == "SKIPPED_UNCHANGED" for item in result.results),
+        "reused": sum(item.disposition == "REUSED_DUPLICATE" for item in result.results),
+        "failed": sum(item.disposition == "FAILED" for item in result.results),
+        "results": [
+            {**asdict(item), "source_path": str(item.source_path)}
+            for item in result.results
+        ],
+    }
+
+
 def _query_local_product(args: Any, runtime: Any, envelope: Any, engine: Any) -> Mapping[str, Any]:
     from . import coordinator
 
@@ -1586,10 +1657,13 @@ def _index_command_succeeded(summary: Mapping[str, Any]) -> bool:
 
 def _handle_product_command(args: Any, synthetic_preflight: Any, admission_bindings: Any) -> int:
     # Validate query semantics before runtime construction or index access.
-    envelope = _query_envelope(args) if args.command != "index-local" else None
-    is_index = args.command == "index-local"
+    envelope = _query_envelope(args) if args.command not in {"index-local", "index-multi"} else None
+    is_index = args.command in {"index-local", "index-multi"}
     if is_index:
-        _require_index_command_admission(args, synthetic_preflight, admission_bindings)
+        if args.command == "index-local":
+            _require_index_command_admission(args, synthetic_preflight, admission_bindings)
+        elif not args.fake_embedder or synthetic_preflight is None:
+            raise CorpusAdmissionError("CORPUS_SEPARATION_DECLARATION_INVALID")
     from .semantic_index import PersistentLocalSemanticIndexEngine
     runtime, owner_authorization = _product_runtime(args, index_operation=is_index)
     engine = PersistentLocalSemanticIndexEngine()
@@ -1597,6 +1671,7 @@ def _handle_product_command(args: Any, synthetic_preflight: Any, admission_bindi
         "index-local": lambda: _index_local_product(
             args, runtime, owner_authorization, engine, synthetic_preflight, admission_bindings
         ),
+        "index-multi": lambda: _index_multi_product(args, runtime, engine),
         "query-local": lambda: _query_local_product(args, runtime, envelope, engine),
         "query-multi": lambda: _query_multi_product(args, runtime, envelope, engine),
     }
@@ -1743,13 +1818,13 @@ def main(argv: Sequence[str] | None = None) -> int:
         synthetic_preflight, admission_bindings = _load_cli_synthetic_preflight(args)
         if args.command in {"analyze-local", "prepare-real", "resume-real", "preview-real", "preview-fixture"}:
             return _handle_preparation_command(args, synthetic_preflight, admission_bindings)
-        if args.command in {"index-local", "query-local", "query-multi"}:
+        if args.command in {"index-local", "index-multi", "query-local", "query-multi"}:
             return _handle_product_command(args, synthetic_preflight, admission_bindings)
         if args.command != "run":  # pragma: no cover - argparse enforces this
             return 2
         result = _run_vertical_slice_command(args, synthetic_preflight, admission_bindings)
     except (OSError, TypeError, ValueError, RuntimeError) as exc:
-        if args.command in {"analyze-local", "index-local", "query-local", "query-multi"}:
+        if args.command in {"analyze-local", "index-local", "index-multi", "query-local", "query-multi"}:
             message = str(exc)
             safe_code = message if re.fullmatch(r"[A-Z][A-Z0-9_:-]{0,119}", message) else "PRODUCT_COMMAND_FAILED"
             error_code = safe_code if args.command == "analyze-local" else "PRODUCT_COMMAND_FAILED"

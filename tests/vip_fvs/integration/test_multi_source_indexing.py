@@ -8,8 +8,11 @@ from __future__ import annotations
 
 import hashlib
 import importlib
+import json
 import os
 from pathlib import Path
+import shutil
+import subprocess
 import sys
 from types import SimpleNamespace
 
@@ -84,6 +87,31 @@ def _api():
             pytest.fail("required multi-source indexing entrypoint is not implemented")
         raise
     return index_multi_source_manifest
+
+
+def _synthetic_siglip2_base_profile() -> dict[str, object]:
+    assets = (("tokenizer.json", "a" * 64),)
+    processor_payload = json.dumps(
+        {"identity_mapping": "vip-processor-assets-v1",
+         "assets": [{"name": name, "sha256": digest} for name, digest in sorted(assets)]},
+        sort_keys=True, separators=(",", ":"), ensure_ascii=False,
+    )
+    return {
+        "profile_id": "vip-v2-siglip2-base-224",
+        "model_id": "google/siglip2-base-patch16-224",
+        "family": "siglip2",
+        "frozen_revision": "1" * 40,
+        "weights_sha256": "c" * 64,
+        "processor_asset_digests": [list(item) for item in assets],
+        "processor_digest": hashlib.sha256(processor_payload.encode("utf-8")).hexdigest(),
+        "image_preprocessing_digest": "b" * 64,
+        "text_preprocessing_contract": "vip-v2-siglip2-base-224:text-synthetic:v1",
+        "image_size": 224, "patch_size": 16, "embedding_dim": 768,
+        "output_dtype": "float32", "normalization": "l2",
+        "loader_kind": "siglip2-auto", "device_backend": "pytorch-cpu",
+        "precision_policy_id": "siglip2-fp16-compute-fp32-output",
+        "precision_policy_version": 1,
+    }
 
 
 def test_multi_source_index_entrypoint_exists():
@@ -364,6 +392,107 @@ def test_multi_source_index_never_queries_refines_renders_or_mutates_source_byte
     assert hashlib.sha256(source.read_bytes()).hexdigest() == before
     assert source.read_bytes() == original
     assert all(kind in {"build", "index"} for kind, *_ in engine.calls)
+
+
+def test_three_generated_videos_persist_and_query_in_fresh_process(tmp_path: Path):
+    """Real local decoding, fake embeddings, then a read-only fresh-process query."""
+    ffmpeg = shutil.which("ffmpeg")
+    ffprobe = shutil.which("ffprobe")
+    if not ffmpeg or not ffprobe:
+        pytest.skip("ffmpeg/ffprobe not available")
+
+    sources = []
+    for name, colour in (("amber", "red"), ("azure", "blue"), ("jade", "green")):
+        source = tmp_path / "media" / f"{name}.mp4"
+        source.parent.mkdir(parents=True, exist_ok=True)
+        subprocess.run([
+            ffmpeg, "-v", "error", "-y", "-f", "lavfi", "-i",
+            f"color=c={colour}:s=64x48:d=1:r=4", "-c:v", "libx264",
+            "-pix_fmt", "yuv420p", str(source),
+        ], check=True, capture_output=True)
+        sources.append(source)
+
+    entries = tuple(
+        _entry(source, f"revision-{index}", source.read_bytes())
+        for index, source in enumerate(sources, 1)
+    )
+    manifest = _canonical_manifest(entries)
+    manifest_path = tmp_path / "sources.json"
+    from vip_fvs.source_adapter import save_multi_source_manifest
+    save_multi_source_manifest(manifest, manifest_path)
+
+    from vip_fvs.cli import _fake_profile_runtime
+    profile_path = tmp_path / "siglip2-base-synthetic-profile.json"
+    profile_path.write_text(json.dumps(_synthetic_siglip2_base_profile()), encoding="utf-8")
+    runtime = _fake_profile_runtime(str(profile_path))
+    assert runtime.semantic_space.model_identity == "google/siglip2-base-patch16-224"
+    query = "controlled synthetic query"
+    query_vector = runtime.text_embedder([query])
+
+    engine = PersistentLocalSemanticIndexEngine()
+    index_root = tmp_path / "index"
+    before = {path: hashlib.sha256(path.read_bytes()).hexdigest() for path in sources}
+    result = _api()(
+        manifest, index_root=index_root, engine=engine,
+        semantic_space=runtime.semantic_space,
+        image_embedder=lambda paths: np.repeat(query_vector, len(paths), axis=0),
+        authorize_source=lambda entry: entry in manifest.entries,
+    )
+    assert len(result.results) == 3
+    assert all(item.disposition == "INDEXED" for item in result.results)
+    assert result.generation_id
+    assert result.space_id == build_generation_spec(runtime.semantic_space).space_id
+    assert len({item.revision_id for item in result.results}) == 3
+    assert all(hashlib.sha256(path.read_bytes()).hexdigest() == before[path] for path in sources)
+
+    generation = open_or_create_generation(index_root, build_generation_spec(runtime.semantic_space))
+    conn = connect_db(generation)
+    committed_rows, committed_bytes = read_committed_counts(conn)
+    source_rows = conn.execute("SELECT COUNT(*) FROM source_objects WHERE state='COMPLETE'").fetchone()[0]
+    conn.close()
+    assert committed_rows == source_rows == 3
+    assert committed_bytes == committed_rows * runtime.semantic_space.embedding_dim * 4
+    index_snapshot = {
+        path: (path.stat().st_mtime_ns, hashlib.sha256(path.read_bytes()).hexdigest())
+        for path in (generation.manifest, generation.database, generation.vectors)
+    }
+
+    repo_root = Path(__file__).resolve().parents[3]
+    env = dict(os.environ)
+    env["PYTHONPATH"] = os.pathsep.join((str(repo_root / "src"), str(repo_root / "experiments")))
+    env["PATH"] = "/usr/bin:/bin"  # Homebrew FFmpeg is unavailable to this query process.
+    query_result = subprocess.run([
+        sys.executable, "-m", "vip_fvs.cli", "query-multi",
+        "--manifest", str(manifest_path), "--index-root", str(index_root),
+        "--query", query, "--top-k", "100", "--fake-embedder",
+        "--model-profile-json", str(profile_path),
+    ], cwd=repo_root, env=env, capture_output=True, text=True, check=False)
+    assert query_result.returncode == 0, query_result.stderr
+    second_query_result = subprocess.run([
+        sys.executable, "-m", "vip_fvs.cli", "query-multi",
+        "--manifest", str(manifest_path), "--index-root", str(index_root),
+        "--query", query, "--top-k", "100", "--fake-embedder",
+        "--model-profile-json", str(profile_path),
+    ], cwd=repo_root, env=env, capture_output=True, text=True, check=False)
+    assert second_query_result.returncode == 0, second_query_result.stderr
+    assert second_query_result.stdout == query_result.stdout
+    payload = json.loads(query_result.stdout)
+    candidates = payload["candidates"]
+    assert len(candidates) == committed_rows
+    assert {candidate["revision_id"] for candidate in candidates} == {
+        entry.revision_id for entry in manifest.entries
+    }
+    assert all(candidate["source_sample_pts"] is not None for candidate in candidates)
+    assert all(candidate["source_timebase_den"] > 0 for candidate in candidates)
+    assert all(candidate["candidate_type"] == "POINT" for candidate in candidates)
+    assert all((generation.root / candidate["thumbnail_path"]).is_file() for candidate in candidates)
+    assert payload["generation_id"] == result.generation_id
+    assert committed_bytes == generation.vectors.stat().st_size == 3 * runtime.semantic_space.embedding_dim * 4
+    assert index_snapshot == {
+        path: (path.stat().st_mtime_ns, hashlib.sha256(path.read_bytes()).hexdigest())
+        for path in index_snapshot
+    }
+    assert all(hashlib.sha256(path.read_bytes()).hexdigest() == before[path] for path in sources)
 
 
 def _persistent_harness(monkeypatch, *, index_root: Path, on_sample=None):
