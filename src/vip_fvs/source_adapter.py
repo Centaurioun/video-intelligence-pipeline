@@ -24,7 +24,7 @@ from gate0.inventory import (
     SourceOccurrence,
     validate_inventory_authorization,
 )
-from gate0.policy import PolicyDecision, resolve_policy_use_time
+from gate0.policy import PolicyDecision, PolicyDenied, resolve_policy_use_time
 from gate0.stages.inventory import inventory
 from .real_source_probe import ProbeFailure, probe_real_source
 
@@ -345,6 +345,8 @@ def inventory_source(
     The source is opened only for hashing and Gate-0 inventory.  No copy,
     rewrite, canonicalization, or deletion is performed on the source path.
     """
+    if not isinstance(policy, PolicyDecision):
+        raise PolicyDenied("missing discovery policy")
     now = resolve_policy_use_time(now)
     path = Path(source_path)
 

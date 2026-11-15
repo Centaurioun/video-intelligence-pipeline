@@ -117,6 +117,17 @@ def test_egress_digest_mismatch_is_refused_before_source_io(tmp_path, monkeypatc
     assert not (tmp_path / "run").exists()
 
 
+def test_missing_discovery_policy_is_refused_before_source_io(tmp_path, monkeypatch):
+    source = tmp_path / "synthetic.mp4"
+    source.write_bytes(b"synthetic source bytes")
+    _deny_source_io(monkeypatch, source)
+
+    with pytest.raises(PolicyDenied, match="missing discovery policy"):
+        inventory_source(source, tmp_path / "run", None)  # type: ignore[arg-type]
+
+    assert not (tmp_path / "run").exists()
+
+
 def test_naive_expiry_is_refused_at_use_before_source_io(tmp_path, monkeypatch):
     source = tmp_path / "synthetic.mp4"
     source.write_bytes(b"synthetic source bytes")
