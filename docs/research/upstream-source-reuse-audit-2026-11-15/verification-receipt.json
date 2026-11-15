@@ -30,6 +30,18 @@
     "benchmark_run": false,
     "render_export": false
   },
-  "publication_check": "REQUIRES_SEPARATE_POST_PUSH_REMOTE_INSPECTION",
-  "notes": "Publication commit and PR verification will be reported in final assistant delivery; this JSON records pre-publication and code/permissions checks, not self-certifying current remote state."
+  "publication_check": "VERIFIED_REMOTE_BEFORE_RECEIPT_UPDATE",
+  "notes": "Independently inspected remote PR changed filenames, main SHA, PR269 status, branch SHA, JSON source registry and CSV header. Exact final remote commit after this metadata update must be checked again; verification status never implies runtime acceptance.",
+  "publication_pr_url": "https://github.com/Centaurioun/video-intelligence-pipeline/pull/271",
+  "remote_branch": "research/upstream-code-reuse-audit-2026-11-15",
+  "checked_head_before_receipt_update": "02f6cfeff726133e796aa3694d13c6179b01c68c",
+  "pr_state_checked": "OPEN_UNMERGED",
+  "pr269_still": "OPEN_UNMERGED",
+  "main_unchanged_at_verification": true,
+  "changed_files": 21,
+  "docs_only_files_verified": true,
+  "markdown_report_count": 17,
+  "json_count": 2,
+  "csv_count": 1,
+  "priority_csv_data_rows": 15
 }

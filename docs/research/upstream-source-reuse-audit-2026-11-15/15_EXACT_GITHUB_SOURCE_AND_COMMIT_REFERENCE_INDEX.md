@@ -27,7 +27,7 @@
 ## Second changed historical upstream
 
 - [TwelveLabs Video DeepResearch 3-commit compare](https://github.com/Hrishikesh332/TwelveLabs-Video-DeepResearch/compare/07efb1f0c267caa050b5470ca49b60aae9eb1f95...793901a1b071c976bb2da4090bcdceac9e6ff6e0)
-- [Sonar Service current] (https://github.com/Hrishikesh332/TwelveLabs-Video-DeepResearch/blob/793901a1b071c976bb2da4090bcdceac9e6ff6e0/backend/service/sonar_service.py) — current Perplexity Agent API; [video service](https://github.com/Hrishikesh332/TwelveLabs-Video-DeepResearch/blob/793901a1b071c976bb2da4090bcdceac9e6ff6e0/backend/service/twelvelabs_service.py).
+- [Sonar Service current](https://github.com/Hrishikesh332/TwelveLabs-Video-DeepResearch/blob/793901a1b071c976bb2da4090bcdceac9e6ff6e0/backend/service/sonar_service.py) — current Perplexity Agent API; [video service](https://github.com/Hrishikesh332/TwelveLabs-Video-DeepResearch/blob/793901a1b071c976bb2da4090bcdceac9e6ff6e0/backend/service/twelvelabs_service.py).
 
 ## All 15 exact pinned source refs
 
