@@ -10,6 +10,7 @@ from pathlib import Path
 import posixpath
 import re
 import secrets
+import stat
 import unicodedata
 from typing import Any, Sequence
 
@@ -24,11 +25,7 @@ _MAX_DOCUMENT_BYTES = 1024 * 1024
 _BODY_KEYS = ("authority", "entries", "next_step", "schema_version", "source_observation", "status")
 _ENTRY_KEYS = ("ordinal", "root", "relative_locator")
 _PROPOSAL_KEYS = (*_BODY_KEYS, "proposal_digest", "proposal_id")
-_DIR_FD_OUTPUT_SUPPORTED = all(
-    function in getattr(os, "supports_dir_fd", ())
-    for function in (os.open, os.mkdir, os.link, os.unlink)
-)
-_NOFOLLOW_LINK_SUPPORTED = os.link in getattr(os, "supports_follow_symlinks", ())
+_EFFECTIVE_UID_SUPPORTED = callable(getattr(os, "geteuid", None))
 
 
 @dataclass(frozen=True)
@@ -176,12 +173,13 @@ def _open_output_parent(target: Path) -> int:
         raise RuntimeError("safe output publication is unavailable")
     if not hasattr(os, "O_NOFOLLOW") or not hasattr(os, "O_DIRECTORY"):
         raise RuntimeError("safe no-follow output publication is unavailable")
-    if not _DIR_FD_OUTPUT_SUPPORTED or not _NOFOLLOW_LINK_SUPPORTED:
+    if not _EFFECTIVE_UID_SUPPORTED:
         raise RuntimeError("safe descriptor-relative output publication is unavailable")
 
     flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
     parent_fd = os.open("/", flags)
     try:
+        _validate_output_directory(parent_fd)
         for component in target.parts[1:-1]:
             try:
                 child_fd = os.open(component, flags, dir_fd=parent_fd)
@@ -200,12 +198,25 @@ def _open_output_parent(target: Path) -> int:
                 if exc.errno in {errno.ELOOP, errno.ENOTDIR}:
                     raise ValueError("output parent must contain only non-symlink directories") from exc
                 raise
+            try:
+                _validate_output_directory(child_fd)
+            except BaseException:
+                os.close(child_fd)
+                raise
             os.close(parent_fd)
             parent_fd = child_fd
         return parent_fd
     except BaseException:
         os.close(parent_fd)
         raise
+
+
+def _validate_output_directory(directory_fd: int) -> None:
+    directory = os.fstat(directory_fd)
+    if directory.st_uid not in {os.geteuid(), 0}:
+        raise ValueError("output parent must be owned by the current user or root")
+    if directory.st_mode & 0o022 and not directory.st_mode & stat.S_ISVTX:
+        raise ValueError("output parent must be private or sticky-protected")
 
 
 def save_selection_proposal(proposal: SelectionProposal, destination: str | os.PathLike[str]) -> None:

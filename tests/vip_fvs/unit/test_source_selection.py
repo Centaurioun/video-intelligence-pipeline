@@ -225,6 +225,19 @@ def test_save_refuses_symlinked_output_parent_without_touching_selected_root(mon
     assert sentinel.read_bytes() == b"synthetic source sentinel"
 
 
+def test_save_refuses_replaceable_shared_output_parent(tmp_path):
+    api = _api()
+    proposal = api.build_selection_proposal(((str(tmp_path / "source-root"), "clip.mp4"),))
+    output_parent = tmp_path / "shared-output"
+    output_parent.mkdir(mode=0o700)
+    output_parent.chmod(0o777)
+    output = output_parent / "new-child" / "proposal.json"
+
+    with pytest.raises(ValueError, match="owned|writable|sticky"):
+        api.save_selection_proposal(proposal, output)
+    assert list(output_parent.iterdir()) == []
+
+
 def test_proposal_cannot_load_as_authorized_multi_source_manifest(tmp_path):
     api = _api()
     output = tmp_path / "proposal.json"
