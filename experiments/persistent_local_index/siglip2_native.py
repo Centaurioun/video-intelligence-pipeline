@@ -373,6 +373,31 @@ class AuthenticSiglip2Session:
     def adapter(self) -> Any:
         return self
 
+    def _encode_image_batch(self, items: Sequence[Path | str | Any]) -> np.ndarray:
+        from PIL import Image
+        import torch
+
+        images = []
+        for item in items:
+            if isinstance(item, (str, Path)):
+                with Image.open(item) as handle:
+                    images.append(handle.convert("RGB"))
+            elif hasattr(item, "convert"):
+                images.append(item.convert("RGB"))
+            else:
+                images.append(item)
+        inputs = self.processor(images=images, return_tensors="pt")
+        output = self.model.get_image_features(**_to_device(inputs, self.device))
+        _synchronize(self.device)
+        return _pooled_rows(output)
+
+    def _validate_image_rows(self, rows: np.ndarray, expected_rows: int) -> np.ndarray:
+        if rows.shape[0] != expected_rows:
+            raise ValueError(f"IMAGE_EMBED_ROW_MISMATCH:{rows.shape[0]}!={expected_rows}")
+        if rows.shape[1] != self.dimension:
+            raise ValueError(f"EMBEDDING_DIM_MISMATCH:{rows.shape[1]}!={self.dimension}")
+        return l2_normalize(rows)
+
     def encode_image_paths(
         self, paths: Sequence[Path | str | Any], *, batch_size: int = 8
     ) -> np.ndarray:
@@ -388,34 +413,15 @@ class AuthenticSiglip2Session:
                 if not p.is_file():
                     raise ValueError(f"IMAGE_MISSING:{p}")
 
-        import torch
-        from PIL import Image
-
         rows: list[np.ndarray] = []
+        import torch
         with torch.inference_mode():
             for start in range(0, len(materialized), batch_size):
                 chunk = materialized[start : start + batch_size]
-                images = []
-                for item in chunk:
-                    if isinstance(item, (str, Path)):
-                        with Image.open(item) as handle:
-                            images.append(handle.convert("RGB"))
-                    elif hasattr(item, "convert"):
-                        images.append(item.convert("RGB"))
-                    else:
-                        images.append(item)
-                inputs = self.processor(images=images, return_tensors="pt")
-                inputs = _to_device(inputs, self.device)
-                output = self.model.get_image_features(**inputs)
-                _synchronize(self.device)
-                rows.append(_pooled_rows(output))
+                rows.append(self._encode_image_batch(chunk))
 
         stacked = np.concatenate(rows, axis=0) if rows else np.zeros((0, self.dimension), np.float32)
-        if stacked.shape[0] != len(materialized):
-            raise ValueError(f"IMAGE_EMBED_ROW_MISMATCH:{stacked.shape[0]}!={len(materialized)}")
-        if stacked.shape[1] != self.dimension:
-            raise ValueError(f"EMBEDDING_DIM_MISMATCH:{stacked.shape[1]}!={self.dimension}")
-        return l2_normalize(stacked)
+        return self._validate_image_rows(stacked, len(materialized))
 
     def encode_texts(self, texts: Sequence[str]) -> np.ndarray:
         # Authentic lowercasing & trimming normalization

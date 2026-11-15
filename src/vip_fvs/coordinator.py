@@ -150,6 +150,95 @@ def require_index_local_authorization(
     )
 
 
+def _authorized_snapshot_store(
+    source_path: Path,
+    index_root: Path,
+    *,
+    pilot_authorization: Any,
+    model_contract: Any,
+    output_root: str | Path | None,
+    source_snapshot_root: str | Path | None,
+    max_source_bytes: int | None,
+    max_store_bytes: int | None,
+) -> tuple[Any, Any]:
+    if isinstance(pilot_authorization, (str, Path)):
+        pilot_authorization = load_index_local_authorization(pilot_authorization)
+    if model_contract is None or output_root is None:
+        raise ValueError("REAL_MEDIA_AUTHORIZATION_CONTEXT_REQUIRED")
+    require_index_local_authorization(
+        pilot_authorization,
+        source_path=source_path,
+        model_contract=model_contract,
+        index_root=index_root,
+        output_root=Path(output_root),
+    )
+    from .pilot_authorization import require_snapshot_lifecycle
+    require_snapshot_lifecycle(pilot_authorization, required_stages={"index", "embed"})
+    if source_snapshot_root is None or max_source_bytes is None or max_store_bytes is None:
+        raise ValueError("SOURCE_SNAPSHOT_QUOTAS_REQUIRED")
+    from .source_snapshot import SourceSnapshotStore
+    return pilot_authorization, SourceSnapshotStore(
+        Path(source_snapshot_root), max_source_bytes=max_source_bytes,
+        max_store_bytes=max_store_bytes,
+    )
+
+
+def _find_or_capture_authorized_snapshot(
+    store: Any, source_path: Path, authorization: Any, preverified_snapshot: Any
+) -> Any:
+    snapshot = preverified_snapshot
+    if snapshot is None:
+        snapshot = store.find_verified_snapshot(
+            source_path,
+            expected_sha256=authorization.source_sha256,
+            authorization_id=str(authorization.authorization_id),
+            source_revision_id=authorization.source_revision_id,
+        )
+    if snapshot is None:
+        return store.capture(
+            source_path,
+            expected_sha256=authorization.source_sha256,
+            authorization_id=str(authorization.authorization_id),
+            source_revision_id=authorization.source_revision_id,
+        )
+    if (
+        snapshot.source_locator != str(source_path)
+        or snapshot.sha256 != authorization.source_sha256
+        or snapshot.authorization_id != str(authorization.authorization_id)
+        or snapshot.source_revision_id != authorization.source_revision_id
+    ):
+        raise ValueError("PREVERIFIED_SOURCE_SNAPSHOT_BINDING_MISMATCH")
+    return snapshot
+
+
+def _prepare_authorized_source(
+    source_path: Path,
+    index_root: Path,
+    *,
+    pilot_authorization: Any,
+    model_contract: Any,
+    output_root: str | Path | None,
+    source_snapshot_root: str | Path | None,
+    max_source_bytes: int | None,
+    max_store_bytes: int | None,
+    preverified_snapshot: Any,
+) -> tuple[Path, Any]:
+    authorization, store = _authorized_snapshot_store(
+        source_path, index_root,
+        pilot_authorization=pilot_authorization,
+        model_contract=model_contract,
+        output_root=output_root,
+        source_snapshot_root=source_snapshot_root,
+        max_source_bytes=max_source_bytes,
+        max_store_bytes=max_store_bytes,
+    )
+    snapshot = _find_or_capture_authorized_snapshot(
+        store, source_path, authorization, preverified_snapshot
+    )
+    store.verify(snapshot)
+    return snapshot.snapshot_path, snapshot.as_evidence()
+
+
 def index_local_source(
     source: str | Path,
     index_root: str | Path,
@@ -183,44 +272,17 @@ def index_local_source(
     source_locator = str(source_path)
     snapshot_evidence = None
     if not checked.fake:
-        if isinstance(pilot_authorization, (str, Path)):
-            pilot_authorization = load_index_local_authorization(pilot_authorization)
-        if model_contract is None or output_root is None:
-            raise ValueError("REAL_MEDIA_AUTHORIZATION_CONTEXT_REQUIRED")
-        require_index_local_authorization(
-            pilot_authorization,
-            source_path=source_path,
+        source_path, snapshot_evidence = _prepare_authorized_source(
+            source_path,
+            root,
+            pilot_authorization=pilot_authorization,
             model_contract=model_contract,
-            index_root=root,
-            output_root=Path(output_root),
+            output_root=output_root,
+            source_snapshot_root=source_snapshot_root,
+            max_source_bytes=max_source_bytes,
+            max_store_bytes=max_store_bytes,
+            preverified_snapshot=preverified_snapshot,
         )
-        from .pilot_authorization import require_snapshot_lifecycle
-        require_snapshot_lifecycle(pilot_authorization, required_stages={"index", "embed"})
-        if source_snapshot_root is None or max_source_bytes is None or max_store_bytes is None:
-            raise ValueError("SOURCE_SNAPSHOT_QUOTAS_REQUIRED")
-        from .source_snapshot import SourceSnapshotStore
-        store = SourceSnapshotStore(Path(source_snapshot_root), max_source_bytes=max_source_bytes,
-                                    max_store_bytes=max_store_bytes)
-        snapshot = preverified_snapshot
-        if snapshot is None:
-            snapshot = store.find_verified_snapshot(
-                source_path,
-                expected_sha256=pilot_authorization.source_sha256,
-                authorization_id=str(pilot_authorization.authorization_id),
-                source_revision_id=pilot_authorization.source_revision_id,
-            )
-        if snapshot is None:
-            snapshot = store.capture(source_path, expected_sha256=pilot_authorization.source_sha256,
-                                     authorization_id=str(pilot_authorization.authorization_id),
-                                     source_revision_id=pilot_authorization.source_revision_id)
-        elif (snapshot.source_locator != source_locator
-              or snapshot.sha256 != pilot_authorization.source_sha256
-              or snapshot.authorization_id != str(pilot_authorization.authorization_id)
-              or snapshot.source_revision_id != pilot_authorization.source_revision_id):
-            raise ValueError("PREVERIFIED_SOURCE_SNAPSHOT_BINDING_MISMATCH")
-        store.verify(snapshot)
-        source_path = snapshot.snapshot_path
-        snapshot_evidence = snapshot.as_evidence()
     spec = _generation_spec(engine, semantic_space)
     result = engine.index_source(source_path, root, spec, checked.image_embedder)
     return {

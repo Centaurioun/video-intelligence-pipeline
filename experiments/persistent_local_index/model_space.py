@@ -140,12 +140,10 @@ def digest_processor_assets(
 
     version = mapping_version or "vip-processor-assets-v1"
     target_assets = SIGLIP2_BASE_PROCESSOR_ASSETS if asset_names is None else asset_names
-    items = []
-    for name in sorted(target_assets):
-        asset = root / name
-        if not asset.is_file():
-            raise ValueError(f"PROCESSOR_ASSET_MISSING:{name}")
-        items.append({"name": name, "sha256": digest_file(asset)})
+    items = [
+        {"name": name, "sha256": digest}
+        for name, digest in build_processor_asset_digests(root, target_assets)
+    ]
     payload = canonical_json({"identity_mapping": version, "assets": items})
     return _sha256_bytes(payload.encode("utf-8"))
 

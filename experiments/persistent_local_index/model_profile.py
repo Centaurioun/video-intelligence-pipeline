@@ -80,12 +80,7 @@ def _is_digest(value: object) -> bool:
     return isinstance(value, str) and _SHA256.fullmatch(value) is not None
 
 
-def validate_model_profile(profile: ModelProfile) -> None:
-    """Reject unknown, incomplete, mutable, or internally inconsistent profiles."""
-    if not isinstance(profile, ModelProfile):
-        raise ValueError("MODEL_PROFILE_TYPE_UNSUPPORTED")
-    if not isinstance(profile.profile_id, str):
-        raise ValueError("MODEL_PROFILE_UNSUPPORTED")
+def _validate_profile_identity(profile: ModelProfile) -> None:
     expected = _PROFILE_SPECS.get(profile.profile_id)
     if expected is None:
         raise ValueError("MODEL_PROFILE_UNSUPPORTED")
@@ -112,6 +107,9 @@ def validate_model_profile(profile: ModelProfile) -> None:
     ):
         if not _is_digest(value):
             raise ValueError(f"MODEL_PROFILE_DIGEST_INVALID:{field}")
+
+
+def _validate_profile_policy(profile: ModelProfile) -> None:
     valid_contracts = _TEXT_CONTRACT_IDENTITIES.get(profile.profile_id, frozenset())
     if (
         type(profile.text_preprocessing_contract) is not str
@@ -139,6 +137,9 @@ def validate_model_profile(profile: ModelProfile) -> None:
         or profile.precision_policy_version != 1
     ):
         raise ValueError("MODEL_PROFILE_V1_REPRESENTATION_POLICY_UNSUPPORTED")
+
+
+def _validate_profile_assets(profile: ModelProfile) -> None:
     assets = profile.processor_asset_digests
     if not isinstance(assets, tuple) or not assets:
         raise ValueError("MODEL_PROFILE_ASSETS_INVALID")
@@ -177,6 +178,17 @@ def validate_model_profile(profile: ModelProfile) -> None:
         expected_processor_digest = hashlib.sha256(canonical.encode("utf-8")).hexdigest()
         if profile.processor_digest != expected_processor_digest:
             raise ValueError("MODEL_PROFILE_PROCESSOR_ASSET_DIGEST_MISMATCH")
+
+
+def validate_model_profile(profile: ModelProfile) -> None:
+    """Reject unknown, incomplete, mutable, or internally inconsistent profiles."""
+    if not isinstance(profile, ModelProfile):
+        raise ValueError("MODEL_PROFILE_TYPE_UNSUPPORTED")
+    if not isinstance(profile.profile_id, str):
+        raise ValueError("MODEL_PROFILE_UNSUPPORTED")
+    _validate_profile_identity(profile)
+    _validate_profile_policy(profile)
+    _validate_profile_assets(profile)
 
 
 def _effective_image_preprocessing_digest(profile: ModelProfile) -> str:

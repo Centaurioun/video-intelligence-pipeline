@@ -1447,239 +1447,254 @@ def _handle_analyze_local(args: Any) -> int:
     return _handle_synthetic_analyze_local(args)
 
 
+def _handle_preparation_command(args: Any, synthetic_preflight: Any, admission_bindings: Any) -> int:
+    if args.command == "analyze-local":
+        return _handle_analyze_local(args)
+    if args.command == "prepare-real":
+        if synthetic_preflight is None:
+            result = _prepare_real(args)
+        else:
+            result = _prepare_real(args, synthetic_preflight=synthetic_preflight,
+                                   admission_bindings=admission_bindings)
+        print(json.dumps(result, sort_keys=True, separators=(",", ":")))
+        return 0
+    if args.command == "resume-real":
+        result = _resume_real(args)
+        print(json.dumps(result, sort_keys=True, separators=(",", ":")))
+        return 0
+    if args.command == "preview-real":
+        if synthetic_preflight is None:
+            result = _preview_real(args)
+        else:
+            result = _preview_real(args, synthetic_preflight=synthetic_preflight,
+                                   admission_bindings=admission_bindings)
+        print(json.dumps(result, sort_keys=True, separators=(",", ":")))
+        return 0 if result.get("status") == "PASS" else 1
+    if args.command == "preview-fixture":
+        result = _preview_fixture(args)
+        print(json.dumps(result, sort_keys=True, separators=(",", ":")))
+        return 0 if result.get("status") == "PASS" else 1
+
+
+def _handle_product_command(args: Any, synthetic_preflight: Any, admission_bindings: Any) -> int:
+    if args.command in {"index-local", "query-local", "query-multi"}:
+        # Parse and gate the complete query envelope before constructing a
+        # model runtime or opening the index. Reference modalities are
+        # intentionally declared only; they never fall back to text.
+        query_envelope = _query_envelope(args) if args.command in {"query-local", "query-multi"} else None
+        from . import coordinator
+        from .semantic_index import PersistentLocalSemanticIndexEngine
+        index_operation = args.command == "index-local"
+        if index_operation and synthetic_preflight is not None and not args.fake_embedder:
+            if (admission_bindings is None or len(admission_bindings) != 1
+                    or admission_bindings[0].locator != str(Path(args.source).expanduser().absolute())):
+                raise CorpusAdmissionError("CORPUS_SEPARATION_DECLARATION_INVALID")
+            require_synthetic_preflight(
+                synthetic_preflight, bindings=admission_bindings, operation="index-local",
+                output_root=Path(args.output_root) if args.output_root else Path(args.index_root),
+            )
+            raise CorpusAdmissionError("CORPUS_SEPARATION_REAL_ADMISSION_FORBIDDEN")
+        runtime, owner_authorization = _product_runtime(args, index_operation=index_operation)
+        engine = PersistentLocalSemanticIndexEngine()
+        if index_operation:
+            kwargs: dict[str, Any] = {
+                "runtime": runtime,
+                "semantic_space": runtime.semantic_space,
+                "engine": engine,
+            }
+            if owner_authorization is not None:
+                kwargs.update(
+                    pilot_authorization=owner_authorization,
+                    model_contract=SimpleNamespace(
+                        model_root=Path(args.model_root).resolve(),
+                        model_revision=args.model_revision,
+                        weights_sha256=args.weights_sha256,
+                    ),
+                    output_root=Path(args.output_root),
+                    source_snapshot_root=Path(args.source_snapshot_root),
+                    max_source_bytes=args.max_source_bytes,
+                    max_store_bytes=args.max_store_bytes,
+                    preverified_snapshot=getattr(args, "_preverified_source_snapshot", None),
+                )
+            if synthetic_preflight is None:
+                result = coordinator.index_local_source(Path(args.source), Path(args.index_root), **kwargs)
+            else:
+                result = coordinator.index_local_source(
+                    Path(args.source), Path(args.index_root), synthetic_preflight=synthetic_preflight,
+                    admission_bindings=admission_bindings, **kwargs,
+                )
+        elif args.command == "query-local":
+            result = coordinator.query_local_index(
+                Path(args.index_root), query_envelope.text, runtime=runtime,
+                semantic_space=runtime.semantic_space, engine=engine,
+                top_k=args.top_k,
+            )
+        else:
+            from dataclasses import asdict
+
+            from .multi_source_retrieval import retrieve_multi_source
+            from .source_adapter import load_multi_source_manifest
+
+            manifest = load_multi_source_manifest(Path(args.manifest))
+            result = asdict(retrieve_multi_source(
+                Path(args.index_root), manifest, query_envelope.text,
+                runtime=runtime, semantic_space=runtime.semantic_space,
+                engine=engine, top_k=args.top_k,
+            ))
+            result["operation"] = "query-multi"
+        if not isinstance(result, Mapping):
+            raise ValueError("INDEX_LOCAL_INVALID_SUMMARY_SHAPE")
+        summary = dict(result)
+        summary["runtime_mode"] = "fake" if runtime.fake else "real"
+        print(json.dumps(summary, sort_keys=True, separators=(",", ":")))
+        if index_operation:
+            if (type(summary.get("generation_id")) is not str
+                    or not summary["generation_id"].strip()
+                    or type(summary.get("space_id")) is not str
+                    or not summary["space_id"].strip()
+                    or type(summary.get("failed", 0)) is not int
+                    or summary.get("failed", 0) != 0):
+                return 1
+            dispositions = 0
+            for key in ("indexed", "skipped", "reused"):
+                if key in summary:
+                    count = summary[key]
+                    if type(count) is not int or count < 0:
+                        return 1
+                    dispositions += count
+            if dispositions == 0 and not any(key in summary for key in ("indexed", "skipped", "reused")):
+                return 1
+        return 0
+
+
+def _run_vertical_slice_command(args: Any, synthetic_preflight: Any, admission_bindings: Any) -> dict[str, Any]:
+    from .coordinator import run_vertical_slice
+    local_config = None
+    authorization = args.pilot_authorization
+    if args.fake_embedder:
+        # An explicit fake run must not silently absorb real-mode inputs:
+        # a caller that passes authorization/model/snapshot evidence is
+        # asking for a real run, and a synthetic PASS is not that run.
+        real_mode_inputs = {
+            "--pilot-authorization": authorization,
+            "--model-root": args.model_root,
+            "--model-identity": args.model_identity,
+            "--model-revision": args.model_revision,
+            "--weights-sha256": args.weights_sha256,
+            "--source-snapshot-root": args.source_snapshot_root,
+            "--max-source-bytes": args.max_source_bytes,
+            "--max-store-bytes": args.max_store_bytes,
+        }
+        if any(value is not None for value in real_mode_inputs.values()) or args.device != "cpu":
+            raise ValueError("FAKE_AND_REAL_MODE_INPUTS_ARE_AMBIGUOUS")
+    if not args.fake_embedder:
+        required = {
+            "--pilot-authorization": authorization,
+            "--model-root": args.model_root,
+            "--model-identity": args.model_identity,
+            "--model-revision": args.model_revision,
+            "--weights-sha256": args.weights_sha256,
+            "--source-snapshot-root": args.source_snapshot_root,
+            "--max-source-bytes": args.max_source_bytes,
+            "--max-store-bytes": args.max_store_bytes,
+        }
+        missing = [name for name, value in required.items() if not value]
+        if missing:
+            raise ValueError("REAL_MODE_EXPLICIT_INPUTS_REQUIRED:" + ",".join(missing))
+        # Keep model opening lazy: coordinator authorization is the first
+        # real-mode gate.  The factory then crosses the validated local
+        # model boundary and immediately revalidates after opening.
+        def runtime_factory():
+            from persistent_local_index.embedding import embed_images, embed_texts, load_session
+            from persistent_local_index.local_model import LocalModelSpec, open_local_model
+            from persistent_local_index.model_space import (
+                EMBEDDING_DIM,
+                EMBEDDING_DTYPE,
+                SIGLIP2_BASE_PROCESSOR_ASSETS,
+                TEXT_PREPROCESSING_CONTRACT,
+                SemanticSpace,
+                digest_image_preprocessing_assets,
+                digest_processor_assets,
+            )
+            from persistent_local_index.siglip2_native import (
+                AUTHENTIC_TEXT_CONTRACT,
+                PINNED_SIGLIP2_BASE_WEIGHTS_SHA256,
+            )
+            root = Path(args.model_root).resolve()
+            is_siglip2 = (
+                getattr(args, "model_identity", None) == "google/siglip2-base-patch16-224"
+                or getattr(args, "weights_sha256", None) == PINNED_SIGLIP2_BASE_WEIGHTS_SHA256
+                or (root / "tokenizer.model").is_file()
+            )
+            processor_assets = SIGLIP2_BASE_PROCESSOR_ASSETS if is_siglip2 else None
+            if processor_assets is not None:
+                processor_digest = digest_processor_assets(root, asset_names=processor_assets)
+            else:
+                processor_digest = digest_processor_assets(root)
+            spec = LocalModelSpec(
+                root,
+                args.weights_sha256,
+                processor_digest,
+                args.model_revision,
+                device=args.device,
+                processor_assets=processor_assets,
+            )
+            handle = open_local_model(spec, loader=lambda checked_root, checked_device: load_session(checked_root, args.weights_sha256, device=checked_device))
+            session = handle.runtime
+            text_contract = AUTHENTIC_TEXT_CONTRACT if is_siglip2 else TEXT_PREPROCESSING_CONTRACT
+            space = SemanticSpace(
+                args.model_identity,
+                args.model_revision,
+                args.weights_sha256,
+                processor_digest,
+                digest_image_preprocessing_assets(root),
+                text_contract,
+                EMBEDDING_DIM,
+                EMBEDDING_DTYPE,
+                "l2",
+            )
+            from .local_semantic import checked_runtime
+            return checked_runtime(
+                image_embedder=lambda paths: embed_images(session, paths),
+                text_embedder=lambda texts: embed_texts(session, texts),
+                semantic_space=space,
+                runtime_identity=args.model_identity,
+            )
+        model_contract = SimpleNamespace(model_root=Path(args.model_root).resolve(), model_revision=args.model_revision, weights_sha256=args.weights_sha256)
+        local_config = SimpleNamespace(runtime_factory=runtime_factory, model_contract=model_contract)
+    preflight_kwargs = ({"synthetic_preflight": synthetic_preflight,
+                         "admission_bindings": admission_bindings}
+                        if synthetic_preflight is not None else {})
+    result: dict[str, Any] = run_vertical_slice(
+        args.source,
+        args.query,
+        args.index_root,
+        fake_embedder=args.fake_embedder,
+        scenario=args.scenario,
+        run_dir=args.run_dir,
+        local_semantic_config=local_config,
+        pilot_authorization=authorization,
+        source_snapshot_root=args.source_snapshot_root,
+        max_source_bytes=args.max_source_bytes,
+        max_store_bytes=args.max_store_bytes,
+        **preflight_kwargs,
+    )
+    return result
+
+
 def main(argv: Sequence[str] | None = None) -> int:
-    """Parse ``argv``, run the slice, and emit exactly one JSON summary."""
+    """Parse ``argv``, dispatch one command, and emit its JSON summary."""
 
     args = _parser().parse_args(argv)
     try:
         synthetic_preflight, admission_bindings = _load_cli_synthetic_preflight(args)
-        if args.command == "analyze-local":
-            return _handle_analyze_local(args)
-        if args.command == "prepare-real":
-            if synthetic_preflight is None:
-                result = _prepare_real(args)
-            else:
-                result = _prepare_real(args, synthetic_preflight=synthetic_preflight,
-                                       admission_bindings=admission_bindings)
-            print(json.dumps(result, sort_keys=True, separators=(",", ":")))
-            return 0
-        if args.command == "resume-real":
-            result = _resume_real(args)
-            print(json.dumps(result, sort_keys=True, separators=(",", ":")))
-            return 0
-        if args.command == "preview-real":
-            if synthetic_preflight is None:
-                result = _preview_real(args)
-            else:
-                result = _preview_real(args, synthetic_preflight=synthetic_preflight,
-                                       admission_bindings=admission_bindings)
-            print(json.dumps(result, sort_keys=True, separators=(",", ":")))
-            return 0 if result.get("status") == "PASS" else 1
-        if args.command == "preview-fixture":
-            result = _preview_fixture(args)
-            print(json.dumps(result, sort_keys=True, separators=(",", ":")))
-            return 0 if result.get("status") == "PASS" else 1
+        if args.command in {"analyze-local", "prepare-real", "resume-real", "preview-real", "preview-fixture"}:
+            return _handle_preparation_command(args, synthetic_preflight, admission_bindings)
         if args.command in {"index-local", "query-local", "query-multi"}:
-            # Parse and gate the complete query envelope before constructing a
-            # model runtime or opening the index. Reference modalities are
-            # intentionally declared only; they never fall back to text.
-            query_envelope = _query_envelope(args) if args.command in {"query-local", "query-multi"} else None
-            from . import coordinator
-            from .semantic_index import PersistentLocalSemanticIndexEngine
-            index_operation = args.command == "index-local"
-            if index_operation and synthetic_preflight is not None and not args.fake_embedder:
-                if (admission_bindings is None or len(admission_bindings) != 1
-                        or admission_bindings[0].locator != str(Path(args.source).expanduser().absolute())):
-                    raise CorpusAdmissionError("CORPUS_SEPARATION_DECLARATION_INVALID")
-                require_synthetic_preflight(
-                    synthetic_preflight, bindings=admission_bindings, operation="index-local",
-                    output_root=Path(args.output_root) if args.output_root else Path(args.index_root),
-                )
-                raise CorpusAdmissionError("CORPUS_SEPARATION_REAL_ADMISSION_FORBIDDEN")
-            runtime, owner_authorization = _product_runtime(args, index_operation=index_operation)
-            engine = PersistentLocalSemanticIndexEngine()
-            if index_operation:
-                kwargs: dict[str, Any] = {
-                    "runtime": runtime,
-                    "semantic_space": runtime.semantic_space,
-                    "engine": engine,
-                }
-                if owner_authorization is not None:
-                    kwargs.update(
-                        pilot_authorization=owner_authorization,
-                        model_contract=SimpleNamespace(
-                            model_root=Path(args.model_root).resolve(),
-                            model_revision=args.model_revision,
-                            weights_sha256=args.weights_sha256,
-                        ),
-                        output_root=Path(args.output_root),
-                        source_snapshot_root=Path(args.source_snapshot_root),
-                        max_source_bytes=args.max_source_bytes,
-                        max_store_bytes=args.max_store_bytes,
-                        preverified_snapshot=getattr(args, "_preverified_source_snapshot", None),
-                    )
-                if synthetic_preflight is None:
-                    result = coordinator.index_local_source(Path(args.source), Path(args.index_root), **kwargs)
-                else:
-                    result = coordinator.index_local_source(
-                        Path(args.source), Path(args.index_root), synthetic_preflight=synthetic_preflight,
-                        admission_bindings=admission_bindings, **kwargs,
-                    )
-            elif args.command == "query-local":
-                result = coordinator.query_local_index(
-                    Path(args.index_root), query_envelope.text, runtime=runtime,
-                    semantic_space=runtime.semantic_space, engine=engine,
-                    top_k=args.top_k,
-                )
-            else:
-                from dataclasses import asdict
-
-                from .multi_source_retrieval import retrieve_multi_source
-                from .source_adapter import load_multi_source_manifest
-
-                manifest = load_multi_source_manifest(Path(args.manifest))
-                result = asdict(retrieve_multi_source(
-                    Path(args.index_root), manifest, query_envelope.text,
-                    runtime=runtime, semantic_space=runtime.semantic_space,
-                    engine=engine, top_k=args.top_k,
-                ))
-                result["operation"] = "query-multi"
-            if not isinstance(result, Mapping):
-                raise ValueError("INDEX_LOCAL_INVALID_SUMMARY_SHAPE")
-            summary = dict(result)
-            summary["runtime_mode"] = "fake" if runtime.fake else "real"
-            print(json.dumps(summary, sort_keys=True, separators=(",", ":")))
-            if index_operation:
-                if (type(summary.get("generation_id")) is not str
-                        or not summary["generation_id"].strip()
-                        or type(summary.get("space_id")) is not str
-                        or not summary["space_id"].strip()
-                        or type(summary.get("failed", 0)) is not int
-                        or summary.get("failed", 0) != 0):
-                    return 1
-                dispositions = 0
-                for key in ("indexed", "skipped", "reused"):
-                    if key in summary:
-                        count = summary[key]
-                        if type(count) is not int or count < 0:
-                            return 1
-                        dispositions += count
-                if dispositions == 0 and not any(key in summary for key in ("indexed", "skipped", "reused")):
-                    return 1
-            return 0
+            return _handle_product_command(args, synthetic_preflight, admission_bindings)
         if args.command != "run":  # pragma: no cover - argparse enforces this
             return 2
-        from .coordinator import run_vertical_slice
-        local_config = None
-        authorization = args.pilot_authorization
-        if args.fake_embedder:
-            # An explicit fake run must not silently absorb real-mode inputs:
-            # a caller that passes authorization/model/snapshot evidence is
-            # asking for a real run, and a synthetic PASS is not that run.
-            real_mode_inputs = {
-                "--pilot-authorization": authorization,
-                "--model-root": args.model_root,
-                "--model-identity": args.model_identity,
-                "--model-revision": args.model_revision,
-                "--weights-sha256": args.weights_sha256,
-                "--source-snapshot-root": args.source_snapshot_root,
-                "--max-source-bytes": args.max_source_bytes,
-                "--max-store-bytes": args.max_store_bytes,
-            }
-            if any(value is not None for value in real_mode_inputs.values()) or args.device != "cpu":
-                raise ValueError("FAKE_AND_REAL_MODE_INPUTS_ARE_AMBIGUOUS")
-        if not args.fake_embedder:
-            required = {
-                "--pilot-authorization": authorization,
-                "--model-root": args.model_root,
-                "--model-identity": args.model_identity,
-                "--model-revision": args.model_revision,
-                "--weights-sha256": args.weights_sha256,
-                "--source-snapshot-root": args.source_snapshot_root,
-                "--max-source-bytes": args.max_source_bytes,
-                "--max-store-bytes": args.max_store_bytes,
-            }
-            missing = [name for name, value in required.items() if not value]
-            if missing:
-                raise ValueError("REAL_MODE_EXPLICIT_INPUTS_REQUIRED:" + ",".join(missing))
-            # Keep model opening lazy: coordinator authorization is the first
-            # real-mode gate.  The factory then crosses the validated local
-            # model boundary and immediately revalidates after opening.
-            def runtime_factory():
-                from persistent_local_index.embedding import embed_images, embed_texts, load_session
-                from persistent_local_index.local_model import LocalModelSpec, open_local_model
-                from persistent_local_index.model_space import (
-                    EMBEDDING_DIM,
-                    EMBEDDING_DTYPE,
-                    SIGLIP2_BASE_PROCESSOR_ASSETS,
-                    TEXT_PREPROCESSING_CONTRACT,
-                    SemanticSpace,
-                    digest_image_preprocessing_assets,
-                    digest_processor_assets,
-                )
-                from persistent_local_index.siglip2_native import (
-                    AUTHENTIC_TEXT_CONTRACT,
-                    PINNED_SIGLIP2_BASE_WEIGHTS_SHA256,
-                )
-                root = Path(args.model_root).resolve()
-                is_siglip2 = (
-                    getattr(args, "model_identity", None) == "google/siglip2-base-patch16-224"
-                    or getattr(args, "weights_sha256", None) == PINNED_SIGLIP2_BASE_WEIGHTS_SHA256
-                    or (root / "tokenizer.model").is_file()
-                )
-                processor_assets = SIGLIP2_BASE_PROCESSOR_ASSETS if is_siglip2 else None
-                if processor_assets is not None:
-                    processor_digest = digest_processor_assets(root, asset_names=processor_assets)
-                else:
-                    processor_digest = digest_processor_assets(root)
-                spec = LocalModelSpec(
-                    root,
-                    args.weights_sha256,
-                    processor_digest,
-                    args.model_revision,
-                    device=args.device,
-                    processor_assets=processor_assets,
-                )
-                handle = open_local_model(spec, loader=lambda checked_root, checked_device: load_session(checked_root, args.weights_sha256, device=checked_device))
-                session = handle.runtime
-                text_contract = AUTHENTIC_TEXT_CONTRACT if is_siglip2 else TEXT_PREPROCESSING_CONTRACT
-                space = SemanticSpace(
-                    args.model_identity,
-                    args.model_revision,
-                    args.weights_sha256,
-                    processor_digest,
-                    digest_image_preprocessing_assets(root),
-                    text_contract,
-                    EMBEDDING_DIM,
-                    EMBEDDING_DTYPE,
-                    "l2",
-                )
-                from .local_semantic import checked_runtime
-                return checked_runtime(
-                    image_embedder=lambda paths: embed_images(session, paths),
-                    text_embedder=lambda texts: embed_texts(session, texts),
-                    semantic_space=space,
-                    runtime_identity=args.model_identity,
-                )
-            model_contract = SimpleNamespace(model_root=Path(args.model_root).resolve(), model_revision=args.model_revision, weights_sha256=args.weights_sha256)
-            local_config = SimpleNamespace(runtime_factory=runtime_factory, model_contract=model_contract)
-        preflight_kwargs = ({"synthetic_preflight": synthetic_preflight,
-                             "admission_bindings": admission_bindings}
-                            if synthetic_preflight is not None else {})
-        result: dict[str, Any] = run_vertical_slice(
-            args.source,
-            args.query,
-            args.index_root,
-            fake_embedder=args.fake_embedder,
-            scenario=args.scenario,
-            run_dir=args.run_dir,
-            local_semantic_config=local_config,
-            pilot_authorization=authorization,
-            source_snapshot_root=args.source_snapshot_root,
-            max_source_bytes=args.max_source_bytes,
-            max_store_bytes=args.max_store_bytes,
-            **preflight_kwargs,
-        )
+        result = _run_vertical_slice_command(args, synthetic_preflight, admission_bindings)
     except (OSError, TypeError, ValueError, RuntimeError) as exc:
         if args.command in {"analyze-local", "index-local", "query-local", "query-multi"}:
             message = str(exc)
@@ -1692,7 +1707,6 @@ def main(argv: Sequence[str] | None = None) -> int:
         return getattr(exc, "exit_code", 2 if args.command == "analyze-local" else 1)
     print(json.dumps(result, sort_keys=True, separators=(",", ":")))
     return 0 if result.get("all_checks_passed") is True else 1
-
 
 if __name__ == "__main__":  # pragma: no cover
     sys.exit(main())

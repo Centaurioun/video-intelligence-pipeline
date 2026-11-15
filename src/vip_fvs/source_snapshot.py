@@ -199,6 +199,30 @@ def _digest(value: str) -> bool:
             and all(ch in "0123456789abcdef" for ch in value))
 
 
+def _is_snapshot_candidate(path: Path) -> bool:
+    return (
+        path.is_dir()
+        and not path.is_symlink()
+        and re.fullmatch(r"[0-9a-f]{32}", path.name) is not None
+    )
+
+
+def _snapshot_matches(
+    snapshot: VerifiedSourceSnapshot,
+    *,
+    source_locator: str,
+    expected_sha256: str,
+    authorization_id: str,
+    source_revision_id: str | None,
+) -> bool:
+    return (
+        snapshot.source_locator == source_locator
+        and snapshot.sha256 == expected_sha256
+        and snapshot.authorization_id == authorization_id
+        and snapshot.source_revision_id == source_revision_id
+    )
+
+
 def _validate_iso_bmff_timing_bounds(raw: bytes | bytearray | memoryview) -> None:
     """Reject timing fields that extend past their own ISO-BMFF boxes.
 
@@ -651,18 +675,20 @@ class SourceSnapshotStore:
         if not self.snapshots.is_dir():
             return None
         for candidate in sorted(self.snapshots.iterdir()):
-            if candidate.is_dir() and not candidate.is_symlink() and re.fullmatch(r"[0-9a-f]{32}", candidate.name):
-                try:
-                    snapshot = self.load_verified_snapshot(candidate.name)
-                    if (
-                        snapshot.source_locator == locator_str
-                        and snapshot.sha256 == expected_sha256
-                        and snapshot.authorization_id == str(authorization_id)
-                        and snapshot.source_revision_id == source_revision_id
-                    ):
-                        return snapshot
-                except SourceSnapshotError:
-                    continue
+            if not _is_snapshot_candidate(candidate):
+                continue
+            try:
+                snapshot = self.load_verified_snapshot(candidate.name)
+            except SourceSnapshotError:
+                continue
+            if _snapshot_matches(
+                snapshot,
+                source_locator=locator_str,
+                expected_sha256=expected_sha256,
+                authorization_id=str(authorization_id),
+                source_revision_id=source_revision_id,
+            ):
+                return snapshot
         return None
 
     def load_verified_snapshot(self, snapshot_id: str) -> VerifiedSourceSnapshot:
