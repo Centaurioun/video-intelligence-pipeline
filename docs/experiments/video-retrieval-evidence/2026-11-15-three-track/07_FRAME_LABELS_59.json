@@ -1,0 +1,2023 @@
+{
+  "catalog_metadata": {
+    "total_frames": 59,
+    "generation_id": "83d78495c6b435e5045619f2b7266b50555892a502666d0574154976ca1deeee",
+    "space_id": "30d4979b100c6aca2251b37bca9e535bb854a1ab1cc586586f73b44f12e81cf3",
+    "model_identity": "google/siglip2-base-patch16-224",
+    "video_duration_seconds": 265.333333,
+    "sampling_interval_seconds": 4.5,
+    "resolution_thumbnail": "90x160",
+    "aspect_ratio": "9:16 portrait",
+    "positive_counts": {
+      "dance_studio": {
+        "strict": 25,
+        "broad": 25,
+        "strict_indices": [
+          13,
+          14,
+          15,
+          16,
+          17,
+          18,
+          19,
+          20,
+          21,
+          22,
+          23,
+          24,
+          25,
+          26,
+          27,
+          28,
+          29,
+          30,
+          31,
+          32,
+          33,
+          34,
+          35,
+          36,
+          37
+        ],
+        "broad_indices": [
+          13,
+          14,
+          15,
+          16,
+          17,
+          18,
+          19,
+          20,
+          21,
+          22,
+          23,
+          24,
+          25,
+          26,
+          27,
+          28,
+          29,
+          30,
+          31,
+          32,
+          33,
+          34,
+          35,
+          36,
+          37
+        ]
+      },
+      "theater_stage": {
+        "strict": 8,
+        "broad": 10,
+        "strict_indices": [
+          50,
+          51,
+          52,
+          53,
+          54,
+          55,
+          56,
+          57
+        ],
+        "broad_indices": [
+          49,
+          50,
+          51,
+          52,
+          53,
+          54,
+          55,
+          56,
+          57,
+          58
+        ]
+      },
+      "city_square": {
+        "strict": 6,
+        "broad": 9,
+        "strict_indices": [
+          38,
+          39,
+          42,
+          43,
+          45,
+          46
+        ],
+        "broad_indices": [
+          38,
+          39,
+          40,
+          41,
+          42,
+          43,
+          45,
+          46,
+          47
+        ]
+      },
+      "transit_and_travel": {
+        "count": 13,
+        "indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12
+        ]
+      },
+      "other_indoor": {
+        "count": 1,
+        "indices": [
+          48
+        ]
+      },
+      "ambiguous_pavement": {
+        "count": 1,
+        "indices": [
+          44
+        ]
+      }
+    }
+  },
+  "evaluation_metric_definitions": {
+    "precision_at_k": {
+      "formula": "P@K = |{r in Top-K : label(r) == RELEVANT}| / K",
+      "k_values": [
+        1,
+        5,
+        10
+      ],
+      "description": "Proportion of retrieved items in the top-K ranks that are true positives."
+    },
+    "first_relevant_rank": {
+      "formula": "R1 = min({rank(r) : label(r) == RELEVANT})",
+      "description": "1-based rank position of the very first relevant true-positive item. If no positive in top-K, reported as >K (or infinity)."
+    },
+    "reciprocal_rank": {
+      "formula": "RR = 1 / R1 if R1 <= K else 0.0",
+      "description": "Reciprocal of the first relevant rank."
+    },
+    "mean_reciprocal_rank": {
+      "formula": "MRR = (1 / |Q|) * sum_{q in Q} RR(q)",
+      "description": "Mean reciprocal rank across evaluated queries."
+    },
+    "relevant_rank_distribution": {
+      "formula": "Ranks = [rank(r) for r in retrieved if label(r) == RELEVANT]",
+      "summary_metrics": [
+        "min",
+        "median",
+        "mean",
+        "max"
+      ],
+      "description": "Distribution of all rank positions occupied by true positive items in the result list."
+    },
+    "normalized_precision_at_k": {
+      "formula": "nP@K = P@K / min(1.0, N_pos / K)",
+      "description": "Normalized Precision@K adjusts for categories where the total number of available true positive items N_pos in the index is strictly less than K (e.g. Theater Stage strict N_pos=8, City Square strict N_pos=6). When N_pos < K, the maximum possible standard P@K is N_pos/K. Dividing by min(1.0, N_pos/K) bounds the achievable metric to [0.0, 1.0], enabling apples-to-apples performance comparisons across categories with unequal positive pools."
+    },
+    "recall_at_k": {
+      "formula": "R@K = |{r in Top-K : label(r) == RELEVANT}| / N_pos",
+      "description": "Proportion of total available positive items in the index captured within the top-K retrieved items."
+    }
+  },
+  "frames": [
+    {
+      "row_id": 0,
+      "pts": 0,
+      "pts_time": 0.0,
+      "timebase_num": 1,
+      "timebase_den": 600,
+      "timestamp_human": "00:00:00.000",
+      "thumbnail_relpath": "thumbs/0.jpg",
+      "thumbnail_abspath": "LOCAL_PATH_REDACTED",
+      "setting": "Airport Terminal Interior",
+      "activity": "Young women standing with event lanyards/badges and documents",
+      "visual_clarity_notes": "Clear indoor medium shot; large structural columns, digital signage, transit passengers in background.",
+      "lighting": "Artificial indoor ceiling illumination",
+      "composition_framing": "Vertical portrait/medium group shot",
+      "evidence_classification": "VISUALLY_OBSERVED",
+      "confidence": "HIGH",
+      "flags": {
+        "is_dance_studio_strict": false,
+        "is_dance_studio_broad": false,
+        "is_theater_stage_strict": false,
+        "is_theater_stage_broad": false,
+        "is_city_square_strict": false,
+        "is_city_square_broad": false
+      },
+      "owner_alpha_retrieval": {
+        "dance_studio_query_rank": null,
+        "theater_stage_query_rank": null,
+        "city_square_query_rank": 1
+      },
+      "detailed_description": "Interior of modern airport terminal. Students/young women holding documents/smartphones with badges around necks. False positive rank 1 for European city square in alpha test."
+    },
+    {
+      "row_id": 1,
+      "pts": 2700,
+      "pts_time": 4.5,
+      "timebase_num": 1,
+      "timebase_den": 600,
+      "timestamp_human": "00:00:04.500",
+      "thumbnail_relpath": "thumbs/1.jpg",
+      "thumbnail_abspath": "LOCAL_PATH_REDACTED",
+      "setting": "Airport Terminal Corridor",
+      "activity": "Smiling young women in event lanyards walking/posing near gate signage",
+      "visual_clarity_notes": "Sharp medium shot, bright indoor lighting, background terminal overhead monitors visible.",
+      "lighting": "Bright overhead artificial terminal lighting",
+      "composition_framing": "Medium portrait shot",
+      "evidence_classification": "VISUALLY_OBSERVED",
+      "confidence": "HIGH",
+      "flags": {
+        "is_dance_studio_strict": false,
+        "is_dance_studio_broad": false,
+        "is_theater_stage_strict": false,
+        "is_theater_stage_broad": false,
+        "is_city_square_strict": false,
+        "is_city_square_broad": false
+      },
+      "owner_alpha_retrieval": {
+        "dance_studio_query_rank": null,
+        "theater_stage_query_rank": null,
+        "city_square_query_rank": null
+      },
+      "detailed_description": "Airport transit concourse. Young female participants smiling in front of airport monitors."
+    },
+    {
+      "row_id": 2,
+      "pts": 5400,
+      "pts_time": 9.0,
+      "timebase_num": 1,
+      "timebase_den": 600,
+      "timestamp_human": "00:00:09.000",
+      "thumbnail_relpath": "thumbs/2.jpg",
+      "thumbnail_abspath": "LOCAL_PATH_REDACTED",
+      "setting": "Airport Departure Hall",
+      "activity": "Crowd of travelers walking with backpacks and luggage under vaulted roof",
+      "visual_clarity_notes": "Wide high-angle indoor view of vast departure hall with architectural barrel arches.",
+      "lighting": "Daylight diffused through architectural roof skylights and indoor lighting",
+      "composition_framing": "Wide perspective from elevated viewpoint",
+      "evidence_classification": "VISUALLY_OBSERVED",
+      "confidence": "HIGH",
+      "flags": {
+        "is_dance_studio_strict": false,
+        "is_dance_studio_broad": false,
+        "is_theater_stage_strict": false,
+        "is_theater_stage_broad": false,
+        "is_city_square_strict": false,
+        "is_city_square_broad": false
+      },
+      "owner_alpha_retrieval": {
+        "dance_studio_query_rank": null,
+        "theater_stage_query_rank": null,
+        "city_square_query_rank": 9
+      },
+      "detailed_description": "Vast airport departure terminal hall (e.g., Istanbul Airport). Crowds queuing and walking. Retrieved rank 9 in city square query due to high ceiling and crowd visual features."
+    },
+    {
+      "row_id": 3,
+      "pts": 8100,
+      "pts_time": 13.5,
+      "timebase_num": 1,
+      "timebase_den": 600,
+      "timestamp_human": "00:00:13.500",
+      "thumbnail_relpath": "thumbs/3.jpg",
+      "thumbnail_abspath": "LOCAL_PATH_REDACTED",
+      "setting": "Airplane Cabin Interior",
+      "activity": "Passengers seated in commercial aircraft cabin",
+      "visual_clarity_notes": "Clear medium shot showing commercial passenger seats (blue/orange upholstery) and front galley bulkhead.",
+      "lighting": "Indoor cabin ambient lighting",
+      "composition_framing": "Cabin row view",
+      "evidence_classification": "VISUALLY_OBSERVED",
+      "confidence": "HIGH",
+      "flags": {
+        "is_dance_studio_strict": false,
+        "is_dance_studio_broad": false,
+        "is_theater_stage_strict": false,
+        "is_theater_stage_broad": false,
+        "is_city_square_strict": false,
+        "is_city_square_broad": false
+      },
+      "owner_alpha_retrieval": {
+        "dance_studio_query_rank": null,
+        "theater_stage_query_rank": null,
+        "city_square_query_rank": null
+      },
+      "detailed_description": "Passengers seated inside passenger airplane cabin during flight preparation."
+    },
+    {
+      "row_id": 4,
+      "pts": 10800,
+      "pts_time": 18.0,
+      "timebase_num": 1,
+      "timebase_den": 600,
+      "timestamp_human": "00:00:18.000",
+      "thumbnail_relpath": "thumbs/4.jpg",
+      "thumbnail_abspath": "LOCAL_PATH_REDACTED",
+      "setting": "Airplane Cabin Interior",
+      "activity": "Passengers seated along aisle",
+      "visual_clarity_notes": "Looking down cabin aisle with passengers in seats; foreground passenger slightly out of focus.",
+      "lighting": "Cabin ceiling lighting",
+      "composition_framing": "Aisle view perspective",
+      "evidence_classification": "VISUALLY_OBSERVED",
+      "confidence": "HIGH",
+      "flags": {
+        "is_dance_studio_strict": false,
+        "is_dance_studio_broad": false,
+        "is_theater_stage_strict": false,
+        "is_theater_stage_broad": false,
+        "is_city_square_strict": false,
+        "is_city_square_broad": false
+      },
+      "owner_alpha_retrieval": {
+        "dance_studio_query_rank": null,
+        "theater_stage_query_rank": null,
+        "city_square_query_rank": null
+      },
+      "detailed_description": "Perspective along commercial passenger airplane cabin aisle."
+    },
+    {
+      "row_id": 5,
+      "pts": 13500,
+      "pts_time": 22.5,
+      "timebase_num": 1,
+      "timebase_den": 600,
+      "timestamp_human": "00:00:22.500",
+      "thumbnail_relpath": "thumbs/5.jpg",
+      "thumbnail_abspath": "LOCAL_PATH_REDACTED",
+      "setting": "Airplane Cabin Interior",
+      "activity": "Selfie portrait of seated young passenger",
+      "visual_clarity_notes": "Close-up selfie portrait framing passenger face in airplane seat.",
+      "lighting": "Cabin window side-lighting and ceiling lighting",
+      "composition_framing": "Close-up selfie portrait",
+      "evidence_classification": "VISUALLY_OBSERVED",
+      "confidence": "HIGH",
+      "flags": {
+        "is_dance_studio_strict": false,
+        "is_dance_studio_broad": false,
+        "is_theater_stage_strict": false,
+        "is_theater_stage_broad": false,
+        "is_city_square_strict": false,
+        "is_city_square_broad": false
+      },
+      "owner_alpha_retrieval": {
+        "dance_studio_query_rank": null,
+        "theater_stage_query_rank": null,
+        "city_square_query_rank": null
+      },
+      "detailed_description": "Close-up selfie of female passenger in aircraft seat."
+    },
+    {
+      "row_id": 6,
+      "pts": 16200,
+      "pts_time": 27.0,
+      "timebase_num": 1,
+      "timebase_den": 600,
+      "timestamp_human": "00:00:27.000",
+      "thumbnail_relpath": "thumbs/6.jpg",
+      "thumbnail_abspath": "LOCAL_PATH_REDACTED",
+      "setting": "Airplane Cabin Interior",
+      "activity": "Passenger in white Hard Rock Cafe cap waving/smiling in seat",
+      "visual_clarity_notes": "Medium shot inside cabin, passenger wearing cap gesturing to camera.",
+      "lighting": "Cabin lighting",
+      "composition_framing": "Medium shot across seats",
+      "evidence_classification": "VISUALLY_OBSERVED",
+      "confidence": "HIGH",
+      "flags": {
+        "is_dance_studio_strict": false,
+        "is_dance_studio_broad": false,
+        "is_theater_stage_strict": false,
+        "is_theater_stage_broad": false,
+        "is_city_square_strict": false,
+        "is_city_square_broad": false
+      },
+      "owner_alpha_retrieval": {
+        "dance_studio_query_rank": null,
+        "theater_stage_query_rank": null,
+        "city_square_query_rank": null
+      },
+      "detailed_description": "Female passenger wearing white cap smiling in commercial airplane seat."
+    },
+    {
+      "row_id": 7,
+      "pts": 18900,
+      "pts_time": 31.5,
+      "timebase_num": 1,
+      "timebase_den": 600,
+      "timestamp_human": "00:00:31.500",
+      "thumbnail_relpath": "thumbs/7.jpg",
+      "thumbnail_abspath": "LOCAL_PATH_REDACTED",
+      "setting": "Airplane Cabin Interior",
+      "activity": "Two passengers seated side by side, girl with over-ear headphones",
+      "visual_clarity_notes": "Clear medium shot across airplane seats.",
+      "lighting": "Cabin interior lighting",
+      "composition_framing": "Medium shot",
+      "evidence_classification": "VISUALLY_OBSERVED",
+      "confidence": "HIGH",
+      "flags": {
+        "is_dance_studio_strict": false,
+        "is_dance_studio_broad": false,
+        "is_theater_stage_strict": false,
+        "is_theater_stage_broad": false,
+        "is_city_square_strict": false,
+        "is_city_square_broad": false
+      },
+      "owner_alpha_retrieval": {
+        "dance_studio_query_rank": null,
+        "theater_stage_query_rank": null,
+        "city_square_query_rank": null
+      },
+      "detailed_description": "Two passengers seated together in cabin; one wearing grey over-ear headphones."
+    },
+    {
+      "row_id": 8,
+      "pts": 21610,
+      "pts_time": 36.016667,
+      "timebase_num": 1,
+      "timebase_den": 600,
+      "timestamp_human": "00:00:36.017",
+      "thumbnail_relpath": "thumbs/8.jpg",
+      "thumbnail_abspath": "LOCAL_PATH_REDACTED",
+      "setting": "Airplane Cabin Interior",
+      "activity": "Passengers seated, view down aisle with overhead lockers",
+      "visual_clarity_notes": "Wide cabin perspective showing overhead bins and passenger heads.",
+      "lighting": "Overhead cabin strips",
+      "composition_framing": "Aisle perspective",
+      "evidence_classification": "VISUALLY_OBSERVED",
+      "confidence": "HIGH",
+      "flags": {
+        "is_dance_studio_strict": false,
+        "is_dance_studio_broad": false,
+        "is_theater_stage_strict": false,
+        "is_theater_stage_broad": false,
+        "is_city_square_strict": false,
+        "is_city_square_broad": false
+      },
+      "owner_alpha_retrieval": {
+        "dance_studio_query_rank": null,
+        "theater_stage_query_rank": null,
+        "city_square_query_rank": null
+      },
+      "detailed_description": "Looking down cabin aisle of commercial airliner."
+    },
+    {
+      "row_id": 9,
+      "pts": 24310,
+      "pts_time": 40.516667,
+      "timebase_num": 1,
+      "timebase_den": 600,
+      "timestamp_human": "00:00:40.517",
+      "thumbnail_relpath": "thumbs/9.jpg",
+      "thumbnail_abspath": "LOCAL_PATH_REDACTED",
+      "setting": "Airplane Cabin Interior",
+      "activity": "Passenger looking down at phone screen in seat",
+      "visual_clarity_notes": "Clear shot of seated passenger using mobile phone.",
+      "lighting": "Cabin lighting",
+      "composition_framing": "Medium shot from aisle",
+      "evidence_classification": "VISUALLY_OBSERVED",
+      "confidence": "HIGH",
+      "flags": {
+        "is_dance_studio_strict": false,
+        "is_dance_studio_broad": false,
+        "is_theater_stage_strict": false,
+        "is_theater_stage_broad": false,
+        "is_city_square_strict": false,
+        "is_city_square_broad": false
+      },
+      "owner_alpha_retrieval": {
+        "dance_studio_query_rank": null,
+        "theater_stage_query_rank": null,
+        "city_square_query_rank": null
+      },
+      "detailed_description": "Female passenger holding and looking at mobile phone during flight."
+    },
+    {
+      "row_id": 10,
+      "pts": 27010,
+      "pts_time": 45.016667,
+      "timebase_num": 1,
+      "timebase_den": 600,
+      "timestamp_human": "00:00:45.017",
+      "thumbnail_relpath": "thumbs/10.jpg",
+      "thumbnail_abspath": "LOCAL_PATH_REDACTED",
+      "setting": "Airplane Cabin Interior",
+      "activity": "Cabin passenger view with multiple rows visible",
+      "visual_clarity_notes": "Clear view down aisle rows, multiple passenger heads visible.",
+      "lighting": "Cabin ceiling lighting",
+      "composition_framing": "Aisle medium-wide shot",
+      "evidence_classification": "VISUALLY_OBSERVED",
+      "confidence": "HIGH",
+      "flags": {
+        "is_dance_studio_strict": false,
+        "is_dance_studio_broad": false,
+        "is_theater_stage_strict": false,
+        "is_theater_stage_broad": false,
+        "is_city_square_strict": false,
+        "is_city_square_broad": false
+      },
+      "owner_alpha_retrieval": {
+        "dance_studio_query_rank": null,
+        "theater_stage_query_rank": null,
+        "city_square_query_rank": null
+      },
+      "detailed_description": "Passengers seated in aircraft cabin looking forward."
+    },
+    {
+      "row_id": 11,
+      "pts": 29710,
+      "pts_time": 49.516667,
+      "timebase_num": 1,
+      "timebase_den": 600,
+      "timestamp_human": "00:00:49.517",
+      "thumbnail_relpath": "thumbs/11.jpg",
+      "thumbnail_abspath": "LOCAL_PATH_REDACTED",
+      "setting": "Airplane Cabin Interior",
+      "activity": "Two female passengers in foreground looking towards camera with phones",
+      "visual_clarity_notes": "Clear foreground portrait with cabin aisle background.",
+      "lighting": "Cabin ceiling lighting",
+      "composition_framing": "Medium portrait shot",
+      "evidence_classification": "VISUALLY_OBSERVED",
+      "confidence": "HIGH",
+      "flags": {
+        "is_dance_studio_strict": false,
+        "is_dance_studio_broad": false,
+        "is_theater_stage_strict": false,
+        "is_theater_stage_broad": false,
+        "is_city_square_strict": false,
+        "is_city_square_broad": false
+      },
+      "owner_alpha_retrieval": {
+        "dance_studio_query_rank": null,
+        "theater_stage_query_rank": null,
+        "city_square_query_rank": null
+      },
+      "detailed_description": "Two female students seated in cabin smiling towards phone camera."
+    },
+    {
+      "row_id": 12,
+      "pts": 32410,
+      "pts_time": 54.016667,
+      "timebase_num": 1,
+      "timebase_den": 600,
+      "timestamp_human": "00:00:54.017",
+      "thumbnail_relpath": "thumbs/12.jpg",
+      "thumbnail_abspath": "LOCAL_PATH_REDACTED",
+      "setting": "Airport Gate Waiting Lounge",
+      "activity": "Two young women seated on airport waiting seats looking at phone",
+      "visual_clarity_notes": "Large tarmac window in background with 'BtcTurk' sign on adjacent airport building.",
+      "lighting": "Bright daylight backlighting from floor-to-ceiling airport window",
+      "composition_framing": "Side medium shot",
+      "evidence_classification": "VISUALLY_OBSERVED",
+      "confidence": "HIGH",
+      "flags": {
+        "is_dance_studio_strict": false,
+        "is_dance_studio_broad": false,
+        "is_theater_stage_strict": false,
+        "is_theater_stage_broad": false,
+        "is_city_square_strict": false,
+        "is_city_square_broad": false
+      },
+      "owner_alpha_retrieval": {
+        "dance_studio_query_rank": null,
+        "theater_stage_query_rank": null,
+        "city_square_query_rank": 6
+      },
+      "detailed_description": "Airport gate waiting lounge. Girls sitting on transit bench chairs. Retrieved rank 6 for City Square query due to bright daylight window."
+    },
+    {
+      "row_id": 13,
+      "pts": 35110,
+      "pts_time": 58.516667,
+      "timebase_num": 1,
+      "timebase_den": 600,
+      "timestamp_human": "00:00:58.517",
+      "thumbnail_relpath": "thumbs/13.jpg",
+      "thumbnail_abspath": "LOCAL_PATH_REDACTED",
+      "setting": "Dance Studio (Ballet Rehearsal Room)",
+      "activity": "Ballet dancers in black leotards lined up along barre practicing positions",
+      "visual_clarity_notes": "Clear perspective along barre; wall barre, grey marley dance floor, fluorescent panels.",
+      "lighting": "Even fluorescent ceiling panel lighting",
+      "composition_framing": "Linear perspective down dance studio barre",
+      "evidence_classification": "VISUALLY_OBSERVED",
+      "confidence": "HIGH",
+      "flags": {
+        "is_dance_studio_strict": true,
+        "is_dance_studio_broad": true,
+        "is_theater_stage_strict": false,
+        "is_theater_stage_broad": false,
+        "is_city_square_strict": false,
+        "is_city_square_broad": false
+      },
+      "owner_alpha_retrieval": {
+        "dance_studio_query_rank": null,
+        "theater_stage_query_rank": null,
+        "city_square_query_rank": null
+      },
+      "detailed_description": "Classical ballet rehearsal in dance studio. Five or more ballerinas lined up with arms in first/second position along barre."
+    },
+    {
+      "row_id": 14,
+      "pts": 37810,
+      "pts_time": 63.016667,
+      "timebase_num": 1,
+      "timebase_den": 600,
+      "timestamp_human": "00:01:03.017",
+      "thumbnail_relpath": "thumbs/14.jpg",
+      "thumbnail_abspath": "LOCAL_PATH_REDACTED",
+      "setting": "Dance Studio (Ballet Rehearsal Room)",
+      "activity": "Ballet dancers practicing barre exercises in leotards",
+      "visual_clarity_notes": "Clear view down barre, ballerinas in purple/black leotards executing port de bras.",
+      "lighting": "Even studio lighting with window daylight at far end",
+      "composition_framing": "Linear perspective along studio wall",
+      "evidence_classification": "VISUALLY_OBSERVED",
+      "confidence": "HIGH",
+      "flags": {
+        "is_dance_studio_strict": true,
+        "is_dance_studio_broad": true,
+        "is_theater_stage_strict": false,
+        "is_theater_stage_broad": false,
+        "is_city_square_strict": false,
+        "is_city_square_broad": false
+      },
+      "owner_alpha_retrieval": {
+        "dance_studio_query_rank": null,
+        "theater_stage_query_rank": null,
+        "city_square_query_rank": null
+      },
+      "detailed_description": "Classical dance studio rehearsal. Dancers in leotards practicing at barre."
+    },
+    {
+      "row_id": 15,
+      "pts": 40520,
+      "pts_time": 67.533333,
+      "timebase_num": 1,
+      "timebase_den": 600,
+      "timestamp_human": "00:01:07.533",
+      "thumbnail_relpath": "thumbs/15.jpg",
+      "thumbnail_abspath": "LOCAL_PATH_REDACTED",
+      "setting": "Dance Studio (Ballet Rehearsal Room)",
+      "activity": "Ballet dancers in black leotards practicing positions at barre",
+      "visual_clarity_notes": "Clear perspective along barre, dancers in second/fifth position.",
+      "lighting": "Studio overhead lighting",
+      "composition_framing": "Medium shot along barre",
+      "evidence_classification": "VISUALLY_OBSERVED",
+      "confidence": "HIGH",
+      "flags": {
+        "is_dance_studio_strict": true,
+        "is_dance_studio_broad": true,
+        "is_theater_stage_strict": false,
+        "is_theater_stage_broad": false,
+        "is_city_square_strict": false,
+        "is_city_square_broad": false
+      },
+      "owner_alpha_retrieval": {
+        "dance_studio_query_rank": null,
+        "theater_stage_query_rank": null,
+        "city_square_query_rank": null
+      },
+      "detailed_description": "Ballet students at studio barre practicing positions."
+    },
+    {
+      "row_id": 16,
+      "pts": 43220,
+      "pts_time": 72.033333,
+      "timebase_num": 1,
+      "timebase_den": 600,
+      "timestamp_human": "00:01:12.033",
+      "thumbnail_relpath": "thumbs/16.jpg",
+      "thumbnail_abspath": "LOCAL_PATH_REDACTED",
+      "setting": "Dance Studio (Ballet Rehearsal Room)",
+      "activity": "Male and female ballet dancers practicing near large studio window",
+      "visual_clarity_notes": "Bright natural daylight through large high window; male dancer in knee support and female ballerina.",
+      "lighting": "Strong natural daylight from open window",
+      "composition_framing": "Medium shot against studio wall",
+      "evidence_classification": "VISUALLY_OBSERVED",
+      "confidence": "HIGH",
+      "flags": {
+        "is_dance_studio_strict": true,
+        "is_dance_studio_broad": true,
+        "is_theater_stage_strict": false,
+        "is_theater_stage_broad": false,
+        "is_city_square_strict": false,
+        "is_city_square_broad": false
+      },
+      "owner_alpha_retrieval": {
+        "dance_studio_query_rank": null,
+        "theater_stage_query_rank": null,
+        "city_square_query_rank": null
+      },
+      "detailed_description": "Ballet dancers in studio with natural light streaming from window."
+    },
+    {
+      "row_id": 17,
+      "pts": 45920,
+      "pts_time": 76.533333,
+      "timebase_num": 1,
+      "timebase_den": 600,
+      "timestamp_human": "00:01:16.533",
+      "thumbnail_relpath": "thumbs/17.jpg",
+      "thumbnail_abspath": "LOCAL_PATH_REDACTED",
+      "setting": "Dance Studio (Ballet Rehearsal Room)",
+      "activity": "Dancers standing near portable barre stand and wall mirrors",
+      "visual_clarity_notes": "Studio interior with freestanding barre base and reflection in wall mirrors.",
+      "lighting": "Studio artificial and window lighting",
+      "composition_framing": "Medium shot",
+      "evidence_classification": "VISUALLY_OBSERVED",
+      "confidence": "HIGH",
+      "flags": {
+        "is_dance_studio_strict": true,
+        "is_dance_studio_broad": true,
+        "is_theater_stage_strict": false,
+        "is_theater_stage_broad": false,
+        "is_city_square_strict": false,
+        "is_city_square_broad": false
+      },
+      "owner_alpha_retrieval": {
+        "dance_studio_query_rank": null,
+        "theater_stage_query_rank": null,
+        "city_square_query_rank": null
+      },
+      "detailed_description": "Dancers resting and standing by barre in dance studio."
+    },
+    {
+      "row_id": 18,
+      "pts": 48620,
+      "pts_time": 81.033333,
+      "timebase_num": 1,
+      "timebase_den": 600,
+      "timestamp_human": "00:01:21.033",
+      "thumbnail_relpath": "thumbs/18.jpg",
+      "thumbnail_abspath": "LOCAL_PATH_REDACTED",
+      "setting": "Dance Studio (Ballet Rehearsal Room)",
+      "activity": "Long line of ballet dancers at wall barre in pose",
+      "visual_clarity_notes": "Clear deep perspective of dance studio showing 7+ dancers along barre.",
+      "lighting": "Overhead ceiling panels",
+      "composition_framing": "Deep linear perspective",
+      "evidence_classification": "VISUALLY_OBSERVED",
+      "confidence": "HIGH",
+      "flags": {
+        "is_dance_studio_strict": true,
+        "is_dance_studio_broad": true,
+        "is_theater_stage_strict": false,
+        "is_theater_stage_broad": false,
+        "is_city_square_strict": false,
+        "is_city_square_broad": false
+      },
+      "owner_alpha_retrieval": {
+        "dance_studio_query_rank": null,
+        "theater_stage_query_rank": null,
+        "city_square_query_rank": null
+      },
+      "detailed_description": "Classical ballet rehearsal in long dance studio."
+    },
+    {
+      "row_id": 19,
+      "pts": 51320,
+      "pts_time": 85.533333,
+      "timebase_num": 1,
+      "timebase_den": 600,
+      "timestamp_human": "00:01:25.533",
+      "thumbnail_relpath": "thumbs/19.jpg",
+      "thumbnail_abspath": "LOCAL_PATH_REDACTED",
+      "setting": "Dance Studio (Ballet Rehearsal Room)",
+      "activity": "Ballet dancers at wall barre with grey marley floor",
+      "visual_clarity_notes": "Wide angle view across grey floor towards dancers at barre and far window.",
+      "lighting": "Ceiling panels and daylight window",
+      "composition_framing": "Wide angle interior",
+      "evidence_classification": "VISUALLY_OBSERVED",
+      "confidence": "HIGH",
+      "flags": {
+        "is_dance_studio_strict": true,
+        "is_dance_studio_broad": true,
+        "is_theater_stage_strict": false,
+        "is_theater_stage_broad": false,
+        "is_city_square_strict": false,
+        "is_city_square_broad": false
+      },
+      "owner_alpha_retrieval": {
+        "dance_studio_query_rank": 9,
+        "theater_stage_query_rank": 10,
+        "city_square_query_rank": null
+      },
+      "detailed_description": "Wide dance studio interior. Retrieved in top 10 for BOTH Studio (rank 9) and Theater Stage (rank 10) queries."
+    },
+    {
+      "row_id": 20,
+      "pts": 54020,
+      "pts_time": 90.033333,
+      "timebase_num": 1,
+      "timebase_den": 600,
+      "timestamp_human": "00:01:30.033",
+      "thumbnail_relpath": "thumbs/20.jpg",
+      "thumbnail_abspath": "LOCAL_PATH_REDACTED",
+      "setting": "Dance Studio (Mirror Wall)",
+      "activity": "Dancers practicing at back barre reflected in full-length mirror wall",
+      "visual_clarity_notes": "Wide view across smooth studio floor showing reflection of dancers in large mirrors.",
+      "lighting": "Ceiling fluorescent grid",
+      "composition_framing": "Wide floor-to-ceiling mirror reflection view",
+      "evidence_classification": "VISUALLY_OBSERVED",
+      "confidence": "HIGH",
+      "flags": {
+        "is_dance_studio_strict": true,
+        "is_dance_studio_broad": true,
+        "is_theater_stage_strict": false,
+        "is_theater_stage_broad": false,
+        "is_city_square_strict": false,
+        "is_city_square_broad": false
+      },
+      "owner_alpha_retrieval": {
+        "dance_studio_query_rank": 10,
+        "theater_stage_query_rank": null,
+        "city_square_query_rank": null
+      },
+      "detailed_description": "Dance studio rehearsal reflected in giant wall mirror. Retrieved rank 10 in Studio query."
+    },
+    {
+      "row_id": 21,
+      "pts": 56720,
+      "pts_time": 94.533333,
+      "timebase_num": 1,
+      "timebase_den": 600,
+      "timestamp_human": "00:01:34.533",
+      "thumbnail_relpath": "thumbs/21.jpg",
+      "thumbnail_abspath": "LOCAL_PATH_REDACTED",
+      "setting": "Dance Studio (Mirror Wall)",
+      "activity": "Dancers lined along far barre reflected in mirror, ventilation duct visible",
+      "visual_clarity_notes": "Large mirror wall showing dancers and ventilation duct on white wall.",
+      "lighting": "Ceiling lighting",
+      "composition_framing": "Wide perspective looking into studio mirror",
+      "evidence_classification": "VISUALLY_OBSERVED",
+      "confidence": "HIGH",
+      "flags": {
+        "is_dance_studio_strict": true,
+        "is_dance_studio_broad": true,
+        "is_theater_stage_strict": false,
+        "is_theater_stage_broad": false,
+        "is_city_square_strict": false,
+        "is_city_square_broad": false
+      },
+      "owner_alpha_retrieval": {
+        "dance_studio_query_rank": 3,
+        "theater_stage_query_rank": null,
+        "city_square_query_rank": null
+      },
+      "detailed_description": "Wide dance studio reflection. Retrieved rank 3 in Dance Studio query."
+    },
+    {
+      "row_id": 22,
+      "pts": 59420,
+      "pts_time": 99.033333,
+      "timebase_num": 1,
+      "timebase_den": 600,
+      "timestamp_human": "00:01:39.033",
+      "thumbnail_relpath": "thumbs/22.jpg",
+      "thumbnail_abspath": "LOCAL_PATH_REDACTED",
+      "setting": "Dance Studio (Center Floor)",
+      "activity": "Dancers moving dynamically across center floor in rehearsal",
+      "visual_clarity_notes": "Open studio floor with dancers moving; large mirror in background.",
+      "lighting": "Even ceiling lighting",
+      "composition_framing": "Wide shot across dance floor",
+      "evidence_classification": "VISUALLY_OBSERVED",
+      "confidence": "HIGH",
+      "flags": {
+        "is_dance_studio_strict": true,
+        "is_dance_studio_broad": true,
+        "is_theater_stage_strict": false,
+        "is_theater_stage_broad": false,
+        "is_city_square_strict": false,
+        "is_city_square_broad": false
+      },
+      "owner_alpha_retrieval": {
+        "dance_studio_query_rank": null,
+        "theater_stage_query_rank": null,
+        "city_square_query_rank": null
+      },
+      "detailed_description": "Dancers performing center floor choreography in dance studio."
+    },
+    {
+      "row_id": 23,
+      "pts": 62120,
+      "pts_time": 103.533333,
+      "timebase_num": 1,
+      "timebase_den": 600,
+      "timestamp_human": "00:01:43.533",
+      "thumbnail_relpath": "thumbs/23.jpg",
+      "thumbnail_abspath": "LOCAL_PATH_REDACTED",
+      "setting": "Dance Studio (Center Floor)",
+      "activity": "Ballet rehearsal in center floor; young ballerina in red top / black skirt in foreground",
+      "visual_clarity_notes": "Clear medium-wide shot of dancer in red top executing ballet pose, others around.",
+      "lighting": "Ceiling panels",
+      "composition_framing": "Medium-wide center floor shot",
+      "evidence_classification": "VISUALLY_OBSERVED",
+      "confidence": "HIGH",
+      "flags": {
+        "is_dance_studio_strict": true,
+        "is_dance_studio_broad": true,
+        "is_theater_stage_strict": false,
+        "is_theater_stage_broad": false,
+        "is_city_square_strict": false,
+        "is_city_square_broad": false
+      },
+      "owner_alpha_retrieval": {
+        "dance_studio_query_rank": null,
+        "theater_stage_query_rank": 8,
+        "city_square_query_rank": null
+      },
+      "detailed_description": "Center floor ballet rehearsal. Retrieved rank 8 in Theater Stage query (false positive for theater stage)."
+    },
+    {
+      "row_id": 24,
+      "pts": 64820,
+      "pts_time": 108.033333,
+      "timebase_num": 1,
+      "timebase_den": 600,
+      "timestamp_human": "00:01:48.033",
+      "thumbnail_relpath": "thumbs/24.jpg",
+      "thumbnail_abspath": "LOCAL_PATH_REDACTED",
+      "setting": "Dance Studio (Center Floor)",
+      "activity": "Dancers practicing center floor ballet combinations",
+      "visual_clarity_notes": "Dancers in black leotards and red top executing steps in open studio.",
+      "lighting": "Ceiling panels",
+      "composition_framing": "Medium shot",
+      "evidence_classification": "VISUALLY_OBSERVED",
+      "confidence": "HIGH",
+      "flags": {
+        "is_dance_studio_strict": true,
+        "is_dance_studio_broad": true,
+        "is_theater_stage_strict": false,
+        "is_theater_stage_broad": false,
+        "is_city_square_strict": false,
+        "is_city_square_broad": false
+      },
+      "owner_alpha_retrieval": {
+        "dance_studio_query_rank": null,
+        "theater_stage_query_rank": null,
+        "city_square_query_rank": null
+      },
+      "detailed_description": "Ballet choreography practice in dance studio center floor."
+    },
+    {
+      "row_id": 25,
+      "pts": 67520,
+      "pts_time": 112.533333,
+      "timebase_num": 1,
+      "timebase_den": 600,
+      "timestamp_human": "00:01:52.533",
+      "thumbnail_relpath": "thumbs/25.jpg",
+      "thumbnail_abspath": "LOCAL_PATH_REDACTED",
+      "setting": "Dance Studio (Center Floor)",
+      "activity": "Dancers rehearsing movement across studio floor",
+      "visual_clarity_notes": "Wide studio view, dancers moving, large mirror wall.",
+      "lighting": "Ceiling lighting",
+      "composition_framing": "Wide studio shot",
+      "evidence_classification": "VISUALLY_OBSERVED",
+      "confidence": "HIGH",
+      "flags": {
+        "is_dance_studio_strict": true,
+        "is_dance_studio_broad": true,
+        "is_theater_stage_strict": false,
+        "is_theater_stage_broad": false,
+        "is_city_square_strict": false,
+        "is_city_square_broad": false
+      },
+      "owner_alpha_retrieval": {
+        "dance_studio_query_rank": null,
+        "theater_stage_query_rank": null,
+        "city_square_query_rank": null
+      },
+      "detailed_description": "Dance rehearsal in spacious dance studio."
+    },
+    {
+      "row_id": 26,
+      "pts": 70220,
+      "pts_time": 117.033333,
+      "timebase_num": 1,
+      "timebase_den": 600,
+      "timestamp_human": "00:01:57.033",
+      "thumbnail_relpath": "thumbs/26.jpg",
+      "thumbnail_abspath": "LOCAL_PATH_REDACTED",
+      "setting": "Dance Studio (Mirror View)",
+      "activity": "Dancers practicing arm positions facing large mirror",
+      "visual_clarity_notes": "Clear reflection in large mirror wall, barre along base.",
+      "lighting": "Studio overhead lights",
+      "composition_framing": "Looking towards mirror",
+      "evidence_classification": "VISUALLY_OBSERVED",
+      "confidence": "HIGH",
+      "flags": {
+        "is_dance_studio_strict": true,
+        "is_dance_studio_broad": true,
+        "is_theater_stage_strict": false,
+        "is_theater_stage_broad": false,
+        "is_city_square_strict": false,
+        "is_city_square_broad": false
+      },
+      "owner_alpha_retrieval": {
+        "dance_studio_query_rank": null,
+        "theater_stage_query_rank": null,
+        "city_square_query_rank": null
+      },
+      "detailed_description": "Dancers checking alignment in dance studio mirror."
+    },
+    {
+      "row_id": 27,
+      "pts": 72920,
+      "pts_time": 121.533333,
+      "timebase_num": 1,
+      "timebase_den": 600,
+      "timestamp_human": "00:02:01.533",
+      "thumbnail_relpath": "thumbs/27.jpg",
+      "thumbnail_abspath": "LOCAL_PATH_REDACTED",
+      "setting": "Dance Studio (Mirror View)",
+      "activity": "Dancers in formation facing studio mirror",
+      "visual_clarity_notes": "Dancers lined up facing mirror, clear reflection.",
+      "lighting": "Studio overhead lights",
+      "composition_framing": "Mirror reflection view",
+      "evidence_classification": "VISUALLY_OBSERVED",
+      "confidence": "HIGH",
+      "flags": {
+        "is_dance_studio_strict": true,
+        "is_dance_studio_broad": true,
+        "is_theater_stage_strict": false,
+        "is_theater_stage_broad": false,
+        "is_city_square_strict": false,
+        "is_city_square_broad": false
+      },
+      "owner_alpha_retrieval": {
+        "dance_studio_query_rank": null,
+        "theater_stage_query_rank": null,
+        "city_square_query_rank": null
+      },
+      "detailed_description": "Ballet class in formation in dance studio."
+    },
+    {
+      "row_id": 28,
+      "pts": 75620,
+      "pts_time": 126.033333,
+      "timebase_num": 1,
+      "timebase_den": 600,
+      "timestamp_human": "00:02:06.033",
+      "thumbnail_relpath": "thumbs/28.jpg",
+      "thumbnail_abspath": "LOCAL_PATH_REDACTED",
+      "setting": "Dance Studio (Center Floor)",
+      "activity": "Dancers rehearsing choreography with instructor watching on right",
+      "visual_clarity_notes": "Instructor standing in black watching group rehearse center floor.",
+      "lighting": "Studio overhead lighting",
+      "composition_framing": "Wide angle view across studio",
+      "evidence_classification": "VISUALLY_OBSERVED",
+      "confidence": "HIGH",
+      "flags": {
+        "is_dance_studio_strict": true,
+        "is_dance_studio_broad": true,
+        "is_theater_stage_strict": false,
+        "is_theater_stage_broad": false,
+        "is_city_square_strict": false,
+        "is_city_square_broad": false
+      },
+      "owner_alpha_retrieval": {
+        "dance_studio_query_rank": null,
+        "theater_stage_query_rank": 9,
+        "city_square_query_rank": null
+      },
+      "detailed_description": "Dance studio rehearsal overseen by dance teacher. Retrieved rank 9 for Theater Stage query (false positive)."
+    },
+    {
+      "row_id": 29,
+      "pts": 78330,
+      "pts_time": 130.55,
+      "timebase_num": 1,
+      "timebase_den": 600,
+      "timestamp_human": "00:02:10.550",
+      "thumbnail_relpath": "thumbs/29.jpg",
+      "thumbnail_abspath": "LOCAL_PATH_REDACTED",
+      "setting": "Dance Studio (Center Floor)",
+      "activity": "Dancers in ballet poses across studio, instructor in background",
+      "visual_clarity_notes": "Dancers spread out on grey floor executing poses.",
+      "lighting": "Studio overhead lighting",
+      "composition_framing": "Wide angle view",
+      "evidence_classification": "VISUALLY_OBSERVED",
+      "confidence": "HIGH",
+      "flags": {
+        "is_dance_studio_strict": true,
+        "is_dance_studio_broad": true,
+        "is_theater_stage_strict": false,
+        "is_theater_stage_broad": false,
+        "is_city_square_strict": false,
+        "is_city_square_broad": false
+      },
+      "owner_alpha_retrieval": {
+        "dance_studio_query_rank": null,
+        "theater_stage_query_rank": null,
+        "city_square_query_rank": null
+      },
+      "detailed_description": "Dancers holding ballet poses on studio floor."
+    },
+    {
+      "row_id": 30,
+      "pts": 81030,
+      "pts_time": 135.05,
+      "timebase_num": 1,
+      "timebase_den": 600,
+      "timestamp_human": "00:02:15.050",
+      "thumbnail_relpath": "thumbs/30.jpg",
+      "thumbnail_abspath": "LOCAL_PATH_REDACTED",
+      "setting": "Dance Studio (Contemporary Rehearsal)",
+      "activity": "Dancers in modern dance practice wear (t-shirts/shorts) in front of mirror",
+      "visual_clarity_notes": "Studio mirror, wall clock, dancers in contemporary practice clothing.",
+      "lighting": "Studio ceiling lights",
+      "composition_framing": "Wide shot towards mirror",
+      "evidence_classification": "VISUALLY_OBSERVED",
+      "confidence": "HIGH",
+      "flags": {
+        "is_dance_studio_strict": true,
+        "is_dance_studio_broad": true,
+        "is_theater_stage_strict": false,
+        "is_theater_stage_broad": false,
+        "is_city_square_strict": false,
+        "is_city_square_broad": false
+      },
+      "owner_alpha_retrieval": {
+        "dance_studio_query_rank": null,
+        "theater_stage_query_rank": null,
+        "city_square_query_rank": null
+      },
+      "detailed_description": "Contemporary / modern dance rehearsal in dance studio."
+    },
+    {
+      "row_id": 31,
+      "pts": 83730,
+      "pts_time": 139.55,
+      "timebase_num": 1,
+      "timebase_den": 600,
+      "timestamp_human": "00:02:19.550",
+      "thumbnail_relpath": "thumbs/31.jpg",
+      "thumbnail_abspath": "LOCAL_PATH_REDACTED",
+      "setting": "Dance Studio (Contemporary Rehearsal)",
+      "activity": "Contemporary dancers rehearsing in front of mirror wall",
+      "visual_clarity_notes": "Group of dancers in casual practice clothes; wall clock visible.",
+      "lighting": "Studio ceiling lights",
+      "composition_framing": "Wide shot towards mirror",
+      "evidence_classification": "VISUALLY_OBSERVED",
+      "confidence": "HIGH",
+      "flags": {
+        "is_dance_studio_strict": true,
+        "is_dance_studio_broad": true,
+        "is_theater_stage_strict": false,
+        "is_theater_stage_broad": false,
+        "is_city_square_strict": false,
+        "is_city_square_broad": false
+      },
+      "owner_alpha_retrieval": {
+        "dance_studio_query_rank": 6,
+        "theater_stage_query_rank": 7,
+        "city_square_query_rank": null
+      },
+      "detailed_description": "Contemporary dance rehearsal in dance studio. Retrieved in top 10 for BOTH Studio (rank 6) and Theater Stage (rank 7)."
+    },
+    {
+      "row_id": 32,
+      "pts": 86430,
+      "pts_time": 144.05,
+      "timebase_num": 1,
+      "timebase_den": 600,
+      "timestamp_human": "00:02:24.050",
+      "thumbnail_relpath": "thumbs/32.jpg",
+      "thumbnail_abspath": "LOCAL_PATH_REDACTED",
+      "setting": "Dance Studio (Choreography Instruction)",
+      "activity": "Male choreographer in black leading dance movements in front of mirror",
+      "visual_clarity_notes": "Clear view of instructor demonstrating dynamic movement with dancers behind him.",
+      "lighting": "Bright studio lighting",
+      "composition_framing": "Medium-wide shot",
+      "evidence_classification": "VISUALLY_OBSERVED",
+      "confidence": "HIGH",
+      "flags": {
+        "is_dance_studio_strict": true,
+        "is_dance_studio_broad": true,
+        "is_theater_stage_strict": false,
+        "is_theater_stage_broad": false,
+        "is_city_square_strict": false,
+        "is_city_square_broad": false
+      },
+      "owner_alpha_retrieval": {
+        "dance_studio_query_rank": 1,
+        "theater_stage_query_rank": 4,
+        "city_square_query_rank": null
+      },
+      "detailed_description": "Choreographer leading dance rehearsal in dance studio. Rank 1 for Dance Studio query, Rank 4 for Theater Stage query."
+    },
+    {
+      "row_id": 33,
+      "pts": 89130,
+      "pts_time": 148.55,
+      "timebase_num": 1,
+      "timebase_den": 600,
+      "timestamp_human": "00:02:28.550",
+      "thumbnail_relpath": "thumbs/33.jpg",
+      "thumbnail_abspath": "LOCAL_PATH_REDACTED",
+      "setting": "Dance Studio (Choreography Instruction)",
+      "activity": "Dancers performing synchronized modern dance choreography in studio",
+      "visual_clarity_notes": "Dynamic synchronized dance pose, woman in white top and black shorts in foreground.",
+      "lighting": "Bright studio lighting",
+      "composition_framing": "Medium shot of dance troupe",
+      "evidence_classification": "VISUALLY_OBSERVED",
+      "confidence": "HIGH",
+      "flags": {
+        "is_dance_studio_strict": true,
+        "is_dance_studio_broad": true,
+        "is_theater_stage_strict": false,
+        "is_theater_stage_broad": false,
+        "is_city_square_strict": false,
+        "is_city_square_broad": false
+      },
+      "owner_alpha_retrieval": {
+        "dance_studio_query_rank": 5,
+        "theater_stage_query_rank": 3,
+        "city_square_query_rank": null
+      },
+      "detailed_description": "Synchronized dance rehearsal in studio. Rank 5 for Dance Studio query, Rank 3 for Theater Stage query."
+    },
+    {
+      "row_id": 34,
+      "pts": 91830,
+      "pts_time": 153.05,
+      "timebase_num": 1,
+      "timebase_den": 600,
+      "timestamp_human": "00:02:33.050",
+      "thumbnail_relpath": "thumbs/34.jpg",
+      "thumbnail_abspath": "LOCAL_PATH_REDACTED",
+      "setting": "Dance Studio (Choreography Instruction)",
+      "activity": "Dancers executing modern choreography movements in studio",
+      "visual_clarity_notes": "Clear shot of dancers performing choreography together.",
+      "lighting": "Studio lighting",
+      "composition_framing": "Medium shot",
+      "evidence_classification": "VISUALLY_OBSERVED",
+      "confidence": "HIGH",
+      "flags": {
+        "is_dance_studio_strict": true,
+        "is_dance_studio_broad": true,
+        "is_theater_stage_strict": false,
+        "is_theater_stage_broad": false,
+        "is_city_square_strict": false,
+        "is_city_square_broad": false
+      },
+      "owner_alpha_retrieval": {
+        "dance_studio_query_rank": 7,
+        "theater_stage_query_rank": 6,
+        "city_square_query_rank": null
+      },
+      "detailed_description": "Modern dance choreography rehearsal in studio. Rank 7 for Dance Studio, Rank 6 for Theater Stage."
+    },
+    {
+      "row_id": 35,
+      "pts": 94530,
+      "pts_time": 157.55,
+      "timebase_num": 1,
+      "timebase_den": 600,
+      "timestamp_human": "00:02:37.550",
+      "thumbnail_relpath": "thumbs/35.jpg",
+      "thumbnail_abspath": "LOCAL_PATH_REDACTED",
+      "setting": "Dance Studio (Choreography Instruction)",
+      "activity": "Choreographer in black executing dynamic movement with dancers behind",
+      "visual_clarity_notes": "Clear shot of instructor moving dynamically across studio floor.",
+      "lighting": "Studio lighting",
+      "composition_framing": "Medium-wide shot",
+      "evidence_classification": "VISUALLY_OBSERVED",
+      "confidence": "HIGH",
+      "flags": {
+        "is_dance_studio_strict": true,
+        "is_dance_studio_broad": true,
+        "is_theater_stage_strict": false,
+        "is_theater_stage_broad": false,
+        "is_city_square_strict": false,
+        "is_city_square_broad": false
+      },
+      "owner_alpha_retrieval": {
+        "dance_studio_query_rank": 2,
+        "theater_stage_query_rank": 2,
+        "city_square_query_rank": null
+      },
+      "detailed_description": "Instructor demonstrating choreography in dance studio. Rank 2 for Dance Studio, Rank 2 for Theater Stage."
+    },
+    {
+      "row_id": 36,
+      "pts": 97230,
+      "pts_time": 162.05,
+      "timebase_num": 1,
+      "timebase_den": 600,
+      "timestamp_human": "00:02:42.050",
+      "thumbnail_relpath": "thumbs/36.jpg",
+      "thumbnail_abspath": "LOCAL_PATH_REDACTED",
+      "setting": "Dance Studio (Choreography Instruction)",
+      "activity": "Choreographer in black with both arms raised high leading dancers",
+      "visual_clarity_notes": "Choreographer center frame with arms up, studio dancers following pose.",
+      "lighting": "Studio lighting",
+      "composition_framing": "Medium-wide shot",
+      "evidence_classification": "VISUALLY_OBSERVED",
+      "confidence": "HIGH",
+      "flags": {
+        "is_dance_studio_strict": true,
+        "is_dance_studio_broad": true,
+        "is_theater_stage_strict": false,
+        "is_theater_stage_broad": false,
+        "is_city_square_strict": false,
+        "is_city_square_broad": false
+      },
+      "owner_alpha_retrieval": {
+        "dance_studio_query_rank": 4,
+        "theater_stage_query_rank": 1,
+        "city_square_query_rank": null
+      },
+      "detailed_description": "Choreographer raising arms in dance studio rehearsal. Rank 4 for Dance Studio, Rank 1 for Theater Stage (false positive)."
+    },
+    {
+      "row_id": 37,
+      "pts": 99930,
+      "pts_time": 166.55,
+      "timebase_num": 1,
+      "timebase_den": 600,
+      "timestamp_human": "00:02:46.550",
+      "thumbnail_relpath": "thumbs/37.jpg",
+      "thumbnail_abspath": "LOCAL_PATH_REDACTED",
+      "setting": "Dance Studio (Group Photo)",
+      "activity": "All dance students and dancers assembled in group photo pose on studio floor",
+      "visual_clarity_notes": "Large group of dancers sitting and standing together in studio at end of class.",
+      "lighting": "Studio lighting",
+      "composition_framing": "Wide group portrait shot",
+      "evidence_classification": "VISUALLY_OBSERVED",
+      "confidence": "HIGH",
+      "flags": {
+        "is_dance_studio_strict": true,
+        "is_dance_studio_broad": true,
+        "is_theater_stage_strict": false,
+        "is_theater_stage_broad": false,
+        "is_city_square_strict": false,
+        "is_city_square_broad": false
+      },
+      "owner_alpha_retrieval": {
+        "dance_studio_query_rank": 8,
+        "theater_stage_query_rank": 5,
+        "city_square_query_rank": null
+      },
+      "detailed_description": "Group photo of dance class on dance studio floor. Rank 8 for Dance Studio, Rank 5 for Theater Stage."
+    },
+    {
+      "row_id": 38,
+      "pts": 102630,
+      "pts_time": 171.05,
+      "timebase_num": 1,
+      "timebase_den": 600,
+      "timestamp_human": "00:02:51.050",
+      "thumbnail_relpath": "thumbs/38.jpg",
+      "thumbnail_abspath": "LOCAL_PATH_REDACTED",
+      "setting": "Outdoor European Urban Street / Square (Milan)",
+      "activity": "Group outdoor selfie of students with historic architecture and trees in background",
+      "visual_clarity_notes": "Bright natural sunny daylight, historic stone facade and green tree canopy in background.",
+      "lighting": "Bright direct natural sunlight",
+      "composition_framing": "Diagonal high-angle group selfie",
+      "evidence_classification": "VISUALLY_OBSERVED",
+      "confidence": "HIGH",
+      "flags": {
+        "is_dance_studio_strict": false,
+        "is_dance_studio_broad": false,
+        "is_theater_stage_strict": false,
+        "is_theater_stage_broad": false,
+        "is_city_square_strict": true,
+        "is_city_square_broad": true
+      },
+      "owner_alpha_retrieval": {
+        "dance_studio_query_rank": null,
+        "theater_stage_query_rank": null,
+        "city_square_query_rank": 5
+      },
+      "detailed_description": "Outdoor group selfie of students walking in historic European urban area (Milan). Retrieved rank 5 in City Square query (True Positive)."
+    },
+    {
+      "row_id": 39,
+      "pts": 105330,
+      "pts_time": 175.55,
+      "timebase_num": 1,
+      "timebase_den": 600,
+      "timestamp_human": "00:02:55.550",
+      "thumbnail_relpath": "thumbs/39.jpg",
+      "thumbnail_abspath": "LOCAL_PATH_REDACTED",
+      "setting": "Historic European City Square (Piazza Castello / Castello Sforzesco, Milan)",
+      "activity": "Large group posing in public plaza in front of castle fountain and fortress tower",
+      "visual_clarity_notes": "Unmistakable panoramic wide shot of Castello Sforzesco with central fountain and crowds under clear blue sky.",
+      "lighting": "Bright direct natural sunlight",
+      "composition_framing": "Wide architectural landscape with group in foreground",
+      "evidence_classification": "VISUALLY_OBSERVED",
+      "confidence": "HIGH",
+      "flags": {
+        "is_dance_studio_strict": false,
+        "is_dance_studio_broad": false,
+        "is_theater_stage_strict": false,
+        "is_theater_stage_broad": false,
+        "is_city_square_strict": true,
+        "is_city_square_broad": true
+      },
+      "owner_alpha_retrieval": {
+        "dance_studio_query_rank": null,
+        "theater_stage_query_rank": null,
+        "city_square_query_rank": null
+      },
+      "detailed_description": "Famous European landmark square: Piazza Castello / Castello Sforzesco in Milan. True positive for European city square."
+    },
+    {
+      "row_id": 40,
+      "pts": 108030,
+      "pts_time": 180.05,
+      "timebase_num": 1,
+      "timebase_den": 600,
+      "timestamp_human": "00:03:00.050",
+      "thumbnail_relpath": "thumbs/40.jpg",
+      "thumbnail_abspath": "LOCAL_PATH_REDACTED",
+      "setting": "Historic European Landmark Portal (Castello Sforzesco Entrance)",
+      "activity": "People and students walking through historic stone archway with metal gate",
+      "visual_clarity_notes": "High contrast between sunlit courtyard and shadow under large historic wrought-iron gate.",
+      "lighting": "Strong daylight beyond shadow of stone arch",
+      "composition_framing": "Medium shot through historic portal",
+      "evidence_classification": "VISUALLY_OBSERVED",
+      "confidence": "HIGH",
+      "flags": {
+        "is_dance_studio_strict": false,
+        "is_dance_studio_broad": false,
+        "is_theater_stage_strict": false,
+        "is_theater_stage_broad": false,
+        "is_city_square_strict": false,
+        "is_city_square_broad": true
+      },
+      "owner_alpha_retrieval": {
+        "dance_studio_query_rank": null,
+        "theater_stage_query_rank": null,
+        "city_square_query_rank": 10
+      },
+      "detailed_description": "Pedestrians walking through gateway portal of Castello Sforzesco into castle grounds. Retrieved rank 10 in City Square query."
+    },
+    {
+      "row_id": 41,
+      "pts": 110730,
+      "pts_time": 184.55,
+      "timebase_num": 1,
+      "timebase_den": 600,
+      "timestamp_human": "00:03:04.550",
+      "thumbnail_relpath": "thumbs/41.jpg",
+      "thumbnail_abspath": "LOCAL_PATH_REDACTED",
+      "setting": "Historic European Landmark Vaulted Gateway (Castello Sforzesco)",
+      "activity": "Crowd walking through vaulted archway towards open castle courtyard/plaza",
+      "visual_clarity_notes": "Stone arch framing bright outdoor castle courtyard beyond.",
+      "lighting": "Daylight framed by stone arch shadow",
+      "composition_framing": "Archway perspective shot",
+      "evidence_classification": "VISUALLY_OBSERVED",
+      "confidence": "HIGH",
+      "flags": {
+        "is_dance_studio_strict": false,
+        "is_dance_studio_broad": false,
+        "is_theater_stage_strict": false,
+        "is_theater_stage_broad": false,
+        "is_city_square_strict": false,
+        "is_city_square_broad": true
+      },
+      "owner_alpha_retrieval": {
+        "dance_studio_query_rank": null,
+        "theater_stage_query_rank": null,
+        "city_square_query_rank": null
+      },
+      "detailed_description": "People walking through historic stone vaulted gateway into courtyard."
+    },
+    {
+      "row_id": 42,
+      "pts": 113430,
+      "pts_time": 189.05,
+      "timebase_num": 1,
+      "timebase_den": 600,
+      "timestamp_human": "00:03:09.050",
+      "thumbnail_relpath": "thumbs/42.jpg",
+      "thumbnail_abspath": "LOCAL_PATH_REDACTED",
+      "setting": "European City Street (Milan City Center)",
+      "activity": "Pedestrians walking on wide sidewalk next to classical building and modern Milan tram",
+      "visual_clarity_notes": "Grand classical ornate Italian architecture on right, modern tram on left street, pedestrians walking.",
+      "lighting": "Bright sunny daylight",
+      "composition_framing": "Street perspective shot",
+      "evidence_classification": "VISUALLY_OBSERVED",
+      "confidence": "HIGH",
+      "flags": {
+        "is_dance_studio_strict": false,
+        "is_dance_studio_broad": false,
+        "is_theater_stage_strict": false,
+        "is_theater_stage_broad": false,
+        "is_city_square_strict": true,
+        "is_city_square_broad": true
+      },
+      "owner_alpha_retrieval": {
+        "dance_studio_query_rank": null,
+        "theater_stage_query_rank": null,
+        "city_square_query_rank": null
+      },
+      "detailed_description": "Classic European urban street scene in Milan with ornate architecture, public tram, and pedestrians."
+    },
+    {
+      "row_id": 43,
+      "pts": 116130,
+      "pts_time": 193.55,
+      "timebase_num": 1,
+      "timebase_den": 600,
+      "timestamp_human": "00:03:13.550",
+      "thumbnail_relpath": "thumbs/43.jpg",
+      "thumbnail_abspath": "LOCAL_PATH_REDACTED",
+      "setting": "Historic European City Square Facade (Piazza dei Mercanti / Palazzo Giureconsulti, Milan)",
+      "activity": "Sightseeing / architectural view of historic clock tower and statue of St. Ambrose",
+      "visual_clarity_notes": "Upward low-angle architectural view of clock tower, classical statues and relief carvings under blue sky.",
+      "lighting": "Bright direct natural sunlight",
+      "composition_framing": "Low-angle architectural upward view",
+      "evidence_classification": "VISUALLY_OBSERVED",
+      "confidence": "HIGH",
+      "flags": {
+        "is_dance_studio_strict": false,
+        "is_dance_studio_broad": false,
+        "is_theater_stage_strict": false,
+        "is_theater_stage_broad": false,
+        "is_city_square_strict": true,
+        "is_city_square_broad": true
+      },
+      "owner_alpha_retrieval": {
+        "dance_studio_query_rank": null,
+        "theater_stage_query_rank": null,
+        "city_square_query_rank": 2
+      },
+      "detailed_description": "Historic European civic clock tower in historic square (Milan Piazza dei Mercanti). Retrieved rank 2 in City Square query."
+    },
+    {
+      "row_id": 44,
+      "pts": 118830,
+      "pts_time": 198.05,
+      "timebase_num": 1,
+      "timebase_den": 600,
+      "timestamp_human": "00:03:18.050",
+      "thumbnail_relpath": "thumbs/44.jpg",
+      "thumbnail_abspath": "LOCAL_PATH_REDACTED",
+      "setting": "Pavement Ground Surface (Ambiguous Context)",
+      "activity": "Camera pointed down at stone paving / concrete ground with crack line",
+      "visual_clarity_notes": "Close-up of stone pavement texture with crack; completely lacks contextual background.",
+      "lighting": "Natural daylight on ground",
+      "composition_framing": "Down-facing texture close-up",
+      "evidence_classification": "EDITORIAL_INFERENCE",
+      "confidence": "LOW",
+      "flags": {
+        "is_dance_studio_strict": false,
+        "is_dance_studio_broad": false,
+        "is_theater_stage_strict": false,
+        "is_theater_stage_broad": false,
+        "is_city_square_strict": false,
+        "is_city_square_broad": false
+      },
+      "owner_alpha_retrieval": {
+        "dance_studio_query_rank": null,
+        "theater_stage_query_rank": null,
+        "city_square_query_rank": 8
+      },
+      "detailed_description": "Pavement close-up. Insufficient visual information to reliably confirm setting. Retrieved rank 8 in City Square query."
+    },
+    {
+      "row_id": 45,
+      "pts": 121530,
+      "pts_time": 202.55,
+      "timebase_num": 1,
+      "timebase_den": 600,
+      "timestamp_human": "00:03:22.550",
+      "thumbnail_relpath": "thumbs/45.jpg",
+      "thumbnail_abspath": "LOCAL_PATH_REDACTED",
+      "setting": "European City Square (Piazza del Duomo, Milan)",
+      "activity": "Crowds of people walking, sightseeing, and gathering in front of Duomo di Milano",
+      "visual_clarity_notes": "Clear, iconic view of the gothic Milan Cathedral (Duomo di Milano) marble facade in the square under clear sky.",
+      "lighting": "Bright midday natural sunlight",
+      "composition_framing": "Wide vertical shot showing piazza ground with pedestrians and full cathedral facade",
+      "evidence_classification": "VISUALLY_OBSERVED",
+      "confidence": "HIGH",
+      "flags": {
+        "is_dance_studio_strict": false,
+        "is_dance_studio_broad": false,
+        "is_theater_stage_strict": false,
+        "is_theater_stage_broad": false,
+        "is_city_square_strict": true,
+        "is_city_square_broad": true
+      },
+      "owner_alpha_retrieval": {
+        "dance_studio_query_rank": null,
+        "theater_stage_query_rank": null,
+        "city_square_query_rank": null
+      },
+      "detailed_description": "Unmistakable European city square: Piazza del Duomo in Milan with crowds walking in front of the cathedral. Perfect ground truth positive."
+    },
+    {
+      "row_id": 46,
+      "pts": 124230,
+      "pts_time": 207.05,
+      "timebase_num": 1,
+      "timebase_den": 600,
+      "timestamp_human": "00:03:27.050",
+      "thumbnail_relpath": "thumbs/46.jpg",
+      "thumbnail_abspath": "LOCAL_PATH_REDACTED",
+      "setting": "European City Square (Piazza del Duomo, Milan)",
+      "activity": "Large crowd of people and students walking and gathering across open piazza",
+      "visual_clarity_notes": "Wide panoramic shot across Piazza del Duomo with equestrian monument of Vittorio Emanuele II and Duomo spires.",
+      "lighting": "Bright midday natural sunlight",
+      "composition_framing": "Wide angle view across crowded city square",
+      "evidence_classification": "VISUALLY_OBSERVED",
+      "confidence": "HIGH",
+      "flags": {
+        "is_dance_studio_strict": false,
+        "is_dance_studio_broad": false,
+        "is_theater_stage_strict": false,
+        "is_theater_stage_broad": false,
+        "is_city_square_strict": true,
+        "is_city_square_broad": true
+      },
+      "owner_alpha_retrieval": {
+        "dance_studio_query_rank": null,
+        "theater_stage_query_rank": null,
+        "city_square_query_rank": 3
+      },
+      "detailed_description": "Crowds walking in Piazza del Duomo, Milan. Retrieved rank 3 in City Square query (True Positive)."
+    },
+    {
+      "row_id": 47,
+      "pts": 126930,
+      "pts_time": 211.55,
+      "timebase_num": 1,
+      "timebase_den": 600,
+      "timestamp_human": "00:03:31.550",
+      "thumbnail_relpath": "thumbs/47.jpg",
+      "thumbnail_abspath": "LOCAL_PATH_REDACTED",
+      "setting": "Historic Covered Arcade (Galleria Vittorio Emanuele II, Milan)",
+      "activity": "People walking inside historic glass-vaulted shopping gallery",
+      "visual_clarity_notes": "Upward view of ornate classical facades and iron-and-glass barrel-vaulted ceiling.",
+      "lighting": "Daylight filtering through glass vaulted ceiling",
+      "composition_framing": "Upward architectural perspective",
+      "evidence_classification": "VISUALLY_OBSERVED",
+      "confidence": "HIGH",
+      "flags": {
+        "is_dance_studio_strict": false,
+        "is_dance_studio_broad": false,
+        "is_theater_stage_strict": false,
+        "is_theater_stage_broad": false,
+        "is_city_square_strict": false,
+        "is_city_square_broad": true
+      },
+      "owner_alpha_retrieval": {
+        "dance_studio_query_rank": null,
+        "theater_stage_query_rank": null,
+        "city_square_query_rank": 4
+      },
+      "detailed_description": "Galleria Vittorio Emanuele II, famous arcade opening directly onto Piazza del Duomo. Retrieved rank 4 in City Square query."
+    },
+    {
+      "row_id": 48,
+      "pts": 129630,
+      "pts_time": 216.05,
+      "timebase_num": 1,
+      "timebase_den": 600,
+      "timestamp_human": "00:03:36.050",
+      "thumbnail_relpath": "thumbs/48.jpg",
+      "thumbnail_abspath": "LOCAL_PATH_REDACTED",
+      "setting": "Indoor Roastery / Cafe (Starbucks Reserve Roastery Milano)",
+      "activity": "Students posing in front of large industrial copper/green coffee roasting machinery",
+      "visual_clarity_notes": "Indoor commercial roastery with industrial brewing and roasting silos.",
+      "lighting": "Indoor ambient and accent spotlights",
+      "composition_framing": "Medium group shot",
+      "evidence_classification": "VISUALLY_OBSERVED",
+      "confidence": "HIGH",
+      "flags": {
+        "is_dance_studio_strict": false,
+        "is_dance_studio_broad": false,
+        "is_theater_stage_strict": false,
+        "is_theater_stage_broad": false,
+        "is_city_square_strict": false,
+        "is_city_square_broad": false
+      },
+      "owner_alpha_retrieval": {
+        "dance_studio_query_rank": null,
+        "theater_stage_query_rank": null,
+        "city_square_query_rank": 7
+      },
+      "detailed_description": "Interior of Starbucks Reserve Roastery in Piazza Cordusio, Milan. Students posing. Retrieved rank 7 in City Square query (false positive)."
+    },
+    {
+      "row_id": 49,
+      "pts": 132330,
+      "pts_time": 220.55,
+      "timebase_num": 1,
+      "timebase_den": 600,
+      "timestamp_human": "00:03:40.550",
+      "thumbnail_relpath": "thumbs/49.jpg",
+      "thumbnail_abspath": "LOCAL_PATH_REDACTED",
+      "setting": "Theater Lobby / Foyer",
+      "activity": "Audience and students waiting in theater lobby, viewing show posters on wall",
+      "visual_clarity_notes": "Prominent promotional posters on wall: 'ROBERTO BOLLE and FRIENDS' featuring a leaping ballet dancer.",
+      "lighting": "Warm indoor foyer lighting",
+      "composition_framing": "Medium shot of theater lobby posters and visitors below",
+      "evidence_classification": "VISUALLY_OBSERVED",
+      "confidence": "HIGH",
+      "flags": {
+        "is_dance_studio_strict": false,
+        "is_dance_studio_broad": false,
+        "is_theater_stage_strict": false,
+        "is_theater_stage_broad": true,
+        "is_city_square_strict": false,
+        "is_city_square_broad": false
+      },
+      "owner_alpha_retrieval": {
+        "dance_studio_query_rank": null,
+        "theater_stage_query_rank": null,
+        "city_square_query_rank": null
+      },
+      "detailed_description": "Theater entrance foyer / box office area displaying ballet performance posters (Roberto Bolle). Contextually theater-related; contains dancer graphic on poster."
+    },
+    {
+      "row_id": 50,
+      "pts": 135030,
+      "pts_time": 225.05,
+      "timebase_num": 1,
+      "timebase_den": 600,
+      "timestamp_human": "00:03:45.050",
+      "thumbnail_relpath": "thumbs/50.jpg",
+      "thumbnail_abspath": "LOCAL_PATH_REDACTED",
+      "setting": "Theater Stage & Auditorium",
+      "activity": "Stage performance setting in dark auditorium looking at illuminated proscenium stage",
+      "visual_clarity_notes": "High contrast low-light view: auditorium in near-total darkness, bright white stage opening in lower-center.",
+      "lighting": "Bright stage illumination against pitch-black auditorium",
+      "composition_framing": "Distant elevated auditorium view towards stage",
+      "evidence_classification": "VISUALLY_OBSERVED",
+      "confidence": "HIGH",
+      "flags": {
+        "is_dance_studio_strict": false,
+        "is_dance_studio_broad": false,
+        "is_theater_stage_strict": true,
+        "is_theater_stage_broad": true,
+        "is_city_square_strict": false,
+        "is_city_square_broad": false
+      },
+      "owner_alpha_retrieval": {
+        "dance_studio_query_rank": null,
+        "theater_stage_query_rank": null,
+        "city_square_query_rank": null
+      },
+      "detailed_description": "Auditorium view of lit theater stage during performance. True positive for theater stage performance setting."
+    },
+    {
+      "row_id": 51,
+      "pts": 137730,
+      "pts_time": 229.55,
+      "timebase_num": 1,
+      "timebase_den": 600,
+      "timestamp_human": "00:03:49.550",
+      "thumbnail_relpath": "thumbs/51.jpg",
+      "thumbnail_abspath": "LOCAL_PATH_REDACTED",
+      "setting": "Theater Stage & Auditorium",
+      "activity": "Performer dancing on illuminated stage viewed from dark auditorium",
+      "visual_clarity_notes": "Performer silhouette/figure visible on bright stage floor, framed by dark proscenium and auditorium.",
+      "lighting": "Stage spotlight and background wash, dark auditorium",
+      "composition_framing": "Auditorium perspective looking down at illuminated stage",
+      "evidence_classification": "VISUALLY_OBSERVED",
+      "confidence": "HIGH",
+      "flags": {
+        "is_dance_studio_strict": false,
+        "is_dance_studio_broad": false,
+        "is_theater_stage_strict": true,
+        "is_theater_stage_broad": true,
+        "is_city_square_strict": false,
+        "is_city_square_broad": false
+      },
+      "owner_alpha_retrieval": {
+        "dance_studio_query_rank": null,
+        "theater_stage_query_rank": null,
+        "city_square_query_rank": null
+      },
+      "detailed_description": "Dancer performing on illuminated theater stage. Missed completely by SigLIP2 Base in top-10 for Theater Stage query."
+    },
+    {
+      "row_id": 52,
+      "pts": 140430,
+      "pts_time": 234.05,
+      "timebase_num": 1,
+      "timebase_den": 600,
+      "timestamp_human": "00:03:54.050",
+      "thumbnail_relpath": "thumbs/52.jpg",
+      "thumbnail_abspath": "LOCAL_PATH_REDACTED",
+      "setting": "Theater Stage & Auditorium",
+      "activity": "Performer in costume dancing on illuminated stage under spotlight",
+      "visual_clarity_notes": "Brightly illuminated stage floor with solitary dancer, surrounded by dark auditorium frame.",
+      "lighting": "High-contrast stage spotlighting, dark hall",
+      "composition_framing": "Auditorium perspective towards stage",
+      "evidence_classification": "VISUALLY_OBSERVED",
+      "confidence": "HIGH",
+      "flags": {
+        "is_dance_studio_strict": false,
+        "is_dance_studio_broad": false,
+        "is_theater_stage_strict": true,
+        "is_theater_stage_broad": true,
+        "is_city_square_strict": false,
+        "is_city_square_broad": false
+      },
+      "owner_alpha_retrieval": {
+        "dance_studio_query_rank": null,
+        "theater_stage_query_rank": null,
+        "city_square_query_rank": null
+      },
+      "detailed_description": "Live ballet/dance performance on theater stage. Undeniable true positive missed in alpha test."
+    },
+    {
+      "row_id": 53,
+      "pts": 143130,
+      "pts_time": 238.55,
+      "timebase_num": 1,
+      "timebase_den": 600,
+      "timestamp_human": "00:03:58.550",
+      "thumbnail_relpath": "thumbs/53.jpg",
+      "thumbnail_abspath": "LOCAL_PATH_REDACTED",
+      "setting": "Theater Stage & Auditorium",
+      "activity": "Dancer in motion on brightly lit theater stage",
+      "visual_clarity_notes": "Illuminated stage proscenium with dancer, dark auditorium surround.",
+      "lighting": "Stage performance lighting",
+      "composition_framing": "Auditorium view",
+      "evidence_classification": "VISUALLY_OBSERVED",
+      "confidence": "HIGH",
+      "flags": {
+        "is_dance_studio_strict": false,
+        "is_dance_studio_broad": false,
+        "is_theater_stage_strict": true,
+        "is_theater_stage_broad": true,
+        "is_city_square_strict": false,
+        "is_city_square_broad": false
+      },
+      "owner_alpha_retrieval": {
+        "dance_studio_query_rank": null,
+        "theater_stage_query_rank": null,
+        "city_square_query_rank": null
+      },
+      "detailed_description": "Performer dancing on stage. True positive for theater stage performance."
+    },
+    {
+      "row_id": 54,
+      "pts": 145830,
+      "pts_time": 243.05,
+      "timebase_num": 1,
+      "timebase_den": 600,
+      "timestamp_human": "00:04:03.050",
+      "thumbnail_relpath": "thumbs/54.jpg",
+      "thumbnail_abspath": "LOCAL_PATH_REDACTED",
+      "setting": "Theater Stage & Auditorium",
+      "activity": "Performer dancing on illuminated stage",
+      "visual_clarity_notes": "Performer figure on lit stage, dark auditorium framing.",
+      "lighting": "Stage spotlighting",
+      "composition_framing": "Auditorium perspective",
+      "evidence_classification": "VISUALLY_OBSERVED",
+      "confidence": "HIGH",
+      "flags": {
+        "is_dance_studio_strict": false,
+        "is_dance_studio_broad": false,
+        "is_theater_stage_strict": true,
+        "is_theater_stage_broad": true,
+        "is_city_square_strict": false,
+        "is_city_square_broad": false
+      },
+      "owner_alpha_retrieval": {
+        "dance_studio_query_rank": null,
+        "theater_stage_query_rank": null,
+        "city_square_query_rank": null
+      },
+      "detailed_description": "Stage performance in progress on theater stage."
+    },
+    {
+      "row_id": 55,
+      "pts": 148530,
+      "pts_time": 247.55,
+      "timebase_num": 1,
+      "timebase_den": 600,
+      "timestamp_human": "00:04:07.550",
+      "thumbnail_relpath": "thumbs/55.jpg",
+      "thumbnail_abspath": "LOCAL_PATH_REDACTED",
+      "setting": "Theater Stage & Auditorium",
+      "activity": "Performer in motion on lit stage",
+      "visual_clarity_notes": "Lit stage proscenium opening with dancer, dark hall.",
+      "lighting": "Stage lighting",
+      "composition_framing": "Auditorium perspective",
+      "evidence_classification": "VISUALLY_OBSERVED",
+      "confidence": "HIGH",
+      "flags": {
+        "is_dance_studio_strict": false,
+        "is_dance_studio_broad": false,
+        "is_theater_stage_strict": true,
+        "is_theater_stage_broad": true,
+        "is_city_square_strict": false,
+        "is_city_square_broad": false
+      },
+      "owner_alpha_retrieval": {
+        "dance_studio_query_rank": null,
+        "theater_stage_query_rank": null,
+        "city_square_query_rank": null
+      },
+      "detailed_description": "Ballet dancer on theater stage. True positive missed in alpha test."
+    },
+    {
+      "row_id": 56,
+      "pts": 151230,
+      "pts_time": 252.05,
+      "timebase_num": 1,
+      "timebase_den": 600,
+      "timestamp_human": "00:04:12.050",
+      "thumbnail_relpath": "thumbs/56.jpg",
+      "thumbnail_abspath": "LOCAL_PATH_REDACTED",
+      "setting": "Theater Stage & Auditorium",
+      "activity": "Performer dancing under bright stage lighting on proscenium stage",
+      "visual_clarity_notes": "Bright stage floor with dancer in center, dark auditorium foreground.",
+      "lighting": "Bright stage lighting",
+      "composition_framing": "Auditorium perspective",
+      "evidence_classification": "VISUALLY_OBSERVED",
+      "confidence": "HIGH",
+      "flags": {
+        "is_dance_studio_strict": false,
+        "is_dance_studio_broad": false,
+        "is_theater_stage_strict": true,
+        "is_theater_stage_broad": true,
+        "is_city_square_strict": false,
+        "is_city_square_broad": false
+      },
+      "owner_alpha_retrieval": {
+        "dance_studio_query_rank": null,
+        "theater_stage_query_rank": null,
+        "city_square_query_rank": null
+      },
+      "detailed_description": "Performer on theater stage during live show."
+    },
+    {
+      "row_id": 57,
+      "pts": 153930,
+      "pts_time": 256.55,
+      "timebase_num": 1,
+      "timebase_den": 600,
+      "timestamp_human": "00:04:16.550",
+      "thumbnail_relpath": "thumbs/57.jpg",
+      "thumbnail_abspath": "LOCAL_PATH_REDACTED",
+      "setting": "Theater Stage & Auditorium",
+      "activity": "Performer on illuminated stage",
+      "visual_clarity_notes": "Bright stage opening with dancer figure, dark auditorium.",
+      "lighting": "Stage lighting",
+      "composition_framing": "Auditorium perspective",
+      "evidence_classification": "VISUALLY_OBSERVED",
+      "confidence": "HIGH",
+      "flags": {
+        "is_dance_studio_strict": false,
+        "is_dance_studio_broad": false,
+        "is_theater_stage_strict": true,
+        "is_theater_stage_broad": true,
+        "is_city_square_strict": false,
+        "is_city_square_broad": false
+      },
+      "owner_alpha_retrieval": {
+        "dance_studio_query_rank": null,
+        "theater_stage_query_rank": null,
+        "city_square_query_rank": null
+      },
+      "detailed_description": "Live stage performance on theater stage."
+    },
+    {
+      "row_id": 58,
+      "pts": 156630,
+      "pts_time": 261.05,
+      "timebase_num": 1,
+      "timebase_den": 600,
+      "timestamp_human": "00:04:21.050",
+      "thumbnail_relpath": "thumbs/58.jpg",
+      "thumbnail_abspath": "LOCAL_PATH_REDACTED",
+      "setting": "Theater Auditorium / Balcony Box View",
+      "activity": "Audience view of dark theater interior with wood partitions and balcony boxes",
+      "visual_clarity_notes": "Angled view showing wood-paneled balcony boxes, acoustic screens, and seating in low ambient light.",
+      "lighting": "Low ambient theater interior lighting",
+      "composition_framing": "Angled balcony box perspective",
+      "evidence_classification": "VISUALLY_OBSERVED",
+      "confidence": "HIGH",
+      "flags": {
+        "is_dance_studio_strict": false,
+        "is_dance_studio_broad": false,
+        "is_theater_stage_strict": false,
+        "is_theater_stage_broad": true,
+        "is_city_square_strict": false,
+        "is_city_square_broad": false
+      },
+      "owner_alpha_retrieval": {
+        "dance_studio_query_rank": null,
+        "theater_stage_query_rank": null,
+        "city_square_query_rank": null
+      },
+      "detailed_description": "Theater auditorium interior showing ornate wooden balcony boxes and acoustic paneling. Setting is theater auditorium, not active stage performance."
+    }
+  ]
+}

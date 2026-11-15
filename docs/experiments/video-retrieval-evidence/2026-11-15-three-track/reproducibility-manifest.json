@@ -1,0 +1,17 @@
+{
+  "run_id": "83d78495c6b435e5045619f2b7266b50555892a502666d0574154976ca1deeee",
+  "study_type": "exploratory-single-video-three-track-diagnostic",
+  "query_count": 54,
+  "predeclared_query_matrix": "evidence/query-matrix-predeclared.json",
+  "query_results_csv": "evidence/query-results.csv",
+  "query_results_json_chunks": "evidence/query-results-01.json through query-results-09.json; six query records per chunk",
+  "frame_label_manifest": "07_FRAME_LABELS_59.json",
+  "model": "google/siglip2-base-patch16-224",
+  "weights_sha256_reported_by_source": "612923381c76ec5a9bed335d1c48827e3f2e506ac31b044b63b2031fadee6a0b",
+  "generation_id": "83d78495c6b435e5045619f2b7266b50555892a502666d0574154976ca1deeee",
+  "source_zip_sha256": "96956ceab4c233f2a6d4698724cb6d0724683d7587e2db1cddf7b3391e94f88a",
+  "query_freeze_and_metrics_audit": "SOURCE_REPORTED_NOT_INDEPENDENTLY_REPRODUCED_HERE",
+  "source_video_identity": "pseudonymized; local absolute path and source digest redacted",
+  "visual_artifacts": "NOT_PUBLISHED_PRIVACY_OR_RIGHTS",
+  "provider_calls_or_downloads_by_this_import": 0
+}

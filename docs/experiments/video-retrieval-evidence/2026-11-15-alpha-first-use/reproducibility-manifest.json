@@ -1,0 +1,13 @@
+{
+  "run_id": "VIP_Alpha_Test_20261115_010423_597402",
+  "study_type": "owner-first-use-single-video-evaluation",
+  "queries": 3,
+  "model": "google/siglip2-base-patch16-224",
+  "tested_code_sha": "addb7aa78ceb0a20582af286ef8824ca6022b20a",
+  "alpha_branch": "alpha/siglip2-base-single-video-20261114",
+  "alpha_documentation_head": "e9f793c97dd8cfb3a82587624441e5d4aba57ae1",
+  "source_zip_sha256": "aefe518b4af6739d5e9e4ec9feeab158a703fc7beb669070cd0373ecef46c89a",
+  "evidence_class": "owner_evaluation_with_source_artifacts",
+  "independent_technical_verification_by_this_import": "NOT_OBSERVED",
+  "visual_artifacts": "NOT_PUBLISHED_PRIVACY_OR_RIGHTS"
+}
