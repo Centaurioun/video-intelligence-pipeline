@@ -81,7 +81,7 @@ PYTHONPATH=src:experiments python -m vip_fvs.cli query-multi \
 - Final `tests/vip_fvs`: **1,547 passed, 1 xfailed**.
 - Final `experiments/persistent_local_index/tests`: **314 passed, 10 skipped, 6 failed**, with the six failures classified above and reproduced against clean main.
 - Final feature-worktree workspace verifier: **PASS**, one expected skip / `NOT_OBSERVED` for absent external reference-pack source map; high-confidence tracked-file secret scan: **PASS**; independent static review: **no findings** (reviewer did not rerun tests because pytest was unavailable in their review worktree).
-- Hosted GitHub checks for code candidate `a00df95e37d343036ff15b574fc9eba5fad4cb83`: **8 applicable jobs passed**, canonical-history skipped; CodeScene all **3 quality gates passed**. These checks will be repeated after the receipt update.
+- After the receipt update, hosted GitHub checks on the then-current branch head: **8 applicable jobs passed**, canonical-history skipped; CodeScene all **3 quality gates passed**. The receipt update changed no code; the code reviewed and tested is the same candidate described above.
 
 Workspace verifier in `--feature-worktree` mode: **PASS**, 1 expected skip / `NOT_OBSERVED` (external reference-pack source map is absent in this isolated worktree). Changed-file secret pattern scan and `git diff --check`: **PASS**.
 
