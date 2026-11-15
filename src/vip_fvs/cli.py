@@ -1545,8 +1545,9 @@ def _index_command_succeeded(summary: Mapping[str, Any]) -> bool:
     )
 
 
-def _handle_product_command(args: Any, synthetic_preflight: Any, admission_bindings: Any) -> int:
-    # Validate query semantics before runtime construction or index access.
+def _prepare_product_command(
+    args: Any, synthetic_preflight: Any, admission_bindings: Any,
+) -> tuple[Any, bool]:
     envelope = _query_envelope(args) if args.command not in {"index-local", "index-multi"} else None
     is_index = args.command in {"index-local", "index-multi"}
     if is_index:
@@ -1554,6 +1555,21 @@ def _handle_product_command(args: Any, synthetic_preflight: Any, admission_bindi
             _require_index_command_admission(args, synthetic_preflight, admission_bindings)
         elif not args.fake_embedder or synthetic_preflight is None:
             raise CorpusAdmissionError("CORPUS_SEPARATION_DECLARATION_INVALID")
+    return envelope, is_index
+
+
+def _emit_product_result(result: Any, runtime: Any, *, is_index: bool) -> int:
+    if not isinstance(result, Mapping):
+        raise ValueError("INDEX_LOCAL_INVALID_SUMMARY_SHAPE")
+    summary = dict(result)
+    summary["runtime_mode"] = "fake" if runtime.fake else "real"
+    print(json.dumps(summary, sort_keys=True, separators=(",", ":")))
+    return 0 if not is_index or _index_command_succeeded(summary) else 1
+
+
+def _handle_product_command(args: Any, synthetic_preflight: Any, admission_bindings: Any) -> int:
+    # Validate query semantics before runtime construction or index access.
+    envelope, is_index = _prepare_product_command(args, synthetic_preflight, admission_bindings)
     from .semantic_index import PersistentLocalSemanticIndexEngine
     runtime, owner_authorization = _product_runtime(args, index_operation=is_index)
     engine = PersistentLocalSemanticIndexEngine()
@@ -1565,13 +1581,7 @@ def _handle_product_command(args: Any, synthetic_preflight: Any, admission_bindi
         "query-local": lambda: _query_local_product(args, runtime, envelope, engine),
         "query-multi": lambda: _query_multi_product(args, runtime, envelope, engine),
     }
-    result = handlers[args.command]()
-    if not isinstance(result, Mapping):
-        raise ValueError("INDEX_LOCAL_INVALID_SUMMARY_SHAPE")
-    summary = dict(result)
-    summary["runtime_mode"] = "fake" if runtime.fake else "real"
-    print(json.dumps(summary, sort_keys=True, separators=(",", ":")))
-    return 0 if not is_index or _index_command_succeeded(summary) else 1
+    return _emit_product_result(handlers[args.command](), runtime, is_index=is_index)
 
 
 def _validate_run_inputs(args: Any) -> str | None:
