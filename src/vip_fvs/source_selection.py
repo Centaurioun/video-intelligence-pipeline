@@ -74,17 +74,33 @@ def _check_text(value: object, label: str) -> str:
 
 
 def _validate_text_value(value: str, label: str) -> str:
+    encoded = _encode_utf8(value, label)
+    _check_text_size(encoded, label)
+    _check_text_controls(value, label)
+    _check_literal_path_text(value, label)
+    return value
+
+
+def _encode_utf8(value: str, label: str) -> bytes:
     try:
-        encoded = value.encode("utf-8")
+        return value.encode("utf-8")
     except UnicodeEncodeError as exc:
         raise ValueError(f"{label} must be valid UTF-8") from exc
+
+
+def _check_text_size(encoded: bytes, label: str) -> None:
     if len(encoded) > _MAX_LOCATOR_BYTES:
         raise ValueError(f"{label} exceeds {_MAX_LOCATOR_BYTES} UTF-8 bytes")
+
+
+def _check_text_controls(value: str, label: str) -> None:
     if any(unicodedata.category(char) == "Cc" for char in value):
         raise ValueError(f"{label} contains a control character")
+
+
+def _check_literal_path_text(value: str, label: str) -> None:
     if "\\" in value or "://" in value:
         raise ValueError(f"{label} must be a literal POSIX path, not a URI")
-    return value
 
 
 def _validate_root(root: object) -> str:
@@ -93,12 +109,15 @@ def _validate_root(root: object) -> str:
 
 
 def _validate_absolute_path(value: str, label: str) -> str:
-    if not value.startswith("/") or value.startswith("//") or value == "/":
-        raise ValueError(f"{label} must be a specific absolute local POSIX path")
-    if value != "/" and value.endswith("/"):
-        raise ValueError(f"{label} must use normalized POSIX components")
-    if any(part in {"", ".", ".."} for part in value.split("/")[1:] if value != "/"):
-        raise ValueError(f"{label} must use normalized POSIX components")
+    checks = (
+        (not value.startswith("/"), f"{label} must be a specific absolute local POSIX path"),
+        (value.startswith("//"), f"{label} must be a specific absolute local POSIX path"),
+        (value == "/", f"{label} must be a specific absolute local POSIX path"),
+        (posixpath.normpath(value) != value, f"{label} must use normalized POSIX components"),
+    )
+    for invalid, message in checks:
+        if invalid:
+            raise ValueError(message)
     return value
 
 
@@ -126,14 +145,26 @@ def _body(pairs: tuple[tuple[str, str], ...]) -> dict[str, object]:
 
 
 def _validate_source_pairs(sources: Sequence[tuple[str, str]]) -> tuple[tuple[str, str], ...]:
+    _require_ordered_sources(sources)
+    _require_source_count(sources)
+    pairs = tuple(_validate_source_pair(pair) for pair in sources)
+    _require_unique_source_pairs(pairs)
+    return pairs
+
+
+def _require_ordered_sources(sources: object) -> None:
     if not isinstance(sources, Sequence) or isinstance(sources, (str, bytes)):
         raise ValueError("sources must be an ordered sequence of root/relative pairs")
+
+
+def _require_source_count(sources: Sequence[tuple[str, str]]) -> None:
     if not sources or len(sources) > _MAX_ENTRIES:
         raise ValueError(f"sources must contain between 1 and {_MAX_ENTRIES} entries")
-    pairs = tuple(_validate_source_pair(pair) for pair in sources)
+
+
+def _require_unique_source_pairs(pairs: tuple[tuple[str, str], ...]) -> None:
     if len(set(pairs)) != len(pairs):
         raise ValueError("duplicate root/relative source pair")
-    return pairs
 
 
 def _validate_source_pair(pair: object) -> tuple[str, str]:
@@ -183,12 +214,17 @@ def _paths_overlap(first: str, second: str) -> bool:
 
 
 def _require_output_capabilities() -> None:
-    if not all(callable(getattr(os, name, None)) for name in ("open", "mkdir", "link", "unlink")):
-        raise RuntimeError("safe output publication is unavailable")
-    if not hasattr(os, "O_NOFOLLOW") or not hasattr(os, "O_DIRECTORY"):
-        raise RuntimeError("safe no-follow output publication is unavailable")
-    if not callable(getattr(os, "geteuid", None)):
-        raise RuntimeError("safe descriptor-relative output publication is unavailable")
+    checks = (
+        (all(callable(getattr(os, name, None)) for name in ("open", "mkdir", "link", "unlink")),
+         "safe output publication is unavailable"),
+        (hasattr(os, "O_NOFOLLOW") and hasattr(os, "O_DIRECTORY"),
+         "safe no-follow output publication is unavailable"),
+        (callable(getattr(os, "geteuid", None)),
+         "safe descriptor-relative output publication is unavailable"),
+    )
+    for supported, message in checks:
+        if not supported:
+            raise RuntimeError(message)
 
 
 def _open_output_directory(parent_fd: int, component: str, flags: int) -> int:
