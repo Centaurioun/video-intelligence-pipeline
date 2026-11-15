@@ -2,8 +2,6 @@ from __future__ import annotations
 
 import json
 import os
-import builtins
-import glob
 from pathlib import Path
 import subprocess
 import sys
@@ -26,53 +24,14 @@ def test_source_select_parser_keeps_repeated_literal_pairs_in_order():
     assert args.source == [[root, "a.mp4"], [root, "nested/b.mp4"], ["/missing/other-root", "c.mp4"]]
 
 
-def _guard_source_io(monkeypatch, sources):
-    path_type = type(Path("/"))
-    roots = {root for root, _ in sources}
-
-    def is_source(path):
-        value = os.fsdecode(os.fspath(path))
-        return any(value == root or value.startswith(root.rstrip("/") + "/") for root in roots)
-
-    for name in ("stat", "exists", "is_file", "resolve", "open", "read_bytes", "glob", "rglob"):
-        original = getattr(path_type, name)
-
-        def guarded(self, *args, _original=original, _name=name, **kwargs):
-            if is_source(self):
-                raise AssertionError(f"source {_name} forbidden for {self}")
-            return _original(self, *args, **kwargs)
-
-        monkeypatch.setattr(path_type, name, guarded)
-    for module, name in (
-        (os, "stat"), (os, "lstat"), (os, "open"), (os, "scandir"), (os, "listdir"),
-        (builtins, "open"), (glob, "glob"), (glob, "iglob"),
-    ):
-        original = getattr(module, name)
-
-        def guarded(path, *args, _original=original, _name=name, **kwargs):
-            if is_source(path):
-                raise AssertionError(f"source {_name} forbidden for {path}")
-            return _original(path, *args, **kwargs)
-
-        monkeypatch.setattr(module, name, guarded)
-    original_realpath = os.path.realpath
-
-    def guarded_realpath(path, *args, **kwargs):
-        if is_source(path):
-            raise AssertionError(f"source realpath forbidden for {path}")
-        return original_realpath(path, *args, **kwargs)
-
-    monkeypatch.setattr(os.path, "realpath", guarded_realpath)
-
-
 def test_source_select_skips_admission_preflight_and_never_inspects_sources(
-    monkeypatch, capsys, tmp_path,
+    monkeypatch, capsys, tmp_path, guard_selected_source_io,
 ):
     import vip_fvs.cli as cli
 
     sources = (("/missing/shared-root", "a.mp4"), ("/missing/shared-root", "nested/b.mp4"))
     output = tmp_path / "proposals" / "proposal.json"
-    _guard_source_io(monkeypatch, sources)
+    guard_selected_source_io(monkeypatch, sources)
 
     def forbidden_preflight(_args):
         pytest.fail("source-select must not load synthetic or source admission evidence")

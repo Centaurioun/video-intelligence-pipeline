@@ -83,12 +83,16 @@ def _check_text(value: object, label: str) -> str:
 
 def _validate_root(root: object) -> str:
     value = _check_text(root, "root")
+    return _validate_absolute_path(value, "root")
+
+
+def _validate_absolute_path(value: str, label: str) -> str:
     if not value.startswith("/") or value.startswith("//") or value == "/":
-        raise ValueError("root must be a specific absolute local POSIX path")
+        raise ValueError(f"{label} must be a specific absolute local POSIX path")
     if value != "/" and value.endswith("/"):
-        raise ValueError("root must use normalized POSIX components")
+        raise ValueError(f"{label} must use normalized POSIX components")
     if any(part in {"", ".", ".."} for part in value.split("/")[1:] if value != "/"):
-        raise ValueError("root must use normalized POSIX components")
+        raise ValueError(f"{label} must use normalized POSIX components")
     return value
 
 
@@ -149,25 +153,23 @@ def build_selection_proposal(sources: Sequence[tuple[str, str]]) -> SelectionPro
 
 def _validate_output_destination(destination: str | os.PathLike[str], proposal: SelectionProposal) -> Path:
     text = _check_text(os.fspath(destination), "output destination")
-    if not text.startswith("/") or text == "/":
-        raise ValueError("output destination must be an absolute local path")
-    if text != "/" and text.endswith("/"):
-        raise ValueError("output destination must use normalized POSIX components")
-    if any(part in {"", ".", ".."} for part in text.split("/")[1:] if text != "/"):
-        raise ValueError("output destination must use normalized POSIX components")
+    _validate_absolute_path(text, "output destination")
     target = Path(text)
     target_lexical = posixpath.normpath(text)
-    for entry in proposal.entries:
-        root = posixpath.normpath(entry.root)
-        source = posixpath.normpath(posixpath.join(entry.root, entry.relative_locator))
-        if (target_lexical == source or target_lexical == root
-                or target_lexical.startswith(root.rstrip("/") + "/")
-                or root.startswith(target_lexical.rstrip("/") + "/")):
-            raise ValueError("output destination and selected source roots must be lexically disjoint")
+    if any(_paths_overlap(target_lexical, posixpath.normpath(entry.root)) for entry in proposal.entries):
+        raise ValueError("output destination and selected source roots must be lexically disjoint")
     return target
 
 
-def _open_output_parent(target: Path) -> int:
+def _paths_overlap(first: str, second: str) -> bool:
+    return (
+        first == second
+        or first.startswith(second.rstrip("/") + "/")
+        or second.startswith(first.rstrip("/") + "/")
+    )
+
+
+def _require_output_capabilities() -> None:
     if not all(callable(getattr(os, name, None)) for name in ("open", "mkdir", "link", "unlink")):
         raise RuntimeError("safe output publication is unavailable")
     if not hasattr(os, "O_NOFOLLOW") or not hasattr(os, "O_DIRECTORY"):
@@ -175,35 +177,49 @@ def _open_output_parent(target: Path) -> int:
     if not callable(getattr(os, "geteuid", None)):
         raise RuntimeError("safe descriptor-relative output publication is unavailable")
 
+
+def _open_output_directory(parent_fd: int, component: str, flags: int) -> int:
+    try:
+        return os.open(component, flags, dir_fd=parent_fd)
+    except FileNotFoundError:
+        try:
+            os.mkdir(component, 0o700, dir_fd=parent_fd)
+        except FileExistsError:
+            pass
+        try:
+            return os.open(component, flags, dir_fd=parent_fd)
+        except OSError as exc:
+            _raise_unsafe_output_parent(exc)
+    except OSError as exc:
+        _raise_unsafe_output_parent(exc)
+
+
+def _raise_unsafe_output_parent(error: OSError) -> None:
+    if error.errno in {errno.ELOOP, errno.ENOTDIR}:
+        raise ValueError("output parent must contain only non-symlink directories") from error
+    raise error
+
+
+def _open_validated_output_directory(parent_fd: int, component: str, flags: int) -> int:
+    child_fd = _open_output_directory(parent_fd, component, flags)
+    try:
+        _validate_output_directory(child_fd)
+    except BaseException:
+        os.close(child_fd)
+        raise
+    return child_fd
+
+
+def _open_output_parent(target: Path) -> int:
+    _require_output_capabilities()
     flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
     parent_fd = os.open("/", flags)
     try:
         _validate_output_directory(parent_fd)
         for component in target.parts[1:-1]:
-            try:
-                child_fd = os.open(component, flags, dir_fd=parent_fd)
-            except FileNotFoundError:
-                try:
-                    os.mkdir(component, 0o700, dir_fd=parent_fd)
-                except FileExistsError:
-                    pass
-                try:
-                    child_fd = os.open(component, flags, dir_fd=parent_fd)
-                except OSError as exc:
-                    if exc.errno in {errno.ELOOP, errno.ENOTDIR}:
-                        raise ValueError("output parent must contain only non-symlink directories") from exc
-                    raise
-            except OSError as exc:
-                if exc.errno in {errno.ELOOP, errno.ENOTDIR}:
-                    raise ValueError("output parent must contain only non-symlink directories") from exc
-                raise
-            try:
-                _validate_output_directory(child_fd)
-            except BaseException:
-                os.close(child_fd)
-                raise
-            os.close(parent_fd)
-            parent_fd = child_fd
+            child_fd = _open_validated_output_directory(parent_fd, component, flags)
+            previous_fd, parent_fd = parent_fd, child_fd
+            os.close(previous_fd)
         return parent_fd
     except BaseException:
         os.close(parent_fd)
@@ -218,8 +234,7 @@ def _validate_output_directory(directory_fd: int) -> None:
         raise ValueError("output parent must be private or sticky-protected")
 
 
-def save_selection_proposal(proposal: SelectionProposal, destination: str | os.PathLike[str]) -> None:
-    """Atomically publish a private proposal file without overwriting output."""
+def _proposal_payload(proposal: SelectionProposal) -> bytes:
     if type(proposal) is not SelectionProposal:
         raise TypeError("proposal must be a SelectionProposal")
     if not isinstance(proposal.entries, tuple) or any(type(entry) is not SelectionEntry for entry in proposal.entries):
@@ -229,47 +244,80 @@ def save_selection_proposal(proposal: SelectionProposal, destination: str | os.P
     )
     if verified != proposal:
         raise ValueError("proposal identity or digest mismatch")
-    target = _validate_output_destination(destination, proposal)
     payload = proposal.to_bytes()
     if len(payload) > _MAX_DOCUMENT_BYTES:
         raise ValueError(f"serialized proposal exceeds {_MAX_DOCUMENT_BYTES} bytes")
-    parent_fd = _open_output_parent(target)
-    temporary_name = ""
-    created_temp = False
+    return payload
+
+
+def _reserve_private_temp(parent_fd: int, target_name: str) -> tuple[str, int]:
+    for _ in range(16):
+        temporary_name = f".{target_name}.{secrets.token_hex(16)}.tmp"
+        try:
+            descriptor = os.open(
+                temporary_name,
+                os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW,
+                0o600,
+                dir_fd=parent_fd,
+            )
+            return temporary_name, descriptor
+        except FileExistsError:
+            continue
+    raise FileExistsError("could not reserve a private proposal temp file")
+
+
+def _unlink_private_temp(parent_fd: int, temporary_name: str) -> None:
     try:
-        for _ in range(16):
-            temporary_name = f".{target.name}.{secrets.token_hex(16)}.tmp"
-            try:
-                descriptor = os.open(
-                    temporary_name,
-                    os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW,
-                    0o600,
-                    dir_fd=parent_fd,
-                )
-                created_temp = True
-                break
-            except FileExistsError:
-                continue
-        else:
-            raise FileExistsError("could not reserve a private proposal temp file")
-        with os.fdopen(descriptor, "wb") as stream:
+        os.unlink(temporary_name, dir_fd=parent_fd)
+    except FileNotFoundError:
+        pass
+
+
+def _write_private_temp(parent_fd: int, target_name: str, payload: bytes) -> str:
+    temporary_name, descriptor = _reserve_private_temp(parent_fd, target_name)
+    try:
+        stream = os.fdopen(descriptor, "wb")
+    except BaseException:
+        try:
+            os.close(descriptor)
+        except OSError:
+            pass
+        _unlink_private_temp(parent_fd, temporary_name)
+        raise
+    try:
+        with stream:
             stream.write(payload)
             stream.flush()
             os.fsync(stream.fileno())
-        os.link(
-            temporary_name,
-            target.name,
-            src_dir_fd=parent_fd,
-            dst_dir_fd=parent_fd,
-            follow_symlinks=False,
-        )
+    except BaseException:
+        _unlink_private_temp(parent_fd, temporary_name)
+        raise
+    return temporary_name
+
+
+def _publish_exclusive(parent_fd: int, temporary_name: str, target_name: str) -> None:
+    os.link(temporary_name, target_name, src_dir_fd=parent_fd, dst_dir_fd=parent_fd, follow_symlinks=False)
+
+
+def _close_output_parent(parent_fd: int, temporary_name: str) -> None:
+    try:
+        if temporary_name:
+            _unlink_private_temp(parent_fd, temporary_name)
     finally:
-        if created_temp:
-            try:
-                os.unlink(temporary_name, dir_fd=parent_fd)
-            except FileNotFoundError:
-                pass
         os.close(parent_fd)
+
+
+def save_selection_proposal(proposal: SelectionProposal, destination: str | os.PathLike[str]) -> None:
+    """Atomically publish a private proposal file without overwriting output."""
+    payload = _proposal_payload(proposal)
+    target = _validate_output_destination(destination, proposal)
+    parent_fd = _open_output_parent(target)
+    temporary_name = ""
+    try:
+        temporary_name = _write_private_temp(parent_fd, target.name, payload)
+        _publish_exclusive(parent_fd, temporary_name, target.name)
+    finally:
+        _close_output_parent(parent_fd, temporary_name)
 
 
 def _unique_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
@@ -281,8 +329,7 @@ def _unique_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
     return result
 
 
-def load_selection_proposal(source: str | os.PathLike[str]) -> SelectionProposal:
-    """Read and strictly verify only an explicitly named proposal artifact."""
+def _read_proposal_document(source: str | os.PathLike[str]) -> tuple[dict[str, Any], bytes]:
     with Path(source).open("rb") as stream:
         raw = stream.read(_MAX_DOCUMENT_BYTES + 1)
     if len(raw) > _MAX_DOCUMENT_BYTES:
@@ -293,6 +340,10 @@ def load_selection_proposal(source: str | os.PathLike[str]) -> SelectionProposal
         raise ValueError("invalid proposal JSON") from exc
     if not isinstance(document, dict) or set(document) != set(_PROPOSAL_KEYS):
         raise ValueError("invalid proposal schema")
+    return document, raw
+
+
+def _proposal_pairs(document: dict[str, Any]) -> list[tuple[str, str]]:
     entries = document.get("entries")
     if not isinstance(entries, list):
         raise ValueError("invalid proposal entries")
@@ -301,6 +352,13 @@ def load_selection_proposal(source: str | os.PathLike[str]) -> SelectionProposal
         if not isinstance(entry, dict) or set(entry) != set((*_ENTRY_KEYS, "proposal_occurrence_id")):
             raise ValueError("invalid proposal entry schema")
         pairs.append((entry.get("root"), entry.get("relative_locator")))
+    return pairs
+
+
+def load_selection_proposal(source: str | os.PathLike[str]) -> SelectionProposal:
+    """Read and strictly verify only an explicitly named proposal artifact."""
+    document, raw = _read_proposal_document(source)
+    pairs = _proposal_pairs(document)
     proposal = build_selection_proposal(pairs)
     if proposal.to_bytes() != raw or proposal.to_dict() != document:
         raise ValueError("proposal canonical bytes, digest, or identity mismatch")

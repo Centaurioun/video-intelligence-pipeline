@@ -1,9 +1,7 @@
 from __future__ import annotations
 
 import importlib
-import builtins
 from dataclasses import replace
-import glob
 import json
 import os
 from pathlib import Path
@@ -27,50 +25,13 @@ def _sources(root: str, *, third_root: str | None = None):
     )
 
 
-def _guard_source_inspection(monkeypatch, sources):
-    path_type = type(Path("/"))
-    roots = {root for root, _ in sources}
-
-    def forbidden(path):
-        value = os.fsdecode(os.fspath(path))
-        return any(value == root or value.startswith(root.rstrip("/") + "/") for root in roots)
-
-    for name in ("stat", "exists", "is_file", "resolve", "open", "read_bytes", "glob", "rglob"):
-        original = getattr(path_type, name)
-
-        def guarded(self, *args, _original=original, _name=name, **kwargs):
-            if forbidden(self):
-                raise AssertionError(f"source {_name} forbidden for {self}")
-            return _original(self, *args, **kwargs)
-
-        monkeypatch.setattr(path_type, name, guarded)
-    for module, name in (
-        (os, "stat"), (os, "lstat"), (os, "open"), (os, "scandir"), (os, "listdir"),
-        (builtins, "open"), (glob, "glob"), (glob, "iglob"),
-    ):
-        original = getattr(module, name)
-
-        def guarded(path, *args, _original=original, _name=name, **kwargs):
-            if forbidden(path):
-                raise AssertionError(f"source {_name} forbidden for {path}")
-            return _original(path, *args, **kwargs)
-
-        monkeypatch.setattr(module, name, guarded)
-    original_realpath = os.path.realpath
-
-    def guarded_realpath(path, *args, **kwargs):
-        if forbidden(path):
-            raise AssertionError(f"source realpath forbidden for {path}")
-        return original_realpath(path, *args, **kwargs)
-
-    monkeypatch.setattr(os.path, "realpath", guarded_realpath)
-
-
-def test_proposal_is_deterministic_ordered_and_allows_repeated_roots(monkeypatch, tmp_path):
+def test_proposal_is_deterministic_ordered_and_allows_repeated_roots(
+    monkeypatch, tmp_path, guard_selected_source_io,
+):
     api = _api()
     root = str(tmp_path / "not-created")
     sources = _sources(root, third_root=str(tmp_path / "also-not-created"))
-    _guard_source_inspection(monkeypatch, sources)
+    guard_selected_source_io(monkeypatch, sources)
 
     first = api.build_selection_proposal(sources)
     second = api.build_selection_proposal(sources)
@@ -129,10 +90,12 @@ def test_collection_and_locator_bounds_are_enforced(tmp_path):
         )
 
 
-def test_symlink_sensitive_names_are_preserved_without_target_checks(monkeypatch, tmp_path):
+def test_symlink_sensitive_names_are_preserved_without_target_checks(
+    monkeypatch, tmp_path, guard_selected_source_io,
+):
     api = _api()
     sources = ((str(tmp_path / "possible-symlink-root"), "link/to/video.mp4"),)
-    _guard_source_inspection(monkeypatch, sources)
+    guard_selected_source_io(monkeypatch, sources)
 
     proposal = api.build_selection_proposal(sources)
 
@@ -205,7 +168,9 @@ def test_save_refuses_a_manually_constructed_invalid_proposal(tmp_path):
     assert not output.exists()
 
 
-def test_save_refuses_symlinked_output_parent_without_touching_selected_root(monkeypatch, tmp_path):
+def test_save_refuses_symlinked_output_parent_without_touching_selected_root(
+    monkeypatch, tmp_path, guard_selected_source_io,
+):
     api = _api()
     source_root = tmp_path / "selected-source-root"
     source_root.mkdir()
@@ -217,7 +182,7 @@ def test_save_refuses_symlinked_output_parent_without_touching_selected_root(mon
     proposal = api.build_selection_proposal(sources)
 
     with monkeypatch.context() as scoped:
-        _guard_source_inspection(scoped, sources)
+        guard_selected_source_io(scoped, sources)
         with pytest.raises((OSError, ValueError), match="symlink|directory|output"):
             api.save_selection_proposal(proposal, output_alias / "proposal.json")
 
@@ -245,6 +210,57 @@ def test_output_capability_is_checked_when_saving(monkeypatch, tmp_path):
 
     with pytest.raises(RuntimeError, match="descriptor-relative"):
         api.save_selection_proposal(proposal, tmp_path / "output" / "proposal.json")
+
+
+def test_temp_stream_failure_closes_descriptor_and_removes_temp(monkeypatch, tmp_path):
+    api = _api()
+    output = tmp_path / "output" / "proposal.json"
+    proposal = api.build_selection_proposal(((str(tmp_path / "source-root"), "clip.mp4"),))
+    output.parent.mkdir()
+    original_fstat = os.fstat
+    temp_descriptors = []
+
+    def fail_fdopen(descriptor, *_args, **_kwargs):
+        temp_descriptors.append(descriptor)
+        raise OSError("injected fdopen failure")
+
+    monkeypatch.setattr(os, "fdopen", fail_fdopen)
+    with pytest.raises(OSError, match="injected fdopen"):
+        api.save_selection_proposal(proposal, output)
+
+    assert temp_descriptors
+    with pytest.raises(OSError):
+        original_fstat(temp_descriptors[0])
+    assert list(output.parent.iterdir()) == []
+
+
+def test_unsafe_output_directory_refusal_closes_all_open_directory_descriptors(monkeypatch, tmp_path):
+    api = _api()
+    proposal = api.build_selection_proposal(((str(tmp_path / "source-root"), "clip.mp4"),))
+    unsafe_parent = tmp_path / "unsafe-output"
+    unsafe_parent.mkdir(mode=0o700)
+    unsafe_parent.chmod(0o777)
+    opened = []
+    closed = []
+    original_open = os.open
+    original_close = os.close
+
+    def track_open(*args, **kwargs):
+        descriptor = original_open(*args, **kwargs)
+        opened.append(descriptor)
+        return descriptor
+
+    def track_close(descriptor):
+        closed.append(descriptor)
+        original_close(descriptor)
+
+    monkeypatch.setattr(os, "open", track_open)
+    monkeypatch.setattr(os, "close", track_close)
+    with pytest.raises(ValueError, match="writable|sticky"):
+        api.save_selection_proposal(proposal, unsafe_parent / "proposal.json")
+
+    assert len(opened) == len(closed)
+    assert list(unsafe_parent.iterdir()) == []
 
 
 def test_proposal_cannot_load_as_authorized_multi_source_manifest(tmp_path):

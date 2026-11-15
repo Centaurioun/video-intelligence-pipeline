@@ -1722,33 +1722,37 @@ def _run_vertical_slice_command(args: Any, synthetic_preflight: Any, admission_b
     return result
 
 
+def _handle_source_select_command(args: Any) -> int:
+    from .source_selection import build_selection_proposal, save_selection_proposal
+
+    try:
+        proposal = build_selection_proposal(args.source)
+        save_selection_proposal(proposal, args.output)
+    except (OSError, TypeError, ValueError, RuntimeError) as exc:
+        print(json.dumps({
+            "command": args.command,
+            "error_code": "SOURCE_SELECTION_FAILED",
+            "error_type": type(exc).__name__,
+            "error": str(exc),
+        }, sort_keys=True))
+        return 1
+    print(json.dumps({
+        "command": args.command,
+        "status": "UNVERIFIED_SELECTION_PROPOSAL",
+        "proposal_id": proposal.proposal_id,
+        "proposal_digest": proposal.proposal_digest,
+        "entry_count": len(proposal.entries),
+        "next_step": "AUTHENTICATED_DISCOVER_AUTHORITY_REQUIRED",
+    }, sort_keys=True, separators=(",", ":")))
+    return 0
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     """Parse ``argv``, dispatch one command, and emit its JSON summary."""
 
     args = _parser().parse_args(argv)
     if args.command == "source-select":
-        from .source_selection import build_selection_proposal, save_selection_proposal
-
-        try:
-            proposal = build_selection_proposal(args.source)
-            save_selection_proposal(proposal, args.output)
-        except (OSError, TypeError, ValueError, RuntimeError) as exc:
-            print(json.dumps({
-                "command": args.command,
-                "error_code": "SOURCE_SELECTION_FAILED",
-                "error_type": type(exc).__name__,
-                "error": str(exc),
-            }, sort_keys=True))
-            return 1
-        print(json.dumps({
-            "command": args.command,
-            "status": "UNVERIFIED_SELECTION_PROPOSAL",
-            "proposal_id": proposal.proposal_id,
-            "proposal_digest": proposal.proposal_digest,
-            "entry_count": len(proposal.entries),
-            "next_step": "AUTHENTICATED_DISCOVER_AUTHORITY_REQUIRED",
-        }, sort_keys=True, separators=(",", ":")))
-        return 0
+        return _handle_source_select_command(args)
     try:
         synthetic_preflight, admission_bindings = _load_cli_synthetic_preflight(args)
         if args.command in {"analyze-local", "prepare-real", "resume-real", "preview-real", "preview-fixture"}:
