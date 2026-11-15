@@ -26,6 +26,8 @@ The Gate-0 policy model distinguishes `DISCOVER` from `PROCESS`; `require_allow(
 
 The helper also accepts caller-supplied or derived logical IDs, uses a synthetic probe, and emits an inventory/custody-shaped record; those behaviors may be suitable for its synthetic fixture seam but do not establish authentic provenance or custody. Do not use it as a real-source operator path until the policy-order defect and provenance issuer boundary are resolved. The `index-multi` synthetic authorization path is not a real-source grant mechanism.
 
+`retrieve_multi_source()` is verified to call the existing read-only `engine.query()` seam without touching source paths or media tools. Its interface does not accept a live policy decision, however. Thus source-media read absence is verified for that function, while authorization to read governed persisted rows/previews after expiry or revocation is **not observed** for a real-source workflow and remains a required policy boundary before such a workflow is enabled.
+
 ## 3. Alternatives and decision
 
 | Option | Assessment | Decision |
