@@ -34,6 +34,32 @@
 - Added a three-video FFmpeg integration test exercising `index-multi` with explicit synthetic admission artifacts, process exit, persistent indexing, and fresh-process queries under a synthetic SigLIP2 Base profile.
 - Made the shared fake-runtime resolver tolerate optional real-model fields absent from the synthetic-only `index-multi` parser; this was exposed by the complete CLI integration path.
 
+## Current local command shape
+
+These are the exact CLI entrypoints exercised by the integration test. They require a canonical manifest, one synthetic attestation and binding per manifest entry, and the same closed fake SigLIP2 Base profile for indexing and query. The manifest and admission artifacts are currently supplied by the existing APIs/test harness; this milestone did not add a manifest-authoring CLI.
+
+```sh
+PYTHONPATH=src:experiments python -m vip_fvs.cli index-multi \
+  --manifest /path/to/canonical-sources.json \
+  --index-root /path/to/local-index \
+  --fake-embedder \
+  --model-profile-json /path/to/synthetic-siglip2-base-profile.json \
+  --synthetic-attestation /path/to/source-1-attestation.json \
+  --synthetic-binding /path/to/source-1-binding.json \
+  --synthetic-attestation /path/to/source-2-attestation.json \
+  --synthetic-binding /path/to/source-2-binding.json \
+  --synthetic-attestation /path/to/source-3-attestation.json \
+  --synthetic-binding /path/to/source-3-binding.json
+# The command exits after indexing; start a new process for query.
+PYTHONPATH=src:experiments python -m vip_fvs.cli query-multi \
+  --manifest /path/to/canonical-sources.json \
+  --index-root /path/to/local-index \
+  --query "describe the visual moment" \
+  --top-k 20 \
+  --fake-embedder \
+  --model-profile-json /path/to/synthetic-siglip2-base-profile.json
+```
+
 ## Verification observed
 
 - Focused multi-source / product CLI / manifest suites: **88 passed**.
