@@ -810,9 +810,7 @@ def _cli_synthetic_output_root(args: Any) -> Path:
     return Path(args.output_root)
 
 
-def _validate_cli_preview_preflight(
-    args: Any, bindings: tuple[AdmissionBinding, ...],
-) -> tuple[str, str]:
+def _load_cli_preview_plan_authorization(args: Any) -> tuple[str, Any, Path]:
     from .real_plan import load_real_plan
 
     artifacts = load_real_plan(Path(args.plan).resolve())
@@ -822,25 +820,49 @@ def _validate_cli_preview_preflight(
     )
     if artifacts.plan.plan_scope != "REAL":
         raise CorpusAdmissionError("CORPUS_SEPARATION_REAL_ADMISSION_FORBIDDEN")
+    return artifacts.plan.digest, authorization, output_root
+
+
+def _validate_cli_preview_binding(
+    args: Any, bindings: tuple[AdmissionBinding, ...], authorization: Any, output_root: Path,
+) -> None:
     if len(bindings) != 1:
         raise CorpusAdmissionError("CORPUS_SEPARATION_DECLARATION_INVALID")
     binding = bindings[0]
-    if (not isinstance(binding.authorization, Mapping)
-            or binding.revision_id != authorization.source_revision_id
-            or binding.source_sha256 != authorization.source_sha256
-            or binding.locator != str(Path(args.source).resolve())
-            or authorization.output_root != output_root
-            or binding.authorization.get("source_revision_id", binding.revision_id) != binding.revision_id
-            or binding.authorization.get("source_sha256", binding.source_sha256) != binding.source_sha256
-            or binding.authorization.get("output_root", str(authorization.output_root)) != str(authorization.output_root)):
+    if not isinstance(binding.authorization, Mapping):
         raise CorpusAdmissionError("CORPUS_SEPARATION_DECLARATION_INVALID")
+    matches_record = (
+        binding.revision_id == authorization.source_revision_id
+        and binding.source_sha256 == authorization.source_sha256
+        and binding.locator == str(Path(args.source).resolve())
+        and authorization.output_root == output_root
+    )
+    matches_authorization = (
+        binding.authorization.get("source_revision_id", binding.revision_id) == binding.revision_id
+        and binding.authorization.get("source_sha256", binding.source_sha256) == binding.source_sha256
+        and binding.authorization.get("output_root", str(authorization.output_root))
+        == str(authorization.output_root)
+    )
+    if not (matches_record and matches_authorization):
+        raise CorpusAdmissionError("CORPUS_SEPARATION_DECLARATION_INVALID")
+
+
+def _validate_cli_preview_authorization_digest(authorization: Any) -> str:
     try:
         authorization_digest = authorization.compute_digest()
     except (AttributeError, TypeError, ValueError) as exc:
         raise CorpusAdmissionError("CORPUS_SEPARATION_DECLARATION_INVALID") from exc
     if authorization.record_digest != authorization_digest:
         raise CorpusAdmissionError("CORPUS_SEPARATION_ATTESTATION_DIGEST_MISMATCH")
-    return artifacts.plan.digest, authorization_digest
+    return authorization_digest
+
+
+def _validate_cli_preview_preflight(
+    args: Any, bindings: tuple[AdmissionBinding, ...],
+) -> tuple[str, str]:
+    plan_digest, authorization, output_root = _load_cli_preview_plan_authorization(args)
+    _validate_cli_preview_binding(args, bindings, authorization, output_root)
+    return plan_digest, _validate_cli_preview_authorization_digest(authorization)
 
 
 def _load_cli_synthetic_preflight(

@@ -67,12 +67,7 @@ def _synthetic_admission_args(manifest, *, tmp_path: Path, repo_root: Path) -> l
     return args
 
 
-def test_three_generated_videos_index_and_query_in_fresh_processes(tmp_path: Path) -> None:
-    ffmpeg = shutil.which("ffmpeg")
-    ffprobe = shutil.which("ffprobe")
-    if not ffmpeg or not ffprobe:
-        pytest.skip("ffmpeg/ffprobe not available")
-
+def _generate_videos(ffmpeg: str, tmp_path: Path) -> list[Path]:
     sources = []
     for name, colour in (("amber", "red"), ("azure", "blue"), ("jade", "green")):
         source = tmp_path / "media" / f"{name}.mp4"
@@ -83,6 +78,79 @@ def test_three_generated_videos_index_and_query_in_fresh_processes(tmp_path: Pat
             "-pix_fmt", "yuv420p", str(source),
         ], check=True, capture_output=True)
         sources.append(source)
+    return sources
+
+
+def _read_generation_geometry(index_root: Path, profile_path: Path):
+    from vip_fvs.cli import _fake_profile_runtime
+
+    runtime = _fake_profile_runtime(str(profile_path))
+    assert runtime.semantic_space.model_identity == "google/siglip2-base-patch16-224"
+    generation = open_or_create_generation(index_root, build_generation_spec(runtime.semantic_space))
+    conn = connect_db(generation)
+    committed_rows, committed_bytes = read_committed_counts(conn)
+    source_rows = conn.execute("SELECT COUNT(*) FROM source_objects WHERE state='COMPLETE'").fetchone()[0]
+    conn.close()
+    assert committed_rows == source_rows == 3
+    assert committed_bytes == committed_rows * runtime.semantic_space.embedding_dim * 4
+    snapshot = {
+        path: (path.stat().st_mtime_ns, hashlib.sha256(path.read_bytes()).hexdigest())
+        for path in (generation.manifest, generation.database, generation.vectors)
+    }
+    return generation, runtime, committed_rows, committed_bytes, snapshot
+
+
+def _query_in_fresh_processes(
+    repo_root: Path, manifest_path: Path, index_root: Path, profile_path: Path,
+) -> list[str]:
+    env = dict(os.environ)
+    env["PYTHONPATH"] = os.pathsep.join((str(repo_root / "src"), str(repo_root / "experiments")))
+    env["PATH"] = "/usr/bin:/bin"
+    outputs = []
+    for _ in range(2):
+        result = subprocess.run([
+            sys.executable, "-m", "vip_fvs.cli", "query-multi",
+            "--manifest", str(manifest_path), "--index-root", str(index_root),
+            "--query", "controlled synthetic query", "--top-k", "100", "--fake-embedder",
+            "--model-profile-json", str(profile_path),
+        ], cwd=repo_root, env=env, capture_output=True, text=True, check=False)
+        assert result.returncode == 0, result.stderr
+        outputs.append(result.stdout)
+    return outputs
+
+
+def _assert_query_evidence(
+    outputs: list[str], manifest, generation, expected_generation_id: str, runtime, committed_rows: int,
+    committed_bytes: int, snapshot, source_digests,
+) -> None:
+    assert outputs[0] == outputs[1]
+    payload = json.loads(outputs[0])
+    candidates = payload["candidates"]
+    assert len(candidates) == committed_rows
+    assert {candidate["revision_id"] for candidate in candidates} == {
+        item.revision_id for item in manifest.entries
+    }
+    assert all(candidate["source_sample_pts"] is not None for candidate in candidates)
+    assert all(candidate["source_timebase_den"] > 0 for candidate in candidates)
+    assert all(candidate["candidate_type"] == "POINT" for candidate in candidates)
+    assert all((generation.root / candidate["thumbnail_path"]).is_file() for candidate in candidates)
+    assert payload["generation_id"] == expected_generation_id
+    assert committed_bytes == generation.vectors.stat().st_size == 3 * runtime.semantic_space.embedding_dim * 4
+    assert snapshot == {
+        path: (path.stat().st_mtime_ns, hashlib.sha256(path.read_bytes()).hexdigest())
+        for path in snapshot
+    }
+    assert all(hashlib.sha256(path.read_bytes()).hexdigest() == digest
+               for path, digest in source_digests.items())
+
+
+def test_three_generated_videos_index_and_query_in_fresh_processes(tmp_path: Path) -> None:
+    ffmpeg = shutil.which("ffmpeg")
+    ffprobe = shutil.which("ffprobe")
+    if not ffmpeg or not ffprobe:
+        pytest.skip("ffmpeg/ffprobe not available")
+
+    sources = _generate_videos(ffmpeg, tmp_path)
 
     entries = tuple(entry(path, f"revision-{index}", path.read_bytes())
                     for index, path in enumerate(sources, 1))
@@ -92,7 +160,6 @@ def test_three_generated_videos_index_and_query_in_fresh_processes(tmp_path: Pat
     profile_path = tmp_path / "siglip2-base-synthetic-profile.json"
     profile_path.write_text(json.dumps(synthetic_siglip2_base_profile()), encoding="utf-8")
     index_root = tmp_path / "index"
-    query = "controlled synthetic query"
     source_digests = {path: hashlib.sha256(path.read_bytes()).hexdigest() for path in sources}
     repo_root = Path(__file__).resolve().parents[3]
     env = dict(os.environ)
@@ -107,48 +174,7 @@ def test_three_generated_videos_index_and_query_in_fresh_processes(tmp_path: Pat
     assert indexed_result.returncode == 0, indexed_result.stderr or indexed_result.stdout
     indexed = json.loads(indexed_result.stdout)
     assert indexed["indexed"] == 3 and indexed["failed"] == 0
-
-    from vip_fvs.cli import _fake_profile_runtime
-    runtime = _fake_profile_runtime(str(profile_path))
-    assert runtime.semantic_space.model_identity == "google/siglip2-base-patch16-224"
-    generation = open_or_create_generation(index_root, build_generation_spec(runtime.semantic_space))
-    conn = connect_db(generation)
-    committed_rows, committed_bytes = read_committed_counts(conn)
-    source_rows = conn.execute("SELECT COUNT(*) FROM source_objects WHERE state='COMPLETE'").fetchone()[0]
-    conn.close()
-    assert committed_rows == source_rows == 3
-    assert committed_bytes == committed_rows * runtime.semantic_space.embedding_dim * 4
-    index_snapshot = {
-        path: (path.stat().st_mtime_ns, hashlib.sha256(path.read_bytes()).hexdigest())
-        for path in (generation.manifest, generation.database, generation.vectors)
-    }
-
-    env["PATH"] = "/usr/bin:/bin"
-    query_outputs = []
-    for _ in range(2):
-        result = subprocess.run([
-            sys.executable, "-m", "vip_fvs.cli", "query-multi",
-            "--manifest", str(manifest_path), "--index-root", str(index_root),
-            "--query", query, "--top-k", "100", "--fake-embedder",
-            "--model-profile-json", str(profile_path),
-        ], cwd=repo_root, env=env, capture_output=True, text=True, check=False)
-        assert result.returncode == 0, result.stderr
-        query_outputs.append(result.stdout)
-    assert query_outputs[0] == query_outputs[1]
-    payload = json.loads(query_outputs[0])
-    candidates = payload["candidates"]
-    assert len(candidates) == committed_rows
-    assert {candidate["revision_id"] for candidate in candidates} == {
-        item.revision_id for item in manifest.entries
-    }
-    assert all(candidate["source_sample_pts"] is not None for candidate in candidates)
-    assert all(candidate["source_timebase_den"] > 0 for candidate in candidates)
-    assert all(candidate["candidate_type"] == "POINT" for candidate in candidates)
-    assert all((generation.root / candidate["thumbnail_path"]).is_file() for candidate in candidates)
-    assert payload["generation_id"] == indexed["generation_id"]
-    assert committed_bytes == generation.vectors.stat().st_size == 3 * runtime.semantic_space.embedding_dim * 4
-    assert index_snapshot == {
-        path: (path.stat().st_mtime_ns, hashlib.sha256(path.read_bytes()).hexdigest())
-        for path in index_snapshot
-    }
-    assert all(hashlib.sha256(path.read_bytes()).hexdigest() == source_digests[path] for path in sources)
+    generation, runtime, rows, vector_bytes, snapshot = _read_generation_geometry(index_root, profile_path)
+    outputs = _query_in_fresh_processes(repo_root, manifest_path, index_root, profile_path)
+    _assert_query_evidence(outputs, manifest, generation, indexed["generation_id"], runtime, rows, vector_bytes,
+                           snapshot, source_digests)
