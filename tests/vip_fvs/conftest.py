@@ -30,15 +30,17 @@ def guard_selected_source_io():
         roots = frozenset(root for root, _ in sources)
         path_type = type(Path("/"))
         path_methods = (
-            "stat", "exists", "is_file", "resolve", "open", "read_bytes", "glob", "rglob", "iterdir",
+            "stat", "lstat", "exists", "is_file", "is_dir", "is_symlink", "resolve",
+            "open", "read_bytes", "glob", "rglob", "iterdir",
         )
+        path_methods += ("readlink",) if hasattr(path_type, "readlink") else ()
         for name in path_methods:
             _guard_path_operation(monkeypatch, path_type, name, roots)
         for target, names in (
-            (os, ("stat", "lstat", "open", "scandir", "listdir", "walk", "fwalk")),
+            (os, ("stat", "lstat", "open", "scandir", "listdir", "walk", "fwalk", "readlink", "access")),
             (builtins, ("open",)),
             (glob, ("glob", "iglob")),
-            (os.path, ("realpath",)),
+            (os.path, ("realpath", "islink", "lexists")),
         ):
             for name in names:
                 if hasattr(target, name):
