@@ -14,7 +14,12 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable, Mapping
 
-from .model_space import PROCESSOR_ASSETS, digest_processor_assets
+from .model_space import (
+    PROCESSOR_ASSETS,
+    SIGLIP2_BASE_PROCESSOR_ASSETS,
+    V1_PROCESSOR_ASSETS,
+    digest_processor_assets,
+)
 
 _SHA256 = re.compile(r"^[0-9a-f]{64}$")
 _REVISION = re.compile(r"^[0-9a-f]{40}$")
@@ -32,6 +37,7 @@ class LocalModelSpec:
     device: str = "cpu"
     offline_only: bool = True
     weights_name: str = "model.safetensors"
+    processor_assets: tuple[str, ...] | None = None
 
 
 @dataclass(frozen=True)
@@ -128,7 +134,10 @@ def validate_local_model(spec: LocalModelSpec) -> tuple[str, str, str]:
     if observed_weights != spec.weights_sha256:
         raise ValueError("MODEL_WEIGHTS_DIGEST_MISMATCH")
     try:
-        observed_processor = digest_processor_assets(root)
+        if spec.processor_assets is not None:
+            observed_processor = digest_processor_assets(root, asset_names=spec.processor_assets)
+        else:
+            observed_processor = digest_processor_assets(root)
     except ValueError as exc:
         raise ValueError(str(exc).replace("PROCESSOR_ASSET_MISSING", "MODEL_PROCESSOR_ASSET_MISSING", 1)) from exc
     if observed_processor != spec.processor_digest:
@@ -190,6 +199,7 @@ def _validate_compat_identity(
     *,
     expected_weights_sha256: str,
     expected_revision: str,
+    processor_assets: tuple[str, ...] | None = None,
 ) -> tuple[str, str, str]:
     """Validate the RED-test compatibility API, including non-hex fixture revisions."""
     root = Path(model_root)
@@ -209,7 +219,7 @@ def _validate_compat_identity(
     if observed_weights != expected_weights_sha256:
         raise ValueError("MODEL_WEIGHTS_DIGEST_MISMATCH")
     # Keep the exact processor error for this public compatibility seam.
-    observed_processor = digest_processor_assets(root)
+    observed_processor = digest_processor_assets(root, asset_names=processor_assets)
     observed_revision = _revision_on_disk(root)
     if observed_revision is None and root.name == expected_revision:
         observed_revision = expected_revision
@@ -278,6 +288,7 @@ def revalidate_local_model(handle: LocalModelHandle) -> LocalModelHandle:
             handle.spec.model_root,
             expected_weights_sha256=handle.spec.weights_sha256,
             expected_revision=handle.spec.frozen_revision,
+            processor_assets=handle.spec.processor_assets,
         )
     except (OSError, ValueError) as exc:
         raise ValueError("MODEL_REVALIDATION_FAILED") from exc
@@ -293,6 +304,9 @@ open_model = open_local_model
 __all__ = [
     "LocalModelHandle",
     "LocalModelSpec",
+    "PROCESSOR_ASSETS",
+    "SIGLIP2_BASE_PROCESSOR_ASSETS",
+    "V1_PROCESSOR_ASSETS",
     "open_local_model",
     "open_model",
     "load_local_model",

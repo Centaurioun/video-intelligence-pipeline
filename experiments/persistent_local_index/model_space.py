@@ -15,7 +15,7 @@ import tempfile
 from dataclasses import asdict, dataclass
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Mapping
+from typing import Mapping, Sequence
 
 # --------------------------------------------------------------------------
 # v1 fixed policy values (approved design section 19 / plan Task 1)
@@ -37,13 +37,23 @@ VECTOR_NORMALIZATION = "l2"
 
 #: Required local processor/config assets whose identity participates in the
 #: processor digest.  Hashed in lexical filename order, name plus content.
-PROCESSOR_ASSETS: tuple[str, ...] = (
+V1_PROCESSOR_ASSETS: tuple[str, ...] = (
     "config.json",
     "preprocessor_config.json",
-    "tokenizer.json",
-    "tokenizer_config.json",
     "special_tokens_map.json",
     "spiece.model",
+    "tokenizer.json",
+    "tokenizer_config.json",
+)
+PROCESSOR_ASSETS: tuple[str, ...] = V1_PROCESSOR_ASSETS
+
+SIGLIP2_BASE_PROCESSOR_ASSETS: tuple[str, ...] = (
+    "config.json",
+    "preprocessor_config.json",
+    "special_tokens_map.json",
+    "tokenizer.json",
+    "tokenizer.model",
+    "tokenizer_config.json",
 )
 
 MANIFEST_SCHEMA_PATH = "manifest.json"
@@ -104,23 +114,55 @@ def digest_file(path: Path) -> str:
     return hasher.hexdigest()
 
 
-def digest_processor_assets(model_root: Path) -> str:
+def digest_processor_assets(
+    model_root: Path,
+    asset_names: Sequence[str] | None = None,
+    *,
+    mapping_version: str | None = None,
+) -> str:
     """Digest of the required local processor assets, name- and content-bound.
 
     Missing required assets fail closed with ``PROCESSOR_ASSET_MISSING:<name>``
     rather than silently producing a weaker identity.
     """
     root = Path(model_root)
-    hasher = hashlib.sha256()
-    for name in sorted(PROCESSOR_ASSETS):
+    if (asset_names is None or tuple(asset_names) == V1_PROCESSOR_ASSETS) and mapping_version is None:
+        hasher = hashlib.sha256()
+        for name in sorted(V1_PROCESSOR_ASSETS):
+            asset = root / name
+            if not asset.is_file():
+                raise ValueError(f"PROCESSOR_ASSET_MISSING:{name}")
+            hasher.update(name.encode("utf-8"))
+            hasher.update(b"\0")
+            hasher.update(digest_file(asset).encode("ascii"))
+            hasher.update(b"\n")
+        return hasher.hexdigest()
+
+    version = mapping_version or "vip-processor-assets-v1"
+    target_assets = SIGLIP2_BASE_PROCESSOR_ASSETS if asset_names is None else asset_names
+    items = []
+    for name in sorted(target_assets):
         asset = root / name
         if not asset.is_file():
             raise ValueError(f"PROCESSOR_ASSET_MISSING:{name}")
-        hasher.update(name.encode("utf-8"))
-        hasher.update(b"\0")
-        hasher.update(digest_file(asset).encode("ascii"))
-        hasher.update(b"\n")
-    return hasher.hexdigest()
+        items.append({"name": name, "sha256": digest_file(asset)})
+    payload = canonical_json({"identity_mapping": version, "assets": items})
+    return _sha256_bytes(payload.encode("utf-8"))
+
+
+def build_processor_asset_digests(
+    model_root: Path,
+    asset_names: Sequence[str] = SIGLIP2_BASE_PROCESSOR_ASSETS,
+) -> tuple[tuple[str, str], ...]:
+    """Return sorted (name, sha256) digest pairs for the given processor assets."""
+    root = Path(model_root)
+    items = []
+    for name in sorted(asset_names):
+        asset = root / name
+        if not asset.is_file():
+            raise ValueError(f"PROCESSOR_ASSET_MISSING:{name}")
+        items.append((name, digest_file(asset)))
+    return tuple(items)
 
 
 def digest_image_preprocessing_assets(model_root: Path) -> str:

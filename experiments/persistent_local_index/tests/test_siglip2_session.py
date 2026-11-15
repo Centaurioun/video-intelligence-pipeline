@@ -21,6 +21,7 @@ import pytest
 from persistent_local_index.model_profile import ModelProfile
 from persistent_local_index.siglip2_native import (
     Siglip2Session,
+    open_authentic_siglip2_session,
     open_siglip2_session,
 )
 
@@ -484,3 +485,53 @@ def test_open_wrapper_reports_non_authentic_and_validates_width(tmp_path: Path):
     assert session.authentic is False
     assert session.encode_image_paths([Path("a.jpg")]).shape == (1, 768)
     assert session.encode_texts(["a", "b"]).shape == (2, 768)
+
+
+# --------------------------------------------------------------------------
+# Authentic loader refusal tests using synthetic roots only
+# --------------------------------------------------------------------------
+
+
+def test_open_authentic_session_rejects_relative_root():
+    with pytest.raises(ValueError, match="SIGLIP2_MODEL_ROOT_MUST_BE_ABSOLUTE"):
+        open_authentic_siglip2_session(model_root=Path("relative/path"), device="cpu")
+
+
+def test_open_authentic_session_rejects_missing_root(tmp_path: Path):
+    with pytest.raises(ValueError, match="SIGLIP2_MODEL_ROOT_NOT_FOUND"):
+        open_authentic_siglip2_session(model_root=tmp_path / "nonexistent", device="cpu")
+
+
+def test_open_authentic_session_rejects_device_mismatch(tmp_path: Path):
+    root = tmp_path / "synthetic-model"
+    root.mkdir()
+    profile_mps = _siglip2_profile(device_backend="pytorch-mps")
+    with pytest.raises(ValueError, match="SIGLIP2_DEVICE_PROFILE_MISMATCH"):
+        open_authentic_siglip2_session(profile=profile_mps, model_root=root, device="cpu")
+
+
+def test_open_authentic_session_rejects_non_siglip2_profile(tmp_path: Path):
+    root = tmp_path / "synthetic-model"
+    root.mkdir()
+    with pytest.raises(ValueError, match="SIGLIP2_PROFILE_REQUIRED"):
+        open_authentic_siglip2_session(profile=_v1_profile(), model_root=root, device="cpu")
+
+
+def test_open_authentic_session_rejects_unsupported_v2_profile(tmp_path: Path):
+    root = tmp_path / "synthetic-model"
+    root.mkdir()
+    so400m = _siglip2_profile("vip-v2-siglip2-so400m-384")
+    with pytest.raises(ValueError, match="UNSUPPORTED_SIGLIP2_PROFILE"):
+        open_authentic_siglip2_session(profile=so400m, model_root=root, device="mps")
+
+
+def test_open_authentic_session_rejects_tampered_weights(tmp_path: Path):
+    model_dir = tmp_path / "tampered_model"
+    model_dir.mkdir()
+    (model_dir / "model.safetensors").write_bytes(b"tampered weights content")
+    # Synthetic processor assets keep this failure path independent of a local checkpoint.
+    for name in ("config.json", "preprocessor_config.json", "special_tokens_map.json", "tokenizer.json", "tokenizer.model", "tokenizer_config.json"):
+        (model_dir / name).write_bytes(b"dummy")
+
+    with pytest.raises(ValueError, match="MODEL_WEIGHTS_DIGEST_MISMATCH"):
+        open_authentic_siglip2_session(model_root=model_dir, device="cpu")
