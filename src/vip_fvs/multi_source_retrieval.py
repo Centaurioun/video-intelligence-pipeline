@@ -34,6 +34,7 @@ class MultiSourceRetrievalCandidate:
     timestamp_human: str
     thumbnail_path: str | None
     thumbnail_status: str
+    candidate_type: str = "POINT"
     evidence_class: str = "MATCHED"
     binding_eligible: bool = False
 

@@ -114,6 +114,7 @@ def test_multi_source_query_returns_ranked_candidates_bound_to_exact_manifest_re
     ]
     assert [candidate.source_path for candidate in candidates] == [str(path_a), str(path_b)]
     assert [candidate.score for candidate in candidates] == [.9, .7]
+    assert [candidate.candidate_type for candidate in candidates] == ["POINT", "POINT"]
 
 
 @pytest.mark.parametrize("hit", [
@@ -197,7 +198,8 @@ def test_query_multi_cli_requires_manifest_not_source_path_and_emits_determinist
         "generation_id": "generation-fixture", "space_id": "space-fixture",
         "source_sample_pts": 9001, "source_timebase_num": 1, "source_timebase_den": 90000,
         "timestamp_human": "00:00:00.100", "thumbnail_path": None,
-        "thumbnail_status": "MISSING", "evidence_class": "MATCHED", "binding_eligible": False,
+        "thumbnail_status": "MISSING", "candidate_type": "POINT",
+        "evidence_class": "MATCHED", "binding_eligible": False,
     }
     runtime = _runtime()[0]
     candidate_type = dataclasses.make_dataclass("FixtureCandidate", [(key, object) for key in candidate])

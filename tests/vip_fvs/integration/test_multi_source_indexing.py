@@ -21,34 +21,11 @@ from persistent_local_index.media import SampledFrame, StreamInfo
 from persistent_local_index.model_space import SemanticSpace, build_generation_spec
 from persistent_local_index.storage import connect_db, open_or_create_generation, read_committed_counts
 from vip_fvs.semantic_index import PersistentLocalSemanticIndexEngine
-from vip_fvs.source_adapter import MultiSourceManifest, SourceManifestEntry
-
-
-def _entry(path: Path, revision: str, payload: bytes) -> SourceManifestEntry:
-    digest = hashlib.sha256(payload).hexdigest()
-    return SourceManifestEntry(
-        revision_id=revision,
-        content_id=f"content-{revision}",
-        source_path=path,
-        source_sha256=digest,
-        selected_stream_index=0,
-        selection_source="generated-fixture",
-        inventory_digest="1" * 64,
-        policy_decision_ref="discovery-policy-fixture",
-        custody_state="PRESERVED",
-    )
-
-
-def _manifest(entries: tuple[SourceManifestEntry, ...]) -> MultiSourceManifest:
-    # The orchestrator contract treats this as an already-validated manifest;
-    # its digest is a deterministic stand-in for these orchestration tests.
-    return MultiSourceManifest(entries=entries, manifest_digest="2" * 64)
-
-
-def _canonical_manifest(entries: tuple[SourceManifestEntry, ...]) -> MultiSourceManifest:
-    from vip_fvs.source_adapter import _canonical_manifest_bytes, _manifest_body
-    digest = hashlib.sha256(_canonical_manifest_bytes(_manifest_body(entries))).hexdigest()
-    return MultiSourceManifest(entries=entries, manifest_digest=digest)
+from tests.vip_fvs.fixtures.multi_source_indexing import (
+    canonical_manifest as _canonical_manifest,
+    entry as _entry,
+    manifest as _manifest,
+)
 
 
 class _Engine:
