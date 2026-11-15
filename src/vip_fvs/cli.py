@@ -1050,7 +1050,8 @@ def _product_runtime(args: Any, *, index_operation: bool) -> Any:
     if profile_path and not args.fake_embedder:
         raise ValueError("MODEL_PROFILE_JSON_REQUIRES_EXPLICIT_FAKE_MODE")
     if args.fake_embedder:
-        if any((args.model_root, args.model_identity, args.model_revision, args.weights_sha256,
+        if any((getattr(args, "model_root", None), getattr(args, "model_identity", None),
+                getattr(args, "model_revision", None), getattr(args, "weights_sha256", None),
                 authorization_path, output_root)):
             raise ValueError("FAKE_AND_REAL_MODE_INPUTS_ARE_AMBIGUOUS")
         runtime = _fake_profile_runtime(profile_path) if profile_path else _fake_runtime()

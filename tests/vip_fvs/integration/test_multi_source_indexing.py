@@ -395,7 +395,7 @@ def test_multi_source_index_never_queries_refines_renders_or_mutates_source_byte
 
 
 def test_three_generated_videos_persist_and_query_in_fresh_process(tmp_path: Path):
-    """Real local decoding, fake embeddings, then a read-only fresh-process query."""
+    """Index three generated videos through the CLI, then query in fresh processes."""
     ffmpeg = shutil.which("ffmpeg")
     ffprobe = shutil.which("ffprobe")
     if not ffmpeg or not ffprobe:
@@ -421,30 +421,68 @@ def test_three_generated_videos_persist_and_query_in_fresh_process(tmp_path: Pat
     from vip_fvs.source_adapter import save_multi_source_manifest
     save_multi_source_manifest(manifest, manifest_path)
 
-    from vip_fvs.cli import _fake_profile_runtime
     profile_path = tmp_path / "siglip2-base-synthetic-profile.json"
     profile_path.write_text(json.dumps(_synthetic_siglip2_base_profile()), encoding="utf-8")
-    runtime = _fake_profile_runtime(str(profile_path))
-    assert runtime.semantic_space.model_identity == "google/siglip2-base-patch16-224"
     query = "controlled synthetic query"
-    query_vector = runtime.text_embedder([query])
-
-    engine = PersistentLocalSemanticIndexEngine()
     index_root = tmp_path / "index"
     before = {path: hashlib.sha256(path.read_bytes()).hexdigest() for path in sources}
-    result = _api()(
-        manifest, index_root=index_root, engine=engine,
-        semantic_space=runtime.semantic_space,
-        image_embedder=lambda paths: np.repeat(query_vector, len(paths), axis=0),
-        authorize_source=lambda entry: entry in manifest.entries,
-    )
-    assert len(result.results) == 3
-    assert all(item.disposition == "INDEXED" for item in result.results)
-    assert result.generation_id
-    assert result.space_id == build_generation_spec(runtime.semantic_space).space_id
-    assert len({item.revision_id for item in result.results}) == 3
-    assert all(hashlib.sha256(path.read_bytes()).hexdigest() == before[path] for path in sources)
+    unit_dir = Path(__file__).resolve().parents[1] / "unit"
+    sys.path.insert(0, str(unit_dir))
+    try:
+        import test_corpus_separation as p1
+    finally:
+        sys.path.remove(str(unit_dir))
+    from vip_fvs import corpus_separation as cs
 
+    index_args = [sys.executable, "-m", "vip_fvs.cli", "index-multi",
+                  "--manifest", str(manifest_path), "--index-root", str(index_root),
+                  "--fake-embedder", "--model-profile-json", str(profile_path)]
+    for entry in manifest.entries:
+        evidence = p1._fixture()
+        evidence["candidate"]["revision_id"] = entry.revision_id
+        evidence["candidate"]["source_sha256"] = entry.source_sha256
+        evidence["candidate_relation"]["nodes"][-1] = entry.revision_id
+        reference = p1._ref()
+        authorization = {
+            "schema_version": "vip_fvs.pilot_authorization.v2",
+            "source_revision_id": entry.revision_id,
+            "source_sha256": entry.source_sha256,
+            "corpus_separation_ref": reference,
+        }
+        relation = evidence["candidate_relation"]
+        relation["authorization_scope_digest"] = cs.authorization_scope_digest(authorization)
+        relation["inventory_digest"] = evidence["inventory"]["digest"]
+        relation["split_digest"] = hashlib.sha256(cs.canonical_bytes(evidence["split"])).hexdigest()
+        relation["gate0_relation_digest"] = evidence["relation_inventory"]["digest"]
+        reference["canonical_content_sha256"] = hashlib.sha256(cs.canonical_bytes(evidence)).hexdigest()
+        reference["issuer_policy_ref"] = evidence["issuer_policy_ref"]
+        authorization["corpus_separation_ref"] = reference
+        attestation = cs.verify_synthetic(
+            evidence, reference, authorization=authorization,
+            checked_at="2026-01-01T00:00:00Z", trust_policy=p1._synthetic_trust_policy,
+        )
+        attestation_path = tmp_path / f"{entry.revision_id}-attestation.json"
+        binding_path = tmp_path / f"{entry.revision_id}-binding.json"
+        attestation_path.write_text(json.dumps(attestation, sort_keys=True, separators=(",", ":")))
+        binding_path.write_text(json.dumps({
+            "revision_id": entry.revision_id, "source_sha256": entry.source_sha256,
+            "authorization": authorization, "locator": str(entry.source_path),
+        }, sort_keys=True, separators=(",", ":")))
+        index_args.extend(("--synthetic-attestation", str(attestation_path),
+                           "--synthetic-binding", str(binding_path)))
+
+    repo_root = Path(__file__).resolve().parents[3]
+    env = dict(os.environ)
+    env["PYTHONPATH"] = os.pathsep.join((str(repo_root / "src"), str(repo_root / "experiments")))
+    index_result = subprocess.run(index_args, cwd=repo_root, env=env, capture_output=True,
+                                  text=True, check=False)
+    assert index_result.returncode == 0, index_result.stderr or index_result.stdout
+    indexed = json.loads(index_result.stdout)
+    assert indexed["indexed"] == 3 and indexed["failed"] == 0
+
+    from vip_fvs.cli import _fake_profile_runtime
+    runtime = _fake_profile_runtime(str(profile_path))
+    assert runtime.semantic_space.model_identity == "google/siglip2-base-patch16-224"
     generation = open_or_create_generation(index_root, build_generation_spec(runtime.semantic_space))
     conn = connect_db(generation)
     committed_rows, committed_bytes = read_committed_counts(conn)
@@ -457,9 +495,6 @@ def test_three_generated_videos_persist_and_query_in_fresh_process(tmp_path: Pat
         for path in (generation.manifest, generation.database, generation.vectors)
     }
 
-    repo_root = Path(__file__).resolve().parents[3]
-    env = dict(os.environ)
-    env["PYTHONPATH"] = os.pathsep.join((str(repo_root / "src"), str(repo_root / "experiments")))
     env["PATH"] = "/usr/bin:/bin"  # Homebrew FFmpeg is unavailable to this query process.
     query_result = subprocess.run([
         sys.executable, "-m", "vip_fvs.cli", "query-multi",
@@ -486,7 +521,7 @@ def test_three_generated_videos_persist_and_query_in_fresh_process(tmp_path: Pat
     assert all(candidate["source_timebase_den"] > 0 for candidate in candidates)
     assert all(candidate["candidate_type"] == "POINT" for candidate in candidates)
     assert all((generation.root / candidate["thumbnail_path"]).is_file() for candidate in candidates)
-    assert payload["generation_id"] == result.generation_id
+    assert payload["generation_id"] == indexed["generation_id"]
     assert committed_bytes == generation.vectors.stat().st_size == 3 * runtime.semantic_space.embedding_dim * 4
     assert index_snapshot == {
         path: (path.stat().st_mtime_ns, hashlib.sha256(path.read_bytes()).hexdigest())
