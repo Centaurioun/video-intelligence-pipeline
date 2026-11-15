@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+from dataclasses import dataclass
 from pathlib import Path
 
 import pytest
@@ -24,13 +25,31 @@ def _create_siglip2_dummy_model(root: Path, *, omit_asset: str | None = None) ->
     return hashlib.sha256(weights).hexdigest()
 
 
+@dataclass(frozen=True)
+class _QueryAuthorizationContext:
+    source: Path
+    index_root: Path
+    output_root: Path
+    model_root: Path
+    weights_sha256: str
+
+
+def _query_authorization_context(tmp_path: Path) -> _QueryAuthorizationContext:
+    source = tmp_path / "source.mp4"
+    source.write_bytes(b"source-content-for-auth")
+    model_root = tmp_path / "siglip2-model"
+    return _QueryAuthorizationContext(
+        source=source,
+        index_root=tmp_path / "index",
+        output_root=tmp_path / "output",
+        model_root=model_root,
+        weights_sha256=_create_siglip2_dummy_model(model_root),
+    )
+
+
 def _write_siglip2_query_auth(
     path: Path,
-    source: Path,
-    index_root: Path,
-    output_root: Path,
-    model_root: Path,
-    weights_sha256: str,
+    context: _QueryAuthorizationContext,
     *,
     revoked: bool = False,
     expires_at: str = "2999-01-01T00:00:00+00:00",
@@ -41,15 +60,15 @@ def _write_siglip2_query_auth(
     if allowed_stages is None:
         allowed_stages = ["decode", "embed", "index", "query"]
     record = {
-        "source_path": str(source.resolve()),
-        "source_sha256": hashlib.sha256(source.read_bytes()).hexdigest(),
+        "source_path": str(context.source.resolve()),
+        "source_sha256": hashlib.sha256(context.source.read_bytes()).hexdigest(),
         "purpose": "synthetic siglip2 test",
-        "model_root": str(model_root.resolve()),
+        "model_root": str(context.model_root.resolve()),
         "model_revision": "75de2d55ec2d0b4efc50b3e9ad70dba96a7b2fa2",
-        "weights_sha256": weights_sha256,
+        "weights_sha256": context.weights_sha256,
         "runtime_root": str((path.parent / "runtime").resolve()),
-        "index_root": str(index_root.resolve()),
-        "output_root": str(output_root.resolve()),
+        "index_root": str(context.index_root.resolve()),
+        "output_root": str(context.output_root.resolve()),
         "allowed_stages": allowed_stages,
         "authorization_id": "pilot-auth-siglip2-test",
         "source_revision_id": "fixture-revision",
@@ -133,14 +152,10 @@ def test_query_local_cli_accepts_pilot_authorization_and_output_root(
     from types import SimpleNamespace
     from vip_fvs import cli, coordinator
 
-    source = tmp_path / "source.mp4"
-    source.write_bytes(b"source-content-for-auth")
-    index_root = tmp_path / "index"
-    output_root = tmp_path / "output"
-    model_root = tmp_path / "siglip2-model"
-    weights_sha256 = _create_siglip2_dummy_model(model_root)
+    context = _query_authorization_context(tmp_path)
+    index_root, output_root = context.index_root, context.output_root
     auth_file = tmp_path / "auth.json"
-    _write_siglip2_query_auth(auth_file, source, index_root, output_root, model_root, weights_sha256)
+    _write_siglip2_query_auth(auth_file, context)
 
     captured_query: dict[str, object] = {}
 
@@ -159,7 +174,7 @@ def test_query_local_cli_accepts_pilot_authorization_and_output_root(
         semantic_space=SimpleNamespace(
             model_identity="google/siglip2-base-patch16-224",
             frozen_revision="75de2d55ec2d0b4efc50b3e9ad70dba96a7b2fa2",
-            weights_sha256=weights_sha256,
+            weights_sha256=context.weights_sha256,
             text_preprocessing_contract="siglip2-base-224:text-authentic:v1",
         ),
     )
@@ -183,16 +198,12 @@ def test_query_local_cli_rejects_revoked_or_expired_pilot_authorization(
 ) -> None:
     from vip_fvs import cli
 
-    source = tmp_path / "source.mp4"
-    source.write_bytes(b"source-content-for-auth")
-    index_root = tmp_path / "index"
-    output_root = tmp_path / "output"
-    model_root = tmp_path / "siglip2-model"
-    weights_sha256 = _create_siglip2_dummy_model(model_root)
+    context = _query_authorization_context(tmp_path)
+    index_root, output_root = context.index_root, context.output_root
 
     # Revoked authorization
     revoked_auth = tmp_path / "revoked_auth.json"
-    _write_siglip2_query_auth(revoked_auth, source, index_root, output_root, model_root, weights_sha256, revoked=True)
+    _write_siglip2_query_auth(revoked_auth, context, revoked=True)
 
     exit_code_rev = cli.main([
         "query-local",
@@ -209,7 +220,7 @@ def test_query_local_cli_rejects_revoked_or_expired_pilot_authorization(
     # Expired authorization
     expired_auth = tmp_path / "expired_auth.json"
     _write_siglip2_query_auth(
-        expired_auth, source, index_root, output_root, model_root, weights_sha256,
+        expired_auth, context,
         expires_at="2020-01-01T00:00:00+00:00",
     )
 

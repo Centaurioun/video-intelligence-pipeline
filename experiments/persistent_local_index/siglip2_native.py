@@ -479,6 +479,35 @@ def open_authentic_siglip2_session(
     if not root.is_dir():
         raise ValueError("SIGLIP2_MODEL_ROOT_NOT_FOUND")
 
+    profile = _validate_authentic_open_profile(profile, root, device)
+
+    _validate_authentic_local_assets(profile, root)
+    import torch
+    from transformers import AutoModel, AutoProcessor
+
+    processor = AutoProcessor.from_pretrained(
+        root, local_files_only=True, trust_remote_code=False
+    )
+    model = AutoModel.from_pretrained(
+        root, local_files_only=True, trust_remote_code=False
+    )
+    model.to(torch.device(device)).eval()
+
+    runtime_identity = f"siglip2-base-native-authentic:{profile.frozen_revision}:{device}"
+    return AuthenticSiglip2Session(
+        profile=profile,
+        runtime_identity=runtime_identity,
+        model=model,
+        processor=processor,
+        device=device,
+        model_root=root,
+        dimension=profile.embedding_dim,
+    )
+
+
+def _validate_authentic_open_profile(
+    profile: ModelProfile | None, root: Path, device: str
+) -> ModelProfile:
     if profile is None:
         device_backend = "pytorch-mps" if device == "mps" else "pytorch-cpu"
         profile = build_authentic_siglip2_base_profile(root, device_backend=device_backend)
@@ -493,7 +522,10 @@ def open_authentic_siglip2_session(
             raise ValueError(
                 f"SIGLIP2_DEVICE_PROFILE_MISMATCH:{device}!={expected}"
             )
+    return profile
 
+
+def _validate_authentic_local_assets(profile: ModelProfile, root: Path) -> None:
     from .model_space import (
         SIGLIP2_BASE_PROCESSOR_ASSETS,
         digest_file,
@@ -507,29 +539,6 @@ def open_authentic_siglip2_session(
         raise ValueError("MODEL_WEIGHTS_DIGEST_MISMATCH")
     if digest_processor_assets(root, SIGLIP2_BASE_PROCESSOR_ASSETS) != profile.processor_digest:
         raise ValueError("MODEL_PROCESSOR_DIGEST_MISMATCH")
-
-    import torch
-    from transformers import AutoModel, AutoProcessor
-
-    processor = AutoProcessor.from_pretrained(
-        root, local_files_only=True, trust_remote_code=False
-    )
-    model = AutoModel.from_pretrained(
-        root, local_files_only=True, trust_remote_code=False
-    )
-    target_device = torch.device(device)
-    model.to(target_device).eval()
-
-    runtime_identity = f"siglip2-base-native-authentic:{profile.frozen_revision}:{device}"
-    return AuthenticSiglip2Session(
-        profile=profile,
-        runtime_identity=runtime_identity,
-        model=model,
-        processor=processor,
-        device=device,
-        model_root=root,
-        dimension=profile.embedding_dim,
-    )
 
 
 def load_authentic_siglip2(model_root: Path, device: str) -> AuthenticSiglip2Session:

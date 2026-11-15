@@ -209,18 +209,14 @@ def _is_snapshot_candidate(path: Path) -> bool:
 
 def _snapshot_matches(
     snapshot: VerifiedSourceSnapshot,
-    *,
-    source_locator: str,
-    expected_sha256: str,
-    authorization_id: str,
-    source_revision_id: str | None,
+    expected_identity: tuple[str, str, str, str | None],
 ) -> bool:
     return (
-        snapshot.source_locator == source_locator
-        and snapshot.sha256 == expected_sha256
-        and snapshot.authorization_id == authorization_id
-        and snapshot.source_revision_id == source_revision_id
-    )
+        snapshot.source_locator,
+        snapshot.sha256,
+        snapshot.authorization_id,
+        snapshot.source_revision_id,
+    ) == expected_identity
 
 
 def _validate_iso_bmff_timing_bounds(raw: bytes | bytearray | memoryview) -> None:
@@ -683,10 +679,7 @@ class SourceSnapshotStore:
                 continue
             if _snapshot_matches(
                 snapshot,
-                source_locator=locator_str,
-                expected_sha256=expected_sha256,
-                authorization_id=str(authorization_id),
-                source_revision_id=source_revision_id,
+                (locator_str, expected_sha256, str(authorization_id), source_revision_id),
             ):
                 return snapshot
         return None

@@ -84,6 +84,11 @@ def _validate_profile_identity(profile: ModelProfile) -> None:
     expected = _PROFILE_SPECS.get(profile.profile_id)
     if expected is None:
         raise ValueError("MODEL_PROFILE_UNSUPPORTED")
+    _validate_fixed_profile_fields(profile, expected)
+    _validate_profile_digests(profile)
+
+
+def _validate_fixed_profile_fields(profile: ModelProfile, expected: tuple) -> None:
     model_id, family, image_size, patch_size, embedding_dim, loader_kind = expected
     fixed = (
         ("model_id", profile.model_id, model_id),
@@ -98,6 +103,9 @@ def _validate_profile_identity(profile: ModelProfile) -> None:
     for field, actual, required in fixed:
         if actual != required:
             raise ValueError(f"MODEL_PROFILE_UNSUPPORTED:{field}")
+
+
+def _validate_profile_digests(profile: ModelProfile) -> None:
     if not isinstance(profile.frozen_revision, str) or not _REVISION.fullmatch(profile.frozen_revision):
         raise ValueError("MODEL_PROFILE_REVISION_INVALID")
     for field, value in (
@@ -140,7 +148,13 @@ def _validate_profile_policy(profile: ModelProfile) -> None:
 
 
 def _validate_profile_assets(profile: ModelProfile) -> None:
-    assets = profile.processor_asset_digests
+    assets = _validated_profile_assets(profile.processor_asset_digests)
+    names = {name for name, _ in assets}
+    _validate_required_profile_assets(profile, names)
+    _validate_profile_asset_digest(profile, assets)
+
+
+def _validated_profile_assets(assets: object) -> tuple[tuple[str, str], ...]:
     if not isinstance(assets, tuple) or not assets:
         raise ValueError("MODEL_PROFILE_ASSETS_INVALID")
     names: set[str] = set()
@@ -159,6 +173,10 @@ def _validate_profile_assets(profile: ModelProfile) -> None:
         ):
             raise ValueError("MODEL_PROFILE_ASSETS_INVALID")
         names.add(name)
+    return assets
+
+
+def _validate_required_profile_assets(profile: ModelProfile, names: set[str]) -> None:
     if profile.profile_id == "vip-v2-siglip2-base-224":
         required_assets = set(PROFILE_PROCESSOR_ASSETS["vip-v2-siglip2-base-224"])
         if profile.text_preprocessing_contract == "siglip2-base-224:text-authentic:v1":
@@ -167,17 +185,23 @@ def _validate_profile_assets(profile: ModelProfile) -> None:
         elif profile.text_preprocessing_contract == "vip-v2-siglip2-base-224:text-synthetic:v1":
             if names != required_assets and names != {"tokenizer.json"}:
                 raise ValueError("MODEL_PROFILE_ASSETS_INVALID")
-    if profile.profile_id != "vip-v1-siglip-base-224":
-        asset_identity = {
-            "identity_mapping": _ASSET_MAPPING_VERSION,
-            "assets": [{"name": name, "sha256": digest} for name, digest in sorted(assets)],
-        }
-        canonical = json.dumps(
-            asset_identity, sort_keys=True, separators=(",", ":"), ensure_ascii=False
-        )
-        expected_processor_digest = hashlib.sha256(canonical.encode("utf-8")).hexdigest()
-        if profile.processor_digest != expected_processor_digest:
-            raise ValueError("MODEL_PROFILE_PROCESSOR_ASSET_DIGEST_MISMATCH")
+
+
+def _validate_profile_asset_digest(
+    profile: ModelProfile, assets: tuple[tuple[str, str], ...]
+) -> None:
+    if profile.profile_id == "vip-v1-siglip-base-224":
+        return
+    asset_identity = {
+        "identity_mapping": _ASSET_MAPPING_VERSION,
+        "assets": [{"name": name, "sha256": digest} for name, digest in sorted(assets)],
+    }
+    canonical = json.dumps(
+        asset_identity, sort_keys=True, separators=(",", ":"), ensure_ascii=False
+    )
+    expected_processor_digest = hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+    if profile.processor_digest != expected_processor_digest:
+        raise ValueError("MODEL_PROFILE_PROCESSOR_ASSET_DIGEST_MISMATCH")
 
 
 def validate_model_profile(profile: ModelProfile) -> None:
