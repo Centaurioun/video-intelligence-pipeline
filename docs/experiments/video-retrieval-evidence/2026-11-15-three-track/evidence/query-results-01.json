@@ -1,0 +1,3631 @@
+[
+  {
+    "query_id": "BASE_STUDIO",
+    "hypothesis_id": "BASELINE",
+    "target_concept": "dance_studio",
+    "query_text": "classical dancers rehearsing in a dance studio",
+    "rationale": "Owner Alpha test baseline query for Dance Studio",
+    "metrics": {
+      "strict": {
+        "p_at_1": 1.0,
+        "p_at_5": 1.0,
+        "p_at_10": 1.0,
+        "norm_p_at_10": 1.0,
+        "recall_at_10": 0.4,
+        "hits_at_10": 10,
+        "first_relevant_rank": 1,
+        "reciprocal_rank": 1.0,
+        "median_rank": 13.0,
+        "mean_rank": 14.16,
+        "max_rank": 33,
+        "relevant_ranks": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15,
+          16,
+          17,
+          18,
+          19,
+          23,
+          24,
+          27,
+          28,
+          29,
+          33
+        ]
+      },
+      "broad": {
+        "p_at_1": 1.0,
+        "p_at_5": 1.0,
+        "p_at_10": 1.0,
+        "norm_p_at_10": 1.0,
+        "recall_at_10": 0.4,
+        "hits_at_10": 10,
+        "first_relevant_rank": 1,
+        "reciprocal_rank": 1.0,
+        "median_rank": 13.0,
+        "mean_rank": 14.16,
+        "max_rank": 33,
+        "relevant_ranks": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15,
+          16,
+          17,
+          18,
+          19,
+          23,
+          24,
+          27,
+          28,
+          29,
+          33
+        ]
+      }
+    },
+    "top10_hits": [
+      {
+        "rank": 1,
+        "row_id": 32,
+        "pts": 86430,
+        "timestamp_human": "00:02:24.050",
+        "score": 0.08035941421985626,
+        "setting": "Dance Studio (Choreography Instruction)",
+        "activity": "Male choreographer in black leading dance movements in front of mirror",
+        "is_target_strict": true,
+        "is_target_broad": true
+      },
+      {
+        "rank": 2,
+        "row_id": 35,
+        "pts": 94530,
+        "timestamp_human": "00:02:37.550",
+        "score": 0.08032053709030151,
+        "setting": "Dance Studio (Choreography Instruction)",
+        "activity": "Choreographer in black executing dynamic movement with dancers behind",
+        "is_target_strict": true,
+        "is_target_broad": true
+      },
+      {
+        "rank": 3,
+        "row_id": 21,
+        "pts": 56720,
+        "timestamp_human": "00:01:34.533",
+        "score": 0.07940106093883514,
+        "setting": "Dance Studio (Mirror Wall)",
+        "activity": "Dancers lined along far barre reflected in mirror, ventilation duct visible",
+        "is_target_strict": true,
+        "is_target_broad": true
+      },
+      {
+        "rank": 4,
+        "row_id": 36,
+        "pts": 97230,
+        "timestamp_human": "00:02:42.050",
+        "score": 0.07927535474300385,
+        "setting": "Dance Studio (Choreography Instruction)",
+        "activity": "Choreographer in black with both arms raised high leading dancers",
+        "is_target_strict": true,
+        "is_target_broad": true
+      },
+      {
+        "rank": 5,
+        "row_id": 33,
+        "pts": 89130,
+        "timestamp_human": "00:02:28.550",
+        "score": 0.07868995517492294,
+        "setting": "Dance Studio (Choreography Instruction)",
+        "activity": "Dancers performing synchronized modern dance choreography in studio",
+        "is_target_strict": true,
+        "is_target_broad": true
+      },
+      {
+        "rank": 6,
+        "row_id": 31,
+        "pts": 83730,
+        "timestamp_human": "00:02:19.550",
+        "score": 0.07860493659973145,
+        "setting": "Dance Studio (Contemporary Rehearsal)",
+        "activity": "Contemporary dancers rehearsing in front of mirror wall",
+        "is_target_strict": true,
+        "is_target_broad": true
+      },
+      {
+        "rank": 7,
+        "row_id": 34,
+        "pts": 91830,
+        "timestamp_human": "00:02:33.050",
+        "score": 0.07777121663093567,
+        "setting": "Dance Studio (Choreography Instruction)",
+        "activity": "Dancers executing modern choreography movements in studio",
+        "is_target_strict": true,
+        "is_target_broad": true
+      },
+      {
+        "rank": 8,
+        "row_id": 37,
+        "pts": 99930,
+        "timestamp_human": "00:02:46.550",
+        "score": 0.0767097994685173,
+        "setting": "Dance Studio (Group Photo)",
+        "activity": "All dance students and dancers assembled in group photo pose on studio floor",
+        "is_target_strict": true,
+        "is_target_broad": true
+      },
+      {
+        "rank": 9,
+        "row_id": 19,
+        "pts": 51320,
+        "timestamp_human": "00:01:25.533",
+        "score": 0.07659294456243515,
+        "setting": "Dance Studio (Ballet Rehearsal Room)",
+        "activity": "Ballet dancers at wall barre with grey marley floor",
+        "is_target_strict": true,
+        "is_target_broad": true
+      },
+      {
+        "rank": 10,
+        "row_id": 20,
+        "pts": 54020,
+        "timestamp_human": "00:01:30.033",
+        "score": 0.0763028934597969,
+        "setting": "Dance Studio (Mirror Wall)",
+        "activity": "Dancers practicing at back barre reflected in full-length mirror wall",
+        "is_target_strict": true,
+        "is_target_broad": true
+      }
+    ],
+    "full_ranking": [
+      {
+        "rank": 1,
+        "row_id": 32,
+        "score": 0.08035941421985626,
+        "is_target_strict": true,
+        "is_target_broad": true
+      },
+      {
+        "rank": 2,
+        "row_id": 35,
+        "score": 0.08032053709030151,
+        "is_target_strict": true,
+        "is_target_broad": true
+      },
+      {
+        "rank": 3,
+        "row_id": 21,
+        "score": 0.07940106093883514,
+        "is_target_strict": true,
+        "is_target_broad": true
+      },
+      {
+        "rank": 4,
+        "row_id": 36,
+        "score": 0.07927535474300385,
+        "is_target_strict": true,
+        "is_target_broad": true
+      },
+      {
+        "rank": 5,
+        "row_id": 33,
+        "score": 0.07868995517492294,
+        "is_target_strict": true,
+        "is_target_broad": true
+      },
+      {
+        "rank": 6,
+        "row_id": 31,
+        "score": 0.07860493659973145,
+        "is_target_strict": true,
+        "is_target_broad": true
+      },
+      {
+        "rank": 7,
+        "row_id": 34,
+        "score": 0.07777121663093567,
+        "is_target_strict": true,
+        "is_target_broad": true
+      },
+      {
+        "rank": 8,
+        "row_id": 37,
+        "score": 0.0767097994685173,
+        "is_target_strict": true,
+        "is_target_broad": true
+      },
+      {
+        "rank": 9,
+        "row_id": 19,
+        "score": 0.07659294456243515,
+        "is_target_strict": true,
+        "is_target_broad": true
+      },
+      {
+        "rank": 10,
+        "row_id": 20,
+        "score": 0.0763028934597969,
+        "is_target_strict": true,
+        "is_target_broad": true
+      },
+      {
+        "rank": 11,
+        "row_id": 28,
+        "score": 0.07558407634496689,
+        "is_target_strict": true,
+        "is_target_broad": true
+      },
+      {
+        "rank": 12,
+        "row_id": 16,
+        "score": 0.07473038136959076,
+        "is_target_strict": true,
+        "is_target_broad": true
+      },
+      {
+        "rank": 13,
+        "row_id": 30,
+        "score": 0.07274549454450607,
+        "is_target_strict": true,
+        "is_target_broad": true
+      },
+      {
+        "rank": 14,
+        "row_id": 17,
+        "score": 0.07271261513233185,
+        "is_target_strict": true,
+        "is_target_broad": true
+      },
+      {
+        "rank": 15,
+        "row_id": 22,
+        "score": 0.07188263535499573,
+        "is_target_strict": true,
+        "is_target_broad": true
+      },
+      {
+        "rank": 16,
+        "row_id": 23,
+        "score": 0.07146774977445602,
+        "is_target_strict": true,
+        "is_target_broad": true
+      },
+      {
+        "rank": 17,
+        "row_id": 15,
+        "score": 0.06879765540361404,
+        "is_target_strict": true,
+        "is_target_broad": true
+      },
+      {
+        "rank": 18,
+        "row_id": 29,
+        "score": 0.06838905066251755,
+        "is_target_strict": true,
+        "is_target_broad": true
+      },
+      {
+        "rank": 19,
+        "row_id": 14,
+        "score": 0.0681140273809433,
+        "is_target_strict": true,
+        "is_target_broad": true
+      },
+      {
+        "rank": 20,
+        "row_id": 51,
+        "score": 0.0677482858300209,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 21,
+        "row_id": 53,
+        "score": 0.06589146703481674,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 22,
+        "row_id": 52,
+        "score": 0.06580419838428497,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 23,
+        "row_id": 24,
+        "score": 0.06568916141986847,
+        "is_target_strict": true,
+        "is_target_broad": true
+      },
+      {
+        "rank": 24,
+        "row_id": 13,
+        "score": 0.06513921171426773,
+        "is_target_strict": true,
+        "is_target_broad": true
+      },
+      {
+        "rank": 25,
+        "row_id": 57,
+        "score": 0.06445065885782242,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 26,
+        "row_id": 58,
+        "score": 0.06363293528556824,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 27,
+        "row_id": 27,
+        "score": 0.06319538503885269,
+        "is_target_strict": true,
+        "is_target_broad": true
+      },
+      {
+        "rank": 28,
+        "row_id": 25,
+        "score": 0.06273271888494492,
+        "is_target_strict": true,
+        "is_target_broad": true
+      },
+      {
+        "rank": 29,
+        "row_id": 26,
+        "score": 0.061952367424964905,
+        "is_target_strict": true,
+        "is_target_broad": true
+      },
+      {
+        "rank": 30,
+        "row_id": 43,
+        "score": 0.06141408532857895,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 31,
+        "row_id": 50,
+        "score": 0.06094041466712952,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 32,
+        "row_id": 49,
+        "score": 0.05799788236618042,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 33,
+        "row_id": 18,
+        "score": 0.05653407797217369,
+        "is_target_strict": true,
+        "is_target_broad": true
+      },
+      {
+        "rank": 34,
+        "row_id": 56,
+        "score": 0.05597474426031113,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 35,
+        "row_id": 54,
+        "score": 0.055108048021793365,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 36,
+        "row_id": 55,
+        "score": 0.0500413253903389,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 37,
+        "row_id": 46,
+        "score": 0.05000909045338631,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 38,
+        "row_id": 48,
+        "score": 0.04961328208446503,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 39,
+        "row_id": 38,
+        "score": 0.04853150248527527,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 40,
+        "row_id": 39,
+        "score": 0.04503734037280083,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 41,
+        "row_id": 40,
+        "score": 0.04454099014401436,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 42,
+        "row_id": 44,
+        "score": 0.03453851491212845,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 43,
+        "row_id": 42,
+        "score": 0.031067820265889168,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 44,
+        "row_id": 2,
+        "score": 0.03064247965812683,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 45,
+        "row_id": 12,
+        "score": 0.02958512492477894,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 46,
+        "row_id": 0,
+        "score": 0.029416566714644432,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 47,
+        "row_id": 47,
+        "score": 0.029201477766036987,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 48,
+        "row_id": 41,
+        "score": 0.027637381106615067,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 49,
+        "row_id": 4,
+        "score": 0.026680678129196167,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 50,
+        "row_id": 3,
+        "score": 0.026501750573515892,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 51,
+        "row_id": 11,
+        "score": 0.024267368018627167,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 52,
+        "row_id": 5,
+        "score": 0.021329708397388458,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 53,
+        "row_id": 6,
+        "score": 0.018933596089482307,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 54,
+        "row_id": 1,
+        "score": 0.012946967035531998,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 55,
+        "row_id": 7,
+        "score": 0.012017052620649338,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 56,
+        "row_id": 45,
+        "score": 0.010992628522217274,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 57,
+        "row_id": 10,
+        "score": 0.009240828454494476,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 58,
+        "row_id": 8,
+        "score": -0.0001304158940911293,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 59,
+        "row_id": 9,
+        "score": -0.0020521869882941246,
+        "is_target_strict": false,
+        "is_target_broad": false
+      }
+    ]
+  },
+  {
+    "query_id": "BASE_STAGE",
+    "hypothesis_id": "BASELINE",
+    "target_concept": "theater_stage",
+    "query_text": "ballet dancers performing on a theater stage",
+    "rationale": "Owner Alpha test baseline query for Theater Stage",
+    "metrics": {
+      "strict": {
+        "p_at_1": 0.0,
+        "p_at_5": 0.0,
+        "p_at_10": 0.0,
+        "norm_p_at_10": 0.0,
+        "recall_at_10": 0.0,
+        "hits_at_10": 0,
+        "first_relevant_rank": 15,
+        "reciprocal_rank": 0.06666666666666667,
+        "median_rank": 31.5,
+        "mean_rank": 30.0,
+        "max_rank": 36,
+        "relevant_ranks": [
+          15,
+          28,
+          30,
+          31,
+          32,
+          33,
+          35,
+          36
+        ]
+      },
+      "broad": {
+        "p_at_1": 0.0,
+        "p_at_5": 0.0,
+        "p_at_10": 0.0,
+        "norm_p_at_10": 0.0,
+        "recall_at_10": 0.0,
+        "hits_at_10": 0,
+        "first_relevant_rank": 12,
+        "reciprocal_rank": 0.08333333333333333,
+        "median_rank": 30.5,
+        "mean_rank": 27.8,
+        "max_rank": 36,
+        "relevant_ranks": [
+          12,
+          15,
+          26,
+          28,
+          30,
+          31,
+          32,
+          33,
+          35,
+          36
+        ]
+      }
+    },
+    "top10_hits": [
+      {
+        "rank": 1,
+        "row_id": 36,
+        "pts": 97230,
+        "timestamp_human": "00:02:42.050",
+        "score": 0.08709793537855148,
+        "setting": "Dance Studio (Choreography Instruction)",
+        "activity": "Choreographer in black with both arms raised high leading dancers",
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 2,
+        "row_id": 35,
+        "pts": 94530,
+        "timestamp_human": "00:02:37.550",
+        "score": 0.08276966214179993,
+        "setting": "Dance Studio (Choreography Instruction)",
+        "activity": "Choreographer in black executing dynamic movement with dancers behind",
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 3,
+        "row_id": 33,
+        "pts": 89130,
+        "timestamp_human": "00:02:28.550",
+        "score": 0.08273614943027496,
+        "setting": "Dance Studio (Choreography Instruction)",
+        "activity": "Dancers performing synchronized modern dance choreography in studio",
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 4,
+        "row_id": 32,
+        "pts": 86430,
+        "timestamp_human": "00:02:24.050",
+        "score": 0.07997503876686096,
+        "setting": "Dance Studio (Choreography Instruction)",
+        "activity": "Male choreographer in black leading dance movements in front of mirror",
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 5,
+        "row_id": 37,
+        "pts": 99930,
+        "timestamp_human": "00:02:46.550",
+        "score": 0.07933727651834488,
+        "setting": "Dance Studio (Group Photo)",
+        "activity": "All dance students and dancers assembled in group photo pose on studio floor",
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 6,
+        "row_id": 34,
+        "pts": 91830,
+        "timestamp_human": "00:02:33.050",
+        "score": 0.07852184772491455,
+        "setting": "Dance Studio (Choreography Instruction)",
+        "activity": "Dancers executing modern choreography movements in studio",
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 7,
+        "row_id": 31,
+        "pts": 83730,
+        "timestamp_human": "00:02:19.550",
+        "score": 0.07809454202651978,
+        "setting": "Dance Studio (Contemporary Rehearsal)",
+        "activity": "Contemporary dancers rehearsing in front of mirror wall",
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 8,
+        "row_id": 23,
+        "pts": 62120,
+        "timestamp_human": "00:01:43.533",
+        "score": 0.07605627179145813,
+        "setting": "Dance Studio (Center Floor)",
+        "activity": "Ballet rehearsal in center floor; young ballerina in red top / black skirt in foreground",
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 9,
+        "row_id": 28,
+        "pts": 75620,
+        "timestamp_human": "00:02:06.033",
+        "score": 0.07579128444194794,
+        "setting": "Dance Studio (Center Floor)",
+        "activity": "Dancers rehearsing choreography with instructor watching on right",
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 10,
+        "row_id": 19,
+        "pts": 51320,
+        "timestamp_human": "00:01:25.533",
+        "score": 0.07503249496221542,
+        "setting": "Dance Studio (Ballet Rehearsal Room)",
+        "activity": "Ballet dancers at wall barre with grey marley floor",
+        "is_target_strict": false,
+        "is_target_broad": false
+      }
+    ],
+    "full_ranking": [
+      {
+        "rank": 1,
+        "row_id": 36,
+        "score": 0.08709793537855148,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 2,
+        "row_id": 35,
+        "score": 0.08276966214179993,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 3,
+        "row_id": 33,
+        "score": 0.08273614943027496,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 4,
+        "row_id": 32,
+        "score": 0.07997503876686096,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 5,
+        "row_id": 37,
+        "score": 0.07933727651834488,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 6,
+        "row_id": 34,
+        "score": 0.07852184772491455,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 7,
+        "row_id": 31,
+        "score": 0.07809454202651978,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 8,
+        "row_id": 23,
+        "score": 0.07605627179145813,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 9,
+        "row_id": 28,
+        "score": 0.07579128444194794,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 10,
+        "row_id": 19,
+        "score": 0.07503249496221542,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 11,
+        "row_id": 14,
+        "score": 0.07458030432462692,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 12,
+        "row_id": 58,
+        "score": 0.07270912081003189,
+        "is_target_strict": false,
+        "is_target_broad": true
+      },
+      {
+        "rank": 13,
+        "row_id": 16,
+        "score": 0.07215285301208496,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 14,
+        "row_id": 21,
+        "score": 0.0720425397157669,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 15,
+        "row_id": 57,
+        "score": 0.0717802494764328,
+        "is_target_strict": true,
+        "is_target_broad": true
+      },
+      {
+        "rank": 16,
+        "row_id": 17,
+        "score": 0.07149796187877655,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 17,
+        "row_id": 30,
+        "score": 0.07135400921106339,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 18,
+        "row_id": 15,
+        "score": 0.0710936188697815,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 19,
+        "row_id": 29,
+        "score": 0.07105425000190735,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 20,
+        "row_id": 20,
+        "score": 0.06922224909067154,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 21,
+        "row_id": 22,
+        "score": 0.06801775097846985,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 22,
+        "row_id": 13,
+        "score": 0.06749788671731949,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 23,
+        "row_id": 24,
+        "score": 0.06591351330280304,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 24,
+        "row_id": 26,
+        "score": 0.06582648307085037,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 25,
+        "row_id": 18,
+        "score": 0.06415079534053802,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 26,
+        "row_id": 49,
+        "score": 0.06404578685760498,
+        "is_target_strict": false,
+        "is_target_broad": true
+      },
+      {
+        "rank": 27,
+        "row_id": 27,
+        "score": 0.06363905221223831,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 28,
+        "row_id": 52,
+        "score": 0.06308647245168686,
+        "is_target_strict": true,
+        "is_target_broad": true
+      },
+      {
+        "rank": 29,
+        "row_id": 25,
+        "score": 0.06252655386924744,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 30,
+        "row_id": 51,
+        "score": 0.06218905374407768,
+        "is_target_strict": true,
+        "is_target_broad": true
+      },
+      {
+        "rank": 31,
+        "row_id": 53,
+        "score": 0.06187242269515991,
+        "is_target_strict": true,
+        "is_target_broad": true
+      },
+      {
+        "rank": 32,
+        "row_id": 50,
+        "score": 0.05702954903244972,
+        "is_target_strict": true,
+        "is_target_broad": true
+      },
+      {
+        "rank": 33,
+        "row_id": 56,
+        "score": 0.054504066705703735,
+        "is_target_strict": true,
+        "is_target_broad": true
+      },
+      {
+        "rank": 34,
+        "row_id": 48,
+        "score": 0.054318904876708984,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 35,
+        "row_id": 54,
+        "score": 0.0529390349984169,
+        "is_target_strict": true,
+        "is_target_broad": true
+      },
+      {
+        "rank": 36,
+        "row_id": 55,
+        "score": 0.047989621758461,
+        "is_target_strict": true,
+        "is_target_broad": true
+      },
+      {
+        "rank": 37,
+        "row_id": 43,
+        "score": 0.04659121483564377,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 38,
+        "row_id": 38,
+        "score": 0.04406357556581497,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 39,
+        "row_id": 46,
+        "score": 0.03560011088848114,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 40,
+        "row_id": 39,
+        "score": 0.03492669016122818,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 41,
+        "row_id": 40,
+        "score": 0.029441583901643753,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 42,
+        "row_id": 44,
+        "score": 0.02926081418991089,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 43,
+        "row_id": 12,
+        "score": 0.019815051928162575,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 44,
+        "row_id": 47,
+        "score": 0.01640389859676361,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 45,
+        "row_id": 42,
+        "score": 0.016114573925733566,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 46,
+        "row_id": 5,
+        "score": 0.012870214879512787,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 47,
+        "row_id": 2,
+        "score": 0.012668699957430363,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 48,
+        "row_id": 6,
+        "score": 0.011364859528839588,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 49,
+        "row_id": 0,
+        "score": 0.011320758610963821,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 50,
+        "row_id": 3,
+        "score": 0.01085946150124073,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 51,
+        "row_id": 11,
+        "score": 0.010117056779563427,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 52,
+        "row_id": 1,
+        "score": 0.009962360374629498,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 53,
+        "row_id": 41,
+        "score": 0.00889589637517929,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 54,
+        "row_id": 7,
+        "score": 0.0023795021697878838,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 55,
+        "row_id": 4,
+        "score": -0.003358222544193268,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 56,
+        "row_id": 10,
+        "score": -0.009672231040894985,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 57,
+        "row_id": 45,
+        "score": -0.015027748420834541,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 58,
+        "row_id": 9,
+        "score": -0.01515800878405571,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 59,
+        "row_id": 8,
+        "score": -0.01536767091602087,
+        "is_target_strict": false,
+        "is_target_broad": false
+      }
+    ]
+  },
+  {
+    "query_id": "BASE_SQUARE",
+    "hypothesis_id": "BASELINE",
+    "target_concept": "city_square",
+    "query_text": "people walking in a European city square",
+    "rationale": "Owner Alpha test baseline query for City Square",
+    "metrics": {
+      "strict": {
+        "p_at_1": 0.0,
+        "p_at_5": 0.6,
+        "p_at_10": 0.3,
+        "norm_p_at_10": 0.5,
+        "recall_at_10": 0.5,
+        "hits_at_10": 3,
+        "first_relevant_rank": 2,
+        "reciprocal_rank": 0.5,
+        "median_rank": 9.0,
+        "mean_rank": 11.5,
+        "max_rank": 28,
+        "relevant_ranks": [
+          2,
+          3,
+          5,
+          13,
+          18,
+          28
+        ]
+      },
+      "broad": {
+        "p_at_1": 0.0,
+        "p_at_5": 0.8,
+        "p_at_10": 0.5,
+        "norm_p_at_10": 0.5555555555555556,
+        "recall_at_10": 0.5555555555555556,
+        "hits_at_10": 5,
+        "first_relevant_rank": 2,
+        "reciprocal_rank": 0.5,
+        "median_rank": 10.0,
+        "mean_rank": 10.444444444444445,
+        "max_rank": 28,
+        "relevant_ranks": [
+          2,
+          3,
+          4,
+          5,
+          10,
+          11,
+          13,
+          18,
+          28
+        ]
+      }
+    },
+    "top10_hits": [
+      {
+        "rank": 1,
+        "row_id": 0,
+        "pts": 0,
+        "timestamp_human": "00:00:00.000",
+        "score": 0.0508718378841877,
+        "setting": "Airport Terminal Interior",
+        "activity": "Young women standing with event lanyards/badges and documents",
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 2,
+        "row_id": 43,
+        "pts": 116130,
+        "timestamp_human": "00:03:13.550",
+        "score": 0.05036338418722153,
+        "setting": "Historic European City Square Facade (Piazza dei Mercanti / Palazzo Giureconsulti, Milan)",
+        "activity": "Sightseeing / architectural view of historic clock tower and statue of St. Ambrose",
+        "is_target_strict": true,
+        "is_target_broad": true
+      },
+      {
+        "rank": 3,
+        "row_id": 46,
+        "pts": 124230,
+        "timestamp_human": "00:03:27.050",
+        "score": 0.046068813651800156,
+        "setting": "European City Square (Piazza del Duomo, Milan)",
+        "activity": "Large crowd of people and students walking and gathering across open piazza",
+        "is_target_strict": true,
+        "is_target_broad": true
+      },
+      {
+        "rank": 4,
+        "row_id": 47,
+        "pts": 126930,
+        "timestamp_human": "00:03:31.550",
+        "score": 0.040985070168972015,
+        "setting": "Historic Covered Arcade (Galleria Vittorio Emanuele II, Milan)",
+        "activity": "People walking inside historic glass-vaulted shopping gallery",
+        "is_target_strict": false,
+        "is_target_broad": true
+      },
+      {
+        "rank": 5,
+        "row_id": 38,
+        "pts": 102630,
+        "timestamp_human": "00:02:51.050",
+        "score": 0.038056910037994385,
+        "setting": "Outdoor European Urban Street / Square (Milan)",
+        "activity": "Group outdoor selfie of students with historic architecture and trees in background",
+        "is_target_strict": true,
+        "is_target_broad": true
+      },
+      {
+        "rank": 6,
+        "row_id": 12,
+        "pts": 32410,
+        "timestamp_human": "00:00:54.017",
+        "score": 0.033808477222919464,
+        "setting": "Airport Gate Waiting Lounge",
+        "activity": "Two young women seated on airport waiting seats looking at phone",
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 7,
+        "row_id": 48,
+        "pts": 129630,
+        "timestamp_human": "00:03:36.050",
+        "score": 0.03352656960487366,
+        "setting": "Indoor Roastery / Cafe (Starbucks Reserve Roastery Milano)",
+        "activity": "Students posing in front of large industrial copper/green coffee roasting machinery",
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 8,
+        "row_id": 44,
+        "pts": 118830,
+        "timestamp_human": "00:03:18.050",
+        "score": 0.032433778047561646,
+        "setting": "Pavement Ground Surface (Ambiguous Context)",
+        "activity": "Camera pointed down at stone paving / concrete ground with crack line",
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 9,
+        "row_id": 2,
+        "pts": 5400,
+        "timestamp_human": "00:00:09.000",
+        "score": 0.03188522905111313,
+        "setting": "Airport Departure Hall",
+        "activity": "Crowd of travelers walking with backpacks and luggage under vaulted roof",
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 10,
+        "row_id": 40,
+        "pts": 108030,
+        "timestamp_human": "00:03:00.050",
+        "score": 0.030960969626903534,
+        "setting": "Historic European Landmark Portal (Castello Sforzesco Entrance)",
+        "activity": "People and students walking through historic stone archway with metal gate",
+        "is_target_strict": false,
+        "is_target_broad": true
+      }
+    ],
+    "full_ranking": [
+      {
+        "rank": 1,
+        "row_id": 0,
+        "score": 0.0508718378841877,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 2,
+        "row_id": 43,
+        "score": 0.05036338418722153,
+        "is_target_strict": true,
+        "is_target_broad": true
+      },
+      {
+        "rank": 3,
+        "row_id": 46,
+        "score": 0.046068813651800156,
+        "is_target_strict": true,
+        "is_target_broad": true
+      },
+      {
+        "rank": 4,
+        "row_id": 47,
+        "score": 0.040985070168972015,
+        "is_target_strict": false,
+        "is_target_broad": true
+      },
+      {
+        "rank": 5,
+        "row_id": 38,
+        "score": 0.038056910037994385,
+        "is_target_strict": true,
+        "is_target_broad": true
+      },
+      {
+        "rank": 6,
+        "row_id": 12,
+        "score": 0.033808477222919464,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 7,
+        "row_id": 48,
+        "score": 0.03352656960487366,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 8,
+        "row_id": 44,
+        "score": 0.032433778047561646,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 9,
+        "row_id": 2,
+        "score": 0.03188522905111313,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 10,
+        "row_id": 40,
+        "score": 0.030960969626903534,
+        "is_target_strict": false,
+        "is_target_broad": true
+      },
+      {
+        "rank": 11,
+        "row_id": 41,
+        "score": 0.030914027243852615,
+        "is_target_strict": false,
+        "is_target_broad": true
+      },
+      {
+        "rank": 12,
+        "row_id": 58,
+        "score": 0.030501093715429306,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 13,
+        "row_id": 42,
+        "score": 0.029845109209418297,
+        "is_target_strict": true,
+        "is_target_broad": true
+      },
+      {
+        "rank": 14,
+        "row_id": 28,
+        "score": 0.02740050107240677,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 15,
+        "row_id": 5,
+        "score": 0.026890091598033905,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 16,
+        "row_id": 6,
+        "score": 0.026538845151662827,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 17,
+        "row_id": 22,
+        "score": 0.026082616299390793,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 18,
+        "row_id": 39,
+        "score": 0.025183124467730522,
+        "is_target_strict": true,
+        "is_target_broad": true
+      },
+      {
+        "rank": 19,
+        "row_id": 49,
+        "score": 0.02317003160715103,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 20,
+        "row_id": 21,
+        "score": 0.022986821830272675,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 21,
+        "row_id": 1,
+        "score": 0.02289210632443428,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 22,
+        "row_id": 37,
+        "score": 0.02282382920384407,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 23,
+        "row_id": 10,
+        "score": 0.021966276690363884,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 24,
+        "row_id": 11,
+        "score": 0.021965226158499718,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 25,
+        "row_id": 32,
+        "score": 0.02126011811196804,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 26,
+        "row_id": 29,
+        "score": 0.021201862022280693,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 27,
+        "row_id": 19,
+        "score": 0.02087859809398651,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 28,
+        "row_id": 45,
+        "score": 0.020544033497571945,
+        "is_target_strict": true,
+        "is_target_broad": true
+      },
+      {
+        "rank": 29,
+        "row_id": 54,
+        "score": 0.019628867506980896,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 30,
+        "row_id": 33,
+        "score": 0.018626635894179344,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 31,
+        "row_id": 23,
+        "score": 0.01832931488752365,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 32,
+        "row_id": 20,
+        "score": 0.01796560361981392,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 33,
+        "row_id": 3,
+        "score": 0.017920976504683495,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 34,
+        "row_id": 16,
+        "score": 0.01777699589729309,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 35,
+        "row_id": 7,
+        "score": 0.017775055021047592,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 36,
+        "row_id": 51,
+        "score": 0.017630238085985184,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 37,
+        "row_id": 55,
+        "score": 0.017015088349580765,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 38,
+        "row_id": 53,
+        "score": 0.016690030694007874,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 39,
+        "row_id": 30,
+        "score": 0.016448667272925377,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 40,
+        "row_id": 24,
+        "score": 0.01596478372812271,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 41,
+        "row_id": 35,
+        "score": 0.015654439106583595,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 42,
+        "row_id": 17,
+        "score": 0.015199746936559677,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 43,
+        "row_id": 25,
+        "score": 0.01412777416408062,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 44,
+        "row_id": 8,
+        "score": 0.0139418113976717,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 45,
+        "row_id": 15,
+        "score": 0.013757702894508839,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 46,
+        "row_id": 14,
+        "score": 0.013533028773963451,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 47,
+        "row_id": 36,
+        "score": 0.013268254697322845,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 48,
+        "row_id": 26,
+        "score": 0.013184232637286186,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 49,
+        "row_id": 4,
+        "score": 0.012814904563128948,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 50,
+        "row_id": 31,
+        "score": 0.012634078040719032,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 51,
+        "row_id": 27,
+        "score": 0.012613911181688309,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 52,
+        "row_id": 50,
+        "score": 0.0125886807218194,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 53,
+        "row_id": 56,
+        "score": 0.012585684657096863,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 54,
+        "row_id": 57,
+        "score": 0.011702456511557102,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 55,
+        "row_id": 34,
+        "score": 0.01152374129742384,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 56,
+        "row_id": 52,
+        "score": 0.011248471215367317,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 57,
+        "row_id": 18,
+        "score": 0.007712493184953928,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 58,
+        "row_id": 9,
+        "score": 0.006080939434468746,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 59,
+        "row_id": 13,
+        "score": 0.0034424900077283382,
+        "is_target_strict": false,
+        "is_target_broad": false
+      }
+    ]
+  },
+  {
+    "query_id": "Y2_S1_STUDIO_01",
+    "hypothesis_id": "Y2.S1",
+    "target_concept": "dance_studio",
+    "query_text": "dance studio",
+    "rationale": "Short concise setting noun phrase",
+    "metrics": {
+      "strict": {
+        "p_at_1": 0.0,
+        "p_at_5": 0.6,
+        "p_at_10": 0.5,
+        "norm_p_at_10": 0.5,
+        "recall_at_10": 0.2,
+        "hits_at_10": 5,
+        "first_relevant_rank": 2,
+        "reciprocal_rank": 0.5,
+        "median_rank": 26.0,
+        "mean_rank": 22.96,
+        "max_rank": 44,
+        "relevant_ranks": [
+          2,
+          3,
+          4,
+          8,
+          10,
+          11,
+          12,
+          15,
+          16,
+          20,
+          23,
+          25,
+          26,
+          27,
+          28,
+          29,
+          30,
+          31,
+          32,
+          33,
+          34,
+          35,
+          37,
+          39,
+          44
+        ]
+      },
+      "broad": {
+        "p_at_1": 0.0,
+        "p_at_5": 0.6,
+        "p_at_10": 0.5,
+        "norm_p_at_10": 0.5,
+        "recall_at_10": 0.2,
+        "hits_at_10": 5,
+        "first_relevant_rank": 2,
+        "reciprocal_rank": 0.5,
+        "median_rank": 26.0,
+        "mean_rank": 22.96,
+        "max_rank": 44,
+        "relevant_ranks": [
+          2,
+          3,
+          4,
+          8,
+          10,
+          11,
+          12,
+          15,
+          16,
+          20,
+          23,
+          25,
+          26,
+          27,
+          28,
+          29,
+          30,
+          31,
+          32,
+          33,
+          34,
+          35,
+          37,
+          39,
+          44
+        ]
+      }
+    },
+    "top10_hits": [
+      {
+        "rank": 1,
+        "row_id": 58,
+        "pts": 156630,
+        "timestamp_human": "00:04:21.050",
+        "score": 0.053777460008859634,
+        "setting": "Theater Auditorium / Balcony Box View",
+        "activity": "Audience view of dark theater interior with wood partitions and balcony boxes",
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 2,
+        "row_id": 21,
+        "pts": 56720,
+        "timestamp_human": "00:01:34.533",
+        "score": 0.04575236886739731,
+        "setting": "Dance Studio (Mirror Wall)",
+        "activity": "Dancers lined along far barre reflected in mirror, ventilation duct visible",
+        "is_target_strict": true,
+        "is_target_broad": true
+      },
+      {
+        "rank": 3,
+        "row_id": 20,
+        "pts": 54020,
+        "timestamp_human": "00:01:30.033",
+        "score": 0.042282771319150925,
+        "setting": "Dance Studio (Mirror Wall)",
+        "activity": "Dancers practicing at back barre reflected in full-length mirror wall",
+        "is_target_strict": true,
+        "is_target_broad": true
+      },
+      {
+        "rank": 4,
+        "row_id": 32,
+        "pts": 86430,
+        "timestamp_human": "00:02:24.050",
+        "score": 0.03959980607032776,
+        "setting": "Dance Studio (Choreography Instruction)",
+        "activity": "Male choreographer in black leading dance movements in front of mirror",
+        "is_target_strict": true,
+        "is_target_broad": true
+      },
+      {
+        "rank": 5,
+        "row_id": 57,
+        "pts": 153930,
+        "timestamp_human": "00:04:16.550",
+        "score": 0.03880218416452408,
+        "setting": "Theater Stage & Auditorium",
+        "activity": "Performer on illuminated stage",
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 6,
+        "row_id": 54,
+        "pts": 145830,
+        "timestamp_human": "00:04:03.050",
+        "score": 0.03865628316998482,
+        "setting": "Theater Stage & Auditorium",
+        "activity": "Performer dancing on illuminated stage",
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 7,
+        "row_id": 44,
+        "pts": 118830,
+        "timestamp_human": "00:03:18.050",
+        "score": 0.03785683214664459,
+        "setting": "Pavement Ground Surface (Ambiguous Context)",
+        "activity": "Camera pointed down at stone paving / concrete ground with crack line",
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 8,
+        "row_id": 35,
+        "pts": 94530,
+        "timestamp_human": "00:02:37.550",
+        "score": 0.03774221986532211,
+        "setting": "Dance Studio (Choreography Instruction)",
+        "activity": "Choreographer in black executing dynamic movement with dancers behind",
+        "is_target_strict": true,
+        "is_target_broad": true
+      },
+      {
+        "rank": 9,
+        "row_id": 55,
+        "pts": 148530,
+        "timestamp_human": "00:04:07.550",
+        "score": 0.037628088146448135,
+        "setting": "Theater Stage & Auditorium",
+        "activity": "Performer in motion on lit stage",
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 10,
+        "row_id": 31,
+        "pts": 83730,
+        "timestamp_human": "00:02:19.550",
+        "score": 0.0371110774576664,
+        "setting": "Dance Studio (Contemporary Rehearsal)",
+        "activity": "Contemporary dancers rehearsing in front of mirror wall",
+        "is_target_strict": true,
+        "is_target_broad": true
+      }
+    ],
+    "full_ranking": [
+      {
+        "rank": 1,
+        "row_id": 58,
+        "score": 0.053777460008859634,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 2,
+        "row_id": 21,
+        "score": 0.04575236886739731,
+        "is_target_strict": true,
+        "is_target_broad": true
+      },
+      {
+        "rank": 3,
+        "row_id": 20,
+        "score": 0.042282771319150925,
+        "is_target_strict": true,
+        "is_target_broad": true
+      },
+      {
+        "rank": 4,
+        "row_id": 32,
+        "score": 0.03959980607032776,
+        "is_target_strict": true,
+        "is_target_broad": true
+      },
+      {
+        "rank": 5,
+        "row_id": 57,
+        "score": 0.03880218416452408,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 6,
+        "row_id": 54,
+        "score": 0.03865628316998482,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 7,
+        "row_id": 44,
+        "score": 0.03785683214664459,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 8,
+        "row_id": 35,
+        "score": 0.03774221986532211,
+        "is_target_strict": true,
+        "is_target_broad": true
+      },
+      {
+        "rank": 9,
+        "row_id": 55,
+        "score": 0.037628088146448135,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 10,
+        "row_id": 31,
+        "score": 0.0371110774576664,
+        "is_target_strict": true,
+        "is_target_broad": true
+      },
+      {
+        "rank": 11,
+        "row_id": 16,
+        "score": 0.03647578880190849,
+        "is_target_strict": true,
+        "is_target_broad": true
+      },
+      {
+        "rank": 12,
+        "row_id": 37,
+        "score": 0.035804878920316696,
+        "is_target_strict": true,
+        "is_target_broad": true
+      },
+      {
+        "rank": 13,
+        "row_id": 49,
+        "score": 0.03504633158445358,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 14,
+        "row_id": 56,
+        "score": 0.032429248094558716,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 15,
+        "row_id": 30,
+        "score": 0.03222983330488205,
+        "is_target_strict": true,
+        "is_target_broad": true
+      },
+      {
+        "rank": 16,
+        "row_id": 23,
+        "score": 0.03173699602484703,
+        "is_target_strict": true,
+        "is_target_broad": true
+      },
+      {
+        "rank": 17,
+        "row_id": 50,
+        "score": 0.030299730598926544,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 18,
+        "row_id": 51,
+        "score": 0.030056513845920563,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 19,
+        "row_id": 52,
+        "score": 0.02999887615442276,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 20,
+        "row_id": 36,
+        "score": 0.029795605689287186,
+        "is_target_strict": true,
+        "is_target_broad": true
+      },
+      {
+        "rank": 21,
+        "row_id": 40,
+        "score": 0.029398683458566666,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 22,
+        "row_id": 43,
+        "score": 0.029241442680358887,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 23,
+        "row_id": 17,
+        "score": 0.02920028194785118,
+        "is_target_strict": true,
+        "is_target_broad": true
+      },
+      {
+        "rank": 24,
+        "row_id": 53,
+        "score": 0.028866037726402283,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 25,
+        "row_id": 14,
+        "score": 0.02812942862510681,
+        "is_target_strict": true,
+        "is_target_broad": true
+      },
+      {
+        "rank": 26,
+        "row_id": 28,
+        "score": 0.02764659747481346,
+        "is_target_strict": true,
+        "is_target_broad": true
+      },
+      {
+        "rank": 27,
+        "row_id": 19,
+        "score": 0.02745501510798931,
+        "is_target_strict": true,
+        "is_target_broad": true
+      },
+      {
+        "rank": 28,
+        "row_id": 24,
+        "score": 0.026887450367212296,
+        "is_target_strict": true,
+        "is_target_broad": true
+      },
+      {
+        "rank": 29,
+        "row_id": 33,
+        "score": 0.02443578653037548,
+        "is_target_strict": true,
+        "is_target_broad": true
+      },
+      {
+        "rank": 30,
+        "row_id": 22,
+        "score": 0.024246668443083763,
+        "is_target_strict": true,
+        "is_target_broad": true
+      },
+      {
+        "rank": 31,
+        "row_id": 26,
+        "score": 0.023776188492774963,
+        "is_target_strict": true,
+        "is_target_broad": true
+      },
+      {
+        "rank": 32,
+        "row_id": 29,
+        "score": 0.023579375818371773,
+        "is_target_strict": true,
+        "is_target_broad": true
+      },
+      {
+        "rank": 33,
+        "row_id": 25,
+        "score": 0.0231928750872612,
+        "is_target_strict": true,
+        "is_target_broad": true
+      },
+      {
+        "rank": 34,
+        "row_id": 27,
+        "score": 0.02265653759241104,
+        "is_target_strict": true,
+        "is_target_broad": true
+      },
+      {
+        "rank": 35,
+        "row_id": 34,
+        "score": 0.021399054676294327,
+        "is_target_strict": true,
+        "is_target_broad": true
+      },
+      {
+        "rank": 36,
+        "row_id": 46,
+        "score": 0.019953172653913498,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 37,
+        "row_id": 18,
+        "score": 0.018959207460284233,
+        "is_target_strict": true,
+        "is_target_broad": true
+      },
+      {
+        "rank": 38,
+        "row_id": 38,
+        "score": 0.017555255442857742,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 39,
+        "row_id": 15,
+        "score": 0.016697144135832787,
+        "is_target_strict": true,
+        "is_target_broad": true
+      },
+      {
+        "rank": 40,
+        "row_id": 5,
+        "score": 0.01463293842971325,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 41,
+        "row_id": 39,
+        "score": 0.013761701062321663,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 42,
+        "row_id": 6,
+        "score": 0.013551708310842514,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 43,
+        "row_id": 48,
+        "score": 0.010913679376244545,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 44,
+        "row_id": 13,
+        "score": 0.00889484491199255,
+        "is_target_strict": true,
+        "is_target_broad": true
+      },
+      {
+        "rank": 45,
+        "row_id": 41,
+        "score": 0.007130371406674385,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 46,
+        "row_id": 2,
+        "score": 0.006952313706278801,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 47,
+        "row_id": 42,
+        "score": 0.0067858221009373665,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 48,
+        "row_id": 3,
+        "score": 0.0016578498762100935,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 49,
+        "row_id": 47,
+        "score": 0.0013952036388218403,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 50,
+        "row_id": 12,
+        "score": 7.269252091646194e-05,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 51,
+        "row_id": 0,
+        "score": -0.0036874208599328995,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 52,
+        "row_id": 4,
+        "score": -0.004168006591498852,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 53,
+        "row_id": 10,
+        "score": -0.004253237973898649,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 54,
+        "row_id": 11,
+        "score": -0.005633345805108547,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 55,
+        "row_id": 1,
+        "score": -0.006278754211962223,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 56,
+        "row_id": 7,
+        "score": -0.006451386492699385,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 57,
+        "row_id": 9,
+        "score": -0.020261937752366066,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 58,
+        "row_id": 8,
+        "score": -0.02375001832842827,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 59,
+        "row_id": 45,
+        "score": -0.024271083995699883,
+        "is_target_strict": false,
+        "is_target_broad": false
+      }
+    ]
+  },
+  {
+    "query_id": "Y2_S1_STUDIO_02",
+    "hypothesis_id": "Y2.S1",
+    "target_concept": "dance_studio",
+    "query_text": "studio",
+    "rationale": "Ultra-short single-word concept",
+    "metrics": {
+      "strict": {
+        "p_at_1": 0.0,
+        "p_at_5": 0.0,
+        "p_at_10": 0.0,
+        "norm_p_at_10": 0.0,
+        "recall_at_10": 0.0,
+        "hits_at_10": 0,
+        "first_relevant_rank": 12,
+        "reciprocal_rank": 0.08333333333333333,
+        "median_rank": 39.0,
+        "mean_rank": 37.56,
+        "max_rank": 56,
+        "relevant_ranks": [
+          12,
+          20,
+          22,
+          24,
+          25,
+          26,
+          29,
+          30,
+          33,
+          34,
+          36,
+          37,
+          39,
+          40,
+          41,
+          42,
+          43,
+          44,
+          45,
+          48,
+          51,
+          53,
+          54,
+          55,
+          56
+        ]
+      },
+      "broad": {
+        "p_at_1": 0.0,
+        "p_at_5": 0.0,
+        "p_at_10": 0.0,
+        "norm_p_at_10": 0.0,
+        "recall_at_10": 0.0,
+        "hits_at_10": 0,
+        "first_relevant_rank": 12,
+        "reciprocal_rank": 0.08333333333333333,
+        "median_rank": 39.0,
+        "mean_rank": 37.56,
+        "max_rank": 56,
+        "relevant_ranks": [
+          12,
+          20,
+          22,
+          24,
+          25,
+          26,
+          29,
+          30,
+          33,
+          34,
+          36,
+          37,
+          39,
+          40,
+          41,
+          42,
+          43,
+          44,
+          45,
+          48,
+          51,
+          53,
+          54,
+          55,
+          56
+        ]
+      }
+    },
+    "top10_hits": [
+      {
+        "rank": 1,
+        "row_id": 54,
+        "pts": 145830,
+        "timestamp_human": "00:04:03.050",
+        "score": 0.05453973263502121,
+        "setting": "Theater Stage & Auditorium",
+        "activity": "Performer dancing on illuminated stage",
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 2,
+        "row_id": 56,
+        "pts": 151230,
+        "timestamp_human": "00:04:12.050",
+        "score": 0.05066762492060661,
+        "setting": "Theater Stage & Auditorium",
+        "activity": "Performer dancing under bright stage lighting on proscenium stage",
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 3,
+        "row_id": 55,
+        "pts": 148530,
+        "timestamp_human": "00:04:07.550",
+        "score": 0.048383429646492004,
+        "setting": "Theater Stage & Auditorium",
+        "activity": "Performer in motion on lit stage",
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 4,
+        "row_id": 50,
+        "pts": 135030,
+        "timestamp_human": "00:03:45.050",
+        "score": 0.04670677334070206,
+        "setting": "Theater Stage & Auditorium",
+        "activity": "Stage performance setting in dark auditorium looking at illuminated proscenium stage",
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 5,
+        "row_id": 57,
+        "pts": 153930,
+        "timestamp_human": "00:04:16.550",
+        "score": 0.04607061669230461,
+        "setting": "Theater Stage & Auditorium",
+        "activity": "Performer on illuminated stage",
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 6,
+        "row_id": 58,
+        "pts": 156630,
+        "timestamp_human": "00:04:21.050",
+        "score": 0.03808736056089401,
+        "setting": "Theater Auditorium / Balcony Box View",
+        "activity": "Audience view of dark theater interior with wood partitions and balcony boxes",
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 7,
+        "row_id": 44,
+        "pts": 118830,
+        "timestamp_human": "00:03:18.050",
+        "score": 0.032125264406204224,
+        "setting": "Pavement Ground Surface (Ambiguous Context)",
+        "activity": "Camera pointed down at stone paving / concrete ground with crack line",
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 8,
+        "row_id": 51,
+        "pts": 137730,
+        "timestamp_human": "00:03:49.550",
+        "score": 0.030422398820519447,
+        "setting": "Theater Stage & Auditorium",
+        "activity": "Performer dancing on illuminated stage viewed from dark auditorium",
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 9,
+        "row_id": 52,
+        "pts": 140430,
+        "timestamp_human": "00:03:54.050",
+        "score": 0.030133534222841263,
+        "setting": "Theater Stage & Auditorium",
+        "activity": "Performer in costume dancing on illuminated stage under spotlight",
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 10,
+        "row_id": 53,
+        "pts": 143130,
+        "timestamp_human": "00:03:58.550",
+        "score": 0.028689637780189514,
+        "setting": "Theater Stage & Auditorium",
+        "activity": "Dancer in motion on brightly lit theater stage",
+        "is_target_strict": false,
+        "is_target_broad": false
+      }
+    ],
+    "full_ranking": [
+      {
+        "rank": 1,
+        "row_id": 54,
+        "score": 0.05453973263502121,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 2,
+        "row_id": 56,
+        "score": 0.05066762492060661,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 3,
+        "row_id": 55,
+        "score": 0.048383429646492004,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 4,
+        "row_id": 50,
+        "score": 0.04670677334070206,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 5,
+        "row_id": 57,
+        "score": 0.04607061669230461,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 6,
+        "row_id": 58,
+        "score": 0.03808736056089401,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 7,
+        "row_id": 44,
+        "score": 0.032125264406204224,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 8,
+        "row_id": 51,
+        "score": 0.030422398820519447,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 9,
+        "row_id": 52,
+        "score": 0.030133534222841263,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 10,
+        "row_id": 53,
+        "score": 0.028689637780189514,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 11,
+        "row_id": 46,
+        "score": 0.02082233875989914,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 12,
+        "row_id": 21,
+        "score": 0.013747569173574448,
+        "is_target_strict": true,
+        "is_target_broad": true
+      },
+      {
+        "rank": 13,
+        "row_id": 38,
+        "score": 0.012626761570572853,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 14,
+        "row_id": 43,
+        "score": 0.011913604103028774,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 15,
+        "row_id": 6,
+        "score": 0.01075020618736744,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 16,
+        "row_id": 2,
+        "score": 0.009013870730996132,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 17,
+        "row_id": 48,
+        "score": 0.007358481641858816,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 18,
+        "row_id": 49,
+        "score": 0.00598469702526927,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 19,
+        "row_id": 40,
+        "score": 0.005396239459514618,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 20,
+        "row_id": 31,
+        "score": 0.005206964910030365,
+        "is_target_strict": true,
+        "is_target_broad": true
+      },
+      {
+        "rank": 21,
+        "row_id": 5,
+        "score": 0.004585503600537777,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 22,
+        "row_id": 36,
+        "score": 0.0036780033260583878,
+        "is_target_strict": true,
+        "is_target_broad": true
+      },
+      {
+        "rank": 23,
+        "row_id": 39,
+        "score": 0.0027420269325375557,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 24,
+        "row_id": 35,
+        "score": -0.0004346477799117565,
+        "is_target_strict": true,
+        "is_target_broad": true
+      },
+      {
+        "rank": 25,
+        "row_id": 23,
+        "score": -0.0008359067142009735,
+        "is_target_strict": true,
+        "is_target_broad": true
+      },
+      {
+        "rank": 26,
+        "row_id": 20,
+        "score": -0.0008538435213267803,
+        "is_target_strict": true,
+        "is_target_broad": true
+      },
+      {
+        "rank": 27,
+        "row_id": 42,
+        "score": -0.0009152386337518692,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 28,
+        "row_id": 41,
+        "score": -0.0015708636492490768,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 29,
+        "row_id": 24,
+        "score": -0.0018555368296802044,
+        "is_target_strict": true,
+        "is_target_broad": true
+      },
+      {
+        "rank": 30,
+        "row_id": 14,
+        "score": -0.00249730097129941,
+        "is_target_strict": true,
+        "is_target_broad": true
+      },
+      {
+        "rank": 31,
+        "row_id": 1,
+        "score": -0.0025485288351774216,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 32,
+        "row_id": 4,
+        "score": -0.003305140882730484,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 33,
+        "row_id": 37,
+        "score": -0.0036744652315974236,
+        "is_target_strict": true,
+        "is_target_broad": true
+      },
+      {
+        "rank": 34,
+        "row_id": 32,
+        "score": -0.004249487537890673,
+        "is_target_strict": true,
+        "is_target_broad": true
+      },
+      {
+        "rank": 35,
+        "row_id": 0,
+        "score": -0.005010291002690792,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 36,
+        "row_id": 30,
+        "score": -0.00547795370221138,
+        "is_target_strict": true,
+        "is_target_broad": true
+      },
+      {
+        "rank": 37,
+        "row_id": 28,
+        "score": -0.00905844196677208,
+        "is_target_strict": true,
+        "is_target_broad": true
+      },
+      {
+        "rank": 38,
+        "row_id": 3,
+        "score": -0.009302247315645218,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 39,
+        "row_id": 16,
+        "score": -0.009336518123745918,
+        "is_target_strict": true,
+        "is_target_broad": true
+      },
+      {
+        "rank": 40,
+        "row_id": 25,
+        "score": -0.00971822440624237,
+        "is_target_strict": true,
+        "is_target_broad": true
+      },
+      {
+        "rank": 41,
+        "row_id": 17,
+        "score": -0.010060809552669525,
+        "is_target_strict": true,
+        "is_target_broad": true
+      },
+      {
+        "rank": 42,
+        "row_id": 22,
+        "score": -0.01018966268748045,
+        "is_target_strict": true,
+        "is_target_broad": true
+      },
+      {
+        "rank": 43,
+        "row_id": 33,
+        "score": -0.011273732408881187,
+        "is_target_strict": true,
+        "is_target_broad": true
+      },
+      {
+        "rank": 44,
+        "row_id": 26,
+        "score": -0.013280102051794529,
+        "is_target_strict": true,
+        "is_target_broad": true
+      },
+      {
+        "rank": 45,
+        "row_id": 27,
+        "score": -0.013626350089907646,
+        "is_target_strict": true,
+        "is_target_broad": true
+      },
+      {
+        "rank": 46,
+        "row_id": 47,
+        "score": -0.014742555096745491,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 47,
+        "row_id": 10,
+        "score": -0.014978291466832161,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 48,
+        "row_id": 29,
+        "score": -0.014981996268033981,
+        "is_target_strict": true,
+        "is_target_broad": true
+      },
+      {
+        "rank": 49,
+        "row_id": 7,
+        "score": -0.015195261687040329,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 50,
+        "row_id": 12,
+        "score": -0.016642235219478607,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 51,
+        "row_id": 34,
+        "score": -0.017901286482810974,
+        "is_target_strict": true,
+        "is_target_broad": true
+      },
+      {
+        "rank": 52,
+        "row_id": 11,
+        "score": -0.019233984872698784,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 53,
+        "row_id": 18,
+        "score": -0.019326910376548767,
+        "is_target_strict": true,
+        "is_target_broad": true
+      },
+      {
+        "rank": 54,
+        "row_id": 15,
+        "score": -0.020982496440410614,
+        "is_target_strict": true,
+        "is_target_broad": true
+      },
+      {
+        "rank": 55,
+        "row_id": 19,
+        "score": -0.023506978526711464,
+        "is_target_strict": true,
+        "is_target_broad": true
+      },
+      {
+        "rank": 56,
+        "row_id": 13,
+        "score": -0.023560769855976105,
+        "is_target_strict": true,
+        "is_target_broad": true
+      },
+      {
+        "rank": 57,
+        "row_id": 9,
+        "score": -0.02612159214913845,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 58,
+        "row_id": 45,
+        "score": -0.03497675806283951,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 59,
+        "row_id": 8,
+        "score": -0.03542611375451088,
+        "is_target_strict": false,
+        "is_target_broad": false
+      }
+    ]
+  },
+  {
+    "query_id": "Y2_S1_STUDIO_03",
+    "hypothesis_id": "Y2.S1",
+    "target_concept": "dance_studio",
+    "query_text": "spacious ballet rehearsal studio with mirrors, wooden barres, and grey dance floor",
+    "rationale": "Descriptive setting prompt with salient visual attributes",
+    "metrics": {
+      "strict": {
+        "p_at_1": 1.0,
+        "p_at_5": 0.8,
+        "p_at_10": 0.8,
+        "norm_p_at_10": 0.8,
+        "recall_at_10": 0.32,
+        "hits_at_10": 8,
+        "first_relevant_rank": 1,
+        "reciprocal_rank": 1.0,
+        "median_rank": 15.0,
+        "mean_rank": 16.28,
+        "max_rank": 41,
+        "relevant_ranks": [
+          1,
+          2,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          11,
+          12,
+          13,
+          14,
+          15,
+          16,
+          18,
+          19,
+          21,
+          22,
+          23,
+          24,
+          25,
+          26,
+          32,
+          33,
+          41
+        ]
+      },
+      "broad": {
+        "p_at_1": 1.0,
+        "p_at_5": 0.8,
+        "p_at_10": 0.8,
+        "norm_p_at_10": 0.8,
+        "recall_at_10": 0.32,
+        "hits_at_10": 8,
+        "first_relevant_rank": 1,
+        "reciprocal_rank": 1.0,
+        "median_rank": 15.0,
+        "mean_rank": 16.28,
+        "max_rank": 41,
+        "relevant_ranks": [
+          1,
+          2,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          11,
+          12,
+          13,
+          14,
+          15,
+          16,
+          18,
+          19,
+          21,
+          22,
+          23,
+          24,
+          25,
+          26,
+          32,
+          33,
+          41
+        ]
+      }
+    },
+    "top10_hits": [
+      {
+        "rank": 1,
+        "row_id": 37,
+        "pts": 99930,
+        "timestamp_human": "00:02:46.550",
+        "score": 0.061201002448797226,
+        "setting": "Dance Studio (Group Photo)",
+        "activity": "All dance students and dancers assembled in group photo pose on studio floor",
+        "is_target_strict": true,
+        "is_target_broad": true
+      },
+      {
+        "rank": 2,
+        "row_id": 21,
+        "pts": 56720,
+        "timestamp_human": "00:01:34.533",
+        "score": 0.05982135608792305,
+        "setting": "Dance Studio (Mirror Wall)",
+        "activity": "Dancers lined along far barre reflected in mirror, ventilation duct visible",
+        "is_target_strict": true,
+        "is_target_broad": true
+      },
+      {
+        "rank": 3,
+        "row_id": 58,
+        "pts": 156630,
+        "timestamp_human": "00:04:21.050",
+        "score": 0.05961044505238533,
+        "setting": "Theater Auditorium / Balcony Box View",
+        "activity": "Audience view of dark theater interior with wood partitions and balcony boxes",
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 4,
+        "row_id": 36,
+        "pts": 97230,
+        "timestamp_human": "00:02:42.050",
+        "score": 0.05710407346487045,
+        "setting": "Dance Studio (Choreography Instruction)",
+        "activity": "Choreographer in black with both arms raised high leading dancers",
+        "is_target_strict": true,
+        "is_target_broad": true
+      },
+      {
+        "rank": 5,
+        "row_id": 32,
+        "pts": 86430,
+        "timestamp_human": "00:02:24.050",
+        "score": 0.05698169022798538,
+        "setting": "Dance Studio (Choreography Instruction)",
+        "activity": "Male choreographer in black leading dance movements in front of mirror",
+        "is_target_strict": true,
+        "is_target_broad": true
+      },
+      {
+        "rank": 6,
+        "row_id": 20,
+        "pts": 54020,
+        "timestamp_human": "00:01:30.033",
+        "score": 0.05642744153738022,
+        "setting": "Dance Studio (Mirror Wall)",
+        "activity": "Dancers practicing at back barre reflected in full-length mirror wall",
+        "is_target_strict": true,
+        "is_target_broad": true
+      },
+      {
+        "rank": 7,
+        "row_id": 28,
+        "pts": 75620,
+        "timestamp_human": "00:02:06.033",
+        "score": 0.05531077831983566,
+        "setting": "Dance Studio (Center Floor)",
+        "activity": "Dancers rehearsing choreography with instructor watching on right",
+        "is_target_strict": true,
+        "is_target_broad": true
+      },
+      {
+        "rank": 8,
+        "row_id": 35,
+        "pts": 94530,
+        "timestamp_human": "00:02:37.550",
+        "score": 0.055280838161706924,
+        "setting": "Dance Studio (Choreography Instruction)",
+        "activity": "Choreographer in black executing dynamic movement with dancers behind",
+        "is_target_strict": true,
+        "is_target_broad": true
+      },
+      {
+        "rank": 9,
+        "row_id": 33,
+        "pts": 89130,
+        "timestamp_human": "00:02:28.550",
+        "score": 0.05521978810429573,
+        "setting": "Dance Studio (Choreography Instruction)",
+        "activity": "Dancers performing synchronized modern dance choreography in studio",
+        "is_target_strict": true,
+        "is_target_broad": true
+      },
+      {
+        "rank": 10,
+        "row_id": 48,
+        "pts": 129630,
+        "timestamp_human": "00:03:36.050",
+        "score": 0.05376098304986954,
+        "setting": "Indoor Roastery / Cafe (Starbucks Reserve Roastery Milano)",
+        "activity": "Students posing in front of large industrial copper/green coffee roasting machinery",
+        "is_target_strict": false,
+        "is_target_broad": false
+      }
+    ],
+    "full_ranking": [
+      {
+        "rank": 1,
+        "row_id": 37,
+        "score": 0.061201002448797226,
+        "is_target_strict": true,
+        "is_target_broad": true
+      },
+      {
+        "rank": 2,
+        "row_id": 21,
+        "score": 0.05982135608792305,
+        "is_target_strict": true,
+        "is_target_broad": true
+      },
+      {
+        "rank": 3,
+        "row_id": 58,
+        "score": 0.05961044505238533,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 4,
+        "row_id": 36,
+        "score": 0.05710407346487045,
+        "is_target_strict": true,
+        "is_target_broad": true
+      },
+      {
+        "rank": 5,
+        "row_id": 32,
+        "score": 0.05698169022798538,
+        "is_target_strict": true,
+        "is_target_broad": true
+      },
+      {
+        "rank": 6,
+        "row_id": 20,
+        "score": 0.05642744153738022,
+        "is_target_strict": true,
+        "is_target_broad": true
+      },
+      {
+        "rank": 7,
+        "row_id": 28,
+        "score": 0.05531077831983566,
+        "is_target_strict": true,
+        "is_target_broad": true
+      },
+      {
+        "rank": 8,
+        "row_id": 35,
+        "score": 0.055280838161706924,
+        "is_target_strict": true,
+        "is_target_broad": true
+      },
+      {
+        "rank": 9,
+        "row_id": 33,
+        "score": 0.05521978810429573,
+        "is_target_strict": true,
+        "is_target_broad": true
+      },
+      {
+        "rank": 10,
+        "row_id": 48,
+        "score": 0.05376098304986954,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 11,
+        "row_id": 34,
+        "score": 0.052121929824352264,
+        "is_target_strict": true,
+        "is_target_broad": true
+      },
+      {
+        "rank": 12,
+        "row_id": 23,
+        "score": 0.05177934840321541,
+        "is_target_strict": true,
+        "is_target_broad": true
+      },
+      {
+        "rank": 13,
+        "row_id": 16,
+        "score": 0.05045151710510254,
+        "is_target_strict": true,
+        "is_target_broad": true
+      },
+      {
+        "rank": 14,
+        "row_id": 22,
+        "score": 0.04931420087814331,
+        "is_target_strict": true,
+        "is_target_broad": true
+      },
+      {
+        "rank": 15,
+        "row_id": 31,
+        "score": 0.04905769228935242,
+        "is_target_strict": true,
+        "is_target_broad": true
+      },
+      {
+        "rank": 16,
+        "row_id": 19,
+        "score": 0.048882756382226944,
+        "is_target_strict": true,
+        "is_target_broad": true
+      },
+      {
+        "rank": 17,
+        "row_id": 57,
+        "score": 0.047021202743053436,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 18,
+        "row_id": 29,
+        "score": 0.04669184237718582,
+        "is_target_strict": true,
+        "is_target_broad": true
+      },
+      {
+        "rank": 19,
+        "row_id": 24,
+        "score": 0.04661259800195694,
+        "is_target_strict": true,
+        "is_target_broad": true
+      },
+      {
+        "rank": 20,
+        "row_id": 46,
+        "score": 0.04578442499041557,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 21,
+        "row_id": 25,
+        "score": 0.045738812536001205,
+        "is_target_strict": true,
+        "is_target_broad": true
+      },
+      {
+        "rank": 22,
+        "row_id": 17,
+        "score": 0.04471825808286667,
+        "is_target_strict": true,
+        "is_target_broad": true
+      },
+      {
+        "rank": 23,
+        "row_id": 15,
+        "score": 0.04445311799645424,
+        "is_target_strict": true,
+        "is_target_broad": true
+      },
+      {
+        "rank": 24,
+        "row_id": 26,
+        "score": 0.04374659061431885,
+        "is_target_strict": true,
+        "is_target_broad": true
+      },
+      {
+        "rank": 25,
+        "row_id": 30,
+        "score": 0.042409420013427734,
+        "is_target_strict": true,
+        "is_target_broad": true
+      },
+      {
+        "rank": 26,
+        "row_id": 14,
+        "score": 0.04211985319852829,
+        "is_target_strict": true,
+        "is_target_broad": true
+      },
+      {
+        "rank": 27,
+        "row_id": 51,
+        "score": 0.041937679052352905,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 28,
+        "row_id": 53,
+        "score": 0.04130520671606064,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 29,
+        "row_id": 43,
+        "score": 0.04109370335936546,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 30,
+        "row_id": 52,
+        "score": 0.04047432541847229,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 31,
+        "row_id": 39,
+        "score": 0.038976989686489105,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 32,
+        "row_id": 13,
+        "score": 0.038066036999225616,
+        "is_target_strict": true,
+        "is_target_broad": true
+      },
+      {
+        "rank": 33,
+        "row_id": 27,
+        "score": 0.0368589349091053,
+        "is_target_strict": true,
+        "is_target_broad": true
+      },
+      {
+        "rank": 34,
+        "row_id": 56,
+        "score": 0.03657908737659454,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 35,
+        "row_id": 50,
+        "score": 0.03489791229367256,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 36,
+        "row_id": 55,
+        "score": 0.034794002771377563,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 37,
+        "row_id": 38,
+        "score": 0.034684013575315475,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 38,
+        "row_id": 49,
+        "score": 0.03439168632030487,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 39,
+        "row_id": 54,
+        "score": 0.0343695729970932,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 40,
+        "row_id": 40,
+        "score": 0.03352692723274231,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 41,
+        "row_id": 18,
+        "score": 0.033375006169080734,
+        "is_target_strict": true,
+        "is_target_broad": true
+      },
+      {
+        "rank": 42,
+        "row_id": 0,
+        "score": 0.03263259306550026,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 43,
+        "row_id": 44,
+        "score": 0.028552547097206116,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 44,
+        "row_id": 47,
+        "score": 0.028229443356394768,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 45,
+        "row_id": 3,
+        "score": 0.021963419392704964,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 46,
+        "row_id": 6,
+        "score": 0.02139715477824211,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 47,
+        "row_id": 45,
+        "score": 0.02118838205933571,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 48,
+        "row_id": 5,
+        "score": 0.01985222101211548,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 49,
+        "row_id": 2,
+        "score": 0.018886137753725052,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 50,
+        "row_id": 4,
+        "score": 0.018032392486929893,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 51,
+        "row_id": 11,
+        "score": 0.013885024935007095,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 52,
+        "row_id": 42,
+        "score": 0.013243811205029488,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 53,
+        "row_id": 12,
+        "score": 0.011227469891309738,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 54,
+        "row_id": 10,
+        "score": 0.009402699768543243,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 55,
+        "row_id": 7,
+        "score": 0.008373755030333996,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 56,
+        "row_id": 1,
+        "score": 0.0073357634246349335,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 57,
+        "row_id": 41,
+        "score": 0.006980694830417633,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 58,
+        "row_id": 8,
+        "score": 0.002936425618827343,
+        "is_target_strict": false,
+        "is_target_broad": false
+      },
+      {
+        "rank": 59,
+        "row_id": 9,
+        "score": -0.003202962689101696,
+        "is_target_strict": false,
+        "is_target_broad": false
+      }
+    ]
+  }
+]

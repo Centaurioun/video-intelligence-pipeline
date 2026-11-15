@@ -1,0 +1,6 @@
+W1115 01:04:41.689000 58834 .venv/lib/python3.14/site-packages/torch/distributed/elastic/multiprocessing/redirects.py:35] NOTE: Redirects are currently not supported in MacOs.
+[transformers] Model config: bos_token_id must be `None` or an integer within the vocabulary (between 0 and 31999), got 49406. This may result in unexpected behavior.
+[transformers] Model config: eos_token_id must be `None` or an integer within the vocabulary (between 0 and 31999), got 49407. This may result in unexpected behavior.
+
+Loading weights:   0%|          | 0/408 [00:00<?, ?it/s]
+Loading weights: 100%|██████████| 408/408 [00:00<00:00, 21041.92it/s]

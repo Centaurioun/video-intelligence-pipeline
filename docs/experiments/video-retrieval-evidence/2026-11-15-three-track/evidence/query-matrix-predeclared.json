@@ -1,0 +1,400 @@
+{
+  "matrix_metadata": {
+    "creation_timestamp_utc": "2026-11-15T04:12:00Z",
+    "status": "FROZEN_PREDECLARED",
+    "target_concepts": [
+      "dance_studio",
+      "theater_stage",
+      "city_square"
+    ],
+    "sub_hypotheses": [
+      "Y2.S1",
+      "Y2.S2",
+      "Y2.S3",
+      "Y2.S4"
+    ],
+    "total_queries": 54,
+    "model_identity": "google/siglip2-base-patch16-224",
+    "generation_id": "83d78495c6b435e5045619f2b7266b50555892a502666d0574154976ca1deeee"
+  },
+  "queries": [
+    {
+      "query_id": "BASE_STUDIO",
+      "hypothesis_id": "BASELINE",
+      "target_concept": "dance_studio",
+      "query_text": "classical dancers rehearsing in a dance studio",
+      "rationale": "Owner Alpha test baseline query for Dance Studio"
+    },
+    {
+      "query_id": "BASE_STAGE",
+      "hypothesis_id": "BASELINE",
+      "target_concept": "theater_stage",
+      "query_text": "ballet dancers performing on a theater stage",
+      "rationale": "Owner Alpha test baseline query for Theater Stage"
+    },
+    {
+      "query_id": "BASE_SQUARE",
+      "hypothesis_id": "BASELINE",
+      "target_concept": "city_square",
+      "query_text": "people walking in a European city square",
+      "rationale": "Owner Alpha test baseline query for City Square"
+    },
+    {
+      "query_id": "Y2_S1_STUDIO_01",
+      "hypothesis_id": "Y2.S1",
+      "target_concept": "dance_studio",
+      "query_text": "dance studio",
+      "rationale": "Short concise setting noun phrase"
+    },
+    {
+      "query_id": "Y2_S1_STUDIO_02",
+      "hypothesis_id": "Y2.S1",
+      "target_concept": "dance_studio",
+      "query_text": "studio",
+      "rationale": "Ultra-short single-word concept"
+    },
+    {
+      "query_id": "Y2_S1_STUDIO_03",
+      "hypothesis_id": "Y2.S1",
+      "target_concept": "dance_studio",
+      "query_text": "spacious ballet rehearsal studio with mirrors, wooden barres, and grey dance floor",
+      "rationale": "Descriptive setting prompt with salient visual attributes"
+    },
+    {
+      "query_id": "Y2_S1_STUDIO_04",
+      "hypothesis_id": "Y2.S1",
+      "target_concept": "dance_studio",
+      "query_text": "interior of a dance practice hall with classical dancers practicing ballet positions at wall barres in front of mirrors",
+      "rationale": "Long detailed descriptive narrative prompt"
+    },
+    {
+      "query_id": "Y2_S1_STAGE_01",
+      "hypothesis_id": "Y2.S1",
+      "target_concept": "theater_stage",
+      "query_text": "theater stage",
+      "rationale": "Short concise setting noun phrase"
+    },
+    {
+      "query_id": "Y2_S1_STAGE_02",
+      "hypothesis_id": "Y2.S1",
+      "target_concept": "theater_stage",
+      "query_text": "stage",
+      "rationale": "Ultra-short single-word concept"
+    },
+    {
+      "query_id": "Y2_S1_STAGE_03",
+      "hypothesis_id": "Y2.S1",
+      "target_concept": "theater_stage",
+      "query_text": "live performance on a brightly lit theater proscenium stage viewed from a dark auditorium",
+      "rationale": "Descriptive prompt explicitly encoding the proscenium and dark auditorium geometry"
+    },
+    {
+      "query_id": "Y2_S1_STAGE_04",
+      "hypothesis_id": "Y2.S1",
+      "target_concept": "theater_stage",
+      "query_text": "distant view of an illuminated theater stage surrounded by pitch black auditorium shadows during a live ballet recital",
+      "rationale": "Long detailed descriptive prompt targeting the extreme dark-frame ratio"
+    },
+    {
+      "query_id": "Y2_S1_SQUARE_01",
+      "hypothesis_id": "Y2.S1",
+      "target_concept": "city_square",
+      "query_text": "city square",
+      "rationale": "Short concise setting noun phrase"
+    },
+    {
+      "query_id": "Y2_S1_SQUARE_02",
+      "hypothesis_id": "Y2.S1",
+      "target_concept": "city_square",
+      "query_text": "piazza",
+      "rationale": "Ultra-short regional term"
+    },
+    {
+      "query_id": "Y2_S1_SQUARE_03",
+      "hypothesis_id": "Y2.S1",
+      "target_concept": "city_square",
+      "query_text": "wide open European public plaza with historic cathedral architecture, fountain, and pedestrians walking under sunny sky",
+      "rationale": "Descriptive prompt encoding specific architectural elements in Milan footage"
+    },
+    {
+      "query_id": "Y2_S1_SQUARE_04",
+      "hypothesis_id": "Y2.S1",
+      "target_concept": "city_square",
+      "query_text": "panoramic view of a sunny Italian city square with landmark historical monument, cathedral facade, and walking crowds",
+      "rationale": "Long detailed descriptive prompt targeting Duomo / Castello landmarks"
+    },
+    {
+      "query_id": "Y2_S2_STUDIO_01",
+      "hypothesis_id": "Y2.S2",
+      "target_concept": "dance_studio",
+      "query_text": "ballet rehearsal room",
+      "rationale": "Alternative wording focusing on ballet rehearsal"
+    },
+    {
+      "query_id": "Y2_S2_STUDIO_02",
+      "hypothesis_id": "Y2.S2",
+      "target_concept": "dance_studio",
+      "query_text": "dance practice hall",
+      "rationale": "Synonym emphasizing practice hall"
+    },
+    {
+      "query_id": "Y2_S2_STUDIO_03",
+      "hypothesis_id": "Y2.S2",
+      "target_concept": "dance_studio",
+      "query_text": "ballet academy class",
+      "rationale": "Educational context synonym"
+    },
+    {
+      "query_id": "Y2_S2_STUDIO_04",
+      "hypothesis_id": "Y2.S2",
+      "target_concept": "dance_studio",
+      "query_text": "choreography studio with barres",
+      "rationale": "Alternative specification with physical apparatus"
+    },
+    {
+      "query_id": "Y2_S2_STAGE_01",
+      "hypothesis_id": "Y2.S2",
+      "target_concept": "theater_stage",
+      "query_text": "auditorium stage",
+      "rationale": "Synonym pairing auditorium with stage"
+    },
+    {
+      "query_id": "Y2_S2_STAGE_02",
+      "hypothesis_id": "Y2.S2",
+      "target_concept": "theater_stage",
+      "query_text": "proscenium stage",
+      "rationale": "Architectural term for framed theatrical stage"
+    },
+    {
+      "query_id": "Y2_S2_STAGE_03",
+      "hypothesis_id": "Y2.S2",
+      "target_concept": "theater_stage",
+      "query_text": "live theater performance",
+      "rationale": "Event/performance-oriented phrasing"
+    },
+    {
+      "query_id": "Y2_S2_STAGE_04",
+      "hypothesis_id": "Y2.S2",
+      "target_concept": "theater_stage",
+      "query_text": "opera house stage",
+      "rationale": "High-culture theater synonym"
+    },
+    {
+      "query_id": "Y2_S2_STAGE_05",
+      "hypothesis_id": "Y2.S2",
+      "target_concept": "theater_stage",
+      "query_text": "spotlight on theater stage",
+      "rationale": "Lighting-oriented alternative wording"
+    },
+    {
+      "query_id": "Y2_S2_SQUARE_01",
+      "hypothesis_id": "Y2.S2",
+      "target_concept": "city_square",
+      "query_text": "historic European town square",
+      "rationale": "Synonym emphasizing historic urban character"
+    },
+    {
+      "query_id": "Y2_S2_SQUARE_02",
+      "hypothesis_id": "Y2.S2",
+      "target_concept": "city_square",
+      "query_text": "piazza with cathedral",
+      "rationale": "Italian urban architectural phrasing"
+    },
+    {
+      "query_id": "Y2_S2_SQUARE_03",
+      "hypothesis_id": "Y2.S2",
+      "target_concept": "city_square",
+      "query_text": "public plaza surrounded by historic buildings",
+      "rationale": "Spatial and architectural descriptor"
+    },
+    {
+      "query_id": "Y2_S2_SQUARE_04",
+      "hypothesis_id": "Y2.S2",
+      "target_concept": "city_square",
+      "query_text": "Italian piazza with Duomo",
+      "rationale": "Specific landmark vocabulary matching video location"
+    },
+    {
+      "query_id": "Y2_S2_SQUARE_05",
+      "hypothesis_id": "Y2.S2",
+      "target_concept": "city_square",
+      "query_text": "cobblestone urban square with monument",
+      "rationale": "Material and architectural synonym"
+    },
+    {
+      "query_id": "Y2_S3_STUDIO_01",
+      "hypothesis_id": "Y2.S3",
+      "target_concept": "dance_studio",
+      "query_text": "empty dance studio with wall mirrors and ballet barre",
+      "rationale": "Pure setting focus without people or activity"
+    },
+    {
+      "query_id": "Y2_S3_STUDIO_02",
+      "hypothesis_id": "Y2.S3",
+      "target_concept": "dance_studio",
+      "query_text": "dance studio interior with mirrors and marley floor",
+      "rationale": "Setting focus emphasizing architectural materials"
+    },
+    {
+      "query_id": "Y2_S3_STUDIO_03",
+      "hypothesis_id": "Y2.S3",
+      "target_concept": "dance_studio",
+      "query_text": "dancers practicing ballet choreography port de bras",
+      "rationale": "Activity focus isolating specific dance movements"
+    },
+    {
+      "query_id": "Y2_S3_STUDIO_04",
+      "hypothesis_id": "Y2.S3",
+      "target_concept": "dance_studio",
+      "query_text": "group of dancers rehearsing steps in formation",
+      "rationale": "Activity focus on group rehearsal coordination"
+    },
+    {
+      "query_id": "Y2_S3_STUDIO_05",
+      "hypothesis_id": "Y2.S3",
+      "target_concept": "dance_studio",
+      "query_text": "ballerinas wearing leotards",
+      "rationale": "Person/attire focus without setting terms"
+    },
+    {
+      "query_id": "Y2_S3_STAGE_01",
+      "hypothesis_id": "Y2.S3",
+      "target_concept": "theater_stage",
+      "query_text": "dark theater auditorium looking at illuminated stage",
+      "rationale": "Pure setting focus emphasizing auditorium darkness and lighting"
+    },
+    {
+      "query_id": "Y2_S3_STAGE_02",
+      "hypothesis_id": "Y2.S3",
+      "target_concept": "theater_stage",
+      "query_text": "proscenium arch with bright stage lights in dark theater",
+      "rationale": "Architectural setting focus"
+    },
+    {
+      "query_id": "Y2_S3_STAGE_03",
+      "hypothesis_id": "Y2.S3",
+      "target_concept": "theater_stage",
+      "query_text": "stage lighting and empty auditorium seats",
+      "rationale": "Auditorium furniture and lighting setting focus"
+    },
+    {
+      "query_id": "Y2_S3_STAGE_04",
+      "hypothesis_id": "Y2.S3",
+      "target_concept": "theater_stage",
+      "query_text": "dancer leaping under spotlight",
+      "rationale": "Activity focus isolating dynamic solo performance"
+    },
+    {
+      "query_id": "Y2_S3_STAGE_05",
+      "hypothesis_id": "Y2.S3",
+      "target_concept": "theater_stage",
+      "query_text": "solo ballerina performing dramatic dance routine",
+      "rationale": "Activity/performer focus without theater environment words"
+    },
+    {
+      "query_id": "Y2_S3_SQUARE_01",
+      "hypothesis_id": "Y2.S3",
+      "target_concept": "city_square",
+      "query_text": "historic cathedral and fountain in open European plaza",
+      "rationale": "Pure setting focus on architectural monuments without people"
+    },
+    {
+      "query_id": "Y2_S3_SQUARE_02",
+      "hypothesis_id": "Y2.S3",
+      "target_concept": "city_square",
+      "query_text": "architecture of Milan Piazza del Duomo",
+      "rationale": "Pure architectural setting specification"
+    },
+    {
+      "query_id": "Y2_S3_SQUARE_03",
+      "hypothesis_id": "Y2.S3",
+      "target_concept": "city_square",
+      "query_text": "people walking and sightseeing outdoors",
+      "rationale": "Activity focus isolating walking/sightseeing"
+    },
+    {
+      "query_id": "Y2_S3_SQUARE_04",
+      "hypothesis_id": "Y2.S3",
+      "target_concept": "city_square",
+      "query_text": "tourists gathered taking photos outside",
+      "rationale": "Activity focus isolating outdoor tourist gatherings"
+    },
+    {
+      "query_id": "Y2_S3_SQUARE_05",
+      "hypothesis_id": "Y2.S3",
+      "target_concept": "city_square",
+      "query_text": "crowd of pedestrians in casual summer clothes",
+      "rationale": "Person/clothing focus without urban setting terms"
+    },
+    {
+      "query_id": "Y2_S4_STUDIO_01",
+      "hypothesis_id": "Y2.S4",
+      "target_concept": "dance_studio",
+      "query_text": "dance studio rehearsal room, brightly lit indoor space, not a theater stage",
+      "rationale": "Explicit negation contrasting studio against theater stage"
+    },
+    {
+      "query_id": "Y2_S4_STUDIO_02",
+      "hypothesis_id": "Y2.S4",
+      "target_concept": "dance_studio",
+      "query_text": "rehearsal hall with mirrors and practice barres, daylit practice session, not a live performance",
+      "rationale": "Contrasting practice rehearsal against live performance"
+    },
+    {
+      "query_id": "Y2_S4_STUDIO_03",
+      "hypothesis_id": "Y2.S4",
+      "target_concept": "dance_studio",
+      "query_text": "dance studio without dark auditorium or stage lighting",
+      "rationale": "Syntactic negation of theater lighting features"
+    },
+    {
+      "query_id": "Y2_S4_STAGE_01",
+      "hypothesis_id": "Y2.S4",
+      "target_concept": "theater_stage",
+      "query_text": "live performance on a theater stage, dark auditorium, not a rehearsal studio, no practice mirrors",
+      "rationale": "Explicit negation ruling out studio mirrors and rehearsal"
+    },
+    {
+      "query_id": "Y2_S4_STAGE_02",
+      "hypothesis_id": "Y2.S4",
+      "target_concept": "theater_stage",
+      "query_text": "dark auditorium with distant illuminated proscenium stage, no ballet barre, no studio wall mirrors",
+      "rationale": "Contrasting physical apparatus (negating barre/mirrors)"
+    },
+    {
+      "query_id": "Y2_S4_STAGE_03",
+      "hypothesis_id": "Y2.S4",
+      "target_concept": "theater_stage",
+      "query_text": "theater stage performance without practice clothes or rehearsal room",
+      "rationale": "Negation of rehearsal clothing and room"
+    },
+    {
+      "query_id": "Y2_S4_STAGE_04",
+      "hypothesis_id": "Y2.S4",
+      "target_concept": "theater_stage",
+      "query_text": "solitary dancer on stage in darkness, live show, not a rehearsal",
+      "rationale": "Contrasting solitary live show against rehearsal"
+    },
+    {
+      "query_id": "Y2_S4_SQUARE_01",
+      "hypothesis_id": "Y2.S4",
+      "target_concept": "city_square",
+      "query_text": "outdoor European city square under blue sky, outdoor plaza, not an airport terminal, not indoors",
+      "rationale": "Explicit negation of airport interior and indoor setting"
+    },
+    {
+      "query_id": "Y2_S4_SQUARE_02",
+      "hypothesis_id": "Y2.S4",
+      "target_concept": "city_square",
+      "query_text": "open-air historic Italian piazza, sunny outdoor street, not inside a building or airport",
+      "rationale": "Contrasting outdoor sunny plaza against interior spaces"
+    },
+    {
+      "query_id": "Y2_S4_SQUARE_03",
+      "hypothesis_id": "Y2.S4",
+      "target_concept": "city_square",
+      "query_text": "outdoor urban landmark plaza without airport gates or indoor hallways",
+      "rationale": "Direct negation of airport gate/hallway features that caused false positive rank #1"
+    }
+  ]
+}
