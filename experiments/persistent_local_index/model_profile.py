@@ -35,10 +35,20 @@ _SUPPORTED_PRECISION_POLICY_VERSIONS = {
     "siglip2-fp32-compute-fp32-output": frozenset({1}),
     "siglip2-q4-mixed-272-328-group32-fp16-compute": frozenset({1}),
 }
-_TEXT_CONTRACT_IDENTITIES = {
-    "vip-v1-siglip-base-224": "padding=max_length",
-    "vip-v2-siglip2-base-224": "vip-v2-siglip2-base-224:text-synthetic:v1",
-    "vip-v2-siglip2-so400m-384": "vip-v2-siglip2-so400m-384:text-synthetic:v1",
+PROFILE_PROCESSOR_ASSETS: dict[str, tuple[str, ...]] = {
+    "vip-v1-siglip-base-224": model_space.V1_PROCESSOR_ASSETS,
+    "vip-v2-siglip2-base-224": model_space.SIGLIP2_BASE_PROCESSOR_ASSETS,
+    "vip-v2-siglip2-so400m-384": model_space.SIGLIP2_BASE_PROCESSOR_ASSETS,
+}
+_TEXT_CONTRACT_IDENTITIES: dict[str, frozenset[str]] = {
+    "vip-v1-siglip-base-224": frozenset({"padding=max_length"}),
+    "vip-v2-siglip2-base-224": frozenset({
+        "vip-v2-siglip2-base-224:text-synthetic:v1",
+        "siglip2-base-224:text-authentic:v1",
+    }),
+    "vip-v2-siglip2-so400m-384": frozenset({
+        "vip-v2-siglip2-so400m-384:text-synthetic:v1",
+    }),
 }
 
 
@@ -70,15 +80,15 @@ def _is_digest(value: object) -> bool:
     return isinstance(value, str) and _SHA256.fullmatch(value) is not None
 
 
-def validate_model_profile(profile: ModelProfile) -> None:
-    """Reject unknown, incomplete, mutable, or internally inconsistent profiles."""
-    if not isinstance(profile, ModelProfile):
-        raise ValueError("MODEL_PROFILE_TYPE_UNSUPPORTED")
-    if not isinstance(profile.profile_id, str):
-        raise ValueError("MODEL_PROFILE_UNSUPPORTED")
+def _validate_profile_identity(profile: ModelProfile) -> None:
     expected = _PROFILE_SPECS.get(profile.profile_id)
     if expected is None:
         raise ValueError("MODEL_PROFILE_UNSUPPORTED")
+    _validate_fixed_profile_fields(profile, expected)
+    _validate_profile_digests(profile)
+
+
+def _validate_fixed_profile_fields(profile: ModelProfile, expected: tuple) -> None:
     model_id, family, image_size, patch_size, embedding_dim, loader_kind = expected
     fixed = (
         ("model_id", profile.model_id, model_id),
@@ -93,6 +103,9 @@ def validate_model_profile(profile: ModelProfile) -> None:
     for field, actual, required in fixed:
         if actual != required:
             raise ValueError(f"MODEL_PROFILE_UNSUPPORTED:{field}")
+
+
+def _validate_profile_digests(profile: ModelProfile) -> None:
     if not isinstance(profile.frozen_revision, str) or not _REVISION.fullmatch(profile.frozen_revision):
         raise ValueError("MODEL_PROFILE_REVISION_INVALID")
     for field, value in (
@@ -102,10 +115,13 @@ def validate_model_profile(profile: ModelProfile) -> None:
     ):
         if not _is_digest(value):
             raise ValueError(f"MODEL_PROFILE_DIGEST_INVALID:{field}")
+
+
+def _validate_profile_policy(profile: ModelProfile) -> None:
+    valid_contracts = _TEXT_CONTRACT_IDENTITIES.get(profile.profile_id, frozenset())
     if (
         type(profile.text_preprocessing_contract) is not str
-        or profile.text_preprocessing_contract
-        != _TEXT_CONTRACT_IDENTITIES[profile.profile_id]
+        or profile.text_preprocessing_contract not in valid_contracts
     ):
         raise ValueError("MODEL_PROFILE_TEXT_CONTRACT_INVALID")
     if (
@@ -129,7 +145,16 @@ def validate_model_profile(profile: ModelProfile) -> None:
         or profile.precision_policy_version != 1
     ):
         raise ValueError("MODEL_PROFILE_V1_REPRESENTATION_POLICY_UNSUPPORTED")
-    assets = profile.processor_asset_digests
+
+
+def _validate_profile_assets(profile: ModelProfile) -> None:
+    assets = _validated_profile_assets(profile.processor_asset_digests)
+    names = {name for name, _ in assets}
+    _validate_required_profile_assets(profile, names)
+    _validate_profile_asset_digest(profile, assets)
+
+
+def _validated_profile_assets(assets: object) -> tuple[tuple[str, str], ...]:
     if not isinstance(assets, tuple) or not assets:
         raise ValueError("MODEL_PROFILE_ASSETS_INVALID")
     names: set[str] = set()
@@ -148,17 +173,46 @@ def validate_model_profile(profile: ModelProfile) -> None:
         ):
             raise ValueError("MODEL_PROFILE_ASSETS_INVALID")
         names.add(name)
-    if profile.profile_id != "vip-v1-siglip-base-224":
-        asset_identity = {
-            "identity_mapping": _ASSET_MAPPING_VERSION,
-            "assets": [{"name": name, "sha256": digest} for name, digest in sorted(assets)],
-        }
-        canonical = json.dumps(
-            asset_identity, sort_keys=True, separators=(",", ":"), ensure_ascii=False
-        )
-        expected_processor_digest = hashlib.sha256(canonical.encode("utf-8")).hexdigest()
-        if profile.processor_digest != expected_processor_digest:
-            raise ValueError("MODEL_PROFILE_PROCESSOR_ASSET_DIGEST_MISMATCH")
+    return assets
+
+
+def _validate_required_profile_assets(profile: ModelProfile, names: set[str]) -> None:
+    if profile.profile_id == "vip-v2-siglip2-base-224":
+        required_assets = set(PROFILE_PROCESSOR_ASSETS["vip-v2-siglip2-base-224"])
+        if profile.text_preprocessing_contract == "siglip2-base-224:text-authentic:v1":
+            if names != required_assets:
+                raise ValueError("MODEL_PROFILE_ASSETS_INVALID")
+        elif profile.text_preprocessing_contract == "vip-v2-siglip2-base-224:text-synthetic:v1":
+            if names != required_assets and names != {"tokenizer.json"}:
+                raise ValueError("MODEL_PROFILE_ASSETS_INVALID")
+
+
+def _validate_profile_asset_digest(
+    profile: ModelProfile, assets: tuple[tuple[str, str], ...]
+) -> None:
+    if profile.profile_id == "vip-v1-siglip-base-224":
+        return
+    asset_identity = {
+        "identity_mapping": _ASSET_MAPPING_VERSION,
+        "assets": [{"name": name, "sha256": digest} for name, digest in sorted(assets)],
+    }
+    canonical = json.dumps(
+        asset_identity, sort_keys=True, separators=(",", ":"), ensure_ascii=False
+    )
+    expected_processor_digest = hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+    if profile.processor_digest != expected_processor_digest:
+        raise ValueError("MODEL_PROFILE_PROCESSOR_ASSET_DIGEST_MISMATCH")
+
+
+def validate_model_profile(profile: ModelProfile) -> None:
+    """Reject unknown, incomplete, mutable, or internally inconsistent profiles."""
+    if not isinstance(profile, ModelProfile):
+        raise ValueError("MODEL_PROFILE_TYPE_UNSUPPORTED")
+    if not isinstance(profile.profile_id, str):
+        raise ValueError("MODEL_PROFILE_UNSUPPORTED")
+    _validate_profile_identity(profile)
+    _validate_profile_policy(profile)
+    _validate_profile_assets(profile)
 
 
 def _effective_image_preprocessing_digest(profile: ModelProfile) -> str:

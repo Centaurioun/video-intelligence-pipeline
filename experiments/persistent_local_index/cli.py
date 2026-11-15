@@ -23,6 +23,7 @@ from persistent_local_index.indexer import index_inputs
 from persistent_local_index.model_space import (
     EMBEDDING_DIM,
     GenerationSpec,
+    SIGLIP2_BASE_PROCESSOR_ASSETS,
     SemanticSpace,
     TEXT_PREPROCESSING_CONTRACT,
     assert_same_space,
@@ -32,18 +33,36 @@ from persistent_local_index.model_space import (
     load_manifest,
 )
 from persistent_local_index.search import query_generation
+from persistent_local_index.siglip2_native import (
+    AUTHENTIC_TEXT_CONTRACT,
+    PINNED_SIGLIP2_BASE_WEIGHTS_SHA256,
+)
 
 FIXED_SAMPLING_INTERVAL_SECONDS = 4.5
+
+
+def _is_siglip2(model_root: Path, weights_sha256: str, model_identity: str) -> bool:
+    return (
+        model_identity == "google/siglip2-base-patch16-224"
+        or weights_sha256 == PINNED_SIGLIP2_BASE_WEIGHTS_SHA256
+        or (Path(model_root) / "tokenizer.model").is_file()
+    )
 
 
 def _build_space(model_root: Path, weights_sha256: str, model_identity: str, model_revision: str) -> SemanticSpace:
     """Derive a semantic-space identity from explicit local assets."""
     model_root = Path(model_root)
-    processor_digest = digest_processor_assets(model_root)
+    is_siglip2 = _is_siglip2(model_root, weights_sha256, model_identity)
+    processor_assets = SIGLIP2_BASE_PROCESSOR_ASSETS if is_siglip2 else None
+    if processor_assets is not None:
+        processor_digest = digest_processor_assets(model_root, asset_names=processor_assets)
+    else:
+        processor_digest = digest_processor_assets(model_root)
     preprocessing_asset = model_root / "preprocessor_config.json"
     if not preprocessing_asset.is_file():
         raise ValueError("PROCESSOR_ASSET_MISSING:preprocessor_config.json")
     image_digest = hashlib.sha256(preprocessing_asset.read_bytes()).hexdigest()
+    text_contract = AUTHENTIC_TEXT_CONTRACT if is_siglip2 else TEXT_PREPROCESSING_CONTRACT
     return SemanticSpace(
         model_identity=model_identity,
         # Synthetic compatibility retains the historical digest-derived space;
@@ -52,7 +71,7 @@ def _build_space(model_root: Path, weights_sha256: str, model_identity: str, mod
         weights_sha256=weights_sha256,
         processor_digest=processor_digest,
         image_preprocessing_digest=image_digest,
-        text_preprocessing_contract=TEXT_PREPROCESSING_CONTRACT,
+        text_preprocessing_contract=text_contract,
         embedding_dim=EMBEDDING_DIM,
         dtype="float32",
         normalization="l2",
@@ -76,8 +95,20 @@ def _open_validated_session(model_root: Path, weights_sha256: str, device: str,
     """Open the real session only through the checked local-model boundary."""
     root = Path(model_root)
     revision = model_revision if model_revision is not None else _revision_required(root)
-    processor_digest = digest_processor_assets(root)
-    spec = LocalModelSpec(root.resolve(), weights_sha256, processor_digest, revision, device=device)
+    is_siglip2 = _is_siglip2(root, weights_sha256, "")
+    processor_assets = SIGLIP2_BASE_PROCESSOR_ASSETS if is_siglip2 else None
+    if processor_assets is not None:
+        processor_digest = digest_processor_assets(root, asset_names=processor_assets)
+    else:
+        processor_digest = digest_processor_assets(root)
+    spec = LocalModelSpec(
+        root.resolve(),
+        weights_sha256,
+        processor_digest,
+        revision,
+        device=device,
+        processor_assets=processor_assets,
+    )
     handle = open_local_model(
         spec,
         loader=lambda checked_root, checked_device: load_session(

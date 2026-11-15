@@ -8,12 +8,16 @@ from dataclasses import replace
 import pytest
 
 from persistent_local_index.model_profile import (
+    PROFILE_PROCESSOR_ASSETS,
     ModelProfile,
     profile_row_width_bytes,
     profile_semantic_space,
     validate_model_profile,
 )
-from persistent_local_index.model_space import semantic_space_id
+from persistent_local_index.model_space import (
+    SIGLIP2_BASE_PROCESSOR_ASSETS,
+    semantic_space_id,
+)
 
 
 def _profile(
@@ -56,12 +60,13 @@ def _profile(
             "google/siglip2-so400m-patch14-384", "siglip2", 1152, 384, 14, "siglip2-auto"
         )
         default_text_contract = "vip-v2-siglip2-so400m-384:text-synthetic:v1"
+        assets = (("tokenizer.json", processor_digest),)
     else:
         model_id, family, dim, size, patch, loader = (
             "google/siglip2-base-patch16-224", "siglip2", 768, 224, 16, "siglip2-auto"
         )
         default_text_contract = "vip-v2-siglip2-base-224:text-synthetic:v1"
-    assets = (("tokenizer.json", processor_digest),)
+        assets = tuple((name, processor_digest) for name in sorted(SIGLIP2_BASE_PROCESSOR_ASSETS))
     processor_payload = json.dumps(
         {
             "identity_mapping": "vip-processor-assets-v1",
@@ -136,6 +141,7 @@ def test_v1_and_v2_base_768_spaces_never_match():
     [
         ("vip-v1-siglip-base-224", "padding=max_length"),
         ("vip-v2-siglip2-base-224", "vip-v2-siglip2-base-224:text-synthetic:v1"),
+        ("vip-v2-siglip2-base-224", "siglip2-base-224:text-authentic:v1"),
         (
             "vip-v2-siglip2-so400m-384",
             "vip-v2-siglip2-so400m-384:text-synthetic:v1",
@@ -327,3 +333,75 @@ def test_v1_historical_cpu_float32_identity_remains_unchanged():
     assert semantic_space_id(profile_semantic_space(profile)) == (
         "3840a0f423fa3ef6c273e61160131dd8c698c83873e9db99ee1917750e5cfe5a"
     )
+
+
+def test_profile_processor_assets_mapping():
+    assert "vip-v1-siglip-base-224" in PROFILE_PROCESSOR_ASSETS
+    assert "vip-v2-siglip2-base-224" in PROFILE_PROCESSOR_ASSETS
+    assert "vip-v2-siglip2-so400m-384" in PROFILE_PROCESSOR_ASSETS
+    assert "tokenizer.model" in PROFILE_PROCESSOR_ASSETS["vip-v2-siglip2-base-224"]
+    assert "spiece.model" in PROFILE_PROCESSOR_ASSETS["vip-v1-siglip-base-224"]
+
+
+def test_v2_base_profile_requires_exact_processor_assets():
+    base_profile = _profile("vip-v2-siglip2-base-224")
+    validate_model_profile(base_profile)
+
+    # Omitting tokenizer.model fails closed
+    missing_tokenizer_model = tuple(
+        (name, "a" * 64)
+        for name in sorted(SIGLIP2_BASE_PROCESSOR_ASSETS)
+        if name != "tokenizer.model"
+    )
+    payload_missing = json.dumps(
+        {
+            "identity_mapping": "vip-processor-assets-v1",
+            "assets": [{"name": n, "sha256": d} for n, d in missing_tokenizer_model],
+        },
+        sort_keys=True,
+        separators=(",", ":"),
+        ensure_ascii=False,
+    )
+    invalid_profile = replace(
+        base_profile,
+        processor_asset_digests=missing_tokenizer_model,
+        processor_digest=hashlib.sha256(payload_missing.encode("utf-8")).hexdigest(),
+    )
+    with pytest.raises(ValueError, match="MODEL_PROFILE_ASSETS_INVALID"):
+        validate_model_profile(invalid_profile)
+
+    # Adding unexpected file fails closed
+    extra_asset = missing_tokenizer_model + (("tokenizer.model", "a" * 64), ("spiece.model", "a" * 64))
+    payload_extra = json.dumps(
+        {
+            "identity_mapping": "vip-processor-assets-v1",
+            "assets": [{"name": n, "sha256": d} for n, d in sorted(extra_asset)],
+        },
+        sort_keys=True,
+        separators=(",", ":"),
+        ensure_ascii=False,
+    )
+    invalid_extra = replace(
+        base_profile,
+        processor_asset_digests=extra_asset,
+        processor_digest=hashlib.sha256(payload_extra.encode("utf-8")).hexdigest(),
+    )
+    with pytest.raises(ValueError, match="MODEL_PROFILE_ASSETS_INVALID"):
+        validate_model_profile(invalid_extra)
+
+
+def test_v2_base_authentic_text_contract_creates_distinct_space():
+    synthetic = _profile(
+        "vip-v2-siglip2-base-224",
+        text_preprocessing_contract="vip-v2-siglip2-base-224:text-synthetic:v1",
+    )
+    authentic = _profile(
+        "vip-v2-siglip2-base-224",
+        text_preprocessing_contract="siglip2-base-224:text-authentic:v1",
+    )
+    validate_model_profile(synthetic)
+    validate_model_profile(authentic)
+    space_synthetic = profile_semantic_space(synthetic)
+    space_authentic = profile_semantic_space(authentic)
+    assert semantic_space_id(space_synthetic) != semantic_space_id(space_authentic)
+    assert space_authentic.text_preprocessing_contract == "siglip2-base-224:text-authentic:v1"

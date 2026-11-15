@@ -199,6 +199,26 @@ def _digest(value: str) -> bool:
             and all(ch in "0123456789abcdef" for ch in value))
 
 
+def _is_snapshot_candidate(path: Path) -> bool:
+    return (
+        path.is_dir()
+        and not path.is_symlink()
+        and re.fullmatch(r"[0-9a-f]{32}", path.name) is not None
+    )
+
+
+def _snapshot_matches(
+    snapshot: VerifiedSourceSnapshot,
+    expected_identity: tuple[str, str, str, str | None],
+) -> bool:
+    return (
+        snapshot.source_locator,
+        snapshot.sha256,
+        snapshot.authorization_id,
+        snapshot.source_revision_id,
+    ) == expected_identity
+
+
 def _validate_iso_bmff_timing_bounds(raw: bytes | bytearray | memoryview) -> None:
     """Reject timing fields that extend past their own ISO-BMFF boxes.
 
@@ -637,6 +657,32 @@ class SourceSnapshotStore:
         ).hexdigest()
         if supplied_manifest_digest != calculated:
             raise _error("SNAPSHOT_MANIFEST_DIGEST_MISMATCH")
+
+    def find_verified_snapshot(
+        self,
+        source_locator: str | Path,
+        *,
+        expected_sha256: str,
+        authorization_id: str,
+        source_revision_id: str | None = None,
+    ) -> VerifiedSourceSnapshot | None:
+        """Find and return an existing verified snapshot matching criteria without copying."""
+        locator_str = str(Path(source_locator).expanduser().absolute())
+        if not self.snapshots.is_dir():
+            return None
+        for candidate in sorted(self.snapshots.iterdir()):
+            if not _is_snapshot_candidate(candidate):
+                continue
+            try:
+                snapshot = self.load_verified_snapshot(candidate.name)
+            except SourceSnapshotError:
+                continue
+            if _snapshot_matches(
+                snapshot,
+                (locator_str, expected_sha256, str(authorization_id), source_revision_id),
+            ):
+                return snapshot
+        return None
 
     def load_verified_snapshot(self, snapshot_id: str) -> VerifiedSourceSnapshot:
         """Load and revalidate one existing snapshot without capturing another copy."""
