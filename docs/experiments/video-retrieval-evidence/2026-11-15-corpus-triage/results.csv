@@ -1,0 +1,21 @@
+metric,value
+run_id,"""2026-11-15-visual-triage-01"""
+date,"""2026-11-15"""
+input_count,130
+frames,390
+per_video_samples,3
+frame_position_policy,"""20%, 50%, 80% of probed duration; each attributed to observed source stream PTS and timebase"""
+extraction_failures,0
+owner_fact,"""Owner confirms all 130 are distinct recordings, none is a trim/re-export."""
+independent_session_identity,"""NOT_OBSERVED"""
+total_duration_seconds,6466.177328
+total_duration_minutes,107.7696
+video_codecs,"{""hevc"": 130}"
+resolutions,"{""1080x1080"": 59, ""606x1080"": 71}"
+containers,"{""mov,mp4,m4a,3gp,3g2,mj2"": 130}"
+gate0,"""BLOCKED_PREREQUISITE: duration is within 60–120 minutes; required >=3 recording sessions and >=6 source revisions are not independently established."""
+gate1,"""CANDIDATE_NOMINATION_ONLY: no 6/12 split or freeze because recording-family/session disjointness cannot be verified."""
+images_published,0
+sensitive_source_ids_published,0
+gate1_candidate_pool_count,18
+gate1_allocation,"""UNASSIGNED_PENDING_PROVENANCE"""
