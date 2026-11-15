@@ -1,0 +1,40 @@
+{
+  "experiment_id": "VDF_EMPIRICAL_SIMILARITY_130_2026-11-15",
+  "source_file_count": 130,
+  "source_bytes": 3105175664,
+  "source_duration_seconds": 6466.177328,
+  "unique_source_sha256_count": 130,
+  "vdf_version": "4.1.1+21ec967e2e108bb9a2f09f937be000fb1e2c3615",
+  "vdf_binary_sha256": "ffb77db8576e852bc965a8f89b8dc0969aed2dee84713d957db43cb8533ef1ba",
+  "macos_observed": "Darwin 27.0.0 arm64; executable --version and help succeeded",
+  "ffmpeg": "9.0.2",
+  "ffprobe": "9.0.2",
+  "model": {
+    "model": "dinov2-small-int8.onnx",
+    "model_sha256_from_official_release_asset": "3afdc8bc63b50558d6e5770f5b799bb82455c2311183a2de43803f343a29d917",
+    "model_bytes": 24451943,
+    "model_url": "https://github.com/0x90d/videoduplicatefinder/releases/download/ai-models-v1/dinov2-small-int8.onnx",
+    "onnxruntime_version": "1.23.2",
+    "onnx_runtime_url": "https://github.com/microsoft/onnxruntime/releases/download/v1.23.2/onnxruntime-osx-arm64-1.23.2.tgz",
+    "model_downloaded": true,
+    "runtime_downloaded": true,
+    "runtime_library_sha256": "d306d2bc768540766c7ed8a1e0ff05d2870c77a934ebeee4a7bafa1b732ef299",
+    "runtime_library_bytes_each": 35138784,
+    "runtime_library_files": [
+      "libonnxruntime.1.23.2.dylib",
+      "libonnxruntime.dylib"
+    ]
+  },
+  "completed_full_scans": 5,
+  "comparison_attempts": 117,
+  "valid_native_exports": 114,
+  "logical_json_result_configurations": 38,
+  "pair_rows": 8385,
+  "vdf_group_sheets": 122,
+  "overview_sheets": 9,
+  "source_context_frames": 130,
+  "pdf_status": "NOT_GENERATED: no local PDF engine found",
+  "source_video_modification": "SHA-256 rehash matched all 130 original crosswalk records after scans and visuals",
+  "privacy": "private-repository-only; source paths and crosswalk local-only; identifiable derived frames and digest-derived source fingerprints disclosed in VISUAL_PRIVACY_AND_ACCESS.md",
+  "tests": 13
+}

@@ -1,0 +1,14 @@
+Found 2 duplicate group(s), 4 total file(s).
+
+Group 1 (2 files):
+    87,6%  S9EA4ADC3CCA2 [best] [AI]
+         606x1080, hevc, 30,00 fps, 3569 kbps, 00:00:57
+    87,6%  SAE85F9646D52 [best]
+         606x1080, hevc, 30,00 fps, 3564 kbps, 00:00:49
+
+Group 2 (2 files):
+    93,8%  SF3DD5FB2C3A1 [best] [AI]
+         606x1080, hevc, 30,00 fps, 3450 kbps, 00:00:12
+    93,8%  S84E8169B4836 [best]
+         606x1080, hevc, 30,00 fps, 3471 kbps, 00:00:14
+

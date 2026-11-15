@@ -1,0 +1,2224 @@
+{
+  "F_AUDIO_PARTIAL": [
+    {
+      "asset": "../matched-groups/group-001.jpg",
+      "run_references": [
+        {
+          "group_id": "2c3476bd-c6b7-4dd9-80cc-4bb8d05d3809",
+          "run_id": "F_AUDIO_VISUAL_CONFIRMED_json",
+          "similarity": "NOT_REPORTED",
+          "threshold_id": "VISUAL_CONFIRMED"
+        },
+        {
+          "group_id": "d08af342-3242-4178-97d5-b0b1e42e3ec3",
+          "run_id": "F_AUDIO_AUDIO_ONLY_json",
+          "similarity": "NOT_REPORTED",
+          "threshold_id": "AUDIO_ONLY"
+        }
+      ],
+      "source_ids": [
+        "S9EA5F466E08E",
+        "S9F1CF6953B4A"
+      ]
+    },
+    {
+      "asset": "../matched-groups/group-018.jpg",
+      "run_references": [
+        {
+          "group_id": "22ed0e8b-5be6-4202-948b-aea83af7876e",
+          "run_id": "F_AUDIO_VISUAL_CONFIRMED_json",
+          "similarity": "NOT_REPORTED",
+          "threshold_id": "VISUAL_CONFIRMED"
+        },
+        {
+          "group_id": "aabcbb5c-7e3b-4d0f-90c5-7bf4b6f1eed6",
+          "run_id": "F_AUDIO_AUDIO_ONLY_json",
+          "similarity": "NOT_REPORTED",
+          "threshold_id": "AUDIO_ONLY"
+        }
+      ],
+      "source_ids": [
+        "S1740A6883241",
+        "S816298E14A2B"
+      ]
+    },
+    {
+      "asset": "../matched-groups/group-019.jpg",
+      "run_references": [
+        {
+          "group_id": "5644fb30-e2a1-4c20-9acc-141813aab8ba",
+          "run_id": "F_AUDIO_VISUAL_CONFIRMED_json",
+          "similarity": "NOT_REPORTED",
+          "threshold_id": "VISUAL_CONFIRMED"
+        },
+        {
+          "group_id": "5c91bc86-84b9-45fc-a1b0-aeca7bfea998",
+          "run_id": "F_AUDIO_AUDIO_ONLY_json",
+          "similarity": "NOT_REPORTED",
+          "threshold_id": "AUDIO_ONLY"
+        }
+      ],
+      "source_ids": [
+        "SADED18F81798",
+        "SED2C9B0B5EA9"
+      ]
+    },
+    {
+      "asset": "../matched-groups/group-029.jpg",
+      "run_references": [
+        {
+          "group_id": "990af6d4-6c60-4a8f-a4f0-745175c8ede3",
+          "run_id": "F_AUDIO_VISUAL_CONFIRMED_json",
+          "similarity": "NOT_REPORTED",
+          "threshold_id": "VISUAL_CONFIRMED"
+        },
+        {
+          "group_id": "5d366588-b6ab-4c93-9c2e-55978dd8f6fb",
+          "run_id": "F_AUDIO_AUDIO_ONLY_json",
+          "similarity": "NOT_REPORTED",
+          "threshold_id": "AUDIO_ONLY"
+        }
+      ],
+      "source_ids": [
+        "S14FF7B643022",
+        "S950C0847F97D",
+        "SAB8C5F3714A7",
+        "SE144D5A77009"
+      ]
+    },
+    {
+      "asset": "../matched-groups/group-077.jpg",
+      "run_references": [
+        {
+          "group_id": "7f328397-0fed-453a-a360-d9eea649f108",
+          "run_id": "F_AUDIO_VISUAL_CONFIRMED_json",
+          "similarity": "NOT_REPORTED",
+          "threshold_id": "VISUAL_CONFIRMED"
+        },
+        {
+          "group_id": "5cc294d4-f380-4e8a-89af-064f7dcb934b",
+          "run_id": "F_AUDIO_AUDIO_ONLY_json",
+          "similarity": "NOT_REPORTED",
+          "threshold_id": "AUDIO_ONLY"
+        }
+      ],
+      "source_ids": [
+        "SD005791C97BB",
+        "SF8949AB65590"
+      ]
+    },
+    {
+      "asset": "../matched-groups/group-087.jpg",
+      "run_references": [
+        {
+          "group_id": "276d8dd0-74ca-47b6-971f-4e2aad5af7a7",
+          "run_id": "F_AUDIO_VISUAL_CONFIRMED_json",
+          "similarity": "NOT_REPORTED",
+          "threshold_id": "VISUAL_CONFIRMED"
+        },
+        {
+          "group_id": "4c038ac2-e98e-437d-a216-9ee05f27ac6d",
+          "run_id": "F_AUDIO_AUDIO_ONLY_json",
+          "similarity": "NOT_REPORTED",
+          "threshold_id": "AUDIO_ONLY"
+        }
+      ],
+      "source_ids": [
+        "S1740A6883241",
+        "S1F23830907A8",
+        "S6A12B20DF9D4",
+        "S7E497155062A",
+        "S950C0847F97D",
+        "SC1E4456E7A1E",
+        "SC7F8E0EA1838"
+      ]
+    },
+    {
+      "asset": "../matched-groups/group-094.jpg",
+      "run_references": [
+        {
+          "group_id": "2bcc8868-e8df-4f77-91af-185470ae27ff",
+          "run_id": "F_AUDIO_ONLY_JSON",
+          "similarity": "NOT_REPORTED",
+          "threshold_id": "AUDIO_ONLY_CONFIRMED"
+        }
+      ],
+      "source_ids": [
+        "S14FF7B643022",
+        "S1740A6883241",
+        "S1F23830907A8",
+        "S6A12B20DF9D4",
+        "S7E497155062A",
+        "S816298E14A2B",
+        "S950C0847F97D",
+        "S9EA5F466E08E",
+        "S9F1CF6953B4A",
+        "SAB8C5F3714A7",
+        "SADED18F81798",
+        "SBC120DA2F131",
+        "SC1E4456E7A1E",
+        "SC7F8E0EA1838",
+        "SD005791C97BB",
+        "SE144D5A77009",
+        "SED2C9B0B5EA9",
+        "SF8949AB65590"
+      ]
+    }
+  ],
+  "A_GRAYSCALE": [
+    {
+      "asset": "../matched-groups/group-002.jpg",
+      "run_references": [
+        {
+          "group_id": "e52c5bd9-ad45-4b88-be6f-e5497f2e7f1b",
+          "run_id": "A_GRAYSCALE_T085_json",
+          "similarity": "NOT_REPORTED",
+          "threshold_id": "T085"
+        }
+      ],
+      "source_ids": [
+        "S9FA2768EED38",
+        "SC38E4E2DFD4B"
+      ]
+    },
+    {
+      "asset": "../matched-groups/group-015.jpg",
+      "run_references": [
+        {
+          "group_id": "ca3d4ec3-5db8-4f4e-8f99-18b4b32c26e1",
+          "run_id": "A_GRAYSCALE_T080_json",
+          "similarity": "NOT_REPORTED",
+          "threshold_id": "T080"
+        }
+      ],
+      "source_ids": [
+        "S1D8BA8AB2827",
+        "S7F986E8CD4E8"
+      ]
+    },
+    {
+      "asset": "../matched-groups/group-023.jpg",
+      "run_references": [
+        {
+          "group_id": "4eda1fb4-8fff-470e-9e5f-4aa44c6a997b",
+          "run_id": "A_GRAYSCALE_T080_json",
+          "similarity": "NOT_REPORTED",
+          "threshold_id": "T080"
+        }
+      ],
+      "source_ids": [
+        "S074ED363F9EF",
+        "S10CAE0285B66",
+        "S6369C43F0385",
+        "S6A12B20DF9D4"
+      ]
+    },
+    {
+      "asset": "../matched-groups/group-024.jpg",
+      "run_references": [
+        {
+          "group_id": "c90a73df-38d6-4a1a-a344-c8e0b3bdb0c3",
+          "run_id": "A_GRAYSCALE_T090_json",
+          "similarity": "NOT_REPORTED",
+          "threshold_id": "T090"
+        }
+      ],
+      "source_ids": [
+        "S84E8169B4836",
+        "SF3DD5FB2C3A1"
+      ]
+    },
+    {
+      "asset": "../matched-groups/group-027.jpg",
+      "run_references": [
+        {
+          "group_id": "b5f21dd6-5009-491f-921d-f1526260d6c7",
+          "run_id": "A_GRAYSCALE_T085_json",
+          "similarity": "NOT_REPORTED",
+          "threshold_id": "T085"
+        }
+      ],
+      "source_ids": [
+        "S48C9328B507D",
+        "S9EA5F466E08E",
+        "SFCAD5E28CB1D"
+      ]
+    },
+    {
+      "asset": "../matched-groups/group-028.jpg",
+      "run_references": [
+        {
+          "group_id": "c1173eb8-f024-4d1d-a3bd-321d8092b1a9",
+          "run_id": "A_GRAYSCALE_T085_json",
+          "similarity": "NOT_REPORTED",
+          "threshold_id": "T085"
+        }
+      ],
+      "source_ids": [
+        "S10CAE0285B66",
+        "S6A12B20DF9D4",
+        "S7E497155062A"
+      ]
+    },
+    {
+      "asset": "../matched-groups/group-035.jpg",
+      "run_references": [
+        {
+          "group_id": "8551fed5-8240-4647-a151-fa5cd188666d",
+          "run_id": "A_GRAYSCALE_T080_json",
+          "similarity": "NOT_REPORTED",
+          "threshold_id": "T080"
+        }
+      ],
+      "source_ids": [
+        "S9F1CF6953B4A",
+        "SCBE155E00883",
+        "SCC0CE69BF60C"
+      ]
+    },
+    {
+      "asset": "../matched-groups/group-039.jpg",
+      "run_references": [
+        {
+          "group_id": "92a4ba56-07db-478e-9bd8-98bfafd904a0",
+          "run_id": "A_GRAYSCALE_T080_json",
+          "similarity": "NOT_REPORTED",
+          "threshold_id": "T080"
+        }
+      ],
+      "source_ids": [
+        "S07B32B987AAC",
+        "S5F596DAC0B6A"
+      ]
+    },
+    {
+      "asset": "../matched-groups/group-043.jpg",
+      "run_references": [
+        {
+          "group_id": "e7fddb6e-ae0f-452f-a2ed-0e2b92983679",
+          "run_id": "A_GRAYSCALE_T080_json",
+          "similarity": "NOT_REPORTED",
+          "threshold_id": "T080"
+        }
+      ],
+      "source_ids": [
+        "S2BF85DBF8FF8",
+        "SF703F5A2082C"
+      ]
+    },
+    {
+      "asset": "../matched-groups/group-045.jpg",
+      "run_references": [
+        {
+          "group_id": "e1052853-d528-4100-a17d-8cac86a13bbd",
+          "run_id": "A_GRAYSCALE_T085_json",
+          "similarity": "NOT_REPORTED",
+          "threshold_id": "T085"
+        }
+      ],
+      "source_ids": [
+        "S4006DCB2F0DD",
+        "SA45BD5EB71FD"
+      ]
+    },
+    {
+      "asset": "../matched-groups/group-046.jpg",
+      "run_references": [
+        {
+          "group_id": "fc1df355-83fc-4312-9109-96777f44211b",
+          "run_id": "A_GRAYSCALE_T080_json",
+          "similarity": "NOT_REPORTED",
+          "threshold_id": "T080"
+        }
+      ],
+      "source_ids": [
+        "S1C25E826E4D1",
+        "S5DFA5CE49D59",
+        "S9A49D53D7B2C"
+      ]
+    },
+    {
+      "asset": "../matched-groups/group-047.jpg",
+      "run_references": [
+        {
+          "group_id": "edf96bcd-1324-483e-8d93-a0f31f5bff1f",
+          "run_id": "A_GRAYSCALE_T085_json",
+          "similarity": "NOT_REPORTED",
+          "threshold_id": "T085"
+        },
+        {
+          "group_id": "56ac63e2-8201-4bb4-8373-d1cc2c802cd0",
+          "run_id": "A_GRAYSCALE_T080_json",
+          "similarity": "NOT_REPORTED",
+          "threshold_id": "T080"
+        }
+      ],
+      "source_ids": [
+        "S0AD87D6BB7F8",
+        "S1E51739D2891",
+        "S29E8DF482826",
+        "SDEE85A45896A"
+      ]
+    },
+    {
+      "asset": "../matched-groups/group-054.jpg",
+      "run_references": [
+        {
+          "group_id": "f591b960-e31d-464d-b950-20f87a6d0060",
+          "run_id": "A_GRAYSCALE_T085_json",
+          "similarity": "NOT_REPORTED",
+          "threshold_id": "T085"
+        }
+      ],
+      "source_ids": [
+        "S84E8169B4836",
+        "SF3DD5FB2C3A1",
+        "SF6A891CB7990"
+      ]
+    },
+    {
+      "asset": "../matched-groups/group-057.jpg",
+      "run_references": [
+        {
+          "group_id": "f272ec44-b9af-4d24-bebd-d322ae50364a",
+          "run_id": "A_GRAYSCALE_T085_json",
+          "similarity": "NOT_REPORTED",
+          "threshold_id": "T085"
+        }
+      ],
+      "source_ids": [
+        "SADED18F81798",
+        "SC7F8E0EA1838"
+      ]
+    },
+    {
+      "asset": "../matched-groups/group-063.jpg",
+      "run_references": [
+        {
+          "group_id": "357aea1d-8818-456a-a253-02a57f851a8e",
+          "run_id": "A_GRAYSCALE_T085_json",
+          "similarity": "NOT_REPORTED",
+          "threshold_id": "T085"
+        }
+      ],
+      "source_ids": [
+        "S7B937C0E16A5",
+        "S94A243820E29",
+        "S9F0C7595917C"
+      ]
+    },
+    {
+      "asset": "../matched-groups/group-064.jpg",
+      "run_references": [
+        {
+          "group_id": "1237c623-2cae-40f8-a220-6bd2f3c1e923",
+          "run_id": "A_GRAYSCALE_T080_json",
+          "similarity": "NOT_REPORTED",
+          "threshold_id": "T080"
+        }
+      ],
+      "source_ids": [
+        "S29C828F9C502",
+        "S350533866BDB",
+        "S4551A037CC3B",
+        "S6047EB5038A4",
+        "S7B937C0E16A5",
+        "S84E8169B4836",
+        "S94A243820E29",
+        "S9F0C7595917C",
+        "SBC120DA2F131",
+        "SCC6A6E0ED168",
+        "SF3DD5FB2C3A1",
+        "SF6A891CB7990"
+      ]
+    },
+    {
+      "asset": "../matched-groups/group-065.jpg",
+      "run_references": [
+        {
+          "group_id": "ddbc75ca-14bc-4788-a977-32f7bee1ddfc",
+          "run_id": "A_GRAYSCALE_T085_json",
+          "similarity": "NOT_REPORTED",
+          "threshold_id": "T085"
+        }
+      ],
+      "source_ids": [
+        "S1740A6883241",
+        "S81F9FBFFD8D8"
+      ]
+    },
+    {
+      "asset": "../matched-groups/group-067.jpg",
+      "run_references": [
+        {
+          "group_id": "b796cbf3-2dca-414a-8df6-56e2776eeb5d",
+          "run_id": "A_GRAYSCALE_T085_json",
+          "similarity": "NOT_REPORTED",
+          "threshold_id": "T085"
+        },
+        {
+          "group_id": "2f1ce984-95bb-4fef-8de5-c189f2021c58",
+          "run_id": "A_GRAYSCALE_T080_json",
+          "similarity": "NOT_REPORTED",
+          "threshold_id": "T080"
+        }
+      ],
+      "source_ids": [
+        "S35E1B779013B",
+        "SF0B12D8058CF"
+      ]
+    },
+    {
+      "asset": "../matched-groups/group-069.jpg",
+      "run_references": [
+        {
+          "group_id": "b2ec7133-ab27-4fc0-90a3-6a5ba178bfb2",
+          "run_id": "A_GRAYSCALE_T090_json",
+          "similarity": "NOT_REPORTED",
+          "threshold_id": "T090"
+        },
+        {
+          "group_id": "f5d45bfb-1722-442b-a068-3b1f7ec93acc",
+          "run_id": "A_GRAYSCALE_T085_json",
+          "similarity": "NOT_REPORTED",
+          "threshold_id": "T085"
+        }
+      ],
+      "source_ids": [
+        "S9EA4ADC3CCA2",
+        "SAE85F9646D52"
+      ]
+    },
+    {
+      "asset": "../matched-groups/group-071.jpg",
+      "run_references": [
+        {
+          "group_id": "da409f4a-60fa-4e67-a3c5-3dc23d75aa45",
+          "run_id": "A_GRAYSCALE_T080_json",
+          "similarity": "NOT_REPORTED",
+          "threshold_id": "T080"
+        }
+      ],
+      "source_ids": [
+        "S11A8EA85716C",
+        "S414F9A9A4163",
+        "S75919D524F84",
+        "SC1E4456E7A1E",
+        "SC79C89014F28",
+        "SDCFE2131D99C"
+      ]
+    },
+    {
+      "asset": "../matched-groups/group-072.jpg",
+      "run_references": [
+        {
+          "group_id": "31c9fb9b-f253-459f-b636-e4043c9cabe5",
+          "run_id": "A_GRAYSCALE_T085_json",
+          "similarity": "NOT_REPORTED",
+          "threshold_id": "T085"
+        }
+      ],
+      "source_ids": [
+        "S14FF7B643022",
+        "S9D35B9CA6EA4",
+        "SB4F57A203B8A",
+        "SE1408A52ED92",
+        "SE144D5A77009"
+      ]
+    },
+    {
+      "asset": "../matched-groups/group-073.jpg",
+      "run_references": [
+        {
+          "group_id": "9ada027c-357d-4849-9dd1-ec77bbc24fe6",
+          "run_id": "A_GRAYSCALE_T080_json",
+          "similarity": "NOT_REPORTED",
+          "threshold_id": "T080"
+        }
+      ],
+      "source_ids": [
+        "S227DDCA7C34F",
+        "S945CA531FC88",
+        "SCD0C38177E21"
+      ]
+    },
+    {
+      "asset": "../matched-groups/group-076.jpg",
+      "run_references": [
+        {
+          "group_id": "f9df0157-535d-4fae-a85d-bbc2dcb0fdd3",
+          "run_id": "A_GRAYSCALE_T080_json",
+          "similarity": "NOT_REPORTED",
+          "threshold_id": "T080"
+        }
+      ],
+      "source_ids": [
+        "S8EE8DDFC9840",
+        "SF891F3546F17"
+      ]
+    },
+    {
+      "asset": "../matched-groups/group-078.jpg",
+      "run_references": [
+        {
+          "group_id": "e9a9f4a7-8ca2-4b47-827b-fa1498c11c32",
+          "run_id": "A_GRAYSCALE_T085_json",
+          "similarity": "NOT_REPORTED",
+          "threshold_id": "T085"
+        }
+      ],
+      "source_ids": [
+        "S095120F2545C",
+        "SBB5F87F7F346"
+      ]
+    },
+    {
+      "asset": "../matched-groups/group-079.jpg",
+      "run_references": [
+        {
+          "group_id": "ffe70c90-04ad-4b74-a9e6-5c9789f7ada8",
+          "run_id": "A_GRAYSCALE_T080_json",
+          "similarity": "NOT_REPORTED",
+          "threshold_id": "T080"
+        }
+      ],
+      "source_ids": [
+        "S48C9328B507D",
+        "SD66F374C6223"
+      ]
+    },
+    {
+      "asset": "../matched-groups/group-081.jpg",
+      "run_references": [
+        {
+          "group_id": "0ef93bc6-a254-4cf3-b244-bb3d79fe4738",
+          "run_id": "A_GRAYSCALE_T080_json",
+          "similarity": "NOT_REPORTED",
+          "threshold_id": "T080"
+        }
+      ],
+      "source_ids": [
+        "S3C3AD1A4D220",
+        "S4006DCB2F0DD",
+        "S858F1CF095D9",
+        "S9EA4ADC3CCA2",
+        "SA45BD5EB71FD",
+        "SAE85F9646D52",
+        "SED2C9B0B5EA9"
+      ]
+    },
+    {
+      "asset": "../matched-groups/group-086.jpg",
+      "run_references": [
+        {
+          "group_id": "73ee122b-3412-4114-84fd-017eb4b87268",
+          "run_id": "A_GRAYSCALE_T085_json",
+          "similarity": "NOT_REPORTED",
+          "threshold_id": "T085"
+        }
+      ],
+      "source_ids": [
+        "S5459821FD020",
+        "SF8949AB65590"
+      ]
+    },
+    {
+      "asset": "../matched-groups/group-088.jpg",
+      "run_references": [
+        {
+          "group_id": "9f205088-7538-4e8e-8e66-bf3be8640af7",
+          "run_id": "A_GRAYSCALE_T080_json",
+          "similarity": "NOT_REPORTED",
+          "threshold_id": "T080"
+        }
+      ],
+      "source_ids": [
+        "S14FF7B643022",
+        "S4782295945C4",
+        "SA07E74ADA478",
+        "SFAB1FE36152B"
+      ]
+    },
+    {
+      "asset": "../matched-groups/group-089.jpg",
+      "run_references": [
+        {
+          "group_id": "715611d8-30b1-4512-87a8-2c5ff26b7a5a",
+          "run_id": "A_GRAYSCALE_T080_json",
+          "similarity": "NOT_REPORTED",
+          "threshold_id": "T080"
+        }
+      ],
+      "source_ids": [
+        "S2FBEEF2FF336",
+        "SB77919305C5D"
+      ]
+    },
+    {
+      "asset": "../matched-groups/group-097.jpg",
+      "run_references": [
+        {
+          "group_id": "fca9eed4-bbff-459e-aad8-376dd555a2c2",
+          "run_id": "A_GRAYSCALE_T080_json",
+          "similarity": "NOT_REPORTED",
+          "threshold_id": "T080"
+        }
+      ],
+      "source_ids": [
+        "S12BA2559EA64",
+        "S3680DCA7EAFC",
+        "S82B12D772732",
+        "S950C0847F97D"
+      ]
+    },
+    {
+      "asset": "../matched-groups/group-101.jpg",
+      "run_references": [
+        {
+          "group_id": "a51266e3-7dac-4f12-844a-4515b74d6bd1",
+          "run_id": "A_GRAYSCALE_T080_json",
+          "similarity": "NOT_REPORTED",
+          "threshold_id": "T080"
+        }
+      ],
+      "source_ids": [
+        "S200737B394F1",
+        "S7E497155062A",
+        "SAAED36AF5CD0",
+        "SAB8C5F3714A7"
+      ]
+    },
+    {
+      "asset": "../matched-groups/group-102.jpg",
+      "run_references": [
+        {
+          "group_id": "d5f69409-1eb0-469f-b62e-63fa3575affd",
+          "run_id": "A_GRAYSCALE_T080_json",
+          "similarity": "NOT_REPORTED",
+          "threshold_id": "T080"
+        }
+      ],
+      "source_ids": [
+        "SC86F21DC3C44",
+        "SF716A9BA870B"
+      ]
+    },
+    {
+      "asset": "../matched-groups/group-103.jpg",
+      "run_references": [
+        {
+          "group_id": "7049f887-08cd-41f4-9a03-0e6a6391f3c5",
+          "run_id": "A_GRAYSCALE_T085_json",
+          "similarity": "NOT_REPORTED",
+          "threshold_id": "T085"
+        }
+      ],
+      "source_ids": [
+        "S3A93CE954E74",
+        "S45F5D9CFBA1F"
+      ]
+    },
+    {
+      "asset": "../matched-groups/group-106.jpg",
+      "run_references": [
+        {
+          "group_id": "d07a5494-f6e9-4145-99dd-92f3c4cdc4d8",
+          "run_id": "A_GRAYSCALE_T090_json",
+          "similarity": "NOT_REPORTED",
+          "threshold_id": "T090"
+        }
+      ],
+      "source_ids": [
+        "S1E51739D2891",
+        "SDEE85A45896A"
+      ]
+    },
+    {
+      "asset": "../matched-groups/group-108.jpg",
+      "run_references": [
+        {
+          "group_id": "9d2b7d14-b1af-4d86-a706-36871721332c",
+          "run_id": "A_GRAYSCALE_T080_json",
+          "similarity": "NOT_REPORTED",
+          "threshold_id": "T080"
+        }
+      ],
+      "source_ids": [
+        "SADED18F81798",
+        "SC7F8E0EA1838",
+        "SCB6A75F70904"
+      ]
+    },
+    {
+      "asset": "../matched-groups/group-112.jpg",
+      "run_references": [
+        {
+          "group_id": "5836053e-2890-41a5-98a9-de83b18d04a5",
+          "run_id": "A_GRAYSCALE_T080_json",
+          "similarity": "NOT_REPORTED",
+          "threshold_id": "T080"
+        }
+      ],
+      "source_ids": [
+        "S095120F2545C",
+        "S0CC86FB0089C",
+        "S0D7D10B90AC5",
+        "S1740A6883241",
+        "S1F23830907A8",
+        "S23FC3D6AC9D2",
+        "S2A834B52D991",
+        "S3A93CE954E74",
+        "S45F5D9CFBA1F",
+        "S5459821FD020",
+        "S54C9271936A7",
+        "S55B521B51FBA",
+        "S6D7953604C4D",
+        "S816298E14A2B",
+        "S81F9FBFFD8D8",
+        "S8642BF70C1F3",
+        "S9D35B9CA6EA4",
+        "S9EA5F466E08E",
+        "S9FA2768EED38",
+        "SB33AD92C229B",
+        "SB4F57A203B8A",
+        "SB6C81FB79876",
+        "SBB5F87F7F346",
+        "SBE78F7188F0F",
+        "SC38E4E2DFD4B",
+        "SCBC001CC4B9F",
+        "SD005791C97BB",
+        "SD383CA050642",
+        "SD6F657AEE27B",
+        "SE1408A52ED92",
+        "SE144D5A77009",
+        "SE37E8E1A9E06",
+        "SF8949AB65590",
+        "SFCAD5E28CB1D"
+      ]
+    },
+    {
+      "asset": "../matched-groups/group-114.jpg",
+      "run_references": [
+        {
+          "group_id": "8cca53d5-1b7c-4a25-b7ae-fdbc7f66f9e0",
+          "run_id": "A_GRAYSCALE_T085_json",
+          "similarity": "NOT_REPORTED",
+          "threshold_id": "T085"
+        }
+      ],
+      "source_ids": [
+        "S6A7CB4525183",
+        "SF716A9BA870B"
+      ]
+    },
+    {
+      "asset": "../matched-groups/group-115.jpg",
+      "run_references": [
+        {
+          "group_id": "15482743-0675-4925-8059-89d0c03938b4",
+          "run_id": "A_GRAYSCALE_T085_json",
+          "similarity": "NOT_REPORTED",
+          "threshold_id": "T085"
+        }
+      ],
+      "source_ids": [
+        "S200737B394F1",
+        "SAAED36AF5CD0"
+      ]
+    }
+  ],
+  "G_VISUAL_PARTIAL": [
+    {
+      "asset": "../matched-groups/group-003.jpg",
+      "run_references": [
+        {
+          "group_id": "4e07a5b0-0716-430c-b240-e3d8b30e4aae",
+          "run_id": "G_VISUAL_PARTIAL_CORRECTED_json",
+          "similarity": "NOT_REPORTED",
+          "threshold_id": "AI_PARTIAL"
+        }
+      ],
+      "source_ids": [
+        "S9F1CF6953B4A",
+        "SCBE155E00883",
+        "SD005791C97BB"
+      ]
+    },
+    {
+      "asset": "../matched-groups/group-042.jpg",
+      "run_references": [
+        {
+          "group_id": "c24857de-466b-4a4c-8ebf-ecb6e9fca0eb",
+          "run_id": "G_VISUAL_PARTIAL_CORRECTED_json",
+          "similarity": "NOT_REPORTED",
+          "threshold_id": "AI_PARTIAL"
+        }
+      ],
+      "source_ids": [
+        "S9EA4ADC3CCA2",
+        "SAE85F9646D52",
+        "SF0B12D8058CF"
+      ]
+    },
+    {
+      "asset": "../matched-groups/group-075.jpg",
+      "run_references": [
+        {
+          "group_id": "72a3661a-00c5-4048-8073-b3d272687a62",
+          "run_id": "G_VISUAL_PARTIAL_CORRECTED_json",
+          "similarity": "NOT_REPORTED",
+          "threshold_id": "AI_PARTIAL"
+        }
+      ],
+      "source_ids": [
+        "S35E1B779013B",
+        "S946B7DC34950"
+      ]
+    },
+    {
+      "asset": "../matched-groups/group-095.jpg",
+      "run_references": [
+        {
+          "group_id": "693709f2-f91b-45f7-8d16-75a33be0657a",
+          "run_id": "G_VISUAL_PARTIAL_CORRECTED_json",
+          "similarity": "NOT_REPORTED",
+          "threshold_id": "AI_PARTIAL"
+        }
+      ],
+      "source_ids": [
+        "SCBE155E00883",
+        "SCC0CE69BF60C"
+      ]
+    }
+  ],
+  "D_RELAXED_DURATION": [
+    {
+      "asset": "../matched-groups/group-004.jpg",
+      "run_references": [
+        {
+          "group_id": "e742ec5d-1709-459f-8883-b1f2a3ffdd68",
+          "run_id": "D_RELAXED_DURATION_T085_json",
+          "similarity": "NOT_REPORTED",
+          "threshold_id": "T085"
+        }
+      ],
+      "source_ids": [
+        "S1E51739D2891",
+        "S29E8DF482826",
+        "S350533866BDB",
+        "S7B937C0E16A5",
+        "S94A243820E29",
+        "S9F0C7595917C",
+        "SDEE85A45896A"
+      ]
+    },
+    {
+      "asset": "../matched-groups/group-005.jpg",
+      "run_references": [
+        {
+          "group_id": "9fb40fc8-c742-45ce-9e6e-7bb308c96fbf",
+          "run_id": "D_RELAXED_DURATION_T085_json",
+          "similarity": "NOT_REPORTED",
+          "threshold_id": "T085"
+        }
+      ],
+      "source_ids": [
+        "S1740A6883241",
+        "S81F9FBFFD8D8"
+      ]
+    },
+    {
+      "asset": "../matched-groups/group-009.jpg",
+      "run_references": [
+        {
+          "group_id": "e1ce2ef6-83af-47db-96f6-fcec90181fec",
+          "run_id": "D_RELAXED_DURATION_T085_json",
+          "similarity": "NOT_REPORTED",
+          "threshold_id": "T085"
+        }
+      ],
+      "source_ids": [
+        "S074ED363F9EF",
+        "S6A7CB4525183",
+        "SF716A9BA870B"
+      ]
+    },
+    {
+      "asset": "../matched-groups/group-012.jpg",
+      "run_references": [
+        {
+          "group_id": "1f4760dc-aa41-44c4-8d0e-773f3e39f4f6",
+          "run_id": "D_RELAXED_DURATION_T085_json",
+          "similarity": "NOT_REPORTED",
+          "threshold_id": "T085"
+        }
+      ],
+      "source_ids": [
+        "S4551A037CC3B",
+        "S5459821FD020",
+        "SF8949AB65590"
+      ]
+    },
+    {
+      "asset": "../matched-groups/group-017.jpg",
+      "run_references": [
+        {
+          "group_id": "61de428f-de67-4e9c-974f-8e57f410c862",
+          "run_id": "D_RELAXED_DURATION_T085_json",
+          "similarity": "NOT_REPORTED",
+          "threshold_id": "T085"
+        }
+      ],
+      "source_ids": [
+        "SC7F8E0EA1838",
+        "SCD0C38177E21"
+      ]
+    },
+    {
+      "asset": "../matched-groups/group-021.jpg",
+      "run_references": [
+        {
+          "group_id": "0c920a5d-aa27-4fd7-8b3b-1c2003a9f847",
+          "run_id": "D_RELAXED_DURATION_T090_json",
+          "similarity": "NOT_REPORTED",
+          "threshold_id": "T090"
+        }
+      ],
+      "source_ids": [
+        "S0AD87D6BB7F8",
+        "S84E8169B4836",
+        "SF3DD5FB2C3A1"
+      ]
+    },
+    {
+      "asset": "../matched-groups/group-022.jpg",
+      "run_references": [
+        {
+          "group_id": "ea17c573-3388-48d1-aa60-4c03a8c3929e",
+          "run_id": "D_RELAXED_DURATION_T085_json",
+          "similarity": "NOT_REPORTED",
+          "threshold_id": "T085"
+        }
+      ],
+      "source_ids": [
+        "S35E1B779013B",
+        "SF0B12D8058CF"
+      ]
+    },
+    {
+      "asset": "../matched-groups/group-025.jpg",
+      "run_references": [
+        {
+          "group_id": "adc328f0-2548-4d01-869e-9a58c29f0955",
+          "run_id": "D_RELAXED_DURATION_T080_json",
+          "similarity": "NOT_REPORTED",
+          "threshold_id": "T080"
+        }
+      ],
+      "source_ids": [
+        "S095120F2545C",
+        "S227DDCA7C34F",
+        "S3A93CE954E74",
+        "S54C9271936A7",
+        "S6A7CB4525183",
+        "S816298E14A2B",
+        "S81F9FBFFD8D8",
+        "S945CA531FC88",
+        "S9D35B9CA6EA4",
+        "SADED18F81798",
+        "SC7F8E0EA1838",
+        "SC86F21DC3C44",
+        "SCBC001CC4B9F",
+        "SCD0C38177E21",
+        "SF716A9BA870B",
+        "SF891F3546F17",
+        "SFA81CF1D67F9"
+      ]
+    },
+    {
+      "asset": "../matched-groups/group-031.jpg",
+      "run_references": [
+        {
+          "group_id": "ec101994-6cc0-4739-8b2f-5b0dcf02cb7b",
+          "run_id": "D_RELAXED_DURATION_T080_json",
+          "similarity": "NOT_REPORTED",
+          "threshold_id": "T080"
+        }
+      ],
+      "source_ids": [
+        "S07B32B987AAC",
+        "S0AD87D6BB7F8",
+        "S1E51739D2891",
+        "S29C828F9C502",
+        "S29E8DF482826",
+        "S350533866BDB",
+        "S4551A037CC3B",
+        "S48C9328B507D",
+        "S5459821FD020",
+        "S5F596DAC0B6A",
+        "S6047EB5038A4",
+        "S7B937C0E16A5",
+        "S84E8169B4836",
+        "S8EE8DDFC9840",
+        "S94A243820E29",
+        "S9EA5F466E08E",
+        "S9F0C7595917C",
+        "S9F1CF6953B4A",
+        "SBC120DA2F131",
+        "SCBE155E00883",
+        "SD005791C97BB",
+        "SDC0B40687F20",
+        "SDEE85A45896A",
+        "SF3DD5FB2C3A1",
+        "SF6A891CB7990",
+        "SFCAD5E28CB1D"
+      ]
+    },
+    {
+      "asset": "../matched-groups/group-032.jpg",
+      "run_references": [
+        {
+          "group_id": "f56230d2-4ce1-4494-bb12-40928dc33fd3",
+          "run_id": "D_RELAXED_DURATION_T085_json",
+          "similarity": "NOT_REPORTED",
+          "threshold_id": "T085"
+        }
+      ],
+      "source_ids": [
+        "S200737B394F1",
+        "SAAED36AF5CD0"
+      ]
+    },
+    {
+      "asset": "../matched-groups/group-034.jpg",
+      "run_references": [
+        {
+          "group_id": "634e4880-746a-40aa-b9db-73db499ef075",
+          "run_id": "D_RELAXED_DURATION_T090_json",
+          "similarity": "NOT_REPORTED",
+          "threshold_id": "T090"
+        }
+      ],
+      "source_ids": [
+        "S9EA4ADC3CCA2",
+        "SAE85F9646D52"
+      ]
+    },
+    {
+      "asset": "../matched-groups/group-036.jpg",
+      "run_references": [
+        {
+          "group_id": "3d19791f-1fd2-46a4-9373-fd5360fc27e1",
+          "run_id": "D_RELAXED_DURATION_T085_json",
+          "similarity": "NOT_REPORTED",
+          "threshold_id": "T085"
+        }
+      ],
+      "source_ids": [
+        "S8D34EEFF7333",
+        "SAAE8DCA70CF6"
+      ]
+    },
+    {
+      "asset": "../matched-groups/group-040.jpg",
+      "run_references": [
+        {
+          "group_id": "84e649e3-d388-4369-bb97-7e6d37ffc875",
+          "run_id": "D_RELAXED_DURATION_T080_json",
+          "similarity": "NOT_REPORTED",
+          "threshold_id": "T080"
+        }
+      ],
+      "source_ids": [
+        "S12BA2559EA64",
+        "S14FF7B643022",
+        "S3680DCA7EAFC",
+        "S75919D524F84",
+        "S82B12D772732",
+        "S858F1CF095D9",
+        "S950C0847F97D",
+        "SA07E74ADA478",
+        "SB4F57A203B8A",
+        "SD6F657AEE27B",
+        "SE144D5A77009",
+        "SE37E8E1A9E06"
+      ]
+    },
+    {
+      "asset": "../matched-groups/group-050.jpg",
+      "run_references": [
+        {
+          "group_id": "1d86c946-9e05-41c5-b559-b435e685f055",
+          "run_id": "D_RELAXED_DURATION_T085_json",
+          "similarity": "NOT_REPORTED",
+          "threshold_id": "T085"
+        }
+      ],
+      "source_ids": [
+        "S4006DCB2F0DD",
+        "SA45BD5EB71FD"
+      ]
+    },
+    {
+      "asset": "../matched-groups/group-052.jpg",
+      "run_references": [
+        {
+          "group_id": "f3a4c39d-27d2-4319-839a-7a26ed29b328",
+          "run_id": "D_RELAXED_DURATION_T080_json",
+          "similarity": "NOT_REPORTED",
+          "threshold_id": "T080"
+        }
+      ],
+      "source_ids": [
+        "S45F5D9CFBA1F",
+        "S8642BF70C1F3",
+        "S92930A51850C",
+        "SC38E4E2DFD4B",
+        "SF8949AB65590"
+      ]
+    },
+    {
+      "asset": "../matched-groups/group-059.jpg",
+      "run_references": [
+        {
+          "group_id": "347ac490-0701-46c5-b579-9c0e5c2de30a",
+          "run_id": "D_RELAXED_DURATION_T085_json",
+          "similarity": "NOT_REPORTED",
+          "threshold_id": "T085"
+        }
+      ],
+      "source_ids": [
+        "S43F599B6FCDD",
+        "S946B7DC34950",
+        "S9EA4ADC3CCA2",
+        "SAE85F9646D52"
+      ]
+    },
+    {
+      "asset": "../matched-groups/group-060.jpg",
+      "run_references": [
+        {
+          "group_id": "e56db586-34c3-40f5-adfe-f525be162e64",
+          "run_id": "D_RELAXED_DURATION_T085_json",
+          "similarity": "NOT_REPORTED",
+          "threshold_id": "T085"
+        }
+      ],
+      "source_ids": [
+        "S1F23830907A8",
+        "S816298E14A2B",
+        "SC1E4456E7A1E"
+      ]
+    },
+    {
+      "asset": "../matched-groups/group-066.jpg",
+      "run_references": [
+        {
+          "group_id": "90360bee-5c54-4434-a9db-00eea23680ea",
+          "run_id": "D_RELAXED_DURATION_T085_json",
+          "similarity": "NOT_REPORTED",
+          "threshold_id": "T085"
+        }
+      ],
+      "source_ids": [
+        "S3A93CE954E74",
+        "S45F5D9CFBA1F",
+        "S8642BF70C1F3"
+      ]
+    },
+    {
+      "asset": "../matched-groups/group-080.jpg",
+      "run_references": [
+        {
+          "group_id": "ceba399f-6b74-49fe-a840-da0d6cd4e321",
+          "run_id": "D_RELAXED_DURATION_T085_json",
+          "similarity": "NOT_REPORTED",
+          "threshold_id": "T085"
+        }
+      ],
+      "source_ids": [
+        "S48C9328B507D",
+        "S9EA5F466E08E",
+        "SCBE155E00883",
+        "SD005791C97BB"
+      ]
+    },
+    {
+      "asset": "../matched-groups/group-082.jpg",
+      "run_references": [
+        {
+          "group_id": "8c3db14e-2b91-4035-9675-b3a05ca46339",
+          "run_id": "D_RELAXED_DURATION_T080_json",
+          "similarity": "NOT_REPORTED",
+          "threshold_id": "T080"
+        }
+      ],
+      "source_ids": [
+        "S2BF85DBF8FF8",
+        "S829AEE03B402",
+        "SF703F5A2082C"
+      ]
+    },
+    {
+      "asset": "../matched-groups/group-085.jpg",
+      "run_references": [
+        {
+          "group_id": "df225617-23c0-4595-b203-77937be0f39a",
+          "run_id": "D_RELAXED_DURATION_T080_json",
+          "similarity": "NOT_REPORTED",
+          "threshold_id": "T080"
+        }
+      ],
+      "source_ids": [
+        "S35E1B779013B",
+        "SBA25285CEAD9",
+        "SF0B12D8058CF"
+      ]
+    },
+    {
+      "asset": "../matched-groups/group-096.jpg",
+      "run_references": [
+        {
+          "group_id": "1a538dc1-3b7f-4da1-a918-5d601c427133",
+          "run_id": "D_RELAXED_DURATION_T085_json",
+          "similarity": "NOT_REPORTED",
+          "threshold_id": "T085"
+        }
+      ],
+      "source_ids": [
+        "S0D7D10B90AC5",
+        "S23FC3D6AC9D2"
+      ]
+    },
+    {
+      "asset": "../matched-groups/group-098.jpg",
+      "run_references": [
+        {
+          "group_id": "91c4931e-67e9-4d3b-8d07-558e6439230e",
+          "run_id": "D_RELAXED_DURATION_T090_json",
+          "similarity": "NOT_REPORTED",
+          "threshold_id": "T090"
+        }
+      ],
+      "source_ids": [
+        "S1E51739D2891",
+        "S7B937C0E16A5"
+      ]
+    },
+    {
+      "asset": "../matched-groups/group-099.jpg",
+      "run_references": [
+        {
+          "group_id": "90245da4-9258-4fdf-b7ca-a88102fdb2f0",
+          "run_id": "D_RELAXED_DURATION_T085_json",
+          "similarity": "NOT_REPORTED",
+          "threshold_id": "T085"
+        }
+      ],
+      "source_ids": [
+        "S0AD87D6BB7F8",
+        "S84E8169B4836",
+        "S8EE8DDFC9840",
+        "SF3DD5FB2C3A1",
+        "SF6A891CB7990"
+      ]
+    },
+    {
+      "asset": "../matched-groups/group-100.jpg",
+      "run_references": [
+        {
+          "group_id": "907c8a97-4d4d-40dd-9ad1-e686512f2465",
+          "run_id": "D_RELAXED_DURATION_T080_json",
+          "similarity": "NOT_REPORTED",
+          "threshold_id": "T080"
+        }
+      ],
+      "source_ids": [
+        "S1F23830907A8",
+        "S3C3AD1A4D220",
+        "S4006DCB2F0DD",
+        "S5DFA5CE49D59",
+        "S946B7DC34950",
+        "S9EA4ADC3CCA2",
+        "SA45BD5EB71FD",
+        "SAE85F9646D52",
+        "SED2C9B0B5EA9"
+      ]
+    },
+    {
+      "asset": "../matched-groups/group-104.jpg",
+      "run_references": [
+        {
+          "group_id": "e2e55fdb-0df4-4b18-ad5c-b65f93188cd8",
+          "run_id": "D_RELAXED_DURATION_T085_json",
+          "similarity": "NOT_REPORTED",
+          "threshold_id": "T085"
+        }
+      ],
+      "source_ids": [
+        "S10CAE0285B66",
+        "S14FF7B643022",
+        "S2A834B52D991",
+        "S6A12B20DF9D4",
+        "S7E497155062A",
+        "S950C0847F97D",
+        "S9D35B9CA6EA4",
+        "SAB8C5F3714A7",
+        "SB4F57A203B8A",
+        "SE1408A52ED92",
+        "SE144D5A77009"
+      ]
+    },
+    {
+      "asset": "../matched-groups/group-105.jpg",
+      "run_references": [
+        {
+          "group_id": "539819f6-06f6-4ee1-b389-18f0e8b06033",
+          "run_id": "D_RELAXED_DURATION_T080_json",
+          "similarity": "NOT_REPORTED",
+          "threshold_id": "T080"
+        }
+      ],
+      "source_ids": [
+        "S200737B394F1",
+        "SAAED36AF5CD0",
+        "SCB6A75F70904",
+        "SDCEBAAF8102B"
+      ]
+    },
+    {
+      "asset": "../matched-groups/group-110.jpg",
+      "run_references": [
+        {
+          "group_id": "80f42fbe-ca00-40b3-8ef2-8234f0f089df",
+          "run_id": "D_RELAXED_DURATION_T080_json",
+          "similarity": "NOT_REPORTED",
+          "threshold_id": "T080"
+        }
+      ],
+      "source_ids": [
+        "S074ED363F9EF",
+        "S0CC86FB0089C",
+        "S0D7D10B90AC5",
+        "S10CAE0285B66",
+        "S1C25E826E4D1",
+        "S55B521B51FBA",
+        "S6369C43F0385",
+        "S6A12B20DF9D4",
+        "S6D7953604C4D",
+        "S7E497155062A",
+        "S9A49D53D7B2C",
+        "S9FA2768EED38",
+        "SAB8C5F3714A7",
+        "SB33AD92C229B",
+        "SB6C81FB79876",
+        "SCC6A6E0ED168",
+        "SFAB1FE36152B"
+      ]
+    },
+    {
+      "asset": "../matched-groups/group-111.jpg",
+      "run_references": [
+        {
+          "group_id": "b5aafb4f-487e-4b01-979f-de293d8a9a87",
+          "run_id": "D_RELAXED_DURATION_T080_json",
+          "similarity": "NOT_REPORTED",
+          "threshold_id": "T080"
+        }
+      ],
+      "source_ids": [
+        "SB782A89957B6",
+        "SF697B8878A67"
+      ]
+    },
+    {
+      "asset": "../matched-groups/group-113.jpg",
+      "run_references": [
+        {
+          "group_id": "ff9a8ba6-4f03-43cd-845f-dd11158ca2f1",
+          "run_id": "D_RELAXED_DURATION_T085_json",
+          "similarity": "NOT_REPORTED",
+          "threshold_id": "T085"
+        }
+      ],
+      "source_ids": [
+        "S7F986E8CD4E8",
+        "SC79C89014F28",
+        "SFCAD5E28CB1D"
+      ]
+    },
+    {
+      "asset": "../matched-groups/group-116.jpg",
+      "run_references": [
+        {
+          "group_id": "871271ad-90a4-4dd3-bc0e-c89af3b20bd1",
+          "run_id": "D_RELAXED_DURATION_T080_json",
+          "similarity": "NOT_REPORTED",
+          "threshold_id": "T080"
+        }
+      ],
+      "source_ids": [
+        "S11A8EA85716C",
+        "S1740A6883241",
+        "S23FC3D6AC9D2",
+        "S2A834B52D991",
+        "S414F9A9A4163",
+        "S7F986E8CD4E8",
+        "S8D34EEFF7333",
+        "SA2A3D99D7833",
+        "SAAE8DCA70CF6",
+        "SBB5F87F7F346",
+        "SC1E4456E7A1E",
+        "SC79C89014F28",
+        "SDCFE2131D99C",
+        "SE1408A52ED92"
+      ]
+    },
+    {
+      "asset": "../matched-groups/group-118.jpg",
+      "run_references": [
+        {
+          "group_id": "9e7bb3c6-10fa-4e8c-8f83-01cb653205af",
+          "run_id": "D_RELAXED_DURATION_T085_json",
+          "similarity": "NOT_REPORTED",
+          "threshold_id": "T085"
+        }
+      ],
+      "source_ids": [
+        "S095120F2545C",
+        "S9FA2768EED38",
+        "SBB5F87F7F346",
+        "SC38E4E2DFD4B"
+      ]
+    },
+    {
+      "asset": "../matched-groups/group-119.jpg",
+      "run_references": [
+        {
+          "group_id": "26aaf6f8-26fb-493d-a197-88c9a0a023ff",
+          "run_id": "D_RELAXED_DURATION_T080_json",
+          "similarity": "NOT_REPORTED",
+          "threshold_id": "T080"
+        }
+      ],
+      "source_ids": [
+        "S1D8BA8AB2827",
+        "S2FBEEF2FF336",
+        "S43F599B6FCDD",
+        "SB77919305C5D"
+      ]
+    }
+  ],
+  "C_COMBINED": [
+    {
+      "asset": "../matched-groups/group-006.jpg",
+      "run_references": [
+        {
+          "group_id": "495508b1-6a71-44f8-a2c7-b9c51cc87e55",
+          "run_id": "C_COMBINED_T085_json",
+          "similarity": "NOT_REPORTED",
+          "threshold_id": "T085"
+        },
+        {
+          "group_id": "0a32d76d-0059-440f-952a-6c87f5b328d2",
+          "run_id": "C_COMBINED_T080_json",
+          "similarity": "NOT_REPORTED",
+          "threshold_id": "T080"
+        }
+      ],
+      "source_ids": [
+        "S35E1B779013B",
+        "SF0B12D8058CF"
+      ]
+    },
+    {
+      "asset": "../matched-groups/group-007.jpg",
+      "run_references": [
+        {
+          "group_id": "4f5fd4a0-a758-4cb0-be83-c380fd1053cf",
+          "run_id": "C_COMBINED_T085_json",
+          "similarity": "NOT_REPORTED",
+          "threshold_id": "T085"
+        }
+      ],
+      "source_ids": [
+        "S48C9328B507D",
+        "S9EA5F466E08E",
+        "SFCAD5E28CB1D"
+      ]
+    },
+    {
+      "asset": "../matched-groups/group-008.jpg",
+      "run_references": [
+        {
+          "group_id": "c1ca8d6b-7e6b-4b13-9b5a-70ee5c4deb83",
+          "run_id": "C_COMBINED_T085_json",
+          "similarity": "NOT_REPORTED",
+          "threshold_id": "T085"
+        }
+      ],
+      "source_ids": [
+        "S7B937C0E16A5",
+        "S94A243820E29",
+        "S9F0C7595917C"
+      ]
+    },
+    {
+      "asset": "../matched-groups/group-010.jpg",
+      "run_references": [
+        {
+          "group_id": "9eca3ae6-4fd1-4f35-a0ca-e60efa0e6b74",
+          "run_id": "C_COMBINED_T085_json",
+          "similarity": "NOT_REPORTED",
+          "threshold_id": "T085"
+        }
+      ],
+      "source_ids": [
+        "S4006DCB2F0DD",
+        "SA45BD5EB71FD"
+      ]
+    },
+    {
+      "asset": "../matched-groups/group-013.jpg",
+      "run_references": [
+        {
+          "group_id": "a30a8e12-b162-43bf-81ce-7b6187876f73",
+          "run_id": "C_COMBINED_T080_json",
+          "similarity": "NOT_REPORTED",
+          "threshold_id": "T080"
+        }
+      ],
+      "source_ids": [
+        "S2BF85DBF8FF8",
+        "SF703F5A2082C"
+      ]
+    },
+    {
+      "asset": "../matched-groups/group-014.jpg",
+      "run_references": [
+        {
+          "group_id": "69725994-544a-4791-9b66-6aa8c2ed6f43",
+          "run_id": "C_COMBINED_T080_json",
+          "similarity": "NOT_REPORTED",
+          "threshold_id": "T080"
+        }
+      ],
+      "source_ids": [
+        "SADED18F81798",
+        "SC7F8E0EA1838",
+        "SCB6A75F70904"
+      ]
+    },
+    {
+      "asset": "../matched-groups/group-016.jpg",
+      "run_references": [
+        {
+          "group_id": "a269aa98-0941-4cf3-94be-b0108cea85a8",
+          "run_id": "C_COMBINED_T080_json",
+          "similarity": "NOT_REPORTED",
+          "threshold_id": "T080"
+        }
+      ],
+      "source_ids": [
+        "S2FBEEF2FF336",
+        "SB77919305C5D"
+      ]
+    },
+    {
+      "asset": "../matched-groups/group-020.jpg",
+      "run_references": [
+        {
+          "group_id": "e75cc39b-a41e-4c81-916b-5931ae488640",
+          "run_id": "C_COMBINED_T085_json",
+          "similarity": "NOT_REPORTED",
+          "threshold_id": "T085"
+        }
+      ],
+      "source_ids": [
+        "S9FA2768EED38",
+        "SC38E4E2DFD4B"
+      ]
+    },
+    {
+      "asset": "../matched-groups/group-026.jpg",
+      "run_references": [
+        {
+          "group_id": "98fb5976-77db-441b-9735-b6cbb54a7ec7",
+          "run_id": "C_COMBINED_T085_json",
+          "similarity": "NOT_REPORTED",
+          "threshold_id": "T085"
+        }
+      ],
+      "source_ids": [
+        "S3A93CE954E74",
+        "S45F5D9CFBA1F"
+      ]
+    },
+    {
+      "asset": "../matched-groups/group-030.jpg",
+      "run_references": [
+        {
+          "group_id": "8394fbb9-e2ec-4e35-894e-4a25916a4c28",
+          "run_id": "C_COMBINED_T085_json",
+          "similarity": "NOT_REPORTED",
+          "threshold_id": "T085"
+        }
+      ],
+      "source_ids": [
+        "S10CAE0285B66",
+        "S6A12B20DF9D4",
+        "S7E497155062A"
+      ]
+    },
+    {
+      "asset": "../matched-groups/group-033.jpg",
+      "run_references": [
+        {
+          "group_id": "2ad94fdf-9947-4198-ba42-68a6dfcb054b",
+          "run_id": "C_COMBINED_T090_json",
+          "similarity": "NOT_REPORTED",
+          "threshold_id": "T090"
+        },
+        {
+          "group_id": "73ffddb4-b2bd-42bd-a2ab-4dedc1fa97ea",
+          "run_id": "C_COMBINED_T085_json",
+          "similarity": "NOT_REPORTED",
+          "threshold_id": "T085"
+        }
+      ],
+      "source_ids": [
+        "S9EA4ADC3CCA2",
+        "SAE85F9646D52"
+      ]
+    },
+    {
+      "asset": "../matched-groups/group-037.jpg",
+      "run_references": [
+        {
+          "group_id": "9c4d6324-5843-4d9e-a225-61d5803725d9",
+          "run_id": "C_COMBINED_T080_json",
+          "similarity": "NOT_REPORTED",
+          "threshold_id": "T080"
+        }
+      ],
+      "source_ids": [
+        "SC86F21DC3C44",
+        "SF716A9BA870B"
+      ]
+    },
+    {
+      "asset": "../matched-groups/group-038.jpg",
+      "run_references": [
+        {
+          "group_id": "ae7beffc-2bd6-4318-9116-e62d012f8c03",
+          "run_id": "C_COMBINED_T085_json",
+          "similarity": "NOT_REPORTED",
+          "threshold_id": "T085"
+        }
+      ],
+      "source_ids": [
+        "S200737B394F1",
+        "SAAED36AF5CD0"
+      ]
+    },
+    {
+      "asset": "../matched-groups/group-041.jpg",
+      "run_references": [
+        {
+          "group_id": "79e459f0-9184-4cf4-9036-d6112f7d6cbd",
+          "run_id": "C_COMBINED_T085_json",
+          "similarity": "NOT_REPORTED",
+          "threshold_id": "T085"
+        }
+      ],
+      "source_ids": [
+        "SADED18F81798",
+        "SC7F8E0EA1838"
+      ]
+    },
+    {
+      "asset": "../matched-groups/group-044.jpg",
+      "run_references": [
+        {
+          "group_id": "d29658f9-a86c-4e03-abf8-6d638a1322ec",
+          "run_id": "C_COMBINED_T080_json",
+          "similarity": "NOT_REPORTED",
+          "threshold_id": "T080"
+        }
+      ],
+      "source_ids": [
+        "S095120F2545C",
+        "S0CC86FB0089C",
+        "S0D7D10B90AC5",
+        "S1740A6883241",
+        "S1F23830907A8",
+        "S23FC3D6AC9D2",
+        "S2A834B52D991",
+        "S3A93CE954E74",
+        "S45F5D9CFBA1F",
+        "S5459821FD020",
+        "S54C9271936A7",
+        "S55B521B51FBA",
+        "S6D7953604C4D",
+        "S816298E14A2B",
+        "S81F9FBFFD8D8",
+        "S8642BF70C1F3",
+        "S9D35B9CA6EA4",
+        "S9EA5F466E08E",
+        "S9FA2768EED38",
+        "SB33AD92C229B",
+        "SB4F57A203B8A",
+        "SB6C81FB79876",
+        "SBB5F87F7F346",
+        "SBE78F7188F0F",
+        "SC38E4E2DFD4B",
+        "SCBC001CC4B9F",
+        "SD005791C97BB",
+        "SD383CA050642",
+        "SD6F657AEE27B",
+        "SE1408A52ED92",
+        "SE144D5A77009",
+        "SE37E8E1A9E06",
+        "SF8949AB65590",
+        "SFCAD5E28CB1D"
+      ]
+    },
+    {
+      "asset": "../matched-groups/group-048.jpg",
+      "run_references": [
+        {
+          "group_id": "d8c16299-7782-412f-bc33-926e9c45390a",
+          "run_id": "C_COMBINED_T080_json",
+          "similarity": "NOT_REPORTED",
+          "threshold_id": "T080"
+        }
+      ],
+      "source_ids": [
+        "S11A8EA85716C",
+        "S414F9A9A4163",
+        "S75919D524F84",
+        "SC1E4456E7A1E",
+        "SC79C89014F28",
+        "SDCFE2131D99C"
+      ]
+    },
+    {
+      "asset": "../matched-groups/group-049.jpg",
+      "run_references": [
+        {
+          "group_id": "8effe75c-e2e5-4434-9e13-3aca2f7873ce",
+          "run_id": "C_COMBINED_T080_json",
+          "similarity": "NOT_REPORTED",
+          "threshold_id": "T080"
+        }
+      ],
+      "source_ids": [
+        "S227DDCA7C34F",
+        "S945CA531FC88",
+        "SCD0C38177E21"
+      ]
+    },
+    {
+      "asset": "../matched-groups/group-051.jpg",
+      "run_references": [
+        {
+          "group_id": "54e469fc-2681-4a16-85e2-2341d5e53bfe",
+          "run_id": "C_COMBINED_T085_json",
+          "similarity": "NOT_REPORTED",
+          "threshold_id": "T085"
+        },
+        {
+          "group_id": "2524e740-8022-4d38-a694-ee65e31e786e",
+          "run_id": "C_COMBINED_T080_json",
+          "similarity": "NOT_REPORTED",
+          "threshold_id": "T080"
+        }
+      ],
+      "source_ids": [
+        "S0AD87D6BB7F8",
+        "S1E51739D2891",
+        "S29E8DF482826",
+        "SDEE85A45896A"
+      ]
+    },
+    {
+      "asset": "../matched-groups/group-053.jpg",
+      "run_references": [
+        {
+          "group_id": "2496b8d1-2124-45d5-a81d-4eb34c36fa78",
+          "run_id": "C_COMBINED_T080_json",
+          "similarity": "NOT_REPORTED",
+          "threshold_id": "T080"
+        }
+      ],
+      "source_ids": [
+        "S12BA2559EA64",
+        "S3680DCA7EAFC",
+        "S82B12D772732",
+        "S950C0847F97D"
+      ]
+    },
+    {
+      "asset": "../matched-groups/group-055.jpg",
+      "run_references": [
+        {
+          "group_id": "7ccc15c8-7a00-42be-8f77-f675d3cfc1e8",
+          "run_id": "C_COMBINED_T080_json",
+          "similarity": "NOT_REPORTED",
+          "threshold_id": "T080"
+        }
+      ],
+      "source_ids": [
+        "S074ED363F9EF",
+        "S10CAE0285B66",
+        "S6369C43F0385",
+        "S6A12B20DF9D4"
+      ]
+    },
+    {
+      "asset": "../matched-groups/group-056.jpg",
+      "run_references": [
+        {
+          "group_id": "07289262-2136-46fc-9d15-195240cddd6b",
+          "run_id": "C_COMBINED_T085_json",
+          "similarity": "NOT_REPORTED",
+          "threshold_id": "T085"
+        }
+      ],
+      "source_ids": [
+        "S5459821FD020",
+        "SF8949AB65590"
+      ]
+    },
+    {
+      "asset": "../matched-groups/group-058.jpg",
+      "run_references": [
+        {
+          "group_id": "394fc8e9-86ad-4d70-b413-b4571b416774",
+          "run_id": "C_COMBINED_T080_json",
+          "similarity": "NOT_REPORTED",
+          "threshold_id": "T080"
+        }
+      ],
+      "source_ids": [
+        "S9F1CF6953B4A",
+        "SCBE155E00883",
+        "SCC0CE69BF60C"
+      ]
+    },
+    {
+      "asset": "../matched-groups/group-061.jpg",
+      "run_references": [
+        {
+          "group_id": "a7aa166f-24bc-45ec-b98f-2c06ca251365",
+          "run_id": "C_COMBINED_T090_json",
+          "similarity": "NOT_REPORTED",
+          "threshold_id": "T090"
+        }
+      ],
+      "source_ids": [
+        "S1E51739D2891",
+        "SDEE85A45896A"
+      ]
+    },
+    {
+      "asset": "../matched-groups/group-062.jpg",
+      "run_references": [
+        {
+          "group_id": "fb1444ad-2edb-4e36-a9b8-d8d8532405f5",
+          "run_id": "C_COMBINED_T080_json",
+          "similarity": "NOT_REPORTED",
+          "threshold_id": "T080"
+        }
+      ],
+      "source_ids": [
+        "S3C3AD1A4D220",
+        "S4006DCB2F0DD",
+        "S858F1CF095D9",
+        "S9EA4ADC3CCA2",
+        "SA45BD5EB71FD",
+        "SAE85F9646D52",
+        "SED2C9B0B5EA9"
+      ]
+    },
+    {
+      "asset": "../matched-groups/group-068.jpg",
+      "run_references": [
+        {
+          "group_id": "5f65a632-687f-444e-8ac0-1f5eb75ba212",
+          "run_id": "C_COMBINED_T085_json",
+          "similarity": "NOT_REPORTED",
+          "threshold_id": "T085"
+        }
+      ],
+      "source_ids": [
+        "S14FF7B643022",
+        "S9D35B9CA6EA4",
+        "SB4F57A203B8A",
+        "SE1408A52ED92",
+        "SE144D5A77009"
+      ]
+    },
+    {
+      "asset": "../matched-groups/group-070.jpg",
+      "run_references": [
+        {
+          "group_id": "d19bd37d-6cb2-425f-b37b-eb0a3117ec86",
+          "run_id": "C_COMBINED_T085_json",
+          "similarity": "NOT_REPORTED",
+          "threshold_id": "T085"
+        }
+      ],
+      "source_ids": [
+        "S84E8169B4836",
+        "SF3DD5FB2C3A1",
+        "SF6A891CB7990"
+      ]
+    },
+    {
+      "asset": "../matched-groups/group-074.jpg",
+      "run_references": [
+        {
+          "group_id": "7c09b29e-9b67-4b24-841d-c18d2251c98c",
+          "run_id": "C_COMBINED_T080_json",
+          "similarity": "NOT_REPORTED",
+          "threshold_id": "T080"
+        }
+      ],
+      "source_ids": [
+        "S1C25E826E4D1",
+        "S5DFA5CE49D59",
+        "S9A49D53D7B2C"
+      ]
+    },
+    {
+      "asset": "../matched-groups/group-083.jpg",
+      "run_references": [
+        {
+          "group_id": "a89c4b45-56f0-44b0-a389-eaaa850229e2",
+          "run_id": "C_COMBINED_T085_json",
+          "similarity": "NOT_REPORTED",
+          "threshold_id": "T085"
+        }
+      ],
+      "source_ids": [
+        "S095120F2545C",
+        "SBB5F87F7F346"
+      ]
+    },
+    {
+      "asset": "../matched-groups/group-084.jpg",
+      "run_references": [
+        {
+          "group_id": "8b4a1a0e-9c2e-4463-b856-a196b63825f7",
+          "run_id": "C_COMBINED_T085_json",
+          "similarity": "NOT_REPORTED",
+          "threshold_id": "T085"
+        }
+      ],
+      "source_ids": [
+        "S1740A6883241",
+        "S81F9FBFFD8D8"
+      ]
+    },
+    {
+      "asset": "../matched-groups/group-090.jpg",
+      "run_references": [
+        {
+          "group_id": "6f34e6af-a741-4a44-9e19-4e479da19bf8",
+          "run_id": "C_COMBINED_T080_json",
+          "similarity": "NOT_REPORTED",
+          "threshold_id": "T080"
+        }
+      ],
+      "source_ids": [
+        "S200737B394F1",
+        "S7E497155062A",
+        "SAAED36AF5CD0",
+        "SAB8C5F3714A7"
+      ]
+    },
+    {
+      "asset": "../matched-groups/group-092.jpg",
+      "run_references": [
+        {
+          "group_id": "ca2538d6-0930-47f9-9774-ce0ddf97ea19",
+          "run_id": "C_COMBINED_T080_json",
+          "similarity": "NOT_REPORTED",
+          "threshold_id": "T080"
+        }
+      ],
+      "source_ids": [
+        "S14FF7B643022",
+        "S4782295945C4",
+        "SA07E74ADA478",
+        "SFAB1FE36152B"
+      ]
+    },
+    {
+      "asset": "../matched-groups/group-093.jpg",
+      "run_references": [
+        {
+          "group_id": "43326859-32f6-4fc7-8594-28d48f898ed7",
+          "run_id": "C_COMBINED_T080_json",
+          "similarity": "NOT_REPORTED",
+          "threshold_id": "T080"
+        }
+      ],
+      "source_ids": [
+        "S1D8BA8AB2827",
+        "S7F986E8CD4E8"
+      ]
+    },
+    {
+      "asset": "../matched-groups/group-107.jpg",
+      "run_references": [
+        {
+          "group_id": "dd7d507c-8366-49de-bac3-8f591cf2f7b7",
+          "run_id": "C_COMBINED_T080_json",
+          "similarity": "NOT_REPORTED",
+          "threshold_id": "T080"
+        }
+      ],
+      "source_ids": [
+        "S07B32B987AAC",
+        "S5F596DAC0B6A"
+      ]
+    },
+    {
+      "asset": "../matched-groups/group-109.jpg",
+      "run_references": [
+        {
+          "group_id": "deac32a2-18c0-4eee-9d5f-c67950cb3e8a",
+          "run_id": "C_COMBINED_T080_json",
+          "similarity": "NOT_REPORTED",
+          "threshold_id": "T080"
+        }
+      ],
+      "source_ids": [
+        "S29C828F9C502",
+        "S350533866BDB",
+        "S4551A037CC3B",
+        "S6047EB5038A4",
+        "S7B937C0E16A5",
+        "S84E8169B4836",
+        "S94A243820E29",
+        "S9F0C7595917C",
+        "SBC120DA2F131",
+        "SCC6A6E0ED168",
+        "SF3DD5FB2C3A1",
+        "SF6A891CB7990"
+      ]
+    },
+    {
+      "asset": "../matched-groups/group-117.jpg",
+      "run_references": [
+        {
+          "group_id": "6a06c526-2988-4670-8cc0-6e208decd6ca",
+          "run_id": "C_COMBINED_T085_json",
+          "similarity": "NOT_REPORTED",
+          "threshold_id": "T085"
+        }
+      ],
+      "source_ids": [
+        "S6A7CB4525183",
+        "SF716A9BA870B"
+      ]
+    },
+    {
+      "asset": "../matched-groups/group-120.jpg",
+      "run_references": [
+        {
+          "group_id": "f670575c-92d8-41f7-b33e-96a1f4555b8b",
+          "run_id": "C_COMBINED_T080_json",
+          "similarity": "NOT_REPORTED",
+          "threshold_id": "T080"
+        }
+      ],
+      "source_ids": [
+        "S8EE8DDFC9840",
+        "SF891F3546F17"
+      ]
+    },
+    {
+      "asset": "../matched-groups/group-121.jpg",
+      "run_references": [
+        {
+          "group_id": "6f018ff8-24cc-4efc-a2cb-93aa3a71768f",
+          "run_id": "C_COMBINED_T080_json",
+          "similarity": "NOT_REPORTED",
+          "threshold_id": "T080"
+        }
+      ],
+      "source_ids": [
+        "S48C9328B507D",
+        "SD66F374C6223"
+      ]
+    },
+    {
+      "asset": "../matched-groups/group-122.jpg",
+      "run_references": [
+        {
+          "group_id": "64f89fbf-babb-42fe-a396-0262d24657ad",
+          "run_id": "C_COMBINED_T090_json",
+          "similarity": "NOT_REPORTED",
+          "threshold_id": "T090"
+        }
+      ],
+      "source_ids": [
+        "S84E8169B4836",
+        "SF3DD5FB2C3A1"
+      ]
+    }
+  ],
+  "E_AI_MATCHING": [
+    {
+      "asset": "../matched-groups/group-011.jpg",
+      "run_references": [
+        {
+          "group_id": "bb614dc5-17d7-4ced-af02-929b0e9f70f5",
+          "run_id": "E_AI85_json",
+          "similarity": "NOT_REPORTED",
+          "threshold_id": "AI85"
+        },
+        {
+          "group_id": "9c92f63d-bf12-426e-b0ec-6bc6ac395fee",
+          "run_id": "E_AI80_json",
+          "similarity": "NOT_REPORTED",
+          "threshold_id": "AI80"
+        }
+      ],
+      "source_ids": [
+        "S9EA4ADC3CCA2",
+        "SAE85F9646D52"
+      ]
+    },
+    {
+      "asset": "../matched-groups/group-091.jpg",
+      "run_references": [
+        {
+          "group_id": "8dfb83fb-70b2-4f6e-adb2-f08fea174078",
+          "run_id": "E_AI90_json",
+          "similarity": "NOT_REPORTED",
+          "threshold_id": "AI90"
+        },
+        {
+          "group_id": "ad4fff51-72a1-4b4e-b46d-f90d2ff8397b",
+          "run_id": "E_AI85_json",
+          "similarity": "NOT_REPORTED",
+          "threshold_id": "AI85"
+        },
+        {
+          "group_id": "71b5529c-39c7-4937-a1f8-9da7ca59b7c4",
+          "run_id": "E_AI80_json",
+          "similarity": "NOT_REPORTED",
+          "threshold_id": "AI80"
+        }
+      ],
+      "source_ids": [
+        "S84E8169B4836",
+        "SF3DD5FB2C3A1"
+      ]
+    }
+  ]
+}

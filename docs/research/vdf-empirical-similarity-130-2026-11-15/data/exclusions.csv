@@ -1,0 +1,4 @@
+run_id,status,detail
+F_AUDIO_AUDIO_ONLY_json/csv/text,CONFIGURATION_DIVERGENCE,Settings requested visual confirmation false; CLI default --partial-clip-require-visual=true overrode setting; run performed visual verification and is not audio-only.
+G_VISUAL_PARTIAL_json/csv/text initial attempts,MISDIRECTED_OUTPUT_ATTEMPT,Used --output json/csv/text instead of --format; files landed at working-directory names. Kept locally; not accepted as valid exports.
+G_VISUAL_PARTIAL scan,NOT_OBSERVED,AI partial progress counter covered 127 of 130; exact three source identities and exclusion reasons were not emitted.

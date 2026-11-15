@@ -1,0 +1,6 @@
+cache_size_bytes,elapsed_seconds,files,notes,profile,samples_per_source,system_cpu_seconds,user_cpu_seconds
+see local DB directory,51.83,130,Scan; process used concurrent CPU; cache DB is local only.,A_GRAYSCALE_7FRAME,7,28.78,659.77
+,9.14,130,Separate cache; T096 comparison returned zero groups.,SAMPLE1_1FRAME,1,5.4,98.77
+,82.93,130,Official ONNX Runtime and VDF DINOv2 model downloaded; backend NOT_OBSERVED.,E_AI_FULL_7FRAME,7,41.99,773.94
+,79.84,130,Audio fingerprint enabled; separate cache.,F_AUDIO_7FRAME,7,45.74,665.13
+,74.07,130,127 AI-partial candidates shown; three exclusions not explained.,G_AI_PARTIAL_7FRAME,7,33.89,644.15

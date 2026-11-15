@@ -1,0 +1,19 @@
+Description:
+  vdf-cli — Video Duplicate Finder command-line interface
+
+Usage:
+  vdf-cli [command] [options]
+
+Options:
+  -?, -h, --help  Show help and usage information
+  --version       Show version information
+
+Commands:
+  scan-and-compare  Enumerate files, build hashes, and find duplicates in one step.
+  scan              Enumerate files and build hashes, storing results in the database. Run 'compare' afterwards to find duplicates.
+  compare           Compare previously scanned hashes and output duplicate groups. Requires a prior 'scan' run.
+  mark              Read a JSON results file and mark files for deletion based on a strategy.
+  
+                    WARNING: Automatic deletion is not recommended. Always use --dry-run first to review what would be deleted.
+  db                Database maintenance commands.
+

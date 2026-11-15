@@ -1,0 +1,87 @@
+{
+  "A_GRAYSCALE": {
+    "algorithm": "VDF grayscale frame comparison",
+    "sample_count": 7,
+    "duration_tolerance_percent": 20,
+    "thresholds": [
+      100,
+      98,
+      96,
+      95,
+      90,
+      85,
+      80
+    ]
+  },
+  "B_PHASH": {
+    "algorithm": "VDF perceptual hash",
+    "sample_count": 7,
+    "duration_tolerance_percent": 20,
+    "phash_quorum_ratio": 0.6,
+    "thresholds": [
+      100,
+      98,
+      96,
+      95,
+      90,
+      85,
+      80
+    ]
+  },
+  "C_COMBINED": {
+    "algorithm": "VDF combined grayscale OR pHash; flags retained",
+    "sample_count": 7,
+    "duration_tolerance_percent": 20,
+    "thresholds": [
+      100,
+      98,
+      96,
+      95,
+      90,
+      85,
+      80
+    ]
+  },
+  "D_RELAXED_DURATION": {
+    "algorithm": "VDF combined grayscale OR pHash",
+    "sample_count": 7,
+    "duration_tolerance_percent": 100,
+    "thresholds": [
+      100,
+      98,
+      96,
+      95,
+      90,
+      85,
+      80
+    ]
+  },
+  "E_AI_MATCHING": {
+    "algorithm": "VDF DINOv2 full-video",
+    "sample_count": 7,
+    "ai_thresholds": [
+      98,
+      94,
+      90,
+      85,
+      80
+    ],
+    "classic_percent_fixed_at": 100
+  },
+  "F_AUDIO_PARTIAL": {
+    "algorithm": "VDF audio partial clip; visual-confirmed and explicit audio-only variants",
+    "sample_count": 7,
+    "threshold_id": "non-grid diagnostic"
+  },
+  "G_VISUAL_PARTIAL": {
+    "algorithm": "VDF dense AI visual partial matching",
+    "sample_count": 7,
+    "hit_threshold_percent": 89,
+    "threshold_id": "non-grid diagnostic"
+  },
+  "SAMPLING_SENSITIVITY": {
+    "algorithm": "VDF combined grayscale OR pHash",
+    "sample_count": 1,
+    "threshold_percent": 96
+  }
+}

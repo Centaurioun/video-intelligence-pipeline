@@ -1,0 +1,1496 @@
+[
+  {
+    "canonical_asset": "../matched-groups/group-002.jpg",
+    "profile": "A_GRAYSCALE",
+    "threshold_ids": [
+      "T085"
+    ],
+    "source_ids": [
+      "S9FA2768EED38",
+      "SC38E4E2DFD4B"
+    ],
+    "disposition": "REVIEW_CANDIDATE_NOT_ADJUDICATED"
+  },
+  {
+    "canonical_asset": "../matched-groups/group-004.jpg",
+    "profile": "D_RELAXED_DURATION",
+    "threshold_ids": [
+      "T085"
+    ],
+    "source_ids": [
+      "S1E51739D2891",
+      "S29E8DF482826",
+      "S350533866BDB",
+      "S7B937C0E16A5",
+      "S94A243820E29",
+      "S9F0C7595917C",
+      "SDEE85A45896A"
+    ],
+    "disposition": "REVIEW_CANDIDATE_NOT_ADJUDICATED"
+  },
+  {
+    "canonical_asset": "../matched-groups/group-005.jpg",
+    "profile": "D_RELAXED_DURATION",
+    "threshold_ids": [
+      "T085"
+    ],
+    "source_ids": [
+      "S1740A6883241",
+      "S81F9FBFFD8D8"
+    ],
+    "disposition": "REVIEW_CANDIDATE_NOT_ADJUDICATED"
+  },
+  {
+    "canonical_asset": "../matched-groups/group-006.jpg",
+    "profile": "C_COMBINED",
+    "threshold_ids": [
+      "T080",
+      "T085"
+    ],
+    "source_ids": [
+      "S35E1B779013B",
+      "SF0B12D8058CF"
+    ],
+    "disposition": "REVIEW_CANDIDATE_NOT_ADJUDICATED"
+  },
+  {
+    "canonical_asset": "../matched-groups/group-007.jpg",
+    "profile": "C_COMBINED",
+    "threshold_ids": [
+      "T085"
+    ],
+    "source_ids": [
+      "S48C9328B507D",
+      "S9EA5F466E08E",
+      "SFCAD5E28CB1D"
+    ],
+    "disposition": "REVIEW_CANDIDATE_NOT_ADJUDICATED"
+  },
+  {
+    "canonical_asset": "../matched-groups/group-008.jpg",
+    "profile": "C_COMBINED",
+    "threshold_ids": [
+      "T085"
+    ],
+    "source_ids": [
+      "S7B937C0E16A5",
+      "S94A243820E29",
+      "S9F0C7595917C"
+    ],
+    "disposition": "REVIEW_CANDIDATE_NOT_ADJUDICATED"
+  },
+  {
+    "canonical_asset": "../matched-groups/group-009.jpg",
+    "profile": "D_RELAXED_DURATION",
+    "threshold_ids": [
+      "T085"
+    ],
+    "source_ids": [
+      "S074ED363F9EF",
+      "S6A7CB4525183",
+      "SF716A9BA870B"
+    ],
+    "disposition": "REVIEW_CANDIDATE_NOT_ADJUDICATED"
+  },
+  {
+    "canonical_asset": "../matched-groups/group-010.jpg",
+    "profile": "C_COMBINED",
+    "threshold_ids": [
+      "T085"
+    ],
+    "source_ids": [
+      "S4006DCB2F0DD",
+      "SA45BD5EB71FD"
+    ],
+    "disposition": "REVIEW_CANDIDATE_NOT_ADJUDICATED"
+  },
+  {
+    "canonical_asset": "../matched-groups/group-012.jpg",
+    "profile": "D_RELAXED_DURATION",
+    "threshold_ids": [
+      "T085"
+    ],
+    "source_ids": [
+      "S4551A037CC3B",
+      "S5459821FD020",
+      "SF8949AB65590"
+    ],
+    "disposition": "REVIEW_CANDIDATE_NOT_ADJUDICATED"
+  },
+  {
+    "canonical_asset": "../matched-groups/group-013.jpg",
+    "profile": "C_COMBINED",
+    "threshold_ids": [
+      "T080"
+    ],
+    "source_ids": [
+      "S2BF85DBF8FF8",
+      "SF703F5A2082C"
+    ],
+    "disposition": "REVIEW_CANDIDATE_NOT_ADJUDICATED"
+  },
+  {
+    "canonical_asset": "../matched-groups/group-014.jpg",
+    "profile": "C_COMBINED",
+    "threshold_ids": [
+      "T080"
+    ],
+    "source_ids": [
+      "SADED18F81798",
+      "SC7F8E0EA1838",
+      "SCB6A75F70904"
+    ],
+    "disposition": "REVIEW_CANDIDATE_NOT_ADJUDICATED"
+  },
+  {
+    "canonical_asset": "../matched-groups/group-015.jpg",
+    "profile": "A_GRAYSCALE",
+    "threshold_ids": [
+      "T080"
+    ],
+    "source_ids": [
+      "S1D8BA8AB2827",
+      "S7F986E8CD4E8"
+    ],
+    "disposition": "REVIEW_CANDIDATE_NOT_ADJUDICATED"
+  },
+  {
+    "canonical_asset": "../matched-groups/group-016.jpg",
+    "profile": "C_COMBINED",
+    "threshold_ids": [
+      "T080"
+    ],
+    "source_ids": [
+      "S2FBEEF2FF336",
+      "SB77919305C5D"
+    ],
+    "disposition": "REVIEW_CANDIDATE_NOT_ADJUDICATED"
+  },
+  {
+    "canonical_asset": "../matched-groups/group-017.jpg",
+    "profile": "D_RELAXED_DURATION",
+    "threshold_ids": [
+      "T085"
+    ],
+    "source_ids": [
+      "SC7F8E0EA1838",
+      "SCD0C38177E21"
+    ],
+    "disposition": "REVIEW_CANDIDATE_NOT_ADJUDICATED"
+  },
+  {
+    "canonical_asset": "../matched-groups/group-020.jpg",
+    "profile": "C_COMBINED",
+    "threshold_ids": [
+      "T085"
+    ],
+    "source_ids": [
+      "S9FA2768EED38",
+      "SC38E4E2DFD4B"
+    ],
+    "disposition": "REVIEW_CANDIDATE_NOT_ADJUDICATED"
+  },
+  {
+    "canonical_asset": "../matched-groups/group-022.jpg",
+    "profile": "D_RELAXED_DURATION",
+    "threshold_ids": [
+      "T085"
+    ],
+    "source_ids": [
+      "S35E1B779013B",
+      "SF0B12D8058CF"
+    ],
+    "disposition": "REVIEW_CANDIDATE_NOT_ADJUDICATED"
+  },
+  {
+    "canonical_asset": "../matched-groups/group-023.jpg",
+    "profile": "A_GRAYSCALE",
+    "threshold_ids": [
+      "T080"
+    ],
+    "source_ids": [
+      "S074ED363F9EF",
+      "S10CAE0285B66",
+      "S6369C43F0385",
+      "S6A12B20DF9D4"
+    ],
+    "disposition": "REVIEW_CANDIDATE_NOT_ADJUDICATED"
+  },
+  {
+    "canonical_asset": "../matched-groups/group-025.jpg",
+    "profile": "D_RELAXED_DURATION",
+    "threshold_ids": [
+      "T080"
+    ],
+    "source_ids": [
+      "S095120F2545C",
+      "S227DDCA7C34F",
+      "S3A93CE954E74",
+      "S54C9271936A7",
+      "S6A7CB4525183",
+      "S816298E14A2B",
+      "S81F9FBFFD8D8",
+      "S945CA531FC88",
+      "S9D35B9CA6EA4",
+      "SADED18F81798",
+      "SC7F8E0EA1838",
+      "SC86F21DC3C44",
+      "SCBC001CC4B9F",
+      "SCD0C38177E21",
+      "SF716A9BA870B",
+      "SF891F3546F17",
+      "SFA81CF1D67F9"
+    ],
+    "disposition": "REVIEW_CANDIDATE_NOT_ADJUDICATED"
+  },
+  {
+    "canonical_asset": "../matched-groups/group-026.jpg",
+    "profile": "C_COMBINED",
+    "threshold_ids": [
+      "T085"
+    ],
+    "source_ids": [
+      "S3A93CE954E74",
+      "S45F5D9CFBA1F"
+    ],
+    "disposition": "REVIEW_CANDIDATE_NOT_ADJUDICATED"
+  },
+  {
+    "canonical_asset": "../matched-groups/group-027.jpg",
+    "profile": "A_GRAYSCALE",
+    "threshold_ids": [
+      "T085"
+    ],
+    "source_ids": [
+      "S48C9328B507D",
+      "S9EA5F466E08E",
+      "SFCAD5E28CB1D"
+    ],
+    "disposition": "REVIEW_CANDIDATE_NOT_ADJUDICATED"
+  },
+  {
+    "canonical_asset": "../matched-groups/group-028.jpg",
+    "profile": "A_GRAYSCALE",
+    "threshold_ids": [
+      "T085"
+    ],
+    "source_ids": [
+      "S10CAE0285B66",
+      "S6A12B20DF9D4",
+      "S7E497155062A"
+    ],
+    "disposition": "REVIEW_CANDIDATE_NOT_ADJUDICATED"
+  },
+  {
+    "canonical_asset": "../matched-groups/group-030.jpg",
+    "profile": "C_COMBINED",
+    "threshold_ids": [
+      "T085"
+    ],
+    "source_ids": [
+      "S10CAE0285B66",
+      "S6A12B20DF9D4",
+      "S7E497155062A"
+    ],
+    "disposition": "REVIEW_CANDIDATE_NOT_ADJUDICATED"
+  },
+  {
+    "canonical_asset": "../matched-groups/group-031.jpg",
+    "profile": "D_RELAXED_DURATION",
+    "threshold_ids": [
+      "T080"
+    ],
+    "source_ids": [
+      "S07B32B987AAC",
+      "S0AD87D6BB7F8",
+      "S1E51739D2891",
+      "S29C828F9C502",
+      "S29E8DF482826",
+      "S350533866BDB",
+      "S4551A037CC3B",
+      "S48C9328B507D",
+      "S5459821FD020",
+      "S5F596DAC0B6A",
+      "S6047EB5038A4",
+      "S7B937C0E16A5",
+      "S84E8169B4836",
+      "S8EE8DDFC9840",
+      "S94A243820E29",
+      "S9EA5F466E08E",
+      "S9F0C7595917C",
+      "S9F1CF6953B4A",
+      "SBC120DA2F131",
+      "SCBE155E00883",
+      "SD005791C97BB",
+      "SDC0B40687F20",
+      "SDEE85A45896A",
+      "SF3DD5FB2C3A1",
+      "SF6A891CB7990",
+      "SFCAD5E28CB1D"
+    ],
+    "disposition": "REVIEW_CANDIDATE_NOT_ADJUDICATED"
+  },
+  {
+    "canonical_asset": "../matched-groups/group-032.jpg",
+    "profile": "D_RELAXED_DURATION",
+    "threshold_ids": [
+      "T085"
+    ],
+    "source_ids": [
+      "S200737B394F1",
+      "SAAED36AF5CD0"
+    ],
+    "disposition": "REVIEW_CANDIDATE_NOT_ADJUDICATED"
+  },
+  {
+    "canonical_asset": "../matched-groups/group-033.jpg",
+    "profile": "C_COMBINED",
+    "threshold_ids": [
+      "T085",
+      "T090"
+    ],
+    "source_ids": [
+      "S9EA4ADC3CCA2",
+      "SAE85F9646D52"
+    ],
+    "disposition": "REVIEW_CANDIDATE_NOT_ADJUDICATED"
+  },
+  {
+    "canonical_asset": "../matched-groups/group-035.jpg",
+    "profile": "A_GRAYSCALE",
+    "threshold_ids": [
+      "T080"
+    ],
+    "source_ids": [
+      "S9F1CF6953B4A",
+      "SCBE155E00883",
+      "SCC0CE69BF60C"
+    ],
+    "disposition": "REVIEW_CANDIDATE_NOT_ADJUDICATED"
+  },
+  {
+    "canonical_asset": "../matched-groups/group-036.jpg",
+    "profile": "D_RELAXED_DURATION",
+    "threshold_ids": [
+      "T085"
+    ],
+    "source_ids": [
+      "S8D34EEFF7333",
+      "SAAE8DCA70CF6"
+    ],
+    "disposition": "REVIEW_CANDIDATE_NOT_ADJUDICATED"
+  },
+  {
+    "canonical_asset": "../matched-groups/group-037.jpg",
+    "profile": "C_COMBINED",
+    "threshold_ids": [
+      "T080"
+    ],
+    "source_ids": [
+      "SC86F21DC3C44",
+      "SF716A9BA870B"
+    ],
+    "disposition": "REVIEW_CANDIDATE_NOT_ADJUDICATED"
+  },
+  {
+    "canonical_asset": "../matched-groups/group-038.jpg",
+    "profile": "C_COMBINED",
+    "threshold_ids": [
+      "T085"
+    ],
+    "source_ids": [
+      "S200737B394F1",
+      "SAAED36AF5CD0"
+    ],
+    "disposition": "REVIEW_CANDIDATE_NOT_ADJUDICATED"
+  },
+  {
+    "canonical_asset": "../matched-groups/group-039.jpg",
+    "profile": "A_GRAYSCALE",
+    "threshold_ids": [
+      "T080"
+    ],
+    "source_ids": [
+      "S07B32B987AAC",
+      "S5F596DAC0B6A"
+    ],
+    "disposition": "REVIEW_CANDIDATE_NOT_ADJUDICATED"
+  },
+  {
+    "canonical_asset": "../matched-groups/group-040.jpg",
+    "profile": "D_RELAXED_DURATION",
+    "threshold_ids": [
+      "T080"
+    ],
+    "source_ids": [
+      "S12BA2559EA64",
+      "S14FF7B643022",
+      "S3680DCA7EAFC",
+      "S75919D524F84",
+      "S82B12D772732",
+      "S858F1CF095D9",
+      "S950C0847F97D",
+      "SA07E74ADA478",
+      "SB4F57A203B8A",
+      "SD6F657AEE27B",
+      "SE144D5A77009",
+      "SE37E8E1A9E06"
+    ],
+    "disposition": "REVIEW_CANDIDATE_NOT_ADJUDICATED"
+  },
+  {
+    "canonical_asset": "../matched-groups/group-041.jpg",
+    "profile": "C_COMBINED",
+    "threshold_ids": [
+      "T085"
+    ],
+    "source_ids": [
+      "SADED18F81798",
+      "SC7F8E0EA1838"
+    ],
+    "disposition": "REVIEW_CANDIDATE_NOT_ADJUDICATED"
+  },
+  {
+    "canonical_asset": "../matched-groups/group-043.jpg",
+    "profile": "A_GRAYSCALE",
+    "threshold_ids": [
+      "T080"
+    ],
+    "source_ids": [
+      "S2BF85DBF8FF8",
+      "SF703F5A2082C"
+    ],
+    "disposition": "REVIEW_CANDIDATE_NOT_ADJUDICATED"
+  },
+  {
+    "canonical_asset": "../matched-groups/group-044.jpg",
+    "profile": "C_COMBINED",
+    "threshold_ids": [
+      "T080"
+    ],
+    "source_ids": [
+      "S095120F2545C",
+      "S0CC86FB0089C",
+      "S0D7D10B90AC5",
+      "S1740A6883241",
+      "S1F23830907A8",
+      "S23FC3D6AC9D2",
+      "S2A834B52D991",
+      "S3A93CE954E74",
+      "S45F5D9CFBA1F",
+      "S5459821FD020",
+      "S54C9271936A7",
+      "S55B521B51FBA",
+      "S6D7953604C4D",
+      "S816298E14A2B",
+      "S81F9FBFFD8D8",
+      "S8642BF70C1F3",
+      "S9D35B9CA6EA4",
+      "S9EA5F466E08E",
+      "S9FA2768EED38",
+      "SB33AD92C229B",
+      "SB4F57A203B8A",
+      "SB6C81FB79876",
+      "SBB5F87F7F346",
+      "SBE78F7188F0F",
+      "SC38E4E2DFD4B",
+      "SCBC001CC4B9F",
+      "SD005791C97BB",
+      "SD383CA050642",
+      "SD6F657AEE27B",
+      "SE1408A52ED92",
+      "SE144D5A77009",
+      "SE37E8E1A9E06",
+      "SF8949AB65590",
+      "SFCAD5E28CB1D"
+    ],
+    "disposition": "REVIEW_CANDIDATE_NOT_ADJUDICATED"
+  },
+  {
+    "canonical_asset": "../matched-groups/group-045.jpg",
+    "profile": "A_GRAYSCALE",
+    "threshold_ids": [
+      "T085"
+    ],
+    "source_ids": [
+      "S4006DCB2F0DD",
+      "SA45BD5EB71FD"
+    ],
+    "disposition": "REVIEW_CANDIDATE_NOT_ADJUDICATED"
+  },
+  {
+    "canonical_asset": "../matched-groups/group-046.jpg",
+    "profile": "A_GRAYSCALE",
+    "threshold_ids": [
+      "T080"
+    ],
+    "source_ids": [
+      "S1C25E826E4D1",
+      "S5DFA5CE49D59",
+      "S9A49D53D7B2C"
+    ],
+    "disposition": "REVIEW_CANDIDATE_NOT_ADJUDICATED"
+  },
+  {
+    "canonical_asset": "../matched-groups/group-047.jpg",
+    "profile": "A_GRAYSCALE",
+    "threshold_ids": [
+      "T080",
+      "T085"
+    ],
+    "source_ids": [
+      "S0AD87D6BB7F8",
+      "S1E51739D2891",
+      "S29E8DF482826",
+      "SDEE85A45896A"
+    ],
+    "disposition": "REVIEW_CANDIDATE_NOT_ADJUDICATED"
+  },
+  {
+    "canonical_asset": "../matched-groups/group-048.jpg",
+    "profile": "C_COMBINED",
+    "threshold_ids": [
+      "T080"
+    ],
+    "source_ids": [
+      "S11A8EA85716C",
+      "S414F9A9A4163",
+      "S75919D524F84",
+      "SC1E4456E7A1E",
+      "SC79C89014F28",
+      "SDCFE2131D99C"
+    ],
+    "disposition": "REVIEW_CANDIDATE_NOT_ADJUDICATED"
+  },
+  {
+    "canonical_asset": "../matched-groups/group-049.jpg",
+    "profile": "C_COMBINED",
+    "threshold_ids": [
+      "T080"
+    ],
+    "source_ids": [
+      "S227DDCA7C34F",
+      "S945CA531FC88",
+      "SCD0C38177E21"
+    ],
+    "disposition": "REVIEW_CANDIDATE_NOT_ADJUDICATED"
+  },
+  {
+    "canonical_asset": "../matched-groups/group-050.jpg",
+    "profile": "D_RELAXED_DURATION",
+    "threshold_ids": [
+      "T085"
+    ],
+    "source_ids": [
+      "S4006DCB2F0DD",
+      "SA45BD5EB71FD"
+    ],
+    "disposition": "REVIEW_CANDIDATE_NOT_ADJUDICATED"
+  },
+  {
+    "canonical_asset": "../matched-groups/group-051.jpg",
+    "profile": "C_COMBINED",
+    "threshold_ids": [
+      "T080",
+      "T085"
+    ],
+    "source_ids": [
+      "S0AD87D6BB7F8",
+      "S1E51739D2891",
+      "S29E8DF482826",
+      "SDEE85A45896A"
+    ],
+    "disposition": "REVIEW_CANDIDATE_NOT_ADJUDICATED"
+  },
+  {
+    "canonical_asset": "../matched-groups/group-052.jpg",
+    "profile": "D_RELAXED_DURATION",
+    "threshold_ids": [
+      "T080"
+    ],
+    "source_ids": [
+      "S45F5D9CFBA1F",
+      "S8642BF70C1F3",
+      "S92930A51850C",
+      "SC38E4E2DFD4B",
+      "SF8949AB65590"
+    ],
+    "disposition": "REVIEW_CANDIDATE_NOT_ADJUDICATED"
+  },
+  {
+    "canonical_asset": "../matched-groups/group-053.jpg",
+    "profile": "C_COMBINED",
+    "threshold_ids": [
+      "T080"
+    ],
+    "source_ids": [
+      "S12BA2559EA64",
+      "S3680DCA7EAFC",
+      "S82B12D772732",
+      "S950C0847F97D"
+    ],
+    "disposition": "REVIEW_CANDIDATE_NOT_ADJUDICATED"
+  },
+  {
+    "canonical_asset": "../matched-groups/group-054.jpg",
+    "profile": "A_GRAYSCALE",
+    "threshold_ids": [
+      "T085"
+    ],
+    "source_ids": [
+      "S84E8169B4836",
+      "SF3DD5FB2C3A1",
+      "SF6A891CB7990"
+    ],
+    "disposition": "REVIEW_CANDIDATE_NOT_ADJUDICATED"
+  },
+  {
+    "canonical_asset": "../matched-groups/group-055.jpg",
+    "profile": "C_COMBINED",
+    "threshold_ids": [
+      "T080"
+    ],
+    "source_ids": [
+      "S074ED363F9EF",
+      "S10CAE0285B66",
+      "S6369C43F0385",
+      "S6A12B20DF9D4"
+    ],
+    "disposition": "REVIEW_CANDIDATE_NOT_ADJUDICATED"
+  },
+  {
+    "canonical_asset": "../matched-groups/group-056.jpg",
+    "profile": "C_COMBINED",
+    "threshold_ids": [
+      "T085"
+    ],
+    "source_ids": [
+      "S5459821FD020",
+      "SF8949AB65590"
+    ],
+    "disposition": "REVIEW_CANDIDATE_NOT_ADJUDICATED"
+  },
+  {
+    "canonical_asset": "../matched-groups/group-057.jpg",
+    "profile": "A_GRAYSCALE",
+    "threshold_ids": [
+      "T085"
+    ],
+    "source_ids": [
+      "SADED18F81798",
+      "SC7F8E0EA1838"
+    ],
+    "disposition": "REVIEW_CANDIDATE_NOT_ADJUDICATED"
+  },
+  {
+    "canonical_asset": "../matched-groups/group-058.jpg",
+    "profile": "C_COMBINED",
+    "threshold_ids": [
+      "T080"
+    ],
+    "source_ids": [
+      "S9F1CF6953B4A",
+      "SCBE155E00883",
+      "SCC0CE69BF60C"
+    ],
+    "disposition": "REVIEW_CANDIDATE_NOT_ADJUDICATED"
+  },
+  {
+    "canonical_asset": "../matched-groups/group-059.jpg",
+    "profile": "D_RELAXED_DURATION",
+    "threshold_ids": [
+      "T085"
+    ],
+    "source_ids": [
+      "S43F599B6FCDD",
+      "S946B7DC34950",
+      "S9EA4ADC3CCA2",
+      "SAE85F9646D52"
+    ],
+    "disposition": "REVIEW_CANDIDATE_NOT_ADJUDICATED"
+  },
+  {
+    "canonical_asset": "../matched-groups/group-060.jpg",
+    "profile": "D_RELAXED_DURATION",
+    "threshold_ids": [
+      "T085"
+    ],
+    "source_ids": [
+      "S1F23830907A8",
+      "S816298E14A2B",
+      "SC1E4456E7A1E"
+    ],
+    "disposition": "REVIEW_CANDIDATE_NOT_ADJUDICATED"
+  },
+  {
+    "canonical_asset": "../matched-groups/group-062.jpg",
+    "profile": "C_COMBINED",
+    "threshold_ids": [
+      "T080"
+    ],
+    "source_ids": [
+      "S3C3AD1A4D220",
+      "S4006DCB2F0DD",
+      "S858F1CF095D9",
+      "S9EA4ADC3CCA2",
+      "SA45BD5EB71FD",
+      "SAE85F9646D52",
+      "SED2C9B0B5EA9"
+    ],
+    "disposition": "REVIEW_CANDIDATE_NOT_ADJUDICATED"
+  },
+  {
+    "canonical_asset": "../matched-groups/group-063.jpg",
+    "profile": "A_GRAYSCALE",
+    "threshold_ids": [
+      "T085"
+    ],
+    "source_ids": [
+      "S7B937C0E16A5",
+      "S94A243820E29",
+      "S9F0C7595917C"
+    ],
+    "disposition": "REVIEW_CANDIDATE_NOT_ADJUDICATED"
+  },
+  {
+    "canonical_asset": "../matched-groups/group-064.jpg",
+    "profile": "A_GRAYSCALE",
+    "threshold_ids": [
+      "T080"
+    ],
+    "source_ids": [
+      "S29C828F9C502",
+      "S350533866BDB",
+      "S4551A037CC3B",
+      "S6047EB5038A4",
+      "S7B937C0E16A5",
+      "S84E8169B4836",
+      "S94A243820E29",
+      "S9F0C7595917C",
+      "SBC120DA2F131",
+      "SCC6A6E0ED168",
+      "SF3DD5FB2C3A1",
+      "SF6A891CB7990"
+    ],
+    "disposition": "REVIEW_CANDIDATE_NOT_ADJUDICATED"
+  },
+  {
+    "canonical_asset": "../matched-groups/group-065.jpg",
+    "profile": "A_GRAYSCALE",
+    "threshold_ids": [
+      "T085"
+    ],
+    "source_ids": [
+      "S1740A6883241",
+      "S81F9FBFFD8D8"
+    ],
+    "disposition": "REVIEW_CANDIDATE_NOT_ADJUDICATED"
+  },
+  {
+    "canonical_asset": "../matched-groups/group-066.jpg",
+    "profile": "D_RELAXED_DURATION",
+    "threshold_ids": [
+      "T085"
+    ],
+    "source_ids": [
+      "S3A93CE954E74",
+      "S45F5D9CFBA1F",
+      "S8642BF70C1F3"
+    ],
+    "disposition": "REVIEW_CANDIDATE_NOT_ADJUDICATED"
+  },
+  {
+    "canonical_asset": "../matched-groups/group-067.jpg",
+    "profile": "A_GRAYSCALE",
+    "threshold_ids": [
+      "T080",
+      "T085"
+    ],
+    "source_ids": [
+      "S35E1B779013B",
+      "SF0B12D8058CF"
+    ],
+    "disposition": "REVIEW_CANDIDATE_NOT_ADJUDICATED"
+  },
+  {
+    "canonical_asset": "../matched-groups/group-068.jpg",
+    "profile": "C_COMBINED",
+    "threshold_ids": [
+      "T085"
+    ],
+    "source_ids": [
+      "S14FF7B643022",
+      "S9D35B9CA6EA4",
+      "SB4F57A203B8A",
+      "SE1408A52ED92",
+      "SE144D5A77009"
+    ],
+    "disposition": "REVIEW_CANDIDATE_NOT_ADJUDICATED"
+  },
+  {
+    "canonical_asset": "../matched-groups/group-069.jpg",
+    "profile": "A_GRAYSCALE",
+    "threshold_ids": [
+      "T085",
+      "T090"
+    ],
+    "source_ids": [
+      "S9EA4ADC3CCA2",
+      "SAE85F9646D52"
+    ],
+    "disposition": "REVIEW_CANDIDATE_NOT_ADJUDICATED"
+  },
+  {
+    "canonical_asset": "../matched-groups/group-070.jpg",
+    "profile": "C_COMBINED",
+    "threshold_ids": [
+      "T085"
+    ],
+    "source_ids": [
+      "S84E8169B4836",
+      "SF3DD5FB2C3A1",
+      "SF6A891CB7990"
+    ],
+    "disposition": "REVIEW_CANDIDATE_NOT_ADJUDICATED"
+  },
+  {
+    "canonical_asset": "../matched-groups/group-071.jpg",
+    "profile": "A_GRAYSCALE",
+    "threshold_ids": [
+      "T080"
+    ],
+    "source_ids": [
+      "S11A8EA85716C",
+      "S414F9A9A4163",
+      "S75919D524F84",
+      "SC1E4456E7A1E",
+      "SC79C89014F28",
+      "SDCFE2131D99C"
+    ],
+    "disposition": "REVIEW_CANDIDATE_NOT_ADJUDICATED"
+  },
+  {
+    "canonical_asset": "../matched-groups/group-072.jpg",
+    "profile": "A_GRAYSCALE",
+    "threshold_ids": [
+      "T085"
+    ],
+    "source_ids": [
+      "S14FF7B643022",
+      "S9D35B9CA6EA4",
+      "SB4F57A203B8A",
+      "SE1408A52ED92",
+      "SE144D5A77009"
+    ],
+    "disposition": "REVIEW_CANDIDATE_NOT_ADJUDICATED"
+  },
+  {
+    "canonical_asset": "../matched-groups/group-073.jpg",
+    "profile": "A_GRAYSCALE",
+    "threshold_ids": [
+      "T080"
+    ],
+    "source_ids": [
+      "S227DDCA7C34F",
+      "S945CA531FC88",
+      "SCD0C38177E21"
+    ],
+    "disposition": "REVIEW_CANDIDATE_NOT_ADJUDICATED"
+  },
+  {
+    "canonical_asset": "../matched-groups/group-074.jpg",
+    "profile": "C_COMBINED",
+    "threshold_ids": [
+      "T080"
+    ],
+    "source_ids": [
+      "S1C25E826E4D1",
+      "S5DFA5CE49D59",
+      "S9A49D53D7B2C"
+    ],
+    "disposition": "REVIEW_CANDIDATE_NOT_ADJUDICATED"
+  },
+  {
+    "canonical_asset": "../matched-groups/group-076.jpg",
+    "profile": "A_GRAYSCALE",
+    "threshold_ids": [
+      "T080"
+    ],
+    "source_ids": [
+      "S8EE8DDFC9840",
+      "SF891F3546F17"
+    ],
+    "disposition": "REVIEW_CANDIDATE_NOT_ADJUDICATED"
+  },
+  {
+    "canonical_asset": "../matched-groups/group-078.jpg",
+    "profile": "A_GRAYSCALE",
+    "threshold_ids": [
+      "T085"
+    ],
+    "source_ids": [
+      "S095120F2545C",
+      "SBB5F87F7F346"
+    ],
+    "disposition": "REVIEW_CANDIDATE_NOT_ADJUDICATED"
+  },
+  {
+    "canonical_asset": "../matched-groups/group-079.jpg",
+    "profile": "A_GRAYSCALE",
+    "threshold_ids": [
+      "T080"
+    ],
+    "source_ids": [
+      "S48C9328B507D",
+      "SD66F374C6223"
+    ],
+    "disposition": "REVIEW_CANDIDATE_NOT_ADJUDICATED"
+  },
+  {
+    "canonical_asset": "../matched-groups/group-080.jpg",
+    "profile": "D_RELAXED_DURATION",
+    "threshold_ids": [
+      "T085"
+    ],
+    "source_ids": [
+      "S48C9328B507D",
+      "S9EA5F466E08E",
+      "SCBE155E00883",
+      "SD005791C97BB"
+    ],
+    "disposition": "REVIEW_CANDIDATE_NOT_ADJUDICATED"
+  },
+  {
+    "canonical_asset": "../matched-groups/group-081.jpg",
+    "profile": "A_GRAYSCALE",
+    "threshold_ids": [
+      "T080"
+    ],
+    "source_ids": [
+      "S3C3AD1A4D220",
+      "S4006DCB2F0DD",
+      "S858F1CF095D9",
+      "S9EA4ADC3CCA2",
+      "SA45BD5EB71FD",
+      "SAE85F9646D52",
+      "SED2C9B0B5EA9"
+    ],
+    "disposition": "REVIEW_CANDIDATE_NOT_ADJUDICATED"
+  },
+  {
+    "canonical_asset": "../matched-groups/group-082.jpg",
+    "profile": "D_RELAXED_DURATION",
+    "threshold_ids": [
+      "T080"
+    ],
+    "source_ids": [
+      "S2BF85DBF8FF8",
+      "S829AEE03B402",
+      "SF703F5A2082C"
+    ],
+    "disposition": "REVIEW_CANDIDATE_NOT_ADJUDICATED"
+  },
+  {
+    "canonical_asset": "../matched-groups/group-083.jpg",
+    "profile": "C_COMBINED",
+    "threshold_ids": [
+      "T085"
+    ],
+    "source_ids": [
+      "S095120F2545C",
+      "SBB5F87F7F346"
+    ],
+    "disposition": "REVIEW_CANDIDATE_NOT_ADJUDICATED"
+  },
+  {
+    "canonical_asset": "../matched-groups/group-084.jpg",
+    "profile": "C_COMBINED",
+    "threshold_ids": [
+      "T085"
+    ],
+    "source_ids": [
+      "S1740A6883241",
+      "S81F9FBFFD8D8"
+    ],
+    "disposition": "REVIEW_CANDIDATE_NOT_ADJUDICATED"
+  },
+  {
+    "canonical_asset": "../matched-groups/group-085.jpg",
+    "profile": "D_RELAXED_DURATION",
+    "threshold_ids": [
+      "T080"
+    ],
+    "source_ids": [
+      "S35E1B779013B",
+      "SBA25285CEAD9",
+      "SF0B12D8058CF"
+    ],
+    "disposition": "REVIEW_CANDIDATE_NOT_ADJUDICATED"
+  },
+  {
+    "canonical_asset": "../matched-groups/group-086.jpg",
+    "profile": "A_GRAYSCALE",
+    "threshold_ids": [
+      "T085"
+    ],
+    "source_ids": [
+      "S5459821FD020",
+      "SF8949AB65590"
+    ],
+    "disposition": "REVIEW_CANDIDATE_NOT_ADJUDICATED"
+  },
+  {
+    "canonical_asset": "../matched-groups/group-088.jpg",
+    "profile": "A_GRAYSCALE",
+    "threshold_ids": [
+      "T080"
+    ],
+    "source_ids": [
+      "S14FF7B643022",
+      "S4782295945C4",
+      "SA07E74ADA478",
+      "SFAB1FE36152B"
+    ],
+    "disposition": "REVIEW_CANDIDATE_NOT_ADJUDICATED"
+  },
+  {
+    "canonical_asset": "../matched-groups/group-089.jpg",
+    "profile": "A_GRAYSCALE",
+    "threshold_ids": [
+      "T080"
+    ],
+    "source_ids": [
+      "S2FBEEF2FF336",
+      "SB77919305C5D"
+    ],
+    "disposition": "REVIEW_CANDIDATE_NOT_ADJUDICATED"
+  },
+  {
+    "canonical_asset": "../matched-groups/group-090.jpg",
+    "profile": "C_COMBINED",
+    "threshold_ids": [
+      "T080"
+    ],
+    "source_ids": [
+      "S200737B394F1",
+      "S7E497155062A",
+      "SAAED36AF5CD0",
+      "SAB8C5F3714A7"
+    ],
+    "disposition": "REVIEW_CANDIDATE_NOT_ADJUDICATED"
+  },
+  {
+    "canonical_asset": "../matched-groups/group-092.jpg",
+    "profile": "C_COMBINED",
+    "threshold_ids": [
+      "T080"
+    ],
+    "source_ids": [
+      "S14FF7B643022",
+      "S4782295945C4",
+      "SA07E74ADA478",
+      "SFAB1FE36152B"
+    ],
+    "disposition": "REVIEW_CANDIDATE_NOT_ADJUDICATED"
+  },
+  {
+    "canonical_asset": "../matched-groups/group-093.jpg",
+    "profile": "C_COMBINED",
+    "threshold_ids": [
+      "T080"
+    ],
+    "source_ids": [
+      "S1D8BA8AB2827",
+      "S7F986E8CD4E8"
+    ],
+    "disposition": "REVIEW_CANDIDATE_NOT_ADJUDICATED"
+  },
+  {
+    "canonical_asset": "../matched-groups/group-096.jpg",
+    "profile": "D_RELAXED_DURATION",
+    "threshold_ids": [
+      "T085"
+    ],
+    "source_ids": [
+      "S0D7D10B90AC5",
+      "S23FC3D6AC9D2"
+    ],
+    "disposition": "REVIEW_CANDIDATE_NOT_ADJUDICATED"
+  },
+  {
+    "canonical_asset": "../matched-groups/group-097.jpg",
+    "profile": "A_GRAYSCALE",
+    "threshold_ids": [
+      "T080"
+    ],
+    "source_ids": [
+      "S12BA2559EA64",
+      "S3680DCA7EAFC",
+      "S82B12D772732",
+      "S950C0847F97D"
+    ],
+    "disposition": "REVIEW_CANDIDATE_NOT_ADJUDICATED"
+  },
+  {
+    "canonical_asset": "../matched-groups/group-099.jpg",
+    "profile": "D_RELAXED_DURATION",
+    "threshold_ids": [
+      "T085"
+    ],
+    "source_ids": [
+      "S0AD87D6BB7F8",
+      "S84E8169B4836",
+      "S8EE8DDFC9840",
+      "SF3DD5FB2C3A1",
+      "SF6A891CB7990"
+    ],
+    "disposition": "REVIEW_CANDIDATE_NOT_ADJUDICATED"
+  },
+  {
+    "canonical_asset": "../matched-groups/group-100.jpg",
+    "profile": "D_RELAXED_DURATION",
+    "threshold_ids": [
+      "T080"
+    ],
+    "source_ids": [
+      "S1F23830907A8",
+      "S3C3AD1A4D220",
+      "S4006DCB2F0DD",
+      "S5DFA5CE49D59",
+      "S946B7DC34950",
+      "S9EA4ADC3CCA2",
+      "SA45BD5EB71FD",
+      "SAE85F9646D52",
+      "SED2C9B0B5EA9"
+    ],
+    "disposition": "REVIEW_CANDIDATE_NOT_ADJUDICATED"
+  },
+  {
+    "canonical_asset": "../matched-groups/group-101.jpg",
+    "profile": "A_GRAYSCALE",
+    "threshold_ids": [
+      "T080"
+    ],
+    "source_ids": [
+      "S200737B394F1",
+      "S7E497155062A",
+      "SAAED36AF5CD0",
+      "SAB8C5F3714A7"
+    ],
+    "disposition": "REVIEW_CANDIDATE_NOT_ADJUDICATED"
+  },
+  {
+    "canonical_asset": "../matched-groups/group-102.jpg",
+    "profile": "A_GRAYSCALE",
+    "threshold_ids": [
+      "T080"
+    ],
+    "source_ids": [
+      "SC86F21DC3C44",
+      "SF716A9BA870B"
+    ],
+    "disposition": "REVIEW_CANDIDATE_NOT_ADJUDICATED"
+  },
+  {
+    "canonical_asset": "../matched-groups/group-103.jpg",
+    "profile": "A_GRAYSCALE",
+    "threshold_ids": [
+      "T085"
+    ],
+    "source_ids": [
+      "S3A93CE954E74",
+      "S45F5D9CFBA1F"
+    ],
+    "disposition": "REVIEW_CANDIDATE_NOT_ADJUDICATED"
+  },
+  {
+    "canonical_asset": "../matched-groups/group-104.jpg",
+    "profile": "D_RELAXED_DURATION",
+    "threshold_ids": [
+      "T085"
+    ],
+    "source_ids": [
+      "S10CAE0285B66",
+      "S14FF7B643022",
+      "S2A834B52D991",
+      "S6A12B20DF9D4",
+      "S7E497155062A",
+      "S950C0847F97D",
+      "S9D35B9CA6EA4",
+      "SAB8C5F3714A7",
+      "SB4F57A203B8A",
+      "SE1408A52ED92",
+      "SE144D5A77009"
+    ],
+    "disposition": "REVIEW_CANDIDATE_NOT_ADJUDICATED"
+  },
+  {
+    "canonical_asset": "../matched-groups/group-105.jpg",
+    "profile": "D_RELAXED_DURATION",
+    "threshold_ids": [
+      "T080"
+    ],
+    "source_ids": [
+      "S200737B394F1",
+      "SAAED36AF5CD0",
+      "SCB6A75F70904",
+      "SDCEBAAF8102B"
+    ],
+    "disposition": "REVIEW_CANDIDATE_NOT_ADJUDICATED"
+  },
+  {
+    "canonical_asset": "../matched-groups/group-107.jpg",
+    "profile": "C_COMBINED",
+    "threshold_ids": [
+      "T080"
+    ],
+    "source_ids": [
+      "S07B32B987AAC",
+      "S5F596DAC0B6A"
+    ],
+    "disposition": "REVIEW_CANDIDATE_NOT_ADJUDICATED"
+  },
+  {
+    "canonical_asset": "../matched-groups/group-108.jpg",
+    "profile": "A_GRAYSCALE",
+    "threshold_ids": [
+      "T080"
+    ],
+    "source_ids": [
+      "SADED18F81798",
+      "SC7F8E0EA1838",
+      "SCB6A75F70904"
+    ],
+    "disposition": "REVIEW_CANDIDATE_NOT_ADJUDICATED"
+  },
+  {
+    "canonical_asset": "../matched-groups/group-109.jpg",
+    "profile": "C_COMBINED",
+    "threshold_ids": [
+      "T080"
+    ],
+    "source_ids": [
+      "S29C828F9C502",
+      "S350533866BDB",
+      "S4551A037CC3B",
+      "S6047EB5038A4",
+      "S7B937C0E16A5",
+      "S84E8169B4836",
+      "S94A243820E29",
+      "S9F0C7595917C",
+      "SBC120DA2F131",
+      "SCC6A6E0ED168",
+      "SF3DD5FB2C3A1",
+      "SF6A891CB7990"
+    ],
+    "disposition": "REVIEW_CANDIDATE_NOT_ADJUDICATED"
+  },
+  {
+    "canonical_asset": "../matched-groups/group-110.jpg",
+    "profile": "D_RELAXED_DURATION",
+    "threshold_ids": [
+      "T080"
+    ],
+    "source_ids": [
+      "S074ED363F9EF",
+      "S0CC86FB0089C",
+      "S0D7D10B90AC5",
+      "S10CAE0285B66",
+      "S1C25E826E4D1",
+      "S55B521B51FBA",
+      "S6369C43F0385",
+      "S6A12B20DF9D4",
+      "S6D7953604C4D",
+      "S7E497155062A",
+      "S9A49D53D7B2C",
+      "S9FA2768EED38",
+      "SAB8C5F3714A7",
+      "SB33AD92C229B",
+      "SB6C81FB79876",
+      "SCC6A6E0ED168",
+      "SFAB1FE36152B"
+    ],
+    "disposition": "REVIEW_CANDIDATE_NOT_ADJUDICATED"
+  },
+  {
+    "canonical_asset": "../matched-groups/group-111.jpg",
+    "profile": "D_RELAXED_DURATION",
+    "threshold_ids": [
+      "T080"
+    ],
+    "source_ids": [
+      "SB782A89957B6",
+      "SF697B8878A67"
+    ],
+    "disposition": "REVIEW_CANDIDATE_NOT_ADJUDICATED"
+  },
+  {
+    "canonical_asset": "../matched-groups/group-112.jpg",
+    "profile": "A_GRAYSCALE",
+    "threshold_ids": [
+      "T080"
+    ],
+    "source_ids": [
+      "S095120F2545C",
+      "S0CC86FB0089C",
+      "S0D7D10B90AC5",
+      "S1740A6883241",
+      "S1F23830907A8",
+      "S23FC3D6AC9D2",
+      "S2A834B52D991",
+      "S3A93CE954E74",
+      "S45F5D9CFBA1F",
+      "S5459821FD020",
+      "S54C9271936A7",
+      "S55B521B51FBA",
+      "S6D7953604C4D",
+      "S816298E14A2B",
+      "S81F9FBFFD8D8",
+      "S8642BF70C1F3",
+      "S9D35B9CA6EA4",
+      "S9EA5F466E08E",
+      "S9FA2768EED38",
+      "SB33AD92C229B",
+      "SB4F57A203B8A",
+      "SB6C81FB79876",
+      "SBB5F87F7F346",
+      "SBE78F7188F0F",
+      "SC38E4E2DFD4B",
+      "SCBC001CC4B9F",
+      "SD005791C97BB",
+      "SD383CA050642",
+      "SD6F657AEE27B",
+      "SE1408A52ED92",
+      "SE144D5A77009",
+      "SE37E8E1A9E06",
+      "SF8949AB65590",
+      "SFCAD5E28CB1D"
+    ],
+    "disposition": "REVIEW_CANDIDATE_NOT_ADJUDICATED"
+  },
+  {
+    "canonical_asset": "../matched-groups/group-113.jpg",
+    "profile": "D_RELAXED_DURATION",
+    "threshold_ids": [
+      "T085"
+    ],
+    "source_ids": [
+      "S7F986E8CD4E8",
+      "SC79C89014F28",
+      "SFCAD5E28CB1D"
+    ],
+    "disposition": "REVIEW_CANDIDATE_NOT_ADJUDICATED"
+  },
+  {
+    "canonical_asset": "../matched-groups/group-114.jpg",
+    "profile": "A_GRAYSCALE",
+    "threshold_ids": [
+      "T085"
+    ],
+    "source_ids": [
+      "S6A7CB4525183",
+      "SF716A9BA870B"
+    ],
+    "disposition": "REVIEW_CANDIDATE_NOT_ADJUDICATED"
+  },
+  {
+    "canonical_asset": "../matched-groups/group-115.jpg",
+    "profile": "A_GRAYSCALE",
+    "threshold_ids": [
+      "T085"
+    ],
+    "source_ids": [
+      "S200737B394F1",
+      "SAAED36AF5CD0"
+    ],
+    "disposition": "REVIEW_CANDIDATE_NOT_ADJUDICATED"
+  },
+  {
+    "canonical_asset": "../matched-groups/group-116.jpg",
+    "profile": "D_RELAXED_DURATION",
+    "threshold_ids": [
+      "T080"
+    ],
+    "source_ids": [
+      "S11A8EA85716C",
+      "S1740A6883241",
+      "S23FC3D6AC9D2",
+      "S2A834B52D991",
+      "S414F9A9A4163",
+      "S7F986E8CD4E8",
+      "S8D34EEFF7333",
+      "SA2A3D99D7833",
+      "SAAE8DCA70CF6",
+      "SBB5F87F7F346",
+      "SC1E4456E7A1E",
+      "SC79C89014F28",
+      "SDCFE2131D99C",
+      "SE1408A52ED92"
+    ],
+    "disposition": "REVIEW_CANDIDATE_NOT_ADJUDICATED"
+  },
+  {
+    "canonical_asset": "../matched-groups/group-117.jpg",
+    "profile": "C_COMBINED",
+    "threshold_ids": [
+      "T085"
+    ],
+    "source_ids": [
+      "S6A7CB4525183",
+      "SF716A9BA870B"
+    ],
+    "disposition": "REVIEW_CANDIDATE_NOT_ADJUDICATED"
+  },
+  {
+    "canonical_asset": "../matched-groups/group-118.jpg",
+    "profile": "D_RELAXED_DURATION",
+    "threshold_ids": [
+      "T085"
+    ],
+    "source_ids": [
+      "S095120F2545C",
+      "S9FA2768EED38",
+      "SBB5F87F7F346",
+      "SC38E4E2DFD4B"
+    ],
+    "disposition": "REVIEW_CANDIDATE_NOT_ADJUDICATED"
+  },
+  {
+    "canonical_asset": "../matched-groups/group-119.jpg",
+    "profile": "D_RELAXED_DURATION",
+    "threshold_ids": [
+      "T080"
+    ],
+    "source_ids": [
+      "S1D8BA8AB2827",
+      "S2FBEEF2FF336",
+      "S43F599B6FCDD",
+      "SB77919305C5D"
+    ],
+    "disposition": "REVIEW_CANDIDATE_NOT_ADJUDICATED"
+  },
+  {
+    "canonical_asset": "../matched-groups/group-120.jpg",
+    "profile": "C_COMBINED",
+    "threshold_ids": [
+      "T080"
+    ],
+    "source_ids": [
+      "S8EE8DDFC9840",
+      "SF891F3546F17"
+    ],
+    "disposition": "REVIEW_CANDIDATE_NOT_ADJUDICATED"
+  },
+  {
+    "canonical_asset": "../matched-groups/group-121.jpg",
+    "profile": "C_COMBINED",
+    "threshold_ids": [
+      "T080"
+    ],
+    "source_ids": [
+      "S48C9328B507D",
+      "SD66F374C6223"
+    ],
+    "disposition": "REVIEW_CANDIDATE_NOT_ADJUDICATED"
+  }
+]

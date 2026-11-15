@@ -1,0 +1,8 @@
+profile,timed_compare_invocations,median_elapsed_seconds,min_elapsed_seconds,max_elapsed_seconds
+A_GRAYSCALE,21,0.02,0.02,0.04
+B_PHASH,21,0.02,0.02,0.02
+C_COMBINED,21,0.02,0.02,0.03
+D_RELAXED_DURATION,21,0.02,0.02,0.05
+E_AI_MATCHING,15,0.02,0.02,0.03
+F_AUDIO_PARTIAL,9,40.07,0.02,43.14
+SAMPLING_SENSITIVITY,3,0.03,0.03,0.05

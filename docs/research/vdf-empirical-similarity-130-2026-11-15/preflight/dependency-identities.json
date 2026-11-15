@@ -1,0 +1,17 @@
+{
+  "ffmpeg_version": "ffmpeg version 9.0.2 Copyright (c) 2000-2026 the FFmpeg developers",
+  "ffprobe_version": "ffprobe version 9.0.2 Copyright (c) 2007-2026 the FFmpeg developers",
+  "cpu_count": 15,
+  "memory_bytes": 25769803776,
+  "disk_avail_bytes_at_preflight": 225485783040,
+  "source_inventory": {
+    "mp4_count": 130,
+    "total_bytes": 3105175664,
+    "duration_seconds": 6466.177328,
+    "unique_sha256_count": 130,
+    "exact_match_to_pending_vip_aggregate_inventory": true,
+    "per_file_digest_comparison_to_prior_vip_record": "NOT_AVAILABLE: pending aggregate and public records omit per-file crosswalk"
+  },
+  "repo_private_verified": true,
+  "canonical_main_sha_at_start": "7d906c92993a51592d60467db7bfd3d215d1b3d9"
+}

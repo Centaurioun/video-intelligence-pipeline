@@ -1,0 +1,5 @@
+# Visual privacy and access scope
+
+The owner explicitly authorized this experiment to publish derived images and comparison data to the owner's **private** Video Intelligence Pipeline GitHub repository (controlling request, section 3, items 9 and 12–13). The owner also stated that the footage had already appeared on social-media channels. Some contact sheets show identifiable people, including children; source pseudonyms do not anonymize faces. The images are retained under that narrow owner authorization for the repository and its authorized collaborators only. Keep the repository private; do not mirror, repost, or reuse the images outside this research review. No source video or original-path crosswalk is included.
+
+The public inventory includes full source SHA-256 fingerprints and source IDs derived from digest prefixes to bind records to exact inputs. These values can enable known-file matching and cross-publication linkage. They are published only within the same private-repository access scope; the original path mapping remains local-only.

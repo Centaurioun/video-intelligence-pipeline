@@ -1,0 +1,40 @@
+Found 1 duplicate group(s), 18 total file(s).
+
+Group 1 (18 files):
+   100,0%  S9F1CF6953B4A [best]
+         606x1080, hevc, 30,00 fps, 3573 kbps, 00:01:06
+    87,7%  S7E497155062A [best] [partial clip @ 00:00:43]
+         606x1080, hevc, 30,00 fps, 3516 kbps, 00:00:16
+    87,7%  SBC120DA2F131 [best] [partial clip @ 00:00:45]
+         606x1080, hevc, 30,00 fps, 3487 kbps, 00:00:16
+    87,5%  SAB8C5F3714A7 [best] [partial clip @ 00:00:10]
+         606x1080, hevc, 30,00 fps, 3526 kbps, 00:00:20
+    87,2%  S6A12B20DF9D4 [best] [partial clip @ 00:00:53]
+         606x1080, hevc, 30,00 fps, 3450 kbps, 00:00:12
+    87,1%  SC7F8E0EA1838 [best] [partial clip @ 00:00:28]
+         606x1080, hevc, 30,00 fps, 3480 kbps, 00:00:15
+    86,9%  S14FF7B643022 [best] [partial clip @ 00:00:29]
+         606x1080, hevc, 30,00 fps, 3542 kbps, 00:00:31
+    86,6%  SF8949AB65590 [best] [partial clip @ 00:00:05]
+         606x1080, hevc, 30,00 fps, 3510 kbps, 00:00:20
+    86,3%  S816298E14A2B [best] [partial clip @ 00:00:09]
+         606x1080, hevc, 30,00 fps, 3521 kbps, 00:00:21
+    85,8%  S1740A6883241 [best] [partial clip @ 00:00:06]
+         606x1080, hevc, 30,00 fps, 3598 kbps, 00:00:45
+    85,8%  S9EA5F466E08E [best] [partial clip @ 00:00:21]
+         606x1080, hevc, 30,00 fps, 3551 kbps, 00:00:37
+    85,8%  S950C0847F97D [best] [partial clip @ 00:00:09]
+         606x1080, hevc, 30,00 fps, 3595 kbps, 00:00:49
+    85,8%  SE144D5A77009 [best] [partial clip @ 00:00:12]
+         606x1080, hevc, 30,00 fps, 3551 kbps, 00:00:29
+    85,4%  SED2C9B0B5EA9 [best] [partial clip @ 00:00:15]
+         606x1080, hevc, 30,00 fps, 3560 kbps, 00:00:44
+    85,3%  S1F23830907A8 [best] [partial clip @ 00:00:25]
+         606x1080, hevc, 30,00 fps, 3605 kbps, 00:00:35
+    85,2%  SC1E4456E7A1E [best] [partial clip @ 00:00:10]
+         606x1080, hevc, 30,00 fps, 3566 kbps, 00:00:53
+    84,7%  SD005791C97BB [best] [partial clip @ 00:00:04]
+         606x1080, hevc, 30,00 fps, 3565 kbps, 00:00:52
+    84,2%  SADED18F81798 [best] [partial clip @ 00:00:42]
+         606x1080, hevc, 30,00 fps, 3525 kbps, 00:00:15
+

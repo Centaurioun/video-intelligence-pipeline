@@ -1,0 +1,40 @@
+{
+  "captured_at": "2026-11-15",
+  "version_output": "4.1.1+21ec967e2e108bb9a2f09f937be000fb1e2c3615",
+  "version_claimed_source_commit": "21ec967e2e108bb9a2f09f937be000fb1e2c3615",
+  "binary_architecture": "arm64",
+  "binary_sha256": "ffb77db8576e852bc965a8f89b8dc0969aed2dee84713d957db43cb8533ef1ba",
+  "codesign": "ad-hoc signature; team identifier absent",
+  "codesign_verify_exit_code": 0,
+  "macos_observed": "Darwin 27.0.0 arm64; executable --version and help succeeded",
+  "upstream": {
+    "repository": "https://github.com/0x90d/videoduplicatefinder",
+    "default_branch": "master",
+    "current_head": "4ab0e821e941acebffefcc18484e9e1ca406e6cb",
+    "relationship": "installed version commit is an ancestor; current upstream is 6 commits ahead",
+    "version_commit_verified_on_upstream": true
+  },
+  "linked_third_party_dynamic_libraries": [],
+  "dangerous_cli_options_present_but_not_used": [
+    "--action",
+    "--delete",
+    "--delete-permanent",
+    "mark"
+  ],
+  "vdf_ai": {
+    "model": "dinov2-small-int8.onnx",
+    "model_sha256_from_official_release_asset": "3afdc8bc63b50558d6e5770f5b799bb82455c2311183a2de43803f343a29d917",
+    "model_bytes": 24451943,
+    "model_url": "https://github.com/0x90d/videoduplicatefinder/releases/download/ai-models-v1/dinov2-small-int8.onnx",
+    "onnxruntime_version": "1.23.2",
+    "onnx_runtime_url": "https://github.com/microsoft/onnxruntime/releases/download/v1.23.2/onnxruntime-osx-arm64-1.23.2.tgz",
+    "model_downloaded": true,
+    "runtime_downloaded": true,
+    "runtime_library_sha256": "d306d2bc768540766c7ed8a1e0ff05d2870c77a934ebeee4a7bafa1b732ef299",
+    "runtime_library_bytes_each": 35138784,
+    "runtime_library_files": [
+      "libonnxruntime.1.23.2.dylib",
+      "libonnxruntime.dylib"
+    ]
+  }
+}
