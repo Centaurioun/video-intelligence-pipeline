@@ -831,19 +831,22 @@ def _validate_cli_preview_binding(
     binding = bindings[0]
     if not isinstance(binding.authorization, Mapping):
         raise CorpusAdmissionError("CORPUS_SEPARATION_DECLARATION_INVALID")
-    matches_record = (
-        binding.revision_id == authorization.source_revision_id
-        and binding.source_sha256 == authorization.source_sha256
-        and binding.locator == str(Path(args.source).resolve())
-        and authorization.output_root == output_root
+    source_identity = (
+        binding.revision_id, binding.source_sha256, binding.locator, authorization.output_root,
     )
-    matches_authorization = (
-        binding.authorization.get("source_revision_id", binding.revision_id) == binding.revision_id
-        and binding.authorization.get("source_sha256", binding.source_sha256) == binding.source_sha256
-        and binding.authorization.get("output_root", str(authorization.output_root))
-        == str(authorization.output_root)
+    expected_identity = (
+        authorization.source_revision_id, authorization.source_sha256,
+        str(Path(args.source).resolve()), output_root,
     )
-    if not (matches_record and matches_authorization):
+    authorized_identity = (
+        binding.authorization.get("source_revision_id", binding.revision_id),
+        binding.authorization.get("source_sha256", binding.source_sha256),
+        binding.authorization.get("output_root", str(authorization.output_root)),
+    )
+    expected_authorized_identity = (
+        binding.revision_id, binding.source_sha256, str(authorization.output_root),
+    )
+    if source_identity != expected_identity or authorized_identity != expected_authorized_identity:
         raise CorpusAdmissionError("CORPUS_SEPARATION_DECLARATION_INVALID")
 
 

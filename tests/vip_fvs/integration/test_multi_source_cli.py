@@ -4,6 +4,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+from dataclasses import dataclass
 from pathlib import Path
 import shutil
 import subprocess
@@ -19,6 +20,16 @@ from tests.vip_fvs.fixtures.multi_source_indexing import (
     synthetic_siglip2_base_profile,
 )
 from vip_fvs.source_adapter import save_multi_source_manifest
+
+
+@dataclass(frozen=True)
+class _GenerationEvidence:
+    generation: object
+    runtime: object
+    generation_id: str
+    committed_rows: int
+    committed_bytes: int
+    snapshot: dict[Path, tuple[int, str]]
 
 
 def _synthetic_admission_args(manifest, *, tmp_path: Path, repo_root: Path) -> list[str]:
@@ -81,7 +92,9 @@ def _generate_videos(ffmpeg: str, tmp_path: Path) -> list[Path]:
     return sources
 
 
-def _read_generation_geometry(index_root: Path, profile_path: Path):
+def _read_generation_geometry(
+    index_root: Path, profile_path: Path, generation_id: str,
+) -> _GenerationEvidence:
     from vip_fvs.cli import _fake_profile_runtime
 
     runtime = _fake_profile_runtime(str(profile_path))
@@ -97,7 +110,9 @@ def _read_generation_geometry(index_root: Path, profile_path: Path):
         path: (path.stat().st_mtime_ns, hashlib.sha256(path.read_bytes()).hexdigest())
         for path in (generation.manifest, generation.database, generation.vectors)
     }
-    return generation, runtime, committed_rows, committed_bytes, snapshot
+    return _GenerationEvidence(
+        generation, runtime, generation_id, committed_rows, committed_bytes, snapshot,
+    )
 
 
 def _query_in_fresh_processes(
@@ -119,29 +134,40 @@ def _query_in_fresh_processes(
     return outputs
 
 
-def _assert_query_evidence(
-    outputs: list[str], manifest, generation, expected_generation_id: str, runtime, committed_rows: int,
-    committed_bytes: int, snapshot, source_digests,
-) -> None:
-    assert outputs[0] == outputs[1]
-    payload = json.loads(outputs[0])
-    candidates = payload["candidates"]
-    assert len(candidates) == committed_rows
+def _assert_candidate_results(candidates: list[dict], manifest, evidence: _GenerationEvidence) -> None:
+    assert len(candidates) == evidence.committed_rows
     assert {candidate["revision_id"] for candidate in candidates} == {
         item.revision_id for item in manifest.entries
     }
     assert all(candidate["source_sample_pts"] is not None for candidate in candidates)
     assert all(candidate["source_timebase_den"] > 0 for candidate in candidates)
     assert all(candidate["candidate_type"] == "POINT" for candidate in candidates)
-    assert all((generation.root / candidate["thumbnail_path"]).is_file() for candidate in candidates)
-    assert payload["generation_id"] == expected_generation_id
-    assert committed_bytes == generation.vectors.stat().st_size == 3 * runtime.semantic_space.embedding_dim * 4
-    assert snapshot == {
+    assert all((evidence.generation.root / candidate["thumbnail_path"]).is_file()
+               for candidate in candidates)
+
+
+def _assert_sources_and_generation_unchanged(
+    evidence: _GenerationEvidence, source_digests: dict[Path, str],
+) -> None:
+    assert evidence.committed_bytes == evidence.generation.vectors.stat().st_size
+    assert evidence.committed_bytes == (
+        evidence.committed_rows * evidence.runtime.semantic_space.embedding_dim * 4
+    )
+    assert evidence.snapshot == {
         path: (path.stat().st_mtime_ns, hashlib.sha256(path.read_bytes()).hexdigest())
-        for path in snapshot
+        for path in evidence.snapshot
     }
     assert all(hashlib.sha256(path.read_bytes()).hexdigest() == digest
                for path, digest in source_digests.items())
+
+
+def _assert_query_evidence(outputs: list[str], manifest, evidence: _GenerationEvidence,
+                           source_digests: dict[Path, str]) -> None:
+    assert outputs[0] == outputs[1]
+    payload = json.loads(outputs[0])
+    assert payload["generation_id"] == evidence.generation_id
+    _assert_candidate_results(payload["candidates"], manifest, evidence)
+    _assert_sources_and_generation_unchanged(evidence, source_digests)
 
 
 def test_three_generated_videos_index_and_query_in_fresh_processes(tmp_path: Path) -> None:
@@ -174,7 +200,6 @@ def test_three_generated_videos_index_and_query_in_fresh_processes(tmp_path: Pat
     assert indexed_result.returncode == 0, indexed_result.stderr or indexed_result.stdout
     indexed = json.loads(indexed_result.stdout)
     assert indexed["indexed"] == 3 and indexed["failed"] == 0
-    generation, runtime, rows, vector_bytes, snapshot = _read_generation_geometry(index_root, profile_path)
+    evidence = _read_generation_geometry(index_root, profile_path, indexed["generation_id"])
     outputs = _query_in_fresh_processes(repo_root, manifest_path, index_root, profile_path)
-    _assert_query_evidence(outputs, manifest, generation, indexed["generation_id"], runtime, rows, vector_bytes,
-                           snapshot, source_digests)
+    _assert_query_evidence(outputs, manifest, evidence, source_digests)
