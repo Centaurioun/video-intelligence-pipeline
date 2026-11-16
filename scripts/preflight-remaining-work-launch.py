@@ -86,23 +86,32 @@ def _resolve_current_main(root: Path) -> tuple[str, str]:
     raise RuntimeError("cannot_resolve_canonical_main")
 
 
+def _main_delta_scopes(node: dict, meta: dict) -> list[str]:
+    """Collect the write and pinned read paths that constrain base selection."""
+    scopes = [p.rstrip("/") for p in node.get("write_domain") or []]
+    ignored_read_scopes = {
+        ".orchestration/remaining-work/CONTROLLER_START_HERE.md",
+        ".orchestration/remaining-work/atlas/atlas.json",
+    }
+    for item in meta.get("read_scope") or []:
+        repo_path = _repo_path(item)
+        if repo_path and repo_path not in ignored_read_scopes:
+            scopes.append(repo_path)
+    return scopes
+
+
+def _is_relevant_main_delta(path: str, scopes: list[str]) -> bool:
+    """Ignore approved control changes; include only overlapping task paths."""
+    if path in ALLOWED_CONTROL_EXACT or path.startswith(ALLOWED_CONTROL_PREFIXES):
+        return False
+    return any(_paths_overlap(path, scope) for scope in scopes)
+
 
 def _relevant_main_delta_paths(changed: list[str], node: dict, meta: dict) -> list[str]:
     """Return main changes intersecting the task's declared read/write scope."""
-    scopes = [p.rstrip("/") for p in node.get("write_domain") or []]
-    for item in meta.get("read_scope") or []:
-        repo_path = _repo_path(item)
-        if repo_path and repo_path not in {
-            ".orchestration/remaining-work/CONTROLLER_START_HERE.md",
-            ".orchestration/remaining-work/atlas/atlas.json",
-        }:
-            scopes.append(repo_path)
-    return [
-        path for path in changed
-        if path not in ALLOWED_CONTROL_EXACT
-        and not path.startswith(ALLOWED_CONTROL_PREFIXES)
-        and any(_paths_overlap(path, scope) for scope in scopes)
-    ]
+    scopes = _main_delta_scopes(node, meta)
+    return [path for path in changed if _is_relevant_main_delta(path, scopes)]
+
 
 
 def packet_preflight(
