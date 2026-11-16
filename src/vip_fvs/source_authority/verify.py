@@ -33,9 +33,17 @@ class VerifiedGrant:
 
 def _parse_time(value: str | datetime) -> datetime:
     if isinstance(value, datetime):
-        if value.tzinfo is None or value.utcoffset() is None:
-            raise VerificationDenied("invalid use time: timezone required")
-        return value.astimezone(timezone.utc).replace(tzinfo=None)
+        return _parse_datetime(value)
+    return _parse_timestamp(value)
+
+
+def _parse_datetime(value: datetime) -> datetime:
+    if value.tzinfo is None or value.utcoffset() is None:
+        raise VerificationDenied("invalid use time: timezone required")
+    return value.astimezone(timezone.utc).replace(tzinfo=None)
+
+
+def _parse_timestamp(value: str) -> datetime:
     try:
         if not isinstance(value, str) or len(value) != 20 or not value.endswith("Z"):
             raise ValueError
@@ -43,7 +51,7 @@ def _parse_time(value: str | datetime) -> datetime:
         if parsed.strftime("%Y-%m-%dT%H:%M:%SZ") != value:
             raise ValueError
         return parsed
-    except ValueError as exc:
+    except (TypeError, ValueError) as exc:
         raise VerificationDenied("invalid use time: expected canonical UTC seconds") from exc
 
 
@@ -80,6 +88,22 @@ def _resolve_anchor(payload: GrantPayload, trust_store: Mapping[str, TrustAnchor
     return anchor
 
 
+def _parse_grant(envelope_bytes: bytes):
+    try:
+        return parse_envelope(envelope_bytes)
+    except GrantContractError as exc:
+        raise VerificationDenied(f"invalid grant: {exc}") from exc
+
+
+def _verify_signature(verifier: SignatureVerifier, anchor: TrustAnchor, payload: GrantPayload, signature: bytes) -> None:
+    try:
+        valid = verifier.verify(anchor.public_key, payload.to_signing_bytes(), signature)
+    except Exception as exc:
+        raise VerificationDenied("signature verification failed") from exc
+    if valid is not True:
+        raise VerificationDenied("signature verification failed")
+
+
 def verify_grant(
     envelope_bytes: bytes,
     trust_store: Mapping[str, TrustAnchor],
@@ -91,18 +115,10 @@ def verify_grant(
     """Verify bytes against an explicit trust snapshot; does not access sources or network."""
     if verifier is None:
         raise VerificationUnavailable("production signature verification is unavailable")
-    try:
-        envelope = parse_envelope(envelope_bytes)
-    except GrantContractError as exc:
-        raise VerificationDenied(f"invalid grant: {exc}") from exc
+    envelope = _parse_grant(envelope_bytes)
     payload = envelope.payload
     _validate_expected_scope(payload, expected_scope)
     _validate_expiry(payload, now)
     anchor = _resolve_anchor(payload, trust_store)
-    try:
-        valid = verifier.verify(anchor.public_key, payload.to_signing_bytes(), envelope.signature)
-    except Exception as exc:
-        raise VerificationDenied("signature verification failed") from exc
-    if valid is not True:
-        raise VerificationDenied("signature verification failed")
+    _verify_signature(verifier, anchor, payload, envelope.signature)
     return VerifiedGrant(payload=payload, signature_verified=True)

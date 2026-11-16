@@ -23,7 +23,9 @@ class GrantContractError(ValueError):
 
 
 def _text(value: str, label: str) -> None:
-    if not isinstance(value, str) or not value or "\x00" in value:
+    if not isinstance(value, str):
+        raise GrantContractError(f"{label} must be non-empty text")
+    if not value or "\x00" in value:
         raise GrantContractError(f"{label} must be non-empty text")
     try:
         value.encode("utf-8", "strict")
@@ -79,7 +81,7 @@ class DiscoverScope:
     members: tuple[DiscoverMember, ...]
 
     def __post_init__(self) -> None:
-        if not _HEX.fullmatch(self.proposal_digest):
+        if not isinstance(self.proposal_digest, str) or not _HEX.fullmatch(self.proposal_digest):
             raise GrantContractError("proposal_digest must be lowercase SHA-256 hex")
         if not isinstance(self.members, tuple) or not self.members:
             raise GrantContractError("members must be a non-empty ordered tuple")
@@ -147,15 +149,27 @@ _PURPOSE_SCOPE = {"DISCOVER": DiscoverScope, "PROCESS": ProcessScope, "CACHE_REA
 
 
 def _validate_payload_identity(payload: GrantPayload) -> None:
-    if payload.schema_version != _SCHEMA or payload.signature_domain != _DOMAIN:
-        raise GrantContractError("unsupported schema version or signature domain")
+    _validate_schema_domain(payload.schema_version, payload.signature_domain)
     for field in ("grant_id", "issuer_ref", "retention_scope"):
         _text(getattr(payload, field), field)
-    if not isinstance(payload.issuer_fingerprint, str) or not _HEX.fullmatch(payload.issuer_fingerprint):
+    _validate_issuer_fingerprint(payload.issuer_fingerprint)
+    _validate_grant_times(payload.issued_at, payload.expires_at)
+
+
+def _validate_schema_domain(schema_version: str, signature_domain: str) -> None:
+    if schema_version != _SCHEMA or signature_domain != _DOMAIN:
+        raise GrantContractError("unsupported schema version or signature domain")
+
+
+def _validate_issuer_fingerprint(fingerprint: str) -> None:
+    if not isinstance(fingerprint, str) or not _HEX.fullmatch(fingerprint):
         raise GrantContractError("issuer_fingerprint must be lowercase SHA-256 hex")
-    _timestamp(payload.issued_at, "issued_at")
-    _timestamp(payload.expires_at, "expires_at")
-    if payload.expires_at <= payload.issued_at:
+
+
+def _validate_grant_times(issued_at: str, expires_at: str) -> None:
+    _timestamp(issued_at, "issued_at")
+    _timestamp(expires_at, "expires_at")
+    if expires_at <= issued_at:
         raise GrantContractError("expires_at must follow issued_at")
 
 
@@ -284,8 +298,7 @@ def _scope_from_dict(purpose: str, obj: Any) -> Any:
 
 
 def _payload_from_dict(obj: Any) -> GrantPayload:
-    fields = {"schema_version", "signature_domain", "grant_id", "issuer_ref", "issuer_fingerprint", "issued_at", "expires_at", "purpose", "operations", "artifact_types", "boundary", "retention_scope", "scope"}
-    if not isinstance(obj, dict) or set(obj) != fields:
+    if not isinstance(obj, dict) or set(obj) != _PAYLOAD_FIELDS:
         raise GrantContractError("invalid payload fields")
     purpose = obj.get("purpose")
     if not isinstance(purpose, str) or purpose not in _PURPOSE_SCOPE:
@@ -297,6 +310,9 @@ def _payload_from_dict(obj: Any) -> GrantPayload:
         kwargs[field] = tuple(kwargs[field])
     kwargs["scope"] = _scope_from_dict(purpose, kwargs["scope"])
     return GrantPayload(**kwargs)
+
+
+_PAYLOAD_FIELDS = {"schema_version", "signature_domain", "grant_id", "issuer_ref", "issuer_fingerprint", "issued_at", "expires_at", "purpose", "operations", "artifact_types", "boundary", "retention_scope", "scope"}
 
 
 def _parse_json(raw: bytes) -> Any:
@@ -318,15 +334,25 @@ def _decode_signature(value: Any) -> bytes:
         raise GrantContractError("invalid signature encoding") from exc
 
 
-def parse_envelope(raw: bytes) -> GrantEnvelope:
-    if not isinstance(raw, bytes):
-        raise GrantContractError("envelope must be bytes")
-    doc = _parse_json(raw)
+def _validate_envelope_fields(doc: Any) -> dict[str, Any]:
     if not isinstance(doc, dict) or set(doc) != {"algorithm", "payload", "signature"}:
         raise GrantContractError("invalid envelope fields")
     if doc["algorithm"] != ALGORITHM:
         raise GrantContractError("unsupported signature algorithm")
-    env = GrantEnvelope(ALGORITHM, _payload_from_dict(doc["payload"]), _decode_signature(doc["signature"]))
+    return doc
+
+
+def _build_envelope(doc: dict[str, Any]) -> GrantEnvelope:
+    payload = _payload_from_dict(doc["payload"])
+    signature = _decode_signature(doc["signature"])
+    return GrantEnvelope(ALGORITHM, payload, signature)
+
+
+def parse_envelope(raw: bytes) -> GrantEnvelope:
+    if not isinstance(raw, bytes):
+        raise GrantContractError("envelope must be bytes")
+    doc = _parse_json(raw)
+    env = _build_envelope(_validate_envelope_fields(doc))
     if env.to_bytes() != raw:
         raise GrantContractError("envelope is not canonical JSON")
     return env
