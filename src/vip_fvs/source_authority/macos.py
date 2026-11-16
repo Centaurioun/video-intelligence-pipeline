@@ -30,16 +30,7 @@ class MacOSSignatureVerifier:
         self.runtime = runtime
 
     def verify(self, public_key: bytes, message: bytes, signature: bytes) -> bool:
-        if (
-            not isinstance(public_key, bytes)
-            or len(public_key) != MAX_PUBLIC_KEY_BYTES
-            or public_key[0] != 0x04
-            or not isinstance(message, bytes)
-            or not message
-            or len(message) > MAX_MESSAGE_BYTES
-            or not isinstance(signature, bytes)
-            or not 8 <= len(signature) <= MAX_SIGNATURE_BYTES
-        ):
+        if not _valid_verification_input(public_key, message, signature):
             raise NativeAuthorityError(NativeErrorCode.INVALID_INPUT, "native verification input is malformed or too large")
         response = self._call(
             "verify",
@@ -80,11 +71,11 @@ class MacOSSignatureVerifier:
         return public_key
 
     def sign(self, message: bytes, displayed_grant_summary: dict[str, str], key_reference: str) -> bytes:
-        if not isinstance(message, bytes) or not message or len(message) > MAX_MESSAGE_BYTES:
+        if not _valid_message(message):
             raise NativeAuthorityError(NativeErrorCode.INVALID_INPUT, "signing message is malformed or too large")
-        if not isinstance(displayed_grant_summary, dict) or set(displayed_grant_summary) != {"grant_id", "purpose", "scope_summary"}:
+        if not _has_grant_summary_fields(displayed_grant_summary):
             raise NativeAuthorityError(NativeErrorCode.INVALID_INPUT, "signing scope confirmation is incomplete")
-        if any(not isinstance(value, str) for value in displayed_grant_summary.values()):
+        if not _summary_values_are_strings(displayed_grant_summary):
             raise NativeAuthorityError(NativeErrorCode.INVALID_INPUT, "signing scope confirmation is malformed")
         response = self._call(
             "sign",
@@ -137,3 +128,26 @@ def _key_reference(value: object) -> str:
     if not isinstance(value, str) or not re.fullmatch(r"vip\.source-authority\.owner\.[a-z0-9-]{36}", value):
         raise NativeAuthorityError(NativeErrorCode.INVALID_INPUT, "invalid source-authority key reference")
     return value
+
+
+def _valid_message(value: object) -> bool:
+    return isinstance(value, bytes) and bool(value) and len(value) <= MAX_MESSAGE_BYTES
+
+
+def _valid_verification_input(public_key: object, message: object, signature: object) -> bool:
+    return (
+        isinstance(public_key, bytes)
+        and len(public_key) == MAX_PUBLIC_KEY_BYTES
+        and public_key[0] == 0x04
+        and _valid_message(message)
+        and isinstance(signature, bytes)
+        and 8 <= len(signature) <= MAX_SIGNATURE_BYTES
+    )
+
+
+def _has_grant_summary_fields(value: object) -> bool:
+    return isinstance(value, dict) and set(value) == {"grant_id", "purpose", "scope_summary"}
+
+
+def _summary_values_are_strings(value: dict[str, str]) -> bool:
+    return all(isinstance(item, str) for item in value.values())

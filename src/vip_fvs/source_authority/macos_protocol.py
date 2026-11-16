@@ -58,13 +58,7 @@ def decode_response(completed: subprocess.CompletedProcess[bytes], response_fiel
     if not isinstance(stdout, bytes) or len(stdout) > MAX_RESPONSE_BYTES:
         raise NativeAuthorityError(NativeErrorCode.MALFORMED_RESPONSE, "native helper response exceeded the bound")
     response = _read_json(stdout)
-    if (
-        not isinstance(response, dict)
-        or set(response) != response_fields
-        or type(response.get("version")) is not int
-        or response["version"] != 1
-        or response.get("ok") is not True
-    ):
+    if not _is_success(response, response_fields):
         raise NativeAuthorityError(NativeErrorCode.MALFORMED_RESPONSE, "native helper response values are invalid")
     return response
 
@@ -109,4 +103,14 @@ def _is_refusal(response: object) -> bool:
         and response["version"] == 1
         and response.get("ok") is False
         and isinstance(response.get("code"), str)
+    )
+
+
+def _is_success(response: object, response_fields: set[str]) -> bool:
+    return (
+        isinstance(response, dict)
+        and set(response) == response_fields
+        and type(response.get("version")) is int
+        and response["version"] == 1
+        and response.get("ok") is True
     )

@@ -41,22 +41,30 @@ class HelperRuntime:
 def resolve_helper(runtime: HelperRuntime) -> Path:
     if runtime.platform != "darwin":
         raise NativeAuthorityError(NativeErrorCode.UNSUPPORTED_HOST, "macOS Security.framework is unavailable")
-    executable = Path(runtime.executable).expanduser().absolute() if runtime.executable is not None else None
-    if executable is None or not executable.is_file() or not os.access(executable, os.X_OK):
-        raise NativeAuthorityError(NativeErrorCode.HELPER_UNAVAILABLE, "native helper is unavailable")
+    resolved = _resolve_executable(runtime.executable)
     if runtime.identity is None:
         raise NativeAuthorityError(NativeErrorCode.HELPER_IDENTITY_UNCONFIGURED, "native helper identity is not pinned")
+    _validate_deployment(runtime, resolved)
+    return resolved
+
+
+def _resolve_executable(value: str | os.PathLike[str] | None) -> Path:
+    executable = Path(value).expanduser().absolute() if value is not None else None
+    if executable is None or not executable.is_file() or not os.access(executable, os.X_OK):
+        raise NativeAuthorityError(NativeErrorCode.HELPER_UNAVAILABLE, "native helper is unavailable")
     try:
-        resolved = executable.resolve(strict=True)
+        return executable.resolve(strict=True)
     except OSError as exc:
         raise NativeAuthorityError(NativeErrorCode.HELPER_UNAVAILABLE, "native helper is unavailable") from exc
+
+
+def _validate_deployment(runtime: HelperRuntime, resolved: Path) -> None:
     path_checker = runtime.deployment_path_checker or root_protected_deployment_path
+    identity_checker = runtime.identity_checker or check_code_identity
     if not path_checker(resolved):
         raise NativeAuthorityError(NativeErrorCode.HELPER_IDENTITY_INVALID, "native helper deployment path is writable by an untrusted user")
-    identity_checker = runtime.identity_checker or check_code_identity
     if not identity_checker(resolved, runtime.identity):
         raise NativeAuthorityError(NativeErrorCode.HELPER_IDENTITY_INVALID, "native helper code identity is invalid")
-    return resolved
 
 
 def invoke_helper(runtime: HelperRuntime, executable: Path, request: bytes) -> subprocess.CompletedProcess[bytes]:
@@ -139,18 +147,21 @@ def root_protected_deployment_path(path: Path) -> bool:
         current = path
         while True:
             metadata = current.lstat()
-            if (
-                stat.S_ISLNK(metadata.st_mode)
-                or metadata.st_uid != 0
-                or metadata.st_mode & (stat.S_IWGRP | stat.S_IWOTH)
-                or _has_extended_acl(current)
-            ):
+            if not _is_trusted_path_entry(metadata) or _has_extended_acl(current):
                 return False
             if current.parent == current:
                 return True
             current = current.parent
     except OSError:
         return False
+
+
+def _is_trusted_path_entry(metadata: os.stat_result) -> bool:
+    return (
+        not stat.S_ISLNK(metadata.st_mode)
+        and metadata.st_uid == 0
+        and not metadata.st_mode & (stat.S_IWGRP | stat.S_IWOTH)
+    )
 
 
 def _has_extended_acl(path: Path) -> bool:
