@@ -86,6 +86,25 @@ def _resolve_current_main(root: Path) -> tuple[str, str]:
     raise RuntimeError("cannot_resolve_canonical_main")
 
 
+
+def _relevant_main_delta_paths(changed: list[str], node: dict, meta: dict) -> list[str]:
+    """Return main changes intersecting the task's declared read/write scope."""
+    scopes = [p.rstrip("/") for p in node.get("write_domain") or []]
+    for item in meta.get("read_scope") or []:
+        repo_path = _repo_path(item)
+        if repo_path and repo_path not in {
+            ".orchestration/remaining-work/CONTROLLER_START_HERE.md",
+            ".orchestration/remaining-work/atlas/atlas.json",
+        }:
+            scopes.append(repo_path)
+    return [
+        path for path in changed
+        if path not in ALLOWED_CONTROL_EXACT
+        and not path.startswith(ALLOWED_CONTROL_PREFIXES)
+        and any(_paths_overlap(path, scope) for scope in scopes)
+    ]
+
+
 def packet_preflight(
     root: Path,
     task_id: str,
@@ -442,20 +461,7 @@ def packet_preflight(
         if diff.returncode != 0:
             return _result(task_id, "FAIL", recommended_state="BLOCKED", checks=checks, problems=["cannot_diff_base_to_main"])
         changed = [line for line in diff.stdout.splitlines() if line]
-        scopes = [p.rstrip("/") for p in node.get("write_domain") or []]
-        for item in meta.get("read_scope") or []:
-            repo_path = _repo_path(item)
-            if repo_path and repo_path not in {
-                ".orchestration/remaining-work/CONTROLLER_START_HERE.md",
-                ".orchestration/remaining-work/atlas/atlas.json",
-            }:
-                scopes.append(repo_path)
-        relevant = []
-        for path in changed:
-            if path in ALLOWED_CONTROL_EXACT or path.startswith(ALLOWED_CONTROL_PREFIXES):
-                continue
-            if any(_paths_overlap(path, scope) for scope in scopes):
-                relevant.append(path)
+        relevant = _relevant_main_delta_paths(changed, node, meta)
         if relevant:
             return _result(
                 task_id,
