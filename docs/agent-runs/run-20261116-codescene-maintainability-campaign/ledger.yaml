@@ -4,7 +4,7 @@ goal_id: codex-goal-20261116-codescene-maintainability
 status: ACTIVE
 base_sha: 96e14fd69ce464f7fd621bea3d46556f0f09568b
 integration_branch: codex/codescene-maintainability-campaign-20261116
-integration_head: 30c4c7e6bf5f525e2ed2eda7ecb6ea8f573e1041
+integration_head: 747442bdebb9256f7b2e53d1c444cc28f2aad89f
 integration_worktree: /Users/yusuf/.codex/worktrees/codescene-campaign/video-intelligence-pipeline
 canonical_main_sync:
   origin_main: 96e14fd69ce464f7fd621bea3d46556f0f09568b
@@ -41,20 +41,35 @@ pull_request_ownership:
     disposition: PRESERVED_NOT_MODIFIED
 lanes:
   snapshot_temporal:
-    status: READY
+    status: IMPROVED_AND_VERIFIED
     branch: codex/codescene-snapshot-20261116
-    branch_binding: DETACHED_READ_ONLY_WORKTREE
-    base_sha: 30c4c7e6bf5f525e2ed2eda7ecb6ea8f573e1041
+    base_sha: 5fadceca8c0acd7703181efb17069d01fbbe35e3
+    candidate_sha: 747442bdebb9256f7b2e53d1c444cc28f2aad89f
+    candidate_tree: 5b88ace4ec76ea62e2e604772d8db0308f322301
+    disposition: INTEGRATED_AFTER_PARENT_VERIFICATION
+    change: "Extracted verified byte copy, quotas, digest and final source identity check to _copy_verified_source; no public or evidence contract delta intended."
+    chronological_red: NOT_OBSERVED
     baseline_tests:
       tests/vip_fvs/unit/test_source_snapshot.py: "13 passed"
       tests/vip_fvs/unit/test_real_source_temporal_authority.py: "135 passed"
       combined_snapshot_temporal_safety_suites: "99 passed"
+    candidate_tests: "247 passed across the same six suites"
+    diff_check: PASS
+    independent_review:
+      thread_id: 01a1e2cc-0d8d-7a13-afdb-33d4e0b33b87
+      disposition: ACCEPT
+      findings: NONE_BLOCKING
+      scope: "Exact candidate 747442bde vs base 5fadceca8; reviewer did not rerun tests."
   launch_preflight_baseline:
     tests/scripts/test_preflight_remaining_work_launch.py: "35 passed"
   real_source_preparation_baseline:
     selected_unit_integration_adversarial_suites: "51 passed"
   real_source_preparation:
-    status: PARKED_ON_snapshot_temporal
+    status: READY_FOR_WRITE_LANE_REBIND_AFTER_snapshot_temporal
+    analysis_thread: 01a1e2c8-d19f-73e0-9fe5-c322fed1d4c6
+    analysis_status: EXTRACTION_JUSTIFIED_NO_FILES_CHANGED
+    prior_analysis_base: 5fadceca8c0acd7703181efb17069d01fbbe35e3
+    candidate: "Extract semantic retrieval segment; preserve authorization-before-probe, probe-to-snapshot identity, mutation checks, retrieval refusal codes, temporal contracts and publication flow."
   atlas_launch_verification:
     status: ATLAS_BLOCKED_BY_PR_227_PREFLIGHT_NO_CHANGE_JUSTIFIED
     preflight_baseline_tests: "35 passed"
@@ -85,7 +100,7 @@ verification:
   focused_temporal_authority_baseline: PASS
   focused_source_snapshot_safety_baseline: PASS
   broader_campaign_verification: NOT_RUN
-  independent_review: NOT_RUN
+  independent_review: SNAPSHOT_ACCEPTED_NO_BLOCKING_FINDINGS
   github_ci: NOT_OBSERVED
   codescene_candidate_checks: NOT_OBSERVED
   secret_audit: NOT_RUN
