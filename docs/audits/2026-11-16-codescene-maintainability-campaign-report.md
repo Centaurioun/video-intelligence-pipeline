@@ -1,6 +1,6 @@
 # CodeScene Maintainability Campaign Report
 
-**Outcome: PARTIAL**  
+**Outcome: PARTIAL**
 **Recommendation: `PARTIAL_READY_WITH_BLOCKED_PACKETS`**
 
 This bounded campaign covered all 16 inventory files. It produced two small, behavior-preserving responsibility extractions in isolated packages, verified them together, and preserved the paths owned by open PRs. The candidate does not include changes to canonical `main`; owner integration review is still required.
