@@ -45,8 +45,6 @@ def _parse_datetime(value: datetime) -> datetime:
 
 def _parse_timestamp(value: str) -> datetime:
     try:
-        if not isinstance(value, str) or len(value) != 20 or not value.endswith("Z"):
-            raise ValueError
         parsed = datetime.strptime(value, "%Y-%m-%dT%H:%M:%SZ")
         if parsed.strftime("%Y-%m-%dT%H:%M:%SZ") != value:
             raise ValueError

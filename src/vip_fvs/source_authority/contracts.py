@@ -81,13 +81,7 @@ class DiscoverScope:
     members: tuple[DiscoverMember, ...]
 
     def __post_init__(self) -> None:
-        if not isinstance(self.proposal_digest, str) or not _HEX.fullmatch(self.proposal_digest):
-            raise GrantContractError("proposal_digest must be lowercase SHA-256 hex")
-        if not isinstance(self.members, tuple) or not self.members:
-            raise GrantContractError("members must be a non-empty ordered tuple")
-        ids = tuple(x.occurrence_id for x in self.members)
-        if len(set(ids)) != len(ids):
-            raise GrantContractError("member occurrence ids must be unique")
+        _validate_discover_scope(self.proposal_digest, self.members)
 
     def to_dict(self) -> dict[str, Any]:
         return {"proposal_digest": self.proposal_digest, "members": [x.to_dict() for x in self.members]}
@@ -171,6 +165,16 @@ def _validate_grant_times(issued_at: str, expires_at: str) -> None:
     _timestamp(expires_at, "expires_at")
     if expires_at <= issued_at:
         raise GrantContractError("expires_at must follow issued_at")
+
+
+def _validate_discover_scope(proposal_digest: str, members: tuple[DiscoverMember, ...]) -> None:
+    if not isinstance(proposal_digest, str) or not _HEX.fullmatch(proposal_digest):
+        raise GrantContractError("proposal_digest must be lowercase SHA-256 hex")
+    if not isinstance(members, tuple) or not members:
+        raise GrantContractError("members must be a non-empty ordered tuple")
+    occurrence_ids = tuple(member.occurrence_id for member in members)
+    if len(set(occurrence_ids)) != len(occurrence_ids):
+        raise GrantContractError("member occurrence ids must be unique")
 
 
 def _validate_payload_permissions(payload: GrantPayload) -> None:
@@ -298,18 +302,31 @@ def _scope_from_dict(purpose: str, obj: Any) -> Any:
 
 
 def _payload_from_dict(obj: Any) -> GrantPayload:
+    values = _require_payload_fields(obj)
+    purpose = _require_purpose(values["purpose"])
+    values = _payload_tuples(values)
+    values["scope"] = _scope_from_dict(purpose, values["scope"])
+    return GrantPayload(**values)
+
+
+def _require_payload_fields(obj: Any) -> dict[str, Any]:
     if not isinstance(obj, dict) or set(obj) != _PAYLOAD_FIELDS:
         raise GrantContractError("invalid payload fields")
-    purpose = obj.get("purpose")
-    if not isinstance(purpose, str) or purpose not in _PURPOSE_SCOPE:
+    return dict(obj)
+
+
+def _require_purpose(value: Any) -> str:
+    if not isinstance(value, str) or value not in _PURPOSE_SCOPE:
         raise GrantContractError("unsupported grant purpose")
-    kwargs = dict(obj)
+    return value
+
+
+def _payload_tuples(values: dict[str, Any]) -> dict[str, Any]:
     for field in ("operations", "artifact_types"):
-        if not isinstance(kwargs[field], list):
+        if not isinstance(values[field], list):
             raise GrantContractError(f"{field} must be an array")
-        kwargs[field] = tuple(kwargs[field])
-    kwargs["scope"] = _scope_from_dict(purpose, kwargs["scope"])
-    return GrantPayload(**kwargs)
+        values[field] = tuple(values[field])
+    return values
 
 
 _PAYLOAD_FIELDS = {"schema_version", "signature_domain", "grant_id", "issuer_ref", "issuer_fingerprint", "issued_at", "expires_at", "purpose", "operations", "artifact_types", "boundary", "retention_scope", "scope"}
