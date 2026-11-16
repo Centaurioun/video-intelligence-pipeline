@@ -180,10 +180,18 @@ def _validate_sha256(value: str, label: str) -> None:
 
 
 def _validate_discover_members(members: tuple[DiscoverMember, ...]) -> None:
+    _require_discover_member_values(members)
+    _require_unique_occurrences(members)
+
+
+def _require_discover_member_values(members: tuple[DiscoverMember, ...]) -> None:
     if not isinstance(members, tuple) or not members:
         raise GrantContractError("members must be a non-empty ordered tuple")
     if any(not isinstance(member, DiscoverMember) for member in members):
         raise GrantContractError("members must contain only DiscoverMember values")
+
+
+def _require_unique_occurrences(members: tuple[DiscoverMember, ...]) -> None:
     occurrence_ids = tuple(member.occurrence_id for member in members)
     if len(set(occurrence_ids)) != len(occurrence_ids):
         raise GrantContractError("member occurrence ids must be unique")

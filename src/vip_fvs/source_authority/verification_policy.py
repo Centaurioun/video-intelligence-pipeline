@@ -32,9 +32,17 @@ def validate_expected_scope(payload: GrantPayload, expected: ExpectedGrantScope)
 
 def _parse_time(value: str | datetime) -> datetime:
     if isinstance(value, datetime):
-        if value.tzinfo is None or value.utcoffset() is None:
-            raise VerificationDenied("invalid use time: timezone required")
-        return value.astimezone(timezone.utc).replace(tzinfo=None)
+        return _parse_datetime(value)
+    return _parse_timestamp(value)
+
+
+def _parse_datetime(value: datetime) -> datetime:
+    if value.tzinfo is None or value.utcoffset() is None:
+        raise VerificationDenied("invalid use time: timezone required")
+    return value.astimezone(timezone.utc).replace(tzinfo=None)
+
+
+def _parse_timestamp(value: str) -> datetime:
     try:
         parsed = datetime.strptime(value, "%Y-%m-%dT%H:%M:%SZ")
         if parsed.strftime("%Y-%m-%dT%H:%M:%SZ") != value:
