@@ -64,6 +64,7 @@ def verifier(tmp_path: Path, runner: Runner) -> MacOSSignatureVerifier:
         identity=IDENTITY,
         runner=runner,
         identity_checker=lambda _path, _identity: True,
+        deployment_path_checker=lambda _path: True,
         platform="darwin",
     )
 
@@ -75,6 +76,7 @@ def test_auth2_missing_helper_refuses(tmp_path: Path):
         identity=IDENTITY,
         runner=runner,
         identity_checker=lambda _path, _identity: True,
+        deployment_path_checker=lambda _path: True,
         platform="darwin",
     )
     with pytest.raises(NativeAuthorityError) as error:
@@ -126,11 +128,33 @@ def test_auth2_invalid_helper_identity_refuses_before_execution(tmp_path: Path):
         identity=IDENTITY,
         runner=runner,
         identity_checker=lambda _path, _identity: False,
+        deployment_path_checker=lambda _path: True,
         platform="darwin",
     )
     with pytest.raises(NativeAuthorityError) as error:
         instance.verify(PUBLIC_KEY, MESSAGE, SIGNATURE)
     assert error.value.code is NativeErrorCode.HELPER_IDENTITY_INVALID
+    assert runner.calls == []
+
+
+def test_auth2_writable_helper_deployment_path_refuses_before_identity_check(tmp_path: Path):
+    runner = Runner()
+    helper = tmp_path / "source-authority"
+    helper.write_bytes(b"synthetic executable")
+    helper.chmod(0o755)
+    identity_checks = []
+    instance = MacOSSignatureVerifier(
+        helper,
+        identity=IDENTITY,
+        runner=runner,
+        identity_checker=lambda _path, _identity: identity_checks.append(True),
+        deployment_path_checker=lambda _path: False,
+        platform="darwin",
+    )
+    with pytest.raises(NativeAuthorityError) as error:
+        instance.verify(PUBLIC_KEY, MESSAGE, SIGNATURE)
+    assert error.value.code is NativeErrorCode.HELPER_IDENTITY_INVALID
+    assert identity_checks == []
     assert runner.calls == []
 
 
@@ -142,6 +166,7 @@ def test_auth2_non_macos_host_refuses_without_fallback(tmp_path: Path):
             identity=IDENTITY,
             runner=runner,
             identity_checker=lambda _path, _identity: True,
+            deployment_path_checker=lambda _path: True,
             platform="Linux",
         ).verify(PUBLIC_KEY, MESSAGE, SIGNATURE)
     assert error.value.code is NativeErrorCode.UNSUPPORTED_HOST
@@ -153,19 +178,21 @@ def test_auth2_package1_canonical_bytes_verify_through_native_helper(tmp_path: P
         pytest.skip("native Security.framework integration requires macOS and Xcode")
     root = Path(__file__).resolve().parents[3]
     package = root / "native/source-authority"
+    scratch_path = tmp_path / "swift-build"
     build = subprocess.run(
-        ["xcrun", "swift", "build", "--package-path", str(package)],
+        ["xcrun", "swift", "build", "--package-path", str(package), "--scratch-path", str(scratch_path)],
         capture_output=True,
         timeout=120,
         check=False,
         shell=False,
     )
     assert build.returncode == 0, build.stderr.decode("utf-8", errors="replace")[-2000:]
-    helper = package / ".build/debug/source-authority"
+    helper = scratch_path / "debug/source-authority"
     instance = MacOSSignatureVerifier(
         helper,
         identity=IDENTITY,
         identity_checker=lambda _path, _identity: True,  # Explicit test-only helper identity bypass.
+        deployment_path_checker=lambda _path: True,  # Explicit test-only deployment path bypass.
         platform=sys.platform,
     )
     assert instance.verify(VECTOR_PUBLIC_KEY, VECTOR_MESSAGE, VECTOR_SIGNATURE) is True
@@ -278,6 +305,7 @@ def test_auth2_unconfigured_helper_identity_refuses(tmp_path: Path):
         identity=None,
         runner=runner,
         identity_checker=lambda _path, _identity: True,
+        deployment_path_checker=lambda _path: True,
         platform="darwin",
     )
     with pytest.raises(NativeAuthorityError) as error:

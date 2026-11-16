@@ -83,14 +83,14 @@ public enum AuthorityKeyStore {
         guard let privateKey = SecKeyCreateRandomKey(attributes as CFDictionary, &error) else {
             throw AuthorityRefusal.secureEnclaveUnavailable
         }
+        var confirmed = false
+        defer {
+            if !confirmed { deleteNewKey(keyReference) }
+        }
         let publicKey = try AuthorityCrypto.externalPublicKey(of: privateKey)
         let fingerprint = try AuthorityCrypto.fingerprint(publicKeyBytes: publicKey)
-        do {
-            try confirmOnTerminal("Enroll Secure Enclave Owner key with fingerprint \(fingerprint)?\nType ENROLL \(fingerprint) to continue:", expected: "ENROLL \(fingerprint)")
-        } catch {
-            deleteNewKey(keyReference)
-            throw error
-        }
+        try confirmOnTerminal("Enroll Secure Enclave Owner key with fingerprint \(fingerprint)?\nType ENROLL \(fingerprint) to continue:", expected: "ENROLL \(fingerprint)")
+        confirmed = true
         return EnrolledPublicKey(keyReference: keyReference, publicKey: publicKey, fingerprint: fingerprint)
     }
 

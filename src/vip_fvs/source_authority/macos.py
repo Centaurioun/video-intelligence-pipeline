@@ -8,6 +8,7 @@ import json
 import os
 from pathlib import Path
 import re
+import stat
 import subprocess
 import sys
 from typing import Callable
@@ -131,12 +132,14 @@ class MacOSSignatureVerifier:
         identity: HelperIdentity | None,
         runner: Callable = subprocess.run,
         identity_checker: Callable[[Path, HelperIdentity], bool] = _check_code_identity,
+        deployment_path_checker: Callable[[Path], bool] | None = None,
         platform: str | None = None,
     ) -> None:
         self.executable = Path(executable).expanduser().absolute() if executable is not None else None
         self.identity = identity
         self.runner = runner
         self.identity_checker = identity_checker
+        self.deployment_path_checker = deployment_path_checker or _root_protected_deployment_path
         self.platform = sys.platform if platform is None else platform
 
     def verify(self, public_key: bytes, message: bytes, signature: bytes) -> bool:
@@ -229,7 +232,13 @@ class MacOSSignatureVerifier:
             raise NativeAuthorityError(NativeErrorCode.HELPER_UNAVAILABLE, "native helper is unavailable")
         if self.identity is None:
             raise NativeAuthorityError(NativeErrorCode.HELPER_IDENTITY_UNCONFIGURED, "native helper identity is not pinned")
-        if not self.identity_checker(self.executable, self.identity):
+        try:
+            executable = self.executable.resolve(strict=True)
+        except OSError as exc:
+            raise NativeAuthorityError(NativeErrorCode.HELPER_UNAVAILABLE, "native helper is unavailable") from exc
+        if not self.deployment_path_checker(executable):
+            raise NativeAuthorityError(NativeErrorCode.HELPER_IDENTITY_INVALID, "native helper deployment path is writable by an untrusted user")
+        if not self.identity_checker(executable, self.identity):
             raise NativeAuthorityError(NativeErrorCode.HELPER_IDENTITY_INVALID, "native helper code identity is invalid")
         request = {"version": 1, "operation": operation, **fields}
         try:
@@ -240,7 +249,7 @@ class MacOSSignatureVerifier:
             raise NativeAuthorityError(NativeErrorCode.INVALID_INPUT, "native helper request exceeded the bound")
         try:
             completed = self.runner(
-                [str(self.executable)],
+                [str(executable)],
                 input=request_bytes,
                 capture_output=True,
                 timeout=10.0,
@@ -291,6 +300,21 @@ class MacOSSignatureVerifier:
 
 def _b64(value: bytes) -> str:
     return base64.b64encode(value).decode("ascii")
+
+
+def _root_protected_deployment_path(path: Path) -> bool:
+    """Require a root-owned path chain to prevent unprivileged check/launch replacement."""
+    try:
+        current = path
+        while True:
+            metadata = current.lstat()
+            if stat.S_ISLNK(metadata.st_mode) or metadata.st_uid != 0 or metadata.st_mode & (stat.S_IWGRP | stat.S_IWOTH):
+                return False
+            if current.parent == current:
+                return True
+            current = current.parent
+    except OSError:
+        return False
 
 
 def _load_unique_json(value: bytes) -> object:
