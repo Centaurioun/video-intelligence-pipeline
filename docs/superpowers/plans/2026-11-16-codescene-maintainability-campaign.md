@@ -95,6 +95,8 @@
 
 - [x] Integrate accepted source commits after exact-base, ownership, contract, test and review checks.
 - [x] Run integrated source/test union: 298 passed; preflight/render union: 48 passed.
-- [ ] Run workspace verifier and final secret scan; then observe available CI/CodeScene PR delta without threshold changes or another full scan.
+- [x] Run workspace verifier, `gitleaks`, and diff hygiene on source head `4c19d65bd9f5a21b28aea2ee0e10cb64c3dc2422`.
+- [x] Observe PR #285 at that exact source head: eight Python-version CI jobs passed; canonical-history regression was skipped; CodeScene delta 8441241 passed all six gates. No full scan or threshold change.
+- [ ] Recheck final report-only PR head after pushing documentation evidence updates.
 - [x] Produce this consolidated report with all 16 dispositions, six cycles, evidence, package SHAs, blockers and recommendation.
 - [ ] Fetch and compare execution branch and `origin/main`; preserve the campaign branch and do not merge canonical `main`.

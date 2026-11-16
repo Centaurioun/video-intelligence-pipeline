@@ -4,7 +4,7 @@ goal_id: codex-goal-20261116-codescene-maintainability
 status: ACTIVE
 base_sha: 96e14fd69ce464f7fd621bea3d46556f0f09568b
 integration_branch: codex/codescene-maintainability-campaign-20261116
-integration_head: 8dab95680dcf64a59f35279457e8458effc89b1b
+integration_head: 4c19d65bd9f5a21b28aea2ee0e10cb64c3dc2422
 integration_worktree: /Users/yusuf/.codex/worktrees/codescene-campaign/video-intelligence-pipeline
 canonical_main_sync:
   origin_main: 96e14fd69ce464f7fd621bea3d46556f0f09568b
@@ -70,8 +70,9 @@ lanes:
     analysis_status: EXTRACTION_JUSTIFIED_NO_FILES_CHANGED
     base_sha: 340e49b66293b99e41cc55affb94e28d20632b0c
     candidate_sha: 8dab95680dcf64a59f35279457e8458effc89b1b
-    candidate: "Extract semantic retrieval segment; preserve authorization-before-probe, probe-to-snapshot identity, mutation checks, retrieval refusal codes, temporal contracts and publication flow."
-    baseline_and_candidate: "186 passed each across five suites"
+    candidate: "Extract retrieval; split semantic-space/generation validation to keep both helpers below CodeScene complexity; correct the CheckedLocalSemanticRuntime annotation with a get_type_hints regression test."
+    baseline_and_initial_candidate: "186 passed each across five suites"
+    final_focused_candidate: "187 unique passed across five suites; command output 188 because the new direct regression test was explicitly selected and also included in its whole test file."
     chronological_red: NOT_OBSERVED
     independent_review:
       thread_id: 01a1e2d0-ae99-7523-b9e0-64b4b518b767
@@ -92,7 +93,7 @@ lanes:
     tests/vip_fvs/integration/test_real_source_prepare.py: NO_CHANGE_JUSTIFIED
     tests/scripts/test_render_remaining_work_launch_pack.py: NO_CHANGE_JUSTIFIED
     tests/vip_fvs/integration/test_product_index_query.py: BLOCKED_PR_215
-    tests/vip_fvs/unit/test_real_source_service.py: NO_CHANGE_JUSTIFIED
+    tests/vip_fvs/unit/test_real_source_service.py: IMPROVED_AND_VERIFIED
     src/vip_fvs/bounded_admission.py: NO_CHANGE_JUSTIFIED
   atlas_launch_verification:
     status: ATLAS_BLOCKED_BY_PR_227_PREFLIGHT_NO_CHANGE_JUSTIFIED
@@ -123,16 +124,41 @@ verification:
   focused_source_snapshot_baseline: PASS
   focused_temporal_authority_baseline: PASS
   focused_source_snapshot_safety_baseline: PASS
-  broader_campaign_verification: "298 passed: integrated snapshot/temporal + real-source union"
+  broader_campaign_verification: "347 passed: integrated snapshot/temporal, real-source, preflight and render-pack union"
   launch_pack_verification: "48 passed: preflight + launch-pack render suites"
   independent_review: "BOTH_SOURCE_CANDIDATES_ACCEPTED_NO_BLOCKING_FINDINGS"
-  github_ci: NOT_OBSERVED_PENDING_CAMPAIGN_PR
-  codescene_candidate_checks: NOT_OBSERVED_PENDING_CAMPAIGN_PR
-  secret_audit: "PASS: gitleaks scanned 7 campaign commits, no leaks found"
-  workspace_verifier: "PASS at 438b9ff1d546fb9bf7098de456330f61e7fd1bfb; one external reference integrity check SKIPPED/NOT_OBSERVED"
+  github_ci: "PASS: 8 Python 3.11/3.14 jobs; 1 canonical-history job SKIPPED"
+  codescene_candidate_checks: "PASS: delta 8441241, 6 of 6 gates; source_snapshot 1.29 -> 1.30, real_source_service 3.46 -> 3.57"
+  secret_audit: "PASS at 4c19d65: gitleaks scanned 11 campaign commits, no leaks found"
+  workspace_verifier: "PASS at 4c19d65; one external reference integrity check SKIPPED/NOT_OBSERVED"
   final_report: docs/audits/2026-11-16-codescene-maintainability-campaign-report.md
   overall_outcome: PARTIAL
   recommendation: PARTIAL_READY_WITH_BLOCKED_PACKETS
+  final_source_head: 4c19d65bd9f5a21b28aea2ee0e10cb64c3dc2422
+  final_integrated_test_union: "347 passed across six snapshot/temporal, four real-source, and two preflight/render files"
+  real_source_annotation_red_green:
+    red: "NameError: name 'RealSourceRuntime' is not defined from typing.get_type_hints"
+    green: "annotation resolves to imported CheckedLocalSemanticRuntime; direct test plus focused suites passed"
+  codescene_delta_history:
+    - scan: 8441170
+      outcome: QUALITY_GATE_FAILED
+      finding: "New snapshot helper had Excess Number of Function Arguments and Complex Method; real-source helper had Complex Method."
+    - scan: 8441201
+      outcome: QUALITY_GATE_FAILED
+      finding: "Snapshot findings cleared; real-source helper remained Complex Method."
+    - scan: 8441241
+      head_sha: 4c19d65bd9f5a21b28aea2ee0e10cb64c3dc2422
+      outcome: QUALITY_GATE_PASSED
+      gates_passed: 6
+      code_health_delta:
+        source_snapshot.py: "1.29 -> 1.30"
+        real_source_service.py: "3.46 -> 3.57"
+  github_actions:
+    head_sha: 4c19d65bd9f5a21b28aea2ee0e10cb64c3dc2422
+    successful_jobs: 8
+    skipped_jobs: 1
+    skipped_job: "Canonical history / Python matrix; canonical-history workflow did not run for this PR context."
+  final_report_status: EVIDENCE_COMPLETE_PENDING_REPORT_METADATA_COMMIT
 owner_boundaries:
   canonical_main_merge: NOT_AUTHORIZED
   protected_media_model_provider_operations: NOT_AUTHORIZED
