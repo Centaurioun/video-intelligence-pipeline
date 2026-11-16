@@ -1,0 +1,44 @@
+{
+  "schema_version": "goal-lane-state.v1",
+  "goal_id": "codescene-maintainability-20261116",
+  "lane_id": "SNAPSHOT / write-01",
+  "status": "READY_FOR_PARENT_DISPOSITION",
+  "base_sha": "5fadceca8c0acd7703181efb17069d01fbbe35e3",
+  "requested_model": "gpt-6-luna",
+  "requested_reasoning": "medium",
+  "effective_model_identity": "NOT_EXPOSED_BY_RUNTIME",
+  "branch": "codex/codescene-snapshot-20261116",
+  "worktree": "/Users/yusuf/.codex/worktrees/e985/video-intelligence-pipeline",
+  "write_paths": [
+    "src/vip_fvs/source_snapshot.py",
+    ".orchestration/goals/codescene-maintainability-20261116/lanes/snapshot_temporal.json"
+  ],
+  "disposition": "IMPROVED_AND_VERIFIED",
+  "change": "Extracted bounded byte copy, quota-in-loop checks, digest and count, final source identity/size check, and expected-digest verification into _copy_verified_source; capture publication flow and public interface remain in place.",
+  "chronological_red": "NOT_OBSERVED",
+  "baseline": {
+    "test_files": [
+      "tests/vip_fvs/unit/test_source_snapshot.py",
+      "tests/vip_fvs/unit/test_real_source_temporal_authority.py",
+      "tests/vip_fvs/unit/test_source_snapshot_temporal_v2.py",
+      "tests/vip_fvs/adversarial/test_source_snapshot_temporal_safety.py",
+      "tests/vip_fvs/adversarial/test_temporal_vfr_basis_divergence.py",
+      "tests/vip_fvs/integration/test_source_snapshot_temporal_authority_successor.py"
+    ],
+    "result": "247 passed"
+  },
+  "candidate_verification": {
+    "test_files": [
+      "tests/vip_fvs/unit/test_source_snapshot.py",
+      "tests/vip_fvs/unit/test_real_source_temporal_authority.py",
+      "tests/vip_fvs/unit/test_source_snapshot_temporal_v2.py",
+      "tests/vip_fvs/adversarial/test_source_snapshot_temporal_safety.py",
+      "tests/vip_fvs/adversarial/test_temporal_vfr_basis_divergence.py",
+      "tests/vip_fvs/integration/test_source_snapshot_temporal_authority_successor.py"
+    ],
+    "result": "247 passed",
+    "git_diff_check": "PASS"
+  },
+  "contract_deltas": [],
+  "open_problem_ids": []
+}

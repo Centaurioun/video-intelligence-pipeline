@@ -282,6 +282,36 @@ def _write_all(fd: int, data: bytes) -> None:
         view = view[written:]
 
 
+def _copy_verified_source(
+    source_fd: int,
+    out_fd: int,
+    *,
+    opened: os.stat_result,
+    expected_sha256: str,
+    max_source_bytes: int,
+    retained_before: int,
+    max_store_bytes: int,
+) -> tuple[int, str]:
+    digest = hashlib.sha256()
+    count = 0
+    while True:
+        block = os.read(source_fd, 1024 * 1024)
+        if not block:
+            break
+        count += len(block)
+        if count > max_source_bytes or retained_before + count > max_store_bytes:
+            raise _error("SOURCE_QUOTA_EXCEEDED" if count > max_source_bytes else "STORE_QUOTA_EXCEEDED")
+        digest.update(block)
+        _write_all(out_fd, block)
+    final_source = os.fstat(source_fd)
+    if (final_source.st_dev, final_source.st_ino, final_source.st_size) != (opened.st_dev, opened.st_ino, count):
+        raise _error("SOURCE_CHANGED_DURING_CAPTURE")
+    snapshot_sha256 = digest.hexdigest()
+    if snapshot_sha256 != expected_sha256:
+        raise _error("SOURCE_DIGEST_MISMATCH")
+    return count, snapshot_sha256
+
+
 def _fsync_dir(path: Path) -> None:
     flags = os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_NOFOLLOW", 0)
     fd = os.open(path, flags)
@@ -502,22 +532,15 @@ class SourceSnapshotStore:
                     os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0),
                     0o600,
                 )
-                digest = hashlib.sha256()
-                count = 0
-                while True:
-                    block = os.read(source_fd, 1024 * 1024)
-                    if not block:
-                        break
-                    count += len(block)
-                    if count > self.max_source_bytes or retained_before + count > self.max_store_bytes:
-                        raise _error("SOURCE_QUOTA_EXCEEDED" if count > self.max_source_bytes else "STORE_QUOTA_EXCEEDED")
-                    digest.update(block)
-                    _write_all(out_fd, block)
-                final_source = os.fstat(source_fd)
-                if (final_source.st_dev, final_source.st_ino, final_source.st_size) != (opened.st_dev, opened.st_ino, count):
-                    raise _error("SOURCE_CHANGED_DURING_CAPTURE")
-                if digest.hexdigest() != expected_sha256:
-                    raise _error("SOURCE_DIGEST_MISMATCH")
+                count, snapshot_sha256 = _copy_verified_source(
+                    source_fd,
+                    out_fd,
+                    opened=opened,
+                    expected_sha256=expected_sha256,
+                    max_source_bytes=self.max_source_bytes,
+                    retained_before=retained_before,
+                    max_store_bytes=self.max_store_bytes,
+                )
                 os.fchmod(out_fd, 0o400)
                 os.fsync(out_fd)
                 manifest = {
@@ -526,7 +549,7 @@ class SourceSnapshotStore:
                     "source_locator": str(source),
                     "source_revision_id": source_revision_id,
                     "authorization_id": authorization_id,
-                    "snapshot_sha256": digest.hexdigest(),
+                    "snapshot_sha256": snapshot_sha256,
                     "source_byte_count": count,
                     "max_source_bytes": self.max_source_bytes,
                     "max_store_bytes": self.max_store_bytes,
@@ -558,7 +581,7 @@ class SourceSnapshotStore:
                     source_locator=str(source),
                     snapshot_path=snapshot_dir / snapshot_name,
                     manifest_path=snapshot_dir / "manifest.json",
-                    sha256=digest.hexdigest(),
+                    sha256=snapshot_sha256,
                     byte_count=count,
                     authorization_id=authorization_id,
                     source_revision_id=source_revision_id,
