@@ -38,13 +38,13 @@
 
 **Interfaces:** Keep `SourceSnapshotStore.capture`, temporal binding, and evidence verification signatures and serialized artifacts unchanged.
 
-- [ ] Confirm clean task branch at the exact base and record current file ownership.
-- [ ] Record the baseline suite outputs already observed: `test_source_snapshot.py` (13 passed) and `test_real_source_temporal_authority.py` (135 passed); run the remaining named suites before editing.
-- [ ] Choose a responsibility extraction only if it reduces `capture`’s mixed validation/copy/publication work without moving complexity into an equally large helper.
-- [ ] For structural-only work, record why a behavioral RED is not legitimate; preserve the exact existing characterization and adversarial tests.
-- [ ] Implement the smallest extraction; do not alter ordering, refusal text, bytes, quotas, cleanup, locking, or publication.
-- [ ] Run all six named test files, then `git diff --check` and exact source/diff review.
-- [ ] Hand off exact base/head/tree, paths, commands/results, and open issues for parent adjudication.
+- [x] Confirm clean task branch at the exact base and record current file ownership.
+- [x] Record baseline and candidate results for all six suites (247 passed each).
+- [x] Extract only the verified copy/check sequence; publication stayed in `capture`.
+- [x] Record chronological RED as `NOT_OBSERVED` for this pure structural change.
+- [x] Preserve ordering, refusal text, bytes, quotas, cleanup, locking, and publication.
+- [x] Run all six named test files, `git diff --check`, and independent exact-diff review.
+- [x] Parent verified and integrated exact commit `747442bdebb9256f7b2e53d1c444cc28f2aad89f`.
 
 ### Task 2: Real-source preparation
 
@@ -54,13 +54,12 @@
 
 **Interfaces:** Keep `RealSourceRequest`, `prepare_real_source`, result/refusal types, artifact schema, and callers unchanged.
 
-- [ ] Start only after Task 1 confirms no snapshot contract delta; otherwise mark the candidate stale and reconcile before proceeding.
-- [ ] Record baseline results for the five named suites before editing.
-- [ ] Identify one cohesive responsibility boundary inside `prepare_real_source` or its validation helpers; do not move authorization past source/model access.
-- [ ] Add or strengthen a discriminating test before any behavior change. For pure extraction, document why RED is inapplicable and use existing negative-path assertions as characterization.
-- [ ] Implement the smallest behavior-preserving extraction.
-- [ ] Run all five named suites, then `git diff --check` and inspect refusal order and serialized outputs.
-- [ ] Hand off exact commit/tree and evidence for parent review and integration.
+- [x] Start after Task 1 confirmed no snapshot contract delta; lane base included Task 1.
+- [x] Record exact-base baseline for the five suites (186 passed).
+- [x] Extract retrieval-specific checks while leaving authorization, probe/snapshot binding, pre-check, refinement and publication in the caller.
+- [x] Record chronological RED as `NOT_OBSERVED`; existing negative-path tests characterize this pure extraction.
+- [x] Run all five named suites on baseline and candidate (186 passed each), `git diff --check`, and inspect refusal/evidence ordering.
+- [x] Independent review accepted; parent verified and integrated exact commit `8dab95680dcf64a59f35279457e8458effc89b1b`.
 
 ### Task 3: Atlas and launch verification
 
@@ -68,18 +67,18 @@
 
 **Interfaces:** Preserve verifier exit codes, findings, manifest/digest rules, launch/refusal behavior, and event identity semantics.
 
-- [ ] Keep the atlas verifier and `tests/scripts/test_verify_remaining_work_atlas.py` read-only while PR #227 is open on the test path.
-- [ ] Analyze `packet_preflight` and `workspace_preflight`; record whether complexity reflects distinct safety checks or separable responsibility.
-- [ ] Implement preflight changes only if a small responsibility split is justified and all tests are exclusively owned.
-- [ ] Treat `validate_canonical_history_manifest.py` as no change unless a specific maintenance benefit is demonstrated.
-- [ ] Run all available, non-conflicted test suites at exact candidate SHA; retain blocked findings for PR #227 paths.
+- [x] Keep the atlas verifier and paired test read-only while PR #227 owns the test path; both are `BLOCKED`.
+- [x] Analyze `packet_preflight` and `workspace_preflight`; no safe reduction was demonstrated.
+- [x] Make no preflight change; 35 focused baseline tests and 48 integrated preflight/render-pack tests passed.
+- [x] Retain `validate_canonical_history_manifest.py` as `NO_CHANGE_JUSTIFIED`; no specific safe benefit was demonstrated.
+- [x] Run available non-conflicted preflight/render tests; retain the exact ownership blocker for the atlas pair.
 
 ### Task 4: CLI and coordination
 
 **Files:** `src/vip_fvs/cli.py`, `src/vip_fvs/coordinator.py`, `tests/vip_fvs/integration/test_product_index_query.py`.
 
-- [ ] Do not edit, stage, or transplant these overlapping paths while PR #215 is open.
-- [ ] Record `BLOCKED` unless an explicit ownership reconciliation changes the exact live PR/path state.
+- [x] Do not edit, stage, or transplant these overlapping paths while PR #215 is open.
+- [x] Record all three paths `BLOCKED` pending ownership reconciliation.
 
 ### Task 5: Gate-0 execution
 
@@ -87,15 +86,15 @@
 
 **Interfaces:** Keep Gate-0 stage inputs, return values, refusal behavior, human-gold evidence, and Gate policy unchanged.
 
-- [ ] Discover the exact owning tests and establish their clean baseline.
-- [ ] Determine whether `_stage_evaluate` contains a cohesive extraction that improves responsibility boundaries.
-- [ ] Make no change if the benefit is merely a score or would alter Gate/evidence policy.
+- [x] Discover the focused owning unit/integration tests (not run in the read-only analysis lane).
+- [x] Determine `_stage_evaluate`'s plausible splits cross ordered fail-closed checks without a demonstrated complexity reduction.
+- [x] Make no Gate-0 change; record `NO_CHANGE_JUSTIFIED` and no Gate promotion.
 - [ ] If a pure structural change is justified, preserve characterization/negative tests, run the owning suite and related Gate-0 regressions, and record the absence of a behavioral RED honestly.
 
 ### Task 6: Integrated candidate and handoff
 
-- [ ] Integrate only accepted package commits into the campaign branch after base, path ownership, contract deltas, tests, and review are independently verified.
-- [ ] Run the union of relevant package regression suites on the exact integrated SHA.
-- [ ] Run repository diff hygiene and applicable secret checks; observe available CI and CodeScene PR-delta outcomes without threshold changes or duplicate paid scans.
-- [ ] Produce the required consolidated report with all 16 file dispositions, six DMAIC cycles, evidence/limitations, packages/SHAs, unresolved blockers, and one integration recommendation.
+- [x] Integrate accepted source commits after exact-base, ownership, contract, test and review checks.
+- [x] Run integrated source/test union: 298 passed; preflight/render union: 48 passed.
+- [ ] Run workspace verifier and final secret scan; then observe available CI/CodeScene PR delta without threshold changes or another full scan.
+- [x] Produce this consolidated report with all 16 dispositions, six cycles, evidence, package SHAs, blockers and recommendation.
 - [ ] Fetch and compare execution branch and `origin/main`; preserve the campaign branch and do not merge canonical `main`.

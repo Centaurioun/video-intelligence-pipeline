@@ -4,7 +4,7 @@ goal_id: codex-goal-20261116-codescene-maintainability
 status: ACTIVE
 base_sha: 96e14fd69ce464f7fd621bea3d46556f0f09568b
 integration_branch: codex/codescene-maintainability-campaign-20261116
-integration_head: 747442bdebb9256f7b2e53d1c444cc28f2aad89f
+integration_head: 8dab95680dcf64a59f35279457e8458effc89b1b
 integration_worktree: /Users/yusuf/.codex/worktrees/codescene-campaign/video-intelligence-pipeline
 canonical_main_sync:
   origin_main: 96e14fd69ce464f7fd621bea3d46556f0f09568b
@@ -65,11 +65,35 @@ lanes:
   real_source_preparation_baseline:
     selected_unit_integration_adversarial_suites: "51 passed"
   real_source_preparation:
-    status: READY_FOR_WRITE_LANE_REBIND_AFTER_snapshot_temporal
+    status: IMPROVED_AND_VERIFIED
     analysis_thread: 01a1e2c8-d19f-73e0-9fe5-c322fed1d4c6
     analysis_status: EXTRACTION_JUSTIFIED_NO_FILES_CHANGED
-    prior_analysis_base: 5fadceca8c0acd7703181efb17069d01fbbe35e3
+    base_sha: 340e49b66293b99e41cc55affb94e28d20632b0c
+    candidate_sha: 8dab95680dcf64a59f35279457e8458effc89b1b
     candidate: "Extract semantic retrieval segment; preserve authorization-before-probe, probe-to-snapshot identity, mutation checks, retrieval refusal codes, temporal contracts and publication flow."
+    baseline_and_candidate: "186 passed each across five suites"
+    chronological_red: NOT_OBSERVED
+    independent_review:
+      thread_id: 01a1e2d0-ae99-7523-b9e0-64b4b518b767
+      disposition: ACCEPT
+      findings: NONE_BLOCKING
+  portfolio_dispositions:
+    src/vip_fvs/source_snapshot.py: IMPROVED_AND_VERIFIED
+    src/vip_fvs/real_source_service.py: IMPROVED_AND_VERIFIED
+    src/vip_fvs/cli.py: BLOCKED_PR_215
+    src/vip_fvs/coordinator.py: BLOCKED_PR_215
+    src/gate0/execution.py: NO_CHANGE_JUSTIFIED
+    scripts/verify-remaining-work-atlas.py: BLOCKED_PR_227
+    scripts/preflight-remaining-work-launch.py: NO_CHANGE_JUSTIFIED
+    scripts/validate_canonical_history_manifest.py: NO_CHANGE_JUSTIFIED
+    tests/vip_fvs/unit/test_real_source_temporal_authority.py: NO_CHANGE_JUSTIFIED
+    tests/scripts/test_verify_remaining_work_atlas.py: BLOCKED_PR_227
+    tests/scripts/test_preflight_remaining_work_launch.py: NO_CHANGE_JUSTIFIED
+    tests/vip_fvs/integration/test_real_source_prepare.py: NO_CHANGE_JUSTIFIED
+    tests/scripts/test_render_remaining_work_launch_pack.py: NO_CHANGE_JUSTIFIED
+    tests/vip_fvs/integration/test_product_index_query.py: BLOCKED_PR_215
+    tests/vip_fvs/unit/test_real_source_service.py: NO_CHANGE_JUSTIFIED
+    src/vip_fvs/bounded_admission.py: NO_CHANGE_JUSTIFIED
   atlas_launch_verification:
     status: ATLAS_BLOCKED_BY_PR_227_PREFLIGHT_NO_CHANGE_JUSTIFIED
     preflight_baseline_tests: "35 passed"
@@ -99,11 +123,16 @@ verification:
   focused_source_snapshot_baseline: PASS
   focused_temporal_authority_baseline: PASS
   focused_source_snapshot_safety_baseline: PASS
-  broader_campaign_verification: NOT_RUN
-  independent_review: SNAPSHOT_ACCEPTED_NO_BLOCKING_FINDINGS
-  github_ci: NOT_OBSERVED
-  codescene_candidate_checks: NOT_OBSERVED
-  secret_audit: NOT_RUN
+  broader_campaign_verification: "298 passed: integrated snapshot/temporal + real-source union"
+  launch_pack_verification: "48 passed: preflight + launch-pack render suites"
+  independent_review: "BOTH_SOURCE_CANDIDATES_ACCEPTED_NO_BLOCKING_FINDINGS"
+  github_ci: NOT_OBSERVED_PENDING_CAMPAIGN_PR
+  codescene_candidate_checks: NOT_OBSERVED_PENDING_CAMPAIGN_PR
+  secret_audit: PENDING_BEFORE_PUSH
+  workspace_verifier: PENDING_BEFORE_PUSH
+  final_report: docs/audits/2026-11-16-codescene-maintainability-campaign-report.md
+  overall_outcome: PARTIAL
+  recommendation: PARTIAL_READY_WITH_BLOCKED_PACKETS
 owner_boundaries:
   canonical_main_merge: NOT_AUTHORIZED
   protected_media_model_provider_operations: NOT_AUTHORIZED
