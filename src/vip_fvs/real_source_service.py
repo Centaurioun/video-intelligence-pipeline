@@ -513,6 +513,17 @@ def _canonical_refinement_bytes(record: Mapping[str, Any]) -> bytes:
         raise _refuse(f"AUTHORITATIVE_REFINEMENT_NOT_SERIALIZABLE:{type(exc).__name__}") from exc
 
 
+def _validate_real_source_retrieval(
+    retrieved: Any, runtime: "RealSourceRuntime",
+) -> tuple[Any, tuple[Any, ...]]:
+    if _value(retrieved, "space_id", None) != semantic_space_id(runtime.semantic_space):
+        raise _refuse("RETRIEVAL_SEMANTIC_SPACE_ID_MISMATCH")
+    generation_id = _value(retrieved, "generation_id", None)
+    if not isinstance(generation_id, str) or not generation_id.strip():
+        raise _refuse("RETRIEVAL_GENERATION_ID_INVALID")
+    return retrieved, tuple(retrieved.hits)
+
+
 def _retrieve_real_source_hits(
     request: RealSourceRequest, probe: RealSourceProbeBinding,
 ) -> tuple[Any, tuple[Any, ...]]:
@@ -523,13 +534,7 @@ def _retrieve_real_source_hits(
             probe, request.query, request.index_root, runtime=request.runtime,
             top_k=request.top_k, invocation_ref=f"fvs:real:{request.attempt_id}",
         )
-        retrieved_space_id = _value(retrieved, "space_id", None)
-        if retrieved_space_id != semantic_space_id(request.runtime.semantic_space):
-            raise _refuse("RETRIEVAL_SEMANTIC_SPACE_ID_MISMATCH")
-        retrieved_generation_id = _value(retrieved, "generation_id", None)
-        if not isinstance(retrieved_generation_id, str) or not retrieved_generation_id.strip():
-            raise _refuse("RETRIEVAL_GENERATION_ID_INVALID")
-        hits = tuple(retrieved.hits)
+        retrieved, hits = _validate_real_source_retrieval(retrieved, request.runtime)
     except RealSourcePreparationRefusal:
         raise
     except (OSError, ValueError, RuntimeError) as exc:
