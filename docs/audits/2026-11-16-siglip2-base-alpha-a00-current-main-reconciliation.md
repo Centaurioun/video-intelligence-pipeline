@@ -1,8 +1,8 @@
 # A00 — SigLIP2 Base alpha: current-main capability, evidence and authority reconciliation
 
-**Date:** 2026-11-16  
-**Exact readback anchor:** `main@c40a9336b86b70330fcda317155daa8f6b94dc4a`  
-**Status:** `A00_READ_ONLY_RECONCILIATION` / `ALPHA_NOT_ACCEPTED` / `MODEL_ASSETS_NOT_OBSERVED` / `NO_EXECUTION_GRANT`  
+**Date:** 2026-11-16
+**Exact readback anchor:** `main@c40a9336b86b70330fcda317155daa8f6b94dc4a`
+**Status:** `A00_READ_ONLY_RECONCILIATION` / `ALPHA_NOT_ACCEPTED` / `MODEL_ASSETS_NOT_OBSERVED` / `NO_EXECUTION_GRANT`
 **Scope:** Owner requested the next evidence-backed alpha work item after merge of RS-01 PR #288, without reviving legacy PRs #215/#227 or performing speculative CodeScene refactoring. No source code, model files, archive data or Git main were changed by this assessment.
 
 ## 1. Governing decision
