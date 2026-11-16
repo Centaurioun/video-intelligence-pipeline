@@ -1,9 +1,9 @@
 # Video Intelligence Pipeline — ChatGPT Continuity Handoff after RS-01 and A00
 
-**Date:** 2026-11-16, Europe/Istanbul. **Purpose:** resume a new ChatGPT conversation after the prior chat hit its length limit, without requiring the Owner to recount completed work or reversing prior decisions.  
-**Repository:** https://github.com/Centaurioun/video-intelligence-pipeline (**PRIVATE**).  
-**GitHub-verified canonical main at preparation:** `c40a9336b86b70330fcda317155daa8f6b94dc4a` (PR #288 merge). **This is an immutable historical anchor, not a promise of future latest main.**  
-**Status:** CONTINUITY_ONLY — this document grants no new implementation, archive, model, export, Gate, production, key-enrollment, code-policy or merge authority.  
+**Date:** 2026-11-16, Europe/Istanbul. **Purpose:** resume a new ChatGPT conversation after the prior chat hit its length limit, without requiring the Owner to recount completed work or reversing prior decisions.
+**Repository:** https://github.com/Centaurioun/video-intelligence-pipeline (**PRIVATE**).
+**GitHub-verified canonical main at preparation:** `c40a9336b86b70330fcda317155daa8f6b94dc4a` (PR #288 merge). **This is an immutable historical anchor, not a promise of future latest main.**
+**Status:** CONTINUITY_ONLY — this document grants no new implementation, archive, model, export, Gate, production, key-enrollment, code-policy or merge authority.
 **Prior handoff:** [2026-11-15 post-alpha/VDF continuity](https://github.com/Centaurioun/video-intelligence-pipeline/blob/9de062a22b84b0085cdd37f8acf52b0b77346a74/docs/project/2026-11-15_CHATGPT_HANDOFF_POST_ALPHA_VDF_CONTINUITY.md), historical and superseded where actual repository state changed.
 
 > **Critical nuance:** The Owner already accepted an authentic **single-video SigLIP2 Base alpha on a specific Mac-tested code SHA** (`addb7aa…`). Its code was later forward-ported into main, but no **fresh authentic model + video end-to-end acceptance receipt on current main** has been established. Preserve both facts simultaneously. Synthetic GitHub CI and CodeScene are not evidence of a new real-model acceptance.
