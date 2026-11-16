@@ -573,3 +573,63 @@ def test_service_rejects_retrieval_space_mismatch(tmp_path, monkeypatch):
     )
     with pytest.raises(RealSourcePreparationRefusal, match="RETRIEVAL_SEMANTIC_SPACE_ID_MISMATCH"):
         prepare_real_source(request)
+
+
+def _authoritative_scope_fixture():
+    """Synthetic, in-memory evidence only: no source read, model, or adapter."""
+    from types import SimpleNamespace
+
+    probe = SimpleNamespace(
+        source_revision_id="rev-synthetic-1",
+        selected_stream_index=0,
+        source_sha256="a" * 64,
+        timebase_num=1,
+        timebase_den=1000,
+    )
+    measured = {
+        "evidence_class": "MEASURED",
+        "source_revision_id": probe.source_revision_id,
+        "stream_index": probe.selected_stream_index,
+        "source_content_digest": probe.source_sha256,
+        "start_ticks": 40,
+        "end_ticks": 80,
+        "time_base": {"num": 1, "den": 1000},
+    }
+    return measured, probe, {"start": 40, "end": 80}
+
+
+def test_verified_authoritative_refinement_scope_valid_measured_record():
+    from vip_fvs import real_source_service as service
+
+    measured, probe, interval = _authoritative_scope_fixture()
+    assert service._verified_authoritative_refinement_scope(
+        measured, probe, interval
+    ) == ("MEASURED", {"num": 1, "den": 1000})
+
+
+@pytest.mark.parametrize(
+    ("changes", "expected_refusal"),
+    [
+        ({"evidence_class": "MATCHED"}, "AUTHORITATIVE_REFINEMENT_EVIDENCE_CLASS_MISMATCH"),
+        ({"evidence_class": type("StrSubclass", (str,), {})("MEASURED")}, "AUTHORITATIVE_REFINEMENT_EVIDENCE_CLASS_MISMATCH"),
+        ({"source_revision_id": "foreign-revision"}, "AUTHORITATIVE_REFINEMENT_SOURCE_SCOPE_MISMATCH"),
+        ({"stream_index": True}, "AUTHORITATIVE_REFINEMENT_SOURCE_SCOPE_MISMATCH"),
+        ({"source_content_digest": "f" * 64}, "AUTHORITATIVE_REFINEMENT_SOURCE_DIGEST_MISMATCH"),
+        ({"start_ticks": True}, "AUTHORITATIVE_REFINEMENT_INTERVAL_MISMATCH"),
+        ({"end_ticks": 81}, "AUTHORITATIVE_REFINEMENT_INTERVAL_MISMATCH"),
+        ({"time_base": None}, "AUTHORITATIVE_REFINEMENT_TIMEBASE_NOT_MEASURED"),
+        ({"time_base": {"num": 1, "den": 1000, "extra": 1}}, "AUTHORITATIVE_REFINEMENT_TIMEBASE_NOT_MEASURED"),
+        ({"time_base": {"num": True, "den": 1000}}, "AUTHORITATIVE_REFINEMENT_TIMEBASE_NOT_MEASURED"),
+        ({"time_base": {"num": 1, "den": 900}}, "AUTHORITATIVE_REFINEMENT_TIMEBASE_MISMATCH"),
+        ({"evidence_class": "MATCHED", "stream_index": True}, "AUTHORITATIVE_REFINEMENT_EVIDENCE_CLASS_MISMATCH"),
+    ],
+)
+def test_verified_authoritative_refinement_scope_rejects_invalid_fields(
+    changes, expected_refusal
+):
+    from vip_fvs import real_source_service as service
+
+    measured, probe, interval = _authoritative_scope_fixture()
+    measured.update(changes)
+    with pytest.raises(RealSourcePreparationRefusal, match=f"^{expected_refusal}$"):
+        service._verified_authoritative_refinement_scope(measured, probe, interval)
