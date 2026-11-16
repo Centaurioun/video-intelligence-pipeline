@@ -1,0 +1,73 @@
+schema_version: 1
+run_id: codescene-maintainability-20261116
+goal_id: codex-goal-20261116-codescene-maintainability
+status: ACTIVE
+base_sha: 96e14fd69ce464f7fd621bea3d46556f0f09568b
+integration_branch: codex/codescene-maintainability-campaign-20261116
+integration_head: 279b4474d84bcdfa2c25600b7d705324cf948bc9
+integration_worktree: /Users/yusuf/.codex/worktrees/codescene-campaign/video-intelligence-pipeline
+canonical_main_sync:
+  origin_main: 96e14fd69ce464f7fd621bea3d46556f0f09568b
+  local_main: 96e14fd69ce464f7fd621bea3d46556f0f09568b
+  disposition: EQUAL_AFTER_SAFE_FAST_FORWARD
+original_checkout:
+  branch: integration/h3-a07-verified-adoption-20261005
+  head: 98ce26c71cb0776027a3431d18df27bedcb3ffff
+  dirty_path_count: 241
+  disposition: PRESERVED_UNTOUCHED
+execution_branch_remote:
+  upstream: NOT_CONFIGURED
+  remote_head: NOT_OBSERVED
+codescene:
+  baseline_scan_id: 8440649
+  baseline_sha: 96e14fd69ce464f7fd621bea3d46556f0f09568b
+  baseline_date_utc: "2026-11-16T04:19:39Z"
+  scan_source: OWNER_REPORTED_IN_PR_283
+  new_full_scan_started: false
+pull_request_ownership:
+  - pr: 227
+    state: OPEN_DRAFT
+    path: tests/scripts/test_verify_remaining_work_atlas.py
+    disposition: BLOCKED_PENDING_OWNERSHIP_RECONCILIATION
+  - pr: 215
+    state: OPEN_DRAFT
+    paths:
+      - src/vip_fvs/cli.py
+      - src/vip_fvs/coordinator.py
+      - tests/vip_fvs/integration/test_product_index_query.py
+    disposition: BLOCKED_PENDING_OWNERSHIP_RECONCILIATION
+  - pr: 283
+    state: OPEN_DRAFT_DOCUMENTATION_ONLY
+    disposition: PRESERVED_NOT_MODIFIED
+lanes:
+  snapshot_temporal:
+    status: READY
+    branch: NOT_CREATED
+    base_sha: 279b4474d84bcdfa2c25600b7d705324cf948bc9
+    baseline_tests:
+      tests/vip_fvs/unit/test_source_snapshot.py: "13 passed"
+      tests/vip_fvs/unit/test_real_source_temporal_authority.py: "135 passed"
+  real_source_preparation:
+    status: PARKED_ON_snapshot_temporal
+  atlas_launch_verification:
+    status: PARTIAL_BLOCKED_BY_PR_227
+  cli_coordination:
+    status: BLOCKED_BY_PR_215
+  gate0_execution:
+    status: READY_FOR_READ_ONLY_ANALYSIS
+  canonical_history_validator:
+    status: NO_CHANGE_CANDIDATE
+  healthy_control_bounded_admission:
+    status: NO_CHANGE_JUSTIFIED
+verification:
+  focused_source_snapshot_baseline: PASS
+  focused_temporal_authority_baseline: PASS
+  broader_campaign_verification: NOT_RUN
+  independent_review: NOT_RUN
+  github_ci: NOT_OBSERVED
+  codescene_candidate_checks: NOT_OBSERVED
+  secret_audit: NOT_RUN
+owner_boundaries:
+  canonical_main_merge: NOT_AUTHORIZED
+  protected_media_model_provider_operations: NOT_AUTHORIZED
+  gate_promotion: NOT_AUTHORIZED
