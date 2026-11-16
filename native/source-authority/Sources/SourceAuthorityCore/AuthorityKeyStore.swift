@@ -100,21 +100,26 @@ public enum AuthorityKeyStore {
         }
         let context = LAContext()
         context.localizedReason = reason
-        let query: [CFString: Any] = [
+        var item: CFTypeRef?
+        let status = SecItemCopyMatching(privateKeyQuery(keyReference: keyReference, context: context) as CFDictionary, &item)
+        guard status == errSecSuccess else { throw keychainRefusal(status) }
+        guard let item, CFGetTypeID(item) == SecKeyGetTypeID() else { throw AuthorityRefusal.keychainFailure }
+        let key = item as! SecKey
+        try validateSecureEnclaveSigningKey(key)
+        return key
+    }
+
+    private static func privateKeyQuery(keyReference: String, context: LAContext) -> [CFString: Any] {
+        [
             kSecClass: kSecClassKey,
             kSecAttrKeyType: kSecAttrKeyTypeECSECPrimeRandom,
             kSecAttrApplicationTag: Data(keyReference.utf8),
             kSecReturnRef: true,
             kSecUseAuthenticationContext: context,
         ]
-        var item: CFTypeRef?
-        let status = SecItemCopyMatching(query as CFDictionary, &item)
-        guard status == errSecSuccess, let item else {
-            if status == errSecItemNotFound { throw AuthorityRefusal.missingKey }
-            if status == errSecUserCanceled || status == errSecAuthFailed { throw AuthorityRefusal.cancelled }
-            throw AuthorityRefusal.keychainFailure
-        }
-        let key = item as! SecKey
+    }
+
+    private static func validateSecureEnclaveSigningKey(_ key: SecKey) throws {
         guard let attributes = SecKeyCopyAttributes(key) as? [CFString: Any],
               attributes[kSecAttrKeyType] as? String == (kSecAttrKeyTypeECSECPrimeRandom as String),
               (attributes[kSecAttrKeySizeInBits] as? Int) == 256,
@@ -122,7 +127,14 @@ public enum AuthorityKeyStore {
               (attributes[kSecAttrCanSign] as? Bool) == true else {
             throw AuthorityRefusal.secureEnclaveUnavailable
         }
-        return key
+    }
+
+    private static func keychainRefusal(_ status: OSStatus) -> AuthorityRefusal {
+        switch status {
+        case errSecItemNotFound: .missingKey
+        case errSecUserCanceled, errSecAuthFailed: .cancelled
+        default: .keychainFailure
+        }
     }
 
     private static func deleteNewKey(_ keyReference: String) -> Bool {

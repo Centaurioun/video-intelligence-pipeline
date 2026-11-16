@@ -2,17 +2,17 @@ import CryptoKit
 import Foundation
 import Security
 
-public enum AuthorityRefusal: Error, Equatable {
-    case invalidInput
-    case invalidPublicKey
-    case invalidSignatureEncoding
-    case nativeCryptoFailure
-    case unsupportedHost
-    case secureEnclaveUnavailable
-    case missingKey
-    case cancelled
-    case interactionRequired
-    case keychainFailure
+public enum AuthorityRefusal: String, Error, Equatable {
+    case invalidInput = "INVALID_INPUT"
+    case invalidPublicKey = "INVALID_PUBLIC_KEY"
+    case invalidSignatureEncoding = "INVALID_SIGNATURE_ENCODING"
+    case nativeCryptoFailure = "NATIVE_FAILURE"
+    case unsupportedHost = "UNSUPPORTED_HOST"
+    case secureEnclaveUnavailable = "UNSUPPORTED_SECURE_ENCLAVE"
+    case missingKey = "MISSING_KEY"
+    case cancelled = "CANCELLED"
+    case interactionRequired = "INTERACTION_REQUIRED"
+    case keychainFailure = "KEYCHAIN_FAILURE"
 }
 
 public enum AuthorityCrypto {

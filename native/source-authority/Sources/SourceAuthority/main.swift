@@ -65,19 +65,7 @@ private func response(_ object: [String: Any], status: Int32 = 0) -> Never {
 
 private func refusalCode(_ error: Error) -> String {
     if let refusal = error as? Refusal { return refusal.code }
-    switch error as? AuthorityRefusal {
-    case .invalidInput: return "INVALID_INPUT"
-    case .invalidPublicKey: return "INVALID_PUBLIC_KEY"
-    case .invalidSignatureEncoding: return "INVALID_SIGNATURE_ENCODING"
-    case .nativeCryptoFailure: return "NATIVE_FAILURE"
-    case .unsupportedHost: return "UNSUPPORTED_HOST"
-    case .secureEnclaveUnavailable: return "UNSUPPORTED_SECURE_ENCLAVE"
-    case .missingKey: return "MISSING_KEY"
-    case .cancelled: return "CANCELLED"
-    case .interactionRequired: return "INTERACTION_REQUIRED"
-    case .keychainFailure: return "KEYCHAIN_FAILURE"
-    case nil: return "NATIVE_FAILURE"
-    }
+    return (error as? AuthorityRefusal)?.rawValue ?? "NATIVE_FAILURE"
 }
 
 private func run() throws -> [String: Any] {

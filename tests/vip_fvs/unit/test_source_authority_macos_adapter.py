@@ -1,9 +1,9 @@
 from __future__ import annotations
 
 import base64
+from dataclasses import replace
 import hashlib
 import json
-import os
 import shutil
 import subprocess
 import sys
@@ -17,7 +17,8 @@ from vip_fvs.source_authority.macos import (
     NativeAuthorityError,
     NativeErrorCode,
 )
-from vip_fvs.source_authority import macos as macos_module
+from vip_fvs.source_authority import macos_runtime as macos_runtime_module
+from vip_fvs.source_authority.macos_runtime import HelperRuntime
 from vip_fvs.source_authority.contracts import (
     DiscoverMember,
     DiscoverScope,
@@ -51,47 +52,41 @@ class Runner:
         self.calls: list[tuple[list[str], bytes, bool]] = []
         self.returncode = 0
 
-    def __call__(self, argv, *, input, capture_output, timeout, check, shell):
-        self.calls.append((argv, input, shell))
+    def __call__(self, argv, **kwargs):
+        self.calls.append((argv, kwargs["input"], kwargs["shell"]))
         return subprocess.CompletedProcess(argv, self.returncode, self.response, b"")
 
 
-def verifier(tmp_path: Path, runner: Runner) -> MacOSSignatureVerifier:
+@pytest.fixture
+def helper_runtime(tmp_path: Path) -> HelperRuntime:
     helper = tmp_path / "source-authority"
     helper.write_bytes(b"synthetic executable identity fixture")
     helper.chmod(0o755)
-    return MacOSSignatureVerifier(
-        helper,
+    return HelperRuntime(
+        executable=helper,
         identity=IDENTITY,
-        runner=runner,
+        runner=Runner(),
         identity_checker=lambda _path, _identity: True,
         deployment_path_checker=lambda _path: True,
         platform="darwin",
     )
 
 
-def test_auth2_missing_helper_refuses(tmp_path: Path):
-    runner = Runner()
-    instance = MacOSSignatureVerifier(
-        tmp_path / "missing",
-        identity=IDENTITY,
-        runner=runner,
-        identity_checker=lambda _path, _identity: True,
-        deployment_path_checker=lambda _path: True,
-        platform="darwin",
-    )
+def test_auth2_missing_helper_refuses(helper_runtime: HelperRuntime):
+    runtime = replace(helper_runtime, executable=Path(helper_runtime.executable).with_name("missing"))
+    instance = MacOSSignatureVerifier(runtime)
     with pytest.raises(NativeAuthorityError) as error:
         instance.verify(PUBLIC_KEY, MESSAGE, SIGNATURE)
     assert error.value.code is NativeErrorCode.HELPER_UNAVAILABLE
-    assert runner.calls == []
+    assert runtime.runner.calls == []
 
 
-def test_auth2_helper_receives_package1_message_bytes_unchanged(tmp_path: Path):
-    runner = Runner()
-    assert verifier(tmp_path, runner).verify(PUBLIC_KEY, MESSAGE, SIGNATURE) is True
+def test_auth2_helper_receives_package1_message_bytes_unchanged(helper_runtime: HelperRuntime):
+    assert MacOSSignatureVerifier(helper_runtime).verify(PUBLIC_KEY, MESSAGE, SIGNATURE) is True
+    runner = helper_runtime.runner
     argv, request_bytes, shell = runner.calls[0]
     request = json.loads(request_bytes)
-    assert argv == [str(tmp_path / "source-authority")]
+    assert argv == [str(helper_runtime.executable)]
     assert shell is False
     assert request["message"] == base64.b64encode(MESSAGE).decode("ascii")
     assert base64.b64decode(request["message"], validate=True) == MESSAGE
@@ -109,82 +104,60 @@ def test_auth2_helper_receives_package1_message_bytes_unchanged(tmp_path: Path):
         b'{"version":1,"ok":true,"valid":"true"}',
     ],
 )
-def test_auth2_malformed_helper_responses_refuse(tmp_path: Path, response: bytes):
+def test_auth2_malformed_helper_responses_refuse(helper_runtime: HelperRuntime, response: bytes):
     with pytest.raises(NativeAuthorityError):
-        verifier(tmp_path, Runner(response)).verify(PUBLIC_KEY, MESSAGE, SIGNATURE)
+        MacOSSignatureVerifier(replace(helper_runtime, runner=Runner(response))).verify(PUBLIC_KEY, MESSAGE, SIGNATURE)
 
 
-def test_auth2_invalid_signature_is_false_not_success(tmp_path: Path):
-    runner = Runner(b'{"version":1,"ok":true,"valid":false}')
-    assert verifier(tmp_path, runner).verify(PUBLIC_KEY, MESSAGE, SIGNATURE) is False
+def test_auth2_invalid_signature_is_false_not_success(helper_runtime: HelperRuntime):
+    runtime = replace(helper_runtime, runner=Runner(b'{"version":1,"ok":true,"valid":false}'))
+    assert MacOSSignatureVerifier(runtime).verify(PUBLIC_KEY, MESSAGE, SIGNATURE) is False
 
 
-def test_auth2_invalid_helper_identity_refuses_before_execution(tmp_path: Path):
-    runner = Runner()
-    helper = tmp_path / "source-authority"
-    helper.write_bytes(b"untrusted executable")
-    helper.chmod(0o755)
-    instance = MacOSSignatureVerifier(
-        helper,
-        identity=IDENTITY,
-        runner=runner,
-        identity_checker=lambda _path, _identity: False,
-        deployment_path_checker=lambda _path: True,
-        platform="darwin",
-    )
+def test_auth2_invalid_helper_identity_refuses_before_execution(helper_runtime: HelperRuntime):
+    runtime = replace(helper_runtime, identity_checker=lambda _path, _identity: False)
+    instance = MacOSSignatureVerifier(runtime)
     with pytest.raises(NativeAuthorityError) as error:
         instance.verify(PUBLIC_KEY, MESSAGE, SIGNATURE)
     assert error.value.code is NativeErrorCode.HELPER_IDENTITY_INVALID
-    assert runner.calls == []
+    assert runtime.runner.calls == []
 
 
-def test_auth2_writable_helper_deployment_path_refuses_before_identity_check(tmp_path: Path):
-    runner = Runner()
-    helper = tmp_path / "source-authority"
-    helper.write_bytes(b"synthetic executable")
-    helper.chmod(0o755)
+def test_auth2_writable_helper_deployment_path_refuses_before_identity_check(helper_runtime: HelperRuntime):
     identity_checks = []
-    instance = MacOSSignatureVerifier(
-        helper,
-        identity=IDENTITY,
-        runner=runner,
+    runtime = replace(
+        helper_runtime,
         identity_checker=lambda _path, _identity: identity_checks.append(True),
         deployment_path_checker=lambda _path: False,
-        platform="darwin",
     )
+    instance = MacOSSignatureVerifier(runtime)
     with pytest.raises(NativeAuthorityError) as error:
         instance.verify(PUBLIC_KEY, MESSAGE, SIGNATURE)
     assert error.value.code is NativeErrorCode.HELPER_IDENTITY_INVALID
     assert identity_checks == []
-    assert runner.calls == []
+    assert runtime.runner.calls == []
 
 
 def test_auth2_extended_acl_on_helper_path_refuses(monkeypatch):
-    monkeypatch.setattr(macos_module, "_has_extended_acl", lambda _path: True)
-    assert macos_module._root_protected_deployment_path(Path("/")) is False
+    monkeypatch.setattr(macos_runtime_module, "_has_extended_acl", lambda _path: True)
+    assert macos_runtime_module.root_protected_deployment_path(Path("/")) is False
 
 
-def test_auth2_non_macos_host_refuses_without_fallback(tmp_path: Path):
-    runner = Runner()
+def test_auth2_non_macos_host_refuses_without_fallback(helper_runtime: HelperRuntime):
+    runtime = replace(helper_runtime, platform="Linux")
     with pytest.raises(NativeAuthorityError) as error:
-        MacOSSignatureVerifier(
-            tmp_path / "source-authority",
-            identity=IDENTITY,
-            runner=runner,
-            identity_checker=lambda _path, _identity: True,
-            deployment_path_checker=lambda _path: True,
-            platform="Linux",
-        ).verify(PUBLIC_KEY, MESSAGE, SIGNATURE)
+        MacOSSignatureVerifier(runtime).verify(PUBLIC_KEY, MESSAGE, SIGNATURE)
     assert error.value.code is NativeErrorCode.UNSUPPORTED_HOST
-    assert runner.calls == []
+    assert runtime.runner.calls == []
 
 
-def test_auth2_package1_canonical_bytes_verify_through_native_helper(tmp_path: Path):
+@pytest.fixture(scope="module")
+def native_helper(tmp_path_factory: pytest.TempPathFactory) -> Path:
     if sys.platform != "darwin" or shutil.which("xcrun") is None:
         pytest.skip("native Security.framework integration requires macOS and Xcode")
     root = Path(__file__).resolve().parents[3]
     package = root / "native/source-authority"
-    scratch_path = tmp_path / "swift-build"
+    scratch_path = tmp_path_factory.mktemp("source-authority-swift")
     build = subprocess.run(
         ["xcrun", "swift", "build", "--package-path", str(package), "--scratch-path", str(scratch_path)],
         capture_output=True,
@@ -193,14 +166,22 @@ def test_auth2_package1_canonical_bytes_verify_through_native_helper(tmp_path: P
         shell=False,
     )
     assert build.returncode == 0, build.stderr.decode("utf-8", errors="replace")[-2000:]
-    helper = scratch_path / "debug/source-authority"
-    instance = MacOSSignatureVerifier(
-        helper,
+
+    return scratch_path / "debug/source-authority"
+
+
+def native_verifier(helper: Path) -> MacOSSignatureVerifier:
+    return MacOSSignatureVerifier(HelperRuntime(
+        executable=helper,
         identity=IDENTITY,
         identity_checker=lambda _path, _identity: True,  # Explicit test-only helper identity bypass.
         deployment_path_checker=lambda _path: True,  # Explicit test-only deployment path bypass.
         platform=sys.platform,
-    )
+    ))
+
+
+def test_auth2_package1_canonical_bytes_verify_through_native_helper(native_helper: Path):
+    instance = native_verifier(native_helper)
     assert instance.verify(VECTOR_PUBLIC_KEY, VECTOR_MESSAGE, VECTOR_SIGNATURE) is True
     package1_payload = GrantPayload(
         schema_version="vip_fvs.source_authority.grant.v1",
@@ -243,8 +224,10 @@ def test_auth2_package1_canonical_bytes_verify_through_native_helper(tmp_path: P
     assert verified.authority_status == "UNAUTHENTICATED_TEST_OR_INJECTED_VERIFIER"
     assert verified.revocation_checked is False
 
+
+def test_auth2_native_helper_capabilities_and_identity_fail_closed(native_helper: Path):
     capability_run = subprocess.run(
-        [str(helper)],
+        [str(native_helper)],
         input=b'{"operation":"capabilities","version":1}',
         capture_output=True,
         timeout=10,
@@ -257,13 +240,16 @@ def test_auth2_package1_canonical_bytes_verify_through_native_helper(tmp_path: P
     assert type(capability["secure_enclave_host_candidate"]) is bool
     assert type(capability["user_presence_capability"]) is bool
     assert capability["secure_enclave_signing"] == "NOT_OBSERVED"
-    adapter_capability = instance.capabilities()
+    adapter_capability = native_verifier(native_helper).capabilities()
     assert adapter_capability["secure_enclave_signing"] == "NOT_OBSERVED"
 
     with pytest.raises(NativeAuthorityError) as identity_error:
-        MacOSSignatureVerifier(helper, identity=IDENTITY).verify(VECTOR_PUBLIC_KEY, VECTOR_MESSAGE, VECTOR_SIGNATURE)
+        MacOSSignatureVerifier(HelperRuntime(native_helper, IDENTITY)).verify(VECTOR_PUBLIC_KEY, VECTOR_MESSAGE, VECTOR_SIGNATURE)
     assert identity_error.value.code is NativeErrorCode.HELPER_IDENTITY_INVALID
 
+
+def test_auth2_native_helper_rejects_unsupported_and_duplicate_requests(native_helper: Path):
+    instance = native_verifier(native_helper)
     bad_algorithm = {
         "algorithm": "ECDSA_P256_SHA1",
         "message": base64.b64encode(VECTOR_MESSAGE).decode("ascii"),
@@ -275,7 +261,7 @@ def test_auth2_package1_canonical_bytes_verify_through_native_helper(tmp_path: P
         "version": 1,
     }
     refusal = subprocess.run(
-        [str(helper)],
+        [str(native_helper)],
         input=json.dumps(bad_algorithm, sort_keys=True, separators=(",", ":")).encode("ascii"),
         capture_output=True,
         timeout=10,
@@ -285,7 +271,7 @@ def test_auth2_package1_canonical_bytes_verify_through_native_helper(tmp_path: P
     assert refusal.returncode != 0
     assert json.loads(refusal.stdout) == {"version": 1, "ok": False, "code": "UNSUPPORTED_ENCODING_OR_ALGORITHM"}
     duplicate = subprocess.run(
-        [str(helper)],
+        [str(native_helper)],
         input=b'{"operation":"capabilities","operation":"enroll","version":1}',
         capture_output=True,
         timeout=10,
@@ -294,6 +280,10 @@ def test_auth2_package1_canonical_bytes_verify_through_native_helper(tmp_path: P
     )
     assert duplicate.returncode != 0
     assert json.loads(duplicate.stdout)["code"] == "INVALID_INPUT"
+
+
+def test_auth2_native_helper_rejects_changed_message_and_signature(native_helper: Path):
+    instance = native_verifier(native_helper)
     assert instance.verify(VECTOR_PUBLIC_KEY, VECTOR_MESSAGE + b"x", VECTOR_SIGNATURE) is False
     changed_signature = bytearray(VECTOR_SIGNATURE)
     changed_signature[-1] ^= 1
@@ -301,55 +291,45 @@ def test_auth2_package1_canonical_bytes_verify_through_native_helper(tmp_path: P
     assert hashlib.sha256(b"VIP-SOURCE-AUTHORITY-KEY/v1\x00" + VECTOR_PUBLIC_KEY).hexdigest() == VECTOR_FINGERPRINT
 
 
-def test_auth2_unconfigured_helper_identity_refuses(tmp_path: Path):
-    runner = Runner()
-    helper = tmp_path / "source-authority"
-    helper.write_bytes(b"synthetic executable")
-    helper.chmod(0o755)
-    instance = MacOSSignatureVerifier(
-        helper,
-        identity=None,
-        runner=runner,
-        identity_checker=lambda _path, _identity: True,
-        deployment_path_checker=lambda _path: True,
-        platform="darwin",
-    )
+def test_auth2_unconfigured_helper_identity_refuses(helper_runtime: HelperRuntime):
+    runtime = replace(helper_runtime, identity=None)
+    instance = MacOSSignatureVerifier(runtime)
     with pytest.raises(NativeAuthorityError) as error:
         instance.verify(PUBLIC_KEY, MESSAGE, SIGNATURE)
     assert error.value.code is NativeErrorCode.HELPER_IDENTITY_UNCONFIGURED
-    assert runner.calls == []
+    assert runtime.runner.calls == []
 
 
-def test_auth2_nonzero_helper_refusal_cannot_become_success(tmp_path: Path):
+def test_auth2_nonzero_helper_refusal_cannot_become_success(helper_runtime: HelperRuntime):
     runner = Runner(b'{"version":1,"ok":false,"code":"CANCELLED"}')
     runner.returncode = 2
     with pytest.raises(NativeAuthorityError) as error:
-        verifier(tmp_path, runner).verify(PUBLIC_KEY, MESSAGE, SIGNATURE)
+        MacOSSignatureVerifier(replace(helper_runtime, runner=runner)).verify(PUBLIC_KEY, MESSAGE, SIGNATURE)
     assert error.value.code is NativeErrorCode.CANCELLED
 
 
-def test_auth2_duplicate_response_fields_refuse(tmp_path: Path):
+def test_auth2_duplicate_response_fields_refuse(helper_runtime: HelperRuntime):
     runner = Runner(b'{"version":1,"version":1,"ok":true,"valid":true}')
     with pytest.raises(NativeAuthorityError):
-        verifier(tmp_path, runner).verify(PUBLIC_KEY, MESSAGE, SIGNATURE)
+        MacOSSignatureVerifier(replace(helper_runtime, runner=runner)).verify(PUBLIC_KEY, MESSAGE, SIGNATURE)
 
 
-def test_auth2_maximum_message_fits_bounded_wire_request(tmp_path: Path):
-    runner = Runner()
+def test_auth2_maximum_message_fits_bounded_wire_request(helper_runtime: HelperRuntime):
+    runner = helper_runtime.runner
     message = b"x" * 65_536
-    assert verifier(tmp_path, runner).verify(PUBLIC_KEY, message, SIGNATURE) is True
+    assert MacOSSignatureVerifier(helper_runtime).verify(PUBLIC_KEY, message, SIGNATURE) is True
     assert len(runner.calls[0][1]) <= 100_000
 
 
-def test_auth2_secure_enclave_refusal_is_typed(tmp_path: Path):
+def test_auth2_secure_enclave_refusal_is_typed(helper_runtime: HelperRuntime):
     runner = Runner(b'{"version":1,"ok":false,"code":"UNSUPPORTED_SECURE_ENCLAVE"}')
     runner.returncode = 2
     with pytest.raises(NativeAuthorityError) as error:
-        verifier(tmp_path, runner).capabilities()
+        MacOSSignatureVerifier(replace(helper_runtime, runner=runner)).capabilities()
     assert error.value.code is NativeErrorCode.UNSUPPORTED_SECURE_ENCLAVE
 
 
-def test_auth2_public_key_fingerprint_and_sign_requests_are_exact(tmp_path: Path):
+def test_auth2_public_key_fingerprint_and_sign_requests_are_exact(helper_runtime: HelperRuntime):
     key_ref = "vip.source-authority.owner.12345678-1234-1234-1234-123456789abc"
     public_runner = Runner(json.dumps({
         "version": 1,
@@ -360,7 +340,7 @@ def test_auth2_public_key_fingerprint_and_sign_requests_are_exact(tmp_path: Path
         "public_key": base64.b64encode(VECTOR_PUBLIC_KEY).decode("ascii"),
         "fingerprint": VECTOR_FINGERPRINT,
     }, separators=(",", ":")).encode())
-    assert verifier(tmp_path, public_runner).public_key(key_ref) == VECTOR_PUBLIC_KEY
+    assert MacOSSignatureVerifier(replace(helper_runtime, runner=public_runner)).public_key(key_ref) == VECTOR_PUBLIC_KEY
     assert json.loads(public_runner.calls[0][1])["operation"] == "public-key"
 
     signature = VECTOR_SIGNATURE
@@ -371,14 +351,14 @@ def test_auth2_public_key_fingerprint_and_sign_requests_are_exact(tmp_path: Path
         "signature": base64.b64encode(signature).decode("ascii"),
     }, separators=(",", ":")).encode())
     summary = {"grant_id": "grant-vector-1", "purpose": "DISCOVER", "scope_summary": "1 synthetic source occurrence"}
-    assert verifier(tmp_path, sign_runner).sign(VECTOR_MESSAGE, summary, key_ref) == signature
+    assert MacOSSignatureVerifier(replace(helper_runtime, runner=sign_runner)).sign(VECTOR_MESSAGE, summary, key_ref) == signature
     request = json.loads(sign_runner.calls[0][1])
     assert request["operation"] == "sign"
     assert base64.b64decode(request["message"], validate=True) == VECTOR_MESSAGE
     assert {key: request[key] for key in summary} == summary
 
 
-def test_auth2_enroll_protocol_response_is_not_an_owner_attestation(tmp_path: Path):
+def test_auth2_enroll_protocol_response_is_not_an_owner_attestation(helper_runtime: HelperRuntime):
     key_ref = "vip.source-authority.owner.12345678-1234-1234-1234-123456789abc"
     runner = Runner(json.dumps({
         "version": 1,
@@ -389,7 +369,7 @@ def test_auth2_enroll_protocol_response_is_not_an_owner_attestation(tmp_path: Pa
         "public_key": base64.b64encode(VECTOR_PUBLIC_KEY).decode("ascii"),
         "fingerprint": VECTOR_FINGERPRINT,
     }, separators=(",", ":")).encode())
-    enrolled = verifier(tmp_path, runner).enroll()
+    enrolled = MacOSSignatureVerifier(replace(helper_runtime, runner=runner)).enroll()
     assert enrolled.key_reference == key_ref
     assert enrolled.fingerprint == VECTOR_FINGERPRINT
     assert json.loads(runner.calls[0][1])["operation"] == "enroll"

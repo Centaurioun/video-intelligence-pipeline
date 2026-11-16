@@ -4,6 +4,14 @@ import Security
 import Testing
 @testable import SourceAuthorityCore
 
+@Test func refusalWireCodesRemainExplicit() {
+    #expect(AuthorityRefusal.invalidInput.rawValue == "INVALID_INPUT")
+    #expect(AuthorityRefusal.nativeCryptoFailure.rawValue == "NATIVE_FAILURE")
+    #expect(AuthorityRefusal.secureEnclaveUnavailable.rawValue == "UNSUPPORTED_SECURE_ENCLAVE")
+    #expect(AuthorityRefusal.cancelled.rawValue == "CANCELLED")
+    #expect(AuthorityRefusal.keychainFailure.rawValue == "KEYCHAIN_FAILURE")
+}
+
 @Test func ephemeralSoftwareFixtureSignsAndVerifiesExactMessage() throws {
     let attributes: [CFString: Any] = [
         kSecAttrKeyType: kSecAttrKeyTypeECSECPrimeRandom,
