@@ -18,6 +18,7 @@ from vip_fvs.source_authority.macos import (
     NativeErrorCode,
 )
 from vip_fvs.source_authority import macos_runtime as macos_runtime_module
+from vip_fvs.source_authority import macos_deployment as macos_deployment_module
 from vip_fvs.source_authority.macos_runtime import HelperRuntime
 from vip_fvs.source_authority.contracts import (
     DiscoverMember,
@@ -139,8 +140,8 @@ def test_auth2_writable_helper_deployment_path_refuses_before_identity_check(hel
 
 
 def test_auth2_extended_acl_on_helper_path_refuses(monkeypatch):
-    monkeypatch.setattr(macos_runtime_module, "_has_extended_acl", lambda _path: True)
-    assert macos_runtime_module.root_protected_deployment_path(Path("/")) is False
+    monkeypatch.setattr(macos_deployment_module, "_has_extended_acl", lambda _path: True)
+    assert macos_deployment_module.root_protected_deployment_path(Path("/")) is False
 
 
 def test_auth2_non_macos_host_refuses_without_fallback(helper_runtime: HelperRuntime):
