@@ -83,15 +83,15 @@ public enum AuthorityKeyStore {
         guard let privateKey = SecKeyCreateRandomKey(attributes as CFDictionary, &error) else {
             throw AuthorityRefusal.secureEnclaveUnavailable
         }
-        var confirmed = false
-        defer {
-            if !confirmed { deleteNewKey(keyReference) }
+        do {
+            let publicKey = try AuthorityCrypto.externalPublicKey(of: privateKey)
+            let fingerprint = try AuthorityCrypto.fingerprint(publicKeyBytes: publicKey)
+            try confirmOnTerminal("Enroll Secure Enclave Owner key with fingerprint \(fingerprint)?\nType ENROLL \(fingerprint) to continue:", expected: "ENROLL \(fingerprint)")
+            return EnrolledPublicKey(keyReference: keyReference, publicKey: publicKey, fingerprint: fingerprint)
+        } catch {
+            guard deleteNewKey(keyReference) else { throw AuthorityRefusal.keychainFailure }
+            throw error
         }
-        let publicKey = try AuthorityCrypto.externalPublicKey(of: privateKey)
-        let fingerprint = try AuthorityCrypto.fingerprint(publicKeyBytes: publicKey)
-        try confirmOnTerminal("Enroll Secure Enclave Owner key with fingerprint \(fingerprint)?\nType ENROLL \(fingerprint) to continue:", expected: "ENROLL \(fingerprint)")
-        confirmed = true
-        return EnrolledPublicKey(keyReference: keyReference, publicKey: publicKey, fingerprint: fingerprint)
     }
 
     private static func privateKey(keyReference: String, reason: String) throws -> SecKey {
@@ -125,13 +125,14 @@ public enum AuthorityKeyStore {
         return key
     }
 
-    private static func deleteNewKey(_ keyReference: String) {
+    private static func deleteNewKey(_ keyReference: String) -> Bool {
         let query: [CFString: Any] = [
             kSecClass: kSecClassKey,
             kSecAttrKeyType: kSecAttrKeyTypeECSECPrimeRandom,
             kSecAttrApplicationTag: Data(keyReference.utf8),
         ]
-        SecItemDelete(query as CFDictionary)
+        let status = SecItemDelete(query as CFDictionary)
+        return status == errSecSuccess || status == errSecItemNotFound
     }
 
     private static func confirmOnTerminal(_ prompt: String, expected: String) throws {
