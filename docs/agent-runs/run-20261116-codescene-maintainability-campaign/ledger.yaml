@@ -128,8 +128,8 @@ verification:
   independent_review: "BOTH_SOURCE_CANDIDATES_ACCEPTED_NO_BLOCKING_FINDINGS"
   github_ci: NOT_OBSERVED_PENDING_CAMPAIGN_PR
   codescene_candidate_checks: NOT_OBSERVED_PENDING_CAMPAIGN_PR
-  secret_audit: PENDING_BEFORE_PUSH
-  workspace_verifier: PENDING_BEFORE_PUSH
+  secret_audit: "PASS: gitleaks scanned 7 campaign commits, no leaks found"
+  workspace_verifier: "PASS at 438b9ff1d546fb9bf7098de456330f61e7fd1bfb; one external reference integrity check SKIPPED/NOT_OBSERVED"
   final_report: docs/audits/2026-11-16-codescene-maintainability-campaign-report.md
   overall_outcome: PARTIAL
   recommendation: PARTIAL_READY_WITH_BLOCKED_PACKETS

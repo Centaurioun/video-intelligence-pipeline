@@ -14,7 +14,7 @@ This bounded campaign covered all 16 inventory files. It produced two small, beh
 - PR #215 was open/draft and owned `src/vip_fvs/cli.py`, `src/vip_fvs/coordinator.py`, and `tests/vip_fvs/integration/test_product_index_query.py`; those paths stayed blocked.
 - PR #283 remained untouched as a documentation/evidence record. PR #282 was merged; #288 was absent at the initial live check.
 - The original checkout remained untouched despite 241 pre-existing dirty paths. All implementation work used isolated campaign/lane worktrees.
-- Candidate CodeScene delta and GitHub CI results are `NOT_OBSERVED`: no campaign PR/delta check was available during this report. Existing scan scores are historical baseline values, not candidate results.
+- Candidate CodeScene delta and GitHub CI results are `NOT_OBSERVED` pending creation of the campaign PR. Existing scan scores are historical baseline values, not candidate results.
 
 ## Six refinement cycles
 
@@ -69,7 +69,9 @@ The integrated source candidate SHA is `8dab95680dcf64a59f35279457e8458effc89b1b
 - Integrated source+test union: 298 passed. Launch-preflight/render-pack union: 48 passed.
 - `git diff --check` passed on both lane candidates. Independent reviews accepted both with no blocking findings.
 - No real/protected media, authentic model, provider, weights, Gate promotion, or canonical-main integration was used.
-- Workspace verifier and final staged/history secret audit remain pending before push. Hosted CI and CodeScene candidate results remain `NOT_OBSERVED` pending a reviewable PR. No test was weakened and no CodeScene goal, threshold, or suppression changed.
+- `scripts/verify-workspace.sh --feature-worktree --expected-head 438b9ff1d546fb9bf7098de456330f61e7fd1bfb` passed. It reported one skipped/`NOT_OBSERVED` check because external reference sources are unavailable in the isolated worktree. Its development source-authorization control was explicitly `DISABLED_BY_OWNER`, not a failure.
+- Gitleaks scanned the seven campaign commits from initial main `96e14fd…` through `438b9ff…`; it reported no leaks. The original dirty checkout and `.env.local` were not scanned or changed.
+- Hosted CI and CodeScene candidate results remain `NOT_OBSERVED` pending a reviewable PR. No test was weakened and no CodeScene goal, threshold, or suppression changed.
 
 ## Before/after assessment
 
