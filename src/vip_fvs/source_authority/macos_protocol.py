@@ -54,10 +54,7 @@ def encode_request(operation: str, fields: dict[str, object]) -> bytes:
 def decode_response(completed: subprocess.CompletedProcess[bytes], response_fields: set[str]) -> dict[str, object]:
     if completed.returncode != 0:
         raise_refusal(completed.stdout)
-    stdout = completed.stdout
-    if not isinstance(stdout, bytes) or len(stdout) > MAX_RESPONSE_BYTES:
-        raise NativeAuthorityError(NativeErrorCode.MALFORMED_RESPONSE, "native helper response exceeded the bound")
-    response = _read_json(stdout)
+    response = _read_json(completed.stdout)
     if not _is_success(response, response_fields):
         raise NativeAuthorityError(NativeErrorCode.MALFORMED_RESPONSE, "native helper response values are invalid")
     return response

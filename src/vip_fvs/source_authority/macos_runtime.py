@@ -49,8 +49,10 @@ def resolve_helper(runtime: HelperRuntime) -> Path:
 
 
 def _resolve_executable(value: str | os.PathLike[str] | None) -> Path:
-    executable = Path(value).expanduser().absolute() if value is not None else None
-    if executable is None or not executable.is_file() or not os.access(executable, os.X_OK):
+    if value is None:
+        raise NativeAuthorityError(NativeErrorCode.HELPER_UNAVAILABLE, "native helper is unavailable")
+    executable = Path(value).expanduser().absolute()
+    if not executable.is_file() or not os.access(executable, os.X_OK):
         raise NativeAuthorityError(NativeErrorCode.HELPER_UNAVAILABLE, "native helper is unavailable")
     try:
         return executable.resolve(strict=True)

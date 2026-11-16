@@ -141,15 +141,25 @@ def _signature_from_response(response: dict[str, object]) -> bytes:
 
 def _public_key_from_response(response: dict[str, object], expected_key_reference: str | None = None) -> bytes:
     public_key = _decode_b64(response["public_key"], MAX_PUBLIC_KEY_BYTES)
-    from .contracts import fingerprint_public_key
-
     expected = {"algorithm": _ALGORITHM, "public_key_encoding": "X963"}
     if expected_key_reference is not None:
         expected["key_ref"] = expected_key_reference
-    if any(response[name] != value for name, value in expected.items()):
+    if not _key_metadata_matches(response, expected):
         raise NativeAuthorityError(NativeErrorCode.MALFORMED_RESPONSE, "native public-key response is inconsistent")
-    if len(public_key) != MAX_PUBLIC_KEY_BYTES or public_key[0] != 0x04:
-        raise NativeAuthorityError(NativeErrorCode.MALFORMED_RESPONSE, "native public-key response is inconsistent")
-    if response["fingerprint"] != fingerprint_public_key(public_key):
+    if not _x963_key_matches(response, public_key):
         raise NativeAuthorityError(NativeErrorCode.MALFORMED_RESPONSE, "native public-key response is inconsistent")
     return public_key
+
+
+def _key_metadata_matches(response: dict[str, object], expected: dict[str, str]) -> bool:
+    return all(response[name] == value for name, value in expected.items())
+
+
+def _x963_key_matches(response: dict[str, object], public_key: bytes) -> bool:
+    from .contracts import fingerprint_public_key
+
+    return (
+        len(public_key) == MAX_PUBLIC_KEY_BYTES
+        and public_key[0] == 0x04
+        and response["fingerprint"] == fingerprint_public_key(public_key)
+    )
