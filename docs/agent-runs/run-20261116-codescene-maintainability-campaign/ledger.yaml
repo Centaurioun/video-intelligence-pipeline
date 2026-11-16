@@ -4,7 +4,7 @@ goal_id: codex-goal-20261116-codescene-maintainability
 status: ACTIVE
 base_sha: 96e14fd69ce464f7fd621bea3d46556f0f09568b
 integration_branch: codex/codescene-maintainability-campaign-20261116
-integration_head: 4c19d65bd9f5a21b28aea2ee0e10cb64c3dc2422
+integration_source_candidate_head: 4c19d65bd9f5a21b28aea2ee0e10cb64c3dc2422
 integration_worktree: /Users/yusuf/.codex/worktrees/codescene-campaign/video-intelligence-pipeline
 canonical_main_sync:
   origin_main: 96e14fd69ce464f7fd621bea3d46556f0f09568b
@@ -153,12 +153,21 @@ verification:
       code_health_delta:
         source_snapshot.py: "1.29 -> 1.30"
         real_source_service.py: "3.46 -> 3.57"
+    - scan: 8441278
+      head_sha: 353bd39a09a05b97ee4a0d9444c7f458edc28fda
+      outcome: QUALITY_GATE_PASSED
+      gates_passed: 6
+      note: "Documentation-only PR head; same two Code Health deltas as 8441241."
   github_actions:
     head_sha: 4c19d65bd9f5a21b28aea2ee0e10cb64c3dc2422
     successful_jobs: 8
     skipped_jobs: 1
     skipped_job: "Canonical history / Python matrix; canonical-history workflow did not run for this PR context."
-  final_report_status: EVIDENCE_COMPLETE_PENDING_REPORT_METADATA_COMMIT
+  final_report_status: EVIDENCE_COMPLETE
+  report_head_recheck:
+    head_sha: 353bd39a09a05b97ee4a0d9444c7f458edc28fda
+    github_actions: "8 successful Python jobs; canonical-history skipped"
+    codescene: "8441278 passed 6/6 gates"
 owner_boundaries:
   canonical_main_merge: NOT_AUTHORIZED
   protected_media_model_provider_operations: NOT_AUTHORIZED

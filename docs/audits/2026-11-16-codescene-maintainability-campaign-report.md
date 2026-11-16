@@ -9,14 +9,14 @@ This bounded campaign covered all 16 inventory files. It produced two small, beh
 
 - Initial canonical `main` and CodeScene baseline: `96e14fd69ce464f7fd621bea3d46556f0f09568b`.
 - Initial CodeScene scan: `8440649`, reported for the exact baseline by the existing PR #283 audit record. No additional full scan was started.
-- Source candidate commit: `8dab95680dcf64a59f35279457e8458effc89b1b` on `codex/codescene-maintainability-campaign-20261116`.
+- Source candidate commit: `4c19d65bd9f5a21b28aea2ee0e10cb64c3dc2422` on `codex/codescene-maintainability-campaign-20261116`.
 - PR #227 was open/draft and owned `tests/scripts/test_verify_remaining_work_atlas.py`; the atlas source/test packet stayed blocked.
 - PR #215 was open/draft and owned `src/vip_fvs/cli.py`, `src/vip_fvs/coordinator.py`, and `tests/vip_fvs/integration/test_product_index_query.py`; those paths stayed blocked.
 - PR #283 remained untouched as a documentation/evidence record. PR #282 was merged; #288 was absent at the initial live check.
 - The original checkout remained untouched despite 241 pre-existing dirty paths. All implementation work used isolated campaign/lane worktrees.
-- Campaign PR: [#285](https://github.com/Centaurioun/video-intelligence-pipeline/pull/285), draft. Verified source candidate head: `4c19d65bd9f5a21b28aea2ee0e10cb64c3dc2422`.
-- Final CodeScene PR delta: scan `8441241` passed all six quality gates and reported improvements in both changed files. This is PR delta evidence, not a new full-repository scan.
-- GitHub Actions on that source head: all eight Python 3.11/3.14 jobs passed (synthetic smoke, Gate-0 targeted, Gate-0 broad, Gate-2 report/receipt); canonical-history regression was skipped. CodeScene’s PR check passed. A documentation-only report update may advance the PR head and cause checks to run again.
+- Campaign PR: [#285](https://github.com/Centaurioun/video-intelligence-pipeline/pull/285), draft. Verified source candidate head: `4c19d65bd9f5a21b28aea2ee0e10cb64c3dc2422`. The report and ledger were updated after that source candidate; these later changes are documentation-only.
+- Final CodeScene PR delta on report head: scan `8441278` passed all six quality gates and reported improvements in both changed files. Source head delta `8441241` reported the same values. These are PR delta results, not a new full-repository scan.
+- GitHub Actions on report head: all eight Python 3.11/3.14 jobs passed (synthetic smoke, Gate-0 targeted, Gate-0 broad, Gate-2 report/receipt); canonical-history regression was skipped.
 
 ## Six refinement cycles
 
@@ -68,11 +68,11 @@ The current source candidate SHA is `4c19d65bd9f5a21b28aea2ee0e10cb64c3dc2422` (
 
 - Source snapshot equivalence: exact before/after six-suite pass counts (247/247); extraction retains no-follow/source identity, byte quotas, digest, final fstat, refusal codes, and original atomic publication/cleanup flow.
 - Real-source equivalence: exact before/after five-suite pass counts (186/186); extraction retains authorization-before-probe, snapshot/probe binding, before/after source mutation checks, retrieval identity/refusals, and downstream refinement/publication order.
-- Integrated source+test union: 298 passed. Launch-preflight/render-pack union: 48 passed.
-- `git diff --check` passed on all candidates. Independent reviews accepted the final snapshot and real-source candidates with no blocking findings.
+- Integrated source+test union: 347 passed across six snapshot/temporal, four real-source, and two preflight/render-pack files.
+- `git diff --check` passed on all candidates. CodeScene deltas 8441241 and 8441278 passed all six quality gates; independent reviews accepted the final snapshot and real-source candidates with no blocking findings.
 - No real/protected media, authentic model, provider, weights, Gate promotion, or canonical-main integration was used.
-- `scripts/verify-workspace.sh --feature-worktree --expected-head 438b9ff1d546fb9bf7098de456330f61e7fd1bfb` passed. It reported one skipped/`NOT_OBSERVED` check because external reference sources are unavailable in the isolated worktree. Its development source-authorization control was explicitly `DISABLED_BY_OWNER`, not a failure.
-- Gitleaks scanned the seven campaign commits from initial main `96e14fd…` through `438b9ff…`; it reported no leaks. The original dirty checkout and `.env.local` were not scanned or changed.
+- `scripts/verify-workspace.sh --feature-worktree --expected-head 353bd39a09a05b97ee4a0d9444c7f458edc28fda` passed. It reported one skipped/`NOT_OBSERVED` check because external reference sources are unavailable in the isolated worktree. Its development source-authorization control was explicitly `DISABLED_BY_OWNER`, not a failure.
+- Gitleaks scanned 12 campaign commits from initial main `96e14fd…` through report head `353bd39…`; it reported no leaks. The original dirty checkout and `.env.local` were not scanned or changed.
 - CodeScene delta 8441170 initially failed on both extracted helpers (complexity, plus excessive arguments on `_copy_verified_source`). After splitting snapshot checks, delta 8441201 still failed only on `_retrieve_real_source_hits`. The next repair split result validation into its own helper; delta 8441241 then passed all six quality gates and reported Code Health improvements in both source files. No thresholds or suppressions changed.
 
 ## Before/after assessment

@@ -97,6 +97,6 @@
 - [x] Run integrated source/test union: 298 passed; preflight/render union: 48 passed.
 - [x] Run workspace verifier, `gitleaks`, and diff hygiene on source head `4c19d65bd9f5a21b28aea2ee0e10cb64c3dc2422`.
 - [x] Observe PR #285 at that exact source head: eight Python-version CI jobs passed; canonical-history regression was skipped; CodeScene delta 8441241 passed all six gates. No full scan or threshold change.
-- [ ] Recheck final report-only PR head after pushing documentation evidence updates.
+- [x] Recheck report-only PR head `353bd39a09a05b97ee4a0d9444c7f458edc28fda`: eight Python-version CI jobs passed, canonical-history was skipped, and CodeScene passed all six gates.
 - [x] Produce this consolidated report with all 16 dispositions, six cycles, evidence, package SHAs, blockers and recommendation.
 - [ ] Fetch and compare execution branch and `origin/main`; preserve the campaign branch and do not merge canonical `main`.
