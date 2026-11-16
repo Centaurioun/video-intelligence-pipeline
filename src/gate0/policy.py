@@ -15,6 +15,26 @@ class PolicyDenied(PermissionError):
     """Raised whenever a policy use cannot be proven allowed."""
 
 
+def _aware_timestamp(value: str, label: str) -> datetime:
+    if not isinstance(value, str):
+        raise PolicyDenied(f"{label} must be a timezone-aware ISO-8601 timestamp")
+    try:
+        parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    except (TypeError, ValueError) as exc:
+        raise PolicyDenied(f"{label} must be a timezone-aware ISO-8601 timestamp") from exc
+    if parsed.tzinfo is None or parsed.utcoffset() is None:
+        raise PolicyDenied(f"{label} must be a timezone-aware ISO-8601 timestamp")
+    return parsed
+
+
+def resolve_policy_use_time(now: str | None = None) -> str:
+    """Resolve omitted use time to current UTC while preserving explicit fixture time."""
+    if now is None:
+        return datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
+    _aware_timestamp(now, "policy use time")
+    return now
+
+
 @dataclass(frozen=True)
 class PolicyDecision:
     policy_decision_id: str
@@ -60,7 +80,7 @@ class PolicyUseContext:
 
 
 def _expired(expires_at: str, now: str) -> bool:
-    return datetime.fromisoformat(expires_at.replace("Z", "+00:00")) <= datetime.fromisoformat(now.replace("Z", "+00:00"))
+    return _aware_timestamp(expires_at, "policy expiry") <= _aware_timestamp(now, "policy use time")
 
 
 def require_allow(context: PolicyUseContext | Mapping[str, object]) -> None:
