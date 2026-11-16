@@ -112,40 +112,51 @@ Six refinements applied: (1) verified scanned versus current main identity; (2) 
 | Analyzed lines of code | 114,612 | 115,812 | +1,200 |
 | Analyzed languages | Python, TypeScript | Python, TypeScript, Swift | Added Swift |
 
-### 7.1 Verified fresh official target membership (3 of 6 only)
+### 7.1 Verified current official target membership and fresh Code Health (6 of 6)
 
-The [fresh technical-debt map](https://codescene.io/projects/86915/jobs/8440649/results/code/technical-debt/system-map#refactoring-target-type) still reports **six** prioritized files. Only three identities were confirmed by fresh marker/panel inspection:
+The [fresh technical-debt system map](https://codescene.io/projects/86915/jobs/8440649/results/code/technical-debt/system-map#refactoring-target-type) and six selected Code Health panels identify the **same six official targets** as historical scan 8439487. All six current identities and two-decimal panel values are **VERIFIED by Owner-supplied Codex Brave inspection**; the six fresh file report tabs were also available for read-only inspection during this documentation amendment.
 
-| Confirmed target path | Fresh marker/panel Code Health | Fresh evidence |
-|---|---|---|
-| `src/vip_fvs/real_source_service.py` | **3.45** | Selected marker and panel; 638 LOC, 19 file commits in the displayed one-year history |
-| `src/vip_fvs/source_snapshot.py` | **NOT_OBSERVED** | Fresh target marker and filename verified; exact new score was not captured |
-| `src/vip_fvs/cli.py` | **NOT_OBSERVED** | Fresh target marker and filename verified; exact new score was not captured |
+The UI label is **Code Health**. The panel renders two decimal places. Some views also expose a higher-precision *level indicator*, which must **not** be substituted for the displayed Code Health score or for a historical trend-chart value.
 
-The **other three fresh target identities are NOT_OBSERVED**. Their historical membership in §3 must not be silently treated as current membership. Fresh health scores for the other five historically identified target paths are NOT_OBSERVED. §3's original map-panel **1.28** for source_snapshot.py remains historical and distinct from the old hotspot table value **1.29**; neither is a verified fresh score.
+| Fresh official target path | Displayed Code Health (8440649) | Owner-reported higher-precision level indicator | Exact fresh CodeScene file report |
+|---|---:|---:|---|
+| `scripts/verify-remaining-work-atlas.py` | **2.51** | 2.516204595565796 | [Report](https://codescene.io/projects/86915/jobs/8440649/results/code/hotspots/biomarkers?name=video-intelligence-pipeline%2Fscripts%2Fverify-remaining-work-atlas.py) |
+| `tests/scripts/test_verify_remaining_work_atlas.py` | **6.94** | 6.947345733642578 | [Report](https://codescene.io/projects/86915/jobs/8440649/results/code/hotspots/biomarkers?name=video-intelligence-pipeline%2Ftests%2Fscripts%2Ftest_verify_remaining_work_atlas.py) |
+| `src/vip_fvs/source_snapshot.py` | **1.28** | 1.286624789237976 | [Report](https://codescene.io/projects/86915/jobs/8440649/results/code/hotspots/biomarkers?name=video-intelligence-pipeline%2Fsrc%2Fvip_fvs%2Fsource_snapshot.py) |
+| `src/vip_fvs/real_source_service.py` | **3.45** | 3.457221031188965 | [Report](https://codescene.io/projects/86915/jobs/8440649/results/code/hotspots/biomarkers?name=video-intelligence-pipeline%2Fsrc%2Fvip_fvs%2Freal_source_service.py) |
+| `src/vip_fvs/cli.py` | **3.52** | 3.523598909378052 | [Report](https://codescene.io/projects/86915/jobs/8440649/results/code/hotspots/biomarkers?name=video-intelligence-pipeline%2Fsrc%2Fvip_fvs%2Fcli.py) |
+| `src/gate0/execution.py` | **3.56** | 3.563415288925171 | [Report](https://codescene.io/projects/86915/jobs/8440649/results/code/hotspots/biomarkers?name=video-intelligence-pipeline%2Fsrc%2Fgate0%2Fexecution.py) |
 
-Six historical targets for current, direct file-report inspection:
+**Target membership delta:** zero added, zero removed among the six officially recommended files. This observation is about *membership*, not about changes in individual scores, source defects or alpha acceptance.
 
-- `scripts/verify-remaining-work-atlas.py`
-- `tests/scripts/test_verify_remaining_work_atlas.py`
-- `src/vip_fvs/source_snapshot.py`
-- `src/vip_fvs/real_source_service.py` — **3.45 already observed**
-- `src/vip_fvs/cli.py`
-- `src/gate0/execution.py`
+### 7.2 Historical score comparison limitation
 
-### 7.2 Decision and remaining evidence
+The earlier §3 historical CodeScene system-map selected panels for analysis **8439487** were recorded as:
 
-The new full scan does **not** change P1–P7 scheduling, the 2026-11-14 Owner Alpha Feature Freeze, the still-open PR #227 test-path ownership restriction, or the decision that **no hotspot refactor is presently proven MUST_FOR_ALPHA**. No CodeScene Goals, profiles, suppressions, component settings or source files were changed by the scan task.
+| File | Historical reported panel (8439487) | Fresh directly selected panel (8440649) | Individually certified delta |
+|---|---:|---:|---|
+| `verify-remaining-work-atlas.py` | 2.51 | 2.51 | **NOT_OBSERVED** |
+| `test_verify_remaining_work_atlas.py` | 6.94 | 6.94 | **NOT_OBSERVED** |
+| `source_snapshot.py` | 1.28 | 1.28 | **NOT_OBSERVED** |
+| `real_source_service.py` | 3.45 | 3.45 | **NOT_OBSERVED** |
+| `cli.py` | 3.52 | 3.52 | **NOT_OBSERVED** |
+| `execution.py` | 3.56 | 3.56 | **NOT_OBSERVED** |
 
-- **COMPLETE:** full main-scoped scan, exact SHA and UTC timestamp, dashboard summary comparison.
-- **PARTIAL:** only 3/6 current official targets identified and only 1/6 historical target fresh numerical score observed.
-- **NOT_OBSERVED:** remaining current target membership; five historical target scores; portfolio coverage and execution tests; any source-level behavioral repair.
+The displayed **two-decimal values in the earlier recorded map panels happen to match the fresh recorded values**. This is a comparison of two previously recorded panel observations, **not** an independently recaptured, like-for-like historical file-level delta table. In this amendment, direct access to the old browser tabs failed its browser security pre-check; no bypass was attempted. Historical report trend-chart numbers such as **2.54/2.52** for the atlas script and **6.95/6.95** for its test are separate measurements and must not be mixed with two-decimal map-panel readings. Do not claim a certified per-file improvement, regression or unchanged trajectory based on rounded matching values alone.
+
+### 7.3 Decision and remaining evidence
+
+The fresh scan does **not** change P1–P7 scheduling, the 2026-11-14 Owner Alpha Feature Freeze, PR #227's still-open shared test-path ownership restriction, or the conclusion that **no hotspot refactor is presently proven MUST_FOR_ALPHA**. CodeScene Goals, profiles, suppressions and project configuration were not modified.
+
+- **COMPLETE:** full current-main scan; analysis identity and aggregate metrics; exact **6/6 current official refactoring targets and fresh Code Health panel values**; official membership comparison (no additions/removals).
+- **PARTIAL / NOT_OBSERVED:** independent like-for-like recapture of the six old 8439487 Code Health panels; portfolio test coverage and fresh behavioral execution evidence.
+- **NOT AUTHORIZED:** code remediation, Gate promotion, source/media/model execution or CodeScene policy changes.
 
 ## 8. Next steps and evidence acceptance
 
-1. **PENDING — bounded CodeScene read-only follow-up:** open the fresh map’s three unverified orange target markers and inspect the six historical candidate file reports on scan **8440649**. Record exact membership and score only when directly observed. Do not rerun a full scan or repeat the 16-file X-Ray audit.
-2. Amend **this same draft PR #283** with only those missing observed results and a target membership diff; preserve both immutable scan identifiers, dates and historical values.
-3. Keep remediation work **DEFERRED** absent a proved AC-01…AC-07 blocker or later explicit Owner approval. PR #227 and any dirty worktree require owner reconciliation before assigning write ownership.
-4. Keep global handoff updates subject to the [State Maintenance Protocol](../project/STATE_MAINTENANCE_PROTOCOL.md). This remains a **planning evidence record**, not an autonomous state or Gate promotion.
+1. **No further broad CodeScene investigation is required** for target membership or current scores. If a certified before/after file-level delta is genuinely needed later, perform a **bounded, read-only** inspection of six *historical* 8439487 Code Health panels, clearly distinguishing their panel label from chart or level-indicator values; avoid bypassing any browser security check.
+2. Keep this audit as durable evidence, with both scan SHAs/IDs intact. **PR #283 remains draft**, subject to ordinary documentation review/merge authority; do not auto-merge.
+3. Keep refactoring **DEFERRED** absent a demonstrated AC-01…AC-07 blocker or a separate Owner authorization after alpha. Before a future P1 pilot, reconcile PR #227 ownership and worktree exclusivity.
+4. Follow the [State Maintenance Protocol](../project/STATE_MAINTENANCE_PROTOCOL.md) for any subsequent current-state/handoff edits.
 
 **Explicit exclusions:** no code/refactoring, CI configuration changes, CodeScene Goal/profile/suppression changes, protected source/media or model operation, Owner key enrollment, Package 3 launch, Gate promotion, branch destruction, or merge-to-main authorization from this record.
