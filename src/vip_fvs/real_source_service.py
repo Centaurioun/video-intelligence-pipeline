@@ -514,7 +514,7 @@ def _canonical_refinement_bytes(record: Mapping[str, Any]) -> bytes:
 
 
 def _validate_real_source_retrieval(
-    retrieved: Any, runtime: "RealSourceRuntime",
+    retrieved: Any, runtime: CheckedLocalSemanticRuntime,
 ) -> tuple[Any, tuple[Any, ...]]:
     if _value(retrieved, "space_id", None) != semantic_space_id(runtime.semantic_space):
         raise _refuse("RETRIEVAL_SEMANTIC_SPACE_ID_MISMATCH")
