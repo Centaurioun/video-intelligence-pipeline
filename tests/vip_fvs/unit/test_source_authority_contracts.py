@@ -125,6 +125,12 @@ def test_scope_constructors_preserve_order_and_reject_duplicate_members():
         discover_payload(scope=DiscoverScope(PROPOSAL_DIGEST, (entries[0], entries[0])))
 
 
+@pytest.mark.parametrize("members", [(None,), ("not-a-member",), ({"occurrence_id": "o1"},)])
+def test_discover_scope_refuses_programmatic_non_member_values(members):
+    with pytest.raises(GrantContractError, match="member"):
+        DiscoverScope(PROPOSAL_DIGEST, members)
+
+
 @pytest.mark.parametrize("changes", [
     {"schema_version": "vip_fvs.source_authority.grant.v99"},
     {"signature_domain": "other-domain/v1"},

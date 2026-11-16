@@ -168,10 +168,20 @@ def _validate_grant_times(issued_at: str, expires_at: str) -> None:
 
 
 def _validate_discover_scope(proposal_digest: str, members: tuple[DiscoverMember, ...]) -> None:
-    if not isinstance(proposal_digest, str) or not _HEX.fullmatch(proposal_digest):
+    _validate_proposal_digest(proposal_digest)
+    _validate_discover_members(members)
+
+
+def _validate_proposal_digest(value: str) -> None:
+    if not isinstance(value, str) or not _HEX.fullmatch(value):
         raise GrantContractError("proposal_digest must be lowercase SHA-256 hex")
+
+
+def _validate_discover_members(members: tuple[DiscoverMember, ...]) -> None:
     if not isinstance(members, tuple) or not members:
         raise GrantContractError("members must be a non-empty ordered tuple")
+    if any(not isinstance(member, DiscoverMember) for member in members):
+        raise GrantContractError("members must contain only DiscoverMember values")
     occurrence_ids = tuple(member.occurrence_id for member in members)
     if len(set(occurrence_ids)) != len(occurrence_ids):
         raise GrantContractError("member occurrence ids must be unique")
