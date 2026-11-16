@@ -160,3 +160,60 @@ The fresh scan does **not** change P1–P7 scheduling, the 2026-11-14 Owner Alph
 4. Follow the [State Maintenance Protocol](../project/STATE_MAINTENANCE_PROTOCOL.md) for any subsequent current-state/handoff edits.
 
 **Explicit exclusions:** no code/refactoring, CI configuration changes, CodeScene Goal/profile/suppression changes, protected source/media or model operation, Owner key enrollment, Package 3 launch, Gate promotion, branch destruction, or merge-to-main authorization from this record.
+
+---
+
+## 9. Post-merge CodeScene 8442316 follow-up — scoped candidate decision (2026-11-16)
+
+> **Status: DESIGN_PROPOSAL / NO_SOURCE_WRITE_AUTHORITY from this record.** The Owner asked to progress from the open-tabs X-Ray review to actionable next steps. This section prepares a decision boundary and does not silently approve implementation or Gate work. Historical sections 1–8 remain intact.
+
+### 9.1 Newest observed evidence and limitations
+
+- CodeScene open-tab report: [8442316 dashboard](https://codescene.io/projects/86915/jobs/8442316/results); [Hotspot Code Health](https://codescene.io/projects/86915/jobs/8442316/results/code/biomarkers). **19 distinct X-Ray files + one 20-row visible list**, which itself reports **53 total entries**. The remaining 33 rows and full analysis Scope **NOT_OBSERVED**.
+- **Exact scanned SHA / UTC analysis time for 8442316: NOT_OBSERVED**; do **not** silently call the CodeScene scan a certified `main@c72786dd...` snapshot. GitHub **current main was independently read back** as `c72786ddf112576589e66219da7de4915b44e21b`, following merged #286 then #285. The scan's file-level measures and GitHub main are separate evidence.
+- Among reviewed files, selected CodeScene values: `source_snapshot.py` **1.30**, `real_plan.py` **1.79**, `verify-remaining-work-atlas.py` **2.52**, `real_source_service.py` **3.57**, `cli.py` **3.52**, `gate0/execution.py` **3.56**, `preflight-remaining-work-launch.py` **4.80**. These are file health **not acceptance criteria**; the prior #285/#286 PR delta claims remain in their own SHA-scoped records.
+- X-Ray selected function findings: `verify_atlas` **CC 109 / 326 LOC / five changes**, `verify_launch_pack` **CC 102 / 285 LOC / seven changes**, `prepare_real_source` **CC 94 / 236 LOC / twelve changes**, `load_real_plan` **CC 72 / 107 LOC / four changes**, `packet_preflight` **CC 113 / 377 LOC / seven changes**, `gate2.verify_evidence` **CC 186 / 326 LOC / one change**. The function complexity and change counts are CodeScene observations for its selected history window, **not proven defects**.
+- CodeScene shows a `SUPERVISING / Goal on track` marker for several related files, including `real_plan.py`; **actual Goal definitions, goals' acceptance criteria and controller ownership are NOT_OBSERVED**. A marker is not an approval or waiver.
+- X-Ray found internal significant change coupling **only for `cli._parser` ↔ `cli.main`**, reported **75%**; this does not establish that the two functions are duplicated. It is not a grant to modify the CLI while #215 remains open.
+
+### 9.2 GitHub ownership and stale-code reconciliation
+
+| Item | GitHub evidence at this follow-up | Disposition | Reconsideration trigger |
+|---|---|---|---|
+| [PR #215](https://github.com/Centaurioun/video-intelligence-pipeline/pull/215) | OPEN/DRAFT, head `2210b8de...`; compared to current main: **937 behind / 35 ahead**. Its changed source files are `src/vip_fvs/cli.py` and `src/vip_fvs/coordinator.py`, plus `tests/vip_fvs/integration/test_product_index_query.py`. Current main **already has** `index-local`, `query-local`, `_product_runtime`, `index_local_source`, `query_local_index`, authorization helpers and 17 product-query tests, whereas PR #215 test file has six tests. | **LIKELY_SUPERSEDED / NOT FULLY DIFF-CERTIFIED**. Do not merge/cherry-pick or close on filename/function-name matching alone. Need one bounded semantic gap and refusal/identity test comparison. Preserve draft and path ownership until Owner disposition. | Unique verified behavior missing from current main, supported by an adversarial reproduction |
+| [PR #227](https://github.com/Centaurioun/video-intelligence-pipeline/pull/227) | OPEN/DRAFT, head `c47ee071...`; **226 behind / 31 ahead** current main. Changes 44 paths, including `tests/scripts/test_verify_remaining_work_atlas.py`, `scripts/remaining_work_contracts.py`, Atlas registry and frozen run ledgers. Selected test patch changes B04/B05 expectations to `DIRTY_BY_CONTRACT_DELTA` and adds fingerprint provenance rejection tests. | **STALE_BASE / CONTRACT_RECONCILIATION_REQUIRED**. The Atlas verifier itself is not touched by this draft, but source/test contract ownership cannot be split casually. No automatic close, rebase, patch application, or stale-state adoption. | Owner-approved exact-main reconciliation of the test, contract registry and frozen historical states |
+| [PR #283](https://github.com/Centaurioun/video-intelligence-pipeline/pull/283) | Open draft documentation branch, deliberately preserves earlier scans 8439487 and 8440649 | Append this **proposal** without overwriting their historical SHA-scoped metrics | Approved bounded follow-up design and implementation grant |
+
+**Important:** historical draft status does not prove the old feature is still missing. Existing `main` behavior must be preferred over a stale, superficially matching implementation.
+
+### 9.3 Brainstorming options and selection
+
+| Approach | Upside | Risk | Decision |
+|---|---|---|---|
+| Refactor all 20 visible files to chase Code Health | Maximizes files touched | Unbounded, duplicate #285/#286 work, sensitive PTS/authorization contracts, Goal collisions | **REJECT** |
+| Merge old #215/#227 first, then refactor | Naively clears ownership | Both branches are hundreds of commits behind; may restore stale behavior or contract state | **REJECT until independently reconciled** |
+| One contract-preserving, function-level candidate + separate old-PR disposition | Small diff and testable acceptance; no forced ownership overlap | Low score alone is insufficient, high-integrity guards could regress | **PREFERRED DESIGN**, **PENDING Owner approval for new code** |
+
+### 9.4 Bounded implementation candidate (proposed, not launched)
+
+**Candidate RS-01 — `prepare_real_source` pure responsibilities**:
+
+- **Production path:** `src/vip_fvs/real_source_service.py` at current main; **current code already contains** extracted `_validate_prepare_authorization`, `_retrieve_real_source_hits`, `_validate_real_source_retrieval` and `_candidate_from_hit` helpers from #285. Do not duplicate those extractions.
+- **Tests:** `tests/vip_fvs/unit/test_real_source_service.py`, `tests/vip_fvs/unit/test_real_source_temporal_authority.py`, and `tests/vip_fvs/integration/test_real_source_prepare.py`; first characterize current result/refusal behavior using synthetic fixtures.
+- **Design target:** isolate **one** remaining cohesive validation/publishing stage that can be separated without altering call order or escaping the service's authority boundary. Preserve all public signatures, existing refusal messages, selected stream/timebase evidence, no-follow/path/digest checks, source immutability and exact measured integer PTS. Probe/reading/metadata publication ordering must remain unchanged. If no demonstrably safe extraction exists, record `NO_CHANGE_JUSTIFIED`.
+- **TDD:** record observed RED→GREEN, exact base/head SHAs, complete old-vs-new error/result contract assertions; use the current authorized synthetic fixture environment only. No fake behavior claimed as authentic model acceptance.
+- **Quality:** run focused tests, related broad GitHub CI, CodeScene delta without changing Goals/suppressions, independent review; fail closed on adverse results. No merge-to-main without a separate Owner decision.
+- **Explicitly not included:** work on `source_snapshot.py` simultaneously, `real_plan.py` before its Goal is read, `cli.py` or Atlas tests before #215/#227 ownership resolution, real media/model/provider execution, Gate promotion.
+
+**Alternate safe packet:** if RS-01 cannot isolate a proven behavior-preserving stage, consider `gate0/execution.py`'s `_stage_evaluate` in a separate design review **only** after confirming current governing Gate-0 contracts and alpha scheduling priority. Do not opportunistically change other files to keep the campaign busy.
+
+### 9.5 Proposed release order and measurable exit
+
+1. **DONE for this planning stage:** reconcile present PR/main ownership and document CodeScene X-Ray evidence with `NOT_OBSERVED` scan-SHA caveat.
+2. **PENDING Owner design/implementation approval:** RS-01 as one bounded code/test PR; additional read-only contract inspection may adjust exact extraction but must not widen behavior.
+3. **PENDING Owner disposition:** examine #215's remaining unique behavior, then determine keep/archive/close; examine #227 registry/test conflicts before any Atlas code changes. Do not infer closure authority.
+4. **PENDING CodeScene Goal details:** inspect relevant active Goals before launching `real_plan.py` or other SUPERVISING files.
+5. After accepted implementation, review same-SHA tests and CodeScene, and perform separate Owner-authorized merge. Continue the SigLIP2 Base single-video alpha critical path independently; this plan is **not** a new alpha milestone.
+
+**Success means one reviewable change with demonstrated preserved behavior and non-regressed evidence — or a grounded no-change decision. A Code Health increase alone is not success.**
+
