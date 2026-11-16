@@ -1,8 +1,8 @@
 # RS-01 — Authoritative Refinement Scope Validation Extraction
 
-**Decision date:** 2026-11-16  
-**Owner scope:** Explicit consent to open an isolated, test-first RS-01 refactoring PR; not approval to merge or use real media/model.  
-**Starting baseline:** `main@c72786ddf112576589e66219da7de4915b44e21b`  
+**Decision date:** 2026-11-16
+**Owner scope:** Explicit consent to open an isolated, test-first RS-01 refactoring PR; not approval to merge or use real media/model.
+**Starting baseline:** `main@c72786ddf112576589e66219da7de4915b44e21b`
 **Status:** APPROVED_BOUNDARY_FOR_IMPLEMENTATION / REVIEW_REQUIRED
 
 ## Purpose and current behavior
