@@ -12,14 +12,14 @@ import sys
 
 import pytest
 
+from gate0.policy import PolicyDecision
 from persistent_local_index.model_space import build_generation_spec
 from persistent_local_index.storage import connect_db, open_or_create_generation, read_committed_counts
 from tests.vip_fvs.fixtures.multi_source_indexing import (
-    canonical_manifest,
-    entry,
     synthetic_siglip2_base_profile,
 )
-from vip_fvs.source_adapter import save_multi_source_manifest
+from vip_fvs.source_adapter import build_multi_source_manifest, inventory_source, save_multi_source_manifest
+from vip_fvs.source_selection import build_selection_proposal, load_selection_proposal
 
 
 @dataclass(frozen=True)
@@ -80,8 +80,11 @@ def _synthetic_admission_args(manifest, *, tmp_path: Path, repo_root: Path) -> l
 
 def _generate_videos(ffmpeg: str, tmp_path: Path) -> list[Path]:
     sources = []
-    for name, colour in (("amber", "red"), ("azure", "blue"), ("jade", "green")):
-        source = tmp_path / "media" / f"{name}.mp4"
+    for folder, name, colour in (
+        ("shared", "amber", "red"), ("shared", "azure", "blue"),
+        ("other", "jade", "green"),
+    ):
+        source = tmp_path / "media" / folder / f"{name}.mp4"
         source.parent.mkdir(parents=True, exist_ok=True)
         subprocess.run([
             ffmpeg, "-v", "error", "-y", "-f", "lavfi", "-i",
@@ -90,6 +93,15 @@ def _generate_videos(ffmpeg: str, tmp_path: Path) -> list[Path]:
         ], check=True, capture_output=True)
         sources.append(source)
     return sources
+
+
+def _bind_generated_fixtures(proposal, sources: list[Path]) -> tuple[Path, ...]:
+    fixture_by_pair = {(str(path.parent), path.name): path for path in sources}
+    selected_pairs = tuple((item.root, item.relative_locator) for item in proposal.entries)
+    if (len(selected_pairs) != len(sources) or len(set(selected_pairs)) != len(selected_pairs)
+            or set(selected_pairs) != set(fixture_by_pair)):
+        raise ValueError("selection does not bind exactly to the generated synthetic fixture set")
+    return tuple(fixture_by_pair[pair] for pair in selected_pairs)
 
 
 def _read_generation_geometry(
@@ -177,20 +189,54 @@ def test_three_generated_videos_index_and_query_in_fresh_processes(tmp_path: Pat
         pytest.skip("ffmpeg/ffprobe not available")
 
     sources = _generate_videos(ffmpeg, tmp_path)
-
-    entries = tuple(entry(path, f"revision-{index}", path.read_bytes())
-                    for index, path in enumerate(sources, 1))
-    manifest = canonical_manifest(entries)
-    manifest_path = tmp_path / "sources.json"
-    save_multi_source_manifest(manifest, manifest_path)
-    profile_path = tmp_path / "siglip2-base-synthetic-profile.json"
-    profile_path.write_text(json.dumps(synthetic_siglip2_base_profile()), encoding="utf-8")
-    index_root = tmp_path / "index"
     source_digests = {path: hashlib.sha256(path.read_bytes()).hexdigest() for path in sources}
+    source_pairs = tuple((str(path.parent), path.name) for path in sources)
     repo_root = Path(__file__).resolve().parents[3]
     env = dict(os.environ)
     env["PYTHONPATH"] = os.pathsep.join((str(repo_root / "src"), str(repo_root / "experiments")))
+    proposal_path = tmp_path / "selection" / "proposal.json"
+    selection_result = subprocess.run([
+        sys.executable, "-m", "vip_fvs.cli", "source-select",
+        *[arg for pair in source_pairs for arg in ("--source", *pair)],
+        "--output", str(proposal_path),
+    ], cwd=repo_root, env=env, capture_output=True, text=True, check=False)
+    assert selection_result.returncode == 0, selection_result.stderr or selection_result.stdout
+    proposal = load_selection_proposal(proposal_path)
+    assert tuple((item.root, item.relative_locator) for item in proposal.entries) == source_pairs
+    assert len({item.root for item in proposal.entries}) == 2
+    assert len({item.proposal_occurrence_id for item in proposal.entries}) == 3
 
+    # Resolve every selected occurrence against the generated-fixture table before
+    # any inventory reads a source. Proposal IDs remain non-authoritative locators.
+    bound_sources = _bind_generated_fixtures(proposal, sources)
+    bindings = []
+    for index, path in enumerate(bound_sources, 1):
+        revision_id = f"synthetic_revision_{index:03d}"
+        # Test-only synthetic policy fixture; this is not authenticated Owner authority.
+        policy = PolicyDecision(
+            policy_decision_id=f"test_discovery_policy_{index:03d}",
+            revision_scope=(revision_id,), purpose="DISCOVER", sensitivity_consent="SYNTHETIC",
+            allowed_artifact_types=("source_manifest", "discovery_authorization"),
+            provider_model_boundary="local_only", retention_class="SOURCE_REFERENCE",
+            expires_at="2099-01-01T00:00:00Z", revocation_ref=None,
+            egress_manifest_digest="a" * 64, decision="ALLOW", effective_at_use=True,
+        )
+        bindings.append(inventory_source(
+            path, tmp_path / "inventory" / revision_id, policy,
+            occurrence_id=f"synthetic_occurrence_{index:03d}", revision_id=revision_id,
+            content_id=f"synthetic_content_{index:03d}", now="2026-11-16T00:00:00Z",
+        ))
+    manifest = build_multi_source_manifest(tuple(bindings))
+    manifest_path = tmp_path / "sources.json"
+    save_multi_source_manifest(manifest, manifest_path)
+    assert tuple(item.revision_id for item in manifest.entries) == tuple(
+        f"synthetic_revision_{index:03d}" for index in range(1, 4)
+    )
+    assert {str(item.source_path) for item in manifest.entries} == {str(path) for path in sources}
+    assert {item.source_sha256 for item in manifest.entries} == set(source_digests.values())
+    profile_path = tmp_path / "siglip2-base-synthetic-profile.json"
+    profile_path.write_text(json.dumps(synthetic_siglip2_base_profile()), encoding="utf-8")
+    index_root = tmp_path / "index"
     indexed_result = subprocess.run([
         sys.executable, "-m", "vip_fvs.cli", "index-multi",
         "--manifest", str(manifest_path), "--index-root", str(index_root),
@@ -203,3 +249,16 @@ def test_three_generated_videos_index_and_query_in_fresh_processes(tmp_path: Pat
     evidence = _read_generation_geometry(index_root, profile_path, indexed["generation_id"])
     outputs = _query_in_fresh_processes(repo_root, manifest_path, index_root, profile_path)
     _assert_query_evidence(outputs, manifest, evidence, source_digests)
+
+
+def test_selection_binder_rejects_a_mismatched_fixture_batch_before_inventory(tmp_path: Path) -> None:
+    proposal = build_selection_proposal((
+        (str(tmp_path / "root-a"), "one.mp4"),
+        (str(tmp_path / "root-a"), "two.mp4"),
+        (str(tmp_path / "root-b"), "three.mp4"),
+    ))
+    fixtures = [tmp_path / "root-a" / "one.mp4", tmp_path / "root-a" / "two.mp4",
+                tmp_path / "other-root" / "three.mp4"]
+
+    with pytest.raises(ValueError, match="does not bind exactly"):
+        _bind_generated_fixtures(proposal, fixtures)
