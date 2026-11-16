@@ -543,6 +543,57 @@ def _retrieve_real_source_hits(
     return retrieved, hits
 
 
+def _verified_authoritative_refinement_scope(
+    authoritative: Mapping[str, Any],
+    probe: RealSourceProbeBinding,
+    source_pts: Mapping[str, Any],
+) -> tuple[str, dict[str, int]]:
+    """Validate exact measured evidence, source scope, PTS and rational timebase.
+
+    Called after the adapter's binding gate and before any publication.
+    No source, model, filesystem or external operation occurs here.
+    """
+    # D6: never upgrade an authoritative evidence class.  The adapter's
+    # `binding_eligible` flag is a caller-supplied wrapper claim and must not be
+    # trusted to promote a weaker class, so the authoritative class itself is
+    # required to be exactly MEASURED before any artifact or bundle is published.
+    # The check is exact-type rather than `!=`: a str subclass can lie about
+    # equality and would otherwise satisfy both this gate and the bundle's own
+    # re-validation while carrying a weaker class string.
+    authoritative_evidence_class = authoritative.get("evidence_class")
+    if type(authoritative_evidence_class) is not str or authoritative_evidence_class != "MEASURED":
+        raise _refuse("AUTHORITATIVE_REFINEMENT_EVIDENCE_CLASS_MISMATCH")
+    # Scope/digest/interval predicates are exact-typed for the same reason: a
+    # subclass overriding __eq__ would otherwise satisfy a `!=` comparison while
+    # carrying a foreign value that gets persisted into the evidence artifact.
+    authoritative_source_revision_id = authoritative.get("source_revision_id")
+    authoritative_stream_index = authoritative.get("stream_index")
+    authoritative_source_content_digest = authoritative.get("source_content_digest")
+    authoritative_start_ticks = authoritative.get("start_ticks")
+    authoritative_end_ticks = authoritative.get("end_ticks")
+    if (type(authoritative_source_revision_id) is not str
+            or authoritative_source_revision_id != probe.source_revision_id
+            or type(authoritative_stream_index) is not int
+            or authoritative_stream_index != probe.selected_stream_index):
+        raise _refuse("AUTHORITATIVE_REFINEMENT_SOURCE_SCOPE_MISMATCH")
+    if (type(authoritative_source_content_digest) is not str
+            or authoritative_source_content_digest != probe.source_sha256):
+        raise _refuse("AUTHORITATIVE_REFINEMENT_SOURCE_DIGEST_MISMATCH")
+    if (type(authoritative_start_ticks) is not int or type(authoritative_end_ticks) is not int
+            or (authoritative_start_ticks, authoritative_end_ticks) != (source_pts["start"], source_pts["end"])):
+        raise _refuse("AUTHORITATIVE_REFINEMENT_INTERVAL_MISMATCH")
+    # D-PROV-1.C: the authoritative measured timebase must be present, valid and
+    # exactly equal to the probe timebase before anything is published.  A
+    # mismatch means two measurements of the same bytes disagree about the tick
+    # unit, so publishing either one would be a silent equivalence.  The measured
+    # value is the published authority; the probe declaration is not re-asserted.
+    measured_tb = _measured_timebase(authoritative)
+    if (measured_tb["num"], measured_tb["den"]) != (probe.timebase_num, probe.timebase_den):
+        raise _refuse("AUTHORITATIVE_REFINEMENT_TIMEBASE_MISMATCH")
+    tb = {"num": measured_tb["num"], "den": measured_tb["den"]}
+    return authoritative_evidence_class, tb
+
+
 def prepare_real_source(request: RealSourceRequest) -> RealSourcePreparationResult:
     """Probe, retrieve, and prepare one sealed editorial-review bundle."""
     if request.synthetic_preflight is not None or request.admission_bindings is not None:
@@ -653,44 +704,9 @@ def prepare_real_source(request: RealSourceRequest) -> RealSourcePreparationResu
     authoritative = dict(getattr(refined, "measured_refinement", {}) or {})
     if not authoritative or not bool(getattr(refined, "binding_eligible", False)):
         raise _refuse("AUTHORITATIVE_REFINEMENT_NOT_BINDING_ELIGIBLE")
-    # D6: never upgrade an authoritative evidence class.  The adapter's
-    # `binding_eligible` flag is a caller-supplied wrapper claim and must not be
-    # trusted to promote a weaker class, so the authoritative class itself is
-    # required to be exactly MEASURED before any artifact or bundle is published.
-    # The check is exact-type rather than `!=`: a str subclass can lie about
-    # equality and would otherwise satisfy both this gate and the bundle's own
-    # re-validation while carrying a weaker class string.
-    authoritative_evidence_class = authoritative.get("evidence_class")
-    if type(authoritative_evidence_class) is not str or authoritative_evidence_class != "MEASURED":
-        raise _refuse("AUTHORITATIVE_REFINEMENT_EVIDENCE_CLASS_MISMATCH")
-    # Scope/digest/interval predicates are exact-typed for the same reason: a
-    # subclass overriding __eq__ would otherwise satisfy a `!=` comparison while
-    # carrying a foreign value that gets persisted into the evidence artifact.
-    authoritative_source_revision_id = authoritative.get("source_revision_id")
-    authoritative_stream_index = authoritative.get("stream_index")
-    authoritative_source_content_digest = authoritative.get("source_content_digest")
-    authoritative_start_ticks = authoritative.get("start_ticks")
-    authoritative_end_ticks = authoritative.get("end_ticks")
-    if (type(authoritative_source_revision_id) is not str
-            or authoritative_source_revision_id != probe.source_revision_id
-            or type(authoritative_stream_index) is not int
-            or authoritative_stream_index != probe.selected_stream_index):
-        raise _refuse("AUTHORITATIVE_REFINEMENT_SOURCE_SCOPE_MISMATCH")
-    if (type(authoritative_source_content_digest) is not str
-            or authoritative_source_content_digest != probe.source_sha256):
-        raise _refuse("AUTHORITATIVE_REFINEMENT_SOURCE_DIGEST_MISMATCH")
-    if (type(authoritative_start_ticks) is not int or type(authoritative_end_ticks) is not int
-            or (authoritative_start_ticks, authoritative_end_ticks) != (source_pts["start"], source_pts["end"])):
-        raise _refuse("AUTHORITATIVE_REFINEMENT_INTERVAL_MISMATCH")
-    # D-PROV-1.C: the authoritative measured timebase must be present, valid and
-    # exactly equal to the probe timebase before anything is published.  A
-    # mismatch means two measurements of the same bytes disagree about the tick
-    # unit, so publishing either one would be a silent equivalence.  The measured
-    # value is the published authority; the probe declaration is not re-asserted.
-    measured_tb = _measured_timebase(authoritative)
-    if (measured_tb["num"], measured_tb["den"]) != (probe.timebase_num, probe.timebase_den):
-        raise _refuse("AUTHORITATIVE_REFINEMENT_TIMEBASE_MISMATCH")
-    tb = {"num": measured_tb["num"], "den": measured_tb["den"]}
+    authoritative_evidence_class, tb = _verified_authoritative_refinement_scope(
+        authoritative, probe, source_pts
+    )
     # Complete every read, normalization and serialization this publication needs
     # BEFORE the first byte is written.  A field only dereferenced after the write
     # would leave a partial artifact on disk and escape as a raw KeyError, and a
