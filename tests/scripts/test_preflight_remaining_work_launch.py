@@ -955,3 +955,43 @@ def test_workspace_preflight_verify_rejects_noncandidate_head(tmp_path):
     assert got["status"] == "FAIL"
     assert got["recommended_state"] == "STALE_IN_FLIGHT"
     assert "verify_head_not_exact_candidate" in got["problems"]
+
+@pytest.mark.parametrize(
+    ("write_domain", "read_scope", "changed", "expected"),
+    [
+        (
+            ["src/worker/"],
+            ["src/consumed.py@pinned-sha#L10", "tests/integration/", "docs/project/01_CURRENT_STATE_AND_HANDOFF.md"],
+            [
+                "src/worker/task.py",
+                "src/workerish/task.py",
+                "src/consumed.py",
+                "tests/integration/test_flow.py",
+                "docs/project/01_CURRENT_STATE_AND_HANDOFF.md",
+                ".orchestration/remaining-work/controller-state.json",
+                ".orchestration/remaining-work/prompts/H3-X01/core.md",
+            ],
+            ["src/worker/task.py", "src/consumed.py", "tests/integration/test_flow.py"],
+        ),
+        (
+            [],
+            ["AGENTS.md", ".orchestration/remaining-work/CONTROLLER_START_HERE.md"],
+            ["AGENTS.md", ".orchestration/remaining-work/CONTROLLER_START_HERE.md"],
+            ["AGENTS.md"],
+        ),
+        (
+            ["tests/unit/test_one.py"],
+            [],
+            ["tests/unit/test_one.py", "tests/unit/test_one.py.bak", "tests/unit/test_two.py"],
+            ["tests/unit/test_one.py"],
+        ),
+    ],
+)
+def test_relevant_main_delta_paths_preserves_exact_scope_and_control_exclusions(
+    write_domain, read_scope, changed, expected
+):
+    module = load_mod()
+    node = {"write_domain": write_domain}
+    core_meta = {"read_scope": read_scope}
+
+    assert module._relevant_main_delta_paths(changed, node, core_meta) == expected
