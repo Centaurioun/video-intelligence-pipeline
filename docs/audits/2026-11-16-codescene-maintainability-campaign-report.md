@@ -14,9 +14,9 @@ This bounded campaign covered all 16 inventory files. It produced two small, beh
 - PR #215 was open/draft and owned `src/vip_fvs/cli.py`, `src/vip_fvs/coordinator.py`, and `tests/vip_fvs/integration/test_product_index_query.py`; those paths stayed blocked.
 - PR #283 remained untouched as a documentation/evidence record. PR #282 was merged; #288 was absent at the initial live check.
 - The original checkout remained untouched despite 241 pre-existing dirty paths. All implementation work used isolated campaign/lane worktrees.
-- Campaign PR: [#285](https://github.com/Centaurioun/video-intelligence-pipeline/pull/285), draft. Verified source candidate head: `4c19d65bd9f5a21b28aea2ee0e10cb64c3dc2422`. The report and ledger were updated after that source candidate; these later changes are documentation-only.
-- Final CodeScene PR delta on report head: scan `8441278` passed all six quality gates and reported improvements in both changed files. Source head delta `8441241` reported the same values. These are PR delta results, not a new full-repository scan.
-- GitHub Actions on report head: all eight Python 3.11/3.14 jobs passed (synthetic smoke, Gate-0 targeted, Gate-0 broad, Gate-2 report/receipt); canonical-history regression was skipped.
+- Campaign PR: [#285](https://github.com/Centaurioun/video-intelligence-pipeline/pull/285), draft. Verified source candidate head: `4c19d65bd9f5a21b28aea2ee0e10cb64c3dc2422`. The report and ledger commits after that source candidate are documentation-only.
+- Latest CodeScene PR delta observed: scan `8441309` on report predecessor head `fc25053f483848fe56177b437f3384c6a783c4d3` passed all six quality gates and reported improvements in both changed files. It agrees with source head delta `8441241`. These are PR delta results, not a new full-repository scan.
+- GitHub Actions on report predecessor head `fc25053f483848fe56177b437f3384c6a783c4d3`: all eight Python 3.11/3.14 jobs passed (synthetic smoke, Gate-0 targeted, Gate-0 broad, Gate-2 report/receipt); canonical-history regression was skipped.
 
 ## Six refinement cycles
 
@@ -69,7 +69,7 @@ The current source candidate SHA is `4c19d65bd9f5a21b28aea2ee0e10cb64c3dc2422` (
 - Source snapshot equivalence: exact before/after six-suite pass counts (247/247); extraction retains no-follow/source identity, byte quotas, digest, final fstat, refusal codes, and original atomic publication/cleanup flow.
 - Real-source equivalence: exact before/after five-suite pass counts (186/186); extraction retains authorization-before-probe, snapshot/probe binding, before/after source mutation checks, retrieval identity/refusals, and downstream refinement/publication order.
 - Integrated source+test union: 347 passed across six snapshot/temporal, four real-source, and two preflight/render-pack files.
-- `git diff --check` passed on all candidates. CodeScene deltas 8441241 and 8441278 passed all six quality gates; independent reviews accepted the final snapshot and real-source candidates with no blocking findings.
+- `git diff --check` passed on all candidates. CodeScene deltas 8441241, 8441278 and 8441309 passed all six quality gates; independent reviews accepted the final snapshot and real-source candidates with no blocking findings.
 - No real/protected media, authentic model, provider, weights, Gate promotion, or canonical-main integration was used.
 - `scripts/verify-workspace.sh --feature-worktree --expected-head 353bd39a09a05b97ee4a0d9444c7f458edc28fda` passed. It reported one skipped/`NOT_OBSERVED` check because external reference sources are unavailable in the isolated worktree. Its development source-authorization control was explicitly `DISABLED_BY_OWNER`, not a failure.
 - Gitleaks scanned 12 campaign commits from initial main `96e14fd…` through report head `353bd39…`; it reported no leaks. The original dirty checkout and `.env.local` were not scanned or changed.

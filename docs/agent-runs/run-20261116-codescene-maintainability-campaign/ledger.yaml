@@ -158,6 +158,11 @@ verification:
       outcome: QUALITY_GATE_PASSED
       gates_passed: 6
       note: "Documentation-only PR head; same two Code Health deltas as 8441241."
+    - scan: 8441309
+      head_sha: fc25053f483848fe56177b437f3384c6a783c4d3
+      outcome: QUALITY_GATE_PASSED
+      gates_passed: 6
+      note: "Documentation-only PR head; same two Code Health deltas as 8441241."
   github_actions:
     head_sha: 4c19d65bd9f5a21b28aea2ee0e10cb64c3dc2422
     successful_jobs: 8
@@ -165,7 +170,7 @@ verification:
     skipped_job: "Canonical history / Python matrix; canonical-history workflow did not run for this PR context."
   final_report_status: EVIDENCE_COMPLETE
   report_head_recheck:
-    head_sha: 353bd39a09a05b97ee4a0d9444c7f458edc28fda
+    head_sha: fc25053f483848fe56177b437f3384c6a783c4d3
     github_actions: "8 successful Python jobs; canonical-history skipped"
     codescene: "8441278 passed 6/6 gates"
 owner_boundaries:
