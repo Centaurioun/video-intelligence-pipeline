@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import datetime, timezone
+from types import MappingProxyType
 from typing import Mapping, Protocol
 
 from .contracts import (
@@ -21,6 +22,15 @@ class VerificationUnavailable(RuntimeError):
 
 class SignatureVerifier(Protocol):
     def verify(self, public_key: bytes, message: bytes, signature: bytes) -> bool: ...
+
+
+@dataclass(frozen=True)
+class TrustStore:
+    anchors: Mapping[str, TrustAnchor]
+    verifier: SignatureVerifier | None = None
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "anchors", MappingProxyType(dict(self.anchors)))
 
 
 @dataclass(frozen=True)
@@ -74,8 +84,8 @@ def _validate_expiry(payload: GrantPayload, now: str | datetime) -> None:
         raise VerificationDenied("grant expired")
 
 
-def _resolve_anchor(payload: GrantPayload, trust_store: Mapping[str, TrustAnchor]) -> TrustAnchor:
-    anchor = trust_store.get(payload.issuer_ref)
+def _resolve_anchor(payload: GrantPayload, trust_store: TrustStore) -> TrustAnchor:
+    anchor = trust_store.anchors.get(payload.issuer_ref)
     if anchor is None:
         raise VerificationDenied("unknown issuer")
     if anchor.issuer_ref != payload.issuer_ref:
@@ -104,19 +114,17 @@ def _verify_signature(verifier: SignatureVerifier, anchor: TrustAnchor, payload:
 
 def verify_grant(
     envelope_bytes: bytes,
-    trust_store: Mapping[str, TrustAnchor],
+    trust_store: TrustStore,
     now: str | datetime,
     expected_scope: ExpectedGrantScope,
-    *,
-    verifier: SignatureVerifier | None = None,
 ) -> VerifiedGrant:
     """Verify bytes against an explicit trust snapshot; does not access sources or network."""
-    if verifier is None:
+    if trust_store.verifier is None:
         raise VerificationUnavailable("production signature verification is unavailable")
     envelope = _parse_grant(envelope_bytes)
     payload = envelope.payload
     _validate_expected_scope(payload, expected_scope)
     _validate_expiry(payload, now)
     anchor = _resolve_anchor(payload, trust_store)
-    _verify_signature(verifier, anchor, payload, envelope.signature)
+    _verify_signature(trust_store.verifier, anchor, payload, envelope.signature)
     return VerifiedGrant(payload=payload, signature_verified=True)

@@ -26,6 +26,7 @@ from vip_fvs.source_authority.verify import (
     VerificationDenied,
     VerificationUnavailable,
     VerifiedGrant,
+    TrustStore,
     verify_grant,
 )
 
@@ -99,19 +100,25 @@ def signed(payload_value: GrantPayload, verifier=None, key=KEY) -> GrantEnvelope
     return GrantEnvelope(ALGORITHM, payload_value, verifier.make_signature(key, payload_value.to_signing_bytes()))
 
 
-def anchor(key=KEY, fingerprint=FINGERPRINT) -> dict[str, TrustAnchor]:
-    return {"owner-key-test-only": TrustAnchor("owner-key-test-only", fingerprint, key)}
+def anchor(key=KEY, fingerprint=FINGERPRINT, verifier=None) -> TrustStore:
+    return TrustStore(
+        {"owner-key-test-only": TrustAnchor("owner-key-test-only", fingerprint, key)},
+        verifier if verifier is not None else DeterministicFakeVerifier(),
+    )
 
 
 def verify(payload_value=None, **overrides):
     payload_value = payload_value or payload()
     envelope = overrides.get("envelope") or signed(payload_value)
+    trust = overrides.get("trust")
+    if not isinstance(trust, TrustStore):
+        anchors = trust if trust is not None else anchor().anchors
+        trust = TrustStore(anchors, overrides.get("verifier") or DeterministicFakeVerifier())
     return verify_grant(
         envelope.to_bytes(),
-        overrides.get("trust") if overrides.get("trust") is not None else anchor(),
+        trust,
         overrides.get("now", NOW),
         overrides.get("expected_scope") if overrides.get("expected_scope") is not None else expected(payload_value),
-        verifier=overrides.get("verifier") or DeterministicFakeVerifier(),
     )
 
 
@@ -230,8 +237,9 @@ def test_auth1_17_fake_verifier_is_explicit_and_verified_result_is_immutable_and
 
 def test_auth1_18_missing_production_verifier_cannot_succeed():
     grant = signed(payload())
+    unconfigured = TrustStore(anchor().anchors)
     with pytest.raises(VerificationUnavailable):
-        verify_grant(grant.to_bytes(), anchor(), NOW, expected(payload()))
+        verify_grant(grant.to_bytes(), unconfigured, NOW, expected(payload()))
 
 
 def test_auth1_19_validation_does_not_open_selected_source_or_use_network(monkeypatch, tmp_path):
