@@ -99,8 +99,7 @@ class ProcessScope:
     output_scope: tuple[str, ...]
 
     def __post_init__(self) -> None:
-        if not _HEX.fullmatch(self.manifest_digest):
-            raise GrantContractError("manifest_digest must be lowercase SHA-256 hex")
+        _validate_sha256(self.manifest_digest, "manifest_digest")
         for field in ("revision_scope", "output_scope"):
             _unique_tuple(getattr(self, field), field)
         for field in ("attempt_id", "generation_id", "model_id", "processor_id", "semantic_space_id"):
@@ -118,8 +117,7 @@ class CacheReadScope:
 
     def __post_init__(self) -> None:
         _text(self.generation_id, "generation_id")
-        if not _HEX.fullmatch(self.generation_digest):
-            raise GrantContractError("generation_digest must be lowercase SHA-256 hex")
+        _validate_sha256(self.generation_digest, "generation_digest")
         _unique_tuple(self.revision_scope, "revision_scope")
 
     def to_dict(self) -> dict[str, Any]:
@@ -173,8 +171,12 @@ def _validate_discover_scope(proposal_digest: str, members: tuple[DiscoverMember
 
 
 def _validate_proposal_digest(value: str) -> None:
+    _validate_sha256(value, "proposal_digest")
+
+
+def _validate_sha256(value: str, label: str) -> None:
     if not isinstance(value, str) or not _HEX.fullmatch(value):
-        raise GrantContractError("proposal_digest must be lowercase SHA-256 hex")
+        raise GrantContractError(f"{label} must be lowercase SHA-256 hex")
 
 
 def _validate_discover_members(members: tuple[DiscoverMember, ...]) -> None:

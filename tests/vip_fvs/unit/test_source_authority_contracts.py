@@ -131,6 +131,16 @@ def test_discover_scope_refuses_programmatic_non_member_values(members):
         DiscoverScope(PROPOSAL_DIGEST, members)
 
 
+def test_process_scope_refuses_non_string_manifest_digest():
+    with pytest.raises(GrantContractError, match="manifest_digest"):
+        ProcessScope(None, ("rev-1",), "attempt-1", "generation-1", "model-1", "processor-1", "space-1", ("output-1",))
+
+
+def test_cache_scope_refuses_non_string_generation_digest():
+    with pytest.raises(GrantContractError, match="generation_digest"):
+        CacheReadScope("generation-1", None, ("rev-1",))
+
+
 @pytest.mark.parametrize("changes", [
     {"schema_version": "vip_fvs.source_authority.grant.v99"},
     {"signature_domain": "other-domain/v1"},
