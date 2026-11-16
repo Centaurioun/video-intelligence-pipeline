@@ -96,21 +96,18 @@ def _object_without_duplicates(pairs: list[tuple[str, object]]) -> dict[str, obj
 
 
 def _is_refusal(response: object) -> bool:
-    return (
-        isinstance(response, dict)
-        and set(response) == {"version", "ok", "code"}
-        and type(response.get("version")) is int
-        and response["version"] == 1
-        and response.get("ok") is False
-        and isinstance(response.get("code"), str)
-    )
+    return _is_envelope(response, {"version", "ok", "code"}, False) and isinstance(response["code"], str)
 
 
 def _is_success(response: object, response_fields: set[str]) -> bool:
+    return _is_envelope(response, response_fields, True)
+
+
+def _is_envelope(response: object, fields: set[str], successful: bool) -> bool:
     return (
         isinstance(response, dict)
-        and set(response) == response_fields
+        and set(response) == fields
         and type(response.get("version")) is int
         and response["version"] == 1
-        and response.get("ok") is True
+        and response.get("ok") is successful
     )

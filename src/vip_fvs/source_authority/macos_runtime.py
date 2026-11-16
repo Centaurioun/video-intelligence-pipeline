@@ -85,12 +85,17 @@ def invoke_helper(runtime: HelperRuntime, executable: Path, request: bytes) -> s
 
 def check_code_identity(path: Path, identity: HelperIdentity) -> bool:
     """Validate Developer ID signature through Security.framework, without shelling out."""
+    frameworks = _security_framework()
+    return False if frameworks is None else _check_static_code(*frameworks, path, identity)
+
+
+def _security_framework():
     if sys.platform != "darwin":
-        return False
+        return None
     security_path = find_library("Security")
     core_foundation_path = find_library("CoreFoundation")
     if not security_path or not core_foundation_path:
-        return False
+        return None
     security = ctypes.CDLL(security_path)
     cf = ctypes.CDLL(core_foundation_path)
     c_void_p, c_int32, c_uint32 = ctypes.c_void_p, ctypes.c_int32, ctypes.c_uint32
@@ -105,7 +110,10 @@ def check_code_identity(path: Path, identity: HelperIdentity) -> bool:
     security.SecRequirementCreateWithString.restype = c_int32
     security.SecStaticCodeCheckValidity.argtypes = [c_void_p, c_uint32, c_void_p]
     security.SecStaticCodeCheckValidity.restype = c_int32
+    return security, cf
 
+
+def _check_static_code(security, cf, path: Path, identity: HelperIdentity) -> bool:
     url = cf.CFURLCreateFromFileSystemRepresentation(None, os.fsencode(path), len(os.fsencode(path)), False)
     if not url:
         return False
@@ -113,7 +121,7 @@ def check_code_identity(path: Path, identity: HelperIdentity) -> bool:
     if not requirement:
         cf.CFRelease(url)
         return False
-    code = c_void_p()
+    code = ctypes.c_void_p()
     try:
         if security.SecStaticCodeCreateWithPath(url, 0, ctypes.byref(code)) != 0:
             return False

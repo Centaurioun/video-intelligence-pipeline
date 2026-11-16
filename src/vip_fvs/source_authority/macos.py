@@ -56,19 +56,7 @@ class MacOSSignatureVerifier:
 
     def public_key(self, key_reference: str) -> bytes:
         response = self._call("public-key", {"key_ref": _key_reference(key_reference)}, {"version", "ok", "algorithm", "key_ref", "public_key_encoding", "public_key", "fingerprint"})
-        public_key = _decode_b64(response["public_key"], MAX_PUBLIC_KEY_BYTES)
-        from .contracts import fingerprint_public_key
-
-        if (
-            response["algorithm"] != _ALGORITHM
-            or response["public_key_encoding"] != "X963"
-            or response["key_ref"] != key_reference
-            or len(public_key) != MAX_PUBLIC_KEY_BYTES
-            or public_key[0] != 0x04
-            or response["fingerprint"] != fingerprint_public_key(public_key)
-        ):
-            raise NativeAuthorityError(NativeErrorCode.MALFORMED_RESPONSE, "native public-key response is inconsistent")
-        return public_key
+        return _public_key_from_response(response, key_reference)
 
     def sign(self, message: bytes, displayed_grant_summary: dict[str, str], key_reference: str) -> bytes:
         if not _valid_message(message):
@@ -79,28 +67,15 @@ class MacOSSignatureVerifier:
             raise NativeAuthorityError(NativeErrorCode.INVALID_INPUT, "signing scope confirmation is malformed")
         response = self._call(
             "sign",
-            {"key_ref": _key_reference(key_reference), "message": _b64(message), **displayed_grant_summary},
+            _sign_fields(message, displayed_grant_summary, key_reference),
             {"version", "ok", "signature_encoding", "signature"},
         )
-        signature = _decode_b64(response["signature"], MAX_SIGNATURE_BYTES)
-        if response["signature_encoding"] != "X962_DER" or not 8 <= len(signature) <= MAX_SIGNATURE_BYTES:
-            raise NativeAuthorityError(NativeErrorCode.MALFORMED_RESPONSE, "native signature response encoding is invalid")
-        return signature
+        return _signature_from_response(response)
 
     def enroll(self) -> EnrolledPublicKey:
         response = self._call("enroll", {}, {"version", "ok", "key_ref", "algorithm", "public_key_encoding", "public_key", "fingerprint"})
         key_reference = _key_reference(response["key_ref"])
-        public_key = _decode_b64(response["public_key"], MAX_PUBLIC_KEY_BYTES)
-        from .contracts import fingerprint_public_key
-
-        if (
-            response["algorithm"] != _ALGORITHM
-            or response["public_key_encoding"] != "X963"
-            or len(public_key) != MAX_PUBLIC_KEY_BYTES
-            or public_key[0] != 0x04
-            or response["fingerprint"] != fingerprint_public_key(public_key)
-        ):
-            raise NativeAuthorityError(NativeErrorCode.MALFORMED_RESPONSE, "native enrollment response is inconsistent")
+        public_key = _public_key_from_response(response, key_reference)
         return EnrolledPublicKey(key_reference, public_key, response["fingerprint"])
 
     def _call(self, operation: str, fields: dict[str, object], response_fields: set[str]) -> dict[str, object]:
@@ -151,3 +126,30 @@ def _has_grant_summary_fields(value: object) -> bool:
 
 def _summary_values_are_strings(value: dict[str, str]) -> bool:
     return all(isinstance(item, str) for item in value.values())
+
+
+def _sign_fields(message: bytes, summary: dict[str, str], key_reference: str) -> dict[str, object]:
+    return {"key_ref": _key_reference(key_reference), "message": _b64(message), **summary}
+
+
+def _signature_from_response(response: dict[str, object]) -> bytes:
+    signature = _decode_b64(response["signature"], MAX_SIGNATURE_BYTES)
+    if response["signature_encoding"] != "X962_DER" or not 8 <= len(signature) <= MAX_SIGNATURE_BYTES:
+        raise NativeAuthorityError(NativeErrorCode.MALFORMED_RESPONSE, "native signature response encoding is invalid")
+    return signature
+
+
+def _public_key_from_response(response: dict[str, object], expected_key_reference: str | None = None) -> bytes:
+    public_key = _decode_b64(response["public_key"], MAX_PUBLIC_KEY_BYTES)
+    from .contracts import fingerprint_public_key
+
+    expected = {"algorithm": _ALGORITHM, "public_key_encoding": "X963"}
+    if expected_key_reference is not None:
+        expected["key_ref"] = expected_key_reference
+    if any(response[name] != value for name, value in expected.items()):
+        raise NativeAuthorityError(NativeErrorCode.MALFORMED_RESPONSE, "native public-key response is inconsistent")
+    if len(public_key) != MAX_PUBLIC_KEY_BYTES or public_key[0] != 0x04:
+        raise NativeAuthorityError(NativeErrorCode.MALFORMED_RESPONSE, "native public-key response is inconsistent")
+    if response["fingerprint"] != fingerprint_public_key(public_key):
+        raise NativeAuthorityError(NativeErrorCode.MALFORMED_RESPONSE, "native public-key response is inconsistent")
+    return public_key
