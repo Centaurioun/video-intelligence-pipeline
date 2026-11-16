@@ -1,0 +1,30 @@
+{
+  "schema_version": "goal-lane-state.v1",
+  "goal_id": "codescene-maintainability-20261116",
+  "lane_id": "REAL_SOURCE / analysis-01",
+  "status": "READY_FOR_PARENT_DISPOSITION",
+  "base_sha": "340e49b66293b99e41cc55affb94e28d20632b0c",
+  "requested_model": "gpt-6-luna",
+  "requested_reasoning": "medium",
+  "effective_model_identity": "NOT_EXPOSED_BY_RUNTIME",
+  "branch": "codex/codescene-real-source-analysis-20261116",
+  "worktree": "/Users/yusuf/.codex/worktrees/24d8/video-intelligence-pipeline",
+  "write_paths": [
+    "src/vip_fvs/real_source_service.py",
+    ".orchestration/goals/codescene-maintainability-20261116/lanes/real_source.json"
+  ],
+  "disposition": "IMPROVED_AND_VERIFIED",
+  "change": "Extracted directory creation, retrieval, semantic-space/generation validation, hit conversion, retrieval refusal handling, and the post-retrieval source immutability check into _retrieve_real_source_hits. Authorization, snapshot/probe validation, pre-retrieval immutability check, refinement validation, and publication remain in prepare_real_source.",
+  "chronological_red": "NOT_OBSERVED",
+  "baseline": {
+    "command": "PYTHONPATH=src:experiments /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest -q tests/vip_fvs/unit/test_real_source_service.py tests/vip_fvs/integration/test_real_source_prepare.py tests/vip_fvs/adversarial/test_real_prepare_plan_authority_v3.py tests/vip_fvs/integration/test_real_preview_cli.py tests/vip_fvs/unit/test_real_source_temporal_authority.py",
+    "result": "186 passed"
+  },
+  "candidate_verification": {
+    "command": "PYTHONPATH=src:experiments /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest -q tests/vip_fvs/unit/test_real_source_service.py tests/vip_fvs/integration/test_real_source_prepare.py tests/vip_fvs/adversarial/test_real_prepare_plan_authority_v3.py tests/vip_fvs/integration/test_real_preview_cli.py tests/vip_fvs/unit/test_real_source_temporal_authority.py",
+    "result": "186 passed",
+    "git_diff_check": "PASS"
+  },
+  "contract_deltas": [],
+  "open_problem_ids": []
+}

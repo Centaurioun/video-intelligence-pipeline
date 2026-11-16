@@ -11,17 +11,19 @@ import hashlib
 import json
 from dataclasses import replace
 from pathlib import Path
+from typing import get_type_hints
 
 import numpy as np
 import pytest
 
-from vip_fvs.local_semantic import checked_runtime
+from vip_fvs.local_semantic import CheckedLocalSemanticRuntime, checked_runtime
 from persistent_local_index.model_space import semantic_space_id
 from vip_fvs.pilot_authorization import PilotAuthorization
 from vip_fvs.real_source_probe import RealSourceProbeBinding
 from vip_fvs.real_source_service import (
     RealSourcePreparationRefusal,
     RealSourceRequest,
+    _validate_real_source_retrieval,
     _observed_pts,
     _candidate_from_hit,
     prepare_real_source,
@@ -32,6 +34,10 @@ def _source(tmp_path: Path) -> Path:
     path = tmp_path / "generated-real-source.mp4"
     path.write_bytes(b"generated fixture bytes; not archive media")
     return path
+
+
+def test_real_source_retrieval_validator_annotations_resolve():
+    assert get_type_hints(_validate_real_source_retrieval)["runtime"] is CheckedLocalSemanticRuntime
 
 
 def _runtime():

@@ -513,6 +513,36 @@ def _canonical_refinement_bytes(record: Mapping[str, Any]) -> bytes:
         raise _refuse(f"AUTHORITATIVE_REFINEMENT_NOT_SERIALIZABLE:{type(exc).__name__}") from exc
 
 
+def _validate_real_source_retrieval(
+    retrieved: Any, runtime: CheckedLocalSemanticRuntime,
+) -> tuple[Any, tuple[Any, ...]]:
+    if _value(retrieved, "space_id", None) != semantic_space_id(runtime.semantic_space):
+        raise _refuse("RETRIEVAL_SEMANTIC_SPACE_ID_MISMATCH")
+    generation_id = _value(retrieved, "generation_id", None)
+    if not isinstance(generation_id, str) or not generation_id.strip():
+        raise _refuse("RETRIEVAL_GENERATION_ID_INVALID")
+    return retrieved, tuple(retrieved.hits)
+
+
+def _retrieve_real_source_hits(
+    request: RealSourceRequest, probe: RealSourceProbeBinding,
+) -> tuple[Any, tuple[Any, ...]]:
+    request.index_root.mkdir(parents=True, exist_ok=True)
+    request.output_root.mkdir(parents=True, exist_ok=True)
+    try:
+        retrieved = retrieve_local_semantic(
+            probe, request.query, request.index_root, runtime=request.runtime,
+            top_k=request.top_k, invocation_ref=f"fvs:real:{request.attempt_id}",
+        )
+        retrieved, hits = _validate_real_source_retrieval(retrieved, request.runtime)
+    except RealSourcePreparationRefusal:
+        raise
+    except (OSError, ValueError, RuntimeError) as exc:
+        raise _refuse(f"SEMANTIC_RETRIEVAL_FAILED:{type(exc).__name__}:{exc}") from exc
+    assert_source_unchanged(probe)
+    return retrieved, hits
+
+
 def prepare_real_source(request: RealSourceRequest) -> RealSourcePreparationResult:
     """Probe, retrieve, and prepare one sealed editorial-review bundle."""
     if request.synthetic_preflight is not None or request.admission_bindings is not None:
@@ -588,25 +618,7 @@ def prepare_real_source(request: RealSourceRequest) -> RealSourcePreparationResu
                 or dict(probe.snapshot_evidence or {}) != snapshot.as_evidence()):
             raise _refuse("SOURCE_PROBE_SNAPSHOT_BINDING_MISMATCH")
         assert_source_unchanged(probe)
-        request.index_root.mkdir(parents=True, exist_ok=True)
-        request.output_root.mkdir(parents=True, exist_ok=True)
-        try:
-            retrieved = retrieve_local_semantic(
-                probe, request.query, request.index_root, runtime=request.runtime,
-                top_k=request.top_k, invocation_ref=f"fvs:real:{request.attempt_id}",
-            )
-            retrieved_space_id = _value(retrieved, "space_id", None)
-            if retrieved_space_id != semantic_space_id(request.runtime.semantic_space):
-                raise _refuse("RETRIEVAL_SEMANTIC_SPACE_ID_MISMATCH")
-            retrieved_generation_id = _value(retrieved, "generation_id", None)
-            if not isinstance(retrieved_generation_id, str) or not retrieved_generation_id.strip():
-                raise _refuse("RETRIEVAL_GENERATION_ID_INVALID")
-            hits = tuple(retrieved.hits)
-        except RealSourcePreparationRefusal:
-            raise
-        except (OSError, ValueError, RuntimeError) as exc:
-            raise _refuse(f"SEMANTIC_RETRIEVAL_FAILED:{type(exc).__name__}:{exc}") from exc
-        assert_source_unchanged(probe)
+        retrieved, hits = _retrieve_real_source_hits(request, probe)
     except RealSourcePreparationRefusal:
         raise
     except Exception as exc:

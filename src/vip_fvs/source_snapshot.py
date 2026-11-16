@@ -282,6 +282,40 @@ def _write_all(fd: int, data: bytes) -> None:
         view = view[written:]
 
 
+def _check_copy_quotas(count: int, max_source_bytes: int, remaining_store_bytes: int) -> None:
+    if count > max_source_bytes:
+        raise _error("SOURCE_QUOTA_EXCEEDED")
+    if count > remaining_store_bytes:
+        raise _error("STORE_QUOTA_EXCEEDED")
+
+
+def _copy_source_bytes(
+    source_fd: int, out_fd: int, max_source_bytes: int, remaining_store_bytes: int,
+) -> tuple[int, str]:
+    digest = hashlib.sha256()
+    count = 0
+    while True:
+        block = os.read(source_fd, 1024 * 1024)
+        if not block:
+            break
+        count += len(block)
+        _check_copy_quotas(count, max_source_bytes, remaining_store_bytes)
+        digest.update(block)
+        _write_all(out_fd, block)
+    return count, digest.hexdigest()
+
+
+def _verify_copied_source_identity(source_fd: int, opened: os.stat_result, count: int) -> None:
+    final_source = os.fstat(source_fd)
+    if (final_source.st_dev, final_source.st_ino, final_source.st_size) != (opened.st_dev, opened.st_ino, count):
+        raise _error("SOURCE_CHANGED_DURING_CAPTURE")
+
+
+def _verify_copied_source_digest(snapshot_sha256: str, expected_sha256: str) -> None:
+    if snapshot_sha256 != expected_sha256:
+        raise _error("SOURCE_DIGEST_MISMATCH")
+
+
 def _fsync_dir(path: Path) -> None:
     flags = os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_NOFOLLOW", 0)
     fd = os.open(path, flags)
@@ -502,22 +536,12 @@ class SourceSnapshotStore:
                     os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0),
                     0o600,
                 )
-                digest = hashlib.sha256()
-                count = 0
-                while True:
-                    block = os.read(source_fd, 1024 * 1024)
-                    if not block:
-                        break
-                    count += len(block)
-                    if count > self.max_source_bytes or retained_before + count > self.max_store_bytes:
-                        raise _error("SOURCE_QUOTA_EXCEEDED" if count > self.max_source_bytes else "STORE_QUOTA_EXCEEDED")
-                    digest.update(block)
-                    _write_all(out_fd, block)
-                final_source = os.fstat(source_fd)
-                if (final_source.st_dev, final_source.st_ino, final_source.st_size) != (opened.st_dev, opened.st_ino, count):
-                    raise _error("SOURCE_CHANGED_DURING_CAPTURE")
-                if digest.hexdigest() != expected_sha256:
-                    raise _error("SOURCE_DIGEST_MISMATCH")
+                count, snapshot_sha256 = _copy_source_bytes(
+                    source_fd, out_fd, self.max_source_bytes,
+                    self.max_store_bytes - retained_before,
+                )
+                _verify_copied_source_identity(source_fd, opened, count)
+                _verify_copied_source_digest(snapshot_sha256, expected_sha256)
                 os.fchmod(out_fd, 0o400)
                 os.fsync(out_fd)
                 manifest = {
@@ -526,7 +550,7 @@ class SourceSnapshotStore:
                     "source_locator": str(source),
                     "source_revision_id": source_revision_id,
                     "authorization_id": authorization_id,
-                    "snapshot_sha256": digest.hexdigest(),
+                    "snapshot_sha256": snapshot_sha256,
                     "source_byte_count": count,
                     "max_source_bytes": self.max_source_bytes,
                     "max_store_bytes": self.max_store_bytes,
@@ -558,7 +582,7 @@ class SourceSnapshotStore:
                     source_locator=str(source),
                     snapshot_path=snapshot_dir / snapshot_name,
                     manifest_path=snapshot_dir / "manifest.json",
-                    sha256=digest.hexdigest(),
+                    sha256=snapshot_sha256,
                     byte_count=count,
                     authorization_id=authorization_id,
                     source_revision_id=source_revision_id,

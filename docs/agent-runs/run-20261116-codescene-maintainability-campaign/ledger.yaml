@@ -1,0 +1,209 @@
+schema_version: 1
+run_id: codescene-maintainability-20261116
+goal_id: codex-goal-20261116-codescene-maintainability
+status: ACTIVE
+base_sha: 96e14fd69ce464f7fd621bea3d46556f0f09568b
+integration_branch: codex/codescene-maintainability-campaign-20261116
+integration_source_candidate_head: 4c19d65bd9f5a21b28aea2ee0e10cb64c3dc2422
+integration_worktree: /Users/yusuf/.codex/worktrees/codescene-campaign/video-intelligence-pipeline
+canonical_main_sync:
+  origin_main: 96e14fd69ce464f7fd621bea3d46556f0f09568b
+  local_main: 96e14fd69ce464f7fd621bea3d46556f0f09568b
+  disposition: EQUAL_AFTER_SAFE_FAST_FORWARD
+original_checkout:
+  branch: integration/h3-a07-verified-adoption-20261005
+  head: 98ce26c71cb0776027a3431d18df27bedcb3ffff
+  dirty_path_count: 241
+  disposition: PRESERVED_UNTOUCHED
+execution_branch_remote:
+  upstream: NOT_CONFIGURED
+  remote_head: NOT_OBSERVED
+codescene:
+  baseline_scan_id: 8440649
+  baseline_sha: 96e14fd69ce464f7fd621bea3d46556f0f09568b
+  baseline_date_utc: "2026-11-16T04:19:39Z"
+  scan_source: OWNER_REPORTED_IN_PR_283
+  new_full_scan_started: false
+pull_request_ownership:
+  - pr: 227
+    state: OPEN_DRAFT
+    path: tests/scripts/test_verify_remaining_work_atlas.py
+    disposition: BLOCKED_PENDING_OWNERSHIP_RECONCILIATION
+  - pr: 215
+    state: OPEN_DRAFT
+    paths:
+      - src/vip_fvs/cli.py
+      - src/vip_fvs/coordinator.py
+      - tests/vip_fvs/integration/test_product_index_query.py
+    disposition: BLOCKED_PENDING_OWNERSHIP_RECONCILIATION
+  - pr: 283
+    state: OPEN_DRAFT_DOCUMENTATION_ONLY
+    disposition: PRESERVED_NOT_MODIFIED
+lanes:
+  snapshot_temporal:
+    status: IMPROVED_AND_VERIFIED
+    branch: codex/codescene-snapshot-20261116
+    base_sha: 5fadceca8c0acd7703181efb17069d01fbbe35e3
+    candidate_sha: 747442bdebb9256f7b2e53d1c444cc28f2aad89f
+    candidate_tree: 5b88ace4ec76ea62e2e604772d8db0308f322301
+    disposition: INTEGRATED_AFTER_PARENT_VERIFICATION
+    change: "Extracted verified byte copy, quotas, digest and final source identity check to _copy_verified_source; no public or evidence contract delta intended."
+    chronological_red: NOT_OBSERVED
+    baseline_tests:
+      tests/vip_fvs/unit/test_source_snapshot.py: "13 passed"
+      tests/vip_fvs/unit/test_real_source_temporal_authority.py: "135 passed"
+      combined_snapshot_temporal_safety_suites: "99 passed"
+    candidate_tests: "247 passed across the same six suites"
+    diff_check: PASS
+    independent_review:
+      thread_id: 01a1e2cc-0d8d-7a13-afdb-33d4e0b33b87
+      disposition: ACCEPT
+      findings: NONE_BLOCKING
+      scope: "Exact candidate 747442bde vs base 5fadceca8; reviewer did not rerun tests."
+  launch_preflight_baseline:
+    tests/scripts/test_preflight_remaining_work_launch.py: "35 passed"
+  real_source_preparation_baseline:
+    selected_unit_integration_adversarial_suites: "51 passed"
+  real_source_preparation:
+    status: IMPROVED_AND_VERIFIED
+    analysis_thread: 01a1e2c8-d19f-73e0-9fe5-c322fed1d4c6
+    analysis_status: EXTRACTION_JUSTIFIED_NO_FILES_CHANGED
+    base_sha: 340e49b66293b99e41cc55affb94e28d20632b0c
+    candidate_sha: 8dab95680dcf64a59f35279457e8458effc89b1b
+    candidate: "Extract retrieval; split semantic-space/generation validation to keep both helpers below CodeScene complexity; correct the CheckedLocalSemanticRuntime annotation with a get_type_hints regression test."
+    baseline_and_initial_candidate: "186 passed each across five suites"
+    final_focused_candidate: "187 unique passed across five suites; command output 188 because the new direct regression test was explicitly selected and also included in its whole test file."
+    chronological_red: NOT_OBSERVED
+    independent_review:
+      thread_id: 01a1e2d0-ae99-7523-b9e0-64b4b518b767
+      disposition: ACCEPT
+      findings: NONE_BLOCKING
+  portfolio_dispositions:
+    src/vip_fvs/source_snapshot.py: IMPROVED_AND_VERIFIED
+    src/vip_fvs/real_source_service.py: IMPROVED_AND_VERIFIED
+    src/vip_fvs/cli.py: BLOCKED_PR_215
+    src/vip_fvs/coordinator.py: BLOCKED_PR_215
+    src/gate0/execution.py: NO_CHANGE_JUSTIFIED
+    scripts/verify-remaining-work-atlas.py: BLOCKED_PR_227
+    scripts/preflight-remaining-work-launch.py: NO_CHANGE_JUSTIFIED
+    scripts/validate_canonical_history_manifest.py: NO_CHANGE_JUSTIFIED
+    tests/vip_fvs/unit/test_real_source_temporal_authority.py: NO_CHANGE_JUSTIFIED
+    tests/scripts/test_verify_remaining_work_atlas.py: BLOCKED_PR_227
+    tests/scripts/test_preflight_remaining_work_launch.py: NO_CHANGE_JUSTIFIED
+    tests/vip_fvs/integration/test_real_source_prepare.py: NO_CHANGE_JUSTIFIED
+    tests/scripts/test_render_remaining_work_launch_pack.py: NO_CHANGE_JUSTIFIED
+    tests/vip_fvs/integration/test_product_index_query.py: BLOCKED_PR_215
+    tests/vip_fvs/unit/test_real_source_service.py: IMPROVED_AND_VERIFIED
+    src/vip_fvs/bounded_admission.py: NO_CHANGE_JUSTIFIED
+  atlas_launch_verification:
+    status: ATLAS_BLOCKED_BY_PR_227_PREFLIGHT_NO_CHANGE_JUSTIFIED
+    preflight_baseline_tests: "35 passed"
+    preflight_reason: "packet_preflight composes multiple existing fail-closed authorization and immutable-history validators; no behavior bug or safe complexity reduction demonstrated"
+  cli_coordination:
+    status: BLOCKED_BY_PR_215
+  gate0_execution:
+    status: NO_CHANGE_JUSTIFIED
+    branch: codex/codescene-gate0-analysis-20261116
+    branch_binding: DETACHED_READ_ONLY_WORKTREE
+    base_sha: 30c4c7e6bf5f525e2ed2eda7ecb6ea8f573e1041
+    analysis_thread: 01a1e2c3-f6b9-7fa1-a7dd-42b9c020c925
+    analysis_status: TERMINAL_INACTIVE
+    recommendation: "Candidate split crosses ordered fail-closed checks and relocates orchestration; no complexity reduction demonstrated."
+    effective_model: NOT_OBSERVED
+    tests_run: false
+    relevant_tests:
+      - tests/gate0/unit/test_reviewer_query_window_membership.py
+      - tests/gate0/unit/test_reviewer_input_binding_d1.py
+      - tests/gate0/unit/test_review_isolation.py
+      - tests/gate0/integration/test_synthetic_end_to_end.py
+  canonical_history_validator:
+    status: NO_CHANGE_CANDIDATE
+  healthy_control_bounded_admission:
+    status: NO_CHANGE_JUSTIFIED
+verification:
+  focused_source_snapshot_baseline: PASS
+  focused_temporal_authority_baseline: PASS
+  focused_source_snapshot_safety_baseline: PASS
+  broader_campaign_verification: "347 passed: integrated snapshot/temporal, real-source, preflight and render-pack union"
+  launch_pack_verification: "48 passed: preflight + launch-pack render suites"
+  independent_review: "BOTH_SOURCE_CANDIDATES_ACCEPTED_NO_BLOCKING_FINDINGS"
+  github_ci: "PASS: 8 Python 3.11/3.14 jobs; 1 canonical-history job SKIPPED"
+  codescene_candidate_checks: "PASS: delta 8441241, 6 of 6 gates; source_snapshot 1.29 -> 1.30, real_source_service 3.46 -> 3.57"
+  secret_audit: "PASS at 4c19d65: gitleaks scanned 11 campaign commits, no leaks found"
+  workspace_verifier: "PASS at 4c19d65; one external reference integrity check SKIPPED/NOT_OBSERVED"
+  final_report: docs/audits/2026-11-16-codescene-maintainability-campaign-report.md
+  overall_outcome: PARTIAL
+  recommendation: PARTIAL_READY_WITH_BLOCKED_PACKETS
+  final_source_head: 4c19d65bd9f5a21b28aea2ee0e10cb64c3dc2422
+  final_integrated_test_union: "347 passed across six snapshot/temporal, four real-source, and two preflight/render files"
+  real_source_annotation_red_green:
+    red: "NameError: name 'RealSourceRuntime' is not defined from typing.get_type_hints"
+    green: "annotation resolves to imported CheckedLocalSemanticRuntime; direct test plus focused suites passed"
+  codescene_delta_history:
+    - scan: 8441170
+      outcome: QUALITY_GATE_FAILED
+      finding: "New snapshot helper had Excess Number of Function Arguments and Complex Method; real-source helper had Complex Method."
+    - scan: 8441201
+      outcome: QUALITY_GATE_FAILED
+      finding: "Snapshot findings cleared; real-source helper remained Complex Method."
+    - scan: 8441241
+      head_sha: 4c19d65bd9f5a21b28aea2ee0e10cb64c3dc2422
+      outcome: QUALITY_GATE_PASSED
+      gates_passed: 6
+      code_health_delta:
+        source_snapshot.py: "1.29 -> 1.30"
+        real_source_service.py: "3.46 -> 3.57"
+    - scan: 8441278
+      head_sha: 353bd39a09a05b97ee4a0d9444c7f458edc28fda
+      outcome: QUALITY_GATE_PASSED
+      gates_passed: 6
+      note: "Documentation-only PR head; same two Code Health deltas as 8441241."
+    - scan: 8441309
+      head_sha: fc25053f483848fe56177b437f3384c6a783c4d3
+      outcome: QUALITY_GATE_PASSED
+      gates_passed: 6
+      note: "Documentation-only PR head; same two Code Health deltas as 8441241."
+  github_actions:
+    head_sha: 4c19d65bd9f5a21b28aea2ee0e10cb64c3dc2422
+    successful_jobs: 8
+    skipped_jobs: 1
+    skipped_job: "Canonical history / Python matrix; canonical-history workflow did not run for this PR context."
+  final_report_status: EVIDENCE_COMPLETE
+  report_head_recheck:
+    head_sha: fc25053f483848fe56177b437f3384c6a783c4d3
+    github_actions: "8 successful Python jobs; canonical-history skipped"
+    codescene: "8441278 passed 6/6 gates"
+owner_boundaries:
+  canonical_main_merge: NOT_AUTHORIZED
+  protected_media_model_provider_operations: NOT_AUTHORIZED
+  gate_promotion: NOT_AUTHORIZED
+native_threads:
+  requested_model: gpt-6-luna
+  requested_reasoning: medium
+  snapshot_preflight:
+    thread_id: 01a1e2c3-21a9-7bb1-9be4-8d25b00c7cc1
+    host_id: local
+    status: ACTIVE_READ_ONLY
+    cwd: /Users/yusuf/.codex/worktrees/e985/video-intelligence-pipeline
+    head_sha: 30c4c7e6bf5f525e2ed2eda7ecb6ea8f573e1041
+    tree_sha: 4ff17ba1c1d76e95f74e963d2cd2265088d1d896
+    dirty: false
+  gate0_analysis:
+    thread_id: 01a1e2c3-f6b9-7fa1-a7dd-42b9c020c925
+    host_id: local
+    status: TERMINAL_INACTIVE_NO_CHANGE_JUSTIFIED
+    cwd: /Users/yusuf/.codex/worktrees/d8c4/video-intelligence-pipeline
+    head_sha: 30c4c7e6bf5f525e2ed2eda7ecb6ea8f573e1041
+    tree_sha: 4ff17ba1c1d76e95f74e963d2cd2265088d1d896
+    dirty: false
+thread_creation:
+  initial_invalid_call: "rejected: create_thread received invalid arguments"
+  diagnosed_shape_issue: "unsupported top-level projectId removed; projectId remains nested under target"
+  corrected_call: "succeeded; native IDs resolved by list_threads"
+environment_recovery:
+  pytest_default_path: "pytest executable not found"
+  system_python: "pytest module absent"
+  recovered_with: /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python
+  python_version: "3.14.9"
+  test_pythonpath: "src:experiments"
+  dependency_install_or_network_use: false
