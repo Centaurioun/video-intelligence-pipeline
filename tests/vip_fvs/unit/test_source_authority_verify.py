@@ -103,15 +103,15 @@ def anchor(key=KEY, fingerprint=FINGERPRINT) -> dict[str, TrustAnchor]:
     return {"owner-key-test-only": TrustAnchor("owner-key-test-only", fingerprint, key)}
 
 
-def verify(payload_value=None, *, envelope=None, trust=None, now=NOW, expected_scope=None, verifier=None):
+def verify(payload_value=None, **overrides):
     payload_value = payload_value or payload()
-    envelope = envelope or signed(payload_value)
+    envelope = overrides.get("envelope") or signed(payload_value)
     return verify_grant(
         envelope.to_bytes(),
-        trust if trust is not None else anchor(),
-        now,
-        expected_scope if expected_scope is not None else expected(payload_value),
-        verifier=verifier or DeterministicFakeVerifier(),
+        overrides.get("trust") if overrides.get("trust") is not None else anchor(),
+        overrides.get("now", NOW),
+        overrides.get("expected_scope") if overrides.get("expected_scope") is not None else expected(payload_value),
+        verifier=overrides.get("verifier") or DeterministicFakeVerifier(),
     )
 
 

@@ -51,6 +51,11 @@ def _unique_tuple(values: tuple[str, ...], label: str) -> None:
         raise GrantContractError(f"{label} values must be unique")
 
 
+def _valid_relative_locator(value: str) -> bool:
+    parts = value.split("/")
+    return not value.startswith("/") and "\\" not in value and "://" not in value and all(part not in ("", ".", "..") for part in parts)
+
+
 @dataclass(frozen=True)
 class DiscoverMember:
     occurrence_id: str
@@ -61,8 +66,7 @@ class DiscoverMember:
     def __post_init__(self) -> None:
         for name in ("occurrence_id", "root", "relative_locator", "custody_ref"):
             _text(getattr(self, name), name)
-        locator = self.relative_locator
-        if locator.startswith("/") or "\\" in locator or "://" in locator or any(p in ("", ".", "..") for p in locator.split("/")):
+        if not _valid_relative_locator(self.relative_locator):
             raise GrantContractError("relative_locator must be a literal, non-traversing relative locator")
 
     def to_dict(self) -> dict[str, str]:
@@ -142,6 +146,28 @@ _PURPOSE_OPS = {"DISCOVER": ("DISCOVER", "HASH", "PROBE"), "PROCESS": ("PROCESS"
 _PURPOSE_SCOPE = {"DISCOVER": DiscoverScope, "PROCESS": ProcessScope, "CACHE_READ": CacheReadScope, "PROJECTION_READ": ProjectionReadScope}
 
 
+def _validate_payload_identity(payload: GrantPayload) -> None:
+    if payload.schema_version != _SCHEMA or payload.signature_domain != _DOMAIN:
+        raise GrantContractError("unsupported schema version or signature domain")
+    for field in ("grant_id", "issuer_ref", "retention_scope"):
+        _text(getattr(payload, field), field)
+    if not isinstance(payload.issuer_fingerprint, str) or not _HEX.fullmatch(payload.issuer_fingerprint):
+        raise GrantContractError("issuer_fingerprint must be lowercase SHA-256 hex")
+    _timestamp(payload.issued_at, "issued_at")
+    _timestamp(payload.expires_at, "expires_at")
+    if payload.expires_at <= payload.issued_at:
+        raise GrantContractError("expires_at must follow issued_at")
+
+
+def _validate_payload_permissions(payload: GrantPayload) -> None:
+    if not isinstance(payload.purpose, str) or payload.purpose not in _PURPOSE_OPS:
+        raise GrantContractError("unsupported grant purpose")
+    if type(payload.scope) is not _PURPOSE_SCOPE[payload.purpose]:
+        raise GrantContractError("purpose and typed scope do not match")
+    if payload.operations != _PURPOSE_OPS[payload.purpose]:
+        raise GrantContractError("operations do not match exact purpose permissions")
+
+
 @dataclass(frozen=True)
 class GrantPayload:
     schema_version: str
@@ -159,20 +185,8 @@ class GrantPayload:
     scope: DiscoverScope | ProcessScope | CacheReadScope | ProjectionReadScope
 
     def __post_init__(self) -> None:
-        if self.schema_version != _SCHEMA or self.signature_domain != _DOMAIN:
-            raise GrantContractError("unsupported schema version or signature domain")
-        for field in ("grant_id", "issuer_ref", "retention_scope"):
-            _text(getattr(self, field), field)
-        if not _HEX.fullmatch(self.issuer_fingerprint):
-            raise GrantContractError("issuer_fingerprint must be lowercase SHA-256 hex")
-        _timestamp(self.issued_at, "issued_at")
-        _timestamp(self.expires_at, "expires_at")
-        if self.expires_at <= self.issued_at:
-            raise GrantContractError("expires_at must follow issued_at")
-        if self.purpose not in _PURPOSE_OPS or self.scope.__class__ is not _PURPOSE_SCOPE[self.purpose]:
-            raise GrantContractError("purpose and typed scope do not match")
-        if self.operations != _PURPOSE_OPS[self.purpose]:
-            raise GrantContractError("operations do not match exact purpose permissions")
+        _validate_payload_identity(self)
+        _validate_payload_permissions(self)
         _unique_tuple(self.artifact_types, "artifact_types")
         if self.boundary != "LOCAL_ONLY":
             raise GrantContractError("only LOCAL_ONLY grants are supported")
@@ -231,28 +245,42 @@ def _object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
     return result
 
 
+def _discover_scope(obj: dict[str, Any]) -> DiscoverScope:
+    if set(obj) != {"proposal_digest", "members"} or not isinstance(obj["members"], list):
+        raise GrantContractError("invalid DISCOVER scope fields")
+    members = []
+    expected = {"occurrence_id", "root", "relative_locator", "custody_ref"}
+    for member in obj["members"]:
+        if not isinstance(member, dict) or set(member) != expected:
+            raise GrantContractError("invalid DISCOVER member fields")
+        members.append(DiscoverMember(**member))
+    return DiscoverScope(obj["proposal_digest"], tuple(members))
+
+
+_SCOPE_FIELDS = {
+    "PROCESS": {"manifest_digest", "revision_scope", "attempt_id", "generation_id", "model_id", "processor_id", "semantic_space_id", "output_scope"},
+    "CACHE_READ": {"generation_id", "generation_digest", "revision_scope"},
+    "PROJECTION_READ": {"generation_id", "generation_digest", "revision_scope", "projection_scope"},
+}
+
+
+def _tuple_scope_fields(values: dict[str, Any]) -> dict[str, Any]:
+    for field in ("revision_scope", "output_scope", "projection_scope"):
+        if field in values:
+            if not isinstance(values[field], list):
+                raise GrantContractError(f"{field} must be an array")
+            values[field] = tuple(values[field])
+    return values
+
+
 def _scope_from_dict(purpose: str, obj: Any) -> Any:
     if not isinstance(obj, dict):
         raise GrantContractError("scope must be an object")
     if purpose == "DISCOVER":
-        if set(obj) != {"proposal_digest", "members"} or not isinstance(obj["members"], list):
-            raise GrantContractError("invalid DISCOVER scope fields")
-        members = []
-        for member in obj["members"]:
-            if not isinstance(member, dict) or set(member) != {"occurrence_id", "root", "relative_locator", "custody_ref"}:
-                raise GrantContractError("invalid DISCOVER member fields")
-            members.append(DiscoverMember(**member))
-        return DiscoverScope(obj["proposal_digest"], tuple(members))
-    fields = {"PROCESS": {"manifest_digest", "revision_scope", "attempt_id", "generation_id", "model_id", "processor_id", "semantic_space_id", "output_scope"}, "CACHE_READ": {"generation_id", "generation_digest", "revision_scope"}, "PROJECTION_READ": {"generation_id", "generation_digest", "revision_scope", "projection_scope"}}[purpose]
-    if set(obj) != fields:
+        return _discover_scope(obj)
+    if set(obj) != _SCOPE_FIELDS[purpose]:
         raise GrantContractError(f"invalid {purpose} scope fields")
-    kwargs = dict(obj)
-    for field in ("revision_scope", "output_scope", "projection_scope"):
-        if field in kwargs:
-            if not isinstance(kwargs[field], list):
-                raise GrantContractError(f"{field} must be an array")
-            kwargs[field] = tuple(kwargs[field])
-    return _PURPOSE_SCOPE[purpose](**kwargs)
+    return _PURPOSE_SCOPE[purpose](**_tuple_scope_fields(dict(obj)))
 
 
 def _payload_from_dict(obj: Any) -> GrantPayload:
@@ -260,7 +288,7 @@ def _payload_from_dict(obj: Any) -> GrantPayload:
     if not isinstance(obj, dict) or set(obj) != fields:
         raise GrantContractError("invalid payload fields")
     purpose = obj.get("purpose")
-    if purpose not in _PURPOSE_SCOPE:
+    if not isinstance(purpose, str) or purpose not in _PURPOSE_SCOPE:
         raise GrantContractError("unsupported grant purpose")
     kwargs = dict(obj)
     for field in ("operations", "artifact_types"):
@@ -271,24 +299,34 @@ def _payload_from_dict(obj: Any) -> GrantPayload:
     return GrantPayload(**kwargs)
 
 
+def _parse_json(raw: bytes) -> Any:
+    try:
+        def reject_constant(value: str) -> None:
+            raise GrantContractError(f"invalid constant {value}")
+
+        return json.loads(raw.decode("utf-8", "strict"), object_pairs_hook=_object, parse_constant=reject_constant)
+    except (UnicodeDecodeError, json.JSONDecodeError, RecursionError) as exc:
+        raise GrantContractError("invalid UTF-8 JSON envelope") from exc
+
+
+def _decode_signature(value: Any) -> bytes:
+    if not isinstance(value, str):
+        raise GrantContractError("signature must be base64 text")
+    try:
+        return base64.b64decode(value, validate=True)
+    except (ValueError, base64.binascii.Error) as exc:
+        raise GrantContractError("invalid signature encoding") from exc
+
+
 def parse_envelope(raw: bytes) -> GrantEnvelope:
     if not isinstance(raw, bytes):
         raise GrantContractError("envelope must be bytes")
-    try:
-        doc = json.loads(raw.decode("utf-8", "strict"), object_pairs_hook=_object, parse_constant=lambda value: (_ for _ in ()).throw(GrantContractError(f"invalid constant {value}")))
-    except (UnicodeDecodeError, json.JSONDecodeError, RecursionError) as exc:
-        raise GrantContractError("invalid UTF-8 JSON envelope") from exc
+    doc = _parse_json(raw)
     if not isinstance(doc, dict) or set(doc) != {"algorithm", "payload", "signature"}:
         raise GrantContractError("invalid envelope fields")
     if doc["algorithm"] != ALGORITHM:
         raise GrantContractError("unsupported signature algorithm")
-    if not isinstance(doc["signature"], str):
-        raise GrantContractError("signature must be base64 text")
-    try:
-        signature = base64.b64decode(doc["signature"], validate=True)
-    except (ValueError, base64.binascii.Error) as exc:
-        raise GrantContractError("invalid signature encoding") from exc
-    env = GrantEnvelope(ALGORITHM, _payload_from_dict(doc["payload"]), signature)
+    env = GrantEnvelope(ALGORITHM, _payload_from_dict(doc["payload"]), _decode_signature(doc["signature"]))
     if env.to_bytes() != raw:
         raise GrantContractError("envelope is not canonical JSON")
     return env
