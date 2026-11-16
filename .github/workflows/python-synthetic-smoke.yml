@@ -67,6 +67,8 @@ jobs:
             tests/vip_fvs/unit/test_coordinator.py::test_direct_index_local_rejects_forged_synthetic_preflight_before_engine \
             tests/vip_fvs/unit/test_coordinator.py::test_direct_run_rechecks_source_digest_after_preflight_before_output \
             tests/vip_fvs/unit/test_real_source_service.py::test_real_service_never_treats_synthetic_preflight_as_real_admission \
+            tests/vip_fvs/unit/test_real_source_service.py::test_verified_authoritative_refinement_scope_valid_measured_record \
+            tests/vip_fvs/unit/test_real_source_service.py::test_verified_authoritative_refinement_scope_rejects_invalid_fields \
             tests/vip_fvs/integration/test_multi_source_indexing.py::test_opt_in_preflight_rejects_late_binding_before_spec_source_read_or_index \
             tests/vip_fvs/integration/test_multi_source_indexing.py::test_opt_in_preflight_digest_checks_whole_batch_before_engine_spec \
             tests/vip_fvs/integration/test_multi_source_indexing.py::test_opt_in_preflight_rejects_noncanonical_manifest_digest_before_entry_checks \
