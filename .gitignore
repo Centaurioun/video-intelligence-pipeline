@@ -5,6 +5,7 @@ external/
 node_modules/
 .venv/
 .venv-gate0/
+.venv-repo-analysis/
 venv/
 __pycache__/
 *.py[cod]
@@ -19,6 +20,25 @@ __pycache__/
 qdrant_storage/
 cache/
 caches/
+reports/repo-analysis/
+
+# Local-only repository analysis tooling; keep visible in this checkout, not in GitHub.
+config/repo-analysis/
+docs/guides/repo-analysis.md
+docs/superpowers/plans/2026-11-16-full-repository-local-analysis-implementation-plan.md
+docs/superpowers/specs/2026-11-16-full-repository-local-analysis-design.md
+requirements/repo-analysis-bootstrap.txt
+requirements/repo-analysis.in
+requirements/repo-analysis.lock
+schemas/repo_analysis/
+scripts/analyze-repo.py
+scripts/repo_analysis/
+tests/fixtures/repo_analysis/
+tests/scripts/test_analyze_repo_cli.py
+tests/scripts/test_repo_analysis_models.py
+tests/scripts/test_repo_analysis_rules.py
+tests/scripts/test_repo_analysis_runner.py
+tests/scripts/test_repo_analysis_scope.py
 
 # Models and media are local research/production inputs, not repository assets.
 models/
