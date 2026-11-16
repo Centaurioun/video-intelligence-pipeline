@@ -93,11 +93,59 @@ Six refinements applied: (1) verified scanned versus current main identity; (2) 
 
 **Scheduling ruling:** The [Owner Alpha Feature Freeze](../project/13_2026-11-14_OWNER_ALPHA_FEATURE_FREEZE.md) and [alpha backlog](../project/14_2026-11-14_ALPHA_MUST_DO_AND_BACKLOG.md) govern. No broad CodeScene-driven maintenance before alpha without an explicit scope exception; a genuinely measured AC-01…AC-07 blocker needs a narrow, separately authorized minimum fix. Historical D08 commitments are preserved, not automatically promoted.
 
-## 7. Next steps and evidence acceptance
+## 7. Fresh main-scoped CodeScene scan — 2026-11-16 supplement
 
-1. **Pending:** run **one full CodeScene repository analysis** against new **main@96e14fd69ce464f7fd621bea3d46556f0f09568b** in the already authenticated CodeScene project UI. Record analysis/job ID, completed UTC timestamp, exactly scanned SHA, revised average/hotspot Code Health, and new official target identities. If main has moved, use the latest verified SHA and record both. Do not edit Goals, quality profiles, alerts, or component settings; do not suppress findings.
-2. Reconcile the new report against **8439487** without erasing this historical measurement. Report added/removed target files, score changes only when comparable, and unresolved scan/coverage limitations.
-3. Leave remediation work **DEFERRED** absent an alpha MUST proof or subsequent Owner authorization. After the alpha and ownership reconciliation, seek approval for **one** pilot packet and use isolated worktree/TDD/review/verification-before-completion.
-4. Keep global handoff updates subject to [State Maintenance Protocol](../project/STATE_MAINTENANCE_PROTOCOL.md). This audit document is a **planning evidence record**, not an autonomous update to mutable project state.
+> **Outcome: PARTIAL target reconciliation; full scan COMPLETE.** This addendum was supplied by the Owner from a bounded Codex Brave-browser inspection, not independently initiated/reproduced by the GitHub-only documentation writer. It supersedes the prior **scan pending** state without overwriting historical scan 8439487.
 
-**Explicit exclusions:** no code/refactoring, no CI configuration change, no CodeScene Goal/profile/suppression change, no protected source/media or model operation, no Owner key enrollment, no Package 3 launch, no Gate promotion, no branch destruction, and no merge-to-main authorization from this document.
+- New complete [CodeScene analysis 8440649](https://codescene.io/projects/86915/jobs/8440649/results?scope=month&aspect=#code-health) and [Analysis Scope](https://codescene.io/projects/86915/jobs/8440649/results/scope/analysis-data/analysis-scope) report scanned **main@96e14fd69ce464f7fd621bea3d46556f0f09568b**, matching GitHub main independently verified for this document update.
+- Analyzed at **2026-11-16 04:19:39 UTC** (reported duration 27 seconds); same history start as 8439487 (**2026-09-12 05:57:39 UTC**).
+- The new scan includes **Swift** in addition to Python and TypeScript; thus code volume and composition changed. A Code Health shift is not proof of technical-debt resolution.
+
+| Metric | Historical 8439487, main@21fa1dc6… | Fresh 8440649, main@96e14fd6… | Reported change |
+|---|---:|---:|---|
+| Average Code Health | 7.4 | 7.5 | +0.1 |
+| Hotspot Code Health | 5.4 | 5.4 | Unchanged |
+| Prioritized refactoring files | 6 | 6 | Unchanged |
+| Files declining in Code Health | 42 | 42 | Unchanged |
+| Files improving in Code Health | 4 | 4 | Unchanged |
+| Rising hotspots with declining Code Health | 26 | 24 | −2 |
+| Analyzed lines of code | 114,612 | 115,812 | +1,200 |
+| Analyzed languages | Python, TypeScript | Python, TypeScript, Swift | Added Swift |
+
+### 7.1 Verified fresh official target membership (3 of 6 only)
+
+The [fresh technical-debt map](https://codescene.io/projects/86915/jobs/8440649/results/code/technical-debt/system-map#refactoring-target-type) still reports **six** prioritized files. Only three identities were confirmed by fresh marker/panel inspection:
+
+| Confirmed target path | Fresh marker/panel Code Health | Fresh evidence |
+|---|---|---|
+| `src/vip_fvs/real_source_service.py` | **3.45** | Selected marker and panel; 638 LOC, 19 file commits in the displayed one-year history |
+| `src/vip_fvs/source_snapshot.py` | **NOT_OBSERVED** | Fresh target marker and filename verified; exact new score was not captured |
+| `src/vip_fvs/cli.py` | **NOT_OBSERVED** | Fresh target marker and filename verified; exact new score was not captured |
+
+The **other three fresh target identities are NOT_OBSERVED**. Their historical membership in §3 must not be silently treated as current membership. Fresh health scores for the other five historically identified target paths are NOT_OBSERVED. §3's original map-panel **1.28** for source_snapshot.py remains historical and distinct from the old hotspot table value **1.29**; neither is a verified fresh score.
+
+Six historical targets for current, direct file-report inspection:
+
+- `scripts/verify-remaining-work-atlas.py`
+- `tests/scripts/test_verify_remaining_work_atlas.py`
+- `src/vip_fvs/source_snapshot.py`
+- `src/vip_fvs/real_source_service.py` — **3.45 already observed**
+- `src/vip_fvs/cli.py`
+- `src/gate0/execution.py`
+
+### 7.2 Decision and remaining evidence
+
+The new full scan does **not** change P1–P7 scheduling, the 2026-11-14 Owner Alpha Feature Freeze, the still-open PR #227 test-path ownership restriction, or the decision that **no hotspot refactor is presently proven MUST_FOR_ALPHA**. No CodeScene Goals, profiles, suppressions, component settings or source files were changed by the scan task.
+
+- **COMPLETE:** full main-scoped scan, exact SHA and UTC timestamp, dashboard summary comparison.
+- **PARTIAL:** only 3/6 current official targets identified and only 1/6 historical target fresh numerical score observed.
+- **NOT_OBSERVED:** remaining current target membership; five historical target scores; portfolio coverage and execution tests; any source-level behavioral repair.
+
+## 8. Next steps and evidence acceptance
+
+1. **PENDING — bounded CodeScene read-only follow-up:** open the fresh map’s three unverified orange target markers and inspect the six historical candidate file reports on scan **8440649**. Record exact membership and score only when directly observed. Do not rerun a full scan or repeat the 16-file X-Ray audit.
+2. Amend **this same draft PR #283** with only those missing observed results and a target membership diff; preserve both immutable scan identifiers, dates and historical values.
+3. Keep remediation work **DEFERRED** absent a proved AC-01…AC-07 blocker or later explicit Owner approval. PR #227 and any dirty worktree require owner reconciliation before assigning write ownership.
+4. Keep global handoff updates subject to the [State Maintenance Protocol](../project/STATE_MAINTENANCE_PROTOCOL.md). This remains a **planning evidence record**, not an autonomous state or Gate promotion.
+
+**Explicit exclusions:** no code/refactoring, CI configuration changes, CodeScene Goal/profile/suppression changes, protected source/media or model operation, Owner key enrollment, Package 3 launch, Gate promotion, branch destruction, or merge-to-main authorization from this record.
