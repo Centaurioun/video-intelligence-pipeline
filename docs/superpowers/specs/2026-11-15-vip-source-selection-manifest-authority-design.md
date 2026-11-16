@@ -13,6 +13,8 @@ The intended lifecycle is:
 
 `SELECTED → AWAITING_AUTHORITY → AUTHORIZED_FOR_DISCOVERY → INVENTORIED → MANIFEST_READY → ELIGIBLE_FOR_PROCESSING`
 
+Here `AWAITING_AUTHORITY` is a design lifecycle label, not the current CLI response or a persisted authorization state. The implemented `source-select` response is `UNVERIFIED_SELECTION_PROPOSAL` with next step `AUTHENTICATED_DISCOVER_AUTHORITY_REQUIRED`; it maps to the design label without claiming an authenticated grant.
+
 The last state is a checkable eligibility result, not a reusable permission. On each processing attempt, current PROCESS authority must be revalidated against the exact occurrence/revision set, purpose, artifact/model boundary, retention, expiry, revocation, and generation scope.
 
 ## 2. Current architecture and evidence
@@ -85,7 +87,7 @@ Do not put media bytes, thumbnails, frame samples, or full private path inventor
 
 The proposed operator sequence has five steps, with separate authorization gates for discovery and processing; it reuses the existing indexing/query commands where they are currently supported:
 
-1. `vip-fvs source-select --root <literal-path> --locator <relative-path> ... --output <selection.json>` (proposed) writes a no-source-I/O proposal containing the literal root/locator strings, an exact member list, and owner/custody references. It does not enumerate or inspect them. It reports `AWAITING_AUTHORITY`.
+1. `vip-fvs source-select --source <literal-root> <relative-locator> ... --output <selection.json>` writes a no-source-I/O proposal containing ordered literal root/locator strings and an exact member list. It does not enumerate or inspect the candidate sources. Its current response is `UNVERIFIED_SELECTION_PROPOSAL` with next step `AUTHENTICATED_DISCOVER_AUTHORITY_REQUIRED`, corresponding to the lifecycle label `AWAITING_AUTHORITY`.
 2. `vip-fvs source-authorize --selection selection.json --purpose DISCOVER` (proposed) displays the exact bounded scope, requires explicit Owner confirmation plus OS user presence, and emits a signed grant. No directory or file access occurs before verification.
 3. `vip-fvs source-inventory --selection selection.json --grant discovery.grant` (proposed) verifies the grant and whole batch before inspecting any member; it emits inventory, bindings, and the canonical manifest.
 4. `vip-fvs source-authorize --manifest manifest.json --purpose PROCESS --attempt-id <id>` (proposed) emits a one-attempt signed PROCESS grant. Existing `index-multi` remains synthetic-only; this design does not authorize a real-source index command.

@@ -6,7 +6,7 @@
 
 **Architecture:** Keep pure grant parsing, canonicalization, signature verification, scope checking, and revocation validation in Python modules that have no source-filesystem dependency. Isolate signing and explicit trust enrollment in a small macOS Security-framework helper. Connect authorized inventory and PROCESS grants through narrow adapters to existing Gate-0 and multi-source components; the manifest remains provenance, never permission.
 
-**Tech Stack:** Python 3.11+ existing project conventions; standard-library canonical JSON/hash/path handling where sufficient; macOS Swift + Security.framework / LocalAuthentication only for the native signing boundary; existing pytest and repository verification scripts. No service, new database, network dependency, software signing fallback, or product framework.
+**Tech Stack:** Python 3.11+ existing project conventions; standard-library canonical JSON/hash/path handling where sufficient; macOS Swift + Security.framework / LocalAuthentication for production P-256 signing and verification; existing pytest and repository verification scripts. Python standard library has no ECDSA P-256 verifier, so Python calls the native verification interface. No new crypto dependency, service, database, network dependency, software signing fallback, or product framework.
 
 **Spec:** `docs/superpowers/specs/2026-11-15-vip-source-selection-manifest-authority-design.md`
 
@@ -40,11 +40,11 @@
 | 1. Offline trust contracts and pure verification | Versioned canonical grant envelopes, verifier interface, pure synthetic tests | None | Can be implemented using test-only keys/fixtures; never label them Owner-enrolled. |
 | 2. macOS signing capability | Isolated native enrollment/sign/verify adapter and capability tests | Package 1 envelope and interface freeze | Native development/testing on supported and unsupported hosts; no actual Owner enrollment in planning task. |
 | 3. Revocation state and freshness | Ledger validator, protected-state adapter, attack matrix, signed-off freshness claim or blocker | Packages 1–2 | **Hard gate.** If rollback resistance cannot be demonstrated, real-source processing and governed query stay blocked. |
-| 4. Authorized inventory and snapshot | Grant-before-I/O inventory adapter, no-follow capture, all-or-nothing manifest | Packages 1–2; Package 3 must not be bypassed for any governed activation | Synthetic fixtures only until all applicable permission and host gates pass. |
+| 4. Authorized inventory and snapshot | Grant-before-I/O inventory adapter, no-follow capture, all-or-nothing manifest | Packages 1–2 for synthetic-only implementation; Package 3 for any governed real-source activation | Synthetic implementation may proceed while Package 3 is unresolved. No governed source activation until Package 3 passes. |
 | 5. PROCESS-gated indexing | Exact attempt grant adapter over existing multi-source index engine | Packages 1, 2, 4; Package 3 for real activation | Preserve synthetic-only current CLI; no real-source activation if Package 3 is blocked. |
 | 6. Governed persistent query | CACHE_READ/PROJECTION_READ checks around existing query path | Packages 1–3; existing query-multi | May test with synthetic state; **not activation-ready** until Package 3 passes. |
 
-Packages 1–2 can be developed in parallel only after Package 1 freezes the byte/envelope interface. Package 3 starts once the native and pure interfaces are fixed. Package 4–6 are independent implementation surfaces after their stated contracts, but none may route around the Package 3 activation gate. No execution begins under this planning task.
+Package 1 freezes the byte/envelope and verifier interfaces. Package 2 supplies the production Secure Enclave signer and ECDSA verifier through those interfaces. Package 3 starts once both interfaces are fixed. Package 4 synthetic implementation may proceed after Packages 1–2 while Package 3 investigates freshness; Package 5 synthetic implementation may follow Package 4. Package 6 may implement and test governed checks against synthetic revocation state, but cannot enable real governed access unless Package 3 passes. None may route around the Package 3 activation gate. No execution begins under this planning task.
 
 ## Shared verification conventions
 
@@ -64,19 +64,19 @@ Packages 1–2 can be developed in parallel only after Package 1 freezes the byt
 - Create `tests/vip_fvs/unit/test_source_authority_contracts.py` and `tests/vip_fvs/unit/test_source_authority_verify.py`.
 - Add only versioned schema files if repository schema conventions require persisted JSON validation; keep schema and Python field sets cross-checked.
 
-**Interfaces:** `GrantEnvelope` carries schema version, domain/purpose, grant ID, issuer key fingerprint, issue/expiry times, exact occurrence/revision scope, operation/artifact scope, local-only boundary, retention, and signed payload bytes. `SignatureVerifier.verify(public_key, message, signature) -> bool` is injected; this package does not create keys or open source paths. `verify_grant(envelope, trust_store, now, expected_scope) -> VerifiedGrant` fails closed.
+**Interfaces:** `GrantEnvelope` carries schema version, domain/purpose, grant ID, issuer key fingerprint, issue/expiry times, exact occurrence/revision scope, operation/artifact scope, local-only boundary, retention, and signed payload bytes. `SignatureVerifier.verify(public_key, message, signature) -> bool` is injected; Package 1 implements the interface boundary and uses a deterministic fake verifier in pure unit tests. Package 2 supplies the production native ECDSA P-256 implementation via Security.framework; the fake is never accepted by a production adapter. `verify_grant(envelope, trust_store, now, expected_scope) -> VerifiedGrant` fails closed.
 
 **Inputs/outputs:** Serialized canonical grant and an explicitly enrolled public-key record in tests → either immutable verified scope or a typed refusal. Test keys are ephemeral fixture material and are never stored as Owner enrollment.
 
 **Prerequisites:** Design review fixes byte encoding, Unicode handling, duplicate-key rejection, timestamp format, domain prefixes, signature encoding, and exact field allowlist. Existing canonical JSON conventions in `src/gate0/canonical_json.py` are reused if they match the required contract.
 
-**RED/GREEN:** Add tests for duplicate JSON keys, noncanonical bytes, unknown fields/version, wrong purpose, widened or reordered scope, expiry, invalid time, unknown/replaced key, altered payload/signature, and cross-domain replay. RED must fail on the verifier behavior. GREEN requires all malformed or mismatched envelopes to refuse before yielding `VerifiedGrant`; correctly signed exact-scope fixtures pass.
+**RED/GREEN:** Add tests for duplicate JSON keys, noncanonical bytes, unknown fields/version, wrong purpose, widened or reordered scope, expiry, invalid time, unknown/replaced key, altered payload/signature, and cross-domain replay. RED must fail on the verifier behavior. GREEN requires all malformed or mismatched envelopes to refuse before yielding `VerifiedGrant`; exact-scope fixtures pass only when the injected test verifier approves. Production ECDSA behavior is not considered proven until Package 2's Security.framework tests pass.
 
 **Security invariants:** Signature authenticates exact bytes only; rights/custody truth remains Owner responsibility. Scope comparison is exact and ordered where the proposal/manifest contract requires order. No filesystem or network calls occur. No fixture key is described as enrolled.
 
-**Host dependencies:** Portable Python and test-only crypto implementation already available to tests; do not add a production signing dependency. If a pure verification library is absent, use the repository's current standard/installed crypto path after a separate dependency decision rather than adding a service or key fallback.
+**Host dependencies:** Portable Python for parsing/scope unit tests. No production cryptography is embedded in Package 1; its production verification dependency is the Package 2 macOS helper. Non-macOS unit tests inject deterministic test verification and cannot certify production signatures.
 
-**Verification/completion:** `pytest -q tests/vip_fvs/unit/test_source_authority_contracts.py tests/vip_fvs/unit/test_source_authority_verify.py`; schema consistency test if schemas are added; `git diff --check`. Complete when exact byte/signature and scope behavior are deterministic, errors are typed and fail closed, and module imports have no source-I/O dependency.
+**Verification/completion:** `pytest -q tests/vip_fvs/unit/test_source_authority_contracts.py tests/vip_fvs/unit/test_source_authority_verify.py`; schema consistency test if schemas are added; `git diff --check`. Complete when exact byte/scope behavior is deterministic, verifier injection is explicit, errors are typed and fail closed, and module imports have no source-I/O dependency. End-to-end cryptographic verification remains Package 2's gate.
 
 **Blockers/escalation:** If a stable canonical byte/signature contract cannot be agreed without changing canonical policy requirements, record the exact delta and return it for Owner/contract-owner decision; do not silently normalize.
 
@@ -142,7 +142,7 @@ Packages 1–2 can be developed in parallel only after Package 1 freezes the byt
 
 **Inputs/outputs:** #279 proposal plus verified exact-list DISCOVER grant and synthetic files → private snapshots and complete canonical manifest with occurrence/revision, observed digest, snapshot digest, custody reference, grant lineage and attempt provenance.
 
-**Prerequisites:** Packages 1–2; Package 3 result recorded. Implementation/testing remains synthetic-only regardless of Package 3 result unless later execution authority is separately issued.
+**Prerequisites:** Packages 1–2. Package 3 may remain in feasibility testing concurrently; all Package 4 implementation and verification here uses synthetic generated files only. Package 3 must pass before any later governed real-source activation, and separate execution authority is still required.
 
 **RED/GREEN:** Guard `stat`, `open`, `read`, probe, and output publication. Missing, invalid, expired, revoked, wrong-scope, unknown-key or one-denied-member grant must touch no source. Test symlink/root escapes, duplicate locators, concurrent path replacement, inode/metadata change, oversized/short-read input, snapshot byte equivalence, and all-or-nothing publication. Verify source pre/post digest unchanged and no partial artifacts after failure.
 
