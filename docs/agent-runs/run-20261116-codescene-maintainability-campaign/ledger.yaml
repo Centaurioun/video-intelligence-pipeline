@@ -4,7 +4,7 @@ goal_id: codex-goal-20261116-codescene-maintainability
 status: ACTIVE
 base_sha: 96e14fd69ce464f7fd621bea3d46556f0f09568b
 integration_branch: codex/codescene-maintainability-campaign-20261116
-integration_head: 279b4474d84bcdfa2c25600b7d705324cf948bc9
+integration_head: 30c4c7e6bf5f525e2ed2eda7ecb6ea8f573e1041
 integration_worktree: /Users/yusuf/.codex/worktrees/codescene-campaign/video-intelligence-pipeline
 canonical_main_sync:
   origin_main: 96e14fd69ce464f7fd621bea3d46556f0f09568b
@@ -42,19 +42,40 @@ pull_request_ownership:
 lanes:
   snapshot_temporal:
     status: READY
-    branch: NOT_CREATED
-    base_sha: 279b4474d84bcdfa2c25600b7d705324cf948bc9
+    branch: codex/codescene-snapshot-20261116
+    branch_binding: DETACHED_READ_ONLY_WORKTREE
+    base_sha: 30c4c7e6bf5f525e2ed2eda7ecb6ea8f573e1041
     baseline_tests:
       tests/vip_fvs/unit/test_source_snapshot.py: "13 passed"
       tests/vip_fvs/unit/test_real_source_temporal_authority.py: "135 passed"
+      combined_snapshot_temporal_safety_suites: "99 passed"
+  launch_preflight_baseline:
+    tests/scripts/test_preflight_remaining_work_launch.py: "35 passed"
+  real_source_preparation_baseline:
+    selected_unit_integration_adversarial_suites: "51 passed"
   real_source_preparation:
     status: PARKED_ON_snapshot_temporal
   atlas_launch_verification:
-    status: PARTIAL_BLOCKED_BY_PR_227
+    status: ATLAS_BLOCKED_BY_PR_227_PREFLIGHT_NO_CHANGE_JUSTIFIED
+    preflight_baseline_tests: "35 passed"
+    preflight_reason: "packet_preflight composes multiple existing fail-closed authorization and immutable-history validators; no behavior bug or safe complexity reduction demonstrated"
   cli_coordination:
     status: BLOCKED_BY_PR_215
   gate0_execution:
-    status: READY_FOR_READ_ONLY_ANALYSIS
+    status: NO_CHANGE_JUSTIFIED
+    branch: codex/codescene-gate0-analysis-20261116
+    branch_binding: DETACHED_READ_ONLY_WORKTREE
+    base_sha: 30c4c7e6bf5f525e2ed2eda7ecb6ea8f573e1041
+    analysis_thread: 01a1e2c3-f6b9-7fa1-a7dd-42b9c020c925
+    analysis_status: TERMINAL_INACTIVE
+    recommendation: "Candidate split crosses ordered fail-closed checks and relocates orchestration; no complexity reduction demonstrated."
+    effective_model: NOT_OBSERVED
+    tests_run: false
+    relevant_tests:
+      - tests/gate0/unit/test_reviewer_query_window_membership.py
+      - tests/gate0/unit/test_reviewer_input_binding_d1.py
+      - tests/gate0/unit/test_review_isolation.py
+      - tests/gate0/integration/test_synthetic_end_to_end.py
   canonical_history_validator:
     status: NO_CHANGE_CANDIDATE
   healthy_control_bounded_admission:
@@ -62,6 +83,7 @@ lanes:
 verification:
   focused_source_snapshot_baseline: PASS
   focused_temporal_authority_baseline: PASS
+  focused_source_snapshot_safety_baseline: PASS
   broader_campaign_verification: NOT_RUN
   independent_review: NOT_RUN
   github_ci: NOT_OBSERVED
@@ -71,3 +93,33 @@ owner_boundaries:
   canonical_main_merge: NOT_AUTHORIZED
   protected_media_model_provider_operations: NOT_AUTHORIZED
   gate_promotion: NOT_AUTHORIZED
+native_threads:
+  requested_model: gpt-6-luna
+  requested_reasoning: medium
+  snapshot_preflight:
+    thread_id: 01a1e2c3-21a9-7bb1-9be4-8d25b00c7cc1
+    host_id: local
+    status: ACTIVE_READ_ONLY
+    cwd: /Users/yusuf/.codex/worktrees/e985/video-intelligence-pipeline
+    head_sha: 30c4c7e6bf5f525e2ed2eda7ecb6ea8f573e1041
+    tree_sha: 4ff17ba1c1d76e95f74e963d2cd2265088d1d896
+    dirty: false
+  gate0_analysis:
+    thread_id: 01a1e2c3-f6b9-7fa1-a7dd-42b9c020c925
+    host_id: local
+    status: TERMINAL_INACTIVE_NO_CHANGE_JUSTIFIED
+    cwd: /Users/yusuf/.codex/worktrees/d8c4/video-intelligence-pipeline
+    head_sha: 30c4c7e6bf5f525e2ed2eda7ecb6ea8f573e1041
+    tree_sha: 4ff17ba1c1d76e95f74e963d2cd2265088d1d896
+    dirty: false
+thread_creation:
+  initial_invalid_call: "rejected: create_thread received invalid arguments"
+  diagnosed_shape_issue: "unsupported top-level projectId removed; projectId remains nested under target"
+  corrected_call: "succeeded; native IDs resolved by list_threads"
+environment_recovery:
+  pytest_default_path: "pytest executable not found"
+  system_python: "pytest module absent"
+  recovered_with: /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python
+  python_version: "3.14.9"
+  test_pythonpath: "src:experiments"
+  dependency_install_or_network_use: false

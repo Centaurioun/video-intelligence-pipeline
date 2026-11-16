@@ -92,7 +92,7 @@ Fresh scan 8440649 reports these six official targets:
 | 2 | `scripts/verify-remaining-work-atlas.py` | 2.51 | BLOCKED pending #227 test-path ownership reconciliation |
 | 3 | `src/vip_fvs/real_source_service.py` | 3.45 | READY after snapshot contract remains unchanged |
 | 4 | `src/vip_fvs/cli.py` | 3.52 | BLOCKED by open draft PR #215 path ownership |
-| 5 | `src/gate0/execution.py` | 3.56 | READ_ONLY analysis eligible; no Gate expansion/promotion |
+| 5 | `src/gate0/execution.py` | 3.56 | NO_CHANGE_JUSTIFIED after read-only analysis; no Gate expansion/promotion |
 | 6 | `tests/scripts/test_verify_remaining_work_atlas.py` | 6.94 | BLOCKED by open draft PR #227 path ownership |
 
 The complete portfolio inventory is:
@@ -126,7 +126,7 @@ Other values and X-Ray rows are source-reported by PR #283; they are not treated
 | B — Snapshot and temporal evidence | `source_snapshot.py`, its owning snapshot tests, temporal-authority tests | None | READY. Preserve identity, digests, no-follow/path safety, source immutability, PTS/timebase and atomic publication. |
 | C — Real-source preparation | `real_source_service.py`, service and integration tests | B contract confirmation | READY after B is verified. Preserve grant validation order, refusal codes, source mutation checks, PTS/timebase and publication semantics. |
 | D — CLI and coordination | CLI, coordinator, product-query integration test | B/C contracts | BLOCKED on PR #215 overlapping paths; do not write or transplant. |
-| E — Gate-0 execution | `src/gate0/execution.py` and actual focused owning tests | Independent | READ_ONLY discovery first. Implement only if a small structural improvement is evidenced; preserve Gate semantics and human-gold evidence. |
+| E — Gate-0 execution | `src/gate0/execution.py` and actual focused owning tests | Independent | `NO_CHANGE_JUSTIFIED`: `_stage_evaluate` has plausible sub-boundaries, but they cross ordered fail-closed checks; no extraction was shown to reduce complexity rather than relocate it. |
 
 Parallel work is limited to genuinely independent, exclusive writers. B may run alongside E analysis or A preflight analysis. C cannot start until B’s contract boundary is verified. No writer may own an overlapping path.
 
