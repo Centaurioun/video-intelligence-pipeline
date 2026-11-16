@@ -282,15 +282,15 @@ def _write_all(fd: int, data: bytes) -> None:
         view = view[written:]
 
 
-def _copy_verified_source(
-    source_fd: int,
-    out_fd: int,
-    *,
-    opened: os.stat_result,
-    expected_sha256: str,
-    max_source_bytes: int,
-    retained_before: int,
-    max_store_bytes: int,
+def _check_copy_quotas(count: int, max_source_bytes: int, remaining_store_bytes: int) -> None:
+    if count > max_source_bytes:
+        raise _error("SOURCE_QUOTA_EXCEEDED")
+    if count > remaining_store_bytes:
+        raise _error("STORE_QUOTA_EXCEEDED")
+
+
+def _copy_source_bytes(
+    source_fd: int, out_fd: int, max_source_bytes: int, remaining_store_bytes: int,
 ) -> tuple[int, str]:
     digest = hashlib.sha256()
     count = 0
@@ -299,17 +299,21 @@ def _copy_verified_source(
         if not block:
             break
         count += len(block)
-        if count > max_source_bytes or retained_before + count > max_store_bytes:
-            raise _error("SOURCE_QUOTA_EXCEEDED" if count > max_source_bytes else "STORE_QUOTA_EXCEEDED")
+        _check_copy_quotas(count, max_source_bytes, remaining_store_bytes)
         digest.update(block)
         _write_all(out_fd, block)
+    return count, digest.hexdigest()
+
+
+def _verify_copied_source_identity(source_fd: int, opened: os.stat_result, count: int) -> None:
     final_source = os.fstat(source_fd)
     if (final_source.st_dev, final_source.st_ino, final_source.st_size) != (opened.st_dev, opened.st_ino, count):
         raise _error("SOURCE_CHANGED_DURING_CAPTURE")
-    snapshot_sha256 = digest.hexdigest()
+
+
+def _verify_copied_source_digest(snapshot_sha256: str, expected_sha256: str) -> None:
     if snapshot_sha256 != expected_sha256:
         raise _error("SOURCE_DIGEST_MISMATCH")
-    return count, snapshot_sha256
 
 
 def _fsync_dir(path: Path) -> None:
@@ -532,15 +536,12 @@ class SourceSnapshotStore:
                     os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0),
                     0o600,
                 )
-                count, snapshot_sha256 = _copy_verified_source(
-                    source_fd,
-                    out_fd,
-                    opened=opened,
-                    expected_sha256=expected_sha256,
-                    max_source_bytes=self.max_source_bytes,
-                    retained_before=retained_before,
-                    max_store_bytes=self.max_store_bytes,
+                count, snapshot_sha256 = _copy_source_bytes(
+                    source_fd, out_fd, self.max_source_bytes,
+                    self.max_store_bytes - retained_before,
                 )
+                _verify_copied_source_identity(source_fd, opened, count)
+                _verify_copied_source_digest(snapshot_sha256, expected_sha256)
                 os.fchmod(out_fd, 0o400)
                 os.fsync(out_fd)
                 manifest = {
