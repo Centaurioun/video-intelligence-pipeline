@@ -305,10 +305,12 @@ def build_authentic_siglip2_base_profile(
     model_root: Path | str = PINNED_SIGLIP2_BASE_ROOT,
     *,
     device_backend: str = "pytorch-cpu",
-    precision_policy_id: str = "siglip2-fp16-compute-fp32-output",
+    precision_policy_id: str = "siglip2-fp32-compute-fp32-output",
     precision_policy_version: int = 1,
 ) -> ModelProfile:
     """Build a validated ModelProfile bound to the authentic SigLIP2 Base local files."""
+    if precision_policy_id != "siglip2-fp32-compute-fp32-output":
+        raise ValueError("SIGLIP2_PRECISION_POLICY_UNSUPPORTED")
     root = Path(model_root)
     weights = root / "model.safetensors"
     if not weights.is_file():
@@ -489,9 +491,12 @@ def open_authentic_siglip2_session(
         root, local_files_only=True, trust_remote_code=False
     )
     model = AutoModel.from_pretrained(
-        root, local_files_only=True, trust_remote_code=False
+        root, local_files_only=True, trust_remote_code=False,
+        use_safetensors=True, dtype=torch.float32,
     )
     model.to(torch.device(device)).eval()
+    if any(parameter.dtype != torch.float32 for parameter in model.parameters()):
+        raise ValueError("SIGLIP2_COMPUTE_DTYPE_UNSUPPORTED")
 
     runtime_identity = f"siglip2-base-native-authentic:{profile.frozen_revision}:{device}"
     return AuthenticSiglip2Session(
@@ -514,6 +519,8 @@ def _validate_authentic_open_profile(
     validate_model_profile(profile)
     _validate_siglip2_base_profile(profile)
     _validate_profile_device(profile, device)
+    if profile.precision_policy_id != "siglip2-fp32-compute-fp32-output":
+        raise ValueError("SIGLIP2_PRECISION_POLICY_UNSUPPORTED")
     return profile
 
 

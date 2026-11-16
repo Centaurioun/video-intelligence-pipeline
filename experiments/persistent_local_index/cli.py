@@ -49,7 +49,8 @@ def _is_siglip2(model_root: Path, weights_sha256: str, model_identity: str) -> b
     )
 
 
-def _build_space(model_root: Path, weights_sha256: str, model_identity: str, model_revision: str) -> SemanticSpace:
+def _build_space(model_root: Path, weights_sha256: str, model_identity: str,
+                 model_revision: str, fake_embedder: bool = False) -> SemanticSpace:
     """Derive a semantic-space identity from explicit local assets."""
     model_root = Path(model_root)
     is_siglip2 = _is_siglip2(model_root, weights_sha256, model_identity)
@@ -62,7 +63,11 @@ def _build_space(model_root: Path, weights_sha256: str, model_identity: str, mod
     if not preprocessing_asset.is_file():
         raise ValueError("PROCESSOR_ASSET_MISSING:preprocessor_config.json")
     image_digest = hashlib.sha256(preprocessing_asset.read_bytes()).hexdigest()
-    text_contract = AUTHENTIC_TEXT_CONTRACT if is_siglip2 else TEXT_PREPROCESSING_CONTRACT
+    text_contract = (
+        "vip-v2-siglip2-base-224:text-synthetic:v1"
+        if is_siglip2 and fake_embedder else
+        AUTHENTIC_TEXT_CONTRACT if is_siglip2 else TEXT_PREPROCESSING_CONTRACT
+    )
     return SemanticSpace(
         model_identity=model_identity,
         # Synthetic compatibility retains the historical digest-derived space;
@@ -173,7 +178,9 @@ def _cmd_index(args) -> int:
     device = require_device(args.device)
     if not args.fake_embedder and (not args.model_identity or not args.model_revision):
         raise ValueError("REAL_MODEL_IDENTITY_AND_REVISION_REQUIRED")
-    space = _build_space(Path(args.model_root), args.weights_sha256, args.model_identity or Path(args.model_root).name, args.model_revision)
+    space = _build_space(Path(args.model_root), args.weights_sha256,
+                         args.model_identity or Path(args.model_root).name,
+                         args.model_revision, fake_embedder=args.fake_embedder)
     spec = build_generation_spec(space, sampling_interval_seconds=FIXED_SAMPLING_INTERVAL_SECONDS)
     embedder = (_fake_image_embedder() if args.fake_embedder else
                 _build_image_embedder(Path(args.model_root), args.weights_sha256, device,
@@ -194,7 +201,9 @@ def _cmd_query(args) -> int:
     device = require_device(args.device)
     if not args.fake_embedder and (not args.model_identity or not args.model_revision):
         raise ValueError("REAL_MODEL_IDENTITY_AND_REVISION_REQUIRED")
-    space = _build_space(Path(args.model_root), args.weights_sha256, args.model_identity or Path(args.model_root).name, args.model_revision)
+    space = _build_space(Path(args.model_root), args.weights_sha256,
+                         args.model_identity or Path(args.model_root).name,
+                         args.model_revision, fake_embedder=args.fake_embedder)
     candidates = _existing_generations(Path(args.index_root))
     if not candidates:
         print(f"NO_GENERATION_FOUND:{args.index_root}", file=sys.stderr)

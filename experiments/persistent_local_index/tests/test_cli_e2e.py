@@ -493,11 +493,11 @@ def test_cli_index_and_query_with_siglip2_base_assets(synthetic_media, tmp_path,
     assert idx_payload["ok"] is True
     assert idx_payload["indexed"] == 2
 
-    # Verify manifest text_preprocessing_contract is authentic
+    # Fake vectors must not claim authentic text preprocessing semantics.
     manifest_files = list(index_root.glob("generations/*/manifest.json"))
     assert len(manifest_files) == 1
     manifest_data = json.loads(manifest_files[0].read_text(encoding="utf-8"))
-    assert manifest_data["space"]["text_preprocessing_contract"] == "siglip2-base-224:text-authentic:v1"
+    assert manifest_data["space"]["text_preprocessing_contract"] == "vip-v2-siglip2-base-224:text-synthetic:v1"
 
     # Query
     exit_code_qry = main([
@@ -517,3 +517,17 @@ def test_cli_index_and_query_with_siglip2_base_assets(synthetic_media, tmp_path,
     assert qry_payload["ok"] is True
     assert "a blue scene" in qry_payload["queries"]
     assert len(qry_payload["queries"]["a blue scene"]["hits"]) > 0
+
+    # Authentic mode must reject this synthetic generation before model loading.
+    exit_code_real_qry = main([
+        "query",
+        "--index-root", str(index_root),
+        "--model-root", str(model_root),
+        "--weights-sha256", weights_sha256,
+        "--model-identity", "google/siglip2-base-patch16-224",
+        "--model-revision", "75de2d55ec2d0b4efc50b3e9ad70dba96a7b2fa2",
+        "--query", "a blue scene",
+        "--device", "cpu",
+    ])
+    assert exit_code_real_qry == 4
+    assert "SEMANTIC_SPACE_MISMATCH" in capsys.readouterr().err
