@@ -82,82 +82,9 @@ class Registry:
         db = sqlite3.connect(self.path, timeout=5.0, isolation_level=None)
         try:
             db.execute("PRAGMA busy_timeout=5000")
-            version = db.execute("PRAGMA user_version").fetchone()[0]
-            if version not in (0, 1, 2, 3):
-                raise RuntimeError(f"unsupported registry schema version: {version}")
-            if version == 0:
-                db.execute("PRAGMA journal_mode=WAL")
-                db.executescript("""
-                    BEGIN IMMEDIATE;
-                    CREATE TABLE IF NOT EXISTS repositories (
-                        repo_id TEXT PRIMARY KEY, git_common_dir TEXT NOT NULL,
-                        origin_url TEXT NOT NULL, canonical_admin_checkout TEXT NOT NULL,
-                        observed_at TEXT NOT NULL
-                    );
-                    CREATE TABLE IF NOT EXISTS controllers (
-                        controller_id TEXT PRIMARY KEY, role TEXT NOT NULL, status TEXT NOT NULL,
-                        started_at TEXT NOT NULL, last_seen_at TEXT NOT NULL, run_id TEXT NOT NULL
-                    );
-                    CREATE TABLE IF NOT EXISTS threads (
-                        thread_key TEXT PRIMARY KEY, native_thread_id TEXT UNIQUE,
-                        provisional_client_key TEXT, actual_title TEXT, host_kind TEXT,
-                        activity_state TEXT NOT NULL DEFAULT 'UNKNOWN',
-                        archive_state TEXT NOT NULL DEFAULT 'UNKNOWN',
-                        archive_evidence TEXT, last_observed_at TEXT,
-                        worktree_id TEXT REFERENCES worktrees(worktree_id)
-                    );
-                    CREATE UNIQUE INDEX IF NOT EXISTS idx_threads_provisional_client_key
-                        ON threads(provisional_client_key) WHERE provisional_client_key IS NOT NULL;
-                    CREATE TABLE IF NOT EXISTS worktrees (
-                        worktree_id TEXT PRIMARY KEY, repo_id TEXT NOT NULL REFERENCES repositories(repo_id),
-                        absolute_canonical_path TEXT NOT NULL UNIQUE, git_common_dir TEXT NOT NULL,
-                        branch_ref TEXT, base_sha TEXT, head_sha TEXT, kind TEXT NOT NULL,
-                        status TEXT NOT NULL, creation_run_id TEXT, disposable_registered INTEGER NOT NULL DEFAULT 0,
-                        retention_reason TEXT, last_observed_at TEXT
-                    );
-                    CREATE TABLE IF NOT EXISTS tasks (
-                        task_id TEXT PRIMARY KEY, controller_id TEXT NOT NULL, worker_thread_key TEXT,
-                        worktree_id TEXT, owned_paths_fingerprint TEXT NOT NULL, status TEXT NOT NULL,
-                        candidate_sha TEXT, pr_url TEXT, last_observed_at TEXT NOT NULL
-                    );
-                    CREATE TABLE IF NOT EXISTS events (
-                        event_id TEXT PRIMARY KEY, event_type TEXT NOT NULL, object_type TEXT NOT NULL,
-                        object_key TEXT NOT NULL, observed_utc TEXT NOT NULL, recorder TEXT NOT NULL,
-                        evidence_kind TEXT NOT NULL, details_json TEXT NOT NULL,
-                        source_binding TEXT NOT NULL REFERENCES repositories(repo_id)
-                    );
-                    CREATE TABLE IF NOT EXISTS admin_leases (
-                        lease_id TEXT PRIMARY KEY, resource TEXT NOT NULL, owner_id TEXT NOT NULL,
-                        acquired_utc TEXT NOT NULL, expires_utc TEXT NOT NULL, fencing_token INTEGER NOT NULL
-                    );
-                    COMMIT;
-                """)
-            if version in (0, 1, 2):
-                columns = {row[1] for row in db.execute("PRAGMA table_info(events)")}
-                if not columns:
-                    raise RuntimeError("registry is missing its events table")
-                if "source_binding" not in columns:
-                    db.execute("ALTER TABLE events ADD COLUMN source_binding TEXT REFERENCES repositories(repo_id)")
-                thread_columns = {row[1] for row in db.execute("PRAGMA table_info(threads)")}
-                if thread_columns and "worktree_id" not in thread_columns:
-                    db.execute("ALTER TABLE threads ADD COLUMN worktree_id TEXT REFERENCES worktrees(worktree_id)")
-                elif not thread_columns:
-                    raise RuntimeError("registry is missing its threads table")
-                db.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_threads_provisional_client_key ON threads(provisional_client_key) WHERE provisional_client_key IS NOT NULL")
-                db.execute("CREATE TABLE IF NOT EXISTS controllers (controller_id TEXT PRIMARY KEY, role TEXT NOT NULL, status TEXT NOT NULL, started_at TEXT NOT NULL, last_seen_at TEXT NOT NULL, run_id TEXT NOT NULL)")
-                db.execute("CREATE TABLE IF NOT EXISTS tasks (task_id TEXT PRIMARY KEY, controller_id TEXT NOT NULL, worker_thread_key TEXT, worktree_id TEXT, owned_paths_fingerprint TEXT NOT NULL, status TEXT NOT NULL, candidate_sha TEXT, pr_url TEXT, last_observed_at TEXT NOT NULL)")
-                db.execute("CREATE TABLE IF NOT EXISTS admin_leases (lease_id TEXT PRIMARY KEY, resource TEXT NOT NULL, owner_id TEXT NOT NULL, acquired_utc TEXT NOT NULL, expires_utc TEXT NOT NULL, fencing_token INTEGER NOT NULL)")
-                db.execute("PRAGMA user_version=3")
-            else:
-                for required in ("repositories", "controllers", "threads", "worktrees", "tasks", "events", "admin_leases"):
-                    if not db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", (required,)).fetchone():
-                        raise RuntimeError(f"version 3 registry is missing {required} table")
+            _ensure_schema(db)
         except BaseException:
-            if db.in_transaction:
-                db.execute("ROLLBACK")
-            if not exists:
-                db.close()
-                self.path.unlink(missing_ok=True)
+            _cleanup_failed_initialization(db, self.path, existed=exists)
             raise
         finally:
             try:
@@ -168,6 +95,7 @@ class Registry:
             self.path.chmod(0o600)
         except OSError:
             pass
+
 
     def bind_repository(self, repo_id: str, git_common_dir: Path, origin_url: str,
                         canonical_admin_checkout: Path, observed_at: str = "NOT_OBSERVED") -> None:
@@ -613,3 +541,97 @@ class Registry:
                 if db.in_transaction:
                     db.execute("ROLLBACK")
                 raise
+
+def _ensure_schema(db: sqlite3.Connection) -> None:
+    version = db.execute("PRAGMA user_version").fetchone()[0]
+    if version not in (0, 1, 2, 3):
+        raise RuntimeError(f"unsupported registry schema version: {version}")
+    if version == 0:
+        _create_initial_schema(db)
+    if version in (0, 1, 2):
+        _migrate_schema_to_v3(db)
+    else:
+        _validate_v3_schema(db)
+
+
+def _create_initial_schema(db: sqlite3.Connection) -> None:
+    db.execute("PRAGMA journal_mode=WAL")
+    db.executescript("""
+        BEGIN IMMEDIATE;
+        CREATE TABLE IF NOT EXISTS repositories (
+            repo_id TEXT PRIMARY KEY, git_common_dir TEXT NOT NULL,
+            origin_url TEXT NOT NULL, canonical_admin_checkout TEXT NOT NULL,
+            observed_at TEXT NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS controllers (
+            controller_id TEXT PRIMARY KEY, role TEXT NOT NULL, status TEXT NOT NULL,
+            started_at TEXT NOT NULL, last_seen_at TEXT NOT NULL, run_id TEXT NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS threads (
+            thread_key TEXT PRIMARY KEY, native_thread_id TEXT UNIQUE,
+            provisional_client_key TEXT, actual_title TEXT, host_kind TEXT,
+            activity_state TEXT NOT NULL DEFAULT 'UNKNOWN',
+            archive_state TEXT NOT NULL DEFAULT 'UNKNOWN',
+            archive_evidence TEXT, last_observed_at TEXT,
+            worktree_id TEXT REFERENCES worktrees(worktree_id)
+        );
+        CREATE UNIQUE INDEX IF NOT EXISTS idx_threads_provisional_client_key
+            ON threads(provisional_client_key) WHERE provisional_client_key IS NOT NULL;
+        CREATE TABLE IF NOT EXISTS worktrees (
+            worktree_id TEXT PRIMARY KEY, repo_id TEXT NOT NULL REFERENCES repositories(repo_id),
+            absolute_canonical_path TEXT NOT NULL UNIQUE, git_common_dir TEXT NOT NULL,
+            branch_ref TEXT, base_sha TEXT, head_sha TEXT, kind TEXT NOT NULL,
+            status TEXT NOT NULL, creation_run_id TEXT, disposable_registered INTEGER NOT NULL DEFAULT 0,
+            retention_reason TEXT, last_observed_at TEXT
+        );
+        CREATE TABLE IF NOT EXISTS tasks (
+            task_id TEXT PRIMARY KEY, controller_id TEXT NOT NULL, worker_thread_key TEXT,
+            worktree_id TEXT, owned_paths_fingerprint TEXT NOT NULL, status TEXT NOT NULL,
+            candidate_sha TEXT, pr_url TEXT, last_observed_at TEXT NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS events (
+            event_id TEXT PRIMARY KEY, event_type TEXT NOT NULL, object_type TEXT NOT NULL,
+            object_key TEXT NOT NULL, observed_utc TEXT NOT NULL, recorder TEXT NOT NULL,
+            evidence_kind TEXT NOT NULL, details_json TEXT NOT NULL,
+            source_binding TEXT NOT NULL REFERENCES repositories(repo_id)
+        );
+        CREATE TABLE IF NOT EXISTS admin_leases (
+            lease_id TEXT PRIMARY KEY, resource TEXT NOT NULL, owner_id TEXT NOT NULL,
+            acquired_utc TEXT NOT NULL, expires_utc TEXT NOT NULL, fencing_token INTEGER NOT NULL
+        );
+        COMMIT;
+    """)
+
+
+def _migrate_schema_to_v3(db: sqlite3.Connection) -> None:
+    event_columns = {row[1] for row in db.execute("PRAGMA table_info(events)")}
+    if not event_columns:
+        raise RuntimeError("registry is missing its events table")
+    if "source_binding" not in event_columns:
+        db.execute("ALTER TABLE events ADD COLUMN source_binding TEXT REFERENCES repositories(repo_id)")
+    thread_columns = {row[1] for row in db.execute("PRAGMA table_info(threads)")}
+    if not thread_columns:
+        raise RuntimeError("registry is missing its threads table")
+    if "worktree_id" not in thread_columns:
+        db.execute("ALTER TABLE threads ADD COLUMN worktree_id TEXT REFERENCES worktrees(worktree_id)")
+    db.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_threads_provisional_client_key ON threads(provisional_client_key) WHERE provisional_client_key IS NOT NULL")
+    db.execute("CREATE TABLE IF NOT EXISTS controllers (controller_id TEXT PRIMARY KEY, role TEXT NOT NULL, status TEXT NOT NULL, started_at TEXT NOT NULL, last_seen_at TEXT NOT NULL, run_id TEXT NOT NULL)")
+    db.execute("CREATE TABLE IF NOT EXISTS tasks (task_id TEXT PRIMARY KEY, controller_id TEXT NOT NULL, worker_thread_key TEXT, worktree_id TEXT, owned_paths_fingerprint TEXT NOT NULL, status TEXT NOT NULL, candidate_sha TEXT, pr_url TEXT, last_observed_at TEXT NOT NULL)")
+    db.execute("CREATE TABLE IF NOT EXISTS admin_leases (lease_id TEXT PRIMARY KEY, resource TEXT NOT NULL, owner_id TEXT NOT NULL, acquired_utc TEXT NOT NULL, expires_utc TEXT NOT NULL, fencing_token INTEGER NOT NULL)")
+    db.execute("PRAGMA user_version=3")
+
+
+def _validate_v3_schema(db: sqlite3.Connection) -> None:
+    required = ("repositories", "controllers", "threads", "worktrees", "tasks", "events", "admin_leases")
+    for table in required:
+        exists = db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", (table,)).fetchone()
+        if not exists:
+            raise RuntimeError(f"version 3 registry is missing {table} table")
+
+
+def _cleanup_failed_initialization(db: sqlite3.Connection, path: Path, *, existed: bool) -> None:
+    if db.in_transaction:
+        db.execute("ROLLBACK")
+    if not existed:
+        db.close()
+        path.unlink(missing_ok=True)
