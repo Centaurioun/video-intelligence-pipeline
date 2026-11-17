@@ -1,0 +1,26 @@
+{
+  "run_id": "VIP-MASTER-GOAL-2",
+  "lane_id": "VERIFY-WORKTREE-STATUS-PRESERVATION-01",
+  "base_sha": "bc85ddac822423e2f2eb93c37e578b9d42391658",
+  "candidate_head": "a1c55c8f7f3fc421a67593086dc2e0d22602310f",
+  "review_head": "bc85ddac822423e2f2eb93c37e578b9d42391658",
+  "disposition": "READY",
+  "findings": [],
+  "review_scope": [
+    "Verified-present observations now promote only UNKNOWN to PRESENT in single and batch paths, preserving richer statuses.",
+    "Prunable batch observations remain UNKNOWN and do not infer removal; path/classification/association data is not deleted.",
+    "No worktree removal or thread association behavior was introduced."
+  ],
+  "checks": {
+    "focused_tests": "PASS: 2 passed for protected-status and prunable observation cases.",
+    "diff_review": "PASS: reviewed exact candidate diff against stated base."
+  },
+  "limitations": [
+    "Review used synthetic tests and source inspection only; live SQLite registry and actual worktree inventory were not accessed.",
+    "No Git worktree prune/remove operation was invoked."
+  ],
+  "changed_paths": [
+    ".orchestration/goals/VIP-MG2-2026-11-17/lanes/VERIFY-WORKTREE-STATUS-PRESERVATION-01.json"
+  ],
+  "local_paths_disclosed": false
+}
