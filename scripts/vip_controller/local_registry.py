@@ -479,6 +479,13 @@ class Registry:
     def _reconcile_observations_in_transaction(self, db: sqlite3.Connection, lists: list,
                                                common: Path, observed_source: str,
                                                observed_utc: str) -> None:
+        validated = self._validate_observations_in_transaction(db, lists, common)
+        self._apply_observations_in_transaction(
+            db, validated, common, observed_source, observed_utc
+        )
+
+    def _validate_observations_in_transaction(self, db: sqlite3.Connection, lists: list,
+                                             common: Path) -> list:
         seen: set[str] = set()
         validated = []
         for collection, row in lists:
@@ -516,6 +523,11 @@ class Registry:
                                              existing["git_common_dir"] != str(common)):
                     raise ValueError("observed worktree is bound to another repository")
             validated.append((collection, row, native_id, status))
+        return validated
+
+    def _apply_observations_in_transaction(self, db: sqlite3.Connection, validated: list,
+                                           common: Path, observed_source: str,
+                                           observed_utc: str) -> None:
         for collection, row, native_id, status in validated:
             thread_key = f"codex:{native_id}"
             thread_details = {"native_thread_id": native_id, "observed_source": observed_source}
