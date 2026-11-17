@@ -24,6 +24,12 @@ measurements, test results, security findings, or authorization to edit code.
   reports the same three files, scores, and rule groups as analysis 8462917;
   this repeated evidence does not create duplicate triage findings. The full
   CodeScene result JSON was not available through the connected account.
+- `snapshots/8463858-0797934ef.json` records the PR #297 CodeScene failure at
+  exact head `0797934efaab8649c17c841be62e0d45f6b5405d`. It reports the same
+  three paths and rule groups already represented in the backlog; its
+  `codex_registry_hook.py` score differs from analysis 8463065. The scan does
+  not establish matching project, configuration, baseline, or delta-base
+  identities, so it supports neither a score trend nor new triage findings.
 - `backlog.json` is a triage view, not score history. Snapshot files remain
   unchanged; Git history records backlog decisions.
 
@@ -68,5 +74,11 @@ adapter does not authenticate a caller or persist scheduler state.
   same reported files, scores, and rule groups as 8462917. Its project,
   configuration, and baseline identities are `NOT_OBSERVED`; it repeats that
   evidence and does not establish a score trend or a new defect.
+- PR #297 analysis 8463858 is a three-file delta at exact head
+  `0797934efaab8649c17c841be62e0d45f6b5405d`. The paths and rule groups match
+  earlier PR #297 scans, while the `codex_registry_hook.py` score is 7.54.
+  Project, configuration, baseline, and delta-base identities are
+  `NOT_OBSERVED`; the changed score does not establish a trend or authorize a
+  refactor.
 - No runtime profile, test-coverage measurement, current path ownership, or
   product-impact assessment is included.
