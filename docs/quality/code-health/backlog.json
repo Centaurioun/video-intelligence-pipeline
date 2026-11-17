@@ -6,7 +6,8 @@
   "generated_from_snapshots": [
     "snapshots/8440649-96e14fd6.json",
     "snapshots/pr295-ce78d713.json",
-    "snapshots/8462917-4b566c3e.json"
+    "snapshots/8462917-4b566c3e.json",
+    "snapshots/8463959-48f673a8.json"
   ],
   "owner_direction": "docs/project/15_2026-11-17_OWNER_DEVELOPMENT_SCOPE_AND_QUALITY_PROGRAM.md",
   "rules": [
@@ -198,6 +199,21 @@
       "path_owner": "NOT_ASSIGNED",
       "remediation_pr": null,
       "decision_reason": "Historical CodeScene 8440649 target; score alone is not a defect or fresh current-main value"
+    },
+    {
+      "finding_id": "VIP-CH-NEW-8",
+      "repo_path": "scripts/vip_controller/local_registry.py",
+      "code_location": "Registry._reconcile_observations_in_transaction",
+      "health_score": 3.11,
+      "score_source_snapshot": "snapshots/8463959-48f673a8.json",
+      "source_kind": "PULL_REQUEST_DELTA",
+      "source_sha": "48f673a80dd70e6fbaf7de2b6487fedcf1066b7d",
+      "priority_band": "URGENT_ASSESSMENT_CANDIDATE",
+      "product_criticality": "ACTIVE_CONTROLLER_PILOT",
+      "status": "NEEDS_TRIAGE",
+      "path_owner": "NOT_ASSIGNED",
+      "remediation_pr": null,
+      "decision_reason": "Analysis 8463959 reports distinct Brain Method and Large Method rules for Registry._reconcile_observations_in_transaction. Review behavior, tests and current ownership before considering work; maintainability scores do not establish a defect or authorize refactoring."
     }
   ]
 }
