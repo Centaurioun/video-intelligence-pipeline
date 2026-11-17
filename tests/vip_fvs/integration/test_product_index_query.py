@@ -306,6 +306,7 @@ def test_product_query_reopens_persisted_index_in_fresh_process(tmp_path: Path) 
         )
     assert {p.relative_to(root): p.read_bytes() for p in root.rglob("*")
             if p.is_file() and p.name not in {"index.sqlite-shm", "index.sqlite-wal"}} == before
+
     source.unlink()  # A successful query cannot decode or re-index its source.
 
     query_code = r'''import json, sys
@@ -355,6 +356,90 @@ print(json.dumps(result, sort_keys=True))
     assert {p.relative_to(root): p.read_bytes() for p in root.rglob("*")
             if p.is_file() and p.name not in {"index.sqlite-shm", "index.sqlite-wal"}} == before
 
+
+def test_supported_cli_indexes_then_queries_persisted_fixture_in_fresh_processes(
+    tmp_path: Path,
+) -> None:
+    """The supported CLI persists a synthetic SigLIP2-shaped generation across processes."""
+    ffmpeg = shutil.which("ffmpeg")
+    if not ffmpeg:
+        pytest.skip("ffmpeg unavailable for generated synthetic video")
+    source = tmp_path / "generated-fixture.mp4"
+    subprocess.run([
+        ffmpeg, "-v", "error", "-y", "-f", "lavfi", "-i",
+        "color=c=red:s=64x48:d=1:r=2", "-c:v", "libx264", "-pix_fmt",
+        "yuv420p", str(source),
+    ], check=True, capture_output=True)
+    source_digest = hashlib.sha256(source.read_bytes()).hexdigest()
+
+    profile = _v2_base_profile_payload()
+    profile["device_backend"] = "pytorch-cpu"
+    profile_path = tmp_path / "synthetic-siglip2-profile.json"
+    profile_path.write_text(json.dumps(profile), encoding="utf-8")
+    index_root = tmp_path / "persistent-index"
+    repo = Path(__file__).resolve().parents[3]
+    env = os.environ.copy()
+    env["PYTHONPATH"] = os.pathsep.join((str(repo / "src"), str(repo / "experiments")))
+
+    indexed = subprocess.run([
+        sys.executable, "-m", "vip_fvs.cli", "index-local",
+        "--source", str(source), "--index-root", str(index_root),
+        "--fake-embedder", "--model-profile-json", str(profile_path),
+    ], cwd=repo, env=env, check=True, capture_output=True, text=True)
+    index_result = json.loads(indexed.stdout)
+    assert index_result["runtime_mode"] == "fake"
+    assert index_result["indexed"] == 1
+
+    source.unlink()
+    queried = subprocess.run([
+        sys.executable, "-m", "vip_fvs.cli", "query-local",
+        "--query", "red scene", "--index-root", str(index_root),
+        "--top-k", "1", "--fake-embedder", "--model-profile-json", str(profile_path),
+    ], cwd=repo, env=env, check=True, capture_output=True, text=True)
+    query_result = json.loads(queried.stdout)
+    assert query_result["runtime_mode"] == "fake"
+    assert query_result["generation_id"] == index_result["generation_id"]
+    assert query_result["space_id"] == index_result["space_id"]
+    assert query_result["query_count"] == 1
+    hit = query_result["hits"][0]
+    assert hit["rank"] == 1
+    assert hit["source_sha256"] == source_digest
+    assert isinstance(hit["pts"], int) and hit["pts"] >= 0
+    assert hit["timebase_num"] > 0 and hit["timebase_den"] > 0
+
+    before_status = {
+        path.relative_to(index_root): path.read_bytes()
+        for path in index_root.rglob("*")
+        if path.is_file() and path.name not in {"index.sqlite-shm", "index.sqlite-wal"}
+    }
+    status = subprocess.run([
+        sys.executable, "-m", "vip_fvs.cli", "status-local",
+        "--index-root", str(index_root), "--fake-embedder",
+        "--model-profile-json", str(profile_path),
+    ], cwd=repo, env=env, capture_output=True, text=True, check=False)
+    assert status.returncode == 0, status.stdout + status.stderr
+    status_result = json.loads(status.stdout)
+    assert status_result["operation"] == "status-local"
+    assert status_result["generation_id"] == index_result["generation_id"]
+    assert status_result["space_id"] == index_result["space_id"]
+    assert status_result["committed_rows"] == 1
+    assert status_result["active_rows"] == 1
+    assert {
+        path.relative_to(index_root): path.read_bytes()
+        for path in index_root.rglob("*")
+        if path.is_file() and path.name not in {"index.sqlite-shm", "index.sqlite-wal"}
+    } == before_status
+
+    mismatched_profile = dict(profile, frozen_revision="2" * 40)
+    mismatched_profile_path = tmp_path / "mismatched-synthetic-profile.json"
+    mismatched_profile_path.write_text(json.dumps(mismatched_profile), encoding="utf-8")
+    refused = subprocess.run([
+        sys.executable, "-m", "vip_fvs.cli", "query-local",
+        "--query", "red scene", "--index-root", str(index_root),
+        "--fake-embedder", "--model-profile-json", str(mismatched_profile_path),
+    ], cwd=repo, env=env, capture_output=True, text=True, check=False)
+    assert refused.returncode != 0
+    assert json.loads(refused.stdout)["error_code"] == "PRODUCT_COMMAND_FAILED"
 
 def test_product_summaries_are_compact_deterministic_json(tmp_path: Path) -> None:
     import vip_fvs.coordinator as coordinator
