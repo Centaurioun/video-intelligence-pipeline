@@ -317,6 +317,29 @@ def test_sampler_refuses_missing_invalid_or_inconsistent_pts(
         sample_one_pass(tmp_path / "generated-fixture.mp4", 1, tmp_path / "stage")
 
 
+def test_sampler_refuses_duplicate_pts_for_distinct_decoded_frames(monkeypatch, tmp_path: Path) -> None:
+    from types import SimpleNamespace
+
+    def run(cmd, **kwargs):
+        if cmd[0] == "ffprobe":
+            return SimpleNamespace(stdout=json.dumps({"streams": [{
+                "index": 0, "codec_type": "video", "time_base": "1/1000",
+            }]}), stderr="", returncode=0)
+        stage = tmp_path / "stage"
+        stage.mkdir(exist_ok=True)
+        (stage / "s_000001.png").write_bytes(b"generated frame one")
+        (stage / "s_000002.png").write_bytes(b"generated frame two")
+        return SimpleNamespace(stdout="", stderr=(
+            "[Parsed_showinfo_1] config in time_base: 1/1000, frame_rate: 25/1\n"
+            "[Parsed_showinfo_1] n: 0 pts: 0 pts_time:0\n"
+            "[Parsed_showinfo_1] n: 1 pts: 0 pts_time:0\n"
+        ), returncode=0)
+
+    monkeypatch.setattr(subprocess, "run", run)
+    with pytest.raises(ValueError, match="DUPLICATE_PTS"):
+        sample_one_pass(tmp_path / "generated-fixture.mp4", 1, tmp_path / "stage")
+
+
 def test_nonuniform_vfr_pts_never_uses_nominal_fps(monkeypatch, tmp_path: Path):
     from types import SimpleNamespace
     pts_times = ("0", "0.04", "0.12")

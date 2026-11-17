@@ -208,6 +208,8 @@ def sample_one_pass(
                 f"SAMPLE_PTS_ROUNDTRIP_FAILED:{pts_time}:{pts}:"
                 f"{info.timebase_num}/{info.timebase_den}"
             )
+        if frames and pts == frames[-1].pts:
+            raise ValueError(f"DUPLICATE_PTS:{pts}")
         if frames and pts < frames[-1].pts:
             raise ValueError(f"NON_MONOTONIC_PTS:{pts}<{frames[-1].pts}")
         frames.append(
