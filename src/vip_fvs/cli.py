@@ -572,7 +572,6 @@ def _parser() -> argparse.ArgumentParser:
     _add_source_select_subparser(subparsers)
     _add_query_local_subparser(subparsers)
     _add_query_multi_subparser(subparsers)
-    _add_status_local_subparser(subparsers)
     _add_prepare_real_subparser(subparsers)
     _add_resume_real_subparser(subparsers)
     _add_preview_real_subparser(subparsers)
@@ -666,19 +665,6 @@ def _add_query_local_subparser(subparsers: argparse._SubParsersAction[argparse.A
     query_local.add_argument("--model-revision", default=None)
     query_local.add_argument("--weights-sha256", default=None)
     query_local.add_argument("--device", default="cpu", choices=["cpu", "mps"])
-
-
-def _add_status_local_subparser(subparsers: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
-    status = subparsers.add_parser(
-        "status-local", help="inspect one persisted local generation without querying it"
-    )
-    status.add_argument("--index-root", required=True, help="local semantic index root")
-    status.add_argument("--fake-embedder", action="store_true", required=True,
-                        help="required: synthetic profile identity only; no model is loaded")
-    status.add_argument("--model-profile-json", required=True,
-                        help="closed synthetic profile identity for the inspected generation")
-    status.add_argument("--device", default="cpu", choices=["cpu"])
-    _add_synthetic_admission_arguments(status)
 
 
 def _add_query_multi_subparser(subparsers: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
@@ -1610,19 +1596,6 @@ def _handle_product_command(args: Any, synthetic_preflight: Any, admission_bindi
     return _emit_product_result(handlers[args.command](), runtime, is_index=is_index)
 
 
-def _handle_status_local(args: Any) -> int:
-    from . import coordinator
-    from .semantic_index import PersistentLocalSemanticIndexEngine
-
-    runtime, _ = _product_runtime(args, index_operation=False)
-    result = coordinator.inspect_local_index(
-        Path(args.index_root), runtime=runtime,
-        semantic_space=runtime.semantic_space,
-        engine=PersistentLocalSemanticIndexEngine(),
-    )
-    return _emit_product_result(result, runtime, is_index=False)
-
-
 def _validate_run_inputs(args: Any) -> str | None:
     authorization = args.pilot_authorization
     if args.fake_embedder:
@@ -1784,15 +1757,13 @@ def main(argv: Sequence[str] | None = None) -> int:
         synthetic_preflight, admission_bindings = _load_cli_synthetic_preflight(args)
         if args.command in {"analyze-local", "prepare-real", "resume-real", "preview-real", "preview-fixture"}:
             return _handle_preparation_command(args, synthetic_preflight, admission_bindings)
-        if args.command == "status-local":
-            return _handle_status_local(args)
         if args.command in {"index-local", "index-multi", "query-local", "query-multi"}:
             return _handle_product_command(args, synthetic_preflight, admission_bindings)
         if args.command != "run":  # pragma: no cover - argparse enforces this
             return 2
         result = _run_vertical_slice_command(args, synthetic_preflight, admission_bindings)
     except (OSError, TypeError, ValueError, RuntimeError) as exc:
-        if args.command in {"analyze-local", "index-local", "index-multi", "query-local", "query-multi", "status-local"}:
+        if args.command in {"analyze-local", "index-local", "index-multi", "query-local", "query-multi"}:
             message = str(exc)
             safe_code = message if re.fullmatch(r"[A-Z][A-Z0-9_:-]{0,119}", message) else "PRODUCT_COMMAND_FAILED"
             error_code = safe_code if args.command == "analyze-local" else "PRODUCT_COMMAND_FAILED"

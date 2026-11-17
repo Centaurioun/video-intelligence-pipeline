@@ -407,29 +407,6 @@ def test_supported_cli_indexes_then_queries_persisted_fixture_in_fresh_processes
     assert isinstance(hit["pts"], int) and hit["pts"] >= 0
     assert hit["timebase_num"] > 0 and hit["timebase_den"] > 0
 
-    before_status = {
-        path.relative_to(index_root): path.read_bytes()
-        for path in index_root.rglob("*")
-        if path.is_file() and path.name not in {"index.sqlite-shm", "index.sqlite-wal"}
-    }
-    status = subprocess.run([
-        sys.executable, "-m", "vip_fvs.cli", "status-local",
-        "--index-root", str(index_root), "--fake-embedder",
-        "--model-profile-json", str(profile_path),
-    ], cwd=repo, env=env, capture_output=True, text=True, check=False)
-    assert status.returncode == 0, status.stdout + status.stderr
-    status_result = json.loads(status.stdout)
-    assert status_result["operation"] == "status-local"
-    assert status_result["generation_id"] == index_result["generation_id"]
-    assert status_result["space_id"] == index_result["space_id"]
-    assert status_result["committed_rows"] == 1
-    assert status_result["active_rows"] == 1
-    assert {
-        path.relative_to(index_root): path.read_bytes()
-        for path in index_root.rglob("*")
-        if path.is_file() and path.name not in {"index.sqlite-shm", "index.sqlite-wal"}
-    } == before_status
-
     mismatched_profile = dict(profile, frozen_revision="2" * 40)
     mismatched_profile_path = tmp_path / "mismatched-synthetic-profile.json"
     mismatched_profile_path.write_text(json.dumps(mismatched_profile), encoding="utf-8")

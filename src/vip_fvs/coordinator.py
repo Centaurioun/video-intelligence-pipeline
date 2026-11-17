@@ -329,31 +329,6 @@ def query_local_index(
     }
 
 
-def inspect_local_index(
-    index_root: str | Path,
-    *,
-    runtime: local_semantic.CheckedLocalSemanticRuntime,
-    semantic_space: SemanticSpace,
-    engine: SemanticIndexEngine,
-) -> dict[str, Any]:
-    """Inspect a compatible persisted generation through its read-only query path."""
-    _checked_product_inputs(runtime, semantic_space)
-    spec = _generation_spec(engine, semantic_space)
-    from persistent_local_index.search import open_generation_for_query
-
-    generation, vectors, active_mask, close = open_generation_for_query(Path(index_root), spec)
-    try:
-        return {
-            "operation": "status-local",
-            "generation_id": spec.generation_id,
-            "space_id": spec.space_id,
-            "committed_rows": int(vectors.shape[0]),
-            "active_rows": int(active_mask.sum()),
-            "runtime": _runtime_provenance(runtime),
-        }
-    finally:
-        close()
-
 def _write_json(path: Path, value: Any) -> str:
     path.parent.mkdir(parents=True, exist_ok=True)
     payload = json.dumps(value, sort_keys=True, indent=2, default=str) + "\n"
@@ -822,4 +797,4 @@ def run_vertical_slice(source: str | Path, query: str, index_root: str | Path, *
 
 __all__ = ["CoordinatorConfig", "CoordinatorNotConfigured", "FunctionalVerticalSliceServices", "SyntheticVerticalSliceServices", "STAGE_ORDER",
            "VerticalSliceServices", "configure_services", "run_vertical_slice", "index_local_source",
-           "query_local_index", "inspect_local_index"]
+           "query_local_index"]
