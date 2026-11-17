@@ -101,6 +101,33 @@ def test_distinct_revisions_are_not_comparable_as_a_trend():
     }
 
 
+def test_same_revision_without_codescene_configuration_and_baseline_is_not_comparable():
+    left = snapshot("FULL_REPOSITORY_TARGET_SELECTION", "one", "a" * 40)
+    right = snapshot("FULL_REPOSITORY_TARGET_SELECTION", "two", "a" * 40)
+    assert classify_scope(left, right) == {
+        "comparable": False,
+        "reason": "comparison_context_not_observed",
+    }
+
+
+def test_score_comparison_requires_matching_codescene_context():
+    left = snapshot("FULL_REPOSITORY_TARGET_SELECTION", "one", "a" * 40)
+    right = snapshot("FULL_REPOSITORY_TARGET_SELECTION", "two", "a" * 40)
+    context = {
+        "codescene_project_id": "project-1",
+        "codescene_configuration_id": "configuration-1",
+        "baseline_id": "baseline-1",
+    }
+    left.update(context)
+    right.update(context)
+    assert classify_scope(left, right)["comparable"] is True
+    right["baseline_id"] = "baseline-2"
+    assert classify_scope(left, right) == {
+        "comparable": False,
+        "reason": "different_comparison_context",
+    }
+
+
 def test_backlog_proposal_requires_current_base_and_single_writer():
     previous = {"findings": [{"finding_id": "old", "status": "NEEDS_TRIAGE"}]}
     proposal = {"findings": [{"finding_id": "new", "health_score": 5.0}]}

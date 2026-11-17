@@ -29,6 +29,9 @@ def validate_snapshot(snapshot: dict) -> dict:
         raise ValueError("invalid source URL")
     if not isinstance(snapshot.get("comparison_scope"), str) or not snapshot["comparison_scope"]:
         raise ValueError("missing comparison scope")
+    for field in ("codescene_project_id", "codescene_configuration_id", "baseline_id"):
+        if field in snapshot and (not isinstance(snapshot[field], str) or not snapshot[field]):
+            raise ValueError(f"invalid {field}")
     if not _SHA.fullmatch(snapshot.get("scanned_commit", "")):
         raise ValueError("invalid scanned commit SHA")
     timestamp = snapshot.get("scan_timestamp_utc", snapshot.get("scanned_at_utc"))
@@ -93,6 +96,11 @@ def classify_scope(left: dict, right: dict) -> dict:
         return {"comparable": False, "reason": "different_comparison_scope"}
     if {item["repo_path"] for item in left["files"]} != {item["repo_path"] for item in right["files"]}:
         return {"comparable": False, "reason": "different_file_coverage"}
+    context_fields = ("codescene_project_id", "codescene_configuration_id", "baseline_id")
+    if any(not left.get(field) or not right.get(field) for field in context_fields):
+        return {"comparable": False, "reason": "comparison_context_not_observed"}
+    if any(left[field] != right[field] for field in context_fields):
+        return {"comparable": False, "reason": "different_comparison_context"}
     return {"comparable": True, "reason": "matching_scan_kind_revision_scope_and_coverage"}
 
 

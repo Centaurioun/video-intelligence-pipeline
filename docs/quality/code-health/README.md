@@ -16,11 +16,12 @@ measurements, test results, security findings, or authorization to edit code.
   unchanged; Git history records backlog decisions.
 
 `NOT_OBSERVED` means the source did not establish a value. Do not fill it with
-an estimate. Comparisons require matching scan kind, exact scanned branch and
-commit, declared scope and file coverage. Distinct revisions are not treated
-as a score trend because these records do not establish identical CodeScene
-project configuration or baseline semantics. Priority bands only queue assessment; severity and work admission
-require separate evidence about impact, defects, tests and ownership.
+an estimate. Score comparisons require matching scan kind, exact scanned branch
+and commit, declared scope and file coverage, plus matching CodeScene project,
+configuration and baseline identities. The preserved scans do not establish
+those identities, so they are not score-comparable. Priority bands only queue
+assessment; severity and work admission require separate evidence about impact,
+defects, tests and ownership.
 
 ## Querying
 
