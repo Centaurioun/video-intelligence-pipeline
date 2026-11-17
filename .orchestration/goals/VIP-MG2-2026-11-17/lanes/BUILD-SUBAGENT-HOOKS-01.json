@@ -1,0 +1,46 @@
+{
+  "schema_version": 1,
+  "portfolio_id": "VIP",
+  "goal_id": "VIP/MASTER-GOAL/2",
+  "lane_id": "BUILD-SUBAGENT-HOOKS-01",
+  "status": "READY_FOR_PARENT_DISPOSITION",
+  "base_sha": "8f31461657af88da117d9732bee86cf46a105479",
+  "branch": "codex/vip-mg2-subagent-hooks-01",
+  "changed_paths": [
+    ".codex/hooks.json",
+    "scripts/vip_controller/codex_registry_hook.py",
+    "tests/vip_controller/test_codex_registry_hook.py",
+    ".orchestration/goals/VIP-MG2-2026-11-17/lanes/BUILD-SUBAGENT-HOOKS-01.json"
+  ],
+  "authority": {
+    "packet": "docs/agent-runs/2026-11-17-vip-dual-lane-master-goal.md at a657bf3678d2dd6bec7491e96625bb9d42ea00b4",
+    "design": "docs/superpowers/specs/2026-11-17-vip-local-registry-code-health-portfolio-design.md",
+    "plan": "docs/superpowers/plans/2026-11-17-vip-local-codex-registry.md"
+  },
+  "contract_delta": [
+    "SubagentStart and SubagentStop are recorded as append-only SUBAGENT_LIFECYCLE_OBSERVED events, idempotent by registry observation identity.",
+    "Event object_key is agent_id; details preserve parent session_id, agent_id, agent_type, event name and source; observed_utc is the registry event timestamp.",
+    "Subagent agent_id is not bound as a native thread ID and subagent events do not create thread/worktree rows or infer archive/termination state."
+  ],
+  "tdd": {
+    "red": "Before implementation, focused tests failed on the two missing hook registrations, unsupported event names, and event-identity mismatch handling.",
+    "green": "Focused hook tests and full tests/vip_controller suite pass."
+  },
+  "verification": [
+    {"command": "project .venv/bin/python -m pytest tests/vip_controller/test_codex_registry_hook.py -q", "result": "14 passed"},
+    {"command": "project .venv/bin/python -m pytest tests/vip_controller -q", "result": "100 passed"},
+    {"command": "python -m compileall -q scripts/vip_controller/codex_registry_hook.py tests/vip_controller/test_codex_registry_hook.py", "result": "passed"},
+    {"command": "python -m json.tool .codex/hooks.json", "result": "passed"},
+    {"command": "git diff --check", "result": "passed"},
+    {"command": "trail check", "result": "no conflicts; three unrelated nonblocking notices"}
+  ],
+  "supported_payload_evidence": "OpenAI Codex generated SubagentStart hook schema lists agent_id, agent_type, cwd, hook_event_name and session_id as required fields; SubagentStop schema lists agent_id and agent_type. https://github.com/openai/codex/blob/main/codex-rs/hooks/src/schema.rs",
+  "open_problem_ids": [],
+  "blocker": null,
+  "scope_limits": {
+    "real_hook_activation": "NOT_VERIFIED",
+    "real_registry_write": false,
+    "external_calls_or_provider_execution": false,
+    "worktree_removed": false
+  }
+}
