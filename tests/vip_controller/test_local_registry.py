@@ -1,4 +1,6 @@
 import json
+import multiprocessing
+import os
 import sqlite3
 from pathlib import Path
 
@@ -11,6 +13,25 @@ from scripts.vip_controller.local_registry import (
 )
 
 OBSERVED_UTC = "2026-11-17T10:11:12Z"
+
+
+def _record_concurrent_event(path: str, event_id: str, start: object) -> None:
+    registry = open_registry(Path(path))
+    parent = Path(path).parent
+    registry.bind_repository("repo-1", parent / "repo/.git", "origin", parent / "repo")
+    start.wait(timeout=10)
+    event = RegistryEvent(event_id, "TASK_OBSERVED", "task", event_id, OBSERVED_UTC,
+                          "controller-1", "LOCAL_OBSERVATION", {}, "repo-1")
+    registry.record(event)
+
+
+def _persist_provisional_response_then_exit(path: str) -> None:
+    registry = open_registry(Path(path))
+    parent = Path(path).parent
+    registry.bind_repository("repo-1", parent / "repo/.git", "origin", parent / "repo")
+    registry.record_thread_create_response("task-1", "client-1", "Codex response",
+                                           observed_utc=OBSERVED_UTC)
+    os._exit(0)
 
 
 def test_registry_path_is_pinned_under_git_metadata(tmp_path: Path) -> None:
@@ -46,6 +67,17 @@ def test_unknown_schema_version_preserves_database_bytes(tmp_path: Path) -> None
         open_registry(path)
 
     assert path.read_bytes() == before
+
+
+def test_corrupt_database_bytes_are_preserved_on_open_failure(tmp_path: Path) -> None:
+    path = tmp_path / "registry.sqlite3"
+    original = b"not a sqlite database; preserve these bytes"
+    path.write_bytes(original)
+
+    with pytest.raises(sqlite3.DatabaseError):
+        open_registry(path)
+
+    assert path.read_bytes() == original
 
 
 def test_missing_source_binding_is_rejected(tmp_path: Path) -> None:
@@ -353,3 +385,48 @@ def test_admin_lease_uses_fencing_token_and_refuses_another_live_owner(tmp_path:
                                      "2026-11-17T00:11:00Z")
     assert registry.release_admin_lease("worktree-removal", "h0", token + 1) is False
     assert registry.release_admin_lease("worktree-removal", "h0", token) is True
+
+
+def test_two_process_writers_preserve_both_events(tmp_path: Path) -> None:
+    path = tmp_path / "registry.sqlite3"
+    registry = open_registry(path)
+    registry.bind_repository("repo-1", tmp_path / "repo/.git", "origin", tmp_path / "repo")
+    ctx = multiprocessing.get_context("spawn")
+    start = ctx.Event()
+    writers = [ctx.Process(target=_record_concurrent_event, args=(str(path), f"event-{n}", start))
+               for n in range(2)]
+    for writer in writers:
+        writer.start()
+    start.set()
+    for writer in writers:
+        writer.join(timeout=15)
+        if writer.is_alive():
+            writer.terminate()
+            writer.join(timeout=5)
+        assert writer.exitcode == 0
+
+    with sqlite3.connect(path) as db:
+        assert db.execute("SELECT event_id FROM events ORDER BY event_id").fetchall() == [
+            ("event-0",), ("event-1",)
+        ]
+
+
+def test_pending_create_response_survives_process_exit_before_native_binding(tmp_path: Path) -> None:
+    path = tmp_path / "registry.sqlite3"
+    registry = open_registry(path)
+    registry.bind_repository("repo-1", tmp_path / "repo/.git", "origin", tmp_path / "repo")
+    ctx = multiprocessing.get_context("spawn")
+    child = ctx.Process(target=_persist_provisional_response_then_exit, args=(str(path),))
+    child.start()
+    child.join(timeout=15)
+    if child.is_alive():
+        child.terminate()
+        child.join(timeout=5)
+    assert child.exitcode == 0
+
+    recovered = open_registry(path)
+    recovered.bind_repository("repo-1", tmp_path / "repo/.git", "origin", tmp_path / "repo")
+    assert recovered.reconcile_native_thread("client-1", "native-1", "title", "codex", "inventory",
+                                             observed_utc=OBSERVED_UTC) == "BOUND"
+    with sqlite3.connect(path) as db:
+        assert db.execute("SELECT native_thread_id FROM threads WHERE provisional_client_key='client-1'").fetchone() == ("native-1",)
