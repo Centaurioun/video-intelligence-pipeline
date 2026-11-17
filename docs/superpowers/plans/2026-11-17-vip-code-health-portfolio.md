@@ -35,8 +35,8 @@
 - Create `scripts/vip_controller/code_health_portfolio.py`
 - Create `tests/vip_controller/test_code_health_portfolio.py`
 - Create `docs/quality/code-health/README.md`
-- Create `docs/quality/code-health/snapshots/8440649-96e14fd6.json` (precisely scoped historical recorded source; mark `OWNER_RELAYED` wherever not independently reproduced).
-- Create `docs/quality/code-health/snapshots/pr-295-ce78d713.json` (PR delta; cite exact CodeScene check run/details URL and provenance).
+- Validate/reuse existing `docs/quality/code-health/snapshots/8440649-96e14fd6.json` from this design branch (historical recorded source; mark `OWNER_RELAYED` wherever not independently reproduced).
+- Validate/reuse existing `docs/quality/code-health/snapshots/pr295-ce78d713.json` from this design branch (PR delta; cite exact CodeScene check run/details URL and provenance).
 
 **Proposed interfaces:** `validate_snapshot(snapshot: dict) -> dict`; `classify_scope(left, right) -> Comparable | NotComparable`; `import_historical_record(record: dict, source_refs: list[str]) -> Snapshot`.
 
@@ -50,7 +50,7 @@
 **Files:**
 - Modify `scripts/vip_controller/code_health_portfolio.py`
 - Modify `tests/vip_controller/test_code_health_portfolio.py`
-- Create `docs/quality/code-health/backlog.json`
+- Validate/reuse existing `docs/quality/code-health/backlog.json` from this design branch; update only through the single-writer guarded flow
 
 **Proposed interfaces:** `propose_triage(snapshots: list[Snapshot], ownership: dict, impact: dict) -> list[Finding]`; `apply_backlog_proposal(previous: dict, proposal: dict, expected_base_sha: str) -> dict`.
 
