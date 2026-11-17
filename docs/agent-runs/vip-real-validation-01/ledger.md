@@ -20,8 +20,8 @@
 - A private execution binding records the accepted attestation and query used by the fresh process. Query content, its exact digest, raw ranking and path-bearing output remain outside Git.
 - All source/model paths, source/weight hashes, query text, thumbnails, embeddings, receipts, attestations, commands and raw rankings remain outside Git. Public status here is sanitized.
 - S1–S4 produced separate source-authority, model/runtime, AC06-workflow and query-baseline memos from isolated Luna-medium worktrees at the exact H0 base. S2, S3 and S4 were observed active concurrently; H0 verified each memo's exclusive path and sanitized contents before integration.
-- Focused synthetic attestation-gating tests passed (2); Python compileall passed. The workspace verifier passed with its existing external-reference integrity check marked `SKIPPED / NOT_OBSERVED`. Gitleaks found no matches in the changed plan, ledger or lane memos. A broad initial scan also reported 17 existing matches in unrelated baseline files/cache; those files were not changed or staged.
-- The H0 worktree is based on the PR #299 lineage. Local `main` and `origin/main` remain aligned; canonical main was not changed. The execution branch is ahead locally with the three accepted S1/S3/S4 memo commits and the remaining S2/plan/ledger integration is being prepared for a verified checkpoint.
+- Focused synthetic attestation-gating tests passed (2); Python compileall passed. The workspace verifier passed with its existing external-reference integrity check marked `SKIPPED / NOT_OBSERVED`. Candidate-range Gitleaks and the changed-document privacy scan found no matches.
+- The H0 worktree is based on the PR #299 lineage. Local `main` and `origin/main` remain aligned; canonical main was not changed. The sanitized plan, ledger and S1–S4 lane memos are committed on the execution branch; final exact-head review, remote checkpoint and draft PR remain pending.
 
 ## Hard sequence
 
