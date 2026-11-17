@@ -94,9 +94,13 @@ def test_duplicate_candidate_rankings_fail_closed():
                  [judgment], query_digest=Q, generation_digest=G)
 
 
-def test_rows_for_undeclared_query_fail_closed():
-    ranking = {"query_id": "unknown", "candidate_id": "c", "rank": 1,
-               "query_digest": Q, "generation_digest": G}
+@pytest.mark.parametrize("rankings,judgments", [
+    ([{"query_id": "unknown", "candidate_id": "c", "rank": 1,
+       "query_digest": Q, "generation_digest": G}], []),
+    ([], [{"query_id": "unknown", "candidate_id": "c", "grade": 1,
+          "judged": True, "query_digest": Q, "generation_digest": G}]),
+])
+def test_rows_for_undeclared_query_fail_closed(rankings, judgments):
     with pytest.raises(ValueError, match="unknown query_id"):
-        evaluate([{"query_id": "q"}], [ranking], [],
+        evaluate([{"query_id": "q"}], rankings, judgments,
                  query_digest=Q, generation_digest=G)
