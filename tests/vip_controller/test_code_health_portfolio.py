@@ -8,6 +8,7 @@ from scripts.vip_controller.code_health_portfolio import (
     apply_backlog_proposal,
     classify_scope,
     priority_band,
+    validate_snapshot_set,
     validate_snapshot,
 )
 
@@ -25,8 +26,10 @@ def snapshot(kind="FULL_REPOSITORY_TARGET_SELECTION", analysis_id="a1", sha="a" 
         "scan_timestamp_utc": timestamp,
         "comparison_scope": "TEST_SCOPE",
         "source_url": "https://codescene.io/example",
+        "provenance": "TEST_FIXTURE",
         "limitations": limitation,
-        "files": [{"repo_path": "src/example.py", "code_health_display": 5.0}],
+        "files": [{"repo_path": "src/example.py", "code_health_display": 5.0,
+                   "code_health_scale": "1.0-10.0", "score_source": "TEST_FIXTURE"}],
     }
 
 
@@ -59,6 +62,45 @@ def test_snapshot_without_declared_scope_cannot_support_comparison():
         classify_scope(left, right)
 
 
+def test_snapshot_requires_provenance_and_per_file_score_metadata():
+    for mutate in (
+        lambda value: value.pop("source_url"),
+        lambda value: value.pop("scanned_branch"),
+        lambda value: value.pop("provenance"),
+        lambda value: value["files"][0].pop("code_health_scale"),
+        lambda value: value["files"][0].pop("score_source"),
+        lambda value: value.update(scan_timestamp_utc="2026-11-16T04:19:39"),
+        lambda value: value.update(analysis_id=17),
+    ):
+        bad = copy.deepcopy(snapshot())
+        mutate(bad)
+        with pytest.raises(ValueError):
+            validate_snapshot(bad)
+
+
+def test_duplicate_analysis_identity_with_conflicting_evidence_fails_closed():
+    left = snapshot()
+    right = copy.deepcopy(left)
+    right["files"][0]["code_health_display"] = 4.0
+    with pytest.raises(ValueError, match="conflicting analysis identity"):
+        validate_snapshot_set([left, right])
+
+
+def test_snapshot_set_is_sorted_and_deduplicates_identical_replays():
+    first = snapshot(analysis_id="z")
+    second = snapshot(analysis_id="a", sha="b" * 40)
+    assert [item["analysis_id"] for item in validate_snapshot_set([first, second, first])] == ["a", "z"]
+
+
+def test_distinct_revisions_are_not_comparable_as_a_trend():
+    left = snapshot("FULL_REPOSITORY_TARGET_SELECTION", "one", "a" * 40)
+    right = snapshot("FULL_REPOSITORY_TARGET_SELECTION", "two", "b" * 40)
+    assert classify_scope(left, right) == {
+        "comparable": False,
+        "reason": "different_scanned_revision",
+    }
+
+
 def test_backlog_proposal_requires_current_base_and_single_writer():
     previous = {"findings": [{"finding_id": "old", "status": "NEEDS_TRIAGE"}]}
     proposal = {"findings": [{"finding_id": "new", "health_score": 5.0}]}
@@ -76,6 +118,33 @@ def test_score_band_never_authorizes_work_or_fabricates_p0():
     assert priority_band(9.0) == "HEALTHY_MONITOR"
     with pytest.raises(ValueError):
         priority_band(0)
+
+
+def test_quality_admission_uses_shared_h0_scheduler_path_exclusivity():
+    from scripts.vip_controller.code_health_portfolio import admit_quality_task
+
+    state = {"events": {}, "tasks": {
+        "product": {"state": "ACTIVE", "paths": ["src/shared.py"]},
+        "quality": {"state": "PLANNED", "paths": ["src/shared.py"],
+                    "lane": "CODE_QUALITY", "quality_disposition": "WRITE_READY"},
+    }}
+    with pytest.raises(ValueError, match="ownership conflict"):
+        admit_quality_task(state, "quality", "quality-admit")
+
+    state["tasks"]["quality"]["paths"] = ["tests/quality.py"]
+    admitted = admit_quality_task(state, "quality", "quality-admit")
+    assert admitted["tasks"]["quality"]["state"] == "ADMITTED"
+    assert state["tasks"]["quality"]["state"] == "PLANNED"
+
+
+def test_quality_dispositions_are_distinct_and_only_write_ready_can_admit():
+    from scripts.vip_controller.code_health_portfolio import admit_quality_task
+
+    for disposition in ("DISCOVERY_READY", "REFRACTOR_CANDIDATE", "BLOCKED_OWNERSHIP", "PARKED", "ACCEPTED"):
+        state = {"events": {}, "tasks": {"q": {"state": "PLANNED", "paths": ["src/a.py"],
+                  "lane": "CODE_QUALITY", "quality_disposition": disposition}}}
+        with pytest.raises(ValueError, match="not WRITE_READY"):
+            admit_quality_task(state, "q", "e")
 
 
 def test_preserved_evidence_has_six_historical_and_four_delta_scores():

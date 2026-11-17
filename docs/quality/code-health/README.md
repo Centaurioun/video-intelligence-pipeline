@@ -16,8 +16,10 @@ measurements, test results, security findings, or authorization to edit code.
   unchanged; Git history records backlog decisions.
 
 `NOT_OBSERVED` means the source did not establish a value. Do not fill it with
-an estimate. Comparisons require matching scan kind, declared scope and file
-coverage. Priority bands only queue assessment; severity and work admission
+an estimate. Comparisons require matching scan kind, exact scanned branch and
+commit, declared scope and file coverage. Distinct revisions are not treated
+as a score trend because these records do not establish identical CodeScene
+project configuration or baseline semantics. Priority bands only queue assessment; severity and work admission
 require separate evidence about impact, defects, tests and ownership.
 
 ## Querying
@@ -25,8 +27,16 @@ require separate evidence about impact, defects, tests and ownership.
 Codex or ChatGPT can read the JSON snapshots and backlog directly from the
 repository. Use `validate_snapshot` and `classify_scope` in
 `scripts/vip_controller/code_health_portfolio.py` before relying on a snapshot
-or score comparison. Only the quality portfolio owner may apply a backlog
-proposal against its current base SHA.
+or score comparison. `apply_backlog_proposal` is a pure deterministic merge
+helper. Its expected-base and writer arguments are caller assertions; it does
+not provide a lock, lease, or compare-and-swap guarantee. Backlog writes must
+be admitted by the shared H0 scheduler with
+`docs/quality/code-health/backlog.json` as an exclusively owned path, then
+published through the serialized H0 integration route. The quality disposition
+values are `DISCOVERY_READY`, `REFRACTOR_CANDIDATE`, `WRITE_READY`,
+`BLOCKED_OWNERSHIP`, `PARKED`, and `ACCEPTED`; only `WRITE_READY` tasks can
+enter the scheduler's existing exclusive-path admission transition. This
+adapter does not authenticate a caller or persist scheduler state.
 
 ## Limitations
 
