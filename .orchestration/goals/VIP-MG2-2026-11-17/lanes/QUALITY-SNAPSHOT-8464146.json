@@ -35,7 +35,8 @@
     "controller_tests": "PASS: 106 tests; source tree equals scanned candidate source",
     "diff_check": "PASS",
     "trail_check": "PASS: trail check; no conflicts, three non-blocking notices",
-    "secret_audit": "PENDING"
+    "feature_worktree_verifier": "PASS with one external reference source/map integrity check SKIPPED / NOT_OBSERVED",
+    "secret_audit": "PASS: 2 commits scanned, no leaks"
   },
   "disposition": {
     "source_changes": "NONE_AFTER_BOUNDED_REFACTOR",
