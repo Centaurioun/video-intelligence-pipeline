@@ -243,31 +243,94 @@ def test_product_query_reopens_persisted_index_in_fresh_process(tmp_path: Path) 
     from vip_fvs.coordinator import index_local_source
     from vip_fvs.semantic_index import PersistentLocalSemanticIndexEngine
 
+    from persistent_local_index.model_profile import ModelProfile, profile_semantic_space
+    from persistent_local_index.siglip2_native import open_siglip2_session
     from vip_fvs.local_semantic import checked_runtime
-    vector = np.array([1 / np.sqrt(2), 1 / np.sqrt(2)], dtype=np.float32)
-    embed = lambda values: np.tile(vector, (len(values), 1))
-    runtime = checked_runtime(image_embedder=embed, text_embedder=embed,
-                              semantic_space=_space(), fake=True,
-                              runtime_identity="fixture-runtime")
+
+    payload = _v2_base_profile_payload()
+    payload["device_backend"] = "pytorch-cpu"
+    profile_path = tmp_path / "synthetic-siglip2-profile.json"
+    profile_path.write_text(json.dumps(payload), encoding="utf-8")
+    profile = ModelProfile(**{
+        **payload,
+        "processor_asset_digests": tuple(map(tuple, payload["processor_asset_digests"])),
+    })
+    model_root = tmp_path / "synthetic-model-root"
+    model_root.mkdir()
+
+    class TestSession:
+        runtime_identity = "vip-siglip2-test-session/v1"
+        authentic = False
+
+        def __init__(self, bound_profile):
+            self.profile = bound_profile
+
+        @staticmethod
+        def _encode(values):
+            return np.full((len(list(values)), 768), 768**-0.5, dtype=np.float32)
+
+        def encode_image_paths(self, paths):
+            return self._encode(map(str, paths))
+
+        def encode_texts(self, texts):
+            return self._encode(texts)
+
+    session = open_siglip2_session(
+        profile, model_root, device="cpu", loader=lambda _root, _device: TestSession(profile)
+    )
+    assert session.authentic is False
+    assert profile.text_preprocessing_contract == "vip-v2-siglip2-base-224:text-synthetic:v1"
+    runtime = checked_runtime(image_embedder=session.encode_image_paths,
+                              text_embedder=session.encode_texts,
+                              semantic_space=profile_semantic_space(profile), fake=True,
+                              runtime_identity=session.runtime_identity)
     engine = PersistentLocalSemanticIndexEngine()
     source_sha256 = hashlib.sha256(source.read_bytes()).hexdigest()
     indexed = index_local_source(source, root, runtime=runtime,
                                  semantic_space=runtime.semantic_space, engine=engine)
     assert indexed["indexed"] == 1, indexed
+    from persistent_local_index.generation_provenance import finalize_generation_receipt
+    from persistent_local_index.model_space import build_generation_spec
+    from persistent_local_index.storage import open_or_create_generation
+
+    v2_spec = build_generation_spec(
+        runtime.semantic_space, schema_version=2, provenance_contract_version=1
+    )
+    paths = open_or_create_generation(root, engine.build_generation_spec(runtime.semantic_space))
     before = {p.relative_to(root): p.read_bytes() for p in root.rglob("*")
               if p.is_file() and p.name not in {"index.sqlite-shm", "index.sqlite-wal"}}
+    with pytest.raises(ValueError, match="AUTHENTIC_SESSION_NOT_LOADER_ISSUED"):
+        finalize_generation_receipt(
+            paths, v2_spec, session, revision=1,
+            execution_authorization_ref="synthetic-test-only",
+        )
+    assert {p.relative_to(root): p.read_bytes() for p in root.rglob("*")
+            if p.is_file() and p.name not in {"index.sqlite-shm", "index.sqlite-wal"}} == before
     source.unlink()  # A successful query cannot decode or re-index its source.
 
     query_code = r'''import json, sys
 from vip_fvs import coordinator
 from vip_fvs.local_semantic import checked_runtime
-from vip_fvs.semantic_index import PersistentLocalSemanticIndexEngine, SemanticSpace
+from persistent_local_index.model_profile import ModelProfile, profile_semantic_space
+from persistent_local_index.siglip2_native import open_siglip2_session
+from vip_fvs.semantic_index import PersistentLocalSemanticIndexEngine
 import numpy as np
-space = SemanticSpace("fixture-model", "fixture-r1", "1"*64, "2"*64,
-                      "3"*64, "padding=max_length", 2, "float32", "l2")
-def embed(texts): return np.tile(np.array([2**-0.5, 2**-0.5], dtype=np.float32), (len(texts), 1))
-runtime = checked_runtime(image_embedder=lambda paths: embed(paths), text_embedder=embed,
-                          semantic_space=space, fake=True, runtime_identity="fixture-runtime")
+payload = json.loads(open(sys.argv[2], encoding="utf-8").read())
+profile = ModelProfile(**{**payload, "processor_asset_digests": tuple(map(tuple, payload["processor_asset_digests"]))})
+class TestSession:
+    runtime_identity = "vip-siglip2-test-session/v1"
+    authentic = False
+    def __init__(self, bound_profile): self.profile = bound_profile
+    @staticmethod
+    def _encode(values):
+        return np.full((len(list(values)), 768), 768**-0.5, dtype=np.float32)
+    def encode_image_paths(self, paths): return self._encode(map(str, paths))
+    def encode_texts(self, texts): return self._encode(texts)
+session = open_siglip2_session(profile, sys.argv[3], device="cpu", loader=lambda _r, _d: TestSession(profile))
+assert session.authentic is False
+space = profile_semantic_space(profile)
+runtime = checked_runtime(image_embedder=session.encode_image_paths, text_embedder=session.encode_texts,
+                          semantic_space=space, fake=True, runtime_identity=session.runtime_identity)
 result = coordinator.query_local_index(sys.argv[1], "harbor", runtime=runtime,
     semantic_space=space, engine=PersistentLocalSemanticIndexEngine(), top_k=1)
 print(json.dumps(result, sort_keys=True))
@@ -276,12 +339,15 @@ print(json.dumps(result, sort_keys=True))
     env = os.environ.copy()
     env["PYTHONPATH"] = os.pathsep.join((str(repo / "src"), str(repo / "experiments")))
     completed = subprocess.run(
-        [sys.executable, "-c", query_code, str(root)], cwd=repo, env=env,
+        [sys.executable, "-c", query_code, str(root), str(profile_path), str(model_root)], cwd=repo, env=env,
         check=True, capture_output=True, text=True,
     )
     result = json.loads(completed.stdout)
     assert result["generation_id"] == indexed["generation_id"]
     assert result["space_id"] == indexed["space_id"]
+    assert result["runtime"] == {
+        "fake": True, "runtime_identity": "vip-siglip2-test-session/v1",
+    }
     hit = result["hits"][0]
     assert hit["source_sha256"] == source_sha256
     assert hit["pts"] >= 0 and isinstance(hit["pts"], int)
