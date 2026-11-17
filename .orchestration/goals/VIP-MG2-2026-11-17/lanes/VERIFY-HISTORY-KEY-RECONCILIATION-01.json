@@ -1,0 +1,25 @@
+{
+  "run_id": "VIP-MASTER-GOAL-2",
+  "lane_id": "VERIFY-HISTORY-KEY-RECONCILIATION-01",
+  "base_sha": "94318d1e5bbe17c0ab443959c6f3fcaad2def887",
+  "candidate_sha": "08b487d756f7de42011e05337d7219378a4abaa8",
+  "review_branch": "review/vip-mg2-history-key-reconciliation",
+  "disposition": "READY",
+  "findings": [],
+  "scope": [
+    "Existing native thread ID reuses its prior registry thread key without creating a duplicate row.",
+    "New native ID uses a canonical key only when that key is free.",
+    "Unbound canonical reservations and conflicting native ID bindings fail before writes.",
+    "Existing worktree association and task projections remain attached to the stable thread key."
+  ],
+  "verification": {
+    "focused": "PASS: 5 passed.",
+    "tests_vip_controller": "PASS: 117 passed.",
+    "diff_check": "PASS."
+  },
+  "limits": [
+    "Synthetic local registries only; no live database, app history or worktree inventory accessed.",
+    "No prune, removal, push or merge performed."
+  ],
+  "local_paths_disclosed": false
+}
