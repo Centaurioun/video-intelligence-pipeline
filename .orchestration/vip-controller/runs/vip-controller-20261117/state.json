@@ -75,12 +75,19 @@
       "event_id": "vip-controller-20261117-verifier-001",
       "expected_head": "15c9631493c3dc772124000190f6dd0e19315c55",
       "result": "PASS with one explicitly skipped external reference-pack source/map integrity check"
+    },
+    {
+      "event": "REMOTE_DURABILITY_AND_RESTART_PROBE_VERIFIED",
+      "event_id": "vip-controller-20261117-recovery-001",
+      "remote_head": "31ad888092e51b3193e13c39a21e2eeab97072a4",
+      "state_sha256": "20cb51e9531d977c93d3073d935df296c5d827fd5291ac621b48161570e27435",
+      "disposition": "continue finalization only"
     }
   ],
   "integration_branch": "codex/vip-controller-pilot-20261117",
   "run_id": "vip-controller-20261117",
   "schema_version": "vip-controller-run.v1",
-  "status": "REMOTE_DURABILITY_PENDING",
+  "status": "REMOTE_DURABLE",
   "workers": [
     {
       "base_sha": "c40a9336b86b70330fcda317155daa8f6b94dc4a",
@@ -220,5 +227,17 @@
     "additional": "python -m compileall -q scripts/vip_controller tests/vip_controller; git diff --check",
     "workspace_verifier": "PASS at pre-repair candidate 15c9631493c3dc772124000190f6dd0e19315c55; one explicit SKIPPED/NOT_OBSERVED for external reference-pack source/map integrity",
     "not_run": "hosted GitHub checks and real host deletion; no PR exists yet"
+  },
+  "remote_durability": {
+    "ref": "refs/heads/codex/vip-controller-pilot-20261117",
+    "observed_remote_head": "31ad888092e51b3193e13c39a21e2eeab97072a4",
+    "matches_local_head": true,
+    "all_worker_commits_reachable": true,
+    "non_force_push": true
+  },
+  "restart_proof": {
+    "artifact": "restart-proof.json",
+    "source_remote_commit": "31ad888092e51b3193e13c39a21e2eeab97072a4",
+    "outcome": "RECOVERED_FROM_GIT; no terminal tasks re-dispatched"
   }
 }
