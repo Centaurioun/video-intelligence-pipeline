@@ -50,12 +50,12 @@ P01/P02/P05 are independent after P00 establishes exact immutable base and scope
 
 **Files:** No code writes. H0 records `P00.json` in the Goal lane directory and this plan's execution state.
 
-- [ ] Confirm `git ls-remote origin refs/heads/main` equals `c40a9336b86b70330fcda317155daa8f6b94dc4a`; record local `main` and `origin/main` observations separately.
-- [ ] Confirm PR #291 head `ef3a4eb1b7f2763fcfa319332d1a44b4ed540412`, PR #293 head `eb77ea9074ee228eed9d411189594db152a25b18`, and PR #297 head `2737115975ff3690f067fba1603ea73d95aa3e1f`; record state, base branch/SHA, ancestry, and current checks without treating CodeScene as a product gate.
-- [ ] Confirm accepted alpha commit `addb7aa78ceb0a20582af286ef8824ca6022b20a` remains reachable from `alpha/siglip2-base-single-video-20261114` at `e9f793c97dd8cfb3a82587624441e5d4aba57ae1`; do not edit that ref.
-- [ ] Reconcile the candidate base to PR #293's exact head. Run only the bounded synthetic baseline: `PYTHONPATH=src:experiments ../../.venv/bin/python -m pytest tests/vip_fvs/integration/test_siglip2_product_query.py tests/vip_fvs/integration/test_product_index_query.py tests/vip_fvs/integration/test_local_semantic_synthetic.py` (run from this Goal worktree; uses the existing project environment).
-- [ ] Record actual pass/fail/skip counts and command/environment; never run a command that opens an actual source or model artifact.
-- [ ] Freeze P01/P02/P05 scopes, goal/lane IDs, requested `gpt-6-luna` / medium metadata, and exact worktree bases before dispatch.
+- [x] Confirm `git ls-remote origin refs/heads/main` equals `c40a9336b86b70330fcda317155daa8f6b94dc4a`; record local `main` and `origin/main` observations separately.
+- [x] Confirm PR #291 head `ef3a4eb1b7f2763fcfa319332d1a44b4ed540412`, PR #293 head `eb77ea9074ee228eed9d411189594db152a25b18`, and PR #297 head `2737115975ff3690f067fba1603ea73d95aa3e1f`; record state, base branch/SHA, ancestry, and current checks without treating CodeScene as a product gate.
+- [x] Confirm accepted alpha commit `addb7aa78ceb0a20582af286ef8824ca6022b20a` remains reachable from `alpha/siglip2-base-single-video-20261114` at `e9f793c97dd8cfb3a82587624441e5d4aba57ae1`; do not edit that ref.
+- [x] Reconcile the candidate base to PR #293's exact head. Run only the bounded synthetic baseline: `PYTHONPATH=src:experiments ../../.venv/bin/python -m pytest tests/vip_fvs/integration/test_siglip2_product_query.py tests/vip_fvs/integration/test_product_index_query.py tests/vip_fvs/integration/test_local_semantic_synthetic.py` (run from this Goal worktree; uses the existing project environment).
+- [x] Record actual pass/fail/skip counts and command/environment; never run a command that opens an actual source or model artifact.
+- [x] Freeze P01/P02/P05 scopes, goal/lane IDs, requested `gpt-6-luna` / medium metadata, and exact worktree bases before dispatch.
 
 **Done when:** all exact heads/ancestry and a clean immutable candidate base are recorded, with no unresolved P00 authority or sync blocker.
 
@@ -63,11 +63,11 @@ P01/P02/P05 are independent after P00 establishes exact immutable base and scope
 
 **Files:** Read-only `experiments/persistent_local_index/{cli.py,siglip2_native.py,model_space.py,indexer.py,storage.py,search.py,generation_provenance.py}` plus directly relevant existing tests. No writes.
 
-- [ ] Trace the synthetic test-session embedder path and authentic-runtime guard without constructing a real model loader session.
-- [ ] Trace generation creation, vector/metadata persistence, atomic completion/manifest publication, reopen validation and read-only query; identify whether each function can be exercised using generated fixtures.
-- [ ] Inspect stale/mismatched space, incomplete generation, in-progress source, WAL/tail-reconciliation and source re-decode behaviors only through code/tests; do not open a real index.
-- [ ] Run the relevant existing generated-fixture tests only; record exact command and test counts.
-- [ ] Return a compact finding: existing behavior, exact demonstrated gap (if any), test entrypoint, precise safe adapter contract, exact base/head and no-change disposition when applicable.
+- [x] Trace the synthetic test-session embedder path and authentic-runtime guard without constructing a real model loader session.
+- [x] Trace generation creation, vector/metadata persistence, atomic completion/manifest publication, reopen validation and read-only query; identify whether each function can be exercised using generated fixtures.
+- [x] Inspect stale/mismatched space, incomplete generation, in-progress source, WAL/tail-reconciliation and source re-decode behaviors only through code/tests; do not open a real index.
+- [x] Run the relevant existing generated-fixture tests only; record exact command and test counts.
+- [x] Return a compact finding: existing behavior, exact demonstrated gap (if any), test entrypoint, precise safe adapter contract, exact base/head and no-change disposition when applicable.
 
 **Done when:** H0 can cite exact source/tests for reuse and P03's required behavior is evidence-based.
 
@@ -75,11 +75,11 @@ P01/P02/P05 are independent after P00 establishes exact immutable base and scope
 
 **Files:** Read-only `src/vip_fvs/{cli.py,coordinator.py,local_semantic.py}` and relevant product tests; accepted alpha commit read-only. No writes.
 
-- [ ] Compare the accepted alpha code SHA with PR #291/#293 product changes and `origin/main` ancestry, preserving historical acceptance as historical evidence.
-- [ ] Trace actual user-facing product parser commands through runtime validation, index append, result output, and fresh invocation query.
-- [ ] Check whether the product CLI can already perform test-session index then a separate process query against the persisted generated index; identify exact missing adapter behavior if not.
-- [ ] Trace refusal order for invalid query, wrong semantic space, fake/authentic identity collision and unapproved real operation; run only generated fixture tests.
-- [ ] Return a compact exact-base review with feature overlap, missing behavior/test, and explicit PASS/NO_CHANGE where existing product path is sufficient.
+- [x] Compare the accepted alpha code SHA with PR #291/#293 product changes and `origin/main` ancestry, preserving historical acceptance as historical evidence.
+- [x] Trace actual user-facing product parser commands through runtime validation, index append, result output, and fresh invocation query.
+- [x] Check whether the product CLI can already perform test-session index then a separate process query against the persisted generated index; identify exact missing adapter behavior if not.
+- [x] Trace refusal order for invalid query, wrong semantic space, fake/authentic identity collision and unapproved real operation; run only generated fixture tests.
+- [x] Return a compact exact-base review with feature overlap, missing behavior/test, and explicit PASS/NO_CHANGE where existing product path is sufficient.
 
 **Done when:** P03 is either authorized by a demonstrated implementation gap or formally disposed as no-change.
 
@@ -87,7 +87,7 @@ P01/P02/P05 are independent after P00 establishes exact immutable base and scope
 
 **Files:** Only the P03 product code and product integration test paths in the ownership map. Do not edit the persistent index implementation unless a separate P0/P1 is proven and re-scoped by H0 under the existing grant.
 
-**Interface:** Reuse the existing `vip_fvs` CLI/coordinator and `PersistentLocalSemanticIndexEngine`; generated model/session fixtures provide deterministic image/text embeddings. The observable contract is one invocation that indexes and persists generated fixture input and a second fresh process that queries the existing generation, returning ranked hit identity plus integer PTS and positive timebase.
+**Interface:** Reuse the existing `vip_fvs` CLI/coordinator and `PersistentLocalSemanticIndexEngine`; generated model/session fixtures provide deterministic image/text embeddings. The observable contract is one CLI invocation that indexes and persists generated fixture input and a second fresh process that queries the existing generation, returning ranked hit identity plus integer PTS and positive timebase. P02 found no public CLI switch for injecting a test session, so a subprocess test may monkeypatch only the test runtime factory in each child; it must not claim a genuine runtime or expose an authentic model as synthetic.
 
 - [ ] If P01/P02 show the behavior is absent, add the smallest failing integration test using existing generated fixture/session patterns. It must run index and query through the user-facing product entrypoint in separate interpreters and assert persisted semantic-space identity and source/PTS provenance.
 - [ ] Run that focused test before implementation and record RED caused by the missing behavior (not a setup/import failure).
@@ -112,10 +112,10 @@ P01/P02/P05 are independent after P00 establishes exact immutable base and scope
 
 **Files:** Create only `docs/agent-runs/vip-product-delivery-01/OPERATOR_RECIPE.md` and `OWNER_REAL_RUN_DECISION.md`.
 
-- [ ] Read `vip-fvs --help`/actual parser definitions and the product CLI code; write only commands verified to exist and only describe fixture-safe source-only rehearsal.
-- [ ] State expected index and query outputs, persistence boundary, point/PTS provenance, and refusal behavior; label generated-fixture rehearsal as synthetic and distinct from authentic alpha acceptance.
-- [ ] List exact concrete values/evidence the Owner must supply for a later `ONE_VIDEO_LOCAL_REAL_RUN`: `model_id`, Mac-local `model_root`, pinned revision/weights/processor digests, runtime/device, one selected `source_path` plus rights/revision/digest/stream, new bounded `index_root` and `output_root`, exact offline operations/limits, AC06 reviewer attestation digest/Owner acceptance, egress default-deny and stop/recovery conditions.
-- [ ] Do not inspect media/model contents or include actual host paths, source names, digests, thumbnails, credentials, or runnable real-operation commands.
+- [x] Read `vip-fvs --help`/actual parser definitions and the product CLI code; write only commands verified to exist and only describe fixture-safe source-only rehearsal.
+- [x] State expected index and query outputs, persistence boundary, point/PTS provenance, and refusal behavior; label generated-fixture rehearsal as synthetic and distinct from authentic alpha acceptance.
+- [x] List exact concrete values/evidence the Owner must supply for a later `ONE_VIDEO_LOCAL_REAL_RUN`: `model_id`, Mac-local `model_root`, pinned revision/weights/processor digests, runtime/device, one selected `source_path` plus rights/revision/digest/stream, new bounded `index_root` and `output_root`, exact offline operations/limits, AC06 reviewer attestation digest/Owner acceptance, egress default-deny and stop/recovery conditions.
+- [x] Do not inspect media/model contents or include actual host paths, source names, digests, thumbnails, credentials, or runnable real-operation commands.
 - [ ] After P03 disposition, refresh recipe to match the exact delivered parser/entrypoint and result shape; keep the future-run packet separate from source-only instructions.
 
 **Done when:** both operator documents are accurate to the candidate and expose only the remaining concrete Owner inputs.

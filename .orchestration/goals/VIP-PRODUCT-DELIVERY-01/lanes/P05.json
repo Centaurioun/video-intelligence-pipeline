@@ -1,0 +1,16 @@
+{
+  "goal_id": "VIP/PRODUCT-DELIVERY/01",
+  "lane_id": "P05-D",
+  "status": "DRAFT_COMPLETE_AWAIT_P03_RECIPE_REFRESH",
+  "base_sha": "faa33ce646a187dad083e56198fb01c9ad4fadea",
+  "head_sha": "0602b1b8e5011da6837dbc874f9e8cccf02aa32c",
+  "changed_paths": [
+    "docs/agent-runs/vip-product-delivery-01/OPERATOR_RECIPE.md",
+    "docs/agent-runs/vip-product-delivery-01/OWNER_REAL_RUN_DECISION.md"
+  ],
+  "check": {"command": "git diff --cached --check", "result": "PASS"},
+  "tests": "NOT_RUN_DOCS_ONLY",
+  "execution": {"requested_model": "gpt-6-luna", "requested_reasoning": "medium", "effective_model_metadata": "NOT_EXPOSED_BY_COLLABORATION_TOOL", "worktree_path": "<goal-worktree>/.worktrees/vip-product-delivery-01-p05-docs", "commit": "0602b1b8e5011da6837dbc874f9e8cccf02aa32c"},
+  "open": ["Refresh OPERATOR_RECIPE.md after P03 to match candidate entrypoint/output.", "Concrete real-run values and Owner acceptance remain NOT_PROVIDED."],
+  "blocker": null
+}

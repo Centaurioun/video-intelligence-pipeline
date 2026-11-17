@@ -1,0 +1,24 @@
+{
+  "goal_id": "VIP/PRODUCT-DELIVERY/01",
+  "lane_id": "P02-B",
+  "status": "PASS_GAP_EVIDENCE",
+  "base_sha": "faa33ce646a187dad083e56198fb01c9ad4fadea",
+  "head_sha": "faa33ce646a187dad083e56198fb01c9ad4fadea",
+  "changed_paths": [],
+  "product_tests_with_counting_engine": [
+    "test_index_and_query_are_separate_and_queries_reuse_generation",
+    "test_product_summaries_are_compact_deterministic_json",
+    "test_product_cli_fake_dispatch_and_fail_closed_real_mode",
+    "test_cli_fake_v2_profile_selects_its_own_semantic_space_and_vector_width",
+    "test_query_cli_binds_fake_runtime_to_selected_index_profile"
+  ],
+  "siglip2_tests": [
+    "test_query_local_cli_accepts_pilot_authorization_and_output_root (auth/dispatch patched; not persistent-store round trip)",
+    "test_query_local_cli_rejects_revoked_or_expired_pilot_authorization"
+  ],
+  "finding": "Product CLI exposes index-local/query-local and uses PersistentLocalSemanticIndexEngine, but no current product integration test uses an injected synthetic SigLIP2 test session with persistent storage plus a fresh-process query. Existing product tests use CountingEngine/stubs. Product CLI has no public runtime injection option; an isolated test may monkeypatch _product_runtime inside each test interpreter, without claiming authentic runtime operation.",
+  "historical_alpha": "Accepted addb7aa... is preserved; its prior index-local/query-local APIs do not demonstrate this combined fresh-process acceptance.",
+  "test": {"command": "PYTHONPATH=src:experiments <project-venv-python> -m pytest -q tests/vip_fvs/integration/test_product_index_query.py", "passed": 30},
+  "execution": {"requested_model": "gpt-6-luna", "requested_reasoning": "medium", "effective_model_metadata": "NOT_EXPOSED_BY_COLLABORATION_TOOL", "worktree_path": "<goal-worktree>/.worktrees/vip-product-delivery-01-p02-audit", "actual_worktree_base_sha": "faa33ce646a187dad083e56198fb01c9ad4fadea"},
+  "blocker": null
+}
