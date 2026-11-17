@@ -1,0 +1,41 @@
+{
+  "schema_version": 1,
+  "portfolio_id": "VIP",
+  "goal_id": "VIP/MASTER-GOAL/2",
+  "lane_id": "VERIFY-HOOKS-REPAIR-01",
+  "status": "READY",
+  "base_sha": "bab17835824beaea71612f73241743ed31d65978",
+  "candidate_sha": "89d822c176e94a1d9a191595a1b916a879335153",
+  "implementation_sha": "fb5fddbd116e3770822107388df946b266ac3f16",
+  "branch": "review/vip-mg2-hook-repair-exact",
+  "changed_paths": [
+    ".orchestration/goals/VIP-MG2-2026-11-17/lanes/VERIFY-HOOKS-REPAIR-01.json"
+  ],
+  "review_scope": [
+    ".codex/hooks.json",
+    "scripts/vip_controller/codex_registry_hook.py",
+    "scripts/vip_controller/local_registry.py",
+    "tests/vip_controller/test_codex_registry_hook.py",
+    ".orchestration/goals/VIP-MG2-2026-11-17/lanes/BUILD-HOOKS-REPAIR-01.json"
+  ],
+  "verdict": "READY",
+  "findings": [],
+  "positive_checks": [
+    "Exact candidate descends from the stated bab17835824beaea71612f73241743ed31d65978 base.",
+    "Both hook commands resolve the repository root before importing the handler; the nested-directory regression test exercises the configured command from tests/.",
+    "The hook applies a monotonic 2.4-second deadline, short Git and app-server request limits, a reserved SQLite budget, and a 0.15-second hook-specific SQLite timeout.",
+    "open_registry and Registry retain the existing five-second timeout by default, and the SQLite timeout regression test fails fast while an exclusive lock is held.",
+    "Hook inputs remain limited to native session ID, cwd, event name and best-effort title/Git metadata; tests verify prompt and transcript values are not recorded.",
+    "SessionEnd is treated as idle only; no archive, termination, worktree deletion, or disposable classification is inferred."
+  ],
+  "verification": {
+    "tests_vip_controller": "97 passed in 4.43s at exact candidate",
+    "git_diff_check": "clean for base..candidate",
+    "tdd_evidence": "The BUILD-HOOKS-REPAIR-01 lane memo records both failures before implementation and their passing regression tests after repair."
+  },
+  "limitations": [
+    "Project hook activation/trust and the local registry pin remain unverified; no real registry was written.",
+    "Subagent lifecycle and separately initiated archive changes remain partial/reconciliation-based.",
+    "No real worktree was inspected or removed."
+  ]
+}
