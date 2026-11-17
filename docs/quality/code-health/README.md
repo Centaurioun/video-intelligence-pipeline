@@ -15,6 +15,10 @@ measurements, test results, security findings, or authorization to edit code.
 - `snapshots/8461996-4c69c388.json` records the GitHub check-run summary for
   PR #297's delta. It contains the two reported file scores and rule groups;
   the full CodeScene result JSON was not available through the connected account.
+- `snapshots/8462917-4b566c3e.json` records a later GitHub check-run summary for
+  PR #297 at exact head `4b566c3e80953d22ea8c79d7256abc714f3d2bca`. It reports
+  three files and the gates that failed; the full CodeScene result JSON was not
+  available through the connected account.
 - `backlog.json` is a triage view, not score history. Snapshot files remain
   unchanged; Git history records backlog decisions.
 
@@ -52,5 +56,8 @@ adapter does not authenticate a caller or persist scheduler state.
 - PR #297 analysis 8461996 is a two-file PR delta from the GitHub check summary.
   Its CodeScene project, configuration, and baseline identities are
   `NOT_OBSERVED`, so it is not comparable with the preserved scans.
+- PR #297 analysis 8462917 is a three-file PR delta at a later exact head. Its
+  project, configuration, and baseline identities are `NOT_OBSERVED`; the
+  reported Code Health values are not a trend comparison with analysis 8461996.
 - No runtime profile, test-coverage measurement, current path ownership, or
   product-impact assessment is included.
