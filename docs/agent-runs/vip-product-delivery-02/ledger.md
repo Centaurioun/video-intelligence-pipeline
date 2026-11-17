@@ -29,12 +29,24 @@ Each implementation/review lane used its own worktree and disjoint write set. Re
 
 Concurrency snapshots (UTC; Istanbul local time is UTC+3): at 16:38:55 UTC / 19:38:55 TRT, L3+L4 BUILD overlapped with L1+L2 VERIFY (four active agents). At 16:48:50 UTC / 19:48:50 TRT, L4 repair, L6 docs, and the final L1/M2 review lanes were active (four active agents). At 16:52:36 UTC / 19:52:36 TRT, M1 POINT repair, M4 reconciliation repair, and M1 final VERIFY overlapped (three active agents). These are observed snapshots, not inferred task durations. Effective model metadata was `NOT_OBSERVED`; requested settings were GPT-6 Luna Medium.
 
-## Evidence so far
+## Integrated acceptance and release checks
 
 - M5 reuse candidate: `tests/gate0/integration/test_synthetic_end_to_end.py` on exact base, using the existing project environment: **3 passed in 1.80s**. It verifies generated-only execution, `18/24` semantic and `4/24` metadata hits, paired `14/24`, family `0/6`, repeatability, and `NOT_RUN` / `SYNTHETIC_FIXTURE_NOT_AUTHORIZED_CORPUS` refusal. Existing operator commands and interpretation are documented in `docs/agent-runs/2026-10-25-four-gate-first-wave/gate0-diagnostic-execution.md`. This is local verification only, not a Gate result.
 - Environment recovery: initial system Python 3.14 lacked pytest/Pillow. Reused existing read-only project `.venv` (pytest 8.3.3, NumPy 2.5.3, Pillow 12.3.0); no dependency installation or shared environment mutation.
 - Available fixture tools observed: FFmpeg and FFprobe 9.0.2.
+- Integrated subsystem acceptance at the final code state: M1 product query **37 passed**; M2 media PTS + candidate contract + refinement adapter **23 passed, 10 skipped**, with separate generated-VFR **1 passed** and duplicate-PTS **1 passed**; M3 handoff **1 passed** (the independent review suite passed 98); M4 seven integration suites **61 passed**; M5 synthetic end-to-end diagnostic **3 passed**. The independent M6 exact-head reviewer ran the combined focused product suite: **240 passed, 10 skipped**. Skips are unavailable optional legacy media fixtures. The one commit after the reviewer’s exact product-code head changed only review-memo whitespace.
+- `python3 -m py_compile` passed for changed Python source modules. Full base-to-candidate `git diff --check` passed.
+- `trail check` completed with **no conflicts** and 20 unrelated “worth a look” matches.
+- `bash scripts/verify-workspace.sh` exited 1 with two inherited scope/environment failures: the verifier requires canonical `main`, while this authorized candidate is on an execution branch; and the external reference source/map is absent. Its tracked-file secret scan passed. No verifier source was changed.
+- Gitleaks staged scan: no leaks. Repository-wide history scan found 404 historical matches; candidate-range scan of 23 commits reported **no leaks**.
+- Canonical main re-fetch: local `main` and `origin/main` remain `c40a9336b86b70330fcda317155daa8f6b94dc4a`. PR #298 base branch remains at `a3b3509378f965ec8e6e6978a99a95506b4428bc`; candidate descends from that exact head.
+- The initial commit signing attempt failed because the configured 1Password SSH signer returned `failed to fill whole buffer`; H0 recorded the authorized commits unsigned rather than changing global signing configuration.
 
-## Pending
+## Final exact-head review
 
-M1–M6 integrated acceptance and applicable subsystem suites; exact-head integrated review; path/secret/privacy and source-immutability checks; `trail check`; remote push and new draft PR verification; final fetch/compare of execution branch and canonical main.
+- Independent integrated review: **READY_WITH_NOTES**, no P0–P2 or P3 findings at final reviewed head `0d8bd5468b915a19c0d1c3a905a4d2cdaeac3fe5`. Memo: `reviews/M6-final.md`. Review requested GPT-6 Luna Medium; effective model metadata `NOT_OBSERVED`.
+- Material limitations: actual/protected media, authentic model execution, provider/cloud egress, hosted CI, and AC06 acceptance remain `NOT_OBSERVED` and outside this Goal’s authorization. The Gate-0 diagnostic is synthetic-only, not a Gate result.
+
+## Publication
+
+Candidate base is PR #298 head `a3b3509378f965ec8e6e6978a99a95506b4428bc`; H0 will publish a new draft PR targeting `codex/vip-product-delivery-01`. Do not merge this draft. Record final remote head and PR number after publication.
