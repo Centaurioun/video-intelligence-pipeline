@@ -28,11 +28,11 @@
   },
   "test_entrypoints": [
     {
-      "command": "/Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest tests/vip_controller -q",
+      "command": "project venv Python -m pytest tests/vip_controller -q",
       "result": "109 passed"
     },
     {
-      "command": "/Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m compileall -q scripts/vip_controller tests/vip_controller",
+      "command": "project venv Python -m compileall -q scripts/vip_controller tests/vip_controller",
       "result": "passed"
     },
     {

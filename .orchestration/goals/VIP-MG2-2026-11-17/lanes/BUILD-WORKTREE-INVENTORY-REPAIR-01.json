@@ -27,8 +27,8 @@
   ],
   "verification": {
     "focused_red": "Observed both behavioral regressions before production edits. The first failed on the missing thread association. The second reproduced FileNotFoundError for the trailing prunable path after the preceding path had been written.",
-    "focused_green": "/Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest tests/vip_controller/test_codex_registry_hook.py::test_session_start_registers_thread_title_and_full_git_worktree tests/vip_controller/test_registry_cli.py::test_import_git_worktrees_invalid_last_record_writes_nothing tests/vip_controller/test_registry_cli.py::test_import_git_worktrees_records_unmanaged_paths_without_threads -q — 3 passed",
-    "suite": "/Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest tests/vip_controller -q — 110 passed",
+    "focused_green": "project venv Python -m pytest tests/vip_controller/test_codex_registry_hook.py::test_session_start_registers_thread_title_and_full_git_worktree tests/vip_controller/test_registry_cli.py::test_import_git_worktrees_invalid_last_record_writes_nothing tests/vip_controller/test_registry_cli.py::test_import_git_worktrees_records_unmanaged_paths_without_threads -q — 3 passed",
+    "suite": "project venv Python -m pytest tests/vip_controller -q — 110 passed",
     "compileall": "passed",
     "diff_check": "passed",
     "trail_check": "passed; 4 unrelated historical learning suggestions only"
