@@ -100,4 +100,3 @@ def test_fixture_plan_can_be_built_from_persisted_bundle_and_explicit_decision(t
     with pytest.raises(ValueError, match="FIXTURE_BUNDLE_NOT_CURRENT_E01_VALIDATED"):
         build(bundle_path, fixture_provenance_path=provenance_path,
               decision=decision_fixture, plan_id="fixture-plan-2", plan_revision=1)
-
