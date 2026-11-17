@@ -1,0 +1,34 @@
+{
+  "schema_version": 1,
+  "run_id": "VIP-MASTER-GOAL-2",
+  "task_id": "vip-mg2-unmanaged-worktree-review-exact-01",
+  "lane_id": "VERIFY-WORKTREE-INVENTORY-01",
+  "base_sha": "ae837beb691215d4a686b811d57cf6b847119eb1",
+  "head_sha": "939a1fce2a3dc2ba71b90ec7875379ee39c31edf",
+  "verdict": "NEEDS_WORK",
+  "findings": [
+    {
+      "priority": "P1",
+      "title": "SessionStart drops a verified thread-to-worktree relationship",
+      "evidence": "scripts/vip_controller/codex_registry_hook.py:195-200 now calls observe_git_worktree only; the exact observed session_id is bound at line 194 but its threads.worktree_id remains NULL. The pre-change hook called bind_worktree(session_id, ...), which persisted that relationship. Existing docs/agent-runs/vip-local-registry-operations.md:7 describes recording native session ID and canonical worktree metadata together; local_registry.py:307-365 has the established operation for associating a thread and worktree. The new test at tests/vip_controller/test_codex_registry_hook.py:131 explicitly changes expected worktree_id to NULL.",
+      "impact": "The hook loses useful identity data for real SessionStart observations, so inventory cannot answer which worktree the observed native session used. Avoiding synthetic associations in the bulk importer does not require discarding this direct same-event association.",
+      "suggestion": "After path verification/observation, associate the already-observed native thread with that worktree while preserving existing worktree classification; add a hook test asserting the relationship and no synthetic thread creation for import-only observations."
+    },
+    {
+      "priority": "P2",
+      "title": "Bulk import can leave a partial registry update after a later invalid worktree",
+      "evidence": "scripts/vip_controller/registry_cli.py:157-164 applies each parsed record immediately via observe_git_worktree, each in its own transaction (local_registry.py:418-435). A later prunable/missing or metadata-mismatched path raises after earlier rows have committed. Git worktree list can include prunable entries, whose strict path verification fails.",
+      "impact": "The CLI exits unsuccessfully while retaining a prefix of the inventory; a caller cannot treat failed refresh as unchanged or fully reconciled, and the partial count is not reported.",
+      "suggestion": "Validate all records before writing, or apply the entire observed batch and its events/projections in one transaction. Add a regression with a valid first record and invalid/prunable later record that confirms no partial application."
+    }
+  ],
+  "checks": [
+    {"command": "project-venv Python -m pytest tests/vip_controller/test_local_registry.py tests/vip_controller/test_registry_cli.py tests/vip_controller/test_codex_registry_hook.py -q", "result": "64 passed"},
+    {"command": "project-venv Python -m compileall -q scripts/vip_controller tests/vip_controller", "result": "passed"},
+    {"command": "git diff --check ae837beb691215d4a686b811d57cf6b847119eb1 939a1fce2a3dc2ba71b90ec7875379ee39c31edf", "result": "passed"}
+  ],
+  "scope_limits": [
+    "Reviewed exact candidate commit 939a1fce2a3dc2ba71b90ec7875379ee39c31edf against base ae837beb691215d4a686b811d57cf6b847119eb1 and the approved Remaining Work Atlas design/plan at a657bf3678d2dd6bec7491e96625bb9d42ea00b4.",
+    "No real Mac registry/worktree inventory or hosted checks were exercised; focused synthetic tests only. No code, push, merge, or worktree cleanup performed."
+  ]
+}
