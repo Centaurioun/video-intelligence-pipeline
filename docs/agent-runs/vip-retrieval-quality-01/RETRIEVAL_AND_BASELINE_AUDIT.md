@@ -1,7 +1,7 @@
 # Retrieval and baseline audit (RQ4)
 
-**Run/lane:** VIP/RETRIEVAL-QUALITY/01, RQ4  
-**Base:** `50a92a3f743a14a3c73c07ab8115a10757d88c65`  
+**Run/lane:** VIP/RETRIEVAL-QUALITY/01, RQ4
+**Base:** `50a92a3f743a14a3c73c07ab8115a10757d88c65`
 **Scope:** read-only source and test inspection of persistent-local-index retrieval and Gate-0 ranking/evaluation. No index, model, source media, or ranking artifact was opened or changed.
 
 ## Findings

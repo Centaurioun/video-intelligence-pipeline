@@ -8,9 +8,9 @@
 
 **Status:** Owner-approved direction for a single long-running, dependency-safe parallel Goal *when paired with the Owner's explicit launch message*. Design is an authorization template, not evidence that any operation has happened.
 
-**Date:** 2026-11-18 (Türkiye)  
-**Repository:** `Centaurioun/video-intelligence-pipeline`  
-**Verified planning anchors:** canonical `main@c40a9336b86b70330fcda317155daa8f6b94dc4a`; PR #299 `57b01d8d13b5892f8f27aa32d17605c11b42f920`; PR #300 `50a92a3f743a14a3c73c07ab8115a10757d88c65` (draft, stacked on #299). These values MUST be reverified before execution.  
+**Date:** 2026-11-18 (Türkiye)
+**Repository:** `Centaurioun/video-intelligence-pipeline`
+**Verified planning anchors:** canonical `main@c40a9336b86b70330fcda317155daa8f6b94dc4a`; PR #299 `57b01d8d13b5892f8f27aa32d17605c11b42f920`; PR #300 `50a92a3f743a14a3c73c07ab8115a10757d88c65` (draft, stacked on #299). These values MUST be reverified before execution.
 **Authority hierarchy:** current Owner authorization > frozen canonical contracts > approved design > executable task plan > lane packet > worker choice. No inherited permission is silently widened.
 
 ## 1. Product problem and evidence limits
