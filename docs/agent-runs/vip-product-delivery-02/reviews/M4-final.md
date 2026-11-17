@@ -1,7 +1,7 @@
 # M4 Final Exact-Head Review
 
-**Disposition:** READY_WITH_NOTES  
-**Base:** `a3b3509378f965ec8e6e6978a99a95506b4428bc`  
+**Disposition:** READY_WITH_NOTES
+**Base:** `a3b3509378f965ec8e6e6978a99a95506b4428bc`
 **Head:** `0e0a438cf382104ac41fa7674119ea824086612a`
 
 ## Strengths
