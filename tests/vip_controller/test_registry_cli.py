@@ -112,6 +112,52 @@ def test_import_git_worktrees_records_unmanaged_paths_without_threads(tmp_path: 
         assert db.execute("SELECT COUNT(*) FROM threads").fetchone()[0] == 0
 
 
+def test_import_git_worktrees_records_real_prunable_entry_as_unknown(tmp_path: Path, capsys) -> None:
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    subprocess.run(["git", "init", "-q", str(repo)], check=True)
+    subprocess.run(["git", "-C", str(repo), "config", "user.name", "Registry Test"], check=True)
+    subprocess.run(["git", "-C", str(repo), "config", "user.email", "registry@example.invalid"], check=True)
+    (repo / "README.md").write_text("synthetic", encoding="utf-8")
+    subprocess.run(["git", "-C", str(repo), "add", "README.md"], check=True)
+    subprocess.run(["git", "-C", str(repo), "commit", "-qm", "initial"], check=True)
+    common = Path(subprocess.check_output(
+        ["git", "-C", str(repo), "rev-parse", "--path-format=absolute", "--git-common-dir"], text=True
+    ).strip())
+    stale = tmp_path / "generated-prunable"
+    subprocess.run(["git", "-C", str(repo), "worktree", "add", "-qb", "stale", str(stale)], check=True)
+    head = subprocess.check_output(["git", "-C", str(stale), "rev-parse", "HEAD"], text=True).strip()
+    branch = subprocess.check_output(["git", "-C", str(stale), "symbolic-ref", "-q", "HEAD"], text=True).strip()
+    import shutil
+    shutil.rmtree(stale)  # generated temporary worktree only
+    listing = subprocess.check_output(["git", "-C", str(repo), "worktree", "list", "--porcelain"], text=True)
+    assert "prunable" in listing
+    registry = open_registry(tmp_path / "registry.sqlite3")
+    registry.bind_repository("repo-1", common, "origin", repo)
+
+    assert main(["import-git-worktrees", "--observed-source", "git.worktree.list",
+                 "--observed-utc", "2026-11-17T10:20:00Z"], registry=registry) == 0
+
+    row = next(item for item in registry.inventory() if item["absolute_canonical_path"] == str(stale))
+    assert row["status"] == "UNKNOWN"
+    assert row["kind"] == "DISCOVERED_UNMANAGED" and row["disposable_registered"] == 0
+    assert row["head_sha"] == head and row["branch_ref"] == branch
+    assert not stale.exists()
+    with registry._connect() as db:
+        assert db.execute("SELECT COUNT(*) FROM threads").fetchone()[0] == 0
+        event_count = db.execute("SELECT COUNT(*) FROM events WHERE event_type='GIT_WORKTREE_OBSERVED'").fetchone()[0]
+    assert main(["import-git-worktrees", "--observed-source", "git.worktree.list",
+                 "--observed-utc", "2026-11-17T10:20:00Z"], registry=registry) == 0
+    with registry._connect() as db:
+        assert db.execute("SELECT COUNT(*) FROM events WHERE event_type='GIT_WORKTREE_OBSERVED'").fetchone()[0] == event_count
+    subprocess.run(["git", "-C", str(repo), "worktree", "add", "-fq", str(stale), "stale"], check=True)
+    assert main(["import-git-worktrees", "--observed-source", "git.worktree.list",
+                 "--observed-utc", "2026-11-17T10:21:00Z"], registry=registry) == 0
+    row = next(item for item in registry.inventory() if item["absolute_canonical_path"] == str(stale))
+    assert row["status"] == "PRESENT"
+    assert row["kind"] == "DISCOVERED_UNMANAGED" and row["disposable_registered"] == 0
+
+
 def test_import_git_worktrees_invalid_last_record_writes_nothing(tmp_path: Path, monkeypatch) -> None:
     repo = tmp_path / "repo"
     repo.mkdir()

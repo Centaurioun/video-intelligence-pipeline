@@ -430,7 +430,7 @@ class Registry:
                             "last_observed_at": observed_utc,
                         })
                     else:
-                        db.execute("UPDATE worktrees SET branch_ref=?,head_sha=?,last_observed_at=? WHERE worktree_id=?",
+                        db.execute("UPDATE worktrees SET branch_ref=?,head_sha=?,status='PRESENT',last_observed_at=? WHERE worktree_id=?",
                                    (branch, head, observed_utc, worktree_id))
                 db.execute("COMMIT")
             except BaseException:
@@ -438,6 +438,61 @@ class Registry:
                     db.execute("ROLLBACK")
                 raise
         return worktree_id
+
+    def observe_git_worktree_batch(self, observations: list[tuple[Path, str | None, str, bool]],
+                                   common_dir: Path, observed_source: str,
+                                   observed_utc: str) -> list[str]:
+        """Apply a fully preflighted Git worktree inventory atomically."""
+        observed_utc, observed_source = _observation_time(observed_utc, observed_source)
+        if self.source_binding is None:
+            raise ValueError("repository source binding is required")
+        common = Path(common_dir).resolve(strict=True)
+        with self._connect() as db:
+            db.execute("BEGIN IMMEDIATE")
+            try:
+                repo = db.execute("SELECT git_common_dir FROM repositories WHERE repo_id=?",
+                                  (self.source_binding,)).fetchone()
+                if repo is None or repo[0] != str(common):
+                    raise ValueError("observed Git common dir does not match repository binding")
+                ids = []
+                for path, branch, head, prunable in observations:
+                    if Path(path).exists() == prunable:
+                        raise ValueError("worktree availability changed after Git preflight")
+                    canonical = Path(path).resolve(strict=not prunable)
+                    prior = db.execute("SELECT * FROM worktrees WHERE absolute_canonical_path=?",
+                                       (str(canonical),)).fetchone()
+                    if prior is not None and (prior["repo_id"] != self.source_binding or
+                                              prior["git_common_dir"] != str(common)):
+                        raise ValueError("worktree path is already bound to another repository")
+                    digest = hashlib.sha256(f"{self.source_binding}\0{common}\0{canonical}".encode()).hexdigest()
+                    worktree_id = prior["worktree_id"] if prior is not None else f"worktree-{digest}"
+                    status = "UNKNOWN" if prunable else "PRESENT"
+                    details = {"path": str(canonical), "git_common_dir": str(common), "branch": branch,
+                               "head_sha": head, "observed_source": observed_source,
+                               "availability": status}
+                    event = self._observation_event("GIT_WORKTREE_OBSERVED", "worktree", worktree_id,
+                                                    observed_utc, details, self.source_binding)
+                    applied = self._record_in_transaction(db, event)
+                    if applied:
+                        if prior is None:
+                            self._upsert_worktree(db, {
+                                "worktree_id": worktree_id, "repo_id": self.source_binding,
+                                "absolute_canonical_path": str(canonical), "git_common_dir": str(common),
+                                "branch_ref": branch, "base_sha": None, "head_sha": head,
+                                "kind": "DISCOVERED_UNMANAGED", "status": status,
+                                "disposable_registered": 0, "creation_run_id": "NOT_OBSERVED",
+                                "last_observed_at": observed_utc,
+                            })
+                        else:
+                            db.execute("UPDATE worktrees SET branch_ref=?,head_sha=?,status=?,last_observed_at=? WHERE worktree_id=?",
+                                       (branch, head, status, observed_utc, worktree_id))
+                    ids.append(worktree_id)
+                db.execute("COMMIT")
+                return ids
+            except BaseException:
+                if db.in_transaction:
+                    db.execute("ROLLBACK")
+                raise
 
     def associate_thread_worktree(self, thread_key: str, worktree_id: str,
                                   observed_source: str, observed_utc: str) -> None:

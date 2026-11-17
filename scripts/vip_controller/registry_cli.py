@@ -149,34 +149,48 @@ def _import_git_worktrees(args: argparse.Namespace, registry: Registry) -> int:
                 records.append(current)
                 current = {}
             continue
-        key, _, value = line.partition(" ")
+        key, separator, value = line.partition(" ")
+        if not separator and key != "detached":
+            raise ValueError("Git returned malformed worktree porcelain")
+        if key in current:
+            raise ValueError("Git returned duplicate worktree porcelain fields")
         if key in {"worktree", "HEAD", "branch"}:
             current[key] = value
         elif key == "detached":
             current["branch"] = None
-    imported = []
+        elif key == "prunable":
+            current["prunable"] = value or "true"
+    prepared: list[tuple[Path, str | None, str, bool]] = []
     for item in records:
         if "worktree" not in item or "HEAD" not in item:
             raise SystemExit("Git returned incomplete worktree metadata")
         path = Path(item["worktree"])
-        if not path.is_absolute() or path.is_symlink():
+        is_prunable = "prunable" in item
+        if not path.is_absolute() or (not is_prunable and path.is_symlink()):
             raise ValueError("worktree path must be absolute and may not be a symlink")
-        canonical = path.resolve(strict=True)
-        facts = subprocess.check_output(
-            ["git", "-C", str(canonical), "rev-parse", "--show-toplevel",
-             "--path-format=absolute", "--git-common-dir", "HEAD"],
-            text=True, stderr=subprocess.DEVNULL,
-        ).splitlines()
-        root, git_common, head = Path(facts[0]).resolve(strict=True), Path(facts[1]).resolve(strict=True), facts[2]
-        try:
-            branch = subprocess.check_output(
-                ["git", "-C", str(canonical), "symbolic-ref", "-q", "HEAD"],
+        canonical = path.resolve(strict=not is_prunable)
+        if is_prunable:
+            head = item["HEAD"]
+            if (path.exists() or len(head) not in (40, 64) or
+                    any(char not in "0123456789abcdef" for char in head.lower())):
+                raise ValueError("malformed prunable worktree metadata")
+            branch = item.get("branch")
+        else:
+            facts = subprocess.check_output(
+                ["git", "-C", str(canonical), "rev-parse", "--show-toplevel",
+                 "--path-format=absolute", "--git-common-dir", "HEAD"],
                 text=True, stderr=subprocess.DEVNULL,
-            ).strip() or None
-        except subprocess.CalledProcessError:
-            branch = None
-        if root != canonical or git_common != common or head != item["HEAD"] or branch != item.get("branch"):
-            raise ValueError("observed Git worktree metadata does not match the path")
+            ).splitlines()
+            root, git_common, head = Path(facts[0]).resolve(strict=True), Path(facts[1]).resolve(strict=True), facts[2]
+            try:
+                branch = subprocess.check_output(
+                    ["git", "-C", str(canonical), "symbolic-ref", "-q", "HEAD"],
+                    text=True, stderr=subprocess.DEVNULL,
+                ).strip() or None
+            except subprocess.CalledProcessError:
+                branch = None
+            if root != canonical or git_common != common or head != item["HEAD"] or branch != item.get("branch"):
+                raise ValueError("observed Git worktree metadata does not match the path")
         with registry._connect() as db:
             bound = db.execute("SELECT git_common_dir FROM repositories WHERE repo_id=?",
                                 (registry.source_binding,)).fetchone()
@@ -186,11 +200,8 @@ def _import_git_worktrees(args: argparse.Namespace, registry: Registry) -> int:
             raise ValueError("observed Git common dir does not match repository binding")
         if prior is not None and (prior["repo_id"] != registry.source_binding or prior["git_common_dir"] != str(common)):
             raise ValueError("worktree path is already bound to another repository")
-    for item in records:
-        imported.append(registry.observe_git_worktree(
-            Path(item["worktree"]), common, item.get("branch"), item["HEAD"],
-            args.observed_source, args.observed_utc,
-        ))
+        prepared.append((canonical, item.get("branch"), item["HEAD"], is_prunable))
+    imported = registry.observe_git_worktree_batch(prepared, common, args.observed_source, args.observed_utc)
     print(json.dumps({"worktrees_observed": len(imported)}, sort_keys=True))
     return 0
 

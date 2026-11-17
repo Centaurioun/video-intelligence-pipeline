@@ -154,6 +154,28 @@ def test_observations_append_events_atomically_and_repeat_idempotently(tmp_path:
         assert db.execute("SELECT archive_state FROM threads WHERE thread_key='worker-1'").fetchone()[0] == "ARCHIVED"
 
 
+def test_git_worktree_batch_records_unavailable_as_unknown_without_reclassification(tmp_path: Path) -> None:
+    registry = open_registry(tmp_path / "registry.sqlite3")
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    subprocess.run(["git", "init", "-q", str(repo)], check=True)
+    common = Path(subprocess.check_output(
+        ["git", "-C", str(repo), "rev-parse", "--path-format=absolute", "--git-common-dir"], text=True
+    ).strip())
+    registry.bind_repository("repo-1", common, "origin", repo)
+    path = tmp_path / "known-protected-path"
+    head = "a" * 40
+    worktree_id = registry.observe_git_worktree_batch(
+        [(path, "refs/heads/protected", head, True)], common, "git.worktree.list", OBSERVED_UTC
+    )[0]
+
+    with registry._connect() as db:
+        db.execute("UPDATE worktrees SET kind='ADMIN',disposable_registered=0,creation_run_id='protected'")
+        row = db.execute("SELECT status,kind,disposable_registered,creation_run_id,head_sha FROM worktrees").fetchone()
+    assert tuple(row) == ("UNKNOWN", "ADMIN", 0, "protected", head)
+    assert registry.inventory()[0]["worktree_id"] == worktree_id
+
+
 def test_thread_observation_source_and_utc_are_stored_separately(tmp_path: Path) -> None:
     registry = open_registry(tmp_path / "registry.sqlite3")
     registry.bind_repository("repo-1", tmp_path / "repo/.git", "origin", tmp_path / "repo")
