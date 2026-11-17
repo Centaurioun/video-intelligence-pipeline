@@ -222,6 +222,27 @@ def test_reconcile_invalid_batch_writes_nothing(tmp_path: Path, rows: dict) -> N
         assert db.execute("SELECT COUNT(*) FROM events").fetchone()[0] == 0
 
 
+def test_reconcile_conflicting_late_key_leaves_database_bytes_unchanged(tmp_path: Path) -> None:
+    registry = open_registry(tmp_path / "registry.sqlite3")
+    registry.bind_repository("repo-1", tmp_path / "repo/.git", "origin", tmp_path / "repo")
+    registry.bind_native_thread("codex:bad-id", "different-native-id", "Existing", None,
+                                "seed", observed_utc=OBSERVED_UTC)
+    before = registry.path.read_bytes()
+    rows = {"threads": [
+        {"id": "good-id", "kind": "codex", "projectId": "repo-1", "status": "idle"},
+        {"id": "bad-id", "kind": "codex", "projectId": "repo-1", "status": "active"},
+    ]}
+
+    with pytest.raises(ValueError, match="another id"):
+        registry.reconcile_observations(rows, observed_source="codex_app.list_threads",
+                                        observed_utc=OBSERVED_UTC)
+
+    assert registry.path.read_bytes() == before
+    with registry._connect() as db:
+        assert db.execute("SELECT COUNT(*) FROM events").fetchone()[0] == 1
+        assert db.execute("SELECT COUNT(*) FROM threads").fetchone()[0] == 1
+
+
 def test_reconcile_preserves_existing_worktree_classification_and_status(tmp_path: Path) -> None:
     registry = open_registry(tmp_path / "registry.sqlite3")
     common = tmp_path / "repo" / ".git"
