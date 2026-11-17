@@ -1,6 +1,6 @@
 import json
-from dataclasses import asdict
-from datetime import datetime, timezone
+import sqlite3
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -44,15 +44,19 @@ def test_removal_fails_closed_without_fresh_owner_evidence(tmp_path: Path, capsy
     with pytest.raises(SystemExit):
         main(["remove", "--approved-plan-id", "plan-1"], registry=registry)
     assert worker.exists()
-    assert "required" in capsys.readouterr().err
+    assert "TRUSTED_OWNER_APPROVAL_PROVIDER_UNAVAILABLE" in capsys.readouterr().err
 
 
 def test_cli_uses_only_h0_pinned_registry(monkeypatch, tmp_path: Path, capsys) -> None:
-    common = tmp_path / "admin" / ".git"
-    common.mkdir(parents=True)
+    admin = tmp_path / "admin"
+    admin.mkdir()
+    subprocess.run(["git", "-C", str(admin), "init", "-q"], check=True)
+    subprocess.run(["git", "-C", str(admin), "remote", "add", "origin",
+                    "https://example.invalid/registry.git"], check=True)
+    common = admin / ".git"
     registry_path = common / "vip-local" / "registry.sqlite3"
     registry = open_registry(registry_path)
-    registry.bind_repository("repo-1", common, "origin", common.parent)
+    registry.bind_repository("repo-1", common, "https://example.invalid/registry.git", admin)
     monkeypatch.setenv("VIP_CONTROL_GIT_COMMON_DIR", str(common))
     monkeypatch.setenv("VIP_CONTROL_REGISTRY_PATH", str(registry_path))
 
@@ -110,46 +114,60 @@ def test_plan_remove_cli_never_removes_paths(tmp_path: Path, capsys) -> None:
     assert worker.exists()
 
 
-def test_owner_removal_approval_command_is_distinct_from_planning(tmp_path: Path) -> None:
+def test_remove_cli_is_disabled_without_a_trusted_owner_provider(tmp_path: Path, capsys) -> None:
     registry = open_registry(tmp_path / "registry.sqlite3")
-    common = tmp_path / "admin" / ".git"
-    common.mkdir(parents=True)
-    registry.bind_repository("repo-1", common, "origin", common.parent)
-    worker = tmp_path / "worker"
-    worker.mkdir()
-    registry.bind_worktree("thread-1", worker, common, "worker", "base", "head", True,
-                           observed_utc="2026-11-17T00:00:00Z", creation_run_id="run-1")
-    with registry._connect() as db:
-        db.execute("UPDATE worktrees SET status='COMPLETED'")
-    registry.plan_remove_completed("plan-1", "2026-11-17T00:00:00Z")
 
-    worktree_id = registry.inventory()[0]["worktree_id"]
-    assert main(["approve-remove", "--plan-id", "plan-1", "--worktree-id", worktree_id,
-                 "--owner-instruction-ref", "owner-command-1", "--observed-utc",
-                 "2026-11-17T00:01:00Z"], registry=registry) == 0
+    with pytest.raises(SystemExit):
+        main(["remove", "--approved-plan-id", "plan-1"], registry=registry)
+
+    assert "TRUSTED_OWNER_APPROVAL_PROVIDER_UNAVAILABLE" in capsys.readouterr().err
+
+
+def test_approve_remove_command_is_not_exposed(tmp_path: Path) -> None:
+    registry = open_registry(tmp_path / "registry.sqlite3")
+
+    with pytest.raises(SystemExit):
+        main(["approve-remove", "--plan-id", "plan-1", "--worktree-id", "w1",
+              "--owner-instruction-ref", "arbitrary-string", "--observed-utc", "2026-11-17T00:00:00Z"],
+             registry=registry)
 
     with registry._connect() as db:
-        event = db.execute("SELECT event_type,details_json FROM events WHERE event_type='WORKTREE_REMOVAL_APPROVAL'").fetchone()
-    assert event is not None
-    assert '"owner_instruction_ref":"owner-command-1"' in event[1]
-    assert worker.exists()
+        assert db.execute("SELECT COUNT(*) FROM events WHERE event_type='WORKTREE_REMOVAL_APPROVAL'").fetchone()[0] == 0
+
+
+def test_cli_refuses_origin_mismatch_before_schema_migration(monkeypatch, tmp_path: Path, capsys) -> None:
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    subprocess.run(["git", "-C", str(repo), "init", "-q"], check=True)
+    subprocess.run(["git", "-C", str(repo), "remote", "add", "origin", "https://example.invalid/actual.git"], check=True)
+    common = repo / ".git"
+    registry_path = common / "vip-local" / "registry.sqlite3"
+    registry = open_registry(registry_path)
+    registry.bind_repository("repo-1", common, "https://example.invalid/wrong.git", repo)
+    with registry._connect() as db:
+        db.execute("PRAGMA user_version=2")
+    monkeypatch.setenv("VIP_CONTROL_GIT_COMMON_DIR", str(common))
+    monkeypatch.setenv("VIP_CONTROL_REGISTRY_PATH", str(registry_path))
+
+    with pytest.raises(SystemExit):
+        main(["inventory"])
+
+    assert "repository/origin binding" in capsys.readouterr().err
+    with sqlite3.connect(registry_path) as db:
+        assert db.execute("PRAGMA user_version").fetchone()[0] == 2
 
 
 def test_remove_cli_preserves_candidate_without_approval(tmp_path: Path) -> None:
-    from tests.vip_controller.test_local_registry import _approved_synthetic_worktree
-
-    registry, candidate, managed_root, _, evidence = _approved_synthetic_worktree(tmp_path)
-    with registry._connect() as db:
-        db.execute("DELETE FROM events WHERE event_type='WORKTREE_REMOVAL_APPROVAL'")
-    observed = datetime.now(timezone.utc).isoformat()
-    proof = tmp_path / "proof.json"
-    evidence_json = {key: str(value) if isinstance(value, Path) else value
-                     for key, value in asdict(evidence).items()}
-    proof.write_text(json.dumps({"observed_utc": observed, "evidence": evidence_json}), encoding="utf-8")
+    registry = open_registry(tmp_path / "registry.sqlite3")
+    worker = tmp_path / "worker"
+    worker.mkdir()
+    common = tmp_path / "repo" / ".git"
+    common.mkdir(parents=True)
+    registry.bind_repository("repo-1", common, "origin", common.parent)
+    registry.bind_worktree("thread-1", worker, common, "worker", "base", "head", False,
+                           observed_utc="2026-11-17T00:00:00Z")
 
     with pytest.raises(SystemExit):
-        main(["remove", "--approved-plan-id", "plan-1", "--worktree-id", registry.inventory()[0]["worktree_id"],
-              "--owner-instruction-ref", "synthetic-owner-instruction", "--managed-root", str(managed_root),
-              "--evidence-json", str(proof)], registry=registry)
+        main(["remove", "--approved-plan-id", "plan-1"], registry=registry)
 
-    assert candidate.exists()
+    assert worker.exists()

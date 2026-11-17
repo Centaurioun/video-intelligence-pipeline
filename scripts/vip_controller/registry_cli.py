@@ -5,8 +5,8 @@ from __future__ import annotations
 import argparse
 import json
 import os
-from datetime import datetime, timezone
 from pathlib import Path
+import subprocess
 from typing import Sequence
 
 from .local_registry import Registry, open_registry, resolve_registry_path
@@ -60,19 +60,11 @@ def main(argv: Sequence[str] | None = None, *, registry: Registry | None = None)
     plan.add_argument("--completed", action="store_true", required=True)
     plan.add_argument("--plan-id", required=True)
     plan.add_argument("--observed-utc", required=True)
-    approval = commands.add_parser("approve-remove",
-                                   help="H0-only: record a separate explicit Owner instruction for one candidate")
-    approval.add_argument("--plan-id", required=True)
-    approval.add_argument("--worktree-id", required=True)
-    approval.add_argument("--owner-instruction-ref", required=True)
-    approval.add_argument("--observed-utc", required=True)
     removal = commands.add_parser("remove")
     removal.add_argument("--approved-plan-id", required=True)
-    removal.add_argument("--worktree-id", required=True)
-    removal.add_argument("--owner-instruction-ref", required=True)
-    removal.add_argument("--managed-root", type=Path, required=True)
-    removal.add_argument("--evidence-json", type=Path, required=True)
     args = parser.parse_args(argv)
+    if args.command == "remove":
+        parser.error("TRUSTED_OWNER_APPROVAL_PROVIDER_UNAVAILABLE: removal is disabled; plan-remove is read-only")
     if registry is None:
         path = os.environ.get("VIP_CONTROL_REGISTRY_PATH")
         common_dir = os.environ.get("VIP_CONTROL_GIT_COMMON_DIR")
@@ -80,10 +72,17 @@ def main(argv: Sequence[str] | None = None, *, registry: Registry | None = None)
             parser.error("H0 must supply VIP_CONTROL_REGISTRY_PATH and VIP_CONTROL_GIT_COMMON_DIR")
         try:
             pinned = resolve_registry_path(Path(common_dir), configured_path=Path(path))
+            common = Path(common_dir).resolve(strict=True)
+            origin_url = subprocess.check_output(
+                ["git", "-C", str(common.parent), "remote", "get-url", "origin"],
+                text=True, stderr=subprocess.DEVNULL,
+            ).strip()
+            if not Registry.existing_binding_matches(pinned, common, origin_url):
+                parser.error("registry repository/origin binding does not match H0 checkout")
             registry = open_registry(pinned)
-            if not registry.bind_existing_repository(Path(common_dir)):
-                parser.error("registry is not bound to the configured H0 admin checkout")
-        except (OSError, ValueError) as exc:
+            if not registry.bind_existing_repository(common, origin_url):
+                parser.error("registry repository/origin binding does not match H0 checkout")
+        except (OSError, ValueError, subprocess.CalledProcessError) as exc:
             parser.error(str(exc))
     if args.command in {"inventory", "list"}:
         rows = registry.inventory(args.status if args.command == "list" else None)
@@ -116,29 +115,6 @@ def main(argv: Sequence[str] | None = None, *, registry: Registry | None = None)
     if args.command == "plan-remove":
         plan_rows = registry.plan_remove_completed(args.plan_id, args.observed_utc)
         print(json.dumps({"plan_id": args.plan_id, "candidates": plan_rows}, sort_keys=True))
-        return 0
-    if args.command == "approve-remove":
-        print(registry.approve_removal(args.plan_id, args.worktree_id,
-                                       args.owner_instruction_ref, args.observed_utc))
-        return 0
-    if args.command == "remove":
-        from .worktree_lifecycle import RemovalEvidence
-
-        try:
-            payload = json.loads(args.evidence_json.read_text(encoding="utf-8"))
-            evidence_data = dict(payload["evidence"])
-            for field in ("registered_path", "authorized_path"):
-                if evidence_data.get(field) is not None:
-                    evidence_data[field] = Path(evidence_data[field])
-            evidence = RemovalEvidence(**evidence_data)
-            result = registry.remove_approved_worktree(
-                args.approved_plan_id, args.worktree_id, args.owner_instruction_ref,
-                args.managed_root, evidence, payload["observed_utc"],
-                now_utc=datetime.now(timezone.utc).isoformat(),
-            )
-        except (OSError, KeyError, TypeError, ValueError, PermissionError) as exc:
-            parser.error("candidate preserved: " + str(exc))
-        print(json.dumps(result, sort_keys=True))
         return 0
     return 0
 
