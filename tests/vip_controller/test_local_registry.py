@@ -322,6 +322,70 @@ def test_native_thread_identity_cannot_be_replaced(tmp_path: Path) -> None:
                                     observed_utc=OBSERVED_UTC)
 
 
+def test_v3_schema_with_unrelated_columns_is_rejected_without_mutation(tmp_path: Path) -> None:
+    path = tmp_path / "registry.sqlite3"
+    with sqlite3.connect(path) as db:
+        for table in ("repositories", "controllers", "threads", "worktrees", "tasks", "events", "admin_leases"):
+            db.execute(f"CREATE TABLE {table}(unrelated TEXT)")
+        db.execute("PRAGMA user_version=3")
+    before = path.read_bytes()
+
+    with pytest.raises(RuntimeError, match="missing required columns"):
+        open_registry(path)
+
+    assert path.read_bytes() == before
+
+
+def test_v3_schema_requires_the_provisional_thread_uniqueness_constraint(tmp_path: Path) -> None:
+    path = tmp_path / "registry.sqlite3"
+    open_registry(path)
+    with sqlite3.connect(path) as db:
+        db.execute("DROP INDEX idx_threads_provisional_client_key")
+
+    with pytest.raises(RuntimeError, match="missing a unique constraint on threads.provisional_client_key"):
+        open_registry(path)
+
+
+def test_v3_schema_rejects_a_wrong_required_column_type(tmp_path: Path) -> None:
+    path = tmp_path / "registry.sqlite3"
+    open_registry(path)
+    with sqlite3.connect(path) as db:
+        db.execute("ALTER TABLE tasks RENAME TO prior_tasks")
+        db.execute("""CREATE TABLE tasks(
+            task_id INTEGER PRIMARY KEY, controller_id TEXT NOT NULL, worker_thread_key TEXT,
+            worktree_id TEXT, owned_paths_fingerprint TEXT NOT NULL, status TEXT NOT NULL,
+            candidate_sha TEXT, pr_url TEXT, last_observed_at TEXT NOT NULL)""")
+    before = path.read_bytes()
+
+    with pytest.raises(RuntimeError, match="invalid column types in tasks: task_id"):
+        open_registry(path)
+
+    assert path.read_bytes() == before
+
+
+def test_failed_v1_migration_rolls_back_all_schema_changes(tmp_path: Path) -> None:
+    path = tmp_path / "registry.sqlite3"
+    with sqlite3.connect(path) as db:
+        db.executescript("""
+            CREATE TABLE repositories(repo_id TEXT PRIMARY KEY, git_common_dir TEXT NOT NULL,
+                origin_url TEXT NOT NULL, canonical_admin_checkout TEXT NOT NULL, observed_at TEXT NOT NULL);
+            CREATE TABLE events(event_id TEXT PRIMARY KEY, event_type TEXT NOT NULL, object_type TEXT NOT NULL,
+                object_key TEXT NOT NULL, observed_utc TEXT NOT NULL, recorder TEXT NOT NULL,
+                evidence_kind TEXT NOT NULL, details_json TEXT NOT NULL);
+            CREATE TABLE threads(thread_key TEXT PRIMARY KEY);
+            CREATE TABLE worktrees(worktree_id TEXT PRIMARY KEY);
+            PRAGMA user_version=1;
+        """)
+
+    with pytest.raises(sqlite3.OperationalError, match="no such column: provisional_client_key"):
+        open_registry(path)
+
+    with sqlite3.connect(path) as db:
+        assert db.execute("PRAGMA user_version").fetchone() == (1,)
+        assert "source_binding" not in {row[1] for row in db.execute("PRAGMA table_info(events)")}
+        assert "worktree_id" not in {row[1] for row in db.execute("PRAGMA table_info(threads)")}
+
+
 def test_threads_sharing_a_checkout_share_one_worktree_record(tmp_path: Path) -> None:
     registry = open_registry(tmp_path / "registry.sqlite3")
     common = tmp_path / "admin" / ".git"

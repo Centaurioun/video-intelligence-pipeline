@@ -604,29 +604,87 @@ def _create_initial_schema(db: sqlite3.Connection) -> None:
 
 
 def _migrate_schema_to_v3(db: sqlite3.Connection) -> None:
-    event_columns = {row[1] for row in db.execute("PRAGMA table_info(events)")}
-    if not event_columns:
-        raise RuntimeError("registry is missing its events table")
-    if "source_binding" not in event_columns:
-        db.execute("ALTER TABLE events ADD COLUMN source_binding TEXT REFERENCES repositories(repo_id)")
-    thread_columns = {row[1] for row in db.execute("PRAGMA table_info(threads)")}
-    if not thread_columns:
-        raise RuntimeError("registry is missing its threads table")
-    if "worktree_id" not in thread_columns:
-        db.execute("ALTER TABLE threads ADD COLUMN worktree_id TEXT REFERENCES worktrees(worktree_id)")
-    db.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_threads_provisional_client_key ON threads(provisional_client_key) WHERE provisional_client_key IS NOT NULL")
-    db.execute("CREATE TABLE IF NOT EXISTS controllers (controller_id TEXT PRIMARY KEY, role TEXT NOT NULL, status TEXT NOT NULL, started_at TEXT NOT NULL, last_seen_at TEXT NOT NULL, run_id TEXT NOT NULL)")
-    db.execute("CREATE TABLE IF NOT EXISTS tasks (task_id TEXT PRIMARY KEY, controller_id TEXT NOT NULL, worker_thread_key TEXT, worktree_id TEXT, owned_paths_fingerprint TEXT NOT NULL, status TEXT NOT NULL, candidate_sha TEXT, pr_url TEXT, last_observed_at TEXT NOT NULL)")
-    db.execute("CREATE TABLE IF NOT EXISTS admin_leases (lease_id TEXT PRIMARY KEY, resource TEXT NOT NULL, owner_id TEXT NOT NULL, acquired_utc TEXT NOT NULL, expires_utc TEXT NOT NULL, fencing_token INTEGER NOT NULL)")
-    db.execute("PRAGMA user_version=3")
+    db.execute("BEGIN IMMEDIATE")
+    try:
+        event_columns = {row[1] for row in db.execute("PRAGMA table_info(events)")}
+        if not event_columns:
+            raise RuntimeError("registry is missing its events table")
+        if "source_binding" not in event_columns:
+            db.execute("ALTER TABLE events ADD COLUMN source_binding TEXT REFERENCES repositories(repo_id)")
+        thread_columns = {row[1] for row in db.execute("PRAGMA table_info(threads)")}
+        if not thread_columns:
+            raise RuntimeError("registry is missing its threads table")
+        if "worktree_id" not in thread_columns:
+            db.execute("ALTER TABLE threads ADD COLUMN worktree_id TEXT REFERENCES worktrees(worktree_id)")
+        db.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_threads_provisional_client_key ON threads(provisional_client_key) WHERE provisional_client_key IS NOT NULL")
+        db.execute("CREATE TABLE IF NOT EXISTS controllers (controller_id TEXT PRIMARY KEY, role TEXT NOT NULL, status TEXT NOT NULL, started_at TEXT NOT NULL, last_seen_at TEXT NOT NULL, run_id TEXT NOT NULL)")
+        db.execute("CREATE TABLE IF NOT EXISTS tasks (task_id TEXT PRIMARY KEY, controller_id TEXT NOT NULL, worker_thread_key TEXT, worktree_id TEXT, owned_paths_fingerprint TEXT NOT NULL, status TEXT NOT NULL, candidate_sha TEXT, pr_url TEXT, last_observed_at TEXT NOT NULL)")
+        db.execute("CREATE TABLE IF NOT EXISTS admin_leases (lease_id TEXT PRIMARY KEY, resource TEXT NOT NULL, owner_id TEXT NOT NULL, acquired_utc TEXT NOT NULL, expires_utc TEXT NOT NULL, fencing_token INTEGER NOT NULL)")
+        _validate_v3_schema(db)
+        db.execute("PRAGMA user_version=3")
+        db.execute("COMMIT")
+    except BaseException:
+        if db.in_transaction:
+            db.execute("ROLLBACK")
+        raise
 
 
 def _validate_v3_schema(db: sqlite3.Connection) -> None:
-    required = ("repositories", "controllers", "threads", "worktrees", "tasks", "events", "admin_leases")
-    for table in required:
-        exists = db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", (table,)).fetchone()
-        if not exists:
+    for table, required in _V3_COLUMNS.items():
+        columns = {row[1]: row for row in db.execute(f"PRAGMA table_info({table})")}
+        if not columns:
             raise RuntimeError(f"version 3 registry is missing {table} table")
+        missing = set(required) - set(columns)
+        if missing:
+            raise RuntimeError(f"version 3 registry is missing required columns in {table}: {', '.join(sorted(missing))}")
+        invalid_types = [name for name, kind in required.items() if columns[name][2].upper() != kind]
+        if invalid_types:
+            raise RuntimeError(f"version 3 registry has invalid column types in {table}: {', '.join(sorted(invalid_types))}")
+        primary_key = tuple(row[1] for row in sorted(columns.values(), key=lambda row: row[5]) if row[5])
+        if primary_key != _V3_PRIMARY_KEYS[table]:
+            raise RuntimeError(f"version 3 registry has an invalid primary key in {table}")
+    for table, column in _V3_UNIQUE_COLUMNS:
+        if not _has_unique_column(db, table, column):
+            raise RuntimeError(f"version 3 registry is missing a unique constraint on {table}.{column}")
+
+
+_V3_COLUMNS = {
+    "repositories": {"repo_id": "TEXT", "git_common_dir": "TEXT", "origin_url": "TEXT",
+                     "canonical_admin_checkout": "TEXT", "observed_at": "TEXT"},
+    "controllers": {"controller_id": "TEXT", "role": "TEXT", "status": "TEXT",
+                    "started_at": "TEXT", "last_seen_at": "TEXT", "run_id": "TEXT"},
+    "threads": {"thread_key": "TEXT", "native_thread_id": "TEXT", "provisional_client_key": "TEXT",
+                "actual_title": "TEXT", "host_kind": "TEXT",
+                "activity_state": "TEXT", "archive_state": "TEXT", "archive_evidence": "TEXT",
+                "last_observed_at": "TEXT", "worktree_id": "TEXT"},
+    "worktrees": {"worktree_id": "TEXT", "repo_id": "TEXT", "absolute_canonical_path": "TEXT",
+                 "git_common_dir": "TEXT", "branch_ref": "TEXT", "base_sha": "TEXT", "head_sha": "TEXT",
+                 "kind": "TEXT", "status": "TEXT", "creation_run_id": "TEXT",
+                 "disposable_registered": "INTEGER", "retention_reason": "TEXT", "last_observed_at": "TEXT"},
+    "tasks": {"task_id": "TEXT", "controller_id": "TEXT", "worker_thread_key": "TEXT", "worktree_id": "TEXT",
+             "owned_paths_fingerprint": "TEXT", "status": "TEXT", "candidate_sha": "TEXT", "pr_url": "TEXT",
+             "last_observed_at": "TEXT"},
+    "events": {"event_id": "TEXT", "event_type": "TEXT", "object_type": "TEXT", "object_key": "TEXT",
+              "observed_utc": "TEXT", "recorder": "TEXT", "evidence_kind": "TEXT", "details_json": "TEXT",
+              "source_binding": "TEXT"},
+    "admin_leases": {"lease_id": "TEXT", "resource": "TEXT", "owner_id": "TEXT", "acquired_utc": "TEXT",
+                    "expires_utc": "TEXT", "fencing_token": "INTEGER"},
+}
+_V3_UNIQUE_COLUMNS = (("threads", "native_thread_id"), ("threads", "provisional_client_key"),
+                      ("worktrees", "absolute_canonical_path"))
+_V3_PRIMARY_KEYS = {"repositories": ("repo_id",), "controllers": ("controller_id",),
+                    "threads": ("thread_key",), "worktrees": ("worktree_id",),
+                    "tasks": ("task_id",), "events": ("event_id",), "admin_leases": ("lease_id",)}
+
+
+def _has_unique_column(db: sqlite3.Connection, table: str, column: str) -> bool:
+    for index in db.execute(f"PRAGMA index_list({table})"):
+        if index[2]:
+            name = '"' + index[1].replace('"', '""') + '"'
+            indexed = tuple(row[2] for row in db.execute(f"PRAGMA index_info({name})"))
+            if indexed == (column,):
+                return True
+    return False
 
 
 def _cleanup_failed_initialization(db: sqlite3.Connection, path: Path, *, existed: bool) -> None:
