@@ -34,6 +34,8 @@ PYTHONPATH=src:experiments python -m pytest -q \
 
 This generates three local clips under two temporary roots, selects and binds them to a synthetic manifest, indexes with the fake embedder, then runs `query-multi` in two fresh processes. The checked JSON includes `generation_id` and `candidates` attributed by `revision_id`, source digest, integer `source_sample_pts`, positive `source_timebase_den`, and `candidate_type=POINT`. Repeating the query must produce identical JSON. A changed manifest revision is refused with `MULTI_SOURCE_MANIFEST_IDENTITY_MISMATCH`.
 
+An older multi-source generation without a committed manifest binding is refused with `MULTI_SOURCE_INDEX_BINDING_MISSING`. For this synthetic recipe, create a fresh fixture generation and run `index-multi` once with the complete current manifest before querying; do not hand-edit the binding. A changed-revision refusal requires refreshing the manifest and reindexing the generated fixture.
+
 ```bash
 PYTHONPATH=src python -m pytest -q \
   tests/gate0/integration/test_synthetic_end_to_end.py
