@@ -19,6 +19,11 @@ measurements, test results, security findings, or authorization to edit code.
   PR #297 at exact head `4b566c3e80953d22ea8c79d7256abc714f3d2bca`. It reports
   three files and the gates that failed; the full CodeScene result JSON was not
   available through the connected account.
+- `snapshots/8463065-ffbacddf.json` records the next GitHub check-run summary
+  for PR #297 at exact head `ffbacddf139bac1d937c4848edaf7a45d23be079`. It
+  reports the same three files, scores, and rule groups as analysis 8462917;
+  this repeated evidence does not create duplicate triage findings. The full
+  CodeScene result JSON was not available through the connected account.
 - `backlog.json` is a triage view, not score history. Snapshot files remain
   unchanged; Git history records backlog decisions.
 
@@ -59,5 +64,9 @@ adapter does not authenticate a caller or persist scheduler state.
 - PR #297 analysis 8462917 is a three-file PR delta at a later exact head. Its
   project, configuration, and baseline identities are `NOT_OBSERVED`; the
   reported Code Health values are not a trend comparison with analysis 8461996.
+- PR #297 analysis 8463065 is a three-file delta at a later exact head with the
+  same reported files, scores, and rule groups as 8462917. Its project,
+  configuration, and baseline identities are `NOT_OBSERVED`; it repeats that
+  evidence and does not establish a score trend or a new defect.
 - No runtime profile, test-coverage measurement, current path ownership, or
   product-impact assessment is included.
