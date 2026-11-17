@@ -1,0 +1,46 @@
+{
+  "schema_version": 1,
+  "portfolio_id": "VIP",
+  "goal_id": "VIP/MASTER-GOAL/2",
+  "lane_id": "H0-DISPOSITION-HOOKS-01",
+  "disposition": "ACCEPTED_FOR_INTEGRATION",
+  "candidate": {
+    "base_sha": "b76542f3f192daec789a4d97dd9b6507526b07cb",
+    "build_lane_head": "89d822c176e94a1d9a191595a1b916a879335153",
+    "pre_disposition_head": "3d23a185abb91aed60ad45ec38d99cda7a288502",
+    "branch": "codex/vip-master-goal-2-combined"
+  },
+  "review": {
+    "initial_exact_head": "bab17835824beaea71612f73241743ed31d65978",
+    "initial_disposition": "NEEDS_WORK",
+    "initial_memo": "VERIFY-HOOKS-01.json",
+    "repair_exact_head": "89d822c176e94a1d9a191595a1b916a879335153",
+    "repair_disposition": "READY",
+    "repair_memo": "VERIFY-HOOKS-REPAIR-01.json",
+    "repair_review_commit": "9fa41cd8452b5633c75a6f684af5b9e9a9aff463"
+  },
+  "parent_verification": {
+    "status": "PENDING_INTEGRATED_HEAD_VERIFICATION",
+    "required": [
+      "focused hook tests",
+      "full tests/vip_controller suite",
+      "workspace feature-worktree verifier",
+      "secret audit",
+      "trail check",
+      "non-force execution-branch push and PR check reconciliation"
+    ]
+  },
+  "local_runtime": {
+    "registry_path": "<canonical Git common directory>/vip-local/registry.sqlite3",
+    "database_pin": "NOT_CONFIGURED",
+    "project_hook_activation": "NOT_VERIFIED",
+    "ui_access": "CODEX_APP_ACCESS_DENIED_TO_COMPUTER_USE_TOOL",
+    "worktree_removal": "NONE"
+  },
+  "limitations": [
+    "SessionEnd records idle only; it does not establish process termination or archival.",
+    "Subagent and archive lifecycle observations require history reconciliation.",
+    "A missing app-server title or missed hook requires history reconciliation.",
+    "No actual project hook activation or Mac registry write has been observed."
+  ]
+}
