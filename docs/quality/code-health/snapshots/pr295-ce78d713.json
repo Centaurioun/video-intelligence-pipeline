@@ -1,0 +1,68 @@
+{
+  "schema_version": "vip-code-health-snapshot.v1",
+  "repo": "Centaurioun/video-intelligence-pipeline",
+  "analysis_id": "8460374",
+  "scan_kind": "PULL_REQUEST_DELTA",
+  "pr_number": 295,
+  "scanned_branch": "codex/vip-controller-pilot-20261117",
+  "scanned_commit": "ce78d7137223a089ae08cd8d6087175f5e981c70",
+  "scanned_at_utc": "NOT_OBSERVED",
+  "source_url": "https://codescene.io/projects/86915/delta/results/8460374",
+  "source_check": "CodeScene Code Health Review (main)",
+  "check_conclusion": "FAILURE",
+  "provenance": "INDEPENDENTLY_READ_GITHUB_CHECK_RUN",
+  "comparison_scope": "NEW_CODE_DELTA_4_FILES",
+  "limitations": [
+    "PR delta, not a comparable full repository scan",
+    "Code Health score does not establish a measured runtime defect",
+    "Some findings overlap and count cannot be inferred by distinct biomarker names",
+    "No independent final review of the exact post-repair candidate reported"
+  ],
+  "files": [
+    {
+      "repo_path": "scripts/vip_controller/scheduling_state.py",
+      "code_health_display": 5.77,
+      "score_source": "CODE_SCENE_GITHUB_PR_CHECK",
+      "code_health_scale": "1.0-10.0",
+      "biomarkers": [
+        "Bumpy Road Ahead",
+        "Deep, Nested Complexity",
+        "Complex Conditional",
+        "Complex Method"
+      ]
+    },
+    {
+      "repo_path": "scripts/vip_controller/worktree_lifecycle.py",
+      "code_health_display": 7.68,
+      "score_source": "CODE_SCENE_GITHUB_PR_CHECK",
+      "code_health_scale": "1.0-10.0",
+      "biomarkers": [
+        "Bumpy Road Ahead",
+        "Complex Conditional",
+        "Complex Method",
+        "Overall Code Complexity",
+        "Large Method"
+      ]
+    },
+    {
+      "repo_path": "scripts/vip_controller/protocol.py",
+      "code_health_display": 8.19,
+      "score_source": "CODE_SCENE_GITHUB_PR_CHECK",
+      "code_health_scale": "1.0-10.0",
+      "biomarkers": [
+        "Bumpy Road Ahead",
+        "Complex Conditional",
+        "Complex Method"
+      ]
+    },
+    {
+      "repo_path": "tests/vip_controller/test_scheduling_state.py",
+      "code_health_display": 9.69,
+      "score_source": "CODE_SCENE_GITHUB_PR_CHECK",
+      "code_health_scale": "1.0-10.0",
+      "biomarkers": [
+        "Excess Number of Function Arguments"
+      ]
+    }
+  ]
+}
