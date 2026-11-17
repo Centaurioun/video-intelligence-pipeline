@@ -42,8 +42,18 @@ def evaluate(queries, rankings, judgments, *, query_digest, generation_digest):
             result[qid] = {"population": "unjudged", "metrics": None}
             continue
         relevant = {r["candidate_id"] for r in judged if r["grade"] > 0}
+        complete = query_rows[qid].get("judged_pool_complete") is True and all(row["judged"] for row in pool.values())
         if not relevant:
-            result[qid] = {"population": "no_positive", "metrics": None}
+            if query_rows[qid].get("has_positive") is False and complete:
+                result[qid] = {"population": "no_positive", "metrics": None, "judged_pool_complete": True}
+                continue
+            result[qid] = {
+                "population": "not_found_in_ranked_pool",
+                "metrics": {"P@1": 0.0, "P@5": 0.0, "P@10": 0.0,
+                            "first_relevant_rank": None, "RR": 0.0,
+                            "nDCG@10": 0.0, "recall": None},
+                "judged_pool_complete": complete,
+            }
             continue
         grades = {r["candidate_id"]: r["grade"] for r in judged}
         relevant_ranks = [i for i, r in enumerate(ranked, 1) if r["candidate_id"] in relevant]
@@ -58,7 +68,6 @@ def evaluate(queries, rankings, judgments, *, query_digest, generation_digest):
         ideal = sorted((r["grade"] for r in judged), reverse=True)[:10]
         idcg = sum((2 ** grade - 1) / math.log2(i + 1) for i, grade in enumerate(ideal, 1))
         metrics["nDCG@10"] = dcg / idcg
-        complete = query_rows[qid].get("judged_pool_complete") is True and all(row["judged"] for row in pool.values())
         metrics["recall"] = (sum(candidate in {r["candidate_id"] for r in ranked} for candidate in relevant) / len(relevant)
                               if complete else None)
         result[qid] = {"population": "positive", "metrics": metrics, "judged_pool_complete": complete}

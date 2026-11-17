@@ -46,6 +46,23 @@ def test_no_positive_unjudged_and_incomplete_pool_populations():
     unjudged = evaluate([{"query_id": "q"}], [], [], query_digest=Q, generation_digest=G)
     assert unjudged["q"]["population"] == "unjudged"
     zero = {"query_id": "q", "candidate_id": "c", "grade": 0, "judged": True, "query_digest": Q, "generation_digest": G}
-    no_positive = evaluate([{"query_id": "q"}], [], [zero], query_digest=Q, generation_digest=G)
+    no_positive = evaluate([{"query_id": "q", "has_positive": False,
+                             "judged_pool_complete": True}], [], [zero],
+                           query_digest=Q, generation_digest=G)
     assert no_positive["q"]["population"] == "no_positive"
     assert run(complete=False)["q1"]["metrics"]["recall"] is None
+
+
+def test_incomplete_top_k_without_positive_is_not_a_no_positive_query():
+    ranking = [{"query_id": "q", "candidate_id": "c", "rank": 1,
+                "query_digest": Q, "generation_digest": G}]
+    judgment = {"query_id": "q", "candidate_id": "c", "grade": 0,
+                "judged": True, "query_digest": Q, "generation_digest": G}
+    result = evaluate([{"query_id": "q", "has_positive": True,
+                        "judged_pool_complete": False}], ranking, [judgment],
+                      query_digest=Q, generation_digest=G)["q"]
+    assert result["population"] == "not_found_in_ranked_pool"
+    assert result["metrics"]["P@1"] == 0
+    assert result["metrics"]["RR"] == 0
+    assert result["metrics"]["nDCG@10"] == 0
+    assert result["metrics"]["recall"] is None
