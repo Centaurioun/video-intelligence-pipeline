@@ -19,18 +19,28 @@ ORIGIN_URLS = {
     "git@github.com:Centaurioun/video-intelligence-pipeline.git",
 }
 HOOK_PIN_NAME = "codex-hook-config.json"
-APP_SERVER_TIMEOUT_SECONDS = 0.75
-GIT_TIMEOUT_SECONDS = 0.5
+HOOK_DEADLINE_SECONDS = 2.4
+APP_SERVER_REQUEST_SECONDS = 0.25
+GIT_TIMEOUT_SECONDS = 0.2
+SQLITE_TIMEOUT_SECONDS = 0.15
+DATABASE_RESERVE_SECONDS = 0.6
 
 
-def _git(cwd: Path, *args: str) -> str:
+def _remaining(deadline: float, reserve: float = 0.0) -> float:
+    remaining = deadline - time.monotonic() - reserve
+    if remaining <= 0:
+        raise TimeoutError("Codex registry hook deadline elapsed")
+    return remaining
+
+
+def _git(cwd: Path, *args: str, deadline: float) -> str:
     return subprocess.check_output(
         ["git", "-C", str(cwd), *args], text=True, stderr=subprocess.DEVNULL,
-        timeout=GIT_TIMEOUT_SECONDS,
+        timeout=min(GIT_TIMEOUT_SECONDS, _remaining(deadline, DATABASE_RESERVE_SECONDS)),
     ).strip()
 
 
-def _read_app_server_thread(session_id: str) -> dict[str, Any] | None:
+def _read_app_server_thread(session_id: str, deadline: float) -> dict[str, Any] | None:
     process = subprocess.Popen(
         ["codex", "app-server", "--stdio"], stdin=subprocess.PIPE,
         stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, bufsize=0,
@@ -44,9 +54,12 @@ def _read_app_server_thread(session_id: str) -> dict[str, Any] | None:
     def request(method: str, params: dict[str, Any], response_id: int) -> dict[str, Any]:
         process.stdin.write((json.dumps({"id": response_id, "method": method, "params": params}) + "\n").encode())
         process.stdin.flush()
-        deadline = time.monotonic() + APP_SERVER_TIMEOUT_SECONDS
-        while time.monotonic() < deadline:
-            ready = selector.select(max(0, deadline - time.monotonic()))
+        request_deadline = min(
+            deadline - DATABASE_RESERVE_SECONDS,
+            time.monotonic() + APP_SERVER_REQUEST_SECONDS,
+        )
+        while time.monotonic() < request_deadline:
+            ready = selector.select(max(0, request_deadline - time.monotonic()))
             if not ready:
                 break
             chunk = os.read(process.stdout.fileno(), 4096)
@@ -86,7 +99,7 @@ def _read_app_server_thread(session_id: str) -> dict[str, Any] | None:
         if process.poll() is None:
             process.terminate()
             try:
-                process.wait(timeout=0.2)
+                process.wait(timeout=min(0.1, max(0.0, deadline - time.monotonic())))
             except subprocess.TimeoutExpired:
                 process.kill()
                 process.wait()
@@ -120,9 +133,10 @@ def handle_event(
     payload: dict[str, Any],
     *,
     observed_utc: str | None = None,
-    thread_reader: Callable[[str], dict[str, Any] | None] = _read_app_server_thread,
+    thread_reader: Callable[..., dict[str, Any] | None] = _read_app_server_thread,
 ) -> None:
     """Record only native session identity and observed Git metadata."""
+    deadline = time.monotonic() + HOOK_DEADLINE_SECONDS
     if event_name not in {"SessionStart", "SessionEnd"} or not isinstance(payload, dict):
         raise ValueError("unsupported Codex hook event")
     session_id = payload.get("session_id")
@@ -130,13 +144,14 @@ def handle_event(
     if not isinstance(session_id, str) or not session_id.strip() or not isinstance(cwd, str) or not Path(cwd).is_absolute():
         raise ValueError("Codex hook identity or cwd is unavailable")
     observed_at = observed_utc or datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
-    repo_values = _git(Path(cwd), "rev-parse", "--show-toplevel", "--path-format=absolute", "--git-common-dir", "HEAD").splitlines()
+    repo_values = _git(Path(cwd), "rev-parse", "--show-toplevel", "--path-format=absolute", "--git-common-dir", "HEAD", deadline=deadline).splitlines()
     if len(repo_values) != 3:
         raise ValueError("Git worktree metadata is incomplete")
     worktree_path, common_dir, head = Path(repo_values[0]).resolve(strict=True), Path(repo_values[1]).resolve(strict=True), repo_values[2]
-    origin = _git(worktree_path, "remote", "get-url", "origin")
+    origin = _git(worktree_path, "remote", "get-url", "origin", deadline=deadline)
     registry_path = _load_pin(common_dir, origin)
-    registry = open_registry(registry_path)
+    db_timeout = min(SQLITE_TIMEOUT_SECONDS, _remaining(deadline, reserve=0.4))
+    registry = open_registry(registry_path, timeout_seconds=db_timeout)
     if not registry.bind_existing_repository(common_dir, origin):
         raise ValueError("H0 registry repository binding is unavailable")
 
@@ -147,7 +162,7 @@ def handle_event(
     title = existing["actual_title"] if existing else None
     if existing is None or title is None:
         try:
-            native = thread_reader(session_id)
+            native = thread_reader(session_id, deadline) if thread_reader is _read_app_server_thread else thread_reader(session_id)
             if isinstance(native, dict) and native.get("id") == session_id:
                 candidate = native.get("name")
                 if isinstance(candidate, str):
@@ -158,7 +173,7 @@ def handle_event(
     source = f"codex_hook.{event_name}"
     if existing is None or title is not None:
         registry.bind_native_thread(session_id, session_id, title, "codex", source, observed_utc=observed_at)
-    branch_name = _git(worktree_path, "branch", "--show-current")
+    branch_name = _git(worktree_path, "branch", "--show-current", deadline=deadline)
     branch_ref = f"refs/heads/{branch_name}" if branch_name else None
     registry.bind_worktree(
         session_id, worktree_path, common_dir, branch_ref, None, head, False,

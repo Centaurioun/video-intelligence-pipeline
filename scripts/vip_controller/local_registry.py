@@ -51,13 +51,16 @@ def resolve_registry_path(admin_git_common_dir: Path, configured_path: Path | No
     return expected
 
 
-def open_registry(path: Path) -> "Registry":
-    return Registry(Path(path))
+def open_registry(path: Path, *, timeout_seconds: float = 5.0) -> "Registry":
+    return Registry(Path(path), timeout_seconds=timeout_seconds)
 
 
 class Registry:
-    def __init__(self, path: Path):
+    def __init__(self, path: Path, *, timeout_seconds: float = 5.0):
+        if timeout_seconds <= 0:
+            raise ValueError("registry timeout must be positive")
         self.path = Path(path).absolute()
+        self.timeout_seconds = timeout_seconds
         self.source_binding: str | None = None
         self.path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
         try:
@@ -71,17 +74,17 @@ class Registry:
         self._initialize()
 
     def _connect(self) -> sqlite3.Connection:
-        db = sqlite3.connect(self.path, timeout=5.0, isolation_level=None)
+        db = sqlite3.connect(self.path, timeout=self.timeout_seconds, isolation_level=None)
         db.row_factory = sqlite3.Row
         db.execute("PRAGMA foreign_keys=ON")
-        db.execute("PRAGMA busy_timeout=5000")
+        db.execute(f"PRAGMA busy_timeout={max(1, int(self.timeout_seconds * 1000))}")
         return db
 
     def _initialize(self) -> None:
         exists = self.path.exists()
-        db = sqlite3.connect(self.path, timeout=5.0, isolation_level=None)
+        db = sqlite3.connect(self.path, timeout=self.timeout_seconds, isolation_level=None)
         try:
-            db.execute("PRAGMA busy_timeout=5000")
+            db.execute(f"PRAGMA busy_timeout={max(1, int(self.timeout_seconds * 1000))}")
             _ensure_schema(db)
         except BaseException:
             _cleanup_failed_initialization(db, self.path, existed=exists)

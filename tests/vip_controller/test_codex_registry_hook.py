@@ -5,6 +5,7 @@ import io
 import sqlite3
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 import pytest
@@ -26,7 +27,37 @@ def test_repo_hook_configuration_wires_both_session_events() -> None:
         assert handler["type"] == "command"
         assert handler["async"] is False
         assert handler["timeoutSec"] == 3
-        assert handler["command"].endswith(f"codex_registry_hook {event_name}")
+        assert "git rev-parse --show-toplevel" in handler["command"]
+        assert f"codex_registry_hook {event_name}'" in handler["command"]
+
+
+def test_repo_hook_command_imports_from_nested_repository_directory() -> None:
+    config_path = Path(__file__).parents[2] / ".codex" / "hooks.json"
+    command = json.loads(config_path.read_text(encoding="utf-8"))["hooks"]["SessionStart"][0]["hooks"][0]["command"]
+    root = config_path.parents[1]
+    result = subprocess.run(
+        command, shell=True, cwd=root / "tests", input="{}", text=True,
+        capture_output=True, check=False,
+    )
+
+    assert result.returncode == 0
+    assert "ModuleNotFoundError" not in result.stderr
+    assert "ValueError" in result.stderr
+
+
+def test_registry_lock_contention_fails_within_hook_budget(tmp_path: Path) -> None:
+    root, registry_path = _repository(tmp_path)
+    lock = sqlite3.connect(registry_path, isolation_level=None)
+    lock.execute("BEGIN EXCLUSIVE")
+    started = time.monotonic()
+    try:
+        with pytest.raises((TimeoutError, sqlite3.OperationalError)):
+            _handle_event("SessionStart", _payload(root), thread_reader=_read_thread)
+    finally:
+        lock.rollback()
+        lock.close()
+
+    assert time.monotonic() - started < 1.5
 
 
 def _handle_event(*args: object, **kwargs: object) -> None:
@@ -186,4 +217,3 @@ def test_hook_cli_failure_is_sanitized_and_does_not_block_session(monkeypatch: p
     assert "ValueError" in captured.err
     assert "private details" not in captured.err
     assert "SECRET_SESSION_ID" not in captured.err
-
