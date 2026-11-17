@@ -685,11 +685,23 @@ _V3_PRIMARY_KEYS = {"repositories": ("repo_id",), "controllers": ("controller_id
 
 def _has_unique_column(db: sqlite3.Connection, table: str, column: str) -> bool:
     for index in db.execute(f"PRAGMA index_list({table})"):
-        if index[2]:
-            name = '"' + index[1].replace('"', '""') + '"'
-            indexed = tuple(row[2] for row in db.execute(f"PRAGMA index_info({name})"))
-            if indexed == (column,):
-                return True
+        if not index[2]:
+            continue
+        name = '"' + index[1].replace('"', '""') + '"'
+        indexed = tuple(row[2] for row in db.execute(f"PRAGMA index_info({name})"))
+        if indexed != (column,):
+            continue
+        if not index[4]:
+            return True
+        if (table, column) == ("threads", "provisional_client_key"):
+            row = db.execute("SELECT sql FROM sqlite_master WHERE type='index' AND name=?",
+                             (index[1],)).fetchone()
+            if row is not None and row[0] is not None:
+                sql = " ".join(row[0].casefold().split())
+                predicate = sql.partition(" where ")[2].strip().strip("()")
+                predicate = predicate.replace('"', "").replace("`", "").replace("[", "").replace("]", "")
+                if predicate.replace(" ", "") == "provisional_client_keyisnotnull":
+                    return True
     return False
 
 

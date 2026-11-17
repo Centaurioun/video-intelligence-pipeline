@@ -358,6 +358,18 @@ def test_v3_schema_requires_the_provisional_thread_uniqueness_constraint(tmp_pat
         open_registry(path)
 
 
+def test_v3_schema_rejects_a_non_enforcing_partial_provisional_index(tmp_path: Path) -> None:
+    path = tmp_path / "registry.sqlite3"
+    open_registry(path)
+    with sqlite3.connect(path) as db:
+        db.execute("DROP INDEX idx_threads_provisional_client_key")
+        db.execute("CREATE UNIQUE INDEX idx_threads_provisional_client_key "
+                   "ON threads(provisional_client_key) WHERE 1=0")
+
+    with pytest.raises(RuntimeError, match="missing a unique constraint on threads.provisional_client_key"):
+        open_registry(path)
+
+
 def test_v3_schema_rejects_a_wrong_required_column_type(tmp_path: Path) -> None:
     path = tmp_path / "registry.sqlite3"
     open_registry(path)
