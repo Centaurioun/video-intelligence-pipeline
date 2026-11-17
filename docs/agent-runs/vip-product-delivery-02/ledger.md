@@ -49,4 +49,4 @@ Concurrency snapshots (UTC; Istanbul local time is UTC+3): at 16:38:55 UTC / 19:
 
 ## Publication
 
-Candidate base is PR #298 head `a3b3509378f965ec8e6e6978a99a95506b4428bc`; H0 will publish a new draft PR targeting `codex/vip-product-delivery-01`. Do not merge this draft. Record final remote head and PR number after publication.
+Candidate base is PR #298 head `a3b3509378f965ec8e6e6978a99a95506b4428bc`. Draft PR [#299](https://github.com/Centaurioun/video-intelligence-pipeline/pull/299) targets `codex/vip-product-delivery-01`; its published head is `0d627c87c24c26e9c1686b1269b6924d46bf25bf`. It remains open, draft, and unmerged. Do not merge it in this Goal.
