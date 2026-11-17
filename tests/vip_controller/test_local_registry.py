@@ -80,6 +80,18 @@ def test_corrupt_database_bytes_are_preserved_on_open_failure(tmp_path: Path) ->
     assert path.read_bytes() == original
 
 
+def test_unversioned_database_with_existing_schema_is_preserved(tmp_path: Path) -> None:
+    path = tmp_path / "registry.sqlite3"
+    with sqlite3.connect(path) as db:
+        db.execute("CREATE TABLE events (unrecognized_column TEXT)")
+    before = path.read_bytes()
+
+    with pytest.raises(RuntimeError, match="unversioned registry contains schema objects"):
+        open_registry(path)
+
+    assert path.read_bytes() == before
+
+
 def test_missing_source_binding_is_rejected(tmp_path: Path) -> None:
     registry = open_registry(tmp_path / "registry.sqlite3")
     registry.bind_repository("repo-1", tmp_path / "repo/.git", "origin", tmp_path / "repo")

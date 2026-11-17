@@ -547,6 +547,12 @@ def _ensure_schema(db: sqlite3.Connection) -> None:
     if version not in (0, 1, 2, 3):
         raise RuntimeError(f"unsupported registry schema version: {version}")
     if version == 0:
+        has_schema = db.execute(
+            "SELECT 1 FROM sqlite_master WHERE type IN ('table', 'index', 'trigger', 'view') "
+            "AND name NOT LIKE 'sqlite_%' LIMIT 1"
+        ).fetchone()
+        if has_schema:
+            raise RuntimeError("unversioned registry contains schema objects")
         _create_initial_schema(db)
     if version in (0, 1, 2):
         _migrate_schema_to_v3(db)
