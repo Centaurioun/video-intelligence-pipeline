@@ -27,6 +27,8 @@ def evaluate(queries, rankings, judgments, *, query_digest, generation_digest):
             raise ValueError("query/generation digest mismatch")
         if not isinstance(row.get("grade"), int) or isinstance(row["grade"], bool) or row["grade"] not in range(4):
             raise ValueError("judgment grade must be an integer from 0 through 3")
+    if any(row["query_id"] not in query_rows for row in ranking_rows + judgment_rows):
+        raise ValueError("unknown query_id")
     by_query_rank = {}
     for row in ranking_rows:
         query_rankings = by_query_rank.setdefault(row["query_id"], [])

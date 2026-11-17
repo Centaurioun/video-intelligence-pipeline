@@ -92,3 +92,11 @@ def test_duplicate_candidate_rankings_fail_closed():
     with pytest.raises(ValueError, match="duplicate ranked candidate"):
         evaluate([{"query_id": "q"}], [ranking, dict(ranking, rank=2)],
                  [judgment], query_digest=Q, generation_digest=G)
+
+
+def test_rows_for_undeclared_query_fail_closed():
+    ranking = {"query_id": "unknown", "candidate_id": "c", "rank": 1,
+               "query_digest": Q, "generation_digest": G}
+    with pytest.raises(ValueError, match="unknown query_id"):
+        evaluate([{"query_id": "q"}], [ranking], [],
+                 query_digest=Q, generation_digest=G)
