@@ -1,0 +1,47 @@
+{
+  "schema_version": 1,
+  "portfolio_id": "VIP",
+  "goal_id": "VIP/MASTER-GOAL/2",
+  "lane_id": "BUILD-WORKTREE-INVENTORY-01",
+  "status": "READY_FOR_PARENT_DISPOSITION",
+  "base_sha": "ae837beb691215d4a686b811d57cf6b847119eb1",
+  "candidate_sha": "9f2e4dead352b18a31d43c04fc9122fd10c419a2",
+  "branch": "codex/vip-mg2-unmanaged-inventory",
+  "changed_paths": [
+    "scripts/vip_controller/local_registry.py",
+    "scripts/vip_controller/registry_cli.py",
+    "scripts/vip_controller/codex_registry_hook.py",
+    "tests/vip_controller/test_local_registry.py",
+    "tests/vip_controller/test_registry_cli.py",
+    "tests/vip_controller/test_codex_registry_hook.py"
+  ],
+  "public_interfaces_changed": [
+    "Registry.observe_git_worktree(path, common_dir, branch, head, observed_source, observed_utc)",
+    "vip-registry import-git-worktrees --observed-source ... --observed-utc ..."
+  ],
+  "shared_surfaces_touched": [
+    "Git worktree observations create/update worktrees and append events only; no thread/task association is inferred."
+  ],
+  "tdd": {
+    "red": "New path-only tests failed with AttributeError because Registry.observe_git_worktree did not exist.",
+    "green": "Path-only observation and CLI import tests passed after implementation."
+  },
+  "test_entrypoints": [
+    {
+      "command": "/Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest tests/vip_controller -q",
+      "result": "109 passed"
+    },
+    {
+      "command": "/Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m compileall -q scripts/vip_controller tests/vip_controller",
+      "result": "passed"
+    },
+    {
+      "command": "git diff --check",
+      "result": "passed"
+    }
+  ],
+  "synthetic_only": "Tests used generated temporary Git repositories and worktrees. No real Mac registry or worktree inventory was accessed or modified.",
+  "open_problem_ids": [],
+  "unplanned_shared_surfaces": [],
+  "blocker": null
+}
