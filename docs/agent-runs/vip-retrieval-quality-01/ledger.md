@@ -21,10 +21,10 @@
 
 - Frozen matrix: 12 distinct formulations, 3 intents × 4 roles. Freeze occurred before any new ranking was opened. Exact text and digest remain private.
 - One first-query CLI invocation failed before model inference because the Python environment imported a stale worktree package whose function signature did not match the CLI. The failure was preserved. Explicit source checkout binding corrected the resolution; all 12 inference executions then returned successfully.
-- Review used the union of retrieved Top-10 frames (39 unique frames) after rankings existed. Only one AI reviewer assessed them, with initial query membership concealed. This is a retrieval-biased candidate pool and does not satisfy the approved complete-pool, two-reviewer acceptance protocol. All relevance labels and metrics remain exploratory pending independent human review and Owner disposition.
+- The initial review used the union of retrieved Top-10 frames (39 unique frames) after rankings existed. A second assistant-only pass covered all 59 active indexed thumbnails, in randomized neutral-ID order, without ranks or first-pass grades; it remains post-ranking and is not independent human evidence. A separate blank 59-frame/177-row human review pack is ready. All AI labels and metrics remain exploratory pending independent human review and Owner disposition.
 - Current tokenizer warning IDs 49406 and 49407 appeared in all 12 successful run stderr logs. Their retrieval effect is `NOT_OBSERVED`.
 - No product retrieval behavior change was justified from unaccepted labels. No source/index, model, provider, or canonical-main change occurred.
 
 ## Current status
 
-`PARTIAL — AUTHENTIC EXECUTION COMPLETE; RELEVANCE ACCEPTANCE AND INDEPENDENT CODE REVIEW PENDING.` Draft publication is allowed only with these limitations visible. No Gate promotion or canonical-main integration is claimed.
+`PARTIAL — AUTHENTIC EXECUTION COMPLETE; INDEPENDENT HUMAN RELEVANCE REVIEW AND OWNER DISPOSITION PENDING.` Draft publication is allowed only with these limitations visible. Independent code review is complete; hosted CodeScene failed on adapter complexity. No Gate promotion or canonical-main integration is claimed.

@@ -14,7 +14,11 @@
 
 ## Provisional metrics
 
-The table uses AI-generated visual candidate labels from a retrieval-induced pool, so values are exploratory and must not be treated as accepted ground truth. Strict P@k and RR use direct-match grade 2; nDCG uses 0/1/2 visual candidate grades. Recall and corpus R@1 are not estimable because the judged pool is not exhaustive.
+All values below use assistant-generated candidate labels. They are exploratory and are **not** human-accepted relevance evidence. Query text remains private.
+
+### Initial retrieved-pool pass
+
+The first pass judged only the union of returned Top-10 lists (39 unique frames), after rankings existed. Its per-query values are retained as a diagnostic record, not the primary current summary. Recall is not estimable on that subset.
 
 | Query ID | P@1 | P@5 | P@10 | RR@10 | Graded nDCG@10 |
 |---|---:|---:|---:|---:|---:|
@@ -31,18 +35,30 @@ The table uses AI-generated visual candidate labels from a retrieval-induced poo
 | Q-I03-F03 | 1.00 | 0.40 | 0.30 | 1.000 | 0.890 |
 | Q-I03-F04 | 1.00 | 0.20 | 0.10 | 1.000 | 1.000 |
 
+### Full indexed-frame pass
+
+A second assistant-only visual pass labeled all 59 active indexed thumbnails for all three intents (177 candidate-intent judgments). The candidates were shown in randomized neutral-ID order with no result ranks or first-pass grades. This gives complete *frame-pool coverage for the existing generation*, but it is the same AI reviewer, was performed after rankings existed, and has not been independently reviewed by a human.
+
+| Intent ID | Strict P@1 | Strict P@5 | Strict P@10 | Strict Recall@1 | Strict Recall@10 | Strict MRR@10 | Graded nDCG@10 |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| I01 | 0.75 | 0.85 | 0.825 | 0.029 | 0.317 | 0.875 | 0.826 |
+| I02 | 0.50 | 0.40 | 0.400 | 0.062 | 0.500 | 0.500 | 0.471 |
+| I03 | 0.50 | 0.20 | 0.175 | 0.125 | 0.438 | 0.615 | 0.420 |
+
+The recall denominators are assistant-labeled direct-match frames within the 59-frame index only. These metrics do not establish recall over continuous video time or human-approved relevance. Exact run and label artifacts remain private.
+
 ## Interpretation and limitations
 
 - Theater-setting formulations retrieved staged-performance thumbnails for their top-ranked results. The baseline and activity-dominant variants returned studio-rehearsal thumbnails, with no strict match in their Top-10 results. This suggests a wording-sensitive failure mode in this single generation; it does not establish a product-wide defect.
 - Public-square architectural and activity formulations returned direct plaza matches more often than the concise formulation. The original baseline retrieved some direct matches lower in its Top-10 list; the concise formulation had only one direct match in the returned list.
-- The review pool was formed from the union of returned Top-10 lists (39 unique frames), after rankings were generated. One AI reviewer assessed those thumbnails with query membership initially concealed. This departs from the approved protocol’s pre-ranked complete candidate pool and two independent blinded reviewers. No labels are Owner-accepted; no-positive-in-corpus and recall claims are not made.
+- The initial 39-frame Top-10 union remains retrieval-biased. The later full-59 pass removes that candidate-selection bias for the existing index frame pool, but not the post-ranking timing or same-AI-reviewer limitation. A separate blinded pack for an independent human reviewer covers all 59 thumbnails; its 177-row template is still blank. No labels are Owner-accepted.
 - Historical labels were not reused because the exact source revision bridge was not established. The historical query study informed hypotheses only.
 - Metadata-only frame baseline is non-informative for this single-source generation unless a separately valid candidate/gold construction demonstrates otherwise; no comparative baseline score is claimed.
 
 ## Engineering and delivery
 
-- The offline retrieval-metric adapter is separate from Gate-0 evaluation. Review found and corrected a case where absence of a positive in an incomplete ranked pool could be reported as a no-positive query. Ten focused adapter tests pass.
+- The offline retrieval-metric adapter is separate from Gate-0 evaluation. Reviews led to fail-closed handling of incomplete-pool no-positive cases, unjudged ranked items, duplicate judgment/ranking rows, and undeclared query IDs. Ten focused adapter tests pass.
 - No tokenizer, preprocessing, model, index, or retrieval-ranking behavior change was made. No measured product defect has been established, so the product outcome is **NO_PRODUCT_CHANGE**.
-- Remaining acceptance: independent human judgments under the approved blinded process and Owner disposition of the deviation and candidate labels. Independent code review found no additional findings after the final guards. The hosted CodeScene quality gate failed on evaluator complexity; this is recorded without a score-driven refactor cycle.
+- Remaining acceptance: an independent human must complete the blinded full-59 review pack, followed by Owner disposition of the post-ranking review deviation and labels. Independent code review found no additional findings after the final guards. The hosted CodeScene quality gate failed on evaluator complexity; this is recorded without a score-driven refactor cycle.
 
 Private file locator and exact identifiers are intentionally omitted from this repository report. See the locally retained private evidence root known to the Owner.
