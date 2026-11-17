@@ -7,6 +7,8 @@ and preserves the evidence/source/policy identities required by that model.
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
+import json
+from pathlib import Path
 from typing import Any
 
 
@@ -124,6 +126,114 @@ def build_edit_plan(
     )
 
 
+def build_fixture_plan_from_review_bundle(
+    bundle_path: str | Path,
+    *,
+    fixture_provenance_path: str | Path,
+    decision: Any,
+    plan_id: str,
+    plan_revision: int,
+    prior_revision: Any = None,
+) -> Any:
+    """Build a fixture-only plan from a sealed bundle and explicit fixture decision.
+
+    The bundle and its persisted E01 refinement are reloaded at this boundary. A
+    synthetic decision is required as input; this function never creates one.
+    """
+    from gate3.editorial import EditorialDecision
+
+    from .real_plan import build_fixture_plan_artifacts
+    from .review_bundle import load_review_bundle
+
+    try:
+        raw_bundle = Path(bundle_path).read_bytes()
+        record = json.loads(raw_bundle.decode("utf-8"))
+        raw_provenance = Path(fixture_provenance_path).read_bytes()
+        provenance = json.loads(raw_provenance.decode("utf-8"))
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise ValueError("FIXTURE_PROVENANCE_REQUIRED") from exc
+    if (not isinstance(record, Mapping) or not isinstance(record.get("payload"), Mapping)
+            or not isinstance(record["payload"].get("source"), Mapping)):
+        raise ValueError("FIXTURE_BUNDLE_INVALID")
+    source_record = record["payload"]["source"]
+    try:
+        source_locator = record["payload"]["refinement"]["request_identity"]["request"]["source_locator"]
+        source_path = Path(source_locator)
+    except (KeyError, TypeError) as exc:
+        raise ValueError("FIXTURE_SOURCE_IDENTITY_REQUIRED") from exc
+    canonical_provenance = json.dumps(
+        provenance, ensure_ascii=False, sort_keys=True, separators=(",", ":")
+    ).encode("utf-8") if isinstance(provenance, Mapping) else b""
+    if (not isinstance(provenance, Mapping)
+            or set(provenance) != {"source_kind", "sha256", "generator"}
+            or provenance["source_kind"] != "synthetic"
+            or provenance["sha256"] != source_record.get("source_sha256")
+            or not isinstance(provenance["generator"], str)
+            or not provenance["generator"].strip()
+            or raw_provenance not in (canonical_provenance, canonical_provenance + b"\n")):
+        raise ValueError("FIXTURE_PROVENANCE_MISMATCH")
+    if not source_path.is_absolute() or source_path.is_symlink() or not source_path.is_file():
+        raise ValueError("FIXTURE_SOURCE_REQUIRED")
+
+    bundle = load_review_bundle(bundle_path)
+    if bundle.current_e01_validated is not True:
+        raise ValueError("FIXTURE_BUNDLE_NOT_CURRENT_E01_VALIDATED")
+    payload = bundle.payload
+    if payload["review_status"] != "AWAITING_EDITORIAL_DECISION" or payload["decision"] is not None:
+        raise ValueError("FIXTURE_BUNDLE_NOT_AWAITING_DECISION")
+    if (payload["candidate"]["evidence_class"] != "MATCHED"
+            or payload["candidate"]["binding_eligible"] is not False):
+        raise ValueError("FIXTURE_CANDIDATE_MUST_REMAIN_MATCHED")
+
+    refinement_summary = payload["refinement"]
+    if (not isinstance(decision, EditorialDecision)
+            or decision.principal_kind != "SYNTHETIC_HUMAN"
+            or decision.fixture_scope != "SYNTHETIC_FIXTURE"):
+        raise ValueError("FIXTURE_DECISION_REQUIRED")
+    if decision.decision_class != "ACCEPT":
+        raise ValueError("FIXTURE_DECISION_CLASS_INVALID")
+    if decision.decided_on_refinement != refinement_summary["refinement_id"]:
+        raise ValueError("FIXTURE_DECISION_REFINEMENT_MISMATCH")
+    if decision.decided_on_revision != plan_revision:
+        raise ValueError("FIXTURE_DECISION_REVISION_MISMATCH")
+    if (decision.accepted_sub_interval_ref is not None
+            and decision.accepted_sub_interval_ref != refinement_summary["refinement_id"]):
+        raise ValueError("FIXTURE_DECISION_INTERVAL_MISMATCH")
+
+    try:
+        evidence_path = Path(refinement_summary["evidence_artifact_ref"])
+        refinement = json.loads(evidence_path.read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError, TypeError) as exc:
+        raise ValueError("FIXTURE_REFINEMENT_ARTIFACT_UNAVAILABLE") from exc
+    source = payload["source"]
+    interval = refinement_summary["source_pts_interval"]
+    timebase = refinement_summary["timebase"]
+    if (not isinstance(refinement, Mapping)
+            or refinement.get("evidence_class") != "MEASURED"
+            or refinement.get("refinement_id") != refinement_summary["refinement_id"]
+            or refinement.get("source_revision_id") != source["source_revision_id"]
+            or refinement.get("source_content_digest") != source["source_sha256"]
+            or refinement.get("stream_index") != source["selected_stream_index"]
+            or refinement.get("start_ticks") != interval["start"]
+            or refinement.get("end_ticks") != interval["end"]
+            or refinement.get("time_base") != timebase
+            or refinement.get("evidence_digest") != refinement_summary["evidence_digest"]):
+        raise ValueError("FIXTURE_REFINEMENT_BUNDLE_IDENTITY_MISMATCH")
+
+    # These are already pinned in the sealed bundle; expose them in the plan
+    # builder's expected shape without changing the E01 evidence projection.
+    refinement = {
+        **refinement,
+        "source_pts_interval": dict(interval),
+        "timebase": dict(timebase),
+        "selected_stream_index": source["selected_stream_index"],
+    }
+    return build_fixture_plan_artifacts(
+        plan_id=plan_id, plan_revision=plan_revision, decision=decision,
+        refinement=refinement, prior_revision=prior_revision,
+    )
+
+
 # Descriptive aliases used by the coordinator and downstream tests.
 create_editorial_decision = editorial_decision
 create_edit_plan = build_edit_plan
@@ -131,6 +241,7 @@ create_edit_plan = build_edit_plan
 
 __all__ = [
     "build_edit_plan",
+    "build_fixture_plan_from_review_bundle",
     "create_edit_plan",
     "create_editorial_decision",
     "editorial_decision",
