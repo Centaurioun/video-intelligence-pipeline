@@ -101,7 +101,7 @@
 - Modify: `docs/agent-runs/vip-real-validation-01/ledger.md`.
 
 - [ ] Run an independent exact-head review of source-code delta and sanitized evidence, with six dimensions: user value, reuse, concurrency/dependencies, adversarial correctness, authority/privacy, delivery. The earlier review of a superseded documentation snapshot does not satisfy this exact-head requirement.
-- [x] Run fresh focused acceptance checks (two synthetic AC06 gating tests passed), Python compileall, candidate privacy path scan, candidate-range Gitleaks, `git diff --check`, and the workspace verifier. The verifier passed with its existing external-reference integrity check marked `SKIPPED / NOT_OBSERVED`.
+- [x] Run fresh focused acceptance checks (two synthetic AC06 gating tests passed), Python compileall, candidate privacy path scan, candidate-range Gitleaks, `git diff --check`, and the workspace verifier. The verifier passed with its existing external-reference integrity check marked `SKIPPED / NOT_OBSERVED`; exact commands and the pre-review candidate SHA/tree are in the public ledger.
 - [ ] After the final candidate push, fetch and compare canonical main and the execution branch; do not merge canonical main.
 - [ ] Report exact source/model/index/attestation/query identities to the Owner in the private handoff, and include only sanitized, consent-compatible evidence in the draft PR.
 - [ ] Publish a new draft PR based on PR #299 only after all public paths pass privacy review. Never merge canonical main.
