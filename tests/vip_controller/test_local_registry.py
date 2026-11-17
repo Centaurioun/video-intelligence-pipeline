@@ -230,6 +230,53 @@ def test_reconcile_observations_replay_is_idempotent_and_keeps_lifecycle_dimensi
     assert tuple(worktree) == ("UNKNOWN", "DISCOVERED_UNMANAGED")
 
 
+@pytest.mark.parametrize("thread_key", ["native:native-1", "thread:native-1", "intent:native-1"])
+def test_reconcile_updates_a_native_thread_under_its_existing_key(tmp_path: Path, thread_key: str) -> None:
+    registry = open_registry(tmp_path / "registry.sqlite3")
+    common = tmp_path / "repo" / ".git"
+    common.mkdir(parents=True)
+    registry.bind_repository("repo-1", common, "origin", common.parent)
+    path = tmp_path / "worktree"
+    path.mkdir()
+    registry.bind_native_thread(thread_key, "native-1", "Before", "local", "seed",
+                                observed_utc=OBSERVED_UTC)
+    registry.bind_worktree(thread_key, path, common, "worker", "base", "head", False,
+                           observed_utc=OBSERVED_UTC, repo_id="repo-1")
+
+    registry.reconcile_observations({"threads": [{
+        "id": "native-1", "kind": "codex", "projectId": "repo-1", "status": "active",
+        "title": "After", "cwd": str(path),
+    }]}, observed_source="codex_app.list_threads", observed_utc="2026-11-17T10:12:00Z")
+
+    with registry._connect() as db:
+        threads = db.execute("SELECT thread_key,native_thread_id,actual_title,activity_state,worktree_id "
+                             "FROM threads").fetchall()
+        worktree = db.execute("SELECT branch_ref,head_sha FROM worktrees").fetchone()
+    assert len(threads) == 1
+    assert tuple(threads[0][:4]) == (thread_key, "native-1", "After", "active")
+    assert threads[0][4] is not None
+    assert tuple(worktree) == ("worker", "head")
+
+
+def test_reconcile_does_not_claim_an_unbound_canonical_thread_key(tmp_path: Path) -> None:
+    registry = open_registry(tmp_path / "registry.sqlite3")
+    registry.bind_repository("repo-1", tmp_path / "repo/.git", "origin", tmp_path / "repo")
+    registry.bind_native_thread("codex:native-1", None, "Provisional", "local", "seed",
+                                observed_utc=OBSERVED_UTC)
+    before = registry.path.read_bytes()
+
+    with pytest.raises(ValueError, match="unbound"):
+        registry.reconcile_observations({"threads": [{
+            "id": "native-1", "kind": "codex", "projectId": "repo-1", "status": "active",
+        }]}, observed_source="codex_app.list_threads", observed_utc="2026-11-17T10:12:00Z")
+
+    assert registry.path.read_bytes() == before
+    with registry._connect() as db:
+        row = db.execute("SELECT native_thread_id,actual_title FROM threads "
+                         "WHERE thread_key='codex:native-1'").fetchone()
+    assert tuple(row) == (None, "Provisional")
+
+
 @pytest.mark.parametrize("rows", [
     {"threads": [{"id": "same", "kind": "codex", "projectId": "repo-1", "status": "idle"},
                   {"id": "same", "kind": "codex", "projectId": "repo-1", "status": "active"}]},

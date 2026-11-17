@@ -624,11 +624,12 @@ class Registry:
             seen.add(native_id)
             prior = db.execute("SELECT thread_key FROM threads WHERE native_thread_id=?",
                                (native_id,)).fetchone()
-            if prior is not None and prior["thread_key"] != f"codex:{native_id}":
-                raise ValueError("native thread id is bound to another registry key")
-            prior = db.execute("SELECT native_thread_id FROM threads WHERE thread_key=?",
-                               (f"codex:{native_id}",)).fetchone()
-            if prior is not None and prior["native_thread_id"] not in (None, native_id):
+            thread_key = prior["thread_key"] if prior is not None else f"codex:{native_id}"
+            prior_key = db.execute("SELECT native_thread_id FROM threads WHERE thread_key=?",
+                                   (thread_key,)).fetchone()
+            if prior_key is not None and prior_key["native_thread_id"] != native_id:
+                if prior_key["native_thread_id"] is None:
+                    raise ValueError("native thread key is already reserved by an unbound thread")
                 raise ValueError("native thread key is bound to another id")
             if row.get("kind") != "codex" or row.get("projectId") != self.source_binding:
                 raise ValueError("observation is outside the bound repository")
@@ -649,14 +650,13 @@ class Registry:
                 if existing is not None and (existing["repo_id"] != self.source_binding or
                                              existing["git_common_dir"] != str(common)):
                     raise ValueError("observed worktree is bound to another repository")
-            validated.append((collection, row, native_id, status))
+            validated.append((collection, row, native_id, status, thread_key))
         return validated
 
     def _apply_observations_in_transaction(self, db: sqlite3.Connection, validated: list,
                                            common: Path, observed_source: str,
                                            observed_utc: str) -> None:
-        for collection, row, native_id, status in validated:
-            thread_key = f"codex:{native_id}"
+        for collection, row, native_id, status, thread_key in validated:
             thread_details = {"native_thread_id": native_id, "observed_source": observed_source}
             if row.get("title") is not None:
                 thread_details["title"] = row["title"]
