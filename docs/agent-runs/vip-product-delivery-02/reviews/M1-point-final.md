@@ -1,7 +1,7 @@
 # M1 Final Exact-Head Review
 
-**Disposition:** READY  
-**Base:** `a3b3509378f965ec8e6e6978a99a95506b4428bc`  
+**Disposition:** READY
+**Base:** `a3b3509378f965ec8e6e6978a99a95506b4428bc`
 **Head:** `dc1660bfe89008a1f0a7ae7b42af7a590327580f`
 
 ## Strengths

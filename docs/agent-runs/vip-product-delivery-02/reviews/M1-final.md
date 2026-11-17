@@ -1,7 +1,7 @@
 # M1 Final Review
 
-**Disposition:** NEEDS_REPAIR  
-**Base:** `a3b3509378f965ec8e6e6978a99a95506b4428bc`  
+**Disposition:** NEEDS_REPAIR
+**Base:** `a3b3509378f965ec8e6e6978a99a95506b4428bc`
 **Head:** `b0392befec70a62cb294629d983c81125f13e197`
 
 ## Strengths
