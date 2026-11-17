@@ -82,12 +82,19 @@
       "remote_head": "31ad888092e51b3193e13c39a21e2eeab97072a4",
       "state_sha256": "20cb51e9531d977c93d3073d935df296c5d827fd5291ac621b48161570e27435",
       "disposition": "continue finalization only"
+    },
+    {
+      "event": "DRAFT_PR_OPENED",
+      "event_id": "vip-controller-20261117-pr-001",
+      "pr_number": 295,
+      "draft": true,
+      "head_sha": "48b024036366a8c31998bd7f7ba240c7341cb76b"
     }
   ],
   "integration_branch": "codex/vip-controller-pilot-20261117",
   "run_id": "vip-controller-20261117",
   "schema_version": "vip-controller-run.v1",
-  "status": "REMOTE_DURABLE",
+  "status": "DRAFT_PR_OPEN",
   "workers": [
     {
       "base_sha": "c40a9336b86b70330fcda317155daa8f6b94dc4a",
@@ -239,5 +246,15 @@
     "artifact": "restart-proof.json",
     "source_remote_commit": "31ad888092e51b3193e13c39a21e2eeab97072a4",
     "outcome": "RECOVERED_FROM_GIT; no terminal tasks re-dispatched"
+  },
+  "draft_pr": {
+    "number": 295,
+    "url": "https://github.com/Centaurioun/video-intelligence-pipeline/pull/295",
+    "state": "OPEN",
+    "draft": true,
+    "base": "main",
+    "head_branch": "codex/vip-controller-pilot-20261117",
+    "head_sha": "48b024036366a8c31998bd7f7ba240c7341cb76b",
+    "canonical_main_merge": "NOT_AUTHORIZED"
   }
 }
