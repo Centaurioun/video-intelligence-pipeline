@@ -23,6 +23,30 @@
           }
         ]
       }
+    ],
+    "SubagentStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "sh -c 'cd \"$(git rev-parse --show-toplevel)\" && exec python3 -m scripts.vip_controller.codex_registry_hook SubagentStart'",
+            "async": false,
+            "timeoutSec": 3
+          }
+        ]
+      }
+    ],
+    "SubagentStop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "sh -c 'cd \"$(git rev-parse --show-toplevel)\" && exec python3 -m scripts.vip_controller.codex_registry_hook SubagentStop'",
+            "async": false,
+            "timeoutSec": 3
+          }
+        ]
+      }
     ]
   }
 }

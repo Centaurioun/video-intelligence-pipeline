@@ -137,7 +137,7 @@ def handle_event(
 ) -> None:
     """Record only native session identity and observed Git metadata."""
     deadline = time.monotonic() + HOOK_DEADLINE_SECONDS
-    if event_name not in {"SessionStart", "SessionEnd"} or not isinstance(payload, dict):
+    if event_name not in {"SessionStart", "SessionEnd", "SubagentStart", "SubagentStop"} or not isinstance(payload, dict):
         raise ValueError("unsupported Codex hook event")
     session_id = payload.get("session_id")
     cwd = payload.get("cwd")
@@ -154,6 +154,19 @@ def handle_event(
     registry = open_registry(registry_path, timeout_seconds=db_timeout)
     if not registry.bind_existing_repository(common_dir, origin):
         raise ValueError("H0 registry repository binding is unavailable")
+
+    if event_name.startswith("Subagent"):
+        agent_id, agent_type = payload.get("agent_id"), payload.get("agent_type")
+        if payload.get("hook_event_name") != event_name:
+            raise ValueError("Codex hook event identity does not match payload")
+        if not isinstance(agent_id, str) or not agent_id.strip() or not isinstance(agent_type, str) or not agent_type.strip():
+            raise ValueError("Codex subagent identity is unavailable")
+        registry.record(registry._observation_event(
+            "SUBAGENT_LIFECYCLE_OBSERVED", "subagent", agent_id, observed_at,
+            {"parent_session_id": session_id, "agent_id": agent_id, "agent_type": agent_type,
+             "hook_event_name": event_name, "observed_source": f"codex_hook.{event_name}"},
+        ))
+        return
 
     with registry._connect() as db:
         existing = db.execute(

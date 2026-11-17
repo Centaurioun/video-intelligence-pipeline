@@ -17,11 +17,11 @@ ORIGIN = "https://github.com/Centaurioun/video-intelligence-pipeline.git"
 OBSERVED_UTC = "2026-11-17T10:20:00Z"
 
 
-def test_repo_hook_configuration_wires_both_session_events() -> None:
+def test_repo_hook_configuration_wires_session_and_subagent_events() -> None:
     config_path = Path(__file__).parents[2] / ".codex" / "hooks.json"
     assert config_path.is_file()
     config = json.loads(config_path.read_text(encoding="utf-8"))
-    assert set(config["hooks"]) == {"SessionStart", "SessionEnd"}
+    assert set(config["hooks"]) == {"SessionStart", "SessionEnd", "SubagentStart", "SubagentStop"}
     for event_name in config["hooks"]:
         handler = config["hooks"][event_name][0]["hooks"][0]
         assert handler["type"] == "command"
@@ -166,6 +166,61 @@ def test_session_end_records_idle_without_archiving_or_removing_worktree(tmp_pat
     assert thread[2:4] == ("idle", "UNKNOWN")
     assert worktree[4:] == ("PRESENT", 0)
     assert root.exists()
+
+
+@pytest.mark.parametrize("event_name", ["SubagentStart", "SubagentStop"])
+def test_subagent_events_record_parent_and_agent_identity_without_creating_thread(
+    tmp_path: Path, event_name: str,
+) -> None:
+    root, registry_path = _repository(tmp_path)
+    payload = {
+        "session_id": "parent-native-session",
+        "cwd": str(root),
+        "hook_event_name": event_name,
+        "agent_id": "agent-7",
+        "agent_type": "explorer",
+        "transcript_path": "SECRET_TRANSCRIPT_PATH",
+    }
+
+    _handle_event(event_name, payload, observed_utc=OBSERVED_UTC)
+    before = _rows(registry_path)
+    _handle_event(event_name, payload, observed_utc=OBSERVED_UTC)
+    events, thread, worktree = _rows(registry_path)
+
+    assert thread is None
+    assert worktree is None
+    subagent_events = [(kind, json.loads(details)) for kind, details in events
+                       if kind == "SUBAGENT_LIFECYCLE_OBSERVED"]
+    assert len(subagent_events) == 1
+    details = subagent_events[0][1]
+    assert details == {
+        "agent_id": "agent-7",
+        "agent_type": "explorer",
+        "hook_event_name": event_name,
+        "parent_session_id": "parent-native-session",
+        "observed_source": f"codex_hook.{event_name}",
+    }
+    assert len(events) == len(before[0])
+    assert all("SECRET_TRANSCRIPT_PATH" not in details_json for _, details_json in events)
+    with sqlite3.connect(registry_path) as db:
+        observed_utc = db.execute(
+            "SELECT observed_utc FROM events WHERE event_type='SUBAGENT_LIFECYCLE_OBSERVED'"
+        ).fetchone()[0]
+    assert observed_utc == OBSERVED_UTC
+
+
+def test_subagent_event_rejects_payload_event_mismatch(tmp_path: Path) -> None:
+    root, registry_path = _repository(tmp_path)
+    payload = {
+        "session_id": "parent-native-session", "cwd": str(root),
+        "hook_event_name": "SubagentStop", "agent_id": "agent-7", "agent_type": "explorer",
+    }
+    before = len(_rows(registry_path)[0])
+
+    with pytest.raises(ValueError, match="event identity"):
+        _handle_event("SubagentStart", payload, observed_utc=OBSERVED_UTC)
+
+    assert len(_rows(registry_path)[0]) == before
 
 
 @pytest.mark.parametrize("pinned", [False, True])
