@@ -89,11 +89,11 @@ P01/P02/P05 are independent after P00 establishes exact immutable base and scope
 
 **Interface:** Reuse the existing `vip_fvs` CLI/coordinator and `PersistentLocalSemanticIndexEngine`; generated model/session fixtures provide deterministic image/text embeddings. The observable contract is one CLI invocation that indexes and persists generated fixture input and a second fresh process that queries the existing generation, returning ranked hit identity plus integer PTS and positive timebase. P02 found no public CLI switch for injecting a test session, so a subprocess test may monkeypatch only the test runtime factory in each child; it must not claim a genuine runtime or expose an authentic model as synthetic.
 
-- [ ] If P01/P02 show the behavior is absent, add the smallest failing integration test using existing generated fixture/session patterns. It must run index and query through the user-facing product entrypoint in separate interpreters and assert persisted semantic-space identity and source/PTS provenance.
-- [ ] Run that focused test before implementation and record RED caused by the missing behavior (not a setup/import failure).
-- [ ] Implement the smallest product adapter change in the existing CLI/coordinator/local-semantic layer; do not add a parallel index or new framework.
-- [ ] Run the focused test to GREEN, then rerun identity/refusal and existing product query/index regression tests.
-- [ ] If the user-facing product flow already passes this acceptance, make no code change and return the exact test/CLI evidence to H0.
+- [x] Add the smallest generated-fixture acceptance test for the missing persistence/fresh-process evidence. It uses the existing product coordinator and persistent engine, indexes in one process, queries in a second interpreter, and asserts semantic-space/source identity and PTS/timebase provenance. It explicitly marks the injected SigLIP2 session synthetic and non-authentic.
+- [x] Run the focused acceptance test. The existing implementation already supported the behavior, so the new acceptance test was GREEN without a production-code change; no false RED was claimed.
+- [x] No adapter change was needed; the existing coordinator and persistent engine provided the path. No parallel index or framework was added.
+- [x] Run the complete product query/index integration file (31 passed), including refusal and identity coverage.
+- [x] Keep product behavior unchanged; record that the acceptance invokes the coordinator rather than claiming a public test-session CLI mode.
 
 **Done when:** the fresh-process persisted query path is observed working on generated fixtures, with prior identity and authorization refusals intact.
 
@@ -101,12 +101,12 @@ P01/P02/P05 are independent after P00 establishes exact immutable base and scope
 
 **Files:** Create `tests/vip_fvs/integration/test_siglip2_pts_candidate_contract.py`; edit `src/vip_fvs/refinement_adapter.py` and its unit test only for a demonstrated non-overlapping correctness defect.
 
-- [ ] Use generated source/PTS fixtures and the existing refinement/query types to assert ranked candidates retain integer source PTS plus the exact numerator/denominator timebase.
-- [ ] Include a variable-frame-rate/nonuniform timestamp case and assert no nominal-FPS conversion or fabricated frame/cut is used.
-- [ ] Assert a point candidate remains POINT evidence, does not become an edit boundary, and is not upgraded to `MEASURED` absent a measurement.
-- [ ] If an assertion exposes a real gap, record exact failing behavior, implement the narrowest TDD fix in the authorized non-overlap source file, and rerun focused plus related adapter tests; otherwise record PASS/NO_CHANGE.
+- [x] Use a generated nonuniform-PTS container and a clearly test-supplied `SearchHit` to verify exact PTS/timebase passthrough and refinement semantics. P03 separately verifies an engine-produced ranked hit from a generated decodable source.
+- [x] Cover a generated nonuniform-PTS sequence; assert the candidate remains in semantic time, has no source-PTS interval, and does not claim a frame or cut.
+- [x] Assert the semantic candidate stays `MATCHED`, nonbinding, and ineligible; only the separate explicit source-native refinement is `MEASURED`.
+- [x] No production defect was found. P04 added the smallest adapter-level fixture test and no source code changed.
 
-**Done when:** temporal behavior is covered with generated fixtures and no claim relies on real media.
+**Done when:** P03 proves an engine-produced ranked result retains source PTS/timebase after persistent reopen, and P04 separately proves the VFR adapter/evidence boundary using a test-supplied point. Limitation: actual engine-produced VFR ranking remains NOT_OBSERVED because the timing-only `build_mp4` fixture cannot be decoded by the product sampler; no real media was used.
 
 ### Task P05: Operator recipe and future-run Owner decision packet (docs-only writer)
 
