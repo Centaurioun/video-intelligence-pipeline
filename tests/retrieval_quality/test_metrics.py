@@ -82,3 +82,13 @@ def test_duplicate_candidate_judgments_fail_closed():
     with pytest.raises(ValueError, match="duplicate judgment"):
         evaluate([{"query_id": "q"}], [], [judgment, judgment],
                  query_digest=Q, generation_digest=G)
+
+
+def test_duplicate_candidate_rankings_fail_closed():
+    ranking = {"query_id": "q", "candidate_id": "c", "rank": 1,
+               "query_digest": Q, "generation_digest": G}
+    judgment = {"query_id": "q", "candidate_id": "c", "grade": 1,
+                "judged": True, "query_digest": Q, "generation_digest": G}
+    with pytest.raises(ValueError, match="duplicate ranked candidate"):
+        evaluate([{"query_id": "q"}], [ranking, dict(ranking, rank=2)],
+                 [judgment], query_digest=Q, generation_digest=G)

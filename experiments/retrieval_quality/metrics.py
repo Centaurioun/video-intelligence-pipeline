@@ -29,7 +29,10 @@ def evaluate(queries, rankings, judgments, *, query_digest, generation_digest):
             raise ValueError("judgment grade must be an integer from 0 through 3")
     by_query_rank = {}
     for row in ranking_rows:
-        by_query_rank.setdefault(row["query_id"], []).append(row)
+        query_rankings = by_query_rank.setdefault(row["query_id"], [])
+        if any(existing["candidate_id"] == row["candidate_id"] for existing in query_rankings):
+            raise ValueError("duplicate ranked candidate")
+        query_rankings.append(row)
     by_query_judgment = {}
     for row in judgment_rows:
         query_judgments = by_query_judgment.setdefault(row["query_id"], {})
