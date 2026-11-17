@@ -6,7 +6,7 @@ Do not include private host paths, media/model names, content, thumbnails, crede
 
 ## 1. Exact local inputs — Owner to provide
 
-- **Model identity:** concrete `model_id`; Mac-local `model_root`; immutable upstream/local revision; weights digest; processor/configuration digest(s); runtime/library versions and exact device (`cpu` or `mps`). Confirm assets already exist locally and state that no download or provider call is authorized.
+- **Model identity:** candidate lineage to verify against the local asset: `google/siglip2-base-patch16-224`. This is not a finding that the asset is present or an accepted identity for a real run. Owner to provide the verified concrete `model_id`; Mac-local `model_root`; immutable upstream/local revision; weights digest; processor/configuration digest(s); runtime/library versions and exact device (`cpu` or `mps`). Confirm assets already exist locally and state that no download or provider call is authorized.
 - **Source:** exactly one Mac-local `source_path`; source occurrence/revision identity; byte count and SHA-256; selected stream index; probe evidence/digest; custody and rights/consent basis, permitted purpose, retention, and expiry. Confirm the source is already local and read-only.
 - **Destinations:** new bounded `index_root` and `output_root` that do not overlap any existing real index or source. Specify storage, byte, runtime, and I/O limits; retention and cleanup/tombstone requirements.
 - **Run identity:** unique run and attempt IDs, exact candidate commit, configuration/profile digest, and any required source snapshot identity. Keep actual sensitive paths and digests out of this tracked packet.
@@ -48,7 +48,7 @@ On stop, preserve logs and partial receipts in the approved private output area,
 
 - Decision: `PENDING`
 - Exact candidate commit / configuration digest: `NOT_PROVIDED`
-- Exact model identity, revision, processor/configuration, and weights digest: `NOT_PROVIDED`
+- Candidate model lineage: `google/siglip2-base-patch16-224` — verify against local asset; accepted local identity, `model_root`, revision, processor/configuration digests, and weights digest: `NOT_PROVIDED`
 - Runtime/library versions and device: `NOT_PROVIDED`
 - Exact source revision, byte count/digest, rights basis, and selected stream: `NOT_PROVIDED`
 - New bounded index/output paths and limits: `NOT_PROVIDED`

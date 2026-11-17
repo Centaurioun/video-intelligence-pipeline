@@ -1,18 +1,12 @@
-# Synthetic Product Rehearsal (Draft)
+# Synthetic Product Rehearsal
 
-**Scope:** generated fixtures only. This is a source-only developer rehearsal; it does not run an authentic SigLIP2 model, inspect a real video, or establish alpha acceptance.
+**Scope:** generated fixtures only. Neither path below runs the authentic CLI model runtime or establishes authentic alpha acceptance.
 
-## What this demonstrates
+## A. Existing synthetic `run` rehearsal
 
-The existing `vip_fvs` `run` command runs a bounded synthetic slice. The checked-in product acceptance test materializes generated CFR and nonuniform-PTS fixtures, invokes the module entrypoint in a fresh Python process with deterministic fake embeddings, and checks that the source bytes remain unchanged. It expects one JSON summary line with `all_checks_passed: true`, `export_eligible: false`, and artifact paths whose files exist. The coordinator labels this scope `LOCAL_SYNTHETIC_ONLY`.
+The `vip_fvs` `run` command executes a bounded local/synthetic slice using deterministic fake embeddings. The acceptance test materializes generated CFR and nonuniform-PTS fixtures, starts a fresh Python process with the module entrypoint, and checks one JSON summary line: `all_checks_passed: true`, `export_eligible: false`, and existing artifact paths. The coordinator marks the result `LOCAL_SYNTHETIC_ONLY`; the test also checks that fixture source bytes are unchanged.
 
-This is an end-to-end synthetic slice, not the authentic index → persisted generation → fresh-process query acceptance described by the Goal. P03 owns that product path; refresh this recipe after P03 is dispositioned.
-
-## Rehearse the currently verified synthetic entrypoint
-
-Use only the generated fixtures made by `tests/vip_fvs/fixtures/materialize.py` (the acceptance test uses `cfr_4s_shape` or `vfr_nonuniform`). Keep the index and run output in a disposable local temporary directory. Do not substitute a real or protected source.
-
-From the repository root, with the project dependencies already available:
+The command shape below is exercised by `tests/vip_fvs/integration/test_cli_acceptance.py`. `<generated-fixture-path>` must come from the test fixture materializer (`tests/vip_fvs/fixtures/materialize.py`); `run` does not generate it. Use new disposable local index and run directories.
 
 ```sh
 PYTHONPATH=src:experiments:. python -m vip_fvs.cli run \
@@ -24,16 +18,26 @@ PYTHONPATH=src:experiments:. python -m vip_fvs.cli run \
   --run-dir <new-temporary-run-directory>
 ```
 
-The flags and entrypoint above are exercised by `tests/vip_fvs/integration/test_cli_acceptance.py`. Supply an already-generated fixture path; the CLI does not generate it. The test harness creates its fixture through `materialize_fixture` and uses the same arguments in a fresh subprocess.
+This exercises the existing synthetic slice. It does not verify that a persisted SigLIP2-shaped index can be reopened and queried in a separate process.
 
-## Expected result and limits
+## B. Generated-media persisted index and fresh-process query test
 
-- Success is a single JSON summary line; the acceptance test checks `all_checks_passed` is true, `export_eligible` is false, and every listed artifact exists.
-- The synthetic slice records source-native PTS/timebase information in its refinement artifacts. PTS are source coordinates; this does not establish exact edit cuts.
-- The test checks the generated input bytes are unchanged. Keep outputs disposable and do not point this rehearsal at an existing index.
-- A successful synthetic result says nothing about authentic model loading, real-source usefulness, model/source rights, alpha acceptance, Gate status, export, or production readiness.
-- Do not add real-mode authorization, local model paths, source paths, or credentials to this recipe. Real operation requires the separate Owner decision packet and fresh exact authorization.
+The separate P03 acceptance test is:
 
-## Refresh after P03
+```sh
+PYTHONPATH=src:experiments .venv/bin/python -m pytest -q \
+  tests/vip_fvs/integration/test_product_index_query.py::test_product_query_reopens_persisted_index_in_fresh_process
+```
 
-Replace the provisional `run` example only after checking the delivered parser and tests at the exact P03 head. Document the separate-process persistence/reopen/query flow and its actual output shape only if P03 verifies them. Keep generated fixtures and synthetic identity explicit; do not turn this recipe into a real-run command.
+Run from the repository root with the existing `.venv`. This is a pytest test, **not a product CLI command**. It creates a short generated video with FFmpeg, passes it through the product coordinator and `PersistentLocalSemanticIndexEngine`, then deletes the generated source before querying the persisted generation in a fresh Python process. If `ffmpeg` is unavailable, the test skips with `ffmpeg unavailable for generated synthetic video`.
+
+The test selects the `vip-v2-siglip2-base-224` profile with text contract `vip-v2-siglip2-base-224:text-synthetic:v1`. Its injected test session is explicitly `authentic=False`, and the checked runtime is `fake=True`; embedding vectors are deterministic fixtures. The fresh process reconstructs that same fake session/runtime to query. The assertions bind the returned generation and semantic-space IDs to the indexed result and check the hit's source digest, integer PTS, and positive timebase numerator/denominator. Source removal means this query cannot decode or re-index its source. The test does **not** execute the authentic CLI runtime, load model weights, or establish real-model behavior.
+
+The test's persistent-generation byte comparison excludes transient `index.sqlite-shm` and `index.sqlite-wal` files; their byte identity is not asserted. Other captured files are compared before and after the query.
+
+## Interpretation
+
+- Both paths are synthetic evidence. Path A is an existing local/synthetic slice; Path B is a generated-media, fake-session persistence/reopen/query integration test.
+- Neither is authentic one-video/model validation, evidence of real-source usefulness, rights approval, alpha acceptance, Gate status, export eligibility, or production readiness.
+- Keep generated inputs, indexes, and outputs disposable. Do not substitute a real/protected source or existing real index.
+- The future authentic operation requires the separate Owner decision packet and a new exact authorization. Do not place real paths, model paths, credentials, or private digests in this recipe.
