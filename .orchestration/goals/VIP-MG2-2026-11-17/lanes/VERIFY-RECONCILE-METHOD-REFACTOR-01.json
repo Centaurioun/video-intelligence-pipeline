@@ -1,0 +1,44 @@
+{
+  "schema_version": 1,
+  "portfolio_id": "VIP",
+  "goal_id": "VIP/MASTER-GOAL/2",
+  "lane_id": "VERIFY-RECONCILE-METHOD-REFACTOR-01",
+  "run_id": "VIP-MG2-2026-11-17",
+  "status": "READY",
+  "base_sha": "48f673a80dd70e6fbaf7de2b6487fedcf1066b7d",
+  "candidate_sha": "2bd77c00768766e764716fcd59a709f9fe1667de",
+  "implementation_sha": "2bd77c00768766e764716fcd59a709f9fe1667de",
+  "branch": "codex/vip-mg2-reconcile-method",
+  "review_branch": "codex/review-vip-mg2-reconcile-method-01",
+  "changed_paths": [
+    ".orchestration/goals/VIP-MG2-2026-11-17/lanes/VERIFY-RECONCILE-METHOD-REFACTOR-01.json"
+  ],
+  "review_scope": [
+    "scripts/vip_controller/local_registry.py",
+    "tests/vip_controller/test_local_registry.py",
+    "tests/vip_controller"
+  ],
+  "verdict": "READY",
+  "findings": [],
+  "positive_checks": [
+    "Exact candidate HEAD 2bd77c00768766e764716fcd59a709f9fe1667de descends from stated base 48f673a80dd70e6fbaf7de2b6487fedcf1066b7d; implementation commit is the candidate commit.",
+    "The only production caller of _reconcile_observations_in_transaction remains reconcile_observations. The new validation and application helpers are private methods on Registry and receive the same transaction connection; neither opens a connection or commits independently.",
+    "reconcile_observations retains one BEGIN IMMEDIATE before bound-repository lookup, validation, and writes, with one COMMIT and rollback on BaseException. The helper split leaves validation entirely before writes and does not alter the outer atomic boundary.",
+    "Compared with the base implementation, the existing validation loop and application loop are moved without logic changes. Observation/event order, duplicate native-ID rejection, source binding and row checks, replay event identity, archive-only behavior, worktree classification/status preservation, and exception handling remain unchanged.",
+    "Existing regressions cover later-row identity conflict rollback with unchanged DB bytes, duplicate/rejected batches, idempotent replay and lifecycle dimensions, and preservation of existing worktree classification/status. All passed in this review run."
+  ],
+  "verification": {
+    "candidate_ancestry": "PASS: stated base is an ancestor of exact candidate HEAD.",
+    "focused_registry_tests": "PASS: PYTHONPATH=. uv run --with pytest==8.3.3 pytest -q tests/vip_controller/test_local_registry.py -> 35 passed in 0.28s.",
+    "tests_vip_controller": "PASS: PYTHONPATH=. uv run --with pytest==8.3.3 pytest -q tests/vip_controller -> 106 passed in 5.66s.",
+    "compileall": "PASS: python -m compileall -q scripts/vip_controller.",
+    "diff_check": "PASS: git diff --check base..candidate produced no errors.",
+    "trail": "Queried before source inspection; the graph has no indexed symbol for this file/method. Targeted rg confirmed one caller and only the intended helper references."
+  },
+  "limitations": [
+    "The initial focused pytest invocation without PYTHONPATH=. failed during collection because scripts was not importable; rerunning with PYTHONPATH=. succeeded. This was an invocation-path issue, not a test failure.",
+    "No race-stress test was run; transaction serialization and rollback were inspected, and existing atomicity regressions passed.",
+    "No actual registry database or worktree was accessed or changed. No provider, media, model, Gate, or push action occurred."
+  ],
+  "blocker": null
+}
