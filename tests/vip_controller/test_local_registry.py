@@ -647,7 +647,9 @@ def test_observe_git_worktree_is_unmanaged_and_path_only(tmp_path: Path) -> None
     observed = "2026-11-17T10:20:00Z"
 
     registry.observe_git_worktree(worker, common, "refs/heads/worker", head,
-                                  "git worktree list --porcelain", observed)
+                                  "git worktree list --porcelain", "2026-11-17T10:21:00Z")
+    with registry._connect() as db:
+        db.execute("UPDATE worktrees SET status='PRESENT_DIRTY_PRESERVED'")
     registry.observe_git_worktree(worker, common, "refs/heads/worker", head,
                                   "git worktree list --porcelain", observed)
 
@@ -656,8 +658,36 @@ def test_observe_git_worktree_is_unmanaged_and_path_only(tmp_path: Path) -> None
         counts = db.execute("SELECT COUNT(*) FROM events WHERE event_type='GIT_WORKTREE_OBSERVED'").fetchone()[0]
         threads = db.execute("SELECT COUNT(*) FROM threads").fetchone()[0]
     assert tuple(worktree) == ("DISCOVERED_UNMANAGED", 0, "refs/heads/worker", head)
-    assert counts == 1
+    assert counts == 2
     assert threads == 0
+    assert registry.inventory()[0]["status"] == "PRESENT_DIRTY_PRESERVED"
+
+
+def test_verified_present_batch_only_promotes_unknown_status(tmp_path: Path) -> None:
+    registry = open_registry(tmp_path / "registry.sqlite3")
+    repo = tmp_path / "repo"
+    subprocess.run(["git", "init", "-q", str(repo)], check=True)
+    subprocess.run(["git", "-C", str(repo), "config", "user.name", "Registry Test"], check=True)
+    subprocess.run(["git", "-C", str(repo), "config", "user.email", "registry@example.invalid"], check=True)
+    (repo / "README.md").write_text("synthetic", encoding="utf-8")
+    subprocess.run(["git", "-C", str(repo), "add", "README.md"], check=True)
+    subprocess.run(["git", "-C", str(repo), "commit", "-qm", "initial"], check=True)
+    common = Path(subprocess.check_output(
+        ["git", "-C", str(repo), "rev-parse", "--path-format=absolute", "--git-common-dir"], text=True
+    ).strip())
+    registry.bind_repository("repo-1", common, "origin", repo)
+    worker = tmp_path / "worker"
+    subprocess.run(["git", "-C", str(repo), "worktree", "add", "-qb", "worker", str(worker)], check=True)
+    head = subprocess.check_output(["git", "-C", str(worker), "rev-parse", "HEAD"], text=True).strip()
+    worktree_id = registry.observe_git_worktree_batch(
+        [(worker, "refs/heads/worker", head, False)], common, "git.worktree.list", OBSERVED_UTC
+    )[0]
+    with registry._connect() as db:
+        db.execute("UPDATE worktrees SET status='PRESENT_BLOCKED_CLEAN' WHERE worktree_id=?", (worktree_id,))
+    registry.observe_git_worktree_batch(
+        [(worker, "refs/heads/worker", head, False)], common, "git.worktree.list", "2026-11-17T10:21:00Z"
+    )
+    assert registry.inventory()[0]["status"] == "PRESENT_BLOCKED_CLEAN"
 
 
 def test_observe_git_worktree_rejects_wrong_common_dir(tmp_path: Path) -> None:

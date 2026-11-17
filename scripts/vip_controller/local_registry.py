@@ -430,7 +430,7 @@ class Registry:
                             "last_observed_at": observed_utc,
                         })
                     else:
-                        db.execute("UPDATE worktrees SET branch_ref=?,head_sha=?,status='PRESENT',last_observed_at=? WHERE worktree_id=?",
+                        db.execute("UPDATE worktrees SET branch_ref=?,head_sha=?,status=CASE WHEN status='UNKNOWN' THEN 'PRESENT' ELSE status END,last_observed_at=? WHERE worktree_id=?",
                                    (branch, head, observed_utc, worktree_id))
                 db.execute("COMMIT")
             except BaseException:
@@ -484,8 +484,12 @@ class Registry:
                                 "last_observed_at": observed_utc,
                             })
                         else:
-                            db.execute("UPDATE worktrees SET branch_ref=?,head_sha=?,status=?,last_observed_at=? WHERE worktree_id=?",
-                                       (branch, head, status, observed_utc, worktree_id))
+                            if prunable:
+                                db.execute("UPDATE worktrees SET branch_ref=?,head_sha=?,status='UNKNOWN',last_observed_at=? WHERE worktree_id=?",
+                                           (branch, head, observed_utc, worktree_id))
+                            else:
+                                db.execute("UPDATE worktrees SET branch_ref=?,head_sha=?,status=CASE WHEN status='UNKNOWN' THEN 'PRESENT' ELSE status END,last_observed_at=? WHERE worktree_id=?",
+                                           (branch, head, observed_utc, worktree_id))
                     ids.append(worktree_id)
                 db.execute("COMMIT")
                 return ids

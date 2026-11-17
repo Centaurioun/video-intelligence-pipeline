@@ -1,0 +1,25 @@
+{
+  "run_id": "VIP-MASTER-GOAL-2",
+  "lane_id": "REPAIR-WORKTREE-STATUS-PRESERVATION-01",
+  "base_sha": "bc85ddac822423e2f2eb93c37e578b9d42391658",
+  "branch": "codex/vip-mg2-status-preservation-repair",
+  "write_mode": "candidate-write-exclusive",
+  "changed_paths": [
+    "scripts/vip_controller/local_registry.py",
+    "tests/vip_controller/test_local_registry.py",
+    ".orchestration/goals/VIP-MG2-2026-11-17/lanes/REPAIR-WORKTREE-STATUS-PRESERVATION-01.json"
+  ],
+  "contract_delta": "Verified-present observations update branch, HEAD and observation time but preserve richer existing worktree statuses; only UNKNOWN transitions to PRESENT. Prunable observations remain UNKNOWN.",
+  "regression_red": "Focused tests first failed on PRESENT_DIRTY_PRESERVED being overwritten through single-path observation and PRESENT_BLOCKED_CLEAN being overwritten through batch observation.",
+  "verification": {
+    "vip_controller_full": "PASS: 113 passed.",
+    "compileall": "PASS: python3 -m compileall -q scripts/vip_controller.",
+    "diff_check": "PASS: git diff --check."
+  },
+  "limits": [
+    "Synthetic temporary Git repositories only; no live registry or actual worktree inventory accessed.",
+    "No Git worktree prune/remove operation was invoked.",
+    "No push or merge performed."
+  ],
+  "local_paths_disclosed": false
+}
