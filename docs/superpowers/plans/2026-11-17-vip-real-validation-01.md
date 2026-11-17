@@ -42,7 +42,7 @@
 - Write owner D: `docs/agent-runs/vip-real-validation-01/lanes/S4-query-baseline.md`
 
 - [ ] Dispatch the four read-only tasks concurrently from this exact base using isolated Luna-medium worktrees.
-- [ ] S1 checks only current tracked authorization and source-use records. It must not stat, hash, probe, decode or read the video; it returns whether the existing Owner source-use basis is sufficient under this Goal and any specific missing Owner decision.
+- [x] S1 checked current tracked authorization and source-use records before source access. The Owner then authorized only read-only local identification and integrity checks; source-use rights/consent remain a separate execution gate.
 - [ ] S2 inspects the current SigLIP2 profile and local asset/runtime identity without constructing a model session or running inference; it records only sanitized match status in Git.
 - [ ] S3 traces the current index → receipt → independent attestation → digest-gated query path and runs only appropriate synthetic tests; it does not access the real source or model assets.
 - [ ] S4 examines the historical query/anchor evaluation contract and existing operator instructions; it does not access the source, model, private artifacts or thumbnails.
@@ -54,11 +54,12 @@
 - Modify: private local run record outside the repository (source/model/runtime/index paths and full commands remain private).
 - Public summary: `docs/agent-runs/vip-real-validation-01/ledger.md` (sanitized evidence only).
 
-- [ ] Reconcile S1 against the current Owner grant. If source-use rights remain ambiguous, stop before any source file access and ask only for the exact source-use decision.
-- [ ] If authorized, read the source path only from the existing Owner artifact; stream-hash the current file and compare exact SHA-256 and byte count. Record both privately; publish only MATCH/MISMATCH.
-- [ ] Verify the local SigLIP2 model profile, frozen revision, model weight digest, required processor assets and runtime versions against the checked-in profile. No load or inference yet.
-- [ ] Confirm selected device availability without silent fallback; confirm the private new index/output roots are absent, bounded and disjoint from the source and every existing index.
-- [ ] Verify FFmpeg/FFprobe binary identities and the runtime's offline settings. Any identity or availability mismatch stops media access and is recorded exactly.
+- [x] Reconcile S1 against the new Owner instruction. Read-only identity and integrity checks are authorized; actual media processing remains gated on an Owner rights/consent declaration.
+- [x] Read the source path only from the existing Owner artifact; stream-hash the current file and compare exact SHA-256 and byte count. Record exact values privately; publish only MATCH.
+- [x] Verify the local SigLIP2 model profile, frozen revision, model weight digest, required processor assets and runtime versions. No model load or inference.
+- [x] Confirm the selected MPS device is available without fallback; create new private empty index/output roots after collision checks.
+- [x] Verify FFmpeg/FFprobe binary identities and record offline invocation settings. No frame decode or sampling was performed.
+- [ ] Obtain Owner confirmation of rights basis, authority, consent or other permitted basis for depicted people/performers, retention limit and revocation condition before any decode, sample, embedding, index or query operation.
 
 ### Task 3: Supported single-source authenticated index
 
