@@ -1,0 +1,46 @@
+{
+  "schema_version": 1,
+  "portfolio_id": "VIP",
+  "goal_id": "VIP/MASTER-GOAL/2",
+  "lane_id": "QUALITY-SNAPSHOT-8462917",
+  "status": "READY_FOR_INTEGRATION",
+  "base_sha": "4b566c3e80953d22ea8c79d7256abc714f3d2bca",
+  "candidate_sha": "6a6585dbc",
+  "branch": "codex/vip-mg2-codescene-8462917",
+  "changed_paths": [
+    "docs/quality/code-health/README.md",
+    "docs/quality/code-health/backlog.json",
+    "docs/quality/code-health/snapshots/8462917-4b566c3e.json",
+    ".orchestration/goals/VIP-MG2-2026-11-17/lanes/QUALITY-SNAPSHOT-8462917.json"
+  ],
+  "evidence": {
+    "pull_request": 297,
+    "check_run_id": 133929298078,
+    "analysis_id": "8462917",
+    "scanned_commit": "4b566c3e80953d22ea8c79d7256abc714f3d2bca",
+    "result_url": "https://codescene.io/projects/86915/delta/results/8462917",
+    "conclusion": "FAILURE"
+  },
+  "verification": {
+    "json_parse": "PASS",
+    "validate_snapshot": "PASS",
+    "validate_snapshot_set": "PASS (4 analyses)",
+    "focused_tests": "15 passed: tests/vip_controller/test_code_health_portfolio.py",
+    "diff_check": "PASS",
+    "trail_check": "PASS; 3 nonblocking worth-a-look notices were unrelated to owned paths"
+  },
+  "environment_recovery": {
+    "package": "pytest",
+    "version": "9.2.0",
+    "environment": "/tmp/vip-mg2-quality-8462917",
+    "command": "python3 -m venv /tmp/vip-mg2-quality-8462917 && /tmp/vip-mg2-quality-8462917/bin/python -m pip install pytest",
+    "network_used": true,
+    "reason": "pytest was absent from system Python; shared repository environment was left unchanged"
+  },
+  "limitations": [
+    "CodeScene project, configuration, and baseline identities remain NOT_OBSERVED.",
+    "Snapshot records GitHub check summary only; full result JSON was not available.",
+    "Scores and biomarkers are triage signals, not defect findings or refactoring authorization.",
+    "No CodeScene rerun, database write, worktree cleanup, source edit, or canonical-main operation was performed."
+  ]
+}
