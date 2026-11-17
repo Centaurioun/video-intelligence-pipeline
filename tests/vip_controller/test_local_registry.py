@@ -1,4 +1,7 @@
 import sqlite3
+import subprocess
+from dataclasses import replace
+from datetime import datetime, timezone
 from pathlib import Path
 
 import pytest
@@ -290,6 +293,99 @@ def test_missing_worktree_path_is_preserved_as_unknown(tmp_path: Path) -> None:
     assert row["absolute_canonical_path"] == str(missing)
     assert row["status"] == "UNKNOWN"
     assert row["disposable_registered"] == 0
+
+
+def _git(path: Path, *args: str) -> str:
+    return subprocess.check_output(["git", "-C", str(path), *args], text=True).strip()
+
+
+def _approved_synthetic_worktree(tmp_path: Path):
+    from scripts.vip_controller.worktree_lifecycle import RemovalEvidence
+
+    repo = tmp_path / "repo"
+    remote = tmp_path / "remote.git"
+    managed_root = tmp_path / "managed"
+    candidate = managed_root / "worker"
+    subprocess.run(["git", "init", "--bare", str(remote)], check=True, capture_output=True)
+    subprocess.run(["git", "init", str(repo)], check=True, capture_output=True)
+    _git(repo, "config", "user.name", "Test")
+    _git(repo, "config", "user.email", "test@example.invalid")
+    (repo / "README.md").write_text("fixture\n", encoding="utf-8")
+    _git(repo, "add", "README.md")
+    _git(repo, "commit", "-m", "fixture")
+    _git(repo, "branch", "-M", "main")
+    _git(repo, "remote", "add", "origin", str(remote))
+    _git(repo, "push", "-u", "origin", "main")
+    managed_root.mkdir()
+    _git(repo, "worktree", "add", "-b", "worker", str(candidate), "main")
+    _git(candidate, "push", "-u", "origin", "worker")
+    head = _git(candidate, "rev-parse", "HEAD")
+
+    registry = open_registry(tmp_path / "registry.sqlite3")
+    registry.bind_repository("repo-1", repo / ".git", str(remote), repo)
+    with registry._connect() as db:
+        db.execute("INSERT INTO controllers VALUES('controller-1','H0','ACTIVE','now','now','run-1')")
+    registry.record_thread_create_intent("run-1", "task-1", "intent-1")
+    registry.record_thread_create_response("task-1", "client-1", "Codex response")
+    registry.reconcile_native_thread("client-1", "native-1", "synthetic", "codex", "thread inventory")
+    thread_key = "pending:task-1"
+    registry.bind_worktree(thread_key, candidate, repo / ".git", "worker", head, head, True,
+                           observed_utc="2026-11-17T00:00:00Z", creation_run_id="run-1")
+    registry.observe_thread_activity(thread_key, "idle", "fresh thread inventory")
+    with registry._connect() as db:
+        db.execute("UPDATE tasks SET status='COMPLETED' WHERE task_id='task-1'")
+        db.execute("UPDATE worktrees SET status='COMPLETED'")
+    registry.plan_remove_completed("plan-1", "2026-11-17T00:00:00Z")
+    registry.approve_removal("plan-1", registry.inventory()[0]["worktree_id"],
+                             "synthetic-owner-instruction", "2026-11-17T00:00:01Z")
+    evidence = RemovalEvidence(
+        disposable_registered=True, registration_run_id="run-1", registered_path=candidate,
+        registered_head=head, authorization_run_id="run-1", expected_run_id="run-1",
+        authorized_path=candidate, authorized_head=head, exact_authorization=True,
+        inactive_thread=True, inactive_process=True, no_active_lease=True,
+        commits_remotely_reachable=True, evidence_remotely_reachable=True,
+        recovery_proof_passed=True,
+    )
+    return registry, candidate, managed_root, head, evidence
+
+
+def test_removal_requires_exact_owner_approval(tmp_path: Path) -> None:
+    registry, candidate, managed_root, head, evidence = _approved_synthetic_worktree(tmp_path)
+    with registry._connect() as db:
+        db.execute("DELETE FROM events WHERE event_type='WORKTREE_REMOVAL_APPROVAL'")
+    now = datetime.now(timezone.utc).isoformat()
+
+    with pytest.raises(PermissionError, match="approval"):
+        registry.remove_approved_worktree("plan-1", registry.inventory()[0]["worktree_id"],
+                                          "synthetic-owner-instruction", managed_root, evidence,
+                                          now, now_utc=now)
+    assert candidate.exists()
+
+
+def test_removal_rejects_mismatched_fresh_evidence(tmp_path: Path) -> None:
+    registry, candidate, managed_root, head, evidence = _approved_synthetic_worktree(tmp_path)
+    now = datetime.now(timezone.utc).isoformat()
+    stale_target = replace(evidence, authorized_head="0" * 40)
+
+    with pytest.raises(PermissionError, match="incomplete or does not match"):
+        registry.remove_approved_worktree("plan-1", registry.inventory()[0]["worktree_id"],
+                                          "synthetic-owner-instruction", managed_root, stale_target,
+                                          now, now_utc=now)
+    assert candidate.exists()
+
+
+def test_approved_removal_uses_non_force_lifecycle_in_temp_repo(tmp_path: Path) -> None:
+    registry, candidate, managed_root, head, evidence = _approved_synthetic_worktree(tmp_path)
+    now = datetime.now(timezone.utc).isoformat()
+
+    receipt = registry.remove_approved_worktree("plan-1", registry.inventory()[0]["worktree_id"],
+                                               "synthetic-owner-instruction", managed_root, evidence,
+                                               now, now_utc=now)
+
+    assert receipt["removed"] is True
+    assert receipt["head"] == head
+    assert not candidate.exists()
+    assert registry.inventory()[0]["status"] == "REMOVED"
 
 
 def test_admin_lease_uses_fencing_token_and_refuses_another_live_owner(tmp_path: Path) -> None:

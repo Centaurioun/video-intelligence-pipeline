@@ -6,8 +6,11 @@ import os
 import sqlite3
 import subprocess
 from dataclasses import dataclass
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
+
+from .worktree_lifecycle import RemovalEvidence, assess_removal, remove_eligible
 
 
 @dataclass(frozen=True)
@@ -281,6 +284,8 @@ class Registry:
                     self._upsert_thread(db, {"thread_key": thread_key,
                                              "provisional_client_key": provisional_client_key,
                                              "last_observed_at": observed_source})
+                    db.execute("UPDATE tasks SET worker_thread_key=?,last_observed_at=? WHERE task_id=?",
+                               (thread_key, observed_source, task_id))
                 db.execute("COMMIT")
             except sqlite3.IntegrityError as exc:
                 if db.in_transaction:
@@ -390,6 +395,9 @@ class Registry:
                                                "last_observed_at": observed_utc})
                     self._upsert_thread(db, {"thread_key": thread_key, "worktree_id": worktree_id,
                                              "last_observed_at": observed_utc})
+                    db.execute("UPDATE tasks SET worktree_id=?,worker_thread_key=?,last_observed_at=? "
+                               "WHERE worker_thread_key=?",
+                               (worktree_id, thread_key, observed_utc, thread_key))
                 db.execute("COMMIT")
             except BaseException:
                 if db.in_transaction:
@@ -476,6 +484,123 @@ class Registry:
                                         observed_utc, details)
         self.record(event)
         return candidates
+
+    def approve_removal(self, plan_id: str, worktree_id: str, owner_instruction_ref: str,
+                        observed_utc: str) -> str:
+        """Record a separate, exact Owner instruction for one planned path/HEAD pair.
+
+        H0 may call this only after a matching Owner request. Planning or thread/task
+        completion never creates this approval event.
+        """
+        if not all((plan_id, worktree_id, owner_instruction_ref, observed_utc)):
+            raise ValueError("exact Owner removal instruction is required")
+        with self._connect() as db:
+            plan = db.execute("SELECT details_json FROM events WHERE event_type='WORKTREE_REMOVAL_PLAN' AND object_key=?",
+                              (plan_id,)).fetchone()
+            worktree = db.execute("SELECT worktree_id,absolute_canonical_path,head_sha,kind,status,disposable_registered "
+                                  "FROM worktrees WHERE worktree_id=?", (worktree_id,)).fetchone()
+        if plan is None or worktree is None:
+            raise ValueError("removal plan or candidate is unknown")
+        candidates = json.loads(plan["details_json"]).get("candidates", [])
+        candidate = next((item for item in candidates if item["worktree_id"] == worktree_id), None)
+        exact = {"worktree_id": worktree_id, "path": worktree["absolute_canonical_path"], "head": worktree["head_sha"]}
+        if (candidate is None or candidate["absolute_canonical_path"] != exact["path"]
+                or candidate["head_sha"] != exact["head"]):
+            raise ValueError("candidate path or HEAD changed after the removal plan")
+        if worktree["kind"] != "REGISTERED_DISPOSABLE" or not worktree["disposable_registered"]:
+            raise ValueError("candidate is not registered disposable")
+        approval_id = "owner-remove-" + hashlib.sha256(
+            json.dumps([plan_id, exact, owner_instruction_ref], sort_keys=True, separators=(",", ":")).encode()
+        ).hexdigest()
+        event = self._observation_event("WORKTREE_REMOVAL_APPROVAL", "removal_plan", plan_id,
+                                        observed_utc, {**exact, "owner_instruction_ref": owner_instruction_ref})
+        event = RegistryEvent(approval_id, event.event_type, event.object_type, event.object_key,
+                              event.observed_utc, event.recorder, "EXPLICIT_OWNER_INSTRUCTION",
+                              event.details, event.source_binding)
+        self.record(event)
+        return approval_id
+
+    def remove_approved_worktree(self, plan_id: str, worktree_id: str, owner_instruction_ref: str,
+                                 managed_root: Path, evidence: RemovalEvidence,
+                                 evidence_observed_utc: str, *, now_utc: str) -> dict[str, Any]:
+        """Remove one explicitly approved disposable worktree after immediate revalidation."""
+        now = datetime.fromisoformat(now_utc.replace("Z", "+00:00"))
+        proof_time = datetime.fromisoformat(evidence_observed_utc.replace("Z", "+00:00"))
+        if now.tzinfo is None or proof_time.tzinfo is None or proof_time > now or now - proof_time > timedelta(seconds=60):
+            raise ValueError("removal evidence is stale or lacks a UTC offset")
+        with self._connect() as db:
+            plan = db.execute("SELECT details_json FROM events WHERE event_type='WORKTREE_REMOVAL_PLAN' AND object_key=?",
+                              (plan_id,)).fetchone()
+            approval_rows = db.execute("SELECT details_json FROM events WHERE event_type='WORKTREE_REMOVAL_APPROVAL' AND object_key=?",
+                                       (plan_id,)).fetchall()
+            row = db.execute("SELECT * FROM worktrees WHERE worktree_id=?", (worktree_id,)).fetchone()
+        if plan is None or row is None:
+            raise ValueError("removal plan or candidate is unknown")
+        candidates = json.loads(plan["details_json"]).get("candidates", [])
+        planned = next((item for item in candidates if item["worktree_id"] == worktree_id), None)
+        if planned is None or planned["absolute_canonical_path"] != row["absolute_canonical_path"] or planned["head_sha"] != row["head_sha"]:
+            raise ValueError("worktree path or HEAD changed after planning")
+        if row["kind"] != "REGISTERED_DISPOSABLE" or not row["disposable_registered"]:
+            raise ValueError("candidate is not registered disposable")
+        approval = next((json.loads(item[0]) for item in approval_rows
+                         if json.loads(item[0]).get("owner_instruction_ref") == owner_instruction_ref
+                         and json.loads(item[0]).get("worktree_id") == worktree_id
+                         and json.loads(item[0]).get("path") == row["absolute_canonical_path"]
+                         and json.loads(item[0]).get("head") == row["head_sha"]), None)
+        if approval is None or not owner_instruction_ref:
+            raise PermissionError("separate exact Owner removal approval is missing")
+        with self._connect() as db:
+            threads = db.execute("SELECT thread_key,activity_state FROM threads WHERE worktree_id=?", (worktree_id,)).fetchall()
+            tasks = db.execute("SELECT status FROM tasks WHERE worktree_id=? OR worker_thread_key IN "
+                               "(SELECT thread_key FROM threads WHERE worktree_id=?)", (worktree_id, worktree_id)).fetchall()
+            active_lease = db.execute("SELECT 1 FROM admin_leases WHERE resource=? AND expires_utc>? LIMIT 1",
+                                      (f"worktree:{worktree_id}", now_utc)).fetchone()
+        if not threads or any(thread["activity_state"] != "idle" for thread in threads):
+            raise PermissionError("thread activity is active or unknown")
+        if not tasks or any(task["status"].lower() not in {"completed", "terminal_inactive"} for task in tasks):
+            raise PermissionError("task completion is active or unknown")
+        if active_lease:
+            raise PermissionError("worktree has an active admin lease")
+        if not isinstance(evidence, RemovalEvidence):
+            raise TypeError("typed removal evidence is required")
+        expected_run = row["creation_run_id"]
+        canonical_path = Path(row["absolute_canonical_path"])
+        if (evidence.registration_run_id != expected_run or evidence.expected_run_id != expected_run
+                or evidence.registered_path != canonical_path or evidence.registered_head != row["head_sha"]
+                or evidence.authorization_run_id != expected_run or evidence.authorized_path != canonical_path
+                or evidence.authorized_head != row["head_sha"] or not evidence.exact_authorization
+                or not evidence.inactive_thread or not evidence.inactive_process or not evidence.no_active_lease
+                or not evidence.commits_remotely_reachable or not evidence.evidence_remotely_reachable
+                or not evidence.recovery_proof_passed):
+            raise PermissionError("fresh removal proof is incomplete or does not match the approved candidate")
+        report = assess_removal(canonical_path, Path(managed_root), row["head_sha"], evidence)
+        if not report.eligible:
+            raise PermissionError("candidate must be preserved: " + "; ".join(report.reasons))
+        lease_owner = f"remove:{plan_id}:{worktree_id}"
+        lease_expires = (now + timedelta(minutes=2)).isoformat()
+        lease_token = self.acquire_admin_lease("worktree-admin", lease_owner, now_utc, lease_expires)
+        try:
+            receipt = remove_eligible(report, lambda: evidence)
+            details = {"plan_id": plan_id, "worktree_id": worktree_id, "path": str(receipt.path),
+                       "head": receipt.head, "removed": receipt.removed,
+                       "size_before_bytes": receipt.size_before_bytes, "size_after_bytes": receipt.size_after_bytes,
+                       "owner_instruction_ref": owner_instruction_ref}
+            event = self._observation_event("WORKTREE_REMOVAL_RECEIPT", "worktree", worktree_id,
+                                            now_utc, details)
+            with self._connect() as db:
+                db.execute("BEGIN IMMEDIATE")
+                try:
+                    self._record_in_transaction(db, event)
+                    db.execute("UPDATE worktrees SET status='REMOVED',last_observed_at=? WHERE worktree_id=?",
+                               (now_utc, worktree_id))
+                    db.execute("COMMIT")
+                except BaseException:
+                    if db.in_transaction:
+                        db.execute("ROLLBACK")
+                    raise
+            return details
+        finally:
+            self.release_admin_lease("worktree-admin", lease_owner, lease_token)
 
     def acquire_admin_lease(self, resource: str, owner_id: str, acquired_utc: str,
                             expires_utc: str) -> int:
