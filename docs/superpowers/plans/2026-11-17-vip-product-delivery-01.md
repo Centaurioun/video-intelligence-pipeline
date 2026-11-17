@@ -8,7 +8,7 @@
 
 **Tech Stack:** Existing Python package and pytest suite; `git` worktrees; GitHub CLI for read-only PR/head/check inspection and draft PR publication. No dependency or model/checkpoint changes are planned.
 
-**Spec:** `/Users/yusuf/Downloads/VIP_PRODUCT_DELIVERY_GOAL_DESIGN_2026-11-17.md` (Owner-approved in the active Goal).
+**Spec:** Owner-approved attachment `VIP_PRODUCT_DELIVERY_GOAL_DESIGN_2026-11-17.md` (provided in the active Goal; intentionally not copied with local paths).
 
 ## Global Constraints
 
