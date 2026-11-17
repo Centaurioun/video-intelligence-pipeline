@@ -60,7 +60,7 @@ The new provenance module was included in the candidate tree and binary diff; or
 
 ## Independent review and bounded repair
 
-Independent read-only review first found the missing review-attestation issuance interface; that blocker was confirmed against PR #292 and repaired with the focused RED/GREEN change above. Review then identified missing direct concurrent distinct-ID coverage. The added cross-space race test reproduced a partial-directory side effect; the targeted storage repair now checks sibling compatibility before creating a new directory. Final exact-candidate review found no P0/P1 issue and recommended draft-PR publication. Its P2 evidence limits are successful receipt-attestation persistence, immutability and reapproval remaining unexercised under the synthetic-only scope. The exact-tree review memo will be published on the stacked PR.
+Independent read-only review first found the missing review-attestation issuance interface; that blocker was confirmed against PR #292 and repaired with the focused RED/GREEN change above. Review then identified missing direct concurrent distinct-ID coverage. The added cross-space race test reproduced a partial-directory side effect; the targeted storage repair now checks sibling compatibility before creating a new directory. Final exact-candidate review found no P0/P1 issue and recommended draft-PR publication. Its P2 evidence limits are successful receipt-attestation persistence, immutability and reapproval remaining unexercised under the synthetic-only scope. The review memo is published as [PR #293 comment](https://github.com/Centaurioun/video-intelligence-pipeline/pull/293#issuecomment-6937691619).
 
 ## Evidence boundary and limitations
 
@@ -70,6 +70,16 @@ Independent read-only review first found the missing review-attestation issuance
 - The implementation records the execution-authorization reference but does not validate an Owner grant. The controller must validate that grant before any later authentic execution. A separate Owner artifact-acceptance decision over the review-attestation digest is still required.
 - This report does not claim A02 acceptance, full-alpha acceptance, Gate promotion, or authorization for A03+.
 
-## Publication status
+## GitHub checks and quality findings
 
-GitHub Actions and CodeScene status are head-specific. The published report records the status observed on the implementation commit; the final report-only commit's checks are recorded in the exact-head PR review memo. No pending check is treated as successful.
+For implementation commit `094b681f3dbb0a1eaac2d0b8a86cdb66ee262a8d`:
+
+- GitHub Actions: no workflow runs were attached to this commit (`gh run list` returned an empty list). This is `NOT_OBSERVED`, not a passing Actions result.
+- CodeScene Code Health Review: **FAIL**, completed 2026-11-17 03:51:25 UTC ([analysis](https://codescene.io/projects/86915/delta/results/8459786)). One quality gate passed and five failed.
+  - Hotspot decline: `storage.py` `_reject_sibling_generation_with_other_space` 7.46 → 6.63; `model_space.py` `validate_manifest_compatibility` 8.16 → 7.53; `search.py` `_query_generation_locked` 6.85 → 6.83.
+  - New code health: `generation_provenance.py` scored 6.34, below the 10.00 gate.
+  - Critical maintainability findings: `indexer.py` `_index_generation_lock` Bumpy Road Ahead 9.20 → 6.84; `cli.py` `_cmd_query` Bumpy Road Ahead 8.03 → 7.18; `test_indexer.py` Low Cohesion 9.39 → 7.79.
+  - Other advisory rules: eight files flagged for combinations of Complex Method, Large Method, Complex Conditional, Overall Code Complexity, Excess Number of Function Arguments, and Lines of Code in a Single File.
+- Disposition: These are maintainability/complexity gate findings, not identified functional defects. The independent exact-code reviewer found no P0/P1 issue. No check was suppressed and no score-driven refactor was made. The draft PR remains blocked on CodeScene's failed quality gate and the documented authentic-path evidence limits.
+
+The follow-up report-only commit triggers a new head-specific check run. Its final statuses are recorded in a PR comment; pending checks are never treated as passed.
