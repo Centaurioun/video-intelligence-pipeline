@@ -1,0 +1,58 @@
+{
+  "schema_version": 1,
+  "portfolio_id": "VIP",
+  "goal_id": "VIP/MASTER-GOAL/2",
+  "lane_id": "VERIFY-HOOKS-01",
+  "status": "NEEDS_WORK",
+  "base_sha": "b76542f3f192daec789a4d97dd9b6507526b07cb",
+  "candidate_sha": "bab17835824beaea71612f73241743ed31d65978",
+  "implementation_sha": "bfac9260e9576e5c7c6d01cdc02f14a731e92ca3",
+  "branch": "review/vip-mg2-hook-lifecycle-exact",
+  "changed_paths": [
+    ".orchestration/goals/VIP-MG2-2026-11-17/lanes/VERIFY-HOOKS-01.json"
+  ],
+  "review_scope": [
+    ".codex/hooks.json",
+    "scripts/vip_controller/codex_registry_hook.py",
+    "tests/vip_controller/test_codex_registry_hook.py",
+    "docs/agent-runs/vip-local-registry-operations.md",
+    ".orchestration/goals/VIP-MG2-2026-11-17/lanes/BUILD-HOOKS-01.json"
+  ],
+  "verdict": "NEEDS_WORK",
+  "findings": [
+    {
+      "id": "HOOK_CWD_MODULE_IMPORT",
+      "priority": "P1",
+      "file": ".codex/hooks.json",
+      "line": 8,
+      "summary": "Hook command cannot import the handler when Codex session cwd is a nested repository directory.",
+      "evidence": "Codex runs hook commands with the session cwd. Running `python3 -m scripts.vip_controller.codex_registry_hook SessionStart` from this checkout's tests/ directory produces ModuleNotFoundError for scripts.vip_controller. The hook is therefore skipped for sessions opened below the repository root.",
+      "recommendation": "Resolve the repository root in the command or use a handler path/module invocation that is independent of the session cwd; add a subprocess test with cwd set to a nested directory."
+    },
+    {
+      "id": "HOOK_TIMEOUT_BUDGET",
+      "priority": "P2",
+      "file": ".codex/hooks.json",
+      "line": 10,
+      "summary": "The three-second hook cap can be exhausted by the component timeouts on a slow local machine.",
+      "evidence": "On SessionStart the implementation can spend up to three 0.5-second Git subprocesses and two 0.75-second app-server requests, before Python startup, SQLite work, or cleanup. The total is not bounded below timeoutSec.",
+      "recommendation": "Use one end-to-end deadline or set per-operation budgets whose worst-case total is below the hook timeout, and add a slow-response test."
+    }
+  ],
+  "positive_checks": [
+    "Exact candidate parent is the stated b76542f base.",
+    "Hook code does not read prompt or transcript fields; tests confirm those values are absent from stored event details.",
+    "Registry path is fail-closed against a missing/mismatched local pin and the repository origin; the hook does not create a database.",
+    "SessionEnd records idle without asserting process termination, archive, deletion, or worktree removal.",
+    "The BUILD lane correctly reports activation not verified, no configured Mac pin, and partial subagent/archive coverage."
+  ],
+  "verification": {
+    "focused": "tests/vip_controller/test_codex_registry_hook.py: 9 passed on implementation commit e86a805102fd6ef2e1c9d3b6d4c4113becf24da4; code is unchanged at exact reviewed head.",
+    "full_suite": "tests/vip_controller: 95 passed at exact reviewed head bab17835824beaea71612f73241743ed31d65978.",
+    "diff_check": "Reported an extra blank line at the end of test_codex_registry_hook.py."
+  },
+  "limitations": [
+    "Project hook activation, trust flow, and a real Mac registry write were not verified or performed.",
+    "No real worktree was changed or removed."
+  ]
+}
