@@ -42,11 +42,11 @@
 - Write owner D: `docs/agent-runs/vip-real-validation-01/lanes/S4-query-baseline.md`
 
 - [ ] Dispatch the four read-only tasks concurrently from this exact base using isolated Luna-medium worktrees.
-- [x] S1 checked current tracked authorization and source-use records before source access. The Owner then authorized only read-only local identification and integrity checks; source-use rights/consent remain a separate execution gate.
-- [ ] S2 inspects the current SigLIP2 profile and local asset/runtime identity without constructing a model session or running inference; it records only sanitized match status in Git.
-- [ ] S3 traces the current index → receipt → independent attestation → digest-gated query path and runs only appropriate synthetic tests; it does not access the real source or model assets.
-- [ ] S4 examines the historical query/anchor evaluation contract and existing operator instructions; it does not access the source, model, private artifacts or thumbnails.
-- [ ] H0 verifies exact-base handoffs and memo contents before admitting their conclusions.
+- [x] S1 checked current tracked authorization and source-use records before source access. The Owner later confirmed rights, participant consent, local processing, retention and revocation terms before media processing.
+- [x] S2 reviewed the tracked SigLIP2 profile/loader contract and wrote sanitized findings. H0 preflight and the independent AC06 review separately verified the actual authorized asset/runtime identities; no static memo is treated as runtime evidence.
+- [x] S3 traced the index → receipt → independent attestation → digest-gated query path using source and synthetic tests only; it did not access the real source or model assets. H0 ran two focused synthetic attestation-gating tests.
+- [x] S4 examined the historical query/anchor evaluation contract and operator instructions without accessing the source, model, private artifacts or thumbnails. It found no valid exact query-to-label anchor for this run.
+- [x] H0 verified exact-base handoffs, exclusive memo paths, sanitized contents and final dispositions before admitting conclusions.
 
 ### Task 2: Exact private preflight
 
@@ -59,7 +59,7 @@
 - [x] Verify the local SigLIP2 model profile, frozen revision, model weight digest, required processor assets and runtime versions. No model load or inference.
 - [x] Confirm the selected MPS device is available without fallback; create new private empty index/output roots after collision checks.
 - [x] Verify FFmpeg/FFprobe binary identities and record offline invocation settings. No frame decode or sampling was performed.
-- [ ] Obtain Owner confirmation of rights basis, authority, consent or other permitted basis for depicted people/performers, retention limit and revocation condition before any decode, sample, embedding, index or query operation.
+- [x] Obtain Owner confirmation of rights basis, authority, consent or other permitted basis for depicted people/performers, retention limit and revocation condition before any decode, sample, embedding, index or query operation.
 
 ### Task 3: Supported single-source authenticated index
 
@@ -67,10 +67,10 @@
 - Product implementation is owned by the existing CLI and indexer; code changes are not admitted unless a specific defect is demonstrated and given an exclusive TDD writer lane.
 - All index artifacts, source snapshots, thumbnails, SQLite data, receipts and logs: private local output only.
 
-- [ ] Run `python -m persistent_local_index.cli index` once for the authorized source using the verified local SigLIP2 profile, explicit device, new private index root, and `VIP/REAL-VALIDATION/01` execution reference. Set offline flags. The exact arguments and stdout are retained only in the private run record.
-- [ ] Require exactly one discovered source, successful source snapshot, zero failed items, authentic schema-v2 generation, loader-issued model session, expected semantic space and source immutability.
-- [ ] Verify source count, row count/range, vector geometry, manifest, DB state, thumbnail artifact set and generation receipt. Record source-native PTS/timebase facts separately from semantic timestamps.
-- [ ] Confirm the original source hash is unchanged and no previous index path or generation was modified.
+- [x] Run the authorized single-source CLI with offline flags and a private execution-authorization reference. The first run's stale identity binding was preserved as a non-attested attempt; a corrected private binding and fresh index root were used for the accepted run. Full commands and output remain private.
+- [x] Require exactly one discovered source, successful source snapshot, zero failed items, authentic schema-v2 generation, loader-issued model session, matching corrected semantic-space binding and source immutability.
+- [x] Verify source count, row count/range, vector geometry, manifest, DB state, thumbnail artifact set and generation receipt. An independent source-native PTS audit was compared to all indexed sample PTS values.
+- [x] Confirm the original source hash is unchanged and no pre-existing index path or generation was modified.
 
 ### Task 4: Independent AC06 verification and artifact preparation
 
@@ -78,10 +78,10 @@
 - Write owner E: `docs/agent-runs/vip-real-validation-01/lanes/S5-ac06-review.md`
 - Private artifacts: immutable generation receipt and attestation under the new private generation root.
 
-- [ ] Dispatch an independent read-only reviewer on the exact indexed generation and receipt digest. The reviewer recomputes receipt/artifact digests, verifies model/source/generation binding and confirms no source, model, index or output mutation; all media/model paths remain private.
-- [ ] If the review passes, have that reviewer produce the AC06 generation review attestation bound to the exact receipt and artifact revision. Do not let H0 self-assert independent review.
-- [ ] Independently verify the resulting attestation bytes and digest. Record a sanitized Owner decision packet containing exact candidate SHA, attestation digest, scope, verdict and explicit limitations.
-- [ ] Stop before authenticated query. Ask the Owner to accept this exact AC06 attestation digest; do not label the Goal complete while acceptance is pending.
+- [x] Dispatch an independent read-only reviewer on the exact indexed generation and receipt digest. The reviewer recomputed receipt/artifact digests, verified model/source/generation binding and confirmed the source and model weights were not opened in review; all paths remain private.
+- [x] The independent reviewer produced the AC06 generation review attestation bound to the exact receipt and artifact revision.
+- [x] H0 independently verified the resulting attestation bytes and digest; the sanitized owner decision is reflected in the local run evidence and ledger.
+- [x] Stop before authenticated query until Owner acceptance of the exact AC06 attestation digest. The Owner accepted that digest before query.
 
 ### Task 5: Authenticated fresh-process retrieval after Owner acceptance
 
@@ -89,10 +89,10 @@
 - Private query result and execution logs outside Git.
 - Public summary: `docs/agent-runs/vip-real-validation-01/ledger.md`.
 
-- [ ] After the Owner's explicit acceptance of the exact digest, run `python -m persistent_local_index.cli query` in a new OS process with the same verified local model/profile/device, the accepted generation attestation SHA-256, one previously documented natural-language query, and bounded top-k.
-- [ ] Require AC06 verification to succeed before text-model construction; require exact generation/space identity and expected source-only attribution. Keep query text and raw ranking private.
-- [ ] Record ranked POINTs with integer PTS, positive rational timebase, row identity and source digest. Never represent them as exact cuts.
-- [ ] Compare results with the historical labeled anchor only if S4 confirms the label/query contract is valid for this unchanged source; otherwise report the observed ranking without fabricated quality claims.
+- [x] After Owner acceptance of the exact digest, run the query in a new OS process with the verified local model/profile/device, accepted generation attestation, recorded query and bounded top-k. The private command, stdout and stderr are retained locally.
+- [x] AC06 verification succeeded before text-model construction; the query used the attested generation/space and all five hits resolve to the single authorized source. Query text and raw ranking remain private.
+- [x] The private result records ranked POINTs with integer PTS, positive rational timebase, row identity and source digest. These results are not exact cuts.
+- [x] S4 found no exact query-to-label anchor for this run. The five returned candidates remain an unscored retrieval observation; no historical quality claim is made.
 
 ### Task 6: Final independent verification and handoff
 
