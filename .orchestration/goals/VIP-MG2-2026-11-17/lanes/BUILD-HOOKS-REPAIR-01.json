@@ -1,0 +1,74 @@
+{
+  "schema_version": 1,
+  "portfolio_id": "VIP",
+  "goal_id": "VIP/MASTER-GOAL/2",
+  "lane_id": "BUILD-HOOKS-REPAIR-01",
+  "status": "READY_FOR_PARENT_DISPOSITION",
+  "base_sha": "bab17835824beaea71612f73241743ed31d65978",
+  "candidate_sha": "fb5fddbd116e3770822107388df946b266ac3f16",
+  "branch": "codex/vip-mg2-hook-budget-fix",
+  "worktree_path": "LOCAL_ONLY_NOT_RECORDED_IN_TRACKED_STATE",
+  "changed_paths": [
+    ".codex/hooks.json",
+    "scripts/vip_controller/codex_registry_hook.py",
+    "scripts/vip_controller/local_registry.py",
+    "tests/vip_controller/test_codex_registry_hook.py"
+  ],
+  "public_interfaces_changed": [
+    "Optional keyword-only timeout_seconds on open_registry and Registry; default remains five seconds",
+    "SessionStart and SessionEnd hook commands now resolve the repository root from nested working directories"
+  ],
+  "tdd": {
+    "red": [
+      {
+        "command": "pytest tests/vip_controller/test_codex_registry_hook.py::test_repo_hook_command_imports_from_nested_repository_directory -q",
+        "result": "failed: hook command run from tests/ exited 1 with ModuleNotFoundError for scripts.vip_controller"
+      },
+      {
+        "command": "pytest tests/vip_controller/test_codex_registry_hook.py::test_registry_lock_contention_fails_within_hook_budget tests/vip_controller/test_codex_registry_hook.py::test_repo_hook_command_imports_from_nested_repository_directory -q",
+        "result": "failed: exclusive SQLite lock held the hook for about 5.4 seconds before OperationalError; nested-directory invocation still failed to import"
+      }
+    ],
+    "green": "After repair, both regression tests passed in under half a second; hook-focused suite and full controller suite passed."
+  },
+  "implementation": {
+    "hook_deadline_seconds": 2.4,
+    "codex_timeout_seconds": 3,
+    "git_command_timeout_seconds": 0.2,
+    "app_server_request_timeout_seconds": 0.25,
+    "sqlite_timeout_seconds": 0.15,
+    "database_time_reserved_seconds": 0.6,
+    "notes": "One monotonic deadline bounds Git and app-server waits. The hook's SQLite operations use an explicit short timeout. Existing registry callers retain the five-second default."
+  },
+  "test_entrypoints": [
+    {
+      "command": "/Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest tests/vip_controller/test_codex_registry_hook.py -q",
+      "result": "11 passed"
+    },
+    {
+      "command": "/Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest tests/vip_controller -q",
+      "result": "97 passed"
+    },
+    {
+      "command": "python -m compileall -q scripts/vip_controller/local_registry.py scripts/vip_controller/codex_registry_hook.py tests/vip_controller/test_codex_registry_hook.py",
+      "result": "passed"
+    },
+    {
+      "command": "python -m json.tool .codex/hooks.json",
+      "result": "passed"
+    },
+    {
+      "command": "git diff --check",
+      "result": "passed"
+    },
+    {
+      "command": "trail check",
+      "result": "no conflicts; three unrelated nonblocking notices"
+    }
+  ],
+  "scope_limits": {
+    "real_registry_written": false,
+    "real_worktree_inspected_or_removed": false,
+    "project_hook_activation_verified": false
+  }
+}
