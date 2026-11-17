@@ -57,6 +57,7 @@ SIGLIP2_BASE_PROCESSOR_ASSETS: tuple[str, ...] = (
 )
 
 MANIFEST_SCHEMA_PATH = "manifest.json"
+_V2_MANIFEST_WRITE_PERMIT = object()
 
 
 @dataclass(frozen=True)
@@ -86,6 +87,15 @@ class GenerationSpec:
     sampling_policy_version: int
     sampling_interval_seconds: float
     selected_stream_policy: str
+    provenance_contract_version: int | None = None
+
+    def __post_init__(self) -> None:
+        if self.schema_version == 1 and self.provenance_contract_version is not None:
+            raise ValueError("PROVENANCE_VERSION_REQUIRES_SCHEMA_V2")
+        if self.schema_version == 2 and self.provenance_contract_version != 1:
+            raise ValueError("SCHEMA_V2_REQUIRES_PROVENANCE_CONTRACT_V1")
+        if self.schema_version not in (1, 2):
+            raise ValueError(f"UNSUPPORTED_SCHEMA_VERSION:{self.schema_version}")
 
 
 # --------------------------------------------------------------------------
@@ -189,11 +199,10 @@ def generation_id_for(
     sampling_policy_version: int,
     sampling_interval_seconds: float,
     selected_stream_policy: str,
+    provenance_contract_version: int | None = None,
 ) -> str:
     """Deterministic generation identity from semantic space + sampling policy."""
-    return _sha256_bytes(
-        canonical_json(
-            {
+    payload = {
                 "space_id": space_id,
                 "schema_version": schema_version,
                 "sampling_policy_id": sampling_policy_id,
@@ -201,24 +210,34 @@ def generation_id_for(
                 "sampling_interval_seconds": sampling_interval_seconds,
                 "selected_stream_policy": selected_stream_policy,
             }
-        ).encode("utf-8")
-    )
+    if provenance_contract_version is not None:
+        payload["provenance_contract_version"] = provenance_contract_version
+    return _sha256_bytes(canonical_json(payload).encode("utf-8"))
 
 
 def build_generation_spec(
-    space: SemanticSpace, *, sampling_interval_seconds: float = SAMPLING_INTERVAL_SECONDS
+    space: SemanticSpace, *, sampling_interval_seconds: float = SAMPLING_INTERVAL_SECONDS,
+    schema_version: int = SCHEMA_VERSION,
+    provenance_contract_version: int | None = None,
 ) -> GenerationSpec:
-    """Build the v1 generation spec for ``space`` (fixed sampling policy)."""
+    """Build a versioned generation spec without changing semantic-space identity."""
+    if schema_version == 1 and provenance_contract_version is not None:
+        raise ValueError("PROVENANCE_VERSION_REQUIRES_SCHEMA_V2")
+    if schema_version == 2 and provenance_contract_version != 1:
+        raise ValueError("SCHEMA_V2_REQUIRES_PROVENANCE_CONTRACT_V1")
+    if schema_version not in (1, 2):
+        raise ValueError(f"UNSUPPORTED_SCHEMA_VERSION:{schema_version}")
     space_id = semantic_space_id(space)
     return GenerationSpec(
-        schema_version=SCHEMA_VERSION,
+        schema_version=schema_version,
         generation_id=generation_id_for(
             space_id=space_id,
-            schema_version=SCHEMA_VERSION,
+            schema_version=schema_version,
             sampling_policy_id=SAMPLING_POLICY_ID,
             sampling_policy_version=SAMPLING_POLICY_VERSION,
             sampling_interval_seconds=sampling_interval_seconds,
             selected_stream_policy=SELECTED_STREAM_POLICY,
+            provenance_contract_version=provenance_contract_version,
         ),
         space=space,
         space_id=space_id,
@@ -226,6 +245,7 @@ def build_generation_spec(
         sampling_policy_version=SAMPLING_POLICY_VERSION,
         sampling_interval_seconds=sampling_interval_seconds,
         selected_stream_policy=SELECTED_STREAM_POLICY,
+        provenance_contract_version=provenance_contract_version,
     )
 
 
@@ -263,7 +283,7 @@ def assert_same_space(expected: SemanticSpace, live: SemanticSpace) -> None:
 
 
 def _manifest_payload(spec: GenerationSpec, committed_rows: int) -> dict[str, object]:
-    return {
+    payload = {
         "schema_version": spec.schema_version,
         "generation_id": spec.generation_id,
         "space_id": spec.space_id,
@@ -278,15 +298,23 @@ def _manifest_payload(spec: GenerationSpec, committed_rows: int) -> dict[str, ob
         "created_at": datetime.now(timezone.utc).isoformat(),
         "committed_rows": int(committed_rows),
     }
+    if spec.provenance_contract_version is not None:
+        payload["provenance_contract_version"] = spec.provenance_contract_version
+    return payload
 
 
-def write_manifest(path: Path, spec: GenerationSpec, committed_rows: int) -> None:
+def write_manifest(
+    path: Path, spec: GenerationSpec, committed_rows: int, *,
+    _v2_write_permit: object | None = None,
+) -> None:
     """Atomically write the generation manifest.
 
     Atomicity is via write-to-temp + ``os.replace`` in the same directory, so a
     crash mid-write cannot leave a truncated manifest.
     """
     path = Path(path)
+    if spec.schema_version == 2 and _v2_write_permit is not _V2_MANIFEST_WRITE_PERMIT:
+        raise ValueError("V2_MANIFEST_WRITE_GATE_REQUIRED")
     path.parent.mkdir(parents=True, exist_ok=True)
     payload = _manifest_payload(spec, committed_rows)
     if path.is_file():
@@ -352,6 +380,8 @@ def validate_manifest_compatibility(
         ("sampling_interval_seconds", live.sampling_interval_seconds),
         ("selected_stream_policy", live.selected_stream_policy),
     )
+    if live.provenance_contract_version is not None:
+        scalars += (("provenance_contract_version", live.provenance_contract_version),)
     for field, expected in scalars:
         if field not in manifest:
             raise ValueError(f"MANIFEST_FIELD_MISSING:{field}")
@@ -396,4 +426,8 @@ def generation_spec_from_manifest(manifest: Mapping[str, object]) -> GenerationS
         sampling_policy_version=int(manifest["sampling_policy_version"]),
         sampling_interval_seconds=float(manifest["sampling_interval_seconds"]),
         selected_stream_policy=str(manifest["selected_stream_policy"]),
+        provenance_contract_version=(
+            int(manifest["provenance_contract_version"])
+            if "provenance_contract_version" in manifest else None
+        ),
     )

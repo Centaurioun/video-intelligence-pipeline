@@ -20,6 +20,7 @@ import pytest
 
 from persistent_local_index.model_profile import ModelProfile
 from persistent_local_index.siglip2_native import (
+    AuthenticSiglip2Session,
     Siglip2Session,
     open_authentic_siglip2_session,
     open_siglip2_session,
@@ -618,3 +619,12 @@ def test_open_authentic_session_rejects_tampered_weights(tmp_path: Path):
 
     with pytest.raises(ValueError, match="MODEL_WEIGHTS_DIGEST_MISMATCH"):
         open_authentic_siglip2_session(model_root=model_dir, device="cpu")
+
+
+def test_caller_constructed_authentic_session_has_no_loader_capability(tmp_path: Path):
+    session = AuthenticSiglip2Session(
+        profile=_siglip2_profile(), runtime_identity="test", model=None,
+        processor=None, device="cpu", model_root=tmp_path,
+    )
+    assert session.authentic is True
+    assert session.is_loader_issued is False

@@ -88,6 +88,8 @@ def _build_space(args) -> SemanticSpace:
 def _build_image_embedder(model_root: Path, weights_sha256: str, device: str,
                           model_revision: str | None = None):
     session = _open_validated_session(Path(model_root), weights_sha256, device, model_revision)
+    if _is_siglip2(Path(model_root), weights_sha256, ""):
+        return session
     return lambda paths: _embed_images(session, paths)
 
 
@@ -181,11 +183,25 @@ def _cmd_index(args) -> int:
     if not args.fake_embedder and (not args.model_identity or not args.model_revision):
         raise ValueError("REAL_MODEL_IDENTITY_AND_REVISION_REQUIRED")
     space = _build_space(args)
-    spec = build_generation_spec(space, sampling_interval_seconds=FIXED_SAMPLING_INTERVAL_SECONDS)
+    authentic_siglip2 = (
+        not args.fake_embedder and _is_siglip2(Path(args.model_root), args.weights_sha256, args.model_identity)
+    )
+    authorization_ref = getattr(args, "execution_authorization_ref", None)
+    if authentic_siglip2 and not authorization_ref:
+        raise ValueError("EXECUTION_AUTHORIZATION_REFERENCE_REQUIRED")
+    spec = build_generation_spec(
+        space, sampling_interval_seconds=FIXED_SAMPLING_INTERVAL_SECONDS,
+        schema_version=2 if authentic_siglip2 else 1,
+        provenance_contract_version=1 if authentic_siglip2 else None,
+    )
     embedder = (_fake_image_embedder() if args.fake_embedder else
                 _build_image_embedder(Path(args.model_root), args.weights_sha256, device,
                                       args.model_revision))
-    summary = index_inputs(input_path, Path(args.index_root), spec, embedder)
+    summary = index_inputs(
+        input_path, Path(args.index_root), spec, embedder,
+        base_attestation_sha256=getattr(args, "generation_attestation_sha256", None),
+        execution_authorization_ref=authorization_ref,
+    )
     print(json.dumps({
         "ok": summary.failed == 0, "generation_id": summary.generation_id,
         "indexed": summary.indexed, "skipped": summary.skipped,
@@ -206,8 +222,33 @@ def _cmd_query(args) -> int:
     if not candidates:
         print(f"NO_GENERATION_FOUND:{args.index_root}", file=sys.stderr)
         return 2
+    authentic_siglip2 = (
+        not args.fake_embedder and _is_siglip2(Path(args.model_root), args.weights_sha256, args.model_identity)
+    )
+    expected_attestation = getattr(args, "generation_attestation_sha256", None)
     spec = None
+    if authentic_siglip2:
+        if expected_attestation:
+            matches = [candidate for candidate_root, candidate in candidates
+                       if (candidate_root / "provenance" / "attestations" / f"{expected_attestation}.json").is_file()]
+            if len(matches) != 1:
+                raise ValueError(f"ATTESTATION_GENERATION_MATCH_COUNT:{len(matches)}")
+            spec = matches[0]
+            assert_same_space(space, spec.space)
+        else:
+            compatible = []
+            for _candidate_root, candidate in candidates:
+                try:
+                    assert_same_space(space, candidate.space)
+                    compatible.append(candidate)
+                except ValueError:
+                    continue
+            if not compatible:
+                assert_same_space(space, candidates[0][1].space)
+            raise ValueError("GENERATION_ATTESTATION_REQUIRED")
     for _root, candidate in candidates:
+        if spec is not None:
+            break
         try:
             assert_same_space(space, candidate.space)
         except ValueError:
@@ -222,10 +263,18 @@ def _cmd_query(args) -> int:
     if not texts:
         print("NO_QUERY_SUPPLIED", file=sys.stderr)
         return 2
-    embedder = (_fake_text_embedder() if args.fake_embedder else
-                _build_text_embedder(Path(args.model_root), args.weights_sha256, device,
-                                     args.model_revision))
-    results = query_generation(Path(args.index_root), spec, texts, embedder, top_k=args.top_k)
+    if authentic_siglip2:
+        embedder = lambda: _build_text_embedder(
+            Path(args.model_root), args.weights_sha256, device, args.model_revision
+        )
+    else:
+        embedder = (_fake_text_embedder() if args.fake_embedder else
+                    _build_text_embedder(Path(args.model_root), args.weights_sha256, device,
+                                         args.model_revision))
+    results = query_generation(
+        Path(args.index_root), spec, texts, embedder, top_k=args.top_k,
+        expected_attestation_sha256=expected_attestation if authentic_siglip2 else None,
+    )
     print(json.dumps({
         "ok": True, "generation_id": spec.generation_id, "device": device,
         "top_k": args.top_k,
@@ -248,12 +297,15 @@ def build_parser() -> argparse.ArgumentParser:
     index.add_argument("--model-root", required=True); index.add_argument("--weights-sha256", required=True)
     index.add_argument("--model-identity", default=""); index.add_argument("--model-revision", default="")
     index.add_argument("--device", default="cpu", choices=["cpu", "mps"])
+    index.add_argument("--generation-attestation-sha256")
+    index.add_argument("--execution-authorization-ref")
     index.add_argument("--fake-embedder", action="store_true", help=argparse.SUPPRESS); index.set_defaults(handler=_cmd_index)
     query = subcommands.add_parser("query", help="search persisted vectors")
     query.add_argument("--index-root", required=True); query.add_argument("--model-root", required=True)
     query.add_argument("--weights-sha256", required=True); query.add_argument("--model-identity", default="")
     query.add_argument("--model-revision", default=""); query.add_argument("--query", action="append", required=True)
     query.add_argument("--top-k", type=int, default=5); query.add_argument("--device", default="cpu", choices=["cpu", "mps"])
+    query.add_argument("--generation-attestation-sha256")
     query.add_argument("--fake-embedder", action="store_true", help=argparse.SUPPRESS); query.set_defaults(handler=_cmd_query)
     return parser
 

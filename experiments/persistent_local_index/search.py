@@ -31,6 +31,7 @@ Two entry points exist by design:
 from __future__ import annotations
 
 from dataclasses import dataclass
+from contextlib import nullcontext
 from fractions import Fraction
 from pathlib import Path
 from typing import Callable, Mapping, Sequence
@@ -45,6 +46,7 @@ from persistent_local_index.model_space import (
 )
 from persistent_local_index.storage import (
     GenerationPaths,
+    WriterLock,
     connect_db,
     open_or_create_generation,
     read_committed_counts,
@@ -397,7 +399,7 @@ def _sample_meta_from_row(generation: GenerationPaths, row) -> SampleMeta:
 
 
 def fetch_sample_metadata(
-    generation: GenerationPaths, committed_rows: int, row_ids: Sequence[int]
+    generation: GenerationPaths, committed_rows: int, row_ids: Sequence[int], *, immutable: bool = False
 ) -> dict[int, SampleMeta]:
     """Fetch full metadata for an explicit, bounded set of committed row ids.
 
@@ -412,7 +414,7 @@ def fetch_sample_metadata(
     if not wanted:
         return {}
     placeholders = ",".join("?" * len(wanted))
-    conn = connect_db(generation, readonly=True)
+    conn = connect_db(generation, readonly=True, immutable=immutable)
     try:
         rows = conn.execute(
             _ROW_METADATA_SQL.format(placeholders=placeholders),
@@ -424,7 +426,7 @@ def fetch_sample_metadata(
 
 
 def load_active_row_mask(
-    generation: GenerationPaths, committed_rows: int
+    generation: GenerationPaths, committed_rows: int, *, immutable: bool = False
 ) -> np.ndarray:
     """Compact boolean activity mask for the committed prefix.
 
@@ -435,7 +437,7 @@ def load_active_row_mask(
     mask = np.zeros(committed_rows, dtype=bool)
     if committed_rows == 0:
         return mask
-    conn = connect_db(generation, readonly=True)
+    conn = connect_db(generation, readonly=True, immutable=immutable)
     try:
         rows = conn.execute(
             "SELECT row_id FROM samples WHERE row_id < ? AND active=1",
@@ -481,7 +483,7 @@ def open_generation_for_query(
     manifest = load_manifest(generation.manifest)
     validate_manifest_compatibility(manifest, live_spec)
 
-    conn = connect_db(generation, readonly=True)
+    conn = connect_db(generation, readonly=True, immutable=live_spec.schema_version == 2)
     try:
         committed_rows, committed_bytes = read_committed_counts(conn)
         require_committed_geometry(
@@ -523,7 +525,9 @@ def open_generation_for_query(
         holder.clear()
         handle.close()
 
-    active_mask = load_active_row_mask(generation, committed_rows)
+    active_mask = load_active_row_mask(
+        generation, committed_rows, immutable=live_spec.schema_version == 2
+    )
     return generation, matrix, active_mask, _close
 
 
@@ -581,7 +585,7 @@ def _raise_if_sibling_space_conflicts(
         )
 
 
-def query_generation(
+def _query_generation_locked(
     index_root: Path,
     live_spec: GenerationSpec,
     texts: Sequence[str],
@@ -632,14 +636,20 @@ def query_generation(
         # Fetch the first winner union together. If missing rows require a
         # lower score cohort, cache every requested id (including missing
         # metadata) and fetch only newly needed ids as the exact scan expands.
-        metadata = fetch_sample_metadata(generation, committed_rows, sorted(union))
+        metadata = fetch_sample_metadata(
+            generation, committed_rows, sorted(union),
+            immutable=live_spec.schema_version == 2,
+        )
         fetched = set(union)
 
         def cached_fetch(row_ids: Sequence[int]) -> Mapping[int, SampleMeta]:
             missing = sorted(set(row_ids) - fetched)
             if missing:
                 metadata.update(
-                    fetch_sample_metadata(generation, committed_rows, missing)
+                    fetch_sample_metadata(
+                        generation, committed_rows, missing,
+                        immutable=live_spec.schema_version == 2,
+                    )
                 )
                 fetched.update(missing)
             return _metadata_lookup(metadata)(row_ids)
@@ -675,3 +685,56 @@ def query_generation(
         return results
     finally:
         close()
+
+
+def _query_generation_with_verifier(
+    index_root: Path,
+    live_spec: GenerationSpec,
+    texts: Sequence[str],
+    text_embedder: Callable[[Sequence[str]], np.ndarray] | Callable[[], Callable[[Sequence[str]], np.ndarray]],
+    *,
+    top_k: int,
+    expected_attestation_sha256: str | None = None,
+    attestation_verifier: Callable[[GenerationPaths, str], object],
+) -> dict[str, tuple[SearchHit, ...]]:
+    """Verify v2 trust under a shared lock before constructing the text encoder."""
+    if live_spec.schema_version != 2 and expected_attestation_sha256 is None:
+        return _query_generation_locked(index_root, live_spec, texts, text_embedder, top_k=top_k)
+    if expected_attestation_sha256 is None:
+        raise ValueError("GENERATION_ATTESTATION_REQUIRED")
+    generation_root = Path(index_root) / "generations" / live_spec.generation_id
+    paths = GenerationPaths(
+        generation_root, generation_root / "manifest.json", generation_root / "index.sqlite",
+        generation_root / "vectors.f32", generation_root / "thumbs", generation_root / "staging",
+        generation_root / "writer.lock",
+    )
+    root_context = (
+        WriterLock.existing_shared(Path(index_root) / "generations" / ".creation.lock")
+        if live_spec.schema_version == 2 else nullcontext()
+    )
+    with root_context:
+        with WriterLock.existing_shared(paths.lock):
+            attestation_verifier(paths, expected_attestation_sha256)
+            encoder = text_embedder()
+            return _query_generation_locked(index_root, live_spec, texts, encoder, top_k=top_k)
+
+
+def query_generation(
+    index_root: Path,
+    live_spec: GenerationSpec,
+    texts: Sequence[str],
+    text_embedder: Callable[[Sequence[str]], np.ndarray] | Callable[[], Callable[[Sequence[str]], np.ndarray]],
+    *,
+    top_k: int,
+    expected_attestation_sha256: str | None = None,
+) -> dict[str, tuple[SearchHit, ...]]:
+    if live_spec.schema_version != 2 and expected_attestation_sha256 is None:
+        return _query_generation_locked(index_root, live_spec, texts, text_embedder, top_k=top_k)
+    if expected_attestation_sha256 is None:
+        raise ValueError("GENERATION_ATTESTATION_REQUIRED")
+    from persistent_local_index.generation_provenance import verify_generation_attestation
+    return _query_generation_with_verifier(
+        index_root, live_spec, texts, text_embedder, top_k=top_k,
+        expected_attestation_sha256=expected_attestation_sha256,
+        attestation_verifier=verify_generation_attestation,
+    )

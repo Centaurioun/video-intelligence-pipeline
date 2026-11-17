@@ -256,3 +256,32 @@ def test_build_processor_asset_digests(tmp_path):
     (tmp_path / "tokenizer.model").unlink()
     with pytest.raises(ValueError, match="PROCESSOR_ASSET_MISSING:tokenizer.model"):
         build_processor_asset_digests(tmp_path, asset_names=SIGLIP2_BASE_PROCESSOR_ASSETS)
+
+
+def test_authentic_v2_generation_version_separates_identity_without_changing_space():
+    legacy = build_generation_spec(_space())
+    authentic_v2 = build_generation_spec(
+        _space(), schema_version=2, provenance_contract_version=1
+    )
+
+    assert authentic_v2.schema_version == 2
+    assert authentic_v2.provenance_contract_version == 1
+    assert authentic_v2.space_id == legacy.space_id
+    assert authentic_v2.generation_id != legacy.generation_id
+    assert authentic_v2.generation_id == build_generation_spec(
+        _space(), schema_version=2, provenance_contract_version=1
+    ).generation_id
+
+
+def test_schema_v2_requires_provenance_version_in_direct_spec():
+    from persistent_local_index.model_space import GenerationSpec
+
+    v1 = build_generation_spec(_space())
+    with pytest.raises(ValueError, match="SCHEMA_V2_REQUIRES_PROVENANCE_CONTRACT_V1"):
+        GenerationSpec(
+            schema_version=2, generation_id=v1.generation_id, space=v1.space,
+            space_id=v1.space_id, sampling_policy_id=v1.sampling_policy_id,
+            sampling_policy_version=v1.sampling_policy_version,
+            sampling_interval_seconds=v1.sampling_interval_seconds,
+            selected_stream_policy=v1.selected_stream_policy,
+        )

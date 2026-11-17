@@ -9,13 +9,15 @@ import sys
 import numpy as np
 import pytest
 
-from persistent_local_index.model_space import SemanticSpace, build_generation_spec
+from persistent_local_index.model_space import SemanticSpace, build_generation_spec, write_manifest
 from persistent_local_index.storage import (
     GenerationPaths,
     PersistedSample,
     WriterLock,
+    _V2_WRITE_PERMIT,
     append_source_segment,
     connect_db,
+    generation_paths,
     open_or_create_generation,
     read_committed_counts,
     reconcile_vector_tail,
@@ -639,3 +641,132 @@ def test_append_rejects_committed_row_byte_mismatch_before_truncating(tmp_path: 
     assert read_committed_counts(conn) == (1, 2 * 1152 * 4)
     assert paths.vectors.read_bytes() == file_before
     conn.close()
+
+
+def test_only_same_space_same_sampling_v1_v2_siblings_coexist(tmp_path: Path):
+    root = tmp_path / "idx"
+    v1 = _spec()
+    v2 = build_generation_spec(
+        _space(), schema_version=2, provenance_contract_version=1
+    )
+    open_or_create_generation(root, v1)
+    open_or_create_generation(root, v2, _v2_write_permit=_V2_WRITE_PERMIT)
+    assert (root / "generations" / v1.generation_id / "manifest.json").is_file()
+    assert (root / "generations" / v2.generation_id / "manifest.json").is_file()
+
+    other_sampling = build_generation_spec(
+        _space(), sampling_interval_seconds=9.0,
+        schema_version=2, provenance_contract_version=1,
+    )
+    with pytest.raises(ValueError, match="GENERATION_MISMATCH"):
+        open_or_create_generation(root, other_sampling, _v2_write_permit=_V2_WRITE_PERMIT)
+
+
+def test_provenance_artifact_set_rejects_wal_and_uncommitted_vector_tail(tmp_path: Path):
+    from persistent_local_index.generation_provenance import artifact_set
+
+    paths = open_or_create_generation(tmp_path / "idx", _spec())
+    conn = connect_db(paths)
+    conn.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+    conn.close()
+    artifacts, rows, vector_bytes = artifact_set(paths, _spec())
+    assert set(artifacts) == {"manifest", "database", "vectors"}
+    assert rows == 0 and vector_bytes == 0
+    assert not Path(str(paths.database) + "-wal").exists()
+    assert not Path(str(paths.database) + "-shm").exists()
+    paths.vectors.write_bytes(b"uncommitted-tail")
+    with pytest.raises(ValueError, match="PROVENANCE_VECTOR_PREFIX_MISMATCH"):
+        artifact_set(paths, _spec())
+    paths.vectors.write_bytes(b"")
+    Path(str(paths.database) + "-wal").write_bytes(b"stale")
+    with pytest.raises(ValueError, match="PROVENANCE_SQLITE_WAL_AMBIGUOUS"):
+        artifact_set(paths, _spec())
+
+
+def test_shared_generation_reader_holds_off_blocking_writer(tmp_path: Path):
+    import threading
+    import time
+
+    lock_path = tmp_path / "writer.lock"
+    lock_path.touch()
+    reader_ready = threading.Event()
+    release_reader = threading.Event()
+    writer_entered = threading.Event()
+
+    def reader():
+        with WriterLock.existing_shared(lock_path):
+            reader_ready.set()
+            release_reader.wait(timeout=2)
+
+    def writer():
+        with WriterLock.existing_exclusive(lock_path):
+            writer_entered.set()
+
+    reader_thread = threading.Thread(target=reader)
+    reader_thread.start()
+    assert reader_ready.wait(timeout=2)
+    writer_thread = threading.Thread(target=writer)
+    writer_thread.start()
+    time.sleep(0.05)
+    assert not writer_entered.is_set()
+    release_reader.set()
+    writer_thread.join(timeout=2)
+    reader_thread.join(timeout=2)
+    assert writer_entered.is_set()
+
+
+def test_v2_direct_storage_open_refuses_before_creating_root(tmp_path: Path):
+    base = _spec()
+    v2 = build_generation_spec(base.space, schema_version=2, provenance_contract_version=1)
+    root = tmp_path / "blocked-v2"
+    with pytest.raises(ValueError, match="V2_GENERATION_WRITE_GATE_REQUIRED"):
+        open_or_create_generation(root, v2)
+    assert not root.exists()
+
+
+def test_v2_partial_generation_is_preserved_and_not_resumed(tmp_path: Path):
+    base = _spec()
+    spec = build_generation_spec(base.space, schema_version=2, provenance_contract_version=1)
+    generation_root = tmp_path / "idx" / "generations" / spec.generation_id
+    generation_root.mkdir(parents=True)
+    marker = generation_root / "partial-vector-tail"
+    marker.write_bytes(b"partial")
+    before = marker.read_bytes()
+    with pytest.raises(ValueError, match="UNVERIFIED_GENERATION_FOR_RESUME"):
+        open_or_create_generation(
+            tmp_path / "idx", spec, _v2_write_permit=_V2_WRITE_PERMIT
+        )
+    assert marker.read_bytes() == before
+    assert not (generation_root / "manifest.json").exists()
+
+
+def test_low_level_v2_mutators_require_internal_write_permit(tmp_path: Path):
+    import sqlite3
+
+    base = _spec()
+    v2 = build_generation_spec(base.space, schema_version=2, provenance_contract_version=1)
+    paths = open_or_create_generation(
+        tmp_path / "idx", v2, _v2_write_permit=_V2_WRITE_PERMIT
+    )
+    snapshot = {p.name: p.read_bytes() for p in (paths.manifest, paths.database, paths.vectors)}
+    with pytest.raises(ValueError, match="V2_DATABASE_WRITE_GATE_REQUIRED"):
+        connect_db(paths)
+    with pytest.raises(ValueError, match="V2_MANIFEST_WRITE_GATE_REQUIRED"):
+        write_manifest(paths.manifest, v2, committed_rows=0)
+    conn = sqlite3.connect(":memory:")
+    with pytest.raises(ValueError, match="V2_VECTOR_RECONCILIATION_GATE_REQUIRED"):
+        reconcile_vector_tail(paths, conn, ROW_WIDTH)
+    with pytest.raises(ValueError, match="V2_VECTOR_APPEND_GATE_REQUIRED"):
+        append_source_segment(
+            paths, conn, source_sha256="a" * 64, source_metadata={}, samples=(),
+            normalized_vectors=np.zeros((0, 768), dtype=np.float32), expected_dim=768,
+        )
+    conn.close()
+    assert snapshot == {p.name: p.read_bytes() for p in (paths.manifest, paths.database, paths.vectors)}
+
+
+def test_writable_database_open_refuses_unverified_generation_directory(tmp_path: Path):
+    paths = generation_paths(tmp_path / "idx" / "generations" / ("a" * 64))
+    with pytest.raises(ValueError, match="UNVERIFIED_GENERATION_DATABASE_WRITE_REFUSED"):
+        connect_db(paths)
+    assert not paths.root.exists()
