@@ -30,6 +30,12 @@ measurements, test results, security findings, or authorization to edit code.
   `codex_registry_hook.py` score differs from analysis 8463065. The scan does
   not establish matching project, configuration, baseline, or delta-base
   identities, so it supports neither a score trend nor new triage findings.
+- `snapshots/8463959-48f673a8.json` records the PR #297 CodeScene failure at
+  exact head `48f673a80dd70e6fbaf7de2b6487fedcf1066b7d`. It reports the same
+  three paths and adds Brain Method and Large Method findings for registry
+  reconciliation. Project, configuration, baseline, and delta-base identities
+  are `NOT_OBSERVED`; it is not a score trend. A behavior-preserving extraction
+  was then reviewed READY at a later source head.
 - `backlog.json` is a triage view, not score history. Snapshot files remain
   unchanged; Git history records backlog decisions.
 
@@ -80,5 +86,12 @@ adapter does not authenticate a caller or persist scheduler state.
   Project, configuration, baseline, and delta-base identities are
   `NOT_OBSERVED`; the changed score does not establish a trend or authorize a
   refactor.
+- PR #297 analysis 8463959 is a three-file delta at exact head
+  `48f673a80dd70e6fbaf7de2b6487fedcf1066b7d`. It identified Brain Method and
+  Large Method findings in registry reconciliation. A two-helper,
+  behavior-preserving extraction retained the surrounding single transaction;
+  its exact-head independent review reported READY and the full controller
+  suite passed 106 tests. The scan's project, configuration, baseline, and
+  delta-base identities remain `NOT_OBSERVED`, and its scores are not a trend.
 - No runtime profile, test-coverage measurement, current path ownership, or
   product-impact assessment is included.
