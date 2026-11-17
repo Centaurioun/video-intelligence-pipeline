@@ -36,7 +36,7 @@
     "Observation source and timezone-aware timestamp are checked before mutation; rows reject duplicate IDs, unsupported statuses, wrong repository IDs, and invalid optional-field types.",
     "Only explicitly archived_threads rows gain ARCHIVED; ordinary rows preserve archive state, and notLoaded remains an activity state.",
     "Optional title/host values are omitted when absent, existing worktree associations preserve classification/status, and CLI output is limited to thread/worktree counts.",
-    "Focused tests passed: `/Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest -q tests/vip_controller/test_local_registry.py tests/vip_controller/test_registry_cli.py` -> 46 passed.",
+    "Focused tests passed: `project venv Python -m pytest -q tests/vip_controller/test_local_registry.py tests/vip_controller/test_registry_cli.py` -> 46 passed.",
     "`git diff --check 0bf78cdd^ 0bf78cdd` passed."
   ],
   "verification": {

@@ -7,7 +7,7 @@
   "base_sha": "8f31461657af88da117d9732bee86cf46a105479",
   "candidate_sha": "0bf78cdd191fc19ac9e0354ac090e769a81dac56",
   "branch": "codex/vip-mg2-registry-reconcile-02",
-  "worktree_path": "/Users/yusuf/.codex/worktrees/vip-mg2-registry-reconcile-02",
+  "worktree_path": "<local-worktree-root>/vip-mg2-registry-reconcile-02",
   "changed_paths": [
     "scripts/vip_controller/local_registry.py",
     "scripts/vip_controller/registry_cli.py",

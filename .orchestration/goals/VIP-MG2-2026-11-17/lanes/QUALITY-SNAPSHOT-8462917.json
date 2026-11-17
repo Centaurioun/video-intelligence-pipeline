@@ -32,8 +32,8 @@
   "environment_recovery": {
     "package": "pytest",
     "version": "9.2.0",
-    "environment": "/tmp/vip-mg2-quality-8462917",
-    "command": "python3 -m venv /tmp/vip-mg2-quality-8462917 && /tmp/vip-mg2-quality-8462917/bin/python -m pip install pytest",
+    "environment": "<temporary-worktree-root>",
+    "command": "python3 -m venv <temporary-worktree-root> && <temporary-worktree-root>/bin/python -m pip install pytest",
     "network_used": true,
     "reason": "pytest was absent from system Python; shared repository environment was left unchanged"
   },

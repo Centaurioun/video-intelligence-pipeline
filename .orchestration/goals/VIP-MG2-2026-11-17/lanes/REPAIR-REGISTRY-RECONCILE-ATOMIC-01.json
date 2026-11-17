@@ -9,7 +9,7 @@
   "failing_implementation_base_sha": "0bf78cdd191fc19ac9e0354ac090e769a81dac56",
   "candidate_sha": "6ae8be410514d4c1291d03587adbb42d958c9264",
   "branch": "codex/repair-registry-reconcile-atomic",
-  "worktree_path": "/Users/yusuf/Repos/.worktrees/repair-registry-reconcile-atomic",
+  "worktree_path": "<local-worktree-root>/repair-registry-reconcile-atomic",
   "model": "gpt-6-luna",
   "reasoning": "medium",
   "changed_paths": [
@@ -20,15 +20,15 @@
   "root_cause": "Preflight checked native_thread_id ownership but not the intended codex:<id> thread key. A later bind_native_thread conflict therefore occurred after earlier rows had already committed independently.",
   "tdd": {
     "red": {
-      "command": "/Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest -q tests/vip_controller/test_local_registry.py -k conflicting_late_key",
+      "command": "project venv Python -m pytest -q tests/vip_controller/test_local_registry.py -k conflicting_late_key",
       "result": "Failed at the existing bind_native_thread with native thread id cannot be replaced; confirms a late key collision after the good row's write path."
     },
     "green": "Full tests/vip_controller suite: 103 passed."
   },
   "implementation": "Reconciliation now holds BEGIN IMMEDIATE across repository and identity preflight plus all thread, activity, archive, and worktree event/projection writes. Intended thread-key conflicts are rejected during preflight. Existing classifications, statuses, source/time observations, and explicit-only archived state remain preserved.",
   "verification": {
-    "controller_suite": "PASS: /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest -q tests/vip_controller (103 passed)",
-    "compileall": "PASS: /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m compileall -q scripts/vip_controller tests/vip_controller",
+    "controller_suite": "PASS: project venv Python -m pytest -q tests/vip_controller (103 passed)",
+    "compileall": "PASS: project venv Python -m compileall -q scripts/vip_controller tests/vip_controller",
     "git_diff_check": "PASS",
     "trail_check": "PASS: no conflicts; three unrelated worth-a-look notices",
     "workspace_verifier": "PASS in --feature-worktree mode with one SKIPPED / NOT_OBSERVED check for reference-pack source/map integrity because external reference sources are absent in the isolated worktree. Canonical-main mode was also attempted and failed as expected for non-main branch plus absent external reference sources."

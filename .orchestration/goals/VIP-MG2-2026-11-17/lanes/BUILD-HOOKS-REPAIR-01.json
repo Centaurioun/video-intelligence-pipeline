@@ -42,11 +42,11 @@
   },
   "test_entrypoints": [
     {
-      "command": "/Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest tests/vip_controller/test_codex_registry_hook.py -q",
+      "command": "project venv Python -m pytest tests/vip_controller/test_codex_registry_hook.py -q",
       "result": "11 passed"
     },
     {
-      "command": "/Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest tests/vip_controller -q",
+      "command": "project venv Python -m pytest tests/vip_controller -q",
       "result": "97 passed"
     },
     {
