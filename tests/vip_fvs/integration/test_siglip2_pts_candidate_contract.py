@@ -1,4 +1,7 @@
-"""Generated VFR contract for ranked point hits and separate refinement."""
+"""Generated VFR contract for supplied retrieval hits and separate refinement.
+
+The retrieval hit is test supplied; this does not exercise ranking or index I/O.
+"""
 from __future__ import annotations
 
 import hashlib
@@ -11,7 +14,7 @@ from vip_fvs import retrieval_adapter
 from vip_fvs.refinement_adapter import refine_retrieval_candidate
 
 
-def test_ranked_point_preserves_source_pts_without_becoming_cut_authority(
+def test_supplied_point_hit_preserves_source_pts_without_becoming_cut_authority(
     tmp_path: Path, monkeypatch,
 ) -> None:
     source = tmp_path / "generated-vfr.mp4"
