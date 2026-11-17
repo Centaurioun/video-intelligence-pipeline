@@ -166,6 +166,12 @@ def handle_event(
             {"parent_session_id": session_id, "agent_id": agent_id, "agent_type": agent_type,
              "hook_event_name": event_name, "observed_source": f"codex_hook.{event_name}"},
         ))
+        if event_name == "SubagentStart":
+            branch_name = _git(worktree_path, "branch", "--show-current", deadline=deadline)
+            registry.observe_git_worktree(
+                worktree_path, common_dir, f"refs/heads/{branch_name}" if branch_name else None,
+                head, f"codex_hook.{event_name}", observed_at,
+            )
         return
 
     with registry._connect() as db:
@@ -186,12 +192,12 @@ def handle_event(
     source = f"codex_hook.{event_name}"
     if existing is None or title is not None:
         registry.bind_native_thread(session_id, session_id, title, "codex", source, observed_utc=observed_at)
-    branch_name = _git(worktree_path, "branch", "--show-current", deadline=deadline)
-    branch_ref = f"refs/heads/{branch_name}" if branch_name else None
-    registry.bind_worktree(
-        session_id, worktree_path, common_dir, branch_ref, None, head, False,
-        observed_utc=observed_at, observed_source=source,
-    )
+    if event_name == "SessionStart":
+        branch_name = _git(worktree_path, "branch", "--show-current", deadline=deadline)
+        registry.observe_git_worktree(
+            worktree_path, common_dir, f"refs/heads/{branch_name}" if branch_name else None,
+            head, source, observed_at,
+        )
     registry.observe_thread_activity(
         session_id, "active" if event_name == "SessionStart" else "idle", source,
         observed_utc=observed_at,

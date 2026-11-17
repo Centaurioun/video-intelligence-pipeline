@@ -84,6 +84,34 @@ def test_cli_uses_only_h0_pinned_registry(monkeypatch, tmp_path: Path, capsys) -
         main(["inventory"])
 
 
+def test_import_git_worktrees_records_unmanaged_paths_without_threads(tmp_path: Path, capsys) -> None:
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    subprocess.run(["git", "init", "-q", str(repo)], check=True)
+    subprocess.run(["git", "-C", str(repo), "config", "user.name", "Registry Test"], check=True)
+    subprocess.run(["git", "-C", str(repo), "config", "user.email", "registry@example.invalid"], check=True)
+    (repo / "README.md").write_text("synthetic", encoding="utf-8")
+    subprocess.run(["git", "-C", str(repo), "add", "README.md"], check=True)
+    subprocess.run(["git", "-C", str(repo), "commit", "-qm", "initial"], check=True)
+    common = Path(subprocess.check_output(
+        ["git", "-C", str(repo), "rev-parse", "--path-format=absolute", "--git-common-dir"], text=True
+    ).strip())
+    worker = tmp_path / "worker"
+    subprocess.run(["git", "-C", str(repo), "worktree", "add", "-qb", "worker", str(worker)], check=True)
+    registry = open_registry(tmp_path / "registry.sqlite3")
+    registry.bind_repository("repo-1", common, "origin", repo)
+
+    assert main(["import-git-worktrees", "--observed-source", "git.worktree.list",
+                 "--observed-utc", "2026-11-17T10:20:00Z"], registry=registry) == 0
+
+    assert json.loads(capsys.readouterr().out) == {"worktrees_observed": 2}
+    rows = registry.inventory()
+    assert {row["absolute_canonical_path"] for row in rows} == {str(repo.resolve()), str(worker.resolve())}
+    assert all(row["kind"] == "DISCOVERED_UNMANAGED" and row["disposable_registered"] == 0 for row in rows)
+    with registry._connect() as db:
+        assert db.execute("SELECT COUNT(*) FROM threads").fetchone()[0] == 0
+
+
 def test_record_commands_capture_thread_worktree_activity_and_archive(tmp_path: Path) -> None:
     registry = open_registry(tmp_path / "registry.sqlite3")
     common = tmp_path / "admin" / ".git"

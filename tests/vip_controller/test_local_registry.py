@@ -2,6 +2,7 @@ import json
 import multiprocessing
 import os
 import sqlite3
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -603,3 +604,60 @@ def test_pending_create_response_survives_process_exit_before_native_binding(tmp
                                              observed_utc=OBSERVED_UTC) == "BOUND"
     with sqlite3.connect(path) as db:
         assert db.execute("SELECT native_thread_id FROM threads WHERE provisional_client_key='client-1'").fetchone() == ("native-1",)
+
+
+def test_observe_git_worktree_is_unmanaged_and_path_only(tmp_path: Path) -> None:
+    registry = open_registry(tmp_path / "registry.sqlite3")
+    repo = tmp_path / "repo"
+    subprocess.run(["git", "init", "-q", str(repo)], check=True)
+    subprocess.run(["git", "-C", str(repo), "config", "user.name", "Registry Test"], check=True)
+    subprocess.run(["git", "-C", str(repo), "config", "user.email", "registry@example.invalid"], check=True)
+    (repo / "README.md").write_text("synthetic", encoding="utf-8")
+    subprocess.run(["git", "-C", str(repo), "add", "README.md"], check=True)
+    subprocess.run(["git", "-C", str(repo), "commit", "-qm", "initial"], check=True)
+    common = Path(subprocess.check_output(
+        ["git", "-C", str(repo), "rev-parse", "--path-format=absolute", "--git-common-dir"], text=True
+    ).strip())
+    registry.bind_repository("repo-1", common, "origin", repo)
+    worker = tmp_path / "worker"
+    subprocess.run(["git", "-C", str(repo), "worktree", "add", "-qb", "worker", str(worker)], check=True)
+    head = subprocess.check_output(["git", "-C", str(worker), "rev-parse", "HEAD"], text=True).strip()
+    observed = "2026-11-17T10:20:00Z"
+
+    registry.observe_git_worktree(worker, common, "refs/heads/worker", head,
+                                  "git worktree list --porcelain", observed)
+    registry.observe_git_worktree(worker, common, "refs/heads/worker", head,
+                                  "git worktree list --porcelain", observed)
+
+    with registry._connect() as db:
+        worktree = db.execute("SELECT kind,disposable_registered,branch_ref,head_sha FROM worktrees").fetchone()
+        counts = db.execute("SELECT COUNT(*) FROM events WHERE event_type='GIT_WORKTREE_OBSERVED'").fetchone()[0]
+        threads = db.execute("SELECT COUNT(*) FROM threads").fetchone()[0]
+    assert tuple(worktree) == ("DISCOVERED_UNMANAGED", 0, "refs/heads/worker", head)
+    assert counts == 1
+    assert threads == 0
+
+
+def test_observe_git_worktree_rejects_wrong_common_dir(tmp_path: Path) -> None:
+    registry = open_registry(tmp_path / "registry.sqlite3")
+    repo = tmp_path / "repo"
+    other = tmp_path / "other"
+    subprocess.run(["git", "init", "-q", str(repo)], check=True)
+    subprocess.run(["git", "init", "-q", str(other)], check=True)
+    subprocess.run(["git", "-C", str(repo), "config", "user.name", "Registry Test"], check=True)
+    subprocess.run(["git", "-C", str(repo), "config", "user.email", "registry@example.invalid"], check=True)
+    (repo / "README.md").write_text("synthetic", encoding="utf-8")
+    subprocess.run(["git", "-C", str(repo), "add", "README.md"], check=True)
+    subprocess.run(["git", "-C", str(repo), "commit", "-qm", "initial"], check=True)
+    common = Path(subprocess.check_output(
+        ["git", "-C", str(repo), "rev-parse", "--path-format=absolute", "--git-common-dir"], text=True
+    ).strip())
+    wrong = Path(subprocess.check_output(
+        ["git", "-C", str(other), "rev-parse", "--path-format=absolute", "--git-common-dir"], text=True
+    ).strip())
+    registry.bind_repository("repo-1", common, "origin", repo)
+    head = subprocess.check_output(["git", "-C", str(repo), "rev-parse", "HEAD"], text=True).strip()
+    with pytest.raises(ValueError, match="metadata does not match"):
+        registry.observe_git_worktree(repo, wrong, "refs/heads/" + subprocess.check_output(
+            ["git", "-C", str(repo), "branch", "--show-current"], text=True).strip(),
+            head, "git", "2026-11-17T10:20:00Z")

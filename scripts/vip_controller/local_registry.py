@@ -371,6 +371,74 @@ class Registry:
                     db.execute("ROLLBACK")
                 raise
 
+    def observe_git_worktree(self, path: Path, common_dir: Path, branch: str | None,
+                             head: str, observed_source: str, observed_utc: str) -> str:
+        """Record a verified Git worktree path without inferring thread ownership."""
+        observed_utc, observed_source = _observation_time(observed_utc, observed_source)
+        candidate = Path(path)
+        if not candidate.is_absolute() or candidate.is_symlink():
+            raise ValueError("worktree path must be absolute and may not be a symlink")
+        canonical = candidate.resolve(strict=True)
+        common = Path(common_dir).resolve(strict=True)
+        try:
+            facts = subprocess.check_output(
+                ["git", "-C", str(canonical), "rev-parse", "--show-toplevel",
+                 "--path-format=absolute", "--git-common-dir", "HEAD"],
+                text=True, stderr=subprocess.DEVNULL,
+            ).splitlines()
+        except (OSError, subprocess.CalledProcessError) as exc:
+            raise ValueError("observed path is not a verified Git worktree") from exc
+        actual_root, actual_common, actual_head = Path(facts[0]).resolve(strict=True), Path(facts[1]).resolve(strict=True), facts[2]
+        try:
+            actual_branch = subprocess.check_output(
+                ["git", "-C", str(canonical), "symbolic-ref", "-q", "HEAD"],
+                text=True, stderr=subprocess.DEVNULL,
+            ).strip() or None
+        except subprocess.CalledProcessError:
+            actual_branch = None
+        if actual_root != canonical or actual_common != common or actual_head != head or actual_branch != branch:
+            raise ValueError("observed Git worktree metadata does not match the path")
+        if self.source_binding is None:
+            raise ValueError("repository source binding is required")
+        with self._connect() as db:
+            repo = db.execute("SELECT git_common_dir FROM repositories WHERE repo_id=?",
+                              (self.source_binding,)).fetchone()
+            prior = db.execute("SELECT * FROM worktrees WHERE absolute_canonical_path=?",
+                               (str(canonical),)).fetchone()
+        if repo is None or repo[0] != str(common):
+            raise ValueError("observed Git common dir does not match repository binding")
+        if prior is not None and (prior["repo_id"] != self.source_binding or prior["git_common_dir"] != str(common)):
+            raise ValueError("worktree path is already bound to another repository")
+        digest = hashlib.sha256(f"{self.source_binding}\0{common}\0{canonical}".encode()).hexdigest()
+        worktree_id = prior["worktree_id"] if prior is not None else f"worktree-{digest}"
+        details = {"path": str(canonical), "git_common_dir": str(common), "branch": branch,
+                   "head_sha": head, "observed_source": observed_source}
+        event = self._observation_event("GIT_WORKTREE_OBSERVED", "worktree", worktree_id,
+                                        observed_utc, details, self.source_binding)
+        with self._connect() as db:
+            db.execute("BEGIN IMMEDIATE")
+            try:
+                applied = self._record_in_transaction(db, event)
+                if applied:
+                    if prior is None:
+                        self._upsert_worktree(db, {
+                            "worktree_id": worktree_id, "repo_id": self.source_binding,
+                            "absolute_canonical_path": str(canonical), "git_common_dir": str(common),
+                            "branch_ref": branch, "base_sha": None, "head_sha": head,
+                            "kind": "DISCOVERED_UNMANAGED", "status": "PRESENT",
+                            "disposable_registered": 0, "creation_run_id": "NOT_OBSERVED",
+                            "last_observed_at": observed_utc,
+                        })
+                    else:
+                        db.execute("UPDATE worktrees SET branch_ref=?,head_sha=?,last_observed_at=? WHERE worktree_id=?",
+                                   (branch, head, observed_utc, worktree_id))
+                db.execute("COMMIT")
+            except BaseException:
+                if db.in_transaction:
+                    db.execute("ROLLBACK")
+                raise
+        return worktree_id
+
     def associate_thread_worktree(self, thread_key: str, worktree_id: str,
                                   observed_source: str, observed_utc: str) -> None:
         """Associate existing identities without changing worktree classification."""

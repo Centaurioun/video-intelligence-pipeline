@@ -24,6 +24,8 @@ def _build_parser() -> argparse.ArgumentParser:
     commands.add_parser("inventory")
     reconcile_batch = commands.add_parser("reconcile")
     _add_observation_arguments(reconcile_batch)
+    import_worktrees = commands.add_parser("import-git-worktrees")
+    _add_observation_arguments(import_worktrees)
     listing = commands.add_parser("list")
     listing.add_argument("--status", default=None)
 
@@ -128,6 +130,42 @@ def _reconcile(args: argparse.Namespace, registry: Registry) -> int:
     return 0
 
 
+def _import_git_worktrees(args: argparse.Namespace, registry: Registry) -> int:
+    if registry.source_binding is None:
+        raise SystemExit("worktree import requires a bound repository")
+    with registry._connect() as db:
+        row = db.execute("SELECT git_common_dir FROM repositories WHERE repo_id=?",
+                         (registry.source_binding,)).fetchone()
+    if row is None:
+        raise SystemExit("worktree import repository binding is unavailable")
+    common = Path(row[0]).resolve(strict=True)
+    output = subprocess.check_output(["git", "-C", str(common.parent), "worktree", "list", "--porcelain"],
+                                     text=True, stderr=subprocess.DEVNULL)
+    records: list[dict[str, str | None]] = []
+    current: dict[str, str | None] = {}
+    for line in output.splitlines() + [""]:
+        if not line:
+            if current:
+                records.append(current)
+                current = {}
+            continue
+        key, _, value = line.partition(" ")
+        if key in {"worktree", "HEAD", "branch"}:
+            current[key] = value
+        elif key == "detached":
+            current["branch"] = None
+    imported = []
+    for item in records:
+        if "worktree" not in item or "HEAD" not in item:
+            raise SystemExit("Git returned incomplete worktree metadata")
+        imported.append(registry.observe_git_worktree(
+            Path(item["worktree"]), common, item.get("branch"), item["HEAD"],
+            args.observed_source, args.observed_utc,
+        ))
+    print(json.dumps({"worktrees_observed": len(imported)}, sort_keys=True))
+    return 0
+
+
 def _record_thread(args: argparse.Namespace, registry: Registry) -> int:
     registry.bind_native_thread(
         args.thread_key, args.native_id, args.title, args.host, args.observed_source,
@@ -198,6 +236,7 @@ def _plan_remove(args: argparse.Namespace, registry: Registry) -> int:
 
 _HANDLERS: dict[str, Callable[[argparse.Namespace, Registry], int]] = {
     "reconcile": _reconcile,
+    "import-git-worktrees": _import_git_worktrees,
     "inventory": _inventory,
     "list": _inventory,
     "record-thread": _record_thread,

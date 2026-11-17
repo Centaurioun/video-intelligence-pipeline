@@ -129,7 +129,7 @@ def test_session_start_registers_thread_title_and_full_git_worktree(tmp_path: Pa
     _handle_event("SessionStart", _payload(root), observed_utc=OBSERVED_UTC, thread_reader=_read_thread)
 
     events, thread, worktree = _rows(registry_path)
-    assert thread == ("native-thread-1", "Local lifecycle test", "active", "UNKNOWN", worktree[0])
+    assert thread == ("native-thread-1", "Local lifecycle test", "active", "UNKNOWN", None)
     assert worktree[1] == str(root.resolve())
     assert worktree[2] in {"refs/heads/master", "refs/heads/main"}
     assert len(worktree[3]) == 40
@@ -188,7 +188,12 @@ def test_subagent_events_record_parent_and_agent_identity_without_creating_threa
     events, thread, worktree = _rows(registry_path)
 
     assert thread is None
-    assert worktree is None
+    if event_name == "SubagentStart":
+        assert worktree is not None
+        assert worktree[1] == str(root.resolve())
+        assert worktree[4:] == ("PRESENT", 0)
+    else:
+        assert worktree is None
     subagent_events = [(kind, json.loads(details)) for kind, details in events
                        if kind == "SUBAGENT_LIFECYCLE_OBSERVED"]
     assert len(subagent_events) == 1
