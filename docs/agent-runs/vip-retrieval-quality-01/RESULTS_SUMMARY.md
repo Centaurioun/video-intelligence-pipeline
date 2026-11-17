@@ -41,7 +41,7 @@ The table uses AI-generated visual candidate labels from a retrieval-induced poo
 
 ## Engineering and delivery
 
-- The offline retrieval-metric adapter is separate from Gate-0 evaluation. Review found and corrected a case where absence of a positive in an incomplete ranked pool could be reported as a no-positive query. Nine focused adapter tests pass.
+- The offline retrieval-metric adapter is separate from Gate-0 evaluation. Review found and corrected a case where absence of a positive in an incomplete ranked pool could be reported as a no-positive query. Ten focused adapter tests pass.
 - No tokenizer, preprocessing, model, index, or retrieval-ranking behavior change was made. No measured product defect has been established, so the product outcome is **NO_PRODUCT_CHANGE**.
 - Remaining acceptance: independent human judgments under the approved blinded process, Owner disposition of the deviation and candidate labels, and independent code review of the adapter fix.
 

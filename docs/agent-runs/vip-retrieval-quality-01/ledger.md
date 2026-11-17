@@ -13,7 +13,7 @@
 |---|---|---|
 | RQ1 query and label protocol | `QUERY_AND_LABEL_PROTOCOL.md` | Static review; accepted design protocol preserved; exact private matrix stored outside Git. |
 | RQ2 runtime warning audit | `TOKENIZER_AND_RUNTIME_RECONCILIATION.md` | Static inspection only; current warning occurrence later observed in private query logs; causal effect remains not observed. |
-| RQ3 offline metrics | `experiments/retrieval_quality/metrics.py` | Nine focused tests; separate from Gate-0 semantics. Incomplete-pool false no-positive behavior corrected; reviews also led to fail-closed handling of unjudged ranked items, duplicate judgments, and duplicate ranking candidates, and undeclared query IDs. |
+| RQ3 offline metrics | `experiments/retrieval_quality/metrics.py` | Ten focused tests; separate from Gate-0 semantics. Incomplete-pool false no-positive behavior corrected; reviews also led to fail-closed handling of unjudged ranked items, duplicate judgments, and duplicate ranking candidates, and undeclared query IDs. |
 | RQ4 retrieval integrity | `RETRIEVAL_AND_BASELINE_AUDIT.md` | Static source/test audit; no private rankings inspected. |
 | RQ6 authentic query run | Private artifacts only | 12 successful bounded executions, exact accepted generation, offline and network-denied; index fingerprint unchanged. |
 
