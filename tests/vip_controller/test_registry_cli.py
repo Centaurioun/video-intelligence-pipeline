@@ -27,3 +27,21 @@ def test_remove_requires_an_approved_plan(tmp_path: Path) -> None:
 
     with pytest.raises(SystemExit):
         main(["remove"], registry=registry)
+
+
+def test_cli_uses_only_h0_pinned_registry(monkeypatch, tmp_path: Path, capsys) -> None:
+    common = tmp_path / "admin" / ".git"
+    common.mkdir(parents=True)
+    registry_path = common / "vip-local" / "registry.sqlite3"
+    registry = open_registry(registry_path)
+    registry.bind_repository("repo-1", common, "origin", common.parent)
+    monkeypatch.setenv("VIP_CONTROL_GIT_COMMON_DIR", str(common))
+    monkeypatch.setenv("VIP_CONTROL_REGISTRY_PATH", str(registry_path))
+
+    assert main(["inventory"]) == 0
+    assert json.loads(capsys.readouterr().out) == []
+
+    elsewhere = tmp_path / "other.sqlite3"
+    monkeypatch.setenv("VIP_CONTROL_REGISTRY_PATH", str(elsewhere))
+    with pytest.raises(SystemExit):
+        main(["inventory"])

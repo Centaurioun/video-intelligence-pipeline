@@ -1,5 +1,6 @@
 """Private SQLite registry for Codex-owned VIP threads and worktrees."""
 
+import hashlib
 import json
 import os
 import sqlite3
@@ -132,6 +133,32 @@ class Registry:
                                          observed_utc, "vip_controller", "LOCAL_OBSERVATION",
                                          details, self.source_binding))
 
+    def _observation_event(self, event_type: str, object_type: str, object_key: str,
+                          observed_utc: str, details: dict[str, Any],
+                          source_binding: str | None = None) -> RegistryEvent:
+        payload = json.dumps([event_type, object_type, object_key, observed_utc, details],
+                             sort_keys=True, separators=(",", ":"))
+        event_id = f"{event_type.lower()}-{hashlib.sha256(payload.encode()).hexdigest()}"
+        return RegistryEvent(event_id, event_type, object_type, object_key, observed_utc,
+                             "vip_controller", "LOCAL_OBSERVATION", details,
+                             source_binding or self.source_binding)
+
+    def _record_in_transaction(self, db: sqlite3.Connection, event: RegistryEvent) -> bool:
+        if not event.source_binding:
+            raise ValueError("source binding is required")
+        values = (event.event_id, event.event_type, event.object_type, event.object_key,
+                  event.observed_utc, event.recorder, event.evidence_kind,
+                  json.dumps(event.details, sort_keys=True, separators=(",", ":")), event.source_binding)
+        if db.execute("SELECT 1 FROM repositories WHERE repo_id=?", (event.source_binding,)).fetchone() is None:
+            raise ValueError("source binding is not registered")
+        prior = db.execute("SELECT * FROM events WHERE event_id=?", (event.event_id,)).fetchone()
+        if prior is not None:
+            if tuple(prior) != values:
+                raise ValueError("event id reused with different payload")
+            return False
+        db.execute("INSERT INTO events VALUES(?,?,?,?,?,?,?,?,?)", values)
+        return True
+
     def record_thread_create_intent(self, run_id: str, task_id: str, event_id: str) -> bool:
         return self._event(event_id, "THREAD_CREATE_INTENT", "task", task_id, "NOT_OBSERVED",
                            {"run_id": run_id, "task_id": task_id})
@@ -140,15 +167,26 @@ class Registry:
                            host: str | None, observed_source: str) -> None:
         if not thread_key or not observed_source or (native_id is not None and not native_id.strip()):
             raise ValueError("observed thread binding is incomplete")
+        details = {"native_thread_id": native_id, "title": title, "host": host}
+        event = self._observation_event("NATIVE_THREAD_BOUND", "thread", thread_key, observed_source, details)
         with self._connect() as db:
+            db.execute("BEGIN IMMEDIATE")
             try:
-                db.execute("INSERT INTO threads(thread_key,native_thread_id,actual_title,host_kind,last_observed_at) "
-                           "VALUES(?,?,?,?,?) ON CONFLICT(thread_key) DO UPDATE SET "
-                           "native_thread_id=excluded.native_thread_id, actual_title=excluded.actual_title, "
-                           "host_kind=excluded.host_kind, last_observed_at=excluded.last_observed_at",
-                           (thread_key, native_id, title, host, observed_source))
+                applied = self._record_in_transaction(db, event)
+                if applied:
+                    db.execute("INSERT INTO threads(thread_key,native_thread_id,actual_title,host_kind,last_observed_at) "
+                               "VALUES(?,?,?,?,?) ON CONFLICT(thread_key) DO UPDATE SET "
+                               "native_thread_id=excluded.native_thread_id, actual_title=excluded.actual_title, "
+                               "host_kind=excluded.host_kind, last_observed_at=excluded.last_observed_at",
+                               (thread_key, native_id, title, host, observed_source))
+                db.execute("COMMIT")
             except sqlite3.IntegrityError as exc:
+                db.execute("ROLLBACK")
                 raise ValueError("native thread id already bound") from exc
+            except BaseException:
+                if db.in_transaction:
+                    db.execute("ROLLBACK")
+                raise
 
     def bind_worktree(self, thread_key: str, path: Path, common_dir: Path, branch: str | None,
                       base: str | None, head: str | None, disposable_flag: bool,
@@ -157,50 +195,74 @@ class Registry:
         if repo_id is None:
             raise ValueError("source binding is required")
         canonical = Path(path).resolve(strict=True)
+        kind = "REGISTERED_DISPOSABLE" if disposable_flag else "DISCOVERED_UNMANAGED"
+        details = {"path": str(canonical), "git_common_dir": str(Path(common_dir).resolve()),
+                   "branch": branch, "base_sha": base, "head_sha": head,
+                   "kind": kind, "disposable_registered": bool(disposable_flag)}
+        event = self._observation_event("WORKTREE_BOUND", "worktree", thread_key, "NOT_OBSERVED",
+                                        details, repo_id)
         with self._connect() as db:
-            db.execute("INSERT INTO worktrees(worktree_id,repo_id,absolute_canonical_path,git_common_dir,branch_ref,base_sha,head_sha,kind,status,disposable_registered,last_observed_at) "
-                       "VALUES(?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(worktree_id) DO UPDATE SET "
-                       "absolute_canonical_path=excluded.absolute_canonical_path, git_common_dir=excluded.git_common_dir, "
-                       "branch_ref=excluded.branch_ref, base_sha=excluded.base_sha, head_sha=excluded.head_sha, "
-                       "disposable_registered=excluded.disposable_registered, last_observed_at=excluded.last_observed_at",
-                       (thread_key, repo_id, str(canonical), str(Path(common_dir).resolve()), branch, base,
-                        head, "REGISTERED_DISPOSABLE" if disposable_flag else "DISCOVERED_UNMANAGED",
-                        "PRESENT", int(disposable_flag), "NOT_OBSERVED"))
+            db.execute("BEGIN IMMEDIATE")
+            try:
+                prior = db.execute("SELECT kind,disposable_registered,status FROM worktrees WHERE worktree_id=?",
+                                   (thread_key,)).fetchone()
+                if prior is not None and (prior["kind"] != kind or prior["disposable_registered"] != int(disposable_flag)):
+                    raise ValueError("worktree classification cannot be changed by rebinding")
+                applied = self._record_in_transaction(db, event)
+                if applied:
+                    db.execute("INSERT INTO worktrees(worktree_id,repo_id,absolute_canonical_path,git_common_dir,branch_ref,base_sha,head_sha,kind,status,disposable_registered,last_observed_at) "
+                               "VALUES(?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(worktree_id) DO UPDATE SET "
+                               "absolute_canonical_path=excluded.absolute_canonical_path, git_common_dir=excluded.git_common_dir, "
+                               "branch_ref=excluded.branch_ref, base_sha=excluded.base_sha, head_sha=excluded.head_sha, "
+                               "last_observed_at=excluded.last_observed_at",
+                               (thread_key, repo_id, str(canonical), str(Path(common_dir).resolve()), branch, base,
+                                head, kind, "PRESENT", int(disposable_flag), "NOT_OBSERVED"))
+                db.execute("COMMIT")
+            except BaseException:
+                if db.in_transaction:
+                    db.execute("ROLLBACK")
+                raise
 
     def observe_archive(self, thread_key: str, source: str, status: str) -> None:
         if status not in {"ARCHIVED", "UNARCHIVED", "UNKNOWN"}:
             raise ValueError("invalid observed archive status")
         if status != "UNKNOWN" and not source:
             raise ValueError("archive evidence source is required")
+        observed = source or "NOT_OBSERVED"
+        event = self._observation_event("ARCHIVE_OBSERVED", "thread", thread_key, observed,
+                                        {"status": status if source else "UNKNOWN", "source": source or None})
         with self._connect() as db:
-            db.execute("UPDATE threads SET archive_state=?, archive_evidence=?, last_observed_at=? WHERE thread_key=?",
-                       (status if source else "UNKNOWN", source or None, source or "NOT_OBSERVED", thread_key))
+            db.execute("BEGIN IMMEDIATE")
+            try:
+                applied = self._record_in_transaction(db, event)
+                if applied:
+                    cursor = db.execute("UPDATE threads SET archive_state=?, archive_evidence=?, last_observed_at=? WHERE thread_key=?",
+                                        (status if source else "UNKNOWN", source or None, observed, thread_key))
+                    if cursor.rowcount != 1:
+                        raise ValueError("thread must be bound before archive observation")
+                db.execute("COMMIT")
+            except BaseException:
+                if db.in_transaction:
+                    db.execute("ROLLBACK")
+                raise
 
     def inventory(self) -> tuple[dict[str, Any], ...]:
         with self._connect() as db:
             rows = db.execute("SELECT * FROM worktrees ORDER BY absolute_canonical_path").fetchall()
             return tuple(dict(row) for row in rows)
 
+    def is_bound_to_admin_checkout(self, git_common_dir: Path) -> bool:
+        common = str(Path(git_common_dir).resolve(strict=True))
+        with self._connect() as db:
+            return db.execute("SELECT 1 FROM repositories WHERE git_common_dir=? LIMIT 1", (common,)).fetchone() is not None
+
     def record(self, event: RegistryEvent) -> bool:
-        if not event.source_binding:
-            raise ValueError("source binding is required")
-        values = (event.event_id, event.event_type, event.object_type, event.object_key,
-                  event.observed_utc, event.recorder, event.evidence_kind,
-                  json.dumps(event.details, sort_keys=True, separators=(",", ":")), event.source_binding)
         with self._connect() as db:
             db.execute("BEGIN IMMEDIATE")
             try:
-                if db.execute("SELECT 1 FROM repositories WHERE repo_id=?", (event.source_binding,)).fetchone() is None:
-                    raise ValueError("source binding is not registered")
-                prior = db.execute("SELECT * FROM events WHERE event_id=?", (event.event_id,)).fetchone()
-                if prior is not None:
-                    if tuple(prior) != values:
-                        raise ValueError("event id reused with different payload")
-                    db.execute("COMMIT")
-                    return False
-                db.execute("INSERT INTO events VALUES(?,?,?,?,?,?,?,?,?)", values)
+                applied = self._record_in_transaction(db, event)
                 db.execute("COMMIT")
-                return True
+                return applied
             except BaseException:
                 if db.in_transaction:
                     db.execute("ROLLBACK")
