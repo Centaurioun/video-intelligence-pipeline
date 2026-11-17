@@ -6,6 +6,7 @@ import os
 import sqlite3
 import subprocess
 from dataclasses import dataclass
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
@@ -22,6 +23,20 @@ class RegistryEvent:
     evidence_kind: str
     details: dict[str, Any]
     source_binding: str | None = None
+
+
+def _observation_time(value: str, source: str) -> tuple[str, str]:
+    if not isinstance(source, str) or not source.strip():
+        raise ValueError("observation source is required")
+    if not isinstance(value, str) or not value.strip():
+        raise ValueError("observed_utc must be a timezone-aware UTC timestamp")
+    try:
+        parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    except ValueError as exc:
+        raise ValueError("observed_utc must be a timezone-aware UTC timestamp") from exc
+    if parsed.tzinfo is None or parsed.utcoffset() is None:
+        raise ValueError("observed_utc must be a timezone-aware UTC timestamp")
+    return parsed.astimezone(timezone.utc).isoformat().replace("+00:00", "Z"), source.strip()
 
 
 def resolve_registry_path(admin_git_common_dir: Path, configured_path: Path | None = None) -> Path:
@@ -267,13 +282,15 @@ class Registry:
                 raise
 
     def record_thread_create_response(self, task_id: str, provisional_client_key: str,
-                                      observed_source: str) -> None:
+                                      observed_source: str, *, observed_utc: str) -> None:
         if not task_id or not provisional_client_key or not observed_source:
             raise ValueError("provisional thread response is incomplete")
+        observed_utc, observed_source = _observation_time(observed_utc, observed_source)
         thread_key = f"pending:{task_id}"
-        details = {"task_id": task_id, "provisional_client_key": provisional_client_key}
+        details = {"task_id": task_id, "provisional_client_key": provisional_client_key,
+                   "observed_source": observed_source}
         event = self._observation_event("THREAD_CREATE_RESPONSE", "thread", thread_key,
-                                        observed_source, details)
+                                        observed_utc, details)
         with self._connect() as db:
             db.execute("BEGIN IMMEDIATE")
             try:
@@ -281,9 +298,9 @@ class Registry:
                 if applied:
                     self._upsert_thread(db, {"thread_key": thread_key,
                                              "provisional_client_key": provisional_client_key,
-                                             "last_observed_at": observed_source})
+                                             "last_observed_at": observed_utc})
                     db.execute("UPDATE tasks SET worker_thread_key=?,last_observed_at=? WHERE task_id=?",
-                               (thread_key, observed_source, task_id))
+                               (thread_key, observed_utc, task_id))
                 db.execute("COMMIT")
             except sqlite3.IntegrityError as exc:
                 if db.in_transaction:
@@ -295,7 +312,8 @@ class Registry:
                 raise
 
     def reconcile_native_thread(self, provisional_client_key: str, native_id: str | None,
-                                title: str | None, host: str | None, observed_source: str) -> str:
+                                title: str | None, host: str | None, observed_source: str,
+                                *, observed_utc: str) -> str:
         if not provisional_client_key or not observed_source:
             raise ValueError("thread reconciliation observation is incomplete")
         with self._connect() as db:
@@ -307,15 +325,18 @@ class Registry:
             return "PENDING"
         if row["native_thread_id"] not in (None, native_id):
             raise ValueError("provisional client id is already bound to another native thread")
-        self.bind_native_thread(row["thread_key"], native_id, title, host, observed_source)
+        self.bind_native_thread(row["thread_key"], native_id, title, host, observed_source,
+                                observed_utc=observed_utc)
         return "BOUND"
 
     def bind_native_thread(self, thread_key: str, native_id: str | None, title: str | None,
-                           host: str | None, observed_source: str) -> None:
+                           host: str | None, observed_source: str, *, observed_utc: str) -> None:
         if not thread_key or not observed_source or (native_id is not None and not native_id.strip()):
             raise ValueError("observed thread binding is incomplete")
-        details = {"native_thread_id": native_id, "title": title, "host": host}
-        event = self._observation_event("NATIVE_THREAD_BOUND", "thread", thread_key, observed_source, details)
+        observed_utc, observed_source = _observation_time(observed_utc, observed_source)
+        details = {"native_thread_id": native_id, "title": title, "host": host,
+                   "observed_source": observed_source}
+        event = self._observation_event("NATIVE_THREAD_BOUND", "thread", thread_key, observed_utc, details)
         with self._connect() as db:
             db.execute("BEGIN IMMEDIATE")
             try:
@@ -327,7 +348,7 @@ class Registry:
                 if applied:
                     self._upsert_thread(db, {"thread_key": thread_key,
                                              "native_thread_id": native_id, "actual_title": title,
-                                             "host_kind": host, "last_observed_at": observed_source})
+                                             "host_kind": host, "last_observed_at": observed_utc})
                 db.execute("COMMIT")
             except sqlite3.IntegrityError as exc:
                 db.execute("ROLLBACK")
@@ -402,18 +423,21 @@ class Registry:
                     db.execute("ROLLBACK")
                 raise
 
-    def observe_thread_activity(self, thread_key: str, status: str, observed_source: str) -> None:
+    def observe_thread_activity(self, thread_key: str, status: str, observed_source: str,
+                                *, observed_utc: str) -> None:
         if not thread_key or status not in {"active", "idle", "notLoaded", "unknown"} or not observed_source:
             raise ValueError("thread activity observation is incomplete")
+        observed_utc, observed_source = _observation_time(observed_utc, observed_source)
         event = self._observation_event("THREAD_ACTIVITY_OBSERVED", "thread", thread_key,
-                                        observed_source, {"activity_state": status})
+                                        observed_utc, {"activity_state": status,
+                                                       "observed_source": observed_source})
         with self._connect() as db:
             db.execute("BEGIN IMMEDIATE")
             try:
                 applied = self._record_in_transaction(db, event)
                 if applied:
                     cursor = db.execute("UPDATE threads SET activity_state=?,last_observed_at=? WHERE thread_key=?",
-                                        (status, observed_source, thread_key))
+                                        (status, observed_utc, thread_key))
                     if cursor.rowcount != 1:
                         raise ValueError("thread must be bound before activity observation")
                 db.execute("COMMIT")
@@ -422,21 +446,19 @@ class Registry:
                     db.execute("ROLLBACK")
                 raise
 
-    def observe_archive(self, thread_key: str, source: str, status: str) -> None:
+    def observe_archive(self, thread_key: str, source: str, status: str, *, observed_utc: str) -> None:
+        observed_utc, source = _observation_time(observed_utc, source)
         if status not in {"ARCHIVED", "UNARCHIVED", "UNKNOWN"}:
             raise ValueError("invalid observed archive status")
-        if status != "UNKNOWN" and not source:
-            raise ValueError("archive evidence source is required")
-        observed = source or "NOT_OBSERVED"
-        event = self._observation_event("ARCHIVE_OBSERVED", "thread", thread_key, observed,
-                                        {"status": status if source else "UNKNOWN", "source": source or None})
+        event = self._observation_event("ARCHIVE_OBSERVED", "thread", thread_key, observed_utc,
+                                        {"status": status, "observed_source": source})
         with self._connect() as db:
             db.execute("BEGIN IMMEDIATE")
             try:
                 applied = self._record_in_transaction(db, event)
                 if applied:
                     cursor = db.execute("UPDATE threads SET archive_state=?, archive_evidence=?, last_observed_at=? WHERE thread_key=?",
-                                        (status if source else "UNKNOWN", source or None, observed, thread_key))
+                                        (status, source, observed_utc, thread_key))
                     if cursor.rowcount != 1:
                         raise ValueError("thread must be bound before archive observation")
                 db.execute("COMMIT")

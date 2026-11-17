@@ -1,3 +1,4 @@
+import json
 import sqlite3
 from pathlib import Path
 
@@ -8,6 +9,8 @@ from scripts.vip_controller.local_registry import (
     open_registry,
     resolve_registry_path,
 )
+
+OBSERVED_UTC = "2026-11-17T10:11:12Z"
 
 
 def test_registry_path_is_pinned_under_git_metadata(tmp_path: Path) -> None:
@@ -59,11 +62,12 @@ def test_archiving_thread_does_not_remove_or_dispose_its_worktree(tmp_path: Path
     registry.bind_repository("repo-1", tmp_path / "repo/.git", "origin", tmp_path / "repo")
     candidate = tmp_path / "worker"
     candidate.mkdir()
-    registry.bind_native_thread("worker-1", "native-1", "shared title", "codex", "native inventory")
+    registry.bind_native_thread("worker-1", "native-1", "shared title", "codex", "native inventory",
+                                observed_utc=OBSERVED_UTC)
     registry.bind_worktree("worker-1", candidate, tmp_path / "repo/.git", "worker", "a" * 40,
                            "b" * 40, False, observed_utc="2026-11-17T00:00:00Z")
 
-    registry.observe_archive("worker-1", "native inventory", "ARCHIVED")
+    registry.observe_archive("worker-1", "native inventory", "ARCHIVED", observed_utc=OBSERVED_UTC)
 
     row = registry.inventory()[0]
     assert row["status"] == "PRESENT"
@@ -74,10 +78,13 @@ def test_archiving_thread_does_not_remove_or_dispose_its_worktree(tmp_path: Path
 def test_native_thread_id_is_unique_but_title_is_not(tmp_path: Path) -> None:
     registry = open_registry(tmp_path / "registry.sqlite3")
     registry.bind_repository("repo-1", tmp_path / "repo/.git", "origin", tmp_path / "repo")
-    registry.bind_native_thread("first", "native-1", "same title", "codex", "inventory")
-    registry.bind_native_thread("second", None, "same title", "codex", "pending response")
+    registry.bind_native_thread("first", "native-1", "same title", "codex", "inventory",
+                                observed_utc=OBSERVED_UTC)
+    registry.bind_native_thread("second", None, "same title", "codex", "pending response",
+                                observed_utc=OBSERVED_UTC)
     with pytest.raises(ValueError, match="already bound"):
-        registry.bind_native_thread("third", "native-1", "other title", "codex", "inventory")
+        registry.bind_native_thread("third", "native-1", "other title", "codex", "inventory",
+                                    observed_utc=OBSERVED_UTC)
 
 
 def test_observations_append_events_atomically_and_repeat_idempotently(tmp_path: Path) -> None:
@@ -86,18 +93,53 @@ def test_observations_append_events_atomically_and_repeat_idempotently(tmp_path:
     candidate = tmp_path / "worker"
     candidate.mkdir()
 
-    registry.bind_native_thread("worker-1", "native-1", "title", "codex", "inventory")
-    registry.bind_native_thread("worker-1", "native-1", "title", "codex", "inventory")
+    registry.bind_native_thread("worker-1", "native-1", "title", "codex", "inventory",
+                                observed_utc=OBSERVED_UTC)
+    registry.bind_native_thread("worker-1", "native-1", "title", "codex", "inventory",
+                                observed_utc=OBSERVED_UTC)
     registry.bind_worktree("worker-1", candidate, tmp_path / "repo/.git", "worker", "a" * 40,
                            "b" * 40, False, observed_utc="2026-11-17T00:00:00Z")
     registry.bind_worktree("worker-1", candidate, tmp_path / "repo/.git", "worker", "a" * 40,
                            "b" * 40, False, observed_utc="2026-11-17T00:00:00Z")
-    registry.observe_archive("worker-1", "inventory", "ARCHIVED")
-    registry.observe_archive("worker-1", "inventory", "ARCHIVED")
+    registry.observe_archive("worker-1", "inventory", "ARCHIVED", observed_utc=OBSERVED_UTC)
+    registry.observe_archive("worker-1", "inventory", "ARCHIVED", observed_utc=OBSERVED_UTC)
 
     with sqlite3.connect(registry.path) as db:
         assert db.execute("SELECT COUNT(*) FROM events").fetchone()[0] == 3
         assert db.execute("SELECT archive_state FROM threads WHERE thread_key='worker-1'").fetchone()[0] == "ARCHIVED"
+
+
+def test_thread_observation_source_and_utc_are_stored_separately(tmp_path: Path) -> None:
+    registry = open_registry(tmp_path / "registry.sqlite3")
+    registry.bind_repository("repo-1", tmp_path / "repo/.git", "origin", tmp_path / "repo")
+    observed_utc = "2026-11-17T10:11:12Z"
+    source = "codex_app.list_threads"
+
+    registry.bind_native_thread("thread-1", "native-1", "Worker", "local", source,
+                                observed_utc=observed_utc)
+    registry.observe_thread_activity("thread-1", "idle", source, observed_utc=observed_utc)
+    registry.observe_archive("thread-1", source, "UNKNOWN", observed_utc=observed_utc)
+
+    with registry._connect() as db:
+        rows = db.execute("SELECT event_type,observed_utc,details_json FROM events ORDER BY event_type").fetchall()
+        last_observed = db.execute("SELECT last_observed_at FROM threads WHERE thread_key='thread-1'").fetchone()[0]
+    assert len(rows) == 3
+    assert all(row[1] == observed_utc for row in rows)
+    assert all(json.loads(row[2])["observed_source"] == source for row in rows)
+    assert last_observed == observed_utc
+
+
+@pytest.mark.parametrize("observed_utc", ["2026-11-17T10:11:12", "not-a-time"])
+def test_thread_observations_reject_timestamps_without_timezone(tmp_path: Path, observed_utc: str) -> None:
+    registry = open_registry(tmp_path / "registry.sqlite3")
+    registry.bind_repository("repo-1", tmp_path / "repo/.git", "origin", tmp_path / "repo")
+
+    with pytest.raises(ValueError, match="UTC timestamp"):
+        registry.bind_native_thread("thread-1", "native-1", "Worker", "local", "codex_app.list_threads",
+                                    observed_utc=observed_utc)
+
+    with registry._connect() as db:
+        assert db.execute("SELECT COUNT(*) FROM events").fetchone()[0] == 0
 
 
 def test_worktree_rebinding_cannot_change_registered_disposable_class(tmp_path: Path) -> None:
@@ -135,8 +177,10 @@ def test_provisional_thread_id_can_be_reconciled_without_relaunch(tmp_path: Path
         db.execute("INSERT INTO controllers VALUES('controller-1','H0','ACTIVE','now','now','run-1')")
 
     registry.record_thread_create_intent("run-1", "task-1", "intent-1")
-    registry.record_thread_create_response("task-1", "client-1", "Codex response")
-    report = registry.reconcile_native_thread("client-1", "native-1", "title", "codex", "native inventory")
+    registry.record_thread_create_response("task-1", "client-1", "Codex response",
+                                           observed_utc=OBSERVED_UTC)
+    report = registry.reconcile_native_thread("client-1", "native-1", "title", "codex", "native inventory",
+                                              observed_utc=OBSERVED_UTC)
 
     assert report == "BOUND"
     with sqlite3.connect(registry.path) as db:
@@ -147,9 +191,11 @@ def test_provisional_thread_id_can_be_reconciled_without_relaunch(tmp_path: Path
 def test_unknown_provisional_thread_remains_pending(tmp_path: Path) -> None:
     registry = open_registry(tmp_path / "registry.sqlite3")
     registry.bind_repository("repo-1", tmp_path / "repo/.git", "origin", tmp_path / "repo")
-    registry.record_thread_create_response("task-1", "client-unknown", "Codex response")
+    registry.record_thread_create_response("task-1", "client-unknown", "Codex response",
+                                           observed_utc=OBSERVED_UTC)
 
-    assert registry.reconcile_native_thread("client-unknown", None, None, None, "inventory") == "PENDING"
+    assert registry.reconcile_native_thread("client-unknown", None, None, None, "inventory",
+                                            observed_utc=OBSERVED_UTC) == "PENDING"
 
 
 def test_completed_worktree_plan_is_audited_without_removal(tmp_path: Path) -> None:
@@ -215,8 +261,10 @@ def test_registry_preserves_and_appends_to_existing_eight_column_events_schema(t
     worker = tmp_path / "worker"
     worker.mkdir()
     registry.record_thread_create_intent("run-1", "task-2", "intent-2")
-    registry.record_thread_create_response("task-2", "client-2", "Codex client response")
-    assert registry.reconcile_native_thread("client-2", "native-2", "title", "codex", "Codex inventory") == "BOUND"
+    registry.record_thread_create_response("task-2", "client-2", "Codex client response",
+                                           observed_utc=OBSERVED_UTC)
+    assert registry.reconcile_native_thread("client-2", "native-2", "title", "codex", "Codex inventory",
+                                            observed_utc=OBSERVED_UTC) == "BOUND"
     registry.bind_worktree("pending:task-2", worker, tmp_path / "repo/.git", "branch", "base", "head", False,
                            observed_utc="2026-11-17T00:00:00Z", creation_run_id="run-1")
     event = RegistryEvent("event-1", "TASK_OBSERVED", "task", "t2", "now",
@@ -234,10 +282,12 @@ def test_registry_preserves_and_appends_to_existing_eight_column_events_schema(t
 def test_native_thread_identity_cannot_be_replaced(tmp_path: Path) -> None:
     registry = open_registry(tmp_path / "registry.sqlite3")
     registry.bind_repository("repo-1", tmp_path / "repo/.git", "origin", tmp_path / "repo")
-    registry.bind_native_thread("thread-1", "native-1", "title", "codex", "inventory")
+    registry.bind_native_thread("thread-1", "native-1", "title", "codex", "inventory",
+                                observed_utc=OBSERVED_UTC)
 
     with pytest.raises(ValueError, match="cannot be replaced"):
-        registry.bind_native_thread("thread-1", "native-2", "title", "codex", "inventory")
+        registry.bind_native_thread("thread-1", "native-2", "title", "codex", "inventory",
+                                    observed_utc=OBSERVED_UTC)
 
 
 def test_threads_sharing_a_checkout_share_one_worktree_record(tmp_path: Path) -> None:
@@ -249,8 +299,10 @@ def test_threads_sharing_a_checkout_share_one_worktree_record(tmp_path: Path) ->
         db.execute("INSERT INTO controllers VALUES('controller-1','H0','ACTIVE','now','now','run-1')")
     checkout = tmp_path / "shared"
     checkout.mkdir()
-    registry.bind_native_thread("thread-1", "native-1", "one", "codex", "inventory")
-    registry.bind_native_thread("thread-2", "native-2", "two", "codex", "inventory")
+    registry.bind_native_thread("thread-1", "native-1", "one", "codex", "inventory",
+                                observed_utc=OBSERVED_UTC)
+    registry.bind_native_thread("thread-2", "native-2", "two", "codex", "inventory",
+                                observed_utc=OBSERVED_UTC)
 
     for thread in ("thread-1", "thread-2"):
         registry.bind_worktree(thread, checkout, common, "branch", "base", "head", False,

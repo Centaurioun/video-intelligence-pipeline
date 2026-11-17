@@ -24,16 +24,19 @@ def main(argv: Sequence[str] | None = None, *, registry: Registry | None = None)
     thread.add_argument("--title")
     thread.add_argument("--host")
     thread.add_argument("--observed-source", required=True)
+    thread.add_argument("--observed-utc", required=True)
     response = commands.add_parser("record-create-response")
     response.add_argument("--task-id", required=True)
     response.add_argument("--provisional-client-id", required=True)
     response.add_argument("--observed-source", required=True)
+    response.add_argument("--observed-utc", required=True)
     reconcile = commands.add_parser("reconcile-native-thread")
     reconcile.add_argument("--provisional-client-id", required=True)
     reconcile.add_argument("--native-id")
     reconcile.add_argument("--title")
     reconcile.add_argument("--host")
     reconcile.add_argument("--observed-source", required=True)
+    reconcile.add_argument("--observed-utc", required=True)
     intent = commands.add_parser("record-create-intent")
     intent.add_argument("--run-id", required=True)
     intent.add_argument("--task-id", required=True)
@@ -42,6 +45,7 @@ def main(argv: Sequence[str] | None = None, *, registry: Registry | None = None)
     activity.add_argument("--thread-key", required=True)
     activity.add_argument("--status", choices=("active", "idle", "notLoaded", "unknown"), required=True)
     activity.add_argument("--observed-source", required=True)
+    activity.add_argument("--observed-utc", required=True)
     worktree = commands.add_parser("record-worktree")
     worktree.add_argument("--thread-key", required=True)
     worktree.add_argument("--path", type=Path, required=True)
@@ -56,6 +60,7 @@ def main(argv: Sequence[str] | None = None, *, registry: Registry | None = None)
     archive.add_argument("--thread-key", required=True)
     archive.add_argument("--status", choices=("ARCHIVED", "UNARCHIVED", "UNKNOWN"), required=True)
     archive.add_argument("--observed-source", required=True)
+    archive.add_argument("--observed-utc", required=True)
     plan = commands.add_parser("plan-remove")
     plan.add_argument("--completed", action="store_true", required=True)
     plan.add_argument("--plan-id", required=True)
@@ -89,20 +94,24 @@ def main(argv: Sequence[str] | None = None, *, registry: Registry | None = None)
         print(json.dumps(rows, sort_keys=True))
         return 0
     if args.command == "record-thread":
-        registry.bind_native_thread(args.thread_key, args.native_id, args.title, args.host, args.observed_source)
+        registry.bind_native_thread(args.thread_key, args.native_id, args.title, args.host, args.observed_source,
+                                    observed_utc=args.observed_utc)
         return 0
     if args.command == "record-create-response":
-        registry.record_thread_create_response(args.task_id, args.provisional_client_id, args.observed_source)
+        registry.record_thread_create_response(args.task_id, args.provisional_client_id, args.observed_source,
+                                              observed_utc=args.observed_utc)
         return 0
     if args.command == "reconcile-native-thread":
         print(registry.reconcile_native_thread(args.provisional_client_id, args.native_id,
-                                               args.title, args.host, args.observed_source))
+                                               args.title, args.host, args.observed_source,
+                                               observed_utc=args.observed_utc))
         return 0
     if args.command == "record-create-intent":
         registry.record_thread_create_intent(args.run_id, args.task_id, args.event_id)
         return 0
     if args.command == "record-activity":
-        registry.observe_thread_activity(args.thread_key, args.status, args.observed_source)
+        registry.observe_thread_activity(args.thread_key, args.status, args.observed_source,
+                                         observed_utc=args.observed_utc)
         return 0
     if args.command == "record-worktree":
         registry.bind_worktree(args.thread_key, args.path, args.common_dir, args.branch, args.base, args.head,
@@ -110,7 +119,8 @@ def main(argv: Sequence[str] | None = None, *, registry: Registry | None = None)
                                creation_run_id=args.creation_run_id)
         return 0
     if args.command == "record-archive":
-        registry.observe_archive(args.thread_key, args.observed_source, args.status)
+        registry.observe_archive(args.thread_key, args.observed_source, args.status,
+                                 observed_utc=args.observed_utc)
         return 0
     if args.command == "plan-remove":
         plan_rows = registry.plan_remove_completed(args.plan_id, args.observed_utc)

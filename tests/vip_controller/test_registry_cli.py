@@ -77,20 +77,28 @@ def test_record_commands_capture_thread_worktree_activity_and_archive(tmp_path: 
     worker = tmp_path / "worker"
     worker.mkdir()
 
+    observed_utc = "2026-11-17T10:11:12Z"
+    source = "codex_app.list_threads"
     assert main(["record-thread", "--thread-key", "thread-1", "--native-id", "native-1",
-                 "--title", "Worker", "--host", "codex", "--observed-source", "thread inventory"], registry=registry) == 0
+                 "--title", "Worker", "--host", "codex", "--observed-source", source,
+                 "--observed-utc", observed_utc], registry=registry) == 0
     assert main(["record-worktree", "--thread-key", "thread-1", "--path", str(worker),
                  "--common-dir", str(common), "--branch", "worker", "--base", "base", "--head", "head",
                  "--observed-utc", "2026-11-17T00:00:00Z", "--creation-run-id", "run-1"], registry=registry) == 0
     assert main(["record-activity", "--thread-key", "thread-1", "--status", "idle",
-                 "--observed-source", "thread inventory"], registry=registry) == 0
+                 "--observed-source", source, "--observed-utc", observed_utc], registry=registry) == 0
     assert main(["record-archive", "--thread-key", "thread-1", "--status", "ARCHIVED",
-                 "--observed-source", "thread inventory"], registry=registry) == 0
+                 "--observed-source", source, "--observed-utc", observed_utc], registry=registry) == 0
 
     with registry._connect() as db:
-        row = db.execute("SELECT actual_title,host_kind,activity_state,archive_state,worktree_id FROM threads").fetchone()
+        row = db.execute("SELECT actual_title,host_kind,activity_state,archive_state,worktree_id,last_observed_at FROM threads").fetchone()
         worktree = db.execute("SELECT absolute_canonical_path,git_common_dir,branch_ref,base_sha,head_sha FROM worktrees").fetchone()
+        observations = db.execute("SELECT observed_utc,details_json FROM events WHERE event_type IN "
+                                  "('NATIVE_THREAD_BOUND','THREAD_ACTIVITY_OBSERVED','ARCHIVE_OBSERVED')").fetchall()
     assert tuple(row[:4]) == ("Worker", "codex", "idle", "ARCHIVED")
+    assert row[5] == observed_utc
+    assert all(item[0] == observed_utc and json.loads(item[1])["observed_source"] == source
+               for item in observations)
     assert row[4] is not None
     assert tuple(worktree) == (str(worker.resolve()), str(common.resolve()), "worker", "base", "head")
 
