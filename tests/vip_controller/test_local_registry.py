@@ -176,6 +176,41 @@ def test_git_worktree_batch_records_unavailable_as_unknown_without_reclassificat
     assert registry.inventory()[0]["worktree_id"] == worktree_id
 
 
+@pytest.mark.parametrize("protected_status", [
+    "PRESENT_DIRTY_PRESERVED", "PRESENT_BLOCKED_CLEAN", "PRESENT_CLEAN",
+])
+def test_prunable_worktree_observation_preserves_protected_status(tmp_path: Path,
+                                                                  protected_status: str) -> None:
+    registry = open_registry(tmp_path / "registry.sqlite3")
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    subprocess.run(["git", "init", "-q", str(repo)], check=True)
+    common = Path(subprocess.check_output(
+        ["git", "-C", str(repo), "rev-parse", "--path-format=absolute", "--git-common-dir"], text=True
+    ).strip())
+    registry.bind_repository("repo-1", common, "origin", repo)
+    path = tmp_path / "known-protected-path"
+    head = "a" * 40
+    worktree_id = registry.observe_git_worktree_batch(
+        [(path, "refs/heads/protected", head, True)], common, "git.worktree.list", OBSERVED_UTC
+    )[0]
+    with registry._connect() as db:
+        db.execute("UPDATE worktrees SET status=? WHERE worktree_id=?", (protected_status, worktree_id))
+
+    registry.observe_git_worktree_batch(
+        [(path, "refs/heads/protected", head, True)], common, "git.worktree.list", "2026-11-17T10:12:00Z"
+    )
+
+    with registry._connect() as db:
+        row = db.execute("SELECT status,kind,disposable_registered FROM worktrees WHERE worktree_id=?",
+                         (worktree_id,)).fetchone()
+        details = json.loads(db.execute("SELECT details_json FROM events WHERE event_type=? "
+                                        "ORDER BY observed_utc DESC LIMIT 1",
+                                        ("GIT_WORKTREE_OBSERVED",)).fetchone()[0])
+    assert tuple(row) == (protected_status, "DISCOVERED_UNMANAGED", 0)
+    assert details["availability"] == "UNKNOWN"
+
+
 def test_thread_observation_source_and_utc_are_stored_separately(tmp_path: Path) -> None:
     registry = open_registry(tmp_path / "registry.sqlite3")
     registry.bind_repository("repo-1", tmp_path / "repo/.git", "origin", tmp_path / "repo")

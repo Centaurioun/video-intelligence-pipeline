@@ -485,7 +485,7 @@ class Registry:
                             })
                         else:
                             if prunable:
-                                db.execute("UPDATE worktrees SET branch_ref=?,head_sha=?,status='UNKNOWN',last_observed_at=? WHERE worktree_id=?",
+                                db.execute("UPDATE worktrees SET branch_ref=?,head_sha=?,status=CASE WHEN status IN ('PRESENT','UNKNOWN') THEN 'UNKNOWN' ELSE status END,last_observed_at=? WHERE worktree_id=?",
                                            (branch, head, observed_utc, worktree_id))
                             else:
                                 db.execute("UPDATE worktrees SET branch_ref=?,head_sha=?,status=CASE WHEN status='UNKNOWN' THEN 'PRESENT' ELSE status END,last_observed_at=? WHERE worktree_id=?",
