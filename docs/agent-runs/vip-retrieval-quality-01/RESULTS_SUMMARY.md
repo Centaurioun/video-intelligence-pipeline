@@ -47,6 +47,8 @@ A second assistant-only visual pass labeled all 59 active indexed thumbnails for
 
 The recall denominators are assistant-labeled direct-match frames within the 59-frame index only. These metrics do not establish recall over continuous video time or human-approved relevance. Exact run and label artifacts remain private.
 
+A subsequent digest-bound recalculation using the offline metric adapter found inconsistencies in the earlier private per-query artifact: strict nDCG differed on 4 queries, while broad recall differed on 8 and broad nDCG on 3. The public intent-level table above was independently reconciled: its strict precision/recall/MRR and assistant-graded nDCG values match the recomputation. A corrected per-query calculation is retained privately alongside the original; the original was not overwritten. These remain AI-only exploratory metrics, not human relevance evidence.
+
 ## Interpretation and limitations
 
 - Theater-setting formulations retrieved staged-performance thumbnails for their top-ranked results. The baseline and activity-dominant variants returned studio-rehearsal thumbnails, with no strict match in their Top-10 results. This suggests a wording-sensitive failure mode in this single generation; it does not establish a product-wide defect.
