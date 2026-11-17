@@ -1,0 +1,44 @@
+{
+  "schema_version": 1,
+  "portfolio_id": "VIP",
+  "goal_id": "VIP/MASTER-GOAL/2",
+  "lane_id": "VERIFY-REGISTRY-RECONCILE-ATOMIC-01",
+  "run_id": "VIP-MG2-2026-11-17",
+  "status": "READY",
+  "base_sha": "19be4875496370451108baa213b272bb1db33aa2",
+  "candidate_sha": "460ef96b2e47776be39f689d5eebe6e6e4837dfb",
+  "implementation_sha": "6ae8be410514d4c1291d03587adbb42d958c9264",
+  "branch": "codex/repair-registry-reconcile-atomic",
+  "review_branch": "review/vip-mg2-registry-reconcile-atomic-exact",
+  "changed_paths": [
+    ".orchestration/goals/VIP-MG2-2026-11-17/lanes/VERIFY-REGISTRY-RECONCILE-ATOMIC-01.json"
+  ],
+  "review_scope": [
+    "scripts/vip_controller/local_registry.py",
+    "tests/vip_controller/test_local_registry.py",
+    "docs/agent-runs/vip-local-registry-operations.md"
+  ],
+  "verdict": "READY",
+  "findings": [],
+  "positive_checks": [
+    "Exact candidate 460ef96b2e47776be39f689d5eebe6e6e4837dfb descends from stated base 19be4875496370451108baa213b272bb1db33aa2; implementation commit 6ae8be410514d4c1291d03587adbb42d958c9264 is its parent.",
+    "The specified late codex:<id> collision is now rejected in the preflight loop before the projection loop begins; the regression test confirms an earlier valid row leaves database bytes and row/event counts unchanged.",
+    "BEGIN IMMEDIATE covers repository lookup, all identity/path preflight, and every event/projection write. The exception path rolls back while in_transaction. The reconciliation helper receives the same connection; _record_in_transaction and both upsert helpers do not open or commit another connection.",
+    "All observed rows are validated before any batch write. Repeating the same valid observation with the same time/source is idempotent under event IDs; the replay test passes and lifecycle dimensions remain explicit.",
+    "Activity comes from the supplied observed status. ARCHIVED is written only for rows in archived_threads; ordinary thread rows do not infer archive/unarchive state. Event details carry observed_source and events/projections use the normalized observed_utc.",
+    "Existing worktree classification and status are preserved on association; the regression test verifies custom ADMIN/PRESENT_DIRTY_PRESERVED values survive reconciliation. New worktree observations use DISCOVERED_UNMANAGED and PRESENT/UNKNOWN based on path existence without removal."
+  ],
+  "verification": {
+    "targeted_conflict_replay_worktree_tests": "PASS: 3 selected tests in tests/vip_controller/test_local_registry.py",
+    "tests_vip_controller": "PASS: 103 passed in 4.84s using the existing rooth-env Python 3.14.9 environment",
+    "compileall": "PASS: python -m compileall -q scripts/vip_controller tests/vip_controller",
+    "git_diff_check": "PASS: git diff --check base..implementation clean",
+    "trail": "Queried before source inspection; the index returned no relevant controller-registry node, so source and tests were read directly."
+  },
+  "limitations": [
+    "No race-stress test was run; BEGIN IMMEDIATE serialization was inspected, not stress-tested.",
+    "The workspace verifier was not rerun; this review's requested targeted and full controller tests, compileall, and diff check passed.",
+    "No real Mac database or worktree was accessed, inspected, or removed; no provider, media, model, Gate, or push action occurred."
+  ],
+  "blocker": null
+}
