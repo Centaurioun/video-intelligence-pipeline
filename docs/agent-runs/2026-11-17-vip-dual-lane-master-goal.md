@@ -61,6 +61,6 @@ Continuously:
 STOP for protected media/model execution, archive operations, Gate
 promotion, destructive historical cleanup, incompatible architecture
 or canonical-main merge unless explicitly authorized for that exact scope.
-~~~ 
+~~~
 
 **Definition of pilot acceptance:** one accurate shared local SQLite registry with full native/thread/worktree linkage and crash-safe event records; historical CodeScene JSON imported without inventing a new scan; active distinct Product/Quality domains demonstrated without overlapping path ownership; tests and exact-SHA independent review; GitHub durable PRs. **This is not whole-project completion.** Continue remaining-project work only within applicable execution grants and return the smallest true authorization blocker.
