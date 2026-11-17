@@ -89,6 +89,15 @@
       "pr_number": 295,
       "draft": true,
       "head_sha": "48b024036366a8c31998bd7f7ba240c7341cb76b"
+    },
+    {
+      "event": "CLEANUP_ASSESSMENT_QUARANTINED",
+      "event_id": "vip-controller-20261117-cleanup-001",
+      "lane_id": "VIPC-REPAIR-01",
+      "removal_eligible": false,
+      "reason": "ignored cache residue counts as dirty; no worktree removed",
+      "du_allocated_kib_before": 67932,
+      "logical_file_bytes": 65142220
     }
   ],
   "integration_branch": "codex/vip-controller-pilot-20261117",
@@ -146,51 +155,54 @@
   ],
   "worktrees": [
     {
+      "lane_id": "VIPC-H0-INTEGRATION",
+      "branch": "codex/vip-controller-pilot-20261117",
       "base_sha": "c40a9336b86b70330fcda317155daa8f6b94dc4a",
       "baseline_allocated_kib": 29736,
-      "branch": "codex/vip-controller-pilot-20261117",
+      "current_allocated_kib": 70212,
       "disposable_registered": true,
-      "lane_id": "VIPC-H0-INTEGRATION",
-      "managed_by": "codex_app",
-      "path_redacted": true
-    },
-    {
-      "base_sha": "c40a9336b86b70330fcda317155daa8f6b94dc4a",
-      "baseline_allocated_kib": 29732,
-      "branch": "codex/vip-controller-protocol-20261117",
-      "disposable_registered": true,
-      "lane_id": "VIPC-PROTOCOL-01",
-      "managed_by": "codex_app",
-      "native_thread_id": "01a1e7cb-e988-75d0-a58d-943e201674a3",
-      "path_redacted": true
-    },
-    {
-      "base_sha": "c40a9336b86b70330fcda317155daa8f6b94dc4a",
-      "baseline_allocated_kib": 29732,
-      "branch": "codex/vip-controller-lifecycle-20261117",
-      "disposable_registered": true,
-      "lane_id": "VIPC-WORKTREE-01",
-      "managed_by": "codex_app",
-      "native_thread_id": "01a1e7cb-e992-72c3-9c5a-18e635205e7c",
-      "path_redacted": true
-    },
-    {
-      "base_sha": "15c9631493c3dc772124000190f6dd0e19315c55",
-      "branch": "codex/vip-controller-scheduler-repair-20261117",
-      "disposable_registered": true,
-      "lane_id": "VIPC-REPAIR-01",
-      "path_redacted": true
-    },
-    {
-      "base_sha": "15c9631493c3dc772124000190f6dd0e19315c55",
-      "branch": "codex/vip-controller-scheduler-repair-20261117",
-      "baseline_allocated_kib": 29776,
-      "disposable_registered": true,
-      "lane_id": "VIPC-REPAIR-01",
-      "managed_by": "git worktree",
       "path_redacted": true,
+      "status": "ACTIVE_PARENT_PRESERVED"
+    },
+    {
+      "lane_id": "VIPC-PROTOCOL-01",
+      "branch": "codex/vip-controller-protocol-20261117",
+      "base_sha": "c40a9336b86b70330fcda317155daa8f6b94dc4a",
+      "head_sha": "7e59f43330e26fdac72e3ac4deaacb52747905a9",
+      "baseline_allocated_kib": 29732,
+      "current_allocated_kib": 69744,
+      "logical_file_bytes": 65796356,
+      "disposable_registered": true,
+      "path_redacted": true,
+      "status": "QUARANTINED_PRESERVED",
+      "reason": "untracked .trail/.gitignore and ignored cache residue; remote commit is durable"
+    },
+    {
+      "lane_id": "VIPC-WORKTREE-01",
+      "branch": "codex/vip-controller-lifecycle-20261117",
+      "base_sha": "c40a9336b86b70330fcda317155daa8f6b94dc4a",
+      "head_sha": "dd1290b362d0acf2791ee64593936a2724431f60",
+      "baseline_allocated_kib": 29732,
+      "current_allocated_kib": 69772,
+      "logical_file_bytes": 65835734,
+      "disposable_registered": true,
+      "path_redacted": true,
+      "status": "QUARANTINED_PRESERVED",
+      "reason": "untracked .trail/.gitignore and ignored cache residue; remote commit is durable"
+    },
+    {
+      "lane_id": "VIPC-REPAIR-01",
+      "branch": "codex/vip-controller-scheduler-repair-20261117",
+      "base_sha": "15c9631493c3dc772124000190f6dd0e19315c55",
+      "head_sha": "82800a1f11583df7ace308fa0fb8eb65005bf97f",
+      "baseline_allocated_kib": 29776,
       "current_allocated_kib": 67932,
-      "status": "clean"
+      "logical_file_bytes": 65142220,
+      "disposable_registered": true,
+      "path_redacted": true,
+      "status": "QUARANTINED_PRESERVED",
+      "removal_eligible": false,
+      "reason": "ignored .pytest_cache, .trail/cache and Python __pycache__ detected by status including ignored=matching"
     }
   ],
   "review": {
@@ -240,7 +252,9 @@
     "observed_remote_head": "31ad888092e51b3193e13c39a21e2eeab97072a4",
     "matches_local_head": true,
     "all_worker_commits_reachable": true,
-    "non_force_push": true
+    "non_force_push": true,
+    "last_observed_remote_head": "1e19fc89aed42ef550e34cda3f7c445ebac1ca18",
+    "local_branch_head": "1e19fc89aed42ef550e34cda3f7c445ebac1ca18"
   },
   "restart_proof": {
     "artifact": "restart-proof.json",
@@ -256,5 +270,37 @@
     "head_branch": "codex/vip-controller-pilot-20261117",
     "head_sha": "48b024036366a8c31998bd7f7ba240c7341cb76b",
     "canonical_main_merge": "NOT_AUTHORIZED"
+  },
+  "hosted_checks": {
+    "pr_number": 295,
+    "observed_head": "1e19fc89aed42ef550e34cda3f7c445ebac1ca18",
+    "combined_statuses": [],
+    "workflow_runs": [
+      {
+        "name": "Python synthetic smoke (3.11 / 3.14)",
+        "run_id": 44021303539,
+        "conclusion": "success"
+      },
+      {
+        "name": "Gate-0 broad synthetic regressions (3.11 / 3.14)",
+        "run_id": 44021303574,
+        "conclusion": "success"
+      },
+      {
+        "name": "Gate-0 D1 integrated synthetic regressions (3.11 / 3.14)",
+        "run_id": 44021303610,
+        "conclusion": "success"
+      },
+      {
+        "name": "Gate-2 receipt/report synthetic regressions (3.11 / 3.14)",
+        "run_id": 44021303598,
+        "conclusion": "success"
+      },
+      {
+        "name": "Canonical history regressions (3.11 / 3.14)",
+        "run_id": 44021303481,
+        "conclusion": "skipped"
+      }
+    ]
   }
 }
