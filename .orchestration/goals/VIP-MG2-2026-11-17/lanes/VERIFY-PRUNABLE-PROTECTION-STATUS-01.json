@@ -14,8 +14,8 @@
   ],
   "checks": {
     "trail": "observe_git_worktree_batch had no indexed symbol or hits; scoped raw search found the method and lifecycle/report mappings.",
-    "focused_tests": "PASS: PYTHONPATH=. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/pytest -q tests/vip_controller/test_local_registry.py (46 passed).",
-    "vip_controller_full": "PASS: PYTHONPATH=. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/pytest -q tests/vip_controller (120 passed).",
+    "focused_tests": "PASS: repository virtual environment pytest -q tests/vip_controller/test_local_registry.py (46 passed).",
+    "vip_controller_full": "PASS: repository virtual environment pytest -q tests/vip_controller (120 passed).",
     "atomicity_idempotency": "Source inspection: BEGIN IMMEDIATE/COMMIT/ROLLBACK and _record_in_transaction unchanged. Existing batch transaction and replay tests pass in focused/full suite; new test uses distinct observation times.",
     "diff_review": "PASS: exact candidate 51ccc643ec709cff6c666015639dc109cdfc3851 against base e0e48cf5bc3b56dbb718dc15f73d775b467657dc."
   },
