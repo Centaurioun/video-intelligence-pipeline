@@ -531,3 +531,23 @@ def test_cli_index_and_query_with_siglip2_base_assets(synthetic_media, tmp_path,
     ])
     assert exit_code_real_qry == 4
     assert "SEMANTIC_SPACE_MISMATCH" in capsys.readouterr().err
+
+
+def test_build_space_from_cli_args_preserves_fake_siglip1_contract(synthetic_model_root):
+    from argparse import Namespace
+
+    from persistent_local_index import cli as cli_module
+    from persistent_local_index.model_space import TEXT_PREPROCESSING_CONTRACT
+
+    identity = canonical_cli_identity(synthetic_model_root)
+    args = Namespace(
+        model_root=synthetic_model_root,
+        weights_sha256=identity["weights_sha256"],
+        model_identity=identity["model_identity"],
+        model_revision=identity["frozen_revision"],
+        fake_embedder=True,
+    )
+
+    space = cli_module._build_space(args)
+
+    assert space.text_preprocessing_contract == TEXT_PREPROCESSING_CONTRACT
