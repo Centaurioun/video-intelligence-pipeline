@@ -32,11 +32,16 @@ def evaluate(queries, rankings, judgments, *, query_digest, generation_digest):
         by_query_rank.setdefault(row["query_id"], []).append(row)
     by_query_judgment = {}
     for row in judgment_rows:
-        by_query_judgment.setdefault(row["query_id"], {})[row["candidate_id"]] = row
+        query_judgments = by_query_judgment.setdefault(row["query_id"], {})
+        if row["candidate_id"] in query_judgments:
+            raise ValueError("duplicate judgment")
+        query_judgments[row["candidate_id"]] = row
     result = {}
     for qid in sorted(query_rows):
         ranked = sorted(by_query_rank.get(qid, ()), key=lambda r: (r["rank"], str(r["candidate_id"])))
         pool = by_query_judgment.get(qid, {})
+        if any(row["candidate_id"] not in pool or not pool[row["candidate_id"]]["judged"] for row in ranked):
+            raise ValueError("ranked candidate is not judged")
         judged = [r for r in pool.values() if r["judged"]]
         if not judged:
             result[qid] = {"population": "unjudged", "metrics": None}

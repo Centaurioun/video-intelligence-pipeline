@@ -66,3 +66,19 @@ def test_incomplete_top_k_without_positive_is_not_a_no_positive_query():
     assert result["metrics"]["RR"] == 0
     assert result["metrics"]["nDCG@10"] == 0
     assert result["metrics"]["recall"] is None
+
+
+def test_ranked_candidate_without_a_final_judgment_fails_closed():
+    ranking = [{"query_id": "q", "candidate_id": "c", "rank": 1,
+                "query_digest": Q, "generation_digest": G}]
+    with pytest.raises(ValueError, match="ranked candidate is not judged"):
+        evaluate([{"query_id": "q"}], ranking, [],
+                 query_digest=Q, generation_digest=G)
+
+
+def test_duplicate_candidate_judgments_fail_closed():
+    judgment = {"query_id": "q", "candidate_id": "c", "grade": 0,
+                "judged": True, "query_digest": Q, "generation_digest": G}
+    with pytest.raises(ValueError, match="duplicate judgment"):
+        evaluate([{"query_id": "q"}], [], [judgment, judgment],
+                 query_digest=Q, generation_digest=G)

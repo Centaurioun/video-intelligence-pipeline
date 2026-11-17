@@ -1,7 +1,8 @@
 # Review status
 
 - RQ4 source-integrity audit completed from public source and test names; no runtime behavior or private ranking claims.
-- RQ3 focused test suite: five tests pass on the integrated adapter fix.
-- Independent code review of the H0 adapter correction: pending.
+- Initial independent code review found that incomplete candidate judgments could be treated as irrelevant and duplicate judgments could overwrite one another. H0 corrected both with fail-closed validation and added regression coverage.
+- Focused offline metric suite: seven tests pass on the current implementation.
+- Independent final code review after these corrections: pending.
 - Independent human visual judgments and Owner acceptance: pending. The available candidate labels are one-reviewer AI suggestions from a retrieval-induced pool and are not accepted ground truth.
 - Hosted GitHub checks: not yet observed.
