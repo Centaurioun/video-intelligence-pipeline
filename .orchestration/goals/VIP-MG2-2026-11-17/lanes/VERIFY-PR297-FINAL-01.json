@@ -1,0 +1,41 @@
+{
+  "schema_version": 1,
+  "run_id": "VIP-MASTER-GOAL-2",
+  "lane_id": "VERIFY-PR297-FINAL-01",
+  "base_sha": "ce78d7137223a089ae08cd8d6087175f5e981c70",
+  "head_sha": "f5c23e902489b53665514967b71ecd46d490921c",
+  "verdict": "NEEDS_WORK",
+  "findings": [
+    {
+      "priority": "P1",
+      "title": "Committed execution evidence exposes local filesystem paths",
+      "paths": [
+        ".orchestration/goals/VIP-MG2-2026-11-17/lanes/BUILD-HOOKS-REPAIR-01.json",
+        ".orchestration/goals/VIP-MG2-2026-11-17/lanes/BUILD-REGISTRY-RECONCILE-02.json",
+        ".orchestration/goals/VIP-MG2-2026-11-17/lanes/QUALITY-SNAPSHOT-8462917.json",
+        ".orchestration/goals/VIP-MG2-2026-11-17/lanes/REPAIR-REGISTRY-RECONCILE-ATOMIC-01.json",
+        ".orchestration/goals/VIP-MG2-2026-11-17/lanes/VERIFY-REGISTRY-RECONCILE-02.json"
+      ],
+            "evidence": "Added lines contain host-specific home-directory checkout/worktree/venv paths and a temporary-worktree path. This discloses local layout in tracked evidence; replace these with repo-relative paths or neutral command/environment labels before publication."
+    }
+  ],
+  "checks": {
+    "candidate_identity": "PASS: review worktree HEAD is exact requested head; merge-base with stated PR base equals stated base; initial worktree clean.",
+        "tests": "PASS: project venv Python -m pytest -q tests/vip_controller -> 110 passed in 6.04s.",
+    "compileall": "PASS: python -m compileall -q scripts/vip_controller tests/vip_controller.",
+    "diff_check": "PASS: git diff --check base..head clean.",
+        "privacy_scan": "FAIL: added diff lines contained local home and temporary-directory path patterns as listed above; no private-key, API-token, bearer-token, or credential-pattern matches found.",
+    "registry_schema_lifecycle": "Reviewed schema v3 validation/migration, private registry pathing, repository binding, event idempotency, and transactional lifecycle operations. No additional concrete blocker found in reviewed paths.",
+    "reconciliation_repair": "Prior late codex:<id> key-collision finding is closed: all rows preflight in one BEGIN IMMEDIATE transaction, writes share that connection, and exception handling rolls back. Exact-candidate suite passes.",
+    "hook_and_capture": "Hook config routes SessionStart/SessionEnd/SubagentStart/SubagentStop through repository-root resolution. SessionStart records observed native ID/title and verified Git metadata; SessionEnd records idle only; errors are sanitized and non-blocking. Trust/activation and the machine-local pin were not verified.",
+    "inventory_import": "Porcelain records receive batch preflight for path/repository/HEAD/branch binding before observation writes. Import is observational and idempotent; no deletion/disposable inference. Prior repair review reports 110 controller tests passing. No real inventory accessed.",
+    "code_health": "Snapshot validation and comparability bind repository, revision, scan scope, coverage and CodeScene context; backlog merge checks base SHA/single-writer identity, and quality task admission uses shared scheduling_state.apply_event. The backlog helper explicitly is not itself a lock/CAS."
+  },
+  "limits": [
+    "No Mac registry, actual Codex client, project hook trust state, or real worktree inventory was read or changed.",
+    "No hosted CodeScene page or live scheduler state was queried; evidence review was limited to candidate artifacts and local code/tests.",
+    "Synthetic tests do not establish production hook activation or concurrent external Git mutation behavior.",
+    "No secrets or media payload indicators were detected by the targeted added-line scan; that is a bounded pattern scan, not a general secret scanner."
+  ],
+  "worktree_status_after_review": "Only this assigned JSON memo was written; no code, push, merge, registry, or real worktree changes."
+}
