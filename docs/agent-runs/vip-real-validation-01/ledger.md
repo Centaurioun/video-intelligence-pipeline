@@ -26,14 +26,14 @@
 
 ## Reproducible checks
 
-At candidate `9894f0484f6e69e173c48984cfe22c793a441ee6` (tree `b325c95cf6a73fc134139f403fa09cd5f1540a47`), focused AC06 tests passed (`2 passed`), compileall exited 0, workspace verification passed with one reference-pack integrity check `SKIPPED / NOT_OBSERVED`, Gitleaks found no leaks, and `git diff --check` passed. Commands below use the Goal's project Python environment. These results are superseded by a fresh run against the final committed candidate before publication; exact final-head privacy scan remains to be run.
+At candidate `5a9e7ee852540f5c31cef715cc3e47fd23d485ae` (tree `53018d60db7c3f2c03ac0fcef844d5b42936dc3f`), focused AC06 tests passed (`2 passed`), compileall exited 0, workspace verification passed with one reference-pack integrity check `SKIPPED / NOT_OBSERVED`, Gitleaks found no leaks, `git diff --check` passed, and the plan/lane-memo privacy scan returned no matches. Commands below use the Goal's project Python environment. These results must be independently rerun against the final committed candidate after the checks ledger update.
 
 ```sh
 PYTHONPATH=experiments python -m pytest -q experiments/persistent_local_index/tests/test_indexer.py::test_review_attestation_writer_requires_existing_verified_receipt experiments/persistent_local_index/tests/test_search.py::test_production_verifier_rejects_synthetic_attestation_before_embedder
 python -m compileall -q experiments/persistent_local_index
-bash scripts/verify-workspace.sh --mode feature-worktree --expected-head 9894f0484f6e69e173c48984cfe22c793a441ee6
-gitleaks git --log-opts='57b01d8d13b5892f8f27aa32d17605c11b42f920..9894f0484f6e69e173c48984cfe22c793a441ee6' --redact --no-banner
-git diff --check 57b01d8d13b5892f8f27aa32d17605c11b42f920..9894f0484f6e69e173c48984cfe22c793a441ee6
+bash scripts/verify-workspace.sh --mode feature-worktree --expected-head 5a9e7ee852540f5c31cef715cc3e47fd23d485ae
+gitleaks git --log-opts='57b01d8d13b5892f8f27aa32d17605c11b42f920..5a9e7ee852540f5c31cef715cc3e47fd23d485ae' --redact --no-banner
+git diff --check 57b01d8d13b5892f8f27aa32d17605c11b42f920..5a9e7ee852540f5c31cef715cc3e47fd23d485ae
 rg -n '(^|[[:space:]`])/[A-Za-z][^[:space:]`]*|/[U]sers/|/[V]olumes/|Application[[:space:]]Support|\.[m]p4|[[:xdigit:]]{64}' docs/superpowers/plans/2026-11-17-vip-real-validation-01.md docs/agent-runs/vip-real-validation-01/lanes
 ```
 
