@@ -21,10 +21,21 @@
 - All source/model paths, source/weight hashes, query text, thumbnails, embeddings, receipts, attestations, commands and raw rankings remain outside Git. Public status here is sanitized.
 - S1–S4 produced separate source-authority, model/runtime, AC06-workflow and query-baseline memos from isolated Luna-medium worktrees at the exact H0 base. S2, S3 and S4 were observed active concurrently; H0 verified each memo's exclusive path and sanitized contents before integration.
 - S5 records a sanitized H0 summary of independent AC06 review: the reviewer verified authorization/binding, source/model/runtime identity, receipt and artifact hashes, indexed PTS against the independent FFprobe audit, and thumbnail hashes. The reviewer did not open source pixels or model weights. H0 independently ran the production attestation verifier; the Owner accepted that exact attestation digest before query. Private identities and digests remain outside Git. The reviewer identity API is not cryptographically authenticated.
-- Focused synthetic attestation-gating tests passed (2); Python compileall passed. The workspace verifier passed with its existing external-reference integrity check marked `SKIPPED / NOT_OBSERVED`. Candidate-range Gitleaks and the changed-document privacy scan found no matches.
-- Reproducible candidate checks were run at `594012312d8cff4dbef7279602a81c710114be96` (tree `959fce5158618115ed765a5a116f44a03c9b7a0e`): the two focused AC06 tests passed (`2 passed`); `python -m compileall -q experiments/persistent_local_index` exited 0; `scripts/verify-workspace.sh --mode feature-worktree --expected-head 594012312d8cff4dbef7279602a81c710114be96` passed with one external-reference integrity check `SKIPPED / NOT_OBSERVED`; candidate-range Gitleaks reported no leaks; `git diff --check` passed; the public plan/ledger/lane-memo privacy scan found no private locators, media paths or digests, or query text. These checks are a pre-review snapshot and must be rerun at the final committed head.
 - Independent S6 reviewed candidate `abbd7153cbf37255ca939bbb5128624c58cd015d` in a clean isolated worktree and returned `NEEDS WORK`: public checks were recorded against an earlier candidate, and the planned S5 public memo was missing. The S5 memo is now present and the exact-head checks must be rerun after these documentation changes. The reviewer confirmed the six-dimension boundaries and that retrieval relevance is not validated.
 - The H0 worktree is based on the PR #299 lineage. Local `main` and `origin/main` remain aligned; canonical main was not changed. The sanitized plan, ledger and S1–S5 lane memos are committed on the execution branch; final exact-head review, final verification, remote checkpoint and draft PR remain pending.
+
+## Reproducible checks
+
+At candidate `9894f0484f6e69e173c48984cfe22c793a441ee6` (tree `b325c95cf6a73fc134139f403fa09cd5f1540a47`), focused AC06 tests passed (`2 passed`), compileall exited 0, workspace verification passed with one reference-pack integrity check `SKIPPED / NOT_OBSERVED`, Gitleaks found no leaks, and `git diff --check` passed. Commands below use the Goal's project Python environment. These results are superseded by a fresh run against the final committed candidate before publication; exact final-head privacy scan remains to be run.
+
+```sh
+PYTHONPATH=experiments python -m pytest -q experiments/persistent_local_index/tests/test_indexer.py::test_review_attestation_writer_requires_existing_verified_receipt experiments/persistent_local_index/tests/test_search.py::test_production_verifier_rejects_synthetic_attestation_before_embedder
+python -m compileall -q experiments/persistent_local_index
+bash scripts/verify-workspace.sh --mode feature-worktree --expected-head 9894f0484f6e69e173c48984cfe22c793a441ee6
+gitleaks git --log-opts='57b01d8d13b5892f8f27aa32d17605c11b42f920..9894f0484f6e69e173c48984cfe22c793a441ee6' --redact --no-banner
+git diff --check 57b01d8d13b5892f8f27aa32d17605c11b42f920..9894f0484f6e69e173c48984cfe22c793a441ee6
+rg -n '(^|[[:space:]`])/[A-Za-z][^[:space:]`]*|/[U]sers/|/[V]olumes/|Application[[:space:]]Support|\.[m]p4|[[:xdigit:]]{64}' docs/superpowers/plans/2026-11-17-vip-real-validation-01.md docs/agent-runs/vip-real-validation-01/lanes
+```
 
 ## Hard sequence
 

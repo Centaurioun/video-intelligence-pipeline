@@ -92,7 +92,7 @@
 - [x] After Owner acceptance of the exact digest, run the query in a new OS process with the verified local model/profile/device, accepted generation attestation, recorded query and bounded top-k. The private command, stdout and stderr are retained locally.
 - [x] AC06 verification succeeded before text-model construction; the query used the attested generation/space and all five hits resolve to the single authorized source. Query text and raw ranking remain private.
 - [x] The private result records ranked POINTs with integer PTS, positive rational timebase, row identity and source digest. These results are not exact cuts.
-- [x] S4 found no exact query-to-label anchor for this run. The five returned candidates remain an unscored retrieval observation; no historical quality claim is made.
+- [x] S4 found no accepted query-specific ground truth for this run, and preliminary visual inspection raised potential relevance concerns. Retrieval relevance is **NOT_VALIDATED**; no quality claim is made.
 
 ### Task 6: Final independent verification and handoff
 
