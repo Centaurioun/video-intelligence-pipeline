@@ -32,9 +32,10 @@
   },
   "local_runtime": {
     "registry_path": "<canonical Git common directory>/vip-local/registry.sqlite3",
-    "database_pin": "NOT_CONFIGURED",
+    "database_pin": "CONFIGURED_TO_EXISTING_DATABASE; MODE_0600; LOCAL_GIT_METADATA_ONLY",
     "project_hook_activation": "NOT_VERIFIED",
     "ui_access": "CODEX_APP_ACCESS_DENIED_TO_COMPUTER_USE_TOOL",
+    "activation_check": "hooks/list returned 23 existing user/plugin hooks and 0 project hooks; project activation remains unverified",
     "worktree_removal": "NONE"
   },
   "limitations": [
