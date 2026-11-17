@@ -1,0 +1,28 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -m scripts.vip_controller.codex_registry_hook SessionStart",
+            "async": false,
+            "timeoutSec": 3
+          }
+        ]
+      }
+    ],
+    "SessionEnd": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -m scripts.vip_controller.codex_registry_hook SessionEnd",
+            "async": false,
+            "timeoutSec": 3
+          }
+        ]
+      }
+    ]
+  }
+}

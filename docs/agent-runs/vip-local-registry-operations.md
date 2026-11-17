@@ -4,8 +4,24 @@ The registry database belongs under the canonical repository's `.git/vip-local/`
 
 Use `vip-registry inventory` to inspect records and `vip-registry plan-remove --completed --plan-id <id> --observed-utc <utc>` to produce a read-only removal plan. The plan preserves every candidate pending separate authority.
 
-Record Codex observations with separate provenance and time fields. For example: `vip-registry record-thread --thread-key <key> --native-id <id> --title <title> --host local --observed-source codex_app.list_threads --observed-utc <UTC timestamp>`, then use `record-activity` and `record-archive` with the same `--observed-source` and a fresh `--observed-utc`. The CLI requires a timezone-aware ISO timestamp and normalizes it to UTC before writing the event.
+The repository's `.codex/hooks.json` wires trusted `SessionStart` and `SessionEnd` hooks to `scripts.vip_controller.codex_registry_hook`. The start hook records the native session ID, the current title from a read-only `codex app-server thread/read` when available, and the canonical Git worktree path, branch and HEAD. The end hook records activity as `idle`. Both write the event source and observation time locally. Start events also fire on resume, clear, compact and fork; repeat observations are idempotent when the same event and time are replayed.
 
-Current tracking mode is `TURN_BOUNDARY_AND_HISTORY_RECONCILIATION`: the available Codex connector exposes history listing, and no native lifecycle event subscription has been verified. H0 records events it directly observes and reconciles externally initiated threads from Codex history and Git at controlled checkpoints. A history-listing timestamp is the time of observation; never infer exact creation, archive, or termination times from list order. Preserve native activity values verbatim and record archive state and worktree presence as separate observations. Use `UNKNOWN` or `NOT_OBSERVED` when the current state or event time is unavailable.
+Before enabling hooks on this Mac, H0 must create `.git/vip-local/codex-hook-config.json` in the canonical Git common directory with the exact local `git_common_dir`, `origin_url`, and `registry_path` keys:
+
+```json
+{
+  "git_common_dir": "<absolute H0 Git common directory>",
+  "origin_url": "https://github.com/Centaurioun/video-intelligence-pipeline.git",
+  "registry_path": "<absolute H0 Git common directory>/vip-local/registry.sqlite3"
+}
+```
+
+Its values must point to the already-existing H0 registry; the hook refuses a missing or mismatched pin and never creates another database. The file and database stay inside Git metadata and are not published. Do not copy actual paths, titles or identifiers into this guide, PRs, or other tracked evidence.
+
+Project-local hooks load only when the repository's `.codex` settings are trusted. Review and trust the current hook definition through Codex's supported trust flow, then verify the hook is loaded in the running Codex client; installing the files alone does not prove activation. Never bypass trust review. A hook exception returns success to avoid blocking the session and emits only a sanitized diagnostic, so that event may need recovery through history reconciliation.
+
+Tracking mode is `HOOK_DRIVEN_REGISTRATION_WITH_RECONCILIATION`. `SessionEnd` means the session reported ending; it records activity as `idle` and does not prove process termination, archival, or deletion. Archive state and worktree presence remain separate observations. A title that app-server has not materialized is stored as `NULL` until a later observed hook or history reconciliation provides it. Subagent hooks are not treated as thread records because their `agent_id` is distinct from the parent `session_id`; subagent lifecycle coverage remains partial and requires reconciliation. No hook marks a worktree disposable or removes any worktree.
+
+History listing remains the recovery mechanism for missed hooks and separately initiated archive changes. A history-listing timestamp is the time of observation; never infer exact creation, archive, or termination times from list order. Use `UNKNOWN` or `NOT_OBSERVED` when current state or event time is unavailable.
 
 Removal execution is disabled in this candidate with `TRUSTED_OWNER_APPROVAL_PROVIDER_UNAVAILABLE`. A free-form instruction reference and caller-supplied safety booleans cannot establish Owner authorization. Do not add approval events or remove worktrees until a trusted approval and evidence provider is available. No real worktree is removed by registry inventory or planning.
