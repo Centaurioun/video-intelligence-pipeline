@@ -98,6 +98,13 @@
       "reason": "ignored cache residue counts as dirty; no worktree removed",
       "du_allocated_kib_before": 67932,
       "logical_file_bytes": 65142220
+    },
+    {
+      "event": "ALPHA_CRITICAL_PATH_RECONCILED",
+      "event_id": "vip-controller-20261117-alpha-001",
+      "source_sha": "c40a9336b86b70330fcda317155daa8f6b94dc4a",
+      "dispatches": 0,
+      "disposition": "A00 completed read-only; A01-A06 statuses retained; no current alpha grant for further execution"
     }
   ],
   "integration_branch": "codex/vip-controller-pilot-20261117",
@@ -302,5 +309,50 @@
         "conclusion": "skipped"
       }
     ]
+  },
+  "alpha_reconciliation": {
+    "source_sha": "c40a9336b86b70330fcda317155daa8f6b94dc4a",
+    "sources": [
+      "docs/project/13_2026-11-14_OWNER_ALPHA_FEATURE_FREEZE.md",
+      "docs/project/14_2026-11-14_ALPHA_MUST_DO_AND_BACKLOG.md",
+      ".orchestration/remaining-work/atlas/authority-backlog.json"
+    ],
+    "a00": "READ_ONLY_RECONCILED; current code/authority map reviewed; no alpha implementation grant inferred",
+    "requirements": [
+      {
+        "id": "A01",
+        "status": "OWNER_BLOCKED_MUST for authentic operations",
+        "evidence": "SigLIP2 Base asset/license/digest/runtime identity NOT_OBSERVED; no download or load performed"
+      },
+      {
+        "id": "A02",
+        "status": "PARTIAL; authentic native runtime NOT_OBSERVED",
+        "evidence": "requires authentic Base loader/session and semantic validation; product path outside this pilot write scope"
+      },
+      {
+        "id": "A03",
+        "status": "PARTIAL; authentic Base product path NOT_OBSERVED",
+        "evidence": "existing shared index/CLI seams are not authentic runtime acceptance; source changes outside pilot paths"
+      },
+      {
+        "id": "A04",
+        "status": "OWNER_BLOCKED_MUST for real source operation",
+        "evidence": "one-video real Base indexing and fresh-process reopen/requery NOT_OBSERVED; real/protected media access prohibited here"
+      },
+      {
+        "id": "A05",
+        "status": "PARTIAL; V2 Base known-moment evidence NOT_OBSERVED",
+        "evidence": "no media/model execution in this pilot"
+      },
+      {
+        "id": "A06",
+        "status": "NOT_OBSERVED for authentic SigLIP2 Base alpha",
+        "evidence": "requires accepted exact-SHA real receipt and Owner-operable instructions"
+      }
+    ],
+    "active_authority_backlog": "AUTH-01 through AUTH-08 are BLOCKED_AUTHORITY in current backlog; no authority inferred from their presence",
+    "dispatches": [],
+    "dispatch_disposition": "No independently READY alpha task fell inside the current controller-only write scope and the explicit no-real-media/no-model-load/no-download restrictions. A00 was read-only and completed by H0.",
+    "genuine_owner_decision": "After the controller pilot: separately authorize or decline the exact local SigLIP2 Base asset/runtime identity and the one explicit local video plus index/output paths needed for A01/A04, including any required frozen-contract exception. This is not implied by approval of PR #294 or this pilot."
   }
 }
