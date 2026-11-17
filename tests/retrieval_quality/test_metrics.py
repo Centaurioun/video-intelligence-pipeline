@@ -1,0 +1,51 @@
+import pytest
+
+from experiments.retrieval_quality.metrics import evaluate
+
+
+Q = "q" * 64
+G = "g" * 64
+
+
+def run(*, complete=True):
+    queries = [{"query_id": "q1", "judged_pool_complete": complete}]
+    rankings = [
+        {"query_id": "q1", "candidate_id": "z", "rank": 1, "query_digest": Q, "generation_digest": G},
+        {"query_id": "q1", "candidate_id": "a", "rank": 1, "query_digest": Q, "generation_digest": G},
+        *[{"query_id": "q1", "candidate_id": f"n{i}", "rank": i + 2, "query_digest": Q, "generation_digest": G} for i in range(9)],
+    ]
+    judgments = [
+        {"query_id": "q1", "candidate_id": "a", "grade": 3, "judged": True, "query_digest": Q, "generation_digest": G},
+        {"query_id": "q1", "candidate_id": "z", "grade": 1, "judged": True, "query_digest": Q, "generation_digest": G},
+        *[{"query_id": "q1", "candidate_id": f"n{i}", "grade": 0, "judged": True, "query_digest": Q, "generation_digest": G} for i in range(9)],
+    ]
+    return evaluate(queries, rankings, judgments, query_digest=Q, generation_digest=G)
+
+
+def test_query_metrics_tie_break_and_complete_pool_recall():
+    result = run()["q1"]
+    assert result["population"] == "positive"
+    assert result["metrics"]["P@1"] == 1
+    assert result["metrics"]["P@5"] == pytest.approx(2 / 5)
+    assert result["metrics"]["P@10"] == pytest.approx(2 / 10)
+    assert result["metrics"]["first_relevant_rank"] == 1
+    assert result["metrics"]["RR"] == 1
+    assert result["metrics"]["nDCG@10"] > 0
+    assert result["metrics"]["recall"] == 1
+
+
+@pytest.mark.parametrize("field", ["query_digest", "generation_digest"])
+def test_digest_join_mismatch_is_rejected(field):
+    row = {"query_id": "q", "candidate_id": "c", "rank": 1, "query_digest": Q, "generation_digest": G}
+    row[field] = "x" * 64
+    with pytest.raises(ValueError, match="digest mismatch"):
+        evaluate([{"query_id": "q"}], [row], [], query_digest=Q, generation_digest=G)
+
+
+def test_no_positive_unjudged_and_incomplete_pool_populations():
+    unjudged = evaluate([{"query_id": "q"}], [], [], query_digest=Q, generation_digest=G)
+    assert unjudged["q"]["population"] == "unjudged"
+    zero = {"query_id": "q", "candidate_id": "c", "grade": 0, "judged": True, "query_digest": Q, "generation_digest": G}
+    no_positive = evaluate([{"query_id": "q"}], [], [zero], query_digest=Q, generation_digest=G)
+    assert no_positive["q"]["population"] == "no_positive"
+    assert run(complete=False)["q1"]["metrics"]["recall"] is None
