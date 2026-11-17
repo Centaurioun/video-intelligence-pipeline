@@ -1,0 +1,51 @@
+{
+  "schema_version": 1,
+  "portfolio_id": "VIP",
+  "goal_id": "VIP/MASTER-GOAL/2",
+  "lane_id": "QUALITY-SNAPSHOT-8464146",
+  "status": "READY_FOR_INTEGRATION",
+  "base_sha": "1a03f8179aa8c398449bc289d875f02049756d0e",
+  "candidate_sha": "0776284844cf80809629de9d91d0af861d9ee819",
+  "branch": "codex/vip-master-goal-2-combined",
+  "changed_paths": [
+    "docs/quality/code-health/backlog.json",
+    "docs/quality/code-health/snapshots/8464146-1a03f817.json",
+    ".orchestration/goals/VIP-MG2-2026-11-17/lanes/QUALITY-SNAPSHOT-8464146.json"
+  ],
+  "evidence": {
+    "pull_request": 297,
+    "analysis_id": "8464146",
+    "github_check_run_id": 133961270305,
+    "scanned_commit": "1a03f8179aa8c398449bc289d875f02049756d0e",
+    "result_url": "https://codescene.io/projects/86915/delta/results/8464146",
+    "conclusion": "FAILURE",
+    "failed_gates": [
+      "New code health below 10",
+      "Critical: Bumpy Road Ahead / Brain Method / Deep, Nested Complexity",
+      "Advisory: Complex Method / Complex Conditional / Overall Code Complexity / Excess Function Arguments / Lines of Code in a Single File / Large Method"
+    ],
+    "passed_gate_count": 3,
+    "new_method_finding": "Registry._apply_observations_in_transaction: Brain Method (critical), plus related complexity/size rules",
+    "project_configuration_baseline_delta_identities": "NOT_OBSERVED"
+  },
+  "verification": {
+    "json_parse": "PASS",
+    "validate_snapshot": "PASS",
+    "validate_snapshot_set": "PASS (8 analyses)",
+    "controller_tests": "PASS: 106 tests; source tree equals scanned candidate source",
+    "diff_check": "PASS",
+    "trail_check": "PASS: trail check; no conflicts, three non-blocking notices",
+    "secret_audit": "PENDING"
+  },
+  "disposition": {
+    "source_changes": "NONE_AFTER_BOUNDED_REFACTOR",
+    "backlog_change": "Updated VIP-CH-NEW-8 to analysis 8464146 and the current extracted helper; no separate duplicate finding was added.",
+    "authorization": "RECORD_EVIDENCE_AND_STOP_SCORE_DRIVEN_REFACTORING",
+    "comparison": "No score trend claim; branch timestamp and comparison identities are NOT_OBSERVED"
+  },
+  "limitations": [
+    "The exact GitHub check-run diagnostics were read; full CodeScene result JSON was not observed.",
+    "Project, configuration, baseline, PR delta-base, and scan completion timestamp are NOT_OBSERVED.",
+    "The scan reports maintainability findings only; no runtime/correctness defect or additional source work is established."
+  ]
+}
