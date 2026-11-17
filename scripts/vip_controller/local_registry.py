@@ -360,8 +360,10 @@ class Registry:
 
     def bind_worktree(self, thread_key: str, path: Path, common_dir: Path, branch: str | None,
                       base: str | None, head: str | None, disposable_flag: bool,
-                      *, observed_utc: str, creation_run_id: str | None = None,
+                      *, observed_utc: str, observed_source: str = "registry.bind_worktree",
+                      creation_run_id: str | None = None,
                       repo_id: str | None = None) -> None:
+        observed_utc, observed_source = _observation_time(observed_utc, observed_source)
         repo_id = repo_id or self.source_binding
         if repo_id is None or not observed_utc:
             raise ValueError("source binding is required")
@@ -385,7 +387,7 @@ class Registry:
         details = {"path": str(canonical), "git_common_dir": str(Path(common_dir).resolve()),
                    "branch": branch, "base_sha": base, "head_sha": head,
                    "kind": kind, "disposable_registered": bool(disposable_flag), "status": status,
-                   "thread_key": thread_key}
+                   "thread_key": thread_key, "observed_source": observed_source}
         with self._connect() as db:
             existing = db.execute("SELECT worktree_id,repo_id,git_common_dir FROM worktrees WHERE absolute_canonical_path=?",
                                   (str(canonical),)).fetchone()
@@ -417,6 +419,33 @@ class Registry:
                     db.execute("UPDATE tasks SET worktree_id=?,worker_thread_key=?,last_observed_at=? "
                                "WHERE worker_thread_key=?",
                                (worktree_id, thread_key, observed_utc, thread_key))
+                db.execute("COMMIT")
+            except BaseException:
+                if db.in_transaction:
+                    db.execute("ROLLBACK")
+                raise
+
+    def associate_thread_worktree(self, thread_key: str, worktree_id: str,
+                                  observed_source: str, observed_utc: str) -> None:
+        """Associate existing identities without changing worktree classification."""
+        observed_utc, observed_source = _observation_time(observed_utc, observed_source)
+        details = {"thread_key": thread_key, "worktree_id": worktree_id,
+                   "observed_source": observed_source}
+        event = self._observation_event("THREAD_WORKTREE_ASSOCIATED", "thread", thread_key,
+                                        observed_utc, details)
+        with self._connect() as db:
+            db.execute("BEGIN IMMEDIATE")
+            try:
+                thread = db.execute("SELECT thread_key FROM threads WHERE thread_key=?", (thread_key,)).fetchone()
+                worktree = db.execute("SELECT worktree_id FROM worktrees WHERE worktree_id=?", (worktree_id,)).fetchone()
+                if thread is None or worktree is None:
+                    raise ValueError("thread and worktree identities must already exist")
+                applied = self._record_in_transaction(db, event)
+                if applied:
+                    db.execute("UPDATE threads SET worktree_id=?,last_observed_at=? WHERE thread_key=?",
+                               (worktree_id, observed_utc, thread_key))
+                    db.execute("UPDATE tasks SET worktree_id=?,last_observed_at=? WHERE worker_thread_key=?",
+                               (worktree_id, observed_utc, thread_key))
                 db.execute("COMMIT")
             except BaseException:
                 if db.in_transaction:

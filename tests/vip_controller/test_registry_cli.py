@@ -84,6 +84,7 @@ def test_record_commands_capture_thread_worktree_activity_and_archive(tmp_path: 
                  "--observed-utc", observed_utc], registry=registry) == 0
     assert main(["record-worktree", "--thread-key", "thread-1", "--path", str(worker),
                  "--common-dir", str(common), "--branch", "worker", "--base", "base", "--head", "head",
+                 "--observed-source", "git.rev_parse",
                  "--observed-utc", "2026-11-17T00:00:00Z", "--creation-run-id", "run-1"], registry=registry) == 0
     assert main(["record-activity", "--thread-key", "thread-1", "--status", "idle",
                  "--observed-source", source, "--observed-utc", observed_utc], registry=registry) == 0
@@ -95,12 +96,55 @@ def test_record_commands_capture_thread_worktree_activity_and_archive(tmp_path: 
         worktree = db.execute("SELECT absolute_canonical_path,git_common_dir,branch_ref,base_sha,head_sha FROM worktrees").fetchone()
         observations = db.execute("SELECT observed_utc,details_json FROM events WHERE event_type IN "
                                   "('NATIVE_THREAD_BOUND','THREAD_ACTIVITY_OBSERVED','ARCHIVE_OBSERVED')").fetchall()
+        worktree_event = db.execute("SELECT details_json FROM events WHERE event_type='WORKTREE_BOUND'").fetchone()
     assert tuple(row[:4]) == ("Worker", "codex", "idle", "ARCHIVED")
     assert row[5] == observed_utc
     assert all(item[0] == observed_utc and json.loads(item[1])["observed_source"] == source
                for item in observations)
     assert row[4] is not None
     assert tuple(worktree) == (str(worker.resolve()), str(common.resolve()), "worker", "base", "head")
+    assert json.loads(worktree_event[0])["observed_source"] == "git.rev_parse"
+
+
+def test_associate_existing_thread_preserves_worktree_classification(tmp_path: Path) -> None:
+    registry = open_registry(tmp_path / "registry.sqlite3")
+    common = tmp_path / "admin" / ".git"
+    common.mkdir(parents=True)
+    registry.bind_repository("repo-1", common, "origin", common.parent)
+    worker = tmp_path / "protected"
+    worker.mkdir()
+    registry.bind_native_thread("thread-owner", "native-1", "owner", "codex", "Codex",
+                                observed_utc="2026-11-17T10:00:00Z")
+    registry.bind_worktree("thread-owner", worker, common, "admin", "base", "head", False,
+                           observed_utc="2026-11-17T10:00:00Z", observed_source="git.rev_parse",
+                           creation_run_id="historical-run")
+    with registry._connect() as db:
+        row = db.execute("SELECT worktree_id FROM worktrees").fetchone()
+        worktree_id = row[0]
+        db.execute("UPDATE worktrees SET kind='ADMIN',status='PRESENT_DIRTY_PRESERVED',"
+                    "disposable_registered=0,creation_run_id='protected-run'")
+    registry.bind_native_thread("thread-new", "native-2", "new", "codex", "Codex",
+                                observed_utc="2026-11-17T10:00:00Z")
+
+    source = "codex_app.list_threads+git.rev_parse"
+    assert main(["associate-thread-worktree", "--thread-key", "thread-new",
+                 "--worktree-id", worktree_id, "--observed-source", source,
+                 "--observed-utc", "2026-11-17T10:11:12Z"], registry=registry) == 0
+    assert main(["associate-thread-worktree", "--thread-key", "thread-new",
+                 "--worktree-id", worktree_id, "--observed-source", source,
+                 "--observed-utc", "2026-11-17T10:11:12Z"], registry=registry) == 0
+
+    with registry._connect() as db:
+        thread = db.execute("SELECT worktree_id FROM threads WHERE thread_key='thread-new'").fetchone()
+        classification = db.execute("SELECT kind,status,disposable_registered,creation_run_id "
+                                     "FROM worktrees WHERE worktree_id=?", (worktree_id,)).fetchone()
+        event = db.execute("SELECT COUNT(*),details_json FROM events WHERE event_type=?",
+                           ("THREAD_WORKTREE_ASSOCIATED",)).fetchone()
+    assert thread[0] == worktree_id
+    assert tuple(classification) == ("ADMIN", "PRESENT_DIRTY_PRESERVED", 0, "protected-run")
+    assert event[0] == 1
+    assert json.loads(event[1])["observed_source"] == source
+    assert worker.exists()
 
 
 def test_plan_remove_cli_never_removes_paths(tmp_path: Path, capsys) -> None:
