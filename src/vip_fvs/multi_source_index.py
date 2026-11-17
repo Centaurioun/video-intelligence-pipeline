@@ -120,6 +120,14 @@ def _persist_manifest_binding(index_root: str | Path, binding: dict[str, str]) -
         Path(temporary).unlink(missing_ok=True)
 
 
+def _bind_completed_manifest(
+    manifest: MultiSourceManifest, index_root: str | Path, generation_id: str, space_id: str,
+) -> None:
+    binding = _manifest_binding(manifest, generation_id, space_id)
+    assert binding is not None
+    _persist_manifest_binding(index_root, binding)
+
+
 def _preflight_batch(
     entries: Sequence[SourceManifestEntry], *, attestations: Sequence[Mapping[str, Any]] | None,
     authorizations: Sequence[Mapping[str, Any]] | None, operation: str,
@@ -229,6 +237,7 @@ def index_multi_source_manifest(
     authorize_source: SourceUseAuthorizer,
     synthetic_attestations: Sequence[Mapping[str, Any]] | None = None,
     synthetic_authorizations: Sequence[Mapping[str, Any]] | None = None,
+    _defer_manifest_binding: bool = False,
 ) -> MultiSourceIndexResult:
     """Index exactly the authorized, digest-current files in ``manifest``.
 
@@ -357,13 +366,11 @@ def index_multi_source_manifest(
         space_id=space_id,
         results=tuple(results),
     )
-    if result.results and all(
+    if not _defer_manifest_binding and result.results and all(
         item.error is None and item.disposition in {"INDEXED", "SKIPPED_UNCHANGED", "REUSED_DUPLICATE"}
         for item in result.results
     ):
-        binding = _manifest_binding(manifest, generation_id, space_id)
-        assert binding is not None
-        _persist_manifest_binding(index_root, binding)
+        _bind_completed_manifest(manifest, index_root, generation_id, space_id)
     return result
 
 
