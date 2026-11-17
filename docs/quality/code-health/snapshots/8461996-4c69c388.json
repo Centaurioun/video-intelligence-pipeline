@@ -1,0 +1,56 @@
+{
+  "schema_version": "vip-code-health-snapshot.v1",
+  "repo": "Centaurioun/video-intelligence-pipeline",
+  "analysis_id": "8461996",
+  "scan_kind": "PULL_REQUEST_DELTA",
+  "pr_number": 297,
+  "scanned_branch": "codex/vip-master-goal-2-combined",
+  "scanned_commit": "4c69c388db3cd9786928844baf4dc18c26360b57",
+  "scanned_at_utc": "2026-11-17T07:57:20Z",
+  "source_url": "https://codescene.io/projects/86915/delta/results/8461996",
+  "source_check": "CodeScene Code Health Review (codex/vip-controller-pilot-20261117)",
+  "check_conclusion": "FAILURE",
+  "provenance": "INDEPENDENTLY_READ_GITHUB_CHECK_RUN",
+  "comparison_scope": "PR_297_DELTA_BASE_CE78D713",
+  "limitations": [
+    "GitHub check-run summary exposes scores and rule groups, not the full CodeScene result JSON",
+    "CodeScene project, configuration, and baseline identities were not observed",
+    "PR delta is not comparable with a full repository scan",
+    "Code Health scores are maintainability signals, not measured runtime defects",
+    "Biomarker groups can overlap and do not imply distinct defect counts"
+  ],
+  "files": [
+    {
+      "repo_path": "scripts/vip_controller/local_registry.py",
+      "code_health_display": 4.32,
+      "code_health_scale": "1.0-10.0",
+      "score_source": "CODE_SCENE_GITHUB_PR_CHECK",
+      "observed_last_git_change": "2026-11-17T10:53:12+03:00",
+      "observed_file_size_bytes": 41019,
+      "biomarkers": [
+        "Bumpy Road Ahead",
+        "Deep, Nested Complexity",
+        "Complex Conditional",
+        "Complex Method",
+        "Overall Code Complexity",
+        "Excess Number of Function Arguments",
+        "Lines of Code in a Single File"
+      ]
+    },
+    {
+      "repo_path": "scripts/vip_controller/code_health_portfolio.py",
+      "code_health_display": 6.41,
+      "code_health_scale": "1.0-10.0",
+      "score_source": "CODE_SCENE_GITHUB_PR_CHECK",
+      "observed_last_git_change": "2026-11-17T10:29:21+03:00",
+      "observed_file_size_bytes": 8165,
+      "biomarkers": [
+        "Bumpy Road Ahead",
+        "Complex Conditional",
+        "Complex Method",
+        "Overall Code Complexity",
+        "Excess Number of Function Arguments"
+      ]
+    }
+  ]
+}

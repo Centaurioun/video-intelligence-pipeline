@@ -12,6 +12,9 @@ measurements, test results, security findings, or authorization to edit code.
 - `snapshots/pr295-ce78d713.json` preserves four scores from PR #295's
   four-file CodeScene delta. It is not comparable as a trend with the historical
   full-scope selection.
+- `snapshots/8461996-4c69c388.json` records the GitHub check-run summary for
+  PR #297's delta. It contains the two reported file scores and rule groups;
+  the full CodeScene result JSON was not available through the connected account.
 - `backlog.json` is a triage view, not score history. Snapshot files remain
   unchanged; Git history records backlog decisions.
 
@@ -46,5 +49,8 @@ adapter does not authenticate a caller or persist scheduler state.
   observation, not independently reproduced here.
 - PR #295 analysis 8460374 is a four-file new-code delta. Its timestamp is
   `NOT_OBSERVED`, and its scope differs from the older historical record.
-- No new CodeScene scan, runtime profile, test-coverage measurement, current
-  path ownership, or product-impact assessment is included.
+- PR #297 analysis 8461996 is a two-file PR delta from the GitHub check summary.
+  Its CodeScene project, configuration, and baseline identities are
+  `NOT_OBSERVED`, so it is not comparable with the preserved scans.
+- No runtime profile, test-coverage measurement, current path ownership, or
+  product-impact assessment is included.
