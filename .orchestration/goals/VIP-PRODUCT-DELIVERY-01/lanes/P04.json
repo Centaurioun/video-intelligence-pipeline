@@ -4,7 +4,7 @@
   "status": "PASS_WITH_LIMITATION",
   "base_sha": "faa33ce646a187dad083e56198fb01c9ad4fadea",
   "worker_head_sha": "a041d72093082a11a9226ca53eb682d1182c7702",
-  "integrated_head_sha": "11385770c66db8c18a0d05b516c8cc6f5e41b3df",
+  "integrated_head_sha": "11385770c4cf3398d1457e6d98d5722a6f4a2269",
   "changed_paths": ["tests/vip_fvs/integration/test_siglip2_pts_candidate_contract.py"],
   "commits": ["5d782a5421599d66bb82a07c736f049d3acae69a", "a041d72093082a11a9226ca53eb682d1182c7702"],
   "test": {"command": "PYTHONPATH=src:experiments <goal-worktree-project-venv-python> -m pytest -q tests/vip_fvs/integration/test_siglip2_pts_candidate_contract.py", "passed": 1},

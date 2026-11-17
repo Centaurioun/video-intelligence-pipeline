@@ -116,7 +116,7 @@ P01/P02/P05 are independent after P00 establishes exact immutable base and scope
 - [x] State expected index and query outputs, persistence boundary, point/PTS provenance, and refusal behavior; label generated-fixture rehearsal as synthetic and distinct from authentic alpha acceptance.
 - [x] List exact concrete values/evidence the Owner must supply for a later `ONE_VIDEO_LOCAL_REAL_RUN`: `model_id`, Mac-local `model_root`, pinned revision/weights/processor digests, runtime/device, one selected `source_path` plus rights/revision/digest/stream, new bounded `index_root` and `output_root`, exact offline operations/limits, AC06 reviewer attestation digest/Owner acceptance, egress default-deny and stop/recovery conditions.
 - [x] Do not inspect media/model contents or include actual host paths, source names, digests, thumbnails, credentials, or runnable real-operation commands.
-- [ ] After P03 disposition, refresh recipe to match the exact delivered parser/entrypoint and result shape; keep the future-run packet separate from source-only instructions.
+- [x] After P03 disposition, refresh the recipe to match the exact coordinator test and result shape; keep the future-run packet separate from source-only instructions.
 
 **Done when:** both operator documents are accurate to the candidate and expose only the remaining concrete Owner inputs.
 
