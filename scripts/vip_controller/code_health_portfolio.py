@@ -18,10 +18,22 @@ _QUALITY_DISPOSITIONS = {
 def validate_snapshot(snapshot: dict) -> dict:
     if not isinstance(snapshot, dict) or snapshot.get("schema_version") != "vip-code-health-snapshot.v1":
         raise ValueError("unsupported snapshot schema")
+    _validate_analysis_identity(snapshot)
+    _validate_scan_context(snapshot)
+    _validate_scanned_revision(snapshot)
+    _validate_scan_timestamp(snapshot)
+    _validate_files(snapshot.get("files"))
+    return snapshot
+
+
+def _validate_analysis_identity(snapshot: dict) -> None:
     if (not isinstance(snapshot.get("repo"), str) or not snapshot["repo"]
             or not isinstance(snapshot.get("analysis_id"), str) or not snapshot["analysis_id"]
             or snapshot.get("scan_kind") not in _SCOPES):
         raise ValueError("missing analysis identity or invalid scan kind")
+
+
+def _validate_scan_context(snapshot: dict) -> None:
     for field in ("scanned_branch", "source_url", "provenance"):
         if not isinstance(snapshot.get(field), str) or not snapshot[field]:
             raise ValueError(f"missing {field}")
@@ -32,39 +44,50 @@ def validate_snapshot(snapshot: dict) -> dict:
     for field in ("codescene_project_id", "codescene_configuration_id", "baseline_id"):
         if field in snapshot and (not isinstance(snapshot[field], str) or not snapshot[field]):
             raise ValueError(f"invalid {field}")
+
+
+def _validate_scanned_revision(snapshot: dict) -> None:
     if not _SHA.fullmatch(snapshot.get("scanned_commit", "")):
         raise ValueError("invalid scanned commit SHA")
+
+
+def _validate_scan_timestamp(snapshot: dict) -> None:
     timestamp = snapshot.get("scan_timestamp_utc", snapshot.get("scanned_at_utc"))
     if timestamp == "NOT_OBSERVED":
         if not snapshot.get("limitations"):
             raise ValueError("unobserved timestamp requires a limitation")
-    else:
-        try:
-            parsed_timestamp = datetime.fromisoformat(timestamp.replace("Z", "+00:00"))
-        except (AttributeError, ValueError):
-            raise ValueError("invalid scan timestamp") from None
-        if parsed_timestamp.tzinfo is None or parsed_timestamp.utcoffset().total_seconds() != 0:
-            raise ValueError("scan timestamp must be timezone-aware UTC")
-    files = snapshot.get("files")
+        return
+    try:
+        parsed_timestamp = datetime.fromisoformat(timestamp.replace("Z", "+00:00"))
+    except (AttributeError, ValueError):
+        raise ValueError("invalid scan timestamp") from None
+    if parsed_timestamp.tzinfo is None or parsed_timestamp.utcoffset().total_seconds() != 0:
+        raise ValueError("scan timestamp must be timezone-aware UTC")
+
+
+def _validate_files(files: list) -> None:
     if not isinstance(files, list) or not files:
         raise ValueError("snapshot must contain files")
     paths = []
-    for file in files:
-        path = file.get("repo_path") if isinstance(file, dict) else None
-        if (not isinstance(path, str) or not path or path.startswith("/") or "\\" in path
-                or any(part in {"", ".", ".."} for part in path.split("/"))):
-            raise ValueError("invalid repository path")
-        paths.append(path)
-        score = file.get("code_health_display")
-        if not isinstance(score, (int, float)) or isinstance(score, bool) or not math.isfinite(score) or not 1 <= score <= 10:
-            raise ValueError("Code Health score must be between 1 and 10")
-        if file.get("code_health_scale") != "1.0-10.0":
-            raise ValueError("missing or invalid Code Health scale")
-        if not isinstance(file.get("score_source"), str) or not file["score_source"]:
-            raise ValueError("missing per-file score source")
+    for record in files:
+        paths.append(_validate_file(record))
     if len(paths) != len(set(paths)):
         raise ValueError("duplicate file path")
-    return snapshot
+
+
+def _validate_file(record: dict) -> str:
+    path = record.get("repo_path") if isinstance(record, dict) else None
+    if (not isinstance(path, str) or not path or path.startswith("/") or "\\" in path
+            or any(part in {"", ".", ".."} for part in path.split("/"))):
+        raise ValueError("invalid repository path")
+    score = record.get("code_health_display")
+    if not isinstance(score, (int, float)) or isinstance(score, bool) or not math.isfinite(score) or not 1 <= score <= 10:
+        raise ValueError("Code Health score must be between 1 and 10")
+    if record.get("code_health_scale") != "1.0-10.0":
+        raise ValueError("missing or invalid Code Health scale")
+    if not isinstance(record.get("score_source"), str) or not record["score_source"]:
+        raise ValueError("missing per-file score source")
+    return path
 
 
 def validate_snapshot_set(snapshots: list[dict]) -> list[dict]:
