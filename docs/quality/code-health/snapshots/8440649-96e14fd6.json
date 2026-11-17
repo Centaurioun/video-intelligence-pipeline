@@ -1,0 +1,72 @@
+{
+  "schema_version": "vip-code-health-snapshot.v1",
+  "repo": "Centaurioun/video-intelligence-pipeline",
+  "analysis_id": "8440649",
+  "scan_kind": "FULL_REPOSITORY_TARGET_SELECTION",
+  "scanned_branch": "main",
+  "scanned_commit": "96e14fd69ce464f7fd621bea3d46556f0f09568b",
+  "scan_timestamp_utc": "2026-11-16T04:19:39Z",
+  "comparison_scope": "SIX_OFFICIAL_REFACTORING_TARGETS_ONLY",
+  "source_url": "https://codescene.io/projects/86915/jobs/8440649/results",
+  "source_document": "docs/audits/2026-11-16-codescene-hotspot-portfolio-decision.md@047959f09a772e089ebe110c60bb366a15e7444d",
+  "provenance": "OWNER_RELAYED_BRAVE_OBSERVATION_DOCUMENTED_IN_GITHUB_PR283",
+  "last_git_change": "NOT_OBSERVED",
+  "file_size_bytes": "NOT_OBSERVED",
+  "limitations": [
+    "Not a fresh scan of current main",
+    "Six selected CodeScene refactoring target file scores only, not every file or a complete CodeScene export",
+    "The original individual CodeScene panels were inspected by Codex through Owner-supplied Brave; this import reuses the historically recorded measurements",
+    "Code Health is not runtime profiling or demonstrated bug severity",
+    "No temporal trend claim without comparable scans"
+  ],
+  "files": [
+    {
+      "repo_path": "src/vip_fvs/source_snapshot.py",
+      "code_health_display": 1.28,
+      "code_health_scale": "1.0-10.0",
+      "score_source": "CODE_SCENE_TECHNICAL_DEBT_SYSTEM_MAP_MARKER",
+      "source_status": "HISTORICAL_RECORDED",
+      "source_url": "https://codescene.io/projects/86915/jobs/8440649/results/code/hotspots/biomarkers?name=video-intelligence-pipeline%2Fsrc%2Fvip_fvs%2Fsource_snapshot.py"
+    },
+    {
+      "repo_path": "scripts/verify-remaining-work-atlas.py",
+      "code_health_display": 2.51,
+      "code_health_scale": "1.0-10.0",
+      "score_source": "CODE_SCENE_TECHNICAL_DEBT_SYSTEM_MAP_MARKER",
+      "source_status": "HISTORICAL_RECORDED",
+      "source_url": "https://codescene.io/projects/86915/jobs/8440649/results/code/hotspots/biomarkers?name=video-intelligence-pipeline%2Fscripts%2Fverify-remaining-work-atlas.py"
+    },
+    {
+      "repo_path": "src/vip_fvs/real_source_service.py",
+      "code_health_display": 3.45,
+      "code_health_scale": "1.0-10.0",
+      "score_source": "CODE_SCENE_TECHNICAL_DEBT_SYSTEM_MAP_MARKER",
+      "source_status": "HISTORICAL_RECORDED",
+      "source_url": "https://codescene.io/projects/86915/jobs/8440649/results/code/hotspots/biomarkers?name=video-intelligence-pipeline%2Fsrc%2Fvip_fvs%2Freal_source_service.py"
+    },
+    {
+      "repo_path": "src/vip_fvs/cli.py",
+      "code_health_display": 3.52,
+      "code_health_scale": "1.0-10.0",
+      "score_source": "CODE_SCENE_TECHNICAL_DEBT_SYSTEM_MAP_MARKER",
+      "source_status": "HISTORICAL_RECORDED",
+      "source_url": "https://codescene.io/projects/86915/jobs/8440649/results/code/hotspots/biomarkers?name=video-intelligence-pipeline%2Fsrc%2Fvip_fvs%2Fcli.py"
+    },
+    {
+      "repo_path": "src/gate0/execution.py",
+      "code_health_display": 3.56,
+      "code_health_scale": "1.0-10.0",
+      "score_source": "CODE_SCENE_TECHNICAL_DEBT_SYSTEM_MAP_MARKER",
+      "source_status": "HISTORICAL_RECORDED",
+      "source_url": "https://codescene.io/projects/86915/jobs/8440649/results/code/hotspots/biomarkers?name=video-intelligence-pipeline%2Fsrc%2Fgate0%2Fexecution.py"
+    },
+    {
+      "repo_path": "tests/scripts/test_verify_remaining_work_atlas.py",
+      "code_health_display": 6.94,
+      "code_health_scale": "1.0-10.0",
+      "score_source": "CODE_SCENE_TECHNICAL_DEBT_SYSTEM_MAP_MARKER",
+      "source_status": "HISTORICAL_RECORDED",
+      "source_url": "https://codescene.io/projects/86915/jobs/8440649/results/code/hotspots/biomarkers?name=video-intelligence-pipeline%2Ftests%2Fscripts%2Ftest_verify_remaining_work_atlas.py"
+    }
+  ]
+}
