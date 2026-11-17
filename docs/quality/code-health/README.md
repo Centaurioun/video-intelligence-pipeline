@@ -36,6 +36,14 @@ measurements, test results, security findings, or authorization to edit code.
   reconciliation. Project, configuration, baseline, and delta-base identities
   are `NOT_OBSERVED`; it is not a score trend. A behavior-preserving extraction
   was then reviewed READY at a later source head.
+- `snapshots/8464146-1a03f817.json` records the PR #297 CodeScene failure at
+  exact head `1a03f8179aa8c398449bc289d875f02049756d0e`. The registry file is
+  reported at 3.07 with nine rule hits, including Brain Method on
+  `Registry._apply_observations_in_transaction`. The other two paths and their
+  reported rules remain represented in the backlog. The scan identities are
+  incomplete, so this result is not a score trend. The single bounded
+  behavior-preserving extraction passed independent review and 106 controller
+  tests; no further score-driven refactor is admitted from this scan.
 - `backlog.json` is a triage view, not score history. Snapshot files remain
   unchanged; Git history records backlog decisions.
 
@@ -93,5 +101,13 @@ adapter does not authenticate a caller or persist scheduler state.
   its exact-head independent review reported READY and the full controller
   suite passed 106 tests. The scan's project, configuration, baseline, and
   delta-base identities remain `NOT_OBSERVED`, and its scores are not a trend.
+- PR #297 analysis 8464146 is a three-file delta at exact head
+  `1a03f8179aa8c398449bc289d875f02049756d0e`. It continues to report
+  maintainability findings in the extracted registry helper; the Code Health
+  score is not compared with earlier results because project, configuration,
+  baseline, and delta-base identities are `NOT_OBSERVED`. One bounded
+  behavior-preserving extraction has been reviewed READY and passed the 106
+  controller tests. This scan reports no runtime or correctness defect and
+  does not justify further score-driven refactoring.
 - No runtime profile, test-coverage measurement, current path ownership, or
   product-impact assessment is included.
