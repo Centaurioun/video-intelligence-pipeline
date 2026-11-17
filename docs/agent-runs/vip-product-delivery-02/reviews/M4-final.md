@@ -23,7 +23,7 @@ None found in the M4 implementation.
 
 ## Verification
 
-- `PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest tests/vip_fvs/integration/test_multi_source_lifecycle.py tests/vip_fvs/integration/test_multi_source_recovery.py tests/vip_fvs/integration/test_multi_source_retrieval.py tests/vip_fvs/integration/test_multi_source_indexing.py -q` — **52 passed**.
+- `PYTHONPATH=src:experiments:. .venv/bin/python -m pytest tests/vip_fvs/integration/test_multi_source_lifecycle.py tests/vip_fvs/integration/test_multi_source_recovery.py tests/vip_fvs/integration/test_multi_source_retrieval.py tests/vip_fvs/integration/test_multi_source_indexing.py -q` — **52 passed**.
 - Reviewed the complete base-to-head diff for source and tests; no FFmpeg or actual media operation was run.
 - Requested reviewer model: GPT-6 Luna Medium; effective model metadata: `NOT_OBSERVED`.
 

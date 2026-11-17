@@ -30,7 +30,7 @@
 ## Verification
 
 - `git diff --check a3b3509378f965ec8e6e6978a99a95506b4428bc..0487551ea9a649530aa0690a0a5bac6b03d4a2a4` — clean.
-- `PYTHONPATH=experiments:src /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest experiments/persistent_local_index/tests/test_media_pts.py -q -k duplicate_pts` — **1 passed, 27 deselected**.
+- `PYTHONPATH=experiments:src .venv/bin/python -m pytest experiments/persistent_local_index/tests/test_media_pts.py -q -k duplicate_pts` — **1 passed, 27 deselected**.
 
 The initial invocation without `PYTHONPATH=experiments:src` failed during conftest import (`persistent_local_index` unavailable); this was environment setup, not a behavioral test result. The corrected invocation passed.
 
