@@ -9,7 +9,11 @@ from __future__ import annotations
 import dataclasses
 import hashlib
 import json
+import os
 from pathlib import Path
+import shutil
+import subprocess
+import sys
 from typing import Sequence
 
 import numpy as np
@@ -197,7 +201,7 @@ def test_index_and_query_are_separate_and_queries_reuse_generation(tmp_path: Pat
                     engine=engine)
     assert indexed["generation_id"] == engine.spec.generation_id
     assert indexed["space_id"] == engine.spec.space_id
-    assert indexed["indexed"] == 1
+    assert indexed["indexed"] == 1, indexed
     assert len(engine.index_calls) == 1
     assert engine.query_calls == [], "index-local must not query or enter downstream stages"
     assert engine.index_calls[0][0] == source
@@ -222,6 +226,68 @@ def test_index_and_query_are_separate_and_queries_reuse_generation(tmp_path: Pat
         assert result["hits"][0]["score"] == 0.875
         assert result["hits"][0]["pts"] == 9000
         assert result["hits"][0]["stream_index"] == 2
+
+
+def test_product_query_reopens_persisted_index_in_fresh_process(tmp_path: Path) -> None:
+    """Exercise product orchestration over a real generated persistent index."""
+    ffmpeg = shutil.which("ffmpeg")
+    if not ffmpeg:
+        pytest.skip("ffmpeg unavailable for generated synthetic video")
+    source = tmp_path / "generated.mp4"
+    subprocess.run([
+        ffmpeg, "-v", "error", "-y", "-f", "lavfi", "-i",
+        "color=c=red:s=64x48:d=1:r=2", "-c:v", "libx264", "-pix_fmt",
+        "yuv420p", str(source),
+    ], check=True, capture_output=True)
+    root = tmp_path / "persistent-index"
+    from vip_fvs.coordinator import index_local_source
+    from vip_fvs.semantic_index import PersistentLocalSemanticIndexEngine
+
+    from vip_fvs.local_semantic import checked_runtime
+    vector = np.array([1 / np.sqrt(2), 1 / np.sqrt(2)], dtype=np.float32)
+    embed = lambda values: np.tile(vector, (len(values), 1))
+    runtime = checked_runtime(image_embedder=embed, text_embedder=embed,
+                              semantic_space=_space(), fake=True,
+                              runtime_identity="fixture-runtime")
+    engine = PersistentLocalSemanticIndexEngine()
+    source_sha256 = hashlib.sha256(source.read_bytes()).hexdigest()
+    indexed = index_local_source(source, root, runtime=runtime,
+                                 semantic_space=runtime.semantic_space, engine=engine)
+    assert indexed["indexed"] == 1, indexed
+    before = {p.relative_to(root): p.read_bytes() for p in root.rglob("*")
+              if p.is_file() and p.name not in {"index.sqlite-shm", "index.sqlite-wal"}}
+    source.unlink()  # A successful query cannot decode or re-index its source.
+
+    query_code = r'''import json, sys
+from vip_fvs import coordinator
+from vip_fvs.local_semantic import checked_runtime
+from vip_fvs.semantic_index import PersistentLocalSemanticIndexEngine, SemanticSpace
+import numpy as np
+space = SemanticSpace("fixture-model", "fixture-r1", "1"*64, "2"*64,
+                      "3"*64, "padding=max_length", 2, "float32", "l2")
+def embed(texts): return np.tile(np.array([2**-0.5, 2**-0.5], dtype=np.float32), (len(texts), 1))
+runtime = checked_runtime(image_embedder=lambda paths: embed(paths), text_embedder=embed,
+                          semantic_space=space, fake=True, runtime_identity="fixture-runtime")
+result = coordinator.query_local_index(sys.argv[1], "harbor", runtime=runtime,
+    semantic_space=space, engine=PersistentLocalSemanticIndexEngine(), top_k=1)
+print(json.dumps(result, sort_keys=True))
+'''
+    repo = Path(__file__).resolve().parents[3]
+    env = os.environ.copy()
+    env["PYTHONPATH"] = os.pathsep.join((str(repo / "src"), str(repo / "experiments")))
+    completed = subprocess.run(
+        [sys.executable, "-c", query_code, str(root)], cwd=repo, env=env,
+        check=True, capture_output=True, text=True,
+    )
+    result = json.loads(completed.stdout)
+    assert result["generation_id"] == indexed["generation_id"]
+    assert result["space_id"] == indexed["space_id"]
+    hit = result["hits"][0]
+    assert hit["source_sha256"] == source_sha256
+    assert hit["pts"] >= 0 and isinstance(hit["pts"], int)
+    assert hit["timebase_num"] > 0 and hit["timebase_den"] > 0
+    assert {p.relative_to(root): p.read_bytes() for p in root.rglob("*")
+            if p.is_file() and p.name not in {"index.sqlite-shm", "index.sqlite-wal"}} == before
 
 
 def test_product_summaries_are_compact_deterministic_json(tmp_path: Path) -> None:
