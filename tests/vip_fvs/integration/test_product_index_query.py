@@ -403,6 +403,7 @@ def test_supported_cli_indexes_then_queries_persisted_fixture_in_fresh_processes
     assert query_result["query_count"] == 1
     hit = query_result["hits"][0]
     assert hit["rank"] == 1
+    assert hit["location_kind"] == "POINT"
     assert hit["source_sha256"] == source_digest
     assert isinstance(hit["pts"], int) and hit["pts"] >= 0
     assert hit["timebase_num"] > 0 and hit["timebase_den"] > 0
