@@ -194,10 +194,11 @@ def handle_event(
         registry.bind_native_thread(session_id, session_id, title, "codex", source, observed_utc=observed_at)
     if event_name == "SessionStart":
         branch_name = _git(worktree_path, "branch", "--show-current", deadline=deadline)
-        registry.observe_git_worktree(
+        worktree_id = registry.observe_git_worktree(
             worktree_path, common_dir, f"refs/heads/{branch_name}" if branch_name else None,
             head, source, observed_at,
         )
+        registry.associate_thread_worktree(session_id, worktree_id, source, observed_at)
     registry.observe_thread_activity(
         session_id, "active" if event_name == "SessionStart" else "idle", source,
         observed_utc=observed_at,

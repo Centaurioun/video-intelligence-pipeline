@@ -112,6 +112,38 @@ def test_import_git_worktrees_records_unmanaged_paths_without_threads(tmp_path: 
         assert db.execute("SELECT COUNT(*) FROM threads").fetchone()[0] == 0
 
 
+def test_import_git_worktrees_invalid_last_record_writes_nothing(tmp_path: Path, monkeypatch) -> None:
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    subprocess.run(["git", "init", "-q", str(repo)], check=True)
+    subprocess.run(["git", "-C", str(repo), "config", "user.name", "Registry Test"], check=True)
+    subprocess.run(["git", "-C", str(repo), "config", "user.email", "registry@example.invalid"], check=True)
+    (repo / "README.md").write_text("synthetic", encoding="utf-8")
+    subprocess.run(["git", "-C", str(repo), "add", "README.md"], check=True)
+    subprocess.run(["git", "-C", str(repo), "commit", "-qm", "initial"], check=True)
+    common = Path(subprocess.check_output(
+        ["git", "-C", str(repo), "rev-parse", "--path-format=absolute", "--git-common-dir"], text=True
+    ).strip())
+    head = subprocess.check_output(["git", "-C", str(repo), "rev-parse", "HEAD"], text=True).strip()
+    registry = open_registry(tmp_path / "registry.sqlite3")
+    registry.bind_repository("repo-1", common, "origin", repo)
+    original = subprocess.check_output
+    branch = original(["git", "-C", str(repo), "symbolic-ref", "-q", "HEAD"], text=True).strip()
+    def worktree_listing(args, **kwargs):
+        if args[-3:] == ["worktree", "list", "--porcelain"]:
+            return (f"worktree {repo}\nHEAD {head}\nbranch {branch}\n\n"
+                    f"worktree {tmp_path / 'prunable'}\nHEAD {head}\nbranch refs/heads/prunable\n\n")
+        return original(args, **kwargs)
+    monkeypatch.setattr("scripts.vip_controller.registry_cli.subprocess.check_output", worktree_listing)
+
+    with pytest.raises((ValueError, FileNotFoundError)):
+        main(["import-git-worktrees", "--observed-source", "test", "--observed-utc", "2026-11-17T10:20:00Z"], registry=registry)
+
+    with registry._connect() as db:
+        assert db.execute("SELECT COUNT(*) FROM worktrees").fetchone()[0] == 0
+        assert db.execute("SELECT COUNT(*) FROM events WHERE event_type='GIT_WORKTREE_OBSERVED'").fetchone()[0] == 0
+
+
 def test_record_commands_capture_thread_worktree_activity_and_archive(tmp_path: Path) -> None:
     registry = open_registry(tmp_path / "registry.sqlite3")
     common = tmp_path / "admin" / ".git"
