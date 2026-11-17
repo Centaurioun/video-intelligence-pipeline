@@ -25,6 +25,12 @@ class RegistryEvent:
     source_binding: str | None = None
 
 
+@dataclass(frozen=True)
+class ReconcileReport:
+    threads_observed: int
+    worktrees_observed: int
+
+
 def _observation_time(value: str, source: str) -> tuple[str, str]:
     if not isinstance(source, str) or not source.strip():
         raise ValueError("observation source is required")
@@ -147,6 +153,7 @@ class Registry:
         return {row[1]: row for row in db.execute(f"PRAGMA table_info({table})")}
 
     def _upsert_thread(self, db: sqlite3.Connection, values: dict[str, Any]) -> None:
+        supplied = set(values)
         columns = self._table_columns(db, "threads")
         if "controller_id" in columns and "controller_id" not in values:
             active = db.execute("SELECT controller_id FROM controllers WHERE status='ACTIVE' ORDER BY started_at DESC").fetchall()
@@ -160,7 +167,8 @@ class Registry:
             if column[3] and column[4] is None and name not in values and not column[5]:
                 raise ValueError(f"required thread field {name} is not observed")
         names = list(values)
-        updates = [name for name in names if name != "thread_key"]
+        updates = [name for name in names if name != "thread_key" and
+                   (name in supplied or name not in {"activity_state", "archive_state"})]
         sql = f"INSERT INTO threads({','.join(names)}) VALUES({','.join('?' for _ in names)})"
         if updates:
             sql += " ON CONFLICT(thread_key) DO UPDATE SET " + ",".join(f"{name}=excluded.{name}" for name in updates)
@@ -265,8 +273,11 @@ class Registry:
         if not thread_key or not observed_source or (native_id is not None and not native_id.strip()):
             raise ValueError("observed thread binding is incomplete")
         observed_utc, observed_source = _observation_time(observed_utc, observed_source)
-        details = {"native_thread_id": native_id, "title": title, "host": host,
-                   "observed_source": observed_source}
+        details = {"native_thread_id": native_id, "observed_source": observed_source}
+        if title is not None:
+            details["title"] = title
+        if host is not None:
+            details["host"] = host
         event = self._observation_event("NATIVE_THREAD_BOUND", "thread", thread_key, observed_utc, details)
         with self._connect() as db:
             db.execute("BEGIN IMMEDIATE")
@@ -277,9 +288,13 @@ class Registry:
                     raise ValueError("native thread id cannot be replaced")
                 applied = self._record_in_transaction(db, event)
                 if applied:
-                    self._upsert_thread(db, {"thread_key": thread_key,
-                                             "native_thread_id": native_id, "actual_title": title,
-                                             "host_kind": host, "last_observed_at": observed_utc})
+                    values = {"thread_key": thread_key, "native_thread_id": native_id,
+                              "last_observed_at": observed_utc}
+                    if title is not None:
+                        values["actual_title"] = title
+                    if host is not None:
+                        values["host_kind"] = host
+                    self._upsert_thread(db, values)
                 db.execute("COMMIT")
             except sqlite3.IntegrityError as exc:
                 db.execute("ROLLBACK")
@@ -426,6 +441,87 @@ class Registry:
                 if db.in_transaction:
                     db.execute("ROLLBACK")
                 raise
+
+    def reconcile_observations(self, observations: dict[str, Any], *, observed_source: str,
+                               observed_utc: str) -> ReconcileReport:
+        """Apply a fully validated local Codex history observation batch."""
+        observed_utc, observed_source = _observation_time(observed_utc, observed_source)
+        if not isinstance(observations, dict) or set(observations) - {"threads", "archived_threads"}:
+            raise ValueError("invalid observation envelope")
+        lists = []
+        for key in ("threads", "archived_threads"):
+            value = observations.get(key, [])
+            if not isinstance(value, list):
+                raise ValueError("observation rows must be lists")
+            lists.extend((key, row) for row in value)
+        if self.source_binding is None:
+            raise ValueError("repository source binding is required")
+        with self._connect() as db:
+            repo = db.execute("SELECT git_common_dir FROM repositories WHERE repo_id=?",
+                              (self.source_binding,)).fetchone()
+        if repo is None:
+            raise ValueError("repository source binding is unknown")
+        common = Path(repo["git_common_dir"])
+        seen: set[str] = set()
+        validated = []
+        for collection, row in lists:
+            if not isinstance(row, dict) or not isinstance(row.get("id"), str) or not row["id"].strip():
+                raise ValueError("native thread id is required")
+            native_id = row["id"].strip()
+            if native_id in seen:
+                raise ValueError("duplicate native thread id in observation batch")
+            seen.add(native_id)
+            with self._connect() as db:
+                prior = db.execute("SELECT thread_key FROM threads WHERE native_thread_id=?",
+                                   (native_id,)).fetchone()
+            if prior is not None and prior["thread_key"] != f"codex:{native_id}":
+                raise ValueError("native thread id is bound to another registry key")
+            if row.get("kind") != "codex" or row.get("projectId") != self.source_binding:
+                raise ValueError("observation is outside the bound repository")
+            status = row.get("status")
+            if not isinstance(status, str) or status not in {"active", "idle", "notLoaded"}:
+                raise ValueError("invalid observed thread status")
+            for key in ("title", "hostId", "cwd"):
+                if key in row and row[key] is not None and not isinstance(row[key], str):
+                    raise ValueError("invalid optional observation field")
+            if row.get("cwd") and Path(row["cwd"]).is_symlink():
+                raise ValueError("observed worktree path may not be a symlink")
+            if row.get("cwd") and not Path(row["cwd"]).is_absolute():
+                raise ValueError("observed worktree path must be absolute")
+            if row.get("cwd"):
+                canonical = str(Path(row["cwd"]).resolve(strict=False))
+                with self._connect() as db:
+                    existing = db.execute("SELECT repo_id,git_common_dir FROM worktrees WHERE absolute_canonical_path=?",
+                                          (canonical,)).fetchone()
+                if existing is not None and (existing["repo_id"] != self.source_binding or
+                                             existing["git_common_dir"] != str(common)):
+                    raise ValueError("observed worktree is bound to another repository")
+            validated.append((collection, row, native_id, status))
+        worktrees = 0
+        for collection, row, native_id, status in validated:
+            thread_key = f"codex:{native_id}"
+            self.bind_native_thread(thread_key, native_id, row.get("title"), row.get("hostId"),
+                                    observed_source, observed_utc=observed_utc)
+            self.observe_thread_activity(thread_key, status, observed_source, observed_utc=observed_utc)
+            if collection == "archived_threads":
+                self.observe_archive(thread_key, observed_source, "ARCHIVED", observed_utc=observed_utc)
+            cwd = row.get("cwd")
+            if cwd:
+                path = Path(cwd)
+                canonical = path.resolve(strict=False)
+                with self._connect() as db:
+                    existing = db.execute("SELECT worktree_id,repo_id,git_common_dir FROM worktrees WHERE absolute_canonical_path=?",
+                                          (str(canonical),)).fetchone()
+                if existing is not None:
+                    if existing["repo_id"] != self.source_binding or existing["git_common_dir"] != str(common):
+                        raise ValueError("observed worktree is bound to another repository")
+                    self.associate_thread_worktree(thread_key, existing["worktree_id"], observed_source, observed_utc)
+                else:
+                    self.bind_worktree(thread_key, path, common, None, None, None, False,
+                                       observed_utc=observed_utc, observed_source=observed_source,
+                                       repo_id=self.source_binding)
+                worktrees += 1
+        return ReconcileReport(len(validated), worktrees)
 
     def inventory(self, status: str | None = None) -> tuple[dict[str, Any], ...]:
         with self._connect() as db:

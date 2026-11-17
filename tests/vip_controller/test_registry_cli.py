@@ -1,12 +1,27 @@
 import json
 import sqlite3
 import subprocess
+import io
 from pathlib import Path
 
 import pytest
 
 from scripts.vip_controller.local_registry import open_registry
 from scripts.vip_controller.registry_cli import main
+
+
+def test_reconcile_reads_json_and_prints_only_sanitized_counts(tmp_path: Path, monkeypatch, capsys) -> None:
+    registry = open_registry(tmp_path / "registry.sqlite3")
+    registry.bind_repository("repo-1", tmp_path / "repo/.git", "origin", tmp_path / "repo")
+    monkeypatch.setattr("scripts.vip_controller.registry_cli.sys.stdin", io.StringIO(json.dumps({
+        "threads": [{"id": "native-secret", "kind": "codex", "projectId": "repo-1",
+                     "status": "idle", "title": "Sensitive title"}]
+    })))
+    assert main(["reconcile", "--observed-source", "codex_app.list_threads",
+                 "--observed-utc", "2026-11-17T10:11:12Z"], registry=registry) == 0
+    output = capsys.readouterr().out
+    assert json.loads(output) == {"threads_observed": 1, "worktrees_observed": 0}
+    assert "native-secret" not in output and "Sensitive title" not in output
 
 
 def test_inventory_is_read_only_and_never_removes_registered_paths(tmp_path: Path, capsys) -> None:

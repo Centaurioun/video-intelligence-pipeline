@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import sys
 from pathlib import Path
 import subprocess
 from typing import Callable, Sequence
@@ -21,6 +22,8 @@ def _build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="vip-registry")
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("inventory")
+    reconcile_batch = commands.add_parser("reconcile")
+    _add_observation_arguments(reconcile_batch)
     listing = commands.add_parser("list")
     listing.add_argument("--status", default=None)
 
@@ -112,6 +115,19 @@ def _inventory(args: argparse.Namespace, registry: Registry) -> int:
     return 0
 
 
+def _reconcile(args: argparse.Namespace, registry: Registry) -> int:
+    try:
+        observations = json.load(sys.stdin)
+        report = registry.reconcile_observations(
+            observations, observed_source=args.observed_source, observed_utc=args.observed_utc,
+        )
+    except (ValueError, json.JSONDecodeError) as exc:
+        raise SystemExit(f"reconcile rejected: {exc}") from exc
+    print(json.dumps({"threads_observed": report.threads_observed,
+                      "worktrees_observed": report.worktrees_observed}, sort_keys=True))
+    return 0
+
+
 def _record_thread(args: argparse.Namespace, registry: Registry) -> int:
     registry.bind_native_thread(
         args.thread_key, args.native_id, args.title, args.host, args.observed_source,
@@ -181,6 +197,7 @@ def _plan_remove(args: argparse.Namespace, registry: Registry) -> int:
 
 
 _HANDLERS: dict[str, Callable[[argparse.Namespace, Registry], int]] = {
+    "reconcile": _reconcile,
     "inventory": _inventory,
     "list": _inventory,
     "record-thread": _record_thread,

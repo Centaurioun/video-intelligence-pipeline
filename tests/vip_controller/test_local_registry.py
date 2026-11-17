@@ -186,6 +186,70 @@ def test_thread_observations_reject_timestamps_without_timezone(tmp_path: Path, 
         assert db.execute("SELECT COUNT(*) FROM events").fetchone()[0] == 0
 
 
+def test_reconcile_observations_replay_is_idempotent_and_keeps_lifecycle_dimensions(tmp_path: Path) -> None:
+    registry = open_registry(tmp_path / "registry.sqlite3")
+    registry.bind_repository("repo-1", tmp_path / "repo/.git", "origin", tmp_path / "repo")
+    rows = {"threads": [{"id": "native-1", "kind": "codex", "projectId": "repo-1",
+                         "status": "notLoaded", "title": "Observed", "cwd": str(tmp_path / "gone")}],
+            "archived_threads": [{"id": "native-2", "kind": "codex", "projectId": "repo-1",
+                                  "status": "idle", "title": "Archived"}]}
+    first = registry.reconcile_observations(rows, observed_source="codex_app.list_threads",
+                                             observed_utc=OBSERVED_UTC)
+    second = registry.reconcile_observations(rows, observed_source="codex_app.list_threads",
+                                              observed_utc=OBSERVED_UTC)
+    assert first == second
+    assert first.threads_observed == 2
+    assert first.worktrees_observed == 1
+    with registry._connect() as db:
+        states = db.execute("SELECT archive_state,activity_state FROM threads ORDER BY native_thread_id").fetchall()
+        worktree = db.execute("SELECT status,kind FROM worktrees").fetchone()
+    assert [tuple(row) for row in states] == [("UNKNOWN", "notLoaded"), ("ARCHIVED", "idle")]
+    assert tuple(worktree) == ("UNKNOWN", "DISCOVERED_UNMANAGED")
+
+
+@pytest.mark.parametrize("rows", [
+    {"threads": [{"id": "same", "kind": "codex", "projectId": "repo-1", "status": "idle"},
+                  {"id": "same", "kind": "codex", "projectId": "repo-1", "status": "active"}]},
+    {"threads": [{"id": "native-1", "kind": "codex", "projectId": "repo-1", "status": "terminated"}]},
+])
+def test_reconcile_invalid_batch_writes_nothing(tmp_path: Path, rows: dict) -> None:
+    registry = open_registry(tmp_path / "registry.sqlite3")
+    registry.bind_repository("repo-1", tmp_path / "repo/.git", "origin", tmp_path / "repo")
+    with pytest.raises(ValueError):
+        registry.reconcile_observations(rows, observed_source="codex_app.list_threads",
+                                        observed_utc=OBSERVED_UTC)
+    with registry._connect() as db:
+        assert db.execute("SELECT COUNT(*) FROM events").fetchone()[0] == 0
+
+
+def test_reconcile_preserves_existing_worktree_classification_and_status(tmp_path: Path) -> None:
+    registry = open_registry(tmp_path / "registry.sqlite3")
+    common = tmp_path / "repo" / ".git"
+    common.mkdir(parents=True)
+    registry.bind_repository("repo-1", common, "origin", common.parent)
+    path = tmp_path / "existing"
+    path.mkdir()
+    registry.bind_native_thread("codex:native-1", "native-1", "Before", None,
+                                "seed", observed_utc=OBSERVED_UTC)
+    registry.bind_worktree("codex:native-1", path, common, None, None, None, False,
+                           observed_utc=OBSERVED_UTC, repo_id="repo-1")
+    with registry._connect() as db:
+        db.execute("UPDATE worktrees SET kind='ADMIN',status='PRESENT_DIRTY_PRESERVED'")
+    registry.reconcile_observations({"archived_threads": [{
+        "id": "native-1", "kind": "codex", "projectId": "repo-1", "status": "notLoaded",
+        "title": "After", "cwd": str(path),
+    }]}, observed_source="codex_app.archived_threads", observed_utc="2026-11-17T10:12:00Z")
+    registry.reconcile_observations({"archived_threads": [{
+        "id": "native-1", "kind": "codex", "projectId": "repo-1", "status": "notLoaded",
+        "cwd": str(path),
+    }]}, observed_source="codex_app.archived_threads", observed_utc="2026-11-17T10:13:00Z")
+    with registry._connect() as db:
+        state = db.execute("SELECT kind,status FROM worktrees").fetchone()
+        thread = db.execute("SELECT archive_state,activity_state,actual_title FROM threads").fetchone()
+    assert tuple(state) == ("ADMIN", "PRESENT_DIRTY_PRESERVED")
+    assert tuple(thread) == ("ARCHIVED", "notLoaded", "After")
+
+
 def test_worktree_rebinding_cannot_change_registered_disposable_class(tmp_path: Path) -> None:
     registry = open_registry(tmp_path / "registry.sqlite3")
     registry.bind_repository("repo-1", tmp_path / "repo/.git", "origin", tmp_path / "repo")
