@@ -2,7 +2,7 @@
 
 ## Assessment
 
-**Disposition: conditional boundary recorded; repository evidence does not independently establish rights or consent.** The current Owner's direct declaration authorizes this validation within the stated limits: one source, one already-local model, offline execution, 90-day retention for generated artifacts after validation, and a revocation condition requiring work to stop and artifacts to be secured. This is an Owner-asserted authorization and operating condition, not a fact proved by repository records.
+**Disposition: conditional boundary recorded; repository evidence does not independently establish rights or consent.** The Owner directly confirmed rights/consent and authorized bounded local processing of one source with one already-local model. The declaration also specifies retention and revocation conditions, which remain in private run evidence. These are Owner-asserted authorization and operating conditions, not facts proved by repository records.
 
 ## Repository evidence
 
