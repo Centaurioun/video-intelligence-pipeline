@@ -1,0 +1,14 @@
+# Review status
+
+- RQ4 source-integrity audit completed from public source and test names; no runtime behavior or private ranking claims.
+- Independent code reviews found and prompted corrections for incomplete-pool no-positive handling, unjudged ranked candidates, duplicate judgments, duplicate ranking candidates, and undeclared query IDs. H0 added fail-closed checks and regression tests.
+- Final narrow independent review found no additional issues in the query-membership guard; it did not run tests. H0 ran the focused adapter suite: **10 passed**.
+- The reviewed implementation is separate from Gate-0 evaluation; no Gate-0 paths changed.
+- Human full-pool visual judgments and label acceptance: pending. A randomized 59-thumbnail, 177-row review pack is available privately with a local one-image-at-a-time interface and CSV export. The Owner accepted post-run review timing for exploratory diagnosis only and rejected prospective benchmark or Gate-acceptance treatment. The original frozen protocol, results, timestamps, and provenance remain preserved. The Owner may perform the human review; record independence and limitations accurately. Until real judgments and explicit Owner acceptance exist, assistant labels remain suggestions and `GOLD_ACCEPTED` is false.
+- An earlier hosted CodeScene Code Health Review failed its quality gate on `experiments/retrieval_quality/metrics.py` (complex method, Bumpy Road Ahead, complex conditional, large method, and excess function arguments). No score-driven refactor cycle was started. At the last hosted-check observation, PR head `ad1a91f7` had a failed CodeScene check (35 seconds); other hosted checks were not observed.
+
+- A bounded digest-bound parity check against the private 59-frame/177-row AI-only labels found legacy private per-query discrepancies (strict nDCG: 4 queries; broad recall: 8; broad nDCG: 3). A new private adapter recalculation preserves the old artifact and records corrected values. The sanitized intent-level precision/recall/MRR and assistant-graded nDCG table was reconciled; human acceptance remains absent.
+
+- Required fresh native exact-head review: **NOT_OBSERVED / BLOCKED**. The first native reviewer thread (local host, `01a1ebca-c061-74c0-938b-eb2833f43c3f`) independently confirmed candidate HEAD and merge base but found its isolated worktree detached; it stopped before inspecting the diff. A follow-on thread creation returned only a pending client key; no currently exposed resolver accepts that key, so it was not used or retried. No independent native review findings or approval are claimed.
+
+- The private local review page passed a Node synthetic-DOM interaction simulation: 59 distinct candidate steps, 177 grade/confidence submissions, draft JSON serialization, 178-line CSV export, and spreadsheet-formula escaping. Actual browser rendering remains `NOT_OBSERVED` because local `file://` navigation is blocked in the Codex browser.
