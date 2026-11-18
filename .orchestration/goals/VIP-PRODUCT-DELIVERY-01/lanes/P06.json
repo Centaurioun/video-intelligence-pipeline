@@ -1,0 +1,45 @@
+{
+  "goal_id": "VIP/PRODUCT-DELIVERY/01",
+  "lane_id": "P06-H0",
+  "status": "AWAIT_EXACT_HEAD_REVIEW",
+  "candidate_base_sha": "eb77ea9074ee228eed9d411189594db152a25b18",
+  "verified_source_head_before_receipt": "b312bbf6bb0598fa9d042d981f7e248bb5f91ea5",
+  "changed_paths": [
+    ".orchestration/goals/VIP-PRODUCT-DELIVERY-01/lanes/P00.json",
+    ".orchestration/goals/VIP-PRODUCT-DELIVERY-01/lanes/P01.json",
+    ".orchestration/goals/VIP-PRODUCT-DELIVERY-01/lanes/P02.json",
+    ".orchestration/goals/VIP-PRODUCT-DELIVERY-01/lanes/P03.json",
+    ".orchestration/goals/VIP-PRODUCT-DELIVERY-01/lanes/P04.json",
+    ".orchestration/goals/VIP-PRODUCT-DELIVERY-01/lanes/P05.json",
+    ".orchestration/goals/VIP-PRODUCT-DELIVERY-01/schedule.json",
+    "docs/agent-runs/vip-product-delivery-01/OPERATOR_RECIPE.md",
+    "docs/agent-runs/vip-product-delivery-01/OWNER_REAL_RUN_DECISION.md",
+    "docs/superpowers/plans/2026-11-17-vip-product-delivery-01.md",
+    "tests/vip_fvs/integration/test_product_index_query.py",
+    "tests/vip_fvs/integration/test_siglip2_pts_candidate_contract.py"
+  ],
+  "tests": {
+    "command": "PYTHONPATH=src:experiments <existing-project-venv-python> -m pytest -q tests/vip_fvs/integration/test_siglip2_product_query.py tests/vip_fvs/integration/test_product_index_query.py tests/vip_fvs/integration/test_local_semantic_synthetic.py tests/vip_fvs/integration/test_siglip2_pts_candidate_contract.py tests/vip_fvs/unit/test_refinement_adapter.py experiments/persistent_local_index/tests/test_cli_e2e.py::test_index_twice_query_twice_is_stable_and_read_only experiments/persistent_local_index/tests/test_cli_e2e.py::test_cli_manifest_mirror_tracks_sqlite_after_index experiments/persistent_local_index/tests/test_search.py::test_query_never_invokes_ffmpeg_or_video_decode experiments/persistent_local_index/tests/test_search.py::test_query_rejects_semantic_space_mismatch_before_scoring experiments/persistent_local_index/tests/test_search.py::test_manifest_commit_count_larger_than_sqlite_fails_closed experiments/persistent_local_index/tests/test_search.py::test_stale_lower_manifest_mirror_is_tolerated_read_only experiments/persistent_local_index/tests/test_indexer.py::test_generation_is_stable_across_invocations experiments/persistent_local_index/tests/test_siglip2_native.py experiments/persistent_local_index/tests/test_siglip2_session.py experiments/persistent_local_index/tests/test_indexer.py::test_synthetic_test_session_cannot_finalize_authentic_receipt",
+    "result": "PASS",
+    "passed": 101,
+    "failed": 0,
+    "skipped": 0
+  },
+  "static": {"command": "PYTHONPATH=src:experiments <existing-project-venv-python> -m compileall -q src/vip_fvs tests/vip_fvs", "result": "PASS"},
+  "workspace_verifier": {
+    "command": "scripts/verify-workspace.sh --mode feature-worktree --expected-head <exact-pre-receipt-head>",
+    "result": "PASS_WITH_1_SKIP",
+    "skip": "Reference-pack source/map integrity is SKIPPED / NOT_OBSERVED because external reference checkouts are unavailable in the isolated worktree.",
+    "high_confidence_secret_scan": "PASS: no tracked-file matches",
+    "github_visibility": "PASS: private"
+  },
+  "trail_check": "PASS: no conflicts; 16 items noted as worth a look but not conflicting.",
+  "diff_check": "PASS",
+  "review": {"status": "PENDING", "exact_candidate_sha": "PENDING_AFTER_RECEIPT_COMMIT"},
+  "known_limitations": [
+    "No engine-produced ranked VFR hit was demonstrated; generated CFR product hit and separate VFR adapter contract are covered.",
+    "FFmpeg-dependent product test skips when ffmpeg is unavailable.",
+    "No authentic weights/model inference, real/protected media, real index, provider/cloud, Gate promotion, export, or main merge was used."
+  ],
+  "blocker": null
+}

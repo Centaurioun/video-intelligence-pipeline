@@ -1,0 +1,15 @@
+{
+  "goal_id": "VIP/PRODUCT-DELIVERY/01",
+  "lane_id": "P03-PRODUCT",
+  "status": "PASS",
+  "base_sha": "faa33ce646a187dad083e56198fb01c9ad4fadea",
+  "worker_head_sha": "a87ceac2b09ffc46a9e40e71c479e6953fccda6a",
+  "integrated_head_sha": "42fda21cc4be9afcb856b52fb3a0b0e7f94e6cdf",
+  "changed_paths": ["tests/vip_fvs/integration/test_product_index_query.py"],
+  "commits": ["07f20c70eb47ff4631efce91082008feac11842d", "a87ceac2b09ffc46a9e40e71c479e6953fccda6a"],
+  "behavior": "Generated video is indexed by coordinator.index_local_source with PersistentLocalSemanticIndexEngine and a test-injected SigLIP2 Base session whose profile uses vip-v2-siglip2-base-224:text-synthetic:v1 and authentic=False. A fresh Python process reopens and queries after the source is removed. Result binds generation/space/source digest and returns integer PTS and positive timebase. AC06 receipt finalization refuses the test session and leaves durable generation files unchanged.",
+  "tests": [{"command": "PYTHONPATH=src:experiments <goal-worktree-project-venv-python> -m pytest -q tests/vip_fvs/integration/test_product_index_query.py", "passed": 31}],
+  "limitations": ["Test uses the product coordinator rather than claiming a public synthetic-session CLI mode.", "Generated video indexing skips if FFmpeg is unavailable.", "SQLite -shm/-wal transient sidecars are excluded from byte-stability checks.", "No authentic weights, real media, real index, or real inference was used."],
+  "execution": {"requested_model": "gpt-6-luna", "requested_reasoning": "medium", "effective_model_metadata": "NOT_EXPOSED_BY_COLLABORATION_TOOL"},
+  "blocker": null
+}

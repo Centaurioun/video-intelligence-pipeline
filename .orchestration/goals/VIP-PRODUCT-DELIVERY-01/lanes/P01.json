@@ -1,0 +1,19 @@
+{
+  "goal_id": "VIP/PRODUCT-DELIVERY/01",
+  "lane_id": "P01-A",
+  "status": "PASS_NO_CHANGE",
+  "base_sha": "faa33ce646a187dad083e56198fb01c9ad4fadea",
+  "head_sha": "faa33ce646a187dad083e56198fb01c9ad4fadea",
+  "changed_paths": [],
+  "findings": [
+    "Persisted vectors, metadata and generation identity are available to fresh read-only query.",
+    "Generated tests show query does not invoke ffmpeg/video decode; identity mismatch and manifest-ahead-of-SQLite fail closed.",
+    "Authentic model load, real embeddings and AC06 runtime behavior remain NOT_OBSERVED."
+  ],
+  "tests": [
+    {"command": "PYTHONPATH=src:experiments <project-venv-python> -m pytest -q experiments/persistent_local_index/tests/test_cli_e2e.py::test_index_twice_query_twice_is_stable_and_read_only experiments/persistent_local_index/tests/test_cli_e2e.py::test_cli_manifest_mirror_tracks_sqlite_after_index experiments/persistent_local_index/tests/test_search.py::test_query_never_invokes_ffmpeg_or_video_decode experiments/persistent_local_index/tests/test_search.py::test_query_rejects_semantic_space_mismatch_before_scoring experiments/persistent_local_index/tests/test_search.py::test_manifest_commit_count_larger_than_sqlite_fails_closed experiments/persistent_local_index/tests/test_search.py::test_stale_lower_manifest_mirror_is_tolerated_read_only experiments/persistent_local_index/tests/test_indexer.py::test_generation_is_stable_across_invocations", "passed": 7},
+    {"command": "PYTHONPATH=src:experiments <project-venv-python> -m pytest -q experiments/persistent_local_index/tests/test_siglip2_native.py experiments/persistent_local_index/tests/test_siglip2_session.py", "passed": 51}
+  ],
+  "execution": {"requested_model": "gpt-6-luna", "requested_reasoning": "medium", "effective_model_metadata": "NOT_EXPOSED_BY_COLLABORATION_TOOL", "worktree_path": "<goal-worktree>/.worktrees/vip-product-delivery-01-p01-audit", "actual_worktree_base_sha": "faa33ce646a187dad083e56198fb01c9ad4fadea"},
+  "blocker": null
+}
