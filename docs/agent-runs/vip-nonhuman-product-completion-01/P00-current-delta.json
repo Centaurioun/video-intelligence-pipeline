@@ -20,7 +20,8 @@
     "base_sha": "3a56bb756289e3cb44d3e3b7e959b4c22ee64813",
     "base_tree": "401d3c765d81bbfcb8ddd28c86423af84b5e3717",
     "clean_at_reconciliation": true,
-    "remote_branch": "not_created"
+    "remote_branch": "not_created",
+    "latest_integrated_candidate": "fc6080baa2a58bc61c854073524a47a11031c397"
   },
   "pull_requests": [
     {
@@ -103,16 +104,16 @@
       "limitation": "No historical D05 build receipt or real benchmark/Gate acceptance observed."
     },
     "E01-E05": {
-      "status": "V4_REPAIR_AND_REVIEW_IN_PROGRESS",
-      "evidence": "The retrieval test repair invokes generated persistent-index query in a fresh process and uses returned POINT PTS/timebase; the schema repair fixes record_schema_version to v4. Schema source-shape allegation was checked: source_v4 oneOf and Python both accept neither/both and reject partial locator/snapshot pairs.",
+      "status": "V4_IMPLEMENTED_AND_INDEPENDENTLY_ACCEPTED",
+      "evidence": "Combined candidate includes v4 schema const correction, fresh-process generated retrieval POINT provenance and separate explicit (40,80) E01 request linkage. Exact focused regression set: 86 passed. Workspace verifier exit 1 with two contextual failures (execution branch is not main; external reference sources absent); tracked-file secret check PASS; Gitleaks scanned the three P40 commits with no leaks.",
       "contract": "Additive v4 only. V1-v3 remain closed and unchanged. Candidate POINT is digest-bound MATCHED/nonbinding; E01 must measure a separate explicit region request before plan timing.",
       "implementation_thread": "01a1ec97-691d-7752-b218-ba1b5d900f4d",
       "implementation_branch": "codex/vipnpc01-p40-v4",
       "implementation_base": "939068e55a228cd47087cd76ee445b78088dcb4b",
-      "next": "Complete E01 adapter linkage from the generated retrieved hit and caller-supplied interval; assemble all P40 commits into one exact candidate, rerun complete focused suite, and obtain fresh exact-SHA review.",
-      "candidate_commit": "4ade30a925001b6d65797be8fcd56f67bea734cd",
-      "review_report": "docs/agent-runs/vip-nonhuman-product-completion-01/editorial-qc/review.json",
-      "review_disposition": "NEEDS_CHANGES on initial v4 candidate 4ade30a925001b6d65797be8fcd56f67bea734cd; P1 retrieval continuity and schema-v3 record const were sent to separate exclusive repair lanes.",
+      "next": "Integrate accepted exact candidate and review memo into H0, rerun applicable checks, then proceed to authorized draft PR publication and execution-branch synchronization.",
+      "candidate_commit": "fc6080baa2a58bc61c854073524a47a11031c397",
+      "review_report": "docs/agent-runs/vip-nonhuman-product-completion-01/editorial-qc/review-02.json",
+      "review_disposition": "ACCEPT",
       "review_findings": [
         "P1: current integration test synthesizes candidate provenance from a prebuilt bundle and hardcodes pts=0; it does not call generated retrieval.",
         "P2: reviewer alleged schema/runtime source-shape mismatch; H0 read the complete source_v4 oneOf and Python pair check and has not reproduced this claim.",
@@ -137,7 +138,33 @@
         "thread": "01a1eca7-e9eb-75b3-998f-2f63083ebee0",
         "branch": "codex/vipnpc01-p40-v4-refine-fix2",
         "base": "bde5cfbac53efc4dba3dab72c3929cb9459fc957"
-      }
+      },
+      "candidate_tree": "5627eb0c0c125d4146b24e0cfce7beb721b2ff61",
+      "review_thread": "01a1ecaf-6f01-7dd0-b6b2-9b312f63a809",
+      "combined_branch": "codex/vipnpc01-p40-v4-combined",
+      "combined_head": "fc6080baa2a58bc61c854073524a47a11031c397",
+      "combined_tree": "5627eb0c0c125d4146b24e0cfce7beb721b2ff61",
+      "focused_test_command": "PYTHONPATH=.:src:experiments /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/pytest -q tests/vip_fvs/unit/test_review_bundle.py tests/vip_fvs/unit/test_refinement_adapter.py tests/vip_fvs/integration/test_review_bundle_persistence.py tests/vip_fvs/integration/test_editorial_resume.py tests/vip_fvs/integration/test_local_preview_real_tools_generated.py tests/vip_fvs/integration/test_source_snapshot_temporal_authority_successor.py tests/vip_fvs/integration/test_generated_full_editorial_qc.py",
+      "focused_test_result": "86 passed",
+      "workspace_verifier": {
+        "exit_code": 1,
+        "failures": [
+          "local branch is not main",
+          "reference-pack source/map integrity check failed (external reference sources are absent in canonical main)"
+        ],
+        "tracked_secret_check": "PASS",
+        "development_source_authorization": "DISABLED_BY_OWNER"
+      },
+      "gitleaks": "No leaks found; 3 P40 commits scanned.",
+      "repair_commits": {
+        "schema": "8ff318f8d",
+        "generated_retrieval": "4b083be06",
+        "retrieval_to_E01": "fc6080baa"
+      },
+      "review_branch": "review/vipnpc01-p40-v4-combined-r2",
+      "reviewed_candidate": "fc6080baa2a58bc61c854073524a47a11031c397",
+      "reviewed_tree": "5627eb0c0c125d4146b24e0cfce7beb721b2ff61",
+      "review_verification_limit": "Reviewer could not execute pytest because the checkout had no pytest environment; reviewer accepted after exact SHA/tree and full-diff static review. The 86-test result is root-run evidence, not independently reproduced by reviewer."
     },
     "F01-F03": {
       "status": "PASS_VERIFIED_BOUNDED_SYNTHETIC_WITH_LIMITS",
@@ -153,15 +180,15 @@
     },
     "HUMAN_PENDING": {
       "status": "OUTSIDE_DENOMINATOR",
-      "evidence": "59 thumbnails \u00d7 3 intents = 177 actual human judgments remain pending; no private pack accessed and no labels or approval inferred."
+      "evidence": "59 thumbnails × 3 intents = 177 actual human judgments remain pending; no private pack accessed and no labels or approval inferred."
     },
     "P70": {
-      "status": "IN_PROGRESS; P10_A07_ACCEPTED; P40_REPAIRS_ACTIVE",
+      "status": "IN_PROGRESS; P10_A07_ACCEPTED; P40_V4_ACCEPTED",
       "evidence": "P20/P30/P40-audit/P50/P60 report-only handoffs are integrated on exclusive paths. P10 corrected candidate and report await fresh independent review and exact-base disposition. P40 v4 implementation is active on its exclusive branch after written spec and plan approvals.",
-      "execution_head_at_update": "939068e55a228cd47087cd76ee445b78088dcb4b",
+      "execution_head_at_update": "dbf4ae9bf83541b4c4d4f8d27a1bfd48f495a9aa",
       "execution_remote": "not_created",
-      "next": "Integrate only accepted fresh candidates, finish source/secret/verifier checks, publish an authorized draft PR, and verify execution-branch remote synchronization.",
-      "latest_review": "P10 A07 candidate 9bb8331af08388dd0c51f83102a1d4e58ba5e50d received ACCEPT in review thread 01a1eca9-2564-7ad1-97f7-7cf71ee9ed60 and is an ancestor of H0 integration merge 9bcf05d76d5d6fb76141e94b03d0d6e8b5778ee5."
+      "next": "Integrate accepted P40 candidate and review memo, finish exact integration checks and source/secret/verifier checks, publish authorized draft PR, and verify execution-branch remote synchronization.",
+      "latest_review": "P40 combined candidate fc6080baa2a58bc61c854073524a47a11031c397 tree 5627eb0c0c125d4146b24e0cfce7beb721b2ff61 received ACCEPT in review thread 01a1ecaf-6f01-7dd0-b6b2-9b312f63a809; reviewer could not independently rerun pytest."
     }
   },
   "native_threads": {
@@ -236,6 +263,20 @@
         "branch": "codex/vipnpc01-p10-a07-repair2",
         "candidate": "9bb8331af08388dd0c51f83102a1d4e58ba5e50d",
         "report_commit": "fbc43b2a79c57dec0c1dff48e72d936e28733c13"
+      },
+      "P40_V4_E01_LINKAGE_REPAIR_2": {
+        "thread": "01a1eca7-e9eb-75b3-998f-2f63083ebee0",
+        "branch": "codex/vipnpc01-p40-v4-refine-fix2",
+        "commit": "63f4bb0a2103af00b26c586ceeabfaf43405f660",
+        "disposition": "COMPLETED_TESTS_PASS"
+      },
+      "P40_V4_REVIEW_2": {
+        "thread": "01a1ecaf-6f01-7dd0-b6b2-9b312f63a809",
+        "branch": "review/vipnpc01-p40-v4-combined-r2",
+        "candidate": "fc6080baa2a58bc61c854073524a47a11031c397",
+        "tree": "5627eb0c0c125d4146b24e0cfce7beb721b2ff61",
+        "disposition": "ACCEPT",
+        "report_commit": "2e5272cc4d82bfbe27c66ca5eb6f0b2df2d79dd8"
       }
     },
     "observed_overlap_addition": {
