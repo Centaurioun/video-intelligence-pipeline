@@ -94,6 +94,21 @@ def test_plan_owned_interface_manifest_is_unique_and_complete():
     assert len(successor_names) == len(set(successor_names)), (
         "frozen successor spec contains duplicate dataclass declarations"
     )
+    plan_owned_names = {
+        row["name"]
+        for section in ("enums", "dataclasses", "callables", "protocols")
+        for row in plan.sections[section]
+    }
+    # These two names are explicit successor replacements: the successor plan
+    # changes SignedImageProjection's data model and adds n4b_handoff to
+    # N4AProductionResult. Every other successor declaration must be new.
+    successor_replacements = {"SignedImageProjection", "N4AProductionResult"}
+    assert successor_replacements <= set(successor_names) & set(plan_owned_names)
+    assert (
+        set(successor_names) - successor_replacements
+    ).isdisjoint(plan_owned_names), (
+        "frozen successor additions shadow a plan-owned interface"
+    )
 
     for section in ("enums", "dataclasses", "callables", "protocols"):
         planned_names = [row["name"] for row in plan.sections[section]]
@@ -125,11 +140,32 @@ def test_plan_owned_interface_manifest_is_unique_and_complete():
     }
     successor_by_name = {name: (frozen, fields) for name, frozen, fields in successor_types}
     assert len(successor_by_name) == len(successor_types)
+    # The successor spec freezes fields and frozen-state but assigns no module.
+    # These types are owned by the same constants module as the frozen plan's
+    # corresponding shared dataclasses; pin that module here as independent truth.
+    successor_modules = {
+        "SignedImageProjection": "macos_stage_b_evidence_constants",
+        "CodeDirectoryIdentity": "macos_stage_b_evidence_constants",
+        "VerifiedSignedImageProjectionSource": "macos_stage_b_evidence_constants",
+        "N4ASealHandoff": "macos_stage_b_evidence_constants",
+        "N4AProductionResult": "macos_stage_b_evidence_constants",
+    }
     for name, (frozen, fields) in successor_by_name.items():
         row = manifest_dataclasses[name]
-        assert row["frozen"] is frozen, f"{name} frozen-state differs from the spec"
-        assert tuple((field["name"], field["type"]) for field in row["fields"]) == fields, (
-            f"{name} fields or types differ from the frozen successor spec"
+        expected_row = {
+            "module": successor_modules[name],
+            "name": name,
+            "fields": [
+                {"name": field_name, "type": field_type}
+                for field_name, field_type in fields
+            ],
+            "frozen": frozen,
+        }
+        assert set(row) == set(expected_row), (
+            f"{name} manifest row has missing or extra keys"
+        )
+        assert row == expected_row, (
+            f"{name} manifest row differs from the frozen spec and pinned module"
         )
 
     for name, row in plan_dataclasses.items():
