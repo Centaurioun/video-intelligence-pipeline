@@ -20,10 +20,12 @@
     "base_sha": "3a56bb756289e3cb44d3e3b7e959b4c22ee64813",
     "base_tree": "401d3c765d81bbfcb8ddd28c86423af84b5e3717",
     "clean_at_reconciliation": true,
-    "remote_branch": "not_created; final sync pending",
+    "remote_branch": "origin/codex/vip-nonhuman-product-completion-01",
     "latest_integrated_candidate": "fbc12d13c",
     "integration_head_before_checkpoint": "2ca810bdb",
-    "last_verified_head": "640c26671"
+    "last_verified_head": "cd3f06bf13c50e622ad7838743528e555dadbd07",
+    "remote_head_at_last_sync": "cd3f06bf13c50e622ad7838743528e555dadbd07",
+    "remote_sync": "equal at last verification; a final ledger checkpoint is about to be pushed"
   },
   "pull_requests": [
     {
@@ -67,6 +69,17 @@
       "draft": true,
       "head": "3a56bb756289e3cb44d3e3b7e959b4c22ee64813",
       "base": "50a92a3f743a14a3c73c07ab8115a10757d88c65"
+    },
+    {
+      "number": 302,
+      "state": "OPEN",
+      "draft": true,
+      "title": "VIP nonhuman product completion 01",
+      "head": "cd3f06bf13c50e622ad7838743528e555dadbd07",
+      "base": "3a56bb756289e3cb44d3e3b7e959b4c22ee64813",
+      "head_branch": "codex/vip-nonhuman-product-completion-01",
+      "base_branch": "codex/vip-retrieval-quality-01",
+      "url": "https://github.com/Centaurioun/video-intelligence-pipeline/pull/302"
     }
   ],
   "lane_dispositions": {
@@ -190,11 +203,11 @@
       "evidence": "59 thumbnails × 3 intents = 177 actual human judgments remain pending; no private pack accessed and no labels or approval inferred."
     },
     "P70": {
-      "status": "IN_PROGRESS; P10_A07_ACCEPTED; P40_V4_ACCEPTED_AND_INTEGRATED",
+      "status": "DRAFT_PR_OPEN; FINAL_LEDGER_CHECKPOINT_PENDING",
       "evidence": "P20/P30/P40-audit/P50/P60 report-only handoffs are integrated on exclusive paths. P10 corrected candidate and report await fresh independent review and exact-base disposition. P40 v4 implementation is active on its exclusive branch after written spec and plan approvals.",
       "execution_head_at_update": "dbf4ae9bf83541b4c4d4f8d27a1bfd48f495a9aa",
       "execution_remote": "not_created",
-      "next": "Fetch and verify canonical main and execution branch; push the clean authorized execution branch fast-forward only; create the authorized draft PR; verify exact remote synchronization and record final PR/remote state.",
+      "next": "Push the final PR/remote ledger checkpoint non-force and verify exact branch SHA, open draft PR #302, and canonical-main synchronization.",
       "latest_review": "P40 combined candidate fc6080baa2a58bc61c854073524a47a11031c397 tree 5627eb0c0c125d4146b24e0cfce7beb721b2ff61 received ACCEPT in review thread 01a1ecaf-6f01-7dd0-b6b2-9b312f63a809; reviewer could not independently rerun pytest."
     }
   },
@@ -327,6 +340,16 @@
     "diff_check": "PASS",
     "trail_check": "PASS; no conflicts; 20 unrelated worth-a-look matches in first 400 KB of diff",
     "focused_regression": "86 passed on exact combined candidate and again on integrated H0 HEAD",
-    "canonical_main_observation_at_start": "local main == origin/main at c40a9336b86b70330fcda317155daa8f6b94dc4a; final sync remains pending"
+    "canonical_main_observation_at_start": "local main == origin/main at c40a9336b86b70330fcda317155daa8f6b94dc4a; final sync remains pending",
+    "canonical_main_final_sync": {
+      "local_main": "c40a9336b86b70330fcda317155daa8f6b94dc4a",
+      "origin_main": "c40a9336b86b70330fcda317155daa8f6b94dc4a",
+      "ancestry": "equal"
+    },
+    "execution_branch_sync_at_pr_creation": {
+      "local_head": "cd3f06bf13c50e622ad7838743528e555dadbd07",
+      "remote_head": "cd3f06bf13c50e622ad7838743528e555dadbd07",
+      "result": "equal"
+    }
   }
 }
