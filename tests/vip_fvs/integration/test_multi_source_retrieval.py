@@ -94,10 +94,49 @@ def _retrieve(manifest, engine, runtime=None, **kwargs):
     from vip_fvs.multi_source_retrieval import retrieve_multi_source
 
     runtime = runtime or _runtime()[0]
+    index_root = kwargs.pop("index_root", Path("synthetic-index"))
     return retrieve_multi_source(
-        Path("synthetic-index"), manifest, "harbor", runtime=runtime,
+        index_root, manifest, "harbor", runtime=runtime,
         semantic_space=runtime.semantic_space, engine=engine, top_k=5, **kwargs,
     )
+
+
+def test_query_refuses_manifest_revision_mismatch_to_persisted_index_binding(tmp_path: Path):
+    from tests.vip_fvs.fixtures.multi_source_indexing import canonical_manifest
+
+    path = Path("/fixture/a.mp4")
+    indexed_manifest = canonical_manifest((_entry(path, revision="revision-before"),))
+    changed_manifest = canonical_manifest((_entry(path, revision="revision-after"),))
+    engine = QueryEngine((_hit(path),))
+    runtime = _runtime()[0]
+    index_root = tmp_path / "index"
+    index_root.mkdir()
+    (index_root / ".vip_fvs_multi_source_binding.json").write_text(json.dumps({
+        "schema_version": "vip_fvs.multi_source_index_binding.v1",
+        "manifest_digest": indexed_manifest.manifest_digest,
+        "generation_id": engine.spec.generation_id,
+        "space_id": engine.spec.space_id,
+    }), encoding="utf-8")
+
+    with pytest.raises(ValueError, match="MULTI_SOURCE_MANIFEST_IDENTITY_MISMATCH"):
+        _retrieve(changed_manifest, engine, runtime, index_root=index_root)
+
+    assert engine.query_calls == []
+
+
+def test_query_refuses_persistent_generation_without_manifest_binding(tmp_path: Path):
+    path = Path("/fixture/a.mp4")
+    manifest = _manifest(_entry(path))
+    engine = QueryEngine((_hit(path),))
+    index_root = tmp_path / "index"
+    generation = index_root / "generations" / engine.spec.generation_id
+    generation.mkdir(parents=True)
+    (generation / "manifest.json").write_text("{}", encoding="utf-8")
+
+    with pytest.raises(ValueError, match="MULTI_SOURCE_INDEX_BINDING_MISSING"):
+        _retrieve(manifest, engine, index_root=index_root)
+
+    assert engine.query_calls == []
 
 
 def test_multi_source_query_returns_ranked_candidates_bound_to_exact_manifest_revision_and_digest():

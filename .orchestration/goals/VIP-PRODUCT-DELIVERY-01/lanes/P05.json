@@ -1,0 +1,33 @@
+{
+  "goal_id": "VIP/PRODUCT-DELIVERY/01",
+  "lane_id": "P05-D",
+  "status": "COMPLETE",
+  "base_sha": "faa33ce646a187dad083e56198fb01c9ad4fadea",
+  "first_pass_head_sha": "0602b1b8e5011da6837dbc874f9e8cccf02aa32c",
+  "final_head_sha": "2282c915689f46fc0bbec9d3794511c0ee619dd8",
+  "integrated_head_sha": "7371fca9e41ff482c49e7efdd77f35764a08c317",
+  "changed_paths": [
+    "docs/agent-runs/vip-product-delivery-01/OPERATOR_RECIPE.md",
+    "docs/agent-runs/vip-product-delivery-01/OWNER_REAL_RUN_DECISION.md"
+  ],
+  "check": {
+    "command": "git diff --check",
+    "result": "PASS"
+  },
+  "tests": "NOT_RUN_DOCS_ONLY",
+  "decision_packet": {
+    "candidate_model_lineage": "google/siglip2-base-patch16-224",
+    "concrete_values": "NOT_PROVIDED",
+    "authorization": "PENDING_SEPARATE_OWNER_DECISION"
+  },
+  "limitations": [
+    "P03 is a coordinator/test-session acceptance, not an authentic CLI/model run.",
+    "No local path, real digest, or media/model content is published."
+  ],
+  "execution": {
+    "requested_model": "gpt-6-luna",
+    "requested_reasoning": "medium",
+    "effective_model_metadata": "NOT_EXPOSED_BY_COLLABORATION_TOOL"
+  },
+  "blocker": null
+}

@@ -20,6 +20,7 @@ import pytest
 
 from persistent_local_index.model_profile import ModelProfile
 from persistent_local_index.siglip2_native import (
+    AuthenticSiglip2Session,
     Siglip2Session,
     open_authentic_siglip2_session,
     open_siglip2_session,
@@ -525,6 +526,89 @@ def test_open_authentic_session_rejects_unsupported_v2_profile(tmp_path: Path):
         open_authentic_siglip2_session(profile=so400m, model_root=root, device="mps")
 
 
+def test_open_authentic_session_enforces_safetensors_and_fp32(monkeypatch, tmp_path: Path):
+    import sys
+    from types import SimpleNamespace
+    from persistent_local_index import siglip2_native
+
+    calls = {}
+
+    class _Loader:
+        @staticmethod
+        def from_pretrained(root, **kwargs):
+            calls[root.name] = kwargs
+            return object()
+
+    class _Model:
+        def to(self, _device):
+            return self
+
+        def eval(self):
+            return self
+
+        def parameters(self):
+            import torch
+            from types import SimpleNamespace
+
+            return iter((SimpleNamespace(dtype=torch.float16),))
+
+    class _ModelLoader:
+        @staticmethod
+        def from_pretrained(root, **kwargs):
+            calls["model_root"] = (root, kwargs)
+            return _Model()
+
+    profile = _siglip2_profile(device_backend="pytorch-cpu")
+    monkeypatch.setattr(
+        siglip2_native, "_validate_authentic_open_profile",
+        lambda _profile, _root, _device: profile,
+    )
+    monkeypatch.setattr(siglip2_native, "_validate_authentic_local_assets", lambda *_: None)
+    monkeypatch.setitem(
+        sys.modules,
+        "transformers",
+        SimpleNamespace(AutoProcessor=_Loader, AutoModel=_ModelLoader),
+    )
+
+    with pytest.raises(ValueError, match="SIGLIP2_COMPUTE_DTYPE_UNSUPPORTED"):
+        open_authentic_siglip2_session(profile=profile, model_root=tmp_path, device="cpu")
+    model_kwargs = calls["model_root"][1]
+    assert {key: value for key, value in model_kwargs.items() if key != "dtype"} == {
+        "local_files_only": True,
+        "trust_remote_code": False,
+        "use_safetensors": True,
+    }
+    assert str(model_kwargs["dtype"]) == "torch.float32"
+    assert calls[tmp_path.name] == {"local_files_only": True, "trust_remote_code": False}
+
+
+def test_open_authentic_session_rejects_unapplied_fp16_precision_policy(tmp_path: Path):
+    profile = _siglip2_profile(device_backend="pytorch-cpu")
+    with pytest.raises(ValueError, match="SIGLIP2_PRECISION_POLICY_UNSUPPORTED"):
+        open_authentic_siglip2_session(profile=profile, model_root=tmp_path, device="cpu")
+
+
+def test_authentic_profile_defaults_to_implemented_fp32_policy(monkeypatch, tmp_path: Path):
+    from persistent_local_index import model_space
+    from persistent_local_index.siglip2_native import (
+        PINNED_SIGLIP2_BASE_WEIGHTS_SHA256,
+        build_authentic_siglip2_base_profile,
+    )
+
+    (tmp_path / "model.safetensors").write_bytes(b"fixture weights")
+    for name in model_space.SIGLIP2_BASE_PROCESSOR_ASSETS:
+        (tmp_path / name).write_bytes(b"fixture processor asset")
+    monkeypatch.setattr(
+        model_space, "digest_file",
+        lambda path: PINNED_SIGLIP2_BASE_WEIGHTS_SHA256
+        if Path(path).name == "model.safetensors" else "a" * 64,
+    )
+
+    profile = build_authentic_siglip2_base_profile(tmp_path)
+
+    assert profile.precision_policy_id == "siglip2-fp32-compute-fp32-output"
+
+
 def test_open_authentic_session_rejects_tampered_weights(tmp_path: Path):
     model_dir = tmp_path / "tampered_model"
     model_dir.mkdir()
@@ -535,3 +619,12 @@ def test_open_authentic_session_rejects_tampered_weights(tmp_path: Path):
 
     with pytest.raises(ValueError, match="MODEL_WEIGHTS_DIGEST_MISMATCH"):
         open_authentic_siglip2_session(model_root=model_dir, device="cpu")
+
+
+def test_caller_constructed_authentic_session_has_no_loader_capability(tmp_path: Path):
+    session = AuthenticSiglip2Session(
+        profile=_siglip2_profile(), runtime_identity="test", model=None,
+        processor=None, device="cpu", model_root=tmp_path,
+    )
+    assert session.authentic is True
+    assert session.is_loader_issued is False

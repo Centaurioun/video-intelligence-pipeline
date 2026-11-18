@@ -14,7 +14,7 @@ This module provides two boundaries:
 """
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable, Protocol, Sequence, runtime_checkable
 
@@ -305,10 +305,12 @@ def build_authentic_siglip2_base_profile(
     model_root: Path | str = PINNED_SIGLIP2_BASE_ROOT,
     *,
     device_backend: str = "pytorch-cpu",
-    precision_policy_id: str = "siglip2-fp16-compute-fp32-output",
+    precision_policy_id: str = "siglip2-fp32-compute-fp32-output",
     precision_policy_version: int = 1,
 ) -> ModelProfile:
     """Build a validated ModelProfile bound to the authentic SigLIP2 Base local files."""
+    if precision_policy_id != "siglip2-fp32-compute-fp32-output":
+        raise ValueError("SIGLIP2_PRECISION_POLICY_UNSUPPORTED")
     root = Path(model_root)
     weights = root / "model.safetensors"
     if not weights.is_file():
@@ -353,6 +355,34 @@ def build_authentic_siglip2_base_profile(
 
 
 
+_AUTHENTIC_SESSION_CAPABILITY = object()
+
+
+def is_loader_issued_authentic_session(session: object) -> bool:
+    return (
+        type(session) is AuthenticSiglip2Session
+        and session._loader_capability is _AUTHENTIC_SESSION_CAPABILITY
+    )
+
+
+def authentic_session_matches_space(session: object, space: object) -> bool:
+    if not is_loader_issued_authentic_session(session):
+        return False
+    profile = session.profile
+    bindings = (
+        ("model_identity", profile.model_id),
+        ("frozen_revision", profile.frozen_revision),
+        ("weights_sha256", profile.weights_sha256),
+        ("processor_digest", profile.processor_digest),
+        ("image_preprocessing_digest", profile.image_preprocessing_digest),
+        ("text_preprocessing_contract", profile.text_preprocessing_contract),
+        ("embedding_dim", profile.embedding_dim),
+        ("dtype", profile.output_dtype),
+        ("normalization", profile.normalization),
+    )
+    return all(getattr(space, name, None) == value for name, value in bindings)
+
+
 @dataclass(frozen=True)
 class AuthenticSiglip2Session:
     """Authentic SigLIP2 Base native session loading local model assets."""
@@ -364,6 +394,11 @@ class AuthenticSiglip2Session:
     device: str
     model_root: Path
     dimension: int = 768
+    _loader_capability: object | None = field(default=None, repr=False, compare=False)
+
+    @property
+    def is_loader_issued(self) -> bool:
+        return self._loader_capability is _AUTHENTIC_SESSION_CAPABILITY
 
     @property
     def authentic(self) -> bool:
@@ -422,6 +457,9 @@ class AuthenticSiglip2Session:
 
         stacked = np.concatenate(rows, axis=0) if rows else np.zeros((0, self.dimension), np.float32)
         return self._validate_image_rows(stacked, len(materialized))
+
+    def embed_images(self, paths: Sequence[Path | str | Any]) -> np.ndarray:
+        return self.encode_image_paths(paths)
 
     def encode_texts(self, texts: Sequence[str]) -> np.ndarray:
         # Authentic lowercasing & trimming normalization
@@ -489,9 +527,12 @@ def open_authentic_siglip2_session(
         root, local_files_only=True, trust_remote_code=False
     )
     model = AutoModel.from_pretrained(
-        root, local_files_only=True, trust_remote_code=False
+        root, local_files_only=True, trust_remote_code=False,
+        use_safetensors=True, dtype=torch.float32,
     )
     model.to(torch.device(device)).eval()
+    if any(parameter.dtype != torch.float32 for parameter in model.parameters()):
+        raise ValueError("SIGLIP2_COMPUTE_DTYPE_UNSUPPORTED")
 
     runtime_identity = f"siglip2-base-native-authentic:{profile.frozen_revision}:{device}"
     return AuthenticSiglip2Session(
@@ -502,6 +543,7 @@ def open_authentic_siglip2_session(
         device=device,
         model_root=root,
         dimension=profile.embedding_dim,
+        _loader_capability=_AUTHENTIC_SESSION_CAPABILITY,
     )
 
 
@@ -514,6 +556,8 @@ def _validate_authentic_open_profile(
     validate_model_profile(profile)
     _validate_siglip2_base_profile(profile)
     _validate_profile_device(profile, device)
+    if profile.precision_policy_id != "siglip2-fp32-compute-fp32-output":
+        raise ValueError("SIGLIP2_PRECISION_POLICY_UNSUPPORTED")
     return profile
 
 

@@ -30,6 +30,7 @@ import os
 import shutil
 import traceback
 import uuid
+from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
@@ -48,11 +49,17 @@ from persistent_local_index.storage import (
     GenerationPaths,
     PersistedSample,
     WriterLock,
+    _V2_WRITE_PERMIT,
     append_source_segment,
     connect_db,
+    generation_paths,
     open_or_create_generation,
     reconcile_vector_tail,
 )
+from persistent_local_index.siglip2_native import (
+    authentic_session_matches_space, is_loader_issued_authentic_session,
+)
+from persistent_local_index.siglip2_native import AuthenticSiglip2Session
 
 #: Only these container extensions are discovered.  Never widen implicitly.
 ALLOWED_EXTENSIONS = (".mp4", ".mov", ".m4v", ".mkv")
@@ -223,8 +230,18 @@ def index_one_source(
     generation: GenerationPaths,
     spec: GenerationSpec,
     image_embedder: Callable[[Sequence[Path]], np.ndarray],
+    *,
+    _v2_write_permit: object | None = None,
 ) -> SourceIndexResult:
     """Index one source, or explain why it was skipped/reused/failed."""
+    if spec.schema_version == 2:
+        session = getattr(image_embedder, "__self__", None)
+        if (_v2_write_permit is not _V2_WRITE_PERMIT
+                or not is_loader_issued_authentic_session(session)
+                or getattr(image_embedder, "__func__", None) is not AuthenticSiglip2Session.embed_images):
+            raise ValueError("V2_SOURCE_WRITE_REQUIRES_CHECKED_SESSION_AND_GATE")
+        if not authentic_session_matches_space(session, spec.space):
+            raise ValueError("AUTHENTIC_SESSION_PROFILE_SPACE_MISMATCH")
     video = Path(video)
     display_path = str(video)
     source_sha256 = ""
@@ -238,9 +255,15 @@ def index_one_source(
         source_sha256 = observation.source_sha256
         snapshot = staging / "source.snapshot"
 
-        conn = connect_db(generation)
+        conn = connect_db(
+            generation,
+            _v2_write_permit=_V2_WRITE_PERMIT if spec.schema_version == 2 else None,
+        )
         try:
-            reconcile_vector_tail(generation, conn, row_width_bytes)
+            reconcile_vector_tail(
+                generation, conn, row_width_bytes,
+                _v2_write_permit=_V2_WRITE_PERMIT if spec.schema_version == 2 else None,
+            )
             existing = conn.execute(
                 "SELECT state, row_start, row_end, active FROM source_objects WHERE source_sha256=?",
                 (source_sha256,),
@@ -287,13 +310,19 @@ def index_one_source(
 
         vectors = np.asarray(image_embedder([f.image_path for f in frames]))
 
-        conn = connect_db(generation)
+        conn = connect_db(
+            generation,
+            _v2_write_permit=_V2_WRITE_PERMIT if spec.schema_version == 2 else None,
+        )
         try:
             # The external recheck is change detection only, not an atomic
             # binding between the locator and the SQLite commit.
             _check_locator_for_change_detection(observation, initial_fingerprint)
             _mark_in_progress(conn, snapshot, source_sha256, stream)
-            reconcile_vector_tail(generation, conn, row_width_bytes)
+            reconcile_vector_tail(
+                generation, conn, row_width_bytes,
+                _v2_write_permit=_V2_WRITE_PERMIT if spec.schema_version == 2 else None,
+            )
             row_start, row_end = append_source_segment(
                 generation,
                 conn,
@@ -303,6 +332,7 @@ def index_one_source(
                 normalized_vectors=vectors,
                 expected_dim=spec.space.embedding_dim,
                 stream_index=stream.stream_index,
+                _v2_write_permit=_V2_WRITE_PERMIT if spec.schema_version == 2 else None,
             )
             with conn:
                 _upsert_location(conn, observation)
@@ -361,6 +391,8 @@ def remove_source_location(
     convention. Location and last-reference lifecycle changes commit together
     under the generation's existing single-writer lock.
     """
+    if spec.schema_version == 2:
+        raise ValueError("V2_SOURCE_REMOVAL_REQUIRES_ATTESTED_APPEND")
     source_path = Path(source_path)
     generation = open_or_create_generation(index_root, spec)
     with WriterLock(generation.lock):
@@ -500,21 +532,72 @@ def index_inputs(
     input_path: Path,
     index_root: Path,
     spec: GenerationSpec,
-    image_embedder: Callable[[Sequence[Path]], np.ndarray],
+    image_embedder: Callable[[Sequence[Path]], np.ndarray] | object,
+    *,
+    base_attestation_sha256: str | None = None,
+    execution_authorization_ref: str | None = None,
 ) -> IndexSummary:
     """Index every authorized input under ONE writer lock for the invocation."""
-    generation = open_or_create_generation(index_root, spec)
-    with WriterLock(generation.lock):
-        conn = connect_db(generation)
+    authentic_v2 = spec.schema_version == 2 and spec.provenance_contract_version == 1
+    session = image_embedder
+    if authentic_v2 and not is_loader_issued_authentic_session(session):
+        raise ValueError("AUTHENTIC_SESSION_NOT_LOADER_ISSUED")
+    if authentic_v2 and not authentic_session_matches_space(session, spec.space):
+        raise ValueError("AUTHENTIC_SESSION_PROFILE_SPACE_MISMATCH")
+    if authentic_v2 and not execution_authorization_ref:
+        raise ValueError("EXECUTION_AUTHORIZATION_REFERENCE_REQUIRED")
+    if authentic_v2:
+        image_embedder = session.embed_images
+    with _index_generation_lock(
+        Path(index_root), spec, session=session if authentic_v2 else None,
+        base_attestation_sha256=base_attestation_sha256,
+    ) as (generation, prior_attestation):
+        conn = connect_db(
+            generation,
+            _v2_write_permit=_V2_WRITE_PERMIT if spec.schema_version == 2 else None,
+        )
         try:
-            reconcile_vector_tail(generation, conn, _row_width_bytes(spec))
+            reconcile_vector_tail(
+                generation, conn, _row_width_bytes(spec),
+                _v2_write_permit=_V2_WRITE_PERMIT if spec.schema_version == 2 else None,
+            )
         finally:
             conn.close()
 
         results = tuple(
-            index_one_source(video, generation, spec, image_embedder)
+            index_one_source(
+                video, generation, spec, image_embedder,
+                _v2_write_permit=_V2_WRITE_PERMIT if authentic_v2 else None,
+            )
             for video in discover_inputs(input_path)
         )
+        if authentic_v2 and not any(result.disposition == "FAILED" for result in results):
+            conn = connect_db(
+                generation,
+                _v2_write_permit=_V2_WRITE_PERMIT if spec.schema_version == 2 else None,
+            )
+            try:
+                busy, frames, checkpointed = conn.execute(
+                    "PRAGMA wal_checkpoint(TRUNCATE)"
+                ).fetchone()
+                if busy or (frames >= 0 and checkpointed != frames):
+                    raise ValueError("PROVENANCE_SQLITE_CHECKPOINT_INCOMPLETE")
+            finally:
+                conn.close()
+            from persistent_local_index.generation_provenance import finalize_generation_receipt
+            from persistent_local_index.generation_provenance import artifact_set
+            unchanged = bool(prior_attestation) and (
+                prior_attestation.receipt.get("artifacts") == artifact_set(generation, spec)[0]
+            )
+            if not unchanged:
+                finalize_generation_receipt(
+                    generation, spec, session=session,
+                    revision=(int(prior_attestation.receipt.get("artifact_revision", 0)) + 1
+                              if prior_attestation else 1),
+                    base_receipt_sha256=(prior_attestation.receipt_sha256 if prior_attestation else None),
+                    base_attestation_sha256=base_attestation_sha256,
+                    execution_authorization_ref=execution_authorization_ref,
+                )
 
     return IndexSummary(
         generation_id=spec.generation_id,
@@ -524,3 +607,92 @@ def index_inputs(
         failed=sum(1 for r in results if r.disposition == "FAILED"),
         results=results,
     )
+
+
+@contextmanager
+def _index_generation_lock(
+    index_root: Path, spec: GenerationSpec, *, session: object | None,
+    base_attestation_sha256: str | None,
+):
+    """Acquire v2 trust and writer locks before write-open; v1 keeps its old path."""
+    trusted_v2 = spec.schema_version == 2 and spec.provenance_contract_version == 1
+    if not trusted_v2:
+        target = index_root / "generations" / spec.generation_id
+        if target.exists():
+            generation = _open_generation_after_checks(index_root, spec)
+            with WriterLock(generation.lock):
+                yield generation, None
+            return
+
+    target = index_root / "generations" / spec.generation_id
+    if target.exists():
+        if not (target / "manifest.json").is_file():
+            raise ValueError("UNVERIFIED_GENERATION_FOR_RESUME")
+        if not base_attestation_sha256:
+            raise ValueError("BASE_ATTESTATION_REQUIRED")
+        generations = target.parent
+        root_lock = WriterLock.existing_exclusive(generations / ".creation.lock")
+        root_lock.__enter__()
+        generation = generation_paths(target)
+        lock = WriterLock.existing_exclusive(generation.lock)
+        lock_acquired = False
+        try:
+            from persistent_local_index.storage import _reject_sibling_generation_with_other_space
+            _reject_sibling_generation_with_other_space(generations, spec)
+            lock.__enter__()
+            lock_acquired = True
+            from persistent_local_index.generation_provenance import verify_generation_attestation
+            verified = verify_generation_attestation(generation, base_attestation_sha256)
+            opened = _open_generation_after_checks(index_root, spec)
+            yield opened, verified
+        finally:
+            if lock_acquired:
+                lock.__exit__(None, None, None)
+            root_lock.__exit__(None, None, None)
+        return
+
+    from persistent_local_index.storage import _reject_sibling_generation_with_other_space
+    generations = index_root / "generations"
+    _reject_sibling_generation_with_other_space(generations, spec)
+    generations.mkdir(parents=True, exist_ok=True)
+    root_lock = WriterLock.blocking_exclusive(generations / ".creation.lock")
+    root_lock.__enter__()
+    target_lock = None
+    try:
+        if target.exists():
+            if trusted_v2 and not (target / "manifest.json").is_file():
+                raise ValueError("UNVERIFIED_GENERATION_FOR_RESUME")
+            if trusted_v2 and not base_attestation_sha256:
+                raise ValueError("BASE_ATTESTATION_REQUIRED")
+            generation = generation_paths(target)
+            target_lock = (
+                WriterLock.existing_exclusive(generation.lock)
+                if trusted_v2 else WriterLock.blocking_exclusive(generation.lock)
+            )
+            target_lock.__enter__()
+        else:
+            generation = _open_generation_after_checks(index_root, spec)
+            target_lock = WriterLock.blocking_exclusive(generation.lock)
+            target_lock.__enter__()
+    finally:
+        root_lock.__exit__(None, None, None)
+    verified = None
+    try:
+        if trusted_v2 and target.exists() and base_attestation_sha256:
+            from persistent_local_index.generation_provenance import verify_generation_attestation
+            verified = verify_generation_attestation(generation, base_attestation_sha256)
+            generation = _open_generation_after_checks(index_root, spec)
+        yield generation, verified
+    finally:
+        if target_lock is not None:
+            target_lock.__exit__(None, None, None)
+
+
+def _open_generation_after_checks(index_root: Path, spec: GenerationSpec) -> GenerationPaths:
+    if spec.schema_version == 2:
+        if spec.provenance_contract_version != 1:
+            raise ValueError("SCHEMA_V2_REQUIRES_PROVENANCE_CONTRACT_V1")
+        return open_or_create_generation(
+            index_root, spec, _v2_write_permit=_V2_WRITE_PERMIT
+        )
+    return open_or_create_generation(index_root, spec)

@@ -32,6 +32,8 @@ from persistent_local_index.search import (
     query_generation,
 )
 from persistent_local_index.storage import (
+    WriterLock,
+    _V2_WRITE_PERMIT,
     connect_db,
     open_or_create_generation,
     read_committed_counts,
@@ -519,3 +521,136 @@ def test_query_returns_provenance_for_every_hit(tmp_path: Path):
         assert isinstance(hit.pts, int)
         assert hit.timestamp_human
         assert hit.rank >= 1
+
+
+def test_v2_attestation_failure_precedes_deferred_text_embedder(tmp_path: Path):
+    base = make_spec()
+    spec = build_generation_spec(
+        base.space, sampling_interval_seconds=base.sampling_interval_seconds,
+        schema_version=2, provenance_contract_version=1,
+    )
+    index_root = tmp_path / "index"
+    generation = open_or_create_generation(index_root, spec, _v2_write_permit=_V2_WRITE_PERMIT)
+    (index_root / "generations" / ".creation.lock").touch()
+    called = []
+
+    def factory():
+        called.append("factory")
+        return make_text_embedder()
+
+    def reject(_paths, _digest):
+        raise ValueError("ATTESTATION_REJECTED")
+
+    with pytest.raises(ValueError, match="ATTESTATION_REJECTED"):
+        search._query_generation_with_verifier(
+            index_root, spec, ["test"], factory, top_k=1,
+            expected_attestation_sha256="a" * 64,
+            attestation_verifier=reject,
+        )
+    assert called == []
+    assert generation.lock.is_file()
+
+
+def test_v2_test_only_approved_decision_exercises_deferred_query_path(tmp_path: Path):
+    base = make_spec()
+    spec = build_generation_spec(
+        base.space, sampling_interval_seconds=base.sampling_interval_seconds,
+        schema_version=2, provenance_contract_version=1,
+    )
+    index_root = tmp_path / "index"
+    open_or_create_generation(index_root, spec, _v2_write_permit=_V2_WRITE_PERMIT)
+    (index_root / "generations" / ".creation.lock").touch()
+    events = []
+
+    def test_approval(_paths, digest):
+        events.append(("approved-test-sentinel", digest))
+        return object()
+
+    def factory():
+        events.append(("embedder-factory", None))
+        return make_text_embedder()
+
+    result = search._query_generation_with_verifier(
+        index_root, spec, ["test"], factory, top_k=1,
+        expected_attestation_sha256="b" * 64,
+        attestation_verifier=test_approval,
+    )
+    assert list(result) == ["test"]
+    assert [event[0] for event in events] == ["approved-test-sentinel", "embedder-factory"]
+
+
+def test_v2_query_keeps_shared_generation_lock_until_results_complete(tmp_path: Path):
+    import threading
+    import time
+
+    base = make_spec()
+    spec = build_generation_spec(base.space, schema_version=2, provenance_contract_version=1)
+    index_root = tmp_path / "index"
+    generation = open_or_create_generation(index_root, spec, _v2_write_permit=_V2_WRITE_PERMIT)
+    (index_root / "generations" / ".creation.lock").touch()
+    embedder_started = threading.Event()
+    release_embedder = threading.Event()
+    writer_entered = threading.Event()
+
+    def approved(_paths, _digest):
+        return object()
+
+    def factory():
+        embedder_started.set()
+        release_embedder.wait(timeout=2)
+        return make_text_embedder()
+
+    def query():
+        search._query_generation_with_verifier(
+            index_root, spec, ["test"], factory, top_k=1,
+            expected_attestation_sha256="c" * 64,
+            attestation_verifier=approved,
+        )
+
+    def writer():
+        with WriterLock.existing_exclusive(generation.lock):
+            writer_entered.set()
+
+    query_thread = threading.Thread(target=query)
+    query_thread.start()
+    assert embedder_started.wait(timeout=2)
+    writer_thread = threading.Thread(target=writer)
+    writer_thread.start()
+    time.sleep(0.05)
+    assert not writer_entered.is_set()
+    release_embedder.set()
+    query_thread.join(timeout=2)
+    writer_thread.join(timeout=2)
+    assert writer_entered.is_set()
+
+
+def test_production_verifier_rejects_synthetic_attestation_before_embedder(tmp_path: Path):
+    import hashlib
+    from persistent_local_index.model_space import canonical_json
+
+    base = make_spec()
+    spec = build_generation_spec(base.space, schema_version=2, provenance_contract_version=1)
+    index_root = tmp_path / "index"
+    generation = open_or_create_generation(
+        index_root, spec, _v2_write_permit=_V2_WRITE_PERMIT
+    )
+    (index_root / "generations" / ".creation.lock").touch()
+    fake = {"synthetic_fixture": True}
+    raw = canonical_json(fake).encode("utf-8")
+    digest = hashlib.sha256(raw).hexdigest()
+    attestation = generation.root / "provenance" / "attestations" / f"{digest}.json"
+    attestation.parent.mkdir(parents=True)
+    attestation.write_bytes(raw)
+    called = []
+
+    def factory():
+        called.append(True)
+        return make_text_embedder()
+
+    with pytest.raises(ValueError, match="ATTESTATION_SHAPE_INVALID"):
+        query_generation(
+            index_root, spec, ["test"], factory, top_k=1,
+            expected_attestation_sha256=digest,
+        )
+    assert called == []
+    assert not (generation.root / "provenance" / "receipts").exists()

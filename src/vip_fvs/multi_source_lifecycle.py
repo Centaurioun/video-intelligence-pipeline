@@ -184,7 +184,7 @@ def reconcile_multi_source_index(
 ) -> MultiSourceReconciliationResult:
     """Bind reconciliation to the accepted H3-C02 and H3-B02 APIs."""
     from persistent_local_index.indexer import remove_source_location
-    from .multi_source_index import index_multi_source_manifest
+    from .multi_source_index import _bind_completed_manifest, index_multi_source_manifest
     from .source_adapter import MultiSourceManifest
 
     opted_in = synthetic_attestations is not None or synthetic_authorizations is not None
@@ -226,19 +226,28 @@ def reconcile_multi_source_index(
         outcome = index_multi_source_manifest(
             one, index_root=Path(index_root), engine=engine,
             semantic_space=semantic_space, image_embedder=image_embedder,
-            authorize_source=authorize_source,
+            authorize_source=authorize_source, _defer_manifest_binding=True,
         )
         if len(outcome.results) != 1:
             raise ValueError("ENGINE_RESULT_CARDINALITY_MISMATCH")
         return outcome.results[0]
 
-    return reconcile_multi_source_manifests(
+    result = reconcile_multi_source_manifests(
         previous, current,
         index_entry=index_entry,
         remove_location=lambda locator: remove_source_location(Path(index_root), spec, Path(locator)),
         generation_id=spec.generation_id,
         space_id=spec.space_id,
     )
+    if not result.deferred_removals and all(
+        item.disposition in {
+            "INDEXED", "SKIPPED_UNCHANGED", "REUSED_DUPLICATE",
+            "UNCHANGED", "REMOVED", "ALREADY_ABSENT",
+        }
+        for item in result.dispositions
+    ):
+        _bind_completed_manifest(current, index_root, spec.generation_id, spec.space_id)
+    return result
 
 
 __all__ = [

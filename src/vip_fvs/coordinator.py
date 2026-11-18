@@ -328,6 +328,7 @@ def query_local_index(
         "runtime": _runtime_provenance(checked),
     }
 
+
 def _write_json(path: Path, value: Any) -> str:
     path.parent.mkdir(parents=True, exist_ok=True)
     payload = json.dumps(value, sort_keys=True, indent=2, default=str) + "\n"
@@ -795,4 +796,5 @@ def run_vertical_slice(source: str | Path, query: str, index_root: str | Path, *
     return dict(result)
 
 __all__ = ["CoordinatorConfig", "CoordinatorNotConfigured", "FunctionalVerticalSliceServices", "SyntheticVerticalSliceServices", "STAGE_ORDER",
-           "VerticalSliceServices", "configure_services", "run_vertical_slice"]
+           "VerticalSliceServices", "configure_services", "run_vertical_slice", "index_local_source",
+           "query_local_index"]

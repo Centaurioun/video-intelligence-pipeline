@@ -47,9 +47,10 @@ def _generation(tmp_path: Path, *, revision="revision-1", expected_revision=None
     db = sqlite3.connect(root / "index.sqlite")
     db.row_factory = sqlite3.Row
     db.executescript(SCHEMA_SQL)
-    db.execute("INSERT INTO generation_state VALUES (1, ?, ?, ?, ?, ?, ?, 2, 16)",
+    db.execute("INSERT INTO generation_state (singleton, generation_id, schema_version, space_id, sampling_policy_id, sampling_policy_version, sampling_interval_seconds, committed_row_count, committed_vector_bytes, provenance_contract_version) VALUES (1, ?, ?, ?, ?, ?, ?, 2, 16, ?)",
                (spec.generation_id, spec.schema_version, spec.space_id, spec.sampling_policy_id,
-                spec.sampling_policy_version, spec.sampling_interval_seconds))
+                spec.sampling_policy_version, spec.sampling_interval_seconds,
+                spec.provenance_contract_version))
     stream = 1 if wrong_stream else 2
     db.execute("INSERT INTO source_objects VALUES (?, ?, ?, ?, 'codec', 10, 10, 1, 90000, NULL, 'COMPLETE', 0, 2, 'now', 1)",
                (digest, indexed_revision, source.stat().st_size, stream))

@@ -1,0 +1,42 @@
+{
+  "goal_id": "VIP/PRODUCT-DELIVERY/01",
+  "lane_id": "P00-H0",
+  "status": "COMPLETE",
+  "base_sha": "c40a9336b86b70330fcda317155daa8f6b94dc4a",
+  "candidate_base_sha": "eb77ea9074ee228eed9d411189594db152a25b18",
+  "execution_branch": "codex/vip-product-delivery-01",
+  "observations": {
+    "origin_main_sha": "c40a9336b86b70330fcda317155daa8f6b94dc4a",
+    "local_main_sha": "c40a9336b86b70330fcda317155daa8f6b94dc4a",
+    "pr291": {"head_sha": "ef3a4eb1b7f2763fcfa319332d1a44b4ed540412", "base": "main", "head_in_candidate_base": true},
+    "pr293": {"head_sha": "eb77ea9074ee228eed9d411189594db152a25b18", "base_branch": "codex/vip-a02-synthetic-evidence-20261117", "base_sha": "ef3a4eb1b7f2763fcfa319332d1a44b4ed540412", "main_in_candidate_base": true},
+    "pr297": {"head_sha": "2737115975ff3690f067fba1603ea73d95aa3e1f", "state": "OPEN_DRAFT", "independent_of_product_stack": true},
+    "historical_alpha": {"accepted_sha": "addb7aa78ceb0a20582af286ef8824ca6022b20a", "branch_head_sha": "e9f793c97dd8cfb3a82587624441e5d4aba57ae1", "accepted_sha_is_ancestor": true, "modified": false},
+    "contracts_read": [
+      "docs/INDEX.md",
+      "docs/architecture/MAIN_AGENT_SYNC_PROTOCOL.md",
+      "docs/architecture/SUBAGENT_LANE_PROTOCOL.md",
+      "docs/architecture/THROUGHPUT_FIRST_DEVELOPMENT_PROTOCOL.md",
+      "docs/architecture/CANONICAL_CONTRACTS.md",
+      "docs/architecture/ASTRA_DECISION_REGISTER.md",
+      "docs/architecture/GATE_0_EXPERIMENT_CONTRACT.md",
+      "docs/decisions/ADR-0003-development-source-authorization-enforcement-removed.md"
+    ],
+    "baseline": {
+      "command": "PYTHONPATH=src:experiments ../../.venv/bin/python -m pytest tests/vip_fvs/integration/test_siglip2_product_query.py tests/vip_fvs/integration/test_product_index_query.py tests/vip_fvs/integration/test_local_semantic_synthetic.py",
+      "result": "PASS",
+      "collected": 37,
+      "passed": 37,
+      "failed": 0,
+      "skipped": 0
+    },
+    "hosted_checks": {
+      "pr291": "synthetic suites observed SUCCESS; canonical-history job SKIPPED; CodeScene check FAILURE",
+      "pr293": "CodeScene check FAILURE observed; prior developer-reported 348 pass/10 skip not rerun here",
+      "pr297": "CodeScene check FAILURE observed; not a dependency of this product Goal"
+    },
+    "boundary": "No actual/protected media, model weights, real index, provider, or cloud operation was used."
+  },
+  "next": ["P01", "P02", "P05-draft"],
+  "notes": ["Initial default Python lacked pytest; reused the existing repository virtual environment and explicit source paths without installing packages."]
+}

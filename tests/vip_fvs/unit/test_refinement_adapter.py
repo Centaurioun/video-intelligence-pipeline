@@ -39,11 +39,19 @@ def _fake_gate3(monkeypatch, *, binding=True):
                 "start_ticks": requested[0], "end_ticks": requested[1]}
     refinement.refine = refine
     refinement.is_binding_eligible = lambda record: binding
+    stream_identity = types.ModuleType("gate3.stream_identity")
+    class StreamIdentityUnproven(ValueError):
+        reason = "test fixture does not exercise stream identity"
+    stream_identity.StreamIdentityUnproven = StreamIdentityUnproven
+    stream_identity_gate = types.ModuleType("vip_fvs.stream_identity_gate")
+    stream_identity_gate.require_bound_stream_identity = lambda **kwargs: None
     gate3 = types.ModuleType("gate3")
     for name, module in (("container", container), ("ingress", ingress),
-                         ("pts", pts), ("rational", rational), ("refinement", refinement)):
+                         ("pts", pts), ("rational", rational), ("refinement", refinement),
+                         ("stream_identity", stream_identity)):
         setattr(gate3, name, module)
         monkeypatch.setitem(sys.modules, "gate3." + name, module)
+    monkeypatch.setitem(sys.modules, "vip_fvs.stream_identity_gate", stream_identity_gate)
     monkeypatch.setitem(sys.modules, "gate3", gate3)
     return calls
 
@@ -93,3 +101,16 @@ def test_nonuniform_pts_are_used_verbatim_never_nominal_fps(tmp_path, monkeypatc
     )
     assert calls["table"].ticks == (0, 779, 2048, 3072)
     assert calls["requested"] != (19, 51)
+
+
+def test_requested_interval_is_independent_of_retrieval_point(tmp_path, monkeypatch):
+    calls = _fake_gate3(monkeypatch)
+    source = tmp_path / "source.mp4"
+    source.write_bytes(b"generated-source")
+    digest = hashlib.sha256(source.read_bytes()).hexdigest()
+    hit = _hit(source, digest)
+    result = refine_retrieval_candidate(hit, source_revision_id="rev-independent",
+        requested_pts=(2048, 3072), stream_index=0, attempt_id="request-independent")
+    assert hit["pts"] == result.candidate["original_claim"]["pts"] == 779
+    assert calls["requested"] == (2048, 3072)
+    assert result.measured_refinement["start_ticks"] == 2048

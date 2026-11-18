@@ -285,6 +285,61 @@ def test_filter_timebase_missing_or_inconsistent_refuses(monkeypatch, tmp_path: 
         sample_one_pass(tmp_path / "fixture.mp4", 1, tmp_path / "stage")
 
 
+@pytest.mark.parametrize(("frame_timing", "code"), [
+    ("pts_time:0", "SAMPLE_PTS_NOT_OBSERVED"),
+    ("pts: N/A pts_time:0", "INVALID_PTS"),
+    ("pts: 1.5 pts_time:0.0015", "INVALID_PTS"),
+    ("pts: -1 pts_time:0", "INVALID_PTS"),
+    ("pts: 2 pts_time:0.001", "SAMPLE_PTS_ROUNDTRIP_FAILED"),
+])
+def test_sampler_refuses_missing_invalid_or_inconsistent_pts(
+    monkeypatch, tmp_path: Path, frame_timing: str, code: str,
+) -> None:
+    from types import SimpleNamespace
+
+    def run(cmd, **kwargs):
+        if cmd[0] == "ffprobe":
+            return SimpleNamespace(stdout=json.dumps({"streams": [{
+                "index": 0, "codec_type": "video", "time_base": "1/1000",
+            }]}))
+        stage = tmp_path / "stage"
+        stage.mkdir(exist_ok=True)
+        (stage / "s_000001.png").write_bytes(b"generated fixture pixels")
+        return SimpleNamespace(
+            stdout="", stderr=(
+                "[Parsed_showinfo_1] config in time_base: 1/1000\n"
+                f"[Parsed_showinfo_1] n: 0 {frame_timing}\n"
+            ), returncode=0,
+        )
+
+    monkeypatch.setattr(subprocess, "run", run)
+    with pytest.raises(ValueError, match=code):
+        sample_one_pass(tmp_path / "generated-fixture.mp4", 1, tmp_path / "stage")
+
+
+def test_sampler_refuses_duplicate_pts_for_distinct_decoded_frames(monkeypatch, tmp_path: Path) -> None:
+    from types import SimpleNamespace
+
+    def run(cmd, **kwargs):
+        if cmd[0] == "ffprobe":
+            return SimpleNamespace(stdout=json.dumps({"streams": [{
+                "index": 0, "codec_type": "video", "time_base": "1/1000",
+            }]}), stderr="", returncode=0)
+        stage = tmp_path / "stage"
+        stage.mkdir(exist_ok=True)
+        (stage / "s_000001.png").write_bytes(b"generated frame one")
+        (stage / "s_000002.png").write_bytes(b"generated frame two")
+        return SimpleNamespace(stdout="", stderr=(
+            "[Parsed_showinfo_1] config in time_base: 1/1000, frame_rate: 25/1\n"
+            "[Parsed_showinfo_1] n: 0 pts: 0 pts_time:0\n"
+            "[Parsed_showinfo_1] n: 1 pts: 0 pts_time:0\n"
+        ), returncode=0)
+
+    monkeypatch.setattr(subprocess, "run", run)
+    with pytest.raises(ValueError, match="DUPLICATE_PTS"):
+        sample_one_pass(tmp_path / "generated-fixture.mp4", 1, tmp_path / "stage")
+
+
 def test_nonuniform_vfr_pts_never_uses_nominal_fps(monkeypatch, tmp_path: Path):
     from types import SimpleNamespace
     pts_times = ("0", "0.04", "0.12")

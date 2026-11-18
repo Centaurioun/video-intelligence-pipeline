@@ -1520,10 +1520,11 @@ def _index_local_product(args: Any, runtime: Any, owner_authorization: Any, engi
 def _query_local_product(args: Any, runtime: Any, envelope: Any, engine: Any) -> Mapping[str, Any]:
     from . import coordinator
 
-    return coordinator.query_local_index(
+    result = coordinator.query_local_index(
         Path(args.index_root), envelope.text, runtime=runtime,
         semantic_space=runtime.semantic_space, engine=engine, top_k=args.top_k,
     )
+    return {**result, "hits": [{**hit, "location_kind": "POINT"} for hit in result["hits"]]}
 
 
 def _query_multi_product(args: Any, runtime: Any, envelope: Any, engine: Any) -> Mapping[str, Any]:

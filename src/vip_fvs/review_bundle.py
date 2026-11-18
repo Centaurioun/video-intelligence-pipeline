@@ -22,7 +22,8 @@ RECORD_TYPE = "vip_fvs.review_bundle"
 V1_SCHEMA_VERSION = "vip_fvs.review_bundle.v1"
 V2_SCHEMA_VERSION = "vip_fvs.review_bundle.v2"
 V3_SCHEMA_VERSION = "vip_fvs.review_bundle.v3"
-SCHEMA_VERSION = V3_SCHEMA_VERSION
+V4_SCHEMA_VERSION = "vip_fvs.review_bundle.v4"
+SCHEMA_VERSION = V4_SCHEMA_VERSION
 _RECORD_FIELDS = {"record_id", "record_type", "record_schema_version", "record_digest", "payload"}
 _DIGEST = lambda value: hashlib.sha256(value).hexdigest()
 _HEX_DIGEST = re.compile(r"^[0-9a-f]{64}$")
@@ -107,6 +108,8 @@ def _require_keys(value: Mapping[str, Any], required: set[str], name: str) -> No
 def _validate_payload(payload: Mapping[str, Any], *, version: str = V1_SCHEMA_VERSION) -> None:
     keys = {"bundle_id", "run_id", "created_at", "review_status", "source", "authorization",
             "query", "generation", "candidate", "refinement", "presentation", "dependency_digest", "decision"}
+    if version == V4_SCHEMA_VERSION:
+        keys.add("candidate_provenance")
     _require_keys(payload, keys, "payload")
     if payload["review_status"] != "AWAITING_EDITORIAL_DECISION" or payload["decision"] is not None:
         raise ValueError("ReviewBundle must await an editorial decision and have null decision")
@@ -130,18 +133,20 @@ def _validate_payload(payload: Mapping[str, Any], *, version: str = V1_SCHEMA_VE
         "refinement": {"refinement_id", "status", "source_revision_id", "selected_stream_index", "source_pts_interval", "timebase", "attempt_id", "evidence_artifact_ref", "evidence_digest", "evidence_class"},
         "presentation": {"display_only", "start_seconds", "end_seconds"},
     }
-    if version in {V2_SCHEMA_VERSION, V3_SCHEMA_VERSION}:
+    if version in {V2_SCHEMA_VERSION, V3_SCHEMA_VERSION, V4_SCHEMA_VERSION}:
         expected["refinement"] = expected["refinement"] | {"request_identity"}
-    if version == V3_SCHEMA_VERSION:
+    if version == V3_SCHEMA_VERSION or (version == V4_SCHEMA_VERSION and "snapshot" in payload["source"]):
         expected["source"] = expected["source"] | {"source_locator", "snapshot"}
-    elif version not in {V1_SCHEMA_VERSION, V2_SCHEMA_VERSION, V3_SCHEMA_VERSION}:
+    elif version == V4_SCHEMA_VERSION and ("snapshot" in payload["source"] or "source_locator" in payload["source"]):
+        raise ValueError("v4 source snapshot identity must be complete")
+    elif version not in {V1_SCHEMA_VERSION, V2_SCHEMA_VERSION, V3_SCHEMA_VERSION, V4_SCHEMA_VERSION}:
         raise ValueError("unsupported ReviewBundle schema version")
     for name, required in expected.items():
         _require_keys(payload[name], required, name)
     source = payload["source"]
     _id(source["source_revision_id"], "source.source_revision_id")
     _digest(source["source_sha256"], "source.source_sha256")
-    if version == V3_SCHEMA_VERSION:
+    if version == V3_SCHEMA_VERSION or (version == V4_SCHEMA_VERSION and "snapshot" in source):
         _id(source["source_locator"], "source.source_locator")
         from .source_snapshot import verify_snapshot_evidence
         verify_snapshot_evidence(source["snapshot"])
@@ -178,7 +183,39 @@ def _validate_payload(payload: Mapping[str, Any], *, version: str = V1_SCHEMA_VE
     _integer(candidate["rank"], "candidate.rank", minimum=1)
     _number(candidate["score"], "candidate.score")
     _digest(candidate["assertion_digest"], "candidate.assertion_digest")
-    _interval(candidate["semantic_interval"], "candidate.semantic_interval", pts=False)
+    if version == V4_SCHEMA_VERSION:
+        if candidate["semantic_interval"] is not None:
+            raise ValueError("v4 POINT candidate semantic_interval must be null")
+        provenance = _object(payload["candidate_provenance"], "candidate_provenance")
+        _require_keys(provenance, {"schema_id", "location_kind", "location", "candidate_assertion_ref", "candidate_digest",
+                                   "source_revision_id", "source_sha256", "stream_index", "query_digest", "generation_id",
+                                   "model_id", "index_generation_id", "evidence_class", "binding_eligible"}, "candidate_provenance")
+        if provenance["schema_id"] != "vip_fvs.candidate_provenance.point.v1" or provenance["location_kind"] != "POINT":
+            raise ValueError("candidate_provenance must identify the closed POINT schema")
+        location = _object(provenance["location"], "candidate_provenance.location")
+        _require_keys(location, {"domain", "pts", "timebase"}, "candidate_provenance.location")
+        if location["domain"] != "source_pts": raise ValueError("candidate point domain must be source_pts")
+        _integer(location["pts"], "candidate_provenance.location.pts")
+        point_timebase = _object(location["timebase"], "candidate_provenance.location.timebase")
+        _require_keys(point_timebase, {"numerator", "denominator"}, "candidate_provenance.location.timebase")
+        _integer(point_timebase["numerator"], "candidate point timebase numerator", minimum=1)
+        _integer(point_timebase["denominator"], "candidate point timebase denominator", minimum=1)
+        for name in ("schema_id", "candidate_assertion_ref", "source_revision_id", "generation_id", "model_id", "index_generation_id"):
+            _id(provenance[name], f"candidate_provenance.{name}")
+        for name in ("candidate_digest", "source_sha256", "query_digest"):
+            _digest(provenance[name], f"candidate_provenance.{name}")
+        _integer(provenance["stream_index"], "candidate_provenance.stream_index")
+        if (provenance["evidence_class"] != "MATCHED" or provenance["binding_eligible"] is not False):
+            raise ValueError("candidate provenance must remain non-binding MATCHED evidence")
+        if (provenance["candidate_assertion_ref"] != candidate["candidate_id"] or provenance["candidate_digest"] != candidate["assertion_digest"] or
+                provenance["source_revision_id"] != source["source_revision_id"] or provenance["source_sha256"] != source["source_sha256"] or
+                provenance["stream_index"] != source["selected_stream_index"] or provenance["query_digest"] != payload["query"]["digest"] or
+                provenance["generation_id"] != payload["generation"]["generation_id"] or provenance["model_id"] != payload["generation"]["model_identity"] or
+                provenance["index_generation_id"] != payload["generation"]["index_ref"] or
+                point_timebase != {"numerator": source["timebase"]["num"], "denominator": source["timebase"]["den"]}):
+            raise ValueError("candidate POINT provenance identity does not match bundle")
+    else:
+        _interval(candidate["semantic_interval"], "candidate.semantic_interval", pts=False)
 
     refinement = payload["refinement"]
     _id(refinement["refinement_id"], "refinement.refinement_id")
@@ -189,7 +226,7 @@ def _validate_payload(payload: Mapping[str, Any], *, version: str = V1_SCHEMA_VE
     _id(refinement["attempt_id"], "refinement.attempt_id")
     _id(refinement["evidence_artifact_ref"], "refinement.evidence_artifact_ref")
     _digest(refinement["evidence_digest"], "refinement.evidence_digest")
-    if version in {V2_SCHEMA_VERSION, V3_SCHEMA_VERSION}:
+    if version in {V2_SCHEMA_VERSION, V3_SCHEMA_VERSION, V4_SCHEMA_VERSION}:
         _validate_request_identity(refinement["request_identity"], payload)
 
     presentation = payload["presentation"]
@@ -288,6 +325,8 @@ def _dependency_projection(payload: Mapping[str, Any]) -> dict[str, Any]:
         projection["source"]["snapshot"] = copy.deepcopy(source["snapshot"])
     if "request_identity" in refinement:
         projection["refinement"]["request_identity"] = copy.deepcopy(refinement["request_identity"])
+    if "candidate_provenance" in payload:
+        projection["candidate_provenance"] = copy.deepcopy(payload["candidate_provenance"])
     return projection
 
 
@@ -295,7 +334,7 @@ def dependency_digest(payload: Mapping[str, Any]) -> str:
     """Return the digest of the load-bearing dependency projection."""
     if not isinstance(payload, Mapping):
         raise TypeError("payload must be an object")
-    inferred_version = V3_SCHEMA_VERSION if "snapshot" in payload.get("source", {}) else V2_SCHEMA_VERSION if "request_identity" in payload.get("refinement", {}) else V1_SCHEMA_VERSION
+    inferred_version = V4_SCHEMA_VERSION if "candidate_provenance" in payload else V3_SCHEMA_VERSION if "snapshot" in payload.get("source", {}) else V2_SCHEMA_VERSION if "request_identity" in payload.get("refinement", {}) else V1_SCHEMA_VERSION
     _validate_payload(payload, version=inferred_version)
     return _sha(_dependency_projection(payload))
 
@@ -311,7 +350,7 @@ def _validate_record_envelope(record: Mapping[str, Any]) -> None:
     if not isinstance(record, Mapping) or set(record) != _RECORD_FIELDS:
         raise ValueError("record envelope has exactly five fields")
     _id(record["record_id"], "record_id")
-    if record["record_type"] != RECORD_TYPE or record["record_schema_version"] not in {V1_SCHEMA_VERSION, V2_SCHEMA_VERSION, V3_SCHEMA_VERSION}:
+    if record["record_type"] != RECORD_TYPE or record["record_schema_version"] not in {V1_SCHEMA_VERSION, V2_SCHEMA_VERSION, V3_SCHEMA_VERSION, V4_SCHEMA_VERSION}:
         raise ValueError("unexpected ReviewBundle record type or schema version")
     _digest(record["record_digest"], "record_digest")
     if not isinstance(record["payload"], Mapping):
@@ -385,7 +424,7 @@ class ReviewBundle:
         if "request_identity" in value["refinement"] and value["refinement"]["request_identity"] != resolved_identity:
             raise ValueError("caller-supplied request identity does not match persisted artifact")
         value["refinement"]["request_identity"] = resolved_identity
-        version = V3_SCHEMA_VERSION if "snapshot" in value.get("source", {}) else V2_SCHEMA_VERSION
+        version = V4_SCHEMA_VERSION if "candidate_provenance" in value else V3_SCHEMA_VERSION if "snapshot" in value.get("source", {}) else V2_SCHEMA_VERSION
         _validate_payload(value, version=version)
         dependency = dependency_digest(value)
         if value["dependency_digest"] not in {dependency, "0" * 64}:
@@ -394,7 +433,7 @@ class ReviewBundle:
         record = {"record_id": bundle_id, "record_type": RECORD_TYPE,
                   "record_schema_version": version, "payload": value}
         digest = record_digest({**record, "record_digest": ""})
-        return cls(value, digest, version, version in {V2_SCHEMA_VERSION, V3_SCHEMA_VERSION})
+        return cls(value, digest, version, version in {V2_SCHEMA_VERSION, V3_SCHEMA_VERSION, V4_SCHEMA_VERSION})
 
     @classmethod
     def from_record(cls, record: Mapping[str, Any]) -> "ReviewBundle":
@@ -438,7 +477,7 @@ class ReviewBundle:
 def save_review_bundle(bundle: ReviewBundle, path: str | os.PathLike[str]) -> Path:
     if not isinstance(bundle, ReviewBundle):
         raise TypeError("bundle must be a ReviewBundle")
-    if bundle._version not in {V2_SCHEMA_VERSION, V3_SCHEMA_VERSION}:
+    if bundle._version not in {V2_SCHEMA_VERSION, V3_SCHEMA_VERSION, V4_SCHEMA_VERSION}:
         raise ValueError("historical v1 ReviewBundle is immutable and cannot be republished")
     identity = _resolve_artifact_identity(bundle.payload)
     if identity != bundle.payload["refinement"].get("request_identity"):
