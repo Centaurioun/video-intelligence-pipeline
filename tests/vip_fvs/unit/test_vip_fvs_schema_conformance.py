@@ -989,7 +989,7 @@ def test_production_rejects_unknown_version_markers(snapshot_evidence):
 
     bundle = _review_bundle_record(snapshot_evidence)
     unknown_bundle = copy.deepcopy(bundle)
-    unknown_bundle["record_schema_version"] = "vip_fvs.review_bundle.v4"
+    unknown_bundle["record_schema_version"] = "vip_fvs.review_bundle.v5"
     with pytest.raises(ValueError, match="unexpected ReviewBundle record type or schema version"):
         ReviewBundle.from_record(unknown_bundle)
 
