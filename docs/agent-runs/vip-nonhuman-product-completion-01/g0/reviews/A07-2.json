@@ -1,0 +1,67 @@
+{
+  "schema": "vip-nonhuman-product-completion.g0-review.v1",
+  "run_lane_id": "P10-A07-REVIEW-2",
+  "project_id": "1c15c3b9-5df2-46fb-9d3b-285b8c2189ee",
+  "review_branch": "review/vipnpc01-p10-a07-r2",
+  "candidate_sha": "47be9ad342c9eb8ba8341dac46ed24bb4c49253a",
+  "expected_base_sha": "3a56bb756289e3cb44d3e3b7e959b4c22ee64813",
+  "candidate_parent_sha": "40e181ec368fdba9bf0be964ce041e9621a6acb0",
+  "candidate_parent_is_expected_base": false,
+  "candidate_changed_paths_vs_parent": [
+    "tests/gate0/unit/test_evidence_constants.py"
+  ],
+  "disposition": "NEEDS_CHANGES",
+  "findings": [
+    {
+      "id": "A07-2-F01",
+      "severity": "P2",
+      "file": "tests/gate0/unit/test_evidence_constants.py",
+      "line": 126,
+      "title": "Successor declaration can shadow an approved plan declaration",
+      "evidence": "The test rejects duplicate names within the parsed successor declarations and within the plan declarations, but never rejects an intersection between those two source sets. expected_names is a set union; successor_by_name then selects the successor row, and the plan-declaration comparison explicitly skips names found in successor_by_name. A duplicate type name across the frozen Rev-18 plan and successor spec can therefore mask the plan declaration while the manifest remains unique.",
+      "impact": "The test may accept an ambiguous source contract and cannot establish declaration uniqueness across the combined sources.",
+      "recommended_fix": "Assert that successor_names and the frozen plan dataclass names are disjoint, unless the frozen contract explicitly specifies an amendment/replacement rule; if it does, encode and verify that rule directly."
+    },
+    {
+      "id": "A07-2-F02",
+      "severity": "P2",
+      "file": "tests/gate0/unit/test_evidence_constants.py",
+      "line": 128,
+      "title": "Successor manifest rows are only partially compared",
+      "evidence": "For successor dataclasses, the test compares frozen state and the ordered field names/types only. It does not compare the full row, including module, or require the row's exact key set. Changing or dropping the module value can pass this test even though the test docstring says it checks the complete plan-owned interface inventory.",
+      "impact": "A manifest entry can point a successor declaration at the wrong module and still pass the named acceptance test.",
+      "recommended_fix": "Derive the expected module/row shape from the frozen successor contract (or pin the complete expected successor rows independently) and compare the entire manifest row, including exact keys."
+    }
+  ],
+  "first_review_comparison": {
+    "evidence_available": "The first implementation commit 79d6c64981ebea1e4f4d53e9c7fc841f14373f44 is present in history; no first-review JSON/memo was found in this checkout.",
+    "observed_change": "That initial test compared only declaration names and added three hard-coded successor names. The candidate now pins successor plan/spec blob IDs, checks the successor plan's spec path reference, parses frozen successor dataclass declarations, and compares successor field names/types and frozen state.",
+    "assessment": "The changes address the initial implementation's missing successor declaration-shape comparison, but the two findings above remain."
+  },
+  "frozen_sources": {
+    "approved_rev18_plan_blob": "aad90adfedd616eee25b8302ce4f937130462bd6",
+    "successor_plan_blob": "5770a349b2b052e201d9c49b78092cb41bb38d39",
+    "successor_spec_blob": "d3d7a4611e375317e651049bceb345fe0d879744",
+    "blob_objects_present": true,
+    "identity_checks": "The test calls verify_approved_plan_identity for the checked-out canonical plan and reads the two successor Git blobs by their pinned object IDs with git cat-file. The pinned successor plan text is checked for the expected spec path."
+  },
+  "test_evidence": [
+    {
+      "command": "PYTHONPATH=.:src /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/pytest -q tests/gate0/unit/test_evidence_constants.py::test_plan_owned_interface_manifest_is_unique_and_complete tests/gate0/unit/test_evidence_boundary.py::test_successor_interface_manifest_matches_frozen_spec",
+      "outcome": "exit 0; 2 passed in 0.13s"
+    }
+  ],
+  "examined_scope": [
+    "candidate test tests/gate0/unit/test_evidence_constants.py",
+    "prior implementation commit 79d6c64981ebea1e4f4d53e9c7fc841f14373f44",
+    "H3-A07 frozen core",
+    "plan-contract parser and approved-plan identity helper in src/gate0/feasibility/macos_stage_b_evidence_constants.py",
+    "plan-owned manifest rows for the three successor dataclasses",
+    "exact plan/spec blobs pinned by the candidate test"
+  ],
+  "limitations": [
+    "No first-review memo was present in the checkout, so comparison is against the first implementation commit rather than a reviewer-authored finding record.",
+    "This is an independent code review and named-test run only; no Gate promotion or owner acceptance is claimed.",
+    "The candidate commit's parent is 40e181ec368fdba9bf0be964ce041e9621a6acb0, not the packet's expected base 3a56bb756289e3cb44d3e3b7e959b4c22ee64813. The reviewed commit's immediate diff contains only the expected test path; the broader base-to-candidate range also includes readiness.json from the parent commit."
+  ]
+}

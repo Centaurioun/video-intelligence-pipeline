@@ -72,13 +72,19 @@
       "evidence": "Existing implementation and adversarial tests were inspected by P10; the exact frozen A07 candidate run also passed the required broad tests/gate0/unit suite (957 passed), including the existing boundary/projection/seal suites."
     },
     "A07": {
-      "status": "CANDIDATE_AWAITING_FRESH_INDEPENDENT_REVIEW",
+      "status": "CANDIDATE_NEEDS_SECOND_BOUNDED_REPAIR",
       "candidate_commit": "47be9ad342c9eb8ba8341dac46ed24bb4c49253a",
       "candidate_parent": "40e181ec368fdba9bf0be964ce041e9621a6acb0",
       "report_commit": "cc24f59f11d37026350ba4acb3cea0bd502a360a",
       "evidence": "Repaired the inventory test to derive successor declarations from exact frozen spec/plan blobs and compare against the independent data-only manifest; named test 1 passed, focused suites 298 passed, broad tests/gate0/unit 957 passed on exact candidate.",
       "review": "First review NEEDS_CHANGES on prior candidate 79d6c64981ebea1e4f4d53e9c7fc841f14373f44. Fresh exact-candidate review of 47be9ad342c9eb8ba8341dac46ed24bb4c49253a is active in thread 01a1ec99-98e5-70a3-9a6a-fecbffa9ca59 on bound review branch review/vipnpc01-p10-a07-r2.",
-      "next": "Do not integrate the test candidate until the fresh reviewer records ACCEPT; then independently verify exact SHAs/path ownership and integrate candidate plus compact readiness evidence."
+      "next": "One fresh bounded repair generation must fix both P2 findings in the named test file, rerun named/focused/broad suites, then receive a fresh exact-candidate review.",
+      "review_disposition": "NEEDS_CHANGES",
+      "review_report": "docs/agent-runs/vip-nonhuman-product-completion-01/g0/reviews/A07-2.json",
+      "findings": [
+        "A07-2-F01: successor declarations must not shadow frozen Rev-18 plan declarations",
+        "A07-2-F02: compare complete successor manifest rows including exact keys and module"
+      ]
     },
     "B05-C05-D02": {
       "status": "PASS_VERIFIED_FOCUSED_GENERATED",
@@ -116,11 +122,12 @@
       "evidence": "59 thumbnails \u00d7 3 intents = 177 actual human judgments remain pending; no private pack accessed and no labels or approval inferred."
     },
     "P70": {
-      "status": "IN_PROGRESS_H0_INTEGRATION_AND_EXACT_HEAD_VERIFICATION",
+      "status": "IN_PROGRESS; P10_CANDIDATE_REJECTED_PENDING_SECOND_REPAIR",
       "evidence": "P20/P30/P40-audit/P50/P60 report-only handoffs are integrated on exclusive paths. P10 corrected candidate and report await fresh independent review and exact-base disposition. P40 v4 implementation is active on its exclusive branch after written spec and plan approvals.",
       "execution_head_at_update": "939068e55a228cd47087cd76ee445b78088dcb4b",
       "execution_remote": "not_created",
-      "next": "Integrate only accepted fresh candidates, finish source/secret/verifier checks, publish an authorized draft PR, and verify execution-branch remote synchronization."
+      "next": "Integrate only accepted fresh candidates, finish source/secret/verifier checks, publish an authorized draft PR, and verify execution-branch remote synchronization.",
+      "latest_review": "Fresh exact-candidate review of 47be9ad342c9eb8ba8341dac46ed24bb4c49253a returned NEEDS_CHANGES with two P2 findings; report integrated at g0/reviews/A07-2.json."
     }
   },
   "native_threads": {
