@@ -1,0 +1,108 @@
+{
+  "portfolio_id": "VIP/NONHUMAN-PRODUCT-COMPLETION/01",
+  "lane_id": "P20-PRODUCT-API",
+  "binding": {
+    "cwd": "/Users/yusuf/.codex/worktrees/88cd/video-intelligence-pipeline",
+    "git_root": "/Users/yusuf/.codex/worktrees/88cd/video-intelligence-pipeline",
+    "project_id": "1c15c3b9-5df2-46fb-9d3b-285b8c2189ee",
+    "project_path": "/Users/yusuf/Repos/video-intelligence-pipeline",
+    "branch": "codex/vipnpc01-p20-product-api",
+    "base_sha": "3a56bb756289e3cb44d3e3b7e959b4c22ee64813",
+    "head_sha": "3a56bb756289e3cb44d3e3b7e959b4c22ee64813",
+    "tree_sha": "401d3c765d81bbfcb8ddd28c86423af84b5e3717",
+    "clean_at_inspection": true
+  },
+  "audit_status": "FOCUSED_GENERATED_SYNTHETIC_TESTS_PASS",
+  "acceptance": {
+    "atlas_states": {
+      "H3-B05": "READY",
+      "H3-C05": "PLANNED",
+      "H3-D02": "PLANNED"
+    },
+    "pr_299": "Its repository ledger says draft/open/unmerged; PR body describes generated-only verification, but this lane did not rerun those suites or verify current hosted checks.",
+    "nonbinding_points": "Preserve candidate_type=POINT, evidence_class=MATCHED, binding_eligible=false; retrieved PTS/timebase is locator provenance, not edit authority."
+  },
+  "findings": [
+    {
+      "area": "B05 local CLI index/query",
+      "evidence": [
+        "src/vip_fvs/cli.py index-local/query-local routes",
+        "src/vip_fvs/coordinator.py index_local_source/query_local_index",
+        "tests/vip_fvs/integration/test_product_index_query.py"
+      ],
+      "result": "Code and dedicated test are present. This audit did not execute the generated index-persist-fresh-process search test, so runtime acceptance is NOT_OBSERVED."
+    },
+    {
+      "area": "C05 multi-source query",
+      "evidence": [
+        "src/vip_fvs/multi_source_retrieval.py::_bind_hit",
+        "tests/vip_fvs/integration/test_multi_source_retrieval.py::test_multi_source_query_returns_ranked_candidates_bound_to_exact_manifest_revision_and_digest",
+        "tests/vip_fvs/integration/test_multi_source_retrieval.py::test_hit_outside_manifest_or_path_digest_mismatch_refuses",
+        "tests/vip_fvs/integration/test_multi_source_retrieval.py::test_candidates_are_matched_nonbinding_and_preserve_pts_timebase_as_locator_only",
+        "tests/vip_fvs/integration/test_multi_source_cli.py::test_three_generated_videos_index_and_query_in_fresh_processes"
+      ],
+      "result": "Code binds each hit by exact locator plus source digest, preserves occurrence identity, returns MATCHED nonbinding POINT candidates, and the generated CLI journey asserts stale manifest identity refusal without source/index changes. Tests were inspected but not executed here."
+    },
+    {
+      "area": "D02 reference query modality",
+      "evidence": [
+        "src/vip_fvs/query_modality.py::QueryEnvelope",
+        "src/vip_fvs/retrieval_adapter.py::_query_texts",
+        "src/vip_fvs/cli.py::_query_envelope",
+        "tests/vip_fvs/unit/test_query_modality.py::test_reference_envelopes_require_opaque_identity_and_provenance_and_round_trip",
+        "tests/vip_fvs/unit/test_query_modality.py::test_unsupported_reference_execution_fails_before_embed_query_or_index_mutation"
+      ],
+      "result": "A safe typed envelope exists for IMAGE_REFERENCE and VIDEO_REFERENCE with opaque ID, provenance/source-revision refs, optional coarse interval, capability DECLARED, and availability NOT_AVAILABLE. Execution must remain explicitly UNSUPPORTED; adapter refusal is before embedding/query/index mutation and text fallback."
+    }
+  ],
+  "commands": [
+    {
+      "command": "initial pwd/git binding inspection",
+      "exit_code": 0,
+      "note": "Detected detached HEAD; correctly stopped before task inspection."
+    },
+    {
+      "command": "post-admin pwd/git binding inspection plus trail ask without query",
+      "exit_code": 1,
+      "note": "Binding matched; trail ask rejected missing required query."
+    },
+    {
+      "command": "trail ask with task query",
+      "exit_code": 0,
+      "note": "Returned two relevant learnings and symbol references."
+    },
+    {
+      "command": "PYTHONPATH=experiments:src:. .venv-gate0/bin/python -m pytest -q tests/vip_fvs/integration/test_multi_source_cli.py tests/vip_fvs/unit/test_query_modality.py tests/vip_fvs/integration/test_product_index_query.py tests/vip_fvs/integration/test_multi_source_retrieval.py",
+      "exit_code": 127,
+      "note": "Prescribed .venv-gate0/bin/python is absent."
+    },
+    {
+      "command": "PYTHONPATH=experiments:src:. python -m pytest -q tests/vip_fvs/integration/test_multi_source_cli.py tests/vip_fvs/unit/test_query_modality.py tests/vip_fvs/integration/test_product_index_query.py tests/vip_fvs/integration/test_multi_source_retrieval.py",
+      "exit_code": 1,
+      "note": "Available Python 3.14 has no pytest module; per lane write restriction no environment/dependency was created."
+    },
+    {
+      "command": "git rev-parse HEAD; git rev-parse HEAD^{tree}; git status --porcelain=v1; git branch --show-current",
+      "exit_code": 0,
+      "note": "Reconfirmed exact base/head/tree, required branch, clean source tree before writing report."
+    },
+    {
+      "command": "PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=experiments:src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/pytest -q -p no:cacheprovider tests/vip_fvs/integration/test_multi_source_cli.py tests/vip_fvs/unit/test_query_modality.py tests/vip_fvs/integration/test_product_index_query.py tests/vip_fvs/integration/test_multi_source_retrieval.py",
+      "exit_code": 0,
+      "note": "54 passed in 2.36s; generated/synthetic focused suites only."
+    }
+  ],
+  "next_action": "Reconcile C05/D02 Atlas states against exact dependency heads before treating them as accepted. Image/video-reference execution remains unsupported until a separately evidenced local capability exists.",
+  "changed_paths": [
+    "docs/agent-runs/vip-nonhuman-product-completion-01/product-api/readiness.json"
+  ],
+  "verification": {
+    "command": "PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=experiments:src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/pytest -q -p no:cacheprovider tests/vip_fvs/integration/test_multi_source_cli.py tests/vip_fvs/unit/test_query_modality.py tests/vip_fvs/integration/test_product_index_query.py tests/vip_fvs/integration/test_multi_source_retrieval.py",
+    "exit_code": 0,
+    "result": "54 passed in 2.36s",
+    "head_sha": "3a56bb756289e3cb44d3e3b7e959b4c22ee64813",
+    "tree_sha": "401d3c765d81bbfcb8ddd28c86423af84b5e3717",
+    "branch": "codex/vipnpc01-p20-product-api",
+    "environment": "Reusable /Users/yusuf/Repos/video-intelligence-pipeline/.venv; no environment mutation or install; bytecode and pytest cache disabled."
+  }
+}
