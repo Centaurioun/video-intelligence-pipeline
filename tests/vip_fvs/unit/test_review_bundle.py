@@ -129,6 +129,58 @@ def test_v4_point_provenance_is_closed_and_round_trips(tmp_path):
     jsonschema.validate(record, schema)
 
 
+def test_v4_schema_version_and_source_snapshot_parity(tmp_path):
+    import hashlib
+    import jsonschema
+
+    from vip_fvs.review_bundle import _validate_payload
+    from vip_fvs.source_snapshot import SourceSnapshotStore
+
+    record = ReviewBundle.create(_v4_payload(tmp_path), run_id="run-1", bundle_id="bundle-1", created_at="2026-09-21T12:00:00Z").to_record()
+    schema = json.loads(Path("schemas/vip_fvs/review_bundle.v4.json").read_text())
+    assert schema["properties"]["record_schema_version"]["const"] == "vip_fvs.review_bundle.v4"
+    assert schema["record_schema_version"]["const"] == "vip_fvs.review_bundle.v4"
+    jsonschema.validate(record, schema)
+
+    source_path = tmp_path / "snapshot-source.mp4"
+    source_path.write_bytes(b"generated schema parity bytes")
+    snapshot = SourceSnapshotStore(
+        tmp_path / "snapshot-store", max_source_bytes=1024, max_store_bytes=8192,
+    ).capture(
+        source_path, expected_sha256=hashlib.sha256(source_path.read_bytes()).hexdigest(),
+        authorization_id="auth:schema-parity", source_revision_id="rev-1",
+    ).as_evidence()
+
+    for fields, accepted in (({}, True), ({"source_locator": snapshot["source_locator"], "snapshot": snapshot}, True),
+                             ({"source_locator": snapshot["source_locator"]}, False)):
+        candidate = copy.deepcopy(record)
+        candidate["payload"]["source"].update(fields)
+        if fields:
+            source_sha256 = snapshot["snapshot_sha256"]
+            candidate["payload"]["source"].update({
+                "source_sha256": source_sha256,
+                "source_byte_count": snapshot["source_byte_count"],
+            })
+            provenance = candidate["payload"]["candidate_provenance"]
+            provenance["source_sha256"] = source_sha256
+            request_identity = candidate["payload"]["refinement"]["request_identity"]
+            request_identity["request"]["source_locator"] = snapshot["snapshot_path"]
+            request_identity["request"]["expected_source_sha256"] = source_sha256
+            request_identity["request_digest"] = hashlib.sha256(json.dumps(
+                request_identity["request"], sort_keys=True, separators=(",", ":"), ensure_ascii=False,
+            ).encode()).hexdigest()
+        if accepted:
+            jsonschema.validate(candidate, schema)
+        else:
+            with pytest.raises(jsonschema.ValidationError):
+                jsonschema.validate(candidate, schema)
+        if accepted:
+            _validate_payload(candidate["payload"], version="vip_fvs.review_bundle.v4")
+        else:
+            with pytest.raises(ValueError, match="source snapshot identity must be complete"):
+                _validate_payload(candidate["payload"], version="vip_fvs.review_bundle.v4")
+
+
 @pytest.mark.parametrize("path", [
     ("location", "pts"), ("location", "timebase"), ("candidate_digest",),
     ("source_revision_id",), ("source_sha256",), ("stream_index",),

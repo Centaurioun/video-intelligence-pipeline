@@ -745,6 +745,6 @@
     }
   },
   "record_schema_version": {
-    "const": "vip_fvs.review_bundle.v3"
+    "const": "vip_fvs.review_bundle.v4"
   }
 }
