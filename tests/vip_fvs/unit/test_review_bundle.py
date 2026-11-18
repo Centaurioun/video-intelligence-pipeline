@@ -96,6 +96,81 @@ def test_v2_rejects_noncanonical_or_unmeasured_timebase(tmp_path: Path, timebase
         ReviewBundle.create(value, run_id="run-1", bundle_id="bundle-1", created_at="2026-09-21T12:00:00Z")
 
 
+def _v4_payload(tmp_path):
+    value = payload_with_e01_artifact(tmp_path)
+    value["candidate"]["semantic_interval"] = None
+    value["candidate_provenance"] = {
+        "schema_id": "vip_fvs.candidate_provenance.point.v1", "location_kind": "POINT",
+        "location": {"domain": "source_pts", "pts": 779, "timebase": {"numerator": value["source"]["timebase"]["num"], "denominator": value["source"]["timebase"]["den"]}},
+        "candidate_assertion_ref": value["candidate"]["candidate_id"],
+        "candidate_digest": value["candidate"]["assertion_digest"],
+        "source_revision_id": value["source"]["source_revision_id"],
+        "source_sha256": value["source"]["source_sha256"],
+        "stream_index": value["source"]["selected_stream_index"],
+        "query_digest": value["query"]["digest"],
+        "generation_id": value["generation"]["generation_id"],
+        "model_id": value["generation"]["model_identity"],
+        "index_generation_id": value["generation"]["index_ref"],
+        "evidence_class": "MATCHED", "binding_eligible": False,
+    }
+    return value
+
+
+def test_v4_point_provenance_is_closed_and_round_trips(tmp_path):
+    value = _v4_payload(tmp_path)
+    bundle = ReviewBundle.create(value, run_id="run-1", bundle_id="bundle-1", created_at="2026-09-21T12:00:00Z")
+    record = bundle.to_record()
+    assert record["record_schema_version"] == "vip_fvs.review_bundle.v4"
+    assert record["payload"]["candidate"]["semantic_interval"] is None
+    assert record["payload"]["candidate_provenance"] == value["candidate_provenance"]
+    assert ReviewBundle.from_record(record).to_record() == record
+    import jsonschema
+    schema = json.loads(Path("schemas/vip_fvs/review_bundle.v4.json").read_text())
+    jsonschema.validate(record, schema)
+
+
+@pytest.mark.parametrize("path", [
+    ("location", "pts"), ("location", "timebase"), ("candidate_digest",),
+    ("source_revision_id",), ("source_sha256",), ("stream_index",),
+    ("query_digest",), ("generation_id",), ("model_id",), ("index_generation_id",),
+])
+def test_v4_point_provenance_is_dependency_and_record_digest_bound(tmp_path, path):
+    from vip_fvs.review_bundle import _dependency_projection, _sha, record_digest
+    record = ReviewBundle.create(_v4_payload(tmp_path), run_id="run-1", bundle_id="bundle-1", created_at="2026-09-21T12:00:00Z").to_record()
+    changed = copy.deepcopy(record)
+    target = changed["payload"]["candidate_provenance"]
+    if path[0] == "location":
+        target["location"][path[1]] = 780 if path[1] == "pts" else {"numerator": 1, "denominator": 24}
+    else:
+        target[path[0]] = "1" * 64 if "digest" in path[0] or path[0].endswith("sha256") else "changed"
+    projected = _sha(_dependency_projection(changed["payload"]))
+    assert projected != record["payload"]["dependency_digest"]
+    changed["payload"]["dependency_digest"] = projected
+    changed["record_digest"] = record_digest(changed)
+    assert changed["record_digest"] != record["record_digest"]
+
+
+@pytest.mark.parametrize("change", [
+    lambda p: p["candidate"].update(semantic_interval={"start": 1., "end": 2., "time_domain": "semantic_seconds", "endpoint_semantics": "half_open"}),
+    lambda p: p["candidate"].update(evidence_class="MEASURED"),
+    lambda p: p["candidate"].update(binding_eligible=True),
+    lambda p: p["candidate_provenance"]["location"].update(pts=True),
+    lambda p: p["candidate_provenance"]["location"].update(pts=-1),
+    lambda p: p["candidate_provenance"]["location"]["timebase"].update(numerator=0),
+    lambda p: p["candidate_provenance"].update(source_sha256="1" * 64),
+    lambda p: p["candidate_provenance"].update(query_digest="1" * 64),
+    lambda p: p["candidate_provenance"].update(generation_id="other-generation"),
+    lambda p: p["candidate_provenance"].update(stream_index=1),
+    lambda p: p["candidate_provenance"].update(extra="closed"),
+    lambda p: p["candidate_provenance"].pop("candidate_digest"),
+])
+def test_v4_refuses_invalid_point_provenance(tmp_path, change):
+    value = _v4_payload(tmp_path)
+    change(value)
+    with pytest.raises(ValueError):
+        ReviewBundle.create(value, run_id="run-1", bundle_id="bundle-1", created_at="2026-09-21T12:00:00Z")
+
+
 def test_historical_v1_envelope_digest_and_dependency_digest_remain_unchanged():
     from vip_fvs.review_bundle import record_digest
 

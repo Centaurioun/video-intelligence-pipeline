@@ -101,3 +101,16 @@ def test_nonuniform_pts_are_used_verbatim_never_nominal_fps(tmp_path, monkeypatc
     )
     assert calls["table"].ticks == (0, 779, 2048, 3072)
     assert calls["requested"] != (19, 51)
+
+
+def test_requested_interval_is_independent_of_retrieval_point(tmp_path, monkeypatch):
+    calls = _fake_gate3(monkeypatch)
+    source = tmp_path / "source.mp4"
+    source.write_bytes(b"generated-source")
+    digest = hashlib.sha256(source.read_bytes()).hexdigest()
+    hit = _hit(source, digest)
+    result = refine_retrieval_candidate(hit, source_revision_id="rev-independent",
+        requested_pts=(2048, 3072), stream_index=0, attempt_id="request-independent")
+    assert hit["pts"] == result.candidate["original_claim"]["pts"] == 779
+    assert calls["requested"] == (2048, 3072)
+    assert result.measured_refinement["start_ticks"] == 2048
