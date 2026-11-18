@@ -7,6 +7,7 @@ import json
 from pathlib import Path
 import subprocess
 import sys
+import tempfile
 from typing import Any
 
 from . import cli
@@ -31,6 +32,62 @@ def _read(path: str | Path) -> Any:
         raise ValueError(f"JSON_INPUT_INVALID:{path}") from exc
 
 
+def _workspace(path: str | Path) -> Path:
+    root = Path(path).expanduser().absolute()
+    if root.is_symlink() or not root.is_dir():
+        raise ValueError("FIXTURE_WORKSPACE_INVALID")
+    return root.resolve(strict=True)
+
+
+def _contained_regular(root: Path, relative: str, *, directory: bool = False) -> Path:
+    path = root / relative
+    current = root
+    for part in Path(relative).parts:
+        current = current / part
+        if current.is_symlink():
+            raise ValueError("FIXTURE_PATH_SYMLINK_REFUSED")
+    if directory:
+        if not path.is_dir():
+            raise ValueError("FIXTURE_DIRECTORY_REQUIRED:" + relative)
+    elif not path.is_file():
+        raise ValueError("FIXTURE_FILE_REQUIRED:" + relative)
+    return path
+
+
+def _fixture_recipe_digest(source: Path, ffmpeg: Path) -> str:
+    """Regenerate the fixed three-frame testsrc recipe and compare exact bytes."""
+    if source.stat().st_size > 32 * 1024 * 1024:
+        raise ValueError("FIXTURE_SOURCE_SIZE_LIMIT")
+    with tempfile.TemporaryDirectory(prefix="vip-fvs-fixture-recipe-") as temporary:
+        expected = Path(temporary) / "generated.mp4"
+        try:
+            subprocess.run([str(ffmpeg), "-v", "error", "-y", "-f", "lavfi", "-i",
+                "testsrc=size=160x90:rate=25", "-frames:v", "3", "-c:v", "mpeg4", "-g", "3",
+                "-pix_fmt", "yuv420p", "-video_track_timescale", "1000", str(expected)],
+                shell=False, check=True, capture_output=True, timeout=30)
+        except (OSError, subprocess.SubprocessError) as exc:
+            raise ValueError("FIXTURE_RECIPE_GENERATION_FAILED") from exc
+        actual_bytes, expected_bytes = source.read_bytes(), expected.read_bytes()
+        if actual_bytes != expected_bytes:
+            raise ValueError("FIXTURE_RECIPE_MISMATCH")
+        return _sha(actual_bytes)
+
+
+def _index_manifest(index_root: Path, generation_id: str, engine: Any, space: Any) -> tuple[Path, bytes]:
+    from persistent_local_index.model_space import load_manifest, validate_manifest_compatibility
+
+    expected_spec = engine.build_generation_spec(space)
+    if generation_id != expected_spec.generation_id:
+        raise ValueError("FIXTURE_INDEX_GENERATION_MISMATCH")
+    generation = index_root / "generations" / generation_id
+    manifest_path = _contained_regular(index_root, f"generations/{generation_id}/manifest.json")
+    if generation.is_symlink():
+        raise ValueError("FIXTURE_PATH_SYMLINK_REFUSED")
+    raw = manifest_path.read_bytes()
+    validate_manifest_compatibility(load_manifest(manifest_path), expected_spec)
+    return manifest_path, raw
+
+
 def _prepare(args: argparse.Namespace) -> dict[str, Any]:
     from gate3.authority import RECORD_KIND_REFINEMENT, evidence_digest
     from .coordinator import query_local_index
@@ -38,31 +95,37 @@ def _prepare(args: argparse.Namespace) -> dict[str, Any]:
     from .review_bundle import ReviewBundle, save_review_bundle
     from .semantic_index import PersistentLocalSemanticIndexEngine
 
-    interval = _read(args.interval)
+    workspace = _workspace(args.workspace)
+    interval = _read(_contained_regular(workspace, "interval.json"))
     if not isinstance(interval, dict) or set(interval) != {"start_pts", "end_pts"}:
         raise ValueError("SOURCE_PTS_INTERVAL_REQUIRED")
     start, end = interval["start_pts"], interval["end_pts"]
     if any(isinstance(value, bool) or not isinstance(value, int) for value in (start, end)) or end <= start:
         raise ValueError("SOURCE_PTS_INTERVAL_INVALID")
-    named_source = Path(args.source).expanduser().absolute()
-    if named_source.is_symlink():
-        raise ValueError("FIXTURE_SOURCE_SYMLINK_REFUSED")
-    source = named_source.resolve(strict=True)
-    index_root = Path(args.index_root).resolve(strict=True)
-    output = Path(args.output).resolve()
+    source = _contained_regular(workspace, "source/generated.mp4")
+    provenance_path = _contained_regular(workspace, "source/provenance.json")
+    index_root = _contained_regular(workspace, "index", directory=True)
+    output = workspace / "prepared"
     if source == output or source.is_relative_to(output):
         raise ValueError("FIXTURE_SOURCE_OUTPUT_OVERLAP")
-    ffprobe = Path(args.ffprobe).resolve(strict=True)
-    cli._fixture_provenance(source, Path(args.provenance))
-    profile = cli._fake_profile_runtime(args.model_profile_json) if args.model_profile_json else None
+    ffprobe, ffmpeg = Path(args.ffprobe).resolve(strict=True), Path(args.ffmpeg).resolve(strict=True)
+    cli._fixture_provenance(source, provenance_path)
+    source_digest = _fixture_recipe_digest(source, ffmpeg)
+    profile_path = _contained_regular(workspace, "profile.json") if (workspace / "profile.json").exists() else None
+    profile = cli._fake_profile_runtime(str(profile_path)) if profile_path else None
     runtime = profile or cli._fake_runtime()
     space = runtime.semantic_space
+    engine = PersistentLocalSemanticIndexEngine()
+    expected_spec = engine.build_generation_spec(space)
+    manifest_path, manifest_before = _index_manifest(index_root, expected_spec.generation_id, engine, space)
     retrieval = query_local_index(index_root, args.query, runtime=runtime, semantic_space=space,
-                                  engine=PersistentLocalSemanticIndexEngine(), top_k=1)
+                                  engine=engine, top_k=1)
+    _, manifest_after = _index_manifest(index_root, expected_spec.generation_id, engine, space)
+    if manifest_before != manifest_after:
+        raise ValueError("FIXTURE_INDEX_CHANGED_DURING_QUERY")
     if len(retrieval["hits"]) != 1:
         raise ValueError("FIXTURE_POINT_REQUIRED")
     hit = retrieval["hits"][0]
-    source_digest = _sha(source.read_bytes())
     if hit.get("source_sha256") != source_digest:
         raise ValueError("FIXTURE_POINT_SOURCE_MISMATCH")
     if hit.get("location_kind", "POINT") != "POINT":
@@ -115,7 +178,7 @@ def _prepare(args: argparse.Namespace) -> dict[str, Any]:
             "semantic_space_id": retrieval["space_id"], "model_identity": model,
             "model_revision": space.frozen_revision, "weights_digest": space.weights_sha256,
             "processor_digest": space.processor_digest, "index_ref": str(index_root),
-            "index_digest": _sha(str(index_root).encode()), "input_digest": source_digest},
+            "index_digest": _sha(manifest_before), "input_digest": source_digest},
         "candidate": {"candidate_id": candidate_id, "rank": hit["rank"], "score": hit["score"],
             "evidence_class": "MATCHED", "binding_eligible": False, "assertion_digest": candidate_digest,
             "semantic_interval": None},
@@ -149,21 +212,71 @@ def _preview(args: argparse.Namespace) -> dict[str, Any]:
     from .real_preview_qc import TechnicalQC
     from .real_preview_receipt import build_fixture_preview_receipt, save_fixture_preview_receipt
     from .real_preview_verifier import verify_preview
+    from .semantic_index import PersistentLocalSemanticIndexEngine
 
-    if not args.decision:
+    workspace = _workspace(args.workspace)
+    source = _contained_regular(workspace, "source/generated.mp4")
+    provenance_path = _contained_regular(workspace, "source/provenance.json")
+    bundle_path = _contained_regular(workspace, "prepared/review-bundle.json")
+    refinement_path = _contained_regular(workspace, "prepared/refinement.json")
+    probe_path = _contained_regular(workspace, "prepared/source-probe.json")
+    index_root = _contained_regular(workspace, "index", directory=True)
+    if not (workspace / "decision.json").exists():
         raise ValueError("FIXTURE_DECISION_REQUIRED")
-    bundle = _read(args.bundle)
-    decision_record = _read(args.decision)
+    decision_path = _contained_regular(workspace, "decision.json")
+    ffprobe, ffmpeg = Path(args.ffprobe).resolve(strict=True), Path(args.ffmpeg).resolve(strict=True)
+    cli._fixture_provenance(source, provenance_path)
+    source_digest = _fixture_recipe_digest(source, ffmpeg)
+    bundle = _read(bundle_path)
+    if not isinstance(bundle, dict) or bundle.get("record_schema_version") != "vip_fvs.review_bundle.v4":
+        raise ValueError("FIXTURE_BUNDLE_V4_REQUIRED")
+    payload = bundle.get("payload")
+    if not isinstance(payload, dict):
+        raise ValueError("FIXTURE_BUNDLE_INVALID")
+    source_record, refinement_record, generation = payload.get("source"), payload.get("refinement"), payload.get("generation")
+    request_identity = refinement_record.get("request_identity") if isinstance(refinement_record, dict) else None
+    request = request_identity.get("request") if isinstance(request_identity, dict) else None
+    expected_source = str(source.resolve(strict=True))
+    if (not isinstance(source_record, dict) or not isinstance(request, dict) or not isinstance(generation, dict)
+            or request.get("source_locator") != expected_source
+            or source_record.get("source_sha256") != source_digest
+            or refinement_record.get("evidence_artifact_ref") != str(refinement_path)
+            or source_record.get("probe_artifact_ref") != str(probe_path)
+            or generation.get("index_ref") != str(index_root)):
+        raise ValueError("FIXTURE_LOCATOR_MISMATCH")
+    probe_bytes = probe_path.read_bytes()
+    probe_digest = _sha(probe_bytes)
+    if probe_digest != source_record.get("probe_digest"):
+        raise ValueError("FIXTURE_PROBE_DIGEST_MISMATCH")
+    refinement_artifact = _read(refinement_path)
+    interval = refinement_record.get("source_pts_interval")
+    if (not isinstance(refinement_record, dict) or not isinstance(interval, dict)
+            or not isinstance(refinement_artifact, dict)
+            or refinement_artifact.get("source_probe_artifact_ref") != str(probe_path)
+            or refinement_artifact.get("source_probe_digest") != probe_digest
+            or refinement_artifact.get("source_content_digest") != source_digest
+            or refinement_artifact.get("source_revision_id") != source_record.get("source_revision_id")
+            or refinement_artifact.get("refinement_id") != refinement_record.get("refinement_id")
+            or refinement_artifact.get("start_ticks") != interval.get("start")
+            or refinement_artifact.get("end_ticks") != interval.get("end")
+            or refinement_artifact.get("time_base") != refinement_record.get("timebase")):
+        raise ValueError("FIXTURE_REFINEMENT_LOCATOR_OR_SOURCE_MISMATCH")
+    profile_path = workspace / "profile.json"
+    profile = cli._fake_profile_runtime(str(_contained_regular(workspace, "profile.json"))) if profile_path.exists() else None
+    runtime = profile or cli._fake_runtime()
+    engine = PersistentLocalSemanticIndexEngine()
+    _, manifest_bytes = _index_manifest(index_root, generation.get("generation_id", ""), engine, runtime.semantic_space)
+    if _sha(manifest_bytes) != generation.get("index_digest"):
+        raise ValueError("FIXTURE_INDEX_FINGERPRINT_MISMATCH")
+    decision_record = _read(decision_path)
     if not isinstance(decision_record, dict) or set(decision_record) != {"decision_id", "principal_kind", "principal_ref", "refinement_id", "plan_revision", "decision_class", "rationale", "fixture_scope"}:
         raise ValueError("FIXTURE_DECISION_INVALID")
     decision = editorial_decision(**decision_record)
-    bundle_path, output = Path(args.bundle).resolve(strict=True), Path(args.output_root).resolve()
-    source = Path(bundle["payload"]["refinement"]["request_identity"]["request"]["source_locator"]).resolve(strict=True)
-    if source == output or source.is_relative_to(output):
-        raise ValueError("FIXTURE_SOURCE_OUTPUT_OVERLAP")
-    ffprobe, ffmpeg = Path(args.ffprobe).resolve(strict=True), Path(args.ffmpeg).resolve(strict=True)
+    output = workspace / "preview"
+    if output.exists():
+        raise ValueError("FIXTURE_OUTPUT_EXISTS")
     from .editorial_plan import build_fixture_plan_from_review_bundle
-    artifacts = build_fixture_plan_from_review_bundle(bundle_path, fixture_provenance_path=args.provenance,
+    artifacts = build_fixture_plan_from_review_bundle(bundle_path, fixture_provenance_path=provenance_path,
         decision=decision, plan_id=args.plan_id, plan_revision=args.plan_revision)
     output.mkdir(parents=True, exist_ok=False)
     plan_path = save_real_plan(artifacts, output / "plan.json")
@@ -197,15 +310,12 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
     prepare = commands.add_parser("prepare", help="query an existing generated fixture index and seal a v4 POINT bundle")
-    for name in ("source", "provenance", "index-root", "source-revision-id", "query", "interval", "output", "run-id", "attempt-id", "ffprobe"):
+    for name in ("workspace", "source-revision-id", "query", "run-id", "attempt-id", "ffprobe", "ffmpeg"):
         prepare.add_argument("--" + name, required=True)
-    prepare.add_argument("--model-profile-json")
     preview = commands.add_parser("preview", help="make a fixture preview using a caller-supplied decision JSON")
-    for name in ("bundle", "provenance", "output-root", "ffprobe", "ffmpeg", "run-id", "attempt-id"):
+    for name in ("workspace", "ffprobe", "ffmpeg", "run-id", "attempt-id"):
         preview.add_argument("--" + name, required=True)
-    preview.add_argument("--decision")
-    preview.add_argument("--plan-id", default="fixture-plan")
-    preview.add_argument("--plan-revision", type=int, default=1)
+    preview.set_defaults(plan_id="fixture-plan", plan_revision=1)
     args = parser.parse_args(argv)
     try:
         result = _prepare(args) if args.command == "prepare" else _preview(args)
