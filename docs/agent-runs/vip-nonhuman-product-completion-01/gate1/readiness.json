@@ -1,0 +1,176 @@
+{
+  "portfolio_id": "VIP/NONHUMAN-PRODUCT-COMPLETION/01",
+  "lane_id": "P30-G1-BENCHMARK",
+  "project_id": "1c15c3b9-5df2-46fb-9d3b-285b8c2189ee",
+  "binding": {
+    "worktree": "/Users/yusuf/.codex/worktrees/2dc5/video-intelligence-pipeline",
+    "git_root": "/Users/yusuf/.codex/worktrees/2dc5/video-intelligence-pipeline",
+    "branch": "codex/vipnpc01-p30-g1",
+    "head": "3a56bb756289e3cb44d3e3b7e959b4c22ee64813",
+    "required_base_match": true,
+    "clean_tree": true,
+    "project_id_confirmed_by": "mcp__codex_app__list_projects: exact projectId resolves to Video Intelligence Pipeline; coordinator bound the isolated worktree to this project",
+    "effective_model": "NOT_EXPOSED_BY_RUNTIME"
+  },
+  "assessment": {
+    "status": "CURRENT_TWO_ARM_D05_SCOPE_IMPLEMENTED_AND_TESTED; D02_TYPED_ENVELOPE_COMPATIBLE",
+    "d05_runnable": true,
+    "reusable": [
+      {
+        "area": "identified representation arms",
+        "evidence": "src/gate1/harness.py defines the three charter IDs and enforces distinct descriptor space_id values. Arm derivations identify the third So400m arm as a synthetic projection cloned from arm_b; this is representation identity scaffolding, not independently generated arm data.",
+        "status": "PARTIAL_SYNTHETIC_PROJECTION"
+      },
+      {
+        "area": "query/gold firewall",
+        "evidence": "src/gate1/contracts/validator.py::_validate_firewall rejects label-bearing candidate-production declarations and closed-schema violations; tests/gate1/unit/test_contract_validator.py covers label leakage. Three-arm adapter receives synthetic judgments separately and validates all ranking rows against explicit frozen query_ids, but does not consume a frozen query/gold artifact or digest.",
+        "status": "PARTIAL_NO_FROZEN_QUERY_GOLD_INPUT_CONSUMPTION"
+      },
+      {
+        "area": "matched controls and one-axis comparison",
+        "evidence": "Pairwise calls reuse validate_comparison, which requires exactly one changed axis, matching descriptor fields otherwise, and equal pinned controls. tests/gate1/compat/integration/test_three_arm_harness_cli.py exercises positive_one_axis and invalid_multi_axis.",
+        "status": "REUSABLE_SYNTHETIC_CONTRACT_VALIDATION"
+      },
+      {
+        "area": "omission accounting and denominators",
+        "evidence": "partial_coverage fixture/test records arm-attributed SELECTED and OMITTED counts; existing v1 evaluator uses explicit query_ids for query-macro denominator and coverage accounting (tests/gate1/unit/test_evaluation.py).",
+        "status": "REUSABLE_SYNTHETIC_EVALUATOR"
+      },
+      {
+        "area": "negative cases and reproducible outputs",
+        "evidence": "Generated negative cases include multi-axis, pinned-control, source-overlap, label-leakage, incompatible-space, policy-ineligible and fabricated-backend cases. CLI tests rerun fixtures and byte-compare report JSON; verifier and schema tests cover report/artifact validation.",
+        "status": "REUSABLE_SYNTHETIC_COMPATIBILITY_TESTS"
+      }
+    ],
+    "exact_gap": [
+      "No material implementation gap against H3-D05 v1.0.1 two-arm generated protocol scope was found in the inspected current source and focused tests.",
+      "D02 code blob differs from the frozen baseline blob recorded in D05; current behavior and D02 tests reconcile the delta as compatible rather than proving strict hash identity.",
+      "Historical D05 run receipt/launch overlay and any separate certification disposition were not observed; this assessment does not claim a historical BUILD_GREEN record.",
+      "Operational benchmark execution, model/provider/media evidence, winner selection, and Gate promotion remain outside this synthetic-only scope and are not claimed."
+    ],
+    "acceptance": {
+      "h3_d05_v1_0_1_two_arm_generated_protocol_scope": "CURRENT_SOURCE_MATCHES; FOCUSED_TESTS_PASS",
+      "h3_d02_v1_0_1_typed_envelope_and_refusal_contract": "COMPATIBLE; CURRENT_SOURCE_AND_TESTS_PASS",
+      "d02_fingerprint_reconciliation": {
+        "frozen_h3_d05_retrieval_adapter_blob": "348bf9979e5c2e0a77e338e7cb5ff84910db2ad6",
+        "current_retrieval_adapter_blob": "0f0268d83da4ff6c06c45ad54d85070071d6e155",
+        "current_query_modality_blob": "7db721771a0cadfa0961ef6ce1f6386c17604878",
+        "finding": "Retrieval-adapter blob changed from the D05 consumed baseline. The change is the expected D02 envelope/refusal extension: legacy string/sequence text queries remain accepted, QueryEnvelope TEXT remains executable, reference modalities remain DECLARED/NOT_AVAILABLE, and retrieve refuses them before source binding, embedder, generation, or index work. No material interface contradiction observed. D05 core hash equality is not present; behavior was reconciled against the frozen D02 and D05 text contracts.",
+        "compatibility": "COMPATIBLE_AFTER_EXPLICIT_BEHAVIORAL_RECONCILIATION"
+      },
+      "two_arm_fixture_coverage": "VALID_POSITIVE_TIE_PARTIAL_OMISSION_QUALITY_FAILURE_RESOURCE_FAILURE_AND_REQUIRED_INVALID_CASES_PRESENT",
+      "frozen_query_gold_order": "HARNESS_RANKS_GENERATED_ARM_OUTPUTS_BEFORE_CONSTRUCTING_JUDGMENT_RECORDS; TEST_ORACLES_ARE_SEPARATE",
+      "deterministic_identity_artifact_closure_cli_verifier_and_side_effect_sentinels": "COVERED_BY_SOURCE_AND_FOCUSED_TESTS",
+      "historical_d05_build_receipt_or_launch_overlay": "NOT_OBSERVED; this is current source/test acceptance evidence only",
+      "real_benchmark_winner_or_gate_acceptance": "NOT_CLAIMED"
+    }
+  },
+  "source_test_evidence": [
+    "docs/INDEX.md: current project reading-order context",
+    "src/gate1/harness.py: charter arms, synthetic projection, query alignment, pairwise adapter, generated case catalog",
+    "src/gate1/contracts/validator.py: one-axis/pinned-control checks and candidate-production label firewall",
+    "tests/gate1/compat/integration/test_three_arm_harness_cli.py: deterministic output, omission counts, invalid case refusal, REAL refusal",
+    "tests/gate1/compat/integration/test_three_arm_negative_paths.py: CLI and contract negative paths",
+    "tests/gate1/compat/integration/test_generated_three_arm_compat.py: pair order and no-winner schema validation",
+    "tests/gate1/unit/test_contract_validator.py: one-axis and label leakage cases",
+    "tests/gate1/unit/test_evaluation.py: query denominator and omitted-row accounting",
+    "docs/benchmarks/siglip-three-way/B00_BENCHMARK_CHARTER.md: execution preconditions and common frozen inputs",
+    "docs/benchmarks/siglip-three-way/B16_PRE_EXECUTION_FREEZE_CHECKLIST.md: unchecked query/relevance freeze predicates; D05 here denotes reviewer workflow, not this lane's D05 task",
+    ".orchestration/remaining-work/prompts/H3-D02/v1.0.1/core.md: typed QueryEnvelope, TEXT executable, reference modalities declared only, fail-closed unsupported execution",
+    ".orchestration/remaining-work/prompts/H3-D05/v1.0.1/core.md: two-arm generated-only D01-D04 requirements, exact fixture cases, determinism, verifier and no-side-effect expectations",
+    "src/vip_fvs/query_modality.py and tests/vip_fvs/unit/test_query_modality.py: closed typed envelope and seven current modality/refusal tests",
+    "src/vip_fvs/retrieval_adapter.py::_query_texts/retrieve and src/vip_fvs/cli.py::_query_envelope: backward-compatible text path and fail-before-mutation unsupported modality refusal",
+    "src/gate1/harness.py::run_generated_case: generated arm ranking is built before Judgment objects are opened; two-arm fixture catalog and artifact closure",
+    "src/gate1/cli.py: generate-fixtures/run-generated/verify-generated; REAL refused before output work",
+    "tests/gate1/unit and tests/gate1/integration: ranking, evaluation, contract/firewall, artifact verifier, valid/invalid fixtures, determinism, and side-effect sentinels"
+  ],
+  "commands": [
+    {
+      "command": "pwd; git rev-parse --show-toplevel; git branch --show-current; git rev-parse HEAD; git status --porcelain=v1; git status --short --branch",
+      "exit_code": 0
+    },
+    {
+      "command": "trail ask \"Assess Gate-1 D05 generated-fixture benchmark harness coverage...\"",
+      "exit_code": 0
+    },
+    {
+      "command": "mcp__codex_app__list_projects",
+      "result": "exact project ID confirmed"
+    },
+    {
+      "command": "sed -n '1,220p' docs/INDEX.md; broad rg across docs/src/tests",
+      "exit_code": 0,
+      "note": "output truncated; followed with targeted searches and reads"
+    },
+    {
+      "command": "rg --files docs/agent-runs | rg '(D05|d05|NONHUMAN|nonhuman|gate1)' ...",
+      "exit_code": 0
+    },
+    {
+      "command": "rg -n \"NONHUMAN-PRODUCT-COMPLETION|P30-G1-BENCHMARK|D05 task...\" .",
+      "exit_code": 0
+    },
+    {
+      "command": "rg -n \"D02|D03|D04|D05|P20\" docs/agent-runs/vip-nonhuman-product-completion-01 ...",
+      "exit_code": 2,
+      "note": "task-specific directory absent at inspection; subsequent scoped search found no lane packet in repo"
+    },
+    {
+      "command": "targeted sed reads of src/gate1/harness.py, src/gate1/contracts/validator.py, and Gate-1 compatibility tests",
+      "exit_code": 0
+    },
+    {
+      "command": "/Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/pytest -q tests/vip_fvs/unit/test_query_modality.py tests/gate1/unit tests/gate1/integration",
+      "result": "collection failure: 8 gate1 ModuleNotFoundError errors because worktree src was not on PYTHONPATH"
+    },
+    {
+      "command": "PYTHONPATH=src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/pytest -q tests/vip_fvs/unit/test_query_modality.py tests/gate1/unit tests/gate1/integration",
+      "result": "7 failed, 120 passed; D02 collection failed because experiments package path was absent"
+    },
+    {
+      "command": "PYTHONPATH=src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/pytest -q tests/gate1/unit tests/gate1/integration",
+      "exit_code": 0,
+      "result": "120 passed in 0.68s"
+    },
+    {
+      "command": "PYTHONPATH=experiments:src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/pytest -q tests/vip_fvs/unit/test_query_modality.py",
+      "exit_code": 0,
+      "result": "7 passed in 0.08s"
+    },
+    {
+      "command": "PYTHONPATH=experiments:src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/pytest -q tests/vip_fvs/unit/test_query_modality.py tests/gate1/unit tests/gate1/integration",
+      "exit_code": 0,
+      "result": "127 passed in 0.74s"
+    },
+    {
+      "command": "git rev-parse HEAD:src/vip_fvs/query_modality.py; git rev-parse HEAD:src/vip_fvs/retrieval_adapter.py; git rev-parse HEAD:src/gate1/harness.py",
+      "exit_code": 0,
+      "result": "7db721771a0cadfa0961ef6ce1f6386c17604878; 0f0268d83da4ff6c06c45ad54d85070071d6e155; 551f092538f5bc782a44bec0cce69d57e4b9dd24"
+    }
+  ],
+  "verification": {
+    "tests_run": true,
+    "reason": "Coordinator explicitly authorized focused Gate-1 and D02 tests using the existing main-checkout venv; no environment changes or installs were performed.",
+    "writes": [
+      "docs/agent-runs/vip-nonhuman-product-completion-01/gate1/readiness.json"
+    ],
+    "source_tests_contracts_changed": false
+  },
+  "next_action": "D02 is a stable compatible typed-envelope/refusal dependency for the frozen D05 synthetic two-arm scope by source and focused test evidence. H3-D05 two-arm generated protocol requirements are implemented and pass 120 focused unit/integration tests; D02 adds 7 passing modality tests. Treat this as current implementation acceptance evidence, not a historical lane receipt, real benchmark result, winner, or Gate acceptance.",
+  "follow_up_reconciliation": {
+    "binding_recheck": {
+      "branch": "codex/vipnpc01-p30-g1",
+      "head": "3a56bb756289e3cb44d3e3b7e959b4c22ee64813",
+      "tree_before_followup": "only prior authorized readiness.json directory was untracked"
+    },
+    "frozen_d02_contract": ".orchestration/remaining-work/prompts/H3-D02/v1.0.1/core.md",
+    "frozen_d05_contract": ".orchestration/remaining-work/prompts/H3-D05/v1.0.1/core.md",
+    "scope_conclusion": "H3-D05 is explicitly a two-arm generated protocol. Main src/gate1 harness and tests implement that scope; three-arm adapter is outside the acceptance and not relied on.",
+    "d02_to_d05_interface": "D05 does not require image/video execution. D02 maintains text compatibility and rejects unsupported IMAGE_REFERENCE/VIDEO_REFERENCE before mutation, matching D05 prohibition on claiming unsupported modality capability.",
+    "commands_exit_codes": {
+      "gate1_unit_integration": 0,
+      "d02_query_modality_unit": 0,
+      "combined_d02_and_gate1_unit_integration": 0
+    }
+  }
+}
