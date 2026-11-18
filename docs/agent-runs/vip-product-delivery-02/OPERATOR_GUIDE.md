@@ -4,6 +4,8 @@ This guide runs the local product checks using **newly generated fixtures and a 
 
 ## Run the product checks
 
+For a generated CLI workflow, follow the [multi-source operator recipe](../vip-product-coding-gaps-01/C2-OPERATOR-GUIDE.md).
+
 Each command creates its own temporary generated inputs. The CLI scenarios run as separate OS processes where the milestone requires persistence across restart.
 
 ```bash

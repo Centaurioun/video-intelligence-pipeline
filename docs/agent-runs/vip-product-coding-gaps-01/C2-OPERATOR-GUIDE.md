@@ -2,11 +2,13 @@
 
 This command creates generated color clips, binds the explicitly selected generated occurrences to a canonical multi-source manifest, indexes them with the synthetic fake embedder, and runs `query-multi` twice in fresh Python processes. It uses only generated local media. Results are `SYNTHETIC_ONLY`; `POINT` results are nonbinding retrieval candidates and `export_eligible` is always false.
 
-Run from the repository root with the project Python environment, FFmpeg, and FFprobe available. Choose an **absolute new output directory** whose existing parent path contains no symlinks:
+Run from the repository root with the project Python environment, FFmpeg, and FFprobe available. This recipe creates a temporary parent and uses its physical path, including on macOS where the default temporary path may contain a symlink.
 
 ```bash
+fixture_parent=$(mktemp -d)
+fixture_parent=$(cd "$fixture_parent" && pwd -P)
 PYTHONPATH=src:experiments python -m vip_fvs.cli_multi_source \
-  --output-root /absolute/path/to/new-multi-source-run \
+  --output-root "$fixture_parent/run" \
   --source-occurrence amber \
   --source-occurrence azure \
   --query "synthetic color clip"
