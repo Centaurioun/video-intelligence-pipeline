@@ -48,9 +48,10 @@ def _setup(tmp_path: Path, *, hit_count=2, sample_count=2, fail=0):
     manifest_path = gen / "manifest.json"; manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
     conn = sqlite3.connect(gen / "index.sqlite"); conn.row_factory = sqlite3.Row
     conn.executescript(SCHEMA_SQL)
-    conn.execute("INSERT INTO generation_state VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?)",
+    conn.execute("INSERT INTO generation_state (singleton, generation_id, schema_version, space_id, sampling_policy_id, sampling_policy_version, sampling_interval_seconds, committed_row_count, committed_vector_bytes, provenance_contract_version) VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                   (spec.generation_id, spec.schema_version, spec.space_id, spec.sampling_policy_id,
-                   spec.sampling_policy_version, spec.sampling_interval_seconds, sample_count, sample_count * 8))
+                   spec.sampling_policy_version, spec.sampling_interval_seconds, sample_count, sample_count * 8,
+                   spec.provenance_contract_version))
     conn.execute("INSERT INTO source_objects VALUES (?, NULL, ?, 2, 'fixture', 2, 2, 1, 90000, NULL, 'COMPLETE', 0, ?, 'fixture', 1)",
                   (digest, source.stat().st_size, sample_count))
     conn.execute("INSERT INTO source_locations VALUES (?, ?, ?, 1, 'fixture')", (str(snapshot.snapshot_path), digest, source.stat().st_size))
@@ -215,9 +216,10 @@ def _setup_real(tmp_path: Path, *, hit_count=2, sample_count=2, fail=0,
     conn.row_factory = sqlite3.Row
     conn.executescript(SCHEMA_SQL)
     conn.execute(
-        "INSERT INTO generation_state VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?)",
+        "INSERT INTO generation_state (singleton, generation_id, schema_version, space_id, sampling_policy_id, sampling_policy_version, sampling_interval_seconds, committed_row_count, committed_vector_bytes, provenance_contract_version) VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
         (spec.generation_id, spec.schema_version, spec.space_id, spec.sampling_policy_id,
-         spec.sampling_policy_version, spec.sampling_interval_seconds, sample_count, sample_count * 8),
+         spec.sampling_policy_version, spec.sampling_interval_seconds, sample_count, sample_count * 8,
+         spec.provenance_contract_version),
     )
     conn.execute(
         "INSERT INTO source_objects VALUES (?, NULL, ?, 2, 'real-fixture', 2, 2, 1, 90000, NULL, 'COMPLETE', 0, ?, 'real-fixture', 1)",
