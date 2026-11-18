@@ -2,8 +2,11 @@
 from __future__ import annotations
 
 import json
+import hashlib
+import os
 from pathlib import Path
 import subprocess
+import sys
 import pytest
 
 from tests.vip_fvs.integration.test_local_preview_real_tools_generated import (
@@ -16,25 +19,101 @@ from vip_fvs.real_preview_qc import TechnicalQC
 from vip_fvs.real_preview_receipt import build_fixture_preview_receipt, save_fixture_preview_receipt
 from vip_fvs.real_preview_verifier import verify_preview
 from vip_fvs.review_bundle import ReviewBundle, load_review_bundle, save_review_bundle
+from tests.vip_fvs.integration.test_product_index_query import _v2_base_profile_payload
+
+
+def _generated_fresh_process_hit(source: Path, tmp_path: Path) -> tuple[dict, dict, str, str]:
+    """Index generated media with a synthetic embedder and query the persisted index in a fresh process."""
+    import numpy as np
+    from persistent_local_index.model_profile import ModelProfile, profile_semantic_space
+    from persistent_local_index.siglip2_native import open_siglip2_session
+    from vip_fvs.coordinator import index_local_source
+    from vip_fvs.local_semantic import checked_runtime
+    from vip_fvs.semantic_index import PersistentLocalSemanticIndexEngine
+
+    payload = _v2_base_profile_payload()
+    payload["device_backend"] = "pytorch-cpu"
+    profile = ModelProfile(**{**payload, "processor_asset_digests": tuple(map(tuple, payload["processor_asset_digests"]))})
+    profile_path = tmp_path / "synthetic-profile.json"
+    profile_path.write_text(json.dumps(payload), encoding="utf-8")
+    model_root = tmp_path / "synthetic-model-root"
+    model_root.mkdir()
+
+    class TestSession:
+        runtime_identity = "vip-siglip2-test-session/v1"
+        authentic = False
+
+        def __init__(self, bound_profile): self.profile = bound_profile
+        @staticmethod
+        def _encode(values): return np.full((len(list(values)), 768), 768**-0.5, dtype=np.float32)
+        def encode_image_paths(self, paths): return self._encode(map(str, paths))
+        def encode_texts(self, texts): return self._encode(texts)
+
+    session = open_siglip2_session(profile, model_root, device="cpu", loader=lambda _r, _d: TestSession(profile))
+    space = profile_semantic_space(profile)
+    runtime = checked_runtime(image_embedder=session.encode_image_paths, text_embedder=session.encode_texts,
+                              semantic_space=space, fake=True, runtime_identity=session.runtime_identity)
+    index_root = tmp_path / "retrieval-index"
+    engine = PersistentLocalSemanticIndexEngine()
+    indexed = index_local_source(source, index_root, runtime=runtime, semantic_space=space, engine=engine)
+    assert indexed["indexed"] == 1
+    query = "synthetic generated frame"
+    code = r'''import json, sys, numpy as np
+from persistent_local_index.model_profile import ModelProfile, profile_semantic_space
+from persistent_local_index.siglip2_native import open_siglip2_session
+from vip_fvs.local_semantic import checked_runtime
+from vip_fvs.coordinator import query_local_index
+from vip_fvs.semantic_index import PersistentLocalSemanticIndexEngine
+payload=json.load(open(sys.argv[2], encoding="utf-8"))
+profile=ModelProfile(**{**payload,"processor_asset_digests":tuple(map(tuple,payload["processor_asset_digests"]))})
+class TestSession:
+ runtime_identity="vip-siglip2-test-session/v1"; authentic=False
+ def __init__(self,p): self.profile=p
+ @staticmethod
+ def _encode(values): return np.full((len(list(values)),768),768**-0.5,dtype=np.float32)
+ def encode_image_paths(self,paths): return self._encode(map(str,paths))
+ def encode_texts(self,texts): return self._encode(texts)
+session=open_siglip2_session(profile,sys.argv[3],device="cpu",loader=lambda _r,_d:TestSession(profile))
+space=profile_semantic_space(profile)
+runtime=checked_runtime(image_embedder=session.encode_image_paths,text_embedder=session.encode_texts,semantic_space=space,fake=True,runtime_identity=session.runtime_identity)
+print(json.dumps(query_local_index(sys.argv[1],sys.argv[4],runtime=runtime,semantic_space=space,engine=PersistentLocalSemanticIndexEngine(),top_k=1),sort_keys=True))
+'''
+    repo = Path(__file__).resolve().parents[3]
+    env = os.environ.copy()
+    env["PYTHONPATH"] = os.pathsep.join((str(repo / "src"), str(repo / "experiments")))
+    result = json.loads(subprocess.run([sys.executable, "-c", code, str(index_root), str(profile_path), str(model_root), query],
+        cwd=repo, env=env, check=True, capture_output=True, text=True).stdout)
+    return result["hits"][0], result, query, str(index_root)
 
 
 def test_generated_v4_bundle_reaches_fixture_plan_preview_qc_and_receipt(tmp_path: Path):
     selection, source = _generated_selection(tmp_path, "v4-generated", "rev-v4-generated", target_revision=1)
+    hit, retrieval, query_text, index_ref = _generated_fresh_process_hit(source, tmp_path)
     payload = selection.bundle.payload
+    candidate_id = f"candidate:{retrieval['generation_id']}:{hit['row_id']}"
+    candidate_digest = hashlib.sha256(json.dumps({"source_sha256": hit["source_sha256"], "row_id": hit["row_id"],
+        "pts": hit["pts"], "timebase_num": hit["timebase_num"], "timebase_den": hit["timebase_den"],
+        "stream_index": hit["stream_index"], "query_digest": hashlib.sha256(query_text.encode()).hexdigest()},
+        sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+    payload["candidate"].update({"candidate_id": candidate_id, "assertion_digest": candidate_digest,
+        "rank": hit["rank"], "score": hit["score"], "evidence_class": "MATCHED", "binding_eligible": False})
+    payload["query"].update({"text": query_text, "digest": hashlib.sha256(query_text.encode()).hexdigest()})
+    payload["generation"].update({"generation_id": retrieval["generation_id"], "semantic_space_id": retrieval["space_id"],
+        "model_identity": _v2_base_profile_payload()["model_id"], "index_ref": index_ref})
     payload["candidate"]["semantic_interval"] = None
     payload["candidate_provenance"] = {
         "schema_id": "vip_fvs.candidate_provenance.point.v1", "location_kind": "POINT",
-        "location": {"domain": "source_pts", "pts": 0,
-                     "timebase": {"numerator": 1, "denominator": 1000}},
+        "location": {"domain": "source_pts", "pts": hit["pts"],
+                     "timebase": {"numerator": hit["timebase_num"], "denominator": hit["timebase_den"]}},
         "candidate_assertion_ref": payload["candidate"]["candidate_id"],
-        "candidate_digest": payload["candidate"]["assertion_digest"],
+        "candidate_digest": candidate_digest,
         "source_revision_id": payload["source"]["source_revision_id"],
         "source_sha256": payload["source"]["source_sha256"],
-        "stream_index": payload["source"]["selected_stream_index"],
+        "stream_index": hit["stream_index"],
         "query_digest": payload["query"]["digest"],
-        "generation_id": payload["generation"]["generation_id"],
-        "model_id": payload["generation"]["model_identity"],
-        "index_generation_id": payload["generation"]["index_ref"],
+        "generation_id": retrieval["generation_id"],
+        "model_id": _v2_base_profile_payload()["model_id"],
+        "index_generation_id": index_ref,
         "evidence_class": "MATCHED", "binding_eligible": False,
     }
     payload["dependency_digest"] = "0" * 64
@@ -43,7 +122,8 @@ def test_generated_v4_bundle_reaches_fixture_plan_preview_qc_and_receipt(tmp_pat
     bundle_path = save_review_bundle(bundle, tmp_path / "bundle.json")
     reopened = load_review_bundle(bundle_path)
     assert reopened.payload["candidate"]["semantic_interval"] is None
-    assert reopened.payload["candidate_provenance"]["location"]["pts"] == 0
+    assert reopened.payload["candidate_provenance"]["location"]["pts"] == hit["pts"]
+    assert hit["pts"] not in (40, 80), "retrieval POINT must remain distinct from E01 requested interval"
 
     provenance_path = tmp_path / "fixture-provenance.json"
     provenance_path.write_text(json.dumps({"source_kind": "synthetic", "sha256": bundle.payload["source"]["source_sha256"],
