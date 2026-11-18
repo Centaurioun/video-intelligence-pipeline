@@ -7,9 +7,10 @@ export PYTHONPATH=src:experiments:scripts:.
 PY=.venv-gate0/bin/python
 FFMPEG=/opt/homebrew/bin/ffmpeg
 FFPROBE=/opt/homebrew/bin/ffprobe
-WORK=/tmp/vip-fvs-generated-demo
-mkdir -p "$WORK/source"
-"$FFMPEG" -v error -y -f lavfi -i 'testsrc=size=160x90:rate=25' -frames:v 3 \
+WORK="$(mktemp -d "${TMPDIR:-/tmp}/vip-fvs-generated-demo.XXXXXX")"
+WORK="$(cd "$WORK" && pwd -P)"
+mkdir "$WORK/source"
+"$FFMPEG" -v error -n -f lavfi -i 'testsrc=size=160x90:rate=25' -frames:v 3 \
   -c:v mpeg4 -g 3 -pix_fmt yuv420p -video_track_timescale 1000 "$WORK/source/generated.mp4"
 ```
 

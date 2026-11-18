@@ -5,6 +5,7 @@ import argparse
 import hashlib
 import json
 from pathlib import Path
+import stat
 import subprocess
 import sys
 import tempfile
@@ -49,8 +50,15 @@ def _contained_regular(root: Path, relative: str, *, directory: bool = False) ->
     if directory:
         if not path.is_dir():
             raise ValueError("FIXTURE_DIRECTORY_REQUIRED:" + relative)
-    elif not path.is_file():
-        raise ValueError("FIXTURE_FILE_REQUIRED:" + relative)
+    else:
+        try:
+            metadata = path.lstat()
+        except OSError as exc:
+            raise ValueError("FIXTURE_FILE_REQUIRED:" + relative) from exc
+        if not stat.S_ISREG(metadata.st_mode):
+            raise ValueError("FIXTURE_REGULAR_FILE_REQUIRED:" + relative)
+        if metadata.st_nlink != 1:
+            raise ValueError("FIXTURE_PATH_LINK_COUNT_INVALID:" + relative)
     return path
 
 
@@ -109,8 +117,8 @@ def _prepare(args: argparse.Namespace) -> dict[str, Any]:
     if source == output or source.is_relative_to(output):
         raise ValueError("FIXTURE_SOURCE_OUTPUT_OVERLAP")
     ffprobe, ffmpeg = Path(args.ffprobe).resolve(strict=True), Path(args.ffmpeg).resolve(strict=True)
-    cli._fixture_provenance(source, provenance_path)
     source_digest = _fixture_recipe_digest(source, ffmpeg)
+    cli._fixture_provenance(source, provenance_path)
     profile_path = _contained_regular(workspace, "profile.json") if (workspace / "profile.json").exists() else None
     profile = cli._fake_profile_runtime(str(profile_path)) if profile_path else None
     runtime = profile or cli._fake_runtime()
@@ -225,8 +233,8 @@ def _preview(args: argparse.Namespace) -> dict[str, Any]:
         raise ValueError("FIXTURE_DECISION_REQUIRED")
     decision_path = _contained_regular(workspace, "decision.json")
     ffprobe, ffmpeg = Path(args.ffprobe).resolve(strict=True), Path(args.ffmpeg).resolve(strict=True)
-    cli._fixture_provenance(source, provenance_path)
     source_digest = _fixture_recipe_digest(source, ffmpeg)
+    cli._fixture_provenance(source, provenance_path)
     bundle = _read(bundle_path)
     if not isinstance(bundle, dict) or bundle.get("record_schema_version") != "vip_fvs.review_bundle.v4":
         raise ValueError("FIXTURE_BUNDLE_V4_REQUIRED")

@@ -61,6 +61,15 @@ def test_operator_fixture_flow_uses_point_measured_pts_and_supplied_decision(tmp
     assert linked.returncode != 0 and "SYMLINK_REFUSED" in linked.stderr
     source.unlink()
     source.write_bytes(original_source)
+    source.unlink()
+    source.hardlink_to(initial_source)
+    hardlinked = _run(repo, env, "prepare", "--workspace", str(workspace), "--source-revision-id", "rev-cli",
+        "--query", query, "--run-id", "run-cli", "--attempt-id", "hardlinked",
+        "--ffprobe", str(FFPROBE), "--ffmpeg", str(FFMPEG))
+    assert hardlinked.returncode != 0 and "FIXTURE_PATH_LINK_COUNT_INVALID" in hardlinked.stderr
+    assert not (workspace / "prepared").exists()
+    source.unlink()
+    shutil.copyfile(initial_source, source)
     prepared = _run(repo, env, "prepare", "--workspace", str(workspace),
         "--source-revision-id", "rev-cli", "--query", query,
         "--run-id", "run-cli",
