@@ -1,0 +1,38 @@
+{
+  "schema_version": "independent-review.v1",
+  "run_id": "VIP-NONHUMAN-PRODUCT-COMPLETION-01",
+  "lane_id": "P40-REVIEW-02",
+  "base_sha": "939068e55",
+  "head_sha": "fc6080baa2a58bc61c854073524a47a11031c397",
+  "tree_sha": "5627eb0c0c125d4146b24e0cfce7beb721b2ff61",
+  "branch": "review/vipnpc01-p40-v4-combined-r2",
+  "review_status": "ACCEPT",
+  "blocker": false,
+  "changed_paths": [
+    "schemas/vip_fvs/review_bundle.v4.json",
+    "src/vip_fvs/review_bundle.py",
+    "tests/vip_fvs/integration/test_generated_full_editorial_qc.py",
+    "tests/vip_fvs/integration/test_review_bundle_persistence.py",
+    "tests/vip_fvs/unit/test_refinement_adapter.py",
+    "tests/vip_fvs/unit/test_review_bundle.py"
+  ],
+  "findings": [],
+  "review_coverage": {
+    "retrieval_point_and_e01_separation": "NO_FINDING; the generated integration test obtains a retrieval hit from a fresh subprocess, preserves its source PTS/timebase as v4 candidate_provenance, and supplies requested_pts=(40, 80) independently to refine_retrieval_candidate. Assertions show hit PTS 0 is distinct from the requested interval and the request survives through the persisted request identity.",
+    "candidate_evidence_and_authority": "NO_FINDING; candidate and provenance remain MATCHED with binding_eligible false; measured E01 interval alone is pinned into plan timing; fixture decision is explicitly SYNTHETIC_HUMAN; plan, receipt production, and export eligibility remain false.",
+    "v1_v3_compatibility_and_digest_semantics": "NO_FINDING; v1-v3 schema files are unchanged, their runtime branches and digest projection remain unchanged in the implementation diff, and the v4 provenance is included in v4 dependency and record digests. Existing compatibility tests are present in the reported focused suite.",
+    "v4_schema_and_runtime_parity": "NO_FINDING; checked-in v4 schema declares record_schema_version const vip_fvs.review_bundle.v4, and the added test checks the top-level and nested declaration plus source snapshot shape behavior against runtime validation.",
+    "provenance_invalidation_and_refusal": "NO_FINDING; existing v4 tests cover closed shape, source/query/generation/candidate identity relations, invalid POINT/timebase values, digest mutation, persistence and tamper refusal. The candidate diff adds schema/source parity and generated linkage assertions.",
+    "generated_media_qc_receipt": "NO_FINDING in static review; integration code invokes generated fixture FFmpeg/FFprobe preview, verifier, QC, receipt creation, identity checks and tamper refusal without replacing those tools with mocks.",
+    "scope": "NO_FINDING; implementation and plan restrict this path to generated fixtures and do not authorize real media, provider/model execution, actual human approval, export, Gate promotion or production readiness."
+  },
+  "verification": {
+    "method": "Exact candidate HEAD/tree verification, complete diff review from implementation base, approved design/plan comparison, and targeted static inspection.",
+    "tests_run": false,
+    "test_limit": "Could not execute pytest in this checkout: .venv/bin/pytest is absent and available Python has no pytest module. The supplied candidate report states 86 focused tests passed; this review did not independently reproduce that result.",
+    "diff_check": "PASS: git diff --check 4ade30a92..fc6080baa",
+    "workspace_verifier": "NOT_RERUN; supplied task context reports contextual failures for non-main branch and absent external reference sources, secret scan PASS, and source authorization DISABLED_BY_OWNER.",
+    "external_or_network_calls": false
+  },
+  "assessment": "Accept the exact candidate for P40 review. The generated integration test closes the previously documented retrieval-to-editorial linkage gap while retaining separate retrieval POINT and caller-supplied E01 interval authority. No correctness finding was identified in the reviewed diff. Acceptance is a code review disposition only; runtime test claims remain based on supplied evidence and are not independently verified here."
+}
