@@ -72,10 +72,13 @@
       "evidence": "Existing implementation and adversarial tests were inspected by P10; the exact frozen A07 candidate run also passed the required broad tests/gate0/unit suite (957 passed), including the existing boundary/projection/seal suites."
     },
     "A07": {
-      "status": "CANDIDATE_NEEDS_INDEPENDENT_REPAIR",
-      "candidate_commit": "79d6c64981ebea1e4f4d53e9c7fc841f14373f44",
-      "evidence": "Named inventory test passed (1); boundary/projection/seal suites passed (298); broad tests/gate0/unit passed (957). Exact-head independent review NEEDS_CHANGES because the three successor dataclass exceptions are hardcoded without derivation from the frozen successor plan/spec.",
-      "next": "P10 repairs only the named unit-test file using exact frozen successor blob sources, then reruns required suites and queues a fresh independent exact-head review."
+      "status": "CANDIDATE_AWAITING_FRESH_INDEPENDENT_REVIEW",
+      "candidate_commit": "47be9ad342c9eb8ba8341dac46ed24bb4c49253a",
+      "candidate_parent": "40e181ec368fdba9bf0be964ce041e9621a6acb0",
+      "report_commit": "cc24f59f11d37026350ba4acb3cea0bd502a360a",
+      "evidence": "Repaired the inventory test to derive successor declarations from exact frozen spec/plan blobs and compare against the independent data-only manifest; named test 1 passed, focused suites 298 passed, broad tests/gate0/unit 957 passed on exact candidate.",
+      "review": "First review NEEDS_CHANGES on prior candidate 79d6c64981ebea1e4f4d53e9c7fc841f14373f44. Fresh exact-candidate review of 47be9ad342c9eb8ba8341dac46ed24bb4c49253a is active in thread 01a1ec99-98e5-70a3-9a6a-fecbffa9ca59 on bound review branch review/vipnpc01-p10-a07-r2.",
+      "next": "Do not integrate the test candidate until the fresh reviewer records ACCEPT; then independently verify exact SHAs/path ownership and integrate candidate plus compact readiness evidence."
     },
     "B05-C05-D02": {
       "status": "PASS_VERIFIED_FOCUSED_GENERATED",
@@ -88,11 +91,13 @@
       "limitation": "No historical D05 build receipt or real benchmark/Gate acceptance observed."
     },
     "E01-E05": {
-      "status": "BLOCKED_CONTRACT_SPEC_REVIEW_PENDING",
-      "evidence": "P40 verified 14 generated preview/editorial tests and 171 temporal tests pass with generated FFmpeg/FFprobe. Current ReviewBundle v3 requires candidate.semantic_interval; refinement_adapter uses a 0..1 internal semantic-window placeholder and retains the upstream claim in original_claim. The current contract cannot represent POINT faithfully at the handoff.",
-      "advisory": "ChatGPT recommended an additive ReviewBundle v4 with digest-bound POINT provenance, explicit measured refinement request, unchanged v1-v3 semantics, and generated integration/refusal/compatibility tests. The Owner directed H0 to follow that ruling as the Owner decision.",
-      "design_commit": "27bd681d03a74823854c723537e40ba494c2dd76",
-      "next": "Await written spec review required by the brainstorming skill. No v4 code changes yet; all unrelated lanes continue."
+      "status": "APPROVED_SPEC_AND_PLAN_IMPLEMENTATION_IN_PROGRESS",
+      "evidence": "ReviewBundle v4 POINT provenance design spec 27bd681d03a74823854c723537e40ba494c2dd76 was explicitly approved by Owner; implementation plan 939068e55a228cd47087cd76ee445b78088dcb4b was explicitly approved before implementation.",
+      "contract": "Additive v4 only. V1-v3 remain closed and unchanged. Candidate POINT is digest-bound MATCHED/nonbinding; E01 must measure a separate explicit region request before plan timing.",
+      "implementation_thread": "01a1ec97-691d-7752-b218-ba1b5d900f4d",
+      "implementation_branch": "codex/vipnpc01-p40-v4",
+      "implementation_base": "939068e55a228cd47087cd76ee445b78088dcb4b",
+      "next": "Implement generated-only plan, refusal and compatibility tests; then fresh independent exact-SHA review."
     },
     "F01-F03": {
       "status": "PASS_VERIFIED_BOUNDED_SYNTHETIC_WITH_LIMITS",
@@ -100,7 +105,11 @@
     },
     "operator_docs": {
       "status": "PASS_REUSED",
-      "evidence": "P60 found existing PR #299 operator guide and decision checklist adequate; no new doc needed. PR #299 CodeScene check was observed failed."
+      "evidence": "P60 found existing PR #299 operator guide and decision checklist adequate; no new doc needed. PR #299 CodeScene check was observed failed.",
+      "supplemental_runtime_check": {
+        "status": "PASS_LOCAL_CLI_HELP",
+        "evidence": "H0 ran root help plus index-local, query-local, index-multi, query-multi, and source-select help using the existing shared project venv; all six commands exited 0. No source/media operation was invoked."
+      }
     },
     "HUMAN_PENDING": {
       "status": "OUTSIDE_DENOMINATOR",
@@ -108,7 +117,10 @@
     },
     "P70": {
       "status": "IN_PROGRESS_H0_INTEGRATION_AND_EXACT_HEAD_VERIFICATION",
-      "evidence": "H0 committed the P00 delta/spec document; P10 candidate is under bounded repair after independent review; P20/P30/P40/P50/P60 read-only handoffs are committed on their exclusive branches and are being integrated only after SHA/path verification."
+      "evidence": "P20/P30/P40-audit/P50/P60 report-only handoffs are integrated on exclusive paths. P10 corrected candidate and report await fresh independent review and exact-base disposition. P40 v4 implementation is active on its exclusive branch after written spec and plan approvals.",
+      "execution_head_at_update": "939068e55a228cd47087cd76ee445b78088dcb4b",
+      "execution_remote": "not_created",
+      "next": "Integrate only accepted fresh candidates, finish source/secret/verifier checks, publish an authorized draft PR, and verify execution-branch remote synchronization."
     }
   },
   "native_threads": {
@@ -140,7 +152,23 @@
       "P60": {
         "thread": "01a1ec7a-2a53-7ef0-9314-2f8c246c167e",
         "branch": "codex/vipnpc01-p60-operator-docs"
+      },
+      "P10_A07_REVIEW_2": {
+        "thread": "01a1ec99-98e5-70a3-9a6a-fecbffa9ca59",
+        "branch": "review/vipnpc01-p10-a07-r2",
+        "candidate": "47be9ad342c9eb8ba8341dac46ed24bb4c49253a"
+      },
+      "P40_V4_IMPLEMENTATION": {
+        "thread": "01a1ec97-691d-7752-b218-ba1b5d900f4d",
+        "branch": "codex/vipnpc01-p40-v4",
+        "base": "939068e55a228cd47087cd76ee445b78088dcb4b"
       }
+    },
+    "observed_overlap_addition": {
+      "P10_repair_active_from_epoch": 1794970218,
+      "P40_implementation_active_from_epoch": 1794970708,
+      "overlap_through_P10_completion_epoch": 1794970837,
+      "evidence": "P10 and P40 native thread status records both reported active during 1794970708-1794970837; separate worktrees/branches and write sets observed."
     }
   },
   "authority_boundary": "Generated/synthetic fixtures and local development only; no protected media, authentic inference, downloads, provider/cloud operation, real export, Gate promotion, or canonical-main merge.",
