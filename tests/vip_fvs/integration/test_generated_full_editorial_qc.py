@@ -12,8 +12,10 @@ import pytest
 from tests.vip_fvs.integration.test_local_preview_real_tools_generated import (
     FFMPEG, FFPROBE, _authorization, _generated_selection,
 )
+from gate3.authority import RECORD_KIND_REFINEMENT, evidence_digest as refinement_evidence_digest
 from vip_fvs.editorial_plan import editorial_decision, build_fixture_plan_from_review_bundle
 from vip_fvs.local_preview import LocalPreviewAdapter
+from vip_fvs.refinement_adapter import refine_retrieval_candidate
 from vip_fvs.real_plan import load_real_plan, save_real_plan
 from vip_fvs.real_preview_qc import TechnicalQC
 from vip_fvs.real_preview_receipt import build_fixture_preview_receipt, save_fixture_preview_receipt
@@ -89,7 +91,38 @@ print(json.dumps(query_local_index(sys.argv[1],sys.argv[4],runtime=runtime,seman
 def test_generated_v4_bundle_reaches_fixture_plan_preview_qc_and_receipt(tmp_path: Path):
     selection, source = _generated_selection(tmp_path, "v4-generated", "rev-v4-generated", target_revision=1)
     hit, retrieval, query_text, index_ref = _generated_fresh_process_hit(source, tmp_path)
+    requested_pts = (40, 80)
+    refinement_result = refine_retrieval_candidate(
+        hit, source_path=source, source_revision_id="rev-v4-generated",
+        requested_pts=requested_pts, stream_index=hit["stream_index"],
+        selected_stream_index=hit["stream_index"], attempt_id="v4-generated-e01",
+    )
+    refinement = dict(refinement_result.measured_refinement)
+    fixture_source = selection.bundle.payload["source"]
+    refinement["source_probe_artifact_ref"] = fixture_source["probe_artifact_ref"]
+    refinement["source_probe_digest"] = fixture_source["probe_digest"]
+    request_identity = next(
+        entry["request_identity"] for entry in refinement["validation_results"]
+        if isinstance(entry, dict) and "request_identity" in entry
+    )
+    assert refinement_result.binding_eligible is True
+    assert refinement_result.source_digest_before == refinement_result.source_digest_after == hit["source_sha256"]
+    assert refinement["source_revision_id"] == "rev-v4-generated"
+    assert refinement["stream_index"] == hit["stream_index"]
+    assert refinement["time_base"] == {"num": hit["timebase_num"], "den": hit["timebase_den"]}
+    assert (refinement["start_ticks"], refinement["end_ticks"]) == requested_pts
+    assert hit["pts"] == 0
+    assert hit["pts"] not in requested_pts
+    refinement_path = tmp_path / "retrieved-hit-refinement.json"
+    refinement["source_pts_interval"] = {"start": requested_pts[0], "end": requested_pts[1],
+                                         "time_domain": "source_pts", "endpoint_semantics": "half_open"}
+    refinement["timebase"] = refinement["time_base"]
+    refinement["selected_stream_index"] = hit["stream_index"]
+    refinement["evidence_artifact_ref"] = str(refinement_path)
+    refinement["evidence_digest"] = refinement_evidence_digest(RECORD_KIND_REFINEMENT, refinement)
+    refinement_path.write_text(json.dumps(refinement, sort_keys=True, separators=(",", ":")) + "\n")
     payload = selection.bundle.payload
+    payload["refinement"].pop("request_identity", None)
     candidate_id = f"candidate:{retrieval['generation_id']}:{hit['row_id']}"
     candidate_digest = hashlib.sha256(json.dumps({"source_sha256": hit["source_sha256"], "row_id": hit["row_id"],
         "pts": hit["pts"], "timebase_num": hit["timebase_num"], "timebase_den": hit["timebase_den"],
@@ -116,6 +149,18 @@ def test_generated_v4_bundle_reaches_fixture_plan_preview_qc_and_receipt(tmp_pat
         "index_generation_id": index_ref,
         "evidence_class": "MATCHED", "binding_eligible": False,
     }
+    payload["source"].update({"source_sha256": refinement_result.source_digest_after,
+                              "selected_stream_index": refinement["selected_stream_index"],
+                              "timebase": refinement["timebase"]})
+    payload["generation"]["attempt_id"] = refinement["attempt_id"]
+    payload["refinement"].update({
+        "refinement_id": refinement["refinement_id"], "status": "MEASURED",
+        "source_revision_id": refinement["source_revision_id"],
+        "selected_stream_index": refinement["selected_stream_index"],
+        "source_pts_interval": refinement["source_pts_interval"], "timebase": refinement["timebase"],
+        "attempt_id": refinement["attempt_id"], "evidence_artifact_ref": str(refinement_path),
+        "evidence_digest": refinement["evidence_digest"], "evidence_class": "MEASURED",
+    })
     payload["dependency_digest"] = "0" * 64
     bundle = ReviewBundle.create(payload, run_id="v4-generated-run", bundle_id="v4-generated-bundle",
                                  created_at="2026-11-18T00:00:00Z")
@@ -135,7 +180,14 @@ def test_generated_v4_bundle_reaches_fixture_plan_preview_qc_and_receipt(tmp_pat
     artifacts = build_fixture_plan_from_review_bundle(bundle_path, fixture_provenance_path=provenance_path,
         decision=decision, plan_id="v4-fixture-plan", plan_revision=1)
     interval = refinement["source_pts_interval"]
-    assert interval == {"start": 40, "end": 80, "time_domain": "source_pts", "endpoint_semantics": "half_open"}
+    assert interval == {"start": requested_pts[0], "end": requested_pts[1],
+                        "time_domain": "source_pts", "endpoint_semantics": "half_open"}
+    assert request_identity["request"]["requested_start_pts"] == requested_pts[0]
+    assert request_identity["request"]["requested_end_pts"] == requested_pts[1]
+    assert reopened.payload["candidate_provenance"]["location"]["pts"] == hit["pts"]
+    assert reopened.payload["candidate_provenance"]["location"]["pts"] not in (interval["start"], interval["end"])
+    assert reopened.payload["refinement"]["request_identity"]["request"]["requested_start_pts"] == requested_pts[0]
+    assert reopened.payload["refinement"]["request_identity"]["request"]["requested_end_pts"] == requested_pts[1]
     assert artifacts.plan.pinned_refinements[refinement["refinement_id"]]["source_pts_interval"] == interval
     assert artifacts.plan.export_eligible is False
     rejected = editorial_decision(decision_id="v4-fixture-rejected", principal_kind="SYNTHETIC_HUMAN",
