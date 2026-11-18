@@ -4,7 +4,7 @@ This guide runs the local product checks using **newly generated fixtures and a 
 
 ## Run the product checks
 
-For a generated CLI workflow, follow the [multi-source operator recipe](../vip-product-coding-gaps-01/C2-OPERATOR-GUIDE.md).
+For generated CLI workflows, follow the [multi-source operator recipe](../vip-product-coding-gaps-01/C2-OPERATOR-GUIDE.md) or the [editorial handoff guide](../../guides/vip-fvs-synthetic-editorial-handoff.md).
 
 Each command creates its own temporary generated inputs. The CLI scenarios run as separate OS processes where the milestone requires persistence across restart.
 
@@ -27,7 +27,7 @@ PYTHONPATH=src:experiments python -m pytest -q \
   tests/vip_fvs/integration/test_fixture_editorial_handoff.py::test_fixture_plan_can_be_built_from_persisted_bundle_and_explicit_decision
 ```
 
-This exercises the fixture-only API `vip_fvs.editorial_plan.build_fixture_plan_from_review_bundle(...)`. It reloads a saved ReviewBundle and its E01 evidence, requires a canonical synthetic provenance sidecar and a caller-supplied typed decision, saves the versioned plan, then reopens it and checks its digest. There is no CLI or decision-file format for this API. The test shows how the explicit synthetic decision fixture is constructed; the API does not create a decision.
+This exercises the fixture-only API `vip_fvs.editorial_plan.build_fixture_plan_from_review_bundle(...)`. It reloads a saved ReviewBundle and its E01 evidence, requires a canonical synthetic provenance sidecar and a caller-supplied typed decision, saves the versioned plan, then reopens it and checks its digest. The editorial handoff guide covers the CLI and caller-supplied decision JSON. This API test shows the equivalent typed input.
 
 ```bash
 PYTHONPATH=src:experiments python -m pytest -q \
