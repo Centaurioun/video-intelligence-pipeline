@@ -41,6 +41,7 @@ import struct
 import subprocess
 import sys
 import time
+import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -325,15 +326,45 @@ def _fsync_directory(path: Path) -> None:
         os.close(descriptor)
 
 
-def _write_atomic(path: Path, payload: bytes) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    temporary = path.with_name(path.name + ".tmp")
-    with temporary.open("wb") as stream:
-        stream.write(payload)
-        stream.flush()
-        os.fsync(stream.fileno())
-    os.replace(temporary, path)
-    _fsync_directory(path.parent)
+def _write_atomic(repetition_dir: Path, path: Path, payload: bytes) -> None:
+    """Write under an opened repetition root without following path symlinks."""
+    relative = path.relative_to(repetition_dir)
+    if not relative.parts or any(part in {".", ".."} for part in relative.parts):
+        raise RunRefusal("artifact path escapes repetition directory")
+
+    directory_fd = os.open(repetition_dir, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+    try:
+        for part in relative.parts[:-1]:
+            try:
+                os.mkdir(part, dir_fd=directory_fd)
+            except FileExistsError:
+                pass
+            child_fd = os.open(
+                part, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=directory_fd
+            )
+            os.close(directory_fd)
+            directory_fd = child_fd
+        temporary = f".{relative.name}.{uuid.uuid4().hex}.tmp"
+        fd = os.open(
+            temporary, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW,
+            0o666, dir_fd=directory_fd,
+        )
+        try:
+            with os.fdopen(fd, "wb") as stream:
+                stream.write(payload)
+                stream.flush()
+                os.fsync(stream.fileno())
+            os.replace(temporary, relative.name, src_dir_fd=directory_fd,
+                       dst_dir_fd=directory_fd)
+            os.fsync(directory_fd)
+        except BaseException:
+            try:
+                os.unlink(temporary, dir_fd=directory_fd)
+            except FileNotFoundError:
+                pass
+            raise
+    finally:
+        os.close(directory_fd)
 
 
 # ---------------------------------------------------------------------------
@@ -464,10 +495,10 @@ class _Executor:
             if hashlib.sha256(on_disk).hexdigest() == existing["digest"]:
                 self.idempotent_replays += 1
             else:
-                _write_atomic(target, artifact)
+                _write_atomic(self.repetition_dir, target, artifact)
                 self.repairs += 1
         else:
-            _write_atomic(target, artifact)
+            _write_atomic(self.repetition_dir, target, artifact)
             self.journal.append_artifact(job, stage, content_digest, work_digest,
                                          len(artifact))
             self.primary_writes += 1
