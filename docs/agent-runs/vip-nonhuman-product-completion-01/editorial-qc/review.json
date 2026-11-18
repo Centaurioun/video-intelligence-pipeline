@@ -1,0 +1,44 @@
+{
+  "portfolio_id": "VIP/NONHUMAN-PRODUCT-COMPLETION/01",
+  "lane_id": "P40-V4-REVIEW-1",
+  "disposition": "NEEDS_CHANGES",
+  "binding": {
+    "project_id": "1c15c3b9-5df2-46fb-9d3b-285b8c2189ee (task packet; local project-id verification NOT_OBSERVED)",
+    "worktree": "/Users/yusuf/.codex/worktrees/17a2/video-intelligence-pipeline",
+    "branch": "review/vipnpc01-p40-v4-r1",
+    "base_sha": "939068e55a228cd47087cd76ee445b78088dcb4b",
+    "head_sha": "4ade30a925001b6d65797be8fcd56f67bea734cd",
+    "tree": "98be7288695d31dbd9ee260239cc2ca9c9c47e2a",
+    "clean_before_review": true,
+    "changed_paths": [
+      "schemas/vip_fvs/review_bundle.v4.json",
+      "src/vip_fvs/review_bundle.py",
+      "tests/vip_fvs/unit/test_review_bundle.py",
+      "tests/vip_fvs/unit/test_refinement_adapter.py",
+      "tests/vip_fvs/integration/test_review_bundle_persistence.py",
+      "tests/vip_fvs/integration/test_generated_full_editorial_qc.py"
+    ]
+  },
+  "findings": [
+    {
+      "priority": "P1",
+      "file": "tests/vip_fvs/integration/test_generated_full_editorial_qc.py:21-46",
+      "finding": "The end-to-end test does not start from an actual generated retrieval result. It calls _generated_selection, takes its preconstructed ReviewBundle payload, then manually inserts candidate_provenance and hard-codes POINT PTS 0. It therefore does not prove the plan-required path from generated index/query retrieval through provenance-preserving v4 save/reopen and E01–E05. The source interval is 40–80 in the helper, so separation is illustrated, but retrieval candidate continuity is untested.",
+      "evidence": "The test contains no retrieval/index/query API call; candidate fields are copied from payload sections at lines 30-37. The plan Task 4 requires the integration test to perform retrieval and v4 save/reopen, and the spec positive test requires fresh-process generated retrieval to yield the POINT.",
+      "required_change": "Build the integration input from the existing generated index/query retrieval path and carry that returned typed MATCHED POINT candidate through bundle assembly. If current APIs cannot do this without a contract change, record the missing consumer/field instead of presenting a manually synthesized candidate as the connected journey."
+    },
+    {
+      "priority": "P2",
+      "file": "schemas/vip_fvs/review_bundle.v4.json:60-70; src/vip_fvs/review_bundle.py:138-145",
+      "finding": "The v4 schema and Python closed-shape validator accept different source payloads. JSON Schema requires source_locator and snapshot, but Python accepts a v4 source with neither (and rejects only a partial pair). A payload can therefore pass ReviewBundle.create/from_record while failing the published v4 schema, weakening schema/runtime agreement.",
+      "evidence": "The source.required list in v4 JSON Schema contains source_locator and snapshot. In _validate_payload, v4 only adds those keys when snapshot exists; with neither key, the base source key set is accepted.",
+      "required_change": "Choose and enforce one v4 source shape in both validators: require the complete source snapshot identity in Python, or make the schema permit the no-snapshot variant with a closed conditional schema. Add a regression proving schema and Python accept/refuse the same v4 source shapes."
+    }
+  ],
+  "verification": {
+    "command": "PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/pytest -q -p no:cacheprovider tests/vip_fvs/unit/test_review_bundle.py tests/vip_fvs/unit/test_refinement_adapter.py tests/vip_fvs/integration/test_review_bundle_persistence.py tests/vip_fvs/integration/test_editorial_resume.py tests/vip_fvs/integration/test_local_preview_real_tools_generated.py tests/vip_fvs/integration/test_source_snapshot_temporal_authority_successor.py tests/vip_fvs/integration/test_generated_full_editorial_qc.py",
+    "result": "85 passed in 2.31s",
+    "scope": "Focused assigned regression suite; generated FFmpeg/FFprobe path invoked by existing test/helper code. Read-only inspection of v1-v3 schemas, candidate validation, digest projection, persistence, and generated end-to-end test.",
+    "limitations": "This review did not run the repository workspace verifier or secret audit; their claims were not independently certified. No provider/model, protected media, human review, production export, or Gate action was performed. Effective model family was not observable."
+  }
+}

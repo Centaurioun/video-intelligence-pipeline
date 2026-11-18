@@ -97,13 +97,33 @@
       "limitation": "No historical D05 build receipt or real benchmark/Gate acceptance observed."
     },
     "E01-E05": {
-      "status": "APPROVED_SPEC_AND_PLAN_IMPLEMENTATION_IN_PROGRESS",
+      "status": "CANDIDATE_NEEDS_CHANGES",
       "evidence": "ReviewBundle v4 POINT provenance design spec 27bd681d03a74823854c723537e40ba494c2dd76 was explicitly approved by Owner; implementation plan 939068e55a228cd47087cd76ee445b78088dcb4b was explicitly approved before implementation.",
       "contract": "Additive v4 only. V1-v3 remain closed and unchanged. Candidate POINT is digest-bound MATCHED/nonbinding; E01 must measure a separate explicit region request before plan timing.",
       "implementation_thread": "01a1ec97-691d-7752-b218-ba1b5d900f4d",
       "implementation_branch": "codex/vipnpc01-p40-v4",
       "implementation_base": "939068e55a228cd47087cd76ee445b78088dcb4b",
-      "next": "Implement generated-only plan, refusal and compatibility tests; then fresh independent exact-SHA review."
+      "next": "Integrate only after both repairs pass focused suites and a fresh exact-SHA review accepts the combined candidate.",
+      "candidate_commit": "4ade30a925001b6d65797be8fcd56f67bea734cd",
+      "review_report": "docs/agent-runs/vip-nonhuman-product-completion-01/editorial-qc/review.json",
+      "review_disposition": "NEEDS_CHANGES",
+      "review_findings": [
+        "P1: current integration test synthesizes candidate provenance from a prebuilt bundle and hardcodes pts=0; it does not call generated retrieval.",
+        "P2: reviewer alleged schema/runtime source-shape mismatch; H0 read the complete source_v4 oneOf and Python pair check and has not reproduced this claim.",
+        "H0 found an additional direct schema issue at review_bundle.v4.json: record_schema_version.const still says v3; assigned an exclusive schema/test repair."
+      ],
+      "repair_lanes": {
+        "retrieval_test": {
+          "branch": "codex/vipnpc01-p40-v4-retrieval-fix1",
+          "base": "4ade30a925001b6d65797be8fcd56f67bea734cd",
+          "scope": "tests/vip_fvs/integration/test_generated_full_editorial_qc.py only"
+        },
+        "schema_consistency": {
+          "branch": "codex/vipnpc01-p40-v4-schema-fix1",
+          "base": "4ade30a925001b6d65797be8fcd56f67bea734cd",
+          "scope": "schemas/vip_fvs/review_bundle.v4.json and tests/vip_fvs/unit/test_review_bundle.py only"
+        }
+      }
     },
     "F01-F03": {
       "status": "PASS_VERIFIED_BOUNDED_SYNTHETIC_WITH_LIMITS",
@@ -122,12 +142,12 @@
       "evidence": "59 thumbnails \u00d7 3 intents = 177 actual human judgments remain pending; no private pack accessed and no labels or approval inferred."
     },
     "P70": {
-      "status": "IN_PROGRESS; P10_CANDIDATE_REJECTED_PENDING_SECOND_REPAIR",
+      "status": "IN_PROGRESS; P40_CANDIDATE_NEEDS_CHANGES",
       "evidence": "P20/P30/P40-audit/P50/P60 report-only handoffs are integrated on exclusive paths. P10 corrected candidate and report await fresh independent review and exact-base disposition. P40 v4 implementation is active on its exclusive branch after written spec and plan approvals.",
       "execution_head_at_update": "939068e55a228cd47087cd76ee445b78088dcb4b",
       "execution_remote": "not_created",
       "next": "Integrate only accepted fresh candidates, finish source/secret/verifier checks, publish an authorized draft PR, and verify execution-branch remote synchronization.",
-      "latest_review": "Fresh exact-candidate review of 47be9ad342c9eb8ba8341dac46ed24bb4c49253a returned NEEDS_CHANGES with two P2 findings; report integrated at g0/reviews/A07-2.json."
+      "latest_review": "P40 exact-SHA review at 4ade30a925001b6d65797be8fcd56f67bea734cd returned NEEDS_CHANGES; report copied to editorial-qc/review.json. H0 added independently observed record_schema_version v3 const finding."
     }
   },
   "native_threads": {
@@ -169,6 +189,21 @@
         "thread": "01a1ec97-691d-7752-b218-ba1b5d900f4d",
         "branch": "codex/vipnpc01-p40-v4",
         "base": "939068e55a228cd47087cd76ee445b78088dcb4b"
+      },
+      "P40_V4_REVIEW_1": {
+        "thread": "01a1eca0-ff12-7a22-95c7-b96c88a3918c",
+        "branch": "review/vipnpc01-p40-v4-r1",
+        "candidate": "4ade30a925001b6d65797be8fcd56f67bea734cd"
+      },
+      "P40_V4_RETRIEVAL_REPAIR_1": {
+        "thread": "01a1eca2-f5b2-72d1-b63c-bd0a48002245",
+        "branch": "codex/vipnpc01-p40-v4-retrieval-fix1",
+        "base": "4ade30a925001b6d65797be8fcd56f67bea734cd"
+      },
+      "P40_V4_SCHEMA_REPAIR_1": {
+        "thread": "01a1eca4-ed4b-7482-8cd5-1fa5aa86479d",
+        "branch": "codex/vipnpc01-p40-v4-schema-fix1",
+        "base": "4ade30a925001b6d65797be8fcd56f67bea734cd"
       }
     },
     "observed_overlap_addition": {
