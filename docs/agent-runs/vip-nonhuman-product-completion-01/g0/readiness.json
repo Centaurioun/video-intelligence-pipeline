@@ -72,17 +72,18 @@
         "The four false-green checks named in the core exist across test_evidence_seal.py and test_evidence_projection.py; the interface comparison exists as test_successor_interface_manifest_matches_frozen_spec in test_evidence_boundary.py.",
         "Frozen core's named test path tests/gate0/unit/test_evidence_constants.py and named test test_plan_owned_interface_manifest_is_unique_and_complete are absent at this base. No same-named test exists under tests/gate0/unit.",
         "Adjacent existing coverage is test_tasks12_13_14_16_s9_inventory_is_exact in test_evidence_seal.py and test_successor_interface_manifest_matches_frozen_spec in test_evidence_boundary.py.",
-        "The missing frozen named acceptance test was added at tests/gate0/unit/test_evidence_constants.py; it pins the approved plan blob and checks unique, complete declaration-name inventories, including the three frozen successor dataclass additions."
+        "The missing frozen named acceptance test was added at tests/gate0/unit/test_evidence_constants.py; it pins the approved plan blob and checks unique, complete declaration-name inventories, including the three frozen successor dataclass additions.",
+        "The successor dataclass inventory now comes from Python dataclass declarations parsed out of exact frozen spec blob d3d7a4611e375317e651049bceb345fe0d879744; the exact frozen implementation-plan blob 5770a349b2b052e201d9c49b78092cb41bb38d39 is checked as linking that spec. Baseline V7 plan inventory is SHA-1 verified."
       ],
-      "next_action": "Reconcile the independent exact-commit review and obtain separate Owner disposition if an acceptance/promotion claim is needed.",
-      "limitation": "Named, focused and broad local/synthetic unit tests passed on the exact candidate recorded below. This does not establish Owner acceptance, independent review completion, or Gate promotion."
+      "next_action": "Reconcile independent review against candidate 47be9ad342c9eb8ba8341dac46ed24bb4c49253a; keep Owner acceptance and Gate promotion separate.",
+      "limitation": "The latest candidate passed named, focused and broad local/synthetic verification. Independent exact-commit review, Owner acceptance, and Gate promotion are NOT_OBSERVED."
     }
   ],
   "current_acceptance": {
     "status": "LOCAL_SYNTHETIC_VERIFICATION_PASS; OWNER_ACCEPTANCE_NOT_OBSERVED",
-    "candidate_sha": "79d6c64981ebea1e4f4d53e9c7fc841f14373f44",
-    "candidate_tree": "0df191a44635fdeebc35c9da7786e5932cfe072d",
-    "detail": "The earlier absence of H3-A03-A07 run receipts remains historical context, not evidence of failure. This follow-up observed the named inventory check, focused suites, and broad tests/gate0/unit suite pass on the exact candidate. Owner acceptance, independent review disposition, and Gate promotion are NOT_OBSERVED."
+    "candidate_sha": "47be9ad342c9eb8ba8341dac46ed24bb4c49253a",
+    "candidate_tree": "ce3269b8c7273db1d48a152770b251d19b9b9f62",
+    "detail": "The review finding on successor declaration provenance was repaired in the new exact candidate and named, focused and broad local/synthetic tests passed. The previous candidate's results are retained as superseded history. Independent review of this latest candidate, Owner acceptance, and Gate promotion are NOT_OBSERVED."
   },
   "verification_commands": {
     "executed": [
@@ -129,6 +130,35 @@
   "test_execution": "NOT_RUN",
   "handoff": "Static coverage and implementation seams look reusable for A03-A06. A07's frozen named test hook needs an explicit contract disposition. No dynamic PASS or acceptance claim.",
   "candidate_verification": {
+    "candidate_commit": "47be9ad342c9eb8ba8341dac46ed24bb4c49253a",
+    "candidate_parent": "40e181ec368fdba9bf0be964ce041e9621a6acb0",
+    "candidate_tree": "ce3269b8c7273db1d48a152770b251d19b9b9f62",
+    "candidate_changed_paths": [
+      "tests/gate0/unit/test_evidence_constants.py"
+    ],
+    "review_finding_repaired": "Expected successor dataclass names were previously hardcoded. The revised test extracts frozen dataclass declarations and field annotations from the exact successor spec Git blob, checks their uniqueness, and compares the independent manifest against that inventory.",
+    "named_test": {
+      "command": "PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=.:src /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/pytest -q -p no:cacheprovider tests/gate0/unit/test_evidence_constants.py::test_plan_owned_interface_manifest_is_unique_and_complete",
+      "result": "1 passed",
+      "exit_code": 0
+    },
+    "focused_suites": {
+      "command": "PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=.:src /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/pytest -q -p no:cacheprovider tests/gate0/unit/test_evidence_boundary.py tests/gate0/unit/test_evidence_projection.py tests/gate0/unit/test_evidence_seal.py",
+      "result": "298 passed in 142.88s",
+      "exit_code": 0
+    },
+    "broad_suite": {
+      "command": "PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=.:src /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/pytest -q -p no:cacheprovider -ra tests/gate0/unit",
+      "result": "957 passed in 191.48s; no skip/xfail summary was reported",
+      "exit_code": 0
+    },
+    "limitations": [
+      "Local/synthetic unit verification only; no protected/archive media, provider/model/cloud operation, build/sign/codesign, profile measurement, live Stage-B, or Gate promotion.",
+      "The revised candidate has not received an observed independent exact-commit review disposition.",
+      "No Owner acceptance claim."
+    ]
+  },
+  "prior_candidate_verification": {
     "candidate_commit": "79d6c64981ebea1e4f4d53e9c7fc841f14373f44",
     "candidate_parent": "3a56bb756289e3cb44d3e3b7e959b4c22ee64813",
     "candidate_tree": "0df191a44635fdeebc35c9da7786e5932cfe072d",
