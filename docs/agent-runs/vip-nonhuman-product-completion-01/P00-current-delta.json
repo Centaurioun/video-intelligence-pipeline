@@ -1,0 +1,365 @@
+{
+  "schema": "vip-nonhuman-product-completion.current-delta.v1",
+  "portfolio_id": "VIP/NONHUMAN-PRODUCT-COMPLETION/01",
+  "observed_at": "2026-11-18",
+  "canonical_main": {
+    "local_sha": "c40a9336b86b70330fcda317155daa8f6b94dc4a",
+    "origin_sha": "c40a9336b86b70330fcda317155daa8f6b94dc4a",
+    "ancestry": "equal"
+  },
+  "preserved_primary_checkout": {
+    "path": "/Users/yusuf/Repos/video-intelligence-pipeline",
+    "branch": "integration/h3-a07-verified-adoption-20261005",
+    "head": "98ce26c71cb0776027a3431d18df27bedcb3ffff",
+    "upstream": "gone",
+    "status": "preserved; 246 changed/untracked paths observed; no changes made"
+  },
+  "execution_branch": {
+    "path": "/Users/yusuf/.codex/worktrees/vip-nonhuman-completion-h0/video-intelligence-pipeline",
+    "branch": "codex/vip-nonhuman-product-completion-01",
+    "base_sha": "3a56bb756289e3cb44d3e3b7e959b4c22ee64813",
+    "base_tree": "401d3c765d81bbfcb8ddd28c86423af84b5e3717",
+    "clean_at_reconciliation": true,
+    "remote_branch": "origin/codex/vip-nonhuman-product-completion-01",
+    "latest_integrated_candidate": "fbc12d13c",
+    "integration_head_before_checkpoint": "2ca810bdb",
+    "last_verified_head": "eb678eb409eaf2d15ba0a35436a3d06eb6547c22",
+    "remote_head_at_last_sync": "eb678eb409eaf2d15ba0a35436a3d06eb6547c22",
+    "remote_sync": "equal after final non-force push; exact closing fetch verification is recorded in final handoff"
+  },
+  "pull_requests": [
+    {
+      "number": 291,
+      "state": "OPEN",
+      "draft": true,
+      "head": "ef3a4eb1b7f2763fcfa319332d1a44b4ed540412",
+      "base": "c40a9336b86b70330fcda317155daa8f6b94dc4a"
+    },
+    {
+      "number": 293,
+      "state": "OPEN",
+      "draft": true,
+      "head": "eb77ea9074ee228eed9d411189594db152a25b18",
+      "base": "ef3a4eb1b7f2763fcfa319332d1a44b4ed540412"
+    },
+    {
+      "number": 298,
+      "state": "OPEN",
+      "draft": true,
+      "head": "a3b3509378f965ec8e6e6978a99a95506b4428bc",
+      "base": "eb77ea9074ee228eed9d411189594db152a25b18"
+    },
+    {
+      "number": 299,
+      "state": "OPEN",
+      "draft": true,
+      "head": "57b01d8d13b5892f8f27aa32d17605c11b42f920",
+      "base": "a3b3509378f965ec8e6e6978a99a95506b4428bc"
+    },
+    {
+      "number": 300,
+      "state": "OPEN",
+      "draft": true,
+      "head": "50a92a3f743a14a3c73c07ab8115a10757d88c65",
+      "base": "57b01d8d13b5892f8f27aa32d17605c11b42f920"
+    },
+    {
+      "number": 301,
+      "state": "OPEN",
+      "draft": true,
+      "head": "3a56bb756289e3cb44d3e3b7e959b4c22ee64813",
+      "base": "50a92a3f743a14a3c73c07ab8115a10757d88c65"
+    },
+    {
+      "number": 302,
+      "state": "OPEN",
+      "draft": true,
+      "title": "VIP nonhuman product completion 01",
+      "head": "eb678eb409eaf2d15ba0a35436a3d06eb6547c22",
+      "base": "3a56bb756289e3cb44d3e3b7e959b4c22ee64813",
+      "head_branch": "codex/vip-nonhuman-product-completion-01",
+      "base_branch": "codex/vip-retrieval-quality-01",
+      "url": "https://github.com/Centaurioun/video-intelligence-pipeline/pull/302",
+      "last_observed_head_before_final_ledger": "eb678eb409eaf2d15ba0a35436a3d06eb6547c22"
+    }
+  ],
+  "lane_dispositions": {
+    "A03-A06": {
+      "status": "PASS_REUSED_VERIFIED_TESTS",
+      "evidence": "Existing implementation and adversarial tests were inspected by P10; the exact frozen A07 candidate run also passed the required broad tests/gate0/unit suite (957 passed), including the existing boundary/projection/seal suites."
+    },
+    "A07": {
+      "status": "PASS_VERIFIED_AND_INDEPENDENTLY_ACCEPTED",
+      "candidate_commit": "9bb8331af08388dd0c51f83102a1d4e58ba5e50d",
+      "candidate_parent": "cc24f59f11d37026350ba4acb3cea0bd502a360a",
+      "report_commit": "fbc43b2a79c57dec0c1dff48e72d936e28733c13",
+      "evidence": "Named A07 test 1 passed; focused boundary/projection/seal suites 298 passed; broad tests/gate0/unit 957 passed. Fresh exact-candidate review verified frozen-plan/spec-derived sources, the two explicit replacements, full successor rows, independent oracle, and found no issue.",
+      "review": "First review NEEDS_CHANGES on prior candidate 79d6c64981ebea1e4f4d53e9c7fc841f14373f44. Fresh exact-candidate review of 47be9ad342c9eb8ba8341dac46ed24bb4c49253a is active in thread 01a1ec99-98e5-70a3-9a6a-fecbffa9ca59 on bound review branch review/vipnpc01-p10-a07-r2.",
+      "next": "No A07 code work remains in the authorized source-only scope; retain artifact in execution candidate and do not claim Gate acceptance.",
+      "review_disposition": "ACCEPT",
+      "review_report": "docs/agent-runs/vip-nonhuman-product-completion-01/g0/reviews/A07-3.json",
+      "findings": [
+        "A07-2-F01: successor declarations must not shadow frozen Rev-18 plan declarations",
+        "A07-2-F02: compare complete successor manifest rows including exact keys and module"
+      ],
+      "review_thread": "01a1eca9-2564-7ad1-97f7-7cf71ee9ed60",
+      "review_branch": "review/vipnpc01-p10-a07-r3",
+      "candidate_integration_commit": "9bcf05d76d5d6fb76141e94b03d0d6e8b5778ee5",
+      "readiness_report": "docs/agent-runs/vip-nonhuman-product-completion-01/g0/readiness.json",
+      "reviewer_thread": "01a1eca9-2564-7ad1-97f7-7cf71ee9ed60",
+      "limitation": "Local synthetic tests only. Owner acceptance, Secure Enclave/signing/runtime, Gate promotion, and production readiness remain NOT_OBSERVED."
+    },
+    "B05-C05-D02": {
+      "status": "PASS_VERIFIED_FOCUSED_GENERATED",
+      "evidence": "54 focused tests passed on exact PR #301 base with the reusable existing project venv; image/video-reference execution remains explicitly unsupported."
+    },
+    "D05": {
+      "status": "PASS_REUSED_FOCUSED_TESTS",
+      "evidence": "P30 reconciled D05 v1.0.1 against the current two-arm main harness and D02 v1.0.1 behavior; current Gate-1 unit/integration plus D02 modality suites passed 127 tests on the exact PR #301 base. Three-arm compatibility remains a separate synthetic projection, not a real benchmark or winner.",
+      "contract_delta": "Current retrieval-adapter blob differs from the frozen fingerprint; P30 compared the current D02 typed envelope/refusal behavior to the frozen contract and found no material interface contradiction. Strict hash identity is not claimed.",
+      "limitation": "No historical D05 build receipt or real benchmark/Gate acceptance observed."
+    },
+    "E01-E05": {
+      "status": "V4_IMPLEMENTED_INTEGRATED_INDEPENDENTLY_ACCEPTED_AND_PUBLISHED",
+      "evidence": "Combined candidate includes v4 schema const correction, fresh-process generated retrieval POINT provenance and separate explicit (40,80) E01 request linkage. Exact focused regression set: 86 passed. Workspace verifier exit 1 with two contextual failures (execution branch is not main; external reference sources absent); tracked-file secret check PASS; Gitleaks scanned the three P40 commits with no leaks.",
+      "contract": "Additive v4 only. V1-v3 remain closed and unchanged. Candidate POINT is digest-bound MATCHED/nonbinding; E01 must measure a separate explicit region request before plan timing.",
+      "implementation_thread": "01a1ec97-691d-7752-b218-ba1b5d900f4d",
+      "implementation_branch": "codex/vipnpc01-p40-v4",
+      "implementation_base": "939068e55a228cd47087cd76ee445b78088dcb4b",
+      "next": "Run final Trail, secret/workspace checks, update this ledger, safely publish the authorized draft PR and verify exact execution-branch remote synchronization.",
+      "candidate_commit": "fc6080baa2a58bc61c854073524a47a11031c397",
+      "review_report": "docs/agent-runs/vip-nonhuman-product-completion-01/editorial-qc/review-02.json",
+      "review_disposition": "ACCEPT",
+      "review_findings": [
+        "P1: current integration test synthesizes candidate provenance from a prebuilt bundle and hardcodes pts=0; it does not call generated retrieval.",
+        "P2: reviewer alleged schema/runtime source-shape mismatch; H0 read the complete source_v4 oneOf and Python pair check and has not reproduced this claim.",
+        "H0 found an additional direct schema issue at review_bundle.v4.json: record_schema_version.const still says v3; assigned an exclusive schema/test repair."
+      ],
+      "repair_lanes": {
+        "retrieval_test": {
+          "branch": "codex/vipnpc01-p40-v4-retrieval-fix1",
+          "base": "4ade30a925001b6d65797be8fcd56f67bea734cd",
+          "scope": "tests/vip_fvs/integration/test_generated_full_editorial_qc.py only"
+        },
+        "schema_consistency": {
+          "branch": "codex/vipnpc01-p40-v4-schema-fix1",
+          "base": "4ade30a925001b6d65797be8fcd56f67bea734cd",
+          "scope": "schemas/vip_fvs/review_bundle.v4.json and tests/vip_fvs/unit/test_review_bundle.py only"
+        }
+      },
+      "implementation_candidate": "4ade30a925001b6d65797be8fcd56f67bea734cd",
+      "retrieval_test_repair_commit": "bde5cfbac53efc4dba3dab72c3929cb9459fc957",
+      "schema_consistency_repair_commit": "0df180abd78c7f1075271635d75ed71d66a7930d",
+      "retrieval_e01_linkage_repair": {
+        "thread": "01a1eca7-e9eb-75b3-998f-2f63083ebee0",
+        "branch": "codex/vipnpc01-p40-v4-refine-fix2",
+        "base": "bde5cfbac53efc4dba3dab72c3929cb9459fc957"
+      },
+      "candidate_tree": "5627eb0c0c125d4146b24e0cfce7beb721b2ff61",
+      "review_thread": "01a1ecaf-6f01-7dd0-b6b2-9b312f63a809",
+      "combined_branch": "codex/vipnpc01-p40-v4-combined",
+      "combined_head": "fc6080baa2a58bc61c854073524a47a11031c397",
+      "combined_tree": "5627eb0c0c125d4146b24e0cfce7beb721b2ff61",
+      "focused_test_command": "PYTHONPATH=.:src:experiments /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/pytest -q tests/vip_fvs/unit/test_review_bundle.py tests/vip_fvs/unit/test_refinement_adapter.py tests/vip_fvs/integration/test_review_bundle_persistence.py tests/vip_fvs/integration/test_editorial_resume.py tests/vip_fvs/integration/test_local_preview_real_tools_generated.py tests/vip_fvs/integration/test_source_snapshot_temporal_authority_successor.py tests/vip_fvs/integration/test_generated_full_editorial_qc.py",
+      "focused_test_result": "86 passed",
+      "workspace_verifier": {
+        "exit_code": 1,
+        "failures": [
+          "local branch is not main",
+          "reference-pack source/map integrity check failed (external reference sources are absent in canonical main)"
+        ],
+        "tracked_secret_check": "PASS",
+        "development_source_authorization": "DISABLED_BY_OWNER"
+      },
+      "gitleaks": "No leaks found; 3 P40 commits scanned.",
+      "repair_commits": {
+        "schema": "8ff318f8d",
+        "generated_retrieval": "4b083be06",
+        "retrieval_to_E01": "fc6080baa"
+      },
+      "review_branch": "review/vipnpc01-p40-v4-combined-r2",
+      "reviewed_candidate": "fc6080baa2a58bc61c854073524a47a11031c397",
+      "reviewed_tree": "5627eb0c0c125d4146b24e0cfce7beb721b2ff61",
+      "review_verification_limit": "Reviewer could not execute pytest because the checkout had no pytest environment; reviewer accepted after exact SHA/tree and full-diff static review. The 86-test result is root-run evidence, not independently reproduced by reviewer.",
+      "candidate_integration_commit": "fbc12d13c",
+      "review_report_integration_commit": "2ca810bdb",
+      "integrated_focused_test_result": "86 passed on H0 HEAD after P40 integration",
+      "v1_v3_schema_check": "PASS: git diff --exit-code 4ade30a925001b6d65797be8fcd56f67bea734cd..HEAD -- schemas/vip_fvs/review_bundle.json schemas/vip_fvs/review_bundle.v2.json schemas/vip_fvs/review_bundle.v3.json",
+      "review_limit": "Independent reviewer did not run tests: pytest absent from review environment. Root reran all 86 focused tests both on exact candidate and integrated H0 HEAD.",
+      "draft_pr": 302,
+      "draft_pr_url": "https://github.com/Centaurioun/video-intelligence-pipeline/pull/302",
+      "final_authority_boundary": "Source-only generated/synthetic work delivered. No Gate promotion, human approval, production export or canonical-main merge."
+    },
+    "F01-F03": {
+      "status": "PASS_VERIFIED_BOUNDED_SYNTHETIC_WITH_LIMITS",
+      "evidence": "Synthetic runner self-check passed; 32 Gate-2 integration tests and one evidence-carrier path-escape test passed. Stage artifact writer containment remains NOT_OBSERVED, no defect reproduced; full tests/gate2 not run."
+    },
+    "operator_docs": {
+      "status": "PASS_REUSED",
+      "evidence": "P60 found existing PR #299 operator guide and decision checklist adequate; no new doc needed. PR #299 CodeScene check was observed failed.",
+      "supplemental_runtime_check": {
+        "status": "PASS_LOCAL_CLI_HELP",
+        "evidence": "H0 ran root help plus index-local, query-local, index-multi, query-multi, and source-select help using the existing shared project venv; all six commands exited 0. No source/media operation was invoked."
+      }
+    },
+    "HUMAN_PENDING": {
+      "status": "OUTSIDE_DENOMINATOR",
+      "evidence": "59 thumbnails × 3 intents = 177 actual human judgments remain pending; no private pack accessed and no labels or approval inferred."
+    },
+    "P70": {
+      "status": "OWNER_REVIEW_READY; ALL_ELIGIBLE_NONHUMAN_LANES_COMPLETE",
+      "evidence": "P20/P30/P40-audit/P50/P60 report-only handoffs are integrated on exclusive paths. P10 corrected candidate and report await fresh independent review and exact-base disposition. P40 v4 implementation is active on its exclusive branch after written spec and plan approvals.",
+      "execution_head_at_update": "dbf4ae9bf83541b4c4d4f8d27a1bfd48f495a9aa",
+      "execution_remote": "not_created",
+      "next": "Review draft PR #302. Merge, Gate promotion, human review, protected-media work, provider/model use, or production export remain separate owner decisions.",
+      "latest_review": "P40 combined candidate fc6080baa2a58bc61c854073524a47a11031c397 tree 5627eb0c0c125d4146b24e0cfce7beb721b2ff61 received ACCEPT in review thread 01a1ecaf-6f01-7dd0-b6b2-9b312f63a809; reviewer could not independently rerun pytest."
+    }
+  },
+  "native_threads": {
+    "requested_model": "gpt-6-luna",
+    "reasoning": "medium",
+    "effective_model": "NOT_OBSERVED_BY_THREAD_RUNTIME",
+    "observed_overlap": "All six native worker sessions started at epoch 1794968923/1794968924 and their active turns overlapped; distinct worktrees, branches, and write ownership were observed before lane work.",
+    "lanes": {
+      "P10": {
+        "thread": "01a1ec7a-1cf1-7f93-95d8-6ef0c0de5f4d",
+        "branch": "codex/vipnpc01-p10-g0"
+      },
+      "P20": {
+        "thread": "01a1ec7a-1d79-7340-ac9f-8bd838548f96",
+        "branch": "codex/vipnpc01-p20-product-api"
+      },
+      "P30": {
+        "thread": "01a1ec7a-2347-7652-94c4-e82efc0e6056",
+        "branch": "codex/vipnpc01-p30-g1"
+      },
+      "P40": {
+        "thread": "01a1ec7a-30a0-7263-87bc-cd3740ea04fa",
+        "branch": "codex/vipnpc01-p40-g3"
+      },
+      "P50": {
+        "thread": "01a1ec7a-37b0-7a10-8450-43d7e6017d56",
+        "branch": "codex/vipnpc01-p50-reliability"
+      },
+      "P60": {
+        "thread": "01a1ec7a-2a53-7ef0-9314-2f8c246c167e",
+        "branch": "codex/vipnpc01-p60-operator-docs"
+      },
+      "P10_A07_REVIEW_2": {
+        "thread": "01a1ec99-98e5-70a3-9a6a-fecbffa9ca59",
+        "branch": "review/vipnpc01-p10-a07-r2",
+        "candidate": "47be9ad342c9eb8ba8341dac46ed24bb4c49253a"
+      },
+      "P40_V4_IMPLEMENTATION": {
+        "thread": "01a1ec97-691d-7752-b218-ba1b5d900f4d",
+        "branch": "codex/vipnpc01-p40-v4",
+        "base": "939068e55a228cd47087cd76ee445b78088dcb4b"
+      },
+      "P40_V4_REVIEW_1": {
+        "thread": "01a1eca0-ff12-7a22-95c7-b96c88a3918c",
+        "branch": "review/vipnpc01-p40-v4-r1",
+        "candidate": "4ade30a925001b6d65797be8fcd56f67bea734cd"
+      },
+      "P40_V4_RETRIEVAL_REPAIR_1": {
+        "thread": "01a1eca2-f5b2-72d1-b63c-bd0a48002245",
+        "branch": "codex/vipnpc01-p40-v4-retrieval-fix1",
+        "base": "4ade30a925001b6d65797be8fcd56f67bea734cd"
+      },
+      "P40_V4_SCHEMA_REPAIR_1": {
+        "thread": "01a1eca4-ed4b-7482-8cd5-1fa5aa86479d",
+        "branch": "codex/vipnpc01-p40-v4-schema-fix1",
+        "base": "4ade30a925001b6d65797be8fcd56f67bea734cd",
+        "commit": "0df180abd78c7f1075271635d75ed71d66a7930d"
+      },
+      "P10_A07_REVIEW_3": {
+        "thread": "01a1eca9-2564-7ad1-97f7-7cf71ee9ed60",
+        "branch": "review/vipnpc01-p10-a07-r3",
+        "candidate": "9bb8331af08388dd0c51f83102a1d4e58ba5e50d",
+        "disposition": "ACCEPT"
+      },
+      "P40_V4_RETRIEVAL_TEST_REPAIR_1": {
+        "thread": "01a1eca2-f5b2-72d1-b63c-bd0a48002245",
+        "branch": "codex/vipnpc01-p40-v4-retrieval-fix1",
+        "commit": "bde5cfbac53efc4dba3dab72c3929cb9459fc957"
+      },
+      "P10_A07_REPAIR_2": {
+        "thread": "01a1ec9d-1f5b-76d3-9200-ad18c77753aa",
+        "branch": "codex/vipnpc01-p10-a07-repair2",
+        "candidate": "9bb8331af08388dd0c51f83102a1d4e58ba5e50d",
+        "report_commit": "fbc43b2a79c57dec0c1dff48e72d936e28733c13"
+      },
+      "P40_V4_E01_LINKAGE_REPAIR_2": {
+        "thread": "01a1eca7-e9eb-75b3-998f-2f63083ebee0",
+        "branch": "codex/vipnpc01-p40-v4-refine-fix2",
+        "commit": "63f4bb0a2103af00b26c586ceeabfaf43405f660",
+        "disposition": "COMPLETED_TESTS_PASS"
+      },
+      "P40_V4_REVIEW_2": {
+        "thread": "01a1ecaf-6f01-7dd0-b6b2-9b312f63a809",
+        "branch": "review/vipnpc01-p40-v4-combined-r2",
+        "candidate": "fc6080baa2a58bc61c854073524a47a11031c397",
+        "tree": "5627eb0c0c125d4146b24e0cfce7beb721b2ff61",
+        "disposition": "ACCEPT",
+        "report_commit": "2e5272cc4d82bfbe27c66ca5eb6f0b2df2d79dd8"
+      }
+    },
+    "observed_overlap_addition": {
+      "P10_repair_active_from_epoch": 1794970218,
+      "P40_implementation_active_from_epoch": 1794970708,
+      "overlap_through_P10_completion_epoch": 1794970837,
+      "evidence": "P10 and P40 native thread status records both reported active during 1794970708-1794970837; separate worktrees/branches and write sets observed."
+    }
+  },
+  "authority_boundary": "Generated/synthetic fixtures and local development only; no protected media, authentic inference, downloads, provider/cloud operation, real export, Gate promotion, or canonical-main merge.",
+  "hosted_checks": {
+    "pr_299": {
+      "command": "gh pr checks 299",
+      "exit_code": 1,
+      "result": "CodeScene Code Health Review failed; https://codescene.io/projects/86915/delta/results/8472544"
+    },
+    "pr_301": {
+      "command": "gh pr checks 301",
+      "exit_code": 1,
+      "result": "CodeScene Code Health Review failed; https://codescene.io/projects/86915/delta/results/8476195"
+    },
+    "disposition": "recorded, not treated as source defect or an invitation to refactor without reproduced issue"
+  },
+  "final_source_only_checks": {
+    "head_before_ledger_checkpoint": "640c26671",
+    "workspace_verifier": {
+      "command": "bash scripts/verify-workspace.sh",
+      "exit_code": 1,
+      "pass_count_not_claimed": true,
+      "failures": [
+        "local branch is not main",
+        "reference-pack source/map integrity check failed (external reference sources are absent in canonical main)"
+      ],
+      "tracked_file_secret_scan": "PASS",
+      "development_source_authorization": "DISABLED_BY_OWNER"
+    },
+    "gitleaks": {
+      "command": "gitleaks git --log-opts='3a56bb756289e3cb44d3e3b7e959b4c22ee64813..HEAD' --redact --no-banner",
+      "result": "PASS; 26 commits scanned; no leaks found"
+    },
+    "diff_check": "PASS",
+    "trail_check": "PASS; no conflicts; 20 unrelated worth-a-look matches in first 400 KB of diff",
+    "focused_regression": "86 passed on exact combined candidate and again on integrated H0 HEAD",
+    "canonical_main_observation_at_start": "local main == origin/main at c40a9336b86b70330fcda317155daa8f6b94dc4a; final sync remains pending",
+    "canonical_main_final_sync": {
+      "local_main": "c40a9336b86b70330fcda317155daa8f6b94dc4a",
+      "origin_main": "c40a9336b86b70330fcda317155daa8f6b94dc4a",
+      "ancestry": "equal"
+    },
+    "execution_branch_sync_at_pr_creation": {
+      "local_head": "eb678eb409eaf2d15ba0a35436a3d06eb6547c22",
+      "remote_head": "eb678eb409eaf2d15ba0a35436a3d06eb6547c22",
+      "result": "equal"
+    },
+    "draft_pr": {
+      "number": 302,
+      "state": "OPEN",
+      "draft": true,
+      "head": "eb678eb409eaf2d15ba0a35436a3d06eb6547c22"
+    }
+  }
+}

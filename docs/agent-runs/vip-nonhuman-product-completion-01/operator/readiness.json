@@ -1,0 +1,102 @@
+{
+  "portfolio_id": "VIP/NONHUMAN-PRODUCT-COMPLETION/01",
+  "lane_id": "P60-OPERATOR-DOCS",
+  "binding": {
+    "project_id": "1c15c3b9-5df2-46fb-9d3b-285b8c2189ee",
+    "project_label": "Video Intelligence Pipeline",
+    "worktree": "/Users/yusuf/.codex/worktrees/c6f8/video-intelligence-pipeline",
+    "branch": "codex/vipnpc01-p60-operator-docs",
+    "head": "3a56bb756289e3cb44d3e3b7e959b4c22ee64813",
+    "required_base_matches": true,
+    "clean_tree": true,
+    "isolated_worktree_observed": true,
+    "head_tree": "401d3c765d81bbfcb8ddd28c86423af84b5e3717",
+    "clean_tree_before_handoff": true
+  },
+  "scope": "Read-only audit of PR #299 operator guide/checklist and CLI against scoped P10/P20/P30/P40/P50 source-only behaviors; no private review pack or human-review artifacts accessed.",
+  "acceptance": {
+    "pr": 299,
+    "state": "OPEN",
+    "draft": true,
+    "merged": false,
+    "head": "57b01d8d13b5892f8f27aa32d17605c11b42f920",
+    "observed_check": "CodeScene Code Health Review failed",
+    "pr_body_reported_verification": "M1-M5 focused synthetic suites and combined 240 passed, 10 skipped; these are PR-body claims, not rerun in this lane."
+  },
+  "audit": {
+    "recommendation": "No new Goal-local document is needed. Existing OPERATOR_GUIDE.md and REAL_RUN_DECISION_CHECKLIST.md cover synthetic fixture checks and clearly block real-source operations. If later edited, clarify in the existing guide that M3 has no CLI and M4 manifest binding uses test helpers rather than a complete operator CLI workflow.",
+    "scoped_behaviors": {
+      "P10_M1": "Guide links a generated-video index-local/query-local fresh-process integration test; semantic results are POINTs with source PTS/timebase, not edit intervals.",
+      "P20_M2": "Guide links generated VFR persistent-engine PTS coverage; no standalone operator command is provided.",
+      "P30_M3": "Guide correctly states fixture editorial handoff is API-only, requires caller-supplied SYNTHETIC_HUMAN fixture input, and has no CLI/decision-file format. This is not real human approval.",
+      "P40_M4": "Guide links generated multi-source CLI journey, but source-select only records locators; the test binds generated fixture paths and builds the manifest via Python helpers. Do not imply a complete standalone manifest/index CLI recipe exists.",
+      "P50_M5": "Guide links the existing synthetic Gate-0 diagnostic and explicitly reports NOT_RUN / SYNTHETIC_FIXTURE_NOT_AUTHORIZED_CORPUS; it is not a Gate result."
+    },
+    "blocked_actions": [
+      "Actual/protected media or existing real-index access, including read/hash/probe/decode/index/query: separate exact owner authorization required.",
+      "Authentic model use or model downloads: separately specified model/runtime authorization required; provider/cloud calls remain outside scope.",
+      "Real human approval/review: synthetic fixture decisions do not establish it; no private review pack or existing human-review artifact was accessed.",
+      "Gate promotion, production export, AC06 acceptance, hosted CI acceptance: not performed or established."
+    ],
+    "source_backed_commands": [
+      "PYTHONPATH=src:experiments python -m pytest -q tests/vip_fvs/integration/test_product_index_query.py::test_supported_cli_indexes_then_queries_persisted_fixture_in_fresh_processes",
+      "PYTHONPATH=src:experiments python -m pytest -q tests/vip_fvs/integration/test_siglip2_pts_candidate_contract.py::test_persistent_engine_ranks_generated_vfr_hits_with_container_pts",
+      "PYTHONPATH=src:experiments python -m pytest -q tests/vip_fvs/integration/test_fixture_editorial_handoff.py::test_fixture_plan_can_be_built_from_persisted_bundle_and_explicit_decision",
+      "PYTHONPATH=src:experiments python -m pytest -q tests/vip_fvs/integration/test_multi_source_cli.py::test_three_generated_videos_index_and_query_in_fresh_processes",
+      "PYTHONPATH=src:experiments python -m pytest -q tests/gate0/integration/test_synthetic_end_to_end.py"
+    ],
+    "limitations": [
+      "No tests were run in this lane.",
+      "CLI --help attempts failed because the current system Python lacks Pillow (PIL); .venv/bin/python is absent. Therefore runtime CLI help was not observed here; parser/source and test definitions were inspected.",
+      "Current PR checks showed one failed CodeScene Code Health Review."
+    ]
+  },
+  "commands_executed": [
+    {
+      "command": "pwd; git rev-parse --show-toplevel; git branch --show-current; git rev-parse HEAD; git status --porcelain=v1",
+      "exit_code": 0
+    },
+    {
+      "command": "Codex list_projects; confirmed supplied project ID and label",
+      "exit_code": 0
+    },
+    {
+      "command": "trail ask \"PR #299 operator guide checklist current CLI source-only operator steps P10 P20 P30 P40 P50\"",
+      "exit_code": 0
+    },
+    {
+      "command": "sed/cat docs/INDEX.md, OPERATOR_GUIDE.md, REAL_RUN_DECISION_CHECKLIST.md, ledger.md, M6-final.md; inspect CLI parser and referenced integration tests",
+      "exit_code": 0
+    },
+    {
+      "command": "gh pr view 299 --json title,state,isDraft,headRefName,headRefOid,baseRefName,body,url",
+      "exit_code": 0
+    },
+    {
+      "command": "gh pr checks 299",
+      "exit_code": 1,
+      "observed": "CodeScene Code Health Review failed"
+    },
+    {
+      "command": "gh pr diff 299 --name-only",
+      "exit_code": 0
+    },
+    {
+      "command": "PYTHONPATH=src python -m vip_fvs.cli --help (and source-select/index-local/index-multi/query-local/query-multi --help)",
+      "exit_code": 1,
+      "observed": "persistent_local_index import unavailable on this PYTHONPATH"
+    },
+    {
+      "command": "PYTHONPATH=src:experiments python -m vip_fvs.cli --help (and source-select/index-local/index-multi/query-local/query-multi --help)",
+      "exit_code": 1,
+      "observed": "ModuleNotFoundError: No module named PIL"
+    },
+    {
+      "command": "test -x .venv/bin/python; .venv/bin/python -c 'import PIL, numpy'",
+      "exit_code": 0,
+      "observed": "project_venv=missing"
+    }
+  ],
+  "next_action": "No new documentation file. If a documentation change is requested later, add the M3/M4 CLI-vs-test-helper limitation to the existing OPERATOR_GUIDE.md; retain the real-operation and approval blocks.",
+  "writes": "The readiness JSON is the only authorized task artifact. trail ask reported refreshing its local graph from the main checkout; no source, tests, contracts, config, or tracked files changed. The JSON is untracked until its parent integrates it."
+}

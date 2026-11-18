@@ -1,0 +1,52 @@
+{
+  "schema": "vip-nonhuman-product-completion.g0-review.v1",
+  "run_lane_id": "P10-A07-REVIEW-3",
+  "project_id": "1c15c3b9-5df2-46fb-9d3b-285b8c2189ee",
+  "review_branch": "review/vipnpc01-p10-a07-r3",
+  "candidate_sha": "9bb8331af08388dd0c51f83102a1d4e58ba5e50d",
+  "expected_base_sha": "cc24f59f11d37026350ba4acb3cea0bd502a360a",
+  "candidate_parent_sha": "cc24f59f11d37026350ba4acb3cea0bd502a360a",
+  "candidate_parent_is_expected_base": true,
+  "candidate_changed_paths_vs_parent": [
+    "tests/gate0/unit/test_evidence_constants.py"
+  ],
+  "disposition": "ACCEPT",
+  "findings": [],
+  "review": {
+    "frozen_core": ".orchestration/remaining-work/prompts/H3-A07/core.json",
+    "approved_plan_blob": "aad90adfedd616eee25b8302ce4f937130462bd6",
+    "successor_plan_blob": "5770a349b2b052e201d9c49b78092cb41bb38d39",
+    "successor_spec_blob": "d3d7a4611e375317e651049bceb345fe0d879744",
+    "prior_findings": ["A07-2-F01", "A07-2-F02"],
+    "prior_findings_disposition": {
+      "A07-2-F01": "Addressed: only SignedImageProjection and N4AProductionResult may overlap frozen plan names; both must occur in the successor declaration set and plan-owned set, while every other successor name must be disjoint from all plan-owned interface names.",
+      "A07-2-F02": "Addressed: every successor dataclass manifest row is compared for exact keys and exact value equality, covering module, name, ordered field names/types, and frozen state."
+    },
+    "oracle_independence": "Expected declarations come from the pinned approved-plan identity/parser and pinned successor Git object IDs. The test does not derive expected values from INTERFACE_MANIFEST or live implementation modules. The two replacement names and successor modules are pinned literals; the successor plan is checked for its exact spec path.",
+    "parser_behavior": "Missing required section delimiters raise IndexError; malformed Python blocks raise SyntaxError; absent declarations cannot satisfy the required replacement/name inventory. The pinned spec currently declares all five successor dataclasses with required fields and no defaults, so name/type/frozen checks cover the complete declared dataclass shape relevant to this manifest.",
+    "manifest_mutation_coverage": "A changed declaration name, added/removed declaration, duplicate source name, extra/missing/wrong successor field or type/order, changed frozen flag, wrong module, or extra/missing row key fails the named assertion. Non-successor plan rows are compared exactly to the parsed frozen plan rows.",
+    "limitations": [
+      "The spec does not assign module metadata to its dataclass declarations; module ownership is independently pinned in the test rather than parsed from the spec.",
+      "Only the named acceptance test was run; the paired boundary test and broader Gate-0 suite were outside this exact-candidate review request."
+    ]
+  },
+  "test_evidence": [
+    {
+      "command": "PYTHONPATH=.:src /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/pytest -q tests/gate0/unit/test_evidence_constants.py::test_plan_owned_interface_manifest_is_unique_and_complete",
+      "outcome": "exit 0; 1 passed in 0.06s",
+      "environment": "Existing project .venv-gate0; no dependency installation."
+    }
+  ],
+  "binding_verification": {
+    "branch": "review/vipnpc01-p10-a07-r3",
+    "head": "9bb8331af08388dd0c51f83102a1d4e58ba5e50d",
+    "parent": "cc24f59f11d37026350ba4acb3cea0bd502a360a",
+    "working_tree": "clean",
+    "changed_path": "tests/gate0/unit/test_evidence_constants.py",
+    "origin_fetch": "completed; no candidate modifications"
+  },
+  "scope_limits": [
+    "Read-only exact-candidate review and named test only.",
+    "No implementation edits, Gate promotion, media/model/provider activity, or push."
+  ]
+}
