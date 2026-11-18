@@ -23,9 +23,9 @@
     "remote_branch": "origin/codex/vip-nonhuman-product-completion-01",
     "latest_integrated_candidate": "fbc12d13c",
     "integration_head_before_checkpoint": "2ca810bdb",
-    "last_verified_head": "cd3f06bf13c50e622ad7838743528e555dadbd07",
-    "remote_head_at_last_sync": "cd3f06bf13c50e622ad7838743528e555dadbd07",
-    "remote_sync": "equal at last verification; a final ledger checkpoint is about to be pushed"
+    "last_verified_head": "eb678eb409eaf2d15ba0a35436a3d06eb6547c22",
+    "remote_head_at_last_sync": "eb678eb409eaf2d15ba0a35436a3d06eb6547c22",
+    "remote_sync": "equal after final non-force push; exact closing fetch verification is recorded in final handoff"
   },
   "pull_requests": [
     {
@@ -75,11 +75,12 @@
       "state": "OPEN",
       "draft": true,
       "title": "VIP nonhuman product completion 01",
-      "head": "cd3f06bf13c50e622ad7838743528e555dadbd07",
+      "head": "eb678eb409eaf2d15ba0a35436a3d06eb6547c22",
       "base": "3a56bb756289e3cb44d3e3b7e959b4c22ee64813",
       "head_branch": "codex/vip-nonhuman-product-completion-01",
       "base_branch": "codex/vip-retrieval-quality-01",
-      "url": "https://github.com/Centaurioun/video-intelligence-pipeline/pull/302"
+      "url": "https://github.com/Centaurioun/video-intelligence-pipeline/pull/302",
+      "last_observed_head_before_final_ledger": "eb678eb409eaf2d15ba0a35436a3d06eb6547c22"
     }
   ],
   "lane_dispositions": {
@@ -119,7 +120,7 @@
       "limitation": "No historical D05 build receipt or real benchmark/Gate acceptance observed."
     },
     "E01-E05": {
-      "status": "V4_IMPLEMENTED_AND_INDEPENDENTLY_ACCEPTED",
+      "status": "V4_IMPLEMENTED_INTEGRATED_INDEPENDENTLY_ACCEPTED_AND_PUBLISHED",
       "evidence": "Combined candidate includes v4 schema const correction, fresh-process generated retrieval POINT provenance and separate explicit (40,80) E01 request linkage. Exact focused regression set: 86 passed. Workspace verifier exit 1 with two contextual failures (execution branch is not main; external reference sources absent); tracked-file secret check PASS; Gitleaks scanned the three P40 commits with no leaks.",
       "contract": "Additive v4 only. V1-v3 remain closed and unchanged. Candidate POINT is digest-bound MATCHED/nonbinding; E01 must measure a separate explicit region request before plan timing.",
       "implementation_thread": "01a1ec97-691d-7752-b218-ba1b5d900f4d",
@@ -184,7 +185,10 @@
       "review_report_integration_commit": "2ca810bdb",
       "integrated_focused_test_result": "86 passed on H0 HEAD after P40 integration",
       "v1_v3_schema_check": "PASS: git diff --exit-code 4ade30a925001b6d65797be8fcd56f67bea734cd..HEAD -- schemas/vip_fvs/review_bundle.json schemas/vip_fvs/review_bundle.v2.json schemas/vip_fvs/review_bundle.v3.json",
-      "review_limit": "Independent reviewer did not run tests: pytest absent from review environment. Root reran all 86 focused tests both on exact candidate and integrated H0 HEAD."
+      "review_limit": "Independent reviewer did not run tests: pytest absent from review environment. Root reran all 86 focused tests both on exact candidate and integrated H0 HEAD.",
+      "draft_pr": 302,
+      "draft_pr_url": "https://github.com/Centaurioun/video-intelligence-pipeline/pull/302",
+      "final_authority_boundary": "Source-only generated/synthetic work delivered. No Gate promotion, human approval, production export or canonical-main merge."
     },
     "F01-F03": {
       "status": "PASS_VERIFIED_BOUNDED_SYNTHETIC_WITH_LIMITS",
@@ -203,11 +207,11 @@
       "evidence": "59 thumbnails × 3 intents = 177 actual human judgments remain pending; no private pack accessed and no labels or approval inferred."
     },
     "P70": {
-      "status": "DRAFT_PR_OPEN; FINAL_LEDGER_CHECKPOINT_PENDING",
+      "status": "OWNER_REVIEW_READY; ALL_ELIGIBLE_NONHUMAN_LANES_COMPLETE",
       "evidence": "P20/P30/P40-audit/P50/P60 report-only handoffs are integrated on exclusive paths. P10 corrected candidate and report await fresh independent review and exact-base disposition. P40 v4 implementation is active on its exclusive branch after written spec and plan approvals.",
       "execution_head_at_update": "dbf4ae9bf83541b4c4d4f8d27a1bfd48f495a9aa",
       "execution_remote": "not_created",
-      "next": "Push the final PR/remote ledger checkpoint non-force and verify exact branch SHA, open draft PR #302, and canonical-main synchronization.",
+      "next": "Review draft PR #302. Merge, Gate promotion, human review, protected-media work, provider/model use, or production export remain separate owner decisions.",
       "latest_review": "P40 combined candidate fc6080baa2a58bc61c854073524a47a11031c397 tree 5627eb0c0c125d4146b24e0cfce7beb721b2ff61 received ACCEPT in review thread 01a1ecaf-6f01-7dd0-b6b2-9b312f63a809; reviewer could not independently rerun pytest."
     }
   },
@@ -347,9 +351,15 @@
       "ancestry": "equal"
     },
     "execution_branch_sync_at_pr_creation": {
-      "local_head": "cd3f06bf13c50e622ad7838743528e555dadbd07",
-      "remote_head": "cd3f06bf13c50e622ad7838743528e555dadbd07",
+      "local_head": "eb678eb409eaf2d15ba0a35436a3d06eb6547c22",
+      "remote_head": "eb678eb409eaf2d15ba0a35436a3d06eb6547c22",
       "result": "equal"
+    },
+    "draft_pr": {
+      "number": 302,
+      "state": "OPEN",
+      "draft": true,
+      "head": "eb678eb409eaf2d15ba0a35436a3d06eb6547c22"
     }
   }
 }
