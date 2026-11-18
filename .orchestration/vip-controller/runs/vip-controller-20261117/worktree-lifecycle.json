@@ -1,0 +1,48 @@
+{
+  "run_id": "vip-controller-20261117",
+  "inventory_scope": "four run-registered VIP pilot worktrees only; no historical worktree inventory/removal",
+  "units_note": "du values are allocated KiB; inventory values are logical regular-file bytes and do not follow symlinks",
+  "worktrees": [
+    {
+      "lane_id": "VIPC-PROTOCOL-01",
+      "baseline_allocated_kib": 29732,
+      "current_allocated_kib": 69744,
+      "logical_file_bytes": 65796356,
+      "status": "QUARANTINED_PRESERVED",
+      "reason": "untracked .trail/.gitignore and ignored cache residue"
+    },
+    {
+      "lane_id": "VIPC-WORKTREE-01",
+      "baseline_allocated_kib": 29732,
+      "current_allocated_kib": 69772,
+      "logical_file_bytes": 65835734,
+      "status": "QUARANTINED_PRESERVED",
+      "reason": "untracked .trail/.gitignore and ignored cache residue"
+    },
+    {
+      "lane_id": "VIPC-REPAIR-01",
+      "baseline_allocated_kib": 29776,
+      "current_allocated_kib": 67932,
+      "logical_file_bytes": 65142220,
+      "status": "QUARANTINED_PRESERVED",
+      "removal_eligible": false,
+      "reasons": [
+        "worktree dirty or has untracked files"
+      ],
+      "detail": "git status with ignored=matching found .pytest_cache, .trail/cache and __pycache__; no remove command called"
+    },
+    {
+      "lane_id": "VIPC-H0-INTEGRATION",
+      "baseline_allocated_kib": 29736,
+      "current_allocated_kib": 70212,
+      "status": "ACTIVE_PARENT_PRESERVED",
+      "reason": "parent controller worktree"
+    }
+  ],
+  "removed_worktrees": 0,
+  "branches_deleted": 0,
+  "historical_worktrees_touched": 0,
+  "inactive_process_check": "no matching repair-worktree process observed",
+  "remote_preservation": "all three candidate commits are reachable from origin/codex/vip-controller-pilot-20261117",
+  "recovery_proof": "remote control state loaded and validated; no terminal task re-dispatched"
+}

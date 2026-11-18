@@ -1,0 +1,18 @@
+{
+  "schema_version": "vip-controller-restart-proof.v1",
+  "run_id": "vip-controller-20261117",
+  "recovered_from_ref": "refs/remotes/origin/codex/vip-controller-pilot-20261117",
+  "recovered_from_commit": "31ad888092e51b3193e13c39a21e2eeab97072a4",
+  "source_state_path": ".orchestration/vip-controller/runs/vip-controller-20261117/state.json",
+  "source_state_sha256": "20cb51e9531d977c93d3073d935df296c5d827fd5291ac621b48161570e27435",
+  "recovered_canonical_main_sha": "c40a9336b86b70330fcda317155daa8f6b94dc4a",
+  "recovered_implementation_head": "e0cae867f603a42a41c8aa765fbab55d29c7d3ff",
+  "checks": [
+    "run id and authorized base match",
+    "implementation head is an ancestor of remote checkpoint",
+    "every terminal worker commit recorded in state is reachable from remote checkpoint",
+    "no task is re-dispatched during recovery"
+  ],
+  "resume_disposition": "CONTINUE_REMOTE_DURABILITY_AND_DRAFT_PR_FINALIZATION; DO_NOT_REPEAT_TERMINAL_BUILD_OR_REPAIR_TASKS",
+  "scope": "fresh Python process loaded exact Git object through git show; this proves Git-backed control-state recovery, not daemon or unattended execution"
+}

@@ -1,0 +1,358 @@
+{
+  "approved_design_sha": "76377cc9a9bf05c9a2d659148ba36ac152568237",
+  "authorized_paths": [
+    "scripts/vip_controller/",
+    "tests/vip_controller/"
+  ],
+  "browser_handshake": {
+    "protocol": "VIP-CONTROL/1",
+    "request_id": "handshake-20261117-01",
+    "status": "MATCHED_REPLY_OBSERVED"
+  },
+  "canonical_main_sha": "c40a9336b86b70330fcda317155daa8f6b94dc4a",
+  "events": [
+    {
+      "event": "BASE_VERIFIED",
+      "event_id": "vip-controller-20261117-bootstrap-001",
+      "sha": "c40a9336b86b70330fcda317155daa8f6b94dc4a"
+    },
+    {
+      "event": "WORKTREE_DISPOSABLES_REGISTERED_BEFORE_CREATION",
+      "event_id": "vip-controller-20261117-dispatch-001",
+      "lanes": [
+        "VIPC-PROTOCOL-01",
+        "VIPC-WORKTREE-01"
+      ]
+    },
+    {
+      "event": "NATIVE_THREADS_ACTIVE_OVERLAP_OBSERVED",
+      "event_id": "vip-controller-20261117-overlap-001",
+      "lane_ids": [
+        "VIPC-PROTOCOL-01",
+        "VIPC-WORKTREE-01"
+      ],
+      "native_thread_ids": [
+        "01a1e7cb-e988-75d0-a58d-943e201674a3",
+        "01a1e7cb-e992-72c3-9c5a-18e635205e7c"
+      ],
+      "observed_at_utc": "2026-11-17 04:40:43 UTC",
+      "observed_status": "both active in parallel read_thread snapshot",
+      "owned_paths_disjoint": true,
+      "shared_base_sha": "c40a9336b86b70330fcda317155daa8f6b94dc4a",
+      "worktree_checkout": "both on own named branch at exact base SHA"
+    },
+    {
+      "event": "BUILD_CANDIDATES_VERIFIED_AND_INTEGRATED",
+      "event_id": "vip-controller-20261117-integrate-001",
+      "commits": [
+        "7e59f43330e26fdac72e3ac4deaacb52747905a9",
+        "dd1290b362d0acf2791ee64593936a2724431f60"
+      ],
+      "integration_head": "15c963149",
+      "focused_result": "24 passed, 7 subtests passed; compileall and diff-check passed",
+      "runner": "uv ephemeral pytest (no project dependency change)"
+    },
+    {
+      "event": "REFILLED_VERIFY_FRONTIER_AFTER_BUILD_TERMINAL",
+      "event_id": "vip-controller-20261117-refill-001",
+      "action": "integrated both terminal build candidates and launched independent review lane"
+    },
+    {
+      "event": "INDEPENDENT_REVIEW_FOUND_P1_AND_REPAIR_REGISTERED",
+      "event_id": "vip-controller-20261117-review-001",
+      "review_head": "15c9631493c3dc772124000190f6dd0e19315c55",
+      "repair_base": "15c9631493c3dc772124000190f6dd0e19315c55"
+    },
+    {
+      "event": "P1_REPAIRED_AND_INTEGRATED",
+      "event_id": "vip-controller-20261117-repair-001",
+      "repair_commit": "82800a1f11583df7ace308fa0fb8eb65005bf97f",
+      "integration_head": "e0cae867f603a42a41c8aa765fbab55d29c7d3ff",
+      "focused_result": "30 passed, 21 subtests passed"
+    },
+    {
+      "event": "WORKSPACE_VERIFIER_PASS_PRE_REPAIR",
+      "event_id": "vip-controller-20261117-verifier-001",
+      "expected_head": "15c9631493c3dc772124000190f6dd0e19315c55",
+      "result": "PASS with one explicitly skipped external reference-pack source/map integrity check"
+    },
+    {
+      "event": "REMOTE_DURABILITY_AND_RESTART_PROBE_VERIFIED",
+      "event_id": "vip-controller-20261117-recovery-001",
+      "remote_head": "31ad888092e51b3193e13c39a21e2eeab97072a4",
+      "state_sha256": "20cb51e9531d977c93d3073d935df296c5d827fd5291ac621b48161570e27435",
+      "disposition": "continue finalization only"
+    },
+    {
+      "event": "DRAFT_PR_OPENED",
+      "event_id": "vip-controller-20261117-pr-001",
+      "pr_number": 295,
+      "draft": true,
+      "head_sha": "48b024036366a8c31998bd7f7ba240c7341cb76b"
+    },
+    {
+      "event": "CLEANUP_ASSESSMENT_QUARANTINED",
+      "event_id": "vip-controller-20261117-cleanup-001",
+      "lane_id": "VIPC-REPAIR-01",
+      "removal_eligible": false,
+      "reason": "ignored cache residue counts as dirty; no worktree removed",
+      "du_allocated_kib_before": 67932,
+      "logical_file_bytes": 65142220
+    },
+    {
+      "event": "ALPHA_CRITICAL_PATH_RECONCILED",
+      "event_id": "vip-controller-20261117-alpha-001",
+      "source_sha": "c40a9336b86b70330fcda317155daa8f6b94dc4a",
+      "dispatches": 0,
+      "disposition": "A00 completed read-only; A01-A06 statuses retained; no current alpha grant for further execution"
+    }
+  ],
+  "integration_branch": "codex/vip-controller-pilot-20261117",
+  "run_id": "vip-controller-20261117",
+  "schema_version": "vip-controller-run.v1",
+  "status": "DRAFT_PR_OPEN",
+  "workers": [
+    {
+      "base_sha": "c40a9336b86b70330fcda317155daa8f6b94dc4a",
+      "branch": "codex/vip-controller-protocol-20261117",
+      "disposition": "VERIFIED_LOCAL_QUARANTINED_PRESERVED",
+      "lane_id": "VIPC-PROTOCOL-01",
+      "owned_paths": [
+        "scripts/vip_controller/__init__.py",
+        "scripts/vip_controller/protocol.py",
+        "scripts/vip_controller/scheduling_state.py",
+        "tests/vip_controller/test_protocol.py",
+        "tests/vip_controller/test_scheduling_state.py"
+      ],
+      "worktree_disposable": true,
+      "head_sha": "7e59f43330e26fdac72e3ac4deaacb52747905a9",
+      "focused_tests": "9 tests passed on worker candidate; integrated suite passed after repair",
+      "worktree_cleanup": "QUARANTINED_PRESERVED: untracked .trail/.gitignore; no deletion",
+      "tdd_red": "NOT_OBSERVED as behavioral RED after environment recovery"
+    },
+    {
+      "base_sha": "c40a9336b86b70330fcda317155daa8f6b94dc4a",
+      "branch": "codex/vip-controller-lifecycle-20261117",
+      "disposition": "VERIFIED_LOCAL_QUARANTINED_PRESERVED",
+      "lane_id": "VIPC-WORKTREE-01",
+      "owned_paths": [
+        "scripts/vip_controller/worktree_lifecycle.py",
+        "tests/vip_controller/test_worktree_lifecycle.py"
+      ],
+      "worktree_disposable": true,
+      "head_sha": "dd1290b362d0acf2791ee64593936a2724431f60",
+      "focused_tests": "24 tests and 7 subtests passed on initial integration; 30 tests and 21 subtests pass after repair",
+      "worktree_cleanup": "QUARANTINED_PRESERVED: untracked .trail/.gitignore; no deletion",
+      "tdd_red": "NOT_OBSERVED as behavioral RED after environment recovery"
+    },
+    {
+      "lane_id": "VIPC-REPAIR-01",
+      "branch": "codex/vip-controller-scheduler-repair-20261117",
+      "base_sha": "15c9631493c3dc772124000190f6dd0e19315c55",
+      "head_sha": "82800a1f11583df7ace308fa0fb8eb65005bf97f",
+      "owned_paths": [
+        "scripts/vip_controller/scheduling_state.py",
+        "tests/vip_controller/test_scheduling_state.py"
+      ],
+      "disposition": "VERIFIED_LOCAL",
+      "focused_tests": "30 passed, 21 subtests passed; compileall/diff-check passed",
+      "tdd_red": "5 behavioral assertion failures plus 1 error before implementation",
+      "worktree_cleanup": "CLEAN; eligible for evidence-gated non-force removal only after remote durability and recovery proof"
+    }
+  ],
+  "worktrees": [
+    {
+      "lane_id": "VIPC-H0-INTEGRATION",
+      "branch": "codex/vip-controller-pilot-20261117",
+      "base_sha": "c40a9336b86b70330fcda317155daa8f6b94dc4a",
+      "baseline_allocated_kib": 29736,
+      "current_allocated_kib": 70212,
+      "disposable_registered": true,
+      "path_redacted": true,
+      "status": "ACTIVE_PARENT_PRESERVED"
+    },
+    {
+      "lane_id": "VIPC-PROTOCOL-01",
+      "branch": "codex/vip-controller-protocol-20261117",
+      "base_sha": "c40a9336b86b70330fcda317155daa8f6b94dc4a",
+      "head_sha": "7e59f43330e26fdac72e3ac4deaacb52747905a9",
+      "baseline_allocated_kib": 29732,
+      "current_allocated_kib": 69744,
+      "logical_file_bytes": 65796356,
+      "disposable_registered": true,
+      "path_redacted": true,
+      "status": "QUARANTINED_PRESERVED",
+      "reason": "untracked .trail/.gitignore and ignored cache residue; remote commit is durable"
+    },
+    {
+      "lane_id": "VIPC-WORKTREE-01",
+      "branch": "codex/vip-controller-lifecycle-20261117",
+      "base_sha": "c40a9336b86b70330fcda317155daa8f6b94dc4a",
+      "head_sha": "dd1290b362d0acf2791ee64593936a2724431f60",
+      "baseline_allocated_kib": 29732,
+      "current_allocated_kib": 69772,
+      "logical_file_bytes": 65835734,
+      "disposable_registered": true,
+      "path_redacted": true,
+      "status": "QUARANTINED_PRESERVED",
+      "reason": "untracked .trail/.gitignore and ignored cache residue; remote commit is durable"
+    },
+    {
+      "lane_id": "VIPC-REPAIR-01",
+      "branch": "codex/vip-controller-scheduler-repair-20261117",
+      "base_sha": "15c9631493c3dc772124000190f6dd0e19315c55",
+      "head_sha": "82800a1f11583df7ace308fa0fb8eb65005bf97f",
+      "baseline_allocated_kib": 29776,
+      "current_allocated_kib": 67932,
+      "logical_file_bytes": 65142220,
+      "disposable_registered": true,
+      "path_redacted": true,
+      "status": "QUARANTINED_PRESERVED",
+      "removal_eligible": false,
+      "reason": "ignored .pytest_cache, .trail/cache and Python __pycache__ detected by status including ignored=matching"
+    }
+  ],
+  "review": {
+    "lane_id": "VIPC-REVIEW-02",
+    "exact_head": "15c9631493c3dc772124000190f6dd0e19315c55",
+    "status": "P1_REPAIRED_LOCAL_REGRESSION_PASS",
+    "finding": "scheduler transitions to VERIFIED/REMOTE_DURABLE/THREAD_CLOSED/REMOVAL_ELIGIBLE/WORKTREE_REMOVED lack evidence receipts; ready_tasks accepts VERIFIED and later; H0 must separately gate grants/contracts/leases",
+    "focused_tests": "24 passed, 7 subtests passed",
+    "files_modified": false,
+    "reviewer_thread_type": "independent read-only reviewer",
+    "repair_commit": "82800a1f11583df7ace308fa0fb8eb65005bf97f",
+    "repair_verification": "30 passed, 21 subtests passed; compileall/diff-check passed"
+  },
+  "repair_lane": {
+    "lane_id": "VIPC-REPAIR-01",
+    "branch": "codex/vip-controller-scheduler-repair-20261117",
+    "base_sha": "15c9631493c3dc772124000190f6dd0e19315c55",
+    "owned_paths": [
+      "scripts/vip_controller/scheduling_state.py",
+      "tests/vip_controller/test_scheduling_state.py"
+    ],
+    "disposable_registered": true,
+    "status": "REGISTERED_BEFORE_CREATION"
+  },
+  "implementation_head": "e0cae867f603a42a41c8aa765fbab55d29c7d3ff",
+  "implementation_tree": "",
+  "scheduler_design_decision": {
+    "request_id": "decision-scheduler-20261117-02",
+    "decision": "A: keep scheduler-state pure",
+    "authority": "advisory only; no owner authority granted",
+    "conditions": [
+      "fail closed on missing, stale, contradictory, or unverifiable inputs",
+      "H0 checks grants, current contracts, live leases, and remote durability",
+      "admission/release require verified evidence and immediate revalidation",
+      "no browser, GitHub, filesystem, network, or native-thread integrations inside pure scheduler"
+    ]
+  },
+  "verification": {
+    "focused_command": "uv run --with pytest -- python -m pytest tests/vip_controller -q",
+    "focused_result": "30 passed, 21 subtests passed",
+    "additional": "python -m compileall -q scripts/vip_controller tests/vip_controller; git diff --check",
+    "workspace_verifier": "PASS at pre-repair candidate 15c9631493c3dc772124000190f6dd0e19315c55; one explicit SKIPPED/NOT_OBSERVED for external reference-pack source/map integrity",
+    "not_run": "hosted GitHub checks and real host deletion; no PR exists yet"
+  },
+  "remote_durability": {
+    "ref": "refs/heads/codex/vip-controller-pilot-20261117",
+    "observed_remote_head": "31ad888092e51b3193e13c39a21e2eeab97072a4",
+    "matches_local_head": true,
+    "all_worker_commits_reachable": true,
+    "non_force_push": true,
+    "last_observed_remote_head": "1e19fc89aed42ef550e34cda3f7c445ebac1ca18",
+    "local_branch_head": "1e19fc89aed42ef550e34cda3f7c445ebac1ca18"
+  },
+  "restart_proof": {
+    "artifact": "restart-proof.json",
+    "source_remote_commit": "31ad888092e51b3193e13c39a21e2eeab97072a4",
+    "outcome": "RECOVERED_FROM_GIT; no terminal tasks re-dispatched"
+  },
+  "draft_pr": {
+    "number": 295,
+    "url": "https://github.com/Centaurioun/video-intelligence-pipeline/pull/295",
+    "state": "OPEN",
+    "draft": true,
+    "base": "main",
+    "head_branch": "codex/vip-controller-pilot-20261117",
+    "head_sha": "48b024036366a8c31998bd7f7ba240c7341cb76b",
+    "canonical_main_merge": "NOT_AUTHORIZED"
+  },
+  "hosted_checks": {
+    "pr_number": 295,
+    "observed_head": "1e19fc89aed42ef550e34cda3f7c445ebac1ca18",
+    "combined_statuses": [],
+    "workflow_runs": [
+      {
+        "name": "Python synthetic smoke (3.11 / 3.14)",
+        "run_id": 44021303539,
+        "conclusion": "success"
+      },
+      {
+        "name": "Gate-0 broad synthetic regressions (3.11 / 3.14)",
+        "run_id": 44021303574,
+        "conclusion": "success"
+      },
+      {
+        "name": "Gate-0 D1 integrated synthetic regressions (3.11 / 3.14)",
+        "run_id": 44021303610,
+        "conclusion": "success"
+      },
+      {
+        "name": "Gate-2 receipt/report synthetic regressions (3.11 / 3.14)",
+        "run_id": 44021303598,
+        "conclusion": "success"
+      },
+      {
+        "name": "Canonical history regressions (3.11 / 3.14)",
+        "run_id": 44021303481,
+        "conclusion": "skipped"
+      }
+    ]
+  },
+  "alpha_reconciliation": {
+    "source_sha": "c40a9336b86b70330fcda317155daa8f6b94dc4a",
+    "sources": [
+      "docs/project/13_2026-11-14_OWNER_ALPHA_FEATURE_FREEZE.md",
+      "docs/project/14_2026-11-14_ALPHA_MUST_DO_AND_BACKLOG.md",
+      ".orchestration/remaining-work/atlas/authority-backlog.json"
+    ],
+    "a00": "READ_ONLY_RECONCILED; current code/authority map reviewed; no alpha implementation grant inferred",
+    "requirements": [
+      {
+        "id": "A01",
+        "status": "OWNER_BLOCKED_MUST for authentic operations",
+        "evidence": "SigLIP2 Base asset/license/digest/runtime identity NOT_OBSERVED; no download or load performed"
+      },
+      {
+        "id": "A02",
+        "status": "PARTIAL; authentic native runtime NOT_OBSERVED",
+        "evidence": "requires authentic Base loader/session and semantic validation; product path outside this pilot write scope"
+      },
+      {
+        "id": "A03",
+        "status": "PARTIAL; authentic Base product path NOT_OBSERVED",
+        "evidence": "existing shared index/CLI seams are not authentic runtime acceptance; source changes outside pilot paths"
+      },
+      {
+        "id": "A04",
+        "status": "OWNER_BLOCKED_MUST for real source operation",
+        "evidence": "one-video real Base indexing and fresh-process reopen/requery NOT_OBSERVED; real/protected media access prohibited here"
+      },
+      {
+        "id": "A05",
+        "status": "PARTIAL; V2 Base known-moment evidence NOT_OBSERVED",
+        "evidence": "no media/model execution in this pilot"
+      },
+      {
+        "id": "A06",
+        "status": "NOT_OBSERVED for authentic SigLIP2 Base alpha",
+        "evidence": "requires accepted exact-SHA real receipt and Owner-operable instructions"
+      }
+    ],
+    "active_authority_backlog": "AUTH-01 through AUTH-08 are BLOCKED_AUTHORITY in current backlog; no authority inferred from their presence",
+    "dispatches": [],
+    "dispatch_disposition": "No independently READY alpha task fell inside the current controller-only write scope and the explicit no-real-media/no-model-load/no-download restrictions. A00 was read-only and completed by H0.",
+    "genuine_owner_decision": "After the controller pilot: separately authorize or decline the exact local SigLIP2 Base asset/runtime identity and the one explicit local video plus index/output paths needed for A01/A04, including any required frozen-contract exception. This is not implied by approval of PR #294 or this pilot."
+  }
+}

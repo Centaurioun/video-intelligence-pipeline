@@ -1,0 +1,34 @@
+{
+  "run_id": "vip-controller-20261117",
+  "review_head": "15c9631493c3dc772124000190f6dd0e19315c55",
+  "review_status": "P1_FOUND_REPAIRED_LOCAL",
+  "changed_paths_reviewed": [
+    "scripts/vip_controller/__init__.py",
+    "scripts/vip_controller/protocol.py",
+    "scripts/vip_controller/scheduling_state.py",
+    "scripts/vip_controller/worktree_lifecycle.py",
+    "tests/vip_controller/test_protocol.py",
+    "tests/vip_controller/test_scheduling_state.py",
+    "tests/vip_controller/test_worktree_lifecycle.py"
+  ],
+  "finding": {
+    "severity": "P1",
+    "file": "scripts/vip_controller/scheduling_state.py",
+    "area": "apply_event and ready_tasks",
+    "summary": "Unsubstantiated generic events could advance VERIFIED/REMOTE_DURABLE and unblock dependencies without receipts.",
+    "repair_commit": "82800a1f11583df7ace308fa0fb8eb65005bf97f",
+    "repair_summary": "Proof transitions now require exact run/task/event/candidate-bound receipts; dependency readiness waits for REMOTE_DURABLE."
+  },
+  "repair_verification": {
+    "command": "uv run --with pytest -- python -m pytest tests/vip_controller -q",
+    "result": "30 passed, 21 subtests passed",
+    "compileall": "passed",
+    "diff_check": "passed"
+  },
+  "limits": [
+    "Independent review evaluated exact pre-fix candidate; repaired code was verified by H0 with focused tests and direct source inspection.",
+    "The pure module validates receipt fields, not receipt authenticity or live freshness/reachability.",
+    "H0 must check current grants, contract fingerprints, leases, remote reachability, and revalidate immediately before any effect.",
+    "No real worktree deletion or host integration was exercised in review."
+  ]
+}
