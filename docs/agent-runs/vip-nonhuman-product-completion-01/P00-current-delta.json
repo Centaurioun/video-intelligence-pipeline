@@ -20,9 +20,10 @@
     "base_sha": "3a56bb756289e3cb44d3e3b7e959b4c22ee64813",
     "base_tree": "401d3c765d81bbfcb8ddd28c86423af84b5e3717",
     "clean_at_reconciliation": true,
-    "remote_branch": "not_created",
+    "remote_branch": "not_created; final sync pending",
     "latest_integrated_candidate": "fbc12d13c",
-    "integration_head_before_checkpoint": "2ca810bdb"
+    "integration_head_before_checkpoint": "2ca810bdb",
+    "last_verified_head": "640c26671"
   },
   "pull_requests": [
     {
@@ -193,7 +194,7 @@
       "evidence": "P20/P30/P40-audit/P50/P60 report-only handoffs are integrated on exclusive paths. P10 corrected candidate and report await fresh independent review and exact-base disposition. P40 v4 implementation is active on its exclusive branch after written spec and plan approvals.",
       "execution_head_at_update": "dbf4ae9bf83541b4c4d4f8d27a1bfd48f495a9aa",
       "execution_remote": "not_created",
-      "next": "Complete final Trail, secret/workspace checks, ledger update, authorized draft PR publication, and exact execution-branch synchronization.",
+      "next": "Fetch and verify canonical main and execution branch; push the clean authorized execution branch fast-forward only; create the authorized draft PR; verify exact remote synchronization and record final PR/remote state.",
       "latest_review": "P40 combined candidate fc6080baa2a58bc61c854073524a47a11031c397 tree 5627eb0c0c125d4146b24e0cfce7beb721b2ff61 received ACCEPT in review thread 01a1ecaf-6f01-7dd0-b6b2-9b312f63a809; reviewer could not independently rerun pytest."
     }
   },
@@ -305,5 +306,27 @@
       "result": "CodeScene Code Health Review failed; https://codescene.io/projects/86915/delta/results/8476195"
     },
     "disposition": "recorded, not treated as source defect or an invitation to refactor without reproduced issue"
+  },
+  "final_source_only_checks": {
+    "head_before_ledger_checkpoint": "640c26671",
+    "workspace_verifier": {
+      "command": "bash scripts/verify-workspace.sh",
+      "exit_code": 1,
+      "pass_count_not_claimed": true,
+      "failures": [
+        "local branch is not main",
+        "reference-pack source/map integrity check failed (external reference sources are absent in canonical main)"
+      ],
+      "tracked_file_secret_scan": "PASS",
+      "development_source_authorization": "DISABLED_BY_OWNER"
+    },
+    "gitleaks": {
+      "command": "gitleaks git --log-opts='3a56bb756289e3cb44d3e3b7e959b4c22ee64813..HEAD' --redact --no-banner",
+      "result": "PASS; 26 commits scanned; no leaks found"
+    },
+    "diff_check": "PASS",
+    "trail_check": "PASS; no conflicts; 20 unrelated worth-a-look matches in first 400 KB of diff",
+    "focused_regression": "86 passed on exact combined candidate and again on integrated H0 HEAD",
+    "canonical_main_observation_at_start": "local main == origin/main at c40a9336b86b70330fcda317155daa8f6b94dc4a; final sync remains pending"
   }
 }
