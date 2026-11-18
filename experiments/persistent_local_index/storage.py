@@ -30,6 +30,7 @@ from persistent_local_index.model_space import (
     semantic_space_id,
     validate_manifest_compatibility,
     write_manifest,
+    _V2_MANIFEST_WRITE_PERMIT,
 )
 
 #: L2-normalized rows must sit on the unit sphere; allow only float32 tolerance.
@@ -45,7 +46,8 @@ CREATE TABLE IF NOT EXISTS generation_state (
     sampling_policy_version INTEGER NOT NULL,
     sampling_interval_seconds REAL NOT NULL,
     committed_row_count INTEGER NOT NULL,
-    committed_vector_bytes INTEGER NOT NULL
+    committed_vector_bytes INTEGER NOT NULL,
+    provenance_contract_version INTEGER
 );
 
 CREATE TABLE IF NOT EXISTS source_objects (
@@ -149,7 +151,12 @@ def generation_paths(generation_root: Path) -> GenerationPaths:
     )
 
 
-def open_or_create_generation(index_root: Path, spec: GenerationSpec) -> GenerationPaths:
+_V2_WRITE_PERMIT = object()
+
+
+def open_or_create_generation(
+    index_root: Path, spec: GenerationSpec, *, _v2_write_permit: object | None = None
+) -> GenerationPaths:
     """Create or resume exactly the generation ``spec`` identifies.
 
     The index root is explicitly supplied by the operator and is never inferred
@@ -157,9 +164,16 @@ def open_or_create_generation(index_root: Path, spec: GenerationSpec) -> Generat
     different generation/space fails closed rather than being reused.
     """
     index_root = Path(index_root)
+    if spec.schema_version == 2 and _v2_write_permit is not _V2_WRITE_PERMIT:
+        raise ValueError("V2_GENERATION_WRITE_GATE_REQUIRED")
     generations_dir = index_root / "generations"
     generation_root = generations_dir / spec.generation_id
     paths = generation_paths(generation_root)
+    if spec.schema_version == 2:
+        if generation_root.exists() and not paths.manifest.is_file():
+            raise ValueError("UNVERIFIED_GENERATION_FOR_RESUME")
+    if not generation_root.exists():
+        _reject_sibling_generation_with_other_space(generations_dir, spec)
     for directory in (generation_root, paths.thumbs, paths.staging):
         directory.mkdir(parents=True, exist_ok=True)
 
@@ -174,13 +188,18 @@ def open_or_create_generation(index_root: Path, spec: GenerationSpec) -> Generat
         # What must fail closed is reusing THIS index root for a generation whose
         # existing manifests pin an incompatible space under a sibling id: v1
         # never mixes generations and never migrates automatically.
-        _reject_sibling_generation_with_other_space(generations_dir, spec)
-        write_manifest(paths.manifest, spec, committed_rows=0)
+        write_manifest(
+            paths.manifest, spec, committed_rows=0,
+            _v2_write_permit=_V2_MANIFEST_WRITE_PERMIT if spec.schema_version == 2 else None,
+        )
 
     paths.vectors.touch(exist_ok=True)
     paths.lock.touch(exist_ok=True)
 
-    conn = connect_db(paths)
+    conn = connect_db(
+        paths,
+        _v2_write_permit=_V2_WRITE_PERMIT if spec.schema_version == 2 else None,
+    )
     try:
         with conn:
             _ensure_generation_state(conn, spec)
@@ -202,9 +221,12 @@ def _reject_sibling_generation_with_other_space(
     """
     if not generations_dir.is_dir():
         return
+    compatible_siblings = 0
     for candidate in sorted(generations_dir.iterdir()):
         manifest_path = candidate / "manifest.json"
         if not manifest_path.is_file():
+            if spec.schema_version == 2 and candidate.is_dir():
+                raise ValueError(f"UNVERIFIED_SIBLING_GENERATION:{candidate.name}")
             continue
         existing = load_manifest(manifest_path)
         if existing.get("generation_id") == spec.generation_id:
@@ -219,10 +241,24 @@ def _reject_sibling_generation_with_other_space(
                     f"expected={getattr(spec.space, field)!r}:"
                     f"existing={existing_space.get(field)!r}"
                 )
+        same_sampling = all(
+            existing.get(key) == expected
+            for key, expected in (
+                ("sampling_policy_id", spec.sampling_policy_id),
+                ("sampling_policy_version", spec.sampling_policy_version),
+                ("sampling_interval_seconds", spec.sampling_interval_seconds),
+                ("selected_stream_policy", spec.selected_stream_policy),
+            )
+        )
+        if same_sampling and {existing.get("schema_version"), spec.schema_version} == {1, 2}:
+            compatible_siblings += 1
+            continue
         raise ValueError(
             f"GENERATION_MISMATCH:generation_id:expected={spec.generation_id!r}:"
             f"existing={existing.get('generation_id')!r}"
         )
+    if compatible_siblings > 1:
+        raise ValueError("GENERATION_MISMATCH:V1_V2_SIBLING_ALREADY_PRESENT")
 
 
 def _ensure_generation_state(conn: sqlite3.Connection, spec: GenerationSpec) -> None:
@@ -234,7 +270,7 @@ def _ensure_generation_state(conn: sqlite3.Connection, spec: GenerationSpec) -> 
             "INSERT INTO generation_state ("
             "singleton, generation_id, schema_version, space_id, sampling_policy_id,"
             " sampling_policy_version, sampling_interval_seconds, committed_row_count,"
-            " committed_vector_bytes) VALUES (1,?,?,?,?,?,?,0,0)",
+            " committed_vector_bytes, provenance_contract_version) VALUES (1,?,?,?,?,?,?,0,0,?)",
             (
                 spec.generation_id,
                 spec.schema_version,
@@ -242,6 +278,7 @@ def _ensure_generation_state(conn: sqlite3.Connection, spec: GenerationSpec) -> 
                 spec.sampling_policy_id,
                 spec.sampling_policy_version,
                 spec.sampling_interval_seconds,
+                spec.provenance_contract_version,
             ),
         )
         return
@@ -255,19 +292,34 @@ def _ensure_generation_state(conn: sqlite3.Connection, spec: GenerationSpec) -> 
         )
 
 
-def connect_db(paths: GenerationPaths, *, readonly: bool = False) -> sqlite3.Connection:
+def connect_db(
+    paths: GenerationPaths, *, readonly: bool = False, immutable: bool = False,
+    _v2_write_permit: object | None = None,
+) -> sqlite3.Connection:
     """Open the generation database.  A read-only open never mutates schema."""
     if readonly:
-        uri = f"file:{paths.database}?mode=ro"
+        uri = f"file:{paths.database}?mode=ro" + ("&immutable=1" if immutable else "")
         conn = sqlite3.connect(uri, uri=True, isolation_level=None)
         conn.row_factory = sqlite3.Row
         conn.execute("PRAGMA foreign_keys=ON")
         return conn
+    if (not paths.manifest.is_file()
+            and paths.root.parent.name == "generations"
+            and len(paths.root.name) == 64):
+        raise ValueError("UNVERIFIED_GENERATION_DATABASE_WRITE_REFUSED")
+    if paths.manifest.is_file():
+        manifest = load_manifest(paths.manifest)
+        if (manifest.get("schema_version") == 2
+                and _v2_write_permit is not _V2_WRITE_PERMIT):
+            raise ValueError("V2_DATABASE_WRITE_GATE_REQUIRED")
     conn = sqlite3.connect(str(paths.database))
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys=ON")
     conn.execute("PRAGMA journal_mode=WAL")
     conn.executescript(SCHEMA_SQL)
+    columns = {row[1] for row in conn.execute("PRAGMA table_info(generation_state)")}
+    if "provenance_contract_version" not in columns:
+        conn.execute("ALTER TABLE generation_state ADD COLUMN provenance_contract_version INTEGER")
     conn.commit()
     return conn
 
@@ -283,12 +335,43 @@ class WriterLock:
     def __init__(self, lock_path: Path):
         self._path = Path(lock_path)
         self._fd: int | None = None
+        self._shared = False
+        self._create = True
+        self._blocking = False
+
+    @classmethod
+    def existing_shared(cls, lock_path: Path) -> "WriterLock":
+        lock = cls(lock_path)
+        lock._shared = True
+        lock._create = False
+        return lock
+
+    @classmethod
+    def existing_exclusive(cls, lock_path: Path) -> "WriterLock":
+        lock = cls(lock_path)
+        lock._create = False
+        lock._blocking = True
+        return lock
+
+    @classmethod
+    def blocking_exclusive(cls, lock_path: Path) -> "WriterLock":
+        lock = cls(lock_path)
+        lock._blocking = True
+        return lock
 
     def __enter__(self) -> "WriterLock":
-        self._path.parent.mkdir(parents=True, exist_ok=True)
-        fd = os.open(str(self._path), os.O_RDWR | os.O_CREAT, 0o644)
+        if self._create:
+            self._path.parent.mkdir(parents=True, exist_ok=True)
+        flags = os.O_RDONLY if self._shared else os.O_RDWR
+        if self._create:
+            flags |= os.O_CREAT
         try:
-            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            fd = os.open(str(self._path), flags, 0o644)
+        except FileNotFoundError as exc:
+            raise ValueError("GENERATION_LOCK_MISSING") from exc
+        try:
+            operation = fcntl.LOCK_SH if self._shared else fcntl.LOCK_EX
+            fcntl.flock(fd, operation | (0 if self._shared or self._blocking else fcntl.LOCK_NB))
         except OSError as exc:
             os.close(fd)
             raise RuntimeError("CONCURRENT_WRITER") from exc
@@ -352,7 +435,8 @@ def require_committed_geometry(
 
 
 def reconcile_vector_tail(
-    paths: GenerationPaths, conn: sqlite3.Connection, row_width_bytes: int
+    paths: GenerationPaths, conn: sqlite3.Connection, row_width_bytes: int, *,
+    _v2_write_permit: object | None = None,
 ) -> tuple[int, int]:
     """Repair the uncommitted vector tail and stale manifest mirror.
 
@@ -365,6 +449,10 @@ def reconcile_vector_tail(
 
     A stale (lower) manifest mirror is informational and is repaired.
     """
+    manifest_spec = generation_spec_from_manifest(load_manifest(paths.manifest))
+    if (manifest_spec.schema_version == 2
+            and _v2_write_permit is not _V2_WRITE_PERMIT):
+        raise ValueError("V2_VECTOR_RECONCILIATION_GATE_REQUIRED")
     committed_rows, committed_bytes = read_committed_counts(conn)
     require_committed_geometry(committed_rows, committed_bytes, row_width_bytes)
 
@@ -387,7 +475,9 @@ def reconcile_vector_tail(
             os.fsync(handle.fileno())
 
     if mirror != committed_rows:
-        _write_manifest_mirror_from_paths(paths, conn, committed_rows)
+        _write_manifest_mirror_from_paths(
+            paths, conn, committed_rows, _v2_write_permit=_v2_write_permit
+        )
 
     return committed_rows, committed_bytes
 
@@ -451,11 +541,16 @@ def append_source_segment(
     normalized_vectors: np.ndarray,
     expected_dim: int,
     stream_index: int | None = None,
+    _v2_write_permit: object | None = None,
 ) -> tuple[int, int]:
     """Append one source's vectors and commit its provenance in one transaction.
 
     Returns the half-open ``[row_start, row_end)`` range of the new rows.
     """
+    manifest_spec = generation_spec_from_manifest(load_manifest(paths.manifest))
+    if (manifest_spec.schema_version == 2
+            and _v2_write_permit is not _V2_WRITE_PERMIT):
+        raise ValueError("V2_VECTOR_APPEND_GATE_REQUIRED")
     generation_dim = _validate_generation_dimension(paths, conn, expected_dim)
     if not samples:
         raise ValueError("NO_SAMPLES")
@@ -544,12 +639,15 @@ def append_source_segment(
 
     # Mirror refresh happens strictly after the DB commit; a crash in between
     # leaves a stale-lower mirror that the next writer repairs.
-    _write_manifest_mirror_from_paths(paths, conn, row_end)
+    _write_manifest_mirror_from_paths(
+        paths, conn, row_end, _v2_write_permit=_v2_write_permit
+    )
     return row_start, row_end
 
 
 def _write_manifest_mirror_from_paths(
-    paths: GenerationPaths, conn: sqlite3.Connection, committed_rows: int
+    paths: GenerationPaths, conn: sqlite3.Connection, committed_rows: int, *,
+    _v2_write_permit: object | None = None,
 ) -> None:
     """Atomically refresh only the informational manifest committed-row mirror.
 
@@ -558,7 +656,10 @@ def _write_manifest_mirror_from_paths(
     """
     manifest = load_manifest(paths.manifest)
     spec = generation_spec_from_manifest(manifest)
-    write_manifest(paths.manifest, spec, committed_rows)
+    write_manifest(
+        paths.manifest, spec, committed_rows,
+        _v2_write_permit=_V2_MANIFEST_WRITE_PERMIT if spec.schema_version == 2 else None,
+    )
 
 
 def memmap_committed_prefix(

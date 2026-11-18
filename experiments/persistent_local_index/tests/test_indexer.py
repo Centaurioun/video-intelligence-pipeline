@@ -7,7 +7,9 @@ row aliasing.
 """
 from __future__ import annotations
 
+import multiprocessing
 import shutil
+from dataclasses import replace
 from pathlib import Path
 
 import numpy as np
@@ -20,10 +22,11 @@ from persistent_local_index.indexer import (
     index_one_source,
 )
 from persistent_local_index.media import sha256_file
-from persistent_local_index.model_space import load_manifest
+from persistent_local_index.model_space import build_generation_spec, load_manifest
 from persistent_local_index.storage import (
     WriterLock,
     connect_db,
+    generation_paths,
     open_or_create_generation,
     read_committed_counts,
 )
@@ -499,3 +502,250 @@ def test_remove_location_uses_existing_writer_lock(index_root: Path, tmp_path: P
     with WriterLock(generation.lock):
         with pytest.raises(RuntimeError, match="CONCURRENT_WRITER"):
             indexer_module.remove_source_location(index_root, spec, source)
+
+
+def test_authentic_v2_rejects_unissued_encoder_before_index_root_mutation(tmp_path: Path):
+    base = make_spec()
+    v2 = build_generation_spec(
+        base.space, sampling_interval_seconds=base.sampling_interval_seconds,
+        schema_version=2, provenance_contract_version=1,
+    )
+    root = tmp_path / "not-created"
+    with pytest.raises(ValueError, match="AUTHENTIC_SESSION_NOT_LOADER_ISSUED"):
+        index_inputs(tmp_path / "no-media", root, v2, make_image_embedder())
+    assert not root.exists()
+
+
+def test_synthetic_test_session_cannot_finalize_authentic_receipt(tmp_path: Path):
+    from persistent_local_index.generation_provenance import finalize_generation_receipt
+    base = make_spec()
+    v2 = build_generation_spec(base.space, schema_version=2, provenance_contract_version=1)
+    root = tmp_path / "not-created"
+    paths = open_or_create_generation(tmp_path / "fixture", base)
+    before = list(paths.root.rglob("*"))
+    with pytest.raises(ValueError, match="AUTHENTIC_SESSION_NOT_LOADER_ISSUED"):
+        finalize_generation_receipt(
+            paths, v2, make_image_embedder(), revision=1, execution_authorization_ref="test-only"
+        )
+    assert list(paths.root.rglob("*")) == before
+    assert not root.exists()
+
+
+def test_review_attestation_writer_requires_existing_verified_receipt(tmp_path: Path):
+    import persistent_local_index.generation_provenance as provenance
+    from persistent_local_index.storage import _V2_WRITE_PERMIT
+
+    writer = getattr(provenance, "write_generation_review_attestation", None)
+    assert callable(writer), "review attestation issuance interface is missing"
+
+    base = make_spec()
+    spec = build_generation_spec(base.space, schema_version=2, provenance_contract_version=1)
+    root = tmp_path / "index"
+    paths = open_or_create_generation(root, spec, _v2_write_permit=_V2_WRITE_PERMIT)
+    (root / "generations" / ".creation.lock").touch()
+    attestations = paths.root / "provenance" / "attestations"
+
+    with pytest.raises(ValueError, match="RECEIPT_NOT_FOUND_OR_INVALID"):
+        writer(
+            paths,
+            "0" * 64,
+            reviewer_identity="test-reviewer",
+            finding="synthetic test must not mint an authentic attestation",
+        )
+
+    assert not attestations.exists()
+
+
+def test_spoofed_loader_flag_cannot_authorize_v2_vectors(tmp_path: Path):
+    base = make_spec()
+    v2 = build_generation_spec(base.space, schema_version=2, provenance_contract_version=1)
+
+    class SpoofedSession:
+        is_loader_issued = True
+        embed_images = staticmethod(make_image_embedder())
+
+    root = tmp_path / "spoof-target"
+    with pytest.raises(ValueError, match="AUTHENTIC_SESSION_NOT_LOADER_ISSUED"):
+        index_inputs(tmp_path / "no-media", root, v2, SpoofedSession())
+    assert not root.exists()
+
+
+def test_v2_cross_space_preflight_refuses_without_creating_lock_or_generation(tmp_path: Path):
+    root = tmp_path / "existing-index"
+    base = make_spec()
+    open_or_create_generation(root, base)
+    incompatible = build_generation_spec(
+        replace(base.space, embedding_dim=512), schema_version=2,
+        provenance_contract_version=1,
+    )
+    before = sorted(str(path.relative_to(root)) for path in root.rglob("*"))
+    with pytest.raises(ValueError, match="SEMANTIC_SPACE_MISMATCH"):
+        with indexer_module._index_generation_lock(
+            root, incompatible, session=None, base_attestation_sha256=None,
+        ):
+            pass
+    after = sorted(str(path.relative_to(root)) for path in root.rglob("*"))
+    assert after == before
+    assert not (root / "generations" / ".creation.lock").exists()
+
+
+def test_v2_source_removal_refuses_without_provenance_gate(tmp_path: Path):
+    base = make_spec()
+    v2 = build_generation_spec(base.space, schema_version=2, provenance_contract_version=1)
+    root = tmp_path / "no-v2-removal"
+    with pytest.raises(ValueError, match="V2_SOURCE_REMOVAL_REQUIRES_ATTESTED_APPEND"):
+        indexer_module.remove_source_location(root, v2, tmp_path / "media.mp4")
+    assert not root.exists()
+
+
+def _hold_v2_generation_lock(root, spec, ready, release, queue):
+    with indexer_module._index_generation_lock(
+        Path(root), spec, session=None, base_attestation_sha256=None,
+    ) as _generation:
+        ready.set()
+        release.wait(timeout=5)
+        queue.put("first-writer-released")
+
+
+def _attempt_v2_same_target(root, spec, queue):
+    try:
+        with indexer_module._index_generation_lock(
+            Path(root), spec, session=None, base_attestation_sha256=None,
+        ) as _generation:
+            queue.put("UNEXPECTED_OPEN")
+    except ValueError as exc:
+        queue.put(str(exc))
+
+
+def _create_generation_after_preflight_barrier(root, spec, barrier, queue):
+    from persistent_local_index import storage as storage_module
+
+    original_preflight = storage_module._reject_sibling_generation_with_other_space
+    first_preflight = True
+
+    def synchronized_preflight(generations_dir, candidate_spec):
+        nonlocal first_preflight
+        original_preflight(generations_dir, candidate_spec)
+        if first_preflight:
+            first_preflight = False
+            barrier.wait(timeout=5)
+
+    storage_module._reject_sibling_generation_with_other_space = synchronized_preflight
+    try:
+        with indexer_module._index_generation_lock(
+            Path(root), spec, session=None, base_attestation_sha256=None,
+        ) as (generation, _prior_attestation):
+            queue.put((spec.schema_version, "CREATED", generation.root.name))
+    except ValueError as exc:
+        queue.put((spec.schema_version, "REFUSED", str(exc)))
+
+
+def test_two_process_distinct_v1_v2_creation_serializes_same_space_pair(tmp_path: Path):
+    context = multiprocessing.get_context("spawn")
+    v1 = make_spec()
+    v2 = build_generation_spec(
+        v1.space, sampling_interval_seconds=v1.sampling_interval_seconds,
+        schema_version=2, provenance_contract_version=1,
+    )
+    assert v1.generation_id != v2.generation_id
+
+    root = tmp_path / "racing-v1-v2"
+    barrier = context.Barrier(2)
+    queue = context.Queue()
+    first = context.Process(
+        target=_create_generation_after_preflight_barrier, args=(root, v1, barrier, queue)
+    )
+    second = context.Process(
+        target=_create_generation_after_preflight_barrier, args=(root, v2, barrier, queue)
+    )
+    first.start()
+    second.start()
+    results = [queue.get(timeout=8), queue.get(timeout=8)]
+    first.join(timeout=5)
+    second.join(timeout=5)
+
+    assert first.exitcode == 0
+    assert second.exitcode == 0
+    assert sorted((version, status) for version, status, _ in results) == [
+        (1, "CREATED"), (2, "CREATED"),
+    ]
+    assert {generation_id for _, _, generation_id in results} == {
+        v1.generation_id, v2.generation_id,
+    }
+    assert (root / "generations" / v1.generation_id / "manifest.json").is_file()
+    assert (root / "generations" / v2.generation_id / "manifest.json").is_file()
+
+
+def test_two_process_cross_space_creation_rechecks_after_root_lock(tmp_path: Path):
+    context = multiprocessing.get_context("spawn")
+    first_spec = make_spec()
+    second_spec = make_spec(model_identity="google/other-model")
+    root = tmp_path / "racing-cross-space"
+    barrier = context.Barrier(2)
+    queue = context.Queue()
+    first = context.Process(
+        target=_create_generation_after_preflight_barrier,
+        args=(root, first_spec, barrier, queue),
+    )
+    second = context.Process(
+        target=_create_generation_after_preflight_barrier,
+        args=(root, second_spec, barrier, queue),
+    )
+    first.start()
+    second.start()
+    results = [queue.get(timeout=8), queue.get(timeout=8)]
+    first.join(timeout=5)
+    second.join(timeout=5)
+
+    assert first.exitcode == 0
+    assert second.exitcode == 0
+    assert sorted((version, status) for version, status, _ in results) == [
+        (1, "CREATED"), (1, "REFUSED"),
+    ]
+    assert any("SEMANTIC_SPACE_MISMATCH" in detail
+               for _, status, detail in results if status == "REFUSED")
+    generation_dirs = [
+        path for path in (root / "generations").iterdir()
+        if path.is_dir()
+    ]
+    assert len(generation_dirs) == 1
+    assert (generation_dirs[0] / "manifest.json").is_file()
+
+
+def test_two_process_v2_same_target_waiter_refuses_provisional_generation(tmp_path: Path):
+    context = multiprocessing.get_context("spawn")
+    base = make_spec()
+    v2 = build_generation_spec(base.space, schema_version=2, provenance_contract_version=1)
+    root = tmp_path / "racing-v2"
+    ready = context.Event()
+    release = context.Event()
+    queue = context.Queue()
+    first = context.Process(target=_hold_v2_generation_lock, args=(root, v2, ready, release, queue))
+    first.start()
+    assert ready.wait(timeout=5)
+    generation = root / "generations" / v2.generation_id
+    before = sorted((path.relative_to(generation).as_posix(), path.stat().st_size)
+                    for path in generation.rglob("*") if path.is_file())
+    second = context.Process(target=_attempt_v2_same_target, args=(root, v2, queue))
+    second.start()
+    second.join(timeout=5)
+    assert second.exitcode == 0
+    assert queue.get(timeout=2) == "BASE_ATTESTATION_REQUIRED"
+    after = sorted((path.relative_to(generation).as_posix(), path.stat().st_size)
+                   for path in generation.rglob("*") if path.is_file())
+    assert after == before
+    release.set()
+    first.join(timeout=5)
+    assert first.exitcode == 0
+    assert queue.get(timeout=2) == "first-writer-released"
+
+
+def test_index_one_source_cannot_bypass_v2_session_gate(tmp_path: Path):
+    base = make_spec()
+    v2 = build_generation_spec(base.space, schema_version=2, provenance_contract_version=1)
+    paths = generation_paths(tmp_path / "unopened-v2")
+    with pytest.raises(ValueError, match="V2_SOURCE_WRITE_REQUIRES_CHECKED_SESSION_AND_GATE"):
+        indexer_module.index_one_source(
+            tmp_path / "not-opened.mp4", paths, v2, make_image_embedder()
+        )
+    assert not paths.root.exists()
