@@ -1,0 +1,157 @@
+{
+  "schema": "vip-nonhuman-product-completion.current-delta.v1",
+  "portfolio_id": "VIP/NONHUMAN-PRODUCT-COMPLETION/01",
+  "observed_at": "2026-11-18",
+  "canonical_main": {
+    "local_sha": "c40a9336b86b70330fcda317155daa8f6b94dc4a",
+    "origin_sha": "c40a9336b86b70330fcda317155daa8f6b94dc4a",
+    "ancestry": "equal"
+  },
+  "preserved_primary_checkout": {
+    "path": "/Users/yusuf/Repos/video-intelligence-pipeline",
+    "branch": "integration/h3-a07-verified-adoption-20261005",
+    "head": "98ce26c71cb0776027a3431d18df27bedcb3ffff",
+    "upstream": "gone",
+    "status": "preserved; 246 changed/untracked paths observed; no changes made"
+  },
+  "execution_branch": {
+    "path": "/Users/yusuf/.codex/worktrees/vip-nonhuman-completion-h0/video-intelligence-pipeline",
+    "branch": "codex/vip-nonhuman-product-completion-01",
+    "base_sha": "3a56bb756289e3cb44d3e3b7e959b4c22ee64813",
+    "base_tree": "401d3c765d81bbfcb8ddd28c86423af84b5e3717",
+    "clean_at_reconciliation": true,
+    "remote_branch": "not_created"
+  },
+  "pull_requests": [
+    {
+      "number": 291,
+      "state": "OPEN",
+      "draft": true,
+      "head": "ef3a4eb1b7f2763fcfa319332d1a44b4ed540412",
+      "base": "c40a9336b86b70330fcda317155daa8f6b94dc4a"
+    },
+    {
+      "number": 293,
+      "state": "OPEN",
+      "draft": true,
+      "head": "eb77ea9074ee228eed9d411189594db152a25b18",
+      "base": "ef3a4eb1b7f2763fcfa319332d1a44b4ed540412"
+    },
+    {
+      "number": 298,
+      "state": "OPEN",
+      "draft": true,
+      "head": "a3b3509378f965ec8e6e6978a99a95506b4428bc",
+      "base": "eb77ea9074ee228eed9d411189594db152a25b18"
+    },
+    {
+      "number": 299,
+      "state": "OPEN",
+      "draft": true,
+      "head": "57b01d8d13b5892f8f27aa32d17605c11b42f920",
+      "base": "a3b3509378f965ec8e6e6978a99a95506b4428bc"
+    },
+    {
+      "number": 300,
+      "state": "OPEN",
+      "draft": true,
+      "head": "50a92a3f743a14a3c73c07ab8115a10757d88c65",
+      "base": "57b01d8d13b5892f8f27aa32d17605c11b42f920"
+    },
+    {
+      "number": 301,
+      "state": "OPEN",
+      "draft": true,
+      "head": "3a56bb756289e3cb44d3e3b7e959b4c22ee64813",
+      "base": "50a92a3f743a14a3c73c07ab8115a10757d88c65"
+    }
+  ],
+  "lane_dispositions": {
+    "A03-A06": {
+      "status": "PASS_REUSED_STATIC_PENDING_FINAL_SUITE",
+      "evidence": "P10 readiness report identifies source and adversarial tests; no Gate-0 tests run yet."
+    },
+    "A07": {
+      "status": "GAP_PROVEN_TEST_CONTRACT_MISMATCH",
+      "evidence": "Frozen core requires tests/gate0/unit/test_evidence_constants.py::test_plan_owned_interface_manifest_is_unique_and_complete; that exact path/test is absent while related interface-manifest coverage exists in test_evidence_boundary.py.",
+      "next": "P10 is building the narrowly scoped missing independent test; no frozen core or implementation changes."
+    },
+    "B05-C05-D02": {
+      "status": "PASS_VERIFIED_FOCUSED_GENERATED",
+      "evidence": "54 focused tests passed on exact PR #301 base with the reusable existing project venv; image/video-reference execution remains explicitly unsupported."
+    },
+    "D05": {
+      "status": "PASS_REUSED_FOCUSED_TESTS",
+      "evidence": "P30 reconciled D05 v1.0.1 against the current two-arm main harness and D02 v1.0.1 behavior; current Gate-1 unit/integration plus D02 modality suites passed 127 tests on the exact PR #301 base. Three-arm compatibility remains a separate synthetic projection, not a real benchmark or winner.",
+      "contract_delta": "Current retrieval-adapter blob differs from the frozen fingerprint; P30 compared the current D02 typed envelope/refusal behavior to the frozen contract and found no material interface contradiction. Strict hash identity is not claimed.",
+      "limitation": "No historical D05 build receipt or real benchmark/Gate acceptance observed."
+    },
+    "E01-E05": {
+      "status": "PASS_REUSED_VERIFIED_SUBPATHS_WITH_BLOCKED_CONNECTED_JOURNEY",
+      "evidence": "P40 ran 14 generated preview/editorial tests and 171 temporal tests successfully, including real generated FFmpeg/FFprobe. A single typed MATCHED/POINT candidate cannot currently be carried into the ReviewBundle without semantic-interval coercion. The necessary additive contract is outside the lane test-only follow-up; candidate-to-preview is BLOCKED_CONTRACT pending a versioned contract extension.",
+      "risk": "No negative/discontinuous PTS integrated journey observed; no code changes."
+    },
+    "F01-F03": {
+      "status": "PASS_VERIFIED_BOUNDED_SYNTHETIC_WITH_LIMITS",
+      "evidence": "Synthetic runner self-check passed; 32 Gate-2 integration tests and one evidence-carrier path-escape test passed. Stage artifact writer containment remains NOT_OBSERVED, no defect reproduced; full tests/gate2 not run."
+    },
+    "operator_docs": {
+      "status": "PASS_REUSED",
+      "evidence": "P60 found existing PR #299 operator guide and decision checklist adequate; no new doc needed. PR #299 CodeScene check was observed failed."
+    },
+    "HUMAN_PENDING": {
+      "status": "OUTSIDE_DENOMINATOR",
+      "evidence": "59 thumbnails \u00d7 3 intents = 177 actual human judgments remain pending; no private pack accessed and no labels or approval inferred."
+    },
+    "P70": {
+      "status": "IN_PROGRESS_H0_INTEGRATION_PENDING_CANDIDATE_REVIEWS",
+      "evidence": "P10 A07 test candidate is being built; existing reused-lane reports are being committed to their exclusive branches; P40 connected journey is blocked at the current ReviewBundle contract."
+    }
+  },
+  "native_threads": {
+    "requested_model": "gpt-6-luna",
+    "reasoning": "medium",
+    "effective_model": "NOT_OBSERVED_BY_THREAD_RUNTIME",
+    "observed_overlap": "All six native worker sessions started at epoch 1794968923/1794968924 and their active turns overlapped; distinct worktrees, branches, and write ownership were observed before lane work.",
+    "lanes": {
+      "P10": {
+        "thread": "01a1ec7a-1cf1-7f93-95d8-6ef0c0de5f4d",
+        "branch": "codex/vipnpc01-p10-g0"
+      },
+      "P20": {
+        "thread": "01a1ec7a-1d79-7340-ac9f-8bd838548f96",
+        "branch": "codex/vipnpc01-p20-product-api"
+      },
+      "P30": {
+        "thread": "01a1ec7a-2347-7652-94c4-e82efc0e6056",
+        "branch": "codex/vipnpc01-p30-g1"
+      },
+      "P40": {
+        "thread": "01a1ec7a-30a0-7263-87bc-cd3740ea04fa",
+        "branch": "codex/vipnpc01-p40-g3"
+      },
+      "P50": {
+        "thread": "01a1ec7a-37b0-7a10-8450-43d7e6017d56",
+        "branch": "codex/vipnpc01-p50-reliability"
+      },
+      "P60": {
+        "thread": "01a1ec7a-2a53-7ef0-9314-2f8c246c167e",
+        "branch": "codex/vipnpc01-p60-operator-docs"
+      }
+    }
+  },
+  "authority_boundary": "Generated/synthetic fixtures and local development only; no protected media, authentic inference, downloads, provider/cloud operation, real export, Gate promotion, or canonical-main merge.",
+  "hosted_checks": {
+    "pr_299": {
+      "command": "gh pr checks 299",
+      "exit_code": 1,
+      "result": "CodeScene Code Health Review failed; https://codescene.io/projects/86915/delta/results/8472544"
+    },
+    "pr_301": {
+      "command": "gh pr checks 301",
+      "exit_code": 1,
+      "result": "CodeScene Code Health Review failed; https://codescene.io/projects/86915/delta/results/8476195"
+    },
+    "disposition": "recorded, not treated as source defect or an invitation to refactor without reproduced issue"
+  }
+}
