@@ -39,11 +39,19 @@ def _fake_gate3(monkeypatch, *, binding=True):
                 "start_ticks": requested[0], "end_ticks": requested[1]}
     refinement.refine = refine
     refinement.is_binding_eligible = lambda record: binding
+    stream_identity = types.ModuleType("gate3.stream_identity")
+    class StreamIdentityUnproven(ValueError):
+        reason = "test fixture does not exercise stream identity"
+    stream_identity.StreamIdentityUnproven = StreamIdentityUnproven
+    stream_identity_gate = types.ModuleType("vip_fvs.stream_identity_gate")
+    stream_identity_gate.require_bound_stream_identity = lambda **kwargs: None
     gate3 = types.ModuleType("gate3")
     for name, module in (("container", container), ("ingress", ingress),
-                         ("pts", pts), ("rational", rational), ("refinement", refinement)):
+                         ("pts", pts), ("rational", rational), ("refinement", refinement),
+                         ("stream_identity", stream_identity)):
         setattr(gate3, name, module)
         monkeypatch.setitem(sys.modules, "gate3." + name, module)
+    monkeypatch.setitem(sys.modules, "vip_fvs.stream_identity_gate", stream_identity_gate)
     monkeypatch.setitem(sys.modules, "gate3", gate3)
     return calls
 

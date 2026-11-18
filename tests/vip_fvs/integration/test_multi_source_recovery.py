@@ -138,15 +138,17 @@ def test_vector_tail_recovery_remains_sqlite_authoritative_before_resume(tmp_pat
 
     source = tmp_path / "source.bin"
     source.write_bytes(b"generated source bytes")
-    entry = SourceManifestEntry(
-        revision_id="rev", content_id="content:rev", source_path=source,
-        source_sha256=hashlib.sha256(source.read_bytes()).hexdigest(),
+    source_two = tmp_path / "source-two.bin"
+    source_two.write_bytes(b"second generated source bytes")
+    entries = tuple(SourceManifestEntry(
+        revision_id=revision, content_id=f"content:{revision}", source_path=path,
+        source_sha256=hashlib.sha256(path.read_bytes()).hexdigest(),
         selected_stream_index=0, selection_source="generated-fixture",
         inventory_digest="1" * 64, policy_decision_ref="fixture-policy",
         custody_state="PRESERVED",
-    )
+    ) for revision, path in (("rev", source), ("rev-two", source_two)))
     old = Manifest("empty")
-    new = MultiSourceManifest((entry,), "e" * 64)
+    new = MultiSourceManifest(entries, "e" * 64)
     space = SemanticSpace(
         model_identity="generated-fixture", frozen_revision="fixture-v1",
         weights_sha256="1" * 64, processor_digest="2" * 64,
@@ -199,6 +201,22 @@ def test_vector_tail_recovery_remains_sqlite_authoritative_before_resume(tmp_pat
     assert "sqlite_tail_reconciled" in events
     assert "journal_complete" in events
     assert events.index("sqlite_tail_reconciled") < events.index("journal_complete")
+
+    from vip_fvs.local_semantic import CheckedLocalSemanticRuntime
+    from vip_fvs.multi_source_retrieval import retrieve_multi_source
+    runtime = CheckedLocalSemanticRuntime(
+        image_embedder=embed,
+        text_embedder=lambda texts: np.tile(
+            np.eye(1, 768, dtype=np.float32), (len(texts), 1)
+        ),
+        semantic_space=space,
+        fake=True,
+    )
+    retrieved = retrieve_multi_source(
+        tmp_path / "index", new, "generated query", runtime=runtime,
+        semantic_space=space, engine=engine,
+    )
+    assert {item.revision_id for item in retrieved.candidates} == {"rev", "rev-two"}
 
 
 def test_failed_and_deferred_operations_remain_explicit_and_resumable(tmp_path):

@@ -104,7 +104,7 @@ def resume_multi_source_reconciliation(
     )
     # Delegate each indexed entry through the same accepted one-entry manifest
     # operation used by C03. It performs writer-tail reconciliation itself.
-    from .multi_source_index import index_multi_source_manifest
+    from .multi_source_index import _bind_completed_manifest, index_multi_source_manifest
     from .source_adapter import MultiSourceManifest
     import hashlib
     import json
@@ -116,7 +116,7 @@ def resume_multi_source_reconciliation(
         result = index_multi_source_manifest(
             one, index_root=Path(index_root), engine=engine,
             semantic_space=semantic_space, image_embedder=image_embedder,
-            authorize_source=authorize_source,
+            authorize_source=authorize_source, _defer_manifest_binding=True,
         )
         if len(result.results) != 1:
             raise ValueError("ENGINE_RESULT_CARDINALITY_MISMATCH")
@@ -127,6 +127,10 @@ def resume_multi_source_reconciliation(
         index_entry,
         lambda locator: remove_source_location(Path(index_root), spec, Path(locator)),
     )
+    if all(item.state == "COMPLETE" for item in journal.operations):
+        _bind_completed_manifest(
+            current_manifest, index_root, spec.generation_id, spec.space_id,
+        )
     return journal
 
 

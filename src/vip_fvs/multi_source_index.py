@@ -8,7 +8,10 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 import hashlib
+import json
+import os
 from pathlib import Path
+import tempfile
 from typing import Callable, Mapping, Sequence, Any
 
 from .semantic_index import ImageEmbedder, SemanticIndexEngine, SemanticSpace
@@ -44,6 +47,85 @@ class MultiSourceIndexResult:
 
 
 SourceUseAuthorizer = Callable[[SourceManifestEntry], bool]
+
+_MANIFEST_BINDING = ".vip_fvs_multi_source_binding.json"
+_MANIFEST_BINDING_SCHEMA = "vip_fvs.multi_source_index_binding.v1"
+
+
+def _manifest_binding(manifest: MultiSourceManifest, generation_id: str | None = None,
+                      space_id: str | None = None) -> dict[str, str] | None:
+    digest = manifest.manifest_digest
+    if (not isinstance(digest, str) or len(digest) != 64
+            or any(char not in "0123456789abcdef" for char in digest)):
+        raise ValueError("MULTI_SOURCE_MANIFEST_DIGEST_INVALID")
+    if generation_id is None or space_id is None:
+        return None
+    return {
+        "schema_version": _MANIFEST_BINDING_SCHEMA,
+        "manifest_digest": manifest.manifest_digest,
+        "generation_id": generation_id,
+        "space_id": space_id,
+    }
+
+
+def _read_manifest_binding(index_root: str | Path) -> dict[str, str] | None:
+    path = Path(index_root) / _MANIFEST_BINDING
+    if path.is_symlink():
+        raise ValueError("MULTI_SOURCE_INDEX_BINDING_INVALID")
+    try:
+        raw = path.read_bytes()
+    except FileNotFoundError:
+        return None
+    try:
+        binding = json.loads(raw)
+    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise ValueError("MULTI_SOURCE_INDEX_BINDING_INVALID") from exc
+    if (not isinstance(binding, dict)
+            or set(binding) != {"schema_version", "manifest_digest", "generation_id", "space_id"}
+            or binding.get("schema_version") != _MANIFEST_BINDING_SCHEMA
+            or any(not isinstance(binding.get(key), str) or not binding[key]
+                   for key in ("manifest_digest", "generation_id", "space_id"))):
+        raise ValueError("MULTI_SOURCE_INDEX_BINDING_INVALID")
+    return binding
+
+
+def _check_manifest_binding(index_root: str | Path, manifest: MultiSourceManifest,
+                            generation_id: str | None = None,
+                            space_id: str | None = None) -> None:
+    existing = _read_manifest_binding(index_root)
+    if existing is None:
+        generations = Path(index_root) / "generations"
+        if generations.is_dir() and any((item / "manifest.json").is_file() for item in generations.iterdir()):
+            raise ValueError("MULTI_SOURCE_INDEX_BINDING_MISSING")
+        return  # Injected query seams may not use an on-disk persistent generation.
+    expected = _manifest_binding(manifest, generation_id, space_id)
+    if (existing["manifest_digest"] != manifest.manifest_digest
+            or (expected is not None and existing != expected)):
+        raise ValueError("MULTI_SOURCE_MANIFEST_IDENTITY_MISMATCH")
+
+
+def _persist_manifest_binding(index_root: str | Path, binding: dict[str, str]) -> None:
+    root = Path(index_root)
+    root.mkdir(parents=True, exist_ok=True)
+    destination = root / _MANIFEST_BINDING
+    payload = json.dumps(binding, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    descriptor, temporary = tempfile.mkstemp(prefix=".vip-fvs-binding-", dir=root)
+    try:
+        with os.fdopen(descriptor, "wb") as stream:
+            stream.write(payload)
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.replace(temporary, destination)
+    finally:
+        Path(temporary).unlink(missing_ok=True)
+
+
+def _bind_completed_manifest(
+    manifest: MultiSourceManifest, index_root: str | Path, generation_id: str, space_id: str,
+) -> None:
+    binding = _manifest_binding(manifest, generation_id, space_id)
+    assert binding is not None
+    _persist_manifest_binding(index_root, binding)
 
 
 def _preflight_batch(
@@ -155,6 +237,7 @@ def index_multi_source_manifest(
     authorize_source: SourceUseAuthorizer,
     synthetic_attestations: Sequence[Mapping[str, Any]] | None = None,
     synthetic_authorizations: Sequence[Mapping[str, Any]] | None = None,
+    _defer_manifest_binding: bool = False,
 ) -> MultiSourceIndexResult:
     """Index exactly the authorized, digest-current files in ``manifest``.
 
@@ -171,6 +254,7 @@ def index_multi_source_manifest(
         getattr(engine, "index_source", None)
     ):
         raise ValueError("engine must provide generation and single-source indexing")
+    _manifest_binding(manifest)
 
     opted_in = synthetic_attestations is not None or synthetic_authorizations is not None
     if opted_in:
@@ -276,12 +360,18 @@ def index_multi_source_manifest(
                 entry, "FAILED", error=f"INDEX_FAILED:{type(exc).__name__}:{exc}"
             ))
 
-    return MultiSourceIndexResult(
+    result = MultiSourceIndexResult(
         manifest_digest=manifest.manifest_digest,
         generation_id=generation_id,
         space_id=space_id,
         results=tuple(results),
     )
+    if not _defer_manifest_binding and result.results and all(
+        item.error is None and item.disposition in {"INDEXED", "SKIPPED_UNCHANGED", "REUSED_DUPLICATE"}
+        for item in result.results
+    ):
+        _bind_completed_manifest(manifest, index_root, generation_id, space_id)
+    return result
 
 
 __all__ = [

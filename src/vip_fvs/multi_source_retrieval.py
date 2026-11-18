@@ -8,6 +8,7 @@ from typing import Sequence
 
 from . import local_semantic
 from .semantic_index import SemanticIndexEngine, SemanticSpace
+from .multi_source_index import _check_manifest_binding
 from .source_adapter import MultiSourceManifest, SourceManifestEntry
 
 
@@ -108,6 +109,7 @@ def retrieve_multi_source(
         raise ValueError("ENGINE_GENERATION_ID_MISSING")
     if not isinstance(space_id, str) or not space_id:
         raise ValueError("ENGINE_SPACE_ID_MISSING")
+    _check_manifest_binding(index_root, manifest, generation_id, space_id)
 
     by_query = engine.query(
         Path(index_root), spec, texts, runtime.text_embedder, top_k=top_k

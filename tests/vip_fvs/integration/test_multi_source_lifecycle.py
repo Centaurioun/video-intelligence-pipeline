@@ -249,6 +249,120 @@ def test_repeated_real_index_removal_reports_already_absent(tmp_path, monkeypatc
     assert removal_dispositions == ["REMOVED", "ALREADY_ABSENT"]
 
 
+def test_multi_entry_reconciliation_binds_full_manifest_for_query(tmp_path, monkeypatch):
+    from vip_fvs.local_semantic import CheckedLocalSemanticRuntime
+    from vip_fvs.multi_source_retrieval import retrieve_multi_source
+
+    first, second = tmp_path / "first.bin", tmp_path / "second.bin"
+    first.write_bytes(b"generated first source")
+    second.write_bytes(b"generated second source")
+    previous_path = tmp_path / "previous.bin"
+    previous_path.write_bytes(b"generated previous source")
+    previous = MultiSourceManifest(
+        (source_entry(previous_path, "rev-previous", previous_path.read_bytes()),),
+        hashlib.sha256(b"complete previous manifest").hexdigest(),
+    )
+    current = MultiSourceManifest(
+        (source_entry(first, "rev-first", first.read_bytes()),
+         source_entry(second, "rev-second", second.read_bytes())),
+        hashlib.sha256(b"complete current manifest").hexdigest(),
+    )
+    engine, space, image_embed = persistent_harness(monkeypatch)
+    index_multi_source_manifest(
+        previous, index_root=tmp_path / "index", engine=engine,
+        semantic_space=space, image_embedder=image_embed,
+        authorize_source=lambda _entry: True,
+    )
+    result = reconcile_multi_source_index(
+        previous, current, index_root=tmp_path / "index", engine=engine,
+        semantic_space=space, image_embedder=image_embed,
+        authorize_source=lambda _entry: True,
+    )
+    assert {item.disposition for item in result.dispositions} == {"INDEXED", "REMOVED"}
+
+    runtime = CheckedLocalSemanticRuntime(
+        image_embedder=image_embed,
+        text_embedder=lambda texts: np.tile(np.eye(1, 768, dtype=np.float32), (len(texts), 1)),
+        semantic_space=space,
+        fake=True,
+    )
+    retrieved = retrieve_multi_source(
+        tmp_path / "index", current, "generated query", runtime=runtime,
+        semantic_space=space, engine=engine,
+    )
+    assert {item.revision_id for item in retrieved.candidates} == {"rev-first", "rev-second"}
+
+    binding_path = tmp_path / "index" / ".vip_fvs_multi_source_binding.json"
+    complete_binding = binding_path.read_bytes()
+    third, fourth = tmp_path / "third.bin", tmp_path / "fourth.bin"
+    third.write_bytes(b"generated third source")
+    fourth.write_bytes(b"generated fourth source")
+    expanded = MultiSourceManifest(
+        tuple(sorted(
+            current.entries + (
+                source_entry(third, "rev-third", third.read_bytes()),
+                source_entry(fourth, "rev-fourth", fourth.read_bytes()),
+            ),
+            key=lambda item: (item.revision_id.encode("utf-8"), str(item.source_path).encode("utf-8")),
+        )),
+        hashlib.sha256(b"expanded manifest").hexdigest(),
+    )
+    original_index_source = engine.index_source
+
+    def fail_fourth(source, *args, **kwargs):
+        if Path(source) == fourth:
+            raise RuntimeError("generated fixture failure")
+        return original_index_source(source, *args, **kwargs)
+
+    monkeypatch.setattr(engine, "index_source", fail_fourth)
+    partial = reconcile_multi_source_index(
+        current, expanded, index_root=tmp_path / "index", engine=engine,
+        semantic_space=space, image_embedder=image_embed,
+        authorize_source=lambda _entry: True,
+    )
+    assert {item.disposition for item in partial.dispositions} >= {"INDEXED", "FAILED"}
+    assert binding_path.read_bytes() == complete_binding
+
+    replacement = tmp_path / "replacement.bin"
+    replacement.write_bytes(second.read_bytes())
+    moved = MultiSourceManifest(
+        tuple(sorted(
+            (current.entries[0], source_entry(replacement, "rev-second-moved", replacement.read_bytes())),
+            key=lambda item: (item.revision_id.encode("utf-8"), str(item.source_path).encode("utf-8")),
+        )),
+        hashlib.sha256(b"deferred replacement manifest").hexdigest(),
+    )
+
+    def fail_replacement(source, *args, **kwargs):
+        if Path(source) == replacement:
+            raise RuntimeError("generated replacement failure")
+        return original_index_source(source, *args, **kwargs)
+
+    monkeypatch.setattr(engine, "index_source", fail_replacement)
+    deferred = reconcile_multi_source_index(
+        current, moved, index_root=tmp_path / "index", engine=engine,
+        semantic_space=space, image_embedder=image_embed,
+        authorize_source=lambda _entry: True,
+    )
+    assert deferred.deferred_removals == (str(second),)
+    assert binding_path.read_bytes() == complete_binding
+
+    import persistent_local_index.indexer as indexer
+    monkeypatch.setattr(
+        indexer, "remove_source_location",
+        lambda *args, **kwargs: (_ for _ in ()).throw(RuntimeError("generated removal failure")),
+    )
+    failed_removal = reconcile_multi_source_index(
+        current, MultiSourceManifest(
+            (current.entries[0],), hashlib.sha256(b"removal-only manifest").hexdigest(),
+        ), index_root=tmp_path / "index", engine=engine,
+        semantic_space=space, image_embedder=image_embed,
+        authorize_source=lambda _entry: True,
+    )
+    assert any(item.disposition.startswith("FAILED:") for item in failed_removal.dispositions)
+    assert binding_path.read_bytes() == complete_binding
+
+
 def test_opt_in_reconciliation_checks_all_source_bytes_before_spec_or_removal(tmp_path, monkeypatch):
     from vip_fvs import multi_source_lifecycle as lifecycle
     from vip_fvs.source_adapter import (

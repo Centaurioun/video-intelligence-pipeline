@@ -4,6 +4,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+from dataclasses import replace
 from dataclasses import dataclass
 from pathlib import Path
 import shutil
@@ -16,6 +17,7 @@ from gate0.policy import PolicyDecision
 from persistent_local_index.model_space import build_generation_spec
 from persistent_local_index.storage import connect_db, open_or_create_generation, read_committed_counts
 from tests.vip_fvs.fixtures.multi_source_indexing import (
+    canonical_manifest,
     synthetic_siglip2_base_profile,
 )
 from vip_fvs.source_adapter import build_multi_source_manifest, inventory_source, save_multi_source_manifest
@@ -249,6 +251,20 @@ def test_three_generated_videos_index_and_query_in_fresh_processes(tmp_path: Pat
     evidence = _read_generation_geometry(index_root, profile_path, indexed["generation_id"])
     outputs = _query_in_fresh_processes(repo_root, manifest_path, index_root, profile_path)
     _assert_query_evidence(outputs, manifest, evidence, source_digests)
+
+    stale_manifest = canonical_manifest(tuple(
+        replace(entry, revision_id=f"stale_{entry.revision_id}") for entry in manifest.entries
+    ))
+    save_multi_source_manifest(stale_manifest, manifest_path)
+    stale_query = subprocess.run([
+        sys.executable, "-m", "vip_fvs.cli", "query-multi",
+        "--manifest", str(manifest_path), "--index-root", str(index_root),
+        "--query", "controlled synthetic query", "--top-k", "100", "--fake-embedder",
+        "--model-profile-json", str(profile_path),
+    ], cwd=repo_root, env=env, capture_output=True, text=True, check=False)
+    assert stale_query.returncode != 0
+    assert json.loads(stale_query.stdout)["error"] == "MULTI_SOURCE_MANIFEST_IDENTITY_MISMATCH"
+    _assert_sources_and_generation_unchanged(evidence, source_digests)
 
 
 def test_selection_binder_rejects_a_mismatched_fixture_batch_before_inventory(tmp_path: Path) -> None:
