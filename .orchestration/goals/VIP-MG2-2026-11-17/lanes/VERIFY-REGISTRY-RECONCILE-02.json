@@ -1,0 +1,52 @@
+{
+  "schema_version": 1,
+  "portfolio_id": "VIP",
+  "goal_id": "VIP/MASTER-GOAL/2",
+  "lane_id": "VERIFY-REGISTRY-RECONCILE-02",
+  "status": "NEEDS_WORK",
+  "base_sha": "8f31461657af88da117d9732bee86cf46a105479",
+  "candidate_sha": "19be4875496370451108baa213b272bb1db33aa2",
+  "implementation_sha": "0bf78cdd191fc19ac9e0354ac090e769a81dac56",
+  "branch": "review/vip-mg2-registry-reconcile-02",
+  "changed_paths": [
+    ".orchestration/goals/VIP-MG2-2026-11-17/lanes/VERIFY-REGISTRY-RECONCILE-02.json"
+  ],
+  "review_scope": [
+    "scripts/vip_controller/local_registry.py",
+    "scripts/vip_controller/registry_cli.py",
+    "tests/vip_controller/test_local_registry.py",
+    "tests/vip_controller/test_registry_cli.py",
+    "docs/agent-runs/vip-local-registry-operations.md",
+    ".orchestration/goals/VIP-MG2-2026-11-17/lanes/BUILD-REGISTRY-RECONCILE-02.json"
+  ],
+  "verdict": "NEEDS_WORK",
+  "findings": [
+    {
+      "id": "RECONCILE_PARTIAL_BATCH_WRITES",
+      "priority": "P1",
+      "file": "scripts/vip_controller/local_registry.py",
+      "line": 500,
+      "summary": "A rejected batch can still leave earlier observations committed.",
+      "evidence": "The candidate validates input rows first, then applies them through separate transaction-owning methods. The preflight checks whether an incoming native ID is bound to a different key, but does not check whether its intended codex:<id> key is already bound to a different native ID. Reproduction: seed `codex:bad-id` bound to `other-native-id`, then reconcile two valid rows (`good-id`, `bad-id`). The method raises `ValueError: native thread id cannot be replaced` on row two, but `good-id` remains in the registry and its event was committed. This violates the documented invalid-batch guarantee that rejection occurs before any batch events are written, and prevents whole-batch atomicity.",
+      "recommendation": "Preflight all conflicts against both native-ID and thread-key bindings, and apply the validated batch's events and projections in one SQLite transaction (or otherwise guarantee rollback of every write when any row fails). Add a regression asserting database state and event count remain unchanged for a later-row identity conflict."
+    }
+  ],
+  "positive_checks": [
+    "Exact reviewed HEAD is 19be4875496370451108baa213b272bb1db33aa2; implementation commit 0bf78cdd191fc19ac9e0354ac090e769a81dac56 is based directly on the stated base 8f31461657af88da117d9732bee86cf46a105479.",
+    "Observation source and timezone-aware timestamp are checked before mutation; rows reject duplicate IDs, unsupported statuses, wrong repository IDs, and invalid optional-field types.",
+    "Only explicitly archived_threads rows gain ARCHIVED; ordinary rows preserve archive state, and notLoaded remains an activity state.",
+    "Optional title/host values are omitted when absent, existing worktree associations preserve classification/status, and CLI output is limited to thread/worktree counts.",
+    "Focused tests passed: `project venv Python -m pytest -q tests/vip_controller/test_local_registry.py tests/vip_controller/test_registry_cli.py` -> 46 passed.",
+    "`git diff --check 0bf78cdd^ 0bf78cdd` passed."
+  ],
+  "verification": {
+    "focused_tests": "46 passed at exact candidate HEAD using the existing repository .venv.",
+    "reproduction": "Confirmed later-row existing thread-key/native-ID conflict raises after earlier good-id row and event were committed.",
+    "full_suite": "Not rerun in review lane; candidate BUILD handoff reports 102 passed and 21 subtests passed.",
+    "workspace_verifier": "Not rerun; candidate handoff records two reference-pack source/map integrity failures due to absent external sources and other checks passing."
+  },
+  "limitations": [
+    "No actual Mac registry, Codex client, or real worktree was accessed or changed.",
+    "Review worktree is isolated; no candidate files were edited."
+  ]
+}

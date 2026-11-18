@@ -1,0 +1,50 @@
+{
+  "schema_version": 1,
+  "portfolio_id": "VIP",
+  "goal_id": "VIP/MASTER-GOAL/2",
+  "lane_id": "QUALITY-SNAPSHOT-8463959",
+  "status": "READY_FOR_INTEGRATION",
+  "base_sha": "48f673a80dd70e6fbaf7de2b6487fedcf1066b7d",
+  "candidate_sha": "6a92368b0a7f10bb25e5f37be99c89ceb517cc3d",
+  "branch": "codex/quality-snapshot-8463959",
+  "changed_paths": [
+    "docs/quality/code-health/backlog.json",
+    "docs/quality/code-health/snapshots/8463959-48f673a8.json",
+    ".orchestration/goals/VIP-MG2-2026-11-17/lanes/QUALITY-SNAPSHOT-8463959.json"
+  ],
+  "evidence": {
+    "pull_request": 297,
+    "analysis_id": "8463959",
+    "scanned_commit": "48f673a80dd70e6fbaf7de2b6487fedcf1066b7d",
+    "result_url": "https://codescene.io/projects/86915/delta/results/8463959",
+    "conclusion": "FAILURE",
+    "failed_gates": [
+      "New code <10",
+      "Critical: Bumpy Road Ahead / Brain Method / Deep Nested Complexity",
+      "Advisory: Complex Method / Complex Conditional / Overall Code Complexity / Excess Function Arguments / Lines of Code in Single File / Large Method"
+    ],
+    "passed_gate_count": 3,
+    "new_method_finding": "Registry._reconcile_observations_in_transaction: Brain Method (critical), Large Method (advisory)",
+    "project_configuration_baseline_delta_identities": "NOT_OBSERVED"
+  },
+  "verification": {
+    "json_parse": "PASS",
+    "validate_snapshot": "PASS",
+    "validate_snapshot_set": "PASS (6 analyses)",
+    "focused_tests": "15 passed: tests/vip_controller/test_code_health_portfolio.py",
+    "diff_check": "PASS",
+    "trail_check": "PASS; no relevant blocking notices"
+  },
+  "disposition": {
+    "source_changes": "NONE",
+    "backlog_change": "ADDED VIP-CH-NEW-8 for the distinct method-based Brain Method/Large Method report",
+    "authorization": "EVIDENCE_ONLY_NO_REFACTOR_AUTHORIZATION",
+    "comparison": "No score trend claim; branch and timestamp are NOT_OBSERVED"
+  },
+  "limitations": [
+    "GitHub check details were supplied by the Code Quality controller; this lane did not independently read the check-run payload or full CodeScene result JSON.",
+    "CodeScene was not rerun; no source behavior or test impact for the named method was assessed.",
+    "No real database, other worktree, source file, settings, or current branch was inspected or changed.",
+    "README update is owned by H0 and is intentionally absent from this lane."
+  ]
+}

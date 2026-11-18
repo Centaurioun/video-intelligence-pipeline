@@ -1,0 +1,39 @@
+{
+  "run_id": "VIP-MASTER-GOAL-2",
+  "lane_id": "VERIFY-PR297-CURRENT-EXACT-01",
+  "base_sha": "ce78d7137223a089ae08cd8d6087175f5e981c70",
+  "candidate_sha": "f27c14662aee83a8e076e70f1be0517de460b8de",
+  "review_branch": "review/vip-mg2-pr297-current-exact",
+  "disposition": "NEEDS_WORK",
+  "findings": [
+    {
+      "id": "P2-PRUNABLE-STATUS-PRESERVATION",
+      "priority": "P2",
+      "path": "scripts/vip_controller/local_registry.py",
+      "line": 488,
+      "detail": "When a previously registered protected worktree becomes prunable, the batch update unconditionally replaces its existing status (for example PRESENT_DIRTY_PRESERVED or PRESENT_BLOCKED_CLEAN) with UNKNOWN. The sibling verified-present path only promotes UNKNOWN and preserves richer states. This loses the prior protection state even though kind and disposable_registered remain unchanged.",
+      "reproduction": "Synthetic temporary SQLite registry: after assigning PRESENT_DIRTY_PRESERVED to a registered path, applying a later prunable observation changed the status to UNKNOWN.",
+      "suggestion": "Add a regression for a previously protected prunable row and preserve its protection state while representing unavailable-path status separately, or otherwise fail closed without erasing the existing classification."
+    }
+  ],
+  "scope": [
+    "Whole PR diff relative to the declared PR #295 base, with focused inspection of prunable and verified-present worktree updates, native-history key reuse, snapshot comparability, shared scheduler adapter, and committed receipts.",
+    "Privacy scan found no /Users, /tmp, or private temporary-directory path strings in the PR diff.",
+    "CodeScene comparison classification requires observed project, configuration, and baseline identities; current missing identities do not produce score comparisons.",
+    "Quality admission delegates to the shared scheduling_state.apply_event transition."
+  ],
+  "verification": {
+    "tests_vip_controller": "PASS: 117 passed.",
+    "compileall": "PASS: scripts/vip_controller compiled.",
+    "diff_check": "PASS.",
+    "gitleaks": "PASS: no leaks in the PR commit range.",
+    "privacy_scan": "PASS: no home, temporary, or private temp path strings in the PR diff.",
+    "synthetic_prunable_status_reproduction": "CONFIRMED: existing PRESENT_DIRTY_PRESERVED status became UNKNOWN after a prunable observation."
+  },
+  "limits": [
+    "No live registry, Codex history, or worktree inventory accessed.",
+    "No hook trust/activation, worktree cleanup, prune, or removal performed.",
+    "The execution instruction document named by the task was absent from this candidate checkout; review used the supplied task authority and tracked receipts."
+  ],
+  "local_paths_disclosed": false
+}

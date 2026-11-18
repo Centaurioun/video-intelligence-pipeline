@@ -1,0 +1,79 @@
+{
+  "schema_version": 1,
+  "portfolio_id": "VIP",
+  "goal_id": "VIP/MASTER-GOAL/2",
+  "lane_id": "BUILD-HOOKS-01",
+  "status": "READY_FOR_PARENT_DISPOSITION",
+  "base_sha": "b76542f3f192daec789a4d97dd9b6507526b07cb",
+  "candidate_sha": "bfac9260e9576e5c7c6d01cdc02f14a731e92ca3",
+  "branch": "codex/vip-mg2-hook-lifecycle",
+  "worktree_path": "LOCAL_ONLY_NOT_RECORDED_IN_TRACKED_STATE",
+  "changed_paths": [
+    ".codex/hooks.json",
+    "scripts/vip_controller/codex_registry_hook.py",
+    "tests/vip_controller/test_codex_registry_hook.py",
+    "docs/agent-runs/vip-local-registry-operations.md"
+  ],
+  "public_interfaces_changed": [
+    "Trusted SessionStart and SessionEnd hook entrypoints in .codex/hooks.json",
+    "scripts.vip_controller.codex_registry_hook SessionStart|SessionEnd command"
+  ],
+  "shared_surfaces_touched": [
+    "Existing Registry.bind_native_thread, bind_worktree, and observe_thread_activity APIs; no shared registry API changes"
+  ],
+  "tdd": {
+    "red": "The config test failed before implementation because .codex/hooks.json was absent. The first behavior run then exposed activity_state being reset by the existing worktree upsert; recording activity after worktree binding fixed it.",
+    "green": "Full tests/vip_controller suite passed after the correction."
+  },
+  "test_entrypoints": [
+    {
+      "command": "project-venv python -m pytest tests/vip_controller -q",
+      "result": "95 passed"
+    },
+    {
+      "command": "python -m compileall -q scripts/vip_controller/codex_registry_hook.py tests/vip_controller/test_codex_registry_hook.py",
+      "result": "passed"
+    },
+    {
+      "command": "python -m json.tool .codex/hooks.json",
+      "result": "passed"
+    },
+    {
+      "command": "git diff --check",
+      "result": "passed"
+    },
+    {
+      "command": "trail check",
+      "result": "no conflicts; three unrelated nonblocking notices"
+    }
+  ],
+  "runtime_observations": {
+    "codex_cli": "0.169.0-alpha.11.1",
+    "app_server_thread_read": "exact current session ID, title, and cwd presence verified; only booleans retained",
+    "hooks_list": "request succeeded; 23 existing user/plugin hooks; zero project hooks; zero errors and warnings"
+  },
+  "open_problems": [
+    {
+      "id": "HOOK_TRUST_AND_ACTIVATION",
+      "status": "ACTIVATION_NOT_VERIFIED",
+      "detail": "The current hooks/list result did not include the repository hook. Project trust/review or app restart remains required through the supported UI; no trust bypass was used."
+    },
+    {
+      "id": "TITLE_PENDING_OR_EVENT_MISSING",
+      "status": "RECONCILIATION_REQUIRED",
+      "detail": "A missing title or hook timeout/failure may leave an event incomplete; history reconciliation remains the recovery path."
+    },
+    {
+      "id": "SUBAGENT_AND_ARCHIVE_LIFECYCLE",
+      "status": "PARTIAL",
+      "detail": "Subagent agent_id is not treated as a native thread ID; SessionEnd is idle only; independent archive changes remain history-reconciled."
+    },
+    {
+      "id": "MAC_REGISTRY_PIN",
+      "status": "NOT_CONFIGURED_BY_LANE",
+      "detail": "No local pin file or real registry write was performed. H0 must point the pin to the existing database before activation; the hook refuses missing or mismatched pins and does not create another database."
+    }
+  ],
+  "worktree_cleanup": "NONE; no worktree was removed or marked disposable",
+  "blocker": "Actual trusted project hook activation is not observed. Code and tests are ready for H0 integration and exact-head review, but automatic runtime capture is not yet verified."
+}

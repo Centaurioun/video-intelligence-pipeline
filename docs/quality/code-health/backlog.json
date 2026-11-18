@@ -5,7 +5,10 @@
   "status": "BOOTSTRAP_HISTORICAL_WITH_PR_DELTA",
   "generated_from_snapshots": [
     "snapshots/8440649-96e14fd6.json",
-    "snapshots/pr295-ce78d713.json"
+    "snapshots/pr295-ce78d713.json",
+    "snapshots/8462917-4b566c3e.json",
+    "snapshots/8463959-48f673a8.json",
+    "snapshots/8464146-1a03f817.json"
   ],
   "owner_direction": "docs/project/15_2026-11-17_OWNER_DEVELOPMENT_SCOPE_AND_QUALITY_PROGRAM.md",
   "rules": [
@@ -16,6 +19,48 @@
     "Only quality controller may modify this aggregate ledger; scanners submit evidence-only immutable snapshots"
   ],
   "findings": [
+    {
+      "finding_id": "VIP-CH-NEW-5",
+      "repo_path": "scripts/vip_controller/local_registry.py",
+      "health_score": 4.32,
+      "score_source_snapshot": "snapshots/8462917-4b566c3e.json",
+      "source_kind": "PULL_REQUEST_DELTA",
+      "source_sha": "4b566c3e80953d22ea8c79d7256abc714f3d2bca",
+      "priority_band": "HIGH_CANDIDATE",
+      "product_criticality": "ACTIVE_CONTROLLER_PILOT",
+      "status": "NEEDS_TRIAGE",
+      "path_owner": "NOT_ASSIGNED",
+      "remediation_pr": null,
+      "decision_reason": "PR #297 CodeScene delta evidence only; assess current impact, test risk and path ownership before considering work. Score and biomarkers do not establish a defect or authorize refactoring."
+    },
+    {
+      "finding_id": "VIP-CH-NEW-6",
+      "repo_path": "scripts/vip_controller/code_health_portfolio.py",
+      "health_score": 6.41,
+      "score_source_snapshot": "snapshots/8462917-4b566c3e.json",
+      "source_kind": "PULL_REQUEST_DELTA",
+      "source_sha": "4b566c3e80953d22ea8c79d7256abc714f3d2bca",
+      "priority_band": "MEDIUM_CANDIDATE",
+      "product_criticality": "ACTIVE_CONTROLLER_PILOT",
+      "status": "NEEDS_TRIAGE",
+      "path_owner": "NOT_ASSIGNED",
+      "remediation_pr": null,
+      "decision_reason": "PR #297 CodeScene delta evidence only; assess current impact, test risk and path ownership before considering work. Score and biomarkers do not establish a defect or authorize refactoring."
+    },
+    {
+      "finding_id": "VIP-CH-NEW-7",
+      "repo_path": "scripts/vip_controller/codex_registry_hook.py",
+      "health_score": 7.78,
+      "score_source_snapshot": "snapshots/8462917-4b566c3e.json",
+      "source_kind": "PULL_REQUEST_DELTA",
+      "source_sha": "4b566c3e80953d22ea8c79d7256abc714f3d2bca",
+      "priority_band": "MEDIUM_CANDIDATE",
+      "product_criticality": "ACTIVE_CONTROLLER_PILOT",
+      "status": "NEEDS_TRIAGE",
+      "path_owner": "NOT_ASSIGNED",
+      "remediation_pr": null,
+      "decision_reason": "PR #297 CodeScene delta evidence only; assess current impact, test risk and path ownership before considering work. Score and biomarkers do not establish a defect or authorize refactoring."
+    },
     {
       "finding_id": "VIP-CH-NEW-1",
       "repo_path": "scripts/vip_controller/scheduling_state.py",
@@ -155,6 +200,21 @@
       "path_owner": "NOT_ASSIGNED",
       "remediation_pr": null,
       "decision_reason": "Historical CodeScene 8440649 target; score alone is not a defect or fresh current-main value"
+    },
+    {
+      "finding_id": "VIP-CH-NEW-8",
+      "repo_path": "scripts/vip_controller/local_registry.py",
+      "code_location": "Registry._apply_observations_in_transaction",
+      "health_score": 3.07,
+      "score_source_snapshot": "snapshots/8464146-1a03f817.json",
+      "source_kind": "PULL_REQUEST_DELTA",
+      "source_sha": "1a03f8179aa8c398449bc289d875f02049756d0e",
+      "priority_band": "URGENT_ASSESSMENT_CANDIDATE",
+      "product_criticality": "ACTIVE_CONTROLLER_PILOT",
+      "status": "NEEDS_TRIAGE",
+      "path_owner": "NOT_ASSIGNED",
+      "remediation_pr": null,
+      "decision_reason": "Analysis 8464146 reports Brain Method and other maintainability rules in Registry._apply_observations_in_transaction after one bounded behavior-preserving extraction. The exact candidate received an independent READY review and 106 controller tests passed; this scan does not establish a correctness defect. Stop score-driven refactoring under the bounded decision; reconsider only with separate behavior or risk evidence."
     }
   ]
 }

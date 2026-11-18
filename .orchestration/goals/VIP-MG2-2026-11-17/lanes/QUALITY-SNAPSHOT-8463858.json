@@ -1,0 +1,45 @@
+{
+  "schema_version": 1,
+  "portfolio_id": "VIP",
+  "goal_id": "VIP/MASTER-GOAL/2",
+  "lane_id": "QUALITY-SNAPSHOT-8463858",
+  "status": "READY_FOR_INTEGRATION",
+  "base_sha": "0797934efaab8649c17c841be62e0d45f6b5405d",
+  "candidate_sha": "ba4c6979ee64e2df203f6aac20fcea3a2e2cd613",
+  "branch": "codex/vip-mg2-quality-8463858",
+  "changed_paths": [
+    "docs/quality/code-health/README.md",
+    "docs/quality/code-health/snapshots/8463858-0797934ef.json",
+    ".orchestration/goals/VIP-MG2-2026-11-17/lanes/QUALITY-SNAPSHOT-8463858.json"
+  ],
+  "evidence": {
+    "pull_request": 297,
+    "analysis_id": "8463858",
+    "scanned_commit": "0797934efaab8649c17c841be62e0d45f6b5405d",
+    "result_url": "https://codescene.io/projects/86915/delta/results/8463858",
+    "conclusion": "FAILURE",
+    "failed_gate_count": 3,
+    "passed_gate_count": 3,
+    "project_configuration_baseline_identity": "NOT_OBSERVED"
+  },
+  "verification": {
+    "json_parse": "PASS",
+    "validate_snapshot": "PASS",
+    "validate_snapshot_set": "PASS (6 analyses)",
+    "portfolio_json_unique_findings": "PASS (13 findings)",
+    "focused_tests": "15 passed: tests/vip_controller/test_code_health_portfolio.py (uv temporary environment, pytest 8.3.3)",
+    "diff_check": "PASS",
+    "trail_check": "PASS; 3 nonblocking worth-a-look notices were unrelated to owned paths"
+  },
+  "disposition": {
+    "source_changes": "NONE",
+    "backlog_change": "NONE; same three paths and rule groups are already represented; score difference does not establish a new finding",
+    "authorization": "EVIDENCE_ONLY_NO_REFACTOR_AUTHORIZATION",
+    "open_problems": []
+  },
+  "limitations": [
+    "Scan completion timestamp and check-run identity were not supplied.",
+    "CodeScene project, configuration, baseline, and PR delta base identities are NOT_OBSERVED.",
+    "No CodeScene rerun, database write, worktree cleanup, source edit, or canonical-main operation was performed."
+  ]
+}

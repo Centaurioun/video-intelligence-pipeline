@@ -1,0 +1,16 @@
+{
+  "run_id": "VIP-MG2-2026-11-17",
+  "lane_id": "CODE_QUALITY-CLI-REPAIR",
+  "base_sha": "8774dd4818013cc5738c2d1c20e2885cab950c47",
+  "head_sha": "18331b4c7b4d5cd9ee285b94661bd28e95d61c76",
+  "changed_paths": ["scripts/vip_controller/registry_cli.py"],
+  "contract_delta": "Behavior-preserving extraction of parser setup, H0 registry binding, and per-command dispatch from main; CLI commands and fail-closed removal are unchanged.",
+  "verification": {
+    "before_refactor": "uv run --with pytest --no-project python -m pytest tests/vip_controller/test_registry_cli.py -q: 11 passed",
+    "after_refactor": "uv run --with pytest --no-project python -m pytest tests/vip_controller/test_registry_cli.py -q: 11 passed",
+    "compile": "python3 -m compileall -q scripts/vip_controller/registry_cli.py: passed",
+    "diff_check": "git diff --check: passed"
+  },
+  "open_issues": ["Hosted CodeScene check was not rerun on this isolated candidate."],
+  "state": "CANDIDATE_COMMITTED_UNREVIEWED"
+}

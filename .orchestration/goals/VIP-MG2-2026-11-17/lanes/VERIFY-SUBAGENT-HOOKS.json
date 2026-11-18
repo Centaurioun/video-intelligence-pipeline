@@ -1,0 +1,48 @@
+{
+  "schema_version": 1,
+  "portfolio_id": "VIP",
+  "goal_id": "VIP/MASTER-GOAL/2",
+  "lane_id": "VERIFY-SUBAGENT-HOOKS",
+  "status": "READY_FOR_PARENT_DISPOSITION",
+  "base_sha": "8f31461657af88da117d9732bee86cf46a105479",
+  "candidate_sha": "5e0d1baaf875cb1396143f241a7b7d0b5c9468a6",
+  "implementation_sha": "76b9fd4549246a392f496559288e54befc67ffeb",
+  "branch": "codex/review-vip-mg2-subagent-hooks",
+  "changed_paths": [
+    ".orchestration/goals/VIP-MG2-2026-11-17/lanes/VERIFY-SUBAGENT-HOOKS.json"
+  ],
+  "review_scope": [
+    ".codex/hooks.json",
+    "scripts/vip_controller/codex_registry_hook.py",
+    "scripts/vip_controller/local_registry.py",
+    "tests/vip_controller/test_codex_registry_hook.py",
+    "docs/agent-runs/vip-local-registry-operations.md"
+  ],
+  "verdict": "READY",
+  "findings": [],
+  "positive_checks": [
+    "Implementation commit 76b9fd4549246a392f496559288e54befc67ffeb has the stated base 8f31461657af88da117d9732bee86cf46a105479; reviewed candidate HEAD is exactly 5e0d1baaf875cb1396143f241a7b7d0b5c9468a6.",
+    "Official Codex SubagentStart and SubagentStop input schemas identify session_id separately from agent_id and include agent_type, cwd, and hook_event_name; implementation records session_id as parent_session_id and agent_id as the subagent key. It does not create a thread/worktree for subagent events.",
+    "Subagent handling persists only selected identity/event fields. Prompt, transcript, agent transcript, and last assistant message fields are not read or stored. Session title lookup reads only the title from a matching native session identity.",
+    "SessionEnd maps to observed idle activity only. Neither session hooks nor subagent hooks assert process termination, archival, worktree disposal, or removal.",
+    "Event IDs are deterministic for the full observation payload, including observed_utc; replaying the same event with the same timestamp is deduplicated by the registry. Separate observations at different times remain separate records.",
+    "SQLite writes use the configured short timeout and registry transactions; Git subprocesses and app-server reads are deadline-bounded. Contention regression test verifies failure within the hook budget.",
+    "Hook commands are static, do not interpolate event payload data into shell, and are wired synchronously with a three-second hook cap. Existing operations documentation requires Codex project trust before activation and marks activation as unverified."
+  ],
+  "verification": {
+    "focused": "Existing project environment: tests/vip_controller/test_codex_registry_hook.py: 14 passed.",
+    "full_suite": "Existing project environment: tests/vip_controller: 100 passed.",
+    "compile": "python -m compileall -q scripts/vip_controller/codex_registry_hook.py tests/vip_controller/test_codex_registry_hook.py: passed.",
+    "config": "python -m json.tool .codex/hooks.json: passed.",
+    "diff_check": "git diff --check for reviewed implementation paths from base through candidate: passed.",
+    "schema_reference": [
+      "https://github.com/openai/codex/blob/main/codex-rs/hooks/schema/generated/subagent-start.command.input.schema.json",
+      "https://github.com/openai/codex/blob/main/codex-rs/hooks/schema/generated/subagent-stop.command.input.schema.json"
+    ]
+  },
+  "limitations": [
+    "Codex project hook trust/activation and a real hook-triggered database write were not performed or verified.",
+    "Hook event schema was compared with the current official Codex source schemas; the local runtime's exact emitted payload was not captured.",
+    "No protected media, model, provider, Gate operation, or worktree cleanup was performed."
+  ]
+}

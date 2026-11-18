@@ -1,0 +1,28 @@
+{
+  "run_id": "VIP-MASTER-GOAL-2",
+  "lane_id": "BUILD-HISTORY-KEY-RECONCILIATION-01",
+  "base_sha": "94318d1e5bbe17c0ab443959c6f3fcaad2def887",
+  "branch": "codex/vip-mg2-history-key-reconciliation",
+  "write_mode": "candidate-write-exclusive",
+  "changed_paths": [
+    "scripts/vip_controller/local_registry.py",
+    "tests/vip_controller/test_local_registry.py",
+    ".orchestration/goals/VIP-MG2-2026-11-17/lanes/BUILD-HISTORY-KEY-RECONCILIATION-01.json"
+  ],
+  "contract_delta": "History reconciliation reuses an existing registry key for the exact already-bound native thread ID. New IDs retain the codex:<id> key. An existing unbound canonical key is rejected instead of being claimed.",
+  "tdd": {
+    "red": "Four focused cases failed before implementation: the three established key forms were rejected, and the unbound canonical key was silently claimed.",
+    "green": "Focused existing-key, unbound-key and conflicting-key tests passed (5 passed)."
+  },
+  "verification": {
+    "tests_vip_controller": "PASS: 117 passed.",
+    "compileall": "PASS: python -m compileall -q scripts/vip_controller.",
+    "git_diff_check": "PASS."
+  },
+  "limits": [
+    "Synthetic temporary registries only; no live database, app history or worktree inventory accessed.",
+    "No Git worktree prune/remove operation was invoked.",
+    "No push or merge performed."
+  ],
+  "local_paths_disclosed": false
+}

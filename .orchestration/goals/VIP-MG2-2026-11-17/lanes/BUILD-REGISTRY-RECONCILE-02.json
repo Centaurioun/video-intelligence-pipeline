@@ -1,0 +1,39 @@
+{
+  "schema_version": 1,
+  "portfolio_id": "VIP",
+  "goal_id": "VIP/MASTER-GOAL/2",
+  "lane_id": "BUILD-REGISTRY-RECONCILE-02",
+  "status": "READY_FOR_PARENT_DISPOSITION",
+  "base_sha": "8f31461657af88da117d9732bee86cf46a105479",
+  "candidate_sha": "0bf78cdd191fc19ac9e0354ac090e769a81dac56",
+  "branch": "codex/vip-mg2-registry-reconcile-02",
+  "worktree_path": "<local-worktree-root>/vip-mg2-registry-reconcile-02",
+  "changed_paths": [
+    "scripts/vip_controller/local_registry.py",
+    "scripts/vip_controller/registry_cli.py",
+    "tests/vip_controller/test_local_registry.py",
+    "tests/vip_controller/test_registry_cli.py",
+    "docs/agent-runs/vip-local-registry-operations.md",
+    ".orchestration/goals/VIP-MG2-2026-11-17/lanes/BUILD-REGISTRY-RECONCILE-02.json"
+  ],
+  "public_interfaces_changed": [
+    "Registry.reconcile_observations(observations, observed_source, observed_utc) -> ReconcileReport",
+    "vip-registry reconcile reads a JSON observation envelope from standard input and emits sanitized counts"
+  ],
+  "shared_surfaces_touched": [
+    "Registry._upsert_thread now preserves observed activity/archive fields during worktree association"
+  ],
+  "tdd": {
+    "red": "On exact base, focused reconciliation tests failed because Registry.reconcile_observations was absent; invalid-batch test cases failed at the same missing API after collection succeeded.",
+    "green": "PYTHONPATH=. <repo-py314-env>/bin/pytest -q tests/vip_controller: 102 passed, 21 subtests passed."
+  },
+  "verification": {
+    "compileall": "PASS",
+    "git_diff_check": "PASS",
+    "trail_check": "PASS; no conflicts, three unrelated worth-a-look notes",
+    "workspace_verifier": "FAIL with two reference-pack source/map integrity errors because external reference sources are absent in this isolated candidate; all other reported checks passed, including high-confidence secret scan and no tracked credential environment file"
+  },
+  "open_problems": [],
+  "worktree_cleanup": "NONE; no worktree was removed or marked disposable",
+  "blocker": "Workspace verifier has two baseline reference-pack integrity failures in the isolated checkout; parent should compare against its governing execution base. No code-specific test or security failure observed."
+}

@@ -1,0 +1,86 @@
+{
+  "schema_version": "vip-code-health-snapshot.v1",
+  "repo": "Centaurioun/video-intelligence-pipeline",
+  "analysis_id": "8463959",
+  "scan_kind": "PULL_REQUEST_DELTA",
+  "pr_number": 297,
+  "scanned_branch": "NOT_OBSERVED",
+  "scanned_commit": "48f673a80dd70e6fbaf7de2b6487fedcf1066b7d",
+  "scanned_at_utc": "NOT_OBSERVED",
+  "source_url": "https://codescene.io/projects/86915/delta/results/8463959",
+  "source_check": "GitHub CodeScene check for PR #297",
+  "check_conclusion": "FAILURE",
+  "provenance": "PARENT_REPORTED_GITHUB_CHECK_DETAILS",
+  "comparison_scope": "NOT_OBSERVED",
+  "quality_gate_summary": {
+    "failed": [
+      "New code <10",
+      "Critical: Bumpy Road Ahead",
+      "Critical: Brain Method",
+      "Critical: Deep Nested Complexity",
+      "Advisory: Complex Method",
+      "Advisory: Complex Conditional",
+      "Advisory: Overall Code Complexity",
+      "Advisory: Excess Function Arguments",
+      "Advisory: Lines of Code in Single File",
+      "Advisory: Large Method"
+    ],
+    "passed_gate_count": 3
+  },
+  "limitations": [
+    "Check details were relayed by the Code Quality controller; the GitHub check-run payload and full CodeScene result JSON were not independently read in this lane",
+    "CodeScene project, configuration, baseline, branch, timestamp, and delta comparison identities were not observed",
+    "Do not compare this score set as a trend with prior analyses",
+    "The Brain Method and Large Method findings identify Registry._reconcile_observations_in_transaction; no source behavior or test impact was assessed",
+    "Code Health scores and rules are maintainability signals, not measured runtime defects or refactor authorization"
+  ],
+  "files": [
+    {
+      "repo_path": "scripts/vip_controller/local_registry.py",
+      "code_health_display": 3.11,
+      "code_health_scale": "1.0-10.0",
+      "score_source": "CODE_SCENE_GITHUB_PR_CHECK",
+      "new_code_gate_rule_count": 9,
+      "critical_rule_count": 3,
+      "advisory_rule_count": 6,
+      "critical_rules": [
+        "Bumpy Road Ahead",
+        "Brain Method",
+        "Deep Nested Complexity"
+      ],
+      "advisory_rules": [
+        "Complex Method",
+        "Complex Conditional",
+        "Overall Code Complexity",
+        "Excess Function Arguments",
+        "Lines of Code in Single File",
+        "Large Method"
+      ],
+      "method_findings": [
+        {
+          "method": "Registry._reconcile_observations_in_transaction",
+          "critical_rule": "Brain Method",
+          "advisory_rule": "Large Method"
+        }
+      ]
+    },
+    {
+      "repo_path": "scripts/vip_controller/code_health_portfolio.py",
+      "code_health_display": 6.41,
+      "code_health_scale": "1.0-10.0",
+      "score_source": "CODE_SCENE_GITHUB_PR_CHECK",
+      "new_code_gate_rule_count": 5,
+      "critical_rule_count": 1,
+      "advisory_rule_count": 4
+    },
+    {
+      "repo_path": "scripts/vip_controller/codex_registry_hook.py",
+      "code_health_display": 7.54,
+      "code_health_scale": "1.0-10.0",
+      "score_source": "CODE_SCENE_GITHUB_PR_CHECK",
+      "new_code_gate_rule_count": 4,
+      "critical_rule_count": 2,
+      "advisory_rule_count": 2
+    }
+  ]
+}

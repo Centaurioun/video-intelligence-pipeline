@@ -1,0 +1,38 @@
+{
+  "schema_version": 1,
+  "run_id": "VIP-MASTER-GOAL-2",
+  "lane_id": "BUILD-WORKTREE-INVENTORY-REPAIR-01",
+  "base_sha": "939a1fce2a3dc2ba71b90ec7875379ee39c31edf",
+  "branch": "codex/vip-mg2-unmanaged-import-repair",
+  "changed_paths": [
+    "scripts/vip_controller/codex_registry_hook.py",
+    "scripts/vip_controller/registry_cli.py",
+    "tests/vip_controller/test_codex_registry_hook.py",
+    "tests/vip_controller/test_registry_cli.py",
+    ".orchestration/goals/VIP-MG2-2026-11-17/lanes/BUILD-WORKTREE-INVENTORY-REPAIR-01.json"
+  ],
+  "findings": [
+    {
+      "id": "VERIFY-WORKTREE-INVENTORY-01/P1",
+      "disposition": "FIXED",
+      "change": "SessionStart associates the already registered native session with the verified observed worktree through Registry.associate_thread_worktree; worktree classification remains DISCOVERED_UNMANAGED.",
+      "regression": "Before implementation, the updated hook test failed because threads.worktree_id was NULL. After implementation, the thread points to the observed worktree. The existing CLI inventory test confirms path-only import creates no thread associations."
+    },
+    {
+      "id": "VERIFY-WORKTREE-INVENTORY-01/P2",
+      "disposition": "FIXED",
+      "change": "CLI inventory import validates every path, Git metadata, and repository binding before applying any observation.",
+      "regression": "Before implementation, the valid-first/prunable-last case left the valid prefix persisted. After implementation, the invalid batch raises before any worktree or GIT_WORKTREE_OBSERVED event writes."
+    }
+  ],
+  "verification": {
+    "focused_red": "Observed both behavioral regressions before production edits. The first failed on the missing thread association. The second reproduced FileNotFoundError for the trailing prunable path after the preceding path had been written.",
+    "focused_green": "project venv Python -m pytest tests/vip_controller/test_codex_registry_hook.py::test_session_start_registers_thread_title_and_full_git_worktree tests/vip_controller/test_registry_cli.py::test_import_git_worktrees_invalid_last_record_writes_nothing tests/vip_controller/test_registry_cli.py::test_import_git_worktrees_records_unmanaged_paths_without_threads -q — 3 passed",
+    "suite": "project venv Python -m pytest tests/vip_controller -q — 110 passed",
+    "compileall": "passed",
+    "diff_check": "passed",
+    "trail_check": "passed; 4 unrelated historical learning suggestions only"
+  },
+  "blocker": null,
+  "scope": "Synthetic temporary repositories only. No real Mac worktrees or registry database enumerated or modified. No push or merge."
+}

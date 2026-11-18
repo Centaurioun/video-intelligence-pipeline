@@ -1,0 +1,80 @@
+{
+  "schema_version": "vip-code-health-snapshot.v1",
+  "repo": "Centaurioun/video-intelligence-pipeline",
+  "analysis_id": "8463858",
+  "scan_kind": "PULL_REQUEST_DELTA",
+  "pr_number": 297,
+  "scanned_branch": "codex/vip-master-goal-2-combined",
+  "scanned_commit": "0797934efaab8649c17c841be62e0d45f6b5405d",
+  "scanned_at_utc": "NOT_OBSERVED",
+  "source_url": "https://codescene.io/projects/86915/delta/results/8463858",
+  "source_check": "CodeScene Code Health Review",
+  "check_conclusion": "FAILURE",
+  "provenance": "REPORTED_GITHUB_CHECK_RESULT",
+  "comparison_scope": "PR_297_DELTA_BASE_NOT_OBSERVED",
+  "quality_gate_summary": {
+    "failed": [
+      "New code health below 10",
+      "Critical: Bumpy Road Ahead and Deep, Nested Complexity",
+      "Advisory: Complex Method, Complex Conditional, Overall Code Complexity, Excess Function Arguments, and Lines of Code in a Single File"
+    ],
+    "passed_gate_count": 3
+  },
+  "limitations": [
+    "Scan completion timestamp and check-run identity were not supplied",
+    "CodeScene project, configuration, baseline, and PR delta base identities are NOT_OBSERVED",
+    "The scan reports the same three paths and rule groups as prior analyses; its codex_registry_hook.py score differs from analysis 8463065, and missing matching scan identities preclude a trend claim",
+    "The scan does not add a new path or rule-group finding relative to the existing backlog; scores and biomarkers are triage signals, not runtime defects or refactoring authorization"
+  ],
+  "files": [
+    {
+      "repo_path": "scripts/vip_controller/local_registry.py",
+      "code_health_display": 4.32,
+      "code_health_scale": "1.0-10.0",
+      "score_source": "CODE_SCENE_GITHUB_PR_CHECK",
+      "new_code_gate_rule_count": 7,
+      "critical_rule_count": 2,
+      "advisory_rule_count": 5,
+      "biomarkers": [
+        "Bumpy Road Ahead",
+        "Deep, Nested Complexity",
+        "Complex Conditional",
+        "Complex Method",
+        "Overall Code Complexity",
+        "Excess Function Arguments",
+        "Lines of Code in a Single File"
+      ]
+    },
+    {
+      "repo_path": "scripts/vip_controller/code_health_portfolio.py",
+      "code_health_display": 6.41,
+      "code_health_scale": "1.0-10.0",
+      "score_source": "CODE_SCENE_GITHUB_PR_CHECK",
+      "new_code_gate_rule_count": 5,
+      "critical_rule_count": 1,
+      "advisory_rule_count": 4,
+      "biomarkers": [
+        "Bumpy Road Ahead",
+        "Complex Conditional",
+        "Complex Method",
+        "Overall Code Complexity",
+        "Excess Function Arguments"
+      ]
+    },
+    {
+      "repo_path": "scripts/vip_controller/codex_registry_hook.py",
+      "code_health_display": 7.54,
+      "code_health_scale": "1.0-10.0",
+      "score_source": "CODE_SCENE_GITHUB_PR_CHECK",
+      "new_code_gate_rule_count": 4,
+      "critical_rule_count": 2,
+      "advisory_rule_count": 2,
+      "biomarkers": [
+        "Bumpy Road Ahead",
+        "Deep, Nested Complexity",
+        "Complex Conditional",
+        "Complex Method"
+      ]
+    }
+  ]
+}

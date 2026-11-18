@@ -1,0 +1,132 @@
+{
+  "schema_version": "vip-code-health-snapshot.v1",
+  "repo": "Centaurioun/video-intelligence-pipeline",
+  "analysis_id": "8464146",
+  "scan_kind": "PULL_REQUEST_DELTA",
+  "pr_number": 297,
+  "scanned_branch": "codex/vip-master-goal-2-combined",
+  "scanned_commit": "1a03f8179aa8c398449bc289d875f02049756d0e",
+  "scanned_at_utc": "NOT_OBSERVED",
+  "source_url": "https://codescene.io/projects/86915/delta/results/8464146",
+  "source_check": "CodeScene Code Health Review (codex/vip-controller-pilot-20261117), check run 133961270305",
+  "check_conclusion": "FAILURE",
+  "provenance": "GITHUB_CHECK_RUN_DIAGNOSTICS",
+  "comparison_scope": "PR_297_DELTA_BASE_NOT_OBSERVED",
+  "quality_gate_summary": {
+    "failed": [
+      "New code is healthy (3 new files with code health below 10.00)",
+      "Critical: Bumpy Road Ahead, Brain Method, and Deep, Nested Complexity",
+      "Advisory: Complex Method, Complex Conditional, Overall Code Complexity, Excess Function Arguments, Lines of Code in a Single File, and Large Method"
+    ],
+    "passed_gate_count": 3
+  },
+  "limitations": [
+    "The GitHub check-run diagnostics were read directly; the full CodeScene result JSON and project/configuration/baseline/PR delta-base identities were not observed",
+    "The check completion timestamp was not present in the diagnostics",
+    "This result is a maintainability signal, not a runtime or correctness finding; scores are not compared as a trend",
+    "The registry refactor retained behavior and transaction boundaries, passed 106 controller tests, and received an independent READY review; this scan still reports maintainability findings in the extracted helper"
+  ],
+  "files": [
+    {
+      "repo_path": "scripts/vip_controller/local_registry.py",
+      "code_health_display": 3.07,
+      "code_health_scale": "1.0-10.0",
+      "score_source": "CODE_SCENE_GITHUB_PR_CHECK",
+      "new_code_gate_rule_count": 9,
+      "critical_rule_count": 3,
+      "advisory_rule_count": 6,
+      "critical_rules": [
+        "Bumpy Road Ahead",
+        "Brain Method",
+        "Deep, Nested Complexity"
+      ],
+      "advisory_rules": [
+        "Complex Method",
+        "Complex Conditional",
+        "Overall Code Complexity",
+        "Excess Number of Function Arguments",
+        "Lines of Code in a Single File",
+        "Large Method"
+      ],
+      "method_findings": [
+        {
+          "method": "Registry._apply_observations_in_transaction",
+          "critical_rules": [
+            "Bumpy Road Ahead",
+            "Brain Method",
+            "Deep, Nested Complexity"
+          ],
+          "advisory_rules": [
+            "Complex Method",
+            "Large Method"
+          ]
+        }
+      ]
+    },
+    {
+      "repo_path": "scripts/vip_controller/code_health_portfolio.py",
+      "code_health_display": 6.41,
+      "code_health_scale": "1.0-10.0",
+      "score_source": "CODE_SCENE_GITHUB_PR_CHECK",
+      "new_code_gate_rule_count": 5,
+      "critical_rule_count": 1,
+      "advisory_rule_count": 4,
+      "critical_rules": [
+        "Bumpy Road Ahead"
+      ],
+      "advisory_rules": [
+        "Complex Method",
+        "Complex Conditional",
+        "Overall Code Complexity",
+        "Excess Number of Function Arguments"
+      ],
+      "method_findings": [
+        {
+          "method": "_validate_scan_context",
+          "critical_rule": "Bumpy Road Ahead"
+        },
+        {
+          "method": "_validate_file",
+          "advisory_rule": "Complex Method"
+        },
+        {
+          "method": "_validate_analysis_identity",
+          "advisory_rule": "Complex Conditional"
+        }
+      ]
+    },
+    {
+      "repo_path": "scripts/vip_controller/codex_registry_hook.py",
+      "code_health_display": 7.54,
+      "code_health_scale": "1.0-10.0",
+      "score_source": "CODE_SCENE_GITHUB_PR_CHECK",
+      "new_code_gate_rule_count": 4,
+      "critical_rule_count": 2,
+      "advisory_rule_count": 2,
+      "critical_rules": [
+        "Bumpy Road Ahead",
+        "Deep, Nested Complexity"
+      ],
+      "advisory_rules": [
+        "Complex Conditional",
+        "Complex Method"
+      ],
+      "method_findings": [
+        {
+          "method": "_read_app_server_thread",
+          "critical_rules": [
+            "Bumpy Road Ahead",
+            "Deep, Nested Complexity"
+          ]
+        },
+        {
+          "method": "handle_event",
+          "advisory_rules": [
+            "Complex Conditional",
+            "Complex Method"
+          ]
+        }
+      ]
+    }
+  ]
+}

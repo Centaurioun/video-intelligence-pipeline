@@ -1,0 +1,40 @@
+{
+  "run_id": "VIP-MG2-2026-11-17",
+  "lane_id": "VERIFY-REGISTRY-CLI-COMPLEXITY",
+  "review_head": "985aa72ee749e6e4d2c24e8e0338b85e651ddea6",
+  "base_sha": "8774dd4818013cc5738c2d1c20e2885cab950c47",
+  "verdict": "READY",
+  "scope": "Independent exact-candidate review of the behavior-preserving registry CLI decomposition; no candidate code or tests modified.",
+  "changed_paths_reviewed": [
+    "scripts/vip_controller/registry_cli.py",
+    "docs/agent-runs/vip-mg2-cli-repair/handoff.json"
+  ],
+  "findings": [],
+  "review_notes": [
+    "Compared the full CLI diff against base. Argument definitions, observation requirements, injected-registry behavior, H0 path/origin binding and fail-closed removal behavior are preserved. The extracted handlers pass through the same argument values and registry methods as the previous dispatch branches.",
+    "Every parser command has a dispatch entry except remove, which intentionally errors before registry opening or dispatch. Inventory/list preserve their distinct status behavior; reconcile-native-thread and plan-remove preserve their output formats.",
+    "Existing tests in tests/vip_controller/test_registry_cli.py exercise H0 pinning and origin mismatch, command recording/association, inventory, removal fail-closed behavior, and read-only plan behavior. Candidate handoff reports 11 focused tests passed both before and after extraction; this reviewer could not independently rerun pytest because pytest is not installed in the review environment. No tests were changed by this candidate."
+  ],
+  "checks": [
+    {
+      "command": "python3 -m compileall -q scripts/vip_controller/registry_cli.py",
+      "result": "PASS"
+    },
+    {
+      "command": "git diff --check 8774dd4818013cc5738c2d1c20e2885cab950c47 985aa72ee749e6e4d2c24e8e0338b85e651ddea6 -- scripts/vip_controller/registry_cli.py",
+      "result": "PASS"
+    },
+    {
+      "command": "python3 -m pytest -q tests/vip_controller/test_registry_cli.py",
+      "result": "NOT RUN: pytest module unavailable in isolated review environment"
+    }
+  ],
+  "limitations": [
+    "No hosted CodeScene rerun or integration against the Codex app was performed."
+  ],
+  "review_worktree_head": "985aa72ee749e6e4d2c24e8e0338b85e651ddea6",
+  "review_worktree_base": "8774dd4818013cc5738c2d1c20e2885cab950c47",
+  "review_worktree_mutations": [
+    ".orchestration/goals/VIP-MG2-2026-11-17/lanes/VERIFY-REGISTRY-CLI-COMPLEXITY.json"
+  ]
+}

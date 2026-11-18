@@ -1,0 +1,31 @@
+{
+  "run_id": "VIP-MASTER-GOAL-2",
+  "lane_id": "VERIFY-PRUNABLE-PROTECTION-STATUS-01",
+  "base_sha": "e0e48cf5bc3b56dbb718dc15f73d775b467657dc",
+  "candidate_head": "51ccc643ec709cff6c666015639dc109cdfc3851",
+  "review_head": "51ccc643ec709cff6c666015639dc109cdfc3851",
+  "disposition": "READY",
+  "findings": [],
+  "review_scope": [
+    "Prunable observations retain PRESENT_DIRTY_PRESERVED, PRESENT_BLOCKED_CLEAN and PRESENT_CLEAN while recording availability UNKNOWN.",
+    "Status CASE expression leaves kind and disposable_registered untouched; batch identity and thread association paths are unchanged.",
+    "Atomic transaction and event deduplication logic are unchanged; unique timestamped repeat observations apply the status projection as expected.",
+    "Inventory exposes stored status directly; removal eligibility remains separately gated by explicit disposable registration, exact authorization and fresh lifecycle evidence."
+  ],
+  "checks": {
+    "trail": "observe_git_worktree_batch had no indexed symbol or hits; scoped raw search found the method and lifecycle/report mappings.",
+    "focused_tests": "PASS: repository virtual environment pytest -q tests/vip_controller/test_local_registry.py (46 passed).",
+    "vip_controller_full": "PASS: repository virtual environment pytest -q tests/vip_controller (120 passed).",
+    "atomicity_idempotency": "Source inspection: BEGIN IMMEDIATE/COMMIT/ROLLBACK and _record_in_transaction unchanged. Existing batch transaction and replay tests pass in focused/full suite; new test uses distinct observation times.",
+    "diff_review": "PASS: exact candidate 51ccc643ec709cff6c666015639dc109cdfc3851 against base e0e48cf5bc3b56dbb718dc15f73d775b467657dc."
+  },
+  "limitations": [
+    "Synthetic temporary SQLite and repository fixtures only; no live registry/history/inventory accessed.",
+    "No worktree was removed, pruned or cleaned up; no push or merge performed.",
+    "Initial system pytest was unavailable; repository venv pytest was used with PYTHONPATH set for worktree imports."
+  ],
+  "changed_paths": [
+    ".orchestration/goals/VIP-MG2-2026-11-17/lanes/VERIFY-PRUNABLE-PROTECTION-STATUS-01.json"
+  ],
+  "local_paths_disclosed": false
+}

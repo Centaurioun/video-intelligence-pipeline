@@ -1,0 +1,26 @@
+{
+  "run_id": "VIP-MASTER-GOAL-2",
+  "lane_id": "REPAIR-PRUNABLE-PROTECTION-STATUS-01",
+  "base_sha": "e0e48cf5bc3b56dbb718dc15f73d775b467657dc",
+  "branch": "codex/vip-mg2-prunable-protection-preserve",
+  "write_mode": "candidate-write-exclusive",
+  "changed_paths": [
+    "scripts/vip_controller/local_registry.py",
+    "tests/vip_controller/test_local_registry.py",
+    ".orchestration/goals/VIP-MG2-2026-11-17/lanes/REPAIR-PRUNABLE-PROTECTION-STATUS-01.json"
+  ],
+  "contract_delta": "A prunable observation records availability UNKNOWN. Existing PRESENT and UNKNOWN statuses project UNKNOWN; richer existing statuses remain unchanged, with classification, associations and disposable flag preserved.",
+  "regression_red": "The new parametrized test failed before the production edit for PRESENT_DIRTY_PRESERVED, PRESENT_BLOCKED_CLEAN and PRESENT_CLEAN because re-observation overwrote each value with UNKNOWN.",
+  "verification": {
+    "focused": "PASS: 5 tests covering new prunable rows, protected prunable statuses, and verified-present preservation.",
+    "vip_controller_full": "PASS: 120 passed.",
+    "compileall": "PASS: python -m compileall -q scripts/vip_controller.",
+    "diff_check": "PASS: git diff --check."
+  },
+  "limits": [
+    "Synthetic temporary SQLite and repository fixtures only; no live registry/history/inventory accessed.",
+    "No worktree was removed, pruned or cleaned up.",
+    "No push or merge performed."
+  ],
+  "local_paths_disclosed": false
+}

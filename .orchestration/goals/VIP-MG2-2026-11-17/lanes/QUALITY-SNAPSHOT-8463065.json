@@ -1,0 +1,45 @@
+{
+  "schema_version": 1,
+  "portfolio_id": "VIP",
+  "goal_id": "VIP/MASTER-GOAL/2",
+  "lane_id": "QUALITY-SNAPSHOT-8463065",
+  "status": "READY_FOR_INTEGRATION",
+  "base_sha": "ffbacddf139bac1d937c4848edaf7a45d23be079",
+  "candidate_sha": "d169c1653ba96e9961fb22d6a8ef199e110d6bf3",
+  "branch": "codex/vip-mg2-quality-8463065",
+  "changed_paths": [
+    "docs/quality/code-health/README.md",
+    "docs/quality/code-health/snapshots/8463065-ffbacddf.json",
+    ".orchestration/goals/VIP-MG2-2026-11-17/lanes/QUALITY-SNAPSHOT-8463065.json"
+  ],
+  "evidence": {
+    "pull_request": 297,
+    "check_run_id": 133933028029,
+    "analysis_id": "8463065",
+    "scanned_commit": "ffbacddf139bac1d937c4848edaf7a45d23be079",
+    "result_url": "https://codescene.io/projects/86915/delta/results/8463065",
+    "started_at_utc": "2026-11-17T09:05:28Z",
+    "completed_at_utc": "2026-11-17T09:06:24Z",
+    "conclusion": "FAILURE",
+    "repeats_analysis_id": "8462917"
+  },
+  "verification": {
+    "json_parse": "PASS",
+    "validate_snapshot": "PASS",
+    "validate_snapshot_set": "PASS (5 analyses)",
+    "focused_tests": "15 passed: tests/vip_controller/test_code_health_portfolio.py",
+    "diff_check": "PASS",
+    "trail_check": "PASS; 3 nonblocking worth-a-look notices were unrelated to owned paths"
+  },
+  "disposition": {
+    "source_changes": "NONE",
+    "backlog_change": "NONE; the same three files, scores, and rule groups are already represented as VIP-CH-NEW-5/6/7 from analysis 8462917",
+    "authorization": "EVIDENCE_ONLY_NO_REFACTOR_AUTHORIZATION",
+    "comparison_ids": "CodeScene project/configuration/baseline are NOT_OBSERVED"
+  },
+  "limitations": [
+    "GitHub check-run summary exposes scores and rule groups; full CodeScene result JSON was not available.",
+    "Scores and biomarkers are triage signals, not defect findings or refactoring authorization.",
+    "No CodeScene rerun, database write, worktree cleanup, source edit, or canonical-main operation was performed."
+  ]
+}

@@ -1,0 +1,29 @@
+{
+  "run_id": "VIP-MASTER-GOAL-2",
+  "lane_id": "BUILD-PRUNABLE-WORKTREE-IMPORT-01",
+  "base_sha": "781b8868d44294593303826dd34c4be0ce629cfd",
+  "branch": "codex/vip-mg2-prunable-worktree-import",
+  "write_mode": "candidate-write-exclusive",
+  "changed_paths": [
+    "scripts/vip_controller/local_registry.py",
+    "scripts/vip_controller/registry_cli.py",
+    "tests/vip_controller/test_local_registry.py",
+    "tests/vip_controller/test_registry_cli.py",
+    ".orchestration/goals/VIP-MG2-2026-11-17/lanes/BUILD-PRUNABLE-WORKTREE-IMPORT-01.json"
+  ],
+  "contract_delta": "Git worktree porcelain explicitly marked prunable is imported as an unmanaged UNKNOWN availability observation, preserving prior classification/association fields; fully preflighted imports project atomically. A later verified-present observation may project PRESENT.",
+  "regression_red": "A real worktree created in the synthetic temporary repository and then deleted at its generated temporary path appeared as prunable. Before implementation, import failed with FileNotFoundError while strictly resolving that path.",
+  "verification": {
+    "focused": "PASS: local_registry and registry_cli tests, 53 passed.",
+    "vip_controller_full": "PASS: 112 passed.",
+    "compileall": "PASS: python3 -m compileall -q scripts/vip_controller.",
+    "diff_check": "PASS: git diff --check.",
+    "trail_check": "No conflicts; Trail reports its graph stale for these changed files. Graph refresh was not run because .trail is outside the assigned exclusive write paths."
+  },
+  "limits": [
+    "Synthetic temporary Git repositories only; no live registry or actual worktree inventory accessed.",
+    "No Git worktree prune/remove operation was invoked.",
+    "No push or merge performed."
+  ],
+  "local_paths_disclosed": false
+}

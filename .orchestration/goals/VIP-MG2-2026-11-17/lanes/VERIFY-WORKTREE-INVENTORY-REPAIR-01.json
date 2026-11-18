@@ -1,0 +1,30 @@
+{
+  "schema_version": 1,
+  "run_id": "VIP-MASTER-GOAL-2",
+  "lane_id": "VERIFY-WORKTREE-INVENTORY-REPAIR-01",
+  "task_id": "vip-mg2-unmanaged-worktree-review-exact-02",
+  "candidate_head": "6f482c28644edfb0fc9934396611da9deb6d316a",
+  "repair_base": "939a1fce2a3dc2ba71b90ec7875379ee39c31edf",
+  "approved_goal_base": "ae837beb691215d4a686b811d57cf6b847119eb1",
+  "branch": "review/vip-mg2-unmanaged-worktree-repair-exact",
+  "disposition": "READY",
+  "findings": [],
+  "review": {
+    "session_association": "SessionStart uses the worktree_id returned after Git/path/repository verification, then associates the already-bound native session. observe_git_worktree assigns DISCOVERED_UNMANAGED and disposable_registered=0; association updates thread/task linkage only and preserves worktree classification.",
+    "inventory_only": "import-git-worktrees calls observe_git_worktree only. No thread/task association or synthetic identity is created for inventory-only paths.",
+    "batch_preflight": "All porcelain records are parsed, checked for required fields, absolute non-symlink paths, canonical root, common-dir binding, HEAD, branch/detached state, repository binding, and conflicting prior DB path binding before the write loop. The added trailing-invalid-path regression confirms zero worktree rows and zero GIT_WORKTREE_OBSERVED events on validation failure.",
+    "race_assessment": "DB writes use separate transactions, so an external Git mutation after preflight can cause a later per-path revalidation to fail after an earlier path was recorded. For this bounded observational H0 import, writes are non-destructive, deterministic/idempotent observations; rerunning import converges the inventory. This residual partial-observation condition is acceptable and does not undermine the invalid-input-before-write guarantee. No concurrent-Git stress test was run."
+  },
+  "verification": {
+    "focused": "28 passed: tests/vip_controller/test_codex_registry_hook.py tests/vip_controller/test_registry_cli.py",
+    "controller_suite": "110 passed: tests/vip_controller",
+    "compileall": "passed",
+    "diff_check": "passed: git diff --check repair_base candidate_head",
+    "exact_head": "review worktree HEAD matched candidate_head; no local modifications observed at start"
+  },
+  "limits": [
+    "Tests used synthetic temporary repositories; no real registry/worktree inventory was read or modified.",
+    "The prior VERIFY-WORKTREE-INVENTORY-01 review memo was not present in this worktree or candidate path; the repair receipt records its P1/P2 findings.",
+    "No concurrency stress test, push, merge, or cleanup was performed."
+  ]
+}
