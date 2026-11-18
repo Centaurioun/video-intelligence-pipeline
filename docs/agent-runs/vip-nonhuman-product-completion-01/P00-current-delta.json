@@ -21,7 +21,8 @@
     "base_tree": "401d3c765d81bbfcb8ddd28c86423af84b5e3717",
     "clean_at_reconciliation": true,
     "remote_branch": "not_created",
-    "latest_integrated_candidate": "fc6080baa2a58bc61c854073524a47a11031c397"
+    "latest_integrated_candidate": "fbc12d13c",
+    "integration_head_before_checkpoint": "2ca810bdb"
   },
   "pull_requests": [
     {
@@ -110,7 +111,7 @@
       "implementation_thread": "01a1ec97-691d-7752-b218-ba1b5d900f4d",
       "implementation_branch": "codex/vipnpc01-p40-v4",
       "implementation_base": "939068e55a228cd47087cd76ee445b78088dcb4b",
-      "next": "Integrate accepted exact candidate and review memo into H0, rerun applicable checks, then proceed to authorized draft PR publication and execution-branch synchronization.",
+      "next": "Run final Trail, secret/workspace checks, update this ledger, safely publish the authorized draft PR and verify exact execution-branch remote synchronization.",
       "candidate_commit": "fc6080baa2a58bc61c854073524a47a11031c397",
       "review_report": "docs/agent-runs/vip-nonhuman-product-completion-01/editorial-qc/review-02.json",
       "review_disposition": "ACCEPT",
@@ -164,7 +165,12 @@
       "review_branch": "review/vipnpc01-p40-v4-combined-r2",
       "reviewed_candidate": "fc6080baa2a58bc61c854073524a47a11031c397",
       "reviewed_tree": "5627eb0c0c125d4146b24e0cfce7beb721b2ff61",
-      "review_verification_limit": "Reviewer could not execute pytest because the checkout had no pytest environment; reviewer accepted after exact SHA/tree and full-diff static review. The 86-test result is root-run evidence, not independently reproduced by reviewer."
+      "review_verification_limit": "Reviewer could not execute pytest because the checkout had no pytest environment; reviewer accepted after exact SHA/tree and full-diff static review. The 86-test result is root-run evidence, not independently reproduced by reviewer.",
+      "candidate_integration_commit": "fbc12d13c",
+      "review_report_integration_commit": "2ca810bdb",
+      "integrated_focused_test_result": "86 passed on H0 HEAD after P40 integration",
+      "v1_v3_schema_check": "PASS: git diff --exit-code 4ade30a925001b6d65797be8fcd56f67bea734cd..HEAD -- schemas/vip_fvs/review_bundle.json schemas/vip_fvs/review_bundle.v2.json schemas/vip_fvs/review_bundle.v3.json",
+      "review_limit": "Independent reviewer did not run tests: pytest absent from review environment. Root reran all 86 focused tests both on exact candidate and integrated H0 HEAD."
     },
     "F01-F03": {
       "status": "PASS_VERIFIED_BOUNDED_SYNTHETIC_WITH_LIMITS",
@@ -183,11 +189,11 @@
       "evidence": "59 thumbnails × 3 intents = 177 actual human judgments remain pending; no private pack accessed and no labels or approval inferred."
     },
     "P70": {
-      "status": "IN_PROGRESS; P10_A07_ACCEPTED; P40_V4_ACCEPTED",
+      "status": "IN_PROGRESS; P10_A07_ACCEPTED; P40_V4_ACCEPTED_AND_INTEGRATED",
       "evidence": "P20/P30/P40-audit/P50/P60 report-only handoffs are integrated on exclusive paths. P10 corrected candidate and report await fresh independent review and exact-base disposition. P40 v4 implementation is active on its exclusive branch after written spec and plan approvals.",
       "execution_head_at_update": "dbf4ae9bf83541b4c4d4f8d27a1bfd48f495a9aa",
       "execution_remote": "not_created",
-      "next": "Integrate accepted P40 candidate and review memo, finish exact integration checks and source/secret/verifier checks, publish authorized draft PR, and verify execution-branch remote synchronization.",
+      "next": "Complete final Trail, secret/workspace checks, ledger update, authorized draft PR publication, and exact execution-branch synchronization.",
       "latest_review": "P40 combined candidate fc6080baa2a58bc61c854073524a47a11031c397 tree 5627eb0c0c125d4146b24e0cfce7beb721b2ff61 received ACCEPT in review thread 01a1ecaf-6f01-7dd0-b6b2-9b312f63a809; reviewer could not independently rerun pytest."
     }
   },
