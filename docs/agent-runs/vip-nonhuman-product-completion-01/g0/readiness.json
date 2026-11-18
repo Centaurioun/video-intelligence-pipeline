@@ -1,19 +1,19 @@
 {
   "schema": "vip-nonhuman-product-completion.g0-readiness.v1",
   "portfolio_id": "VIP/NONHUMAN-PRODUCT-COMPLETION/01",
-  "lane_id": "P10-G0-FEASIBILITY",
+  "lane_id": "P10-A07-REPAIR-2",
   "project_id": "1c15c3b9-5df2-46fb-9d3b-285b8c2189ee",
   "project_binding": "Project ID is from the assigned packet; repository root/path was verified locally. No separate native project-binding introspection was available in this lane.",
   "worktree": {
-    "path": "/Users/yusuf/.codex/worktrees/3c27/video-intelligence-pipeline",
-    "git_root": "/Users/yusuf/.codex/worktrees/3c27/video-intelligence-pipeline",
-    "branch": "codex/vipnpc01-p10-g0",
-    "head": "3a56bb756289e3cb44d3e3b7e959b4c22ee64813",
-    "tree": "401d3c765d81bbfcb8ddd28c86423af84b5e3717",
+    "path": "/Users/yusuf/.codex/worktrees/af2b/video-intelligence-pipeline",
+    "git_root": "/Users/yusuf/.codex/worktrees/af2b/video-intelligence-pipeline",
+    "branch": "codex/vipnpc01-p10-a07-repair2",
+    "head": "9bb8331af08388dd0c51f83102a1d4e58ba5e50d",
+    "tree": "df941fb6b00eb004ebdf68b2a1da720b8e94fb9b",
     "clean": true,
     "base_match": true
   },
-  "scope": "Read-only frozen-core/source/test audit. No tests or Gate-0 runtime invoked; no Secure Enclave, signing, protected input, provider/model, or media operation.",
+  "scope": "Bounded A07 review repair: test-only successor source-set disjointness and full exact manifest-row assertions. Local/synthetic pytest verification only; no protected/real media, signing/runtime, provider/model operation, or Gate promotion.",
   "tasks": [
     {
       "task": "A03",
@@ -67,95 +67,143 @@
       "task": "A07",
       "frozen_core": ".orchestration/remaining-work/prompts/H3-A07/core.json",
       "version": "h3-a07-core-v1.0.0",
-      "disposition": "PASS_REUSED",
+      "disposition": "LOCAL_SYNTHETIC_VERIFICATION_PASS",
       "evidence": [
         "The four false-green checks named in the core exist across test_evidence_seal.py and test_evidence_projection.py; the interface comparison exists as test_successor_interface_manifest_matches_frozen_spec in test_evidence_boundary.py.",
         "Frozen core's named test path tests/gate0/unit/test_evidence_constants.py and named test test_plan_owned_interface_manifest_is_unique_and_complete are absent at this base. No same-named test exists under tests/gate0/unit.",
         "Adjacent existing coverage is test_tasks12_13_14_16_s9_inventory_is_exact in test_evidence_seal.py and test_successor_interface_manifest_matches_frozen_spec in test_evidence_boundary.py.",
         "The missing frozen named acceptance test was added at tests/gate0/unit/test_evidence_constants.py; it pins the approved plan blob and checks unique, complete declaration-name inventories, including the three frozen successor dataclass additions.",
-        "The successor dataclass inventory now comes from Python dataclass declarations parsed out of exact frozen spec blob d3d7a4611e375317e651049bceb345fe0d879744; the exact frozen implementation-plan blob 5770a349b2b052e201d9c49b78092cb41bb38d39 is checked as linking that spec. Baseline V7 plan inventory is SHA-1 verified."
+        "The successor dataclass inventory now comes from Python dataclass declarations parsed out of exact frozen spec blob d3d7a4611e375317e651049bceb345fe0d879744; the exact frozen implementation-plan blob 5770a349b2b052e201d9c49b78092cb41bb38d39 is checked as linking that spec. Baseline V7 plan inventory is SHA-1 verified.",
+        "Repair commit 9bb8331af08388dd0c51f83102a1d4e58ba5e50d adds explicit disjointness for successor additions, with the two documented successor replacements checked separately.",
+        "Each successor manifest row is compared against a complete expected row derived from exact frozen-spec fields plus explicitly pinned module identity; exact row keys, including module, are required."
       ],
-      "next_action": "Reconcile independent review against candidate 47be9ad342c9eb8ba8341dac46ed24bb4c49253a; keep Owner acceptance and Gate promotion separate.",
-      "limitation": "The latest candidate passed named, focused and broad local/synthetic verification. Independent exact-commit review, Owner acceptance, and Gate promotion are NOT_OBSERVED."
+      "next_action": "Parent may reconcile the new exact candidate and independent review; Owner acceptance and Gate promotion remain separate.",
+      "limitation": "Named, focused and broad local/synthetic tests pass. No independent exact-commit review disposition, Owner acceptance, or Gate promotion is claimed."
     }
   ],
   "current_acceptance": {
     "status": "LOCAL_SYNTHETIC_VERIFICATION_PASS; OWNER_ACCEPTANCE_NOT_OBSERVED",
-    "candidate_sha": "47be9ad342c9eb8ba8341dac46ed24bb4c49253a",
-    "candidate_tree": "ce3269b8c7273db1d48a152770b251d19b9b9f62",
-    "detail": "The review finding on successor declaration provenance was repaired in the new exact candidate and named, focused and broad local/synthetic tests passed. The previous candidate's results are retained as superseded history. Independent review of this latest candidate, Owner acceptance, and Gate promotion are NOT_OBSERVED."
+    "candidate_sha": "9bb8331af08388dd0c51f83102a1d4e58ba5e50d",
+    "candidate_tree": "df941fb6b00eb004ebdf68b2a1da720b8e94fb9b",
+    "detail": "A07-2 review findings were repaired in this candidate. The exact named test, focused boundary/projection/seal tests and broad Gate-0 unit suite all passed. Independent review of this exact candidate, Owner acceptance, and Gate promotion are NOT_OBSERVED."
   },
   "verification_commands": {
     "executed": [
       {
-        "command": "pwd; git rev-parse --show-toplevel; git branch --show-current; git rev-parse HEAD; git status --porcelain=v1",
-        "result": "exit 0; expected root/branch/HEAD; clean status"
+        "command": "pwd && git status --short --branch && git branch --show-current && git rev-parse HEAD && git rev-parse HEAD^{tree} && git status --porcelain=v1",
+        "result": "exit 0; required root, branch codex/vipnpc01-p10-a07-repair2, base cc24f59f11d37026350ba4acb3cea0bd502a360a, expected tree 2397bff9dd4e1fe9fe9105953aadb65f9ca3f216, clean",
+        "exit_code": 0
       },
       {
-        "command": "trail ask \"A03 A04 A05 A06 A07 frozen task cores producer identity generated synthetic coverage signatures provenance refusal boundaries\"",
-        "result": "exit 0; returned two relevant learnings and code references"
+        "command": "PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=.:src /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/pytest -q -p no:cacheprovider tests/gate0/unit/test_evidence_constants.py::test_plan_owned_interface_manifest_is_unique_and_complete",
+        "result": "1 passed in 0.05s",
+        "exit_code": 0
       },
       {
-        "command": "git cat-file -e <each frozen successor spec/plan/amendment blob>^{blob}",
-        "result": "exit 0 for all three referenced blobs"
+        "command": "PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=.:src /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/pytest -q -p no:cacheprovider tests/gate0/unit/test_evidence_boundary.py tests/gate0/unit/test_evidence_projection.py tests/gate0/unit/test_evidence_seal.py",
+        "result": "298 passed in 147.94s",
+        "exit_code": 0
       },
       {
-        "command": "rg -n 'test_plan_owned_interface_manifest_is_unique_and_complete' tests/gate0/unit",
-        "result": "exit 1; named test absent"
+        "command": "PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=.:src /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/pytest -q -p no:cacheprovider -ra tests/gate0/unit",
+        "result": "957 passed in 191.34s",
+        "exit_code": 0
       },
       {
-        "command": "test -e tests/gate0/unit/test_evidence_constants.py",
-        "result": "false; file absent"
+        "command": "python -m json.tool docs/agent-runs/vip-nonhuman-product-completion-01/g0/readiness.json >/dev/null",
+        "result": "passed",
+        "exit_code": 0
       },
       {
-        "command": "git status --porcelain=v1",
-        "result": "exit 0; clean"
+        "command": "git diff --check",
+        "result": "passed",
+        "exit_code": 0
+      },
+      {
+        "command": "git add tests/gate0/unit/test_evidence_constants.py && git commit -m \"test(gate0): close successor inventory review gaps\"",
+        "result": "test commit created at 9bb8331af08388dd0c51f83102a1d4e58ba5e50d",
+        "exit_code": 0
       }
     ],
     "not_run": [
-      "No pytest command run: assignment forbids invoking Gate-0 runtime; task requires recommendation of focused commands, not dynamic acceptance.",
-      "Recommended after A07 hook resolution: PYTHONPATH=.:src .venv-gate0/bin/pytest -q tests/gate0/unit/test_evidence_boundary.py tests/gate0/unit/test_evidence_projection.py tests/gate0/unit/test_evidence_seal.py",
-      "Recommended after A07 hook resolution: PYTHONPATH=.:src .venv-gate0/bin/pytest -q -ra tests/gate0/unit",
-      "Recommended static check: git diff --check and exact changed-path audit against the owning task domain."
+      "Push: explicitly prohibited by the assigned task.",
+      "Protected/real media, source signing/runtime, provider/model/cloud operations, and Gate promotion: outside the assigned task."
     ],
     "other_command_results": [
-      "Initial trail ask without its required query returned exit 2; retried with a query successfully.",
-      "A broad rg invocation named absent on-disk spec paths and returned exit 2; the exact referenced Git blob objects were subsequently confirmed present.",
-      "find for A04-A07 run directories reported them absent (exit 1); this absence is recorded as NOT_OBSERVED acceptance evidence, not proof of a failed implementation."
+      {
+        "command": "PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=.:src /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/pytest -q -p no:cacheprovider tests/gate0/unit/test_evidence_constants.py::test_plan_owned_interface_manifest_is_unique_and_complete (initial run)",
+        "result": "failed: TypeError while the source-set comprehension included the non-interface inventory text section; corrected to enums/dataclasses/callables/protocols and reran successfully",
+        "exit_code": 1
+      },
+      {
+        "command": "git diff --check",
+        "result": "passed",
+        "exit_code": 0
+      },
+      {
+        "command": "graft ask",
+        "result": "command unavailable in this shell; checked both .trail/learnings files directly",
+        "exit_code": 127
+      }
     ]
   },
   "changed_paths": [
+    "tests/gate0/unit/test_evidence_constants.py",
     "docs/agent-runs/vip-nonhuman-product-completion-01/g0/readiness.json"
   ],
-  "test_execution": "NOT_RUN",
-  "handoff": "Static coverage and implementation seams look reusable for A03-A06. A07's frozen named test hook needs an explicit contract disposition. No dynamic PASS or acceptance claim.",
+  "test_execution": "LOCAL_SYNTHETIC_PASS: named 1; focused 298; broad 957",
+  "handoff": "Repair commit 9bb8331af08388dd0c51f83102a1d4e58ba5e50d is based on cc24f59f11d37026350ba4acb3cea0bd502a360a. Test-only candidate is locally verified; readiness report is being committed separately. No push or Gate promotion.",
   "candidate_verification": {
-    "candidate_commit": "47be9ad342c9eb8ba8341dac46ed24bb4c49253a",
-    "candidate_parent": "40e181ec368fdba9bf0be964ce041e9621a6acb0",
-    "candidate_tree": "ce3269b8c7273db1d48a152770b251d19b9b9f62",
+    "candidate_commit": "9bb8331af08388dd0c51f83102a1d4e58ba5e50d",
+    "candidate_tree": "df941fb6b00eb004ebdf68b2a1da720b8e94fb9b",
+    "candidate_parent": "cc24f59f11d37026350ba4acb3cea0bd502a360a",
+    "candidate_path": "/Users/yusuf/.codex/worktrees/af2b/video-intelligence-pipeline",
+    "candidate_branch": "codex/vipnpc01-p10-a07-repair2",
     "candidate_changed_paths": [
       "tests/gate0/unit/test_evidence_constants.py"
     ],
-    "review_finding_repaired": "Expected successor dataclass names were previously hardcoded. The revised test extracts frozen dataclass declarations and field annotations from the exact successor spec Git blob, checks their uniqueness, and compares the independent manifest against that inventory.",
+    "review_findings_repaired": [
+      "Successor additions are asserted disjoint from approved plan-owned declarations; the two explicit successor replacements (SignedImageProjection and N4AProductionResult) are separated and checked explicitly.",
+      "All five successor dataclass manifest rows are compared in full, including exact key set, module, fields, types, and frozen state. The expected module is pinned in the test because the frozen successor spec defines no module value; it is not read from the live manifest."
+    ],
     "named_test": {
       "command": "PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=.:src /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/pytest -q -p no:cacheprovider tests/gate0/unit/test_evidence_constants.py::test_plan_owned_interface_manifest_is_unique_and_complete",
-      "result": "1 passed",
+      "result": "1 passed in 0.05s",
       "exit_code": 0
     },
     "focused_suites": {
       "command": "PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=.:src /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/pytest -q -p no:cacheprovider tests/gate0/unit/test_evidence_boundary.py tests/gate0/unit/test_evidence_projection.py tests/gate0/unit/test_evidence_seal.py",
-      "result": "298 passed in 142.88s",
+      "result": "298 passed in 147.94s",
       "exit_code": 0
     },
     "broad_suite": {
       "command": "PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=.:src /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/pytest -q -p no:cacheprovider -ra tests/gate0/unit",
-      "result": "957 passed in 191.48s; no skip/xfail summary was reported",
+      "result": "957 passed in 191.34s",
       "exit_code": 0
     },
+    "other_command_results": [
+      {
+        "command": "PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=.:src /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/pytest -q -p no:cacheprovider tests/gate0/unit/test_evidence_constants.py::test_plan_owned_interface_manifest_is_unique_and_complete (initial run)",
+        "result": "failed: TypeError while the source-set comprehension included the non-interface inventory text section; corrected to enums/dataclasses/callables/protocols and reran successfully",
+        "exit_code": 1
+      },
+      {
+        "command": "git diff --check",
+        "result": "passed",
+        "exit_code": 0
+      },
+      {
+        "command": "graft ask",
+        "result": "command unavailable in this shell; checked both .trail/learnings files directly",
+        "exit_code": 127
+      }
+    ],
+    "commit_command": "git add tests/gate0/unit/test_evidence_constants.py && git commit -m \"test(gate0): close successor inventory review gaps\"",
+    "commit_exit_code": 0,
+    "push": "NOT_RUN per task instruction",
     "limitations": [
-      "Local/synthetic unit verification only; no protected/archive media, provider/model/cloud operation, build/sign/codesign, profile measurement, live Stage-B, or Gate promotion.",
-      "The revised candidate has not received an observed independent exact-commit review disposition.",
-      "No Owner acceptance claim."
+      "Local/synthetic unit verification only; no protected/archive media, provider/model/cloud operation, source signing/runtime, or Gate promotion.",
+      "Independent exact-commit review, Owner acceptance, and Gate promotion are NOT_OBSERVED."
     ]
   },
   "prior_candidate_verification": {
