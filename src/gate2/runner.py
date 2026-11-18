@@ -37,6 +37,7 @@ import os
 import platform
 import resource
 import statistics
+import stat
 import struct
 import subprocess
 import sys
@@ -326,25 +327,62 @@ def _fsync_directory(path: Path) -> None:
         os.close(descriptor)
 
 
-def _write_atomic(repetition_dir: Path, path: Path, payload: bytes) -> None:
-    """Write under an opened repetition root without following path symlinks."""
-    relative = path.relative_to(repetition_dir)
+def _open_artifact_parent(repetition_dir: Path, path: Path, *, create: bool) -> tuple[int, str]:
+    try:
+        relative = path.relative_to(repetition_dir)
+    except ValueError as exc:
+        raise RunRefusal("artifact path escapes repetition directory") from exc
     if not relative.parts or any(part in {".", ".."} for part in relative.parts):
         raise RunRefusal("artifact path escapes repetition directory")
-
     directory_fd = os.open(repetition_dir, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
     try:
         for part in relative.parts[:-1]:
-            try:
-                os.mkdir(part, dir_fd=directory_fd)
-            except FileExistsError:
-                pass
+            if create:
+                try:
+                    os.mkdir(part, dir_fd=directory_fd)
+                except FileExistsError:
+                    pass
             child_fd = os.open(
                 part, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=directory_fd
             )
             os.close(directory_fd)
             directory_fd = child_fd
-        temporary = f".{relative.name}.{uuid.uuid4().hex}.tmp"
+        return directory_fd, relative.name
+    except BaseException:
+        os.close(directory_fd)
+        raise
+
+
+def _read_artifact(repetition_dir: Path, path: Path) -> bytes | None:
+    try:
+        directory_fd, name = _open_artifact_parent(repetition_dir, path, create=False)
+    except OSError:
+        return None
+    try:
+        fd = os.open(name, os.O_RDONLY | os.O_NOFOLLOW, dir_fd=directory_fd)
+        try:
+            if not stat.S_ISREG(os.fstat(fd).st_mode):
+                os.close(fd)
+                return None
+            stream = os.fdopen(fd, "rb")
+            fd = -1
+            with stream:
+                return stream.read()
+        except OSError:
+            if fd >= 0:
+                os.close(fd)
+            return None
+    except OSError:
+        return None
+    finally:
+        os.close(directory_fd)
+
+
+def _write_atomic(repetition_dir: Path, path: Path, payload: bytes) -> None:
+    """Write under an opened repetition root without following path symlinks."""
+    directory_fd, name = _open_artifact_parent(repetition_dir, path, create=True)
+    try:
+        temporary = f".{name}.{uuid.uuid4().hex}.tmp"
         fd = os.open(
             temporary, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW,
             0o666, dir_fd=directory_fd,
@@ -354,7 +392,7 @@ def _write_atomic(repetition_dir: Path, path: Path, payload: bytes) -> None:
                 stream.write(payload)
                 stream.flush()
                 os.fsync(stream.fileno())
-            os.replace(temporary, relative.name, src_dir_fd=directory_fd,
+            os.replace(temporary, name, src_dir_fd=directory_fd,
                        dst_dir_fd=directory_fd)
             os.fsync(directory_fd)
         except BaseException:
@@ -491,8 +529,8 @@ class _Executor:
         existing = self.journal.entries.get((job, stage))
         started = time.perf_counter_ns()
         if existing is not None and existing["digest"] is not None:
-            on_disk = target.read_bytes() if target.exists() else b""
-            if hashlib.sha256(on_disk).hexdigest() == existing["digest"]:
+            on_disk = _read_artifact(self.repetition_dir, target)
+            if on_disk is not None and hashlib.sha256(on_disk).hexdigest() == existing["digest"]:
                 self.idempotent_replays += 1
             else:
                 _write_atomic(self.repetition_dir, target, artifact)
@@ -544,7 +582,8 @@ def verify_persisted_artifacts(repetition_dir: Path | str) -> dict[str, Any]:
             continue
         checked += 1
         target = _artifact_path(repetition_dir, job, stage)
-        actual = hashlib.sha256(target.read_bytes()).hexdigest() if target.exists() else None
+        payload = _read_artifact(repetition_dir, target)
+        actual = hashlib.sha256(payload).hexdigest() if payload is not None else None
         if actual != state["digest"]:
             mismatches += 1
             errors.append({
