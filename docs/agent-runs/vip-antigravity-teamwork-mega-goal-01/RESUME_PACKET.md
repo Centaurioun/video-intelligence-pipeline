@@ -1,7 +1,7 @@
 # VIP/ANTIGRAVITY-TEAMWORK-MEGA-GOAL/01 — Actionable Resume Packet
 
 - **Goal ID:** `VIP/ANTIGRAVITY-TEAMWORK-MEGA-GOAL/01`
-- **Updated At:** `2026-11-22T17:44:00Z` (Milestone M3 / W4 Verified & Integrated — `M0`, `W0`, `W1/M1`, `W2/M2`, `W3/M5`, `W4/M3` Complete; `W5/M4`, `W6/M6`, `W7/M7`, `M8` Remaining)
+- **Updated At:** `2026-11-22T17:55:00Z` (Wave 2 `M3/W4` + `M4/W5` Verified & Integrated — `M0`, `W0`, `W1/M1`, `W2/M2`, `W3/M5`, `W4/M3`, `W5/M4` Complete; `W6/M6`, `W7/M7`, `M8` Remaining)
 - **Controlled Integration Branch:** `teamwork/vip-mega-goal-20261122`
 - **Baseline Commit (`origin/main`):** `770741ac93c4a44f61370acb23acfbff81194577` (tree `a214a9c5256268aa827aa24ce5da4c9161c82af0`)
 - **Authoritative Goal Document:** `docs/agent-runs/2026-11-22-vip-antigravity-teamwork-mega-goal-01.md`
@@ -45,7 +45,8 @@
   - `W3 / M5` worktree `/Users/yusuf/Repos/vip-antigravity-20261122-workspace/.worktrees/teamwork-20261122/w3-m5` (`lane/w3-m5`): `W3_CANDIDATE_SHA` = `fcd158cd0d44b50848bfec4d8c91830ea50044ea` (tree `1da96b9edcf2170985981afdf76b064f2d948666`), **VERIFIED** under Iteration 2 Gate PASS (`auditor_m5_r2` CLEAN [21 passed], `reviewer_m5_r2_1` APPROVE [49 passed], `reviewer_m5_r2_2` APPROVE [21 passed], `challenger_m5_r2_1` CONFIRMED [166 probes], `challenger_m5_r2_2` CONFIRMED), and **INTEGRATED** onto `teamwork/vip-mega-goal-20261122` via `--no-ff` at `W3_MERGE_SHA` `8305af39c483733a2e5faa8d6bb5035f4773565e` (tree `07a54894d5f13ebdb3f0bf702347e0669716fca9`, adding ONLY `PROSPECTIVE_5PLUS5_AI_PANEL_PROTOCOL.md`, `ai_panel_review.py`, `test_ai_panel_review.py`).
   - **Combined Post-W3 Verification (`teamwork/vip-mega-goal-20261122@8305af39c483733a2e5faa8d6bb5035f4773565e`):** `pytest -q tests/contracts/test_reels_shared_contracts.py tests/vip_fvs/unit/ tests/vip_fvs/integration/ tests/retrieval_quality/` -> **`1643 passed in 22.51s`**.
   - **`W4 / M3` (`lane/w4-m3@93f5bec7a649cd05c2431e1bbb36d7407f0502db` -> `W4_MERGE_SHA` `597de6829855b0774e5c876d5d7165a71614a31a`):** **VERIFIED** & **INTEGRATED** (`src/vip_fvs/reels_proposal.py`, `tests/vip_fvs/unit/test_reels_proposal.py`, `tests/vip_fvs/integration/test_multi_variant_reels_proposals.py`; `28 passed in 0.35s` target+contract tests, `1806 passed, 1 xfailed` regression suite, `verify-workspace.sh` exit 0).
-  - **Next Ready Milestone:** `W5 / M4` (`src/vip_fvs/timeline_interchange.py`), followed by `W6 / M6`, `W7 / M7`, and `M8`.
+  - **`W5 / M4` (`lane/w5-m4@0cb3d8ce73813170bce41ef80bcdb9ec4dad7cfc` -> `W5_MERGE_SHA` `912360f5fe030b66d49f601add8935f540989627`):** **VERIFIED** & **INTEGRATED** (`src/vip_fvs/timeline_interchange.py`, `tests/vip_fvs/unit/test_timeline_interchange.py`, `tests/vip_fvs/integration/test_proposal_interchange_roundtrip.py`; `36 passed in 0.44s` combined M3+M4+W0 tests, `verify-workspace.sh` exit 0). Establishes `WAVE2_REELS_INTEGRATED_SHA`.
+  - **Next Ready Milestone:** `W6 / M6` (`src/vip_fvs/cli_reels_journey.py`, `docs/guides/vip-fvs-generated-reels-rough-cut-journey.md`, `tests/vip_fvs/integration/test_generated_reels_operator_journey.py`), followed by `W7 / M7` and `M8`.
 
 ---
 
