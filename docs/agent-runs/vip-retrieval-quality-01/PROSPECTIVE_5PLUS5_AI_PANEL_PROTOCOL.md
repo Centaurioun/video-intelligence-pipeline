@@ -86,6 +86,7 @@ Consistent with `ADR-0004` Decision C and `QUERY_AND_LABEL_PROTOCOL.md`, the fiv
 - `image_observed` MUST be a strict JSON boolean (`true` or `false`; integers `0`/`1` and strings `"true"`/`"false"` are rejected).
 - `image_observed == false` **forbids** definitive grades (`STRICT`, `BROAD_ONLY`, `IRRELEVANT`).
 - `image_observed == true` **forbids** `NOT_ASSESSED`.
+- Packet descriptors with `readable == false` **forbid** `image_observed == true` and all assessed grades (`STRICT`, `BROAD_ONLY`, `IRRELEVANT`, `UNCERTAIN`), failing closed with `UNREADABLE_IMAGE_GRADED`; unreadable candidates MUST be recorded as `NOT_ASSESSED` (or `UNJUDGED` under partial coverage).
 
 ### 4.4 Broad `'çocuklar'` / `children` Visual-Criteria Rule
 When evaluating intents using broad user vocabulary such as `'çocuklar'` / `'children'` (e.g., dance/ballet students across age ranges):
@@ -115,10 +116,10 @@ Every imported `(candidate_id, intent_id, run_id)` JSON record MUST contain **ex
 | 12 | `response_hash` | Lowercase 64-hex SHA-256 matching canonical JSON digest of the 11 content fields |
 
 ### Fail-Closed Validation & Raw Immutability
-1. **Strict JSON Parsing:** Decode bytes with strict UTF-8 (`errors="strict"`), reject NUL/disallowed control bytes, reject duplicate keys (`object_pairs_hook`), reject `NaN`/`Infinity`/`-Infinity` (`parse_constant`), and reject nested `dict`/`list` injection inside any of the 12 scalar fields.
-2. **Identity & Grid Integrity:** Fail closed on `eval_id` mismatch, `packet_digest` mismatch, undeclared `run_id`/`candidate_id`/`intent_id`, `provider_family` mismatch, duplicate `(candidate_id, intent_id, run_id)` cells, schema drift, or text/rank/score leakage.
+1. **Strict JSON Parsing:** Decode bytes with strict UTF-8 (`errors="strict"`), reject lone UTF-16 surrogates (`\ud800`–`\udfff`), reject NUL/disallowed control bytes, reject duplicate keys (`object_pairs_hook`), reject `NaN`/`Infinity`/`-Infinity` (`parse_constant`) and non-finite float overflow (`parse_float`, e.g., `1e500`), and reject nested `dict`/`list` injection inside any of the 12 scalar fields.
+2. **Identity & Grid Integrity:** Fail closed on `eval_id` mismatch, `packet_digest` mismatch, undeclared `run_id`/`candidate_id`/`intent_id`, duplicate `intent_id`, `provider_family` mismatch, duplicate `(candidate_id, intent_id, run_id)` cells, schema drift, or text/rank/score/`source_id` leakage.
 3. **Partial Coverage:** By default (`allow_partial_coverage=false`), any missing `(candidate_id, intent_id, run_id)` cell fails closed (`INCOMPLETE_PANEL_COVERAGE`). In explicit diagnostic partial mode (`allow_partial_coverage=true`), missing cells are materialized explicitly as `UNJUDGED` (`basis="NOT_OBSERVED"`), flagged `PARTIAL_COVERAGE`, and blocked from `AI_CONSENSUS_PROVISIONAL`.
-4. **Raw Response Immutability:** Record `raw_bytes_sha256 = sha256(raw_bytes)` on import, read files with `O_RDONLY | O_NOFOLLOW` (`S_ISREG`, `st_nlink == 1`, path containment), and write immutable artifacts exclusively via `O_CREAT | O_EXCL | O_NOFOLLOW` so raw response files can **never** be overwritten.
+4. **Raw Response Immutability:** Record `raw_bytes_sha256 = sha256(raw_bytes)` on import, walk parent directories via `os.lstat` to reject symlinked parents even when `root=None`, read files with `O_RDONLY | O_NOFOLLOW` (`S_ISREG`, `st_nlink == 1`, path containment), and write immutable artifacts exclusively via `O_CREAT | O_EXCL | O_NOFOLLOW` so raw response files can **never** be overwritten.
 
 ---
 

@@ -17,6 +17,7 @@ from pathlib import Path
 import random
 import re
 import stat
+import sys
 from typing import Any
 
 from gate0.canonical_json import canonical_bytes
@@ -89,11 +90,27 @@ FORBIDDEN_LEAKAGE_KEYS: frozenset[str] = frozenset(
         "frame_id",
     }
 )
+FORBIDDEN_LEAKAGE_STRING_TOKENS: tuple[str, ...] = (
+    "retrieval_rank",
+    "retrieval_score",
+    "gold_label",
+    "human_gold_label",
+    "other_run_votes",
+    "other_run_grades",
+    "source_revision_sha256",
+)
 PROHIBITED_CLAIM_TOKENS: tuple[str, ...] = (
     "HUMAN_GOLD_ACCEPTED",
     "accuracy_probability",
     "overall AI accuracy",
     "human review complete",
+    "10 independent experts",
+)
+_CASE_INSENSITIVE_PROHIBITED_TOKENS: tuple[str, ...] = (
+    "accuracy_probability",
+    "overall ai accuracy",
+    "human review complete",
+    "10 independent experts",
 )
 
 TIER_LABELS: dict[int, str] = {
@@ -128,8 +145,20 @@ def _check_control_chars(value: str, field: str, *, allow_newlines: bool = True)
         raise PanelValidationError(f"NUL byte rejected in {field}", code="CONTROL_CHAR_INJECTION")
     allowed = {"\n", "\t"} if allow_newlines else set()
     for ch in value:
-        if ord(ch) < 32 and ch not in allowed:
+        code = ord(ch)
+        if 0xD800 <= code <= 0xDFFF:
+            raise PanelValidationError(f"Lone UTF-16 surrogate rejected in {field}", code="INVALID_UTF8")
+        if code < 32 and ch not in allowed:
             raise PanelValidationError(f"Control character rejected in {field}", code="CONTROL_CHAR_INJECTION")
+
+
+def _require_opaque_id(value: Any, field: str) -> str:
+    text = _require_non_empty_str(value, field)
+    try:
+        validate_opaque_id(text)
+    except ValueError as exc:
+        raise PanelValidationError(f"malformed opaque identifier in {field}: {text}", code="INVALID_FIELD_TYPE") from exc
+    return text
 
 
 def _require_strict_int(value: Any, field: str, *, minimum: int | None = None) -> int:
@@ -144,6 +173,45 @@ def _require_sha256(value: Any, field: str) -> str:
     if not isinstance(value, str) or _SHA256_RE.fullmatch(value) is None:
         raise PanelValidationError(f"{field} must be lowercase 64-char hex SHA-256", code="INVALID_DIGEST")
     return value
+
+
+def _is_darwin_system_symlink(cur: Path) -> bool:
+    if sys.platform != "darwin":
+        return False
+    if cur not in (Path("/var"), Path("/tmp"), Path("/etc")):
+        return False
+    try:
+        return os.path.realpath(cur) == f"/private{cur}"
+    except OSError:
+        return False
+
+
+def _normalize_darwin_system_prefix(abs_path: Path) -> Path:
+    if sys.platform != "darwin" or len(abs_path.parts) < 2:
+        return abs_path
+    top = Path("/") / abs_path.parts[1]
+    if _is_darwin_system_symlink(top):
+        return Path("/private" + str(abs_path))
+    return abs_path
+
+
+def _reject_symlink_dirs(abs_dir: Path) -> None:
+    anchor = abs_dir.anchor or "/"
+    cur = Path(anchor)
+    for part in abs_dir.parts[1:]:
+        cur = cur / part
+        try:
+            st = os.lstat(cur)
+        except FileNotFoundError as exc:
+            raise PanelValidationError(f"missing parent directory: {cur}", code="MISSING_FILE") from exc
+        except OSError as exc:
+            raise PanelValidationError(f"cannot stat parent directory: {cur}", code="UNSAFE_PATH") from exc
+        if stat.S_ISLNK(st.st_mode):
+            if _is_darwin_system_symlink(cur):
+                continue
+            raise PanelValidationError(f"symlinked parent directory rejected at {cur}", code="UNSAFE_SYMLINK")
+        if not stat.S_ISDIR(st.st_mode):
+            raise PanelValidationError(f"non-directory parent rejected at {cur}", code="UNSAFE_PATH")
 
 
 def assert_safe_contained_path(
@@ -164,9 +232,11 @@ def assert_safe_contained_path(
         raise PanelValidationError(f"root directory unreadable: {root_path}", code="UNSAFE_PATH") from exc
     if stat.S_ISLNK(root_stat.st_mode) or not stat.S_ISDIR(root_stat.st_mode):
         raise PanelValidationError(f"root must be a real non-symlink directory: {root_path}", code="UNSAFE_SYMLINK")
+    root_abs = Path(os.path.abspath(root_path))
+    _reject_symlink_dirs(root_abs.parent)
     root_resolved = root_path.resolve(strict=True)
     candidate = raw_path if raw_path.is_absolute() else (root_resolved / raw_path)
-    candidate_norm = Path(os.path.abspath(candidate))
+    candidate_norm = _normalize_darwin_system_prefix(Path(os.path.abspath(candidate)))
     if not candidate_norm.is_relative_to(root_resolved):
         raise PanelValidationError(f"path escapes root: {raw_path}", code="PATH_CONTAINMENT_VIOLATION")
 
@@ -208,6 +278,8 @@ def read_immutable_bytes(path: Path | str, *, root: Path | str | None = None) ->
         target = Path(path)
         if ".." in target.parts:
             raise PanelValidationError("path traversal '..' rejected", code="PATH_CONTAINMENT_VIOLATION")
+        target_abs = Path(os.path.abspath(target))
+        _reject_symlink_dirs(target_abs.parent)
         try:
             st = os.lstat(target)
         except OSError as exc:
@@ -278,13 +350,16 @@ def write_immutable_bytes(path: Path | str, data: bytes, *, root: Path | str) ->
 
 
 def strict_json_loads(raw: bytes | str, *, label: str = "json") -> Any:
-    """Strictly parse UTF-8 JSON rejecting duplicate keys, NaN/Inf, and NUL bytes."""
+    """Strictly parse UTF-8 JSON rejecting duplicate keys, NaN/Inf, surrogates, and NUL bytes."""
     if isinstance(raw, bytes):
         try:
             text = raw.decode("utf-8", errors="strict")
         except UnicodeDecodeError as exc:
             raise PanelValidationError(f"{label} is not valid UTF-8", code="INVALID_UTF8") from exc
     elif isinstance(raw, str):
+        for ch in raw:
+            if 0xD800 <= ord(ch) <= 0xDFFF:
+                raise PanelValidationError(f"lone UTF-16 surrogate rejected in {label}", code="INVALID_UTF8")
         text = raw
     else:
         raise PanelValidationError(f"{label} must be bytes or str", code="INVALID_FIELD_TYPE")
@@ -310,16 +385,44 @@ def strict_json_loads(raw: bytes | str, *, label: str = "json") -> Any:
             code="NON_FINITE_JSON",
         )
 
+    def _reject_non_finite_float(token: str) -> float:
+        val = float(token)
+        if not math.isfinite(val):
+            raise PanelValidationError(
+                f"non-finite JSON float '{token}' rejected in {label}",
+                code="NON_FINITE_JSON",
+            )
+        return val
+
+    def _reject_surrogates(node: Any) -> None:
+        if isinstance(node, str):
+            for ch in node:
+                if 0xD800 <= ord(ch) <= 0xDFFF:
+                    raise PanelValidationError(
+                        f"lone UTF-16 surrogate rejected in {label}",
+                        code="INVALID_UTF8",
+                    )
+        elif isinstance(node, Mapping):
+            for k, v in node.items():
+                _reject_surrogates(k)
+                _reject_surrogates(v)
+        elif isinstance(node, (list, tuple)):
+            for item in node:
+                _reject_surrogates(item)
+
     try:
-        return json.loads(
+        parsed = json.loads(
             text,
             object_pairs_hook=_reject_dup_keys,
             parse_constant=_reject_non_finite,
+            parse_float=_reject_non_finite_float,
         )
     except PanelValidationError:
         raise
     except json.JSONDecodeError as exc:
         raise PanelValidationError(f"invalid JSON in {label}: {exc}", code="INVALID_JSON") from exc
+    _reject_surrogates(parsed)
+    return parsed
 
 
 def _scan_no_leakage(
@@ -332,6 +435,7 @@ def _scan_no_leakage(
         for key, val in obj.items():
             if not isinstance(key, str):
                 raise PanelValidationError(f"non-string key at {path}", code="INVALID_FIELD_TYPE")
+            _check_control_chars(key, f"{path}.key", allow_newlines=False)
             if key.lower() in FORBIDDEN_LEAKAGE_KEYS:
                 raise PanelValidationError(
                     f"forbidden leakage key '{key}' at {path}",
@@ -343,18 +447,46 @@ def _scan_no_leakage(
             _scan_no_leakage(item, forbidden_values=forbidden_values, path=f"{path}[{idx}]")
     elif isinstance(obj, str):
         _check_control_chars(obj, path, allow_newlines=True)
+        lowered = obj.lower()
         for token in PROHIBITED_CLAIM_TOKENS:
             if token in obj:
                 raise PanelValidationError(
                     f"prohibited claim token '{token}' at {path}",
                     code="PROHIBITED_CLAIM",
                 )
-        for secret in forbidden_values:
-            if secret and secret in obj:
+        for token_ci in _CASE_INSENSITIVE_PROHIBITED_TOKENS:
+            if token_ci in lowered:
                 raise PanelValidationError(
-                    f"restricted bridge value leaked at {path}",
+                    f"prohibited claim token '{token_ci}' at {path}",
+                    code="PROHIBITED_CLAIM",
+                )
+        for leak_tok in FORBIDDEN_LEAKAGE_STRING_TOKENS:
+            if leak_tok in lowered:
+                raise PanelValidationError(
+                    f"forbidden leakage token '{leak_tok}' in string at {path}",
                     code="LEAKAGE_DETECTED",
                 )
+        skip_short = (
+            path.startswith("$.response_schema")
+            or path == "$.manifest.schema_version"
+            or path.endswith("_digest")
+            or path.endswith(".image_sha256")
+        )
+        for secret in forbidden_values:
+            if not secret:
+                continue
+            if len(secret) >= 4:
+                if secret in obj:
+                    raise PanelValidationError(
+                        f"restricted bridge value leaked at {path}",
+                        code="LEAKAGE_DETECTED",
+                    )
+            elif len(secret) >= 2 and not skip_short:
+                if re.search(rf"(?<![A-Za-z0-9]){re.escape(secret)}(?![A-Za-z0-9])", obj):
+                    raise PanelValidationError(
+                        f"restricted bridge value leaked at {path}",
+                        code="LEAKAGE_DETECTED",
+                    )
     elif isinstance(obj, float) and not math.isfinite(obj):
         raise PanelValidationError(f"non-finite float at {path}", code="NON_FINITE_JSON")
 
@@ -573,8 +705,7 @@ def build_blind_eval_packet(
     run_ids_by_family: Mapping[str, Sequence[str]] | None = None,
 ) -> tuple[BlindEvalPacket, RestrictedCandidateBridge]:
     """Build a digest-pinned blind evaluation packet and separate restricted source bridge."""
-    _require_non_empty_str(eval_id, "eval_id")
-    validate_opaque_id(eval_id)
+    _require_opaque_id(eval_id, "eval_id")
     _require_non_empty_str(synthetic_fixture_id, "synthetic_fixture_id")
     if not synthetic_fixture_id.startswith("synthetic-fixture-"):
         raise PanelValidationError(
@@ -631,8 +762,7 @@ def build_blind_eval_packet(
                 }
             )
         else:
-            _require_non_empty_str(cid, "candidate_id")
-            validate_opaque_id(cid)
+            _require_opaque_id(cid, "candidate_id")
         if cid in seen_cids:
             raise PanelValidationError(f"duplicate candidate_id: {cid}", code="DUPLICATE_CANDIDATE_ID")
         seen_cids.add(cid)
@@ -674,8 +804,8 @@ def build_blind_eval_packet(
                 readable=readable,
             )
         )
-        for val in (frame_id, occ_id, rev_sha, source_locator, Path(source_locator).name if source_locator else ""):
-            if val and len(val) >= 4:
+        for val in (frame_id, source_id, occ_id, rev_sha, source_locator, Path(source_locator).name if source_locator else ""):
+            if val and len(val) >= 2:
                 forbidden_secrets.append(val)
 
     intent_specs: list[IntentSpec] = []
@@ -818,15 +948,33 @@ def validate_blind_eval_packet(
             "synthetic_fixture_id must start with 'synthetic-fixture-'",
             code="INVALID_FIXTURE_ID",
         )
+    _require_opaque_id(packet.eval_id, "eval_id")
+    _require_non_empty_str(packet.synthetic_fixture_id, "synthetic_fixture_id")
+    _require_non_empty_str(packet.rubric_version, "rubric_version")
+    _require_non_empty_str(packet.presentation_seed, "presentation_seed")
+    _require_non_empty_str(packet.instructions_text, "instructions_text", allow_newlines=True)
     if not packet.intents:
         raise PanelValidationError("at least one intent is required", code="EMPTY_INTENTS")
+    seen_iids: set[str] = set()
+    for intent in packet.intents:
+        iid = _require_non_empty_str(intent.intent_id, "intent_id")
+        if iid in seen_iids:
+            raise PanelValidationError(f"duplicate intent_id: {iid}", code="DUPLICATE_INTENT_ID")
+        seen_iids.add(iid)
+        _require_non_empty_str(intent.label, "intent.label")
+        _require_non_empty_str(intent.criteria, "intent.criteria", allow_newlines=True)
+        _require_non_empty_str(intent.status, "intent.status")
     _require_sha256(packet.bridge_digest, "bridge_digest")
     for cand in packet.candidates:
+        _require_non_empty_str(cand.candidate_id, "candidate_id")
+        _require_non_empty_str(cand.image_id, "image_id")
         _require_sha256(cand.image_sha256, "image_sha256")
         _require_strict_int(cand.width, "width", minimum=1)
         _require_strict_int(cand.height, "height", minimum=1)
         if not isinstance(cand.readable, bool):
             raise PanelValidationError("readable must be strict bool", code="INVALID_FIELD_TYPE")
+    for sess in packet.sessions:
+        _require_non_empty_str(sess.run_id, "run_id")
 
     fam_counts = Counter(s.provider_family for s in packet.sessions)
     if (
@@ -1033,7 +1181,10 @@ def _extract_raw_records(
             for row in _parse_text_payload(item, sha):
                 extracted.append((row, sha))
         elif isinstance(item, str):
-            raw_bytes = item.encode("utf-8", errors="strict")
+            try:
+                raw_bytes = item.encode("utf-8", errors="strict")
+            except UnicodeEncodeError as exc:
+                raise PanelValidationError("response string is not valid UTF-8", code="INVALID_UTF8") from exc
             sha = digest_bytes(raw_bytes)
             raw_shas.append(sha)
             for row in _parse_text_payload(raw_bytes, sha):
@@ -1061,7 +1212,8 @@ def import_panel_responses(
 
     extracted, raw_shas, watched_paths = _extract_raw_records(raw_inputs, root=root)
     session_map = packet.session_map
-    candidate_set = set(packet.candidate_ids)
+    cand_readable = {c.candidate_id: c.readable for c in packet.candidates}
+    candidate_set = set(cand_readable.keys())
     intent_set = set(packet.intent_ids)
 
     seen_cells: set[tuple[str, str, str]] = set()
@@ -1128,6 +1280,11 @@ def import_panel_responses(
         if not isinstance(image_observed, bool):
             raise PanelValidationError("image_observed must be strict bool", code="INVALID_FIELD_TYPE")
 
+        if not cand_readable[candidate_id] and (image_observed or grade not in NON_ASSESSED_GRADES):
+            raise PanelValidationError(
+                f"unreadable packet candidate '{candidate_id}' cannot be observed or graded '{grade}'",
+                code="UNREADABLE_IMAGE_GRADED",
+            )
         if not image_observed and grade in RELEVANCE_GRADES:
             raise PanelValidationError(
                 f"grade '{grade}' forbidden when image_observed=False",
@@ -1652,6 +1809,8 @@ def build_human_review_blind_queue(
 ) -> tuple[dict[str, Any], ...]:
     """Project human review queue without leaking AI votes, grades, rationales, or ranks."""
     validate_blind_eval_packet(packet)
+    if report.eval_id != packet.eval_id or report.packet_digest != packet.packet_digest:
+        raise PanelValidationError("report does not match frozen packet", code="FREEZE_DIGEST_MISMATCH")
     cand_map = {c.candidate_id: c for c in packet.candidates}
     intent_map = {i.intent_id: i for i in packet.intents}
     projected: list[dict[str, Any]] = []
@@ -1759,7 +1918,11 @@ def report_to_dict(report: PanelDiagnosticReport) -> dict[str, Any]:
         ],
     }
     serialized = canonical_bytes(payload).decode("utf-8")
+    serialized_lower = serialized.lower()
     for token in PROHIBITED_CLAIM_TOKENS:
         if token in serialized:
             raise PanelValidationError(f"prohibited claim token '{token}' in report", code="PROHIBITED_CLAIM")
+    for token_ci in _CASE_INSENSITIVE_PROHIBITED_TOKENS:
+        if token_ci in serialized_lower:
+            raise PanelValidationError(f"prohibited claim token '{token_ci}' in report", code="PROHIBITED_CLAIM")
     return payload

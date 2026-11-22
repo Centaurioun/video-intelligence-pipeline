@@ -8,6 +8,8 @@ import math
 import os
 from pathlib import Path
 import socket
+import sys
+import tempfile
 import urllib.request
 
 import pytest
@@ -785,3 +787,282 @@ def test_partial_assessed_split_vs_unanimous_and_dangling_symlink_and_upscaled_f
     with pytest.raises(PanelValidationError) as e_dang:
         write_immutable_bytes(dangling / "file.json", b"{}", root=tmp_path)
     assert e_dang.value.code == "UNSAFE_SYMLINK"
+
+
+def test_source_id_and_short_secret_blinding_and_string_leakage_and_prohibited_claims() -> None:
+    cands = _make_candidates(1)
+    cands[0]["source_id"] = "src-secret-reel-01"
+    with pytest.raises(PanelValidationError) as e_src_instr:
+        build_blind_eval_packet(
+            eval_id="eval_m5_src1",
+            synthetic_fixture_id="synthetic-fixture-src1",
+            candidates=cands,
+            intents=_make_intents(1),
+            instructions_text="Check src-secret-reel-01 carefully.",
+        )
+    assert e_src_instr.value.code == "LEAKAGE_DETECTED"
+
+    cands_img = _make_candidates(1)
+    cands_img[0]["source_id"] = "src-secret-reel-01"
+    cands_img[0]["image_id"] = "img_src-secret-reel-01"
+    with pytest.raises(PanelValidationError) as e_src_img:
+        build_blind_eval_packet(
+            eval_id="eval_m5_src2",
+            synthetic_fixture_id="synthetic-fixture-src2",
+            candidates=cands_img,
+            intents=_make_intents(1),
+        )
+    assert e_src_img.value.code == "LEAKAGE_DETECTED"
+
+    short_cands = _make_candidates(1)
+    short_cands[0]["frame_id"] = "f1"
+    short_cands[0]["occurrence_id"] = "o1"
+    short_cands[0]["source_id"] = "s1"
+    # Valid packet with short IDs must still build cleanly (no false positive on digests/cand_hex)
+    ok_pkt, _ = build_blind_eval_packet(
+        eval_id="eval_m5_short_ok",
+        synthetic_fixture_id="synthetic-fixture-short-ok",
+        candidates=short_cands,
+        intents=_make_intents(1),
+    )
+    assert ok_pkt.eval_id == "eval_m5_short_ok"
+
+    for tok in ("o1", "f1", "s1"):
+        with pytest.raises(PanelValidationError) as e_short:
+            build_blind_eval_packet(
+                eval_id="eval_m5_short_bad",
+                synthetic_fixture_id="synthetic-fixture-short-bad",
+                candidates=short_cands,
+                intents=_make_intents(1),
+                instructions_text=f"Inspect {tok} carefully.",
+            )
+        assert e_short.value.code == "LEAKAGE_DETECTED"
+
+    # String-value compound leakage markers & "10 independent experts"
+    packet, _ = build_blind_eval_packet(
+        eval_id="eval_m5_strleak",
+        synthetic_fixture_id="synthetic-fixture-strleak",
+        candidates=_make_candidates(1),
+        intents=_make_intents(1),
+    )
+    cid, iid = packet.candidate_ids[0], packet.intent_ids[0]
+    rid = packet.sessions[0].run_id
+    for marker in (
+        "retrieval_rank=1",
+        "retrieval_score=0.9876",
+        "gold_label=STRICT",
+        "human_gold_label=STRICT",
+        "other_run_votes=[STRICT]",
+        "source_revision_sha256=deadbeef",
+    ):
+        rec = _make_record(packet, rid, cid, iid, rationale=f"Note {marker}")
+        with pytest.raises(PanelValidationError) as e_tok:
+            import_panel_responses(packet, [rec], allow_partial_coverage=True)
+        assert e_tok.value.code == "LEAKAGE_DETECTED"
+
+    experts_rec = _make_record(packet, rid, cid, iid, rationale="Confirmed by 10 independent experts.")
+    with pytest.raises(PanelValidationError) as e_exp:
+        import_panel_responses(packet, [experts_rec], allow_partial_coverage=True)
+    assert e_exp.value.code == "PROHIBITED_CLAIM"
+
+    full_rep = evaluate_panel_diagnostics(
+        import_panel_responses(packet, _build_full_panel_records(packet)),
+        packet,
+    )
+    bad_rep = apr.PanelDiagnosticReport(
+        **{**full_rep.__dict__, "audit_summary": apr.AuditSampleSummary(
+            audit_seed="10 independent experts",
+            audit_rate=0.2,
+            min_audit_sample=1,
+            eligible_count=1,
+            sampled_count=1,
+            audit_sample_keys=((cid, iid),),
+        )}
+    )
+    with pytest.raises(PanelValidationError) as e_rep_exp:
+        report_to_dict(bad_rep)
+    assert e_rep_exp.value.code == "PROHIBITED_CLAIM"
+
+
+def test_symlink_parent_with_root_none_and_darwin_tempdir_containment(tmp_path: Path) -> None:
+    packet, _ = build_blind_eval_packet(
+        eval_id="eval_m5_symparent",
+        synthetic_fixture_id="synthetic-fixture-symparent",
+        candidates=_make_candidates(1),
+        intents=_make_intents(1),
+    )
+    records = _build_full_panel_records(packet)
+    raw_bytes = json.dumps(records).encode("utf-8")
+
+    real_sub = tmp_path / "real_sub"
+    real_sub.mkdir()
+    resp_file = real_sub / "resp.json"
+    write_immutable_bytes(resp_file, raw_bytes, root=tmp_path)
+
+    sym_parent = tmp_path / "sym_parent"
+    sym_parent.symlink_to(real_sub)
+    with pytest.raises(PanelValidationError) as e_sym_parent:
+        import_panel_responses(packet, [sym_parent / "resp.json"], root=None)
+    assert e_sym_parent.value.code == "UNSAFE_SYMLINK"
+
+    sym_root = tmp_path / "sym_root"
+    sym_root.symlink_to(real_sub)
+    with pytest.raises(PanelValidationError) as e_sym_root:
+        import_panel_responses(packet, [sym_root / "resp.json"], root=sym_root)
+    assert e_sym_root.value.code == "UNSAFE_SYMLINK"
+
+    # Unresolved OS prefix (e.g. /var/... on macOS via tempfile.mkdtemp) must remain usable
+    mkdtemp_dir = Path(tempfile.mkdtemp())
+    try:
+        unres_file = mkdtemp_dir / "resp.json"
+        write_immutable_bytes(unres_file, raw_bytes, root=mkdtemp_dir)
+        imp = import_panel_responses(packet, [unres_file], root=mkdtemp_dir)
+        assert imp.panel_status == "COMPLETE"
+        imp_none = import_panel_responses(packet, [unres_file], root=None)
+        assert imp_none.panel_status == "COMPLETE"
+    finally:
+        for p in mkdtemp_dir.iterdir():
+            p.unlink()
+        mkdtemp_dir.rmdir()
+
+
+def test_unreadable_candidate_rejects_observation_or_grading_and_allows_not_assessed() -> None:
+    cands = _make_candidates(1)
+    cands[0]["readable"] = False
+    packet, _ = build_blind_eval_packet(
+        eval_id="eval_m5_unreadable",
+        synthetic_fixture_id="synthetic-fixture-unreadable",
+        candidates=cands,
+        intents=_make_intents(1),
+    )
+    cid, iid = packet.candidate_ids[0], packet.intent_ids[0]
+    rid = packet.sessions[0].run_id
+
+    strict_rec = _make_record(packet, rid, cid, iid, grade="STRICT", image_observed=True, basis="VISUALLY_OBSERVED")
+    with pytest.raises(PanelValidationError) as e_strict:
+        import_panel_responses(packet, [strict_rec], allow_partial_coverage=True)
+    assert e_strict.value.code == "UNREADABLE_IMAGE_GRADED"
+
+    unc_rec = _make_record(
+        packet,
+        rid,
+        cid,
+        iid,
+        grade="UNCERTAIN",
+        image_observed=False,
+        basis="NOT_OBSERVED",
+        uncertainty="Low quality",
+    )
+    with pytest.raises(PanelValidationError) as e_unc:
+        import_panel_responses(packet, [unc_rec], allow_partial_coverage=True)
+    assert e_unc.value.code == "UNREADABLE_IMAGE_GRADED"
+
+    na_overrides = {
+        (s.run_id, cid, iid): {
+            "grade": "NOT_ASSESSED",
+            "basis": "NOT_OBSERVED",
+            "image_observed": False,
+            "rationale": "Image marked unreadable in packet",
+        }
+        for s in packet.sessions
+    }
+    report = evaluate_panel_diagnostics(
+        import_panel_responses(packet, _build_full_panel_records(packet, na_overrides)),
+        packet,
+    )
+    assert report.cells[0].status == "NOT_ASSESSED"
+
+
+def test_lone_surrogates_and_non_finite_float_overflow_fail_closed() -> None:
+    with pytest.raises(PanelValidationError) as e_inf:
+        apr.strict_json_loads('{"x": 1e500}')
+    assert e_inf.value.code == "NON_FINITE_JSON"
+
+    with pytest.raises(PanelValidationError) as e_ninf:
+        apr.strict_json_loads('{"x": -1e500}')
+    assert e_ninf.value.code == "NON_FINITE_JSON"
+
+    with pytest.raises(PanelValidationError) as e_sur_json:
+        apr.strict_json_loads(b'{"x": "\\ud800"}')
+    assert e_sur_json.value.code == "INVALID_UTF8"
+
+    packet, _ = build_blind_eval_packet(
+        eval_id="eval_m5_surrogate",
+        synthetic_fixture_id="synthetic-fixture-surrogate",
+        candidates=_make_candidates(1),
+        intents=_make_intents(1),
+    )
+    cid, iid = packet.candidate_ids[0], packet.intent_ids[0]
+    rid = packet.sessions[0].run_id
+    base = _make_record(packet, rid, cid, iid)
+    raw_json_surrogate = json.dumps(base).replace(
+        base["rationale"],
+        "bad\\ud800char",
+    ).encode("utf-8")
+    with pytest.raises(PanelValidationError) as e_imp_sur:
+        import_panel_responses(packet, [raw_json_surrogate], allow_partial_coverage=True)
+    assert e_imp_sur.value.code == "INVALID_UTF8"
+
+    with pytest.raises(PanelValidationError) as e_str_sur:
+        import_panel_responses(packet, ['{"rationale": "\ud800"}'], allow_partial_coverage=True)
+    assert e_str_sur.value.code == "INVALID_UTF8"
+
+
+def test_validate_packet_eval_id_intent_uniqueness_and_blind_queue_binding() -> None:
+    packet, _ = build_blind_eval_packet(
+        eval_id="eval_m5_bind",
+        synthetic_fixture_id="synthetic-fixture-bind",
+        candidates=_make_candidates(1),
+        intents=_make_intents(1),
+    )
+
+    bad_eval_pkt = apr.BlindEvalPacket(**{**packet.__dict__, "eval_id": "BAD EVAL!"})
+    with pytest.raises(PanelValidationError) as e_eval:
+        validate_blind_eval_packet(bad_eval_pkt)
+    assert e_eval.value.code == "INVALID_FIELD_TYPE"
+
+    dup_intents = (packet.intents[0], packet.intents[0])
+    digests = apr._packet_digest_payloads(
+        eval_id=packet.eval_id,
+        synthetic_fixture_id=packet.synthetic_fixture_id,
+        rubric_version=packet.rubric_version,
+        presentation_seed=packet.presentation_seed,
+        instructions_text=packet.instructions_text,
+        candidates=packet.candidates,
+        intents=dup_intents,
+        sessions=packet.sessions,
+        presentation_permutations=packet.presentation_permutations,
+        response_schema=packet.response_schema,
+        bridge_digest=packet.bridge_digest,
+    )
+    dup_pkt = apr.BlindEvalPacket(
+        **{
+            **packet.__dict__,
+            "intents": dup_intents,
+            "intents_digest": digests["intents_digest"],
+            "manifest_digest": digests["manifest_digest"],
+            "packet_digest": digests["packet_digest"],
+        }
+    )
+    with pytest.raises(PanelValidationError) as e_dup:
+        validate_blind_eval_packet(dup_pkt)
+    assert e_dup.value.code == "DUPLICATE_INTENT_ID"
+
+    other_pkt, _ = build_blind_eval_packet(
+        eval_id="eval_m5_bind_other",
+        synthetic_fixture_id="synthetic-fixture-bind-other",
+        candidates=_make_candidates(1),
+        intents=_make_intents(1),
+    )
+    cid, iid = packet.candidate_ids[0], packet.intent_ids[0]
+    overrides = {
+        (s.run_id, cid, iid): {"grade": "IRRELEVANT" if s.provider_family == "gemini" else "STRICT"}
+        for s in packet.sessions
+    }
+    report = evaluate_panel_diagnostics(
+        import_panel_responses(packet, _build_full_panel_records(packet, overrides)),
+        packet,
+    )
+    with pytest.raises(PanelValidationError) as e_bind:
+        build_human_review_blind_queue(report, other_pkt)
+    assert e_bind.value.code == "FREEZE_DIGEST_MISMATCH"
