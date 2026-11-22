@@ -5,7 +5,9 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
 import re
+import stat
 import subprocess
 import sys
 from collections.abc import Mapping, Sequence
@@ -682,6 +684,18 @@ def _add_query_multi_subparser(subparsers: argparse._SubParsersAction[argparse.A
     query_multi.add_argument("--model-revision", default=None)
     query_multi.add_argument("--weights-sha256", default=None)
     query_multi.add_argument("--device", default="cpu", choices=["cpu", "mps"])
+    query_multi.add_argument(
+        "--attribute-verified-occurrences",
+        action="store_true",
+        default=False,
+        help="opt into 6-way provenance-verified multi-occurrence attribution",
+    )
+    query_multi.add_argument(
+        "--source-manifest-json",
+        action="append",
+        default=[],
+        help="optional Gate-0 source_manifest.json path for verified v1 occurrence_id recovery",
+    )
 
 
 def _add_prepare_real_subparser(subparsers: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
@@ -843,10 +857,18 @@ def _fake_profile_runtime(profile_path: str) -> Any:
     """Load a closed profile descriptor and build its model-free fake seam."""
     from persistent_local_index.embedding import build_fake_profile_runtime
     from persistent_local_index.model_profile import ModelProfile
+    from .source_adapter import _read_regular_file_bytes
 
+    profile_file = Path(profile_path)
+    _validate_cli_input_file_nofollow(profile_file, "MODEL_PROFILE")
     try:
-        payload = json.loads(Path(profile_path).read_text(encoding="utf-8"))
-    except (OSError, ValueError) as exc:
+        raw = _read_regular_file_bytes(profile_file, code_prefix="MODEL_PROFILE")
+        payload = json.loads(raw.decode("utf-8"))
+    except ValueError as exc:
+        if str(exc).startswith("MODEL_PROFILE_"):
+            raise
+        raise ValueError("MODEL_PROFILE_JSON_UNREADABLE") from exc
+    except (OSError, UnicodeDecodeError) as exc:
         raise ValueError("MODEL_PROFILE_JSON_UNREADABLE") from exc
     if not isinstance(payload, dict):
         raise ValueError("MODEL_PROFILE_JSON_NOT_OBJECT")
@@ -1527,16 +1549,64 @@ def _query_local_product(args: Any, runtime: Any, envelope: Any, engine: Any) ->
     return {**result, "hits": [{**hit, "location_kind": "POINT"} for hit in result["hits"]]}
 
 
+def _validate_cli_input_file_nofollow(path: Path, code: str) -> None:
+    text = os.fspath(path)
+    if "\x00" in text:
+        raise ValueError(f"{code}_PATH_NUL_REFUSED")
+    try:
+        info = path.lstat()
+    except FileNotFoundError:
+        return
+    except OSError as exc:
+        raise ValueError(f"{code}_UNREADABLE") from exc
+    if stat.S_ISLNK(info.st_mode):
+        raise ValueError(f"{code}_SYMLINK_REFUSED")
+    if not stat.S_ISREG(info.st_mode):
+        raise ValueError(f"{code}_NOT_REGULAR_FILE")
+    if info.st_nlink != 1:
+        raise ValueError(f"{code}_HARDLINK_REFUSED")
+
+
+def _validate_cli_dir_nofollow(path: Path, code: str) -> None:
+    text = os.fspath(path)
+    if "\x00" in text:
+        raise ValueError(f"{code}_PATH_NUL_REFUSED")
+    try:
+        info = path.lstat()
+    except FileNotFoundError:
+        return
+    except OSError as exc:
+        raise ValueError(f"{code}_UNREADABLE") from exc
+    if stat.S_ISLNK(info.st_mode):
+        raise ValueError(f"{code}_SYMLINK_REFUSED")
+    if not stat.S_ISDIR(info.st_mode):
+        raise ValueError(f"{code}_NOT_DIRECTORY")
+
+
 def _query_multi_product(args: Any, runtime: Any, envelope: Any, engine: Any) -> Mapping[str, Any]:
     from dataclasses import asdict
     from .multi_source_retrieval import retrieve_multi_source
     from .source_adapter import load_multi_source_manifest
 
-    manifest = load_multi_source_manifest(Path(args.manifest))
+    manifest_path = Path(args.manifest)
+    index_root = Path(args.index_root)
+    _validate_cli_input_file_nofollow(manifest_path, "MANIFEST")
+    _validate_cli_dir_nofollow(index_root, "INDEX_ROOT")
+    if getattr(args, "model_profile_json", None):
+        _validate_cli_input_file_nofollow(Path(args.model_profile_json), "MODEL_PROFILE")
+    source_manifests = tuple(Path(p) for p in (getattr(args, "source_manifest_json", ()) or ()))
+    for sm_path in source_manifests:
+        _validate_cli_input_file_nofollow(sm_path, "SOURCE_MANIFEST")
+
+    manifest = load_multi_source_manifest(manifest_path)
     result = asdict(retrieve_multi_source(
-        Path(args.index_root), manifest, envelope.text,
+        index_root, manifest, envelope.text,
         runtime=runtime, semantic_space=runtime.semantic_space,
         engine=engine, top_k=args.top_k,
+        allow_verified_multi_occurrence_attribution=bool(
+            getattr(args, "attribute_verified_occurrences", False)
+        ),
+        source_manifest_paths=source_manifests,
     ))
     result["operation"] = "query-multi"
     return result

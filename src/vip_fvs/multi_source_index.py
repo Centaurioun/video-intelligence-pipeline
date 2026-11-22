@@ -11,12 +11,23 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import secrets
+import stat
 import tempfile
 from typing import Callable, Mapping, Sequence, Any
 
 from .semantic_index import ImageEmbedder, SemanticIndexEngine, SemanticSpace
-from .source_adapter import MultiSourceManifest, SourceManifestEntry
-from .source_adapter import _canonical_manifest_bytes, _manifest_body
+from .source_adapter import (
+    MultiSourceManifest,
+    SourceManifestEntry,
+    _MULTI_SOURCE_SCHEMA,
+    _MULTI_SOURCE_SCHEMA_V1_1,
+    _canonical_manifest_bytes,
+    _macos_system_root_parts,
+    _manifest_body,
+    _read_regular_file_bytes,
+    _stream_source_sha256_nofollow,
+)
 from .corpus_admission import (
     AdmissionBinding, SyntheticPreflightContext, check_synthetic_preflight,
     require_synthetic_preflight,
@@ -50,6 +61,94 @@ SourceUseAuthorizer = Callable[[SourceManifestEntry], bool]
 
 _MANIFEST_BINDING = ".vip_fvs_multi_source_binding.json"
 _MANIFEST_BINDING_SCHEMA = "vip_fvs.multi_source_index_binding.v1"
+_O_NOFOLLOW = getattr(os, "O_NOFOLLOW", 0)
+_O_DIRECTORY = getattr(os, "O_DIRECTORY", 0)
+_O_CLOEXEC = getattr(os, "O_CLOEXEC", 0)
+
+
+def _assert_optional_regular_nofollow(path: Path) -> None:
+    try:
+        info = path.lstat()
+    except FileNotFoundError:
+        return
+    except OSError as exc:
+        raise ValueError("MULTI_SOURCE_INDEX_BINDING_INVALID") from exc
+    if stat.S_ISLNK(info.st_mode) or not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
+        raise ValueError("MULTI_SOURCE_INDEX_BINDING_INVALID")
+
+
+def _assert_optional_dir_nofollow(path: Path) -> None:
+    try:
+        info = path.lstat()
+    except FileNotFoundError:
+        return
+    except OSError as exc:
+        raise ValueError("MULTI_SOURCE_INDEX_BINDING_INVALID") from exc
+    if stat.S_ISLNK(info.st_mode) or not stat.S_ISDIR(info.st_mode):
+        raise ValueError("MULTI_SOURCE_INDEX_BINDING_INVALID")
+
+
+def _validate_index_root_nofollow(index_root: str | Path) -> None:
+    raw_text = os.fspath(index_root)
+    if "\x00" in raw_text:
+        raise ValueError("MULTI_SOURCE_INDEX_BINDING_INVALID")
+    root = Path(raw_text)
+    if ".." in root.parts or root.name in {"", ".", ".."}:
+        raise ValueError("MULTI_SOURCE_INDEX_BINDING_INVALID")
+    abs_root = Path(os.path.normpath((Path.cwd() / root) if not root.is_absolute() else root))
+    parts = _macos_system_root_parts(abs_root)
+    fd = os.open(os.sep, os.O_RDONLY | _O_DIRECTORY | _O_NOFOLLOW | _O_CLOEXEC)
+    try:
+        for part in parts[1:]:
+            try:
+                info = os.lstat(part, dir_fd=fd)
+            except FileNotFoundError:
+                break
+            except OSError as exc:
+                raise ValueError("MULTI_SOURCE_INDEX_BINDING_INVALID") from exc
+            if stat.S_ISLNK(info.st_mode) or not stat.S_ISDIR(info.st_mode):
+                raise ValueError("MULTI_SOURCE_INDEX_BINDING_INVALID")
+            try:
+                child = os.open(
+                    part,
+                    os.O_RDONLY | _O_DIRECTORY | _O_NOFOLLOW | _O_CLOEXEC,
+                    dir_fd=fd,
+                )
+            except OSError as exc:
+                raise ValueError("MULTI_SOURCE_INDEX_BINDING_INVALID") from exc
+            os.close(fd)
+            fd = child
+    finally:
+        os.close(fd)
+
+    _assert_optional_dir_nofollow(root)
+    _assert_optional_regular_nofollow(root / _MANIFEST_BINDING)
+    generations_dir = root / "generations"
+    _assert_optional_dir_nofollow(generations_dir)
+    _assert_optional_regular_nofollow(generations_dir / ".creation.lock")
+
+
+def _validate_generation_tree_nofollow(index_root: str | Path, generation_id: str) -> None:
+    _validate_index_root_nofollow(index_root)
+    root = Path(index_root)
+    gen_root = root / "generations" / generation_id
+    _assert_optional_dir_nofollow(gen_root)
+    try:
+        gen_info = gen_root.lstat()
+    except FileNotFoundError:
+        return
+    if stat.S_ISDIR(gen_info.st_mode):
+        for name in (
+            "manifest.json",
+            "index.sqlite",
+            "index.sqlite-wal",
+            "index.sqlite-shm",
+            "vectors.f32",
+            "writer.lock",
+        ):
+            _assert_optional_regular_nofollow(gen_root / name)
+        for dirname in ("thumbs", "staging"):
+            _assert_optional_dir_nofollow(gen_root / dirname)
 
 
 def _manifest_binding(manifest: MultiSourceManifest, generation_id: str | None = None,
@@ -69,13 +168,23 @@ def _manifest_binding(manifest: MultiSourceManifest, generation_id: str | None =
 
 
 def _read_manifest_binding(index_root: str | Path) -> dict[str, str] | None:
-    path = Path(index_root) / _MANIFEST_BINDING
-    if path.is_symlink():
-        raise ValueError("MULTI_SOURCE_INDEX_BINDING_INVALID")
+    root = Path(index_root)
     try:
-        raw = path.read_bytes()
+        root_info = root.lstat()
     except FileNotFoundError:
         return None
+    except OSError as exc:
+        raise ValueError("MULTI_SOURCE_INDEX_BINDING_INVALID") from exc
+    if stat.S_ISLNK(root_info.st_mode) or not stat.S_ISDIR(root_info.st_mode):
+        raise ValueError("MULTI_SOURCE_INDEX_BINDING_INVALID")
+
+    path = root / _MANIFEST_BINDING
+    try:
+        raw = _read_regular_file_bytes(path, code_prefix="BINDING")
+    except FileNotFoundError:
+        return None
+    except (OSError, ValueError) as exc:
+        raise ValueError("MULTI_SOURCE_INDEX_BINDING_INVALID") from exc
     try:
         binding = json.loads(raw)
     except (UnicodeDecodeError, json.JSONDecodeError) as exc:
@@ -95,7 +204,13 @@ def _check_manifest_binding(index_root: str | Path, manifest: MultiSourceManifes
     existing = _read_manifest_binding(index_root)
     if existing is None:
         generations = Path(index_root) / "generations"
-        if generations.is_dir() and any((item / "manifest.json").is_file() for item in generations.iterdir()):
+        try:
+            gen_info = generations.lstat()
+        except FileNotFoundError:
+            return
+        if stat.S_ISLNK(gen_info.st_mode):
+            raise ValueError("MULTI_SOURCE_INDEX_BINDING_INVALID")
+        if stat.S_ISDIR(gen_info.st_mode) and any((item / "manifest.json").is_file() for item in generations.iterdir()):
             raise ValueError("MULTI_SOURCE_INDEX_BINDING_MISSING")
         return  # Injected query seams may not use an on-disk persistent generation.
     expected = _manifest_binding(manifest, generation_id, space_id)
@@ -105,19 +220,61 @@ def _check_manifest_binding(index_root: str | Path, manifest: MultiSourceManifes
 
 
 def _persist_manifest_binding(index_root: str | Path, binding: dict[str, str]) -> None:
+    _validate_index_root_nofollow(index_root)
     root = Path(index_root)
-    root.mkdir(parents=True, exist_ok=True)
-    destination = root / _MANIFEST_BINDING
-    payload = json.dumps(binding, sort_keys=True, separators=(",", ":")).encode("utf-8")
-    descriptor, temporary = tempfile.mkstemp(prefix=".vip-fvs-binding-", dir=root)
     try:
+        info = root.lstat()
+    except FileNotFoundError:
+        root.mkdir(parents=True, exist_ok=True)
+        info = root.lstat()
+    if stat.S_ISLNK(info.st_mode) or not stat.S_ISDIR(info.st_mode):
+        raise ValueError("MULTI_SOURCE_INDEX_BINDING_INVALID")
+    destination = root / _MANIFEST_BINDING
+    try:
+        dst_info = destination.lstat()
+    except FileNotFoundError:
+        dst_info = None
+    if dst_info is not None and (
+        stat.S_ISLNK(dst_info.st_mode) or not stat.S_ISREG(dst_info.st_mode) or dst_info.st_nlink != 1
+    ):
+        raise ValueError("MULTI_SOURCE_INDEX_BINDING_INVALID")
+    payload = json.dumps(binding, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    resolved_root = root.resolve(strict=True)
+    parent_fd = os.open(
+        os.fspath(resolved_root),
+        os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_NOFOLLOW", 0),
+    )
+    tmp_name = ""
+    try:
+        for _ in range(10):
+            candidate_tmp = f".vip-fvs-binding-{secrets.token_hex(12)}.tmp"
+            try:
+                descriptor = os.open(
+                    candidate_tmp,
+                    os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0),
+                    0o600,
+                    dir_fd=parent_fd,
+                )
+                tmp_name = candidate_tmp
+                break
+            except FileExistsError:
+                continue
+        else:
+            raise FileExistsError("MULTI_SOURCE_BINDING_TEMP_EXHAUSTED")
         with os.fdopen(descriptor, "wb") as stream:
             stream.write(payload)
             stream.flush()
             os.fsync(stream.fileno())
-        os.replace(temporary, destination)
+        os.replace(tmp_name, _MANIFEST_BINDING, src_dir_fd=parent_fd, dst_dir_fd=parent_fd)
+        tmp_name = ""
+        os.fsync(parent_fd)
     finally:
-        Path(temporary).unlink(missing_ok=True)
+        if tmp_name:
+            try:
+                os.unlink(tmp_name, dir_fd=parent_fd)
+            except FileNotFoundError:
+                pass
+        os.close(parent_fd)
 
 
 def _bind_completed_manifest(
@@ -132,6 +289,7 @@ def _preflight_batch(
     entries: Sequence[SourceManifestEntry], *, attestations: Sequence[Mapping[str, Any]] | None,
     authorizations: Sequence[Mapping[str, Any]] | None, operation: str,
     output_root: Path, manifest_digest: str, plan_digest: str | None = None,
+    schema_version: str | None = None,
 ) -> SyntheticPreflightContext | None:
     """Check an optional synthetic-only admission envelope before source I/O."""
     if attestations is None and authorizations is None:
@@ -142,9 +300,25 @@ def _preflight_batch(
     if not entries or any(not isinstance(entry, SourceManifestEntry) for entry in entries):
         from .corpus_admission import CorpusAdmissionError
         raise CorpusAdmissionError("CORPUS_SEPARATION_DECLARATION_INVALID")
+    if schema_version is None:
+        if all(
+            entry.occurrence_id is not None and entry.occurrence_identity_state == "VERIFIED"
+            for entry in entries
+        ):
+            resolved_schema = _MULTI_SOURCE_SCHEMA_V1_1
+        elif all(entry.occurrence_id is None for entry in entries):
+            resolved_schema = _MULTI_SOURCE_SCHEMA
+        else:
+            from .corpus_admission import CorpusAdmissionError
+            raise CorpusAdmissionError("CORPUS_SEPARATION_DECLARATION_INVALID")
+    elif schema_version in (_MULTI_SOURCE_SCHEMA, _MULTI_SOURCE_SCHEMA_V1_1):
+        resolved_schema = schema_version
+    else:
+        from .corpus_admission import CorpusAdmissionError
+        raise CorpusAdmissionError("CORPUS_SEPARATION_DECLARATION_INVALID")
     try:
         expected_manifest_digest = hashlib.sha256(
-            _canonical_manifest_bytes(_manifest_body(tuple(entries)))
+            _canonical_manifest_bytes(_manifest_body(tuple(entries), schema_version=resolved_schema))
         ).hexdigest()
     except (TypeError, ValueError, AttributeError) as exc:
         from .corpus_admission import CorpusAdmissionError
@@ -186,16 +360,13 @@ def _preflight_source_bytes(
                 raise CorpusAdmissionError("CORPUS_SEPARATION_DECLARATION_INVALID")
         except CorpusAdmissionError:
             raise
-        except OSError as exc:
+        except (OSError, ValueError) as exc:
             raise CorpusAdmissionError("CORPUS_SEPARATION_DECLARATION_INVALID") from exc
 
 
 def _digest_file(path: Path) -> str:
-    digest = hashlib.sha256()
-    with path.open("rb") as source:
-        for chunk in iter(lambda: source.read(1024 * 1024), b""):
-            digest.update(chunk)
-    return digest.hexdigest()
+    digest, _ = _stream_source_sha256_nofollow(path)
+    return digest
 
 
 def _entry_result(
@@ -255,6 +426,7 @@ def index_multi_source_manifest(
     ):
         raise ValueError("engine must provide generation and single-source indexing")
     _manifest_binding(manifest)
+    _validate_index_root_nofollow(index_root)
 
     opted_in = synthetic_attestations is not None or synthetic_authorizations is not None
     if opted_in:
@@ -262,6 +434,7 @@ def index_multi_source_manifest(
             manifest.entries, attestations=synthetic_attestations,
             authorizations=synthetic_authorizations, operation="multi-source-index",
             output_root=Path(index_root), manifest_digest=manifest.manifest_digest,
+            schema_version=manifest.schema_version,
         )
         _preflight_source_bytes(manifest.entries, authorize_source)
 
@@ -277,6 +450,7 @@ def index_multi_source_manifest(
         raise ValueError("ENGINE_GENERATION_ID_MISSING")
     if not isinstance(space_id, str) or not space_id:
         raise ValueError("ENGINE_SPACE_ID_MISSING")
+    _validate_generation_tree_nofollow(index_root, generation_id)
 
     results: list[MultiSourceEntryResult] = []
     for entry in manifest.entries:
@@ -313,11 +487,15 @@ def index_multi_source_manifest(
             continue
 
         path = entry.source_path
-        if path.is_symlink() or not path.is_file():
-            results.append(_entry_result(entry, "FAILED", error="SOURCE_NOT_REGULAR_FILE"))
-            continue
         try:
             actual_digest = _digest_file(path)
+        except ValueError as exc:
+            code = str(exc)
+            if code in {"SOURCE_SYMLINK_REFUSED", "SOURCE_HARDLINK_REFUSED", "SOURCE_UNREADABLE"}:
+                results.append(_entry_result(entry, "FAILED", error="SOURCE_NOT_REGULAR_FILE"))
+            else:
+                results.append(_entry_result(entry, "FAILED", error=f"SOURCE_UNREADABLE:{code}"))
+            continue
         except OSError as exc:
             results.append(_entry_result(
                 entry, "FAILED", error=f"SOURCE_UNREADABLE:{type(exc).__name__}"
