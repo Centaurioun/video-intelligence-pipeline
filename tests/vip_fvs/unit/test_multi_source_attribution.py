@@ -571,3 +571,266 @@ def test_retrieve_multi_source_6way_attribution_and_fake_engine_seams(tmp_path: 
     )
     with pytest.raises(ValueError, match=CANDIDATE_STREAM_IDENTITY_UNESTABLISHED):
         unest_binding.require_verified_stream()
+
+
+def test_index_multi_source_manifest_refuses_symlinked_index_root_before_any_writes(
+    tmp_path: Path,
+) -> None:
+    media_dir = tmp_path / "media"
+    media_dir.mkdir()
+    src = media_dir / "clip.mp4"
+    src.write_bytes(b"clip-bytes")
+    binding = source_adapter.inventory_source(
+        src,
+        tmp_path / "inv",
+        _policy(("rev_1",)),
+        occurrence_id="occ_1",
+        revision_id="rev_1",
+        now="2026-01-01T00:00:00Z",
+    )
+    manifest = source_adapter.build_multi_source_manifest(
+        (binding,), schema_version=MULTI_SOURCE_MANIFEST_V1_1_SCHEMA
+    )
+    rt = _runtime()
+
+    class _SpyEngine:
+        def __init__(self) -> None:
+            self.index_source_calls = 0
+
+        def build_generation_spec(self, space):
+            return model_space.build_generation_spec(space)
+
+        def index_source(self, input_path, index_root, spec, image_embedder):
+            self.index_source_calls += 1
+            gen_dir = Path(index_root) / "generations" / spec.generation_id
+            gen_dir.mkdir(parents=True, exist_ok=True)
+            (gen_dir / "index.sqlite").write_bytes(b"side-effect")
+            return SimpleNamespace(
+                disposition="INDEXED",
+                source_sha256=binding.source_sha256,
+                row_start=0,
+                row_end=1,
+                path=str(input_path),
+                error=None,
+            )
+
+        def query(self, *args, **kwargs):
+            return {}
+
+    # Direct symlink index_root -> idx_target: must refuse BEFORE engine.index_source writes.
+    idx_target = tmp_path / "idx_target"
+    idx_target.mkdir()
+    idx_sym = tmp_path / "idx_sym"
+    idx_sym.symlink_to(idx_target)
+    spy1 = _SpyEngine()
+    with pytest.raises(ValueError, match="MULTI_SOURCE_INDEX_BINDING_INVALID"):
+        multi_source_index.index_multi_source_manifest(
+            manifest,
+            index_root=idx_sym,
+            engine=spy1,
+            semantic_space=rt.semantic_space,
+            image_embedder=rt.image_embedder,
+            authorize_source=lambda _e: True,
+        )
+    assert spy1.index_source_calls == 0
+    assert list(idx_target.rglob("*")) == []
+
+    # Symlinked intermediate ancestor above index_root -> must also refuse before any writes.
+    outside_parent = tmp_path / "outside_parent"
+    outside_parent.mkdir()
+    sym_parent = tmp_path / "sym_parent"
+    sym_parent.symlink_to(outside_parent)
+    spy2 = _SpyEngine()
+    with pytest.raises(ValueError, match="MULTI_SOURCE_INDEX_BINDING_INVALID"):
+        multi_source_index.index_multi_source_manifest(
+            manifest,
+            index_root=sym_parent / "nested_idx",
+            engine=spy2,
+            semantic_space=rt.semantic_space,
+            image_embedder=rt.image_embedder,
+            authorize_source=lambda _e: True,
+        )
+    assert spy2.index_source_calls == 0
+    assert list(outside_parent.rglob("*")) == []
+
+    # Symlinked generations subdir -> must also refuse before any writes.
+    real_root = tmp_path / "real_root"
+    real_root.mkdir()
+    outside_gens = tmp_path / "outside_gens"
+    outside_gens.mkdir()
+    (real_root / "generations").symlink_to(outside_gens)
+    spy3 = _SpyEngine()
+    with pytest.raises(ValueError, match="MULTI_SOURCE_INDEX_BINDING_INVALID"):
+        multi_source_index.index_multi_source_manifest(
+            manifest,
+            index_root=real_root,
+            engine=spy3,
+            semantic_space=rt.semantic_space,
+            image_embedder=rt.image_embedder,
+            authorize_source=lambda _e: True,
+        )
+    assert spy3.index_source_calls == 0
+    assert list(outside_gens.rglob("*")) == []
+
+
+def test_source_adapter_refuses_symlinked_ancestors_and_supports_relative_allowed_root(
+    tmp_path: Path,
+) -> None:
+    import tempfile
+
+    media_dir = tmp_path / "media"
+    media_dir.mkdir()
+    src = media_dir / "clip.mp4"
+    src.write_bytes(b"clip-bytes")
+    binding = source_adapter.inventory_source(
+        src,
+        tmp_path / "inv",
+        _policy(("rev_1",)),
+        occurrence_id="occ_1",
+        revision_id="rev_1",
+        now="2026-01-01T00:00:00Z",
+    )
+    manifest = source_adapter.build_multi_source_manifest(
+        (binding,), schema_version=MULTI_SOURCE_MANIFEST_V1_1_SCHEMA
+    )
+
+    # 1. Symlinked intermediate ancestor inside allowed_root (pointing inside allowed_root).
+    allowed = tmp_path / "allowed"
+    sub = allowed / "sub"
+    nested = sub / "nested"
+    nested.mkdir(parents=True)
+    sym_dir = allowed / "sym_dir"
+    sym_dir.symlink_to(sub)
+    source_adapter.save_multi_source_manifest(manifest, nested / "m.json", allowed_root=allowed)
+    with pytest.raises(ValueError, match="SYMLINK_REFUSED"):
+        source_adapter.load_multi_source_manifest(sym_dir / "nested" / "m.json", allowed_root=allowed)
+    with pytest.raises(ValueError, match="SYMLINK_REFUSED"):
+        source_adapter.save_multi_source_manifest(
+            manifest, sym_dir / "nested" / "m2.json", allowed_root=allowed
+        )
+    assert not (nested / "m2.json").exists()
+
+    # 2. Symlinked grandparent when allowed_root is None.
+    outside = tmp_path / "outside"
+    nested_out = outside / "nested_out"
+    nested_out.mkdir(parents=True)
+    sym_out = tmp_path / "sym_dir_out"
+    sym_out.symlink_to(outside)
+    with pytest.raises(ValueError, match="SYMLINK_REFUSED"):
+        source_adapter.save_multi_source_manifest(
+            manifest, sym_out / "nested_out" / "written_via_symlink.json"
+        )
+    assert not (nested_out / "written_via_symlink.json").exists()
+    source_adapter.save_multi_source_manifest(manifest, nested_out / "real.json")
+    with pytest.raises(ValueError, match="SYMLINK_REFUSED"):
+        source_adapter.load_multi_source_manifest(sym_out / "nested_out" / "real.json")
+
+    # 3. Relative path bound to allowed_root BEFORE lstat() (even when cwd != allowed_root).
+    loaded_rel = source_adapter.load_multi_source_manifest(
+        Path("sub/nested/m.json"), allowed_root=allowed
+    )
+    assert loaded_rel.manifest_digest == manifest.manifest_digest
+    with pytest.raises(ValueError, match="PATH_ESCAPE"):
+        source_adapter.load_multi_source_manifest(
+            Path("../outside/nested_out/real.json"), allowed_root=allowed
+        )
+
+    # 4. macOS /var/... (tempfile.TemporaryDirectory) compatibility with allowed_root=None and set.
+    with tempfile.TemporaryDirectory() as td:
+        td_path = Path(td)
+        sub_td = td_path / "safe"
+        sub_td.mkdir()
+        source_adapter.save_multi_source_manifest(manifest, sub_td / "ok.json")
+        loaded_td = source_adapter.load_multi_source_manifest(sub_td / "ok.json")
+        assert loaded_td.manifest_digest == manifest.manifest_digest
+        source_adapter.save_multi_source_manifest(
+            manifest, sub_td / "ok_rooted.json", allowed_root=td_path
+        )
+        loaded_td_rooted = source_adapter.load_multi_source_manifest(
+            sub_td / "ok_rooted.json", allowed_root=td_path
+        )
+        assert loaded_td_rooted.manifest_digest == manifest.manifest_digest
+
+
+def test_source_manifest_recovery_propagates_link_hardlink_and_escape_errors(
+    tmp_path: Path,
+) -> None:
+    media_dir = tmp_path / "media"
+    media_dir.mkdir()
+    p1 = media_dir / "one.mp4"
+    p1.write_bytes(b"one-bytes")
+    b1 = source_adapter.inventory_source(
+        p1,
+        tmp_path / "inv1",
+        _policy(("rev_1",)),
+        occurrence_id="occ_1",
+        revision_id="rev_1",
+        selected_stream_index=0,
+        now="2026-01-01T00:00:00Z",
+    )
+    m_v1 = source_adapter.build_multi_source_manifest((b1,))
+    real_sm = tmp_path / "inv1" / "source_manifest.json"
+
+    # Symlinked source_manifest.json must propagate SOURCE_MANIFEST_SYMLINK_REFUSED (even on 1-entry v1).
+    sym_sm = tmp_path / "sym_source_manifest.json"
+    sym_sm.symlink_to(real_sm)
+    with pytest.raises(ValueError, match="SOURCE_MANIFEST_SYMLINK_REFUSED"):
+        source_adapter.resolve_manifest_occurrence_ids(
+            m_v1, source_manifest_paths=(sym_sm,)
+        )
+
+    # Hardlinked source_manifest.json must propagate SOURCE_MANIFEST_HARDLINK_REFUSED.
+    hl_sm = tmp_path / "hl_source_manifest.json"
+    os.link(real_sm, hl_sm)
+    try:
+        with pytest.raises(ValueError, match="SOURCE_MANIFEST_HARDLINK_REFUSED"):
+            source_adapter.resolve_manifest_occurrence_ids(
+                m_v1, source_manifest_paths=(hl_sm,)
+            )
+    finally:
+        hl_sm.unlink()
+
+    # Escaped source_manifest.json must propagate SOURCE_MANIFEST_PATH_ESCAPE.
+    allowed_inv = tmp_path / "allowed_inv"
+    allowed_inv.mkdir()
+    with pytest.raises(ValueError, match="SOURCE_MANIFEST_PATH_ESCAPE"):
+        source_adapter.resolve_manifest_occurrence_ids(
+            m_v1, source_manifest_paths=(real_sm,), allowed_root=allowed_inv
+        )
+
+    # Also propagate through retrieve_multi_source on a single-occurrence v1 manifest.
+    rt = _runtime()
+    spec = model_space.build_generation_spec(rt.semantic_space)
+
+    class _SingleEngine:
+        def build_generation_spec(self, space):
+            return spec
+
+        def index_source(self, *args, **kwargs):
+            raise AssertionError
+
+        def query(self, *args, **kwargs):
+            raise AssertionError
+
+        def query_multi_locations(self, index_root, live_spec, texts, text_embedder, *, top_k):
+            hit = LocatedSearchHit(
+                query="red", rank=1, score=0.9, row_id=0,
+                source_path=str(p1), registered_locations=(str(p1),),
+                source_sha256=b1.source_sha256, pts=10, timebase_num=1, timebase_den=25,
+                timestamp_human="00:00:00.400", thumbnail_path=None, thumbnail_status="MISSING",
+                stream_index=0,
+            )
+            return {t: (hit,) for t in texts}
+
+    with pytest.raises(ValueError, match="SOURCE_MANIFEST_SYMLINK_REFUSED"):
+        multi_source_retrieval.retrieve_multi_source(
+            tmp_path / "no_idx",
+            m_v1,
+            "red",
+            runtime=rt,
+            semantic_space=rt.semantic_space,
+            engine=_SingleEngine(),
+            top_k=1,
+            allow_verified_multi_occurrence_attribution=True,
+            source_manifest_paths=(sym_sm,),
+        )

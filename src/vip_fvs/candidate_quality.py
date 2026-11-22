@@ -561,7 +561,7 @@ def compare_query_formulations(
         raise ValueError("NO_QUERIES")
 
     entries: list[QueryFormulationEntry] = []
-    sets_by_query: dict[str, set[tuple[str, int, int, int]]] = {}
+    sets_by_query: dict[str, set[tuple[str, Fraction]]] = {}
     all_cands: list[MultiSourceRetrievalCandidate] = []
     for q in queries:
         cands = tuple(results_by_query[q])
@@ -581,12 +581,7 @@ def compare_query_formulations(
             )
         )
         sets_by_query[q] = {
-            (
-                _occurrence_key(c),
-                c.source_sample_pts,
-                c.source_timebase_num,
-                c.source_timebase_den,
-            )
+            (_occurrence_key(c), _exact_pts_fraction(c))
             for c in cands
         }
 

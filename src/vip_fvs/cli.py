@@ -857,10 +857,18 @@ def _fake_profile_runtime(profile_path: str) -> Any:
     """Load a closed profile descriptor and build its model-free fake seam."""
     from persistent_local_index.embedding import build_fake_profile_runtime
     from persistent_local_index.model_profile import ModelProfile
+    from .source_adapter import _read_regular_file_bytes
 
+    profile_file = Path(profile_path)
+    _validate_cli_input_file_nofollow(profile_file, "MODEL_PROFILE")
     try:
-        payload = json.loads(Path(profile_path).read_text(encoding="utf-8"))
-    except (OSError, ValueError) as exc:
+        raw = _read_regular_file_bytes(profile_file, code_prefix="MODEL_PROFILE")
+        payload = json.loads(raw.decode("utf-8"))
+    except ValueError as exc:
+        if str(exc).startswith("MODEL_PROFILE_"):
+            raise
+        raise ValueError("MODEL_PROFILE_JSON_UNREADABLE") from exc
+    except (OSError, UnicodeDecodeError) as exc:
         raise ValueError("MODEL_PROFILE_JSON_UNREADABLE") from exc
     if not isinstance(payload, dict):
         raise ValueError("MODEL_PROFILE_JSON_NOT_OBJECT")

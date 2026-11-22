@@ -255,3 +255,98 @@ def test_end_to_end_verified_multi_occurrence_attribution_cli_and_python(tmp_pat
     # Verify source bytes remained immutable.
     for name, path in (("amber", amber), ("amber_copy", amber_copy), ("azure", azure)):
         assert hashlib.sha256(path.read_bytes()).hexdigest() == before_digests[name]
+
+
+def test_cli_index_multi_refuses_symlinked_index_root_and_pre_read_profile_links(
+    tmp_path: Path,
+) -> None:
+    amber, _, _, _ = _generate_synthetic_fixture(tmp_path)
+    now = datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
+    pol = PolicyDecision(
+        policy_decision_id="pol_amber_only",
+        revision_scope=("synthetic_amber",),
+        purpose="DISCOVER",
+        sensitivity_consent="SYNTHETIC",
+        allowed_artifact_types=("source_manifest", "discovery_authorization"),
+        provider_model_boundary="local_only",
+        retention_class="SOURCE_REFERENCE",
+        expires_at="2099-01-01T00:00:00Z",
+        revocation_ref=None,
+        egress_manifest_digest="a" * 64,
+        decision="ALLOW",
+        effective_at_use=True,
+    )
+    binding = source_adapter.inventory_source(
+        amber,
+        tmp_path / "inventory" / "synthetic_amber",
+        pol,
+        occurrence_id="occ_amber",
+        revision_id="synthetic_amber",
+        content_id="cnt_amber",
+        selected_stream_index=0,
+        now=now,
+    )
+    manifest = source_adapter.build_multi_source_manifest(
+        (binding,), schema_version=MULTI_SOURCE_MANIFEST_V1_1_SCHEMA
+    )
+    manifest_path = tmp_path / "manifest_v1_1.json"
+    source_adapter.save_multi_source_manifest(
+        manifest, manifest_path, authorized_output_root=tmp_path
+    )
+    profile_path = tmp_path / "profile.json"
+    profile_path.write_text(
+        json.dumps(_synthetic_profile(), sort_keys=True, separators=(",", ":")),
+        encoding="utf-8",
+    )
+    adm_dir = tmp_path / "adm"
+    adm_dir.mkdir()
+    ap, bp = _synthetic_admission(manifest.entries[0], adm_dir)
+
+    # 1. CLI index-multi with symlinked index_root must fail BEFORE writing any generation files.
+    idx_target = tmp_path / "idx_target"
+    idx_target.mkdir()
+    idx_sym = tmp_path / "idx_sym"
+    idx_sym.symlink_to(idx_target)
+    sym_idx_cli = _run_cli([
+        "index-multi",
+        "--manifest", str(manifest_path),
+        "--index-root", str(idx_sym),
+        "--fake-embedder",
+        "--model-profile-json", str(profile_path),
+        "--synthetic-attestation", str(ap),
+        "--synthetic-binding", str(bp),
+    ])
+    assert sym_idx_cli.returncode != 0
+    assert json.loads(sym_idx_cli.stdout)["error"] == "MULTI_SOURCE_INDEX_BINDING_INVALID"
+    assert list(idx_target.rglob("*")) == []
+
+    # 2. _fake_profile_runtime & CLI query-multi validate model_profile_json BEFORE reading bytes.
+    from vip_fvs.cli import _fake_profile_runtime
+
+    malformed_target = tmp_path / "not_json.txt"
+    malformed_target.write_text("{not-valid-json", encoding="utf-8")
+    sym_malformed = tmp_path / "sym_malformed_profile.json"
+    sym_malformed.symlink_to(malformed_target)
+    with pytest.raises(ValueError, match="MODEL_PROFILE_SYMLINK_REFUSED"):
+        _fake_profile_runtime(str(sym_malformed))
+
+    hl_profile = tmp_path / "hl_profile.json"
+    os.link(profile_path, hl_profile)
+    try:
+        with pytest.raises(ValueError, match="MODEL_PROFILE_HARDLINK_REFUSED"):
+            _fake_profile_runtime(str(hl_profile))
+    finally:
+        hl_profile.unlink()
+
+    sym_cli_profile = _run_cli([
+        "query-multi",
+        "--manifest", str(manifest_path),
+        "--index-root", str(idx_target),
+        "--query", "synthetic clip",
+        "--top-k", "5",
+        "--fake-embedder",
+        "--model-profile-json", str(sym_malformed),
+        "--attribute-verified-occurrences",
+    ])
+    assert sym_cli_profile.returncode != 0
+    assert json.loads(sym_cli_profile.stdout)["error"] == "MODEL_PROFILE_SYMLINK_REFUSED"

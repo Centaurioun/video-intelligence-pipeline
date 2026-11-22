@@ -118,6 +118,64 @@ def _stat_identity(info: os.stat_result) -> tuple[int, int, int, int, int]:
     )
 
 
+def _macos_system_root_parts(abs_path: Path) -> tuple[str, ...]:
+    """Normalize only verified root-owned macOS /var, /tmp, /etc aliases."""
+    parts = abs_path.parts
+    if len(parts) >= 2 and parts[0] == os.sep and parts[1] in {"var", "tmp", "etc"}:
+        alias = Path(os.sep, parts[1])
+        try:
+            info = alias.lstat()
+            if (
+                stat.S_ISLNK(info.st_mode)
+                and info.st_uid == 0
+                and os.readlink(alias) == f"private/{parts[1]}"
+                and Path(os.sep, "private", parts[1]).is_dir()
+            ):
+                return (os.sep, "private", parts[1], *parts[2:])
+        except OSError:
+            pass
+    return parts
+
+
+def _walk_dir_parts_nofollow(
+    start_fd: int, parts: tuple[str, ...], *, code_prefix: str
+) -> int:
+    fd = start_fd
+    try:
+        for idx, part in enumerate(parts):
+            try:
+                info = os.lstat(part, dir_fd=fd)
+            except OSError as exc:
+                raise ValueError(f"{code_prefix}_PARENT_UNREADABLE") from exc
+            if stat.S_ISLNK(info.st_mode):
+                err_code = (
+                    f"{code_prefix}_PARENT_SYMLINK_REFUSED"
+                    if idx == len(parts) - 1
+                    else f"{code_prefix}_SYMLINK_REFUSED"
+                )
+                raise ValueError(err_code)
+            if not stat.S_ISDIR(info.st_mode):
+                raise ValueError(f"{code_prefix}_PARENT_NOT_DIRECTORY")
+            try:
+                child = os.open(
+                    part,
+                    os.O_RDONLY | _O_DIRECTORY | _O_NOFOLLOW | _O_CLOEXEC,
+                    dir_fd=fd,
+                )
+            except OSError as exc:
+                if exc.errno in {errno.ELOOP, getattr(errno, "EMLINK", errno.ELOOP)}:
+                    raise ValueError(f"{code_prefix}_SYMLINK_REFUSED") from exc
+                if exc.errno == errno.ENOTDIR:
+                    raise ValueError(f"{code_prefix}_PARENT_NOT_DIRECTORY") from exc
+                raise ValueError(f"{code_prefix}_PARENT_UNREADABLE") from exc
+            os.close(fd)
+            fd = child
+    except BaseException:
+        os.close(fd)
+        raise
+    return fd
+
+
 def _open_parent_dir_nofollow(
     path: Path, *, allowed_root: str | Path | None = None, code_prefix: str = "PATH"
 ) -> tuple[int, str, Path]:
@@ -127,6 +185,8 @@ def _open_parent_dir_nofollow(
     target = Path(raw_text)
     if target.name in {"", ".", ".."}:
         raise ValueError(f"{code_prefix}_FILENAME_INVALID")
+    if ".." in target.parts:
+        raise ValueError(f"{code_prefix}_PATH_ESCAPE")
 
     if allowed_root is not None:
         root_text = os.fspath(allowed_root)
@@ -144,56 +204,52 @@ def _open_parent_dir_nofollow(
         resolved_root = root_path.resolve(strict=True)
 
         if not target.is_absolute():
-            if ".." in target.parts:
-                raise ValueError(f"{code_prefix}_PATH_ESCAPE")
-            candidate = resolved_root / target
+            rel_parts = target.parent.parts
         else:
-            if ".." in target.parts:
+            target_parent = Path(os.path.normpath(target.parent))
+            root_abs = Path(os.path.normpath(os.path.abspath(root_path)))
+            root_macos_norm = Path(*_macos_system_root_parts(root_abs))
+            target_macos_norm = Path(*_macos_system_root_parts(target_parent))
+            rel_parts = None
+            for cand_parent, cand_root in (
+                (target_parent, root_abs),
+                (target_parent, resolved_root),
+                (target_macos_norm, resolved_root),
+                (target_macos_norm, root_macos_norm),
+            ):
+                try:
+                    rel_parts = cand_parent.relative_to(cand_root).parts
+                    break
+                except ValueError:
+                    continue
+            if rel_parts is None:
                 raise ValueError(f"{code_prefix}_PATH_ESCAPE")
-            candidate = target
+
+        start_fd = os.open(
+            os.fspath(resolved_root),
+            os.O_RDONLY | _O_DIRECTORY | _O_NOFOLLOW | _O_CLOEXEC,
+        )
+        fd = _walk_dir_parts_nofollow(start_fd, rel_parts, code_prefix=code_prefix)
         try:
-            parent_lstat = candidate.parent.lstat()
-        except OSError as exc:
-            raise ValueError(f"{code_prefix}_PARENT_UNREADABLE") from exc
-        if stat.S_ISLNK(parent_lstat.st_mode):
-            raise ValueError(f"{code_prefix}_PARENT_SYMLINK_REFUSED")
-        if not stat.S_ISDIR(parent_lstat.st_mode):
-            raise ValueError(f"{code_prefix}_PARENT_NOT_DIRECTORY")
-        resolved_parent = candidate.parent.resolve(strict=True)
-        if resolved_parent != resolved_root and resolved_root not in resolved_parent.parents:
-            raise ValueError(f"{code_prefix}_PATH_ESCAPE")
-        rel_parts = resolved_parent.relative_to(resolved_root).parts
-        fd = os.open(os.fspath(resolved_root), os.O_RDONLY | _O_DIRECTORY | _O_CLOEXEC)
-        try:
-            for part in rel_parts:
-                info = os.lstat(part, dir_fd=fd)
-                if stat.S_ISLNK(info.st_mode):
-                    raise ValueError(f"{code_prefix}_SYMLINK_REFUSED")
-                child = os.open(
-                    part,
-                    os.O_RDONLY | _O_DIRECTORY | _O_NOFOLLOW | _O_CLOEXEC,
-                    dir_fd=fd,
-                )
-                os.close(fd)
-                fd = child
+            resolved_parent = resolved_root.joinpath(*rel_parts).resolve(strict=True)
+            if resolved_parent != resolved_root and resolved_root not in resolved_parent.parents:
+                raise ValueError(f"{code_prefix}_PATH_ESCAPE")
         except BaseException:
             os.close(fd)
             raise
-        return fd, candidate.name, resolved_parent / candidate.name
+        return fd, target.name, resolved_parent / target.name
 
-    try:
-        parent_lstat = target.parent.lstat()
-    except OSError as exc:
-        raise ValueError(f"{code_prefix}_PARENT_UNREADABLE") from exc
-    if stat.S_ISLNK(parent_lstat.st_mode):
-        raise ValueError(f"{code_prefix}_PARENT_SYMLINK_REFUSED")
-    if not stat.S_ISDIR(parent_lstat.st_mode):
-        raise ValueError(f"{code_prefix}_PARENT_NOT_DIRECTORY")
-    resolved_parent = target.parent.resolve(strict=True)
-    fd = os.open(
-        os.fspath(resolved_parent),
-        os.O_RDONLY | _O_DIRECTORY | _O_NOFOLLOW | _O_CLOEXEC,
+    abs_parent = Path(
+        os.path.normpath((Path.cwd() / target.parent) if not target.is_absolute() else target.parent)
     )
+    parts = _macos_system_root_parts(abs_parent)
+    start_fd = os.open(os.sep, os.O_RDONLY | _O_DIRECTORY | _O_NOFOLLOW | _O_CLOEXEC)
+    fd = _walk_dir_parts_nofollow(start_fd, parts[1:], code_prefix=code_prefix)
+    try:
+        resolved_parent = abs_parent.resolve(strict=True)
+    except BaseException:
+        os.close(fd)
+        raise
     return fd, target.name, resolved_parent / target.name
 
 
@@ -206,23 +262,23 @@ def _read_regular_file_bytes(
     code_prefix: str = "FILE",
 ) -> bytes:
     target = Path(os.fspath(path))
-    try:
-        linfo = target.lstat()
-    except FileNotFoundError as exc:
-        if missing_error is not None:
-            raise ValueError(missing_error) from exc
-        raise
-    if stat.S_ISLNK(linfo.st_mode):
-        raise ValueError(f"{code_prefix}_SYMLINK_REFUSED")
-    if not stat.S_ISREG(linfo.st_mode):
-        raise ValueError(f"{code_prefix}_NOT_REGULAR_FILE")
-    if linfo.st_nlink != 1:
-        raise ValueError(f"{code_prefix}_HARDLINK_REFUSED")
-
     parent_fd, leaf_name, _ = _open_parent_dir_nofollow(
         target, allowed_root=allowed_root, code_prefix=code_prefix
     )
     try:
+        try:
+            linfo = os.lstat(leaf_name, dir_fd=parent_fd)
+        except FileNotFoundError as exc:
+            if missing_error is not None:
+                raise ValueError(missing_error) from exc
+            raise
+        if stat.S_ISLNK(linfo.st_mode):
+            raise ValueError(f"{code_prefix}_SYMLINK_REFUSED")
+        if not stat.S_ISREG(linfo.st_mode):
+            raise ValueError(f"{code_prefix}_NOT_REGULAR_FILE")
+        if linfo.st_nlink != 1:
+            raise ValueError(f"{code_prefix}_HARDLINK_REFUSED")
+
         try:
             fd = os.open(leaf_name, os.O_RDONLY | _O_NOFOLLOW | _O_CLOEXEC, dir_fd=parent_fd)
         except OSError as exc:
@@ -942,16 +998,19 @@ def recover_occurrence_id_from_source_manifest(
     has_inventory_binding = False
     auth_path = sm_path.parent / "discovery_authorizations.jsonl"
     try:
-        auth_exists = auth_path.lstat() is not None
+        auth_raw = _read_regular_file_bytes(
+            auth_path,
+            allowed_root=allowed_root,
+            code_prefix="DISCOVERY_AUTH",
+        )
+        auth_exists = True
     except FileNotFoundError:
+        auth_raw = b""
         auth_exists = False
+    except (OSError, ValueError) as exc:
+        raise ValueError(OCCURRENCE_IDENTITY_UNPROVEN_IN_V1_MANIFEST) from exc
     if auth_exists:
         try:
-            auth_raw = _read_regular_file_bytes(
-                auth_path,
-                allowed_root=allowed_root,
-                code_prefix="DISCOVERY_AUTH",
-            )
             for line in auth_raw.decode("utf-8").splitlines():
                 if not line.strip():
                     continue
@@ -963,7 +1022,7 @@ def recover_occurrence_id_from_source_manifest(
                 if not isinstance(auth_row, dict):
                     raise ValueError(OCCURRENCE_IDENTITY_UNPROVEN_IN_V1_MANIFEST)
                 discovery_records.append(auth_row)
-        except (OSError, UnicodeDecodeError, json.JSONDecodeError, ValueError) as exc:
+        except (UnicodeDecodeError, json.JSONDecodeError, ValueError) as exc:
             raise ValueError(OCCURRENCE_IDENTITY_UNPROVEN_IN_V1_MANIFEST) from exc
         if not _verify_inventory_records_and_digest(
             doc["records"],
@@ -1009,7 +1068,25 @@ def _entry_matches_source_manifest(
             object_pairs_hook=_reject_duplicate_keys,
             parse_constant=_reject_non_finite_constant,
         )
-    except (OSError, UnicodeDecodeError, json.JSONDecodeError, ValueError):
+    except ValueError as exc:
+        msg = str(exc)
+        if msg.startswith(("SOURCE_MANIFEST_", "MANIFEST_")) and any(
+            token in msg
+            for token in (
+                "SYMLINK",
+                "HARDLINK",
+                "ESCAPE",
+                "NOT_REGULAR_FILE",
+                "NOT_DIRECTORY",
+                "NUL_REFUSED",
+                "FILENAME_INVALID",
+                "IDENTITY_CHANGED",
+                "MUTATED_DURING_READ",
+            )
+        ):
+            raise
+        return False
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError):
         return False
     if not isinstance(doc, dict) or not isinstance(doc.get("records"), list):
         return False

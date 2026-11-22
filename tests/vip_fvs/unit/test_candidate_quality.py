@@ -160,3 +160,16 @@ def test_query_formulation_comparison_and_tie_breaks() -> None:
 
     with pytest.raises(ValueError, match="NO_QUERIES"):
         candidate_quality.compare_query_formulations({})
+
+
+def test_compare_query_formulations_normalizes_cross_timebase_instants() -> None:
+    # 10 @ 1/25 == 20 @ 1/50 == 2/5 seconds for the same occurrence.
+    c_25 = _cand(query="q1", rank=1, score=0.9, occurrence_id="occ_a", pts=10, tb_num=1, tb_den=25, row_id=1)
+    c_50 = _cand(query="q2", rank=1, score=0.8, occurrence_id="occ_a", pts=20, tb_num=1, tb_den=50, row_id=2)
+    c_other = _cand(query="q2", rank=2, score=0.7, occurrence_id="occ_a", pts=21, tb_num=1, tb_den=50, row_id=3)
+
+    same_cmp = candidate_quality.compare_query_formulations({"q1": (c_25,), "q2": (c_50,)})
+    assert same_cmp.pairwise_jaccard["q1|q2"] == pytest.approx(1.0)
+
+    partial_cmp = candidate_quality.compare_query_formulations({"q1": (c_25,), "q2": (c_50, c_other)})
+    assert partial_cmp.pairwise_jaccard["q1|q2"] == pytest.approx(0.5)

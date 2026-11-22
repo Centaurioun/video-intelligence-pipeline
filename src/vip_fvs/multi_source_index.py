@@ -23,6 +23,7 @@ from .source_adapter import (
     _MULTI_SOURCE_SCHEMA,
     _MULTI_SOURCE_SCHEMA_V1_1,
     _canonical_manifest_bytes,
+    _macos_system_root_parts,
     _manifest_body,
     _read_regular_file_bytes,
     _stream_source_sha256_nofollow,
@@ -60,6 +61,94 @@ SourceUseAuthorizer = Callable[[SourceManifestEntry], bool]
 
 _MANIFEST_BINDING = ".vip_fvs_multi_source_binding.json"
 _MANIFEST_BINDING_SCHEMA = "vip_fvs.multi_source_index_binding.v1"
+_O_NOFOLLOW = getattr(os, "O_NOFOLLOW", 0)
+_O_DIRECTORY = getattr(os, "O_DIRECTORY", 0)
+_O_CLOEXEC = getattr(os, "O_CLOEXEC", 0)
+
+
+def _assert_optional_regular_nofollow(path: Path) -> None:
+    try:
+        info = path.lstat()
+    except FileNotFoundError:
+        return
+    except OSError as exc:
+        raise ValueError("MULTI_SOURCE_INDEX_BINDING_INVALID") from exc
+    if stat.S_ISLNK(info.st_mode) or not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
+        raise ValueError("MULTI_SOURCE_INDEX_BINDING_INVALID")
+
+
+def _assert_optional_dir_nofollow(path: Path) -> None:
+    try:
+        info = path.lstat()
+    except FileNotFoundError:
+        return
+    except OSError as exc:
+        raise ValueError("MULTI_SOURCE_INDEX_BINDING_INVALID") from exc
+    if stat.S_ISLNK(info.st_mode) or not stat.S_ISDIR(info.st_mode):
+        raise ValueError("MULTI_SOURCE_INDEX_BINDING_INVALID")
+
+
+def _validate_index_root_nofollow(index_root: str | Path) -> None:
+    raw_text = os.fspath(index_root)
+    if "\x00" in raw_text:
+        raise ValueError("MULTI_SOURCE_INDEX_BINDING_INVALID")
+    root = Path(raw_text)
+    if ".." in root.parts or root.name in {"", ".", ".."}:
+        raise ValueError("MULTI_SOURCE_INDEX_BINDING_INVALID")
+    abs_root = Path(os.path.normpath((Path.cwd() / root) if not root.is_absolute() else root))
+    parts = _macos_system_root_parts(abs_root)
+    fd = os.open(os.sep, os.O_RDONLY | _O_DIRECTORY | _O_NOFOLLOW | _O_CLOEXEC)
+    try:
+        for part in parts[1:]:
+            try:
+                info = os.lstat(part, dir_fd=fd)
+            except FileNotFoundError:
+                break
+            except OSError as exc:
+                raise ValueError("MULTI_SOURCE_INDEX_BINDING_INVALID") from exc
+            if stat.S_ISLNK(info.st_mode) or not stat.S_ISDIR(info.st_mode):
+                raise ValueError("MULTI_SOURCE_INDEX_BINDING_INVALID")
+            try:
+                child = os.open(
+                    part,
+                    os.O_RDONLY | _O_DIRECTORY | _O_NOFOLLOW | _O_CLOEXEC,
+                    dir_fd=fd,
+                )
+            except OSError as exc:
+                raise ValueError("MULTI_SOURCE_INDEX_BINDING_INVALID") from exc
+            os.close(fd)
+            fd = child
+    finally:
+        os.close(fd)
+
+    _assert_optional_dir_nofollow(root)
+    _assert_optional_regular_nofollow(root / _MANIFEST_BINDING)
+    generations_dir = root / "generations"
+    _assert_optional_dir_nofollow(generations_dir)
+    _assert_optional_regular_nofollow(generations_dir / ".creation.lock")
+
+
+def _validate_generation_tree_nofollow(index_root: str | Path, generation_id: str) -> None:
+    _validate_index_root_nofollow(index_root)
+    root = Path(index_root)
+    gen_root = root / "generations" / generation_id
+    _assert_optional_dir_nofollow(gen_root)
+    try:
+        gen_info = gen_root.lstat()
+    except FileNotFoundError:
+        return
+    if stat.S_ISDIR(gen_info.st_mode):
+        for name in (
+            "manifest.json",
+            "index.sqlite",
+            "index.sqlite-wal",
+            "index.sqlite-shm",
+            "vectors.f32",
+            "writer.lock",
+        ):
+            _assert_optional_regular_nofollow(gen_root / name)
+        for dirname in ("thumbs", "staging"):
+            _assert_optional_dir_nofollow(gen_root / dirname)
 
 
 def _manifest_binding(manifest: MultiSourceManifest, generation_id: str | None = None,
@@ -131,6 +220,7 @@ def _check_manifest_binding(index_root: str | Path, manifest: MultiSourceManifes
 
 
 def _persist_manifest_binding(index_root: str | Path, binding: dict[str, str]) -> None:
+    _validate_index_root_nofollow(index_root)
     root = Path(index_root)
     try:
         info = root.lstat()
@@ -336,6 +426,7 @@ def index_multi_source_manifest(
     ):
         raise ValueError("engine must provide generation and single-source indexing")
     _manifest_binding(manifest)
+    _validate_index_root_nofollow(index_root)
 
     opted_in = synthetic_attestations is not None or synthetic_authorizations is not None
     if opted_in:
@@ -359,6 +450,7 @@ def index_multi_source_manifest(
         raise ValueError("ENGINE_GENERATION_ID_MISSING")
     if not isinstance(space_id, str) or not space_id:
         raise ValueError("ENGINE_SPACE_ID_MISSING")
+    _validate_generation_tree_nofollow(index_root, generation_id)
 
     results: list[MultiSourceEntryResult] = []
     for entry in manifest.entries:
