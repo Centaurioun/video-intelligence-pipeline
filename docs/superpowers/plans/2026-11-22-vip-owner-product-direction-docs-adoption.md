@@ -1,5 +1,7 @@
 # VIP Owner Product Direction Documentation Adoption — Implementation Plan
 
+> **2026-11-22 execution closeout (docs-only):** All 20 plan checklist items were exercised and checked against the exact proposed PR #307 and GitHub file contents. `main@8fc4569b95ed4cde7e30111176806c9722531c4a` was the verified base; the PR has only the eight expected Markdown paths. New links and frozen-file blob identity checks passed. This marks the **documentation preparation and draft PR deliverable**, not runtime tests, model/media acceptance or merge completion. The Owner separately requested an adversarial review and conditional merge after this plan was written; no merge is implied by these checked boxes. The original scope/authority text below is preserved as historical planning context.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans or subagent-driven-development for scoped execution. Steps use checkbox syntax for traceable review. This is a **docs-only** plan; it grants no feature implementation or media/model/cloud operations.
 
 **Goal:** Reconcile the living project documents with the Owner-approved long-term outcome (multi-source human-editable Reels proposals) and prospective 5+5 AI-assisted evaluation design, without altering historical or frozen evaluation evidence.
@@ -32,42 +34,42 @@
 ### Task 1 — Preserve approved design
 **Files:** Create `docs/superpowers/specs/2026-11-22-vip-editorial-product-goal-and-ai-evaluation-design.md`.
 
-- [ ] Copy the full Owner-reviewed source into the repository without silently deleting its history.
-- [ ] Add an adoption header distinguishing Owner's docs-only approval from implementation authorization.
-- [ ] Verify the source is non-public-sensitive and contains the 5+5, random audit, 177, Reels, and PTS safeguards.
+- [x] Copy the full Owner-reviewed source into the repository without silently deleting its history.
+- [x] Add an adoption header distinguishing Owner's docs-only approval from implementation authorization.
+- [x] Verify the source is non-public-sensitive and contains the 5+5, random audit, 177, Reels, and PTS safeguards.
 
 ### Task 2 — Record prospective authority
 **Files:** Create `docs/decisions/ADR-0004-owner-reels-outcome-and-ai-assisted-review.md`.
 
-- [ ] Record accepted product direction, 5+5 review goal, alternatives, rejected automatic human-gold substitution, and reconsideration triggers.
-- [ ] Preserve old ADRs, D02/D24/D25 historical decisions and frozen Gate contracts.
-- [ ] Verify status grammar: product direction approved; evaluator implementation, NLE, cloud/media operations pending.
+- [x] Record accepted product direction, 5+5 review goal, alternatives, rejected automatic human-gold substitution, and reconsideration triggers.
+- [x] Preserve old ADRs, D02/D24/D25 historical decisions and frozen Gate contracts.
+- [x] Verify status grammar: product direction approved; evaluator implementation, NLE, cloud/media operations pending.
 
 ### Task 3 — Align product surface without product claims
 **Files:** Modify `PRODUCT.md` and minimally `docs/project/00_PROJECT_CHARTER.md`.
 
-- [ ] State user-requested natural-language, multi-source, editable Reels proposals as the long-term outcome, not a built feature.
-- [ ] Keep edit proposals distinct from actual human-accepted Gate-3 plans and authorized exports.
-- [ ] Retain present retrieval / evidence and non-production UX constraints, and mark preview/interface as proposed.
-- [ ] Check no unsupported NLE compatibility or real 400h coverage claim.
+- [x] State user-requested natural-language, multi-source, editable Reels proposals as the long-term outcome, not a built feature.
+- [x] Keep edit proposals distinct from actual human-accepted Gate-3 plans and authorized exports.
+- [x] Retain present retrieval / evidence and non-production UX constraints, and mark preview/interface as proposed.
+- [x] Check no unsupported NLE compatibility or real 400h coverage claim.
 
 ### Task 4 — Reconcile living handoff and indexes
 **Files:** Modify `docs/project/01_CURRENT_STATE_AND_HANDOFF.md`, `docs/project/02_ORCHESTRATION_DESIGN_AND_NEXT_PLAN.md`, `docs/INDEX.md`.
 
-- [ ] Add concise dated overlay preserving full historical sections.
-- [ ] Record 14 prior PR merges as **reported, independently verify count if reasserted**, and PR #305 as open at observed time.
-- [ ] Keep original 177-label status and synthetic-only versus authentic evidence distinct.
-- [ ] Show Gate 0–3 dependencies, future implementation scopes and links to approved spec and ADR.
-- [ ] Correct stale 'CURRENT' entrypoints without rewriting historic freeze.
+- [x] Add concise dated overlay preserving full historical sections.
+- [x] Record 14 prior PR merges as **reported, independently verify count if reasserted**, and PR #305 as open at observed time.
+- [x] Keep original 177-label status and synthetic-only versus authentic evidence distinct.
+- [x] Show Gate 0–3 dependencies, future implementation scopes and links to approved spec and ADR.
+- [x] Correct stale 'CURRENT' entrypoints without rewriting historic freeze.
 
 ### Task 5 — Verify and open draft PR
 **Files:** No additional changes except necessary docs-only repairs.
 
-- [ ] Verify branch descends from the pinned `main` SHA and compare exact changed-file list (docs/Markdown only).
-- [ ] Re-fetch files and verify expected text, valid internal Markdown links, owner decision and status semantics.
-- [ ] Verify no source/test changes, no secrets/absolute private paths, no modifications to frozen study.
-- [ ] Open **draft PR** against `main`, include verification limitations and links; report URL and head SHA.
-- [ ] Preserve branch and never merge without separate Owner instruction.
+- [x] Verify branch descends from the pinned `main` SHA and compare exact changed-file list (docs/Markdown only).
+- [x] Re-fetch files and verify expected text, valid internal Markdown links, owner decision and status semantics.
+- [x] Verify no source/test changes, no secrets/absolute private paths, no modifications to frozen study.
+- [x] Open **draft PR** against `main`, include verification limitations and links; report URL and head SHA.
+- [x] Preserve branch and never merge without separate Owner instruction.
 
 ## Completion evidence
 
