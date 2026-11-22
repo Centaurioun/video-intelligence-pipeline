@@ -1086,3 +1086,460 @@ def test_editable_timeline_interchange_and_otio_metadata_verification(tmp_path: 
     tampered_meta = {"vip_fvs": {**vip_meta, "active_source_start_pts": 999999}}
     with pytest.raises(ValueError, match=rc.OTIO_PROVENANCE_METADATA_TAMPERED):
         rc.verify_otio_clip_vip_fvs_metadata(tampered_meta)
+
+
+# ---------------------------------------------------------------------------
+# 7. Iteration 2 Remediation Regression Tests (Fail-Closed & Defensive Guards)
+# ---------------------------------------------------------------------------
+
+
+def test_interchange_and_placement_from_record_fail_closed(tmp_path: Path) -> None:
+    clip = _make_measured_clip(
+        tmp_path,
+        name="from_rec_clip",
+        media_timescale=25,
+        sample_deltas=(25, 25, 25, 25),
+        core_span=(25, 50),
+        handle_span=(0, 75),
+    )
+    placement = rc.ProposalClipPlacement.from_measured_clip(
+        clip,
+        placement_id="pl_fr_0",
+        track="V1",
+        order_index=0,
+        timeline_start_ticks=0,
+        timeline_timebase_num=1,
+        timeline_timebase_den=25,
+    )
+    variant = rc.ReelsProposalVariant(
+        variant_id="var_fr_0",
+        variant_index=0,
+        strategy_name="opener",
+        target_duration_seconds=Rational(1, 1),
+        actual_duration=Rational(1, 1),
+        timeline_domain_id="tl_fr_0",
+        timeline_timebase_num=1,
+        timeline_timebase_den=25,
+        placements=(placement,),
+        seed=7,
+        diversity_metadata={"tags": ["a"]},
+        pinned_clip_digests=(clip.clip_digest,),
+        distinct_occurrence_count=1,
+    )
+    proposal_set = rc.ReelsProposalSet(
+        proposal_set_id="pset_fr_0",
+        query="test",
+        seed=7,
+        requested_variant_count=1,
+        status="PROPOSAL",
+        variants=(variant,),
+        pinned_input_clip_digests=(clip.clip_digest,),
+    )
+    interchange = rc.EditableTimelineInterchange.from_variant(
+        variant,
+        interchange_id="ic_fr_0",
+        proposal_set_digest=proposal_set.digest(),
+    )
+
+    # EditableTimelineInterchange.from_record fail-closed checks
+    base_ic_rec = interchange.to_record()
+    stripped_ic = dict(base_ic_rec)
+    del stripped_ic["interchange_digest"]
+    stripped_ic["variant_id"] = "TAMPERED_VARIANT_ID"
+    with pytest.raises(rc.ReelsContractError):
+        rc.EditableTimelineInterchange.from_record(stripped_ic)
+
+    for bad_digest in (None, "", "0" * 64, "not-hex"):
+        bad_ic = dict(base_ic_rec)
+        bad_ic["interchange_digest"] = bad_digest
+        with pytest.raises(rc.ReelsContractError):
+            rc.EditableTimelineInterchange.from_record(bad_ic)
+
+    for required_key in (
+        "binding_eligible",
+        "export_eligible",
+        "external_nle_import",
+        "evidence_class",
+        "schema_version",
+        "otio_schema_mode",
+        "otio_library_verification",
+    ):
+        missing_ic = dict(base_ic_rec)
+        del missing_ic[required_key]
+        with pytest.raises(rc.ReelsContractError):
+            rc.EditableTimelineInterchange.from_record(missing_ic)
+
+    extra_ic = dict(base_ic_rec)
+    extra_ic["extra_junk"] = "ignored"
+    with pytest.raises(rc.ReelsContractError):
+        rc.EditableTimelineInterchange.from_record(extra_ic)
+
+    # ProposalClipPlacement.from_record fail-closed checks
+    base_pl_rec = placement.to_record()
+    assert rc.ProposalClipPlacement.from_record(base_pl_rec) == placement
+    for required_key in (
+        "playback_speed",
+        "transition",
+        "endpoint_semantics",
+        "evidence_class",
+        "binding_eligible",
+        "export_eligible",
+        "schema_version",
+    ):
+        missing_pl = dict(base_pl_rec)
+        del missing_pl[required_key]
+        with pytest.raises(rc.ReelsContractError):
+            rc.ProposalClipPlacement.from_record(missing_pl)
+
+    extra_pl = dict(base_pl_rec)
+    extra_pl["extra_junk"] = 123
+    with pytest.raises(rc.ReelsContractError):
+        rc.ProposalClipPlacement.from_record(extra_pl)
+
+    # Roundtrip & fail-closed checks for MeasuredClipWithHandles, ReelsProposalVariant, ReelsProposalSet
+    clip_rec = clip.to_record()
+    assert rc.MeasuredClipWithHandles.from_record(clip_rec) == clip
+    for bad_digest in (None, "", "f" * 64):
+        bad_clip_rec = dict(clip_rec)
+        bad_clip_rec["clip_digest"] = bad_digest
+        with pytest.raises(rc.ReelsContractError):
+            rc.MeasuredClipWithHandles.from_record(bad_clip_rec)
+    missing_clip_rec = dict(clip_rec)
+    del missing_clip_rec["binding_eligible"]
+    with pytest.raises(rc.ReelsContractError):
+        rc.MeasuredClipWithHandles.from_record(missing_clip_rec)
+
+    var_rec = variant.to_record()
+    assert rc.ReelsProposalVariant.from_record(var_rec) == variant
+    for bad_digest in (None, "", "f" * 64):
+        bad_var_rec = dict(var_rec)
+        bad_var_rec["variant_digest"] = bad_digest
+        with pytest.raises(rc.ReelsContractError):
+            rc.ReelsProposalVariant.from_record(bad_var_rec)
+    extra_var_rec = dict(var_rec)
+    extra_var_rec["unexpected"] = True
+    with pytest.raises(rc.ReelsContractError):
+        rc.ReelsProposalVariant.from_record(extra_var_rec)
+
+    pset_rec = proposal_set.to_record()
+    assert rc.ReelsProposalSet.from_record(pset_rec) == proposal_set
+    for bad_digest in (None, "", "f" * 64):
+        bad_pset_rec = dict(pset_rec)
+        bad_pset_rec["proposal_set_digest"] = bad_digest
+        with pytest.raises(rc.ReelsContractError):
+            rc.ReelsProposalSet.from_record(bad_pset_rec)
+    missing_pset_rec = dict(pset_rec)
+    del missing_pset_rec["export_eligible"]
+    with pytest.raises(rc.ReelsContractError):
+        rc.ReelsProposalSet.from_record(missing_pset_rec)
+
+    # Also test int target_duration_seconds and INSUFFICIENT_DIVERSITY ReelsProposalSet roundtrip
+    variant_int_dur = rc.ReelsProposalVariant(
+        variant_id="var_fr_int",
+        variant_index=0,
+        strategy_name="opener_int",
+        target_duration_seconds=1,
+        actual_duration=Rational(1, 1),
+        timeline_domain_id="tl_fr_int",
+        timeline_timebase_num=1,
+        timeline_timebase_den=25,
+        placements=(placement,),
+        seed=7,
+        diversity_metadata={},
+        pinned_clip_digests=(clip.clip_digest,),
+        distinct_occurrence_count=1,
+    )
+    assert rc.ReelsProposalVariant.from_record(variant_int_dur.to_record()) == variant_int_dur
+    refused_set = rc.ReelsProposalSet(
+        proposal_set_id="pset_fr_insuff",
+        query="test",
+        seed=7,
+        requested_variant_count=5,
+        status="INSUFFICIENT_DIVERSITY",
+        variants=(),
+        refusal_reason=rc.INSUFFICIENT_DIVERSITY,
+        pinned_input_clip_digests=(clip.clip_digest,),
+    )
+    assert rc.ReelsProposalSet.from_record(refused_set.to_record()) == refused_set
+
+
+def test_proposal_variant_structural_signature_canonical_ordering(tmp_path: Path) -> None:
+    clip_a = _make_measured_clip(
+        tmp_path,
+        name="ord_a",
+        media_timescale=25,
+        sample_deltas=(25, 25, 25),
+        core_span=(0, 25),
+        handle_span=(0, 50),
+    )
+    clip_b = _make_measured_clip(
+        tmp_path,
+        name="ord_b",
+        media_timescale=25,
+        sample_deltas=(25, 25, 25),
+        core_span=(25, 50),
+        handle_span=(0, 50),
+    )
+    p1 = rc.ProposalClipPlacement.from_measured_clip(
+        clip_a,
+        placement_id="pl_ord_1",
+        track="V1",
+        order_index=0,
+        timeline_start_ticks=0,
+        timeline_timebase_num=1,
+        timeline_timebase_den=25,
+    )
+    p2 = rc.ProposalClipPlacement.from_measured_clip(
+        clip_b,
+        placement_id="pl_ord_2",
+        track="V1",
+        order_index=1,
+        timeline_start_ticks=25,
+        timeline_timebase_num=1,
+        timeline_timebase_den=25,
+    )
+    v1 = rc.ReelsProposalVariant(
+        variant_id="v_ord_1",
+        variant_index=0,
+        strategy_name="first",
+        target_duration_seconds=2,
+        actual_duration=Rational(2, 1),
+        timeline_domain_id="tl_ord",
+        timeline_timebase_num=1,
+        timeline_timebase_den=25,
+        placements=(p1, p2),
+        seed=1,
+        diversity_metadata={"order": "p1,p2"},
+        pinned_clip_digests=(clip_a.clip_digest, clip_b.clip_digest),
+        distinct_occurrence_count=2,
+    )
+    v2_reordered = rc.ReelsProposalVariant(
+        variant_id="v_ord_2",
+        variant_index=1,
+        strategy_name="second_reordered_tuple",
+        target_duration_seconds=2,
+        actual_duration=Rational(2, 1),
+        timeline_domain_id="tl_ord",
+        timeline_timebase_num=1,
+        timeline_timebase_den=25,
+        placements=(p2, p1),
+        seed=1,
+        diversity_metadata={"order": "p2,p1"},
+        pinned_clip_digests=(clip_a.clip_digest, clip_b.clip_digest),
+        distinct_occurrence_count=2,
+    )
+    assert v1.structural_signature() == v2_reordered.structural_signature()
+    with pytest.raises(rc.ReelsContractError, match=rc.INSUFFICIENT_DIVERSITY):
+        rc.ReelsProposalSet(
+            proposal_set_id="pset_reordered_clone",
+            query="test",
+            seed=1,
+            requested_variant_count=2,
+            status="PROPOSAL",
+            variants=(v1, v2_reordered),
+            pinned_input_clip_digests=(clip_a.clip_digest, clip_b.clip_digest),
+        )
+
+
+def test_synthetic_edit_plan_bridge_cross_checks_all_source_fields(tmp_path: Path) -> None:
+    clip = _make_measured_clip(
+        tmp_path,
+        name="bridge_chk",
+        media_timescale=25,
+        sample_deltas=(25, 25, 25, 25),  # 0, 25, 50, 75
+        core_span=(25, 50),
+        handle_span=(0, 75),
+    )
+    valid_p = rc.ProposalClipPlacement.from_measured_clip(
+        clip,
+        placement_id="pl_bridge_0",
+        track="V1",
+        order_index=0,
+        timeline_start_ticks=0,
+        timeline_timebase_num=1,
+        timeline_timebase_den=25,
+    )
+    decision = EditorialDecision(
+        decision_id="dec_bridge_0",
+        principal_kind="SYNTHETIC_HUMAN",
+        principal_ref="fixture:editor",
+        decided_on_refinement=clip.core_refinement["refinement_id"],
+        decided_on_revision=1,
+        decision_class="ACCEPT",
+        rationale="test",
+        fixture_scope="SYNTHETIC_FIXTURE",
+    )
+
+    def _build_with_tampered_placement(overrides: dict[str, object], *, r_tl: int = 25) -> None:
+        rec = valid_p.to_record()
+        rec.update(overrides)
+        bad_p = rc.ProposalClipPlacement.from_record(rec)
+        dur = bad_p.timeline_duration_rational()
+        bad_var = rc.ReelsProposalVariant(
+            variant_id="var_bad_bridge",
+            variant_index=0,
+            strategy_name="bad",
+            target_duration_seconds=1,
+            actual_duration=Rational(dur.numerator, dur.denominator),
+            timeline_domain_id="tl_bad_bridge",
+            timeline_timebase_num=1,
+            timeline_timebase_den=r_tl,
+            placements=(bad_p,),
+            seed=1,
+            diversity_metadata={},
+            pinned_clip_digests=(clip.clip_digest,),
+            distinct_occurrence_count=1,
+        )
+        rc.build_synthetic_edit_plan_from_variant(
+            bad_var,
+            measured_clips=(clip,),
+            decisions={clip.core_refinement["refinement_id"]: decision},
+            plan_id="plan_bad_bridge",
+            plan_revision=1,
+        )
+
+    with pytest.raises(rc.ReelsContractError):
+        _build_with_tampered_placement({"source_path": "/synthetic/other_path.mp4"})
+    with pytest.raises(rc.ReelsContractError):
+        _build_with_tampered_placement(
+            {"source_timebase_num": 2, "timeline_end_ticks": 50}
+        )
+    with pytest.raises(rc.ReelsContractError):
+        _build_with_tampered_placement(
+            {"source_timebase_den": 100, "timeline_timebase_den": 100, "timeline_end_ticks": 25},
+            r_tl=100,
+        )
+    with pytest.raises(rc.ReelsContractError):
+        _build_with_tampered_placement({"source_core_start_pts": 10})
+    with pytest.raises(rc.ReelsContractError):
+        _build_with_tampered_placement({"source_core_end_pts": 60})
+    with pytest.raises(rc.ReelsContractError):
+        _build_with_tampered_placement({"source_handle_start_pts": 5})
+    with pytest.raises(rc.ReelsContractError):
+        _build_with_tampered_placement({"source_handle_end_pts": 70})
+
+
+def test_measured_clip_tail_derivation_must_match_handle_uncertainty(tmp_path: Path) -> None:
+    tail = _make_measured_clip(
+        tmp_path,
+        name="tail_deriv_chk",
+        media_timescale=1000,
+        sample_deltas=(40, 40, 40, 40),
+        core_span=(40, 160),
+        handle_span=(0, 160),
+        end_is_stream_tail=True,
+    )
+    with pytest.raises(rc.ReelsContractError):
+        rc.MeasuredClipWithHandles(
+            clip_id="bad_tail_deriv",
+            occurrence_binding=tail.occurrence_binding,
+            core_refinement=tail.core_refinement_dict(),
+            handle_refinement=tail.handle_refinement_dict(),
+            end_is_stream_tail=True,
+            end_boundary_evidence="DERIVED_STREAM_TAIL",
+            interval_end_state="DERIVED_NOT_OBSERVED",
+            last_frame_extent_state="UNCERTAIN",
+            tail_derivation="WRONG_FABRICATED_DERIVATION",
+            tail_handle_clipped_reason=None,
+            uncertainty=tuple(tail.handle_refinement_dict()["uncertainty"]),
+        )
+
+
+def test_occurrence_stream_binding_from_candidate_strict_validation() -> None:
+    base_cand = {
+        "occurrence_id": "occ_strict_1",
+        "revision_id": "rev_strict_1",
+        "content_id": "content_strict_1",
+        "source_path": "/synthetic/strict.mp4",
+        "source_sha256": "a" * 64,
+        "row_id": 0,
+        "generation_id": "gen_1",
+        "space_id": "space_1",
+        "occurrence_identity_state": "VERIFIED",
+    }
+    with pytest.raises((TypeError, rc.ReelsContractError)):
+        rc.OccurrenceStreamBinding.from_candidate(
+            {**base_cand, "selected_stream_index": True},
+            manifest_digest="b" * 64,
+            inventory_digest="c" * 64,
+        )
+    with pytest.raises((TypeError, rc.ReelsContractError)):
+        rc.OccurrenceStreamBinding.from_candidate(
+            {**base_cand, "selected_stream_index": False},
+            manifest_digest="b" * 64,
+            inventory_digest="c" * 64,
+        )
+    with pytest.raises(rc.ReelsContractError):
+        rc.OccurrenceStreamBinding.from_candidate(
+            {**base_cand, "selected_stream_index": -1},
+            manifest_digest="b" * 64,
+            inventory_digest="c" * 64,
+        )
+    with pytest.raises(TypeError):
+        rc.OccurrenceStreamBinding.from_candidate(
+            {**base_cand, "selected_stream_index": 1.0},
+            manifest_digest="b" * 64,
+            inventory_digest="c" * 64,
+        )
+    with pytest.raises(rc.ReelsContractError):
+        rc.OccurrenceStreamBinding.from_candidate(
+            {**base_cand, "selected_stream_index": 0},
+            manifest_digest="b" * 64,
+            inventory_digest="c" * 64,
+            occurrence_identity_state="",  # type: ignore[arg-type]
+        )
+
+
+def test_defensive_hardening_huge_int_overflow_metadata_and_nul_byte(tmp_path: Path) -> None:
+    # 1. Huge integer (> 10**308) must never raise OverflowError
+    assert rc.check_float64_exact_rational(10**400, 1, Fraction(10**400, 1)) is False
+    assert rc.check_float64_exact_rational(1, 10**400, Fraction(1, 10**400)) is False
+    with pytest.raises(rc.ReelsContractError, match=rc.OTIO_FLOAT64_CAPACITY_EXCEEDED):
+        rc.otio_rational_time_components(10**400, 1, 1, strict=True)
+    val_inf, rate_inf, exact_inf = rc.otio_rational_time_components(10**400, 1, 1, strict=False)
+    assert exact_inf is False
+    assert math.isinf(val_inf) and val_inf > 0
+    assert rate_inf == 1.0
+    val_ninf, _, exact_ninf = rc.otio_rational_time_components(-(10**400), 1, 1, strict=False)
+    assert exact_ninf is False
+    assert math.isinf(val_ninf) and val_ninf < 0
+
+    # 2. OTIO metadata non-JSON and zero-duration guards
+    clip = _make_measured_clip(
+        tmp_path,
+        name="otio_hardening",
+        media_timescale=25,
+        sample_deltas=(25, 25, 25),
+        core_span=(0, 25),
+        handle_span=(0, 50),
+    )
+    placement = rc.ProposalClipPlacement.from_measured_clip(
+        clip,
+        placement_id="pl_otio_h",
+        track="V1",
+        order_index=0,
+        timeline_start_ticks=0,
+        timeline_timebase_num=1,
+        timeline_timebase_den=25,
+    )
+    vip_meta = rc.build_otio_clip_vip_fvs_metadata(placement, otio_float64_exact=True)
+    non_json_meta = {"vip_fvs": {**vip_meta, "extra": {1, 2}}}
+    with pytest.raises(rc.ReelsContractError, match=rc.OTIO_PROVENANCE_METADATA_TAMPERED):
+        rc.verify_otio_clip_vip_fvs_metadata(non_json_meta)
+    nan_meta = {"vip_fvs": {**vip_meta, "extra": float("nan")}}
+    with pytest.raises(rc.ReelsContractError, match=rc.OTIO_PROVENANCE_METADATA_TAMPERED):
+        rc.verify_otio_clip_vip_fvs_metadata(nan_meta)
+
+    zero_dur_payload = dict(vip_meta)
+    zero_dur_payload["active_source_end_pts"] = zero_dur_payload["active_source_start_pts"]
+    zero_dur_payload["timeline_end_ticks"] = zero_dur_payload["timeline_start_ticks"]
+    zero_dur_payload["provenance_digest"] = rc.compute_vip_fvs_metadata_digest(zero_dur_payload)
+    with pytest.raises(rc.ReelsContractError, match=rc.OTIO_PROVENANCE_METADATA_TAMPERED):
+        rc.verify_otio_clip_vip_fvs_metadata({"vip_fvs": zero_dur_payload})
+
+    # 3. NUL byte in ProposalClipPlacement.source_path must fail
+    bad_pl_rec = placement.to_record()
+    bad_pl_rec["source_path"] = "/synthetic/bad\x00path.mp4"
+    with pytest.raises(rc.ReelsContractError):
+        rc.ProposalClipPlacement.from_record(bad_pl_rec)
+

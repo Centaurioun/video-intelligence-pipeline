@@ -166,8 +166,17 @@ def _require_exact_int(value: Any, name: str, *, minimum: int | None = None) -> 
 def _require_sha256(value: Any, name: str) -> str:
     if not isinstance(value, str):
         raise ReelsContractError(f"{name} must be a lowercase 64-hex SHA-256 digest")
-    validate_digest(value)
+    try:
+        validate_digest(value)
+    except ValueError as exc:
+        raise ReelsContractError(f"{name} must be a lowercase 64-hex SHA-256 digest: {exc}") from exc
     return value
+
+
+def _require_record_digest(value: Any, name: str) -> str:
+    if not isinstance(value, str) or not value:
+        raise ReelsContractError(f"{name} must be a non-empty 64-hex SHA-256 string")
+    return _require_sha256(value, name)
 
 
 def _is_64_hex(value: str) -> bool:
@@ -364,15 +373,15 @@ def check_float64_exact_rational(
         return False
     if not isinstance(expected, Fraction):
         return False
+    if isinstance(value, int) and abs(value) > MAX_FLOAT64_EXACT_INT:
+        return False
+    if isinstance(rate, int) and (rate <= 0 or rate > MAX_FLOAT64_EXACT_INT):
+        return False
     val_f = float(value)
     rate_f = float(rate)
     if not math.isfinite(val_f) or not math.isfinite(rate_f) or rate_f <= 0.0:
         return False
     if not val_f.is_integer() or not rate_f.is_integer():
-        return False
-    if isinstance(value, int) and abs(value) > MAX_FLOAT64_EXACT_INT:
-        return False
-    if isinstance(rate, int) and rate > MAX_FLOAT64_EXACT_INT:
         return False
     if abs(val_f) > MAX_FLOAT64_EXACT_INT or rate_f > MAX_FLOAT64_EXACT_INT:
         return False
@@ -402,9 +411,22 @@ def otio_rational_time_components(
     scaled_value = t * num
     expected = Fraction(scaled_value, den)
     within_capacity = abs(scaled_value) <= MAX_FLOAT64_EXACT_INT and den <= MAX_FLOAT64_EXACT_INT
+    if not within_capacity:
+        if strict:
+            raise ReelsContractError(OTIO_FLOAT64_CAPACITY_EXCEEDED)
+        try:
+            value_f = float(scaled_value)
+        except OverflowError:
+            value_f = math.inf if scaled_value >= 0 else -math.inf
+        try:
+            rate_f = float(den)
+        except OverflowError:
+            rate_f = math.inf
+        return value_f, rate_f, False
+
     value_f = float(scaled_value)
     rate_f = float(den)
-    exact = within_capacity and check_float64_exact_rational(value_f, rate_f, expected)
+    exact = check_float64_exact_rational(value_f, rate_f, expected)
 
     if not exact and strict:
         raise ReelsContractError(OTIO_FLOAT64_CAPACITY_EXCEEDED)
@@ -603,7 +625,11 @@ class OccurrenceStreamBinding:
         space_id = _get(candidate, "space_id")
 
         resolved_occ_id = occurrence_id if occurrence_id is not None else _get(candidate, "occurrence_id")
-        resolved_occ_state = occurrence_identity_state or _get(candidate, "occurrence_identity_state")
+        resolved_occ_state = (
+            occurrence_identity_state
+            if occurrence_identity_state is not None
+            else _get(candidate, "occurrence_identity_state")
+        )
         if resolved_occ_state is None:
             resolved_occ_state = (
                 "VERIFIED" if resolved_occ_id is not None else "NOT_RECORDED_IN_V1_MANIFEST"
@@ -612,12 +638,14 @@ class OccurrenceStreamBinding:
         raw_stream = _get(candidate, "selected_stream_index")
         raw_stream_state = _get(candidate, "stream_attribution_state")
         if raw_stream_state is None:
-            if not isinstance(raw_stream, bool) and isinstance(raw_stream, int) and raw_stream >= 0:
-                resolved_stream_idx: int | None = raw_stream
-                resolved_stream_state: Literal["VERIFIED", "UNESTABLISHED"] = "VERIFIED"
+            if raw_stream is None:
+                resolved_stream_idx: int | None = None
+                resolved_stream_state: Literal["VERIFIED", "UNESTABLISHED"] = "UNESTABLISHED"
             else:
-                resolved_stream_idx = None
-                resolved_stream_state = "UNESTABLISHED"
+                resolved_stream_idx = _require_exact_int(
+                    raw_stream, "selected_stream_index", minimum=0
+                )
+                resolved_stream_state = "VERIFIED"
         else:
             resolved_stream_idx = raw_stream
             resolved_stream_state = raw_stream_state
@@ -674,6 +702,25 @@ def _extract_time_base(ref_dict: Mapping[str, Any], label: str) -> tuple[int, in
     num = _require_exact_int(tb.get("num"), f"{label}.time_base.num", minimum=1)
     den = _require_exact_int(tb.get("den"), f"{label}.time_base.den", minimum=1)
     return num, den
+
+
+_MEASURED_CLIP_WITH_HANDLES_FIELDS = (
+    "schema_version",
+    "clip_id",
+    "occurrence_binding",
+    "core_refinement",
+    "handle_refinement",
+    "end_is_stream_tail",
+    "end_boundary_evidence",
+    "interval_end_state",
+    "last_frame_extent_state",
+    "tail_derivation",
+    "tail_handle_clipped_reason",
+    "uncertainty",
+    "evidence_class",
+    "binding_eligible",
+    "clip_digest",
+)
 
 
 @dataclass(frozen=True)
@@ -801,6 +848,26 @@ class MeasuredClipWithHandles:
                 raise ReelsContractError(
                     "stream tail uncertainty must record interval_end=DERIVED_NOT_OBSERVED and last_frame_extent=UNCERTAIN"
                 )
+            interval_end_entries = [
+                item
+                for item in thawed_uncertainty
+                if isinstance(item, Mapping)
+                and item.get("boundary") == "interval_end"
+                and item.get("state") == "DERIVED_NOT_OBSERVED"
+            ]
+            if len(interval_end_entries) != 1:
+                raise ReelsContractError(
+                    "stream tail uncertainty must contain a unique interval_end DERIVED_NOT_OBSERVED entry"
+                )
+            expected_derivation = interval_end_entries[0].get("derivation")
+            _require_non_empty_str(
+                expected_derivation,
+                "handle_refinement.uncertainty[interval_end].derivation",
+            )
+            if self.tail_derivation != expected_derivation:
+                raise ReelsContractError(
+                    f"tail_derivation ({self.tail_derivation!r}) must match handle_refinement uncertainty derivation ({expected_derivation!r})"
+                )
         else:
             if self.end_boundary_evidence != "OBSERVED_NEXT_FRAME_PTS":
                 raise ReelsContractError(
@@ -887,10 +954,74 @@ class MeasuredClipWithHandles:
     def digest(self) -> str:
         return self.clip_digest
 
+    @classmethod
+    def from_record(cls, record: Mapping[str, Any]) -> MeasuredClipWithHandles:
+        if not isinstance(record, Mapping):
+            raise TypeError("MeasuredClipWithHandles record must be a Mapping")
+        if set(record.keys()) != set(_MEASURED_CLIP_WITH_HANDLES_FIELDS):
+            raise ReelsContractError("MeasuredClipWithHandles record keys mismatch")
+        clip_digest = _require_record_digest(record["clip_digest"], "clip_digest")
+        uncertainty_raw = record["uncertainty"]
+        if not isinstance(uncertainty_raw, (list, tuple)):
+            raise TypeError("uncertainty must be a sequence of mappings")
+        return cls(
+            clip_id=record["clip_id"],
+            occurrence_binding=OccurrenceStreamBinding.from_record(record["occurrence_binding"]),
+            core_refinement=record["core_refinement"],
+            handle_refinement=record["handle_refinement"],
+            end_is_stream_tail=record["end_is_stream_tail"],
+            end_boundary_evidence=record["end_boundary_evidence"],
+            interval_end_state=record["interval_end_state"],
+            last_frame_extent_state=record["last_frame_extent_state"],
+            tail_derivation=record["tail_derivation"],
+            tail_handle_clipped_reason=record["tail_handle_clipped_reason"],
+            uncertainty=tuple(uncertainty_raw),
+            evidence_class=record["evidence_class"],
+            binding_eligible=record["binding_eligible"],
+            schema_version=record["schema_version"],
+            clip_digest=clip_digest,
+        )
+
 
 # ---------------------------------------------------------------------------
 # Contract 3: ProposalClipPlacement, ReelsProposalVariant, ReelsProposalSet
 # ---------------------------------------------------------------------------
+
+
+_PROPOSAL_CLIP_PLACEMENT_FIELDS = (
+    "schema_version",
+    "placement_id",
+    "clip_id",
+    "occurrence_id",
+    "revision_id",
+    "source_path",
+    "source_sha256",
+    "selected_stream_index",
+    "core_refinement_id",
+    "core_evidence_digest",
+    "handle_refinement_id",
+    "handle_evidence_digest",
+    "source_timebase_num",
+    "source_timebase_den",
+    "source_core_start_pts",
+    "source_core_end_pts",
+    "source_handle_start_pts",
+    "source_handle_end_pts",
+    "active_source_start_pts",
+    "active_source_end_pts",
+    "track",
+    "order_index",
+    "timeline_start_ticks",
+    "timeline_end_ticks",
+    "timeline_timebase_num",
+    "timeline_timebase_den",
+    "playback_speed",
+    "transition",
+    "endpoint_semantics",
+    "evidence_class",
+    "binding_eligible",
+    "export_eligible",
+)
 
 
 @dataclass(frozen=True)
@@ -944,6 +1075,8 @@ class ProposalClipPlacement:
             "track",
         ):
             _require_non_empty_str(getattr(self, name), name)
+        if "\x00" in self.source_path:
+            raise ReelsContractError("source_path must not contain NUL bytes")
 
         if _is_64_hex(self.occurrence_id) or _is_64_hex(self.revision_id):
             raise ReelsContractError("occurrence_id and revision_id must not be 64-hex digests")
@@ -1059,6 +1192,8 @@ class ProposalClipPlacement:
     def from_record(cls, record: Mapping[str, Any]) -> ProposalClipPlacement:
         if not isinstance(record, Mapping):
             raise TypeError("ProposalClipPlacement record must be a Mapping")
+        if set(record.keys()) != set(_PROPOSAL_CLIP_PLACEMENT_FIELDS):
+            raise ReelsContractError("ProposalClipPlacement record keys mismatch")
         return cls(
             placement_id=record["placement_id"],
             clip_id=record["clip_id"],
@@ -1085,13 +1220,13 @@ class ProposalClipPlacement:
             timeline_end_ticks=record["timeline_end_ticks"],
             timeline_timebase_num=record["timeline_timebase_num"],
             timeline_timebase_den=record["timeline_timebase_den"],
-            playback_speed=record.get("playback_speed", "1.0"),
-            transition=record.get("transition", "HARD_CUT"),
-            endpoint_semantics=record.get("endpoint_semantics", "half_open"),
-            evidence_class=record.get("evidence_class", "EDITORIAL_INFERENCE"),
-            binding_eligible=record.get("binding_eligible", False),
-            export_eligible=record.get("export_eligible", False),
-            schema_version=record.get("schema_version", PROPOSAL_CLIP_PLACEMENT_SCHEMA),
+            playback_speed=record["playback_speed"],
+            transition=record["transition"],
+            endpoint_semantics=record["endpoint_semantics"],
+            evidence_class=record["evidence_class"],
+            binding_eligible=record["binding_eligible"],
+            export_eligible=record["export_eligible"],
+            schema_version=record["schema_version"],
         )
 
     @classmethod
@@ -1193,6 +1328,38 @@ def _validate_positive_target_duration(value: int | Rational) -> int | Rational:
             raise ReelsContractError("target_duration_seconds must be positive")
         return value
     raise TypeError("target_duration_seconds must be int or gate3.rational.Rational")
+
+
+def _rational_from_record(value: Any, name: str) -> Rational:
+    if not isinstance(value, Mapping) or set(value.keys()) != {"numerator", "denominator"}:
+        raise ReelsContractError(f"{name} must be a Rational mapping with numerator/denominator")
+    num = _require_exact_int(value["numerator"], f"{name}.numerator")
+    den = _require_exact_int(value["denominator"], f"{name}.denominator", minimum=1)
+    return Rational(num, den)
+
+
+_REELS_PROPOSAL_VARIANT_FIELDS = (
+    "schema_version",
+    "variant_id",
+    "variant_index",
+    "strategy_name",
+    "target_duration_seconds",
+    "actual_duration",
+    "timeline_domain_id",
+    "timeline_timebase_num",
+    "timeline_timebase_den",
+    "placements",
+    "seed",
+    "diversity_metadata",
+    "pinned_clip_digests",
+    "distinct_occurrence_count",
+    "proposal_status",
+    "evidence_class",
+    "binding_eligible",
+    "export_eligible",
+    "human_approval_required",
+    "variant_digest",
+)
 
 
 @dataclass(frozen=True)
@@ -1315,6 +1482,17 @@ class ReelsProposalVariant:
 
     def structural_signature(self) -> tuple[tuple[Any, ...], ...]:
         """Material cut signature used to reject label-only variant clones."""
+        ordered = sorted(
+            self.placements,
+            key=lambda p: (
+                p.track,
+                p.timeline_start_ticks,
+                p.order_index,
+                p.timeline_end_ticks,
+                p.occurrence_id,
+                p.core_refinement_id,
+            ),
+        )
         return tuple(
             (
                 p.occurrence_id,
@@ -1326,7 +1504,7 @@ class ReelsProposalVariant:
                 p.timeline_start_ticks,
                 p.timeline_end_ticks,
             )
-            for p in self.placements
+            for p in ordered
         )
 
     def _digest_payload(self) -> dict[str, Any]:
@@ -1359,6 +1537,69 @@ class ReelsProposalVariant:
 
     def digest(self) -> str:
         return self.variant_digest
+
+    @classmethod
+    def from_record(cls, record: Mapping[str, Any]) -> ReelsProposalVariant:
+        if not isinstance(record, Mapping):
+            raise TypeError("ReelsProposalVariant record must be a Mapping")
+        if set(record.keys()) != set(_REELS_PROPOSAL_VARIANT_FIELDS):
+            raise ReelsContractError("ReelsProposalVariant record keys mismatch")
+        variant_digest = _require_record_digest(record["variant_digest"], "variant_digest")
+        placements_raw = record["placements"]
+        if not isinstance(placements_raw, (list, tuple)):
+            raise TypeError("placements must be a sequence")
+        pinned_raw = record["pinned_clip_digests"]
+        if not isinstance(pinned_raw, (list, tuple)):
+            raise TypeError("pinned_clip_digests must be a sequence")
+        raw_target = record["target_duration_seconds"]
+        if isinstance(raw_target, bool):
+            raise TypeError("target_duration_seconds must not be bool")
+        if isinstance(raw_target, int):
+            target_dur: int | Rational = raw_target
+        elif isinstance(raw_target, Mapping):
+            target_dur = _rational_from_record(raw_target, "target_duration_seconds")
+        else:
+            raise ReelsContractError("target_duration_seconds must be int or Rational mapping")
+        actual_dur = _rational_from_record(record["actual_duration"], "actual_duration")
+        return cls(
+            variant_id=record["variant_id"],
+            variant_index=record["variant_index"],
+            strategy_name=record["strategy_name"],
+            target_duration_seconds=target_dur,
+            actual_duration=actual_dur,
+            timeline_domain_id=record["timeline_domain_id"],
+            timeline_timebase_num=record["timeline_timebase_num"],
+            timeline_timebase_den=record["timeline_timebase_den"],
+            placements=tuple(ProposalClipPlacement.from_record(p) for p in placements_raw),
+            seed=record["seed"],
+            diversity_metadata=record["diversity_metadata"],
+            pinned_clip_digests=tuple(pinned_raw),
+            distinct_occurrence_count=record["distinct_occurrence_count"],
+            proposal_status=record["proposal_status"],
+            evidence_class=record["evidence_class"],
+            binding_eligible=record["binding_eligible"],
+            export_eligible=record["export_eligible"],
+            human_approval_required=record["human_approval_required"],
+            schema_version=record["schema_version"],
+            variant_digest=variant_digest,
+        )
+
+
+_REELS_PROPOSAL_SET_FIELDS = (
+    "schema_version",
+    "proposal_set_id",
+    "query",
+    "seed",
+    "requested_variant_count",
+    "status",
+    "variants",
+    "refusal_reason",
+    "pinned_input_clip_digests",
+    "evidence_class",
+    "binding_eligible",
+    "export_eligible",
+    "proposal_set_digest",
+)
 
 
 @dataclass(frozen=True)
@@ -1468,6 +1709,37 @@ class ReelsProposalSet:
     def digest(self) -> str:
         return self.proposal_set_digest
 
+    @classmethod
+    def from_record(cls, record: Mapping[str, Any]) -> ReelsProposalSet:
+        if not isinstance(record, Mapping):
+            raise TypeError("ReelsProposalSet record must be a Mapping")
+        if set(record.keys()) != set(_REELS_PROPOSAL_SET_FIELDS):
+            raise ReelsContractError("ReelsProposalSet record keys mismatch")
+        proposal_set_digest = _require_record_digest(
+            record["proposal_set_digest"], "proposal_set_digest"
+        )
+        variants_raw = record["variants"]
+        if not isinstance(variants_raw, (list, tuple)):
+            raise TypeError("variants must be a sequence")
+        pinned_raw = record["pinned_input_clip_digests"]
+        if not isinstance(pinned_raw, (list, tuple)):
+            raise TypeError("pinned_input_clip_digests must be a sequence")
+        return cls(
+            proposal_set_id=record["proposal_set_id"],
+            query=record["query"],
+            seed=record["seed"],
+            requested_variant_count=record["requested_variant_count"],
+            status=record["status"],
+            variants=tuple(ReelsProposalVariant.from_record(v) for v in variants_raw),
+            refusal_reason=record["refusal_reason"],
+            pinned_input_clip_digests=tuple(pinned_raw),
+            evidence_class=record["evidence_class"],
+            binding_eligible=record["binding_eligible"],
+            export_eligible=record["export_eligible"],
+            schema_version=record["schema_version"],
+            proposal_set_digest=proposal_set_digest,
+        )
+
 
 # ---------------------------------------------------------------------------
 # Gate-3 EditPlanRevision(plan_scope="SYNTHETIC_FIXTURE") Bridge
@@ -1548,11 +1820,18 @@ def build_synthetic_edit_plan_from_variant(
             clip.clip_id != placement.clip_id
             or occ_id != placement.occurrence_id
             or clip.occurrence_binding.revision_id != placement.revision_id
+            or clip.occurrence_binding.source_path != placement.source_path
             or clip.occurrence_binding.source_sha256 != placement.source_sha256
             or stream_idx != placement.selected_stream_index
             or str(clip.core_refinement["evidence_digest"]) != placement.core_evidence_digest
             or str(clip.handle_refinement["refinement_id"]) != placement.handle_refinement_id
             or str(clip.handle_refinement["evidence_digest"]) != placement.handle_evidence_digest
+            or clip.source_timebase_num != placement.source_timebase_num
+            or clip.source_timebase_den != placement.source_timebase_den
+            or clip.core_start_pts != placement.source_core_start_pts
+            or clip.core_end_pts != placement.source_core_end_pts
+            or clip.handle_start_pts != placement.source_handle_start_pts
+            or clip.handle_end_pts != placement.source_handle_end_pts
             or placement.active_source_start_pts < clip.handle_start_pts
             or placement.active_source_end_pts > clip.handle_end_pts
         ):
@@ -1736,24 +2015,35 @@ def verify_otio_clip_vip_fvs_metadata(metadata: Mapping[str, Any] | None) -> dic
         raise ReelsContractError(OTIO_PROVENANCE_METADATA_TAMPERED) from exc
 
     thawed = thaw_value(raw)
-    computed = compute_vip_fvs_metadata_digest(thawed)
+    try:
+        computed = compute_vip_fvs_metadata_digest(thawed)
+    except (TypeError, ValueError) as exc:
+        raise ReelsContractError(OTIO_PROVENANCE_METADATA_TAMPERED) from exc
     if computed != declared_digest:
         raise ReelsContractError(OTIO_PROVENANCE_METADATA_TAMPERED)
 
     try:
+        src_start = _require_exact_int(thawed["active_source_start_pts"], "active_source_start_pts")
+        src_end = _require_exact_int(thawed["active_source_end_pts"], "active_source_end_pts")
+        tl_start = _require_exact_int(
+            thawed["timeline_start_ticks"], "timeline_start_ticks", minimum=0
+        )
+        tl_end = _require_exact_int(thawed["timeline_end_ticks"], "timeline_end_ticks", minimum=1)
+        if src_end <= src_start or tl_end <= tl_start:
+            raise ReelsContractError(OTIO_PROVENANCE_METADATA_TAMPERED)
         src_dur = source_time_rational(
-            thawed["active_source_end_pts"] - thawed["active_source_start_pts"],
+            src_end - src_start,
             thawed["source_timebase_num"],
             thawed["source_timebase_den"],
         )
         tl_dur = source_time_rational(
-            thawed["timeline_end_ticks"] - thawed["timeline_start_ticks"],
+            tl_end - tl_start,
             thawed["timeline_timebase_num"],
             thawed["timeline_timebase_den"],
         )
     except (TypeError, ValueError) as exc:
         raise ReelsContractError(OTIO_PROVENANCE_METADATA_TAMPERED) from exc
-    if src_dur != tl_dur:
+    if src_dur <= 0 or tl_dur <= 0 or src_dur != tl_dur:
         raise ReelsContractError(OTIO_PROVENANCE_METADATA_TAMPERED)
     return thawed
 
@@ -1786,6 +2076,28 @@ def _placements_are_float64_exact(placements: Sequence[ProposalClipPlacement]) -
             if not ok:
                 return False
     return True
+
+
+_EDITABLE_TIMELINE_INTERCHANGE_FIELDS = (
+    "schema_version",
+    "interchange_id",
+    "timeline_domain_id",
+    "timeline_timebase_num",
+    "timeline_timebase_den",
+    "placements",
+    "variant_id",
+    "variant_digest",
+    "proposal_set_digest",
+    "synthetic_plan_digest",
+    "otio_schema_mode",
+    "otio_float64_exact",
+    "otio_library_verification",
+    "external_nle_import",
+    "evidence_class",
+    "binding_eligible",
+    "export_eligible",
+    "interchange_digest",
+)
 
 
 @dataclass(frozen=True)
@@ -1923,7 +2235,12 @@ class EditableTimelineInterchange:
     def from_record(cls, record: Mapping[str, Any]) -> EditableTimelineInterchange:
         if not isinstance(record, Mapping):
             raise TypeError("EditableTimelineInterchange record must be a Mapping")
-        placements_raw = record.get("placements")
+        if set(record.keys()) != set(_EDITABLE_TIMELINE_INTERCHANGE_FIELDS):
+            raise ReelsContractError("EditableTimelineInterchange record keys mismatch")
+        interchange_digest = _require_record_digest(
+            record["interchange_digest"], "interchange_digest"
+        )
+        placements_raw = record["placements"]
         if not isinstance(placements_raw, (list, tuple)):
             raise TypeError("placements must be a sequence")
         return cls(
@@ -1932,19 +2249,19 @@ class EditableTimelineInterchange:
             timeline_timebase_num=record["timeline_timebase_num"],
             timeline_timebase_den=record["timeline_timebase_den"],
             placements=tuple(ProposalClipPlacement.from_record(p) for p in placements_raw),
-            variant_id=record.get("variant_id"),
-            variant_digest=record.get("variant_digest"),
-            proposal_set_digest=record.get("proposal_set_digest"),
-            synthetic_plan_digest=record.get("synthetic_plan_digest"),
-            otio_schema_mode=record.get("otio_schema_mode", "EXPERIMENTAL_OTIO_LIKE"),
+            variant_id=record["variant_id"],
+            variant_digest=record["variant_digest"],
+            proposal_set_digest=record["proposal_set_digest"],
+            synthetic_plan_digest=record["synthetic_plan_digest"],
+            otio_schema_mode=record["otio_schema_mode"],
             otio_float64_exact=record["otio_float64_exact"],
-            otio_library_verification=record.get("otio_library_verification", "NOT_OBSERVED"),
-            external_nle_import=record.get("external_nle_import", "NOT_OBSERVED"),
-            evidence_class=record.get("evidence_class", "EDITORIAL_INFERENCE"),
-            binding_eligible=record.get("binding_eligible", False),
-            export_eligible=record.get("export_eligible", False),
-            schema_version=record.get("schema_version", EDITABLE_TIMELINE_INTERCHANGE_SCHEMA),
-            interchange_digest=record.get("interchange_digest", ""),
+            otio_library_verification=record["otio_library_verification"],
+            external_nle_import=record["external_nle_import"],
+            evidence_class=record["evidence_class"],
+            binding_eligible=record["binding_eligible"],
+            export_eligible=record["export_eligible"],
+            schema_version=record["schema_version"],
+            interchange_digest=interchange_digest,
         )
 
     @classmethod
