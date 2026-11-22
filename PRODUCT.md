@@ -4,6 +4,12 @@
 
 > **Status: PROPOSED DESIGN CONTEXT — NOT AN APPROVED UI SPECIFICATION.** This file describes the Video Intelligence Pipeline product mission and a potential operator-facing design surface. It neither grants development/execution authority nor supersedes the current GitHub repository's charter, canonical contracts, gate protocols, or owner decisions.
 
+## Owner-confirmed long-term product outcome — 2026-11-22
+
+> **Decision status: OWNER_APPROVED_PRODUCT_DIRECTION; IMPLEMENTATION PENDING.** The Owner's primary user job is to ask, in natural language, for several genuinely distinct **editable Reels rough-cut proposals** drawn from relevant moments across multiple source videos in a target ~400-hour dance/ballet/performing-arts archive. Drafts can deliberately exceed the target 30/45/60-second duration and retain contextual handles for manual shortening. The Owner remains the human editor and final approval/publishing authority. This replaces *retrieval-only as the ultimate product objective*, not the bounded Gate-0 diagnostic, any current scope grant, or any historical decision.
+>
+> [Approved design](docs/superpowers/specs/2026-11-22-vip-editorial-product-goal-and-ai-evaluation-design.md) · [ADR-0004](docs/decisions/ADR-0004-owner-reels-outcome-and-ai-assisted-review.md). **Neither an editable NLE import nor a 400-hour indexed archive nor 5–10 AI-produced Reels is currently claimed as achieved.**
+
 ## Platform
 
 web
@@ -21,21 +27,21 @@ web
 - **Archive custodian / authorized operator:** needs source-identity, policy, custody, retention, and immutable-media safeguards.
 - **Technical reviewer / QC operator:** needs attributable render evidence and separately observed technical, visual/editorial, and audio QC status.
 
-The **primary user, permission model, division of responsibilities, work environment, and accessibility needs have not been confirmed**. Do not infer an existing user base or validated workflow from these hypotheses. One person may occupy several roles, but that does not collapse distinct authorization or evidence requirements.
+The Owner is the **confirmed first accountable human editor / end-user** for the long-term rough-cut assistance workflow; other roles remain hypotheses, and the permission model, exact work environment, accessible interface and NLE integration are not yet selected or validated. One person may hold several roles, but distinct authorization and evidence requirements do not collapse.
 
 ## Product Purpose
 
-Help a person discover **useful review candidates** in large performing-arts archives, verify their original source and uncertainty, and eventually hand selected candidates through deterministic source-native temporal refinement to a human editorial decision and a versioned, auditable edit plan.
+Enable the Owner to **find usable moments across a large performing-arts archive and prepare multiple source-attributed, human-editable Reels draft proposals** from natural-language requests. The indispensable supporting pipeline discovers useful candidates, verifies source identity/uncertainty, refines eligible edit intervals deterministically and hands selected material to human editorial decisions and versioned, auditable plans. The end-to-end Reels draft and editor import remain a **future product target**, not a delivered feature.
 
 **Long-term intended workflow (not a statement of current completion):**
 
-Immutable source/archive → authorized deterministic inventory and provenance → useful-moment retrieval → candidate review → source-native PTS/timebase/frame refinement → measured temporal evidence → human editorial decision → versioned edit plan → separately authorized render/export → technical and editorial QC.
+Immutable source/archive → authorized deterministic inventory and provenance → useful-moment retrieval across source videos → source-context / proposal selection → source-native PTS/timebase/frame refinement → measured temporal evidence → **nonbinding, multiple editable rough-cut proposals** → human editorial inspection and decision → versioned eligible edit plan → separately authorized NLE handoff/render/export → technical and editorial QC. The proposal-to-approved-plan relationship needs a prospective Gate-3 interface decision; the sequence here is a **target user journey**, not an implemented operation or a rewrite of existing contracts.
 
-Success is **not** “AI automatically edits a video.” Success means an editor can find candidate footage, understand *why it was retrieved*, know *what is and is not proven*, and make an attributable decision without losing source identity or confusing approximate model timing with exact source timing.
+Success is **not autonomous posting or AI conferring a human editorial decision**. Future success means a human editor can request and compare several genuinely different, source-traceable, NLE-editable rough cuts, shorten/reorder/reframe them, and complete a Reel with materially less manual archive-search and assembly effort. Measure retrieval coverage, ranking quality, actual selected-clip utility, draft editability and editor time-saved separately; no performance claim is established without an authentic test.
 
 ## Positioning
 
-**An evidence-preserving editorial discovery and handoff system for performing-arts archives**, not a generic video-chat tool, autonomous reel generator, duplicate-deletion application, or all-in-one nonlinear editor.
+**A local-first performing-arts archive-to-editable-Reels assistant, built on evidence-preserving retrieval and editorial handoff** — not a generic video-chat tool, an autonomous social-media publisher, a duplicate-deletion application, or a replacement for the Owner's chosen nonlinear editor. Automated draft *proposals* are the long-term goal; AI acceptance, automatic real export and publication are not.
 
 Differentiation sought (hypothesis, not established market superiority):
 
@@ -85,10 +91,14 @@ Gate outcomes are not generic product feature flags. Reversible preparatory work
 
 ### Non-goals and prohibited assumptions
 
-- No default full-archive indexing, automatic editing, duplicate deletion, cloud upload, ASR/transcript search, motion tracking, automatic crop/reel generation, or production export.
+- No **currently authorized or demonstrated** full-archive indexing, automatic Reels proposal generation, NLE project export, real-media editing, duplicate deletion, cloud upload, ASR/transcript search, motion tracking or production export. Some of these are legitimate **future product hypotheses**, not permanent product non-goals.
 - No implied model download, provider API call, video ingestion, FFmpeg/FFprobe run, human approval, real-media experiment, or Gate promotion.
 - No assumption that a “three-arm” LAB simulation represents an authorized Gate-0 experiment; Gate-0 has a separately frozen one-semantic-arm diagnostic protocol, while broader representation comparisons belong to Gate-1.
 - No implied commitment to a web-stack framework or frontend technology simply because this design-context file has `Platform: web`.
+
+### Prospective AI-assisted relevance review — not an accepted benchmark
+
+The Owner chose a **target 5 ChatGPT sessions + 5 Gemini sessions** for repeated, blind evaluation of the same versioned image/intent/rubric pack. Compare within-family repeatability, across-family disagreement, missing/uncertain results, and editorial risk; route disagreements **and a reproducible random sample of high-consensus cases** for scarce human review. Agreement is `AI_CONSENSUS_PROVISIONAL`, **not** an accuracy probability, independent-human evidence, `HUMAN_GOLD_ACCEPTED`, or model fine-tuning. The existing 59 images × 3 intents = 177 cells remain human-PENDING under the frozen two-reviewer/adjudication protocol; historical assistant-only labels remain exploratory. The 5+5 pipeline has **not** run, and it does not authorize provider egress or real-media handling.
 
 ## Evidence on Hand
 

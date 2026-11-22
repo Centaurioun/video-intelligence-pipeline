@@ -24,6 +24,10 @@ The intended long-term workflow is:
 
 The goal is not generic video understanding. The goal is reliable useful-moment discovery and evidence-preserving editorial handoff.
 
+**Owner-confirmed ultimate product outcome (2026-11-22):** help the human editor turn natural-language requests into **multiple genuinely different, source-attributed and editable Reels rough-cut proposals** from useful moments across the target ~400-hour performing-arts archive. Candidate discovery and measured handoff are necessary enabling stages, not the final user benefit. The user may receive deliberately longer contextual drafts and manually shorten/reorder/reframe them. AI-created proposals must remain separate from a genuinely accepted human editorial decision, eligible versioned edit plan, authorized NLE/render/export and final publication.
+
+This paragraph is a **long-term product-purpose clarification**, not evidence that the archive is indexed or that multi-source reel drafts or a selected editor integration currently work. It grants no new real-media, model, cloud/egress, Gate or production authorization. The workflow and all core invariants above/below remain intact; see [Owner design](../superpowers/specs/2026-11-22-vip-editorial-product-goal-and-ai-evaluation-design.md) and [ADR-0004](../decisions/ADR-0004-owner-reels-outcome-and-ai-assisted-review.md).
+
 ---
 
 ## 2. Core Invariants

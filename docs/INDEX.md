@@ -1,6 +1,12 @@
 # Project Reading Order
 
-> **2026-11-14 — CURRENT OWNER ALPHA FEATURE FREEZE:** New/optional product features are paused until the single-real-video, offline SigLIP2 Base indexing/query alpha is accepted. Read [Owner alpha release scope](project/13_2026-11-14_OWNER_ALPHA_FEATURE_FREEZE.md) and [ordered MUST/deferred/suggested ledger](project/14_2026-11-14_ALPHA_MUST_DO_AND_BACKLOG.md) before dispatching work. This priority freeze does not override Gate/operation authorization or permit model/media operations.
+> **CURRENT AS OF 2026-11-22 — Owner-confirmed product outcome.** The long-term user job is to request **multiple human-editable Reels draft proposals from useful moments in different videos** within a local-first target ~400-hour performing-arts archive. The original retrieval/evidence pipeline remains a necessary foundation; it is not the ultimate product limit. See [PRODUCT.md](../PRODUCT.md), [Charter](project/00_PROJECT_CHARTER.md), [Owner spec](superpowers/specs/2026-11-22-vip-editorial-product-goal-and-ai-evaluation-design.md), [ADR-0004](decisions/ADR-0004-owner-reels-outcome-and-ai-assisted-review.md), and [current handoff](project/01_CURRENT_STATE_AND_HANDOFF.md). This documentation direction does **not** mean archive-scale indexing, NLE import, real-media Reels output, model/browser/cloud operations, Gate promotion or production authority is complete.
+
+> **CURRENT EVALUATION BOUNDARY.** The existing 59-frame × 3-intent = 177-cell human study remains PENDING under the [frozen relevance protocol](agent-runs/vip-retrieval-quality-01/QUERY_AND_LABEL_PROTOCOL.md), with `GOLD_ACCEPTED=false`. A prospective, user-selected **5 ChatGPT + 5 Gemini** blind-repeat protocol may collect `AI_CONSENSUS_PROVISIONAL` diagnostics and route **disagreements plus randomly selected consensus checks** to the human editor; it is not a substitute for required human-gold acceptance and has not been run.
+
+> **REPOSITORY SNAPSHOT.** The 14 product/controller PRs #291–#304 (specific set enumerated in the current handoff) are GitHub-verified merged through `main@8fc4569b95ed4cde7e30111176806c9722531c4a`. Separate handoff PR [#305](https://github.com/Centaurioun/video-intelligence-pipeline/pull/305) was still OPEN and NOT MERGED at this check. Always reverify mutable status.
+
+> **HISTORICAL 2026-11-14 OWNER ALPHA FEATURE FREEZE (scheduling superseded prospectively).** The recorded alpha-only scheduling restriction is preserved in [original scope](project/13_2026-11-14_OWNER_ALPHA_FEATURE_FREEZE.md) and [MUST/deferred/suggested ledger](project/14_2026-11-14_ALPHA_MUST_DO_AND_BACKLOG.md). The [2026-11-17 Owner successor](project/15_2026-11-17_OWNER_DEVELOPMENT_SCOPE_AND_QUALITY_PROGRAM.md), integrated via merged PR #296, removed that *scheduling-only* restriction while preserving all Gate, source, model, media, egress and production approval boundaries. Do not read the 2026-11-14 historical headline as current feature-priority authority.
 
 
 This workspace intentionally separates current project state, architecture/specification,
@@ -30,20 +36,15 @@ Every fresh repo-capable ChatGPT/Codex session should begin with:
 1. [Workspace guidance](../AGENTS.md)
 2. [Project charter](project/00_PROJECT_CHARTER.md)
 3. [Current state and handoff](project/01_CURRENT_STATE_AND_HANDOFF.md)
-4. [Fresh-session execution handoff (2026-10-03)](project/04_FRESH_SESSION_EXECUTION_HANDOFF_2026-10-03.md)
-5. [Codex execution bootstrap handoff](project/03_CODEX_EXECUTION_BOOTSTRAP_HANDOFF.md)
-6. [Orchestration design and next plan](project/02_ORCHESTRATION_DESIGN_AND_NEXT_PLAN.md)
-7. [Project state maintenance protocol](project/STATE_MAINTENANCE_PROTOCOL.md)
+4. [Orchestration design and next plan](project/02_ORCHESTRATION_DESIGN_AND_NEXT_PLAN.md)
+5. [Project state maintenance protocol](project/STATE_MAINTENANCE_PROTOCOL.md)
+6. [Current product context](../PRODUCT.md), [Owner product/AI-review specification](superpowers/specs/2026-11-22-vip-editorial-product-goal-and-ai-evaluation-design.md), and [ADR-0004](decisions/ADR-0004-owner-reels-outcome-and-ai-assisted-review.md)
+7. For legacy work explicitly requiring them: [historical execution handoff (2026-10-03)](project/04_FRESH_SESSION_EXECUTION_HANDOFF_2026-10-03.md) and [Codex bootstrap](project/03_CODEX_EXECUTION_BOOTSTRAP_HANDOFF.md)
 
 The files under `docs/project/` are the repository-level handoff surface. In particular,
 `01_CURRENT_STATE_AND_HANDOFF.md` is the concise mutable state index that should be
 updated by an independent post-run reconciliation agent after material terminal events.
-For the current context-limit transition, read
-`04_FRESH_SESSION_EXECUTION_HANDOFF_2026-10-03.md` before resuming Remaining Work
-chunks; it records the exact cumulative prompt-library state, anti-loop rules, and D6
-resume point. For the broader transition into substantive Codex implementation, also read
-`03_CODEX_EXECUTION_BOOTSTRAP_HANDOFF.md`; it contains the compact execution bootstrap
-contract and deliberately avoids replaying the full historical conversation.
+For a task resuming the historical October 2026 work, read the dated October execution/bootstrap handoffs for their specific state, prompt libraries and D6 resume points; they are **not current general bootstrap authority**. Current mutable facts must be checked against `main` and the newer Owner product/scheduling decisions.
 ChatGPT Project-uploaded files are bootstrap/orientation copies only and are not expected
 to be manually synchronized after every task.
 
