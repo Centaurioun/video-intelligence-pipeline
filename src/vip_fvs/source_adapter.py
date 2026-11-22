@@ -8,11 +8,15 @@ their native contracts.
 from __future__ import annotations
 
 from dataclasses import dataclass
+import errno
 import hashlib
 import json
+import os
 from pathlib import Path
 import re
-from typing import Any
+import secrets
+import stat
+from typing import Any, Sequence
 
 from gate0.canonical_json import canonical_bytes
 from gate0.contracts.types import ArtifactEnvelope, record_digest
@@ -27,6 +31,12 @@ from gate0.inventory import (
 from gate0.policy import PolicyDecision, PolicyDenied, resolve_policy_use_time
 from gate0.stages.inventory import inventory
 from .real_source_probe import ProbeFailure, probe_real_source
+from .reels_contracts import (
+    MULTI_SOURCE_MANIFEST_V1_1_SCHEMA,
+    MULTI_SOURCE_MANIFEST_V1_SCHEMA,
+    OCCURRENCE_IDENTITY_STATES,
+    OCCURRENCE_IDENTITY_UNPROVEN_IN_V1_MANIFEST,
+)
 
 
 @dataclass(frozen=True)
@@ -64,6 +74,240 @@ class SourceBinding:
         }
 
 
+_O_NOFOLLOW = getattr(os, "O_NOFOLLOW", 0)
+_O_DIRECTORY = getattr(os, "O_DIRECTORY", 0)
+_O_CLOEXEC = getattr(os, "O_CLOEXEC", 0)
+_DEFAULT_MAX_MANIFEST_BYTES = 64 * 1024 * 1024
+_STREAM_CHUNK_BYTES = 1024 * 1024
+
+
+def _reject_duplicate_keys(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    result: dict[str, Any] = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError("duplicate JSON object key")
+        result[key] = value
+    return result
+
+
+def _reject_non_finite_constant(token: str) -> Any:
+    raise ValueError(f"non-finite JSON constant: {token}")
+
+
+def _validate_occurrence_id(
+    value: Any, *, revision_id: str, source_sha256: str
+) -> str:
+    if not isinstance(value, str) or not value.strip() or "\x00" in value:
+        raise ValueError("occurrence_id must be a non-empty string without NUL")
+    if re.fullmatch(r"[0-9a-fA-F]{64}", value):
+        raise ValueError("occurrence_id must remain distinct from a content digest")
+    if value == revision_id:
+        raise ValueError("occurrence_id must never equal or be synthesized from revision_id")
+    if value == source_sha256:
+        raise ValueError("occurrence_id must never equal source_sha256")
+    return value
+
+
+def _stat_identity(info: os.stat_result) -> tuple[int, int, int, int, int]:
+    return (
+        info.st_dev,
+        info.st_ino,
+        info.st_size,
+        stat.S_IMODE(info.st_mode),
+        info.st_mtime_ns,
+    )
+
+
+def _open_parent_dir_nofollow(
+    path: Path, *, allowed_root: str | Path | None = None, code_prefix: str = "PATH"
+) -> tuple[int, str, Path]:
+    raw_text = os.fspath(path)
+    if "\x00" in raw_text:
+        raise ValueError(f"{code_prefix}_NUL_REFUSED")
+    target = Path(raw_text)
+    if target.name in {"", ".", ".."}:
+        raise ValueError(f"{code_prefix}_FILENAME_INVALID")
+
+    if allowed_root is not None:
+        root_text = os.fspath(allowed_root)
+        if "\x00" in root_text:
+            raise ValueError(f"{code_prefix}_ROOT_NUL_REFUSED")
+        root_path = Path(root_text)
+        try:
+            root_lstat = root_path.lstat()
+        except OSError as exc:
+            raise ValueError(f"{code_prefix}_ROOT_UNREADABLE") from exc
+        if stat.S_ISLNK(root_lstat.st_mode):
+            raise ValueError(f"{code_prefix}_ROOT_SYMLINK_REFUSED")
+        if not stat.S_ISDIR(root_lstat.st_mode):
+            raise ValueError(f"{code_prefix}_ROOT_NOT_DIRECTORY")
+        resolved_root = root_path.resolve(strict=True)
+
+        if not target.is_absolute():
+            if ".." in target.parts:
+                raise ValueError(f"{code_prefix}_PATH_ESCAPE")
+            candidate = resolved_root / target
+        else:
+            if ".." in target.parts:
+                raise ValueError(f"{code_prefix}_PATH_ESCAPE")
+            candidate = target
+        try:
+            parent_lstat = candidate.parent.lstat()
+        except OSError as exc:
+            raise ValueError(f"{code_prefix}_PARENT_UNREADABLE") from exc
+        if stat.S_ISLNK(parent_lstat.st_mode):
+            raise ValueError(f"{code_prefix}_PARENT_SYMLINK_REFUSED")
+        if not stat.S_ISDIR(parent_lstat.st_mode):
+            raise ValueError(f"{code_prefix}_PARENT_NOT_DIRECTORY")
+        resolved_parent = candidate.parent.resolve(strict=True)
+        if resolved_parent != resolved_root and resolved_root not in resolved_parent.parents:
+            raise ValueError(f"{code_prefix}_PATH_ESCAPE")
+        rel_parts = resolved_parent.relative_to(resolved_root).parts
+        fd = os.open(os.fspath(resolved_root), os.O_RDONLY | _O_DIRECTORY | _O_CLOEXEC)
+        try:
+            for part in rel_parts:
+                info = os.lstat(part, dir_fd=fd)
+                if stat.S_ISLNK(info.st_mode):
+                    raise ValueError(f"{code_prefix}_SYMLINK_REFUSED")
+                child = os.open(
+                    part,
+                    os.O_RDONLY | _O_DIRECTORY | _O_NOFOLLOW | _O_CLOEXEC,
+                    dir_fd=fd,
+                )
+                os.close(fd)
+                fd = child
+        except BaseException:
+            os.close(fd)
+            raise
+        return fd, candidate.name, resolved_parent / candidate.name
+
+    try:
+        parent_lstat = target.parent.lstat()
+    except OSError as exc:
+        raise ValueError(f"{code_prefix}_PARENT_UNREADABLE") from exc
+    if stat.S_ISLNK(parent_lstat.st_mode):
+        raise ValueError(f"{code_prefix}_PARENT_SYMLINK_REFUSED")
+    if not stat.S_ISDIR(parent_lstat.st_mode):
+        raise ValueError(f"{code_prefix}_PARENT_NOT_DIRECTORY")
+    resolved_parent = target.parent.resolve(strict=True)
+    fd = os.open(
+        os.fspath(resolved_parent),
+        os.O_RDONLY | _O_DIRECTORY | _O_NOFOLLOW | _O_CLOEXEC,
+    )
+    return fd, target.name, resolved_parent / target.name
+
+
+def _read_regular_file_bytes(
+    path: str | Path,
+    *,
+    allowed_root: str | Path | None = None,
+    max_bytes: int = _DEFAULT_MAX_MANIFEST_BYTES,
+    missing_error: str | None = None,
+    code_prefix: str = "FILE",
+) -> bytes:
+    target = Path(os.fspath(path))
+    try:
+        linfo = target.lstat()
+    except FileNotFoundError as exc:
+        if missing_error is not None:
+            raise ValueError(missing_error) from exc
+        raise
+    if stat.S_ISLNK(linfo.st_mode):
+        raise ValueError(f"{code_prefix}_SYMLINK_REFUSED")
+    if not stat.S_ISREG(linfo.st_mode):
+        raise ValueError(f"{code_prefix}_NOT_REGULAR_FILE")
+    if linfo.st_nlink != 1:
+        raise ValueError(f"{code_prefix}_HARDLINK_REFUSED")
+
+    parent_fd, leaf_name, _ = _open_parent_dir_nofollow(
+        target, allowed_root=allowed_root, code_prefix=code_prefix
+    )
+    try:
+        try:
+            fd = os.open(leaf_name, os.O_RDONLY | _O_NOFOLLOW | _O_CLOEXEC, dir_fd=parent_fd)
+        except OSError as exc:
+            if exc.errno in {errno.ELOOP, getattr(errno, "EMLINK", errno.ELOOP)}:
+                raise ValueError(f"{code_prefix}_SYMLINK_REFUSED") from exc
+            if exc.errno == errno.ENOENT and missing_error is not None:
+                raise ValueError(missing_error) from exc
+            raise
+    finally:
+        os.close(parent_fd)
+    try:
+        before = os.fstat(fd)
+        if not stat.S_ISREG(before.st_mode):
+            raise ValueError(f"{code_prefix}_NOT_REGULAR_FILE")
+        if before.st_nlink != 1:
+            raise ValueError(f"{code_prefix}_HARDLINK_REFUSED")
+        if (before.st_dev, before.st_ino) != (linfo.st_dev, linfo.st_ino):
+            raise ValueError(f"{code_prefix}_IDENTITY_CHANGED")
+        if before.st_size > max_bytes:
+            raise ValueError(f"{code_prefix}_QUOTA_EXCEEDED")
+        chunks: list[bytes] = []
+        total = 0
+        while True:
+            chunk = os.read(fd, _STREAM_CHUNK_BYTES)
+            if not chunk:
+                break
+            total += len(chunk)
+            if total > max_bytes:
+                raise ValueError(f"{code_prefix}_QUOTA_EXCEEDED")
+            chunks.append(chunk)
+        after = os.fstat(fd)
+        if _stat_identity(after) != _stat_identity(before):
+            raise ValueError(f"{code_prefix}_MUTATED_DURING_READ")
+        return b"".join(chunks)
+    finally:
+        os.close(fd)
+
+
+def _stream_source_sha256_nofollow(path: Path) -> tuple[str, tuple[int, int, int, int, int]]:
+    try:
+        linfo = path.lstat()
+    except FileNotFoundError as exc:
+        raise ValueError("SOURCE_UNREADABLE") from exc
+    except OSError as exc:
+        raise ValueError("SOURCE_UNREADABLE") from exc
+    if stat.S_ISLNK(linfo.st_mode):
+        raise ValueError("SOURCE_SYMLINK_REFUSED")
+    if not stat.S_ISREG(linfo.st_mode):
+        raise ValueError("SOURCE_UNREADABLE")
+    if linfo.st_nlink != 1:
+        raise ValueError("SOURCE_HARDLINK_REFUSED")
+
+    parent_fd, leaf_name, _ = _open_parent_dir_nofollow(path, code_prefix="SOURCE")
+    try:
+        try:
+            fd = os.open(leaf_name, os.O_RDONLY | _O_NOFOLLOW | _O_CLOEXEC, dir_fd=parent_fd)
+        except OSError as exc:
+            if exc.errno in {errno.ELOOP, getattr(errno, "EMLINK", errno.ELOOP)}:
+                raise ValueError("SOURCE_SYMLINK_REFUSED") from exc
+            raise ValueError("SOURCE_UNREADABLE") from exc
+    finally:
+        os.close(parent_fd)
+    try:
+        before = os.fstat(fd)
+        if not stat.S_ISREG(before.st_mode):
+            raise ValueError("SOURCE_UNREADABLE")
+        if before.st_nlink != 1:
+            raise ValueError("SOURCE_HARDLINK_REFUSED")
+        if (before.st_dev, before.st_ino) != (linfo.st_dev, linfo.st_ino):
+            raise ValueError("SOURCE_IDENTITY_CHANGED")
+        hasher = hashlib.sha256()
+        while True:
+            chunk = os.read(fd, _STREAM_CHUNK_BYTES)
+            if not chunk:
+                break
+            hasher.update(chunk)
+        after = os.fstat(fd)
+        before_id = _stat_identity(before)
+        if _stat_identity(after) != before_id:
+            raise ValueError("SOURCE_MUTATED")
+        return hasher.hexdigest(), before_id
+    finally:
+        os.close(fd)
+
+
 @dataclass(frozen=True)
 class SourceManifestEntry:
     """One inventory-backed source occurrence in a persisted snapshot."""
@@ -79,6 +323,8 @@ class SourceManifestEntry:
     custody_state: str
     inventory_artifact_id: str | None = None
     inventory_payload_digest: str | None = None
+    occurrence_id: str | None = None
+    occurrence_identity_state: str | None = None
 
     def __post_init__(self) -> None:
         for name in ("revision_id", "content_id", "selection_source",
@@ -103,6 +349,22 @@ class SourceManifestEntry:
             raise ValueError("inventory artifact id and payload digest must be paired")
         if self.inventory_payload_digest is not None and re.fullmatch(r"[0-9a-f]{64}", self.inventory_payload_digest) is None:
             raise ValueError("inventory_payload_digest must be a lowercase SHA-256 digest")
+        if self.occurrence_id is not None:
+            _validate_occurrence_id(
+                self.occurrence_id,
+                revision_id=self.revision_id,
+                source_sha256=self.source_sha256,
+            )
+        state = self.occurrence_identity_state
+        if state is None:
+            state = "VERIFIED" if self.occurrence_id is not None else "NOT_RECORDED_IN_V1_MANIFEST"
+            object.__setattr__(self, "occurrence_identity_state", state)
+        if state not in OCCURRENCE_IDENTITY_STATES:
+            raise ValueError(f"invalid occurrence_identity_state: {state!r}")
+        if state == "NOT_RECORDED_IN_V1_MANIFEST" and self.occurrence_id is not None:
+            raise ValueError("NOT_RECORDED_IN_V1_MANIFEST requires occurrence_id=None")
+        if state == "VERIFIED" and self.occurrence_id is None:
+            raise ValueError(OCCURRENCE_IDENTITY_UNPROVEN_IN_V1_MANIFEST)
 
 
 @dataclass(frozen=True)
@@ -111,8 +373,11 @@ class MultiSourceManifest:
 
     entries: tuple[SourceManifestEntry, ...]
     manifest_digest: str
+    schema_version: str = MULTI_SOURCE_MANIFEST_V1_SCHEMA
 
     def __post_init__(self) -> None:
+        if self.schema_version not in _VALID_MANIFEST_SCHEMAS:
+            raise ValueError("manifest schema mismatch")
         if not isinstance(self.entries, tuple) or not self.entries or any(not isinstance(e, SourceManifestEntry) for e in self.entries):
             raise ValueError("entries must be a non-empty tuple of SourceManifestEntry")
         if len({entry.revision_id for entry in self.entries}) != len(self.entries):
@@ -124,6 +389,11 @@ class MultiSourceManifest:
             raise ValueError("manifest entries are not canonically ordered")
         if not isinstance(self.manifest_digest, str) or re.fullmatch(r"[0-9a-f]{64}", self.manifest_digest) is None:
             raise ValueError("manifest_digest must be a lowercase SHA-256 digest")
+        if self.schema_version == _MULTI_SOURCE_SCHEMA_V1_1:
+            if any(entry.occurrence_id is None or entry.occurrence_identity_state != "VERIFIED" for entry in self.entries):
+                raise ValueError(OCCURRENCE_IDENTITY_UNPROVEN_IN_V1_MANIFEST)
+            if len({entry.occurrence_id for entry in self.entries}) != len(self.entries):
+                raise ValueError("duplicate occurrence_id")
 
     def find_entry(self, locator: str | Path, source_sha256: str) -> SourceManifestEntry | None:
         """Find only an exact locator and byte-digest pair; do not normalize locators."""
@@ -132,17 +402,24 @@ class MultiSourceManifest:
                      if str(entry.source_path) == locator_text and entry.source_sha256 == source_sha256), None)
 
 
-_MULTI_SOURCE_SCHEMA = "vip_fvs.multi_source_manifest.v1"
+_MULTI_SOURCE_SCHEMA = MULTI_SOURCE_MANIFEST_V1_SCHEMA
+_MULTI_SOURCE_SCHEMA_V1_1 = MULTI_SOURCE_MANIFEST_V1_1_SCHEMA
+_VALID_MANIFEST_SCHEMAS = (_MULTI_SOURCE_SCHEMA, _MULTI_SOURCE_SCHEMA_V1_1)
 _ENTRY_FIELDS = (
     "revision_id", "content_id", "source_path", "source_sha256",
     "selected_stream_index", "selection_source", "inventory_digest",
     "policy_decision_ref", "custody_state", "inventory_artifact_id",
     "inventory_payload_digest",
 )
+_ENTRY_FIELDS_V1_1 = (*_ENTRY_FIELDS, "occurrence_id")
 
 
-def _entry_dict(entry: SourceManifestEntry) -> dict[str, Any]:
-    return {
+def _entry_dict(
+    entry: SourceManifestEntry, *, schema_version: str = _MULTI_SOURCE_SCHEMA
+) -> dict[str, Any]:
+    if schema_version not in _VALID_MANIFEST_SCHEMAS:
+        raise ValueError("manifest schema mismatch")
+    base = {
         "revision_id": entry.revision_id,
         "content_id": entry.content_id,
         "source_path": str(entry.source_path),
@@ -155,18 +432,34 @@ def _entry_dict(entry: SourceManifestEntry) -> dict[str, Any]:
         "inventory_artifact_id": entry.inventory_artifact_id,
         "inventory_payload_digest": entry.inventory_payload_digest,
     }
+    if schema_version == _MULTI_SOURCE_SCHEMA_V1_1:
+        if entry.occurrence_id is None or entry.occurrence_identity_state != "VERIFIED":
+            raise ValueError(OCCURRENCE_IDENTITY_UNPROVEN_IN_V1_MANIFEST)
+        base["occurrence_id"] = entry.occurrence_id
+    return base
 
 
-def _manifest_body(entries: tuple[SourceManifestEntry, ...]) -> dict[str, Any]:
-    return {"entries": [_entry_dict(entry) for entry in entries], "schema_version": _MULTI_SOURCE_SCHEMA}
+def _manifest_body(
+    entries: tuple[SourceManifestEntry, ...], *, schema_version: str = _MULTI_SOURCE_SCHEMA
+) -> dict[str, Any]:
+    if schema_version not in _VALID_MANIFEST_SCHEMAS:
+        raise ValueError("manifest schema mismatch")
+    return {
+        "entries": [_entry_dict(entry, schema_version=schema_version) for entry in entries],
+        "schema_version": schema_version,
+    }
 
 
 def _canonical_manifest_bytes(document: dict[str, Any]) -> bytes:
     return json.dumps(document, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode("utf-8")
 
 
-def build_multi_source_manifest(bindings: Any) -> MultiSourceManifest:
+def build_multi_source_manifest(
+    bindings: Any, *, schema_version: str = _MULTI_SOURCE_SCHEMA
+) -> MultiSourceManifest:
     """Build a snapshot from exact Gate-0 SourceBinding values without source I/O."""
+    if schema_version not in _VALID_MANIFEST_SCHEMAS:
+        raise ValueError("manifest schema mismatch")
     values = tuple(bindings)
     if not values:
         raise ValueError("manifest requires a non-empty snapshot")
@@ -179,16 +472,17 @@ def build_multi_source_manifest(bindings: Any) -> MultiSourceManifest:
     if len(set(locators)) != len(locators):
         raise ValueError("duplicate locator")
     entries = []
+    seen_occurrences: set[str] = set()
     for binding in values:
         if str(binding.source_path) != binding.revision_ref.locator:
             raise ValueError("source path and inventory locator disagree")
-        inventory = binding.inventory
-        if type(inventory) is not InventoryPayload:
+        inventory_payload = binding.inventory
+        if type(inventory_payload) is not InventoryPayload:
             raise ValueError("binding inventory has an invalid type")
-        policy_ref = inventory.policy_decision.policy_decision_id
+        policy_ref = inventory_payload.policy_decision.policy_decision_id
         if policy_ref != binding.policy_decision_ref:
             raise ValueError("policy decision reference disagrees with inventory")
-        inventory_records = (*inventory.source_records, *inventory.discovery_records)
+        inventory_records = (*inventory_payload.source_records, *inventory_payload.discovery_records)
         for row in inventory_records:
             if not isinstance(row, dict):
                 raise ValueError("inventory record has an invalid type")
@@ -199,15 +493,35 @@ def build_multi_source_manifest(bindings: Any) -> MultiSourceManifest:
             if row.get("record_digest") != expected_record_digest:
                 raise ValueError("inventory record digest mismatch")
         inventory_body = {
-            "source_records": list(inventory.source_records),
-            "discovery_records": list(inventory.discovery_records),
+            "source_records": list(inventory_payload.source_records),
+            "discovery_records": list(inventory_payload.discovery_records),
             "policy_decision_id": policy_ref,
         }
         expected_inventory_digest = digest_bytes(canonical_bytes(inventory_body))
-        if inventory.inventory_digest != expected_inventory_digest:
-            raise ValueError("inventory digest mismatch")
+        if inventory_payload.inventory_digest != expected_inventory_digest:
+            # Multi-occurrence Gate-0 inventories sort discovery_records by record_id while
+            # hashing discovery rows in source_records order.
+            auth_by_id = {
+                row.get("payload", {}).get("discovery_authorization_id"): row
+                for row in inventory_payload.discovery_records
+                if isinstance(row, dict) and isinstance(row.get("payload"), dict)
+            }
+            ordered_auth = [
+                auth_by_id.get(row.get("payload", {}).get("discovery_authorization_id"))
+                for row in inventory_payload.source_records
+                if isinstance(row, dict) and isinstance(row.get("payload"), dict)
+            ]
+            alt_digest = digest_bytes(
+                canonical_bytes({
+                    "source_records": list(inventory_payload.source_records),
+                    "discovery_records": ordered_auth,
+                    "policy_decision_id": policy_ref,
+                })
+            )
+            if any(item is None for item in ordered_auth) or inventory_payload.inventory_digest != alt_digest:
+                raise ValueError("inventory digest mismatch")
         records = [
-            row.get("payload") for row in inventory.source_records
+            row.get("payload") for row in inventory_payload.source_records
             if isinstance(row, dict) and isinstance(row.get("payload"), dict)
             and row["payload"].get("revision_id") == binding.revision_ref.revision_id
             and row["payload"].get("locator") == binding.revision_ref.locator
@@ -218,13 +532,44 @@ def build_multi_source_manifest(bindings: Any) -> MultiSourceManifest:
         if (record.get("content_id") != binding.revision_ref.content_id
                 or record.get("content_digest") != binding.source_sha256
                 or record.get("custody", {}).get("state") != binding.custody_state
-                or binding.revision_ref not in inventory.revision_refs):
+                or binding.revision_ref not in inventory_payload.revision_refs):
             raise ValueError("binding fields disagree with inventory provenance")
         envelope = binding.inventory_envelope
         if envelope is not None:
-            envelope_payload = {"records": list(inventory.source_records), "revision_ids": [binding.revision_ref.revision_id]}
+            envelope_payload = {"records": list(inventory_payload.source_records), "revision_ids": [binding.revision_ref.revision_id]}
             if envelope.policy_decision_id != binding.policy_decision_ref or not envelope.binds(envelope_payload):
                 raise ValueError("inventory artifact does not bind the source inventory")
+
+        entry_occ_id: str | None = None
+        entry_occ_state = "NOT_RECORDED_IN_V1_MANIFEST"
+        if schema_version == _MULTI_SOURCE_SCHEMA_V1_1:
+            raw_occ_id = record.get("occurrence_id")
+            entry_occ_id = _validate_occurrence_id(
+                raw_occ_id,
+                revision_id=binding.revision_ref.revision_id,
+                source_sha256=binding.source_sha256,
+            )
+            auth_id = record.get("discovery_authorization_id")
+            matching_auth = [
+                row.get("payload")
+                for row in inventory_payload.discovery_records
+                if isinstance(row, dict)
+                and isinstance(row.get("payload"), dict)
+                and row["payload"].get("discovery_authorization_id") == auth_id
+            ]
+            if matching_auth:
+                auth_payload = matching_auth[0]
+                if (
+                    entry_occ_id not in auth_payload.get("occurrence_scope", ())
+                    or str(binding.source_path) not in auth_payload.get("locator_scope", ())
+                    or auth_payload.get("policy_decision_id") != policy_ref
+                ):
+                    raise ValueError("discovery authorization scope disagrees with occurrence_id")
+            if entry_occ_id in seen_occurrences:
+                raise ValueError("duplicate occurrence_id")
+            seen_occurrences.add(entry_occ_id)
+            entry_occ_state = "VERIFIED"
+
         entries.append(SourceManifestEntry(
             revision_id=binding.revision_ref.revision_id,
             content_id=binding.revision_ref.content_id,
@@ -237,17 +582,30 @@ def build_multi_source_manifest(bindings: Any) -> MultiSourceManifest:
             custody_state=binding.custody_state,
             inventory_artifact_id=envelope.artifact_id if envelope else None,
             inventory_payload_digest=envelope.payload_digest if envelope else None,
+            occurrence_id=entry_occ_id,
+            occurrence_identity_state=entry_occ_state,
         ))
     ordered = tuple(sorted(entries, key=lambda entry: (entry.revision_id.encode("utf-8"), str(entry.source_path).encode("utf-8"))))
-    digest = hashlib.sha256(_canonical_manifest_bytes(_manifest_body(ordered))).hexdigest()
-    return MultiSourceManifest(ordered, digest)
+    digest = hashlib.sha256(_canonical_manifest_bytes(_manifest_body(ordered, schema_version=schema_version))).hexdigest()
+    return MultiSourceManifest(ordered, digest, schema_version=schema_version)
 
 
-def save_multi_source_manifest(manifest: MultiSourceManifest, destination: str | Path) -> None:
-    """Persist canonical JSON and refuse a destination that aliases a source."""
+def save_multi_source_manifest(
+    manifest: MultiSourceManifest,
+    destination: str | Path,
+    *,
+    authorized_output_root: str | Path | None = None,
+    allowed_root: str | Path | None = None,
+) -> None:
+    """Persist canonical JSON atomically with no-follow, hardlink, and optional root containment guards."""
     if not isinstance(manifest, MultiSourceManifest):
         raise TypeError("manifest must be MultiSourceManifest")
-    target = Path(destination)
+    if authorized_output_root is not None and allowed_root is not None:
+        if Path(authorized_output_root).resolve() != Path(allowed_root).resolve():
+            raise ValueError("MANIFEST_OUTPUT_ROOT_MISMATCH")
+    containment_root = authorized_output_root if authorized_output_root is not None else allowed_root
+
+    target = Path(os.fspath(destination))
     for entry in manifest.entries:
         if str(target) == str(entry.source_path):
             raise ValueError("manifest destination overlaps a source locator")
@@ -258,42 +616,118 @@ def save_multi_source_manifest(manifest: MultiSourceManifest, destination: str |
             pass
         except OSError as exc:
             raise ValueError("cannot verify manifest destination is separate from source files") from exc
-    body = _manifest_body(manifest.entries)
+
+    body = _manifest_body(manifest.entries, schema_version=manifest.schema_version)
     expected = hashlib.sha256(_canonical_manifest_bytes(body)).hexdigest()
     if manifest.manifest_digest != expected:
         raise ValueError("manifest digest mismatch")
     document = dict(body, manifest_digest=manifest.manifest_digest)
-    target.write_bytes(_canonical_manifest_bytes(document))
+    raw = _canonical_manifest_bytes(document)
 
-
-def load_multi_source_manifest(source: str | Path) -> MultiSourceManifest:
-    """Load and verify canonical manifest JSON without opening any listed source."""
-    raw = Path(source).read_bytes()
-
-    def reject_duplicate_keys(pairs):
-        result = {}
-        for key, value in pairs:
-            if key in result:
-                raise ValueError("duplicate JSON object key")
-            result[key] = value
-        return result
-
+    parent_fd, leaf_name, resolved_target = _open_parent_dir_nofollow(
+        target, allowed_root=containment_root, code_prefix="MANIFEST_OUTPUT"
+    )
+    tmp_name = ""
     try:
-        document = json.loads(raw.decode("utf-8"), object_pairs_hook=reject_duplicate_keys)
+        for entry in manifest.entries:
+            if str(resolved_target) == str(entry.source_path):
+                raise ValueError("manifest destination overlaps a source locator")
+            try:
+                src_stat = entry.source_path.lstat()
+            except FileNotFoundError:
+                src_stat = None
+            except OSError as exc:
+                raise ValueError("cannot verify manifest destination is separate from source files") from exc
+            if src_stat is not None:
+                try:
+                    dst_stat = os.lstat(leaf_name, dir_fd=parent_fd)
+                except FileNotFoundError:
+                    dst_stat = None
+                if dst_stat is not None and (dst_stat.st_dev, dst_stat.st_ino) == (src_stat.st_dev, src_stat.st_ino):
+                    raise ValueError("manifest destination aliases a source file")
+
+        try:
+            existing_info = os.lstat(leaf_name, dir_fd=parent_fd)
+        except FileNotFoundError:
+            existing_info = None
+        if existing_info is not None:
+            if stat.S_ISLNK(existing_info.st_mode):
+                raise ValueError("MANIFEST_OUTPUT_SYMLINK_REFUSED")
+            if not stat.S_ISREG(existing_info.st_mode):
+                raise ValueError("MANIFEST_OUTPUT_NOT_REGULAR_FILE")
+            if existing_info.st_nlink != 1:
+                raise ValueError("MANIFEST_OUTPUT_HARDLINK_REFUSED")
+
+        for _ in range(10):
+            candidate_tmp = f".manifest-{secrets.token_hex(12)}.tmp"
+            try:
+                fd = os.open(
+                    candidate_tmp,
+                    os.O_WRONLY | os.O_CREAT | os.O_EXCL | _O_NOFOLLOW | _O_CLOEXEC,
+                    0o600,
+                    dir_fd=parent_fd,
+                )
+                tmp_name = candidate_tmp
+                break
+            except FileExistsError:
+                continue
+        else:
+            raise FileExistsError("MANIFEST_OUTPUT_TEMP_EXHAUSTED")
+
+        with os.fdopen(fd, "wb") as stream:
+            stream.write(raw)
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.replace(tmp_name, leaf_name, src_dir_fd=parent_fd, dst_dir_fd=parent_fd)
+        tmp_name = ""
+        os.fsync(parent_fd)
+    finally:
+        if tmp_name:
+            try:
+                os.unlink(tmp_name, dir_fd=parent_fd)
+            except FileNotFoundError:
+                pass
+        os.close(parent_fd)
+
+
+def load_multi_source_manifest(
+    source: str | Path, *, allowed_root: str | Path | None = None
+) -> MultiSourceManifest:
+    """Load and verify canonical manifest JSON without opening any listed source."""
+    raw = _read_regular_file_bytes(
+        source, allowed_root=allowed_root, code_prefix="MANIFEST"
+    )
+    try:
+        document = json.loads(
+            raw.decode("utf-8"),
+            object_pairs_hook=_reject_duplicate_keys,
+            parse_constant=_reject_non_finite_constant,
+        )
     except (UnicodeDecodeError, json.JSONDecodeError, ValueError) as exc:
         raise ValueError("invalid manifest JSON") from exc
     if not isinstance(document, dict) or set(document) != {"schema_version", "entries", "manifest_digest"}:
         raise ValueError("manifest fields mismatch")
-    if document["schema_version"] != _MULTI_SOURCE_SCHEMA or not isinstance(document["entries"], list):
+    schema_version = document["schema_version"]
+    if schema_version not in _VALID_MANIFEST_SCHEMAS or not isinstance(document["entries"], list):
         raise ValueError("manifest schema mismatch")
+    expected_fields = (
+        _ENTRY_FIELDS if schema_version == _MULTI_SOURCE_SCHEMA else _ENTRY_FIELDS_V1_1
+    )
     entries = []
     for item in document["entries"]:
-        if not isinstance(item, dict) or set(item) != set(_ENTRY_FIELDS):
+        if not isinstance(item, dict) or set(item) != set(expected_fields):
             raise ValueError("manifest entry fields mismatch")
         if not isinstance(item["source_path"], str):
             raise ValueError("source_path must be a string")
         try:
-            entries.append(SourceManifestEntry(**{**item, "source_path": Path(item["source_path"])}))
+            extra = (
+                {"occurrence_id": None, "occurrence_identity_state": "NOT_RECORDED_IN_V1_MANIFEST"}
+                if schema_version == _MULTI_SOURCE_SCHEMA
+                else {"occurrence_identity_state": "VERIFIED"}
+            )
+            entries.append(
+                SourceManifestEntry(**{**item, "source_path": Path(item["source_path"]), **extra})
+            )
         except (TypeError, ValueError) as exc:
             raise ValueError("invalid manifest entry") from exc
     entry_tuple = tuple(entries)
@@ -303,16 +737,326 @@ def load_multi_source_manifest(source: str | Path) -> MultiSourceManifest:
         raise ValueError("duplicate revision_id")
     if len({str(entry.source_path) for entry in entry_tuple}) != len(entry_tuple):
         raise ValueError("duplicate locator")
+    if schema_version == _MULTI_SOURCE_SCHEMA_V1_1:
+        if len({entry.occurrence_id for entry in entry_tuple}) != len(entry_tuple):
+            raise ValueError("duplicate occurrence_id")
     ordered = tuple(sorted(entry_tuple, key=lambda entry: (entry.revision_id.encode("utf-8"), str(entry.source_path).encode("utf-8"))))
     if ordered != entry_tuple:
         raise ValueError("manifest entries are not canonically ordered")
-    body = _manifest_body(entry_tuple)
+    body = _manifest_body(entry_tuple, schema_version=schema_version)
     expected = hashlib.sha256(_canonical_manifest_bytes(body)).hexdigest()
     if not isinstance(document["manifest_digest"], str) or document["manifest_digest"] != expected:
         raise ValueError("manifest digest mismatch")
     if raw != _canonical_manifest_bytes(dict(body, manifest_digest=expected)):
         raise ValueError("manifest JSON is not canonical")
-    return MultiSourceManifest(entry_tuple, expected)
+    return MultiSourceManifest(entry_tuple, expected, schema_version=schema_version)
+
+
+def _verify_inventory_records_and_digest(
+    source_records: Sequence[Any],
+    discovery_records: Sequence[Any],
+    policy_decision_id: str,
+    expected_inventory_digest: str,
+) -> bool:
+    for row in (*source_records, *discovery_records):
+        if not isinstance(row, dict):
+            return False
+        try:
+            if row.get("record_digest") != record_digest(row):
+                return False
+        except (TypeError, ValueError):
+            return False
+    direct_body = {
+        "source_records": list(source_records),
+        "discovery_records": list(discovery_records),
+        "policy_decision_id": policy_decision_id,
+    }
+    if digest_bytes(canonical_bytes(direct_body)) == expected_inventory_digest:
+        return True
+    auth_by_id = {
+        row.get("payload", {}).get("discovery_authorization_id"): row
+        for row in discovery_records
+        if isinstance(row, dict) and isinstance(row.get("payload"), dict)
+    }
+    ordered_auth = [
+        auth_by_id.get(row.get("payload", {}).get("discovery_authorization_id"))
+        for row in source_records
+        if isinstance(row, dict) and isinstance(row.get("payload"), dict)
+    ]
+    if ordered_auth and not any(item is None for item in ordered_auth):
+        alt_body = {
+            "source_records": list(source_records),
+            "discovery_records": ordered_auth,
+            "policy_decision_id": policy_decision_id,
+        }
+        if digest_bytes(canonical_bytes(alt_body)) == expected_inventory_digest:
+            return True
+    return False
+
+
+def _extract_verified_occurrence_id(
+    entry: SourceManifestEntry,
+    source_records: Sequence[Any],
+    discovery_records: Sequence[Any],
+) -> str:
+    matches = [
+        row.get("payload")
+        for row in source_records
+        if isinstance(row, dict)
+        and isinstance(row.get("payload"), dict)
+        and row["payload"].get("revision_id") == entry.revision_id
+        and row["payload"].get("locator") == str(entry.source_path)
+    ]
+    if len(matches) != 1:
+        raise ValueError(OCCURRENCE_IDENTITY_UNPROVEN_IN_V1_MANIFEST)
+    rec = matches[0]
+    if (
+        rec.get("content_id") != entry.content_id
+        or rec.get("content_digest") != entry.source_sha256
+        or rec.get("custody", {}).get("state") != entry.custody_state
+    ):
+        raise ValueError(OCCURRENCE_IDENTITY_UNPROVEN_IN_V1_MANIFEST)
+    try:
+        occ_id = _validate_occurrence_id(
+            rec.get("occurrence_id"),
+            revision_id=entry.revision_id,
+            source_sha256=entry.source_sha256,
+        )
+    except ValueError as exc:
+        raise ValueError(OCCURRENCE_IDENTITY_UNPROVEN_IN_V1_MANIFEST) from exc
+    auth_id = rec.get("discovery_authorization_id")
+    matching_auth = [
+        row.get("payload")
+        for row in discovery_records
+        if isinstance(row, dict)
+        and isinstance(row.get("payload"), dict)
+        and row["payload"].get("discovery_authorization_id") == auth_id
+    ]
+    if discovery_records:
+        if len(matching_auth) != 1:
+            raise ValueError(OCCURRENCE_IDENTITY_UNPROVEN_IN_V1_MANIFEST)
+        auth = matching_auth[0]
+        if (
+            occ_id not in auth.get("occurrence_scope", ())
+            or str(entry.source_path) not in auth.get("locator_scope", ())
+            or auth.get("policy_decision_id") != entry.policy_decision_ref
+        ):
+            raise ValueError(OCCURRENCE_IDENTITY_UNPROVEN_IN_V1_MANIFEST)
+    return occ_id
+
+
+def recover_occurrence_id_from_inventory_payload(
+    entry: SourceManifestEntry, payload: InventoryPayload
+) -> str:
+    """Cryptographically recover occurrence_id for a manifest entry from a Gate-0 InventoryPayload."""
+    if not isinstance(entry, SourceManifestEntry) or type(payload) is not InventoryPayload:
+        raise ValueError(OCCURRENCE_IDENTITY_UNPROVEN_IN_V1_MANIFEST)
+    if payload.policy_decision.policy_decision_id != entry.policy_decision_ref:
+        raise ValueError(OCCURRENCE_IDENTITY_UNPROVEN_IN_V1_MANIFEST)
+    if payload.inventory_digest != entry.inventory_digest:
+        raise ValueError(OCCURRENCE_IDENTITY_UNPROVEN_IN_V1_MANIFEST)
+    if not _verify_inventory_records_and_digest(
+        payload.source_records,
+        payload.discovery_records,
+        entry.policy_decision_ref,
+        entry.inventory_digest,
+    ):
+        raise ValueError(OCCURRENCE_IDENTITY_UNPROVEN_IN_V1_MANIFEST)
+    if entry.inventory_payload_digest is not None:
+        rev_ids = [
+            row["payload"]["revision_id"]
+            for row in payload.source_records
+            if isinstance(row, dict) and isinstance(row.get("payload"), dict)
+        ]
+        cand_single = digest_bytes(
+            canonical_bytes({"records": list(payload.source_records), "revision_ids": [entry.revision_id]})
+        )
+        cand_all = digest_bytes(
+            canonical_bytes({"records": list(payload.source_records), "revision_ids": rev_ids})
+        )
+        if entry.inventory_payload_digest not in {cand_single, cand_all}:
+            raise ValueError(OCCURRENCE_IDENTITY_UNPROVEN_IN_V1_MANIFEST)
+    return _extract_verified_occurrence_id(
+        entry, payload.source_records, payload.discovery_records
+    )
+
+
+def recover_occurrence_id_from_source_manifest(
+    entry: SourceManifestEntry,
+    source_manifest_path: str | Path,
+    *,
+    allowed_root: str | Path | None = None,
+) -> str:
+    """Cryptographically recover occurrence_id for a manifest entry from Gate-0 source_manifest.json."""
+    if not isinstance(entry, SourceManifestEntry):
+        raise ValueError(OCCURRENCE_IDENTITY_UNPROVEN_IN_V1_MANIFEST)
+    sm_path = Path(os.fspath(source_manifest_path))
+    try:
+        raw = _read_regular_file_bytes(
+            sm_path,
+            allowed_root=allowed_root,
+            code_prefix="SOURCE_MANIFEST",
+        )
+        doc = json.loads(
+            raw.decode("utf-8"),
+            object_pairs_hook=_reject_duplicate_keys,
+            parse_constant=_reject_non_finite_constant,
+        )
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError, ValueError) as exc:
+        raise ValueError(OCCURRENCE_IDENTITY_UNPROVEN_IN_V1_MANIFEST) from exc
+    if (
+        not isinstance(doc, dict)
+        or set(doc) != {"records", "revision_ids"}
+        or not isinstance(doc["records"], list)
+        or not isinstance(doc["revision_ids"], list)
+        or entry.revision_id not in doc["revision_ids"]
+    ):
+        raise ValueError(OCCURRENCE_IDENTITY_UNPROVEN_IN_V1_MANIFEST)
+    for row in doc["records"]:
+        if (
+            not isinstance(row, dict)
+            or row.get("record_type") != "occurrence_revision"
+            or row.get("record_schema_version") != "gate0.v1"
+        ):
+            raise ValueError(OCCURRENCE_IDENTITY_UNPROVEN_IN_V1_MANIFEST)
+        try:
+            if row.get("record_digest") != record_digest(row):
+                raise ValueError(OCCURRENCE_IDENTITY_UNPROVEN_IN_V1_MANIFEST)
+        except (TypeError, ValueError) as exc:
+            raise ValueError(OCCURRENCE_IDENTITY_UNPROVEN_IN_V1_MANIFEST) from exc
+
+    has_payload_binding = False
+    if entry.inventory_payload_digest is not None:
+        actual_payload_digest = digest_bytes(canonical_bytes(doc))
+        if actual_payload_digest != entry.inventory_payload_digest:
+            raise ValueError(OCCURRENCE_IDENTITY_UNPROVEN_IN_V1_MANIFEST)
+        if entry.inventory_artifact_id is not None:
+            expected_artifact_id = opaque_id(
+                "artifact", {"type": "source_manifest.json", "digest": actual_payload_digest}
+            )
+            if expected_artifact_id != entry.inventory_artifact_id:
+                raise ValueError(OCCURRENCE_IDENTITY_UNPROVEN_IN_V1_MANIFEST)
+        has_payload_binding = True
+
+    discovery_records: list[dict[str, Any]] = []
+    has_inventory_binding = False
+    auth_path = sm_path.parent / "discovery_authorizations.jsonl"
+    try:
+        auth_exists = auth_path.lstat() is not None
+    except FileNotFoundError:
+        auth_exists = False
+    if auth_exists:
+        try:
+            auth_raw = _read_regular_file_bytes(
+                auth_path,
+                allowed_root=allowed_root,
+                code_prefix="DISCOVERY_AUTH",
+            )
+            for line in auth_raw.decode("utf-8").splitlines():
+                if not line.strip():
+                    continue
+                auth_row = json.loads(
+                    line,
+                    object_pairs_hook=_reject_duplicate_keys,
+                    parse_constant=_reject_non_finite_constant,
+                )
+                if not isinstance(auth_row, dict):
+                    raise ValueError(OCCURRENCE_IDENTITY_UNPROVEN_IN_V1_MANIFEST)
+                discovery_records.append(auth_row)
+        except (OSError, UnicodeDecodeError, json.JSONDecodeError, ValueError) as exc:
+            raise ValueError(OCCURRENCE_IDENTITY_UNPROVEN_IN_V1_MANIFEST) from exc
+        if not _verify_inventory_records_and_digest(
+            doc["records"],
+            discovery_records,
+            entry.policy_decision_ref,
+            entry.inventory_digest,
+        ):
+            raise ValueError(OCCURRENCE_IDENTITY_UNPROVEN_IN_V1_MANIFEST)
+        has_inventory_binding = True
+
+    if not has_payload_binding and not has_inventory_binding:
+        raise ValueError(OCCURRENCE_IDENTITY_UNPROVEN_IN_V1_MANIFEST)
+
+    return _extract_verified_occurrence_id(entry, doc["records"], discovery_records)
+
+
+def _entry_matches_inventory_payload(entry: SourceManifestEntry, payload: InventoryPayload) -> bool:
+    if payload.inventory_digest != entry.inventory_digest:
+        return False
+    return any(
+        isinstance(row, dict)
+        and isinstance(row.get("payload"), dict)
+        and row["payload"].get("revision_id") == entry.revision_id
+        and row["payload"].get("locator") == str(entry.source_path)
+        for row in payload.source_records
+    )
+
+
+def _entry_matches_source_manifest(
+    entry: SourceManifestEntry,
+    source_manifest_path: str | Path,
+    *,
+    allowed_root: str | Path | None = None,
+) -> bool:
+    try:
+        raw = _read_regular_file_bytes(
+            source_manifest_path,
+            allowed_root=allowed_root,
+            code_prefix="SOURCE_MANIFEST",
+        )
+        doc = json.loads(
+            raw.decode("utf-8"),
+            object_pairs_hook=_reject_duplicate_keys,
+            parse_constant=_reject_non_finite_constant,
+        )
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError, ValueError):
+        return False
+    if not isinstance(doc, dict) or not isinstance(doc.get("records"), list):
+        return False
+    return any(
+        isinstance(row, dict)
+        and isinstance(row.get("payload"), dict)
+        and row["payload"].get("revision_id") == entry.revision_id
+        and row["payload"].get("locator") == str(entry.source_path)
+        for row in doc["records"]
+    )
+
+
+def resolve_manifest_occurrence_ids(
+    manifest: MultiSourceManifest,
+    *,
+    inventory_payloads: Sequence[InventoryPayload] = (),
+    source_manifest_paths: Sequence[str | Path] = (),
+    allowed_root: str | Path | None = None,
+) -> dict[tuple[str, str], str]:
+    """Resolve and verify unique occurrence_id for every entry in ``manifest``."""
+    if not isinstance(manifest, MultiSourceManifest):
+        raise TypeError("manifest must be MultiSourceManifest")
+    resolved: dict[tuple[str, str], str] = {}
+    for entry in manifest.entries:
+        key = (entry.revision_id, str(entry.source_path))
+        if entry.occurrence_id is not None and entry.occurrence_identity_state == "VERIFIED":
+            resolved[key] = entry.occurrence_id
+            continue
+        candidates: list[str] = []
+        for payload in inventory_payloads:
+            if type(payload) is InventoryPayload and _entry_matches_inventory_payload(entry, payload):
+                candidates.append(recover_occurrence_id_from_inventory_payload(entry, payload))
+        for sm_path in source_manifest_paths:
+            if _entry_matches_source_manifest(entry, sm_path, allowed_root=allowed_root):
+                candidates.append(
+                    recover_occurrence_id_from_source_manifest(
+                        entry, sm_path, allowed_root=allowed_root
+                    )
+                )
+        unique_candidates = set(candidates)
+        if len(unique_candidates) != 1:
+            raise ValueError(OCCURRENCE_IDENTITY_UNPROVEN_IN_V1_MANIFEST)
+        resolved[key] = next(iter(unique_candidates))
+
+    if len(set(resolved.values())) != len(resolved):
+        raise ValueError(OCCURRENCE_IDENTITY_UNPROVEN_IN_V1_MANIFEST)
+    return resolved
 
 
 def _synthetic_probe() -> ProbeEvidence:
@@ -368,9 +1112,15 @@ def inventory_source(
         retention_class="SOURCE_REFERENCE",
     )
 
-    if not path.is_file():
-        raise ValueError("SOURCE_UNREADABLE")
-    source_sha256 = digest_bytes(path.read_bytes())
+    source_sha256, pre_identity = _stream_source_sha256_nofollow(path)
+    run_path = Path(run_dir)
+    if run_path.exists() or run_path.is_symlink():
+        try:
+            rinfo = run_path.lstat()
+        except OSError as exc:
+            raise ValueError("RUN_DIR_UNREADABLE") from exc
+        if stat.S_ISLNK(rinfo.st_mode) or not stat.S_ISDIR(rinfo.st_mode):
+            raise ValueError("RUN_DIR_SYMLINK_REFUSED")
     content_id = content_id or opaque_id("content", {"path": str(path), "digest": source_sha256})
     occurrence_id = occurrence_id or opaque_id("occurrence", {"revision": revision_id, "path": str(path)})
     occurrence = SourceOccurrence(occurrence_id, revision_id, content_id, path)
@@ -378,11 +1128,19 @@ def inventory_source(
         occurrences=(occurrence,),
         probe_by_revision={revision_id: _synthetic_probe()},
         authorization=policy,
-        output_root=Path(run_dir),
+        output_root=run_path,
         selected_stream_index=selected_stream_index,
         now=now,
         expected_egress_manifest_digest=expected_egress_manifest_digest,
     ).payload
+    post_sha256, post_identity = _stream_source_sha256_nofollow(path)
+    if post_sha256 != source_sha256 or post_identity != pre_identity:
+        raise ValueError("SOURCE_MUTATED_DURING_INVENTORY")
+    if (
+        not payload.source_records
+        or payload.source_records[0].get("payload", {}).get("content_digest") != source_sha256
+    ):
+        raise ValueError("INVENTORY_DIGEST_MISMATCH")
     revision_ref = payload.revision_refs[0]
     manifest_payload = {"records": list(payload.source_records), "revision_ids": [revision_id]}
     envelope = ArtifactEnvelope.create(

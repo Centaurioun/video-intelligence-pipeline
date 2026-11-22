@@ -9,7 +9,7 @@ import numpy as np
 from persistent_local_index import indexer, model_space, search
 from persistent_local_index.indexer import IndexSummary
 from persistent_local_index.model_space import GenerationSpec, SemanticSpace
-from persistent_local_index.search import SearchHit
+from persistent_local_index.search import LocatedSearchHit, SearchHit
 
 
 ImageEmbedder = Callable[[Sequence[Path]], np.ndarray]
@@ -51,8 +51,18 @@ class PersistentLocalSemanticIndexEngine:
     ) -> dict[str, tuple[SearchHit, ...]]:
         return search.query_generation(index_root, spec, texts, text_embedder, top_k=top_k)
 
+    def query_multi_locations(
+        self, index_root: Path, spec: GenerationSpec, texts: Sequence[str],
+        text_embedder: TextEmbedder, *, top_k: int,
+        expected_attestation_sha256: str | None = None,
+    ) -> dict[str, tuple[LocatedSearchHit, ...]]:
+        return search.query_generation_with_locations(
+            index_root, spec, texts, text_embedder, top_k=top_k,
+            expected_attestation_sha256=expected_attestation_sha256,
+        )
+
 
 __all__ = [
-    "GenerationSpec", "IndexSummary", "SearchHit", "SemanticIndexEngine",
+    "GenerationSpec", "IndexSummary", "LocatedSearchHit", "SearchHit", "SemanticIndexEngine",
     "SemanticSpace", "PersistentLocalSemanticIndexEngine",
 ]

@@ -116,6 +116,7 @@ def reconcile_multi_source_manifests(
             authorizations=synthetic_authorizations, operation="multi-source-reconcile",
             output_root=Path(preflight_output_root), manifest_digest=current.manifest_digest,
             plan_digest=plan_digest,
+            schema_version=getattr(current, "schema_version", "vip_fvs.multi_source_manifest.v1"),
         )
         _preflight_source_bytes(current.entries, authorize_source)
     indexed: dict[str, bool] = {}
@@ -203,6 +204,7 @@ def reconcile_multi_source_index(
             authorizations=synthetic_authorizations, operation="multi-source-reconcile",
             output_root=Path(index_root), manifest_digest=current.manifest_digest,
             plan_digest=plan_digest,
+            schema_version=getattr(current, "schema_version", "vip_fvs.multi_source_manifest.v1"),
         )
         _preflight_source_bytes(current.entries, authorize_source)
 
@@ -222,7 +224,11 @@ def reconcile_multi_source_index(
             "source_sha256": entry.source_sha256,
         }
         digest = hashlib.sha256(json.dumps(body, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
-        one = MultiSourceManifest((entry,), digest)
+        one = MultiSourceManifest(
+            (entry,),
+            digest,
+            schema_version=getattr(current, "schema_version", "vip_fvs.multi_source_manifest.v1"),
+        )
         outcome = index_multi_source_manifest(
             one, index_root=Path(index_root), engine=engine,
             semantic_space=semantic_space, image_embedder=image_embedder,
