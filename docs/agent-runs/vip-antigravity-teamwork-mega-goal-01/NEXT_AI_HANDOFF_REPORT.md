@@ -15,9 +15,9 @@
 
 | Kategori | Aşamalar | Durum |
 |---|---|---|
-| **Tamamlanan & Testlerden Geçip Entegre Edilenler** | **M0**, **W0 (Ortak Sözleşme Dondurma)**, **M1 / W1**, **M2 / W2**, **M5 / W3** | **%100 TAMAMLANDI** ve `teamwork/vip-mega-goal-20261122` dalına temizce birleştirildi (`--no-ff`) |
-| **Yarım Kalanlar (Kodlaması Başlayıp Bitmeyenler)** | **YOK (0 adet)** | Hiçbir çalışma yarım bırakılmadı; çalışan tüm aktif şeritler (`W1`, `W2`, `W3`) kapılarını geçirip ana entegrasyon dalına eklendi |
-| **Hiç Başlanmayanlar (Yeni Yapay Zekanın Yapacağı Aşamalar)** | **M3 / W4**, **M4 / W5**, **M6 / W6**, **M7 / W7**, **M8** (+ konsolide Taslak PR) | **BAŞLANMADI (`NOT_STARTED`)** — `M3` ve `M4` hemen paralel başlamaya `READY` durumda |
+| **Tamamlanan & Testlerden Geçip Entegre Edilenler** | **M0**, **W0 (Ortak Sözleşme Dondurma)**, **M1 / W1**, **M2 / W2**, **M5 / W3**, **M3 / W4** | **%100 TAMAMLANDI** ve `teamwork/vip-mega-goal-20261122` dalına temizce birleştirildi (`--no-ff`) |
+| **Yarım Kalanlar (Kodlaması Başlayıp Bitmeyenler)** | **YOK (0 adet)** | Hiçbir çalışma yarım bırakılmadı; tamamlanan tüm şeritler (`W0`, `W1`, `W2`, `W3`, `W4`) ana entegrasyon dalına eklendi |
+| **Hiç Başlanmayanlar (Kalan Aşamalar)** | **M4 / W5**, **M6 / W6**, **M7 / W7**, **M8** (+ konsolide Taslak PR) | **BAŞLANMADI (`NOT_STARTED`)** — Sıradaki aşama: `M4 / W5` (`READY`) |
 
 > **Önemli Not:** Mevcut entegrasyon dalı üzerindeki (`W3/M5` birleşimi + rüzgar-kesme devir güncellemesi sonrası) kod tabanında **1643 test** (`tests/contracts/test_reels_shared_contracts.py`, `tests/vip_fvs/unit/`, `tests/vip_fvs/integration/`, `tests/retrieval_quality/`) ve **299 torch-dışı `persistent_local_index` testi** (`299 passed, 10 skipped`) doğrudan çalıştırılarak doğrulanmıştır. `scripts/verify-workspace.sh --feature-worktree` sıfır hata (`exit 0`) vermektedir (`1 check SKIPPED / NOT_OBSERVED`: izole worktree'de harici `reference-pack`; `DEVELOPMENT_SOURCE_AUTH_ENFORCEMENT=DISABLED_BY_OWNER`).
 
@@ -80,6 +80,14 @@ Aşağıdaki aşamalar **tamamlandı, bağımsız doğrulamalardan geçti ve `te
   - `experiments/retrieval_quality/ai_panel_review.py` (1.928 satır: kör paket oluşturma/doğrulama, kısıtlı kaynak köprüsü, kapalı 12 alanlı yanıt ithalatı, aile içi/aileler arası teşhis metrikleri, tohumlu rastgele uzlaşma denetimi, 5 katmanlı insan inceleme kuyruğu, `human_gold_accepted=false` / `AI_CONSENSUS_PROVISIONAL` korumaları)
   - `tests/retrieval_quality/test_ai_panel_review.py` (1.068 satır)
 
+### 2.6 M3 / W4 — Çoklu Varyantlı, Bağlayıcı Olmayan Reels Kaba Kurgu Öneri Motoru (`TAMAMLANDI`)
+- **Lane Branch / Worktree:** `lane/w4-m3@93f5bec7a649cd05c2431e1bbb36d7407f0502db` (`.worktrees/teamwork-20261122/w4-m3`)
+- **Merge SHA:** `597de6829855b0774e5c876d5d7165a71614a31a`
+- **Oluşturulan Dosyalar:**
+  - `src/vip_fvs/reels_proposal.py` (1.159 satır: `build_reels_proposal_set`, `build_synthetic_human_decisions_for_variant`, `bridge_variant_to_synthetic_edit_plan`, `save_reels_proposal_set`, `load_reels_proposal_set`, 10 farklı kurgu stratejisi `PROPOSAL_STRATEGIES`, 5 varsayılan / 10+ kapasite varyant üretimi, dürüst `INSUFFICIENT_DIVERSITY` dönüşü, kaynak-doğal PTS ile hedef timeline montaj koordinatlarının bağımsızlığı, `O_NOFOLLOW`/symlink korumalı kayıt/okuma)
+  - `tests/vip_fvs/unit/test_reels_proposal.py` (720 satır)
+  - `tests/vip_fvs/integration/test_multi_variant_reels_proposals.py` (321 satır)
+
 ---
 
 ## 3. Bilinen Eksikler, Ortam Durumu ve Teknik Dikkat Noktaları
@@ -100,11 +108,10 @@ Hiçbir kodlama aşaması yarım kalmamış olsa da sonraki aşamalara başlamad
 
 ---
 
-## 4. Hiç Başlanmayan ve Kalan Aşamalar (`M3`, `M4`, `M6`, `M7`, `M8`)
+## 4. Kalan Aşamalar (`M4`, `M6`, `M7`, `M8`) — (`M3 / W4` Tamamlandı!)
 
-Yeni yapay zekanın sırayla (ve uyumlu yerlerde paralel) tamamlaması gereken **5 ana kilometre taşı** aşağıdadır:
-
-### 4.1 M3 / W4 — Çoklu Varyantlı, Bağlayıcı Olmayan Reels Kaba Kurgu Öneri Motoru *(HEMEN BAŞLANABİLİR — `READY`, Kritik Yol)*
+### 4.1 M3 / W4 — Çoklu Varyantlı, Bağlayıcı Olmayan Reels Kaba Kurgu Öneri Motoru *(TAMAMLANDI & ENTEGRE EDİLDİ — `597de6829`)*
+- `src/vip_fvs/reels_proposal.py`, `tests/vip_fvs/unit/test_reels_proposal.py` ve `tests/vip_fvs/integration/test_multi_variant_reels_proposals.py` tamamlandı ve `teamwork/vip-mega-goal-20261122` dalına birleştirildi. Sıradaki adım: **M4 / W5**.
 - **Bağımlılıklar:** `WAVE1_INTEGRATED_SHA` + `CONTRACT_FREEZE_SHA` (ikisi de şu an `teamwork/vip-mega-goal-20261122` üzerinde hazır). `M4 (W5)` ile eşzamanlı geliştirilebilir.
 - **Sahiplenilecek Dosyalar (Özel Yazma Alanı):**
   - `src/vip_fvs/reels_proposal.py` *(yeni)*
