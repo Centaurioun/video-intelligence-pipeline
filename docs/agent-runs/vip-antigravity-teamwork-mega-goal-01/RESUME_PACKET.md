@@ -1,7 +1,7 @@
 # VIP/ANTIGRAVITY-TEAMWORK-MEGA-GOAL/01 — Actionable Resume Packet
 
 - **Goal ID:** `VIP/ANTIGRAVITY-TEAMWORK-MEGA-GOAL/01`
-- **Updated At:** `2026-11-22T08:33:00Z` (Quota-Conservation Pause Checkpoint — 5h quota depleted / 429 `RESOURCE_EXHAUSTED`)
+- **Updated At:** `2026-11-22T11:04:00Z` (Wave 0 `CONTRACT_FREEZE_SHA` Integration Checkpoint — `W1 (M1)` + `W2 (M2)` `READY`)
 - **Controlled Integration Branch:** `teamwork/vip-mega-goal-20261122`
 - **Baseline Commit (`origin/main`):** `770741ac93c4a44f61370acb23acfbff81194577` (tree `a214a9c5256268aa827aa24ce5da4c9161c82af0`)
 - **Authoritative Goal Document:** `docs/agent-runs/2026-11-22-vip-antigravity-teamwork-mega-goal-01.md`
@@ -35,26 +35,25 @@
   - `M0_BOOTSTRAP_SHA`: `9214b30c493bd3acd5df8fd755a1613259207131` (tree `6977c12efd97538ce8161c7d6681a2577039fd5a`) on `teamwork/vip-mega-goal-20261122`.
   - Independent `env -u GIT_CONFIG_COUNT bash scripts/verify-workspace.sh --feature-worktree --expected-head 9214b30c493bd3acd5df8fd755a1613259207131` passed (`exit 0`, `1 SKIPPED / NOT_OBSERVED`, `DEVELOPMENT_SOURCE_AUTH_ENFORCEMENT=DISABLED_BY_OWNER`).
   - Gate PASS (`2 Reviewers APPROVE`, `2 Challengers APPROVE`, `Auditor CLEAN`).
-- **Pause-Time Worktree & Branch State Verified (`2026-11-22T08:32Z`):**
-  - Integration worktree `/Users/yusuf/Repos/vip-antigravity-20261122-workspace`: branch `teamwork/vip-mega-goal-20261122`, clean prior to this pause-checkpoint commit.
-  - `W0` worktree `/Users/yusuf/Repos/vip-antigravity-20261122-workspace/.worktrees/teamwork-20261122/w0-contracts`: branch `lane/w0-contracts`, clean `HEAD` = `f414dfe699b4e71a26999c57a674b1bde68b126f` (tree `0e2df8501f1c5a017e312414844761adf88e9c34`). Iteration 2 `teamwork_reviewer_w0_r2_2` = `APPROVE`, `teamwork_auditor_w0_r2` = `CLEAN`; remaining R2 verifiers (`reviewer_1`, `challenger_1`, `challenger_2`) stopped on 429 before completion.
-  - `W3/M5` worktree `/Users/yusuf/Repos/vip-antigravity-20261122-workspace/.worktrees/teamwork-20261122/w3-m5`: branch `lane/w3-m5`, `HEAD` = `9214b30c493bd3acd5df8fd755a1613259207131` (tree `6977c12efd97538ce8161c7d6681a2577039fd5a`), with untracked WIP files `docs/agent-runs/vip-retrieval-quality-01/PROSPECTIVE_5PLUS5_AI_PANEL_PROTOCOL.md` (18,370 bytes) and `tests/retrieval_quality/test_ai_panel_review.py` (33,753 bytes); `experiments/retrieval_quality/ai_panel_review.py` not yet created. Baseline `tests/retrieval_quality/{test_metrics.py,test_review_input.py}` passed (`28 passed in 0.02s`).
+- **Pause-Time Checkpoint & Active Lanes:**
+  - Integration worktree `/Users/yusuf/Repos/vip-antigravity-20261122-workspace`: branch `teamwork/vip-mega-goal-20261122`, pause checkpoint `894188938ed0e0c7698e0a192b990d9bddded288` (tree `844ff08fe0cc3b8ab8777fece3db278ca77a4471`).
+  - `W0` worktree `/Users/yusuf/Repos/vip-antigravity-20261122-workspace/.worktrees/teamwork-20261122/w0-contracts`: branch `lane/w0-contracts`, clean `HEAD` = `f414dfe699b4e71a26999c57a674b1bde68b126f` (tree `0e2df8501f1c5a017e312414844761adf88e9c34`), **VERIFIED** under Iteration 2 Gate PASS (`teamwork_reviewer_w0_r2_1_rep` APPROVE [17/17 target + 3,531 passed / 1 xfailed / 1 pre-existing base failure in `tests/scripts/`], `teamwork_reviewer_w0_r2_2` APPROVE, `teamwork_challenger_w0_r2_1` APPROVE [31/31 probes], `teamwork_challenger_w0_r2_2_rep` APPROVE, `teamwork_auditor_w0_r2` CLEAN).
+  - `W0` integrated onto `teamwork/vip-mega-goal-20261122` via `--no-ff` merge at `W0_MERGE_SHA` `69a0262cf417e344f0fdd6f62dcd35fc5599c515` (tree `a0494e5a9fcb1d8c6fd78d16dae5308d7aa1f562`), adding ONLY `src/vip_fvs/reels_contracts.py` (2,386 lines) and `tests/contracts/test_reels_shared_contracts.py` (1,545 lines); this freeze-record commit immediately following `69a0262cf417e344f0fdd6f62dcd35fc5599c515` establishes `CONTRACT_FREEZE_SHA`.
+  - `W3/M5` worktree `/Users/yusuf/Repos/vip-antigravity-20261122-workspace/.worktrees/teamwork-20261122/w3-m5`: branch `lane/w3-m5`, continuing concurrently from base `9214b30c493bd3acd5df8fd755a1613259207131` (baseline `tests/retrieval_quality/{test_metrics.py,test_review_input.py}` passed `28 passed in 0.02s`).
 
 ---
 
 ## 2. ONLY_REPORTED Items (Not Independently Re-Executed Yet)
 
 - Pre-existing baseline test counts from `/Users/yusuf/Repos/vip-antigravity-handoff-final-20261122.md` were cited in Step 0 survey handoffs.
-- In `W0` Iteration 2, `teamwork_worker_w0_r2` reported 17/17 target contract tests + `verify-workspace.sh` pass on `f414dfe699b4e71a26999c57a674b1bde68b126f` (confirmed by `reviewer_w0_r2_2` and `auditor_w0_r2`, awaiting `reviewer_w0_r2_1` full-suite + `challenger_w0_r2_{1,2}` before Gate PASS).
 
 ---
 
 ## 3. NOT_OBSERVED Items (Pending Future Waves or Outside Scope)
 
 - **M1–M8 Engineering Deliverables (Pending Execution):**
-  - `W0`: `src/vip_fvs/reels_contracts.py`, `tests/contracts/test_reels_shared_contracts.py` (`CONTRACT_FREEZE_SHA`)
   - `W3 / M5`: `docs/agent-runs/vip-retrieval-quality-01/PROSPECTIVE_5PLUS5_AI_PANEL_PROTOCOL.md`, `experiments/retrieval_quality/ai_panel_review.py`, `tests/retrieval_quality/test_ai_panel_review.py`
-  - `W1 / M1`: `search.py`, `semantic_index.py`, `source_adapter.py`, `multi_source_retrieval.py`, `candidate_quality.py`, `cli.py`, M1 tests
+  - `W1 / M1`: `search.py`, `semantic_index.py`, `source_adapter.py`, `multi_source_retrieval.py`, `candidate_quality.py`, `src/vip_fvs/cli.py`, M1 tests
   - `W2 / M2`: `src/vip_fvs/temporal_handles.py`, M2 unit/integration tests
   - `W4 / M3`: `src/vip_fvs/reels_proposal.py`, M3 unit/integration tests
   - `W5 / M4`: `src/vip_fvs/timeline_interchange.py`, M4 unit/integration tests, isolated `w5-m4` venv + `opentimelineio` wheel availability
@@ -71,23 +70,24 @@
 
 ---
 
-## 4. READY Frontier (Exact Resume Instructions After Quota Reset)
+## 4. READY Frontier (Wave 0 Frozen -> Wave 1 Unlocked)
 
-Both in-flight lanes (`W0` and `W3 / M5`) remain preserved with zero pruned/deleted worktrees or branches:
+All historical worktrees and branches remain preserved with zero `--prune` or deletions:
 
-1. **Resume `W0` (`w0-contracts` at `lane/w0-contracts@f414dfe699b4e71a26999c57a674b1bde68b126f`):**
-   - Do **NOT** re-edit `reels_contracts.py` unless new findings arise.
-   - Dispatch fresh `teamwork_reviewer` (primary full-suite + target tests), `teamwork_challenger` (2 probes: Erratum B/Gate-3/from_record and Erratum A/Proposals) against `f414dfe699b4e71a26999c57a674b1bde68b126f` inside `w0-contracts` (alongside existing R2 `reviewer_w0_r2_2` APPROVE + `auditor_w0_r2` CLEAN in `sub_orch_w0/GATE_STATUS.md`).
-   - On Gate **PASS**, integrate `f414dfe699b4e71a26999c57a674b1bde68b126f` onto `teamwork/vip-mega-goal-20261122`, verify `test_reels_shared_contracts.py` + `verify-workspace.sh`, record `CONTRACT_FREEZE_SHA` in `ledger.md`, and **immediately launch `W1 (M1)` + `W2 (M2)` concurrently** (explicitly assigning `src/vip_fvs/cli.py` to `W1`).
-2. **Resume `W3 / M5` (`w3-m5` at `lane/w3-m5@9214b30c493bd3acd5df8fd755a1613259207131` + WIP drafts):**
-   - Spawn fresh `teamwork_worker` in `w3-m5` with `sub_orch_w3_m5` Step 2B.a handoffs (`teamwork_spec_miner_m5_r1`, `teamwork_explorer_m5_r1_1`, `teamwork_explorer_m5_r1_2`) to review/finalize `PROSPECTIVE_5PLUS5_AI_PANEL_PROTOCOL.md` & `tests/retrieval_quality/test_ai_panel_review.py`, implement `experiments/retrieval_quality/ai_panel_review.py`, run `tests/retrieval_quality/` + Erratum C import-origin + `QUERY_AND_LABEL_PROTOCOL.md` immutability checks, and commit onto `lane/w3-m5`.
-   - Execute Step 2B.c/d/e verification wave (2 Reviewers + 2 Challengers + 1 Auditor) and Gate, then integrate `W3_INTEGRATED_SHA` onto `teamwork/vip-mega-goal-20261122`.
+1. **`W1 (M1)` — `READY` (Multi-Occurrence Attribution & Quality):**
+   - Launch on `CONTRACT_FREEZE_SHA` (`teamwork/vip-mega-goal-20261122` `HEAD` after this freeze commit) in an isolated worktree.
+   - Exclusive writer ownership: `experiments/persistent_local_index/search.py`, `src/vip_fvs/semantic_index.py`, `src/vip_fvs/source_adapter.py`, `src/vip_fvs/multi_source_retrieval.py`, `src/vip_fvs/candidate_quality.py`, **`src/vip_fvs/cli.py`** (explicitly assigned to `W1`), and M1 unit/integration tests.
+2. **`W2 (M2)` — `READY` (Temporal Handles & PTS Refinement):**
+   - Launch concurrently with `W1` on `CONTRACT_FREEZE_SHA` in an isolated worktree.
+   - Exclusive writer ownership: `src/vip_fvs/temporal_handles.py`, `tests/vip_fvs/unit/test_temporal_handles.py`, and `tests/vip_fvs/integration/test_vfr_context_refinement.py`.
+3. **`W3 (M5)` — Continuing Concurrently (`w3-m5` at `lane/w3-m5`):**
+   - Offline simulated 5+5 AI evaluation panel (`PROSPECTIVE_5PLUS5_AI_PANEL_PROTOCOL.md`, `experiments/retrieval_quality/ai_panel_review.py`, `tests/retrieval_quality/test_ai_panel_review.py`).
 
 ---
 
 ## 5. BLOCKED Decisions & Hard Boundaries
 
-- **Blocked by Design Dependencies (Expected):** `W1`/`W2` wait on `CONTRACT_FREEZE_SHA`; `W4`/`W5` wait on `WAVE1_INTEGRATED_SHA`; `W6` waits immediately on `WAVE2_REELS_INTEGRATED_SHA` (NOT on `W3`); `W7` waits on `W3` + `W6`; `M8` waits on `W7`.
+- **Blocked by Design Dependencies (Expected):** `W4`/`W5` wait on `WAVE1_INTEGRATED_SHA`; `W6` waits immediately on `WAVE2_REELS_INTEGRATED_SHA` (NOT on `W3`); `W7` waits on `W3` + `W6`; `M8` waits on `W7`.
 - **Blocked by Owner Boundary (Hard Prohibitions):** Real/archive footage, AI model weight downloads/execution, external AI provider calls, fabricated human gold, real exports, Gate promotion, `src/gate0/` or `src/gate3/` edits, `QUERY_AND_LABEL_PROTOCOL.md` edits, `--prune` / deleting historical worktrees/branches, or merging into `main`.
 
 ---
