@@ -17,7 +17,14 @@
 |---|---|---|
 | **Tamamlanan & Testlerden Geçip Entegre Edilenler** | **M0**, **W0 (Ortak Sözleşme Dondurma)**, **M1 / W1**, **M2 / W2**, **M5 / W3**, **M3 / W4**, **M4 / W5**, **M6 / W6** | **%100 TAMAMLANDI** ve `teamwork/vip-mega-goal-20261122` dalına temizce birleştirildi (`--no-ff`) |
 | **Yarım Kalanlar (Kodlaması Başlayıp Bitmeyenler)** | **YOK (0 adet)** | Hiçbir çalışma yarım bırakılmadı; tüm özellik aşamaları (`M0–M6`) ana entegrasyon dalına eklendi |
-| **Hiç Başlanmayanlar (Kalan Aşamalar)** | **M7 / W7**, **M8** (+ konsolide Taslak PR) | **BAŞLANMADI (`NOT_STARTED`)** — Sıradaki aşama: `M7 / W7` (`READY`) |
+| **Yarım Kalan** | **M7 / W7** | **KISMEN (`PARTIAL`)** — `tests/contracts/test_mega_goal_historical_compatibility.py` yazıldı (4 test geçiyor), `lane/w7-m7@043ffbb12967f7d01482ae8a97d5f5cb3d6bd82f` dalında, **henüz ana dala birleştirilmedi**. `tests/vip_fvs/adversarial/test_reels_portfolio_safety_and_invariants.py` **hiç yazılmadı**. Haftalık kota (429, ~155 saat) nedeniyle durdu. |
+| **Hiç Başlanmayanlar (Kalan Aşamalar)** | **M8** (+ konsolide Taslak PR) | **BAŞLANMADI (`NOT_STARTED`)** — M7 bitince başlar |
+
+> **GÜNCEL DURUM (2026-11-22T18:18Z):** M0, W0, M1, M2, M3, M4, M5, M6 tamamlandı, entegre ve GitHub'da. Yukarıdaki tabloda M7 için "yarım kalan" satırı geçerlidir; "Yarım Kalanlar: YOK" satırı eskidir.
+>
+> **M7'ye devam için:** `git checkout lane/w7-m7` (worktree: `.worktrees/teamwork-20261122/w7-m7`). Eksik dosya `tests/vip_fvs/adversarial/test_reels_portfolio_safety_and_invariants.py` (symlink/hardlink/path-traversal reddi, kaynak bayt değişmezliği, `binding_eligible`/`export_eligible=False`, `CANDIDATE_STREAM_IDENTITY_UNESTABLISHED`, AI panel `human_gold_accepted=False`, strict JSON). Sonra `lane/w7-m7` → `teamwork/vip-mega-goal-20261122` `--no-ff` birleştir, ardından M8.
+>
+> **Bilinen sınırlamalar:** `opentimelineio` kurulu değil → OTIO yalnızca `EXPERIMENTAL_OTIO_LIKE` / `NOT_OBSERVED`; gerçek NLE içe aktarma `NOT_OBSERVED`; M3–M6 için bağımsız reviewer/challenger kapıları çalıştırılmadı (tek-ajan + ebeveyn doğrulaması), yalnızca M0–M2, M5 ve W0 5'li kapıdan geçti.
 
 > **Önemli Not:** Mevcut entegrasyon dalı üzerindeki (`W3/M5` birleşimi + rüzgar-kesme devir güncellemesi sonrası) kod tabanında **1643 test** (`tests/contracts/test_reels_shared_contracts.py`, `tests/vip_fvs/unit/`, `tests/vip_fvs/integration/`, `tests/retrieval_quality/`) ve **299 torch-dışı `persistent_local_index` testi** (`299 passed, 10 skipped`) doğrudan çalıştırılarak doğrulanmıştır. `scripts/verify-workspace.sh --feature-worktree` sıfır hata (`exit 0`) vermektedir (`1 check SKIPPED / NOT_OBSERVED`: izole worktree'de harici `reference-pack`; `DEVELOPMENT_SOURCE_AUTH_ENFORCEMENT=DISABLED_BY_OWNER`).
 
