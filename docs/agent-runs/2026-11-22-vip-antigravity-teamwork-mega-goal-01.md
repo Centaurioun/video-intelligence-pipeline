@@ -1,11 +1,11 @@
 # VIP/ANTIGRAVITY-TEAMWORK-MEGA-GOAL/01 — Owner-directed large engineering portfolio
 
-**Date:** 2026-11-22  
-**Status:** PROPOSED_TEAMWORK_GOAL — AWAITING SENTINEL DESIGN AND OWNER PLAN APPROVAL  
-**Repository:** https://github.com/Centaurioun/video-intelligence-pipeline  
-**Observed GitHub baseline for drafting:** main@47cd504896d43103bd4d5a83e18f2e67c1bcada3 (PR #307 merged). Reverify before launch.  
-**Requested platform:** Google Antigravity App, model selection **Orchestrator — Gemini 4 Argon Medium**, followed by **/teamwork**. Let Antigravity choose actual faster executors dynamically; do not assume a particular model ran without observed metadata.  
-**Mode:** One large, bounded, resumable software-engineering Goal spanning genuinely useful, dependency-safe milestones; Teamwork must present a detailed plan for Owner review before code execution.  
+- **Date:** 2026-11-22
+- **Status:** PROPOSED_TEAMWORK_GOAL — AWAITING SENTINEL DESIGN AND OWNER PLAN APPROVAL
+- **Repository:** https://github.com/Centaurioun/video-intelligence-pipeline
+- **Observed GitHub baseline for drafting:** main@47cd504896d43103bd4d5a83e18f2e67c1bcada3 (PR #307 merged). Reverify before launch.
+- **Requested platform:** Google Antigravity App, model selection **Orchestrator — Gemini 4 Argon Medium**, followed by **/teamwork**. Let Antigravity choose actual faster executors dynamically; do not assume a particular model ran without observed metadata.
+- **Mode:** One large, bounded, resumable software-engineering Goal spanning genuinely useful, dependency-safe milestones; Teamwork must present a detailed plan for Owner review before code execution.
 **This file is the durable Goal request, NOT an already-approved implementation plan, feature authorization, Gate acceptance, or proof of runtime behavior.**
 
 ## 0. Primary mission — do not lose the real product outcome
@@ -195,7 +195,7 @@ The approved, in-scope software Goal is complete ONLY when:
 
 ## 9. Launch instructions for the Owner
 
-1. First: have Codex independently synchronize or prepare a clean local workspace and produce its signed/verified local Git state receipt; do not discard dirty worktrees.
+1. First: have Codex independently synchronize or prepare a clean local workspace and produce its evidence-backed local Git synchronization receipt; do not discard dirty worktrees.
 2. Verify that this Goal file is present at the declared path on the **current local commit** (after its documentation PR is approved and merged, or by separately verified read-only access to its unmerged exact branch). Do not assume a GitHub PR file is already in local main.
 3. In Google Antigravity, choose **Orchestrator Gemini 4 Argon Medium**. Invoke **/teamwork** with the short launch instruction referring to this exact file.
 4. Require Teamwork to inspect the code, propose its sizeable milestone plan, present scope/risks/acceptance, and **wait for Owner plan approval**. Do not start actual code implementation before that approval.
