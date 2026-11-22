@@ -87,6 +87,7 @@ class MultiSourceRunJournal:
             authorizations=self._synthetic_authorizations, operation="multi-source-reconcile",
             output_root=self._preflight_output_root,
             manifest_digest=self._current.manifest_digest, plan_digest=plan_digest,
+            schema_version=getattr(self._current, "schema_version", None),
         )
         _preflight_source_bytes(self._current.entries, self._authorize_source)
 
@@ -218,6 +219,7 @@ def start_or_resume(path: str | Path, previous: Any, current: Any, *, generation
             authorizations=synthetic_authorizations, operation="multi-source-reconcile",
             output_root=Path(preflight_output_root), manifest_digest=current.manifest_digest,
             plan_digest=plan_digest,
+            schema_version=getattr(current, "schema_version", None),
         )
         _preflight_source_bytes(current.entries, authorize_source)
     expected = []
