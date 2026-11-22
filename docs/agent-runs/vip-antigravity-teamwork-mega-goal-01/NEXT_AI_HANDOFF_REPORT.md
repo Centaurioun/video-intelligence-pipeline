@@ -15,9 +15,9 @@
 
 | Kategori | Aşamalar | Durum |
 |---|---|---|
-| **Tamamlanan & Testlerden Geçip Entegre Edilenler** | **M0**, **W0 (Ortak Sözleşme Dondurma)**, **M1 / W1**, **M2 / W2**, **M5 / W3**, **M3 / W4**, **M4 / W5** | **%100 TAMAMLANDI** ve `teamwork/vip-mega-goal-20261122` dalına temizce birleştirildi (`--no-ff`) |
-| **Yarım Kalanlar (Kodlaması Başlayıp Bitmeyenler)** | **YOK (0 adet)** | Hiçbir çalışma yarım bırakılmadı; tamamlanan tüm şeritler (`W0`, `W1`, `W2`, `W3`, `W4`, `W5`) ana entegrasyon dalına eklendi |
-| **Hiç Başlanmayanlar (Kalan Aşamalar)** | **M6 / W6**, **M7 / W7**, **M8** (+ konsolide Taslak PR) | **BAŞLANMADI (`NOT_STARTED`)** — Sıradaki aşama: `M6 / W6` (`READY`) |
+| **Tamamlanan & Testlerden Geçip Entegre Edilenler** | **M0**, **W0 (Ortak Sözleşme Dondurma)**, **M1 / W1**, **M2 / W2**, **M5 / W3**, **M3 / W4**, **M4 / W5**, **M6 / W6** | **%100 TAMAMLANDI** ve `teamwork/vip-mega-goal-20261122` dalına temizce birleştirildi (`--no-ff`) |
+| **Yarım Kalanlar (Kodlaması Başlayıp Bitmeyenler)** | **YOK (0 adet)** | Hiçbir çalışma yarım bırakılmadı; tüm özellik aşamaları (`M0–M6`) ana entegrasyon dalına eklendi |
+| **Hiç Başlanmayanlar (Kalan Aşamalar)** | **M7 / W7**, **M8** (+ konsolide Taslak PR) | **BAŞLANMADI (`NOT_STARTED`)** — Sıradaki aşama: `M7 / W7` (`READY`) |
 
 > **Önemli Not:** Mevcut entegrasyon dalı üzerindeki (`W3/M5` birleşimi + rüzgar-kesme devir güncellemesi sonrası) kod tabanında **1643 test** (`tests/contracts/test_reels_shared_contracts.py`, `tests/vip_fvs/unit/`, `tests/vip_fvs/integration/`, `tests/retrieval_quality/`) ve **299 torch-dışı `persistent_local_index` testi** (`299 passed, 10 skipped`) doğrudan çalıştırılarak doğrulanmıştır. `scripts/verify-workspace.sh --feature-worktree` sıfır hata (`exit 0`) vermektedir (`1 check SKIPPED / NOT_OBSERVED`: izole worktree'de harici `reference-pack`; `DEVELOPMENT_SOURCE_AUTH_ENFORCEMENT=DISABLED_BY_OWNER`).
 
@@ -95,6 +95,15 @@ Aşağıdaki aşamalar **tamamlandı, bağımsız doğrulamalardan geçti ve `te
   - `src/vip_fvs/timeline_interchange.py` (1.421 satır: `build_editable_timeline_interchange`, `interchange_to_variant`, `export_otio_timeline_dict`, `import_otio_timeline_dict`, `save_editable_timeline_interchange`, `load_editable_timeline_interchange`, `save_otio_timeline_json`, `load_otio_timeline_json`, `is_opentimelineio_available`, `TimelineInterchangeRefusal`; Erratum A ve Bağlayıcı Açıklamalar A & B tam uyumu; `external_nle_import="NOT_OBSERVED"`, `otio_schema_mode="EXPERIMENTAL_OTIO_LIKE"`, `otio_library_verification="NOT_OBSERVED"`)
   - `tests/vip_fvs/unit/test_timeline_interchange.py` (558 satır)
   - `tests/vip_fvs/integration/test_proposal_interchange_roundtrip.py` (367 satır)
+
+### 2.8 M6 / W6 — Sentetik / Üretilmiş-Medya Uçtan Uca Operatör Yolculuğu ve Kesinti Kurtarma (`TAMAMLANDI`)
+- **Lane Branch / Worktree:** `lane/w6-m6@ee6e2cbb4964b6048851bb98b3e7a9c5812deee0` (`.worktrees/teamwork-20261122/w6-m6`)
+- **Merge SHA:** `2baa570d0e1ac55ffa9755cb8953b196d4c07af3`
+- **Oluşturulan / Güncellenen Dosyalar:**
+  - `src/vip_fvs/cli_reels_journey.py` (1.424 satır: 6 aşamalı `run_generated_reels_journey`, CLI `main`, `vip_fvs.reels_journey_journal.v1`, `vip_fvs.reels_journey_receipt.v1`, `--stop-after-stage` / `--resume` deterministik kurtarma, `O_NOFOLLOW` güvenlik ve `ReelsJourneyRefusal` kontrolleri)
+  - `src/vip_fvs/multi_source_recovery.py` (`_preflight_batch` için `v1.1` `schema_version` iletimi)
+  - `docs/guides/vip-fvs-generated-reels-rough-cut-journey.md` (118 satır)
+  - `tests/vip_fvs/integration/test_generated_reels_operator_journey.py` (551 satır: 10 uçtan uca ve kesinti kurtarma testi)
 
 ---
 
