@@ -61,6 +61,7 @@ CORE_INTERVAL_OUT_OF_BOUNDS = "CORE_INTERVAL_OUT_OF_BOUNDS"
 _O_CLOEXEC = getattr(os, "O_CLOEXEC", 0)
 _O_NOFOLLOW = getattr(os, "O_NOFOLLOW", 0)
 _O_DIRECTORY = getattr(os, "O_DIRECTORY", 0)
+_O_NONBLOCK = getattr(os, "O_NONBLOCK", 0)
 _SYMLINK_ERRNOS = {errno.ELOOP}
 if hasattr(errno, "EMLINK"):  # pragma: no cover - platform-specific spelling
     _SYMLINK_ERRNOS.add(errno.EMLINK)
@@ -199,10 +200,14 @@ def _traverse_and_open_nofollow(
             raise TemporalHandleRefusal(
                 SOURCE_SYMLINK_REFUSED, f"leaf path is a symlink: {display}"
             )
+        if not stat.S_ISREG(leaf_lstat.st_mode):
+            raise TemporalHandleRefusal(
+                SOURCE_NOT_REGULAR, f"source is not a regular file: {display}"
+            )
         try:
             leaf_fd = os.open(
                 leaf_name,
-                os.O_RDONLY | _O_NOFOLLOW | _O_CLOEXEC,
+                os.O_RDONLY | _O_NOFOLLOW | _O_CLOEXEC | _O_NONBLOCK,
                 dir_fd=dir_fd,
             )
         except OSError as exc:
@@ -460,6 +465,20 @@ def resolve_occurrence_stream_binding(
                 CANDIDATE_STREAM_IDENTITY_UNESTABLISHED,
                 f"invalid stream_attribution_state: {raw_stream_state!r}",
             )
+        if isinstance(raw_stream, bool) or not isinstance(raw_stream, int) or raw_stream < 0:
+            raise TemporalHandleRefusal(
+                CANDIDATE_STREAM_IDENTITY_UNESTABLISHED,
+                f"selected_stream_index must be a non-negative exact integer, got {raw_stream!r}",
+            )
+
+        eff_row_id = row_id if row_id is not None else _get(candidate_or_binding, "row_id")
+        if eff_row_id is not None and (
+            isinstance(eff_row_id, bool) or not isinstance(eff_row_id, int) or eff_row_id < 0
+        ):
+            raise TemporalHandleRefusal(
+                STREAM_IDENTITY_MISMATCH,
+                f"row_id must be a non-negative exact integer, got {eff_row_id!r}",
+            )
 
         eff_manifest_digest = (
             manifest_digest
@@ -485,7 +504,7 @@ def resolve_occurrence_stream_binding(
                 occurrence_identity_state=occurrence_identity_state,
                 row_id=row_id,
             )
-        except ReelsContractError as exc:
+        except (ReelsContractError, TypeError) as exc:
             msg = str(exc)
             if CANDIDATE_STREAM_IDENTITY_UNESTABLISHED in msg:
                 raise TemporalHandleRefusal(CANDIDATE_STREAM_IDENTITY_UNESTABLISHED, msg) from exc
@@ -494,6 +513,13 @@ def resolve_occurrence_stream_binding(
                     OCCURRENCE_IDENTITY_UNPROVEN_IN_V1_MANIFEST, msg
                 ) from exc
             raise TemporalHandleRefusal(STREAM_IDENTITY_MISMATCH, msg) from exc
+
+        raw_source_revision_id = _get(candidate_or_binding, "source_revision_id")
+        if raw_source_revision_id is not None and raw_source_revision_id != binding.revision_id:
+            raise TemporalHandleRefusal(
+                STREAM_IDENTITY_MISMATCH,
+                f"candidate source_revision_id {raw_source_revision_id!r} != revision_id {binding.revision_id!r}",
+            )
 
     try:
         binding.require_verified_stream()
@@ -586,6 +612,26 @@ def _resolve_admissible_tail(table: PtsTable, measured: Mapping[str, Any]) -> An
     if not tail.binding_eligible or tail.end_ticks is None:
         return None
     return tail
+
+
+class _NormalizedProvenanceProxy:
+    """Read-only proxy overriding ``source_path`` without mutating the caller's object."""
+
+    def __init__(self, target: Any, source_path: str) -> None:
+        self._target = target
+        self.source_path = source_path
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(self._target, name)
+
+
+def _with_normalized_source_path(candidate_or_binding: Any, eff_path: Path) -> Any:
+    eff_str = str(eff_path)
+    if isinstance(candidate_or_binding, Mapping):
+        normalized = dict(candidate_or_binding)
+        normalized["source_path"] = eff_str
+        return normalized
+    return _NormalizedProvenanceProxy(candidate_or_binding, eff_str)
 
 
 def _refine_with_inmemory_probe(
@@ -716,6 +762,13 @@ def refine_clip_with_handles(
             INVALID_CORE_SPECIFICATION,
             "core_start_pts and core_end_pts must be provided together",
         )
+    if (core_start_pts is not None or core_end_pts is not None) and (
+        core_pre_frames != 0 or core_post_frames != 1
+    ):
+        raise TemporalHandleRefusal(
+            INVALID_CORE_SPECIFICATION,
+            "specify either core_start_pts/core_end_pts or non-default core_pre_frames/core_post_frames, not both",
+        )
     if handle_start_pts is not None and head_handle_frames != 0:
         raise TemporalHandleRefusal(
             INVALID_HANDLE_SPECIFICATION,
@@ -740,7 +793,7 @@ def refine_clip_with_handles(
     verified_stream = binding.require_verified_stream()
 
     # 3. Link-safe, hardlink-safe, containment-checked container read & SHA-256 check
-    _eff_path, sha256_before, raw_bytes, file_ident_before = _read_regular_file_guarded(
+    eff_path, sha256_before, raw_bytes, file_ident_before = _read_regular_file_guarded(
         binding.source_path,
         expected_sha256=binding.source_sha256,
         source_root=source_root,
@@ -1129,11 +1182,14 @@ def refine_clip_with_handles(
     cand_ref = f"cand:{binding.revision_id}:row{binding.row_id}"
     measured_tb = (1, media_timescale)
 
+    eff_source_locator = str(eff_path)
+    normalized_provenance = _with_normalized_source_path(candidate_or_binding, eff_path)
+
     core_req = RefinementRequest(
         request_id=f"{req_prefix}:core",
         candidate_assertion_ref=cand_ref,
         source_revision_id=binding.revision_id,
-        source_locator=binding.source_path,
+        source_locator=eff_source_locator,
         expected_source_sha256=sha256_before,
         selected_stream_index=verified_stream,
         requested_start_pts=resolved_core_start,
@@ -1146,7 +1202,7 @@ def refine_clip_with_handles(
         request_id=f"{req_prefix}:handle",
         candidate_assertion_ref=cand_ref,
         source_revision_id=binding.revision_id,
-        source_locator=binding.source_path,
+        source_locator=eff_source_locator,
         expected_source_sha256=sha256_before,
         selected_stream_index=verified_stream,
         requested_start_pts=resolved_handle_start,
@@ -1160,7 +1216,7 @@ def refine_clip_with_handles(
         assert probe_streams is not None and probe_digest is not None
         core_ref = _refine_with_inmemory_probe(
             core_req,
-            candidate_or_binding,
+            normalized_provenance,
             container_bytes=raw_bytes,
             source_digest_before=sha256_before,
             probe_streams=probe_streams,
@@ -1172,7 +1228,7 @@ def refine_clip_with_handles(
         )
         handle_ref = _refine_with_inmemory_probe(
             handle_req,
-            candidate_or_binding,
+            normalized_provenance,
             container_bytes=raw_bytes,
             source_digest_before=sha256_before,
             probe_streams=probe_streams,
@@ -1185,7 +1241,7 @@ def refine_clip_with_handles(
     else:
         core_res = refine_requested_candidate(
             core_req,
-            candidate_or_binding,
+            normalized_provenance,
             tool_identity=tool_identity,
             declared_rate=declared_rate,
             snapshot_evidence=snapshot_evidence,
@@ -1194,7 +1250,7 @@ def refine_clip_with_handles(
         )
         handle_res = refine_requested_candidate(
             handle_req,
-            candidate_or_binding,
+            normalized_provenance,
             tool_identity=tool_identity,
             declared_rate=declared_rate,
             snapshot_evidence=snapshot_evidence,

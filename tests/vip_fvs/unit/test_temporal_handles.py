@@ -5,6 +5,8 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import signal
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -940,3 +942,318 @@ def test_link_guards_containment_and_source_byte_immutability(tmp_path: Path) ->
     mutated_mp4.write_bytes(before_bytes + b"tamper")
     with pytest.raises(th.TemporalHandleRefusal, match=rc.STREAM_IDENTITY_MISMATCH):
         th.verify_source_file_immutable_no_links(mutated_mp4, expected_sha256=digest, source_root=tmp_path)
+
+
+# ---------------------------------------------------------------------------
+# 6. Iteration-2 regression tests (FIFO non-blocking, relative source_root,
+#    bool/float stream/row_id, conflicting core args, source_revision_id)
+# ---------------------------------------------------------------------------
+
+
+def test_fifo_refused_without_blocking(tmp_path: Path) -> None:
+    if not hasattr(os, "mkfifo"):
+        pytest.skip("os.mkfifo not available on platform")
+
+    fifo_path = tmp_path / "named_pipe.fifo"
+    os.mkfifo(fifo_path)
+
+    class _FifoBlockedTimeout(Exception):
+        pass
+
+    def _run_with_alarm(fn: Any) -> None:
+        if not hasattr(signal, "SIGALRM"):
+            fn()
+            return
+
+        def _on_alarm(_signum: int, _frame: Any) -> None:
+            raise _FifoBlockedTimeout("FIFO open blocked indefinitely")
+
+        prev_handler = signal.signal(signal.SIGALRM, _on_alarm)
+        signal.alarm(1)
+        try:
+            fn()
+        finally:
+            signal.alarm(0)
+            signal.signal(signal.SIGALRM, prev_handler)
+
+    def _check_verify() -> None:
+        with pytest.raises(th.TemporalHandleRefusal) as exc_info:
+            th.verify_source_file_immutable_no_links(fifo_path, expected_sha256="0" * 64)
+        assert exc_info.value.code == th.SOURCE_NOT_REGULAR
+
+    def _check_refine() -> None:
+        with pytest.raises(th.TemporalHandleRefusal) as exc_info:
+            th.refine_clip_with_handles(
+                _make_binding(fifo_path, "0" * 64),
+                core_start_pts=0,
+                core_end_pts=100,
+            )
+        assert exc_info.value.code == th.SOURCE_NOT_REGULAR
+
+    _run_with_alarm(_check_verify)
+    _run_with_alarm(_check_refine)
+
+
+def test_relative_source_path_with_source_root_refinement_and_without_root_refusal(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    media_root = tmp_path / "media_root"
+    sub = media_root / "nested"
+    other_cwd = tmp_path / "other_cwd"
+    other_cwd.mkdir(parents=True)
+
+    single_mp4, single_sha = _write_mp4(
+        sub / "clip.mp4",
+        gate3.fixturegen.build_mp4(media_timescale=1000, sample_deltas=(100, 100, 100)),
+    )
+    assert single_mp4.is_file()
+
+    # Decoy file at CWD / nested / clip.mp4 with different bytes to prove CWD is never used
+    _write_mp4(
+        other_cwd / "nested" / "clip.mp4",
+        gate3.fixturegen.build_mp4(media_timescale=1000, sample_deltas=(200, 200)),
+    )
+
+    multi_mp4, multi_sha = _write_mp4(
+        sub / "multi.mp4",
+        gate3.fixturegen.build_recipe("audio_then_video"),
+    )
+    assert multi_mp4.is_file()
+    probe_streams = [
+        {"index": 0, "codec_type": "audio", "id": "0x1"},
+        {"index": 1, "codec_type": "video", "id": "0x2"},
+    ]
+    probe_path, probe_digest = _write_probe_json(tmp_path / "probe.json", probe_streams)
+
+    monkeypatch.chdir(other_cwd)
+
+    # (a) Single-track / file-probe path with relative binding.source_path and CWD != media_root
+    rel_single_binding = _make_binding(Path("nested/clip.mp4"), single_sha)
+    clip_single = th.refine_clip_with_handles(
+        rel_single_binding,
+        core_start_pts=0,
+        core_end_pts=100,
+        source_root=media_root,
+    )
+    assert clip_single.occurrence_binding.source_path == "nested/clip.mp4"
+    assert clip_single.core_refinement_dict()["source_content_digest"] == single_sha
+    assert gate3.refinement.is_binding_eligible(clip_single.core_refinement_dict()) is True
+    assert gate3.refinement.is_binding_eligible(clip_single.handle_refinement_dict()) is True
+    assert rc.MeasuredClipWithHandles.from_record(clip_single.to_record()) == clip_single
+
+    # (a2) Custom duck-typed object with relative source_path & CWD != media_root
+    obj_cand = SimpleNamespace(
+        occurrence_id="occ_obj_rel",
+        revision_id="rev_obj_rel",
+        content_id="content_obj_rel",
+        source_path="nested/clip.mp4",
+        source_sha256=single_sha,
+        selected_stream_index=0,
+        stream_attribution_state="VERIFIED",
+        occurrence_identity_state="VERIFIED",
+        row_id=4,
+        generation_id="gen_rel",
+        space_id="space_rel",
+        source_revision_id="rev_obj_rel",
+    )
+    clip_obj = th.refine_clip_with_handles(
+        obj_cand,
+        manifest_digest=_MAN_DIGEST,
+        inventory_digest=_INV_DIGEST,
+        core_start_pts=0,
+        core_end_pts=100,
+        source_root=media_root,
+    )
+    assert obj_cand.source_path == "nested/clip.mp4"
+    assert clip_obj.occurrence_binding.source_path == "nested/clip.mp4"
+    assert gate3.refinement.is_binding_eligible(clip_obj.core_refinement_dict()) is True
+    assert gate3.refinement.is_binding_eligible(clip_obj.handle_refinement_dict()) is True
+
+    # (b) Multi-track file-probe path with relative binding.source_path and CWD != media_root
+    rel_multi_binding = _make_binding(Path("nested/multi.mp4"), multi_sha, selected_stream_index=1)
+    clip_multi = th.refine_clip_with_handles(
+        rel_multi_binding,
+        core_start_pts=0,
+        core_end_pts=50,
+        probe_artifact_path=probe_path,
+        probe_digest=probe_digest,
+        source_root=media_root,
+    )
+    assert clip_multi.occurrence_binding.source_path == "nested/multi.mp4"
+    assert gate3.refinement.is_binding_eligible(clip_multi.core_refinement_dict()) is True
+    assert gate3.refinement.is_binding_eligible(clip_multi.handle_refinement_dict()) is True
+
+    # (c) Multi-track in-memory-probe path with duck-typed candidate having relative source_path
+    rel_cand = {
+        "occurrence_id": "occ_rel_inmem",
+        "revision_id": "rev_rel_inmem",
+        "content_id": "content_rel_inmem",
+        "source_path": "nested/multi.mp4",
+        "source_sha256": multi_sha,
+        "selected_stream_index": 1,
+        "stream_attribution_state": "VERIFIED",
+        "occurrence_identity_state": "VERIFIED",
+        "row_id": 2,
+        "generation_id": "gen_rel",
+        "space_id": "space_rel",
+    }
+    clip_inmem = th.refine_clip_with_handles(
+        rel_cand,
+        manifest_digest=_MAN_DIGEST,
+        inventory_digest=_INV_DIGEST,
+        core_start_pts=0,
+        core_end_pts=50,
+        probe_streams=probe_streams,
+        probe_digest=probe_digest,
+        source_root=media_root,
+    )
+    assert clip_inmem.occurrence_binding.source_path == "nested/multi.mp4"
+    assert gate3.refinement.is_binding_eligible(clip_inmem.core_refinement_dict()) is True
+    assert gate3.refinement.is_binding_eligible(clip_inmem.handle_refinement_dict()) is True
+
+    # (d) Relative source_path with source_root=None still fails closed
+    with pytest.raises(th.TemporalHandleRefusal) as exc_info:
+        th.refine_clip_with_handles(
+            rel_single_binding,
+            core_start_pts=0,
+            core_end_pts=100,
+            source_root=None,
+        )
+    assert exc_info.value.code == th.SOURCE_PATH_CONTAINMENT_VIOLATION
+
+
+def test_resolve_occurrence_stream_binding_bool_float_stream_and_row_id_refused(tmp_path: Path) -> None:
+    mp4, digest = _write_mp4(
+        tmp_path / "types.mp4",
+        gate3.fixturegen.build_mp4(media_timescale=1000, sample_deltas=(100, 100)),
+    )
+    base_cand: dict[str, Any] = {
+        "occurrence_id": "occ_types",
+        "revision_id": "rev_types",
+        "content_id": "content_types",
+        "source_path": str(mp4),
+        "source_sha256": digest,
+        "selected_stream_index": 0,
+        "stream_attribution_state": "VERIFIED",
+        "occurrence_identity_state": "VERIFIED",
+        "row_id": 0,
+        "generation_id": "gen_1",
+        "space_id": "space_1",
+    }
+
+    for bad_stream in (True, False, 0.0, 1.5, -1, "0"):
+        for state in ("VERIFIED", None):
+            cand = dict(base_cand)
+            cand["selected_stream_index"] = bad_stream
+            cand["stream_attribution_state"] = state
+            with pytest.raises(th.TemporalHandleRefusal):
+                th.resolve_occurrence_stream_binding(
+                    cand,
+                    manifest_digest=_MAN_DIGEST,
+                    inventory_digest=_INV_DIGEST,
+                )
+
+    for bad_row in (True, False, 0.0, -1, "0"):
+        cand = dict(base_cand)
+        cand["row_id"] = bad_row
+        with pytest.raises(th.TemporalHandleRefusal):
+            th.resolve_occurrence_stream_binding(
+                cand,
+                manifest_digest=_MAN_DIGEST,
+                inventory_digest=_INV_DIGEST,
+            )
+        with pytest.raises(th.TemporalHandleRefusal):
+            th.resolve_occurrence_stream_binding(
+                base_cand,
+                manifest_digest=_MAN_DIGEST,
+                inventory_digest=_INV_DIGEST,
+                row_id=bad_row,  # type: ignore[arg-type]
+            )
+
+    # Also verify refine_clip_with_handles fails closed with TemporalHandleRefusal
+    bad_cand = dict(base_cand)
+    bad_cand["selected_stream_index"] = False
+    with pytest.raises(th.TemporalHandleRefusal):
+        th.refine_clip_with_handles(
+            bad_cand,
+            manifest_digest=_MAN_DIGEST,
+            inventory_digest=_INV_DIGEST,
+            core_start_pts=0,
+            core_end_pts=100,
+        )
+
+
+def test_explicit_core_pts_with_non_default_core_frame_counts_refused(tmp_path: Path) -> None:
+    mp4, digest = _write_mp4(
+        tmp_path / "core_spec.mp4",
+        gate3.fixturegen.build_mp4(media_timescale=1000, sample_deltas=(100, 100, 100)),
+    )
+    binding = _make_binding(mp4, digest)
+
+    with pytest.raises(th.TemporalHandleRefusal) as exc_pre:
+        th.refine_clip_with_handles(
+            binding,
+            core_start_pts=100,
+            core_end_pts=200,
+            core_pre_frames=1,
+        )
+    assert exc_pre.value.code == th.INVALID_CORE_SPECIFICATION
+
+    with pytest.raises(th.TemporalHandleRefusal) as exc_post:
+        th.refine_clip_with_handles(
+            binding,
+            core_start_pts=100,
+            core_end_pts=200,
+            core_post_frames=2,
+        )
+    assert exc_post.value.code == th.INVALID_CORE_SPECIFICATION
+
+
+def test_duck_typed_candidate_source_revision_id_mismatch_refused(tmp_path: Path) -> None:
+    mp4, digest = _write_mp4(
+        tmp_path / "rev_mismatch.mp4",
+        gate3.fixturegen.build_mp4(media_timescale=1000, sample_deltas=(100, 100)),
+    )
+    cand_mismatch = {
+        "occurrence_id": "occ_rev",
+        "revision_id": "rev_primary",
+        "source_revision_id": "rev_conflicting",
+        "content_id": "content_rev",
+        "source_path": str(mp4),
+        "source_sha256": digest,
+        "selected_stream_index": 0,
+        "stream_attribution_state": "VERIFIED",
+        "occurrence_identity_state": "VERIFIED",
+        "row_id": 0,
+        "generation_id": "gen_1",
+        "space_id": "space_1",
+    }
+
+    with pytest.raises(th.TemporalHandleRefusal) as exc_resolve:
+        th.resolve_occurrence_stream_binding(
+            cand_mismatch,
+            manifest_digest=_MAN_DIGEST,
+            inventory_digest=_INV_DIGEST,
+        )
+    assert exc_resolve.value.code == rc.STREAM_IDENTITY_MISMATCH
+
+    with pytest.raises(th.TemporalHandleRefusal) as exc_refine:
+        th.refine_clip_with_handles(
+            cand_mismatch,
+            manifest_digest=_MAN_DIGEST,
+            inventory_digest=_INV_DIGEST,
+            core_start_pts=0,
+            core_end_pts=100,
+        )
+    assert exc_refine.value.code == rc.STREAM_IDENTITY_MISMATCH
+
+    cand_match = dict(cand_mismatch)
+    cand_match["source_revision_id"] = "rev_primary"
+    clip = th.refine_clip_with_handles(
+        cand_match,
+        manifest_digest=_MAN_DIGEST,
+        inventory_digest=_INV_DIGEST,
+        core_start_pts=0,
+        core_end_pts=100,
+    )
+    assert clip.occurrence_binding.revision_id == "rev_primary"
