@@ -5,10 +5,10 @@
 > Frozen `docs/agent-runs/vip-retrieval-quality-01/QUERY_AND_LABEL_PROTOCOL.md` and its historical results remain unchanged; `GOLD_ACCEPTED=false`. The operational 5+5 method is a **prospective design**, not a completed experiment or a human-gold substitute. See `docs/decisions/ADR-0004-owner-reels-outcome-and-ai-assisted-review.md` for the scoped decision.
 
 
-**Tarih:** 2026-11-22  
-**Sürüm:** v1.0 — `DRAFT_FOR_OWNER_REVIEW`  
-**Kaynak gerçeklik:** `Centaurioun/video-intelligence-pipeline`, doğrulanan `main@8fc4569b95ed4cde7e30111176806c9722531c4a` (18 Kasım 2026).  
-**Belge türü:** Owner'ın önceki ve bu görüşmedeki açık ürün hedeflerinin yeniden ifade edilmesi; doğrulanmış repo durumuyla eşleştirilmiş brainstorming tasarımı.  
+**Tarih:** 2026-11-22
+**Sürüm:** v1.0 — `DRAFT_FOR_OWNER_REVIEW`
+**Kaynak gerçeklik:** `Centaurioun/video-intelligence-pipeline`, doğrulanan `main@8fc4569b95ed4cde7e30111176806c9722531c4a` (18 Kasım 2026).
+**Belge türü:** Owner'ın önceki ve bu görüşmedeki açık ürün hedeflerinin yeniden ifade edilmesi; doğrulanmış repo durumuyla eşleştirilmiş brainstorming tasarımı.
 **Yetki sınırı:** Bu belge repo değişikliği, model çıkarımı/eğitimi, korunmuş/gerçek arşiv işlemesi, bulut veri aktarımı, edit/export, Gate promotion, commit, merge veya üretim çalıştırma izni **vermez**. Bu görüşmede `main` değiştirilmemiştir.
 
 ## 0. Kısa karar
