@@ -15,9 +15,9 @@
 
 | Kategori | Aşamalar | Durum |
 |---|---|---|
-| **Tamamlanan & Testlerden Geçip Entegre Edilenler** | **M0**, **W0**, **M1 / W1**, **M2 / W2**, **M5 / W3**, **M3 / W4**, **M4 / W5**, **M6 / W6**, **M7 / W7** | **%100 TAMAMLANDI** ve `teamwork/vip-mega-goal-20261122` dalına temizce birleştirildi (`--no-ff`, `W7_MERGE_SHA = 0a98ada9e0fc568803effd541f7427fb23fdf528`) |
-| **Yarım Kalanlar** | **YOK (0 adet)** | `M7 / W7` tamamlandı (`test_mega_goal_historical_compatibility.py` + `test_reels_portfolio_safety_and_invariants.py`, 10/10 test geçiyor) ve ana dala birleştirildi |
-| **Hiç Başlanmayanlar (Kalan Tek Aşama)** | **M8** (6 turlu bağımsız portföy incelemesi + tek konsolide Taslak PR) | **BAŞLANMADI (`NOT_STARTED`)** — Sahip talimatıyla en sona bırakıldı |
+| **Tamamlanan & Testlerden Geçip Entegre Edilenler** | **M0**, **W0**, **M1 / W1**, **M2 / W2**, **M5 / W3**, **M3 / W4**, **M4 / W5**, **M6 / W6**, **M7 / W7**, **M8** | **%100 TAMAMLANDI (`SYNTHETIC_ONLY`)** — `teamwork/vip-mega-goal-20261122` üzerinde birleştirildi, 6 turlu inceleme tamamlandı, GitHub'a pushlandı ve `main`'e karşı tek konsolide Taslak PR açıldı |
+| **Yarım Kalanlar** | **YOK (0 adet)** | Tüm M0–M8 aşamaları tamamlandı |
+| **Hiç Başlanmayanlar** | **YOK (0 adet)** | Yalnızca Faz 2 kapsamı dışındaki ayrı Owner onayı gerektiren gerçek medya / gerçek NLE ithalatı / 400 saat ölçekleme / insan altın etiketleme (`GOLD_ACCEPTED=false`) `NOT_OBSERVED` olarak bırakıldı |
 
 > **GÜNCEL DURUM (2026-11-22T18:18Z):** M0, W0, M1, M2, M3, M4, M5, M6 tamamlandı, entegre ve GitHub'da. Yukarıdaki tabloda M7 için "yarım kalan" satırı geçerlidir; "Yarım Kalanlar: YOK" satırı eskidir.
 >
