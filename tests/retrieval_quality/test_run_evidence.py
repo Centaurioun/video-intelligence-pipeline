@@ -172,3 +172,105 @@ def test_finalized_receipt_and_events_cannot_be_rewritten(tmp_path):
         recorder.finalize({"result": [], "missing": []})
     assert receipt_path.read_bytes() == before
     assert json.loads(receipt_path.read_bytes()) == receipt
+
+
+def _write_all_declared_artifacts(run_root):
+    (run_root / "result.json").write_text('{"ok":true}\n')
+    (run_root / "missing.json").write_text('{"also":"present"}\n')
+    return {"result": ["result.json"], "missing": ["missing.json"]}
+
+
+def test_finalize_refuses_complete_when_artifacts_exist_but_event_log_is_empty(tmp_path):
+    run_root, data = prereg(tmp_path)
+    recorder = RunEvidenceRecorder(); recorder.prepare(run_root, data)
+    receipt = recorder.finalize(_write_all_declared_artifacts(run_root))
+    assert receipt["status"] == "INCOMPLETE"
+    assert "NO_EXECUTION_EVENTS" in receipt["incomplete_reasons"]
+
+
+def test_finalize_complete_requires_started_and_completed_stage(tmp_path):
+    run_root, data = prereg(tmp_path)
+    recorder = RunEvidenceRecorder(); recorder.prepare(run_root, data)
+    recorder.record_event({"event_id": "start", "stage_id": "index", "status": "started"})
+    recorder.record_event({"event_id": "finish", "stage_id": "index", "status": "completed"})
+    receipt = recorder.finalize(_write_all_declared_artifacts(run_root))
+    assert receipt["status"] == "COMPLETE"
+    assert receipt["execution_state"] == "COMPLETE"
+
+
+def test_finalize_refuses_nonzero_exit_even_if_child_reports_completed(tmp_path):
+    run_root, data = prereg(tmp_path)
+    recorder = RunEvidenceRecorder(); recorder.prepare(run_root, data)
+    recorder.record_event({"event_id": "start", "stage_id": "child", "status": "started"})
+    recorder.record_event({"event_id": "terminal", "stage_id": "child", "status": "completed", "exit_code": 7})
+    receipt = recorder.finalize(_write_all_declared_artifacts(run_root))
+    assert receipt["status"] == "INCOMPLETE"
+    assert receipt["execution_state"] == "INCOMPLETE"
+    assert "FAILED_OR_INTERRUPTED_EVENT" in receipt["incomplete_reasons"]
+
+
+def test_finalize_refuses_complete_when_started_stage_has_no_terminal_event(tmp_path):
+    run_root, data = prereg(tmp_path)
+    recorder = RunEvidenceRecorder(); recorder.prepare(run_root, data)
+    recorder.record_event({"event_id": "start", "stage_id": "child", "status": "started"})
+    receipt = recorder.finalize(_write_all_declared_artifacts(run_root))
+    assert receipt["status"] == "INCOMPLETE"
+    assert "UNTERMINATED_STAGE" in receipt["incomplete_reasons"]
+
+
+@pytest.mark.parametrize("status", ["failed", "interrupted"])
+def test_finalize_refuses_complete_when_child_terminal_state_is_unsuccessful(tmp_path, status):
+    run_root, data = prereg(tmp_path)
+    recorder = RunEvidenceRecorder(); recorder.prepare(run_root, data)
+    recorder.record_event({"event_id": "start", "stage_id": "child", "status": "started"})
+    recorder.record_event({"event_id": "terminal", "stage_id": "child", "status": status})
+    receipt = recorder.finalize(_write_all_declared_artifacts(run_root))
+    assert receipt["status"] == "INCOMPLETE"
+    assert "FAILED_OR_INTERRUPTED_EVENT" in receipt["incomplete_reasons"]
+
+
+@pytest.mark.parametrize("mutation", ["event_chain", "preregistration"])
+def test_finalize_refuses_complete_when_frozen_evidence_changes(tmp_path, mutation):
+    run_root, data = prereg(tmp_path)
+    recorder = RunEvidenceRecorder(); recorder.prepare(run_root, data)
+    recorder.record_event({"event_id": "start", "stage_id": "child", "status": "started"})
+    recorder.record_event({"event_id": "terminal", "stage_id": "child", "status": "completed"})
+    roles = _write_all_declared_artifacts(run_root)
+    if mutation == "event_chain":
+        events = run_root / "events.jsonl"
+        events.write_text(events.read_text().replace('"completed"', '"changed"'))
+    else:
+        path = run_root / "preregistration.json"
+        path.write_text(path.read_text().replace("synthetic-source", "changed-source"))
+    receipt = recorder.finalize(roles)
+    assert receipt["status"] == "INCOMPLETE"
+    expected = "EVENT_LOG_INTEGRITY_FAILURE" if mutation == "event_chain" else "PREREGISTRATION_INTEGRITY_FAILURE"
+    assert expected in receipt["incomplete_reasons"]
+
+
+def test_prepare_serializes_before_creating_run_directory(tmp_path):
+    run_root, data = prereg(tmp_path)
+    data["environment"] = {"unserializable": object()}
+    recorder = RunEvidenceRecorder()
+    with pytest.raises(TypeError):
+        recorder.prepare(run_root, data)
+    assert not run_root.exists()
+    assert recorder.run_root is None
+
+
+def test_prepare_rejects_symlink_alias_for_canonical_venv(tmp_path):
+    run_root, data = prereg(tmp_path)
+    alias = tmp_path / "alternate-venv-python"
+    alias.symlink_to(PYTHON)
+    data["expected_python"] = str(alias)
+    with pytest.raises(ValueError, match="sys.executable mismatch|canonical repository"):
+        RunEvidenceRecorder().prepare(run_root, data)
+
+
+@pytest.mark.parametrize("field", ["event_sha256", "previous_event_sha256"])
+def test_record_event_rejects_caller_supplied_chain_hash_fields(tmp_path, field):
+    run_root, data = prereg(tmp_path)
+    recorder = RunEvidenceRecorder(); recorder.prepare(run_root, data)
+    with pytest.raises(ValueError, match="reserved event field"):
+        recorder.record_event({"event_id": "spoof", "stage_id": "child", "status": "started", field: "0" * 64})
+    assert not (run_root / "events.jsonl").exists()

@@ -12,7 +12,7 @@ The recorder is local infrastructure. Each run uses a new run ID and attempt ID 
 
 ## POST-RUN
 
-`finalize` verifies the preregistration bytes are unchanged, hashes files that actually exist, reconciles every expected file in every declared role against observed files, lists extra files and missing roles, and writes a receipt. Any missing/extra artifact, failed/interrupted event or altered event chain yields `INCOMPLETE`. A successful receipt never upgrades missing measurements to inferred values. The receipt records only actual artifact hashes; no expected output hash is required before execution.
+`finalize` verifies the preregistration bytes are unchanged, hashes files that actually exist, reconciles every expected file in every declared role against observed files, lists extra files and missing roles, and writes a receipt. `COMPLETE` additionally requires at least one append-only event, a started stage, and exactly one successful terminal (`completed`) event for every started stage. Missing events, an unterminated stage, a terminal without a start, failed/interrupted status, nonzero exit, missing/extra artifact, or altered event/preregistration chain yields `INCOMPLETE`; the receipt records `execution_state` and the reason codes. A successful receipt never upgrades missing measurements to inferred values. The receipt records only actual artifact hashes; no expected output hash is required before execution.
 
 ## Publication states
 

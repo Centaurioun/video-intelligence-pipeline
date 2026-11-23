@@ -89,7 +89,7 @@ def _build_section(rows: list[dict[str, Any]], *, seed: int, kind: str):
     for row in rows:
         for relation in row["relation_ids"]:
             relation_ids.setdefault(relation, _opaque())
-    for relation, opaque_relation in sorted(relation_ids.items()):
+    for opaque_relation, relation in sorted((opaque, raw) for raw, opaque in relation_ids.items()):
         members = sorted(row["item_id"] for row in rows if relation in row["relation_ids"])
         proofs.append({"relation_id": opaque_relation, "member_item_ids": sorted(item_ids[x] for x in members)})
     assignments = [{"item_id": item_ids[row["item_id"]], "group_id": component_ids[row["item_id"]], "split": assigned[row["item_id"]]} for row in rows]
@@ -131,11 +131,9 @@ def build_split_manifest(source_groups, query_groups, *, seed: int) -> dict[str,
     return build_split_bundle(source_groups, query_groups, seed=seed)[0]
 
 
-def _validate_section(assignments, relationships, section: str):
+def _assignment_maps(assignments, section):
     if not isinstance(assignments, list) or not assignments:
         raise ValueError(f"{section} assignments are empty")
-    if not isinstance(relationships, list):
-        raise ValueError(f"{section} relationship proof is missing")
     ids, group_by_id, split_by_id = set(), {}, {}
     for row in assignments:
         if not isinstance(row, Mapping) or set(row) != {"group_id", "item_id", "split"} or row["split"] not in {"development", "holdout"}:
@@ -147,6 +145,10 @@ def _validate_section(assignments, relationships, section: str):
         if row["item_id"] in ids:
             raise ValueError(f"duplicate {section} item")
         ids.add(row["item_id"]); group_by_id[row["item_id"]] = row["group_id"]; split_by_id[row["item_id"]] = row["split"]
+    return ids, group_by_id, split_by_id
+
+
+def _root_finder(ids):
     parent = {item: item for item in ids}
 
     def find(item):
@@ -154,6 +156,12 @@ def _validate_section(assignments, relationships, section: str):
             parent[item] = parent[parent[item]]; item = parent[item]
         return item
 
+    return parent, find
+
+
+def _join_relationship_members(relationships, ids, parent, find, section):
+    if not isinstance(relationships, list):
+        raise ValueError(f"{section} relationship proof is missing")
     for edge in relationships:
         if not isinstance(edge, Mapping) or set(edge) != {"relation_id", "member_item_ids"}:
             raise ValueError(f"invalid {section} relationship proof")
@@ -166,6 +174,9 @@ def _validate_section(assignments, relationships, section: str):
         for member in members[1:]:
             if find(anchor) != find(member):
                 parent[max(find(anchor), find(member))] = min(find(anchor), find(member))
+
+
+def _validate_component_assignments(ids, group_by_id, split_by_id, find, section):
     components: dict[str, set[str]] = {}
     for item in ids:
         components.setdefault(find(item), set()).add(item)
@@ -180,6 +191,13 @@ def _validate_section(assignments, relationships, section: str):
             raise ValueError(f"distinct {section} components share group ID")
         component_group_ids.add(gid)
     return split_by_id
+
+
+def _validate_section(assignments, relationships, section: str):
+    ids, group_by_id, split_by_id = _assignment_maps(assignments, section)
+    parent, find = _root_finder(ids)
+    _join_relationship_members(relationships, ids, parent, find, section)
+    return _validate_component_assignments(ids, group_by_id, split_by_id, find, section)
 
 
 def validate_split_manifest(record: Mapping[str, Any]) -> None:

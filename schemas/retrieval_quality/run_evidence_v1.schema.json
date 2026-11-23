@@ -33,10 +33,11 @@
     },
     "receipt": {
       "type": "object",
-      "required": ["schema", "run_id", "attempt_id", "status", "finished_at_utc", "elapsed_ns", "artifacts", "missing_roles", "extra_files", "failed_events", "event_log_sha256", "event_log_valid", "preregistration_sha256", "preregistration_valid", "incomplete_reasons", "event_count", "resource_metrics_status"],
+      "required": ["schema", "run_id", "attempt_id", "status", "execution_state", "finished_at_utc", "elapsed_ns", "artifacts", "missing_roles", "extra_files", "failed_events", "event_log_sha256", "event_log_valid", "preregistration_sha256", "preregistration_valid", "incomplete_reasons", "event_count", "resource_metrics_status"],
       "properties": {
         "schema": {"const": "vip.retrieval_quality.run_evidence.v1"}, "run_id": {"type": "string", "minLength": 1},
         "attempt_id": {"type": "string", "minLength": 1}, "status": {"enum": ["COMPLETE", "INCOMPLETE"]},
+        "execution_state": {"enum": ["COMPLETE", "INCOMPLETE"]},
         "finished_at_utc": {"type": "string", "minLength": 1}, "elapsed_ns": {"type": "integer", "minimum": 0},
         "artifacts": {"type": "array", "items": {"type": "object", "required": ["role", "path", "size_bytes", "sha256"], "properties": {
           "role": {"type": "string", "minLength": 1}, "path": {"type": "string", "minLength": 1}, "size_bytes": {"type": "integer", "minimum": 0}, "sha256": {"$ref": "#/$defs/sha256"}

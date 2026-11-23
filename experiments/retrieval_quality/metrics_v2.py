@@ -1,31 +1,27 @@
-"""Versioned RQ/01 metric evaluator; historical metrics.py is preserved."""
+"""Versioned strict/broad evaluator; historical ``metrics.py`` is preserved.
+
+Grades are ordinal: 0=irrelevant, 1=broad-only, 2=strict, 3=strong strict.
+Strict relevance is grade >= 2; broad relevance is grade >= 1. Graded DCG gain
+is 2**grade - 1 (0, 1, 3, 7); gains outside an axis are zeroed. Recall and
+ideal DCG denominators are available only for a complete judged eligible pool.
+"""
+from __future__ import annotations
 
 import math
 from collections import defaultdict
 
-
-def _denominators(returned_count, *, relevant_count=None, idcg=None):
-    values = {f"P@{k}": min(k, returned_count) for k in (1, 5, 10)}
-    values["R@10"] = relevant_count
-    values["nDCG@10"] = idcg
-    return values
+_EVALUATOR_VERSION = "metrics_v2"
+_GAIN = {0: 0, 1: 1, 2: 3, 3: 7}
+_AXES = {"strict": lambda grade: grade >= 2, "broad": lambda grade: grade >= 1}
+_CUTOFFS = (1, 5, 10)
 
 
-def evaluate_v2(queries, rankings, judgments, *, query_digest, generation_digest):
-    """Score one frozen query/generation pair using protocol-v2 semantics.
+def _validate_digest(value, name):
+    if not isinstance(value, str) or len(value) != 64 or any(c not in "0123456789abcdef" for c in value):
+        raise ValueError(f"{name} must be a SHA-256 digest")
 
-    Query rows require ``execution_status`` (``completed`` or ``missing``),
-    ``judged_pool_complete`` and boolean ``has_positive``. Ranking rows require
-    query/candidate IDs, unique contiguous positive ranks, and finite unrounded
-    scores. Judgment rows require a grade in 0..3 and a boolean ``judged``.
-    Returned records disclose P@k denominators and Recall@10 availability.
-    """
-    for name, value in (("query_digest", query_digest), ("generation_digest", generation_digest)):
-        if not isinstance(value, str) or len(value) != 64 or any(c not in "0123456789abcdef" for c in value):
-            raise ValueError(f"{name} must be a SHA-256 digest")
-    queries = tuple(queries)
-    rankings = tuple(rankings)
-    judgments = tuple(judgments)
+
+def _validate_rows(queries, rankings, judgments, query_digest, generation_digest):
     qmap = {}
     for row in queries:
         qid = row.get("query_id")
@@ -41,8 +37,7 @@ def evaluate_v2(queries, rankings, judgments, *, query_digest, generation_digest
             raise ValueError("has_positive must be boolean")
         qmap[qid] = row
 
-    ranked = defaultdict(list)
-    seen_ranked = set()
+    ranked, seen_ranked = defaultdict(list), set()
     for row in rankings:
         qid, cid = row.get("query_id"), row.get("candidate_id")
         if qid not in qmap:
@@ -51,17 +46,13 @@ def evaluate_v2(queries, rankings, judgments, *, query_digest, generation_digest
             raise ValueError("candidate_id must be non-empty")
         if row.get("query_digest") != query_digest or row.get("generation_digest") != generation_digest:
             raise ValueError("ranking digest mismatch")
-        key = (qid, cid)
-        if key in seen_ranked:
+        if (qid, cid) in seen_ranked:
             raise ValueError("duplicate ranked candidate")
-        seen_ranked.add(key)
-        rank = row.get("rank")
+        seen_ranked.add((qid, cid))
+        rank, score = row.get("rank"), row.get("score")
         if not isinstance(rank, int) or isinstance(rank, bool) or rank < 1:
             raise ValueError("rank must be a positive integer")
-        score = row.get("score")
-        if isinstance(score, bool) or not isinstance(score, (int, float)):
-            raise ValueError("ranking score is required")
-        if not math.isfinite(score):
+        if isinstance(score, bool) or not isinstance(score, (int, float)) or not math.isfinite(score):
             raise ValueError("ranking score must be finite")
         ranked[qid].append(row)
 
@@ -77,95 +68,153 @@ def evaluate_v2(queries, rankings, judgments, *, query_digest, generation_digest
         if cid in judged[qid]:
             raise ValueError("duplicate judgment candidate")
         grade = row.get("grade")
-        if not isinstance(grade, int) or isinstance(grade, bool) or grade not in range(4):
+        if not isinstance(grade, int) or isinstance(grade, bool) or grade not in _GAIN:
             raise ValueError("judgment grade must be integer 0 through 3")
         if not isinstance(row.get("judged"), bool):
             raise ValueError("judged must be boolean")
         judged[qid][cid] = row
 
+    return qmap, ranked, judged
+
+
+def _sort_ranked(rows):
+    rows.sort(key=lambda row: (-float(row["score"]), str(row["candidate_id"])))
+    if [row["rank"] for row in rows] != list(range(1, len(rows) + 1)):
+        raise ValueError("rank sequence must be contiguous and agree with score tie order")
+
+
+def _denominators(returned_count, relevant_count=None, idcg=None):
+    return {**{f"P@{k}": min(k, returned_count) for k in _CUTOFFS},
+            "R@10": relevant_count, "nDCG@10": idcg}
+
+
+def _axis_values(rows, pool, *, axis, complete):
+    is_relevant = _AXES[axis]
+    pool_relevant = [row for row in pool.values() if row["judged"] and is_relevant(row["grade"])]
+    relevant_count = len(pool_relevant) if complete else None
+    gains = [_GAIN[row["grade"]] if is_relevant(row["grade"]) else 0 for row in pool_relevant]
+    ideal = sorted(gains, reverse=True)[:10]
+    idcg = sum(gain / math.log2(rank + 1) for rank, gain in enumerate(ideal, 1)) if complete and gains else (0.0 if complete else None)
+    denominators = _denominators(len(rows), relevant_count, idcg)
+    positives_exist = bool(pool_relevant)
+
+    precision = {}
+    for k in _CUTOFFS:
+        denom = denominators[f"P@{k}"]
+        precision[f"P@{k}"] = (sum(is_relevant(pool[row["candidate_id"]]["grade"]) for row in rows[:k]) / denom
+                                if denom else None)
+    first = next((index for index, row in enumerate(rows, 1)
+                  if is_relevant(pool[row["candidate_id"]]["grade"])), None)
+    values = {**precision, "first_relevant_rank": first,
+              "RR": 0.0 if first is None else 1.0 / first}
+    if not complete:
+        values.update({"nDCG@10": None, "R@10": None})
+    elif not positives_exist:
+        values.update({"nDCG@10": None, "R@10": None})
+    else:
+        dcg = sum((_GAIN[pool[row["candidate_id"]]["grade"]] if is_relevant(pool[row["candidate_id"]]["grade"]) else 0)
+                   / math.log2(index + 1) for index, row in enumerate(rows[:10], 1))
+        values.update({"nDCG@10": dcg / idcg if idcg else 0.0,
+                       "R@10": sum(is_relevant(pool[row["candidate_id"]]["grade"]) for row in rows[:10]) / relevant_count})
+    return values, denominators, positives_exist
+
+
+def _empty_axes(returned_count=0, *, complete=False, pool=None):
+    pool = pool or {}
+    metrics, denominators = {}, {}
+    for axis, is_relevant in _AXES.items():
+        count = sum(row["judged"] and is_relevant(row["grade"]) for row in pool.values()) if complete else None
+        idcg = None
+        if complete:
+            gains = sorted((_GAIN[row["grade"]] for row in pool.values()
+                            if row["judged"] and is_relevant(row["grade"])), reverse=True)[:10]
+            idcg = sum(gain / math.log2(rank + 1) for rank, gain in enumerate(gains, 1)) if gains else 0.0
+        metrics[axis] = {**{f"P@{k}": None for k in _CUTOFFS}, "first_relevant_rank": None,
+                         "RR": 0.0, "nDCG@10": None, "R@10": None}
+        denominators[axis] = _denominators(returned_count, count, idcg)
+    return metrics, denominators
+
+
+def _axis_status(pool, *, complete):
+    if not complete:
+        return {axis: "NOT_COMPUTABLE_INCOMPLETE_POOL" for axis in _AXES}
+    return {axis: ("MEASURED" if any(row["judged"] and is_relevant(row["grade"]) for row in pool.values())
+                   else "NOT_DEFINED_NO_POSITIVES")
+            for axis, is_relevant in _AXES.items()}
+
+
+def _score_query(query, rows, pool):
+    if query["execution_status"] == "missing":
+        metrics, denominators = _empty_axes()
+        return {"population": "execution_missing", "metrics": None, "denominators": denominators,
+                "judged_pool_complete": False,
+                "axis_status": {axis: "NOT_COMPUTABLE_MISSING_EXECUTION" for axis in _AXES},
+                "recall_status": "NOT_COMPUTABLE_MISSING_EXECUTION"}
+
+    _sort_ranked(rows)
+    for row in rows:
+        judgment = pool.get(row["candidate_id"])
+        if judgment is None or not judgment["judged"]:
+            raise ValueError("ranked candidate is unjudged")
+    complete = query["judged_pool_complete"] and all(row["judged"] for row in pool.values())
+    broad_positive = any(row["judged"] and row["grade"] >= 1 for row in pool.values())
+    if broad_positive and not query["has_positive"]:
+        raise ValueError("has_positive contradicts observed positive judgment")
+    if complete and query["has_positive"] != broad_positive:
+        raise ValueError("has_positive contradicts complete judged pool")
+
+    if not pool and rows:
+        raise ValueError("completed results require explicit candidate judgments")
+    if not rows:
+        metrics, denominators = _empty_axes(complete=complete, pool=pool)
+        status = "NOT_COMPUTABLE_INCOMPLETE_POOL" if not complete else ("MEASURED" if query["has_positive"] else "NOT_DEFINED_NO_POSITIVES")
+        for axis in _AXES:
+            if complete and denominators[axis]["R@10"]:
+                metrics[axis]["R@10"] = 0.0
+                metrics[axis]["nDCG@10"] = 0.0
+        return {"population": "zero_results", "metrics": metrics, "denominators": denominators,
+                "judged_pool_complete": complete, "axis_status": _axis_status(pool, complete=complete),
+                "recall_status": status}
+
+    if not query["has_positive"]:
+        metrics, denominators = {}, {}
+        for axis in _AXES:
+            values, denom, _ = _axis_values(rows, pool, axis=axis, complete=complete)
+            if not complete:
+                values["nDCG@10"] = values["R@10"] = None
+            else:
+                values["nDCG@10"] = values["R@10"] = None
+            metrics[axis], denominators[axis] = values, denom
+        return {"population": "no_positive" if complete else "pool_incomplete", "metrics": metrics,
+                "denominators": denominators, "judged_pool_complete": complete,
+                "axis_status": _axis_status(pool, complete=complete),
+                "recall_status": "NOT_DEFINED_NO_POSITIVES" if complete else "NOT_COMPUTABLE_INCOMPLETE_POOL"}
+
+    metrics, denominators = {}, {}
+    for axis in _AXES:
+        metrics[axis], denominators[axis], _ = _axis_values(rows, pool, axis=axis, complete=complete)
+    return {"population": "positive" if complete else "pool_incomplete", "metrics": metrics,
+            "denominators": denominators, "judged_pool_complete": complete,
+            "axis_status": _axis_status(pool, complete=complete),
+            "recall_status": "MEASURED" if complete else "NOT_COMPUTABLE_INCOMPLETE_POOL"}
+
+
+def evaluate_v2(queries, rankings, judgments, *, query_digest, generation_digest):
+    """Evaluate strict/broad relevance for a frozen query/generation pair.
+
+    Grade thresholds are strict >=2 and broad >=1. Gain mapping is explicit as
+    ``2**grade - 1`` = {0: 0, 1: 1, 2: 3, 3: 7}. Query ``has_positive`` means
+    at least one broad-positive item in the full eligible pool.
+    """
+    _validate_digest(query_digest, "query_digest")
+    _validate_digest(generation_digest, "generation_digest")
+    qmap, ranked, judged = _validate_rows(tuple(queries), tuple(rankings), tuple(judgments), query_digest, generation_digest)
     result = {}
     for qid in sorted(qmap):
-        query = qmap[qid]
-        if query["execution_status"] == "missing":
-            result[qid] = {"population": "execution_missing", "metrics": None,
-                           "denominators": _denominators(0),
-                           "judged_pool_complete": False,
-                           "recall_status": "NOT_COMPUTABLE_MISSING_EXECUTION"}
-            continue
-        rows = ranked[qid]
-        rows.sort(key=lambda r: (-float(r["score"]), str(r["candidate_id"])))
-        if [r["rank"] for r in rows] != list(range(1, len(rows) + 1)):
-            raise ValueError("rank sequence must be contiguous and agree with score tie order")
-        pool = judged[qid]
-        for row in rows:
-            judgment = pool.get(row["candidate_id"])
-            if judgment is None or not judgment["judged"]:
-                raise ValueError("ranked candidate is unjudged")
-        complete = query["judged_pool_complete"] and all(r["judged"] for r in pool.values())
-        has_judged_positive = any(r["grade"] > 0 for r in pool.values() if r["judged"])
-        if has_judged_positive and not query["has_positive"]:
-            raise ValueError("has_positive contradicts observed positive judgment")
-        if complete and query["has_positive"] != has_judged_positive:
-            raise ValueError("has_positive contradicts complete judged pool")
-        if not query["has_positive"] and (complete or rows):
-            if complete:
-                denom = _denominators(len(rows), relevant_count=0, idcg=0.0)
-                vals = {f"P@{k}": (0.0 if denom[f"P@{k}"] else None) for k in (1, 5, 10)}
-                vals.update({"first_relevant_rank": None, "RR": 0.0, "nDCG@10": None, "R@10": None})
-                result[qid] = {"population": "no_positive", "metrics": vals, "denominators": denom,
-                               "judged_pool_complete": True, "recall_status": "NOT_DEFINED_NO_POSITIVES"}
-            else:
-                result[qid] = {"population": "pool_incomplete", "metrics": {"P@1": 0.0 if rows else None, "P@5": 0.0 if rows else None, "P@10": 0.0 if rows else None,
-                               "first_relevant_rank": None, "RR": 0.0, "nDCG@10": None, "R@10": None},
-                               "denominators": _denominators(len(rows)),
-                               "judged_pool_complete": False, "recall_status": "NOT_COMPUTABLE_INCOMPLETE_POOL"}
-            continue
-        if rows and query["has_positive"] and not has_judged_positive and not complete:
-            denom = _denominators(len(rows))
-            result[qid] = {"population": "pool_incomplete", "metrics": {
-                **{f"P@{k}": sum(r["candidate_id"] in pool and pool[r["candidate_id"]]["grade"] > 0 for r in rows[:k]) / denom[f"P@{k}"] for k in (1, 5, 10)},
-                "first_relevant_rank": None, "RR": 0.0, "nDCG@10": None, "R@10": None},
-                "denominators": denom, "judged_pool_complete": False,
-                "recall_status": "NOT_COMPUTABLE_INCOMPLETE_POOL"}
-            continue
-        if not rows:
-            relevant_count = sum(1 for r in pool.values() if r["judged"] and r["grade"] > 0)
-            zero_idcg = sum(1.0 / math.log2(i + 1) for i in range(1, min(10, relevant_count) + 1)) if complete else None
-            result[qid] = {"population": "zero_results", "metrics": {"P@1": None, "P@5": None, "P@10": None,
-                           "first_relevant_rank": None, "RR": 0.0,
-                           "nDCG@10": 0.0 if complete and relevant_count else (None if not complete or not relevant_count else 0.0),
-                           "R@10": 0.0 if complete and relevant_count else None},
-                           "denominators": _denominators(0, relevant_count=relevant_count if complete else None, idcg=zero_idcg),
-                           "judged_pool_complete": complete,
-                           "recall_status": "MEASURED" if complete and relevant_count else ("NOT_DEFINED_NO_POSITIVES" if complete else "NOT_COMPUTABLE_INCOMPLETE_POOL")}
-            continue
-        if not pool:
-            raise ValueError("completed results require explicit candidate judgments")
-        relevant = {cid for cid, r in pool.items() if r["judged"] and r["grade"] > 0}
-        metrics = {}
-        denominators = _denominators(len(rows), relevant_count=len(relevant) if complete else None)
-        for k in (1, 5, 10):
-            denom = denominators[f"P@{k}"]
-            metrics[f"P@{k}"] = sum(r["candidate_id"] in relevant for r in rows[:k]) / denom
-        first = next((i for i, r in enumerate(rows, 1) if r["candidate_id"] in relevant), None)
-        metrics["first_relevant_rank"] = first
-        metrics["RR"] = 0.0 if first is None else 1.0 / first
-        if complete:
-            dcg = sum((1.0 if r["candidate_id"] in relevant else 0.0) / math.log2(i + 1)
-                      for i, r in enumerate(rows[:10], 1))
-            ideal_count = min(10, len(relevant))
-            idcg = sum(1.0 / math.log2(i + 1) for i in range(1, ideal_count + 1))
-            denominators["nDCG@10"] = idcg
-            metrics["nDCG@10"] = dcg / idcg if idcg else 0.0
-            metrics["R@10"] = sum(r["candidate_id"] in relevant for r in rows[:10]) / len(relevant)
-        else:
-            metrics["nDCG@10"] = None
-            metrics["R@10"] = None
-        result[qid] = {"population": "positive", "metrics": metrics,
-                       "denominators": denominators, "judged_pool_complete": complete,
-                       "recall_status": "MEASURED" if complete else "NOT_COMPUTABLE_INCOMPLETE_POOL"}
-    for record in result.values():
-        record["evaluator_version"] = "metrics_v2"
-        record["query_digest"] = query_digest
-        record["generation_digest"] = generation_digest
+        record = _score_query(qmap[qid], ranked[qid], judged[qid])
+        record.update({"evaluator_version": _EVALUATOR_VERSION, "query_digest": query_digest,
+                       "generation_digest": generation_digest,
+                       "grade_thresholds": {"strict_min_grade": 2, "broad_min_grade": 1},
+                       "gain_mapping": {str(grade): gain for grade, gain in _GAIN.items()}})
+        result[qid] = record
     return result

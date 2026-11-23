@@ -84,3 +84,15 @@ def test_transitive_source_relations_and_false_holdout_claim_fail_closed():
     _refresh(all_development)
     with pytest.raises(ValueError, match="availability"):
         validate_split_manifest(all_development)
+
+
+def test_published_relationship_order_uses_opaque_ids_not_raw_relation_sort(monkeypatch):
+    import experiments.retrieval_quality.split_manifest as split_module
+
+    tokens = iter(["a" * 32, "b" * 32, "f" * 32, "0" * 32, "c" * 32, "d" * 32, "e" * 32])
+    monkeypatch.setattr(split_module.secrets, "token_hex", lambda _size: next(tokens))
+    sources = [{"item_id": "source", "relation_ids": ["raw-alpha", "raw-zeta"], "relationships_complete": True}]
+    manifest, crosswalk = build_split_bundle(sources, groups("q", 1), seed=7)
+    opaque = [row["relation_id"] for row in manifest["source_relationships"]]
+    assert opaque == sorted(opaque)
+    assert set(crosswalk["source_relationships"]) == {"raw-alpha", "raw-zeta"}
