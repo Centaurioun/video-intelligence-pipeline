@@ -64,20 +64,34 @@ No additional synthetic code task was proven missing and dependency-ready by thi
 
 ## 3. One prioritized next task
 
-### Priority: prepare a decision-ready bounded authentic-pilot protocol
+### Priority: `BOUNDED_PRODUCT_VALIDATION_PILOT_DESIGN`
 
 **Why this first:** the source already contains an end-to-end synthetic workflow, while the load-bearing gaps are authentic relevance, source-native evidence on selected sources, human utility judgments and an actual editable target-NLE handoff. Those claims cannot be closed by more fake-embedding tests. A compact protocol makes the prerequisites and eventual acceptance observable before any data or model operation.
 
-This is **planning/documentation only**, not an implementation or execution grant. Do not choose values for the Owner. The protocol should leave each item explicitly pending until the Owner supplies or approves it:
+This is **planning/documentation only**, not an implementation or execution grant. The Owner previously expressed a possible small first sample of about 15–20 videos; record that only as a planning preference, not permission to access or process them. Do not choose unresolved values for the Owner. The protocol should leave each item explicitly pending until the Owner supplies or approves it:
 
 1. Source set and rights basis; participant consent where applicable; whether derived data may be created; retention, deletion and access boundary.
 2. Exact local model/runtime and configuration; whether weights already exist locally; explicit no-egress boundary or any separately considered provider scope.
-3. Query/task set and candidate-utility rubric, with human reviewer roles, uncertainty/disagreement handling, and predeclared success/failure measures.
+3. Query/task set and candidate-utility rubric. Draft a candidate query set that spans Owner-selected performing-arts intents, then freeze the exact wording before seeing retrieval results. Record human reviewer roles, blind/repeat policy if any, uncertainty/disagreement handling, and predeclared success/failure measures.
 4. Source/stream identity and revision, source-native PTS/timebase evidence, and evidence capture rules for each selected moment.
 5. Target NLE and version or interchange target, intended editable operations, relinking requirements and a bounded synthetic then authentic acceptance sequence.
 6. Stop conditions, resource/budget cap, artifact retention and a rule that model proposals do not approve edits or enable export.
 
 **Acceptance criteria for the protocol packet:** each required input has an owner, evidence field, allowed values or an explicit unresolved marker; the pilot boundary is small and fixed only after Owner input; acceptance measures are defined before observation; authentic media/model/NLE execution is explicitly marked `NOT_AUTHORIZED` until separately granted; the protocol states what its evidence cannot prove; and a later execution request can name exact source, runtime, target NLE, retention, egress and review scope without reopening architecture choices.
+
+### Proposed evaluation structure for Owner review
+
+This is a proposal to make the decision packet testable; unresolved decisions remain pending.
+
+| Question | Candidate evidence to record | Must be set before observation |
+|---|---|---|
+| Were the retrieved moments useful for the written natural-language request? | For each query and source occurrence: relevant/not relevant/uncertain, rank, why rejected, and whether the moment supports the requested editorial intent. | Query wording, judgment rubric, reviewer roles, uncertainty/adjudication rule, minimum useful coverage. |
+| Are the Reels drafts materially different and each worth considering? | Source/occurrence coverage, order, clip overlap, repeated moments, duration envelope, and independent human utility rating for each proposal. Distinctness is not inferred from different IDs alone. | Minimum number of alternatives, definition of material difference, minimum utility, and handling when fewer candidates qualify. |
+| Are suggested moments safe to refine into edits? | Source occurrence/revision, selected stream, integer PTS/timebase/frame evidence, proposed interval and context, plus the reason for any refusal. Semantic timestamps remain candidate evidence. | Required source-native evidence fields, allowed tolerances and fail-closed cases; no nominal-FPS conversion for VFR. |
+| Can an editor use the handoff? | Target NLE/version; project opens, sources relink to the intended occurrence, clips can be moved/trimmed/reordered, and timing remains bound to the source evidence. | Application/version, interchange format, test media scope and an explicit observable acceptance checklist. |
+| What constitutes success or stop? | Per-query usefulness, proposal-level editor utility, source-native timing integrity, NLE editability, errors and stop events. Report denominators and uncertainty. | Numeric or categorical pass/fail thresholds, minimum coverage, budget/runtime limit and stop conditions. Do not infer or invent these thresholds. |
+
+For source selection, the Owner should approve the exact set and inclusion rationale before any access. The packet may propose stratifying across a small number of Owner-selected dimensions (for example, performance type, capture condition, and source timing characteristics), but must not enumerate or inspect archive contents to choose examples. If the Owner confirms the prior 15–20-video preference, fix the final count and selection method in the separate execution grant. A pilot result applies only to the selected set and queries; it does not establish archive-wide quality or scale.
 
 **Authority not needed to prepare this packet:** repository/document inspection and synthetic source-code review.
 
