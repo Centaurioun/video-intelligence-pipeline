@@ -21,3 +21,7 @@ After the allowlist and gallery generation ID corrections, Lane A confirmed all 
 ## Shared limits
 
 No human/Owner relevance evaluation, NLE import, Premiere editing, save/reopen, final render, Gate promotion, or production test was observed. The tokenizer/special-token runtime contract remains unresolved.
+
+## Publication recheck
+
+GitHub API verification reports the signed evidence commit `b6dfa719ea981ef0cc5902dc6b45d93ce249b497` as `verified=true` with reason `valid`. All 45 allowlisted files were read back through the authenticated GitHub Contents API at that immutable commit and matched local bytes exactly; all 31 image objects decoded from those returned bytes. The authenticated GitHub UI rendered the private gallery markdown and exposed the private source image as an image element. The same API-verified source and model-view bytes were opened by the local visual decoder for content inspection.

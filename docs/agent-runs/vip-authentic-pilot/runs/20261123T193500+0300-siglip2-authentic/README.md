@@ -7,6 +7,12 @@
 - **Index:** 15 selected sources, 139 sample frames; five exploratory queries; top-five results per query.
 - **Status:** exploratory evidence only. Retrieval relevance is mixed; tokenizer/special-token contract remains unresolved; full collection expansion, Reels proposals and Premiere import were not observed.
 
+## Immutable review links
+
+- [Open pull request #325](https://github.com/Centaurioun/video-intelligence-pipeline/pull/325)
+- [Evidence archive at signed commit `b6dfa719ea981ef0cc5902dc6b45d93ce249b497`](https://github.com/Centaurioun/video-intelligence-pipeline/tree/b6dfa719ea981ef0cc5902dc6b45d93ce249b497/docs/agent-runs/vip-authentic-pilot/runs/20261123T193500+0300-siglip2-authentic)
+- [Gallery at the same immutable commit](https://github.com/Centaurioun/video-intelligence-pipeline/blob/b6dfa719ea981ef0cc5902dc6b45d93ce249b497/docs/agent-runs/vip-authentic-pilot/runs/20261123T193500+0300-siglip2-authentic/gallery.md)
+
 ## Start here
 
 - [Run facts and missing fields](run.json)

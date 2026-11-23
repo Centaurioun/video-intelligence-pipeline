@@ -51,13 +51,13 @@
     "warnings.md"
   ],
   "allowlisted_file_count": 45,
-  "manifested_payload_bytes_excluding_digest_exempt_control_files": 3300072,
+  "manifested_payload_bytes_excluding_digest_exempt_control_files": 3301306,
   "digest_exempt_control_files": [
     "evidence-manifest.json",
     "publication-audit.json"
   ],
-  "evidence_manifest_sha256": "b7416f0dd667bb332abc35f72d75502b10adee27e90fd2bceb1aa0698ade54fb",
-  "audit_status": "LOCAL_PREFLIGHT_PASS; SIGNATURE_AND_REMOTE_IMAGE_READBACK_PENDING",
+  "evidence_manifest_sha256": "863eb6d013f24cf16fe558aa41954ae4a2a5874831cf331e9c623035d25ff6b1",
+  "audit_status": "PUBLISHED_IN_OPEN_PR; VERIFIED_REMOTE_EVIDENCE",
   "secret_scan": "PASS; Gitleaks 8.30.1; zero findings",
   "path_and_user_identifier_scan": "PASS; no absolute local paths or user identifier in bundle text",
   "metadata_scan": "PASS; JPEG EXIF APP1 absent and PNG ancillary metadata absent; image dimensions verified",
@@ -65,9 +65,9 @@
   "pr_274_scope_scan": "PASS; PR marker appears only in explicit exclusion prose; no PR-derived material included",
   "git_history_scan": "PASS; run path untracked and no commits in history reference the path",
   "repo_visibility_recheck": "PASS; GitHub API reports private",
-  "git_signature_verified": "PENDING signed commit and GitHub verification",
-  "images_api_readback": "PENDING post-push API readback",
-  "private_image_visual_access_test": "PENDING private image access test",
+  "git_signature_verified": "PASS; GitHub API verified=true; reason=valid; evidence_commit=b6dfa719ea981ef0cc5902dc6b45d93ce249b497",
+  "images_api_readback": "PASS; 45/45 Contents API files byte-equal local; 31/31 image objects decoded",
+  "private_image_visual_access_test": "PASS_WITH_LIMIT; authenticated GitHub UI exposed the private gallery and image object; API-returned bytes matched local files and were visually decoded; browser screenshot capture unavailable because the browser surface reported zero width",
   "review_lanes": {
     "evidence_integrity": "PASS; 45/45 allowlist and 43/43 payload digests reconcile",
     "visual_fidelity": "PASS_WITH_LIMITS; pairings/links correct; topical relevance mixed and Owner labels absent",
@@ -82,7 +82,11 @@
     "raw_video": true,
     "raw_terminal_logs_with_absolute_paths": true
   },
-  "publication_commit_sha": null,
+  "publication_commit_sha": "b6dfa719ea981ef0cc5902dc6b45d93ce249b497",
   "self_size_note": "The publication-audit.json file is allowlisted and is itself bound by the immutable commit SHA; its own digest is omitted to avoid self-reference.",
-  "workspace_verifier": "FAIL unrelated repository context: isolated branch is not main; ignored external reference checkouts are absent from canonical main; tracked-file secret check passed"
+  "workspace_verifier": "FAIL unrelated repository context: isolated branch is not main; ignored external reference checkouts are absent from canonical main; tracked-file secret check passed",
+  "pull_request": "https://github.com/Centaurioun/video-intelligence-pipeline/pull/325 (open; not merged)",
+  "immutable_bundle_url": "https://github.com/Centaurioun/video-intelligence-pipeline/tree/b6dfa719ea981ef0cc5902dc6b45d93ce249b497/docs/agent-runs/vip-authentic-pilot/runs/20261123T193500+0300-siglip2-authentic",
+  "gallery_url": "https://github.com/Centaurioun/video-intelligence-pipeline/blob/b6dfa719ea981ef0cc5902dc6b45d93ce249b497/docs/agent-runs/vip-authentic-pilot/runs/20261123T193500+0300-siglip2-authentic/gallery.md",
+  "publication_checked_at_utc": "2026-11-23T17:49:55Z"
 }

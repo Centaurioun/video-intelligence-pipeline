@@ -53,13 +53,13 @@
   "files": [
     {
       "path": "README.md",
-      "bytes": 3229,
-      "sha256": "5a4f73dff812021e3d2366b973787e79f1b4d7697604235a6a2e7c97f730985f"
+      "bytes": 3858,
+      "sha256": "288b26f9ff70424f955b455eacbfb207a5c99fcecf891962214878e872ea3829"
     },
     {
       "path": "REVIEW.md",
-      "bytes": 2996,
-      "sha256": "abd65e6de4bdf18056e8989ea90c33abc4982e4f247266a8cb392ba505e3ca68"
+      "bytes": 3601,
+      "sha256": "085f0b53cd97c58c1ce3904bdc26bc021ab98a63df65a6b9f39960a15d9af5c7"
     },
     {
       "path": "environment.json",
@@ -271,7 +271,7 @@
     "evidence-manifest.json",
     "publication-audit.json"
   ],
-  "manifested_payload_bytes_excluding_digest_exempt_control_files": 3300072,
+  "manifested_payload_bytes_excluding_digest_exempt_control_files": 3301306,
   "excluded_local_only": {
     "source_absolute_path_crosswalk": true,
     "source_video_sha256_table": true,
