@@ -93,8 +93,10 @@
 
 ---
 
-## Final Portfolio Verdict
+## Final Portfolio Verdict & Independent Success Auditor Sign-Off
 
-- **Verdict:** `PASS_SYNTHETIC_ONLY_WITH_DOCUMENTED_BOUNDARIES`
-- **Reviewed Candidate SHA:** `6dfc873a76dbd7323fe1fb032834cd59977be5c7` (followed by M8 certification commit)
+- **Portfolio Verdict:** `PASS_SYNTHETIC_ONLY_WITH_DOCUMENTED_BOUNDARIES`
+- **Independent Success Auditor (`9d4a1b4d-e545-4fc9-902b-4c89a25e9514`) Verdict:** **`APPROVE`** on `00a495f1627cd36e1f62a75d4fdb86fc619c88ba` (`39 passed in 1.59s` across M3/M4/M6/M7 suites; frozen `src/gate0/`, `src/gate3/`, `QUERY_AND_LABEL_PROTOCOL.md`, and `src/vip_fvs/reels_contracts.py` verified byte-for-byte unmodified; line-by-line adversarial audit of `reels_proposal.py`, `timeline_interchange.py`, and `cli_reels_journey.py` found zero blocking defects).
+- **Empirically Observed `opentimelineio` Wheel Check (Python 3.14 macOS arm64):** `.venv/bin/python -m pip install --dry-run --only-binary=:all: opentimelineio` -> `ERROR: No matching distribution found for opentimelineio` (confirming `otio_schema_mode="EXPERIMENTAL_OTIO_LIKE"` and `otio_library_verification="NOT_OBSERVED"`).
+- **Consolidated Draft PR:** https://github.com/Centaurioun/video-intelligence-pipeline/pull/309 (`teamwork/vip-mega-goal-20261122` -> `main`, draft only, never auto-merged).
 - **Explicitly `NOT_OBSERVED` (Outside Phase 2 Scope):** Real/protected archive retrieval, real-media production rendering/export, native `opentimelineio` library execution (`otio_library_verification="NOT_OBSERVED"`), third-party NLE import (`external_nle_import="NOT_OBSERVED"`), authentic ChatGPT/Gemini evaluation, `HUMAN_GOLD_ACCEPTED` (`GOLD_ACCEPTED=false`), 400-hour scaling, Gate 0–3 promotion, and `main` merge.
