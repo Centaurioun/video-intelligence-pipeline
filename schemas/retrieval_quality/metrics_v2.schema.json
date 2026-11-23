@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://video-intelligence-pipeline.invalid/schemas/retrieval_quality/metrics_v2.schema.json",
+  "title": "Retrieval quality metrics v2 result",
+  "type": "object",
+  "additionalProperties": {
+    "type": "object",
+    "required": ["population", "metrics", "denominators", "judged_pool_complete", "recall_status", "query_digest", "generation_digest"],
+    "properties": {
+      "population": {"enum": ["positive", "no_positive", "pool_incomplete", "zero_results", "execution_missing"]},
+      "metrics": {
+        "oneOf": [
+          {"type": "null"},
+          {"type": "object", "required": ["P@1", "P@5", "P@10", "first_relevant_rank", "RR", "nDCG@10", "recall"], "properties": {
+            "P@1": {"type": ["number", "null"], "minimum": 0, "maximum": 1},
+            "P@5": {"type": ["number", "null"], "minimum": 0, "maximum": 1},
+            "P@10": {"type": ["number", "null"], "minimum": 0, "maximum": 1},
+            "first_relevant_rank": {"type": ["integer", "null"], "minimum": 1},
+            "RR": {"type": "number", "minimum": 0, "maximum": 1},
+            "nDCG@10": {"type": ["number", "null"], "minimum": 0, "maximum": 1},
+            "recall": {"type": ["number", "null"], "minimum": 0, "maximum": 1}
+          }, "additionalProperties": false}
+        ]
+      },
+      "denominators": {"type": "object", "required": ["P@1", "P@5", "P@10"], "properties": {"P@1": {"type": "integer", "minimum": 0}, "P@5": {"type": "integer", "minimum": 0}, "P@10": {"type": "integer", "minimum": 0}}, "additionalProperties": false},
+      "judged_pool_complete": {"type": "boolean"},
+      "query_digest": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+      "generation_digest": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+      "recall_status": {"enum": ["MEASURED", "NOT_COMPUTABLE_INCOMPLETE_POOL", "NOT_COMPUTABLE_NO_RESULTS", "NOT_COMPUTABLE_MISSING_EXECUTION", "NOT_DEFINED_NO_POSITIVES"]}
+    },
+    "additionalProperties": false
+  }
+}
