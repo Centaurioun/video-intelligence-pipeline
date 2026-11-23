@@ -12,7 +12,7 @@
 | Canonical `main` | `c6c1d040d13a84e88067a66ec6530fb8a9bff797` | Actual PR #309 merge commit; checked against live GitHub and fetched `origin/main`. |
 | PR #309 certified candidate | `9abcede0250ca2c85574bfd101ea466f0e5b7446` | Exact source head independently certified for the synthetic M0–M8 scope; distinct from the merge commit. |
 | PR #310 initial head | `f992e33527d711fc5a34f681af78624cf3b530ba` | Stale roadmap draft head being reconciled. |
-| PR #310 corrected closeout head | `23bec58ebff2781465fc6192d67575aa4689f225` | GitHub readback confirms this head; PR #310 remains open/draft. Its eventual merge SHA is `NOT_OBSERVED`. |
+| PR #310 interim closeout readback | `23bec58ebff2781465fc6192d67575aa4689f225` | GitHub confirmed this head before the final closeout-only documentation commits. Consult PR #310 metadata for the live head; its eventual merge SHA is `NOT_OBSERVED`. |
 
 PR #309 is `MERGED`, not open or draft. It integrated the M0–M8 synthetic Reels workflow: multi-occurrence/stream attribution, source-native timing and context handles, distinct nonbinding proposals, rational timeline interchange, offline 5+5 evaluation tooling, CLI journey/recovery, and synthetic adversarial coverage. This is **software and synthetic-fixture evidence**, not acceptance of an authentic archive-to-editor workflow.
 
@@ -177,4 +177,4 @@ S1/S2/S5 are central to the stated human-editable workflow, with S5 conditional 
 - [PR #309 certification ledger](../agent-runs/vip-antigravity-teamwork-mega-goal-01/ledger.md)
 - [PR #309](https://github.com/Centaurioun/video-intelligence-pipeline/pull/309), [PR #310](https://github.com/Centaurioun/video-intelligence-pipeline/pull/310), [Issue #311](https://github.com/Centaurioun/video-intelligence-pipeline/issues/311), and [Issue #312](https://github.com/Centaurioun/video-intelligence-pipeline/issues/312)
 
-**Closeout note:** Initial roadmap head: `f992e33527d711fc5a34f681af78624cf3b530ba`. GitHub readback confirms PR #310 is `OPEN / DRAFT` at corrected head `23bec58ebff2781465fc6192d67575aa4689f225`, based on canonical main `c6c1d040d13a84e88067a66ec6530fb8a9bff797`. A future merge SHA remains `NOT_OBSERVED`. This document is not itself a Gate decision, product acceptance, or implementation plan.
+**Closeout note:** Initial roadmap head: `f992e33527d711fc5a34f681af78624cf3b530ba`. An interim GitHub readback confirmed PR #310 was `OPEN / DRAFT` at `23bec58ebff2781465fc6192d67575aa4689f225`, based on canonical main `c6c1d040d13a84e88067a66ec6530fb8a9bff797`; later closeout-only documentation commits advanced the branch. Consult PR #310 metadata for its current head. A future merge SHA remains `NOT_OBSERVED`. This document is not itself a Gate decision, product acceptance, or implementation plan.
