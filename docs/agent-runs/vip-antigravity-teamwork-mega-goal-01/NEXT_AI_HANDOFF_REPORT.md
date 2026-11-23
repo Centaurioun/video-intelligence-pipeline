@@ -1,3 +1,15 @@
+# Current status note — 2026-11-23
+
+This note supersedes the dated pause and continuation instructions in the historical report below. The old `NOT_STARTED`, `Next Ready M7`, and “start W4/W5/W6/W7/M8” text accurately records earlier checkpoints; it is not the current project state and must not be followed as a new-work instruction.
+
+At PR #309 candidate `19a1147088b2343a2e635b8ec1103748813a036f`, the M0–M8 synthetic-only implementation is present and committed. The Git commit sequence records M0/W0, M1, M2, M5, M3, M4, M6, M7, and M8 completion; M7 and M8 were finished after the quota pause. Per the Owner clarification, the later serial execution is authorized. The original 5-agent Teamwork review claims apply only to M0/W0, M1, M2, and M5; M3, M4, M6, and M7 were completed serially and must not be described as having the same review structure.
+
+Independent Codex verification on the exact candidate reproduced 1,682 new/VIP-FVS tests, 186 VIP-FVS adversarial tests (1 expected failure), 2,078 Gate-0/Gate-2 tests, and the 299-test non-torch persistent-index selection (10 skipped). The generated-only CLI completed six stages and five variants; source bytes were unchanged, and export, real authority, and human-gold flags remained false. The 7 persistent-index tests requiring PyTorch were not reproducible in the available environment; no PyTorch or model assets were installed. Independent M1/M2, M3/M4, and M5/M6/M7 review lanes found no Critical or Important defect. These results are synthetic/local evidence only.
+
+**Current next action:** finish exact-SHA certification and publish its result to Issue #311. Do not restart M0–M8 implementation. PR #309 remains a draft until the final certification disposition; protected `main` merge, real media, provider/model use, production export, and Gate promotion remain unauthorized.
+
+---
+
 # VIP/ANTIGRAVITY-TEAMWORK-MEGA-GOAL/01 — Kalan Aşamalar ve Yeni Yapay Zeka Devir Raporu (Handoff Report)
 
 - **Hazırlanma Tarihi:** `2026-11-22T19:15:00+03:00` (`2026-11-22T16:15:00Z`)

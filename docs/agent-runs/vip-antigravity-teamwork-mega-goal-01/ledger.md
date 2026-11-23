@@ -1,3 +1,11 @@
+# 2026-11-23 — Current-state reconciliation
+
+This entry supersedes earlier pause-state and “next ready” directions in this ledger while preserving them as chronological evidence. At PR #309 candidate `19a1147088b2343a2e635b8ec1103748813a036f`, all M0–M8 synthetic-only implementation artifacts are committed. M7 and M8 were completed after the quota pause; serial completion of M3, M4, M6, and M7 followed the Owner’s direction and is not an implementation failure. The five-agent Teamwork evidence applies only to M0/W0, M1, M2, and M5.
+
+Codex independently reproduced 1,682 VIP/new-feature tests, 186 VIP-FVS adversarial tests (1 expected failure), 2,078 Gate-0/Gate-2 tests, and the scoped non-torch persistent-index result (299 passed, 10 skipped). Seven tests in the full persistent-index directory require PyTorch and failed to import it in the available environment; those tests remain NOT_REPRODUCED. The generated-only CLI completed all six stages with five variants and preserved source bytes. Independent source review found no Critical or Important defect in M1–M7. Persistent CI coverage and the final integration disposition remain part of this certification record; do not resume or rebuild completed M0–M8 work.
+
+---
+
 # VIP/ANTIGRAVITY-TEAMWORK-MEGA-GOAL/01 — Portfolio Execution Ledger
 
 - **Goal ID:** `VIP/ANTIGRAVITY-TEAMWORK-MEGA-GOAL/01`

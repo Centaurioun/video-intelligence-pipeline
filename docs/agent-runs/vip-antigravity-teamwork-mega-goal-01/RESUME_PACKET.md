@@ -1,3 +1,13 @@
+# Current status note — 2026-11-23
+
+The pause snapshots and continuation prompts below are preserved historical evidence. They are superseded by this note: M0–M8 implementation is complete for the authorized synthetic-only scope at PR #309 candidate `19a1147088b2343a2e635b8ec1103748813a036f`. Do not follow the earlier `NOT_STARTED`, `Next Ready M7`, or W4/W5/W6/W7/M8 start instructions to repeat completed work.
+
+The Owner-confirmed chronology was two quota-limited Teamwork sessions for earlier milestones, followed by authorized serial completion of M3, M4, M6, and M7, then M8 review. The recorded 5-agent gates apply only to M0/W0, M1, M2, and M5; the later serial milestones must not be represented as having those same gates.
+
+Independent Codex checks at the candidate reproduced 1,682 VIP/new-feature tests; 186 VIP-FVS adversarial tests (1 expected failure); 2,078 Gate-0/Gate-2 tests; 299 non-torch persistent-index tests (10 skipped); and all six generated-only CLI stages with five variants, unchanged source bytes, `synthetic_only=true`, and `export_eligible=false`. Seven additional persistent-index tests require PyTorch, absent from the available environment; they were not reproduced. The next action is to complete exact-SHA certification and record it on Issue #311, not to resume M0–M8 implementation. No main merge or real-media/provider/export/Gate activity is authorized.
+
+---
+
 # VIP/ANTIGRAVITY-TEAMWORK-MEGA-GOAL/01 — Actionable Resume Packet
 
 - **Goal ID:** `VIP/ANTIGRAVITY-TEAMWORK-MEGA-GOAL/01`
