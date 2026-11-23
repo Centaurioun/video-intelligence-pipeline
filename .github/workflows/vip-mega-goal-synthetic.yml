@@ -1,0 +1,59 @@
+name: VIP M0-M8 synthetic regressions (3.11 / 3.14)
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: vip-mega-goal-synthetic-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  vip-mega-goal-synthetic:
+    name: VIP M0-M8 synthetic suite / Python ${{ matrix.python-version }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ['3.11', '3.14']
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+          cache-dependency-path: requirements/gate0.lock
+
+      - name: Install test prerequisites only (no models)
+        run: |
+          python -m pip install -r requirements/gate0.lock
+          python -m pip install 'jsonschema==4.26.0' 'numpy>=2.3,<3' 'pillow>=11.1,<13'
+
+      - name: Run generated-only VIP portfolio regressions
+        env:
+          PYTHONPATH: src:experiments:scripts
+        run: |
+          python -m pytest -q \
+            tests/contracts/test_reels_shared_contracts.py \
+            tests/contracts/test_mega_goal_historical_compatibility.py \
+            tests/retrieval_quality/test_ai_panel_review.py \
+            tests/vip_fvs/unit/test_candidate_quality.py \
+            tests/vip_fvs/unit/test_multi_source_attribution.py \
+            tests/vip_fvs/unit/test_reels_proposal.py \
+            tests/vip_fvs/unit/test_temporal_handles.py \
+            tests/vip_fvs/unit/test_timeline_interchange.py \
+            tests/vip_fvs/integration/test_generated_reels_operator_journey.py \
+            tests/vip_fvs/integration/test_multi_variant_reels_proposals.py \
+            tests/vip_fvs/integration/test_proposal_interchange_roundtrip.py \
+            tests/vip_fvs/integration/test_verified_multi_occurrence_attribution.py \
+            tests/vip_fvs/integration/test_vfr_context_refinement.py \
+            tests/vip_fvs/adversarial/test_reels_portfolio_safety_and_invariants.py
