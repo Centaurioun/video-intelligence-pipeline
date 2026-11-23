@@ -13,7 +13,7 @@ None found.
 
 ### Verified claims
 
-1. **P@k contract mismatch is accurately stated.** The frozen RQ/01 protocol says fewer-than-k results use the number returned as denominator and require disclosure (`docs/agent-runs/vip-retrieval-quality-01/QUERY_AND_LABEL_PROTOCOL.md:40-46`). `experiments/retrieval_quality/metrics.py:70-72` divides positive-query P@1/5/10 by fixed `k`; `tests/retrieval_quality/test_metrics.py:26-30` asserts fixed 2/5 and 2/10 with only two ranked items. The spec’s separate-version rule and edge cases (spec `:48`, `:116-129`) correctly avoid retroactively changing historical outputs.
+1. **P@k contract mismatch is verified; the original test-evidence clause is corrected in the addendum below.** The frozen RQ/01 protocol says fewer-than-k results use the number returned as denominator and require disclosure (`docs/agent-runs/vip-retrieval-quality-01/QUERY_AND_LABEL_PROTOCOL.md:42`). `experiments/retrieval_quality/metrics.py:70-72` divides positive-query P@1/5/10 by fixed `k`. The initial review mistakenly said the existing test had only two ranked items; that interpretation is corrected below. The spec’s separate-version rule and edge cases correctly avoid retroactively changing historical outputs.
 2. **Human acceptance boundary matches the frozen protocol.** The protocol calls for two independent, blind reviewers, adjudication, and explicit Owner disposition (`QUERY_AND_LABEL_PROTOCOL.md:21-36`); the spec preserves this distinction and permits exploratory labels without elevating them (`:35`, `:112`, `:208-210`).
 3. **Frame and event measures are properly separated.** The spec makes sampled-frame relevance, temporal event coverage/localization, and sampling misses separate outcomes and requires event intervals from independent review using native PTS/timebase (`:137-147`). This is consistent with source-native temporal contracts and avoids claiming event boundaries from sampled points.
 4. **Pilot limitations are represented faithfully.** The cited PR #325 run artifacts support the reported run identity, counts, sampling cadence, warning, and post-run image distinction. The historical results summary marks its labels exploratory and `GOLD_ACCEPTED=false`; the spec does not recast those results as accepted accuracy (`:25-35`).
@@ -33,6 +33,14 @@ None found.
 - Verified P@k protocol, implementation, and test assertions directly.
 - Inspected the historical reviewer protocol/results and cited PR #325 run records.
 - No tests run; this was a documentation-only review.
+
+## Addendum — correction to the P@k test interpretation (2026-11-23)
+
+The initial review statement that `tests/retrieval_quality/test_metrics.py:26-30` asserted fixed 2/5 and 2/10 “with only two ranked items” was incorrect. The helper at lines 10-22 creates 11 ranked candidates: two tied candidates at rank 1 and nine additional candidates. Therefore P@5 and P@10 both have at least k returned candidates in that fixture. The assertions 2/5 and 2/10 do not distinguish a fixed-k denominator from a denominator based on the number actually returned. No discriminating underfilled-top-K regression case was identified in this test module.
+
+The underlying protocol-versus-implementation mismatch remains verified directly: the frozen protocol calls for the actual returned count when fewer than k results are returned, while `metrics.py` divides by fixed k. The tests cited in the initial review are not independent evidence of that discrepancy. The corrected specification now requires the future implementation plan to add a discriminating fixture with exactly two returned relevant candidates (P@5 = 2/2 = 1.0 under the new rule, versus 2/5 under fixed-k behavior), plus a zero-result case. Historical protocol, evaluator, tests, and results remain unchanged in this docs-only PR.
+
+The correction also tightens S1 sequencing: synthetic tests and read-only code review may proceed, but any new real-video/source validation must wait until run logging and evidence instrumentation pass the §3.3 readiness gate. This addendum preserves the original review history while superseding its mistaken fixture interpretation.
 
 ## Handoff
 
