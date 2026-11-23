@@ -15,10 +15,9 @@
 
 | Kategori | Aşamalar | Durum |
 |---|---|---|
-| **Tamamlanan & Testlerden Geçip Entegre Edilenler** | **M0**, **W0 (Ortak Sözleşme Dondurma)**, **M1 / W1**, **M2 / W2**, **M5 / W3**, **M3 / W4**, **M4 / W5**, **M6 / W6** | **%100 TAMAMLANDI** ve `teamwork/vip-mega-goal-20261122` dalına temizce birleştirildi (`--no-ff`) |
-| **Yarım Kalanlar (Kodlaması Başlayıp Bitmeyenler)** | **YOK (0 adet)** | Hiçbir çalışma yarım bırakılmadı; tüm özellik aşamaları (`M0–M6`) ana entegrasyon dalına eklendi |
-| **Yarım Kalan** | **M7 / W7** | **KISMEN (`PARTIAL`)** — `tests/contracts/test_mega_goal_historical_compatibility.py` yazıldı (4 test geçiyor), `lane/w7-m7@043ffbb12967f7d01482ae8a97d5f5cb3d6bd82f` dalında, **henüz ana dala birleştirilmedi**. `tests/vip_fvs/adversarial/test_reels_portfolio_safety_and_invariants.py` **hiç yazılmadı**. Haftalık kota (429, ~155 saat) nedeniyle durdu. |
-| **Hiç Başlanmayanlar (Kalan Aşamalar)** | **M8** (+ konsolide Taslak PR) | **BAŞLANMADI (`NOT_STARTED`)** — M7 bitince başlar |
+| **Tamamlanan & Testlerden Geçip Entegre Edilenler** | **M0**, **W0**, **M1 / W1**, **M2 / W2**, **M5 / W3**, **M3 / W4**, **M4 / W5**, **M6 / W6**, **M7 / W7** | **%100 TAMAMLANDI** ve `teamwork/vip-mega-goal-20261122` dalına temizce birleştirildi (`--no-ff`, `W7_MERGE_SHA = 0a98ada9e0fc568803effd541f7427fb23fdf528`) |
+| **Yarım Kalanlar** | **YOK (0 adet)** | `M7 / W7` tamamlandı (`test_mega_goal_historical_compatibility.py` + `test_reels_portfolio_safety_and_invariants.py`, 10/10 test geçiyor) ve ana dala birleştirildi |
+| **Hiç Başlanmayanlar (Kalan Tek Aşama)** | **M8** (6 turlu bağımsız portföy incelemesi + tek konsolide Taslak PR) | **BAŞLANMADI (`NOT_STARTED`)** — Sahip talimatıyla en sona bırakıldı |
 
 > **GÜNCEL DURUM (2026-11-22T18:18Z):** M0, W0, M1, M2, M3, M4, M5, M6 tamamlandı, entegre ve GitHub'da. Yukarıdaki tabloda M7 için "yarım kalan" satırı geçerlidir; "Yarım Kalanlar: YOK" satırı eskidir.
 >
