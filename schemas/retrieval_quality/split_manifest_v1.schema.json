@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://video-intelligence-pipeline.invalid/schemas/retrieval_quality/split_manifest_v1.schema.json",
+  "title": "Leakage-resistant retrieval split manifest v1",
+  "type": "object",
+  "required": ["schema", "seed", "sources", "queries", "independent_holdout_available", "digest"],
+  "properties": {
+    "schema": {"const": "vip.retrieval_quality.split_manifest.v1"},
+    "seed": {"type": "integer"},
+    "sources": {"$ref": "#/$defs/assignment"},
+    "queries": {"$ref": "#/$defs/assignment"},
+    "independent_holdout_available": {"type": "boolean"},
+    "digest": {"type": "string", "pattern": "^[0-9a-f]{64}$"}
+  },
+  "$defs": {"assignment": {"type": "array", "minItems": 1, "items": {"type": "object", "required": ["group_id", "item_id", "split"], "properties": {
+    "group_id": {"type": "string", "minLength": 1}, "item_id": {"type": "string", "minLength": 1}, "split": {"enum": ["development", "holdout"]}
+  }, "additionalProperties": false}}},
+  "additionalProperties": false
+}
