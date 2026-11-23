@@ -32,8 +32,15 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from contextlib import nullcontext
+import errno
 from fractions import Fraction
+import inspect
+import json
+import os
 from pathlib import Path
+import re
+import sqlite3
+import stat
 from typing import Callable, Mapping, Sequence
 
 import numpy as np
@@ -79,6 +86,43 @@ class SearchHit:
     score: float
     row_id: int
     source_path: str | None
+    source_sha256: str
+    pts: int
+    timebase_num: int
+    timebase_den: int
+    timestamp_human: str
+    thumbnail_path: str | None
+    thumbnail_status: str
+    stream_index: int | None = None
+
+
+@dataclass(frozen=True)
+class LocatedSampleMeta:
+    row_id: int
+    source_sha256: str
+    registered_locations: tuple[str, ...]
+    pts: int
+    timebase_num: int
+    timebase_den: int
+    timestamp_human: str
+    thumbnail_path: str | None
+    active: bool
+    thumbnail_status: str = THUMBNAIL_PRESENT
+    stream_index: int | None = None
+
+    @property
+    def source_path(self) -> str | None:
+        return self.registered_locations[0] if len(self.registered_locations) == 1 else None
+
+
+@dataclass(frozen=True)
+class LocatedSearchHit:
+    query: str
+    rank: int
+    score: float
+    row_id: int
+    source_path: str | None
+    registered_locations: tuple[str, ...]
     source_sha256: str
     pts: int
     timebase_num: int
@@ -738,3 +782,754 @@ def query_generation(
         expected_attestation_sha256=expected_attestation_sha256,
         attestation_verifier=verify_generation_attestation,
     )
+
+
+# --------------------------------------------------------------------------
+# Read-only multi-location metadata & query seam (W1 / M1)
+# --------------------------------------------------------------------------
+
+_O_NOFOLLOW = getattr(os, "O_NOFOLLOW", 0)
+_O_DIRECTORY = getattr(os, "O_DIRECTORY", 0)
+_O_CLOEXEC = getattr(os, "O_CLOEXEC", 0)
+_SHA256_HEX_RE = re.compile(r"[0-9a-f]{64}")
+
+_ROW_METADATA_WITH_LOCATIONS_SQL = (
+    "SELECT s.row_id, s.source_sha256, s.stream_index, s.pts, s.timebase_num, s.timebase_den,"
+    " s.timestamp_human, s.thumbnail_relpath, s.active AS sample_active,"
+    " o.source_sha256 AS obj_source_sha256, o.stream_index AS source_stream_index,"
+    " o.timebase_num AS source_timebase_num, o.timebase_den AS source_timebase_den,"
+    " o.state AS source_state, o.row_start AS source_row_start,"
+    " o.row_end AS source_row_end, o.active AS source_active"
+    " FROM samples s LEFT JOIN source_objects o ON o.source_sha256=s.source_sha256"
+    " WHERE s.row_id < ? AND s.row_id IN ({placeholders})"
+)
+
+
+def _assert_no_symlink_dir(path: Path, code: str) -> None:
+    text = os.fspath(path)
+    if "\x00" in text:
+        raise ValueError(f"INDEX_PATH_NUL_REFUSED:{code}")
+    try:
+        info = path.lstat()
+    except FileNotFoundError as exc:
+        raise ValueError(f"INDEX_DIR_MISSING:{code}:{path}") from exc
+    except OSError as exc:
+        raise ValueError(f"INDEX_DIR_UNREADABLE:{code}:{path}") from exc
+    if stat.S_ISLNK(info.st_mode):
+        raise ValueError(f"INDEX_SYMLINK_REFUSED:{code}:{path}")
+    if not stat.S_ISDIR(info.st_mode):
+        raise ValueError(f"INDEX_NOT_DIRECTORY:{code}:{path}")
+
+
+def _assert_optional_no_symlink_dir(path: Path, code: str) -> None:
+    text = os.fspath(path)
+    if "\x00" in text:
+        raise ValueError(f"INDEX_PATH_NUL_REFUSED:{code}")
+    try:
+        info = path.lstat()
+    except FileNotFoundError:
+        return
+    except OSError as exc:
+        raise ValueError(f"INDEX_DIR_UNREADABLE:{code}:{path}") from exc
+    if stat.S_ISLNK(info.st_mode):
+        raise ValueError(f"INDEX_SYMLINK_REFUSED:{code}:{path}")
+    if not stat.S_ISDIR(info.st_mode):
+        raise ValueError(f"INDEX_NOT_DIRECTORY:{code}:{path}")
+
+
+def _assert_regular_single_link(path: Path, code: str) -> os.stat_result:
+    text = os.fspath(path)
+    if "\x00" in text:
+        raise ValueError(f"INDEX_PATH_NUL_REFUSED:{code}")
+    try:
+        info = path.lstat()
+    except FileNotFoundError as exc:
+        raise ValueError(f"INDEX_FILE_MISSING:{code}:{path}") from exc
+    except OSError as exc:
+        raise ValueError(f"INDEX_FILE_UNREADABLE:{code}:{path}") from exc
+    if stat.S_ISLNK(info.st_mode):
+        raise ValueError(f"INDEX_SYMLINK_REFUSED:{code}:{path}")
+    if not stat.S_ISREG(info.st_mode):
+        raise ValueError(f"INDEX_NOT_REGULAR:{code}:{path}")
+    if info.st_nlink != 1:
+        raise ValueError(f"INDEX_HARDLINK_REFUSED:{code}:{path}")
+    return info
+
+
+def _assert_optional_regular_single_link(path: Path, code: str) -> None:
+    text = os.fspath(path)
+    if "\x00" in text:
+        raise ValueError(f"INDEX_PATH_NUL_REFUSED:{code}")
+    try:
+        info = path.lstat()
+    except FileNotFoundError:
+        return
+    except OSError as exc:
+        raise ValueError(f"INDEX_FILE_UNREADABLE:{code}:{path}") from exc
+    if stat.S_ISLNK(info.st_mode):
+        raise ValueError(f"INDEX_SYMLINK_REFUSED:{code}:{path}")
+    if not stat.S_ISREG(info.st_mode):
+        raise ValueError(f"INDEX_NOT_REGULAR:{code}:{path}")
+    if info.st_nlink != 1:
+        raise ValueError(f"INDEX_HARDLINK_REFUSED:{code}:{path}")
+
+
+def _open_readonly_binary_nofollow(path: Path, code: str):
+    expected_lstat = _assert_regular_single_link(path, code)
+    _assert_no_symlink_dir(path.parent, f"{code}_PARENT")
+    try:
+        resolved_parent = path.parent.resolve(strict=True)
+    except OSError as exc:
+        raise ValueError(f"INDEX_PARENT_UNREADABLE:{code}:{path}") from exc
+    parent_fd = os.open(
+        os.fspath(resolved_parent),
+        os.O_RDONLY | _O_DIRECTORY | _O_NOFOLLOW | _O_CLOEXEC,
+    )
+    try:
+        try:
+            fd = os.open(
+                path.name,
+                os.O_RDONLY | _O_NOFOLLOW | _O_CLOEXEC,
+                dir_fd=parent_fd,
+            )
+        except OSError as exc:
+            if exc.errno in {errno.ELOOP, getattr(errno, "EMLINK", errno.ELOOP)}:
+                raise ValueError(f"INDEX_SYMLINK_REFUSED:{code}:{path}") from exc
+            raise ValueError(f"INDEX_FILE_UNREADABLE:{code}:{path}") from exc
+    finally:
+        os.close(parent_fd)
+    try:
+        finfo = os.fstat(fd)
+        if not stat.S_ISREG(finfo.st_mode):
+            raise ValueError(f"INDEX_NOT_REGULAR:{code}:{path}")
+        if finfo.st_nlink != 1:
+            raise ValueError(f"INDEX_HARDLINK_REFUSED:{code}:{path}")
+        if (finfo.st_dev, finfo.st_ino) != (expected_lstat.st_dev, expected_lstat.st_ino):
+            raise ValueError(f"INDEX_FILE_IDENTITY_CHANGED:{code}:{path}")
+        return os.fdopen(fd, "rb")
+    except BaseException:
+        os.close(fd)
+        raise
+
+
+def _generation_paths(index_root: Path, live_spec: GenerationSpec) -> GenerationPaths:
+    generation_root = index_root / "generations" / live_spec.generation_id
+    return GenerationPaths(
+        root=generation_root,
+        manifest=generation_root / "manifest.json",
+        database=generation_root / "index.sqlite",
+        vectors=generation_root / "vectors.f32",
+        thumbs=generation_root / "thumbs",
+        staging=generation_root / "staging",
+        lock=generation_root / "writer.lock",
+    )
+
+
+def _validate_generation_tree_links(index_root: Path, live_spec: GenerationSpec) -> GenerationPaths:
+    _assert_no_symlink_dir(index_root, "INDEX_ROOT")
+    generations_dir = index_root / "generations"
+    _assert_optional_no_symlink_dir(generations_dir, "GENERATIONS_DIR")
+    _assert_optional_regular_single_link(generations_dir / ".creation.lock", "CREATION_LOCK")
+    generation = _generation_paths(index_root, live_spec)
+    try:
+        gen_info = generation.root.lstat()
+    except FileNotFoundError:
+        return generation
+    except OSError as exc:
+        raise ValueError(f"INDEX_DIR_UNREADABLE:GENERATION_ROOT:{generation.root}") from exc
+    if stat.S_ISLNK(gen_info.st_mode):
+        raise ValueError(f"INDEX_SYMLINK_REFUSED:GENERATION_ROOT:{generation.root}")
+    if not stat.S_ISDIR(gen_info.st_mode):
+        raise ValueError(f"INDEX_NOT_DIRECTORY:GENERATION_ROOT:{generation.root}")
+    _assert_optional_regular_single_link(generation.manifest, "MANIFEST")
+    _assert_optional_regular_single_link(generation.database, "DATABASE")
+    _assert_optional_regular_single_link(Path(f"{generation.database}-wal"), "DATABASE_WAL")
+    _assert_optional_regular_single_link(Path(f"{generation.database}-shm"), "DATABASE_SHM")
+    _assert_optional_regular_single_link(generation.vectors, "VECTORS")
+    _assert_optional_regular_single_link(generation.lock, "WRITER_LOCK")
+    _assert_optional_no_symlink_dir(generation.thumbs, "THUMBS_DIR")
+    return generation
+
+
+def _connect_db_ro_guarded(generation: GenerationPaths, *, immutable: bool = False) -> sqlite3.Connection:
+    _assert_no_symlink_dir(generation.root, "GENERATION_ROOT")
+    _assert_regular_single_link(generation.database, "DATABASE")
+    _assert_optional_regular_single_link(Path(f"{generation.database}-wal"), "DATABASE_WAL")
+    _assert_optional_regular_single_link(Path(f"{generation.database}-shm"), "DATABASE_SHM")
+    resolved_db = generation.database.resolve(strict=True)
+    uri = f"{resolved_db.as_uri()}?mode=ro" + ("&immutable=1" if immutable else "")
+    conn = sqlite3.connect(uri, uri=True, isolation_level=None)
+    try:
+        conn.row_factory = sqlite3.Row
+        conn.execute("PRAGMA foreign_keys=ON")
+        conn.execute("PRAGMA query_only=ON")
+        return conn
+    except BaseException:
+        conn.close()
+        raise
+
+
+def _validate_thumbnail_relpath(generation: GenerationPaths, relpath: object) -> tuple[str | None, str]:
+    if not relpath:
+        return None, THUMBNAIL_MISSING
+    if not isinstance(relpath, str) or "\x00" in relpath:
+        raise ValueError("THUMBNAIL_PATH_UNSAFE")
+    rel = Path(relpath)
+    if rel.is_absolute() or not rel.parts or any(part in ("", ".", "..") for part in rel.parts):
+        raise ValueError("THUMBNAIL_PATH_UNSAFE")
+    cursor = generation.root
+    for part in rel.parts[:-1]:
+        cursor = cursor / part
+        try:
+            info = cursor.lstat()
+        except FileNotFoundError:
+            return None, THUMBNAIL_MISSING
+        except OSError as exc:
+            raise ValueError("THUMBNAIL_PATH_UNSAFE") from exc
+        if stat.S_ISLNK(info.st_mode) or not stat.S_ISDIR(info.st_mode):
+            raise ValueError("THUMBNAIL_PATH_UNSAFE")
+    leaf = cursor / rel.parts[-1]
+    try:
+        info = leaf.lstat()
+    except FileNotFoundError:
+        return None, THUMBNAIL_MISSING
+    except OSError as exc:
+        raise ValueError("THUMBNAIL_PATH_UNSAFE") from exc
+    if stat.S_ISLNK(info.st_mode) or not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
+        raise ValueError("THUMBNAIL_PATH_UNSAFE")
+    return relpath, THUMBNAIL_PRESENT
+
+
+def _located_sample_meta_from_row(
+    generation: GenerationPaths,
+    row: sqlite3.Row,
+    committed_rows: int,
+    locations_by_sha: Mapping[str, tuple[str, ...]],
+) -> LocatedSampleMeta:
+    sample_active = row["sample_active"]
+    if type(sample_active) is not int or sample_active != 1:
+        raise ValueError("SAMPLE_NOT_ACTIVE")
+
+    obj_sha = row["obj_source_sha256"]
+    source_state = row["source_state"]
+    if not isinstance(obj_sha, str) or source_state != "COMPLETE":
+        raise ValueError("SOURCE_OBJECT_NOT_COMPLETE")
+
+    source_active = row["source_active"]
+    if type(source_active) is not int or source_active != 1:
+        raise ValueError("SOURCE_OBJECT_NOT_ACTIVE")
+
+    row_id = row["row_id"]
+    row_start = row["source_row_start"]
+    row_end = row["source_row_end"]
+    if (
+        type(row_id) is not int
+        or type(row_start) is not int
+        or type(row_end) is not int
+        or not (0 <= row_start <= row_id < row_end <= committed_rows)
+    ):
+        raise ValueError("SAMPLE_ROW_OUTSIDE_SOURCE_OBJECT_RANGE")
+
+    stream_index = row["stream_index"]
+    source_stream_index = row["source_stream_index"]
+    if (
+        type(stream_index) is not int
+        or stream_index < 0
+        or type(source_stream_index) is not int
+        or source_stream_index != stream_index
+    ):
+        raise ValueError("SAMPLE_SOURCE_STREAM_MISMATCH")
+
+    tb_num = row["timebase_num"]
+    tb_den = row["timebase_den"]
+    src_tb_num = row["source_timebase_num"]
+    src_tb_den = row["source_timebase_den"]
+    if (
+        type(tb_num) is not int
+        or type(tb_den) is not int
+        or type(src_tb_num) is not int
+        or type(src_tb_den) is not int
+    ):
+        raise ValueError("SAMPLE_SOURCE_TIMEBASE_MISMATCH")
+    if tb_den == 0 or src_tb_den == 0:
+        raise ValueError("ZERO_TIMEBASE_DENOMINATOR")
+    if tb_num <= 0 or tb_den <= 0 or src_tb_num <= 0 or src_tb_den <= 0 or (tb_num, tb_den) != (src_tb_num, src_tb_den):
+        raise ValueError("SAMPLE_SOURCE_TIMEBASE_MISMATCH")
+
+    pts = row["pts"]
+    if type(pts) is not int:
+        raise ValueError("SAMPLE_PTS_INVALID")
+
+    source_sha256 = row["source_sha256"]
+    if not isinstance(source_sha256, str) or _SHA256_HEX_RE.fullmatch(source_sha256) is None:
+        raise ValueError("SAMPLE_SOURCE_SHA256_INVALID")
+    if source_sha256 != obj_sha:
+        raise ValueError("SAMPLE_SOURCE_OBJECT_MISMATCH")
+
+    registered_locations = locations_by_sha.get(source_sha256, ())
+    if (
+        not registered_locations
+        or any(not isinstance(loc, str) or not loc or "\x00" in loc for loc in registered_locations)
+    ):
+        raise ValueError("SOURCE_LOCATION_MISSING")
+
+    thumbnail_path, thumbnail_status = _validate_thumbnail_relpath(
+        generation, row["thumbnail_relpath"]
+    )
+    return LocatedSampleMeta(
+        row_id=row_id,
+        source_sha256=source_sha256,
+        registered_locations=registered_locations,
+        pts=pts,
+        timebase_num=tb_num,
+        timebase_den=tb_den,
+        timestamp_human=str(row["timestamp_human"]),
+        thumbnail_path=thumbnail_path,
+        active=True,
+        thumbnail_status=thumbnail_status,
+        stream_index=stream_index,
+    )
+
+
+def fetch_located_sample_metadata(
+    generation: GenerationPaths,
+    committed_rows: int,
+    row_ids: Sequence[int],
+    *,
+    immutable: bool = False,
+) -> dict[int, LocatedSampleMeta]:
+    """Fetch read-only located metadata with full source_objects and location verification."""
+    if type(committed_rows) is not int or committed_rows < 0:
+        raise ValueError(f"INVALID_COMMITTED_ROWS:{committed_rows}")
+    wanted = sorted(
+        {
+            int(row_id)
+            for row_id in row_ids
+            if type(row_id) is int and 0 <= row_id < committed_rows
+        }
+    )
+    if not wanted:
+        return {}
+
+    conn = _connect_db_ro_guarded(generation, immutable=immutable)
+    in_tx = False
+    try:
+        if not immutable:
+            conn.execute("BEGIN")
+            in_tx = True
+
+        rows: list[sqlite3.Row] = []
+        chunk_size = 500
+        for offset in range(0, len(wanted), chunk_size):
+            batch = wanted[offset : offset + chunk_size]
+            placeholders = ",".join("?" * len(batch))
+            rows.extend(
+                conn.execute(
+                    _ROW_METADATA_WITH_LOCATIONS_SQL.format(placeholders=placeholders),
+                    (committed_rows, *batch),
+                ).fetchall()
+            )
+
+        shas = sorted({str(row["source_sha256"]) for row in rows if isinstance(row["source_sha256"], str)})
+        grouped: dict[str, list[str]] = {sha: [] for sha in shas}
+        for offset in range(0, len(shas), chunk_size):
+            sha_batch = shas[offset : offset + chunk_size]
+            placeholders = ",".join("?" * len(sha_batch))
+            loc_rows = conn.execute(
+                f"SELECT source_sha256, path FROM source_locations "
+                f"WHERE source_sha256 IN ({placeholders}) "
+                f"ORDER BY source_sha256, path COLLATE BINARY",
+                tuple(sha_batch),
+            ).fetchall()
+            for loc_row in loc_rows:
+                sha = str(loc_row["source_sha256"])
+                path_val = loc_row["path"]
+                if isinstance(path_val, str):
+                    grouped.setdefault(sha, []).append(path_val)
+
+        locations_by_sha = {
+            sha: tuple(sorted(paths, key=lambda p: p.encode("utf-8")))
+            for sha, paths in grouped.items()
+        }
+        return {
+            int(row["row_id"]): _located_sample_meta_from_row(
+                generation, row, committed_rows, locations_by_sha
+            )
+            for row in rows
+        }
+    finally:
+        if in_tx:
+            try:
+                conn.execute("ROLLBACK")
+            except sqlite3.Error:
+                pass
+        conn.close()
+
+
+def _load_active_row_mask_guarded(
+    generation: GenerationPaths, committed_rows: int, *, immutable: bool = False
+) -> np.ndarray:
+    mask = np.zeros(committed_rows, dtype=bool)
+    if committed_rows == 0:
+        return mask
+    conn = _connect_db_ro_guarded(generation, immutable=immutable)
+    try:
+        rows = conn.execute(
+            "SELECT row_id FROM samples WHERE row_id < ? AND active=1",
+            (committed_rows,),
+        ).fetchall()
+    finally:
+        conn.close()
+    if rows:
+        mask[np.fromiter((int(row[0]) for row in rows), dtype=np.int64, count=len(rows))] = True
+    return mask
+
+
+def _raise_if_sibling_space_conflicts_guarded(
+    index_root: Path, live_spec: GenerationSpec
+) -> None:
+    from persistent_local_index.model_space import _SPACE_FIELDS
+
+    generations = index_root / "generations"
+    try:
+        info = generations.lstat()
+    except FileNotFoundError:
+        return
+    if stat.S_ISLNK(info.st_mode) or not stat.S_ISDIR(info.st_mode):
+        raise ValueError(f"INDEX_SYMLINK_REFUSED:GENERATIONS_DIR:{generations}")
+    for candidate in sorted(generations.iterdir()):
+        cand_info = candidate.lstat()
+        if stat.S_ISLNK(cand_info.st_mode):
+            raise ValueError(f"INDEX_SYMLINK_REFUSED:GENERATION_DIR:{candidate}")
+        if not stat.S_ISDIR(cand_info.st_mode):
+            continue
+        manifest_path = candidate / "manifest.json"
+        try:
+            m_info = manifest_path.lstat()
+        except FileNotFoundError:
+            continue
+        if stat.S_ISLNK(m_info.st_mode) or not stat.S_ISREG(m_info.st_mode) or m_info.st_nlink != 1:
+            raise ValueError(f"INDEX_LINK_REFUSED:MANIFEST:{manifest_path}")
+        with _open_readonly_binary_nofollow(manifest_path, "SIBLING_MANIFEST") as fh:
+            existing = json.loads(fh.read().decode("utf-8"))
+        if existing.get("generation_id") == live_spec.generation_id:
+            continue
+        existing_space = existing.get("space")
+        if not isinstance(existing_space, Mapping):
+            continue
+        for field in _SPACE_FIELDS:
+            if existing_space.get(field) != getattr(live_spec.space, field):
+                raise ValueError(
+                    f"SEMANTIC_SPACE_MISMATCH:{field}:"
+                    f"expected={getattr(live_spec.space, field)!r}:"
+                    f"existing={existing_space.get(field)!r}"
+                )
+        raise ValueError(
+            f"GENERATION_MISMATCH:generation_id:expected={live_spec.generation_id!r}:"
+            f"existing={existing.get('generation_id')!r}"
+        )
+
+
+def _open_generation_for_located_query(
+    index_root: Path, live_spec: GenerationSpec
+) -> tuple[GenerationPaths, np.ndarray, np.ndarray, Callable[[], None]]:
+    index_root = Path(index_root)
+    generation = _validate_generation_tree_links(index_root, live_spec)
+    try:
+        manifest_lstat = generation.manifest.lstat()
+    except FileNotFoundError as exc:
+        _raise_if_sibling_space_conflicts_guarded(index_root, live_spec)
+        raise ValueError(f"MANIFEST_MISSING:{generation.manifest}") from exc
+    if stat.S_ISLNK(manifest_lstat.st_mode) or not stat.S_ISREG(manifest_lstat.st_mode) or manifest_lstat.st_nlink != 1:
+        raise ValueError(f"INDEX_LINK_REFUSED:MANIFEST:{generation.manifest}")
+    with _open_readonly_binary_nofollow(generation.manifest, "MANIFEST") as fh:
+        raw_manifest = fh.read()
+    manifest = json.loads(raw_manifest.decode("utf-8"))
+    validate_manifest_compatibility(manifest, live_spec)
+
+    immutable = live_spec.schema_version == 2
+    conn = _connect_db_ro_guarded(generation, immutable=immutable)
+    try:
+        committed_rows, committed_bytes = read_committed_counts(conn)
+        require_committed_geometry(
+            committed_rows, committed_bytes, live_spec.space.embedding_dim * 4
+        )
+        mirror = read_manifest_committed_rows(manifest)
+        if mirror > committed_rows:
+            raise ValueError(
+                f"MANIFEST_COMMITTED_ROWS_AHEAD_OF_SQLITE:{mirror}>{committed_rows}"
+            )
+        if committed_bytes > 0:
+            vec_info = _assert_regular_single_link(generation.vectors, "VECTORS")
+            physical = vec_info.st_size
+        else:
+            _assert_optional_regular_single_link(generation.vectors, "VECTORS")
+            physical = generation.vectors.lstat().st_size if generation.vectors.exists() else 0
+        if physical < committed_bytes:
+            raise ValueError(
+                f"VECTOR_FILE_SHORTER_THAN_COMMITTED:{physical}<{committed_bytes}"
+            )
+    finally:
+        conn.close()
+
+    columns = live_spec.space.embedding_dim
+    if committed_rows == 0:
+        return (
+            generation,
+            np.zeros((0, columns), dtype=np.float32),
+            np.zeros(0, dtype=bool),
+            lambda: None,
+        )
+
+    handle = _open_readonly_binary_nofollow(generation.vectors, "VECTORS")
+    try:
+        matrix = np.memmap(handle, dtype="<f4", mode="r", shape=(committed_rows, columns))
+    except BaseException:
+        handle.close()
+        raise
+
+    holder = [matrix]
+
+    def _close() -> None:
+        holder.clear()
+        handle.close()
+
+    active_mask = _load_active_row_mask_guarded(
+        generation, committed_rows, immutable=immutable
+    )
+    return generation, matrix, active_mask, _close
+
+
+def _exact_top_k_located_indexed(
+    vectors: np.ndarray,
+    query: np.ndarray,
+    active_mask: np.ndarray,
+    fetch_metadata: Callable[[Sequence[int]], Mapping[int, LocatedSampleMeta]],
+    top_k: int,
+    *,
+    scores: np.ndarray | None = None,
+) -> tuple[LocatedSearchHit, ...]:
+    matrix, query_vector = _validate_query_arguments(vectors, query, top_k)
+    row_count = matrix.shape[0]
+    active = np.asarray(active_mask)
+    if active.shape[0] != row_count:
+        raise ValueError(f"ACTIVE_MASK_SHAPE:{active.shape[0]}!={row_count}")
+    if row_count == 0:
+        return ()
+
+    if scores is None:
+        scores = _scores_for(matrix, query_vector)
+    candidates: list[LocatedSearchHit] = []
+    remaining = np.asarray(active, dtype=bool).copy()
+    while np.any(remaining):
+        needed = top_k - len(candidates)
+        candidate_rows = _select_candidate_rows(scores, remaining, needed)
+        if not candidate_rows:
+            break
+        metadata = fetch_metadata(candidate_rows)
+        for row_id in candidate_rows:
+            remaining[row_id] = False
+            meta = metadata.get(row_id)
+            if meta is None or not meta.active:
+                continue
+            candidates.append(
+                LocatedSearchHit(
+                    query="",
+                    rank=0,
+                    score=float(scores[row_id]),
+                    row_id=row_id,
+                    source_path=meta.source_path,
+                    registered_locations=meta.registered_locations,
+                    source_sha256=meta.source_sha256,
+                    pts=meta.pts,
+                    timebase_num=meta.timebase_num,
+                    timebase_den=meta.timebase_den,
+                    timestamp_human=meta.timestamp_human,
+                    thumbnail_path=meta.thumbnail_path,
+                    thumbnail_status=meta.thumbnail_status,
+                    stream_index=meta.stream_index,
+                )
+            )
+        if len(candidates) >= top_k:
+            break
+
+    candidates.sort(key=_sort_key)  # type: ignore[arg-type]
+    ordered = candidates[:top_k]
+    return tuple(
+        LocatedSearchHit(
+            query=hit.query,
+            rank=index,
+            score=hit.score,
+            row_id=hit.row_id,
+            source_path=hit.source_path,
+            registered_locations=hit.registered_locations,
+            source_sha256=hit.source_sha256,
+            pts=hit.pts,
+            timebase_num=hit.timebase_num,
+            timebase_den=hit.timebase_den,
+            timestamp_human=hit.timestamp_human,
+            thumbnail_path=hit.thumbnail_path,
+            thumbnail_status=hit.thumbnail_status,
+            stream_index=hit.stream_index,
+        )
+        for index, hit in enumerate(ordered, start=1)
+    )
+
+
+def _query_generation_with_locations_locked(
+    index_root: Path,
+    live_spec: GenerationSpec,
+    texts: Sequence[str],
+    text_embedder: Callable[[Sequence[str]], np.ndarray],
+    *,
+    top_k: int,
+) -> dict[str, tuple[LocatedSearchHit, ...]]:
+    if type(top_k) is not int or top_k < 1:
+        raise ValueError(f"INVALID_TOP_K:{top_k}")
+    queries = [str(text) for text in texts]
+    if not queries:
+        raise ValueError("NO_QUERIES")
+
+    generation, matrix, active_mask, close = _open_generation_for_located_query(
+        index_root, live_spec
+    )
+    try:
+        committed_rows = int(matrix.shape[0])
+        if committed_rows == 0:
+            return {query_text: () for query_text in queries}
+
+        query_matrix = np.asarray(text_embedder(queries))
+        if query_matrix.ndim == 1:
+            query_matrix = query_matrix.reshape(1, -1)
+        if query_matrix.shape[0] != len(queries):
+            raise ValueError(
+                f"QUERY_EMBED_COUNT_MISMATCH:{query_matrix.shape[0]}!={len(queries)}"
+            )
+        expected_dim = live_spec.space.embedding_dim
+        if query_matrix.shape[1] != expected_dim:
+            raise ValueError(
+                f"QUERY_DIMENSION_MISMATCH:{query_matrix.shape[1]}!={expected_dim}"
+            )
+
+        immutable = live_spec.schema_version == 2
+        scores_per_query = [
+            _scores_for(matrix, query_matrix[index]) for index in range(len(queries))
+        ]
+        selected_per_query = [
+            _select_candidate_rows(scores_per_query[index], active_mask, top_k)
+            for index in range(len(queries))
+        ]
+        union: set[int] = set()
+        for row_ids in selected_per_query:
+            union.update(row_ids)
+
+        metadata = fetch_located_sample_metadata(
+            generation,
+            committed_rows,
+            sorted(union),
+            immutable=immutable,
+        )
+        fetched = set(union)
+
+        def cached_fetch(row_ids: Sequence[int]) -> Mapping[int, LocatedSampleMeta]:
+            missing = sorted(set(row_ids) - fetched)
+            if missing:
+                metadata.update(
+                    fetch_located_sample_metadata(
+                        generation,
+                        committed_rows,
+                        missing,
+                        immutable=immutable,
+                    )
+                )
+                fetched.update(missing)
+            return {row_id: metadata[row_id] for row_id in row_ids if row_id in metadata}
+
+        results: dict[str, tuple[LocatedSearchHit, ...]] = {}
+        for index, query_text in enumerate(queries):
+            hits = _exact_top_k_located_indexed(
+                matrix,
+                query_matrix[index],
+                active_mask,
+                cached_fetch,
+                top_k,
+                scores=scores_per_query[index],
+            )
+            results[query_text] = tuple(
+                LocatedSearchHit(
+                    query=query_text,
+                    rank=hit.rank,
+                    score=hit.score,
+                    row_id=hit.row_id,
+                    source_path=hit.source_path,
+                    registered_locations=hit.registered_locations,
+                    source_sha256=hit.source_sha256,
+                    pts=hit.pts,
+                    timebase_num=hit.timebase_num,
+                    timebase_den=hit.timebase_den,
+                    timestamp_human=hit.timestamp_human,
+                    thumbnail_path=hit.thumbnail_path,
+                    thumbnail_status=hit.thumbnail_status,
+                    stream_index=hit.stream_index,
+                )
+                for hit in hits
+            )
+        return results
+    finally:
+        close()
+
+
+def _resolve_verified_encoder(
+    text_embedder: Callable[[Sequence[str]], np.ndarray] | Callable[[], Callable[[Sequence[str]], np.ndarray]],
+) -> Callable[[Sequence[str]], np.ndarray]:
+    try:
+        sig = inspect.signature(text_embedder)
+        required = [
+            p
+            for p in sig.parameters.values()
+            if p.default is inspect.Parameter.empty
+            and p.kind in (inspect.Parameter.POSITIONAL_ONLY, inspect.Parameter.POSITIONAL_OR_KEYWORD)
+        ]
+        if not required:
+            return text_embedder()  # type: ignore[call-arg,return-value]
+    except (TypeError, ValueError):
+        pass
+    return text_embedder  # type: ignore[return-value]
+
+
+def query_generation_with_locations(
+    index_root: Path,
+    live_spec: GenerationSpec,
+    texts: Sequence[str],
+    text_embedder: Callable[[Sequence[str]], np.ndarray] | Callable[[], Callable[[Sequence[str]], np.ndarray]],
+    *,
+    top_k: int,
+    expected_attestation_sha256: str | None = None,
+) -> dict[str, tuple[LocatedSearchHit, ...]]:
+    """Read-only generation query returning all UTF-8 sorted registered locations per hit."""
+    if type(top_k) is not int or top_k < 1:
+        raise ValueError(f"INVALID_TOP_K:{top_k}")
+    if live_spec.schema_version != 2 and expected_attestation_sha256 is None:
+        return _query_generation_with_locations_locked(
+            index_root, live_spec, texts, text_embedder, top_k=top_k  # type: ignore[arg-type]
+        )
+    if expected_attestation_sha256 is None:
+        raise ValueError("GENERATION_ATTESTATION_REQUIRED")
+    paths = _validate_generation_tree_links(Path(index_root), live_spec)
+    from persistent_local_index.generation_provenance import verify_generation_attestation
+
+    creation_lock = Path(index_root) / "generations" / ".creation.lock"
+    _assert_optional_regular_single_link(creation_lock, "CREATION_LOCK")
+    _assert_optional_regular_single_link(paths.lock, "WRITER_LOCK")
+    root_context = (
+        WriterLock.existing_shared(creation_lock)
+        if live_spec.schema_version == 2
+        else nullcontext()
+    )
+    with root_context:
+        with WriterLock.existing_shared(paths.lock):
+            verify_generation_attestation(paths, expected_attestation_sha256)
+            encoder = _resolve_verified_encoder(text_embedder)
+            return _query_generation_with_locations_locked(
+                index_root, live_spec, texts, encoder, top_k=top_k
+            )
