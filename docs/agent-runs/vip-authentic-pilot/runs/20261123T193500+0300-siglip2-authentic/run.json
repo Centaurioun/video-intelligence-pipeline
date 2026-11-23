@@ -1,0 +1,74 @@
+{
+  "schema_version": "vip-authentic-pilot-run/1",
+  "run_id": "20261123T193500+0300-siglip2-authentic",
+  "parent_run_id": null,
+  "record_class": "ORIGINAL_RUN_FACTS_PLUS_POST_RUN_DERIVED_EVIDENCE",
+  "original_run_started_at_utc": null,
+  "original_run_finished_at_utc": null,
+  "original_run_timestamps_status": "NOT_OBSERVED",
+  "code": {
+    "commit_sha": "d1b4c0f54f5e70d2964d78c942396009f089daea",
+    "branch": "detached source worktree (execution session)",
+    "run_tree_dirty_status": "NOT_OBSERVED",
+    "identity_capture_scope": "phase-A run record carries git_head and imported CLI path; phase-B/C summary files omit those fields; execution session records the same source worktree, but per-stage capture is absent"
+  },
+  "model": {
+    "id": "google/siglip2-base-patch16-224",
+    "revision": "75de2d55ec2d0b4efc50b3e9ad70dba96a7b2fa2",
+    "weights_sha256": "612923381c76ec5a9bed335d1c48827e3f2e506ac31b044b63b2031fadee6a0b",
+    "weights_bytes": 1500800904,
+    "processor_digest": "81f8419440703cf4e84d4a4e32079c8a3cc756c6ba9aeec1faa1fa4222b09011",
+    "image_preprocessing_digest": "9b36b57ebaf20f09bf4c22100ccc21877ea6bfe5aead0c00c59f8af8ccefacfc",
+    "model_identity_evidence": "CPU smoke record and independent pinned asset recheck during archive"
+  },
+  "runtime": {
+    "python_version": "3.14.9",
+    "python_executable_class": "repository .venv interpreter",
+    "machine": "arm64",
+    "transformers_version": "5.17.0",
+    "torch_version": null,
+    "torch_version_capture_status": "NOT_OBSERVED_IN_ORIGINAL_RUN_RECORDS",
+    "backend_smoke": [
+      "cpu",
+      "mps"
+    ],
+    "index_backend": "mps",
+    "offline_network_guard": "recorded for smoke and query sessions"
+  },
+  "index": {
+    "generation_id": "97a2e5f77402eca11eb16ecccc936ff123acafc27c1b10634bb2dd0e3c7e685e",
+    "sampling_policy_id": "coarse-pts-4.5s",
+    "sampling_policy_version": 1,
+    "sampling_interval_seconds": 4.5,
+    "largest_successful_index_source_count": 15,
+    "largest_successful_index_sample_count": 139,
+    "failed_source_count": 0,
+    "source_record_state": "15 of 15 COMPLETE",
+    "query_count": 5,
+    "top_k": 5,
+    "retrieval_hit_count": 25,
+    "query_set_version": null,
+    "query_set_archive_label": "vip-authentic-pilot-discovery-2026-11-23-v1 (assigned during archive; not an original-run field)"
+  },
+  "scope_results": {
+    "one_source": {
+      "indexed": 1,
+      "sample_count": 18
+    },
+    "three_sources": {
+      "indexed": 3,
+      "sample_count": 37
+    },
+    "fifteen_sources": {
+      "indexed": 15,
+      "sample_count": 139
+    },
+    "full_130_video_expansion": "BLOCKED",
+    "reels_proposals": 0,
+    "premiere_import": "NOT_OBSERVED"
+  },
+  "source_map": "pseudonymous aliases in the published bundle; exact paths and source SHA-256 crosswalk remain local-only",
+  "local_generation_receipt_sha256": "3503916e1ec90ac8137a2959691a117c9ccbdaa0d25e4a62a2d096be65b98109",
+  "local_technical_attestation_sha256": "77acd91a1a6f9290e2640a18589c1cc7cab8feee6c515d016fffd76b09e2ac54",
+  "attestation_scope": "technical artifact integrity only; not human editorial acceptance"
+}

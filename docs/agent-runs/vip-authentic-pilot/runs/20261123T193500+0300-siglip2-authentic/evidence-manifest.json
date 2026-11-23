@@ -1,0 +1,291 @@
+{
+  "schema_version": "vip-authentic-pilot-evidence-manifest/1",
+  "run_id": "20261123T193500+0300-siglip2-authentic",
+  "archive_identity": "vip-authentic-pilot-review-bundle-v1",
+  "privacy": "private-repository-only; owner-authorized selected images",
+  "allowed_paths": [
+    "README.md",
+    "REVIEW.md",
+    "environment.json",
+    "events.jsonl",
+    "evidence-manifest.json",
+    "gallery.md",
+    "images/contact-sheet.jpg",
+    "images/model-views/F01.png",
+    "images/model-views/F02.png",
+    "images/model-views/F03.png",
+    "images/model-views/F04.png",
+    "images/model-views/F05.png",
+    "images/model-views/F06.png",
+    "images/model-views/F07.png",
+    "images/model-views/F08.png",
+    "images/model-views/F09.png",
+    "images/model-views/F10.png",
+    "images/model-views/F11.png",
+    "images/model-views/F12.png",
+    "images/model-views/F13.png",
+    "images/model-views/F14.png",
+    "images/model-views/F15.png",
+    "images/source-frames/F01.jpg",
+    "images/source-frames/F02.jpg",
+    "images/source-frames/F03.jpg",
+    "images/source-frames/F04.jpg",
+    "images/source-frames/F05.jpg",
+    "images/source-frames/F06.jpg",
+    "images/source-frames/F07.jpg",
+    "images/source-frames/F08.jpg",
+    "images/source-frames/F09.jpg",
+    "images/source-frames/F10.jpg",
+    "images/source-frames/F11.jpg",
+    "images/source-frames/F12.jpg",
+    "images/source-frames/F13.jpg",
+    "images/source-frames/F14.jpg",
+    "images/source-frames/F15.jpg",
+    "model-input-mapping.jsonl",
+    "publication-audit.json",
+    "queries.csv",
+    "retrieval-results.jsonl",
+    "run.json",
+    "stages.json",
+    "timings.json",
+    "warnings.md"
+  ],
+  "files": [
+    {
+      "path": "README.md",
+      "bytes": 3229,
+      "sha256": "5a4f73dff812021e3d2366b973787e79f1b4d7697604235a6a2e7c97f730985f"
+    },
+    {
+      "path": "REVIEW.md",
+      "bytes": 2996,
+      "sha256": "abd65e6de4bdf18056e8989ea90c33abc4982e4f247266a8cb392ba505e3ca68"
+    },
+    {
+      "path": "environment.json",
+      "bytes": 2790,
+      "sha256": "1afb9a57a8246a08f4167cd5d9f1715655fdd41cf335f4b7d9b8f74019e40518"
+    },
+    {
+      "path": "events.jsonl",
+      "bytes": 3654,
+      "sha256": "8cc80caa39ed4e9f503dcd19f4aeff0d4e829bb34dafe37053f37afbb957f9c0"
+    },
+    {
+      "path": "gallery.md",
+      "bytes": 10083,
+      "sha256": "6619758cf1dc89389e4ccd107f3bea826e2fe09ca268896ed8e1bb1e5d6ed92f"
+    },
+    {
+      "path": "images/contact-sheet.jpg",
+      "bytes": 478919,
+      "sha256": "cff40dca52c67ec4d9e3764d92e2baea9d0776d09dd2b30a971d0a5d666e5d16"
+    },
+    {
+      "path": "images/model-views/F01.png",
+      "bytes": 73809,
+      "sha256": "8abfed5c5a91c2117f901b65d8ec07cc53af7cc9730eb532b5db84b545bf2498"
+    },
+    {
+      "path": "images/model-views/F02.png",
+      "bytes": 48436,
+      "sha256": "5c5be3af41989d74cb30cc376af7ea0a1007384ac55d3a62e067d57fe378746a"
+    },
+    {
+      "path": "images/model-views/F03.png",
+      "bytes": 55808,
+      "sha256": "9424d2434c1303de0cd781116bb5b9332c3d694d06ccda8b6c045fa1aa378644"
+    },
+    {
+      "path": "images/model-views/F04.png",
+      "bytes": 70451,
+      "sha256": "e2cce6cb6a4218ffb5f2b8b562c39aa4cb7546651577705b00871e9902133c19"
+    },
+    {
+      "path": "images/model-views/F05.png",
+      "bytes": 72651,
+      "sha256": "418192b872bcd949f4ea0be4abdcc7913241eb8b7ec1a6a24c132afb09ee2037"
+    },
+    {
+      "path": "images/model-views/F06.png",
+      "bytes": 71575,
+      "sha256": "5cd6092516e0a2f0b439d4da1885fe8663ad150533734a26ad2613133c6cbbf9"
+    },
+    {
+      "path": "images/model-views/F07.png",
+      "bytes": 72582,
+      "sha256": "d98b6082aeb5e6f65a28c69ae03456a8e38755c847aa225536831763516f77bd"
+    },
+    {
+      "path": "images/model-views/F08.png",
+      "bytes": 69119,
+      "sha256": "10ff1df6bc54be427e83b896991fef46c0c8a54fe9086fe3b76fcf26879e72f7"
+    },
+    {
+      "path": "images/model-views/F09.png",
+      "bytes": 75910,
+      "sha256": "fda004f07c5edf1b2ebca7f5f6f46901462d6dbeee955395acf90d38cf7ebb8d"
+    },
+    {
+      "path": "images/model-views/F10.png",
+      "bytes": 66029,
+      "sha256": "b5c3a83b90cb988b5578426b5f42cb584167e296e00e065b79aaef67b56190c9"
+    },
+    {
+      "path": "images/model-views/F11.png",
+      "bytes": 75303,
+      "sha256": "8c8ce240d1642f007a7bb8c8e5ee7e58d105f0f36b56969b97d51d9b06aa4c5d"
+    },
+    {
+      "path": "images/model-views/F12.png",
+      "bytes": 60669,
+      "sha256": "33a98ef84ca7a3afb7f84ad51a5c3381b2708dbc0fc956cf2a099b0e59475570"
+    },
+    {
+      "path": "images/model-views/F13.png",
+      "bytes": 61250,
+      "sha256": "53fad6e4c6a694d55f2d074efe673246793e22b24a166df66177087a97129cc0"
+    },
+    {
+      "path": "images/model-views/F14.png",
+      "bytes": 70009,
+      "sha256": "bd7975dc7bd1c66cfd028864f8addc81d492dfd4b8ef806b9130af022db2c48b"
+    },
+    {
+      "path": "images/model-views/F15.png",
+      "bytes": 70851,
+      "sha256": "f9a9b38f7326fcda52ce1fb4276fb348c5c19161de959170353c44b3c272287b"
+    },
+    {
+      "path": "images/source-frames/F01.jpg",
+      "bytes": 114747,
+      "sha256": "f5e2c4d022ab1e99c6614c95a1043f7d6051a79b633958129d4f493375c04fcf"
+    },
+    {
+      "path": "images/source-frames/F02.jpg",
+      "bytes": 67420,
+      "sha256": "2e47f8cdb07417dafc8c22ea14a624ff2a6522ff68ad022c6e864b7f3ffad937"
+    },
+    {
+      "path": "images/source-frames/F03.jpg",
+      "bytes": 81090,
+      "sha256": "c2d31981236c52e892b0498cecf429228174ca0b83c65cb93620eaf14ab291af"
+    },
+    {
+      "path": "images/source-frames/F04.jpg",
+      "bytes": 102426,
+      "sha256": "b414f973adf58c94721a1812d855c8808b745a7f04a48c830c20c99c5c9b0319"
+    },
+    {
+      "path": "images/source-frames/F05.jpg",
+      "bytes": 138818,
+      "sha256": "1818ee61ab628fb597cf0e517e3e9984d7abaff4f553bafbea9910e1010353d6"
+    },
+    {
+      "path": "images/source-frames/F06.jpg",
+      "bytes": 137137,
+      "sha256": "8f8a965a63cf6e6bc7794bfcbdbeb7ef7921de063ea9d357921672a67cf873ec"
+    },
+    {
+      "path": "images/source-frames/F07.jpg",
+      "bytes": 148019,
+      "sha256": "6ed643b0919923c2f0c0d5415570bdbabb86eb68cfa15f973ff443752cbc275f"
+    },
+    {
+      "path": "images/source-frames/F08.jpg",
+      "bytes": 100930,
+      "sha256": "5cd4406d1c4990556223b40d19423f6ca6dd9790bd927073c957763eb624134d"
+    },
+    {
+      "path": "images/source-frames/F09.jpg",
+      "bytes": 147678,
+      "sha256": "ed1a16e66d5b5cc603e4f98f880daf04372bcff6351e2c1bfb7bc67daf266ee3"
+    },
+    {
+      "path": "images/source-frames/F10.jpg",
+      "bytes": 99449,
+      "sha256": "99437b3bcb011046730663b9d37d9f0996ed186866d7caab60ab7e9e0d2c93b3"
+    },
+    {
+      "path": "images/source-frames/F11.jpg",
+      "bytes": 157512,
+      "sha256": "d04f6989d132f73969824b7ab6bfb80f40c9ff8ef6e5bbd9993945fb9188aa6a"
+    },
+    {
+      "path": "images/source-frames/F12.jpg",
+      "bytes": 97815,
+      "sha256": "960e1071db3bb5dd42bc0ddafdab6d5abe44da8a27dc56df61376115237d1a54"
+    },
+    {
+      "path": "images/source-frames/F13.jpg",
+      "bytes": 107255,
+      "sha256": "3e1b46ec5c4969a0359dc7c3e3c20b30282a535d61375ba3ccc1512886997899"
+    },
+    {
+      "path": "images/source-frames/F14.jpg",
+      "bytes": 135579,
+      "sha256": "175269c7e43ad855522b40b73ae9db5bf46b0f63abd9b6a3434841ecdff02d40"
+    },
+    {
+      "path": "images/source-frames/F15.jpg",
+      "bytes": 101716,
+      "sha256": "ba0598659999d210caea33ce239d1c84964015957370be5a3c0649bf7acf72b3"
+    },
+    {
+      "path": "model-input-mapping.jsonl",
+      "bytes": 12097,
+      "sha256": "26d80e6c1d1bbffbfc82742bffcce2b619187e29c97b91bac98edca4af328302"
+    },
+    {
+      "path": "queries.csv",
+      "bytes": 7657,
+      "sha256": "abb85e15c1d996e05f3a38233b73bbdbd7920efb5afa924e9c3bbc3978edb888"
+    },
+    {
+      "path": "retrieval-results.jsonl",
+      "bytes": 16355,
+      "sha256": "32c5f747fe603a3804080e44da26f126e9244a4f65f30ddd1f3417f8f57f1142"
+    },
+    {
+      "path": "run.json",
+      "bytes": 3130,
+      "sha256": "f255273475c71cc4e2bd9b7fb2ceb24960e1104ae34e071dd5a730c8b6ef3e56"
+    },
+    {
+      "path": "stages.json",
+      "bytes": 3487,
+      "sha256": "6b4b856913dd0cb9e26a345f2b3db0e548250da12e90000bcbb49a7330e93a6f"
+    },
+    {
+      "path": "timings.json",
+      "bytes": 1406,
+      "sha256": "6d6b44f9382cda49c83a47d663f5c255304940583fd7de1a2639a57357f2efbd"
+    },
+    {
+      "path": "warnings.md",
+      "bytes": 2226,
+      "sha256": "531c1445f48d683a13fb11edba21684f115dbd06725c20022d2c87465e962dad"
+    }
+  ],
+  "digest_exempt_control_files": [
+    "evidence-manifest.json",
+    "publication-audit.json"
+  ],
+  "manifested_payload_bytes_excluding_digest_exempt_control_files": 3300072,
+  "excluded_local_only": {
+    "source_absolute_path_crosswalk": true,
+    "source_video_sha256_table": true,
+    "raw_query_result_source_paths": true,
+    "embedding_database_and_vectors": true,
+    "model_weights": true,
+    "raw_video": true,
+    "raw_terminal_logs_with_absolute_paths": true
+  },
+  "evidence_notes": [
+    "all 25 retrieval rows reconcile to original query results and SQLite PTS/timebase/stream rows",
+    "source images are post-run JPEG derivatives; decoded PTS/timebase were exactly verified but JPEG re-encoding is lossy",
+    "model-input views are reconstructed display views from current pinned processor pixel tensors, not original inference tensor bytes",
+    "sample PTS is an observed coordinate, not an edit boundary",
+    "visual spot-review includes outliers and is not Owner ground truth"
+  ]
+}
