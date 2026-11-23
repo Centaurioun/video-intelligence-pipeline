@@ -1,256 +1,180 @@
-# Video Intelligence Pipeline (VIP) — Kapsamlı Proje Tamamlama Analizi, 7 Ana Eksik Blok ve Master Yol Haritası
+# VIP post-#309 completion roadmap — evidence reconciliation
 
-- **Tarih:** `2026-11-23`
-- **Belge Durumu:** `DOCS_ONLY_MASTER_GAP_ANALYSIS_AND_ROADMAP` *(Bu belge tek başına gerçek medya erişimi, model ağırlığı indirme/çalıştırma, harici ChatGPT/Gemini çağrısı, üretim render/export, Gate terfisi veya `main` birleştirmesi yetkisi **vermez**.)*
-- **Temel Referanslar:**
-  - `origin/main` tabanı: `770741ac93c4a44f61370acb23acfbff81194577`
-  - Konsolide M0–M8 Sentetik Portföy Taslak PR'ı: [PR #309](https://github.com/Centaurioun/video-intelligence-pipeline/pull/309) (`teamwork/vip-mega-goal-20261122@19a1147088b2343a2e635b8ec1103748813a036f`)
-  - Ürün Hedefi & Mimari Kararlar: `PRODUCT.md`, `docs/decisions/ADR-0004-owner-reels-outcome-and-ai-assisted-review.md`, `docs/superpowers/specs/2026-11-22-vip-editorial-product-goal-and-ai-evaluation-design.md`, `docs/project/01_CURRENT_STATE_AND_HANDOFF.md`
-  - Mega-Goal Şablon Referansı: `docs/agent-runs/2026-11-22-vip-antigravity-teamwork-mega-goal-01.md`
+- **Date:** 2026-11-23
+- **Document status:** `PROPOSED_ROADMAP / DOCS_ONLY`
+- **Purpose:** Reconcile the seven candidate work areas and S1–S8 acceptance proposals against current canonical `main`, merged PR #309, Owner product direction, and current evidence.
+- **Authority:** This roadmap authorizes no implementation, media access, model download/load, provider request or egress, render/export, Gate promotion, UI artifact/code, or architecture adoption. Work in any such area requires its own current scope and authorization.
 
----
+## 1. Verified reference points and evidence boundary
 
-## 0. Nihai Ürün Vizyonu ve Mevcut Gerçeklik Çizgisi
+| Reference | Verified value | Meaning |
+|---|---|---|
+| Canonical `main` | `c6c1d040d13a84e88067a66ec6530fb8a9bff797` | Actual PR #309 merge commit; checked against live GitHub and fetched `origin/main`. |
+| PR #309 certified candidate | `9abcede0250ca2c85574bfd101ea466f0e5b7446` | Exact source head independently certified for the synthetic M0–M8 scope; distinct from the merge commit. |
+| PR #310 initial head | `f992e33527d711fc5a34f681af78624cf3b530ba` | Stale roadmap draft head being reconciled. |
+| PR #310 corrected closeout head | `NOT_OBSERVED` until the documentation commit is published | Do not infer a future commit or merge SHA. PR #310 remains an open draft during this work. |
 
-VIP'nin Owner tarafından onaylanmış nihai ürün amacı (`PRODUCT.md`, `ADR-0004`):
+PR #309 is `MERGED`, not open or draft. It integrated the M0–M8 synthetic Reels workflow: multi-occurrence/stream attribution, source-native timing and context handles, distinct nonbinding proposals, rational timeline interchange, offline 5+5 evaluation tooling, CLI journey/recovery, and synthetic adversarial coverage. This is **software and synthetic-fixture evidence**, not acceptance of an authentic archive-to-editor workflow.
 
-> Kullanıcının (Owner) yaklaşık **400 saatlik** bir dans / bale / sahne sanatları video arşivinde doğal dilde sorgu yaparak (ör. *"bale öğrencilerinin bar çalışmasında senkronize döndüğü enerjik anlar, 30–45 saniyelik Reels"*), **birden fazla kaynak videodan** anlamlı anları bulması; sistemin bu anlardan **5 ila 10 adet birbirinden gerçekten farklı, kaynak-atıflı, başlangıç/bitiş bağlam tutamaçlı (`head/tail handles`) ve gerçek bir video kurgu programında (NLE: Premiere Pro / DaVinci Resolve / Final Cut Pro) açılıp düzenlenebilir Reels kaba kurgu taslağı** önermesi; Owner'ın ise bu taslakları NLE içinde kısaltıp sıralayıp müzik ekleyerek son onayı vermesidir.
+The certification record distinguishes the following evidence:
 
-### Bugün Elimizde Ne Var? (`VERIFIED — SYNTHETIC_ONLY`)
-1. **`main` üzerindeki temel mimari:** Gate-0 envanter/politika/custody çekirdeği (`src/gate0/`), Gate-2 kalıcı indeks/kurtarma temeli (`experiments/persistent_local_index/`), Gate-3 kaynak-doğal tamsayı PTS/VFR/plan/QC çekirdeği (`src/gate3/`).
-2. **`PR #309` ile tamamlanan M0–M8 sentetik uçtan uca dikey dilim:**
-   - Donmuş sözleşmeler (`src/vip_fvs/reels_contracts.py`),
-   - 6-yollu `occurrence`/`stream` atıfı ve sunum-amaçlı duplicate gruplama (`M1`),
-   - Kaynak-doğal PTS ve `head/tail` tutamaç ölçümü (`M2`),
-   - 5–10 farklı varyantlı bağlayıcı olmayan Reels öneri motoru ve Gate-3 `SYNTHETIC_HUMAN` köprüsü (`M3`),
-   - Tam rasyonel zaman çizelgesi değişim katmanı ve sınırlı OTIO adaptörü (`M4`),
-   - Çevrimdışı 5+5 AI panel değerlendirme altyapısı (`M5`),
-   - 6 aşamalı CLI operatör yolculuğu ve kesinti kurtarma (`M6`),
-   - Çapraz aşama adversarial güvenlik & tarihsel uyumluluk testleri (`M7`),
-   - 6 turlu portföy incelemesi ve Bağımsız `Success Auditor` `APPROVE` (`M8`).
+- The bounded synthetic GitHub workflow selects 14 changed test files. Its 126-test local selection passed; GitHub Actions passed on Python 3.11 and 3.14 at the certified candidate.
+- The broader 1,682-test verification was a separate independent local certification, not a suite run by every PR workflow.
+- CodeScene Code Health Review **FAILED** at the certified candidate. The Owner accepted this scoped maintainability risk for PR #309 integration; follow-up is tracked in [Issue #312](https://github.com/Centaurioun/video-intelligence-pipeline/issues/312). This is not a green aggregate CI/CodeScene result and does not waive future review.
+- Seven PyTorch-dependent persistent-index tests remain `NOT_REPRODUCED` in the recorded environment. They are not passes.
+- Certified source head, main merge SHA, and roadmap PR head are different identities and must remain so in later receipts.
 
-### Bugün Henüz Kanıtlanmamış Olan Nedir? (`NOT_OBSERVED`)
-Tüm bu yazılım hattı **yalnızca üretilmiş/sentetik videolar ve sahte vektörlerle (fake embedder)** doğrulanmıştır. Aşağıdaki **7 ana blok**, bu güçlü sentetik mühendislik çekirdeğini **gerçek dünyada çalışan, 400 saatlik arşivde güvenilir, gerçek NLE'de açılan bir ürüne** dönüştürmek için kalan tüm işleri ayrıntılı biçimde tanımlar.
+At the live GitHub check, 11 PRs were open: #310, #306, #289, #284, #283, #274, #272, #271, #250, #231, and #182. Sixteen historic PRs were closed unmerged during earlier triage: #214, #215, #216, #217, #227, #228, #229, #230, #240, #241, #242, #248, #273, #277, #290, and #305. Closing them does not establish that their unique contents were incorporated. Recheck mutable PR states before acting on this snapshot.
 
----
+### Evidence vocabulary
 
-## 1. Blok 1 — Entegrasyon, `main` Senkronizasyonu ve Açık PR / Dal Hijyeni
+Use `VERIFIED` only for a bounded claim supported by the cited source, command, or receipt. Use `PROPOSED` for an unadopted design; `PENDING` for an unresolved decision or evidence item; `BLOCKED` only when a required input/authority prevents that specific task; and `NOT_OBSERVED` when the needed real-world behavior has not been observed. The five evidence classes remain `MEASURED`, `MATCHED`, `VISUALLY_OBSERVED`, `AUDIO_OBSERVED`, and `EDITORIAL_INFERENCE`. `NOT_OBSERVED` is a status, not a sixth evidence class.
 
-### 1.1 Mevcut Durum ve Kök Neden
-- `PR #309` (`teamwork/vip-mega-goal-20261122@19a114708`) 36 dosya ve ~23.000+ satır yeni kod/test/dokümantasyon içeriyor ancak şu an `DRAFT` halinde; yani `main` dalı hâlâ M0–M8 öncesi (`770741ac9`) durumdadır.
-- Ek olarak repoda geçmiş çalışmalardan kalma açık taslak PR'lar bulunmaktadır (ör. Gate-0 D-2/D-3 girdi paketi `#182`, eski dal adayları `#214–#217`, 2026-11-18 devamlılık taslağı `#305`). Yeni bir geliştirme oturumu açıldığında hangi PR'ın güncel, hangisinin tarihsel olduğu belirsizlik yaratabilir.
+Source-native integer PTS/timebase/frame identity, VFR timing, stream identity, occurrence/revision identity, proposal time, timeline time, and rendered-output coordinates are distinct domains. A semantic/model timestamp does not prove an edit boundary. Preserve source bytes and human editorial authority.
 
-### 1.2 Yapılması Gerekenler
-1. **PR #309 İnceleme ve `main` Birleştirmesi:**
-   - GitHub Actions CI koşularının (Python 3.11 & 3.14) `PR #309` üzerinde yeşil geçtiğinin doğrulanması.
-   - `PR #309` Owner onayıyla `Ready for review` yapılıp `main`'e birleştirilmesi (`protect-main-canonical` kurallarına uygun merge commit).
-2. **Eski Açık PR'ların Durum Tasnifi (Silmeden / Tarihçeyi Bozmadan):**
-   - `#182`, `#214–#217`, `#305` gibi açık PR'ların üzerine güncel durum yorumu düşülerek geçersiz/yerine yenisi gelmiş olanların kapatılması (`SUPERSEDED_BY_PR_309` veya `HISTORICAL_OPEN`).
-3. **`01_CURRENT_STATE_AND_HANDOFF.md` ve `docs/INDEX.md` Güncellemesi:**
-   - `PR #309` merge edildikten sonra canonical `main` SHA'sının ve yeni M0–M8 modüllerinin proje ana indeksine işlenmesi.
+### Current Gate status at the verified main snapshot
 
-### 1.3 Somut Örnek
-- **Bugün:** Yeni bir AI veya geliştirici `main` dalını çektiğinde `src/vip_fvs/reels_proposal.py`, `timeline_interchange.py` ve `cli_reels_journey.py` dosyalarını göremiyor çünkü henüz `PR #309` içinde bekliyor.
-- **Tamamlandığında:** `main` çekildiğinde tek komutla (`python -m vip_fvs.cli_reels_journey`) tüm sentetik Reels hattı çalışır ve CI her PR'da bu 1.682+ testi otomatik koşar.
+The repository handoff on this main snapshot records the following bounded maturity state. PR #309 does not change these Gate dispositions:
 
-### 1.4 Kabul Kriteri (DoD)
-- `PR #309` `main`'e merge edilmiş, `main` CI 100% yeşil, `docs/project/01_CURRENT_STATE_AND_HANDOFF.md` güncel `main` SHA'sıyla senkronize, eski PR'ların statüsü netleştirilmiş.
+| Gate | Current recorded status | What it proves / does not prove |
+|---|---|---|
+| Gate 0 — Diagnostic Retrieval | Synthetic implementation `GATE0_T00_T11_SYNTHETIC_IMPLEMENTATION_COMPLETE`; maturity `M3_SYNTHETIC_READY`. Stage A native macOS CPU feasibility is certified; Stage B is `NEEDS_WORK_PROVIDER_PROBE_OBSERVABILITY`, with plan revision awaiting Owner approval. No Gate promotion. | Synthetic readiness and Stage-A feasibility only. No real diagnostic run, real archive claim, or Gate promotion. |
+| Gate 1 — Representation / Capability | `M3_SYNTHETIC_READY`; real benchmark/model/provider/winner evidence `NOT_OBSERVED`; frontier parked on a validity-bearing Gate-0 terminal receipt. | Synthetic fixture results only; no model/provider winner or real benchmark authorization. |
+| Gate 2 — Reliability / Scale | `M3_SYNTHETIC_READY`; certified synthetic M2/M3 evidence; measured real reliability/scale deficit `NOT_OBSERVED`; mechanism justified `NONE`; M4 not authorized/ready; frontier parked. | Synthetic tests and measurements only. No 400-hour or production reliability claim and no rationale yet to adopt a scale mechanism. |
+| Gate 3 — Editing / QC | Maturity remains `M1_CONTRACTED`. A local synthetic functional prototype was independently accepted; `M3_SYNTHETIC_READY` is evidence-supported but not promoted, and the Owner promotion ruling is pending. Real/protected media, real editorial decisions, production/export/QC remain `NOT_OBSERVED` and unauthorized. | Accepted bounded synthetic functional behavior only; no real-media edit/export claim or Gate promotion. |
 
----
+These statuses come from the current [state handoff](01_CURRENT_STATE_AND_HANDOFF.md) and remain subject to the exact Gate-local receipts. A maturity label is not a real-world outcome. In particular, Gate-0 Stage-A feasibility is not D-2/D-3 execution; Gate-1/2 synthetic readiness is not real workload evidence; Gate-3 prototype acceptance is not maturity promotion.
 
-## 2. Blok 2 — Gerçek Medya ve Gerçek Model Doğrulaması (Gate-0 D-2/D-3 & Gate-1 SigLIP2)
+## 2. Seven candidate roadmap blocks
 
-### 2.1 Mevcut Durum ve Kök Neden
-- **Gate-0:** `src/gate0/execution.py` içinde `authorized_local_execution_gate_open() -> False` sabitidir. Gerçek medya girdileri (`D-2`: 60–120 dk yetkili arşiv kesiti, 40 editör sorgusu, 2 bağımsız insan inceleyici + 3. hakem, lisanslı model ağırlıkları) sağlanmadığı ve `D-3` gerçek yürütme izni verilmediği için Gate-0 deney raporu `NOT_RUN` durumundadır.
-- **Gate-1 (SigLIP2):**
-  - Ana `.venv` ortamında `torch` ve `transformers` kurulu değildir (`experiments/persistent_local_index/tests/test_embedding.py` ve `test_siglip2_session.py` içindeki 7 test bu yüzden atlanmaktadır).
-  - `Gate B` halen `NO_GO_BLOCKED` durumundadır.
-  - `G1.2.3` (`docs/migrations/siglip2-post-completion/32_PROVISIONAL_SIGLIP2_TOKENIZER_PROCESSOR_POOLING_CONTRACT.md`) içinde tokenizer kelime dağarcığı (`0..31999` vs `256000`) ve pooling sözleşmesi çelişkisi kapanmamıştır.
+The blocks remain a useful index of work areas. They are not proven exhaustive, all mandatory, or a serial project plan. The primary classification below applies to each block; sub-items may carry additional statuses.
 
-### 2.2 Yapılması Gerekenler
-1. **Kilitli ML Çalışma Ortamı (`requirements/ml-local.lock`):**
-   - Apple Silicon (`mps`) ve CPU üzerinde deterministik çalışan kilitli `torch`, `transformers`, `safetensors`, `sentencepiece` sürümlerinin izole bir ortamda doğrulanması; `test_embedding.py` ve `test_siglip2_session.py` testlerinin gerçek `torch` ile `PASS` vermesi.
-2. **`G1.2.3` Tokenizer / Processor / Pooling Sözleşmesinin Kapatılması:**
-   - Seçilen gerçek SigLIP2 Base (`google/siglip2-base-patch16-224` veya Owner'ın onayladığı alternatif) modelinin yerel `tokenizer.json` / `config.json` dosyalarından gerçek `vocab_size`, `max_length` padding ve L2-normalize çıktı sözleşmesinin deneysel olarak doğrulanıp dondurulması.
-3. **Dar Kapsamlı Gerçek Video Pilotu (3–5 İzinli Gerçek Dans/Bale Videosu):**
-   - 400 saate geçmeden önce Owner'ın seçip izin verdiği **3–5 gerçek video** (mümkünse biri VFR telefon çekimi, biri CFR kamera çekimi, biri aynı içeriğin farklı klasördeki kopyası) üzerinde:
-     - Gerçek `ffprobe` PTS/timebase/stream çıkarımı,
-     - Gerçek SigLIP2 görsel gömme (embedding) üretimi ve yerel SQLite/FAISS-benzeri indeksleme,
-     - Türkçe ve İngilizce gerçek doğal dil sorgularıyla (`"bale öğrencileri bar çalışması"`, `"sahnede solo dönüş"`, `"prova başlangıcı"`) çoklu-video arama kalitesi ölçümü.
-4. **Gate-0 D-2 / D-3 Kararı:**
-   - Owner'ın `D-2` girdi paketini (60–120 dk kesit + 40 sorgu) sağlayıp `D-3` iznini vermesiyle Gate-0 tanı deneyinin gerçek veride çalıştırılıp raporlanması (veya ADR ile kapsamının güncellenmesi).
+### Block 1 — Integration, handoff, and PR hygiene
 
-### 2.3 Somut Örnek
-- **Bugün:** `cli_reels_journey.py` sahte (renkli kareler üreten) sentetik MP4'ler ve deterministik sahte vektörlerle çalışır. Gerçek bir bale videosunda *"sahnede zıplayan öğrenciler"* arandığında ne kadar isabetli sonuç döndüğü `NOT_OBSERVED`.
-- **Tamamlandığında:** 5 gerçek bale provası videosu yerel olarak SigLIP2 ile indekslenir; *"sahnede solo dönüş"* sorgusu 3 farklı videodan gerçek ilgili saniyeleri `occurrence_id` ve `selected_stream_index` kanıtıyla getirir, ardından M2 gerçek `ffprobe` PTS tablosuyla kesim sınırlarını ölçer.
+**Classification: `VERIFIED_CURRENT_CAPABILITY`** for #309 integration; **remaining handoff synchronization is a bounded documentation task.**
 
-### 2.4 Gereken Owner Onayları & Kabul Kriteri
-- **Gereken Onay:** İzinli 3–5 gerçek video listesi + yerel SigLIP2 ağırlık indirme/yükleme izni + (isteğe bağlı) Gate-0 `D-2`/`D-3` onayı.
-- **Kabul Kriteri:** `test_embedding.py` & `test_siglip2_session.py` dahil tüm `persistent_local_index` testleri yeşil; 3–5 gerçek videoda indeksleme + sorgu + M2 PTS ölçümü makbuzlu olarak `VERIFIED`; `G1.2.3` kapalı.
+- Verified: #309 is merged at `c6c1d040…`; the source candidate certified was `9abcede…`. The synthetic M0–M8 path is present on `main`.
+- Verified: the current open-PR snapshot contains 11 PRs as listed above. Do not describe #309 integration as unfinished or the 1,682 tests as every-PR CI coverage.
+- Verified limitation: CodeScene failed and its scoped maintainability risk was accepted for this integration, with follow-up in #312. The earlier PR #266 exception covers a different candidate and its historical 17-file/23-finding set; it is not the #309 result, a global waiver, or a reason to suppress current checks.
+- Remaining: keep current handoff/index state aligned after the #309 merge and this roadmap closeout. Review each remaining PR independently; closure of older PRs does not transfer their contents.
+- Acceptance for this documentation block: current-main SHA, certified candidate SHA, merge SHA, open-PR snapshot, test evidence, CodeScene status, and the pending PR #310 head are separately stated and linked. No source or test change is part of this roadmap task.
 
----
+### Block 2 — Authentic retrieval, model, and media evidence
 
-## 3. Blok 3 — Gerçek 5+5 AI Değerlendirme Çalıştırması ve İnsan Altın Etiketleme (`GOLD_ACCEPTED`)
+**Classification: `VERIFIED_REMAINING_REQUIREMENT`** for claims about real multi-source product behavior; the proposed sequence and technology choices remain `PROPOSED`.
 
-### 3.1 Mevcut Durum ve Kök Neden
-- **Tarihsel 177 Hücrelik Protokol (`QUERY_AND_LABEL_PROTOCOL.md`):** 59 örneklenmiş kare × 3 niyet = 177 hücre için 2 bağımsız insan inceleyici + 3. hakem değerlendirmesi hâlâ `PENDING` (`GOLD_ACCEPTED=false`).
-- **İleriye Dönük 5+5 AI Paneli (`M5` / `ai_panel_review.py`):** Kör paket üretici, kısıtlı kaynak köprüsü, 12-alanlı kapalı yanıt ithalatçısı, aile içi/aileler arası anlaşmazlık metrikleri (`TVD`, `JSD`, `OPPOSED_EXTREME`), tohumlu rastgele uzlaşma denetimi ve 5 katmanlı kör insan inceleme kuyruğu yazılım olarak **%100 hazır**, ancak henüz **yalnızca simüle edilmiş JSON yanıtlarıyla** çalıştırıldı. Gerçek ChatGPT + Gemini oturumlarıyla hiç denenmedi.
+- M0–M8 synthetic fixtures establish contract and software-path behavior only. Authentic multi-source retrieval quality, selected-stream behavior on real media, real source-native cut boundaries, and a useful real-media Reels proposal remain `NOT_OBSERVED` for this post-#309 product outcome.
+- Seven PyTorch-dependent persistent-index tests are `NOT_REPRODUCED`, not passed. This does not itself approve or require a particular PyTorch/model environment.
+- SigLIP2, tokenizer/processor/pooling behavior, model weights, Python/runtime version, sampling density, and index implementation must be verified against the exact planned task and evidence. A prior single-video result or a synthetic fake embedder cannot establish multi-source product acceptance. No choice of FAISS, HNSW, fixed FPS, or other stack follows from the 400-hour target alone.
+- A real-media pilot requires an identified rights basis, bounded source set, source handling/retention plan, and explicit execution authority. Model acquisition/loading and any provider egress require separate authorization. Preparation of synthetic fixtures, acceptance criteria, and offline code/evidence review may proceed without those grants.
+- For a useful vertical slice, predeclare the query/task set, source and stream identity checks, relevance/editorial criteria, timing proof, failure handling, and how the editor judges a candidate useful. Set sample sizes and pass thresholds before observing results; no numeric threshold is adopted here.
 
-### 3.2 Yapılması Gerekenler
-1. **Gerçek Blind Değerlendirme Paketi Üretimi:**
-   - Blok 2'deki 3–5 gerçek pilot videodan çıkan gerçek karelerden (düşük çözünürlüklü 90×160 thumbnail'leri upscale etmeden, okunabilir yetkili çözünürlükte) `build_blind_eval_packet(...)` ile dondurulmuş bir blind paket üretmek (sıfır dosya yolu, sıfır skor/sıra sızıntısı).
-2. **Sınırlı Gerçek 5+5 Oturum Toplama (Ayrı Egress Onayı ile):**
-   - 5 bağımsız ChatGPT oturumu + 5 bağımsız Gemini oturumundan 12-alanlı JSON yanıtlarının toplanması, ham baytların değiştirilmeden (`raw_bytes_sha256`) arşivlenmesi ve `import_panel_responses(...)` ile ithal edilmesi.
-3. **Owner Kör İnceleme Kuyruğu (Tier 1–5 Triage):**
-   - `evaluate_panel_diagnostics(...)` + `build_human_review_blind_queue(...)` çıktısından yalnızca:
-     - **Tier 1:** ChatGPT 5/5 vs Gemini 5/5 zıt uzlaşmalar (`OPPOSED_EXTREME`),
-     - **Tier 2:** Aile içi kararsızlıklar (3/2 bölünme) ve komşu sınıf farkları,
-     - **Tier 3:** Belirsiz/okunamayan kareler,
-     - **Tier 5:** `AI_CONSENSUS_PROVISIONAL` havuzundan tohumlu rastgele denetim örneklemi
-     Owner tarafından AI oylarını görmeden etiketlenir.
-4. **Hata Analizi ve Arama İyileştirme Kararı:**
-   - Gerçek insan kararlarıyla AI panelinin ve SigLIP2 aramasının gerçek isabet/kapsama/sıralama metrikleri ayrı eksenlerde (`candidate_coverage`, `rank/relevance`, `edit_utilization`) raporlanır.
+### Block 3 — AI diagnostics and human ground truth
 
-### 3.3 Somut Örnek
-- **Bugün:** 10/10 uzlaşan bir AI çıktısının gerçek bale karelerinde ne sıklıkla yanıldığı (ör. öğretmeni öğrenci sanması veya boş sahneyi prova sanması) bilinmiyor.
-- **Tamamlandığında:** Owner 1.000 kareyi tek tek etiketlemek zorunda kalmadan, yalnızca en riskli anlaşmazlıkları ve rastgele denetim örneklemini (~30–50 kare) inceleyerek arama motorunun gerçek güçlü/zayıf yönlerini net kanıtla görür.
+**Classification: `OPTIONAL_OR_DEFERRED`** for the prospective 5+5 panel as a general product prerequisite; `PENDING` for the separate historical human-ground-truth study.
 
-### 3.4 Gereken Owner Onayları & Kabul Kriteri
-- **Gereken Onay:** İzinli pilot karelerin ChatGPT/Gemini oturumlarına yüklenmesi için açık egress onayı + Owner'ın kör inceleme kuyruğunu puanlaması.
-- **Kabul Kriteri:** Gerçek 5+5 yanıt ithali `CLOSED_DIAGNOSTIC`, `human_gold_accepted=false` kuralı bozulmadan Owner kararlarının ayrı insan-onaylı kayıt olarak saklanması ve gerçek arama metrik raporu.
+- The 5 ChatGPT + 5 Gemini blind-repeat design is a separately governed evaluation direction. It is not automatically required before any useful VIP workflow can be tried, and is not ten independent human experts or accepted gold.
+- `AI_CONSENSUS_PROVISIONAL` remains provisional. AI agreement, including 10/10 agreement, must never be presented as `HUMAN_GOLD_ACCEPTED`.
+- The historical 59-frame × 3-intent = 177-cell study remains governed by its frozen protocol: two independent human reviewers, adjudication as specified, and explicit acceptance. Its `GOLD_ACCEPTED=false` state must not be repaired retroactively with AI labels.
+- If the prospective 5+5 study is chosen, separately approve the exact image/data scope and provider egress, blind packet, model/run identity, response handling, disagreement/uncertainty routing, random consensus audit, human review, and budget. Report candidate coverage, ranking/relevance, and edit utility separately.
+- Product acceptance, the frozen human benchmark, and optional AI diagnostic experiments are separate deliverables with separate decisions.
 
----
+### Block 4 — Timeline interchange and real NLE editability
 
-## 4. Blok 4 — Gerçek `opentimelineio` Kütüphanesi ve Gerçek NLE İthalatı (Premiere / Resolve / FCP)
+**Classification: `VERIFIED_REMAINING_REQUIREMENT`** for the human-editable NLE outcome; implementation format and application are `PENDING_OWNER_DECISION`.
 
-### 4.1 Mevcut Durum ve Kök Neden
-- `src/vip_fvs/timeline_interchange.py` (M4) iki katmanlı mimariyi kurdu:
-  - Katman 1: Tam rasyonel `EditableTimelineInterchange` (`vip_fvs.editable_timeline_interchange.v1`),
-  - Katman 2: OTIO JSON adaptörü (`export_otio_timeline_dict` / `import_otio_timeline_dict`).
-- Ancak Python 3.14 (macOS arm64) için PyPI üzerinde hazır `opentimelineio` binary wheel bulunmadığı doğrudan gözlendi (`No matching distribution found for opentimelineio`). Bu yüzden şu an `otio_schema_mode="EXPERIMENTAL_OTIO_LIKE"`, `otio_library_verification="NOT_OBSERVED"` ve `external_nle_import="NOT_OBSERVED"` durumundadır.
-- Ayrıca Adobe Premiere Pro, DaVinci Resolve ve Final Cut Pro'nun her birinin `.otio`, `.fcpxml`, `.xml` (FCP7 XML) ve `.edl` destek seviyeleri farklıdır (ör. DaVinci Resolve 18.5+ doğrudan `.otio` açabilirken Premiere Pro sürümlerine göre FCP7 XML veya eklenti gerektirebilir).
+- Verified current capability: M4 supplies an exact-rational internal timeline representation and a bounded OTIO-like dictionary/JSON adapter, exercised with synthetic data.
+- Recorded status at the certified candidate: `otio_schema_mode="EXPERIMENTAL_OTIO_LIKE"`, `otio_library_verification="NOT_OBSERVED"`, and `external_nle_import="NOT_OBSERVED"`. The roadmap must not convert a past wheel-availability observation into a permanent platform limitation or infer compatibility from a JSON round trip.
+- A useful NLE handoff requires a selected target application/version or a justified interchange target, authentic library/tool verification on the supported environment, correct source/stream relinking, preserved source-native timing, and an observed project that opens and remains editable. Test one representative project with VFR/CFR and context handles when the required media and application authority are available.
+- Premiere Pro, Resolve, Final Cut Pro, OTIO, FCPXML, FCP7 XML, EDL, Python 3.11/3.12/3.14, and any adapter are candidates to verify, not choices already approved here. Do not write an adapter until a measured compatibility need justifies it.
+- A generated synthetic interchange project can support offline preparation. It cannot establish real-media relinking or native NLE editability.
 
-### 4.2 Yapılması Gerekenler
-1. **Gerçek `opentimelineio` Kütüphane Doğrulaması (İzole Python 3.11 / 3.12 Ortamı):**
-   - Python 3.11 veya 3.12 üzerinde izole `.worktrees/teamwork-20261122/venvs/w5-m4-py312` sanal ortamına resmi `opentimelineio` paketini kurup `otio.adapters.read_from_string(..., "otio_json")` -> `otio.adapters.write_to_string(..., "otio_json")` tam gidiş-dönüş (round-trip) testlerini geçirmek (`otio_library_verification="VERIFIED"`).
-2. **Hedef NLE Seçimi (Owner Kararı) ve Format Adaptörü:**
-   - Owner'ın fiilen kullandığı NLE'nin belirlenmesi (**DaVinci Resolve**, **Adobe Premiere Pro** veya **Final Cut Pro**).
-   - Eğer hedef NLE doğrudan `.otio` desteklemiyorsa, yetkili `EditableTimelineInterchange` üzerinden **FCP7 XML (`.xml`)** veya **FCPXML (`.fcpxml`)** dışa aktarım adaptörünün yazılması (kaynak-doğal PTS/timebase ve `head/tail` tutamaçlarını koruyarak).
-3. **Gerçek NLE İthalat ve Düzenlenebilirlik Kanıtı:**
-   - Blok 2'deki 3–5 gerçek videodan M3 ile üretilen **5 farklı Reels taslağının** seçilen NLE'de açılması;
-   - Her klipte: (a) doğru kaynak dosyaya bağlandığının, (b) tam doğru saniye/karede başladığının, (c) sol/sağ kenardan çekildiğinde `head/tail` bağlam tutamaçlarının gerçekten uzatılabildiğinin, (d) kasıtlı boşlukların (`Gap`) ve sıralamanın bozulmadığının doğrulanması.
+### Block 5 — Gate-3 decisions, human approval, and rendered output
 
-### 4.3 Somut Örnek
-- **Bugün:** `otio_var_00.otio.json` dosyasını Python içinde kendi yazdığımız parser okuyup doğruluyor; ancak bu dosyayı DaVinci Resolve veya Premiere Pro'ya sürükleyip bıraktığımızda ne olacağı henüz test edilmedi (`external_nle_import="NOT_OBSERVED"`).
-- **Tamamlandığında:** Owner `run1/otio_var_00.otio` (veya `.fcpxml`/`.xml`) dosyasını DaVinci Resolve / Premiere Pro'da açar; 5 farklı Reels taslağını ayrı timeline'lar olarak görür, beğendiği taslaktaki bir klibin başını 1.5 saniye uzatır, istemediği bir klibi çıkarır ve 5 dakikada yayına hazır hale getirir.
+**Classification: `CONDITIONAL_REQUIREMENT`** for direct render/export; source-native timing and human authority remain invariant requirements for any cut-bearing outcome.
 
-### 4.4 Gereken Owner Onayları & Kabul Kriteri
-- **Gereken Onay:** Hedef NLE seçimi + makinedeki NLE ile manuel/yarı-otomatik açma testi.
-- **Kabul Kriteri:** `otio_library_verification="VERIFIED"` (gerçek `opentimelineio` ile) + seçilen gerçek NLE'de en az 1 çoklu-kaynaklı, karma zaman tabanlı (VFR/CFR) taslağın açılıp tutamaçlarıyla düzenlenebildiğine dair görsel/yazılı kanıt kaydı (`external_nle_import="VERIFIED"`).
+- M0–M8 proposal objects are nonbinding. They do not grant `REAL` edit-plan authority or export eligibility.
+- Gate-3 synthetic components and a synthetic functional prototype do not establish real-media human editorial decisions, export, or observed QC. Gate maturity/promotion must be stated from its current governing record, not inferred from PR #309 merge.
+- Current handoff records unresolved Gate-3 decision families including A-7 and IT-6 and identifies more narrowly scoped decisions. Verify each exact current decision record before planning implementation. Do not copy proposed P2/P2m dispositions as adopted decisions.
+- A user may achieve the first useful product outcome by editing a verified project in an NLE. Direct VIP render/export is required only if Owner confirms that delivery path is part of the product acceptance. If required, it separately needs an eligible human-approved plan, explicit render/export authority, source-native timing validation, and observed technical, visual/editorial, and audio QC.
+- Music selection or use must follow explicit rights/licensing policy. A file's presence or a generic “royalty-free” label is not permission. No purchase, download, or publication authority is implied.
 
----
+### Block 6 — Archive-scale reliability
 
-## 5. Blok 5 — Gate-3 Açık Mimari Kararları ve Gerçek Render / Export / QC Zinciri
+**Classification: `CONDITIONAL_REQUIREMENT`** for claiming the intended ~400-hour archive outcome; performance architecture is deferred until measurement demonstrates a need.
 
-### 5.1 Mevcut Durum ve Kök Neden
-- `src/gate3/` dondurulmuş sözleşme tabanı sağlamdır; ancak `01_CURRENT_STATE_AND_HANDOFF.md` içinde açıkça `PENDING / BLOCKED` olarak kayıtlı dar kapsamlı mimari kararlar hâlâ onay beklemektedir:
-  - **`A-7`:** Çoklu video akışı (`trak`) içeren MP4/MOV dosyalarında `ffprobe streams[i].id` ile ISO BMFF `tkhd.track_ID` arasındaki pozitif eşleme kuralı (`P2` önerisi yazıldı ama henüz kabul edilmedi; şu an çoklu-trak durumları fail-closed reddediliyor).
-  - **`IT-6` (G-4):** Son video karesinin türetilmiş süresinin (`duration_ts - last_pts`) kabul politikası (`P2m` pinned-certification önerisi bekliyor; şu an `P3` geçici erteleme politikası yürürlükte).
-  - **`A-1`, `A-5`, `A-6`, `A-12`, `IT-8`:** Kompozisyon yerleşimi, tüketim-zamanı yeniden doğrulama ve snapshot custody sınır kararları.
-- Ayrıca bugüne kadar üretilen tüm `EditPlanRevision` nesneleri `plan_scope="SYNTHETIC_FIXTURE"` ve `export_eligible=False` kapsamındadır; gerçek medya üzerinde insan onaylı (`plan_scope="REAL"`) render/export ve ayrı gözlemlenen teknik/görsel/ses QC hiç çalıştırılmamıştır.
+- ~400 hours is an Owner product target, not evidence that a specific sampling rate, vector database, sharding scheme, memory map, or performance threshold is necessary.
+- Real 400-hour indexing, query latency, disk/RAM demand, interrupted-run recovery, and incremental update behavior are `NOT_OBSERVED` by synthetic M0–M8 certification.
+- Start with a rights-cleared, representative, bounded workload when separately authorized. Record manifest identity, source coverage, runtime/model/configuration, CPU/RAM/disk, indexing throughput, query latency distribution, failures, restart/recovery, and result quality. Establish acceptable envelopes with the Owner before claiming success.
+- Increase workload only when the previous measurement answers the next decision. Use synthetic data for engineering limits where it faithfully represents the measured property; do not label synthetic timings as archive performance.
+- Consider mmap, sharding, ANN, or incremental indexing only after a measured bottleneck or demonstrated operational failure. Preserve exact-search quality comparison and recovery semantics if an alternative index is later evaluated.
 
-### 5.2 Yapılması Gerekenler
-1. **Açık Gate-3 Kararlarının Kapatılması (ADR / Karar Paketi):**
-   - Owner'ın `A-7` (`P2` pozitif eşleme) ve `IT-6` (`P2m` terminal-tail) kararlarını onaylayıp `src/gate3/` üzerinde ayrı yetkilendirilmiş bir PR ile uygulamaya açması.
-2. **İnsan Onaylı (`REAL`) Plan ve Yetkili Render / Export Akışı:**
-   - Owner'ın seçtiği bir taslak için gerçek `EditorialDecision(principal_kind="HUMAN", ...)` kaydıyla `EditPlanRevision(plan_scope="REAL")` oluşturulması.
-   - Yetkili yerel FFmpeg render adaptörünün çalıştırılıp çıktı MP4'ünün kaynak-doğal PTS/süre/çözünürlük doğrulamasından geçirilmesi.
-3. **Ayrı Gözlemlenen 3-Eksenli QC Makbuzu:**
-   - **Teknik QC:** Siyah kare, donmuş kare, ses/görüntü kayması (`A/V sync`), hedef çözünürlük (`1080×1920` dikey Reels), FPS ve süre kontrolü.
-   - **Görsel / Editoryal QC:** Owner tarafından izlenip onaylanan görsel akış makbuzu.
-   - **Ses QC:** Ses seviyesi (LUFS), kesim noktalarında tıklama/kopma (`click/pop`) kontrolü.
+### Block 7 — UX, rights, and maintainability
 
-### 5.3 Somut Örnek
-- **Bugün:** Bir Reels taslağı yalnızca öneri (`PROPOSAL`) veya sentetik plan (`SYNTHETIC_FIXTURE`) olarak kalır; `export_eligible` her zaman `False`'tur ve gerçek iPhone/kamera çekimi çoklu-trak MOV dosyaları `A-7` nedeniyle reddedilebilir.
-- **Tamamlandığında:** Gerçek iPhone/kamera MOV/MP4 dosyaları `A-7` ile güvenle eşlenir; Owner ister NLE'de ister doğrudan onaylı Gate-3 planıyla render alır ve elinde teknik + görsel + ses QC makbuzlu bir çıktı bulunur.
+**Classification: `PENDING_OWNER_DECISION`** for UI design/adoption and implementation; independent design discovery is already a separate parallel activity.
 
-### 5.4 Kabul Kriteri (DoD)
-- `A-7` ve `IT-6` kararları kabul edilip testlerle uygulanmış; 1 izinli gerçek pilot video setinden insan onaylı `REAL` plan -> render -> 3-eksenli QC makbuzu başarıyla tamamlanmış.
+- The Owner has initiated a separate independent UX/UI research and Superpowers brainstorming track. Read-only discovery can proceed in parallel with offline engineering preparation; it does not depend on model/media authorization.
+- Product documentation describes a desired operator journey, but the UI design, Figma/Canva artifacts, frontend framework, prototype, and implementation are not approved by this roadmap. Any later design approval and code grant are separate checkpoints.
+- Music rights remain an explicit policy requirement wherever music is used. Do not infer rights from social-media availability or local file possession.
+- Issue #312 tracks the current #309 CodeScene debt. The PR #266 17-file/23-finding exception is historical and scoped to its own candidate. Neither history nor #312 authorizes automatic refactoring, suppression, threshold changes, or an unbounded cleanup. Reassess maintainability when the tracked triggers or new evidence warrant it.
 
----
+## 3. Dependency-safe path to a useful human-editable workflow
 
-## 6. Blok 6 — ~400 Saatlik Arşiv Ölçekleme ve Gate-2 Operasyonel Güvenilirlik
+The shortest evidence-defensible path is an outcome-led sequence with parallel preparation, not Phase A→E as a mandatory serial chain:
 
-### 6.1 Mevcut Durum ve Kök Neden
-- Mevcut `experiments/persistent_local_index/` (SQLite + NumPy matrisleri) birkaç dakikalık sentetik videolarda milisaniyeler içinde çalışmaktadır; ancak **400 saatlik** gerçek bir arşivde (2 FPS örnekleme ile **~2.88 milyon kare**, 768-boyutlu `float32` vektörlerde **~8.8 GB ham gömme matrisi** + thumbnail/metadata deposu) bellek, disk I/O, indeksleme hızı ve sorgu gecikmesi henüz hiç ölçülmemiştir (`Gate-2` gerçek iş yükü `NOT_OBSERVED`).
+1. **Now, in parallel — offline preparation:** keep the post-#309 handoff accurate; define a small representative product task and evidence record; prepare only synthetic or documentation artifacts; continue the separate read-only UX discovery; verify exact OTIO/NLE feasibility with synthetic data if the local environment and existing authority permit. No framework or export format is preselected.
+2. **Before authentic execution — Owner decisions and inputs:** determine a bounded, rights-cleared source set, local/egress policy, retention, available runtime and whether model use/download is permitted. Decide whether any Gate-0 experiment is intended; its inputs and D-1/D-2/D-3 authorities remain distinct. This prerequisite applies to work that touches those assets, not to unrelated offline discovery.
+3. **First authorized real vertical slice:** measure retrieval and source identity on the smallest representative multi-source workload; validate stream attribution and source-native PTS/VFR intervals; produce a nonbinding, visibly distinct draft; then verify one real NLE handoff if that is the selected human-editing route. Define task count and acceptance thresholds before execution. Keep AI diagnostics and benchmark labeling separate unless they answer a specific decision.
+4. **After observed editorial workflow gaps:** fix only evidenced defects. Make direct render/export, Gate-3 decision changes, broader human-gold evaluation, and new UI implementation separate Owner-reviewed work items with exact scope.
+5. **Scale after pilot evidence:** extend workload in measured steps toward the ~400-hour target. Choose storage/index changes only when representative measurements show a bottleneck; verify recovery and quality after each justified change.
 
-### 6.2 Yapılması Gerekenler
-1. **Kademeli Ölçek Kıyaslaması (5 saat -> 50 saat -> 400 saat):**
-   - Gerçek (veya gerçekçi boyutta yerel) iş yükünde şu metriklerin doğrudan ölçülmesi:
-     - Saat başına video indeksleme süresi (Apple Silicon MPS vs CPU),
-     - SQLite + vektör deposu toplam disk kullanımı,
-     - Sorgu başına RAM kullanımı ve yanıt süresi (`p50`, `p95`, `p99`),
-     - Yarıda kesilen 50 saatlik bir indeksleme işinin `multi_source_recovery.py` ile kaldığı yerden kayıpsız devam etme süresi.
-2. **Kanıta Dayalı Ölçek İyileştirmeleri (Yalnızca Ölçüm Gerektirirse):**
-   - Bellek-eşlemeli (`mmap`) veya parçalı (sharded) vektör okuma,
-   - Artımlı indeksleme (arşive yeni 10 video eklendiğinde veya klasör taşındığında mevcut 400 saati baştan taramadan sadece değişenleri güncelleme),
-   - İsteğe bağlı yerel ANN indeksi (ör. FAISS / HNSW) — **yalnızca** tam tarama (`exact cosine`) sorgu gecikmesi kabul edilebilir sınırın (ör. >2 sn) üzerine çıkarsa ve doğruluk kaybı ölçülerek.
+### Genuine dependency edges
 
-### 6.3 Somut Örnek
-- **Bugün:** 400 saatlik arşivin tamamı indekslenmeye çalışıldığında RAM taşması (`OOM`) yaşanıp yaşanmayacağı, indekslemenin 4 saat mi yoksa 40 saat mi süreceği bilinmiyor.
-- **Tamamlandığında:** 400 saatlik arşiv kesintisiz ve yeniden başlatılabilir biçimde indekslenir; yeni bir bale gösterisinin 2 saatlik kaydı eklendiğinde sadece o yeni kayıt birkaç dakikada indekse eklenir ve tüm 400 saat üzerinde sorgu <1–2 saniyede döner.
+- Authentic retrieval claims depend on authorized data/model use, exact run provenance, and predeclared evaluation criteria.
+- Real edit-boundary claims depend on source/stream identity and source-native timing evidence.
+- Real NLE acceptance depends on a chosen application/format and an observed import/editability check; it does not depend on running the 5+5 panel.
+- Direct export/QC depends on adopted Gate-3 authority/decisions and explicit human/export approval; NLE rough-cut handoff does not automatically require direct render/export.
+- Full archive-scale acceptance depends on workload and operational measurements; a small useful pilot need not wait for 400-hour architecture optimization.
+- Prospective 5+5 diagnostics and read-only UX design discovery are independent of one another and of the first offline/synthetic preparation. The former requires separately approved provider/data handling before execution.
 
-### 6.4 Kabul Kriteri (DoD)
-- 5 saat / 50 saat / 400 saat kademeli ölçüm raporu (gerçek throughput, RAM, disk, sorgu gecikmesi, kesinti-kurtarma testi) `Gate-2` kanıtı olarak kaydedilmiş.
+## 4. S1–S8: proposed evidence groups, not eight automatic hard gates
 
----
+Before any real acceptance run, record the task population, source set, query/rubric, protocol version, accountable human, evidence artifacts, pass rule, and unresolved authority. Numeric sample counts and acceptance thresholds are `PENDING_OWNER_DECISION` unless already fixed by a governing protocol. The criteria below describe what must be observable; they do not grant permission to produce it.
 
-## 7. Blok 7 — Operatör Arayüzü (UI Kararı), Müzik/Telif Akışı ve Teknik Borç Temizliği
+| Scenario | Evidence group | Status and measurable acceptance shape | Unresolved prerequisites |
+|---|---|---|---|
+| **S1 — Useful multi-source retrieval and draft** | Essential end-user outcome | On a predeclared authorized task set, report query-level candidate coverage and ranking/relevance against an accepted judging basis; each retained candidate resolves to the correct source occurrence and stream, and a human editor can select/reject it. Record the number of tasks, useful candidates, misses, and editor dispositions. | Rights-cleared representative sources; model/runtime decision; task set/rubric and minimum useful-result rule. |
+| **S2 — Identity, safety, and editorial authority** | Essential source/authority controls | Recompute source digests before/after; require zero source-byte mutation; reconcile every clip to source revision, occurrence, stream and source-native timing; record egress/transmission as zero or exactly authorized; proposals remain nonbinding until a named human decision. | Source handling/retention plan, custody evidence, reviewer identity and explicit boundaries. |
+| **S3 — Independent retrieval/model evidence** | Performance evidence, separate from product workflow | Freeze query set, labels/judging protocol, model and run config; report candidate coverage, rank/relevance and failure cases separately with denominators and confidence/uncertainty appropriate to the design. Human-gold claims require the accepted human protocol. | Owner-approved evaluation design, representative labels, rights/model authorization. |
+| **S4 — Prospective 5+5 AI diagnostic** | Optional diagnostic experiment | If selected, report all 10 session/run identities, completeness, within-family and cross-family disagreement, uncertainty, missing observations, blind-review routing, random consensus audit, and human disposition. Never count AI consensus as accepted gold. | Separate provider egress and image scope; frozen blind packet/rubric; budget and review plan. |
+| **S5 — Real NLE interoperability** | Essential for the stated human-editable delivery route | On at least one agreed representative project, record application/version and interchange tool/version; show successful open, source relinking, correct clip order and timing, editable trim/handle behavior, save/reopen, and any VFR limitations. State failures rather than silently substituting formats. | Owner target NLE/format decision; authentic library/application availability; authorized representative media. |
+| **S6 — Scale and operational reliability** | Conditional for archive-scale claim | For a frozen workload whose hours/source count are declared, measure coverage, elapsed indexing time, throughput, peak RAM, disk use, query p50/p95/p99, interruption recovery, and incremental-update correctness. Compare each measure to thresholds approved before the run. | Rights/authorization for the corpus; workload manifest; Owner-approved resource/latency/recovery envelopes. |
+| **S7 — Human-approved export and QC** | Conditional on direct render/export being in approved product scope | If included, require an eligible human-approved plan and authorized render; verify output identity, codec, dimensions, duration, timing, audio/video sync and technical failures; separately record human visual/editorial and audio review outcomes. | Direct-export decision, Gate-3 decisions/authority, source/media/export rights, QC protocol and human approver. |
+| **S8 — Editorial time saved** | Product value measurement | Use matched or counterbalanced comparable tasks; record baseline manual search/edit time and VIP-assisted time, active editor effort, candidate acceptance/rejection, rework and task completion. Report paired differences and uncertainty; agree beforehand what improvement would be useful. | Representative editor/tasks, comparable baseline, measurement protocol and Owner-defined useful-effect threshold. |
 
-### 7.1 Mevcut Durum ve Kök Neden
-1. **Operatör Arayüzü (Açık Owner Kararı):** `PRODUCT.md` kavramsal olarak `Platform: web` (yerel sunulan masaüstü genişliğinde operatör arayüzü) önerse de henüz hiçbir UI teknolojisi veya ekran tasarımı onaylanmadı. Şu an tüm akış CLI (`python -m vip_fvs.cli_reels_journey`) üzerinden çalışıyor.
-2. **Müzik ve Telif Hakları Akışı:** Reels üretiminde müzik seçimi, ritme göre kesim ipuçları (`beat alignment` — yalnızca öneri olarak) ve lisans/telif durumu kontrolü henüz tasarlanmadı.
-3. **Kayıtlı CodeScene Bakım Borcu:** `docs/project/01_CURRENT_STATE_AND_HANDOFF.md` içinde PR #266'dan kalan **17 dosya / 23 bulguluk** (yüksek fonksiyon karmaşıklığı / uzun modüller) açık teknik borç listesi bulunmaktadır (`src/vip_fvs/cli.py`, `real_source_service.py`, `real_preview_receipt.py`, `core_analysis.py`, `experiments/persistent_local_index/media.py` vb.).
+S1/S2/S5 are central to the stated human-editable workflow, with S5 conditional on the delivery format being an NLE project. S3 is separate evidence that informs trust and product choices. S4 is optional unless a specific decision requires it. S6 applies to a claim of full archive support, not to a bounded pilot. S7 applies only if direct output generation is approved as a product outcome. S8 measures value; a threshold must be chosen before results are known.
 
-### 7.2 Yapılması Gerekenler
-1. **Minimal Yerel Operatör Arayüzü (Owner Onaylarsa):**
-   - Büyük bir SaaS/web uygulaması yerine, tek bir yerel inceleme görevine odaklanan en sade arayüz:
-     - Doğal dil sorgu kutusu + kaynak arşivi seçimi,
-     - Aday anların kaynak kanıtı (`occurrence_id`, PTS, `MEASURED` vs `NOT_OBSERVED` rozeti) ile yan yana önizlemesi,
-     - Üretilen **5 farklı Reels taslağının** klip listesi, süreleri ve `head/tail` tutamaçlarıyla karşılaştırılması,
-     - Tek tıkla **"NLE İçin Dışa Aktar (.otio / .fcpxml)"** butonu (gerçek üretim export'u veya kaynak silme butonu **olmadan**).
-2. **Müzik / Telif Metadata Katmanı (İsteğe Bağlı):**
-   - Kullanıcının kendi lisanslı yerel müzik dosyasını seçip taslak önerisine referans olarak bağlaması (otomatik ücretli müzik satın alma veya harici lisanssız indirme olmadan).
-3. **Kademeli CodeScene Teknik Borç Temizliği:**
-   - Kayıtlı 17 dosyadaki yüksek karmaşıklıklı fonksiyonların, davranış değiştirmeden mevcut test güvencesiyle sadeleştirilmesi.
+## 5. Explicit Owner decisions still open
 
-### 7.3 Somut Örnek
-- **Bugün:** Owner 5 farklı Reels taslağını karşılaştırmak için JSON dosyalarını (`proposal_set.json`, `interchange_*.json`) terminalden veya metin editöründen okumak zorunda.
-- **Tamamlandığında:** Owner tarayıcıda `http://127.0.0.1:<port>` (tamamen yerel, internete veri göndermeyen) ekranını açar, sorgusunu yazar, 5 taslağın karelerini ve sürelerini görsel olarak karşılaştırır ve beğendiği 2 taslağı doğrudan DaVinci Resolve / Premiere Pro'ya aktarır.
+1. Which real source set, rights basis, local processing boundary, retention period, and execution host (if any) may be used for the first authentic workflow evidence?
+2. Is the next evidence task a separate Gate-0 experiment, a product-oriented retrieval/editability pilot, or both as separately scoped work? What D-1/D-2/D-3 decisions apply to any Gate-0 run?
+3. Which model/runtime is justified for the task, and is local model acquisition/load authorized? Any cloud/provider processing requires a separate explicit egress decision.
+4. Which NLE/application/version and interchange route should be the first real interoperability target?
+5. Is direct VIP rendering/export/QC part of the required product outcome, or is an NLE-editable rough cut sufficient for the first useful workflow?
+6. Which exact pending Gate-3 decisions (including A-7 and IT-6, if applicable) need an Owner ruling for the selected workflow? No proposal in this roadmap is adopted.
+7. Should and when should the prospective 5+5 diagnostic run? How does it relate to, but remain separate from, the frozen 177-cell human-ground-truth protocol?
+8. What task counts and pass thresholds define useful retrieval, editorial acceptance, NLE compatibility, resource limits, and measurable time savings?
+9. After the separate UX research, what design should be approved before any interface artifact or implementation is authorized?
+10. What music/licensing rules apply to a workflow that includes music suggestions or use?
 
----
+## 6. Source records
 
-## 8. Önerilen Uçtan Uca Tamamlama Planı (Faz A -> Faz E)
+- [Owner product outcome and AI evaluation design](../superpowers/specs/2026-11-22-vip-editorial-product-goal-and-ai-evaluation-design.md)
+- [ADR-0004 — Owner Reels outcome and AI-assisted review](../decisions/ADR-0004-owner-reels-outcome-and-ai-assisted-review.md)
+- [Project charter](00_PROJECT_CHARTER.md)
+- [Current state and handoff](01_CURRENT_STATE_AND_HANDOFF.md)
+- [State maintenance protocol](STATE_MAINTENANCE_PROTOCOL.md)
+- [PR #309 certification ledger](../agent-runs/vip-antigravity-teamwork-mega-goal-01/ledger.md)
+- [PR #309](https://github.com/Centaurioun/video-intelligence-pipeline/pull/309), [PR #310](https://github.com/Centaurioun/video-intelligence-pipeline/pull/310), [Issue #311](https://github.com/Centaurioun/video-intelligence-pipeline/issues/311), and [Issue #312](https://github.com/Centaurioun/video-intelligence-pipeline/issues/312)
 
-| Faz | Kapsanan Bloklar | Paralel / Sıralı Bağımlılık | Gereken Owner Onayı | Faz Bitiş Kanıtı |
-|---|---|---|---|---|
-| **Faz A** | **Blok 1** + **Blok 4 (OTIO)** | Hemen başlanabilir (`PR #309` merge + Python 3.11/3.12 izole `opentimelineio` doğrulaması) | PR #309 merge onayı + hedef NLE seçimi | `main` güncel; `otio_library_verification="VERIFIED"` |
-| **Faz B** | **Blok 2** + **Blok 4 (Gerçek NLE)** | Faz A sonrası; 3–5 izinli gerçek video ile ilk gerçek dikey dilim | 3–5 gerçek video erişimi + SigLIP2 ağırlık yükleme izni | Gerçek videolardan 5 Reels taslağı -> gerçek NLE'de açma kanıtı (`external_nle_import="VERIFIED"`) |
-| **Faz C** | **Blok 3** | Faz B ile paralel veya hemen sonrası | İzinli görsellerle 5+5 AI oturum egress onayı + Owner kör kuyruk puanlaması | Gerçek arama kalitesi ve AI/insan anlaşmazlık raporu |
-| **Faz D** | **Blok 5** + **Blok 6** | Faz B sonrası; Gate-3 `A-7`/`IT-6` kapanışı + 5 -> 50 -> 400 saat ölçekleme | Gate-3 karar onayları + 400 saat arşiv okuma izni | 400 saat ölçüm raporu + 1 gerçek insan-onaylı `REAL` render/QC makbuzu |
-| **Faz E** | **Blok 7** | Faz B/D sonrası (bağımsız) | UI platform seçimi (CLI vs yerel Web/Desktop) | Sade yerel operatör arayüzü + CodeScene borç temizliği |
-
----
-
-## 9. Gerçek Ürün Kabul Senaryoları (Ön-Bildirimli S1–S8)
-
-Projenin gerçekten **"bitti"** sayılabilmesi için aşağıdaki 8 gerçek-dünya senaryosunun `VERIFIED` olması gerekir:
-
-- **S1 (Gerçek Çoklu Video Arama):** 3–5 gerçek dans/bale videosunda (biri VFR telefon, biri CFR kamera, biri aynı baytlı kopya) SigLIP2 ile Türkçe/İngilizce sorgu yapıldığında anlamlı anlar doğru `occurrence_id` ve `selected_stream_index` ile döner.
-- **S2 (Gerçek NLE Açılışı ve Düzenlenebilirlik):** M3'ün ürettiği 5 farklı Reels taslağı seçilen gerçek NLE'de (Resolve/Premiere/FCP) açılır; klipler doğru kaynak dosyaya bağlanır ve sol/sağ kenardan çekildiğinde `head/tail` tutamaçları gerçekten uzar.
-- **S3 (Gerçek 5+5 AI Panel & Kör İnsan Triage):** Gerçek pilot karelerinde 5 ChatGPT + 5 Gemini çıktısı ithal edilir; `OPPOSED_EXTREME` ve rastgele uzlaşma denetim örnekleri kör kuyrukta Owner tarafından puanlanır; `AI_CONSENSUS_PROVISIONAL` asla `HUMAN_GOLD_ACCEPTED` sayılmaz.
-- **S4 (Gerçek Çoklu-Trak & Son-Kare Güvenliği):** `A-7` ve `IT-6` kararları sonrası gerçek iPhone/kamera MOV/MP4 dosyalarında yanlış akış eşlemesi veya sahte son-kare kesimi oluşmaz.
-- **S5 (400 Saat Ölçek & Artımlı Güncelleme):** ~400 saatlik arşivde indeksleme bellek taşması olmadan tamamlanır, yarıda kesilip yeniden başlatıldığında kayıpsız devam eder, yeni video eklendiğinde sadece yeni dosya indekslenir.
-- **S6 (Gerçek İnsan Onaylı Render & 3-Eksenli QC):** Owner onaylı bir `REAL` plan yerel FFmpeg ile dışa aktarılır ve teknik + görsel + ses QC makbuzu üretilir.
-- **S7 (Kaynak Değişmezliği & Gizlilik):** Tüm gerçek çalıştırmalar boyunca tek bir kaynak video baytı bile değişmez/silinmez ve açık izin olmadan tek bir kare dışarıya gönderilmez.
-- **S8 (Editör Zaman Tasarrufu Kanıtı):** Owner, geleneksel manuel arşiv taramasına kıyasla VIP taslaklarıyla bir Reels kaba kurgusunu ölçülebilir biçimde daha hızlı ve daha az eforla tamamladığını doğrular.
+**Closeout note:** At initial correction, PR #310 was still `OPEN / DRAFT`, with head `f992e33527d711fc5a34f681af78624cf3b530ba`. The corrected head and any later merge commit are deliberately left `NOT_OBSERVED` until GitHub confirms them. This document is not itself a Gate decision, product acceptance, or implementation plan.
