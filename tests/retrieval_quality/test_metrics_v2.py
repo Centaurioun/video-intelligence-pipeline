@@ -20,6 +20,8 @@ def test_underfilled_top_k_uses_returned_denominator():
     assert result["metrics"]["P@5"] == 1.0
     assert result["metrics"]["P@10"] == 1.0
     assert result["denominators"]["P@5"] == result["denominators"]["P@10"] == 2
+    assert result["denominators"]["R@10"] == 2
+    assert result["denominators"]["nDCG@10"] > 0
     # The legacy fixed-k counterfactual would be 2/5=0.4 and 2/10=0.2.
 
 
@@ -74,6 +76,8 @@ def test_ties_use_score_then_stable_candidate_id_and_incomplete_recall_is_unavai
     out = score(q, rows, js)["q1"]
     assert out["metrics"]["first_relevant_rank"] == 1
     assert out["metrics"]["R@10"] is None
+    assert out["denominators"]["R@10"] is None
+    assert out["denominators"]["nDCG@10"] is None
     assert out["recall_status"] == "NOT_COMPUTABLE_INCOMPLETE_POOL"
 
 
@@ -84,6 +88,8 @@ def test_no_positive_complete_empty_is_not_conflated_with_zero_result():
     assert out["metrics"]["P@5"] is None
     assert out["denominators"]["P@5"] == 0
     assert out["recall_status"] == "NOT_DEFINED_NO_POSITIVES"
+    assert out["denominators"]["R@10"] == 0
+    assert out["denominators"]["nDCG@10"] == 0.0
 
 
 def test_r10_is_a_cutoff_and_incomplete_ndcg_is_not_reported():
@@ -92,9 +98,13 @@ def test_r10_is_a_cutoff_and_incomplete_ndcg_is_not_reported():
     complete = score([{"query_id": "q1", "execution_status": "completed", "judged_pool_complete": True, "has_positive": True}], rankings, judgments)["q1"]
     assert complete["metrics"]["R@10"] == 0.0
     assert complete["metrics"]["nDCG@10"] == 0.0
+    assert complete["denominators"]["R@10"] == 1
+    assert complete["denominators"]["nDCG@10"] > 0
     incomplete = score([{"query_id": "q1", "execution_status": "completed", "judged_pool_complete": False, "has_positive": True}], rankings, judgments)["q1"]
     assert incomplete["metrics"]["R@10"] is None
     assert incomplete["metrics"]["nDCG@10"] is None
+    assert incomplete["denominators"]["R@10"] is None
+    assert incomplete["denominators"]["nDCG@10"] is None
 
 
 def test_has_positive_is_required_and_must_match_complete_judgments():
@@ -111,3 +121,10 @@ def test_empty_retrieval_with_incomplete_pool_stays_zero_results_and_metrics_una
     assert out["metrics"]["P@5"] is None
     assert out["metrics"]["R@10"] is None
     assert out["metrics"]["nDCG@10"] is None
+
+
+def test_query_and_generation_digests_must_be_exact_sha256():
+    with pytest.raises(ValueError, match="query_digest"):
+        evaluate_v2([], [], [], query_digest="q" * 64, generation_digest=G)
+    with pytest.raises(ValueError, match="generation_digest"):
+        evaluate_v2([], [], [], query_digest=Q, generation_digest="g" * 64)

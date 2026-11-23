@@ -4,6 +4,13 @@ import math
 from collections import defaultdict
 
 
+def _denominators(returned_count, *, relevant_count=None, idcg=None):
+    values = {f"P@{k}": min(k, returned_count) for k in (1, 5, 10)}
+    values["R@10"] = relevant_count
+    values["nDCG@10"] = idcg
+    return values
+
+
 def evaluate_v2(queries, rankings, judgments, *, query_digest, generation_digest):
     """Score one frozen query/generation pair using protocol-v2 semantics.
 
@@ -13,6 +20,9 @@ def evaluate_v2(queries, rankings, judgments, *, query_digest, generation_digest
     scores. Judgment rows require a grade in 0..3 and a boolean ``judged``.
     Returned records disclose P@k denominators and Recall@10 availability.
     """
+    for name, value in (("query_digest", query_digest), ("generation_digest", generation_digest)):
+        if not isinstance(value, str) or len(value) != 64 or any(c not in "0123456789abcdef" for c in value):
+            raise ValueError(f"{name} must be a SHA-256 digest")
     queries = tuple(queries)
     rankings = tuple(rankings)
     judgments = tuple(judgments)
@@ -74,7 +84,7 @@ def evaluate_v2(queries, rankings, judgments, *, query_digest, generation_digest
         query = qmap[qid]
         if query["execution_status"] == "missing":
             result[qid] = {"population": "execution_missing", "metrics": None,
-                           "denominators": {"P@1": 0, "P@5": 0, "P@10": 0},
+                           "denominators": _denominators(0),
                            "judged_pool_complete": False,
                            "recall_status": "NOT_COMPUTABLE_MISSING_EXECUTION"}
             continue
@@ -95,19 +105,19 @@ def evaluate_v2(queries, rankings, judgments, *, query_digest, generation_digest
             raise ValueError("has_positive contradicts complete judged pool")
         if not query["has_positive"] and (complete or rows):
             if complete:
-                denom = {f"P@{k}": min(k, len(rows)) for k in (1, 5, 10)}
+                denom = _denominators(len(rows), relevant_count=0, idcg=0.0)
                 vals = {f"P@{k}": (0.0 if denom[f"P@{k}"] else None) for k in (1, 5, 10)}
-                vals.update({"first_relevant_rank": None, "RR": 0.0, "nDCG@10": 0.0, "R@10": None})
+                vals.update({"first_relevant_rank": None, "RR": 0.0, "nDCG@10": None, "R@10": None})
                 result[qid] = {"population": "no_positive", "metrics": vals, "denominators": denom,
                                "judged_pool_complete": True, "recall_status": "NOT_DEFINED_NO_POSITIVES"}
             else:
                 result[qid] = {"population": "pool_incomplete", "metrics": {"P@1": 0.0 if rows else None, "P@5": 0.0 if rows else None, "P@10": 0.0 if rows else None,
                                "first_relevant_rank": None, "RR": 0.0, "nDCG@10": None, "R@10": None},
-                               "denominators": {f"P@{k}": min(k, len(rows)) for k in (1, 5, 10)},
+                               "denominators": _denominators(len(rows)),
                                "judged_pool_complete": False, "recall_status": "NOT_COMPUTABLE_INCOMPLETE_POOL"}
             continue
         if rows and query["has_positive"] and not has_judged_positive and not complete:
-            denom = {f"P@{k}": min(k, len(rows)) for k in (1, 5, 10)}
+            denom = _denominators(len(rows))
             result[qid] = {"population": "pool_incomplete", "metrics": {
                 **{f"P@{k}": sum(r["candidate_id"] in pool and pool[r["candidate_id"]]["grade"] > 0 for r in rows[:k]) / denom[f"P@{k}"] for k in (1, 5, 10)},
                 "first_relevant_rank": None, "RR": 0.0, "nDCG@10": None, "R@10": None},
@@ -120,17 +130,17 @@ def evaluate_v2(queries, rankings, judgments, *, query_digest, generation_digest
                            "first_relevant_rank": None, "RR": 0.0,
                            "nDCG@10": 0.0 if complete and relevant_count else (None if not complete else 0.0),
                            "R@10": 0.0 if complete and relevant_count else None},
-                           "denominators": {"P@1": 0, "P@5": 0, "P@10": 0},
+                           "denominators": _denominators(0),
                            "judged_pool_complete": complete,
                            "recall_status": "MEASURED" if complete and relevant_count else ("NOT_DEFINED_NO_POSITIVES" if complete else "NOT_COMPUTABLE_INCOMPLETE_POOL")}
             continue
         if not pool:
             raise ValueError("completed results require explicit candidate judgments")
         relevant = {cid for cid, r in pool.items() if r["judged"] and r["grade"] > 0}
-        metrics, denominators = {}, {}
+        metrics = {}
+        denominators = _denominators(len(rows), relevant_count=len(relevant) if complete else None)
         for k in (1, 5, 10):
-            denom = min(k, len(rows))
-            denominators[f"P@{k}"] = denom
+            denom = denominators[f"P@{k}"]
             metrics[f"P@{k}"] = sum(r["candidate_id"] in relevant for r in rows[:k]) / denom
         first = next((i for i, r in enumerate(rows, 1) if r["candidate_id"] in relevant), None)
         metrics["first_relevant_rank"] = first
@@ -140,6 +150,7 @@ def evaluate_v2(queries, rankings, judgments, *, query_digest, generation_digest
                       for i, r in enumerate(rows[:10], 1))
             ideal_count = min(10, len(relevant))
             idcg = sum(1.0 / math.log2(i + 1) for i in range(1, ideal_count + 1))
+            denominators["nDCG@10"] = idcg
             metrics["nDCG@10"] = dcg / idcg if idcg else 0.0
             metrics["R@10"] = sum(r["candidate_id"] in relevant for r in rows[:10]) / len(relevant)
         else:
@@ -149,6 +160,7 @@ def evaluate_v2(queries, rankings, judgments, *, query_digest, generation_digest
                        "denominators": denominators, "judged_pool_complete": complete,
                        "recall_status": "MEASURED" if complete else "NOT_COMPUTABLE_INCOMPLETE_POOL"}
     for record in result.values():
+        record["evaluator_version"] = "metrics_v2"
         record["query_digest"] = query_digest
         record["generation_digest"] = generation_digest
     return result
