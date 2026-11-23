@@ -1,5 +1,7 @@
 # Project Reading Order
 
+> **CURRENT AS OF 2026-11-23 — POST-PR #309.** Canonical `main@c6c1d040d13a84e88067a66ec6530fb8a9bff797` includes the certified M0–M8 synthetic Reels workflow. Real-media/model performance, accepted human gold, real NLE interoperability, production export, and ~400-hour operation remain separate evidence and authority questions. Start with the [current state and handoff](project/01_CURRENT_STATE_AND_HANDOFF.md) and the [proposed post-#309 completion roadmap](project/16_2026-11-23_PROJECT_COMPLETION_GAP_ANALYSIS_AND_ROADMAP.md); the roadmap is documentation only and does not authorize implementation or Gate promotion.
+
 > **CURRENT AS OF 2026-11-22 — Owner-confirmed product outcome.** The long-term user job is to request **multiple human-editable Reels draft proposals from useful moments in different videos** within a local-first target ~400-hour performing-arts archive. The original retrieval/evidence pipeline remains a necessary foundation; it is not the ultimate product limit. See [PRODUCT.md](../PRODUCT.md), [Charter](project/00_PROJECT_CHARTER.md), [Owner spec](superpowers/specs/2026-11-22-vip-editorial-product-goal-and-ai-evaluation-design.md), [ADR-0004](decisions/ADR-0004-owner-reels-outcome-and-ai-assisted-review.md), and [current handoff](project/01_CURRENT_STATE_AND_HANDOFF.md). This documentation direction does **not** mean archive-scale indexing, NLE import, real-media Reels output, model/browser/cloud operations, Gate promotion or production authority is complete.
 
 > **CURRENT EVALUATION BOUNDARY.** The existing 59-frame × 3-intent = 177-cell human study remains PENDING under the [frozen relevance protocol](agent-runs/vip-retrieval-quality-01/QUERY_AND_LABEL_PROTOCOL.md), with `GOLD_ACCEPTED=false`. A prospective, user-selected **5 ChatGPT + 5 Gemini** blind-repeat protocol may collect `AI_CONSENSUS_PROVISIONAL` diagnostics and route **disagreements plus randomly selected consensus checks** to the human editor; it is not a substitute for required human-gold acceptance and has not been run.
@@ -35,7 +37,7 @@ Every fresh repo-capable ChatGPT/Codex session should begin with:
 
 1. [Workspace guidance](../AGENTS.md)
 2. [Project charter](project/00_PROJECT_CHARTER.md)
-3. [Current state and handoff](project/01_CURRENT_STATE_AND_HANDOFF.md)
+3. [Current state and handoff](project/01_CURRENT_STATE_AND_HANDOFF.md), including the [post-#309 completion roadmap](project/16_2026-11-23_PROJECT_COMPLETION_GAP_ANALYSIS_AND_ROADMAP.md)
 4. [Orchestration design and next plan](project/02_ORCHESTRATION_DESIGN_AND_NEXT_PLAN.md)
 5. [Project state maintenance protocol](project/STATE_MAINTENANCE_PROTOCOL.md)
 6. [Current product context](../PRODUCT.md), [Owner product/AI-review specification](superpowers/specs/2026-11-22-vip-editorial-product-goal-and-ai-evaluation-design.md), and [ADR-0004](decisions/ADR-0004-owner-reels-outcome-and-ai-assisted-review.md)
