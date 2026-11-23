@@ -38,6 +38,7 @@ Every fresh repo-capable ChatGPT/Codex session should begin with:
 1. [Workspace guidance](../AGENTS.md)
 2. [Project charter](project/00_PROJECT_CHARTER.md)
 3. [Current state and handoff](project/01_CURRENT_STATE_AND_HANDOFF.md), including the [post-#309 completion roadmap](project/16_2026-11-23_PROJECT_COMPLETION_GAP_ANALYSIS_AND_ROADMAP.md)
+   and the later [synthetic Figma v1.4 prototype QA acceptance](agent-runs/vip-gui/2026-11-23_FIGMA_V1_4_FINAL_QA_ACCEPTANCE.md)
 4. [Orchestration design and next plan](project/02_ORCHESTRATION_DESIGN_AND_NEXT_PLAN.md)
 5. [Project state maintenance protocol](project/STATE_MAINTENANCE_PROTOCOL.md)
 6. [Current product context](../PRODUCT.md), [Owner product/AI-review specification](superpowers/specs/2026-11-22-vip-editorial-product-goal-and-ai-evaluation-design.md), and [ADR-0004](decisions/ADR-0004-owner-reels-outcome-and-ai-assisted-review.md)
