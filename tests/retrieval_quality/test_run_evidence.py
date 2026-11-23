@@ -115,6 +115,19 @@ def test_post_run_detects_event_log_tampering(tmp_path):
     assert "EVENT_LOG_INTEGRITY_FAILURE" in receipt["incomplete_reasons"]
 
 
+def test_post_run_malformed_non_object_event_writes_incomplete_receipt(tmp_path):
+    run_root, data = prereg(tmp_path)
+    recorder = RunEvidenceRecorder(); recorder.prepare(run_root, data)
+    recorder.record_event({"event_id": "start", "stage_id": "child", "status": "started"})
+    recorder.record_event({"event_id": "done", "stage_id": "child", "status": "completed"})
+    roles = _write_all_declared_artifacts(run_root)
+    (run_root / "events.jsonl").write_text("[]\n")
+    receipt = recorder.finalize(roles)
+    assert receipt["status"] == "INCOMPLETE"
+    assert "EVENT_LOG_INTEGRITY_FAILURE" in receipt["incomplete_reasons"]
+    assert (run_root / "receipt.json").is_file()
+
+
 def test_source_pts_event_must_match_preregistered_stream_and_timebase(tmp_path):
     run_root, data = prereg(tmp_path)
     recorder = RunEvidenceRecorder(); recorder.prepare(run_root, data)

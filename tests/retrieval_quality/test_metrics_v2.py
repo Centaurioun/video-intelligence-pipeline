@@ -1,8 +1,11 @@
 import math
+import copy
+import json
+from pathlib import Path
 
 import pytest
 
-from experiments.retrieval_quality.metrics_v2 import evaluate_v2
+from experiments.retrieval_quality.metrics_v2 import EvaluationIdentity, evaluate_v2
 
 Q = "1" * 64
 G = "2" * 64
@@ -11,7 +14,7 @@ G = "2" * 64
 def score(queries, rankings=(), judgments=()):
     ranking_rows = [{"query_digest": Q, "generation_digest": G, **row} for row in rankings]
     judgment_rows = [{"query_digest": Q, "generation_digest": G, **row} for row in judgments]
-    return evaluate_v2(queries, ranking_rows, judgment_rows, query_digest=Q, generation_digest=G)
+    return evaluate_v2(queries, ranking_rows, judgment_rows, EvaluationIdentity(Q, G))
 
 
 def test_underfilled_top_k_uses_returned_denominator():
@@ -134,9 +137,9 @@ def test_empty_retrieval_with_incomplete_pool_stays_zero_results_and_metrics_una
 
 def test_query_and_generation_digests_must_be_exact_sha256():
     with pytest.raises(ValueError, match="query_digest"):
-        evaluate_v2([], [], [], query_digest="q" * 64, generation_digest=G)
+        evaluate_v2([], [], [], EvaluationIdentity("q" * 64, G))
     with pytest.raises(ValueError, match="generation_digest"):
-        evaluate_v2([], [], [], query_digest=Q, generation_digest="g" * 64)
+        evaluate_v2([], [], [], EvaluationIdentity(Q, "g" * 64))
 
 
 def test_rows_must_match_the_frozen_query_and_generation_digests():
@@ -144,10 +147,10 @@ def test_rows_must_match_the_frozen_query_and_generation_digests():
     ranking = {"query_id": "q1", "candidate_id": "a", "rank": 1, "score": .9, "query_digest": "3" * 64, "generation_digest": G}
     judgment = {"query_id": "q1", "candidate_id": "a", "grade": 1, "judged": True, "query_digest": Q, "generation_digest": G}
     with pytest.raises(ValueError, match="ranking digest mismatch"):
-        evaluate_v2(query, [ranking], [judgment], query_digest=Q, generation_digest=G)
+        evaluate_v2(query, [ranking], [judgment], EvaluationIdentity(Q, G))
     ranking["query_digest"] = Q; judgment["generation_digest"] = "4" * 64
     with pytest.raises(ValueError, match="judgment digest mismatch"):
-        evaluate_v2(query, [ranking], [judgment], query_digest=Q, generation_digest=G)
+        evaluate_v2(query, [ranking], [judgment], EvaluationIdentity(Q, G))
 
 
 
@@ -189,3 +192,26 @@ def test_axis_status_keeps_broad_only_pool_distinct_from_strict_no_positive():
     assert out["axis_status"] == {"strict": "NOT_DEFINED_NO_POSITIVES", "broad": "MEASURED"}
     assert out["denominators"]["strict"]["R@10"] == 0
     assert out["denominators"]["broad"]["R@10"] == 1
+
+
+def test_metrics_v2_schema_rejects_unknown_axis_denominator_and_status_properties():
+    import jsonschema
+
+    schema_path = Path(__file__).resolve().parents[2] / "schemas/retrieval_quality/metrics_v2.schema.json"
+    schema = json.loads(schema_path.read_text())
+    result = score(
+        [{"query_id": "q1", "execution_status": "completed", "judged_pool_complete": True, "has_positive": True}],
+        [{"query_id": "q1", "candidate_id": "a", "rank": 1, "score": .9}],
+        [{"query_id": "q1", "candidate_id": "a", "grade": 2, "judged": True}],
+    )
+    jsonschema.validate(result, schema)
+    mutations = [
+        lambda value: value["q1"]["metrics"].update(extra={}),
+        lambda value: value["q1"]["denominators"].update(extra={}),
+        lambda value: value["q1"]["axis_status"].update(extra="MEASURED"),
+    ]
+    for mutate in mutations:
+        malformed = copy.deepcopy(result)
+        mutate(malformed)
+        with pytest.raises(jsonschema.ValidationError):
+            jsonschema.validate(malformed, schema)

@@ -1,25 +1,42 @@
 """Deterministic split assignments with random opaque review IDs and closure proofs.
 
 The partition is stable for a fixed input and seed. Opaque identifiers are
-random per materialization; raw item/relation identifiers are returned only in
-the separate restricted local crosswalk, never in the review manifest.
+random per materialization; raw item/relation identifiers stay in the local
+crosswalk and never appear in the review manifest.
 """
 from __future__ import annotations
 
+from dataclasses import dataclass, field
 import hashlib
 import json
 import secrets
 from typing import Any, Mapping, Sequence
 
 _SCHEMA = "vip.retrieval_quality.split_manifest.v1"
+_SPLITS = {"development", "holdout"}
 
 
 def _digest(value: Any) -> str:
-    return hashlib.sha256(json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode()).hexdigest()
+    payload = json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode()
+    return hashlib.sha256(payload).hexdigest()
 
 
 def _opaque() -> str:
     return secrets.token_hex(16)
+
+
+def _validate_group_row(row, kind, seen):
+    if not isinstance(row, Mapping) or not row.get("item_id") or not row.get("relation_ids"):
+        raise ValueError(f"{kind} relationship evidence is incomplete")
+    if row.get("relationships_complete") is not True:
+        raise ValueError(f"unresolved {kind} relationship evidence")
+    item = str(row["item_id"])
+    if item in seen:
+        raise ValueError(f"duplicate {kind} item_id")
+    relations = row["relation_ids"]
+    if not isinstance(relations, list) or any(not isinstance(value, str) or not value for value in relations):
+        raise ValueError(f"invalid {kind} relation_ids")
+    return {"item_id": item, "relation_ids": sorted(set(relations))}
 
 
 def _validate_group_rows(rows: Sequence[Mapping[str, Any]], kind: str) -> list[dict[str, Any]]:
@@ -27,75 +44,97 @@ def _validate_group_rows(rows: Sequence[Mapping[str, Any]], kind: str) -> list[d
         raise ValueError(f"{kind} groups must not be empty")
     seen, normalized = set(), []
     for row in rows:
-        if not isinstance(row, Mapping) or not row.get("item_id") or not row.get("relation_ids"):
-            raise ValueError(f"{kind} relationship evidence is incomplete")
-        if row.get("relationships_complete") is not True:
-            raise ValueError(f"unresolved {kind} relationship evidence")
-        item = str(row["item_id"])
-        if item in seen:
-            raise ValueError(f"duplicate {kind} item_id")
-        seen.add(item)
-        rels = row["relation_ids"]
-        if not isinstance(rels, list) or any(not isinstance(x, str) or not x for x in rels):
-            raise ValueError(f"invalid {kind} relation_ids")
-        normalized.append({"item_id": item, "relation_ids": sorted(set(rels))})
+        value = _validate_group_row(row, kind, seen)
+        seen.add(value["item_id"])
+        normalized.append(value)
     return normalized
 
 
-def _components(rows: list[dict[str, Any]]) -> list[list[str]]:
-    parents = {row["item_id"]: row["item_id"] for row in rows}
-    relation_members: dict[str, list[str]] = {}
+class _UnionFind:
+    def __init__(self, values):
+        self.parent = {value: value for value in values}
 
-    def find(item):
-        while parents[item] != item:
-            parents[item] = parents[parents[item]]
-            item = parents[item]
-        return item
+    def find(self, value):
+        while self.parent[value] != value:
+            self.parent[value] = self.parent[self.parent[value]]
+            value = self.parent[value]
+        return value
 
-    def union(left, right):
-        a, b = find(left), find(right)
-        if a != b:
-            parents[max(a, b)] = min(a, b)
+    def union(self, left, right):
+        left_root, right_root = self.find(left), self.find(right)
+        if left_root != right_root:
+            self.parent[max(left_root, right_root)] = min(left_root, right_root)
 
+    def groups(self):
+        grouped = {}
+        for value in sorted(self.parent):
+            grouped.setdefault(self.find(value), []).append(value)
+        return list(grouped.values())
+
+
+def _relation_members(rows):
+    members = {}
     for row in rows:
         for relation in row["relation_ids"]:
-            relation_members.setdefault(relation, []).append(row["item_id"])
-    for members in relation_members.values():
+            members.setdefault(relation, []).append(row["item_id"])
+    return members
+
+
+def _components(rows):
+    union_find = _UnionFind(row["item_id"] for row in rows)
+    for members in _relation_members(rows).values():
         for item in members[1:]:
-            union(members[0], item)
-    groups: dict[str, list[str]] = {}
-    for item in sorted(parents):
-        groups.setdefault(find(item), []).append(item)
-    return list(groups.values())
+            union_find.union(members[0], item)
+    return union_find.groups()
 
 
-def _build_section(rows: list[dict[str, Any]], *, seed: int, kind: str):
+def _component_assignments(rows, seed, kind):
     components = _components(rows)
     components.sort(key=lambda group: _digest({"seed": seed, "kind": kind, "members": sorted(group)}))
     target = max(1, round(len(rows) * 0.7)) if len(rows) > 1 else 1
-    assigned, component_ids = {}, {}
-    development_count = 0
+    assigned, group_ids, development_count = {}, {}, 0
     for members in components:
-        split = "development" if development_count < target else "holdout"
-        if split == "development":
+        allocation = "development" if development_count < target else "holdout"
+        if allocation == "development":
             development_count += len(members)
-        opaque_group = _opaque()
+        group_id = _opaque()
         for item in members:
-            assigned[item] = split
-            component_ids[item] = opaque_group
+            assigned[item] = allocation
+            group_ids[item] = group_id
+    return assigned, group_ids
+
+
+def _opaque_mappings(rows):
     item_ids = {row["item_id"]: _opaque() for row in rows}
-    relation_ids: dict[str, str] = {}
-    proofs = []
+    relation_ids = {}
     for row in rows:
         for relation in row["relation_ids"]:
             relation_ids.setdefault(relation, _opaque())
-    for opaque_relation, relation in sorted((opaque, raw) for raw, opaque in relation_ids.items()):
-        members = sorted(row["item_id"] for row in rows if relation in row["relation_ids"])
-        proofs.append({"relation_id": opaque_relation, "member_item_ids": sorted(item_ids[x] for x in members)})
-    assignments = [{"item_id": item_ids[row["item_id"]], "group_id": component_ids[row["item_id"]], "split": assigned[row["item_id"]]} for row in rows]
-    assignments.sort(key=lambda row: row["item_id"])
-    proof = {"assignments": assignments, "relationships": proofs}
-    return proof, {row["item_id"]: item_ids[row["item_id"]] for row in rows}, relation_ids
+    return item_ids, relation_ids
+
+
+def _relation_proof(rows, item_ids, relation_ids):
+    proof = []
+    opaque_relations = sorted((opaque, raw) for raw, opaque in relation_ids.items())
+    for opaque_relation, relation in opaque_relations:
+        members = [item_ids[row["item_id"]] for row in rows if relation in row["relation_ids"]]
+        proof.append({"relation_id": opaque_relation, "member_item_ids": sorted(members)})
+    return proof
+
+
+def _assignment_rows(rows, item_ids, group_ids, assigned):
+    result = [{"item_id": item_ids[row["item_id"]], "group_id": group_ids[row["item_id"]],
+               "split": assigned[row["item_id"]]} for row in rows]
+    result.sort(key=lambda row: row["item_id"])
+    return result
+
+
+def _build_section(rows, *, seed: int, kind: str):
+    assigned, group_ids = _component_assignments(rows, seed, kind)
+    item_ids, relation_ids = _opaque_mappings(rows)
+    return ({"assignments": _assignment_rows(rows, item_ids, group_ids, assigned),
+             "relationships": _relation_proof(rows, item_ids, relation_ids)},
+            {raw: item_ids[raw] for raw in item_ids}, relation_ids)
 
 
 def build_split_bundle(source_groups, query_groups, *, seed: int) -> tuple[dict[str, object], dict[str, object]]:
@@ -117,11 +156,9 @@ def build_split_bundle(source_groups, query_groups, *, seed: int) -> tuple[dict[
         "independent_holdout_available": len(source_splits) == 2 and len(query_splits) == 2,
     }
     record["digest"] = _digest(record)
-    crosswalk = {
-        "sources": source_items, "queries": query_items,
-        "source_relationships": source_relations, "query_families": query_relations,
-        "handling": "LOCAL_ONLY_DO_NOT_PUBLISH",
-    }
+    crosswalk = {"sources": source_items, "queries": query_items,
+                 "source_relationships": source_relations, "query_families": query_relations,
+                 "handling": "LOCAL_ONLY_DO_NOT_PUBLISH"}
     validate_split_manifest(record)
     return record, crosswalk
 
@@ -131,92 +168,123 @@ def build_split_manifest(source_groups, query_groups, *, seed: int) -> dict[str,
     return build_split_bundle(source_groups, query_groups, seed=seed)[0]
 
 
-def _assignment_maps(assignments, section):
+@dataclass
+class _SectionValidation:
+    section: str
+    item_ids: set[str] = field(default_factory=set)
+    group_by_item: dict[str, str] = field(default_factory=dict)
+    split_by_item: dict[str, str] = field(default_factory=dict)
+    union_find: _UnionFind | None = None
+
+
+def _valid_opaque_id(value):
+    return isinstance(value, str) and len(value) == 32 and all(char in "0123456789abcdef" for char in value)
+
+
+def _validated_assignment(row, section):
+    fields = {"group_id", "item_id", "split"}
+    if not isinstance(row, Mapping) or set(row) != fields or row["split"] not in _SPLITS:
+        raise ValueError(f"invalid {section} assignment")
+    if not _valid_opaque_id(row["item_id"]) or not _valid_opaque_id(row["group_id"]):
+        raise ValueError(f"invalid opaque {section} ID")
+    return row["item_id"], row["group_id"], row["split"]
+
+
+def _assignment_state(assignments, section):
     if not isinstance(assignments, list) or not assignments:
         raise ValueError(f"{section} assignments are empty")
-    ids, group_by_id, split_by_id = set(), {}, {}
+    state = _SectionValidation(section)
     for row in assignments:
-        if not isinstance(row, Mapping) or set(row) != {"group_id", "item_id", "split"} or row["split"] not in {"development", "holdout"}:
-            raise ValueError(f"invalid {section} assignment")
-        if not isinstance(row["item_id"], str) or len(row["item_id"]) != 32 or any(c not in "0123456789abcdef" for c in row["item_id"]):
-            raise ValueError(f"invalid opaque {section} item ID")
-        if not isinstance(row["group_id"], str) or len(row["group_id"]) != 32 or any(c not in "0123456789abcdef" for c in row["group_id"]):
-            raise ValueError(f"invalid opaque {section} group ID")
-        if row["item_id"] in ids:
+        item, group, split = _validated_assignment(row, section)
+        if item in state.item_ids:
             raise ValueError(f"duplicate {section} item")
-        ids.add(row["item_id"]); group_by_id[row["item_id"]] = row["group_id"]; split_by_id[row["item_id"]] = row["split"]
-    return ids, group_by_id, split_by_id
+        state.item_ids.add(item)
+        state.group_by_item[item] = group
+        state.split_by_item[item] = split
+    state.union_find = _UnionFind(state.item_ids)
+    return state
 
 
-def _root_finder(ids):
-    parent = {item: item for item in ids}
+def _relationship_members(edge, state):
+    expected_fields = {"relation_id", "member_item_ids"}
+    if not isinstance(edge, Mapping) or set(edge) != expected_fields:
+        raise ValueError(f"invalid {state.section} relationship proof")
+    relation_id, members = edge["relation_id"], edge["member_item_ids"]
+    if not _valid_opaque_id(relation_id):
+        raise ValueError(f"invalid opaque {state.section} relationship ID")
+    if not isinstance(members, list) or not members or any(value not in state.item_ids for value in members):
+        raise ValueError(f"invalid {state.section} relationship members")
+    if len(set(members)) != len(members):
+        raise ValueError(f"invalid {state.section} relationship members")
+    return members
 
-    def find(item):
-        while parent[item] != item:
-            parent[item] = parent[parent[item]]; item = parent[item]
-        return item
 
-    return parent, find
-
-
-def _join_relationship_members(relationships, ids, parent, find, section):
+def _join_relationship_members(relationships, state):
     if not isinstance(relationships, list):
-        raise ValueError(f"{section} relationship proof is missing")
+        raise ValueError(f"{state.section} relationship proof is missing")
     for edge in relationships:
-        if not isinstance(edge, Mapping) or set(edge) != {"relation_id", "member_item_ids"}:
-            raise ValueError(f"invalid {section} relationship proof")
-        relation_id, members = edge["relation_id"], edge["member_item_ids"]
-        if not isinstance(relation_id, str) or len(relation_id) != 32 or any(c not in "0123456789abcdef" for c in relation_id):
-            raise ValueError(f"invalid opaque {section} relationship ID")
-        if not isinstance(members, list) or not members or any(x not in ids for x in members) or len(set(members)) != len(members):
-            raise ValueError(f"invalid {section} relationship members")
-        anchor = members[0]
+        members = _relationship_members(edge, state)
         for member in members[1:]:
-            if find(anchor) != find(member):
-                parent[max(find(anchor), find(member))] = min(find(anchor), find(member))
+            state.union_find.union(members[0], member)
 
 
-def _validate_component_assignments(ids, group_by_id, split_by_id, find, section):
-    components: dict[str, set[str]] = {}
-    for item in ids:
-        components.setdefault(find(item), set()).add(item)
-    component_group_ids = set()
-    for members in components.values():
-        groups = {group_by_id[item] for item in members}
-        splits = {split_by_id[item] for item in members}
+def _component_groups(state):
+    components = {}
+    for item in state.item_ids:
+        components.setdefault(state.union_find.find(item), set()).add(item)
+    return components.values()
+
+
+def _validate_component_assignments(state):
+    seen_group_ids = set()
+    for members in _component_groups(state):
+        groups = {state.group_by_item[item] for item in members}
+        splits = {state.split_by_item[item] for item in members}
         if len(groups) != 1 or len(splits) != 1:
-            raise ValueError(f"leakage across {section} relationship component")
-        gid = next(iter(groups))
-        if gid in component_group_ids:
-            raise ValueError(f"distinct {section} components share group ID")
-        component_group_ids.add(gid)
-    return split_by_id
+            raise ValueError(f"leakage across {state.section} relationship component")
+        group_id = next(iter(groups))
+        if group_id in seen_group_ids:
+            raise ValueError(f"distinct {state.section} components share group ID")
+        seen_group_ids.add(group_id)
 
 
-def _validate_section(assignments, relationships, section: str):
-    ids, group_by_id, split_by_id = _assignment_maps(assignments, section)
-    parent, find = _root_finder(ids)
-    _join_relationship_members(relationships, ids, parent, find, section)
-    return _validate_component_assignments(ids, group_by_id, split_by_id, find, section)
+def _validate_section(assignments, relationships, section):
+    state = _assignment_state(assignments, section)
+    _join_relationship_members(relationships, state)
+    _validate_component_assignments(state)
+    return state.split_by_item
 
 
-def validate_split_manifest(record: Mapping[str, Any]) -> None:
+def _validate_manifest_header(record):
     if not isinstance(record, Mapping) or record.get("schema") != _SCHEMA:
         raise ValueError("split manifest schema mismatch")
-    if not isinstance(record.get("seed"), int) or isinstance(record.get("seed"), bool):
+    seed = record.get("seed")
+    if not isinstance(seed, int) or isinstance(seed, bool):
         raise ValueError("split seed must be an integer")
-    if record.get("digest") != _digest({k: v for k, v in record.items() if k != "digest"}):
+    expected_digest = _digest({key: value for key, value in record.items() if key != "digest"})
+    if record.get("digest") != expected_digest:
         raise ValueError("split manifest digest mismatch")
-    for field in ("source_relationship_evidence_digest", "query_family_evidence_digest"):
-        value = record.get(field)
-        if not isinstance(value, str) or len(value) != 64 or any(c not in "0123456789abcdef" for c in value):
-            raise ValueError(f"{field} must be a SHA-256 digest")
-    if _digest(record["source_relationships"]) != record["source_relationship_evidence_digest"]:
-        raise ValueError("source relationship evidence digest mismatch")
-    if _digest(record["query_family_relationships"]) != record["query_family_evidence_digest"]:
-        raise ValueError("query family evidence digest mismatch")
+
+
+def _validate_evidence_digest(record, digest_field, content_field):
+    value = record.get(digest_field)
+    valid_digest = isinstance(value, str) and len(value) == 64 and all(char in "0123456789abcdef" for char in value)
+    if not valid_digest:
+        raise ValueError(f"{digest_field} must be a SHA-256 digest")
+    if _digest(record.get(content_field)) != value:
+        raise ValueError(f"{content_field} evidence digest mismatch")
+
+
+def _validate_manifest_sections(record):
     source_splits = _validate_section(record.get("sources"), record.get("source_relationships"), "source")
     query_splits = _validate_section(record.get("queries"), record.get("query_family_relationships"), "query")
     expected = len(set(source_splits.values())) == 2 and len(set(query_splits.values())) == 2
     if record.get("independent_holdout_available") is not expected:
         raise ValueError("independent holdout availability does not match assignments")
+
+
+def validate_split_manifest(record: Mapping[str, Any]) -> None:
+    _validate_manifest_header(record)
+    _validate_evidence_digest(record, "source_relationship_evidence_digest", "source_relationships")
+    _validate_evidence_digest(record, "query_family_evidence_digest", "query_family_relationships")
+    _validate_manifest_sections(record)

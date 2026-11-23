@@ -38,11 +38,11 @@
         "population": {"enum": ["positive", "no_positive", "pool_incomplete", "zero_results", "execution_missing"]},
         "metrics": {"oneOf": [
           {"type": "null"},
-          {"type": "object", "required": ["strict", "broad"], "properties": {"strict": {"$ref": "#/$defs/axisMetrics"}, "broad": {"$ref": "#/$defs/axisMetrics"}, "additionalProperties": false}}
+          {"type": "object", "required": ["strict", "broad"], "properties": {"strict": {"$ref": "#/$defs/axisMetrics"}, "broad": {"$ref": "#/$defs/axisMetrics"}}, "additionalProperties": false}
         ]},
-        "denominators": {"type": "object", "required": ["strict", "broad"], "properties": {"strict": {"$ref": "#/$defs/axisDenominators"}, "broad": {"$ref": "#/$defs/axisDenominators"}, "additionalProperties": false}},
+        "denominators": {"type": "object", "required": ["strict", "broad"], "properties": {"strict": {"$ref": "#/$defs/axisDenominators"}, "broad": {"$ref": "#/$defs/axisDenominators"}}, "additionalProperties": false},
         "judged_pool_complete": {"type": "boolean"},
-        "axis_status": {"type": "object", "required": ["strict", "broad"], "properties": {"strict": {"enum": ["MEASURED", "NOT_COMPUTABLE_INCOMPLETE_POOL", "NOT_COMPUTABLE_MISSING_EXECUTION", "NOT_DEFINED_NO_POSITIVES"]}, "broad": {"enum": ["MEASURED", "NOT_COMPUTABLE_INCOMPLETE_POOL", "NOT_COMPUTABLE_MISSING_EXECUTION", "NOT_DEFINED_NO_POSITIVES"]}, "additionalProperties": false}},
+        "axis_status": {"type": "object", "required": ["strict", "broad"], "properties": {"strict": {"enum": ["MEASURED", "NOT_COMPUTABLE_INCOMPLETE_POOL", "NOT_COMPUTABLE_MISSING_EXECUTION", "NOT_DEFINED_NO_POSITIVES"]}, "broad": {"enum": ["MEASURED", "NOT_COMPUTABLE_INCOMPLETE_POOL", "NOT_COMPUTABLE_MISSING_EXECUTION", "NOT_DEFINED_NO_POSITIVES"]}}, "additionalProperties": false},
         "recall_status": {"enum": ["MEASURED", "NOT_COMPUTABLE_INCOMPLETE_POOL", "NOT_COMPUTABLE_NO_RESULTS", "NOT_COMPUTABLE_MISSING_EXECUTION", "NOT_DEFINED_NO_POSITIVES"]},
         "evaluator_version": {"const": "metrics_v2"},
         "query_digest": {"type": "string", "pattern": "^[0-9a-f]{64}$"},

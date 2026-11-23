@@ -68,6 +68,8 @@ def _event_chain(path: Path) -> tuple[bool, str, int]:
             if not line:
                 continue
             record = json.loads(line)
+            if not isinstance(record, dict):
+                return False, previous, count
             digest = record.pop("event_sha256", None)
             if record.get("previous_event_sha256") != previous:
                 return False, previous, count
@@ -76,7 +78,7 @@ def _event_chain(path: Path) -> tuple[bool, str, int]:
                 return False, previous, count
             previous = digest
             count += 1
-    except (OSError, ValueError, json.JSONDecodeError):
+    except (OSError, ValueError, TypeError, AttributeError, json.JSONDecodeError):
         return False, previous, count
     return True, previous, count
 
@@ -166,8 +168,9 @@ def _load_event_records(path: Path):
     if not path.exists():
         return []
     try:
-        return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line]
-    except (OSError, ValueError, json.JSONDecodeError):
+        records = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line]
+        return records if all(isinstance(record, dict) for record in records) else []
+    except (OSError, ValueError, TypeError, json.JSONDecodeError):
         return []
 
 
@@ -203,6 +206,29 @@ def _validate_source_provenance(sources):
             raise ValueError("source timebase must be a positive rational")
 
 
+def _require_digest(value, description):
+    if not isinstance(value, str) or len(value) != 64 or any(char not in "0123456789abcdef" for char in value):
+        raise ValueError(f"{description} must be a SHA-256 digest")
+
+
+def _validate_model_identity(model):
+    required = {"model_id", "revision", "weights_sha256"}
+    if not isinstance(model, Mapping) or not required <= set(model):
+        raise ValueError("model identity requires model_id, revision, and weight digest")
+    if not all(isinstance(model[key], str) and model[key] for key in ("model_id", "revision")):
+        raise ValueError("model ID and revision must be non-empty")
+    _require_digest(model["weights_sha256"], "model weights")
+
+
+def _validate_preregistration_roles(roles):
+    if not isinstance(roles, list) or any(not isinstance(role, str) or not role for role in roles):
+        raise ValueError("expected artifact roles must be a list of names")
+    if not roles:
+        raise ValueError("at least one expected artifact role is required")
+    if len(set(roles)) != len(roles):
+        raise ValueError("duplicate expected artifact role")
+
+
 def _validate_preregistration_fields(data):
     required = {"schema_version", "run_id", "attempt_id", "source_identity", "source_provenance", "model_identity",
                 "environment", "config_digest", "permissions", "scope", "expected_artifact_roles", "safe_output_root",
@@ -211,37 +237,24 @@ def _validate_preregistration_fields(data):
         raise ValueError("preregistration identity/scope fields are incomplete")
     if data["schema_version"] != _SCHEMA:
         raise ValueError("unsupported evidence schema version")
-    for key in ("run_id", "attempt_id", "source_identity", "scope"):
-        if not isinstance(data[key], str) or not data[key].strip():
-            raise ValueError(f"{key} must be non-empty")
-    if not isinstance(data["permissions"], list) or not data["permissions"] or any(not isinstance(x, str) or not x for x in data["permissions"]):
+    if any(not isinstance(data[key], str) or not data[key].strip()
+           for key in ("run_id", "attempt_id", "source_identity", "scope")):
+        raise ValueError("run identity and scope fields must be non-empty")
+    if not isinstance(data["permissions"], list) or not data["permissions"] or any(
+        not isinstance(item, str) or not item for item in data["permissions"]
+    ):
         raise ValueError("permissions must be explicitly declared")
     if not isinstance(data["environment"], Mapping):
         raise ValueError("environment identity must be an object")
-    model = data["model_identity"]
-    if not isinstance(model, Mapping) or not {"model_id", "revision", "weights_sha256"} <= set(model):
-        raise ValueError("model identity requires model_id, revision, and weight digest")
-    if not all(isinstance(model[key], str) and model[key] for key in ("model_id", "revision")):
-        raise ValueError("model ID and revision must be non-empty")
-    digest = model["weights_sha256"]
-    if not isinstance(digest, str) or len(digest) != 64 or any(c not in "0123456789abcdef" for c in digest):
-        raise ValueError("model weights SHA-256 is invalid")
+    _validate_model_identity(data["model_identity"])
     _validate_source_provenance(data["source_provenance"])
-    config_digest = data["config_digest"]
-    if not isinstance(config_digest, str) or len(config_digest) != 64 or any(c not in "0123456789abcdef" for c in config_digest):
-        raise ValueError("config_digest must be a SHA-256 digest")
-    roles = data["expected_artifact_roles"]
-    if not isinstance(roles, list) or any(not isinstance(role, str) or not role for role in roles):
-        raise ValueError("expected artifact roles must be a list of names")
-    if not roles:
-        raise ValueError("at least one expected artifact role is required")
-    if len(set(roles)) != len(roles):
-        raise ValueError("duplicate expected artifact role")
+    _require_digest(data["config_digest"], "config_digest")
+    _validate_preregistration_roles(data["expected_artifact_roles"])
     if not isinstance(data["expected_git_dirty"], bool):
         raise ValueError("expected_git_dirty must be boolean")
 
 
-def _verify_runtime_identity(data):
+def _verify_checkout_identity(data):
     checkout = Path(data["expected_checkout"]).resolve(strict=True)
     if _git(checkout, "rev-parse", "--show-toplevel") != str(checkout):
         raise ValueError("expected checkout is not the Git root")
@@ -250,12 +263,20 @@ def _verify_runtime_identity(data):
     dirty = bool(_git(checkout, "status", "--porcelain"))
     if dirty != data["expected_git_dirty"]:
         raise ValueError("Git dirty-state mismatch")
+    return checkout, dirty
+
+
+def _verify_interpreter_identity(data):
     python = _lexical_path(data["expected_python"])
     if _lexical_path(sys.executable) != python:
         raise ValueError("sys.executable mismatch")
     canonical = _lexical_path("/Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python")
     if python != canonical:
         raise ValueError("selected interpreter is not the canonical repository .venv Python")
+    return python
+
+
+def _verify_import_origins(data, checkout):
     modules = data["import_modules"]
     if not isinstance(modules, list) or not modules:
         raise ValueError("import_modules must be declared")
@@ -268,6 +289,13 @@ def _verify_runtime_identity(data):
         if not origin or not _contained(Path(origin), checkout) or not loaded_path or not _contained(Path(loaded_path), checkout):
             raise ValueError(f"import origin outside expected checkout: {name}")
         origins[name] = str(Path(loaded_path).resolve())
+    return origins
+
+
+def _verify_runtime_identity(data):
+    checkout, dirty = _verify_checkout_identity(data)
+    python = _verify_interpreter_identity(data)
+    origins = _verify_import_origins(data, checkout)
     return checkout, dirty, python, origins
 
 
