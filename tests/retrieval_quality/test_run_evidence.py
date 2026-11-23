@@ -16,6 +16,8 @@ PYTHON = Path("/Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python")
 def prereg(tmp_path, *, root=ROOT):
     safe = tmp_path / "safe-output"
     safe.mkdir(exist_ok=True)
+    git_env = {k:v for k,v in os.environ.items() if not k.startswith("GIT_CONFIG_")}
+    git_dirty = bool(subprocess.run(["git", "-C", str(root), "status", "--porcelain"], check=True, capture_output=True, text=True, env=git_env).stdout)
     return safe / "run-001", {
         "schema_version": "vip.retrieval_quality.run_evidence.v1", "run_id": "run-001", "attempt_id": "attempt-001", "source_identity": "synthetic-source",
         "source_provenance": [{"source_alias": "fixture-A", "source_revision": "fixture-v1", "source_sha256": "b" * 64, "stream_index": 0, "timebase": {"num": 1, "den": 30}}],
@@ -23,7 +25,7 @@ def prereg(tmp_path, *, root=ROOT):
         "permissions": ["SYNTHETIC_TEST_ONLY"], "scope": "SYNTHETIC_ONLY",
         "expected_artifact_roles": ["result", "missing"], "safe_output_root": str(safe),
         "expected_checkout": str(root), "expected_git_sha": subprocess.run(["git", "-C", str(root), "rev-parse", "HEAD"], check=True, capture_output=True, text=True, env={k:v for k,v in os.environ.items() if not k.startswith("GIT_CONFIG_")}).stdout.strip(),
-        "expected_git_dirty": True, "expected_python": str(PYTHON),
+        "expected_git_dirty": git_dirty, "expected_python": str(PYTHON),
         "import_modules": ["experiments.retrieval_quality.metrics_v2"],
     }
 
