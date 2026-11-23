@@ -33,7 +33,7 @@
     },
     "receipt": {
       "type": "object",
-      "required": ["schema", "run_id", "attempt_id", "status", "finished_at_utc", "elapsed_ns", "artifacts", "missing_roles", "extra_files", "failed_events", "event_log_sha256", "event_log_valid", "incomplete_reasons", "event_count", "resource_metrics_status"],
+      "required": ["schema", "run_id", "attempt_id", "status", "finished_at_utc", "elapsed_ns", "artifacts", "missing_roles", "extra_files", "failed_events", "event_log_sha256", "event_log_valid", "preregistration_sha256", "preregistration_valid", "incomplete_reasons", "event_count", "resource_metrics_status"],
       "properties": {
         "schema": {"const": "vip.retrieval_quality.run_evidence.v1"}, "run_id": {"type": "string", "minLength": 1},
         "attempt_id": {"type": "string", "minLength": 1}, "status": {"enum": ["COMPLETE", "INCOMPLETE"]},
@@ -43,7 +43,7 @@
         }, "additionalProperties": false}},
         "missing_roles": {"type": "array", "items": {"type": "string"}}, "extra_files": {"type": "array", "items": {"type": "object"}},
         "failed_events": {"type": "array", "items": {"type": "string"}}, "event_log_sha256": {"$ref": "#/$defs/sha256"},
-        "event_log_valid": {"type": "boolean"}, "incomplete_reasons": {"type": "array", "items": {"type": "string"}},
+        "event_log_valid": {"type": "boolean"}, "preregistration_sha256": {"$ref": "#/$defs/sha256"}, "preregistration_valid": {"type": "boolean"}, "incomplete_reasons": {"type": "array", "items": {"type": "string"}},
         "event_count": {"type": "integer", "minimum": 0}, "resource_metrics_status": {"enum": ["MEASURED", "NOT_OBSERVED"]}
       },
       "additionalProperties": true

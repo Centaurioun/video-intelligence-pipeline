@@ -84,6 +84,7 @@ class RunEvidenceRecorder:
         self.preregistration: dict[str, Any] | None = None
         self._event_ids: set[str] = set()
         self._prepared_ns: int | None = None
+        self._preregistration_sha256: str | None = None
 
     def prepare(self, run_root, preregistration):
         required = {"schema_version", "run_id", "attempt_id", "source_identity", "source_provenance", "model_identity", "environment", "config_digest", "permissions", "scope", "expected_artifact_roles", "safe_output_root", "expected_checkout", "expected_git_sha", "expected_git_dirty", "expected_python", "import_modules"}
@@ -95,7 +96,7 @@ class RunEvidenceRecorder:
         for key in ("run_id", "attempt_id", "source_identity", "scope"):
             if not isinstance(data[key], str) or not data[key].strip():
                 raise ValueError(f"{key} must be non-empty")
-        if not isinstance(data["permissions"], list) or not data["permissions"]:
+        if not isinstance(data["permissions"], list) or not data["permissions"] or any(not isinstance(x, str) or not x for x in data["permissions"]):
             raise ValueError("permissions must be explicitly declared")
         if not isinstance(data["environment"], Mapping):
             raise ValueError("environment identity must be an object")
@@ -109,11 +110,15 @@ class RunEvidenceRecorder:
             raise ValueError("model weights SHA-256 is invalid")
         if not isinstance(data["source_provenance"], list):
             raise ValueError("source_provenance must be an array")
+        source_aliases = set()
         for source in data["source_provenance"]:
             if not isinstance(source, Mapping) or not {"source_alias", "source_revision", "source_sha256", "stream_index", "timebase"} <= set(source):
                 raise ValueError("source provenance identity is incomplete")
             if not isinstance(source["source_alias"], str) or not source["source_alias"] or not isinstance(source["source_revision"], str) or not source["source_revision"]:
                 raise ValueError("source provenance aliases/revisions must be non-empty")
+            if source["source_alias"] in source_aliases:
+                raise ValueError("source aliases must be unique")
+            source_aliases.add(source["source_alias"])
             digest = source["source_sha256"]
             if not isinstance(digest, str) or len(digest) != 64 or any(c not in "0123456789abcdef" for c in digest):
                 raise ValueError("source provenance SHA-256 is invalid")
@@ -126,8 +131,12 @@ class RunEvidenceRecorder:
             raise ValueError("config_digest must be a SHA-256 digest")
         if not isinstance(data["expected_artifact_roles"], list) or any(not isinstance(x, str) or not x for x in data["expected_artifact_roles"]):
             raise ValueError("expected artifact roles must be a list of names")
+        if not data["expected_artifact_roles"]:
+            raise ValueError("at least one expected artifact role is required")
         if len(set(data["expected_artifact_roles"])) != len(data["expected_artifact_roles"]):
             raise ValueError("duplicate expected artifact role")
+        if not isinstance(data["expected_git_dirty"], bool):
+            raise ValueError("expected_git_dirty must be boolean")
         checkout = Path(data["expected_checkout"]).resolve(strict=True)
         if _git(checkout, "rev-parse", "--show-toplevel") != str(checkout):
             raise ValueError("expected checkout is not the Git root")
@@ -152,18 +161,20 @@ class RunEvidenceRecorder:
             if not origin or not _contained(Path(origin), checkout):
                 raise ValueError(f"import origin outside expected checkout: {name}")
             loaded = sys.modules.get(name)
-            loaded_path = getattr(loaded, "__file__", origin)
-            if not _contained(Path(loaded_path), checkout):
+            if loaded is None:
+                raise ValueError(f"module must be loaded in the selected interpreter before readiness: {name}")
+            loaded_path = getattr(loaded, "__file__", None)
+            if not loaded_path or not _contained(Path(loaded_path), checkout):
                 raise ValueError(f"loaded module path outside expected checkout: {name}")
             origins[name] = str(Path(loaded_path).resolve())
         raw_safe_root = Path(data["safe_output_root"])
         if raw_safe_root.is_symlink():
             raise ValueError("safe output root cannot be a symlink")
         safe_root = raw_safe_root.resolve(strict=True)
-        target = Path(run_root)
+        target = Path(run_root).resolve(strict=False)
         if target.exists() or target.is_symlink():
             raise ValueError("run root must be a new path")
-        if target.parent.resolve(strict=True) != safe_root or not _contained(safe_root, target.parent.resolve(strict=True)):
+        if target.parent != safe_root:
             raise ValueError("run root must be a direct child of the safe output root")
         if _contained(safe_root, checkout):
             raise ValueError("safe output root must be outside source checkout")
@@ -181,6 +192,7 @@ class RunEvidenceRecorder:
                     "sys_path": list(sys.path), "import_origins": origins,
                     "resource_metrics_status": "NOT_OBSERVED_UNLESS_EXPLICITLY_MEASURED"}
         _write_atomic(target / "preregistration.json", _canonical(prepared) + b"\n")
+        self._preregistration_sha256 = _file_digest(target / "preregistration.json")
         return prepared
 
     def record_event(self, event):
@@ -204,6 +216,9 @@ class RunEvidenceRecorder:
             tb = record["timebase"]
             if not isinstance(tb, Mapping) or set(tb) != {"num", "den"} or any(not isinstance(tb[k], int) or isinstance(tb[k], bool) or tb[k] <= 0 for k in ("num", "den")):
                 raise ValueError("source PTS timebase must be a positive rational")
+            match = next((s for s in self.preregistration["source_provenance"] if s["source_alias"] == record["source_alias"]), None)
+            if match is None or match["stream_index"] != record["stream_index"] or dict(match["timebase"]) != dict(tb):
+                raise ValueError("source PTS event does not match preregistered source stream/timebase")
         expected_sequence = len(self._event_ids) + 1
         if "sequence" in record and record["sequence"] != expected_sequence:
             raise ValueError("event sequence must be strictly append-only")
@@ -239,29 +254,38 @@ class RunEvidenceRecorder:
                     digest = _file_digest(path)
                     record = {"role": role, "path": rel.as_posix(), "size_bytes": path.stat().st_size, "sha256": digest}
                     artifacts.append(record); actual.append(record); known.add(rel.as_posix())
-            if not actual:
+            if not paths or len(actual) != len(paths):
                 missing_roles.append(role)
         extras = []
         for path in sorted(self.run_root.rglob("*")):
-            if path.is_file() and path.name not in _CONTROL and path.relative_to(self.run_root).as_posix() not in known:
+            relative_path = path.relative_to(self.run_root).as_posix()
+            if path.is_file() and relative_path not in _CONTROL and relative_path not in known:
                 rel = path.relative_to(self.run_root).as_posix()
                 extras.append({"path": rel, "size_bytes": path.stat().st_size, "sha256": _file_digest(path)})
         event_path = self.run_root / "events.jsonl"
         chain_valid, chain_digest, chained_count = _event_chain(event_path)
         events = []
         if event_path.exists():
-            events = [json.loads(line) for line in event_path.read_text().splitlines() if line]
+            try:
+                events = [json.loads(line) for line in event_path.read_text().splitlines() if line]
+            except (OSError, ValueError, json.JSONDecodeError):
+                events = []
+        prereg_path = self.run_root / "preregistration.json"
+        prereg_matches = prereg_path.is_file() and _file_digest(prereg_path) == self._preregistration_sha256
         failed_events = [e.get("event_id") for e in events if e.get("status") in {"failed", "interrupted"} or (isinstance(e.get("exit_code"), int) and e["exit_code"] != 0)]
         reasons = []
         if missing_roles: reasons.append("MISSING_REQUIRED_ARTIFACT_ROLE")
         if extras: reasons.append("UNDECLARED_EXTRA_FILES")
         if failed_events: reasons.append("FAILED_OR_INTERRUPTED_EVENT")
         if not chain_valid or chained_count != len(self._event_ids): reasons.append("EVENT_LOG_INTEGRITY_FAILURE")
+        if not prereg_matches: reasons.append("PREREGISTRATION_INTEGRITY_FAILURE")
         receipt = {"schema": _SCHEMA, "run_id": self.preregistration["run_id"], "attempt_id": self.preregistration["attempt_id"],
                    "status": "COMPLETE" if not reasons else "INCOMPLETE", "finished_at_utc": datetime.now(timezone.utc).isoformat(),
                    "elapsed_ns": max(0, time.monotonic_ns() - self._prepared_ns), "artifacts": artifacts,
                    "missing_roles": missing_roles, "extra_files": extras, "failed_events": failed_events,
                    "event_log_sha256": chain_digest, "event_log_valid": chain_valid,
+                   "preregistration_sha256": self._preregistration_sha256,
+                   "preregistration_valid": prereg_matches,
                    "incomplete_reasons": reasons, "event_count": chained_count,
                    "resource_metrics_status": "MEASURED" if any(any(k in e for k in ("peak_memory_bytes", "disk_peak_bytes", "throughput")) for e in events) else "NOT_OBSERVED"}
         _write_atomic(self.run_root / "receipt.json", _canonical(receipt) + b"\n")

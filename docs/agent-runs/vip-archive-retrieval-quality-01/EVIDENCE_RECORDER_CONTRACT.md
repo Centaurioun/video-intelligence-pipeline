@@ -8,11 +8,11 @@ The recorder is local infrastructure. Each run uses a new run ID and attempt ID 
 
 ## IN-RUN
 
-`record_event` appends JSONL records with a strict sequence, event ID, UTC timestamp and monotonic elapsed nanoseconds. Entries form a SHA-256 chain; duplicate IDs, out-of-order sequences and incomplete source PTS fields are rejected. Event fields retain stage, stdout/stderr references, timings, warning/error codes, exit state, retry links, source alias, stream index, integer PTS and rational timebase as provided. Resource figures are recorded only when explicit event values exist; otherwise POST-RUN remains `NOT_OBSERVED`.
+`record_event` appends JSONL records with a strict sequence, event ID, UTC timestamp and monotonic elapsed nanoseconds. Entries form a SHA-256 chain; duplicate IDs, out-of-order sequences and incomplete or preregistration-mismatched source PTS fields are rejected. Event fields retain stage, stdout/stderr references, timings, warning/error codes, exit state, retry links, source alias, stream index, integer PTS and rational timebase as provided. Resource figures are recorded only when explicit event values exist; otherwise POST-RUN remains `NOT_OBSERVED`.
 
 ## POST-RUN
 
-`finalize` hashes files that actually exist, reconciles expected roles against observed files, lists extra files and missing roles, and writes a receipt. Any missing/extra artifact, failed/interrupted event or altered event chain yields `INCOMPLETE`. A successful receipt never upgrades missing measurements to inferred values. The receipt records only actual artifact hashes; no expected output hash is required before execution.
+`finalize` verifies the preregistration bytes are unchanged, hashes files that actually exist, reconciles every expected file in every declared role against observed files, lists extra files and missing roles, and writes a receipt. Any missing/extra artifact, failed/interrupted event or altered event chain yields `INCOMPLETE`. A successful receipt never upgrades missing measurements to inferred values. The receipt records only actual artifact hashes; no expected output hash is required before execution.
 
 ## Publication states
 
@@ -21,3 +21,5 @@ The recorder is local infrastructure. Each run uses a new run ID and attempt ID 
 ## Worktree provenance
 
 All test and tool invocations use `/Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python`. The recorder compares `sys.executable` to that canonical environment while independently checking `git rev-parse HEAD`, dirty state and module origins against the declared target worktree. A module imported from another checkout fails closed.
+
+Split manifests use random opaque item, component and relation IDs. The partition remains seed-deterministic; identifiers change per materialization. Relationship proof edges in the manifest allow a validator to check that every included relation component remains within one split. The separate source/query crosswalk is returned only by the local builder helper and must remain in `LOCAL_FULL_EVIDENCE`.

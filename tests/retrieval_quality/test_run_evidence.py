@@ -6,6 +6,7 @@ import sys
 
 import pytest
 
+import experiments.retrieval_quality.metrics_v2  # noqa: F401
 from experiments.retrieval_quality.run_evidence import RunEvidenceRecorder, publication_transition
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -110,3 +111,48 @@ def test_post_run_detects_event_log_tampering(tmp_path):
     receipt = recorder.finalize({"result": [], "missing": []})
     assert receipt["status"] == "INCOMPLETE"
     assert "EVENT_LOG_INTEGRITY_FAILURE" in receipt["incomplete_reasons"]
+
+
+def test_source_pts_event_must_match_preregistered_stream_and_timebase(tmp_path):
+    run_root, data = prereg(tmp_path)
+    recorder = RunEvidenceRecorder(); recorder.prepare(run_root, data)
+    with pytest.raises(ValueError, match="does not match preregistered"):
+        recorder.record_event({"event_id": "wrong-stream", "source_alias": "fixture-A", "stream_index": 2, "pts": 3, "timebase": {"num": 1, "den": 30}})
+
+
+def test_post_run_binds_receipt_to_preregistration_bytes(tmp_path):
+    run_root, data = prereg(tmp_path)
+    recorder = RunEvidenceRecorder(); recorder.prepare(run_root, data)
+    prereg_file = run_root / "preregistration.json"
+    prereg_file.write_text(prereg_file.read_text().replace("synthetic-source", "changed-source"))
+    receipt = recorder.finalize({"result": [], "missing": []})
+    assert receipt["status"] == "INCOMPLETE"
+    assert receipt["preregistration_valid"] is False
+    assert "PREREGISTRATION_INTEGRITY_FAILURE" in receipt["incomplete_reasons"]
+
+
+def test_post_run_requires_every_file_in_a_multi_file_role(tmp_path):
+    run_root, data = prereg(tmp_path)
+    recorder = RunEvidenceRecorder(); recorder.prepare(run_root, data)
+    (run_root / "one.bin").write_bytes(b"one")
+    receipt = recorder.finalize({"result": ["one.bin", "two.bin"], "missing": ["absent.bin"]})
+    assert receipt["status"] == "INCOMPLETE"
+    assert "result" in receipt["missing_roles"]
+
+
+def test_corrupt_event_jsonl_and_nested_control_named_file_yield_incomplete_receipt(tmp_path):
+    run_root, data = prereg(tmp_path)
+    recorder = RunEvidenceRecorder(); recorder.prepare(run_root, data)
+    events = run_root / "events.jsonl"
+    events.write_text("{bad json\n")
+    nested = run_root / "nested"; nested.mkdir(); (nested / "receipt.json").write_text("unexpected")
+    receipt = recorder.finalize({"result": [], "missing": []})
+    assert receipt["status"] == "INCOMPLETE"
+    assert "EVENT_LOG_INTEGRITY_FAILURE" in receipt["incomplete_reasons"]
+    assert any(row["path"] == "nested/receipt.json" for row in receipt["extra_files"])
+
+
+def test_empty_expected_artifact_roles_are_rejected(tmp_path):
+    run_root, data = prereg(tmp_path); data["expected_artifact_roles"] = []
+    with pytest.raises(ValueError, match="at least one"):
+        RunEvidenceRecorder().prepare(run_root, data)
