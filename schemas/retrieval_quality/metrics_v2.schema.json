@@ -11,14 +11,14 @@
       "metrics": {
         "oneOf": [
           {"type": "null"},
-          {"type": "object", "required": ["P@1", "P@5", "P@10", "first_relevant_rank", "RR", "nDCG@10", "recall"], "properties": {
+          {"type": "object", "required": ["P@1", "P@5", "P@10", "first_relevant_rank", "RR", "nDCG@10", "R@10"], "properties": {
             "P@1": {"type": ["number", "null"], "minimum": 0, "maximum": 1},
             "P@5": {"type": ["number", "null"], "minimum": 0, "maximum": 1},
             "P@10": {"type": ["number", "null"], "minimum": 0, "maximum": 1},
             "first_relevant_rank": {"type": ["integer", "null"], "minimum": 1},
             "RR": {"type": "number", "minimum": 0, "maximum": 1},
             "nDCG@10": {"type": ["number", "null"], "minimum": 0, "maximum": 1},
-            "recall": {"type": ["number", "null"], "minimum": 0, "maximum": 1}
+            "R@10": {"type": ["number", "null"], "minimum": 0, "maximum": 1}
           }, "additionalProperties": false}
         ]
       },

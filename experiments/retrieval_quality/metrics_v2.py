@@ -8,10 +8,10 @@ def evaluate_v2(queries, rankings, judgments, *, query_digest, generation_digest
     """Score one frozen query/generation pair using protocol-v2 semantics.
 
     Query rows require ``execution_status`` (``completed`` or ``missing``),
-    ``judged_pool_complete`` and optional ``has_positive``. Ranking rows require
+    ``judged_pool_complete`` and boolean ``has_positive``. Ranking rows require
     query/candidate IDs, unique contiguous positive ranks, and finite unrounded
     scores. Judgment rows require a grade in 0..3 and a boolean ``judged``.
-    Returned records disclose P@k denominators and recall availability.
+    Returned records disclose P@k denominators and Recall@10 availability.
     """
     queries = tuple(queries)
     rankings = tuple(rankings)
@@ -27,6 +27,8 @@ def evaluate_v2(queries, rankings, judgments, *, query_digest, generation_digest
             raise ValueError("execution_status must be completed or missing")
         if not isinstance(row.get("judged_pool_complete"), bool):
             raise ValueError("judged_pool_complete must be boolean")
+        if not isinstance(row.get("has_positive"), bool):
+            raise ValueError("has_positive must be boolean")
         qmap[qid] = row
 
     ranked = defaultdict(list)
@@ -87,25 +89,40 @@ def evaluate_v2(queries, rankings, judgments, *, query_digest, generation_digest
                 raise ValueError("ranked candidate is unjudged")
         complete = query["judged_pool_complete"] and all(r["judged"] for r in pool.values())
         has_judged_positive = any(r["grade"] > 0 for r in pool.values() if r["judged"])
-        if not has_judged_positive and query.get("has_positive") is False:
+        if has_judged_positive and not query["has_positive"]:
+            raise ValueError("has_positive contradicts observed positive judgment")
+        if complete and query["has_positive"] != has_judged_positive:
+            raise ValueError("has_positive contradicts complete judged pool")
+        if not query["has_positive"] and (complete or rows):
             if complete:
                 denom = {f"P@{k}": min(k, len(rows)) for k in (1, 5, 10)}
                 vals = {f"P@{k}": (0.0 if denom[f"P@{k}"] else None) for k in (1, 5, 10)}
-                vals.update({"first_relevant_rank": None, "RR": 0.0, "nDCG@10": 0.0, "recall": None})
+                vals.update({"first_relevant_rank": None, "RR": 0.0, "nDCG@10": 0.0, "R@10": None})
                 result[qid] = {"population": "no_positive", "metrics": vals, "denominators": denom,
                                "judged_pool_complete": True, "recall_status": "NOT_DEFINED_NO_POSITIVES"}
             else:
                 result[qid] = {"population": "pool_incomplete", "metrics": {"P@1": 0.0 if rows else None, "P@5": 0.0 if rows else None, "P@10": 0.0 if rows else None,
-                               "first_relevant_rank": None, "RR": 0.0, "nDCG@10": 0.0, "recall": None},
+                               "first_relevant_rank": None, "RR": 0.0, "nDCG@10": None, "R@10": None},
                                "denominators": {f"P@{k}": min(k, len(rows)) for k in (1, 5, 10)},
                                "judged_pool_complete": False, "recall_status": "NOT_COMPUTABLE_INCOMPLETE_POOL"}
             continue
+        if rows and query["has_positive"] and not has_judged_positive and not complete:
+            denom = {f"P@{k}": min(k, len(rows)) for k in (1, 5, 10)}
+            result[qid] = {"population": "pool_incomplete", "metrics": {
+                **{f"P@{k}": sum(r["candidate_id"] in pool and pool[r["candidate_id"]]["grade"] > 0 for r in rows[:k]) / denom[f"P@{k}"] for k in (1, 5, 10)},
+                "first_relevant_rank": None, "RR": 0.0, "nDCG@10": None, "R@10": None},
+                "denominators": denom, "judged_pool_complete": False,
+                "recall_status": "NOT_COMPUTABLE_INCOMPLETE_POOL"}
+            continue
         if not rows:
+            relevant_count = sum(1 for r in pool.values() if r["judged"] and r["grade"] > 0)
             result[qid] = {"population": "zero_results", "metrics": {"P@1": None, "P@5": None, "P@10": None,
-                           "first_relevant_rank": None, "RR": 0.0, "nDCG@10": None, "recall": None},
+                           "first_relevant_rank": None, "RR": 0.0,
+                           "nDCG@10": 0.0 if complete and relevant_count else (None if not complete else 0.0),
+                           "R@10": 0.0 if complete and relevant_count else None},
                            "denominators": {"P@1": 0, "P@5": 0, "P@10": 0},
                            "judged_pool_complete": complete,
-                           "recall_status": "NOT_COMPUTABLE_NO_RESULTS"}
+                           "recall_status": "MEASURED" if complete and relevant_count else ("NOT_DEFINED_NO_POSITIVES" if complete else "NOT_COMPUTABLE_INCOMPLETE_POOL")}
             continue
         if not pool:
             raise ValueError("completed results require explicit candidate judgments")
@@ -118,12 +135,16 @@ def evaluate_v2(queries, rankings, judgments, *, query_digest, generation_digest
         first = next((i for i, r in enumerate(rows, 1) if r["candidate_id"] in relevant), None)
         metrics["first_relevant_rank"] = first
         metrics["RR"] = 0.0 if first is None else 1.0 / first
-        dcg = sum((1.0 if r["candidate_id"] in relevant else 0.0) / math.log2(i + 1)
-                  for i, r in enumerate(rows[:10], 1))
-        ideal_count = min(10, len(relevant))
-        idcg = sum(1.0 / math.log2(i + 1) for i in range(1, ideal_count + 1))
-        metrics["nDCG@10"] = dcg / idcg if idcg else 0.0
-        metrics["recall"] = (sum(r["candidate_id"] in relevant for r in rows) / len(relevant)) if complete else None
+        if complete:
+            dcg = sum((1.0 if r["candidate_id"] in relevant else 0.0) / math.log2(i + 1)
+                      for i, r in enumerate(rows[:10], 1))
+            ideal_count = min(10, len(relevant))
+            idcg = sum(1.0 / math.log2(i + 1) for i in range(1, ideal_count + 1))
+            metrics["nDCG@10"] = dcg / idcg if idcg else 0.0
+            metrics["R@10"] = sum(r["candidate_id"] in relevant for r in rows[:10]) / len(relevant)
+        else:
+            metrics["nDCG@10"] = None
+            metrics["R@10"] = None
         result[qid] = {"population": "positive", "metrics": metrics,
                        "denominators": denominators, "judged_pool_complete": complete,
                        "recall_status": "MEASURED" if complete else "NOT_COMPUTABLE_INCOMPLETE_POOL"}
