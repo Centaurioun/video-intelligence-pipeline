@@ -24,7 +24,8 @@ def test_underfilled_top_k_uses_returned_denominator():
     assert result["denominators"]["P@5"] == result["denominators"]["P@10"] == 2
     assert result["denominators"]["R@10"] == 2
     assert result["denominators"]["nDCG@10"] > 0
-    # The legacy fixed-k counterfactual would be 2/5=0.4 and 2/10=0.2.
+    assert sum(row["candidate_id"] in {"a", "b"} for row in rankings) / 5 == pytest.approx(0.4)
+    assert sum(row["candidate_id"] in {"a", "b"} for row in rankings) / 10 == pytest.approx(0.2)
 
 
 def test_exact_k_denominator_and_successful_empty_are_explicit():
