@@ -768,6 +768,7 @@ def test_index_rows_bind_source_stream_pts_and_timebase(index_root: Path, tmp_pa
     ).fetchone()[0]
     conn.close()
     assert result.disposition == "INDEXED"
+    assert result.source_sha256 == sha256_file(video)
     assert generation_id == spec.generation_id
     assert [tuple(row) for row in rows] == [
         (result.row_start + offset, result.source_sha256, stream.stream_index,
