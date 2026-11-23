@@ -7,7 +7,11 @@ import sys
 import pytest
 
 import experiments.retrieval_quality.metrics_v2  # noqa: F401
-from experiments.retrieval_quality.run_evidence import RunEvidenceRecorder, publication_transition
+from experiments.retrieval_quality.run_evidence import (
+    PublicationEvidence,
+    RunEvidenceRecorder,
+    publication_transition,
+)
 
 ROOT = Path(__file__).resolve().parents[2]
 PYTHON = Path("/Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python")
@@ -70,12 +74,20 @@ def test_in_run_is_append_only_and_post_run_hashes_actual_outputs(tmp_path):
 
 
 def test_publication_requires_review_push_and_exact_api_readback():
-    assert publication_transition("LOCAL_ONLY", allowlist_reviewed=True, allowlist_review_digest="a" * 64) == "READY_FOR_REVIEW"
-    assert publication_transition("READY_FOR_REVIEW", pushed=True, signed_commit_sha="sha", signature_verified=True) == "BLOCKED"
-    assert publication_transition("READY_FOR_REVIEW", pushed=True, signed_commit_sha="a" * 40, signature_verified=True, readback_commit_sha="a" * 40, readback_files_match=True) == "PUBLISHED"
-    assert publication_transition("READY_FOR_REVIEW", pushed=True, signed_commit_sha="a" * 40, signature_verified=True, readback_commit_sha="b" * 40, readback_files_match=True) == "BLOCKED"
+    reviewed = PublicationEvidence(allowlist_reviewed=True, allowlist_review_digest="a" * 64)
+    invalid_push = PublicationEvidence(pushed=True, signed_commit_sha="sha", signature_verified=True)
+    verified_push = PublicationEvidence(pushed=True, signed_commit_sha="a" * 40,
+                                       signature_verified=True, readback_commit_sha="a" * 40,
+                                       readback_files_match=True)
+    mismatched_readback = PublicationEvidence(pushed=True, signed_commit_sha="a" * 40,
+                                              signature_verified=True, readback_commit_sha="b" * 40,
+                                              readback_files_match=True)
+    assert publication_transition("LOCAL_ONLY", reviewed) == "READY_FOR_REVIEW"
+    assert publication_transition("READY_FOR_REVIEW", invalid_push) == "BLOCKED"
+    assert publication_transition("READY_FOR_REVIEW", verified_push) == "PUBLISHED"
+    assert publication_transition("READY_FOR_REVIEW", mismatched_readback) == "BLOCKED"
     with pytest.raises(ValueError):
-        publication_transition("PUBLISHED", pushed=True, signed_commit_sha="a" * 40, signature_verified=True, readback_commit_sha="a" * 40, readback_files_match=True)
+        publication_transition("PUBLISHED", verified_push)
 
 
 def test_pre_run_rejects_missing_identity_wrong_interpreter_and_unresolved_import(tmp_path):

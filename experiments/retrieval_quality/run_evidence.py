@@ -6,6 +6,7 @@ state transition and requires external signed-push/readback evidence.
 """
 from __future__ import annotations
 
+from dataclasses import dataclass
 from datetime import datetime, timezone
 import hashlib
 import importlib.util
@@ -209,26 +210,34 @@ def _validate_source_provenance(sources):
         raise ValueError("source_provenance must be an array")
     aliases = set()
     for source in sources:
-        required = {"source_alias", "source_revision", "source_sha256", "stream_index", "timebase"}
-        if not isinstance(source, Mapping) or not required <= set(source):
-            raise ValueError("source provenance identity is incomplete")
-        if not all(isinstance(source[key], str) and source[key] for key in ("source_alias", "source_revision")):
-            raise ValueError("source provenance aliases/revisions must be non-empty")
-        if source["source_alias"] in aliases:
+        alias = _validate_source_row(source)
+        if alias in aliases:
             raise ValueError("source aliases must be unique")
-        aliases.add(source["source_alias"])
-        digest = source["source_sha256"]
-        if not isinstance(digest, str) or len(digest) != 64 or any(c not in "0123456789abcdef" for c in digest):
-            raise ValueError("source provenance SHA-256 is invalid")
-        stream = source["stream_index"]
-        if not isinstance(stream, int) or isinstance(stream, bool) or stream < 0:
-            raise ValueError("source stream index must be non-negative")
-        timebase = source["timebase"]
-        if not isinstance(timebase, Mapping) or set(timebase) != {"num", "den"} or any(
-            not isinstance(timebase[key], int) or isinstance(timebase[key], bool) or timebase[key] <= 0
-            for key in ("num", "den")
-        ):
-            raise ValueError("source timebase must be a positive rational")
+        aliases.add(alias)
+
+
+def _validate_source_row(source):
+    required = {"source_alias", "source_revision", "source_sha256", "stream_index", "timebase"}
+    if not isinstance(source, Mapping) or not required <= set(source):
+        raise ValueError("source provenance identity is incomplete")
+    alias = source["source_alias"]
+    revision = source["source_revision"]
+    if not isinstance(alias, str) or not alias or not isinstance(revision, str) or not revision:
+        raise ValueError("source provenance aliases/revisions must be non-empty")
+    _require_digest(source["source_sha256"], "source provenance SHA-256")
+    stream = source["stream_index"]
+    if not isinstance(stream, int) or isinstance(stream, bool) or stream < 0:
+        raise ValueError("source stream index must be non-negative")
+    _validate_timebase(source["timebase"], "source timebase must be a positive rational")
+    return alias
+
+
+def _validate_timebase(timebase, message):
+    if not isinstance(timebase, Mapping) or set(timebase) != {"num", "den"}:
+        raise ValueError(message)
+    if any(not isinstance(timebase[key], int) or isinstance(timebase[key], bool) or timebase[key] <= 0
+           for key in ("num", "den")):
+        raise ValueError(message)
 
 
 def _require_digest(value, description):
@@ -330,20 +339,23 @@ def _validate_event_provenance(record, preregistration):
         return
     if not provenance_keys <= set(record):
         raise ValueError("source PTS provenance requires alias, stream, PTS, and rational timebase")
-    if not isinstance(record["source_alias"], str) or not record["source_alias"]:
-        raise ValueError("source alias must be non-empty")
-    if not isinstance(record["stream_index"], int) or isinstance(record["stream_index"], bool) or record["stream_index"] < 0:
-        raise ValueError("source stream index must be non-negative")
-    if not isinstance(record["pts"], int) or isinstance(record["pts"], bool):
-        raise ValueError("source PTS must be an integer")
+    _validate_event_source_fields(record)
     tb = record["timebase"]
-    valid_timebase = isinstance(tb, Mapping) and set(tb) == {"num", "den"}
-    if not valid_timebase or any(not isinstance(tb[key], int) or isinstance(tb[key], bool) or tb[key] <= 0 for key in ("num", "den")):
-        raise ValueError("source PTS timebase must be a positive rational")
     source = next((item for item in preregistration["source_provenance"]
                    if item["source_alias"] == record["source_alias"]), None)
     if source is None or source["stream_index"] != record["stream_index"] or dict(source["timebase"]) != dict(tb):
         raise ValueError("source PTS event does not match preregistered source stream/timebase")
+
+
+def _validate_event_source_fields(record):
+    if not isinstance(record["source_alias"], str) or not record["source_alias"]:
+        raise ValueError("source alias must be non-empty")
+    stream = record["stream_index"]
+    if not isinstance(stream, int) or isinstance(stream, bool) or stream < 0:
+        raise ValueError("source stream index must be non-negative")
+    if not isinstance(record["pts"], int) or isinstance(record["pts"], bool):
+        raise ValueError("source PTS must be an integer")
+    _validate_timebase(record["timebase"], "source PTS timebase must be a positive rational")
 
 
 def _validated_event(event, preregistration, event_ids):
@@ -472,9 +484,37 @@ class RunEvidenceRecorder:
         return receipt
 
 
-def publication_transition(current, *, allowlist_reviewed=False, allowlist_review_digest=None,
-                           pushed=False, signed_commit_sha=None, signature_verified=False,
-                           readback_commit_sha=None, readback_files_match=False):
+@dataclass(frozen=True)
+class PublicationEvidence:
+    allowlist_reviewed: bool = False
+    allowlist_review_digest: str | None = None
+    pushed: bool = False
+    signed_commit_sha: str | None = None
+    signature_verified: bool = False
+    readback_commit_sha: str | None = None
+    readback_files_match: bool = False
+
+
+def _sha256_digest(value):
+    return isinstance(value, str) and len(value) == 64 and all(char in "0123456789abcdef" for char in value)
+
+
+def _git_commit_sha(value):
+    return isinstance(value, str) and len(value) == 40 and all(char in "0123456789abcdef" for char in value)
+
+
+def _review_ready(evidence):
+    return evidence.allowlist_reviewed and _sha256_digest(evidence.allowlist_review_digest)
+
+
+def _publication_proof_complete(evidence):
+    valid_commits = _git_commit_sha(evidence.signed_commit_sha) and _git_commit_sha(evidence.readback_commit_sha)
+    return (evidence.pushed and evidence.signature_verified and valid_commits
+            and evidence.readback_files_match
+            and evidence.signed_commit_sha == evidence.readback_commit_sha)
+
+
+def publication_transition(current, evidence=PublicationEvidence()):
     """Validate publication states from explicit auditable evidence fields."""
     transitions = {"LOCAL_ONLY", "READY_FOR_REVIEW", "PUBLISHED", "BLOCKED"}
     if current not in transitions:
@@ -484,16 +524,7 @@ def publication_transition(current, *, allowlist_reviewed=False, allowlist_revie
     if current == "BLOCKED":
         return "BLOCKED"
     if current == "LOCAL_ONLY":
-        if allowlist_reviewed and isinstance(allowlist_review_digest, str) and len(allowlist_review_digest) == 64 and all(c in "0123456789abcdef" for c in allowlist_review_digest):
-            return "READY_FOR_REVIEW"
-        return "LOCAL_ONLY"
-    if current == "READY_FOR_REVIEW":
-        if not pushed and signed_commit_sha is None and readback_commit_sha is None:
-            return "READY_FOR_REVIEW"
-        sha_ok = lambda value: isinstance(value, str) and len(value) == 40 and all(c in "0123456789abcdef" for c in value)
-        if not pushed or not signature_verified or not sha_ok(signed_commit_sha) or not sha_ok(readback_commit_sha) or not readback_files_match:
-            return "BLOCKED"
-        if signed_commit_sha != readback_commit_sha:
-            return "BLOCKED"
-        return "PUBLISHED"
-    raise ValueError("invalid publication transition")
+        return "READY_FOR_REVIEW" if _review_ready(evidence) else "LOCAL_ONLY"
+    if not evidence.pushed and evidence.signed_commit_sha is None and evidence.readback_commit_sha is None:
+        return "READY_FOR_REVIEW"
+    return "PUBLISHED" if _publication_proof_complete(evidence) else "BLOCKED"

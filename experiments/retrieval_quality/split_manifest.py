@@ -198,13 +198,21 @@ def _valid_opaque_id(value):
 
 def _validated_assignment(row, section):
     fields = {"group_id", "item_id", "split"}
-    if not isinstance(row, Mapping) or set(row) != fields:
-        raise ValueError(f"invalid {section} assignment")
-    if row["split"] not in _SPLITS:
-        raise ValueError(f"invalid {section} assignment")
+    _require_assignment_fields(row, fields, section)
+    _require_valid_split(row["split"], section)
     if not _valid_opaque_id(row["item_id"]) or not _valid_opaque_id(row["group_id"]):
         raise ValueError(f"invalid opaque {section} ID")
     return row["item_id"], row["group_id"], row["split"]
+
+
+def _require_assignment_fields(row, fields, section):
+    if not isinstance(row, Mapping) or set(row) != fields:
+        raise ValueError(f"invalid {section} assignment")
+
+
+def _require_valid_split(value, section):
+    if value not in _SPLITS:
+        raise ValueError(f"invalid {section} assignment")
 
 
 def _assignment_state(assignments, section):
@@ -263,14 +271,22 @@ def _component_groups(state):
 def _validate_component_assignments(state):
     seen_group_ids = set()
     for members in _component_groups(state):
-        groups = {state.group_by_item[item] for item in members}
-        splits = {state.split_by_item[item] for item in members}
-        if len(groups) != 1 or len(splits) != 1:
-            raise ValueError(f"leakage across {state.section} relationship component")
-        group_id = next(iter(groups))
-        if group_id in seen_group_ids:
-            raise ValueError(f"distinct {state.section} components share group ID")
-        seen_group_ids.add(group_id)
+        group_id = _component_group_id(members, state)
+        _require_unique_component_group(group_id, seen_group_ids, state.section)
+
+
+def _component_group_id(members, state):
+    groups = {state.group_by_item[item] for item in members}
+    splits = {state.split_by_item[item] for item in members}
+    if len(groups) != 1 or len(splits) != 1:
+        raise ValueError(f"leakage across {state.section} relationship component")
+    return next(iter(groups))
+
+
+def _require_unique_component_group(group_id, seen, section):
+    if group_id in seen:
+        raise ValueError(f"distinct {section} components share group ID")
+    seen.add(group_id)
 
 
 def _validate_section(assignments, relationships, section):
@@ -281,11 +297,23 @@ def _validate_section(assignments, relationships, section):
 
 
 def _validate_manifest_header(record):
+    _validate_schema_name(record)
+    _validate_seed(record)
+    _validate_manifest_digest(record)
+
+
+def _validate_schema_name(record):
     if not isinstance(record, Mapping) or record.get("schema") != _SCHEMA:
         raise ValueError("split manifest schema mismatch")
+
+
+def _validate_seed(record):
     seed = record.get("seed")
     if not isinstance(seed, int) or isinstance(seed, bool):
         raise ValueError("split seed must be an integer")
+
+
+def _validate_manifest_digest(record):
     expected_digest = _digest({key: value for key, value in record.items() if key != "digest"})
     if record.get("digest") != expected_digest:
         raise ValueError("split manifest digest mismatch")
