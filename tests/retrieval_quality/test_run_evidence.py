@@ -156,3 +156,17 @@ def test_empty_expected_artifact_roles_are_rejected(tmp_path):
     run_root, data = prereg(tmp_path); data["expected_artifact_roles"] = []
     with pytest.raises(ValueError, match="at least one"):
         RunEvidenceRecorder().prepare(run_root, data)
+
+
+def test_finalized_receipt_and_events_cannot_be_rewritten(tmp_path):
+    run_root, data = prereg(tmp_path)
+    recorder = RunEvidenceRecorder(); recorder.prepare(run_root, data)
+    recorder.record_event({"event_id": "e1", "stage_id": "synthetic", "status": "completed"})
+    receipt = recorder.finalize({"result": ["absent"], "missing": ["absent"]})
+    receipt_path = run_root / "receipt.json"; before = receipt_path.read_bytes()
+    with pytest.raises(ValueError, match="finalized"):
+        recorder.record_event({"event_id": "e2", "stage_id": "synthetic", "status": "late"})
+    with pytest.raises(ValueError, match="already finalized"):
+        recorder.finalize({"result": [], "missing": []})
+    assert receipt_path.read_bytes() == before
+    assert json.loads(receipt_path.read_bytes()) == receipt

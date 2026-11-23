@@ -26,11 +26,22 @@ def _canonical(value: Any) -> bytes:
 
 
 def _write_atomic(path: Path, data: bytes) -> None:
+    """Create immutable control file bytes atomically; refuse replacement."""
     path.parent.mkdir(parents=True, exist_ok=True)
     temp = path.with_name(path.name + ".tmp")
-    with temp.open("xb") as f:
-        f.write(data); f.flush(); os.fsync(f.fileno())
-    os.replace(temp, path)
+    try:
+        with temp.open("xb") as f:
+            f.write(data); f.flush(); os.fsync(f.fileno())
+        os.link(temp, path)
+        temp.unlink()
+        dir_fd = os.open(path.parent, os.O_RDONLY)
+        try:
+            os.fsync(dir_fd)
+        finally:
+            os.close(dir_fd)
+    finally:
+        if temp.exists():
+            temp.unlink()
 
 
 def _git(checkout: Path, *args: str) -> str:
@@ -85,8 +96,11 @@ class RunEvidenceRecorder:
         self._event_ids: set[str] = set()
         self._prepared_ns: int | None = None
         self._preregistration_sha256: str | None = None
+        self._finalized = False
 
     def prepare(self, run_root, preregistration):
+        if self.run_root is not None:
+            raise ValueError("recorder instance is already bound to a run")
         required = {"schema_version", "run_id", "attempt_id", "source_identity", "source_provenance", "model_identity", "environment", "config_digest", "permissions", "scope", "expected_artifact_roles", "safe_output_root", "expected_checkout", "expected_git_sha", "expected_git_dirty", "expected_python", "import_modules"}
         if not isinstance(preregistration, Mapping) or not required <= set(preregistration):
             raise ValueError("preregistration identity/scope fields are incomplete")
@@ -196,6 +210,8 @@ class RunEvidenceRecorder:
         return prepared
 
     def record_event(self, event):
+        if self._finalized:
+            raise ValueError("run is finalized; events are immutable")
         if self.run_root is None:
             raise ValueError("PRE-RUN prepare is required")
         if not isinstance(event, Mapping) or not isinstance(event.get("event_id"), str) or not event["event_id"]:
@@ -236,6 +252,8 @@ class RunEvidenceRecorder:
         return record
 
     def finalize(self, expected_roles=None):
+        if self._finalized:
+            raise ValueError("run is already finalized")
         if self.run_root is None or self.preregistration is None:
             raise ValueError("PRE-RUN prepare is required")
         roles = expected_roles or {role: [] for role in self.preregistration["expected_artifact_roles"]}
@@ -289,6 +307,7 @@ class RunEvidenceRecorder:
                    "incomplete_reasons": reasons, "event_count": chained_count,
                    "resource_metrics_status": "MEASURED" if any(any(k in e for k in ("peak_memory_bytes", "disk_peak_bytes", "throughput")) for e in events) else "NOT_OBSERVED"}
         _write_atomic(self.run_root / "receipt.json", _canonical(receipt) + b"\n")
+        self._finalized = True
         return receipt
 
 
