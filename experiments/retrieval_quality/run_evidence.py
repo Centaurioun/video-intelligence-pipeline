@@ -100,31 +100,7 @@ def _execution_state(events):
     """Return auditable completion state and reasons from stage lifecycle events."""
     if not events:
         return "INCOMPLETE", ["NO_EXECUTION_EVENTS"], []
-    started, terminal, failed = set(), {}, []
-    reasons = []
-    for event in events:
-        stage = event.get("stage_id")
-        status = event.get("status")
-        if not isinstance(stage, str) or not stage:
-            reasons.append("EVENT_STAGE_ID_MISSING")
-            continue
-        if status == "started":
-            if stage in started:
-                reasons.append("DUPLICATE_STAGE_START")
-            started.add(stage)
-        elif status in {"completed", "failed", "interrupted"}:
-            if stage not in started:
-                reasons.append("TERMINAL_WITHOUT_START")
-            if stage in terminal:
-                reasons.append("MULTIPLE_STAGE_TERMINALS")
-            terminal[stage] = status
-            if status in {"failed", "interrupted"}:
-                failed.append(event.get("event_id"))
-        elif status != "warning":
-            reasons.append("UNKNOWN_EVENT_STATUS")
-        exit_code = event.get("exit_code")
-        if isinstance(exit_code, int) and not isinstance(exit_code, bool) and exit_code != 0:
-            failed.append(event.get("event_id"))
+    started, terminal, failed, reasons = _stage_lifecycle(events)
     if not started:
         reasons.append("NO_STARTED_STAGE")
     if started - terminal.keys():
@@ -134,25 +110,74 @@ def _execution_state(events):
     return ("COMPLETE" if not reasons else "INCOMPLETE"), list(dict.fromkeys(reasons)), failed
 
 
+def _stage_lifecycle(events):
+    started, terminal, failed, reasons = set(), {}, [], []
+    for event in events:
+        _apply_stage_event(event, started, terminal, failed, reasons)
+    return started, terminal, failed, reasons
+
+
+def _apply_stage_event(event, started, terminal, failed, reasons):
+    stage, status = event.get("stage_id"), event.get("status")
+    if not isinstance(stage, str) or not stage:
+        reasons.append("EVENT_STAGE_ID_MISSING")
+        return
+    if status == "started":
+        _record_stage_start(stage, started, reasons)
+    elif status in {"completed", "failed", "interrupted"}:
+        _record_stage_terminal(event, stage, status, started, terminal, failed, reasons)
+    elif status != "warning":
+        reasons.append("UNKNOWN_EVENT_STATUS")
+    if _failed_exit(event.get("exit_code")):
+        failed.append(event.get("event_id"))
+
+
+def _record_stage_start(stage, started, reasons):
+    if stage in started:
+        reasons.append("DUPLICATE_STAGE_START")
+    started.add(stage)
+
+
+def _record_stage_terminal(event, stage, status, started, terminal, failed, reasons):
+    if stage not in started:
+        reasons.append("TERMINAL_WITHOUT_START")
+    if stage in terminal:
+        reasons.append("MULTIPLE_STAGE_TERMINALS")
+    terminal[stage] = status
+    if status in {"failed", "interrupted"}:
+        failed.append(event.get("event_id"))
+
+
+def _failed_exit(value):
+    return isinstance(value, int) and not isinstance(value, bool) and value != 0
+
+
 def _role_artifacts(run_root: Path, roles):
     artifacts, missing, known = [], [], set()
     for role, declaration in roles.items():
-        paths = [declaration] if isinstance(declaration, str) else list(declaration)
-        observed = []
-        for relative in paths:
-            rel = Path(relative)
-            if rel.is_absolute() or ".." in rel.parts:
-                raise ValueError("artifact path escapes run root")
-            path = run_root / rel
-            if path.is_file() and _contained(path, run_root):
-                record = {"role": role, "path": rel.as_posix(), "size_bytes": path.stat().st_size,
-                          "sha256": _file_digest(path)}
-                artifacts.append(record)
-                observed.append(record)
-                known.add(rel.as_posix())
-        if not paths or len(observed) != len(paths):
+        paths = _declared_role_paths(declaration)
+        records = [_existing_artifact(run_root, role, relative) for relative in paths]
+        found = [record for record in records if record is not None]
+        artifacts.extend(found)
+        known.update(record["path"] for record in found)
+        if not paths or len(found) != len(paths):
             missing.append(role)
     return artifacts, missing, known
+
+
+def _declared_role_paths(declaration):
+    return [declaration] if isinstance(declaration, str) else list(declaration)
+
+
+def _existing_artifact(run_root, role, relative):
+    rel = Path(relative)
+    if rel.is_absolute() or ".." in rel.parts:
+        raise ValueError("artifact path escapes run root")
+    path = run_root / rel
+    if not path.is_file() or not _contained(path, run_root):
+        return None
+    return {"role": role, "path": rel.as_posix(), "size_bytes": path.stat().st_size,
+            "sha256": _file_digest(path)}
 
 
 def _extra_artifacts(run_root: Path, known):
@@ -299,6 +324,47 @@ def _verify_runtime_identity(data):
     return checkout, dirty, python, origins
 
 
+def _validate_event_provenance(record, preregistration):
+    provenance_keys = {"source_alias", "stream_index", "pts", "timebase"}
+    if not provenance_keys.intersection(record):
+        return
+    if not provenance_keys <= set(record):
+        raise ValueError("source PTS provenance requires alias, stream, PTS, and rational timebase")
+    if not isinstance(record["source_alias"], str) or not record["source_alias"]:
+        raise ValueError("source alias must be non-empty")
+    if not isinstance(record["stream_index"], int) or isinstance(record["stream_index"], bool) or record["stream_index"] < 0:
+        raise ValueError("source stream index must be non-negative")
+    if not isinstance(record["pts"], int) or isinstance(record["pts"], bool):
+        raise ValueError("source PTS must be an integer")
+    tb = record["timebase"]
+    valid_timebase = isinstance(tb, Mapping) and set(tb) == {"num", "den"}
+    if not valid_timebase or any(not isinstance(tb[key], int) or isinstance(tb[key], bool) or tb[key] <= 0 for key in ("num", "den")):
+        raise ValueError("source PTS timebase must be a positive rational")
+    source = next((item for item in preregistration["source_provenance"]
+                   if item["source_alias"] == record["source_alias"]), None)
+    if source is None or source["stream_index"] != record["stream_index"] or dict(source["timebase"]) != dict(tb):
+        raise ValueError("source PTS event does not match preregistered source stream/timebase")
+
+
+def _validated_event(event, preregistration, event_ids):
+    if not isinstance(event, Mapping) or not isinstance(event.get("event_id"), str) or not event["event_id"]:
+        raise ValueError("event_id is required")
+    if event["event_id"] in event_ids:
+        raise ValueError("duplicate event_id")
+    record = dict(event)
+    if {"event_sha256", "previous_event_sha256"}.intersection(record):
+        raise ValueError("reserved event field is recorder-controlled")
+    _validate_event_provenance(record, preregistration)
+    return record
+
+
+def _append_event(path, record):
+    with path.open("ab") as handle:
+        handle.write(_canonical(record) + b"\n")
+        handle.flush()
+        os.fsync(handle.fileno())
+
+
 class RunEvidenceRecorder:
     def __init__(self):
         self.run_root: Path | None = None
@@ -348,29 +414,7 @@ class RunEvidenceRecorder:
             raise ValueError("run is finalized; events are immutable")
         if self.run_root is None:
             raise ValueError("PRE-RUN prepare is required")
-        if not isinstance(event, Mapping) or not isinstance(event.get("event_id"), str) or not event["event_id"]:
-            raise ValueError("event_id is required")
-        if event["event_id"] in self._event_ids:
-            raise ValueError("duplicate event_id")
-        record = dict(event)
-        if {"event_sha256", "previous_event_sha256"}.intersection(record):
-            raise ValueError("reserved event field is recorder-controlled")
-        provenance_keys = {"source_alias", "stream_index", "pts", "timebase"}
-        if provenance_keys.intersection(record):
-            if not provenance_keys <= set(record):
-                raise ValueError("source PTS provenance requires alias, stream, PTS, and rational timebase")
-            if not isinstance(record["source_alias"], str) or not record["source_alias"]:
-                raise ValueError("source alias must be non-empty")
-            if not isinstance(record["stream_index"], int) or isinstance(record["stream_index"], bool) or record["stream_index"] < 0:
-                raise ValueError("source stream index must be non-negative")
-            if not isinstance(record["pts"], int) or isinstance(record["pts"], bool):
-                raise ValueError("source PTS must be an integer")
-            tb = record["timebase"]
-            if not isinstance(tb, Mapping) or set(tb) != {"num", "den"} or any(not isinstance(tb[k], int) or isinstance(tb[k], bool) or tb[k] <= 0 for k in ("num", "den")):
-                raise ValueError("source PTS timebase must be a positive rational")
-            match = next((s for s in self.preregistration["source_provenance"] if s["source_alias"] == record["source_alias"]), None)
-            if match is None or match["stream_index"] != record["stream_index"] or dict(match["timebase"]) != dict(tb):
-                raise ValueError("source PTS event does not match preregistered source stream/timebase")
+        record = _validated_event(event, self.preregistration, self._event_ids)
         expected_sequence = len(self._event_ids) + 1
         if "sequence" in record and record["sequence"] != expected_sequence:
             raise ValueError("event sequence must be strictly append-only")
@@ -382,8 +426,7 @@ class RunEvidenceRecorder:
             raise ValueError("event log integrity/append-only check failed")
         record["previous_event_sha256"] = previous
         record["event_sha256"] = hashlib.sha256(_canonical(record)).hexdigest()
-        with (self.run_root / "events.jsonl").open("ab") as f:
-            f.write(_canonical(record) + b"\n"); f.flush(); os.fsync(f.fileno())
+        _append_event(self.run_root / "events.jsonl", record)
         self._event_ids.add(record["event_id"])
         return record
 

@@ -26,17 +26,32 @@ def _opaque() -> str:
 
 
 def _validate_group_row(row, kind, seen):
+    item = _group_item_id(row, kind)
+    _require_new_item(item, seen, kind)
+    relations = _group_relation_ids(row, kind)
+    return {"item_id": item, "relation_ids": sorted(set(relations))}
+
+
+def _group_item_id(row, kind):
     if not isinstance(row, Mapping) or not row.get("item_id") or not row.get("relation_ids"):
         raise ValueError(f"{kind} relationship evidence is incomplete")
     if row.get("relationships_complete") is not True:
         raise ValueError(f"unresolved {kind} relationship evidence")
-    item = str(row["item_id"])
+    return str(row["item_id"])
+
+
+def _require_new_item(item, seen, kind):
     if item in seen:
         raise ValueError(f"duplicate {kind} item_id")
+
+
+def _group_relation_ids(row, kind):
     relations = row["relation_ids"]
-    if not isinstance(relations, list) or any(not isinstance(value, str) or not value for value in relations):
+    if not isinstance(relations, list):
         raise ValueError(f"invalid {kind} relation_ids")
-    return {"item_id": item, "relation_ids": sorted(set(relations))}
+    if any(not isinstance(value, str) or not value for value in relations):
+        raise ValueError(f"invalid {kind} relation_ids")
+    return relations
 
 
 def _validate_group_rows(rows: Sequence[Mapping[str, Any]], kind: str) -> list[dict[str, Any]]:
@@ -183,7 +198,9 @@ def _valid_opaque_id(value):
 
 def _validated_assignment(row, section):
     fields = {"group_id", "item_id", "split"}
-    if not isinstance(row, Mapping) or set(row) != fields or row["split"] not in _SPLITS:
+    if not isinstance(row, Mapping) or set(row) != fields:
+        raise ValueError(f"invalid {section} assignment")
+    if row["split"] not in _SPLITS:
         raise ValueError(f"invalid {section} assignment")
     if not _valid_opaque_id(row["item_id"]) or not _valid_opaque_id(row["group_id"]):
         raise ValueError(f"invalid opaque {section} ID")
@@ -207,16 +224,24 @@ def _assignment_state(assignments, section):
 
 def _relationship_members(edge, state):
     expected_fields = {"relation_id", "member_item_ids"}
-    if not isinstance(edge, Mapping) or set(edge) != expected_fields:
-        raise ValueError(f"invalid {state.section} relationship proof")
+    _validate_relationship_edge_fields(edge, expected_fields, state.section)
     relation_id, members = edge["relation_id"], edge["member_item_ids"]
     if not _valid_opaque_id(relation_id):
         raise ValueError(f"invalid opaque {state.section} relationship ID")
-    if not isinstance(members, list) or not members or any(value not in state.item_ids for value in members):
-        raise ValueError(f"invalid {state.section} relationship members")
-    if len(set(members)) != len(members):
-        raise ValueError(f"invalid {state.section} relationship members")
+    _validate_relationship_member_ids(members, state)
     return members
+
+
+def _validate_relationship_edge_fields(edge, expected, section):
+    if not isinstance(edge, Mapping) or set(edge) != expected:
+        raise ValueError(f"invalid {section} relationship proof")
+
+
+def _validate_relationship_member_ids(members, state):
+    if not isinstance(members, list) or not members:
+        raise ValueError(f"invalid {state.section} relationship members")
+    if any(value not in state.item_ids for value in members) or len(set(members)) != len(members):
+        raise ValueError(f"invalid {state.section} relationship members")
 
 
 def _join_relationship_members(relationships, state):

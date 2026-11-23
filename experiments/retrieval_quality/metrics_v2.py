@@ -36,19 +36,24 @@ def _validate_digest(value, name):
 def _query_map(queries):
     query_map = {}
     for row in queries:
-        query_id = row.get("query_id")
-        if not isinstance(query_id, str) or not query_id:
-            raise ValueError("query_id must be non-empty")
+        query_id = _validate_query_row(row)
         if query_id in query_map:
             raise ValueError("duplicate query_id")
-        if row.get("execution_status") not in {"completed", "missing"}:
-            raise ValueError("execution_status must be completed or missing")
-        if not isinstance(row.get("judged_pool_complete"), bool):
-            raise ValueError("judged_pool_complete must be boolean")
-        if not isinstance(row.get("has_positive"), bool):
-            raise ValueError("has_positive must be boolean")
         query_map[query_id] = row
     return query_map
+
+
+def _validate_query_row(row):
+    query_id = row.get("query_id")
+    if not isinstance(query_id, str) or not query_id:
+        raise ValueError("query_id must be non-empty")
+    if row.get("execution_status") not in {"completed", "missing"}:
+        raise ValueError("execution_status must be completed or missing")
+    if not isinstance(row.get("judged_pool_complete"), bool):
+        raise ValueError("judged_pool_complete must be boolean")
+    if not isinstance(row.get("has_positive"), bool):
+        raise ValueError("has_positive must be boolean")
+    return query_id
 
 
 def _validate_row_identity(row, query_map, identity, *, kind):
@@ -66,33 +71,42 @@ def _ranked_rows(rankings, query_map, identity):
     by_query, seen = defaultdict(list), set()
     for row in rankings:
         query_id, candidate_id = _validate_row_identity(row, query_map, identity, kind="ranking")
-        if (query_id, candidate_id) in seen:
-            raise ValueError("duplicate ranked candidate")
+        _ensure_unique((query_id, candidate_id), seen, "duplicate ranked candidate")
         seen.add((query_id, candidate_id))
-        rank, score = row.get("rank"), row.get("score")
-        valid_rank = isinstance(rank, int) and not isinstance(rank, bool) and rank > 0
-        valid_score = isinstance(score, (int, float)) and not isinstance(score, bool) and math.isfinite(score)
-        if not valid_rank:
-            raise ValueError("rank must be a positive integer")
-        if not valid_score:
-            raise ValueError("ranking score must be finite")
+        _validate_ranking_values(row)
         by_query[query_id].append(row)
     return by_query
+
+
+def _ensure_unique(key, seen, message):
+    if key in seen:
+        raise ValueError(message)
+
+
+def _validate_ranking_values(row):
+    rank, score = row.get("rank"), row.get("score")
+    if not isinstance(rank, int) or isinstance(rank, bool) or rank <= 0:
+        raise ValueError("rank must be a positive integer")
+    if not isinstance(score, (int, float)) or isinstance(score, bool) or not math.isfinite(score):
+        raise ValueError("ranking score must be finite")
 
 
 def _judgment_rows(judgments, query_map, identity):
     by_query = defaultdict(dict)
     for row in judgments:
         query_id, candidate_id = _validate_row_identity(row, query_map, identity, kind="judgment")
-        if candidate_id in by_query[query_id]:
-            raise ValueError("duplicate judgment candidate")
-        grade = row.get("grade")
-        if not isinstance(grade, int) or isinstance(grade, bool) or grade not in _GAIN:
-            raise ValueError("judgment grade must be integer 0 through 3")
-        if not isinstance(row.get("judged"), bool):
-            raise ValueError("judged must be boolean")
+        _ensure_unique(candidate_id, by_query[query_id], "duplicate judgment candidate")
+        _validate_judgment_values(row)
         by_query[query_id][candidate_id] = row
     return by_query
+
+
+def _validate_judgment_values(row):
+    grade = row.get("grade")
+    if not isinstance(grade, int) or isinstance(grade, bool) or grade not in _GAIN:
+        raise ValueError("judgment grade must be integer 0 through 3")
+    if not isinstance(row.get("judged"), bool):
+        raise ValueError("judged must be boolean")
 
 
 def _validate_rows(queries, rankings, judgments, identity):
@@ -141,22 +155,34 @@ def _first_relevant(rows, pool, predicate):
 def _axis_values(rows, pool, *, axis, complete):
     predicate = _AXES[axis]
     relevant = _axis_pool(pool, predicate)
+    denominator = _axis_denominators(rows, relevant, predicate, complete)
+    values = _rank_metrics(rows, pool, predicate, denominator)
+    values.update(_recall_metrics(rows, pool, predicate, relevant, denominator, complete))
+    return values, denominator
+
+
+def _axis_denominators(rows, relevant, predicate, complete):
     gains = sorted((_gain(row["grade"], predicate) for row in relevant), reverse=True)
     idcg = _discounted_gain(gains) if complete else None
     if complete and not relevant:
         idcg = 0.0
-    denominator = _denominators(len(rows), len(relevant) if complete else None, idcg)
+    return _denominators(len(rows), len(relevant) if complete else None, idcg)
+
+
+def _rank_metrics(rows, pool, predicate, denominator):
     first = _first_relevant(rows, pool, predicate)
-    values = {**_axis_precision(rows, pool, predicate, denominator),
-              "first_relevant_rank": first, "RR": 0.0 if first is None else 1.0 / first}
+    return {**_axis_precision(rows, pool, predicate, denominator),
+            "first_relevant_rank": first, "RR": 0.0 if first is None else 1.0 / first}
+
+
+def _recall_metrics(rows, pool, predicate, relevant, denominator, complete):
     if not complete or not relevant:
-        values.update({"nDCG@10": None, "R@10": None})
-    else:
-        retrieved = [_gain(pool[row["candidate_id"]]["grade"], predicate) for row in rows[:10]]
-        dcg = _discounted_gain(retrieved)
-        values.update({"nDCG@10": dcg / idcg if idcg else 0.0,
-                       "R@10": sum(predicate(pool[row["candidate_id"]]["grade"]) for row in rows[:10]) / len(relevant)})
-    return values, denominator
+        return {"nDCG@10": None, "R@10": None}
+    retrieved = [_gain(pool[row["candidate_id"]]["grade"], predicate) for row in rows[:10]]
+    dcg = _discounted_gain(retrieved)
+    idcg = denominator["nDCG@10"]
+    return {"nDCG@10": dcg / idcg if idcg else 0.0,
+            "R@10": sum(predicate(pool[row["candidate_id"]]["grade"]) for row in rows[:10]) / len(relevant)}
 
 
 def _empty_axis(pool, axis, returned_count, complete):
@@ -185,19 +211,27 @@ def _axis_status(pool, *, complete):
 
 
 def _validate_query_pool(query, rows, pool):
+    _validate_ranked_judgments(rows, pool)
+    complete = query["judged_pool_complete"] and all(row["judged"] for row in pool.values())
+    broad_positive = bool(_axis_pool(pool, _AXES["broad"]))
+    _validate_positive_flag(query, complete, broad_positive)
+    if not pool and rows:
+        raise ValueError("completed results require explicit candidate judgments")
+    return complete
+
+
+def _validate_ranked_judgments(rows, pool):
     for row in rows:
         judgment = pool.get(row["candidate_id"])
         if judgment is None or not judgment["judged"]:
             raise ValueError("ranked candidate is unjudged")
-    complete = query["judged_pool_complete"] and all(row["judged"] for row in pool.values())
-    broad_positive = bool(_axis_pool(pool, _AXES["broad"]))
+
+
+def _validate_positive_flag(query, complete, broad_positive):
     if broad_positive and not query["has_positive"]:
         raise ValueError("has_positive contradicts observed positive judgment")
     if complete and query["has_positive"] != broad_positive:
         raise ValueError("has_positive contradicts complete judged pool")
-    if not pool and rows:
-        raise ValueError("completed results require explicit candidate judgments")
-    return complete
 
 
 def _empty_result(query, pool, complete):
