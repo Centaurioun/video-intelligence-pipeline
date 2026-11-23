@@ -1,0 +1,127 @@
+[
+  {
+    "stage_id": "A_CPU_AUTHENTIC_SMOKE",
+    "status": "MEASURED",
+    "sources": 1,
+    "frames": 1,
+    "backend": "cpu",
+    "result": "PASS",
+    "elapsed_seconds": 3.402,
+    "exit_code": null,
+    "exit_code_status": "NOT_OBSERVED",
+    "evidence": "smoke/cpu/result.json"
+  },
+  {
+    "stage_id": "A_MPS_AUTHENTIC_SMOKE",
+    "status": "MEASURED",
+    "sources": 1,
+    "frames": 1,
+    "backend": "mps",
+    "result": "PASS",
+    "elapsed_seconds": 3.304,
+    "exit_code": null,
+    "exit_code_status": "NOT_OBSERVED",
+    "evidence": "smoke/mps/result.json"
+  },
+  {
+    "stage_id": "B_ONE_SOURCE_INDEX",
+    "status": "MEASURED",
+    "sources": 1,
+    "frames": 18,
+    "backend": "mps",
+    "result": "ok=true failed=0",
+    "elapsed_seconds": 9.066,
+    "exit_code": 0,
+    "evidence": "phase-a/index-attempt.json"
+  },
+  {
+    "stage_id": "C_THREE_SOURCE_INDEX",
+    "status": "MEASURED",
+    "sources": 3,
+    "frames": 37,
+    "backend": "mps",
+    "result": "ok=true failed=0",
+    "elapsed_seconds": null,
+    "timing_status": "NOT_OBSERVED",
+    "exit_code": null,
+    "exit_code_status": "NOT_OBSERVED",
+    "evidence": "phase-b/index-attempt.json"
+  },
+  {
+    "stage_id": "D_FIFTEEN_SOURCE_INDEX",
+    "status": "MEASURED",
+    "sources": 15,
+    "frames": 139,
+    "backend": "mps",
+    "result": "ok=true failed=0; 15 source rows COMPLETE",
+    "elapsed_seconds": null,
+    "timing_status": "NOT_OBSERVED",
+    "exit_code": null,
+    "exit_code_status": "NOT_OBSERVED",
+    "evidence": "phase-c/index-attempt.json"
+  },
+  {
+    "stage_id": "E_FIVE_QUERY_RETRIEVAL",
+    "status": "MEASURED",
+    "queries": 5,
+    "hits": 25,
+    "backend": "mps",
+    "result": "ok=true; top_k=5",
+    "elapsed_seconds": null,
+    "timing_status": "NOT_OBSERVED",
+    "exit_code": null,
+    "exit_code_status": "NOT_OBSERVED",
+    "evidence": "phase-c/query-results.json"
+  },
+  {
+    "stage_id": "F_FULL_130_EXPANSION",
+    "status": "BLOCKED",
+    "sources": 0,
+    "stop_reason": "UNRESOLVED_RUNTIME_CONTRACT_AND_MIXED_VISUAL_RELEVANCE",
+    "evidence": "preserved run report and warning record"
+  },
+  {
+    "stage_id": "G_REELS_PROPOSALS",
+    "status": "NOT_OBSERVED",
+    "count": 0,
+    "reason": "no accepted candidate intervals or frame-accurate edit boundaries"
+  },
+  {
+    "stage_id": "H_PREMIERE_IMPORT_EDIT_SAVE_REOPEN",
+    "status": "NOT_OBSERVED",
+    "reason": "no candidate timeline was submitted to Premiere"
+  },
+  {
+    "stage_id": "POST_RUN_SOURCE_FRAME_DERIVATION",
+    "status": "MEASURED",
+    "frames": 15,
+    "unique_query_hits": 15,
+    "exact_pts_matched": true,
+    "elapsed_seconds": 12.119,
+    "timestamp_utc": "2026-11-23T17:22:39.842Z",
+    "classification": "POST_RUN_DERIVED"
+  },
+  {
+    "stage_id": "POST_RUN_PROCESSOR_VIEW_DERIVATION",
+    "status": "MEASURED",
+    "views": 15,
+    "shape": "1x3x224x224",
+    "elapsed_seconds": 1.115,
+    "timestamp_utc": "2026-11-23T17:24:30.908154+00:00",
+    "network": "blocked",
+    "classification": "MODEL_INPUT_RECONSTRUCTED_VIEW"
+  },
+  {
+    "stage_id": "POST_RUN_INDEPENDENT_VISUAL_SPOT_REVIEW",
+    "status": "MEASURED",
+    "review_lane": "visual_fidelity_review",
+    "evidence_class": "VISUALLY_OBSERVED",
+    "findings": [
+      "F02 empty room/door appears under Q01 and Q05",
+      "F11 piano-handbook close-up appears under Q03",
+      "F15 piano-handbook close-up appears under Q05"
+    ],
+    "owner_labels": "NOT_OBSERVED",
+    "editorial_acceptance": "NOT_OBSERVED"
+  }
+]

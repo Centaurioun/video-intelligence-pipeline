@@ -1,0 +1,51 @@
+{
+  "schema_version": "vip-authentic-pilot-timings/1",
+  "original_run_timings": [
+    {
+      "stage_id": "A_CPU_AUTHENTIC_SMOKE",
+      "elapsed_seconds": 3.402,
+      "measurement": "recorded in smoke JSON"
+    },
+    {
+      "stage_id": "A_MPS_AUTHENTIC_SMOKE",
+      "elapsed_seconds": 3.304,
+      "measurement": "recorded in smoke JSON"
+    },
+    {
+      "stage_id": "B_ONE_SOURCE_INDEX",
+      "elapsed_seconds": 9.066,
+      "measurement": "recorded in phase-A attempt JSON"
+    },
+    {
+      "stage_id": "C_THREE_SOURCE_INDEX",
+      "elapsed_seconds": null,
+      "measurement_status": "NOT_OBSERVED"
+    },
+    {
+      "stage_id": "D_FIFTEEN_SOURCE_INDEX",
+      "elapsed_seconds": null,
+      "measurement_status": "NOT_OBSERVED"
+    },
+    {
+      "stage_id": "E_FIVE_QUERY_RETRIEVAL",
+      "elapsed_seconds": null,
+      "measurement_status": "NOT_OBSERVED"
+    }
+  ],
+  "post_run_derived_timings": [
+    {
+      "stage_id": "POST_RUN_SOURCE_FRAME_DERIVATION",
+      "elapsed_seconds": 12.119,
+      "measurement": "monotonic clock in post-run extraction script"
+    },
+    {
+      "stage_id": "POST_RUN_PROCESSOR_VIEW_DERIVATION",
+      "elapsed_seconds": 1.115,
+      "measurement": "monotonic clock in post-run preprocessing script"
+    }
+  ],
+  "peak_memory_bytes": null,
+  "disk_peak_bytes": null,
+  "throughput": null,
+  "resource_metrics_status": "NOT_OBSERVED_FOR_ORIGINAL_RUN"
+}
