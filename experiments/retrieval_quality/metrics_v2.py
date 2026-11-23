@@ -49,6 +49,8 @@ def evaluate_v2(queries, rankings, judgments, *, query_digest, generation_digest
             raise ValueError("ranking references unknown query_id")
         if not isinstance(cid, str) or not cid:
             raise ValueError("candidate_id must be non-empty")
+        if row.get("query_digest") != query_digest or row.get("generation_digest") != generation_digest:
+            raise ValueError("ranking digest mismatch")
         key = (qid, cid)
         if key in seen_ranked:
             raise ValueError("duplicate ranked candidate")
@@ -70,6 +72,8 @@ def evaluate_v2(queries, rankings, judgments, *, query_digest, generation_digest
             raise ValueError("judgment references unknown query_id")
         if not isinstance(cid, str) or not cid:
             raise ValueError("candidate_id must be non-empty")
+        if row.get("query_digest") != query_digest or row.get("generation_digest") != generation_digest:
+            raise ValueError("judgment digest mismatch")
         if cid in judged[qid]:
             raise ValueError("duplicate judgment candidate")
         grade = row.get("grade")
@@ -126,11 +130,12 @@ def evaluate_v2(queries, rankings, judgments, *, query_digest, generation_digest
             continue
         if not rows:
             relevant_count = sum(1 for r in pool.values() if r["judged"] and r["grade"] > 0)
+            zero_idcg = sum(1.0 / math.log2(i + 1) for i in range(1, min(10, relevant_count) + 1)) if complete else None
             result[qid] = {"population": "zero_results", "metrics": {"P@1": None, "P@5": None, "P@10": None,
                            "first_relevant_rank": None, "RR": 0.0,
-                           "nDCG@10": 0.0 if complete and relevant_count else (None if not complete else 0.0),
+                           "nDCG@10": 0.0 if complete and relevant_count else (None if not complete or not relevant_count else 0.0),
                            "R@10": 0.0 if complete and relevant_count else None},
-                           "denominators": _denominators(0),
+                           "denominators": _denominators(0, relevant_count=relevant_count if complete else None, idcg=zero_idcg),
                            "judged_pool_complete": complete,
                            "recall_status": "MEASURED" if complete and relevant_count else ("NOT_DEFINED_NO_POSITIVES" if complete else "NOT_COMPUTABLE_INCOMPLETE_POOL")}
             continue

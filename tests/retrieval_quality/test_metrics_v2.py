@@ -7,7 +7,9 @@ G = "2" * 64
 
 
 def score(queries, rankings=(), judgments=()):
-    return evaluate_v2(queries, rankings, judgments, query_digest=Q, generation_digest=G)
+    ranking_rows = [{"query_digest": Q, "generation_digest": G, **row} for row in rankings]
+    judgment_rows = [{"query_digest": Q, "generation_digest": G, **row} for row in judgments]
+    return evaluate_v2(queries, ranking_rows, judgment_rows, query_digest=Q, generation_digest=G)
 
 
 def test_underfilled_top_k_uses_returned_denominator():
@@ -33,6 +35,10 @@ def test_exact_k_denominator_and_successful_empty_are_explicit():
     empty = score([{"query_id": "q1", "execution_status": "completed", "judged_pool_complete": True, "has_positive": True}], [], [{"query_id": "q1", "candidate_id": "relevant", "grade": 1, "judged": True}])["q1"]
     assert empty["population"] == "zero_results"
     assert empty["metrics"]["P@5"] is None
+    assert empty["metrics"]["R@10"] == 0.0
+    assert empty["metrics"]["nDCG@10"] == 0.0
+    assert empty["denominators"]["R@10"] == 1
+    assert empty["denominators"]["nDCG@10"] > 0
 
 
 def test_missing_execution_and_no_positive_complete_or_incomplete_are_distinct():
@@ -128,3 +134,14 @@ def test_query_and_generation_digests_must_be_exact_sha256():
         evaluate_v2([], [], [], query_digest="q" * 64, generation_digest=G)
     with pytest.raises(ValueError, match="generation_digest"):
         evaluate_v2([], [], [], query_digest=Q, generation_digest="g" * 64)
+
+
+def test_rows_must_match_the_frozen_query_and_generation_digests():
+    query = [{"query_id": "q1", "execution_status": "completed", "judged_pool_complete": True, "has_positive": True}]
+    ranking = {"query_id": "q1", "candidate_id": "a", "rank": 1, "score": .9, "query_digest": "3" * 64, "generation_digest": G}
+    judgment = {"query_id": "q1", "candidate_id": "a", "grade": 1, "judged": True, "query_digest": Q, "generation_digest": G}
+    with pytest.raises(ValueError, match="ranking digest mismatch"):
+        evaluate_v2(query, [ranking], [judgment], query_digest=Q, generation_digest=G)
+    ranking["query_digest"] = Q; judgment["generation_digest"] = "4" * 64
+    with pytest.raises(ValueError, match="judgment digest mismatch"):
+        evaluate_v2(query, [ranking], [judgment], query_digest=Q, generation_digest=G)
