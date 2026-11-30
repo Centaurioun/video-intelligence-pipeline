@@ -1,5 +1,15 @@
 # Video Intelligence Pipeline
 
+> **CURRENT OWNER PRODUCT DIRECTION — 2026-12-01 (docs-only).** VIP is an AI-first, MCP-enabled, local-first video discovery and archive exploration platform. The dedicated desktop UI and independent MCP server share a local search/index core. Quality of retrieval takes precedence over initial indexing speed; use versioned multi-scale representations and independent cached visual previews. AI assistance is the default when available, with direct local search as fallback.
+
+Read [Product](PRODUCT.md), the [consolidated design](docs/superpowers/specs/2026-12-01-vip-ai-first-mcp-retrieval-design.md), [Charter](docs/project/00_PROJECT_CHARTER.md) and [current handoff](docs/project/01_CURRENT_STATE_AND_HANDOFF.md).
+
+**Deferred, not deleted:** automatic clipping, montage, Reels/rough-cut assembly, edit plans, NLE handoff, render/media export and output QC. Gate 3 is parked at its historical maturity. Existing implementations, contracts, tests and evidence remain intact for possible future Owner-approved reactivation. Discovery, source-native timing, visual previews and original playback remain in scope. No new execution or production authority is granted.
+
+## Historical README context
+
+The original planning-era README below is preserved for provenance. Its status and next-action statements are historical; the current handoff and 2026-12-01 product direction govern.
+
 > **Architecture audit complete — GATE-0 IMPLEMENTATION SPECIFICATION and implementation planning are ready for execution review; production implementation is not approved.**
 
 This project is preparing an evidence-rich, provider-independent foundation for
