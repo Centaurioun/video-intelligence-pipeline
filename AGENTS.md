@@ -1,5 +1,16 @@
 # Workspace Guidance
 
+## 2026-12-01 Owner product-scope override (documentation only)
+
+Read the [AI-first MCP retrieval design](docs/superpowers/specs/2026-12-01-vip-ai-first-mcp-retrieval-design.md), [PRODUCT.md](PRODUCT.md), [Charter](docs/project/00_PROJECT_CHARTER.md), and [current handoff](docs/project/01_CURRENT_STATE_AND_HANDOFF.md) before product planning. This prospective Owner decision supersedes conflicting older product outcome, prioritization and finish-line statements, including the Reels outcome in ADR-0004; it does not change evidence/operational authority or repository execution protocols.
+
+- Current product: source-attributed natural-language video/moment discovery, quality-first reusable multi-scale local indexes, AI-first query expansion and local fallback, independent MCP server for Codex, shared core and visual desktop library/search UI.
+- Preserve but park all automated cutting, montage, rough-cut/Reels generation, edit-plan/timeline, NLE, rendering, media-export and output-QC work. Gate 3 remains historical evidence with unchanged maturity. Do not delete or refactor deferred implementations merely to enforce scope, count them in the active product finish line, or resume them without explicit new Owner direction.
+- Source-native PTS/timebase, immutable sources and assertion evidence classes remain mandatory. Original playback and preview are not edited-media export. Local MCP does not imply local AI inference; separate read/write and disclosure authority. Supported account mechanisms only; no quota bypass.
+- Reuse existing VIP/spike and suitable Video Hub App components, preserving license notices. Select index settings by measured useful retrieval, not a blanket maximum-compute rule. This docs-only adoption authorizes no code, archive execution, model/provider activity, installation, training, Gate promotion or production operation.
+
+Older process requirements below continue where compatible. Historical product and Gate records are preserved, not new task grants.
+
 ## 2026-10-03 Remaining-Work Execution Atlas Authority Override
 
 This section is the **current ordinary-development orchestration authority** and supersedes older process wording below where it conflicts. Historical Gate/task evidence remains historical evidence.
