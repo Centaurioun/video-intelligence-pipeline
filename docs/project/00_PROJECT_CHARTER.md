@@ -8,25 +8,20 @@
 
 ## 1. Mission
 
-Build a local-first / selectively hybrid video-intelligence and editing-support pipeline for a large performing-arts archive, especially ballet, dance, and music footage.
+**Current Owner-approved product direction (2026-12-01).** Build an AI-first, local-first video discovery and archive exploration platform for large performing-arts archives, especially dance, ballet and music. AI-assisted natural-language research is the primary experience; direct local search remains available without AI. A shared core serves a dedicated visual desktop interface and an independently runnable MCP service for Codex and compatible agents. Prioritize useful search results over initial indexing speed; support measured, multi-scale, versioned and incrementally reusable representations, with independently cached visual previews.
 
-The intended long-term workflow is:
+The current intended workflow is:
 
-`source/archive`
+`immutable source/archive`
 → `deterministic inventory and provenance`
-→ `semantic useful-moment retrieval`
-→ `source-native temporal refinement`
-→ `measured PTS/frame evidence`
-→ `human editorial decision`
-→ `versioned edit plan`
-→ `render/export`
-→ `technical and editorial QC`
+→ `quality-first semantic/temporal indexing`
+→ `direct or AI-agent-assisted useful-moment retrieval`
+→ `source-native temporal evidence and visual preview`
+→ `human inspection, original-source playback and source-attributed discovery results`
 
-The goal is not generic video understanding. The goal is reliable useful-moment discovery and evidence-preserving editorial handoff.
+The active product finish line is reliable discovery of relevant videos and moments, not generated media. Automatic cutting/clipping, montage, rough-cut/Reels creation, edit plans, NLE handoff, rendering, media export and output QC are **DEFERRED / OUT OF CURRENT PRODUCT SCOPE**. Preserve existing implementations, contracts, tests, evidence and historical design rationale. Reopen only on explicit new Owner authorization. The 2026-11-22 Reels product outcome is historical, superseded for current purpose by the [2026-12-01 consolidated design](../superpowers/specs/2026-12-01-vip-ai-first-mcp-retrieval-design.md); [ADR-0004](../decisions/ADR-0004-owner-reels-outcome-and-ai-assisted-review.md) remains preserved.
 
-**Owner-confirmed ultimate product outcome (2026-11-22):** help the human editor turn natural-language requests into **multiple genuinely different, source-attributed and editable Reels rough-cut proposals** from useful moments across the target ~400-hour performing-arts archive. Candidate discovery and measured handoff are necessary enabling stages, not the final user benefit. The user may receive deliberately longer contextual drafts and manually shorten/reorder/reframe them. AI-created proposals must remain separate from a genuinely accepted human editorial decision, eligible versioned edit plan, authorized NLE/render/export and final publication.
-
-This paragraph is a **long-term product-purpose clarification**, not evidence that the archive is indexed or that multi-source reel drafts or a selected editor integration currently work. It grants no new real-media, model, cloud/egress, Gate or production authorization. The workflow and all core invariants above/below remain intact; see [Owner design](../superpowers/specs/2026-11-22-vip-editorial-product-goal-and-ai-evaluation-design.md) and [ADR-0004](../decisions/ADR-0004-owner-reels-outcome-and-ai-assisted-review.md).
+This is a product direction, not implementation certification, Gate promotion or operational authority. The ~400-hour archive remains a target, not an assertion of current coverage.
 
 ---
 
@@ -60,15 +55,14 @@ Exact temporal work must use source-native deterministic evidence such as PTS/ti
 
 Technical refinement does not itself constitute an editorial decision.
 
-Preferred handoff:
+Current discovery handoff:
 
 `semantic candidate`
-→ `source-native refinement`
-→ `measured interval`
-→ `human editorial decision`
-→ `edit plan`
-→ `render`
-→ `QC`
+→ `source-native refinement where required`
+→ `source-attributed candidate / measured evidence`
+→ `human inspection and source playback`
+
+The historical editorial handoff (human decision → edit plan → render → QC) is retained as a deferred capability, not a requirement of current discovery.
 
 ---
 
@@ -88,7 +82,7 @@ What restart, recovery, indexing, queueing, caching, persistence, or scheduling 
 
 ### Gate 3 — Editing / QC
 
-Can eligible candidates be deterministically refined into attributable edit decisions, edit plans, renders, and QC evidence?
+**PARKED — DEFERRED BY OWNER (2026-12-01).** Historical question: Can eligible candidates be deterministically refined into attributable edit decisions, edit plans, renders, and QC evidence? Preserve the Gate and its last recorded maturity/evidence. No editing/QC continuation or promotion without separate explicit Owner direction. Source-native temporal evidence remains required for active discovery.
 
 Gates are evidence boundaries, not necessarily rigid serial work phases. Separately authorized reversible preparation may overlap, but outcome-dependent promotion decisions remain hard gates.
 
