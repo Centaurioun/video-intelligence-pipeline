@@ -4,7 +4,7 @@
 
 Add a thin request/context boundary over retrieve_multi_source. User-controlled input contains only query text and a bounded result count. Index root, manifest, checked runtime, semantic space, query engine, source availability knowledge, occurrence policy and any generation attestation remain internal inputs. Return a path-free result with opaque per-response candidate handles, exact source-native point timing, evidence state, and separate index/source/preview availability.
 
-Root owns the discovery boundary and is the only remote integration writer. A separate worker owns the bounded post-occurrence top_k correction and schema-aware attestation query selection in an isolated local snapshot, limited to multi_source_retrieval.py and its existing integration test file. Root will inspect and merge only after review.
+Root owns the discovery boundary and is the only remote integration writer. A separate worker supplied schema-aware attestation query selection in an isolated local snapshot, limited to multi_source_retrieval.py and its existing integration test file. The canonical retriever preserves established occurrence-expansion behavior; the shared public discovery boundary applies the result cap after retrieval.
 
 ## Baseline and applicable decisions
 
@@ -19,7 +19,7 @@ Root owns the discovery boundary and is the only remote integration writer. A se
 
 - New src/vip_fvs/discovery_service.py: DiscoveryRequest(query, top_k), internal DiscoveryExecutionContext, bounded DiscoveryResult, and path-free DiscoveryCandidate.
 - New tests/vip_fvs/unit/test_discovery_service.py: request bounds, trusted input separation, schema-v2 attestation requirement, safe projection and explicit availability.
-- Worker-only local candidate: src/vip_fvs/multi_source_retrieval.py and tests/vip_fvs/integration/test_multi_source_retrieval.py, with post-expansion result cap and attestation path independent of occurrence attribution.
+- Worker-only local candidate: src/vip_fvs/multi_source_retrieval.py and tests/vip_fvs/integration/test_multi_source_retrieval.py, with schema-aware attestation path independent of occurrence attribution and deterministic full occurrence expansion.
 
 The adapter delegates to the existing engine; it does not index, decode, probe or embed source media. Candidate scores remain raw retrieval scores. PTS remains an integer locator with its rational timebase; no interval is inferred. The response omits filesystem paths, content/inventory/manifest digests, generation/space IDs, and thumbnail paths. Source availability defaults to NOT_OBSERVED; no source archive inspection is performed.
 
