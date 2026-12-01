@@ -33,6 +33,7 @@ _INDEX_UNAVAILABLE_CODES = frozenset({
 _SAFE_ERROR_CODES = _INDEX_UNAVAILABLE_CODES | frozenset({
     "ATTESTED_QUERY_PATH_REQUIRED",
     "CHECKED_RUNTIME_REQUIRED",
+    "DISCOVERY_CONTEXT_CHANGED_DURING_SEARCH",
     "ENGINE_GENERATION_ID_MISSING",
     "ENGINE_QUERY_REQUIRED",
     "ENGINE_QUERY_RESULT_MISSING",
@@ -97,12 +98,25 @@ class DiscoveryReferenceStore:
                 self._bindings.clear()
                 self._scope = scope
 
-    def register(self, candidate_ref: str, binding: _CandidateReferenceBinding) -> None:
+    def is_scope_active(self, scope: tuple[object, ...]) -> bool:
         with self._lock:
+            return self._scope == scope
+
+    def register(
+        self,
+        candidate_ref: str,
+        binding: _CandidateReferenceBinding,
+        *,
+        scope: tuple[object, ...],
+    ) -> bool:
+        with self._lock:
+            if self._scope != scope:
+                return False
             self._bindings[candidate_ref] = binding
             self._bindings.move_to_end(candidate_ref)
             while len(self._bindings) > self._max_candidates:
                 self._bindings.popitem(last=False)
+            return True
 
     def resolve(self, candidate_ref: str) -> _CandidateReferenceBinding:
         if not isinstance(candidate_ref, str) or not candidate_ref or len(candidate_ref) > 128:
@@ -269,7 +283,8 @@ def _resolve_candidate_reference(
     if not isinstance(context, DiscoveryExecutionContext):
         raise TypeError("DISCOVERY_EXECUTION_CONTEXT_REQUIRED")
     spec = context.engine.build_generation_spec(context.semantic_space)
-    context.reference_store.activate_scope(_reference_scope(context, spec))
+    reference_scope = _reference_scope(context, spec)
+    context.reference_store.activate_scope(reference_scope)
     return context.reference_store.resolve(candidate_ref)
 
 
@@ -304,7 +319,8 @@ def discover(
     spec = context.engine.build_generation_spec(context.semantic_space)
     if getattr(spec, "schema_version", None) == 2 and context.expected_attestation_sha256 is None:
         raise ValueError("GENERATION_ATTESTATION_REQUIRED")
-    context.reference_store.activate_scope(_reference_scope(context, spec))
+    reference_scope = _reference_scope(context, spec)
+    context.reference_store.activate_scope(reference_scope)
     try:
         raw = _retrieve_multi_source(
             context.index_root,
@@ -331,6 +347,10 @@ def discover(
                 "UNAVAILABLE", "NOT_OBSERVED", (), "DISCOVERY_STORAGE_UNAVAILABLE"
             )
         return DiscoveryResult("ERROR", "NOT_OBSERVED", (), code)
+    if not context.reference_store.is_scope_active(reference_scope):
+        return DiscoveryResult(
+            "ERROR", "NOT_OBSERVED", (), "DISCOVERY_CONTEXT_CHANGED_DURING_SEARCH"
+        )
     selected = tuple(raw.candidates[:request.top_k])
     identity_refs: dict[tuple[str, str], str] = {}
     candidates = tuple(
@@ -345,7 +365,7 @@ def discover(
         for rank, candidate in enumerate(selected, start=1)
     )
     for internal, public in zip(selected, candidates):
-        context.reference_store.register(
+        registered = context.reference_store.register(
             public.candidate_ref,
             _CandidateReferenceBinding(
                 candidate=internal,
@@ -354,7 +374,12 @@ def discover(
                 source_revision_id=internal.revision_id,
                 source_occurrence_id=internal.occurrence_id,
             ),
+            scope=reference_scope,
         )
+        if not registered:
+            return DiscoveryResult(
+                "ERROR", "NOT_OBSERVED", (), "DISCOVERY_CONTEXT_CHANGED_DURING_SEARCH"
+            )
     return DiscoveryResult(
         status="OK" if candidates else "NO_MATCH",
         index_availability="AVAILABLE",
