@@ -94,6 +94,21 @@ def _bind_hit(hit: object, manifest: MultiSourceManifest) -> SourceManifestEntry
     return matches[0]
 
 
+def _bind_hit_at_location(
+    hit: object, manifest: MultiSourceManifest, locator: str
+) -> SourceManifestEntry:
+    digest = getattr(hit, "source_sha256", None)
+    if not isinstance(digest, str) or _SHA256_RE.fullmatch(digest) is None:
+        raise ValueError("MULTI_SOURCE_HIT_PROVENANCE_REQUIRED")
+    matches = tuple(
+        entry for entry in manifest.entries
+        if str(entry.source_path) == locator and entry.source_sha256 == digest
+    )
+    if len(matches) != 1:
+        raise ValueError("MULTI_SOURCE_HIT_MANIFEST_BINDING_FAILED")
+    return matches[0]
+
+
 def _resolve_hit_stream_attribution(
     hit: object, manifest_stream: int
 ) -> tuple[int | None, Literal["VERIFIED", "UNESTABLISHED"]]:
@@ -196,11 +211,10 @@ def retrieve_multi_source(
 ) -> MultiSourceRetrievalResult:
     """Query the current semantic generation and bind every hit to ``manifest``.
 
-    When ``allow_verified_multi_occurrence_attribution`` is False (default),
-    calls ``engine.query`` directly, preserving legacy single-location
-    ``SOURCE_OCCURRENCE_AMBIGUOUS`` semantics. When True, invokes
-    ``engine.query_multi_locations`` (falling back to ``engine.query`` on fake
-    3-method engines) and executes 6-way provenance-verified attribution.
+    Schema-v2 generations and calls with an expected attestation require the
+    attested ``query_multi_locations`` path. Occurrence expansion remains
+    opt-in; otherwise a located result must identify exactly one manifest
+    location. Legacy schema-v1 calls keep their existing query path.
     """
     if not isinstance(manifest, MultiSourceManifest):
         raise TypeError("manifest must be MultiSourceManifest")
@@ -217,9 +231,7 @@ def retrieve_multi_source(
     texts = [query] if isinstance(query, str) else list(query)
     if not texts or any(not isinstance(text, str) or not text.strip() for text in texts):
         raise ValueError("NO_QUERIES")
-    if not callable(getattr(engine, "build_generation_spec", None)) or not callable(
-        getattr(engine, "query", None)
-    ):
+    if not callable(getattr(engine, "build_generation_spec", None)):
         raise ValueError("ENGINE_QUERY_REQUIRED")
 
     root_path = Path(index_root)
@@ -244,17 +256,53 @@ def retrieve_multi_source(
         raise ValueError("ENGINE_SPACE_ID_MISSING")
     _check_manifest_binding(root_path, manifest, generation_id, space_id)
 
-    if not allow_verified_multi_occurrence_attribution:
+    schema_version = getattr(spec, "schema_version", 1)
+    if schema_version not in (1, 2):
+        raise ValueError("GENERATION_SCHEMA_UNSUPPORTED")
+    attested_query_required = schema_version == 2 or expected_attestation_sha256 is not None
+    by_query = None
+    if attested_query_required:
+        if expected_attestation_sha256 is None:
+            raise ValueError("GENERATION_ATTESTATION_REQUIRED")
+        if (
+            not isinstance(expected_attestation_sha256, str)
+            or _SHA256_RE.fullmatch(expected_attestation_sha256) is None
+        ):
+            raise ValueError("GENERATION_ATTESTATION_DIGEST_INVALID")
+        query_multi = getattr(engine, "query_multi_locations", None)
+        if not callable(query_multi):
+            raise ValueError("ATTESTED_QUERY_PATH_REQUIRED")
+        by_query = query_multi(
+            root_path,
+            spec,
+            texts,
+            runtime.text_embedder,
+            top_k=top_k,
+            expected_attestation_sha256=expected_attestation_sha256,
+        )
+        if by_query is None:
+            raise ValueError("ATTESTED_QUERY_RESULT_REQUIRED")
+    elif not allow_verified_multi_occurrence_attribution:
+        if not callable(getattr(engine, "query", None)):
+            raise ValueError("ENGINE_QUERY_REQUIRED")
         by_query = engine.query(
             root_path, spec, texts, runtime.text_embedder, top_k=top_k
         )
+
+    if not allow_verified_multi_occurrence_attribution:
         candidates: list[MultiSourceRetrievalCandidate] = []
         for text in texts:
             if text not in by_query:
                 raise ValueError("ENGINE_QUERY_RESULT_MISSING")
             hits = tuple(by_query[text])
             for hit in hits:
-                entry = _bind_hit(hit, manifest)
+                if attested_query_required:
+                    locations = _extract_hit_locations(hit)
+                    if len(locations) != 1:
+                        raise ValueError("SOURCE_OCCURRENCE_AMBIGUOUS")
+                    entry = _bind_hit_at_location(hit, manifest, locations[0])
+                else:
+                    entry = _bind_hit(hit, manifest)
                 rank = getattr(hit, "rank", None)
                 score = getattr(hit, "score", None)
                 pts = getattr(hit, "pts", None)
@@ -309,25 +357,18 @@ def retrieve_multi_source(
         )
 
     # Opt-in 6-way provenance-verified attribution
-    query_multi = getattr(engine, "query_multi_locations", None)
-    if callable(query_multi):
-        if expected_attestation_sha256 is not None:
-            by_query = query_multi(
-                root_path,
-                spec,
-                texts,
-                runtime.text_embedder,
-                top_k=top_k,
-                expected_attestation_sha256=expected_attestation_sha256,
-            )
-        else:
+    if by_query is None:
+        query_multi = getattr(engine, "query_multi_locations", None)
+        if callable(query_multi):
             by_query = query_multi(
                 root_path, spec, texts, runtime.text_embedder, top_k=top_k
             )
-    else:
-        by_query = engine.query(
-            root_path, spec, texts, runtime.text_embedder, top_k=top_k
-        )
+        else:
+            if not callable(getattr(engine, "query", None)):
+                raise ValueError("ENGINE_QUERY_REQUIRED")
+            by_query = engine.query(
+                root_path, spec, texts, runtime.text_embedder, top_k=top_k
+            )
 
     all_candidates: list[MultiSourceRetrievalCandidate] = []
     for text in texts:
@@ -416,7 +457,7 @@ def retrieve_multi_source(
                 ))
 
         query_candidates.sort(key=_candidate_sort_key)
-        for new_rank, cand in enumerate(query_candidates, start=1):
+        for new_rank, cand in enumerate(query_candidates[:top_k], start=1):
             all_candidates.append(replace(cand, rank=new_rank))
 
     return MultiSourceRetrievalResult(
