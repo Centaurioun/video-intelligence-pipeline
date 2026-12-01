@@ -7,7 +7,7 @@
   "upstream": {
     "repository": "google-gemma/cookbook",
     "commit": "39627b14abf983c1493770e7ac93e6dec83e6731",
-    "tree": "39627b14abf983c1493770e7ac93e6dec83e6731",
+    "tree": "7af94d28d24f4ebad4961ea03aab2fb723a22a52",
     "notebooks": 168,
     "active_notebooks": 59,
     "archived_notebooks": 109,
