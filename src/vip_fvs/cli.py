@@ -676,6 +676,10 @@ def _add_query_multi_subparser(subparsers: argparse._SubParsersAction[argparse.A
     _add_query_modality_arguments(query_multi)
     query_multi.add_argument("--index-root", required=True, help="existing local semantic index root")
     query_multi.add_argument("--top-k", type=_positive_int, default=5)
+    query_multi.add_argument(
+        "--response-version", choices=("legacy", "discovery-v1"), default="legacy",
+        help="select the path-free bounded discovery response; legacy remains the default",
+    )
     query_multi.add_argument("--fake-embedder", action="store_true", help="use deterministic test embeddings")
     query_multi.add_argument("--model-profile-json", default=None,
                              help="closed profile identity for an explicitly fake synthetic query")
@@ -1584,7 +1588,6 @@ def _validate_cli_dir_nofollow(path: Path, code: str) -> None:
 
 
 def _query_multi_product(args: Any, runtime: Any, envelope: Any, engine: Any) -> Mapping[str, Any]:
-    from dataclasses import asdict
     from .multi_source_retrieval import retrieve_multi_source
     from .source_adapter import load_multi_source_manifest
 
@@ -1599,6 +1602,54 @@ def _query_multi_product(args: Any, runtime: Any, envelope: Any, engine: Any) ->
         _validate_cli_input_file_nofollow(sm_path, "SOURCE_MANIFEST")
 
     manifest = load_multi_source_manifest(manifest_path)
+    response_version = getattr(args, "response_version", "legacy")
+    if response_version == "discovery-v1":
+        from .discovery_service import DiscoveryExecutionContext, DiscoveryRequest, discover
+
+        context = DiscoveryExecutionContext(
+            index_root=index_root,
+            manifest=manifest,
+            runtime=runtime,
+            semantic_space=runtime.semantic_space,
+            engine=engine,
+            allow_verified_multi_occurrence_attribution=bool(
+                getattr(args, "attribute_verified_occurrences", False)
+            ),
+            source_manifest_paths=source_manifests,
+        )
+        result = discover(DiscoveryRequest(envelope.text, args.top_k), context=context)
+        return {
+            "operation": "query-multi",
+            "response_version": "discovery-v1",
+            "status": result.status,
+            "index_availability": result.index_availability,
+            "error_code": result.error_code,
+            "candidates": [
+                {
+                    "candidate_ref": candidate.candidate_ref,
+                    "generation_ref": candidate.generation_ref,
+                    "semantic_space_ref": candidate.semantic_space_ref,
+                    "source_revision_ref": candidate.source_revision_ref,
+                    "source_occurrence_ref": candidate.source_occurrence_ref,
+                    "query": candidate.query,
+                    "rank": candidate.rank,
+                    "score": candidate.score,
+                    "candidate_type": candidate.candidate_type,
+                    "evidence_class": candidate.evidence_class,
+                    "binding_eligible": candidate.binding_eligible,
+                    "source_sample_pts": candidate.source_sample_pts,
+                    "source_timebase_num": candidate.source_timebase_num,
+                    "source_timebase_den": candidate.source_timebase_den,
+                    "selected_stream_index": candidate.selected_stream_index,
+                    "stream_attribution_state": candidate.stream_attribution_state,
+                    "occurrence_identity_state": candidate.occurrence_identity_state,
+                    "source_availability": candidate.source_availability,
+                    "preview_availability": candidate.preview_availability,
+                }
+                for candidate in result.candidates
+            ],
+        }
+    from dataclasses import asdict
     result = asdict(retrieve_multi_source(
         index_root, manifest, envelope.text,
         runtime=runtime, semantic_space=runtime.semantic_space,
