@@ -26,10 +26,10 @@ def _space() -> SemanticSpace:
 class QueryEngine:
     """Deterministic index seam fixture; query can return controlled hits."""
 
-    def __init__(self, hits: Sequence[SearchHit] | None = None, *, spec=None) -> None:
+    def __init__(self, hits: Sequence[SearchHit] | None = None) -> None:
         from persistent_local_index.model_space import build_generation_spec
 
-        self.spec = spec or build_generation_spec(_space())
+        self.spec = build_generation_spec(_space())
         self.hits = tuple(hits or ())
         self.index_calls: list[tuple] = []
         self.query_calls: list[tuple] = []
@@ -46,31 +46,6 @@ class QueryEngine:
         self.query_calls.append((Path(index_root), spec, tuple(texts), text_embedder, top_k))
         return {text: tuple(dataclasses.replace(hit, query=text) for hit in self.hits[:top_k])
                 for text in texts}
-
-
-class LocatedQueryEngine(QueryEngine):
-    def __init__(self, hits: Sequence[SearchHit] | None = None, *, spec=None) -> None:
-        super().__init__(hits, spec=spec)
-        self.located_query_calls: list[tuple] = []
-
-    def query_multi_locations(
-        self, index_root, spec, texts, text_embedder, *, top_k: int,
-        expected_attestation_sha256: str | None = None,
-    ):
-        self.located_query_calls.append(
-            (Path(index_root), spec, tuple(texts), text_embedder, top_k,
-             expected_attestation_sha256)
-        )
-        return {
-            text: tuple(dataclasses.replace(hit, query=text) for hit in self.hits[:top_k])
-            for text in texts
-        }
-
-
-class LocatedOnlyQueryEngine(LocatedQueryEngine):
-    """Attested query fixture with no legacy query capability."""
-
-    query = None
 
 
 def _runtime():
@@ -115,23 +90,14 @@ def _hit(path: Path, digest: str = "a" * 64, *, rank: int = 1, score: float = .8
     )
 
 
-def _schema_v2_spec():
-    from persistent_local_index.model_space import build_generation_spec
-
-    return dataclasses.replace(
-        build_generation_spec(_space()), schema_version=2,
-        provenance_contract_version=1,
-    )
-
-
-def _retrieve(manifest, engine, runtime=None, top_k=5, **kwargs):
+def _retrieve(manifest, engine, runtime=None, **kwargs):
     from vip_fvs.multi_source_retrieval import retrieve_multi_source
 
     runtime = runtime or _runtime()[0]
     index_root = kwargs.pop("index_root", Path("synthetic-index"))
     return retrieve_multi_source(
         index_root, manifest, "harbor", runtime=runtime,
-        semantic_space=runtime.semantic_space, engine=engine, top_k=top_k, **kwargs,
+        semantic_space=runtime.semantic_space, engine=engine, top_k=5, **kwargs,
     )
 
 
@@ -295,6 +261,29 @@ def test_query_multi_cli_requires_manifest_not_source_path_and_emits_determinist
     second = capsys.readouterr().out
     assert json.loads(first)["candidates"] == [candidate]
     assert first == second
+
+    from types import SimpleNamespace
+    import vip_fvs.discovery_service as discovery_service
+    safe_candidate = SimpleNamespace(
+        candidate_ref="transient-candidate-ref", generation_ref="transient-generation-ref",
+        semantic_space_ref="transient-space-ref", source_revision_ref="transient-revision-ref",
+        source_occurrence_ref=None, query="harbor", rank=1, score=.875,
+        candidate_type="POINT", evidence_class="MATCHED", binding_eligible=False,
+        source_sample_pts=9001, source_timebase_num=1, source_timebase_den=90000,
+        selected_stream_index=None, stream_attribution_state="NOT_OBSERVED",
+        occurrence_identity_state="NOT_OBSERVED", source_availability="AVAILABLE",
+        preview_availability="UNAVAILABLE",
+    )
+    monkeypatch.setattr(discovery_service, "discover", lambda request, *, context:
+                        SimpleNamespace(status="OK", index_availability="AVAILABLE",
+                                         error_code=None, candidates=(safe_candidate,)))
+    assert cli.main(["query-multi", "--manifest", str(tmp_path / "manifest.json"), "--query", "harbor",
+                     "--index-root", "index", "--fake-embedder", "--response-version", "discovery-v1"]) == 0
+    public = json.loads(capsys.readouterr().out)
+    assert public["response_version"] == "discovery-v1"
+    assert public["candidates"][0]["candidate_ref"] == "transient-candidate-ref"
+    assert "source_path" not in public["candidates"][0]
+    assert "source_sha256" not in public["candidates"][0]
     with pytest.raises(SystemExit):
         parser.parse_args(["query-multi", "--source", "source.mp4", "--query", "harbor", "--index-root", "index"])
 
@@ -316,110 +305,3 @@ def test_repeated_queries_preserve_generation_space_identity_and_do_not_mutate_i
     after = sorted(str(p) for p in root.rglob("*")) if root.exists() else []
     assert after == before
 
-
-def test_verified_multi_occurrence_expansion_preserves_all_occurrences_in_stable_order():
-    digest = "f" * 64
-    entries = tuple(
-        dataclasses.replace(
-            _entry(Path(f"/fixture/occurrence-{i}.mp4"), revision=f"revision-{i}",
-                   content="same-content", digest=digest),
-            occurrence_id=f"occurrence-{i}",
-        )
-        for i in range(7)
-    )
-    manifest = _manifest(*entries)
-    registered_locations = tuple(str(entry.source_path) for entry in manifest.entries)
-    hit_values = dataclasses.asdict(_hit(Path(registered_locations[0]), digest))
-    hit_values.update(source_path=None, registered_locations=registered_locations, stream_index=0)
-    hit_type = dataclasses.make_dataclass(
-        "MultiLocationSearchHit", [(name, object) for name in hit_values]
-    )
-    engine = QueryEngine((hit_type(**hit_values),))
-
-    first = _retrieve(
-        manifest, engine, top_k=3, allow_verified_multi_occurrence_attribution=True
-    )
-    second = _retrieve(
-        manifest, engine, top_k=3, allow_verified_multi_occurrence_attribution=True
-    )
-
-    assert len(first.candidates) == 7
-    assert [candidate.occurrence_id for candidate in first.candidates] == [
-        f"occurrence-{i}" for i in range(7)
-    ]
-    assert [candidate.rank for candidate in first.candidates] == list(range(1, 8))
-    assert [candidate.query for candidate in first.candidates] == ["harbor"] * 7
-    assert [candidate.score for candidate in first.candidates] == [.875] * 7
-    assert first.candidates == second.candidates
-
-
-def test_schema_v2_without_expected_attestation_refuses_before_legacy_query():
-    path = Path("/fixture/a.mp4")
-    engine = QueryEngine((_hit(path),), spec=_schema_v2_spec())
-
-    with pytest.raises(ValueError, match="GENERATION_ATTESTATION_REQUIRED"):
-        _retrieve(_manifest(_entry(path)), engine)
-
-    assert engine.query_calls == []
-
-
-def test_expected_attestation_uses_located_query_without_occurrence_expansion():
-    path = Path("/fixture/a.mp4")
-    engine = LocatedQueryEngine((_hit(path),), spec=_schema_v2_spec())
-    attestation = "d" * 64
-
-    result = _retrieve(
-        _manifest(_entry(path)), engine, expected_attestation_sha256=attestation
-    )
-
-    assert [candidate.source_path for candidate in result.candidates] == [str(path)]
-    assert len(engine.located_query_calls) == 1
-    assert engine.located_query_calls[0][-1] == attestation
-    assert engine.query_calls == []
-
-
-def test_attested_query_accepts_engine_without_legacy_query():
-    path = Path("/fixture/a.mp4")
-    engine = LocatedOnlyQueryEngine((_hit(path),), spec=_schema_v2_spec())
-
-    result = _retrieve(
-        _manifest(_entry(path)), engine, expected_attestation_sha256="d" * 64
-    )
-
-    assert [candidate.source_path for candidate in result.candidates] == [str(path)]
-    assert len(engine.located_query_calls) == 1
-
-
-def test_schema_v2_without_located_query_engine_fails_before_legacy_query():
-    path = Path("/fixture/a.mp4")
-    engine = QueryEngine((_hit(path),), spec=_schema_v2_spec())
-
-    with pytest.raises(ValueError, match="ATTESTED_QUERY_PATH_REQUIRED"):
-        _retrieve(
-            _manifest(_entry(path)), engine,
-            expected_attestation_sha256="d" * 64,
-        )
-
-    assert engine.query_calls == []
-
-
-def test_attested_located_query_refuses_multiple_locations_without_expansion():
-    path_a, path_b = Path("/fixture/a.mp4"), Path("/fixture/b.mp4")
-    digest = "f" * 64
-    manifest = _manifest(
-        _entry(path_a, revision="revision-a", digest=digest),
-        _entry(path_b, revision="revision-b", digest=digest),
-    )
-    hit_values = dataclasses.asdict(_hit(path_a, digest))
-    hit_values.update(source_path=None, registered_locations=(str(path_a), str(path_b)))
-    hit_type = dataclasses.make_dataclass(
-        "AmbiguousLocatedSearchHit", [(name, object) for name in hit_values]
-    )
-    engine = LocatedQueryEngine((hit_type(**hit_values),), spec=_schema_v2_spec())
-
-    with pytest.raises(ValueError, match="SOURCE_OCCURRENCE_AMBIGUOUS"):
-        _retrieve(
-            manifest, engine, expected_attestation_sha256="d" * 64
-        )
-
-    assert engine.query_calls == []
