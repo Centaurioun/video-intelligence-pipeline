@@ -4,9 +4,12 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 from vip_fvs.discovery_service import (
+    MAX_DISCOVERY_QUERY_CHARS,
     MAX_DISCOVERY_TOP_K,
     DiscoveryExecutionContext,
+    DiscoveryReferenceStore,
     DiscoveryRequest,
+    _resolve_candidate_reference,
     discover,
 )
 
@@ -26,6 +29,9 @@ def candidate(index, *, revision_id="revision-a", thumbnail_status="PRESENT"):
         stream_attribution_state="VERIFIED",
         occurrence_identity_state="VERIFIED",
         revision_id=revision_id,
+        occurrence_id=f"occurrence-{index}",
+        generation_id="generation-a",
+        space_id="space-a",
         thumbnail_status=thumbnail_status,
         source_path="/private/archive/video.mp4",
         source_sha256="b" * 64,
@@ -35,12 +41,18 @@ def candidate(index, *, revision_id="revision-a", thumbnail_status="PRESENT"):
 
 
 def context(*, schema_version=1, **kwargs):
+    generation = kwargs.pop("generation_state", ["generation-a"])
+    space = kwargs.pop("space_state", ["space-a"])
     engine = SimpleNamespace(
-        build_generation_spec=lambda _space: SimpleNamespace(schema_version=schema_version)
+        build_generation_spec=lambda _space: SimpleNamespace(
+            schema_version=schema_version,
+            generation_id=generation[0],
+            space_id=space[0],
+        )
     )
     return DiscoveryExecutionContext(
         index_root=Path("/private/index"),
-        manifest=object(),
+        manifest=SimpleNamespace(manifest_digest="manifest-a"),
         runtime=object(),
         semantic_space=object(),
         engine=engine,
@@ -60,6 +72,12 @@ class DiscoveryRequestTests(unittest.TestCase):
         for value in ("", "  ", None):
             with self.subTest(value=value), self.assertRaises(ValueError):
                 DiscoveryRequest(value)
+
+    def test_request_bounds_query_length_without_rewriting_text(self):
+        query = "é" * MAX_DISCOVERY_QUERY_CHARS
+        self.assertEqual(DiscoveryRequest(query).query, query)
+        with self.assertRaisesRegex(ValueError, "DISCOVERY_QUERY_TOO_LONG"):
+            DiscoveryRequest(query + "é")
 
     def test_search_request_cannot_supply_execution_authority(self):
         self.assertEqual(set(DiscoveryRequest.__dataclass_fields__), {"query", "top_k"})
@@ -89,11 +107,15 @@ class DiscoveryDelegationTests(unittest.TestCase):
         raw = SimpleNamespace(candidates=tuple(candidate(i) for i in range(4)))
         with patch(
             "vip_fvs.discovery_service._retrieve_multi_source", return_value=raw
-        ) as call, patch("vip_fvs.discovery_service.secrets.token_urlsafe", side_effect=["ref-a", "ref-b"]):
+        ) as call:
             result = discover(request, context=ctx)
 
         self.assertEqual(len(result.candidates), 2)
-        self.assertEqual([item.candidate_ref for item in result.candidates], ["ref-a", "ref-b"])
+        self.assertNotEqual(result.candidates[0].candidate_ref, result.candidates[1].candidate_ref)
+        self.assertEqual(result.candidates[0].generation_ref, result.candidates[1].generation_ref)
+        self.assertEqual(result.candidates[0].semantic_space_ref, result.candidates[1].semantic_space_ref)
+        self.assertEqual(result.candidates[0].source_revision_ref, result.candidates[1].source_revision_ref)
+        self.assertNotEqual(result.candidates[0].source_occurrence_ref, result.candidates[1].source_occurrence_ref)
         self.assertEqual([item.rank for item in result.candidates], [1, 2])
         self.assertEqual(result.candidates[0].query, request.query)
         self.assertEqual(result.index_availability, "AVAILABLE")
@@ -103,6 +125,14 @@ class DiscoveryDelegationTests(unittest.TestCase):
         self.assertFalse(hasattr(result.candidates[0], "source_sha256"))
         self.assertFalse(hasattr(result.candidates[0], "thumbnail_path"))
         self.assertFalse(hasattr(result, "manifest_digest"))
+        binding = _resolve_candidate_reference(ctx, result.candidates[0].candidate_ref)
+        self.assertEqual(binding.generation_id, "generation-a")
+        self.assertEqual(binding.semantic_space_id, "space-a")
+        self.assertEqual(binding.source_revision_id, "revision-a")
+        self.assertEqual(binding.source_occurrence_id, "occurrence-0")
+        self.assertIs(binding.candidate, raw.candidates[0])
+        with self.assertRaisesRegex(ValueError, "DISCOVERY_REFERENCE_UNKNOWN_OR_EXPIRED"):
+            _resolve_candidate_reference(ctx, "unknown-reference")
 
         args, kwargs = call.call_args
         self.assertEqual(args, (ctx.index_root, ctx.manifest, request.query))
@@ -116,13 +146,70 @@ class DiscoveryDelegationTests(unittest.TestCase):
 
     def test_missing_preview_and_source_state_remain_explicit(self):
         raw = SimpleNamespace(candidates=(candidate(0, thumbnail_status="MISSING"),))
-        with patch("vip_fvs.discovery_service._retrieve_multi_source", return_value=raw), patch(
-            "vip_fvs.discovery_service.secrets.token_urlsafe", return_value="ref-a"
-        ):
+        with patch("vip_fvs.discovery_service._retrieve_multi_source", return_value=raw):
             result = discover(DiscoveryRequest("plié"), context=context())
 
         self.assertEqual(result.candidates[0].source_availability, "NOT_OBSERVED")
         self.assertEqual(result.candidates[0].preview_availability, "UNAVAILABLE")
+
+    def test_reference_store_evicts_old_bindings_and_clear_invalidates_all(self):
+        store = DiscoveryReferenceStore(max_candidates=1)
+        ctx = context(reference_store=store)
+        raw = SimpleNamespace(candidates=(candidate(0), candidate(1)))
+        with patch("vip_fvs.discovery_service._retrieve_multi_source", return_value=raw):
+            result = discover(DiscoveryRequest("plié", top_k=2), context=ctx)
+
+        with self.assertRaisesRegex(ValueError, "DISCOVERY_REFERENCE_UNKNOWN_OR_EXPIRED"):
+            _resolve_candidate_reference(ctx, result.candidates[0].candidate_ref)
+        self.assertIs(
+            _resolve_candidate_reference(ctx, result.candidates[1].candidate_ref).candidate,
+            raw.candidates[1],
+        )
+        store.clear()
+        with self.assertRaisesRegex(ValueError, "DISCOVERY_REFERENCE_UNKNOWN_OR_EXPIRED"):
+            _resolve_candidate_reference(ctx, result.candidates[1].candidate_ref)
+
+    def test_generation_change_invalidates_previous_candidate_references(self):
+        generation = ["generation-a"]
+        ctx = context(generation_state=generation)
+        raw = SimpleNamespace(candidates=(candidate(0),))
+        with patch("vip_fvs.discovery_service._retrieve_multi_source", return_value=raw):
+            result = discover(DiscoveryRequest("plié"), context=ctx)
+
+        generation[0] = "generation-b"
+        with self.assertRaisesRegex(ValueError, "DISCOVERY_REFERENCE_UNKNOWN_OR_EXPIRED"):
+            _resolve_candidate_reference(ctx, result.candidates[0].candidate_ref)
+
+    def test_retrieval_failures_return_typed_sanitized_outcomes(self):
+        with patch(
+            "vip_fvs.discovery_service._retrieve_multi_source",
+            side_effect=ValueError("INDEX_FILE_MISSING:/private/index/vectors.f32"),
+        ):
+            unavailable = discover(DiscoveryRequest("plié"), context=context())
+        self.assertEqual(unavailable.status, "UNAVAILABLE")
+        self.assertEqual(unavailable.index_availability, "UNAVAILABLE")
+        self.assertEqual(unavailable.error_code, "INDEX_FILE_MISSING")
+        self.assertNotIn("/private", repr(unavailable))
+
+        with patch(
+            "vip_fvs.discovery_service._retrieve_multi_source",
+            side_effect=ValueError("SOURCE_OCCURRENCE_AMBIGUOUS"),
+        ):
+            error = discover(DiscoveryRequest("plié"), context=context())
+        self.assertEqual(error.status, "ERROR")
+        self.assertEqual(error.index_availability, "NOT_OBSERVED")
+        self.assertEqual(error.error_code, "SOURCE_OCCURRENCE_AMBIGUOUS")
+
+    def test_storage_error_does_not_leak_os_path_or_claim_index_state(self):
+        with patch(
+            "vip_fvs.discovery_service._retrieve_multi_source",
+            side_effect=PermissionError("/private/inventory/source_manifest.json"),
+        ):
+            result = discover(DiscoveryRequest("plié"), context=context())
+        self.assertEqual(result.status, "UNAVAILABLE")
+        self.assertEqual(result.index_availability, "NOT_OBSERVED")
+        self.assertEqual(result.error_code, "DISCOVERY_STORAGE_UNAVAILABLE")
+        self.assertNotIn("/private", repr(result))
 
 
 if __name__ == "__main__":
