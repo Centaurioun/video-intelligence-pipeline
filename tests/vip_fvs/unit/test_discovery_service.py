@@ -180,6 +180,41 @@ class DiscoveryDelegationTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "DISCOVERY_REFERENCE_UNKNOWN_OR_EXPIRED"):
             _resolve_candidate_reference(ctx, result.candidates[0].candidate_ref)
 
+    def test_concurrent_scope_change_refuses_to_register_old_search_results(self):
+        ctx = context()
+        raw = SimpleNamespace(candidates=(candidate(0),))
+
+        def change_scope_during_search(*_args, **_kwargs):
+            ctx.reference_store.activate_scope(("new-generation",))
+            return raw
+
+        with patch(
+            "vip_fvs.discovery_service._retrieve_multi_source",
+            side_effect=change_scope_during_search,
+        ):
+            result = discover(DiscoveryRequest("plié"), context=ctx)
+
+        self.assertEqual(result.status, "ERROR")
+        self.assertEqual(result.error_code, "DISCOVERY_CONTEXT_CHANGED_DURING_SEARCH")
+        self.assertEqual(result.candidates, ())
+
+    def test_empty_search_also_checks_scope_before_returning_no_match(self):
+        ctx = context()
+
+        def change_scope_during_empty_search(*_args, **_kwargs):
+            ctx.reference_store.activate_scope(("new-generation",))
+            return SimpleNamespace(candidates=())
+
+        with patch(
+            "vip_fvs.discovery_service._retrieve_multi_source",
+            side_effect=change_scope_during_empty_search,
+        ):
+            result = discover(DiscoveryRequest("plié"), context=ctx)
+
+        self.assertEqual(result.status, "ERROR")
+        self.assertEqual(result.error_code, "DISCOVERY_CONTEXT_CHANGED_DURING_SEARCH")
+        self.assertEqual(result.candidates, ())
+
     def test_retrieval_failures_return_typed_sanitized_outcomes(self):
         with patch(
             "vip_fvs.discovery_service._retrieve_multi_source",
