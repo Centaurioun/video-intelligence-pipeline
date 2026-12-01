@@ -1,0 +1,1069 @@
+{
+  "schema_version": 1,
+  "date": "2026-12-01",
+  "status": "STATIC_RESEARCH_REFERENCE_ONLY",
+  "vip_review_base": "3b38104ce2de00bedfae6fc4aa0c5dd4ef5c475d",
+  "spike_review_base": "78a34995af8521955924200ae314b7d474107b02",
+  "upstream": {
+    "repository": "google-gemma/cookbook",
+    "commit": "39627b14abf983c1493770e7ac93e6dec83e6731",
+    "tree": "39627b14abf983c1493770e7ac93e6dec83e6731",
+    "notebooks": 168,
+    "active_notebooks": 59,
+    "archived_notebooks": 109,
+    "license": "Apache-2.0",
+    "license_blob": "261eeb9e9f8b2b4b0d119366dda99c6fd7d35c64"
+  },
+  "archive_policy": "Source-only derived copies; code and markdown source cells preserved except disclosed inline image removal; outputs/attachments/execution counts/nonessential metadata removed; warning added. DO NOT RUN without authority.",
+  "entries": [
+    {
+      "path": "docs/embeddinggemma/inference-embeddinggemma-with-sentence-transformers.ipynb",
+      "upstream_blob": "5723d3990d8ae55dc5b2e2bb4113d93d835087a2",
+      "upstream_bytes": 37527,
+      "copy_path": "notebooks/docs/embeddinggemma/inference-embeddinggemma-with-sentence-transformers.ipynb",
+      "copy_blob": "04bbfbd65daffc994ea3cf5b3415a0717a86b550",
+      "original_cells": 35,
+      "removed_outputs": 12,
+      "priority": "P1",
+      "reuse": "Task prompts, zero-shot retrieval/routing, MRL and normalized dot product.",
+      "modification": "Original source cells retained.",
+      "source_url": "https://github.com/google-gemma/cookbook/blob/39627b14abf983c1493770e7ac93e6dec83e6731/docs/embeddinggemma/inference-embeddinggemma-with-sentence-transformers.ipynb",
+      "colab_url": "https://colab.research.google.com/github/google-gemma/cookbook/blob/39627b14abf983c1493770e7ac93e6dec83e6731/docs/embeddinggemma/inference-embeddinggemma-with-sentence-transformers.ipynb",
+      "status": "SOURCE_ONLY_REFERENCE"
+    },
+    {
+      "path": "docs/embeddinggemma/multimodal-embeddinggemma-with-sentence-transformers.ipynb",
+      "upstream_blob": "dde5d0ebcf4d303857885b36a8ead801c768be73",
+      "upstream_bytes": 866353,
+      "copy_path": "notebooks/docs/embeddinggemma/multimodal-embeddinggemma-with-sentence-transformers.ipynb",
+      "copy_blob": "df168c72734f0686fc1a01fb2807803eb04cc391",
+      "original_cells": 30,
+      "removed_outputs": 20,
+      "priority": "P1",
+      "reuse": "Image/audio/video/reference/interleaved inputs and processor options.",
+      "modification": "Original source cells retained.",
+      "source_url": "https://github.com/google-gemma/cookbook/blob/39627b14abf983c1493770e7ac93e6dec83e6731/docs/embeddinggemma/multimodal-embeddinggemma-with-sentence-transformers.ipynb",
+      "colab_url": "https://colab.research.google.com/github/google-gemma/cookbook/blob/39627b14abf983c1493770e7ac93e6dec83e6731/docs/embeddinggemma/multimodal-embeddinggemma-with-sentence-transformers.ipynb",
+      "status": "SOURCE_ONLY_REFERENCE"
+    },
+    {
+      "path": "docs/embeddinggemma/fine-tuning-embeddinggemma-with-sentence-transformers.ipynb",
+      "upstream_blob": "162f9b6d4e30c82a62563c994c3444b81b257fb1",
+      "upstream_bytes": 26236,
+      "copy_path": "notebooks/docs/embeddinggemma/fine-tuning-embeddinggemma-with-sentence-transformers.ipynb",
+      "copy_blob": "d2b8e5a96a4b6826818f28c4e5df949ff246c0c7",
+      "original_cells": 24,
+      "removed_outputs": 11,
+      "priority": "P2",
+      "reuse": "Terminology adaptation and contrastive text training; retain multimodal regression tests.",
+      "modification": "Original source cells retained.",
+      "source_url": "https://github.com/google-gemma/cookbook/blob/39627b14abf983c1493770e7ac93e6dec83e6731/docs/embeddinggemma/fine-tuning-embeddinggemma-with-sentence-transformers.ipynb",
+      "colab_url": "https://colab.research.google.com/github/google-gemma/cookbook/blob/39627b14abf983c1493770e7ac93e6dec83e6731/docs/embeddinggemma/fine-tuning-embeddinggemma-with-sentence-transformers.ipynb",
+      "status": "SOURCE_ONLY_REFERENCE"
+    },
+    {
+      "path": "docs/embeddinggemma/fine-tuning-multimodal-embeddinggemma-with-sentence-transformers.ipynb",
+      "upstream_blob": "5068fa5cb6cd653f603707629c4d2971d37ffb4c",
+      "upstream_bytes": 524984,
+      "copy_path": "notebooks/docs/embeddinggemma/fine-tuning-multimodal-embeddinggemma-with-sentence-transformers.ipynb",
+      "copy_blob": "19fe241ef92e6c9bf1782e20cb25ce8f4457e7d2",
+      "original_cells": 29,
+      "removed_outputs": 18,
+      "priority": "P1R",
+      "reuse": "Primary training reference, baseline retrieval, image triplets, column-specific prompt, loss, save/reload.",
+      "modification": "Original source cells retained.",
+      "source_url": "https://github.com/google-gemma/cookbook/blob/39627b14abf983c1493770e7ac93e6dec83e6731/docs/embeddinggemma/fine-tuning-multimodal-embeddinggemma-with-sentence-transformers.ipynb",
+      "colab_url": "https://colab.research.google.com/github/google-gemma/cookbook/blob/39627b14abf983c1493770e7ac93e6dec83e6731/docs/embeddinggemma/fine-tuning-multimodal-embeddinggemma-with-sentence-transformers.ipynb",
+      "status": "SOURCE_ONLY_REFERENCE"
+    },
+    {
+      "path": "tutorials/RAG_with_EmbeddingGemma.ipynb",
+      "upstream_blob": "a92020e24e14fa4b5a1c7c8ea688ee3a363b9b0a",
+      "upstream_bytes": 27255,
+      "copy_path": "notebooks/tutorials/RAG_with_EmbeddingGemma.ipynb",
+      "copy_blob": "0396d6b62a021805aa71a84d2fe9d1929b45d178",
+      "original_cells": 22,
+      "removed_outputs": 6,
+      "priority": "P1",
+      "reuse": "Simple RAG: candidate retrieval and grounded context, substitute existing AI client.",
+      "modification": "Original source cells retained.",
+      "source_url": "https://github.com/google-gemma/cookbook/blob/39627b14abf983c1493770e7ac93e6dec83e6731/tutorials/RAG_with_EmbeddingGemma.ipynb",
+      "colab_url": "https://colab.research.google.com/github/google-gemma/cookbook/blob/39627b14abf983c1493770e7ac93e6dec83e6731/tutorials/RAG_with_EmbeddingGemma.ipynb",
+      "status": "SOURCE_ONLY_REFERENCE"
+    },
+    {
+      "path": "tutorials/Agentic_RAG.ipynb",
+      "upstream_blob": "958abb2709d5381525af668abab8fe327696cfe1",
+      "upstream_bytes": 417922,
+      "copy_path": "notebooks/tutorials/Agentic_RAG.ipynb",
+      "copy_blob": "ee4cb2acab846971cd6409962c4610a2d96d9af0",
+      "original_cells": 42,
+      "removed_outputs": 11,
+      "priority": "P1",
+      "reuse": "Bounded tool-based iterative retrieval, audit traces; original cloud stack is not a dependency.",
+      "modification": "Upstream markdown cell 39 inline data:image removed; all code cells retained.",
+      "source_url": "https://github.com/google-gemma/cookbook/blob/39627b14abf983c1493770e7ac93e6dec83e6731/tutorials/Agentic_RAG.ipynb",
+      "colab_url": "https://colab.research.google.com/github/google-gemma/cookbook/blob/39627b14abf983c1493770e7ac93e6dec83e6731/tutorials/Agentic_RAG.ipynb",
+      "status": "SOURCE_ONLY_REFERENCE"
+    },
+    {
+      "path": "tutorials/Image_Segmentation.ipynb",
+      "upstream_blob": "9cb79255e748947095bdcc99e39a76502f7e5788",
+      "upstream_bytes": 465137,
+      "copy_path": "notebooks/tutorials/Image_Segmentation.ipynb",
+      "copy_blob": "17ef27f4da9ac92d0d967bfceae527a0e3eeb268",
+      "original_cells": 17,
+      "removed_outputs": 14,
+      "priority": "P2",
+      "reuse": "Normalized polygon/box handling, ROI visualization; pose-derived crops first.",
+      "modification": "Original source cells retained.",
+      "source_url": "https://github.com/google-gemma/cookbook/blob/39627b14abf983c1493770e7ac93e6dec83e6731/tutorials/Image_Segmentation.ipynb",
+      "colab_url": "https://colab.research.google.com/github/google-gemma/cookbook/blob/39627b14abf983c1493770e7ac93e6dec83e6731/tutorials/Image_Segmentation.ipynb",
+      "status": "SOURCE_ONLY_REFERENCE"
+    },
+    {
+      "path": "docs/capabilities/vision/image.ipynb",
+      "upstream_blob": "fcb4d7479087d05abc40885ab80711dab70d81d1",
+      "upstream_bytes": 7634668,
+      "copy_path": "notebooks/docs/capabilities/vision/image.ipynb",
+      "copy_blob": "8646561ebe1825888217a42b1cd070235406074f",
+      "original_cells": 24,
+      "removed_outputs": 23,
+      "priority": "P2",
+      "reuse": "Multi-image prompts, OCR, boxes, variable resolution and token counting.",
+      "modification": "Original source cells retained.",
+      "source_url": "https://github.com/google-gemma/cookbook/blob/39627b14abf983c1493770e7ac93e6dec83e6731/docs/capabilities/vision/image.ipynb",
+      "colab_url": "https://colab.research.google.com/github/google-gemma/cookbook/blob/39627b14abf983c1493770e7ac93e6dec83e6731/docs/capabilities/vision/image.ipynb",
+      "status": "SOURCE_ONLY_REFERENCE"
+    },
+    {
+      "path": "docs/capabilities/vision/video.ipynb",
+      "upstream_blob": "6bcb3eda1ea935acb31d3843e03613ce5d49ce51",
+      "upstream_bytes": 33049,
+      "copy_path": "notebooks/docs/capabilities/vision/video.ipynb",
+      "copy_blob": "797942905ff9ec11b7cbeceb3dbde10eb6297bc2",
+      "original_cells": 13,
+      "removed_outputs": 9,
+      "priority": "P2",
+      "reuse": "Video prompting patterns; ordered source-native frames and candidate review.",
+      "modification": "Original source cells retained.",
+      "source_url": "https://github.com/google-gemma/cookbook/blob/39627b14abf983c1493770e7ac93e6dec83e6731/docs/capabilities/vision/video.ipynb",
+      "colab_url": "https://colab.research.google.com/github/google-gemma/cookbook/blob/39627b14abf983c1493770e7ac93e6dec83e6731/docs/capabilities/vision/video.ipynb",
+      "status": "SOURCE_ONLY_REFERENCE"
+    },
+    {
+      "path": "docs/core/huggingface_vision_finetune_qlora.ipynb",
+      "upstream_blob": "2b7ae54d80c55ea415fc56f6e64fde66edfa03ef",
+      "upstream_bytes": 42157,
+      "copy_path": "notebooks/docs/core/huggingface_vision_finetune_qlora.ipynb",
+      "copy_blob": "c0b624363292df08f48eadd7a1641901e18aee58",
+      "original_cells": 30,
+      "removed_outputs": 19,
+      "priority": "P3",
+      "reuse": "Generative VLM SFT/QLoRA; not an embedding trainer or needed model.",
+      "modification": "Original source cells retained.",
+      "source_url": "https://github.com/google-gemma/cookbook/blob/39627b14abf983c1493770e7ac93e6dec83e6731/docs/core/huggingface_vision_finetune_qlora.ipynb",
+      "colab_url": "https://colab.research.google.com/github/google-gemma/cookbook/blob/39627b14abf983c1493770e7ac93e6dec83e6731/docs/core/huggingface_vision_finetune_qlora.ipynb",
+      "status": "SOURCE_ONLY_REFERENCE"
+    },
+    {
+      "path": "docs/core/huggingface_text_finetune_qlora.ipynb",
+      "upstream_blob": "e0e90326a7ee85166bbdf9afc23ce17c443e51a6",
+      "upstream_bytes": 38928,
+      "copy_path": "notebooks/docs/core/huggingface_text_finetune_qlora.ipynb",
+      "copy_blob": "f89c7de65aaf4696650086cb8875f48627d59b6e",
+      "original_cells": 30,
+      "removed_outputs": 18,
+      "priority": "P3",
+      "reuse": "Generative text SFT/QLoRA; constrained tool schemas instead of free-form SQL.",
+      "modification": "Original source cells retained.",
+      "source_url": "https://github.com/google-gemma/cookbook/blob/39627b14abf983c1493770e7ac93e6dec83e6731/docs/core/huggingface_text_finetune_qlora.ipynb",
+      "colab_url": "https://colab.research.google.com/github/google-gemma/cookbook/blob/39627b14abf983c1493770e7ac93e6dec83e6731/docs/core/huggingface_text_finetune_qlora.ipynb",
+      "status": "SOURCE_ONLY_REFERENCE"
+    },
+    {
+      "path": "tutorials/EmbeddingGemma2_LiteRT_RAG.ipynb",
+      "upstream_blob": "ab2983acb7c7c4ad223a52b41b8a1c1180c9b8f4",
+      "upstream_bytes": 16150,
+      "copy_path": "notebooks/tutorials/EmbeddingGemma2_LiteRT_RAG.ipynb",
+      "copy_blob": "5a73d6b32a22f29204266d96996011a676e9aeb6",
+      "original_cells": 22,
+      "removed_outputs": 2,
+      "priority": "P2",
+      "reuse": "Edge EmbeddingEngine, reusable local retrieval, persistent shard; investigate runtime parity before adoption.",
+      "modification": "Original source cells retained.",
+      "source_url": "https://github.com/google-gemma/cookbook/blob/39627b14abf983c1493770e7ac93e6dec83e6731/tutorials/EmbeddingGemma2_LiteRT_RAG.ipynb",
+      "colab_url": "https://colab.research.google.com/github/google-gemma/cookbook/blob/39627b14abf983c1493770e7ac93e6dec83e6731/tutorials/EmbeddingGemma2_LiteRT_RAG.ipynb",
+      "status": "SOURCE_ONLY_REFERENCE"
+    },
+    {
+      "path": "tutorials/Zero_Cloud_Hybrid_RAG_SQLite_FTS5_Gemma.ipynb",
+      "upstream_blob": "6d2e6a9f2dba69de80cfc60c9f07c87573046f91",
+      "upstream_bytes": 15502,
+      "copy_path": "notebooks/tutorials/Zero_Cloud_Hybrid_RAG_SQLite_FTS5_Gemma.ipynb",
+      "copy_blob": "aed51d065366c5c233385f5f48910c5082b4adec",
+      "original_cells": 13,
+      "removed_outputs": 0,
+      "priority": "P1",
+      "reuse": "Dense + FTS5/BM25 + reciprocal rank fusion (RRF); reject fake random-vector and canned-answer fallbacks.",
+      "modification": "Original source cells retained.",
+      "source_url": "https://github.com/google-gemma/cookbook/blob/39627b14abf983c1493770e7ac93e6dec83e6731/tutorials/Zero_Cloud_Hybrid_RAG_SQLite_FTS5_Gemma.ipynb",
+      "colab_url": "https://colab.research.google.com/github/google-gemma/cookbook/blob/39627b14abf983c1493770e7ac93e6dec83e6731/tutorials/Zero_Cloud_Hybrid_RAG_SQLite_FTS5_Gemma.ipynb",
+      "status": "SOURCE_ONLY_REFERENCE"
+    },
+    {
+      "path": "docs/capabilities/audio.ipynb",
+      "upstream_blob": "54e017814eb76cf89fa9bda0b4723433090336f1",
+      "upstream_bytes": 30206,
+      "copy_path": "notebooks/docs/capabilities/audio.ipynb",
+      "copy_blob": "c3bc75934cc0ceef97923c48f7760735f70ebaaa",
+      "original_cells": 28,
+      "removed_outputs": 16,
+      "priority": "P2",
+      "reuse": "Audio understanding, ASR/translation patterns; distinct audio evidence, no automatic recording.",
+      "modification": "Original source cells retained.",
+      "source_url": "https://github.com/google-gemma/cookbook/blob/39627b14abf983c1493770e7ac93e6dec83e6731/docs/capabilities/audio.ipynb",
+      "colab_url": "https://colab.research.google.com/github/google-gemma/cookbook/blob/39627b14abf983c1493770e7ac93e6dec83e6731/docs/capabilities/audio.ipynb",
+      "status": "SOURCE_ONLY_REFERENCE"
+    },
+    {
+      "path": "docs/capabilities/text/function-calling-gemma4.ipynb",
+      "upstream_blob": "48e48ca257ff8e94436305318b6becf1b8e0c861",
+      "upstream_bytes": 37890,
+      "copy_path": "notebooks/docs/capabilities/text/function-calling-gemma4.ipynb",
+      "copy_blob": "74541563295b5863246dc0c14d6d855de92f9e0e",
+      "original_cells": 31,
+      "removed_outputs": 10,
+      "priority": "P2",
+      "reuse": "Schema and tool-call lifecycle lessons for existing supported MCP agents.",
+      "modification": "Original source cells retained.",
+      "source_url": "https://github.com/google-gemma/cookbook/blob/39627b14abf983c1493770e7ac93e6dec83e6731/docs/capabilities/text/function-calling-gemma4.ipynb",
+      "colab_url": "https://colab.research.google.com/github/google-gemma/cookbook/blob/39627b14abf983c1493770e7ac93e6dec83e6731/docs/capabilities/text/function-calling-gemma4.ipynb",
+      "status": "SOURCE_ONLY_REFERENCE"
+    },
+    {
+      "path": "docs/core/distributed_tuning.ipynb",
+      "upstream_blob": "f19e792928f6bf90aa1136f611945125a8486f6f",
+      "upstream_bytes": 55074,
+      "copy_path": "notebooks/docs/core/distributed_tuning.ipynb",
+      "copy_blob": "9becd52fc9a54b39bb6b1c5f58435dd99c374e1e",
+      "original_cells": 43,
+      "removed_outputs": 28,
+      "priority": "P3",
+      "reuse": "Historical generative Gemma Keras/JAX multi-device tuning concepts, not EG2 validation.",
+      "modification": "Original source cells retained.",
+      "source_url": "https://github.com/google-gemma/cookbook/blob/39627b14abf983c1493770e7ac93e6dec83e6731/docs/core/distributed_tuning.ipynb",
+      "colab_url": "https://colab.research.google.com/github/google-gemma/cookbook/blob/39627b14abf983c1493770e7ac93e6dec83e6731/docs/core/distributed_tuning.ipynb",
+      "status": "SOURCE_ONLY_REFERENCE"
+    },
+    {
+      "path": "tutorials/Data_Parallel_Inference_JAX_TPU_v5e8.ipynb",
+      "upstream_blob": "12a4cc5dfde49b1ab3109cd12499dcd3c824b492",
+      "upstream_bytes": 25945,
+      "copy_path": "notebooks/tutorials/Data_Parallel_Inference_JAX_TPU_v5e8.ipynb",
+      "copy_blob": "34a70b914322182e92e6e7e1b97135ed9b0e3d86",
+      "original_cells": 36,
+      "removed_outputs": 0,
+      "priority": "P3",
+      "reuse": "TPU inference mesh and batch profiling concepts, not EG2 training code.",
+      "modification": "Original source cells retained.",
+      "source_url": "https://github.com/google-gemma/cookbook/blob/39627b14abf983c1493770e7ac93e6dec83e6731/tutorials/Data_Parallel_Inference_JAX_TPU_v5e8.ipynb",
+      "colab_url": "https://colab.research.google.com/github/google-gemma/cookbook/blob/39627b14abf983c1493770e7ac93e6dec83e6731/tutorials/Data_Parallel_Inference_JAX_TPU_v5e8.ipynb",
+      "status": "SOURCE_ONLY_REFERENCE"
+    },
+    {
+      "path": ".archive/Gemma/[Gemma_2]Finetune_with_Torch_XLA.ipynb",
+      "upstream_blob": "11b1deb41c626319208eed8c045a484cdcdaf95d",
+      "upstream_bytes": 98937,
+      "copy_path": "notebooks/.archive/Gemma/[Gemma_2]Finetune_with_Torch_XLA.ipynb",
+      "copy_blob": "8299e56455aa6238b3e491b946e94f91867f8a7c",
+      "original_cells": 76,
+      "removed_outputs": 32,
+      "priority": "P3",
+      "reuse": "Historical PyTorch/XLA + TRL/LoRA TPU example; outdated dependencies, not a runnable EG2 recipe.",
+      "modification": "Original source cells retained.",
+      "source_url": "https://github.com/google-gemma/cookbook/blob/39627b14abf983c1493770e7ac93e6dec83e6731/.archive/Gemma/%5BGemma_2%5DFinetune_with_Torch_XLA.ipynb",
+      "colab_url": "https://colab.research.google.com/github/google-gemma/cookbook/blob/39627b14abf983c1493770e7ac93e6dec83e6731/.archive/Gemma/%5BGemma_2%5DFinetune_with_Torch_XLA.ipynb",
+      "status": "SOURCE_ONLY_REFERENCE"
+    }
+  ],
+  "link_only": [
+    {
+      "path": "apps/Gemma_4_HDP_Agentic_Security/Gemma_4_HDP_Agentic_Security.ipynb",
+      "upstream_blob": "6b3d473065ef3e8bbd24c558f50cc35c9857ad17",
+      "reason": "Scoped delegation, expiry, audit. Source read; missing expected notebook-local copyright/license notice; link only, no HDP dependency.",
+      "source_url": "https://github.com/google-gemma/cookbook/blob/39627b14abf983c1493770e7ac93e6dec83e6731/apps/Gemma_4_HDP_Agentic_Security/Gemma_4_HDP_Agentic_Security.ipynb",
+      "colab_url": "https://colab.research.google.com/github/google-gemma/cookbook/blob/39627b14abf983c1493770e7ac93e6dec83e6731/apps/Gemma_4_HDP_Agentic_Security/Gemma_4_HDP_Agentic_Security.ipynb",
+      "status": "INSPECTED_LINK_ONLY"
+    },
+    {
+      "path": "tutorials/On_Device_AI.ipynb",
+      "upstream_blob": "2d333aae553c895dae72cb493d9b4ddcbbd817b1",
+      "reason": "Earlier edge RAG uses embeddinggemma-300m and Gemma 4 LiteRT; redundant with EG2 edge example.",
+      "source_url": "https://github.com/google-gemma/cookbook/blob/39627b14abf983c1493770e7ac93e6dec83e6731/tutorials/On_Device_AI.ipynb",
+      "colab_url": "https://colab.research.google.com/github/google-gemma/cookbook/blob/39627b14abf983c1493770e7ac93e6dec83e6731/tutorials/On_Device_AI.ipynb",
+      "status": "INSPECTED_LINK_ONLY"
+    },
+    {
+      "path": "docs/integrations/langchain.ipynb",
+      "upstream_blob": "c2f44822b889138325c137d6182f62c1ee704359",
+      "reason": "Generative Gemma LangChain integrations, deployment/auth examples; no need to add stack.",
+      "source_url": "https://github.com/google-gemma/cookbook/blob/39627b14abf983c1493770e7ac93e6dec83e6731/docs/integrations/langchain.ipynb",
+      "colab_url": "https://colab.research.google.com/github/google-gemma/cookbook/blob/39627b14abf983c1493770e7ac93e6dec83e6731/docs/integrations/langchain.ipynb",
+      "status": "INSPECTED_LINK_ONLY"
+    },
+    {
+      "path": "docs/core/huggingface_text_full_finetune.ipynb",
+      "upstream_blob": "9a448f3ef0871d4c5c231cebf0af6aaf31a6340f",
+      "reason": "Gemma 3 generative SFT, not EG2 contrastive learning; includes cloud upload defaults.",
+      "source_url": "https://github.com/google-gemma/cookbook/blob/39627b14abf983c1493770e7ac93e6dec83e6731/docs/core/huggingface_text_full_finetune.ipynb",
+      "colab_url": "https://colab.research.google.com/github/google-gemma/cookbook/blob/39627b14abf983c1493770e7ac93e6dec83e6731/docs/core/huggingface_text_full_finetune.ipynb",
+      "status": "INSPECTED_LINK_ONLY"
+    },
+    {
+      "path": ".archive/Gemma/[Gemma_3]Local_Agentic_RAG.ipynb",
+      "upstream_blob": "f80307b36aa3c44797730edfec2a663195a2651d",
+      "reason": "Local Agno/Ollama/Qdrant RAG with thenlper/gte-large; architecture illustration only, avoid duplicate stack.",
+      "source_url": "https://github.com/google-gemma/cookbook/blob/39627b14abf983c1493770e7ac93e6dec83e6731/.archive/Gemma/%5BGemma_3%5DLocal_Agentic_RAG.ipynb",
+      "colab_url": "https://colab.research.google.com/github/google-gemma/cookbook/blob/39627b14abf983c1493770e7ac93e6dec83e6731/.archive/Gemma/%5BGemma_3%5DLocal_Agentic_RAG.ipynb",
+      "status": "INSPECTED_LINK_ONLY"
+    }
+  ],
+  "inventory_screening": "All notebook paths in the pinned recursive tree were screened by topic. Detailed source-cell review focused on the 23 selected records, not every unrelated/archive notebook.",
+  "remaining_inventory": [
+    {
+      "path": ".archive/CodeGemma/[CodeGemma_1]Common_use_cases.ipynb",
+      "blob": "fb6d632e781d63c7137d4dad66fec6f9dd647268",
+      "disposition": "TITLE/PATH_SCREENED_ONLY_NOT_SELECTED"
+    },
+    {
+      "path": ".archive/CodeGemma/[CodeGemma_1]Finetune_with_SQL.ipynb",
+      "blob": "82e7136e03c30d6d91ef7a7ed57295197649cd7e",
+      "disposition": "TITLE/PATH_SCREENED_ONLY_NOT_SELECTED"
+    },
+    {
+      "path": ".archive/Demos/Emoji-Gemma-on-Web/resources/Convert_Gemma_3_270M_to_LiteRT_for_MediaPipe_LLM_Inference_API.ipynb",
+      "blob": "1d74684ba5fa740f4fe7d20d1607900632e6127a",
+      "disposition": "TITLE/PATH_SCREENED_ONLY_NOT_SELECTED"
+    },
+    {
+      "path": ".archive/Demos/Emoji-Gemma-on-Web/resources/Convert_Gemma_3_270M_to_ONNX.ipynb",
+      "blob": "3487c9402a4a28cf1db3a9311992349feaa6628c",
+      "disposition": "TITLE/PATH_SCREENED_ONLY_NOT_SELECTED"
+    },
+    {
+      "path": ".archive/Demos/Emoji-Gemma-on-Web/resources/Fine_tune_Gemma_3_270M_for_emoji_generation.ipynb",
+      "blob": "d058cad622fd0bf12c5cbab4aebddb573a254e39",
+      "disposition": "TITLE/PATH_SCREENED_ONLY_NOT_SELECTED"
+    },
+    {
+      "path": ".archive/Demos/business-email-assistant/model-tuning/notebook/bakery_inquiry_model_tuned_with_gemma.ipynb",
+      "blob": "b08fb4fc04ed1e020fe1625a7f5f1e5fe16dd43b",
+      "disposition": "TITLE/PATH_SCREENED_ONLY_NOT_SELECTED"
+    },
+    {
+      "path": ".archive/Demos/spoken-language-tasks/k-gemma-it/spoken_language_tasks_with_gemma.ipynb",
+      "blob": "6ee55b5d5c8c1244d1e26f025eadfdb274cbff0c",
+      "disposition": "TITLE/PATH_SCREENED_ONLY_NOT_SELECTED"
+    },
+    {
+      "path": ".archive/FunctionGemma/[FunctionGemma]Finetune_FunctionGemma_270M_for_Mobile_Actions_with_Hugging_Face.ipynb",
+      "blob": "3685d819a1033c6916fd51e26e21bc4fcc486176",
+      "disposition": "TITLE/PATH_SCREENED_ONLY_NOT_SELECTED"
+    },
+    {
+      "path": ".archive/FunctionGemma/[FunctionGemma]Finetune_FunctionGemma_270M_for_Mobile_Actions_with_Tunix.ipynb",
+      "blob": "215682e1bb9b3fd0003db06b39cd177b2ecbab5b",
+      "disposition": "TITLE/PATH_SCREENED_ONLY_NOT_SELECTED"
+    },
+    {
+      "path": ".archive/Gemma/[Gemma_1]Advanced_Prompting_Techniques.ipynb",
+      "blob": "265d069904d97f4f1ff9325fa9980c736b6e5d57",
+      "disposition": "TITLE/PATH_SCREENED_ONLY_NOT_SELECTED"
+    },
+    {
+      "path": ".archive/Gemma/[Gemma_1]Basics_with_HF.ipynb",
+      "blob": "ad9c8c10bcd800db8bf1adbfa9f2112534c04919",
+      "disposition": "TITLE/PATH_SCREENED_ONLY_NOT_SELECTED"
+    },
+    {
+      "path": ".archive/Gemma/[Gemma_1]Common_use_cases.ipynb",
+      "blob": "40d8a4bcb4a2d704ef2e6acd6714c11c4b0e5267",
+      "disposition": "TITLE/PATH_SCREENED_ONLY_NOT_SELECTED"
+    },
+    {
+      "path": ".archive/Gemma/[Gemma_1]Finetune_distributed.ipynb",
+      "blob": "24eaf5f6d9b163cdf4f3226299163e5c531130b7",
+      "disposition": "TITLE/PATH_SCREENED_ONLY_NOT_SELECTED"
+    },
+    {
+      "path": ".archive/Gemma/[Gemma_1]Finetune_with_LLaMA_Factory.ipynb",
+      "blob": "655390e3cbc3c37e67dd57d69a9a835d8cc898f6",
+      "disposition": "TITLE/PATH_SCREENED_ONLY_NOT_SELECTED"
+    },
+    {
+      "path": ".archive/Gemma/[Gemma_1]Finetune_with_XTuner.ipynb",
+      "blob": "15bf16ee5dc9ceb80904ec96de6b6ba2dab5a642",
+      "disposition": "TITLE/PATH_SCREENED_ONLY_NOT_SELECTED"
+    },
+    {
+      "path": ".archive/Gemma/[Gemma_1]Inference_on_TPU.ipynb",
+      "blob": "4f560ccdc87a0cfc7fc878955b756c1ac21a2e4e",
+      "disposition": "TITLE/PATH_SCREENED_ONLY_NOT_SELECTED"
+    },
+    {
+      "path": ".archive/Gemma/[Gemma_1]Minimal_RAG.ipynb",
+      "blob": "ffef0fad4a3ebfbb6982a7dcfd42af1ad5f87aea",
+      "disposition": "TITLE/PATH_SCREENED_ONLY_NOT_SELECTED"
+    },
+    {
+      "path": ".archive/Gemma/[Gemma_1]RAG_with_ChromaDB.ipynb",
+      "blob": "47848f90c867187248af752dfef3d9638f9e419b",
+      "disposition": "TITLE/PATH_SCREENED_ONLY_NOT_SELECTED"
+    },
+    {
+      "path": ".archive/Gemma/[Gemma_1]Using_with_Ollama.ipynb",
+      "blob": "300711d198d431f21307a1a7aafccccda07d933a",
+      "disposition": "TITLE/PATH_SCREENED_ONLY_NOT_SELECTED"
+    },
+    {
+      "path": ".archive/Gemma/[Gemma_1]Using_with_OneTwo.ipynb",
+      "blob": "16aaae52297901643cd7ac177423f24a200fed11",
+      "disposition": "TITLE/PATH_SCREENED_ONLY_NOT_SELECTED"
+    },
+    {
+      "path": ".archive/Gemma/[Gemma_1]data_parallel_inference_in_jax_tpu.ipynb",
+      "blob": "f8873853832ccb3a72a5f1f31d9ab6685348c822",
+      "disposition": "TITLE/PATH_SCREENED_ONLY_NOT_SELECTED"
+    },
+    {
+      "path": ".archive/Gemma/[Gemma_2]Agentic_AI.ipynb",
+      "blob": "c223f1281b6eb69843e0cea1936b8564a8f13b07",
+      "disposition": "TITLE/PATH_SCREENED_ONLY_NOT_SELECTED"
+    },
+    {
+      "path": ".archive/Gemma/[Gemma_2]Aligning_DPO.ipynb",
+      "blob": "73511b9e3541120125a9982cdfd800f0314946be",
+      "disposition": "TITLE/PATH_SCREENED_ONLY_NOT_SELECTED"
+    },
+    {
+      "path": ".archive/Gemma/[Gemma_2]Constrained_generation.ipynb",
+      "blob": "c7b0888858fad42d3bf7f8e22b28d2e99a3305d9",
+      "disposition": "TITLE/PATH_SCREENED_ONLY_NOT_SELECTED"
+    },
+    {
+      "path": ".archive/Gemma/[Gemma_2]Custom_Vocabulary.ipynb",
+      "blob": "ea098f3d3f1bdd06cbf920c75af04d5c7d3488f1",
+      "disposition": "TITLE/PATH_SCREENED_ONLY_NOT_SELECTED"
+    },
+    {
+      "path": ".archive/Gemma/[Gemma_2]DeFi_Protocol_Development.ipynb",
+      "blob": "c586033f91ab9cdb855617abaa7c2d319a841c97",
+      "disposition": "TITLE/PATH_SCREENED_ONLY_NOT_SELECTED"
+    },
+    {
+      "path": ".archive/Gemma/[Gemma_2]Deploy_in_Vertex_AI.ipynb",
+      "blob": "a1c50b320b0c02d0d124cded21e3674ea3ed7395",
+      "disposition": "TITLE/PATH_SCREENED_ONLY_NOT_SELECTED"
+    },
+    {
+      "path": ".archive/Gemma/[Gemma_2]Deploy_with_vLLM.ipynb",
+      "blob": "4d8c0f2573d3313fb03a5fa35747956ce5906858",
+      "disposition": "TITLE/PATH_SCREENED_ONLY_NOT_SELECTED"
+    },
+    {
+      "path": ".archive/Gemma/[Gemma_2]Finetune_with_Axolotl.ipynb",
+      "blob": "25da1c5db148841a4893745908a5f12d0e18552f",
+      "disposition": "TITLE/PATH_SCREENED_ONLY_NOT_SELECTED"
+    },
+    {
+      "path": ".archive/Gemma/[Gemma_2]Finetune_with_CALM.ipynb",
+      "blob": "21f5d492f9620106740ca98b0a99a742b07b7e9c",
+      "disposition": "TITLE/PATH_SCREENED_ONLY_NOT_SELECTED"
+    },
+    {
+      "path": ".archive/Gemma/[Gemma_2]Finetune_with_Function_Calling.ipynb",
+      "blob": "0d81a72948da9ef1dde3d4a91a7adc1d44497bd6",
+      "disposition": "TITLE/PATH_SCREENED_ONLY_NOT_SELECTED"
+    },
+    {
+      "path": ".archive/Gemma/[Gemma_2]Finetune_with_JORA.ipynb",
+      "blob": "3c608494163e09d3b28531e995d3b22bdfcc55df",
+      "disposition": "TITLE/PATH_SCREENED_ONLY_NOT_SELECTED"
+    },
+    {
+      "path": ".archive/Gemma/[Gemma_2]Finetune_with_LORA.ipynb",
+      "blob": "11f0bcb3589d04566fe7244abf7c0c2a27eb1321",
+      "disposition": "TITLE/PATH_SCREENED_ONLY_NOT_SELECTED"
+    },
+    {
+      "path": ".archive/Gemma/[Gemma_2]Finetune_with_LitGPT.ipynb",
+      "blob": "b76cfbffd65e502b5736617c81ca8acedb36ec7e",
+      "disposition": "TITLE/PATH_SCREENED_ONLY_NOT_SELECTED"
+    },
+    {
+      "path": ".archive/Gemma/[Gemma_2]Finetune_with_Unsloth.ipynb",
+      "blob": "bfd3cdf8e46f25309c791533f1a230b5cb3d07b6",
+      "disposition": "TITLE/PATH_SCREENED_ONLY_NOT_SELECTED"
+    },
+    {
+      "path": ".archive/Gemma/[Gemma_2]Function_Calling_with_Groq_Langchain.ipynb",
+      "blob": "89e7ba164e31767a251b7de2098cff98d9ba0aaf",
+      "disposition": "TITLE/PATH_SCREENED_ONLY_NOT_SELECTED"
+    },
+    {
+      "path": ".archive/Gemma/[Gemma_2]Game_Design_Brainstorming.ipynb",
+      "blob": "0cf397c08d8362939d19b32028f54ef2a5f4446f",
+      "disposition": "TITLE/PATH_SCREENED_ONLY_NOT_SELECTED"
+    },
+    {
+      "path": ".archive/Gemma/[Gemma_2]Gradio_Chatbot.ipynb",
+      "blob": "3725329ab66743ea391b1ebd590e621cd13e630f",
+      "disposition": "TITLE/PATH_SCREENED_ONLY_NOT_SELECTED"
+    },
+    {
+      "path": ".archive/Gemma/[Gemma_2]Guess_the_word.ipynb",
+      "blob": "7776a0bd508a6e2b16fb9f7c45005cffebbe5f39",
+      "disposition": "TITLE/PATH_SCREENED_ONLY_NOT_SELECTED"
+    },
+    {
+      "path": ".archive/Gemma/[Gemma_2]Keras_Quickstart.ipynb",
+      "blob": "9c57ad266fb5c1b2ccaabb3553217df1f2e674fa",
+      "disposition": "TITLE/PATH_SCREENED_ONLY_NOT_SELECTED"
+    },
+    {
+      "path": ".archive/Gemma/[Gemma_2]Keras_Quickstart_Chat.ipynb",
+      "blob": "96f79e4ecba1086b468e3fb84c7ca7cb62ac357d",
+      "disposition": "TITLE/PATH_SCREENED_ONLY_NOT_SELECTED"
+    },
+    {
+      "path": ".archive/Gemma/[Gemma_2]LangChain_chaining.ipynb",
+      "blob": "16143b435cd0e8828cbd6a3f309b22b6ba3ff8f9",
+      "disposition": "TITLE/PATH_SCREENED_ONLY_NOT_SELECTED"
+    },
+    {
+      "path": ".archive/Gemma/[Gemma_2]Prompt_chaining.ipynb",
+      "blob": "d517ac5f11b40e56061fe96d8fd4055f061d0838",
+      "disposition": "TITLE/PATH_SCREENED_ONLY_NOT_SELECTED"
+    },
+    {
+      "path": ".archive/Gemma/[Gemma_2]RAG_LlamaIndex.ipynb",
+      "blob": "d54124ed2f2f30e955d260d375a1e416ad8b85da",
+      "disposition": "TITLE/PATH_SCREENED_ONLY_NOT_SELECTED"
+    },
+    {
+      "path": ".archive/Gemma/[Gemma_2]RAG_PDF_Search_in_multiple_documents_on_Colab.ipynb",
+      "blob": "02dbab0902105a0dc0a1be3791a6d438bbf90662",
+      "disposition": "TITLE/PATH_SCREENED_ONLY_NOT_SELECTED"
+    },
+    {
+      "path": ".archive/Gemma/[Gemma_2]Smart_Contract_Auditing.ipynb",
+      "blob": "f7b5b2ac814f33d4621f5d17439ff2691cad37f1",
+      "disposition": "TITLE/PATH_SCREENED_ONLY_NOT_SELECTED"
+    },
+    {
+      "path": ".archive/Gemma/[Gemma_2]Synthetic_data_generation.ipynb",
+      "blob": "5d190e6e4282f60a2493d816f67dc2480b138f90",
+      "disposition": "TITLE/PATH_SCREENED_ONLY_NOT_SELECTED"
+    },
+    {
+      "path": ".archive/Gemma/[Gemma_2]Translator_of_Old_Korean_Literature.ipynb",
+      "blob": "76377b74ca07da665778357b4faebd8df5848ef5",
+      "disposition": "TITLE/PATH_SCREENED_ONLY_NOT_SELECTED"
+    },
+    {
+      "path": ".archive/Gemma/[Gemma_2]Using_Gemini_and_Gemma_with_RouteLLM.ipynb",
+      "blob": "8baddfdf7ecfd549c7c2aef0545c124ed0da9539",
+      "disposition": "TITLE/PATH_SCREENED_ONLY_NOT_SELECTED"
+    },
+    {
+      "path": ".archive/Gemma/[Gemma_2]Using_with_Elasticsearch_and_LangChain.ipynb",
+      "blob": "3e4cde605ab1f7c1f3d6b14880a5dcb1f063fd26",
+      "disposition": "TITLE/PATH_SCREENED_ONLY_NOT_SELECTED"
+    },
+    {
+      "path": ".archive/Gemma/[Gemma_2]Using_with_Firebase_Genkit_and_Ollama.ipynb",
+      "blob": "b61affc5a2c55d4eeff66971cd2d033d2b171d9e",
+      "disposition": "TITLE/PATH_SCREENED_ONLY_NOT_SELECTED"
+    },
+    {
+      "path": ".archive/Gemma/[Gemma_2]Using_with_LLM_Comparator.ipynb",
+      "blob": "33ffb6edc7fbaa9cae947e37ad78464147e8ac07",
+      "disposition": "TITLE/PATH_SCREENED_ONLY_NOT_SELECTED"
+    },
+    {
+      "path": ".archive/Gemma/[Gemma_2]Using_with_LangChain.ipynb",
+      "blob": "818d66091f9ab54dad55c1a4989b90d81593b04d",
+      "disposition": "TITLE/PATH_SCREENED_ONLY_NOT_SELECTED"
+    },
+    {
+      "path": ".archive/Gemma/[Gemma_2]Using_with_Langfun_and_LlamaCpp.ipynb",
+      "blob": "2330cb1948aaac1a5fd79883c8891bd300b7d3f2",
+      "disposition": "TITLE/PATH_SCREENED_ONLY_NOT_SELECTED"
+    },
+    {
+      "path": ".archive/Gemma/[Gemma_2]Using_with_Langfun_and_LlamaCpp_Python_Bindings.ipynb",
+      "blob": "7192e4b02c136e7e94a198f8b4cd7f4edff7ec47",
+      "disposition": "TITLE/PATH_SCREENED_ONLY_NOT_SELECTED"
+    },
+    {
+      "path": ".archive/Gemma/[Gemma_2]Using_with_LlamaCpp.ipynb",
+      "blob": "ebb458dd9152126ac30b31e59fdeef1b4d428519",
+      "disposition": "TITLE/PATH_SCREENED_ONLY_NOT_SELECTED"
+    },
+    {
+      "path": ".archive/Gemma/[Gemma_2]Using_with_Llamafile.ipynb",
+      "blob": "a712a63046b7257f0a038819775c219aadea2a92",
+      "disposition": "TITLE/PATH_SCREENED_ONLY_NOT_SELECTED"
+    },
+    {
+      "path": ".archive/Gemma/[Gemma_2]Using_with_LocalGemma.ipynb",
+      "blob": "db7a775f1947010ea5f2250dbdd1f883acb68005",
+      "disposition": "TITLE/PATH_SCREENED_ONLY_NOT_SELECTED"
+    },
+    {
+      "path": ".archive/Gemma/[Gemma_2]Using_with_Mesop.ipynb",
+      "blob": "224382f40763cdd2520d46b7f4b83d83cd479a35",
+      "disposition": "TITLE/PATH_SCREENED_ONLY_NOT_SELECTED"
+    },
+    {
+      "path": ".archive/Gemma/[Gemma_2]Using_with_Ollama_Python.ipynb",
+      "blob": "ee770e9cf22bd102c88d607a66087112ab252b72",
+      "disposition": "TITLE/PATH_SCREENED_ONLY_NOT_SELECTED"
+    },
+    {
+      "path": ".archive/Gemma/[Gemma_2]Using_with_SGLang.ipynb",
+      "blob": "a8d922413977f094929a484cd979928f59ca4eab",
+      "disposition": "TITLE/PATH_SCREENED_ONLY_NOT_SELECTED"
+    },
+    {
+      "path": ".archive/Gemma/[Gemma_2]Using_with_Xinference.ipynb",
+      "blob": "6a7578b376130d0bb2605e36b69b71b9cc4c061b",
+      "disposition": "TITLE/PATH_SCREENED_ONLY_NOT_SELECTED"
+    },
+    {
+      "path": ".archive/Gemma/[Gemma_2]Using_with_mistral_rs.ipynb",
+      "blob": "4792fd75b01e94d7624dc71d3912f675d49dc1e2",
+      "disposition": "TITLE/PATH_SCREENED_ONLY_NOT_SELECTED"
+    },
+    {
+      "path": ".archive/Gemma/[Gemma_2]evaluation.ipynb",
+      "blob": "02997fb9325e1b1bc146eab8807e96e558bcbf2c",
+      "disposition": "TITLE/PATH_SCREENED_ONLY_NOT_SELECTED"
+    },
+    {
+      "path": ".archive/Gemma/[Gemma_2]for_Japan_using_Transformers_and_PyTorch.ipynb",
+      "blob": "dcce673d9d86a6ab3a1298e1406f4763f6942f26",
+      "disposition": "TITLE/PATH_SCREENED_ONLY_NOT_SELECTED"
+    },
+    {
+      "path": ".archive/Gemma/[Gemma_2]on_Groq.ipynb",
+      "blob": "2ff65fa1270f498c7e3365ca7c2358fee629205d",
+      "disposition": "TITLE/PATH_SCREENED_ONLY_NOT_SELECTED"
+    },
+    {
+      "path": ".archive/Gemma/[Gemma_3]Activation_Hacking.ipynb",
+      "blob": "73c039b34b95784bd3446d73fd148903910118f3",
+      "disposition": "TITLE/PATH_SCREENED_ONLY_NOT_SELECTED"
+    },
+    {
+      "path": ".archive/Gemma/[Gemma_3]Chess.ipynb",
+      "blob": "b138afe5ff1d525c4ab7d3684f9e71bde5dd9cf8",
+      "disposition": "TITLE/PATH_SCREENED_ONLY_NOT_SELECTED"
+    },
+    {
+      "path": ".archive/Gemma/[Gemma_3]Full_Model_Finetune_using_HF.ipynb",
+      "blob": "27c9ed7504f796f82e7eb5fcaa6a1fbf8706ab6c",
+      "disposition": "TITLE/PATH_SCREENED_ONLY_NOT_SELECTED"
+    },
+    {
+      "path": ".archive/Gemma/[Gemma_3]Function_Calling_Routing_and_Monitoring_using_Gemma_Google_Genai.ipynb",
+      "blob": "aa74c663bedbe5600e3e75d64fb97d5f48520496",
+      "disposition": "TITLE/PATH_SCREENED_ONLY_NOT_SELECTED"
+    },
+    {
+      "path": ".archive/Gemma/[Gemma_3]Function_Calling_with_HF.ipynb",
+      "blob": "ed7c8682651556cd87b9f82a27b8077c843828c3",
+      "disposition": "TITLE/PATH_SCREENED_ONLY_NOT_SELECTED"
+    },
+    {
+      "path": ".archive/Gemma/[Gemma_3]Function_Calling_with_HF_document_summarizer.ipynb",
+      "blob": "c0906d580a2e5c135ccf7605ec95bc5590774f8d",
+      "disposition": "TITLE/PATH_SCREENED_ONLY_NOT_SELECTED"
+    },
+    {
+      "path": ".archive/Gemma/[Gemma_3]Gradio_LlamaCpp_Chatbot.ipynb",
+      "blob": "4ffcf27c05ee4ff752199ff5bf018de852338d26",
+      "disposition": "TITLE/PATH_SCREENED_ONLY_NOT_SELECTED"
+    },
+    {
+      "path": ".archive/Gemma/[Gemma_3]In-context_Learning.ipynb",
+      "blob": "553a594c67e5ede01716c1d392907bf5b15c2dff",
+      "disposition": "TITLE/PATH_SCREENED_ONLY_NOT_SELECTED"
+    },
+    {
+      "path": ".archive/Gemma/[Gemma_3]Inference_images_and_videos.ipynb",
+      "blob": "8621408284a275cc4013d7182ef28d77a52e385f",
+      "disposition": "TITLE/PATH_SCREENED_ONLY_NOT_SELECTED"
+    },
+    {
+      "path": ".archive/Gemma/[Gemma_3]Meme_Generator.ipynb",
+      "blob": "ccf864408b52d233722eb9b4b823c05421780a19",
+      "disposition": "TITLE/PATH_SCREENED_ONLY_NOT_SELECTED"
+    },
+    {
+      "path": ".archive/Gemma/[Gemma_3]RAG_with_EmbeddingGemma.ipynb",
+      "blob": "f2fa43a3ad15afcda1c4f51a69e0e2d99d92da9c",
+      "disposition": "TITLE/PATH_SCREENED_ONLY_NOT_SELECTED"
+    },
+    {
+      "path": ".archive/Gemma/[Gemma_3]Speculative_Decoding.ipynb",
+      "blob": "aaf291ad5d6ac9f889081c87e6de5309a5ee55e5",
+      "disposition": "TITLE/PATH_SCREENED_ONLY_NOT_SELECTED"
+    },
+    {
+      "path": ".archive/Gemma/[Gemma_3]Using_with_Ollama_Python_Inference_with_Images.ipynb",
+      "blob": "f70b91990832653233e94d35120b624c2c59a187",
+      "disposition": "TITLE/PATH_SCREENED_ONLY_NOT_SELECTED"
+    },
+    {
+      "path": ".archive/Gemma/[Gemma_3]Using_with_Transformersjs.ipynb",
+      "blob": "714dfda1f8896d60a80fdb00850301fbb6ed8591",
+      "disposition": "TITLE/PATH_SCREENED_ONLY_NOT_SELECTED"
+    },
+    {
+      "path": ".archive/Gemma/[Gemma_3]Visual_Document_Extraction_to_JSON.ipynb",
+      "blob": "12e34798a08ddfd6b6a3a17f616645d3d5cbb0bf",
+      "disposition": "TITLE/PATH_SCREENED_ONLY_NOT_SELECTED"
+    },
+    {
+      "path": ".archive/Gemma/[Gemma_3n]Audio_understanding_with_HF.ipynb",
+      "blob": "6c05879c40effe609bc2fa12f7bd8cdfbb1dfd37",
+      "disposition": "TITLE/PATH_SCREENED_ONLY_NOT_SELECTED"
+    },
+    {
+      "path": ".archive/Gemma/[Gemma_3n]Finetuned_LoRA_Unsloth_on_Mental_Health_dataset.ipynb",
+      "blob": "f9adc0ae45d11599c8f44223ae6bac3b0629e020",
+      "disposition": "TITLE/PATH_SCREENED_ONLY_NOT_SELECTED"
+    },
+    {
+      "path": ".archive/Gemma/[Gemma_3n]MatFormer_Lab.ipynb",
+      "blob": "9ccaf5cbe63d5c1e376b7675eec55602ad43fd28",
+      "disposition": "TITLE/PATH_SCREENED_ONLY_NOT_SELECTED"
+    },
+    {
+      "path": ".archive/Gemma/[Gemma_3n]Multimodal_understanding_with_HF.ipynb",
+      "blob": "cfac7e5976564ba58fe7254cc0864d9a78c9cff8",
+      "disposition": "TITLE/PATH_SCREENED_ONLY_NOT_SELECTED"
+    },
+    {
+      "path": ".archive/Gemma/[Gemma_3n]Using_with_Transformersjs.ipynb",
+      "blob": "3ab988dc7ddb53533b97335c22b682de43f8ce53",
+      "disposition": "TITLE/PATH_SCREENED_ONLY_NOT_SELECTED"
+    },
+    {
+      "path": ".archive/PaliGemma/[PaliGemma_1]Common_use_cases.ipynb",
+      "blob": "5a8b5e93004826570dab487bee26b12969080186",
+      "disposition": "TITLE/PATH_SCREENED_ONLY_NOT_SELECTED"
+    },
+    {
+      "path": ".archive/PaliGemma/[PaliGemma_1]Finetune_with_Keras.ipynb",
+      "blob": "aaa4664761ad4d35e354d2561a34774b12d37ce9",
+      "disposition": "TITLE/PATH_SCREENED_ONLY_NOT_SELECTED"
+    },
+    {
+      "path": ".archive/PaliGemma/[PaliGemma_1]Finetune_with_image_captioning.ipynb",
+      "blob": "6084e0a94077644f24efdb3116a7854bd1c1ae64",
+      "disposition": "TITLE/PATH_SCREENED_ONLY_NOT_SELECTED"
+    },
+    {
+      "path": ".archive/PaliGemma/[PaliGemma_1]Finetune_with_image_description.ipynb",
+      "blob": "6200b237982f73ffdbc23c84831f7fd382dee1f3",
+      "disposition": "TITLE/PATH_SCREENED_ONLY_NOT_SELECTED"
+    },
+    {
+      "path": ".archive/PaliGemma/[PaliGemma_1]Finetune_with_object_detection.ipynb",
+      "blob": "9e472e816d2a74d15d0da4951fb773679d75327f",
+      "disposition": "TITLE/PATH_SCREENED_ONLY_NOT_SELECTED"
+    },
+    {
+      "path": ".archive/PaliGemma/[PaliGemma_1]Image_captioning.ipynb",
+      "blob": "5730e8b938d9ff540dfa4eb7aba8619ebbd4fb16",
+      "disposition": "TITLE/PATH_SCREENED_ONLY_NOT_SELECTED"
+    },
+    {
+      "path": ".archive/PaliGemma/[PaliGemma_1]Referring_expression_segmentation_in_images.ipynb",
+      "blob": "f98ea611940d4af003abc2eaa3c0a15f5e0926d3",
+      "disposition": "TITLE/PATH_SCREENED_ONLY_NOT_SELECTED"
+    },
+    {
+      "path": ".archive/PaliGemma/[PaliGemma_1]Referring_expression_segmentation_in_videos.ipynb",
+      "blob": "424828ac661fa7316397af7b59cf39b665ce21b7",
+      "disposition": "TITLE/PATH_SCREENED_ONLY_NOT_SELECTED"
+    },
+    {
+      "path": ".archive/PaliGemma/[PaliGemma_1]Using_with_Mesop.ipynb",
+      "blob": "17ecf787c9ffcf40e9d4e4e897074ed4ff2b5186",
+      "disposition": "TITLE/PATH_SCREENED_ONLY_NOT_SELECTED"
+    },
+    {
+      "path": ".archive/PaliGemma/[PaliGemma_1]Zero_shot_object_detection_in_images.ipynb",
+      "blob": "df3a17c915455b1458be672c495d59cb3b1e9616",
+      "disposition": "TITLE/PATH_SCREENED_ONLY_NOT_SELECTED"
+    },
+    {
+      "path": ".archive/PaliGemma/[PaliGemma_1]Zero_shot_object_detection_in_videos.ipynb",
+      "blob": "449bb9ed2f0806227ba41fb2b260afebfcda7da3",
+      "disposition": "TITLE/PATH_SCREENED_ONLY_NOT_SELECTED"
+    },
+    {
+      "path": ".archive/PaliGemma/[PaliGemma_2]Convert_PaliGemma2_to_ONNX.ipynb",
+      "blob": "75e0d2db18799de2e729c2084da7f17797c9b8bd",
+      "disposition": "TITLE/PATH_SCREENED_ONLY_NOT_SELECTED"
+    },
+    {
+      "path": ".archive/PaliGemma/[PaliGemma_2]Finetune_with_JAX.ipynb",
+      "blob": "a1a24c77f106b9b00cf4335cee732c566625c2d4",
+      "disposition": "TITLE/PATH_SCREENED_ONLY_NOT_SELECTED"
+    },
+    {
+      "path": ".archive/PaliGemma/[PaliGemma_2]Finetune_with_Keras.ipynb",
+      "blob": "dbadde06e8eb171dcb2b1c98bfcfd892b04a40fe",
+      "disposition": "TITLE/PATH_SCREENED_ONLY_NOT_SELECTED"
+    },
+    {
+      "path": ".archive/PaliGemma/[PaliGemma_2]Inference_PaliGemma2_with_Transformers_js.ipynb",
+      "blob": "3dac7c6cab81fc5348abf4cfe1d4842647a3279a",
+      "disposition": "TITLE/PATH_SCREENED_ONLY_NOT_SELECTED"
+    },
+    {
+      "path": ".archive/PaliGemma/[PaliGemma_2]Keras_Quickstart.ipynb",
+      "blob": "387231eaa9ab4d5871cdff3ac278ee1446b4083a",
+      "disposition": "TITLE/PATH_SCREENED_ONLY_NOT_SELECTED"
+    },
+    {
+      "path": ".archive/PaliGemma/[PaliGemma_2]Using_with_Transformersjs.ipynb",
+      "blob": "bae31a6b4fe5413d98d87306da2ddc986cbfa4f5",
+      "disposition": "TITLE/PATH_SCREENED_ONLY_NOT_SELECTED"
+    },
+    {
+      "path": ".archive/Workshops/Workshop_How_to_Fine_tuning_Gemma.ipynb",
+      "blob": "9a7320047dba47efad9d659c548d77da9405c843",
+      "disposition": "TITLE/PATH_SCREENED_ONLY_NOT_SELECTED"
+    },
+    {
+      "path": ".archive/Workshops/Workshop_How_to_Fine_tuning_Gemma_Transformers_Edition.ipynb",
+      "blob": "4a2b97c395439607161111a20cff3f8a9041c703",
+      "disposition": "TITLE/PATH_SCREENED_ONLY_NOT_SELECTED"
+    },
+    {
+      "path": ".archive/Workshops/[Gemma_1]Self_extend.ipynb",
+      "blob": "4a716eae1a0bf8255b0910a8126df06597b84dd8",
+      "disposition": "TITLE/PATH_SCREENED_ONLY_NOT_SELECTED"
+    },
+    {
+      "path": ".archive/Workshops/[Gemma_2]control_vectors.ipynb",
+      "blob": "e6091b35d7cff461fa209536003a6f2c462a1933",
+      "disposition": "TITLE/PATH_SCREENED_ONLY_NOT_SELECTED"
+    },
+    {
+      "path": "docs/capabilities/text/basic.ipynb",
+      "blob": "cc4d1e3363f263c3635f7634a7fd6990fc950ea3",
+      "disposition": "TITLE/PATH_SCREENED_ONLY_NOT_SELECTED"
+    },
+    {
+      "path": "docs/capabilities/thinking.ipynb",
+      "blob": "baceb21951f4d6de4408daeb0146d459b0ed3657",
+      "disposition": "TITLE/PATH_SCREENED_ONLY_NOT_SELECTED"
+    },
+    {
+      "path": "docs/codegemma/code_assist_keras.ipynb",
+      "blob": "83717ffca4352be318b135ac846e7ed882ed6a75",
+      "disposition": "TITLE/PATH_SCREENED_ONLY_NOT_SELECTED"
+    },
+    {
+      "path": "docs/codegemma/codegemma_flax_inference.ipynb",
+      "blob": "9603989dd31985ae8db0feda18e008513ad90879",
+      "disposition": "TITLE/PATH_SCREENED_ONLY_NOT_SELECTED"
+    },
+    {
+      "path": "docs/codegemma/keras_quickstart.ipynb",
+      "blob": "1d1528fe0aed62e7ced20e6290a1d06033b84391",
+      "disposition": "TITLE/PATH_SCREENED_ONLY_NOT_SELECTED"
+    },
+    {
+      "path": "docs/core/gemma_library.ipynb",
+      "blob": "7fb6b8ca344e389f0da3db5691199f4476611ba3",
+      "disposition": "TITLE/PATH_SCREENED_ONLY_NOT_SELECTED"
+    },
+    {
+      "path": "docs/core/huggingface_inference.ipynb",
+      "blob": "66676e6f2be4abcfac15d983b603b68256f1d338",
+      "disposition": "TITLE/PATH_SCREENED_ONLY_NOT_SELECTED"
+    },
+    {
+      "path": "docs/core/keras_inference.ipynb",
+      "blob": "3e864affc6ecd3c7d114f19132b1ce51202f23c7",
+      "disposition": "TITLE/PATH_SCREENED_ONLY_NOT_SELECTED"
+    },
+    {
+      "path": "docs/core/lora_tuning.ipynb",
+      "blob": "9a01cfa7dc6b37069d4ece2bc4e80747a81580fd",
+      "disposition": "TITLE/PATH_SCREENED_ONLY_NOT_SELECTED"
+    },
+    {
+      "path": "docs/core/pytorch_gemma.ipynb",
+      "blob": "b8690ce2fbb937a9508c006ccaede68a71b3ac6e",
+      "disposition": "TITLE/PATH_SCREENED_ONLY_NOT_SELECTED"
+    },
+    {
+      "path": "docs/diffusiongemma/inference-diffusiongemma-with-hf.ipynb",
+      "blob": "b6090895b72058741e5a7a20eb91d1e8805c1d8b",
+      "disposition": "TITLE/PATH_SCREENED_ONLY_NOT_SELECTED"
+    },
+    {
+      "path": "docs/functiongemma/finetuning-with-functiongemma.ipynb",
+      "blob": "84a2b764d5e2ac74646d655f62002cd076ad9286",
+      "disposition": "TITLE/PATH_SCREENED_ONLY_NOT_SELECTED"
+    },
+    {
+      "path": "docs/functiongemma/full-function-calling-sequence-with-functiongemma.ipynb",
+      "blob": "2ec24e23db5980a63414dd93b632308a36d99eb2",
+      "disposition": "TITLE/PATH_SCREENED_ONLY_NOT_SELECTED"
+    },
+    {
+      "path": "docs/functiongemma/function-calling-with-hf.ipynb",
+      "blob": "96ca60784c4941806ad87e107200fba48d4938ba",
+      "disposition": "TITLE/PATH_SCREENED_ONLY_NOT_SELECTED"
+    },
+    {
+      "path": "docs/gemma_chat.ipynb",
+      "blob": "8d2e2fc7810d84afec5b5fd40b00bfa6829574e7",
+      "disposition": "TITLE/PATH_SCREENED_ONLY_NOT_SELECTED"
+    },
+    {
+      "path": "docs/mtp/mtp.ipynb",
+      "blob": "1ece407b2eaf267ae9679ec026b2d1bbef0485e2",
+      "disposition": "TITLE/PATH_SCREENED_ONLY_NOT_SELECTED"
+    },
+    {
+      "path": "docs/paligemma/fine-tuning-paligemma.ipynb",
+      "blob": "13221bc8945df19d52cf5e9b030b11f373173026",
+      "disposition": "TITLE/PATH_SCREENED_ONLY_NOT_SELECTED"
+    },
+    {
+      "path": "docs/paligemma/inference-with-keras.ipynb",
+      "blob": "bdc63a5e4f1dc652be4732c62852f6fe4c235e48",
+      "disposition": "TITLE/PATH_SCREENED_ONLY_NOT_SELECTED"
+    },
+    {
+      "path": "docs/recurrentgemma/recurrentgemma_jax_finetune.ipynb",
+      "blob": "4f66a25521791a1f371ddbe07207122bb8d064ab",
+      "disposition": "TITLE/PATH_SCREENED_ONLY_NOT_SELECTED"
+    },
+    {
+      "path": "docs/recurrentgemma/recurrentgemma_jax_inference.ipynb",
+      "blob": "51c9027ef97210339f4219795d3cc62349777639",
+      "disposition": "TITLE/PATH_SCREENED_ONLY_NOT_SELECTED"
+    },
+    {
+      "path": "experiments/MedGemma/[MedGemma]Inference_using_HuggingFace.ipynb",
+      "blob": "6360ffc40558482e80380a9ce613b9797f2e2b79",
+      "disposition": "TITLE/PATH_SCREENED_ONLY_NOT_SELECTED"
+    },
+    {
+      "path": "experiments/MedGemma/[MedGemma]Inference_using_Ollama.ipynb",
+      "blob": "20967be43692c99c9664058777fd41fde1e58e08",
+      "disposition": "TITLE/PATH_SCREENED_ONLY_NOT_SELECTED"
+    },
+    {
+      "path": "experiments/TxGemma/[TxGemma]Agentic_Demo_with_Hugging_Face.ipynb",
+      "blob": "9df737e222be3f87f129d28dc7fe122c3c648ac1",
+      "disposition": "TITLE/PATH_SCREENED_ONLY_NOT_SELECTED"
+    },
+    {
+      "path": "experiments/TxGemma/[TxGemma]Finetune_with_Hugging_Face.ipynb",
+      "blob": "1394f093ec4c9747f7cd96da2b63318d2bdbaa5e",
+      "disposition": "TITLE/PATH_SCREENED_ONLY_NOT_SELECTED"
+    },
+    {
+      "path": "experiments/TxGemma/[TxGemma]Quickstart_with_Hugging_Face.ipynb",
+      "blob": "5ed15f91a73e091230a04be1352314e4febe92f5",
+      "disposition": "TITLE/PATH_SCREENED_ONLY_NOT_SELECTED"
+    },
+    {
+      "path": "experiments/TxGemma/[TxGemma]Quickstart_with_Model_Garden.ipynb",
+      "blob": "9e7b27efda06109458f79a029ff9ce5069e04a82",
+      "disposition": "TITLE/PATH_SCREENED_ONLY_NOT_SELECTED"
+    },
+    {
+      "path": "experiments/[T5Gemma]Example.ipynb",
+      "blob": "885b317fe0dfda799a611e25c0f55ff8523dd3db",
+      "disposition": "TITLE/PATH_SCREENED_ONLY_NOT_SELECTED"
+    },
+    {
+      "path": "experiments/[T5Gemma_2]Example.ipynb",
+      "blob": "d53d9a914da92394c22599dd96345e33b45dd89a",
+      "disposition": "TITLE/PATH_SCREENED_ONLY_NOT_SELECTED"
+    },
+    {
+      "path": "experiments/[TranslateGemma]Example.ipynb",
+      "blob": "b5b56b5fe5200d72ae6ae34a83ce6ca14d450567",
+      "disposition": "TITLE/PATH_SCREENED_ONLY_NOT_SELECTED"
+    },
+    {
+      "path": "experiments/[TranslateGemma]Using_with_Transformersjs.ipynb",
+      "blob": "de803f2032dd218b27c40b1e447ee7f9d1f8c682",
+      "disposition": "TITLE/PATH_SCREENED_ONLY_NOT_SELECTED"
+    },
+    {
+      "path": "experiments/[VaultGemma]FineTuning_Inference_Huggingface.ipynb",
+      "blob": "5876b5aa698cbfed6a62f4aafc69e66025c3c990",
+      "disposition": "TITLE/PATH_SCREENED_ONLY_NOT_SELECTED"
+    },
+    {
+      "path": "responsible/agile_classifiers.ipynb",
+      "blob": "c171ca0c0ebc1bfae0ca0a0f70a2e305296a7626",
+      "disposition": "TITLE/PATH_SCREENED_ONLY_NOT_SELECTED"
+    },
+    {
+      "path": "responsible/lit_gemma.ipynb",
+      "blob": "42cc045ca0238be206f851118e10d3d3c835dad6",
+      "disposition": "TITLE/PATH_SCREENED_ONLY_NOT_SELECTED"
+    },
+    {
+      "path": "responsible/shieldgemma2_on_huggingface.ipynb",
+      "blob": "4e019e9b24a75a13389373b9816b132e020d5183",
+      "disposition": "TITLE/PATH_SCREENED_ONLY_NOT_SELECTED"
+    },
+    {
+      "path": "responsible/shieldgemma_on_huggingface.ipynb",
+      "blob": "03e0bb35d8e4f3dd2462fa16756153d1350e31e8",
+      "disposition": "TITLE/PATH_SCREENED_ONLY_NOT_SELECTED"
+    },
+    {
+      "path": "responsible/shieldgemma_on_keras.ipynb",
+      "blob": "24ff793956832f9f2725cf58c03b4c8f18c6f839",
+      "disposition": "TITLE/PATH_SCREENED_ONLY_NOT_SELECTED"
+    },
+    {
+      "path": "tutorials/Gemma_3_Keras_TPU_Parallelism.ipynb",
+      "blob": "ecd75f57c4940ebed1a2a39ec9f9cdad39d06f29",
+      "disposition": "TITLE/PATH_SCREENED_ONLY_NOT_SELECTED"
+    },
+    {
+      "path": "tutorials/Translator_of_Old_Korean_Literature.ipynb",
+      "blob": "2ad519be278b6a21e350b9ad848b450774d86051",
+      "disposition": "TITLE/PATH_SCREENED_ONLY_NOT_SELECTED"
+    }
+  ],
+  "runtime": {
+    "notebooks_executed": false,
+    "model_training": false,
+    "model_download": false,
+    "archive_access": false,
+    "provider_calls": false,
+    "product_code_changed": false,
+    "gate_promotion": false
+  }
+}
