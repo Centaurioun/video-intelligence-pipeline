@@ -27,7 +27,7 @@ At the corrected implementation branch descendant of `071338dd24f63e12d9531bc4b1
 - Resolves candidate detail only through the bound context's transient reference store and returns the existing path-free candidate allowlist.
 - Rejects a detail lookup when the reference scope changes during resolution.
 
-TDD regressions reproduced both the uppercase error-text leak and a deterministic scope change after candidate lookup. On the partial snapshot, 9 MCP handler tests, 16 discovery-service tests and 8 multi-query tests passed together (33 total) using the namespace-package bootstrap that bypasses the incomplete package initializer. `py_compile` passed for the changed handlers, service, and focused tests. An independent read-only review found no remaining actionable issues.
+TDD regressions reproduced both the uppercase error-text leak and a deterministic scope change after candidate lookup. A synthetic CLI-independent check also exercised candidate detail through the actual discovery service and context-local reference store. On the partial snapshot, 10 MCP handler tests, 16 discovery-service tests and 8 multi-query tests passed together (34 total) using the namespace-package bootstrap that bypasses the incomplete package initializer. `py_compile` passed for the changed handlers, service, and focused tests. An independent read-only review found no remaining actionable issues.
 
 This still does not implement an MCP SDK server, transport, registration, startup or client interoperability. Full package regression and real retrieval remain unverified; no SDK installation, model, media, protected index or provider was used.
 

@@ -1,8 +1,10 @@
 import unittest
+from pathlib import Path
 from types import SimpleNamespace
 
 from unittest.mock import patch
 
+from vip_fvs.discovery_service import DiscoveryExecutionContext, DiscoveryRequest, discover
 from vip_fvs.mcp_tools import build_candidate_detail_tool, build_search_tool
 
 
@@ -27,6 +29,11 @@ def candidate(ref):
         occurrence_identity_state="VERIFIED",
         source_availability="AVAILABLE",
         preview_availability="NOT_OBSERVED",
+        revision_id="revision-id-private",
+        occurrence_id="occurrence-id-private",
+        generation_id="generation-id-private",
+        space_id="semantic-space-id-private",
+        thumbnail_status="MISSING",
         source_path="/private/archive/source.mp4",
         source_sha256="a" * 64,
         manifest_digest="b" * 64,
@@ -149,6 +156,41 @@ class SearchToolTests(unittest.TestCase):
         self.assertEqual(result["candidate"]["candidate_ref"], "opaque-ref")
         self.assertNotIn("source_path", result["candidate"])
         self.assertNotIn("source_sha256", result["candidate"])
+
+    def test_candidate_detail_resolves_real_context_local_reference(self):
+        context = DiscoveryExecutionContext(
+            index_root=Path("/private/index"),
+            manifest=SimpleNamespace(manifest_digest="private-manifest-digest"),
+            runtime=object(),
+            semantic_space=object(),
+            engine=SimpleNamespace(
+                build_generation_spec=lambda _space: SimpleNamespace(
+                    schema_version=1,
+                    generation_id="generation-id-private",
+                    space_id="semantic-space-id-private",
+                )
+            ),
+        )
+        internal = candidate("unused")
+        with patch(
+            "vip_fvs.discovery_service._retrieve_multi_source",
+            return_value=SimpleNamespace(candidates=(internal,)),
+        ):
+            result = discover(DiscoveryRequest("plié"), context=context)
+
+        detail = build_candidate_detail_tool(context)(result.candidates[0].candidate_ref)
+        self.assertEqual(detail["status"], "OK")
+        self.assertEqual(detail["candidate"]["candidate_ref"], result.candidates[0].candidate_ref)
+        self.assertEqual(detail["candidate"]["source_sample_pts"], 9001)
+        self.assertEqual(detail["candidate"]["source_timebase_den"], 90000)
+        self.assertNotIn("source_path", repr(detail))
+        self.assertNotIn("source_sha256", repr(detail))
+        for private_id in (
+            "revision-id-private", "occurrence-id-private",
+            "generation-id-private", "semantic-space-id-private",
+            "private-manifest-digest",
+        ):
+            self.assertNotIn(private_id, repr(detail))
 
     def test_unknown_candidate_detail_ref_is_refused(self):
         with patch(
