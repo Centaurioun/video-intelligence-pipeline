@@ -317,7 +317,7 @@ def test_repeated_queries_preserve_generation_space_identity_and_do_not_mutate_i
     assert after == before
 
 
-def test_verified_multi_occurrence_expansion_is_capped_per_query_in_stable_order():
+def test_verified_multi_occurrence_expansion_preserves_all_occurrences_in_stable_order():
     digest = "f" * 64
     entries = tuple(
         dataclasses.replace(
@@ -343,14 +343,13 @@ def test_verified_multi_occurrence_expansion_is_capped_per_query_in_stable_order
         manifest, engine, top_k=3, allow_verified_multi_occurrence_attribution=True
     )
 
-    assert len(first.candidates) == 3
+    assert len(first.candidates) == 7
     assert [candidate.occurrence_id for candidate in first.candidates] == [
-        "occurrence-0", "occurrence-1", "occurrence-2",
+        f"occurrence-{i}" for i in range(7)
     ]
-    assert len({candidate.occurrence_id for candidate in first.candidates}) == 3
-    assert [candidate.rank for candidate in first.candidates] == [1, 2, 3]
-    assert [candidate.query for candidate in first.candidates] == ["harbor"] * 3
-    assert [candidate.score for candidate in first.candidates] == [.875] * 3
+    assert [candidate.rank for candidate in first.candidates] == list(range(1, 8))
+    assert [candidate.query for candidate in first.candidates] == ["harbor"] * 7
+    assert [candidate.score for candidate in first.candidates] == [.875] * 7
     assert first.candidates == second.candidates
 
 
