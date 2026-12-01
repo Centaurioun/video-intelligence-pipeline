@@ -4,7 +4,7 @@
 
 Add a pure identity/admission contract that binds a preview reference to one canonical source revision and one canonical preview-configuration digest. Return explicit ADMITTED, STALE or MISSING. Reject malformed revision IDs, configuration values, digests, paths and URLs used where an opaque preview handle is required.
 
-This is a cache-contract slice only. It does not decode or render media, read or write files, remove cache entries, mutate the index, or implement the UI/service that produces and resolves previews. Root owns integration; the local worker owned only the two new source/test files in its isolated snapshot.
+The first slice was a pure identity/admission contract. The current follow-up resolves an admitted opaque reference to an existing regular artifact under an absolute trusted cache root. It still does not create, render, write, remove or decode previews, mutate the index, or implement the UI/service. Root owns integration; the identity helper began in an isolated snapshot and is copied into the verified partial source snapshot for this follow-up.
 
 ## Baseline and applicable decisions
 
@@ -15,16 +15,18 @@ This is a cache-contract slice only. It does not decode or render media, read or
 
 ## Files and behavior
 
-- New src/vip_fvs/preview_cache.py: canonical JSON configuration digest, immutable revision/configuration identity, opaque cache-entry reference validation and admission.
-- New tests/vip_fvs/unit/test_preview_cache.py: unchanged identity, source/config invalidation, missing entry, malformed values, key-order invariance, absolute-path rejection and HTTPS URL rejection.
+- `src/vip_fvs/preview_cache.py`: canonical JSON configuration digest, immutable revision/configuration identity, opaque cache-entry reference validation/admission, and `resolve_preview_artifact`.
+- `tests/vip_fvs/unit/test_preview_cache.py`: identity/configuration cases plus synthetic artifact resolution, stale/missing no-path results, absolute-path/URL handle rejection and symlink refusal.
+
+`resolve_preview_artifact` maps the opaque handle to a file name under the trusted cache root. It returns an already-open binary file handle only after exact identity admission, then opens relative to a no-follow cache-directory descriptor and verifies a regular file. A later symlink swap cannot redirect that open handle. The function fails closed on platforms without the required no-follow/dir-fd support. Its cache root and `PreviewCacheEntry` must come from trusted local metadata; add a handle store before exposing resolution to user-controlled requests. The file handle is local application data and is not included in the default MCP allowlist.
 
 ## Verification
 
 - RED: focused test failed before the module existed.
-- GREEN: PYTHONPATH=src python3 tests/vip_fvs/unit/test_preview_cache.py — 9 tests passed.
+- Initial direct test invocation was blocked by the partial snapshot's missing `persistent_local_index` dependency imported by the package initializer. With the same namespace-package bootstrap used for T3, all 15 focused tests passed.
 - Syntax: py_compile of the module and focused test passed.
-- Independent review closed one finding by rejecting path/URL shaped handles. Follow-up independent review found no further actionable issues.
+- TDD regressions cover disappearance immediately before open and a symlink swap after open; tests also cover stale/missing results, relative roots and pre-existing symlinks. The identity-contract review closed the path/URL handle finding. A separate review of the filesystem resolver found no remaining actionable issue under the stated trusted-root and trusted-metadata assumptions.
 
 ## Limits and status
 
-Local verification used the standard-library unittest runner in a partial snapshot. This helper does not verify that an admitted preview exists, resolve its opaque reference, implement cache I/O, or prove whole-package integration. No media, source video, model, protected index, private record or dependency download was used. Current disposition: LOCAL CONTRACT CANDIDATE — PREVIEW STORE/RESOLVER AND FULL REPOSITORY INTEGRATION UNVERIFIED.
+Local verification used the standard-library unittest runner in a partial snapshot. The resolver does not verify preview content, media format, rendering, UI behavior, or whole-package integration. No source video, model, protected index, private record or dependency download was used. Current disposition: LOCAL IDENTITY/RESOLVER CANDIDATE — FULL PACKAGE AND UI INTEGRATION UNVERIFIED.

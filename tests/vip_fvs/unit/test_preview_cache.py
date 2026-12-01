@@ -1,10 +1,15 @@
 import unittest
+import os
+from pathlib import Path
+import tempfile
+from unittest.mock import patch
 
 from vip_fvs.preview_cache import (
     PreviewCacheEntry,
     PreviewCacheIdentity,
     PreviewDisposition,
     admit_preview,
+    resolve_preview_artifact,
 )
 
 
@@ -80,6 +85,99 @@ class PreviewCacheContractTests(unittest.TestCase):
         )
 
         self.assertEqual(self.identity, reordered)
+
+    def test_existing_synthetic_artifact_resolves_for_exact_identity(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary) / "cache"
+            root.mkdir()
+            artifact = root / "preview-ref-a"
+            artifact.write_bytes(b"synthetic preview artifact")
+
+            result, resolved = resolve_preview_artifact(
+                root, self.identity, PreviewCacheEntry(self.identity, artifact.name)
+            )
+
+            self.assertEqual(result.disposition, PreviewDisposition.ADMITTED)
+            with resolved as preview_file:
+                self.assertEqual(preview_file.read(), b"synthetic preview artifact")
+
+    def test_missing_or_stale_artifact_does_not_resolve_to_a_path(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary) / "cache"
+            root.mkdir()
+            missing, missing_path = resolve_preview_artifact(
+                root, self.identity, PreviewCacheEntry(self.identity, "not-present")
+            )
+            other = PreviewCacheIdentity.for_configuration(
+                "revision-b", {"width": 320, "format": "jpeg"}
+            )
+            stale, stale_path = resolve_preview_artifact(
+                root, other, PreviewCacheEntry(self.identity, "preview-ref-a")
+            )
+
+        self.assertEqual(missing.disposition, PreviewDisposition.MISSING)
+        self.assertIsNone(missing_path)
+        self.assertEqual(stale.disposition, PreviewDisposition.STALE)
+        self.assertIsNone(stale_path)
+
+    def test_symlinked_preview_artifact_is_refused(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary) / "cache"
+            root.mkdir()
+            outside = Path(temporary) / "outside"
+            outside.write_bytes(b"synthetic outside artifact")
+            (root / "preview-ref-a").symlink_to(outside)
+
+            with self.assertRaisesRegex(ValueError, "PREVIEW_ARTIFACT_SYMLINK_REFUSED"):
+                resolve_preview_artifact(
+                    root, self.identity, PreviewCacheEntry(self.identity, "preview-ref-a")
+                )
+
+    def test_relative_cache_root_is_refused(self):
+        with self.assertRaisesRegex(ValueError, "PREVIEW_CACHE_ROOT_ABSOLUTE_REQUIRED"):
+            resolve_preview_artifact(
+                "relative-cache", self.identity, PreviewCacheEntry(self.identity, "preview-ref-a")
+            )
+
+    def test_disappearing_artifact_returns_missing(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary) / "cache"
+            root.mkdir()
+            artifact = root / "preview-ref-a"
+            artifact.write_bytes(b"synthetic preview artifact")
+            original_open = os.open
+
+            def remove_before_open(path, flags, *args, **kwargs):
+                if path == artifact.name and kwargs.get("dir_fd") is not None:
+                    artifact.unlink()
+                return original_open(path, flags, *args, **kwargs)
+
+            with patch("vip_fvs.preview_cache.os.open", new=remove_before_open):
+                result, resolved = resolve_preview_artifact(
+                    root, self.identity, PreviewCacheEntry(self.identity, artifact.name)
+                )
+
+        self.assertEqual(result.disposition, PreviewDisposition.MISSING)
+        self.assertIsNone(resolved)
+
+    def test_opened_preview_is_not_redirected_by_later_symlink_swap(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary) / "cache"
+            root.mkdir()
+            artifact = root / "preview-ref-a"
+            artifact.write_bytes(b"synthetic preview artifact")
+            outside = Path(temporary) / "outside"
+            outside.write_bytes(b"outside bytes")
+
+            result, resolved = resolve_preview_artifact(
+                root, self.identity, PreviewCacheEntry(self.identity, artifact.name)
+            )
+            artifact.unlink()
+            artifact.symlink_to(outside)
+            with resolved as preview_file:
+                self.assertEqual(preview_file.read(), b"synthetic preview artifact")
+
+        self.assertEqual(result.disposition, PreviewDisposition.ADMITTED)
 
 
 if __name__ == "__main__":

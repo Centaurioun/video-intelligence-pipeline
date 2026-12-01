@@ -1,21 +1,32 @@
-"""Pure source/configuration identity and admission for discovery previews.
+"""Source/configuration identity and safe opening of local discovery previews.
 
-This contract does not read, render, write, or remove preview artifacts.
+The resolver opens an existing artifact but never reads its bytes, renders,
+writes, or removes preview files.
 """
 from __future__ import annotations
 
 from collections.abc import Mapping
 from dataclasses import dataclass
 from enum import Enum
+import errno
 import hashlib
 import json
 import math
+import os
+from pathlib import Path
 import re
-from typing import Any
+import stat
+from typing import Any, BinaryIO
 
 
 _SHA256 = re.compile(r"[0-9a-f]{64}\Z")
 _OPAQUE_PREVIEW_REF = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,127}\Z")
+_SAFE_PREVIEW_OPEN_SUPPORTED = (
+    hasattr(os, "O_NOFOLLOW")
+    and hasattr(os, "O_DIRECTORY")
+    and hasattr(os, "O_NONBLOCK")
+    and os.open in os.supports_dir_fd
+)
 
 
 def preview_configuration_digest(configuration: Mapping[str, Any]) -> str:
@@ -117,3 +128,59 @@ def admit_preview(
     if entry.identity != expected:
         return PreviewAdmission(PreviewDisposition.STALE)
     return PreviewAdmission(PreviewDisposition.ADMITTED, entry.preview_ref)
+
+
+def resolve_preview_artifact(
+    cache_root: str | Path,
+    expected: PreviewCacheIdentity,
+    entry: PreviewCacheEntry | None,
+) -> tuple[PreviewAdmission, BinaryIO | None]:
+    """Open an admitted artifact without following links or leaving the cache root."""
+    # shortcut: entry/root must come from trusted cache metadata until a handle store is added.
+    admission = admit_preview(expected, entry)
+    if admission.disposition is not PreviewDisposition.ADMITTED:
+        return admission, None
+
+    root = Path(cache_root)
+    if not root.is_absolute():
+        raise ValueError("PREVIEW_CACHE_ROOT_ABSOLUTE_REQUIRED")
+    try:
+        root = root.resolve(strict=True)
+    except FileNotFoundError:
+        return PreviewAdmission(PreviewDisposition.MISSING), None
+    if not root.is_dir():
+        return PreviewAdmission(PreviewDisposition.MISSING), None
+    if not _SAFE_PREVIEW_OPEN_SUPPORTED:
+        raise ValueError("PREVIEW_SAFE_OPEN_UNAVAILABLE")
+    try:
+        root_fd = os.open(root, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+    except FileNotFoundError:
+        return PreviewAdmission(PreviewDisposition.MISSING), None
+    except OSError as exc:
+        if exc.errno == errno.ELOOP:
+            raise ValueError("PREVIEW_CACHE_ROOT_SYMLINK_REFUSED") from exc
+        raise
+
+    descriptor: int | None = None
+    try:
+        try:
+            descriptor = os.open(
+                admission.preview_ref,
+                os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK,
+                dir_fd=root_fd,
+            )
+        except FileNotFoundError:
+            return PreviewAdmission(PreviewDisposition.MISSING), None
+        except OSError as exc:
+            if exc.errno == errno.ELOOP:
+                raise ValueError("PREVIEW_ARTIFACT_SYMLINK_REFUSED") from exc
+            raise
+        if not stat.S_ISREG(os.fstat(descriptor).st_mode):
+            return PreviewAdmission(PreviewDisposition.MISSING), None
+        preview_file = os.fdopen(descriptor, "rb")
+        descriptor = None
+        return admission, preview_file
+    finally:
+        if descriptor is not None:
+            os.close(descriptor)
+        os.close(root_fd)
