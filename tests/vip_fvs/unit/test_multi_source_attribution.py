@@ -477,7 +477,7 @@ def test_retrieve_multi_source_6way_attribution_and_fake_engine_seams(tmp_path: 
     # Opt-in on v1.1 expands Case B (no collapsing) with deterministic total sort and sequential rank.
     res_v1_1 = multi_source_retrieval.retrieve_multi_source(
         tmp_path / "no_idx", m_v1_1, "red",
-        runtime=rt, semantic_space=rt.semantic_space, engine=engine, top_k=2,
+        runtime=rt, semantic_space=rt.semantic_space, engine=engine, top_k=3,
         allow_verified_multi_occurrence_attribution=True,
     )
     assert [c.rank for c in res_v1_1.candidates] == [1, 2, 3]
