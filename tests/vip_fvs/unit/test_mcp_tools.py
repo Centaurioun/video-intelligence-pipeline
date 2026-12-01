@@ -1,12 +1,18 @@
 import unittest
 from types import SimpleNamespace
 
-from vip_fvs.mcp_tools import build_search_tool
+from unittest.mock import patch
+
+from vip_fvs.mcp_tools import build_candidate_detail_tool, build_search_tool
 
 
 def candidate(ref):
     return SimpleNamespace(
         candidate_ref=ref,
+        generation_ref="opaque-generation-ref",
+        semantic_space_ref="opaque-space-ref",
+        source_revision_ref="opaque-revision-ref",
+        source_occurrence_ref="opaque-occurrence-ref",
         query="plié, arabesque",
         rank=1,
         score=0.875,
@@ -37,6 +43,7 @@ class SearchToolTests(unittest.TestCase):
             return SimpleNamespace(
                 status="OK",
                 index_availability="AVAILABLE",
+                error_code=None,
                 candidates=(candidate("opaque-ref-1"), candidate("opaque-ref-2")),
                 manifest_digest="c" * 64,
             )
@@ -50,12 +57,15 @@ class SearchToolTests(unittest.TestCase):
         self.assertIs(observed[0][1], context)
         self.assertEqual(result["status"], "OK")
         self.assertEqual(result["index_availability"], "AVAILABLE")
+        self.assertIsNone(result["error_code"])
         self.assertEqual(len(result["candidates"]), 1)
         projected = result["candidates"][0]
         self.assertEqual(
             set(projected),
             {
-                "candidate_ref", "query", "rank", "score", "candidate_type",
+                "candidate_ref", "generation_ref", "semantic_space_ref",
+                "source_revision_ref", "source_occurrence_ref", "query", "rank",
+                "score", "candidate_type",
                 "evidence_class", "binding_eligible", "source_sample_pts",
                 "source_timebase_num", "source_timebase_den", "selected_stream_index",
                 "stream_attribution_state", "occurrence_identity_state",
@@ -80,10 +90,87 @@ class SearchToolTests(unittest.TestCase):
         )
 
         for top_k in (0, 101, True):
-            with self.subTest(top_k=top_k), self.assertRaises(ValueError):
-                search("plié", top_k=top_k)
+            with self.subTest(top_k=top_k):
+                result = search("plié", top_k=top_k)
+                self.assertEqual(result["status"], "ERROR")
+                self.assertIn(result["error_code"], {"INVALID_TOP_K", "DISCOVERY_FAILED"})
 
         self.assertEqual(called, [])
+
+    def test_service_error_code_is_preserved_without_claiming_no_match(self):
+        search = build_search_tool(
+            object(),
+            discover_candidates=lambda *a, **k: SimpleNamespace(
+                status="ERROR", index_availability="NOT_OBSERVED",
+                error_code="GENERATION_ATTESTATION_REQUIRED", candidates=(),
+            ),
+        )
+        result = search("plié")
+        self.assertEqual(result["status"], "ERROR")
+        self.assertEqual(result["error_code"], "GENERATION_ATTESTATION_REQUIRED")
+        self.assertEqual(result["candidates"], [])
+
+    def test_unexpected_error_details_are_sanitized(self):
+        def fail(*_args, **_kwargs):
+            raise RuntimeError("/private/archive/manifest.json")
+
+        result = build_search_tool(object(), discover_candidates=fail)("plié")
+        self.assertEqual(result["status"], "ERROR")
+        self.assertEqual(result["error_code"], "DISCOVERY_FAILED")
+        self.assertNotIn("/private", repr(result))
+
+    def test_error_code_shape_does_not_make_untrusted_exception_text_safe(self):
+        def fail(*_args, **_kwargs):
+            raise RuntimeError("PRIVATE_TOKEN: /private/archive/manifest.json")
+
+        result = build_search_tool(object(), discover_candidates=fail)("plié")
+        self.assertEqual(result["error_code"], "DISCOVERY_FAILED")
+
+    def test_untrusted_service_error_code_is_not_reflected(self):
+        result = build_search_tool(
+            object(),
+            discover_candidates=lambda *a, **k: SimpleNamespace(
+                status="ERROR", index_availability="NOT_OBSERVED",
+                error_code="PRIVATE_TOKEN", candidates=(),
+            ),
+        )("plié")
+        self.assertEqual(result["error_code"], "DISCOVERY_FAILED")
+
+    def test_candidate_detail_resolves_transient_ref_and_projects_allowlist(self):
+        view = candidate("opaque-ref")
+        with patch(
+            "vip_fvs.mcp_tools._resolve_candidate_reference",
+            return_value=SimpleNamespace(candidate=object(), public_candidate=view),
+        ) as resolve:
+            result = build_candidate_detail_tool(object())("opaque-ref")
+
+        resolve.assert_called_once()
+        self.assertEqual(result["status"], "OK")
+        self.assertEqual(result["candidate"]["candidate_ref"], "opaque-ref")
+        self.assertNotIn("source_path", result["candidate"])
+        self.assertNotIn("source_sha256", result["candidate"])
+
+    def test_unknown_candidate_detail_ref_is_refused(self):
+        with patch(
+            "vip_fvs.mcp_tools._resolve_candidate_reference",
+            side_effect=ValueError("DISCOVERY_REFERENCE_UNKNOWN_OR_EXPIRED"),
+        ):
+            result = build_candidate_detail_tool(object())("unknown")
+
+        self.assertEqual(result["status"], "ERROR")
+        self.assertEqual(result["error_code"], "DISCOVERY_REFERENCE_UNKNOWN_OR_EXPIRED")
+        self.assertIsNone(result["candidate"])
+
+    def test_candidate_detail_preserves_scope_change_refusal_code(self):
+        with patch(
+            "vip_fvs.mcp_tools._resolve_candidate_reference",
+            side_effect=ValueError("DISCOVERY_CONTEXT_CHANGED_DURING_RESOLUTION"),
+        ):
+            result = build_candidate_detail_tool(object())("opaque-ref")
+
+        self.assertEqual(result["status"], "ERROR")
+        self.assertEqual(result["error_code"], "DISCOVERY_CONTEXT_CHANGED_DURING_RESOLUTION")
+        self.assertIsNone(result["candidate"])
 
 
 if __name__ == "__main__":

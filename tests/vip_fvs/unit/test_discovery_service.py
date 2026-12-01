@@ -86,9 +86,20 @@ class DiscoveryRequestTests(unittest.TestCase):
 class DiscoveryDelegationTests(unittest.TestCase):
     def test_schema_v2_requires_attestation_before_retrieval(self):
         with patch("vip_fvs.discovery_service._retrieve_multi_source") as retrieve:
-            with self.assertRaisesRegex(ValueError, "GENERATION_ATTESTATION_REQUIRED"):
-                discover(DiscoveryRequest("plié"), context=context(schema_version=2))
+            result = discover(DiscoveryRequest("plié"), context=context(schema_version=2))
+        self.assertEqual(result.status, "ERROR")
+        self.assertEqual(result.error_code, "GENERATION_ATTESTATION_REQUIRED")
         retrieve.assert_not_called()
+
+    def test_generation_spec_exception_is_sanitized_at_discovery_boundary(self):
+        ctx = context()
+        ctx.engine.build_generation_spec = lambda _space: (_ for _ in ()).throw(
+            RuntimeError("/private/index/attestation.json")
+        )
+        result = discover(DiscoveryRequest("plié"), context=ctx)
+        self.assertEqual(result.status, "ERROR")
+        self.assertEqual(result.error_code, "DISCOVERY_FAILED")
+        self.assertNotIn("/private", repr(result))
 
     def test_attestation_does_not_enable_occurrence_expansion(self):
         ctx = context(expected_attestation_sha256="a" * 64)
@@ -131,6 +142,7 @@ class DiscoveryDelegationTests(unittest.TestCase):
         self.assertEqual(binding.source_revision_id, "revision-a")
         self.assertEqual(binding.source_occurrence_id, "occurrence-0")
         self.assertIs(binding.candidate, raw.candidates[0])
+        self.assertIs(binding.public_candidate, result.candidates[0])
         with self.assertRaisesRegex(ValueError, "DISCOVERY_REFERENCE_UNKNOWN_OR_EXPIRED"):
             _resolve_candidate_reference(ctx, "unknown-reference")
 
@@ -179,6 +191,23 @@ class DiscoveryDelegationTests(unittest.TestCase):
         generation[0] = "generation-b"
         with self.assertRaisesRegex(ValueError, "DISCOVERY_REFERENCE_UNKNOWN_OR_EXPIRED"):
             _resolve_candidate_reference(ctx, result.candidates[0].candidate_ref)
+
+    def test_scope_change_during_reference_resolution_refuses_stale_candidate(self):
+        ctx = context()
+        raw = SimpleNamespace(candidates=(candidate(0),))
+        with patch("vip_fvs.discovery_service._retrieve_multi_source", return_value=raw):
+            result = discover(DiscoveryRequest("plié"), context=ctx)
+
+        resolve = ctx.reference_store.resolve
+
+        def change_scope_after_lookup(candidate_ref, **kwargs):
+            binding = resolve(candidate_ref, **kwargs)
+            ctx.reference_store.activate_scope(("generation-b",))
+            return binding
+
+        with patch.object(ctx.reference_store, "resolve", side_effect=change_scope_after_lookup):
+            with self.assertRaisesRegex(ValueError, "DISCOVERY_CONTEXT_CHANGED_DURING_RESOLUTION"):
+                _resolve_candidate_reference(ctx, result.candidates[0].candidate_ref)
 
     def test_concurrent_scope_change_refuses_to_register_old_search_results(self):
         ctx = context()

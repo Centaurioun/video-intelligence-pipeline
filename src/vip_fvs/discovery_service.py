@@ -34,6 +34,14 @@ _SAFE_ERROR_CODES = _INDEX_UNAVAILABLE_CODES | frozenset({
     "ATTESTED_QUERY_PATH_REQUIRED",
     "CHECKED_RUNTIME_REQUIRED",
     "DISCOVERY_CONTEXT_CHANGED_DURING_SEARCH",
+    "DISCOVERY_CONTEXT_CHANGED_DURING_RESOLUTION",
+    "DISCOVERY_CANDIDATE_IDENTITY_REQUIRED",
+    "DISCOVERY_CANDIDATE_REVISION_REQUIRED",
+    "DISCOVERY_CANDIDATE_GENERATION_REQUIRED",
+    "DISCOVERY_CANDIDATE_SPACE_REQUIRED",
+    "DISCOVERY_CANDIDATE_GENERATION_MISMATCH",
+    "DISCOVERY_CANDIDATE_SPACE_MISMATCH",
+    "DISCOVERY_CANDIDATE_OCCURRENCE_INVALID",
     "ENGINE_GENERATION_ID_MISSING",
     "ENGINE_QUERY_REQUIRED",
     "ENGINE_QUERY_RESULT_MISSING",
@@ -75,6 +83,7 @@ class DiscoveryRequest:
 @dataclass(frozen=True)
 class _CandidateReferenceBinding:
     candidate: object = field(repr=False)
+    public_candidate: "DiscoveryCandidate" = field(repr=False)
     generation_id: str
     semantic_space_id: str
     source_revision_id: str
@@ -118,10 +127,14 @@ class DiscoveryReferenceStore:
                 self._bindings.popitem(last=False)
             return True
 
-    def resolve(self, candidate_ref: str) -> _CandidateReferenceBinding:
+    def resolve(
+        self, candidate_ref: str, *, scope: tuple[object, ...]
+    ) -> _CandidateReferenceBinding:
         if not isinstance(candidate_ref, str) or not candidate_ref or len(candidate_ref) > 128:
             raise ValueError("DISCOVERY_REFERENCE_UNKNOWN_OR_EXPIRED")
         with self._lock:
+            if self._scope != scope:
+                raise ValueError("DISCOVERY_CONTEXT_CHANGED_DURING_RESOLUTION")
             binding = self._bindings.get(candidate_ref)
         if binding is None:
             raise ValueError("DISCOVERY_REFERENCE_UNKNOWN_OR_EXPIRED")
@@ -285,7 +298,10 @@ def _resolve_candidate_reference(
     spec = context.engine.build_generation_spec(context.semantic_space)
     reference_scope = _reference_scope(context, spec)
     context.reference_store.activate_scope(reference_scope)
-    return context.reference_store.resolve(candidate_ref)
+    binding = context.reference_store.resolve(candidate_ref, scope=reference_scope)
+    if not context.reference_store.is_scope_active(reference_scope):
+        raise ValueError("DISCOVERY_CONTEXT_CHANGED_DURING_RESOLUTION")
+    return binding
 
 
 def _reference_scope(
@@ -316,29 +332,9 @@ def discover(
         raise TypeError("DISCOVERY_REQUEST_REQUIRED")
     if not isinstance(context, DiscoveryExecutionContext):
         raise TypeError("DISCOVERY_EXECUTION_CONTEXT_REQUIRED")
-    spec = context.engine.build_generation_spec(context.semantic_space)
-    if getattr(spec, "schema_version", None) == 2 and context.expected_attestation_sha256 is None:
-        raise ValueError("GENERATION_ATTESTATION_REQUIRED")
-    reference_scope = _reference_scope(context, spec)
-    context.reference_store.activate_scope(reference_scope)
     try:
-        raw = _retrieve_multi_source(
-            context.index_root,
-            context.manifest,
-            request.query,
-            runtime=context.runtime,
-            semantic_space=context.semantic_space,
-            engine=context.engine,
-            top_k=request.top_k,
-            allow_verified_multi_occurrence_attribution=(
-                context.allow_verified_multi_occurrence_attribution
-            ),
-            inventory_payloads=context.inventory_payloads,
-            source_manifest_paths=context.source_manifest_paths,
-            allowed_inventory_root=context.allowed_inventory_root,
-            expected_attestation_sha256=context.expected_attestation_sha256,
-        )
-    except (OSError, RuntimeError, ValueError) as exc:
+        return _discover(request, context=context)
+    except Exception as exc:
         code = _error_code(exc)
         if code in _INDEX_UNAVAILABLE_CODES:
             return DiscoveryResult("UNAVAILABLE", "UNAVAILABLE", (), code)
@@ -347,6 +343,32 @@ def discover(
                 "UNAVAILABLE", "NOT_OBSERVED", (), "DISCOVERY_STORAGE_UNAVAILABLE"
             )
         return DiscoveryResult("ERROR", "NOT_OBSERVED", (), code)
+
+
+def _discover(
+    request: DiscoveryRequest, *, context: DiscoveryExecutionContext
+) -> DiscoveryResult:
+    spec = context.engine.build_generation_spec(context.semantic_space)
+    if getattr(spec, "schema_version", None) == 2 and context.expected_attestation_sha256 is None:
+        raise ValueError("GENERATION_ATTESTATION_REQUIRED")
+    reference_scope = _reference_scope(context, spec)
+    context.reference_store.activate_scope(reference_scope)
+    raw = _retrieve_multi_source(
+        context.index_root,
+        context.manifest,
+        request.query,
+        runtime=context.runtime,
+        semantic_space=context.semantic_space,
+        engine=context.engine,
+        top_k=request.top_k,
+        allow_verified_multi_occurrence_attribution=(
+            context.allow_verified_multi_occurrence_attribution
+        ),
+        inventory_payloads=context.inventory_payloads,
+        source_manifest_paths=context.source_manifest_paths,
+        allowed_inventory_root=context.allowed_inventory_root,
+        expected_attestation_sha256=context.expected_attestation_sha256,
+    )
     if not context.reference_store.is_scope_active(reference_scope):
         return DiscoveryResult(
             "ERROR", "NOT_OBSERVED", (), "DISCOVERY_CONTEXT_CHANGED_DURING_SEARCH"
@@ -369,6 +391,7 @@ def discover(
             public.candidate_ref,
             _CandidateReferenceBinding(
                 candidate=internal,
+                public_candidate=public,
                 generation_id=internal.generation_id,
                 semantic_space_id=internal.space_id,
                 source_revision_id=internal.revision_id,
