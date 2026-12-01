@@ -12,6 +12,7 @@ Implement offline exact-term lookup in the existing `query_modality.py` seam. Ro
 - Existing source blob: `src/vip_fvs/query_modality.py` → `7db721771a0cadfa0961ef6ce1f6386c17604878`.
 - Applicable rulings: `VIP-P1-ADR-005` and `VIP-P2-ADR-001`.
 - Consumes text queries; produces a lookup key, status, canonical suggestions and unchanged original query.
+- Candidate commit: `95c78b12fd3ac7c50b3d43d6467fb5f6e5f6dec9`, published on `codex/vip-phase2-continuous-implementation`.
 
 ## Files
 
@@ -27,5 +28,5 @@ Implement offline exact-term lookup in the existing `query_modality.py` seam. Ro
 
 ## Limits
 
-The tests ran against a partial verified source snapshot using system Python 3.14.9 and the standard library. `pytest` is unavailable in this interpreter, and the snapshot excludes the package initializer, the rest of VIP and existing regressions. No full suite, package-level integration, retrieval-quality comparison, model/runtime qualification or private-data operation is claimed.
+The candidate is published but remains `UNVERIFIED_CANDIDATE`. Tests ran against a partial verified source snapshot using system Python 3.14.9 and the standard library. `pytest` is unavailable in this interpreter, and the snapshot excludes the package initializer, the rest of VIP and existing regressions. No full suite, package-level integration, retrieval-quality comparison, model/runtime qualification or private-data operation is claimed.
 
