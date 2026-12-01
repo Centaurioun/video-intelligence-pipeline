@@ -12,8 +12,8 @@
 | T0-D synthetic runtime | AVAILABLE, LIMITED | System Python 3.14.9, standard-library unittest and py_compile work. `pytest` is not installed. |
 | T0-E dependency eligibility | VERIFIED FOR T7a ONLY | T7a adds no external dependency. Broader project test/runtime dependencies remain unqualified. |
 | T0-F model/protected index compatibility | DEFERRED | Not needed for synthetic T7a; model and protected index were not accessed. |
-| T0-G remote candidate publication | VERIFIED | Isolated branch started at the exact base; current head is `95c78b12fd3ac7c50b3d43d6467fb5f6e5f6dec9`. |
-| T7a deterministic terminology | PUBLISHED, UNVERIFIED_CANDIDATE | Commit `95c78b12fd3ac7c50b3d43d6467fb5f6e5f6dec9`; remote source/test/doc blob identities were read back and matched. Focused partial-snapshot tests and syntax check pass; independent review closed one NFC-classification finding. Full package regressions remain unverified. |
+| T0-G remote candidate publication | VERIFIED | Isolated branch started at the exact base; current head is `80bffbf7f0f4c288525af388927d32d1c2a59e54`; draft PR #331 is open. |
+| T7a deterministic terminology | PUBLISHED, UNVERIFIED_CANDIDATE | Code commit `95c78b12fd3ac7c50b3d43d6467fb5f6e5f6dec9` on PR #331; remote source/test/doc blob identities were read back and matched. Focused partial-snapshot tests and syntax check pass; independent review closed one NFC-classification finding. Full package regressions remain unverified. |
 | T1–T3 retrieval/MCP | NOT STARTED | No local canonical worktree or executable dependency closure yet; source-only analysis identifies existing shared retrieval contracts. |
 | T4 quality protocol | READY FOR BOUNDED GAP CHECK | Existing metrics and review fixture protocol exist; compare their decision rules to R1 before proposing any minimal addition. No experiment is authorized. |
 | T5 lifecycle/representation | READY AFTER TASK BRIEF | Reuse canonical identity, attestation, storage and lifecycle code; local test/runtime closure needed. No real inference or indexing. |
