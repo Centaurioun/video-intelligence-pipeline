@@ -284,6 +284,15 @@ def test_query_multi_cli_requires_manifest_not_source_path_and_emits_determinist
     assert public["candidates"][0]["candidate_ref"] == "transient-candidate-ref"
     assert "source_path" not in public["candidates"][0]
     assert "source_sha256" not in public["candidates"][0]
+    monkeypatch.setattr(discovery_service, "discover", lambda request, *, context:
+                        SimpleNamespace(status="ERROR", index_availability="NOT_OBSERVED",
+                                         error_code="GENERATION_ATTESTATION_REQUIRED", candidates=()))
+    assert cli.main(["query-multi", "--manifest", str(tmp_path / "manifest.json"), "--query", "harbor",
+                     "--index-root", "index", "--fake-embedder", "--response-version", "discovery-v1"]) == 0
+    refused = json.loads(capsys.readouterr().out)
+    assert refused["status"] == "ERROR"
+    assert refused["error_code"] == "GENERATION_ATTESTATION_REQUIRED"
+    assert refused["candidates"] == []
     with pytest.raises(SystemExit):
         parser.parse_args(["query-multi", "--source", "source.mp4", "--query", "harbor", "--index-root", "index"])
 
