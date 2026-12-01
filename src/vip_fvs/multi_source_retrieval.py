@@ -457,7 +457,7 @@ def retrieve_multi_source(
                 ))
 
         query_candidates.sort(key=_candidate_sort_key)
-        for new_rank, cand in enumerate(query_candidates[:top_k], start=1):
+        for new_rank, cand in enumerate(query_candidates, start=1):
             all_candidates.append(replace(cand, rank=new_rank))
 
     return MultiSourceRetrievalResult(
