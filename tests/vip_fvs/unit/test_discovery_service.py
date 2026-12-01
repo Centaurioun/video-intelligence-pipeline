@@ -129,6 +129,8 @@ class DiscoveryDelegationTests(unittest.TestCase):
         self.assertNotEqual(result.candidates[0].source_occurrence_ref, result.candidates[1].source_occurrence_ref)
         self.assertEqual([item.rank for item in result.candidates], [1, 2])
         self.assertEqual(result.candidates[0].query, request.query)
+        self.assertEqual(result.candidates[0].candidate_type, "POINT")
+        self.assertEqual(result.candidates[0].interval_availability, "UNAVAILABLE")
         self.assertEqual(result.index_availability, "AVAILABLE")
         self.assertEqual(result.candidates[0].source_availability, "UNAVAILABLE")
         self.assertEqual(result.candidates[0].preview_availability, "AVAILABLE")
@@ -278,3 +280,4 @@ class DiscoveryDelegationTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+

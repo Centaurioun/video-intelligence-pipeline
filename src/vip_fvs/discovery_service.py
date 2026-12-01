@@ -191,6 +191,7 @@ class DiscoveryCandidate:
     occurrence_identity_state: str
     source_availability: str
     preview_availability: str
+    interval_availability: str = "UNAVAILABLE"
 
 
 @dataclass(frozen=True)
@@ -420,3 +421,4 @@ __all__ = [
     "DiscoveryResult",
     "discover",
 ]
+

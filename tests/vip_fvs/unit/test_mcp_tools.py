@@ -19,6 +19,7 @@ def candidate(ref):
         rank=1,
         score=0.875,
         candidate_type="POINT",
+        interval_availability="UNAVAILABLE",
         evidence_class="MATCHED",
         binding_eligible=False,
         source_sample_pts=9001,
@@ -72,7 +73,7 @@ class SearchToolTests(unittest.TestCase):
             {
                 "candidate_ref", "generation_ref", "semantic_space_ref",
                 "source_revision_ref", "source_occurrence_ref", "query", "rank",
-                "score", "candidate_type",
+                "score", "candidate_type", "interval_availability",
                 "evidence_class", "binding_eligible", "source_sample_pts",
                 "source_timebase_num", "source_timebase_den", "selected_stream_index",
                 "stream_attribution_state", "occurrence_identity_state",
@@ -80,6 +81,7 @@ class SearchToolTests(unittest.TestCase):
             },
         )
         self.assertEqual(projected["source_sample_pts"], 9001)
+        self.assertEqual(projected["interval_availability"], "UNAVAILABLE")
         self.assertEqual((projected["source_timebase_num"], projected["source_timebase_den"]), (1, 90000))
         self.assertEqual(projected["evidence_class"], "MATCHED")
         self.assertFalse(projected["binding_eligible"])
@@ -217,3 +219,4 @@ class SearchToolTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+

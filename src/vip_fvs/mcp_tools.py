@@ -29,6 +29,7 @@ _CANDIDATE_FIELDS = (
     "rank",
     "score",
     "candidate_type",
+    "interval_availability",
     "evidence_class",
     "binding_eligible",
     "source_sample_pts",
@@ -108,3 +109,4 @@ def build_candidate_detail_tool(context: object) -> Callable[..., dict[str, obje
 
 
 __all__ = ["build_search_tool", "build_candidate_detail_tool"]
+
