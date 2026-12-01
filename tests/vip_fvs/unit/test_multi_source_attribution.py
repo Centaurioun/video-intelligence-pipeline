@@ -30,8 +30,10 @@ from vip_fvs.reels_contracts import (
 from vip_fvs.retrieval_adapter import fake_image_embedder, fake_semantic_space, fake_text_embedder
 from vip_fvs.semantic_index import (
     LocatedSearchHit,
+    MultiLocationSemanticIndexEngine,
     PersistentLocalSemanticIndexEngine,
     SemanticIndexEngine,
+    SimilaritySemanticIndexEngine,
 )
 
 
@@ -212,8 +214,12 @@ def test_semantic_index_protocol_compatibility_and_query_multi_locations(tmp_pat
 
     fake = FakeThreeMethodEngine()
     assert isinstance(fake, SemanticIndexEngine)
+    assert not isinstance(fake, MultiLocationSemanticIndexEngine)
+    assert not isinstance(fake, SimilaritySemanticIndexEngine)
     engine = PersistentLocalSemanticIndexEngine()
     assert isinstance(engine, SemanticIndexEngine)
+    assert isinstance(engine, MultiLocationSemanticIndexEngine)
+    assert isinstance(engine, SimilaritySemanticIndexEngine)
     assert hasattr(engine, "query_multi_locations")
     assert LocatedSearchHit is search.LocatedSearchHit
 

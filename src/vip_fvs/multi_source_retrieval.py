@@ -65,6 +65,59 @@ class MultiSourceRetrievalCandidate:
     selected_stream_index: int | None = None
     stream_attribution_state: Literal["VERIFIED", "UNESTABLISHED"] = "UNESTABLISHED"
     inventory_digest: str | None = None
+    interval_availability: str = "UNAVAILABLE"
+    interval_start_pts: int | None = None
+    interval_end_pts_exclusive: int | None = None
+    interval_timebase_num: int | None = None
+    interval_timebase_den: int | None = None
+    interval_provenance: str | None = None
+
+
+@dataclass(frozen=True)
+class NativeTemporalEvidence:
+    """Source-bound native interval evidence supplied by a retrieval backend."""
+
+    start_pts: int
+    end_pts_exclusive: int
+    timebase_num: int
+    timebase_den: int
+    source_revision_id: str
+    source_sha256: str
+    occurrence_id: str
+    stream_index: int
+    generation_id: str
+    space_id: str
+    provenance: Literal["RETRIEVAL_WINDOW", "EDITORIAL_BOUNDARY"]
+
+
+def _qualified_interval(hit: object, entry: SourceManifestEntry, *,
+                        generation_id: str, space_id: str,
+                        occurrence_id: str | None, occurrence_state: str,
+                        stream_index: int | None, stream_state: str) -> NativeTemporalEvidence | None:
+    evidence = getattr(hit, "temporal_interval_evidence", None)
+    if type(evidence) is not NativeTemporalEvidence:
+        return None
+    integer_fields = (evidence.start_pts, evidence.end_pts_exclusive,
+                      evidence.timebase_num, evidence.timebase_den, evidence.stream_index)
+    if any(type(value) is not int for value in integer_fields):
+        return None
+    if any(type(value) is not str for value in (
+        evidence.source_revision_id, evidence.source_sha256,
+        evidence.occurrence_id, evidence.generation_id, evidence.space_id,
+        evidence.provenance,
+    )):
+        return None
+    if (evidence.start_pts >= evidence.end_pts_exclusive
+            or evidence.timebase_num <= 0 or evidence.timebase_den <= 0
+            or evidence.source_revision_id != entry.revision_id
+            or evidence.source_sha256 != entry.source_sha256
+            or evidence.occurrence_id != occurrence_id
+            or occurrence_state != "VERIFIED" or not occurrence_id
+            or evidence.stream_index != stream_index or stream_state != "VERIFIED"
+            or evidence.generation_id != generation_id or evidence.space_id != space_id
+            or evidence.provenance not in {"RETRIEVAL_WINDOW", "EDITORIAL_BOUNDARY"}):
+        return None
+    return evidence
 
 
 @dataclass(frozen=True)
@@ -75,6 +128,8 @@ class MultiSourceRetrievalResult:
     generation_id: str
     space_id: str
     candidates: tuple[MultiSourceRetrievalCandidate, ...]
+    metadata_filter_state: str = "NOT_APPLICABLE"
+    metadata_unknown_rows: int = 0
 
 
 def _bind_hit(hit: object, manifest: MultiSourceManifest) -> SourceManifestEntry:
@@ -208,6 +263,7 @@ def retrieve_multi_source(
     source_manifest_paths: Sequence[str | Path] = (),
     allowed_inventory_root: str | Path | None = None,
     expected_attestation_sha256: str | None = None,
+    metadata_filter: object | None = None,
 ) -> MultiSourceRetrievalResult:
     """Query the current semantic generation and bind every hit to ``manifest``.
 
@@ -261,6 +317,7 @@ def retrieve_multi_source(
         raise ValueError("GENERATION_SCHEMA_UNSUPPORTED")
     attested_query_required = schema_version == 2 or expected_attestation_sha256 is not None
     by_query = None
+    filter_coverage = []
     if attested_query_required:
         if expected_attestation_sha256 is None:
             raise ValueError("GENERATION_ATTESTATION_REQUIRED")
@@ -272,22 +329,40 @@ def retrieve_multi_source(
         query_multi = getattr(engine, "query_multi_locations", None)
         if not callable(query_multi):
             raise ValueError("ATTESTED_QUERY_PATH_REQUIRED")
+        query_options = dict(
+            top_k=top_k,
+            expected_attestation_sha256=expected_attestation_sha256,
+        )
+        if metadata_filter is not None:
+            query_options["metadata_filter"] = metadata_filter
+            query_options["coverage_out"] = filter_coverage
         by_query = query_multi(
             root_path,
             spec,
             texts,
             runtime.text_embedder,
-            top_k=top_k,
-            expected_attestation_sha256=expected_attestation_sha256,
+            **query_options,
         )
         if by_query is None:
             raise ValueError("ATTESTED_QUERY_RESULT_REQUIRED")
     elif not allow_verified_multi_occurrence_attribution:
-        if not callable(getattr(engine, "query", None)):
+        if metadata_filter is not None:
+            query_multi = getattr(engine, "query_multi_locations", None)
+            if not callable(query_multi):
+                raise ValueError("FILTERED_QUERY_PATH_REQUIRED")
+            by_query = query_multi(root_path, spec, texts, runtime.text_embedder,
+                                   top_k=top_k, metadata_filter=metadata_filter,
+                                   coverage_out=filter_coverage)
+        else:
+            by_query = None
+        if by_query is not None:
+            pass
+        elif not callable(getattr(engine, "query", None)):
             raise ValueError("ENGINE_QUERY_REQUIRED")
-        by_query = engine.query(
-            root_path, spec, texts, runtime.text_embedder, top_k=top_k
-        )
+        else:
+            by_query = engine.query(
+                root_path, spec, texts, runtime.text_embedder, top_k=top_k
+            )
 
     if not allow_verified_multi_occurrence_attribution:
         candidates: list[MultiSourceRetrievalCandidate] = []
@@ -326,6 +401,11 @@ def retrieve_multi_source(
                 occ_state: Literal["VERIFIED", "NOT_RECORDED_IN_V1_MANIFEST"] = (
                     "VERIFIED" if entry.occurrence_id is not None else "NOT_RECORDED_IN_V1_MANIFEST"
                 )
+                interval = _qualified_interval(
+                    hit, entry, generation_id=generation_id, space_id=space_id,
+                    occurrence_id=entry.occurrence_id, occurrence_state=occ_state,
+                    stream_index=sel_stream, stream_state=stream_state,
+                )
                 candidates.append(MultiSourceRetrievalCandidate(
                     query=text,
                     rank=rank,
@@ -348,21 +428,31 @@ def retrieve_multi_source(
                     selected_stream_index=sel_stream,
                     stream_attribution_state=stream_state,
                     inventory_digest=entry.inventory_digest,
+                    candidate_type="INTERVAL" if interval else "POINT",
+                    interval_availability="AVAILABLE" if interval else "UNAVAILABLE",
+                    interval_start_pts=interval.start_pts if interval else None,
+                    interval_end_pts_exclusive=interval.end_pts_exclusive if interval else None,
+                    interval_timebase_num=interval.timebase_num if interval else None,
+                    interval_timebase_den=interval.timebase_den if interval else None,
+                    interval_provenance=interval.provenance if interval else None,
                 ))
         return MultiSourceRetrievalResult(
             manifest_digest=manifest.manifest_digest,
             generation_id=generation_id,
             space_id=space_id,
             candidates=tuple(candidates),
+            metadata_filter_state=(filter_coverage[0].state if filter_coverage else "NOT_APPLICABLE"),
+            metadata_unknown_rows=(filter_coverage[0].unknown_rows if filter_coverage else 0),
         )
 
     # Opt-in 6-way provenance-verified attribution
     if by_query is None:
         query_multi = getattr(engine, "query_multi_locations", None)
         if callable(query_multi):
-            by_query = query_multi(
-                root_path, spec, texts, runtime.text_embedder, top_k=top_k
-            )
+            query_options = {"top_k": top_k}
+            if metadata_filter is not None:
+                query_options["metadata_filter"] = metadata_filter
+            by_query = query_multi(root_path, spec, texts, runtime.text_embedder, **query_options)
         else:
             if not callable(getattr(engine, "query", None)):
                 raise ValueError("ENGINE_QUERY_REQUIRED")
@@ -429,6 +519,11 @@ def retrieve_multi_source(
                     raise ValueError(OCCURRENCE_IDENTITY_UNPROVEN_IN_V1_MANIFEST)
 
             for entry, (occ_id, occ_state) in zip(matched_entries, resolved_occurrences):
+                interval = _qualified_interval(
+                    hit, entry, generation_id=generation_id, space_id=space_id,
+                    occurrence_id=occ_id, occurrence_state=occ_state,
+                    stream_index=sel_stream, stream_state=stream_state,
+                )
                 query_candidates.append(MultiSourceRetrievalCandidate(
                     query=text,
                     rank=rank,
@@ -445,7 +540,7 @@ def retrieve_multi_source(
                     timestamp_human=str(getattr(hit, "timestamp_human", "")),
                     thumbnail_path=getattr(hit, "thumbnail_path", None),
                     thumbnail_status=str(getattr(hit, "thumbnail_status", "NOT_OBSERVED")),
-                    candidate_type="POINT",
+                    candidate_type="INTERVAL" if interval else "POINT",
                     evidence_class="MATCHED",
                     binding_eligible=False,
                     occurrence_id=occ_id,
@@ -454,6 +549,12 @@ def retrieve_multi_source(
                     selected_stream_index=sel_stream,
                     stream_attribution_state=stream_state,
                     inventory_digest=entry.inventory_digest,
+                    interval_availability="AVAILABLE" if interval else "UNAVAILABLE",
+                    interval_start_pts=interval.start_pts if interval else None,
+                    interval_end_pts_exclusive=interval.end_pts_exclusive if interval else None,
+                    interval_timebase_num=interval.timebase_num if interval else None,
+                    interval_timebase_den=interval.timebase_den if interval else None,
+                    interval_provenance=interval.provenance if interval else None,
                 ))
 
         query_candidates.sort(key=_candidate_sort_key)
@@ -465,11 +566,14 @@ def retrieve_multi_source(
         generation_id=generation_id,
         space_id=space_id,
         candidates=tuple(all_candidates),
+        metadata_filter_state=(filter_coverage[0].state if filter_coverage else "NOT_APPLICABLE"),
+        metadata_unknown_rows=(filter_coverage[0].unknown_rows if filter_coverage else 0),
     )
 
 
 __all__ = [
     "MultiSourceRetrievalCandidate",
     "MultiSourceRetrievalResult",
+    "NativeTemporalEvidence",
     "retrieve_multi_source",
 ]

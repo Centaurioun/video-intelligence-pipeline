@@ -118,9 +118,18 @@ def resume_multi_source_reconciliation(
             semantic_space=semantic_space, image_embedder=image_embedder,
             authorize_source=authorize_source, _defer_manifest_binding=True,
         )
+        if (result.manifest_digest != one.manifest_digest
+                or result.generation_id != spec.generation_id
+                or result.space_id != spec.space_id):
+            raise ValueError("ENGINE_RESULT_IDENTITY_MISMATCH")
         if len(result.results) != 1:
             raise ValueError("ENGINE_RESULT_CARDINALITY_MISMATCH")
-        return result.results[0]
+        item = result.results[0]
+        if item.error is not None or item.disposition not in {
+            "INDEXED", "SKIPPED_UNCHANGED", "REUSED_DUPLICATE"
+        }:
+            raise ValueError("SOURCE_INDEX_NOT_COMPLETE")
+        return item
 
     from persistent_local_index.indexer import remove_source_location
     journal.run(

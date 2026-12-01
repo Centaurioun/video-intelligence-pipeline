@@ -7,8 +7,8 @@ from typing import Literal, Mapping
 
 from gate0.identity import validate_digest, validate_opaque_id
 
-Purpose = Literal["DISCOVER", "HASH", "PROBE", "PROCESS", "CACHE_READ", "PROJECTION_READ"]
-_PURPOSE = {"DISCOVER": "DISCOVER", "HASH": "DISCOVER", "PROBE": "DISCOVER", "PROCESS": "PROCESS", "CACHE_READ": "CACHE_READ", "PROJECTION_READ": "PROJECTION_READ"}
+Purpose = Literal["DISCOVER", "HASH", "PROBE", "PROCESS", "SOURCE_PLAYBACK", "CACHE_READ", "PROJECTION_READ"]
+_PURPOSE = {"DISCOVER": "DISCOVER", "HASH": "DISCOVER", "PROBE": "DISCOVER", "PROCESS": "PROCESS", "SOURCE_PLAYBACK": "SOURCE_PLAYBACK", "CACHE_READ": "CACHE_READ", "PROJECTION_READ": "PROJECTION_READ"}
 
 
 class PolicyDenied(PermissionError):
@@ -54,7 +54,7 @@ class PolicyDecision:
         validate_opaque_id(self.policy_decision_id)
         if not self.revision_scope or len(set(self.revision_scope)) != len(self.revision_scope):
             raise ValueError("revision scope must be non-empty and unique")
-        if self.purpose not in {"DISCOVER", "PROCESS", "CACHE_READ", "PROJECTION_READ"}:
+        if self.purpose not in {"DISCOVER", "PROCESS", "SOURCE_PLAYBACK", "CACHE_READ", "PROJECTION_READ"}:
             raise ValueError("invalid policy purpose")
         validate_digest(self.egress_manifest_digest)
         if self.decision not in {"ALLOW", "DENY", "EXPIRED", "REVOKED"}:

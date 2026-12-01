@@ -115,6 +115,11 @@ def _hit(path: Path, digest: str = "a" * 64, *, rank: int = 1, score: float = .8
     )
 
 
+@dataclasses.dataclass(frozen=True)
+class TemporalSearchHit(SearchHit):
+    temporal_interval_evidence: object | None = None
+
+
 def _schema_v2_spec():
     from persistent_local_index.model_space import build_generation_spec
 
@@ -188,6 +193,89 @@ def test_multi_source_query_returns_ranked_candidates_bound_to_exact_manifest_re
     assert [candidate.source_path for candidate in candidates] == [str(path_a), str(path_b)]
     assert [candidate.score for candidate in candidates] == [.9, .7]
     assert [candidate.candidate_type for candidate in candidates] == ["POINT", "POINT"]
+
+
+def test_qualified_native_interval_survives_retrieval_without_pts_conversion():
+    from vip_fvs.multi_source_retrieval import NativeTemporalEvidence
+
+    path = Path("/fixture/a.mp4")
+    entry = dataclasses.replace(_entry(path), occurrence_id="occurrence-a",
+                                occurrence_identity_state="VERIFIED")
+    evidence = NativeTemporalEvidence(
+        start_pts=9001, end_pts_exclusive=27001, timebase_num=1001,
+        timebase_den=30000, source_revision_id=entry.revision_id,
+        source_sha256=entry.source_sha256, occurrence_id=entry.occurrence_id,
+        stream_index=0, generation_id=QueryEngine().spec.generation_id,
+        space_id=QueryEngine().spec.space_id, provenance="RETRIEVAL_WINDOW",
+    )
+    hit = dataclasses.replace(_hit(path), stream_index=0)
+    hit = TemporalSearchHit(**dataclasses.asdict(hit), temporal_interval_evidence=evidence)
+
+    result = _retrieve(_manifest(entry), QueryEngine((hit,)))
+
+    candidate = result.candidates[0]
+    assert candidate.candidate_type == "INTERVAL"
+    assert candidate.interval_availability == "AVAILABLE"
+    assert (candidate.interval_start_pts, candidate.interval_end_pts_exclusive) == (9001, 27001)
+    assert (candidate.interval_timebase_num, candidate.interval_timebase_den) == (1001, 30000)
+    assert candidate.interval_provenance == "RETRIEVAL_WINDOW"
+
+
+@pytest.mark.parametrize("evidence_changes", [
+    {"start_pts": 27001, "end_pts_exclusive": 9001},
+    {"timebase_num": 0},
+    {"source_revision_id": "stale-revision"},
+    {"source_sha256": "d" * 64},
+    {"occurrence_id": "other-occurrence"},
+    {"stream_index": 1},
+    {"generation_id": "stale-generation"},
+    {"space_id": "incompatible-space"},
+    {"provenance": ["RETRIEVAL_WINDOW"]},
+])
+def test_unqualified_temporal_evidence_leaves_candidate_as_point(evidence_changes):
+    from vip_fvs.multi_source_retrieval import NativeTemporalEvidence
+
+    path = Path("/fixture/a.mp4")
+    entry = dataclasses.replace(_entry(path), occurrence_id="occurrence-a",
+                                occurrence_identity_state="VERIFIED")
+    spec = QueryEngine().spec
+    evidence = NativeTemporalEvidence(
+        start_pts=9001, end_pts_exclusive=27001, timebase_num=1001,
+        timebase_den=30000, source_revision_id=entry.revision_id,
+        source_sha256=entry.source_sha256, occurrence_id=entry.occurrence_id,
+        stream_index=0, generation_id=spec.generation_id,
+        space_id=spec.space_id, provenance="EDITORIAL_BOUNDARY",
+    )
+    evidence = dataclasses.replace(evidence, **evidence_changes)
+    hit = dataclasses.replace(_hit(path), stream_index=0)
+    hit = TemporalSearchHit(**dataclasses.asdict(hit), temporal_interval_evidence=evidence)
+
+    candidate = _retrieve(_manifest(entry), QueryEngine((hit,))).candidates[0]
+
+    assert candidate.candidate_type == "POINT"
+    assert candidate.interval_availability == "UNAVAILABLE"
+    assert candidate.interval_start_pts is None
+
+
+def test_missing_or_unverified_occurrence_keeps_interval_unavailable():
+    from vip_fvs.multi_source_retrieval import NativeTemporalEvidence
+
+    path = Path("/fixture/a.mp4")
+    entry = _entry(path)
+    spec = QueryEngine().spec
+    evidence = NativeTemporalEvidence(
+        start_pts=1, end_pts_exclusive=2, timebase_num=1, timebase_den=25,
+        source_revision_id=entry.revision_id, source_sha256=entry.source_sha256,
+        occurrence_id="unbound-occurrence", stream_index=0,
+        generation_id=spec.generation_id, space_id=spec.space_id,
+        provenance="RETRIEVAL_WINDOW",
+    )
+    hit = TemporalSearchHit(**dataclasses.asdict(_hit(path)), temporal_interval_evidence=evidence)
+
+    candidate = _retrieve(_manifest(entry), QueryEngine((hit,))).candidates[0]
+
+    assert candidate.candidate_type == "POINT"
+    assert candidate.interval_availability == "UNAVAILABLE"
 
 
 @pytest.mark.parametrize("hit", [
@@ -365,6 +453,7 @@ def test_verified_multi_occurrence_expansion_preserves_all_occurrences_in_stable
             _entry(Path(f"/fixture/occurrence-{i}.mp4"), revision=f"revision-{i}",
                    content="same-content", digest=digest),
             occurrence_id=f"occurrence-{i}",
+            occurrence_identity_state="VERIFIED",
         )
         for i in range(7)
     )

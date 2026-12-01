@@ -78,7 +78,7 @@ def test_crash_before_action_replays_once(tmp_path):
         journal.run(crash_before, lambda _: None)
     assert calls == ["A", "added"]
     resumed = recovery.start_or_resume(path, old, new, generation_id="g", space_id="s")
-    resumed.run(lambda entry: calls.append(str(entry.source_path)), lambda _: None)
+    resumed.run(lambda entry: (calls.append(str(entry.source_path)), "INDEXED")[1], lambda _: None)
     assert calls.count("added") == 2
 
 
@@ -98,7 +98,7 @@ def test_crash_after_side_effect_before_complete_record_converges_idempotently(t
         journal.run(crash_after, lambda _: None)
     resumed = recovery.start_or_resume(path, old, new, generation_id="g", space_id="s")
     assert next(item for item in resumed.operations if item.locator == "added").state == "PENDING"
-    resumed.run(lambda entry: effects.append(str(entry.source_path)), lambda _: None)
+    resumed.run(lambda entry: (effects.append(str(entry.source_path)), "INDEXED")[1], lambda _: None)
     assert effects.count("added") == 2
 
 
@@ -108,10 +108,10 @@ def test_completed_operation_is_not_rerun_on_resume(tmp_path):
     path = tmp_path / "journal.json"
     journal = recovery.start_or_resume(path, old, new, generation_id="g", space_id="s")
     calls = []
-    journal.run(lambda entry: calls.append(str(entry.source_path)), lambda _: None)
+    journal.run(lambda entry: (calls.append(str(entry.source_path)), "INDEXED")[1], lambda _: None)
     before = list(calls)
     recovery.start_or_resume(path, old, new, generation_id="g", space_id="s").run(
-        lambda entry: calls.append(str(entry.source_path)), lambda _: None
+        lambda entry: (calls.append(str(entry.source_path)), "INDEXED")[1], lambda _: None
     )
     assert calls == before
 
@@ -147,8 +147,8 @@ def test_vector_tail_recovery_remains_sqlite_authoritative_before_resume(tmp_pat
         inventory_digest="1" * 64, policy_decision_ref="fixture-policy",
         custody_state="PRESERVED",
     ) for revision, path in (("rev", source), ("rev-two", source_two)))
-    old = Manifest("empty")
     new = MultiSourceManifest(entries, "e" * 64)
+    old = new
     space = SemanticSpace(
         model_identity="generated-fixture", frozen_revision="fixture-v1",
         weights_sha256="1" * 64, processor_digest="2" * 64,
@@ -225,12 +225,102 @@ def test_failed_and_deferred_operations_remain_explicit_and_resumable(tmp_path):
     path = tmp_path / "journal.json"
     journal = recovery.start_or_resume(path, old, new, generation_id="g", space_id="s")
     with pytest.raises(RuntimeError):
-        journal.run(lambda entry: (_ for _ in ()).throw(RuntimeError("index failed")), lambda _: None)
+        journal.run(lambda entry: (_ for _ in ()).throw(RuntimeError("/private/archive/secret.mp4")), lambda _: None)
+    assert "/private/archive/secret.mp4" not in path.read_text(encoding="utf-8")
     observed = recovery.start_or_resume(path, old, new, generation_id="g", space_id="s")
     assert any(item.state == "FAILED" for item in observed.operations)
     assert any(item.state == "DEFERRED" for item in observed.operations)
     observed.run(lambda entry: "INDEXED", lambda _: None)
     assert all(item.state == "COMPLETE" for item in observed.operations)
+
+
+def test_refused_writer_error_detail_is_not_persisted(tmp_path):
+    recovery = api()
+    old, new = pair()
+    path = tmp_path / "journal.json"
+    journal = recovery.start_or_resume(path, old, new, generation_id="g", space_id="s")
+    secret = "/private/archive/secret.mp4"
+    outcome = SimpleNamespace(disposition="REFUSED", error=secret)
+    with pytest.raises(RuntimeError, match="REFUSED"):
+        journal.run(lambda _entry: outcome, lambda _locator: None)
+    payload = json.loads(path.read_text(encoding="utf-8"))
+    assert secret not in path.read_text(encoding="utf-8")
+    assert next(row for row in payload["operations"] if row["action"] == "CHANGED")["error"] == "REFUSED"
+
+
+@pytest.mark.parametrize("unknown", [None, "UNRECOGNIZED", "FUTURE_SUCCESS"])
+def test_unknown_index_result_never_completes_replacement_or_removes_old_location(tmp_path, unknown):
+    recovery = api()
+    old, new = pair()
+    path = tmp_path / "journal.json"
+    journal = recovery.start_or_resume(path, old, new, generation_id="g", space_id="s")
+    removed = []
+
+    with pytest.raises(RuntimeError, match="UNKNOWN_INDEX_DISPOSITION"):
+        journal.run(lambda _entry: unknown, removed.append)
+
+    assert removed == []
+    operations = json.loads(path.read_text(encoding="utf-8"))["operations"]
+    assert all(row["state"] in {"FAILED", "DEFERRED"} for row in operations)
+    assert all(row["error"] != str(unknown) for row in operations)
+
+
+def test_success_disposition_with_error_never_removes_old_location(tmp_path):
+    recovery = api()
+    old, new = pair()
+    path = tmp_path / "journal.json"
+    journal = recovery.start_or_resume(path, old, new, generation_id="g", space_id="s")
+    removed = []
+    secret = "/private/archive/secret.mp4"
+
+    with pytest.raises(RuntimeError, match="INDEX_RESULT_ERROR"):
+        journal.run(lambda _entry: SimpleNamespace(disposition="INDEXED", error=secret), removed.append)
+
+    assert removed == []
+    payload = path.read_text(encoding="utf-8")
+    assert secret not in payload
+    operations = json.loads(payload)["operations"]
+    assert all(row["state"] in {"FAILED", "DEFERRED"} for row in operations)
+    assert all(row["error"] != secret for row in operations)
+
+
+def test_unknown_writer_disposition_blocks_removal_and_manifest_binding(tmp_path, monkeypatch):
+    from persistent_local_index import indexer
+    from vip_fvs import multi_source_index, real_source_service
+
+    digest = "a" * 64
+    previous = _canonical_candidate_manifest(tmp_path / "old.mp4", digest, "old-revision")
+    current = _canonical_candidate_manifest(tmp_path / "new.mp4", digest, "new-revision")
+    spec = SimpleNamespace(generation_id="generation", space_id="space")
+    calls = []
+
+    class Engine:
+        def build_generation_spec(self, _space):
+            return spec
+
+    def unknown_disposition(one, **_kwargs):
+        entry = one.entries[0]
+        row = multi_source_index.MultiSourceEntryResult(
+            entry.revision_id, entry.source_path, entry.source_sha256,
+            "UNRECOGNIZED", 0, 1, None,
+        )
+        return multi_source_index.MultiSourceIndexResult(
+            one.manifest_digest, spec.generation_id, spec.space_id, (row,),
+        )
+
+    monkeypatch.setattr(multi_source_index, "index_multi_source_manifest", unknown_disposition)
+    monkeypatch.setattr(multi_source_index, "_bind_completed_manifest", lambda *_args: calls.append("BIND"))
+    monkeypatch.setattr(indexer, "remove_source_location", lambda *_args: calls.append("REMOVE"))
+    journal_path = tmp_path / "journal.json"
+    with pytest.raises(ValueError, match="SOURCE_INDEX_NOT_COMPLETE"):
+        real_source_service.resume_multi_source_reconciliation(
+            journal_path, previous, current, index_root=tmp_path / "index",
+            engine=Engine(), semantic_space=object(), image_embedder=object(),
+            authorize_source=lambda _entry: True,
+        )
+    assert calls == []
+    operations = json.loads(journal_path.read_text(encoding="utf-8"))["operations"]
+    assert [item["state"] for item in operations] == ["FAILED", "DEFERRED"]
 
 
 def _admission_fixture():

@@ -30,7 +30,7 @@ Two entry points exist by design:
 """
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from contextlib import nullcontext
 import errno
 from fractions import Fraction
@@ -41,7 +41,7 @@ from pathlib import Path
 import re
 import sqlite3
 import stat
-from typing import Callable, Mapping, Sequence
+from typing import Callable, Literal, Mapping, Sequence
 
 import numpy as np
 
@@ -62,6 +62,35 @@ from persistent_local_index.storage import (
 
 THUMBNAIL_PRESENT = "PRESENT"
 THUMBNAIL_MISSING = "MISSING"
+
+
+@dataclass(frozen=True)
+class MetadataFilter:
+    codec: str | None = None
+    min_width: int | None = None
+    max_width: int | None = None
+    min_height: int | None = None
+    max_height: int | None = None
+    stream_index: int | None = None
+
+    def __post_init__(self) -> None:
+        if self.codec is not None and (not isinstance(self.codec, str) or not self.codec.strip()):
+            raise ValueError("INVALID_METADATA_FILTER_CODEC")
+        for name in ("min_width", "max_width", "min_height", "max_height", "stream_index"):
+            value = getattr(self, name)
+            if value is not None and (type(value) is not int or value < (0 if name == "stream_index" else 1)):
+                raise ValueError(f"INVALID_METADATA_FILTER_{name.upper()}")
+        if self.min_width is not None and self.max_width is not None and self.min_width > self.max_width:
+            raise ValueError("INVALID_METADATA_FILTER_WIDTH_RANGE")
+        if self.min_height is not None and self.max_height is not None and self.min_height > self.max_height:
+            raise ValueError("INVALID_METADATA_FILTER_HEIGHT_RANGE")
+
+
+@dataclass(frozen=True)
+class MetadataFilterCoverage:
+    state: Literal["COMPLETE", "PARTIAL"]
+    evaluated_rows: int
+    unknown_rows: int
 
 
 @dataclass(frozen=True)
@@ -1185,6 +1214,50 @@ def _load_active_row_mask_guarded(
     return mask
 
 
+def _metadata_filter_mask(
+    generation: GenerationPaths, committed_rows: int, active: np.ndarray,
+    metadata_filter: MetadataFilter, *, immutable: bool = False,
+) -> tuple[np.ndarray, MetadataFilterCoverage]:
+    mask = np.zeros(committed_rows, dtype=bool)
+    conn = _connect_db_ro_guarded(generation, immutable=immutable)
+    try:
+        rows = conn.execute(
+            "SELECT s.row_id, o.codec, o.width, o.height, o.stream_index, "
+            "o.active AS object_active, o.state AS object_state "
+            "FROM samples s LEFT JOIN source_objects o ON o.source_sha256=s.source_sha256 "
+            "WHERE s.row_id < ? AND s.active=1",
+            (committed_rows,),
+        ).fetchall()
+    finally:
+        conn.close()
+    unknown = 0
+    evaluated = 0
+    fields = (metadata_filter.codec, metadata_filter.min_width, metadata_filter.max_width,
+              metadata_filter.min_height, metadata_filter.max_height, metadata_filter.stream_index)
+    for row in rows:
+        row_id = row["row_id"]
+        if type(row_id) is not int or not active[row_id]:
+            continue
+        if row["object_active"] == 0 or row["object_state"] in ("FAILED", "SUPERSEDED", "IN_PROGRESS"):
+            continue
+        if row["object_active"] is None or row["object_state"] is None:
+            unknown += 1
+            continue
+        values = (row["codec"], row["width"], row["width"], row["height"], row["height"], row["stream_index"])
+        if any(requested is not None and value is None for requested, value in zip(fields, values)):
+            unknown += 1
+            continue
+        evaluated += 1
+        match = all(
+            requested is None or (value == requested if index in (0, 5) else
+                                  value >= requested if index in (1, 3) else value <= requested)
+            for index, (requested, value) in enumerate(zip(fields, values))
+        )
+        if match:
+            mask[row_id] = True
+    return mask, MetadataFilterCoverage("PARTIAL" if unknown else "COMPLETE", evaluated, unknown)
+
+
 def _raise_if_sibling_space_conflicts_guarded(
     index_root: Path, live_spec: GenerationSpec
 ) -> None:
@@ -1383,6 +1456,8 @@ def _query_generation_with_locations_locked(
     text_embedder: Callable[[Sequence[str]], np.ndarray],
     *,
     top_k: int,
+    metadata_filter: MetadataFilter | None = None,
+    coverage_out: list[MetadataFilterCoverage] | None = None,
 ) -> dict[str, tuple[LocatedSearchHit, ...]]:
     if type(top_k) is not int or top_k < 1:
         raise ValueError(f"INVALID_TOP_K:{top_k}")
@@ -1395,7 +1470,17 @@ def _query_generation_with_locations_locked(
     )
     try:
         committed_rows = int(matrix.shape[0])
+        if metadata_filter is not None:
+            eligible, coverage = _metadata_filter_mask(
+                generation, committed_rows, active_mask, metadata_filter,
+                immutable=live_spec.schema_version == 2,
+            )
+            if coverage_out is not None:
+                coverage_out.append(coverage)
+            active_mask = active_mask & eligible
         if committed_rows == 0:
+            if metadata_filter is not None and coverage_out is not None and not coverage_out:
+                coverage_out.append(MetadataFilterCoverage("COMPLETE", 0, 0))
             return {query_text: () for query_text in queries}
 
         query_matrix = np.asarray(text_embedder(queries))
@@ -1505,13 +1590,17 @@ def query_generation_with_locations(
     *,
     top_k: int,
     expected_attestation_sha256: str | None = None,
+    metadata_filter: MetadataFilter | None = None,
+    coverage_out: list[MetadataFilterCoverage] | None = None,
 ) -> dict[str, tuple[LocatedSearchHit, ...]]:
     """Read-only generation query returning all UTF-8 sorted registered locations per hit."""
     if type(top_k) is not int or top_k < 1:
         raise ValueError(f"INVALID_TOP_K:{top_k}")
     if live_spec.schema_version != 2 and expected_attestation_sha256 is None:
         return _query_generation_with_locations_locked(
-            index_root, live_spec, texts, text_embedder, top_k=top_k  # type: ignore[arg-type]
+            index_root, live_spec, texts, text_embedder, top_k=top_k,
+            metadata_filter=metadata_filter,  # type: ignore[arg-type]
+            coverage_out=coverage_out,
         )
     if expected_attestation_sha256 is None:
         raise ValueError("GENERATION_ATTESTATION_REQUIRED")
@@ -1531,5 +1620,142 @@ def query_generation_with_locations(
             verify_generation_attestation(paths, expected_attestation_sha256)
             encoder = _resolve_verified_encoder(text_embedder)
             return _query_generation_with_locations_locked(
-                index_root, live_spec, texts, encoder, top_k=top_k
+                index_root, live_spec, texts, encoder, top_k=top_k,
+                metadata_filter=metadata_filter,
+                coverage_out=coverage_out,
+            )
+
+
+def _query_generation_similar_locked(
+    index_root: str | Path, live_spec: GenerationSpec, seed_row_id: int, *,
+    mode: Literal["MOMENT", "VIDEO"], top_k: int,
+    expected_source_sha256: str | None = None,
+    expected_pts: int | None = None,
+    expected_timebase_num: int | None = None,
+    expected_timebase_den: int | None = None,
+    expected_stream_index: int | None = None,
+    expected_attestation_sha256: str | None = None,
+) -> tuple[LocatedSearchHit, ...]:
+    """Rank committed stored vectors against one exact seed row, without embedding."""
+    if type(seed_row_id) is not int or seed_row_id < 0:
+        raise ValueError("SIMILARITY_SEED_ID_INVALID")
+    if mode not in ("MOMENT", "VIDEO"):
+        raise ValueError("SIMILARITY_MODE_INVALID")
+    if type(top_k) is not int or top_k < 1:
+        raise ValueError("INVALID_TOP_K")
+    generation, matrix, active_mask, close = _open_generation_for_located_query(
+        index_root, live_spec
+    )
+    try:
+        if seed_row_id >= len(active_mask) or not active_mask[seed_row_id]:
+            raise ValueError("SIMILARITY_SEED_UNAVAILABLE")
+        scores = _scores_for(matrix, np.asarray(matrix[seed_row_id]))
+        seed_meta = fetch_located_sample_metadata(
+            generation, len(matrix), [seed_row_id], immutable=live_spec.schema_version == 2
+        ).get(seed_row_id)
+        if seed_meta is None:
+            raise ValueError("SIMILARITY_SEED_UNAVAILABLE")
+        if (expected_source_sha256 is not None and seed_meta.source_sha256 != expected_source_sha256
+                or expected_pts is not None and seed_meta.pts != expected_pts
+                or expected_timebase_num is not None and seed_meta.timebase_num != expected_timebase_num
+                or expected_timebase_den is not None and seed_meta.timebase_den != expected_timebase_den
+                or expected_stream_index is not None and seed_meta.stream_index != expected_stream_index):
+            raise ValueError("SIMILARITY_SEED_IDENTITY_MISMATCH")
+        if mode == "VIDEO":
+            return _best_sample_per_content(generation, live_spec, scores, active_mask)
+        hits = _exact_top_k_located_indexed(
+            matrix, np.asarray(matrix[seed_row_id]), active_mask,
+            lambda ids: fetch_located_sample_metadata(
+                generation, len(matrix), ids, immutable=live_spec.schema_version == 2
+            ), max(1, int(np.count_nonzero(active_mask))), scores=scores,
+        )
+        return hits
+    finally:
+        close()
+
+
+def _best_sample_per_content(
+    generation: GenerationPaths, live_spec: GenerationSpec, scores: np.ndarray,
+    active_mask: np.ndarray,
+) -> tuple[LocatedSearchHit, ...]:
+    """Return each content object's best active sample for later occurrence expansion."""
+    committed_rows = len(active_mask)
+    conn = _connect_db_ro_guarded(generation, immutable=live_spec.schema_version == 2)
+    try:
+        rows = conn.execute(
+            "SELECT s.row_id, s.source_sha256, s.pts, s.timebase_num, s.timebase_den "
+            "FROM samples s JOIN source_objects o ON o.source_sha256=s.source_sha256 "
+            "WHERE s.row_id < ? AND s.active=1 AND o.active=1 AND o.state='COMPLETE'",
+            (committed_rows,),
+        ).fetchall()
+    finally:
+        conn.close()
+    best: dict[str, tuple[int, float, Fraction, int]] = {}
+    for row in rows:
+        row_id, sha = row["row_id"], row["source_sha256"]
+        if (type(row_id) is not int or not 0 <= row_id < committed_rows
+                or not active_mask[row_id] or not isinstance(sha, str)):
+            continue
+        pts, num, den = row["pts"], row["timebase_num"], row["timebase_den"]
+        if any(type(value) is not int for value in (pts, num, den)) or num <= 0 or den <= 0:
+            raise ValueError("SAMPLE_SOURCE_TIMEBASE_MISMATCH")
+        score = float(scores[row_id])
+        order = (-score, pts_instant(pts, num, den), row_id)
+        prior = best.get(sha)
+        if prior is None or order < ( -prior[1], prior[2], prior[0]):
+            best[sha] = (row_id, score, order[1], pts)
+    ids = sorted(value[0] for value in best.values())
+    metadata = fetch_located_sample_metadata(
+        generation, committed_rows, ids, immutable=live_spec.schema_version == 2
+    )
+    hits = []
+    for row_id, score, _, _ in best.values():
+        meta = metadata.get(row_id)
+        if meta is None:
+            continue
+        hits.append(LocatedSearchHit(
+            query="", rank=0, score=score, row_id=row_id, source_path=meta.source_path,
+            registered_locations=meta.registered_locations, source_sha256=meta.source_sha256,
+            pts=meta.pts, timebase_num=meta.timebase_num, timebase_den=meta.timebase_den,
+            timestamp_human=meta.timestamp_human, thumbnail_path=meta.thumbnail_path,
+            thumbnail_status=meta.thumbnail_status, stream_index=meta.stream_index,
+        ))
+    hits.sort(key=_sort_key)
+    return tuple(replace(hit, rank=rank) for rank, hit in enumerate(hits, 1))
+
+
+def query_generation_similar(
+    index_root: str | Path, live_spec: GenerationSpec, seed_row_id: int, *,
+    mode: Literal["MOMENT", "VIDEO"], top_k: int,
+    expected_source_sha256: str | None = None,
+    expected_pts: int | None = None,
+    expected_timebase_num: int | None = None,
+    expected_timebase_den: int | None = None,
+    expected_stream_index: int | None = None,
+    expected_attestation_sha256: str | None = None,
+) -> tuple[LocatedSearchHit, ...]:
+    if live_spec.schema_version != 2 and expected_attestation_sha256 is None:
+        return _query_generation_similar_locked(index_root, live_spec, seed_row_id,
+            mode=mode, top_k=top_k, expected_source_sha256=expected_source_sha256,
+            expected_pts=expected_pts, expected_timebase_num=expected_timebase_num,
+            expected_timebase_den=expected_timebase_den,
+            expected_stream_index=expected_stream_index)
+    if expected_attestation_sha256 is None:
+        raise ValueError("GENERATION_ATTESTATION_REQUIRED")
+    paths = _validate_generation_tree_links(Path(index_root), live_spec)
+    from persistent_local_index.generation_provenance import verify_generation_attestation
+    creation_lock = Path(index_root) / "generations" / ".creation.lock"
+    _assert_optional_regular_single_link(creation_lock, "CREATION_LOCK")
+    _assert_optional_regular_single_link(paths.lock, "WRITER_LOCK")
+    root_context = WriterLock.existing_shared(creation_lock) if live_spec.schema_version == 2 else nullcontext()
+    with root_context:
+        with WriterLock.existing_shared(paths.lock):
+            verify_generation_attestation(paths, expected_attestation_sha256)
+            return _query_generation_similar_locked(
+                index_root, live_spec, seed_row_id, mode=mode, top_k=top_k,
+                expected_source_sha256=expected_source_sha256, expected_pts=expected_pts,
+                expected_timebase_num=expected_timebase_num,
+                expected_timebase_den=expected_timebase_den,
+                expected_stream_index=expected_stream_index,
+                expected_attestation_sha256=expected_attestation_sha256,
             )

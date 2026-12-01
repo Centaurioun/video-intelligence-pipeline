@@ -4,8 +4,9 @@ from types import SimpleNamespace
 
 from unittest.mock import patch
 
-from vip_fvs.discovery_service import DiscoveryExecutionContext, DiscoveryRequest, discover
-from vip_fvs.mcp_tools import build_candidate_detail_tool, build_search_tool
+from vip_fvs.discovery_service import (DiscoveryExecutionContext, DiscoveryRequest,
+    SimilarityMode, SimilarityRequest, discover)
+from vip_fvs.mcp_tools import build_candidate_detail_tool, build_search_tool, build_similarity_tool
 
 
 def candidate(ref):
@@ -42,6 +43,54 @@ def candidate(ref):
 
 
 class SearchToolTests(unittest.TestCase):
+    def test_search_projects_native_interval_contract(self):
+        result_candidate = candidate("opaque-interval")
+        result_candidate.candidate_type = "INTERVAL"
+        result_candidate.interval_availability = "AVAILABLE"
+        result_candidate.interval_start_pts = 101
+        result_candidate.interval_end_pts_exclusive = 155
+        result_candidate.interval_timebase_num = 1001
+        result_candidate.interval_timebase_den = 30000
+        result_candidate.interval_provenance = "EDITORIAL_BOUNDARY"
+        output = build_search_tool(
+            object(), discover_candidates=lambda *_args, **_kwargs: SimpleNamespace(
+                status="OK", index_availability="AVAILABLE", error_code=None,
+                candidates=(result_candidate,), manifest_digest="private-manifest",
+            ),
+        )("plié")
+        projected = output["candidates"][0]
+        self.assertEqual(projected["candidate_type"], "INTERVAL")
+        self.assertEqual(projected["interval_availability"], "AVAILABLE")
+        self.assertEqual((projected["interval_start_pts"], projected["interval_end_pts_exclusive"]), (101, 155))
+        self.assertEqual((projected["interval_timebase_num"], projected["interval_timebase_den"]), (1001, 30000))
+        self.assertEqual(projected["interval_provenance"], "EDITORIAL_BOUNDARY")
+        self.assertNotIn("manifest_digest", projected)
+
+    def test_similarity_tool_projects_shared_service_results(self):
+        candidate_result = candidate("opaque-result")
+        result = SimpleNamespace(status="OK", index_availability="AVAILABLE", operation="SIMILARITY",
+            similarity_mode="MOMENT", seed_candidate_ref="opaque-seed", error_code=None,
+            candidates=(candidate_result,))
+        with patch("vip_fvs.mcp_tools.discover_similar", return_value=result) as call:
+            output = build_similarity_tool(object())("opaque-seed", "moment", 2)
+        self.assertEqual(output["status"], "OK")
+        self.assertEqual(output["operation"], "SIMILARITY")
+        self.assertEqual(output["seed_candidate_ref"], "opaque-seed")
+        request = call.call_args.args[0]
+        self.assertEqual(request, SimilarityRequest("opaque-seed", SimilarityMode.MOMENT, 2))
+
+    def test_similarity_tool_rejects_unknown_mode(self):
+        with patch("vip_fvs.mcp_tools.discover_similar") as call:
+            result = build_similarity_tool(object())("opaque-seed", "novel", 2)
+        self.assertEqual(result["status"], "ERROR")
+        self.assertEqual(result["error_code"], "SIMILARITY_MODE_INVALID")
+        call.assert_not_called()
+
+    def test_search_tool_rejects_unknown_filter_fields_explicitly(self):
+        result = build_search_tool(object())("plié", metadata_filter={"raw_sql": "1=1"})
+        self.assertEqual(result["status"], "ERROR")
+        self.assertEqual(result["error_code"], "INVALID_METADATA_FILTER")
+
     def test_search_delegates_to_shared_service_and_projects_safe_candidates(self):
         context = object()
         observed = []
@@ -74,6 +123,8 @@ class SearchToolTests(unittest.TestCase):
                 "candidate_ref", "generation_ref", "semantic_space_ref",
                 "source_revision_ref", "source_occurrence_ref", "query", "rank",
                 "score", "candidate_type", "interval_availability",
+                "interval_start_pts", "interval_end_pts_exclusive",
+                "interval_timebase_num", "interval_timebase_den", "interval_provenance",
                 "evidence_class", "binding_eligible", "source_sample_pts",
                 "source_timebase_num", "source_timebase_den", "selected_stream_index",
                 "stream_attribution_state", "occurrence_identity_state",

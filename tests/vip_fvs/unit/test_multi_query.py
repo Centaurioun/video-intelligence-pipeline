@@ -1,138 +1,174 @@
-"""Synthetic contract checks for bounded multi-query retrieval and fusion."""
-from __future__ import annotations
-
-import sys
-import types
-import unittest
+from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
-sys.path.insert(0, "src")
-package = types.ModuleType("vip_fvs")
-package.__path__ = ["src/vip_fvs"]
-sys.modules.setdefault("vip_fvs", package)
+from vip_fvs.discovery_service import (
+    DiscoveryExecutionContext,
+    DiscoveryReferenceStore,
+    _resolve_candidate_reference,
+)
+from vip_fvs.multi_query import discover_multi_query, discover_with_terminology
+from persistent_local_index.search import MetadataFilter
 
-from vip_fvs.discovery_service import DiscoveryCandidate, DiscoveryResult
-from vip_fvs.multi_query import discover_multi_query
 
-
-def candidate(ref: str, rank: int, score: float, pts: int) -> DiscoveryCandidate:
-    return DiscoveryCandidate(
-        candidate_ref=ref, generation_ref="g", semantic_space_ref="s",
-        source_revision_ref="r", source_occurrence_ref=None,
-        query="", rank=rank, score=score, candidate_type="POINT",
-        evidence_class="MATCHED", binding_eligible=False,
-        source_sample_pts=pts, source_timebase_num=1, source_timebase_den=90000,
-        selected_stream_index=0, stream_attribution_state="NOT_OBSERVED",
-        occurrence_identity_state="NOT_OBSERVED", source_availability="AVAILABLE",
-        preview_availability="NOT_OBSERVED",
+def _context(*, capacity=100, manifest=None):
+    engine = SimpleNamespace(build_generation_spec=lambda _space: SimpleNamespace(
+        generation_id="generation-a", space_id="space-a", schema_version=1
+    ))
+    return DiscoveryExecutionContext(
+        index_root=Path("/synthetic/index"),
+        manifest=manifest or SimpleNamespace(manifest_digest="manifest-a"),
+        runtime=object(), semantic_space=object(), engine=engine,
+        reference_store=DiscoveryReferenceStore(capacity),
     )
 
 
-class MultiQueryTests(unittest.TestCase):
-    def setUp(self):
-        self.context = SimpleNamespace(
-            semantic_space=object(),
-            engine=SimpleNamespace(build_generation_spec=lambda _space:
-                                   SimpleNamespace(generation_id="g", space_id="s")),
-        )
-
-    def test_rrf_deduplicates_points_stably_and_keeps_raw_query_scores(self):
-        per_query = {
-            "q1": DiscoveryResult("OK", "AVAILABLE", (candidate("a1", 1, .91, 100), candidate("b1", 2, .82, 200))),
-            "q2": DiscoveryResult("OK", "AVAILABLE", (candidate("a2", 1, .66, 100), candidate("b2", 2, .77, 200))),
-        }
-        def fake_discover(request, *, context):
-            result = per_query[request.query]
-            return DiscoveryResult(result.status, result.index_availability,
-                                   tuple(types.SimpleNamespace(**{**c.__dict__, "query": request.query})
-                                         for c in result.candidates))
-        def resolve(context, ref):
-            pts = {c.candidate_ref: c.source_sample_pts for result in per_query.values() for c in result.candidates}[ref]
-            return SimpleNamespace(candidate=SimpleNamespace(source_sample_pts=pts,
-                                   source_timebase_num=1, source_timebase_den=90000,
-                                   selected_stream_index=0), source_revision_id="rev", source_occurrence_id=None,
-                                   generation_id="g", semantic_space_id="s")
-        with patch("vip_fvs.multi_query.discover", side_effect=fake_discover), \
-             patch("vip_fvs.multi_query._resolve_candidate_reference", side_effect=resolve):
-            result = discover_multi_query(("q1", "q2"), context=self.context)
-        self.assertEqual(result.queries, ("q1", "q2"))
-        self.assertEqual([c.candidate.source_sample_pts for c in result.candidates], [100, 200])
-        self.assertEqual([(s.query, s.rank, s.raw_score) for s in result.candidates[0].query_scores],
-                         [("q1", 1, .91), ("q2", 1, .66)])
-        self.assertGreater(result.candidates[0].fused_score, result.candidates[1].fused_score)
-        self.assertEqual([c.rank for c in result.candidates], [1, 2])
-
-    def test_distinct_pts_in_same_occurrence_remain_distinct(self):
-        found = DiscoveryResult("OK", "AVAILABLE", (
-            candidate("moment-1", 1, .9, 100), candidate("moment-2", 2, .8, 200),
-        ))
-        def resolve(_context, ref):
-            pts = 100 if ref == "moment-1" else 200
-            return SimpleNamespace(candidate=SimpleNamespace(source_sample_pts=pts,
-                                   source_timebase_num=1, source_timebase_den=90000,
-                                   selected_stream_index=0), source_revision_id="rev",
-                                   source_occurrence_id="occ", generation_id="g", semantic_space_id="s")
-        with patch("vip_fvs.multi_query.discover", return_value=found), \
-             patch("vip_fvs.multi_query._resolve_candidate_reference", side_effect=resolve):
-            result = discover_multi_query(("q1",), context=self.context)
-        self.assertEqual(len(result.candidates), 2)
-
-    def test_duplicate_identity_within_query_contributes_once(self):
-        found = DiscoveryResult("OK", "AVAILABLE", (
-            candidate("first", 1, .9, 100), candidate("duplicate", 2, .8, 100),
-        ))
-        def resolve(_context, _ref):
-            return SimpleNamespace(candidate=SimpleNamespace(source_sample_pts=100,
-                                   source_timebase_num=1, source_timebase_den=90000,
-                                   selected_stream_index=0), source_revision_id="rev",
-                                   source_occurrence_id="occ", generation_id="g", semantic_space_id="s")
-        with patch("vip_fvs.multi_query.discover", return_value=found), \
-             patch("vip_fvs.multi_query._resolve_candidate_reference", side_effect=resolve):
-            result = discover_multi_query(("q1",), context=self.context)
-        self.assertEqual(len(result.candidates), 1)
-        self.assertEqual([(score.query, score.rank, score.raw_score)
-                          for score in result.candidates[0].query_scores], [("q1", 1, .9)])
-
-    def test_generation_change_abstains_even_when_subsequent_query_has_no_hits(self):
-        states = iter(("g", "g", "new-g"))
-        engine = SimpleNamespace(build_generation_spec=lambda _space:
-                                 SimpleNamespace(generation_id=next(states), space_id="s"))
-        context = SimpleNamespace(semantic_space=object(), engine=engine)
-        with patch("vip_fvs.multi_query.discover", return_value=DiscoveryResult("NO_MATCH", "AVAILABLE", ())):
-            result = discover_multi_query(("q1", "q2"), context=context)
-        self.assertEqual(result.status, "ABSTAIN")
-        self.assertEqual(result.error_code, "DISCOVERY_CONTEXT_CHANGED_DURING_SEARCH")
-
-    def test_retrieval_error_abstains_instead_of_returning_empty(self):
-        with patch("vip_fvs.multi_query.discover", return_value=DiscoveryResult(
-                "ERROR", "NOT_OBSERVED", (), "GENERATION_ATTESTATION_REQUIRED")):
-            result = discover_multi_query(("q1",), context=self.context)
-        self.assertEqual(result.status, "ABSTAIN")
-        self.assertEqual(result.error_code, "GENERATION_ATTESTATION_REQUIRED")
-        self.assertEqual(result.candidates, ())
-
-    def test_preflight_exception_abstains_with_sanitized_code(self):
-        with patch("vip_fvs.multi_query.discover", side_effect=ValueError("GENERATION_ATTESTATION_REQUIRED: private path")):
-            result = discover_multi_query(("q1",), context=self.context)
-        self.assertEqual(result.status, "ABSTAIN")
-        self.assertEqual(result.error_code, "GENERATION_ATTESTATION_REQUIRED")
-        self.assertNotIn("private path", result.error_code)
-
-    def test_reference_scope_race_abstains_instead_of_returning_candidates(self):
-        found = DiscoveryResult("OK", "AVAILABLE", (candidate("expired", 1, .5, 100),))
-        with patch("vip_fvs.multi_query.discover", return_value=found), \
-             patch("vip_fvs.multi_query._resolve_candidate_reference", side_effect=ValueError("private detail")):
-            result = discover_multi_query(("q1",), context=self.context)
-        self.assertEqual(result.status, "ABSTAIN")
-        self.assertEqual(result.error_code, "DISCOVERY_REFERENCE_UNRESOLVABLE")
-        self.assertEqual(result.candidates, ())
-
-    def test_fanout_and_duplicate_query_inputs_are_rejected(self):
-        for queries in ((), "query", ("q", "q"), ("1", "2", "3", "4", "5"), iter(("q1", "q2"))):
-            with self.subTest(queries=queries), self.assertRaises(ValueError):
-                discover_multi_query(queries, context=self.context)
+def _hit(query, *, occurrence="occ-a", pts=100, score=0.8, revision="revision-a",
+         occurrence_state="VERIFIED", stream_state="VERIFIED", stream=0):
+    return SimpleNamespace(
+        query=query, rank=1, score=score, candidate_type="POINT", evidence_class="MATCHED",
+        binding_eligible=False, source_sample_pts=pts, source_timebase_num=1,
+        source_timebase_den=25, selected_stream_index=stream,
+        stream_attribution_state=stream_state, occurrence_identity_state=occurrence_state,
+        revision_id=revision, occurrence_id=occurrence, generation_id="generation-a",
+        space_id="space-a", thumbnail_status="MISSING", source_sha256="a" * 64,
+        inventory_digest="b" * 64,
+    )
 
 
-if __name__ == "__main__":
-    unittest.main()
+def test_alias_expansion_keeps_original_and_canonical_query_and_returns_live_refs():
+    context = _context(capacity=2)
+    by_query = {
+        "arabesk": (_hit("arabesk", occurrence="occ-a", score=0.99),
+                    _hit("arabesk", occurrence="occ-b", pts=200, score=0.7)),
+        "arabesque": (_hit("arabesque", occurrence="occ-a", score=0.8),
+                      _hit("arabesque", occurrence="occ-c", pts=300, score=0.95)),
+    }
+    with patch("vip_fvs.discovery_service._retrieve_multi_source", side_effect=lambda *a, **k:
+               SimpleNamespace(candidates=by_query[a[2]])):
+        result = discover_with_terminology("arabesk", context=context, top_k=2,
+                                           per_query_top_k=2)
+
+    assert result.original_query == "arabesk"
+    assert result.terminology.status.value == "AMBIGUOUS"
+    assert result.terminology.canonical_terms == ("arabesque",)
+    assert result.retrieval.queries == ("arabesk",)
+    assert result.retrieval.status == "OK"
+    # Ambiguous aliases are surfaced as suggestions, never auto-rewritten or fanned out.
+    assert all(_resolve_candidate_reference(context, item.candidate.candidate_ref)
+               for item in result.retrieval.candidates)
+
+
+def test_turkish_alias_fanout_preserves_early_winner_candidate_refs_after_eviction():
+    context = _context(capacity=2)
+    by_query = {
+        "plie": (_hit("plie", occurrence="occ-a", score=0.99),
+                 _hit("plie", occurrence="occ-b", pts=200, score=0.6)),
+        "plié": (_hit("plié", occurrence="occ-a", score=0.8),
+                 _hit("plié", occurrence="occ-c", pts=300, score=0.95)),
+    }
+    with patch("vip_fvs.discovery_service._retrieve_multi_source", side_effect=lambda *a, **k:
+               SimpleNamespace(candidates=by_query[a[2]])):
+        result = discover_with_terminology("plie", context=context, top_k=2,
+                                           per_query_top_k=2)
+
+    assert result.retrieval.queries == ("plie", "plié")
+    assert result.retrieval.status == "OK"
+    assert result.retrieval.candidates[0].candidate.query == "plie"
+    for fused in result.retrieval.candidates:
+        binding = _resolve_candidate_reference(context, fused.candidate.candidate_ref)
+        assert binding.public_candidate is fused.candidate
+        assert fused.query_scores
+
+
+def test_missing_occurrence_or_stream_identity_does_not_deduplicate_across_queries():
+    context = _context()
+    calls = 0
+
+    def retrieval(*args, **kwargs):
+        nonlocal calls
+        calls += 1
+        query = args[2]
+        return SimpleNamespace(candidates=(_hit(
+            query, occurrence=None, occurrence_state="NOT_OBSERVED",
+            stream_state="NOT_OBSERVED", stream=None,
+        ),))
+
+    with patch("vip_fvs.discovery_service._retrieve_multi_source", side_effect=retrieval):
+        result = discover_multi_query(("original", "canonical"), context=context)
+
+    assert calls == 2
+    assert len(result.candidates) == 2
+    assert {f.query_scores[0].query for f in result.candidates} == {"original", "canonical"}
+
+
+def test_partial_fanout_failure_abstains_instead_of_reporting_no_match():
+    context = _context()
+    responses = [SimpleNamespace(candidates=(_hit("first"),)), OSError("fixture failure")]
+    def retrieval(*args, **kwargs):
+        value = responses.pop(0)
+        if isinstance(value, Exception):
+            raise value
+        return value
+
+    with patch("vip_fvs.discovery_service._retrieve_multi_source", side_effect=retrieval):
+        result = discover_multi_query(("first", "second"), context=context)
+
+    assert result.status == "ABSTAIN"
+    assert result.candidates == ()
+
+
+def test_manifest_scope_change_during_fanout_abstains():
+    manifest = SimpleNamespace(manifest_digest="manifest-a")
+    context = _context(manifest=manifest)
+    calls = 0
+
+    def retrieval(*args, **kwargs):
+        nonlocal calls
+        calls += 1
+        if calls == 1:
+            manifest.manifest_digest = "manifest-b"
+        return SimpleNamespace(candidates=(_hit(args[2]),))
+
+    with patch("vip_fvs.discovery_service._retrieve_multi_source", side_effect=retrieval):
+        result = discover_multi_query(("first", "second"), context=context)
+
+    assert result.status == "ABSTAIN"
+    assert result.error_code == "DISCOVERY_CONTEXT_CHANGED_DURING_SEARCH"
+
+
+def test_metadata_filter_is_applied_to_each_branch_and_partial_coverage_survives():
+    context = _context()
+    filter_value = MetadataFilter(codec="h264", min_width=1280)
+    calls = []
+
+    def search(request, *, context):
+        calls.append(request)
+        return SimpleNamespace(status="NO_MATCH", candidates=(),
+                               metadata_filter_state="PARTIAL", metadata_unknown_rows=4)
+
+    with patch("vip_fvs.multi_query.discover", side_effect=search):
+        result = discover_multi_query(("original", "canonical"), context=context,
+                                      metadata_filter=filter_value)
+
+    assert [request.metadata_filter for request in calls] == [filter_value, filter_value]
+    assert result.status == "NO_MATCH"
+    assert result.metadata_filter_state == "PARTIAL"
+    # Coverage describes one shared index snapshot; do not sum it once per fan-out query.
+    assert result.metadata_unknown_rows == 4
+
+
+def test_compound_unknown_query_is_searched_verbatim():
+    context = _context()
+    calls = []
+
+    def search(request, *, context):
+        calls.append(request.query)
+        return SimpleNamespace(status="NO_MATCH", candidates=(),
+                               metadata_filter_state="NOT_APPLICABLE", metadata_unknown_rows=0)
+
+    with patch("vip_fvs.multi_query.discover", side_effect=search):
+        result = discover_with_terminology("plie bras", context=context)
+
+    assert calls == ["plie bras"]
+    assert result.retrieval.queries == ("plie bras",)

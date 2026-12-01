@@ -9,8 +9,12 @@ from vip_fvs.discovery_service import (
     DiscoveryExecutionContext,
     DiscoveryReferenceStore,
     DiscoveryRequest,
+    SimilarityMode,
+    SimilarityRequest,
+    _public_candidate,
     _resolve_candidate_reference,
     discover,
+    discover_similar,
 )
 
 
@@ -43,6 +47,7 @@ def candidate(index, *, revision_id="revision-a", thumbnail_status="PRESENT"):
 def context(*, schema_version=1, **kwargs):
     generation = kwargs.pop("generation_state", ["generation-a"])
     space = kwargs.pop("space_state", ["space-a"])
+    manifest = kwargs.pop("manifest", SimpleNamespace(manifest_digest="manifest-a"))
     engine = SimpleNamespace(
         build_generation_spec=lambda _space: SimpleNamespace(
             schema_version=schema_version,
@@ -52,7 +57,7 @@ def context(*, schema_version=1, **kwargs):
     )
     return DiscoveryExecutionContext(
         index_root=Path("/private/index"),
-        manifest=SimpleNamespace(manifest_digest="manifest-a"),
+        manifest=manifest,
         runtime=object(),
         semantic_space=object(),
         engine=engine,
@@ -61,6 +66,45 @@ def context(*, schema_version=1, **kwargs):
 
 
 class DiscoveryRequestTests(unittest.TestCase):
+    def test_qualified_interval_fields_reach_public_candidate_without_private_identity(self):
+        source = candidate(0)
+        source.candidate_type = "INTERVAL"
+        source.interval_availability = "AVAILABLE"
+        source.interval_start_pts = 12
+        source.interval_end_pts_exclusive = 28
+        source.interval_timebase_num = 1001
+        source.interval_timebase_den = 30000
+        source.interval_provenance = "RETRIEVAL_WINDOW"
+        public = _public_candidate(
+            source, rank=1, context=context(), identity_refs={},
+            expected_generation_id="generation-a", expected_space_id="space-a",
+        )
+        self.assertEqual(public.candidate_type, "INTERVAL")
+        self.assertEqual(public.interval_availability, "AVAILABLE")
+        self.assertEqual((public.interval_start_pts, public.interval_end_pts_exclusive), (12, 28))
+        self.assertEqual((public.interval_timebase_num, public.interval_timebase_den), (1001, 30000))
+        self.assertEqual(public.interval_provenance, "RETRIEVAL_WINDOW")
+
+    def test_similarity_request_is_typed_and_bounded(self):
+        request = SimilarityRequest("opaque-ref", SimilarityMode.MOMENT, 3)
+        self.assertEqual((request.candidate_ref, request.mode, request.top_k),
+                         ("opaque-ref", SimilarityMode.MOMENT, 3))
+        for values in (("", SimilarityMode.MOMENT, 1),
+                       ("opaque-ref", "MOMENT", 1),
+                       ("opaque-ref", SimilarityMode.VIDEO, True)):
+            with self.subTest(values=values), self.assertRaises(ValueError):
+                SimilarityRequest(*values)
+
+    def test_discovery_preserves_partial_filter_coverage_even_without_hits(self):
+        from persistent_local_index.search import MetadataFilter
+        raw = SimpleNamespace(candidates=(), metadata_filter_state="PARTIAL", metadata_unknown_rows=4)
+        with patch("vip_fvs.discovery_service._retrieve_multi_source", return_value=raw):
+            result = discover(DiscoveryRequest("plié", metadata_filter=MetadataFilter(codec="h264")),
+                              context=context())
+        self.assertEqual(result.status, "NO_MATCH")
+        self.assertEqual(result.metadata_filter_state, "PARTIAL")
+        self.assertEqual(result.metadata_unknown_rows, 4)
+
     def test_request_bounds_user_controlled_top_k(self):
         self.assertEqual(DiscoveryRequest("plié").top_k, 5)
         self.assertEqual(DiscoveryRequest("plié", MAX_DISCOVERY_TOP_K).top_k, MAX_DISCOVERY_TOP_K)
@@ -80,10 +124,89 @@ class DiscoveryRequestTests(unittest.TestCase):
             DiscoveryRequest(query + "é")
 
     def test_search_request_cannot_supply_execution_authority(self):
-        self.assertEqual(set(DiscoveryRequest.__dataclass_fields__), {"query", "top_k"})
+        self.assertEqual(set(DiscoveryRequest.__dataclass_fields__), {"query", "top_k", "metadata_filter"})
+
+    def test_filter_rejects_invalid_ranges_and_boolean_dimensions(self):
+        from persistent_local_index.search import MetadataFilter
+        with self.assertRaisesRegex(ValueError, "WIDTH_RANGE"):
+            MetadataFilter(min_width=200, max_width=100)
+        with self.assertRaisesRegex(ValueError, "MIN_WIDTH"):
+            MetadataFilter(min_width=True)
 
 
 class DiscoveryDelegationTests(unittest.TestCase):
+    def test_similarity_rejects_unknown_reference_and_missing_seed_row(self):
+        ctx = context()
+        unknown = discover_similar(SimilarityRequest("old-process-ref", SimilarityMode.MOMENT), context=ctx)
+        self.assertEqual(unknown.status, "ERROR")
+        self.assertEqual(unknown.error_code, "DISCOVERY_REFERENCE_UNKNOWN_OR_EXPIRED")
+        raw = SimpleNamespace(candidates=(candidate(0),))
+        with patch("vip_fvs.discovery_service._retrieve_multi_source", return_value=raw):
+            found = discover(DiscoveryRequest("plié"), context=ctx)
+        ctx.engine.query_similar = lambda *a, **k: self.fail("missing seed row must fail before the engine")
+        missing = discover_similar(SimilarityRequest(found.candidates[0].candidate_ref,
+            SimilarityMode.MOMENT), context=ctx)
+        self.assertEqual(missing.error_code, "SIMILARITY_SEED_UNAVAILABLE")
+
+    def test_similarity_rejects_generation_change_after_seed_discovery(self):
+        states = ["generation-a"]
+        ctx = context(generation_state=states)
+        seed = SimpleNamespace(**{**candidate(0).__dict__, "row_id": 2,
+            "source_sha256": "b" * 64, "source_sample_pts": 300,
+            "source_timebase_num": 1, "source_timebase_den": 25,
+            "selected_stream_index": 0, "stream_attribution_state": "VERIFIED"})
+        with patch("vip_fvs.discovery_service._retrieve_multi_source",
+                   return_value=SimpleNamespace(candidates=(seed,))):
+            found = discover(DiscoveryRequest("plié"), context=ctx)
+        states[0] = "generation-b"
+        ctx.engine.query_similar = lambda *a, **k: self.fail("stale generation must fail before ranking")
+        stale = discover_similar(SimilarityRequest(found.candidates[0].candidate_ref,
+            SimilarityMode.MOMENT), context=ctx)
+        self.assertEqual(stale.error_code, "DISCOVERY_REFERENCE_UNKNOWN_OR_EXPIRED")
+
+    def test_video_similarity_expands_verified_duplicate_occurrences_then_caps(self):
+        entries = (
+            SimpleNamespace(revision_id="revision-a", content_id="content-x", source_path=Path("/media/a.mp4"),
+                source_sha256="b" * 64, inventory_digest="c" * 64, occurrence_id="occurrence-a",
+                occurrence_identity_state="VERIFIED", selected_stream_index=0),
+            SimpleNamespace(revision_id="revision-b", content_id="content-x", source_path=Path("/media/b.mp4"),
+                source_sha256="b" * 64, inventory_digest="c" * 64, occurrence_id="occurrence-b",
+                occurrence_identity_state="VERIFIED", selected_stream_index=0),
+            SimpleNamespace(revision_id="revision-c", content_id="content-y", source_path=Path("/media/c.mp4"),
+                source_sha256="d" * 64, inventory_digest="c" * 64, occurrence_id="occurrence-c",
+                occurrence_identity_state="VERIFIED", selected_stream_index=0),
+        )
+        ctx = context(manifest=SimpleNamespace(manifest_digest="manifest-a", entries=entries))
+        seed = SimpleNamespace(**{**candidate(0).__dict__, "row_id": 12,
+            "source_sample_pts": 300, "source_timebase_num": 1, "source_timebase_den": 25,
+            "source_sha256": "b" * 64, "stream_attribution_state": "VERIFIED",
+            "selected_stream_index": 0, "occurrence_id": "occurrence-a",
+            "occurrence_identity_state": "VERIFIED"})
+        with patch("vip_fvs.discovery_service._retrieve_multi_source",
+                   return_value=SimpleNamespace(candidates=(seed,))):
+            found = discover(DiscoveryRequest("plié"), context=ctx)
+        hit_low = SimpleNamespace(score=0.75, row_id=13, source_sha256="b" * 64,
+            pts=400, timebase_num=1, timebase_den=25, timestamp_human="00:00:16",
+            thumbnail_path=None, thumbnail_status="MISSING", stream_index=0,
+            registered_locations=("/media/a.mp4", "/media/b.mp4"), source_path=None)
+        hit_high = SimpleNamespace(**{**hit_low.__dict__, "score": 0.8, "row_id": 14})
+        hit_other = SimpleNamespace(**{**hit_low.__dict__, "score": 0.85, "row_id": 15,
+            "source_sha256": "d" * 64, "registered_locations": ("/media/c.mp4",)})
+        calls = []
+        ctx.engine.query_similar = lambda *a, **kw: calls.append(kw) or (hit_low, hit_high, hit_other)
+        result = discover_similar(SimilarityRequest(found.candidates[0].candidate_ref,
+            SimilarityMode.VIDEO, top_k=1), context=ctx)
+        self.assertEqual(len(calls), 1)
+        self.assertEqual(result.status, "OK")
+        self.assertEqual(len(result.candidates), 1)
+        self.assertEqual(result.candidates[0].query, None)
+        self.assertEqual(result.candidates[0].score, 0.85)
+        self.assertEqual(result.similarity_description,
+                         "Videos containing moments similar to the selected reference.")
+        self.assertEqual(result.candidates[0].occurrence_identity_state, "VERIFIED")
+        self.assertNotEqual(result.candidates[0].source_occurrence_ref,
+                            found.candidates[0].source_occurrence_ref)
+
     def test_schema_v2_requires_attestation_before_retrieval(self):
         with patch("vip_fvs.discovery_service._retrieve_multi_source") as retrieve:
             result = discover(DiscoveryRequest("plié"), context=context(schema_version=2))
