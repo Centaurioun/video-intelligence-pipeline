@@ -464,7 +464,7 @@ def test_retrieve_multi_source_6way_attribution_and_fake_engine_seams(tmp_path: 
     # Opt-in on v1 WITH verified Gate-0 source_manifest.json recovery succeeds!
     res_v1_recovered = multi_source_retrieval.retrieve_multi_source(
         tmp_path / "no_idx", m_v1, "red",
-        runtime=rt, semantic_space=rt.semantic_space, engine=engine, top_k=2,
+        runtime=rt, semantic_space=rt.semantic_space, engine=engine, top_k=3,
         allow_verified_multi_occurrence_attribution=True,
         source_manifest_paths=(
             tmp_path / "inv_a" / "source_manifest.json",
