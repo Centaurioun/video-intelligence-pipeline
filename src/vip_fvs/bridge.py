@@ -259,7 +259,7 @@ def _build_server(args: argparse.Namespace) -> BridgeServer:
             policy_egress_digest = policy_document["expected_egress_manifest_digest"]
 
             def resolve_playback_policy(revision_id: str):
-                from gate0.policy import PolicyDecision
+                from .source_playback_policy import SourcePlaybackAuthorization
                 from .source_adapter import _read_regular_file_bytes
                 raw = json.loads(
                     _read_regular_file_bytes(policy_path, code_prefix="SOURCE_PLAYBACK_POLICY").decode("utf-8"),
@@ -275,7 +275,10 @@ def _build_server(args: argparse.Namespace) -> BridgeServer:
                 row = dict(matches[0])
                 row["revision_scope"] = tuple(row.get("revision_scope", ()))
                 row["allowed_artifact_types"] = tuple(row.get("allowed_artifact_types", ()))
-                return PolicyDecision(**row)
+                try:
+                    return SourcePlaybackAuthorization(**row)
+                except (TypeError, ValueError):
+                    return None
 
             policy_resolver = resolve_playback_policy
     runtime, _ = _product_runtime(

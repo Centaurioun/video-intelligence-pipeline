@@ -409,24 +409,25 @@ def _resolve_candidate_source_playback(
     if entry is None:
         raise ValueError("SOURCE_PLAYBACK_UNAVAILABLE")
     try:
-        from gate0.policy import PolicyDecision, PolicyUseContext, require_allow, resolve_policy_use_time
+        from gate0.policy import resolve_policy_use_time
+        from .source_playback_policy import (
+            SourcePlaybackAuthorization,
+            require_source_playback_allow,
+        )
         policy_resolver = context.source_playback_policy_resolver
         policy = policy_resolver(entry.revision_id) if policy_resolver is not None else None
-        if (not isinstance(policy, PolicyDecision)
+        if (not isinstance(policy, SourcePlaybackAuthorization)
                 or context.source_playback_egress_manifest_digest is None):
             raise ValueError("SOURCE_PLAYBACK_UNAVAILABLE")
-        require_allow(PolicyUseContext(
+        require_source_playback_allow(
+            policy,
             revision_id=entry.revision_id,
-            operation="SOURCE_PLAYBACK",
-            purpose="SOURCE_PLAYBACK",
             artifact_type="source_media",
             provider_model_boundary="LOCAL_ONLY",
             retention_class="SOURCE_REFERENCE",
             now=resolve_policy_use_time(),
             expected_egress_manifest_digest=context.source_playback_egress_manifest_digest,
-            discovery_decision=None,
-            processing_decision=policy,
-        ))
+        )
         from .source_adapter import _stream_source_sha256_nofollow
         # shortcut: rehash the full file on every preview request; add a trusted cache only if measured latency requires it.
         actual_digest, _ = _stream_source_sha256_nofollow(entry.source_path)

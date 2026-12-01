@@ -13,8 +13,8 @@ import sys
 import pytest
 
 from vip_fvs.cli import _fake_runtime
-from gate0.policy import PolicyDecision
 from vip_fvs.semantic_index import PersistentLocalSemanticIndexEngine
+from vip_fvs.source_playback_policy import SourcePlaybackAuthorization
 from vip_fvs.preview_catalog import render_synthetic_preview
 from vip_fvs.source_adapter import (
     MultiSourceManifest,
@@ -42,7 +42,7 @@ def _start_bridge(root: Path, manifest_path: Path, index_root: Path,
 
 def _write_source_playback_policy(path: Path, *, decision: str = "ALLOW",
                                   revocation_ref: str | None = None) -> None:
-    policy = PolicyDecision(
+    policy = SourcePlaybackAuthorization(
         policy_decision_id="synthetic_playback_policy",
         revision_scope=("bridge-synthetic-r1",), purpose="SOURCE_PLAYBACK",
         sensitivity_consent="SYNTHETIC", allowed_artifact_types=("source_media",),
