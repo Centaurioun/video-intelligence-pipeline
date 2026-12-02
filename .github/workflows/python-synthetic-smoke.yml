@@ -33,12 +33,15 @@ jobs:
         with:
           python-version: ${{ matrix.python-version }}
           cache: pip
-          cache-dependency-path: requirements/gate0.lock
+          cache-dependency-path: |
+            requirements/gate0.lock
+            requirements/vip04-mcp.lock
 
       - name: Install test prerequisites only (no models)
         run: |
           python -m pip install -r requirements/gate0.lock
           python -m pip install 'jsonschema==4.26.0' 'numpy>=2.3,<3' 'pillow>=11.1,<13'
+          python -m pip install -r requirements/vip04-mcp.lock
 
       - name: Run deterministic local-only contract and timing tests
         env:
@@ -112,6 +115,13 @@ jobs:
             tests/vip_fvs/unit/test_bridge.py \
             tests/vip_fvs/unit/test_search_intelligence_surfaces.py \
             tests/vip_fvs/unit/test_similarity_cli.py
+
+      - name: Run VIP-04 MCP stdio protocol integration tests
+        env:
+          PYTHONPATH: src:experiments:scripts
+        run: |
+          python -c 'import importlib.util, shutil; assert importlib.util.find_spec("mcp"); assert shutil.which("ffmpeg")'
+          python -m pytest -q tests/vip_fvs/integration/test_mcp_server.py
 
       - name: Run core analyze-local and trusted fixture synthetic smoke tests
         env:
