@@ -9,7 +9,9 @@ from enum import StrEnum
 import hashlib
 import sqlite3
 
-from persistent_local_index.generation_provenance import verify_generation_attestation
+from persistent_local_index.generation_provenance import (
+    VerifiedGenerationAttestation, verify_generation_attestation,
+)
 from persistent_local_index.model_space import (GenerationSpec, SemanticSpace,
     canonical_json, generation_id_for, semantic_space_id)
 from persistent_local_index.storage import GenerationPaths
@@ -47,7 +49,9 @@ class AdmissionDecision:
     reason: str
 
 
-def _complete(evidence: RepresentationEvidence) -> bool:
+def _verified_complete(
+    evidence: RepresentationEvidence,
+) -> VerifiedGenerationAttestation | None:
     spec, manifest, source, payload, paths = (evidence.spec, evidence.manifest,
         evidence.source, evidence.inventory_payload, evidence.generation_paths)
     if (not isinstance(spec, GenerationSpec) or not isinstance(manifest, MultiSourceManifest)
@@ -58,23 +62,23 @@ def _complete(evidence: RepresentationEvidence) -> bool:
             or not isinstance(evidence.sample_row_id, int)
             or isinstance(evidence.sample_row_id, bool)
             or paths.root.name != spec.generation_id):
-        return False
+        return None
     if source not in manifest.entries:
-        return False
+        return None
     try:
         if recover_occurrence_id_from_inventory_payload(source, payload) != source.occurrence_id:
-            return False
+            return None
     except (AttributeError, KeyError, TypeError, ValueError):
-        return False
+        return None
     try:
         manifest_digest = hashlib.sha256(
             _canonical_manifest_bytes(_manifest_body(manifest.entries))).hexdigest()
     except (AttributeError, KeyError, TypeError, ValueError):
-        return False
+        return None
     if manifest_digest != manifest.manifest_digest:
-        return False
+        return None
     if not isinstance(spec.space, SemanticSpace):
-        return False
+        return None
     try:
         space_id = semantic_space_id(spec.space)
         generation_id = generation_id_for(space_id=space_id, schema_version=spec.schema_version,
@@ -84,15 +88,15 @@ def _complete(evidence: RepresentationEvidence) -> bool:
             selected_stream_policy=spec.selected_stream_policy,
             provenance_contract_version=spec.provenance_contract_version)
     except (TypeError, ValueError, AttributeError):
-        return False
+        return None
     if space_id != spec.space_id or generation_id != spec.generation_id:
-        return False
+        return None
     try:
         attestation = verify_generation_attestation(paths, evidence.expected_attestation_sha256)
     except (OSError, ValueError, TypeError, sqlite3.Error):
-        return False
+        return None
     if attestation.generation_id != generation_id:
-        return False
+        return None
     receipt = attestation.receipt
     receipt_digest = hashlib.sha256(canonical_json(receipt).encode("utf-8")).hexdigest()
     if (not isinstance(attestation.receipt_sha256, str)
@@ -109,7 +113,7 @@ def _complete(evidence: RepresentationEvidence) -> bool:
             or receipt.get("sampling_interval_seconds") != spec.sampling_interval_seconds
             or receipt.get("selected_stream_policy") != spec.selected_stream_policy
             or source.source_sha256 not in receipt.get("source_sha256s", ())):
-        return False
+        return None
     if (isinstance(evidence.sample_pts, bool) or not isinstance(evidence.sample_pts, int)
             or evidence.sample_pts < 0
             or isinstance(evidence.timebase_num, bool) or not isinstance(evidence.timebase_num, int)
@@ -117,7 +121,7 @@ def _complete(evidence: RepresentationEvidence) -> bool:
             or isinstance(evidence.timebase_den, bool) or not isinstance(evidence.timebase_den, int)
             or evidence.timebase_den <= 0
             or source.selected_stream_index < 0):
-        return False
+        return None
     try:
         conn = sqlite3.connect(f"file:{paths.database}?mode=ro&immutable=1", uri=True)
         conn.row_factory = sqlite3.Row
@@ -131,13 +135,19 @@ def _complete(evidence: RepresentationEvidence) -> bool:
         finally:
             conn.close()
     except sqlite3.Error:
-        return False
-    return bool(row is not None and row["state"] == "COMPLETE"
+        return None
+    if not (row is not None and row["state"] == "COMPLETE"
         and row["source_sha256"] == source.source_sha256
         and row["stream_index"] == source.selected_stream_index
         and row["pts"] == evidence.sample_pts
         and row["timebase_num"] == evidence.timebase_num
-        and row["timebase_den"] == evidence.timebase_den)
+        and row["timebase_den"] == evidence.timebase_den):
+        return None
+    return attestation
+
+
+def _complete(evidence: RepresentationEvidence) -> bool:
+    return _verified_complete(evidence) is not None
 
 
 def decide_representation_admission(existing: RepresentationEvidence,

@@ -105,6 +105,8 @@ jobs:
             tests/vip_fvs/integration/test_multi_source_retrieval.py \
             tests/vip_fvs/integration/test_multi_source_cli.py \
             tests/vip_fvs/unit/test_representation_admission.py \
+            tests/vip_fvs/unit/test_trusted_discovery_context.py \
+            tests/vip_fvs/unit/test_source_playback_policy.py \
             tests/vip_fvs/unit/test_discovery_service.py \
             tests/vip_fvs/unit/test_mcp_tools.py \
             tests/vip_fvs/unit/test_bridge.py \

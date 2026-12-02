@@ -264,6 +264,7 @@ def retrieve_multi_source(
     allowed_inventory_root: str | Path | None = None,
     expected_attestation_sha256: str | None = None,
     metadata_filter: object | None = None,
+    generation_spec: object | None = None,
 ) -> MultiSourceRetrievalResult:
     """Query the current semantic generation and bind every hit to ``manifest``.
 
@@ -301,7 +302,7 @@ def retrieve_multi_source(
         if not stat.S_ISDIR(root_lstat.st_mode):
             raise ValueError("INDEX_ROOT_NOT_DIRECTORY")
 
-    spec = engine.build_generation_spec(semantic_space)
+    spec = generation_spec or engine.build_generation_spec(semantic_space)
     if getattr(spec, "space", None) != semantic_space:
         raise ValueError("GENERATION_SEMANTIC_SPACE_MISMATCH")
     generation_id = getattr(spec, "generation_id", None)

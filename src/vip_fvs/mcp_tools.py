@@ -11,9 +11,9 @@ from .discovery_service import (
     SimilarityMode,
     SimilarityRequest,
     _SAFE_ERROR_CODES,
-    _resolve_candidate_reference,
     discover,
     discover_similar,
+    resolve_candidate_reference as _resolve_candidate_reference,
 )
 
 _SAFE_HANDLER_ERROR_CODES = _SAFE_ERROR_CODES | frozenset({
@@ -206,5 +206,18 @@ def build_search_intelligence_tool(context: object) -> Callable[..., dict[str, o
 
 
 __all__ = ["build_search_tool", "build_candidate_detail_tool", "build_similarity_tool",
-           "build_search_intelligence_tool"]
+           "build_search_intelligence_tool", "build_product_handlers"]
+
+
+def build_product_handlers(**context_options: object) -> dict[str, Callable[..., dict[str, object]]]:
+    """Construct the existing read-only handlers from trusted process startup."""
+    from .trusted_discovery_context import build_trusted_discovery_context
+
+    context = build_trusted_discovery_context(**context_options)
+    return {
+        "search": build_search_tool(context),
+        "candidate_detail": build_candidate_detail_tool(context),
+        "similarity": build_similarity_tool(context),
+        "search_intelligence": build_search_intelligence_tool(context),
+    }
 

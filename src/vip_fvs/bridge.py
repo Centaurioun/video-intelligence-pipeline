@@ -228,7 +228,7 @@ def _build_server(args: argparse.Namespace) -> BridgeServer:
         _validate_cli_dir_nofollow,
         _validate_cli_input_file_nofollow,
     )
-    from .discovery_service import DiscoveryExecutionContext
+    from .trusted_discovery_context import build_trusted_discovery_context
     from .semantic_index import PersistentLocalSemanticIndexEngine
     from .source_adapter import _read_regular_file_bytes, load_multi_source_manifest
 
@@ -294,7 +294,7 @@ def _build_server(args: argparse.Namespace) -> BridgeServer:
         ),
         index_operation=False,
     )
-    context = DiscoveryExecutionContext(
+    context = build_trusted_discovery_context(
         index_root=index_root,
         manifest=load_multi_source_manifest(manifest_path),
         runtime=runtime,

@@ -1,9 +1,9 @@
 """Pre-index decisions that keep reuse separate from indexing and activation."""
 from __future__ import annotations
 
+from contextlib import nullcontext
 from dataclasses import dataclass
 from enum import StrEnum
-import json
 from typing import Callable, Mapping
 
 from gate0.inventory import InventoryPayload, validate_inventory_authorization
@@ -11,7 +11,8 @@ from gate0.policy import PolicyDecision, PolicyDenied, resolve_policy_use_time
 from persistent_local_index.model_space import (
     GenerationSpec, SemanticSpace, generation_id_for, semantic_space_id,
 )
-from .representation_admission import RepresentationEvidence, _complete
+from persistent_local_index.storage import WriterLock
+from .representation_admission import RepresentationEvidence, _verified_complete
 from .source_adapter import (
     MultiSourceManifest, SourceManifestEntry, _canonical_manifest_bytes,
     _manifest_body, recover_occurrence_id_from_inventory_payload,
@@ -102,14 +103,32 @@ def _request_is_valid(request: PreIndexRequest) -> bool:
 
 def _trusted_candidate(
     evidence: RepresentationEvidence,
-    verifier: Callable[[Mapping[str, object]], bool],
+    verifier: Callable[[object], bool],
 ) -> bool:
-    if not callable(verifier) or not _complete(evidence) or not evidence.generation_paths:
+    if not callable(verifier) or not evidence.generation_paths:
         return False
+    paths = evidence.generation_paths
+    root_lock_path = paths.root.parent / ".creation.lock"
+    if paths.lock.is_symlink():
+        return False
+    root_context = nullcontext()
+    if evidence.spec is not None and evidence.spec.schema_version == 2:
+        if root_lock_path.is_symlink():
+            return False
+        root_context = WriterLock.existing_shared(root_lock_path)
     try:
-        digest = evidence.expected_attestation_sha256
-        path = evidence.generation_paths.root / "provenance" / "attestations" / f"{digest}.json"
-        return verifier(json.loads(path.read_text(encoding="utf-8"))) is True
+        from .attestation_trust import AttestationTrustEvidence
+        with root_context, WriterLock.existing_shared(paths.lock):
+            verified = _verified_complete(evidence)
+            if verified is None:
+                return False
+            space_id = verified.receipt.get("space_id")
+            if not isinstance(space_id, str):
+                return False
+            trust_evidence = AttestationTrustEvidence(
+                verified.attestation_sha256, verified.reviewer_identity,
+                verified.generation_id, space_id)
+            return verifier(trust_evidence) is True
     except Exception:
         return False
 
@@ -118,7 +137,7 @@ def evaluate_preindex_request(
     request: PreIndexRequest,
     existing_candidates: tuple[RepresentationEvidence, ...],
     *,
-    attestation_trust_verifier: Callable[[Mapping[str, object]], bool],
+    attestation_trust_verifier: Callable[[object], bool],
 ) -> AdmissionPlan:
     """Choose a reuse/build path without indexing, mutation or activation."""
     if not _request_is_valid(request):
@@ -153,7 +172,7 @@ def execute_preindex_request(
     existing_candidates: tuple[RepresentationEvidence, ...],
     build_candidate: Callable[[PreIndexRequest], RepresentationEvidence],
     *,
-    attestation_trust_verifier: Callable[[Mapping[str, object]], bool],
+    attestation_trust_verifier: Callable[[object], bool],
 ) -> PreIndexExecution:
     """Reuse a verified candidate or invoke the separate-build callback once."""
     plan = evaluate_preindex_request(request, existing_candidates,

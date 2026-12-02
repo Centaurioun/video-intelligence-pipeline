@@ -51,7 +51,8 @@ class ActivationCatalog:
     def __init__(self, database: Path, *, workspace_root: Path,
                  workspace_id: str,
                  trusted_reviewer_identities: frozenset[str],
-                 attestation_trust_verifier: Callable[[AttestationTrustEvidence], bool]):
+                 attestation_trust_verifier: Callable[[AttestationTrustEvidence], bool],
+                 initialize: bool = True):
         self.workspace_root = Path(workspace_root).resolve(strict=True)
         database_path = Path(os.path.abspath(database))
         try:
@@ -76,14 +77,18 @@ class ActivationCatalog:
         if not callable(attestation_trust_verifier):
             raise ValueError("TRUSTED_ATTESTATION_VERIFIER_REQUIRED")
         self.attestation_trust_verifier = attestation_trust_verifier
-        self.database.parent.mkdir(parents=True, exist_ok=True)
-        if not self.database.exists():
-            fd = os.open(self.database, os.O_CREAT | os.O_EXCL | os.O_RDWR, 0o600)
-            os.close(fd)
+        if initialize:
+            self.database.parent.mkdir(parents=True, exist_ok=True)
+            if not self.database.exists():
+                fd = os.open(self.database, os.O_CREAT | os.O_EXCL | os.O_RDWR, 0o600)
+                os.close(fd)
+        elif not self.database.is_file():
+            raise ValueError("CATALOG_NOT_INITIALIZED")
         if self.database.stat().st_mode & 0o077:
             raise ValueError("CATALOG_PERMISSIONS_TOO_BROAD")
-        with self._connection() as db:
-            db.executescript("""
+        if initialize:
+            with self._connection() as db:
+                db.executescript("""
                 CREATE TABLE IF NOT EXISTS candidates (
                     candidate_ref TEXT PRIMARY KEY, workspace_id TEXT NOT NULL, slot_id TEXT NOT NULL,
                     source_manifest_digest TEXT NOT NULL, sample_binding_json TEXT NOT NULL,
@@ -98,6 +103,12 @@ class ActivationCatalog:
                     active_candidate_ref TEXT, previous_candidate_ref TEXT
                 );
             """)
+        else:
+            with self._connection() as db:
+                tables = {row[0] for row in db.execute(
+                    "SELECT name FROM sqlite_master WHERE type='table'")}
+            if not {"candidates", "slots"}.issubset(tables):
+                raise ValueError("CATALOG_NOT_INITIALIZED")
 
     def _connect(self) -> sqlite3.Connection:
         db = sqlite3.connect(self.database, timeout=10, isolation_level=None)
@@ -149,8 +160,7 @@ class ActivationCatalog:
             receipt_path = paths.root / "provenance" / "receipts" / f"{verified.receipt_sha256}.json"
             if (paths.root / "provenance" / "receipts").is_symlink() or receipt_path.is_symlink():
                 raise ValueError("CANDIDATE_ARTIFACT_SYMLINK_REFUSED")
-            attestation = json.loads(attestation_path.read_text(encoding="utf-8"))
-            reviewer = attestation.get("reviewer_identity")
+            reviewer = verified.reviewer_identity
             try:
                 trust_evidence = AttestationTrustEvidence(
                     attestation_sha256, reviewer, generation_id, str(receipt.get("space_id")))

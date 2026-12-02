@@ -386,6 +386,14 @@ def _resolve_candidate_reference(
     return binding
 
 
+def resolve_candidate_reference(
+    context: DiscoveryExecutionContext, candidate_ref: str
+) -> _CandidateReferenceBinding:
+    """Revalidate catalog selection before resolving a transient public ref."""
+    with _active_context(context) as active:
+        return _resolve_candidate_reference(active, candidate_ref)
+
+
 def resolve_candidate_source_playback(
     context: DiscoveryExecutionContext, candidate_ref: str
 ) -> Path:
@@ -567,6 +575,7 @@ def _discover(
         allowed_inventory_root=context.allowed_inventory_root,
         expected_attestation_sha256=context.expected_attestation_sha256,
         metadata_filter=request.metadata_filter,
+        generation_spec=spec,
     )
     if not context.reference_store.is_scope_active(reference_scope):
         return DiscoveryResult(

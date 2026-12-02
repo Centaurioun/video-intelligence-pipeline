@@ -1624,11 +1624,13 @@ def _query_multi_product(args: Any, runtime: Any, envelope: Any, engine: Any) ->
     manifest = load_multi_source_manifest(manifest_path)
     response_version = getattr(args, "response_version", "legacy")
     if (response_version == "discovery-v1" or args.command == "similar-multi"
-            or getattr(args, "expand_terminology", False)):
-        from .discovery_service import DiscoveryExecutionContext, DiscoveryRequest, discover
+            or getattr(args, "expand_terminology", False)
+            or os.environ.get("VIP_FVS_ACTIVATION_SLOT")):
+        from .discovery_service import DiscoveryRequest, discover
+        from .trusted_discovery_context import build_trusted_discovery_context
         from persistent_local_index.search import MetadataFilter
 
-        context = DiscoveryExecutionContext(
+        context = build_trusted_discovery_context(
             index_root=index_root,
             manifest=manifest,
             runtime=runtime,
