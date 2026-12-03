@@ -100,10 +100,13 @@ def _build_server(args: argparse.Namespace) -> Server:
 
     manifest_path = Path(args.manifest)
     index_root = Path(args.index_root)
+    profile_path = Path(args.model_profile_json) if args.model_profile_json else None
     _validate_cli_input_file_nofollow(manifest_path, "MANIFEST")
     _validate_cli_dir_nofollow(index_root, "INDEX_ROOT")
+    if profile_path is not None:
+        _validate_cli_input_file_nofollow(profile_path, "MODEL_PROFILE")
     runtime, _ = _product_runtime(argparse.Namespace(
-        fake_embedder=True, model_profile_json=None, model_root=None,
+        fake_embedder=True, model_profile_json=profile_path, model_root=None,
         model_identity=None, model_revision=None, weights_sha256=None,
         pilot_authorization=None, output_root=None,
     ), index_operation=False)
@@ -141,6 +144,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--index-root", required=True)
     parser.add_argument("--fake-embedder", action="store_true", required=True,
                         help="require deterministic synthetic runtime; models are never loaded")
+    parser.add_argument("--model-profile-json",
+                        help="trusted local synthetic profile used to bind the index")
     args = parser.parse_args(argv)
     try:
         asyncio.run(_serve(_build_server(args)))

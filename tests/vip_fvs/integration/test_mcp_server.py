@@ -45,7 +45,7 @@ def _manifest(source_paths: tuple[Path, ...]):
     return manifest, path
 
 
-def _create_index(tmp_path: Path) -> tuple[Path, Path]:
+def _create_index(tmp_path: Path, *, model_profile_path: Path | None = None) -> tuple[Path, Path]:
     ffmpeg = shutil.which("ffmpeg")
     if not ffmpeg:
         pytest.skip("ffmpeg unavailable for generated synthetic index")
@@ -57,11 +57,11 @@ def _create_index(tmp_path: Path) -> tuple[Path, Path]:
             "-pix_fmt", "yuv420p", str(source),
         ], check=True, capture_output=True)
     manifest, manifest_path = _manifest(sources)
-    from vip_fvs.cli import _fake_runtime
+    from vip_fvs.cli import _fake_profile_runtime, _fake_runtime
     from vip_fvs.multi_source_index import index_multi_source_manifest
     from vip_fvs.semantic_index import PersistentLocalSemanticIndexEngine
 
-    runtime = _fake_runtime()
+    runtime = _fake_profile_runtime(str(model_profile_path)) if model_profile_path else _fake_runtime()
     result = index_multi_source_manifest(
         manifest, index_root=tmp_path / "index",
         engine=PersistentLocalSemanticIndexEngine(), semantic_space=runtime.semantic_space,
@@ -72,7 +72,10 @@ def _create_index(tmp_path: Path) -> tuple[Path, Path]:
     return manifest_path, tmp_path / "index"
 
 
-def _server_params(manifest_path: Path, index_root: Path, repo: Path):
+def _server_params(
+    manifest_path: Path, index_root: Path, repo: Path,
+    *, model_profile_path: Path | None = None,
+):
     import mcp
     from mcp.client.stdio import StdioServerParameters
 
@@ -84,13 +87,141 @@ def _server_params(manifest_path: Path, index_root: Path, repo: Path):
         item for item in (str(repo / "src"), str(repo / "experiments"), mcp_site,
                           environment.get("PYTHONPATH", "")) if item
     )
+    args = ["-m", "vip_fvs.mcp_server", "--manifest", str(manifest_path),
+            "--index-root", str(index_root), "--fake-embedder"]
+    if model_profile_path is not None:
+        args.extend(("--model-profile-json", str(model_profile_path)))
     return StdioServerParameters(
         command=sys.executable,
-        args=["-m", "vip_fvs.mcp_server", "--manifest", str(manifest_path),
-              "--index-root", str(index_root), "--fake-embedder"],
+        args=args,
         cwd=repo,
         env=environment,
     )
+
+
+def test_stdio_profile_selection_binds_query_runtime_to_index(tmp_path: Path) -> None:
+    from vip_fvs.cli_multi_source import _synthetic_profile
+    from mcp.client import ClientSession
+    from mcp.client.stdio import stdio_client
+
+    repo = Path(__file__).resolve().parents[3]
+    profile_path = tmp_path / "profile.json"
+    profile_path.write_text(json.dumps(_synthetic_profile(), sort_keys=True), encoding="utf-8")
+    manifest_path, index_root = _create_index(tmp_path, model_profile_path=profile_path)
+
+    async def query_with_profile(
+        profile: Path | None, arguments: dict[str, object] | None = None,
+        selected_index: Path | None = None,
+    ):
+        async with stdio_client(_server_params(
+            manifest_path, selected_index or index_root, repo, model_profile_path=profile,
+        )) as (read_stream, write_stream):
+            async with ClientSession(read_stream, write_stream) as client:
+                await client.initialize()
+                return _read_json_result(await client.call_tool(
+                    "search", arguments or {"query": "red dance", "top_k": 5}
+                ))
+
+    default_result = asyncio.run(query_with_profile(None))
+    assert default_result["status"] == "ERROR"
+    assert default_result["error_code"] == "MULTI_SOURCE_MANIFEST_IDENTITY_MISMATCH"
+
+    compatible_result = asyncio.run(query_with_profile(profile_path))
+    assert compatible_result["status"] == "OK"
+    assert len(compatible_result["candidates"]) == 2
+    for candidate in compatible_result["candidates"]:
+        assert candidate["evidence_class"] == "MATCHED"
+        assert candidate["occurrence_identity_state"] == "VERIFIED"
+        assert candidate["stream_attribution_state"] == "VERIFIED"
+        assert candidate["selected_stream_index"] == 0
+        assert candidate["source_sample_pts"] == 0
+        assert candidate["source_timebase_num"] == 1
+        assert type(candidate["source_timebase_den"]) is int
+        assert candidate["source_timebase_den"] > 0
+    serialized = json.dumps(compatible_result)
+    assert str(tmp_path) not in serialized
+    assert "source_path" not in serialized and "source_sha256" not in serialized
+
+    async def resolve_and_reject_client_override() -> tuple[
+        dict[str, object], dict[str, object], str,
+    ]:
+        async with stdio_client(_server_params(
+            manifest_path, index_root, repo, model_profile_path=profile_path,
+        )) as (read_stream, write_stream):
+            async with ClientSession(read_stream, write_stream) as client:
+                await client.initialize()
+                search = _read_json_result(await client.call_tool(
+                    "search", {"query": "red dance", "top_k": 5}
+                ))
+                candidate_ref = search["candidates"][0]["candidate_ref"]
+                detail = _read_json_result(await client.call_tool(
+                    "candidate_detail", {"candidate_ref": candidate_ref}
+                ))
+                override = await client.call_tool(
+                    "search", {"query": "red dance", "model_profile_json": str(profile_path)}
+                )
+                return detail, _read_json_result(override), candidate_ref
+
+    detail, override, candidate_ref = asyncio.run(resolve_and_reject_client_override())
+    assert detail["status"] == "OK"
+    assert detail["candidate"]["candidate_ref"] == candidate_ref
+    assert override["error_code"] == "MCP_ARGUMENTS_INVALID"
+
+    incompatible_profile = tmp_path / "incompatible-profile.json"
+    incompatible = _synthetic_profile()
+    incompatible.update({
+        "profile_id": "vip-v2-siglip2-so400m-384",
+        "model_id": "google/siglip2-so400m-patch14-384",
+        "image_size": 384,
+        "patch_size": 14,
+        "embedding_dim": 1152,
+        "text_preprocessing_contract": "vip-v2-siglip2-so400m-384:text-synthetic:v1",
+    })
+    incompatible_profile.write_text(json.dumps(incompatible, sort_keys=True), encoding="utf-8")
+    incompatible_result = asyncio.run(query_with_profile(incompatible_profile))
+    assert incompatible_result["status"] == "ERROR"
+    assert incompatible_result["error_code"] == "MULTI_SOURCE_MANIFEST_IDENTITY_MISMATCH"
+
+    tampered_index = tmp_path / "index-tampered"
+    shutil.copytree(index_root, tampered_index)
+    binding_path = tampered_index / ".vip_fvs_multi_source_binding.json"
+    binding = json.loads(binding_path.read_text(encoding="utf-8"))
+    binding["generation_id"] = "0" * 64
+    binding_path.write_text(json.dumps(binding, sort_keys=True), encoding="utf-8")
+    tampered_result = asyncio.run(query_with_profile(profile_path, selected_index=tampered_index))
+    assert tampered_result["status"] == "ERROR"
+    assert tampered_result["error_code"] == "MULTI_SOURCE_MANIFEST_IDENTITY_MISMATCH"
+
+
+def test_stdio_profile_input_validation_is_fail_closed(tmp_path: Path) -> None:
+    from vip_fvs.cli_multi_source import _synthetic_profile
+
+    repo = Path(__file__).resolve().parents[3]
+    profile = tmp_path / "profile.json"
+    profile.write_text(json.dumps(_synthetic_profile(), sort_keys=True), encoding="utf-8")
+    manifest_path, index_root = _create_index(tmp_path)
+    malformed = tmp_path / "malformed.json"
+    malformed.write_text("{not-json", encoding="utf-8")
+    symlink = tmp_path / "profile-symlink.json"
+    symlink.symlink_to(profile)
+    hardlink = tmp_path / "profile-hardlink.json"
+    os.link(profile, hardlink)
+    non_regular = tmp_path / "profile-fifo"
+    os.mkfifo(non_regular)
+
+    bad_paths = (
+        tmp_path / "missing.json", malformed, symlink, hardlink, non_regular,
+    )
+    for path in bad_paths:
+        params = _server_params(manifest_path, index_root, repo, model_profile_path=path)
+        failed = subprocess.run(
+            [params.command, *params.args], cwd=params.cwd, env=params.env,
+            input="", capture_output=True, text=True, timeout=15,
+        )
+        assert failed.returncode == 2
+        assert failed.stdout == ""
+        assert "MCP_SERVER_STARTUP_FAILED" in failed.stderr
+        assert str(path) not in failed.stderr
 
 
 def _read_json_result(result) -> dict[str, object]:
