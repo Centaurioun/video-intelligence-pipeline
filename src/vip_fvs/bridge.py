@@ -442,6 +442,8 @@ def _build_server(args: argparse.Namespace) -> BridgeServer:
     recovery_startup = load_synthetic_recovery_startup(
         context, args.synthetic_recovery_config
     )
+    if args.synthetic_recovery_config is not None and recovery_startup is None:
+        raise ValueError("SYNTHETIC_RECOVERY_CONFIG_REJECTED")
     return BridgeServer(context, collection_path, recovery_startup)
 
 

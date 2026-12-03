@@ -77,6 +77,60 @@ class BridgeProtocolTests(unittest.TestCase):
             recovery.assert_called_once_with(context, None)
             self.assertEqual(server.call_args.args[1], store)
 
+    def test_product_bridge_rejects_supplied_recovery_config_before_server_construction(self):
+        with TemporaryDirectory() as folder:
+            root = Path(folder)
+            index = root / "index"
+            index.mkdir()
+            args = SimpleNamespace(
+                manifest=str(root / "manifest.json"), index_root=str(index),
+                model_profile_json=None, source_manifest_json=[], allowed_inventory_root=None,
+                source_playback_policy=None, preview_cache_root=None,
+                expected_attestation_sha256=None, attribute_verified_occurrences=False,
+                collections_db=str(index / "collections.sqlite3"),
+                synthetic_recovery_config=str(root / "rejected-recovery.json"),
+            )
+            with (
+                patch("vip_fvs.cli._validate_cli_input_file_nofollow"),
+                patch("vip_fvs.cli._validate_cli_dir_nofollow"),
+                patch("vip_fvs.cli._product_runtime", return_value=(SimpleNamespace(semantic_space=object()), None)),
+                patch("vip_fvs.source_adapter.load_multi_source_manifest", return_value=object()),
+                patch("vip_fvs.trusted_discovery_context.build_trusted_discovery_context", return_value=object()),
+                patch("vip_fvs.desktop_workspace.load_synthetic_recovery_startup", return_value=None),
+                patch("vip_fvs.bridge.BridgeServer") as server,
+            ):
+                with self.assertRaisesRegex(ValueError, "SYNTHETIC_RECOVERY_CONFIG_REJECTED"):
+                    _build_server(args)
+            server.assert_not_called()
+
+    def test_product_bridge_preserves_accepted_explicit_recovery_startup(self):
+        with TemporaryDirectory() as folder:
+            root = Path(folder)
+            index = root / "index"
+            index.mkdir()
+            args = SimpleNamespace(
+                manifest=str(root / "manifest.json"), index_root=str(index),
+                model_profile_json=None, source_manifest_json=[], allowed_inventory_root=None,
+                source_playback_policy=None, preview_cache_root=None,
+                expected_attestation_sha256=None, attribute_verified_occurrences=False,
+                collections_db=str(index / "collections.sqlite3"),
+                synthetic_recovery_config=str(root / "authorized-recovery.json"),
+            )
+            context = object()
+            startup = {"authorized": True}
+            with (
+                patch("vip_fvs.cli._validate_cli_input_file_nofollow"),
+                patch("vip_fvs.cli._validate_cli_dir_nofollow"),
+                patch("vip_fvs.cli._product_runtime", return_value=(SimpleNamespace(semantic_space=object()), None)),
+                patch("vip_fvs.source_adapter.load_multi_source_manifest", return_value=object()),
+                patch("vip_fvs.trusted_discovery_context.build_trusted_discovery_context", return_value=context),
+                patch("vip_fvs.desktop_workspace.load_synthetic_recovery_startup", return_value=startup) as recovery,
+                patch("vip_fvs.bridge.BridgeServer", return_value="server") as server,
+            ):
+                self.assertEqual(_build_server(args), "server")
+            recovery.assert_called_once_with(context, args.synthetic_recovery_config)
+            self.assertEqual(server.call_args.args[2], startup)
+
     def test_product_collection_store_rejects_malformed_and_out_of_root_paths(self):
         with TemporaryDirectory() as folder:
             root = Path(folder)

@@ -23,9 +23,6 @@ func makeBridgeLaunchConfiguration(python: String, projectRoot: String, manifest
                      "--source-playback-policy", playbackPolicy,
                      "--preview-cache-root", previewCache]
     if !modelProfile.isEmpty { arguments += ["--model-profile-json", modelProfile] }
-    if let recovery = parentEnvironment["VIP_FVS_SYNTHETIC_RECOVERY_CONFIG"], !recovery.isEmpty {
-        arguments += ["--synthetic-recovery-config", recovery]
-    }
     var environment = [
         "PYTHONPATH": ["\(projectRoot)/src", "\(projectRoot)/experiments"].joined(separator: ":"),
         "PYTHONNOUSERSITE": "1",

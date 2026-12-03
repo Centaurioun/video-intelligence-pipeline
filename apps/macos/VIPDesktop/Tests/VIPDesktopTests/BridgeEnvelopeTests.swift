@@ -19,10 +19,12 @@ final class BridgeEnvelopeTests: XCTestCase {
         )
 
         XCTAssertTrue(first.arguments.contains("/tmp/index/collections.sqlite3"))
-        XCTAssertTrue(first.arguments.contains("--synthetic-recovery-config"))
+        XCTAssertFalse(first.arguments.contains("--synthetic-recovery-config"))
+        XCTAssertFalse(first.arguments.contains("/tmp/recovery.json"))
         XCTAssertFalse(first.environment.keys.contains("HOME"))
         XCTAssertFalse(first.environment.keys.contains("VIP_FVS_TRUST_CONFIG"))
         XCTAssertFalse(first.environment.keys.contains("VIP_FVS_ACTIVATION_SLOT"))
+        XCTAssertFalse(first.environment.keys.contains("VIP_FVS_SYNTHETIC_RECOVERY_CONFIG"))
         XCTAssertNotEqual(first, changedStoreRoot)
     }
 
