@@ -100,9 +100,13 @@ def encode_video_windows_checked(
     if type(expected_dimension) is not int or expected_dimension <= 0:
         raise ValueError("expected_dimension must be a positive integer")
     if (isinstance(normalization_tolerance, bool)
-            or not isinstance(normalization_tolerance, (int, float))
-            or not math.isfinite(normalization_tolerance)
-            or normalization_tolerance < 0):
+            or not isinstance(normalization_tolerance, (int, float))):
+        raise ValueError("normalization_tolerance must be finite and nonnegative")
+    try:
+        tolerance = float(normalization_tolerance)
+    except OverflowError as exc:
+        raise ValueError("normalization_tolerance must be finite and representable") from exc
+    if not math.isfinite(tolerance) or tolerance < 0:
         raise ValueError("normalization_tolerance must be finite and nonnegative")
     if not callable(encoder):
         raise ValueError("encoder must be callable")
@@ -110,7 +114,7 @@ def encode_video_windows_checked(
     submitted = tuple(windows)
     fingerprints = tuple(_validate_window(window) for window in submitted)
     batch = encoder(submitted)
-    _validate_batch(batch, submitted, fingerprints, expected_dimension, normalization_tolerance)
+    _validate_batch(batch, submitted, fingerprints, expected_dimension, tolerance)
     return batch
 
 

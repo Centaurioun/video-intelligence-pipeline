@@ -230,6 +230,11 @@ def test_forward_bound_tensor_digests_must_be_sha256():
         _encode((window,), lambda submitted: _batch(submitted, receipts=(receipt,)))
 
 
+def test_unrepresentable_normalization_tolerance_is_rejected_as_value_error():
+    with pytest.raises(ValueError, match="normalization_tolerance"):
+        _encode((_window(),), tolerance=10**1000)
+
+
 def test_only_injected_synthetic_encoder_is_invoked():
     window = _window()
     calls = []
