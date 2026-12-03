@@ -329,6 +329,21 @@ def run_stdio(server: BridgeServer, *, stdin: BinaryIO | None = None,
         sink.flush()
 
 
+def _validate_product_collection_store(path: str | Path, index_root: Path) -> Path:
+    from .cli import _validate_cli_input_file_nofollow
+
+    value = os.fspath(path)
+    store = Path(value)
+    if not store.is_absolute() or ".." in store.parts or "\x00" in value:
+        raise ValueError("COLLECTION_STORE_PATH_INVALID")
+    root = index_root.resolve(strict=True)
+    parent = store.parent.resolve(strict=True)
+    if parent != root and root not in parent.parents:
+        raise ValueError("COLLECTION_STORE_OUTSIDE_INDEX_ROOT")
+    _validate_cli_input_file_nofollow(store, "COLLECTION_STORE")
+    return store
+
+
 def _build_server(args: argparse.Namespace) -> BridgeServer:
     """Construct an explicitly synthetic bridge without loading any model."""
     from .cli import (
@@ -340,8 +355,11 @@ def _build_server(args: argparse.Namespace) -> BridgeServer:
     from .semantic_index import PersistentLocalSemanticIndexEngine
     from .source_adapter import _read_regular_file_bytes, load_multi_source_manifest
 
+    if not getattr(args, "collections_db", None):
+        raise ValueError("COLLECTION_STORE_REQUIRED")
     manifest_path = Path(args.manifest)
     index_root = Path(args.index_root)
+    collection_path = _validate_product_collection_store(args.collections_db, index_root)
     profile_path = Path(args.model_profile_json) if args.model_profile_json else None
     _validate_cli_input_file_nofollow(manifest_path, "MANIFEST")
     _validate_cli_dir_nofollow(index_root, "INDEX_ROOT")
@@ -420,12 +438,9 @@ def _build_server(args: argparse.Namespace) -> BridgeServer:
         source_playback_egress_manifest_digest=policy_egress_digest,
         preview_cache_root=(Path(args.preview_cache_root) if args.preview_cache_root else None),
     )
-    collection_path = args.collections_db or str(
-        Path.home() / "Library" / "Application Support" / "VIP" / "collections.sqlite3"
-    )
     from .desktop_workspace import load_synthetic_recovery_startup
     recovery_startup = load_synthetic_recovery_startup(
-        context, os.environ.get("VIP_FVS_SYNTHETIC_RECOVERY_CONFIG")
+        context, args.synthetic_recovery_config
     )
     return BridgeServer(context, collection_path, recovery_startup)
 
@@ -443,14 +458,24 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--allowed-inventory-root")
     parser.add_argument("--expected-attestation-sha256")
     parser.add_argument("--attribute-verified-occurrences", action="store_true")
-    parser.add_argument("--collections-db", help="trusted local collection database path")
+    parser.add_argument("--collections-db", required=True,
+                        help="explicit synthetic collection database path under the index root")
+    parser.add_argument("--synthetic-recovery-config",
+                        help="explicit synthetic-only startup recovery configuration")
     parser.add_argument("--model-profile-json", help="trusted local synthetic profile used to bind the index")
     args = parser.parse_args(argv)
     try:
         run_stdio(_build_server(args))
         return 0
+    except ValueError as exc:
+        reason = str(exc).partition(":")[0]
+        if re.fullmatch(r"[A-Z0-9_]{1,64}", reason) is None:
+            reason = "INVALID_CONFIGURATION"
+        sys.stderr.write(f"BRIDGE_STARTUP_FAILED:{reason}\n")
+        sys.stderr.flush()
+        return 2
     except Exception:
-        sys.stderr.write("BRIDGE_STARTUP_FAILED\n")
+        sys.stderr.write("BRIDGE_STARTUP_FAILED:INVALID_CONFIGURATION\n")
         sys.stderr.flush()
         return 2
 

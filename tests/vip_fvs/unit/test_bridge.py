@@ -6,7 +6,13 @@ from types import SimpleNamespace
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
-from vip_fvs.bridge import BridgeServer, MAX_LINE_BYTES, run_stdio
+from vip_fvs.bridge import (
+    BridgeServer,
+    MAX_LINE_BYTES,
+    _build_server,
+    _validate_product_collection_store,
+    run_stdio,
+)
 
 
 def request(operation="search", arguments=None, **changes):
@@ -19,6 +25,93 @@ def request(operation="search", arguments=None, **changes):
 
 
 class BridgeProtocolTests(unittest.TestCase):
+    def test_product_bridge_refuses_missing_collection_store_before_server_construction(self):
+        with TemporaryDirectory() as folder:
+            root = Path(folder)
+            args = SimpleNamespace(
+                manifest=str(root / "manifest.json"), index_root=str(root / "index"),
+                model_profile_json=None, source_manifest_json=[], allowed_inventory_root=None,
+                source_playback_policy=None, preview_cache_root=None,
+                expected_attestation_sha256=None, attribute_verified_occurrences=False,
+                collections_db=None,
+            )
+            with (
+                patch("vip_fvs.cli._validate_cli_input_file_nofollow"),
+                patch("vip_fvs.cli._validate_cli_dir_nofollow"),
+                patch("vip_fvs.cli._product_runtime", return_value=(SimpleNamespace(semantic_space=object()), None)),
+                patch("vip_fvs.source_adapter.load_multi_source_manifest", return_value=object()),
+                patch("vip_fvs.trusted_discovery_context.build_trusted_discovery_context", return_value=object()),
+                patch("vip_fvs.desktop_workspace.load_synthetic_recovery_startup", return_value=None),
+                patch.object(Path, "home", side_effect=AssertionError("host home path must not be consulted")),
+                patch("vip_fvs.bridge.BridgeServer") as server,
+            ):
+                with self.assertRaisesRegex(ValueError, "COLLECTION_STORE_REQUIRED"):
+                    _build_server(args)
+            server.assert_not_called()
+
+    def test_product_bridge_uses_explicit_store_and_ignores_ambient_recovery_authority(self):
+        with TemporaryDirectory() as folder:
+            root = Path(folder)
+            index = root / "index"
+            index.mkdir()
+            store = index / "collections.sqlite3"
+            args = SimpleNamespace(
+                manifest=str(root / "manifest.json"), index_root=str(index),
+                model_profile_json=None, source_manifest_json=[], allowed_inventory_root=None,
+                source_playback_policy=None, preview_cache_root=None,
+                expected_attestation_sha256=None, attribute_verified_occurrences=False,
+                collections_db=str(store), synthetic_recovery_config=None,
+            )
+            context = object()
+            with (
+                patch("vip_fvs.cli._validate_cli_input_file_nofollow"),
+                patch("vip_fvs.cli._validate_cli_dir_nofollow"),
+                patch("vip_fvs.cli._product_runtime", return_value=(SimpleNamespace(semantic_space=object()), None)),
+                patch("vip_fvs.source_adapter.load_multi_source_manifest", return_value=object()),
+                patch("vip_fvs.trusted_discovery_context.build_trusted_discovery_context", return_value=context),
+                patch("vip_fvs.desktop_workspace.load_synthetic_recovery_startup", return_value=None) as recovery,
+                patch.dict("os.environ", {"VIP_FVS_SYNTHETIC_RECOVERY_CONFIG": str(root / "ambient.json")}),
+                patch("vip_fvs.bridge.BridgeServer", return_value="server") as server,
+            ):
+                self.assertEqual(_build_server(args), "server")
+            recovery.assert_called_once_with(context, None)
+            self.assertEqual(server.call_args.args[1], store)
+
+    def test_product_collection_store_rejects_malformed_and_out_of_root_paths(self):
+        with TemporaryDirectory() as folder:
+            root = Path(folder)
+            index = root / "index"
+            index.mkdir()
+            canary = root / "canary.sqlite3"
+            canary.write_text("untouched", encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "COLLECTION_STORE_PATH_INVALID"):
+                _validate_product_collection_store("relative.sqlite3", index)
+            with self.assertRaisesRegex(ValueError, "COLLECTION_STORE_OUTSIDE_INDEX_ROOT"):
+                _validate_product_collection_store(canary, index)
+            self.assertEqual(canary.read_text(encoding="utf-8"), "untouched")
+
+    def test_product_collection_store_rejects_symlink_hardlink_and_nonregular_files(self):
+        with TemporaryDirectory() as folder:
+            root = Path(folder)
+            index = root / "index"
+            index.mkdir()
+            target = index / "target.sqlite3"
+            target.write_text("canary", encoding="utf-8")
+            symlink = index / "symlink.sqlite3"
+            symlink.symlink_to(target)
+            hardlink = index / "hardlink.sqlite3"
+            hardlink.hardlink_to(target)
+            directory = index / "database-directory"
+            directory.mkdir()
+            for path, code in (
+                (symlink, "COLLECTION_STORE_SYMLINK_REFUSED"),
+                (hardlink, "COLLECTION_STORE_HARDLINK_REFUSED"),
+                (directory, "COLLECTION_STORE_NOT_REGULAR_FILE"),
+            ):
+                with self.subTest(path=path), self.assertRaisesRegex(ValueError, code):
+                    _validate_product_collection_store(path, index)
+            self.assertEqual(target.read_text(encoding="utf-8"), "canary")
+
     def make_server(self, search=None, detail=None, similarity=None):
         patches = [
             patch("vip_fvs.bridge.build_search_tool", return_value=search or (lambda *_: {"status": "OK", "candidates": []})),
