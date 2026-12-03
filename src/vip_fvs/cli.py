@@ -670,12 +670,29 @@ def _add_query_local_subparser(subparsers: argparse._SubParsersAction[argparse.A
 
 
 def _add_query_multi_subparser(subparsers: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
-    query_multi = subparsers.add_parser("query-multi", help="query an existing multi-source generation")
+    query_multi = subparsers.add_parser("query-multi", aliases=["similar-multi"], help="query an existing multi-source generation")
     query_multi.add_argument("--manifest", required=True, help="persisted multi-source manifest JSON")
     query_multi.add_argument("--query", default=None, help="natural-language query (required for text modality)")
     _add_query_modality_arguments(query_multi)
     query_multi.add_argument("--index-root", required=True, help="existing local semantic index root")
     query_multi.add_argument("--top-k", type=_positive_int, default=5)
+    query_multi.add_argument("--seed-top-k", type=_positive_int, default=5)
+    query_multi.add_argument("--seed-rank", type=_positive_int, default=1)
+    query_multi.add_argument("--mode", choices=("moment", "video"), default="moment")
+    query_multi.add_argument("--codec", default=None)
+    query_multi.add_argument("--min-width", type=_positive_int, default=None)
+    query_multi.add_argument("--max-width", type=_positive_int, default=None)
+    query_multi.add_argument("--min-height", type=_positive_int, default=None)
+    query_multi.add_argument("--max-height", type=_positive_int, default=None)
+    query_multi.add_argument("--stream-index", type=_nonnegative_int, default=None)
+    query_multi.add_argument("--expand-terminology", action="store_true",
+                             help="add deterministic canonical aliases and fuse the exact query results")
+    query_multi.add_argument("--per-query-top-k", type=_positive_int, default=5,
+                             help="candidate bound for each terminology query")
+    query_multi.add_argument(
+        "--response-version", choices=("legacy", "discovery-v1"), default="legacy",
+        help="select the path-free bounded discovery response; legacy remains the default",
+    )
     query_multi.add_argument("--fake-embedder", action="store_true", help="use deterministic test embeddings")
     query_multi.add_argument("--model-profile-json", default=None,
                              help="closed profile identity for an explicitly fake synthetic query")
@@ -844,6 +861,13 @@ def _positive_int(value: str) -> int:
     parsed = int(value)
     if parsed < 1 or parsed > 1000:
         raise argparse.ArgumentTypeError("must be between 1 and 1000")
+    return parsed
+
+
+def _nonnegative_int(value: str) -> int:
+    parsed = int(value)
+    if parsed < 0 or parsed > 1000:
+        raise argparse.ArgumentTypeError("must be between 0 and 1000")
     return parsed
 
 
@@ -1584,7 +1608,6 @@ def _validate_cli_dir_nofollow(path: Path, code: str) -> None:
 
 
 def _query_multi_product(args: Any, runtime: Any, envelope: Any, engine: Any) -> Mapping[str, Any]:
-    from dataclasses import asdict
     from .multi_source_retrieval import retrieve_multi_source
     from .source_adapter import load_multi_source_manifest
 
@@ -1599,6 +1622,87 @@ def _query_multi_product(args: Any, runtime: Any, envelope: Any, engine: Any) ->
         _validate_cli_input_file_nofollow(sm_path, "SOURCE_MANIFEST")
 
     manifest = load_multi_source_manifest(manifest_path)
+    response_version = getattr(args, "response_version", "legacy")
+    if (response_version == "discovery-v1" or args.command == "similar-multi"
+            or getattr(args, "expand_terminology", False)
+            or os.environ.get("VIP_FVS_ACTIVATION_SLOT")):
+        from .discovery_service import DiscoveryRequest, discover
+        from .trusted_discovery_context import build_trusted_discovery_context
+        from persistent_local_index.search import MetadataFilter
+
+        context = build_trusted_discovery_context(
+            index_root=index_root,
+            manifest=manifest,
+            runtime=runtime,
+            semantic_space=runtime.semantic_space,
+            engine=engine,
+            allow_verified_multi_occurrence_attribution=bool(
+                getattr(args, "attribute_verified_occurrences", False)
+            ),
+            source_manifest_paths=source_manifests,
+        )
+        active_filter = MetadataFilter(
+            codec=args.codec, min_width=args.min_width, max_width=args.max_width,
+            min_height=args.min_height, max_height=args.max_height,
+            stream_index=args.stream_index,
+        )
+        if args.command == "similar-multi":
+            if getattr(args, "expand_terminology", False):
+                return {"operation": "similar-multi", "status": "ERROR",
+                        "error_code": "INVALID_QUERY_MODE_COMBINATION", "candidates": []}
+            return _similar_multi_discovery(args, envelope.text, context=context)
+        if getattr(args, "expand_terminology", False):
+            if envelope.text is None:
+                return {"operation": "terminology-search", "status": "ERROR",
+                        "error_code": "TEXT_QUERY_REQUIRED", "candidates": []}
+            return _multi_query_discovery(
+                envelope.text, top_k=args.top_k, per_query_top_k=args.per_query_top_k,
+                context=context,
+                metadata_filter=active_filter if any(vars(active_filter).values()) else None,
+            )
+        result = discover(DiscoveryRequest(envelope.text, args.top_k,
+                                           active_filter if any(vars(active_filter).values()) else None),
+                          context=context)
+        return {
+            "operation": "query-multi",
+            "response_version": "discovery-v1",
+            "status": result.status,
+            "index_availability": result.index_availability,
+            "error_code": result.error_code,
+            "metadata_filter_state": result.metadata_filter_state,
+            "metadata_unknown_rows": result.metadata_unknown_rows,
+            "candidates": [
+                {
+                    "candidate_ref": candidate.candidate_ref,
+                    "generation_ref": candidate.generation_ref,
+                    "semantic_space_ref": candidate.semantic_space_ref,
+                    "source_revision_ref": candidate.source_revision_ref,
+                    "source_occurrence_ref": candidate.source_occurrence_ref,
+                    "query": candidate.query,
+                    "rank": candidate.rank,
+                    "score": candidate.score,
+                    "candidate_type": candidate.candidate_type,
+                    "interval_availability": getattr(candidate, "interval_availability", "UNAVAILABLE"),
+                    "interval_start_pts": getattr(candidate, "interval_start_pts", None),
+                    "interval_end_pts_exclusive": getattr(candidate, "interval_end_pts_exclusive", None),
+                    "interval_timebase_num": getattr(candidate, "interval_timebase_num", None),
+                    "interval_timebase_den": getattr(candidate, "interval_timebase_den", None),
+                    "interval_provenance": getattr(candidate, "interval_provenance", None),
+                    "evidence_class": candidate.evidence_class,
+                    "binding_eligible": candidate.binding_eligible,
+                    "source_sample_pts": candidate.source_sample_pts,
+                    "source_timebase_num": candidate.source_timebase_num,
+                    "source_timebase_den": candidate.source_timebase_den,
+                    "selected_stream_index": candidate.selected_stream_index,
+                    "stream_attribution_state": candidate.stream_attribution_state,
+                    "occurrence_identity_state": candidate.occurrence_identity_state,
+                    "source_availability": candidate.source_availability,
+                    "preview_availability": candidate.preview_availability,
+                }
+                for candidate in result.candidates
+            ],
+        }
+    from dataclasses import asdict
     result = asdict(retrieve_multi_source(
         index_root, manifest, envelope.text,
         runtime=runtime, semantic_space=runtime.semantic_space,
@@ -1610,6 +1714,97 @@ def _query_multi_product(args: Any, runtime: Any, envelope: Any, engine: Any) ->
     ))
     result["operation"] = "query-multi"
     return result
+
+
+def _similar_multi_discovery(args: Any, query: str, *, context: Any,
+                             discover_candidates: Any = None,
+                             similarity: Any = None) -> Mapping[str, Any]:
+    from .discovery_service import (DiscoveryRequest, SimilarityMode,
+        SimilarityRequest, discover, discover_similar)
+    discover_candidates = discover_candidates or discover
+    similarity = similarity or discover_similar
+    seeds = discover_candidates(DiscoveryRequest(query, args.seed_top_k), context=context)
+    if seeds.status != "OK":
+        return {"operation":"similar-multi", "status":"ERROR",
+                "error_code":"SIMILARITY_SEED_DISCOVERY_FAILED",
+                "seed_discovery_status":seeds.status, "seed_discovery_score":None, "candidates":[]}
+    if type(args.seed_rank) is not int or not 1 <= args.seed_rank <= len(seeds.candidates):
+        return {"operation":"similar-multi", "status":"ERROR",
+                "error_code":"SIMILARITY_SEED_SELECTION_FAILED",
+                "seed_discovery_status":seeds.status, "seed_discovery_score":None, "candidates":[]}
+    seed = seeds.candidates[args.seed_rank - 1]
+    result = similarity(SimilarityRequest(seed.candidate_ref,
+        SimilarityMode(args.mode.upper()), args.top_k), context=context)
+    return {"operation":"similar-multi", "status":result.status, "error_code":result.error_code,
+            "seed_candidate_ref":seed.candidate_ref, "seed_rank":seed.rank,
+            "seed_discovery_score":seed.score, "similarity_mode":result.similarity_mode,
+            "similarity_description":getattr(result, "similarity_description", None),
+            "similarity_candidates":[{"rank":c.rank,"score":c.score,"candidate_ref":c.candidate_ref,
+               "source_revision_ref":c.source_revision_ref,"source_occurrence_ref":c.source_occurrence_ref,
+               "source_sample_pts":c.source_sample_pts,"source_timebase_num":c.source_timebase_num,
+               "source_timebase_den":c.source_timebase_den} for c in result.candidates]}
+
+
+def _multi_query_discovery(query: str, *, top_k: int, per_query_top_k: int,
+                           context: Any, metadata_filter: Any = None,
+                           search: Any = None) -> Mapping[str, Any]:
+    from .multi_query import discover_with_terminology
+    result = (search or discover_with_terminology)(
+        query, context=context, top_k=top_k, per_query_top_k=per_query_top_k,
+        metadata_filter=metadata_filter,
+    )
+    retrieval = result.retrieval
+    return {
+        "operation": "terminology-search",
+        "status": retrieval.status,
+        "error_code": retrieval.error_code,
+        "metadata_filter_state": retrieval.metadata_filter_state,
+        "metadata_unknown_rows": retrieval.metadata_unknown_rows,
+        "original_query": result.original_query,
+        "terminology": {
+            "lookup_key": result.terminology.lookup_key,
+            "canonical_terms": list(result.terminology.canonical_terms),
+            "status": result.terminology.status.value,
+        },
+        "queries": list(retrieval.queries),
+        "candidate_references": "NOT_RESOLVABLE_AFTER_COMMAND",
+        "candidates": [
+            {
+                "fused_rank": fused.rank,
+                "fused_score": fused.fused_score,
+                "query_scores": [
+                    {"query": score.query, "rank": score.rank, "raw_score": score.raw_score}
+                    for score in fused.query_scores
+                ],
+                "candidate": {
+                    "generation_ref": fused.candidate.generation_ref,
+                    "semantic_space_ref": fused.candidate.semantic_space_ref,
+                    "source_revision_ref": fused.candidate.source_revision_ref,
+                    "source_occurrence_ref": fused.candidate.source_occurrence_ref,
+                    "query": fused.candidate.query,
+                    "rank": fused.candidate.rank,
+                    "score": fused.candidate.score,
+                    "candidate_type": fused.candidate.candidate_type,
+                    "interval_availability": getattr(fused.candidate, "interval_availability", "UNAVAILABLE"),
+                    "interval_start_pts": getattr(fused.candidate, "interval_start_pts", None),
+                    "interval_end_pts_exclusive": getattr(fused.candidate, "interval_end_pts_exclusive", None),
+                    "interval_timebase_num": getattr(fused.candidate, "interval_timebase_num", None),
+                    "interval_timebase_den": getattr(fused.candidate, "interval_timebase_den", None),
+                    "interval_provenance": getattr(fused.candidate, "interval_provenance", None),
+                    "evidence_class": fused.candidate.evidence_class,
+                    "source_sample_pts": fused.candidate.source_sample_pts,
+                    "source_timebase_num": fused.candidate.source_timebase_num,
+                    "source_timebase_den": fused.candidate.source_timebase_den,
+                    "selected_stream_index": fused.candidate.selected_stream_index,
+                    "stream_attribution_state": fused.candidate.stream_attribution_state,
+                    "occurrence_identity_state": fused.candidate.occurrence_identity_state,
+                    "source_availability": fused.candidate.source_availability,
+                    "preview_availability": fused.candidate.preview_availability,
+                },
+            }
+            for fused in retrieval.candidates
+        ],
+    }
 
 
 def _index_command_succeeded(summary: Mapping[str, Any]) -> bool:
@@ -1663,6 +1858,7 @@ def _handle_product_command(args: Any, synthetic_preflight: Any, admission_bindi
         "index-multi": lambda: _index_multi_product(args, runtime, engine),
         "query-local": lambda: _query_local_product(args, runtime, envelope, engine),
         "query-multi": lambda: _query_multi_product(args, runtime, envelope, engine),
+        "similar-multi": lambda: _query_multi_product(args, runtime, envelope, engine),
     }
     return _emit_product_result(handlers[args.command](), runtime, is_index=is_index)
 
@@ -1828,13 +2024,13 @@ def main(argv: Sequence[str] | None = None) -> int:
         synthetic_preflight, admission_bindings = _load_cli_synthetic_preflight(args)
         if args.command in {"analyze-local", "prepare-real", "resume-real", "preview-real", "preview-fixture"}:
             return _handle_preparation_command(args, synthetic_preflight, admission_bindings)
-        if args.command in {"index-local", "index-multi", "query-local", "query-multi"}:
+        if args.command in {"index-local", "index-multi", "query-local", "query-multi", "similar-multi"}:
             return _handle_product_command(args, synthetic_preflight, admission_bindings)
         if args.command != "run":  # pragma: no cover - argparse enforces this
             return 2
         result = _run_vertical_slice_command(args, synthetic_preflight, admission_bindings)
     except (OSError, TypeError, ValueError, RuntimeError) as exc:
-        if args.command in {"analyze-local", "index-local", "index-multi", "query-local", "query-multi"}:
+        if args.command in {"analyze-local", "index-local", "index-multi", "query-local", "query-multi", "similar-multi"}:
             message = str(exc)
             safe_code = message if re.fullmatch(r"[A-Z][A-Z0-9_:-]{0,119}", message) else "PRODUCT_COMMAND_FAILED"
             error_code = safe_code if args.command == "analyze-local" else "PRODUCT_COMMAND_FAILED"

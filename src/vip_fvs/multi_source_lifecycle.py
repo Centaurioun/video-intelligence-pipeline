@@ -128,10 +128,24 @@ def reconcile_multi_source_manifests(
     for op in added_or_changed:
         try:
             detail = index_entry(op.current_entry)
-            disposition = getattr(detail, "disposition", detail if isinstance(detail, str) else "SUCCEEDED")
-            ok = disposition not in {"FAILED", "REFUSED"}
+            disposition = getattr(detail, "disposition", detail if isinstance(detail, str) else None)
+            result_error = getattr(detail, "error", None)
+            if isinstance(disposition, str) and disposition in {
+                "INDEXED", "SKIPPED_UNCHANGED", "REUSED_DUPLICATE",
+            } and result_error is None:
+                result_disposition = disposition
+                ok = True
+            elif disposition in {"FAILED", "REFUSED"}:
+                result_disposition = disposition
+                ok = False
+            elif disposition in {"INDEXED", "SKIPPED_UNCHANGED", "REUSED_DUPLICATE"}:
+                result_disposition = "FAILED:INDEX_RESULT_ERROR"
+                ok = False
+            else:
+                result_disposition = "FAILED:UNKNOWN_INDEX_DISPOSITION"
+                ok = False
             indexed[op.locator] = ok
-            outcomes.append(OperationDisposition(op.locator, op.kind, str(disposition)))
+            outcomes.append(OperationDisposition(op.locator, op.kind, result_disposition))
         except Exception as exc:  # isolate independent operations
             indexed[op.locator] = False
             outcomes.append(OperationDisposition(op.locator, op.kind, f"FAILED:{type(exc).__name__}:{exc}"))

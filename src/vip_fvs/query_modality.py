@@ -8,6 +8,7 @@ from __future__ import annotations
 import math
 import os
 import re
+import unicodedata
 from dataclasses import dataclass
 from enum import Enum
 from pathlib import Path
@@ -29,6 +30,72 @@ class ModalityAvailability(str, Enum):
     AVAILABLE = "AVAILABLE"
     NOT_AVAILABLE = "NOT_AVAILABLE"
     NOT_OBSERVED = "NOT_OBSERVED"
+
+
+class TerminologyStatus(str, Enum):
+    CANONICAL = "CANONICAL"
+    ALIAS = "ALIAS"
+    AMBIGUOUS = "AMBIGUOUS"
+    UNKNOWN = "UNKNOWN"
+
+
+@dataclass(frozen=True)
+class TerminologyResolution:
+    """A lookup suggestion that never rewrites the user's query."""
+
+    original_query: str
+    lookup_key: str
+    canonical_terms: tuple[str, ...]
+    status: TerminologyStatus
+
+
+def normalize_lookup_text(text: str) -> str:
+    """Normalize only for deterministic lookup; retain the original query."""
+    if not isinstance(text, str):
+        raise TypeError("query must be str")
+    decomposed = unicodedata.normalize("NFKD", text.casefold())
+    without_marks = "".join(char for char in decomposed if not unicodedata.combining(char))
+    return " ".join(without_marks.split())
+
+
+_CANONICAL_TERMS = (
+    "arabesque", "attitude", "plié", "tendu", "dégagé", "développé", "pirouette", "relevé",
+)
+_CANONICAL_BY_LOOKUP = {normalize_lookup_text(term): term for term in _CANONICAL_TERMS}
+_ALIASES_BY_LOOKUP = {
+    normalize_lookup_text(alias): canonical
+    for alias, canonical in {
+        "arabesk": "arabesque",
+        "atitüd": "attitude",
+        "pile": "plié",
+        "pliye": "plié",
+        "plie": "plié",
+        "tendo": "tendu",
+        "degaje": "dégagé",
+        "degage": "dégagé",
+        "develope": "développé",
+        "developpe": "développé",
+        "piruet": "pirouette",
+        "pirüet": "pirouette",
+        "röleve": "relevé",
+        "releve": "relevé",
+    }.items()
+}
+
+
+def resolve_terminology(query: str) -> TerminologyResolution:
+    """Resolve an exact whole-query term; unknown language stays searchable."""
+    key = normalize_lookup_text(query)
+    surface = unicodedata.normalize("NFC", " ".join(query.split())).casefold()
+    if key == "arabesk":
+        terms, status = ("arabesque",), TerminologyStatus.AMBIGUOUS
+    elif key in _CANONICAL_BY_LOOKUP and surface == _CANONICAL_BY_LOOKUP[key].casefold():
+        terms, status = (_CANONICAL_BY_LOOKUP[key],), TerminologyStatus.CANONICAL
+    elif key in _ALIASES_BY_LOOKUP:
+        terms, status = (_ALIASES_BY_LOOKUP[key],), TerminologyStatus.ALIAS
+    else:
+        terms, status = (), TerminologyStatus.UNKNOWN
+    return TerminologyResolution(query, key, terms, status)
 
 
 @dataclass(frozen=True)
@@ -206,4 +273,8 @@ __all__ = [
     "QueryEnvelope",
     "QueryModality",
     "ReferenceQuery",
+    "TerminologyResolution",
+    "TerminologyStatus",
+    "normalize_lookup_text",
+    "resolve_terminology",
 ]

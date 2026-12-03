@@ -11,10 +11,12 @@ The query surface is the cheapest and most reused part of the system, so its
 """
 from __future__ import annotations
 
+from fractions import Fraction
 import hashlib
 import inspect
 import shutil
 import subprocess
+import sqlite3
 from pathlib import Path
 
 import numpy as np
@@ -30,6 +32,8 @@ from persistent_local_index.search import (
     exact_top_k,
     exact_top_k_indexed,
     query_generation,
+    query_generation_similar,
+    MetadataFilter,
 )
 from persistent_local_index.storage import (
     WriterLock,
@@ -551,6 +555,28 @@ def test_v2_attestation_failure_precedes_deferred_text_embedder(tmp_path: Path):
     assert generation.lock.is_file()
 
 
+def test_v2_similarity_requires_pinned_attestation_and_rejects_mismatched_bytes(tmp_path: Path):
+    base = make_spec()
+    spec = build_generation_spec(base.space, schema_version=2, provenance_contract_version=1)
+    index_root = tmp_path / "index"
+    generation = open_or_create_generation(index_root, spec, _v2_write_permit=_V2_WRITE_PERMIT)
+    (index_root / "generations" / ".creation.lock").touch()
+    generation.lock.touch()
+
+    with pytest.raises(ValueError, match="GENERATION_ATTESTATION_REQUIRED"):
+        query_generation_similar(index_root, spec, 0, mode="VIDEO", top_k=1)
+
+    expected = hashlib.sha256(b"approved attestation bytes").hexdigest()
+    attestation = generation.root / "provenance" / "attestations" / f"{expected}.json"
+    attestation.parent.mkdir(parents=True)
+    attestation.write_text("{}")
+    with pytest.raises(ValueError, match="ATTESTATION_DIGEST_MISMATCH"):
+        query_generation_similar(
+            index_root, spec, 0, mode="VIDEO", top_k=1,
+            expected_attestation_sha256=expected,
+        )
+
+
 def test_v2_test_only_approved_decision_exercises_deferred_query_path(tmp_path: Path):
     base = make_spec()
     spec = build_generation_spec(
@@ -654,3 +680,128 @@ def test_production_verifier_rejects_synthetic_attestation_before_embedder(tmp_p
         )
     assert called == []
     assert not (generation.root / "provenance" / "receipts").exists()
+
+
+@requires_ffmpeg
+def test_metadata_filter_applies_before_top_k(tmp_path: Path):
+    from persistent_local_index.search import query_generation_with_locations
+
+    small = synth_video(tmp_path / "media" / "small.mp4", colour="red", seconds=2, size="64x48")
+    large = synth_video(tmp_path / "media" / "large.mp4", colour="blue", seconds=2, size="128x72")
+    index_root = tmp_path / "idx"
+    spec = make_spec()
+    generation = open_or_create_generation(index_root, spec)
+    embedder = make_image_embedder()
+    index_one_source(small, generation, spec, embedder)
+    index_one_source(large, generation, spec, embedder)
+    query = deterministic_vector(embedder.digests[0][0]).reshape(1, 768)
+    result = query_generation_with_locations(
+        index_root, spec, ["q"], lambda _: query, top_k=1,
+        metadata_filter=MetadataFilter(min_width=128),
+    )["q"]
+    hits = result
+    assert hits
+    assert all(hit.source_sha256 != hashlib.sha256(small.read_bytes()).hexdigest() for hit in hits)
+
+
+@requires_ffmpeg
+def test_similarity_uses_stored_seed_vector_and_returns_seed_for_occurrence_exclusion(tmp_path: Path):
+    a = synth_video(tmp_path / "media" / "a.mp4", colour="red", seconds=2)
+    b = synth_video(tmp_path / "media" / "b.mp4", colour="blue", seconds=2)
+    index_root = tmp_path / "idx"
+    spec = make_spec()
+    generation = open_or_create_generation(index_root, spec)
+    embedder = make_image_embedder()
+    index_one_source(a, generation, spec, embedder)
+    index_one_source(b, generation, spec, embedder)
+    hits = query_generation_similar(index_root, spec, 0, mode="MOMENT", top_k=1)
+    assert hits
+    assert hits[0].row_id == 0
+    assert hits[0].score == pytest.approx(1.0)
+    with pytest.raises(ValueError, match="SIMILARITY_SEED_IDENTITY_MISMATCH"):
+        query_generation_similar(index_root, spec, 0, mode="MOMENT", top_k=1,
+                                 expected_source_sha256="0" * 64)
+
+
+@requires_ffmpeg
+def test_similar_video_returns_best_sample_per_content_with_all_locations(tmp_path: Path):
+    first = synth_video(tmp_path / "media" / "first.mp4", colour="red", seconds=10)
+    duplicate = tmp_path / "media" / "duplicate.mp4"
+    duplicate.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(first, duplicate)
+    other = synth_video(tmp_path / "media" / "other.mp4", colour="blue", seconds=2)
+    index_root = tmp_path / "idx"
+    spec = build_generation_spec(make_spec().space, sampling_interval_seconds=1.0)
+    generation = open_or_create_generation(index_root, spec)
+    embedder = make_image_embedder()
+    index_one_source(first, generation, spec, embedder)
+    index_one_source(duplicate, generation, spec, embedder)
+    index_one_source(other, generation, spec, embedder)
+    hits = query_generation_similar(index_root, spec, 0, mode="VIDEO", top_k=1)
+    assert len(hits) == 2  # internal per-content maxima precede occurrence expansion and public top_k
+    same = next(hit for hit in hits if hit.source_sha256 == hashlib.sha256(first.read_bytes()).hexdigest())
+    other_digest = hashlib.sha256(other.read_bytes()).hexdigest()
+    assert {hit.source_sha256 for hit in hits} == {same.source_sha256, other_digest}
+    assert set(same.registered_locations) == {str(first), str(duplicate)}
+
+    conn = sqlite3.connect(generation.database)
+    try:
+        rows = conn.execute(
+            "SELECT row_id, pts, timebase_num, timebase_den FROM samples "
+            "WHERE source_sha256=? AND active=1 ORDER BY row_id",
+            (same.source_sha256,),
+        ).fetchall()
+    finally:
+        conn.close()
+    assert len(rows) > 1
+    vectors = np.fromfile(generation.vectors, dtype=np.float32).reshape(-1, spec.space.embedding_dim)
+    row_scores = {row[0]: float(vectors[row[0]] @ vectors[0]) for row in rows}
+    assert len(set(row_scores.values())) == 1  # static synthetic frames provide tied best samples
+    expected_row = min(rows, key=lambda row: (
+        -row_scores[row[0]], Fraction(row[1] * row[2], row[3]), row[0],
+    ))[0]
+    assert same.row_id == expected_row
+    assert query_generation_similar(index_root, spec, 0, mode="VIDEO", top_k=1) == hits
+
+
+@requires_ffmpeg
+def test_similarity_refuses_inactive_and_uncommitted_seed_rows(tmp_path: Path):
+    media = synth_video(tmp_path / "media" / "seed.mp4", colour="red", seconds=2)
+    index_root = tmp_path / "idx"
+    spec = make_spec()
+    generation = open_or_create_generation(index_root, spec)
+    index_one_source(media, generation, spec, make_image_embedder())
+    conn = sqlite3.connect(generation.database)
+    conn.execute("UPDATE samples SET active=0 WHERE row_id=0")
+    conn.commit()
+    conn.close()
+    with pytest.raises(ValueError, match="SIMILARITY_SEED_UNAVAILABLE"):
+        query_generation_similar(index_root, spec, 0, mode="MOMENT", top_k=1)
+    with pytest.raises(ValueError, match="SIMILARITY_SEED_UNAVAILABLE"):
+        query_generation_similar(index_root, spec, 999999, mode="MOMENT", top_k=1)
+
+
+@requires_ffmpeg
+def test_metadata_filter_returns_matches_with_partial_unknown_coverage(tmp_path: Path):
+    import sqlite3
+    from persistent_local_index.search import query_generation_with_locations
+    small = synth_video(tmp_path / "media" / "small.mp4", colour="red", seconds=2, size="64x48")
+    large = synth_video(tmp_path / "media" / "large.mp4", colour="blue", seconds=2, size="128x72")
+    index_root = tmp_path / "idx"
+    spec = make_spec()
+    generation = open_or_create_generation(index_root, spec)
+    embedder = make_image_embedder()
+    index_one_source(small, generation, spec, embedder)
+    index_one_source(large, generation, spec, embedder)
+    conn = sqlite3.connect(generation.database)
+    conn.execute("DELETE FROM source_objects WHERE source_sha256=?",
+                 (hashlib.sha256(small.read_bytes()).hexdigest(),))
+    conn.commit()
+    conn.close()
+    coverage = []
+    hits = query_generation_with_locations(
+        index_root, spec, ["q"], lambda _: deterministic_vector("q"), top_k=1,
+        metadata_filter=MetadataFilter(min_width=128), coverage_out=coverage,
+    )["q"]
+    assert hits and all(hit.source_sha256 != hashlib.sha256(small.read_bytes()).hexdigest() for hit in hits)
+    assert coverage[0].state == "PARTIAL" and coverage[0].unknown_rows > 0

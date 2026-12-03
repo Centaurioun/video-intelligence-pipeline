@@ -33,12 +33,23 @@ jobs:
         with:
           python-version: ${{ matrix.python-version }}
           cache: pip
-          cache-dependency-path: requirements/gate0.lock
+          cache-dependency-path: |
+            requirements/gate0.lock
+            requirements/vip04-mcp.lock
 
       - name: Install test prerequisites only (no models)
         run: |
           python -m pip install -r requirements/gate0.lock
           python -m pip install 'jsonschema==4.26.0' 'numpy>=2.3,<3' 'pillow>=11.1,<13'
+          python -m pip install -r requirements/vip04-mcp.lock
+
+      - name: Install FFmpeg for synthetic protocol tests
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ffmpeg
+          ffmpeg -version
+          ffprobe -version
+          ffmpeg -hide_banner -encoders 2>&1 | grep -Eq '^[[:space:]]*V[^[:space:]]*[[:space:]]+libx264([[:space:]]|$)'
 
       - name: Run deterministic local-only contract and timing tests
         env:
@@ -77,6 +88,12 @@ jobs:
             tests/vip_fvs/integration/test_multi_source_lifecycle.py::test_opt_in_reconciliation_rechecks_batch_after_generation_spec_before_removal \
             tests/vip_fvs/integration/test_multi_source_recovery.py::test_opt_in_resume_refuses_stale_batch_before_journal_creation \
             tests/vip_fvs/integration/test_multi_source_recovery.py::test_opt_in_replay_rechecks_digest_before_journal_or_callbacks \
+            tests/vip_fvs/integration/test_multi_source_recovery.py::test_refused_writer_error_detail_is_not_persisted \
+            tests/vip_fvs/integration/test_multi_source_recovery.py::test_unknown_writer_disposition_blocks_removal_and_manifest_binding \
+            tests/vip_fvs/integration/test_multi_source_recovery.py::test_vector_tail_recovery_remains_sqlite_authoritative_before_resume \
+            tests/vip_fvs/integration/test_multi_source_lifecycle_fail_closed.py \
+            tests/vip_fvs/integration/test_bridge_discovery.py::test_persistent_process_uses_shared_discovery_and_invalidates_refs_on_restart \
+            tests/vip_fvs/unit/test_preview_cache.py \
             tests/vip_fvs/integration/test_real_preview_cli.py::test_synthetic_preview_preflight_validates_then_refuses_before_any_effect \
             tests/vip_fvs/integration/test_real_preview_cli.py::test_synthetic_preview_opt_in_requires_both_ephemeral_inputs \
             tests/vip_fvs/integration/test_real_preview_cli.py::test_synthetic_preview_preflight_rejects_mismatched_preview_authorization_before_effect \
@@ -84,6 +101,39 @@ jobs:
             tests/vip_fvs/integration/test_real_preview_cli.py::test_synthetic_preview_preflight_rejects_stale_or_forged_binding_before_effect \
             tests/vip_fvs/integration/test_real_preview_cli.py::test_preflight_data_cannot_be_silently_ignored_without_opt_in \
             tests/vip_fvs/integration/test_real_preview_cli.py::test_legacy_preview_adapter_opt_out_keeps_missing_authorization_refusal
+
+      - name: Run persistent index filtering and similarity tests
+        working-directory: experiments/persistent_local_index/tests
+        env:
+          PYTHONPATH: ../../../src:../..
+        run: python -m pytest -q test_search.py
+
+      - name: Run shared retrieval, bridge, discovery, MCP, search and similarity tests
+        env:
+          PYTHONPATH: src:experiments:scripts
+        run: |
+          python -m pytest -q \
+            tests/vip_fvs/integration/test_multi_source_retrieval.py \
+            tests/vip_fvs/integration/test_multi_source_cli.py \
+            tests/vip_fvs/integration/test_multi_source_recovery.py \
+            tests/vip_fvs/integration/test_bridge_discovery.py \
+            tests/vip_fvs/unit/test_representation_admission.py \
+            tests/vip_fvs/unit/test_trusted_discovery_context.py \
+            tests/vip_fvs/unit/test_source_playback_policy.py \
+            tests/vip_fvs/unit/test_collections.py \
+            tests/vip_fvs/unit/test_desktop_workspace.py \
+            tests/vip_fvs/unit/test_discovery_service.py \
+            tests/vip_fvs/unit/test_mcp_tools.py \
+            tests/vip_fvs/unit/test_bridge.py \
+            tests/vip_fvs/unit/test_search_intelligence_surfaces.py \
+            tests/vip_fvs/unit/test_similarity_cli.py
+
+      - name: Run VIP-04 MCP stdio protocol integration tests
+        env:
+          PYTHONPATH: src:experiments:scripts
+        run: |
+          python -c 'import importlib.util, shutil; assert importlib.util.find_spec("mcp"); assert shutil.which("ffmpeg")'
+          python -m pytest -q tests/vip_fvs/integration/test_mcp_server.py
 
       - name: Run core analyze-local and trusted fixture synthetic smoke tests
         env:
