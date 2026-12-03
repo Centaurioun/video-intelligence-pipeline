@@ -1,6 +1,9 @@
 import io
 import json
 import unittest
+from pathlib import Path
+from types import SimpleNamespace
+from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
 from vip_fvs.bridge import BridgeServer, MAX_LINE_BYTES, run_stdio
@@ -80,6 +83,58 @@ class BridgeProtocolTests(unittest.TestCase):
         self.assertEqual(len(responses), 2)
         self.assertEqual(json.loads(responses[0])["request_id"], "req-1")
         self.assertEqual(json.loads(responses[1])["error_code"], "BRIDGE_REQUEST_INVALID")
+
+    def test_desktop_operations_use_startup_store_and_reject_request_paths(self):
+        with TemporaryDirectory() as folder:
+            context = SimpleNamespace(
+                manifest=SimpleNamespace(entries=(), manifest_digest="a" * 64),
+                index_root=Path(folder) / "index", semantic_space=object(),
+                engine=SimpleNamespace(build_generation_spec=lambda _: None),
+                preview_cache_root=None, runtime=SimpleNamespace(image_embedder=object()),
+            )
+            server = BridgeServer(context, Path(folder) / "collections.sqlite3")
+            created = json.loads(server.handle_line(request(
+                "collection_create", {"title": "Favorites"}, request_id="collection-1"
+            )))
+            listed = json.loads(server.handle_line(request("collection_list", {"limit": 5})))
+            bad = json.loads(server.handle_line(request("library", {"source_path": "/tmp/other"})))
+            self.assertEqual(created["status"], "OK")
+            self.assertEqual(listed["result"]["collections"][0]["title"], "Favorites")
+            self.assertEqual(bad["error_code"], "BRIDGE_ARGUMENTS_INVALID")
+
+    def test_reconcile_operation_uses_startup_authority_and_rejects_request_auth(self):
+        with TemporaryDirectory() as folder:
+            context = SimpleNamespace(
+                manifest=SimpleNamespace(entries=(), manifest_digest="a" * 64),
+                index_root=Path(folder) / "index", semantic_space=object(),
+                engine=SimpleNamespace(build_generation_spec=lambda _: None),
+                preview_cache_root=None, runtime=SimpleNamespace(image_embedder=object()),
+            )
+            server = BridgeServer(context, Path(folder) / "collections.sqlite3")
+
+            refused = json.loads(server.handle_line(request("index_manager_reconcile", {})))
+            injected = json.loads(server.handle_line(request(
+                "index_manager_reconcile", {"synthetic_attestations": [], "journal_path": "/tmp/other"}
+            )))
+
+            self.assertEqual(refused["result"]["error_code"], "SYNTHETIC_RECOVERY_UNAVAILABLE")
+            self.assertEqual(injected["error_code"], "BRIDGE_ARGUMENTS_INVALID")
+
+            index_root = context.index_root
+            index_root.mkdir()
+            startup = {
+                "journal_path": index_root / "multi-source-recovery.json",
+                "previous_manifest": context.manifest,
+                "attestations": ({"checked": True},), "authorizations": ({"checked": True},),
+                "authorize_source": lambda _entry: True,
+            }
+            server = BridgeServer(context, Path(folder) / "other-collections.sqlite3", startup)
+            with patch("vip_fvs.real_source_service.resume_multi_source_reconciliation") as resume:
+                resume.return_value.operations = [SimpleNamespace(state="COMPLETE")]
+                dispatched = json.loads(server.handle_line(request("index_manager_reconcile", {})))
+
+            self.assertEqual(dispatched["status"], "OK")
+            self.assertEqual(dispatched["result"]["complete_count"], 1)
 
 
 if __name__ == "__main__":

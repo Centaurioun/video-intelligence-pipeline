@@ -43,6 +43,14 @@ jobs:
           python -m pip install 'jsonschema==4.26.0' 'numpy>=2.3,<3' 'pillow>=11.1,<13'
           python -m pip install -r requirements/vip04-mcp.lock
 
+      - name: Install FFmpeg for synthetic protocol tests
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ffmpeg
+          ffmpeg -version
+          ffprobe -version
+          ffmpeg -hide_banner -encoders 2>&1 | grep -Eq '^[[:space:]]*V[^[:space:]]*[[:space:]]+libx264([[:space:]]|$)'
+
       - name: Run deterministic local-only contract and timing tests
         env:
           PYTHONPATH: src:experiments:scripts
@@ -107,22 +115,18 @@ jobs:
           python -m pytest -q \
             tests/vip_fvs/integration/test_multi_source_retrieval.py \
             tests/vip_fvs/integration/test_multi_source_cli.py \
+            tests/vip_fvs/integration/test_multi_source_recovery.py \
+            tests/vip_fvs/integration/test_bridge_discovery.py \
             tests/vip_fvs/unit/test_representation_admission.py \
             tests/vip_fvs/unit/test_trusted_discovery_context.py \
             tests/vip_fvs/unit/test_source_playback_policy.py \
+            tests/vip_fvs/unit/test_collections.py \
+            tests/vip_fvs/unit/test_desktop_workspace.py \
             tests/vip_fvs/unit/test_discovery_service.py \
             tests/vip_fvs/unit/test_mcp_tools.py \
             tests/vip_fvs/unit/test_bridge.py \
             tests/vip_fvs/unit/test_search_intelligence_surfaces.py \
             tests/vip_fvs/unit/test_similarity_cli.py
-
-      - name: Install FFmpeg for synthetic protocol tests
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends ffmpeg
-          ffmpeg -version
-          ffprobe -version
-          ffmpeg -hide_banner -encoders 2>&1 | grep -Eq '^[[:space:]]*V[^[:space:]]*[[:space:]]+libx264([[:space:]]|$)'
 
       - name: Run VIP-04 MCP stdio protocol integration tests
         env:

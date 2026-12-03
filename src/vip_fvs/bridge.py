@@ -4,6 +4,7 @@ from __future__ import annotations
 import json
 import argparse
 import base64
+import os
 import re
 import sys
 from typing import Any, BinaryIO
@@ -18,11 +19,18 @@ from .mcp_tools import (
 PROTOCOL_VERSION = 1
 MAX_LINE_BYTES = 65_536
 _REQUEST_ID = re.compile(r"[A-Za-z0-9_-]{1,64}\Z", re.ASCII)
-_OPERATIONS = {"search", "candidate_detail", "source_playback", "cached_preview", "similarity"}
+_OPERATIONS = {
+    "search", "candidate_detail", "source_playback", "cached_preview", "similarity",
+    "library", "source_identity_playback", "cached_preview_identity", "collection_list", "collection_detail",
+    "collection_create", "collection_rename", "collection_add_candidate",
+    "collection_remove_selection", "index_manager",
+    "index_manager_reconcile",
+}
 _SEARCH_FIELDS = {"query", "top_k", "metadata_filter"}
 _DETAIL_FIELDS = {"candidate_ref"}
 _CACHED_PREVIEW_FIELDS = {"candidate_ref", "preview_kind"}
 _SIMILARITY_FIELDS = {"candidate_ref", "mode", "top_k"}
+_PAGED_FIELDS = {"limit", "offset"}
 
 
 def _unique_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
@@ -37,7 +45,9 @@ def _unique_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
 class BridgeServer:
     """Serialize allowlisted operations through one live discovery context."""
 
-    def __init__(self, context: object) -> None:
+    def __init__(self, context: object, collections_path: str | Path | None = None,
+                 recovery_startup: dict[str, Any] | None = None) -> None:
+        self._context = context
         self._search = build_search_tool(context)
         self._detail = build_candidate_detail_tool(context)
         self._similarity = build_similarity_tool(context)
@@ -49,6 +59,10 @@ class BridgeServer:
         self._cached_preview = lambda candidate_ref, preview_kind: _cached_preview_response(
             resolve_candidate_cached_preview, context, candidate_ref, preview_kind
         )
+        self._workspace = None
+        if collections_path is not None:
+            from .desktop_workspace import DesktopWorkspace
+            self._workspace = DesktopWorkspace(context, collections_path, recovery_startup)
 
     def handle_line(self, line: bytes) -> bytes:
         request_id: str | None = None
@@ -101,8 +115,34 @@ class BridgeServer:
             "source_playback": _DETAIL_FIELDS,
             "cached_preview": _CACHED_PREVIEW_FIELDS,
             "similarity": _SIMILARITY_FIELDS,
+            "library": _PAGED_FIELDS,
+            "source_identity_playback": {"occurrence_id"},
+            "cached_preview_identity": {"occurrence_id", "preview_kind"},
+            "collection_list": _PAGED_FIELDS,
+            "collection_detail": {"collection_id"},
+            "collection_create": {"title"},
+            "collection_rename": {"collection_id", "title"},
+            "collection_add_candidate": {"collection_id", "candidate_ref"},
+            "collection_remove_selection": {"collection_id", "selection_id"},
+            "index_manager": set(),
+            "index_manager_reconcile": set(),
         }[operation]
         if set(arguments) - fields:
+            raise ValueError("BRIDGE_ARGUMENTS_INVALID")
+        required_fields = {
+            "search": {"query"}, "candidate_detail": _DETAIL_FIELDS,
+            "source_playback": _DETAIL_FIELDS, "cached_preview": _CACHED_PREVIEW_FIELDS,
+            "similarity": {"candidate_ref", "mode"},
+            "source_identity_playback": {"occurrence_id"},
+            "cached_preview_identity": {"occurrence_id", "preview_kind"},
+            "collection_detail": {"collection_id"}, "collection_create": {"title"},
+            "collection_rename": {"collection_id", "title"},
+            "collection_add_candidate": {"collection_id", "candidate_ref"},
+            "collection_remove_selection": {"collection_id", "selection_id"},
+            "library": set(), "collection_list": set(), "index_manager": set(),
+            "index_manager_reconcile": set(),
+        }[operation]
+        if not required_fields <= set(arguments):
             raise ValueError("BRIDGE_ARGUMENTS_INVALID")
         if operation == "search":
             if not {"query"} <= set(arguments):
@@ -123,11 +163,45 @@ class BridgeServer:
             if set(arguments) != _CACHED_PREVIEW_FIELDS:
                 raise ValueError("BRIDGE_ARGUMENTS_INVALID")
             return self._cached_preview(arguments["candidate_ref"], arguments["preview_kind"])
+        if operation == "library":
+            return self._desktop(lambda ws: ws.library(**_page_arguments(arguments)))
+        if operation == "source_identity_playback":
+            if set(arguments) != {"occurrence_id"}:
+                raise ValueError("BRIDGE_ARGUMENTS_INVALID")
+            return _identity_playback_response(self._context, arguments["occurrence_id"])
+        if operation == "cached_preview_identity":
+            return _identity_preview_response(self._context, arguments["occurrence_id"], arguments["preview_kind"])
+        if operation == "collection_list":
+            return self._desktop(lambda ws: ws.collections_page(**_page_arguments(arguments)))
+        if operation == "collection_detail":
+            return self._desktop(lambda ws: ws.collection_detail(arguments["collection_id"]))
+        if operation == "collection_create":
+            return self._desktop(lambda ws: {"status": "OK", "collection": ws.collections.create(arguments["title"]).__dict__})
+        if operation == "collection_rename":
+            return self._desktop(lambda ws: {"status": "OK", "collection": ws.collections.rename(arguments["collection_id"], arguments["title"]).__dict__})
+        if operation == "collection_add_candidate":
+            return self._desktop(lambda ws: ws.add_candidate(arguments["collection_id"], arguments["candidate_ref"]))
+        if operation == "collection_remove_selection":
+            return self._desktop(lambda ws: _remove_selection(ws, arguments))
+        if operation == "index_manager":
+            return self._desktop(lambda ws: ws.index_manager())
+        if operation == "index_manager_reconcile":
+            return self._desktop(lambda ws: ws.reconcile_index())
         if set(arguments) - _SIMILARITY_FIELDS or not {"candidate_ref", "mode"} <= set(arguments):
             raise ValueError("BRIDGE_ARGUMENTS_INVALID")
         return self._similarity(
             arguments["candidate_ref"], arguments["mode"], arguments.get("top_k", 5)
         )
+
+    def _desktop(self, operation: Any) -> dict[str, Any]:
+        if self._workspace is None:
+            return {"status": "UNAVAILABLE", "error_code": "DESKTOP_WORKSPACE_UNAVAILABLE"}
+        try:
+            return operation(self._workspace)
+        except ValueError as exc:
+            return {"status": "ERROR", "error_code": str(exc).partition(":")[0]}
+        except Exception:
+            return {"status": "UNAVAILABLE", "error_code": "DESKTOP_WORKSPACE_UNAVAILABLE"}
 
 
     @staticmethod
@@ -193,6 +267,40 @@ def _cached_preview_response(resolver: Any, context: object, candidate_ref: str,
                 "error_code": "CACHED_PREVIEW_UNAVAILABLE"}
 
 
+def _page_arguments(arguments: dict[str, Any]) -> dict[str, int]:
+    limit, offset = arguments.get("limit", 50), arguments.get("offset", 0)
+    if type(limit) is not int or type(offset) is not int:
+        raise ValueError("BRIDGE_ARGUMENTS_INVALID")
+    return {"limit": limit, "offset": offset}
+
+
+def _remove_selection(workspace: object, arguments: dict[str, Any]) -> dict[str, Any]:
+    workspace.collections.remove_selection(arguments["collection_id"], arguments["selection_id"])
+    return {"status": "OK"}
+
+
+def _identity_playback_response(context: object, occurrence_id: str) -> dict[str, Any]:
+    try:
+        from .discovery_service import resolve_source_identity_playback
+        path = resolve_source_identity_playback(context, occurrence_id)
+        return {"status": "OK", "availability": "AVAILABLE", "source_locator": str(path),
+                "playback_identity_continuity": "NOT_ESTABLISHED"}
+    except Exception:
+        return {"status": "UNAVAILABLE", "availability": "UNAVAILABLE", "source_locator": None,
+                "playback_identity_continuity": "NOT_ESTABLISHED", "error_code": "SOURCE_PLAYBACK_UNAVAILABLE"}
+
+
+def _identity_preview_response(context: object, occurrence_id: str, preview_kind: str) -> dict[str, Any]:
+    try:
+        from .discovery_service import resolve_source_identity_cached_preview
+        metadata, artifact = resolve_source_identity_cached_preview(context, occurrence_id, preview_kind)
+        return {"status": "OK", "availability": "AVAILABLE", **metadata,
+                "preview_bytes_base64": base64.b64encode(artifact).decode("ascii"), "error_code": None}
+    except Exception:
+        return {"status": "UNAVAILABLE", "availability": "UNAVAILABLE", "preview_kind": preview_kind,
+                "preview_bytes_base64": None, "error_code": "CACHED_PREVIEW_UNAVAILABLE"}
+
+
 
 def run_stdio(server: BridgeServer, *, stdin: BinaryIO | None = None,
               stdout: BinaryIO | None = None) -> None:
@@ -234,8 +342,11 @@ def _build_server(args: argparse.Namespace) -> BridgeServer:
 
     manifest_path = Path(args.manifest)
     index_root = Path(args.index_root)
+    profile_path = Path(args.model_profile_json) if args.model_profile_json else None
     _validate_cli_input_file_nofollow(manifest_path, "MANIFEST")
     _validate_cli_dir_nofollow(index_root, "INDEX_ROOT")
+    if profile_path is not None:
+        _validate_cli_input_file_nofollow(profile_path, "MODEL_PROFILE")
     source_paths = tuple(Path(path) for path in args.source_manifest_json)
     for path in source_paths:
         _validate_cli_input_file_nofollow(path, "SOURCE_MANIFEST")
@@ -284,7 +395,7 @@ def _build_server(args: argparse.Namespace) -> BridgeServer:
     runtime, _ = _product_runtime(
         argparse.Namespace(
             fake_embedder=True,
-            model_profile_json=None,
+            model_profile_json=profile_path,
             model_root=None,
             model_identity=None,
             model_revision=None,
@@ -309,7 +420,14 @@ def _build_server(args: argparse.Namespace) -> BridgeServer:
         source_playback_egress_manifest_digest=policy_egress_digest,
         preview_cache_root=(Path(args.preview_cache_root) if args.preview_cache_root else None),
     )
-    return BridgeServer(context)
+    collection_path = args.collections_db or str(
+        Path.home() / "Library" / "Application Support" / "VIP" / "collections.sqlite3"
+    )
+    from .desktop_workspace import load_synthetic_recovery_startup
+    recovery_startup = load_synthetic_recovery_startup(
+        context, os.environ.get("VIP_FVS_SYNTHETIC_RECOVERY_CONFIG")
+    )
+    return BridgeServer(context, collection_path, recovery_startup)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -325,6 +443,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--allowed-inventory-root")
     parser.add_argument("--expected-attestation-sha256")
     parser.add_argument("--attribute-verified-occurrences", action="store_true")
+    parser.add_argument("--collections-db", help="trusted local collection database path")
+    parser.add_argument("--model-profile-json", help="trusted local synthetic profile used to bind the index")
     args = parser.parse_args(argv)
     try:
         run_stdio(_build_server(args))

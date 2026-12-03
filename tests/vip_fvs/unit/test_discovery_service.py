@@ -1,4 +1,5 @@
 import unittest
+import hashlib
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -15,7 +16,10 @@ from vip_fvs.discovery_service import (
     _resolve_candidate_reference,
     discover,
     discover_similar,
+    resolve_source_identity_playback,
 )
+from vip_fvs.source_adapter import MultiSourceManifest, SourceManifestEntry, _canonical_manifest_bytes, _manifest_body
+from vip_fvs.source_playback_policy import SourcePlaybackAuthorization
 
 
 def candidate(index, *, revision_id="revision-a", thumbnail_status="PRESENT"):
@@ -66,6 +70,40 @@ def context(*, schema_version=1, **kwargs):
 
 
 class DiscoveryRequestTests(unittest.TestCase):
+    def test_verified_identity_playback_uses_the_shared_live_policy_and_digest_check(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "synthetic.mp4"
+            path.write_bytes(b"synthetic media bytes")
+            digest = hashlib.sha256(path.read_bytes()).hexdigest()
+            entry = SourceManifestEntry(
+                revision_id="revision-a", content_id="content-a", source_path=path,
+                source_sha256=digest, selected_stream_index=0, selection_source="synthetic-test",
+                inventory_digest="a" * 64, policy_decision_ref="synthetic-policy",
+                custody_state="PRESERVED", occurrence_id="occurrence-a",
+            )
+            body = _manifest_body((entry,))
+            manifest = MultiSourceManifest((entry,), hashlib.sha256(_canonical_manifest_bytes(body)).hexdigest())
+            egress = "d" * 64
+            policy = SourcePlaybackAuthorization(
+                policy_decision_id="synthetic_playback_policy", revision_scope=("revision-a",),
+                purpose="SOURCE_PLAYBACK", sensitivity_consent="SYNTHETIC",
+                allowed_artifact_types=("source_media",), provider_model_boundary="LOCAL_ONLY",
+                retention_class="SOURCE_REFERENCE", expires_at="2099-01-01T00:00:00Z",
+                revocation_ref=None, egress_manifest_digest=egress, decision="ALLOW",
+                effective_at_use=True,
+            )
+            trusted = context(
+                manifest=manifest, source_playback_policy_resolver=lambda _: policy,
+                source_playback_egress_manifest_digest=egress,
+            )
+            self.assertEqual(resolve_source_identity_playback(trusted, "occurrence-a"), path.resolve())
+            path.write_bytes(b"replaced synthetic source")
+            with self.assertRaisesRegex(ValueError, "SOURCE_PLAYBACK_UNAVAILABLE"):
+                resolve_source_identity_playback(trusted, "occurrence-a")
+            with self.assertRaisesRegex(ValueError, "SOURCE_PLAYBACK_UNAVAILABLE"):
+                resolve_source_identity_playback(trusted, "unknown-occurrence")
+
     def test_qualified_interval_fields_reach_public_candidate_without_private_identity(self):
         source = candidate(0)
         source.candidate_type = "INTERVAL"

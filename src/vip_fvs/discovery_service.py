@@ -402,6 +402,42 @@ def resolve_candidate_source_playback(
         return _resolve_candidate_source_playback(active, candidate_ref)
 
 
+def resolve_source_identity_playback(context: DiscoveryExecutionContext, occurrence_id: str) -> Path:
+    """Resolve a verified manifest occurrence for library playback without a search ref."""
+    with _active_context(context) as active:
+        if type(occurrence_id) is not str or not occurrence_id:
+            raise ValueError("SOURCE_PLAYBACK_UNAVAILABLE")
+        matches = tuple(
+            entry for entry in active.manifest.entries
+            if entry.occurrence_id == occurrence_id
+            and entry.occurrence_identity_state == "VERIFIED"
+            and entry.custody_state == "PRESERVED"
+        )
+        if len(matches) != 1:
+            raise ValueError("SOURCE_PLAYBACK_UNAVAILABLE")
+        return _resolve_source_entry_playback(active, matches[0])
+
+
+def resolve_source_identity_cached_preview(context: DiscoveryExecutionContext, occurrence_id: str, preview_kind: str):
+    """Resolve a revision-bound cached preview directly from a verified library identity."""
+    with _active_context(context) as active:
+        if active.preview_cache_root is None or type(occurrence_id) is not str or not occurrence_id:
+            raise ValueError("CACHED_PREVIEW_UNAVAILABLE")
+        matches = tuple(entry for entry in active.manifest.entries
+                        if entry.occurrence_id == occurrence_id
+                        and entry.occurrence_identity_state == "VERIFIED")
+        if len(matches) != 1:
+            raise ValueError("CACHED_PREVIEW_UNAVAILABLE")
+        from .preview_catalog import resolve_cached_preview
+        disposition, metadata, artifact = resolve_cached_preview(
+            active.preview_cache_root, source_revision_id=matches[0].revision_id,
+            stream_index=matches[0].selected_stream_index, kind=preview_kind,
+        )
+        if disposition.value != "ADMITTED" or metadata is None or artifact is None:
+            raise ValueError("CACHED_PREVIEW_UNAVAILABLE")
+        return metadata, artifact
+
+
 def _resolve_candidate_source_playback(
     context: DiscoveryExecutionContext, candidate_ref: str
 ) -> Path:
@@ -416,6 +452,10 @@ def _resolve_candidate_source_playback(
                   and item.custody_state == "PRESERVED"), None)
     if entry is None:
         raise ValueError("SOURCE_PLAYBACK_UNAVAILABLE")
+    return _resolve_source_entry_playback(context, entry)
+
+
+def _resolve_source_entry_playback(context: DiscoveryExecutionContext, entry: object) -> Path:
     try:
         from gate0.policy import resolve_policy_use_time
         from .source_playback_policy import (

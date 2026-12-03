@@ -13,7 +13,7 @@ import math
 import re
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Mapping
+from typing import Any, Mapping, Sequence
 
 import gate3.authority as _gate3_authority
 
@@ -89,6 +89,8 @@ def resume_multi_source_reconciliation(
     semantic_space: Any,
     image_embedder: Any,
     authorize_source: Any,
+    synthetic_attestations: Sequence[Mapping[str, Any]] | None = None,
+    synthetic_authorizations: Sequence[Mapping[str, Any]] | None = None,
 ) -> Any:
     """Resume a manifest pair through the existing SQLite-authoritative writer APIs.
 
@@ -101,6 +103,10 @@ def resume_multi_source_reconciliation(
     journal = start_or_resume(
         journal_path, previous_manifest, current_manifest,
         generation_id=spec.generation_id, space_id=spec.space_id,
+        synthetic_attestations=synthetic_attestations,
+        synthetic_authorizations=synthetic_authorizations,
+        authorize_source=authorize_source,
+        preflight_output_root=Path(index_root),
     )
     # Delegate each indexed entry through the same accepted one-entry manifest
     # operation used by C03. It performs writer-tail reconciliation itself.

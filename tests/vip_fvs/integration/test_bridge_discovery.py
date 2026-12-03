@@ -33,6 +33,7 @@ def _start_bridge(root: Path, manifest_path: Path, index_root: Path,
     return subprocess.Popen(
         [sys.executable, "-m", "vip_fvs.bridge", "--manifest", str(manifest_path),
          "--index-root", str(index_root), "--fake-embedder",
+         "--collections-db", str(index_root.parent / "collections.sqlite3"),
          *( ["--source-playback-policy", str(playback_policy_path)] if playback_policy_path else [] ),
          *( ["--preview-cache-root", str(preview_cache_root)] if preview_cache_root else [] )],
         cwd=root, env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
@@ -117,6 +118,27 @@ def test_persistent_process_uses_shared_discovery_and_invalidates_refs_on_restar
     )
     assert filmstrip_rendered["preview_kind"] == "FILMSTRIP"
     process = _start_bridge(root, manifest_path, index_root, policy_path, preview_cache_root)
+    library = _send(process, {
+        "protocol_version": 1, "request_id": "library-1", "operation": "library",
+        "arguments": {"limit": 10},
+    })
+    assert library["status"] == "OK"
+    assert len(library["result"]["sources"]) == 1
+    assert library["result"]["sources"][0]["source_availability"] == "AVAILABLE"
+    assert library["result"]["sources"][0]["index_evidence_state"] == "INDEXED"
+    assert "candidates" not in library["result"]
+    created = _send(process, {
+        "protocol_version": 1, "request_id": "collection-1", "operation": "collection_create",
+        "arguments": {"title": "Synthetic review"},
+    })
+    assert created["status"] == "OK"
+    collection_id = created["result"]["collection"]["collection_id"]
+    reopened_collection = _send(process, {
+        "protocol_version": 1, "request_id": "collection-2", "operation": "collection_detail",
+        "arguments": {"collection_id": collection_id},
+    })
+    assert reopened_collection["result"]["collection"]["title"] == "Synthetic review"
+    assert reopened_collection["result"]["selections"] == []
     search = _send(process, {
         "protocol_version": 1, "request_id": "search-1", "operation": "search",
         "arguments": {"query": "red performance", "top_k": 3},
