@@ -1,0 +1,242 @@
+from __future__ import annotations
+
+from dataclasses import FrozenInstanceError, replace
+
+import numpy as np
+import pytest
+
+from vip_fvs.eg2_runtime import (
+    OrderedVideoFrame,
+    OrderedVideoWindow,
+    ProcessorReceipt,
+    VideoEmbeddingBatch,
+    encode_video_windows_checked,
+    ordered_video_window_fingerprint,
+)
+
+
+def _frame(frame_id: str, pts: int) -> OrderedVideoFrame:
+    return OrderedVideoFrame(frame_id, pts, ("a" if pts % 2 == 0 else "b") * 64, object())
+
+
+def _window(start: int = 0, *, construction_id: str = "construct-1") -> OrderedVideoWindow:
+    return OrderedVideoWindow(
+        source_sha256="c" * 64,
+        stream_index=0,
+        start_pts=start,
+        end_pts_exclusive=start + 20,
+        timebase_num=1,
+        timebase_den=30,
+        construction_id=construction_id,
+        sampling_policy_id="uniform",
+        sampling_policy_version=1,
+        frames=(_frame(f"f{start + 1}", start + 1), _frame(f"f{start + 2}", start + 2)),
+    )
+
+
+def _receipt(window: OrderedVideoWindow, **overrides) -> ProcessorReceipt:
+    frame_ids = tuple(frame.frame_id for frame in window.frames)
+    values = dict(
+        window_fingerprint=ordered_video_window_fingerprint(window),
+        frame_ids=frame_ids,
+        decoded_input_sha256s=tuple(frame.decoded_input_sha256 for frame in window.frames),
+        retained_frame_count=len(frame_ids),
+        output_frame_ids=frame_ids,
+        evidence_scope="preflight",
+        processor_tensor_sha256=None,
+        model_consumed_tensor_sha256=None,
+    )
+    values.update(overrides)
+    return ProcessorReceipt(**values)
+
+
+def _batch(windows, vectors=None, receipts=None):
+    return VideoEmbeddingBatch(
+        vectors=np.asarray(vectors if vectors is not None else [[1.0, 0.0]] * len(windows)),
+        receipts=tuple(receipts if receipts is not None else (_receipt(w) for w in windows)),
+    )
+
+
+def _encode(windows, encoder=None, *, dimension=2, tolerance=1e-6):
+    return encode_video_windows_checked(
+        windows,
+        encoder or (lambda submitted: _batch(submitted)),
+        expected_dimension=dimension,
+        normalization_tolerance=tolerance,
+    )
+
+
+def test_two_windows_return_two_distinct_rows_in_submission_order():
+    windows = (_window(0), _window(30))
+    expected = np.asarray([[1.0, 0.0], [0.0, 1.0]])
+    calls = []
+
+    def encoder(submitted):
+        calls.append(tuple(submitted))
+        return _batch(submitted, expected)
+
+    batch = _encode(windows, encoder)
+
+    assert calls == [windows]
+    np.testing.assert_array_equal(batch.vectors, expected)
+    assert tuple(r.window_fingerprint for r in batch.receipts) == tuple(
+        ordered_video_window_fingerprint(w) for w in windows
+    )
+
+
+def test_window_fingerprint_is_deterministic_and_excludes_payload_objects():
+    window = _window()
+    changed_payloads = replace(
+        window, frames=tuple(replace(frame, payload=object()) for frame in window.frames)
+    )
+    assert ordered_video_window_fingerprint(window) == ordered_video_window_fingerprint(window)
+    assert ordered_video_window_fingerprint(window) == ordered_video_window_fingerprint(changed_payloads)
+
+
+def test_contract_dataclasses_are_frozen():
+    frame = _frame("fixed", 1)
+    with pytest.raises(FrozenInstanceError):
+        frame.pts = 2
+
+
+@pytest.mark.parametrize(
+    "changes",
+    [
+        {"source_sha256": "bad"},
+        {"stream_index": -1},
+        {"start_pts": -1},
+        {"timebase_num": 0},
+        {"timebase_den": 0},
+        {"end_pts_exclusive": 0},
+        {"construction_id": " "},
+        {"sampling_policy_id": ""},
+        {"sampling_policy_version": 0},
+        {"frames": ()},
+        {"frames": (_frame("same", 1), _frame("same", 2))},
+        {"frames": (_frame("bad-digest", 1), replace(_frame("ok", 2), decoded_input_sha256="x" * 64))},
+        {"frames": (_frame("out", 20),)},
+        {"frames": (_frame("later", 2), _frame("earlier", 1))},
+        {"frames": (_frame("first", 1), _frame("duplicate", 1))},
+    ],
+)
+def test_malformed_or_ambiguous_window_is_rejected(changes):
+    with pytest.raises(ValueError):
+        _encode((replace(_window(), **changes),))
+
+
+def test_frame_at_exclusive_end_boundary_is_rejected():
+    window = _window()
+    window = replace(window, frames=(_frame("boundary", window.end_pts_exclusive),))
+    with pytest.raises(ValueError):
+        _encode((window,))
+
+
+def test_start_boundary_is_inclusive_and_empty_submission_is_rejected():
+    window = replace(_window(), frames=(_frame("at-start", 0),))
+    assert _encode((window,)).vectors.shape == (1, 2)
+    with pytest.raises(ValueError):
+        _encode(())
+
+
+def test_duplicate_pts_fail_and_timebase_is_window_scoped():
+    window = _window()
+    duplicate = replace(window, frames=(_frame("a", 4), _frame("b", 4)))
+    other_timebase = replace(_window(30), timebase_den=1000)
+    with pytest.raises(ValueError):
+        _encode((duplicate,))
+    batch = _encode((window, other_timebase))
+    assert len(batch.receipts) == 2
+    assert ordered_video_window_fingerprint(window) != ordered_video_window_fingerprint(other_timebase)
+
+
+@pytest.mark.parametrize(
+    "receipt_changes",
+    [
+        {"retained_frame_count": 1},
+        {"frame_ids": ("wrong", "order")},
+        {"decoded_input_sha256s": ("d" * 64, "e" * 64)},
+        {"window_fingerprint": "f" * 64},
+        {"output_frame_ids": ("wrong", "order")},
+    ],
+)
+def test_receipt_count_identity_order_and_fingerprint_are_bound(receipt_changes):
+    window = _window()
+    receipt = _receipt(window, **receipt_changes)
+    with pytest.raises(ValueError):
+        _encode((window,), lambda submitted: _batch(submitted, receipts=(receipt,)))
+
+
+def test_receipt_multiplicity_must_match_window_multiplicity():
+    windows = (_window(0), _window(30))
+    with pytest.raises(ValueError):
+        _encode(windows, lambda submitted: _batch(submitted, receipts=(_receipt(windows[0]),)))
+
+
+@pytest.mark.parametrize(
+    "vectors,dimension,tolerance",
+    [
+        ([[1.0]], 2, 1e-6),
+        ([[1, 0]], 2, 1e-6),
+        ([[float("nan"), 0.0]], 2, 1e-6),
+        ([[float("inf"), 0.0]], 2, 1e-6),
+        ([[0.0, 0.0]], 2, 1e-6),
+        ([[1.01, 0.0]], 2, 1e-3),
+    ],
+)
+def test_invalid_embedding_rows_are_rejected(vectors, dimension, tolerance):
+    with pytest.raises(ValueError):
+        _encode((_window(),), lambda submitted: _batch(submitted, vectors),
+                dimension=dimension, tolerance=tolerance)
+
+
+@pytest.mark.parametrize(
+    "changes",
+    [
+        {"processor_tensor_sha256": "a" * 64},
+        {"model_consumed_tensor_sha256": "b" * 64},
+    ],
+)
+def test_preflight_receipt_cannot_claim_consumed_tensor_evidence(changes):
+    window = _window()
+    receipt = _receipt(window, **changes)
+    with pytest.raises(ValueError):
+        _encode((window,), lambda submitted: _batch(submitted, receipts=(receipt,)))
+
+
+def test_forward_bound_receipt_requires_explicit_tensor_digests():
+    window = _window()
+    receipt = _receipt(window, evidence_scope="forward_bound")
+    with pytest.raises(ValueError):
+        _encode((window,), lambda submitted: _batch(submitted, receipts=(receipt,)))
+
+    good = _receipt(
+        window,
+        evidence_scope="forward_bound",
+        processor_tensor_sha256="a" * 64,
+        model_consumed_tensor_sha256="b" * 64,
+    )
+    assert _encode((window,), lambda submitted: _batch(submitted, receipts=(good,))).receipts == (good,)
+
+
+def test_forward_bound_tensor_digests_must_be_sha256():
+    window = _window()
+    receipt = _receipt(
+        window,
+        evidence_scope="forward_bound",
+        processor_tensor_sha256="invalid",
+        model_consumed_tensor_sha256="b" * 64,
+    )
+    with pytest.raises(ValueError):
+        _encode((window,), lambda submitted: _batch(submitted, receipts=(receipt,)))
+
+
+def test_only_injected_synthetic_encoder_is_invoked():
+    window = _window()
+    calls = []
+
+    def synthetic_encoder(submitted):
+        calls.append(tuple(submitted))
+        return _batch(submitted)
+
+    _encode((window,), synthetic_encoder)
+    assert calls == [(window,)]

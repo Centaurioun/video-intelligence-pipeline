@@ -1,0 +1,209 @@
+"""Pure ordered-video input and output contracts for injected video encoders.
+
+Payload references are opaque and remain shallowly immutable inside the frozen
+dataclasses; this module never inspects or transforms them.
+"""
+from __future__ import annotations
+
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass
+import hashlib
+import json
+import math
+import re
+from typing import Literal
+
+import numpy as np
+
+
+_SHA256 = re.compile(r"[0-9a-f]{64}\Z")
+
+
+@dataclass(frozen=True)
+class OrderedVideoFrame:
+    frame_id: str
+    pts: int
+    decoded_input_sha256: str
+    payload: object
+
+
+@dataclass(frozen=True)
+class OrderedVideoWindow:
+    source_sha256: str
+    stream_index: int
+    start_pts: int
+    end_pts_exclusive: int
+    timebase_num: int
+    timebase_den: int
+    construction_id: str
+    sampling_policy_id: str
+    sampling_policy_version: int
+    frames: tuple[OrderedVideoFrame, ...]
+
+
+@dataclass(frozen=True)
+class ProcessorReceipt:
+    window_fingerprint: str
+    frame_ids: tuple[str, ...]
+    decoded_input_sha256s: tuple[str, ...]
+    retained_frame_count: int
+    output_frame_ids: tuple[str, ...] | None
+    evidence_scope: Literal["preflight", "forward_bound"]
+    processor_tensor_sha256: str | None
+    model_consumed_tensor_sha256: str | None
+
+
+@dataclass(frozen=True)
+class VideoEmbeddingBatch:
+    vectors: np.ndarray
+    receipts: tuple[ProcessorReceipt, ...]
+
+
+EncodeVideoWindows = Callable[[Sequence[OrderedVideoWindow]], VideoEmbeddingBatch]
+
+
+def ordered_video_window_fingerprint(window: OrderedVideoWindow) -> str:
+    """Hash window identity, provenance and ordered decoded-frame identities."""
+    identity = {
+        "source_sha256": window.source_sha256,
+        "stream_index": window.stream_index,
+        "start_pts": window.start_pts,
+        "end_pts_exclusive": window.end_pts_exclusive,
+        "timebase_num": window.timebase_num,
+        "timebase_den": window.timebase_den,
+        "construction_id": window.construction_id,
+        "sampling_policy_id": window.sampling_policy_id,
+        "sampling_policy_version": window.sampling_policy_version,
+        "frames": [
+            {
+                "frame_id": frame.frame_id,
+                "pts": frame.pts,
+                "decoded_input_sha256": frame.decoded_input_sha256,
+            }
+            for frame in window.frames
+        ],
+    }
+    encoded = json.dumps(identity, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    return hashlib.sha256(encoded).hexdigest()
+
+
+def encode_video_windows_checked(
+    windows: Sequence[OrderedVideoWindow],
+    encoder: EncodeVideoWindows,
+    *,
+    expected_dimension: int,
+    normalization_tolerance: float,
+) -> VideoEmbeddingBatch:
+    """Validate ordered windows and the injected whole-window encoder result."""
+    if not isinstance(windows, Sequence) or isinstance(windows, (str, bytes)) or not windows:
+        raise ValueError("windows must be a nonempty sequence")
+    if type(expected_dimension) is not int or expected_dimension <= 0:
+        raise ValueError("expected_dimension must be a positive integer")
+    if (isinstance(normalization_tolerance, bool)
+            or not isinstance(normalization_tolerance, (int, float))
+            or not math.isfinite(normalization_tolerance)
+            or normalization_tolerance < 0):
+        raise ValueError("normalization_tolerance must be finite and nonnegative")
+    if not callable(encoder):
+        raise ValueError("encoder must be callable")
+
+    submitted = tuple(windows)
+    fingerprints = tuple(_validate_window(window) for window in submitted)
+    batch = encoder(submitted)
+    _validate_batch(batch, submitted, fingerprints, expected_dimension, normalization_tolerance)
+    return batch
+
+
+def _validate_window(window: OrderedVideoWindow) -> str:
+    if not isinstance(window, OrderedVideoWindow):
+        raise ValueError("every item must be an OrderedVideoWindow")
+    if not _is_sha256(window.source_sha256):
+        raise ValueError("source_sha256 must be a lowercase SHA-256 digest")
+    if type(window.stream_index) is not int or window.stream_index < 0:
+        raise ValueError("stream_index must be a nonnegative integer")
+    if type(window.start_pts) is not int or window.start_pts < 0:
+        raise ValueError("start_pts must be a nonnegative integer")
+    if type(window.end_pts_exclusive) is not int or window.end_pts_exclusive <= window.start_pts:
+        raise ValueError("window must have a valid nonempty half-open PTS interval")
+    if (type(window.timebase_num) is not int or window.timebase_num <= 0
+            or type(window.timebase_den) is not int or window.timebase_den <= 0):
+        raise ValueError("timebase must be a positive rational")
+    if not _nonempty_text(window.construction_id) or not _nonempty_text(window.sampling_policy_id):
+        raise ValueError("construction and sampling policy provenance must be nonempty")
+    if type(window.sampling_policy_version) is not int or window.sampling_policy_version <= 0:
+        raise ValueError("sampling_policy_version must be positive")
+    if not isinstance(window.frames, tuple) or not window.frames:
+        raise ValueError("frames must be a nonempty tuple")
+
+    ids: set[str] = set()
+    previous_pts: int | None = None
+    for frame in window.frames:
+        if not isinstance(frame, OrderedVideoFrame):
+            raise ValueError("every frame must be an OrderedVideoFrame")
+        if not _nonempty_text(frame.frame_id) or frame.frame_id in ids:
+            raise ValueError("frame IDs must be nonempty and unique")
+        ids.add(frame.frame_id)
+        if type(frame.pts) is not int or frame.pts < 0:
+            raise ValueError("frame PTS must be a nonnegative integer")
+        if not _is_sha256(frame.decoded_input_sha256):
+            raise ValueError("decoded input identity must be a SHA-256 digest")
+        if not window.start_pts <= frame.pts < window.end_pts_exclusive:
+            raise ValueError("frame PTS must be inside the window half-open interval")
+        if previous_pts is not None and frame.pts <= previous_pts:
+            raise ValueError("frame PTS values must be strictly increasing")
+        previous_pts = frame.pts
+    return ordered_video_window_fingerprint(window)
+
+
+def _validate_batch(
+    batch: VideoEmbeddingBatch,
+    windows: tuple[OrderedVideoWindow, ...],
+    fingerprints: tuple[str, ...],
+    dimension: int,
+    tolerance: float,
+) -> None:
+    if not isinstance(batch, VideoEmbeddingBatch):
+        raise ValueError("encoder must return a VideoEmbeddingBatch")
+    vectors = batch.vectors
+    if not isinstance(vectors, np.ndarray) or vectors.shape != (len(windows), dimension):
+        raise ValueError("embedding matrix must have one expected-width row per window")
+    if not np.issubdtype(vectors.dtype, np.floating):
+        raise ValueError("embedding matrix must have a floating dtype")
+    if not np.isfinite(vectors).all():
+        raise ValueError("embedding matrix values must be finite")
+    norms = np.linalg.norm(vectors.astype(np.float64, copy=False), axis=1)
+    if np.any(norms == 0) or np.any(np.abs(norms - 1.0) > tolerance):
+        raise ValueError("each embedding row must be unit-normalized within tolerance")
+
+    if not isinstance(batch.receipts, tuple) or len(batch.receipts) != len(windows):
+        raise ValueError("there must be exactly one receipt per window")
+    for window, fingerprint, receipt in zip(windows, fingerprints, batch.receipts):
+        if not isinstance(receipt, ProcessorReceipt):
+            raise ValueError("every receipt must be a ProcessorReceipt")
+        frame_ids = tuple(frame.frame_id for frame in window.frames)
+        frame_digests = tuple(frame.decoded_input_sha256 for frame in window.frames)
+        if receipt.window_fingerprint != fingerprint:
+            raise ValueError("receipt fingerprint does not bind the submitted window")
+        if receipt.frame_ids != frame_ids or receipt.decoded_input_sha256s != frame_digests:
+            raise ValueError("receipt frame identities and order must match the submitted window")
+        if type(receipt.retained_frame_count) is not int or receipt.retained_frame_count != len(frame_ids):
+            raise ValueError("receipt retained frame count must match selected frames")
+        if receipt.output_frame_ids is not None and receipt.output_frame_ids != frame_ids:
+            raise ValueError("output frame IDs must preserve the selected order")
+        if receipt.evidence_scope == "preflight":
+            if receipt.processor_tensor_sha256 is not None or receipt.model_consumed_tensor_sha256 is not None:
+                raise ValueError("preflight cannot claim consumed tensor evidence")
+        elif receipt.evidence_scope == "forward_bound":
+            if (not _is_sha256(receipt.processor_tensor_sha256)
+                    or not _is_sha256(receipt.model_consumed_tensor_sha256)):
+                raise ValueError("forward_bound requires explicit tensor digests")
+        else:
+            raise ValueError("unknown evidence scope")
+
+
+def _is_sha256(value: object) -> bool:
+    return isinstance(value, str) and _SHA256.fullmatch(value) is not None
+
+
+def _nonempty_text(value: object) -> bool:
+    return isinstance(value, str) and bool(value.strip())
