@@ -395,6 +395,85 @@ class StageReceiptLedger:
         return dict(self._data)
 
 
+def resolve_checkpoint_tensor_keys(
+    runtime_names: Sequence[str],
+    checkpoint_keys: set[str],
+    *,
+    allowed_prefixes: tuple[str, ...] = ("0.model.", "0.auto_model.", "0."),
+) -> dict[str, str]:
+    """Deterministically resolve runtime parameter names to checkpoint-native safetensors keys.
+
+    Fails closed on empty inputs, missing keys, ambiguous matches, or key collisions.
+    """
+    if not runtime_names:
+        raise ValueError("KEY_RESOLUTION_FAILED:EMPTY_RUNTIME_NAMES")
+
+    mapping: dict[str, str] = {}
+    used_ckpt_keys: dict[str, str] = {}
+    for rn in runtime_names:
+        candidates: list[str] = []
+        if rn in checkpoint_keys:
+            candidates.append(rn)
+        for prefix in allowed_prefixes:
+            if rn.startswith(prefix):
+                stripped = rn[len(prefix) :]
+                if stripped in checkpoint_keys and stripped not in candidates:
+                    candidates.append(stripped)
+        if not candidates:
+            raise ValueError(f"KEY_RESOLUTION_FAILED:MISSING_KEY:{rn}")
+        if len(candidates) > 1:
+            raise ValueError(f"KEY_RESOLUTION_FAILED:AMBIGUOUS_KEY:{rn}->{candidates}")
+        ckpt_key = candidates[0]
+        if ckpt_key in used_ckpt_keys:
+            raise ValueError(
+                f"KEY_RESOLUTION_FAILED:KEY_COLLISION:{ckpt_key}<-({used_ckpt_keys[ckpt_key]},{rn})"
+            )
+        used_ckpt_keys[ckpt_key] = rn
+        mapping[rn] = ckpt_key
+    return mapping
+
+
+def verify_saved_tensor_expectations(
+    *,
+    resolved_mapping: dict[str, str],
+    saved_tensors: dict[str, tuple[np.ndarray, str]],
+    expectations: dict[str, dict[str, Any]],
+) -> dict[str, Any]:
+    """Verify saved tensor dtype, shape, and SHA-256 against training-receipt expectations."""
+    failures: list[str] = []
+    per_tensor: dict[str, dict[str, Any]] = {}
+    for rn, exp in sorted(expectations.items()):
+        ckpt_key = resolved_mapping.get(rn)
+        if ckpt_key is None or ckpt_key not in saved_tensors:
+            failures.append(f"KEY_RESOLUTION_FAILED:UNRESOLVED:{rn}")
+            continue
+        arr, actual_dtype = saved_tensors[ckpt_key]
+        actual_shape = list(arr.shape)
+        actual_sha = hashlib.sha256(
+            np.asarray(arr, dtype=np.float64).tobytes()
+        ).hexdigest()
+        if actual_dtype != exp["dtype"]:
+            failures.append(f"TENSOR_INTEGRITY_MISMATCH:DTYPE:{rn}:{actual_dtype}!={exp['dtype']}")
+        if actual_shape != list(exp["shape"]):
+            failures.append(f"TENSOR_INTEGRITY_MISMATCH:SHAPE:{rn}:{actual_shape}!={exp['shape']}")
+        if actual_sha != exp["sha256"]:
+            failures.append(f"TENSOR_INTEGRITY_MISMATCH:SHA256:{rn}")
+        per_tensor[rn] = {
+            "checkpoint_key": ckpt_key,
+            "dtype": actual_dtype,
+            "shape": actual_shape,
+            "sha256": actual_sha,
+            "matched": actual_dtype == exp["dtype"]
+            and actual_shape == list(exp["shape"])
+            and actual_sha == exp["sha256"],
+        }
+    return {
+        "passed": len(failures) == 0,
+        "failures": failures,
+        "per_tensor": per_tensor,
+    }
+
+
 def build_reload_verification_script(
     *,
     ckpt_dir: Path,
@@ -412,7 +491,7 @@ def build_reload_verification_script(
         "from PIL import Image",
         "from safetensors import safe_open",
         "from sentence_transformers import SentenceTransformer",
-        "from eg2_research.ft0_local_runner import generate_synthetic_ft0_triplet_fixture",
+        "from eg2_research.ft0_local_runner import generate_synthetic_ft0_triplet_fixture, resolve_checkpoint_tensor_keys",
         "",
         f"ckpt_path = {str(ckpt_dir)!r}",
         f"names = {names_list!r}",
@@ -420,12 +499,11 @@ def build_reload_verification_script(
         "raw_dtypes = {}",
         "with safe_open(ckpt_path + '/model.safetensors', framework='pt', device='cpu') as f:",
         "    keys = set(f.keys())",
-        "    for n in names:",
-        "        st_key = n[2:] if n.startswith('0.') else n",
-        "        if st_key in keys:",
-        "            t = f.get_tensor(st_key)",
-        "            raw_dtypes[n] = str(t.dtype)",
-        "            raw_hashes[n] = hashlib.sha256(t.detach().cpu().to(torch.float64).numpy().tobytes()).hexdigest()",
+        "    mapping = resolve_checkpoint_tensor_keys(names, keys)",
+        "    for n, st_key in mapping.items():",
+        "        t = f.get_tensor(st_key)",
+        "        raw_dtypes[n] = str(t.dtype)",
+        "        raw_hashes[n] = hashlib.sha256(t.detach().cpu().to(torch.float64).numpy().tobytes()).hexdigest()",
         "",
         f"m = SentenceTransformer(ckpt_path, device={device!r}, local_files_only=True)",
         "named = dict(m.named_parameters())",
@@ -434,7 +512,7 @@ def build_reload_verification_script(
         f"f = generate_synthetic_ft0_triplet_fixture(seed={seed})",
         f"with torch.no_grad(), torch.amp.autocast(device_type={device!r}, dtype=torch.bfloat16):",
         "    e = m.encode([Image.fromarray(f.positive_rgb)], convert_to_numpy=True)",
-        "print(json.dumps({'raw_hashes': raw_hashes, 'raw_dtypes': raw_dtypes, 't_hashes': t_hashes, 't_dtypes': t_dtypes, 'emb': e[0].tolist()}))",
+        "print(json.dumps({'mapping': mapping, 'raw_hashes': raw_hashes, 'raw_dtypes': raw_dtypes, 't_hashes': t_hashes, 't_dtypes': t_dtypes, 'emb': e[0].tolist()}))",
     ]
     return "\n".join(lines) + "\n"
 
@@ -793,6 +871,134 @@ def run_local_ft0_experiment(
         raise
 
 
+def verify_saved_checkpoint_post_hoc(
+    *,
+    baseline_dir: Path,
+    ckpt_dir: Path,
+    training_receipt_path: Path,
+    output_path: Path,
+    seed: int = 20261204,
+) -> dict[str, Any]:
+    """Read-only offline post-hoc verification of an existing FT0 checkpoint (zero retraining)."""
+    import torch
+    from PIL import Image
+    from safetensors import safe_open
+    from sentence_transformers import SentenceTransformer
+
+    if not torch.backends.mps.is_available():
+        raise RuntimeError("STOP_MPS_UNAVAILABLE_NO_CPU_FALLBACK")
+
+    b_dir = Path(baseline_dir)
+    c_dir = Path(ckpt_dir)
+    tr_receipt = json.loads(Path(training_receipt_path).read_text(encoding="utf-8"))
+    t_meta = tr_receipt["stages"]["model_load_and_selection"]["trainable_meta"]
+    t_updates = tr_receipt["stages"]["training_step"]["trainable_updates"]
+    trainable_names = sorted(t_meta.keys())
+
+    # 1. Raw checkpoint integrity (read-only safetensors)
+    with safe_open(b_dir / "model.safetensors", framework="pt", device="cpu") as fb, \
+         safe_open(c_dir / "model.safetensors", framework="pt", device="cpu") as fc:
+        b_keys = set(fb.keys())
+        c_keys = set(fc.keys())
+        if b_keys != c_keys:
+            raise RuntimeError("KEY_RESOLUTION_FAILED:CHECKPOINT_KEYSET_MISMATCH")
+        mapping = resolve_checkpoint_tensor_keys(trainable_names, c_keys)
+        saved_tensors = {}
+        expectations = {}
+        for rn, ckpt_key in mapping.items():
+            tc = fc.get_tensor(ckpt_key)
+            saved_tensors[ckpt_key] = (tc.detach().cpu().to(torch.float32).numpy(), str(tc.dtype))
+            expectations[rn] = {
+                "shape": t_meta[rn]["shape"],
+                "dtype": t_meta[rn]["dtype"],
+                "sha256": t_updates[rn]["post_sha256"],
+            }
+        raw_check = verify_saved_tensor_expectations(
+            resolved_mapping=mapping,
+            saved_tensors=saved_tensors,
+            expectations=expectations,
+        )
+        matched_ckpt_keys = set(mapping.values())
+        unselected_changed = 0
+        for k in b_keys:
+            if k in matched_ckpt_keys:
+                continue
+            if not torch.equal(fb.get_tensor(k), fc.get_tensor(k)):
+                unselected_changed += 1
+
+    baseline_sha_ok = (
+        _sha256_file(b_dir / "model.safetensors")
+        == LOCAL_EG2_SNAPSHOT_FINGERPRINTS["model.safetensors"]["sha256"]
+    )
+    ckpt_sha_ok = (
+        _sha256_file(c_dir / "model.safetensors")
+        == tr_receipt["stages"]["checkpoint_save"]["checkpoint_weights_sha256"]
+    )
+
+    # 2. Runtime reload integrity on LOCAL_MPS (read-only)
+    m_base = SentenceTransformer(str(b_dir), device="mps", local_files_only=True, model_kwargs={"torch_dtype": torch.bfloat16})
+    base_named = dict(m_base.named_parameters())
+    base_params = {n: base_named[n].detach().cpu().to(torch.float64).numpy().copy() for n in trainable_names}
+    fixture = generate_synthetic_ft0_triplet_fixture(seed=seed)
+    pos_img = Image.fromarray(fixture.positive_rgb)
+    with torch.no_grad(), torch.amp.autocast(device_type="mps", dtype=torch.bfloat16):
+        base_emb = m_base.encode([pos_img], convert_to_numpy=True)
+    del m_base
+
+    m_ckpt = SentenceTransformer(str(c_dir), device="mps", local_files_only=True)
+    ckpt_named = dict(m_ckpt.named_parameters())
+    runtime_diffs: dict[str, dict[str, Any]] = {}
+    runtime_nonzero_all = True
+    for n in trainable_names:
+        rt_arr = ckpt_named[n].detach().cpu().to(torch.float64).numpy()
+        l2_vs_base = float(np.linalg.norm(rt_arr - base_params[n]))
+        if l2_vs_base <= 0.0:
+            runtime_nonzero_all = False
+        runtime_diffs[n] = {"runtime_dtype": str(ckpt_named[n].dtype), "l2_diff_vs_baseline": l2_vs_base}
+    with torch.no_grad(), torch.amp.autocast(device_type="mps", dtype=torch.bfloat16):
+        ckpt_emb = m_ckpt.encode([pos_img], convert_to_numpy=True)
+    del m_ckpt
+
+    emb_l2_vs_baseline = float(np.linalg.norm(ckpt_emb - base_emb))
+    ckpt_cfg = json.loads((c_dir / "config.json").read_text(encoding="utf-8"))
+    ckpt_proc = json.loads((c_dir / "processor_config.json").read_text(encoding="utf-8"))
+    modalities_preserved = all(
+        k in ckpt_cfg for k in ("vision_config", "text_config", "audio_config")
+    ) and ckpt_proc.get("processor_class") == "EmbeddingGemma2Processor"
+
+    passed = (
+        raw_check["passed"]
+        and unselected_changed == 0
+        and baseline_sha_ok
+        and ckpt_sha_ok
+        and runtime_nonzero_all
+        and bool(np.isfinite(ckpt_emb).all())
+        and emb_l2_vs_baseline > 0.0
+        and modalities_preserved
+    )
+    report = {
+        "status": "POST_HOC_VERIFICATION_PASS" if passed else "POST_HOC_VERIFICATION_FAIL",
+        "raw_checkpoint_integrity": {
+            **raw_check,
+            "unselected_changed_count": unselected_changed,
+            "baseline_weights_sha256_unchanged": baseline_sha_ok,
+            "checkpoint_weights_sha256_matched": ckpt_sha_ok,
+        },
+        "runtime_reload_integrity": {
+            "device": "mps",
+            "runtime_nonzero_vs_baseline": runtime_nonzero_all,
+            "per_tensor": runtime_diffs,
+            "reloaded_emb_finite": bool(np.isfinite(ckpt_emb).all()),
+            "reloaded_vs_baseline_emb_l2_delta": emb_l2_vs_baseline,
+            "modalities_preserved": modalities_preserved,
+            "pre_release_post_emb_vector_status": "NOT_PERSISTED_IN_TRAINING_JSON_ATOL_PASSED_IN_RUN",
+        },
+    }
+    Path(output_path).parent.mkdir(parents=True, exist_ok=True)
+    Path(output_path).write_text(json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    return report
+
+
 __all__ = [
     "LOCAL_EG2_SNAPSHOT_FINGERPRINTS",
     "ParameterSelectionPlan",
@@ -800,10 +1006,13 @@ __all__ = [
     "SyntheticFT0TripletFixture",
     "build_reload_verification_script",
     "generate_synthetic_ft0_triplet_fixture",
+    "resolve_checkpoint_tensor_keys",
     "run_local_ft0_experiment",
     "run_synthetic_harness_smoke",
     "select_trainable_vision_and_frozen_controls",
     "verify_mnrl_batch_nondegenerate",
     "verify_parameter_update_precision",
     "verify_reload_integrity",
+    "verify_saved_checkpoint_post_hoc",
+    "verify_saved_tensor_expectations",
 ]

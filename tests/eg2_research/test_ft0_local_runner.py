@@ -12,12 +12,14 @@ from eg2_research.ft0_local_runner import (
     StageReceiptLedger,
     build_reload_verification_script,
     generate_synthetic_ft0_triplet_fixture,
+    resolve_checkpoint_tensor_keys,
     run_local_ft0_experiment,
     run_synthetic_harness_smoke,
     select_trainable_vision_and_frozen_controls,
     verify_mnrl_batch_nondegenerate,
     verify_parameter_update_precision,
     verify_reload_integrity,
+    verify_saved_tensor_expectations,
 )
 from eg2_research.ft0_package import FT0AuthorizationPacket, FT0Config
 
@@ -214,6 +216,95 @@ class TestFT0LocalRunner(unittest.TestCase):
         self.assertTrue(
             any(f.startswith("RAW_CHECKPOINT_PARAM_MISMATCH") for f in raw_mismatch["failures"])
         )
+
+    def test_resolve_checkpoint_tensor_keys_exact_and_wrapper_prefixes(self) -> None:
+        ckpt_keys = {
+            "embed_vision.embedding_projection.weight",
+            "vision_tower.encoder.layers.15.mlp.down_proj.linear.weight",
+        }
+        mapping_prefixed = resolve_checkpoint_tensor_keys(
+            [
+                "0.model.embed_vision.embedding_projection.weight",
+                "0.model.vision_tower.encoder.layers.15.mlp.down_proj.linear.weight",
+            ],
+            ckpt_keys,
+        )
+        self.assertEqual(
+            mapping_prefixed,
+            {
+                "0.model.embed_vision.embedding_projection.weight": "embed_vision.embedding_projection.weight",
+                "0.model.vision_tower.encoder.layers.15.mlp.down_proj.linear.weight": "vision_tower.encoder.layers.15.mlp.down_proj.linear.weight",
+            },
+        )
+        mapping_native = resolve_checkpoint_tensor_keys(
+            ["embed_vision.embedding_projection.weight"], ckpt_keys
+        )
+        self.assertEqual(
+            mapping_native,
+            {"embed_vision.embedding_projection.weight": "embed_vision.embedding_projection.weight"},
+        )
+
+    def test_resolve_checkpoint_tensor_keys_fails_closed_on_empty_missing_ambiguous_collision(self) -> None:
+        with self.assertRaisesRegex(ValueError, "KEY_RESOLUTION_FAILED:EMPTY_RUNTIME_NAMES"):
+            resolve_checkpoint_tensor_keys([], {"a.weight"})
+
+        with self.assertRaisesRegex(ValueError, "KEY_RESOLUTION_FAILED:MISSING_KEY"):
+            resolve_checkpoint_tensor_keys(["0.model.missing.weight"], {"other.weight"})
+
+        # Arbitrary unknown prefix must NOT be stripped
+        with self.assertRaisesRegex(ValueError, "KEY_RESOLUTION_FAILED:MISSING_KEY"):
+            resolve_checkpoint_tensor_keys(["custom_prefix.a.weight"], {"a.weight"})
+
+        # Ambiguous: both exact and stripped exist
+        with self.assertRaisesRegex(ValueError, "KEY_RESOLUTION_FAILED:AMBIGUOUS_KEY"):
+            resolve_checkpoint_tensor_keys(
+                ["0.model.a.weight"], {"0.model.a.weight", "a.weight"}
+            )
+
+        # Collision: two runtime names map to same checkpoint key
+        with self.assertRaisesRegex(ValueError, "KEY_RESOLUTION_FAILED:KEY_COLLISION"):
+            resolve_checkpoint_tensor_keys(
+                ["0.model.a.weight", "a.weight"], {"a.weight"}
+            )
+
+    def test_verify_saved_tensor_expectations_distinguishes_key_vs_integrity_errors(self) -> None:
+        import hashlib
+
+        arr = np.ones((2, 2), dtype=np.float32)
+        sha = hashlib.sha256(arr.astype(np.float64).tobytes()).hexdigest()
+        expectations = {
+            "0.model.w": {"shape": [2, 2], "dtype": "torch.float32", "sha256": sha}
+        }
+        ok = verify_saved_tensor_expectations(
+            resolved_mapping={"0.model.w": "w"},
+            saved_tensors={"w": (arr, "torch.float32")},
+            expectations=expectations,
+        )
+        self.assertTrue(ok["passed"])
+
+        bad_dtype = verify_saved_tensor_expectations(
+            resolved_mapping={"0.model.w": "w"},
+            saved_tensors={"w": (arr, "torch.bfloat16")},
+            expectations=expectations,
+        )
+        self.assertFalse(bad_dtype["passed"])
+        self.assertTrue(any(f.startswith("TENSOR_INTEGRITY_MISMATCH:DTYPE") for f in bad_dtype["failures"]))
+
+        bad_shape = verify_saved_tensor_expectations(
+            resolved_mapping={"0.model.w": "w"},
+            saved_tensors={"w": (np.ones((4,), dtype=np.float32), "torch.float32")},
+            expectations=expectations,
+        )
+        self.assertFalse(bad_shape["passed"])
+        self.assertTrue(any(f.startswith("TENSOR_INTEGRITY_MISMATCH:SHAPE") for f in bad_shape["failures"]))
+
+        bad_sha = verify_saved_tensor_expectations(
+            resolved_mapping={"0.model.w": "w"},
+            saved_tensors={"w": (np.zeros((2, 2), dtype=np.float32), "torch.float32")},
+            expectations=expectations,
+        )
+        self.assertFalse(bad_sha["passed"])
+        self.assertTrue(any(f.startswith("TENSOR_INTEGRITY_MISMATCH:SHA256") for f in bad_sha["failures"]))
 
 
 if __name__ == "__main__":
