@@ -257,6 +257,7 @@ def _startup_config_fingerprint(context: object, collections_path: str | None,
     index_root = getattr(context, "index_root", None)
     manifest = getattr(context, "manifest", None)
     preview_cache_root = getattr(context, "preview_cache_root", None)
+    runtime = getattr(context, "runtime", None)
     source_manifest_paths = getattr(context, "source_manifest_paths", ())
     allowed_inventory_root = getattr(context, "allowed_inventory_root", None)
     recovery_manifest = (getattr(recovery_startup.get("previous_manifest"), "manifest_digest", None)
@@ -285,6 +286,8 @@ def _startup_config_fingerprint(context: object, collections_path: str | None,
                                   if recovery_startup is not None else None),
         "recovery_previous_manifest_digest": recovery_manifest,
         "runtime_type": f"{type(getattr(context, 'runtime', None)).__module__}.{type(getattr(context, 'runtime', None)).__qualname__}",
+        "runtime_identity": getattr(runtime, "runtime_identity", None),
+        "runtime_fake": getattr(runtime, "fake", None),
         "engine_type": f"{type(getattr(context, 'engine', None)).__module__}.{type(getattr(context, 'engine', None)).__qualname__}",
     }
     encoded = json.dumps(payload, sort_keys=True, separators=(",", ":"),

@@ -10,6 +10,7 @@ from vip_fvs.bridge import (
     BridgeServer,
     MAX_LINE_BYTES,
     _build_server,
+    _startup_config_fingerprint,
     _validate_product_collection_store,
     run_stdio,
 )
@@ -273,6 +274,28 @@ class BridgeProtocolTests(unittest.TestCase):
             first.close()
             second.close()
             changed_store.close()
+
+    def test_startup_fingerprint_binds_checked_runtime_identity_and_fake_mode(self):
+        with TemporaryDirectory() as folder:
+            root = Path(folder)
+            common = dict(
+                manifest=SimpleNamespace(manifest_digest="a" * 64),
+                index_root=root / "index", semantic_space={"space": "synthetic"},
+                engine=SimpleNamespace(), preview_cache_root=None,
+            )
+            real_a = SimpleNamespace(**common, runtime=SimpleNamespace(
+                runtime_identity="runtime-a", fake=False
+            ))
+            real_b = SimpleNamespace(**common, runtime=SimpleNamespace(
+                runtime_identity="runtime-b", fake=False
+            ))
+            fake_a = SimpleNamespace(**common, runtime=SimpleNamespace(
+                runtime_identity="runtime-a", fake=True
+            ))
+            fingerprint = lambda context: _startup_config_fingerprint(context, None, None)
+
+            self.assertNotEqual(fingerprint(real_a), fingerprint(real_b))
+            self.assertNotEqual(fingerprint(real_a), fingerprint(fake_a))
 
     def test_reconcile_operation_uses_startup_authority_and_rejects_request_auth(self):
         with TemporaryDirectory() as folder:
