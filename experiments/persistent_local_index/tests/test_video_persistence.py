@@ -646,18 +646,67 @@ def test_readonly_admission_rejects_untrusted_digest_without_mutation(tmp_path: 
     assert verify_admitted_video_revision(paths, trust)["decision"] == "ADMITTED"
     entries_after = sorted((p.name, p.stat().st_size, p.stat().st_mtime_ns, p.read_bytes() if p.is_file() else None) for p in paths.root.iterdir())
     assert entries_after == entries_before
+    import uuid
+    with pytest.raises(ValueError, match="PATH_IDENTITY"):
+        verify_admitted_video_revision(paths, AdmissionTrustExpectation(identity.video_generation_id, str(uuid.uuid4()), expected_digest))
+    original_seal_bytes = paths.seal_receipt.read_bytes()
+    original_admission_bytes = paths.admission_receipt.read_bytes()
+    original_database_bytes = paths.database.read_bytes()
+    original_vector_bytes = paths.vectors.read_bytes()
     paths.admission_receipt.write_bytes(b"conflicting-receipt")
     with pytest.raises(ValueError, match="CONFLICT"):
         publish_video_admission(paths, seal, AdmissionDecision("ADMITTED", "synthetic-trust-anchor"), trust)
     assert paths.admission_receipt.read_bytes() == b"conflicting-receipt"
-    seal = __import__("json").loads(paths.seal_receipt.read_bytes())
-    seal["policy_id"] = "f" * 64
-    paths.seal_receipt.write_bytes(__import__("persistent_local_index.video_persistence", fromlist=["canonical_json_bytes"]).canonical_json_bytes(seal))
-    admission["seal_receipt_sha256"] = __import__("hashlib").sha256(b"VIP07:VIDEO-SEAL-RECEIPT:v1\0" + __import__("persistent_local_index.video_persistence", fromlist=["canonical_json_bytes"]).canonical_json_bytes(seal)).hexdigest()
-    admission_bytes = __import__("persistent_local_index.video_persistence", fromlist=["canonical_json_bytes"]).canonical_json_bytes(admission)
-    paths.admission_receipt.write_bytes(admission_bytes)
-    forged_trust = AdmissionTrustExpectation(identity.video_generation_id, identity.video_revision_id, __import__("hashlib").sha256(b"VIP07:VIDEO-ADMISSION-RECEIPT:v1\0" + admission_bytes).hexdigest())
+    from persistent_local_index.video_persistence import _admission_receipt_sha256, _domain_sha, _logical_records_sha256, canonical_json_bytes
+    def forge_admission(seal_value, admission_value):
+        paths.seal_receipt.write_bytes(canonical_json_bytes(seal_value))
+        admission_value["seal_receipt_sha256"] = _domain_sha(b"VIP07:VIDEO-SEAL-RECEIPT:v1\0", canonical_json_bytes(seal_value))
+        admission_value["logical_records_sha256"] = seal_value["logical_records_sha256"]
+        admission_bytes = canonical_json_bytes(admission_value)
+        paths.admission_receipt.write_bytes(admission_bytes)
+        return AdmissionTrustExpectation(identity.video_generation_id, identity.video_revision_id, _admission_receipt_sha256(admission_value))
+
+    seal = __import__("json").loads(original_seal_bytes)
+    admission = __import__("json").loads(original_admission_bytes)
+    wrong_policy = dict(seal, policy_id="f" * 64)
+    forged_trust = forge_admission(wrong_policy, dict(admission))
     with pytest.raises(ValueError, match="SEAL_IDENTITY"):
+        verify_admitted_video_revision(paths, forged_trust)
+    wrong_mode = dict(seal, qualification_mode="REAL_EG2")
+    forged_trust = forge_admission(wrong_mode, dict(admission))
+    with pytest.raises(ValueError, match="SEAL_RECEIPT_INVALID"):
+        verify_admitted_video_revision(paths, forged_trust)
+
+    paths.seal_receipt.write_bytes(original_seal_bytes)
+    paths.admission_receipt.write_bytes(original_admission_bytes)
+    db = sqlite3.connect(paths.database)
+    try:
+        db.execute("UPDATE video_expected_windows SET start_pts=1 WHERE expected_ordinal=0")
+        db.commit()
+        db.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+        db.execute("PRAGMA journal_mode=DELETE")
+    finally:
+        db.close()
+    seal = __import__("json").loads(original_seal_bytes)
+    admission = __import__("json").loads(original_admission_bytes)
+    db = sqlite3.connect(f"file:{paths.database}?mode=ro", uri=True)
+    db.row_factory = sqlite3.Row
+    try:
+        seal["logical_records_sha256"] = _logical_records_sha256(db)
+    finally:
+        db.close()
+    seal["sqlite_file_sha256"] = __import__("hashlib").sha256(paths.database.read_bytes()).hexdigest()
+    forged_trust = forge_admission(seal, admission)
+    with pytest.raises(ValueError, match="TEMPORAL_BINDING"):
+        verify_admitted_video_revision(paths, forged_trust)
+
+    paths.database.write_bytes(original_database_bytes)
+    paths.vectors.write_bytes(original_vector_bytes + b"x")
+    seal = __import__("json").loads(original_seal_bytes)
+    seal["vector_file_sha256"] = __import__("hashlib").sha256(paths.vectors.read_bytes()).hexdigest()
+    admission = __import__("json").loads(original_admission_bytes)
+    forged_trust = forge_admission(seal, admission)
+    with pytest.raises(ValueError, match="SEALED_VECTOR_LENGTH"):
         verify_admitted_video_revision(paths, forged_trust)
 
 
