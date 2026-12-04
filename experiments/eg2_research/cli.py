@@ -591,6 +591,14 @@ def _cmd_verify_m2_fixtures(args: argparse.Namespace) -> int:
     return 0 if receipt.valid and receipt.deterministic_digest_match else 1
 
 
+def _cmd_ft0_local_harness_smoke(args: argparse.Namespace) -> int:
+    from eg2_research.ft0_local_runner import run_synthetic_harness_smoke
+
+    receipt = run_synthetic_harness_smoke(Path(args.output_dir), seed=int(args.seed))
+    print(json.dumps(receipt, indent=2, sort_keys=True, ensure_ascii=False))
+    return 0 if receipt["status"] == "SYNTHETIC_HARNESS_PASS" else 1
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="python3 -m eg2_research.cli",
@@ -622,6 +630,14 @@ def build_parser() -> argparse.ArgumentParser:
     p_m2.add_argument("--output-dir", required=True, help="Directory for verification receipt.")
     p_m2.add_argument("--seed", type=int, default=20261204, help="Deterministic fixture seed.")
     p_m2.set_defaults(func=_cmd_verify_m2_fixtures)
+
+    p_smoke = sub.add_parser(
+        "ft0-local-harness-smoke",
+        help="Run offline synthetic FT0 local harness smoke (zero real weights).",
+    )
+    p_smoke.add_argument("--output-dir", required=True, help="Directory for synthetic smoke receipt.")
+    p_smoke.add_argument("--seed", type=int, default=20261204, help="Deterministic fixture seed.")
+    p_smoke.set_defaults(func=_cmd_ft0_local_harness_smoke)
 
     return parser
 

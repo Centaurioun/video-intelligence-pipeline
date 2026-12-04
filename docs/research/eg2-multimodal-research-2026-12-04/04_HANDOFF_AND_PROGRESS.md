@@ -37,12 +37,15 @@ All M0 docs (`docs/research/eg2-multimodal-research-2026-12-04/`), M1/M2-prep co
 
 - **R3.1 Reconciliation (`05_R3_1_RECONCILIATION_AND_FT0_READINESS.md`):** Reconciled `R3.1-finetuning-decision-package.md` (`b395cc30850cba502427d9ab6904456218137579123b3192bc38e02e43411828`) and `R3.1-FT0-authorization-checklist.md` (`6f6c3a57a0bc036ead8af475cd56802b87c0532b1ea34264a93e079aec546a5f`) as text exports (original-byte identity not claimed).
 - **Offline Verification (`MEASURED`):**
-  - `PYTHONPATH=src:experiments python3 -m unittest discover -s tests/eg2_research -p 'test_*.py'`: **58/58 PASS** (`0.824s`).
+  - `PYTHONPATH=src:experiments python3 -m unittest discover -s tests/eg2_research -p 'test_*.py'`: **65/65 PASS** (`0.809s`, including `test_ft0_local_runner.py`).
+  - `PYTHONPATH=.:src:experiments <vip-eg2-spike-repo>/.venv/bin/pytest tests/retrieval_quality tests/gate3 -q`: **120/120 PASS** (`0.20s`).
   - `python3 scripts/verify-gate1.py --schemas`: **PASS**.
+  - `eg2_research.cli ft0-local-harness-smoke`: **PASS** (`status="SYNTHETIC_HARNESS_PASS"`, `fixture_digest="a494bc09842ab46b91398d3e5f2c42808ac377a2e18274ef7947a5f57bf068e4"`, `real_model_executed=false`).
   - `eg2_research.cli verify-m2-fixtures`: **PASS** (`valid=true`, `deterministic_digest_match=true`).
   - `eg2_research.cli ft0-dry-run`: **PASS** (fail-closed `status="BLOCKED"`, `authorized=false`, `real_model_executed=false`, `r3_1_reconciliation_status="SUBSTANTIVE_TEXT_EXPORT_RECONCILED"`).
   - `eg2_research.cli evaluate-arms`: **PASS**.
   - Independent R3.1 read-only review: **PASS** (all 5 checks verified, zero `/Users/` paths or secrets).
+  - Decision-ready FT0 execution grant proposal: `docs/research/eg2-multimodal-research-2026-12-04/06_FT0_LOCAL_EXECUTION_GRANT_PROPOSAL.md`.
 
 ---
 
