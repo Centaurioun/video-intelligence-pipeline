@@ -251,6 +251,97 @@ def test_append_video_window_snapshots_valid_float32_and_commits_one_prefix(tmp_
         assert conn.execute("SELECT status,vector_row_id FROM video_execution_outcomes WHERE subject_kind='WINDOW'").fetchone() == ("COMMITTED", 0)
 
 
+@pytest.mark.parametrize("commit_first", [True, False], ids=["committed-then-raises", "raises-before-commit"])
+def test_append_video_window_reestablishes_authority_after_commit_exception(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, commit_first: bool,
+):
+    import persistent_local_index.video_persistence as persistence
+    from vip_fvs.eg2_runtime import OrderedVideoFrame, OrderedVideoWindow, ProcessorReceipt
+
+    spec = persistence.VideoBuildSpec.synthetic_fixture()
+    identity = persistence.build_video_identity(spec)
+    paths = persistence.video_revision_paths(tmp_path, identity.video_generation_id, identity.video_revision_id)
+    window = OrderedVideoWindow(
+        source_sha256="a" * 64, stream_index=0, start_pts=0, end_pts_exclusive=2,
+        timebase_num=1, timebase_den=30, construction_id="synthetic-window-v1",
+        sampling_policy_id="synthetic-sampling-v1", sampling_policy_version=1,
+        frames=(OrderedVideoFrame("frame-0", 0, "b" * 64, None),),
+    )
+    receipt = ProcessorReceipt(
+        window_fingerprint=spec.expected_coverage[0]["window_fingerprint"],
+        frame_ids=("frame-0",), decoded_input_sha256s=("b" * 64,), retained_frame_count=1,
+        output_frame_ids=None, evidence_scope="preflight", processor_tensor_sha256=None,
+        model_consumed_tensor_sha256=None,
+    )
+    original_connect = sqlite3.connect
+    should_raise = False
+    read_only_probes = []
+
+    class CommitExceptionConnection(sqlite3.Connection):
+        def execute(self, sql, parameters=(), /):
+            nonlocal should_raise
+            if sql == "COMMIT" and should_raise:
+                should_raise = False
+                if commit_first:
+                    super().execute(sql, parameters)
+                raise sqlite3.OperationalError("injected uncertain COMMIT outcome")
+            return super().execute(sql, parameters)
+
+    with persistence.open_video_revision(paths, identity, create=True) as store:
+        store.connection.close()
+
+        def connect(database, *args, **kwargs):
+            if str(database).startswith("file:") and "mode=ro" in str(database):
+                probe = original_connect(database, *args, **kwargs)
+                read_only_probes.append(probe)
+                return probe
+            kwargs["factory"] = CommitExceptionConnection
+            return original_connect(database, *args, **kwargs)
+
+        monkeypatch.setattr(persistence.sqlite3, "connect", connect)
+        store.connection = connect(paths.database)
+        should_raise = True
+
+        if commit_first:
+            assert persistence.append_video_window(
+                store, window, receipt, spec.expected_coverage[0]["occurrence_bindings"],
+                np.asarray([1.0, 0.0], dtype=np.float32),
+            ) == 0
+            assert len(read_only_probes) == 1
+            with original_connect(paths.database) as db:
+                assert db.execute("SELECT committed_window_count,committed_vector_bytes FROM video_generation_state").fetchone() == (1, 8)
+                assert db.execute("SELECT window_fingerprint FROM video_windows WHERE vector_row_id=0").fetchone() == (spec.expected_coverage[0]["window_fingerprint"],)
+                assert db.execute("SELECT status,vector_row_id FROM video_execution_outcomes WHERE subject_kind='WINDOW'").fetchone() == ("COMMITTED", 0)
+            assert paths.committed_mirror.read_bytes() == persistence.canonical_json_bytes({
+                "video_generation_id": identity.video_generation_id,
+                "video_revision_id": identity.video_revision_id,
+                "committed_window_count": 1,
+                "committed_vector_bytes": 8,
+            })
+            assert paths.vectors.read_bytes() == np.asarray([1.0, 0.0], dtype="<f4").tobytes()
+        else:
+            with pytest.raises(ValueError, match="VIDEO_COMMIT_OUTCOME_UNRESOLVED"):
+                persistence.append_video_window(
+                    store, window, receipt, spec.expected_coverage[0]["occurrence_bindings"],
+                    np.asarray([1.0, 0.0], dtype=np.float32),
+                )
+            assert len(read_only_probes) == 1
+            with original_connect(paths.database) as db:
+                assert db.execute("SELECT committed_window_count,committed_vector_bytes FROM video_generation_state").fetchone() == (0, 0)
+                assert db.execute("SELECT COUNT(*) FROM video_windows").fetchone()[0] == 0
+            assert not paths.committed_mirror.exists()
+            assert paths.vectors.read_bytes() == np.asarray([1.0, 0.0], dtype="<f4").tobytes()
+
+    if not commit_first:
+        with persistence.open_video_revision(paths, identity, create=False) as reopened:
+            assert persistence.recover_video_revision(reopened) == (0, 0)
+        assert paths.vectors.read_bytes() == b""
+        assert not paths.committed_mirror.exists()
+        with original_connect(paths.database) as db:
+            assert db.execute("SELECT committed_window_count,committed_vector_bytes FROM video_generation_state").fetchone() == (0, 0)
+            assert db.execute("SELECT status,vector_row_id FROM video_execution_outcomes WHERE subject_kind='WINDOW'").fetchone() == ("PENDING", None)
+
+
 def test_recover_video_revision_truncates_only_aligned_uncommitted_tail(tmp_path: Path):
     from persistent_local_index.video_persistence import (
         VideoBuildSpec, build_video_identity, open_video_revision, recover_video_revision,
