@@ -10,6 +10,68 @@ import numpy as np
 import pytest
 
 
+def _two_window_spec():
+    from dataclasses import replace
+
+    from vip_fvs.eg2_runtime import (
+        OrderedVideoFrame, OrderedVideoWindow, ordered_video_window_fingerprint,
+    )
+    from persistent_local_index.video_persistence import VideoBuildSpec, temporal_binding_sha256
+
+    spec = VideoBuildSpec.synthetic_fixture()
+    occurrence = spec.declared_inventory[0]
+    window = OrderedVideoWindow(
+        source_sha256=occurrence["source_sha256"], stream_index=0, start_pts=2,
+        end_pts_exclusive=4, timebase_num=1, timebase_den=30,
+        construction_id="synthetic-window-v1", sampling_policy_id="synthetic-sampling-v1",
+        sampling_policy_version=1,
+        frames=(OrderedVideoFrame("frame-1", 2, "c" * 64, None),),
+    )
+    fingerprint = ordered_video_window_fingerprint(window)
+    binding = {
+        "occurrence_id": occurrence["occurrence_id"],
+        "source_revision_id": occurrence["source_revision_id"],
+        "authorization_ref": occurrence["authorization_ref"],
+    }
+    binding["temporal_binding_sha256"] = temporal_binding_sha256(
+        window_fingerprint=fingerprint, source_sha256=occurrence["source_sha256"],
+        stream_index=0, start_pts=2, end_pts_exclusive=4, timebase_num=1,
+        timebase_den=30, **binding,
+    )
+    second = {
+        "expected_ordinal": 1, "window_fingerprint": fingerprint,
+        "source_sha256": occurrence["source_sha256"], "stream_index": 0,
+        "start_pts": 2, "end_pts_exclusive": 4, "timebase_num": 1,
+        "timebase_den": 30, "construction_id": "synthetic-window-v1",
+        "sampling_policy_id": "synthetic-sampling-v1", "sampling_policy_version": 1,
+        "occurrence_bindings": (binding,),
+    }
+    return replace(spec, expected_coverage=(*spec.expected_coverage, second))
+
+
+def _append_expected_window(store, spec, ordinal):
+    from vip_fvs.eg2_runtime import OrderedVideoFrame, OrderedVideoWindow, ProcessorReceipt
+    from persistent_local_index.video_persistence import append_video_window
+
+    expected = spec.expected_coverage[ordinal]
+    frame_id = f"frame-{ordinal}"
+    frame_sha = ("b" if ordinal == 0 else "c") * 64
+    window = OrderedVideoWindow(
+        source_sha256=expected["source_sha256"], stream_index=expected["stream_index"],
+        start_pts=expected["start_pts"], end_pts_exclusive=expected["end_pts_exclusive"],
+        timebase_num=expected["timebase_num"], timebase_den=expected["timebase_den"],
+        construction_id=expected["construction_id"], sampling_policy_id=expected["sampling_policy_id"],
+        sampling_policy_version=expected["sampling_policy_version"],
+        frames=(OrderedVideoFrame(frame_id, expected["start_pts"], frame_sha, None),),
+    )
+    receipt = ProcessorReceipt(
+        expected["window_fingerprint"], (frame_id,), (frame_sha,), 1, None,
+        "preflight", None, None,
+    )
+    return append_video_window(store, window, receipt, expected["occurrence_bindings"],
+                               np.asarray([1.0, 0.0], dtype=np.float32))
+
+
 def test_canonical_json_bytes_uses_frozen_utf8_encoding():
     from persistent_local_index.video_persistence import canonical_json_bytes
 
@@ -357,6 +419,34 @@ def test_recover_video_revision_truncates_only_aligned_uncommitted_tail(tmp_path
     assert paths.vectors.read_bytes() == b""
 
 
+@pytest.mark.parametrize(
+    "mirror,accepted",
+    [
+        (b'{"committed_vector_bytes":0,"committed_window_count":0,"video_generation_id":"' + b"f" * 64 + b'","video_revision_id":"123e4567-e89b-42d3-a456-426614174000"}', True),
+        (b'{"committed_vector_bytes":8,"committed_window_count":1,"video_generation_id":"' + b"f" * 64 + b'","video_revision_id":"123e4567-e89b-42d3-a456-426614174000"}', False),
+        (b'{"committed_vector_bytes":8,"committed_window_count":0,"video_generation_id":"' + b"f" * 64 + b'","video_revision_id":"123e4567-e89b-42d3-a456-426614174000"}', False),
+        (b"not-json", False),
+    ],
+    ids=["exact", "ahead", "inconsistent", "malformed"],
+)
+def test_recovery_classifies_mirror_without_repairing_invalid_states(tmp_path: Path, mirror: bytes, accepted: bool):
+    from persistent_local_index.video_persistence import VideoBuildSpec, build_video_identity, open_video_revision, recover_video_revision, video_revision_paths
+
+    identity = build_video_identity(VideoBuildSpec.synthetic_fixture())
+    paths = video_revision_paths(tmp_path, identity.video_generation_id, identity.video_revision_id)
+    # Bind the test cases to this fixture's generation identity.
+    mirror = mirror.replace(b"f" * 64, identity.video_generation_id.encode())
+    mirror = mirror.replace(b"123e4567-e89b-42d3-a456-426614174000", identity.video_revision_id.encode())
+    with open_video_revision(paths, identity, create=True) as store:
+        paths.committed_mirror.write_bytes(mirror)
+        if accepted:
+            assert recover_video_revision(store) == (0, 0)
+        else:
+            with pytest.raises(ValueError, match="MIRROR|JSON"):
+                recover_video_revision(store)
+        assert paths.committed_mirror.read_bytes() == mirror
+
+
 @pytest.mark.parametrize("tail,expected", [(b"x" * 7, ValueError), (b"x" * 9, ValueError)])
 def test_recover_video_revision_refuses_short_or_unaligned_bytes(tmp_path: Path, tail: bytes, expected):
     from persistent_local_index.video_persistence import (
@@ -532,6 +622,39 @@ with open_video_revision(paths, identity, create=True) as store:
         assert conn.execute("SELECT status,vector_row_id FROM video_execution_outcomes WHERE subject_kind='WINDOW'").fetchone() == ("COMMITTED", 0)
 
 
+def test_two_window_process_exit_after_second_commit_repairs_stale_mirror(tmp_path: Path):
+    import os
+
+    from persistent_local_index.video_persistence import VideoBuildSpec, build_video_identity, video_revision_paths
+
+    spec = _two_window_spec()
+    identity = build_video_identity(spec)
+    paths = video_revision_paths(tmp_path, identity.video_generation_id, identity.video_revision_id)
+    code = r'''
+import os, sys
+from pathlib import Path
+from test_video_persistence import _two_window_spec, _append_expected_window
+from persistent_local_index.video_persistence import build_video_identity, open_video_revision, video_revision_paths
+spec=_two_window_spec(); identity=build_video_identity(spec)
+paths=video_revision_paths(Path(sys.argv[1]),identity.video_generation_id,identity.video_revision_id)
+with open_video_revision(paths,identity,create=True) as store:
+    def stop_after_second_commit(phase):
+        if phase == "sqlite_committed" and store.connection.execute("SELECT committed_window_count FROM video_generation_state").fetchone()[0] == 2:
+            os._exit(74)
+    store.fault_hook=stop_after_second_commit
+    _append_expected_window(store,spec,0)
+    _append_expected_window(store,spec,1)
+'''
+    env = dict(__import__("os").environ, PYTHONPATH="experiments:src:experiments/persistent_local_index/tests")
+    result = subprocess.run([sys.executable, "-c", code, str(tmp_path)], cwd=Path(__file__).parents[3], env=env, timeout=10)
+    assert result.returncode == 74
+    assert paths.committed_mirror.read_bytes() == b'{"committed_vector_bytes":8,"committed_window_count":1,"video_generation_id":"' + identity.video_generation_id.encode() + b'","video_revision_id":"' + identity.video_revision_id.encode() + b'"}'
+    from persistent_local_index.video_persistence import open_video_revision, recover_video_revision
+    with open_video_revision(paths, identity, create=False) as store:
+        assert recover_video_revision(store) == (2, 16)
+    assert paths.committed_mirror.read_bytes() == b'{"committed_vector_bytes":16,"committed_window_count":2,"video_generation_id":"' + identity.video_generation_id.encode() + b'","video_revision_id":"' + identity.video_revision_id.encode() + b'"}'
+
+
 def test_finalization_requires_complete_coverage_and_publishes_monotonic_intent(tmp_path: Path):
     from persistent_local_index.video_persistence import (
         VideoBuildSpec, begin_video_finalization, build_video_identity,
@@ -581,6 +704,115 @@ def test_begin_finalization_publishes_marker_only_after_complete_append(tmp_path
         marker = begin_video_finalization(store)
         assert marker["schema_id"] == "vip07.video-finalization-intent.v1"
         assert paths.finalization_intent.read_bytes()
+
+
+def test_finalization_refuses_corrupt_committed_vector_before_intent(tmp_path: Path):
+    from persistent_local_index.video_persistence import VideoBuildSpec, begin_video_finalization, build_video_identity, open_video_revision, video_revision_paths
+
+    spec = _two_window_spec()
+    identity = build_video_identity(spec)
+    paths = video_revision_paths(tmp_path, identity.video_generation_id, identity.video_revision_id)
+    with open_video_revision(paths, identity, create=True) as store:
+        _append_expected_window(store, spec, 0)
+        _append_expected_window(store, spec, 1)
+        with paths.vectors.open("r+b") as vector_file:
+            vector_file.write(b"corrupt!")
+        with pytest.raises(ValueError, match="CORRUPT"):
+            begin_video_finalization(store)
+    assert not paths.finalization_intent.exists()
+    assert not paths.seal_receipt.exists()
+
+
+def test_incomplete_two_window_coverage_cannot_be_admitted_even_with_matching_trust(tmp_path: Path):
+    import hashlib
+
+    import persistent_local_index.video_persistence as persistence
+
+    spec = _two_window_spec()
+    identity = persistence.build_video_identity(spec)
+    paths = persistence.video_revision_paths(tmp_path, identity.video_generation_id, identity.video_revision_id)
+    with persistence.open_video_revision(paths, identity, create=True) as store:
+        _append_expected_window(store, spec, 0)
+        _append_expected_window(store, spec, 1)
+        persistence.begin_video_finalization(store)
+    seal = persistence.resume_video_finalization(paths, identity)
+    db = sqlite3.connect(paths.database)
+    try:
+        db.execute("DELETE FROM video_processor_receipts WHERE vector_row_id=1")
+        db.execute("DELETE FROM video_window_frames WHERE vector_row_id=1")
+        db.execute("DELETE FROM video_window_occurrences WHERE vector_row_id=1")
+        db.execute("DELETE FROM video_windows WHERE vector_row_id=1")
+        db.execute("UPDATE video_execution_outcomes SET status='PENDING',vector_row_id=NULL WHERE subject_kind='WINDOW' AND subject_id=?", (spec.expected_coverage[1]["window_fingerprint"],))
+        db.execute("UPDATE video_execution_outcomes SET status='PENDING' WHERE subject_kind='OCCURRENCE'")
+        db.execute("UPDATE video_generation_state SET committed_window_count=1,committed_vector_bytes=8")
+        db.commit()
+        db.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+        db.execute("PRAGMA journal_mode=DELETE")
+    finally:
+        db.close()
+    paths.vectors.write_bytes(paths.vectors.read_bytes()[:8])
+    paths.committed_mirror.unlink()
+    with sqlite3.connect(f"file:{paths.database}?mode=ro&immutable=1", uri=True) as db:
+        db.row_factory = sqlite3.Row
+        seal["logical_records_sha256"] = persistence._logical_records_sha256(db)
+    seal["sqlite_file_sha256"] = hashlib.sha256(paths.database.read_bytes()).hexdigest()
+    seal["vector_file_sha256"] = hashlib.sha256(paths.vectors.read_bytes()).hexdigest()
+    seal["committed_window_count"] = 1
+    seal["committed_vector_bytes"] = 8
+    paths.seal_receipt.write_bytes(persistence.canonical_json_bytes(seal))
+    decision = persistence.AdmissionDecision("ADMITTED", "synthetic-trust-anchor")
+    admission = {
+        "schema_id": "vip07.video-admission-receipt.v1",
+        "generation_id": identity.video_generation_id,
+        "revision_id": identity.video_revision_id,
+        "seal_receipt_sha256": persistence._domain_sha(b"VIP07:VIDEO-SEAL-RECEIPT:v1\x00", persistence.canonical_json_bytes(seal)),
+        "immutable_manifest_sha256": seal["immutable_manifest_sha256"],
+        "logical_records_sha256": seal["logical_records_sha256"],
+        "coverage_state": "COMPLETE", "decision": "ADMITTED",
+        "trusted_authorization_ref": decision.trusted_authorization_ref,
+    }
+    trust = persistence.AdmissionTrustExpectation(
+        identity.video_generation_id, identity.video_revision_id,
+        persistence._admission_receipt_sha256(admission),
+    )
+    with pytest.raises(ValueError, match="COVERAGE|COMPLETE"):
+        persistence.publish_video_admission(paths, seal, decision, trust)
+    paths.admission_receipt.write_bytes(persistence.canonical_json_bytes(admission))
+    with pytest.raises(ValueError, match="COVERAGE|COMPLETE"):
+        persistence.verify_admitted_video_revision(paths, trust)
+
+
+def test_interrupted_finalization_revalidates_vector_evidence_before_seal(tmp_path: Path):
+    from persistent_local_index.video_persistence import VideoBuildSpec, begin_video_finalization, build_video_identity, open_video_revision, resume_video_finalization, video_revision_paths
+
+    spec = _two_window_spec()
+    identity = build_video_identity(spec)
+    paths = video_revision_paths(tmp_path, identity.video_generation_id, identity.video_revision_id)
+    with open_video_revision(paths, identity, create=True) as store:
+        _append_expected_window(store, spec, 0)
+        _append_expected_window(store, spec, 1)
+        begin_video_finalization(store)
+    with paths.vectors.open("r+b") as vector_file:
+        vector_file.write(b"corrupt!")
+    with pytest.raises(ValueError, match="CORRUPT"):
+        resume_video_finalization(paths, identity)
+    assert not paths.seal_receipt.exists()
+
+
+def test_existing_seal_is_recognized_only_when_full_contract_matches(tmp_path: Path):
+    from persistent_local_index.video_persistence import VideoBuildSpec, begin_video_finalization, build_video_identity, canonical_json_bytes, open_video_revision, resume_video_finalization, video_revision_paths
+
+    spec = VideoBuildSpec.synthetic_fixture()
+    identity = build_video_identity(spec)
+    paths = video_revision_paths(tmp_path, identity.video_generation_id, identity.video_revision_id)
+    with open_video_revision(paths, identity, create=True) as store:
+        _append_expected_window(store, spec, 0)
+        begin_video_finalization(store)
+    receipt = resume_video_finalization(paths, identity)
+    receipt["coverage_state"] = "PARTIAL"
+    paths.seal_receipt.write_bytes(canonical_json_bytes(receipt))
+    with pytest.raises(ValueError, match="SEAL"):
+        resume_video_finalization(paths, identity)
 
 
 def test_ordinary_open_refuses_revision_after_finalization_marker(tmp_path: Path):
@@ -811,7 +1043,7 @@ def test_readonly_admission_rejects_untrusted_digest_without_mutation(tmp_path: 
     seal["vector_file_sha256"] = __import__("hashlib").sha256(paths.vectors.read_bytes()).hexdigest()
     admission = __import__("json").loads(original_admission_bytes)
     forged_trust = forge_admission(seal, admission)
-    with pytest.raises(ValueError, match="SEALED_VECTOR_LENGTH"):
+    with pytest.raises(ValueError, match="SEALED_STATE|SEALED_VECTOR_LENGTH"):
         verify_admitted_video_revision(paths, forged_trust)
 
 
@@ -849,3 +1081,93 @@ def test_append_rejects_wrong_vector_length_before_mutation(tmp_path: Path):
     assert paths.vectors.read_bytes() == b""
     with sqlite3.connect(paths.database) as conn:
         assert conn.execute("SELECT committed_window_count,committed_vector_bytes FROM video_generation_state").fetchone() == (0, 0)
+
+
+def test_logical_records_digest_binds_nested_expected_occurrence_bindings(tmp_path: Path):
+    from persistent_local_index.video_persistence import VideoBuildSpec, _logical_records_sha256, build_video_identity, open_video_revision, video_revision_paths
+
+    identity = build_video_identity(_two_window_spec())
+    paths = video_revision_paths(tmp_path, identity.video_generation_id, identity.video_revision_id)
+    with open_video_revision(paths, identity, create=True) as store:
+        before = _logical_records_sha256(store.connection)
+        store.connection.execute("UPDATE video_expected_occurrences SET authorization_ref='changed-authorization'")
+        after = _logical_records_sha256(store.connection)
+    assert before != after
+
+
+def test_policy_version_must_match_expected_windows():
+    from persistent_local_index.video_persistence import VideoBuildSpec, build_video_identity
+    from dataclasses import replace
+
+    spec = VideoBuildSpec.synthetic_fixture()
+    wrong_policy_version = replace(spec, expected_coverage=({**spec.expected_coverage[0], "sampling_policy_version": 2},))
+    with pytest.raises(ValueError, match="POLICY|VERSION"):
+        build_video_identity(wrong_policy_version)
+
+
+def test_duplicate_declared_occurrence_identity_fails_preflight():
+    from dataclasses import replace
+
+    from persistent_local_index.video_persistence import VideoBuildSpec, build_video_identity
+
+    spec = VideoBuildSpec.synthetic_fixture()
+    duplicate = dict(spec.declared_inventory[0], inventory_ordinal=1)
+    with pytest.raises(ValueError, match="DUPLICATE|OCCURRENCE"):
+        build_video_identity(replace(spec, declared_inventory=(spec.declared_inventory[0], duplicate)))
+    duplicate_window = dict(spec.expected_coverage[0], expected_ordinal=1)
+    with pytest.raises(ValueError, match="DUPLICATE|FINGERPRINT"):
+        build_video_identity(replace(spec, expected_coverage=(spec.expected_coverage[0], duplicate_window)))
+
+
+def test_unavailable_outcome_is_refused_before_vector_append(tmp_path: Path):
+    from persistent_local_index.video_persistence import VideoBuildSpec, append_video_window, build_video_identity, open_video_revision, video_revision_paths
+    from vip_fvs.eg2_runtime import OrderedVideoFrame, OrderedVideoWindow, ProcessorReceipt
+
+    spec = VideoBuildSpec.synthetic_fixture()
+    identity = build_video_identity(spec)
+    paths = video_revision_paths(tmp_path, identity.video_generation_id, identity.video_revision_id)
+    with open_video_revision(paths, identity, create=True) as store:
+        store.connection.execute("UPDATE video_execution_outcomes SET status='UNAVAILABLE' WHERE subject_kind='WINDOW'")
+        window = OrderedVideoWindow("a" * 64, 0, 0, 2, 1, 30, "synthetic-window-v1", "synthetic-sampling-v1", 1,
+                                   (OrderedVideoFrame("frame-0", 0, "b" * 64, None),))
+        receipt = ProcessorReceipt(spec.expected_coverage[0]["window_fingerprint"], ("frame-0",), ("b" * 64,), 1, None, "preflight", None, None)
+        before_vectors = paths.vectors.read_bytes()
+        with pytest.raises(ValueError, match="OUTCOME"):
+            append_video_window(store, window, receipt, spec.expected_coverage[0]["occurrence_bindings"], np.asarray([1, 0], dtype=np.float32))
+        assert paths.vectors.read_bytes() == before_vectors
+
+
+def test_invalid_committed_byte_geometry_is_refused_before_vector_append(tmp_path: Path):
+    from persistent_local_index.video_persistence import VideoBuildSpec, append_video_window, build_video_identity, open_video_revision, video_revision_paths
+    from vip_fvs.eg2_runtime import OrderedVideoFrame, OrderedVideoWindow, ProcessorReceipt
+
+    spec = VideoBuildSpec.synthetic_fixture()
+    identity = build_video_identity(spec)
+    paths = video_revision_paths(tmp_path, identity.video_generation_id, identity.video_revision_id)
+    with open_video_revision(paths, identity, create=True) as store:
+        store.connection.execute("UPDATE video_generation_state SET committed_vector_bytes=?", (2**63 - 1,))
+        window = OrderedVideoWindow("a" * 64, 0, 0, 2, 1, 30, "synthetic-window-v1", "synthetic-sampling-v1", 1,
+                                   (OrderedVideoFrame("frame-0", 0, "b" * 64, None),))
+        receipt = ProcessorReceipt(spec.expected_coverage[0]["window_fingerprint"], ("frame-0",), ("b" * 64,), 1, None, "preflight", None, None)
+        with pytest.raises(ValueError, match="COMMITTED_BYTES_NOT_ROW_ALIGNED"):
+            append_video_window(store, window, receipt, spec.expected_coverage[0]["occurrence_bindings"], np.asarray([1, 0], dtype=np.float32))
+    assert paths.vectors.read_bytes() == b""
+
+
+def test_receipt_nested_fields_require_exact_member_types_before_mutation(tmp_path: Path):
+    from persistent_local_index.video_persistence import VideoBuildSpec, append_video_window, build_video_identity, open_video_revision, video_revision_paths
+    from vip_fvs.eg2_runtime import OrderedVideoFrame, OrderedVideoWindow, ProcessorReceipt
+
+    class StringSubclass(str):
+        pass
+
+    spec = VideoBuildSpec.synthetic_fixture()
+    identity = build_video_identity(spec)
+    paths = video_revision_paths(tmp_path, identity.video_generation_id, identity.video_revision_id)
+    with open_video_revision(paths, identity, create=True) as store:
+        window = OrderedVideoWindow("a" * 64, 0, 0, 2, 1, 30, "synthetic-window-v1", "synthetic-sampling-v1", 1,
+                                   (OrderedVideoFrame("frame-0", 0, "b" * 64, None),))
+        receipt = ProcessorReceipt(spec.expected_coverage[0]["window_fingerprint"], (StringSubclass("frame-0"),), ("b" * 64,), 1, None, "preflight", None, None)
+        with pytest.raises(ValueError, match="RECEIPT"):
+            append_video_window(store, window, receipt, spec.expected_coverage[0]["occurrence_bindings"], np.asarray([1, 0], dtype=np.float32))
+    assert paths.vectors.read_bytes() == b""
