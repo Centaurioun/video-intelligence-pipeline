@@ -1,0 +1,173 @@
+"""Read-only exhaustive retrieval over trusted admitted ordered-video windows."""
+from __future__ import annotations
+
+from dataclasses import dataclass
+import math
+from pathlib import Path
+from types import MappingProxyType
+from typing import Mapping
+
+import numpy as np
+
+from persistent_local_index.video_persistence import (
+    AdmissionTrustExpectation,
+    AdmittedVideoRevisionSnapshot,
+    VideoRevisionPaths,
+    VideoWindowOccurrence,
+    read_admitted_video_revision,
+)
+from .local_semantic import CheckedSyntheticEG2Runtime
+
+
+@dataclass(frozen=True)
+class VideoWindowSearchHit:
+    rank: int
+    score: float
+    generation_id: str
+    revision_id: str
+    video_space_id: str
+    profile_fingerprint: str
+    vector_row_id: int
+    expected_ordinal: int
+    window_fingerprint: str
+    source_sha256: str
+    stream_index: int
+    start_pts: int
+    end_pts_exclusive: int
+    timebase_num: int
+    timebase_den: int
+    occurrence_bindings: tuple[VideoWindowOccurrence, ...]
+    frames: tuple[Mapping[str, object], ...]
+    policy: Mapping[str, object]
+    processor_receipt: Mapping[str, object]
+    evidence_class: str = "MATCHED"
+    binding_eligible: bool = False
+
+
+@dataclass(frozen=True)
+class VideoWindowSearchResult:
+    query: str
+    generation_id: str
+    revision_id: str
+    video_space_id: str
+    profile_fingerprint: str
+    hits: tuple[VideoWindowSearchHit, ...]
+
+
+def _require_compatible_snapshot(
+    snapshot: AdmittedVideoRevisionSnapshot,
+    generation_id: str,
+    revision_id: str,
+    runtime: CheckedSyntheticEG2Runtime,
+) -> None:
+    profile = runtime.profile
+    if (snapshot.generation_id != generation_id or snapshot.revision_id != revision_id
+            or snapshot.runtime_identity != profile.profile_fingerprint
+            or snapshot.space.get("representation_kind") != "VIDEO_WINDOW"
+            or snapshot.space.get("model_identity") != profile.model_identity
+            or snapshot.space.get("processor_identity") != profile.processor_identity
+            or snapshot.space.get("encoder_contract_id") != profile.encoder_contract_id
+            or snapshot.space.get("d01_fingerprint") != profile.d01_fingerprint
+            or snapshot.space.get("dimension") != profile.dimension
+            or snapshot.space.get("dtype") != "<f4"
+            or type(snapshot.space.get("normalization_tolerance")) not in (int, float)
+            or snapshot.space.get("normalization_tolerance") != profile.normalization_tolerance
+            or snapshot.policy.get("window_construction_id") != profile.window_construction_id
+            or snapshot.policy.get("sampling_policy_id") != profile.sampling_policy_id
+            or snapshot.policy.get("sampling_policy_version") != profile.sampling_policy_version
+            or snapshot.policy.get("preprocessing_id") != profile.preprocessing_id
+            or snapshot.policy.get("stream_selection_policy_id") != profile.stream_selection_policy_id
+            or snapshot.policy.get("source_time_policy_id") != profile.source_time_policy_id):
+        raise ValueError("VIDEO_RETRIEVAL_PROFILE_INCOMPATIBLE")
+
+
+def rank_admitted_video_windows(
+    paths: VideoRevisionPaths,
+    generation_id: str,
+    revision_id: str,
+    expected_trust: AdmissionTrustExpectation,
+    runtime: CheckedSyntheticEG2Runtime,
+    query: str,
+    *,
+    top_k: int = 10,
+) -> VideoWindowSearchResult:
+    """Rank every admitted window using exact float64-accumulated inner product."""
+    if type(query) is not str or not query.strip():
+        raise ValueError("VIDEO_RETRIEVAL_QUERY_INVALID")
+    if type(top_k) is not int or top_k <= 0:
+        raise ValueError("VIDEO_RETRIEVAL_TOP_K_INVALID")
+    if type(runtime) is not CheckedSyntheticEG2Runtime:
+        raise ValueError("VIDEO_RETRIEVAL_CHECKED_SYNTHETIC_RUNTIME_REQUIRED")
+    if (type(generation_id) is not str or type(revision_id) is not str
+            or not generation_id or not revision_id):
+        raise ValueError("VIDEO_RETRIEVAL_REVISION_IDENTITY_INVALID")
+
+    snapshot = read_admitted_video_revision(paths, expected_trust)
+    _require_compatible_snapshot(snapshot, generation_id, revision_id, runtime)
+
+    query_batch = runtime.embed_texts((query,))
+    dimension = runtime.profile.dimension
+    if (not isinstance(query_batch, np.ndarray)
+            or query_batch.shape != (1, dimension)
+            or query_batch.dtype != np.dtype("float32")
+            or not np.isfinite(query_batch).all()):
+        raise ValueError("VIDEO_RETRIEVAL_QUERY_EMBEDDING_INVALID")
+    query_norm = float(np.linalg.norm(query_batch[0].astype(np.float64, copy=False)))
+    if (not math.isfinite(query_norm) or query_norm == 0.0
+            or abs(query_norm - 1.0) > runtime.profile.normalization_tolerance):
+        raise ValueError("VIDEO_RETRIEVAL_QUERY_EMBEDDING_INVALID")
+    query64 = query_batch[0].astype(np.float64, copy=False)
+
+    if len(snapshot.records) != len(snapshot.vectors):
+        raise ValueError("VIDEO_RETRIEVAL_SNAPSHOT_ROW_COUNT_INVALID")
+    scored: list[tuple[float, int, int, object]] = []
+    for record, vector_bytes in zip(snapshot.records, snapshot.vectors, strict=True):
+        vector = np.frombuffer(vector_bytes, dtype="<f4")
+        if vector.shape != (dimension,) or not np.isfinite(vector).all():
+            raise ValueError("VIDEO_RETRIEVAL_PERSISTED_VECTOR_INVALID")
+        vector64 = vector.astype(np.float64, copy=False)
+        vector_norm = float(np.linalg.norm(vector64))
+        if (not math.isfinite(vector_norm) or vector_norm == 0.0
+                or abs(vector_norm - 1.0) > runtime.profile.normalization_tolerance):
+            raise ValueError("VIDEO_RETRIEVAL_PERSISTED_VECTOR_INVALID")
+        score = float(np.sum(query64 * vector64, dtype=np.float64))
+        if not math.isfinite(score):
+            raise ValueError("VIDEO_RETRIEVAL_SCORE_NONFINITE")
+        scored.append((score, record.expected_ordinal, record.vector_row_id, record))
+    scored.sort(key=lambda item: (-item[0], item[1], item[2]))
+
+    hits: list[VideoWindowSearchHit] = []
+    for rank, (score, _, _, record) in enumerate(scored[:top_k], start=1):
+        metadata = record.metadata
+        frames = tuple(
+            MappingProxyType(dict(frame)) for frame in metadata["frames"]
+        )
+        hits.append(VideoWindowSearchHit(
+            rank=rank,
+            score=score,
+            generation_id=snapshot.generation_id,
+            revision_id=snapshot.revision_id,
+            video_space_id=snapshot.video_space_id,
+            profile_fingerprint=runtime.profile.profile_fingerprint,
+            vector_row_id=record.vector_row_id,
+            expected_ordinal=record.expected_ordinal,
+            window_fingerprint=metadata["window_fingerprint"],
+            source_sha256=metadata["source_sha256"],
+            stream_index=metadata["stream_index"],
+            start_pts=metadata["start_pts"],
+            end_pts_exclusive=metadata["end_pts_exclusive"],
+            timebase_num=metadata["timebase_num"],
+            timebase_den=metadata["timebase_den"],
+            occurrence_bindings=record.occurrence_bindings,
+            frames=frames,
+            policy=snapshot.policy,
+            processor_receipt=record.processor_receipt,
+        ))
+    return VideoWindowSearchResult(
+        query=query,
+        generation_id=snapshot.generation_id,
+        revision_id=snapshot.revision_id,
+        video_space_id=snapshot.video_space_id,
+        profile_fingerprint=runtime.profile.profile_fingerprint,
+        hits=tuple(hits),
+    )
