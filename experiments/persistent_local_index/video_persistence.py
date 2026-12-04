@@ -866,6 +866,8 @@ def append_video_window(store: VideoStore, window: object, receipt: object,
     ).fetchone()
     if outcome is None:
         raise ValueError("VIDEO_WINDOW_OUTCOME_NOT_PENDING")
+    if expected["expected_ordinal"] != row_id:
+        raise ValueError("VIDEO_WINDOW_OUT_OF_ORDER")
     with store.paths.vectors.open("ab") as handle:
         handle.write(vector_bytes)
         handle.flush()

@@ -1213,3 +1213,101 @@ def test_receipt_nested_fields_require_exact_member_types_before_mutation(tmp_pa
         with pytest.raises(ValueError, match="RECEIPT"):
             append_video_window(store, window, receipt, spec.expected_coverage[0]["occurrence_bindings"], np.asarray([1, 0], dtype=np.float32))
     assert paths.vectors.read_bytes() == b""
+
+
+def _f68_persisted_snapshot(store):
+    tables = (
+        "video_generation_state", "video_source_inventory", "video_expected_windows",
+        "video_expected_occurrences", "video_execution_outcomes", "video_windows",
+        "video_window_frames", "video_window_occurrences", "video_processor_receipts",
+    )
+    mirror = store.paths.committed_mirror
+    return (
+        store.paths.vectors.read_bytes(),
+        mirror.read_bytes() if mirror.exists() else None,
+        tuple(tuple(tuple(row) for row in store.connection.execute(
+            f"SELECT * FROM {table} ORDER BY rowid")) for table in tables),
+    )
+
+
+def test_f68_ordered_append_restart_complete_admission(tmp_path):
+    import hashlib
+    from persistent_local_index.video_persistence import (
+        AdmissionDecision, AdmissionTrustExpectation, begin_video_finalization,
+        build_video_identity, open_video_revision, publish_video_admission,
+        recover_video_revision, resume_video_finalization, verify_admitted_video_revision,
+        video_revision_paths, append_video_window,
+    )
+    from vip_fvs.eg2_runtime import (
+        OrderedVideoFrame, OrderedVideoWindow, ProcessorReceipt, ordered_video_window_fingerprint,
+    )
+
+    spec = _two_window_spec()
+    identity = build_video_identity(spec)
+    paths = video_revision_paths(tmp_path, identity.video_generation_id, identity.video_revision_id)
+    with open_video_revision(paths, identity, create=True) as store:
+        before = _f68_persisted_snapshot(store)
+        with pytest.raises(ValueError, match="^VIDEO_WINDOW_OUT_OF_ORDER$"):
+            _append_expected_window(store, spec, 1)
+        assert _f68_persisted_snapshot(store) == before
+        assert _append_expected_window(store, spec, 0) == 0
+        assert paths.vectors.read_bytes() == np.array([1, 0], dtype="<f4").tobytes()
+        assert tuple(store.connection.execute("SELECT committed_window_count,committed_vector_bytes FROM video_generation_state").fetchone()) == (1, 8)
+        before = _f68_persisted_snapshot(store)
+        with pytest.raises(ValueError, match="^VIDEO_WINDOW_OUTCOME_NOT_PENDING$"):
+            _append_expected_window(store, spec, 0)
+        assert _f68_persisted_snapshot(store) == before
+        unknown = OrderedVideoWindow("a" * 64, 0, 4, 6, 1, 30,
+            "synthetic-window-v1", "synthetic-sampling-v1", 1,
+            (OrderedVideoFrame("unknown", 4, "d" * 64, None),))
+        receipt = ProcessorReceipt(ordered_video_window_fingerprint(unknown),
+            ("unknown",), ("d" * 64,), 1, None, "preflight", None, None)
+        with pytest.raises(ValueError, match="^VIDEO_WINDOW_NOT_EXPECTED$"):
+            append_video_window(store, unknown, receipt, spec.expected_coverage[0]["occurrence_bindings"], np.array([1, 0], dtype="<f4"))
+        assert _f68_persisted_snapshot(store) == before
+    with open_video_revision(paths, identity, create=False) as store:
+        assert recover_video_revision(store) == (1, 8)
+        assert _f68_persisted_snapshot(store) == before
+        assert _append_expected_window(store, spec, 1) == 1
+        assert tuple(tuple(row) for row in store.connection.execute(
+            "SELECT vector_row_id,window_fingerprint FROM video_windows ORDER BY vector_row_id"
+        )) == tuple((i, item["window_fingerprint"]) for i, item in enumerate(spec.expected_coverage))
+        begin_video_finalization(store)
+    seal = resume_video_finalization(paths, identity)
+    assert seal["coverage_state"] == "COMPLETE"
+    assert seal["committed_window_count"] == 2
+    payload_before = tuple(path.read_bytes() for path in (paths.database, paths.vectors, paths.manifest))
+    def canonical(value):
+        return json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=True).encode()
+    admission = {
+        "schema_id": "vip07.video-admission-receipt.v1", "generation_id": identity.video_generation_id,
+        "revision_id": identity.video_revision_id,
+        "seal_receipt_sha256": hashlib.sha256(b"VIP07:VIDEO-SEAL-RECEIPT:v1\0" + canonical(seal)).hexdigest(),
+        "immutable_manifest_sha256": identity.immutable_manifest_sha256,
+        "logical_records_sha256": seal["logical_records_sha256"], "coverage_state": "COMPLETE",
+        "decision": "ADMITTED", "trusted_authorization_ref": "f68-synthetic-trust",
+    }
+    trust = AdmissionTrustExpectation(identity.video_generation_id, identity.video_revision_id,
+        hashlib.sha256(b"VIP07:VIDEO-ADMISSION-RECEIPT:v1\0" + canonical(admission)).hexdigest())
+    publish_video_admission(paths, seal, AdmissionDecision("ADMITTED", "f68-synthetic-trust"), trust)
+    result = verify_admitted_video_revision(paths, trust)
+    assert result["decision"] == "ADMITTED" and result["coverage_state"] == "COMPLETE"
+    assert tuple(path.read_bytes() for path in (paths.database, paths.vectors, paths.manifest)) == payload_before
+
+
+def test_f68_malformed_committed_mapping_refuses_recovery(tmp_path):
+    from persistent_local_index.video_persistence import (
+        build_video_identity, open_video_revision, recover_video_revision, video_revision_paths,
+    )
+    spec = _two_window_spec()
+    identity = build_video_identity(spec)
+    paths = video_revision_paths(tmp_path, identity.video_generation_id, identity.video_revision_id)
+    with open_video_revision(paths, identity, create=True) as store:
+        assert _append_expected_window(store, spec, 0) == 0
+        # Deliberately corrupt a synthetic row association, leaving its evidence intact.
+        store.connection.execute("UPDATE video_windows SET window_fingerprint=? WHERE vector_row_id=0",
+                                 (spec.expected_coverage[1]["window_fingerprint"],))
+        before = _f68_persisted_snapshot(store)
+        with pytest.raises(ValueError, match="^VIDEO_COMMITTED_RECEIPT_FIELDS_INVALID$"):
+            recover_video_revision(store)
+        assert _f68_persisted_snapshot(store) == before
