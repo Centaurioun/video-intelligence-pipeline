@@ -106,6 +106,14 @@ def test_sqlite_integer_overflow_is_refused_before_creating_anything(tmp_path: P
     assert list(tmp_path.iterdir()) == []
 
 
+def test_boolean_is_not_accepted_as_sqlite_integer_before_creating_anything(tmp_path: Path):
+    from persistent_local_index.video_persistence import VideoBuildSpec, build_video_identity
+
+    with pytest.raises(ValueError):
+        build_video_identity(VideoBuildSpec.synthetic_fixture(window_start_pts=True))
+    assert list(tmp_path.iterdir()) == []
+
+
 def test_duplicate_json_keys_are_rejected_on_trusted_record_parse():
     from persistent_local_index.video_persistence import parse_canonical_json
 
@@ -303,6 +311,28 @@ def test_recover_video_revision_refuses_corrupt_committed_prefix_before_truncati
         assert paths.vectors.read_bytes() == before
 
 
+def test_recovery_validates_frame_evidence_before_truncating_aligned_tail(tmp_path: Path):
+    from persistent_local_index.video_persistence import VideoBuildSpec, append_video_window, build_video_identity, open_video_revision, recover_video_revision, video_revision_paths
+    from vip_fvs.eg2_runtime import OrderedVideoFrame, OrderedVideoWindow, ProcessorReceipt
+
+    spec = VideoBuildSpec.synthetic_fixture()
+    identity = build_video_identity(spec)
+    paths = video_revision_paths(tmp_path, identity.video_generation_id, identity.video_revision_id)
+    with open_video_revision(paths, identity, create=True) as store:
+        window = OrderedVideoWindow("a" * 64, 0, 0, 2, 1, 30, "synthetic-window-v1", "synthetic-sampling-v1", 1,
+                                   (OrderedVideoFrame("frame-0", 0, "b" * 64, None),))
+        receipt = ProcessorReceipt(spec.expected_coverage[0]["window_fingerprint"], ("frame-0",), ("b" * 64,), 1, None, "preflight", None, None)
+        append_video_window(store, window, receipt, spec.expected_coverage[0]["occurrence_bindings"], np.asarray([1, 0], dtype=np.float32))
+        with sqlite3.connect(paths.database) as db:
+            db.execute("UPDATE video_window_frames SET pts=1 WHERE vector_row_id=0")
+        with paths.vectors.open("ab") as handle:
+            handle.write(b"tailtail")
+        before = paths.vectors.read_bytes()
+        with pytest.raises(ValueError, match="COMMITTED"):
+            recover_video_revision(store)
+        assert paths.vectors.read_bytes() == before
+
+
 def test_append_video_window_refuses_physical_tail_without_overwriting_it(tmp_path: Path):
     from vip_fvs.eg2_runtime import OrderedVideoFrame, OrderedVideoWindow, ProcessorReceipt
     from persistent_local_index.video_persistence import (
@@ -486,6 +516,91 @@ def test_seal_requires_marker_and_publishes_detached_receipt_once(tmp_path: Path
     assert paths.seal_receipt.read_bytes() == sealed_bytes
 
 
+def test_process_exit_after_finalization_intent_resumes_without_payload_change(tmp_path: Path):
+    from persistent_local_index.video_persistence import VideoBuildSpec, build_video_identity, video_revision_paths
+
+    spec = VideoBuildSpec.synthetic_fixture()
+    identity = build_video_identity(spec)
+    paths = video_revision_paths(tmp_path, identity.video_generation_id, identity.video_revision_id)
+    code = r'''
+import os, sys
+import numpy as np
+from pathlib import Path
+from vip_fvs.eg2_runtime import OrderedVideoFrame, OrderedVideoWindow, ProcessorReceipt
+from persistent_local_index.video_persistence import VideoBuildSpec, append_video_window, begin_video_finalization, build_video_identity, open_video_revision, video_revision_paths
+spec=VideoBuildSpec.synthetic_fixture(); identity=build_video_identity(spec)
+paths=video_revision_paths(Path(sys.argv[1]),identity.video_generation_id,identity.video_revision_id)
+with open_video_revision(paths,identity,create=True) as store:
+    window=OrderedVideoWindow('a'*64,0,0,2,1,30,'synthetic-window-v1','synthetic-sampling-v1',1,(OrderedVideoFrame('frame-0',0,'b'*64,None),))
+    receipt=ProcessorReceipt(spec.expected_coverage[0]['window_fingerprint'],('frame-0',),('b'*64,),1,None,'preflight',None,None)
+    append_video_window(store,window,receipt,spec.expected_coverage[0]['occurrence_bindings'],np.asarray([1,0],dtype=np.float32))
+    begin_video_finalization(store)
+    os._exit(73)
+'''
+    env = dict(__import__("os").environ, PYTHONPATH="experiments:src")
+    result = subprocess.run([sys.executable, "-c", code, str(tmp_path)], cwd=Path(__file__).parents[3], env=env, timeout=10)
+    assert result.returncode == 73
+    before_vectors = paths.vectors.read_bytes()
+    before_manifest = paths.manifest.read_bytes()
+    db = sqlite3.connect(f"file:{paths.database}?mode=ro", uri=True)
+    db.row_factory = sqlite3.Row
+    try:
+        from persistent_local_index.video_persistence import _logical_records_sha256
+        before_logical = _logical_records_sha256(db)
+    finally:
+        db.close()
+    from persistent_local_index.video_persistence import (
+        append_video_window, open_video_revision, recover_video_revision, resume_video_finalization,
+    )
+    from vip_fvs.eg2_runtime import OrderedVideoFrame, OrderedVideoWindow, ProcessorReceipt
+    with pytest.raises(ValueError, match="FINALIZATION"):
+        with open_video_revision(paths, identity, create=False):
+            pass
+    with open_video_revision(paths, identity, create=False, _allow_finalization=True) as store:
+        window = OrderedVideoWindow("a" * 64, 0, 0, 2, 1, 30, "synthetic-window-v1", "synthetic-sampling-v1", 1,
+                                   (OrderedVideoFrame("frame-0", 0, "b" * 64, None),))
+        receipt = ProcessorReceipt(spec.expected_coverage[0]["window_fingerprint"], ("frame-0",), ("b" * 64,), 1, None, "preflight", None, None)
+        with pytest.raises(ValueError, match="FINALIZATION"):
+            append_video_window(store, window, receipt, spec.expected_coverage[0]["occurrence_bindings"], np.asarray([1, 0], dtype=np.float32))
+        with pytest.raises(ValueError, match="FINALIZATION"):
+            recover_video_revision(store)
+    sealed = resume_video_finalization(paths, identity)
+    assert sealed["coverage_state"] == "COMPLETE"
+    assert paths.vectors.read_bytes() == before_vectors
+    assert paths.manifest.read_bytes() == before_manifest
+    assert sealed["logical_records_sha256"] == before_logical
+
+
+def test_writer_lock_remains_held_after_database_close_until_seal_publication(tmp_path: Path, monkeypatch):
+    import persistent_local_index.video_persistence as persistence
+    from persistent_local_index.storage import WriterLock
+    from persistent_local_index.video_persistence import VideoBuildSpec, append_video_window, begin_video_finalization, build_video_identity, open_video_revision, resume_video_finalization, video_revision_paths
+    from vip_fvs.eg2_runtime import OrderedVideoFrame, OrderedVideoWindow, ProcessorReceipt
+
+    spec = VideoBuildSpec.synthetic_fixture()
+    identity = build_video_identity(spec)
+    paths = video_revision_paths(tmp_path, identity.video_generation_id, identity.video_revision_id)
+    with open_video_revision(paths, identity, create=True) as store:
+        window = OrderedVideoWindow("a" * 64, 0, 0, 2, 1, 30, "synthetic-window-v1", "synthetic-sampling-v1", 1,
+                                   (OrderedVideoFrame("frame-0", 0, "b" * 64, None),))
+        receipt = ProcessorReceipt(spec.expected_coverage[0]["window_fingerprint"], ("frame-0",), ("b" * 64,), 1, None, "preflight", None, None)
+        append_video_window(store, window, receipt, spec.expected_coverage[0]["occurrence_bindings"], np.asarray([1, 0], dtype=np.float32))
+        begin_video_finalization(store)
+    original = persistence._write_new_file
+    observed = []
+    def check_lock(path, payload):
+        if path == paths.seal_receipt:
+            assert not store.active
+            with pytest.raises(RuntimeError, match="CONCURRENT_WRITER"):
+                with WriterLock(paths.lock):
+                    pass
+            observed.append(True)
+        return original(path, payload)
+    monkeypatch.setattr(persistence, "_write_new_file", check_lock)
+    resume_video_finalization(paths, identity)
+    assert observed == [True]
+
+
 def test_readonly_admission_rejects_untrusted_digest_without_mutation(tmp_path: Path):
     from persistent_local_index.video_persistence import (
         AdmissionDecision, AdmissionTrustExpectation, VideoBuildSpec, append_video_window,
@@ -531,6 +646,19 @@ def test_readonly_admission_rejects_untrusted_digest_without_mutation(tmp_path: 
     assert verify_admitted_video_revision(paths, trust)["decision"] == "ADMITTED"
     entries_after = sorted((p.name, p.stat().st_size, p.stat().st_mtime_ns, p.read_bytes() if p.is_file() else None) for p in paths.root.iterdir())
     assert entries_after == entries_before
+    paths.admission_receipt.write_bytes(b"conflicting-receipt")
+    with pytest.raises(ValueError, match="CONFLICT"):
+        publish_video_admission(paths, seal, AdmissionDecision("ADMITTED", "synthetic-trust-anchor"), trust)
+    assert paths.admission_receipt.read_bytes() == b"conflicting-receipt"
+    seal = __import__("json").loads(paths.seal_receipt.read_bytes())
+    seal["policy_id"] = "f" * 64
+    paths.seal_receipt.write_bytes(__import__("persistent_local_index.video_persistence", fromlist=["canonical_json_bytes"]).canonical_json_bytes(seal))
+    admission["seal_receipt_sha256"] = __import__("hashlib").sha256(b"VIP07:VIDEO-SEAL-RECEIPT:v1\0" + __import__("persistent_local_index.video_persistence", fromlist=["canonical_json_bytes"]).canonical_json_bytes(seal)).hexdigest()
+    admission_bytes = __import__("persistent_local_index.video_persistence", fromlist=["canonical_json_bytes"]).canonical_json_bytes(admission)
+    paths.admission_receipt.write_bytes(admission_bytes)
+    forged_trust = AdmissionTrustExpectation(identity.video_generation_id, identity.video_revision_id, __import__("hashlib").sha256(b"VIP07:VIDEO-ADMISSION-RECEIPT:v1\0" + admission_bytes).hexdigest())
+    with pytest.raises(ValueError, match="SEAL_IDENTITY"):
+        verify_admitted_video_revision(paths, forged_trust)
 
 
 @pytest.mark.parametrize("dtype", [np.float16, np.float64, np.int32])
@@ -549,3 +677,21 @@ def test_append_video_window_rejects_non_float32_before_mutation(tmp_path: Path,
     assert paths.vectors.read_bytes() == b""
     with sqlite3.connect(paths.database) as conn:
         assert conn.execute("SELECT committed_window_count FROM video_generation_state").fetchone() == (0,)
+
+
+def test_append_rejects_wrong_vector_length_before_mutation(tmp_path: Path):
+    from persistent_local_index.video_persistence import VideoBuildSpec, append_video_window, build_video_identity, open_video_revision, video_revision_paths
+    from vip_fvs.eg2_runtime import OrderedVideoFrame, OrderedVideoWindow, ProcessorReceipt
+
+    spec = VideoBuildSpec.synthetic_fixture()
+    identity = build_video_identity(spec)
+    paths = video_revision_paths(tmp_path, identity.video_generation_id, identity.video_revision_id)
+    with open_video_revision(paths, identity, create=True) as store:
+        window = OrderedVideoWindow("a" * 64, 0, 0, 2, 1, 30, "synthetic-window-v1", "synthetic-sampling-v1", 1,
+                                   (OrderedVideoFrame("frame-0", 0, "b" * 64, None),))
+        receipt = ProcessorReceipt(spec.expected_coverage[0]["window_fingerprint"], ("frame-0",), ("b" * 64,), 1, None, "preflight", None, None)
+        with pytest.raises(ValueError, match="SHAPE"):
+            append_video_window(store, window, receipt, spec.expected_coverage[0]["occurrence_bindings"], np.asarray([1.0], dtype=np.float32))
+    assert paths.vectors.read_bytes() == b""
+    with sqlite3.connect(paths.database) as conn:
+        assert conn.execute("SELECT committed_window_count,committed_vector_bytes FROM video_generation_state").fetchone() == (0, 0)
