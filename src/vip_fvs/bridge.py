@@ -4,11 +4,14 @@ from __future__ import annotations
 import json
 import argparse
 import base64
+import hashlib
 import os
 import re
 import sys
+from dataclasses import asdict, is_dataclass
 from typing import Any, BinaryIO
 from pathlib import Path
+from uuid import uuid4
 
 from .mcp_tools import (
     build_candidate_detail_tool,
@@ -48,6 +51,13 @@ class BridgeServer:
     def __init__(self, context: object, collections_path: str | Path | None = None,
                  recovery_startup: dict[str, Any] | None = None) -> None:
         self._context = context
+        self._collections_path = str(Path(collections_path).resolve()) if collections_path is not None else None
+        self._process_identity = {
+            "run_id": uuid4().hex,
+            "config_fingerprint": _startup_config_fingerprint(
+                context, self._collections_path, recovery_startup
+            ),
+        }
         self._search = build_search_tool(context)
         self._detail = build_candidate_detail_tool(context)
         self._similarity = build_similarity_tool(context)
@@ -63,6 +73,10 @@ class BridgeServer:
         if collections_path is not None:
             from .desktop_workspace import DesktopWorkspace
             self._workspace = DesktopWorkspace(context, collections_path, recovery_startup)
+
+    def close(self) -> None:
+        if self._workspace is not None:
+            self._workspace.close()
 
     def handle_line(self, line: bytes) -> bytes:
         request_id: str | None = None
@@ -184,7 +198,10 @@ class BridgeServer:
         if operation == "collection_remove_selection":
             return self._desktop(lambda ws: _remove_selection(ws, arguments))
         if operation == "index_manager":
-            return self._desktop(lambda ws: ws.index_manager())
+            result = self._desktop(lambda ws: ws.index_manager())
+            if result.get("status") == "OK":
+                result["process_identity"] = dict(self._process_identity)
+            return result
         if operation == "index_manager_reconcile":
             return self._desktop(lambda ws: ws.reconcile_index())
         if set(arguments) - _SIMILARITY_FIELDS or not {"candidate_ref", "mode"} <= set(arguments):
@@ -229,6 +246,50 @@ class BridgeServer:
                 separators=(",", ":"),
             ).encode("utf-8")
         return encoded + b"\n"
+
+
+def _startup_config_fingerprint(context: object, collections_path: str | None,
+                                recovery_startup: dict[str, Any] | None) -> str:
+    """Fingerprint effective startup bindings without including ephemeral run identity."""
+    semantic_space = getattr(context, "semantic_space", None)
+    if is_dataclass(semantic_space):
+        semantic_space = asdict(semantic_space)
+    index_root = getattr(context, "index_root", None)
+    manifest = getattr(context, "manifest", None)
+    preview_cache_root = getattr(context, "preview_cache_root", None)
+    source_manifest_paths = getattr(context, "source_manifest_paths", ())
+    allowed_inventory_root = getattr(context, "allowed_inventory_root", None)
+    recovery_manifest = (getattr(recovery_startup.get("previous_manifest"), "manifest_digest", None)
+                         if recovery_startup is not None else None)
+    payload = {
+        "index_root": str(Path(index_root).resolve()) if index_root is not None else None,
+        "manifest_digest": getattr(manifest, "manifest_digest", None),
+        "semantic_space": semantic_space if isinstance(semantic_space, dict) else {
+            "type": f"{type(semantic_space).__module__}.{type(semantic_space).__qualname__}"
+        },
+        "collections_path": collections_path,
+        "preview_cache_root": (str(Path(preview_cache_root).resolve())
+                                if preview_cache_root is not None else None),
+        "source_manifest_paths": sorted(str(Path(path).resolve()) for path in source_manifest_paths),
+        "allowed_inventory_root": (str(Path(allowed_inventory_root).resolve())
+                                    if allowed_inventory_root is not None else None),
+        "expected_attestation_sha256": getattr(context, "expected_attestation_sha256", None),
+        "allow_verified_multi_occurrence_attribution": bool(
+            getattr(context, "allow_verified_multi_occurrence_attribution", False)
+        ),
+        "source_playback_egress_manifest_digest": getattr(
+            context, "source_playback_egress_manifest_digest", None
+        ),
+        "recovery_enabled": recovery_startup is not None,
+        "recovery_journal_path": (str(Path(recovery_startup["journal_path"]).resolve())
+                                  if recovery_startup is not None else None),
+        "recovery_previous_manifest_digest": recovery_manifest,
+        "runtime_type": f"{type(getattr(context, 'runtime', None)).__module__}.{type(getattr(context, 'runtime', None)).__qualname__}",
+        "engine_type": f"{type(getattr(context, 'engine', None)).__module__}.{type(getattr(context, 'engine', None)).__qualname__}",
+    }
+    encoded = json.dumps(payload, sort_keys=True, separators=(",", ":"),
+                         ensure_ascii=False, allow_nan=False, default=str).encode("utf-8")
+    return hashlib.sha256(encoded).hexdigest()
 
 
 def _source_playback_response(resolver: Any, context: object, candidate_ref: str) -> dict[str, Any]:
@@ -466,8 +527,10 @@ def main(argv: list[str] | None = None) -> int:
                         help="explicit synthetic-only startup recovery configuration")
     parser.add_argument("--model-profile-json", help="trusted local synthetic profile used to bind the index")
     args = parser.parse_args(argv)
+    server = None
     try:
-        run_stdio(_build_server(args))
+        server = _build_server(args)
+        run_stdio(server)
         return 0
     except ValueError as exc:
         reason = str(exc).partition(":")[0]
@@ -480,6 +543,9 @@ def main(argv: list[str] | None = None) -> int:
         sys.stderr.write("BRIDGE_STARTUP_FAILED:INVALID_CONFIGURATION\n")
         sys.stderr.flush()
         return 2
+    finally:
+        if server is not None:
+            server.close()
 
 
 if __name__ == "__main__":

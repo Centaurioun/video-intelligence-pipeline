@@ -118,6 +118,10 @@ def test_persistent_process_uses_shared_discovery_and_invalidates_refs_on_restar
     )
     assert filmstrip_rendered["preview_kind"] == "FILMSTRIP"
     process = _start_bridge(root, manifest_path, index_root, policy_path, preview_cache_root)
+    initial_identity = _send(process, {
+        "protocol_version": 1, "request_id": "identity-1", "operation": "index_manager",
+        "arguments": {},
+    })["result"]["process_identity"]
     library = _send(process, {
         "protocol_version": 1, "request_id": "library-1", "operation": "library",
         "arguments": {"limit": 10},
@@ -224,6 +228,12 @@ def test_persistent_process_uses_shared_discovery_and_invalidates_refs_on_restar
     assert process.stderr.read() == b""
 
     restarted = _start_bridge(root, manifest_path, index_root, policy_path, preview_cache_root)
+    restarted_identity = _send(restarted, {
+        "protocol_version": 1, "request_id": "identity-2", "operation": "index_manager",
+        "arguments": {},
+    })["result"]["process_identity"]
+    assert restarted_identity["run_id"] != initial_identity["run_id"]
+    assert restarted_identity["config_fingerprint"] == initial_identity["config_fingerprint"]
     stale = _send(restarted, {
         "protocol_version": 1, "request_id": "stale-1", "operation": "candidate_detail",
         "arguments": {"candidate_ref": candidate["candidate_ref"]},

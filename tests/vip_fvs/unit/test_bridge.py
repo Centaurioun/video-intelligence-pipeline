@@ -249,6 +249,31 @@ class BridgeProtocolTests(unittest.TestCase):
             self.assertEqual(listed["result"]["collections"][0]["title"], "Favorites")
             self.assertEqual(bad["error_code"], "BRIDGE_ARGUMENTS_INVALID")
 
+    def test_bridge_run_identity_is_per_server_with_stable_startup_fingerprint(self):
+        with TemporaryDirectory() as folder:
+            context = SimpleNamespace(
+                manifest=SimpleNamespace(entries=(), manifest_digest="a" * 64),
+                index_root=Path(folder) / "index", semantic_space=object(),
+                engine=SimpleNamespace(build_generation_spec=lambda _: None),
+                preview_cache_root=None, runtime=SimpleNamespace(image_embedder=object()),
+            )
+            first = BridgeServer(context, Path(folder) / "collections.sqlite3")
+            second = BridgeServer(context, Path(folder) / "collections.sqlite3")
+            changed_store = BridgeServer(context, Path(folder) / "alternate.sqlite3")
+            first_id = json.loads(first.handle_line(request("index_manager", {})))["result"]["process_identity"]
+            second_id = json.loads(second.handle_line(request("index_manager", {})))["result"]["process_identity"]
+            changed_id = json.loads(changed_store.handle_line(request("index_manager", {})))["result"]["process_identity"]
+            self.assertNotEqual(first_id["run_id"], second_id["run_id"])
+            self.assertEqual(first_id["config_fingerprint"], second_id["config_fingerprint"])
+            self.assertNotEqual(first_id["config_fingerprint"], changed_id["config_fingerprint"])
+            injected = json.loads(first.handle_line(request(
+                "index_manager", {"collections_path": str(Path(folder) / "alternate.sqlite3")}
+            )))
+            self.assertEqual(injected["error_code"], "BRIDGE_ARGUMENTS_INVALID")
+            first.close()
+            second.close()
+            changed_store.close()
+
     def test_reconcile_operation_uses_startup_authority_and_rejects_request_auth(self):
         with TemporaryDirectory() as folder:
             context = SimpleNamespace(
