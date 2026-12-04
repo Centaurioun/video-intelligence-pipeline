@@ -1049,20 +1049,62 @@ def test_readonly_admission_rejects_untrusted_digest_without_mutation(tmp_path: 
 
 @pytest.mark.parametrize("dtype", [np.float16, np.float64, np.int32])
 def test_append_video_window_rejects_non_float32_before_mutation(tmp_path: Path, dtype):
+    from vip_fvs.eg2_runtime import OrderedVideoFrame, OrderedVideoWindow, ProcessorReceipt
     from persistent_local_index.video_persistence import (
         VideoBuildSpec, append_video_window, build_video_identity, open_video_revision,
         video_revision_paths,
     )
 
     spec = VideoBuildSpec.synthetic_fixture()
+    expected = spec.expected_coverage[0]
     identity = build_video_identity(spec)
     paths = video_revision_paths(tmp_path, identity.video_generation_id, identity.video_revision_id)
+    window = OrderedVideoWindow(
+        source_sha256=expected["source_sha256"], stream_index=expected["stream_index"],
+        start_pts=expected["start_pts"], end_pts_exclusive=expected["end_pts_exclusive"],
+        timebase_num=expected["timebase_num"], timebase_den=expected["timebase_den"],
+        construction_id=expected["construction_id"], sampling_policy_id=expected["sampling_policy_id"],
+        sampling_policy_version=expected["sampling_policy_version"],
+        frames=(OrderedVideoFrame("frame-0", expected["start_pts"], "b" * 64, None),),
+    )
+    receipt = ProcessorReceipt(
+        expected["window_fingerprint"], ("frame-0",), ("b" * 64,), 1, None,
+        "preflight", None, None,
+    )
+    bindings = expected["occurrence_bindings"]
+    materialized_tables = (
+        "video_execution_outcomes", "video_windows", "video_window_frames",
+        "video_window_occurrences", "video_processor_receipts",
+    )
+
+    def persisted_evidence(conn):
+        return tuple(tuple(conn.execute(f"SELECT * FROM {table} ORDER BY rowid")) for table in materialized_tables)
+
     with open_video_revision(paths, identity, create=True) as store:
-        with pytest.raises((ValueError, TypeError)):
-            append_video_window(store, object(), object(), (), np.asarray([1, 0], dtype=dtype))
-    assert paths.vectors.read_bytes() == b""
+        vector_bytes = paths.vectors.read_bytes()
+        with sqlite3.connect(paths.database) as conn:
+            state_before = conn.execute(
+                "SELECT committed_window_count, committed_vector_bytes FROM video_generation_state"
+            ).fetchone()
+            evidence_before = persisted_evidence(conn)
+        with pytest.raises(ValueError, match="^VIDEO_VECTOR_MUST_BE_FLOAT32$"):
+            append_video_window(store, window, receipt, bindings, np.asarray([1, 0], dtype=dtype))
+        assert paths.vectors.read_bytes() == vector_bytes
+        with sqlite3.connect(paths.database) as conn:
+            assert conn.execute(
+                "SELECT committed_window_count, committed_vector_bytes FROM video_generation_state"
+            ).fetchone() == state_before == (0, 0)
+            assert persisted_evidence(conn) == evidence_before
+
+        append_video_window(store, window, receipt, bindings, np.asarray([1, 0], dtype=np.float32))
+    assert paths.vectors.read_bytes() == np.asarray([1, 0], dtype="<f4").tobytes()
     with sqlite3.connect(paths.database) as conn:
-        assert conn.execute("SELECT committed_window_count FROM video_generation_state").fetchone() == (0,)
+        assert conn.execute(
+            "SELECT committed_window_count, committed_vector_bytes FROM video_generation_state"
+        ).fetchone() == (1, 8)
+        assert conn.execute(
+            "SELECT status, vector_row_id FROM video_execution_outcomes WHERE subject_kind='WINDOW'"
+        ).fetchone() == ("COMMITTED", 0)
 
 
 def test_append_rejects_wrong_vector_length_before_mutation(tmp_path: Path):
